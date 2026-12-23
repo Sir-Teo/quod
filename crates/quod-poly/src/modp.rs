@@ -1,6 +1,6 @@
 //! Dense univariate polynomials modulo a word-sized prime.
 use crate::Poly;
-use quod_num::Int;
+use quod_num::{work, Int};
 
 pub type P = Vec<u64>;
 
@@ -112,6 +112,9 @@ pub fn bezout(a: &P, b: &P, p: u64) -> (P, P) {
 fn powmod(a: &P, e: &Int, f: &P, p: u64) -> P {
     let mut r = vec![1];
     for i in (0..e.bits()).rev() {
+        if !work::spend(4 * (f.len() * f.len()) as u64) {
+            break;
+        }
         r = divrem(&mul(&r, &r, p), f, p).1;
         if e.bit(i) {
             r = divrem(&mul(&r, a, p), f, p).1;
@@ -119,14 +122,15 @@ fn powmod(a: &P, e: &Int, f: &P, p: u64) -> P {
     }
     r
 }
-/// Irreducible monic factors of a monic squarefree polynomial (Cantor-Zassenhaus).
+/// Irreducible monic factors of a monic squarefree polynomial (Cantor-Zassenhaus). Once the computation is stopped, the
+/// factors are what was found until then.
 pub fn factor(f: &P, p: u64) -> Vec<P> {
     let mut out = vec![];
     let mut f = f.clone();
     let x: P = vec![0, 1];
     let mut h = divrem(&x, &f, p).1;
     let mut d = 1;
-    while f.len() > 2 * d {
+    while f.len() > 2 * d && !work::stopped() {
         h = powmod(&h, &Int::from(p), &f, p);
         let g = gcd(&f, &sub(&h, &x, p), p);
         if g.len() > 1 {
@@ -149,6 +153,9 @@ fn split(g: &P, d: usize, p: u64, out: &mut Vec<P>) {
     let e = (Int::from(p).pow(d as u64) - Int::ONE).shr(1);
     let mut seed = 0x9E3779B97F4A7C15u64 ^ (g.len() as u64);
     loop {
+        if work::stopped() {
+            return out.push(g.clone());
+        }
         let r: P = (0..g.len() - 1)
             .map(|_| {
                 seed ^= seed << 13;

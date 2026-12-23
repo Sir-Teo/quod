@@ -3,7 +3,7 @@
 //! reduced to one by Kronecker substitution.
 use crate::modp::{self, P};
 use crate::Poly;
-use quod_num::{prime, Int, Rat};
+use quod_num::{prime, work, Int, Rat};
 
 /// Squarefree decomposition with respect to `v` of a polynomial primitive in `v`.
 pub fn squarefree(f: &Poly, v: usize) -> Vec<(Poly, u32)> {
@@ -249,7 +249,16 @@ fn factor_z(f: &Z) -> Vec<Z> {
     let mut best: Option<(u64, Vec<P>)> = None;
     let mut p = Int::from(1i64 << 30);
     let mut tries = 0;
-    while tries < 4 {
+    loop {
+        // A stopped computation knows nothing about the factors it has, nor that `f` is squarefree. If it is not, no
+        // prime will do.
+        if work::stopped() {
+            gave_up();
+            return vec![f.clone()];
+        }
+        if tries == 4 {
+            break;
+        }
         p = prime::next_prime(&p).expect("primes of one word are always found");
         let q = p.to_u64().unwrap();
         let g = to_p(f, q);
@@ -266,7 +275,7 @@ fn factor_z(f: &Z) -> Vec<Z> {
         }
         tries += 1;
         let fs = modp::factor(&modp::monic(&g, q), q);
-        if fs.len() == 1 {
+        if fs.len() == 1 && !work::stopped() {
             return vec![f.clone()];
         }
         if best.as_ref().is_none_or(|b| fs.len() < b.1.len()) {
@@ -290,7 +299,7 @@ fn factor_z(f: &Z) -> Vec<Z> {
         let mut found = None;
         for s in subsets(lifted.len(), size) {
             budget = budget.saturating_sub(1);
-            if budget == 0 {
+            if budget == 0 || !work::spend(20 * (size + 1) as u64) {
                 gave_up();
                 break;
             }
