@@ -61,3 +61,14 @@ version = "0.1.0"
 dependencies = [
  "quod-engine",
 ]
+
+[[package]]
+name = "quod-work"
+version = "0.1.0"
+dependencies = [
+ "quod-check",
+ "quod-engine",
+ "quod-expr",
+ "quod-num",
+ "quod-poly",
+]

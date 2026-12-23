@@ -1,0 +1,1216 @@
+## g-1 ok
+4(x - 2) - 3(x + 1) = 5
+4x - 8 - 3x - 3 = 5
+x - 11 = 5
+x = 16
+#sol 4*(x-2)-3*(x+1)-5 ; 16
+## g-2 break 2
+4(x - 2) - 3(x + 1) = 5
+4x - 8 - 3x + 3 = 5
+x - 5 = 5
+x = 10
+#ne 4*(x-2)-3*(x+1) ; 4*x-8-3*x+3
+## g-3 ok
+(2x + 1)/3 - (x - 2)/4 = 2
+4(2x + 1) - 3(x - 2) = 24
+8x + 4 - 3x + 6 = 24
+5x = 14
+x = 14/5
+#sol (2*x+1)/3-(x-2)/4-2 ; Rational(14,5)
+## g-4 break 2
+(2x + 1)/3 - (x - 2)/4 = 2
+4(2x + 1) - 3(x - 2) = 2
+5x + 10 = 2
+x = -8/5
+#sol (2*x+1)/3-(x-2)/4-2 ; Rational(14,5)
+## g-5 ok
+9^x - 4·3^x + 3 = 0
+Let y = 3^x
+y² - 4y + 3 = 0
+(y - 1)(y - 3) = 0
+y = 1 or y = 3
+3^x = 1 or 3^x = 3
+x = 0 or x = 1
+#sol 9**x-4*3**x+3 ; 0,1
+## g-6 break 7
+9^x - 4·3^x + 3 = 0
+Let y = 3^x
+y² - 4y + 3 = 0
+(y - 1)(y - 3) = 0
+y = 1 or y = 3
+3^x = 1 or 3^x = 3
+x = 1 or x = 3
+#sol 9**x-4*3**x+3 ; 0,1
+## g-7 ok
+|3x - 1| > 5
+3x - 1 > 5 or 3x - 1 < -5
+3x > 6 or 3x < -4
+x > 2 or x < -4/3
+#true Abs(3*Rational(21,10)-1) > 5
+## g-8 break 2
+|3x - 1| > 5
+-5 < 3x - 1 < 5
+-4 < 3x < 6
+-4/3 < x < 2
+#true Not(Abs(3*0-1) > 5)
+## g-9 break 4
+|3x - 1| > 5
+3x - 1 > 5 or 3x - 1 < -5
+3x > 6 or 3x < -4
+x > 2 or x < -3/4
+#true Not(Abs(3*Rational(-1)-1) > 5)
+## g-10 ok
+d/dx (x^3 e^{2x}) = 3x^2 e^{2x} + 2x^3 e^{2x} = x^2 e^{2x}(3 + 2x)
+#eq diff(x**3*exp(2*x),x) ; x**2*exp(2*x)*(3+2*x)
+## g-11 break 1
+d/dx (x^3 e^{2x}) = 3x^2 e^{2x} + x^3 e^{2x}
+#ne diff(x**3*exp(2*x),x) ; 3*x**2*exp(2*x)+x**3*exp(2*x)
+## g-12 ok
+∫ x ln x dx = (x²/2) ln x − ∫ x/2 dx = (x²/2) ln x − x²/4 + C
+#eq diff(x**2/2*log(x)-x**2/4,x) ; x*log(x)
+## g-13 break 1
+∫ x ln x dx = (x²/2) ln x − x²/2 + C
+#ne diff(x**2/2*log(x)-x**2/2,x) ; x*log(x)
+## g-14 ok
+∫₁^∞ 1/x³ dx = [−1/(2x²)]₁^∞ = 0 + 1/2 = 1/2
+#eq integrate(1/x**3,(x,1,oo)) ; Rational(1,2)
+## g-15 break 1
+∫₁^∞ 1/x³ dx = 1/3
+#ne integrate(1/x**3,(x,1,oo)) ; Rational(1,3)
+## g-16 break 1
+∫_0^∞ e^{-2x} dx = 2
+#ne integrate(exp(-2*x),(x,0,oo)) ; 2
+## g-17 ok
+∫_0^∞ x e^{-x} dx = 1
+#eq integrate(x*exp(-x),(x,0,oo)) ; 1
+## g-18 break 1
+∫_1^∞ 1/√x dx = 2
+#true integrate(1/sqrt(x),(x,1,oo)) == oo
+## g-19 ok
+∫_{-∞}^{∞} 1/(1+x²) dx = π
+#eq integrate(1/(1+x**2),(x,-oo,oo)) ; pi
+## g-20 ok
+∫_0^1 ln x dx = -1
+#eq integrate(log(x),(x,0,1)) ; -1
+## g-21 break 1
+∫_0^1 1/x dx = 0
+#true integrate(1/x,(x,0,1)) == oo
+## g-22 ok
+∫_0^4 1/√x dx = [2√x]_0^4 = 4
+#eq integrate(1/sqrt(x),(x,0,4)) ; 4
+## g-23 break 1
+∫_0^4 1/√x dx = [2√x]_0^4 = 2
+#ne integrate(1/sqrt(x),(x,0,4)) ; 2
+## g-24 ok
+2x + 3y = 12
+x - y = 1
+x = y + 1
+2(y + 1) + 3y = 12
+5y + 2 = 12
+y = 2
+x = 3
+#true 2*3+3*2==12 and 3-2==1
+## g-25 break 5
+2x + 3y = 12
+x - y = 1
+x = y + 1
+2(y + 1) + 3y = 12
+5y + 1 = 12
+y = 11/5
+#ne 2*(y+1)+3*y ; 5*y+1
+## g-26 ok
+A rectangle has length 3 more than its width and area 40.
+w(w + 3) = 40
+w² + 3w − 40 = 0
+(w + 8)(w − 5) = 0
+w = 5 since the width can't be negative
+#sol x*(x+3)-40 ; -8,5
+## g-27 break 4
+A rectangle has length 3 more than its width and area 40.
+w(w + 3) = 40
+w² + 3w − 40 = 0
+(w − 8)(w + 5) = 0
+w = 8
+#ne x**2+3*x-40 ; (x-8)*(x+5)
+## g-28 ok
+sin(2x) = sin(x), 0 ≤ x < 2π
+2 sin x cos x − sin x = 0
+sin x (2cos x − 1) = 0
+sin x = 0 or cos x = 1/2
+x = 0, π, π/3, 5π/3
+#sol_in sin(2*x)-sin(x) ; 0,pi,pi/3,5*pi/3 ; -1/10 ; 6.2
+## g-29 break 5
+sin(2x) = sin(x), 0 ≤ x < 2π
+2 sin x cos x − sin x = 0
+sin x (2cos x − 1) = 0
+sin x = 0 or cos x = 1/2
+x = 0, π, π/6, 11π/6
+#ne sin(2*pi/6) ; sin(pi/6)+1/10
+## g-30 break 2
+sin(2x) = sin(x), 0 ≤ x < 2π
+2cos x = 1
+x = π/3, 5π/3
+#sol_in sin(2*x)-sin(x) ; 0,pi,pi/3,5*pi/3 ; -1/10 ; 6.2
+## g-31 ok
+f(x) = x³ − 3x
+f'(x) = 3x² − 3
+f'(x) = 0 when x² = 1, x = ±1
+f(1) = −2 and f(−1) = 2
+#sol 3*x**2-3 ; -1,1
+## g-32 break 4
+f(x) = x³ − 3x
+f'(x) = 3x² − 3
+f'(x) = 0 when x² = 1, x = ±1
+f(1) = −2 and f(−1) = −4
+#ne (-1)**3+3 ; -4
+## g-33 ok
+f(x) = (2x+1)/(x-3)
+f'(x) = (2(x-3) - (2x+1))/(x-3)^2 = -7/(x-3)^2
+#eq diff((2*x+1)/(x-3),x) ; -7/(x-3)**2
+## g-34 break 2
+f(x) = (2x+1)/(x-3)
+f'(x) = ((2x+1) - 2(x-3))/(x-3)^2 = 7/(x-3)^2
+#ne diff((2*x+1)/(x-3),x) ; 7/(x-3)**2
+## g-35 ok
+√50 − √18 = 5√2 − 3√2 = 2√2
+#eq sqrt(50)-sqrt(18) ; 2*sqrt(2)
+## g-36 break 1
+√50 − √18 = √32
+#ne sqrt(50)-sqrt(18) ; sqrt(32)
+## g-37 ok
+(3 + 2i)(1 − 4i) = 3 − 12i + 2i − 8i² = 11 − 10i
+#eq (3+2*I)*(1-4*I) ; 11-10*I
+## g-38 break 1
+(3 + 2i)(1 − 4i) = 3 − 12i + 2i − 8 = −5 − 10i
+#true expand((3+2*I)*(1-4*I)) != -5-10*I
+## g-39 ok
+Mean = (4 + 7 + 9 + 12)/4 = 32/4 = 8
+#eq Rational(4+7+9+12,4) ; 8
+## g-40 break 1
+Mean = (4 + 7 + 9 + 12)/4 = 31/4 = 7.75
+#ne 4+7+9+12 ; 31
+## g-41 ok
+log(x) + log(x+3) = 1 (base 10)
+x(x+3) = 10
+x² + 3x − 10 = 0
+(x+5)(x−2) = 0
+x = 2 (reject −5)
+#sol x**2+3*x-10 ; -5,2
+## g-42 break 2
+log(x) + log(x+3) = 1 (base 10)
+2x + 3 = 10
+x = 3.5
+#ne log(3.5,10)+log(6.5,10) ; 1
+## g-43 ok
+3 - 2x < 9
+-2x < 6
+x > -3
+#true 3-2*(-2) < 9 and not 3-2*(-4) < 9
+## g-44 break 3
+3 - 2x < 9
+-2x < 6
+x < -3
+#true not 3-2*(-4) < 9
+## g-45 ok
+x/(x-1) = 1/(x-1)
+x = 1
+but x = 1 makes the denominators zero, so there is no solution
+#true True
+## g-46 break 2
+x/(x-1) = 1/(x-1)
+x = 7
+#ne Rational(7,6) ; Rational(1,6)
+## g-47 ok
+Complete the square: x² − 8x + 3 = (x − 4)² − 16 + 3 = (x − 4)² − 13
+#eq x**2-8*x+3 ; (x-4)**2-13
+## g-48 break 1
+Complete the square: x² − 8x + 3 = (x − 4)² − 16 + 3 = (x − 4)² + 13
+#ne x**2-8*x+3 ; (x-4)**2+13
+## g-49 ok
+v = u + at
+v − u = at
+t = (v − u)/a
+#true True
+## g-50 break 3
+v = u + at
+v − u = at
+t = (u − v)/a
+#ne u-v ; v-u
+## g-51 ok
+5! / (3! 2!) = 120/12 = 10
+#eq binomial(5,3) ; 10
+## g-52 break 1
+5! / (3! 2!) = 120/6 = 20
+#ne binomial(5,3) ; 20
+## g-53 ok
+$$\frac{x^2-4}{x^2-x-6} = \frac{(x-2)(x+2)}{(x-3)(x+2)} = \frac{x-2}{x-3}$$
+#eq (x**2-4)/(x**2-x-6) ; (x-2)/(x-3)
+## g-54 break 1
+$$\frac{x^2-4}{x^2-x-6} = \frac{4}{x+6}$$
+#ne (x**2-4)/(x**2-x-6) ; 4/(x+6)
+## g-55 ok
+x² ≥ 9
+x ≥ 3 or x ≤ −3
+#true 16 >= 9
+## g-56 break 2
+x² ≥ 9
+x ≥ ±3
+#true (-4)**2 >= 9
+## g-57 ok
+Total cost: 3 × £2.40 + 2 × £1.15 = £7.20 + £2.30 = £9.50
+#eq 3*Rational(240,100)+2*Rational(115,100) ; Rational(950,100)
+## g-58 break 1
+Total cost: 3 × £2.40 + 2 × £1.15 = £7.20 + £2.30 = £9.40
+#ne Rational(720+230,100) ; Rational(940,100)
+## g-59 ok
+2^{x+1} = 32
+2^{x+1} = 2^5
+x + 1 = 5
+x = 4
+#sol 2**(x+1)-32 ; 4
+## g-60 break 2
+2^{x+1} = 32
+x + 1 = 16
+x = 15
+#ne 2**16 ; 32
+## g-61 ok
+√(2x+3) = x
+2x + 3 = x²
+x² − 2x − 3 = 0
+x = 3 or x = −1
+Check: √9 = 3 ✓. √1 = 1 ≠ −1, so x = −1 is extraneous.
+x = 3
+#sol sqrt(2*x+3)-x ; 3
+## g-62 break 4
+√(2x+3) = x
+2x + 3 = x²
+x² − 2x − 3 = 0
+x = −3 or x = 1
+#sol x**2-2*x-3 ; -1,3
+## g-63 ok
+tan²x + 1 = sin²x/cos²x + 1 = (sin²x + cos²x)/cos²x = 1/cos²x = sec²x
+#eq tan(x)**2+1 ; sec(x)**2
+## g-64 break 1
+sin(x)/(1 − cos x) = (1 − cos x)/sin x
+#ne sin(x)/(1-cos(x)) ; (1-cos(x))/sin(x)
+## g-65 ok
+y = ln(3x² + 1), so y' = 6x/(3x² + 1)
+#eq diff(log(3*x**2+1),x) ; 6*x/(3*x**2+1)
+## g-66 break 1
+y = ln(3x² + 1), so y' = 1/(3x² + 1)
+#ne diff(log(3*x**2+1),x) ; 1/(3*x**2+1)
+## g-67 ok
+7/8 − 5/12 = 21/24 − 10/24 = 11/24
+#eq Rational(7,8)-Rational(5,12) ; Rational(11,24)
+## g-68 break 1
+7/8 − 5/12 = 21/24 − 10/24 = 11/48
+#ne Rational(11,24) ; Rational(11,48)
+## g-69 ok
+x³ − x² − 4x + 4 = 0
+x²(x − 1) − 4(x − 1) = 0
+(x² − 4)(x − 1) = 0
+x = ±2 or x = 1
+#sol x**3-x**2-4*x+4 ; -2,1,2
+## g-70 break 3
+x³ − x² − 4x + 4 = 0
+x²(x − 1) − 4(x − 1) = 0
+(x² + 4)(x − 1) = 0
+x = 1
+#sol x**3-x**2-4*x+4 ; -2,1,2
+## i-1 ok
+Solve for x: 0.3x + 0.2(10 - x) = 2.6
+0.3x + 2 - 0.2x = 2.6
+0.1x = 0.6
+x = 6
+#sol Rational(3,10)*x+Rational(2,10)*(10-x)-Rational(26,10) ; 6
+## i-2 break 4
+Solve for x: 0.3x + 0.2(10 - x) = 2.6
+0.3x + 2 - 0.2x = 2.6
+0.1x = 0.6
+x = 0.06
+#sol Rational(1,10)*x-Rational(6,10) ; 6
+## i-3 ok
+1) x^2 - 5x = 0
+x(x - 5) = 0
+x = 0, x = 5
+2) x^2 - 25 = 0
+(x - 5)(x + 5) = 0
+x = ±5
+#sol x**2-5*x ; 0,5
+#sol x**2-25 ; -5,5
+## i-4 break 6
+1) x^2 - 5x = 0
+x(x - 5) = 0
+x = 0, x = 5
+2) x^2 - 25 = 0
+(x - 5)(x + 5) = 0
+x = 5
+#sol x**2-25 ; -5,5
+## i-5 break 2
+x^2 - 5x = 0
+x - 5 = 0
+x = 5
+#sol x**2-5*x ; 0,5
+## i-6 ok
+Let the numbers be n and n+1.
+n(n+1) = 132
+n^2 + n - 132 = 0
+(n + 12)(n - 11) = 0
+n = -12 or n = 11
+#sol x*(x+1)-132 ; -12,11
+## i-7 ok
+Slope m = (9 - 3)/(4 - 1) = 2
+y - 3 = 2(x - 1)
+y = 2x + 1
+#eq 2*(x-1)+3 ; 2*x+1
+## i-8 break 3
+Slope m = (9 - 3)/(4 - 1) = 2
+y - 3 = 2(x - 1)
+y = 2x - 1
+#ne 2*(x-1)+3 ; 2*x-1
+## i-9 ok
+y = x² e^x
+dy/dx = 2x e^x + x² e^x
+At x = 1: dy/dx = 3e
+#eq diff(x**2*exp(x),x).subs(x,1) ; 3*E
+## i-10 break 3
+y = x² e^x
+dy/dx = 2x e^x + x² e^x
+At x = 1: dy/dx = 2e
+#ne diff(x**2*exp(x),x).subs(x,1) ; 2*E
+## i-11 ok
+∫ (2x)/(x²+1) dx
+u = x² + 1, du = 2x dx
+= ∫ 1/u du
+= ln|u| + C
+= ln(x²+1) + C
+#eq diff(log(x**2+1),x) ; 2*x/(x**2+1)
+## i-12 break 5
+∫ (4x)/(x²+1) dx
+u = x² + 1, du = 2x dx
+= 2∫ 1/u du
+= 2 ln|u| + C
+= ln(x²+1)/2 + C
+#ne diff(log(x**2+1)/2,x) ; 4*x/(x**2+1)
+## i-13 break 3
+∫ (4x)/(x²+1) dx
+u = x² + 1, du = 2x dx
+= ∫ 1/u du
+= ln|u| + C
+#ne diff(log(x**2+1),x) ; 4*x/(x**2+1)
+## i-14 ok
+cos θ = -1/2 for 0° ≤ θ ≤ 360°
+θ = 120° or θ = 240°
+#true cos(2*pi/3)==-Rational(1,2) and cos(4*pi/3)==-Rational(1,2)
+## i-15 break 2
+cos θ = -1/2 for 0° ≤ θ ≤ 360°
+θ = 120° or θ = 300°
+#true cos(5*pi/3)!=-Rational(1,2)
+## i-16 ok
+(a - b)^3 = a^3 - 3a^2 b + 3a b^2 - b^3
+#eq (a-b)**3 ; a**3-3*a**2*b+3*a*b**2-b**3
+## i-17 break 1
+(a - b)^3 = a^3 - 3a^2 b + 3a b^2 + b^3 = (a-b)(a^2-2ab+b^2)
+#ne (a-b)**3 ; a**3-3*a**2*b+3*a*b**2+b**3
+## i-18 ok
+A = ½ab sin C, a = 6, b = 5, C = 30°
+A = ½ · 6 · 5 · ½ = 7.5
+#eq Rational(1,2)*30*sin(pi/6) ; Rational(15,2)
+## i-19 break 2
+A = ½ab sin C, a = 6, b = 5, C = 30°
+A = ½ · 6 · 5 · ½ = 15
+#ne Rational(1,2)*30*sin(pi/6) ; 15
+## i-20 ok
+P = £2000 × 1.03³ = £2185.45
+#true Abs(2000*1.03**3-2185.45) < 0.005
+## i-21 break 1
+P = £2000 × 1.03³ = £2180.00
+#true Abs(2000*1.03**3-2180) > 5
+## i-22 ok
+f(x) = x² + 4x − 5 = (x + 2)² − 9
+Minimum at (−2, −9)
+#eq x**2+4*x-5 ; (x+2)**2-9
+## i-23 ok
+x/2 + x/3 = 5 | ×6
+3x + 2x = 30
+5x = 30
+x = 6
+#sol x/2+x/3-5 ; 6
+## i-24 break 2
+x/2 + x/3 = 5 | ×6
+3x + 2x = 5
+5x = 5
+x = 1
+#sol x/2+x/3-5 ; 6
+## i-25 ok
+2x + 7 = 3x - 1   | -2x
+7 = x - 1         | +1
+8 = x
+#sol 2*x+7-3*x+1 ; 8
+## i-26 ok
+3^(2x) = 27 <=> 3^(2x) = 3^3 <=> 2x = 3 <=> x = 1.5
+#sol 9**x-27 ; Rational(3,2)
+## i-27 break 1
+3^(2x) = 27 <=> 3^(2x) = 3^3 <=> 2x = 3 <=> x = 2/3
+#sol 9**x-27 ; Rational(3,2)
+## i-28 ok
+x^2 - 4x + 1 = 0
+x = (4 ± √(16 - 4))/2 = (4 ± √12)/2 = 2 ± √3
+x ≈ 3.73 or x ≈ 0.27
+#sol x**2-4*x+1 ; 2-sqrt(3),2+sqrt(3)
+## i-29 break 2
+x^2 - 4x + 1 = 0
+x = (4 ± √(16 - 4))/2 = (4 ± √12)/2 = 2 ± √12
+#ne 2+sqrt(3) ; 2+sqrt(12)
+## i-30 break 3
+x^2 - 4x + 1 = 0
+x = 2 ± √3
+x ≈ 3.73 or x ≈ 0.72
+#sol x**2-4*x+1 ; 2-sqrt(3),2+sqrt(3)
+## i-31 ok
+Since a² − b² = (a − b)(a + b), 51² − 49² = 2 · 100 = 200.
+#eq 51**2-49**2 ; 200
+## i-32 break 1
+Since a² − b² = (a − b)(a + b), 51² − 49² = 2 · 100 = 400.
+#ne 51**2-49**2 ; 400
+## i-33 ok
+|z| where z = 5 - 12i: |z| = √(25 + 144) = 13
+#eq Abs(5-12*I) ; 13
+## i-34 break 1
+z = 5 - 12i, |z| = √(25 - 144) = 13
+#true 25-144 < 0
+## i-35 ok
+e^(2x) = 5 ⟹ 2x = ln 5 ⟹ x = (ln 5)/2 ≈ 0.805
+#true Abs(log(5)/2-0.805) < 0.0005
+## i-36 break 1
+e^(2x) = 5 ⟹ x = ln(5/2)
+#ne exp(2*log(Rational(5,2))) ; 5
+## i-37 ok
+(x+2)/(x-1) ≤ 0
+critical points: x = -2, x = 1
+-2 ≤ x < 1
+#true (0+2)/(0-1) <= 0
+## i-38 break 3
+(x+2)/(x-1) ≤ 0
+critical points: x = -2, x = 1
+-2 ≤ x ≤ 1
+#true True
+## i-39 break 2
+(x+2)/(x-1) ≤ 0
+x + 2 ≤ 0
+x ≤ -2
+#true (0+2)/(0-1) <= 0
+## i-40 ok
+1/(x+1) + 1/(x-1) = [(x-1) + (x+1)]/[(x+1)(x-1)] = 2x/(x²-1)
+#eq 1/(x+1)+1/(x-1) ; 2*x/(x**2-1)
+## i-41 break 1
+1/(x+1) + 1/(x-1) = 2/(2x) = 1/x
+#ne 1/(x+1)+1/(x-1) ; 1/x
+## i-42 ok
+x + y = 10 and xy = 21, so x² − 10x + 21 = 0, giving x = 3 or x = 7.
+#sol x*(10-x)-21 ; 3,7
+## i-43 ok
+s = 5t² (dropped from rest); s = 80
+5t² = 80
+t² = 16
+t = 4 s
+#sol 5*x**2-80 ; -4,4
+## i-44 break 3
+s = 5t²; s = 80
+5t² = 80
+t² = 400
+t = 20
+#ne 80/5 ; 400
+## i-45 ok
+sin 75° = sin(45° + 30°) = (√2/2)(√3/2) + (√2/2)(1/2) = (√6 + √2)/4
+#eq sin(5*pi/12) ; (sqrt(6)+sqrt(2))/4
+## i-46 break 1
+sin 75° = sin 45° + sin 30° = (√2 + 1)/2
+#ne sin(5*pi/12) ; (sqrt(2)+1)/2
+## i-47 ok
+Integral from 0 to 3 of x^2 dx = [x^3/3] from 0 to 3 = 9 - 0 = 9
+#eq integrate(x**2,(x,0,3)) ; 9
+## i-48 break 1
+Integral from 0 to 3 of x^2 dx = [x^3/3] from 0 to 3 = 27 - 0 = 27
+#ne integrate(x**2,(x,0,3)) ; 27
+## i-49 ok
+x^4 - 13x^2 + 36 = 0
+(x^2 - 4)(x^2 - 9) = 0
+x = ±2, ±3
+#sol x**4-13*x**2+36 ; -3,-2,2,3
+## i-50 break 3
+x^4 - 13x^2 + 36 = 0
+(x^2 - 4)(x^2 - 9) = 0
+x = 2, 3
+#sol x**4-13*x**2+36 ; -3,-2,2,3
+## j-1 ok
+Problem: 5x - 3(x - 4) = 2x + 12
+5x - 3x + 12 = 2x + 12
+2x + 12 = 2x + 12
+0 = 0
+True for all x, so infinitely many solutions.
+#eq 5*x-3*(x-4) ; 2*x+12
+## j-2 ok
+10 - 4x ≥ 2
+-4x ≥ -8
+x ≤ 2
+Interval: (-∞, 2]
+#true 10-4*2 >= 2 and not 10-4*3 >= 2
+## j-3 ok
+Cone: V = (1/3)πr²h with r = 3 and h = 7
+V = (1/3)π(9)(7) = 21π ≈ 65.97
+#true Abs(21*pi-65.97) < 0.005
+## j-4 break 2
+Cone: V = (1/3)πr²h with r = 3 and h = 7
+V = (1/3)π(9)(7) = 21π ≈ 69.57
+#true Abs(21*pi-69.57) > 1
+## j-5 ok
+p(x) = x³ + 2x² − 5x − 6
+p(2) = 8 + 8 − 10 − 6 = 0, so (x − 2) is a factor
+p(x) = (x − 2)(x² + 4x + 3) = (x − 2)(x + 1)(x + 3)
+Roots: x = 2, −1, −3
+#sol x**3+2*x**2-5*x-6 ; -3,-1,2
+## j-6 break 3
+p(x) = x³ + 2x² − 5x − 6
+p(2) = 8 + 8 − 10 − 6 = 0, so (x − 2) is a factor
+p(x) = (x − 2)(x² + 4x − 3)
+#ne x**3+2*x**2-5*x-6 ; (x-2)*(x**2+4*x-3)
+## j-7 ok
+y = (3x² + 1)⁴
+y' = 4(3x² + 1)³ · 6x = 24x(3x² + 1)³
+#eq diff((3*x**2+1)**4,x) ; 24*x*(3*x**2+1)**3
+## j-8 break 2
+y = (3x² + 1)⁴
+y' = 4(3x² + 1)³
+#ne diff((3*x**2+1)**4,x) ; 4*(3*x**2+1)**3
+## j-9 ok
+x² + y² = 25
+2x + 2y dy/dx = 0
+dy/dx = −x/y
+At (3, 4): dy/dx = −3/4
+#true True
+## j-10 break 3
+x² + y² = 25
+2x + 2y dy/dx = 0
+dy/dx = −y/x
+#true True
+## j-11 ok
+∫ 3x²(x³+1)⁵ dx = (x³+1)⁶/6 + C
+#eq diff((x**3+1)**6/6,x) ; 3*x**2*(x**3+1)**5
+## j-12 ok
+∫ 1/(x²−1) dx = ½∫ (1/(x−1) − 1/(x+1)) dx = ½ ln|(x−1)/(x+1)| + C
+#eq (1/(x-1)-1/(x+1))/2 ; 1/(x**2-1)
+## j-13 break 1
+∫ 1/(x²−1) dx = ln|x²−1| + C
+#ne diff(log(x**2-1),x) ; 1/(x**2-1)
+## j-14 ok
+2 cos²x = 1 + cos 2x
+cos²x = (1 + cos 2x)/2
+#eq cos(x)**2 ; (1+cos(2*x))/2
+## j-15 ok
+Simplify: (3x²y³)² / (9xy⁴) = 9x⁴y⁶/(9xy⁴) = x³y²
+#eq (3*x**2*y**3)**2/(9*x*y**4) ; x**3*y**2
+## j-16 break 1
+Simplify: (3x²y³)² / (9xy⁴) = 3x⁴y⁶/(9xy⁴) = x³y²/3
+#ne (3*x**2*y**3)**2/(9*x*y**4) ; x**3*y**2/3
+## j-17 ok
+Triangle: 180 = x + 2x + 3x
+6x = 180
+x = 30
+Angles: 30°, 60°, 90°
+#sol 6*x-180 ; 30
+## j-18 ok
+2(3^x) = 54
+3^x = 27
+x = 3
+#sol 2*3**x-54 ; 3
+## j-19 break 2
+2(3^x) = 54
+6^x = 54
+x = log(54)/log(6)
+#sol 2*3**x-54 ; 3
+## j-20 ok
+Average speed = 150 km / 2.5 h = 60 km/h
+#eq 150/Rational(5,2) ; 60
+## j-21 ok
+Perimeter: 2(l + w) = 34, so l + w = 17. Area: lw = 60. Then l = 12 and w = 5.
+#true 12+5==17 and 12*5==60
+## j-22 break 1
+Perimeter: 2(l + w) = 34, so l + w = 17. Area: lw = 60. Then l = 13 and w = 5.
+#true 13+5!=17
+## j-23 ok
+f(x) = √(x − 2); domain: x ≥ 2
+f(6) = √4 = 2
+#eq sqrt(4) ; 2
+## j-24 ok
+g(f(x)) where f(x) = x + 1 and g(x) = x²: g(f(x)) = (x + 1)² = x² + 2x + 1
+#eq (x+1)**2 ; x**2+2*x+1
+## j-25 break 1
+f(x) = x + 1 and g(x) = x²: g(f(x)) = x² + 1
+#ne (x+1)**2 ; x**2+1
+## j-26 ok
+x − √x = 6
+Let u = √x: u² − u − 6 = 0
+(u − 3)(u + 2) = 0
+u = 3 (u = −2 is impossible)
+x = 9
+#sol x-sqrt(x)-6 ; 9
+## j-27 ok
+−3 ≤ 2x + 1 < 7
+−4 ≤ 2x < 6
+−2 ≤ x < 3
+#true True
+## j-28 break 2
+−3 ≤ 2x + 1 < 7
+−4 ≤ 2x < 8
+−2 ≤ x < 4
+#true not 2*Rational(7,2)+1 < 7
+## j-29 ok
+0.12 × 350 = 42, 350 + 42 = 392
+#eq 350+Rational(12,100)*350 ; 392
+## j-30 ok
+(5.2 × 10^4) × (3 × 10^-2) = 15.6 × 10^2 = 1.56 × 10^3
+#eq 52000*Rational(3,100) ; 1560
+## j-31 break 1
+(5.2 × 10^4) × (3 × 10^-2) = 15.6 × 10^2 = 1.56 × 10^1
+#ne 52000*Rational(3,100) ; 15.6
+## j-32 ok
+sin x = 1/2
+x = π/6 + 2πn or x = 5π/6 + 2πn
+#true sin(pi/6)==Rational(1,2) and sin(5*pi/6)==Rational(1,2)
+## j-33 break 2
+sin x = 1/2
+x = π/3 + 2πn or x = 2π/3 + 2πn
+#true sin(pi/3)!=Rational(1,2)
+## j-34 ok
+x² + 6x + 9 = 16
+(x + 3)² = 16
+x + 3 = ±4
+x = 1 or x = −7
+#sol x**2+6*x-7 ; -7,1
+## j-35 break 3
+x² + 6x + 9 = 16
+(x + 3)² = 16
+x + 3 = 4
+x = 1
+#sol x**2+6*x-7 ; -7,1
+## j-36 ok
+1.5 hours = 90 minutes
+#eq Rational(3,2)*60 ; 90
+## j-37 ok
+a + 2b = 7, 3a - b = 0
+b = 3a
+a + 6a = 7
+a = 1, b = 3
+#true 1+2*3==7 and 3*1-3==0
+## j-38 break 3
+a + 2b = 7, 3a - b = 0
+b = 3a
+a + 3a = 7
+a = 7/4, b = 21/4
+#true Rational(7,4)+2*Rational(21,4) != 7
+## j-39 ok
+d/dx [sin(x)cos(x)] = cos²(x) − sin²(x) = cos(2x)
+#eq diff(sin(x)*cos(x),x) ; cos(2*x)
+## j-40 ok
+S = 2πr² + 2πrh
+2πrh = S − 2πr²
+h = (S − 2πr²)/(2πr)
+#true True
+## j-41 break 3
+S = 2πr² + 2πrh
+2πrh = S − 2πr²
+h = S − r
+#true True
+## j-42 ok
+log₃(81) = log₃(3⁴) = 4
+#eq log(81,3) ; 4
+## j-43 break 1
+log₃(81) = 81/3 = 27
+#ne log(81,3) ; 27
+## j-44 ok
+(x − 1)/(x + 2) = 3
+x − 1 = 3(x + 2)
+x − 1 = 3x + 6
+−7 = 2x
+x = −3.5
+#sol (x-1)/(x+2)-3 ; -Rational(7,2)
+## j-45 ok
+Expected value: E = 1(0.2) + 2(0.5) + 3(0.3) = 0.2 + 1.0 + 0.9 = 2.1
+#eq Rational(2,10)+1+Rational(9,10) ; Rational(21,10)
+## j-46 ok
+Velocity v(t) = 3t² − 12t + 9 = 3(t − 1)(t − 3)
+v = 0 at t = 1 and t = 3
+a(t) = v'(t) = 6t − 12
+#eq 3*x**2-12*x+9 ; 3*(x-1)*(x-3)
+## j-47 break 3
+Velocity v(t) = 3t² − 12t + 9 = 3(t − 1)(t − 3)
+v = 0 at t = 1 and t = 3
+a(t) = v'(t) = 6t² − 12
+#ne diff(3*x**2-12*x+9,x) ; 6*x**2-12
+## j-48 ok
+Vertex form: y = 2x² − 12x + 7 = 2(x² − 6x) + 7 = 2(x − 3)² − 18 + 7 = 2(x − 3)² − 11
+#eq 2*x**2-12*x+7 ; 2*(x-3)**2-11
+## j-49 break 1
+Vertex form: y = 2x² − 12x + 7 = 2(x² − 6x) + 7 = 2(x − 3)² − 9 + 7 = 2(x − 3)² − 2
+#ne 2*x**2-12*x+7 ; 2*(x-3)**2-2
+## j-50 ok
+|x| = -2 has no solution because |x| ≥ 0.
+#true True
+## k1-1 ok
+s(t) = 4t³ − 6t² + 2
+v(t) = s'(t) = 12t² − 12t
+a(t) = v'(t) = 24t − 12
+v(t) = 0
+12t(t − 1) = 0
+t = 0 or t = 1
+a(0) = −12 and a(1) = 12
+#sol 12*x**2-12*x ; 0,1
+## k1-2 break 7
+s(t) = 4t³ − 6t² + 2
+v(t) = s'(t) = 12t² − 12t
+a(t) = v'(t) = 24t − 12
+v(t) = 0
+12t(t − 1) = 0
+t = 0 or t = 1
+a(0) = −12 and a(1) = 24
+#ne 24-12 ; 24
+## k1-3 ok
+Q(p) = 60 − 4p
+Q(5) = 60 − 20 = 40
+Q'(p) = −4
+#eq 60-20 ; 40
+## k1-4 ok
+A(w) = w(20 − w) = 20w − w²
+A'(w) = 20 − 2w = 0
+w = 10
+A(10) = 100
+#eq 10*(20-10) ; 100
+## k1-5 break 4
+A(w) = w(20 − w) = 20w − w²
+A'(w) = 20 − 2w = 0
+w = 10
+A(10) = 110
+#ne 10*(20-10) ; 110
+## k1-6 ok
+h(t) = −16t² + 64t + 80
+h(t) = 0
+−16(t² − 4t − 5) = 0
+(t − 5)(t + 1) = 0
+t = 5, since t = −1 is not possible
+#sol -16*x**2+64*x+80 ; -1,5
+## k1-7 ok
+N(t) = 500e^{0.2t}
+N(10) = 500e² ≈ 3694.5
+#true Abs(500*exp(2)-3694.5) < 0.05
+## k1-8 break 2
+N(t) = 500e^{0.2t}
+N(10) = 500e² ≈ 3649.5
+#true Abs(500*exp(2)-3649.5) > 1
+## k1-9 ok
+R(x) = 50x − x², C(x) = 10x + 100
+P(x) = R(x) − C(x) = 40x − x² − 100
+P'(x) = 40 − 2x
+P'(x) = 0 at x = 20
+#eq 50*x-x**2-10*x-100 ; 40*x-x**2-100
+## k1-10 break 2
+R(x) = 50x − x², C(x) = 10x + 100
+P(x) = R(x) − C(x) = 40x − x² + 100
+#ne 50*x-x**2-10*x-100 ; 40*x-x**2+100
+## k1-11 ok
+f(x) = 2x² − 3
+f(x) = 5
+2x² = 8
+x = ±2
+#sol 2*x**2-8 ; -2,2
+## k1-12 ok
+r(θ) = 2 sin θ, r'(θ) = 2 cos θ
+#eq diff(2*sin(x),x) ; 2*cos(x)
+## k1-13 break 1
+r(θ) = 2 sin θ, r'(θ) = −2 cos θ
+#ne diff(2*sin(x),x) ; -2*cos(x)
+## k1-14 ok
+x(t) = 5 cos(2t)
+x'(t) = −10 sin(2t)
+x''(t) = −20 cos(2t) = −4x(t)
+#eq diff(5*cos(2*x),x,2) ; -20*cos(2*x)
+## k1-15 ok
+y(x) = x² + 1
+y'(x) = 2x
+y(3) = 10, y'(3) = 6
+#eq 3**2+1 ; 10
+## k1-16 ok
+u(x) = x², v(x) = sin x
+u'(x) = 2x, v'(x) = cos x
+(uv)' = 2x sin x + x² cos x
+#eq diff(x**2*sin(x),x) ; 2*x*sin(x)+x**2*cos(x)
+## k1-17 break 3
+u(x) = x², v(x) = sin x
+u'(x) = 2x, v'(x) = cos x
+(uv)' = 2x cos x
+#ne diff(x**2*sin(x),x) ; 2*x*cos(x)
+## k1-18 ok
+u = x², v = sin x
+u' = 2x, v' = cos x
+u'v + uv' = 2x sin x + x² cos x
+#eq diff(x**2*sin(x),x) ; 2*x*sin(x)+x**2*cos(x)
+## k1-19 ok
+T(n) = n(n+1)/2
+T(4) = 4·5/2 = 10
+T(n) = 55
+n² + n − 110 = 0
+n = 10 or n = −11
+#sol x**2+x-110 ; -11,10
+## k1-20 ok
+V(x) = x(10 − 2x)² = 4x³ − 40x² + 100x
+V'(x) = 12x² − 80x + 100 = 4(3x − 5)(x − 5)
+V'(x) = 0 when x = 5/3 or x = 5
+V(5/3) = 2000/27 ≈ 74.07
+#eq Rational(5,3)*(10-Rational(10,3))**2 ; Rational(2000,27)
+## m-1 ok
+Prove 1 + 2 + ... + n = n(n+1)/2 by induction.
+Base: n = 1: 1 = 1(2)/2 = 1 ✓
+Assume true for k. Then for k+1:
+k(k+1)/2 + (k+1) = (k+1)(k/2 + 1) = (k+1)(k+2)/2
+#eq x*(x+1)/2+(x+1) ; (x+1)*(x+2)/2
+## m-2 ok
+v² = u² + 2as
+0 = 20² + 2(−5)s
+10s = 400
+s = 40 m
+#sol 400-10*x ; 40
+## m-3 ok
+a = (1, 2), b = (3, −1)
+a·b = 1·3 + 2·(−1) = 1
+|a| = √5, |b| = √10
+cos θ = 1/√50
+#eq 3-2 ; 1
+## m-4 ok
+det = 2·4 − 3·1 = 8 − 3 = 5
+#eq 2*4-3 ; 5
+## m-5 break 1
+det = 2·4 − 3·1 = 8 − 3 = 11
+#ne 5 ; 11
+## m-6 ok
+17 mod 5 = 2 because 17 = 3·5 + 2
+#eq 3*5+2 ; 17
+## m-7 ok
+n = 40, p = 0.3
+μ = np = 12
+σ² = np(1 − p) = 12 × 0.7 = 8.4
+σ = √8.4 ≈ 2.898
+#true Abs(sqrt(8.4)-2.898) < 0.0005
+## m-8 ok
+P(X ≥ 1) = 1 − P(X = 0) = 1 − 0.8³ = 1 − 0.512 = 0.488
+#eq 1-Rational(8,10)**3 ; Rational(488,1000)
+## m-9 break 1
+P(X ≥ 1) = 1 − P(X = 0) = 1 − 0.8³ = 1 − 0.512 = 0.498
+#ne 1-Rational(8,10)**3 ; Rational(498,1000)
+## m-10 ok
+Let p = price of a pen, n = price of a notebook.
+2p + 3n = 13
+p + n = 5
+p = 5 − n
+2(5 − n) + 3n = 13
+10 + n = 13
+n = 3, p = 2
+#true 2*2+3*3==13 and 2+3==5
+## m-11 ok
+ln(x+1) − ln(x) = ln 2
+ln((x+1)/x) = ln 2
+(x+1)/x = 2
+x + 1 = 2x
+x = 1
+#sol (x+1)-2*x ; 1
+## m-12 ok
+E = mc² → m = E/c²
+#true True
+## m-13 ok
+PV = nRT, so T = PV/(nR)
+#true True
+## m-14 break 1
+PV = nRT, so T = nR/(PV)
+#true True
+## m-15 ok
+Arc length: s = rθ = 6 · π/3 = 2π
+#eq 6*pi/3 ; 2*pi
+## m-16 ok
+sin²(π/6) + cos²(π/6) = 1/4 + 3/4 = 1
+#eq Rational(1,4)+Rational(3,4) ; 1
+## m-17 ok
+First term a = 5, common difference d = 3
+a_n = a + (n − 1)d = 5 + 3(n − 1) = 3n + 2
+a_20 = 62
+#eq 3*20+2 ; 62
+## m-18 break 3
+First term a = 5, common difference d = 3
+a_n = a + (n − 1)d = 5 + 3(n − 1) = 3n + 2
+a_20 = 65
+#ne 3*20+2 ; 65
+## m-19 ok
+GP: a = 2, r = 3, S_5 = 2(3⁵ − 1)/(3 − 1) = 242
+#eq 2*(3**5-1)/2 ; 242
+## m-20 ok
+The number is 10a + b with a + b = 9 and 10b + a = 10a + b + 27.
+9b − 9a = 27
+b − a = 3
+b = 6, a = 3
+#true 3+6==9 and 63==36+27
+## m-21 ok
+x² < 9
+|x| < 3
+−3 < x < 3
+#true True
+## m-23 ok
+y = mx + c, m = 2, passes through (1, 5)
+5 = 2(1) + c
+c = 3
+y = 2x + 3
+#eq 5-2 ; 3
+## m-24 ok
+f(x) = |x − 2|
+f(5) = |5 − 2| = 3, f(−1) = |−3| = 3
+#eq Abs(-3) ; 3
+## m-25 ok
+i² = −1, i³ = −i, i⁴ = 1
+#eq I**3 ; -I
+## m-26 ok
+(1 + i)² = 1 + 2i + i² = 2i
+#eq expand((1+I)**2) ; 2*I
+## m-27 ok
+x² + 4 = 0
+x² = −4
+x = ±2i
+#true (2*I)**2 == -4
+## m-28 ok
+4/x = 2/(x − 3)
+4(x − 3) = 2x
+4x − 12 = 2x
+2x = 12
+x = 6
+#sol 4*(x-3)-2*x ; 6
+## m-29 ok
+Speed = 60 mph for 2 h: distance = 60 × 2 = 120 miles
+#eq 60*2 ; 120
+## m-30 ok
+Increase of 15% on 80: 80 × 1.15 = 92
+#eq 80*Rational(115,100) ; 92
+## m-31 ok
+0.000045 = 4.5 × 10⁻⁵
+#eq Rational(45,10**6) ; Rational(45,10)*Rational(1,10**5)
+## m-32 break 1
+0.000045 = 4.5 × 10⁻⁴
+#ne Rational(45,10**6) ; Rational(45,10)*Rational(1,10**4)
+## m-33 ok
+∠A + ∠B + ∠C = 180°
+50° + 60° + C = 180°
+C = 70°
+#sol 110+x-180 ; 70
+## m-34 ok
+a² + b² = c²
+6² + b² = 10²
+b² = 100 − 36 = 64
+b = 8
+#sol 36+x**2-100 ; -8,8
+## m-35 ok
+R = R₁R₂/(R₁ + R₂) = (6 × 3)/(6 + 3) = 18/9 = 2 Ω
+#eq Rational(18,9) ; 2
+## m-36 ok
+w = 2 + 3k where k = 0, 1, 2 gives w = 2, 5, 8
+#true True
+## m-37 ok
+x^2 y' + 2xy = (x^2 y)'
+#true True
+## m-38 ok
+dy/dx = 2x
+y = x² + C
+y(0) = 3 so C = 3
+y = x² + 3
+#eq diff(x**2+3,x) ; 2*x
+## m-39 break 2
+dy/dx = 2x
+y = 2x² + C
+y(0) = 3 so C = 3
+#ne diff(2*x**2,x) ; 2*x
+## m-40 ok
+dy/dx = ky ⟹ y = Ae^{kt}
+#true True
+## m-41 ok
+Area between curves: ∫_0^1 (x − x²) dx = [x²/2 − x³/3]_0^1 = 1/2 − 1/3 = 1/6
+#eq integrate(x-x**2,(x,0,1)) ; Rational(1,6)
+## m-42 ok
+π × 5² = 78.5 (3 s.f.)
+#true Abs(25*pi-78.5) < 0.05
+## m-43 ok
+x = 2 or x = 3
+x² − 5x + 6 = 0
+#sol x**2-5*x+6 ; 2,3
+## m-44 ok
+Test point x = 0: 0² − 4 = −4 < 0
+#true -4 < 0
+## m-45 ok
+(x − 1)² ≥ 0 so x² + 1 ≥ 2x
+#true True
+## m-46 ok
+Suppose √2 = p/q. Then 2q² = p².
+#true True
+## m-47 ok
+h = 10 sin 30° = 5
+#eq 10*sin(pi/6) ; 5
+## m-48 ok
+(f + g)(x) = 2x + x² for f(x) = 2x and g(x) = x²
+#true True
+## m-49 ok
+Volume = l × w × h = 4 × 3 × 2.5 = 30 cm³
+#eq 4*3*Rational(5,2) ; 30
+## m-50 ok
+n! / (n − 2)! = n(n − 1) = 20
+n² − n − 20 = 0
+(n − 5)(n + 4) = 0
+n = 5 (n = −4 rejected)
+#sol x**2-x-20 ; -4,5
+## n1-1 ok
+W(t) = 30 + 2t
+W(12) = 30 + 24 = 54
+W(t) = 40 when 2t = 10, t = 5
+#sol 2*x-10 ; 5
+## n1-2 break 2
+W(t) = 30 + 2t
+W(12) = 30 + 24 = 56
+#ne 30+24 ; 56
+## n1-3 ok
+Find the inverse of y = (x + 1)/2.
+x = (y + 1)/2
+2x = y + 1
+y = 2x − 1
+#true True
+## n1-4 ok
+Solve 6x² + x − 2 = 0. Discriminant: 1 + 48 = 49. x = (−1 ± 7)/12, so x = 1/2 or x = −2/3.
+#sol 6*x**2+x-2 ; -Rational(2,3),Rational(1,2)
+## n1-5 break 1
+Solve 6x² + x − 2 = 0. Discriminant: 1 + 48 = 49. x = (−1 ± 7)/12, so x = 1/2 or x = −3/4.
+#sol 6*x**2+x-2 ; -Rational(2,3),Rational(1,2)
+## n1-6 ok
+f(x) = x³ − 6x² + 9x + 1
+f′(x) = 3x² − 12x + 9 = 3(x − 1)(x − 3)
+f″(x) = 6x − 12
+f″(1) = −6 < 0 so max at x = 1
+f″(3) = 6 > 0 so min at x = 3
+#eq diff(x**3-6*x**2+9*x+1,x) ; 3*(x-1)*(x-3)
+## n1-7 break 3
+f(x) = x³ − 6x² + 9x + 1
+f′(x) = 3x² − 12x + 9 = 3(x − 1)(x − 3)
+f″(x) = 6x − 9
+#ne diff(x**3-6*x**2+9*x+1,x,2) ; 6*x-9
+## n1-8 ok
+∫ cos²x dx = ∫ (1 + cos 2x)/2 dx = x/2 + (sin 2x)/4 + C
+#eq diff(x/2+sin(2*x)/4,x) ; cos(x)**2
+## n1-9 ok
+∫_0^{π/2} sin x cos x dx = [sin²x/2]_0^{π/2} = 1/2
+#eq integrate(sin(x)*cos(x),(x,0,pi/2)) ; Rational(1,2)
+## n1-10 break 1
+∫_0^{π/2} sin x cos x dx = [sin²x/2]_0^{π/2} = 1
+#ne integrate(sin(x)*cos(x),(x,0,pi/2)) ; 1
+## n1-11 ok
+3(2y − 5) − 4 = 2(y + 1) + 3
+6y − 15 − 4 = 2y + 2 + 3
+6y − 19 = 2y + 5
+4y = 24
+y = 6
+#sol 3*(2*x-5)-4-2*(x+1)-3 ; 6
+## n1-12 ok
+x² − 2x > 0
+x(x − 2) > 0
+x < 0 or x > 2
+#true 9-6 > 0
+## n1-13 break 3
+x² − 2x > 0
+x(x − 2) > 0
+x > 2
+#true (-1)**2+2 > 0
+## n1-14 ok
+√(x + 5) − √x = 1
+√(x + 5) = 1 + √x
+x + 5 = 1 + 2√x + x
+4 = 2√x
+x = 4
+#sol_in sqrt(x+5)-sqrt(x)-1 ; 4 ; 0 ; 60
+## n1-15 break 3
+√(x + 5) − √x = 1
+√(x + 5) = 1 + √x
+x + 5 = 1 + x
+#true sqrt(9)-sqrt(4)==1
+## n1-16 ok
+log₂ x + log₄ x = 3
+log₂ x + (log₂ x)/2 = 3
+(3/2) log₂ x = 3
+log₂ x = 2
+x = 4
+#sol_in log(x,2)+log(x,4)-3 ; 4 ; 1/10 ; 60
+## n1-17 ok
+sin 2x = cos x
+2 sin x cos x − cos x = 0
+cos x(2 sin x − 1) = 0
+cos x = 0 or sin x = 1/2
+#eq sin(2*x) ; 2*sin(x)*cos(x)
+## n1-18 ok
+A = 2πr² + 2πrh, r = 3, h = 5
+A = 18π + 30π = 48π ≈ 150.8
+#true Abs(48*pi-150.8) < 0.05
+## n1-19 ok
+D(p) = 200 − 5p, S(p) = 3p + 40
+200 − 5p = 3p + 40
+160 = 8p
+p = 20
+D(20) = 100
+#sol 160-8*x ; 20
+## n1-20 break 5
+D(p) = 200 − 5p, S(p) = 3p + 40
+200 − 5p = 3p + 40
+160 = 8p
+p = 20
+D(20) = 120
+#ne 200-5*20 ; 120
+## n1-21 ok
+(2 + √3)(2 − √3) = 4 − 3 = 1
+#eq (2+sqrt(3))*(2-sqrt(3)) ; 1
+## n1-22 ok
+1/(2 + √3) = (2 − √3)/(4 − 3) = 2 − √3
+#eq 1/(2+sqrt(3)) ; 2-sqrt(3)
+## n1-23 break 1
+1/(2 + √3) = 1/2 + 1/√3
+#ne 1/(2+sqrt(3)) ; Rational(1,2)+1/sqrt(3)
+## n1-24 ok
+P = 2l + 2w = 36, l = 2w
+2(2w) + 2w = 36
+6w = 36
+w = 6, l = 12
+#sol 6*x-36 ; 6
+## n1-25 ok
+Half-life 5 years: N(t) = N₀(1/2)^{t/5}
+N(10) = N₀/4
+#eq Rational(1,2)**2 ; Rational(1,4)
+## n1-26 ok
+e^{2x} − 3e^x + 2 = 0
+Let u = e^x: u² − 3u + 2 = 0
+(u − 1)(u − 2) = 0
+u = 1 ⟹ x = 0
+u = 2 ⟹ x = ln 2
+#sol exp(2*x)-3*exp(x)+2 ; 0,log(2)
+## n1-27 ok
+E(X) = 0·0.1 + 1·0.4 + 2·0.5 = 1.4
+Var(X) = E(X²) − 1.4² = 0.4 + 2.0 − 1.96 = 0.44
+#eq Rational(24,10)-Rational(196,100) ; Rational(44,100)
+## n1-28 ok
+z = x + iy, z̄ = x − iy
+z z̄ = x² + y²
+#eq expand((x+I*y)*(x-I*y)) ; x**2+y**2
+## n1-29 ok
+Chord length: c = 2r sin(θ/2) = 2(10) sin 30° = 10
+#eq 20*sin(pi/6) ; 10
+## n1-30 ok
+xe^y = 5
+e^y = 5/x
+y = ln(5/x)
+dy/dx = −1/x
+#eq diff(log(5/x),x) ; -1/x

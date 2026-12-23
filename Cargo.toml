@@ -16,6 +16,7 @@ quod-poly = { path = "crates/quod-poly" }
 quod-check = { path = "crates/quod-check" }
 quod-engine = { path = "crates/quod-engine" }
 quod-notebook = { path = "crates/quod-notebook" }
+quod-work = { path = "crates/quod-work" }
 
 [profile.release]
 opt-level = 3

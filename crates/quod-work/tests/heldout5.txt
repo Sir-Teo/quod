@@ -1,0 +1,175 @@
+## p-1 ok
+6 - (2 - x) = 9
+6 - 2 + x = 9
+4 + x = 9
+x = 5
+#sol 6-(2-x)-9 ; 5
+## p-2 break 2
+6 - (2 - x) = 9
+6 - 2 - x = 9
+4 - x = 9
+x = -5
+#sol 6-(2-x)-9 ; 5
+## p-3 ok
+Hey, can you check this? I had to solve x^2 = 6x - 9
+I moved everything over: x^2 - 6x + 9 = 0
+which factors as (x - 3)^2 = 0
+so the only solution is x = 3
+#sol x**2-6*x+9 ; 3
+## p-4 ok
+\[
+\int_1^3 (2x+1)\,dx = \left. x^2 + x \right|_1^3 = 12 - 2 = 10
+\]
+#eq integrate(2*x+1,(x,1,3)) ; 10
+## p-5 break 2
+\[
+\int_1^3 (2x+1)\,dx = \left. x^2 + x \right|_1^3 = 12 - 2 = 14
+\]
+#ne integrate(2*x+1,(x,1,3)) ; 14
+## p-6 ok
+Let the width be w. The length is w + 3, so w(w + 3) = 40.
+w² + 3w − 40 = 0
+(w + 8)(w − 5) = 0
+w = −8 or w = 5
+Width can't be negative so w = 5
+#sol x**2+3*x-40 ; -8, 5
+## p-7 ok
+log x + log 4 = 2
+log(4x) = 2
+4x = 100
+x = 25
+#eq log(25*4)/log(10) ; 2
+## p-8 break 2
+log x + log 4 = 2
+log(x + 4) = 2
+x + 4 = 100
+x = 96
+#ne log(96)/log(10)+log(4)/log(10) ; 2
+## p-9 ok
+sin 2x = 1 for 0° ≤ x ≤ 180°
+2x = 90°
+x = 45°
+#eq sin(pi/2) ; 1
+## p-10 ok
+f(x) = 3x + 2, g(x) = x^2
+f(g(x)) = 3x^2 + 2
+g(f(x)) = (3x+2)^2 = 9x^2 + 12x + 4
+#eq (3*x+2)**2 ; 9*x**2+12*x+4
+## p-11 break 2
+f(x) = 3x + 2, g(x) = x^2
+f(g(x)) = (3x + 2)^2
+#ne 3*x**2+2 ; (3*x+2)**2
+## p-12 ok
+To find the inverse of f(x) = 2x - 5:
+y = 2x - 5
+x = 2y - 5
+x + 5 = 2y
+y = (x + 5)/2
+#eq 2*((x+5)/2)-5 ; x
+## p-13 ok
+a = 2, b = 3
+a² + b² = 4 + 9 = 13
+(a + b)² = 25
+#eq 4+9 ; 13
+## p-14 break 2
+a = 2, b = 3
+a² + b² = 25
+#ne 4+9 ; 25
+## p-15 ok
+y = 2x + 1 and y = −x + 7
+2x + 1 = −x + 7
+3x = 6
+x = 2, y = 5
+#sol 2*x+1+x-7 ; 2
+## p-16 break 3
+y = 2x + 1 and y = −x + 7
+2x + 1 = −x + 7
+x = 6
+y = 13
+#sol 2*x+1+x-7 ; 2
+## p-17 ok
+Differentiate: y = √(1 − x²)
+dy/dx = ½(1 − x²)^(−½)·(−2x) = −x/√(1 − x²)
+#eq diff(sqrt(1-x**2),x) ; -x/sqrt(1-x**2)
+## p-18 break 2
+Differentiate: y = √(1 − x²)
+dy/dx = ½(1 − x²)^(−½)
+#ne diff(sqrt(1-x**2),x) ; (1-x**2)**Rational(-1,2)/2
+## p-19 ok
+0.2x + 0.5 = 0.1x + 0.9
+2x + 5 = x + 9
+x = 4
+#sol Rational(2,10)*x+Rational(5,10)-Rational(1,10)*x-Rational(9,10) ; 4
+## p-20 ok
+3(x − 1)² = 27
+(x − 1)² = 9
+x − 1 = ±3
+x = 4 or x = −2
+#sol 3*(x-1)**2-27 ; -2, 4
+## p-21 break 3
+3(x − 1)² = 27
+(x − 1)² = 9
+x − 1 = 3
+x = 4
+#sol 3*(x-1)**2-27 ; -2, 4
+## p-22 ok
+Hence dy/dx = 0 when 6x² − 6 = 0, giving x² = 1 and x = ±1.
+#sol 6*x**2-6 ; -1, 1
+## p-23 ok
+$\frac{x}{3} + \frac{x}{6} = \frac{2x}{6} + \frac{x}{6} = \frac{3x}{6} = \frac{x}{2}$
+#eq x/3+x/6 ; x/2
+## p-24 break 1
+$\frac{x}{3} + \frac{x}{6} = \frac{2x}{9}$
+#ne x/3+x/6 ; 2*x/9
+## p-25 ok
+Substitute x = 4 into 2x² − 3x + 1:
+2(16) − 12 + 1 = 32 − 12 + 1 = 21
+#eq 2*16-12+1 ; 21
+## p-26 break 2
+Substitute x = 4 into 2x² − 3x + 1:
+2(16) − 12 + 1 = 32 − 13 = 19
+#ne 2*16-12+1 ; 19
+## p-27 ok
+x/(x+1) = 2/3 → 3x = 2x + 2 → x = 2 ✓.
+#sol x/(x+1)-Rational(2,3) ; 2
+## p-28 ok
+e^(ln 5) = 5 and ln(e^x) = x
+#eq exp(log(5)) ; 5
+## p-29 ok
+Given y = 3 when x = 2 and y = kx, 3 = 2k so k = 1.5.
+#sol 2*x-3 ; Rational(3,2)
+## p-30 ok
+x³ + 8 = (x + 2)(x² − 2x + 4)
+#eq x**3+8 ; (x+2)*(x**2-2*x+4)
+## p-31 break 1
+x³ + 8 = (x + 2)³
+#ne x**3+8 ; (x+2)**3
+## p-32 ok
+The equation 2x + 5 = 2(x + 3) becomes 2x + 5 = 2x + 6, i.e. 5 = 6, which is impossible.
+#sol 2*x+5-2*(x+3) ;
+## p-33 ok
+2 < x + 1
+1 < x
+x > 1
+#true 2 < 2+1
+## p-34 ok
+∫ (1/x + 3) dx = ln|x| + 3x + C
+#eq diff(log(x)+3*x,x) ; 1/x+3
+## p-35 break 1
+∫ sin(2x) dx = -cos(2x) + C
+#ne diff(-cos(2*x),x) ; sin(2*x)
+## p-36 ok
+5 apples cost $4, so 1 apple costs 4/5 = $0.80
+#eq Rational(4,5) ; Rational(8,10)
+## p-37 ok
+(2x)³ / (4x²) = 8x³ / (4x²) = 2x
+#eq (2*x)**3/(4*x**2) ; 2*x
+## p-38 ok
+x² = 5 ⟹ x = ±√5 ≈ ±2.236
+#sol x**2-5 ; -sqrt(5), sqrt(5)
+## p-39 ok
+Now cos(60°) = 1/2, so 10 cos(60°) = 5.
+#eq 10*cos(pi/3) ; 5
+## p-40 ok
+-3 ≤ 2x − 1 < 5 → −2 ≤ 2x < 6 → −1 ≤ x < 3
+#true -3 <= -1

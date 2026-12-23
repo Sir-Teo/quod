@@ -459,6 +459,8 @@ struct Parser {
     toks: Vec<(Tok, usize, bool)>,
     i: usize,
     math: bool,
+    /// The caller knows words that this file does not and judges them itself
+    loose: bool,
     depth: usize,
 }
 
@@ -827,6 +829,7 @@ impl Parser {
             }
             Tok::Op("+") => self.expr(480)?,
             Tok::Op("!") if !self.math => Expr::call("Not", vec![self.expr(230)?]),
+            Tok::Op("!!") if !self.math => Expr::call("Not", vec![Expr::call("Not", vec![self.expr(230)?])]),
             Tok::Eof => return self.err("The input ends too early"),
             Tok::Op(o) => {
                 self.i -= 1;
@@ -847,7 +850,7 @@ impl Parser {
         let follows = self.starts_operand() || self.is("^") || self.is("|");
         let after_number = at > 0 && self.num_at(at - 1);
         // 5 min, 30 sec, 3kg; also kg after any other factor
-        let unit = UNITS.contains(&lo.as_str()) && if func(&s).is_some() { after_number && !follows } else { after_number || self.joined(at) };
+        let unit = !self.loose && UNITS.contains(&lo.as_str()) && if func(&s).is_some() { after_number && !follows } else { after_number || self.joined(at) };
         if unit {
             self.i = at;
             return self.err(format!("“{s}” looks like a unit. I convert units, as in 5 miles to km, but can't use them inside a formula. If you mean a product, put * between the letters"));
@@ -855,7 +858,7 @@ impl Parser {
         if let Some(f) = func(&s) {
             return self.math_call(f, &s);
         }
-        if let Some((_, n)) = NAMES.iter().find(|(a, _)| *a == s || *a == lo && lo.len() > 1) {
+        if let Some((_, n)) = NAMES.iter().find(|(a, _)| *a == s || *a == lo && lo.len() > 1 && !self.loose) {
             return Ok(Expr::sym(n));
         }
         let mut ch = s.chars();
@@ -865,6 +868,9 @@ impl Parser {
         }
         if GREEK.contains(&lo.as_str()) || crate::is_constant(&s) {
             return Ok(Expr::sym(&s));
+        }
+        if self.loose {
+            return self.any_word(s);
         }
         if paren && first.is_uppercase() && n > 3 && ch.any(|c| c.is_lowercase()) {
             self.adv();
@@ -908,6 +914,24 @@ impl Parser {
         f.push(self.climb(last, 590)?);
         Ok(Expr::call("Times", f))
     }
+    /// Capitals name something, also a function; two to four small letters are a product.
+    fn any_word(&mut self, s: String) -> R<Expr> {
+        if self.is("(") && s.starts_with(char::is_uppercase) {
+            self.adv();
+            let a = self.args(")")?;
+            return Ok(Expr::call(&s, a));
+        }
+        if !(2..=4).contains(&s.len()) || !s.chars().all(|c| c.is_ascii_lowercase()) {
+            return Ok(Expr::sym(&s));
+        }
+        let (mut f, mut rest) = (vec![], s.as_str());
+        while !rest.is_empty() {
+            let (h, t) = rest.strip_prefix("pi").map_or_else(|| rest.split_at(1), |t| ("pi", t));
+            f.push(Expr::sym(NAMES.iter().find(|(a, _)| *a == h).map_or(h, |x| x.1)));
+            rest = t;
+        }
+        Ok(Expr::call("Times", f))
+    }
     /// Is token k multiplied by an operand that a space separates from it?
     fn joined(&self, k: usize) -> bool {
         self.toks[k].2 && k > 0 && matches!(&self.toks[k - 1].0, Tok::Num(_) | Tok::Id(_) | Tok::Pat(..) | Tok::Sub(_) | Tok::Op(")" | "}" | "]" | "!" | "'" | "|"))
@@ -945,6 +969,9 @@ impl Parser {
         if matches!(s.as_str(), "f" | "g" | "h") {
             self.adv();
             return Ok(Expr::call(&s, self.args(")")?));
+        }
+        if self.loose {
+            return Ok(Expr::sym(&s));
         }
         // y(x) is a value of the function y, while a(x + 1) is a product
         if let [_, (Tok::Id(x), ..), (Tok::Op(")"), ..), ..] = &self.toks[self.i..] {
@@ -1012,6 +1039,9 @@ impl Parser {
                     if !self.glued() {
                         break;
                     }
+                    if self.loose {
+                        break;
+                    }
                     if !e.is_number() {
                         return self.err(format!("Put brackets around the argument of {typed}, as in {typed}(x)"));
                     }
@@ -1022,11 +1052,12 @@ impl Parser {
             // sin pi/6 is meant as a whole; sin x/2 and sqrt 2/2 could go either way
             if self.is("/") && self.glued() && self.num_at(self.i + 1) && !self.toks[self.i + 1].2 && typed != "√" {
                 let circular = matches!(f, "Sin" | "Cos" | "Tan" | "Sec" | "Csc" | "Cot") && e.contains(&Expr::sym("Pi")) || f.starts_with("Arc");
-                if !circular || !e.variables().is_empty() {
+                if circular && e.variables().is_empty() {
+                    self.adv();
+                    e = divide(e, self.prefix()?);
+                } else if !self.loose {
                     return self.err(format!("I can't tell where the argument of {typed} ends. Write {typed}(a/b) or {typed}(a)/b"));
                 }
-                self.adv();
-                e = divide(e, self.prefix()?);
             }
             vec![if neg { negate(e) } else { e }]
         } else {
@@ -1091,7 +1122,7 @@ fn mixed_numbers(t: &mut Vec<(Tok, usize, bool)>) {
         k += 1;
     }
 }
-fn run(src: &str, math: bool) -> R<Expr> {
+fn run(src: &str, math: bool, loose: bool) -> R<Expr> {
     let chars: Vec<char> = src.chars().collect();
     let mut lx = Lexer { s: &chars, i: 0, math, open: 0 };
     let mut toks = vec![];
@@ -1106,7 +1137,7 @@ fn run(src: &str, math: bool) -> R<Expr> {
     if math {
         mixed_numbers(&mut toks);
     }
-    let mut p = Parser { toks, i: 0, math, depth: 0 };
+    let mut p = Parser { toks, i: 0, math, loose, depth: 0 };
     if *p.tok() == Tok::Eof {
         return p.err("Type something to compute");
     }
@@ -1118,11 +1149,17 @@ fn run(src: &str, math: bool) -> R<Expr> {
 }
 /// Parse Wolfram-style input such as `Integrate[x^2 Sin[x], x]`.
 pub fn parse(src: &str) -> R<Expr> {
-    run(src, false)
+    run(src, false, false)
 }
 /// Parse everyday notation such as `sin^2 x + 2xy`.
 pub fn parse_math(src: &str) -> R<Expr> {
-    run(src, true)
+    run(src, true, false)
+}
+/// Everyday notation for a caller with words of its own, such as a reader of written working. Unknown words come back as
+/// symbols and calls, and sqrt 3/2 as (sqrt 3)/2, so the caller has to refuse what it doesn't know. Never show a
+/// person the value of this without doing so.
+pub fn parse_words(src: &str) -> R<Expr> {
+    run(src, true, true)
 }
 
 #[cfg(test)]
@@ -1154,6 +1191,16 @@ mod tests {
         assert_eq!(w("0 < x < 1"), "Less[0,x,1]");
         assert_eq!(w("f''[x]"), "Derivative[2][f][x]");
         assert_eq!(w("f[g[x]]"), "f[g[x]]");
+        assert_eq!(w("!!a"), "Not[Not[a]]");
+    }
+    #[test]
+    fn words_of_the_caller() {
+        let p = |s: &str| full(&parse_words(s).unwrap());
+        assert_eq!(p("Deriv((x^2),Main)"), "Deriv[Power[x,2],Main]");
+        assert_eq!(p("sqrt 3/2"), "Times[Sqrt[3],Power[2,-1]]");
+        assert_eq!(p("LHS"), "LHS");
+        assert_eq!(p("P(1)"), "Times[P,1]");
+        assert!(parse_math("Deriv((x^2),Main)").is_err() && parse_math("sqrt 3/2").is_err() && parse_math("LHS").is_err());
     }
     #[test]
     fn student_syntax() {
