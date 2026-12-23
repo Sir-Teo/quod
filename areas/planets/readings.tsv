@@ -1,0 +1,5 @@
+radius of mars	MeanRadius[Entity["Planet", "Mars"]]	
+radius of mars in m	ConvertTo[MeanRadius[Entity["Planet", "Mars"]], "m"]	
+density of mercury	Density[Entity["ChemicalElement", "mercury"]] ; Density[Entity["Planet", "Mercury"]]	
+which planet has the largest radius	EntityMax["Planet", "MeanRadius"]	density ; mean radius
+planets with a radius below 5000 km	EntityBelow["Planet", "MeanRadius", Quantity[5000, "km"]]	

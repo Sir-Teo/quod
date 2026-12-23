@@ -6,9 +6,11 @@ publish.workspace = true
 license.workspace = true
 
 [dependencies]
+quod-area.workspace = true
 quod-num.workspace = true
 quod-expr.workspace = true
 quod-check.workspace = true
+quod-kernel.workspace = true
 quod-engine.workspace = true
 quod-work.workspace = true
 quod-life.workspace = true

@@ -1,0 +1,2 @@
+FindShortestPath	ein Weg mit den wenigsten Kanten	kürzester weg von {from} nach {to} in {g}
+GraphDiameter	der längste aller kürzesten Wege	durchmesser von {g}

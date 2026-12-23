@@ -720,13 +720,13 @@ fn same_rate(q: &mut Q) -> Out {
 }
 
 // ---------- movement ----------
-/// Names, plural for display, and length in metres.
-const LENGTHS: &[(&[&str], &str, (i64, i64))] = &[
-    (&["mile", "miles", "mi"], "miles", (1_609_344, 1000)),
-    (&["kilometer", "kilometers", "kilometre", "kilometres", "km", "kms", "k"], "km", (1000, 1)),
-    (&["meter", "meters", "metre", "metres", "m"], "m", (1, 1)),
-    (&["foot", "feet", "ft"], "feet", (3048, 10_000)),
-    (&["yard", "yards", "yd", "yds"], "yards", (9144, 10_000)),
+/// Names, and the plural for display; the last name is the one in the table of units.
+const LENGTHS: &[(&[&str], &str)] = &[
+    (&["mile", "miles", "mi"], "miles"),
+    (&["kilometer", "kilometers", "kilometre", "kilometres", "kms", "k", "km"], "km"),
+    (&["meter", "meters", "metre", "metres", "m"], "m"),
+    (&["foot", "feet", "ft"], "feet"),
+    (&["yard", "yards", "yds", "yd"], "yards"),
 ];
 #[derive(Clone)]
 struct Way {
@@ -735,7 +735,7 @@ struct Way {
 }
 impl Way {
     fn metres(&self) -> Rat {
-        &self.n * fr(LENGTHS[self.u].2 .0, LENGTHS[self.u].2 .1)
+        &self.n * metre(self.u)
     }
     fn say(&self) -> String {
         format!("{} {}", group(&show(&self.n)), LENGTHS[self.u].1)
@@ -771,7 +771,7 @@ fn speed_name(u: usize, per: i64) -> String {
     }
 }
 fn metre(u: usize) -> Rat {
-    fr(LENGTHS[u].2 .0, LENGTHS[u].2 .1)
+    quod_area::unit::size(LENGTHS[u].0.last().unwrap_or(&"m"))
 }
 fn speed_at(q: &Q, i: usize) -> Option<(Speed, usize)> {
     if !q.is_num(i) || q.t[i].pct || q.t[i].cur.is_some() {

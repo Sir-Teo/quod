@@ -56,6 +56,19 @@ impl Grade {
             verdict::Grade::NoClaim => Level::NoClaim,
         })
     }
+    /// What the kernel says about its own answer. It calls something proved only with a proof of the checker.
+    pub fn recorded(r: &quod_kernel::Record) -> Grade {
+        use quod_kernel::Grade as G;
+        Grade(match r.grade() {
+            G::Proved => Level::Proved,
+            G::Exact => Level::Exact,
+            G::Certified => Level::Enclosed,
+            G::Sourced => Level::Sourced,
+            G::Checked => Level::Checked,
+            G::Unverified => Level::Unverified,
+            _ => Level::NoClaim,
+        })
+    }
     pub fn name(self) -> &'static str {
         match self.0 {
             Level::Proved => "proved",
@@ -217,6 +230,8 @@ pub enum Body {
     Sources(Vec<Credit>),
     /// Input for the notebook that gives the same result
     Code(String),
+    /// A picture that an area drew, as markup, with places to drag; `source` is what `quod_pull` needs to draw the next one.
+    Drawing { svg: String, source: String, handles: usize },
     /// The report of quod-work on pasted working, as its own JSON and as text
     Working { json: String, text: String },
 }
@@ -299,6 +314,7 @@ impl Card {
                 format!("\"sources\":{}", list(v, |c| format!("{{\"claim\":{},\"value\":{},\"valid\":{},\"source\":{},\"licence\":{},\"url\":{},\"retrieved\":{}}}", esc(&c.claim), esc(&c.value), esc(&c.valid), esc(&c.source), esc(&c.licence), esc(&c.url), esc(&c.retrieved)))),
             ),
             Body::Code(t) => ("code", format!("\"code\":{}", cut(t))),
+            Body::Drawing { svg, source, handles } => ("drawing", format!("\"svg\":{},\"source\":{},\"handles\":{handles}", esc(svg), esc(source))),
             Body::Working { json, .. } => ("working", format!("\"report\":{json}")),
         };
         format!("{{\"id\":\"{}\",\"kind\":\"{kind}\",\"title\":{},{body}}}", self.id, esc(&self.title))

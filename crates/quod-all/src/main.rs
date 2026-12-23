@@ -1,0 +1,62 @@
+//! `ask <question>...`, `page <question>...` (as the web page answers), `eval <expression>...`, `help <name>`, `complete <part>`, `about <question>`, `gate [area]`, `teeth [area]`, `review [area]`, `lock`, `draw <question>`, `credits`, `score`
+use quod_host::{gate, help, page};
+fn main() {
+    let a: Vec<String> = std::env::args().skip(1).collect();
+    let s = quod_all::system();
+    s.left_out.iter().for_each(|(a, why)| eprintln!("The area {a} is left out: {why}"));
+    let t = s.reader.table.clone();
+    let rest = || a[1..].iter();
+    let one = a.get(1).map_or("", String::as_str);
+    match a.first().map(String::as_str) {
+        Some("ask") => rest().for_each(|q| println!("{}", s.ask(q).text(&s.reader))),
+        Some("page") => {
+            let (cx, mut brain) = (quod_ask::Context::of_locale("en-GB", Some((2026, 12, 31))), quod_engine::Engine::new());
+            rest().for_each(|q| { let (a, by) = quod_all::door::open(&s, q, &cx, &mut brain); let p = a.finish(&mut brain); println!("{by:?}\n{}", if std::env::var_os("JSON").is_some() { p.json() } else { p.text() }) })
+        }
+        Some("eval") => { let mut k = s.kernel(); rest().for_each(|q| match k.input(q) { Ok(r) => println!("{}   [{:?}]", r.show(), r.grade()), Err(m) => println!("{m}") }) }
+        Some("help") => print!("{}", help::help(&t, one).unwrap_or("There is no such name\n".into())),
+        Some("complete") => println!("{}", s.registry.complete(one).join(" ")),
+        Some("about") => { let mut k = s.kernel(); if let Some(v) = s.reader.read(one).readings.first().and_then(|r| k.answer(&r.expr, page::limits(100_000_000)).value().ok().cloned()) { page::about(&s.reader, &v).iter().for_each(|f| println!("{}   {}", f.shown(), f.usage)) } }
+        Some("credits") => help::credits(&t).iter().for_each(|c| println!("{c}")),
+        Some("score") => help::score(&t).iter().for_each(|(n, x)| println!("{n:12} {} names ({} planned), {} wordings, {} laws, {} examples, {} reviewed", x[0], x[1], x[2], x[3], x[4], x[5])),
+        Some("gate") => {
+            std::panic::set_hook(Box::new(|_| {}));
+            for n in t.areas.iter().map(|a| a.name).filter(|n| one.is_empty() || *n == one) {
+                let start = std::time::Instant::now();
+                let r = gate::check(&s, n);
+                println!("{n:12} {:5} checks {:3} faults  {:?}", r.checks, r.faults.len(), start.elapsed());
+                r.faults.iter().for_each(|f| println!("    {f}"));
+                r.open.iter().for_each(|f| println!("    has several readings: {f}"));
+                r.gaps.iter().for_each(|f| println!("    look at: {f}"));
+                r.unread.iter().for_each(|f| println!("    not reviewed: {f}"));
+            }
+        }
+        Some("teeth") => {
+            std::panic::set_hook(Box::new(|_| {}));
+            for n in t.areas.iter().map(|a| a.name).filter(|n| one.is_empty() || *n == one) {
+                let start = std::time::Instant::now();
+                let (v, tried) = gate::teeth(&s, n);
+                println!("{n:12} {tried} wrong answers planted, {} not noticed  {:?}", v.len(), start.elapsed());
+                v.iter().for_each(|f| println!("    {f}"));
+            }
+        }
+        // Ready to be put into reviewed.tsv of the area by somebody who has read the entry and did not write it
+        Some("review") => quod_all::DUE.lines().filter(|l| one.is_empty() || l.split('\t').next() == Some(one)).for_each(|l| {
+            let f: Vec<&str> = l.split('\t').collect();
+            println!("{}\t{}\t<reader>\t<date>{}", f[1], f[2], if f[3].is_empty() { String::new() } else { format!("    # {}", f[3]) });
+        }),
+        Some("lock") => quod_all::lock::readings(&s).iter().for_each(|(a, text)| {
+            let f = quod_all::lock::file(a);
+            if std::fs::read_to_string(&f).unwrap_or_default() != *text {
+                println!("{}", f.display());
+                std::fs::write(f, text).expect("the folder can be written");
+            }
+        }),
+        Some("draw") => {
+            let p = s.ask(one);
+            let all = p.answers.iter().flat_map(|a| std::iter::once(&a.line).chain(&a.cards));
+            match all.filter_map(|l| quod_host::draw::svg(l.record.value().ok()?, 400.0)).next() { Some(x) => println!("{x}"), None => println!("There is no picture") }
+        }
+        _ => println!("ask, page, eval, help, complete, about, gate, teeth, review, lock, draw, credits or score"),
+    }
+}

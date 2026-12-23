@@ -2,6 +2,7 @@
 use crate::found::*;
 use crate::page::*;
 use crate::words::*;
+use quod_area::unit;
 use quod_check as check;
 use quod_engine::arith::{div, i, mul};
 use quod_engine::{numeric, units};
@@ -1089,7 +1090,7 @@ fn measures(t: &str) -> Option<Found> {
     if let Some(f) = try_fit(t, &["(convert) * (us) mpg|miles-per-gallon in|to|into l/100km|l/100 (km)", "(convert) * (us) mpg|miles-per-gallon in|to|into litres|liters per 100 km|kilometers|kilometres", "(convert) * l/100km|l/100 (km) in|to|into (us) mpg"], |c| {
         let v = rational(c[0]).filter(|v| *v > Rat::zero())?;
         // litres in a gallon over hundreds of kilometres in a mile
-        let k = &Rat::parse("3.785411784")? / &Rat::parse("0.01609344")?;
+        let k = &(&unit::size("gal") * &Rat::from(100_000_000)) / &unit::size("mi");
         let r = &k / &v;
         let to = if t.to_lowercase().trim_end().ends_with("mpg") { "miles per gallon" } else { "litres per 100 km" };
         let line = plain(&round_to(&r, 4));

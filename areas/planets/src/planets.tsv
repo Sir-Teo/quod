@@ -1,0 +1,10 @@
+#source	NASA/JPL Solar System Dynamics	free with credit	2026-12
+key	names	MeanRadius:km:mean radius,radius	Density:g/cm^3:density
+Mercury	mercury	2439.4	5.4289
+Venus	venus	6051.8	5.243
+Earth	earth	6371.0084	5.5134
+Mars	mars	3389.50	3.9340
+Jupiter	jupiter	69911	1.3262
+Saturn	saturn	58232	0.6871
+Uranus	uranus	25362	1.270
+Neptune	neptune	24622	1.638

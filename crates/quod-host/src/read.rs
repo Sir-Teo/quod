@@ -1,0 +1,639 @@
+//! Plain English to a call, from the phrases in the table.
+//!
+//! 1. A phrase has to account for every word of the text. Every phrase of every area that shares a word is tried.
+//! 2. Readings that are the same call are one reading.
+//! 3. A reading loses only against one that takes all the words which an author wrote out for it, and more of them. There
+//!    are no scores and there is no order of areas, so a new area cannot take a question by being longer or later.
+//! 4. What is left over is settled by the public list of settled words; the page names the reading that was not taken.
+//! 5. If several are still left, the page shows each with its answer. Nobody chooses in silence.
+use crate::table::{Bad, Does, Fit, Form, Param, Table};
+use quod_area::{fold, unit};
+use quod_expr::Expr;
+use std::cell::{Cell, RefCell};
+use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
+
+#[derive(Clone, Debug)]
+enum Part {
+    /// Any one of these word sequences.
+    Lit(Vec<Vec<u32>>),
+    Hole(usize),
+}
+struct Phrase {
+    form: usize,
+    parts: Vec<Part>,
+    lang: &'static str,
+}
+#[derive(Clone, Debug)]
+pub struct Reading {
+    /// `None` for a bare value such as the name of an element.
+    pub form: Option<usize>,
+    pub gives: usize,
+    pub expr: Expr,
+    /// The places of the words that the author of a phrase or a table wrote out.
+    pub words: u64,
+    /// Words that were left out, each of them known to carry no meaning here.
+    pub unused: Vec<String>,
+    /// What had to be added to what was typed: "2 is taken as 2 kg".
+    pub assumed: Vec<String>,
+    pub lang: &'static str,
+}
+impl Reading {
+    fn value(gives: usize, expr: Expr, words: u64) -> Reading {
+        Reading { form: None, gives, expr, words, unused: vec![], assumed: vec![], lang: "" }
+    }
+}
+#[derive(Default, Debug)]
+pub struct Heard {
+    /// The readings that are left: none, one, or several that are equally good.
+    pub readings: Vec<Reading>,
+    /// Settled in favour of another, with the reason.
+    pub settled: Vec<(Reading, String)>,
+}
+struct Settled {
+    word: String,
+    win: String,
+    lose: String,
+    why: String,
+}
+pub struct Reader {
+    pub table: Arc<Table>,
+    words: HashMap<String, u32>,
+    phrases: Vec<Phrase>,
+    /// Under its rarest word.
+    index: HashMap<u32, Vec<u32>>,
+    /// Formulas and systems: the form, the words for the thing itself, and which letters a word can mean.
+    laws: Vec<(usize, Vec<Vec<String>>, Vec<(Vec<String>, Vec<usize>)>)>,
+    by_label: HashMap<String, Vec<usize>>,
+    settled: Vec<Settled>,
+}
+const FRAMES: &[&str] = &["what is", "what's", "whats", "what are", "how much is", "find", "calculate", "compute", "work out", "please", "show me", "show", "tell me", "give me", "was ist", "wie groß ist", "berechne"];
+const SMALL: &[&str] = &["the", "a", "an", "der", "die", "das"];
+/// Between the numbers of a formula question.
+const LINKS: &[&str] = &["of", "with", "at", "is", "and", "for", "has", "having", "that", "=", ",", "in", "to", "by", "when", "if", "its", "from"];
+/// Shown as not used.
+const THINGS: &[&str] = &["ball", "car", "object", "body", "stone", "block", "moving", "travelling", "lifted", "falling", "weight"];
+const DEEPEST: usize = 3;
+const LONGEST: usize = 60;
+/// So many meanings of a list of things are kept.
+const MOST: usize = 32;
+
+struct Text<'a> {
+    raw: &'a str,
+    /// Small letters without accents, and where it stands.
+    tok: Vec<(String, usize, usize)>,
+    ids: Vec<Option<u32>>,
+    held: RefCell<HashMap<(usize, usize, usize), Vec<Reading>>>,
+    /// Put `Expected[kind, words]` where nothing fits, to say what is wrong.
+    loose: Cell<bool>,
+    /// A list whose parts can mean too many things together.
+    crowd: RefCell<Option<String>>,
+}
+fn tokens(t: &str) -> Vec<(String, usize, usize)> {
+    let mut v: Vec<(String, usize, usize)> = vec![];
+    let mut from = None;
+    for (k, c) in t.char_indices().chain([(t.len(), ' ')]) {
+        if c.is_whitespace() || c == '=' {
+            if let Some(f) = from.take() {
+                let w = &t[f..k];
+                let cut = w.trim_end_matches([',', '?', '!', ';']);
+                let cut = if cut.ends_with('.') { &cut[..cut.len() - 1] } else { cut };
+                if !cut.is_empty() {
+                    v.push((fold(cut), f, f + cut.len()));
+                }
+                w[cut.len()..].char_indices().filter(|c| c.1 == ',').for_each(|(j, _)| v.push((",".into(), f + cut.len() + j, f + cut.len() + j + 1)));
+            }
+            if c == '=' {
+                v.push(("=".into(), k, k + 1));
+            }
+        } else if from.is_none() {
+            from = Some(k);
+        }
+    }
+    v
+}
+/// `shortest path & from {a} to {b} & in {g}`: pieces that people put in any order.
+fn orders(p: &str) -> Vec<String> {
+    let v: Vec<&str> = p.split('&').map(str::trim).collect();
+    let mut out = vec![vec![]];
+    for _ in &v {
+        out = out.iter().flat_map(|o: &Vec<usize>| (0..v.len()).filter(|k| !o.contains(k)).map(|k| [&o[..], &[k]].concat()).collect::<Vec<_>>()).collect();
+    }
+    out.iter().map(|o| o.iter().map(|k| v[*k]).collect::<Vec<_>>().join(" ")).collect()
+}
+/// A phrase in plain words: the first of several choices, optional parts kept, `fill` for the parameters.
+pub fn wording(p: &str, params: &[Param], fill: &dyn Fn(usize) -> String) -> String {
+    let (mut s, mut skip) = (String::new(), false);
+    for c in p.replace(" &", "").chars() {
+        match c {
+            '[' | ']' | '(' => {}
+            '|' => skip = true,
+            ')' => skip = false,
+            c if !skip => s.push(c),
+            _ => {}
+        }
+    }
+    params.iter().enumerate().fold(s, |s, (k, p)| s.replace(&format!("{{{}}}", p.name), &fill(k)))
+}
+/// Every way to take or leave the parts in brackets.
+fn variants(p: &str) -> Vec<String> {
+    let Some(a) = p.find('[') else { return vec![p.into()] };
+    let mut depth = 0;
+    let b = p[a..].char_indices().find(|(_, c)| { depth += (*c == '[') as i32 - (*c == ']') as i32; depth == 0 }).map_or(p.len() - 1, |x| a + x.0);
+    [format!("{}{}{}", &p[..a], &p[a + 1..b], &p[b + 1..]), format!("{}{}", &p[..a], &p[b + 1..])].iter().flat_map(|q| variants(q)).collect()
+}
+fn bits(i: usize, j: usize) -> u64 {
+    (i..j.min(64)).fold(0, |m, k| m | 1 << k)
+}
+impl Reader {
+    pub fn new(table: Arc<Table>, settled: &str) -> Result<Reader, Bad> {
+        let mut r = Reader { table: table.clone(), words: HashMap::new(), phrases: vec![], index: HashMap::new(), laws: vec![], by_label: HashMap::new(), settled: vec![] };
+        for l in settled.lines().filter(|l| !l.is_empty() && !l.starts_with('#')) {
+            let [word, win, lose, why] = l.split('\t').collect::<Vec<_>>()[..] else { return Err(Bad { area: "settled.tsv", text: format!("this line cannot be read: {l}") }) };
+            r.settled.push(Settled { word: word.into(), win: win.into(), lose: lose.into(), why: why.into() });
+        }
+        let mut seen: Vec<u32> = vec![];
+        for (k, f) in table.forms.iter().enumerate() {
+            let bad = |text: String| Bad { area: f.area, text };
+            if let Does::Relation(l) | Does::System(l) = &f.does {
+                let split = |s: &str| s.split('|').map(|w| fold(w).split(' ').map(str::to_string).collect()).collect::<Vec<Vec<String>>>();
+                let names = split(f.entry.ask.first().unwrap_or(&f.name));
+                let mut words: Vec<(Vec<String>, Vec<usize>)> = vec![];
+                for (k, x) in l.letters.iter().enumerate() {
+                    for w in split(&x.words.join("|")) {
+                        match words.iter_mut().find(|o| o.0 == w) { Some(o) => o.1.push(k), None => words.push((w, vec![k])) }
+                    }
+                }
+                names.iter().for_each(|w| r.by_label.entry(w[0].clone()).or_default().push(r.laws.len()));
+                r.laws.push((k, names, words));
+                continue;
+            }
+            for (lang, text) in &f.phrases {
+                // "{x} of {y}" would fit half of all questions
+                let own = |w: &str| !w.is_empty() && !SMALL.contains(&w) && !LINKS.contains(&w);
+                if !text.split(['{', '}']).step_by(2).flat_map(|t| t.split([' ', '(', ')', '|', '[', ']', '&'])).any(own) {
+                    return Err(bad(format!("{}: the phrase \"{text}\" needs a word of its own", f.name)));
+                }
+                // Articles are read over anyway; other choices stand in round brackets
+                let mut round = 0;
+                if text.chars().any(|c| { round += (c == '(') as i32 - (c == ')') as i32; c == '|' && round == 0 }) {
+                    return Err(bad(format!("{}: \"{text}\" has a choice outside of round brackets", f.name)));
+                }
+                if text.split('&').any(|p| [('[', ']'), ('(', ')'), ('{', '}')].iter().any(|(a, b)| p.matches(*a).count() != p.matches(*b).count())) {
+                    return Err(bad(format!("{}: a bracket in \"{text}\" is not closed before the piece ends", f.name)));
+                }
+                for v in orders(text).iter().flat_map(|t| variants(t)) {
+                    let parts = r.parts(f, &v, &mut seen).map_err(|m| bad(format!("{}: {text}: {m}", f.name)))?;
+                    r.phrases.push(Phrase { form: k, parts, lang });
+                }
+            }
+        }
+        for (k, p) in r.phrases.iter().enumerate() {
+            let rare = |alts: &Vec<Vec<u32>>| alts.iter().map(|a| a.iter().map(|w| seen[*w as usize]).min().unwrap_or(u32::MAX)).max().unwrap_or(u32::MAX);
+            let best = p.parts.iter().filter_map(|x| if let Part::Lit(a) = x { Some(a) } else { None }).min_by_key(|a| rare(a));
+            let f = &table.forms[p.form];
+            let Some(best) = best else { return Err(Bad { area: f.area, text: format!("{}: a phrase needs a word of its own", f.name) }) };
+            for a in best {
+                let w = a.iter().min_by_key(|w| seen[**w as usize]).ok_or_else(|| Bad { area: f.area, text: format!("{}: an empty choice in a phrase", f.name) })?;
+                let list = r.index.entry(*w).or_default();
+                if list.last() != Some(&(k as u32)) {
+                    list.push(k as u32);
+                }
+            }
+        }
+        Ok(r)
+    }
+    fn parts(&mut self, f: &Form, p: &str, seen: &mut Vec<u32>) -> Result<Vec<Part>, String> {
+        let mut out = vec![];
+        let mut id = |w: &str| {
+            let n = self.words.len() as u32;
+            let k = *self.words.entry(fold(w)).or_insert(n);
+            if k == n { seen.push(1) } else { seen[k as usize] += 1 }
+            k
+        };
+        let mut rest = p.trim();
+        while !rest.is_empty() {
+            if let Some(r) = rest.strip_prefix('{') {
+                let (n, r) = r.split_once('}').ok_or("a { is not closed")?;
+                out.push(Part::Hole(f.params.iter().position(|p| p.name == n).ok_or_else(|| format!("there is no parameter {n}"))?));
+                rest = r.trim_start();
+            } else if let Some(r) = rest.strip_prefix('(') {
+                let (n, r) = r.split_once(')').ok_or("a ( is not closed")?;
+                out.push(Part::Lit(n.split('|').map(|a| a.split_whitespace().map(&mut id).collect()).collect()));
+                rest = r.trim_start();
+            } else {
+                let k = rest.find([' ', '{', '(']).unwrap_or(rest.len());
+                // The last "and" of a list may as well be a comma
+                out.push(Part::Lit(if &rest[..k] == "and" { vec![vec![id("and")], vec![id(",")], vec![id(","), id("and")]] } else { vec![vec![id(&rest[..k])]] }));
+                rest = rest[k..].trim_start();
+            }
+        }
+        if let Some(p) = f.params.iter().enumerate().find(|(k, p)| p.default.is_none() && !out.iter().any(|x| matches!(x, Part::Hole(j) if j == k))) {
+            return Err(format!("{} is not mentioned and has no default", p.1.name));
+        }
+        Ok(out)
+    }
+    pub fn size(&self) -> (usize, usize, usize) {
+        (self.phrases.len(), self.words.len(), self.index.values().map(Vec::len).max().unwrap_or(0))
+    }
+    fn text<'a>(&self, raw: &'a str) -> Text<'a> {
+        let mut tok = tokens(raw);
+        while let Some(n) = FRAMES.iter().map(|f| f.split(' ').collect::<Vec<_>>()).find(|f| tok.len() > f.len() && f.iter().zip(&tok).all(|(a, b)| *a == b.0)).map(|f| f.len()) {
+            tok.drain(..n);
+        }
+        if tok.last().is_some_and(|t| t.0 == "please") {
+            tok.pop();
+        }
+        let ids = tok.iter().map(|t| self.words.get(&t.0).copied()).collect();
+        Text { raw, tok, ids, held: RefCell::default(), loose: Cell::new(false), crowd: RefCell::default() }
+    }
+    /// Everything that the whole text can mean, before anything is decided.
+    fn all(&self, t: &Text) -> Vec<Reading> {
+        let n = t.tok.len();
+        if n == 0 || n > LONGEST {
+            return vec![];
+        }
+        let mut v = self.span(t, 0, n, 0);
+        v.extend(self.values(t, 0, n));
+        v.extend(self.relation(t));
+        // "... in km": the same question, and the answer in that unit
+        for p in (1..n - 1).filter(|p| t.tok[*p].0 == "in") {
+            let u = &t.raw[t.tok[p + 1].1..t.tok[n - 1].2];
+            let Some(dim) = unit::unit(u).map(|u| u.dim) else { continue };
+            let sub = Text { raw: t.raw, tok: t.tok[..p].to_vec(), ids: t.ids[..p].to_vec(), held: RefCell::default(), loose: Cell::new(false), crowd: RefCell::default() };
+            let mut inner = self.span(&sub, 0, p, 0);
+            inner.extend(self.relation(&sub));
+            inner.extend(self.typed(self.table.kind("Quantity").unwrap_or(0), sub.slice(0, p)).map(|e| Reading::value(self.table.kind("Quantity").unwrap_or(0), e, 0)));
+            for mut r in inner {
+                let k = &self.table.kinds[r.gives];
+                if k.name == "Quantity" || unit::unit(k.def.unit).is_some_and(|x| !k.def.unit.is_empty() && x.dim == dim) {
+                    r.expr = Expr::call("ConvertTo", vec![r.expr, Expr::str(u)]);
+                    r.words |= bits(p, n);
+                    v.push(r);
+                }
+            }
+        }
+        if v.is_empty() {
+            // A value by itself, if there is something to say about it.
+            v.extend((0..self.table.kinds.len()).filter(|k| !self.table.kinds[*k].entry.cards.is_empty()).filter_map(|k| Some(Reading::value(k, self.typed(k, t.slice(0, n))?, 0))));
+        }
+        v.into_iter().map(|mut r| { r.expr = spread(&r.expr); r }).collect()
+    }
+    /// Every reading before the rules, for measurements.
+    pub fn candidates(&self, raw: &str) -> Vec<Reading> {
+        self.all(&self.text(raw))
+    }
+    /// The readings that are left when everything has been compared, in an order that depends on nothing but them.
+    pub fn read(&self, raw: &str) -> Heard {
+        let t = self.text(raw);
+        let mut v = self.all(&t);
+        v.sort_by_cached_key(|r| (std::cmp::Reverse(r.words.count_ones()), r.expr.to_string()));
+        let mut seen = HashSet::new();
+        v.retain(|r| seen.insert(r.expr.clone()));
+        let words: Vec<u64> = v.iter().map(|r| r.words).collect();
+        v.retain(|r| !words.iter().any(|w| w & r.words == r.words && *w != r.words));
+        let mut settled = vec![];
+        for s in &self.settled {
+            if v.len() > 1 && t.tok.iter().any(|w| w.0 == s.word) && v.iter().any(|r| self.areas(r).contains(&s.win.as_str())) {
+                let (lose, keep): (Vec<_>, Vec<_>) = v.into_iter().partition(|r| { let a = self.areas(r); a.contains(&s.lose.as_str()) && !a.contains(&s.win.as_str()) });
+                settled.extend(lose.into_iter().map(|r| (r, s.why.clone())));
+                v = keep;
+            }
+        }
+        Heard { readings: v, settled }
+    }
+    /// The areas a reading speaks of: of its functions, and of the tables its things are in.
+    fn areas(&self, r: &Reading) -> Vec<&'static str> {
+        let mut v = vec![];
+        if let Some(f) = r.form {
+            v.push(self.table.forms[f].area);
+        }
+        r.expr.visit(&mut |t| {
+            if let Some(k) = t.args_of("Entity").and_then(|a| self.table.kind(a.first()?.as_str()?).ok()) {
+                v.push(self.table.kinds[k].area);
+            }
+            true
+        });
+        v
+    }
+    /// Phrases that cover the words from `i` to `j`.
+    fn span(&self, t: &Text, i: usize, j: usize, depth: usize) -> Vec<Reading> {
+        if depth > DEEPEST || i >= j {
+            return vec![];
+        }
+        if let Some(v) = t.held.borrow().get(&(usize::MAX, i, j)) {
+            return v.clone();
+        }
+        let mut out = vec![];
+        let mut done = HashSet::new();
+        for w in t.ids[i..j].iter().flatten() {
+            for p in self.index.get(w).into_iter().flatten().filter(|p| done.insert(**p)) {
+                let p = &self.phrases[*p as usize];
+                let there = |x: &Part| match x {
+                    Part::Lit(a) => a.iter().any(|a| a.iter().all(|w| t.ids[i..j].contains(&Some(*w)))),
+                    Part::Hole(_) => true,
+                };
+                if p.parts.len() <= j - i && p.parts.iter().all(there) {
+                    let mut args = vec![None; self.table.forms[p.form].params.len()];
+                    self.fit(t, p, 0, i, j, depth, &mut args, 0, &mut out);
+                }
+            }
+        }
+        if depth > 0 {
+            t.held.borrow_mut().insert((usize::MAX, i, j), out.clone());
+        }
+        out
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn fit(&self, t: &Text, p: &Phrase, k: usize, i: usize, j: usize, depth: usize, args: &mut Vec<Option<Reading>>, words: u64, out: &mut Vec<Reading>) {
+        let form = &self.table.forms[p.form];
+        let Some(part) = p.parts.get(k) else {
+            if i == j {
+                let mut a: Vec<Expr> = vec![];
+                for (x, q) in args.iter().zip(&form.params) {
+                    match (x, &q.default) {
+                        (Some(r), _) => a.push(r.expr.clone()),
+                        (None, Some(d)) => a.push(d.clone()),
+                        _ => return,
+                    }
+                }
+                let inner = || args.iter().flatten();
+                out.push(Reading { form: Some(p.form), gives: form.gives, expr: form.call(a), words: inner().fold(words, |w, r| w | r.words), unused: inner().flat_map(|r| r.unused.clone()).collect(), assumed: inner().flat_map(|r| r.assumed.clone()).collect(), lang: p.lang });
+            }
+            return;
+        };
+        if i >= j {
+            return;
+        }
+        match part {
+            Part::Lit(alts) => {
+                for a in alts.iter().filter(|a| i + a.len() <= j && a.iter().enumerate().all(|(d, w)| t.ids[i + d] == Some(*w))) {
+                    self.fit(t, p, k + 1, i + a.len(), j, depth, args, words | bits(i, i + a.len()), out);
+                }
+            }
+            Part::Hole(h) => {
+                // What must still follow needs a word each
+                for e in i + 1..=j - (p.parts.len() - k - 1).min(j - i) {
+                    let next = match p.parts.get(k + 1) {
+                        None => e == j,
+                        Some(Part::Lit(a)) => a.iter().any(|a| t.ids.get(e) == Some(&Some(a[0]))) || t.tok.get(e).is_some_and(|w| SMALL.contains(&w.0.as_str())),
+                        _ => true,
+                    };
+                    if next {
+                        for r in self.hole(t, form.params[*h].kind, i, e, depth) {
+                            args[*h] = Some(r);
+                            self.fit(t, p, k + 1, e, j, depth, args, words, out);
+                            args[*h] = None;
+                        }
+                    }
+                }
+            }
+        }
+        if SMALL.contains(&t.tok[i].0.as_str()) {
+            self.fit(t, p, k, i + 1, j, depth, args, words, out);
+        }
+    }
+    /// Values of a kind that the words from `i` to `j` name, write out or ask for.
+    fn hole(&self, t: &Text, kind: usize, i: usize, j: usize, depth: usize) -> Vec<Reading> {
+        if let Some(v) = t.held.borrow().get(&(kind, i, j)) {
+            return v.clone();
+        }
+        let mut v = self.single(t, kind, i, j, depth);
+        // Another kind that can stand in for this one
+        for (k, how) in self.table.kinds.iter().enumerate().flat_map(|(k, r)| r.def.becomes.iter().filter(|b| self.table.kind(b.0) == Ok(kind)).map(move |b| (k, b.1))) {
+            let Ok(how) = quod_expr::parse(how) else { continue };
+            v.extend(self.single(t, k, i, j, depth).into_iter().map(|mut r| { r.expr = crate::table::slot(&how, &r.expr); r.gives = kind; r }));
+        }
+        // "iron, copper and gold": the same question about each
+        let cut: Vec<usize> = (i..j).filter(|k| matches!(t.tok[*k].0.as_str(), "and" | ",")).collect();
+        if v.is_empty() && !cut.is_empty() {
+            let mut each: Vec<Vec<Reading>> = vec![];
+            let mut from = i;
+            for k in cut.into_iter().chain([j]) {
+                if k > from {
+                    each.push(self.single(t, kind, from, k, DEEPEST));
+                }
+                from = k + 1;
+            }
+            // Every meaning of every part: "london and rome" can be several pairs, and the page shows them all
+            let ways = each.iter().map(Vec::len).product::<usize>();
+            if ways > MOST {
+                let odd = each.iter().max_by_key(|v| v.len()).map_or(&[][..], |v| v);
+                let names: Vec<_> = odd.iter().take(4).map(|r| self.table.say(&r.expr)).collect();
+                t.crowd.replace(Some(format!("This can mean too many things together. One part can be {} ways: {} and others. Say which one is meant, or ask for one at a time.", odd.len(), names.join(", "))));
+            }
+            if each.len() > 1 && (1..=MOST).contains(&ways) {
+                let mut all: Vec<Vec<&Reading>> = vec![vec![]];
+                for part in &each {
+                    all = all.iter().flat_map(|a| part.iter().map(|r| [&a[..], &[r]].concat())).collect();
+                }
+                v.extend(all.iter().map(|w| Reading::value(kind, Expr::call("Each", w.iter().map(|r| r.expr.clone()).collect()), w.iter().fold(0, |b, r| b | r.words))));
+            }
+        }
+        if v.is_empty() && t.loose.get() && t.tok[j - 1].0 != "," {
+            // What it is instead, if that is known; else only a few words are taken for a name
+            let other = self.span(t, i, j, DEEPEST).into_iter().map(|r| r.gives).min();
+            if j - i < 4 || other.is_some() {
+                let parts = [Expr::from(kind as i64), Expr::str(t.slice(i, j))].into_iter().chain(other.map(|k| Expr::from(k as i64)));
+                v.push(Reading::value(kind, Expr::call("Expected", parts.collect()), 0));
+            }
+        }
+        t.held.borrow_mut().insert((kind, i, j), v.clone());
+        v
+    }
+    fn single(&self, t: &Text, kind: usize, i: usize, j: usize, depth: usize) -> Vec<Reading> {
+        let kinds = &self.table.kinds;
+        let is = |k: usize| kinds[k].is.contains(&kind) || kinds[k].name == "Quantity" && !kinds[kind].def.unit.is_empty();
+        let mut v: Vec<Reading> = self.values(t, i, j).into_iter().filter(|r| is(r.gives) || kinds[kind].name == "Any").collect();
+        for k in (0..kinds.len()).filter(|k| is(*k)) {
+            let unit = kinds[kind].def.unit;
+            if let Some(e) = self.typed(k, t.slice(i, j)).or_else(|| if unit.is_empty() || k != kind { None } else { unit::read_as(t.slice(i, j), unit) }).filter(|e| self.table.fit(e, kind) == Fit::Yes || kinds[kind].name == "Formula") {
+                if !v.iter().any(|r| r.expr == e) {
+                    v.push(Reading::value(k, e, 0));
+                }
+            }
+        }
+        if depth < DEEPEST {
+            v.extend(self.span(t, i, j, depth + 1).into_iter().filter(|r| is(r.gives)));
+        }
+        v
+    }
+    fn typed(&self, kind: usize, text: &str) -> Option<Expr> {
+        self.table.kinds[kind].def.read?(text)
+    }
+    /// Rows of tables with this name.
+    fn values(&self, t: &Text, i: usize, j: usize) -> Vec<Reading> {
+        if i >= j {
+            return vec![];
+        }
+        let low = t.tok[i..j].iter().map(|t| t.0.as_str()).collect::<Vec<_>>().join(" ");
+        let mut out = vec![];
+        for (k, r) in self.table.kinds.iter().enumerate() {
+            let (Some(f), Some(v)) = (&r.facts, r.names.get(&low)) else { continue };
+            out.extend(v.iter().map(|n| Reading::value(k, Expr::call("Entity", vec![Expr::str(r.name), Expr::str(f.rows[*n][0])]), bits(i, j))));
+        }
+        out
+    }
+    /// Formulas and systems: numbers and names of letters in any order. A name without a number is what is asked for.
+    fn relation(&self, t: &Text) -> Vec<Reading> {
+        let mut tried = HashSet::new();
+        t.tok.iter().filter_map(|w| self.by_label.get(&w.0)).flatten().filter(|r| tried.insert(**r)).filter_map(|r| self.law(t, &self.laws[*r])).collect()
+    }
+    fn law(&self, t: &Text, (k, names, labels): &(usize, Vec<Vec<String>>, Vec<(Vec<String>, Vec<usize>)>)) -> Option<Reading> {
+        let form = &self.table.forms[*k];
+        let (Does::Relation(l) | Does::System(l)) = &form.does else { return None };
+        let kind = |k: usize| &self.table.kinds[l.letters[k].kind];
+        let at = |i: usize, w: &[String]| w.iter().enumerate().all(|(d, x)| t.tok.get(i + d).is_some_and(|y| y.0 == *x || d + 1 == w.len() && y.0.strip_suffix('s') == Some(x)));
+        let bare = |i: usize| t.tok.get(i).and_then(|w| unit::exact(&t.raw[w.1..w.2]));
+        // A number with its unit, which may be several words: 60 miles per hour
+        let read = |i: usize, unit: &str| (1..5).rev().find_map(|n| t.tok.get(i + n - 1).and_then(|e| unit::read_as(&t.raw[t.tok[i].1..e.2], unit).or_else(|| unit::read(&t.raw[t.tok[i].1..e.2]))).map(|q| (n, q)));
+        let (mut i, mut words, mut unused, mut there) = (0, 0, vec![], false);
+        let mut asked: Vec<Vec<usize>> = vec![];
+        // The letters that the last name can mean, and whether a number has followed
+        let mut last: Option<(Vec<usize>, bool)> = None;
+        let mut given: Vec<(Option<usize>, Expr)> = vec![];
+        while i < t.tok.len() {
+            let w = &t.tok[i];
+            // r = 3
+            let letter = l.letters.iter().position(|x| x.name == &t.raw[w.1..w.2] && t.tok.get(i + 1).is_some_and(|n| n.0 == "="));
+            let name = names.iter().filter(|n| at(i, n)).map(Vec::len).max().unwrap_or(0);
+            let label = labels.iter().filter(|(w, _)| at(i, w)).max_by_key(|(w, _)| w.len()).filter(|(w, _)| letter.is_none() && w.len() >= name);
+            if letter.is_some() || label.is_some() || name > 0 {
+                let n = if letter.is_some() { 1 } else { label.map_or(name, |x| x.0.len()) };
+                there |= name == n;
+                words |= bits(i, i + n);
+                if let Some(v) = letter.map(|k| vec![k]).or(label.map(|x| x.1.clone())) {
+                    asked.extend(last.take().filter(|x| !x.1).map(|x| x.0));
+                    last = Some((v, false));
+                }
+                i += n;
+                continue;
+            }
+            let free = |v: &[usize]| v.iter().copied().find(|k| !given.iter().any(|g| g.0 == Some(*k)));
+            let near = last.as_ref().and_then(|x| free(&x.0));
+            if let Some((n, q)) = read(i, near.map_or("", |k| kind(k).def.unit)).or_else(|| bare(i).map(|v| (1, v))) {
+                let near = near.filter(|k| q.is_number() || self.table.fit(&q, l.letters[*k].kind) == Fit::Yes);
+                if let (Some(_), Some(x)) = (near, last.as_mut()) {
+                    x.1 = true;
+                }
+                given.push((near, q));
+                i += n;
+                continue;
+            }
+            if THINGS.contains(&w.0.as_str()) {
+                unused.push(w.0.clone());
+            } else if !SMALL.contains(&w.0.as_str()) && !LINKS.contains(&w.0.as_str()) {
+                return None;
+            }
+            i += 1;
+        }
+        asked.extend(last.filter(|x| !x.1).map(|x| x.0));
+        if !there || given.is_empty() {
+            return None;
+        }
+        // A number without a name goes to the only letter that can take it, or to the first of several that are called alike.
+        for g in 0..given.len() {
+            if given[g].0.is_none() {
+                let q = &given[g].1;
+                let open: Vec<usize> = (0..l.letters.len()).filter(|k| !given.iter().any(|x| x.0 == Some(*k)) && !asked.iter().any(|a| a[..] == [*k]) && !q.is_number() && self.table.fit(q, l.letters[*k].kind) == Fit::Yes).collect();
+                if open.is_empty() || open.iter().any(|k| l.letters[*k].words != l.letters[open[0]].words) {
+                    return None;
+                }
+                given[g].0 = Some(open[0]);
+            }
+        }
+        // What is missing from a number that was typed without a unit, if there is no doubt about it
+        let mut assumed = vec![];
+        let mut plain = false;
+        for (k, q) in given.iter_mut() {
+            let u = kind((*k)?).def.unit;
+            let d = unit::unit(u)?.dim;
+            if !q.is_number() || d == unit::NONE {
+                continue;
+            }
+            if unit::si(d) == unit::NONE || !l.bare && !matches!(u, "K" | "XXX") {
+                assumed.push(format!("{} is taken as {} {u}", self.table.say(q), self.table.say(q)));
+                *q = unit::quantity(q.clone(), u);
+            } else {
+                plain = true;
+            }
+        }
+        let want: Vec<usize> = match &asked[..] { [v] => v.iter().copied().filter(|k| !given.iter().any(|g| g.0 == Some(*k))).collect(), _ => vec![] };
+        let val = |k: usize| given.iter().find(|g| g.0 == Some(k)).map(|g| g.1.clone());
+        let rules = Expr::list((0..l.letters.len()).filter_map(|k| Some(Expr::call("Rule", vec![Expr::str(l.letters[k].name), val(k)?]))).collect());
+        let is_system = matches!(form.does, Does::System(_));
+        if !is_system && (given.len() + 1 != l.letters.len() || want.len() != 1) {
+            return None;
+        }
+        let expr = match want[..] {
+            [k] if !is_system && !plain && k + 1 == l.letters.len() => form.call((0..k).filter_map(val).collect()),
+            [k] => Expr::call("SolveFor", vec![Expr::str(form.name), Expr::str(l.letters[k].name), rules]),
+            _ => Expr::call("SolveFor", vec![Expr::str(form.name), rules]),
+        };
+        let gives = match want[..] { [k] => l.letters[k].kind, _ => form.gives };
+        Some(Reading { form: Some(*k), gives, expr, words, unused, assumed, lang: "en" })
+    }
+    /// The question back in the words of the table.
+    pub fn echo(&self, e: &Expr) -> String {
+        if let Some([q, u]) = e.args_of("ConvertTo") {
+            return format!("{} in {}", self.echo(q), u.as_str().unwrap_or(""));
+        }
+        if e.is_list() {
+            return e.args().iter().map(|x| self.echo(x)).collect::<Vec<_>>().join("; ");
+        }
+        let fits = |f: &&Form| f.prefix.len() + f.params.len() == e.args().len() && f.prefix[..] == e.args()[..f.prefix.len()] && e.args()[f.prefix.len()..].iter().zip(&f.params).all(|(a, p)| self.table.fit(a, p.kind) != Fit::No);
+        let form = e.head_name().and_then(|h| self.table.by_name.get(h)).and_then(|v| v.iter().map(|k| &self.table.forms[*k]).find(fits));
+        if let Some((f, Does::Relation(l))) = form.map(|f| (f, &f.does)) {
+            let given: Vec<_> = e.args().iter().zip(&l.letters).map(|(a, x)| format!("{} {}", x.key, self.echo(a))).collect();
+            return format!("{} where {}", f.entry.ask.first().map_or(f.name, |a| a.split('|').next().unwrap_or(a)), given.join(" and "));
+        }
+        let Some((f, p)) = form.and_then(|f| f.phrases.first().filter(|_| !matches!(f.does, Does::Relation(_) | Does::System(_))).map(|p| (f, &p.1))) else { return self.table.say(e) };
+        // The optional part stays: it names what was assumed
+        wording(p, &f.params, &|k| self.echo(&e.args()[f.prefix.len() + k]))
+    }
+    /// The one place of a phrase that did not get what it needs, as a sentence.
+    pub fn misfit(&self, raw: &str) -> Option<String> {
+        let t = self.text(raw);
+        t.loose.set(true);
+        let n = t.tok.len();
+        let places = |e: &Expr| { let mut v = vec![]; e.visit(&mut |x| { v.extend(x.args_of("Expected").map(<[Expr]>::to_vec)); true }); v };
+        let all = self.span(&t, 0, n.min(LONGEST), 0);
+        if let Some(m) = t.crowd.take() {
+            return Some(m);
+        }
+        let r = all.into_iter().filter(|r| places(&r.expr).len() == 1).max_by_key(|r| (r.words.count_ones(), std::cmp::Reverse(r.expr.to_string())))?;
+        let p = places(&r.expr).pop()?;
+        let (kind, text) = (p[0].as_i64()? as usize, p[1].as_str()?);
+        let low = fold(text);
+        let is = p.get(2).and_then(Expr::as_i64).map(|k| k as usize).or_else(|| self.table.kinds.iter().position(|k| k.names.contains_key(&low) || k.def.is.is_none() && k.def.read.and_then(|f| f(text)).is_some()));
+        Some(format!("This needs {}, and \"{text}\" is {}.", self.table.describe(kind), is.map_or("none that is known here".into(), |k| self.table.describe(k))))
+    }
+    /// The words that no phrase and no table knows, and questions near by that work.
+    pub fn declined(&self, raw: &str) -> (Vec<String>, Vec<&'static str>) {
+        let tok = tokens(raw);
+        let label = |w: &str| self.laws.iter().any(|r| r.1.iter().chain(r.2.iter().map(|l| &l.0)).any(|a| a.iter().any(|x| x == w)));
+        let known = |w: &str| self.words.contains_key(w) || SMALL.contains(&w) || LINKS.contains(&w) || THINGS.contains(&w) || label(w) || w.starts_with(|c: char| c.is_ascii_digit() || c == '-' || c == '=') || unit::unit(w).is_some() || FRAMES.iter().any(|f| f.split(' ').any(|x| x == w)) || self.table.kinds.iter().any(|k| k.names.contains_key(w));
+        let odd = tok.iter().filter(|t| !known(&t.0)).map(|t| raw[t.1..t.2].to_string()).collect();
+        let mut near: HashMap<usize, usize> = HashMap::new();
+        for w in tok.iter().filter_map(|t| self.words.get(&t.0)) {
+            self.index.get(w).into_iter().flatten().take(50).for_each(|p| *near.entry(self.phrases[*p as usize].form).or_default() += 1);
+        }
+        let mut near: Vec<_> = near.into_iter().map(|(f, n)| (std::cmp::Reverse(n), f)).collect();
+        near.sort();
+        (odd, near.iter().filter_map(|(_, f)| self.table.forms[*f].entry.examples.iter().find(|q| !q.0.contains('[') && !q.1.starts_with("refused")).map(|q| q.0)).fold(vec![], |mut v, q| { if v.len() < 3 && !v.contains(&q) { v.push(q) } v }))
+    }
+}
+impl<'a> Text<'a> {
+    fn slice(&self, i: usize, j: usize) -> &'a str {
+        &self.raw[self.tok[i].1..self.tok[j - 1].2]
+    }
+}
+/// `f[Each[a, b]]` as `{f[a], f[b]}`; two of them pair up with nothing and stay, which the caller cannot answer.
+fn spread(e: &Expr) -> Expr {
+    let mut found = vec![];
+    e.visit(&mut |t| { if t.head_name() == Some("Each") { found.push(t.clone()); } true });
+    match &found[..] {
+        [one] => Expr::list(one.args().iter().map(|a| e.subst_raw(one, a)).collect()),
+        _ => e.clone(),
+    }
+}

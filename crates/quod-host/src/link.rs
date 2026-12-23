@@ -1,0 +1,458 @@
+//! The one place where areas and the kernel meet: every signature of a name stands behind one function of the kernel.
+use crate::table::{put, Bad, Chosen, Does, Form, Table};
+use crate::{claims, solve, World};
+use quod_area::{self as area, fold, unit, Host, No};
+use quod_expr::{Expr, Source, Sym};
+use quod_kernel::{attr, Basis, Body, Cx, Found, Function, Kind, Out, Package, Registry, Said, Step, Stop};
+use std::cell::RefCell;
+use std::sync::Arc;
+
+/// Changes a result on purpose, so that the gate can see whether anyone notices.
+pub struct Tamper {
+    /// The place of the entry in the table; all others are left alone.
+    pub form: usize,
+    pub how: Arc<dyn Fn(&[Expr], &Expr) -> Expr + Send + Sync>,
+}
+
+fn basis(b: area::Basis) -> Basis {
+    match b {
+        area::Basis::Unchecked => Basis::Unchecked,
+        area::Basis::Machine => Basis::Machine,
+        area::Basis::Sampled => Basis::Sampled,
+        area::Basis::Sourced => Basis::Sourced,
+        area::Basis::Certified => Basis::Certified,
+        area::Basis::Exact => Basis::Exact,
+    }
+}
+/// What an entry may claim: what nobody but its author has read is at most tried at some places.
+pub(crate) fn granted(f: &Form, b: area::Basis) -> Basis {
+    basis(if f.reviewed { b } else { b.min(area::Basis::Sampled) })
+}
+/// How the case is taken belongs to the result, not to the page: every door has to say it.
+pub(crate) fn inside_note(cx: &mut Cx, f: &Form) {
+    if !f.entry.taken.is_empty() {
+        cx.note(f.entry.taken);
+    }
+}
+/// The kernel as an area sees it.
+struct Of<'a, 'k> {
+    cx: &'a mut Cx<'k>,
+    /// What the kernel said when it stopped the call.
+    stop: RefCell<Option<Stop>>,
+    world: &'a dyn World,
+    form: &'a Form,
+}
+impl Of<'_, '_> {
+    fn keep<T>(&self, r: Result<T, Stop>) -> area::R<T> {
+        r.map_err(|s| {
+            *self.stop.borrow_mut() = Some(s);
+            area::Stop::raised()
+        })
+    }
+}
+impl Host for Of<'_, '_> {
+    fn value(&mut self, e: &Expr) -> area::R<Expr> {
+        let r = self.cx.value(e);
+        self.keep(r)
+    }
+    fn decide(&mut self, e: &Expr) -> Option<bool> {
+        self.cx.decide(e)
+    }
+    fn need(&mut self, pred: Expr) -> area::R<()> {
+        let r = self.cx.need(pred);
+        self.keep(r)
+    }
+    fn rests_on(&mut self, b: area::Basis) {
+        self.cx.rests_on(granted(self.form, b))
+    }
+    fn source(&mut self, s: Arc<Source>) {
+        self.cx.source(s)
+    }
+    fn note(&mut self, s: String) {
+        self.cx.note(s)
+    }
+    fn spend(&self, units: u64) -> area::R<()> {
+        self.keep(self.cx.spend(units))
+    }
+    fn room(&self, bytes: u64) -> area::R<quod_num::work::Reserved> {
+        self.keep(self.cx.reserve(bytes))
+    }
+    fn refuse(&self, why: No, text: String) -> area::Stop {
+        let kind = match why { No::Input => Kind::Input, No::Unsupported => Kind::Unsupported, No::Undefined => Kind::Undefined };
+        *self.stop.borrow_mut() = self.cx.refuse::<()>(kind, text).err();
+        area::Stop::raised()
+    }
+    fn pack(&mut self, name: &str) -> area::R<Arc<[u8]>> {
+        self.world.pack(name).map_err(|m| self.refuse(No::Unsupported, m))
+    }
+    fn incomplete(&mut self) {
+        self.cx.incomplete()
+    }
+    fn under(&self, v: Expr, conditions: Vec<Expr>) -> Expr {
+        self.cx.under(v, conditions)
+    }
+    fn needs(&mut self, from: &Expr, kept: &[Expr]) -> area::R<()> {
+        let r = self.cx.needs(from, kept);
+        self.keep(r)
+    }
+    fn attempt(&mut self, e: &Expr, units: u64) -> area::R<Result<Expr, String>> {
+        let r = self.cx.attempt(e, units);
+        self.keep(r).map(|r| r.map_err(|m| m.text))
+    }
+    fn compile(&self, es: &[Expr], vars: &[Expr]) -> Result<area::Program, Expr> {
+        self.cx.compile(es, vars)
+    }
+    fn explains(&self) -> bool {
+        self.cx.explains()
+    }
+    fn step(&mut self, rule: &'static str, from: Expr, to: Expr) {
+        self.cx.step(Step::new(rule, from, to))
+    }
+}
+struct Choice {
+    name: &'static str,
+    table: Arc<Table>,
+    world: Arc<dyn World>,
+    tamper: Option<Arc<Tamper>>,
+    searches: bool,
+    /// Has one of its forms a variable of its own? Then the arguments arrive as they were typed.
+    binding: bool,
+}
+type R = Result<Said, Stop>;
+fn out(o: Out) -> R {
+    Ok(Said::Out(o))
+}
+impl Body for Choice {
+    fn searches(&self) -> bool {
+        self.searches
+    }
+    /// `apply` made the proof from the claim of the entry with exactly this value in it.
+    fn answers(&self, _: &[Expr], _: &Expr, _: &Expr) -> bool {
+        true
+    }
+    fn binds(&self, args: &[Expr]) -> Vec<Expr> {
+        let forms = self.table.by_name[self.name].iter().map(|k| &self.table.forms[*k]);
+        forms.filter_map(|f| bound(f, args.get(f.prefix.len()..)?)).flat_map(|x| [away(&x), x]).collect()
+    }
+    fn call(&self, cx: &mut Cx, args: &[Expr]) -> R {
+        let t = &*self.table;
+        // The variable of a search may have a value in this session. Such a call arrives as it was typed; the search gets
+        // another name for the variable, and the answer the old one.
+        let mut other = None;
+        let ready;
+        let args = if let Some(x) = self.binds(args).pop() {
+            if cx.value(&x)? != x {
+                other = Some((away(&x), x));
+            }
+            ready = args.iter().map(|a| cx.value(&other.as_ref().map_or(a.clone(), |(y, x)| a.subst_raw(x, y)))).collect::<Result<Vec<_>, _>>()?;
+            &ready
+        } else if self.binding {
+            ready = args.iter().map(|a| cx.value(a)).collect::<Result<Vec<_>, _>>()?;
+            &ready
+        } else {
+            args
+        };
+        let back = |e: Expr| other.as_ref().map_or(e.clone(), |(y, x)| e.subst_raw(y, x));
+        match t.choose(self.name, args) {
+            Chosen::Form(f, all) => {
+                let r = match self.apply(cx, f, &all, &back)? {
+                    r if other.is_none() => r,
+                    Said::Out(Out::Done(v)) => Said::Out(Out::Done(back(v))),
+                    Said::Out(Out::Eval(v)) => Said::Out(Out::Eval(back(v))),
+                    // The claim of the checker is about the other name, so it cannot stand in the record. It is still so.
+                    Said::Found(Found::Proved(v, _)) => Said::Found(Found::Weak(back(v), granted(f, area::Basis::Certified))),
+                    Said::Found(Found::Weak(v, b)) => Said::Found(Found::Weak(back(v), b)),
+                    Said::Found(Found::Again(v)) => Said::Found(Found::Again(back(v))),
+                    r => r,
+                };
+                let Some(tamper) = self.tamper.as_ref().filter(|w| std::ptr::eq(&t.forms[w.form], f)) else { return Ok(r) };
+                let v = match r {
+                    Said::Out(Out::Done(v)) => v,
+                    Said::Out(Out::Eval(v)) | Said::Found(Found::Weak(v, _) | Found::Proved(v, _)) => cx.value(&v)?,
+                    // A value of the kind with this name stands for itself
+                    Said::Out(Out::Same) if t.kind(self.name).is_ok() => Expr::call(self.name, all.clone()),
+                    r => return Ok(r),
+                };
+                let w = (tamper.how)(&all, &v);
+                out(if w.args_of(self.name) == Some(&all[..]) { Out::Same } else { Out::Done(w) })
+            }
+            Chosen::Wrong(f, k, a) => {
+                let kind = &t.kinds[f.params[k].kind];
+                let such = kind.def.samples.first().map(|s| format!(", such as {}", s.1)).or(kind.facts.as_ref().map(|r| format!(", such as Entity[\"{}\", \"{}\"]", kind.name, r.rows[0][0]))).unwrap_or_default();
+                cx.refuse(Kind::Input, format!("{} needs {}{such}, and got {}", self.name, t.describe(f.params[k].kind), t.say(&a)))
+            }
+            _ => out(Out::Same),
+        }
+    }
+}
+/// The variable that a search is about: `x`, or the first of `{x, 0, 1}`.
+fn bound(f: &Form, args: &[Expr]) -> Option<Expr> {
+    let a = args.get(f.params.iter().position(|p| p.name == f.entry.binds)?)?;
+    (if a.is_list() { a.at(0)? } else { a.clone() }).as_sym().map(Expr::symbol)
+}
+fn away(x: &Expr) -> Expr {
+    Expr::sym(&format!("{x}$"))
+}
+impl Choice {
+    fn apply(&self, cx: &mut Cx, f: &Form, args: &[Expr], back: &dyn Fn(Expr) -> Expr) -> R {
+        let t = &*self.table;
+        let names = || f.params.iter().map(|p| p.name).collect::<Vec<_>>();
+        match &f.does {
+            Does::Known => out(Out::Same),
+            Does::Planned => cx.refuse(Kind::Unsupported, format!("This cannot be computed yet: {}", f.usage)),
+            Does::System(_) => out(Out::Same),
+            Does::Means(e) => {
+                inside_note(cx, f);
+                cx.rests_on(granted(f, area::Basis::Exact));
+                out(Out::Eval(put(e, &names(), args)))
+            }
+            Does::Relation(l) => {
+                let v = solve::solve(cx, t, f, l, args.iter().cloned().enumerate().collect(), Some(args.len()))?;
+                out(Out::Done(v[0].1.clone()))
+            }
+            Does::Code(by, run) => {
+                let args = made(t, f, args);
+                let r = inside(cx, &*self.world, f, |c| run(c, &args))?;
+                let o = match r {
+                    area::Out::Done(v) => Out::Done(v),
+                    area::Out::Eval(v) => Out::Eval(v),
+                    _ => return out(Out::Same),
+                };
+                inside_note(cx, f);
+                cx.rests_on(granted(f, *by));
+                out(o)
+            }
+            Does::Search(run, claim) => {
+                let args = made(t, f, args);
+                let r = inside(cx, &*self.world, f, |c| run(c, &args))?;
+                let (v, by) = match r {
+                    area::Found::Answer(v, by) => (v, by),
+                    area::Found::Again(e) => return Ok(Said::Found(Found::Again(e))),
+                    _ => return Ok(Said::Found(Found::Nothing)),
+                };
+                inside_note(cx, f);
+                let proof = claim.as_ref().filter(|_| f.reviewed).and_then(|(c, whole)| Some((claims::prove(&put(&put(c, &names(), &args), &["value"], std::slice::from_ref(&v)))?, *whole)));
+                match proof {
+                    Some((p, true)) => Ok(Said::Found(Found::Proved(v, p))),
+                    Some((p, false)) => {
+                        cx.note(format!("Proved about this answer: {}. That it is the one asked for rests on the search", back(p.claim().clone())));
+                        if v.is_list() {
+                            cx.incomplete();
+                        }
+                        Ok(Said::Found(Found::Weak(v, granted(f, by.min(area::Basis::Sampled)))))
+                    }
+                    None => Ok(Said::Found(Found::Weak(v, granted(f, by)))),
+                }
+            }
+            Does::Column(k, c) => {
+                let Some(facts) = &t.kinds[*k].facts else { return out(Out::Same) };
+                let rows = args[0].args().get(1).and_then(Expr::as_str).map_or(vec![], |n| rows(t, *k, n));
+                let [row] = &rows[..] else { return cx.refuse(Kind::Undefined, one_of(t, *k, &t.say(&args[0]), &rows)) };
+                let (_, unit, words) = facts.columns[*c];
+                let (v, first) = (facts.rows[*row][*c + 2], words.split(',').next().unwrap_or(""));
+                if v.is_empty() {
+                    return cx.refuse(Kind::Undefined, format!("The source has no {first} for {}", facts.rows[*row][0]));
+                }
+                source(cx, facts, format!("{first} of {}", facts.rows[*row][0]));
+                out(Out::Done(match t.kind(unit) {
+                    Ok(j) if t.is_table(j) => entity(t, j, v),
+                    Ok(j) if t.kinds[j].name == "Text" => Expr::str(v),
+                    j => match unit::exact(v) {
+                        Some(v) if j.is_ok() => v,
+                        Some(v) => unit::quantity(v, unit),
+                        None => return cx.refuse(Kind::Unsupported, format!("The figure for {} cannot be read", facts.rows[*row][0])),
+                    },
+                }))
+            }
+            Does::Rows(k) => {
+                let Some(facts) = &t.kinds[*k].facts else { return out(Out::Same) };
+                source(cx, facts, format!("the list of {}", many(t, *k)));
+                out(Out::Done(Expr::list(facts.rows.iter().map(|r| entity(t, *k, r[0])).collect())))
+            }
+            Does::Top(k, c, more) => {
+                let (facts, v) = column(t, cx, *k, *c)?;
+                let best = if *more { v.iter().map(|x| &x.1).max() } else { v.iter().map(|x| &x.1).min() };
+                let hit: Vec<Expr> = v.iter().filter(|x| Some(&x.1) == best).map(|x| entity(t, *k, x.0)).collect();
+                source(cx, facts, format!("{} of all {}", facts.columns[*c].2.split(',').next().unwrap_or(""), many(t, *k)));
+                out(Out::Done(if hit.len() == 1 { hit[0].clone() } else { Expr::list(hit) }))
+            }
+            Does::Where(k, c, more) => {
+                let (facts, v) = column(t, cx, *k, *c)?;
+                let unit = facts.columns[*c].1;
+                let u = unit::unit(unit).or(unit::unit("")).filter(|u| unit::of(&args[0]).is_some_and(|q| q.dim == u.dim && q.coin == u.coin));
+                let Some(q) = u.and_then(|u| Some(u.show(unit::base(&args[0])?.0))).map(|q| cx.value(&q)).transpose()?.and_then(|q| q.as_rat()) else {
+                    return cx.refuse(Kind::Input, format!("{} cannot be compared with {}", t.say(&args[0]), if unit.is_empty() { "a number" } else { unit }));
+                };
+                source(cx, facts, format!("{} of all {}", facts.columns[*c].2.split(',').next().unwrap_or(""), many(t, *k)));
+                out(Out::Done(Expr::list(v.iter().filter(|x| if *more { x.1 > q } else { x.1 < q }).map(|x| entity(t, *k, x.0)).collect())))
+            }
+        }
+    }
+}
+fn many(t: &Table, k: usize) -> &'static str {
+    t.kinds[k].entry.usage.split_once('|').map_or("", |x| x.1)
+}
+/// The rows that are called this: the one with that key, or all with that name.
+fn rows(t: &Table, k: usize, n: &str) -> Vec<usize> {
+    let all = t.kinds[k].names.get(&fold(n)).cloned().unwrap_or_default();
+    match t.kinds[k].facts.as_ref().and_then(|f| all.iter().find(|r| f.rows[**r][0] == n)) { Some(r) => vec![*r], None => all }
+}
+fn one_of(t: &Table, k: usize, name: &str, v: &[usize]) -> String {
+    let all = t.kinds[k].facts.as_ref().map_or(String::new(), |f| v.iter().map(|r| f.rows[*r][0]).collect::<Vec<_>>().join(", "));
+    if v.is_empty() { format!("There is no {name} in the table") } else { format!("Several are called {name}: {all}. Write which one is meant") }
+}
+fn entity(t: &Table, k: usize, name: &str) -> Expr {
+    Expr::call("Entity", vec![Expr::str(t.kinds[k].name), Expr::str(name)])
+}
+fn source(cx: &mut Cx, f: &crate::table::Facts, claim: String) {
+    let mut s = (*f.source).clone();
+    s.claim = claim;
+    cx.source(Arc::new(s));
+}
+type Column<'t> = (&'t crate::table::Facts, Vec<(&'static str, quod_num::Rat)>);
+/// Names and figures of the rows that have one; how many have none is said.
+fn column<'t>(t: &'t Table, cx: &mut Cx, k: usize, c: usize) -> Result<Column<'t>, Stop> {
+    let Some(facts) = &t.kinds[k].facts else { return cx.refuse(Kind::Input, "There is no such table") };
+    cx.spend(20 * facts.rows.len() as u64)?;
+    let words = facts.columns[c].2;
+    // All in the unit of the column. `Table::new` has seen to it that only an empty field gives nothing.
+    let v: Vec<_> = facts.rows.iter().filter_map(|r| Some((r[0], unit::number(r[c + 2])?))).collect();
+    let miss = facts.rows.len() - v.len();
+    if miss > 0 {
+        cx.note(format!("The source gives no {} for {miss} of the {} {}", words.split(',').next().unwrap_or(""), facts.rows.len(), many(t, k)));
+    }
+    if v.is_empty() { cx.refuse(Kind::Undefined, "The source has no such figures") } else { Ok((facts, v)) }
+}
+/// Run code of an area. Whatever it does with an error, the kernel's own reason comes back.
+fn inside<T>(cx: &mut Cx, world: &dyn World, f: &Form, run: impl FnOnce(&mut area::Cx) -> area::R<T>) -> Result<T, Stop> {
+    let mut of = Of { cx, stop: RefCell::new(None), world, form: f };
+    let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(&mut area::Cx::new(&mut of))));
+    let stop = of.stop.take();
+    match r {
+        Ok(Ok(v)) => Ok(v),
+        Ok(Err(_)) if stop.is_some() => Err(stop.unwrap_or_else(|| unreachable!())),
+        Ok(Err(_)) => cx.refuse(Kind::Unsupported, format!("{} gave up without a reason", f.name)),
+        Err(_) => cx.refuse(Kind::Unsupported, format!("{} failed inside; this is a fault of the program", f.name)),
+    }
+}
+/// Arguments in the compact form of their kinds.
+fn made(t: &Table, f: &Form, args: &[Expr]) -> Vec<Expr> {
+    args.iter().zip(&f.params).map(|(a, p)| t.kinds[p.kind].def.make.filter(|_| a.leaf_dyn().is_none()).and_then(|m| m(a)).unwrap_or(a.clone())).collect()
+}
+/// How the language says that an argument is of this kind, for definitions kept with a value.
+fn blank(t: &Table, name: &str, k: usize) -> Result<String, String> {
+    match &t.kinds[k] {
+        r if r.def.is.is_none() => Ok(format!("{name}_{}", r.name)),
+        r if r.name == "Quantity" => Ok(format!("{name}_Quantity")),
+        r if r.name == "Quantities" => Ok(format!("{name}:{{__Quantity}}")),
+        r if matches!(r.name, "Number" | "Integer") => Ok(format!("{name}_?{}Q", r.name)),
+        r => Err(format!("{} cannot be an argument of a function that the kernel has already", r.name)),
+    }
+}
+/// The function table for the kernel. For a name that the kernel has already, `Plus` or `Length`, the definitions are kept
+/// with the values: `Quantity /: Plus[a_Quantity, b_Quantity] := PlusOf[a, b]`. Whoever adds numbers pays nothing for it.
+pub fn registry(table: &Arc<Table>, world: Arc<dyn World>, tamper: Option<Arc<Tamper>>) -> Result<Arc<Registry>, Bad> {
+    let base = |text: String| Bad { area: "basics", text };
+    let own = quod_bridge::registry(&[]).map_err(base)?;
+    let heads = vec![Function::new("Quantity", "Quantity[v, unit] is a measured or defined amount"), Function::new("Entity", "Entity[table, name] is a row of a table of facts").body(Box::leak(Box::new(Key(table.clone()))))];
+    let (mut new, mut kept) = (heads, String::new());
+    let mut names: Vec<_> = table.by_name.iter().collect();
+    names.sort();
+    for (name, v) in names {
+        let forms = || v.iter().map(|k| &table.forms[*k]).filter(|f| !matches!(f.does, Does::Known | Does::System(_)));
+        let old = own.get(Sym::new(name)).is_some();
+        if !old && v.iter().any(|k| matches!(table.forms[*k].does, Does::Known)) {
+            return Err(Bad { area: table.forms[v[0]].area, text: format!("{name}: the kernel has no function of this name") });
+        }
+        let Some(first) = forms().next() else { continue };
+        let n = |f: &Form| (f.prefix.len() + f.params.iter().filter(|p| p.default.is_none()).count(), f.prefix.len() + f.params.len());
+        let (lo, hi) = forms().map(n).fold((usize::MAX, 0), |a, b| (a.0.min(b.0), a.1.max(b.1)));
+        let binding = forms().any(|f| !f.entry.binds.is_empty());
+        let choice = Choice { name, table: table.clone(), world: world.clone(), tamper: tamper.clone(), searches: forms().any(|f| matches!(f.does, Does::Search(..))), binding };
+        let shown: &'static str = if old { String::leak(format!("{name}Of")) } else { name };
+        let mut f = Function::new(shown, first.entry.usage).args(lo, hi).revision(forms().map(|f| f.entry.revision).max().unwrap_or(1)).body(Box::leak(Box::new(choice)));
+        // A call that could not be computed is an unknown value, not a thing with parts: `Length[PrimeFactors[n]]` is not 1.
+        // The calls of a kind's own name are values.
+        if table.kind(name).map_or(true, |k| table.kinds[k].def.is.is_some() || table.is_table(k)) {
+            f = f.attrs(attr::STANDS);
+        }
+        let held = |k: usize| forms().any(|f| f.params.get(k).is_some_and(|p| table.kinds[p.kind].name == "Held"));
+        match (binding || held(0), binding || (1..hi).any(held)) {
+            (true, true) => f = f.attrs(attr::HOLD_ALL),
+            (true, false) => f = f.attrs(attr::HOLD_FIRST),
+            (false, true) => f = f.attrs(attr::HOLD_REST),
+            _ => {}
+        }
+        if let Some(m) = first.entry.maths {
+            f = f.derivative(m.slope).domain(m.domain);
+            if let Some(n) = m.number {
+                f = f.numeric(n);
+            }
+        }
+        if old {
+            for g in forms() {
+                let at = |m: String| Bad { area: g.area, text: format!("{name}: {m}") };
+                let v = g.params.iter().map(|p| blank(table, p.name, p.kind)).collect::<Result<Vec<_>, _>>().map_err(at)?;
+                let owner = g.params.iter().map(|p| &table.kinds[p.kind]).find(|k| k.def.is.is_none() || matches!(k.name, "Quantity" | "Quantities")).ok_or_else(|| at("one argument has to be a value of an area".into()))?;
+                // What is inside a list brings nothing with it, so this one definition is kept with the function
+                let with = if owner.name == "Quantities" { String::new() } else { format!("{} /: ", owner.name) };
+                let names: Vec<_> = g.params.iter().map(|p| p.name).collect();
+                // Max takes the numbers themselves as well as a list of them
+                if let ([p], Some(_)) = (&g.params[..], own.get(Sym::new(name)).filter(|f| owner.name == "Quantities" && f.arity().1 > 8)) {
+                    kept += &format!("Quantity /: {name}[{0}__Quantity] := {shown}[{{{0}}}];\n", p.name);
+                }
+                kept += &format!("{with}{name}[{}] := {shown}[{}];\n", v.join(", "), names.join(", "));
+            }
+        }
+        new.push(f);
+    }
+    new.push(Function::new("SolveFor", "SolveFor[\"Circle\", \"area\", {\"radius\" -> 5}] is what follows from the formulas behind a name; without the second argument, everything").args(2, 3).attrs(attr::STANDS).body(Box::leak(Box::new(Turned(table.clone(), tamper.clone())))));
+    quod_bridge::registry(&[Package { name: "areas", version: "0", functions: Vec::leak(new), prelude: String::leak(kept) }]).map_err(base)
+}
+/// `SolveFor["KineticEnergy", "v", {"m" -> Quantity[2, "kg"], "KineticEnergy" -> Quantity[9, "J"]}]`
+struct Turned(Arc<Table>, Option<Arc<Tamper>>);
+impl Body for Turned {
+    fn call(&self, cx: &mut Cx, a: &[Expr]) -> R {
+        let t = &*self.0;
+        let (Some(name), Some(rules)) = (a[0].as_str(), a.last().filter(|r| r.is_list())) else { return out(Out::Same) };
+        let Some((f, l)) = t.form(name).and_then(|f| match &f.does { Does::Relation(l) | Does::System(l) => Some((f, l)), _ => None }) else {
+            return cx.refuse(Kind::Input, format!("There is no formula with the name {name}"));
+        };
+        let none = |n: &str| format!("{n} does not occur in {name}. It has {}", l.letters.iter().map(|l| l.key.clone()).collect::<Vec<_>>().join(", "));
+        let want = match a.len() {
+            3 => match a[1].as_str() { Some(w) => match l.find(w) { Some(k) => Some(k), None => return cx.refuse(Kind::Input, none(w)) }, None => return out(Out::Same) },
+            _ => None,
+        };
+        let mut given: Vec<(usize, Expr)> = vec![];
+        for r in rules.args() {
+            let Some([n, v]) = r.args_of("Rule") else { return cx.refuse(Kind::Input, "The last argument is a list such as {\"radius\" -> 5}") };
+            let Some(k) = n.as_str().and_then(|n| l.find(n)) else { return cx.refuse(Kind::Input, none(&n.to_string())) };
+            if given.iter().any(|g| g.0 == k) {
+                return cx.refuse(Kind::Input, format!("{} is given twice", l.letters[k].key));
+            }
+            given.push((k, v.clone()));
+        }
+        let v = solve::solve(cx, t, f, l, given, want)?;
+        let v = match want {
+            Some(_) => v[0].1.clone(),
+            None => Expr::list(v.into_iter().map(|(k, v)| Expr::call("Rule", vec![Expr::str(&*l.letters[k].key), v])).collect()),
+        };
+        out(Out::Done(match self.1.as_ref().filter(|w| std::ptr::eq(&t.forms[w.form], f)) { Some(w) => (w.how)(a, &v), None => v }))
+    }
+}
+/// `Entity["City", "sao paulo"]` is `Entity["City", "São Paulo"]`: one thing has one form. A table or key that this program
+/// does not have stays as it is, because it may come from the file of another.
+struct Key(Arc<Table>);
+impl Body for Key {
+    fn call(&self, cx: &mut Cx, a: &[Expr]) -> R {
+        let t = &*self.0;
+        let [kind, name] = a else { return out(Out::Same) };
+        let (Some(k), Some(n)) = (kind.as_str().and_then(|k| t.kind(k).ok()).filter(|k| t.is_table(*k)), name.as_str()) else { return out(Out::Same) };
+        let v = rows(t, k, n);
+        match (&v[..], &t.kinds[k].facts) {
+            ([r], Some(f)) if f.rows[*r][0] != n => out(Out::Done(entity(t, k, f.rows[*r][0]))),
+            ([_, _, ..], _) => cx.refuse(Kind::Input, one_of(t, k, n, &v)),
+            _ => out(Out::Same),
+        }
+    }
+}

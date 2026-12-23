@@ -7,6 +7,7 @@ use crate::Brain;
 use quod_engine::arith::{i, sub, subst};
 use quod_engine::{natural, numeric, simplify as sp};
 use quod_expr::Expr;
+use quod_area::unit::size;
 use quod_num::Rat;
 
 /// Readings that have to come before all others, with what the page says about them.
@@ -467,8 +468,8 @@ fn fuel(t: &str) -> Reply {
     try_fit(t, &["(what|convert|how) (is|much) (is) * mpg|miles-per-gallon (uk|us|imperial) (in|to|as) l/100km|l/100-km|litres-per-100km|liters-per-100km|litres-per-100-km|liters-per-100-km", "(what|convert|how) (is|much) (is) * l/100km|l/100-km|litres-per-100km|liters-per-100km|litres-per-100-km|liters-per-100-km (in|to|as) mpg|miles-per-gallon (uk|us|imperial)", "(what|convert) (is) * mpg|miles-per-gallon (uk|us|imperial) (in|to|as) km/l|kilometres-per-litre|kilometers-per-liter"], |c| {
         let v = crate::numbers::rational(c[0]).filter(|v| !v.is_zero() && !v.is_neg())?;
         let uk = has_word(t, &["uk", "imperial"]);
-        let gallon = |uk: bool| if uk { Rat::frac(454609, 100000) } else { Rat::parse("3.785411784").unwrap() };
-        let mile = Rat::parse("1.609344").unwrap();
+        let gallon = |uk: bool| &size(if uk { "ukgallon" } else { "gallon" }) * &Rat::from(1000);
+        let mile = &size("mi") / &Rat::from(1000);
         let to_km = has_word(t, &["km l"]) || t.contains("km/l") || t.contains("per lit");
         let to_km = to_km && !t.contains("100");
         // The same formula both ways: 100 g/(v m)

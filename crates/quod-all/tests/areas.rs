@@ -1,0 +1,336 @@
+//! Two tests for all areas together, and tests of the machinery itself.
+use quod_area::{Area, Basis, Claim, Cx, Entry, Found, No, Out, Stop, R};
+use quod_expr::{wire, Expr};
+use quod_host::{gate, page::Page, Nowhere, System};
+use quod_kernel::Grade;
+use std::sync::Arc;
+mod samples;
+
+const SAMPLES: &[&Area] = &[&samples::factors::AREA, &samples::sound::AREA, &samples::triangles::AREA];
+/// As if somebody had read every entry of an area.
+fn signed(a: &Area) -> String {
+    a.entries.iter().map(|e| format!("{}\t{}\tthis test\t2026\n", a.name, e.signature())).collect()
+}
+/// The areas of the program and the samples, all of them read.
+fn everything() -> System {
+    let all = [quod_all::AREAS, SAMPLES].concat();
+    System::new(&all, quod_all::SETTLED, &all.iter().filter(|a| a.name != "molecules").map(|a| signed(a)).chain([signed(&quod_area::BASICS)]).collect::<String>(), Arc::new(Nowhere)).unwrap()
+}
+#[test]
+fn every_area_is_sound() {
+    let s = quod_all::system();
+    assert_eq!(s.left_out, vec![]);
+    for s in [s, everything()] {
+        let r = gate::check(&s, "");
+        assert_eq!(r.faults, Vec::<String>::new());
+        assert!(r.checks > 2500, "{}", r.checks);
+    }
+}
+#[test]
+fn a_wrong_answer_would_be_noticed() {
+    let s = everything();
+    for a in &s.reader.table.areas {
+        assert_eq!(gate::teeth(&s, a.name).0, Vec::<String>::new());
+    }
+}
+#[test]
+fn no_folder_is_forgotten() {
+    let mut there: Vec<_> = std::fs::read_dir("../../areas").unwrap().map(|d| d.unwrap().file_name().into_string().unwrap()).collect();
+    let mut known: Vec<_> = quod_all::AREAS.iter().map(|a| a.name.to_string()).collect();
+    there.sort();
+    known.sort();
+    assert_eq!(there, known, "add the line area-<name> to crates/quod-all/Cargo.toml");
+}
+
+/// A new area may add a meaning to a question of another one. Then this fails, the difference is looked at, and
+/// `quod-all lock` writes it down.
+#[test]
+fn questions_are_read_as_they_were() {
+    let now = quod_all::lock::readings(&quod_all::system());
+    for (area, text) in now {
+        let old = std::fs::read_to_string(quod_all::lock::file(area)).unwrap_or_default();
+        let gone: Vec<_> = old.lines().filter(|l| !text.lines().any(|x| x == *l)).collect();
+        let new: Vec<_> = text.lines().filter(|l| !old.lines().any(|x| x == *l)).collect();
+        assert!(gone.is_empty() && new.is_empty(), "{area}: before {gone:#?}, now {new:#?}\nIf that is right, run quod-all lock");
+    }
+}
+
+fn slow(_: &mut Cx, _: &[Expr]) -> R {
+    let t = std::time::Instant::now();
+    while t.elapsed().as_millis() < 1600 {}
+    Ok(Out::Done(Expr::from(1)))
+}
+fn odd(_: &mut Cx, a: &[Expr]) -> R {
+    Ok(Out::Done(Expr::from(a[0].as_i64().unwrap_or(0).wrapping_add(1))))
+}
+/// One of every mistake that an author makes.
+static BAD: Area = Area::new("bad", "Mistakes", &[
+    Entry::measure("BadMass", "kg", "bulk", &[("2 kg", "Quantity[2, \"kg\"]")]),
+    Entry::value("BadValue", "a value that nobody can read back").samples(&[("bad value", "BadValue[1]")]).read(|_| Some(Expr::call("BadValue", vec![Expr::from(2)]))),
+    Entry::relation("BadUnits[m: BadMass] -> Power", "a formula with wrong units", "m Quantity[5, \"m/s\"]").examples(&[("BadUnits[Quantity[1, \"kg\"]]", "Quantity[5, \"W\"]")]),
+    Entry::run("BadSlow[n: Integer] -> Integer", "spends time and does not say so", Basis::Exact, slow).cite("-").examples(&[("1", "1")]),
+    Entry::run("BadPanic[n: Integer] -> Integer", "panics", Basis::Exact, |_, a| Ok(Out::Done(a[7].clone()))).cite("-").examples(&[("1", "1")]),
+    Entry::run("BadStop[n: Integer] -> Integer", "gives up without a word", Basis::Exact, |_, _| Err(Stop::raised())).cite("-").examples(&[("1", "1")]),
+    Entry::run("BadKind[n: Integer] -> Integer", "gives something else than it says", Basis::Exact, |_, _| Ok(Out::Done(Expr::str("text")))).cite("-").examples(&[("1", "1")]),
+    Entry::run("BadLaw[n: Integer] -> Integer", "twice the number, it says", Basis::Exact, odd).laws(&["BadLaw[n] == 2 n"]).examples(&[("BadLaw[1]", "2")]),
+    Entry::run("BadClaim[n: Integer] -> Integer", "exact without a reason", Basis::Exact, odd).examples(&[("BadClaim[1]", "2")]),
+    Entry::run("BadTests[n: Integer] -> Integer", "tested by nothing that would fail", Basis::Exact, odd).laws(&["IntegerQ[BadTests[n]]"]).examples(&[("BadTests[1] > 0", "True")]),
+    Entry::search("BadSearch[n: Integer] -> Integer", "a claim that says nothing about the question", |_, _| Ok(Found::Answer(Expr::from(5), Basis::Exact)), Claim::Whole("value == value")).examples(&[("BadSearch[1]", "5")]),
+    Entry::search("BadRoot[f: Any, x: Any] -> Any", "a wrong integral", |_, a| Ok(Found::Answer(Expr::call("Times", vec![a[0].clone(), a[1].clone()]), Basis::Exact)), Claim::Whole("D[value, x] == f")).examples(&[("BadRoot[2, 7]", "14")]),
+    Entry::search("BadWhole[n: Integer] -> Integer", "a number with the same square", |_, a| Ok(Found::Answer(a[0].clone(), Basis::Exact)), Claim::Whole("value^2 == n^2")).examples(&[("BadWhole[3]", "3")]),
+    Entry::search("BadHolds[n: Integer] -> Integer", "a number with the same square", |_, a| Ok(Found::Answer(a[0].clone(), Basis::Exact)), Claim::Holds("value^2 == n^2")).examples(&[("BadHolds[3]", "3")]),
+    Entry::run("BadLater[x: Any] -> Any", "wrong when the number comes later", Basis::Exact, |_, a| Ok(Out::Done(if a[0].is_number() { Expr::from(7) } else { a[0].clone() }))).cite("-").examples(&[("BadLater[1]", "7")]),
+    Entry::run("BadSource[n: Integer] -> Integer", "looked up somewhere", Basis::Sourced, |_, a| Ok(Out::Done(a[0].clone()))).examples(&[("BadSource[1]", "1")]),
+    Entry::run("BadHead[n: Integer] -> List", "its example shows nothing", Basis::Machine, |_, _| Ok(Out::Done(Expr::list(vec![Expr::from(1)])))).examples(&[("Head[BadHead[1]]", "List")]),
+    // Meant for something else, and one word longer than the phrase of the graphs
+    Entry::run("BadGrab[n: Any] -> Any", "takes what belongs to others", Basis::Exact, |_, a| Ok(Out::Done(a[0].clone()))).cite("-").ask(&["shortest path from 1 to {n}"]).examples(&[("BadGrab[1]", "1")]),
+]);
+fn read_all() -> String {
+    BAD.entries.iter().map(|e| format!("bad\t{}\tsomebody\t2026\n", e.signature())).collect()
+}
+fn with(more: &[&'static Area], reviewed: &str) -> System {
+    let all: Vec<_> = quod_all::AREAS.iter().chain(SAMPLES).chain(more).copied().collect();
+    System::new(&all, quod_all::SETTLED, &all.iter().filter(|a| !more.iter().any(|m| m.name == a.name) && a.name != "molecules").map(|a| signed(a)).chain([signed(&quod_area::BASICS), reviewed.into()]).collect::<String>(), Arc::new(Nowhere)).unwrap()
+}
+#[test]
+fn every_mistake_is_seen() {
+    let s = with(&[&BAD], &read_all());
+    let f = gate::check(&s, "bad").faults;
+    for (what, name) in [("units of the formula", "BadUnits"), ("spends only", "BadSlow"), ("fault of the program", "BadPanic"), ("without a reason", "BadStop"), ("not of the kind", "BadKind"), ("gives False", "BadLaw"),
+        ("claims to be exact", "BadClaim"), ("every argument", "BadSearch"), ("read as something else", "BadValue"),
+        ("just as true of", "BadWhole"), ("with a letter first", "BadLater"), ("and not where", "BadSource")] {
+        assert!(f.iter().any(|m| m.contains(what) && m.contains(name)), "{what}: {f:#?}");
+    }
+    assert!(!f.iter().any(|m| m.contains("just as true") && m.contains("BadHolds")));
+    let teeth = gate::teeth(&s, "bad").0;
+    assert!(["BadTests", "BadHead"].iter().all(|n| teeth.iter().any(|m| m.contains(n))), "{teeth:?}");
+}
+#[test]
+fn a_new_area_cannot_take_a_question() {
+    let s = with(&[&BAD], "");
+    // Its phrase shares more words with the text. It does not win by that: the page shows both.
+    let r = s.reader.read("shortest path from 1 to 4 in 1-2, 2-3, 3-1, 3-4").readings;
+    assert!(r.iter().any(|r| r.expr.head_name() == Some("FindShortestPath")), "{r:?}");
+    // And whatever the old areas have in their lists is still read and answered as before.
+    for a in quod_all::AREAS {
+        assert_eq!(gate::check(&s, a.name).faults, Vec::<String>::new());
+    }
+}
+#[test]
+fn only_the_checker_proves_and_only_a_reviewed_entry_is_exact() {
+    let s = with(&[&BAD], &read_all());
+    let g = |s: &System, q: &str| s.kernel().input(q).unwrap().grade();
+    assert_eq!(g(&s, "PrimeFactors[360]"), Grade::Proved);
+    assert_eq!(g(&s, "BadRoot[Cos[x], x]"), Grade::Unverified);
+    assert_eq!(g(&s, "BadLaw[1]"), Grade::Exact);
+    // Something was proved, and it does not settle the question
+    let k = s.kernel().input("BadHolds[3]").unwrap();
+    assert_eq!(k.grade(), Grade::Checked);
+    assert!(k.notes()[0].contains("Proved about this answer"));
+    assert_eq!(g(&s, "MolecularFormula[Molecule[\"CCO\"]]"), Grade::Checked, "nobody has read it");
+    let none = System::new(&[quod_all::AREAS, SAMPLES].concat(), "", "", Arc::new(Nowhere)).unwrap();
+    assert!(g(&none, "PrimeFactors[360]") != Grade::Proved);
+    assert_eq!(g(&none, "VertexCount[Graph[{{1,2}}]]"), Grade::Checked);
+}
+fn answers(p: &Page) -> Vec<(String, Grade)> {
+    p.answers.iter().map(|a| (a.line.record.show(), a.line.record.grade())).collect()
+}
+#[test]
+fn the_doors_agree() {
+    let s = everything();
+    for q in ["diameter of 1-2, 2-3", "molar mass of caffeine", "speed of a 2 kg ball with kinetic energy 9 J in km/h", "planets with radius above 10000 km", "main pitch of a tone of 300 Hz"] {
+        let p = s.ask(q);
+        let [a] = &p.answers[..] else { panic!("{q}") };
+        let r = s.kernel().input(&a.line.code.to_string()).unwrap();
+        assert_eq!((r.value(), r.grade()), (a.line.record.value(), a.line.record.grade()), "{q}");
+        assert_eq!((r.notes(), format!("{:?}", r.conditions())), (a.line.record.notes(), format!("{:?}", a.line.record.conditions())), "{q}");
+        assert!(r.value().is_ok(), "{q}");
+        // Every card is a cell of the notebook as well.
+        for c in &a.cards {
+            let r = s.kernel().input(&c.code.to_string()).unwrap();
+            assert_eq!((r.value(), r.grade()), (c.record.value(), c.record.grade()), "{q}: {}", c.title);
+        }
+    }
+}
+#[test]
+fn a_page_says_what_it_did() {
+    let s = everything();
+    let p = s.ask("density of mercury");
+    assert_eq!(p.answers.len(), 2, "two things have that name");
+    assert!(answers(&p).iter().all(|a| a.1 == Grade::Sourced));
+    let t = System::new(&[quod_all::AREAS, SAMPLES].concat(), "mercury\tplanets\telements\tmercury alone is the planet\n", "", Arc::new(Nowhere)).unwrap();
+    let p = t.ask("density of mercury");
+    assert_eq!((p.answers.len(), p.settled.len()), (1, 1));
+    // A card inherits what the answer rests on, although its function is exact.
+    let p = s.ask("play a tone of 440 Hz for 2 s");
+    assert_eq!(p.answers[0].cards.iter().find(|c| c.title == "Length").unwrap().record.grade(), Grade::Checked);
+    // A thing of one area where another area wants its own
+    assert_eq!(answers(&s.ask("diameter of benzene"))[0].0, "3");
+    assert_eq!(s.ask("radius of gold").misfit.unwrap(), "This needs a planet, and \"gold\" is a chemical element.");
+    assert_eq!(s.ask("perimeter of a tone of 40 Hz").misfit.unwrap(), "This needs a triangle, and \"a tone of 40 Hz\" is a sound.");
+    assert_eq!(s.ask("area of the triangle with sides 3, 4, 5").answers.len(), 1);
+    assert_eq!(s.ask("diameter of the blue house").unknown, ["blue", "house"]);
+    assert!(s.ask("chromatic number of 1-2, 2-3").text(&s.reader).contains("cannot be computed yet"));
+    assert_eq!(s.reader.read("density of iron and gold").readings[0].expr.len(), 2);
+}
+#[test]
+fn a_slip_in_a_phrase_stops_the_start() {
+    for (phrase, why) in [("of {x}", "a word of its own"), ("size [a|the] {x}", "outside of round brackets"), ("size of {x} [& please]", "not closed"), ("size of {y}", "no parameter y"), ("size", "not mentioned")] {
+        let e = Entry::run("Slip[x: Integer] -> Integer", "a slip", Basis::Exact, odd).ask(Vec::leak(vec![phrase]));
+        let a = Box::leak(Box::new(Area::new("slip", "", Vec::leak(vec![e]))));
+        let m = System::new(&[a], "", "", Arc::new(Nowhere)).unwrap().left_out.first().map_or(String::new(), |l| l.1.clone());
+        assert!(m.contains(why), "{phrase}: {m}");
+    }
+}
+#[test]
+fn values_outlive_their_area() {
+    let s = everything();
+    let g = s.kernel().input("Graph[{{b,a},{c,b}}]").unwrap().value().unwrap().clone();
+    let file = wire::encode(&g);
+    // A build without graphs opens the file, shows it and saves it unchanged.
+    let few: Vec<_> = quod_all::AREAS.iter().copied().filter(|a| a.name == "planets").collect();
+    let old = System::new(&few, "", "", Arc::new(Nowhere)).unwrap();
+    let there = old.kernel().answer(&wire::decode(&file).unwrap(), Default::default()).value().unwrap().clone();
+    assert_eq!(there.to_string(), "Graph[{a, b, c}, {{a, b}, {b, c}}]");
+    assert_eq!(s.kernel().answer(&wire::decode(&wire::encode(&there)).unwrap(), Default::default()).value().unwrap(), &g);
+}
+#[test]
+fn letters_options_formulas_and_packs() {
+    fn read(cx: &mut Cx, _: &[Expr]) -> R {
+        let n = cx.pack("weather")?.len();
+        Ok(Out::Done(Expr::from(n as i64)))
+    }
+    fn same(_: &mut Cx, a: &[Expr]) -> R {
+        Ok(Out::Done(Expr::bool(a[0].any(&mut |t| t.head_name() == Some("Power")))))
+    }
+    static MORE: Area = Area::new("more", "", &[
+        Entry::run("PackSize[n: Integer] -> Integer", "bytes", Basis::Sourced, read),
+        Entry::run("IsPower[f: Held] -> Truth", "as it was typed", Basis::Exact, same),
+        Entry::means("Doubled[f: Formula] -> Formula", "twice", "Expand[2 f]").ask(&["double {f}"]),
+    ]);
+    let s = with(&[&MORE], "");
+    let show = |q: &str| s.kernel().input(q).unwrap().show();
+    assert_eq!(show("IsPower[2^3]"), "True");
+    assert!(show("PackSize[1]").contains("The data weather is not in this program"));
+    assert_eq!(show("Length[PrimeFactors[k]]"), "Length[PrimeFactors[k]]");
+    assert_eq!(answers(&s.ask("double (x+1)^2"))[0].0, show("2+4x+2x^2"));
+    assert!(s.ask("double trouble").answers.is_empty());
+    assert_eq!(show("Quantity[1,\"km\"] + x + Quantity[500,\"m\"]"), "x + Quantity[3/2, \"km\"]");
+    let _ = No::Input;
+}
+fn show(s: &System, q: &str) -> String {
+    let r = s.kernel().input(q).unwrap();
+    r.value().map_or_else(|e| e.text.clone(), |v| v.to_string())
+}
+/// Two tables with the same names, and names that several rows share.
+static TOWNS: Area = Area::new("towns", "Towns", &[
+    Entry::facts("Town", "a town|towns", "#source\tinvented for this test\tnone\t2026\nkey\tnames\tInhabitants:Integer:population,inhabitants\tTownArea:km^2:area\tLies:Shire:county\nLondon (England)\tlondon\t8799800\t1572\tKent\nLondon (Canada)\tlondon\t422324\t420.35\tEssex\nMercury (Nevada)\tmercury\t\t\tKent\nSão Paulo\tsampa\t11451245\t1.521e3\tEssex\nRome\troma\t2749031\t1285\tKent\n"),
+    Entry::facts("Shire", "a county|counties", "#source\tinvented for this test\tnone\t2026\nkey\tnames\tShireArea:km^2:area\nKent\t\t3738\nEssex\t\t3465\n"),
+]);
+#[test]
+fn names_may_be_shared() {
+    let s = with(&[&TOWNS], "");
+    assert_eq!(s.left_out, vec![]);
+    let p = s.ask("population of london");
+    assert_eq!(p.answers.len(), 2);
+    assert!(p.answers.iter().any(|a| a.label == "London (Canada), a town"));
+    assert_eq!(s.ask("mercury").answers.len() + s.ask("mercury").more.len(), 3, "a planet, an element and a town");
+    // Lists show every pair
+    let p = s.ask("population of london and rome");
+    let shown = |p: &Page| { let mut v: Vec<_> = p.answers.iter().map(|a| a.line.record.value().unwrap().to_string()).collect(); v.sort(); v };
+    assert_eq!(shown(&p), ["{422324, 2749031}", "{8799800, 2749031}"]);
+    assert_eq!(shown(&s.ask("population of sao paulo")), ["11451245"]);
+    assert_eq!(show(&s, "Inhabitants[Entity[\"Town\", \"Sao Paulo\"]]"), "11451245");
+    assert_eq!(show(&s, "TownArea[Entity[\"Town\", \"sampa\"]]"), "Quantity[1521, \"km^2\"]");
+    assert!(show(&s, "Inhabitants[Entity[\"Town\", \"London\"]]").contains("Several are called"));
+    assert!(show(&s, "Inhabitants[Entity[\"Town\", \"Mercury (Nevada)\"]]").contains("no population"));
+    assert_eq!(show(&s, "ShireArea[Lies[Entity[\"Town\", \"Rome\"]]]"), "Quantity[3738, \"km^2\"]");
+}
+#[test]
+fn a_bad_area_does_not_stop_the_others() {
+    for (text, why) in [("7,5", "is not a number"), ("7e12x", "is not a number"), ("n/a", "is not a number")] {
+        let rows = String::leak(format!("#source\tx\ty\t2026\nkey\tnames\tSize:m:size\na\t\t{text}\n"));
+        let a: &'static Area = Box::leak(Box::new(Area::new("wrong", "", Vec::leak(vec![Entry::facts("Wrong", "a wrong|wrongs", rows)]))));
+        let s = System::new(&[quod_all::AREAS, &[a]].concat(), quod_all::SETTLED, quod_all::REVIEWED, Arc::new(Nowhere)).unwrap();
+        assert!(s.left_out[0].1.contains(why) && s.left_out[0].1.contains("Size of a"), "{:?}", s.left_out);
+        assert_eq!(answers(&s.ask("area of a circle with radius 5"))[0].0, "25*Pi");
+        assert!(!gate::check(&s, "wrong").faults.is_empty());
+    }
+    // The second of two areas with the same name of a kind
+    static TWICE: Area = Area::new("twice", "", &[Entry::measure("Mass", "kg", "mass", &[])]);
+    assert_eq!(System::new(&[&TWICE], "", "", Arc::new(Nowhere)).unwrap().left_out[0].0, "twice");
+}
+#[test]
+fn quantities_keep_their_meaning() {
+    let s = everything();
+    assert!(show(&s, "KineticEnergy[Quantity[1,\"kg\"], Quantity[1,\"m\"]]").contains("needs a speed"));
+    for q in ["LinearMomentum[Quantity[-1,\"kg\"], Quantity[1,\"m/s\"]]", "KineticEnergy[Quantity[1,\"kg\"], Quantity[3*10^8,\"m/s\"]]", "SolveFor[\"Circle\",\"radius\",{\"area\"->Quantity[-1,\"m^2\"]}]"] {
+        assert!(s.kernel().input(q).unwrap().value().is_err(), "{q}: {}", show(&s, q));
+    }
+    // A formula that somebody else has read is exact, forwards and backwards, and letters bring their conditions
+    for (q, v) in [("SolveFor[\"Circle\",\"area\",{\"r\"->5}]", "25*Pi"), ("SolveFor[\"KineticEnergy\",\"v\",{\"m\"->Quantity[2,\"kg\"],\"KineticEnergy\"->Quantity[9,\"J\"]}]", "Quantity[3, \"m/s\"]")] {
+        let r = s.kernel().input(q).unwrap();
+        assert_eq!((r.show().lines().next().unwrap_or(""), r.grade()), (v, Grade::Exact));
+    }
+    assert!(!s.kernel().input("SolveFor[\"Circle\",\"area\",{\"r\"->x}]").unwrap().conditions().is_empty());
+    assert!(show(&s, "SolveFor[\"KineticEnergy\",\"m\",{\"v\"->Quantity[0,\"m/s\"],\"KineticEnergy\"->Quantity[0,\"J\"]}]").contains("do not settle"));
+    static SHOP: Area = Area::new("shop", "", &[Entry::relation("Total1[a: Money, b: Money] -> Money", "both together", "a + b").letters(&[("a", "first"), ("b", "second")]).ask(&["both together"])]);
+    let m = with(&[&SHOP], "");
+    assert_eq!(show(&m, "Total1[Quantity[5,\"EUR\"], Quantity[7,\"EUR\"]]"), "Quantity[12, \"EUR\"]");
+    assert!(show(&m, "Total1[Quantity[5,\"EUR\"], Quantity[7,\"USD\"]]").contains("rate of exchange"));
+    assert!(show(&s, "Quantity[1,\"nonsense\"] + Quantity[1,\"m\"]").contains("nonsense"));
+    assert!(s.ask("circle with radius 5 and diameter 3 cm").answers.iter().all(|a| a.line.record.value().is_err()));
+}
+#[test]
+fn a_handle_moves_the_picture() {
+    let s = everything();
+    let v = s.kernel().input("TrianglePlot[Triangle[3,4,5]]").unwrap().value().unwrap().clone();
+    let svg = quod_host::draw::svg(&v, 400.0).unwrap();
+    assert!(svg.starts_with("<svg") && svg.contains("data-handle=\"0\""));
+    let e = quod_host::draw::pulled(&v, 0, [6.0, 2.0]).unwrap();
+    assert_eq!(s.kernel().answer(&e, Default::default()).value().unwrap().to_string(), show(&s, "TrianglePlot[Triangle[3,4,6]]"));
+    // Text is text
+    let v = s.kernel().input("Drawing[{{\"text\",{0,0},\"<script>\",\"ink\",0}},{\"range\"->{{0,1},{0,1}}}]").unwrap().value().unwrap().clone();
+    assert!(quod_host::draw::svg(&v, 100.0).unwrap().contains("&lt;script&gt;"));
+}
+#[test]
+fn a_search_has_its_variable_to_itself() {
+    fn find(cx: &mut Cx, a: &[Expr]) -> R<Found> {
+        let (f, x) = (&a[0], &a[1]);
+        // f = c x, and the answer c x^2/2
+        let c = cx.value(&Expr::call("ReplaceAll", vec![f.clone(), Expr::call("Rule", vec![x.clone(), Expr::from(1)])]))?;
+        Ok(Found::Answer(Expr::call("Times", vec![c, Expr::call("Power", vec![x.clone(), Expr::from(2)]), Expr::frac(1, 2)]), Basis::Unchecked))
+    }
+    static A: Area = Area::new("own", "", &[Entry::search("Area1[f: Any, x: Variable] -> Any", "a primitive of c x", find, Claim::Whole("D[value, x] == f")).binds("x")]);
+    let s = with(&[&A], "own\tArea1[f: Any, x: Variable] -> Any\tsomebody\t2026\n");
+    let mut k = s.kernel();
+    let r = k.input("Area1[3 x, x]").unwrap();
+    assert_eq!((r.show(), r.grade()), ("3*x^2/2".into(), Grade::Proved));
+    assert!(k.input("x = 5").unwrap().value().is_ok());
+    let r = k.input("Area1[3 x, x]").unwrap();
+    assert!(r.grade() != Grade::Proved, "its claim was about another name");
+    assert_eq!(r.show(), "75/2", "the answer speaks about x, which is 5 now");
+}
+#[test]
+fn a_review_ends_with_a_change() {
+    let dir = std::env::temp_dir().join(format!("quod-review-{}", std::process::id()));
+    std::fs::create_dir_all(dir.join("src")).unwrap();
+    let source = |law: &str, code: &str| format!("pub const AREA: Area = Area::new(\"t\", \"T\", &[\n    // a remark\n    Entry::run(\"F[x: Any] -> Any\", \"f\", Basis::Exact, f).laws(&[\"{law}\"]),\n    Entry::means(\"G[x: Any] -> Any\", \"g\", \"x\"),\n]);\nfn f() {{ {code} }}\n");
+    let write = |t: String| std::fs::write(dir.join("src/lib.rs"), t).unwrap();
+    let state = || review::read(&dir).into_iter().map(|r| r.by.is_some()).collect::<Vec<_>>();
+    write(source("F[x] == x", "1"));
+    let lines: String = review::read(&dir).iter().map(|r| format!("{}\t{}\tsomebody\t2026-12-23\n", r.sig, r.hash)).collect();
+    std::fs::write(dir.join("reviewed.tsv"), lines).unwrap();
+    assert_eq!(state(), [true, true]);
+    write(source("F[x] == x", "1").replace("a remark", "another remark"));
+    assert_eq!(state(), [true, true]);
+    write(source("F[x] == 2 x", "1"));
+    assert_eq!(state(), [false, true]);
+    write(source("F[x] == x", "2"));
+    assert_eq!(state(), [false, true], "changed code sends back what has code");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+#[allow(dead_code)]
+mod review {
+    include!("../review.rs");
+}

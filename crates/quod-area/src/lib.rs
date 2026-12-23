@@ -1,0 +1,593 @@
+//! What the author of an area writes, and all that an area may do while it computes.
+//!
+//! An area is one list of [`Entry`]. The language, plain English, page cards, help, completion, documentation, tests and
+//! the score of coverage are read off that list; no other file in the program names an area.
+//!
+//! This crate knows neither the kernel nor any door. An area therefore builds in about a second, cannot reach into the
+//! evaluator, and cannot make a proof: it can only name the claim that the host then checks.
+#![forbid(unsafe_code)]
+use quod_expr::{Expr, Leaf, Source};
+use std::sync::Arc;
+
+pub use quod_code::{Numeric, Program};
+pub mod draw;
+pub mod unit;
+
+// ---------- what a function may do ----------
+
+/// What a result rests on, the weakest first.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+pub enum Basis {
+    /// No support at all.
+    Unchecked,
+    /// Machine arithmetic without bounds.
+    Machine,
+    /// Tried at some places, or a method without a guarantee.
+    Sampled,
+    /// Read in a named source.
+    Sourced,
+    /// Inside bounds that were computed.
+    Certified,
+    /// A definition or exact arithmetic. The gate asks for a law or a citation, and a second person for a review.
+    Exact,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum No {
+    /// The question has to be changed.
+    Input,
+    /// Not possible here, or not yet.
+    Unsupported,
+    /// There is no value.
+    Undefined,
+}
+/// The call is over and the host knows why. Pass it on with `?`.
+#[derive(Debug)]
+pub struct Stop(());
+pub type R<T = Out> = Result<T, Stop>;
+
+#[non_exhaustive]
+pub enum Out {
+    /// The call stands for itself.
+    Same,
+    /// A value that would evaluate to itself.
+    Done(Expr),
+    /// The value of this.
+    Eval(Expr),
+}
+/// The result of a search. Whether it is proved is not for the area to say: the host checks the claim of the entry.
+#[non_exhaustive]
+pub enum Found {
+    Nothing,
+    /// With what supports it if the claim cannot be proved. `Exact` counts as `Unchecked` here.
+    Answer(Expr, Basis),
+    /// Another question with the same answer by definition.
+    Again(Expr),
+}
+/// The host's side of [`Cx`]. Methods can be added with a default; areas never see this.
+pub trait Host {
+    fn value(&mut self, e: &Expr) -> R<Expr>;
+    fn decide(&mut self, e: &Expr) -> Option<bool>;
+    fn need(&mut self, pred: Expr) -> R<()>;
+    fn rests_on(&mut self, b: Basis);
+    fn source(&mut self, s: Arc<Source>);
+    fn note(&mut self, s: String);
+    fn spend(&self, units: u64) -> R<()>;
+    fn room(&self, bytes: u64) -> R<quod_num::work::Reserved>;
+    fn refuse(&self, why: No, text: String) -> Stop;
+    fn pack(&mut self, name: &str) -> R<Arc<[u8]>>;
+    fn incomplete(&mut self) {}
+    fn under(&self, v: Expr, _: Vec<Expr>) -> Expr {
+        v
+    }
+    fn needs(&mut self, _: &Expr, _: &[Expr]) -> R<()> {
+        Ok(())
+    }
+    fn attempt(&mut self, e: &Expr, _: u64) -> R<Result<Expr, String>> {
+        self.value(e).map(Ok)
+    }
+    fn compile(&self, es: &[Expr], _: &[Expr]) -> Result<Program, Expr> {
+        Err(es[0].clone())
+    }
+    fn explains(&self) -> bool {
+        false
+    }
+    fn step(&mut self, _: &'static str, _: Expr, _: Expr) {}
+}
+impl Stop {
+    /// For hosts. An area that makes one without a reason gets its call refused.
+    #[doc(hidden)]
+    pub fn raised() -> Stop {
+        Stop(())
+    }
+}
+/// Made for one call. It can ask for values, state conditions, name sources, spend and refuse; nothing else is possible.
+pub struct Cx<'a>(&'a mut dyn Host);
+impl<'a> Cx<'a> {
+    #[doc(hidden)]
+    pub fn new(h: &'a mut dyn Host) -> Cx<'a> {
+        Cx(h)
+    }
+    /// The value of an expression; everything it depends on goes into the result.
+    pub fn value(&mut self, e: &Expr) -> R<Expr> {
+        self.0.value(e)
+    }
+    /// Decide a statement from what is known; `None` if it is not known.
+    pub fn decide(&mut self, e: &Expr) -> Option<bool> {
+        self.0.decide(e)
+    }
+    /// The result holds only where `pred` does.
+    pub fn need(&mut self, pred: Expr) -> R<()> {
+        self.0.need(pred)
+    }
+    /// `from` is about to vanish from the result, as the x in x/x: it must have had a value there. What `kept` needs anyway
+    /// is not said twice.
+    pub fn needs(&mut self, from: &Expr, kept: &[Expr]) -> R<()> {
+        self.0.needs(from, kept)
+    }
+    /// `v` where all of `conditions` hold: for one element of a list of answers. `need` would speak about all of them.
+    /// Return it inside `Out::Eval` or `Found::Answer`.
+    pub fn under(&self, v: Expr, conditions: Vec<Expr>) -> Expr {
+        self.0.under(v, conditions)
+    }
+    /// There may be more answers than these. Every search in a limited range says so.
+    pub fn incomplete(&mut self) {
+        self.0.incomplete()
+    }
+    /// Try something that may fail, with so much work at most. The error is the sentence for a person.
+    pub fn attempt(&mut self, e: &Expr, units: u64) -> R<Result<Expr, String>> {
+        self.0.attempt(e, units)
+    }
+    /// Formulas in `vars` as a program for machine numbers, balls or intervals: for plots and everything that asks for
+    /// thousands of values. The error is the first part that cannot be compiled.
+    pub fn compile(&self, es: &[Expr], vars: &[Expr]) -> Result<Program, Expr> {
+        self.0.compile(es, vars)
+    }
+    /// Does anybody want to read how it was done? If not, do not build steps.
+    pub fn explains(&self) -> bool {
+        self.0.explains()
+    }
+    /// One line of the way: `to` follows from `from` by `rule`, the name of a sentence.
+    pub fn step(&mut self, rule: &'static str, from: Expr, to: Expr) {
+        self.0.step(rule, from, to)
+    }
+    /// This result is no better supported than `b`.
+    pub fn rests_on(&mut self, b: Basis) {
+        self.0.rests_on(b)
+    }
+    pub fn source(&mut self, s: Arc<Source>) {
+        self.0.source(s)
+    }
+    /// A remark for the person: which convention was taken, which root.
+    pub fn note(&mut self, s: impl Into<String>) {
+        self.0.note(s.into())
+    }
+    /// Charge work before doing it; one unit is about one multiplication of 64 bits.
+    pub fn spend(&self, units: u64) -> R<()> {
+        self.0.spend(units)
+    }
+    /// Ask before taking a megabyte or more, and keep the result as long as the memory.
+    pub fn room(&self, bytes: u64) -> R<quod_num::work::Reserved> {
+        self.0.room(bytes)
+    }
+    /// Give up with a sentence for the person: what is wrong and what to do.
+    pub fn refuse<T>(&self, why: No, text: impl Into<String>) -> R<T> {
+        Err(self.0.refuse(why, text.into()))
+    }
+    /// The bytes of a data pack, if the person's setting allows to have it.
+    pub fn pack(&mut self, name: &str) -> R<Arc<[u8]>> {
+        self.0.pack(name)
+    }
+    /// An argument in its stored form. The host has already brought it into that form if its kind says so.
+    pub fn stored<'e, T: Leaf>(&self, e: &'e Expr) -> R<&'e T> {
+        match e.as_leaf::<T>() {
+            Some(t) => Ok(t),
+            None => self.refuse(No::Input, format!("{} cannot be used here", e.text(60).0)),
+        }
+    }
+}
+pub type Run = fn(&mut Cx, &[Expr]) -> R;
+pub type Search = fn(&mut Cx, &[Expr]) -> R<Found>;
+
+/// A value kept in a compact form. It is still the ordinary expression `to_expr` says: that is what is printed, compared
+/// and saved, so a file outlives the code.
+pub trait Stored: Leaf + Sized {
+    fn from_expr(e: &Expr) -> Option<Self>;
+}
+fn store<T: Stored>(e: &Expr) -> Option<Expr> {
+    T::from_expr(e).map(Expr::leaf)
+}
+
+// ---------- what an author writes ----------
+
+/// What the checker is to prove about the answer of a search, in the language, with `value` for the answer and the names of
+/// the parameters: `D[value, x] == f`.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Claim {
+    /// Whatever makes this true is a right answer. If it is proved, the answer is proved.
+    Whole(&'static str),
+    /// True of the right answer, but of others too: `value^2 == n value` for "the largest x with x^2 = n x". If it is
+    /// proved, the page says what was proved, and the answer stays "checked".
+    Holds(&'static str),
+    /// Nothing can be checked here.
+    Nothing,
+}
+
+pub struct Area {
+    /// The folder, and `area-` + this is the crate.
+    pub name: &'static str,
+    pub title: &'static str,
+    pub entries: &'static [Entry],
+    /// Phrases and help in other languages: ("de", lines of `Name <tab> usage <tab> phrase ; phrase`).
+    pub languages: &'static [(&'static str, &'static str)],
+}
+impl Area {
+    pub const fn new(name: &'static str, title: &'static str, entries: &'static [Entry]) -> Area {
+        Area { name, title, entries, languages: &[] }
+    }
+    pub const fn languages(mut self, l: &'static [(&'static str, &'static str)]) -> Area {
+        self.languages = l;
+        self
+    }
+}
+/// The parts are for the host. Authors use the constructors and setters, so a part added later breaks no area.
+#[doc(hidden)]
+#[derive(Clone, Copy)]
+pub enum Body {
+    Planned,
+    Known,
+    Code(Basis, Run),
+    Search(Search, Claim),
+    Means(&'static str),
+    Relation(&'static str),
+    /// Letters with their words and kinds, and equations between them.
+    System(&'static [(&'static str, &'static str, &'static str)], &'static [&'static str]),
+    Kind(KindDef),
+    Facts(&'static str),
+}
+#[doc(hidden)]
+#[derive(Clone, Copy)]
+pub struct KindDef {
+    pub is: Option<fn(&Expr) -> bool>,
+    pub read: Option<fn(&str) -> Option<Expr>>,
+    pub make: Option<fn(&Expr) -> Option<Expr>>,
+    pub samples: &'static [(&'static str, &'static str)],
+    pub also: &'static [&'static str],
+    pub becomes: &'static [(&'static str, &'static str)],
+    pub short: Option<fn(&Expr) -> String>,
+    pub unit: &'static str,
+    pub words: &'static str,
+    pub formed: Option<fn(&Expr) -> bool>,
+    pub least: &'static str,
+}
+#[doc(hidden)]
+pub const KIND: KindDef = KindDef { is: None, read: None, make: None, samples: &[], also: &[], becomes: &[], short: None, unit: "", words: "", formed: None, least: "" };
+
+/// What calculus and plots want to know about a function of numbers.
+#[derive(Clone, Copy)]
+pub struct Maths {
+    /// Partial derivatives as pure functions: `["Cos[#]&"]`.
+    pub slope: &'static [&'static str],
+    /// Where it is defined: `"# > 0 &"`; empty means everywhere.
+    pub domain: &'static str,
+    pub number: Option<&'static dyn Numeric>,
+}
+#[derive(Clone, Copy)]
+pub struct Entry {
+    #[doc(hidden)]
+    pub sig: &'static str,
+    #[doc(hidden)]
+    pub usage: &'static str,
+    #[doc(hidden)]
+    pub body: Body,
+    #[doc(hidden)]
+    pub ask: &'static [&'static str],
+    #[doc(hidden)]
+    pub examples: &'static [(&'static str, &'static str)],
+    #[doc(hidden)]
+    pub laws: &'static [&'static str],
+    #[doc(hidden)]
+    pub cite: &'static str,
+    #[doc(hidden)]
+    pub cards: &'static [(&'static str, &'static str)],
+    #[doc(hidden)]
+    pub taken: &'static str,
+    #[doc(hidden)]
+    pub maths: Option<&'static Maths>,
+    #[doc(hidden)]
+    pub revision: u32,
+    #[doc(hidden)]
+    pub valid: &'static [&'static str],
+    #[doc(hidden)]
+    pub letters: &'static [(&'static str, &'static str)],
+    #[doc(hidden)]
+    pub case: &'static [(&'static str, &'static str)],
+    #[doc(hidden)]
+    pub binds: &'static str,
+}
+/// Finds slips in signatures while the area compiles.
+const fn check(s: &str) {
+    let b = s.as_bytes();
+    let (mut i, mut square, mut curly) = (0, 0i32, 0i32);
+    while i < b.len() {
+        match b[i] {
+            b'[' => square += 1,
+            b']' => square -= 1,
+            b'{' => curly += 1,
+            b'}' => curly -= 1,
+            _ => {}
+        }
+        assert!(square >= 0 && curly >= 0, "a bracket is closed before it is opened");
+        i += 1;
+    }
+    assert!(square == 0 && curly == 0, "a bracket is not closed");
+    assert!(b[b.len() - 1] != b']', "a signature ends with -> and the kind of the result");
+}
+macro_rules! setters {
+    ($($(#[$d:meta])* $f:ident: $t:ty),* $(,)?) => { $($(#[$d])* pub const fn $f(mut self, v: $t) -> Entry { self.$f = v; self })* };
+}
+macro_rules! of_kind {
+    ($($(#[$d:meta])* $f:ident: $t:ty = $v:expr),* $(,)?) => { $($(#[$d])* pub const fn $f(mut self, v: $t) -> Entry {
+        let Body::Kind(mut k) = self.body else { panic!("only for kinds") };
+        k.$f = $v(v);
+        self.body = Body::Kind(k);
+        self
+    })* };
+}
+const fn id<T: Copy>(v: T) -> T {
+    v
+}
+impl Entry {
+    const fn new(sig: &'static str, usage: &'static str, body: Body) -> Entry {
+        check(sig);
+        assert!(!usage.is_empty(), "say what it is");
+        Entry { sig, usage, body, ask: &[], examples: &[], laws: &[], cite: "", cards: &[], taken: "", maths: None, revision: 1, valid: &[], letters: &[], case: &[], binds: "" }
+    }
+    // ----- things that are computed: `Name[a: Kind, b: Kind = default, Option -> Kind = default] -> Kind` -----
+
+    /// Computed by a function that follows a definition. It rests on `by` unless it says something weaker in the call.
+    pub const fn run(sig: &'static str, usage: &'static str, by: Basis, f: Run) -> Entry {
+        Entry::new(sig, usage, Body::Code(by, f))
+    }
+    /// Anything that looks for an answer. `claim` says what makes it right; only the checker can turn that into "proved".
+    pub const fn search(sig: &'static str, usage: &'static str, f: Search, claim: Claim) -> Entry {
+        Entry::new(sig, usage, Body::Search(f, claim))
+    }
+    /// Defined in the language by other functions.
+    pub const fn means(sig: &'static str, usage: &'static str, meaning: &'static str) -> Entry {
+        Entry::new(sig, usage, Body::Means(meaning))
+    }
+    /// `result == formula` between measures. It answers for each of its letters, and its units are checked.
+    pub const fn relation(sig: &'static str, usage: &'static str, formula: &'static str) -> Entry {
+        Entry::new(sig, usage, Body::Relation(formula))
+    }
+    /// Several equations over the same letters, for things such as a circle: `letters` are the letter, the words for it and
+    /// its kind; letters that share a word (`side`) are filled in order. Whatever is given, everything that follows is
+    /// worked out: `SolveFor["Circle", "area", {"radius" -> 5}]`. `ask` has the words for the thing itself.
+    pub const fn system(name: &'static str, usage: &'static str, letters: &'static [(&'static str, &'static str, &'static str)], equations: &'static [&'static str]) -> Entry {
+        Entry::new(name, usage, Body::System(letters, equations))
+    }
+    /// The name is taken and explained; computing it is refused with a sentence.
+    pub const fn planned(sig: &'static str, usage: &'static str) -> Entry {
+        Entry::new(sig, usage, Body::Planned)
+    }
+    /// A function that the kernel has already: this gives it wordings, cards, examples and laws, and computes nothing.
+    pub const fn known(sig: &'static str, usage: &'static str) -> Entry {
+        Entry::new(sig, usage, Body::Known)
+    }
+    // ----- things that are given: a bare name -----
+
+    /// A table of facts. First line: `#source <tab> name <tab> licence <tab> date`. Second line: the name, other names, and
+    /// per column `Function:unit or kind:words,words`. Every column becomes a function with phrases, card and help.
+    pub const fn facts(name: &'static str, usage: &'static str, rows: &'static str) -> Entry {
+        Entry::new(name, usage, Body::Facts(rows))
+    }
+    /// A kind whose values are the calls of its own name, `Graph[...]`.
+    pub const fn value(name: &'static str, usage: &'static str) -> Entry {
+        Entry::new(name, usage, Body::Kind(KIND))
+    }
+    /// As `value`, kept in the compact form `T`.
+    pub const fn stored<T: Stored>(name: &'static str, usage: &'static str) -> Entry {
+        Entry::new(name, usage, Body::Kind(KindDef { make: Some(store::<T>), ..KIND }))
+    }
+    /// A kind given by a test.
+    pub const fn kind(name: &'static str, usage: &'static str, is: fn(&Expr) -> bool) -> Entry {
+        Entry::new(name, usage, Body::Kind(KindDef { is: Some(is), ..KIND }))
+    }
+    /// A kind of quantity: its unit and the words for it.
+    pub const fn measure(name: &'static str, unit: &'static str, words: &'static str, samples: &'static [(&'static str, &'static str)]) -> Entry {
+        Entry::new(name, words, Body::Kind(KindDef { is: Some(unit::is), read: Some(unit::read), samples, unit, words, ..KIND }))
+    }
+    setters! {
+        /// How people ask for it: `shortest path & from {a} to {b} & in {g}`, `(degree|valency) of {v} in {g}`, `[please]`.
+        ask: &'static [&'static str],
+        /// Question and answer; every one is a test and stands in the documentation. A question without `[` is plain
+        /// English. The answer `refused some words` says that it is refused with them.
+        examples: &'static [(&'static str, &'static str)],
+        /// Statements that are true for all arguments of the right kinds, in the names of the parameters.
+        laws: &'static [&'static str],
+        /// Where the definition can be read up.
+        cite: &'static str,
+        /// Title and expression with `#` for the value. On a kind: shown for every such value. On a function: for its results.
+        cards: &'static [(&'static str, &'static str)],
+        /// How the case is taken, which figure was assumed. It goes into the result, so every door shows it.
+        taken: &'static str,
+        /// On formulas: where they hold, `v < Quantity[299792458, "m/s"]`. Outside the answer is refused; with letters it
+        /// becomes a condition.
+        valid: &'static [&'static str],
+        /// On a relation: words for a letter if those of its kind do not fit, `("h", "height|altitude")`.
+        letters: &'static [(&'static str, &'static str)],
+        /// On a system: one example with as many letters as settle it. The gate works out the others and goes back from there.
+        case: &'static [(&'static str, &'static str)],
+        /// The parameter that holds the variable of a search (`x`, or the first of `{x, 0, 1}`). The answer does not speak
+        /// about it, and it may have a value in the session.
+        binds: &'static str,
+        /// Raise it when an answer may differ from what earlier versions gave. The review is then due again.
+        revision: u32,
+    }
+    pub const fn examples_of(&self) -> &'static [(&'static str, &'static str)] {
+        self.examples
+    }
+    pub const fn signature(&self) -> &'static str {
+        self.sig
+    }
+    pub const fn maths(mut self, m: &'static Maths) -> Entry {
+        self.maths = Some(m);
+        self
+    }
+    of_kind! {
+        /// How a person writes one in a question.
+        read: fn(&str) -> Option<Expr> = Some,
+        /// As typed in a question, and in the language. The gate tries every entry with them.
+        samples: &'static [(&'static str, &'static str)] = id,
+        /// Kinds that every value of this one belongs to as well.
+        also: &'static [&'static str] = id,
+        /// Kinds that a value of this one can stand in for, and how: `("Graph", "BondGraph[#]")`.
+        becomes: &'static [(&'static str, &'static str)] = id,
+        /// One line instead of a value too large to print.
+        short: fn(&Expr) -> String = Some,
+        /// Are the parts of such a call what they should be? What is typed or comes out of a file may be anything.
+        formed: fn(&Expr) -> bool = Some,
+        /// On a measure: no such quantity is below this many of its unit. Given and solved values are held against it.
+        least: &'static str = id,
+    }
+}
+
+// ---------- kinds that belong to nobody in particular ----------
+
+/// Kinds of quantity that many areas use. One person looks after them; an area that needs another common one asks for it
+/// here. Rare ones, used by one area, are its own.
+pub const MEASURES: Area = Area::new("measures", "Kinds of quantity", &[
+    Entry::measure("Length", "m", "length|distance", &[("3 m", "Quantity[3, \"m\"]")]).least("0"),
+    Entry::measure("Surface", "m^2", "area|surface", &[("6 m^2", "Quantity[6, \"m^2\"]")]).least("0"),
+    Entry::measure("Volume", "m^3", "volume", &[("2 L", "Quantity[2, \"L\"]")]).least("0"),
+    Entry::measure("Angle", "deg", "angle", &[("30 deg", "Quantity[30, \"deg\"]")]),
+    Entry::measure("Time", "s", "time|duration", &[("4 s", "Quantity[4, \"s\"]")]).least("0"),
+    Entry::measure("Frequency", "Hz", "frequency", &[("440 Hz", "Quantity[440, \"Hz\"]")]).least("0"),
+    Entry::measure("Speed", "m/s", "speed|velocity", &[("3 m/s", "Quantity[3, \"m/s\"]")]).least("0"),
+    Entry::measure("Acceleration", "m/s^2", "acceleration", &[("2 m/s^2", "Quantity[2, \"m/s^2\"]")]),
+    Entry::measure("Mass", "kg", "mass", &[("2 kg", "Quantity[2, \"kg\"]")]).least("0"),
+    Entry::measure("MassDensity", "kg/m^3", "density", &[("1000 kg/m^3", "Quantity[1000, \"kg/m^3\"]")]).least("0"),
+    Entry::measure("Force", "N", "force", &[("10 N", "Quantity[10, \"N\"]")]),
+    Entry::measure("Pressure", "Pa", "pressure", &[("2 bar", "Quantity[2, \"bar\"]")]).least("0"),
+    Entry::measure("Energy", "J", "energy|work", &[("9 J", "Quantity[9, \"J\"]")]),
+    Entry::measure("Power", "W", "power", &[("60 W", "Quantity[60, \"W\"]")]),
+    Entry::measure("Momentum", "kg*m/s", "momentum", &[("6 kg*m/s", "Quantity[6, \"kg*m/s\"]")]),
+    Entry::measure("Torque", "N*m", "torque", &[("5 N*m", "Quantity[5, \"N*m\"]")]),
+    Entry::measure("Temperature", "K", "temperature", &[("20 degC", "Quantity[20, \"degC\"]")]).least("0"),
+    Entry::measure("TemperatureStep", "K", "temperature difference|warming", &[("10 K", "Quantity[10, \"K\"]")]).formed(no_scale),
+    Entry::measure("Money", "XXX", "price|cost|amount", &[("5 EUR", "Quantity[5, \"EUR\"]")]),
+    Entry::measure("DataAmount", "B", "size|data", &[("4 GB", "Quantity[4, \"GB\"]")]).least("0"),
+    Entry::measure("DataRate", "Mbit/s", "data rate|bandwidth", &[("50 Mbit/s", "Quantity[50, \"Mbit/s\"]")]).least("0"),
+    Entry::measure("Flow", "L/s", "flow|flow rate", &[("2 L/s", "Quantity[2, \"L/s\"]")]),
+    Entry::measure("Current", "A", "current", &[("3 A", "Quantity[3, \"A\"]")]),
+    Entry::measure("Voltage", "V", "voltage", &[("12 V", "Quantity[12, \"V\"]")]),
+    Entry::measure("Charge", "C", "charge", &[("2 C", "Quantity[2, \"C\"]")]),
+    Entry::measure("Resistance", "ohm", "resistance", &[("4 ohm", "Quantity[4, \"ohm\"]")]).least("0"),
+    Entry::measure("Amount", "mol", "amount of substance", &[("2 mol", "Quantity[2, \"mol\"]")]).least("0"),
+    Entry::measure("Concentration", "mol/L", "concentration", &[("3 mol/L", "Quantity[3, \"mol/L\"]")]).least("0"),
+    Entry::measure("LightIntensity", "cd", "luminous intensity", &[("8 cd", "Quantity[8, \"cd\"]")]).least("0"),
+    Entry::measure("Illuminance", "lx", "illuminance", &[("500 lx", "Quantity[500, \"lx\"]")]).least("0"),
+]);
+/// `Quantity[20, "degC"]` is a place on a scale. A difference is an amount of kelvin.
+fn no_scale(e: &Expr) -> bool {
+    unit::of(e).is_some_and(|u| u.zero.is_zero())
+}
+pub const BASICS: Area = Area::new("basics", "Numbers, words, units and lists", &[
+    Entry::kind("Any", "anything", |_| true).samples(&[("2", "2"), ("x", "x"), ("{1, y}", "{1, y}")]),
+    Entry::kind("Held", "an expression as it was typed", |_| true).samples(&[("x + 1", "x + 1"), ("3", "3")]),
+    Entry::kind("Number", "a number", constant).read(number).samples(&[("2", "2"), ("3/4", "3/4"), ("0", "0"), ("-7", "-7")]),
+    // Around 2^53 machine numbers begin to leave out whole numbers; the other is one below a square
+    Entry::kind("Integer", "a whole number", |e| e.as_int().is_some()).read(|t| number(t).filter(|e| e.as_int().is_some())).also(&["Number"])
+        .samples(&[("5", "5"), ("1", "1"), ("0", "0"), ("-3", "-3"), ("9007199254740993", "2^53 + 1"), ("9007199515875288", "94906267^2 - 1"), ("100000000000000000000", "10^20")]),
+    Entry::kind("Truth", "True or False", |e| e.is_sym("True") || e.is_sym("False")).samples(&[("True", "True")]),
+    Entry::kind("List", "a list in braces", Expr::is_list).samples(&[("{2, 1}", "{2, 1}"), ("{}", "{}")]),
+    Entry::kind("Text", "text in quotes", |e| e.as_str().is_some()).samples(&[("\"abc\"", "\"abc\""), ("\"\"", "\"\"")]),
+    // School notation, only if every word in it is one of mathematics.
+    Entry::kind("Formula", "a formula", |e| e.as_str().is_none() && !e.is_list()).read(formula).samples(&[("x^2", "x^2"), ("2 sin x", "2 Sin[x]")]),
+    Entry::kind("Variable", "a name", |e| e.as_sym().is_some_and(|s| !quod_expr::is_constant_sym(s))).read(|t| formula(t).filter(|e| e.as_sym().is_some())).samples(&[("x", "x")]),
+    Entry::kind("Quantity", "a number with a unit", unit::is).read(unit::read).samples(&[("3 m/s", "Quantity[3, \"m/s\"]")]),
+    Entry::value("Entity", "a thing with a name in a table"),
+    Entry::value("Drawing", "a picture made of lines and shapes").short(|_| "a drawing".into()).formed(draw::is).samples(&[("line", "Drawing[{{\"line\", {{0, 0}, {1, 1}}, \"ink\", 1}}, {\"range\" -> {{0, 1}, {0, 1}}}, {}]")]),
+    Entry::known("Sqrt[x: Number] -> Number", "the number whose square is x").ask(&["square root of {x}"]).examples(&[("square root of 16", "4")]).laws(&["Sqrt[x]^2 == x"]),
+    Entry::run("Drawing[shapes: List, options: List, handles: List = {}] -> Drawing", "a picture: shapes, options and places to drag", Basis::Exact, drawing).cite("quod-area, draw.rs")
+        .examples(&[("Drawing[{}, {\"range\" -> {{0, 1}, {0, 1}}}]", "Drawing[{}, {\"range\" -> {{0, 1}, {0, 1}}}, {}]"), ("Drawing[{{\"script\", 1}}, {\"range\" -> {{0, 1}, {0, 1}}}]", "refused shape"), ("Drawing[\"<svg>\", {}]", "refused list in braces")]),
+    Entry::run("Plus[a: Quantity, b: Quantity] -> Quantity", "the sum of two quantities of the same kind", Basis::Exact, unit::math::plus).cite("SI brochure, 9th edition")
+        .laws(&["Plus[a, b] == Plus[b, a]"]).examples(&[("Quantity[1, \"km\"] + Quantity[500, \"m\"]", "Quantity[3/2, \"km\"]"), ("Quantity[1, \"kg\"] + Quantity[1, \"m\"]", "refused different things"), ("Quantity[20, \"degC\"] + Quantity[5, \"K\"]", "Quantity[25, \"degC\"]"), ("Quantity[20, \"degC\"] + Quantity[5, \"degC\"]", "refused two places on a scale"), ("Quantity[1, \"EUR\"] + Quantity[1, \"USD\"]", "refused rate of exchange")]),
+    Entry::run("Times[n: Number, q: Quantity] -> Quantity", "a multiple of a quantity", Basis::Exact, unit::math::times).cite("SI brochure, 9th edition").laws(&["Times[2, q] == Plus[q, q]"]).examples(&[("3 Quantity[2, \"m\"]", "Quantity[6, \"m\"]"), ("2 Quantity[20, \"degC\"]", "refused 0 of its own")]),
+    Entry::run("Times[p: Quantity, q: Quantity] -> Any", "the product of two quantities", Basis::Exact, unit::math::both).cite("SI brochure, 9th edition").examples(&[("Quantity[2, \"m\"] Quantity[3, \"m\"]", "Quantity[6, \"m^2\"]"), ("Quantity[6, \"km\"]/Quantity[3, \"m\"]", "2000")]),
+    Entry::run("Power[q: Quantity, n: Number] -> Any", "a power of a quantity", Basis::Exact, unit::math::power).cite("SI brochure, 9th edition").examples(&[("Quantity[4, \"m^2\"]^(1/2)", "Quantity[2, \"m\"]"), ("Quantity[4, \"m\"]^(1/2)", "refused no unit")]),
+    Entry::run("Less[a: Quantity, b: Quantity] -> Truth", "is the first smaller?", Basis::Exact, unit::math::less).cite("SI brochure, 9th edition").examples(&[("Quantity[5, \"kg\"] < Quantity[4000, \"g\"]", "False"), ("Quantity[1, \"m\"] < Quantity[1, \"s\"]", "refused different things")]),
+    Entry::run("LessEqual[a: Quantity, b: Quantity] -> Truth", "is the first not larger?", Basis::Exact, unit::math::at_most).cite("SI brochure, 9th edition").examples(&[("Quantity[20, \"degC\"] <= Quantity[68, \"degF\"]", "True")]),
+    Entry::run("Greater[a: Quantity, b: Quantity] -> Truth", "is the first larger?", Basis::Exact, unit::math::greater).cite("SI brochure, 9th edition").examples(&[("Quantity[5, \"kg\"] > Quantity[4000, \"g\"]", "True")]),
+    Entry::run("GreaterEqual[a: Quantity, b: Quantity] -> Truth", "is the first not smaller?", Basis::Exact, unit::math::at_least).cite("SI brochure, 9th edition").examples(&[("Quantity[5, \"kg\"] >= Quantity[5000, \"g\"]", "True")]),
+    Entry::run("Equal[a: Quantity, b: Quantity] -> Truth", "are the two the same amount?", Basis::Exact, unit::math::equal).cite("SI brochure, 9th edition").examples(&[("Quantity[5, \"kg\"] == Quantity[5000, \"g\"]", "True"), ("Quantity[180, \"deg\"] == Quantity[Pi, \"rad\"]", "True")]),
+    Entry::run("Unequal[a: Quantity, b: Quantity] -> Truth", "are the two different amounts?", Basis::Exact, unit::math::unequal).cite("SI brochure, 9th edition").examples(&[("Quantity[5, \"kg\"] != Quantity[5000, \"g\"]", "False")]),
+    Entry::means("Less[a: Quantity, b: Quantity, c: Quantity] -> Truth", "do the three grow?", "a < b && b < c").examples(&[("Quantity[1, \"m\"] < Quantity[2, \"m\"] < Quantity[250, \"cm\"]", "True")]),
+    Entry::means("LessEqual[a: Quantity, b: Quantity, c: Quantity] -> Truth", "does none of the three fall?", "a <= b && b <= c").examples(&[("Quantity[1, \"m\"] <= Quantity[100, \"cm\"] <= Quantity[90, \"cm\"]", "False")]),
+    Entry::run("Max[l: Quantities] -> Quantity", "the largest of some quantities", Basis::Exact, unit::math::max).cite("SI brochure, 9th edition").laws(&["Max[l] == Max[Reverse[l]]", "Max[l] >= First[l]"]).examples(&[("Max[{Quantity[1, \"m\"], Quantity[200, \"cm\"], Quantity[3, \"ft\"]}]", "Quantity[200, \"cm\"]"), ("Max[Quantity[1, \"m\"], Quantity[1, \"s\"]]", "refused different things")]),
+    Entry::run("Min[l: Quantities] -> Quantity", "the smallest of some quantities", Basis::Exact, unit::math::min).cite("SI brochure, 9th edition").laws(&["Min[l] <= Last[l]"]).examples(&[("Min[Quantity[0, \"degC\"], Quantity[0, \"degF\"]]", "Quantity[0, \"degF\"]")]),
+    Entry::run("Abs[q: Quantity] -> Quantity", "the size of a quantity without its sign", Basis::Exact, unit::math::abs).cite("SI brochure, 9th edition").examples(&[("Abs[Quantity[-3, \"m\"]]", "Quantity[3, \"m\"]")]),
+    Entry::run("Sign[q: Quantity] -> Integer", "1, 0 or -1, as a quantity is above, at or below 0", Basis::Exact, unit::math::sign).cite("SI brochure, 9th edition").examples(&[("Sign[Quantity[-3, \"m\"]]", "-1"), ("Sign[Quantity[3, \"degC\"]]", "refused 0 of its own")]),
+    Entry::run("Round[q: Quantity] -> Quantity", "the quantity in whole units", Basis::Exact, unit::math::round).cite("SI brochure, 9th edition").examples(&[("Round[Quantity[7/3, \"m\"]]", "Quantity[2, \"m\"]")]),
+    Entry::run("Floor[q: Quantity] -> Quantity", "the whole units in a quantity", Basis::Exact, unit::math::floor).cite("SI brochure, 9th edition").examples(&[("Floor[Quantity[8/3, \"m\"]]", "Quantity[2, \"m\"]")]),
+    Entry::run("Ceiling[q: Quantity] -> Quantity", "the whole units that a quantity needs", Basis::Exact, unit::math::ceiling).cite("SI brochure, 9th edition").examples(&[("Ceiling[Quantity[7/3, \"m\"]]", "Quantity[3, \"m\"]")]),
+    Entry::kind("Quantities", "a list of quantities", unit::math::is_list).also(&["List"]).samples(&[("{3 m, 2 cm}", "{Quantity[3, \"m\"], Quantity[2, \"cm\"]}")]),
+    Entry::run("Sort[l: Quantities] -> Quantities", "quantities from the least to the most", Basis::Exact, unit::math::sort).cite("SI brochure, 9th edition").laws(&["Sort[Sort[l]] == Sort[l]"])
+        .examples(&[("Sort[{Quantity[5, \"kg\"], Quantity[4000, \"g\"]}]", "{Quantity[4000, \"g\"], Quantity[5, \"kg\"]}"), ("Sort[{Quantity[Sqrt[2], \"m\"], Quantity[1, \"m\"]}]", "{Quantity[1, \"m\"], Quantity[Sqrt[2], \"m\"]}"), ("Sort[{Quantity[5, \"kg\"], Quantity[4, \"m\"]}]", "refused different things")]),
+    Entry::run("Median[l: Quantities] -> Quantity", "the middle one of quantities in order", Basis::Exact, unit::math::median).cite("SI brochure, 9th edition").examples(&[("Median[{Quantity[5, \"kg\"], Quantity[4000, \"g\"], Quantity[1, \"g\"]}]", "Quantity[4000, \"g\"]")]),
+    Entry::value("Around", "a number with its standard error").read(|t| unit::typed(t).filter(unit::is_around)).formed(unit::is_around).samples(&[("3.2 ± 0.1", "Around[16/5, 1/10]"), ("5 ± 0.5", "Around[5, 1/2]")]),
+    Entry::run("Around[value: Number, error: Number] -> Around", "a number that is known up to a standard error; each one counts as a measurement of its own", Basis::Exact, unit::math::around).cite(GUM)
+        .examples(&[("Around[3, 1/10]", "Around[3, 1/10]"), ("Around[3, -1]", "refused less than 0")]),
+    Entry::run("Plus[a: Around, b: Around] -> Around", "the sum, with the root of the sum of the squared errors", Basis::Machine, unit::math::around_plus).cite(GUM).laws(&["Plus[a, b] == Plus[b, a]"]).examples(&[("Around[10, 3] + Around[5, 4]", "Around[15, 5]"), ("Around[1, 3] - Around[1, 4]", "Around[0, 5]"), ("Around[1, 1] + Around[1, 1]", "Around[2, 1.4142135623730951]")]),
+    Entry::run("Plus[n: Number, a: Around] -> Around", "a number more, with the same error", Basis::Exact, unit::math::around_shift).cite(GUM).examples(&[("2 + Around[10, 3]", "Around[12, 3]")]),
+    Entry::run("Times[a: Around, b: Around] -> Around", "the product, with the error of the first order", Basis::Machine, unit::math::around_times).cite(GUM).laws(&["Times[a, b] == Times[b, a]"]).examples(&[("Around[3, 1] Around[4, 1]", "Around[12, 5]"), ("Around[1, 1] Around[2, 1]", "Around[2, 2.23606797749979]")]),
+    Entry::run("Times[n: Number, a: Around] -> Around", "a multiple, with the same multiple of the error", Basis::Exact, unit::math::around_scale).cite(GUM).examples(&[("-2 Around[10, 3]", "Around[-20, 6]")]),
+    Entry::run("Times[a: Around, q: Quantity] -> Quantity", "a quantity times a number with an error", Basis::Exact, unit::math::times).cite(GUM).examples(&[("Around[10, 3] Quantity[2, \"m\"]", "Quantity[Around[20, 6], \"m\"]")]),
+    Entry::run("Power[a: Around, n: Number] -> Around", "a power, with the error of the first order", Basis::Machine, unit::math::around_power).cite(GUM).examples(&[("Around[3, 1/10]^2", "Around[9, 3/5]"), ("1/Around[2, 1/2]", "Around[1/2, 1/8]"), ("Around[0, 1]^(1/2)", "refused value is 0"), ("Around[-2, 1]^(1/2)", "refused no real number")]),
+    Entry::run("Sin[a: Around] -> Around", "the sine, with the error of the first order", Basis::Machine, unit::math::around_sin).cite(GUM).examples(&[("Sin[Around[0, 1/10]]", "Around[0, 1/10]")]),
+    Entry::run("Cos[a: Around] -> Around", "the cosine, with the error of the first order", Basis::Machine, unit::math::around_cos).cite(GUM).examples(&[("Cos[Around[0, 1/10]]", "Around[1, 0]")]),
+    Entry::run("Exp[a: Around] -> Around", "the exponential, with the error of the first order", Basis::Machine, unit::math::around_exp).cite(GUM).examples(&[("Exp[Around[0, 1/10]]", "Around[1, 1/10]")]),
+    Entry::run("Log[a: Around] -> Around", "the natural logarithm, with the error of the first order", Basis::Machine, unit::math::around_log).cite(GUM).examples(&[("Log[Around[1, 1/10]]", "Around[0, 1/10]"), ("Log[Around[0, 1/10]]", "refused above 0")]),
+    Entry::run("ConvertTo[q: Quantity, unit: Text] -> Quantity", "the same quantity in another unit", Basis::Exact, unit::math::convert).cite("SI brochure, 9th edition")
+        .examples(&[("ConvertTo[Quantity[36, \"km/h\"], \"m/s\"]", "Quantity[10, \"m/s\"]"), ("ConvertTo[Quantity[77, \"degF\"], \"degC\"]", "Quantity[25, \"degC\"]"), ("ConvertTo[Quantity[1, \"kg\"], \"m\"]", "refused different things")]),
+    Entry::means("QuantityMagnitude[q: Quantity] -> Any", "the number of a quantity", "Part[q, 1]").examples(&[("QuantityMagnitude[Quantity[3, \"m\"]]", "3")]),
+]);
+const GUM: &str = "JCGM 100:2008, section 5.1.2";
+fn drawing(cx: &mut Cx, a: &[Expr]) -> R {
+    let e = Expr::call("Drawing", a.to_vec());
+    if draw::is(&e) { Ok(Out::Done(e)) } else { cx.refuse(No::Input, "This list has a shape, an option or a handle that a picture cannot have. The help for Drawing lists them") }
+}
+/// A number, also one that is not written out: Sqrt[2] + Pi.
+fn constant(e: &Expr) -> bool {
+    const F: &[&str] = &["Plus", "Times", "Power", "Sqrt", "Log", "Exp", "Sin", "Cos"];
+    !e.any(&mut |t| match t.head_name() {
+        _ if t.is_number() || t.as_sym().is_some_and(|s| quod_expr::is_constant_sym(s) || s.name() == "I" || F.contains(&s.name())) => false,
+        h => !h.is_some_and(|h| F.contains(&h)),
+    })
+}
+fn number(t: &str) -> Option<Expr> {
+    if t.starts_with(|c: char| c.is_ascii_digit() || matches!(c, '-' | '.')) { unit::exact(t) } else { None }
+}
+/// Small letters without accents, so that "Zurich", "sao paulo" and "Zürich", "São Paulo" are the same words. Tables,
+/// phrases and questions all go through here.
+pub fn fold(t: &str) -> String {
+    let mut s = String::with_capacity(t.len());
+    for c in t.chars().flat_map(char::to_lowercase) {
+        let plain = match c {
+            c if c.is_ascii() => { s.push(c); continue }
+            'à'..='å' | 'ā' | 'ă' | 'ą' => "a", 'ç' | 'ć' | 'ĉ' | 'ċ' | 'č' => "c", 'ď' | 'đ' | 'ð' => "d", 'è'..='ë' | 'ē' | 'ĕ' | 'ė' | 'ę' | 'ě' => "e", 'ĝ' | 'ğ' | 'ġ' | 'ģ' => "g",
+            'ĥ' | 'ħ' => "h", 'ì'..='ï' | 'ĩ' | 'ī' | 'ĭ' | 'į' | 'ı' => "i", 'ĵ' => "j", 'ķ' => "k", 'ĺ' | 'ļ' | 'ľ' | 'ł' => "l", 'ñ' | 'ń' | 'ņ' | 'ň' => "n", 'ò'..='ö' | 'ø' | 'ō' | 'ŏ' | 'ő' => "o",
+            'ŕ' | 'ř' => "r", 'ś' | 'ŝ' | 'ş' | 'š' | 'ș' => "s", 'ţ' | 'ť' | 'ț' => "t", 'ù'..='ü' | 'ũ' | 'ū' | 'ŭ' | 'ů' | 'ű' | 'ų' => "u", 'ŵ' => "w", 'ý' | 'ÿ' | 'ŷ' => "y", 'ź' | 'ż' | 'ž' => "z",
+            'ß' => "ss", 'æ' => "ae", 'œ' => "oe", 'þ' => "th", '\u{300}'..='\u{36f}' => "",
+            c => { s.push(c); continue }
+        };
+        s += plain;
+    }
+    s
+}
+fn formula(t: &str) -> Option<Expr> {
+    let e = quod_expr::parse_math(t).ok()?;
+    // A word of more than one letter that is not a function or constant is a word of the question.
+    let odd = |t: &Expr| t.as_sym().is_some_and(|s| s.name().chars().count() > 1 && !s.name().starts_with(char::is_uppercase)) || t.as_str().is_some();
+    (!e.any(&mut |t| odd(t))).then_some(e)
+}

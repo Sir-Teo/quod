@@ -1,0 +1,4 @@
+area of a circle with radius 5	SolveFor["Circle", "s", {"r" -> 5}]	As a decimal
+volume of a sphere with r = 3	SolveFor["Sphere", "v", {"r" -> 3}]	As a decimal
+volume of a cone with radius 3 cm and height 4 cm	SolveFor["Cone", "v", {"r" -> Quantity[3, "cm"], "h" -> Quantity[4, "cm"]}]	As a decimal
+perimeter of a triangle with sides 3 cm, 4 cm and 5 cm	SolveFor["TriangleParts", "u", {"a" -> Quantity[3, "cm"], "b" -> Quantity[4, "cm"], "c" -> Quantity[5, "cm"]}]	

@@ -85,6 +85,10 @@ pub fn reading(text: &str, cx: &Context, brain: &dyn Brain, units: u64) -> Optio
     r.ok().filter(|_| cut.is_none()).map(|f| f.reading)
 }
 impl Asked {
+    /// A page that is complete.
+    pub fn done(page: Page) -> Asked {
+        Asked { page, tasks: VecDeque::new(), cx: Context::default() }
+    }
     /// The next card, computed with at most `units` of work (100 million are about a tenth of a second to a second), also
     /// added to the page. None when the page is complete. A card that cannot be made in that is left out.
     pub fn next(&mut self, brain: &mut dyn Brain, units: u64) -> Option<&Card> {

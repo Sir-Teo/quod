@@ -1,0 +1,25 @@
+[package]
+name = "quod-all"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+quod-expr.workspace = true
+quod-area.workspace = true
+quod-host.workspace = true
+quod-kernel.workspace = true
+quod-ask.workspace = true
+quod-engine.workspace = true
+# One line per area. The person who begins a wave adds all its lines at once, so authors never touch this file.
+area-elements = { path = "../../areas/elements" }
+area-figures = { path = "../../areas/figures" }
+area-graphs = { path = "../../areas/graphs" }
+area-molecules = { path = "../../areas/molecules" }
+area-motion = { path = "../../areas/motion" }
+area-planets = { path = "../../areas/planets" }
+
+[dev-dependencies]
+quod-special.workspace = true
+quod-num.workspace = true

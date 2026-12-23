@@ -3,15 +3,90 @@
 version = 4
 
 [[package]]
+name = "area-elements"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+]
+
+[[package]]
+name = "area-figures"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+]
+
+[[package]]
+name = "area-graphs"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+]
+
+[[package]]
+name = "area-molecules"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+]
+
+[[package]]
+name = "area-motion"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+]
+
+[[package]]
+name = "area-planets"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+]
+
+[[package]]
+name = "quod-all"
+version = "0.1.0"
+dependencies = [
+ "area-elements",
+ "area-figures",
+ "area-graphs",
+ "area-molecules",
+ "area-motion",
+ "area-planets",
+ "quod-area",
+ "quod-ask",
+ "quod-engine",
+ "quod-expr",
+ "quod-host",
+ "quod-kernel",
+ "quod-num",
+ "quod-special",
+]
+
+[[package]]
+name = "quod-area"
+version = "0.1.0"
+dependencies = [
+ "quod-code",
+ "quod-expr",
+ "quod-num",
+]
+
+[[package]]
 name = "quod-ask"
 version = "0.1.0"
 dependencies = [
+ "quod-area",
  "quod-check",
  "quod-engine",
  "quod-expr",
  "quod-facts",
  "quod-graphics",
  "quod-integrate",
+ "quod-kernel",
  "quod-life",
  "quod-num",
  "quod-numeric",
@@ -67,6 +142,7 @@ dependencies = [
 name = "quod-engine"
 version = "0.1.0"
 dependencies = [
+ "quod-area",
  "quod-check",
  "quod-expr",
  "quod-num",
@@ -84,6 +160,7 @@ dependencies = [
 name = "quod-facts"
 version = "0.1.0"
 dependencies = [
+ "quod-area",
  "quod-num",
 ]
 
@@ -92,6 +169,19 @@ name = "quod-graphics"
 version = "0.1.0"
 dependencies = [
  "quod-expr",
+ "quod-num",
+]
+
+[[package]]
+name = "quod-host"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-bridge",
+ "quod-check",
+ "quod-code",
+ "quod-expr",
+ "quod-kernel",
  "quod-num",
 ]
 
@@ -123,6 +213,7 @@ dependencies = [
 name = "quod-life"
 version = "0.1.0"
 dependencies = [
+ "quod-area",
  "quod-num",
 ]
 
@@ -170,6 +261,10 @@ dependencies = [
  "quod-expr",
  "quod-num",
 ]
+
+[[package]]
+name = "quod-split"
+version = "0.1.0"
 
 [[package]]
 name = "quod-sums"
