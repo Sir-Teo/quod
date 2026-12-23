@@ -274,7 +274,9 @@ impl Cx<'_> {
         if !poly {
             return Ok(None);
         }
-        let c = self.value(&Expr::call("CoefficientList", vec![g, x.clone()]))?;
+        // A 0 at the end of the list does no harm here, so what the list says about its length is not needed.
+        let (c, p) = self.apart(&Expr::call("CoefficientList", vec![g, x.clone()]), &[])?;
+        self.st_mut().used.join(&p.unconditional());
         let Some(c) = c.args_if(sym::LIST).filter(|v| v.iter().all(|c| !c.contains(x))) else { return Ok(None) };
         let c = &c[whole.is_some() as usize..];
         if c.iter().any(|c| c.is_number() && !c.is_int(0)) {

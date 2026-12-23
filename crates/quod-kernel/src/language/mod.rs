@@ -6,6 +6,7 @@ pub(crate) mod fit;
 mod order;
 pub(crate) mod pat;
 mod search;
+pub(crate) mod view;
 
 use crate::prov::Basis::*;
 use crate::registry::{attr::*, f, Function, Out, Package, Resume};
@@ -51,7 +52,7 @@ const FUNCTIONS: &[Function] = &[
     f("OptionValue", "OptionValue[a] is the value of the option a in a definition with OptionsPattern[]").args(1, 3).run(Exact, |cx, a| cx.kernel()?.option_value(a)),
     f("FilterRules", "FilterRules[rules, Options[f]] keeps the rules that f knows").args(2, 2).run(Exact, filter_rules).examples(&[("FilterRules[{a->1,b->2},{b->0}]", "{b->2}")]),
     f("Default", "Default[f] is what x_. stands for in f[x_.] when it is missing").args(1, 3).run(Exact, |cx, a| cx.kernel()?.default_value(a)).examples(&[("Default[Times]", "1")]),
-    f("MessageName", "f::name is a text that belongs to f").attrs(HOLD_FIRST).args(2, 2).run(Exact, |cx, a| Ok(cx.kernel()?.text_of(a).map_or(Out::Same, Out::Done))),
+    f("MessageName", "f::name is a text that belongs to f").attrs(HOLD_FIRST | FORM).args(2, 2).run(Exact, |cx, a| Ok(cx.kernel()?.text_of(a).map_or(Out::Same, Out::Done))),
     f("Message", "Message[f::name, x] shows the text f::name with x put in place of `1`").attrs(HOLD_FIRST).args(1, usize::MAX).run(Exact, message),
     f("Rule", "a -> b replaces a by b").attrs(SEQ_HOLD),
     f("RuleDelayed", "a :> b replaces a by b, evaluated after the replacement").attrs(HOLD_REST | SEQ_HOLD),
@@ -118,16 +119,16 @@ const FUNCTIONS: &[Function] = &[
         Ok(Out::Done(Expr::bool(a[0].is(sym::TRUE))))
     }),
     f("Head", "Head[f[x]] is f").args(1, 2).run(Exact, |cx, a| Ok(match a {
-        [e, f] => Out::Eval(Expr::apply(f.clone(), vec![e.head().clone()])),
+        [e, f] => Out::Eval(Expr::apply(f.clone(), vec![view::head(e).clone()])),
         _ if a[0].as_sym().is_none() && cx.is_open(&a[0]) => Out::Same,
-        _ => Out::Eval(a[0].head().clone()),
+        _ => Out::Eval(view::head(&a[0]).clone()),
     })).examples(&[("Head[{1,2}]", "List")]),
-    f("AtomQ", "does it have no parts?").args(1, 1).run(Exact, |_, a| Ok(Out::Done(Expr::bool(a[0].is_atom())))),
+    f("AtomQ", "does it have no parts?").args(1, 1).run(Exact, |_, a| Ok(Out::Done(Expr::bool(view::is_atom(&a[0]))))),
     f("Identity", "Identity[e] is e").attrs(GENERIC).args(1, 1).run(Exact, |_, a| Ok(Out::Done(a[0].clone()))),
-    f("Composition", "(f @* g)[x] is f[g[x]]").attrs(GENERIC | FLAT | ONE_IDENTITY).run(Exact, |_, a| Ok(composed(a, sym::COMPOSITION))).on_head(|_, f, a| {
+    f("Composition", "(f @* g)[x] is f[g[x]]").attrs(GENERIC | FORM | FLAT | ONE_IDENTITY).run(Exact, |_, a| Ok(composed(a, sym::COMPOSITION))).on_head(|_, f, a| {
         Ok(Out::Eval(f.args().iter().rev().fold(Expr::of(sym::SEQUENCE, a.to_vec()), |x, f| Expr::apply(f.clone(), vec![x]))))
     }).examples(&[("Composition[f,g][x]", "f[g[x]]")]),
-    f("RightComposition", "(f /* g)[x] is g[f[x]]").attrs(GENERIC | FLAT | ONE_IDENTITY).run(Exact, |_, a| Ok(composed(a, sym::RIGHT_COMPOSITION))).on_head(|_, f, a| {
+    f("RightComposition", "(f /* g)[x] is g[f[x]]").attrs(GENERIC | FORM | FLAT | ONE_IDENTITY).run(Exact, |_, a| Ok(composed(a, sym::RIGHT_COMPOSITION))).on_head(|_, f, a| {
         Ok(Out::Eval(f.args().iter().fold(Expr::of(sym::SEQUENCE, a.to_vec()), |x, f| Expr::apply(f.clone(), vec![x]))))
     }).examples(&[("RightComposition[f,g][x]", "g[f[x]]")]),
     f("Throw", "Throw[v] gives v to the nearest Catch, and Throw[v, tag] to the nearest one for that tag").attrs(ACTS | GENERIC).args(1, 2).run(Exact, |_, a| Err(Stop::Throw(a[0].clone(), a.get(1).cloned()))),

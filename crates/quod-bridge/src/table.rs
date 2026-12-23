@@ -39,7 +39,7 @@ macro_rules! names {
     ($($n:literal)*) => { &[$(Function::new($n, "a name that other functions understand")),*] };
 }
 /// They have no rule and are not free for other uses.
-pub const NAMES: &[Function] = names!["Integer" "Real" "Rational" "Complex" "String" "Symbol" "All" "Automatic" "None" "Direction" "FromAbove" "FromBelow" "C" "O" "Out" "Slot" "SlotSequence" "Sequence"];
+pub const NAMES: &[Function] = names!["Integer" "Real" "String" "Symbol" "All" "Automatic" "None" "Direction" "FromAbove" "FromBelow" "C" "O" "Out" "Slot" "SlotSequence" "Sequence"];
 /// Searches: name, arguments, attributes, the variables among the arguments, usage, what proves an answer, examples.
 macro_rules! searches {
     ($($n:literal $lo:literal $hi:tt $attrs:expr, $vars:expr, $proof:expr, $usage:literal $($q:literal => $a:literal),*;)*) => {

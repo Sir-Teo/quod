@@ -126,6 +126,10 @@ pub fn plus(cx: &mut Cx, v: &[Expr]) -> Result<Expr, Stop> {
         cx.machine();
         return Ok(Expr::real(x));
     }
+    if let Some(r) = grown(cx, v)? {
+        remember(cx, &r);
+        return Ok(r);
+    }
     let v = flat(sym::PLUS, v);
     charge(cx, v.len())?;
     let mut c = C::int(0);
@@ -194,7 +198,58 @@ pub fn plus(cx: &mut Cx, v: &[Expr]) -> Result<Expr, Stop> {
         r.extend(wild);
         r.sort_by(cmp);
     }
-    Ok(one_or(sym::PLUS, r, 0))
+    let r = one_or(sym::PLUS, r, 0);
+    remember(cx, &r);
+    Ok(r)
+}
+/// Sums from here on are worth remembering, and that many of them, for a loop that adds to several.
+const SUM: usize = 16;
+const SUMS: usize = 4;
+fn remember(cx: &mut Cx, r: &Expr) {
+    if r.len() >= SUM && r.head().is(sym::PLUS) && r.flags() & (flag::INFINITE | flag::INEXACT) == 0 {
+        let known = &mut cx.st_mut().sums;
+        known.truncate(SUMS - 1);
+        known.insert(0, r.clone());
+    }
+}
+/// A few terms more for a sum that was made here a moment ago, and so is in order: they are put where they belong.
+fn grown(cx: &mut Cx, v: &[Expr]) -> Result<Option<Expr>, Stop> {
+    let [a, b] = v else { return Ok(None) };
+    let known = &mut cx.st_mut().sums;
+    let Some((k, sum, more)) = known.iter().enumerate().find_map(|(k, s)| if s.ptr_eq(a) { Some((k, a, b)) } else { s.ptr_eq(b).then_some((k, b, a)) }) else { return Ok(None) };
+    let more = more.args_if(sym::PLUS).unwrap_or(std::slice::from_ref(more));
+    if more.len() > SUMS || more.iter().any(|e| e.flags() & (flag::INFINITE | flag::INEXACT) != 0) {
+        return Ok(None);
+    }
+    known.remove(k);
+    cx.spend(32 * more.len() as u64 + sum.len() as u64)?;
+    let mut t = sum.args().to_vec();
+    let lead = t.iter().take_while(|e| C::of(e).is_some()).count();
+    let mut c = C::int(0);
+    for e in t.drain(..lead).filter_map(|e| C::of(&e)) {
+        c = c.add(cx, &e)?;
+    }
+    for e in more {
+        if let Some(n) = C::of(e) {
+            c = c.add(cx, &n)?;
+            continue;
+        }
+        let (k, x) = split(e);
+        match t.binary_search_by(|y| cmp(&split(y).1, &x)) {
+            Ok(at) => {
+                let k = split(&t[at]).0.add(cx, &k)?;
+                if k.is_zero() {
+                    cx.needs(&x, &[])?;
+                    t.remove(at);
+                } else {
+                    t[at] = times_number(k, x);
+                }
+            }
+            Err(at) => t.insert(at, times_number(k, x)),
+        }
+    }
+    t.splice(0..0, c.terms());
+    Ok(Some(one_or(sym::PLUS, t, 0)))
 }
 /// `k e`, for an `e` that is no number and has none in front.
 pub(super) fn times_number(k: C, e: Expr) -> Expr {
@@ -602,6 +657,10 @@ fn power_of(cx: &mut Cx, b: &Expr, x: &Expr) -> Result<Option<Expr>, Stop> {
                 return Ok(Some(Expr::real(if p == 0.0 { r } else { normal(cx, r)? })));
             }
         }
+    }
+    if let Some(y) = x.as_real().filter(|_| b.is(sym::E)).map(f64::exp).filter(|y| y.is_normal()) {
+        cx.machine();
+        return Ok(Some(Expr::real(y)));
     }
     if (b.flags() | x.flags()) & flag::INEXACT != 0 {
         if let Some(v) = digits::inexact(cx, &Expr::fn2(sym::POWER, b.clone(), x.clone()))? {

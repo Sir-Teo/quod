@@ -1,6 +1,7 @@
 //! Parts of lists and associations: taking them out, and changing them.
 use super::seq::*;
 use super::R;
+use crate::language::view;
 use crate::prov::{guard, Prov, Val, Why};
 use crate::registry::{Out, Resume};
 use crate::{Cx, Kind, Stop};
@@ -148,10 +149,11 @@ fn get(cx: &mut Cx, v: Val, s: &[Val]) -> Result<Option<Val>, Stop> {
         if cx.is_open(v.expr()) {
             return Ok(None);
         }
-        if v.expr().is_atom() && !a.expr().is_int(0) {
+        if view::is_atom(v.expr()) && !a.expr().is_int(0) {
             return cx.refuse(Kind::Input, format!("{} has no parts", v.expr().text(60).0));
         }
         let look = a.prov().whole().firm();
+        v = seen(&v);
         let Some(w) = at(cx, v.expr(), a.expr())? else { return Ok(None) };
         let many = match w {
             At::One(k) => {
@@ -160,7 +162,7 @@ fn get(cx: &mut Cx, v: Val, s: &[Val]) -> Result<Option<Val>, Stop> {
                 continue;
             }
             At::Head => {
-                v = Val::new(v.expr().head().clone(), v.prov().level().firm().and(&look));
+                v = Val::new(view::head(v.expr()).clone(), v.prov().level().firm().and(&look));
                 continue;
             }
             At::None(k) => return Ok(Some(Val::new(absent(&k), v.prov().level().firm().and(&look)))),
@@ -255,8 +257,12 @@ pub(crate) fn change(cx: &mut Cx, (e, p): (&mut Expr, &mut Prov), at: &[Expr], n
     }
     let Some((first, rest)) = at.split_first() else { return here(cx, e, p, new, how) };
     let none = |cx: &Cx, e: &Expr| cx.refuse(Kind::Input, format!("{} is not a list, so no part of it can be changed", e.text(60).0));
-    if e.is_atom() {
+    if view::is_atom(e) {
         return none(cx, e);
+    }
+    if let Some(v) = view::regrouped(e) {
+        let old = std::mem::replace(e, v);
+        return change(cx, (e, p), at, new, how).inspect_err(|_| *e = old);
     }
     let n = e.len();
     // A new key can only be given a value, not changed inside.
@@ -328,7 +334,7 @@ fn one(cx: &mut Cx, (e, p): (&mut Expr, &mut Prov), j: usize, rest: &[Expr], new
     let v = Val::new(e.clone(), Prov::NONE).el(j);
     let (mut x, mut q) = (v.expr().clone(), p.own(j));
     drop(v);
-    if x.is_atom() {
+    if view::is_atom(&x) {
         return cx.refuse(Kind::Input, format!("{} is not a list, so no part of it can be changed", x.text(60).0));
     }
     // Out of the list while it is changed, so that nobody else holds it.
@@ -348,7 +354,7 @@ fn here(cx: &mut Cx, e: &mut Expr, p: &mut Prov, new: &Val, how: Change) -> Resu
         p.join(new.prov());
         return Ok(true);
     }
-    if e.is_atom() {
+    if view::is_atom(e) {
         return cx.refuse(Kind::Input, format!("{} is not a list, so nothing can be added to it or taken out", e.text(60).0));
     }
     let n = e.len();
@@ -389,6 +395,11 @@ fn here(cx: &mut Cx, e: &mut Expr, p: &mut Prov, new: &Val, how: Change) -> Resu
             p.set_part(n, n, new.prov().clone());
         }
         Change::Prepend => {
+            // Moving numbers along costs next to nothing, taking a list apart does not.
+            cx.spend(1 + n as u64 / 8)?;
+            if n > 0 && p.even() && p.own(0) == *new.prov() && e.insert_flat(0, new.expr()) {
+                return Ok(true);
+            }
             cx.spend(4 * n as u64)?;
             let v = prepended(&Val::new(e.clone(), p.clone()), new);
             (*e, *p) = (v.expr().clone(), v.prov().clone());
@@ -468,7 +479,7 @@ pub(super) fn end_of(cx: &mut Cx, a: &[Val], last: bool) -> R {
             value(cx, d.clone())
         }
         (0, None) => cx.refuse(Kind::Input, format!("{} has no {} element", v.expr().text(60).0, if last { "last" } else { "first" })),
-        _ if v.expr().is_atom() => listy(cx, v.expr(), name).map(|_| Out::Same),
+        _ if view::is_atom(v.expr()) => listy(cx, v.expr(), name).map(|_| Out::Same),
         (n, _) => value(cx, v.full(if last { n - 1 } else { 0 })),
     }
 }
@@ -525,7 +536,7 @@ fn path(cx: &mut Cx, e: &Expr, p: &[Expr], grow: bool) -> Result<Vec<usize>, Sto
     let mut out = Vec::with_capacity(p.len());
     for (i, s) in p.iter().enumerate() {
         cx.spend(1)?;
-        if e.is_atom() {
+        if view::is_atom(&e) {
             return cx.refuse(Kind::Input, format!("{} has no parts", e.text(60).0));
         }
         // An element can be put one place after the last.
@@ -541,7 +552,7 @@ fn path(cx: &mut Cx, e: &Expr, p: &[Expr], grow: bool) -> Result<Vec<usize>, Sto
         match at(cx, &e, s)? {
             Some(At::One(j)) => {
                 out.push(j);
-                e = Val::plain(e).el(j).expr().clone();
+                e = view::grouped(Val::plain(e).el(j).expr());
             }
             _ => return cx.refuse(Kind::Input, format!("{} is not the position of one element", s.text(60).0)),
         }
@@ -575,7 +586,7 @@ fn edit(cx: &mut Cx, v: &Val, at: &[(Vec<usize>, usize)], deep: usize, f: &mut d
             Some(_) if !below.is_empty() => {
                 // In an association the value is what lies below.
                 let key = v.expr().as_assoc().and_then(|a| a.nth(k)).map(|p| p.0.clone());
-                let y = edit(cx, &v.el(k), &below, deep + 1, f)?;
+                let y = edit(cx, &seen(&v.el(k)), &below, deep + 1, f)?;
                 Some(key.map_or(y.clone(), |key| Val::new(Expr::fn2(sym::RULE, key, y.expr().clone()), y.prov().clone())))
             }
             x => x,
@@ -688,7 +699,7 @@ fn spread(cx: &mut Cx, e: &Expr, p: &[Expr], done: &mut Vec<usize>, out: &mut Ve
         out.push(done.clone());
         return Ok(());
     };
-    if p.len() + done.len() > 64 || e.is_atom() {
+    if p.len() + done.len() > 64 || view::is_atom(e) {
         return cx.refuse(Kind::Input, format!("{} has no parts", e.text(60).0));
     }
     let v: Vec<usize> = match at(cx, e, s)? {
@@ -700,7 +711,7 @@ fn spread(cx: &mut Cx, e: &Expr, p: &[Expr], done: &mut Vec<usize>, out: &mut Ve
     cx.spend(4 * v.len() as u64)?;
     for j in v {
         done.push(j);
-        spread(cx, Val::plain(e.clone()).el(j).expr(), rest, done, out)?;
+        spread(cx, &view::grouped(Val::plain(e.clone()).el(j).expr()), rest, done, out)?;
         done.pop();
     }
     Ok(())

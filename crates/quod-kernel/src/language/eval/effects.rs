@@ -193,6 +193,9 @@ impl Kernel {
             let value = |s: Sym| s.as_local().map_or_else(|| Some(Expr::symbol(s)), |i| if here { self.env.get(self.at + i).cloned() } else { None });
             work::spend(8);
             e.visit(&mut |t| {
+                if t.as_packed().is_some() {
+                    return false;
+                }
                 let h = t.head_sym();
                 if let (true, Some(sym::MODULE | sym::BLOCK), [l, body @ ..]) = (names.is_some(), h, t.args()) {
                     if l.is_list() {

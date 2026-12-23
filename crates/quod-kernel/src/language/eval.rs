@@ -11,8 +11,9 @@ use crate::assume::facts::{Assumptions, Truth};
 use crate::language::fit::{Fit, Now};
 use crate::language::lower::{self, close, Lambda};
 use crate::language::order;
+use crate::language::view;
 use crate::language::pat::{About, Ev, Matcher, Prog};
-use crate::prov::{given, guard, Basis, Cond, Guarded, Prov, Val, Why};
+use crate::prov::{calls_in, given, guard, Basis, Cond, Guarded, Prov, Val, Why};
 use crate::registry::{attr, Found, Imp, Out, Registry, Resume};
 use crate::{Cx, Kind, Refusal};
 use quod_check::Proof;
@@ -495,11 +496,7 @@ impl Kernel {
     }
     /// Has nothing changed that these conditions mention?
     fn settled(&self, p: &Prov) -> bool {
-        p.is_none() || {
-            let p = p.whole();
-            work::spend(2 * p.conds().len() as u64);
-            p.conds().iter().all(|c| c.call.as_ref().map_or_else(|| self.defs.fresh(&c.pred), |f| self.defs.ready(f)))
-        }
+        p.settled(&self.defs)
     }
     fn step(&mut self, e: Expr) -> R<Act> {
         self.cx.spend(16)?;
@@ -580,21 +577,22 @@ impl Kernel {
         guard(v, p)
     }
     fn check(&mut self, value: Expr, p: Prov) -> R<Act> {
-        let p = p.whole();
-        let (todo, keep) = self.still(&value, p.conds().to_vec(), p.unconditional());
+        let (keep, todo) = p.whole().sift(&self.defs);
+        let (todo, keep) = self.still(&value, todo, keep);
         self.next_check(Box::new(Check { value, keep, todo, now: 0, fresh: false }))
     }
     /// The conditions to look at again before `v`, which depends on them, is used. An open call in it is evaluated again if
     /// anything changed, and then says itself what it is open for; otherwise its conditions are added to `keep`.
     fn still(&self, v: &Expr, conds: Vec<Cond>, mut keep: Prov) -> (Vec<Cond>, Prov) {
         let mut todo = vec![];
+        let there = calls_in(conds.iter().filter_map(|c| c.call.as_ref()), v);
         for c in conds {
             match &c.call {
                 // Arithmetic with a list goes through its elements, so what still has the name in it is right for a list too.
                 None if c.why == Why::Number && !self.defs.ready(&c.pred) && c.pred.args().first().is_some_and(|x| self.carries(v, x)) => {}
                 None => todo.push(c),
                 // Somebody took the call apart.
-                Some(f) if !v.contains(f) => todo.push(Cond::new(c.pred, c.why)),
+                Some(f) if !there.contains(f) => todo.push(Cond::new(c.pred, c.why)),
                 Some(f) if self.defs.ready(f) => keep.join(&Prov::cond(c.pred, c.why).open(f)),
                 Some(_) => {}
             }
@@ -643,10 +641,21 @@ impl Kernel {
         }
         Ok(self.ret(Expr::symbol(sym::INDETERMINATE), keep))
     }
+    /// Is something infinite a term or factor of this?
+    fn endless(&self, e: &Expr) -> bool {
+        let mut found = false;
+        if e.flags() & flag::INFINITE != 0 {
+            e.visit(&mut |t| {
+                found |= matches!(t.as_sym(), Some(sym::INFINITY | sym::COMPLEX_INFINITY | sym::INDETERMINATE));
+                !found && t.head_sym().is_some_and(|h| self.attrs(h) & attr::NUMERIC != 0)
+            });
+        }
+        found
+    }
     /// A condition has been evaluated to `now`. False if it does not hold.
     fn settle(&mut self, now: &Expr, why: Why, was: &Expr, keep: &mut Prov) -> bool {
         if why == Why::Number {
-            let Some(names) = self.cx.numbers(now) else {
+            let Some(names) = self.cx.numbers(now).filter(|_| !self.endless(now)) else {
                 self.cx.note(format!("{} was taken for a number when this was computed, and it is something else now. Enter the question again", was.args()[0].text(60).0));
                 return false;
             };
@@ -852,7 +861,12 @@ impl Kernel {
             let p = self.drop_args(base);
             return Ok(self.ret(Expr::list(vec![]), p));
         }
-        let ps = &self.vprov[base..];
+        if let Some(s) = h.as_sym() {
+            if let Some(r) = self.blocks(s, base)? {
+                return Ok(r);
+            }
+        }
+        let (a, ps) = (&self.vals[base..], &self.vprov[base..]);
         self.cx.spend(8 * n as u64 * a.len() as u64)?;
         let row = |k: usize| a.iter().zip(ps).map(|(x, p)| if x.is_list() { guard(x.at(k).unwrap(), p.part(k)) } else { guard(x.clone(), p.clone()) }).collect();
         let r = Expr::list((0..n).map(|k| Expr::apply(h.clone(), row(k))).collect());
@@ -887,7 +901,7 @@ impl Kernel {
         } else {
             // A condition on a parameter of a function is checked when the function is used, so it belongs inside.
             let p = self.drop_args(base);
-            let (inside, p) = p.split(&|c| lower::binds(&r, c));
+            let (inside, p) = if lower::may_bind(&r) { p.split(&|c| lower::binds(&r, c)) } else { (vec![], p) };
             match (inside.is_empty(), r.args()) {
                 (true, _) => (r, p),
                 (_, [body]) => (r.with_args(vec![given(body.clone(), inside)]), p),

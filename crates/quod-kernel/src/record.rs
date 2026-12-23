@@ -53,7 +53,8 @@ impl Step {
 fn shown(p: &Prov, v: &Expr) -> Vec<Cond> {
     let mut seen = std::collections::HashSet::new();
     let p = p.whole();
-    let open = |c: &Cond| c.call.as_ref().is_some_and(|f| v.contains(f));
+    let there = p.calls_in(v);
+    let open = |c: &Cond| c.call.as_ref().is_some_and(|f| there.contains(f));
     p.conds().iter().filter(|c| c.why != Why::Number && !open(c)).map(|c| Cond::new(c.pred.clone(), c.why))
         // Both kinds are said in one sentence.
         .filter(|c| seen.insert((c.pred.clone(), if c.why == Why::Formula { Why::Rewrite } else { c.why })))
@@ -133,6 +134,7 @@ impl Record {
         }
         let basis = if self.sources().is_empty() { self.prov.whole().basis() } else { self.prov.whole().basis().min(Basis::Sourced) };
         match basis {
+            Basis::Nothing => Grade::NoClaim,
             Basis::Unchecked => Grade::Unverified,
             Basis::Machine | Basis::Sampled => Grade::Checked,
             Basis::Sourced => Grade::Sourced,

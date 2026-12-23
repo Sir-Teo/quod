@@ -114,6 +114,8 @@ fn values_and_conditions_cross_the_bridge() {
         for q in ["Sum[k, {k, a, b}] /. {a -> 1, b -> 5/2}", "Sum[k, {k, 3, n}] /. n -> 1"] {
             assert!(kernel().answer(&parse(q).unwrap(), Limits::default()).value().unwrap_err().text.starts_with("The formula that was found does not cover this case"), "{q}");
         }
+        // All values that it saw are 0 as machine numbers, and the integral is about 3*10^-435.
+        assert!(kernel().answer(&parse("NIntegrate[Exp[-1000 - x], {x, 0, 1}]").unwrap(), Limits::default()).value().is_err());
         for (q, value, conditions) in [
             // A function of the user is evaluated by the kernel, also deep inside.
             ("f[t_] := t^3; D[f[x], x]", "3 x^2", vec![]),
@@ -144,6 +146,18 @@ fn values_and_conditions_cross_the_bridge() {
             ("Integrate[(b x + a)/(b x + a), {x, 0, 2}]", "2", vec!["a != 0 || b != 0"]),
             ("NIntegrate[If[x > 0, 1, 0], {x, -1, 1}]", "1.", vec![]),
             ("Product[Sin[x/k]/(x/k), {k, 1, 3, 2}]", "3 Sin[x] Sin[x/3]/x^2", vec![]),
+            // Squares of singular values are eigenvalues, and those of exact matrices come from here.
+            ("SingularValueList[{{3, 0}, {0, 4}}]", "{4, 3}", vec![]),
+            ("SingularValueList[{{1, 2}, {3, 4}}]", "{Sqrt[15 + Sqrt[221]], Sqrt[15 - Sqrt[221]]}", vec![]),
+            // Whether names are real does not decide an equation, only what is solved for.
+            ("Solve[x^2 + 1 == 0, x]", "{{x -> -I}, {x -> I}}", vec![]),
+            ("Solve[x^2 + 1 == 0, x, Reals]", "{}", vec![]),
+            ("x^2 + 1 == 0", "x^2 + 1 == 0", vec![]),
+            // A complex number is one thing here too.
+            ("Solve[x^2 + 1 == 0, x] /. Complex[a_, b_] :> {a, b}", "{{x -> {0, -1}}, {x -> {0, 1}}}", vec![]),
+            // What stayed a question has no parts.
+            ("Length[Solve[Sin[x] + x^2 + E^x == 0, x]]", "Length[Solve[Sin[x] + x^2 + E^x == 0, x]]", vec![]),
+            ("NIntegrate[0, {x, 0, 1}]", "0.", vec![]),
         ] {
             let mut k = kernel();
             let r = k.answer(&parse(q).unwrap(), Limits::default());

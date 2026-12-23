@@ -27,9 +27,16 @@ pub mod attr {
     /// Without this, or `NUMERIC`, a result says what it takes for granted about calls in the arguments that are only
     /// open because a test could not be decided.
     pub const GENERIC: u32 = 1 << 20;
-    /// A call that stayed as it is stands for a value that is not known yet, usually a list: `Range[n]`. Functions that look
-    /// at the parts of a value leave it alone; it is not a list with the one element `n`.
+    /// A call that stayed as it is stands for a value that is not known yet, usually a list: `Range[n]`. Such a value is not
+    /// known to be a number either. Functions that look at the parts of a value leave the call alone; it is not a list with
+    /// the one element `n`. They do so for all functions that work something out, unless these are `FORM`.
     pub const STANDS: u32 = 1 << 21;
+    /// The opposite, for a function with rules: a call that stayed as it is is data, with parts that may be looked at. A
+    /// relation has two sides, and a quantity a number and a unit. Not needed for `NUMERIC` functions, whose calls are
+    /// formulas, and for names without rules.
+    pub const FORM: u32 = 1 << 25;
+    /// Looks at the parts of its arguments, and `2 + 3 I` in a sum is to be one of them: see `language/view.rs`.
+    pub const PARTS: u32 = 1 << 26;
     /// `F[a]` is a function: `F[a][x]` is `F[a, x]`.
     pub const OPERATOR: u32 = 1 << 22;
     /// `F[a]` is a function: `F[a][x]` is `F[x, a]`, as in `Select[EvenQ][list]`.
@@ -258,6 +265,11 @@ struct Entry {
     /// Asked where `f` leaves the call as it is or does not take that many arguments.
     behind: Option<Function>,
 }
+impl Entry {
+    fn all(&self) -> impl Iterator<Item = &Function> {
+        std::iter::once(&self.f).chain(&self.behind)
+    }
+}
 /// Built once and then shared read-only between kernels and threads.
 #[derive(Default)]
 pub struct Registry {
@@ -351,7 +363,13 @@ impl Registry {
     }
     /// Does it look for an answer, so that a call left standing means that none was found?
     pub(crate) fn searches(&self, s: Sym) -> bool {
-        self.entry(s).is_some_and(|e| [Some(&e.f), e.behind.as_ref()].into_iter().flatten().any(|f| matches!(f.imp, Imp::Search(..))))
+        self.entry(s).is_some_and(|e| e.all().any(|f| matches!(f.imp, Imp::Search(..))))
+    }
+    /// Does a call left standing mean that its value is not known, so that nothing can be said about its parts?
+    pub(crate) fn stands(&self, s: Sym) -> bool {
+        self.entry(s).is_some_and(|e| {
+            e.f.attrs & attr::STANDS != 0 || e.f.attrs & (attr::FORM | attr::NUMERIC) == 0 && e.all().any(|f| matches!(f.imp, Imp::Run(..) | Imp::Parts(_) | Imp::Search(..)))
+        })
     }
     /// Where the call of `s` with these arguments is defined.
     pub(crate) fn domain(&self, s: Sym, args: &[Expr]) -> Option<Expr> {

@@ -743,6 +743,19 @@ impl Assumptions {
                     None => look.used.push(c),
                 }
             }
+            if !matches!(op, sym::EQUAL | sym::UNEQUAL) {
+                // I > I - 1 means nothing, so what cancelled was real.
+                let mut parts = vec![];
+                [a, b].into_iter().for_each(|e| self.parts(e, &mut parts));
+                for t in parts.iter().filter(|t| !d.contains(t)) {
+                    if !self.range(t, look, 0).real {
+                        if t.as_sym().is_some() {
+                            return None;
+                        }
+                        look.rely(real(t));
+                    }
+                }
+            }
             d
         };
         // For x > 1 decide x != 1 from what is said about x, and otherwise from the difference.
@@ -764,6 +777,19 @@ impl Assumptions {
         }
         let s = if r.zero() { Signs(ZERO) } else { Signs::of(&r) };
         s.answer(op).or_else(|| self.closer(&d, s, op, look))
+    }
+    /// The names in a formula, and the calls of functions that nothing is known about.
+    fn parts(&self, e: &Expr, out: &mut Vec<Expr>) {
+        if e.bloom() == 0 {
+            return;
+        }
+        e.visit(&mut |t| {
+            let formula = t.head_sym().is_some_and(|h| self.table.as_ref().and_then(|r| r.get(h)).is_some_and(|f| f.attrs & crate::attr::NUMERIC != 0));
+            if !formula && t.bloom() != 0 && !out.contains(t) {
+                out.push(t.clone());
+            }
+            formula
+        });
     }
     /// Comparisons with an infinity.
     fn unbounded(&self, op: Sym, a: &Expr, b: &Expr, look: &mut Look) -> Option<bool> {

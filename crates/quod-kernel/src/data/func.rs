@@ -4,6 +4,7 @@
 //! list, each element keeps what it depends on.
 use super::seq::*;
 use super::R;
+use crate::language::view;
 use crate::prov::{guard, Prov, Val};
 use crate::registry::{attr::*, f, Function, Out, Resume};
 use crate::{Cx, Kind, Stop};
@@ -27,7 +28,7 @@ pub(super) const FUNCTIONS: &[Function] = &[
     f("Through", "Through[{f, g}[x]] is {f[x], g[x]}").args(1, 1).parts(|cx, a| {
         let (e, p) = (a[0].expr(), a[0].prov().whole());
         let h = e.head();
-        if e.is_atom() || h.is_atom() {
+        if view::is_atom(e) || view::is_atom(h) {
             return if cx.is_open(e) { Ok(Out::Same) } else { value(cx, a[0].clone()) };
         }
         cx.spend(4 * (h.len() as u64).saturating_mul(1 + e.len() as u64))?;
@@ -117,7 +118,7 @@ fn map(cx: &mut Cx, a: &[Val]) -> R {
         cx.owes(&l.firm());
     }
     if (lo, hi) == (1, 1) {
-        if v.expr().is_atom() {
+        if view::is_atom(v.expr()) {
             return value(cx, v.clone());
         }
         let c = calls(cx, f, v)?;
@@ -129,8 +130,9 @@ fn map(cx: &mut Cx, a: &[Val]) -> R {
     fn go(cx: &Cx, f: &Val, v: &Val, at: i64, lo: i64, hi: i64) -> Result<Expr, Stop> {
         cx.spend(8)?;
         let atoms = lo < 0;
+        let v = &seen(v);
         let e = v.expr();
-        let r = if e.is_atom() || !atoms && at >= hi {
+        let r = if view::is_atom(e) || !atoms && at >= hi {
             v.guarded()
         } else {
             let c: Result<Vec<Expr>, Stop> = v.els().map(|x| go(cx, f, &x, at + 1, lo, hi)).collect();
@@ -140,7 +142,7 @@ fn map(cx: &mut Cx, a: &[Val]) -> R {
             };
             guard(r, v.prov().level())
         };
-        Ok(if atoms && e.is_atom() || !atoms && at >= lo { Expr::apply(f.guarded(), vec![r]) } else { r })
+        Ok(if atoms && view::is_atom(e) || !atoms && at >= lo { Expr::apply(f.guarded(), vec![r]) } else { r })
     }
     Ok(Out::Eval(go(cx, f, v, 0, lo, hi)?))
 }
@@ -160,7 +162,8 @@ fn apply_at(cx: &mut Cx, f: &Val, v: &Val, lo: i64, hi: i64) -> R {
         return Ok(Out::Same);
     }
     fn go(cx: &Cx, f: &Val, v: &Val, at: i64, lo: i64, hi: i64) -> Result<Expr, Stop> {
-        if v.expr().is_atom() || at > hi {
+        let v = &seen(v);
+        if view::is_atom(v.expr()) || at > hi {
             return Ok(v.guarded());
         }
         // How many arguments there are is what the list depends on, and the call sees that.
@@ -182,7 +185,7 @@ fn map_indexed(cx: &mut Cx, a: &[Val]) -> R {
     if cx.is_open(v.expr()) {
         return Ok(Out::Same);
     }
-    if v.expr().is_atom() {
+    if view::is_atom(v.expr()) {
         return value(cx, v.clone());
     }
     let at = |k: usize| match v.expr().as_assoc().and_then(|a| a.nth(k)) {
@@ -219,8 +222,8 @@ fn thread(cx: &mut Cx, a: &[Val]) -> R {
     let (e, p) = (a[0].expr(), a[0].prov());
     let list_ = Expr::symbol(sym::LIST);
     let h = a.get(1).map_or(&list_, |h| h.expr());
-    let hits = |x: &Expr| if h.is(sym::LIST) { x.is_list() } else { !x.is_atom() && x.head() == h };
-    if e.is_atom() {
+    let hits = |x: &Expr| if h.is(sym::LIST) { x.is_list() } else { !view::is_atom(x) && x.head() == h };
+    if view::is_atom(e) {
         return if cx.is_open(e) { Ok(Out::Same) } else { value(cx, a[0].clone()) };
     }
     let args = e.args();

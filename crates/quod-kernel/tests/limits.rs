@@ -57,6 +57,7 @@ const NUMBERS: &[&str] = &[
     "n=10^30;While[True,n=n+1;{PrimeQ[n^3+2],OddQ[n],Boole[EvenQ[n]],IntegerQ[n/3],NumberQ[n],NumericQ[Sqrt[n]]}]",
     "n=1;While[True,n=2*n;{N[Pi,n],N[Sin[1]+ArcTan[2]+Gamma[1/3],n]}]",
     "t=1;While[True,t=t+Sqrt[2+t];{N[t,30],Floor[t],Sign[t-3],UnitStep[t-3],Max[t,3,Pi],Min[t,E]}]",
+    "z=1;While[True,z=z+Rational[1,3];{Complex[z,z^2],2*z+3*I+x/.Complex[a_,b_]->Complex[b,a]}]",
     "z=1;While[True,z=(z+I)^2/3;{Re[z],Im[z],Conjugate[z],Arg[z],Abs[z],Surd[-27,3],CubeRoot[z]}]",
     "t=x;While[True,t=t+Pi*n+ArcSin[x]/2;{Sin[t],Cos[t],Tan[t],Cot[t],Sec[t],Csc[t]}]",
     "t=x;While[True,t=t+I*n;{Sinh[t],Cosh[t],Tanh[t],Coth[t],Sech[t],Csch[t]}]",
@@ -172,6 +173,8 @@ const DATA: &[&str] = &[
     "Max[l]\nMin[q]\nMax[Table[a[i]-a[i+1],{i,3000}]]\nMinMax[r]\nClip[l,{3,7}]\nRescale[l]\nBinCounts[l]\nBinCounts[l,{0,1,1/10^9}]\nBinLists[l,{0,200001,100}]\nCommonest[b]\nNearest[l,7]\nNearest[m,{1,2,3},5]",
     "Range[10^12]\nRange[0,1,1/10^6]\nConstantArray[0,{1000,1000}]\nConstantArray[0,10^12]\nUnitVector[10^6,3]\nUnitVector[10^12,3]\nIntegerDigits[3^1000000]\nIntegerDigits[3^1000000,2]\nIntegerDigits[7,2,10^12]\nFromDigits[l]\nFromDigits[q,x]\nIntegerString[3^1000000,16]\nIntegerLength[3^1000000]\nDigitCount[3^1000000]\nIntegerReverse[3^1000000]\nRomanNumeral[Range[3999]]",
     "Dot[m,Transpose[m]]\nh=Table[Table[1/(i+j),{j,120}],{i,120}]\nDet[h]\nInverse[h]\nLinearSolve[h,Range[120]]\nMatrixPower[h,1000]\nRowReduce[h]\nNullSpace[h]\nMatrixRank[h]\nTr[h]\nNorm[h,1]\nNorm[l]\nNormalize[l]\nCross[Rest[Range[4]]^100000,{1,2,3}]\nKroneckerProduct[h,h]\nDet[Array[a,{6,6}]]\nInverse[Array[a,{5,5}]]",
+    "h=Table[1/(i+j),{i,90},{j,90}]\nPseudoInverse[h]\nLeastSquares[h,Range[90]]\nOrthogonalize[h]\nQRDecomposition[h]\nLUDecomposition[h]\nCholeskyDecomposition[h]\nMatrixExp[Table[If[j>i,a[i,j],0],{i,40},{j,40}]]\nConjugateTranspose[ConstantArray[a,{1500,1500}]]",
+    "h=Table[Sin[1.*i*j],{i,700},{j,700}]\nEigenvalues[h]\nEigenvectors[h]\nEigensystem[h]\nEigenvalues[I h+1.]\nSingularValueList[h]\nSingularValueDecomposition[h]\nQRDecomposition[h]\nOrthogonalize[h]\nLUDecomposition[h]\nCholeskyDecomposition[h.Transpose[h]+IdentityMatrix[700]]\nPseudoInverse[h]\nLeastSquares[h,h]\nMatrixExp[h]\nConjugateTranspose[I h]",
     "h=ConstantArray[0.5,{900,900}]+IdentityMatrix[900]\nh.h\nDet[h]\nInverse[h]\nMatrixRank[h]\nNorm[h,2]\nDiagonal[h]\nDiagonalMatrix[Range[3000]]\nIdentityMatrix[10^5]\nUpperTriangularize[h]\nLowerTriangularize[h]\nSquareMatrixQ[h]\nSymmetricMatrixQ[h]\nSymmetricMatrixQ[Array[a,{300,300}]]",
     "as=AssociationThread[l,l]\nKeys[as]\nValues[as]\nLookup[as,l]\nKeyExistsQ[as,7]\nKeyTake[as,l]\nKeyDrop[as,l]\nKeySelect[as,EvenQ]\nKeyMap[g,as]\nKeyValueMap[g,as]\nKeySort[as]\nKeySortBy[as,-#&]\nSort[as]\nNormal[as]\nDeleteMissing[as]\nMissingQ[as]\nAssociationQ[as]\nMap[g,as]",
     "as=Association[Map[#->g[#]&,l]]\nAssociationMap[g,l]\nMerge[{as,as},Total]\nGroupBy[l,EvenQ]\nGroupBy[l,g]\nCounts[b]\nCountsBy[l,EvenQ]\nPositionIndex[b]\nKeyUnion[{as,as}]\nKeyIntersection[{as,as}]\nKeyComplement[{as,as}]\nJoinAcross[Map[<|k->#|>&,Take[l,30000]],Map[<|k->#|>&,Take[l,30000]],Key[k]]\nJoinAcross[Map[<|k->1,g->#|>&,Take[l,3000]],Map[<|k->1,h->#|>&,Take[l,3000]],Key[k]]",
@@ -213,11 +216,11 @@ fn more_data() {
 }
 #[test]
 fn numbers_and_matrices() {
-    after(FLAT, DATA[10..17].iter());
+    after(FLAT, DATA[10..19].iter());
 }
 #[test]
 fn associations() {
-    after(FLAT, DATA[17..].iter());
+    after(FLAT, DATA[19..].iter());
 }
 #[test]
 fn texts() {

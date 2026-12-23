@@ -8,6 +8,7 @@ use super::digits::{self, Constant};
 use super::number::C;
 use super::poly;
 use super::transform::{self as tr, add, mul, walk, E};
+use crate::language::view;
 use crate::prov::{Basis, Basis::*, Prov, Why};
 use crate::{Cond, Cx, Found, Kind, Span, Stop};
 use quod_check::Proof;
@@ -22,14 +23,17 @@ use std::collections::{HashMap, HashSet};
 pub(super) fn says(a: &[Expr], v: &Expr, claim: &Expr) -> bool {
     *claim == Expr::fn2(sym::EQUAL, a[0].clone(), v.clone())
 }
-/// `LeafCount`: heads count too, and a fraction as three.
+/// `LeafCount`: heads count too, and a fraction or a complex number as three.
 pub(super) fn leaves(e: &Expr) -> i64 {
     count(e, &|e| match e.node() {
-        Node::Rat(_) => 3,
-        _ => 1,
+        Node::Rat(_) => Ok(3),
+        _ if view::complex(e) => Ok(3),
+        _ if e.is_atom() => Ok(1),
+        _ => Err(view::grouped(e)),
     })
 }
-fn count(e: &Expr, leaf: &dyn Fn(&Expr) -> i64) -> i64 {
+/// `leaf` gives the measure of a leaf, or the parts of anything else as a call.
+fn count(e: &Expr, leaf: &dyn Fn(&Expr) -> Result<i64, Expr>) -> i64 {
     if e.leaves() > 10_000 {
         return count_shared(e, leaf);
     }
@@ -38,29 +42,34 @@ fn count(e: &Expr, leaf: &dyn Fn(&Expr) -> i64) -> i64 {
         if !work::spend(2) {
             break;
         }
-        if e.is_atom() {
-            n = n.saturating_add(leaf(&e));
-            continue;
-        }
+        let e = match leaf(&e) {
+            Ok(k) => {
+                n = n.saturating_add(k);
+                continue;
+            }
+            Err(e) => e,
+        };
         todo.push(e.head().clone());
         todo.extend((0..e.len()).filter_map(|k| e.at(k)));
     }
     n
 }
 /// The same where a part that occurs in many places is looked at once.
-fn count_shared(e: &Expr, leaf: &dyn Fn(&Expr) -> i64) -> i64 {
+fn count_shared(e: &Expr, leaf: &dyn Fn(&Expr) -> Result<i64, Expr>) -> i64 {
     let mut done: HashMap<Expr, i64> = HashMap::new();
     let mut todo = vec![(e.clone(), false)];
     while let Some((e, ready)) = todo.pop() {
         if done.contains_key(&e) || !work::spend(8) {
             continue;
         }
-        if e.is_atom() {
-            let n = leaf(&e);
-            done.insert(e, n);
-            continue;
-        }
-        let parts: Vec<Expr> = std::iter::once(e.head().clone()).chain((0..e.len()).filter_map(|k| e.at(k))).collect();
+        let seen = match leaf(&e) {
+            Ok(n) => {
+                done.insert(e, n);
+                continue;
+            }
+            Err(e) => e,
+        };
+        let parts: Vec<Expr> = std::iter::once(seen.head().clone()).chain((0..seen.len()).filter_map(|k| seen.at(k))).collect();
         if ready {
             let n = parts.iter().fold(0i64, |n, t| n.saturating_add(done.get(t).copied().unwrap_or(1)));
             done.insert(e, n);
@@ -75,13 +84,14 @@ fn count_shared(e: &Expr, leaf: &dyn Fn(&Expr) -> i64) -> i64 {
 pub(crate) fn cost(e: &Expr) -> i64 {
     let int = |n: &Int| if n.is_zero() { 1 } else { (n.bits() as f64 * std::f64::consts::LOG10_2) as i64 + 1 + n.is_neg() as i64 };
     count(e, &|e| match e.node() {
-        Node::Int(_) => int(&e.as_int().unwrap()),
+        Node::Int(_) => Ok(int(&e.as_int().unwrap())),
         Node::Rat(_) => {
             let r = e.as_rat().unwrap();
-            int(r.num()) + int(r.den()) + 1
+            Ok(int(r.num()) + int(r.den()) + 1)
         }
-        Node::Real(_) | Node::Dec(..) => 2,
-        _ => 1,
+        Node::Real(_) | Node::Dec(..) => Ok(2),
+        _ if e.is_atom() => Ok(1),
+        _ => Err(e.clone()),
     })
 }
 
@@ -504,7 +514,7 @@ impl Search<'_> {
                 let Some((v, d)) = r else { continue };
                 // Whoever asks for a simpler form does not ask for less than there was.
                 let known = |c: &crate::Cond| c.why != Why::Rewrite;
-                if w.sure && !d.whole().conds().iter().all(known) || !seen.insert(v.clone()) {
+                if w.sure && !d.whole().conds().into_iter().all(known) || !seen.insert(v.clone()) {
                     continue;
                 }
                 let mut n = needs.clone();
@@ -657,7 +667,7 @@ fn simple(cx: &mut Cx, s: &mut Search, asked: &Expr, e: &Expr, depth: u32) -> Re
             return Ok(same(e));
         }
     };
-    let (new, known): (Vec<Cond>, Vec<Cond>) = used.whole().conds().iter().cloned().partition(|c| c.why == Why::Rewrite);
+    let (new, known): (Vec<Cond>, Vec<Cond>) = used.whole().conds().into_iter().cloned().partition(|c| c.why == Why::Rewrite);
     // The answer has to have a value wherever the question had one.
     let new = new.into_iter().map(|c| c.pred).chain(cx.domain(&v)).collect();
     let new = missing(cx, new, asked)?;

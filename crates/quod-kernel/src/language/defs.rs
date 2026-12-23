@@ -211,16 +211,25 @@ impl Defs {
         }
         self.all > v
     }
+    /// The stamp of what is evaluated now.
+    #[inline]
+    pub fn now(&self) -> u64 {
+        self.session << VBITS | self.version
+    }
     #[inline]
     pub fn stamp(&self, e: &Expr) {
         if e.bloom() & self.impure == 0 && !e.has_local() {
-            e.set_stamp(self.session << VBITS | self.version);
+            e.set_stamp(self.now());
         }
     }
     /// Is this node, evaluated at its stamp, still evaluated?
     #[inline]
     pub fn fresh(&self, e: &Expr) -> bool {
-        let st = e.stamp();
+        self.current(e.stamp(), e.bloom())
+    }
+    /// The same for anything that mentions names of these buckets.
+    #[inline]
+    pub fn current(&self, st: u64, bloom: u64) -> bool {
         if st == 0 {
             return false;
         }
@@ -228,7 +237,7 @@ impl Defs {
         if s != self.session && !(s == self.parent.0 && v <= self.parent.1) || v < self.all {
             return false;
         }
-        v == self.version || !self.changed_since(e.bloom(), v)
+        v == self.version || !self.changed_since(bloom, v)
     }
     /// Needs no work: evaluating it gives itself.
     #[inline]

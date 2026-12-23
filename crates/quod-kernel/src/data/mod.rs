@@ -5,6 +5,7 @@
 pub(crate) mod assoc;
 mod func;
 mod lists;
+mod machine;
 mod matrix;
 mod numbers;
 mod order;
@@ -13,6 +14,7 @@ mod regex;
 pub(crate) mod seq;
 mod strings;
 
+use crate::language::view;
 use crate::registry::{attr::*, f, Function, Imp, Out, Package};
 use crate::Stop;
 use quod_expr::Expr;
@@ -38,7 +40,7 @@ const ALL: [Function; count()] = {
         let mut k = 0;
         while k < TABLES[t].len() {
             let f = TABLES[t][k];
-            all[n] = if matches!(f.imp, Imp::Inert) { f } else { f.attrs(STANDS) };
+            all[n] = if matches!(f.imp, Imp::Inert) { f } else { f.attrs(STANDS | PARTS) };
             n += 1;
             k += 1;
         }
@@ -61,8 +63,8 @@ const FUNCTIONS: &[Function] = &[
         }
         // The elements of a list do not matter.
         cx.owes(&a[0].prov().level().firm());
-        Ok(Out::Done(Expr::from(a[0].len() as i64)))
-    }).examples(&[("Length[{a,b}]", "2")]),
+        Ok(Out::Done(Expr::from(if view::is_atom(a[0].expr()) { 0 } else { a[0].len() as i64 })))
+    }).examples(&[("Length[{a,b}]", "2"), ("Length[2+3I]", "0")]),
     f("Part", "e[[i]] is part i of e; e[[i, j]], e[[i ;; j]] and e[[All, j]] work too").args(1, usize::MAX).parts(part::part).examples(&[("{a,b,c}[[2]]", "b"), ("{a,b,c}[[2;;3]]", "{b,c}")]),
     f("Extract", "Extract[e, {i, j}] is e[[i, j]]; a list of positions gives a list").args(2, 3).parts(part::extract).examples(&[("Extract[{{a,b},c},{1,2}]", "b"), ("Extract[{a,b,c},{{1},{3}}]", "{a,c}")]),
     f("Take", "Take[l, n] is the first n elements; -n means the last").args(2, usize::MAX).parts(part::take).examples(&[("Take[{a,b,c},2]", "{a,b}"), ("Take[{a,b,c},-1]", "{c}")]),

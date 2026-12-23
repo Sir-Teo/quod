@@ -791,6 +791,27 @@ impl Expr {
         *self = Expr::apply(h.clone(), a);
         true
     }
+    /// Put a number before element `k` of a flat array, which stays one. `false`, and nothing done, if it does not fit in
+    /// or this is no such array. Without a copy where `push` needs none.
+    pub fn insert_flat(&mut self, k: usize, v: &Expr) -> bool {
+        let Raw::Arr(p) = &mut self.0 else { return false };
+        if p.shape.len() != 1 || k > p.shape[0] {
+            return false;
+        }
+        match (&p.data, &v.0) {
+            (Data::I64(_), Raw::Int(n)) if n.to_i64().is_some() => {}
+            (Data::F64(_), Raw::Real(_)) => {}
+            _ => return false,
+        }
+        let q = Packed::own(p);
+        match (&mut q.data, &v.0) {
+            (Data::I64(d), Raw::Int(n)) => d.insert(k, n.to_i64().expect("it fits")),
+            (Data::F64(d), Raw::Real(x)) => d.insert(k, *x),
+            _ => unreachable!("it fits"),
+        }
+        q.shape[0] += 1;
+        true
+    }
     /// Replace element `k`. No copy is made when this is the only reference to the storage.
     pub fn set_at(&mut self, k: usize, v: Expr) -> bool {
         if k >= self.len() {

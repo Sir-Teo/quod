@@ -1,7 +1,7 @@
 //! Dense matrices over `f64` and complex numbers: blocked multiply, LU, Cholesky, QR, least
 //! squares, inverse, determinant, condition estimate, matrix exponential.
 //! Algorithms follow Golub & Van Loan, Matrix Computations, and Higham, Functions of Matrices.
-use crate::{bad, no, Kind, Status, R};
+use crate::{bad, no, step, Kind, Status, R};
 use std::ops::{Add, AddAssign, Div, Index, IndexMut, Mul, Neg, Sub, SubAssign};
 
 #[derive(Clone, Copy, Debug, PartialEq, Default)]
@@ -434,6 +434,7 @@ impl<T: Field> Dense<T> {
         const NB: usize = 48;
         for k0 in (0..n).step_by(NB) {
             let k1 = (k0 + NB).min(n);
+            step((k1 - k0) * (n - k0) * (n - k0))?;
             for k in k0..k1 {
                 let p = (k..n).fold(k, |p, i| if a[(i, k)].abs() > a[(p, k)].abs() { i } else { p });
                 if p != k {
@@ -508,6 +509,7 @@ impl<T: Field> Dense<T> {
         let mut perm: Vec<usize> = (0..n).collect();
         let mut tau = vec![];
         for k in 0..m.min(n) {
+            step(4 * (m - k) * (n - k))?;
             if pivot {
                 let mut s = vec![0.0; n - k];
                 for i in k..m {
@@ -583,6 +585,10 @@ impl<T: Field> Lu<T> {
     pub fn det(&self) -> T {
         let d = (0..self.f.r).fold(T::from(1.0), |d, i| d * self.f[(i, i)]);
         if self.odd { -d } else { d }
+    }
+    /// Were the rows exchanged an odd number of times?
+    pub fn is_odd(&self) -> bool {
+        self.odd
     }
     /// Natural logarithm of |det A|, which cannot overflow.
     pub fn ln_abs_det(&self) -> f64 {

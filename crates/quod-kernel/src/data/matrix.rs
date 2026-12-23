@@ -1,29 +1,36 @@
 //! Matrices: exact ones by elimination without fractions, machine ones by the routines of `quod-numeric`, and small ones
 //! with names in them by formulas. A formula that divides says that what it divides by must not be 0.
 use super::lists::dimensions;
+use super::machine;
 use super::order::exact;
 use super::seq::*;
 use super::R;
+use crate::arithmetic::number::C;
 use crate::prov::{Basis::*, Val};
 use crate::registry::{f, Function, Out};
 use crate::{Cx, Kind, Stop};
-use quod_expr::{flag, sym, Data, Expr, Node};
+use quod_expr::{flag, sym, Data, Expr};
 use quod_num::{Int, Rat};
-use quod_numeric::dense::{Dense, Mat};
 
 pub(super) const FUNCTIONS: &[Function] = &[
     f("Dot", "a . b is the product of vectors and matrices").parts(dot).examples(&[("{a,b}.{x,y}", "a*x+b*y"), ("{{1,2},{3,4}}.{5,6}", "{17,39}")]),
     f("Det", "the determinant").args(1, 1).run(Exact, det).examples(&[("Det[{{1,2},{3,4}}]", "-2"), ("Det[{{a,b},{c,d}}]", "a*d-b*c")]),
     f("Inverse", "the inverse matrix").args(1, 1).run(Exact, |cx, a| {
+        if let Some(m) = machine::given(cx, &a[0], "Inverse")? {
+            return machine::inverse(cx, &m);
+        }
         let Some(m) = matrix(cx, &a[0], "Inverse")? else { return Ok(Out::Same) };
         square(cx, &m, "Inverse")?;
         solve(cx, &m, None)
     }).examples(&[("Inverse[{{1,2},{3,4}}]", "{{-2,1},{3/2,-1/2}}")]),
     f("LinearSolve", "LinearSolve[m, b] is an x with m . x == b").args(2, 2).run(Exact, |cx, a| {
-        let Some(m) = matrix(cx, &a[0], "LinearSolve")? else { return Ok(Out::Same) };
-        if !listed(cx, &a[1], "LinearSolve")? {
+        if !listed(cx, &a[0], "LinearSolve")? || !listed(cx, &a[1], "LinearSolve")? {
             return Ok(Out::Same);
         }
+        if let Some((m, b)) = systems(cx, a, "LinearSolve")? {
+            return machine::system(cx, &m, &b, &a[1]);
+        }
+        let Some(m) = matrix(cx, &a[0], "LinearSolve")? else { return Ok(Out::Same) };
         if a[1].len() != m.rows.len() {
             return cx.refuse(Kind::Input, format!("The matrix has {} rows and the right side {}", m.rows.len(), a[1].len()));
         }
@@ -34,6 +41,9 @@ pub(super) const FUNCTIONS: &[Function] = &[
     }).examples(&[("LinearSolve[{{1,2},{3,4}},{5,6}]", "{-4,9/2}")]),
     f("MatrixPower", "MatrixPower[m, n] is m . m . ... with n factors").args(2, 2).run(Exact, power).examples(&[("MatrixPower[{{1,1},{0,1}},5]", "{{1,5},{0,1}}"), ("MatrixPower[{{1,1},{0,1}},-1]", "{{1,-1},{0,1}}")]),
     f("RowReduce", "the matrix after elimination, with 1 at the beginning of each row").args(1, 1).run(Exact, |cx, a| {
+        if let Some(m) = machine::given(cx, &a[0], "RowReduce")? {
+            return machine::row_reduce(cx, &m);
+        }
         let Some((r, _)) = reduced(cx, &a[0], "RowReduce")? else { return Ok(Out::Same) };
         let last = Expr::int(r.last.clone());
         let mut out = vec![];
@@ -43,6 +53,9 @@ pub(super) const FUNCTIONS: &[Function] = &[
         Ok(Out::Done(Expr::list(out)))
     }).examples(&[("RowReduce[{{1,2},{3,4}}]", "{{1,0},{0,1}}")]),
     f("NullSpace", "NullSpace[m] is a basis of the x with m . x == 0").args(1, 1).run(Exact, |cx, a| {
+        if let Some(m) = machine::given(cx, &a[0], "NullSpace")? {
+            return machine::null_space(cx, &m);
+        }
         let Some((r, wide)) = reduced(cx, &a[0], "NullSpace")? else { return Ok(Out::Same) };
         let mut out = vec![];
         for free in (0..wide).rev().filter(|j| !r.pivots.contains(j)) {
@@ -61,11 +74,10 @@ pub(super) const FUNCTIONS: &[Function] = &[
         Ok(Out::Done(Expr::list(out)))
     }).examples(&[("NullSpace[{{1,2,3},{4,5,6},{7,8,9}}]", "{{1,-2,1}}")]),
     f("MatrixRank", "the number of independent rows").args(1, 1).run(Exact, |cx, a| {
-        let Some(m) = matrix(cx, &a[0], "MatrixRank")? else { return Ok(Out::Same) };
-        if let Some(d) = m.machine(cx)? {
-            let r = answer(cx, quod_numeric::eig::svd(&d))?;
-            return Ok(Out::Done(Expr::from(r.rank() as i64)));
+        if let Some(m) = machine::given(cx, &a[0], "MatrixRank")? {
+            return Ok(Out::Done(Expr::from(machine::matrix_rank(cx, &m)? as i64)));
         }
+        let Some(m) = matrix(cx, &a[0], "MatrixRank")? else { return Ok(Out::Same) };
         match m.integers(cx)? {
             Some((rows, _)) => Ok(Out::Done(Expr::from(eliminate(cx, rows, m.wide)?.pivots.len() as i64))),
             None => names(cx, &a[0], "MatrixRank"),
@@ -166,6 +178,160 @@ pub(super) const FUNCTIONS: &[Function] = &[
         let row = |r: &[Expr], s: &[Expr]| Expr::list(r.iter().flat_map(|p| s.iter().map(move |q| Expr::fn2(sym::TIMES, p.clone(), q.clone()))).collect());
         Ok(Out::Eval(Expr::list(x.rows.iter().flat_map(|r| y.rows.iter().map(move |s| row(r, s))).collect())))
     }).examples(&[("KroneckerProduct[{{1,2}},{{1},{3}}]", "{{1,2},{3,6}}")]),
+    f("ConjugateTranspose", "the rows as columns, with Conjugate of each element").args(1, 1).run(Exact, |cx, a| {
+        if let Some(m) = machine::given(cx, &a[0], "ConjugateTranspose")? {
+            return Ok(Out::Done(machine::adjoint(&m)));
+        }
+        let Some(m) = matrix(cx, &a[0], "ConjugateTranspose")? else { return Ok(Out::Same) };
+        let real = |x: &Expr| x.as_rat().is_some();
+        Ok(Out::Eval(Expr::list((0..m.wide).map(|j| pack(m.rows.iter().map(|r| if real(&r[j]) { r[j].clone() } else { Expr::call("Conjugate", vec![r[j].clone()]) }).collect())).collect())))
+    }).examples(&[("ConjugateTranspose[{{1,I},{2,3}}]", "{{1,2},{-I,3}}")]),
+    f("Eigenvalues", "the eigenvalues of a matrix, for machine numbers the largest first; Eigenvalues[m, k] is the first k of them").args(1, 2).run(Exact, |cx, a| {
+        if a.len() == 2 {
+            return some(a, "Eigenvalues");
+        }
+        let Some(m) = machine::given(cx, &a[0], "Eigenvalues")? else { return Ok(Out::Same) };
+        Ok(Out::Done(machine::spectrum(cx, &m, false)?.values))
+    }).examples(&[("Eigenvalues[{{2.,0.},{0.,3.}}]", "{3.,2.}")]),
+    f("Eigenvectors", "for each eigenvalue a vector that the matrix only makes longer or shorter").args(1, 1).run(Exact, |cx, a| {
+        let Some(m) = machine::given(cx, &a[0], "Eigenvectors")? else { return Ok(Out::Same) };
+        Ok(Out::Done(machine::spectrum(cx, &m, true)?.vectors.expect("asked for")))
+    }).examples(&[("Eigenvectors[{{2.,0.},{0.,3.}}]", "{{0.,1.},{1.,0.}}")]),
+    f("Eigensystem", "the list of the eigenvalues and that of the eigenvectors").args(1, 1).run(Exact, |cx, a| {
+        let Some(m) = machine::given(cx, &a[0], "Eigensystem")? else { return Ok(Out::Same) };
+        let s = machine::spectrum(cx, &m, true)?;
+        Ok(Out::Done(Expr::list(vec![s.values, s.vectors.expect("asked for")])))
+    }).examples(&[("Eigensystem[{{2.,0.},{0.,3.}}]", "{{3.,2.},{{0.,1.},{1.,0.}}}")]),
+    f("SingularValueList", "the singular values that are not 0, the largest first; SingularValueList[m, k] is the first k of them").args(1, 2).run(Exact, |cx, a| {
+        if a.len() == 2 {
+            return some(a, "SingularValueList");
+        }
+        match machine::given(cx, &a[0], "SingularValueList")? {
+            Some(m) => machine::singular_list(cx, &m),
+            None => singular(cx, &a[0]),
+        }
+    }).examples(&[("SingularValueList[{{3.,0.},{0.,4.}}]", "{4.,3.}")]),
+    f("SingularValueDecomposition", "{u, w, v} with m == u . w . ConjugateTranspose[v], where w has the singular values on its diagonal").args(1, 1).run(Exact, |cx, a| match machine::given(cx, &a[0], "SingularValueDecomposition")? {
+        Some(m) => machine::svd(cx, &m),
+        None => match matrix(cx, &a[0], "SingularValueDecomposition")? {
+            Some(_) => cx.refuse(Kind::Unsupported, "SingularValueDecomposition needs machine numbers here, as in SingularValueDecomposition[N[m]]"),
+            None => Ok(Out::Same),
+        },
+    }).examples(&[("SingularValueDecomposition[{{0.,2.},{0.,0.}}][[2]]", "{{2.,0.},{0.,0.}}")]),
+    f("QRDecomposition", "{q, r} with m == ConjugateTranspose[q] . r, where q has perpendicular rows of length 1 and r has 0 below the diagonal").args(1, 1).run(Exact, |cx, a| {
+        if let Some(m) = machine::given(cx, &a[0], "QRDecomposition")? {
+            return machine::qr(cx, &m);
+        }
+        let Some(m) = rationals(cx, &a[0], "QRDecomposition")? else { return Ok(Out::Same) };
+        let columns: Vec<Vec<Rat>> = (0..m[0].len()).map(|j| m.iter().map(|r| r[j].clone()).collect()).collect();
+        // Each row of q is one of these divided by its length, and r is q . m.
+        let w: Vec<Vec<Rat>> = perpendicular(cx, &columns)?.into_iter().filter(|v| v.iter().any(|x| !x.is_zero())).collect();
+        let (mut q, mut r) = (vec![], vec![]);
+        for (i, v) in w.iter().enumerate() {
+            let by = Expr::fn2(sym::POWER, Expr::rat(inner(cx, v, v)?), Expr::frac(-1, 2));
+            let over = |x: Rat| Expr::fn2(sym::TIMES, Expr::rat(x), by.clone());
+            q.push(Expr::list(v.iter().map(|x| over(x.clone())).collect()));
+            let row: Result<Vec<Expr>, Stop> = columns.iter().enumerate().map(|(j, c)| Ok(if j < i { Expr::from(0) } else { over(inner(cx, v, c)?) })).collect();
+            r.push(Expr::list(row?));
+        }
+        if w.is_empty() {
+            return cx.refuse(Kind::Undefined, "A matrix of zeros has no such factors");
+        }
+        Ok(Out::Eval(Expr::list(vec![Expr::list(q), Expr::list(r)])))
+    }).examples(&[("QRDecomposition[{{3,0},{4,5}}]", "{{{3/5,4/5},{-4/5,3/5}},{{5,4},{0,3}}}")]),
+    f("Orthogonalize", "vectors of length 1, perpendicular to each other, that span the same; one that depends on those before becomes 0").args(1, 1).run(Exact, |cx, a| {
+        if let Some(m) = machine::given(cx, &a[0], "Orthogonalize")? {
+            return machine::orthogonal(cx, &m);
+        }
+        let Some(m) = rationals(cx, &a[0], "Orthogonalize")? else { return Ok(Out::Same) };
+        let w = perpendicular(cx, &m)?;
+        Ok(Out::Eval(Expr::list(w.into_iter().map(|v| Expr::call("Normalize", vec![pack(v.into_iter().map(Expr::rat).collect())])).collect())))
+    }).examples(&[("Orthogonalize[{{3,4},{1,0}}]", "{{3/5,4/5},{4/5,-3/5}}")]),
+    f("LUDecomposition", "{lu, p, c}: both factors of m[[p]] in one matrix, the order p of the rows, and the condition number, 0 for exact numbers").args(1, 1).run(Exact, |cx, a| {
+        if let Some(m) = machine::given(cx, &a[0], "LUDecomposition")? {
+            return machine::lu(cx, &m);
+        }
+        let Some(mut m) = rationals(cx, &a[0], "LUDecomposition")? else { return Ok(Out::Same) };
+        let n = m.len();
+        same(cx, n, m[0].len(), "LUDecomposition")?;
+        let mut p: Vec<i64> = (1..=n as i64).collect();
+        for k in 0..n {
+            let Some(i) = (k..n).find(|i| !m[*i][k].is_zero()) else { return cx.refuse(Kind::Undefined, "The matrix is singular, so it has no such factors") };
+            m.swap(i, k);
+            p.swap(i, k);
+            for i in k + 1..n {
+                cx.spend(16 * (n - k) as u64)?;
+                let f = &m[i][k] / &m[k][k];
+                for j in k + 1..n {
+                    m[i][j] = minus(cx, &m[i][j], &f, &m[k][j])?;
+                }
+                m[i][k] = f;
+            }
+        }
+        Ok(Out::Done(Expr::list(vec![written(m), Expr::ints(p), Expr::from(0)])))
+    }).examples(&[("LUDecomposition[{{1,2},{3,4}}]", "{{{1,2},{3,-2}},{1,2},0}")]),
+    f("CholeskyDecomposition", "the u with 0 below the diagonal and m == ConjugateTranspose[u] . u, for a symmetric matrix with positive eigenvalues").args(1, 1).run(Exact, |cx, a| {
+        if let Some(m) = machine::given(cx, &a[0], "CholeskyDecomposition")? {
+            return machine::cholesky(cx, &m);
+        }
+        let Some(mut m) = rationals(cx, &a[0], "CholeskyDecomposition")? else { return Ok(Out::Same) };
+        let n = m.len();
+        same(cx, n, m[0].len(), "CholeskyDecomposition")?;
+        if (0..n).any(|i| (0..i).any(|j| m[i][j] != m[j][i])) {
+            return cx.refuse(Kind::Undefined, "The matrix is not symmetric, so it has no such factor");
+        }
+        let mut out = vec![];
+        for k in 0..n {
+            let d = m[k][k].clone();
+            if d.is_zero() || d.is_neg() {
+                return cx.refuse(Kind::Undefined, "The matrix is not positive definite, so it has no such factor");
+            }
+            let root = Expr::fn1(sym::SQRT, Expr::rat(d.clone()));
+            out.push(Expr::list((0..n).map(|j| if j < k { Expr::from(0) } else { Expr::fn2(sym::TIMES, Expr::rat(&m[k][j] / &d), root.clone()) }).collect()));
+            for i in k + 1..n {
+                cx.spend(16 * (n - k) as u64)?;
+                let f = &m[k][i] / &d;
+                for j in i..n {
+                    m[i][j] = minus(cx, &m[i][j], &f, &m[k][j])?;
+                }
+            }
+        }
+        Ok(Out::Eval(Expr::list(out)))
+    }).examples(&[("CholeskyDecomposition[{{4,2},{2,5}}]", "{{2,1},{0,2}}")]),
+    f("PseudoInverse", "the matrix that is nearest to an inverse: PseudoInverse[m] . b is the shortest x for which m . x comes closest to b").args(1, 1).run(Exact, |cx, a| {
+        if let Some(m) = machine::given(cx, &a[0], "PseudoInverse")? {
+            return machine::pinv(cx, &m);
+        }
+        let Some((r, wide)) = reduced(cx, &a[0], "PseudoInverse")? else { return Ok(Out::Same) };
+        let n = r.pivots.len();
+        let m = rationals(cx, &a[0], "PseudoInverse")?.expect("read before");
+        if n == 0 {
+            return Ok(Out::Done(Expr::list(vec![Expr::ints(vec![0; m.len()]); wide])));
+        }
+        // m is b . c with the independent columns b and the reduced rows c.
+        let b = Expr::list(r.pivots.iter().map(|p| pack(m.iter().map(|x| Expr::rat(x[*p].clone())).collect())).collect());
+        let c = Expr::list((0..wide).map(|j| pack(r.rows[..n].iter().map(|x| Expr::int(x[j].clone())).collect())).collect());
+        let inside = Expr::call("Inverse", vec![Expr::call("Dot", vec![b.clone(), a[0].clone(), c.clone()])]);
+        Ok(Out::Eval(Expr::call("Dot", vec![c, inside, b])))
+    }).examples(&[("PseudoInverse[{{1,2},{2,4}}]", "{{1/25,2/25},{2/25,4/25}}")]),
+    f("LeastSquares", "LeastSquares[m, b] is the shortest x for which m . x comes closest to b").args(2, 2).run(Exact, |cx, a| {
+        if !listed(cx, &a[0], "LeastSquares")? || !listed(cx, &a[1], "LeastSquares")? {
+            return Ok(Out::Same);
+        }
+        if let Some((m, b)) = systems(cx, a, "LeastSquares")? {
+            return machine::closest(cx, &m, &b, &a[1]);
+        }
+        if a[0].len() != a[1].len() {
+            return cx.refuse(Kind::Input, format!("The matrix has {} rows and the right side {}", a[0].len(), a[1].len()));
+        }
+        Ok(Out::Eval(Expr::call("Dot", vec![Expr::call("PseudoInverse", vec![a[0].clone()]), a[1].clone()])))
+    }).examples(&[("LeastSquares[{{1,0},{1,1},{1,2}},{1,2,4}]", "{5/6,3/2}")]),
+    f("MatrixExp", "MatrixExp[m] is 1 + m + m.m/2! + m.m.m/3! + ...").args(1, 1).run(Exact, |cx, a| {
+        if let Some(m) = machine::given(cx, &a[0], "MatrixExp")? {
+            return Ok(Out::Done(machine::exp(cx, &m)?.list(false)));
+        }
+        exponential(cx, &a[0])
+    }).examples(&[("MatrixExp[{{0,1},{0,0}}]", "{{1,1},{0,1}}"), ("MatrixExp[{{0,Pi},{-Pi,0}}]", "{{-1,0},{0,-1}}")]),
 ];
 
 /// Rows of the same length, not empty.
@@ -196,26 +362,23 @@ fn matrix(cx: &Cx, e: &Expr, name: &str) -> Result<Option<Rows>, Stop> {
     Ok(Some(Rows { rows, wide }))
 }
 fn square(cx: &Cx, m: &Rows, name: &str) -> Result<(), Stop> {
-    if m.rows.len() == m.wide { Ok(()) } else { cx.refuse(Kind::Input, format!("{name} needs a square matrix, and this one is {} by {}", m.rows.len(), m.wide)) }
+    same(cx, m.rows.len(), m.wide, name)
 }
-/// Largest number of rows for machine matrices: their routines run to the end once begun.
-const LARGE: usize = 1000;
-impl Rows {
-    /// All numbers, and at least one of them a machine number.
-    fn machine(&self, cx: &mut Cx) -> Result<Option<Mat>, Stop> {
-        let all = self.rows.iter().flatten();
-        if !all.clone().any(|x| matches!(x.node(), Node::Real(_))) || !all.clone().all(|x| exact(x).is_some()) {
-            return Ok(None);
-        }
-        let n = self.rows.len().max(self.wide);
-        if n > LARGE {
-            return cx.refuse(Kind::Unsupported, format!("Matrices of machine numbers can have up to {LARGE} rows and columns here"));
-        }
-        cx.spend(8 * (n as u64).pow(3))?;
-        cx.machine();
-        let d = Dense::from_vec(self.rows.len(), self.wide, all.map(|x| exact(x).unwrap().to_f64()).collect());
-        answer(cx, d).map(Some)
+fn same(cx: &Cx, rows: usize, wide: usize, name: &str) -> Result<(), Stop> {
+    if rows == wide { Ok(()) } else { cx.refuse(Kind::Input, format!("{name} needs a square matrix, and this one is {rows} by {wide}")) }
+}
+/// `h[m, k]` is the first `k` of `h[m]`, or the last ones for a negative `k`.
+fn some(a: &[Expr], h: &str) -> R {
+    Ok(if a[1].as_i64().is_some() { Out::Eval(Expr::call("Take", vec![Expr::call(h, vec![a[0].clone()]), a[1].clone()])) } else { Out::Same })
+}
+/// A matrix and a right side of numbers, one of them a machine number.
+fn systems(cx: &mut Cx, a: &[Expr], name: &str) -> Result<Option<(machine::M, machine::M)>, Stop> {
+    if a[0].at(0).is_some_and(|x| !x.is_list() && !cx.is_open(&x)) {
+        return cx.refuse(Kind::Input, format!("{name} needs a matrix, a list of rows"));
     }
+    machine::pair(cx, &a[0], &a[1])
+}
+impl Rows {
     /// The rows times what makes them whole numbers, and these factors. `None` if there are other things than numbers.
     fn integers(&self, cx: &Cx) -> Result<Option<(Vec<Vec<Int>>, Vec<Int>)>, Stop> {
         let (mut out, mut by) = (vec![], vec![]);
@@ -234,16 +397,118 @@ impl Rows {
         Ok(Some((out, by)))
     }
 }
-/// What a routine for machine numbers says.
-fn answer<T>(cx: &Cx, r: quod_numeric::R<T>) -> Result<T, Stop> {
-    r.or_else(|e| cx.refuse(Kind::Undefined, e.why.trim_end_matches('.')))
-}
 /// For matrices with names in them where a formula would need to know which elements are 0.
 fn names(cx: &Cx, e: &Expr, name: &str) -> R {
     if e.flags() & flag::INEXACT != 0 {
         return cx.refuse(Kind::Unsupported, format!("{name} needs exact numbers here. Rationalize the matrix, or use MatrixRank and LinearSolve"));
     }
     cx.refuse(Kind::Unsupported, format!("{name} depends on which elements are 0, and that is not known for names. Give them values first"))
+}
+
+// ---------- factors of exact matrices ----------
+/// The rows of a matrix of exact real numbers. Others are refused, except what may still become a matrix.
+fn rationals(cx: &Cx, e: &Expr, name: &str) -> Result<Option<Vec<Vec<Rat>>>, Stop> {
+    let Some(m) = matrix(cx, e, name)? else { return Ok(None) };
+    cx.spend(4 * (m.rows.len() * m.wide) as u64)?;
+    match m.rows.iter().map(|r| r.iter().map(|x| x.as_rat()).collect()).collect::<Option<Vec<Vec<Rat>>>>() {
+        Some(v) => Ok(Some(v)),
+        None if m.rows.iter().flatten().all(|x| C::of(x).is_some()) => cx.refuse(Kind::Unsupported, format!("{name} needs fractions or machine numbers here")),
+        None => names(cx, e, name).map(|_| None),
+    }
+}
+fn written(m: Vec<Vec<Rat>>) -> Expr {
+    Expr::list(m.into_iter().map(|r| pack(r.into_iter().map(Expr::rat).collect())).collect())
+}
+/// `a - f b`.
+fn minus(cx: &Cx, a: &Rat, f: &Rat, b: &Rat) -> Result<Rat, Stop> {
+    cx.afford(a.try_add(&-cx.afford(f.try_mul(b))?))
+}
+fn inner(cx: &Cx, a: &[Rat], b: &[Rat]) -> Result<Rat, Stop> {
+    cx.spend(16 * a.len() as u64)?;
+    a.iter().zip(b).try_fold(Rat::zero(), |s, (x, y)| cx.afford(s.try_add(&cx.afford(x.try_mul(y))?)))
+}
+/// Each vector without its part in the direction of those before it, which keeps the numbers fractions.
+fn perpendicular(cx: &Cx, v: &[Vec<Rat>]) -> Result<Vec<Vec<Rat>>, Stop> {
+    let mut out: Vec<(Vec<Rat>, Rat)> = vec![];
+    for x in v {
+        let mut w = x.clone();
+        for (u, n) in out.iter().filter(|u| !u.1.is_zero()) {
+            let f = &inner(cx, x, u)? / n;
+            for (a, b) in w.iter_mut().zip(u) {
+                *a = minus(cx, a, &f, b)?;
+            }
+        }
+        let n = inner(cx, &w, &w)?;
+        out.push((w, n));
+    }
+    Ok(out.into_iter().map(|x| x.0).collect())
+}
+/// The roots of the eigenvalues of `m . Transpose[m]`, if these are known.
+fn singular(cx: &mut Cx, e: &Expr) -> R {
+    let Some(m) = rationals(cx, e, "SingularValueList")? else { return Ok(Out::Same) };
+    let t = Expr::call("Transpose", vec![e.clone()]);
+    let small = if m.len() <= m[0].len() { [e.clone(), t] } else { [t, e.clone()] };
+    let v = cx.value(&Expr::call("Eigenvalues", vec![Expr::call("Dot", small.to_vec())]))?;
+    let none = "The singular values of this matrix have no form that is known here. With machine numbers, as in SingularValueList[N[m]], they are easy";
+    if !v.is_list() {
+        return cx.refuse(Kind::Unsupported, none);
+    }
+    let mut out = vec![];
+    for x in (0..v.len()).filter_map(|k| v.at(k)).filter(|x| !x.is_int(0)) {
+        let Some(size) = cx.value(&Expr::call("N", vec![x.clone()]))?.as_real().or(x.as_rat().map(|r| r.to_f64())) else { return cx.refuse(Kind::Unsupported, none) };
+        out.push((size, Expr::fn1(sym::SQRT, x)));
+    }
+    out.sort_by(|a, b| b.0.total_cmp(&a.0));
+    Ok(Out::Eval(Expr::list(out.into_iter().map(|x| x.1).collect())))
+}
+/// The exponential of an exact matrix: of a diagonal one, of one with a power that is 0, and of any with two rows.
+fn exponential(cx: &mut Cx, e: &Expr) -> R {
+    let Some(m) = matrix(cx, e, "MatrixExp")? else { return Ok(Out::Same) };
+    square(cx, &m, "MatrixExp")?;
+    let n = m.wide;
+    let exp = |x: Expr| Expr::fn2(sym::POWER, Expr::symbol(sym::E), x);
+    let at = |i: usize, j: usize| &m.rows[i][j];
+    if (0..n).all(|i| (0..n).all(|j| i == j || at(i, j).is_int(0))) {
+        let e = |i: usize, j: usize| if i == j { exp(at(i, i).clone()) } else { Expr::from(0) };
+        return Ok(Out::Eval(Expr::list((0..n).map(|i| Expr::list((0..n).map(|j| e(i, j)).collect())).collect())));
+    }
+    // With zeros on and below the diagonal, or on and above it, after at most n steps.
+    let half = |up: bool| (0..n).all(|i| (0..=i).all(|j| if up { at(i, j) } else { at(j, i) }.is_int(0)));
+    if half(true) || half(false) || m.rows.iter().flatten().all(|x| x.as_rat().is_some()) {
+        let (mut p, mut sum, mut by) = (e.clone(), vec![Expr::call("IdentityMatrix", vec![Expr::from(n as i64)]), e.clone()], Int::from(1));
+        for k in 2..=n.min(64) as i64 {
+            p = cx.value(&Expr::call("Dot", vec![p, e.clone()]))?;
+            if (0..n).all(|i| p.at(i).is_some_and(|r| (0..r.len()).all(|j| r.at(j).unwrap().is_int(0)))) {
+                return Ok(Out::Eval(Expr::of(sym::PLUS, sum)));
+            }
+            by = &by * &Int::from(k);
+            sum.push(Expr::fn2(sym::TIMES, Expr::rat(Rat::new(Int::from(1), by.clone())), p.clone()));
+        }
+    }
+    if n != 2 {
+        return cx.refuse(Kind::Unsupported, "MatrixExp of an exact matrix is here for two rows, for diagonal matrices and for those with a power that is 0. With machine numbers, as in MatrixExp[N[m]], it works for all");
+    }
+    // e^s (cosh q + (m - s) sinh q / q) with the mean s of the diagonal and q^2 = ((a - d)/2)^2 + b c.
+    let half = |x: Expr| Expr::fn2(sym::TIMES, Expr::frac(1, 2), x);
+    let less = |x: &Expr, y: Expr| Expr::fn2(sym::PLUS, x.clone(), Expr::fn2(sym::TIMES, Expr::from(-1), y));
+    let s = cx.value(&half(Expr::fn2(sym::PLUS, at(0, 0).clone(), at(1, 1).clone())))?;
+    let square = Expr::fn2(sym::POWER, half(less(at(0, 0), at(1, 1).clone())), Expr::from(2));
+    let q = cx.value(&Expr::fn2(sym::PLUS, square, Expr::fn2(sym::TIMES, at(0, 1).clone(), at(1, 0).clone())))?;
+    let (c, f) = if q.is_int(0) {
+        (Expr::from(1), Expr::from(1))
+    } else {
+        // Below 0 these are Cos and Sin.
+        let turns = cx.decide(&Expr::fn2(sym::LESS, q.clone(), Expr::from(0))) == Some(true);
+        let q = Expr::fn1(sym::SQRT, if turns { Expr::fn2(sym::TIMES, Expr::from(-1), q) } else { q });
+        let [c, f] = if turns { ["Cos", "Sin"] } else { ["Cosh", "Sinh"] }.map(|h| Expr::call(h, vec![q.clone()]));
+        (c, Expr::fn2(sym::TIMES, f, Expr::fn2(sym::POWER, q, Expr::from(-1))))
+    };
+    let entry = |i: usize, j: usize| {
+        let x = if i == j { less(at(i, i), s.clone()) } else { at(i, j).clone() };
+        let t = Expr::fn2(sym::TIMES, x, f.clone());
+        Expr::fn2(sym::TIMES, exp(s.clone()), if i == j { Expr::fn2(sym::PLUS, c.clone(), t) } else { t })
+    };
+    Ok(Out::Eval(Expr::list((0..2).map(|i| Expr::list((0..2).map(|j| entry(i, j)).collect())).collect())))
 }
 
 // ---------- elimination ----------
@@ -344,12 +609,11 @@ fn too_many<T>(cx: &Cx) -> Result<T, Stop> {
     cx.refuse(Kind::Unsupported, "The determinant of a matrix this large with names in it has too many terms. Give the names values first")
 }
 fn det(cx: &mut Cx, a: &[Expr]) -> R {
+    if let Some(m) = machine::given(cx, &a[0], "Det")? {
+        return machine::det(cx, &m);
+    }
     let Some(m) = matrix(cx, &a[0], "Det")? else { return Ok(Out::Same) };
     square(cx, &m, "Det")?;
-    if let Some(d) = m.machine(cx)? {
-        let x = answer(cx, d.det())?;
-        return if x.is_finite() { Ok(Out::Done(Expr::real(x))) } else { cx.refuse(Kind::Undefined, "The determinant is too large for machine numbers") };
-    }
     let Some((rows, by)) = m.integers(cx)? else {
         defined(cx, &m)?;
         return Ok(Out::Eval(terms(cx, &m.rows, None)?));
@@ -373,21 +637,6 @@ fn solve(cx: &mut Cx, m: &Rows, b: Option<(Rows, bool)>) -> R {
     let right = |i: usize, j: usize| b.as_ref().map_or_else(|| unit(i, j), |b| b.0.rows[i][j].clone());
     let shape = |rows: Vec<Vec<Expr>>| if one { pack(rows.into_iter().map(|mut r| r.pop().unwrap()).collect()) } else { Expr::list(rows.into_iter().map(pack).collect()) };
     let both = Rows { rows: (0..n).map(|i| m.rows[i].iter().cloned().chain((0..wide).map(|j| right(i, j))).collect()).collect(), wide: m.wide + wide };
-    if both.machine(cx)?.is_some() {
-        square(cx, m, "Solving with machine numbers")?;
-        let f = |e: Expr| exact(&e).unwrap().to_f64();
-        let a = answer(cx, Dense::from_vec(n, n, m.rows.iter().flatten().map(|x| f(x.clone())).collect()))?;
-        let r = answer(cx, Dense::from_vec(n, wide, (0..n).flat_map(|i| (0..wide).map(move |j| (i, j))).map(|(i, j)| f(right(i, j))).collect()))?;
-        let x = answer(cx, a.solve(&r))?;
-        let bad = answer(cx, a.cond_1())?;
-        if bad > 1e8 {
-            cx.note(format!("The matrix is nearly singular: about {} of the 16 digits of the result are lost", bad.log10().ceil()));
-        }
-        if x.data().iter().any(|x| !x.is_finite()) {
-            return cx.refuse(Kind::Undefined, "The result is too large for machine numbers");
-        }
-        return Ok(Out::Done(shape((0..n).map(|i| x.row(i).iter().map(|x| Expr::real(*x)).collect()).collect())));
-    }
     if let Some((rows, _)) = both.integers(cx)? {
         let r = eliminate(cx, rows, m.wide)?;
         if r.rows[r.pivots.len()..].iter().any(|row| row.iter().any(|x| !x.is_zero())) {
@@ -464,24 +713,16 @@ fn dot(cx: &mut Cx, a: &[Val]) -> R {
     if n == 0 || k == 0 {
         return cx.refuse(Kind::Input, "A product needs rows that are not empty");
     }
-    if !x.prov().has_parts() && !y.prov().has_parts() {
-        cx.spend(2 * work)?;
-        if let (Some(p), Some(q)) = (flat(x.expr(), &dx), flat(y.expr(), &dy)) {
-            let r = match (p, q) {
-                (Data::I64(p), Data::I64(q)) => product(cx, &p, &q, (m, k, n), 0i128, |s, a, b| s.checked_add(a as i128 * b as i128))?.map(|v| v.into_iter().map(|s| i64::try_from(s).map_or_else(|_| Expr::int(Int::parse(&s.to_string()).expect("digits")), Expr::from)).collect()),
-                (p, q) if [&p, &q].iter().all(|d| matches!(d, Data::I64(_) | Data::F64(_))) => {
-                    cx.machine();
-                    let v = product(cx, &reals(p), &reals(q), (m, k, n), 0f64, |s, a, b| Some(s + a * b))?.expect("never fails");
-                    if v.iter().any(|x| !x.is_finite()) {
-                        return cx.refuse(Kind::Undefined, "The machine numbers here are too large");
-                    }
-                    Some(v.into_iter().map(Expr::real).collect::<Vec<_>>())
-                }
-                _ => None,
-            };
-            if let Some(v) = r {
+    if let Some(r) = machine::dot(cx, x.expr(), y.expr())? {
+        cx.owes(&x.prov().whole().and(&y.prov().whole()));
+        return Ok(Out::Done(r));
+    }
+    if x.prov().even() && y.prov().even() {
+        if let (Some(p), Some(q)) = (whole(x.expr(), &dx), whole(y.expr(), &dy)) {
+            cx.spend(2 * work)?;
+            if let Some(v) = product(cx, &p, &q, (m, k, n))? {
                 cx.owes(&x.prov().whole().and(&y.prov().whole()));
-                return Ok(Out::Done(shape(v)));
+                return Ok(Out::Done(shape(v.into_iter().map(|s| i64::try_from(s).map_or_else(|_| Expr::int(Int::parse(&s.to_string()).expect("digits")), Expr::from)).collect())));
             }
         }
     }
@@ -500,69 +741,40 @@ fn full(r: &Val) -> Vec<Expr> {
 fn shown(d: &[usize]) -> String {
     d.iter().map(|n| n.to_string()).collect::<Vec<_>>().join(" by ")
 }
-/// The numbers of an array in one row, if they are machine integers, or integers and machine reals.
-fn flat(e: &Expr, d: &[usize]) -> Option<Data> {
-    if let Some(p) = e.as_packed() {
-        return Some(p.data().clone());
-    }
-    let mut all: Vec<Expr> = Vec::with_capacity(d.iter().product());
-    let mut ints = vec![];
-    let mut real = vec![];
+/// The numbers of an array in one row, if all are machine integers.
+fn whole(e: &Expr, d: &[usize]) -> Option<Vec<i64>> {
+    let mut v = Vec::with_capacity(d.iter().product());
     for k in 0..e.len() {
         let r = e.at(k)?;
-        match (d.len(), r.as_packed().map(|p| p.data())) {
-            (2, Some(Data::I64(v))) if real.is_empty() && all.is_empty() => ints.extend_from_slice(v),
-            (2, Some(Data::F64(v))) if ints.is_empty() && all.is_empty() => real.extend_from_slice(v),
-            _ if !ints.is_empty() || !real.is_empty() => return mixed(e, d),
-            (2, _) => all.extend((0..r.len()).map(|j| r.at(j).unwrap())),
-            _ => all.push(r),
+        match r.as_packed().map(|p| p.data()) {
+            Some(Data::I64(x)) => v.extend_from_slice(x),
+            _ if d.len() == 1 => v.push(r.as_i64()?),
+            _ => return None,
         }
     }
-    match (ints.is_empty(), real.is_empty()) {
-        (false, _) => Some(Data::I64(ints)),
-        (_, false) => Some(Data::F64(real)),
-        _ => numbers(&all),
-    }
+    Some(v)
 }
-fn mixed(e: &Expr, d: &[usize]) -> Option<Data> {
-    let row = |r: Expr| if d.len() == 2 { (0..r.len()).map(|j| r.at(j).unwrap()).collect() } else { vec![r] };
-    numbers(&(0..e.len()).flat_map(|k| row(e.at(k).unwrap())).collect::<Vec<_>>())
-}
-fn numbers(v: &[Expr]) -> Option<Data> {
-    if let Some(v) = v.iter().map(|x| x.as_i64()).collect::<Option<Vec<_>>>() {
-        return Some(Data::I64(v));
-    }
-    v.iter().map(|x| x.as_real().or_else(|| x.as_i64().filter(|n| n.unsigned_abs() < 1 << 53).map(|n| n as f64))).collect::<Option<Vec<_>>>().map(Data::F64)
-}
-fn reals(d: Data) -> Vec<f64> {
-    match d {
-        Data::F64(v) => v,
-        Data::I64(v) => v.into_iter().map(|x| x as f64).collect(),
-        _ => unreachable!("the caller looked"),
-    }
-}
-/// `(m, k, n)`: an m by k matrix times a k by n one, row by row. `None` when `add` cannot go on.
-fn product<T: Copy, S: Copy>(cx: &Cx, x: &[T], y: &[T], (m, k, n): (usize, usize, usize), zero: S, add: impl Fn(S, T, T) -> Option<S>) -> Result<Option<Vec<S>>, Stop> {
-    let mut out = vec![zero; m * n];
+/// `(m, k, n)`: an m by k matrix times a k by n one, row by row. `None` if a sum gets longer than 128 bits.
+fn product(cx: &Cx, x: &[i64], y: &[i64], (m, k, n): (usize, usize, usize)) -> Result<Option<Vec<i128>>, Stop> {
+    let mut out = vec![0i128; m * n];
     for i in 0..m {
         cx.spend(1)?;
         for h in 0..k {
-            let a = x[i * k + h];
+            let a = x[i * k + h] as i128;
             for (s, b) in out[i * n..(i + 1) * n].iter_mut().zip(&y[h * n..(h + 1) * n]) {
-                match add(*s, a, *b) {
+                match s.checked_add(a * *b as i128) {
                     Some(t) => *s = t,
                     None => return Ok(None),
                 }
             }
         }
-        // A long row alone may take a while.
-        if i % 64 == 63 {
-            cx.spend(0)?;
-        }
     }
     Ok(Some(out))
 }
 fn power(cx: &mut Cx, a: &[Expr]) -> R {
+    if let (Some(n), Some(m)) = (a[1].as_i64().filter(|n| *n != 0), machine::given(cx, &a[0], "MatrixPower")?) {
+        return machine::powers(cx, &m, n);
+    }
     let Some(m) = matrix(cx, &a[0], "MatrixPower")? else { return Ok(Out::Same) };
     square(cx, &m, "MatrixPower")?;
     let Some(n) = a[1].as_i64() else {
@@ -576,7 +788,7 @@ fn power(cx: &mut Cx, a: &[Expr]) -> R {
         let inverse = Expr::call("Inverse", vec![a[0].clone()]);
         return Ok(Out::Eval(if n == -1 { inverse } else { Expr::call("MatrixPower", vec![inverse, Expr::from(n.checked_neg().unwrap_or(i64::MAX))]) }));
     }
-    let numbers = m.rows.iter().flatten().all(|x| exact(x).is_some());
+    let numbers = m.rows.iter().flatten().all(|x| C::of(x).is_some());
     if !numbers && n > 32 {
         return cx.refuse(Kind::Unsupported, "Powers of a matrix with names in it go up to 32 here");
     }
@@ -632,7 +844,11 @@ fn norm(cx: &mut Cx, a: &[Expr]) -> R {
     let two = Expr::from(2);
     let p = a.get(1).unwrap_or(&two);
     let abs = |x: &Expr| Expr::fn1(sym::ABS, x.clone());
+    let machine = |cx: &mut Cx| if p.is_int(2) || p.as_str() == Some("Frobenius") { machine::read(cx, &a[0]) } else { Ok(None) };
     if a[0].at(0).is_some_and(|x| x.is_list()) {
+        if let Some(m) = machine(cx)? {
+            return if p.is_int(2) { machine::norm_2(cx, &m) } else { machine::norm_all(cx, &m) };
+        }
         let Some(m) = matrix(cx, &a[0], "Norm")? else { return Ok(Out::Same) };
         cx.spend(8 * (m.rows.len() * m.wide) as u64)?;
         let squares = |x: &Expr| Expr::fn2(sym::POWER, abs(x), Expr::from(2));
@@ -645,13 +861,10 @@ fn norm(cx: &mut Cx, a: &[Expr]) -> R {
             let n = if p.is_int(1) { m.wide } else { m.rows.len() };
             return Ok(Out::Eval(Expr::of(sym::MAX, (0..n).map(|k| Expr::of(sym::PLUS, line(k))).collect())));
         }
-        if p.is_int(2) {
-            if let Some(d) = m.machine(cx)? {
-                let s = answer(cx, quod_numeric::eig::svd(&d))?;
-                return Ok(Out::Done(Expr::real(s.s[0])));
-            }
-        }
         return cx.refuse(Kind::Unsupported, "For an exact matrix there are Norm[m, 1], Norm[m, Infinity] and Norm[m, \"Frobenius\"] here");
+    }
+    if let Some(m) = machine(cx)? {
+        return machine::norm_all(cx, &m);
     }
     cx.spend(8 * a[0].len() as u64)?;
     let x: Vec<Expr> = (0..a[0].len()).map(|k| a[0].at(k).unwrap()).collect();
