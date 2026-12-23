@@ -7,6 +7,10 @@
 //! part and calls through the same place again. The part, when it arrives, writes its real functions into those places.
 //! Core and parts share one memory and one stack, so nothing is copied and nothing is translated. What an area keeps in a
 //! module called `types` stays in the core: how its values are recognised and read is needed before anything is computed.
+//!
+//! The web build does not cut yet. The module would have to import `quod_load`, keep its names until it is cut, and
+//! `web/worker.js` would need the loader that `try.js` shows. It pays once areas are a large share of the module; today they
+//! are a small one.
 #![forbid(unsafe_code)]
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -150,7 +154,7 @@ fn main() {
     let mut types: Vec<usize> = vec![];
     let mut load = None;
     let mut i = In(get(2), 0);
-    for _ in 0..i.n() {
+    for _ in 0..if i.more() { i.n() } else { 0 } {
         let (_, n) = (i.name(), i.name());
         assert_eq!(i.byte(), 0, "only functions are imported");
         if n == "quod_load" {
@@ -158,7 +162,10 @@ fn main() {
         }
         types.push(i.n());
     }
-    let load = load.expect("the module has to import quod_load");
+    let Some(load) = load else {
+        eprintln!("This module cannot be cut: it does not import the function quod_load, by which it would ask for a part.");
+        std::process::exit(1);
+    };
     let imported = types.len();
     let mut f = In(get(3), 0);
     types.extend((0..f.n()).map(|_| f.n()));

@@ -83,7 +83,7 @@ Quod covers a small part of what Mathematica, Wolfram|Alpha or MATLAB do. [The p
 cargo test --workspace
 ```
 
-The web pages are tested in a real browser. This asks 34 questions on a small light and a large dark screen, and fails on errors, sideways scrolling, missing labels, poor contrast or a request to another server. It needs [Playwright](https://playwright.dev) for Node:
+The web pages are tested in a real browser. This asks 35 questions on a small light and a large dark screen, and fails on errors, sideways scrolling, missing labels, poor contrast or a request to another server. It needs [Playwright](https://playwright.dev) for Node:
 
 ```bash
 sh scripts/build-web.sh && node scripts/check-web.js
