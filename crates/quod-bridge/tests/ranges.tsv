@@ -1,0 +1,120 @@
+# Names that run over a range: sums, integrals, limits, derivatives, series, equations, plots.
+# program <TAB> answer <TAB> conditions separated by "; "
+# An answer that starts with ! is a refusal that contains the text; "-" means that the question comes back.
+# The numbers come from Python, SymPy and mpmath, not from this program.
+
+# A term is given a number, never a name, also when there are many.
+Sum[If[PrimeQ[i],1,0],{i,6000}]	783
+Sum[If[EvenQ[i],1,0],{i,10000}]	5000
+Sum[Length[Divisors[i]],{i,10000}]	93668
+f[1]=100;f[_]:=1;Sum[f[i],{i,10000}]	10099
+f[i_Integer]:=1;f[_]:=0;Sum[f[i],{i,10000}]	10000
+Sum[StringLength[ToString[k]],{k,1,10000}]	38894
+Sum[If[MemberQ[{1,2,3},k],1,0],{k,1,10000}]	3
+Sum[Switch[k,1,10,_,0],{k,10000}]	10
+Sum[If[k===3,1,0],{k,1,10000}]	1
+c=0;Sum[c++;1,{i,10000}];c	10000
+l=Range[10000];Sum[l[[k]],{k,1,10000}]	50005000
+# Beyond the length from which a formula is asked for.
+Sum[If[EvenQ[k],1,0],{k,1,30000}]	15000
+Sum[If[PrimeQ[k],1,0],{k,1,25000}]	2762
+Sum[StringLength[ToString[k]],{k,1,25000}]	113894
+Sum[k^2,{k,1,50000}]	41667916675000
+Sum[k,{k,1,10^12}]	500000000000500000000000
+Product[k,{k,0,30000}]	0
+Sum[If[PrimeQ[k],1,0],{k,1,n}]	-
+
+# Up to a name, and then a number for it.
+Sum[If[EvenQ[k],1,0],{k,1,n}]/.n->10	5
+g[m_]=Sum[If[EvenQ[k],1,0],{k,1,m}];g[5]	2
+Sum[If[OddQ[k],1/2^k,0],{k,1,Infinity}]	2/3
+f[k_]:=k/;k>5;f[k_]:=0;Sum[f[k],{k,1,n}]/.n->10	40
+f[0]=5;f[x_]:=x;Sum[f[k],{k,0,n}]/.n->3	11
+Sum[If[k>3,k,1],{k,1,n}]/.n->10	52
+Sum[Floor[k/2],{k,1,n}]/.n->7	12
+Sum[Max[k,4],{k,1,n}]/.n->9	51
+Sum[Abs[k-5],{k,1,n}]/.n->9	20
+Sum[Mod[k,3],{k,1,n}]/.n->11	12
+Sum[UnitStep[k-3],{k,0,n}]/.n->10	8
+f[x_]:=x^2/;x>3;Sum[f[k],{k,4,n}]/.n->6	77
+
+# Empty and reversed ranges, and formulas that do not reach there.
+Sum[k,{k,3,1}]	0
+Product[k,{k,3,1}]	1
+Sum[k,{k,1,n}]/.n->0	0
+Product[k,{k,1,n}]/.n->0	1
+Sum[k,{k,3,n}]/.n->1	!does not cover this case
+Table[k,{k,3,1}]	{}
+Integrate[x,{x,1,0}]	-1/2
+Integrate[x,{x,1,1}]	0
+NIntegrate[x,{x,1,0}]	-0.5
+
+# A name that has a value outside.
+x=5;Sum[x^2,{x,1,3}];x	5
+x=5;Sum[x,{x,1,n}]/.n->4	10
+x=5;Integrate[x^2,{x,0,1}]	1/3
+x=5;Limit[x^2,x->3]	9
+x=5;Table[x^2,{x,1,3}]	{1,4,9}
+x=5;D[x^2,x]	!5 is not a variable
+x=5;Series[Sin[x],{x,0,3}]	!5 is not a variable
+x=5;Integrate[x^2,x]	!5 is not a variable
+
+# Cases under an integral.
+f[x_]:=x/;x>0;f[x_]:=0;Integrate[f[x],{x,-1,1}]	1/2
+f[x_]:=x/;x>0;f[x_]:=0;NIntegrate[f[x],{x,-1,1}]	0.5
+f[x_]:=x^2/;x>3;Integrate[f[x],{x,4,5}]	61/3
+f[x_]:=x^2/;x>3;Integrate[f[x],{x,0,5}]	-
+Integrate[Abs[x],{x,-1,2}]	5/2
+Integrate[Abs[Sin[x]],{x,0,7}]	5-Cos[7]
+Integrate[Sign[x],{x,-1,3}]	2
+Integrate[Floor[x],{x,0,5/2}]	2
+Integrate[UnitStep[x-1],{x,0,3}]	2
+Integrate[Max[x,1-x],{x,0,1}]	3/4
+Integrate[Boole[x>1/2],{x,0,1}]	1/2
+Integrate[If[x>1/2,x,x^2],{x,0,1}]	5/12
+Integrate[Piecewise[{{x,x<1},{2,x<2}},0],{x,0,3}]	5/2
+Integrate[If[y>0,x,1],x]	If[y>0,x^2/2,x]
+Integrate[x/x,{x,-1,1}]	2
+Integrate[Sin[x]/Sin[x],{x,0,2}]	2
+Integrate[(b x+a)/(b x+a),{x,0,2}]	2	a != 0 || b != 0
+Integrate[Floor[x]/Floor[x],{x,1,3}]	2
+Integrate[Floor[x]/Floor[x],{x,0,2}]	-
+Integrate[(Abs[x]-x)/(Abs[x]-x),{x,-1,1}]	-
+Integrate[(Abs[x]-x)/(Abs[x]-x),{x,-2,-1}]	1
+Assuming[a==0,Integrate[Cos[a x],x]]	x	a == 0
+
+# Derivatives, and where cases meet.
+D[Abs[x],x]	x/Abs[x]	x != 0
+D[Sign[x],x]	0	x != 0
+D[UnitStep[x],x]	0	x != 0
+D[Max[x,x^2],x]	If[x>x^2,1,2 x]	x != 0; x != 1
+D[Piecewise[{{x^2,x<0}},x],x]	Piecewise[{{2 x,x<0}},1]	x != 0
+D[If[x>0,x^2,0],x]	If[x>0,2 x,0]
+D[Abs[x]^3,x]	3 x Abs[x]
+f[x_]:=x/;x>0;f[x_]:=0;D[f[x],x]	Piecewise[{{1,x>0}},0]	x != 0
+f[x_]:=x/;x>0;f[x_]:=0;f'[2]	1
+f[x_]:=x/;x>0;f[x_]:=0;f'[-2]	0
+f[x_]:=x/;x>0;f[x_]:=0;f'[0]	Indeterminate
+f[x_]:=x^3/;x>0;f[x_]:=0;f''[2]	12
+f[x_]:=x/x;f'[0]	Indeterminate
+Abs'[-3]	-1
+
+# Limits and series from both sides.
+Limit[Abs[x]/x,x->0,Direction->"FromAbove"]	1
+Limit[Floor[x],x->2,Direction->"FromBelow"]	1
+Limit[Max[x,1/x],x->Infinity]	Infinity
+f[x_]:=x/;x>0;f[x_]:=0;Limit[f[x],x->0]	0
+Series[Abs[x],{x,0,2}]	-
+Series[Abs[x],{x,-1,2}]	-x
+Series[Abs[x]^2,{x,0,3}]	x^2
+Series[Sign[x],{x,0,2}]	-
+Series[Sqrt[x^2],{x,0,2}]	-
+Normal[Series[Sqrt[1+x],{x,0,2}]]	1+x/2-x^2/8
+Series[If[x>0,x,x+x^3],{x,0,3}]	-
+Series[If[x>0,x,x+x^3],{x,0,2}]	x
+
+# Equations with cases.
+f[x_]:=x/;x>0;f[x_]:=0;Solve[f[x]==2,x]	{{x->2}}
+
+CharacteristicPolynomial[Table[Mod[i j,13],{i,14},{j,14}],x]/.x->13	-22109882781234469
+CharacteristicPolynomial[Table[Mod[i j,13],{i,7},{j,7}],x]+x^7-49x^6-26x^5+10647x^4-10985x^3-571220x^2+4826809	0

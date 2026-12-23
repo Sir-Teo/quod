@@ -6,7 +6,7 @@ use crate::diff::{self, Step};
 use crate::eval::{self, Engine};
 use crate::natural::{self, interpret, main_var, Request};
 use crate::verdict::Verdict;
-use crate::verify::{self, verify, Question};
+use crate::verify::{self, undefined_piece, verify, Question};
 use crate::{cases, integrate, numeric, simplify as sp, solve, units};
 use quod_check::{self as check, Proof};
 use quod_expr::{to_mathml, to_tex, Expr, Node};
@@ -366,7 +366,16 @@ pub fn answer_expr(en: &mut Engine, e: &Expr, extras: bool) -> Result<Answer, St
     let v = if eval::is_unevaluated(&r) {
         Verdict::unverified("Quod could not work out every part of this, so some operations are left standing")
     } else if known {
-        verify(&question, &r, &mut out)
+        // What was divided away in evaluating the integrand is only seen in the question.
+        let undefined = match (h, e.args().first(), args.get(1).and_then(|s| s.args_of("List"))) {
+            ("Integrate" | "NIntegrate", Some(f), Some([x, p, t])) => undefined_piece(f, x, p, t),
+            _ => Some(false),
+        };
+        match undefined {
+            Some(true) => Verdict::against("The integrand divides by zero in a whole part of the range, so there is no such integral"),
+            Some(false) => verify(&question, &r, &mut out),
+            None => Verdict::unverified("The integrand divides by an expression that may be zero in a whole part of the range"),
+        }
     } else if h == "ReplaceAll" && matches!(e.args()[0].head_name(), Some("D")) && e.args()[1].head_name() == Some("Rule") {
         out.title = "Derivative at a point".into();
         derivative_at_point(en, e, &r, &mut out)?

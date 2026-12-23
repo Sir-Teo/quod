@@ -218,9 +218,16 @@ impl<'h> Engine<'h> {
             if d.head_name() == Some("Derivative") && g.len() == 1 {
                 let n = d.args()[0].as_i64().unwrap_or(1);
                 let v = self.fresh("x");
-                let fv = self.eval(&Expr::apply(g[0].clone(), vec![v.clone()]))?;
-                if fv != Expr::apply(g[0].clone(), vec![v.clone()]) {
-                    let r = (0..n).fold(fv, |t, _| diff::d(&t, &v));
+                let call = Expr::apply(g[0].clone(), vec![v.clone()]);
+                let fv = self.open(&call, std::slice::from_ref(&v), false)?;
+                if !fv.contains(&call) {
+                    let (r, fits) = cases::derivatives(&fv, &[(v.clone(), n.clamp(0, 1000) as u32)]);
+                    // Where two cases meet there may be no slope.
+                    for c in fits {
+                        if self.eval(&c.subst_raw(&v, x))?.is_sym("False") {
+                            return Ok(s("Indeterminate"));
+                        }
+                    }
                     return self.eval(&r.subst_raw(&v, x));
                 }
             }
@@ -545,8 +552,9 @@ impl<'h> Engine<'h> {
         if found.is_empty() {
             return Ok(rest);
         }
-        // Where none applies the call stands for itself.
-        let rest = rest.unwrap_or(now.clone());
+        let Some(rest) = rest else {
+            return err(format!("{} has no definition for some values of the variable, so there is no formula", now.head()));
+        };
         Ok(Some(found.into_iter().rev().fold(rest, |r, (v, c)| Expr::call("If", vec![c, v, r]))))
     }
     /// The pattern without the parts that a name can't settle, which become conditions. `Some(None)` if it can't fit, `None` if

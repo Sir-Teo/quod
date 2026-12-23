@@ -134,7 +134,7 @@ const FUNCTIONS: &[Function] = &[
     f("Simplify", "Simplify[e, p] looks for the shortest form of e, where p holds; ComplexityFunction -> f measures with f").attrs(CASES).args(1, 4).search(|cx, a| simplify::simplify(cx, a, false), simplify::says),
     f("FullSimplify", "like Simplify, with more ways and more time").attrs(CASES).args(1, 4).search(|cx, a| simplify::simplify(cx, a, true), simplify::says).examples(&[("FullSimplify[(E^x+E^(-x))/2]", "Cosh[x]")]),
     f("LeafCount", "how many numbers and names a formula is made of").attrs(GENERIC).args(1, 1).run(Exact, |_, a| Ok(Out::Done(simplify::leaves(&a[0]).into()))).examples(&[("LeafCount[1+x^2]", "5")]),
-    f("Integrate", "an antiderivative of a polynomial").attrs(HOLD_ALL).args(2, 2).search(integrate, |a, v, claim| {
+    f("Integrate", "an antiderivative of a polynomial").attrs(HOLD_ALL | CASES).args(2, 2).search(integrate, |a, v, claim| {
         *claim == Expr::fn2(sym::EQUAL, Expr::fn2(sym::D, v.clone(), a[1].clone()), a[0].clone())
     }).examples(&[("Integrate[x^2,x]", "x^3/3")]),
 ];

@@ -238,6 +238,25 @@ pub fn verify(q: &Question, r: &Expr, out: &mut Answer) -> Verdict {
     }
 }
 
+/// Is there a denominator with cases that is 0 in one whole piece of the range, such as Floor[x] from 0 to 1? Dividing it
+/// away hides that. `None` if that is not known.
+pub fn undefined_piece(typed: &Expr, x: &Expr, p: &Expr, t: &Expr) -> Option<bool> {
+    let mut below = vec![];
+    typed.visit(&mut |e| {
+        match (e.head_name(), e.args()) {
+            (Some("Power"), [b, n]) if cases::has(b, x) && n.as_rat().is_some_and(|n| n.is_neg()) => below.push(b.clone()),
+            (Some("Divide"), [_, b]) if cases::has(b, x) => below.push(b.clone()),
+            _ => {}
+        }
+        true
+    });
+    for b in below {
+        if cases::pieces(&canon(&b), x, p, t)?.iter().any(|c| sp::is_zero(&c.f)) {
+            return Some(true);
+        }
+    }
+    Some(false)
+}
 #[allow(clippy::too_many_arguments)]
 fn definite(h: &str, typed: &Expr, f0: &Expr, x: &Expr, p: &Expr, t: &Expr, r: &Expr, out: &mut Answer) -> Verdict {
     let lim = |e: &Expr| if is_neg_infinity(e) { Some(f64::NEG_INFINITY) } else if is_infinite(e) { Some(f64::INFINITY) } else { numeric::real(e) };

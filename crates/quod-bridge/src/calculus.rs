@@ -61,6 +61,14 @@ fn no_old_slope(h: Sym) -> bool {
     quod_engine::eval::builtin_info(h.name()).is_none() || h.name() == "Gamma"
 }
 fn derive(cx: &mut Cx, a: &[Expr]) -> F {
+    let body = match a.get(1).map(|s| range(s).map_or(s, |r| r.0)).filter(|x| x.as_sym().is_some()) {
+        Some(x) => all_at_once(cx, &a[0], x, &[], Span::Line)?,
+        None => Some(cx.value(&a[0])?),
+    };
+    let Some(body) = body else { return Ok(Found::Nothing) };
+    if body != a[0] {
+        return Ok(Found::Again(Expr::of(sym::D, std::iter::once(body).chain(a[1..].iter().cloned()).collect())));
+    }
     let f = &a[0];
     if a.len() > 2 {
         let inner = Expr::call("D", a[..2].to_vec());
@@ -159,12 +167,11 @@ fn primed(cx: &mut Cx, head: &Expr, a: &[Expr]) -> R {
     }
     let x = Expr::sym("\u{1}x");
     let call = Expr::apply(f.clone(), vec![x.clone()]);
-    let v = cx.value(&call)?;
     let known = f.as_sym().is_some_and(|s| cx.is_built_in(s));
-    if v == call && !known {
+    if !known && cx.as_body(&call, &x)? == call {
         return Ok(Out::Same);
     }
-    let d = cx.value(&Expr::fn2(sym::D, v, Expr::list(vec![x.clone(), Expr::from(n)])))?;
+    let d = cx.as_body(&Expr::fn2(sym::D, call, Expr::list(vec![x.clone(), Expr::from(n)])), &x)?;
     if d.any(&mut |t| matches!(t.head_name(), Some("D" | "Derivative")) || t.head().head_name() == Some("Derivative")) {
         return Ok(Out::Same);
     }
@@ -647,14 +654,14 @@ const fn f(name: &'static str, usage: &'static str) -> Function {
     Function::new(name, usage)
 }
 pub const FUNCTIONS: &[Function] = &[
-    f("D", "D[f, x] is the derivative; D[f, {x, n}] the n-th").args(2, usize::MAX).search(derive, claims::derivative).examples(&[("D[Sin[x^2],x]", "2 x Cos[x^2]"), ("D[BesselJ[0,x],x]", "(BesselJ[-1,x]-BesselJ[1,x])/2")]),
+    f("D", "D[f, x] is the derivative; D[f, {x, n}] the n-th").args(2, usize::MAX).attrs(HOLD_FIRST | CASES).search(derive, claims::derivative).examples(&[("D[Sin[x^2],x]", "2 x Cos[x^2]"), ("D[BesselJ[0,x],x]", "(BesselJ[-1,x]-BesselJ[1,x])/2")]),
     f("Derivative", "f'[x] is the derivative of f at x").on_head(primed).examples(&[("Sin'[x]", "Cos[x]")]),
-    f("Integrate", "Integrate[f, x] is an antiderivative; Integrate[f, {x, a, b}] the integral from a to b").args(2, usize::MAX).attrs(HOLD_ALL).nearly().covers().binds(bound).search(integral, claims::antiderivative).examples(&[("Integrate[x Exp[x],x]", "(x-1) E^x"), ("Integrate[Sin[x],{x,0,Pi}]", "2")]),
-    f("NIntegrate", "NIntegrate[f, {x, a, b}] is the integral as a decimal").args(2, usize::MAX).attrs(HOLD_ALL).nearly().covers().binds(bound).search(quadrature, claims::never),
-    f("Limit", "Limit[f, x -> a]; Limit[f, x -> a, Direction -> \"FromAbove\"] from the right").args(1, 3).attrs(HOLD_ALL).nearly().binds(approaching).search(limit, claims::never).examples(&[("Limit[Sin[x]/x,x->0]", "1")]),
-    f("Series", "Series[f, {x, a, n}] is the expansion of f about x = a up to order n").args(2, 2).attrs(HOLD_FIRST).nearly().binds(expanding).search(expansion, claims::never).examples(&[("Normal[Series[Exp[x],{x,0,2}]]", "1+x+x^2/2")]),
-    f("Sum", "Sum[f, {k, a, b}] adds f for k from a to b").args(2, usize::MAX).attrs(HOLD_ALL).covers().binds(bound).search(|cx, a| add_up(cx, "Sum", a), claims::sum).examples(&[("Sum[k,{k,1,n}]", "n (n+1)/2")]),
-    f("Product", "Product[f, {k, a, b}] multiplies f for k from a to b").args(2, usize::MAX).attrs(HOLD_ALL).covers().binds(bound).search(|cx, a| add_up(cx, "Product", a), claims::never).examples(&[("Product[k,{k,1,5}]", "120")]),
+    f("Integrate", "Integrate[f, x] is an antiderivative; Integrate[f, {x, a, b}] the integral from a to b").args(2, usize::MAX).attrs(HOLD_ALL | CASES).nearly().covers().binds(bound).search(integral, claims::antiderivative).examples(&[("Integrate[x Exp[x],x]", "(x-1) E^x"), ("Integrate[Sin[x],{x,0,Pi}]", "2")]),
+    f("NIntegrate", "NIntegrate[f, {x, a, b}] is the integral as a decimal").args(2, usize::MAX).attrs(HOLD_ALL | CASES).nearly().covers().binds(bound).search(quadrature, claims::never),
+    f("Limit", "Limit[f, x -> a]; Limit[f, x -> a, Direction -> \"FromAbove\"] from the right").args(1, 3).attrs(HOLD_ALL | CASES).nearly().binds(approaching).search(limit, claims::never).examples(&[("Limit[Sin[x]/x,x->0]", "1")]),
+    f("Series", "Series[f, {x, a, n}] is the expansion of f about x = a up to order n").args(2, 2).attrs(HOLD_FIRST | CASES).nearly().binds(expanding).search(expansion, claims::never).examples(&[("Normal[Series[Exp[x],{x,0,2}]]", "1+x+x^2/2")]),
+    f("Sum", "Sum[f, {k, a, b}] adds f for k from a to b").args(2, usize::MAX).attrs(HOLD_ALL | CASES).covers().binds(bound).search(|cx, a| add_up(cx, "Sum", a), claims::sum).examples(&[("Sum[k,{k,1,n}]", "n (n+1)/2")]),
+    f("Product", "Product[f, {k, a, b}] multiplies f for k from a to b").args(2, usize::MAX).attrs(HOLD_ALL | CASES).covers().binds(bound).search(|cx, a| add_up(cx, "Product", a), claims::never).examples(&[("Product[k,{k,1,5}]", "120")]),
     f("Solve", "Solve[equation, x] looks for exact solutions").args(1, 3).attrs(HOLD_FIRST).binds(unknowns).search(|cx, a| solve(cx, "Solve", a), claims::solutions).examples(&[("Solve[x^2==4,x]", "{{x->-2},{x->2}}")]),
     f("Roots", "the solutions of an equation").args(1, 3).attrs(HOLD_FIRST).binds(unknowns).search(|cx, a| solve(cx, "Roots", a), claims::solutions).examples(&[("Roots[x^2==4,x]", "{{x->-2},{x->2}}")]),
     f("NSolve", "NSolve[equation, x] looks for solutions as decimals").args(1, 3).attrs(HOLD_FIRST).binds(unknowns).search(|cx, a| solve(cx, "NSolve", a), claims::solutions),

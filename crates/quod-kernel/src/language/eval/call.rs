@@ -83,6 +83,7 @@ impl Kernel {
         let bound = inner.map(|(b, nearly, covers)| (b(&self.vals[base..]), nearly, covers));
         let mut p = self.drop_args(base);
         if let (true, Ok(Out::Done(v) | Out::Eval(v))) = (cases, &out) {
+            p.join(&std::mem::take(&mut self.cx.used));
             p = p.covered(v);
         }
         if let Some((bound, nearly, covers)) = bound {

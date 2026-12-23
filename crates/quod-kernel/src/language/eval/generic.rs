@@ -165,13 +165,15 @@ impl Cx<'_> {
                 return Ok(Err("There are too many cases to tell apart".into()));
             }
             // First without the range, which is only used if something about `x` has to be decided.
-            let given: Vec<Expr> = if known { given.iter().chain(&when).cloned().collect() } else { vec![] };
-            let (v, p) = self.apart(&e, &given)?;
+            let facts: Vec<Expr> = if known { given.iter().chain(&when).cloned().collect() } else { vec![] };
+            let (v, p) = self.apart(&e, &facts)?;
             let (mut split, mut open, mut mine) = (None, None, vec![]);
+            // A call that the range may decide.
+            let mut again = false;
             for c in p.whole().conds() {
                 let about = c.pred.contains(x);
                 if !about {
-                    if c.why != Why::Assumed || !given.contains(&c.pred) {
+                    if c.why != Why::Assumed || !facts.contains(&c.pred) {
                         mine.push(c.clone());
                     }
                     continue;
@@ -182,10 +184,11 @@ impl Cx<'_> {
                 }
                 let dull = c.why == Why::Number
                     || c.why == Why::Default
-                    || given.contains(&c.pred)
+                    || facts.contains(&c.pred)
                     || c.call.as_ref().is_some_and(|f| v.contains(f))
                     || span != Span::Whole && span != Span::Line && points(&c.pred, x);
                 if dull {
+                    again |= !given.is_empty() && !facts.contains(&c.pred) && c.why == Why::Undecided;
                     continue;
                 }
                 if matches!(span, Span::Interval | Span::Function) {
@@ -200,7 +203,7 @@ impl Cx<'_> {
                     _ => open = open.or(Some(c.pred.clone())),
                 }
             }
-            if (split.is_some() || open.is_some()) && !known {
+            if (split.is_some() || open.is_some() || again) && !known {
                 todo.push((e, when, true));
                 continue;
             }
@@ -218,7 +221,10 @@ impl Cx<'_> {
             }
             let st = self.st_mut();
             st.used.join(&p.unconditional());
-            mine.iter().for_each(|c| st.used.join(&Prov::cond(c.pred.clone(), c.why)));
+            for c in &mine {
+                let p = Prov::cond(c.pred.clone(), c.why);
+                st.used.join(&if let Some(f) = &c.call { p.open(f) } else { p });
+            }
             out.push(Case { value: v, when });
         }
         Ok(Ok(out))
@@ -276,6 +282,19 @@ impl Cx<'_> {
         }
         let c: Vec<Expr> = c.iter().filter(|c| !c.is_int(0)).map(|c| Expr::fn2(sym::UNEQUAL, c.clone(), zero())).collect();
         Ok((!c.is_empty()).then(|| Some(if c.len() == 1 { c[0].clone() } else { Expr::of(sym::OR, c) })))
+    }
+    /// The value of `e`, in which `x` is about to become the argument of a function: what the value needs of `x` is
+    /// written into it, and looked at when the function is used.
+    pub fn as_body(&mut self, e: &Expr, x: &Expr) -> R<Expr> {
+        let (v, p) = self.apart(e, &[])?;
+        let whole = p.whole();
+        let (mine, rest): (Vec<&Cond>, Vec<&Cond>) = whole.conds().iter().partition(|c| c.pred.contains(x));
+        let st = self.st_mut();
+        st.used.join(&p.unconditional());
+        rest.into_iter().for_each(|c| st.used.join(&Prov::cond(c.pred.clone(), c.why)));
+        let asks = |c: &&Cond| c.why != Why::Number && c.call.as_ref().is_none_or(|f| !v.contains(f));
+        let needed: Vec<Expr> = mine.into_iter().filter(asks).map(|c| c.pred.clone()).collect();
+        Ok(if needed.is_empty() { v } else { self.under(v, needed) })
     }
     /// `over`, written as one expression.
     pub fn at_once(&mut self, body: &Expr, x: &Expr, given: &[Expr], span: Span) -> R<Result<Expr, String>> {
