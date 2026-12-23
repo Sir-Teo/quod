@@ -289,6 +289,18 @@ pub fn factor_full(e: &Expr) -> (Expr, bool) {
     let r = factor(e);
     (r, FACTOR_OK.with(|f| f.replace(true)))
 }
+/// About how much work it is to factor a polynomial in several variables: it goes through one variable, whose degree is a
+/// product of all the degrees, and the time was measured to grow with its fourth power.
+fn search(p: &Poly) -> u64 {
+    let v: Vec<u64> = (0..p.nvars()).map(|v| p.degree(v) as u64).filter(|d| *d > 0).collect();
+    if v.len() < 2 || p.len() < 2 {
+        return 0;
+    }
+    let d = v.iter().max().map_or(1, |d| d + 1);
+    let top = v.iter().enumerate().fold(0u64, |a, (k, e)| a.saturating_add(e.saturating_mul(d.saturating_pow(k as u32))));
+    // Beyond 400 the search gives up by itself; one variable less may still be within that
+    top.min(400).pow(4)
+}
 thread_local!(static FACTOR_OK: std::cell::Cell<bool> = const { std::cell::Cell::new(true) });
 pub fn factor(e: &Expr) -> Expr {
     if e.args_of("List").is_some() || e.args_of("Equal").is_some() {
@@ -296,7 +308,9 @@ pub fn factor(e: &Expr) -> Expr {
     }
     let Some((c, f)) = ratform(e) else { return e.clone() };
     let side = |p: &Poly, sg: i64| -> (Rat, Vec<Expr>) {
-        let (k, fs, full) = quod_poly::factor_full(p);
+        // The search cannot be interrupted, so what it will take is paid first. If that is too much, the polynomial stays whole
+        let cost = search(p);
+        let (k, fs, full) = if cost <= quod_num::work::left() && quod_num::work::spend(cost) { quod_poly::factor_full(p) } else { (Rat::one(), vec![(p.clone(), 1)], false) };
         if !full {
             FACTOR_OK.with(|f| f.set(false));
         }
@@ -860,4 +874,23 @@ pub fn is_zero(e: &Expr) -> bool {
         }
     }
     quod_check::prove_zero(e) || numeric::agree(e, &i(0)).is_some()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    /// Factoring in several variables is paid for before it starts, because nothing can stop it later
+    #[test]
+    fn a_long_search_is_not_begun() {
+        let f = |t: &str, units: u64| {
+            let e = expand(&quod_expr::parse(t).unwrap());
+            quod_num::work::limited(units, || factor_full(&e)).0
+        };
+        let (r, full) = f("(x+y)^2 (x y+1)", 100_000_000);
+        assert!(full && r.args().len() == 2, "{r}");
+        let (r, full) = f("(x+y)^16 + x y + 1", 1_000_000_000);
+        assert!(!full && r.args().len() == 19, "{r}");
+        // One variable is quick at any size that is met here
+        assert!(f("x^40 - 1", 1_000).1);
+    }
 }

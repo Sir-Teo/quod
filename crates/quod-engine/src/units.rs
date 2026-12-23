@@ -31,13 +31,14 @@ const HZ: Dim = [0, 0, -1, 0, 0, 0, 0, 0];
 const VT: Dim = [2, 1, -3, -1, 0, 0, 0, 0];
 const OH: Dim = [2, 1, -3, -2, 0, 0, 0, 0];
 const CH: Dim = [0, 0, 1, 1, 0, 0, 0, 0];
+const FA: Dim = [-2, -1, 4, 2, 0, 0, 0, 0];
 /// Named dimensions, for results and messages; the symbol is used when no unit was asked for.
 #[rustfmt::skip]
 const KINDS: &[(Dim, &str, &str)] = &[
     (L, "length", "m"), (M, "mass", "kg"), (T, "time", "s"), (I, "electric current", "A"), (K, "temperature", "K"),
     (N, "amount of substance", "mol"), (J, "luminous intensity", "cd"), (B, "amount of data", "B"), (AR, "area", "m^2"),
     (VO, "volume", "m^3"), (SP, "speed", "m/s"), ([1, 0, -2, 0, 0, 0, 0, 0], "acceleration", "m/s^2"), (FO, "force", "N"),
-    (EN, "energy", "J"), (PW, "power", "W"), (PR, "pressure", "Pa"), (HZ, "frequency", "Hz"), (CH, "electric charge", "C"),
+    (EN, "energy", "J"), (PW, "power", "W"), (PR, "pressure", "Pa"), (HZ, "frequency", "Hz"), (CH, "electric charge", "C"), (FA, "capacitance", "farad"),
     (VT, "voltage", "V"), (OH, "electrical resistance", "Ω"), ([0, 0, -1, 0, 0, 0, 0, 1], "data rate", "B/s"),
     ([3, 1, -2, 0, 0, 0, 0, 0], "torque or energy", "J"), ([-3, 1, 0, 0, 0, 0, 0, 0], "density", "kg/m^3"),
     ([1, 1, -1, 0, 0, 0, 0, 0], "momentum", "kg*m/s"), (ONE, "pure number", ""),
@@ -73,6 +74,8 @@ const UNITS: &[(&str, &str, &str, Dim, &str)] = &[
     ("cup", "cup", "2365882365/10000000000000", VO, ""), ("floz", "fluidounce", "295735295625/10000000000000000", VO, ""),
     ("tbsp", "tablespoon", "1478676478125/100000000000000000", VO, ""),
     ("tsp", "teaspoon", "492892159375/100000000000000000", VO, ""),
+    ("", "ukgallon", "454609/100000000", VO, ""), ("", "ukquart", "454609/400000000", VO, ""), ("", "ukpint", "454609/800000000", VO, ""),
+    ("", "ukfluidounce", "454609/16000000000", VO, ""), ("", "metriccup", "1/4000", VO, ""),
     ("J", "joule", "1", EN, SI), ("cal", "", "4184/1000", EN, "k"), ("Cal", "", "4184", EN, ""),
     ("Wh", "watthour", "3600", EN, SI), ("eV", "electronvolt", "1602176634/10000000000000000000000000000", EN, SI),
     ("BTU Btu", "britishthermalunit", "105505585262/100000000", EN, ""),
@@ -82,8 +85,13 @@ const UNITS: &[(&str, &str, &str, Dim, &str)] = &[
     ("psi", "", "8896443230521/1290320000", PR, ""), ("mmHg", "", "133322387415/1000000000", PR, ""),
     ("Torr torr", "", "101325/760", PR, ""),
     ("mph", "", "44704/100000", SP, ""), ("kph kmh", "", "5/18", SP, ""), ("kn", "knot", "463/900", SP, ""),
-    ("Hz", "hertz", "1", HZ, SI), ("V", "volt", "1", VT, SI), ("Ω", "ohm", "1", OH, SI), ("", "coulomb", "1", CH, SI),
+    ("Hz", "hertz", "1", HZ, SI), ("V", "volt", "1", VT, SI), ("Ω ohm", "ohm", "1", OH, SI), ("", "coulomb", "1", CH, SI),
+    // C alone is a degree Celsius, but nobody writes milli-degrees as mC
+    ("mC", "", "1/1000", CH, ""), ("uC µC μC", "", "1/1000000", CH, ""), ("nC", "", "1/1000000000", CH, ""), ("pC", "", "1/1000000000000", CH, ""),
     ("°C degC", "celsius", "1", K, ""), ("C", "", "1", K, ""), ("°F degF F", "fahrenheit", "5/9", K, ""),
+    // F alone is a degree Fahrenheit
+    ("", "farad", "1", FA, SI), ("mF", "", "1/1000", FA, ""), ("uF µF μF", "", "1/1000000", FA, ""), ("nF", "", "1/1000000000", FA, ""), ("pF", "", "1/1000000000000", FA, ""),
+    ("H", "henry", "1", [2, 1, -2, -2, 0, 0, 0, 0], "m µ μ u n"), ("T", "tesla", "1", [0, 1, -2, -1, 0, 0, 0, 0], "m µ μ u n"),
     ("B", "byte", "1", B, DATA), ("KB", "", "1000", B, ""), ("b bit", "bit", "1/8", B, DATA),
 ];
 /// Spellings made of several words, joined before a unit expression is read.
@@ -94,7 +102,11 @@ const PHRASES: &[(&str, &str)] = &[
     ("short ton", "shortton"), ("pound force", "poundforce"), ("pound-force", "poundforce"), ("watt hour", "watthour"),
     ("watt-hour", "watthour"), ("british thermal unit", "britishthermalunit"), ("degrees ", ""), ("degree ", ""),
     ("° c", "°C"), ("° f", "°F"), ("miles per hour", "mph"), ("kilometers per hour", "kph"), ("kilometres per hour", "kph"),
-    ("km/h", "kph"),
+    ("km/h", "kph"), ("metric cup", "metriccup"),
+];
+/// Names for the two sizes of gallon, quart, pint and fluid ounce.
+const SIZES: &[(&str, &str)] = &[
+    ("imperial", "uk"), ("british", "uk"), ("uk", "uk"), ("UK", "uk"), ("Imperial", "uk"), ("British", "uk"), ("us", ""), ("US", ""), ("american", ""), ("American", ""), ("U.S.", ""), ("u.s.", ""),
 ];
 fn rat(t: &str) -> Rat {
     Rat::parse(t).unwrap()
@@ -252,6 +264,12 @@ fn lex(s: &str) -> Option<Vec<Tok>> {
     for (a, b) in PHRASES {
         s = s.replace(a, b);
     }
+    for (a, b) in SIZES {
+        for u in ["gallon", "quart", "pint", "fluidounce", "floz", "cup"] {
+            s = s.replace(&format!(" {a} {u}"), &format!(" {}{u}", if u == "cup" { "" } else { b }));
+        }
+    }
+    s = s.replace("ukfloz", "ukfluidounce");
     let c: Vec<char> = s.chars().collect();
     let (mut out, mut k) = (vec![], 0);
     while k < c.len() {
@@ -326,10 +344,38 @@ impl Parser<'_> {
     fn tight(&mut self) -> Option<R> {
         let mut a = self.power()?;
         while matches!(self.peek(), Some(Tok::Num(_) | Tok::Word(_) | Tok::Op('('))) {
+            let number = matches!(self.peek(), Some(Tok::Num(_)));
             let b = self.power()?;
-            a = mul(a, b, false, true);
+            a = match (a, b) {
+                (Ok(a), Ok(b)) if number && a.has_unit => self.more(a, b)?,
+                (a, b) => mul(a, b, false, true),
+            };
         }
         Some(a)
+    }
+    /// A number straight after a unit goes on with the same amount: 5 feet 7 inches, 5 feet 7. It is never a factor.
+    fn more(&mut self, a: Q, n: Q) -> Option<R> {
+        const NEXT: &[(&str, &str)] = &[("ft", "in"), ("st", "lb"), ("lb", "oz"), ("h", "min"), ("min", "s")];
+        let was = a.unit.as_ref().map_or(String::new(), |u| u.sym.clone());
+        let b = if matches!(self.peek(), Some(Tok::Word(_))) {
+            let u = self.power()?;
+            mul(Ok(n), u, false, true)
+        } else {
+            let t = &tables().syms;
+            let next = a.unit.as_ref().and_then(|u| NEXT.iter().find(|p| t[p.0][0].f == u.f && t[p.0][0].d == u.d)).map(|p| &t[p.1][0]);
+            let Some(u) = next else { return Some(Err(format!("I can't tell what the {} after {was} measures. Write its unit, or * for a product", decimal(&n.v)))) };
+            note(self.notes, &format!("The {} after {was} is read as {} {}", decimal(&n.v), decimal(&n.v), if u.sym == "in" { "inches".into() } else { format!("{}s", u.long) }));
+            Ok(Q { v: &n.v * &u.f, d: u.d, unit: Some(u.clone()), has_unit: true, affine: false })
+        };
+        Some(b.and_then(|b| {
+            if a.d != b.d {
+                return mul(Ok(a), Ok(b), false, true);
+            }
+            match (&a.unit, &b.unit) {
+                (Some(u), Some(w)) if u.f > w.f && !a.affine && !b.affine => Ok(Q { v: &a.v + &b.v, unit: Some(w.clone()), ..a }),
+                _ => Err("Two amounts of the same kind stand side by side. Write + between them for a sum, or * for a product".into()),
+            }
+        }))
     }
     fn power(&mut self) -> Option<R> {
         let neg = self.peek() == Some(&Tok::Op('-'));

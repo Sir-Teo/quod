@@ -42,12 +42,26 @@ The order is fixed and the first reader that understands the whole text answers.
 1. Several lines are somebody's working, if `quod-work` can follow them.
 2. `maths:`, `facts:` or `everyday:` in front names the reader.
 3. Input in the language, such as `Solve[x^2 == 2, x]`, goes to the evaluator.
-4. Texts that mean two things are settled by a list with one rule each: Mercury is the planet, `12/3/2024` is a date, `2, 5, 8, 11` is a sequence, `ln x^2` is `ln(x^2)`. The page names the rule and links to the other reading.
-5. Phrases of this crate; then money, dates and chance (`quod-life`); then facts (`quod-facts`); then school notation. If another reader gets a different number from the same text, the page links to it.
-6. The same with the words in another order ("x^2 - 9 factor"), then with misspelt words corrected. A correction is always shown.
-7. Otherwise the page names the word that was not understood and offers up to three questions that do work. Each was tried before it is offered.
+4. Wordings that would be misread are put into a form that means the same, and the page says so if the meaning was chosen: `6x^2/2x` is `6x^2/(2x)` because the letter stands above and below the line, and `E` and `I` are quantities in `solve V = IR for I`.
+5. Texts that mean two things are settled by a list with one rule each: Mercury is the planet, `12/3/2024` is a date, `2, 5, 8, 11` is a sequence, `ln x^2` is `ln(x^2)`. The page names the rule and links to the other reading.
+6. Phrases of this crate; then money, dates and chance (`quod-life`); then facts (`quod-facts`); then school notation. If another reader gets a different number from the same text, the page links to it.
+7. The same with the words in another order ("x^2 - 9 factor") or in the words of `claims`, `wording`, `everyday` and `school`, then with misspelt words corrected. A correction is always shown.
+8. Otherwise the page says why there is no answer, or names the word that was not understood and offers up to three questions that do work. Each was tried before it is offered.
 
 No reader may skip a word. A phrase has to fit the text from beginning to end, and only words that carry no meaning ("please", "the") may be optional in it.
+
+The phrases are sorted by subject, one file each in `crates/quod-ask/src`:
+
+| File | Reads |
+|---|---|
+| `claims` | somebody's own result: "is 3/4 + 1/2 = 4/6 right" |
+| `wording` | other ways to ask the same, small questions, and reasons for questions that nobody can answer |
+| `graph` | pictures |
+| `numbers`, `sets`, `lines`, `shapes`, `matrix` | arithmetic, logic, coordinates, geometry, linear algebra |
+| `laws`, `topics` | formulas of physics, chemistry and finance |
+| `sums`, `calc`, `fields` | series, calculus, several variables and differential equations |
+| `methods` | named methods, orthogonal polynomials, remainders, distributions |
+| `everyday` | shopping, cooking, sport and puzzles |
 
 When the evaluator leaves an integral, sum, limit, equation or optimum unanswered, the specialised crates are asked (`depth.rs`), and their status and conditions are taken over.
 
@@ -102,6 +116,8 @@ A **piece** is `{"text"}`, or `{"text", "mathml", "tex"}` for a formula. A **lin
 ## Tests
 
 `tests/ask/*.tsv` holds the questions with their true answers; `crates/quod-ask/tests/corpus.rs` explains the rules. The truths are written by `scripts/ask/corpus.py`, which computes them with SymPy and mpmath. The trust gate in `tests/trust` is asked in the same way; `tests/ask/trust-differences.tsv` lists every question where a page says something else than the evaluator, with the reason.
+
+The files `asked-*` come from people who asked without having seen the program, and from sets of our own. Each line is a question that was once refused or answered badly. They show that a mistake does not come back. They do not show how well new questions are understood, because the readers were written with these questions in sight. To measure that, write new questions and count before you fix anything.
 
 ```bash
 cargo test -p quod-ask

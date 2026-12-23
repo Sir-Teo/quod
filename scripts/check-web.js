@@ -138,7 +138,7 @@ function look() {
     if (fs.readFileSync(await png.path()).subarray(1, 4).toString() !== 'PNG') fault('PNG', 'the file is not an image');
   });
   await test('stop', async () => {
-    const q = 'FactorInteger[2^389 - 21]'; // long enough to be stopped by hand
+    const q = 'FactorInteger[2^389 - 25]'; // takes seconds, so there is time to stop it by hand; 2^389 - 21 is a prime and is known at once
     await p.fill('#q', q); await p.press('#q', 'Enter');
     await p.waitForFunction(() => document.querySelector('#go').textContent === 'Stop', null, { timeout: 10000 });
     await p.click('#go');

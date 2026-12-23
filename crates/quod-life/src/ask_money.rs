@@ -110,6 +110,24 @@ fn per_month(q: &mut Q) -> Option<Rat> {
     q.mark(i, n + 1);
     Some(v)
 }
+/// An amount set aside every day, week, fortnight or year: the amount, the word and the name of the period.
+fn per_other(q: &mut Q) -> Option<(Rat, &'static str)> {
+    const EVERY: &[(&[&str], &str)] = &[
+        (&["a week", "per week", "weekly", "each week", "every week", "/ week", "/ wk"], "week"), (&["a day", "per day", "daily", "each day", "every day", "/ day"], "day"),
+        (&["a fortnight", "per fortnight", "fortnightly", "each fortnight", "every fortnight", "every two weeks", "every 2 weeks"], "fortnight"), (&["a year", "per year", "yearly", "annually", "each year", "every year", "/ year"], "year"),
+    ];
+    for i in q.nums() {
+        for (ws, name) in EVERY {
+            let n = ws.iter().map(|w| q.at(i + 1, w)).max().unwrap_or(0);
+            if n > 0 && !q.t[i].pct {
+                let v = q.val(i);
+                q.mark(i, n + 1);
+                return Some((v, name));
+            }
+        }
+    }
+    None
+}
 fn rate_ok(x: &Rate) -> Result<(), String> {
     if x.v.is_neg() {
         Err("I need an interest rate of 0% or more".into())
@@ -420,13 +438,18 @@ fn goal(q: &mut Q) -> Out {
     q.takes(&["one time", "once", "as a lump sum", "lump sum"]);
     let c = compounding(q);
     let start = q.after(&["starting with", "start with", "already have", "i have", "starting from"]);
-    let pay = if long { per_month(q).or_else(|| q.after(&["saving", "putting away"])) } else { None };
+    let other = if long { per_other(q) } else { None };
+    let pay = if long && other.is_none() { per_month(q).or_else(|| q.after(&["saving", "putting away"])) } else { None };
     let rt = rate(q);
     let y = years(q);
+    // "How long" with a length of time in it: one of them would be left out silently
+    if long && y.is_some() {
+        return Some(Err("How often is the amount saved? Write, for example, saving 50 a month".into()));
+    }
     let goal = q.amount()?;
     q.claim("a savings goal");
     q.takes(&["a month", "per month", "each month", "every month", "monthly"]);
-    q.allow(&["today", "now", "save", "saving", "deposit", "invest", "put", "away", "set", "aside", "reach", "goal", "target", "up", "month", "must", "long", "take", "and", "savings", "interest", "after", "into", "year", "over", "earning", "starting", "already", "need", "monthly"]);
+    q.allow(&["today", "now", "save", "saving", "deposit", "invest", "put", "away", "set", "aside", "reach", "goal", "target", "up", "month", "must", "long", "take", "and", "savings", "interest", "after", "into", "year", "over", "earning", "starting", "already", "need", "monthly", "want", "worth"]);
     Some((|| {
         let start = start.unwrap_or_else(|| r(0));
         if goal <= start {
@@ -439,6 +462,17 @@ fn goal(q: &mut Q) -> Out {
         let (i, how) = month_rate(&rt, c)?;
         let rate_text = if has_rate { format!(" at {} a year", pct(&rt.v)) } else { " with no interest".into() };
         let begin = if start.is_zero() { String::new() } else { format!(", starting with {}", money(&start, cur)) };
+        if let Some((d, name)) = other {
+            if has_rate {
+                return Err(format!("With interest I can only work with an amount saved every month, not every {name}"));
+            }
+            if d <= r(0) {
+                return Err("The amount saved must be greater than 0".into());
+            }
+            let v = (&goal - &start) / &d;
+            let n = { let f = Rat::from(v.floor()); if f == v { f } else { f + r(1) } };
+            return Ok(ans("Time to reach a goal", format!("saving {} a {name} to reach {}{begin}", money(&d, cur), money(&goal, cur))).rat(&n).words(format!("{} {name}{}", show(&n), if n.is_one() { "" } else { "s" })).step("Divide what is missing by the amount", format!("{} / {} {}", show(&(&goal - &start)), show(&d), eq(&v))).step("Balance then", money(&(&start + &n * &d), cur)).note(format!("Counts whole {name}s, with the amount put aside at the end of each")));
+        }
         if let Some(d) = pay {
             let i = i.as_rat().ok_or("For this I need interest added monthly")?;
             if d <= r(0) {

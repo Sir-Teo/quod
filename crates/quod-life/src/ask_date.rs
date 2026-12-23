@@ -11,8 +11,10 @@ const CALENDAR: &str = "Uses today's Gregorian calendar for every year, even bef
 fn ans(title: &str, read: impl Into<String>) -> LifeAnswer {
     LifeAnswer::new(title, read)
 }
+const COUNTED: &str = "Counted on the calendar, day by day";
 fn dated(a: LifeAnswer, d: Date) -> LifeAnswer {
     let mut a = a.words(d.long());
+    a.reason = COUNTED.into();
     a.value = Value::Date(d);
     a.exact = Some(d.iso());
     calendar(a, &[d])
@@ -31,6 +33,7 @@ fn calendar(mut a: LifeAnswer, ds: &[Date]) -> LifeAnswer {
 }
 fn whole(mut a: LifeAnswer, n: i64, unit: &str) -> LifeAnswer {
     a = a.rat(&r(n)).words(count(n, unit));
+    a.reason = COUNTED.into();
     a
 }
 #[derive(Clone, Copy, PartialEq)]
@@ -965,8 +968,10 @@ fn span_convert(q: &mut Q) -> Out {
     if fixed {
         a = a.rat(&v);
         let shown = a.result.clone();
-        a = a.words(if v.is_int() { plural(&v, name) } else { format!("{shown} {name}s") });
         let s = sp.seconds()?;
+        // 200 days are 28 weeks and 4 days
+        let rest = &s / r(86400) - Rat::from(v.floor()) * r(7);
+        a = a.words(if v.is_int() { plural(&v, name) } else if *name == "week" && rest.is_int() && v > r(1) { format!("{} and {}", plural(&Rat::from(v.floor()), name), plural(&rest, "day")) } else { format!("{shown} {name}s") });
         return Some(Ok(a.step("In seconds", group(&show(&s))).step(format!("Divide by the seconds in a {name}"), format!("{} / {} {}", show(&s), show(per), eq(&v)))));
     }
     let leap = to(&r(366));

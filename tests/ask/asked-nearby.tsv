@@ -1,0 +1,67 @@
+# Variations on the questions that failed, written while the causes were fixed.
+# Written by scripts/ask/corpus.py. Change it there.
+# --- equations and numbers
+x^2 = 4 for x > 0	text	x = 2
+negative solution of x^2 - 9 = 0	text	x = -3
+what fraction is 45 out of 60	value	3/4
+0.45 recurring as a fraction	value	5/11
+recurring decimal 0.1(6) as a fraction	value	1/6
+0.45... as a fraction	declines	
+split 60 in the ratio 1:2	text	20, 40
+i sold a bike for 90 and bought it for 120 what is my percentage loss	has	25%
+price without 20% vat is 50 what is it with vat	value	60
+estimate 48 x 21	has	1000
+estimate 612 / 0.29	has	2000
+film starts 19:45 and lasts 2h 20	text	22:05
+# --- steps and transforms
+laplace transform of u(t-1) t	value	(s + 1)*Exp[-s]/s^2
+laplace transform of t^2 u(t-2)	value	2*(2*s^2 + 2*s + 1)*Exp[-2*s]/s^3
+laplace transform of u(t-3)	value	Exp[-3*s]/s
+laplace transform of u(t-1) + t	declines	
+convolution of [1,2,3] and [0,1]	text	{0, 1, 2, 3}
+ZTransform[Cos[n], n, z]	value	z*(z - Cos[1])/(z^2 - 2*z*Cos[1] + 1)
+dft of [1,0,0,0]	text	1, 1, 1, 1
+# --- school wording
+how many seconds in a leap year	near	31622400.0 seconds
+100th digit of pi	text	9
+slope intercept form of 2x + 3y = 6	text	y = 2 - 2*x/3
+standard form of y = 2x/3 - 1/2	text	4*x - 6*y = 3
+slope intercept form of x = 3	declines	
+speed of sound	near	343.2320180944865672 m/s
+boiling point of water in fahrenheit	has	212 °F
+# --- several variables
+integral of 1/x over 1<=x<=2	value	Log[2]
+double integral of x^2 over x^2+y^2 <= 4	value	4*Pi
+double integral of x+y over 0<=x<=1, 0<=y<=2	value	3
+directional derivative of sin(x) y at (0,1) toward (1,1)	value	(1/2)*2^(1/2)
+tangent plane to x^2+y^2+z^2 = 9 at (1,2,2)	text	2*x + 4*y + 4*z = 18
+tangent plane to x^2+y^2+z^2 = 9 at (1,2,3)	declines	
+# --- matrices
+lu decomposition of [[2,1],[4,5]]	has	U = {{2, 1}, {0, 3}}
+cholesky decomposition of [[4,2],[2,2]]	text	L = {{2, 0}, {1, 1}}
+cholesky decomposition of [[1,2],[2,1]]	declines	
+for which k is the matrix [[1,k],[2,4]] singular	text	k = 2
+for what values of k is [[1,k],[k,4]] invertible	text	k != -2 and k != 2
+for which k is the matrix [[1,k],[2,2k]] invertible	text	no k
+exp([[0,1],[0,0]])	text	{{1, 1}, {0, 1}}
+[[0,1],[0,0]]^2	text	{{0, 0}, {0, 0}}
+[[1,2,3],[4,5,6]]^2	declines	
+# --- methods
+newton's method for x^2 - 2 starting at 1	has	1.41421356
+rk4 y' = x + y, y(0)=1, h=0.1, y(0.2)	?near	1.2428051417
+trapezoid rule sin(x) 0 to pi n=4	near	1.8961188979370398714
+simpson's rule for 1/x from 1 to 2 with n = 3	declines	
+two's complement of 11010110	text	00101010
+polar form of -1	text	e^(i Pi)
+hypergeometric: population 20, 5 successes, draw 4, exactly 1 success	value	455/969
+mean of the beta distribution alpha 2 beta 3	value	2/5
+sum of independent normals N(0,1) and N(0,1)	text	N(0, 2)
+# --- science
+how long does it take to fall 20 m	near	2.0196199771025520756 s
+2 resistors of 100 ohm and 200 ohm in parallel	near	66.666666666666666667 Ω
+5 resistors of 100 ohm in parallel	near	20.0 Ω
+resistors 10 20 30 in parallel	near	5.4545454545454545455 Ω
+molarity of 5 g NaCl in 250 ml	?near	0.34223134839151266256 mol/L
+half-life 5730 years, 25% left how old	has	11460
+half-life of 8 days, time until 10% is left	near	26.575424759098898783 days
+carbon dating 25% left	has	11400

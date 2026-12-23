@@ -16,14 +16,18 @@
 mod adapt;
 mod brain;
 mod calc;
-mod curves;
 mod cards;
+mod claims;
+mod curves;
 mod depth;
+mod everyday;
+mod fields;
 mod found;
 mod graph;
 mod laws;
 mod lines;
 mod matrix;
+mod methods;
 mod numbers;
 mod page;
 mod read;
@@ -34,6 +38,8 @@ mod study;
 mod suggest;
 mod sums;
 mod text;
+mod topics;
+mod wording;
 mod words;
 
 pub use brain::Brain;

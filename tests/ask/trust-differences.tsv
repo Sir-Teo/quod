@@ -48,3 +48,21 @@ what percent of 60 is 15	text	25%
 percent increase from 50 to 75	text	+50% (an increase)
 5 min + 30 sec	text	5 minutes 30 seconds
 12:30 + 1:15	text	13:45
+# --- A statement is judged, which the evaluator does not do: for a = b = 1 the first has the sides Sqrt[2] and 2, for
+# x = 1 the second has sin 2 and 2 sin 1, for x = -1 the third has 1 and -1. The fourth is sin^2 + cos^2 = 1 times the right side.
+sqrt(a+b) = sqrt(a)+sqrt(b) true or false	has	No, not for every value
+prove that sin(2x) = 2 sin(x)	has	No, not for every value
+prove (x^2)^(1/2) = x	has	No, not for every value
+verify sin(x)^4 - cos(x)^4 = sin(x)^2 - cos(x)^2	has	Yes
+# --- A range is taken into account, and money is added.
+solve sin x = 1/2 for 0 <= x <= 2pi	text	x = Pi/6; x = 5*Pi/6
+$5 + $3	text	$8.00
+# --- The same for x = -1 (1 and -1), x = 2 (arctan(tan 2) = 2 - Pi), x = 1 with y = 2 (cos 3 and cos 1 + cos 2).
+is sqrt(x^2) = x	has	No, not for every value
+prove arctan(tan(x)) = x	has	No, not for every value
+prove cos(x+y) = cos(x)+cos(y)	has	No, not for every value
+prove that 1 = 2	has	No: 1 < 2
+#
+# --- E and I are fixed numbers for the evaluator. When a formula is to be rearranged the page writes such a quantity with
+# --- another letter and says so.
+solve V = IR for R	text	R = V/W

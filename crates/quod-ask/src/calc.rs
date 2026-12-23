@@ -173,7 +173,7 @@ fn extremes(t: &str, brain: &mut dyn Brain) -> Option<Result<Found, String>> {
                 }
             }
         }
-        let [x] = &vars[..] else { return critical_in_plane(&f, &vars, brain).map(Ok) };
+        let [x] = &vars[..] else { return critical_in_plane(&f, &vars, brain) };
         if let Some(w) = crate::curves::wave(&undecimal(&f), x) {
             let word = words(which);
             let (v, at) = if which { (&w.high, &w.at.0) } else { (&w.low, &w.at.1) };
@@ -226,7 +226,7 @@ fn on_interval(f: &Expr, x: &Expr, a: &Expr, b: &Expr, max: bool, brain: &mut dy
     p = p.value(&win.first()?.1).table("Values that were compared", &[&x.to_string(), "value"], v.iter().map(|p| vec![p.0.to_string(), format!("{}{}", p.1, decimal(&p.1, 6).map_or(String::new(), |d| format!(" ≈ {d}")))]).collect());
     Some(p.about(Subject::Picture(Expr::call("Plot", vec![f.clone(), Expr::list(vec![x.clone(), a.clone(), b.clone()])]))))
 }
-fn critical_in_plane(f: &Expr, vars: &[Expr], brain: &mut dyn Brain) -> Option<Found> {
+fn critical_in_plane(f: &Expr, vars: &[Expr], brain: &mut dyn Brain) -> Option<Result<Found, String>> {
     let [x, y] = vars else { return None };
     let mut d = |f: &Expr, v: &Expr| brain.run(&call("D", &[f, v])).ok();
     let (fx, fy) = (d(f, x)?, d(f, y)?);
@@ -234,17 +234,22 @@ fn critical_in_plane(f: &Expr, vars: &[Expr], brain: &mut dyn Brain) -> Option<F
     let s = solve::system(&[equals(&fx, &i(0)), equals(&fy, &i(0))], vars).filter(|s| s.complete && !s.approx && !s.everywhere)?;
     let put = |e: &Expr, p: &[Expr]| neat(&subst(&subst(e, x, &p[0]), y, &p[1]));
     let mut rows = vec![];
-    for p in s.list.iter().filter(|p| p.iter().all(|c| numeric::real(c).is_some())) {
+    // Each solution is a list of rules, and a letter without a rule can be anything
+    let value = |rules: &[Expr], v: &Expr| rules.iter().find_map(|r| r.args_of("Rule").filter(|a| a[0] == *v).map(|a| a[1].clone()));
+    let Some(points) = s.list.iter().map(|r| Some([value(r, x)?, value(r, y)?])).collect::<Option<Vec<_>>>().filter(|p| p.iter().flatten().all(|e| e.variables().iter().all(|v| v.is_sym("I")))) else {
+        return Some(Err("The critical points here are not single points but whole curves".into()));
+    };
+    for p in points.iter().filter(|p| p.iter().all(|c| numeric::real(c).is_some())) {
         let (a, b, c) = (put(&xx, p), put(&xy, p), put(&yy, p));
         let h = neat(&sub(&mul(&a, &c), &mul(&b, &b)));
         let kind = if is_negative(&h) { "saddle point" } else if is_positive(&h) { if is_positive(&a) { "local minimum" } else { "local maximum" } } else { "undecided: the second derivatives do not settle it" };
-        rows.push((format!("{kind} at {}", point(p)), vec![point(p), put(f, p).to_string(), kind.to_string()]));
+        rows.push((if kind.starts_with("undecided") { format!("{}, where the second derivatives do not settle the kind", point(p)) } else { format!("{kind} at {}", point(p)) }, vec![point(p), put(f, p).to_string(), kind.to_string()]));
     }
     let lines = if rows.is_empty() { vec!["none".into()] } else { rows.iter().map(|r| Piece::from(r.0.clone())).collect() };
     let p = Found::new(AREA, format!("critical points of {f}")).answer("Critical points", lines, Grade::EXACT, "Both partial derivatives are zero there, and the second derivatives tell the kind");
     let p = p.steps(vec![Step::new(format!("Derivative by {x}"), &fx), Step::new(format!("Derivative by {y}"), &fy)]).table("Critical points", &["point", "value", "kind"], rows.into_iter().map(|r| r.1).collect());
     let r = |v: &Expr| Expr::list(vec![v.clone(), i(-3), i(3)]);
-    Some(p.about(Subject::Picture(Expr::call("Plot3D", vec![f.clone(), r(x), r(y)]))))
+    Some(Ok(p.about(Subject::Picture(Expr::call("Plot3D", vec![f.clone(), r(x), r(y)])))))
 }
 fn features(t: &str, brain: &mut dyn Brain) -> Option<Result<Found, String>> {
     if let Some(r) = try_fit(t, &["(what|find) (is) (the) range of (the) (function) *", "(what|find) (is) (the) image of (the) (function) *", "(what|find) (are) (the) possible values of *"], |c| {
@@ -807,7 +812,21 @@ fn vector_calculus(t: &str, brain: &mut dyn Brain) -> Option<Result<Found, Strin
         };
         let mut r = Found::new("calculus", format!("{} of {read}", title.to_lowercase())).answer(title, vec![Piece::from(&out)], Grade::EXACT, "Put together from the partial derivatives by the definition");
         r.answer.as_mut().unwrap().value = Some(out);
-        Some(r)
+        // Away from the places where the function itself has no value
+        let mut holes: Vec<Expr> = vec![];
+        if let Some(f) = function(c[0]) {
+            f.any(&mut |t| {
+                if let Some([b, n]) = t.args_of("Power") {
+                    let b = b.args_of("Sqrt").map_or(b, |a| &a[0]);
+                    let b = b.args_of("Power").filter(|p| p[1].as_rat().is_some()).map_or(b, |p| &p[0]);
+                    if n.as_rat().is_some_and(|n| n.is_neg()) && !b.variables().is_empty() && !holes.contains(b) {
+                        holes.push(b.clone());
+                    }
+                }
+                false
+            });
+        }
+        Some(r.when(holes.iter().map(|b| Piece::from(call("Unequal", &[b, &i(0)])))))
     }) {
         return Some(Ok(p));
     }

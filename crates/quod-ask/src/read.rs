@@ -3,18 +3,19 @@
 //! 1. Several lines are somebody's working, if quod-work can follow them.
 //! 2. A word and a colon in front ("maths:", "facts:", "dates:") names the reader.
 //! 3. Input in the language goes to the evaluator.
-//! 4. Texts that mean two things are settled by the list in `school`, one rule each.
-//! 5. Phrases of this crate, then everyday questions, then facts, then school notation. All but the last account for
+//! 4. `wording::turn` rewrites what would be misread, such as 6x^2/2x, and the page shows it.
+//! 5. Texts that mean two things are settled by the list in `school`, one rule each.
+//! 6. Phrases of this crate, then everyday questions, then facts, then school notation. All but the last account for
 //!    every word of the text; the last refuses words that it does not know. The first one that understands the text
 //!    answers. If the evaluator also reads it and gets another number, the page links to that reading.
-//! 6. The same with the words in another order, then with misspelt words corrected, which the page shows.
-//! 7. Otherwise the page names what was not understood and offers questions that work.
+//! 7. The same with the words in another order or in other words (`others`), then with misspelt words corrected, which the page shows.
+//! 8. Otherwise the page says why there is no answer, or names what was not understood, and offers questions that work.
 use crate::adapt;
 use crate::cards::{self, Task};
 use crate::found::*;
 use crate::page::*;
 use crate::words::{self, respell, tidy};
-use crate::{calc, graph, laws, lines, matrix, numbers, school, sets, shapes, suggest, sums, Brain, Context};
+use crate::{calc, claims, everyday, fields, graph, laws, lines, matrix, methods, numbers, school, sets, shapes, suggest, sums, topics, wording, Brain, Context};
 use quod_engine::{natural, numeric};
 use quod_expr::Expr;
 use std::collections::VecDeque;
@@ -86,24 +87,36 @@ pub fn find(text: &str, cx: &Context, brain: &mut dyn Brain) -> Result<Found, St
         }
     }
     let logic = words::has_word(raw, &["truth", "tautology", "contradiction"]);
-    if natural::coded(raw) && !logic && !raw.contains('\\') && !raw.starts_with("[[") {
+    if natural::coded(raw) && !logic && !raw.contains('\\') && !raw.starts_with("[[") && !raw.contains("([[") {
+        // u[n] and the integral sign look like the language, but occur in questions as well
+        if let Some(Ok(f)) = fields::lettered(raw, brain).or_else(|| methods::transforms(raw)) {
+            return Ok(f);
+        }
         return adapt::engine(raw, brain);
     }
-    let (t, notes) = tidy(raw);
+    let (mut t, mut notes) = tidy(raw);
+    if let Some((u, said)) = wording::turn(&t) {
+        t = u;
+        notes.extend(said);
+    }
+    notes.extend(wording::assumed(&t));
     let t = school::word_order(&t).unwrap_or(t);
+    if let Some(m) = wording::empty(&t) {
+        return Err(m);
+    }
     let mut first = None;
     match all(&t, cx, brain) {
-        Ok(f) => return Ok(notes.into_iter().fold(f, |f, n| f.as_usual(n))),
+        Ok(f) => return Ok(wording::school_rows(notes.into_iter().fold(f, |f, n| f.as_usual(n)), &t)),
         Err(m) => first = first.or(m),
     }
-    for q in school::rephrase(&t) {
+    for q in others(&t) {
         let q = school::word_order(&q).unwrap_or(q);
         if let Ok(f) = all(&q, cx, brain) {
             return Ok(notes.into_iter().fold(f, |f, n| f.as_usual(n)));
         }
     }
     if let Some((u, fixed)) = respell(&t) {
-        let again = std::iter::once(u.clone()).chain(school::rephrase(&u));
+        let again = std::iter::once(u.clone()).chain(others(&u));
         for q in again {
             if let Ok(mut f) = all(&q, cx, brain) {
                 f.reading.corrected = fixed;
@@ -111,7 +124,11 @@ pub fn find(text: &str, cx: &Context, brain: &mut dyn Brain) -> Result<Found, St
             }
         }
     }
-    Err(first.unwrap_or_default())
+    Err(wording::decline(&t).or(first).unwrap_or_default())
+}
+/// The same question in other words
+fn others(t: &str) -> Vec<String> {
+    [claims::rephrase(t), wording::rephrase(t), everyday::rephrase(t), school::rephrase(t)].concat()
 }
 /// Every reader in turn. The error is the first reason given by a reader that knew the words, if one did.
 fn all(t: &str, cx: &Context, brain: &mut dyn Brain) -> Result<Found, Option<String>> {
@@ -130,11 +147,17 @@ fn all(t: &str, cx: &Context, brain: &mut dyn Brain) -> Result<Found, Option<Str
     if let Some(f) = take(school::ambiguous(t, cx, brain)) {
         return Ok(f);
     }
+    // u(t - 1) is a step here and not u times (t - 1), so nobody else may read it
+    if let Some(r) = methods::delayed(t) {
+        return r.map_err(Some);
+    }
     let polite = natural::courtesy(t).to_string();
     let texts = if polite == t || polite.is_empty() { vec![t.to_string()] } else { vec![t.to_string(), polite] };
     if t.split(' ').count() <= WORDS {
         for t in &texts {
-            let f = take(graph::read(t))
+            let f = take(claims::read(t, cx, brain))
+                .or_else(|| take(wording::read(t, brain)))
+                .or_else(|| take(graph::read(t)))
                 .or_else(|| take(numbers::read(t)))
                 .or_else(|| take(sets::read(t)))
                 .or_else(|| take(lines::read(t)))
@@ -142,7 +165,11 @@ fn all(t: &str, cx: &Context, brain: &mut dyn Brain) -> Result<Found, Option<Str
                 .or_else(|| take(matrix::read(t, brain)))
                 .or_else(|| take(laws::read(t)))
                 .or_else(|| take(sums::read(t, brain)))
-                .or_else(|| take(calc::read(t, brain)));
+                .or_else(|| take(calc::read(t, brain)))
+                .or_else(|| take(methods::read(t, brain)))
+                .or_else(|| take(fields::read(t, brain)))
+                .or_else(|| take(everyday::read(t)))
+                .or_else(|| take(topics::read(t)));
             if let Some(f) = f {
                 return Ok(f);
             }
@@ -165,8 +192,8 @@ fn all(t: &str, cx: &Context, brain: &mut dyn Brain) -> Result<Found, Option<Str
     }
     // A reader that knew the words but had to refuse is not overruled by a formula made of the same letters. An equation is
     // a formula all the same: PV = nRT is not a present value.
-    if let Some(m) = why.filter(|_| !t.contains('=')) {
-        return Err(Some(m));
+    if let Some(m) = why.as_ref().filter(|_| !t.contains('=')) {
+        return Err(Some(m.clone()));
     }
     let r = match school::functions(t) {
         Some(e) => adapt::expression(&e, brain),
@@ -182,7 +209,8 @@ fn all(t: &str, cx: &Context, brain: &mut dyn Brain) -> Result<Found, Option<Str
             }
             Ok(f)
         }
-        Err(m) => Err(Some(m)),
+        // The reader that knew the words knows the better reason
+        Err(m) => Err(Some(why.unwrap_or(m))),
     }
 }
 /// The evaluator's opinion on a question that another reader answered: a proof if it agrees, a link if it does not.

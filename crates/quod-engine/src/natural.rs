@@ -334,6 +334,8 @@ fn rewrite(e: &Expr, school: bool) -> E {
             Some(n @ 0..=2000) => Ok(Expr::call("Apply", vec![s("Times"), Expr::call("Range", vec![i(n), i(1), i(-2)])])),
             _ => Err("n!! is the double factorial n(n-2)(n-4)..., which I can only expand for a number up to 2000. For the factorial of a factorial, write (n!)!".into()),
         },
+        // The power of a matrix is a product of matrices, not of its entries
+        (Some("Power"), [b, n]) if school && n.as_i64().is_some() && crate::discrete::matrix(b).is_some() => Ok(Expr::call("MatrixPower", a)),
         // Halves round away from zero in school
         (Some("Round"), [x]) if school && x.as_rat().is_some_and(|r| r.den() == &Int::from(2i64)) => Ok(half_up(x, &Rat::one())),
         _ => Ok(Expr::apply(rewrite(h, school)?, a)),
@@ -360,11 +362,20 @@ pub fn m(t: &str) -> E {
         return Err(format!("If x is a times sign here, write {}*{}", a.trim(), b.trim()));
     }
     if let Some((a, b)) = cut(u, &[" mod "]) {
-        return Ok(Expr::call("Mod", vec![m(a)?, m(b)?]));
+        let (a, b) = (m(a)?, m(b)?);
+        // 17^-1 mod 3120 is the inverse of 17, not the fraction 1/17
+        if let Some([p, n]) = a.args_of("Power").filter(|p| p[0].as_int().is_some() && p[1].as_i64().is_some_and(|n| n < 0)) {
+            return Ok(Expr::call("PowerMod", vec![p.clone(), n.clone(), b]));
+        }
+        return Ok(Expr::call("Mod", vec![a, b]));
     }
     let nck = u.split_once('C').filter(|(a, b)| [a, b].iter().all(|v| !v.trim().is_empty() && v.trim().chars().all(|c| c.is_ascii_digit())));
     if let Some((a, b)) = cut(u, &[" choose ", " ncr "]).or(nck) {
         return Ok(Expr::call("Binomial", vec![m(a)?, m(b)?]));
+    }
+    // A word that joins words can never be a product of letters: dft of x is not d f t o f x
+    if let Some(w) = letters(u).find(|w| matches!(w.to_ascii_lowercase().as_str(), "of" | "for" | "from" | "with" | "that" | "this" | "what" | "which" | "how" | "are" | "into" | "about" | "transform")) {
+        return Err(say(format!("I don't know what “{w}” means here")));
     }
     let e = parse_math(u).map_err(|e| say(e.msg))?;
     // x2 beside x is a slip for x^2 more often than a second variable
@@ -1392,6 +1403,9 @@ fn solve(r: &str, named: bool, roots: bool) -> Res {
     let ineq = |e: &Expr| matches!(e.head_name(), Some("Less" | "Greater" | "LessEqual" | "GreaterEqual" | "And"));
     if eqs.len() == 1 && ineq(&eqs[0]) {
         return call("Reduce", vec![whole, vs]);
+    }
+    if eqs.len() == 1 && whole.as_sym().is_some() {
+        return Err(format!("There is no equation to solve for {whole}. Type one, for example solve 2{whole} + 3 = 7"));
     }
     let whole = if eqs.len() == 1 && whole.args_of("Equal").is_none() { raw("Equal", &whole, i(0)) } else { whole };
     call("Solve", vec![whole, vs])

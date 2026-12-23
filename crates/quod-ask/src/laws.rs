@@ -313,6 +313,30 @@ impl Isotope {
 }
 fn decay(t: &str) -> Option<Result<Found, String>> {
     let t = &t.replace("half-life", "half life").replace("Half-life", "half life");
+    // How old something is, from what is left
+    if let Some(r) = try_fit(t, &["(a|the) (sample) (with) (a|the) half life (of|is|=) * (and|with) (if|when) * (is) left|remaining|remains (,) (how|what) (is) (old|long|much|the) (time|age) (is|has) (passed|it|the) (sample|passed)", "(a|the) half life (of|is|=) * time|years|days|hours until|for (only) * (is) left|remaining|remains", "carbon|radiocarbon|c-14|carbon-14 dating (,) (with|for|if|when) * (is) left|remaining|remains (,) (how) (old) (is) (it)"], |c| {
+        let (half, left) = if c.len() == 2 { (c[0].trim_end_matches(','), c[1]) } else { ("", c[0]) };
+        let p = Rat::parse(left.split_once('%').filter(|(_, r)| matches!(r.trim(), "" | "of the carbon-14" | "of the c-14" | "of the carbon" | "carbon-14" | "of it"))?.0.trim())?;
+        if p <= Rat::zero() || p > Rat::from(100) {
+            return Some(Err("What is left has to be between 0% and 100%".into()));
+        }
+        let k = (100.0 / p.to_f64()).log2();
+        let carbon = isotope("c-14").filter(|_| half.is_empty());
+        let (n, unit) = match &carbon {
+            Some(_) => (Rat::from(5700), "years"),
+            None => { let (n, u) = half.split_once(' ')?; let n = Rat::parse(n)?; if dimension(u) != dimension("s") { return None } (n, u) }
+        };
+        let age = n.to_f64() * k;
+        let shown = if (k - k.round()).abs() < 1e-12 { crate::numbers::plain(&(&n * &Rat::from(k.round() as i64))) } else { crate::depth::tidy_float(&format!("{age:.4e}")) };
+        let why = if carbon.is_some() { "Worked out from the measured half-life with the law of radioactive decay" } else { "Worked out from the half-life given with the law of radioactive decay" };
+        let mut f = Found::new("physics", format!("the time until {}% is left, with a half-life of {} {unit}", crate::numbers::plain(&p), crate::numbers::plain(&n))).answer("Time passed", vec![format!("{}{shown} {unit}", if (k - k.round()).abs() < 1e-12 { "" } else { "≈ " }).into()], Grade::DERIVED, why);
+        if let Some(c) = &carbon {
+            f = f.as_usual(format!("The half-life of carbon-14 is {}", c.text())).note("Laboratories correct such an age for the carbon-14 in the air of that time, so a real date can differ.").card("sources", "Sources", c.credit());
+        }
+        Some(Ok(f.steps(vec![Step::new("Number of half-lives", format!("log2(100/{}) = {}", crate::numbers::plain(&p), crate::depth::tidy_float(&format!("{k:.4e}")))), Step::new("Times the half-life", format!("{} {unit}", crate::numbers::plain(&n)))])))
+    }) {
+        return Some(r);
+    }
     if let Some(r) = try_fit(t, &["(what) (is) (the) half life of *", "* half life"], |c| {
         let Some(s) = isotope(c[0]) else {
             let w = c[0].trim();
@@ -391,7 +415,7 @@ pub fn read(t: &str) -> Reply {
     if let Some(f) = acidity(t) {
         return Some(Ok(f));
     }
-    if t.to_lowercase().contains("half") || t.contains("left after") || t.contains("remain") {
+    if t.to_lowercase().contains("half") || t.contains("left after") || t.contains("remain") || t.contains(" dating") {
         if let Some(r) = decay(t) {
             return Some(r);
         }

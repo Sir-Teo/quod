@@ -113,12 +113,25 @@ fn check_size(p: &Poly) -> Res<()> {
     if vars > 1 && (p.len() > 4000 || total > 100_000) {
         return crate::budget::unsupported("The polynomials involved are too large to factor within the limits.");
     }
-    spend(cost(p) * 16)
+    // The search goes through one variable, whose degree is a product of all the degrees, and the time was measured to grow
+    // with its fourth power; beyond 400 it gives up by itself
+    let v: Vec<u64> = (0..p.nvars()).map(|v| p.degree(v) as u64).filter(|d| *d > 0).collect();
+    let d = v.iter().max().map_or(1, |d| d + 1);
+    let top = v.iter().enumerate().fold(0u64, |a, (k, e)| a.saturating_add(e.saturating_mul(d.saturating_pow(k as u32))));
+    spend(cost(p) * 16 + if p.len() > 1 { top.min(400).pow(4) / 8 } else { 0 })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// The search for factors cannot be stopped, so it is refused when the allowance does not cover it
+    #[test]
+    fn a_long_search_is_not_begun() {
+        let p = x().add(&y()).pow(16).add(&x().mul(&y())).add(&k(1));
+        assert!(crate::budget::with_budget(100_000_000, || factor(&p)).is_err());
+        let q = x().add(&y()).mul(&x().sub(&y()));
+        assert_eq!(crate::budget::with_budget(1_000_000, || factor(&q)).unwrap().1.len(), 2);
+    }
     use quod_num::Rat;
     fn x() -> Poly {
         Poly::var(0)

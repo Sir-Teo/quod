@@ -1,7 +1,7 @@
 # Other ways of saying it: typing mistakes, spelling, unicode, LaTeX, several lines.
 # Written by scripts/ask/corpus.py. Change it there.
 # --- homework phrases
-is 2+2=5	has	False
+is 2+2=5	has	No, 2+2 = 4
 greatest of 3/4, 5/7, 0.76	value	19/25
 which is the smallest of 0.3, 1/3, 0.33	value	3/10
 if 3 apples cost 2.40 how much do 5 cost	value	4

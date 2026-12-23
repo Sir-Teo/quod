@@ -440,7 +440,7 @@ pub fn answer_expr(en: &mut Engine, e: &Expr, extras: bool) -> Result<Answer, St
                 _ => (x.clone(), None),
             };
             if range.is_none() {
-                out.conditions = conditions(&[f0, &r]);
+                out.conditions = conditions(&[&typed[0], f0, &r]);
                 if let Some((_, st)) = integrate::integrate(f0, &x) {
                     out.steps = vec![st];
                 }
@@ -458,7 +458,7 @@ pub fn answer_expr(en: &mut Engine, e: &Expr, extras: bool) -> Result<Answer, St
             out.plot = plot_of(&both, &x, w.0, w.1);
         }
         ("D", [f0, x]) => {
-            out.conditions = conditions(&[f0, &r]);
+            out.conditions = conditions(&[&typed[0], f0, &r]);
             if x.args_of("List").is_none() {
                 out.steps = vec![diff::steps(f0, x)];
                 let w = window(f0, x);
@@ -466,7 +466,8 @@ pub fn answer_expr(en: &mut Engine, e: &Expr, extras: bool) -> Result<Answer, St
             }
         }
         ("Simplify" | "FullSimplify" | "Expand" | "Factor" | "Together" | "Cancel" | "Apart", [f0, ..]) => {
-            out.conditions = conditions(&[f0, &r]);
+            // x^3/x as typed is not defined at 0, although the x^2 that it becomes is
+            out.conditions = conditions(&[&typed[0], f0, &r]);
             if let ([x], true) = (&r.variables()[..], extras) {
                 let w = window(&r, x);
                 out.plot = plot_of(std::slice::from_ref(&r), x, w.0, w.1);

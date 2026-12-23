@@ -295,6 +295,8 @@ fn forms(t: &str) -> Option<Found> {
     if let Some(f) = try_fit(t, &as_fraction, |c| {
         let (r, note) = match repeating_value(c[0]).filter(|_| dots) {
             Some(r) => (r, true),
+            // 0.45... does not say which digits go on
+            None if c[0].contains("...") || c[0].contains('…') => return None,
             None => (percent_or_number(c[0])?, false),
         };
         let mut p = number_answer(format!("{} as a fraction", c[0]), "Fraction", &Expr::rat(r.clone()), if note { "The repeating digits are a geometric series with an exact sum" } else { "Exact arithmetic" });
@@ -314,7 +316,7 @@ fn forms(t: &str) -> Option<Found> {
         return Some(f);
     }
     if let Some(f) = try_fit(t, &["(write|convert|express|what|turn) (is) * as|to|into|in (a) decimal (number|form)"], |c| {
-        let r = percent_or_number(c[0]).or_else(|| if dots { repeating_value(c[0]) } else { None })?;
+        let r = percent_or_number(c[0]).filter(|_| !c[0].contains("...")).or_else(|| if dots { repeating_value(c[0]) } else { None })?;
         if r.is_int() && !c[0].contains(['%', '/', '.']) {
             return None;
         }
@@ -860,20 +862,7 @@ fn factors(t: &str) -> Option<Found> {
         return Some(f);
     }
     if let Some(f) = try_fit(t, &["(what|find) (is) (the) (modular|multiplicative) inverse of * mod|modulo *", "(what|find) (is) (the) (modular|multiplicative) (inverse) * inverse mod|modulo *"], |c| {
-        let (a, m) = (natural_number(c[0])?, natural_number(c[1]).filter(|m| *m > int(1))?);
-        let read = format!("inverse of {a} modulo {m}");
-        let (mut r, mut s) = ((m.clone(), a.divrem(&m).1), (int(0), int(1)));
-        while !r.1.is_zero() {
-            let (q, rest) = r.0.divrem(&r.1);
-            r = (r.1, rest);
-            s = (s.1.clone(), s.0 - &q * &s.1);
-        }
-        if r.0 != int(1) {
-            return Some(words_answer(read, "Inverse", format!("none: {a} and {m} share the factor {}", r.0), "Only numbers without a common factor with the modulus have an inverse"));
-        }
-        let v = if s.0.is_neg() { s.0 + m.clone() } else { s.0 };
-        let p = &a * &v;
-        Some(number_answer(read, "Inverse", &Expr::from(v.clone()), "Euclid's algorithm, checked by multiplying").steps(vec![Step::new("Check", format!("{a}*{v} = {p}, which leaves the remainder 1 after division by {m}"))]))
+        inverse(&natural_number(c[0])?, &natural_number(c[1])?)
     }) {
         return Some(f);
     }
@@ -992,7 +981,7 @@ fn primes(t: &str) -> Option<Found> {
     }) {
         return Some(f);
     }
-    if let Some(f) = try_fit(t, &["(what|list) (are) (the) (all) primes|prime (numbers) up-to|below|under|less-than|to *", "how many primes|prime (numbers) (are) (there) up-to|below|under|less-than *"], |c| {
+    if let Some(f) = try_fit(t, &["(what|list) (are) (the) (all) primes|prime (numbers) up-to|below|under|less-than|to *", "how many primes|prime (numbers) (are) (there) up-to|below|under|less-than|smaller-than *"], |c| {
         let b = small(c[0], TOP)?;
         let strict = has_word(t, &["below", "under", "less"]);
         let v: Vec<u64> = sieve(b.max(2)).into_iter().filter(|p| *p < b || *p == b && !strict).collect();
@@ -1495,6 +1484,25 @@ fn arrangements(t: &str) -> Option<Found> {
         p = p.steps(vec![Step::words(format!("{} letters: {}", w.len(), n.iter().map(|x| format!("{} times {}", x.1, x.0)).collect::<Vec<_>>().join(", "))), Step::new("Divide the orders of all letters by the orders of equal ones", sum)]);
         Some(p)
     })
+}
+/// The number that gives 1 with a, modulo m, by Euclid's algorithm.
+pub fn inverse(a: &Int, m: &Int) -> Option<Found> {
+    if a.is_neg() || *m < int(2) {
+        return None;
+    }
+    let read = format!("inverse of {a} modulo {m}");
+    let (mut r, mut s) = ((m.clone(), a.divrem(m).1), (int(0), int(1)));
+    while !r.1.is_zero() {
+        let (q, rest) = r.0.divrem(&r.1);
+        r = (r.1, rest);
+        s = (s.1.clone(), s.0 - &q * &s.1);
+    }
+    if r.0 != int(1) {
+        return Some(words_answer(read, "Inverse", format!("none: {a} and {m} share the factor {}", r.0), "Only numbers without a common factor with the modulus have an inverse"));
+    }
+    let v = if s.0.is_neg() { s.0 + m.clone() } else { s.0 };
+    let p = a * &v;
+    Some(number_answer(read, "Inverse", &Expr::from(v.clone()), "Euclid's algorithm, checked by multiplying").steps(vec![Step::new("Check", format!("{a}*{v} = {p}, which leaves the remainder 1 after division by {m}"))]))
 }
 pub fn read(t: &str) -> Reply {
     if let Some(r) = roman(t) {

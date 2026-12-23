@@ -189,7 +189,8 @@ pub fn properties(f: &Expr, x: &Expr, brain: &mut dyn Brain) -> Vec<Row> {
             out.push(Row::new(under("Zeros", &a), a.words.clone().map(Piece::from).or_else(|| crate::adapt::roots(&a.input, r).map(|v| v.iter().map(|p| p.text.clone()).collect::<Vec<_>>().join(", ").into())).unwrap_or(r.into()), Grade::of(&a.verdict)).ask(format!("solve {f} = 0")));
         }
     }
-    let at0 = brain.run(&subst(f, x, &i(0))).ok().filter(|v| numeric::real(v).is_some_and(f64::is_finite));
+    // x^2 sin(1/x) becomes 0 when 0 is put in, but it has no value there
+    let at0 = Some(()).filter(|_| numeric::at(f, x, 0.0).is_some_and(f64::is_finite)).and_then(|_| brain.run(&subst(f, x, &i(0))).ok()).filter(|v| numeric::real(v).is_some_and(f64::is_finite));
     if let Some(v) = at0 {
         out.push(Row::new("Crosses the vertical axis at", &v, Grade::EXACT));
     }

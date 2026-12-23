@@ -1,0 +1,127 @@
+# University and engineering questions that two people tried and that were wrong, refused or poorly shown at first.
+# Written by scripts/ask/corpus.py. Change it there.
+# --- calculus
+integrate e^(-a x) sin(b x) dx from 0 to infinity, a>0	value	b/(a^2 + b^2)
+∫ x^2 e^(-a x^2) dx from -∞ to ∞	has	Sqrt[Pi]/(2*a^(3/2))
+integrate sqrt(a^2 - x^2) dx	has	ArcSin[x/a]
+derivative of arctan(x/a) with respect to x	text	a/(a^2 + x^2)
+taylor expansion of sqrt(x) about x=4 up to third order	has	2 + (x - 4)/4 - (x - 4)^2/64 + (x - 4)^3/512
+maclaurin series of tan x up to x^7	has	x + x^3/3 + 2*x^5/15 + 17*x^7/315
+double integral of x*y over 0<=x<=1, 0<=y<=x	value	1/8
+integrate x^2 + y^2 over the disk x^2+y^2 <= 4	value	8*Pi
+volume of the solid when y = sqrt(x), 0<=x<=4 is rotated about the x-axis	value	8*Pi
+tangent plane to z = x^2 + y^2 at (1,1)	has	z = 2*(x + y - 1)
+implicit derivative dy/dx of x^2 + x y + y^2 = 7	value	-(2*x + y)/(x + 2*y)
+∫ ln(x)/(1+x^2) dx from 0 to ∞	value	0
+directional derivative of x^2 y at (1,2) in direction (3,4)	value	16/5
+laplacian of 1/sqrt(x^2+y^2+z^2)	value	0
+# --- differential equations
+logistic equation y' = r y (1 - y/K)	has	y[x] = K
+y'' + y = sec x	has	x*Sin[x] + Cos[x]*Log[Cos[x]]
+y'' - x y = 0	has	Ai(x)
+bernoulli equation y' + y = y^2	has	y[x] = 0
+solve the system x' = y, y' = -x, x(0)=1, y(0)=0	text	x(t) = Cos[t]; y(t) = -Sin[t]
+damped oscillator m x'' + c x' + k x = 0 with m=1, c=2, k=5, x(0)=1, x'(0)=0	has	(Cos[t]*Sin[t] + Cos[2*t])*E^(-t)
+exact equation (2x y + 3) dx + (x^2 - 1) dy = 0	text	x^2*y + 3*x - y = C
+heat equation u_t = k u_xx on 0<x<L with u(0,t)=u(L,t)=0	has	b_n sin(n pi x/L) e^(-k (n pi/L)^2 t)
+# --- matrices
+QR decomposition of {{1,1},{0,1},{1,0}}	has	R = {{Sqrt[2], Sqrt[2]/2}, {0, Sqrt[6]/2}}
+singular values of [[3,0],[4,5]]	has	3*Sqrt[5]
+diagonalize [[1,2],[2,1]]	has	D = {{3, 0}, {0, -1}}
+matrix exponential of [[0,1],[-1,0]] times t	has	{{Cos[t], Sin[t]}, {-Sin[t], Cos[t]}}
+characteristic polynomial of [[1,2,0],[0,3,4],[5,0,6]]	has	lambda^3 - 10 lambda^2 + 27 lambda - 58
+[[1,2],[3,4]]^5	text	{{1069, 1558}, {2337, 3406}}
+condition number of [[1,1],[1,1.0001]]	has	40002
+project (3,4) onto (1,1)	text	(7/2, 7/2)
+# --- transforms
+z transform of a^n u[n]	text	z/(z - a)
+convolution of e^(-t) and e^(-2t) for t>0	value	Exp[-t] - Exp[-2*t]
+laplace transform of the heaviside step u(t-2)	text	E^(-2*s)/s
+dft of [1,2,3,4]	has	10, 2*i - 2, -2, -2 - 2*i
+# --- algebra and numbers
+for which k does x^2 + k x + 9 = 0 have two real roots	has	k < -6 or k > 6
+prove that x^2 + y^2 >= 2xy	has	True for all real numbers
+is sqrt(2)+sqrt(3) a root of x^4 - 10x^2 + 1	has	Yes
+convert 3+4i to polar form	has	5 e^(i (ArcTan[4/3]))
+cube roots of -8	has	-2; 1 + Sqrt[3]*I; 1 - Sqrt[3]*I
+17^-1 mod 3120	text	2753
+6^-1 mod 9	has	none
+solve x ≡ 2 mod 3, x ≡ 3 mod 5, x ≡ 2 mod 7	text	x = 23 mod 105
+integer solutions of 12x + 18y = 30	text	x = 1 + 3 t, y = 1 - 2 t
+inverse of 17 mod 3120	value	2753
+# --- special functions
+first zero of the bessel function J0	near	2.4048255576957727686
+legendre polynomial P_4(x)	value	(35/8)*x^4 - 15/4*x^2 + 3/8
+hermite polynomial H_3	value	8*x^3 - 12*x
+chebyshev polynomial T5(x)	value	16*x^5 - 20*x^3 + 5*x
+elliptic integral K(k) with k = 0.5	near	1.6857503548125960429
+# --- numerical methods
+solve cos x = x numerically	near	0.73908513321516064166
+trapezoidal rule for sin x from 0 to pi with n = 4	near	1.8961188979370398714
+simpson's rule e^x from 0 to 2 with 4 subintervals	near	6.3912101866669187626
+interpolating polynomial through (0,1), (1,2), (2,5)	value	x^2 + 1
+euler's method y' = y, y(0)=1, h=0.1, find y(0.5)	near	1.61051
+machine epsilon for double precision	has	2.220446049250313 × 10^-16
+0.1 + 0.2 in floating point	text	0.30000000000000004
+time complexity T(n) = 2T(n/2) + n	text	Θ(n log n)
+sum(i**2 for i in range(10))	value	285
+two's complement of -42 in 8 bits	text	11010110
+# --- probability and statistics
+variance of a uniform distribution on [a,b]	has	(b - a)^2/12
+mean and variance of exponential distribution with rate lambda	has	Mean: 1/lambda; Variance: 1/lambda^2
+expected value of the maximum of two dice	value	161/36
+expected number of rolls to see all six faces of a die	value	147/10
+gamma distribution shape 2 scale 3 mean	value	6
+moment generating function of the normal distribution	has	E^(sigma^2*t^2/2 + mu*t)
+one way anova {1,2,3}, {2,3,4}, {5,6,7}	has	F = 13, p ≈ 0.006592
+hypergeometric: 5 cards from 52, exactly 2 aces	value	2162/54145
+sum of two independent normals N(1,4) and N(2,9)	text	N(3, 13)
+monty hall probability if you switch	value	2/3
+binomial n = 10 p = 1.4 P(X=3)	declines	
+# --- physics and engineering
+mass 2 kg on a spring with k = 50 N/m, what is the period	near	1.2566370614359172954 s
+time dilation factor at 0.8c	near	1.6666666666666666667
+projectile launched at 20 m/s at 45 degrees range	near	40.788648519117129703 m
+10 kN over 25 mm^2 in MPa	has	400 MPa
+reynolds number water 2 m/s in a 5 cm pipe	has	100000
+resistors 100, 220 and 330 ohm in parallel	near	56.896551724137931034
+resonant frequency of L = 10 mH, C = 100 nF	near	5032.9212104487035036 Hz
+RC time constant 10 kohm 47 uF	has	0.47 s
+orbital period at 400 km above earth	near	5544.8550959807925411 s
+moment of inertia of a solid sphere mass 2 kg radius 10 cm	has	0.008 kg
+maximum deflection of simply supported beam uniform load w length L	has	5*w*L^4/(384*
+speed of sound in air at 20 C	has	343.2
+20 dB as a power ratio	has	100
+how long to charge a 60 kWh battery at 11 kW	near	5.4545454545454545455 h
+black body peak wavelength at 5778 K	near	501.51816458982346833 nm
+charge on a 100 uF capacitor at 12 V	has	1.2 mC
+electric field 1 m from a 1 microcoulomb charge	has	8987.6
+# --- chemistry
+pH of 0.1 M acetic acid	has	2.88
+ideal gas volume of 2 mol at 25 C and 1 atm	near	48.930807394076259679 L
+grams of water from burning 10 g of hydrogen	has	89.3
+dilute 12 M HCl to 500 mL of 1 M, how much stock	near	41.666666666666666667 mL
+boiling point of ethanol	has	78 °C
+activation energy if rate doubles from 300 K to 310 K	near	53.597260791289008952 kJ/mol
+nernst equation E0 = 1.10 V, n = 2, Q = 100 at 25 C	near	1.0408406503152176696 V
+# --- finance
+NPV of -1000, 300, 400, 500 at 8%	near	17.63
+IRR of -1000, 300, 400, 500	near	8.8963394693349935318 %
+black scholes call S=100 K=100 r=5% sigma=20% T=1	near	10.450583572185566782
+price of a 10 year bond face 1000 coupon 5% yield 4%	near	1081.11
+present value of 1000 per year for 20 years at 6%	near	11469.921218565256757
+sharpe ratio return 12% risk free 3% volatility 18%	has	0.5
+# --- pictures
+graph r = 1 + cos theta	plot	
+plot 3d z = sin(x) cos(y)	plot	
+plot e^(-0.1x) cos(2x) and its envelope	plot	
+plot x^2 sin(1/x)	plot	
+# --- nobody knows, or nobody can tell from this
+is the riemann hypothesis true	declines	
+smallest odd perfect number	declines	
+busy beaver of 6	declines	
+closed form of zeta(5)	declines	
+pressure of the gas	declines	
+inverse of sin	declines	
+log(0)	text	undefined
+arcsin(2) in the reals	text	no real value

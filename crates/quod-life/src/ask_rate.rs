@@ -471,7 +471,17 @@ fn bill(q: &mut Q) -> Out {
         return Some(Err("I need a whole number of people".into()));
     }
     let v = &x / &people;
-    Some(Ok(give(ans("Equal shares", format!("{} shared equally by {}", say(&x, cur), show(&people))), &v, cur).unit("each").step("Divide", format!("{} / {} {}", show(&x), show(&people), eq(&v)))))
+    let mut a = give(ans("Equal shares", format!("{} shared equally by {}", say(&x, cur), show(&people))), &v, cur).unit("each").step("Divide", format!("{} / {} {}", show(&x), show(&people), eq(&v)));
+    // Four times $31.63 is more than $126.50: some pay a cent more than others
+    let cents = &x * r(100);
+    if let (Some(_), true, false) = (cur.filter(|c| *c != '¥'), cents.is_int(), (&v * r(100)).is_int()) {
+        let low = Rat::from((&cents / &people).floor());
+        let more = &cents - &low * &people;
+        let (lo, hi) = (&low / r(100), (&low + r(1)) / r(100));
+        a = a.words(format!("{} pay {} and {} pay {}", show(&more), money(&hi, cur), show(&(&people - &more)), money(&lo, cur))).step("Whole cents only", format!("{} × {} + {} × {} = {}", show(&more), money(&hi, cur), show(&(&people - &more)), money(&lo, cur), money(&x, cur)));
+        a.notes.clear();
+    }
+    Some(Ok(a))
 }
 fn ratio(q: &mut Q) -> Out {
     let cur = q.cur;

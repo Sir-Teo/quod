@@ -369,15 +369,23 @@ fn implicit(a: &Expr, b: &Expr, v: &Expr) -> Expr {
         let [u] = t.args_of("ArcTanh")? else { return None };
         Some(mul(&q(1, 2), &sub(&log(&add(&i(1), u)), &log(&sub(&i(1), u)))))
     }));
+    // log(Y)/r - log(Y - K)/r: the first factor is taken out of all of them
     let mut logs = vec![];
+    let mut unit: Option<Expr> = None;
     for t in terms(&a, "Plus") {
-        let (c, l) = split_coef(&t);
-        match (c.as_rat(), l.args_of("Log")) {
-            (Some(c), Some([u])) if u.contains(v) => logs.push((c, u.clone())),
-            _ if !t.contains(v) => {}
+        let (l, c): (Vec<Expr>, Vec<Expr>) = terms(&t, "Times").into_iter().partition(|t| t.contains(v));
+        let c = times(c);
+        match &l[..] {
+            [] => {}
+            [l] if l.args_of("Log").is_some() => {
+                let u = unit.get_or_insert_with(|| if c.as_rat().is_some() { i(1) } else { c.clone() });
+                let Some(c) = simplify(&mul(&c, &powi(u, -1))).as_rat() else { return sub(&a, &add(b, &hidden())) };
+                logs.push((c, l.args()[0].clone()));
+            }
             _ => return sub(&a, &add(b, &hidden())),
         }
     }
+    let b = &mul(b, &powi(&unit.unwrap_or(i(1)), -1));
     let l = logs.iter().fold(quod_num::Int::ONE, |l, (c, _)| l.lcm(c.den()));
     let l = quod_num::Rat::from(l);
     let p = times(logs.iter().map(|(c, u)| power(u, &Expr::rat(c * &l))).collect());

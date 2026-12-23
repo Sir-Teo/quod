@@ -63,7 +63,11 @@ pub fn problem(text: &str, why: String, cx: &Context, brain: &mut dyn Brain) -> 
     let (t, _) = tidy(text);
     let outside = word_list(&t).iter().find_map(|w| OUTSIDE.iter().find(|o| o.0.split(' ').any(|x| x == w)).map(|o| (w.clone(), o.1)));
     // Refusals of the old reader about things that are answered elsewhere now would mislead
-    let stale = why.is_empty() || why.starts_with("Quod ") || why.contains("Type the formula") || why.contains("I don't know what") || why.contains("Write the equations");
+    let decided = crate::wording::decline(&t).is_some();
+    // Two numbers make it a sum about prices or recipes, and no question for the news
+    let sums = t.split(|c: char| !c.is_ascii_digit()).filter(|w| !w.is_empty()).count() > 1;
+    let outside = outside.filter(|o| !decided && (!sums || o.1.contains("exchange")));
+    let stale = !decided && (why.is_empty() || why.starts_with("Quod ") || why.contains("Type the formula") || why.contains("I don't know what") || why.contains("Write the equations"));
     let odd = stranger(&t);
     // A name that the facts do not have: "I don't know a country called 'Narnia'"
     let named = why.split_once(" called '").and_then(|(_, r)| r.split_once('\'')).map(|(n, _)| n.to_string());

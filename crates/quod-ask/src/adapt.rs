@@ -70,6 +70,50 @@ pub fn steps(v: &[diff::Step]) -> Vec<Step> {
         })
         .collect()
 }
+/// The working of an equation, from the line that was asked. A linear one is solved as at school, one step on both sides at
+/// a time; for the others the evaluator's steps follow.
+fn equation_steps(q: &Expr, x: &Expr, rest: Vec<Step>) -> Vec<Step> {
+    use quod_engine::{arith::{add, div, mul, neg, sub}, simplify as sp};
+    let mut out = vec![Step::new("The equation", q)];
+    let Some([l, r]) = q.args_of("Equal") else { return rest };
+    let side = |e: &Expr| if e.contains(x) { sp::linear(&undecimal(e), x).filter(|(a, b)| a.as_rat().is_some() && b.as_rat().is_some()) } else { Some((Expr::from(0i64), neat(e))).filter(|p| p.1.as_rat().is_some()) };
+    let (Some((a, b)), Some((c, d))) = (side(l), side(r)) else {
+        // The first of the other steps starts with everything on one side
+        if let Some(f) = rest.first().and_then(|s| s.from.clone()).filter(|f| f.text != Piece::from(q).text) {
+            out.push(Step::new("Bring everything to one side", f));
+        }
+        out.extend(rest);
+        return out;
+    };
+    let line = |a: &Expr, b: &Expr| add(&mul(a, x), b);
+    let (mut now, k) = (equals(&line(&a, &b), &line(&c, &d)), neat(&sub(&a, &c)));
+    if k.is_int(0) {
+        return rest;
+    }
+    // An equation as typed and in order can differ in no more than the places of its terms
+    if [(l, &a, &b), (r, &c, &d)].iter().any(|(e, a, b)| line(a, b) != quod_engine::arith::canon(&undecimal(e))) {
+        out.push(Step::new("Multiply out and collect on each side", &now));
+    }
+    let mut both = |say: String, e: Expr| {
+        if e != now {
+            out.push(Step { from: None, ..Step::new(say, &e) });
+            now = e;
+        }
+    };
+    let moved = |e: &Expr| if e.as_rat().is_some_and(|r| r.is_neg()) || e.args_of("Times").and_then(|f| f[0].as_rat()).is_some_and(|r| r.is_neg()) { format!("Add {} on both sides", neg(e)) } else { format!("Subtract {e} from both sides") };
+    if !c.is_int(0) {
+        both(moved(&mul(&c, x)), equals(&line(&k, &b), &d));
+    }
+    let v = neat(&sub(&d, &b));
+    if !b.is_int(0) {
+        both(moved(&b), equals(&mul(&k, x), &v));
+    }
+    if !k.is_int(1) {
+        let up = neat(&div(&Expr::from(1i64), &k));
+        both(if up.as_i64().is_some() { format!("Multiply both sides by {up}") } else { format!("Divide both sides by {k}") }, equals(x, &neat(&div(&v, &k))));
+    }
+    out
+}
 /// What further cards could be about, given the question and its result.
 fn subjects(e: &Expr, r: Option<&Expr>) -> Vec<Subject> {
     let (h, a) = (e.head_name().unwrap_or(""), e.args());
@@ -88,6 +132,27 @@ fn subjects(e: &Expr, r: Option<&Expr>) -> Vec<Subject> {
             (Some(x), None, Some(r)) if !eval::is_unevaluated(r) => vec![Subject::Picture(Expr::call("Pair", vec![a[0].clone(), r.clone(), x]))],
             _ => vec![],
         },
+        // The curve with its tangent, around the point
+        "TangentLine" if a.len() == 3 && quod_engine::numeric::real(&a[2]).is_some() => match (one(&a[0]), r.and_then(|r| r.args_of("Equal"))) {
+            (Some(x), Some([_, line])) => {
+                let p = quod_engine::numeric::real(&a[2]).unwrap_or(0.0);
+                let w = (0.75 * p.abs()).max(2.0);
+                vec![plot(vec![a[0].clone(), line.clone()], &x, Expr::real((p - w).floor()), Expr::real((p + w).ceil()))]
+            }
+            _ => vec![],
+        },
+        // Far out, where the limit shows
+        "Limit" if a.get(1).and_then(|r| r.args_of("Rule")).is_some_and(|r| quod_engine::arith::is_infinite(&r[1]) || quod_engine::arith::is_neg_infinity(&r[1])) => match (one(&a[0]), a[1].args_of("Rule")) {
+            (Some(x), Some([_, to])) => {
+                let up = quod_engine::arith::is_infinite(to);
+                let mut v = vec![a[0].clone()];
+                v.extend(r.filter(|r| quod_engine::numeric::real(r).is_some_and(f64::is_finite)).cloned());
+                vec![plot(v, &x, Expr::from(if up { 1i64 } else { -40 }), Expr::from(if up { 40i64 } else { -1 }))]
+            }
+            _ => vec![],
+        },
+        // A sum up to n is about whole numbers from its start on, not about a curve
+        "Sum" | "Product" if a.iter().skip(1).any(|r| r.args_of("List").is_some_and(|r| r.len() == 3 && !r[2].variables().is_empty() && !quod_engine::arith::is_infinite(&r[2]))) => r.filter(|r| !eval::is_unevaluated(r)).map(|r| Subject::Formula(r.clone())).into_iter().collect(),
         "Limit" | "Series" | "TangentLine" | "FunctionDomain" | "Apart" => one(&a[0]).map(|x| Subject::Function(a[0].clone(), x)).into_iter().collect(),
         "Solve" | "Reduce" | "NSolve" if a.len() == 2 => match (a[0].head_name(), a[0].args(), &a[0].variables()[..]) {
             (Some("Equal" | "Less" | "Greater" | "LessEqual" | "GreaterEqual"), [l, m], [x]) => {
@@ -96,9 +161,14 @@ fn subjects(e: &Expr, r: Option<&Expr>) -> Vec<Subject> {
                 if !sp::expand(&sub(l, m)).contains(x) && sp::linear(l, x).is_none() {
                     return vec![];
                 }
-                vec![Subject::Picture(Expr::call("Pair", vec![l.clone(), m.clone(), x.clone()]))]
+                // The window has to hold the solutions
+                let mut z: Vec<f64> = r.and_then(|r| r.args_of("List")).into_iter().flatten().filter_map(|s| quod_engine::numeric::real(&s.args_of("List")?.first()?.args_of("Rule")?[1])).filter(|v| v.is_finite()).collect();
+                z.sort_by(f64::total_cmp);
+                let (Some(p), Some(q)) = (z.first(), z.last()) else { return vec![Subject::Picture(Expr::call("Pair", vec![l.clone(), m.clone(), x.clone()]))] };
+                let w = (0.75 * (q - p)).max(0.5 * p.abs().max(q.abs())).max(3.0);
+                vec![plot(vec![l.clone(), m.clone()], x, Expr::real((p - w).floor()), Expr::real((q + w).ceil()))]
             }
-            (_, eqs, [x, y]) if !eqs.is_empty() && eqs.iter().all(|q| q.head_name() == Some("Equal")) => vec![Subject::Picture(Expr::call("Curves", vec![Expr::list(eqs.to_vec()), x.clone(), y.clone()]))],
+            (_, eqs, [x, y]) if !eqs.is_empty() && eqs.iter().all(|q| q.head_name() == Some("Equal")) => vec![Subject::Picture(Expr::call("Curves", vec![Expr::list(eqs.to_vec()), x.clone(), y.clone(), Expr::from(reach(r))]))],
             _ => vec![],
         },
         "Plot" => vec![Subject::Picture(e.clone())],
@@ -114,6 +184,19 @@ fn subjects(e: &Expr, r: Option<&Expr>) -> Vec<Subject> {
             None => vec![],
         },
     }
+}
+/// How far a picture has to go to show every solution of a system
+fn reach(r: Option<&Expr>) -> i64 {
+    let mut far = 0.0f64;
+    if let Some(r) = r {
+        r.any(&mut |t| {
+            if let Some(v) = t.args_of("Rule").and_then(|a| quod_engine::numeric::real(&a[1])).filter(|v| v.is_finite()) {
+                far = far.max(v.abs());
+            }
+            false
+        });
+    }
+    (1.4 * far).ceil().clamp(10.0, 1e6) as i64
 }
 /// 9.46*^12 km as 9.46 × 10^12 km
 fn powers(t: &str) -> String {
@@ -195,7 +278,10 @@ pub fn from_engine(a: en::Answer, area: &'static str, text: Option<&str>) -> Fou
         p.value = v;
         p.conditions = conditions;
     }
-    f = f.steps(steps(&a.steps));
+    f = f.steps(match (a.input.as_ref().map(|e| (e.head_name(), e.args())), &a.steps[..]) {
+        (Some((Some("Solve"), [q, x])), [_, ..]) if q.args_of("Equal").is_some_and(|s| s.len() == 2) && x.as_sym().is_some() => equation_steps(q, x, steps(&a.steps)),
+        _ => steps(&a.steps),
+    });
     for n in a.notes {
         // How the text was read goes to the top, the rest below
         if n.contains(" is read as ") || n.starts_with("Angles are in") {
@@ -229,6 +315,8 @@ fn settle(f: &mut Found, brain: &mut dyn Brain) {
     use quod_check as check;
     depth::digits(f);
     let Some(e) = f.reading.math.clone() else { return };
+    shorter(f, &e, brain);
+    long_hand(f, &e);
     let Some(a) = f.answer.as_mut() else { return };
     if a.grade.is_badge() || a.lines.is_empty() {
         return;
@@ -256,6 +344,95 @@ fn settle(f: &mut Found, brain: &mut dyn Brain) {
         }
     }
 }
+/// 17 * 23 as it is done on paper
+fn long_hand(f: &mut Found, e: &Expr) {
+    let (Some([p, q]), Some(v)) = (e.args_of("Times"), f.answer.as_ref().and_then(|a| a.value.clone())) else { return };
+    let (Some(m), Some(n)) = (p.as_i64().filter(|m| (2..10_000).contains(m)), q.as_i64().filter(|n| (11..10_000).contains(n) && n % 10 != 0)) else { return };
+    let d: Vec<i64> = [1000, 100, 10, 1].into_iter().map(|t| n / t % 10 * t).filter(|d| *d > 0).collect();
+    let sum = |v: Vec<Expr>| Expr::call("Plus", v);
+    let (parts, done) = (sum(d.iter().map(|d| Expr::call("Times", vec![p.clone(), (*d).into()])).collect()), sum(d.iter().map(|d| (m * d).into()).collect()));
+    f.cards.push(Card::new("steps", "Working", Body::Steps(vec![Step::new(format!("Split {n} into its digits"), parts), Step::new("Multiply each part", done), Step::new("Add them up", &v)])));
+}
+/// Results that a person would write in another way, exchanged only for a form that the checker accepts as well.
+fn shorter(f: &mut Found, e: &Expr, brain: &mut dyn Brain) {
+    use quod_check as check;
+    let Some(a) = f.answer.as_mut() else { return };
+    let Some(v) = a.value.clone() else { return };
+    let put = |a: &mut Answer, w: &Expr, plus: bool| {
+        a.lines = vec![if plus { Piece { text: format!("{w} + constant"), math: Some(Expr::call("Plus", vec![w.clone(), quod_engine::arith::s("C")])) } } else { Piece::from(w) }];
+        a.value = Some(w.clone());
+    };
+    match (e.head_name(), e.args()) {
+        // 1/(a (1 + x^2/a^2)) is a/(a^2 + x^2)
+        (Some("D"), [g, x]) if x.as_sym().is_some() && v.any(&mut |t| t.args_of("Power").is_some_and(|p| p[1].as_rat().is_some_and(|r| r.is_neg()) && p[0].any(&mut |t| t.args_of("Power").is_some_and(|p| p[1].as_rat().is_some_and(|r| r.is_neg()))))) => {
+            let Ok(w) = brain.run(&Expr::call("Together", vec![v.clone()])) else { return };
+            if w.leaves() < v.leaves() {
+                if let Some(p) = check::derivative(g, x, &w) {
+                    a.grade = Grade::proved(&p);
+                    put(a, &w, false);
+                    if let Some(s) = f.cards.iter_mut().find_map(|c| if let Body::Steps(s) = &mut c.body { Some(s) } else { None }) {
+                        s.push(Step::new("Written as one fraction", &w));
+                    }
+                }
+            }
+        }
+        // sqrt(a^2) is a where a is positive
+        (Some("Integrate"), [g, x]) if x.as_sym().is_some() => {
+            let square = |c: &Expr| Expr::call("Power", vec![c.clone(), Expr::from(2i64)]);
+            let half = |t: &Expr, c: &Expr| t.args_of("Power").filter(|p| p[0] == square(c)).and_then(|p| p[1].as_rat()).filter(|r| !r.is_int()).map(|r| Expr::call("Power", vec![c.clone(), Expr::rat(r * quod_num::Rat::from(2))]));
+            let roots: Vec<Expr> = g.variables().into_iter().filter(|c| c != x && v.any(&mut |t| half(t, c).is_some())).collect();
+            let [c] = &roots[..] else { return };
+            let w = quod_engine::simplify::map(&v, &|t| half(t, c));
+            let w = quod_engine::arith::canon(&w);
+            // With b^2 for a the test points have a positive a
+            let up = |e: &Expr| quod_engine::arith::subst(e, c, &square(c));
+            if w == v || check::derivative(&w, x, g).is_none() && quod_engine::numeric::agree(&up(&quod_engine::diff::d(&w, x)), &up(g)).is_none() {
+                return;
+            }
+            put(a, &w, true);
+            // What is left of the conditions once a is positive
+            a.conditions.retain(|p| !p.text.contains(&format!("Sqrt[{}]", square(c))) && p.text != format!("{c} < 0 or {c} > 0") && p.text != format!("{c} != 0"));
+            a.conditions.push(Piece::from(&Expr::call("Greater", vec![c.clone(), Expr::from(0i64)])));
+        }
+        // The two halves of the integral from 0 to infinity, joined by x -> 1/x, can cancel exactly
+        (Some("Integrate"), [g, r]) if v.as_rat().is_none() && quod_engine::numeric::real(&v).is_some_and(|v| v.abs() < 1e-9) => {
+            let Some([x, lo, hi]) = r.args_of("List") else { return };
+            if !lo.is_int(0) || !quod_engine::arith::is_infinite(hi) {
+                return;
+            }
+            use quod_engine::arith::{add, canon, div, powi, subst};
+            let inverse = quod_engine::simplify::map(&subst(g, x, &powi(x, -1)), &|t| match t.args_of("Log") {
+                Some([u]) if canon(u) == canon(&powi(x, -1)) => Some(quod_engine::arith::neg(&Expr::call("Log", vec![x.clone()]))),
+                _ => None,
+            });
+            if check::prove_zero(&add(g, &div(&inverse, &powi(x, 2)))) {
+                a.lines = vec!["0".into()];
+                a.value = Some(Expr::from(0i64));
+                a.decimal = None;
+                (a.grade, a.reason) = (Grade::EXACT, "The part from 1 to infinity is exactly minus the part from 0 to 1, as x -> 1/x shows".into());
+                f.cards.iter_mut().for_each(|c| if let Body::Notes(n) = &mut c.body { n.retain(|n| !n.starts_with("No closed form")) });
+                f.cards.retain(|c| !matches!(&c.body, Body::Notes(n) if n.is_empty()));
+            }
+        }
+        // ln(cos x) needs a positive cosine
+        (Some("DSolve"), [_, _, x]) => {
+            let mut logs = vec![];
+            v.any(&mut |t| {
+                if let Some([u]) = t.args_of("Log") {
+                    if u.contains(x) && !logs.contains(u) && u.any(&mut |t| matches!(t.head_name(), Some("Sin" | "Cos" | "Tan"))) {
+                        logs.push(u.clone());
+                    }
+                }
+                false
+            });
+            for u in logs {
+                a.conditions.push(Piece::from(&Expr::call("Greater", vec![u.clone(), Expr::from(0i64)])));
+                f.reading.conventions.push(format!("Where {u} is negative, the same holds with the logarithm of -{u}"));
+            }
+        }
+        _ => {}
+    }
+}
 /// A question in school notation or in the language.
 pub fn engine(text: &str, brain: &mut dyn Brain) -> Result<Found, String> {
     let read = natural::interpret(text)?;
@@ -274,6 +451,26 @@ pub fn engine(text: &str, brain: &mut dyn Brain) -> Result<Found, String> {
     }
     let mut f = from_engine(a?, "mathematics", Some(text));
     settle(&mut f, brain);
+    // The pint of the page is the US one; people in Britain mean another
+    if f.answer.as_ref().is_some_and(|a| a.title == "Unit conversion") && !crate::words::has_word(text, &["us", "uk", "imperial", "british", "american", "metric"]) {
+        for (w, many) in [("pint", "pints"), ("gallon", "gallons"), ("quart", "quarts"), ("floz", "floz")] {
+            let Some(k) = text.to_lowercase().split(' ').position(|p| p.trim_end_matches('?') == w || p.trim_end_matches('?') == many) else { continue };
+            let p: Vec<&str> = text.split(' ').collect();
+            let uk = [&p[..k], &["uk"], &p[k..]].concat().join(" ");
+            if let Some(Ok(b)) = Some(brain.answer_text(&uk)) {
+                if let Some(v) = b.words {
+                    f = f.as_usual(format!("A {w} is the US {w}, unless UK or imperial is named")).rows("forms", "Also", vec![Row::new(format!("With the UK {w}"), powers(&v), Grade::EXACT)]);
+                }
+            }
+            break;
+        }
+    }
+    // Asked with powers of ten, answered with one as well
+    if [" x 10^", "x10^", "×10^", "× 10^", "* 10^", "*10^"].iter().any(|p| text.contains(p)) {
+        if let Some(r) = f.answer.as_ref().and_then(|a| a.value.as_ref()?.as_rat()).filter(|r| !r.is_zero() && crate::numbers::finite(r)) {
+            f = f.rows("standard", "Standard form", vec![Row::new("A number from 1 to 10 times a power of ten", crate::numbers::scientific(&r, 12), Grade::EXACT)]);
+        }
+    }
     if f.reading.conventions.iter().any(|c| c.starts_with("log is read as")) {
         if let Some(k) = text.to_lowercase().find("log") {
             f = f.or("logarithm to base 10", format!("{}log10{}", &text[..k], &text[k + 3..]));
@@ -349,6 +546,26 @@ pub fn facts(text: &str) -> Reply {
         let a = f.answer.as_mut()?;
         (a.title, a.lines) = ("Country".into(), vec![land.names[0].into()]);
         return Some(Ok(f));
+    }
+    // Two countries side by side
+    if let Some(c) = crate::words::fits(text, "compare|comparison (of) * and|with|to|versus|vs *").into_iter().chain(crate::words::fits(text, "* versus|vs *")).next() {
+        let one = |t: &str| quod_facts::ask(t.trim_end_matches('?'))?.ok().filter(|a| a.kind == "country" && a.table.is_some());
+        if let (Some(p), Some(q)) = (one(c[0]), one(c[1])) {
+            let (u, v) = (p.table.as_ref()?, q.table.as_ref()?);
+            // What a figure is, and its year where the two differ
+            let with = |r: &[String]| match (r.get(1), r.get(2)) { (Some(v), Some(y)) if y.len() == 4 => format!("{v} ({y})"), (Some(v), _) => v.clone(), _ => String::new() };
+            let rows: Vec<Vec<String>> = u.rows.iter().filter_map(|r| v.rows.iter().find(|s| s[0] == r[0]).map(|s| vec![r[0].clone(), with(r), with(s)])).collect();
+            let (a, b) = (p.reading.clone(), q.reading.clone());
+            let mut f = from_facts(p).answer("Two countries", vec![format!("{a} and {b}").into()], Grade::SOURCED, "Read from the sources named below; Quod can't check them against the world");
+            f.reading.text = format!("{a} and {b} side by side");
+            let mut from = vec![];
+            for c in f.cards.drain(..).chain(from_facts(q).cards) {
+                if let Body::Sources(v) = c.body {
+                    from.extend(v);
+                }
+            }
+            return Some(Ok(f.table("Side by side", &["", &a, &b], rows).card("sources", "Sources", Body::Sources(from)).ask_next([format!("population of {a} and {b}"), format!("area of {a} and {b}")])));
+        }
     }
     let near = |v: &quod_num::Rat| short(&Expr::rat(v.clone()), 6);
     // population of France / population of Germany
@@ -442,7 +659,7 @@ pub fn from_facts(a: quod_facts::FactAnswer) -> Found {
     }
     // "2025" is a year, "2022 adjustment" an edition; "always" and "current" say nothing
     let v = a.valid.trim();
-    if v.chars().any(|c| c.is_ascii_digit()) {
+    if !v.contains("undated") && v.chars().any(|c| c.is_ascii_digit()) {
         f = f.as_usual(if v.chars().any(char::is_alphabetic) { format!("Figures from the {v}") } else { format!("Figures for {v}") });
     }
     if let Some(v) = a.value.as_ref().filter(|v| v.show_range() != "exact" && !a.notes.iter().any(|n| n.starts_with("The sources disagree"))) {

@@ -124,6 +124,39 @@ fn determinant_steps(m: &Mat, d: &Expr) -> Vec<Step> {
     }
 }
 fn matrices(t: &str, brain: &mut dyn Brain) -> Option<Result<Found, String>> {
+    if let Some(r) = try_fit(t, &["for (which|what) (which|what) (value|values) (of) * (does|do|is|has) (the) (matrix) * (is|be|has|have) (not|no|an) singular|invertible|inverse", "(find) (the) (value|values) (of) * for which (the) (matrix) * is|has (not|no|an) singular|invertible|inverse"], |c| {
+        let k = math(c[0]).filter(|k| k.as_sym().is_some())?;
+        let m = matrix(c[1])?;
+        if m.len() != m[0].len() || Expr::list(m.iter().flatten().cloned().collect()).variables() != [k.clone()] {
+            return None;
+        }
+        let d = neat(&quod_engine::simplify::expand(&discrete::det(&m)?));
+        let singular = has_word(t, &["singular", "not", "no"]);
+        if d.is_int(0) {
+            let f = Found::new(AREA, format!("the {k} for which {} has {} inverse", show(&m), if singular { "no" } else { "an" })).answer("Values", vec![format!("{} {k}", if singular { "every" } else { "no" }).into()], Grade::EXACT, "The determinant is zero whatever the letter is");
+            return Some(Ok(f.steps(vec![Step::new("A matrix has no inverse when its determinant is zero", format!("det = {d}"))])));
+        }
+        let f = brain.answer(&Expr::call("Solve", vec![equals(&d, &i(0)), k.clone()])).ok()?;
+        let mut f = crate::adapt::from_engine(f, AREA, None);
+        f.answer.as_ref()?;
+        f.reading.text = format!("the {k} for which {} has no inverse", show(&m));
+        f.reading.math = None;
+        f.subjects.clear();
+        f.cards.clear();
+        f.code = None;
+        if !singular {
+            // The question is about all the others
+            let a = f.answer.as_mut()?;
+            let v = a.lines.iter().map(|l| l.math.as_ref().and_then(|m| m.args_of("Equal")).map(|x| Piece::from(&Expr::call("Unequal", x.to_vec())))).collect::<Option<Vec<_>>>()?;
+            (a.value, a.decimal) = (None, None);
+            a.lines = if let [_] = v[..] { v } else { vec![v.iter().map(|p| p.text.as_str()).collect::<Vec<_>>().join(" and ").into()] };
+            f.reading.text = format!("the {k} for which {} has an inverse", show(&m));
+        }
+        let f = f.steps(vec![Step::new("A matrix has no inverse when its determinant is zero", equals(&d, &i(0))), Step::words(format!("Solve that for {k}"))]);
+        Some(Ok(f))
+    }) {
+        return Some(r);
+    }
     let square = |m: &Mat| m.len() == m[0].len();
     let sq = |m: Mat, what: &str| -> Result<Mat, String> { if square(&m) { Ok(m) } else { Err(format!("Only square matrices have {what}; this one has {} rows and {} columns", m.len(), m[0].len())) } };
     if let Some(r) = try_fit(t, &["(what|find|calculate|compute) (is) (the) determinant|det of|for (the) (matrix) *", "(what|find|calculate|compute) (is) (the) determinant|det *"], |c| {
@@ -167,6 +200,19 @@ fn matrices(t: &str, brain: &mut dyn Brain) -> Option<Result<Found, String>> {
     }) {
         return Some(r);
     }
+    if let Some(r) = try_fit(t, &["(what|find) (is|are) (the) (rank) (and) nullity of|for (the) (matrix) *", "(what|find) (is|are) (the) nullity and rank of|for (the) (matrix) *"], |c| {
+        let m = matrix(c[0])?;
+        let (_, at, steps) = eliminate(&m, m[0].len());
+        let (r, n) = (at.len(), m[0].len() - at.len());
+        let mut f = result(format!("rank and nullity of {}", show(&m)), "Rank and nullity", &i(n as i64), Grade::EXACT, "The number of leading ones after elimination in exact arithmetic, and the number of columns without one").steps(steps);
+        f.answer.as_mut()?.lines = vec![format!("rank = {r}").into(), format!("nullity = {n}").into()];
+        if !has_word(t, &["rank"]) {
+            f.answer.as_mut()?.lines.reverse();
+        }
+        Some(Ok(f))
+    }) {
+        return Some(r);
+    }
     if let Some(r) = try_fit(t, &["(what|find) (is) (the) rank of|for (the) (matrix) *", "(what|find) (is) (the) rank|trace|transpose *", "(what|find) (is) (the) trace of (the) (matrix) *", "(what|find) (is) (the) transpose of (the) (matrix) *", "(what|find) (is) (the) null space|nullspace|kernel of (the) (matrix) *", "transpose (the) (matrix) *"], |c| {
         let m = matrix(c[0])?;
         let name = show(&m);
@@ -198,7 +244,27 @@ fn matrices(t: &str, brain: &mut dyn Brain) -> Option<Result<Found, String>> {
         let p = discrete::char_poly(&m, &l);
         let name = show(&m);
         if has_word(t, &["characteristic"]) {
-            return Some(Ok(result(format!("characteristic polynomial of {name}"), "Characteristic polynomial", &quod_engine::simplify::expand(&p), Grade::EXACT, "The determinant of the matrix minus lambda times the identity")));
+            // The form that starts with a plain power, as most books write it
+            let e = quod_engine::simplify::expand(&p);
+            let e = if m.len() % 2 == 1 { quod_engine::simplify::expand(&neg(&e)) } else { e };
+            let mut terms: Vec<(i64, Expr)> = vec![];
+            let mut rest = e.clone();
+            for k in 0..=m.len() as i64 {
+                let c = neat(&quod_engine::arith::subst(&rest, &l, &i(0)));
+                rest = neat(&quod_engine::simplify::expand(&div(&sub(&rest, &c), &l)));
+                terms.push((k, c));
+            }
+            let line = terms.iter().rev().filter(|t| !t.1.is_int(0)).enumerate().map(|(j, (k, c))| {
+                let below = c.to_string().starts_with('-') && c.args_of("Plus").is_none();
+                let size = if below { neat(&neg(c)) } else { c.clone() };
+                let size = if size.args_of("Plus").is_some() { format!("({size})") } else { size.to_string() };
+                let p = match k { 0 => String::new(), 1 => "lambda".into(), k => format!("lambda^{k}") };
+                let body = if p.is_empty() { size } else if size == "1" { p } else { format!("{size} {p}") };
+                match (j, below) { (0, false) => body, (0, true) => format!("-{body}"), (_, true) => format!(" - {body}"), _ => format!(" + {body}") }
+            }).collect::<String>();
+            let mut f = result(format!("characteristic polynomial of {name}"), "Characteristic polynomial", &e, Grade::EXACT, "The determinant of lambda times the identity minus the matrix");
+            f.answer.as_mut()?.lines = vec![line.into()];
+            return Some(Ok(f.note("Some books take the matrix minus lambda times the identity instead, which changes all signs for a matrix with an odd number of rows.")));
         }
         let a = match brain.answer(&call("Eigenvalues", &[&show(&m)])) {
             Ok(a) => a,
@@ -245,6 +311,299 @@ fn matrices(t: &str, brain: &mut dyn Brain) -> Option<Result<Found, String>> {
         let k = t.char_indices().find(|(k, c)| matches!(c, '*' | '+' | '-' | '.' | '×' | '·') && t[..*k].trim_end().ends_with(['}', ']', ')']) && t[k + c.len_utf8()..].trim_start().starts_with(['{', '[', '(']) && matrix(&t[..*k]).is_some())?;
         let (m, n) = (matrix(&t[..k.0])?, matrix(&t[k.0 + k.1.len_utf8()..])?);
         operate(match k.1 { '+' => "plus", '-' => "minus", _ => "times" }, &m, &n)
+    })
+}
+// ---------- powers and decompositions ----------
+fn by(a: &Mat, b: &Mat) -> Option<Mat> {
+    Some(discrete::dot(a, b)?.iter().map(|r| r.iter().map(neat).collect()).collect())
+}
+fn same(a: &Mat, b: &Mat) -> bool {
+    a.len() == b.len() && a.iter().flatten().zip(b.iter().flatten()).all(|(x, y)| neat(&quod_engine::simplify::expand(&sub(x, y))).is_int(0) || check::prove_equal(x, y))
+}
+fn numbers(m: &Mat) -> bool {
+    m.iter().flatten().all(|e| e.variables().is_empty())
+}
+/// Eigenvalues with as many independent vectors as there are: the columns of P, and the diagonal
+fn eigen(m: &Mat, brain: &mut dyn Brain) -> Option<(Mat, Vec<Expr>)> {
+    let v = brain.answer(&call("Eigenvalues", &[&show(m)])).ok()?.result?;
+    let mut seen: Vec<Expr> = vec![];
+    let (mut cols, mut d) = (vec![], vec![]);
+    for e in v.args_of("List")? {
+        if seen.contains(e) || !e.variables().iter().all(|v| v.is_sym("I")) {
+            continue;
+        }
+        seen.push(e.clone());
+        let shift: Mat = m.iter().enumerate().map(|(r, row)| row.iter().enumerate().map(|(c, x)| if r == c { neat(&sub(x, e)) } else { x.clone() }).collect()).collect();
+        for w in discrete::null_space(&shift) {
+            cols.push(w.iter().map(neat).collect::<Vec<_>>());
+            d.push(e.clone());
+        }
+    }
+    Some((discrete::transpose(&cols), d)).filter(|_| cols.len() <= m.len() && !cols.is_empty())
+}
+fn diagonal(d: &[Expr]) -> Mat {
+    (0..d.len()).map(|r| (0..d.len()).map(|c| if r == c { d[r].clone() } else { i(0) }).collect()).collect()
+}
+/// e^(t A), in the simplest form that exact arithmetic finds
+pub fn exponential(m: &Mat, t: &Expr, brain: &mut dyn Brain) -> Option<Mat> {
+    let n = m.len();
+    let exp = |e: &Expr| Expr::call("Power", vec![s("E"), e.clone()]);
+    let clean = |m: Mat| -> Mat { m.iter().map(|r| r.iter().map(neat).collect()).collect() };
+    if (0..n).all(|r| (0..n).all(|c| r == c || m[r][c].is_int(0))) {
+        return Some(clean(diagonal(&(0..n).map(|k| exp(&mul(&m[k][k], t))).collect::<Vec<_>>())));
+    }
+    if n == 2 {
+        // A - h has the square q, with h half the trace
+        let h = neat(&div(&add(&m[0][0], &m[1][1]), &i(2)));
+        let q = neat(&sub(&mul(&h, &h), &discrete::det(m)?));
+        let sign = numeric::sign_real(&q)?;
+        let w = neat(&sqrt(&if sign < 0 { neg(&q) } else { q.clone() }));
+        let wt = mul(&w, t);
+        let (c, k) = match sign {
+            0 => (i(1), t.clone()),
+            -1 => (call("Cos", &[&wt]), div(&call("Sin", &[&wt]), &w)),
+            _ => (div(&add(&exp(&wt), &exp(&neg(&wt))), &i(2)), div(&sub(&exp(&wt), &exp(&neg(&wt))), &mul(&i(2), &w))),
+        };
+        let g = exp(&mul(&h, t));
+        let cell = |r: usize, j: usize| {
+            let x = add(&if r == j { c.clone() } else { i(0) }, &mul(&k, &if r == j { sub(&m[r][j], &h) } else { m[r][j].clone() }));
+            if sign > 0 { quod_engine::simplify::expand(&mul(&g, &x)) } else { mul(&g, &x) }
+        };
+        return Some(clean((0..2).map(|r| (0..2).map(|j| cell(r, j)).collect()).collect()));
+    }
+    let (p, d) = eigen(m, brain).filter(|e| e.1.len() == n && e.1.iter().all(|v| numeric::real(v).is_some()))?;
+    let v = discrete::inverse(&p)?;
+    Some(clean(by(&by(&p, &diagonal(&d.iter().map(|l| exp(&mul(l, t))).collect::<Vec<_>>()))?, &v)?.iter().map(|r| r.iter().map(quod_engine::simplify::expand).collect()).collect()))
+}
+fn decompose(t: &str, brain: &mut dyn Brain) -> Reply {
+    let square = |m: &Mat| m.len() == m[0].len();
+    if let Some((m, n)) = t.rsplit_once('^').and_then(|(m, n)| Some((m.trim().trim_start_matches("the matrix ").trim_start_matches("what is "), n.trim().trim_matches(['(', ')', '?']).parse::<i64>().ok()?))) {
+        if m.ends_with([']', '}', ')']) && m.starts_with(['[', '{', '(']) {
+            // (2/3)^2 out of TeX has braces as well, but it is one number
+            let m = matrix(m).filter(|m| m.len() > 1)?;
+            if !square(&m) {
+                return Some(Err("Only square matrices have powers".into()));
+            }
+            if n.abs() > 200 {
+                return Some(Err("The power is too high to write the result out".into()));
+            }
+            if n == -1 {
+                return matrices(&format!("inverse of {}", show(&m)), brain).map(|r| r.map(|f| f.as_usual("The power -1 of a matrix is its inverse")));
+            }
+            let base = if n < 0 { match discrete::inverse(&m) { Some(v) => v.iter().map(|r| r.iter().map(neat).collect()).collect(), None => return Some(Err("This matrix has no inverse, because its determinant is zero, so it has no negative powers".into())) } } else { m.clone() };
+            let mut r = diagonal(&vec![i(1); m.len()]);
+            let mut last = r.clone();
+            for _ in 0..n.unsigned_abs() {
+                last = r;
+                r = by(&last, &base)?;
+            }
+            let (g, why) = graded(if n == 0 || !numbers(&m) { None } else { check::product(&last, &base, &r) }, "The checker repeated the last multiplication and got the same");
+            let g = if n.abs() == 2 { g } else { Grade::EXACT };
+            let why = if n.abs() == 2 { why } else { "Rows times columns, again and again, in exact arithmetic" };
+            return Some(Ok(result(format!("{}^{n}", show(&m)), "Matrix power", &show(&r), g, why).as_usual("The power means repeated matrix products, not powers of the entries").code(format!("MatrixPower[{}, {n}]", show(&m)))));
+        }
+    }
+    if let Some(r) = try_fit(t, &["diagonalise|diagonalize (the) (matrix) *", "(find) (the) diagonalisation|diagonalization of (the) (matrix) *", "(is) (the) (matrix) * diagonalisable|diagonalizable", "(find) (the) eigendecomposition|eigenvalue-decomposition of (the) (matrix) *"], |c| {
+        let m = matrix(c[0])?;
+        if !square(&m) {
+            return Some(Err("Only square matrices can be diagonalized".into()));
+        }
+        if !numbers(&m) {
+            return None;
+        }
+        let (p, d) = eigen(&m, brain)?;
+        let read = format!("diagonalization of {}", show(&m));
+        if d.len() < m.len() {
+            // Fewer vectors than needed is a proof only when every eigenvalue is known
+            let list = brain.answer(&call("Eigenvalues", &[&show(&m)])).ok()?.result?.args_of("List")?.len();
+            return (list == m.len()).then(|| Ok(Found::new(AREA, read).answer("Diagonalization", vec!["not possible".into()], Grade::EXACT, format!("There are only {} independent eigenvectors, and {} are needed", d.len(), m.len()))));
+        }
+        let v: Mat = discrete::inverse(&p)?.iter().map(|r| r.iter().map(neat).collect()).collect();
+        if !same(&by(&m, &p)?, &by(&p, &diagonal(&d))?) {
+            return None;
+        }
+        let mut f = Found::new(AREA, read).answer("Diagonalization", vec![format!("P = {}", show(&p)).into(), format!("D = {}", show(&diagonal(&d))).into()], Grade::EXACT, "A P and P D were worked out exactly and are the same");
+        f = f.steps(vec![Step::new("The eigenvalues go on the diagonal of D", d.iter().map(|e| e.to_string()).collect::<Vec<_>>().join(", ")), Step::new("Their eigenvectors are the columns of P", &show(&p)), Step::new("Then A = P D P^(-1), with", format!("P^(-1) = {}", show(&v)))]);
+        Some(Ok(f.note("The order of the eigenvalues and the length of each vector can be chosen, so other books may show other matrices P.").ask_next([format!("eigenvectors of {}", show(&m))])))
+    }) {
+        return Some(r);
+    }
+    // exp([[0,1],[0,0]]) and e^(t [[0,1],[0,0]]) mean the same as the words
+    let bare = t.strip_prefix("exp(").or(t.strip_prefix("e^(")).and_then(|r| r.strip_suffix(')')).or(t.strip_prefix("e^")).filter(|r| r.contains("[["));
+    let words = bare.map(|r| match r.trim().strip_prefix('t').or(r.trim().strip_suffix('t')) {
+        Some(m) => format!("matrix exponential of t times {}", m.trim().trim_matches('*').trim()),
+        None => format!("matrix exponential of {r}"),
+    });
+    let t = words.as_deref().unwrap_or(t);
+    if let Some(r) = try_fit(t, &["(what|find) (is) (the) matrix exponential of (the) (matrix) * times t", "(what|find) (is) (the) matrix exponential of (t) (times) (the) (matrix) *", "(what) (is) exp|e^(t (of) *", "(what) (is) exponential of (the) matrix *"], |c| {
+        let with_t = has_word(t, &["t", "times t"]);
+        let m = matrix(c[0].trim_end_matches(" times t").trim_end_matches(" t"))?;
+        if !square(&m) {
+            return Some(Err("Only square matrices have an exponential".into()));
+        }
+        let x = if with_t { s("t") } else { i(1) };
+        let r = exponential(&m, &x, brain)?;
+        // The derivative of e^(tA) is A e^(tA), and at t = 0 it is the identity
+        let v = s("t");
+        let general = if with_t { r.clone() } else { exponential(&m, &v, brain)? };
+        let d: Mat = general.iter().map(|r| r.iter().map(|e| quod_engine::diff::d(e, &v)).collect()).collect();
+        let fine = same(&d, &by(&m, &general)?) && same(&general.iter().map(|r| r.iter().map(|e| neat(&quod_engine::arith::subst(e, &v, &i(0)))).collect()).collect(), &diagonal(&vec![i(1); m.len()]));
+        fine.then_some(())?;
+        Some(Ok(result(format!("the exponential of {}{}", show(&m), if with_t { " times t" } else { "" }), "Matrix exponential", &show(&r), Grade::EXACT, "Its derivative is A times itself and it starts at the identity matrix, both checked exactly").as_usual("The exponential of the matrix as a whole, not of its entries")))
+    }) {
+        return Some(r);
+    }
+    if let Some(r) = try_fit(t, &["(what|find|calculate|compute) (is) (the) lu (decomposition|factorization|factorisation) of (the) (matrix) *"], |c| {
+        let m = matrix(c[0])?;
+        if !numbers(&m) || !square(&m) || m.len() > 6 {
+            return None;
+        }
+        // Rows change places only where a zero is in the way
+        let n = m.len();
+        let (mut u, mut l, mut order) = (m.clone(), diagonal(&vec![i(1); n]), (0..n).collect::<Vec<_>>());
+        for k in 0..n {
+            let Some(p) = (k..n).find(|r| !u[*r][k].is_int(0)) else { continue };
+            if p != k {
+                u.swap(p, k);
+                order.swap(p, k);
+                for j in 0..k {
+                    let x = l[p][j].clone();
+                    l[p][j] = std::mem::replace(&mut l[k][j], x);
+                }
+            }
+            for r in k + 1..n {
+                l[r][k] = neat(&div(&u[r][k], &u[k][k]));
+                u[r] = (0..n).map(|j| neat(&sub(&u[r][j], &mul(&l[r][k], &u[k][j])))).collect();
+            }
+        }
+        let moved: Mat = order.iter().map(|r| m[*r].clone()).collect();
+        same(&by(&l, &u)?, &moved).then_some(())?;
+        let swaps = order.iter().enumerate().any(|(a, b)| a != *b);
+        let mut lines = vec![format!("L = {}", show(&l)).into(), format!("U = {}", show(&u)).into()];
+        if swaps {
+            lines.push(format!("P = {}", show(&order.iter().map(|r| (0..n).map(|j| i((j == *r) as i64)).collect()).collect())).into());
+        }
+        let f = Found::new(AREA, format!("LU decomposition of {}", show(&m))).answer("LU decomposition", lines, Grade::EXACT, if swaps { "L times U was multiplied out exactly and gives the matrix with its rows in the order of P" } else { "L times U was multiplied out exactly and gives the matrix" });
+        let f = f.steps(vec![Step::words("Subtract multiples of each row from the rows below until only zeros are left under the diagonal: that is U"), Step::words("The multiples, with ones on the diagonal, make up L")]);
+        Some(Ok(if swaps { f.note("A zero was in the way, so rows had to change places: P A = L U.") } else { f }.as_usual("L has ones on its diagonal")))
+    }) {
+        return Some(r);
+    }
+    if let Some(r) = try_fit(t, &["is (the) (matrix) * (a) positive|negative (semi) definite|semidefinite|semi-definite|positive-definite (matrix)", "is (the) (matrix) * indefinite", "definiteness of (the) (matrix) *"], |c| {
+        let m = matrix(c[0])?;
+        if m.len() > 6 || !square(&m) || m.iter().flatten().any(|e| e.as_rat().is_none()) {
+            return None;
+        }
+        if !same(&m, &discrete::transpose(&m)) {
+            return Some(Err("Definite is said of symmetric matrices, and this one is not symmetric".into()));
+        }
+        let n = m.len();
+        // The determinants of every choice of rows with the same columns decide it, zeros included
+        let minor = |set: usize| {
+            let k: Vec<usize> = (0..n).filter(|j| set >> j & 1 == 1).collect();
+            discrete::det(&k.iter().map(|r| k.iter().map(|c| m[*r][*c].clone()).collect()).collect()).map(|d| neat(&d))
+        };
+        let all: Vec<(u32, Expr)> = (1..1usize << n).map(|s| Some((s.count_ones(), minor(s)?))).collect::<Option<_>>()?;
+        let leading: Vec<Expr> = (1..=n).map(|k| minor((1 << k) - 1)).collect::<Option<_>>()?;
+        let odd = |k: u32| k % 2 == 1;
+        let kind = if leading.iter().all(is_positive) {
+            "positive definite"
+        } else if leading.iter().enumerate().all(|(k, d)| if k % 2 == 0 { is_negative(d) } else { is_positive(d) }) {
+            "negative definite"
+        } else if all.iter().all(|(_, d)| !is_negative(d)) {
+            if all.iter().all(|(_, d)| d.is_int(0)) { "zero" } else { "positive semidefinite" }
+        } else if all.iter().all(|(k, d)| if odd(*k) { !is_positive(d) } else { !is_negative(d) }) {
+            "negative semidefinite"
+        } else {
+            "indefinite"
+        };
+        let lo = t.to_lowercase();
+        let asked = if has_word(&lo, &["indefinite"]) { "indefinite".to_string() } else { format!("{} {}", if has_word(&lo, &["negative"]) { "negative" } else { "positive" }, if lo.contains("semi") { "semidefinite" } else { "definite" }) };
+        // The zero matrix is semidefinite both ways, and a definite one is semidefinite too
+        let yes = kind == asked || asked.ends_with("semidefinite") && (kind == "zero" || kind == asked.replace("semi", ""));
+        let line = if lo.starts_with("definiteness") { kind.to_string() } else if yes { format!("Yes, it is {asked}") } else { format!("No, it is {}", if kind == "zero" { "the zero matrix" } else { kind }) };
+        Some(Ok(Found::new(AREA, format!("definiteness of {}", show(&m))).answer("Definiteness", vec![line.into()], Grade::EXACT, "The signs of the determinants inside the matrix decide it, and all were calculated exactly").steps(vec![Step::new("Determinants from the upper left corner, growing by one row and column", leading.iter().map(|d| d.to_string()).collect::<Vec<_>>().join(", ")), Step::words("All positive: positive definite. Signs -, +, -, ...: negative definite. Otherwise the other determinants on the diagonal decide")])))
+    }) {
+        return Some(r);
+    }
+    if let Some(r) = try_fit(t, &["(what|find|calculate|compute) (is) (the) cholesky (decomposition|factorization|factorisation) of (the) (matrix) *"], |c| {
+        let m = matrix(c[0])?;
+        if !numbers(&m) || m.len() > 6 {
+            return None;
+        }
+        if !square(&m) || !same(&m, &discrete::transpose(&m)) {
+            return Some(Err("Only a symmetric matrix has this decomposition".into()));
+        }
+        let n = m.len();
+        let mut l: Mat = vec![vec![i(0); n]; n];
+        for r in 0..n {
+            for k in 0..=r {
+                let rest = neat(&sub(&m[r][k], &Expr::call("Plus", (0..k).map(|j| mul(&l[r][j], &l[k][j])).collect())));
+                if r == k {
+                    if !is_positive(&rest) {
+                        return Some(Err("This matrix is not positive definite, so it has no Cholesky decomposition".into()));
+                    }
+                    l[r][r] = neat(&sqrt(&rest));
+                } else {
+                    l[r][k] = neat(&div(&rest, &l[k][k]));
+                }
+            }
+        }
+        same(&by(&l, &discrete::transpose(&l))?, &m).then_some(())?;
+        Some(Ok(Found::new(AREA, format!("Cholesky decomposition of {}", show(&m))).answer("Cholesky decomposition", vec![format!("L = {}", show(&l)).into()], Grade::EXACT, "L times its transpose was multiplied out exactly and gives the matrix").value(&show(&l)).steps(vec![Step::new("Find L row by row from", "A = L L^T"), Step::words("Every number on the diagonal is the root of what is left there; every other is what is left, divided by the diagonal above it")])))
+    }) {
+        return Some(r);
+    }
+    if let Some(r) = try_fit(t, &["(what|find) (is) (the) qr (decomposition|factorization|factorisation) of (the) (matrix) *"], |c| {
+        let m = matrix(c[0])?;
+        if !numbers(&m) || m[0].len() > m.len() || m.len() > 5 {
+            return None;
+        }
+        let a = discrete::transpose(&m);
+        let dot = |a: &[Expr], b: &[Expr]| neat(&Expr::call("Plus", a.iter().zip(b).map(|(x, y)| mul(x, y)).collect()));
+        let mut qs: Vec<Vec<Expr>> = vec![];
+        let mut r: Mat = vec![vec![i(0); a.len()]; a.len()];
+        for (j, col) in a.iter().enumerate() {
+            let mut v = col.clone();
+            for (k, q) in qs.iter().enumerate() {
+                r[k][j] = dot(q, col);
+                v = v.iter().zip(q).map(|(x, y)| neat(&sub(x, &mul(&r[k][j], y)))).collect();
+            }
+            r[j][j] = neat(&sqrt(&dot(&v, &v)));
+            if r[j][j].is_int(0) {
+                return Some(Err("The columns depend on each other, so this decomposition is not unique. Quod only gives it for independent columns".into()));
+            }
+            qs.push(v.iter().map(|x| neat(&div(x, &r[j][j]))).collect());
+        }
+        let q = discrete::transpose(&qs);
+        same(&by(&q, &r)?, &m).then_some(())?;
+        Some(Ok(Found::new(AREA, format!("QR decomposition of {}", show(&m))).answer("QR decomposition", vec![format!("Q = {}", show(&q)).into(), format!("R = {}", show(&r)).into()], Grade::EXACT, "Q times R was multiplied out exactly and gives the matrix").steps(vec![Step::words("Take the columns one after the other, remove the parts along the columns before (the method of Gram and Schmidt), and divide by the length"), Step::words("The lengths and the removed parts make up R")]).note("Software often chooses other signs: a column of Q and the row of R that belongs to it can both change their sign.")))
+    }) {
+        return Some(r);
+    }
+    try_fit(t, &["(what|find) (are|is) (the) singular values of (the) (matrix) *", "(what|find) (is) (the) condition number of (the) (matrix) *"], |c| {
+        let m = matrix(c[0])?;
+        if !numbers(&m) {
+            return None;
+        }
+        let tall = m.len() >= m[0].len();
+        let g = if tall { by(&discrete::transpose(&m), &m)? } else { by(&m, &discrete::transpose(&m))? };
+        let v = brain.answer(&call("Eigenvalues", &[&show(&g)])).ok()?.result?;
+        let mut l: Vec<Expr> = v.args_of("List").filter(|l| l.len() == g.len())?.iter().map(|e| quod_engine::simplify::radsimp(&neat(&sqrt(e)))).map(|e| neat(&e)).collect();
+        l.iter().all(|e| numeric::real(e).is_some()).then_some(())?;
+        l.sort_by(|a, b| numeric::real(b).unwrap().total_cmp(&numeric::real(a).unwrap()));
+        let given = Step::new("The matrix times its transpose", &show(&g));
+        let list = l.iter().map(|e| if e.args().is_empty() { e.to_string() } else { format!("{e} ≈ {}", short(e, 8)) });
+        if has_word(t, &["singular"]) {
+            return Some(Ok(Found::new(AREA, format!("singular values of {}", show(&m))).answer("Singular values", list.map(Piece::from).collect(), Grade::EXACT, "The square roots of the eigenvalues of the matrix times its transpose, exactly").steps(vec![given, Step::new("Its eigenvalues", &v)])));
+        }
+        if !square(&m) || l.last()?.is_int(0) {
+            return Some(Err("This matrix has no inverse, so its condition number is infinite".into()));
+        }
+        let k = div(&l[0], l.last()?);
+        let mut f = Found::new(AREA, format!("condition number of {}", show(&m))).answer("Condition number", vec![format!("≈ {}", short(&k, 8)).into()], Grade::ENCLOSED, "The largest singular value divided by the smallest; the digits are guaranteed");
+        f.answer.as_mut()?.value = Some(k);
+        Some(Ok(f.as_usual("For the usual length of vectors (the 2-norm)").steps(vec![given, Step::new("Singular values", list.collect::<Vec<_>>().join(", "))])))
     })
 }
 fn operate(how: &str, m: &Mat, n: &Mat) -> Option<Result<Found, String>> {
@@ -454,7 +813,7 @@ pub fn read(t: &str, brain: &mut dyn Brain) -> Reply {
     if !t.contains(['(', '[', '{', '<', '⟨']) && !t.contains(" i") && !t.contains('j') {
         return None;
     }
-    vectors(t).or_else(|| matrices(t, brain))
+    decompose(t, brain).or_else(|| vectors(t)).or_else(|| matrices(t, brain))
 }
 
 #[cfg(test)]
@@ -465,6 +824,26 @@ mod tests {
             Some(Ok(f)) => f.answer.unwrap().lines.iter().map(|l| l.text.clone()).collect::<Vec<_>>().join(" | "),
             Some(Err(m)) => format!("! {m}"),
             None => "-".into(),
+        }
+    }
+    #[test]
+    fn taken_apart() {
+        for (q, a) in [
+            ("lu decomposition of [[2,1],[4,5]]", "L = {{1, 0}, {2, 1}} | U = {{2, 1}, {0, 3}}"),
+            ("lu decomposition of [[0,1],[1,0]]", "L = {{1, 0}, {0, 1}} | U = {{1, 0}, {0, 1}} | P = {{0, 1}, {1, 0}}"),
+            ("cholesky decomposition of [[4,2],[2,2]]", "L = {{2, 0}, {1, 1}}"),
+            ("cholesky decomposition of [[1,2],[2,1]]", "! This matrix is not positive definite, so it has no Cholesky decomposition"),
+            ("qr decomposition of [[3,0],[4,5]]", "Q = {{3/5, -4/5}, {4/5, 3/5}} | R = {{5, 4}, {0, 3}}"),
+            ("diagonalize [[1,1],[0,1]]", "not possible"),
+            ("exp([[0,1],[0,0]])", "{{1, 1}, {0, 1}}"),
+            ("e^(t [[1,0],[0,2]])", "{{E^t, 0}, {0, E^(2*t)}}"),
+            ("[[0,1],[0,0]]^2", "{{0, 0}, {0, 0}}"),
+            ("[[1,2,3],[4,5,6]]^2", "! Only square matrices have powers"),
+            ("for which k is the matrix [[1,k],[k,4]] singular", "k = -2 | k = 2"),
+            ("for which k is the matrix [[1,k],[k,4]] invertible", "k != -2 and k != 2"),
+            ("for which k is the matrix [[1,k],[2,2k]] invertible", "no k"),
+        ] {
+            assert_eq!(say(q), a, "{q}");
         }
     }
     #[test]

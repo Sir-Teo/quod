@@ -1,0 +1,30 @@
+# Questions of our own set of a hundred that were refused or read wrongly when they were first asked.
+# Written by scripts/ask/corpus.py. Change it there.
+# --- school
+2/3 of 5/8 as a fraction	value	5/12
+simplify 12a^3b / 4ab	value	3*a^2
+6x^2/2x	value	3*x
+(6x^2+4x)/2x	value	3*x + 2
+5x + 1/2x	value	(11/2)*x
+rearrange E = 1/2 m v^2 for v	has	v = Sqrt[2]*Sqrt[m*W]/m
+solve V = IR for R	text	R = V/W
+a triangle has angles 50 and 60 what is the third angle	text	70°
+ladder 5m long is 3m from the wall how high does it reach	has	4 m
+how many 3 letter words can i make from 26 letters	has	17576
+6 letter words from 4 letters	has	4096
+350 f in celsius	near	176.66666666666666667 celsius
+i get paid £11.44 an hour how much for 35 hours	text	£400.40
+saving £20 a week how long until i have £500	text	25 weeks
+i cycled 36 km in 1 hour 30 minutes what was my average speed	text	24 km/h
+what is the biggest prime	declines	
+# --- expert
+taylor polynomial of cos x of degree 6	has	1 - x^2/2 + x^4/24 - x^6/720
+x^2 y'' + x y' - y = 0	text	y(x) = C1 x + C2/x
+x^2 y'' - 2y = 0	text	y(x) = C1 x^2 + C2/x
+rank and nullity of [[1,2,3],[2,4,6],[1,0,1]]	has	rank = 2; nullity = 1
+complex roots of z^4 + 4 = 0	roots	{1 + I, 1 - I, -1 + I, -1 - I}
+beta(2, 3)	value	1/12
+erfc(0.5)	near	0.47950012218695346232
+erf(1)	near	0.84270079294971486934
+legendre P_3(x)	value	(5/2)*x^3 - 3/2*x
+find a root of x^3 + x - 1 near 0.7	has	0.6823278

@@ -22,8 +22,10 @@ pub fn scene(e: &Expr) -> Result<Scene, String> {
             let View::Flat(v) = &w.view else { return Err("There is nothing to draw".into()) };
             draw(&Expr::call("Plot", vec![both, Expr::list(vec![x.clone(), Expr::real(v.x.lo), Expr::real(v.x.hi)])]), &Request::default())
         }
-        (Some("Curves"), [eqs, x, y]) => {
-            let r = |v: &Expr| Expr::list(vec![v.clone(), i(-10), i(10)]);
+        (Some("Curves"), [eqs, x, y, w @ ..]) => {
+            // As far as the solutions are from the middle, and a little more
+            let far = w.first().and_then(Expr::as_i64).unwrap_or(10);
+            let r = |v: &Expr| Expr::list(vec![v.clone(), i(-far), i(far)]);
             draw(&Expr::call("ContourPlot", vec![eqs.clone(), r(x), r(y)]), &Request::default())
         }
         _ => draw(e, &Request::default()),

@@ -19,6 +19,11 @@ pub fn reals<T>(e: &Expr, f: impl FnOnce() -> T) -> T {
 pub fn first(e: &Expr) -> Option<Result<Found, String>> {
     let (h, a) = (e.head_name()?, e.args());
     match h {
+        // 17^-1 mod 3120
+        "PowerMod" => match a {
+            [b, k, m] if k.is_int(-1) && b.as_int().is_some() && m.as_int().is_some_and(|m| m > &quod_num::Int::from(1)) => crate::numbers::inverse(b.as_int()?, m.as_int()?).map(|f| Ok(f.code(e.to_string()))),
+            _ => None,
+        },
         "NIntegrate" if a.len() == 2 => Some(numeric_integral(e, &a[0], &a[1]).unwrap_or_else(|| Err("Write it as NIntegrate[f, {x, a, b}]".into()))),
         "Sum" => None,
         "Minimize" | "Maximize" | "MinValue" | "MaxValue" | "NMinimize" | "NMaximize" if a.len() == 2 => Some(optimum(e, h.contains("Max"), &a[0], &a[1])),

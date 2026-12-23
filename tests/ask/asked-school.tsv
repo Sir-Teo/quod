@@ -1,0 +1,85 @@
+# Everyday and school questions that two people tried and that were wrong, refused or poorly shown at first.
+# Written by scripts/ask/corpus.py. Change it there.
+# --- arithmetic
+17 x 23 show working	value	391
+845 ÷ 7 with remainder	text	120 remainder 5
+is 91 a prime number	has	No, 91 = 7 * 13
+3.2 x 10^5 x 4 x 10^-2	value	12800
+(-3)^2 and -3^2	has	(-3)^2 = 9; -3^2 = -9
+split 45 sweets in the ratio 2:3:4	text	10, 15, 20
+what fraction of 60 is 45	value	3/4
+what is 3/5 of 2/3 of 90	value	36
+4(3+2	value	20
+rationalize 1/(sqrt(5) - sqrt(2))	value	((1/3)*2^(1/2) + (1/3)*5^(1/2))
+# --- equations
+solve 3x+5=20	roots	{5}
+x²+4x-7=0 leave in surd form	roots	{-11^(1/2) - 2, -2 + 11^(1/2)}
+slove 5x - 3 = 2x + 9	roots	{4}
+solve x/4 + 3 = 7	roots	{16}
+\frac{x+1}{2} = 5	roots	{9}
+\sqrt{x+3} = 5	roots	{22}
+2^x = 32	roots	{5}
+solve log10(x) = 3	roots	{1000}
+(x+2)(x-3=0	roots	{-2, 3}
+solve simultaneous equations 2x+y=7 and x-y=2	text	x = 3, y = 1
+i think of a number, double it and add 5 and get 17. what is the number	value	6
+3 pens and 2 pencils cost 2.10, 1 pen and 4 pencils cost 1.70. how much is a pen	text	0.50
+solve x	declines	
+# --- triangles and angles
+a right angled triangle has sides 5 and 12 what is the hypotenuse	value	13
+right triangle hypotenuse 10 one side 6 find the other side	has	8
+two angles of a triangle are 35 and 72 what is the third	has	73°
+triangle with sides 7, 8, 9 find the angles	near	48.189685104221401934 °
+sin x = 0.5 for 0 to 360 degrees	has	x = 30°; x = 150°
+tangent to y = x^2 at x = 3	has	y = 6*x - 9
+triangle with sides 1, 2 and 10 area	declines	
+# --- amounts and money
+5 foot 7 in cm	near	170.18 cm
+3 cups of flour in grams	has	360
+how many ml in a pint	has	473.176473
+recipe for 4 people uses 300g of flour how much for 6	value	450
+what is half of 3/4 cup	has	3/8 cup
+gas mark 6 in celsius	has	200 °C
+how long to cook a 5kg turkey	has	about 3 h 10 min
+2 and a half tsp in ml	has	12.3223
+split $126.50 between 4 people	has	2 pay $31.63 and 2 pay $31.62
+which is cheaper 6 eggs for 1.50 or 10 eggs for 2.30	has	10 eggs for 2.30
+price including 20% vat is 60 what was it before vat	value	50
+3 for 2 on shampoo at 4.50 each how much for 6	value	18
+saving £15 a week how long to save £400	text	27 weeks
+100 dollars at a rate of 0.92 euros per dollar	has	92.00
+i bought a bike for 120 and sold it for 150 what is my percentage profit	has	25%
+a car loses 15% of its value every year. it cost 12000. value after 3 years	value	14739/2
+change from £20 if i spend £13.47	has	£6.53
+how much is 2.5kg of potatoes at £1.20 per kg	has	£3.00
+my scores are 72, 85, 90. what do i need on the next test to get an average of 85	value	93
+# --- time, sport and travel
+how many weeks in 200 days	has	28 weeks and 4 days
+when it is 3pm in london what time is it in new york	declines	
+i ran 5km in 27 minutes 30 seconds what is my pace per km	has	5:30
+marathon in 4 hours what pace per mile	has	9:09
+usain bolt 100m in 9.58 seconds speed in km/h	near	37.578288100208768267 km/h
+a team won 18 lost 7 and drew 5. what percentage of games did they win	has	60%
+how far is a marathon in miles	near	26.218757456454306848 miles
+flight leaves 22:15 and takes 7 hours 50 minutes what time does it land	has	06:05
+map scale 1:50000 how far is 6cm in real life	has	3 km
+how tall is 1.8m in feet and inches	has	5 feet 10.87 inches
+# --- science and places
+which is bigger spain or germany	has	Spain
+how many planets are there	text	8
+density of 200g with volume 25cm3	has	8000 kg/m^3
+photosynthesis equation	text	6 CO2 + 6 H2O -> C6H12O6 + 6 O2
+how many protons neutrons and electrons in sodium	has	11 protons; 12 neutrons; 11 electrons
+compare france and germany	has	France and Germany
+# --- is this right
+prove that sqrt(2)+sqrt(3)=sqrt(5+2 sqrt(6))	has	Yes
+prove that sin^2 x + cos^2 x = 1	has	Yes
+is 22/7 equal to pi	has	No: 22/7 > pi
+is 3/4 + 1/2 = 4/6 right	has	No, 3/4 + 1/2 = 5/4
+i got (x+2)^2 = x^2 + 4 is that right	has	No, (x+2)^2 = x^2 + 4*x + 4
+does 12 x 12 = 144	has	Yes
+my friend says 1/2 of 1/3 is 1/6 is he right	has	Yes
+check my answer: 25% of 80 = 25	has	No, 25% of 80 = 20
+# --- cannot be answered
+how many jelly beans fit in a jar	declines	
+mean of	declines	
