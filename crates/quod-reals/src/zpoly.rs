@@ -506,7 +506,16 @@ pub fn factor_sqf(f: &ZPoly) -> Res<Vec<ZPoly>> {
         }
     }
     let lc = f.lc();
-    let mut best: Option<(Fp, Vec<P>)> = None;
+    // Eisenstein's criterion: a cheap proof of irreducibility
+    for p in [2i64, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31] {
+        let p = Int::from(p);
+        let pp = &p * &p;
+        if !(&lc % &p).is_zero() && f.0[..n].iter().all(|c| (c % &p).is_zero()) && !(&f.0[0] % &pp).is_zero() {
+            return Ok(vec![f]);
+        }
+    }
+    // distinct-degree factorisation modulo a few primes; split only for the best one
+    let mut best: Option<(Fp, Vec<(P, usize)>, usize)> = None;
     let mut tries = 0;
     let mut i = 0;
     while tries < 5 {
@@ -521,19 +530,23 @@ pub fn factor_sqf(f: &ZPoly) -> Res<Vec<ZPoly>> {
             continue;
         }
         tries += 1;
+        spend(6 * (n * n * n) as u64)?;
         let m = fp.monic(&g);
-        let mut fs = vec![];
-        for (h, d) in fp.distinct_degree(&m) {
-            fp.equal_degree(&h, d, &mut fs);
-        }
-        if fs.len() == 1 {
+        let dd = fp.distinct_degree(&m);
+        let count: usize = dd.iter().map(|(h, d)| (h.len() - 1) / d).sum();
+        if count == 1 {
             return Ok(vec![f]);
         }
-        if best.as_ref().is_none_or(|b| fs.len() < b.1.len()) {
-            best = Some((fp, fs));
+        if best.as_ref().is_none_or(|b| count < b.2) {
+            best = Some((fp, dd, count));
         }
     }
-    let (fp, fs) = best.expect("a prime was found");
+    let (fp, dd, _) = best.expect("a prime was found");
+    let mut fs = vec![];
+    for (h, d) in dd {
+        spend(6 * (n * n * n) as u64)?;
+        fp.equal_degree(&h, d, &mut fs);
+    }
     // Factor coefficients are bounded by 2^n |f|_2 (Mignotte); lift beyond twice that times lc.
     let bound = (f.norm2() * lc.abs()).shl(n + 1);
     let p = Int::from(fp.p);

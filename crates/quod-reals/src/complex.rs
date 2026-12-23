@@ -253,10 +253,7 @@ impl ComplexRoot {
 /// Reduce over the complexes: one polynomial equation in one variable (possibly with
 /// conditions x != a).
 pub fn reduce_complex(e: &Expr, vars: &[Expr]) -> Answer {
-    match inner(e, vars) {
-        Ok(a) => a,
-        Err(r) => Answer::from_refusal(r),
-    }
+    guarded(|| inner(e, vars).unwrap_or_else(Answer::from_refusal))
 }
 fn inner(e: &Expr, vars: &[Expr]) -> Res<Answer> {
     if vars.len() != 1 {

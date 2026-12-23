@@ -258,5 +258,5 @@ pub fn prove_nonneg(e: &Expr, x: &Expr) -> Answer {
         }
         Ok(a)
     };
-    run().unwrap_or_else(Answer::from_refusal)
+    guarded(|| run().unwrap_or_else(Answer::from_refusal))
 }

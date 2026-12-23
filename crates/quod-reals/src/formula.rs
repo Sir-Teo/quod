@@ -668,7 +668,7 @@ impl Tr {
                     n = n.mul(&q2).add(&n2.mul(&q1));
                     d = d.mul(&q2);
                 }
-                Ok(reduce(n, d))
+                reduce(n, d)
             }
             ("Times", _) => {
                 let (mut n, mut d) = (Poly::one(), Poly::one());
@@ -677,7 +677,7 @@ impl Tr {
                     n = n.mul(&n2);
                     d = d.mul(&d2);
                 }
-                Ok(reduce(n, d))
+                reduce(n, d)
             }
             ("Subtract", [x, y]) => self.term(&ex::sub(x, y)),
             ("Minus", [x]) => self.term(&ex::neg(x)),
@@ -702,7 +702,7 @@ impl Tr {
                     }
                     self.domain(F::atom(n.clone(), Rel::Ne));
                     let k = (-k) as u32;
-                    return Ok(reduce(d.pow(k), n.pow(k)));
+                    return reduce(d.pow(k), n.pow(k));
                 }
                 if let Some(r) = x.as_rat() {
                     let q = r.den().to_u64().filter(|q| *q <= 64);
@@ -779,16 +779,18 @@ pub fn numeric(e: &Expr) -> Option<Rat> {
         _ => None,
     }
 }
-fn reduce(n: Poly, d: Poly) -> (Poly, Poly) {
-    if d.as_constant().is_some() {
-        let c = d.as_constant().unwrap();
-        return (n.scale(&c.recip()), Poly::one());
+fn reduce(n: Poly, d: Poly) -> Res<(Poly, Poly)> {
+    if d.is_zero() {
+        return bad("The statement divides by zero.");
+    }
+    if let Some(c) = d.as_constant() {
+        return Ok((n.scale(&c.recip()), Poly::one()));
     }
     let g = n.gcd(&d);
     let (n, d) = if g.as_constant().is_some() { (n, d) } else { (n.div_exact(&g).unwrap(), d.div_exact(&g).unwrap()) };
     // keep the denominator's leading coefficient positive
     let (c, d2) = d.primitive();
-    (n.scale(&c.recip()), d2)
+    Ok((n.scale(&c.recip()), d2))
 }
 
 /// Coefficients (lowest degree first) of a polynomial expression in one variable x.

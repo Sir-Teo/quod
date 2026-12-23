@@ -52,10 +52,7 @@ fn split(e: &Expr, ints: &mut Vec<Expr>) -> Res<Expr> {
     Ok(e.clone())
 }
 pub fn reduce_integers(e: &Expr, vars: &[Expr]) -> Answer {
-    match inner(e, vars) {
-        Ok(a) => a,
-        Err(r) => Answer::from_refusal(r),
-    }
+    guarded(|| inner(e, vars).unwrap_or_else(Answer::from_refusal))
 }
 /// Reduce with every variable an integer.
 pub fn reduce_over_integers(e: &Expr, vars: &[Expr]) -> Answer {

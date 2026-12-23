@@ -108,7 +108,10 @@ impl Field {
         let (mut s0, mut s1): (El, El) = (vec![], vec![Rat::one()]);
         while r1.len() > 1 {
             // charge for the size of the numbers (a later budget check stops runaway growth)
-            let _ = spend((r0.len() * r1.len()) as u64 * (1 + el_bits(&r1) as u64 / 16));
+            if spend((r0.len() * r1.len()) as u64 * size_cost(&r0, &r1)).is_err() {
+                crate::budget::poison();
+                return vec![];
+            }
             let (q, r) = qdivrem(&r0, &r1);
             r0 = std::mem::replace(&mut r1, r);
             let s = qsub(&s0, &qmul(&q, &s1));
@@ -242,8 +245,8 @@ pub fn kp_divrem(k: &Field, a: &KPoly, b: &KPoly) -> Res<(KPoly, KPoly)> {
     let li = k.inv(b.last().unwrap());
     let mut q = vec![vec![]; r.len() - b.len() + 1];
     for i in (0..q.len()).rev() {
+        spend(b.len() as u64 * (k.deg() * k.deg()) as u64 * size_cost(&r[i + b.len() - 1], &li))?;
         let c = k.mul(&r[i + b.len() - 1], &li);
-        spend(b.len() as u64 * (k.deg() * k.deg()) as u64 * (1 + el_bits(&c) as u64 / 16))?;
         if !c.is_empty() {
             for (j, y) in b.iter().enumerate() {
                 r[i + j] = k.sub(&r[i + j], &k.mul(&c, y));
@@ -254,6 +257,13 @@ pub fn kp_divrem(k: &Field, a: &KPoly, b: &KPoly) -> Res<(KPoly, KPoly)> {
     ktrim(&mut q);
     ktrim(&mut r);
     Ok((q, r))
+}
+/// Relative cost of multiplying elements with coefficients this large (quadratic in their
+/// size in machine words, plus the gcd that normalises each rational).
+pub fn size_cost(a: &El, b: &El) -> u64 {
+    let per = |e: &El| if e.is_empty() { 0 } else { el_bits(e) / e.len() } as u64;
+    let w = (per(a) + per(b)) / 64 + 1;
+    w * w * 4
 }
 /// Total size in bits of an element's coefficients.
 pub fn el_bits(e: &El) -> usize {
@@ -271,7 +281,7 @@ pub fn kp_monic(k: &Field, a: &KPoly) -> KPoly {
 pub fn kp_gcd(k: &Field, a: &KPoly, b: &KPoly) -> Res<KPoly> {
     let (mut a, mut b) = (a.clone(), b.clone());
     while !b.is_empty() {
-        let r = kp_monic(k, &kp_divrem(k, &a, &b)?.1);
+        let r = kp_divrem(k, &a, &b)?.1;
         a = std::mem::replace(&mut b, r);
     }
     Ok(kp_monic(k, &a))

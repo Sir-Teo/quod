@@ -70,6 +70,18 @@ impl Answer {
         Answer::refused(r.to_string())
     }
 }
+/// Run a public entry point under the budget rules; a call in which some routine had to
+/// stop early is refused as a whole.
+pub fn guarded(f: impl FnOnce() -> Answer) -> Answer {
+    crate::budget::entry(|| {
+        let a = f();
+        if crate::budget::poisoned() {
+            Answer::refused("This can be decided exactly, but it needs more work than the limit allows.")
+        } else {
+            a
+        }
+    })
+}
 /// An assignment as {x -> value, ...}.
 pub fn rules(a: &Assignment) -> Expr {
     Expr::list(a.iter().map(|(x, v)| Expr::call("Rule", vec![x.clone(), crate::radical::to_expr(v)])).collect())

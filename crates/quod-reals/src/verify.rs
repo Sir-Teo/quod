@@ -279,6 +279,12 @@ pub fn eval_bool_mode(e: &Expr, env: &Env, lazy: bool) -> Res<Option<bool>> {
 /// Re-check an answer's certificate by exact evaluation, independently of how it was found.
 /// Returns the number of facts checked, or what failed.
 pub fn check(a: &crate::answer::Answer) -> Result<usize, String> {
+    crate::budget::entry(|| {
+        let r = check_inner(a);
+        if crate::budget::poisoned() { Err("The check needed more work than the limit allows.".into()) } else { r }
+    })
+}
+fn check_inner(a: &crate::answer::Answer) -> Result<usize, String> {
     use crate::answer::Status;
     if a.status == Status::Refused {
         return Ok(0);
@@ -301,12 +307,38 @@ pub fn check(a: &crate::answer::Answer) -> Result<usize, String> {
         }
         n += 1;
     }
+    // closed Root objects in the answer are evaluated once, not at every point
+    let mut closed: Vec<(Expr, RealAlg)> = vec![];
+    a.result.any(&mut |t| {
+        if t.head_name() == Some("Root") && t.variables().is_empty() && !closed.iter().any(|(e, _)| e == t) {
+            if let Ok(Some(v)) = eval_num(t, &[]) {
+                closed.push((t.clone(), v));
+            }
+        }
+        false
+    });
     let with_known = |asg: &Env| -> Vec<(Expr, RealAlg)> {
         let mut env = c.known.clone();
+        env.extend(closed.iter().cloned());
         env.extend(asg.iter().cloned());
         env
     };
-    let truthy = |e: &Expr, env: &Env| -> Result<bool, String> { eval_bool_mode(e, &with_known(env), true).map(|b| b == Some(true)).map_err(|r| r.reason) };
+    let truthy = |e: &Expr, env: &Env| -> Result<bool, String> {
+        // one variable: exact signs of the polynomials at the point are much cheaper than
+        // evaluating every term as an algebraic number
+        if env.len() == 1 {
+            if let Some(b) = by_polynomials(e, &env[0]) {
+                return Ok(b);
+            }
+        }
+        match eval_bool_mode(e, &with_known(env), true) {
+            Ok(b) => Ok(b == Some(true)),
+            // too large to evaluate term by term (say x^200 at an algebraic x): one variable
+            // statements fall back to exact signs of their polynomials at the point
+            Err(r) if env.len() == 1 => by_polynomials(e, &env[0]).ok_or(r.reason),
+            Err(r) => Err(r.reason),
+        }
+    };
     for (asg, truth) in &c.cells {
         // the statement itself at the sample point (quantifier-free statements only)
         if let (Some(s), false) = (&c.statement, quantified) {
@@ -362,6 +394,17 @@ pub fn check(a: &crate::answer::Answer) -> Result<usize, String> {
         }
     }
     Ok(n)
+}
+/// Truth of a quantifier-free statement in one variable at a point, by exact signs of the
+/// polynomials it translates to.
+fn by_polynomials(e: &Expr, at: &(Expr, RealAlg)) -> Option<bool> {
+    let t = crate::formula::translate(e, std::slice::from_ref(&at.0)).ok()?;
+    if t.names.len() != 1 || t.f.has_quantifier() {
+        return None;
+    }
+    t.f.eval3(&mut |p| {
+        p.as_constant().map(|c| c.num().signum()).or_else(|| p.univariate(0).map(|u| at.1.sign_of(&crate::univ::zpoly_signed(&u))))
+    })
 }
 /// A closed form agrees with an exact value to 60 digits (rigorous interval arithmetic).
 pub fn agrees_60(e: &Expr, v: &RealAlg) -> bool {

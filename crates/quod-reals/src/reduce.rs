@@ -75,6 +75,9 @@ fn run(e: &Expr, vars: &[Expr]) -> Res<(Prepared, cad::Outcome)> {
 /// Reduce[statement, vars] over the reals: an equivalent condition, solved for the variables
 /// in order (parameters, if any, are described first).
 pub fn reduce(e: &Expr, vars: &[Expr]) -> Answer {
+    guarded(|| reduce_entry(e, vars))
+}
+fn reduce_entry(e: &Expr, vars: &[Expr]) -> Answer {
     match reduce_inner(e, vars) {
         Ok(a) => a,
         Err(r) if r.reason == "integer" => crate::integers::reduce_integers(e, vars),
@@ -133,11 +136,18 @@ fn reduce_inner(e: &Expr, vars: &[Expr]) -> Res<Answer> {
         let pick = |t: bool| out.leaves.iter().filter(|l| l.truth == t).min_by_key(|l| l.point.field.deg() * 1000 + l.point.coords.iter().map(|c| c.len()).sum::<usize>());
         let user: Vec<usize> = (0..p.problem.free).collect();
         let names: Vec<Expr> = user.iter().map(|&i| p.problem.names[i].clone()).collect();
+        let full = |l: &cad::Leaf| -> Res<Assignment> {
+            let mut r = l.point.reals()?;
+            while r.len() < names.len() {
+                r.push(RealAlg::int(0));
+            }
+            Ok(assignment(&names, r))
+        };
         if let Some(l) = pick(true) {
-            a.witness = Some(assignment(&names[..l.point.coords.len()], l.point.reals()?));
+            a.witness = Some(full(l)?);
         }
         if let Some(l) = pick(false) {
-            a.counterexample = Some(assignment(&names[..l.point.coords.len()], l.point.reals()?));
+            a.counterexample = Some(full(l)?);
         }
     }
     Ok(a)
@@ -151,6 +161,9 @@ pub enum Domain {
 }
 /// Reduce[statement, vars, domain].
 pub fn reduce_in(e: &Expr, vars: &[Expr], dom: Domain) -> Answer {
+    guarded(|| reduce_in_entry(e, vars, dom))
+}
+fn reduce_in_entry(e: &Expr, vars: &[Expr], dom: Domain) -> Answer {
     match dom {
         Domain::Reals => reduce(e, vars),
         Domain::Integers => crate::integers::reduce_over_integers(e, vars),

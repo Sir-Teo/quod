@@ -42,17 +42,40 @@ pub const DEFAULT_WORK: u64 = 400_000_000;
 
 thread_local! {
     static FUEL: Cell<u64> = const { Cell::new(DEFAULT_WORK) };
+    static SCOPED: Cell<bool> = const { Cell::new(false) };
+    static POISON: Cell<bool> = const { Cell::new(false) };
+}
+/// Called by a routine that cannot report an error and stopped early because the allowance
+/// ran out: whatever it returned must not be used, so the whole call is refused.
+pub(crate) fn poison() {
+    POISON.with(|c| c.set(true));
+    FUEL.with(|c| c.set(0));
+}
+/// Whether some routine stopped early in the current allowance.
+pub fn poisoned() -> bool {
+    POISON.with(|c| c.get())
 }
 /// Run `f` with an allowance of `work` units (one unit is roughly ten nanoseconds of native work).
 pub fn with_budget<T>(work: u64, f: impl FnOnce() -> T) -> T {
-    struct Restore(u64);
+    struct Restore(u64, bool, bool);
     impl Drop for Restore {
         fn drop(&mut self) {
             FUEL.with(|c| c.set(self.0));
+            SCOPED.with(|c| c.set(self.1));
+            POISON.with(|c| c.set(self.2));
         }
     }
-    let _r = Restore(FUEL.with(|c| c.replace(work)));
+    let _r = Restore(FUEL.with(|c| c.replace(work)), SCOPED.with(|c| c.replace(true)), POISON.with(|c| c.replace(false)));
     f()
+}
+/// Run a public entry point: inside a caller's `with_budget` it shares that allowance;
+/// otherwise it gets a fresh default allowance of its own.
+pub fn entry<T>(f: impl FnOnce() -> T) -> T {
+    if SCOPED.with(|c| c.get()) {
+        f()
+    } else {
+        with_budget(DEFAULT_WORK, f)
+    }
 }
 /// Units left.
 pub fn left() -> u64 {

@@ -19,10 +19,7 @@ pub fn maximize(f: &Expr, constraints: &Expr, vars: &[Expr]) -> Answer {
     optimize(f, constraints, vars, true)
 }
 fn optimize(f: &Expr, cons: &Expr, vars: &[Expr], max: bool) -> Answer {
-    match inner(f, cons, vars, max) {
-        Ok(a) => a,
-        Err(r) => Answer::from_refusal(r),
-    }
+    guarded(|| inner(f, cons, vars, max).unwrap_or_else(Answer::from_refusal))
 }
 fn inner(f: &Expr, cons: &Expr, vars: &[Expr], max: bool) -> Res<Answer> {
     if vars.len() == 1 {
