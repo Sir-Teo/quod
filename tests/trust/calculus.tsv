@@ -1,0 +1,22 @@
+# Integrals and limits where a careless method returns 0 or loses a condition.
+Integrate[If[x>0,1,0],{x,-1,1}]	?value	1
+Integrate[BesselJ[0,x],{x,0,1}]	declines
+Integrate[Zeta[x],{x,2,3}]	declines
+Integrate[f[x],{x,0,1}]	declines
+Integrate[Exp[I x],{x,0,Pi}]	?value	2 I
+integrate 1/(x+i) from -1 to 1	?value	-I Pi/2
+Integrate[Sqrt[x],{x,-1,0}]	?value	2 I/3
+integrate e^(-(x-50)^2) from 0 to 1000	?value	Sqrt[Pi]
+Integrate[Exp[-1000000(x-1/3)^2],{x,0,1}]	?value	Sqrt[Pi]/1000
+integrate sin x from -infinity to infinity	declines
+Integrate[Cos[x]/x,{x,-1,1}]	declines
+Integrate[Exp[-x^2]/x,{x,-Infinity,Infinity}]	declines
+Integrate[1/x^2,{x,-a,a}]	declines
+Limit[Tan[x]/x,x->Infinity]	declines
+Limit[1/(x Sin[x]),x->Infinity]	declines
+Limit[E^(-x)/Sin[x],x->Infinity]	declines
+Limit[x/Sin[1/x],x->0]	declines
+Limit[x Tan[1/x],x->0]	declines
+Limit[x^2/Cos[1/x],x->0]	declines
+Limit[Sin[x]/x,x->Infinity]	value	0
+integrate x^2 from 0 to 1	value	1/3

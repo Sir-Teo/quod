@@ -1,0 +1,14 @@
+# Units, factoring and primes.
+100 mW to W	text	100 mW = 0.1 W
+3 Mm to km	?text	3 Mm = 3000 km
+100 Mb/s to MB/s	?text	100 Mb/s = 12.5 MB/s
+1 Tb to GB	?text	1 Tb = 125 GB
+60 mph to m/s	text	60 mph = 26.8224 m/s
+-300 C to K	declines
+1 M to km	declines
+factor 2^257-1	declines
+factor (10^15+37)(10^15+91)	?text	{{1000000000000037, 1}, {1000000000000091, 1}}
+FactorInteger[0]	declines
+PrimeQ[2^257-1]	text	False
+PrimeQ[x_]:=True ;;; PrimeQ[9]	?text	False
+Eigenvalues[a_]:={7} ;;; Eigenvalues[{{1,2},{3,4}}]	?value	{(5+Sqrt[33])/2,(5-Sqrt[33])/2}

@@ -1,0 +1,18 @@
+# School notation and plain words: the right reading or a refusal, never letters.
+solve ax^2+bx+c=0	roots	{(-b-Sqrt[b^2-4a c])/(2a),(-b+Sqrt[b^2-4a c])/(2a)}
+integrate xy^2 dx	value	x^2 y^2/2
+derivative of xe^x	value	(x+1)E^x
+sin 30 degrees	value	1/2
+derivative of sinx	value	Cos[x]
+dy/dx = y	text	{{y[x] -> C[1]*E^x}}
+log 8 base 2	value	3
+round 3.14159 to 2 decimal places	?value	314/100
+3!!	?value	3
+10 000 / 2	?value	5000
+solve for x in x^2 = 9	roots	{3,-3}
+solve 2x=6 show work	roots	{3}
+solve x^2-5x+6=2 step by step	roots	{1,4}
+5 kg * 3 m/s^2 in N	?text	15 N
+integrate x^2 from x = 0 to x = 2	value	8/3
+balance C3H8 + O2 -> CO2 + H2O	declines
+plot3d sin(x*y)	declines

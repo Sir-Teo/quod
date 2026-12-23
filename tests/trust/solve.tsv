@@ -1,0 +1,16 @@
+# Equations: identities, domains, lost and invented solutions.
+solve 2(x+3) = 2x+6	text	True wherever both sides are defined
+Solve[(x+1)^2==x^2+2x+1,x]	text	True wherever both sides are defined
+solve x(x+2) = x^2+2x	text	True wherever both sides are defined
+Solve[(x^2-1)/(x-1)==x+1,x]	?text	True wherever both sides are defined
+Solve[x^2-y^2==(x-y)(x+y),x]	text	True wherever both sides are defined
+solve x = x + 1	text	There are no solutions || {}
+Solve[x^2==-1,x,Reals]	?text	There are no solutions || {}
+Solve[2x==1,x,Integers]	?text	There are no solutions || {}
+Solve[x^2==4,x,Integers]	?roots	{2,-2}
+Solve[Tanh[x]==1,x]	declines
+Solve[Cos[x]==1-x^2/2,x]	?roots	{0}
+solve sin x = x	?roots	{0}
+Solve[Sqrt[x]==a,x]	declines
+Solve[{1/x+1/y==1,x+y==0},{x,y}]	declines
+solve x^2 - 5x + 6 = 0	roots	{2,3}
