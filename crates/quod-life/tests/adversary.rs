@@ -41,6 +41,9 @@ fn right_answers() {
         ("probability of rolling a total of 7 or 11 with two dice", "2/9"),
         ("roll two dice probability the total is not 7", "5/6"),
         ("roll 5 dice, probability of exactly three 6s", "125/3888"),
+        ("roll 4 dice probability no 6", "625/1296"),
+        ("two dice, probability neither is 6", "25/36"),
+        ("box of 12 with 3 defective, 4 chosen, probability none defective", "14/55"),
         // Coins: "exactly" in a run
         ("probability of exactly 3 heads in a row in 5 flips", "5/32"),
         ("probability of exactly 0 heads in a row in 5 flips", "1/32"),
@@ -82,6 +85,9 @@ fn right_answers() {
         ("mean of 1..10", "5.5"),
         ("sum of 2, 4, ..., 100", "2,550"),
         ("interquartile range of 1 to 9", "5"),
+        ("median of 1, 2, 3 to 6", "3.5"),
+        ("mean of 1, 2, ..., 5, 100", "115/6"),
+        ("mean of 10, 8, ..., 2", "6"),
         ("mean of 1 000 and 3 000", "2,000"),
         ("mean of 1'000 and 3'000", "2,000"),
         ("mean of $10, $20, $40", "$23.33"),
@@ -129,6 +135,8 @@ fn refuses_what_it_cannot_mean() {
         ("mean of 1 to 1000000", "at most 5,000"),
         ("20% birthday problem with 23 people", "“20”"),
         ("mode 7 of 1 2 2 3", "first number"),
+        ("probability that two people share a birthday in a room of 20% 23", "I would rather ask"),
+        ("mean of 1 to 3 and 5 to 7", "equal steps"),
     ] {
         let s = said(q);
         assert!(s.starts_with("refused") && s.contains(part), "{q}: {s}");

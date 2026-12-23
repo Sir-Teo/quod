@@ -485,7 +485,7 @@ fn dice(q: &mut Q) -> Out {
     };
     let allow = |q: &mut Q| {
         q.allow(CHANCE);
-        q.allow(&["roll", "rolls", "rolling", "rolled", "dice", "die", "fair", "throw", "throwing", "thrown", "tossed", "simultaneously", "obtaining", "standard", "regular", "number", "value", "when", "score", "and", "total", "up", "of", "face", "side", "result", "showing", "show", "two", "them", "come", "comes", "ordinary", "normal", "numbers"]);
+        q.allow(&["roll", "rolls", "rolling", "rolled", "dice", "die", "fair", "throw", "throwing", "thrown", "tossed", "simultaneously", "obtaining", "standard", "regular", "number", "value", "when", "score", "and", "total", "up", "of", "face", "side", "result", "showing", "show", "them", "come", "comes", "ordinary", "normal", "numbers"]);
         if sum_word {
             q.allow(&["each"]);
         }
@@ -610,6 +610,17 @@ fn dice(q: &mut Q) -> Out {
                 q.mark(i, k + 1 - i);
                 if f < 1 || f > s { return Some(Err(format!("A {s}-sided die has no {f}"))); }
                 return Some(per_die(1, &if least { Want::AtLeast(1) } else { Want::Exactly(1) }, &format!("a {f}"), q));
+            }
+        }
+    }
+    // "no 6", "neither is 6"
+    for phrase in ["no", "neither is", "neither is a", "none is", "none is a", "none are"] {
+        if let Some(i) = q.find(phrase) {
+            let k = i + q.at(i, phrase);
+            if let Some(f) = int(q, k).filter(|_| !sum_word) {
+                q.mark(i, k + 1 - i);
+                if f < 1 || f > s { return Some(Err(format!("A {s}-sided die has no {f}"))); }
+                return Some(per_die(1, &Want::Exactly(0), &format!("a {f}"), q));
             }
         }
     }
@@ -935,7 +946,14 @@ fn birthday(q: &mut Q) -> Out {
         q.mark(0, q.len());
         return Some(Err("I need a year of 1 to 100,000 days".into()));
     }
-    let n = plain_count(q, &["people", "persons", "students", "person", "kids", "children", "friends", "guests", "players"]).filter(|n| *n != 2 || q.nums().is_empty()).or_else(|| q.after(&["group of", "class of", "room of", "party of", "room with"]).and_then(|v| v.to_i64()));
+    let n = plain_count(q, &["people", "persons", "students", "person", "kids", "children", "friends", "guests", "players"]).filter(|n| *n != 2 || q.nums().is_empty()).or_else(|| {
+        // On a copy, so that "a room of 20%" stays unread and is reported
+        let mut p = q.clone();
+        let i = p.after_at(&["group of", "class of", "room of", "party of", "room with"])?;
+        let v = int(q, i)?;
+        *q = p;
+        Some(v)
+    });
     let goal = if n.is_none() { q.percent() } else { None };
     if let Some(g) = &goal {
         words(q);
@@ -1003,7 +1021,7 @@ fn urn(q: &mut Q) -> Out {
         return None;
     }
     // "20 bulbs, 4 defective" gives the total instead of the other kind
-    let total = if kinds.len() == 1 { plain_count(q, &["bulbs", "items", "balls", "marbles", "parts", "people", "chips", "cards", "candies", "socks", "beads", "students"]) } else { None };
+    let total = if kinds.len() == 1 { plain_count(q, &["bulbs", "items", "balls", "marbles", "parts", "people", "chips", "cards", "candies", "socks", "beads", "students"]).or_else(|| q.after(&["box of", "bag of", "batch of", "lot of", "shipment of", "carton of"]).and_then(|v| v.to_i64())) } else { None };
     let sum: i64 = kinds.iter().map(|k| k.1).sum();
     let all = total.unwrap_or(sum);
     if kinds.len() == 1 && total.is_none() || all < sum {

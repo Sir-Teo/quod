@@ -52,12 +52,14 @@ fn lists(q: &mut Q, split: bool) -> Vec<Vec<Rat>> {
 /// All the data in one list. "1 to 100" and "1, 2, ..., 10" stand for every number in between.
 fn data(q: &mut Q) -> Vec<Rat> {
     let n = q.nums();
-    let hole = n.windows(2).position(|w| (w[0] + 1..w[1]).any(|i| q.raw(i) == "…") || n.len() == 2 && q.raw(w[0] + 1) == "to" && w[1] == w[0] + 2);
-    if let Some(k) = hole {
+    let plain = |k: usize| q.raw(n[k] + 1) == "to" && n[k + 1] == n[k] + 2;
+    let holes: Vec<usize> = (0..n.len().saturating_sub(1)).filter(|&k| plain(k) || (n[k] + 1..n[k + 1]).any(|i| q.raw(i) == "…")).collect();
+    if let Some(&k) = holes.first() {
         let (from, to) = (q.val(n[k]), q.val(n[k + 1]));
-        let step = if k > 0 { &from - q.val(n[k - 1]) } else if to < from { r(-1) } else { r(1) };
-        let count = if step.is_zero() { None } else { ((&to - &from) / &step).to_i64().filter(|c| (1..=5000).contains(c)) };
-        if let Some(count) = count.filter(|_| k > 0 || from.is_int()) {
+        let known = k > 0 && !(q.raw(n[k] + 1) == "to" && n[k + 1] == n[k] + 2);
+        let step = if known { &from - q.val(n[k - 1]) } else if to < from { r(-1) } else { r(1) };
+        let count = if step.is_zero() || holes.len() > 1 { None } else { ((&to - &from) / &step).to_i64().filter(|c| (1..=5000).contains(c)) };
+        if let Some(count) = count.filter(|_| known || from.is_int()) {
             q.mark(n[k], n[k + 1] + 1 - n[k]);
             let mut v: Vec<Rat> = n[..k].iter().map(|&i| q.val(i)).collect();
             v.extend((0..=count).map(|i| &from + &step * r(i)));

@@ -691,7 +691,7 @@ fn same_rate(q: &mut Q) -> Out {
     if let Some(u) = &unit {
         q.allow(&[u.as_str(), &format!("{u}s"), "hours", "days", "minutes", "weeks"]);
     }
-    q.allow(&["feed", "feeds", "need", "needed", "cost", "costs", "cost?", "price", "weigh", "weighs", "uses", "use", "needs", "requires", "require", "takes", "take", "makes", "make", "and", "buy", "same", "recipe", "then", "serves", "calls", "rate", "earn", "earns", "produce", "produces", "print", "prints", "job", "build", "paint", "finish", "house", "wall", "long", "same", "cups", "flour", "sugar", "people", "of", "sell", "sells", "contains", "contain", "hold", "holds", "worth", "will"]);
+    q.allow(&["fill", "fills", "tank", "pool", "feed", "feeds", "need", "needed", "cost", "costs", "cost?", "price", "weigh", "weighs", "uses", "use", "needs", "requires", "require", "takes", "take", "makes", "make", "and", "buy", "same", "recipe", "then", "serves", "calls", "rate", "earn", "earns", "produce", "produces", "print", "prints", "job", "build", "paint", "finish", "house", "wall", "long", "same", "cups", "flour", "sugar", "people", "of", "sell", "sells", "contains", "contain", "hold", "holds", "worth", "will"]);
     if a <= r(0) || b.is_neg() || (inverse && b.is_zero()) {
         return Some(Err("The amounts must be greater than 0".into()));
     }
