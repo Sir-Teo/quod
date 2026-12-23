@@ -1,6 +1,10 @@
 //! Heads whose arguments the evaluator handles itself: branches, loops, scopes, assumptions.
+use super::generic::Span;
 use super::*;
 use crate::arithmetic::arith;
+
+/// Sums and products of more terms than this are asked for as a formula first.
+const LONG: u64 = 20_000;
 
 impl Kernel {
     /// Heads whose arguments the evaluator handles itself. `None`: this one is an ordinary call after all.
@@ -394,9 +398,17 @@ impl Kernel {
             Some(sym::PRODUCT) => What::Product,
             _ => What::Do,
         };
-        // A formula for the sum beats adding this many terms.
-        if n > 5000 && what == What::Sum && self.formula(&s) {
-            return self.args(s.e, 0, s.base as usize);
+        // Term by term is what the definition says. A formula is asked for where that would take too long, and only if the
+        // terms may be looked at all at once.
+        if n > LONG && matches!(what, What::Sum | What::Product) && self.formula(&s) {
+            let v = iterator(&s.e.args()[1]);
+            if let Some(x) = v.first().filter(|_| v.len() > 1).and_then(|x| self.name(x)) {
+                let terms = Expr::list(std::iter::once(&s.e.args()[0]).chain(&s.e.args()[2..]).cloned().collect());
+                let terms = self.closed(&terms)?.0;
+                if self.single(&terms, x, Span::Whole).is_none() {
+                    return self.args(s.e, 0, s.base as usize);
+                }
+            }
         }
         // 24 bytes per element; ask for them before starting, not when they are gone.
         let _room = if what != What::Do && n > 0 { Some(self.cx.reserve(n.saturating_mul(24))?) } else { None };

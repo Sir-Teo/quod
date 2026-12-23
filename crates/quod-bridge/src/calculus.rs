@@ -5,7 +5,7 @@ use quod_check as check;
 use quod_engine::{arith::{canon, is_infinite}, numeric};
 use quod_expr::{sym, Expr, Sym};
 use quod_integrate::{continuous_on, integrate, Antiderivative, Continuity, Outcome, Proof as Sure};
-use quod_kernel::{attr::*, Basis, Cx, Found, Function, Kind, Out, Stop};
+use quod_kernel::{attr::*, Basis, Case, Cx, Found, Function, Kind, Out, Span, Stop};
 use quod_num::{work, Rat};
 
 type F = Result<Found, Stop>;
@@ -15,14 +15,39 @@ fn range(e: &Expr) -> Option<(&Expr, &[Expr])> {
     let v = e.args_if(sym::LIST)?;
     v.first().filter(|x| x.as_sym().is_some()).map(|x| (x, &v[1..]))
 }
-/// The value of `body`, in which `x` is a name of its own, whatever value it has outside. Returns the name that now stands
-/// for it.
-fn within(cx: &mut Cx, x: &Expr, body: &Expr) -> Result<(Expr, Expr), Stop> {
-    if cx.value(x)? == *x {
-        return Ok((x.clone(), cx.value(body)?));
+/// The call in which every variable of a range is a name of its own, whatever value it has outside, and `x -> a` too.
+fn own_names(cx: &mut Cx, a: &[Expr]) -> Result<Vec<Expr>, Stop> {
+    let mut a = a.to_vec();
+    for j in 1..a.len() {
+        let of = |e: &Expr| range(e).filter(|r| !r.1.is_empty()).map(|r| r.0.clone()).or_else(|| e.args_if(sym::RULE).map(|r| r[0].clone()).filter(|x| x.as_sym().is_some_and(|s| !cx.is_built_in(s))));
+        let Some(x) = of(&a[j]) else { continue };
+        if cx.value(&x)? != x {
+            let y = Expr::sym(&format!("{}'", x.as_sym().map_or("x", |s| s.name())));
+            // The bounds of this range and of those before it are outside.
+            let own = a[j].args().iter().enumerate().map(|(k, t)| if k == 0 { y.clone() } else { t.clone() }).collect();
+            a[j] = a[j].with_args(own);
+            (j + 1..a.len()).chain([0]).for_each(|k| a[k] = a[k].subst_raw(&x, &y));
+        }
     }
-    let y = Expr::sym(&format!("{}'", x.as_sym().map_or("x", |s| s.name())));
-    Ok((y.clone(), cx.value(&body.subst_raw(x, &y))?))
+    Ok(a)
+}
+/// `body` as one expression for all `x` of the range, or nothing, and then a note says why.
+fn all_at_once(cx: &mut Cx, body: &Expr, x: &Expr, given: &[Expr], span: Span) -> Result<Option<Expr>, Stop> {
+    let mut r = cx.at_once(body, x, given, span)?;
+    if let (Err(_), Span::Whole) = (&r, span) {
+        // For whole numbers these questions can be written as arithmetic.
+        let same = quod_engine::cases::spelled(body, x);
+        if same != *body {
+            r = cx.at_once(&same, x, given, span)?;
+        }
+    }
+    Ok(r.map_err(|why| cx.note(why)).ok())
+}
+/// `lo <= x <= hi`, as far as that is known.
+fn between(x: &Expr, lo: &Expr, hi: &Expr) -> Vec<Expr> {
+    let is = |h: Sym, e: &Expr| (numeric::real(e).is_some() && !is_infinite(e)).then(|| Expr::fn2(h, x.clone(), e.clone()));
+    let forward = is_infinite(hi) || numeric::real(lo).zip(numeric::real(hi)).is_none_or(|(a, b)| a <= b);
+    if forward { is(sym::GREATER_EQUAL, lo).into_iter().chain(is(sym::LESS_EQUAL, hi)).collect() } else { is(sym::GREATER_EQUAL, hi).into_iter().chain(is(sym::LESS_EQUAL, lo)).collect() }
 }
 
 // ---------- derivatives ----------
@@ -34,25 +59,6 @@ fn slope(cx: &Cx, h: Sym, a: &[Expr], k: usize) -> Option<Expr> {
 /// Has the old engine no formula for the derivative of `h`? It has them for elementary functions and for Erf.
 fn no_old_slope(h: Sym) -> bool {
     quod_engine::eval::builtin_info(h.name()).is_none() || h.name() == "Gamma"
-}
-/// Step functions have the slope 0, and none where they jump.
-fn jumps(cx: &mut Cx, f: &Expr, x: &Expr) -> Result<(), Stop> {
-    let mut at = vec![];
-    f.visit(&mut |t| {
-        if let ([u], Some(h)) = (t.args(), t.head_name()) {
-            if u.contains(x) {
-                let whole = |u: Expr| Expr::fn1(sym::NOT, Expr::call("Element", vec![u, Expr::sym("Integers")]));
-                match h {
-                    "Sign" => at.push(Expr::fn2(sym::UNEQUAL, u.clone(), Expr::from(0))),
-                    "Floor" | "Ceiling" => at.push(whole(u.clone())),
-                    "Round" => at.push(whole(Expr::of(sym::PLUS, vec![u.clone(), Expr::rat(Rat::frac(1, 2))]))),
-                    _ => {}
-                }
-            }
-        }
-        true
-    });
-    at.into_iter().try_for_each(|c| cx.need(c))
 }
 fn derive(cx: &mut Cx, a: &[Expr]) -> F {
     let f = &a[0];
@@ -79,7 +85,10 @@ fn derive(cx: &mut Cx, a: &[Expr]) -> F {
         let once = Expr::fn2(sym::D, f.clone(), x.clone());
         return Ok(Found::Again(Expr::fn2(sym::D, once, Expr::list(vec![x, Expr::from(k - 1)]))));
     }
-    jumps(cx, f, &x)?;
+    // Where cases meet there may be no slope.
+    for c in quod_engine::cases::derivatives(f, &[(x.clone(), n.unwrap_or(1) as u32)]).1 {
+        quod_engine::conditions::tidy_condition(&c).into_iter().try_for_each(|c| cx.need(c))?;
+    }
     let hidden = f.rebuild_with(&|t| names.iter().find(|n| n.0 == *t).map(|n| n.1.clone()), &mut |t| t);
     let Some((v, said)) = ask(cx, "D", &[hidden, a[1].clone()])? else { return Ok(Found::Nothing) };
     if names.is_empty() {
@@ -164,7 +173,7 @@ fn primed(cx: &mut Cx, head: &Expr, a: &[Expr]) -> R {
 
 // ---------- integrals ----------
 fn found(cx: &mut Cx, f: &Expr, x: &Expr, a: Antiderivative) -> F {
-    a.conditions.into_iter().try_for_each(|c| cx.need(c))?;
+    a.conditions.into_iter().try_for_each(|c| cx.covers(c))?;
     if !a.jumps.is_empty() {
         let v: Vec<String> = a.jumps.iter().map(|j| format!("{j}")).collect();
         cx.note(format!("This formula jumps at {x} = {} although the integrand is continuous there, so do not subtract its values across that point.", v.join(", ")));
@@ -180,7 +189,8 @@ fn found(cx: &mut Cx, f: &Expr, x: &Expr, a: Antiderivative) -> F {
         }
     })
 }
-/// quod-integrate first. The budget is what is left of the meter, at most its own default.
+/// quod-integrate first. The budget is what is left of the meter, at most its own default. The integrand arrives as it was
+/// typed: only here it is known that `x` runs over a range.
 fn integral(cx: &mut Cx, a: &[Expr]) -> F {
     if let Some([o, p]) = a[a.len() - 1].args_if(sym::RULE).filter(|_| a.len() > 2) {
         if o.is_sym("Assumptions") {
@@ -188,14 +198,36 @@ fn integral(cx: &mut Cx, a: &[Expr]) -> F {
         }
         return cx.refuse(Kind::Unsupported, format!("Integrate does not know the option {}", o.text(60).0));
     }
+    let mut now = own_names(cx, a)?;
     if a.len() > 2 {
-        // The last variable is the innermost.
-        let inner = Expr::call("Integrate", vec![a[0].clone(), a[a.len() - 1].clone()]);
-        let v = cx.value(&inner)?;
-        if v == inner {
-            return Ok(Found::Nothing);
+        // The last variable is the innermost, and its integral is the integrand of the others.
+        let inner = Expr::call("Integrate", vec![now[0].clone(), now[now.len() - 1].clone()]);
+        return Ok(Found::Again(Expr::call("Integrate", [vec![inner], now[1..now.len() - 1].to_vec()].concat())));
+    }
+    now[1] = match range(&now[1]).filter(|r| !r.1.is_empty()).map(|(x, r)| (x.clone(), r.to_vec())) {
+        Some((x, r)) => {
+            let r = r.iter().map(|e| { let e = cx.with_assumed(e, &[])?; cx.value(&e) }).collect::<Result<Vec<_>, _>>()?;
+            Expr::list(std::iter::once(x).chain(r).collect())
         }
-        return Ok(Found::Again(Expr::call("Integrate", [vec![v], a[1..a.len() - 1].to_vec()].concat())));
+        None => cx.value(&now[1])?,
+    };
+    let (x, given) = match now[1].args_if(sym::LIST) {
+        Some([x, lo, hi]) => (x.clone(), between(x, lo, hi)),
+        Some([x, ..]) => (x.clone(), vec![]),
+        _ => (now[1].clone(), vec![]),
+    };
+    if x.as_sym().is_none() || is_infinite(&x) {
+        return cx.refuse(Kind::Input, format!("{} is not a variable", x.text(60).0));
+    }
+    let span = if now[1].is_list() { Span::Interval } else { Span::Function };
+    let Some(body) = all_at_once(cx, &now[0], &x, &given, span)? else { return Ok(Found::Nothing) };
+    now[0] = body;
+    if now != a {
+        // The same question with its parts worked out: a proof is about that one.
+        return Ok(Found::Again(Expr::call("Integrate", now)));
+    }
+    if a[0].any(&mut |t| t.head_sym() == Some(sym::INTEGRATE)) {
+        return Ok(Found::Nothing);
     }
     let f = &a[0];
     if let Some((x, r)) = range(&a[1]) {
@@ -236,7 +268,7 @@ fn definite(cx: &mut Cx, a: &[Expr], f: &Expr, x: &Expr, lo: &Expr, hi: &Expr) -
         // What was proved is that an antiderivative was differentiated back and has these values at the ends. That it is
         // continuous between them comes from interval arithmetic, not from the checker.
         Found::Proved(v, p) => {
-            p.conditions().iter().try_for_each(|c| cx.need(c.clone()))?;
+            p.conditions().iter().try_for_each(|c| cx.covers(c.clone()))?;
             Found::Weak(v, Basis::Certified)
         }
         r => r,
@@ -285,7 +317,7 @@ fn by_ends(cx: &mut Cx, f: &Expr, x: &Expr, p: &Expr, q: &Expr) -> Result<Option
     }
     // Conditions about the variable are settled by the continuity; others stay.
     for c in big.conditions.iter().chain(proof.conditions()).filter(|c| !c.contains(x)) {
-        cx.need(c.clone())?;
+        cx.covers(c.clone())?;
     }
     // A shorter form, if it is certain to be the same number.
     let v = ask(cx, "Simplify", std::slice::from_ref(&v))?.map(|s| s.0).filter(|s| s.leaves() < v.leaves() && check::equal(&v, s).is_some()).unwrap_or(v);
@@ -295,19 +327,38 @@ fn quadrature(cx: &mut Cx, a: &[Expr]) -> F {
     if a.len() > 2 {
         return Ok(Found::Nothing);
     }
+    let a = own_names(cx, a)?;
     let Some((x, [lo, hi])) = range(&a[1]).map(|(x, r)| (x.clone(), r)) else { return cx.refuse(Kind::Input, "NIntegrate needs a range such as {x, 0, 1}") };
-    let (y, f) = within(cx, &x, &a[0])?;
     let (lo, hi) = (cx.value(lo)?, cx.value(hi)?);
-    search(cx, "NIntegrate", &[f, Expr::list(vec![y, lo, hi])])
+    let Some(f) = all_at_once(cx, &a[0], &x, &between(&x, &lo, &hi), Span::Interval)? else { return Ok(Found::Nothing) };
+    search(cx, "NIntegrate", &[f, Expr::list(vec![x, lo, hi])])
 }
 
 // ---------- limits, series, sums ----------
 fn limit(cx: &mut Cx, a: &[Expr]) -> F {
-    if a.len() < 2 || a.iter().any(|x| x.is_list()) {
+    if a.len() < 2 {
         return Ok(Found::Nothing);
     }
-    if let Some([x, _]) = a[1].args_if(sym::RULE) {
-        unknown(cx, x)?;
+    let mut now = own_names(cx, a)?;
+    for e in &mut now[1..] {
+        *e = cx.with_assumed(e, &[])?;
+        *e = cx.value(e)?;
+    }
+    if now.iter().any(|x| x.is_list()) {
+        return Ok(if now == a { Found::Nothing } else { Found::Again(Expr::call("Limit", now)) });
+    }
+    match now[1].args_if(sym::RULE) {
+        Some([x, _]) => {
+            unknown(cx, x)?;
+            if x.as_sym().is_some() {
+                let Some(body) = all_at_once(cx, &now[0], &x.clone(), &[], Span::Near)? else { return Ok(Found::Nothing) };
+                now[0] = body;
+            }
+        }
+        _ => now[0] = cx.value(&now[0])?,
+    }
+    if now != a {
+        return Ok(Found::Again(Expr::call("Limit", now)));
     }
     if let Some(o) = a.get(2) {
         match o.args_if(sym::RULE) {
@@ -318,6 +369,19 @@ fn limit(cx: &mut Cx, a: &[Expr]) -> F {
     }
     search(cx, "Limit", a)
 }
+fn expansion(cx: &mut Cx, a: &[Expr]) -> F {
+    let Some([x, _, _]) = a[1].args_if(sym::LIST) else { return cx.refuse(Kind::Input, "Write series as Series[f, {x, a, n}]") };
+    unknown(cx, x)?;
+    if x.as_sym().is_some() {
+        let Some(body) = all_at_once(cx, &a[0], x, &[], Span::Near)? else { return Ok(Found::Nothing) };
+        if body != a[0] {
+            return Ok(Found::Again(Expr::call("Series", vec![body, a[1].clone()])));
+        }
+    }
+    search(cx, "Series", a)
+}
+/// More terms than this are not worked out one by one.
+const TERMS: i128 = 10_000_000;
 /// Sums and products over a range that is not a short run of whole numbers, and several ranges.
 fn add_up(cx: &mut Cx, name: &str, a: &[Expr]) -> F {
     if a.len() > 2 {
@@ -325,22 +389,10 @@ fn add_up(cx: &mut Cx, name: &str, a: &[Expr]) -> F {
         let inner = Expr::call(name, vec![a[0].clone(), a[a.len() - 1].clone()]);
         return Ok(Found::Again(Expr::call(name, [vec![inner], a[1..a.len() - 1].to_vec()].concat())));
     }
+    let typed = a;
+    let a = own_names(cx, a)?;
     let Some((k, r)) = range(&a[1]).map(|(k, r)| (k.clone(), r.to_vec())) else { return cx.refuse(Kind::Input, format!("{name} needs a range such as {{k, 1, n}}")) };
     let r: Vec<Expr> = r.iter().map(|x| cx.value(x)).collect::<Result<_, _>>()?;
-    let whole = |e: &Expr| e.as_i64();
-    if name == "Product" && r.iter().all(|e| whole(e).is_some()) {
-        let (p, q, d) = match r[..] {
-            [ref q] => (1, whole(q).unwrap(), 1),
-            [ref p, ref q] => (whole(p).unwrap(), whole(q).unwrap(), 1),
-            [ref p, ref q, ref d] => (whole(p).unwrap(), whole(q).unwrap(), whole(d).unwrap()),
-            _ => (0, i64::MAX, 1),
-        };
-        if d > 0 && q.saturating_sub(p) / d < 5000 {
-            // Term by term, as the definition says.
-            let terms = Expr::call("Table", vec![a[0].clone(), Expr::list([vec![k], r].concat())]);
-            return Ok(Found::Again(Expr::call("Apply", vec![Expr::sym("Times"), terms])));
-        }
-    }
     let (lo, hi) = match &r[..] {
         [hi] => (Expr::from(1), hi.clone()),
         [lo, hi] => (lo.clone(), hi.clone()),
@@ -353,40 +405,87 @@ fn add_up(cx: &mut Cx, name: &str, a: &[Expr]) -> F {
         }
         _ => return cx.refuse(Kind::Unsupported, format!("{name} works with ranges in steps of 1")),
     };
-    let (j, f) = within(cx, &k, &a[0])?;
-    let spec = Expr::list(vec![j.clone(), lo.clone(), hi.clone()]);
-    let args = [f.clone(), spec];
-    let Some((v, said)) = ask(cx, name, &args)? else {
-        if whole(&lo).is_some() && whole(&hi).is_some() {
-            return cx.refuse(Kind::Budget, format!("{} terms are too many to work out one by one, and no formula was found", hi.as_i64().unwrap() as i128 - lo.as_i64().unwrap() as i128 + 1));
+    let count = lo.as_i64().zip(hi.as_i64()).map(|(p, q)| (q as i128 - p as i128 + 1).max(0));
+    // Term by term, as the definition says.
+    let one_by_one = |cx: &mut Cx| {
+        if let Some(n) = count.filter(|n| *n > TERMS) {
+            return cx.refuse(Kind::Budget, format!("{n} terms are too many to work out one by one, and no formula was found"));
         }
-        return Ok(Found::Nothing);
+        let terms = Expr::call("Table", vec![a[0].clone(), Expr::list([vec![k.clone()], r.clone()].concat())]);
+        Ok(Found::Again(Expr::call("Apply", vec![Expr::sym(if name == "Sum" { "Plus" } else { "Times" }), terms])))
     };
-    if v.head_name() != Some(name) && !is_infinite(&lo) && !is_infinite(&hi) && whole(&lo).zip(whole(&hi)).is_none() {
+    if count.is_some_and(|n| n <= 1000) {
+        return one_by_one(cx);
+    }
+    let mut given = vec![Expr::fn2(sym::ELEMENT, k.clone(), Expr::symbol(sym::INTEGERS))];
+    given.extend((!is_infinite(&lo)).then(|| Expr::fn2(sym::GREATER_EQUAL, k.clone(), lo.clone())));
+    given.extend((!is_infinite(&hi)).then(|| Expr::fn2(sym::LESS_EQUAL, k.clone(), hi.clone())));
+    if lo.as_i64().is_none() {
+        given.remove(0);
+    }
+    let Some(f) = all_at_once(cx, &a[0], &k, &given, Span::Whole)? else { return if count.is_some() { one_by_one(cx) } else { Ok(Found::Nothing) } };
+    let (lo, hi) = (cx.with_assumed(&lo, &[])?, cx.with_assumed(&hi, &[])?);
+    if is_infinite(&hi) || is_infinite(&lo) {
+        return search(cx, name, &[f, Expr::list(vec![k, lo, hi])]);
+    }
+    // A formula for every upper limit, where the terms do not depend on it. It is worth more than one for this number,
+    // because it can be compared with sums that were added up.
+    let shares = hi.variables().iter().any(|v| f.contains(v));
+    let n = if shares || hi.as_sym().is_some() { hi.clone() } else { Expr::sym("\u{1}n") };
+    let Some((v, said)) = ask(cx, name, &[f.clone(), Expr::list(vec![k.clone(), lo.clone(), n.clone()])])?.filter(|v| !v.0.any(&mut |t| t.head_name() == Some(name))) else {
+        return if count.is_some() { one_by_one(cx) } else { Ok(Found::Nothing) };
+    };
+    let none = Expr::from((name == "Product") as i64);
+    let below = lo.as_i64().map(|l| Expr::from(l - 1));
+    let mut sure = false;
+    let mut empty = false;
+    if let Some(low) = lo.as_i64().filter(|_| n.as_sym().is_some()) {
+        if !agrees(cx, name, &f, &k, low, &n, &v)? {
+            return if count.is_some() { one_by_one(cx) } else { Ok(Found::Nothing) };
+        }
+        sure = true;
+        let at = v.subst_raw(&n, below.as_ref().unwrap());
+        empty = cx.attempt(&at, 100_000)?.is_ok_and(|w| w == none);
+    }
+    if count.is_none() {
         // The formula counts the terms, and stands for something else between two whole numbers: k from 1 to 5/2 stops at 2.
-        let end = if whole(&lo).is_some() { hi.clone() } else { cx.value(&Expr::call("Subtract", vec![hi.clone(), lo.clone()]))? };
-        cx.need(Expr::call("GreaterEqual", vec![hi.clone(), lo.clone()]))?;
-        cx.need(Expr::fn2(sym::ELEMENT, end, Expr::symbol(sym::INTEGERS)))?;
+        let end = if lo.as_i64().is_some() { hi.clone() } else { cx.value(&Expr::call("Subtract", vec![hi.clone(), lo.clone()]))? };
+        cx.covers(Expr::call("GreaterEqual", vec![hi.clone(), if empty { below.unwrap() } else { lo.clone() }]))?;
+        cx.covers(Expr::fn2(sym::ELEMENT, end, Expr::symbol(sym::INTEGERS)))?;
     }
-    // If nothing in the call had to be worked out, the checker can be asked about the call itself.
-    let same = f == a[0] && a[1].args() == args[1].args();
-    if let (true, "Sum", true) = (same, name, hi.as_sym().is_some()) {
-        if let Some(p) = check::sum(&v, &f, &j, &lo, &hi) {
-            return Ok(Found::Proved(v, p));
+    if name == "Sum" && n.as_sym().is_some() {
+        if let Some(p) = check::sum(&v, &f, &k, &lo, &n) {
+            // If nothing in the call had to be worked out, the proof is about the call itself.
+            if n == hi && f == typed[0] && typed[1].args() == [k.clone(), lo.clone(), hi.clone()] {
+                return Ok(Found::Proved(v, p));
+            }
+            let put = |c: &Expr| c.subst_raw(&n, &hi);
+            p.conditions().iter().filter(|c| count.is_none() || !c.contains(&n)).try_for_each(|c| cx.covers(put(c)))?;
+            return Ok(Found::Weak(put(&v), Basis::Certified));
         }
     }
-    let r = judge(cx, name, &args, v, &said)?;
-    Ok(match r {
-        // Proved of the call with its parts worked out.
-        Found::Proved(v, p) if !same => {
-            p.conditions().iter().try_for_each(|c| cx.need(c.clone()))?;
-            Found::Weak(v, Basis::Certified)
-        }
-        r => r,
-    })
+    let v = v.subst_raw(&n, &hi);
+    if sure {
+        said.iter().for_each(|s| cx.note(format!("{s}.")));
+        cx.note("The formula was compared with sums that were added up term by term.");
+        return Ok(Found::Weak(v, Basis::Sampled));
+    }
+    judge(cx, name, &[f, Expr::list(vec![k, lo, hi])], v, &said)
 }
-
-// ---------- decimals ----------
+/// How many upper limits a formula is tried with.
+const TRIES: i64 = 12;
+/// Does the formula `v` for the sum of `f` from `low` to `n` give what adding the terms gives, for the first few `n`?
+fn agrees(cx: &mut Cx, name: &str, f: &Expr, k: &Expr, low: i64, n: &Expr, v: &Expr) -> Result<bool, Stop> {
+    let h = if name == "Sum" { sym::PLUS } else { sym::TIMES };
+    for hi in low..low + TRIES {
+        let terms: Vec<Expr> = (low..=hi).map(|j| f.subst_raw(k, &Expr::from(j)).subst_raw(n, &Expr::from(hi))).collect();
+        let (Ok(a), Ok(b)) = (cx.attempt(&Expr::of(h, terms), 2_000_000)?, cx.attempt(&v.subst_raw(n, &Expr::from(hi)), 2_000_000)?) else { return Ok(false) };
+        if a != b && check::equal(&a, &b).is_none() && numeric::agree(&a, &b).is_none() {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
 
 // ---------- equations ----------
 const EVERYWHERE: &str = "True wherever both sides are defined";
@@ -401,12 +500,55 @@ fn free(cx: &mut Cx, x: &Expr) -> Result<(), Stop> {
 }
 /// The question with its first argument worked out while nothing is taken for granted about the unknowns. Without that,
 /// `x^2 + 1 == 0` would already be False when it arrives, because names stand for real numbers unless told otherwise.
+/// Where the equation is another one for some values of the unknown, each is asked about where it applies.
 fn asked(cx: &mut Cx, name: &str, a: &[Expr], unknowns: Vec<Expr>) -> Result<Option<Expr>, Stop> {
-    let any = unknowns.into_iter().filter(|x| x.as_sym().is_some()).map(|x| Expr::fn2(sym::ELEMENT, x, Expr::sym("Complexes"))).collect();
+    let any = unknowns.iter().filter(|x| x.as_sym().is_some()).map(|x| Expr::fn2(sym::ELEMENT, x.clone(), Expr::sym("Complexes"))).collect();
+    let e = cx.with_assumed(&Expr::call("Assuming", vec![Expr::list(any), a[0].clone()]), &unknowns)?;
     let mut v = a.to_vec();
-    v[0] = cx.value(&Expr::call("Assuming", vec![Expr::list(any), a[0].clone()]))?;
+    if let ([x], "Solve" | "NSolve" | "Roots" | "Reduce", 2..) = (&unknowns[..], name, a.len()) {
+        if let Some(cases) = Some(x).filter(|x| x.as_sym().is_some()).map(|x| cx.over(&e, x, &[], Span::Line)).transpose()?.and_then(|r| r.ok()) {
+            if cases.len() > 1 {
+                return by_cases(cx, name, a, x, cases).map(Some);
+            }
+            v[0] = cases[0].value.clone();
+            let e = Expr::call(name, v);
+            return Ok((e.args() != a).then_some(e));
+        }
+    }
+    v[0] = cx.value(&e)?;
     let e = Expr::call(name, v);
     Ok((e.args() != a).then_some(e))
+}
+/// The solutions of each case that lie where it applies.
+fn by_cases(cx: &mut Cx, name: &str, a: &[Expr], x: &Expr, cases: Vec<Case>) -> Result<Expr, Stop> {
+    let mut out: Vec<Expr> = vec![];
+    for c in cases.into_iter().filter(|c| !c.value.is(sym::FALSE)) {
+        let when = if let [w] = &c.when[..] { w.clone() } else { Expr::of(sym::AND, c.when.clone()) };
+        if name == "Reduce" {
+            let v = if c.value.is(sym::TRUE) { c.value } else { cx.value(&Expr::call(name, vec![c.value, x.clone()]))? };
+            if v.head_name() == Some(name) {
+                return cx.refuse(Kind::Unsupported, format!("No method was found where {}", when.text(80).0));
+            }
+            out.push(Expr::fn2(sym::AND, when, v));
+            continue;
+        }
+        let point = c.when.iter().find_map(|w| w.args_if(sym::EQUAL).filter(|e| e[0] == *x && e[1].is_number()).map(|e| e[1].clone()));
+        let found = match (point, c.value.is(sym::TRUE)) {
+            (Some(p), true) => Expr::list(vec![Expr::list(vec![Expr::fn2(sym::RULE, x.clone(), p)])]),
+            (None, true) => return cx.refuse(Kind::Unsupported, format!("The equation holds wherever {}, so its solutions cannot be listed. Reduce can describe them", when.text(80).0)),
+            _ => cx.value(&Expr::call(name, [vec![c.value], a[1..].to_vec()].concat()))?,
+        };
+        for s in found.args_if(sym::LIST).unwrap_or(&[Expr::null()]) {
+            let Some([r]) = s.args_if(sym::LIST) else { return cx.refuse(Kind::Unsupported, format!("No method was found where {}", when.text(80).0)) };
+            let t = cx.value(&when.subst_raw(x, &r.args()[1]))?;
+            if t.is(sym::TRUE) {
+                out.push(s.clone());
+            } else if !t.is(sym::FALSE) {
+                return cx.refuse(Kind::Unsupported, format!("It could not be decided whether {} holds for the solution {}", when.text(80).0, r.text(80).0));
+            }
+        }
+    }
+    Ok(if name == "Reduce" { Expr::of(sym::OR, out) } else { Expr::list(out) })
 }
 fn solve(cx: &mut Cx, name: &str, a: &[Expr]) -> F {
     let v = if a.len() > 1 { unknowns(a) } else { a[0].variables() };
@@ -467,8 +609,13 @@ fn domain_of(cx: &mut Cx, a: &[Expr]) -> F {
 fn find_root(cx: &mut Cx, a: &[Expr]) -> F {
     let Some((x, [start])) = range(&a[1]).map(|(x, r)| (x.clone(), r)) else { return cx.refuse(Kind::Input, "FindRoot needs a starting point such as {x, 1}") };
     free(cx, &x)?;
-    let f = cx.value(&a[0])?;
     let start = cx.value(start)?;
+    // An equation asks where the difference of its sides is 0.
+    let f = match a[0].args_if(sym::EQUAL) {
+        Some([l, r]) => Expr::call("Subtract", vec![l.clone(), r.clone()]),
+        _ => a[0].clone(),
+    };
+    let Some(f) = all_at_once(cx, &f, &x, &[], Span::Interval)? else { return Ok(Found::Nothing) };
     let Some((v, _)) = ask(cx, "FindRoot", &[f.clone(), Expr::list(vec![x.clone(), start])])? else { return Ok(Found::Nothing) };
     let near = v.args().first().and_then(|r| numeric::real(r.args().get(1)?)).is_some_and(|t| {
         let g = quod_engine::solve::residual(&f);
@@ -490,6 +637,9 @@ fn bound(a: &[Expr]) -> Vec<Expr> {
 fn approaching(a: &[Expr]) -> Vec<Expr> {
     a.get(1).and_then(|r| r.args_if(sym::RULE)?.first().cloned()).into_iter().collect()
 }
+fn expanding(a: &[Expr]) -> Vec<Expr> {
+    a.get(1).and_then(|r| r.args_if(sym::LIST)?.first().cloned()).into_iter().collect()
+}
 fn unknowns(a: &[Expr]) -> Vec<Expr> {
     a.get(1).map_or(vec![], |v| v.args_if(sym::LIST).map_or(vec![v.clone()], |v| v.to_vec()))
 }
@@ -499,11 +649,12 @@ const fn f(name: &'static str, usage: &'static str) -> Function {
 pub const FUNCTIONS: &[Function] = &[
     f("D", "D[f, x] is the derivative; D[f, {x, n}] the n-th").args(2, usize::MAX).search(derive, claims::derivative).examples(&[("D[Sin[x^2],x]", "2 x Cos[x^2]"), ("D[BesselJ[0,x],x]", "(BesselJ[-1,x]-BesselJ[1,x])/2")]),
     f("Derivative", "f'[x] is the derivative of f at x").on_head(primed).examples(&[("Sin'[x]", "Cos[x]")]),
-    f("Integrate", "Integrate[f, x] is an antiderivative; Integrate[f, {x, a, b}] the integral from a to b").args(2, usize::MAX).nearly().binds(bound).search(integral, claims::antiderivative).examples(&[("Integrate[x Exp[x],x]", "(x-1) E^x"), ("Integrate[Sin[x],{x,0,Pi}]", "2")]),
-    f("NIntegrate", "NIntegrate[f, {x, a, b}] is the integral as a decimal").args(2, usize::MAX).attrs(HOLD_ALL).nearly().binds(bound).search(quadrature, claims::never),
-    f("Limit", "Limit[f, x -> a]; Limit[f, x -> a, Direction -> \"FromAbove\"] from the right").args(1, 3).nearly().binds(approaching).search(limit, claims::never).examples(&[("Limit[Sin[x]/x,x->0]", "1")]),
-    f("Sum", "Sum[f, {k, a, b}] adds f for k from a to b").args(2, usize::MAX).attrs(HOLD_ALL).binds(bound).search(|cx, a| add_up(cx, "Sum", a), claims::sum).examples(&[("Sum[k,{k,1,n}]", "n (n+1)/2")]),
-    f("Product", "Product[f, {k, a, b}] multiplies f for k from a to b").args(2, usize::MAX).attrs(HOLD_ALL).binds(bound).search(|cx, a| add_up(cx, "Product", a), claims::never).examples(&[("Product[k,{k,1,5}]", "120")]),
+    f("Integrate", "Integrate[f, x] is an antiderivative; Integrate[f, {x, a, b}] the integral from a to b").args(2, usize::MAX).attrs(HOLD_ALL).nearly().covers().binds(bound).search(integral, claims::antiderivative).examples(&[("Integrate[x Exp[x],x]", "(x-1) E^x"), ("Integrate[Sin[x],{x,0,Pi}]", "2")]),
+    f("NIntegrate", "NIntegrate[f, {x, a, b}] is the integral as a decimal").args(2, usize::MAX).attrs(HOLD_ALL).nearly().covers().binds(bound).search(quadrature, claims::never),
+    f("Limit", "Limit[f, x -> a]; Limit[f, x -> a, Direction -> \"FromAbove\"] from the right").args(1, 3).attrs(HOLD_ALL).nearly().binds(approaching).search(limit, claims::never).examples(&[("Limit[Sin[x]/x,x->0]", "1")]),
+    f("Series", "Series[f, {x, a, n}] is the expansion of f about x = a up to order n").args(2, 2).attrs(HOLD_FIRST).nearly().binds(expanding).search(expansion, claims::never).examples(&[("Normal[Series[Exp[x],{x,0,2}]]", "1+x+x^2/2")]),
+    f("Sum", "Sum[f, {k, a, b}] adds f for k from a to b").args(2, usize::MAX).attrs(HOLD_ALL).covers().binds(bound).search(|cx, a| add_up(cx, "Sum", a), claims::sum).examples(&[("Sum[k,{k,1,n}]", "n (n+1)/2")]),
+    f("Product", "Product[f, {k, a, b}] multiplies f for k from a to b").args(2, usize::MAX).attrs(HOLD_ALL).covers().binds(bound).search(|cx, a| add_up(cx, "Product", a), claims::never).examples(&[("Product[k,{k,1,5}]", "120")]),
     f("Solve", "Solve[equation, x] looks for exact solutions").args(1, 3).attrs(HOLD_FIRST).binds(unknowns).search(|cx, a| solve(cx, "Solve", a), claims::solutions).examples(&[("Solve[x^2==4,x]", "{{x->-2},{x->2}}")]),
     f("Roots", "the solutions of an equation").args(1, 3).attrs(HOLD_FIRST).binds(unknowns).search(|cx, a| solve(cx, "Roots", a), claims::solutions).examples(&[("Roots[x^2==4,x]", "{{x->-2},{x->2}}")]),
     f("NSolve", "NSolve[equation, x] looks for solutions as decimals").args(1, 3).attrs(HOLD_FIRST).binds(unknowns).search(|cx, a| solve(cx, "NSolve", a), claims::solutions),

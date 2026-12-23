@@ -149,7 +149,7 @@ impl Record {
         };
         let all = self.conditions();
         let c = |w: &[Why]| -> Vec<String> { all.iter().filter(|c| w.contains(&c.why)).map(|c| c.pred.text(SHOWN).0).collect() };
-        for (label, v) in [("valid when", c(&[Why::Rewrite, Why::Assumed])), ("taking", c(&[Why::Default, Why::Undecided]))] {
+        for (label, v) in [("valid when", c(&[Why::Rewrite, Why::Formula, Why::Assumed])), ("taking", c(&[Why::Default, Why::Undecided]))] {
             if !v.is_empty() {
                 s += &format!("\n  {label}  {}", v.join(",  "));
             }

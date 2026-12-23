@@ -216,10 +216,16 @@ pub fn sum(s: &Expr, f: &Expr, k: &Expr, lo: &Expr, n: &Expr) -> Option<Proof> {
         return None;
     }
     let prev = s.subst_raw(n, &Expr::call("Plus", vec![n.clone(), Expr::from(-1)]));
-    let base = equal(&s.subst_raw(n, lo), &f.subst_raw(k, lo))?;
+    // The sum of no terms is 0. Where the formula says so too, the induction starts there and covers one case more.
+    let below = num::value(lo).map(|v| Expr::rat(&v - &Rat::from(1)));
+    let empty = below.and_then(|b| Some((equal(&s.subst_raw(n, &b), &Expr::from(0))?, b)));
+    let (base, from) = match empty {
+        Some(e) => e,
+        None => (equal(&s.subst_raw(n, lo), &f.subst_raw(k, lo))?, lo.clone()),
+    };
     let step = equal(&minus(s, &prev), &f.subst_raw(k, n))?;
     let mut given = Proof::all(vec![base, step])?.given;
-    given.push(Expr::call("GreaterEqual", vec![n.clone(), lo.clone()]));
+    given.push(Expr::call("GreaterEqual", vec![n.clone(), from]));
     let all = Expr::call("Sum", vec![f.clone(), Expr::list(vec![k.clone(), lo.clone(), n.clone()])]);
     Some(Proof::new(Kind::Induction, eqn(&all, s), given))
 }

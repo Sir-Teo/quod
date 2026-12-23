@@ -94,6 +94,22 @@ pub fn num_mul(a: &Expr, b: &Expr) -> Expr {
     }
     num_op(a, b, |x, y| x * y, |x, y| x * y)
 }
+/// Many exact numbers put together two by two: one after the other, the last ones would all meet a very long one.
+fn together(mut v: Vec<Expr>, start: Expr, op: fn(&Expr, &Expr) -> Expr) -> Expr {
+    while v.len() > 1 {
+        let mut next = Vec::with_capacity(v.len() / 2 + 1);
+        for p in v.chunks(2) {
+            let bits = |e: &Expr| e.as_rat().map_or(0, |r| r.num().bits() + r.den().bits()) as u64 / 64;
+            // Finding what cancels takes one division for every two bits.
+            if !work::spend(4 + p.iter().map(|e| bits(e) * (4 + 32 * bits(e))).sum::<u64>()) {
+                return start;
+            }
+            next.push(if let [a, b] = p { op(a, b) } else { p[0].clone() });
+        }
+        v = next;
+    }
+    v.pop().map_or(start.clone(), |n| op(&n, &start))
+}
 fn is_inexact(e: &Expr) -> bool {
     matches!(e.node(), Node::Real(_))
 }
@@ -181,9 +197,12 @@ pub fn plus(args: Vec<Expr>) -> Expr {
     let mut idx: HashMap<Expr, usize> = HashMap::new();
     let mut stack: Vec<Expr> = args.into_iter().rev().collect();
     let (mut pinf, mut ninf, mut cinf) = (false, false, false);
+    let (mut exact, many) = (vec![], stack.len() > 16);
     while let Some(t) = stack.pop() {
         if let Some(a) = t.args_of("Plus") {
             stack.extend(a.iter().rev().cloned());
+        } else if many && t.as_rat().is_some() {
+            exact.push(t);
         } else if t.is_number() {
             num = num_add(&num, &t);
         } else if t.is_sym("Indeterminate") {
@@ -204,6 +223,9 @@ pub fn plus(args: Vec<Expr>) -> Expr {
                 }
             }
         }
+    }
+    if many {
+        num = together(exact, num, num_add);
     }
     if (pinf && ninf) || (cinf && (pinf || ninf)) {
         return s("Indeterminate");
@@ -250,9 +272,12 @@ pub fn times(args: Vec<Expr>) -> Expr {
     let mut stack: Vec<Expr> = args.into_iter().rev().collect();
     let mut icount = 0i64;
     let mut inf = 0;
+    let (mut exact, many) = (vec![], stack.len() > 16);
     while let Some(t) = stack.pop() {
         if let Some(a) = t.args_of("Times") {
             stack.extend(a.iter().rev().cloned());
+        } else if many && t.as_rat().is_some() {
+            exact.push(t);
         } else if t.is_number() {
             c = num_mul(&c, &t);
         } else if t.is_sym("Indeterminate") {
@@ -273,6 +298,9 @@ pub fn times(args: Vec<Expr>) -> Expr {
                 }
             }
         }
+    }
+    if many {
+        c = together(exact, c, num_mul);
     }
     if inf > 0 {
         if c.is_int(0) {
@@ -602,6 +630,8 @@ fn exp_canonical(e: &Expr) -> Expr {
 /// Rebuild an expression bottom-up in canonical form, without user definitions.
 pub fn canon(e: &Expr) -> Expr {
     match e.node() {
+        // What comes out is not used once the limit is reached.
+        Node::Fn(..) if !work::spend(4) => e.clone(),
         Node::Fn(h, a) => {
             let v: Vec<Expr> = a.iter().map(canon).collect();
             match h.as_sym() {

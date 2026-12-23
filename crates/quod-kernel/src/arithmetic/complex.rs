@@ -15,16 +15,28 @@ type Pair = (Expr, Expr);
 fn sign_ball(x: &RealBall) -> RealBall {
     x.sign().map_or_else(|| &RealBall::zero().plus_error(quod_num::Mag::pow2(0)) * &RealBall::one(), |s| RealBall::from(s as i64))
 }
+fn step_ball(x: &RealBall) -> RealBall {
+    let half = RealBall::from(1).mul_2k(-1);
+    x.sign().map_or_else(|| half.plus_error(quod_num::Mag::pow2(-1)), |s| RealBall::from((s >= 0) as i64))
+}
 fn arg_ball(z: &ComplexBall) -> RealBall {
     if z.contains_zero() { RealBall::unknown() } else { RealBall::atan2(&z.im, &z.re) }
 }
 pub(super) static ABS: Elementary = Elementary::new("Abs", f64::abs).iv(|x| x.abs()).ball(|x| x.abs()).complex_ball(|z| z.abs().into()).slope("Sign[x]", super::numeric);
 pub(super) static SIGN: Elementary = Elementary::new("Sign", |x| if x == 0.0 { 0.0 } else { x.signum() }).iv(|x| x.sign()).ball(sign_ball).complex_ball(|z| if z.is_real() { sign_ball(&z.re).into() } else { z / &z.abs().into() });
+pub(super) static UNIT_STEP: Elementary = Elementary::new("UnitStep", |x| if x >= 0.0 { 1.0 } else { x.min(0.0) * 0.0 }).ball(step_ball);
 pub(super) static RE: Elementary = Elementary::new("Re", |x| x).iv(|x| x).ball(|x| x.clone()).complex_ball(|z| z.re.clone().into()).slope("1", super::numeric);
 pub(super) static IM: Elementary = Elementary::new("Im", |_| 0.0).iv(|_| 0.0.into()).ball(|_| RealBall::zero()).complex_ball(|z| z.im.clone().into()).slope("0", super::numeric);
 pub(super) static CONJUGATE: Elementary = Elementary::new("Conjugate", |x| x).iv(|x| x).ball(|x| x.clone()).complex_ball(|z| z.conj()).slope("1", super::numeric);
 pub(super) static ARG: Elementary = Elementary::new("Arg", |x| if x > 0.0 { 0.0 } else if x < 0.0 { std::f64::consts::PI } else { f64::NAN }).ball(|x| arg_ball(&x.clone().into())).complex_ball(|z| arg_ball(z).into());
 
+pub(super) fn unit_step(cx: &mut Cx, a: &[Expr]) -> R {
+    if a.len() > 1 {
+        return Ok(Out::Eval(Expr::of(sym::TIMES, a.iter().map(|x| Expr::call("UnitStep", vec![x.clone()])).collect())));
+    }
+    let on = Expr::fn2(sym::GREATER_EQUAL, a[0].clone(), zero());
+    Ok(cx.decide(&on).map_or(Out::Same, |on| Out::Done((on as i64).into())))
+}
 fn zero() -> Expr {
     Expr::from(0)
 }

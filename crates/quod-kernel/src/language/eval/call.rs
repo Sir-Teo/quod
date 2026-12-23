@@ -9,8 +9,8 @@ impl Kernel {
         let Some(f) = self.reg.get(h) else { return Ok(self.rebuild(Expr::symbol(h), Some(&e), base)) };
         let (imp, (lo, hi), numeric, n) = (f.imp, f.arity, f.numeric, self.vals.len() - base);
         let (has_domain, binds, cases) = (!f.domain.is_empty(), f.binds, f.attrs & attr::CASES == attr::CASES || f.attrs & attr::NUMERIC != 0);
-        let mut inner = binds.map(|b| (b, f.nearly));
-        let behind = self.reg.behind(h, n).map(|f| (f.imp, f.binds, f.nearly));
+        let mut inner = binds.map(|b| (b, f.nearly, f.covers));
+        let behind = self.reg.behind(h, n).map(|f| (f.imp, f.binds, f.nearly, f.covers));
         // Rules by which numbers are computed, and searches, take what they do not know for an unknown number.
         let looks = matches!(imp, Imp::Run(..)) && f.attrs & (attr::NUMERIC | attr::GENERIC) == 0;
         if n == 1 && lo > 1 && f.attrs & (attr::OPERATOR | attr::OPERATOR_LAST) != 0 {
@@ -30,8 +30,8 @@ impl Kernel {
         }
         let mut proof = None;
         let mut out = if takes { self.ask_one(h, imp, binds, looks, base, &mut proof) } else { Ok(Out::Same) };
-        if let (Ok(Out::Same), Some((imp, binds, nearly))) = (&out, behind) {
-            inner = binds.map(|b| (b, nearly));
+        if let (Ok(Out::Same), Some((imp, binds, nearly, covers))) = (&out, behind) {
+            inner = binds.map(|b| (b, nearly, covers));
             (self.cx.used, self.cx.todo) = (Prov::NONE, vec![]);
             out = self.ask_one(h, imp, binds, looks, base, &mut proof);
         }
@@ -80,14 +80,21 @@ impl Kernel {
                 self.cx.noted = self.cx.noted.wrapping_add(1);
             }
         }
-        let bound = inner.map(|(b, nearly)| (b(&self.vals[base..]), nearly));
+        let bound = inner.map(|(b, nearly, covers)| (b(&self.vals[base..]), nearly, covers));
         let mut p = self.drop_args(base);
         if let (true, Ok(Out::Done(v) | Out::Eval(v))) = (cases, &out) {
             p = p.covered(v);
         }
-        if let Some((bound, nearly)) = bound {
+        if let Some((bound, nearly, covers)) = bound {
             p.join(&std::mem::take(&mut self.cx.used));
             p = p.outside(&bound, nearly);
+            if let (true, Ok(Out::Done(v) | Out::Eval(v))) = (covers, &out) {
+                let left = |c: &&Cond| c.why != Why::Number && c.pred.head_sym() != Some(sym::ELEMENT) && bound.iter().any(|x| c.pred.contains(x) && !v.contains(x));
+                if let Some(c) = p.conds().iter().chain(&self.cx.todo).find(left) {
+                    let text = format!("An answer was found that needs {} everywhere in the range, and that could not be shown", c.pred.text(100).0);
+                    return self.cx.refuse(Kind::Unsupported, text);
+                }
+            }
         }
         if let Some(p) = proof.filter(|_| out.is_ok()) {
             self.push(Frame::Proof(p))?;
@@ -138,7 +145,7 @@ impl Kernel {
                     Ok(Some(v)) => {
                         if let Some(p) = proof {
                             self.cx.used = std::mem::take(&mut self.cx.used).vouched();
-                            self.cx.todo.extend(p.conditions().iter().map(|c| Cond::new(c.clone(), Why::Rewrite)));
+                            self.cx.todo.extend(p.conditions().iter().map(|c| Cond::new(c.clone(), Why::Formula)));
                         }
                         self.cx.used.join(&Prov::basis_of(basis));
                         // The checker compares where both sides are defined. A variable that only the question has, as in

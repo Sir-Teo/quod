@@ -5,7 +5,7 @@ use crate::numeric;
 use crate::roots;
 use crate::simplify::*;
 use quod_expr::Expr;
-use quod_num::Rat;
+use quod_num::{work, Rat};
 use quod_poly::Poly;
 
 #[derive(Default)]
@@ -833,7 +833,7 @@ fn transcendental(e: &Expr, x: &Expr, w: &mut Walk, conds: &[Expr], depth: u32) 
     }
     let mut forms = vec![e.clone()];
     let mut k = 0;
-    while k < forms.len() {
+    while k < forms.len() && !work::stopped() {
         let mark = (w.out.len(), w.steps.len(), w.conditions.len(), w.lost);
         if by_kernels(&forms[k], x, w, conds, depth) {
             return true;

@@ -79,6 +79,7 @@ const FUNCTIONS: &[Function] = &[
         Some(sym::FALSE) => Out::Done(0.into()),
         _ => Out::Same,
     })).examples(&[("Boole[{2>1,1>2}]", "{1,0}")]),
+    f("UnitStep", "0 for negative numbers and 1 from 0 on").args(1, usize::MAX).numeric(&complex::UNIT_STEP).run(Exact, complex::unit_step).examples(&[("UnitStep[{-1,0,Pi}]", "{0,1,1}"), ("UnitStep[1,-1]", "0")]),
     f("NumberQ", "is it a number written out?").args(1, 1).run(Exact, |cx, a| is(cx, a, "NumberQ")),
     f("NumericQ", "is it a number, as Sin[1] is?").args(1, 1).run(Exact, |cx, a| is(cx, a, "NumericQ")).examples(&[("NumericQ[Sin[1]]", "True")]),
     f("PrimeQ", "is it a prime number?").attrs(LISTABLE).args(1, 1).run(Exact, integers::is_prime).examples(&[("PrimeQ[97]", "True")]),
@@ -133,7 +134,7 @@ const FUNCTIONS: &[Function] = &[
     f("Simplify", "Simplify[e, p] looks for the shortest form of e, where p holds; ComplexityFunction -> f measures with f").attrs(CASES).args(1, 4).search(|cx, a| simplify::simplify(cx, a, false), simplify::says),
     f("FullSimplify", "like Simplify, with more ways and more time").attrs(CASES).args(1, 4).search(|cx, a| simplify::simplify(cx, a, true), simplify::says).examples(&[("FullSimplify[(E^x+E^(-x))/2]", "Cosh[x]")]),
     f("LeafCount", "how many numbers and names a formula is made of").attrs(GENERIC).args(1, 1).run(Exact, |_, a| Ok(Out::Done(simplify::leaves(&a[0]).into()))).examples(&[("LeafCount[1+x^2]", "5")]),
-    f("Integrate", "an antiderivative of a polynomial").args(2, 2).search(integrate, |a, v, claim| {
+    f("Integrate", "an antiderivative of a polynomial").attrs(HOLD_ALL).args(2, 2).search(integrate, |a, v, claim| {
         *claim == Expr::fn2(sym::EQUAL, Expr::fn2(sym::D, v.clone(), a[1].clone()), a[0].clone())
     }).examples(&[("Integrate[x^2,x]", "x^3/3")]),
 ];

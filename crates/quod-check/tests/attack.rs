@@ -396,7 +396,7 @@ fn sums() {
     assert!(sum("n/(n+1)", "1/(k(k+1))", "1").is_some());
     assert!(sum("(n+1)!-1", "k k!", "1").is_some());
     let q = sum("n(n+1)/2", "k", "1").unwrap();
-    assert_eq!((q.claim(), q.conditions()), (&p("Sum[k,{k,1,n}] == n(n+1)/2"), &[p("n >= 1")][..]));
+    assert_eq!((q.claim(), q.conditions()), (&p("Sum[k,{k,1,n}] == n(n+1)/2"), &[p("n >= 0")][..]));
     // The summand changes with n, so earlier terms change too: the truth is n^2(n+1)/2 - n^2 + n
     assert!(sum("n(n+1)(2n+1)/6 - n(n+1)/2 + n", "k n - n + 1", "1").is_none());
     assert!(sum("n(n+1)/2 + 1", "k", "1").is_none());

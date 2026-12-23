@@ -1147,20 +1147,19 @@ impl<'h> Engine<'h> {
                 return Ok(v);
             }
             let Some(vals) = list.or_else(|| range(&lo, &hi, &step)) else { return err(format!("This has {} terms, too many to go through one by one, and no formula was found", big_count(n))) };
-            let mut out = vec![];
-            let mut total = i(!add_up as i64);
+            let join = |v: Vec<Expr>| if add_up { plus(v) } else { times(v) };
+            let (mut out, mut parts) = (vec![], vec![]);
             for x in vals {
                 out.push(self.bound(&k, Some(&x), |en| en.eval(&inner.subst_raw(&k, &x)))?);
                 if out.len() == 1000 {
-                    out.push(total);
-                    total = if add_up { plus(std::mem::take(&mut out)) } else { times(std::mem::take(&mut out)) };
-                    if !work::spend(200 * total.args().len() as u64) {
+                    // Terms that are alike meet here already.
+                    parts.push(join(std::mem::take(&mut out)));
+                    if !work::spend(200 * parts.last().unwrap().args().len() as u64) {
                         return err("This computation was stopped because it ran too long");
                     }
                 }
             }
-            out.push(total);
-            let r = if add_up { plus(out) } else { times(out) };
+            let r = join(parts.into_iter().chain(out).collect());
             // Simplifying looks at all pairs of terms in many ways, and is of no use for a long sum of different roots.
             return Ok(if add_up && r.args().len() <= 200 { sp::simplify(&r) } else { r });
         }

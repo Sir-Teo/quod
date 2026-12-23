@@ -104,14 +104,15 @@ pub fn judge(cx: &mut Cx, name: &str, a: &[Expr], v: Expr, said: &[String]) -> R
     // An outer limit may have ended the test in the middle.
     cx.spend(200)?;
     said.iter().filter(|s| out.words.as_ref() != Some(s)).for_each(|s| cx.note(format!("{s}.")));
-    grade(cx, a, v, verdict, out)
+    grade(cx, name, a, v, verdict, out)
 }
-pub fn grade(cx: &mut Cx, a: &[Expr], v: Expr, verdict: Verdict, out: Answer) -> Result<Found, Stop> {
+fn grade(cx: &mut Cx, name: &str, a: &[Expr], v: Expr, verdict: Verdict, out: Answer) -> Result<Found, Stop> {
     if verdict.is_contradicted() {
         return cx.refuse(Kind::Unsupported, out.words.unwrap_or("A value was found, but an independent test disagrees with it, so it is not shown".into()));
     }
     for c in out.conditions.iter().chain(&verdict.conditions) {
-        cx.need(c.clone())?;
+        // A derivative that is not defined somewhere is no matter of the formula for it.
+        if name == "D" { cx.need(c.clone())? } else { cx.covers(c.clone())? }
     }
     out.words.iter().chain(&out.notes).for_each(|n| cx.note(n.clone()));
     if cx.explains() {

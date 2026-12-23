@@ -15,6 +15,8 @@ use std::sync::Arc;
 pub enum Why {
     /// A rewrite is only valid under it: cancelling `x/x` needs `x != 0`.
     Rewrite,
+    /// A formula was found, or proved, under it. Where it does not hold there may well be a value, only this is not it.
+    Formula,
     /// The user assumed it and the computation used it.
     Assumed,
     /// Quod assumed it by default (variables are real) and the computation used it.
@@ -337,7 +339,7 @@ impl Prov {
 }
 /// Does `pred` leave out finitely many values of `x`, and nothing else? Yes for `p != q` where `p - q` is a sum of
 /// different powers of `x`.
-fn points(pred: &Expr, x: &Expr) -> bool {
+pub(crate) fn points(pred: &Expr, x: &Expr) -> bool {
     let Some([a, b]) = pred.args_if(sym::UNEQUAL) else { return false };
     let power = |t: &Expr| if t == x { Some(1) } else { t.args_if(sym::POWER).filter(|p| p[0] == *x).and_then(|p| p[1].as_i64()).filter(|n| *n > 1) };
     let mut seen = vec![];

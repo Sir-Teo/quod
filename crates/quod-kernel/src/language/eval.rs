@@ -26,6 +26,7 @@ mod call;
 mod control;
 mod define;
 mod effects;
+pub(crate) mod generic;
 mod rules;
 mod sets;
 mod symbols;
@@ -616,8 +617,9 @@ impl Kernel {
             // A condition that would do more than give a value is left as it is: its author meant it to run once.
             if self.defs.ready(&e) || !c.fresh && self.acts(&e) {
                 c.now += 1;
-                if !self.settle(&e, t.why, &t.pred.clone(), &mut c.keep) {
-                    return Ok(self.ret(Expr::symbol(sym::INDETERMINATE), c.keep));
+                let (why, pred) = (t.why, t.pred.clone());
+                if !self.settle(&e, why, &pred, &mut c.keep) {
+                    return self.failed(why, &pred, c.keep);
                 }
                 continue;
             }
@@ -629,6 +631,13 @@ impl Kernel {
         }
         self.under(c.keep)?;
         Ok(Act::Eval(c.value))
+    }
+    /// What stands for a value whose condition does not hold.
+    fn failed(&mut self, why: Why, pred: &Expr, keep: Prov) -> R<Act> {
+        if why == Why::Formula {
+            return self.cx.uncovered(pred);
+        }
+        Ok(self.ret(Expr::symbol(sym::INDETERMINATE), keep))
     }
     /// A condition has been evaluated to `now`. False if it does not hold.
     fn settle(&mut self, now: &Expr, why: Why, was: &Expr, keep: &mut Prov) -> bool {
@@ -644,7 +653,7 @@ impl Kernel {
             return v.iter().all(|c| self.settle(c, why, was, keep));
         }
         // What was said about a name holds for every element of the list it stands for now.
-        if let (Some(op), [a, b]) = (now.head_sym().filter(|h| why == Why::Rewrite && *h != sym::ELEMENT), now.args()) {
+        if let (Some(op), [a, b]) = (now.head_sym().filter(|h| matches!(why, Why::Rewrite | Why::Formula) && *h != sym::ELEMENT), now.args()) {
             if a.is_list() != b.is_list() {
                 let (l, f): (&Expr, &dyn Fn(Expr) -> Expr) = if a.is_list() { (a, &|x| Expr::fn2(op, x, b.clone())) } else { (b, &|x| Expr::fn2(op, a.clone(), x)) };
                 work::spend(16 * l.len() as u64);
@@ -660,7 +669,7 @@ impl Kernel {
             }
         };
         f.used().iter().for_each(|c| keep.join(&Prov::cond(c.pred.clone(), c.why)));
-        if !yes {
+        if !yes && why != Why::Formula {
             self.invalid(was);
         }
         yes
@@ -1163,7 +1172,7 @@ impl Kernel {
                 let t = c.todo[c.now].clone();
                 c.now += 1;
                 if !self.settle(&v, t.why, &t.pred, &mut c.keep) {
-                    return Ok(self.ret(Expr::symbol(sym::INDETERMINATE), c.keep));
+                    return self.failed(t.why, &t.pred, c.keep);
                 }
                 self.next_check(c)
             }

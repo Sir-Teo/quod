@@ -1,7 +1,7 @@
 //! Pictures and units.
 use quod_engine::units;
 use quod_expr::{sym, Expr};
-use quod_kernel::{attr::*, Basis, Cx, Function, Kind, Out, Stop};
+use quod_kernel::{attr::*, Basis, Cx, Function, Kind, Out, Span, Stop};
 use quod_num::Rat;
 
 type R = Result<Out, Stop>;
@@ -26,18 +26,23 @@ fn plot(cx: &mut Cx, a: &[Expr]) -> R {
         return cx.refuse(Kind::Input, "The plot range must go from a smaller number to a larger one");
     }
     let y = Expr::sym("\u{1}x");
-    let f = cx.value(&a[0].subst_raw(x, &y))?;
+    let f = match cx.at_once(&a[0].subst_raw(x, &y), &y, &[Expr::fn2(sym::GREATER_EQUAL, y.clone(), Expr::real(lo)), Expr::fn2(sym::LESS_EQUAL, y.clone(), Expr::real(hi))], Span::Interval)? {
+        Ok(f) => f,
+        Err(why) => return cx.refuse(Kind::Unsupported, why.replace('\u{1}', "")),
+    };
     let fs = f.args_if(sym::LIST).map_or(vec![f.clone()], |v| v.to_vec());
     let p = match cx.compile(&fs, std::slice::from_ref(&y)) {
-        Ok(p) => p,
+        Ok(p) => Some(p),
+        // Values with cases are asked for one by one.
+        Err(_) if quod_engine::cases::has(&f, &y) => None,
         Err(e) => return cx.refuse(Kind::Unsupported, format!("{} has no value that could be drawn", e.subst_raw(&y, x).text(60).0)),
     };
-    cx.spend((SAMPLES * p.len()) as u64 * 4)?;
+    cx.spend(SAMPLES as u64 * 4 * p.as_ref().map_or(f.size() * 8, |p| p.len() as u64))?;
     let mut lines: Vec<Vec<Vec<Expr>>> = vec![vec![vec![]]; fs.len()];
     let mut seen = 0;
     for k in 0..SAMPLES {
         let t = lo + (hi - lo) * k as f64 / (SAMPLES - 1) as f64;
-        let v = p.run(&[t]);
+        let v = p.as_ref().map_or_else(|| Some(fs.iter().map(|f| quod_engine::numeric::at(f, &y, t).unwrap_or(f64::NAN)).collect()), |p| p.run(&[t]));
         for (j, l) in lines.iter_mut().enumerate() {
             match v.as_ref().map(|v| v[j]).filter(|v| v.is_finite()) {
                 Some(v) => {
@@ -104,7 +109,7 @@ pub const FUNCTIONS: &[Function] = &[
     // Left standing, two of them would look like the same number.
     Function::new("RandomInteger", "a random whole number").args(0, 2).run(Basis::Exact, random),
     Function::new("RandomReal", "a random number").args(0, 2).run(Basis::Exact, random),
-    Function::new("Plot", "Plot[f, {x, a, b}] draws the graph").args(2, 2).attrs(HOLD_ALL).run(Basis::Machine, plot),
+    Function::new("Plot", "Plot[f, {x, a, b}] draws the graph").args(2, 2).attrs(HOLD_ALL | GENERIC).run(Basis::Machine, plot),
     Function::new("Graphics", "a picture"),
     Function::new("Line", "a line through points"),
     Function::new("Quantity", "Quantity[5, \"km\"] is a number with a unit; Quantity[\"5 km + 3 m\"] works out what is written").args(1, 2).run(Basis::Exact, measure).examples(&[("Quantity[\"2 km + 500 m\"]", "Quantity[5/2,\"km\"]")]),

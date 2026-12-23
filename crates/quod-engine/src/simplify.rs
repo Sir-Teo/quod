@@ -88,6 +88,9 @@ impl Conv {
         Some(if n >= 0 { (p, Poly::one()) } else { (Poly::one(), p) })
     }
     fn go(&mut self, e: &Expr) -> Option<Frac> {
+        if !work::spend(20) {
+            return None;
+        }
         if let Some(r) = e.as_rat() {
             return Some((Poly::constant(r), Poly::one()));
         }
@@ -243,6 +246,10 @@ pub fn expand(e: &Expr) -> Expr {
                 let ts = t.args_of("Plus").map_or(vec![t.clone()], |v| v.to_vec());
                 let mut nx = Vec::with_capacity(acc.len() * ts.len());
                 for a in &acc {
+                    // What comes out is not used once the limit is reached.
+                    if work::stopped() {
+                        return e.clone();
+                    }
                     for b in &ts {
                         nx.push(mul(a, b));
                     }
@@ -655,6 +662,9 @@ pub fn trig_reduce(e: &Expr) -> Expr {
 /// Angle-sum and multiple-angle expansion.
 pub fn trig_expand(e: &Expr) -> Expr {
     fn sc(u: &Expr) -> (Expr, Expr) {
+        if !work::spend(20) {
+            return (f("Sin", u), f("Cos", u));
+        }
         if let Some(a) = u.args_of("Plus") {
             let (s1, c1) = sc(&a[0]);
             let (s2, c2) = sc(&plus(a[1..].to_vec()));

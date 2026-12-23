@@ -5,7 +5,7 @@ use crate::diff::d;
 use crate::numeric;
 use crate::simplify::{is_zero, simplify, together};
 use quod_expr::Expr;
-use quod_num::Rat;
+use quod_num::{work, Rat};
 use std::collections::BTreeMap;
 
 /// Sum of c t^r plus O(t^order); `None` means the sum is exact.
@@ -252,11 +252,42 @@ fn taylor_compose(h: &str, v: Ser, n: &Rat) -> Option<Ser> {
 /// Series of e about x = a, accurate to (x-a)^n.
 pub fn expand_at(e: &Expr, x: &Expr, a: &Expr, n: i64) -> Option<Ser> {
     let t = s("\u{1}t");
-    let e = subst(e, x, &if is_infinite(a) { powi(&t, -1) } else { add(a, &t) });
+    // `series` goes by t > 0, but a function with cases, or a root such as Sqrt[x^2], may have another expansion for t < 0.
+    let rooted = |t: &Expr| t.args_of("Power").is_some_and(|p| p[0].contains(x) && p[1].as_rat().is_some_and(|r| !r.is_int()));
+    let split = cases::has(e, x) || e.any(&mut |t| rooted(t));
+    // In terms of 1/t the point is far away, and there the cases can be decided.
+    let side = |by: Expr| {
+        let e = subst(e, x, &by);
+        let e = if cases::has(&e, x) { cases::resolve(&e, &cases::Far(x), 0)? } else { e };
+        one_sided(&subst(&e, x, &powi(&t, -1)), &t, n)
+    };
+    let whole = |r: &Ser| r.t.keys().all(|k| k.is_int());
+    let sign = |k: &Rat| i(if k.num().is_even() { 1 } else { -1 });
+    if is_infinite(a) {
+        let r = side(x.clone())?;
+        if !split || !is_neg_infinity(a) {
+            return Some(r);
+        }
+        let l = side(neg(x)).filter(whole)?;
+        return Some(Ser { t: l.t.iter().map(|(k, c)| (k.clone(), mul(&sign(k), c))).collect(), order: l.order });
+    }
+    if !split {
+        return one_sided(&subst(e, x, &add(a, &t)), &t, n);
+    }
+    let (r, l) = (side(add(a, &powi(x, -1)))?, side(sub(a, &powi(x, -1))));
+    // Powers such as x^(1/2) say themselves what they are on the left.
+    if !whole(&r) {
+        return Some(r).filter(|_| !cases::has(e, x));
+    }
+    let l = l?;
+    let at = |s: &Ser, k: &Rat| s.t.get(k).cloned().unwrap_or(i(0));
+    r.t.keys().chain(l.t.keys()).all(|k| is_zero(&sub(&at(&r, k), &mul(&sign(k), &at(&l, k))))).then_some(r)
+}
+fn one_sided(e: &Expr, t: &Expr, n: i64) -> Option<Ser> {
     let target = Rat::from(n + 1);
     let mut work = target.clone();
     for _ in 0..5 {
-        let r = series(&e, &t, &work, 0)?;
+        let r = series(e, t, &work, 0)?;
         if r.order.as_ref().is_none_or(|o| *o >= target) {
             let mut r = r;
             let had = r.t.len();
@@ -264,7 +295,7 @@ pub fn expand_at(e: &Expr, x: &Expr, a: &Expr, n: i64) -> Option<Ser> {
             if r.t.len() < had || r.order.is_some() {
                 r.order = Some(target);
             }
-            if r.t.values().any(|c| c.contains(&t)) {
+            if r.t.values().any(|c| c.contains(t)) {
                 return None;
             }
             return Some(r);
@@ -619,7 +650,8 @@ fn spread(e: &Expr, x: &Expr) -> bool {
 /// Limit as x -> +infinity.
 pub fn at_infinity(e: &Expr, x: &Expr) -> Option<Expr> {
     let e = canon(e);
-    if !familiar(&e, x) {
+    // One limit may ask for many others inside.
+    if !work::spend(200 + 4 * e.size()) || !familiar(&e, x) {
         return None;
     }
     // Cases settle to one of them, and steps to one side of the jump

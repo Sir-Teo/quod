@@ -9,7 +9,7 @@ use super::number::C;
 use super::poly;
 use super::transform::{self as tr, add, mul, walk, E};
 use crate::prov::{Basis, Basis::*, Prov, Why};
-use crate::{Cond, Cx, Found, Kind, Stop};
+use crate::{Cond, Cx, Found, Kind, Span, Stop};
 use quod_check::Proof;
 use quod_expr::{flag, sym, Expr, Node, Sym};
 use quod_num::work::{self, with_prec};
@@ -822,13 +822,24 @@ fn agree(cx: &mut Cx, e: &Expr, v: &Expr) -> Result<Option<bool>, Stop> {
     Ok(if good >= 3 { Some(true) } else { None })
 }
 pub(super) fn integrate(cx: &mut Cx, a: &[Expr]) -> Result<Found, Stop> {
-    let (f, x) = (&a[0], &a[1]);
+    let x = &if a[1].is_list() { a[1].clone() } else { cx.value(&a[1])? };
     if x.is_list() {
         // An integral from one place to another, which this does not know.
         return Ok(Found::Nothing);
     }
     if x.as_sym().is_none_or(quod_expr::is_constant_sym) {
         return cx.refuse(Kind::Input, format!("{x} is not a variable"));
+    }
+    let f = &match cx.at_once(&a[0], x, &[], Span::Function)? {
+        Ok(f) => f,
+        Err(why) => {
+            cx.note(why);
+            return Ok(Found::Nothing);
+        }
+    };
+    if (f, x) != (&a[0], &a[1]) {
+        // The same question with its parts worked out: a proof is about that one.
+        return Ok(Found::Again(Expr::fn2(sym::INTEGRATE, f.clone(), x.clone())));
     }
     let mut g = Gens::default();
     let i = g.index(x);

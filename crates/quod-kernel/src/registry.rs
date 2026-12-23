@@ -118,6 +118,7 @@ pub struct Function {
     pub(crate) on_head: Option<OnHead>,
     pub(crate) binds: Option<fn(&[Expr]) -> Vec<Expr>>,
     pub(crate) nearly: bool,
+    pub(crate) covers: bool,
     pub(crate) domain: &'static str,
     pub(crate) revision: u32,
 }
@@ -128,7 +129,7 @@ macro_rules! setters {
 }
 impl Function {
     pub const fn new(name: &'static str, usage: &'static str) -> Function {
-        Function { name, usage, examples: &[], attrs: attr::PROTECTED, arity: (0, usize::MAX), imp: Imp::Inert, derivative: &[], numeric: None, on_head: None, binds: None, nearly: false, domain: "", revision: 1 }
+        Function { name, usage, examples: &[], attrs: attr::PROTECTED, arity: (0, usize::MAX), imp: Imp::Inert, derivative: &[], numeric: None, on_head: None, binds: None, nearly: false, covers: false, domain: "", revision: 1 }
     }
     setters! {
         /// Input and output; every one is a test.
@@ -188,6 +189,12 @@ impl Function {
     /// an integral, or a limit.
     pub const fn nearly(mut self) -> Function {
         self.nearly = true;
+        self
+    }
+    /// The answer is about all values of the variables that `binds` names at once: a sum, an integral. A condition on one of
+    /// them that is left at the end was not settled, and there is no answer.
+    pub const fn covers(mut self) -> Function {
+        self.covers = true;
         self
     }
     pub(crate) const fn core(mut self) -> Function {
@@ -298,6 +305,9 @@ impl Registry {
                 match place {
                     None => *place = Some(Box::new(Entry { f: *f, domain, behind: None })),
                     Some(e) if k >= first && !again => {
+                        if (e.f.attrs ^ f.attrs) & attr::HOLD_COMPLETE != 0 {
+                            return Err(format!("{} by {} would get its arguments evaluated, or as they are typed, against its own entry", f.name, p.name));
+                        }
                         e.behind = Some(*f);
                         if let (None, Some(n)) = (e.f.numeric, f.numeric) {
                             // The number form alone: that `Max` takes lists whole is for the function in front to say.

@@ -87,6 +87,10 @@ impl State {
     pub fn reserve(&self, bytes: u64) -> R<work::Reserved> {
         work::reserve(bytes).map_or_else(|| self.over(), Ok)
     }
+    /// A formula was found, and it does not speak about the case at hand.
+    pub fn uncovered<T>(&self, pred: &Expr) -> R<T> {
+        self.refuse(Kind::Unsupported, format!("The formula that was found does not cover this case: it needs {}", pred.text(100).0))
+    }
     pub fn need(&mut self, pred: Expr) -> R<()> {
         match self.facts.decide(&pred) {
             Truth::Yes(f) => self.rely(f.used()),
@@ -166,7 +170,7 @@ impl State {
         let need = self.domain(from);
         if self.reg.is_some() {
             let names = self.numbers(from).unwrap_or_default();
-            self.todo.extend(names.into_iter().filter(|c| !kept.iter().any(|k| k.contains(&c.pred.args()[0]))));
+            self.todo.extend(names.into_iter().filter(|c| !unless(&c.pred) && !kept.iter().any(|k| k.contains(&c.pred.args()[0]))));
         }
         self.owe(need.into_iter().filter(|c| !unless(c)).collect(), kept)
     }
@@ -441,6 +445,19 @@ impl<'k> Cx<'k> {
         }
         r
     }
+    /// `e` with the values of the names that are assumed to be equal to a number, except of those in `free`.
+    pub fn with_assumed(&mut self, e: &Expr, free: &[Expr]) -> R<Expr> {
+        let mut e = e.clone();
+        for c in self.st().facts.all().to_vec() {
+            let Some([a, b]) = c.pred.args_if(sym::EQUAL) else { continue };
+            let (x, v) = if a.as_sym().is_some() { (a, b) } else { (b, a) };
+            if x.as_sym().is_some() && v.is_number() && !free.contains(x) && e.contains(x) {
+                self.need(c.pred.clone())?;
+                e = e.subst_raw(x, v);
+            }
+        }
+        Ok(e)
+    }
     /// The assumptions in force.
     pub(crate) fn facts(&self) -> &Assumptions {
         &self.st().facts
@@ -468,6 +485,17 @@ impl<'k> Cx<'k> {
     /// The result holds only where `pred` does.
     pub fn need(&mut self, pred: Expr) -> R<()> {
         self.st_mut().need(pred)
+    }
+    /// The formula that is the result was found for this. Where `pred` fails the answer is not that there is no value, only
+    /// that this formula does not say it.
+    pub fn covers(&mut self, pred: Expr) -> R<()> {
+        let st = self.st_mut();
+        match st.facts.decide(&pred) {
+            Truth::Yes(f) => st.rely(f.used()),
+            Truth::No(_) => return st.uncovered(&pred),
+            Truth::Unknown => st.todo.push(Cond::new(pred, Why::Formula)),
+        }
+        Ok(())
     }
     /// `from` is about to vanish from the result: it must have been defined there. Conditions already implied by one of
     /// `kept`, which stay visible, are not repeated.

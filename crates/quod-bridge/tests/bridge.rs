@@ -63,17 +63,56 @@ fn the_stop_button_works_inside_the_old_engine() {
         assert!(slow.is_empty(), "{}", slow.join("\n"));
     });
 }
+/// The clock counts inside the old engine too, whichever of its routines takes the time. Long sums are what a person asks for
+/// first, and they may take a moment, but not longer than the clock allows.
+#[test]
+fn the_clock_reaches_every_routine() {
+    on_a_big_stack(|| {
+        const CLOCK: Duration = Duration::from_millis(300);
+        let mut slow = vec![];
+        for q in [
+            "Sum[a[i],{i,1,6000}]",
+            "Sum[Sqrt[k],{k,1,8000}]",
+            "Sum[Sin[k],{k,1,8000}]",
+            "Sum[Log[k],{k,1,20000}]",
+            "Sum[KroneckerDelta[k,3],{k,1,10000}]",
+            "Sum[1/i^2,{i,6000}]",
+            "Sum[h[i],{i,8000}]",
+            "Sum[1/(k^3+1),{k,1,40000}]",
+            "Product[1+1/k^2,{k,1,30000}]",
+            "D[Nest[Sin[#]*x&,x,250],x]",
+            "D[Nest[Sin[#]*x&,x,40],{x,3}]",
+            "Limit[Nest[Sin[#]+x&,x,60],x->0]",
+            "Integrate[Nest[Sin[#]+x&,x,40],x]",
+            "Integrate[Sum[Sin[k x],{k,1,300}],{x,0,1}]",
+            "Solve[Nest[Sin[#]+x&,x,40]==1,x]",
+            "Simplify[Nest[Sin[#]+x&,x,300]]",
+        ] {
+            let start = Instant::now();
+            let _ = kernel().answer(&parse(q).unwrap(), Limits { late: Some(Arc::new(move || start.elapsed() > CLOCK)), ..Default::default() });
+            // Many tests share the machine; what counts is that nothing runs to its end.
+            if start.elapsed() > CLOCK + Duration::from_secs(1) {
+                slow.push(format!("{q} took {:?}", start.elapsed()));
+            }
+        }
+        assert!(slow.is_empty(), "{}", slow.join("\n"));
+    });
+}
 #[test]
 fn values_and_conditions_cross_the_bridge() {
     on_a_big_stack(|| {
-        // These evaluate their arguments, so nothing is left to integrate over. Better no answer than one for 5.
-        for q in ["x = 5; Integrate[x^2, {x, 0, 1}]", "x = 5; Solve[x^2 == 4, x]", "x = 5; D[x^2, x]", "x = 5; Limit[x^2, x -> 3]", "x = 5; Series[Sin[x], {x, 0, 3}]",
+        // The answer would speak about x, which means 5. Better no answer than one for 5.
+        for q in ["x = 5; Integrate[x^2, x]", "x = 5; Solve[x^2 == 4, x]", "x = 5; D[x^2, x]", "x = 5; Series[Sin[x], {x, 0, 3}]",
             "x = 5; TangentLine[x^2, x, 1]", "x = 5; GroebnerBasis[{x + 1}, {x}]", "x = 5; CharacteristicPolynomial[{{1, 2}, {3, 4}}, x]"] {
             assert_eq!(kernel().answer(&parse(q).unwrap(), Limits::default()).value().unwrap_err().text, "5 is not a variable", "{q}");
         }
         // These take them as they were typed, and the answer speaks about the name.
         for q in ["x = 5; FindRoot[Cos[x] == x, {x, 1}]", "x = 5; FunctionDomain[Sqrt[x], x]"] {
             assert!(kernel().answer(&parse(q).unwrap(), Limits::default()).value().unwrap_err().text.starts_with("x has the value 5 already"), "{q}");
+        }
+        // A formula that does not cover a case says so. It does not say that there is no value: this sum is 3.
+        for q in ["Sum[k, {k, a, b}] /. {a -> 1, b -> 5/2}", "Sum[k, {k, 3, n}] /. n -> 1"] {
+            assert!(kernel().answer(&parse(q).unwrap(), Limits::default()).value().unwrap_err().text.starts_with("The formula that was found does not cover this case"), "{q}");
         }
         for (q, value, conditions) in [
             // A function of the user is evaluated by the kernel, also deep inside.
@@ -84,9 +123,11 @@ fn values_and_conditions_cross_the_bridge() {
             // The variable is a name of its own, whatever it is outside.
             ("x = 5; Sum[x^2, {x, 1, 3}]", "14", vec![]),
             ("x = 5; Table[x^2, {x, 3}]; x", "5", vec![]),
+            ("x = 5; Integrate[x^2, {x, 0, 1}]", "1/3", vec![]),
+            ("x = 5; Limit[x^2, x -> 3]", "9", vec![]),
+            ("x = 5; Sum[x, {x, 1, n}]", "n (n + 1)/2", vec!["n >= 0", "Element[n, Integers]"]),
             // Conditions are expressions.
-            ("Product[k, {k, 1, n}]", "n!", vec!["n >= 1", "Element[n, Integers]"]),
-            ("Sum[k, {k, a, b}] /. {a -> 1, b -> 5/2}", "Indeterminate", vec![]),
+            ("Product[k, {k, 1, n}]", "n!", vec!["n >= 0", "Element[n, Integers]"]),
             ("Sum[k, {k, 1, n}] /. n -> 10", "55", vec![]),
             ("Solve[a x == b, x]", "{{x -> b/a}}", vec!["a != 0"]),
             ("D[Floor[x], x]", "0", vec!["!Element[x, Integers]"]),
@@ -95,7 +136,12 @@ fn values_and_conditions_cross_the_bridge() {
             ("Integrate[x/x, {x, -1, 1}]", "2", vec![]),
             ("Integrate[x/x, x]", "x", vec!["x != 0"]),
             ("Integrate[a/a, {x, 0, 1}]", "1", vec!["a != 0"]),
-            ("Integrate[Floor[x]/Floor[x], {x, 0, 2}]", "2", vec!["Floor[x] != 0"]),
+            // From 0 to 1 this has no value. A condition on x could not be shown to anybody, so there is no answer.
+            ("Integrate[Floor[x]/Floor[x], {x, 0, 2}]", "Integrate[Floor[x]/Floor[x], {x, 0, 2}]", vec![]),
+            ("Integrate[Floor[x]/Floor[x], {x, 1, 3}]", "2", vec![]),
+            ("Integrate[Log[x]/Log[x], {x, 1/2, 2}]", "3/2", vec![]),
+            ("Integrate[Floor[x]/Floor[x], x]", "x", vec!["Floor[x] != 0"]),
+            ("Integrate[(b x + a)/(b x + a), {x, 0, 2}]", "2", vec!["a != 0 || b != 0"]),
             ("NIntegrate[If[x > 0, 1, 0], {x, -1, 1}]", "1.", vec![]),
             ("Product[Sin[x/k]/(x/k), {k, 1, 3, 2}]", "3 Sin[x] Sin[x/3]/x^2", vec![]),
         ] {
