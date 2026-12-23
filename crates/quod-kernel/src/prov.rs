@@ -344,8 +344,11 @@ impl Prov {
     }
 }
 /// Does `pred` leave out finitely many values of `x`, and nothing else? Yes for `p != q` where `p - q` is a sum of
-/// different powers of `x`.
+/// different powers of `x`, and all the more for this or something else.
 fn points(pred: &Expr, x: &Expr) -> bool {
+    if let Some(v) = pred.args_if(sym::OR) {
+        return v.iter().any(|p| points(p, x));
+    }
     let Some([a, b]) = pred.args_if(sym::UNEQUAL) else { return false };
     let power = |t: &Expr| if t == x { Some(1) } else { t.args_if(sym::POWER).filter(|p| p[0] == *x).and_then(|p| p[1].as_i64()).filter(|n| *n > 1) };
     let mut seen = vec![];

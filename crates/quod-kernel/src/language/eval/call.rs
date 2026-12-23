@@ -88,6 +88,13 @@ impl Kernel {
         if let Some((bound, nearly)) = bound {
             p.join(&std::mem::take(&mut self.cx.used));
             p = p.outside(&bound, nearly);
+            // A rule for `x > 0` was passed over since nobody knows whether `x > 0`, but in an integral from -1 to 1 it is
+            // so for some x and not for others: no value rests on that.
+            let split = p.whole().conds().iter().find(|c| c.why == Why::Undecided && c.call.is_none() && bound.iter().any(|x| c.pred.contains(x))).cloned();
+            if let (true, Some(c)) = (out.is_ok(), split) {
+                let text = format!("This was worked out as if {} held, which need not be so for every value that is meant here. Write the cases with Piecewise or If", c.pred.text(100).0.replace('\u{1}', ""));
+                out = self.cx.refuse(Kind::Unsupported, text);
+            }
         }
         if let Some(p) = proof.filter(|_| out.is_ok()) {
             self.push(Frame::Proof(p))?;

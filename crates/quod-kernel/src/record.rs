@@ -50,11 +50,16 @@ impl Step {
         self
     }
 }
+/// Each condition once, also if two steps needed it for different reasons, and none that another one says already.
 fn shown(p: &Prov, v: &Expr) -> Vec<Cond> {
     let mut seen = std::collections::HashSet::new();
     let p = p.whole();
     let open = |c: &Cond| c.call.as_ref().is_some_and(|f| v.contains(f));
-    p.conds().iter().filter(|c| c.why != Why::Number && !open(c)).map(|c| Cond::new(c.pred.clone(), c.why)).filter(|c| seen.insert(c.clone())).collect()
+    let needed = |w| matches!(w, Why::Rewrite | Why::Assumed);
+    let all: Vec<Cond> = p.conds().iter().filter(|c| c.why != Why::Number && !open(c)).map(|c| Cond::new(c.pred.clone(), c.why)).filter(|c| seen.insert((c.pred.clone(), needed(c.why)))).collect();
+    // `a != 0` beside `a > 0`.
+    let said = |c: &Cond| c.pred.args_if(sym::UNEQUAL).is_some_and(|v| v.len() == 2 && [sym::GREATER, sym::LESS].iter().any(|op| seen.contains(&(Expr::of(*op, v.to_vec()), true))));
+    all.iter().filter(|c| !said(c)).cloned().collect()
 }
 /// `Record::show` cuts values that are longer than this many bytes, and says so.
 const SHOWN: usize = 1 << 18;

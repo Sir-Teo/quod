@@ -160,6 +160,8 @@ fn conditions_are_about_something() {
     assert_eq!(conds("f[x_]:=1/;x>3\ng[f[x_]]:=held\ng[f[u]]"), ["!u > 3"]);
     assert_eq!(conds("Position[{x,y},_?Positive]"), ["!Positive[x]", "!Positive[y]"]);
     assert_eq!(conds("g[x_]:=1/x\nx*g[x]"), ["x != 0"]);
+    // Each one once, and `a != 0` says nothing beside `a > 0`.
+    assert_eq!(conds("Assuming[a>0,{a/a,Sqrt[a^2]}]"), ["a > 0"]);
 }
 #[test]
 fn a_question_mark_asks_about_a_name() {

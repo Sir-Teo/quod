@@ -54,7 +54,7 @@ impl Kernel {
         });
         found.into_iter().map(|h| {
             let n = h.name();
-            let mut near: Vec<(usize, &str)> = self.reg.all().map(|f| (distance(n, f.name), f.name)).filter(|(d, _)| *d <= if n.len() < 6 { 1 } else { 2 }).collect();
+            let mut near: Vec<(usize, &str)> = self.reg.all().map(|f| (distance(n, f.name), f.name)).filter(|(d, _)| *d <= match n.len() { 0..=3 => 0, 4..=5 => 1, _ => 2 }).collect();
             near.sort_unstable();
             let hint = near.first().map_or(String::new(), |(_, m)| format!(". Perhaps {m} was meant"));
             format!("{n} is not a function that is known here, so it stands for itself{hint}")
