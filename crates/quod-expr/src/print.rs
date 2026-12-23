@@ -119,7 +119,8 @@ pub(crate) fn real_text(x: f64) -> String {
     if x != 0.0 && !(1e-5..1e15).contains(&x.abs()) {
         let s = format!("{x:e}");
         let (m, e) = s.split_once('e').unwrap();
-        return format!("{m}*^{e}");
+        // The point says that this is a machine number and not a whole one.
+        return format!("{m}{}*^{e}", if m.contains('.') { "" } else { "." });
     }
     let s = format!("{x}");
     if s.contains('.') { s } else { s + "." }
@@ -179,159 +180,203 @@ fn prec(h: &str) -> Option<(&'static str, u32)> {
         _ => return None,
     })
 }
-fn write(e: &Expr, min: u32, out: &mut String) {
-    let wrap = |p: u32, out: &mut String, f: &mut dyn FnMut(&mut String)| {
-        if p < min {
-            out.push('(');
-            f(out);
-            out.push(')');
-        } else {
-            f(out)
+/// What is still to be written: an expression in a place that needs at least this precedence, or text.
+enum Job {
+    Expr(Expr, u32),
+    Text(String),
+}
+fn text(s: impl Into<String>) -> Job {
+    Job::Text(s.into())
+}
+/// Append `e` to `out`, giving up once there are more than `most` bytes. An explicit stack of jobs stands in for
+/// recursion, so the depth of the expression does not matter.
+fn write(e: &Expr, min: u32, out: &mut String, most: usize) {
+    let mut todo = vec![Job::Expr(e.clone(), min)];
+    let mut now = vec![];
+    while let Some(j) = todo.pop() {
+        if out.len() > most {
+            return;
         }
-    };
-    let seq = |a: &[Expr], out: &mut String| {
+        match j {
+            Job::Text(t) => out.push_str(&t),
+            Job::Expr(e, min) => {
+                let p = parts(&e, &mut now);
+                if p < min {
+                    out.push('(');
+                    todo.push(text(")"));
+                }
+                todo.extend(now.drain(..).rev());
+            }
+        }
+    }
+}
+/// Split one level of `e` into jobs. The result is its precedence: below what its place needs, it goes in brackets.
+fn parts(e: &Expr, o: &mut Vec<Job>) -> u32 {
+    const ATOM: u32 = 1000;
+    let seq = |a: &[Expr], o: &mut Vec<Job>| {
         for (i, x) in a.iter().enumerate() {
             if i > 0 {
-                out.push_str(", ");
+                o.push(text(", "));
             }
-            write(x, 0, out);
+            o.push(Job::Expr(x.clone(), 0));
         }
     };
     let (h, a) = match e.node() {
-        Node::Int(n) => return wrap(if n.is_neg() { 310 } else { 1000 }, out, &mut |o| *o += &n.to_string()),
-        Node::Rat(r) => return wrap(if r.is_neg() { 310 } else { 400 }, out, &mut |o| *o += &r.to_string()),
-        Node::Real(x) => return wrap(if *x < 0.0 { 310 } else { 1000 }, out, &mut |o| *o += &real_text(*x)),
-        Node::Dec(r, d) => return wrap(if r.is_neg() { 310 } else { 1000 }, out, &mut |o| *o += &dec_text(r, *d)),
-        Node::Str(s) => return *out += &format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\"")),
-        Node::Sym(s) => return *out += &s.to_string(),
+        Node::Int(n) => {
+            o.push(text(n.to_string()));
+            return if n.is_neg() { 310 } else { ATOM };
+        }
+        Node::Rat(r) => {
+            o.push(text(r.to_string()));
+            return if r.is_neg() { 310 } else { 400 };
+        }
+        Node::Real(x) => {
+            o.push(text(real_text(*x)));
+            return if *x < 0.0 { 310 } else { ATOM };
+        }
+        Node::Dec(r, d) => {
+            o.push(text(dec_text(r, *d)));
+            return if r.is_neg() { 310 } else { ATOM };
+        }
+        Node::Str(s) => {
+            o.push(text(format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""))));
+            return ATOM;
+        }
+        Node::Sym(s) => {
+            o.push(text(s.to_string()));
+            return ATOM;
+        }
         Node::Fn(h, a) => (h, a),
     };
     let name = h.as_sym().map_or("", |s| s.name());
     match (name, a.len()) {
         ("List", _) => {
-            out.push('{');
-            seq(a, out);
-            out.push('}');
+            o.push(text("{"));
+            seq(a, o);
+            o.push(text("}"));
         }
-        ("Plus", 2..) => wrap(310, out, &mut |o| {
+        ("Plus", 2..) => {
             for (i, t) in display_terms(a).iter().enumerate() {
                 let neg = is_negative(t);
                 if i > 0 {
-                    *o += if neg { " - " } else { " + " };
+                    o.push(text(if neg { " - " } else { " + " }));
                 } else if neg {
-                    o.push('-');
+                    o.push(text("-"));
                 }
-                write(&abs_term(t), 311, o);
+                o.push(Job::Expr(abs_term(t), 311));
             }
-        }),
+            return 310;
+        }
         ("Times", 2..) => {
             let (neg, n, d) = fraction_parts(e);
-            wrap(if neg { 310 } else { 400 }, out, &mut |o| {
-                if neg {
-                    o.push('-');
-                }
-                if n.is_empty() {
-                    o.push('1');
-                }
-                for (i, f) in n.iter().enumerate() {
+            if neg {
+                o.push(text("-"));
+            }
+            if n.is_empty() {
+                o.push(text("1"));
+            }
+            let product = |f: Vec<Expr>, o: &mut Vec<Job>| {
+                for (i, f) in f.into_iter().enumerate() {
                     if i > 0 {
-                        o.push('*');
+                        o.push(text("*"));
                     }
-                    write(f, 401, o);
+                    o.push(Job::Expr(f, 401));
                 }
-                if !d.is_empty() {
-                    o.push('/');
-                    if d.len() > 1 {
-                        o.push('(');
-                    }
-                    for (i, f) in d.iter().enumerate() {
-                        if i > 0 {
-                            o.push('*');
-                        }
-                        write(f, 401, o);
-                    }
-                    if d.len() > 1 {
-                        o.push(')');
-                    }
+            };
+            product(n, o);
+            if !d.is_empty() {
+                let many = d.len() > 1;
+                o.push(text(if many { "/(" } else { "/" }));
+                product(d, o);
+                if many {
+                    o.push(text(")"));
                 }
-            })
+            }
+            return if neg { 310 } else { 400 };
         }
         ("Power", 2) => match a[1].as_rat() {
             Some(r) if r == Rat::frac(1, 2) => {
-                *out += "Sqrt[";
-                write(&a[0], 0, out);
-                out.push(']');
+                o.push(text("Sqrt["));
+                o.push(Job::Expr(a[0].clone(), 0));
+                o.push(text("]"));
             }
-            Some(r) if r.is_neg() => wrap(400, out, &mut |o| {
-                *o += "1/";
-                write(&fraction_parts(e).2[0], 401, o)
-            }),
-            _ => wrap(590, out, &mut |o| {
-                write(&a[0], 591, o);
-                o.push('^');
-                write(&a[1], 590, o)
-            }),
+            Some(r) if r.is_neg() => {
+                o.push(text("1/"));
+                o.push(Job::Expr(fraction_parts(e).2.remove(0), 401));
+                return 400;
+            }
+            _ => {
+                o.push(Job::Expr(a[0].clone(), 591));
+                o.push(text("^"));
+                o.push(Job::Expr(a[1].clone(), 590));
+                return 590;
+            }
         },
         ("Factorial", 1) => {
-            write(&a[0], 611, out);
-            out.push('!');
+            // `3!!` is one operator, not two, so 3! needs brackets here.
+            o.push(Job::Expr(a[0].clone(), 611));
+            o.push(text("!"));
+            return 610;
         }
         ("Not", 1) => {
-            out.push('!');
-            write(&a[0], 230, out);
+            o.push(text("!"));
+            o.push(Job::Expr(a[0].clone(), 230));
+            return 230;
         }
-        ("Slot", 1) => {
-            out.push('#');
+        ("Slot" | "SlotSequence", 1) if a[0].as_int().is_some_and(|n| !n.is_neg()) => {
+            o.push(text(if name == "Slot" { "#" } else { "##" }));
             if !a[0].is_int(1) {
-                write(&a[0], 0, out);
+                o.push(Job::Expr(a[0].clone(), 0));
             }
         }
-        ("Function", 1) => wrap(90, out, &mut |o| {
-            write(&a[0], 91, o);
-            *o += " & ";
-        }),
+        ("Function", 1) => {
+            o.push(Job::Expr(a[0].clone(), 91));
+            o.push(text(" & "));
+            return 90;
+        }
         ("Part", 2..) => {
-            write(&a[0], 700, out);
-            *out += "[[";
-            seq(&a[1..], out);
-            *out += "]]";
+            o.push(Job::Expr(a[0].clone(), 700));
+            o.push(text("[["));
+            seq(&a[1..], o);
+            o.push(text("]]"));
         }
         ("Blank" | "BlankSequence" | "BlankNullSequence", 0 | 1) => {
-            *out += &"_".repeat(match name {
-                "Blank" => 1,
-                "BlankSequence" => 2,
-                _ => 3,
-            });
-            seq(a, out);
+            let n = ["Blank", "BlankSequence", "BlankNullSequence"].iter().position(|x| *x == name).unwrap_or(0);
+            o.push(text(&"___"[..n + 1]));
+            seq(a, o);
         }
         ("Pattern", 2) if matches!(a[1].head_name(), Some("Blank" | "BlankSequence" | "BlankNullSequence")) => {
-            write(&a[0], 0, out);
-            write(&a[1], 0, out);
+            o.push(Job::Expr(a[0].clone(), 0));
+            o.push(Job::Expr(a[1].clone(), 0));
         }
         _ => {
             if let (Some((op, p)), 2..) = (prec(name), a.len()) {
-                return wrap(p, out, &mut |o| {
-                    for (i, x) in a.iter().enumerate() {
-                        if i > 0 {
-                            *o += op;
-                        }
-                        write(x, p + 1, o);
+                for (i, x) in a.iter().enumerate() {
+                    if i > 0 {
+                        o.push(text(op));
                     }
-                });
+                    o.push(Job::Expr(x.clone(), p + 1));
+                }
+                return p;
             }
-            write(h, 700, out);
-            out.push('[');
-            seq(a, out);
-            out.push(']');
+            o.push(Job::Expr(h.clone(), 700));
+            o.push(text("["));
+            seq(a, o);
+            o.push(text("]"));
         }
     }
+    ATOM
 }
-/// Plain `head[args]` text with an explicit stack, for expressions too deep to lay out nicely.
-fn write_deep(e: &Expr, f: &mut fmt::Formatter) -> fmt::Result {
+/// Plain `head[args]` text for expressions so deep that finding the nicest order of their terms at every level would
+/// take too long.
+fn write_deep(e: &Expr, out: &mut String, most: usize) {
     let mut todo = vec![(e, 0usize)];
     while let Some((e, k)) = todo.pop() {
+        if out.len() > most {
+            return;
+        }
         if e.depth() < 100 {
-            write!(f, "{e}")?;
+            write(e, 0, out, most);
             continue;
         }
         let Node::Fn(h, a) = e.node() else { continue };
@@ -341,22 +386,35 @@ fn write_deep(e: &Expr, f: &mut fmt::Formatter) -> fmt::Result {
                 todo.push((h, 0));
             }
             k if k <= a.len() => {
-                f.write_str(if k == 1 { "[" } else { ", " })?;
+                out.push_str(if k == 1 { "[" } else { ", " });
                 todo.push((e, k + 1));
                 todo.push((&a[k - 1], 0));
             }
-            _ => f.write_str("]")?,
+            _ => out.push(']'),
         }
     }
-    Ok(())
+}
+/// Longer texts than this are cut by `Display`. Nobody can read so much, and a small expression that uses its parts many
+/// times may stand for more text than there is memory.
+pub const LONGEST_TEXT: usize = 1 << 26;
+impl Expr {
+    /// The text, or if it is longer than `most` bytes its beginning, and whether it was cut. A cut text ends with `…`,
+    /// which cannot be read back in, so it is never mistaken for the whole.
+    pub fn text(&self, most: usize) -> (String, bool) {
+        let mut s = String::new();
+        if self.depth() > 1500 { write_deep(self, &mut s, most) } else { write(self, 0, &mut s, most) }
+        let cut = s.len() > most;
+        if cut {
+            let end = (0..=most).rev().find(|k| s.is_char_boundary(*k)).unwrap_or(0);
+            s.truncate(end);
+            s.push('…');
+        }
+        s.truncate(s.trim_end().len());
+        (s, cut)
+    }
 }
 impl fmt::Display for Expr {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        if self.depth() > 1500 {
-            return write_deep(self, f);
-        }
-        let mut s = String::new();
-        write(self, 0, &mut s);
-        f.write_str(s.trim_end())
+        f.write_str(&self.text(LONGEST_TEXT).0)
     }
 }

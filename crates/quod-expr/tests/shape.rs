@@ -1,23 +1,23 @@
 //! Promises of the expression type that other crates and old files rely on.
-use quod_expr::{cmp, parse, sym, wire, Data, Expr, Leaf, Node, Sym};
+use quod_expr::{cmp, parse, sym, wire, Data, Expr, Leaf, Node, Source, Sym};
 use std::cmp::Ordering;
 use std::sync::Arc;
 
 struct Quantity {
     amount: f64,
     unit: &'static str,
-    from: [Arc<str>; 1],
+    from: [Arc<Source>; 1],
 }
 impl Leaf for Quantity {
     fn to_expr(&self) -> Expr {
         Expr::call("Quantity", vec![Expr::real(self.amount), Expr::str(self.unit)])
     }
-    fn sources(&self) -> &[Arc<str>] {
+    fn sources(&self) -> &[Arc<Source>] {
         &self.from
     }
 }
 fn quantity() -> Expr {
-    Expr::leaf(Quantity { amount: 9.80665, unit: "m/s^2", from: ["CGPM 1901".into()] })
+    Expr::leaf(Quantity { amount: 9.80665, unit: "m/s^2", from: [Source::new("CGPM 1901", "standard gravity").into()] })
 }
 #[test]
 fn small_and_sendable() {
@@ -49,7 +49,7 @@ fn a_leaf_is_what_it_stands_for() {
     assert_eq!(cmp(&q, &plain), std::cmp::Ordering::Equal);
     assert_eq!(q.to_string(), plain.to_string());
     assert_eq!(q.head_name(), Some("Quantity"));
-    assert_eq!(q.leaf_dyn().unwrap().sources()[0].as_ref(), "CGPM 1901");
+    assert_eq!(q.leaf_dyn().unwrap().sources()[0].name, "CGPM 1901");
     let f = Expr::call("f", vec![q.clone(), Expr::sym("x")]);
     assert_eq!(f, wire::decode(&wire::encode(&f)).unwrap());
     // Rewriting next to a leaf keeps the leaf.
@@ -203,7 +203,7 @@ fn changing_an_element_keeps_the_facts() {
 /// Leaves are turned into ordinary expressions while saving. Those must not be mistaken for each other when memory is reused.
 #[test]
 fn many_leaves_are_saved_apart() {
-    let q = |k: usize| Expr::leaf(Quantity { amount: (k % 7) as f64, unit: if k % 3 == 0 { "m" } else { "s" }, from: ["test".into()] });
+    let q = |k: usize| Expr::leaf(Quantity { amount: (k % 7) as f64, unit: if k % 3 == 0 { "m" } else { "s" }, from: [Source::new("test", "").into()] });
     let e = Expr::list((0..500).map(q).collect());
     assert_eq!(wire::decode(&wire::encode(&e)).unwrap(), e);
 }

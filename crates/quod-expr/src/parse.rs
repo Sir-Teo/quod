@@ -158,7 +158,10 @@ impl Lexer<'_> {
             let mut n = 0i64;
             let mut any = false;
             while let Some(d) = self.peek(0).to_digit(10) {
-                n = n * 10 + d as i64;
+                n = n.saturating_mul(10).saturating_add(d as i64);
+                if n > 1_000_000 {
+                    return self.err("There is no slot with so high a number");
+                }
                 any = true;
                 self.i += 1;
             }
@@ -624,10 +627,8 @@ impl Parser {
                         break;
                     }
                     self.adv();
-                    let mut a = l.args_of("CompoundExpression").map_or(vec![l.clone()], |v| v.to_vec());
                     let ends = matches!(self.tok(), Tok::Eof) || self.is(")") || self.is("]") || self.is("}") || self.is(",");
-                    a.push(if ends { Expr::sym("Null") } else { self.expr(11)? });
-                    l = c("CompoundExpression", a);
+                    l = chain("CompoundExpression", l, if ends { Expr::sym("Null") } else { self.expr(11)? });
                 }
                 "+" | "-" => {
                     if min > 310 {
@@ -635,13 +636,7 @@ impl Parser {
                     }
                     self.adv();
                     let r = self.expr(311)?;
-                    let r = if op == "-" { negate(r) } else { r };
-                    let mut a = match l.args_of("Plus") {
-                        Some(v) => v.to_vec(),
-                        _ => vec![l],
-                    };
-                    a.push(r);
-                    l = c("Plus", a);
+                    l = chain("Plus", l, if op == "-" { negate(r) } else { r });
                 }
                 "*" | "/" => {
                     if min > TIMES {
@@ -663,45 +658,41 @@ impl Parser {
                     }
                     l = c("Power", vec![l, r]);
                 }
-                "==" | "!=" | "<" | ">" | "<=" | ">=" | "===" | "=!=" => {
-                    if min > 290 {
-                        break;
-                    }
-                    self.adv();
-                    let r = self.expr(291)?;
-                    let h = match op {
-                        "==" => "Equal",
-                        "!=" => "Unequal",
-                        "<" => "Less",
-                        ">" => "Greater",
-                        "<=" => "LessEqual",
-                        ">=" => "GreaterEqual",
-                        "===" => "SameQ",
-                        _ => "UnsameQ",
-                    };
-                    // Chains such as 0 < x < 1
-                    l = match (l.head_name(), h) {
-                        (Some(k), _) if k == h && l.args().len() >= 2 => {
-                            let mut a = l.args().to_vec();
-                            a.push(r);
-                            c(h, a)
+                "==" | "!=" | "<" | ">" | "<=" | ">=" | "===" | "=!=" | "=" if min <= 290 && (op != "=" || self.math) => {
+                    // The whole chain at once, such as 0 < x < 1 or 0 < x <= y == 1. What stands in brackets is no part of it:
+                    // (a == b) == c compares a truth value.
+                    let mut done: Vec<Expr> = vec![];
+                    let mut last = "";
+                    while let Tok::Op(op @ ("==" | "!=" | "<" | ">" | "<=" | ">=" | "===" | "=!=" | "=")) = *self.tok() {
+                        if op == "=" && !self.math {
+                            break;
                         }
-                        (Some("Less" | "LessEqual" | "Greater" | "GreaterEqual"), "Less" | "LessEqual" | "Greater" | "GreaterEqual") => {
+                        self.adv();
+                        let r = self.expr(291)?;
+                        let h = match op {
+                            "==" | "=" => "Equal",
+                            "!=" => "Unequal",
+                            "<" => "Less",
+                            ">" => "Greater",
+                            "<=" => "LessEqual",
+                            ">=" => "GreaterEqual",
+                            "===" => "SameQ",
+                            _ => "UnsameQ",
+                        };
+                        if h == last {
+                            l.push(r);
+                        } else if last.is_empty() || h.ends_with('Q') || last.ends_with('Q') {
+                            l = c(h, vec![l, r]);
+                        } else {
                             let mid = l.args().last().unwrap().clone();
-                            c("And", vec![l, c(h, vec![mid, r])])
+                            done.push(std::mem::replace(&mut l, c(h, vec![mid, r])));
                         }
-                        _ => c(h, vec![l, r]),
-                    };
-                }
-                "=" if self.math => {
-                    if min > 290 {
-                        break;
+                        last = h;
                     }
-                    self.adv();
-                    let r = self.expr(291)?;
-                    let mut a = l.args_of("Equal").map_or(vec![l.clone()], |v| v.to_vec());
-                    a.push(r);
-                    l = c("Equal", a);
+                    if !done.is_empty() {
+                        done.push(l);
+                        l = c("And", done);
+                    }
                 }
                 _ => {
                     let (lp, rp, h) = match op {
@@ -738,11 +729,7 @@ impl Parser {
                     l = match h {
                         "//" => Expr::apply(r, vec![l]),
                         "@" => Expr::apply(l, vec![r]),
-                        "Or" | "And" | "Alternatives" | "Dot" | "StringJoin" if l.head_name() == Some(h) => {
-                            let mut a = l.args().to_vec();
-                            a.push(r);
-                            c(h, a)
-                        }
+                        "Or" | "And" | "Alternatives" | "Dot" | "StringJoin" => chain(h, l, r),
                         _ => c(h, vec![l, r]),
                     };
                 }
@@ -1066,10 +1053,16 @@ fn negate(e: Expr) -> Expr {
     }
     Expr::call("Times", vec![Expr::from(-1), e])
 }
+/// `a + b` and `c` make `a + b + c`.
+fn chain(h: &str, mut l: Expr, r: Expr) -> Expr {
+    if l.args_of(h).is_some() {
+        l.push(r);
+        return l;
+    }
+    Expr::call(h, vec![l, r])
+}
 fn times(l: Expr, r: Expr) -> Expr {
-    let mut a = l.args_of("Times").map_or(vec![l.clone()], |v| v.to_vec());
-    a.push(r);
-    Expr::call("Times", a)
+    chain("Times", l, r)
 }
 fn divide(l: Expr, r: Expr) -> Expr {
     times(l, Expr::call("Power", vec![r, Expr::from(-1)]))
@@ -1108,6 +1101,10 @@ fn run(src: &str, math: bool) -> R<Expr> {
     }
     let mut p = Parser { toks, i: 0, math, depth: 0 };
     if *p.tok() == Tok::Eof {
+        // Nothing but a comment: there is nothing to do, and nothing wrong.
+        if !math && !src.trim().is_empty() {
+            return Ok(Expr::null());
+        }
         return p.err("Type something to compute");
     }
     let e = p.expr(0)?;
@@ -1211,6 +1208,34 @@ mod tests {
             assert!(parse_math(q).is_err(), "{q} was read as {}", m(q));
         }
         assert!(parse_math("2x show").unwrap_err().msg.contains("“show”"));
+    }
+    #[test]
+    fn chains_and_brackets() {
+        for (q, want) in [
+            ("(1===2)===False", "SameQ[SameQ[1,2],False]"),
+            ("(a==b)==c", "Equal[Equal[a,b],c]"),
+            ("a==b==c", "Equal[a,b,c]"),
+            ("(a<b)<c", "Less[Less[a,b],c]"),
+            ("a<b<=c<d", "And[Less[a,b],LessEqual[b,c],Less[c,d]]"),
+            ("0==x<1", "And[Equal[0,x],Less[x,1]]"),
+            ("a===b==c", "Equal[SameQ[a,b],c]"),
+            ("(* only a comment *)", "Null"),
+            ("a-b-c;d;", "CompoundExpression[Plus[a,Times[-1,b],Times[-1,c]],d,Null]"),
+        ] {
+            assert_eq!(w(q), want, "{q}");
+        }
+        assert_eq!(m("0 < x <= 3 = y"), "And[Less[0,x],LessEqual[x,3],Equal[3,y]]");
+        assert!(parse("#99999999999999999999").is_err());
+    }
+    /// Long input takes time in proportion to its length.
+    #[test]
+    fn long_input() {
+        let t = std::time::Instant::now();
+        for op in ["+", "*", ";", "<", "&&"] {
+            let s = vec!["x"; 200_000].join(op);
+            assert_eq!(parse(&s).unwrap().len(), 200_000, "{op}");
+        }
+        assert!(t.elapsed().as_secs() < 20, "{:?}", t.elapsed());
     }
     #[test]
     fn errors_are_reported_not_panicked() {

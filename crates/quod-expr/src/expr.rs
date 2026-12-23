@@ -178,6 +178,7 @@ impl Drop for Assoc {
 
 // ---------- packed arrays ----------
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum Data {
     I64(Vec<i64>),
     F64(Vec<f64>),
@@ -274,37 +275,111 @@ impl Assoc {
 }
 
 // ---------- typed leaves ----------
+/// Where a value that nobody can derive came from: a table, a measurement, a person.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub struct Source {
+    pub name: String,
+    /// What the source says, in its own terms: `population of France, 2024-01-01`.
+    pub claim: String,
+    /// For which time or place the claim is made, if it is limited.
+    pub valid: Option<String>,
+    pub licence: String,
+    pub retrieved: String,
+}
+impl Source {
+    pub fn new(name: impl Into<String>, claim: impl Into<String>) -> Source {
+        Source { name: name.into(), claim: claim.into(), ..Source::default() }
+    }
+}
+impl std::fmt::Display for Source {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        f.write_str(&self.name)?;
+        if !self.claim.is_empty() {
+            write!(f, ": {}", self.claim)?;
+        }
+        if let Some(v) = &self.valid {
+            write!(f, " ({v})")?;
+        }
+        if !self.retrieved.is_empty() {
+            write!(f, ", retrieved {}", self.retrieved)?;
+        }
+        if !self.licence.is_empty() {
+            write!(f, ", {}", self.licence)?;
+        }
+        Ok(())
+    }
+}
 /// How other crates add new kinds of value without touching this one: quantities, algebraic numbers, balls, dates.
 ///
 /// A leaf stands for the ordinary expression `to_expr`. That is what `Expr::node` shows, what is printed, hashed,
-/// compared, ordered and saved, and it must have the form `head[...]`. So a file written with a leaf can be read by a build that has never heard of it.
+/// compared, ordered and saved, and it must have the form `head[...]`. So a file written with a leaf can be read by a
+/// build that has never heard of it.
+///
+/// It is also all the identity a leaf has: two leaves with equal expressions are the same value, and their difference is
+/// zero. So everything that tells two values apart has to occur in `to_expr`. Two independent measurements of 5.0 with
+/// an uncertainty of 0.1 are two values, so a type for measurements has to number its measurements there.
 pub trait Leaf: std::any::Any + Send + Sync {
-    /// The expression this stands for. Evaluating it must give back an equal value.
+    /// The expression this stands for. Asked once, when the leaf is made. Evaluating it must give back an equal value.
     fn to_expr(&self) -> Expr;
     /// A guaranteed enclosure, if this is a real number.
     fn enclosure(&self) -> Option<quod_num::RealBall> {
         None
     }
-    /// Conditions and sources that travel with it, such as where a measured value came from.
-    fn sources(&self) -> &[Arc<str>] {
+    /// Where it came from. Whatever is computed from this value names these.
+    fn sources(&self) -> &[Arc<Source>] {
         &[]
     }
 }
 struct Obj {
-    leaf: Box<dyn Leaf>,
-    tree: OnceLock<Expr>,
+    /// `None` only while it is being dropped.
+    leaf: Option<Box<dyn Leaf>>,
+    tree: Expr,
 }
 impl Obj {
     fn tree(&self) -> &Expr {
-        self.tree.get_or_init(|| {
-            let e = self.leaf.to_expr();
-            assert!(matches!(e.0, Raw::Call(_)), "a leaf must stand for an expression of the form head[...]");
-            e
-        })
+        &self.tree
+    }
+}
+thread_local! {
+    /// Leaves that wait to be dropped, while one is being dropped. A leaf holds expressions that hold leaves, and only the
+    /// leaf itself can let go of them; without this a chain of them would be dropped by recursion.
+    static LEAVING: std::cell::RefCell<Option<Vec<(Option<Box<dyn Leaf>>, Expr)>>> = const { std::cell::RefCell::new(None) };
+}
+impl Drop for Obj {
+    fn drop(&mut self) {
+        if self.tree.depth() < DEEP {
+            return;
+        }
+        let mut parts = Some((self.leaf.take(), std::mem::replace(&mut self.tree, Expr::null())));
+        let mut wait = |q: &mut Option<Vec<_>>| match q {
+            Some(v) => {
+                v.extend(parts.take());
+                false
+            }
+            None => {
+                *q = Some(vec![]);
+                true
+            }
+        };
+        // The thread may be ending, with the list already gone.
+        if !LEAVING.try_with(|q| wait(&mut q.borrow_mut())).unwrap_or(true) {
+            return;
+        }
+        while let Some(x) = parts.take().or_else(|| LEAVING.try_with(|q| q.borrow_mut().as_mut().and_then(Vec::pop)).ok()?) {
+            drop(x);
+        }
+        let _ = LEAVING.try_with(|q| *q.borrow_mut() = None);
     }
 }
 
 // ---------- construction ----------
+/// Longest decimal an expression can hold. Nobody reads more, and writing it out would take minutes.
+pub const MOST_DIGITS: u32 = 100_000_000;
+pub const MOST_DIMENSIONS: usize = 64;
+fn tidy(x: f64) -> f64 {
+    if x.is_nan() { f64::NAN } else { x + 0.0 }
+}
 fn bucket(s: Sym) -> u64 {
     if s.is_fixed() || s.as_local().is_some() { 0 } else { 1 << (s.stable_hash() >> 58) }
 }
@@ -386,14 +461,16 @@ impl Expr {
     pub fn frac(a: i64, b: i64) -> Expr {
         Expr::rat(Rat::frac(a, b))
     }
+    /// There is one zero and one undefined number: `-0.` becomes `0.`, so that equal numbers are equal expressions.
     pub fn real(x: f64) -> Expr {
-        Expr(Raw::Real(x))
+        Expr(Raw::Real(tidy(x)))
     }
     pub fn complex(re: f64, im: f64) -> Expr {
         Expr::fn2(sym::COMPLEX, Expr::real(re), Expr::real(im))
     }
+    /// A decimal known to `digits` significant digits, from 1 to `MOST_DIGITS`.
     pub fn dec(r: Rat, digits: u32) -> Expr {
-        Expr(Raw::Dec(Arc::new((r, digits))))
+        Expr(Raw::Dec(Arc::new((r, digits.clamp(1, MOST_DIGITS)))))
     }
     pub fn str(s: impl Into<String>) -> Expr {
         Expr(Raw::Str(Arc::new(s.into())))
@@ -405,7 +482,9 @@ impl Expr {
         Expr(Raw::Sym(s))
     }
     pub fn leaf(l: impl Leaf) -> Expr {
-        Expr(Raw::Obj(Arc::new(Obj { leaf: Box::new(l), tree: OnceLock::new() })))
+        let tree = l.to_expr();
+        assert!(matches!(tree.0, Raw::Call(_)), "a leaf must stand for an expression of the form head[...]");
+        Expr(Raw::Obj(Arc::new(Obj { leaf: Some(Box::new(l)), tree })))
     }
     pub fn call(h: &str, args: Vec<Expr>) -> Expr {
         Expr::apply(Expr::sym(h), args)
@@ -429,9 +508,15 @@ impl Expr {
     pub fn list(args: Vec<Expr>) -> Expr {
         Expr::of(sym::LIST, args)
     }
-    pub fn packed(shape: Vec<usize>, data: Data) -> Expr {
+    /// An array of numbers in one block of memory, with 1 to `MOST_DIMENSIONS` dimensions.
+    pub fn packed(shape: Vec<usize>, mut data: Data) -> Expr {
         assert_eq!(shape.iter().product::<usize>(), data.len(), "shape does not fit the data");
-        assert!(!shape.is_empty());
+        assert!((1..=MOST_DIMENSIONS).contains(&shape.len()), "an array has 1 to {MOST_DIMENSIONS} dimensions");
+        match &mut data {
+            Data::F64(v) => v.iter_mut().for_each(|x| *x = tidy(*x)),
+            Data::C64(v) => v.iter_mut().flatten().for_each(|x| *x = tidy(*x)),
+            _ => {}
+        }
         if data.is_empty() && shape.len() > 1 {
             // Lists of empty lists are kept as such, so that equal arrays have equal shapes.
             return Expr::list((0..shape[0]).map(|_| Expr::packed(shape[1..].to_vec(), data.clone())).collect());
@@ -507,7 +592,7 @@ impl Expr {
         (self.leaf_dyn()? as &dyn std::any::Any).downcast_ref()
     }
     pub fn leaf_dyn(&self) -> Option<&dyn Leaf> {
-        if let Raw::Obj(p) = &self.0 { Some(&*p.leaf) } else { None }
+        if let Raw::Obj(p) = &self.0 { p.leaf.as_deref() } else { None }
     }
     /// The head; for atoms, the head of the kind (`Integer`, `Symbol`, ...).
     pub fn head(&self) -> &Expr {
@@ -699,6 +784,53 @@ impl Expr {
 
 // ---------- changing in place ----------
 impl Expr {
+    /// Add an argument at the end. No copy is made when this is the only reference to the storage, so building something
+    /// up step by step takes time in proportion to its length. An atom is left alone and `false` comes back.
+    pub fn push(&mut self, v: Expr) -> bool {
+        if let Raw::Arr(p) = &mut self.0 {
+            if let (true, Some(q)) = (p.shape.len() == 1, Arc::get_mut(p)) {
+                let fits = match (&mut q.data, &v.0) {
+                    (Data::I64(d), Raw::Int(n)) => n.to_i64().map(|n| d.push(n)).is_some(),
+                    (Data::F64(d), Raw::Real(x)) => {
+                        d.push(*x);
+                        true
+                    }
+                    _ => false,
+                };
+                if fits {
+                    q.shape[0] += 1;
+                    q.tree = OnceLock::new();
+                    q.hash = AtomicU64::new(0);
+                    return true;
+                }
+            }
+        }
+        if let Raw::Call(c) = &mut self.0 {
+            if let Some(c) = Arc::get_mut(c) {
+                c.bloom |= v.bloom();
+                c.flags |= v.flags();
+                c.depth = c.depth.max(v.depth().saturating_add(1));
+                c.size = c.size.saturating_add(v.size());
+                *c.hash.get_mut() = 0;
+                *c.stamp.get_mut() = 0;
+                c.args = match std::mem::replace(&mut c.args, Args::N0) {
+                    Args::N0 => Args::N1([v]),
+                    Args::N1([a]) => Args::N2([a, v]),
+                    Args::N2([a, b]) => Args::Many(vec![a, b, v]),
+                    Args::Many(mut x) => {
+                        x.push(v);
+                        Args::Many(x)
+                    }
+                };
+                return true;
+            }
+        }
+        let Node::Fn(h, a) = self.node() else { return false };
+        let mut a = a.to_vec();
+        a.push(v);
+        *self = Expr::apply(h.clone(), a);
+        true
+    }
     /// Replace element `k`. No copy is made when this is the only reference to the storage.
     pub fn set_at(&mut self, k: usize, v: Expr) -> bool {
         if k >= self.len() {
@@ -713,7 +845,7 @@ impl Expr {
                 let fits = match (&mut q.data, &v.0) {
                     (Data::I64(d), Raw::Int(n)) => n.to_i64().map(|n| d[k] = n).is_some(),
                     (Data::F64(d), Raw::Real(x)) => {
-                        d[k] = *x;
+                        d[k] = tidy(*x);
                         true
                     }
                     _ => false,
@@ -1017,10 +1149,7 @@ impl Expr {
                 return r;
             }
             let Node::Fn(h, a) = e.node() else { return f(e.clone()) };
-            let key = match &e.0 {
-                Raw::Call(c) if Arc::strong_count(c) > 1 && c.size > 64 => Some(Arc::as_ptr(c) as usize),
-                _ => None,
-            };
+            let key = shared(e);
             if let Some(r) = key.and_then(|k| memo.get(&k)) {
                 return r.clone();
             }
@@ -1043,6 +1172,13 @@ impl Expr {
             }
             r
         }
+        /// The address of a large part that occurs more than once.
+        fn shared(e: &Expr) -> Option<usize> {
+            match &e.0 {
+                Raw::Call(c) if Arc::strong_count(c) > 1 && c.size > 64 => Some(Arc::as_ptr(c) as usize),
+                _ => None,
+            }
+        }
         fn same(a: &Expr, b: &Expr) -> bool {
             a.ptr_eq(b) || (a.is_atom() && a == b)
         }
@@ -1058,6 +1194,8 @@ impl Expr {
                         r
                     } else if x.depth() < DEEP {
                         go(x, 0, memo, keep, f)
+                    } else if let Some(r) = shared(x).and_then(|k| memo.get(&k)) {
+                        r.clone()
                     } else {
                         let x = x.clone();
                         st.push((x, vec![]));
@@ -1072,6 +1210,11 @@ impl Expr {
                         let nh = d.remove(0);
                         Expr::apply(nh, d)
                     });
+                    // `st` itself holds one more reference.
+                    let k = if let Raw::Call(c) = &e.0 { (Arc::strong_count(c) > 2).then(|| Arc::as_ptr(c) as usize) } else { None };
+                    if let Some(k) = k {
+                        memo.insert(k, r.clone());
+                    }
                     st.pop();
                     r
                 };
@@ -1103,11 +1246,12 @@ impl Expr {
     /// Free variables: symbols that are not constants and not used as heads.
     pub fn variables(&self) -> Vec<Expr> {
         let mut v: Vec<Expr> = vec![];
+        let mut names: std::collections::HashSet<Sym> = Default::default();
         let mut seen: std::collections::HashSet<usize> = Default::default();
         let mut todo = vec![self];
         while let Some(e) = todo.pop() {
             match e.node() {
-                Node::Sym(s) if !crate::is_constant_sym(*s) && !v.contains(e) => v.push(e.clone()),
+                Node::Sym(s) if !crate::is_constant_sym(*s) && names.insert(*s) => v.push(e.clone()),
                 Node::Fn(_, a) => {
                     if let Raw::Call(c) = &e.0 {
                         if Arc::strong_count(c) > 1 && c.size > 64 && !seen.insert(Arc::as_ptr(c) as usize) {
@@ -1145,7 +1289,7 @@ fn rank(e: &Expr) -> u8 {
 }
 /// Deeper expressions than this come after all others and are ordered by depth, size and hash: the order below calls
 /// itself for every argument but the last.
-const DEEP_ORDER: u32 = 1500;
+const DEEP_ORDER: u32 = 400;
 fn cmp_deep<'a>(mut a: &'a Expr, mut b: &'a Expr) -> Ordering {
     loop {
         let o = a.depth().cmp(&b.depth()).then_with(|| a.size().cmp(&b.size())).then_with(|| a.stable_hash().cmp(&b.stable_hash()));
@@ -1268,4 +1412,77 @@ pub fn into_args(e: Expr) -> Vec<Expr> {
         };
     }
     e.args().to_vec()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    struct Box1(Expr);
+    impl Leaf for Box1 {
+        fn to_expr(&self) -> Expr {
+            Expr::call("Box1", vec![self.0.clone()])
+        }
+    }
+    /// Run on the smallest stack the evaluator promises to work on.
+    fn small_stack(f: impl FnOnce() + Send + 'static) {
+        std::thread::Builder::new().stack_size(512 << 10).spawn(f).unwrap().join().unwrap();
+    }
+    #[test]
+    fn leaves_in_leaves() {
+        small_stack(|| {
+            let make = || (0..100_000).fold(Expr::sym("x"), |e, _| Expr::leaf(Box1(e)));
+            let (a, b) = (make(), make());
+            assert!(a == b && a.depth() == 100_000 && cmp(&a, &b).is_eq());
+            assert_eq!(crate::wire::decode(&crate::wire::encode(&a)).unwrap(), a);
+            // What is let go in one place can still be held in another.
+            let mid = a.args()[0].args()[0].clone();
+            drop(a);
+            assert_eq!(mid.depth(), 99_998);
+        });
+    }
+    #[test]
+    fn parts_used_twice_are_rebuilt_once() {
+        small_stack(|| {
+            let e = (0..5000).fold(Expr::sym("x"), |e, _| Expr::list(vec![e.clone(), e]));
+            let r = e.subst_raw(&Expr::sym("x"), &Expr::sym("y"));
+            assert_eq!(r.depth(), 5000);
+            let mut n = 0;
+            r.visit(&mut |_| { n += 1; true });
+            assert!(n < 100_000, "the parts are no longer shared: {n}");
+        });
+    }
+    #[test]
+    fn one_zero() {
+        assert_eq!(Expr::real(-0.0), Expr::real(0.0));
+        assert_eq!(Expr::reals(vec![-0.0, 1.0]), Expr::list(vec![Expr::real(0.0), Expr::real(1.0)]));
+        assert_eq!(Expr::real(-f64::NAN), Expr::real(f64::NAN));
+        assert_eq!(Expr::real(-0.0).to_string(), "0.");
+    }
+    #[test]
+    fn pushing() {
+        let mut e = Expr::list(vec![]);
+        let mut p = Expr::ints(vec![]);
+        for k in 0..100_000 {
+            assert!(e.push(Expr::from(k)) && p.push(Expr::from(k)));
+        }
+        assert!(p.as_packed().is_some() && e == p && e.stable_hash() == p.stable_hash() && e.size() == p.size());
+        let q = p.clone();
+        assert!(p.push(Expr::sym("x")) && p.len() == 100_001 && q.len() == 100_000);
+        assert!(!Expr::from(1).push(Expr::from(1)));
+    }
+    /// The order is a total order on what the evaluator can produce, on the smallest stack too.
+    #[test]
+    fn ordering_on_a_small_stack() {
+        small_stack(|| {
+            for n in [390, 1400, 100_000] {
+                let make = |x: &str| (0..n).fold(Expr::sym(x), |e, _| Expr::call("f", vec![e, Expr::from(1)]));
+                let (a, b) = (make("x"), make("y"));
+                assert_eq!(cmp(&a, &b), cmp(&b, &a).reverse());
+                assert!(cmp(&a, &b).is_ne() && cmp(&a, &make("x")).is_eq());
+                let powers = |x: &str| (0..n).fold(Expr::sym(x), |e, _| Expr::fn2(sym::POWER, e, Expr::sym("n")));
+                assert!(cmp(&powers("x"), &powers("y")).is_ne());
+                assert!(powers("x").to_string().len() > n);
+            }
+        });
+    }
 }

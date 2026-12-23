@@ -178,7 +178,8 @@ fn lay(e: &Expr, min: u32) -> MBox {
         ("Abs", 1) => Fence("|", Box::new(lay(&a[0], 0)), "|"),
         ("Floor", 1) => Fence("⌊", Box::new(lay(&a[0], 0)), "⌋"),
         ("Ceiling", 1) => Fence("⌈", Box::new(lay(&a[0], 0)), "⌉"),
-        ("Factorial", 1) => Row(vec![lay(&a[0], 591), op("!")]),
+        // (3!)! is not 3!!
+        ("Factorial", 1) => Row(vec![lay(&a[0], 611), op("!")]),
         ("Binomial", 2) => paren(Table(vec![vec![lay(&a[0], 0)], vec![lay(&a[1], 0)]])),
         ("Log", 2) => Apply(
             Box::new(Sub(Box::new(Upright("log".into())), Box::new(lay(&a[0], 0)))),
@@ -272,8 +273,12 @@ fn lay(e: &Expr, min: u32) -> MBox {
         }
     }
 }
+/// Formulas nested deeper or larger than this are set as plain text, cut if need be: typesetting them would overflow the
+/// stack or take forever, and nobody could read the result.
+const DEEPEST: u32 = 250;
+const LARGEST: u64 = 200_000;
 pub fn layout(e: &Expr) -> MBox {
-    lay(e, 0)
+    if e.depth() > DEEPEST || e.size() > LARGEST { Text(e.text(1 << 20).0) } else { lay(e, 0) }
 }
 
 fn esc(s: &str) -> String {
@@ -500,6 +505,19 @@ mod tests {
         assert_eq!(p("(a+b)^2"), "(a + b)^2");
         assert_eq!(to_tex(&parse("Sin[x]^2/3").unwrap()), "\\frac{{\\sin }^{2}\\left(x\\right)}{3}");
         assert!(to_mathml(&parse("Integrate[x^2,{x,0,1}]").unwrap()).contains("<msubsup>"));
+        // Too long, too deep or shared too often to be shown whole: cut, and said to be.
+        let mut e = Expr::sym("x");
+        (0..60).for_each(|_| e = Expr::list(vec![e.clone(), e.clone()]));
+        let (t, cut) = e.text(1000);
+        assert!(cut && t.len() <= 1003 && t.ends_with('…') && parse(&t).is_err());
+        assert!(to_tex(&e).len() < 10_000_000);
+        let mut e = Expr::sym("x");
+        (0..5000).for_each(|_| e = Expr::fn2(sym::POWER, Expr::of(sym::PLUS, vec![Expr::from(1), e.clone()]), Expr::from(-2)));
+        assert!(to_tex(&e).len() > 5000 && !e.text(1 << 20).1);
+        // Printed output parses back to the same tree.
+        for s in ["(3!)!", "I^(!y)", "(E < 3) > z", "(a == b) == c", "f[1.*^15]", "5.*^-324", "##2 & ", "a && (b < c)"] {
+            assert_eq!(parse(&p(s)).unwrap(), parse(s).unwrap(), "{s} -> {}", p(s));
+        }
         // Printed output parses back to an equivalent tree.
         for s in ["a - (b - c)", "a/b/c", "-x^2", "(-x)^2", "2^-3", "(a b)^c", "-(a+b)", "f[x]^2", "{1, {2, x}}", "a -> b && c"] {
             let once = p(s);

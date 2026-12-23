@@ -15,6 +15,7 @@
 //!        | 6 name serial | 7 head n arg* | 8 dims i64* | 9 dims f64le* | 10 dims (f64le f64le)*
 //! ```
 //! Numbers are LEB128 varints; `head` and `arg` are indices of earlier objects; the last object is the value.
+use crate::expr::{MOST_DIGITS, MOST_DIMENSIONS};
 use crate::{Data, Expr, Node, Packed, Sym};
 use std::collections::HashMap;
 use quod_num::{Int, Rat};
@@ -295,7 +296,12 @@ pub fn decode(b: &[u8]) -> R<Expr> {
                     return Err("The saved expression divides by zero".into());
                 }
                 let q = Rat::new(a, d);
-                if tag == 2 { Expr::rat(q) } else { Expr::dec(q, u32::try_from(r.uint()?).map_err(|_| "The saved expression contains an impossible number")?) }
+                if tag == 2 {
+                    Expr::rat(q)
+                } else {
+                    let d = u32::try_from(r.uint()?).ok().filter(|d| (1..=MOST_DIGITS).contains(d));
+                    Expr::dec(q, d.ok_or("The saved expression contains an impossible number")?)
+                }
             }
             3 => Expr::real(r.f64()?),
             5 => Expr::str(r.text()?),
@@ -332,7 +338,7 @@ pub fn decode(b: &[u8]) -> R<Expr> {
                     9 => Data::F64((0..len).map(|_| r.f64()).collect::<R<_>>()?),
                     _ => Data::C64((0..len).map(|_| Ok([r.f64()?, r.f64()?])).collect::<R<_>>()?),
                 };
-                if dims.is_empty() || len == 0 && dims != [0] {
+                if !(1..=MOST_DIMENSIONS).contains(&dims.len()) || len == 0 && dims != [0] {
                     return Err("The saved array has an impossible size".into());
                 }
                 Expr::packed(dims, data)
