@@ -1,0 +1,356 @@
+//! Factorization over the rationals: Yun squarefree decomposition, then Zassenhaus
+//! (modular factorization, Hensel lifting, recombination). Several variables are
+//! reduced to one by Kronecker substitution.
+use crate::modp::{self, P};
+use crate::Poly;
+use quod_num::{prime, Int, Rat};
+
+/// Squarefree decomposition with respect to `v` of a polynomial primitive in `v`.
+pub fn squarefree(f: &Poly, v: usize) -> Vec<(Poly, u32)> {
+    let mut out = vec![];
+    let df = f.derivative(v);
+    let mut c = f.gcd(&df);
+    let mut w = f.div_exact(&c).unwrap();
+    let mut i = 1;
+    while w.degree(v) > 0 {
+        let y = w.gcd(&c);
+        let z = w.div_exact(&y).unwrap();
+        if z.degree(v) > 0 {
+            out.push((z.primitive().1, i));
+        }
+        c = c.div_exact(&y).unwrap();
+        w = y;
+        i += 1;
+    }
+    out
+}
+/// Returns a constant and irreducible integer-primitive factors with multiplicities.
+pub fn factor(f: &Poly) -> (Rat, Vec<(Poly, u32)>) {
+    if f.is_zero() {
+        return (Rat::zero(), vec![]);
+    }
+    let mut out: Vec<(Poly, u32)> = vec![];
+    // Pull out monomials first.
+    let m = f.monomial_content();
+    let mut g = f.div_exact(&Poly::term(m.clone(), Rat::one())).unwrap();
+    for (i, &e) in m.iter().enumerate() {
+        if e > 0 {
+            out.push((Poly::var(i), e));
+        }
+    }
+    while g.as_constant().is_none() {
+        let v = (0..g.nvars()).find(|&v| g.has_var(v)).unwrap();
+        let mut c = Poly::zero();
+        for k in g.coeffs(v) {
+            c = c.gcd(&k);
+        }
+        let pp = g.div_exact(&c).unwrap();
+        for (p, k) in squarefree(&pp, v) {
+            for q in irreducibles(&p) {
+                out.push((q, k));
+            }
+        }
+        g = c;
+    }
+    out.sort_by(|a, b| {
+        let d = |p: &Poly| p.terms().map(|(m, _)| m.iter().sum::<u32>()).max().unwrap_or(0);
+        d(&a.0).cmp(&d(&b.0)).then(a.0.len().cmp(&b.0.len())).then_with(|| a.0.terms().rev().cmp(b.0.terms().rev()))
+    });
+    // The remaining constant follows from comparing leading coefficients.
+    let lead = out.iter().fold(Rat::one(), |a, (p, k)| a * p.lead().unwrap().1.pow(*k as i64));
+    (f.lead().unwrap().1 / &lead, out)
+}
+fn irreducibles(f: &Poly) -> Vec<Poly> {
+    let vars: Vec<usize> = (0..f.nvars()).filter(|&v| f.has_var(v)).collect();
+    if vars.len() == 1 {
+        let v = vars[0];
+        let cs: Vec<Int> = f.primitive().1.univariate(v).unwrap().iter().map(|c| c.num().clone()).collect();
+        return factor_z(&cs)
+            .iter()
+            .map(|g| Poly::from_univariate(&g.iter().cloned().map(Rat::from).collect::<Vec<_>>(), v))
+            .collect();
+    }
+    // Linear in some variable and primitive in it: already irreducible.
+    for &v in &vars {
+        if f.degree(v) == 1 {
+            let c = f.coeffs(v);
+            if c[0].gcd(&c[1]).is_one() {
+                return vec![f.clone()];
+            }
+        }
+    }
+    kronecker(f, &vars).unwrap_or_else(|| vec![f.clone()])
+}
+fn kronecker(f: &Poly, vars: &[usize]) -> Option<Vec<Poly>> {
+    let d = vars.iter().map(|&v| f.degree(v)).max()? as u64 + 1;
+    let top: u64 = vars.iter().enumerate().map(|(i, &v)| f.degree(v) as u64 * d.pow(i as u32)).sum();
+    if top > 400 {
+        return None;
+    }
+    let image = |g: &Poly| {
+        let mut cs = vec![Rat::zero(); top as usize + 1];
+        for (m, c) in g.terms() {
+            let e: u64 = vars.iter().enumerate().map(|(i, &v)| *m.get(v).unwrap_or(&0) as u64 * d.pow(i as u32)).sum();
+            cs[e as usize] = &cs[e as usize] + c;
+        }
+        Poly::from_univariate(&cs, 0)
+    };
+    let back = |g: &Poly| {
+        let mut r = Poly::zero();
+        for (m, c) in g.terms() {
+            let mut e = *m.first().unwrap_or(&0) as u64;
+            let mut n = vec![0; vars.last().unwrap() + 1];
+            for &v in vars {
+                n[v] = (e % d) as u32;
+                e /= d;
+            }
+            r = r.add(&Poly::term(n, c.clone()));
+        }
+        r
+    };
+    let mut pieces = vec![];
+    for (p, k) in factor(&image(f)).1 {
+        for _ in 0..k {
+            pieces.push(p.clone());
+        }
+    }
+    if pieces.len() > 16 {
+        return None;
+    }
+    let (mut rest, mut out) = (f.primitive().1, vec![]);
+    let mut size = 1;
+    while size * 2 <= pieces.len() {
+        let mut found = false;
+        for mask in subsets(pieces.len(), size) {
+            let cand = mask.iter().fold(Poly::one(), |a, &i| a.mul(&pieces[i]));
+            let g = back(&cand).primitive().1;
+            if g.as_constant().is_none() {
+                if let Some(q) = rest.div_exact(&g) {
+                    out.push(g);
+                    rest = q.primitive().1;
+                    let mut i = 0;
+                    pieces.retain(|_| {
+                        i += 1;
+                        !mask.contains(&(i - 1))
+                    });
+                    found = true;
+                    break;
+                }
+            }
+        }
+        if !found {
+            size += 1;
+        }
+    }
+    if rest.as_constant().is_none() {
+        out.push(rest);
+    }
+    Some(out)
+}
+fn subsets(n: usize, k: usize) -> impl Iterator<Item = Vec<usize>> {
+    let mut idx: Option<Vec<usize>> = if k <= n { Some((0..k).collect()) } else { None };
+    std::iter::from_fn(move || {
+        let cur = idx.clone()?;
+        let mut nx = cur.clone();
+        let mut i = k;
+        idx = loop {
+            if i == 0 {
+                break None;
+            }
+            i -= 1;
+            if nx[i] < n - k + i {
+                nx[i] += 1;
+                for j in i + 1..k {
+                    nx[j] = nx[j - 1] + 1;
+                }
+                break Some(nx);
+            }
+        };
+        Some(cur)
+    })
+}
+
+// ---------- integer polynomials, lowest degree first ----------
+type Z = Vec<Int>;
+fn zmul(a: &Z, b: &Z) -> Z {
+    let mut r = vec![Int::ZERO; a.len() + b.len() - 1];
+    for (i, x) in a.iter().enumerate() {
+        for (j, y) in b.iter().enumerate() {
+            r[i + j] = &r[i + j] + &(x * y);
+        }
+    }
+    r
+}
+/// Symmetric residues modulo m.
+fn zmod(a: &Z, m: &Int) -> Z {
+    let half = m.shr(1);
+    let mut r: Z = a
+        .iter()
+        .map(|c| {
+            let x = c.div_floor(m).1;
+            if x > half { x - m } else { x }
+        })
+        .collect();
+    while r.last().is_some_and(|c| c.is_zero()) {
+        r.pop();
+    }
+    r
+}
+fn zprim(a: &Z) -> Z {
+    let g = a.iter().fold(Int::ZERO, |g, c| g.gcd(c));
+    let g = if a.last().unwrap().is_neg() { -g } else { g };
+    a.iter().map(|c| c / &g).collect()
+}
+fn zdiv(a: &Z, b: &Z) -> Option<Z> {
+    if a.len() < b.len() {
+        return None;
+    }
+    let mut r = a.clone();
+    let mut q = vec![Int::ZERO; a.len() - b.len() + 1];
+    for i in (0..q.len()).rev() {
+        let (c, m) = r[i + b.len() - 1].divrem(b.last().unwrap());
+        if !m.is_zero() {
+            return None;
+        }
+        for (j, y) in b.iter().enumerate() {
+            r[i + j] = &r[i + j] - &(&c * y);
+        }
+        q[i] = c;
+    }
+    if r.iter().all(|c| c.is_zero()) { Some(q) } else { None }
+}
+fn to_p(a: &Z, p: u64) -> P {
+    let mut r: P = a.iter().map(|c| modp::reduce_int(c, p)).collect();
+    modp::trim(&mut r);
+    r
+}
+/// Factor a primitive squarefree integer polynomial with positive leading coefficient.
+fn factor_z(f: &Z) -> Vec<Z> {
+    let n = f.len() - 1;
+    if n <= 1 {
+        return vec![f.clone()];
+    }
+    let lc = f.last().unwrap().clone();
+    let mut best: Option<(u64, Vec<P>)> = None;
+    let mut p = Int::from(1i64 << 30);
+    let mut tries = 0;
+    while tries < 4 {
+        p = prime::next_prime(&p);
+        let q = p.to_u64().unwrap();
+        let g = to_p(f, q);
+        if g.len() != f.len() {
+            continue;
+        }
+        let dg: P = {
+            let mut d: P = g.iter().enumerate().skip(1).map(|(i, &c)| modp::mulm(c, i as u64, q)).collect();
+            modp::trim(&mut d);
+            d
+        };
+        if modp::gcd(&g, &dg, q).len() != 1 {
+            continue;
+        }
+        tries += 1;
+        let fs = modp::factor(&modp::monic(&g, q), q);
+        if fs.len() == 1 {
+            return vec![f.clone()];
+        }
+        if best.as_ref().is_none_or(|b| fs.len() < b.1.len()) {
+            best = Some((q, fs));
+        }
+    }
+    let (p, fs) = best.unwrap();
+    // Mignotte: any factor has coefficients below 2^n * |f|_2; double it for signs, times lc.
+    let norm = f.iter().fold(Int::ZERO, |a, c| a + c * c).root(2) + Int::ONE;
+    let bound = (norm * lc.abs()).shl(n + 1);
+    let (mut k, mut pk) = (1u32, Int::from(p));
+    while pk <= bound {
+        pk = pk * Int::from(p);
+        k += 1;
+    }
+    let mut lifted = lift(f, fs, p, k, &pk);
+    // Recombine modular factors into true ones, smallest subsets first.
+    let (mut rest, mut out, mut size) = (f.clone(), vec![], 1);
+    let mut budget = 400_000usize;
+    while size * 2 <= lifted.len() {
+        let mut found = None;
+        for s in subsets(lifted.len(), size) {
+            budget = budget.saturating_sub(1);
+            if budget == 0 {
+                break;
+            }
+            let l = rest.last().unwrap().clone();
+            // Cheap filter on the constant term.
+            let c0 = s.iter().fold(l.clone(), |a, &i| (a * lifted[i].first().unwrap().clone()).div_floor(&pk).1);
+            let c0 = zmod(&vec![c0], &pk).pop().unwrap_or(Int::ZERO);
+            if c0.is_zero() || !(&l * &rest[0]).divrem(&c0).1.is_zero() {
+                continue;
+            }
+            let g = s.iter().fold(vec![l], |a, &i| zmod(&zmul(&a, &lifted[i]), &pk));
+            let g = zprim(&g);
+            if let Some(q) = zdiv(&rest, &g) {
+                found = Some((s, g, q));
+                break;
+            }
+        }
+        match found {
+            Some((s, g, q)) => {
+                out.push(g);
+                rest = q;
+                let mut i = 0;
+                lifted.retain(|_| {
+                    i += 1;
+                    !s.contains(&(i - 1))
+                });
+            }
+            None => size += 1,
+        }
+    }
+    if rest.len() > 1 {
+        out.push(rest);
+    }
+    out
+}
+/// Hensel-lift f = lc * prod(fs) from modulo p to modulo p^k; returns monic factors.
+fn lift(f: &Z, fs: Vec<P>, p: u64, k: u32, pk: &Int) -> Vec<Z> {
+    let mut out = vec![];
+    let mut target = zmod(f, pk);
+    let pi = Int::from(p);
+    for i in 0..fs.len() - 1 {
+        let g0 = &fs[i];
+        let lc = modp::reduce_int(target.last().unwrap(), p);
+        let h0 = fs[i + 1..].iter().fold(vec![lc], |a, b| modp::mul(&a, b, p));
+        let (s, t) = modp::bezout(g0, &h0, p);
+        let int = |a: &P| -> Z { a.iter().map(|&c| Int::from(c)).collect() };
+        let (mut g, mut h) = (int(g0), int(&h0));
+        *h.last_mut().unwrap() = target.last().unwrap().clone();
+        let mut q = pi.clone();
+        for _ in 1..k {
+            let gh = zmul(&g, &h);
+            let e: Z = (0..target.len().max(gh.len()))
+                .map(|j| {
+                    let a = target.get(j).cloned().unwrap_or(Int::ZERO);
+                    let b = gh.get(j).cloned().unwrap_or(Int::ZERO);
+                    (a - b).div_floor(pk).1 / &q
+                })
+                .collect();
+            let e = to_p(&e, p);
+            let (quo, dg) = modp::divrem(&modp::mul(&t, &e, p), g0, p);
+            let dh = modp::add(&modp::mul(&s, &e, p), &modp::mul(&quo, &h0, p), p);
+            for (j, c) in dg.iter().enumerate() {
+                g[j] = &g[j] + &(&q * &Int::from(*c));
+            }
+            for (j, c) in dh.iter().enumerate() {
+                if j < h.len() {
+                    h[j] = &h[j] + &(&q * &Int::from(*c));
+                }
+            }
+            q = q * &pi;
+        }
+        out.push(zmod(&g, pk));
+        target = zmod(&h, pk);
+    }
+    // The last factor still carries the leading coefficient; make it monic modulo p^k.
+    let inv = target.last().unwrap().xgcd(pk).1;
+    out.push(zmod(&target.iter().map(|c| c * &inv).collect(), pk));
+    out
+}

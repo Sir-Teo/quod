@@ -1,0 +1,5 @@
+target/
+.DS_Store
+web/quod.wasm
+__pycache__/
+.claude/settings.local.json

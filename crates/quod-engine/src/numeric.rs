@@ -1,0 +1,505 @@
+//! Numeric evaluation: fast complex floating point, and rigorous ball arithmetic.
+use crate::arith::*;
+use quod_expr::{Expr, Node};
+use quod_num::{Ball, Rat};
+use std::f64::consts::PI;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct C {
+    pub re: f64,
+    pub im: f64,
+}
+pub fn c(re: f64, im: f64) -> C {
+    C { re, im }
+}
+impl C {
+    fn add(self, o: C) -> C {
+        c(self.re + o.re, self.im + o.im)
+    }
+    fn mul(self, o: C) -> C {
+        if self.im == 0.0 && o.im == 0.0 {
+            return c(self.re * o.re, 0.0);
+        }
+        c(self.re * o.re - self.im * o.im, self.re * o.im + self.im * o.re)
+    }
+    fn inv(self) -> C {
+        if self.im == 0.0 {
+            return c(1.0 / self.re, 0.0);
+        }
+        let d = self.re * self.re + self.im * self.im;
+        c(self.re / d, -self.im / d)
+    }
+    fn scale(self, k: f64) -> C {
+        c(self.re * k, self.im * k)
+    }
+    pub fn abs(self) -> f64 {
+        self.re.hypot(self.im)
+    }
+    fn exp(self) -> C {
+        let m = self.re.exp();
+        if self.im == 0.0 { c(m, 0.0) } else { c(m * self.im.cos(), m * self.im.sin()) }
+    }
+    fn ln(self) -> C {
+        c(self.abs().ln(), if self.im == 0.0 && self.re >= 0.0 { 0.0 } else { self.im.atan2(self.re) })
+    }
+    fn sqrt(self) -> C {
+        if self.im == 0.0 {
+            return if self.re >= 0.0 { c(self.re.sqrt(), 0.0) } else { c(0.0, (-self.re).sqrt()) };
+        }
+        self.ln().scale(0.5).exp()
+    }
+    fn powi(self, n: i64) -> C {
+        if self.im == 0.0 {
+            return c(self.re.powi(n.clamp(-100_000, 100_000) as i32), 0.0);
+        }
+        let (mut b, mut r, mut e) = (if n < 0 { self.inv() } else { self }, c(1.0, 0.0), n.unsigned_abs());
+        while e > 0 {
+            if e & 1 == 1 {
+                r = r.mul(b);
+            }
+            b = b.mul(b);
+            e >>= 1;
+        }
+        r
+    }
+    pub fn pow(self, e: C) -> C {
+        if e.im == 0.0 && e.re == e.re.trunc() && e.re.abs() < 1e6 {
+            return self.powi(e.re as i64);
+        }
+        if self.im == 0.0 && e.im == 0.0 && self.re >= 0.0 {
+            return c(self.re.powf(e.re), 0.0);
+        }
+        self.ln().mul(e).exp()
+    }
+    pub fn finite(self) -> bool {
+        self.re.is_finite() && self.im.is_finite()
+    }
+}
+pub fn erf(x: f64) -> f64 {
+    let a = x.abs();
+    if a > 6.0 {
+        return x.signum();
+    }
+    if a < 2.5 {
+        let (mut t, mut s, mut n) = (x, x, 0.0);
+        while t.abs() > 1e-17 * s.abs().max(1e-300) && n < 200.0 {
+            n += 1.0;
+            t *= -x * x / n;
+            s += t / (2.0 * n + 1.0);
+        }
+        return s * 2.0 / PI.sqrt();
+    }
+    // Continued fraction for erfc
+    let mut f = 0.0;
+    for k in (1..=80).rev() {
+        f = k as f64 / 2.0 / (a + f);
+    }
+    x.signum() * (1.0 - (-a * a).exp() / PI.sqrt() / (a + f))
+}
+pub fn gamma(x: f64) -> f64 {
+    if x == x.trunc() && x > 0.0 && x < 171.0 {
+        return (1..x as u64).fold(1.0, |a, k| a * k as f64);
+    }
+    if x < 0.5 {
+        return PI / ((PI * x).sin() * gamma(1.0 - x));
+    }
+    const G: [f64; 9] = [
+        0.999_999_999_999_809_9, 676.5203681218851, -1259.1392167224028, 771.323_428_777_653_1, -176.615_029_162_140_6,
+        12.507343278686905, -0.13857109526572012, 9.984_369_578_019_572e-6, 1.5056327351493116e-7,
+    ];
+    let x = x - 1.0;
+    let t = x + 7.5;
+    let a = G.iter().enumerate().skip(1).fold(G[0], |a, (k, g)| a + g / (x + k as f64));
+    (2.0 * PI).sqrt() * t.powf(x + 0.5) * (-t).exp() * a
+}
+
+/// Complex floating-point value with variables bound by `env`.
+pub fn eval(e: &Expr, env: &[(Expr, C)]) -> Option<C> {
+    let (h, a) = match &**e {
+        Node::Int(_) | Node::Rat(_) | Node::Real(_) | Node::Dec(..) => return Some(c(num_f64(e), 0.0)),
+        Node::Sym(y) => {
+            if let Some((_, v)) = env.iter().find(|(k, _)| k == e) {
+                return Some(*v);
+            }
+            return Some(c(
+                match y.name() {
+                    "Pi" => PI,
+                    "E" => std::f64::consts::E,
+                    "I" => return Some(c(0.0, 1.0)),
+                    "Degree" => PI / 180.0,
+                    "EulerGamma" => 0.577_215_664_901_532_9,
+                    "GoldenRatio" => 1.618_033_988_749_895,
+                    "Catalan" => 0.915_965_594_177_219,
+                    "Infinity" => f64::INFINITY,
+                    _ => return None,
+                },
+                0.0,
+            ));
+        }
+        Node::Str(_) => return None,
+        Node::Fn(h, a) => (h.as_sym()?.name(), a),
+    };
+    let one = c(1.0, 0.0);
+    let i = c(0.0, 1.0);
+    match (h, a.len()) {
+        ("Plus", _) => return a.iter().try_fold(c(0.0, 0.0), |s, x| Some(s.add(eval(x, env)?))),
+        ("Times", _) => return a.iter().try_fold(one, |s, x| Some(s.mul(eval(x, env)?))),
+        ("Power", 2) => {
+            if a[0].is_sym("E") {
+                return Some(eval(&a[1], env)?.exp());
+            }
+            let b = eval(&a[0], env)?;
+            if a[1].as_rat().is_some_and(|r| r == Rat::frac(1, 2)) {
+                return Some(b.sqrt());
+            }
+            return Some(b.pow(eval(&a[1], env)?));
+        }
+        ("Log", 2) => return Some(eval(&a[1], env)?.ln().mul(eval(&a[0], env)?.ln().inv())),
+        ("Max" | "Min", _) => {
+            let mut it = a.iter().map(|x| eval(x, env).map(|v| v.re));
+            let first = it.next()??;
+            return it.try_fold(first, |m, x| Some(if h == "Max" { m.max(x?) } else { m.min(x?) })).map(|v| c(v, 0.0));
+        }
+        ("Mod", 2) => {
+            let (x, y) = (eval(&a[0], env)?.re, eval(&a[1], env)?.re);
+            return Some(c(x - (x / y).floor() * y, 0.0));
+        }
+        ("Binomial", 2) => {
+            let (n, k) = (eval(&a[0], env)?.re, eval(&a[1], env)?.re);
+            return Some(c(gamma(n + 1.0) / gamma(k + 1.0) / gamma(n - k + 1.0), 0.0));
+        }
+        (_, 1) => {}
+        _ => return None,
+    }
+    let x = eval(&a[0], env)?;
+    let real = x.im == 0.0;
+    let e2 = |x: C| (x.exp(), x.scale(-1.0).exp());
+    let sinh = |x: C| { let (p, m) = e2(x); p.add(m.scale(-1.0)).scale(0.5) };
+    let cosh = |x: C| { let (p, m) = e2(x); p.add(m).scale(0.5) };
+    let sin = |x: C| if x.im == 0.0 { c(x.re.sin(), 0.0) } else { sinh(x.mul(i)).mul(c(0.0, -1.0)) };
+    let cos = |x: C| if x.im == 0.0 { c(x.re.cos(), 0.0) } else { cosh(x.mul(i)) };
+    let asinh = |x: C| if x.im == 0.0 { c(x.re.asinh(), 0.0) } else { x.add(x.mul(x).add(one).sqrt()).ln() };
+    let atanh = |x: C| one.add(x).ln().add(one.add(x.scale(-1.0)).ln().scale(-1.0)).scale(0.5);
+    Some(match h {
+        "Sqrt" => x.sqrt(),
+        "Exp" => x.exp(),
+        "Log" => x.ln(),
+        "Sin" => sin(x),
+        "Cos" => cos(x),
+        "Tan" => sin(x).mul(cos(x).inv()),
+        "Cot" => cos(x).mul(sin(x).inv()),
+        "Sec" => cos(x).inv(),
+        "Csc" => sin(x).inv(),
+        "Sinh" => if real { c(x.re.sinh(), 0.0) } else { sinh(x) },
+        "Cosh" => if real { c(x.re.cosh(), 0.0) } else { cosh(x) },
+        "Tanh" => if real { c(x.re.tanh(), 0.0) } else { sinh(x).mul(cosh(x).inv()) },
+        "ArcSin" => if real && x.re.abs() <= 1.0 { c(x.re.asin(), 0.0) } else { asinh(x.mul(i)).mul(c(0.0, -1.0)) },
+        "ArcCos" => if real && x.re.abs() <= 1.0 { c(x.re.acos(), 0.0) } else {
+            c(PI / 2.0, 0.0).add(asinh(x.mul(i)).mul(i))
+        },
+        "ArcTan" => if real { c(x.re.atan(), 0.0) } else { atanh(x.mul(i)).mul(c(0.0, -1.0)) },
+        "ArcSinh" => asinh(x),
+        "ArcCosh" => if real && x.re >= 1.0 { c(x.re.acosh(), 0.0) } else {
+            x.add(x.add(one).sqrt().mul(x.add(c(-1.0, 0.0)).sqrt())).ln()
+        },
+        "ArcTanh" => if real && x.re.abs() < 1.0 { c(x.re.atanh(), 0.0) } else { atanh(x) },
+        "Abs" => c(x.abs(), 0.0),
+        "Erf" if real => c(erf(x.re), 0.0),
+        "Gamma" if real => c(gamma(x.re), 0.0),
+        "Factorial" if real => c(gamma(x.re + 1.0), 0.0),
+        "Sign" if real => c(if x.re == 0.0 { 0.0 } else { x.re.signum() }, 0.0),
+        "Floor" if real => c(x.re.floor(), 0.0),
+        "Ceiling" if real => c(x.re.ceil(), 0.0),
+        "Round" if real => c(x.re.round_ties_even(), 0.0),
+        "Re" => c(x.re, 0.0),
+        "Im" => c(x.im, 0.0),
+        "Conjugate" => c(x.re, -x.im),
+        _ => return None,
+    })
+}
+pub fn at(e: &Expr, x: &Expr, v: f64) -> Option<f64> {
+    let r = eval(e, &[(x.clone(), c(v, 0.0))])?;
+    if r.re.is_finite() && r.im.abs() <= 1e-9 * (1.0 + r.re.abs()) { Some(r.re) } else { None }
+}
+/// Real floating-point value of a constant.
+pub fn real(e: &Expr) -> Option<f64> {
+    let v = eval(e, &[])?;
+    if v.im.abs() <= 1e-14 * v.re.abs() && v.re.is_finite() { Some(v.re) } else { None }
+}
+pub fn unary_f64(h: &str, x: f64) -> Option<Expr> {
+    if matches!(h, "Floor" | "Ceiling" | "Round" | "IntegerPart") {
+        let y = match h { "Floor" => x.floor(), "Ceiling" => x.ceil(), "IntegerPart" => x.trunc(), _ => x.round_ties_even() };
+        return Rat::from_f64(y).map(Expr::rat);
+    }
+    if h == "Sign" {
+        return Some(i(if x == 0.0 { 0 } else { x.signum() as i64 }));
+    }
+    if !supported(h) && !matches!(h, "Gamma" | "Factorial") {
+        return None;
+    }
+    let v = eval(&Expr::call(h, vec![Expr::real(x)]), &[])?;
+    Some(complex_expr(v))
+}
+pub fn complex_expr(v: C) -> Expr {
+    if v.im == 0.0 { Expr::real(v.re) } else { plus(vec![Expr::real(v.re), times(vec![Expr::real(v.im), s("I")])]) }
+}
+pub fn supported(h: &str) -> bool {
+    matches!(h, "Sin" | "Cos" | "Tan" | "Cot" | "Sec" | "Csc" | "ArcSin" | "ArcCos" | "ArcTan" | "Sinh" | "Cosh" | "Tanh"
+        | "ArcSinh" | "ArcCosh" | "ArcTanh" | "Log" | "Exp" | "Sqrt" | "Erf" | "Abs")
+}
+
+/// Rigorous enclosure at precision p; None if undefined, complex, or unsupported.
+pub fn ball(e: &Expr, env: &[(Expr, Ball)], p: usize) -> Option<Ball> {
+    let (h, a) = match &**e {
+        Node::Int(_) | Node::Rat(_) => return Some(Ball::rat(&e.as_rat()?, p)),
+        Node::Dec(r, _) => return Some(Ball::rat(r, p)),
+        Node::Real(_) | Node::Str(_) => return None,
+        Node::Sym(y) => {
+            if let Some((_, v)) = env.iter().find(|(k, _)| k == e) {
+                return Some(v.clone());
+            }
+            return match y.name() {
+                "Pi" => Some(Ball::pi(p)),
+                "E" => Ball::from_i64(1, p).exp(),
+                "Degree" => Ball::pi(p).div(&Ball::from_i64(180, p)),
+                "GoldenRatio" => Some(Ball::from_i64(1, p).add(&Ball::from_i64(5, p).sqrt()?).mul(&Ball::rat(&Rat::frac(1, 2), p))),
+                _ => None,
+            };
+        }
+        Node::Fn(h, a) => (h.as_sym()?.name(), a),
+    };
+    let b = |k: usize| ball(&a[k], env, p);
+    let one = Ball::from_i64(1, p);
+    let half = Ball::rat(&Rat::frac(1, 2), p);
+    match (h, a.len()) {
+        ("Plus", _) => a.iter().try_fold(Ball::from_i64(0, p), |s, x| Some(s.add(&ball(x, env, p)?))),
+        ("Times", _) => a.iter().try_fold(one, |s, x| Some(s.mul(&ball(x, env, p)?))),
+        ("Power", 2) => {
+            if a[0].is_sym("E") {
+                return b(1)?.exp();
+            }
+            let x = b(0)?;
+            if let Some(r) = a[1].as_rat() {
+                let n = r.num().to_i64()?;
+                if r.is_int() {
+                    return x.powi(n);
+                }
+                let d = r.den().to_u64()?;
+                return if d <= 64 { x.root(d)?.powi(n) } else { x.ln()?.mul(&b(1)?).exp() };
+            }
+            x.ln()?.mul(&b(1)?).exp()
+        }
+        ("Sqrt", 1) => b(0)?.sqrt(),
+        ("Exp", 1) => b(0)?.exp(),
+        ("Log", 1) => b(0)?.ln(),
+        ("Sin", 1) => Some(b(0)?.sin()),
+        ("Cos", 1) => Some(b(0)?.cos()),
+        ("Tan", 1) => b(0).and_then(|x| x.sin().div(&x.cos())),
+        ("Cot", 1) => b(0).and_then(|x| x.cos().div(&x.sin())),
+        ("Sec", 1) => b(0)?.cos().inv(),
+        ("Csc", 1) => b(0)?.sin().inv(),
+        ("ArcTan", 1) => Some(b(0)?.atan()),
+        ("ArcSin", 1) => b(0)?.asin(),
+        ("ArcCos", 1) => b(0)?.acos(),
+        ("Sinh" | "Cosh" | "Tanh", 1) => {
+            let x = b(0)?;
+            let (u, v) = (x.exp()?, x.neg().exp()?);
+            match h {
+                "Sinh" => Some(u.sub(&v).mul(&half)),
+                "Cosh" => Some(u.add(&v).mul(&half)),
+                _ => u.sub(&v).div(&u.add(&v)),
+            }
+        }
+        ("ArcSinh", 1) => {
+            let x = b(0)?;
+            x.add(&x.powi(2)?.add(&one).sqrt()?).ln()
+        }
+        ("ArcCosh", 1) => {
+            let x = b(0)?;
+            x.add(&x.powi(2)?.sub(&one).sqrt()?).ln()
+        }
+        ("ArcTanh", 1) => {
+            let x = b(0)?;
+            Some(one.add(&x).div(&one.sub(&x))?.ln()?.mul(&half))
+        }
+        ("Erf", 1) => b(0)?.erf(),
+        ("Abs", 1) => {
+            let x = b(0)?;
+            match x.sign() {
+                Some(v) if v < 0 => Some(x.neg()),
+                Some(_) => Some(x),
+                None => x.powi(2)?.sqrt(),
+            }
+        }
+        _ => None,
+    }
+}
+pub fn ball_const(e: &Expr, p: usize) -> Option<Ball> {
+    ball(e, &[], p)
+}
+/// Proven sign of a real constant. A nonzero value is separated from zero by ball
+/// arithmetic; zero is reported only when the checker proves it.
+pub fn sign(e: &Expr) -> Option<i32> {
+    if let Some(r) = e.as_rat() {
+        return Some(r.num().signum());
+    }
+    if let Node::Real(x) = &**e {
+        return Some(if *x == 0.0 { 0 } else { x.signum() as i32 });
+    }
+    if let Node::Dec(r, _) = &**e {
+        return Some(r.num().signum());
+    }
+    if e.is_sym("Pi") || e.is_sym("E") {
+        return Some(1);
+    }
+    for p in [80, 300] {
+        if let Some(v) = ball(e, &[], p)?.sign() {
+            return Some(v);
+        }
+    }
+    if quod_check::prove_zero(e) {
+        return Some(0);
+    }
+    ball(e, &[], 3000)?.sign()
+}
+/// Like `sign`, but None quickly for anything containing variables.
+pub fn sign_real(e: &Expr) -> Option<i32> {
+    if e.is_number() || e.variables().is_empty() { sign(e) } else { None }
+}
+/// Decimal value with guaranteed digits.
+pub fn digits(e: &Expr, n: usize) -> Option<Expr> {
+    let mut p = n * 10 / 3 + 40;
+    for _ in 0..8 {
+        if let Some(r) = ball(e, &[], p)?.round_digits(n) {
+            return Some(if r.is_zero() { i(0) } else { Expr::dec(r, n as u32) });
+        }
+        p *= 2;
+        if p > 4_000_000 {
+            break;
+        }
+    }
+    None
+}
+/// (real part, imaginary part) for constants built from field operations and i.
+pub fn complex_parts(e: &Expr) -> Option<(Expr, Expr)> {
+    if !e.contains(&s("I")) {
+        return if e.variables().is_empty() && (e.is_number() || real(e).is_some()) { Some((e.clone(), i(0))) } else { None };
+    }
+    if e.is_sym("I") {
+        return Some((i(0), i(1)));
+    }
+    match e.head_name()? {
+        "Plus" => {
+            let (mut a, mut b) = (vec![], vec![]);
+            for t in e.args() {
+                let (x, y) = complex_parts(t)?;
+                a.push(x);
+                b.push(y);
+            }
+            Some((plus(a), plus(b)))
+        }
+        "Times" => e.args().iter().try_fold((i(1), i(0)), |(a, b), t| {
+            let (x, y) = complex_parts(t)?;
+            Some((sub(&mul(&a, &x), &mul(&b, &y)), add(&mul(&a, &y), &mul(&b, &x))))
+        }),
+        "Power" => {
+            let (b, x) = (&e.args()[0], &e.args()[1]);
+            if b.is_sym("E") {
+                let (r, t) = complex_parts(x)?;
+                let m = exp(&r);
+                return Some((mul(&m, &f("Cos", &t)), mul(&m, &f("Sin", &t))));
+            }
+            let n = x.as_i64().filter(|n| n.abs() <= 64)?;
+            let (p, r) = complex_parts(b)?;
+            let (mut a, mut c) = (i(1), i(0));
+            for _ in 0..n.abs() {
+                (a, c) = (sub(&mul(&a, &p), &mul(&c, &r)), add(&mul(&a, &r), &mul(&c, &p)));
+            }
+            let ex = |e: &Expr| crate::simplify::expand(e);
+            let (a, c) = (ex(&a), ex(&c));
+            if n < 0 {
+                let d = ex(&add(&powi(&a, 2), &powi(&c, 2)));
+                return Some((div(&a, &d), neg(&div(&c, &d))));
+            }
+            Some((a, c))
+        }
+        _ => None,
+    }
+}
+/// Do two expressions agree at many sample points? Some(count) if they never disagree.
+pub fn agree(a: &Expr, b: &Expr) -> Option<usize> {
+    let d = sub(a, b);
+    let mut vars = d.variables();
+    for v in a.variables().into_iter().chain(b.variables()) {
+        if !vars.contains(&v) {
+            vars.push(v);
+        }
+    }
+    let mut seed = 0x2545F4914F6CDD1Du64;
+    let mut n = 0;
+    for k in 0..60 {
+        let env: Vec<(Expr, C)> = vars
+            .iter()
+            .map(|v| {
+                seed ^= seed << 13;
+                seed ^= seed >> 7;
+                seed ^= seed << 17;
+                let u = (seed >> 11) as f64 / (1u64 << 53) as f64;
+                (v.clone(), c(if k % 2 == 0 { u * 2.0 + 0.05 } else { u * 8.0 - 4.0 }, 0.0))
+            })
+            .collect();
+        let (Some(x), Some(y)) = (eval(a, &env), eval(b, &env)) else { return None };
+        if !x.finite() || !y.finite() {
+            continue;
+        }
+        let err = x.add(y.scale(-1.0)).abs();
+        if err > 1e-7 * (1.0 + x.abs() + y.abs()) {
+            return None;
+        }
+        n += 1;
+        if vars.is_empty() {
+            return Some(1);
+        }
+    }
+    if n >= 8 { Some(n) } else { None }
+}
+/// Adaptive tanh-sinh quadrature; returns (value, error estimate).
+pub fn quad(e: &Expr, x: &Expr, lo: f64, hi: f64) -> Option<(f64, f64)> {
+    let g = |t: f64| -> f64 {
+        // Map infinite ranges onto (-1, 1)
+        let r = match (lo.is_finite(), hi.is_finite()) {
+            (true, true) => {
+                let (m, h) = ((lo + hi) / 2.0, (hi - lo) / 2.0);
+                at(e, x, m + h * t).map(|v| v * h)
+            }
+            (true, false) => at(e, x, lo + (1.0 + t) / (1.0 - t)).map(|v| v * 2.0 / (1.0 - t).powi(2)),
+            (false, true) => at(e, x, hi - (1.0 + t) / (1.0 - t)).map(|v| v * 2.0 / (1.0 - t).powi(2)),
+            _ => at(e, x, t / (1.0 - t * t)).map(|v| v * (1.0 + t * t) / (1.0 - t * t).powi(2)),
+        };
+        r.unwrap_or(f64::NAN)
+    };
+    let mut prev = f64::NAN;
+    for level in 3..11 {
+        let h = 1.0 / (1 << level) as f64 * 2.0;
+        let mut sum = 0.0;
+        let n = (3.6 / h) as i64;
+        for k in -n..=n {
+            let u = k as f64 * h;
+            let w = PI / 2.0 * u.sinh();
+            let t = w.tanh();
+            if t.abs() >= 1.0 {
+                continue;
+            }
+            let v = g(t) * PI / 2.0 * u.cosh() / w.cosh().powi(2);
+            if v.is_finite() {
+                sum += v;
+            }
+        }
+        let val = sum * h;
+        if (val - prev).abs() <= 1e-10 * (1.0 + val.abs()) {
+            return Some((val, (val - prev).abs()));
+        }
+        prev = val;
+    }
+    None
+}

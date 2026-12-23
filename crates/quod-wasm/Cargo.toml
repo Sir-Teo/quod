@@ -1,0 +1,11 @@
+[package]
+name = "quod-wasm"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+quod-engine.workspace = true
+
+[lib]
+crate-type = ["cdylib"]

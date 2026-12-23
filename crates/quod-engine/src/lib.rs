@@ -1,0 +1,16 @@
+//! Quod's mathematics engine.
+pub mod arith;
+pub mod diff;
+pub mod discrete;
+pub mod funcs;
+pub mod integrate;
+pub mod numeric;
+pub mod series;
+pub mod simplify;
+pub mod solve;
+pub mod answer;
+pub mod eval;
+pub mod natural;
+pub mod units;
+pub mod pattern;
+pub use eval::Engine;

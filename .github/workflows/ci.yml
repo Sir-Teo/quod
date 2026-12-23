@@ -1,0 +1,20 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown && rustup default stable
+      - run: cargo test --workspace --locked
+      - run: test "$(cargo metadata --format-version 1 --locked | python3 -c 'import json,sys; print(sum(p["source"] is not None for p in json.load(sys.stdin)["packages"]))')" = 0
+        name: No third-party crates
+      - run: sh scripts/build-web.sh
+      - run: cargo build --release --locked -p quod-cli && pip install --quiet sympy==1.14.0 && python3 tests/oracle/compare.py 1 25
+        name: Compare with SymPy

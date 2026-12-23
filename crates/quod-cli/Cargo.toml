@@ -1,0 +1,13 @@
+[package]
+name = "quod-cli"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+quod-expr.workspace = true
+quod-engine.workspace = true
+
+[[bin]]
+name = "quod"
+path = "src/main.rs"

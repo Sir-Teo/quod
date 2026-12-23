@@ -1,0 +1,1486 @@
+//! The evaluator: user definitions, control flow, lists, and dispatch to the algorithms.
+use crate::arith::*;
+use crate::pattern::{fill, first_match, head_of};
+use crate::{diff, discrete, funcs, integrate, numeric, series, simplify as sp, solve};
+use quod_expr::{cmp, Expr, Node, Sym};
+use quod_num::{prime, Int, Rat};
+use std::collections::HashMap;
+
+pub enum Stop {
+    Error(String),
+    Return(Expr),
+    Break,
+    Continue,
+    Throw(Expr),
+}
+type R = Result<Expr, Stop>;
+fn err<T>(m: impl Into<String>) -> Result<T, Stop> {
+    Err(Stop::Error(m.into()))
+}
+
+pub struct Engine {
+    own: HashMap<Sym, Expr>,
+    down: HashMap<Sym, Vec<(Expr, Expr)>>,
+    depth: usize,
+    pub ops: u64,
+    pub limit: u64,
+    uniq: usize,
+    pub printed: Vec<String>,
+    pub history: Vec<Expr>,
+}
+impl Default for Engine {
+    fn default() -> Self {
+        Engine::new()
+    }
+}
+/// How many leading arguments are held: 0 none, 1 first, 2 all, 3 all but the first.
+fn hold(h: &str) -> u8 {
+    match h {
+        "Set" | "AddTo" | "SubtractFrom" | "TimesBy" | "DivideBy" | "Increment" | "Decrement" => 1,
+        "SetDelayed" | "Module" | "With" | "Block" | "Table" | "Do" | "Function" | "Hold" | "HoldForm" | "While" | "For"
+        | "RuleDelayed" | "And" | "Or" | "CompoundExpression" | "Clear" | "Sum" | "Product" | "Plot" | "HoldPattern" | "Pattern"
+        | "Catch" | "NIntegrate" | "Which" => 2,
+        "If" | "Condition" | "Switch" => 3,
+        _ => 0,
+    }
+}
+fn listable(h: &str) -> bool {
+    matches!(
+        h,
+        "Plus" | "Times" | "Power" | "Sqrt" | "Exp" | "Log" | "Abs" | "Sign" | "Floor" | "Ceiling" | "Round" | "Factorial" | "Gamma" | "Mod"
+            | "Quotient" | "Binomial" | "PrimeQ" | "EvenQ" | "OddQ" | "Prime" | "Fibonacci" | "GCD" | "LCM" | "Re" | "Im" | "Conjugate" | "Erf"
+            | "Minus" | "Subtract" | "Divide" | "Cbrt" | "EulerPhi" | "FactorInteger" | "Divisors" | "IntegerDigits" | "Simplify" | "Expand" | "Factor" | "Together" | "Apart"
+    ) || numeric::supported(h)
+}
+/// Browsers give WebAssembly far less stack than a native thread has.
+const MAX_DEPTH: usize = if cfg!(target_arch = "wasm32") { 1000 } else { 20_000 };
+
+impl Engine {
+    pub fn new() -> Engine {
+        Engine { own: HashMap::new(), down: HashMap::new(), depth: 0, ops: 0, limit: 50_000_000, uniq: 0, printed: vec![], history: vec![] }
+    }
+    pub fn is_defined(&self, e: &Expr) -> bool {
+        e.any(&mut |t| t.as_sym().is_some_and(|s| self.own.contains_key(&s) || self.down.contains_key(&s)))
+    }
+    /// Evaluate at top level, turning control-flow escapes into values or messages.
+    pub fn run(&mut self, e: &Expr) -> Result<Expr, String> {
+        self.depth = 0;
+        self.ops = 0;
+        match self.eval(e) {
+            Ok(v) | Err(Stop::Return(v)) | Err(Stop::Throw(v)) => Ok(v),
+            Err(Stop::Error(m)) => Err(m),
+            Err(Stop::Break | Stop::Continue) => Err("Break or Continue was used outside a loop".into()),
+        }
+    }
+    pub fn eval(&mut self, e: &Expr) -> R {
+        self.ops += 1;
+        if self.ops > self.limit {
+            return err("This computation was stopped because it ran too long");
+        }
+        match &**e {
+            Node::Sym(s) => match self.own.get(s).cloned() {
+                Some(v) if v != *e => self.nested(&v),
+                _ => Ok(e.clone()),
+            },
+            Node::Fn(..) => self.nested(e),
+            _ => Ok(e.clone()),
+        }
+    }
+    fn nested(&mut self, e: &Expr) -> R {
+        if self.depth >= MAX_DEPTH {
+            return err("Recursion went too deep. Is a base case missing?");
+        }
+        self.depth += 1;
+        let r = match &**e {
+            Node::Fn(h, a) => self.call(e, h, a),
+            _ => self.eval(e),
+        };
+        self.depth -= 1;
+        r
+    }
+    fn call(&mut self, e: &Expr, h: &Expr, a: &[Expr]) -> R {
+        let h = self.eval(h)?;
+        let name = h.as_sym().map_or("", |s| s.name());
+        let held = hold(name);
+        let mut args = Vec::with_capacity(a.len());
+        for (k, x) in a.iter().enumerate() {
+            let keep = held == 2 || (held == 1 && k == 0) || (held == 3 && k > 0);
+            let v = if keep { x.clone() } else { self.eval(x)? };
+            match v.args_of("Sequence") {
+                Some(s) if held != 2 => args.extend_from_slice(s),
+                _ => args.push(v),
+            }
+        }
+        if let Some([params @ .., body]) = h.args_of("Function") {
+            return self.apply_function(params, body, &args);
+        }
+        if listable(name) && args.iter().any(|x| x.args_of("List").is_some()) {
+            let n = args.iter().filter_map(|x| x.args_of("List")).map(|l| l.len()).max().unwrap();
+            if args.iter().filter_map(|x| x.args_of("List")).any(|l| l.len() != n) {
+                return err(format!("{name} was given lists of different lengths"));
+            }
+            let rows: Result<Vec<Expr>, Stop> = (0..n)
+                .map(|k| {
+                    let row = args.iter().map(|x| x.args_of("List").map_or(x.clone(), |l| l[k].clone())).collect();
+                    self.eval(&Expr::apply(h.clone(), row))
+                })
+                .collect();
+            return Ok(Expr::list(rows?));
+        }
+        let now = Expr::apply(h.clone(), args.clone());
+        // User definitions attach to the outermost symbol, so f[x_][y_] := ... works too.
+        let mut base = h.clone();
+        while let Node::Fn(g, _) = &*base.clone() {
+            base = g.clone();
+        }
+        if let Some(sym) = base.as_sym() {
+            if let Some(rules) = self.down.get(&sym).cloned() {
+                for (p, rhs) in rules {
+                    if let Some(b) = first_match(self, &p, &now) {
+                        return match self.eval(&fill(&rhs, &b)) {
+                            Err(Stop::Return(v)) => Ok(v),
+                            r => r,
+                        };
+                    }
+                }
+            }
+        }
+        if name.is_empty() {
+            return self.apply_other(&h, args);
+        }
+        match self.builtin(name, &args)? {
+            Some(v) => Ok(v),
+            None if held == 2 => Ok(if now == *e { e.clone() } else { now }),
+            None => Ok(funcs::apply(name, args)),
+        }
+    }
+    fn apply_other(&mut self, h: &Expr, args: Vec<Expr>) -> R {
+        // Derivative[n][f][x] for a defined f
+        if let (Node::Fn(d, g), [x]) = (&**h, &args[..]) {
+            if d.head_name() == Some("Derivative") && g.len() == 1 {
+                let n = d.args()[0].as_i64().unwrap_or(1);
+                let v = self.fresh("x");
+                let fv = self.eval(&Expr::apply(g[0].clone(), vec![v.clone()]))?;
+                if fv != Expr::apply(g[0].clone(), vec![v.clone()]) {
+                    let r = (0..n).fold(fv, |t, _| diff::d(&t, &v));
+                    return self.eval(&r.subst_raw(&v, x));
+                }
+            }
+        }
+        Ok(Expr::apply(h.clone(), args))
+    }
+    fn fresh(&mut self, n: &str) -> Expr {
+        self.uniq += 1;
+        s(&format!("{}${}", n.split('$').next().unwrap(), self.uniq))
+    }
+    fn apply_function(&mut self, params: &[Expr], body: &Expr, args: &[Expr]) -> R {
+        if params.is_empty() {
+            fn slots(e: &Expr, a: &[Expr]) -> Expr {
+                match (e.head_name(), e.args()) {
+                    (Some("Slot"), [n]) => n.as_i64().and_then(|n| a.get(n as usize - 1).cloned()).unwrap_or_else(|| e.clone()),
+                    (Some("SlotSequence"), [n]) => Expr::call("Sequence", a.get(n.as_i64().unwrap_or(1) as usize - 1..).unwrap_or(&[]).to_vec()),
+                    (Some("Function"), [_]) => e.clone(),
+                    _ => match &**e {
+                        Node::Fn(h, v) => Expr::apply(slots(h, a), v.iter().map(|x| slots(x, a)).collect()),
+                        _ => e.clone(),
+                    },
+                }
+            }
+            return self.eval(&slots(body, args));
+        }
+        let ps = params[0].args_of("List").map_or(vec![params[0].clone()], |v| v.to_vec());
+        if args.len() < ps.len() {
+            return err(format!("This function needs {} arguments but got {}", ps.len(), args.len()));
+        }
+        let b = ps.iter().filter_map(|p| p.as_sym()).zip(args.iter().cloned()).collect();
+        self.eval(&fill(body, &b))
+    }
+    pub fn apply(&mut self, g: &Expr, a: Vec<Expr>) -> R {
+        self.eval(&Expr::apply(g.clone(), a))
+    }
+    fn truth(&mut self, e: &Expr) -> Result<Option<bool>, Stop> {
+        let v = self.eval(e)?;
+        Ok(if v.is_sym("True") { Some(true) } else if v.is_sym("False") { Some(false) } else { None })
+    }
+    fn assign(&mut self, l: &Expr, r: &Expr, delayed: bool) -> Result<(), Stop> {
+        match &**l {
+            Node::Sym(s) => {
+                if quod_expr::is_constant(s.name()) {
+                    return err(format!("{} is a built-in constant and can't be reassigned", s.name()));
+                }
+                self.own.insert(*s, r.clone());
+                Ok(())
+            }
+            Node::Fn(h, a) if h.is_sym("List") => {
+                let Some(v) = r.args_of("List").filter(|v| v.len() == a.len()) else {
+                    return err("Both sides of a list assignment need the same length");
+                };
+                for (x, y) in a.iter().zip(v) {
+                    self.assign(x, y, delayed)?;
+                }
+                Ok(())
+            }
+            Node::Fn(h, a) if h.is_sym("Part") => {
+                let Some(y) = a[0].as_sym() else { return err("Only parts of a named list can be assigned") };
+                let cur = self.eval(&a[0])?;
+                let idx: Result<Vec<Expr>, Stop> = a[1..].iter().map(|x| self.eval(x)).collect();
+                fn put(e: &Expr, ix: &[Expr], v: &Expr) -> Option<Expr> {
+                    let Some(i0) = ix.first() else { return Some(v.clone()) };
+                    let Node::Fn(h, a) = &**e else { return None };
+                    let n = i0.as_i64()?;
+                    let k = if n < 0 { a.len() as i64 + n } else { n - 1 };
+                    let mut a = a.clone();
+                    let slot = a.get_mut(usize::try_from(k).ok()?)?;
+                    *slot = put(slot, &ix[1..], v)?;
+                    Some(Expr::apply(h.clone(), a))
+                }
+                let Some(v) = put(&cur, &idx?, r) else { return err("That part does not exist") };
+                self.own.insert(y, v);
+                Ok(())
+            }
+            Node::Fn(..) => {
+                let (pat, rhs) = match l.args_of("Condition") {
+                    Some([p, _]) => (l.clone(), (p.clone(), r.clone())),
+                    _ => (l.clone(), (l.clone(), r.clone())),
+                };
+                let mut base = rhs.0.clone();
+                while let Node::Fn(g, _) = &*base.clone() {
+                    base = g.clone();
+                }
+                let Some(y) = base.as_sym() else { return err("This can't be given a definition") };
+                if PROTECTED.contains(&y.name()) {
+                    return err(format!("{} is built in and can't be redefined", y.name()));
+                }
+                let general = |p: &Expr| {
+                    let mut n = 0;
+                    p.any(&mut |t| {
+                        n += match t.head_name() {
+                            Some("Blank") => if t.args().is_empty() { 10 } else { 5 },
+                            Some("BlankSequence" | "BlankNullSequence") => 100,
+                            Some("Condition") => -3,
+                            _ => 0,
+                        };
+                        false
+                    });
+                    n
+                };
+                let rules = self.down.entry(y).or_default();
+                rules.retain(|(p, _)| *p != pat);
+                rules.push((pat, rhs.1));
+                rules.sort_by_key(|(p, _)| general(p)); // specific definitions first
+                Ok(())
+            }
+            _ => err("The left side of an assignment must be a name or a pattern"),
+        }
+    }
+    /// Apply rules once, at the largest matching parts.
+    fn replace(&mut self, e: &Expr, rules: &[(Expr, Expr)]) -> R {
+        for (p, r) in rules {
+            if let Some(b) = first_match(self, p, e) {
+                return self.eval(&fill(r, &b));
+            }
+        }
+        match &**e {
+            Node::Fn(h, a) => {
+                let h = self.replace(h, rules)?;
+                let v: Result<Vec<Expr>, Stop> = a.iter().map(|x| self.replace(x, rules)).collect();
+                Ok(Expr::apply(h, v?))
+            }
+            _ => Ok(e.clone()),
+        }
+    }
+    /// Run body for each iterator value, with the loop variable bound by substitution.
+    fn iterate(&mut self, specs: &[Expr], body: &Expr, f: &mut dyn FnMut(&mut Engine, &Expr) -> Result<(), Stop>) -> Result<(), Stop> {
+        let Some(sp) = specs.first() else { return f(self, body) };
+        let v = match sp.args_of("List") {
+            Some(v) => v.to_vec(),
+            None => vec![sp.clone()],
+        };
+        let vals = if v.len() == 1 {
+            let n = self.eval(&v[0])?;
+            range(&i(1), &n, &i(1))
+        } else {
+            let r: Result<Vec<Expr>, Stop> = v[1..].iter().map(|x| self.eval(x)).collect();
+            let r = r?;
+            match &r[..] {
+                [l] if l.args_of("List").is_some() => l.args_of("List").map(|v| v.to_vec()),
+                [n] => range(&i(1), n, &i(1)),
+                [a, b] => range(a, b, &i(1)),
+                [a, b, c] => range(a, b, c),
+                _ => None,
+            }
+        };
+        let Some(vals) = vals else { return err("The iteration bounds must be numbers") };
+        for x in vals {
+            let (rest, bd) = if v.len() > 1 {
+                (specs[1..].iter().map(|t| t.subst_raw(&v[0], &x)).collect::<Vec<_>>(), body.subst_raw(&v[0], &x))
+            } else {
+                (specs[1..].to_vec(), body.clone())
+            };
+            self.iterate(&rest, &bd, f)?;
+        }
+        Ok(())
+    }
+    fn table(&mut self, specs: &[Expr], body: &Expr) -> R {
+        if specs.len() > 1 {
+            let mut out = vec![];
+            let inner = Expr::call("Table", std::iter::once(body.clone()).chain(specs[1..].iter().cloned()).collect());
+            self.iterate(&specs[..1], &inner, &mut |en, b| {
+                out.push(en.eval(b)?);
+                Ok(())
+            })?;
+            return Ok(Expr::list(out));
+        }
+        let mut out = vec![];
+        self.iterate(specs, body, &mut |en, b| {
+            out.push(en.eval(b)?);
+            Ok(())
+        })?;
+        Ok(Expr::list(out))
+    }
+
+    fn builtin(&mut self, h: &str, a: &[Expr]) -> Result<Option<Expr>, Stop> {
+        let some = |e: Expr| Ok(Some(e));
+        let null = || Ok(Some(s("Null")));
+        match (h, a) {
+            // ----- definitions and scoping -----
+            ("Set", [l, r]) => {
+                let l2 = match &**l {
+                    Node::Fn(h, v) if !h.is_sym("List") && !h.is_sym("Part") => {
+                        let v: Result<Vec<Expr>, Stop> = v.iter().map(|x| self.eval(x)).collect();
+                        Expr::apply(h.clone(), v?)
+                    }
+                    _ => l.clone(),
+                };
+                self.assign(&l2, r, false)?;
+                return some(r.clone());
+            }
+            ("SetDelayed", [l, r]) => {
+                self.assign(l, r, true)?;
+                return null();
+            }
+            ("AddTo" | "SubtractFrom" | "TimesBy" | "DivideBy", [l, r]) => {
+                let v = self.eval(l)?;
+                let v = match h {
+                    "AddTo" => add(&v, r),
+                    "SubtractFrom" => sub(&v, r),
+                    "TimesBy" => mul(&v, r),
+                    _ => div(&v, r),
+                };
+                let v = self.eval(&v)?;
+                self.assign(l, &v, false)?;
+                return some(v);
+            }
+            ("Increment" | "Decrement", [l]) => {
+                let v = self.eval(l)?;
+                self.assign(l, &add(&v, &i(if h == "Increment" { 1 } else { -1 })), false)?;
+                return some(v);
+            }
+            ("Clear", _) => {
+                for x in a {
+                    if let Some(y) = x.as_sym() {
+                        self.own.remove(&y);
+                        self.down.remove(&y);
+                    }
+                }
+                return null();
+            }
+            ("Module" | "With" | "Block", [vars, body]) => {
+                let Some(vs) = vars.args_of("List") else { return err(format!("{h} needs a list of local variables")) };
+                let mut b = vec![];
+                let mut saved = vec![];
+                for v in vs {
+                    let (name, init) = match v.args_of("Set") {
+                        Some([n, x]) => (n.clone(), Some(self.eval(x)?)),
+                        _ => (v.clone(), None),
+                    };
+                    let Some(y) = name.as_sym() else { return err("Local variables must be names") };
+                    match h {
+                        "With" => b.push((y, init.unwrap_or(name))),
+                        "Module" => {
+                            let u = self.fresh(y.name());
+                            if let Some(x) = init {
+                                self.own.insert(u.as_sym().unwrap(), x);
+                            }
+                            b.push((y, u));
+                        }
+                        _ => {
+                            saved.push((y, self.own.remove(&y), self.down.remove(&y)));
+                            if let Some(x) = init {
+                                self.own.insert(y, x);
+                            }
+                        }
+                    }
+                }
+                let r = self.eval(&fill(body, &b));
+                for (y, o, d) in saved {
+                    self.own.remove(&y);
+                    self.down.remove(&y);
+                    o.map(|o| self.own.insert(y, o));
+                    d.map(|d| self.down.insert(y, d));
+                }
+                return r.map(Some);
+            }
+            ("CompoundExpression", _) => {
+                let mut r = s("Null");
+                for x in a {
+                    r = self.eval(x)?;
+                }
+                return some(r);
+            }
+            // ----- control flow -----
+            ("If", [c, t, rest @ ..]) => {
+                let v = self.eval(c)?;
+                return match (v.is_sym("True"), v.is_sym("False"), rest) {
+                    (true, ..) => self.eval(t).map(Some),
+                    (_, true, [f, ..]) => self.eval(f).map(Some),
+                    (_, true, _) => null(),
+                    (.., [_, u]) => self.eval(u).map(Some),
+                    _ => some(Expr::call("If", std::iter::once(v).chain(a[1..].iter().cloned()).collect())),
+                };
+            }
+            ("Which", _) => {
+                for p in a.chunks(2) {
+                    if let [c, v] = p {
+                        if self.truth(c)? == Some(true) {
+                            return self.eval(v).map(Some);
+                        }
+                    }
+                }
+                return null();
+            }
+            ("Switch", [e, rest @ ..]) => {
+                for p in rest.chunks(2) {
+                    if let [pt, v] = p {
+                        if first_match(self, pt, e).is_some() {
+                            return self.eval(v).map(Some);
+                        }
+                    }
+                }
+                return Ok(None);
+            }
+            ("While", [c, rest @ ..]) => {
+                while self.truth(c)? == Some(true) {
+                    if let Some(b) = rest.first() {
+                        match self.eval(b) {
+                            Err(Stop::Break) => break,
+                            Err(Stop::Continue) | Ok(_) => {}
+                            Err(x) => return Err(x),
+                        }
+                    }
+                }
+                return null();
+            }
+            ("For", [st, c, inc, b]) => {
+                self.eval(st)?;
+                while self.truth(c)? == Some(true) {
+                    match self.eval(b) {
+                        Err(Stop::Break) => break,
+                        Err(Stop::Continue) | Ok(_) => {}
+                        Err(x) => return Err(x),
+                    }
+                    self.eval(inc)?;
+                }
+                return null();
+            }
+            ("Do", [b, specs @ ..]) => {
+                let r = self.iterate(specs, b, &mut |en, b| match en.eval(b) {
+                    Err(Stop::Continue) | Ok(_) => Ok(()),
+                    Err(x) => Err(x),
+                });
+                return match r {
+                    Ok(()) | Err(Stop::Break) => null(),
+                    Err(x) => Err(x),
+                };
+            }
+            ("Table", [b, specs @ ..]) if !specs.is_empty() => return self.table(specs, b).map(Some),
+            ("Return", _) => return Err(Stop::Return(a.first().cloned().unwrap_or(s("Null")))),
+            ("Break", []) => return Err(Stop::Break),
+            ("Continue", []) => return Err(Stop::Continue),
+            ("Throw", [x]) => return Err(Stop::Throw(x.clone())),
+            ("Catch", [x]) => {
+                return match self.eval(x) {
+                    Err(Stop::Throw(v)) => some(v),
+                    r => r.map(Some),
+                }
+            }
+            ("Print", _) => {
+                let t: Vec<String> = a.iter().map(text).collect();
+                self.printed.push(t.join(""));
+                return null();
+            }
+            ("Out", []) => return some(self.history.last().cloned().unwrap_or(s("Null"))),
+            ("Out", [n]) => {
+                let k = n.as_i64().unwrap_or(0);
+                let k = if k < 0 { self.history.len() as i64 + k } else { k - 1 };
+                return Ok(usize::try_from(k).ok().and_then(|k| self.history.get(k).cloned()));
+            }
+            ("ReleaseHold", [x]) => {
+                return match x.args_of("Hold").or(x.args_of("HoldForm")) {
+                    Some([y]) => self.eval(y).map(Some),
+                    _ => some(x.clone()),
+                }
+            }
+            ("Evaluate" | "Identity", [x]) => return some(x.clone()),
+            // ----- logic -----
+            ("And" | "Or", _) => {
+                let stop = h == "Or";
+                let mut out = vec![];
+                for x in a {
+                    let v = self.eval(x)?;
+                    if v.is_sym(if stop { "True" } else { "False" }) {
+                        return some(Expr::bool(stop));
+                    }
+                    if !v.is_sym(if stop { "False" } else { "True" }) {
+                        out.push(v);
+                    }
+                }
+                return some(match out.len() {
+                    0 => Expr::bool(!stop),
+                    1 => out.pop().unwrap(),
+                    _ => Expr::call(h, out),
+                });
+            }
+            ("Not", [x]) => return Ok(if x.is_sym("True") { Some(s("False")) } else if x.is_sym("False") { Some(s("True")) } else { None }),
+            ("SameQ", _) => return some(Expr::bool(a.windows(2).all(|w| w[0] == w[1]))),
+            ("UnsameQ", _) => return some(Expr::bool(a.windows(2).all(|w| w[0] != w[1]))),
+            ("Equal" | "Unequal" | "Less" | "Greater" | "LessEqual" | "GreaterEqual", _) if a.len() >= 2 => {
+                let mut all = true;
+                for w in a.windows(2) {
+                    match compare(h, &w[0], &w[1]) {
+                        Some(false) => return some(Expr::bool(false)),
+                        Some(true) => {}
+                        None => all = false,
+                    }
+                }
+                return Ok(if all { Some(Expr::bool(true)) } else { None });
+            }
+            // ----- rules -----
+            ("ReplaceAll" | "ReplaceRepeated", [e, r]) => {
+                let rs = r.args_of("List").map_or(vec![r.clone()], |v| v.to_vec());
+                if rs.first().is_some_and(|t| t.args_of("List").is_some()) {
+                    let v: Result<Vec<Expr>, Stop> = rs.iter().map(|t| self.eval(&Expr::call(h, vec![e.clone(), t.clone()]))).collect();
+                    return some(Expr::list(v?));
+                }
+                let mut rules = vec![];
+                for t in &rs {
+                    match (t.head_name(), t.args()) {
+                        (Some("Rule" | "RuleDelayed"), [p, v]) => rules.push((p.clone(), v.clone())),
+                        _ => return err(format!("{t} is not a replacement rule")),
+                    }
+                }
+                let mut cur = e.clone();
+                for _ in 0..if h == "ReplaceAll" { 1 } else { 65536 } {
+                    let t = self.replace(&cur, &rules)?;
+                    let n = self.eval(&t)?;
+                    if n == cur {
+                        break;
+                    }
+                    cur = n;
+                }
+                return some(cur);
+            }
+            ("MatchQ", [e, p]) => {
+                let m = first_match(self, p, e).is_some();
+                return some(Expr::bool(m));
+            }
+            ("Cases" | "Count" | "DeleteCases", [l, p]) if !l.is_atom() => {
+                let (pt, rhs) = match (p.head_name(), p.args()) {
+                    (Some("Rule" | "RuleDelayed"), [q, r]) => (q.clone(), Some(r.clone())),
+                    _ => (p.clone(), None),
+                };
+                let mut out = vec![];
+                for x in l.args() {
+                    let m = first_match(self, &pt, x);
+                    match (m, h) {
+                        (Some(b), "Cases" | "Count") => out.push(match &rhs {
+                            Some(r) => self.eval(&fill(r, &b))?,
+                            None => x.clone(),
+                        }),
+                        (None, "DeleteCases") => out.push(x.clone()),
+                        _ => {}
+                    }
+                }
+                return some(if h == "Count" { i(out.len() as i64) } else { Expr::list(out) });
+            }
+            ("MemberQ", [l, p]) => {
+                let m = l.args().iter().any(|x| first_match(self, p, x).is_some());
+                return some(Expr::bool(m));
+            }
+            ("FreeQ", [e, p]) => {
+                let mut parts = vec![];
+                e.any(&mut |t| {
+                    parts.push(t.clone());
+                    false
+                });
+                let m = parts.iter().any(|x| first_match(self, p, x).is_some());
+                return some(Expr::bool(!m));
+            }
+            // ----- functional programming -----
+            ("Map", [g, l]) => {
+                let Node::Fn(k, v) = &**l else { return some(l.clone()) };
+                let v: Result<Vec<Expr>, Stop> = v.iter().map(|x| self.apply(g, vec![x.clone()])).collect();
+                return self.eval(&Expr::apply(k.clone(), v?)).map(Some);
+            }
+            ("Apply", [g, l]) => return if l.is_atom() { some(l.clone()) } else { self.apply(g, l.args().to_vec()).map(Some) },
+            ("MapApply", [g, l]) => {
+                let v: Result<Vec<Expr>, Stop> = l.args().iter().map(|x| self.apply(g, x.args().to_vec())).collect();
+                return some(Expr::list(v?));
+            }
+            ("MapIndexed", [g, l]) => {
+                let v: Result<Vec<Expr>, Stop> = l.args().iter().enumerate().map(|(k, x)| self.apply(g, vec![x.clone(), Expr::list(vec![i(k as i64 + 1)])])).collect();
+                return some(Expr::list(v?));
+            }
+            ("MapThread", [g, l]) => {
+                let Some(m) = l.args_of("List").and_then(|r| r.iter().map(|x| x.args_of("List").map(|v| v.to_vec())).collect::<Option<Vec<_>>>()) else { return Ok(None) };
+                let n = m.iter().map(|r| r.len()).min().unwrap_or(0);
+                let v: Result<Vec<Expr>, Stop> = (0..n).map(|k| self.apply(g, m.iter().map(|r| r[k].clone()).collect())).collect();
+                return some(Expr::list(v?));
+            }
+            ("Select", [l, g]) if !l.is_atom() => {
+                let mut out = vec![];
+                for x in l.args() {
+                    if self.apply(g, vec![x.clone()])?.is_sym("True") {
+                        out.push(x.clone());
+                    }
+                }
+                return some(Expr::list(out));
+            }
+            ("Nest" | "NestList", [g, x, n]) => {
+                let Some(n) = n.as_i64() else { return Ok(None) };
+                let mut v = vec![x.clone()];
+                for _ in 0..n {
+                    let y = self.apply(g, vec![v.last().unwrap().clone()])?;
+                    if h == "Nest" { v[0] = y } else { v.push(y) }
+                }
+                return some(if h == "Nest" { v.pop().unwrap() } else { Expr::list(v) });
+            }
+            ("Fold" | "FoldList", [g, x, l]) => {
+                let mut v = vec![x.clone()];
+                for y in l.args() {
+                    let z = self.apply(g, vec![v.last().unwrap().clone(), y.clone()])?;
+                    if h == "Fold" { v[0] = z } else { v.push(z) }
+                }
+                return some(if h == "Fold" { v.pop().unwrap() } else { Expr::list(v) });
+            }
+            ("FixedPoint", [g, x]) => {
+                let mut c = x.clone();
+                for _ in 0..100_000 {
+                    let y = self.apply(g, vec![c.clone()])?;
+                    if y == c {
+                        break;
+                    }
+                    c = y;
+                }
+                return some(c);
+            }
+            ("NestWhile", [g, x, t]) => {
+                let mut c = x.clone();
+                while self.apply(t, vec![c.clone()])?.is_sym("True") {
+                    c = self.apply(g, vec![c])?;
+                }
+                return some(c);
+            }
+            ("Array", [g, n]) => {
+                let v: Result<Vec<Expr>, Stop> = (1..=n.as_i64().unwrap_or(0)).map(|k| self.apply(g, vec![i(k)])).collect();
+                return some(Expr::list(v?));
+            }
+            ("SortBy" | "GroupBy" | "MaximalBy" | "MinimalBy", [l, g]) => {
+                let mut ks = vec![];
+                for x in l.args() {
+                    ks.push((self.apply(g, vec![x.clone()])?, x.clone()));
+                }
+                ks.sort_by(|p, r| num_cmp(&p.0, &r.0));
+                if h == "SortBy" {
+                    return some(Expr::list(ks.into_iter().map(|t| t.1).collect()));
+                }
+                let pick = if h == "MaximalBy" { ks.last() } else { ks.first() }.map(|t| t.0.clone());
+                if h == "GroupBy" {
+                    let mut out: Vec<(Expr, Vec<Expr>)> = vec![];
+                    for (k, x) in ks {
+                        match out.iter_mut().find(|t| t.0 == k) {
+                            Some(t) => t.1.push(x),
+                            None => out.push((k, vec![x])),
+                        }
+                    }
+                    return some(Expr::list(out.into_iter().map(|(k, v)| Expr::call("Rule", vec![k, Expr::list(v)])).collect()));
+                }
+                return some(Expr::list(ks.into_iter().filter(|t| Some(&t.0) == pick.as_ref()).map(|t| t.1).collect()));
+            }
+            ("Sort", [l, g]) if !l.is_atom() => {
+                // Merge sort with a user-supplied order
+                let mut v = l.args().to_vec();
+                let mut w = 1;
+                while w < v.len() {
+                    let mut out = Vec::with_capacity(v.len());
+                    for ch in v.chunks(2 * w) {
+                        let (p, r) = ch.split_at(w.min(ch.len()));
+                        let (mut a, mut b) = (0, 0);
+                        while a < p.len() && b < r.len() {
+                            if self.apply(g, vec![r[b].clone(), p[a].clone()])?.is_sym("True") { out.push(r[b].clone()); b += 1 } else { out.push(p[a].clone()); a += 1 }
+                        }
+                        out.extend_from_slice(&p[a..]);
+                        out.extend_from_slice(&r[b..]);
+                    }
+                    v = out;
+                    w *= 2;
+                }
+                return some(Expr::list(v));
+            }
+            // ----- iterated algorithms needing evaluation of held arguments -----
+            ("Sum" | "Product", [b, specs @ ..]) if !specs.is_empty() => return self.sum(h, b, specs).map(Some),
+            ("NIntegrate", [b, sp]) => {
+                let Some([x, lo, hi]) = sp.args_of("List") else { return Ok(None) };
+                let (b, lo, hi) = (self.eval(b)?, self.eval(lo)?, self.eval(hi)?);
+                let lim = |e: &Expr| if is_neg_infinity(e) { Some(f64::NEG_INFINITY) } else { numeric::eval(e, &[]).map(|v| v.re) };
+                if let (Some(p), Some(r)) = (lim(&lo), lim(&hi)) {
+                    if let Some((v, _)) = numeric::quad(&b, x, p, r) {
+                        return some(Expr::real(v));
+                    }
+                }
+                return err("The numeric integral did not converge");
+            }
+            _ => {}
+        }
+        if let Some(v) = lists(h, a) {
+            return self.eval(&v).map(Some);
+        }
+        if let Some(v) = numbers(h, a) {
+            return some(v);
+        }
+        self.algebra(h, a)
+    }
+    fn sum(&mut self, h: &str, b: &Expr, specs: &[Expr]) -> R {
+        if specs.len() > 1 {
+            let inner = self.sum(h, b, &specs[1..])?;
+            return self.sum(h, &inner, &specs[..1]);
+        }
+        let v: Vec<Expr> = specs[0].args_of("List").map(|v| v.to_vec()).unwrap_or_default();
+        let (k, lo, hi) = match &v[..] {
+            [k, hi] => (k.clone(), i(1), self.eval(hi)?),
+            [k, lo, hi] => (k.clone(), self.eval(lo)?, self.eval(hi)?),
+            _ => return err(format!("{h} needs a range such as {{k, 1, n}}")),
+        };
+        if let (Some(p), Some(r)) = (lo.as_i64(), hi.as_i64()) {
+            if r - p <= 20_000 {
+                let mut out = vec![];
+                for j in p..=r {
+                    out.push(self.eval(&b.subst_raw(&k, &i(j)))?);
+                }
+                return Ok(if h == "Sum" { sp::simplify(&plus(out)) } else { times(out) });
+            }
+        }
+        let body = self.eval(b)?;
+        let inert = Expr::call(h, vec![body.clone(), Expr::list(vec![k.clone(), lo.clone(), hi.clone()])]);
+        if h == "Sum" {
+            return Ok(discrete::sum(&body, &k, &lo, &hi).unwrap_or(inert));
+        }
+        if body == k && lo.is_int(1) {
+            return Ok(f("Factorial", &hi));
+        }
+        if !body.contains(&k) {
+            return Ok(power(&body, &add(&sub(&hi, &lo), &i(1))));
+        }
+        Ok(inert)
+    }
+
+    fn algebra(&mut self, h: &str, a: &[Expr]) -> Result<Option<Expr>, Stop> {
+        let some = |e: Expr| Ok(Some(e));
+        let var = |e: &Expr| e.variables().into_iter().next();
+        match (h, a) {
+            ("D", [e, xs @ ..]) if !xs.is_empty() => {
+                let mut r = e.clone();
+                for x in xs {
+                    let (x, n) = match x.args_of("List") {
+                        Some([x, n]) => match n.as_i64() {
+                            Some(n) if n >= 0 => (x.clone(), n),
+                            _ => return Ok(None),
+                        },
+                        _ => (x.clone(), 1),
+                    };
+                    if x.is_number() {
+                        return err(format!("{x} is not a variable"));
+                    }
+                    for _ in 0..n {
+                        r = diff::d(&r, &x);
+                    }
+                }
+                some(r)
+            }
+            ("Integrate", [e, x]) => match x.args_of("List") {
+                Some([x, p, r]) => match integrate::definite(e, x, p, r) {
+                    integrate::Definite::Value(v, ..) => some(v),
+                    integrate::Definite::Numeric(v) => some(Expr::real(v)),
+                    integrate::Definite::Diverges(m) => err(format!("This integral diverges: {m}")),
+                    integrate::Definite::Unknown => Ok(None),
+                },
+                _ => Ok(integrate::integrate(e, x).map(|r| r.0)),
+            },
+            ("Integrate", [e, rest @ .., last]) => {
+                // Innermost variable is the last one, as in the Wolfram Language.
+                let inner = self.eval(&Expr::call("Integrate", vec![e.clone(), last.clone()]))?;
+                let mut v = vec![inner];
+                v.extend_from_slice(rest);
+                self.eval(&Expr::call("Integrate", v)).map(Some)
+            }
+            ("TangentLine", [e, x, p]) => {
+                let at = |g: &Expr| sp::simplify(&subst(g, x, p));
+                let line = sp::expand(&add(&at(e), &mul(&at(&diff::d(e, x)), &sub(x, p))));
+                some(Expr::call("Equal", vec![s("y"), line]))
+            }
+            ("Limit", [e, r, opt @ ..]) => {
+                let Some([x, p]) = r.args_of("Rule") else { return err("Write limits as Limit[f, x -> a]") };
+                let side = match opt.first().and_then(|o| o.args_of("Rule")).map(|o| o[1].to_string()) {
+                    Some(d) if d.contains("FromAbove") || d == "-1" => series::Side::Right,
+                    Some(d) if d.contains("FromBelow") || d == "1" => series::Side::Left,
+                    _ => series::Side::Both,
+                };
+                Ok(match series::limit(e, x, p, side) {
+                    Some(Ok(v)) => Some(v),
+                    Some(Err(_)) => Some(s("Indeterminate")),
+                    None => None,
+                })
+            }
+            ("Series", [e, sp]) => {
+                let Some([x, p, n]) = sp.args_of("List") else { return err("Write series as Series[f, {x, a, n}]") };
+                let Some(n) = n.as_i64() else { return Ok(None) };
+                let Some(r) = series::expand_at(e, x, p, n.min(60)) else { return Ok(None) };
+                let t = if is_infinite(p) { powi(x, -1) } else { sub(x, p) };
+                let mut v: Vec<Expr> = r.t.iter().map(|(k, c)| mul(&sp::simplify(c), &power(&t, &Expr::rat(k.clone())))).collect();
+                if let Some(o) = r.order {
+                    v.push(Expr::call("O", vec![power(&t, &Expr::rat(o))]));
+                }
+                some(plus(v))
+            }
+            ("Normal", [e]) => some(plus(e.args_of("Plus").map_or(vec![e.clone()], |v| v.iter().filter(|t| t.head_name() != Some("O")).cloned().collect()))),
+            ("Solve" | "Roots", [e, rest @ ..]) => {
+                let eqs = e.args_of("List").or(e.args_of("And")).map_or(vec![e.clone()], |v| v.to_vec());
+                let vars = match rest.first() {
+                    Some(v) => v.args_of("List").map_or(vec![v.clone()], |v| v.to_vec()),
+                    None => e.variables(),
+                };
+                if eqs.iter().any(|q| q.is_sym("False")) {
+                    return some(Expr::list(vec![]));
+                }
+                if eqs.iter().all(|q| q.is_sym("True")) {
+                    return some(Expr::list(vec![Expr::list(vec![])]));
+                }
+                let rule = |x: &Expr, r: &Expr| Expr::call("Rule", vec![x.clone(), r.clone()]);
+                if let ([q], [x]) = (&eqs[..], &vars[..]) {
+                    return Ok(solve::solve(q, x).map(|r| Expr::list(r.roots.iter().map(|v| Expr::list(vec![rule(x, v)])).collect())));
+                }
+                Ok(solve::system(&eqs, &vars).map(|(v, _)| Expr::list(v.into_iter().map(Expr::list).collect())))
+            }
+            ("Reduce", [e, ..]) => {
+                let x = a.get(1).cloned().or_else(|| var(e));
+                Ok(x.and_then(|x| solve::inequality(e, &x)))
+            }
+            ("NSolve", [e, x]) => {
+                let r = self.eval(&Expr::call("Solve", vec![e.clone(), x.clone()]))?;
+                self.eval(&Expr::call("N", vec![r])).map(Some)
+            }
+            ("FindRoot", [e, sp]) => {
+                let Some([x, x0]) = sp.args_of("List") else { return Ok(None) };
+                let g = solve::residual(e);
+                let dg = diff::d(&g, x);
+                let Some(mut t) = numeric::real(x0) else { return Ok(None) };
+                for _ in 0..200 {
+                    let (Some(p), Some(r)) = (numeric::at(&g, x, t), numeric::at(&dg, x, t)) else { return err("Newton's method left the domain; try another starting point") };
+                    let st = p / r;
+                    t -= st;
+                    if st.abs() < 1e-15 * (1.0 + t.abs()) {
+                        break;
+                    }
+                }
+                if numeric::at(&g, x, t).is_none_or(|v| v.abs() > 1e-8) {
+                    return err("Newton's method did not converge; try another starting point");
+                }
+                some(Expr::list(vec![Expr::call("Rule", vec![x.clone(), Expr::real(t)])]))
+            }
+            ("DSolve", [e, y, x]) => {
+                let (y0, applied) = match &**y {
+                    Node::Fn(h, _) => (h.clone(), y.clone()),
+                    _ => (y.clone(), Expr::apply(y.clone(), vec![x.clone()])),
+                };
+                if let Some(l) = e.args_of("List") {
+                    return Ok(initial_value(l, &y0, x).map(|r| Expr::list(vec![Expr::list(vec![Expr::call("Rule", vec![applied, r])])])));
+                }
+                Ok(discrete::dsolve(e, &y0, x).map(|r| Expr::list(vec![Expr::list(vec![Expr::call("Rule", vec![applied, r.solution])])])))
+            }
+            ("Simplify" | "FullSimplify", [e, ..]) => some(sp::simplify(e)),
+            ("Expand" | "ExpandAll", [e]) => some(sp::expand(e)),
+            ("Factor", [e]) => some(sp::factor(e)),
+            ("Together" | "Cancel", [e]) => some(sp::together(e)),
+            ("Apart", [e, rest @ ..]) => Ok(rest.first().cloned().or_else(|| var(e)).map(|x| sp::apart(e, &x))),
+            ("TrigExpand", [e]) => some(sp::trig_expand(e)),
+            ("TrigReduce", [e]) => some(sp::trig_reduce(e)),
+            ("TrigFactor", [e]) => some(sp::factor(&sp::trig_expand(e))),
+            ("Numerator", [e]) => some(sp::numden(e).0),
+            ("Denominator", [e]) => some(sp::numden(e).1),
+            ("Collect", [e, x]) => Ok(sp::coeffs(&sp::expand(e), x).map(|c| sp::from_coeffs(&c, x))),
+            ("CoefficientList", [e, x]) => Ok(sp::coeffs(&sp::expand(e), x).map(Expr::list)),
+            ("Coefficient", [e, x, rest @ ..]) => {
+                let (x, n) = if rest.is_empty() { let (b, n) = x.base_exp(); (b, n.as_i64()) } else { (x.clone(), rest[0].as_i64()) };
+                Ok(n.and_then(|n| sp::coeffs(&sp::expand(e), &x).map(|c| c.get(n as usize).cloned().unwrap_or(i(0)))))
+            }
+            ("Exponent", [e, x]) => Ok(sp::coeffs(&sp::expand(e), x).map(|c| i(c.len() as i64 - 1))),
+            ("PolynomialGCD" | "PolynomialLCM" | "PolynomialQuotient" | "PolynomialRemainder", [p, r, rest @ ..]) => {
+                let mut c = sp::Conv::default();
+                let (Some(x), Some(y)) = (c.frac(p), c.frac(r)) else { return Ok(None) };
+                if !x.1.is_one() || !y.1.is_one() {
+                    return Ok(None);
+                }
+                if h == "PolynomialGCD" {
+                    return some(c.expr(&x.0.gcd(&y.0)));
+                }
+                if h == "PolynomialLCM" {
+                    return Ok(x.0.mul(&y.0).div_exact(&x.0.gcd(&y.0)).map(|p| c.expr(&p)));
+                }
+                let Some(v) = rest.first().cloned().or_else(|| var(r)).and_then(|v| c.kernels.iter().position(|k| *k == v)) else { return Ok(None) };
+                if y.0.lc(v).as_constant().is_none() {
+                    return Ok(None);
+                }
+                let (q, m) = x.0.divrem_uni(&y.0, v);
+                some(c.expr(if h == "PolynomialQuotient" { &q } else { &m }))
+            }
+            ("GroebnerBasis", [l, vs]) => {
+                let (Some(l), Some(vs)) = (l.args_of("List"), vs.args_of("List")) else { return Ok(None) };
+                let mut c = sp::Conv::default();
+                for v in vs {
+                    c.kernel(v);
+                }
+                let ps: Option<Vec<_>> = l.iter().map(|e| c.frac(&solve::residual(e)).map(|t| t.0)).collect();
+                Ok(ps.and_then(|p| quod_poly::groebner(&p, 5000)).map(|g| Expr::list(g.iter().rev().map(|p| c.expr(p)).collect())))
+            }
+            ("N", [e, rest @ ..]) => {
+                if let Node::Fn(k, v) = &**e {
+                    if matches!(k.as_sym().map(|s| s.name()), Some("List" | "Rule" | "Equal" | "Plus")) && (!e.variables().is_empty() || k.is_sym("List")) {
+                        let v: Result<Vec<Expr>, Stop> = v
+                            .iter()
+                            .enumerate()
+                            .map(|(j, x)| {
+                                if k.is_sym("Rule") && j == 0 {
+                                    return Ok(x.clone());
+                                }
+                                let mut t = vec![x.clone()];
+                                t.extend_from_slice(rest);
+                                self.eval(&Expr::call("N", t))
+                            })
+                            .collect();
+                        return self.eval(&Expr::apply(k.clone(), v?)).map(Some);
+                    }
+                }
+                if let Some(n) = rest.first() {
+                    let Some(n) = n.as_i64().filter(|n| (1..=100_000).contains(n)) else { return err("The number of digits must be between 1 and 100000") };
+                    if let Some(v) = numeric::digits(e, n as usize) {
+                        return some(v);
+                    }
+                    if let Some((re, im)) = numeric::complex_parts(e) {
+                        if let (Some(p), Some(r)) = (numeric::digits(&re, n as usize), numeric::digits(&im, n as usize)) {
+                            return some(add(&p, &mul(&r, &s("I"))));
+                        }
+                    }
+                    return err("I can't guarantee that many digits for this expression");
+                }
+                if let Some(v) = numeric::eval(e, &[]).filter(|v| v.finite()) {
+                    // Drop imaginary dust left by rounding.
+                    let im = if v.im.abs() < 1e-15 * v.re.abs() { 0.0 } else { v.im };
+                    return some(numeric::complex_expr(numeric::c(v.re, im)));
+                }
+                fn go(e: &Expr) -> Expr {
+                    if let Some(v) = numeric::eval(e, &[]).filter(|v| v.finite()) {
+                        return numeric::complex_expr(v);
+                    }
+                    match &**e {
+                        Node::Fn(h, a) => {
+                            let keep = h.is_sym("Power");
+                            Expr::apply(h.clone(), a.iter().enumerate().map(|(k, x)| if keep && k == 1 && x.as_int().is_some() { x.clone() } else { go(x) }).collect())
+                        }
+                        _ => e.clone(),
+                    }
+                }
+                some(canon(&go(e)))
+            }
+            // ----- matrices -----
+            ("Dot", [x, y, rest @ ..]) => {
+                let one = |e: &Expr| e.args_of("List").filter(|v| v.iter().all(|t| t.args_of("List").is_none())).map(|v| v.to_vec());
+                let r = match (discrete::matrix(x), discrete::matrix(y), one(x), one(y)) {
+                    (Some(p), Some(q), ..) => discrete::dot(&p, &q).map(|m| discrete::from_matrix(&m)),
+                    (Some(p), _, _, Some(v)) => discrete::dot(&p, &v.into_iter().map(|t| vec![t]).collect()).map(|m| Expr::list(m.into_iter().map(|r| r[0].clone()).collect())),
+                    (_, Some(q), Some(v), _) => discrete::dot(&vec![v], &q).map(|m| Expr::list(m[0].clone())),
+                    (_, _, Some(u), Some(v)) if u.len() == v.len() => Some(plus(u.iter().zip(&v).map(|(p, q)| mul(p, q)).collect())),
+                    (None, _, None, _) | (_, None, _, None) => return Ok(None),
+                    _ => None,
+                };
+                let Some(r) = r else { return err("These matrix dimensions don't match") };
+                if rest.is_empty() {
+                    return some(r);
+                }
+                let mut v = vec![r];
+                v.extend_from_slice(rest);
+                self.eval(&Expr::call("Dot", v)).map(Some)
+            }
+            ("IdentityMatrix", [n]) => Ok(n.as_i64().filter(|n| (1..=500).contains(n)).map(|n| discrete::from_matrix(&discrete::identity(n as usize)))),
+            ("DiagonalMatrix", [l]) => Ok(l.args_of("List").map(|v| Expr::list((0..v.len()).map(|r| Expr::list((0..v.len()).map(|c| if r == c { v[r].clone() } else { i(0) }).collect())).collect()))),
+            ("LinearSolve", [m, b]) => {
+                let (Some(m), Some(b)) = (discrete::matrix(m), b.args_of("List")) else { return Ok(None) };
+                if m.len() != b.len() {
+                    return err("The matrix and the right-hand side have different heights");
+                }
+                let aug = m.iter().zip(b).map(|(r, y)| r.iter().cloned().chain([y.clone()]).collect()).collect();
+                let (r, piv, _) = discrete::rref(&aug);
+                let n = m[0].len();
+                if piv.contains(&n) {
+                    return err("This linear system has no solution");
+                }
+                let mut v = vec![i(0); n];
+                for (row, &p) in piv.iter().enumerate() {
+                    v[p] = r[row][n].clone();
+                }
+                some(Expr::list(v))
+            }
+            ("Cross", [u, v]) => {
+                let (Some([a1, a2, a3]), Some([b1, b2, b3])) = (u.args_of("List"), v.args_of("List")) else { return Ok(None) };
+                let m = |p, q, r, t| sub(&mul(p, q), &mul(r, t));
+                some(Expr::list(vec![m(a2, b3, a3, b2), m(a3, b1, a1, b3), m(a1, b2, a2, b1)]))
+            }
+            ("Norm", [v]) => Ok(v.args_of("List").map(|v| sp::simplify(&sqrt(&plus(v.iter().map(|t| powi(&f("Abs", t), 2)).collect()))))),
+            ("Det" | "Inverse" | "Transpose" | "RowReduce" | "MatrixRank" | "Tr" | "Eigenvalues" | "Eigenvectors" | "Eigensystem" | "NullSpace" | "CharacteristicPolynomial" | "MatrixPower", [m, rest @ ..]) => {
+                let Some(m) = discrete::matrix(m) else { return Ok(None) };
+                let square = m.len() == m[0].len();
+                if !square && !matches!(h, "Transpose" | "RowReduce" | "MatrixRank" | "NullSpace" | "Tr") {
+                    return err(format!("{h} needs a square matrix, but this one is {}×{}", m.len(), m[0].len()));
+                }
+                Ok(match h {
+                    "Det" => discrete::det(&m),
+                    "Inverse" => match discrete::inverse(&m) {
+                        Some(v) => Some(discrete::from_matrix(&v)),
+                        None => return err("This matrix is singular, so it has no inverse"),
+                    },
+                    "Transpose" => Some(discrete::from_matrix(&discrete::transpose(&m))),
+                    "RowReduce" => Some(discrete::from_matrix(&discrete::rref(&m).0)),
+                    "MatrixRank" => Some(i(discrete::rref(&m).1.len() as i64)),
+                    "Tr" => Some(plus((0..m.len().min(m[0].len())).map(|k| m[k][k].clone()).collect())),
+                    "NullSpace" => Some(Expr::list(discrete::null_space(&m).into_iter().map(Expr::list).collect())),
+                    "CharacteristicPolynomial" => rest.first().map(|x| discrete::char_poly(&m, x)),
+                    "MatrixPower" => match rest.first().and_then(|n| n.as_i64()) {
+                        Some(n) => {
+                            let mut b = if n < 0 {
+                                match discrete::inverse(&m) {
+                                    Some(v) => v,
+                                    None => return err("This matrix is singular, so it has no negative powers"),
+                                }
+                            } else {
+                                m.clone()
+                            };
+                            let (mut r, mut e) = (discrete::identity(m.len()), n.unsigned_abs());
+                            while e > 0 {
+                                if e & 1 == 1 {
+                                    r = discrete::dot(&r, &b).unwrap();
+                                }
+                                b = discrete::dot(&b, &b).unwrap();
+                                e >>= 1;
+                            }
+                            Some(sp::expand(&discrete::from_matrix(&r)))
+                        }
+                        None => None,
+                    },
+                    "Eigenvalues" => discrete::eigenvalues(&m).map(|v| Expr::list(v.0)),
+                    _ => {
+                        let Some((vals, _)) = discrete::eigenvalues(&m) else { return Ok(None) };
+                        let mut vecs = vec![];
+                        let mut seen: Vec<Expr> = vec![];
+                        for l in &vals {
+                            if seen.contains(l) {
+                                continue;
+                            }
+                            seen.push(l.clone());
+                            let t = m.iter().enumerate().map(|(r, row)| row.iter().enumerate().map(|(c, x)| if r == c { sub(x, l) } else { x.clone() }).collect()).collect();
+                            let ns = discrete::null_space(&t);
+                            let mult = vals.iter().filter(|v| *v == l).count();
+                            for k in 0..mult {
+                                vecs.push(Expr::list(ns.get(k).cloned().unwrap_or(vec![i(0); m.len()])));
+                            }
+                        }
+                        Some(if h == "Eigenvectors" { Expr::list(vecs) } else { Expr::list(vec![Expr::list(vals), Expr::list(vecs)]) })
+                    }
+                })
+            }
+            _ => Ok(None),
+        }
+    }
+}
+const PROTECTED: &[&str] = &[
+    "Plus", "Times", "Power", "Sin", "Cos", "Tan", "Log", "Exp", "Sqrt", "D", "Integrate", "List", "If", "Set", "Solve", "Limit", "Map", "Apply",
+    "Table", "Simplify", "Factor", "Expand", "Sum", "Rule", "Equal", "And", "Or", "Not", "Function",
+];
+pub fn text(e: &Expr) -> String {
+    if let Node::Str(t) = &**e { t.clone() } else { e.to_string() }
+}
+fn num_cmp(a: &Expr, b: &Expr) -> std::cmp::Ordering {
+    match compare("Less", a, b) {
+        Some(true) => std::cmp::Ordering::Less,
+        Some(false) if compare("Equal", a, b) == Some(true) => std::cmp::Ordering::Equal,
+        Some(false) => std::cmp::Ordering::Greater,
+        None => cmp(a, b),
+    }
+}
+/// Decide a comparison only when it is certain.
+fn compare(h: &str, a: &Expr, b: &Expr) -> Option<bool> {
+    if a == b {
+        return Some(matches!(h, "Equal" | "LessEqual" | "GreaterEqual"));
+    }
+    if let (Some(x), Some(y)) = (a.args_of("List"), b.args_of("List")) {
+        if h != "Equal" && h != "Unequal" {
+            return None;
+        }
+        let r = if x.len() != y.len() { Some(false) } else { x.iter().zip(y).try_fold(true, |r, (p, q)| Some(r && compare("Equal", p, q)?)) };
+        return r.map(|v| v == (h == "Equal"));
+    }
+    if matches!((&**a, &**b), (Node::Str(_), Node::Str(_))) {
+        return match h { "Equal" => Some(false), "Unequal" => Some(true), _ => None };
+    }
+    let inf = |e: &Expr| if e.is_sym("Infinity") { Some(1) } else if is_neg_infinity(e) { Some(-1) } else if numeric::real(e).is_some() { Some(0) } else { None };
+    if is_infinite(a) || is_infinite(b) {
+        let (x, y) = (inf(a)?, inf(b)?);
+        return Some(match h { "Less" | "LessEqual" => x < y, "Greater" | "GreaterEqual" => x > y, "Equal" => false, _ => true });
+    }
+    let d = sub(a, b);
+    if !d.variables().is_empty() {
+        return None;
+    }
+    if d.contains(&s("I")) {
+        let (re, im) = numeric::complex_parts(&d)?;
+        let z = numeric::sign(&re)? == 0 && numeric::sign(&im)? == 0;
+        return match h { "Equal" => Some(z), "Unequal" => Some(!z), _ => None };
+    }
+    let v = numeric::sign(&d)?;
+    Some(match h {
+        "Equal" => v == 0,
+        "Unequal" => v != 0,
+        "Less" => v < 0,
+        "Greater" => v > 0,
+        "LessEqual" => v <= 0,
+        _ => v >= 0,
+    })
+}
+fn range(a: &Expr, b: &Expr, st: &Expr) -> Option<Vec<Expr>> {
+    let n = f("Floor", &div(&sub(b, a), st));
+    let n = n.as_i64()?;
+    if n > 5_000_000 {
+        return None;
+    }
+    Some((0..=n).map(|k| add(a, &mul(&i(k), st))).collect())
+}
+fn index(n: i64, len: usize) -> Option<usize> {
+    let k = if n < 0 { len as i64 + n } else { n - 1 };
+    usize::try_from(k).ok().filter(|k| *k < len)
+}
+fn part(e: &Expr, ix: &[Expr]) -> Option<Expr> {
+    let Some(i0) = ix.first() else { return Some(e.clone()) };
+    if i0.is_sym("All") {
+        return Some(Expr::list(e.args().iter().map(|x| part(x, &ix[1..])).collect::<Option<_>>()?));
+    }
+    if let Some(l) = i0.args_of("List") {
+        return Some(Expr::list(l.iter().map(|k| part(&part(e, &[k.clone()])?, &ix[1..])).collect::<Option<_>>()?));
+    }
+    let n = i0.as_i64()?;
+    if n == 0 {
+        return Some(head_of(e));
+    }
+    part(&e.args()[index(n, e.args().len())?], &ix[1..])
+}
+fn lists(h: &str, a: &[Expr]) -> Option<Expr> {
+    let l0 = a.first().map(|x| x.args());
+    let is_list = a.first().is_some_and(|x| x.args_of("List").is_some());
+    let same = |v: Vec<Expr>| match &*a[0] {
+        Node::Fn(h, _) => Expr::apply(h.clone(), v),
+        _ => Expr::list(v),
+    };
+    Some(match (h, a) {
+        ("Range", [n]) => Expr::list(range(&i(1), n, &i(1))?),
+        ("Range", [p, r]) => Expr::list(range(p, r, &i(1))?),
+        ("Range", [p, r, st]) => Expr::list(range(p, r, st)?),
+        ("Length", [x]) => i(x.args().len() as i64),
+        ("Part", [e, ix @ ..]) => part(e, ix)?,
+        ("First", [_]) => l0?.first()?.clone(),
+        ("Last", [_]) => l0?.last()?.clone(),
+        ("Rest", [_]) => same(l0?.get(1..)?.to_vec()),
+        ("Most", [_]) => same(l0?.split_last()?.1.to_vec()),
+        ("Take" | "Drop", [x, n]) => {
+            let v = x.args();
+            let (lo, hi) = match (n.as_i64(), n.args_of("List")) {
+                (Some(n), _) if n >= 0 => (0, n as usize),
+                (Some(n), _) => (v.len().checked_sub(n.unsigned_abs() as usize)?, v.len()),
+                (_, Some([p, r])) => (index(p.as_i64()?, v.len())?, index(r.as_i64()?, v.len())? + 1),
+                _ => return None,
+            };
+            if hi > v.len() || lo > hi { return None; }
+            same(if h == "Take" { v[lo..hi].to_vec() } else { [&v[..lo], &v[hi..]].concat() })
+        }
+        ("Append", [x, y]) if !x.is_atom() => same([x.args(), std::slice::from_ref(y)].concat()),
+        ("Prepend", [x, y]) if !x.is_atom() => same([std::slice::from_ref(y), x.args()].concat()),
+        ("Join", _) => same(a.iter().flat_map(|x| x.args().to_vec()).collect()),
+        ("Reverse", [_]) if is_list => same(l0?.iter().rev().cloned().collect()),
+        ("Flatten", [x, rest @ ..]) => {
+            fn go(e: &Expr, d: i64, out: &mut Vec<Expr>) {
+                for x in e.args() {
+                    if d != 0 && x.args_of("List").is_some() { go(x, d - 1, out) } else { out.push(x.clone()) }
+                }
+            }
+            let mut out = vec![];
+            go(x, rest.first().map_or(-1, |n| n.as_i64().unwrap_or(-1)), &mut out);
+            Expr::list(out)
+        }
+        ("Sort", [x]) if !x.is_atom() => {
+            let mut v = x.args().to_vec();
+            v.sort_by(num_cmp);
+            same(v)
+        }
+        ("Union" | "DeleteDuplicates", _) => {
+            let mut v: Vec<Expr> = vec![];
+            let mut seen = std::collections::HashSet::new();
+            for x in a.iter().flat_map(|x| x.args()) {
+                if seen.insert(x.clone()) {
+                    v.push(x.clone());
+                }
+            }
+            if h == "Union" {
+                v.sort_by(num_cmp);
+            }
+            Expr::list(v)
+        }
+        ("Intersection" | "Complement", [x, rest @ ..]) => {
+            let mut v: Vec<Expr> = x.args().iter().filter(|t| rest.iter().all(|r| r.args().contains(t) == (h == "Intersection"))).cloned().collect();
+            v.sort_by(num_cmp);
+            v.dedup();
+            Expr::list(v)
+        }
+        ("Tally" | "Counts", [x]) => {
+            let mut v: Vec<(Expr, i64)> = vec![];
+            for t in x.args() {
+                match v.iter_mut().find(|p| p.0 == *t) {
+                    Some(p) => p.1 += 1,
+                    None => v.push((t.clone(), 1)),
+                }
+            }
+            Expr::list(v.into_iter().map(|(t, n)| Expr::list(vec![t, i(n)])).collect())
+        }
+        ("Total", [_]) if is_list => Expr::call("Plus", l0?.to_vec()),
+        ("Accumulate", [_]) if is_list => {
+            let mut t = i(0);
+            Expr::list(l0?.iter().map(|x| { t = add(&t, x); t.clone() }).collect())
+        }
+        ("Differences", [_]) if is_list => Expr::list(l0?.windows(2).map(|w| sub(&w[1], &w[0])).collect()),
+        ("Mean", [_]) if is_list && !l0?.is_empty() => div(&plus(l0?.to_vec()), &i(l0?.len() as i64)),
+        ("Median", [_]) if is_list && !l0?.is_empty() => {
+            let mut v = l0?.to_vec();
+            v.sort_by(num_cmp);
+            let n = v.len();
+            if n % 2 == 1 { v[n / 2].clone() } else { mul(&q(1, 2), &add(&v[n / 2 - 1], &v[n / 2])) }
+        }
+        ("Variance" | "StandardDeviation", [_]) if is_list && l0?.len() > 1 => {
+            let v = l0?;
+            let n = v.len() as i64;
+            let m = div(&plus(v.to_vec()), &i(n));
+            let r = sp::simplify(&mul(&q(1, n - 1), &plus(v.iter().map(|x| powi(&sub(x, &m), 2)).collect())));
+            if h == "Variance" { r } else { sqrt(&r) }
+        }
+        ("ConstantArray", [x, n]) => Expr::list(vec![x.clone(); usize::try_from(n.as_i64()?).ok().filter(|n| *n < 5_000_000)?]),
+        ("Partition", [x, n]) => {
+            let n = usize::try_from(n.as_i64()?).ok().filter(|n| *n > 0)?;
+            Expr::list(x.args().chunks_exact(n).map(|c| Expr::list(c.to_vec())).collect())
+        }
+        ("Position", [x, y]) => Expr::list(x.args().iter().enumerate().filter(|(_, t)| *t == y).map(|(k, _)| Expr::list(vec![i(k as i64 + 1)])).collect()),
+        ("Permutations", [x]) if x.args().len() <= 8 => {
+            let mut out: Vec<Vec<Expr>> = vec![vec![]];
+            let v = x.args();
+            for k in 0..v.len() {
+                out = out.into_iter().flat_map(|p| {
+                    let used = p.clone();
+                    let mut opts: Vec<Expr> = vec![];
+                    for t in v {
+                        let left = v.iter().filter(|z| *z == t).count() - used.iter().filter(|z| *z == t).count();
+                        if left > 0 && !opts.contains(t) { opts.push(t.clone()); }
+                    }
+                    opts.into_iter().map(move |t| { let mut q = p.clone(); q.push(t); q }).collect::<Vec<_>>()
+                }).collect();
+                let _ = k;
+            }
+            Expr::list(out.into_iter().map(Expr::list).collect())
+        }
+        ("Subsets", [x, rest @ ..]) if x.args().len() <= 18 => {
+            let v = x.args();
+            let want = rest.first().and_then(|r| r.args_of("List")).and_then(|r| r[0].as_i64());
+            let mut out: Vec<Vec<usize>> = (0u32..1 << v.len()).map(|m| (0..v.len()).filter(|k| m >> k & 1 == 1).collect()).collect();
+            out.retain(|t: &Vec<usize>| want.is_none_or(|w| t.len() as i64 == w));
+            out.sort_by(|p, q| p.len().cmp(&q.len()).then(p.cmp(q)));
+            Expr::list(out.into_iter().map(|t| Expr::list(t.into_iter().map(|k| v[k].clone()).collect())).collect())
+        }
+        ("Tuples", [x, n]) => {
+            let (v, n) = (x.args(), n.as_i64()?);
+            if (v.len() as f64).powi(n as i32) > 200_000.0 { return None; }
+            let mut out: Vec<Vec<Expr>> = vec![vec![]];
+            for _ in 0..n {
+                out = out.iter().flat_map(|p| v.iter().map(move |t| { let mut q = p.clone(); q.push(t.clone()); q })).collect();
+            }
+            Expr::list(out.into_iter().map(Expr::list).collect())
+        }
+        ("Head", [x]) => head_of(x),
+        ("StringJoin", _) => Expr::str(a.iter().map(text).collect::<String>()),
+        ("StringLength", [x]) => i(text(x).chars().count() as i64),
+        ("ToString", [x]) => Expr::str(text(x)),
+        ("StringReverse", [x]) => Expr::str(text(x).chars().rev().collect::<String>()),
+        ("ToUpperCase", [x]) => Expr::str(text(x).to_uppercase()),
+        ("ToLowerCase", [x]) => Expr::str(text(x).to_lowercase()),
+        ("Characters", [x]) => Expr::list(text(x).chars().map(|c| Expr::str(c.to_string())).collect()),
+        ("ToExpression", [x]) => quod_expr::parse(&text(x)).ok()?,
+        _ => return None,
+    })
+}
+fn numbers(h: &str, a: &[Expr]) -> Option<Expr> {
+    let n = a.first().and_then(|x| x.as_int());
+    let yes = |b: bool| Some(Expr::bool(b));
+    Some(match (h, a) {
+        ("IntegerQ", [x]) => return yes(x.as_int().is_some()),
+        ("NumberQ", [x]) => return yes(x.is_number()),
+        ("NumericQ", [x]) => return yes(numeric::eval(x, &[]).is_some_and(|v| v.finite())),
+        ("ListQ", [x]) => return yes(x.args_of("List").is_some()),
+        ("AtomQ", [x]) => return yes(x.is_atom()),
+        ("StringQ", [x]) => return yes(matches!(&**x, Node::Str(_))),
+        ("EvenQ", [_]) => return yes(n.is_some_and(|n| n.is_even())),
+        ("OddQ", [_]) => return yes(n.is_some_and(|n| !n.is_even())),
+        ("PrimeQ", [_]) => return yes(n.is_some_and(prime::is_prime)),
+        ("Positive" | "Negative", [x]) => return yes(numeric::sign_real(x)? == if h == "Positive" { 1 } else { -1 }),
+        ("FactorInteger", [x]) => {
+            let r = x.as_rat()?;
+            let mut out = vec![];
+            if r.is_neg() {
+                out.push(Expr::list(vec![i(-1), i(1)]));
+            }
+            for (p, sg) in [(r.num(), 1), (r.den(), -1)] {
+                if p.abs().is_one() { continue; }
+                for (p, k) in prime::factor(p).0 {
+                    out.push(Expr::list(vec![Expr::int(p), i(sg * k as i64)]));
+                }
+            }
+            out.sort_by(|p, q| cmp(&p.args()[0], &q.args()[0]));
+            Expr::list(out)
+        }
+        ("Divisors", [_]) => {
+            let mut v = vec![Int::ONE];
+            for (p, k) in prime::factor(n.filter(|n| !n.is_zero())?).0 {
+                v = v.iter().flat_map(|d| (0..=k).map(|j| d * &p.pow(j as u64)).collect::<Vec<_>>()).collect();
+            }
+            v.sort();
+            Expr::list(v.into_iter().map(Expr::int).collect())
+        }
+        ("DivisorSigma", [k, m]) => {
+            let k = u64::try_from(k.as_i64()?).ok()?;
+            let fs = prime::factor(m.as_int().filter(|n| !n.is_zero())?).0;
+            Expr::int(fs.iter().fold(Int::ONE, |a, (p, e)| a * (0..=*e as u64).fold(Int::ZERO, |s, j| s + p.pow(j * k))))
+        }
+        ("EulerPhi", [_]) => Expr::int(prime::factor(n.filter(|n| !n.is_zero())?).0.iter().fold(Int::ONE, |a, (p, k)| a * p.pow(*k as u64 - 1) * (p - &Int::ONE))),
+        ("MoebiusMu", [_]) => {
+            let fs = prime::factor(n.filter(|n| !n.is_zero())?).0;
+            i(if fs.iter().any(|t| t.1 > 1) { 0 } else if fs.len() % 2 == 0 { 1 } else { -1 })
+        }
+        ("Prime", [x]) => {
+            let k = usize::try_from(x.as_i64()?).ok().filter(|k| (1..=2_000_000).contains(k))?;
+            let m = ((k as f64) * ((k as f64).ln() + (k as f64).ln().max(1.0).ln()) + 20.0) as usize;
+            i(sieve(m).into_iter().nth(k - 1)? as i64)
+        }
+        ("PrimePi", [x]) => i(sieve(usize::try_from(f("Floor", x).as_i64()?).ok().filter(|n| *n <= 50_000_000)?).len() as i64),
+        ("NextPrime", [_]) => Expr::int(prime::next_prime(n?)),
+        ("IntegerDigits", [_, rest @ ..]) => {
+            let b = rest.first().map_or(Some(10), |b| b.as_i64()).filter(|b| *b > 1)?;
+            let (mut m, mut v) = (n?.abs(), vec![]);
+            while !m.is_zero() {
+                let (q, r) = m.divrem(&Int::from(b));
+                v.push(Expr::int(r));
+                m = q;
+            }
+            if v.is_empty() { v.push(i(0)); }
+            v.reverse();
+            Expr::list(v)
+        }
+        ("FromDigits", [x, rest @ ..]) => {
+            let b = rest.first().cloned().unwrap_or(i(10));
+            x.args().iter().fold(i(0), |s, d| add(&mul(&s, &b), d))
+        }
+        ("Rationalize", [x]) => match &**x {
+            Node::Real(v) => {
+                // Simplest continued-fraction convergent that rounds to the same float
+                let (mut y, mut p0, mut q0, mut p1, mut q1) = (*v, Int::ZERO, Int::ONE, Int::ONE, Int::ZERO);
+                for _ in 0..40 {
+                    let t = Rat::from_f64(y.floor())?.num().clone();
+                    let (p2, q2) = (&t * &p1 + &p0, &t * &q1 + &q0);
+                    (p0, q0, p1, q1) = (p1, q1, p2, q2);
+                    if Rat::new(p1.clone(), q1.clone()).to_f64() == *v { break; }
+                    y = 1.0 / (y - y.floor());
+                }
+                Expr::rat(Rat::new(p1, q1))
+            }
+            _ => x.clone(),
+        },
+        ("RandomInteger" | "RandomReal", _) => return None,
+        _ => return None,
+    })
+}
+fn sieve(m: usize) -> Vec<usize> {
+    let mut c = vec![true; m + 1];
+    let mut out = vec![];
+    for k in 2..=m {
+        if c[k] {
+            out.push(k);
+            let mut j = k * k;
+            while j <= m {
+                c[j] = false;
+                j += k;
+            }
+        }
+    }
+    out
+}
+
+/// Fit the constants of the general solution to conditions such as y[0] == 1, y'[0] == 0.
+fn initial_value(l: &[Expr], y: &Expr, x: &Expr) -> Option<Expr> {
+    let yx = Expr::apply(y.clone(), vec![x.clone()]);
+    let deriv = |t: &Expr| matches!(&**t, Node::Fn(h, a) if a.len() == 1 && h.args().first() == Some(y) && a[0] == *x);
+    let (eqs, conds): (Vec<&Expr>, Vec<&Expr>) = l.iter().partition(|e| e.contains(&yx) || e.any(&mut |t| deriv(t)));
+    let [eq] = eqs[..] else { return None };
+    let sol = discrete::dsolve(eq, y, x)?.solution;
+    let mut sys = vec![];
+    let mut cs = vec![];
+    sol.any(&mut |t| {
+        if t.head_name() == Some("C") && !cs.contains(t) {
+            cs.push(t.clone());
+        }
+        false
+    });
+    for c in conds {
+        let g = sp::map(c, &|t| {
+            let Node::Fn(h, a) = &**t else { return None };
+            let [p] = &a[..] else { return None };
+            if h == y {
+                return Some(subst(&sol, x, p));
+            }
+            let n = match &**h { Node::Fn(d, v) if v.first() == Some(y) => d.args().first()?.as_i64()?, _ => return None };
+            Some(subst(&(0..n).fold(sol.clone(), |g, _| diff::d(&g, x)), x, p))
+        });
+        sys.push(g);
+    }
+    let names: Vec<Expr> = (0..cs.len()).map(|k| s(&format!("\u{1}c{k}"))).collect();
+    let sys: Vec<Expr> = sys.iter().map(|e| cs.iter().zip(&names).fold(e.clone(), |e, (c, n)| e.subst_raw(c, n))).collect();
+    let vals = if let ([e], [n]) = (&sys[..], &names[..]) {
+        vec![Expr::call("Rule", vec![n.clone(), solve::solve(e, n)?.roots.first()?.clone()])]
+    } else {
+        solve::system(&sys, &names)?.0.into_iter().next()?
+    };
+    let mut r = sol;
+    for v in vals {
+        let c = &cs[names.iter().position(|n| *n == v.args()[0])?];
+        r = subst(&r, c, &v.args()[1]);
+    }
+    Some(sp::simplify(&r))
+}

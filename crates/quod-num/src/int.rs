@@ -1,0 +1,663 @@
+use std::cmp::Ordering;
+use std::fmt;
+use std::hash::Hash;
+use std::ops::*;
+
+/// Arbitrary-precision integer. `Big` is used only when the value does not fit in an `i64`,
+/// so equality and hashing can be structural.
+#[derive(Clone, PartialEq, Eq, Hash)]
+pub struct Int(Repr);
+
+#[derive(Clone, PartialEq, Eq, Hash)]
+enum Repr {
+    Small(i64),
+    Big(bool, Vec<u64>), // (negative, little-endian magnitude)
+}
+use Repr::*;
+
+// ---------- magnitude arithmetic ----------
+fn trim(v: &mut Vec<u64>) {
+    while v.last() == Some(&0) {
+        v.pop();
+    }
+}
+fn mcmp(a: &[u64], b: &[u64]) -> Ordering {
+    a.len().cmp(&b.len()).then_with(|| a.iter().rev().cmp(b.iter().rev()))
+}
+fn madd(a: &[u64], b: &[u64]) -> Vec<u64> {
+    let (a, b) = if a.len() >= b.len() { (a, b) } else { (b, a) };
+    let mut r = Vec::with_capacity(a.len() + 1);
+    let mut c = 0u128;
+    for i in 0..a.len() {
+        let s = a[i] as u128 + *b.get(i).unwrap_or(&0) as u128 + c;
+        r.push(s as u64);
+        c = s >> 64;
+    }
+    if c > 0 {
+        r.push(c as u64);
+    }
+    r
+}
+/// Requires a >= b.
+fn msub(a: &[u64], b: &[u64]) -> Vec<u64> {
+    let mut r = Vec::with_capacity(a.len());
+    let mut borrow = false;
+    for i in 0..a.len() {
+        let (d, b1) = a[i].overflowing_sub(*b.get(i).unwrap_or(&0));
+        let (d, b2) = d.overflowing_sub(borrow as u64);
+        r.push(d);
+        borrow = b1 | b2;
+    }
+    debug_assert!(!borrow);
+    trim(&mut r);
+    r
+}
+fn mmul_school(a: &[u64], b: &[u64]) -> Vec<u64> {
+    let mut r = vec![0u64; a.len() + b.len()];
+    for (i, &x) in a.iter().enumerate() {
+        let mut c = 0u128;
+        for (j, &y) in b.iter().enumerate() {
+            let t = x as u128 * y as u128 + r[i + j] as u128 + c;
+            r[i + j] = t as u64;
+            c = t >> 64;
+        }
+        r[i + b.len()] = c as u64;
+    }
+    trim(&mut r);
+    r
+}
+fn madd_shifted(r: &mut [u64], a: &[u64], sh: usize) {
+    let mut c = 0u128;
+    let mut i = 0;
+    while i < a.len() || c > 0 {
+        let s = r[sh + i] as u128 + *a.get(i).unwrap_or(&0) as u128 + c;
+        r[sh + i] = s as u64;
+        c = s >> 64;
+        i += 1;
+    }
+}
+fn trimmed(a: &[u64]) -> &[u64] {
+    let mut n = a.len();
+    while n > 0 && a[n - 1] == 0 {
+        n -= 1;
+    }
+    &a[..n]
+}
+fn mmul(a: &[u64], b: &[u64]) -> Vec<u64> {
+    let (a, b) = (trimmed(a), trimmed(b));
+    let (a, b) = if a.len() >= b.len() { (a, b) } else { (b, a) };
+    if b.is_empty() {
+        return vec![];
+    }
+    if b.len() < 32 {
+        return mmul_school(a, b);
+    }
+    if a.len() >= 2 * b.len() {
+        // Unbalanced: slice the longer operand.
+        let mut r = vec![0u64; a.len() + b.len() + 1];
+        for (i, chunk) in a.chunks(b.len()).enumerate() {
+            madd_shifted(&mut r, &mmul(chunk, b), i * b.len());
+        }
+        trim(&mut r);
+        return r;
+    }
+    // Karatsuba
+    let h = a.len().div_ceil(2);
+    let (a0, a1) = a.split_at(h);
+    let (b0, b1) = b.split_at(h.min(b.len()));
+    let z0 = mmul(a0, b0);
+    let z2 = mmul(a1, b1);
+    let mid = mmul(&madd(a0, a1), &madd(b0, b1));
+    let mid = msub(&msub(&mid, &z0), &z2);
+    let mut r = vec![0u64; a.len() + b.len() + 1];
+    madd_shifted(&mut r, &z0, 0);
+    madd_shifted(&mut r, &mid, h);
+    madd_shifted(&mut r, &z2, 2 * h);
+    trim(&mut r);
+    r
+}
+fn mdiv_small(a: &[u64], d: u64) -> (Vec<u64>, u64) {
+    let mut q = vec![0; a.len()];
+    let mut r = 0u128;
+    for i in (0..a.len()).rev() {
+        let cur = (r << 64) | a[i] as u128;
+        q[i] = (cur / d as u128) as u64;
+        r = cur % d as u128;
+    }
+    trim(&mut q);
+    (q, r as u64)
+}
+fn mshl(a: &[u64], n: usize) -> Vec<u64> {
+    if a.is_empty() {
+        return vec![];
+    }
+    let (w, b) = (n / 64, n % 64);
+    let mut r = vec![0; w];
+    if b == 0 {
+        r.extend_from_slice(a);
+    } else {
+        let mut c = 0;
+        for &x in a {
+            r.push((x << b) | c);
+            c = x >> (64 - b);
+        }
+        r.push(c);
+    }
+    trim(&mut r);
+    r
+}
+fn mshr(a: &[u64], n: usize) -> Vec<u64> {
+    let (w, b) = (n / 64, n % 64);
+    if w >= a.len() {
+        return vec![];
+    }
+    let a = &a[w..];
+    let mut r: Vec<u64> = (0..a.len())
+        .map(|i| if b == 0 { a[i] } else { (a[i] >> b) | (a.get(i + 1).unwrap_or(&0) << (64 - b)) })
+        .collect();
+    trim(&mut r);
+    r
+}
+/// Knuth's Algorithm D.
+fn mdivrem(a: &[u64], b: &[u64]) -> (Vec<u64>, Vec<u64>) {
+    assert!(!b.is_empty(), "division by zero");
+    if mcmp(a, b) == Ordering::Less {
+        return (vec![], a.to_vec());
+    }
+    if b.len() == 1 {
+        let (q, r) = mdiv_small(a, b[0]);
+        return (q, if r == 0 { vec![] } else { vec![r] });
+    }
+    let s = b[b.len() - 1].leading_zeros() as usize;
+    let v = mshl(b, s);
+    let mut u = mshl(a, s);
+    u.resize(a.len() + 1, 0);
+    let n = v.len();
+    let m = u.len() - n - 1;
+    let mut q = vec![0u64; m + 1];
+    let (v1, v2) = (v[n - 1] as u128, v[n - 2] as u128);
+    for j in (0..=m).rev() {
+        let num = ((u[j + n] as u128) << 64) | u[j + n - 1] as u128;
+        let (mut qh, mut rh) = (num / v1, num % v1);
+        while qh >> 64 != 0 || qh * v2 > ((rh << 64) | u[j + n - 2] as u128) {
+            qh -= 1;
+            rh += v1;
+            if rh >> 64 != 0 {
+                break;
+            }
+        }
+        let (mut borrow, mut carry) = (0i128, 0u128);
+        for i in 0..n {
+            let p = qh * v[i] as u128 + carry;
+            carry = p >> 64;
+            let t = u[i + j] as i128 - borrow - (p as u64) as i128;
+            u[i + j] = t as u64;
+            borrow = (t < 0) as i128;
+        }
+        let t = u[j + n] as i128 - borrow - carry as i128;
+        u[j + n] = t as u64;
+        if t < 0 {
+            qh -= 1;
+            let mut c = 0u128;
+            for i in 0..n {
+                let s = u[i + j] as u128 + v[i] as u128 + c;
+                u[i + j] = s as u64;
+                c = s >> 64;
+            }
+            u[j + n] = u[j + n].wrapping_add(c as u64);
+        }
+        q[j] = qh as u64;
+    }
+    trim(&mut q);
+    u.truncate(n);
+    trim(&mut u);
+    (q, mshr(&u, s))
+}
+
+// ---------- public API ----------
+impl Int {
+    pub const ZERO: Int = Int(Small(0));
+    pub const ONE: Int = Int(Small(1));
+
+    fn from_mag(neg: bool, mut m: Vec<u64>) -> Int {
+        trim(&mut m);
+        match m.len() {
+            0 => Int(Small(0)),
+            1 if !neg && m[0] <= i64::MAX as u64 => Int(Small(m[0] as i64)),
+            1 if neg && m[0] <= 1 << 63 => Int(Small((m[0] as i64).wrapping_neg())),
+            _ => Int(Big(neg, m)),
+        }
+    }
+    fn parts<'a>(&'a self, buf: &'a mut [u64; 1]) -> (bool, &'a [u64]) {
+        match &self.0 {
+            Small(0) => (false, &[]),
+            Small(x) => {
+                buf[0] = x.unsigned_abs();
+                (*x < 0, &buf[..])
+            }
+            Big(n, m) => (*n, m),
+        }
+    }
+    pub fn is_zero(&self) -> bool {
+        matches!(self.0, Small(0))
+    }
+    pub fn is_one(&self) -> bool {
+        matches!(self.0, Small(1))
+    }
+    pub fn is_neg(&self) -> bool {
+        match &self.0 {
+            Small(x) => *x < 0,
+            Big(n, _) => *n,
+        }
+    }
+    pub fn is_even(&self) -> bool {
+        match &self.0 {
+            Small(x) => x & 1 == 0,
+            Big(_, m) => m[0] & 1 == 0,
+        }
+    }
+    pub fn signum(&self) -> i32 {
+        if self.is_zero() { 0 } else if self.is_neg() { -1 } else { 1 }
+    }
+    pub fn abs(&self) -> Int {
+        if self.is_neg() { -self } else { self.clone() }
+    }
+    pub fn to_i64(&self) -> Option<i64> {
+        match self.0 {
+            Small(x) => Some(x),
+            _ => None,
+        }
+    }
+    pub fn to_u64(&self) -> Option<u64> {
+        match &self.0 {
+            Small(x) if *x >= 0 => Some(*x as u64),
+            Big(false, m) if m.len() == 1 => Some(m[0]),
+            _ => None,
+        }
+    }
+    /// Number of bits in the magnitude.
+    pub fn bits(&self) -> usize {
+        let mut b = [0];
+        let m = self.parts(&mut b).1;
+        m.last().map_or(0, |t| m.len() * 64 - t.leading_zeros() as usize)
+    }
+    pub fn to_f64(&self) -> f64 {
+        if let Small(x) = self.0 {
+            return x as f64;
+        }
+        let bits = self.bits();
+        if bits > 1100 {
+            return if self.is_neg() { f64::NEG_INFINITY } else { f64::INFINITY };
+        }
+        // Keep 64 leading bits with a sticky bit so the final rounding is correct.
+        let sh = bits - 64;
+        let a = self.abs();
+        let top = a.shr(sh);
+        let sticky = top.shl(sh) != a;
+        let mut t = top.to_u64().unwrap();
+        if sticky {
+            t |= 1;
+        }
+        let v = t as f64 * 2f64.powi(sh as i32);
+        if self.is_neg() { -v } else { v }
+    }
+    /// Quotient truncated toward zero, and remainder with the sign of `self`.
+    pub fn divrem(&self, o: &Int) -> (Int, Int) {
+        if let (Small(a), Small(b)) = (&self.0, &o.0) {
+            if let (Some(q), Some(r)) = (a.checked_div(*b), a.checked_rem(*b)) {
+                return (Int(Small(q)), Int(Small(r)));
+            }
+        }
+        let (mut x, mut y) = ([0], [0]);
+        let (na, a) = self.parts(&mut x);
+        let (nb, b) = o.parts(&mut y);
+        let (q, r) = mdivrem(a, b);
+        (Int::from_mag(na != nb, q), Int::from_mag(na, r))
+    }
+    /// Quotient rounded toward negative infinity; the remainder has the sign of `o`.
+    pub fn div_floor(&self, o: &Int) -> (Int, Int) {
+        let (q, r) = self.divrem(o);
+        if !r.is_zero() && r.is_neg() != o.is_neg() { (q - Int::ONE, r + o) } else { (q, r) }
+    }
+    pub fn shl(&self, n: usize) -> Int {
+        let mut b = [0];
+        let (neg, m) = self.parts(&mut b);
+        Int::from_mag(neg, mshl(m, n))
+    }
+    /// Shift the magnitude right (rounds toward zero).
+    pub fn shr(&self, n: usize) -> Int {
+        let mut b = [0];
+        let (neg, m) = self.parts(&mut b);
+        Int::from_mag(neg, mshr(m, n))
+    }
+    pub fn pow(&self, mut e: u64) -> Int {
+        let (mut b, mut r) = (self.clone(), Int::ONE);
+        while e > 0 {
+            if e & 1 == 1 {
+                r = &r * &b;
+            }
+            e >>= 1;
+            if e > 0 {
+                b = &b * &b;
+            }
+        }
+        r
+    }
+    pub fn gcd(&self, o: &Int) -> Int {
+        let (mut a, mut b) = (self.abs(), o.abs());
+        while !b.is_zero() {
+            if let (Some(mut x), Some(mut y)) = (a.to_u64(), b.to_u64()) {
+                while y != 0 {
+                    (x, y) = (y, x % y);
+                }
+                return Int::from(x);
+            }
+            let r = a.divrem(&b).1;
+            a = b;
+            b = r;
+        }
+        a
+    }
+    pub fn lcm(&self, o: &Int) -> Int {
+        if self.is_zero() || o.is_zero() {
+            return Int::ZERO;
+        }
+        (self / &self.gcd(o) * o).abs()
+    }
+    /// Returns (g, s, t) with g = gcd(a, b) = s*a + t*b.
+    pub fn xgcd(&self, o: &Int) -> (Int, Int, Int) {
+        let (mut r0, mut r1) = (self.clone(), o.clone());
+        let (mut s0, mut s1) = (Int::ONE, Int::ZERO);
+        let (mut t0, mut t1) = (Int::ZERO, Int::ONE);
+        while !r1.is_zero() {
+            let (q, r) = r0.divrem(&r1);
+            r0 = std::mem::replace(&mut r1, r);
+            let s = &s0 - &(&q * &s1);
+            s0 = std::mem::replace(&mut s1, s);
+            let t = &t0 - &(&q * &t1);
+            t0 = std::mem::replace(&mut t1, t);
+        }
+        if r0.is_neg() { (-r0, -s0, -t0) } else { (r0, s0, t0) }
+    }
+    /// Floor of the k-th root of a non-negative integer (Newton iteration).
+    pub fn root(&self, k: u64) -> Int {
+        assert!(!self.is_neg() && k > 0);
+        if self.is_zero() || k == 1 {
+            return self.clone();
+        }
+        if k as usize >= self.bits() {
+            return Int::ONE;
+        }
+        let kk = Int::from(k);
+        let mut x = Int::ONE.shl(self.bits() / k as usize + 1);
+        loop {
+            let y = (&x * &Int::from(k - 1) + self / &x.pow(k - 1)) / kk.clone();
+            if y >= x {
+                return x;
+            }
+            x = y;
+        }
+    }
+    pub fn modpow(&self, e: &Int, m: &Int) -> Int {
+        let mut b = self.div_floor(m).1;
+        let mut r = Int::ONE.div_floor(m).1;
+        for i in 0..e.bits() {
+            if e.bit(i) {
+                r = (&r * &b).div_floor(m).1;
+            }
+            b = (&b * &b).div_floor(m).1;
+        }
+        r
+    }
+    pub fn bit(&self, i: usize) -> bool {
+        let mut b = [0];
+        let m = self.parts(&mut b).1;
+        m.get(i / 64).is_some_and(|w| w >> (i % 64) & 1 == 1)
+    }
+    pub fn parse(s: &str) -> Option<Int> {
+        let (neg, d) = s.strip_prefix('-').map_or((false, s), |r| (true, r));
+        if d.is_empty() || !d.bytes().all(|c| c.is_ascii_digit()) {
+            return None;
+        }
+        // Divide and conquer keeps very long literals fast.
+        fn go(d: &str) -> Int {
+            if d.len() <= 18 {
+                return Int::from(d.parse::<i64>().unwrap());
+            }
+            let lo = d.len() / 2;
+            let (a, b) = d.split_at(d.len() - lo);
+            go(a) * Int::from(10i64).pow(lo as u64) + go(b)
+        }
+        let v = go(d);
+        Some(if neg { -v } else { v })
+    }
+    pub fn factorial(n: u64) -> Int {
+        fn prod(a: u64, b: u64) -> Int {
+            if a > b {
+                Int::ONE
+            } else if b - a < 4 {
+                (a..=b).fold(Int::ONE, |p, x| p * Int::from(x))
+            } else {
+                let m = a + (b - a) / 2;
+                prod(a, m) * prod(m + 1, b)
+            }
+        }
+        prod(2, n)
+    }
+}
+
+impl fmt::Display for Int {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        match &self.0 {
+            Small(x) => f.pad_integral(*x >= 0, "", &x.unsigned_abs().to_string()),
+            Big(neg, _) => {
+                fn go(x: &Int, digits: usize, out: &mut String) {
+                    if x.bits() < 2000 {
+                        let mut b = [0];
+                        let mut m = x.parts(&mut b).1.to_vec();
+                        let mut chunks = vec![];
+                        while !m.is_empty() {
+                            let (q, r) = mdiv_small(&m, 10_000_000_000_000_000_000);
+                            chunks.push(r);
+                            m = q;
+                        }
+                        let mut s = String::new();
+                        for (i, c) in chunks.iter().rev().enumerate() {
+                            s += &if i == 0 { c.to_string() } else { format!("{c:019}") };
+                        }
+                        out.push_str(&"0".repeat(digits.saturating_sub(s.len())));
+                        out.push_str(&s);
+                    } else {
+                        let lo = (x.bits() as f64 * 0.30103 / 2.0) as usize;
+                        let (q, r) = x.divrem(&Int::from(10i64).pow(lo as u64));
+                        go(&q, digits.saturating_sub(lo), out);
+                        go(&r, lo, out);
+                    }
+                }
+                let mut s = String::new();
+                go(&self.abs(), 0, &mut s);
+                f.pad_integral(!neg, "", &s)
+            }
+        }
+    }
+}
+impl fmt::Debug for Int {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        write!(f, "{self}")
+    }
+}
+macro_rules! from_small { ($($t:ty),*) => {$(impl From<$t> for Int { fn from(x: $t) -> Int { Int(Small(x as i64)) } })*} }
+from_small!(i64, i32, u32, u8);
+impl From<u64> for Int {
+    fn from(x: u64) -> Int {
+        Int::from_mag(false, vec![x])
+    }
+}
+impl From<usize> for Int {
+    fn from(x: usize) -> Int {
+        Int::from(x as u64)
+    }
+}
+impl Ord for Int {
+    fn cmp(&self, o: &Int) -> Ordering {
+        if let (Small(a), Small(b)) = (&self.0, &o.0) {
+            return a.cmp(b);
+        }
+        let (mut x, mut y) = ([0], [0]);
+        let (na, a) = self.parts(&mut x);
+        let (nb, b) = o.parts(&mut y);
+        match (na, nb) {
+            (false, true) => Ordering::Greater,
+            (true, false) => Ordering::Less,
+            (false, false) => mcmp(a, b),
+            (true, true) => mcmp(b, a),
+        }
+    }
+}
+impl PartialOrd for Int {
+    fn partial_cmp(&self, o: &Int) -> Option<Ordering> {
+        Some(self.cmp(o))
+    }
+}
+fn add_signed(a: &Int, b: &Int, flip: bool) -> Int {
+    let (mut x, mut y) = ([0], [0]);
+    let (na, ma) = a.parts(&mut x);
+    let (nb, mb) = b.parts(&mut y);
+    let nb = nb != flip;
+    if na == nb {
+        Int::from_mag(na, madd(ma, mb))
+    } else if mcmp(ma, mb) != Ordering::Less {
+        Int::from_mag(na, msub(ma, mb))
+    } else {
+        Int::from_mag(nb, msub(mb, ma))
+    }
+}
+impl<'a> Add<&'a Int> for &Int {
+    type Output = Int;
+    fn add(self, o: &Int) -> Int {
+        if let (Small(a), Small(b)) = (&self.0, &o.0) {
+            if let Some(c) = a.checked_add(*b) {
+                return Int(Small(c));
+            }
+        }
+        add_signed(self, o, false)
+    }
+}
+impl<'a> Sub<&'a Int> for &Int {
+    type Output = Int;
+    fn sub(self, o: &Int) -> Int {
+        if let (Small(a), Small(b)) = (&self.0, &o.0) {
+            if let Some(c) = a.checked_sub(*b) {
+                return Int(Small(c));
+            }
+        }
+        add_signed(self, o, true)
+    }
+}
+impl<'a> Mul<&'a Int> for &Int {
+    type Output = Int;
+    fn mul(self, o: &Int) -> Int {
+        if let (Small(a), Small(b)) = (&self.0, &o.0) {
+            if let Some(c) = a.checked_mul(*b) {
+                return Int(Small(c));
+            }
+        }
+        let (mut x, mut y) = ([0], [0]);
+        let (na, a) = self.parts(&mut x);
+        let (nb, b) = o.parts(&mut y);
+        Int::from_mag(na != nb, mmul(a, b))
+    }
+}
+impl<'a> Div<&'a Int> for &Int {
+    type Output = Int;
+    fn div(self, o: &Int) -> Int {
+        self.divrem(o).0
+    }
+}
+impl<'a> Rem<&'a Int> for &Int {
+    type Output = Int;
+    fn rem(self, o: &Int) -> Int {
+        self.divrem(o).1
+    }
+}
+impl Neg for &Int {
+    type Output = Int;
+    fn neg(self) -> Int {
+        match &self.0 {
+            Small(x) if *x != i64::MIN => Int(Small(-x)),
+            _ => {
+                let mut b = [0];
+                let (n, m) = self.parts(&mut b);
+                Int::from_mag(!n, m.to_vec())
+            }
+        }
+    }
+}
+impl Neg for Int {
+    type Output = Int;
+    fn neg(self) -> Int {
+        -&self
+    }
+}
+#[macro_export]
+macro_rules! forward_binops { ($T:ty: $($Tr:ident $f:ident),*) => {$(
+    impl std::ops::$Tr<$T> for $T { type Output = $T; fn $f(self, o: $T) -> $T { std::ops::$Tr::$f(&self, &o) } }
+    impl std::ops::$Tr<&$T> for $T { type Output = $T; fn $f(self, o: &$T) -> $T { std::ops::$Tr::$f(&self, o) } }
+    impl std::ops::$Tr<$T> for &$T { type Output = $T; fn $f(self, o: $T) -> $T { std::ops::$Tr::$f(self, &o) } }
+)*} }
+forward_binops!(Int: Add add, Sub sub, Mul mul, Div div, Rem rem);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn rng(s: &mut u64) -> u64 {
+        *s ^= *s << 13;
+        *s ^= *s >> 7;
+        *s ^= *s << 17;
+        *s
+    }
+    fn random(s: &mut u64, limbs: usize) -> Int {
+        let v = (0..limbs)
+            .map(|_| match rng(s) % 5 {
+                0 => 0,
+                1 => u64::MAX,
+                _ => rng(s),
+            })
+            .collect();
+        Int::from_mag(rng(s) & 1 == 1, v)
+    }
+    #[test]
+    fn division_identity() {
+        let mut s = 88172645463325252;
+        for i in 0..4000 {
+            let (la, lb) = (1 + i % 9, 1 + (i / 9) % 5);
+            let (a, b) = (random(&mut s, la), random(&mut s, lb));
+            if b.is_zero() {
+                continue;
+            }
+            let (q, r) = a.divrem(&b);
+            assert_eq!(&(&q * &b) + &r, a);
+            assert!(r.abs() < b.abs());
+        }
+    }
+    #[test]
+    fn karatsuba_matches_schoolbook() {
+        let mut s = 1234567;
+        for (la, lb) in [(32, 32), (33, 40), (70, 70), (200, 35), (129, 128)] {
+            let a: Vec<u64> = (0..la).map(|_| rng(&mut s)).collect();
+            let b: Vec<u64> = (0..lb).map(|_| if rng(&mut s) % 4 == 0 { 0 } else { rng(&mut s) }).collect();
+            assert_eq!(mmul(&a, &b), mmul_school(&a, &b));
+        }
+    }
+    #[test]
+    fn text_roundtrip_and_roots() {
+        let f = Int::factorial(1000);
+        let s = f.to_string();
+        assert_eq!(s.len(), 2568);
+        assert_eq!(Int::parse(&s).unwrap(), f);
+        assert_eq!(Int::parse("-9223372036854775808").unwrap(), Int::from(i64::MIN));
+        let r = (&f * &f).root(2);
+        assert_eq!(r, f);
+        assert_eq!((Int::from(3).pow(400) - Int::ONE).root(4), Int::from(3).pow(100) - Int::ONE);
+    }
+}
