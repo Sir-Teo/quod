@@ -134,7 +134,7 @@ pub fn uni(e: &Expr, v: &Expr) -> Option<Poly> {
     if let Some(r) = e.as_rat() {
         return Some(Poly::constant(r));
     }
-    match (&**e, e.head_name()?) {
+    match (e.node(), e.head_name()?) {
         (Node::Fn(_, a), "Plus") => a.iter().try_fold(Poly::zero(), |s, t| Some(s.add(&uni(t, v)?))),
         (Node::Fn(_, a), "Times") => a.iter().try_fold(Poly::one(), |s, t| Some(s.mul(&uni(t, v)?))),
         (Node::Fn(_, a), "Power") => {

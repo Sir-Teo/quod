@@ -1183,7 +1183,7 @@ impl Tower {
         if *e == self.x {
             return Ok(Elem::var(0));
         }
-        let a = match &**e {
+        let a = match e.node() {
             Node::Sym(y) => {
                 return match y.name() {
                     "I" => Ok(Elem::var(self.imag())),

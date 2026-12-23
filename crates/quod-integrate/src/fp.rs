@@ -29,7 +29,7 @@ impl Fp {
                 continue;
             }
             let p = 840 * m + 1;
-            if [11u64, 13, 17, 19, 23, 29, 31, 37].iter().all(|q| p % q != 0) && prime::is_prime(&Int::from(p)) {
+            if [11u64, 13, 17, 19, 23, 29, 31, 37].iter().all(|q| p % q != 0) && prime::is_prime(&Int::from(p)).expect("always known below 2^64") {
                 return Fp::new(p);
             }
         }

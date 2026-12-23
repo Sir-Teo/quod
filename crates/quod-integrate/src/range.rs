@@ -44,7 +44,7 @@ fn enclose(e: &Expr, x: &Expr, at: &Ball) -> Option<V> {
     if let Some(r) = e.as_rat() {
         return Some(In(Ball::rat(&r, P)));
     }
-    let a = match &**e {
+    let a = match e.node() {
         Node::Sym(s) => {
             return match s.name() {
                 "Pi" => Some(In(Ball::pi(P))),
