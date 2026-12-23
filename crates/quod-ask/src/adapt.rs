@@ -82,6 +82,11 @@ fn subjects(e: &Expr, r: Option<&Expr>) -> Vec<Subject> {
         "Limit" | "Series" | "TangentLine" | "FunctionDomain" | "Apart" => one(&a[0]).map(|x| Subject::Function(a[0].clone(), x)).into_iter().collect(),
         "Solve" | "Reduce" | "NSolve" if a.len() == 2 => match (a[0].head_name(), a[0].args(), &a[0].variables()[..]) {
             (Some("Equal" | "Less" | "Greater" | "LessEqual" | "GreaterEqual"), [l, m], [x]) => {
+                // Two curved graphs a fixed distance apart look like one and show nothing. Parallel lines do show it.
+                use quod_engine::{arith::sub, simplify as sp};
+                if !sp::expand(&sub(l, m)).contains(x) && sp::linear(l, x).is_none() {
+                    return vec![];
+                }
                 vec![Subject::Picture(Expr::call("Pair", vec![l.clone(), m.clone(), x.clone()]))]
             }
             (_, eqs, [x, y]) if !eqs.is_empty() && eqs.iter().all(|q| q.head_name() == Some("Equal")) => vec![Subject::Picture(Expr::call("Curves", vec![Expr::list(eqs.to_vec()), x.clone(), y.clone()]))],
@@ -160,6 +165,11 @@ pub fn from_engine(a: en::Answer, area: &'static str, text: Option<&str>) -> Fou
         (Some("PrimeQ" | "EvenQ" | "OddQ" | "Divisible" | "CoprimeQ" | "PerfectNumberQ"), Some(r)) if r.is_sym("True") || r.is_sym("False") => vec![if r.is_sym("True") { "Yes" } else { "No" }.into()],
         _ => line,
     };
+    // The question came back unchanged: the number is too large to write out
+    let open = matches!((a.input.as_ref().and_then(|e| e.head_name()), a.result.as_ref().and_then(|e| e.head_name())), (Some(p), Some(q)) if p == q && matches!(p, "PrimeQ" | "EvenQ" | "OddQ" | "IntegerQ"));
+    if open {
+        return f.answer(&a.title, vec!["This number is too large to decide it here".into()], Grade::NO_CLAIM, "It was not written out, and nothing is claimed about it");
+    }
     if let Some(e) = &a.input {
         f.subjects = subjects(e, a.result.as_ref());
     }

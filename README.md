@@ -44,7 +44,7 @@ sh scripts/build-web.sh
 python3 -m http.server 8731 --directory web
 ```
 
-Then open <http://localhost:8731>. Any static file host works; the engine is one WebAssembly file of about 3 MB.
+Then open <http://localhost:8731>. Any static file host works; the engine is one WebAssembly file of about 10 MB, 3.6 MB when the server compresses it.
 
 Questions in everyday words get a whole page, with plots, properties, steps and sources:
 

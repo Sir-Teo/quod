@@ -492,7 +492,7 @@ pub fn power(b: &Expr, e: &Expr) -> Expr {
     }
     if let Some(n) = e.as_int() {
         if let Some(r) = b.as_rat() {
-            let k = n.to_i64().filter(|k| (k.unsigned_abs() as usize).saturating_mul(r.num().bits().max(r.den().bits())) < 20_000_000);
+            let k = n.to_i64().filter(|k| usize::try_from(k.unsigned_abs()).unwrap_or(usize::MAX).saturating_mul(r.num().bits().max(r.den().bits())) < 20_000_000);
             return k.map_or_else(raw, |k| Expr::rat(r.pow(k)));
         }
         if let (Node::Dec(r, d), Some(k)) = (b.node(), n.to_i64().filter(|k| k.abs() < 10_000)) {

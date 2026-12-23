@@ -16,7 +16,7 @@ pub fn growth(i: &Rat, n: &Rat) -> Res<Num> {
         return Ok(Num::exact(b));
     }
     if let Some(k) = n.to_i64() {
-        if (k.unsigned_abs() as usize).saturating_mul(b.num().bits() + b.den().bits()) < 24_000 {
+        if usize::try_from(k.unsigned_abs()).unwrap_or(usize::MAX).saturating_mul(b.num().bits() + b.den().bits()) < 24_000 {
             return Ok(Num::exact(b.pow(k)));
         }
     }

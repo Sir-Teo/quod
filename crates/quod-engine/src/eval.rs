@@ -1532,6 +1532,8 @@ fn numbers(h: &str, a: &[Expr]) -> Option<Expr> {
     let n = a.first().and_then(|x| x.as_int());
     let yes = |b: bool| Some(Expr::bool(b));
     Some(match (h, a) {
+        // A whole number too large to write out, such as 2^(2^40) + 1: nothing is known about it here
+        ("IntegerQ" | "EvenQ" | "OddQ" | "PrimeQ", [x]) if n.is_none() && x.any(&mut |t| matches!(t.args_of("Power"), Some([b, e]) if b.as_int().is_some() && e.as_int().is_some())) => return None,
         ("IntegerQ", [x]) => return yes(x.as_int().is_some()),
         ("NumberQ", [x]) => return yes(x.is_number()),
         ("NumericQ", [x]) => return yes(numeric::eval(x, &[]).is_some_and(|v| v.finite())),

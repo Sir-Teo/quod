@@ -2,7 +2,7 @@
 use crate::adapt::in_words;
 use crate::found::*;
 use crate::page::*;
-use crate::Brain;
+use crate::{depth, Brain};
 use quod_check as check;
 use quod_engine::arith::{add, canon, div, i, infinity, mul, neg, s, sub, subst};
 use quod_engine::{conditions, eval, numeric, simplify as sp, solve};
@@ -153,7 +153,7 @@ fn spelled(c: &[Expr], x: &Expr) -> Piece {
         _ => {
             let e = Expr::call("And", c.to_vec());
             // One range is easier to read than its parts
-            let r = quod_num::work::limited(20_000_000, || quod_reals::reduce::reduce(&e, std::slice::from_ref(x))).0;
+            let r = quod_reals::budget::with_budget(20_000_000, || quod_reals::reduce::reduce(&e, std::slice::from_ref(x)));
             if r.status == quod_reals::answer::Status::Exact { (&r.result).into() } else { e.into() }
         }
     }
@@ -165,7 +165,7 @@ pub fn range(f: &Expr, x: &Expr) -> Option<(Piece, String, Expr)> {
         return None;
     }
     let e = Expr::call("Exists", vec![Expr::list(vec![x.clone()]), equals(f, &y)]);
-    let r = quod_reals::reduce::reduce(&e, std::slice::from_ref(&y));
+    let r = depth::reals(&e, || quod_reals::reduce::reduce(&e, std::slice::from_ref(&y)));
     (r.status == quod_reals::answer::Status::Exact).then(|| (if r.result.is_sym("True") { "all real numbers".into() } else { (&r.result).into() }, r.reason, r.result))
 }
 pub fn properties(f: &Expr, x: &Expr, brain: &mut dyn Brain) -> Vec<Row> {

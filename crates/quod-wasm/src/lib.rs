@@ -79,4 +79,5 @@ pub extern "C" fn quod_preview() -> *const u8 {
 #[no_mangle]
 pub extern "C" fn quod_reset() {
     ENGINE.with(|e| *e.borrow_mut() = Engine::new());
+    PAGE.with(|p| *p.borrow_mut() = None);
 }

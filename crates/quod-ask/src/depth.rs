@@ -10,6 +10,11 @@ use quod_engine::{eval, numeric};
 use quod_expr::{Expr, Node};
 use quod_numeric::ask as num;
 
+/// Work for one question to the exact real algebra: a few seconds at most. What needs more is left open. A unit costs more
+/// with every letter in the question.
+pub fn reals<T>(e: &Expr, f: impl FnOnce() -> T) -> T {
+    quod_reals::budget::with_budget(if e.variables().len() > 2 { 8_000_000 } else { 60_000_000 }, f)
+}
 /// Heads that never go to the evaluator.
 pub fn first(e: &Expr) -> Option<Result<Found, String>> {
     let (h, a) = (e.head_name()?, e.args());
@@ -19,9 +24,9 @@ pub fn first(e: &Expr) -> Option<Result<Found, String>> {
         "Minimize" | "Maximize" | "MinValue" | "MaxValue" | "NMinimize" | "NMaximize" if a.len() == 2 => Some(optimum(e, h.contains("Max"), &a[0], &a[1])),
         "FindInstance" | "Resolve" | "Exists" | "ForAll" => {
             let r = match (h, a) {
-                ("FindInstance", [f, v]) => quod_reals::reduce::find_instance(f, &names(v)),
-                ("Resolve", [f]) => quod_reals::reduce::resolve(f),
-                _ => quod_reals::reduce::resolve(e),
+                ("FindInstance", [f, v]) => reals(e, || quod_reals::reduce::find_instance(f, &names(v))),
+                ("Resolve", [f]) => reals(e, || quod_reals::reduce::resolve(f)),
+                _ => reals(e, || quod_reals::reduce::resolve(e)),
             };
             Some(from_reals(e, r))
         }
@@ -47,7 +52,7 @@ pub fn rescue(e: &Expr, brain: &mut dyn Brain) -> Option<Found> {
         }
         ("D", [f, x]) if x.as_sym().is_some() => derivative(e, f, x),
         ("Limit", [f, r]) => limit_table(e, f, r.args_of("Rule")?),
-        ("Reduce", [q, v]) => from_reals(e, quod_reals::reduce::reduce(q, &names(v))).ok(),
+        ("Reduce", [q, v]) => from_reals(e, reals(q, || quod_reals::reduce::reduce(q, &names(v)))).ok(),
         ("Solve" | "NSolve", [q, v]) => solutions(e, q, &names(v)),
         ("N", [v]) | ("N", [v, _]) => special_number(e, v),
         _ => special_number(e, e),
@@ -329,7 +334,7 @@ pub fn optimum(e: &Expr, max: bool, f: &Expr, v: &Expr) -> Result<Found, String>
     };
     let cons = if let Some([c]) = cons.args_of("And") { c.clone() } else { cons };
     let vars = names(v);
-    let a = if max { quod_reals::minimize::maximize(&f, &cons, &vars) } else { quod_reals::minimize::minimize(&f, &cons, &vars) };
+    let a = reals(&Expr::list(vars.clone()), || if max { quod_reals::minimize::maximize(&f, &cons, &vars) } else { quod_reals::minimize::minimize(&f, &cons, &vars) });
     let word = if max { "Maximum" } else { "Minimum" };
     let one = |p: Found| if let ([x], true) = (&vars[..], f.variables().len() == 1) { p.about(Subject::Function(f.clone(), x.clone())) } else { p };
     let Some(grade) = reals_grade(a.status) else { return Err(a.reason) };
@@ -380,7 +385,7 @@ fn limit_table(e: &Expr, f: &Expr, r: &[Expr]) -> Option<Found> {
 }
 fn solutions(e: &Expr, q: &Expr, vars: &[Expr]) -> Option<Found> {
     // Exact over the reals where everything is polynomial
-    let r = quod_reals::reduce::reduce(q, vars);
+    let r = reals(q, || quod_reals::reduce::reduce(q, vars));
     if matches!(r.status, quod_reals::answer::Status::Exact) {
         if let Ok(p) = from_reals(e, r) {
             return Some(p.as_usual("Only real solutions are listed"));
