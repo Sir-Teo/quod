@@ -1,0 +1,45 @@
+//! `quod --kernel` from the outside: what a script prints, and where.
+use std::io::Write;
+use std::process::{Command, Stdio};
+
+/// Exit code, output and errors of a script.
+fn script(name: &str, src: &str) -> (i32, String, String) {
+    let folder = std::env::temp_dir().join(format!("quod-{}-{name}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("a.m"), src).unwrap();
+    std::fs::write(folder.join("Fruit.wl"), "BeginPackage[\"Fruit`\"]\npeel::usage=\"peels\"\nBegin[\"`Private`\"]\nknife=3\npeel[x_]:=\n  {x,knife}\nEnd[]\nEndPackage[]\n").unwrap();
+    let o = Command::new(env!("CARGO_BIN_EXE_quod")).args(["--kernel", "--file"]).arg(folder.join("a.m")).output().unwrap();
+    std::fs::remove_dir_all(&folder).unwrap();
+    (o.status.code().unwrap(), String::from_utf8(o.stdout).unwrap(), String::from_utf8(o.stderr).unwrap())
+}
+#[test]
+fn a_script_says_what_its_answers_need() {
+    let ok = |name: &str, src: &str, out: &str, err: &str| assert_eq!(script(name, src), (0, out.to_string(), err.to_string()), "{src}");
+    // An exact value without conditions needs no remark, so that the output of a script can go on to another program.
+    ok("plain", "1+1\n\nExpand[(a+b)^2]", "2\na^2 + 2*a*b + b^2\n", "");
+    ok("graded", "N[Sqrt[2.]]", "1.4142135623730951\n", "  [checked]\n");
+    ok("needs", "g[x_]:=1/x;g[x]*x", "1\n", "  valid when  x != 0\n");
+    ok("undecided", "f[x_]:=1/;x>3;g[f[x_]]:=held;g[f[u]]", "held\n", "  valid when  !u > 3\n");
+    // The condition of a definition too.
+    let (code, out, err) = script("range", "f[x_]:=x/;x>0;f[x_]:=0;Integrate[f[x],{x,-1,1}]");
+    assert!(code == 1 && out.is_empty() && err.contains("as if !x > 0 held"), "{out}{err}");
+}
+#[test]
+fn a_script_reads_packages_beside_it() {
+    let (code, out, err) = script("package", "Needs[\"Fruit`\"]\n\npeel[7]\n\nFruit`Private`knife");
+    assert_eq!((code, &out[..], &err[..]), (0, "{7, 3}\n3\n", ""));
+    let (code, _, err) = script("missing", "Needs[\"Vegetable`\"]");
+    assert!(code == 1 && err.contains("Vegetable"), "{err}");
+}
+/// Lines that come from somebody else, one answer each: no files, no clock, and the same every time.
+#[test]
+fn lines_from_others_get_nothing_from_outside() {
+    let ask = |input: &str| {
+        let mut c = Command::new(env!("CARGO_BIN_EXE_quod")).args(["--kernel", "--batch"]).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
+        c.stdin.take().unwrap().write_all(input.as_bytes()).unwrap();
+        String::from_utf8(c.wait_with_output().unwrap().stdout).unwrap()
+    };
+    let out = ask("Get[\"/etc/hostname\"]\nTiming[1]\nRandomInteger[10^20]\n");
+    assert!(out.contains("Files cannot be read here") && out.contains("There is no clock here"), "{out}");
+    assert_eq!(out, ask("Get[\"/etc/hostname\"]\nTiming[1]\nRandomInteger[10^20]\n"));
+}
