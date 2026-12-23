@@ -291,7 +291,12 @@ impl Lexer<'_> {
         let r = Rat::parse(t.trim_end_matches('.')).ok_or(ParseError { msg: "Unreadable number".into(), pos: st })?;
         let r = r * Rat::from(10).pow(exp);
         // Typed decimals such as 0.1 are exact in math mode: a student means one tenth.
-        Ok(Tok::Num(if real && !self.math { Expr::real(r.to_f64()) } else { Expr::rat(r) }))
+        if !real || self.math {
+            return Ok(Tok::Num(Expr::rat(r)));
+        }
+        let x = r.to_f64();
+        // 1.5*^400 fits into no machine number, but it is a number with as many digits.
+        Ok(Tok::Num(if x.is_normal() || r.is_zero() { Expr::real(x) } else { Expr::dec(r, 15) }))
     }
 }
 fn superscript(c: char) -> Option<char> {
