@@ -8,8 +8,8 @@ impl Kernel {
     pub(super) fn builtin(&mut self, e: Expr, h: Sym, base: usize) -> R<Act> {
         let Some(f) = self.reg.get(h) else { return Ok(self.rebuild(Expr::symbol(h), Some(&e), base)) };
         let (imp, (lo, hi), numeric, n) = (f.imp, f.arity, f.numeric, self.vals.len() - base);
-        let (has_domain, binds) = (!f.domain.is_empty(), f.binds);
-        let behind = self.reg.behind(h, n).map(|f| (f.imp, f.binds));
+        let (has_domain, binds, mut inner) = (!f.domain.is_empty(), f.binds, f.binds.map(|b| (b, f.nearly)));
+        let behind = self.reg.behind(h, n).map(|f| (f.imp, f.binds, f.nearly));
         // Rules by which numbers are computed, and searches, take what they do not know for an unknown number.
         let looks = matches!(imp, Imp::Run(..)) && f.attrs & (attr::NUMERIC | attr::GENERIC) == 0;
         let takes = lo <= n && n <= hi;
@@ -26,7 +26,8 @@ impl Kernel {
         }
         let mut proof = None;
         let mut out = if takes { self.rule(h, imp, binds, looks, base, &mut proof) } else { Ok(Out::Same) };
-        if let (Ok(Out::Same), Some((imp, binds))) = (&out, behind) {
+        if let (Ok(Out::Same), Some((imp, binds, nearly))) = (&out, behind) {
+            inner = binds.map(|b| (b, nearly));
             (self.cx.used, self.cx.todo) = (Prov::NONE, vec![]);
             out = self.rule(h, imp, binds, looks, base, &mut proof);
         }
@@ -64,7 +65,12 @@ impl Kernel {
         if self.overtaken(base) {
             out = out.map(|o| if let Out::Done(v) = o { Out::Eval(v) } else { o });
         }
-        let p = self.drop_args(base);
+        let bound = inner.map(|(b, nearly)| (b(&self.vals[base..]), nearly));
+        let mut p = self.drop_args(base);
+        if let Some((bound, nearly)) = bound {
+            p.join(&std::mem::take(&mut self.cx.used));
+            p = p.outside(&bound, nearly);
+        }
         if let Some(p) = proof.filter(|_| out.is_ok()) {
             self.push(Frame::Proof(p))?;
         }

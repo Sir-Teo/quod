@@ -173,7 +173,7 @@ fn const_real(e: &Expr) -> Option<f64> {
 }
 
 /// What one part of a sum or product costs, in units of the meter.
-const PART: u64 = 40;
+const PART: u64 = 15;
 pub fn plus(args: Vec<Expr>) -> Expr {
     work::spend(PART * (args.len() as u64 + 1));
     let mut num = i(0);

@@ -81,6 +81,14 @@ fn values_and_conditions_cross_the_bridge() {
             // Conditions are expressions.
             ("Solve[a x == b, x]", "{{x -> b/a}}", vec!["a != 0"]),
             ("D[Floor[x], x]", "0", vec!["!Element[x, Integers]"]),
+            // An integral does not depend on single points, or on what was not known about its variable. It does depend on a
+            // whole interval, and an antiderivative speaks about each point.
+            ("Integrate[x/x, {x, -1, 1}]", "2", vec![]),
+            ("Integrate[x/x, x]", "x", vec!["x != 0"]),
+            ("Integrate[a/a, {x, 0, 1}]", "1", vec!["a != 0"]),
+            ("Integrate[Floor[x]/Floor[x], {x, 0, 2}]", "2", vec!["Floor[x] != 0"]),
+            ("NIntegrate[If[x > 0, 1, 0], {x, -1, 1}]", "1.", vec![]),
+            ("Product[Sin[x/k]/(x/k), {k, 1, 3, 2}]", "3 Sin[x] Sin[x/3]/x^2", vec![]),
         ] {
             let mut k = kernel();
             let r = k.answer(&parse(q).unwrap(), Limits::default());

@@ -108,6 +108,7 @@ pub struct Function {
     pub(crate) numeric: Option<&'static dyn quod_code::Numeric>,
     pub(crate) on_head: Option<OnHead>,
     pub(crate) binds: Option<fn(&[Expr]) -> Vec<Expr>>,
+    pub(crate) nearly: bool,
     pub(crate) domain: &'static str,
     pub(crate) revision: u32,
 }
@@ -118,7 +119,7 @@ macro_rules! setters {
 }
 impl Function {
     pub const fn new(name: &'static str, usage: &'static str) -> Function {
-        Function { name, usage, examples: &[], attrs: attr::PROTECTED, arity: (0, usize::MAX), imp: Imp::Inert, derivative: &[], numeric: None, on_head: None, binds: None, domain: "", revision: 1 }
+        Function { name, usage, examples: &[], attrs: attr::PROTECTED, arity: (0, usize::MAX), imp: Imp::Inert, derivative: &[], numeric: None, on_head: None, binds: None, nearly: false, domain: "", revision: 1 }
     }
     setters! {
         /// Input and output; every one is a test.
@@ -172,6 +173,12 @@ impl Function {
     /// Where the arguments are undefined then is not a condition on the answer if it mentions them.
     pub const fn binds(mut self, f: fn(&[Expr]) -> Vec<Expr>) -> Function {
         self.binds = Some(f);
+        self
+    }
+    /// The answer is the same if the arguments have no value for finitely many values of the variables that `binds` names:
+    /// an integral, or a limit.
+    pub const fn nearly(mut self) -> Function {
+        self.nearly = true;
         self
     }
     pub(crate) const fn core(mut self) -> Function {

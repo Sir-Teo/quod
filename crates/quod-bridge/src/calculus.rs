@@ -325,6 +325,20 @@ fn add_up(cx: &mut Cx, name: &str, a: &[Expr]) -> F {
     }
     let Some((k, r)) = range(&a[1]).map(|(k, r)| (k.clone(), r.to_vec())) else { return cx.refuse(Kind::Input, format!("{name} needs a range such as {{k, 1, n}}")) };
     let r: Vec<Expr> = r.iter().map(|x| cx.value(x)).collect::<Result<_, _>>()?;
+    let whole = |e: &Expr| e.as_i64();
+    if name == "Product" && r.iter().all(|e| whole(e).is_some()) {
+        let (p, q, d) = match r[..] {
+            [ref q] => (1, whole(q).unwrap(), 1),
+            [ref p, ref q] => (whole(p).unwrap(), whole(q).unwrap(), 1),
+            [ref p, ref q, ref d] => (whole(p).unwrap(), whole(q).unwrap(), whole(d).unwrap()),
+            _ => (0, i64::MAX, 1),
+        };
+        if d > 0 && q.saturating_sub(p) / d < 5000 {
+            // Term by term, as the definition says.
+            let terms = Expr::call("Table", vec![a[0].clone(), Expr::list([vec![k], r].concat())]);
+            return Ok(Found::Again(Expr::call("Apply", vec![Expr::sym("Times"), terms])));
+        }
+    }
     let (lo, hi) = match &r[..] {
         [hi] => (Expr::from(1), hi.clone()),
         [lo, hi] => (lo.clone(), hi.clone()),
@@ -338,15 +352,6 @@ fn add_up(cx: &mut Cx, name: &str, a: &[Expr]) -> F {
         _ => return cx.refuse(Kind::Unsupported, format!("{name} works with ranges in steps of 1")),
     };
     let (j, f) = within(cx, &k, &a[0])?;
-    let whole = |e: &Expr| e.as_i64();
-    if let (Some(p), Some(q), "Product") = (whole(&lo), whole(&hi), name) {
-        if q - p < 5000 {
-            // Term by term, as the definition says.
-            cx.spend(64 * (q - p).max(0) as u64)?;
-            let v = (p..=q).map(|n| f.subst_raw(&j, &Expr::from(n))).collect();
-            return Ok(Found::Again(Expr::of(sym::TIMES, v)));
-        }
-    }
     let spec = Expr::list(vec![j.clone(), lo.clone(), hi.clone()]);
     let args = [f.clone(), spec];
     let Some((v, said)) = ask(cx, name, &args)? else {
@@ -565,9 +570,9 @@ pub const COMPARISONS: &[Function] = comparisons!["Equal" "Unequal" "Less" "Less
 pub const FUNCTIONS: &[Function] = &[
     f("D", "D[f, x] is the derivative; D[f, {x, n}] the n-th").args(2, usize::MAX).search(derive, claims::derivative).examples(&[("D[Sin[x^2],x]", "2 x Cos[x^2]"), ("D[BesselJ[0,x],x]", "(BesselJ[-1,x]-BesselJ[1,x])/2")]),
     f("Derivative", "f'[x] is the derivative of f at x").on_head(primed).examples(&[("Sin'[x]", "Cos[x]")]),
-    f("Integrate", "Integrate[f, x] is an antiderivative; Integrate[f, {x, a, b}] the integral from a to b").args(2, usize::MAX).binds(bound).search(integral, claims::antiderivative).examples(&[("Integrate[x Exp[x],x]", "(x-1) E^x"), ("Integrate[Sin[x],{x,0,Pi}]", "2")]),
-    f("NIntegrate", "NIntegrate[f, {x, a, b}] is the integral as a decimal").args(2, usize::MAX).attrs(HOLD_ALL).binds(bound).search(quadrature, claims::never),
-    f("Limit", "Limit[f, x -> a]; Limit[f, x -> a, Direction -> \"FromAbove\"] from the right").args(1, 3).binds(approaching).search(limit, claims::never).examples(&[("Limit[Sin[x]/x,x->0]", "1")]),
+    f("Integrate", "Integrate[f, x] is an antiderivative; Integrate[f, {x, a, b}] the integral from a to b").args(2, usize::MAX).nearly().binds(bound).search(integral, claims::antiderivative).examples(&[("Integrate[x Exp[x],x]", "(x-1) E^x"), ("Integrate[Sin[x],{x,0,Pi}]", "2")]),
+    f("NIntegrate", "NIntegrate[f, {x, a, b}] is the integral as a decimal").args(2, usize::MAX).attrs(HOLD_ALL).nearly().binds(bound).search(quadrature, claims::never),
+    f("Limit", "Limit[f, x -> a]; Limit[f, x -> a, Direction -> \"FromAbove\"] from the right").args(1, 3).nearly().binds(approaching).search(limit, claims::never).examples(&[("Limit[Sin[x]/x,x->0]", "1")]),
     f("Sum", "Sum[f, {k, a, b}] adds f for k from a to b").args(2, usize::MAX).attrs(HOLD_ALL).binds(bound).search(|cx, a| add_up(cx, "Sum", a), claims::sum).examples(&[("Sum[k,{k,1,n}]", "n (n+1)/2")]),
     f("Product", "Product[f, {k, a, b}] multiplies f for k from a to b").args(2, usize::MAX).attrs(HOLD_ALL).binds(bound).search(|cx, a| add_up(cx, "Product", a), claims::never).examples(&[("Product[k,{k,1,5}]", "120")]),
     f("Table", "several ranges").args(3, usize::MAX).attrs(HOLD_ALL).run(Basis::Exact, |_, a| nested("Table", a)).examples(&[("Table[i j,{i,2},{j,2}]", "{{1,2},{2,4}}")]),
