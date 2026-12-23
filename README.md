@@ -79,14 +79,15 @@ cargo build --release -p quod-cli && python3 tests/oracle/compare.py 1 50
 | Crate | Job |
 |---|---|
 | `quod-num` | integers, rationals, primes, rigorous interval arithmetic |
-| `quod-expr` | expressions, both parsers, MathML and TeX output |
+| `quod-expr` | expressions, both parsers, MathML and TeX output, saved form |
 | `quod-poly` | polynomials, factoring, Gröbner bases |
 | `quod-check` | the independent checker |
 | `quod-engine` | evaluator, calculus, solvers, plain-English input, graded answers |
+| `quod-kernel`, `quod-code` | the next evaluator and compiled numerics; [in construction](docs/FOUNDATION.md), not used by the engine yet |
 | `quod-cli` | the `quod` command |
 | `quod-wasm` | the engine as a WebAssembly module |
 
-Each crate can be used on its own. [How it works](docs/ARCHITECTURE.md) explains the design.
+Each crate can be used on its own. [How it works](docs/ARCHITECTURE.md) explains the design, [the foundation](docs/FOUNDATION.md) the lower layers.
 
 ## Licence
 
