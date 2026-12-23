@@ -5,7 +5,7 @@ mod layout;
 mod parse;
 mod print;
 pub use layout::{layout, to_mathml, to_tex, MBox};
-pub use parse::{parse, parse_math, ParseError};
+pub use parse::{parse, parse_math, parse_words, ParseError};
 
 use quod_num::{Int, Rat};
 use std::cmp::Ordering;
