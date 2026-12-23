@@ -44,7 +44,7 @@ sh scripts/build-web.sh
 python3 -m http.server 8731 --directory web
 ```
 
-Then open <http://localhost:8731>. Any static file host works; the engine is one 2 MB WebAssembly file.
+Then open <http://localhost:8731>. Any static file host works; the engine is one WebAssembly file of about 3 MB.
 
 Other modes: `quod --steps "..."`, `quod --json "..."`, `quod --batch` (one question per line), `quod --file script.wl`.
 
@@ -86,8 +86,27 @@ cargo build --release -p quod-cli && python3 tests/oracle/compare.py 1 50
 | `quod-cli` | the `quod` command |
 | `quod-wasm` | the engine as a WebAssembly module |
 
+Built and tested, but not connected to the engine or the web page yet:
+
+| Crate | Job |
+|---|---|
+| `quod-work` | checks a page of working and finds the line where it breaks |
+| `quod-life` | everyday questions: money, dates, chance, statistics |
+| `quod-facts` | countries, elements, chemistry, constants and planets, with sources |
+| `quod-special` | Gamma, Bessel, zeta and other special functions with error bounds |
+| `quod-integrate` | antiderivatives by the Risch method and special forms |
+| `quod-numeric` | numerical integrals, roots, optimisation, differential equations, matrices |
+| `quod-graphics` | plots in two and three dimensions |
+| `quod-notebook` | notebooks, saved as single files |
+| `quod-reals` | exact real algebra, `Reduce` and quantifiers |
+| `quod-sums` | sums, recurrences and transforms |
+
 Each crate can be used on its own. [How it works](docs/ARCHITECTURE.md) explains the design.
 
 ## Licence
 
 [MIT](LICENSE). Use it, change it, ship it.
+
+The facts in `crates/quod-facts/data` (countries, elements, constants, planets) come from public sources and keep
+their own terms, mostly CC BY 4.0, which asks for visible credit. They are listed in
+[DATA-LICENSES.md](crates/quod-facts/data/DATA-LICENSES.md).
