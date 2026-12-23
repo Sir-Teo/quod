@@ -304,7 +304,7 @@ impl Gate<'_> {
         };
         self.check(took.as_millis() < 1500, || at(format!("takes {took:?} and spends only {}", r.units())));
         if let Err(e) = r.value() {
-            let ok = matches!(e.kind, No::Undefined | No::Unsupported | No::Input | No::Budget) && e.text.len() > 10 && !e.text.contains("::") && !e.text.contains("fault of the program") && !e.text.contains("without a reason");
+            let ok = matches!(e.kind, No::Undefined | No::Unsupported | No::Input | No::Budget) && e.text.len() > 10 && !gap(&e.text) && !e.text.contains("::") && !e.text.contains("fault of the program") && !e.text.contains("without a reason");
             self.check(ok, || at(format!("refuses with {}", e.text)));
         }
         Some(r)
@@ -316,6 +316,7 @@ impl Gate<'_> {
         let r = &first;
         if let Ok(v) = r.value() {
             self.check(v.is_sym("Indeterminate") || t.fit(v, f.gives) == Fit::Yes, || at(format!("gives {}, which is not of the kind {}", t.say(v), t.kinds[f.gives].name)));
+            self.check(!quod_area::draw::is(v) || quod_area::draw::setting(v, "say").is_some(), || at("draws a picture without a sentence for somebody who cannot see it".into()));
             self.check(!matches!(f.does, Does::Column(..) | Does::Top(..) | Does::Where(..)) || r.grade() == Grade::Sourced, || at("has lost its source".into()));
             self.check(r.grade() != Grade::Sourced || !r.sources().is_empty(), || at("says that it was looked up, and not where".into()));
         }
@@ -476,6 +477,10 @@ fn same(a: &Expr, b: &Expr) -> bool {
         (Some(x), Some(y)) => (x - y).abs() <= 1e-9 * x.abs().max(y.abs()),
         _ => a == b || !a.is_atom() && a.head() == b.head() && a.len() == b.len() && a.args().iter().zip(b.args()).all(|(a, b)| same(a, b)),
     }
+}
+/// A sentence with a gap that nobody filled: `{name}`.
+fn gap(t: &str) -> bool {
+    t.split('{').skip(1).any(|p| p.split_once('}').is_some_and(|(n, _)| n.len() > 1 && n.bytes().all(|b| b.is_ascii_lowercase())))
 }
 /// A measurement that a law mentions twice is one measurement: it gets a name.
 fn origin(e: &Expr, k: usize) -> Expr {

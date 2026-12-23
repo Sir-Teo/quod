@@ -1,25 +1,25 @@
 //! Arithmetic with quantities, and with values that are known only up to an error.
 use super::*;
-use crate::{Cx, No, Out, R};
+use crate::{say, Cx, No, Out, R};
 
 fn parts(cx: &Cx, q: &Expr) -> R<(Expr, String, Unit)> {
     match (q.args(), of(q)) {
         ([v, u], Some(k)) => Ok((v.clone(), u.as_str().unwrap_or("").into(), k)),
-        _ => cx.refuse(No::Input, format!("The unit in {q} is not known here")),
+        _ => cx.refuse(No::Input, say!("The unit in {q} is not known here", q = q.to_string())),
     }
 }
 fn alike(cx: &Cx, a: (&str, &Unit), b: (&str, &Unit)) -> R<()> {
     if a.1.dim != b.1.dim {
-        return cx.refuse(No::Input, format!("{} and {} are units of different things", a.0, b.0));
+        return cx.refuse(No::Input, say!("{a} and {b} are units of different things", a = a.0, b = b.0));
     }
     if a.1.coin != b.1.coin {
-        return cx.refuse(No::Input, format!("{} and {} need a rate of exchange and its day", a.0, b.0));
+        return cx.refuse(No::Input, say!("{a} and {b} need a rate of exchange and its day", a = a.0, b = b.0));
     }
     Ok(())
 }
 fn amounts(cx: &Cx, v: &[(&str, &Unit)]) -> R<()> {
     match v.iter().find(|u| !u.1.zero.is_zero()) {
-        Some(u) => cx.refuse(No::Input, format!("{} counts from a 0 of its own, so this has no meaning. Convert it to K first", u.0)),
+        Some(u) => cx.refuse(No::Input, say!("{unit} counts from a 0 of its own, so this has no meaning. Convert it to K first", unit = u.0)),
         None => Ok(()),
     }
 }
@@ -29,7 +29,7 @@ pub fn plus(cx: &mut Cx, a: &[Expr]) -> R {
     let ((v, u, x), (w, t, y)) = (parts(cx, &a[0])?, parts(cx, &a[1])?);
     alike(cx, (&u, &x), (&t, &y))?;
     let first = match (x.zero.is_zero(), y.zero.is_zero()) {
-        (false, false) => return cx.refuse(No::Input, format!("{} and {} are two places on a scale: add a difference in K, or convert both to K", a[0], a[1])),
+        (false, false) => return cx.refuse(No::Input, say!("{a} and {b} are two places on a scale: add a difference in K, or convert both to K", a = a[0], b = a[1])),
         (true, true) => (&x.factor, x.pi, &u) >= (&y.factor, y.pi, &t),
         (p, _) => !p,
     };
@@ -80,17 +80,17 @@ pub fn power(cx: &mut Cx, a: &[Expr]) -> R {
     amounts(cx, &[(&u, &x)])?;
     let f = factors(&u).unwrap_or_default();
     let Some((p, q)) = a[1].as_rat().and_then(|r| Some((i32::try_from(r.num().to_i64()?).ok()?, i32::try_from(r.den().to_i64()?).ok()?))) else {
-        return cx.refuse(No::Input, format!("A quantity can only be raised to a number, and {} is none", a[1]));
+        return cx.refuse(No::Input, say!("A quantity can only be raised to a number, and {n} is none", n = a[1]));
     };
     if p.abs() > 99 || q > 99 || f.iter().any(|x| x.1 * p % q != 0 || (x.1 * p / q).abs() >= 9 * WHOLE) {
-        return cx.refuse(No::Input, format!("{u} to the power {} is no unit", a[1]));
+        return cx.refuse(No::Input, say!("{u} to the power {n} is no unit", u, n = a[1]));
     }
     Ok(Out::Eval(product(Expr::call("Power", vec![v, a[1].clone()]), f.into_iter().map(|x| (x.0, x.1 * p / q)).collect())))
 }
 pub fn convert(cx: &mut Cx, a: &[Expr]) -> R {
     let (v, u, x) = parts(cx, &a[0])?;
     let to = a[1].as_str().unwrap_or("");
-    let Some(y) = unit(to) else { return cx.refuse(No::Input, format!("The unit {to} is not known here")) };
+    let Some(y) = unit(to) else { return cx.refuse(No::Input, say!("The unit {to} is not known here", to)) };
     alike(cx, (&u, &x), (to, &y))?;
     Ok(Out::Done(quantity(cx.value(&y.show(x.base(v)))?, to)))
 }
@@ -255,10 +255,10 @@ pub fn around_scale(cx: &mut Cx, x: &[Expr]) -> R {
 pub fn around_power(cx: &mut Cx, x: &[Expr]) -> R {
     let (a, s) = shares(cx, &x[0])?;
     if a.as_rat().is_some_and(|a| a.is_zero()) && x[1].as_rat().is_none_or(|n| n < Rat::from(1)) {
-        return cx.refuse(No::Undefined, format!("{} to the power {} has no error of the first order, because the value is 0", around_text(&x[0]), x[1]));
+        return cx.refuse(No::Undefined, say!("{a} to the power {n} has no error of the first order, because the value is 0", a = x[0], n = x[1]));
     }
     if x[1].as_int().is_none() && float(&a).is_some_and(|a| a < 0.0) {
-        return cx.refuse(No::Undefined, format!("{} to the power {} is no real number", around_text(&x[0]), x[1]));
+        return cx.refuse(No::Undefined, say!("{a} to the power {n} is no real number", a = x[0], n = x[1]));
     }
     let power = |n: Expr| Expr::call("Power", vec![a.clone(), n]);
     let slope = Expr::call("Times", vec![x[1].clone(), power(Expr::call("Plus", vec![x[1].clone(), Expr::from(-1)]))]);
@@ -278,7 +278,7 @@ macro_rules! one {
 one!(around_sin "Sin[a]" "Cos[a]", around_cos "Cos[a]" "-Sin[a]", around_tan "Tan[a]" "Sec[a]^2", around_arctan "ArcTan[a]" "1/(1 + a^2)", around_exp "Exp[a]" "Exp[a]");
 pub fn around_log(cx: &mut Cx, x: &[Expr]) -> R {
     if float(&x[0].args()[0]).is_none_or(|a| a <= 0.0) {
-        return cx.refuse(No::Undefined, format!("Log needs a value above 0, and {} is not", around_text(&x[0])));
+        return cx.refuse(No::Undefined, say!("Log needs a value above 0, and {a} is not", a = x[0]));
     }
     along(cx, &x[0], "Log[a]", "1/a")
 }

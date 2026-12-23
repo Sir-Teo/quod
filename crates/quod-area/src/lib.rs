@@ -11,7 +11,9 @@ use std::sync::Arc;
 
 pub use quod_code::{Numeric, Program};
 pub mod draw;
+mod say;
 pub mod unit;
+pub use say::{Fill, Say};
 
 // ---------- what a function may do ----------
 
@@ -70,11 +72,11 @@ pub trait Host {
     fn need(&mut self, pred: Expr) -> R<()>;
     fn rests_on(&mut self, b: Basis);
     fn source(&mut self, s: Arc<Source>);
-    fn note(&mut self, s: String);
+    fn note(&mut self, s: Say);
     fn fresh(&mut self) -> R<Expr>;
     fn spend(&self, units: u64) -> R<()>;
     fn room(&self, bytes: u64) -> R<quod_num::work::Reserved>;
-    fn refuse(&self, why: No, text: String) -> Stop;
+    fn refuse(&self, why: No, s: Say) -> Stop;
     fn pack(&mut self, name: &str) -> R<Arc<[u8]>>;
     fn incomplete(&mut self) {}
     fn under(&self, v: Expr, _: Vec<Expr>) -> Expr {
@@ -83,7 +85,7 @@ pub trait Host {
     fn needs(&mut self, _: &Expr, _: &[Expr]) -> R<()> {
         Ok(())
     }
-    fn attempt(&mut self, e: &Expr, _: u64) -> R<Result<Expr, String>> {
+    fn attempt(&mut self, e: &Expr, _: u64) -> R<Result<Expr, Say>> {
         self.value(e).map(Ok)
     }
     fn compile(&self, es: &[Expr], _: &[Expr]) -> Result<Program, Expr> {
@@ -135,7 +137,7 @@ impl<'a> Cx<'a> {
         self.0.incomplete()
     }
     /// Try something that may fail, with so much work at most. The error is the sentence for a person.
-    pub fn attempt(&mut self, e: &Expr, units: u64) -> R<Result<Expr, String>> {
+    pub fn attempt(&mut self, e: &Expr, units: u64) -> R<Result<Expr, Say>> {
         self.0.attempt(e, units)
     }
     /// Formulas in `vars` as a program for machine numbers, balls or intervals: for plots and everything that asks for
@@ -159,7 +161,7 @@ impl<'a> Cx<'a> {
         self.0.source(s)
     }
     /// A remark for the person: which convention was taken, which root.
-    pub fn note(&mut self, s: impl Into<String>) {
+    pub fn note(&mut self, s: impl Into<Say>) {
         self.0.note(s.into())
     }
     /// A name that no other value of this session has: where a measurement comes from. Never a way to make an answer differ.
@@ -175,8 +177,8 @@ impl<'a> Cx<'a> {
         self.0.room(bytes)
     }
     /// Give up with a sentence for the person: what is wrong and what to do.
-    pub fn refuse<T>(&self, why: No, text: impl Into<String>) -> R<T> {
-        Err(self.0.refuse(why, text.into()))
+    pub fn refuse<T>(&self, why: No, s: impl Into<Say>) -> R<T> {
+        Err(self.0.refuse(why, s.into()))
     }
     /// The bytes of a data pack, if the person's setting allows to have it.
     pub fn pack(&mut self, name: &str) -> R<Arc<[u8]>> {
@@ -186,7 +188,7 @@ impl<'a> Cx<'a> {
     pub fn stored<'e, T: Leaf>(&self, e: &'e Expr) -> R<&'e T> {
         match e.as_leaf::<T>() {
             Some(t) => Ok(t),
-            None => self.refuse(No::Input, format!("{} cannot be used here", e.text(60).0)),
+            None => self.refuse(No::Input, say!("{this} cannot be used here", this = e.text(60).0)),
         }
     }
 }

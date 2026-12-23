@@ -1,11 +1,15 @@
 //! A picture as SVG, for doors that show one. This is the only place where a picture becomes markup: numbers are written by
 //! the program, colours come from a closed list, and text is escaped.
-use quod_area::draw::{num, point, points, setting, COLOURS};
+use quod_area::draw::{mark, num, point, points, setting, Way, COLOURS};
+use quod_area::Say;
 use quod_expr::Expr;
 use std::fmt::Write;
 
 fn escaped(t: &str) -> String {
     t.chars().filter(|c| !c.is_control()).map(|c| match c { '&' => "&amp;".into(), '<' => "&lt;".into(), '>' => "&gt;".into(), '"' => "&quot;".into(), '\'' => "&#39;".into(), c => c.to_string() }).collect()
+}
+fn told(e: &Expr) -> Option<String> {
+    Say::of(e).map(|s| s.text(&|e| e.to_string()))
 }
 /// `None` if it is not a picture. The colours are CSS variables, `--ink` and so on, so that light and dark pages work.
 pub fn svg(e: &Expr, width: f64) -> Option<String> {
@@ -25,8 +29,8 @@ pub fn svg(e: &Expr, width: f64) -> Option<String> {
         Some(s)
     };
     let mut s = format!("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {:.2} {:.2}\" role=\"img\">", width + 16.0, height + 16.0);
-    if let Some(t) = setting(e, "title").and_then(Expr::as_str) {
-        _ = write!(s, "<title>{}</title>", escaped(t));
+    if let Some(t) = setting(e, "say").or(setting(e, "title")).and_then(told) {
+        _ = write!(s, "<title>{}</title>", escaped(&t));
     }
     if setting(e, "axes").is_some_and(|v| v.is_sym("True")) {
         let (ox, oy) = at([0f64.clamp(x0, x1), 0f64.clamp(y0, y1)]);
@@ -34,12 +38,19 @@ pub fn svg(e: &Expr, width: f64) -> Option<String> {
     }
     for g in e.args()[0].args() {
         let a = g.args();
+        let about = mark(g, "say").and_then(told);
+        if let Some(t) = &about {
+            _ = write!(s, "<g data-id=\"{}\"><title>{}</title>", escaped(mark(g, "id").and_then(Expr::as_str).unwrap_or("")), escaped(t));
+        }
         match a[0].as_str()? {
             "line" => _ = write!(s, "<path d=\"{}\" fill=\"none\" stroke=\"var(--{})\" stroke-width=\"{:.2}\"/>", path(&a[1])?, ink(&a[2]), num(&a[3])?),
             "area" => _ = write!(s, "<path d=\"{}Z\" fill=\"var(--{})\"/>", path(&a[1])?, ink(&a[2])),
             "circle" => { let (x, y) = at(point(&a[1])?); _ = write!(s, "<circle cx=\"{x:.2}\" cy=\"{y:.2}\" r=\"{:.2}\" fill=\"none\" stroke=\"var(--{})\" stroke-width=\"{:.2}\"/>", num(&a[2])? * sx, ink(&a[3]), num(&a[4])?) }
             "disc" => { let (x, y) = at(point(&a[1])?); _ = write!(s, "<circle cx=\"{x:.2}\" cy=\"{y:.2}\" r=\"{:.2}\" fill=\"var(--{})\"/>", num(&a[2])? * sx, ink(&a[3])) }
             _ => { let (x, y) = at(point(&a[1])?); _ = write!(s, "<text x=\"{x:.2}\" y=\"{y:.2}\" fill=\"var(--{})\" text-anchor=\"{}\">{}</text>", ink(&a[3]), ["end", "middle", "start"][(a[4].as_i64()? + 1) as usize], escaped(a[2].as_str()?)) }
+        }
+        if about.is_some() {
+            s.push_str("</g>");
         }
     }
     for (k, h) in e.args()[2].args().iter().enumerate() {
@@ -62,18 +73,43 @@ fn scale(e: &Expr, width: f64) -> Option<Scale> {
     let sx = width / (x1 - x0);
     Some(([x0, x1], [y0, y1], sx, if setting(e, "stretch").is_some_and(|v| v.is_sym("True")) { 0.62 * width / (y1 - y0) } else { sx }))
 }
-/// Handle `k` pulled to the place `to`, in the units of the picture: the expression that the program is to work out next.
-/// The place counts as the nearest one on the line of the handle, and its value is rounded to a thousandth of the range, so
+/// Handle `k` pulled to the place `to`, in the units of the picture: what the program is to change, as a list of rules. The
+/// place counts as the nearest one that the handle can have, and its numbers are rounded to a thousandth of their range, so
 /// that what stands in the notebook is a number that a person can read.
 pub fn pulled(e: &Expr, k: usize, to: [f64; 2]) -> Option<Expr> {
     let h = e.args_of("Drawing")?.get(2)?.args().get(k)?.args();
-    let (way, range) = (points(&h[1])?, point(&h[2])?);
-    let d = [way[1][0] - way[0][0], way[1][1] - way[0][1]];
-    let long = d[0] * d[0] + d[1] * d[1];
-    let part = if long > 0.0 { (((to[0] - way[0][0]) * d[0] + (to[1] - way[0][1]) * d[1]) / long).clamp(0.0, 1.0) } else { 0.0 };
-    let v = range[0] + part * (range[1] - range[0]);
-    let places = (3.0 - (range[1] - range[0]).log10().floor()).clamp(0.0, 12.0) as i32;
-    let ten = 10i64.pow(places as u32);
-    let v = (v * ten as f64).round() / ten as f64;
-    Some(Expr::apply(h[3].clone(), vec![Expr::frac((v.clamp(range[0], range[1]) * ten as f64).round() as i64, ten)]))
+    let round = |x: f64, r: [f64; 2]| {
+        let places = (3.0 - (r[1] - r[0]).log10().floor()).clamp(0.0, 12.0) as i32;
+        let ten = 10i64.pow(places as u32);
+        Expr::frac((x.clamp(r[0], r[1]) * ten as f64).round() as i64, ten)
+    };
+    let along = |p: &[[f64; 2]], r: [f64; 2]| round(r[0] + part(p, to) * (r[1] - r[0]), r);
+    let v = match Way::of(&h[1])? {
+        Way::Line(p, r) => vec![along(&p, r)],
+        Way::Path(p, r) => vec![along(&p, r)],
+        Way::Plane([x, y]) => vec![round(to[0], x), round(to[1], y)],
+    };
+    Some(Expr::apply(h[2].clone(), v))
+}
+/// How far along these lines the nearest place to `to` is, as a part of the whole length.
+fn part(p: &[[f64; 2]], to: [f64; 2]) -> f64 {
+    let (mut gone, mut best) = (0.0, (f64::INFINITY, 0.0));
+    for w in p.windows(2) {
+        let d = [w[1][0] - w[0][0], w[1][1] - w[0][1]];
+        let long = d[0].hypot(d[1]);
+        let t = if long > 0.0 { (((to[0] - w[0][0]) * d[0] + (to[1] - w[0][1]) * d[1]) / (long * long)).clamp(0.0, 1.0) } else { 0.0 };
+        let off = (to[0] - w[0][0] - t * d[0]).hypot(to[1] - w[0][1] - t * d[1]);
+        if off < best.0 {
+            best = (off, gone + t * long);
+        }
+        gone += long;
+    }
+    if gone > 0.0 { best.1 / gone } else { 0.0 }
+}
+/// The call that draws the picture again after a change: `"#"` is its first argument.
+pub fn redraw(call: &Expr, rules: &Expr) -> Option<Expr> {
+    let new = rules.args().iter().filter_map(|r| r.args_of("Rule")).find(|r| r[0].as_str() == Some("#"))?;
+    let mut a = call.args().to_vec();
+    *a.first_mut()? = new[1].clone();
+    Some(Expr::apply(call.head().clone(), a))
 }

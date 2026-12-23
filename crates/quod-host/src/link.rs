@@ -41,8 +41,12 @@ struct Of<'a, 'k> {
     stop: RefCell<Option<Stop>>,
     world: &'a dyn World,
     form: &'a Form,
+    table: &'a Table,
 }
 impl Of<'_, '_> {
+    fn said(&self, s: &area::Say) -> String {
+        s.text(&|e| self.table.say(e))
+    }
     fn keep<T>(&self, r: Result<T, Stop>) -> area::R<T> {
         r.map_err(|s| {
             *self.stop.borrow_mut() = Some(s);
@@ -68,8 +72,8 @@ impl Host for Of<'_, '_> {
     fn source(&mut self, s: Arc<Source>) {
         self.cx.source(s)
     }
-    fn note(&mut self, s: String) {
-        self.cx.note(s)
+    fn note(&mut self, s: area::Say) {
+        self.cx.note(self.said(&s))
     }
     fn fresh(&mut self) -> area::R<Expr> {
         let r = self.cx.fresh();
@@ -81,13 +85,13 @@ impl Host for Of<'_, '_> {
     fn room(&self, bytes: u64) -> area::R<quod_num::work::Reserved> {
         self.keep(self.cx.reserve(bytes))
     }
-    fn refuse(&self, why: No, text: String) -> area::Stop {
+    fn refuse(&self, why: No, s: area::Say) -> area::Stop {
         let kind = match why { No::Input => Kind::Input, No::Unsupported => Kind::Unsupported, No::Undefined => Kind::Undefined };
-        *self.stop.borrow_mut() = self.cx.refuse::<()>(kind, text).err();
+        *self.stop.borrow_mut() = self.cx.refuse::<()>(kind, self.said(&s)).err();
         area::Stop::raised()
     }
     fn pack(&mut self, name: &str) -> area::R<Arc<[u8]>> {
-        self.world.pack(name).map_err(|m| self.refuse(No::Unsupported, m))
+        self.world.pack(name).map_err(|m| self.refuse(No::Unsupported, area::Say::raw(m)))
     }
     fn incomplete(&mut self) {
         self.cx.incomplete()
@@ -99,9 +103,9 @@ impl Host for Of<'_, '_> {
         let r = self.cx.needs(from, kept);
         self.keep(r)
     }
-    fn attempt(&mut self, e: &Expr, units: u64) -> area::R<Result<Expr, String>> {
+    fn attempt(&mut self, e: &Expr, units: u64) -> area::R<Result<Expr, area::Say>> {
         let r = self.cx.attempt(e, units);
-        self.keep(r).map(|r| r.map_err(|m| m.text))
+        self.keep(r).map(|r| r.map_err(|m| area::Say::raw(m.text)))
     }
     fn compile(&self, es: &[Expr], vars: &[Expr]) -> Result<area::Program, Expr> {
         self.cx.compile(es, vars)
@@ -216,7 +220,7 @@ impl Choice {
             }
             Does::Code(by, run) => {
                 let args = made(t, f, args);
-                let r = inside(cx, &*self.world, f, |c| run(c, &args))?;
+                let r = inside(cx, t, &*self.world, f, |c| run(c, &args))?;
                 let o = match r {
                     area::Out::Done(v) => Out::Done(v),
                     area::Out::Eval(v) => Out::Eval(v),
@@ -228,7 +232,7 @@ impl Choice {
             }
             Does::Search(run, claim) => {
                 let args = made(t, f, args);
-                let r = inside(cx, &*self.world, f, |c| run(c, &args))?;
+                let r = inside(cx, t, &*self.world, f, |c| run(c, &args))?;
                 let (v, by) = match r {
                     area::Found::Answer(v, by) => (v, by),
                     area::Found::Again(e) => return Ok(Said::Found(Found::Again(e))),
@@ -328,8 +332,8 @@ fn column<'t>(t: &'t Table, cx: &mut Cx, k: usize, c: usize) -> Result<Column<'t
     if v.is_empty() { cx.refuse(Kind::Undefined, "The source has no such figures") } else { Ok((facts, v)) }
 }
 /// Run code of an area. Whatever it does with an error, the kernel's own reason comes back.
-fn inside<T>(cx: &mut Cx, world: &dyn World, f: &Form, run: impl FnOnce(&mut area::Cx) -> area::R<T>) -> Result<T, Stop> {
-    let mut of = Of { cx, stop: RefCell::new(None), world, form: f };
+fn inside<T>(cx: &mut Cx, t: &Table, world: &dyn World, f: &Form, run: impl FnOnce(&mut area::Cx) -> area::R<T>) -> Result<T, Stop> {
+    let mut of = Of { cx, stop: RefCell::new(None), world, form: f, table: t };
     let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(&mut area::Cx::new(&mut of))));
     let stop = of.stop.take();
     match r {

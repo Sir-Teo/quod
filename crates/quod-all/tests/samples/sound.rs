@@ -39,7 +39,7 @@ fn base(e: &Expr) -> f64 {
 fn tone(cx: &mut Cx, a: &[Expr]) -> R {
     let (f, t) = (base(&a[0]), base(&a[1]));
     if !(f > 0.0 && f < RATE as f64 / 2.0) {
-        return cx.refuse(No::Unsupported, format!("A tone needs a frequency above 0 and below half the sampling rate of {RATE} Hz"));
+        return cx.refuse(No::Unsupported, quod_area::say!("A tone needs a frequency above 0 and below half the sampling rate of {rate} Hz", rate = RATE as i64));
     }
     if !(t > 0.0 && t <= 600.0) {
         return cx.refuse(No::Unsupported, "A tone can last up to ten minutes");

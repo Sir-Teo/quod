@@ -10,12 +10,26 @@
 //! | `{"disc", {x, y}, r, colour}` | |
 //! | `{"text", {x, y}, "text", colour, side}` | side -1: ends there, 0: in the middle, 1: begins there |
 //!
-//! Colours are names of [`COLOURS`], so that a picture can be drawn on any ground. Options: `"range" -> {{x0, x1}, {y0, y1}}`
-//! (needed), `"axes" -> True`, `"stretch" -> True` (one unit need not be as long both ways), `"title" -> "..."`.
+//! A shape may end with a list of rules: `"id" -> "c"`, a name for it; `"say" -> "the side c, 5 cm long"`, what is said when
+//! somebody taps on it or cannot see it; `"of" -> expression`, what it stands for. Rules that a door does not know are kept.
 //!
-//! A handle is a place that a person can drag: `{{x, y}, {{x0, y0}, {x1, y1}}, {lo, hi}, f}`. It moves on the line between
-//! the two points, which stand for `lo` and `hi`; at `v` the program evaluates `f[v]` and shows that instead. `f` is an
-//! expression like every other, so moving a handle is a call that can stand in a notebook.
+//! Colours are names of [`COLOURS`], so that a picture can be drawn on any ground. Options: `"range" -> {{x0, x1}, {y0, y1}}`
+//! (needed), `"axes" -> True`, `"stretch" -> True` (one unit need not be as long both ways), `"title" -> "..."`, and
+//! `"say" -> "..."`, one sentence for somebody who does not see the picture.
+//!
+//! A handle is a place that a person can drag: `{{x, y}, way, f}`. The ways:
+//!
+//! | way | |
+//! |---|---|
+//! | `{"line", {{x0, y0}, {x1, y1}}, {lo, hi}}` | one number, from `lo` to `hi` along the line |
+//! | `{"path", {{x, y}, ...}, {lo, hi}}` | one number along a curve, by its length |
+//! | `{"plane", {{x0, x1}, {y0, y1}}}` | two numbers, the place itself |
+//!
+//! `f` of these numbers is a list of rules that say what changes in the source and not how the new picture looks:
+//! `Function[v, {"#" -> Triangle[3, 4, v]}]`. `"#"` is the thing that the picture is about, the first argument of the call
+//! that drew it; any other name is one of the document. The program works out everything that follows, so a picture on a
+//! page, a slider and a construction are one mechanism, and what a pull did can stand in a notebook.
+use crate::Say;
 use quod_expr::Expr;
 
 pub const COLOURS: &[&str] = &["ink", "dim", "faint", "ground", "good", "bad", "series1", "series2", "series3", "series4", "series5", "series6", "series7", "series8"];
@@ -36,8 +50,17 @@ fn colour(e: &Expr) -> bool {
 fn size(e: &Expr) -> bool {
     num(e).is_some_and(|x| x >= 0.0)
 }
+fn rules(e: &Expr) -> bool {
+    e.is_list() && !e.is_empty() && e.args().iter().all(|r| r.args_of("Rule").is_some_and(|r| r[0].as_str().is_some()))
+}
+/// What a rule at the end of a shape says.
+pub fn mark<'e>(shape: &'e Expr, name: &str) -> Option<&'e Expr> {
+    let l = shape.args().last().filter(|l| rules(l))?;
+    l.args().iter().find(|r| r.args()[0].as_str() == Some(name)).map(|r| &r.args()[1])
+}
 fn shape(e: &Expr) -> bool {
     let Some((kind, a)) = e.args().split_first().filter(|_| e.is_list()) else { return false };
+    let a = match a.split_last() { Some((l, a)) if rules(l) => a, _ => a };
     match (kind.as_str(), a) {
         (Some("line"), [p, c, w]) => points(p).is_some() && colour(c) && size(w),
         (Some("area"), [p, c]) => points(p).is_some() && colour(c),
@@ -53,12 +76,42 @@ fn option(e: &Expr) -> bool {
         Some("range") => points(v).is_some_and(|v| v.len() == 2 && v.iter().all(|p| p[0] < p[1])),
         Some("axes" | "stretch") => v.is_sym("True") || v.is_sym("False"),
         Some("title") => v.as_str().is_some(),
+        Some("say") => Say::of(v).is_some(),
         _ => false,
     }
 }
+/// How a handle moves.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Way {
+    Line([P; 2], P),
+    Path(Vec<P>, P),
+    Plane([P; 2]),
+}
+impl Way {
+    fn expr(&self, p: &Picture) -> Expr {
+        let name = |n: &str, a: Vec<Expr>| Expr::list([Expr::str(n)].into_iter().chain(a).collect());
+        let pair = |r: &P| Expr::list(r.map(Expr::real).to_vec());
+        match self {
+            Way::Line(l, r) => name("line", vec![p.path(l.iter().copied()), pair(r)]),
+            Way::Path(l, r) => name("path", vec![p.path(l.iter().copied()), pair(r)]),
+            Way::Plane(r) => name("plane", vec![Expr::list(r.iter().map(pair).collect())]),
+        }
+    }
+    pub fn of(e: &Expr) -> Option<Way> {
+        let up = |r: &P| r[0] < r[1];
+        match (e.args().first()?.as_str()?, &e.args()[1..]) {
+            ("line", [l, r]) => Some(Way::Line(points(l)?.try_into().ok()?, point(r).filter(up)?)),
+            ("path", [l, r]) => Some(Way::Path(points(l).filter(|l| l.len() > 1)?, point(r).filter(up)?)),
+            ("plane", [r]) => Some(Way::Plane(points(r)?.try_into().ok().filter(|r: &[P; 2]| r.iter().all(up))?)),
+            _ => None,
+        }
+    }
+}
 fn handle(e: &Expr) -> bool {
-    let [at, way, range, f] = e.args() else { return false };
-    point(at).is_some() && points(way).is_some_and(|w| w.len() == 2) && point(range).is_some_and(|r| r[0] < r[1]) && f.head_name() == Some("Function")
+    let [at, way, f] = e.args() else { return false };
+    let letters = match Way::of(way) { None => return false, Some(Way::Plane(_)) => 2, _ => 1 };
+    let Some([x, body]) = f.args_of("Function") else { return false };
+    point(at).is_some() && (if x.is_list() { x.len() } else { 1 }) == letters && rules(body)
 }
 /// Nothing else is a picture: no text with code in it, no colour or shape that a door does not know.
 pub fn is(e: &Expr) -> bool {
@@ -116,10 +169,25 @@ impl Picture {
         let p = self.pair(at);
         self.shape("text", [p, Expr::str(text), Expr::str(colour), Expr::from(side)])
     }
-    /// `at` moves between `from`, where `name` is `range[0]`, and `to`. `body` is what to show, with `name` in it.
-    pub fn handle(mut self, at: P, [from, to]: [P; 2], range: P, name: &str, body: Expr) -> Picture {
-        let (at, way) = (self.pair(at), self.path([from, to]));
-        self.handles.push(Expr::list(vec![at, way, Expr::list(range.map(Expr::real).to_vec()), Expr::call("Function", vec![Expr::sym(name), body])]));
+    /// The whole picture in one sentence, for somebody who does not see it.
+    pub fn say(self, s: impl Into<Say>) -> Picture {
+        self.option("say", s.into().expr())
+    }
+    /// The last shape has this name, and this is what there is to say about it.
+    pub fn mark(mut self, id: &str, s: impl Into<Say>, of: Option<Expr>) -> Picture {
+        if let Some(l) = self.shapes.pop() {
+            let rule = |k: &str, v: Expr| Expr::call("Rule", vec![Expr::str(k), v]);
+            let r = [rule("id", Expr::str(id)), rule("say", s.into().expr())].into_iter().chain(of.map(|e| rule("of", e))).collect();
+            self.shapes.push(Expr::list(l.args().iter().cloned().chain([Expr::list(r)]).collect()));
+        }
+        self
+    }
+    /// A place to drag. `changes` are the new sources with `letters` in them: `[("#", Triangle[3, 4, v])]`.
+    pub fn handle(mut self, at: P, way: Way, letters: &[&str], changes: &[(&str, Expr)]) -> Picture {
+        let x: Vec<Expr> = letters.iter().map(|x| Expr::sym(x)).collect();
+        let body = Expr::list(changes.iter().map(|(n, e)| Expr::call("Rule", vec![Expr::str(*n), e.clone()])).collect());
+        let f = Expr::call("Function", vec![if x.len() == 1 { x[0].clone() } else { Expr::list(x) }, body]);
+        self.handles.push(Expr::list(vec![self.pair(at), way.expr(&self), f]));
         self
     }
     pub fn done(self) -> Expr {

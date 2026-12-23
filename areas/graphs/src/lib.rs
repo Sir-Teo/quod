@@ -1,6 +1,6 @@
 //! Graphs: a value of its own, algorithms, a picture.
 #![forbid(unsafe_code)]
-use quod_area::{draw::Picture, Area, Basis::{Exact, Machine}, Cx, Entry, No, Out, Stored, R};
+use quod_area::{draw::Picture, Area, Basis::{Exact, Machine}, Cx, Entry, No, Out, Say, Stored, R, say};
 use quod_expr::{Expr, Leaf};
 
 pub const AREA: Area = Area::new("graphs", "Graphs and networks", &[
@@ -21,7 +21,7 @@ pub const AREA: Area = Area::new("graphs", "Graphs and networks", &[
     Entry::run("ConnectedQ[g: Graph] -> Truth", "is there a way from every vertex to every other?", Exact, |cx, a| { let g = cx.stored(&a[0])?; Ok(Out::Done(Expr::bool(far(cx, g, 0)?.iter().all(Option::is_some)))) }).ask(&["is {g} connected"])
         .laws(&["!ConnectedQ[g] || EdgeCount[g] >= VertexCount[g] - 1"]).examples(&[("is a-b, c-d connected", "False")]),
     Entry::run("GraphDiameter[g: Graph] -> Any", "the longest of all shortest paths", Exact, diameter).ask(&["diameter of {g}"]).laws(&["GraphDiameter[g] <= VertexCount[g] - 1 || !ConnectedQ[g]"]).examples(&[("diameter of the complete graph with 6 vertices", "1"), ("GraphDiameter[Graph[{{a,b},{c,d}}]]", "Infinity")]),
-    Entry::run("GraphPlot[g: Graph, Radius -> Number = 80] -> Drawing", "a picture of a graph with its vertices on a circle", Machine, plot).ask(&["(draw|plot) {g}"]).examples(&[("GraphPlot[Graph[{{1,2}}]]", "Drawing[{{\"line\", {{0., 80.}, {0., -80.}}, \"dim\", 1.}, {\"disc\", {0., 80.}, 9., \"ground\"}, {\"circle\", {0., 80.}, 9., \"ink\", 1.}, {\"text\", {0., 80.}, \"1\", \"ink\", 0}, {\"disc\", {0., -80.}, 9., \"ground\"}, {\"circle\", {0., -80.}, 9., \"ink\", 1.}, {\"text\", {0., -80.}, \"2\", \"ink\", 0}}, {\"range\" -> {{-100., 100.}, {-100., 100.}}}, {}]"), ("GraphPlot[Graph[{{1,2}}], Radius -> 80] === GraphPlot[Graph[{{1,2}}]]", "True"), ("GraphPlot[Graph[{{1,2}}], Radius -> 40] === GraphPlot[Graph[{{1,2}}]]", "False")]),
+    Entry::run("GraphPlot[g: Graph, Radius -> Number = 80] -> Drawing", "a picture of a graph with its vertices on a circle", Machine, plot).ask(&["(draw|plot) {g}"]).examples(&[("GraphPlot[Graph[{{1,2}}]]", "Drawing[{{\"line\", {{0., 80.}, {0., -80.}}, \"dim\", 1.}, {\"disc\", {0., 80.}, 9., \"ground\"}, {\"circle\", {0., 80.}, 9., \"ink\", 1.}, {\"text\", {0., 80.}, \"1\", \"ink\", 0}, {\"disc\", {0., -80.}, 9., \"ground\"}, {\"circle\", {0., -80.}, 9., \"ink\", 1.}, {\"text\", {0., -80.}, \"2\", \"ink\", 0}}, {\"range\" -> {{-100., 100.}, {-100., 100.}}, \"say\" -> Say[\"{v} vertices on a circle and {e} edges between them\", {\"v\" -> 2, \"e\" -> 1}]}, {}]"), ("GraphPlot[Graph[{{1,2}}], Radius -> 80] === GraphPlot[Graph[{{1,2}}]]", "True"), ("GraphPlot[Graph[{{1,2}}], Radius -> 40] === GraphPlot[Graph[{{1,2}}]]", "False")]),
     Entry::planned("ChromaticNumber[g: Graph] -> Integer", "the fewest colours so that no edge joins two of the same").ask(&["chromatic number of {g}"]),
 ]).languages(&[("de", include_str!("graphs.de.tsv"))]);
 /// Vertices in canonical order, edges as places in that order.
@@ -45,11 +45,11 @@ fn graph(cx: &mut Cx, a: &[Expr]) -> R {
     cx.spend(100 * (more.len() + pairs.len()) as u64)?;
     net(more, pairs).map_or_else(|m| cx.refuse(No::Input, m), |n| Ok(Out::Done(Expr::leaf(n))))
 }
-fn net(more: &Expr, pairs: &Expr) -> Result<Net, String> {
+fn net(more: &Expr, pairs: &Expr) -> Result<Net, Say> {
     let mut v = more.args().to_vec();
     for p in pairs.args() {
         if p.len() != 2 || !p.is_list() {
-            return Err(format!("{p} is not an edge: write the two vertices as {{a, b}}"));
+            return Err(say!("{p} is not an edge: an edge is a list of its two vertices", p));
         }
         v.extend(p.args().iter().cloned());
     }
@@ -82,7 +82,7 @@ fn far(cx: &Cx, g: &Net, s: usize) -> R<Vec<Option<(usize, usize)>>> {
     Ok(d)
 }
 fn find(cx: &Cx, g: &Net, v: &Expr) -> R<usize> {
-    g.v.iter().position(|x| x == v).map_or_else(|| cx.refuse(No::Input, format!("the graph has no vertex {v}")), Ok)
+    g.v.iter().position(|x| x == v).map_or_else(|| cx.refuse(No::Input, say!("The graph has no vertex {v}", v)), Ok)
 }
 fn degree(cx: &mut Cx, a: &[Expr]) -> R {
     let g: &Net = cx.stored(&a[0])?;
@@ -122,7 +122,7 @@ fn plot(cx: &mut Cx, a: &[Expr]) -> R {
     let mut s = Picture::new([-100.0, 100.0], [-100.0, 100.0]);
     s = g.e.iter().fold(s, |s, e| s.line([p(e.0), p(e.1)], "dim", 1.0));
     s = g.v.iter().enumerate().fold(s, |s, (k, v)| s.disc(p(k), 9.0, "ground").circle(p(k), 9.0, "ink", 1.0).text(p(k), v.to_string(), "ink", 0));
-    Ok(Out::Done(s.done()))
+    Ok(Out::Done(s.say(say!("{v} vertices on a circle and {e} edges between them", v = g.v.len(), e = g.e.len())).done()))
 }
 /// `1-2, 2-3` or `a-b, b-c`
 fn typed(t: &str) -> Option<Expr> {

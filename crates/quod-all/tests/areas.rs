@@ -287,7 +287,9 @@ fn a_handle_moves_the_picture() {
     let v = s.kernel().input("TrianglePlot[Triangle[3,4,5]]").unwrap().value().unwrap().clone();
     let svg = quod_host::draw::svg(&v, 400.0).unwrap();
     assert!(svg.starts_with("<svg") && svg.contains("data-handle=\"0\""));
-    let e = quod_host::draw::pulled(&v, 0, [6.0, 2.0]).unwrap();
+    let rules = s.kernel().answer(&quod_host::draw::pulled(&v, 0, [6.0, 2.0]).unwrap(), Default::default()).value().unwrap().clone();
+    assert_eq!(rules.to_string(), "{\"#\" -> Triangle[3, 4, 6]}");
+    let e = quod_host::draw::redraw(&quod_expr::parse("TrianglePlot[Triangle[3,4,5], Labels -> True]").unwrap(), &rules).unwrap();
     assert_eq!(s.kernel().answer(&e, Default::default()).value().unwrap().to_string(), show(&s, "TrianglePlot[Triangle[3,4,6]]"));
     // Text is text
     let v = s.kernel().input("Drawing[{{\"text\",{0,0},\"<script>\",\"ink\",0}},{\"range\"->{{0,1},{0,1}}}]").unwrap().value().unwrap().clone();

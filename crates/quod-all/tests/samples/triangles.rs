@@ -1,5 +1,5 @@
 //! Triangles from their three sides. The template for a new area: every form of entry once, each with its tests.
-use quod_area::{draw::Picture, Area, Basis, Cx, Entry, No, Out, R};
+use quod_area::{draw::{Picture, Way}, Area, Basis, Cx, Entry, No, Out, R, say};
 use quod_expr::Expr;
 
 pub const AREA: Area = Area::new("triangles", "Triangles", &[
@@ -23,7 +23,7 @@ pub const AREA: Area = Area::new("triangles", "Triangles", &[
     Entry::run("TrianglePlot[t: Triangle, Labels -> Truth = True] -> Drawing", "a picture to scale; pull the corner to change the longest side", Basis::Machine, plot).ask(&["draw {t}"])
         .examples(&[
             ("Part[TrianglePlot[Triangle[3, 4, 5], Labels -> False], 1]", "{{\"area\", {{0., 0.}, {5., 0.}, {3.2, 2.4}}, \"faint\"}, {\"line\", {{0., 0.}, {5., 0.}, {3.2, 2.4}, {0., 0.}}, \"series1\", 2.}}"),
-            ("Part[TrianglePlot[Triangle[3, 4, 5]], 3]", "{{{5., 0.}, {{4., 0.}, {6.9901, 0.}}, {4., 6.9901}, Function[v, TrianglePlot[Triangle[3, 4, v]]]}}"),
+            ("Part[TrianglePlot[Triangle[3, 4, 5]], 3]", "{{{5., 0.}, {\"line\", {{4., 0.}, {6.9901, 0.}}, {4., 6.9901}}, Function[v, {\"#\" -> Triangle[3, 4, v]}]}}"),
             ("Part[TrianglePlot[Triangle[3, 4, 5]], 1, 3]", "{\"text\", {4.1, 1.2}, \"3\", \"ink\", 0}"),
         ]),
     // Several formulas over the same letters. Whatever is given, everything that follows is worked out
@@ -65,6 +65,7 @@ fn plot(cx: &mut Cx, t: &[Expr]) -> R {
         }
     }
     let far = b + 0.9967 * a;
-    let again = Expr::call("TrianglePlot", vec![Expr::call("Triangle", vec![t[0].args()[0].clone(), t[0].args()[1].clone(), Expr::sym("v")])]);
-    Ok(Out::Done(p.handle([c, 0.0], [[b, 0.0], [far, 0.0]], [b, far], "v", again).done()))
+    let other = Expr::call("Triangle", vec![t[0].args()[0].clone(), t[0].args()[1].clone(), Expr::sym("v")]);
+    let p = p.say(say!("A triangle with the sides {a}, {b} and {c}", a = t[0].args()[0], b = t[0].args()[1], c = t[0].args()[2]));
+    Ok(Out::Done(p.handle([c, 0.0], Way::Line([[b, 0.0], [far, 0.0]], [b, far]), &["v"], &[("#", other)]).done()))
 }

@@ -39,13 +39,17 @@ pub fn reading(s: &System, text: &str, cx: &Context, brain: &dyn Brain, units: u
         _ => quod_ask::reading(text, cx, brain, units),
     }
 }
-/// The picture after handle `k` was dragged to a place in its markup, and the call that drew it.
+/// The picture after handle `k` was dragged to a place in its markup, and the thing it shows now, as a question.
 pub fn pull(s: &System, source: &str, k: usize, to: [f64; 2]) -> Result<(String, Card), String> {
     let e = quod_expr::parse(source).map_err(|e| e.msg)?;
-    let call = quod_host::draw::pulled(&e, k, quod_host::draw::place(&e, WIDTH, to).ok_or("This is no picture")?).ok_or("There is nothing to drag here")?;
+    let Some([call, e]) = e.args_of("List") else { return Err("This is no picture".into()) };
+    let change = quod_host::draw::pulled(e, k, quod_host::draw::place(e, WIDTH, to).ok_or("This is no picture")?).ok_or("There is nothing to drag here")?;
+    let r = s.kernel().answer(&change, page::limits(10_000_000));
+    let call = quod_host::draw::redraw(call, r.value().map_err(|e| e.text.clone())?).ok_or("This picture stands for nothing that can change")?;
     let r = s.kernel().answer(&call, page::limits(100_000_000));
     let v = r.value().map_err(|e| e.text.clone())?;
-    Ok((s.reader.echo(r.reading()), picture("Picture", v).ok_or("This gives no picture")?))
+    let thing = call.args().first().map_or(String::new(), |t| t.to_string());
+    Ok((thing, picture("Picture", &call, v).ok_or("This gives no picture")?))
 }
 fn owner(s: &System, r: &quod_host::read::Reading) -> &'static str {
     let t = &s.reader.table;
@@ -55,11 +59,11 @@ fn area(s: &System, r: &quod_host::read::Reading) -> &'static str {
     let name = owner(s, r);
     s.reader.table.areas.iter().find(|a| a.name == name).map_or("", |a| a.title)
 }
-fn picture(title: &str, v: &Expr) -> Option<Card> {
+fn picture(title: &str, call: &Expr, v: &Expr) -> Option<Card> {
     let svg = quod_host::draw::svg(v, WIDTH)?;
     let handles = v.args()[2].len();
-    // The shapes are in the markup already; what is needed for dragging is the rest.
-    let source = Expr::call("Drawing", vec![Expr::list(vec![]), v.args()[1].clone(), v.args()[2].clone()]);
+    // The shapes are in the markup already. What dragging needs is the rest, and the call that drew it.
+    let source = Expr::list(vec![call.clone(), Expr::call("Drawing", vec![Expr::list(vec![]), v.args()[1].clone(), v.args()[2].clone()])]);
     Some(Card::new("picture", title, Body::Drawing { svg, source: if handles > 0 { source.to_string() } else { String::new() }, handles }))
 }
 /// Words where the areas have some, mathematics otherwise.
@@ -131,7 +135,7 @@ fn show(s: &System, p: &page::Page) -> Page {
             return out;
         }
     };
-    match picture(&a.says, v) {
+    match picture(&a.says, &a.line.code, v) {
         Some(c) => out.cards.push(c),
         None => {
             let decimal = a.cards.iter().find(|c| c.title == "As a decimal").and_then(|c| c.record.value().ok()).map(|d| t.say(&rounded(d, 9)));
@@ -154,7 +158,7 @@ fn show(s: &System, p: &page::Page) -> Page {
     let (mut rows, mut notes) = (vec![], rec.notes().to_vec());
     for c in a.cards.iter().filter(|c| c.title != "As a decimal") {
         let Ok(v) = c.record.value() else { continue };
-        match picture(&c.title, v) {
+        match picture(&c.title, &c.code, v) {
             Some(c) => out.cards.push(c),
             None => rows.push(Row { label: c.title.clone(), value: piece(s, v), grade: Grade::recorded(&c.record), query: c.next.clone() }),
         }
