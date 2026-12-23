@@ -179,13 +179,23 @@ Values that do not depend on such a decision do not mention it: `If[u>3, b=1]; 5
 | `Sourced` | Follows exactly from figures that a named source states. |
 | `Checked` | Machine numbers, or agreement at sample points. |
 | `Unverified` | A method said so. |
-| `NoClaim` | A refusal, or the question handed back, whatever kind of function it asks for: `Range[x]`, `1/x == 0`, `Assuming[x >= 0, x > 0]`, `Sqrt[8]`. |
+| `NoClaim` | A refusal, or the question handed back, whatever kind of function it asks for: `Range[x]`, `1/x == 0`, `Assuming[x >= 0, x > 0]`, `Sqrt[7]`. |
 
 **Steps** are only made after `Kernel::explain(true)`; `cx.explains()` tells a function whether anyone will read them.
 
+### Forms and assumptions
+
+**One normal form.** Sums, products and powers are brought into one form as they are made (`arithmetic/arith.rs`): roots of numbers without square factors, `Log` of numbers without powers, sines and cosines at multiples of Pi/12, Pi/10 and Pi/8 where they have short values, whole turns taken off. What two parts have in common is only put together where it is true for all complex values, or the condition is stated.
+
+**Rewriting on request.** `Expand`, `Factor`, `Together`, `Apart` and the rest work on `quod-poly`; `TrigExpand`, `TrigToExp`, `PowerExpand` and their like are in `arithmetic/transform.rs`. `Simplify` and `FullSimplify` (`arithmetic/simplify.rs`) are a search: each entry of `WAYS` proposes a form, the shortest are tried again, and `ComplexityFunction` or `cost` measures. A result has to be proved equal by `quod-check`, or agree to many digits at random points where the assumptions hold (*checked*); otherwise the formula stays as it is. To teach it something, add a line to `WAYS`.
+
+**Assumptions.** `cx.decide(p)` asks `assume/facts.rs`: what was stated, the range of every part of a formula, whole and even numbers, remainders, sums of squares, and linear combinations of the inequalities that were stated. It answers `Some(true)`, `Some(false)` or `None`, and what it used becomes a condition of the result. An answer that depends on names is built as a `Piecewise` and returned with `Out::Eval`: its cases are decided then, or when the names get values (`SolveLinear` in `tests/package.rs`). `cx.case(e, given)` computes one case under its own condition. Mark a function with `CASES` if the cases of its result cover those of its argument.
+
+`cx.trial(units, f)` tries something that may be given up: what was looked at on the way counts only if the result is taken.
+
 ### What the kernel does not do
 
-- There are 52 functions with rules, enough to try every kind of entry, 13 names that stand for themselves (`Rule`, `Blank`, ...), and 20 commands that only refuse. `Simplify` only cancels common factors, `Integrate` knows polynomials, `ReplaceAll` takes literal rules.
+- There are 120 functions with rules, enough to try every kind of entry, 13 names that stand for themselves (`Rule`, `Blank`, ...), and 20 commands that only refuse. `Integrate` knows polynomials, `ReplaceAll` takes literal rules.
 - There is no loop bytecode, no assignment to parts, no up values, no assignment of attributes, no `Clear`, no `Cases` or `MatchQ`. The 20 commands are those that would change something (`Clear`, `AppendTo`, `For`, ...): refusing them means they cannot be ignored silently.
 - Patterns: `Flat` functions are not matched by grouping, a sequence pattern that is not the last element of an `Orderless` function only takes one element, and tests inside `Except` are not looked at when definitions are ordered. Such a rule may fail to apply; it does not apply wrongly.
 - Definitions, compiled numerics and conversion to polynomials are written with functions that call themselves. They refuse input nested deeper than 2000 levels. Values may be nested much deeper.
@@ -201,7 +211,6 @@ Found by attacking this code, and left for the package named. Most of them refus
 | `Table`, `Sum` and `Do` take one iterator; more are refused | 4 |
 | The parser reads `n_:5` as a pattern named `n_`, so optional arguments need `Optional[n_, 5]`. It has no `x..`, `f[1] =.` and `<|a -> b|>`. The old engine shares this. | 3, 4 |
 | Powers with an enormous result, such as `10^(10^9)`, are refused. | 5 |
-| Names are taken as numbers: with `f[x_] := x - x`, `f[y]` is `0` even if `y` later becomes a list | 6 |
 | Repeated and typed patterns ask how an expression is written, as in Mathematica (known from its documentation). `d[x_, x_]` does not match `d[u, v]`, and `x_Integer` does not match `u`, without a condition, although `u` and `v` may become equal or whole numbers later. The same goes for `===`. | 3, 6 |
 | Numbers in patterns are compared with names only. With `f[0] = 1; f[x_] := 2 x`, `f[u + 1]` is `2 (u + 1)` without a condition, and so is a symbol, text or call in a pattern against a name (`f[a] = 1; f[u]`). | 3, 6 |
 | A function that looks at an open `If` inside a list states the conditions of both branches: `{If[u>3,2,1]} === {2}` is `False`, `taking !u > 3, u > 3`. That can never hold, so it says too much, not too little. | 6 |
@@ -240,11 +249,13 @@ A change that breaks one of these is wrong even if every answer looks right. Tes
 | 19 | A machine 0 is a true 0 | `Numeric::real`, `quod_code::nonzero`, confirmation with `ball` | `zero_means_zero` |
 | 20 | Compiled and interpreted evaluation agree exactly | **Designed**, with the bytecode | - |
 
+| 21 | `decide` says `True` or `False` only where that holds at every point its assumptions allow, and names all of these | `Look::rely` in `assume/facts.rs` | `tests/decide.rs`: 20,000 random questions, up to 50 points each |
+
 The weak point, stated plainly: a function added with `.run` is trusted to state its conditions. The types cannot check that. `tests/points.rs` and `tests/programs.rs` find common mistakes; they do not find a branch cut that nobody samples. **Add your function to the generator of one of them.**
 
 ### The semantic cases
 
-The files in `crates/quod-kernel/tests/semantics/`, one for each folder of the kernel, hold 270 small programs with the answers the Wolfram Language gives. 191 pass today; the other 79 name the work package they wait for. The test fails when a passing case breaks, *and* when a waiting case starts to pass and is still marked as waiting, so the list cannot go stale. When your work makes one pass, empty its second field. Add a line for every wrong answer you find.
+The files in `crates/quod-kernel/tests/semantics/`, one for each folder of the kernel, hold 552 small programs with the answers the Wolfram Language gives. 482 pass today; the other 70 name the work package they wait for. The test fails when a passing case breaks, *and* when a waiting case starts to pass and is still marked as waiting, so the list cannot go stale. When your work makes one pass, empty its second field. Add a line for every wrong answer you find.
 
 ### Where Quod differs from Mathematica on purpose
 
@@ -254,13 +265,20 @@ What Mathematica does is taken from its documentation, or worked out from it by 
 |---|---|---|---|
 | `x/x` | `1` | `1`, valid when `x != 0` | never claim too much |
 | `x^a x^b` | `x^(a+b)` | the same, valid when `x != 0` or both exponents are positive | `0^2 0^(-1)` has no value and `0^1` has |
-| `f[x_] := 1 /; x > 3; EvenQ[f[u]]` | `False` | `False`, taking `!u > 3`; `f[u]` alone is `f[u]` in both | true only as long as nothing is known about `u` |
+| `f[x_] := 1 /; x > 3; EvenQ[f[u]]` | `False` | `False`, taking `u <= 3`; `f[u]` alone is `f[u]` in both | true only as long as nothing is known about `u` |
 | `f[0] = 1; f[x_] := 2 x; f[u]` | `2 u` | `2 u`, taking `u != 0` | `f[0]` is 1 and not 0 |
 | `Exp[-1000.] == 0` | a message that the number is too small, and an answer (reasoned; versions may differ) | a refusal that suggests exact digits | a machine number cannot hold it, and 0 would be wrong |
 | `Throw[5]` without `Catch` | a message, and `Hold[Throw[5]]` | a refusal that says where `Catch` belongs | the program did not end as meant |
 | `Fold[f, 0, 5]`, `Nest[f, x, -1]` | a message, and the call | a refusal | 5 is not an empty list |
 | `Table[If[u > 1, j, 0], {j, 2}]` | `{If[u > 1, j, 0], If[u > 1, j, 0]}` | `{If[u > 1, 1, 0], If[u > 1, 2, 0]}` | `j` means nothing outside the loop |
 | `f[y_] = y/y; f[0]` | `1` | `Indeterminate`, with a note | `0/0` has no value |
+| `f[x_] := x - x; a = f[y]; y = {1, 2}; a` | `{0, 0}` or `0`, depending on when `a` was computed | `Indeterminate`, with a note that `y` was taken for a number | what was said about a number need not hold for a list |
+| `Log[10000]`, `Log[1/3]` | as typed (reasoned) | `4 Log[10]`, `-Log[3]` | one normal form, so that equal logarithms cancel |
+| `Arg[0]` | `0` | a refusal | 0 has no angle |
+| `Conjugate[x]` | `Conjugate[x]` | `x`, taking `x` real | as for `Sqrt[x^2]` |
+| `Simplify` finds a shorter form that cannot be checked | the shorter form | the form as typed, with a note | an answer may be refused, never wrong |
+| `Simplify[Log[x] + Log[y]]` and other steps that hold for some numbers only | as typed | as typed; with `x > 0 && y > 0` it is `Log[x y]` in both | |
+| `PowerExpand[Sqrt[x^2]]` | `x`, without a word | `x`, valid when `x >= 0` | the conditions are what `PowerExpand` assumes |
 | `Sqrt[x^2]` | `Sqrt[x^2]` | `Abs[x]`, taking `x` real | variables are real unless said otherwise, and the answer says so |
 | `10.^-400`, too small for a machine number | a big number | a refusal that suggests exact digits | nothing small may be taken for 0 |
 | messages | beside the output | notes and refusals in the record | nothing important in passing |
@@ -341,9 +359,9 @@ The numbers are those in the second field of the semantic cases.
 | 2 | Evaluator | attributes, up values, clearing; its cases pass; random programs agree with a small reference evaluator that remembers nothing |
 | 3 | Patterns | flat, orderless, optional and repeated patterns agree with brute force on 5,000 random patterns; every search spends |
 | 4 | Core language | lists, strings, control and associations, with conditions per element; assignment to parts in place |
-| 5 | Arithmetic and simplification | every rewrite is in `before_and_after` |
-| 6 | Assumptions, bound variables, answers by cases | `decide` never contradicts random samples; `Solve[a x == b, x]` gives cases |
-| 7 | Polynomials | gcd and factoring on `Sparse`; `Poly` becomes a wrapper |
+| 5 | Arithmetic and simplification (built) | every rewrite is in `every_form` or its neighbours in `tests/points.rs` |
+| 6 | Assumptions, bound variables, answers by cases (built, but for the gaps above) | `tests/decide.rs`; `SolveLinear[a x == b, x]` in `tests/package.rs` gives cases |
+| 7 | Polynomials (large products, gcd and factoring work on packed exponents; `Poly` itself is still a map) | gcd and factoring on `Sparse`; `Poly` becomes a wrapper |
 | 8 | Compiled loops | same results as interpreted, conditions and refusals included |
 | 9 | Table, bridge, self-test | step M5; every table entry checks its examples, derivative and domain |
 | 10 | Records and screens | steps M6 and M9; damaged files give errors only |
@@ -368,10 +386,10 @@ Processor time of the whole process, release build, best of 4 runs (kernel: best
 | `Table` of 1,000,000 machine numbers | 1,120 ms, 110 MB | 677 ms, 35 MB | 479 ms, 72 MB |
 | sort 100,000 calls `h[n]` | 5,490 ms, 81 MB | 3,310 ms, 44 MB | cannot sort yet |
 | replace in 50,000 calls | 160 ms | 106 ms | no patterns in rules yet |
-| `Expand[(a+b+c+d)^20]` | 32 ms | 21 ms | no `Expand` yet |
+| `Expand[(a+b+c+d)^20]` | 32 ms | 21 ms | 8 ms |
 | recursion 50,000 deep | refused | refused | 24 ms |
 
-The browser module grew from 3.40 to 3.47 MB. With compiled loops (work package 8) `Do` and `Table` above are meant to take about 10 ms each; that is a target, not a measurement. The second repair (charging copies, looking at the clock more often, undecided calls) changed no line by more than 8 %, compared with the build before it in alternating runs; that is within the noise. Mathematica was not available for comparison.
+The browser module grew from 3.40 to 3.47 MB. With compiled loops (work package 8) `Do` and `Table` above are meant to take about 10 ms each; that is a target, not a measurement. The second repair (charging copies, looking at the clock more often, undecided calls) changed no line by more than 8 %, compared with the build before it in alternating runs; that is within the noise. Mathematica was not available for comparison. The arithmetic with a full normal form was compared with the build before it in the same way: programs of the language and machine arithmetic are as fast or faster, and symbolic sums and products such as `Table[x^k + k x, {k, 50000}]` take about 20 % longer (80 against 97 ms), because roots, complex numbers and exact numbers with digits now go through one place. 300 formulas through `Simplify` take about 6 s in one process with little optimisation, the slowest half a second.
 
 A change that makes one of these 20 % slower needs a reason.
 

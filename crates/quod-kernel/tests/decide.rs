@@ -149,7 +149,7 @@ fn holds(p: &Expr, at: &[Rat]) -> Result<Option<bool>, ()> {
                 (_, "Reals" | "Complexes") => Some(true),
                 (Exact(r), "Integers") => Some(r.is_int()),
                 (Exact(_), "Rationals") => Some(true),
-                (Exact(r), "Primes") if !r.is_neg() => Some(r.is_int() && matches!(r.num().to_i64(), Some(2 | 3 | 5 | 7 | 11 | 13 | 17 | 19 | 23 | 29 | 31 | 37)) && r < Rat::from(41)).filter(|b| *b || r < Rat::from(41)),
+                (Exact(r), "Primes") if r < Rat::from(41) => Some(r.is_int() && [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37].iter().any(|p| r == Rat::from(*p))),
                 (About(x), "Integers" | "Primes") if (x - x.round()).abs() > 1e-6 => Some(false),
                 _ => None,
             }

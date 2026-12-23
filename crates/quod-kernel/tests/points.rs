@@ -131,6 +131,12 @@ fn digits(s: &str) -> Option<String> {
     let number = quod_expr::parse(&v).unwrap().variables().is_empty() && !v.contains('[') && !v.contains("Indeterminate") && !v.contains("Infinity");
     number.then_some(v)
 }
+/// To about 12 digits. A difference of which no digit is certain is refused, so something that small is added first.
+fn close(a: &str, b: &str) -> bool {
+    let steps = ["1+I", "1-I", "-1+I", "-1-I"].map(|z| format!("t={a}+s*({z});Abs[t-b]<2*s"));
+    let mut k = session();
+    steps.iter().all(|t| ask(&mut k, &format!("b={b};s=(1+Abs[b])*10^-12;{t}")) == "True")
+}
 fn forms(seed: u64, formulas: u32) {
     let mut r = Rng(seed);
     let (mut same, mut excluded, mut none, mut lost, mut changed) = (0, 0, 0, 0, 0);
@@ -167,7 +173,7 @@ fn forms(seed: u64, formulas: u32) {
                 let after = digits(&put(&v, p));
                 // The same poles at other places: 0/Coth[0] is 0, but Coth[0]/Coth[0] is nothing.
                 lost += after.is_none() as u32;
-                let near = after.as_ref().is_none_or(|a| a == first || ask(&mut session(), &format!("Abs[({a})-({first})]<=10^-12*(1+Abs[{first}])")) == "True");
+                let near = after.as_ref().is_none_or(|a| a == first || close(a, first));
                 if near { same += 1 } else { bad.push(format!("{q} at {p:?}\n   gives {}\n   first {first}\n   after {after:?}", rec.show())) }
             }
         }

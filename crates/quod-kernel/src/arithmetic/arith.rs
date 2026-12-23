@@ -109,7 +109,23 @@ fn known(cx: &mut Cx, e: &Expr, d: Option<u32>) -> Result<Option<C>, Stop> {
         },
     }
 }
+/// The most frequent case: two numbers, of which one is a machine number, and the other that or a short integer.
+fn two(v: &[Expr]) -> Option<(f64, f64)> {
+    let [a, b] = v else { return None };
+    let short = |e: &Expr| e.as_i64().filter(|n| n.unsigned_abs() < 1 << 53).map(|n| n as f64);
+    match (a.as_real(), b.as_real()) {
+        (Some(x), Some(y)) => Some((x, y)),
+        (Some(x), None) => Some((x, short(b)?)),
+        (None, Some(y)) => Some((short(a)?, y)),
+        _ => None,
+    }
+}
 pub fn plus(cx: &mut Cx, v: &[Expr]) -> Result<Expr, Stop> {
+    if let Some(x) = two(v).map(|(x, y)| x + y).filter(|x| x.is_finite()) {
+        charge(cx, 2)?;
+        cx.machine();
+        return Ok(Expr::real(x));
+    }
     let v = flat(sym::PLUS, v);
     charge(cx, v.len())?;
     let mut c = C::int(0);
@@ -277,6 +293,11 @@ impl Roots {
     }
 }
 pub fn times(cx: &mut Cx, v: &[Expr]) -> Result<Expr, Stop> {
+    if let Some(x) = two(v).map(|(x, y)| x * y).filter(|x| x.is_normal()) {
+        charge(cx, 2)?;
+        cx.machine();
+        return Ok(Expr::real(x));
+    }
     let v = flat(sym::TIMES, v);
     charge(cx, v.len())?;
     let (mut c, mut roots, mut rest) = (C::int(1), Roots::new(), vec![]);
