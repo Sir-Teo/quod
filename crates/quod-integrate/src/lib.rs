@@ -101,7 +101,7 @@ pub fn integrate(f: &Expr, x: &Expr, budget: u64) -> Outcome {
     let mut impossible = None;
     let rank = |a: &Antiderivative| {
         let dom = a.conditions.iter().filter(|c| c.head_name() != Some("Unequal")).count();
-        (!a.elementary as usize, dom, !a.proof.is_proof() as usize, !a.jumps.is_empty() as usize, a.antiderivative.leaves())
+        (!a.elementary as usize, dom, !a.proof.is_proof() as usize, !a.jumps.is_empty() as usize, clutter(&a.antiderivative))
     };
     let mut tries = 0;
     {
@@ -109,14 +109,14 @@ pub fn integrate(f: &Expr, x: &Expr, budget: u64) -> Outcome {
             tries += 1;
             for tidy in [true, false] {
                 let e = if tidy { tidy_tan(&h.f, x, &pts) } else { h.f.clone() };
-                if !tidy && e == tidy_tan(&h.f, x, &pts) {
-                    break;
-                }
-                if let Some((proof, region)) = verify::check(&e, x, &g, f, &pts) {
-                    let mut conditions = h.conditions.clone();
+                let t0 = std::time::Instant::now();
+                let ck = verify::check(&e, x, &g, f, &pts);
+                if std::env::var("DBG").is_ok() { println!("#   check {:?} {} ms leaves {}", ck, t0.elapsed().as_millis(), e.leaves()); }
+                if let Some((proof, region)) = ck {
+                    let mut conditions: Vec<Expr> = h.conditions.iter().filter(|c| !c.variables().is_empty()).cloned().collect();
                     conditions.extend(region);
                     let method = if h.how.is_empty() { "parallel Risch method".to_string() } else { format!("{}; then the parallel Risch method", h.how.join("; ")) };
-                    let jumps = if f.variables().len() == 1 { verify::jumps(&e, x, &g, &pts[0]) } else { vec![] };
+                    let jumps = if g.variables().len() == 1 { verify::jumps(&e, x, &g, &pts[0]) } else { vec![] };
                     let a = Antiderivative { elementary: !ops::has(&e, SPECIAL), antiderivative: e, method, conditions, proof, jumps };
                     if best.as_ref().is_none_or(|b| rank(&a) < rank(b)) {
                         best = Some(a);
@@ -126,8 +126,10 @@ pub fn integrate(f: &Expr, x: &Expr, budget: u64) -> Outcome {
             }
             match &best {
                 Some(b) => {
+                    // Good and short enough, or else look a little longer for something nicer.
+                    fuel.cap(EXTRA);
                     let r = rank(b);
-                    (r.1 == 0 && r.2 == 0 && r.3 == 0) || tries >= 4
+                    (r.1 == 0 && r.2 == 0 && r.3 == 0 && r.4 <= 25 + 2 * f.leaves()) || tries >= 6
                 }
                 None => false,
             }
@@ -147,8 +149,29 @@ pub fn integrate(f: &Expr, x: &Expr, budget: u64) -> Outcome {
         (None, None) => give("No antiderivative was found, and no proof that none exists."),
     }
 }
+/// Work allowed for finding a nicer form once an answer is known.
+const EXTRA: i64 = 6_000_000;
+
+/// Size, counting nested radicals as extra.
+fn clutter(e: &Expr) -> usize {
+    let mut n = e.leaves();
+    e.any(&mut |t| {
+        if let Some([b, k]) = t.args_of("Power") {
+            if k.as_rat().is_some_and(|r| !r.is_int()) && b.any(&mut |u| u.args_of("Power").is_some_and(|a| a[1].as_rat().is_some_and(|r| !r.is_int()))) {
+                n += 12;
+            }
+        }
+        false
+    });
+    n
+}
 fn tidy_tan(e: &Expr, x: &Expr, pts: &[verify::Env]) -> Expr {
-    let sign = |a: &Expr| pts.iter().find_map(|p| num::real(a, p));
-    let r = pretty::continuous_tan(e, x, &sign);
-    pretty::finish(&r, x)
+    // The common sign at all sample points, if there is one.
+    let sign = |a: &Expr| {
+        let v: Vec<f64> = pts.iter().filter_map(|p| num::real(a, p)).collect();
+        let all = v.iter().all(|w| *w > 0.0) || v.iter().all(|w| *w < 0.0);
+        if all && !v.is_empty() && v.len() == pts.len() { Some(v[0]) } else { None }
+    };
+    let r = pretty::continuous_tan(&pretty::tidy(e), x, &sign);
+    pretty::finish(&r, x, &sign)
 }

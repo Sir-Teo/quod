@@ -19,14 +19,13 @@ pub struct State {
     pub var: Expr,
     /// The variable in terms of the original one.
     pub back: Expr,
-    /// Already integrated, in terms of `var`.
+    /// Already integrated, in terms of the original variable.
     pub acc: Expr,
     pub samples: Rc<Vec<Env>>,
     pub how: Vec<String>,
 }
 pub struct Hit {
     pub f: Expr,
-    pub special: bool,
     pub conditions: Vec<Expr>,
     pub how: Vec<String>,
 }
@@ -54,6 +53,7 @@ fn cost(t: &Tower, f: &Elem) -> usize {
         c += match &t.g[i].kind {
             Kind::Root(m, r) => 6 + 3 * (0..r.n.nvars()).map(|v| r.n.degree(v) as usize).sum::<usize>() + 2 * *m as usize,
             Kind::Cos | Kind::Cosh => 0,
+            Kind::Log(a) | Kind::Prim(_, a) => 3 + (a.n.len() + a.d.len()) / 2,
             _ => 3,
         };
     }
@@ -68,16 +68,33 @@ impl<'a> Search<'a> {
         s(&format!("u\u{1}{}", self.fresh))
     }
     fn emit(&mut self, st: &State, f: Found) -> bool {
-        let g = plus(vec![st.acc.clone(), f.f]);
-        let g = subst(&g, &st.var, &st.back);
-        let g = pretty::finish(&g, &self.x);
-        (self.accept)(Hit { f: g, special: f.special, conditions: f.conditions, how: st.how.clone() })
+        let g = add(&st.acc, &subst(&f.f, &st.var, &st.back));
+        if std::env::var("DBG").is_ok() { println!("#   hit {g}"); }
+        (self.accept)(Hit { f: g, conditions: f.conditions, how: st.how.clone() })
     }
     /// Work outwards from f, easiest field first. Returns true if an answer was accepted.
     pub fn run(&mut self, f: &Expr, samples: Rc<Vec<Env>>) -> bool {
         let x = self.x.clone();
-        let st = State { g: f.clone(), var: x.clone(), back: x, acc: i(0), samples, how: vec![] };
-        let mut open: Vec<(usize, State)> = vec![(0, st)];
+        let st = State { g: f.clone(), var: x.clone(), back: x.clone(), acc: i(0), samples, how: vec![] };
+        // sin(a x + b): make the angle itself the variable
+        let mut shift = None;
+        f.any(&mut |t| {
+            if let (Some("Sin" | "Cos" | "Tan" | "Cot" | "Sec" | "Csc" | "Sinh" | "Cosh" | "Tanh"), [u]) = (t.head_name(), t.args()) {
+                if let Some((a, b)) = linear(u, &x) {
+                    if !b.is_int(0) {
+                        shift = Some((a, b, u.clone()));
+                    }
+                }
+            }
+            shift.is_some()
+        });
+        let mut open: Vec<(usize, State)> = vec![];
+        if let Some((a, b, w)) = shift {
+            let u = self.var();
+            let phi = div(&sub(&u, &b), &a);
+            open.extend(self.change(&st, f, &phi, &u, &w, "substitute").map(|s| (0, s)));
+        }
+        open.push((1, st));
         let mut done: Vec<(Tower, Elem, State)> = vec![];
         let mut steps = 0;
         while !open.is_empty() && steps < 26 && self.fuel.left() > 0 {
@@ -85,9 +102,11 @@ impl<'a> Search<'a> {
             let (_, st) = open.swap_remove(k);
             steps += 1;
             let Ok((mut t, es)) = Tower::build(&[st.g.clone()], &st.var, st.samples.clone(), self.fuel.clone()) else { continue };
+            t.note_logands(&st.g);
             let fe = es[0].clone();
+            if std::env::var("DBG").is_ok() { println!("# {} ms state {} = {} var {} back {} fuel {} [{}]", T0.with(|t| t.elapsed().as_millis()), st.g, t.expr(&fe), st.var, st.back, self.fuel.left(), st.how.join("; ")); }
             if fe.is_zero() {
-                if self.emit(&st, Found { f: i(0), special: false, conditions: vec![] }) {
+                if self.emit(&st, Found { f: i(0), conditions: vec![] }) {
                     return true;
                 }
                 continue;
@@ -101,30 +120,33 @@ impl<'a> Search<'a> {
                 }
             }
             if self.impossible.is_none() {
-                if let Ok(Some(r)) = attempt(&mut t, &fe, &Options { excess: 1, extra_den: 0, specials: false }, &mut false) {
+                let r = attempt(&mut t, &fe, &Options { excess: 1, extra_den: 0, specials: false }, &mut false);
+                if std::env::var("DBG").is_ok() { println!("#   attempt {}", match &r { Ok(Some(_)) => "ok", Ok(None) => "none", Err(Stop::Budget) => "budget", _ => "err" }); }
+                if let Ok(Some(r)) = r {
                     if self.emit(&st, r) {
                         return true;
                     }
                 }
                 if let Ok(Some(r)) = crate::rational::integrate(&mut t, &fe) {
-                    if self.emit(&st, Found { f: r, special: false, conditions: vec![] }) {
+                    if self.emit(&st, Found { f: r, conditions: vec![] }) {
                         return true;
                     }
                 }
             }
             for next in self.moves(&t, &fe, &st) {
-                if self.seen.contains(&next.g) || next.g.leaves() > 400 {
+                if next.g.leaves() > 400 || !self.new_state(&next.g, &next.var) {
                     continue;
                 }
-                self.seen.push(next.g.clone());
                 if let Ok((t2, e2)) = Tower::build(&[next.g.clone()], &next.var, next.samples.clone(), self.fuel.clone()) {
                     // keep only the normalised integrand: signs settled, parity used up
-                    let g = t2.expr(&e2[0]);
-                    if self.seen.contains(&g) && g != next.g {
+                    let g = merged_roots(&t2, &e2[0], &next.samples).unwrap_or_else(|| t2.expr(&e2[0]));
+                    if !self.new_state(&g, &next.var) && g != next.g {
                         continue;
                     }
-                    self.seen.push(g.clone());
-                    let c = cost(&t2, &e2[0]) + 2 * next.how.len();
+                    // what is left after parts is usually the point of doing them
+                    let bonus = if next.how.last().is_some_and(|h| h.starts_with("integrate by parts")) { 12 } else { 0 };
+                    let c = (cost(&t2, &e2[0]) + 2 * next.how.len()).saturating_sub(bonus);
+                    if std::env::var("DBG").is_ok() { println!("#  move {c} {} {g}", next.how.last().unwrap()); }
                     if c < 90 {
                         open.push((c, State { g, ..next }));
                     }
@@ -154,6 +176,15 @@ impl<'a> Search<'a> {
         }
         false
     }
+    /// Record an integrand, whatever its variable is called; false if it was there already.
+    fn new_state(&mut self, g: &Expr, var: &Expr) -> bool {
+        let h = subst(g, var, &s("\u{1}"));
+        if self.seen.contains(&h) {
+            return false;
+        }
+        self.seen.push(h);
+        true
+    }
     /// New state for var = phi(t), t = back(var).
     fn change(&mut self, st: &State, g: &Expr, phi: &Expr, t: &Expr, back: &Expr, why: &str) -> Option<State> {
         let ng = mul(&subst(g, &st.var, phi), &diff(phi, t)?);
@@ -178,12 +209,12 @@ impl<'a> Search<'a> {
             return None;
         }
         let mut how = st.how.clone();
-        how.push(why.to_string());
+        how.push(format!("{why} {}", named(st, &self.x, back)));
         Some(State {
             g: ng,
             var: t.clone(),
             back: subst(back, &st.var, &st.back),
-            acc: if st.acc.is_int(0) { i(0) } else { subst(&st.acc, &st.var, phi) },
+            acc: st.acc.clone(),
             samples: Rc::new(pts),
             how,
         })
@@ -223,7 +254,7 @@ impl<'a> Search<'a> {
                 // b = u^m
                 let phi = div(&sub(&mul(&d1, &p), &b1), &sub(&a1, &mul(&c1, &p)));
                 let back = pow(b, &q(1, *m));
-                out.extend(self.change(st, &g, &phi, &u, &back, &format!("substitute u = ({})^(1/{m})", show(b, &x))));
+                out.extend(self.change(st, &g, &phi, &u, &back, "substitute"));
             }
         }
         // --- powers of x
@@ -253,7 +284,7 @@ impl<'a> Search<'a> {
         for k in div2.into_iter().take(6) {
             let u = self.var();
             let phi = pow(&u, &q(1, k));
-            if let Some(s) = self.change(st, &g, &phi, &u, &powi(&x, k), &format!("substitute u = x^{k}")) {
+            if let Some(s) = self.change(st, &g, &phi, &u, &powi(&x, k), "substitute") {
                 // worthwhile only if every fractional power of u cancels
                 if let Ok((t2, e2)) = Tower::build(&[s.g.clone()], &s.var, s.samples.clone(), self.fuel.clone()) {
                     let on2 = t2.support(&[&e2[0]]);
@@ -302,7 +333,7 @@ impl<'a> Search<'a> {
                 let g1 = subst(&subst(&g, &sn, &s1), &cs, &c1);
                 let Some(dphi) = diff(&phi, &u) else { continue };
                 let ng = mul(&subst(&g1, &x, &phi), &dphi);
-                let why = if name == "half" { format!("substitute u = {}", show(&back, &x)) } else { format!("substitute u = {}", show(&back, &x)) };
+                let why = format!("substitute {}", named(st, &self.x, &back));
                 // the substitution is formal, so any sample with a real image will do
                 let mut pts = vec![];
                 for p in st.samples.iter() {
@@ -324,7 +355,7 @@ impl<'a> Search<'a> {
                     g: ng,
                     var: u.clone(),
                     back: subst(&back, &x, &st.back),
-                    acc: if st.acc.is_int(0) { i(0) } else { subst(&st.acc, &x, &phi) },
+                    acc: st.acc.clone(),
                     samples: Rc::new(pts),
                     how,
                 });
@@ -340,19 +371,20 @@ impl<'a> Search<'a> {
                         continue;
                     }
                     let Some((a, c)) = linear(ex, &x) else { continue };
-                    if !only(&|j| matches!(t.g[j].kind, Kind::Exp(..) | Kind::Root(..) | Kind::Log(_) | Kind::Prim(..))) {
+                    if !only(&|j| !matches!(t.g[j].kind, Kind::Sin(_) | Kind::Sinh(_)) || !linear(&t.g[j].expr.args()[0], &x).is_some()) {
                         continue;
                     }
                     let u = self.var();
                     let phi = mul(&powi(&a, -1), &sub(&div(&log(&u), &log(b)), &c));
                     let ng = mul(&subst(&subst(&g, &e, &u), &x, &phi), &diff(&phi, &u).unwrap_or(i(0)));
-                    out.extend(self.finish(st, ng, &phi, &u, &e, &format!("substitute u = {}", show(&e, &x))));
+                    out.extend(self.finish(st, ng, &phi, &u, &e, "substitute"));
                 }
-                Kind::Log(a) if *a == Elem::var(0) && !t.radicals().iter().any(|&r| on[r] && matches!(&t.g[r].kind, Kind::Root(_, q) if (1..q.n.nvars()).all(|j| !q.n.has_var(j)))) => {
+                Kind::Log(a) if linear(&t.expr(a), &x).is_some() && !t.radicals().iter().any(|&r| on[r] && matches!(&t.g[r].kind, Kind::Root(_, q) if (1..q.n.nvars()).all(|j| !q.n.has_var(j)))) => {
                     let u = self.var();
-                    let phi = exp(&u);
-                    let ng = mul(&subst(&subst(&g, &e, &u), &x, &phi), &phi);
-                    out.extend(self.finish(st, ng, &phi, &u, &e, &format!("substitute u = {}", show(&e, &x))));
+                    let Some((a, b)) = linear(&t.expr(a), &x) else { continue };
+                    let phi = div(&sub(&exp(&u), &b), &a);
+                    let ng = mul(&subst(&subst(&g, &e, &u), &x, &phi), &div(&exp(&u), &a));
+                    out.extend(self.finish(st, ng, &phi, &u, &e, "substitute"));
                 }
                 Kind::Prim(h @ ("ArcSin" | "ArcCos" | "ArcTan" | "ArcSinh" | "ArcTanh"), a) if *a == Elem::var(0) => {
                     let u = self.var();
@@ -365,7 +397,7 @@ impl<'a> Search<'a> {
                     };
                     let phi = f(inv, &u);
                     let ng = mul(&subst(&subst(&g, &e, &u), &x, &phi), &diff(&phi, &u).unwrap_or(i(0)));
-                    out.extend(self.finish(st, ng, &phi, &u, &e, &format!("substitute u = {}", show(&e, &x))));
+                    out.extend(self.finish(st, ng, &phi, &u, &e, "substitute"));
                 }
                 _ => {}
             }
@@ -381,7 +413,7 @@ impl<'a> Search<'a> {
         // --- reciprocal, for algebraic integrands with a pole at 0
         if !t.radicals().is_empty() && fe.d.monomial_content().first().copied().unwrap_or(0) > 0 {
             let u = self.var();
-            out.extend(self.change(st, &g, &powi(&u, -1), &u, &powi(&x, -1), "substitute u = 1/x"));
+            out.extend(self.change(st, &g, &powi(&u, -1), &u, &powi(&x, -1), "substitute"));
         }
         out.extend(self.parts(t, fe, st, &live));
         out
@@ -426,7 +458,7 @@ impl<'a> Search<'a> {
             let z = s("\u{1}y");
             let g1 = subst(&subst(&subst(g, &ye, &z), x, &xs), &z, &ys);
             let Some(dx) = diff(&xs, &u) else { continue };
-            out.extend(self.finish(st, mul(&g1, &dx), &xs, &u, &back, &format!("Euler substitution u = {}", show(&back, x))));
+            out.extend(self.finish(st, mul(&g1, &dx), &xs, &u, &back, "Euler substitution"));
         }
         out
     }
@@ -444,17 +476,19 @@ impl<'a> Search<'a> {
             let Ok(a) = t.make(cs[1].clone(), fe.d.clone()) else { continue };
             let Ok(h) = t.make(cs[0].clone(), fe.d.clone()) else { continue };
             let Ok((mut t2, e2)) = Tower::build(&[t.expr(&a)], &st.var, st.samples.clone(), self.fuel.clone()) else { continue };
-            let Ok(Some(r)) = attempt(&mut t2, &e2[0], &Options { excess: 1, extra_den: 0, specials: false }, &mut false) else { continue };
+            let r = attempt(&mut t2, &e2[0], &Options { excess: 1, extra_den: 0, specials: false }, &mut false);
+            if std::env::var("DBG").is_ok() { println!("#  parts {} : {:?}", t.expr(&a), r.as_ref().ok().map(|r| r.as_ref().map(|r| r.f.to_string()))); }
+            let Ok(Some(r)) = r else { continue };
             if has(&r.f, &["Log", "ArcTan"]) && live.len() > 3 {
                 continue;
             }
             let te = t.g[k].expr.clone();
             let dt = t.expr(&t.g[k].d);
             let mut how = st.how.clone();
-            how.push(format!("integrate by parts with {}", show(&te, &st.var)));
+            how.push(format!("integrate by parts, differentiating {}", named(st, &self.x, &te).split_once(" = ").unwrap().1));
             out.push(State {
                 g: sub(&t.expr(&h), &mul(&r.f, &dt)),
-                acc: add(&st.acc, &mul(&r.f, &te)),
+                acc: add(&st.acc, &subst(&mul(&r.f, &te), &st.var, &st.back)),
                 how,
                 ..st.clone()
             });
@@ -463,8 +497,36 @@ impl<'a> Search<'a> {
         out
     }
 }
-fn show(e: &Expr, x: &Expr) -> String {
-    subst(e, x, &s("x")).to_string()
+/// When two square roots occur only through their product, the integrand with a single root.
+fn merged_roots(t: &Tower, f: &Elem, samples: &[Env]) -> Option<Expr> {
+    let rs: Vec<usize> = t.radicals().into_iter().filter(|&i| f.has(i) && matches!(&t.g[i].kind, Kind::Root(2, r) if r.d.is_one())).collect();
+    let [a, b] = rs[..] else { return None };
+    let odd = |p: &Poly| p.terms().all(|(m, _)| m.get(a).unwrap_or(&0) % 2 == m.get(b).unwrap_or(&0) % 2);
+    if !odd(&f.n) || !odd(&f.d) {
+        return None;
+    }
+    let (Kind::Root(_, p), Kind::Root(_, q)) = (&t.g[a].kind, &t.g[b].kind) else { return None };
+    if q.has(a) || p.has(b) {
+        return None;
+    }
+    let y = sqrt(&t.poly_expr(&p.n.mul(&q.n)));
+    let r = div(&mul(&t.g[a].expr, &t.g[b].expr), &y);
+    let v: Vec<f64> = samples.iter().filter_map(|p| num::real(&r, p)).collect();
+    let sg = v.first()?.round();
+    if v.len() != samples.len() || v.iter().any(|w| (w - sg).abs() > 1e-6) || sg.abs() != 1.0 {
+        return None;
+    }
+    let e = t.expr(f);
+    // y_a y_b -> y, written as y_b = y/y_a so that every pair cancels
+    let e = subst(&e, &t.g[b].expr, &times(vec![i(sg as i64), y, powi(&t.g[a].expr, -1)]));
+    if e.any(&mut |u| *u == t.g[a].expr) { None } else { Some(e) }
+}
+/// "substitute v = u^2" at depth 1, and so on.
+const NAMES: [&str; 8] = ["", "u", "v", "w", "p", "q", "r", "s"];
+fn named(st: &State, orig: &Expr, e: &Expr) -> String {
+    let d = st.how.iter().filter(|h| h.contains('=')).count().min(6);
+    let old = if d == 0 { orig.clone() } else { s(NAMES[d]) };
+    format!("{} = {}", NAMES[d + 1], subst(e, &st.var, &old))
 }
 /// (a, b) with e = a x + b.
 pub fn linear(e: &Expr, x: &Expr) -> Option<(Expr, Expr)> {
@@ -495,3 +557,5 @@ fn numden(e: &Expr, x: &Expr) -> Option<(Cf, Cf)> {
     let _ = Rat::one();
     Some((f(&es[0].n), f(&es[0].d)))
 }
+
+thread_local!(static T0: std::time::Instant = std::time::Instant::now());

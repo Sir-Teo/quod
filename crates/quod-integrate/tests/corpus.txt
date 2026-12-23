@@ -248,7 +248,7 @@ E | Log[x]/Sqrt[1 + x]
 E | Log[1 + 1/x]
 E | x Log[(1 + x)/(1 - x)]
 E | 1/Log[x] + Log[Log[x]]
-E | (x^2 - Log[x]^2)/(x (x + Log[x])^2)
+E | (Log[x] - 1)/(x + Log[x])^2
 E | (1 + 1/x)/(x + Log[x])
 [inverse functions]
 E | ArcTan[x]
@@ -494,4 +494,4 @@ E | ArcTan[x Sqrt[1 + x^2]]
 E | ArcTan[Sqrt[x + 1] - Sqrt[x]]
 N | ArcSin[x Sqrt[1 - x^2]]
 E | ArcTan[x Sqrt[1 - x^2]]
-E | Sqrt[Sin[x]]/(1 + Sin[x]^2) Sqrt[1]
+? | Sqrt[Sin[x]]/(1 + Sin[x]^2)

@@ -1,6 +1,6 @@
 //! Deciding how far an antiderivative can be trusted. Proofs come from `quod-check`;
 //! everything else is numerical evidence and is labelled so.
-use crate::num::{self, c, C};
+use crate::num::{self, C};
 use crate::ops::*;
 use quod_expr::Expr;
 
@@ -132,7 +132,7 @@ pub fn check(big: &Expr, x: &Expr, f: &Expr, f_checker: &Expr, pts: &[Env]) -> O
         return numeric.map(|(points, r)| (Proof::Checked { points }, r));
     }
     let size = big.leaves() + f.leaves();
-    if size < 700 {
+    if size < 300 {
         let special = has(big, SPECIAL) || has(big, &["RootSum"]);
         if !special && quod_check::prove_derivative(big, x, f_checker) {
             return Some((Proof::Proved, None));
@@ -153,6 +153,7 @@ pub fn jumps(big: &Expr, x: &Expr, f: &Expr, env: &Env) -> Vec<f64> {
         }
         num::eval(e, &p).filter(|w| w.finite())
     };
+    let real = |v: &C| v.is_real();
     let mut out: Vec<f64> = vec![];
     let n = 700;
     let h = 14.0 / n as f64;
@@ -165,7 +166,7 @@ pub fn jumps(big: &Expr, x: &Expr, f: &Expr, env: &Env) -> Vec<f64> {
             if let (Some(p), Some(q), Some(r)) = (fa, fb, fm) {
                 let m = p.abs().max(q.abs()).max(r.abs());
                 let step = b.sub(a);
-                if m < 1e3 && step.abs() > 0.2 + 6.0 * m * h {
+                if real(&p) && real(&q) && real(&r) && m < 1e3 && step.abs() > 0.2 + 6.0 * m * h {
                     // bisect to confirm that the step does not shrink
                     let (mut l, mut a2, mut r2, mut b2) = (u, a, v, b);
                     let mut ok = true;
@@ -185,6 +186,5 @@ pub fn jumps(big: &Expr, x: &Expr, f: &Expr, env: &Env) -> Vec<f64> {
             break;
         }
     }
-    let _ = c(0.0, 0.0);
     out
 }

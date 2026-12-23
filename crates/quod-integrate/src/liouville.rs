@@ -21,10 +21,14 @@ use quod_poly::{Mono, Poly};
 fn rational_in_x(t: &Tower, e: &Elem) -> bool {
     (1..t.g.len()).all(|i| t.g[i].cst || !e.has(i))
 }
-/// Every constant is a number, and at most one of them is transcendental.
+/// Every constant is a root of a rational number (roots of different primes and i are
+/// linearly disjoint, Besicovitch 1940), except at most one known transcendental.
 fn numeric_constants(t: &Tower, on: &[bool]) -> bool {
     let mut n = 0;
     for i in 0..on.len() {
+        if on[i] && t.g[i].cst && t.is_alg(i) && !matches!(&t.g[i].kind, Kind::Root(_, r) if r.as_rat().is_some()) {
+            return false;
+        }
         if on[i] && t.g[i].cst && !t.is_alg(i) {
             let e = &t.g[i].expr;
             if !(e.is_sym("Pi") || e.is_sym("E") || e.args_of("Log").is_some_and(|a| a[0].as_int().is_some())) {
@@ -34,6 +38,35 @@ fn numeric_constants(t: &Tower, on: &[bool]) -> bool {
         }
     }
     n <= 1
+}
+/// No rational combination of these functions is zero, so that exponentials with these
+/// logarithmic derivatives are algebraically independent (Ax 1971 in this simple case).
+fn independent(t: &Tower, us: &[Elem]) -> R<bool> {
+    let d = us.iter().fold(Poly::one(), |a, u| a.mul(&u.d));
+    let mut rows: Vec<Vec<(Mono, Rat)>> = vec![];
+    for u in us {
+        let v = t.mul(u, &Elem::poly(d.clone()))?;
+        let Some(c) = v.d.as_constant() else { return Ok(false) };
+        let mut row: Vec<(Mono, Rat)> = v.n.terms().map(|(m, k)| (m.clone(), k / &c)).collect();
+        for r in &rows {
+            let (m, k) = &r[0];
+            let Some(j) = row.iter().position(|q| q.0 == *m) else { continue };
+            let f = &row[j].1 / k;
+            for (m, k) in r {
+                let w = -(&f * k);
+                match row.iter_mut().find(|q| q.0 == *m) {
+                    Some(q) => q.1 = &q.1 + &w,
+                    None => row.push((m.clone(), w)),
+                }
+            }
+            row.retain(|q| !q.1.is_zero());
+        }
+        if row.is_empty() {
+            return Ok(false);
+        }
+        rows.push(row);
+    }
+    Ok(true)
 }
 /// x^k for k <= top and x^i/p^e for the factors of den.
 fn partial_basis(den: &Poly, top: i64) -> Vec<Elem> {
@@ -89,6 +122,19 @@ pub fn prove(t: &Tower, f: &Elem) -> R<Option<String>> {
     }
     if !roots.is_empty() {
         return if roots.len() == 1 && live.len() == 1 { curve(t, f, roots[0], &on) } else { Ok(None) };
+    }
+    let imag = (0..on.len()).find(|&i| on[i] && t.imag_at() == Some(i));
+    let mut us = [vec![], vec![]];
+    for &i in exps.iter().chain(&pairs) {
+        let osc = matches!(t.g[i].kind, Kind::Sin(_));
+        let u = t.div(&t.g[i].d, &Elem::var(if osc { i + 1 } else { i }))?;
+        if u.is_zero() || (1..u.d.nvars()).any(|j| u.has(j) && !t.g[j].cst) || imag.is_some_and(|j| u.has(j)) {
+            return Ok(None);
+        }
+        us[osc as usize].push(u);
+    }
+    if !independent(t, &us[0])? || !independent(t, &us[1])? {
+        return Ok(None);
     }
     if prims.len() > 1 || (exps.is_empty() && pairs.is_empty() && prims.is_empty()) {
         return Ok(None);
@@ -230,6 +276,9 @@ fn curve(t: &Tower, f: &Elem, y: usize, on: &[bool]) -> R<Option<String>> {
     let Kind::Root(2, r) = &t.g[y].kind else { return Ok(None) };
     let Some(p) = r.n.univariate(0).filter(|_| r.d.is_one()) else { return Ok(None) };
     let n = p.len() - 1;
+    if r.n.gcd(&r.n.derivative(0)).as_constant().is_none() {
+        return Ok(None);
+    }
     if n < 3 || n > 12 || (0..on.len()).any(|i| on[i] && t.g[i].cst && !t.is_alg(i)) {
         return Ok(None);
     }

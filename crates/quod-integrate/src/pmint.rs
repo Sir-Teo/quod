@@ -14,8 +14,7 @@ use quod_poly::{Mono, Poly};
 
 pub struct Found {
     pub f: Expr,
-    pub special: bool,
-    /// Sum of the special parts' derivatives, for the proof that none is avoidable.
+    /// Quantities that must not vanish.
     pub conditions: Vec<Expr>,
 }
 /// p(v) evaluated at an element, coefficients staying put.
@@ -62,6 +61,8 @@ impl Gather {
     }
     /// (1/2 sqrt k) log((w - sqrt k)/(w + sqrt k)) or its arctangent form; derivative w'/(w^2-k).
     fn quad(&mut self, t: &Tower, w: &Elem, we: &Expr, k: &Elem, own: &[usize]) {
+        let flip = crate::pretty::negative(we);
+        let (w, we) = if flip { (&w.neg(), &crate::pretty::negate(we)) } else { (w, we) };
         let ke = t.expr(k);
         let e = if cval(t, k).is_some_and(|v| v > 0.0) {
             let r = sqrt(&ke);
@@ -490,6 +491,154 @@ fn pell_units(t: &mut Tower, g: &mut Gather, on: &[bool], facs: &[Poly]) -> R<()
     }
     Ok(())
 }
+/// Functions A + B s y, s^2 rational, whose only zeros lie over a quadratic q(v) on one
+/// chosen sheet: A^2 - s^2 B^2 p = c q^n. They exist exactly when the difference of the two
+/// sheets is torsion (Abel; Davenport 1981), and are found by linear algebra modulo q^n.
+fn place_units(t: &mut Tower, g: &mut Gather, on: &[bool], facs: &[Poly]) -> R<()> {
+    for y in t.radicals() {
+        if !on[y] {
+            continue;
+        }
+        let Kind::Root(2, r) = t.g[y].kind.clone() else { continue };
+        let vs: Vec<usize> = (0..t.g.len()).filter(|&i| r.n.has_var(i)).collect();
+        let [v] = vs[..] else { continue };
+        if !r.d.is_one() || t.is_alg(v) || t.g[v].cst || !(2..=8).contains(&r.n.degree(v)) {
+            continue;
+        }
+        let p = &r.n;
+        let m = p.degree(v).div_ceil(2) as usize;
+        let uni: Vec<&Poly> = facs.iter().filter(|f| f.univariate(v).is_some() && p.div_exact(f).is_none()).collect();
+        let mut qs: Vec<Poly> = uni.iter().filter(|f| f.degree(v) == 2).map(|f| (*f).clone()).collect();
+        let lin: Vec<&&Poly> = uni.iter().filter(|f| f.degree(v) == 1).collect();
+        if m > 1 {
+            for a in 0..lin.len() {
+                for b in 0..a {
+                    qs.push(lin[a].mul(lin[b]));
+                }
+            }
+        }
+        for q in qs.iter().take(6) {
+            t.fuel.spend(2000)?;
+            let rem = |a: &Poly, q: &Poly| a.divrem_uni(q, v).1;
+            let c = q.univariate(v).unwrap();
+            let half = Rat::frac(1, 2);
+            // sd = 2 c2 v + c1 is a square root of the discriminant modulo q
+            let d = &c[1] * &c[1] - &(&c[0] * &c[2]) * &Rat::from(4);
+            let sd = Poly::from_univariate(&[c[1].clone(), &c[2] * &Rat::from(2)], v);
+            let pq = rem(p, q).univariate(v).unwrap_or_default();
+            let get = |k: usize| pq.get(k).cloned().unwrap_or(Rat::zero());
+            let be = get(1) / (&c[2] * &Rat::from(2));
+            let al = get(0) - &be * &c[1];
+            let nn = &al * &al - &d * &(&be * &be);
+            // candidates (sigma, rho) with sigma p = rho^2 mod q
+            let mut sr: Vec<(Elem, Elem)> = vec![];
+            let mut own = vec![];
+            if be.is_zero() {
+                sr.push((Elem::rat(al.clone()), Elem::rat(al.clone())));
+                sr.push((Elem::rat(&al * &d), Elem::poly(sd.scale(&al))));
+            } else {
+                let (s, o) = sqrt_of(t, &Elem::rat(nn))?;
+                own = o;
+                if m > 1 && s.as_rat().is_none() {
+                    continue;
+                }
+                for sg in [1, -1] {
+                    let si = t.add(&Elem::rat(al.clone()), &s.scale(&Rat::from(sg)))?.scale(&Rat::from(2));
+                    let rho = t.add(&si.scale(&half), &Elem::poly(sd.scale(&be)))?;
+                    sr.push((si, rho));
+                }
+            }
+            for (si, rho) in sr {
+                if si.is_zero() {
+                    continue;
+                }
+                let ab = if m == 1 {
+                    Some((rho.neg(), Elem::int(1)))
+                } else {
+                    let (Some(s0), Some(_)) = (si.as_rat(), rho.d.as_constant()) else { continue };
+                    let sp = p.scale(&s0);
+                    let mut found = None;
+                    for n in m..=(6 + m / 2) {
+                        t.fuel.spend(300 * n * n)?;
+                        let qn = q.pow(n as u32);
+                        // Hensel: rho^2 = s0 p mod q^n
+                        let mut r = rho.n.scale(&rho.d.as_constant().unwrap().recip());
+                        let mut ok = true;
+                        for _ in 0..4 {
+                            let e = rem(&r.mul(&r).sub(&sp), &qn);
+                            if e.is_zero() {
+                                break;
+                            }
+                            let Some((_, iv)) = qn.bezout_uni(&r.scale(&Rat::from(2)), v) else { ok = false; break };
+                            r = rem(&r.sub(&e.mul(&iv)), &qn);
+                        }
+                        if !ok || !rem(&r.mul(&r).sub(&sp), &qn).is_zero() {
+                            break;
+                        }
+                        // B of degree <= n - m with deg(B rho mod q^n) <= n
+                        let cols: Vec<Vec<Rat>> = (0..=n - m)
+                            .map(|k| {
+                                let mut c = rem(&Poly::var_pow(v, k as u32).mul(&r), &qn).univariate(v).unwrap_or_default();
+                                c.resize(2 * n, Rat::zero());
+                                c
+                            })
+                            .collect();
+                        let rows: Vec<Vec<Rat>> = (n + 1..2 * n).map(|i| cols.iter().map(|c| c[i].clone()).collect()).collect();
+                        if let Some(b) = kernel(rows, n - m + 1) {
+                            let b = Poly::from_univariate(&b, v);
+                            let a = rem(&b.mul(&r), &qn).neg();
+                            found = Some((Elem::poly(a), Elem::poly(b)));
+                            break;
+                        }
+                    }
+                    found
+                };
+                let Some((a, b)) = ab else { continue };
+                if a.is_zero() || b.is_zero() {
+                    continue;
+                }
+                // y rarely vanishes, so A/(B y) is the form without needless jumps
+                let w = t.div(&a, &t.mul(&b, &Elem::var(y))?)?;
+                let we = div(&t.expr(&a), &mul(&t.expr(&b), &t.g[y].expr));
+                g.quad(t, &w, &we, &si, &own);
+            }
+        }
+    }
+    Ok(())
+}
+/// A nonzero vector in the null space of a small rational matrix.
+fn kernel(mut a: Vec<Vec<Rat>>, n: usize) -> Option<Vec<Rat>> {
+    let mut piv: Vec<(usize, usize)> = vec![];
+    let mut r = 0;
+    let mut free = None;
+    for c in 0..n {
+        match (r..a.len()).find(|&i| !a[i][c].is_zero()) {
+            Some(i) => {
+                a.swap(r, i);
+                let iv = a[r][c].recip();
+                a[r].iter_mut().for_each(|x| *x = &*x * &iv);
+                for i in 0..a.len() {
+                    if i != r && !a[i][c].is_zero() {
+                        let f = a[i][c].clone();
+                        for j in 0..n {
+                            a[i][j] = &a[i][j] - &(&f * &a[r][j]);
+                        }
+                    }
+                }
+                piv.push((r, c));
+                r += 1;
+            }
+            None => free = free.or(Some(c)),
+        }
+    }
+    let f = free?;
+    let mut out = vec![Rat::zero(); n];
+    out[f] = Rat::one();
+    for (r, c) in piv {
+        out[c] = -&a[r][f];
+    }
+    Some(out)
+}
 /// Smallest (a, b), b != 0, with a^2 - p b^2 constant, p monic of even degree.
 fn pell(p: &[Rat], steps: usize) -> Option<(Vec<Rat>, Vec<Rat>)> {
     let v = |c: &[Rat]| Poly::from_univariate(c, 0);
@@ -546,6 +695,12 @@ pub fn ansatz(t: &Tower, f: &Elem, on: &[bool], o: &Options) -> R<(Poly, Vec<Mon
         }
     }
     let mut den = Poly::one();
+    // Two radicands sharing a factor p: y1 y2/p is still finite over p.
+    for (k, p) in ram.iter().enumerate() {
+        if ram[..k].contains(p) && !ram[..k - ram[..k].iter().rev().position(|r| r == p).unwrap()].iter().rev().skip(1).any(|r| r == p) && !t.is_const_poly(p) {
+            den = t.pmul(&den, p)?;
+        }
+    }
     for (p, e) in &qf {
         let dp = t.dpoly(p)?;
         let special = dp.n.div_exact(p).is_some();
@@ -568,7 +723,27 @@ pub fn ansatz(t: &Tower, f: &Elem, on: &[bool], o: &Options) -> R<(Poly, Vec<Mon
             }
         }
     }
-    let deg = |g: usize| f.n.degree(g) as i64 - f.d.degree(g) as i64 + den.degree(g) as i64;
+    // Degrees at infinity, a root y^m = r counting deg(r)/m.
+    let mut wt: Vec<Vec<f64>> = vec![];
+    for i in 0..n {
+        let w = match &t.g[i].kind {
+            Kind::Root(m, r) if !t.g[i].cst => (0..n)
+                .map(|j| {
+                    let d = |p: &Poly| p.terms().map(|(e, _)| (0..i.min(e.len())).map(|k| e[k] as f64 * if k == j { 1.0 } else { wt[k][j] }).sum::<f64>()).fold(0.0, f64::max);
+                    (d(&r.n) - d(&r.d)) / *m as f64
+                })
+                .collect(),
+            _ => vec![0.0; n],
+        };
+        wt.push(w);
+    }
+    let wdeg = |m: &Mono, j: usize| (0..m.len()).map(|k| m[k] as f64 * if k == j { 1.0 } else { wt[k][j] }).sum::<f64>();
+    let bound = |j: usize| {
+        let under = wt.iter().any(|w| w[j] != 0.0);
+        let d = f.n.terms().map(|(m, _)| wdeg(m, j)).fold(0.0, f64::max) - f.d.degree(j) as f64;
+        (if under { d.max(0.0) } else { d }) + den.degree(j) as f64
+    };
+    let deg = |g: usize| bound(g).floor() as i64;
     let mut out: Vec<Mono> = vec![vec![0; n]];
     let mut exc = vec![0u32];
     // exponent patterns of exponentials that occur, when they only occur as monomials
@@ -615,6 +790,8 @@ pub fn ansatz(t: &Tower, f: &Elem, on: &[bool], o: &Options) -> R<(Poly, Vec<Mon
         }
         (out, exc) = (next, ne);
     }
+    let caps: Vec<(usize, f64)> = (0..n).filter(|&j| on[j] && !t.g[j].cst && wt.iter().any(|w| w[j] != 0.0)).map(|j| (j, bound(j).max(0.0) + o.excess as f64 + 1e-9)).collect();
+    out.retain(|m| caps.iter().all(|&(j, b)| wdeg(m, j) <= b));
     if clean && !exps.is_empty() {
         let pat = |m: &Mono| exps.iter().map(|&i| *m.get(i).unwrap_or(&0)).collect::<Vec<_>>();
         let seen: Vec<Vec<u32>> = f.n.terms().map(|(m, _)| pat(m)).collect();
@@ -629,6 +806,20 @@ pub fn attempt(t: &mut Tower, f: &Elem, o: &Options, none: &mut bool) -> R<Optio
     let (den, monos, facs) = ansatz(t, f, &base_on, o)?;
     let k0: Vec<usize> = (0..t.g.len()).filter(|&i| base_on[i] && t.g[i].cst && t.is_alg(i)).collect();
     let mut g = Gather { c: vec![] };
+    for h in t.logands.clone() {
+        if (0..h.n.nvars()).any(|i| h.n.has_var(i) && !t.g[i].cst && matches!(t.g[i].kind, Kind::Sin(_) | Kind::Cos | Kind::Sinh(_) | Kind::Cosh | Kind::Root(..))) {
+            g.log(t, &h, &[]);
+        }
+    }
+    for i in 0..base_on.len() {
+        // log cos u rather than log(sin u - 1) + log(sin u + 1)
+        if base_on[i] && !t.g[i].cst && matches!(t.g[i].kind, Kind::Cos | Kind::Cosh) {
+            let r = t.relation(i).unwrap().1.n;
+            if facs.iter().any(|p| r.div_exact(p).is_some()) {
+                g.log(t, &Elem::var(i), &[]);
+            }
+        }
+    }
     for p in &facs {
         t.fuel.spend(100)?;
         // choose the variable that makes splitting possible
@@ -649,6 +840,7 @@ pub fn attempt(t: &mut Tower, f: &Elem, o: &Options, none: &mut bool) -> R<Optio
         }
     }
     let _ = pell_units(t, &mut g, &base_on, &facs);
+    let _ = place_units(t, &mut g, &base_on, &facs);
     if o.specials {
         crate::special::candidates(t, f, &base_on, &facs, &mut |c| {
             if !g.c.iter().any(|d| d.expr == c.expr) {
@@ -731,9 +923,7 @@ pub fn solve_with(t: &Tower, f: &Elem, den: &Poly, monos: &[Mono], k0: &[usize],
     }
     let r = t.make(p.n, t.pmul(&p.d, den)?)?;
     let mut out = vec![crate::pretty::rational(t, &r)];
-    let mut special = false;
     for (k, c) in parts {
-        special |= keep[k].special;
         out.push(cand_expr(&keep[k], &t.factored(&c)));
     }
     let mut cs: Vec<Expr> = vec![];
@@ -745,5 +935,5 @@ pub fn solve_with(t: &Tower, f: &Elem, den: &Poly, monos: &[Mono], k0: &[usize],
             }
         }
     }
-    Ok(Some(Found { f: plus(out), special, conditions: cs }))
+    Ok(Some(Found { f: plus(out), conditions: cs }))
 }

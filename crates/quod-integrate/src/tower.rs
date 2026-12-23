@@ -17,6 +17,10 @@ impl Fuel {
     pub fn new(n: u64) -> Fuel {
         Fuel(Rc::new(Cell::new(n.min(i64::MAX as u64) as i64)))
     }
+    /// Leave at most n units.
+    pub fn cap(&self, n: i64) {
+        self.0.set(self.0.get().min(n));
+    }
     pub fn left(&self) -> i64 {
         self.0.get()
     }
@@ -114,6 +118,8 @@ pub struct Tower {
     pub samples: Rc<Vec<Vec<(Expr, f64)>>>,
     /// True when a sign was settled by looking at the sample points.
     pub sampled_sign: bool,
+    /// Likely logarithm arguments, see `note_logands`.
+    pub logands: Vec<Elem>,
     roots: Vec<RootRec>,
     hints: Hints,
     used: [usize; 4],
@@ -124,7 +130,7 @@ const MAX_TERMS: usize = 3000;
 impl Tower {
     pub fn new(x: &Expr, samples: Rc<Vec<Vec<(Expr, f64)>>>, fuel: Fuel) -> Tower {
         let g = vec![Gen { kind: Kind::X, expr: x.clone(), d: Elem::int(1), cst: false, l: 1 }];
-        Tower { g, x: x.clone(), fuel, samples, sampled_sign: false, roots: vec![], hints: Hints::default(), used: [0; 4], hyper: false }
+        Tower { g, x: x.clone(), fuel, samples, sampled_sign: false, logands: vec![], roots: vec![], hints: Hints::default(), used: [0; 4], hyper: false }
     }
     /// The field containing every expression in `es`, and their images.
     pub fn build(es: &[Expr], x: &Expr, samples: Rc<Vec<Vec<(Expr, f64)>>>, fuel: Fuel) -> R<(Tower, Vec<Elem>)> {
@@ -467,6 +473,47 @@ impl Tower {
         }
         self.push(Kind::Root(2, Elem::int(-1)), s("I"), Elem::int(0), true, 1)
     }
+    pub fn imag_at(&self) -> Option<usize> {
+        self.g.iter().position(|g| g.expr.is_sym("I"))
+    }
+    /// Remember denominators of e as likely arguments of logarithms.
+    pub fn note_logands(&mut self, e: &Expr) {
+        let mut bs = vec![];
+        e.any(&mut |u| {
+            if let Some([b, n]) = u.args_of("Power") {
+                if n.as_rat().is_some_and(|r| r.is_neg()) && b.contains(&self.x) && bs.len() < 6 {
+                    bs.push(b.clone());
+                }
+            }
+            false
+        });
+        for b in bs {
+            let n = self.g.len();
+            if let Ok(mut v) = self.elem(&b) {
+                if self.g.len() == n {
+                    // 1 + tan u = (cos u + sin u)/cos u
+                    for i in 0..n {
+                        if !matches!(self.g[i].kind, Kind::Cos | Kind::Cosh) || self.g[i].cst {
+                            continue;
+                        }
+                        for w in [Elem::var(i), Elem::var(i - 1)] {
+                            let mut u = v.clone();
+                            for _ in 0..4 {
+                                if let Ok(z) = self.mul(&u, &w) {
+                                    u = z;
+                                    if u.n.len() + u.d.len() < v.n.len() + v.d.len() {
+                                        v = u.clone();
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    self.logands.push(v);
+                }
+            }
+            self.g.truncate(n);
+        }
+    }
     fn strip_i(&self, key: &Elem) -> R<Option<Elem>> {
         let Some(i) = self.g.iter().position(|g| g.expr.is_sym("I")) else { return Ok(None) };
         if key.n.degree(i) != 1 {
@@ -547,6 +594,11 @@ impl Tower {
         for (c, key) in Tower::split(u) {
             let sc = if let (false, Some(v)) = (hyp, self.special_angle(&key, &c)?) {
                 v
+            } else if self.is_const(&key) {
+                // plain constants, their relation left unused
+                let ang = self.expr(&key.scale(&c.abs()));
+                let si = self.param(&f(if hyp { "Sinh" } else { "Sin" }, &ang));
+                (si.scale(&Rat::from(if c.is_neg() { -1 } else { 1 })), self.param(&f(if hyp { "Cosh" } else { "Cos" }, &ang)))
             } else {
                 let mut hit = None;
                 let mut h = 0;
@@ -675,6 +727,19 @@ impl Tower {
         }
         Elem::var(self.push(Kind::Sign, e, Elem::int(0), true, 1))
     }
+    fn always_one(&mut self, e: &Expr) -> bool {
+        let mut n = 0;
+        for p in self.samples.iter() {
+            if let Some(v) = num::eval(e, p).filter(|v| v.finite()) {
+                if (v.re - 1.0).abs() > 1e-6 || v.im.abs() > 1e-6 {
+                    return false;
+                }
+                n += 1;
+            }
+        }
+        self.sampled_sign |= n > 0;
+        n > 0
+    }
     fn const_root(&mut self, p: &Rat, e: &Rat) -> R<Elem> {
         let w = e.floor().to_i64().ok_or(Stop::Unsupported)?;
         let fr = e - &Rat::from(w);
@@ -791,6 +856,29 @@ impl Tower {
             Ok(Elem::var(i))
         };
         let nq = self.pmul(&v.n, &v.d)?;
+        if m > 2 && !cst && !has_alg && nq.len() <= 60 {
+            // p^(m a + b) comes out as p^a when that is right at every sample point
+            self.fuel.spend(200 + nq.len() * 20)?;
+            let (mut fs, neg) = (vec![], quod_poly::factor(&v.n).0.is_neg() != quod_poly::factor(&v.d).0.is_neg());
+            for (p, sg) in [(&v.n, 1i64), (&v.d, -1)] {
+                fs.extend(quod_poly::factor(p).1.into_iter().map(|(p, k)| (p, k as i64 * sg)));
+            }
+            let mi = m as i64;
+            let g = fs.iter().fold(mi, |g, f| quod_num::Int::from(g).gcd(&quod_num::Int::from(f.1)).to_i64().unwrap_or(1));
+            if !neg && (g > 1 || fs.iter().any(|f| f.1 >= mi || f.1 <= -mi)) {
+                let (mut h, mut r) = (Elem::int(1), Elem::int(1));
+                for (p, k) in &fs {
+                    let p = Elem::poly(p.clone());
+                    h = self.mul(&h, &self.powi(&p, k.div_euclid(mi))?)?;
+                    r = self.mul(&r, &self.powi(&p, k.rem_euclid(mi) / g)?)?;
+                }
+                let guess = mul(&self.expr(&h), &pow(&self.expr(&r), &q(1, mi / g)));
+                if guess != whole && self.always_one(&div(&whole, &guess)) {
+                    let y = if mi == g { r } else { self.pow_rat(&r, &Rat::frac(1, mi / g))? };
+                    return self.mul(&h, &y);
+                }
+            }
+        }
         if m != 2 || has_alg || nq.len() > 60 {
             // y^m = n q^(m-1), root = y/q
             let mut r = v.n.clone();
