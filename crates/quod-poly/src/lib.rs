@@ -456,28 +456,8 @@ impl Poly {
             if x.bits() * (d + 1) > 30_000 {
                 return None;
             }
-            let mut h = a.at(v, &x)?.guess_gcd(&b.at(v, &x)?)?;
-            // The digits of the value in base x, from -x/2 to x/2, are the coefficients.
-            let (half, mut g, mut k) = (x.shr(1), Poly::zero(), 0);
-            while !h.is_zero() {
-                let mut up = Poly::zero();
-                for (m, c) in &h.t {
-                    let (mut q, mut r) = c.num().div_floor(&x);
-                    if r > half {
-                        (q, r) = (q + Int::ONE, r - &x);
-                    }
-                    let mut n = m.clone();
-                    n.resize(n.len().max(v + 1), 0);
-                    n[v] = k;
-                    trim(&mut n);
-                    g.add_term(n, r.into());
-                    up.add_term(m.clone(), q.into());
-                }
-                if !work::spend(16 * h.len() as u64) || k as usize > d {
-                    return None;
-                }
-                (h, k) = (up, k + 1);
-            }
+            let h = a.at(v, &x)?.guess_gcd(&b.at(v, &x)?)?;
+            let g = h.unfold(v, &x, d)?;
             let g = g.try_primitive()?;
             if a.try_div(&g).is_some() && b.try_div(&g).is_some() {
                 return Some(g.scale(&c.into()));
@@ -485,6 +465,31 @@ impl Poly {
             x = &(&x * &Int::from(73794)) / &Int::from(27011);
         }
         None
+    }
+    /// The polynomial in `v` whose value at `v = x` is this one: the digits of its whole coefficients in base `x`, from -x/2
+    /// to x/2, are the coefficients. `None` if its degree is above `d`.
+    fn unfold(mut self, v: usize, x: &Int, d: usize) -> Option<Poly> {
+        let (half, mut g, mut k) = (x.shr(1), Poly::zero(), 0);
+        while !self.is_zero() {
+            let mut up = Poly::zero();
+            for (m, c) in &self.t {
+                let (mut q, mut r) = c.num().div_floor(x);
+                if r > half {
+                    (q, r) = (q + Int::ONE, r - x);
+                }
+                let mut n = m.clone();
+                n.resize(n.len().max(v + 1), 0);
+                n[v] = k;
+                trim(&mut n);
+                g.add_term(n, r.into());
+                up.add_term(m.clone(), q.into());
+            }
+            if !work::spend(16 * self.len() as u64) || k as usize > d {
+                return None;
+            }
+            (self, k) = (up, k + 1);
+        }
+        Some(g)
     }
     /// Dense univariate coefficients, if only variable `v` occurs.
     pub fn univariate(&self, v: usize) -> Option<Vec<Rat>> {

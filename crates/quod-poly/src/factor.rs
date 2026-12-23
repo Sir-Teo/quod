@@ -1,6 +1,6 @@
 //! Factorization over the rationals: Yun squarefree decomposition, then Zassenhaus
-//! (modular factorization, Hensel lifting, recombination). Several variables are
-//! reduced to one by Kronecker substitution.
+//! (modular factorization, Hensel lifting, recombination). With several variables, one of
+//! them is set to a large number, and the factors are read off the digits of theirs.
 use crate::modp::{self, P};
 use crate::Poly;
 use quod_num::{prime, work, Int, Rat};
@@ -85,7 +85,95 @@ fn irreducibles(f: &Poly) -> (Vec<Poly>, bool) {
             }
         }
     }
-    kronecker(f, &vars).unwrap_or_else(|| (vec![f.clone()], false))
+    by_value(f, &vars).or_else(|| kronecker(f, &vars)).unwrap_or_else(|| (vec![f.clone()], false))
+}
+/// The factors of `f`, primitive in the first variable, from those of its value at a large number for the last one. The value
+/// has more factors than `f` for few numbers only.
+fn by_value(f: &Poly, vars: &[usize]) -> Option<(Vec<Poly>, bool)> {
+    let f = f.primitive().1;
+    let lc = f.lc(vars[0]);
+    let height = |p: &Poly| p.terms().map(|(_, c)| c.num().abs()).max().unwrap_or(Int::ONE);
+    // The coefficients of all factors together are below E^degrees times those of `f` (Gelfond), and `lc` comes on top.
+    let degrees: u32 = vars.iter().map(|&v| f.degree(v)).sum();
+    let bound = &(&height(&f) * &height(&lc)) * &Int::from(lc.len() as i64);
+    let safe = (&bound * &Int::from(3).pow(degrees as u64)).shl(1) + Int::from(29);
+    // Smaller numbers mostly do.
+    let small = height(&f).shl(3) + Int::from(29);
+    let next = |x: &Int| &(x * &Int::from(73794)) / &Int::from(27011);
+    let tries = [small.clone(), next(&small), next(&next(&small))].into_iter().filter(|x| *x < safe).map(|x| (x, false));
+    let mut best: Option<(Vec<Poly>, bool)> = None;
+    for (x, sure) in tries.chain([(safe.clone(), true), (next(&safe), true)]) {
+        if let Some((fs, full, matched)) = at_value(&f, &lc, vars, &x) {
+            // As many factors as the value has: each of them is irreducible.
+            if matched {
+                return Some((fs, full));
+            }
+            if sure && best.as_ref().is_none_or(|b| fs.len() < b.0.len()) {
+                best = Some((fs, full));
+            }
+        }
+        if !work::spend(1) {
+            return None;
+        }
+    }
+    best
+}
+/// The factors, whether those of the value were known to be irreducible, and whether there were as many.
+fn at_value(f: &Poly, lc: &Poly, vars: &[usize], x: &Int) -> Option<(Vec<Poly>, bool, bool)> {
+    let (v, w) = (vars[0], *vars.last()?);
+    let digits = (f.degree(w) + lc.degree(w)) as usize;
+    if x.bits() * (digits + 1) > 60_000 || !work::spend(1000) {
+        return None;
+    }
+    let g = f.at(w, x)?;
+    if g.degree(v) != f.degree(v) {
+        return None;
+    }
+    let (_, fs, full) = factor_full(&g);
+    let fs: Vec<(Poly, u32)> = fs.into_iter().filter(|p| p.0.has_var(v)).collect();
+    if fs.len() > 16 || fs.iter().any(|p| p.1 != 1) {
+        return None;
+    }
+    let mut pieces: Vec<Poly> = fs.into_iter().map(|p| p.0).collect();
+    let (top, many) = (lc.at(w, x)?, pieces.len());
+    let (mut rest, mut out, mut size) = (f.clone(), vec![], 1);
+    while size * 2 <= pieces.len() {
+        let mut found = None;
+        for s in subsets(pieces.len(), size) {
+            let mut h = s[1..].iter().try_fold(pieces[s[0]].clone(), |a, &i| a.try_mul(&pieces[i]))?;
+            // The factor times the rest of the leading coefficient.
+            let Some(k) = top.try_div(&h.lc(v)) else { continue };
+            h = h.try_mul(&k)?;
+            if h.terms().any(|(_, c)| !c.is_int()) {
+                continue;
+            }
+            let Some(g) = h.unfold(w, x, digits) else { continue };
+            let c = g.content_in(v)?;
+            let g = g.try_div(&c)?.primitive().1;
+            if let Some(q) = rest.try_div(&g) {
+                found = Some((s, g, q));
+                break;
+            }
+        }
+        if !work::spend(1) {
+            return None;
+        }
+        match found {
+            Some((s, g, q)) => {
+                out.push(g);
+                rest = q.primitive().1;
+                let mut i = 0;
+                pieces.retain(|_| {
+                    i += 1;
+                    !s.contains(&(i - 1))
+                });
+            }
+            None => size += 1,
+        }
+    }
+    out.push(rest);
+    let matched = out.len() == many;
+    Some((out, full, matched))
 }
 fn kronecker(f: &Poly, vars: &[usize]) -> Option<(Vec<Poly>, bool)> {
     let d = vars.iter().map(|&v| f.degree(v)).max()? as u64 + 1;
@@ -292,6 +380,12 @@ fn factor_z(f: &Z) -> (Vec<Z>, bool) {
             let c0 = zmod(&vec![c0], &pk).pop().unwrap_or(Int::ZERO);
             if c0.is_zero() || !(&l * &rest[0]).divrem(&c0).1.is_zero() {
                 continue;
+            }
+            // Schoolbook products of numbers as long as `pk`.
+            let words = pk.bits() as u64 / 64 + 1;
+            if !work::spend((rest.len() * lifted.len()) as u64 * size as u64 * words * (words + 8)) {
+                full = false;
+                break;
             }
             let g = s.iter().fold(vec![l], |a, &i| zmod(&zmul(&a, &lifted[i]), &pk));
             let g = zprim(&g);
