@@ -22,6 +22,8 @@ fn no_second_kernel_and_no_hidden_state() {
         ("quod-poly/src/factor.rs", "whether factoring gave up, read by its caller"),
         ("quod-engine", "the old evaluator"),
         ("quod-wasm", "the one session of a page"),
+        ("quod-special/src/real.rs", "its own precision and budget, until it uses those of quod-num, and tables of constants"),
+        ("quod-work/src/real.rs", "the budget of one report and signs already found, both reset when a report starts"),
     ];
     let mut files = vec![];
     for c in std::fs::read_dir(crates).unwrap().map(|e| e.unwrap().path().join("src")).filter(|p| p.is_dir()) {
