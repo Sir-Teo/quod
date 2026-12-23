@@ -1,4 +1,5 @@
 //! `ask <question>...`, `page <question>...` (as the web page answers), `eval <expression>...`, `help <name>`, `complete <part>`, `about <question>`, `gate [area]`, `teeth [area]`, `review [area]`, `lock`, `draw <question>`, `credits`, `score`
+#![forbid(unsafe_code)]
 use quod_host::{gate, help, page};
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();

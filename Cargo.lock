@@ -60,6 +60,7 @@ dependencies = [
  "quod-ask",
  "quod-engine",
  "quod-expr",
+ "quod-graphics",
  "quod-host",
  "quod-kernel",
  "quod-num",

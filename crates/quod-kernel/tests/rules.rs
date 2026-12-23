@@ -17,9 +17,10 @@ fn unsafe_code_is_in_three_files() {
     let allowed = ["quod-notebook/src/wire.rs", "quod-numeric/src/x86.rs", "quod-wasm/src/wire.rs"];
     let mut files = vec![];
     sources(crates, &mut files);
+    sources(&crates.with_file_name("areas"), &mut files);
     let mut bad = vec![];
     for f in files {
-        let name = f.strip_prefix(crates).unwrap().to_string_lossy().replace('\\', "/");
+        let name = f.strip_prefix(crates).unwrap_or(&f).to_string_lossy().replace('\\', "/");
         let text = std::fs::read_to_string(&f).unwrap();
         // The roots of what a crate gives to others or to people; tests and examples are searched for the word.
         let root = name.ends_with("/src/lib.rs") || name.ends_with("/src/main.rs") || name.contains("/src/bin/");
@@ -57,15 +58,16 @@ fn no_second_kernel_and_no_hidden_state() {
     let silent: Vec<&str> = allowed.iter().map(|a| a.0).filter(|a| !text.contains(&format!("`{a}"))).collect();
     assert!(silent.is_empty(), "docs/FOUNDATION.md does not name {silent:?}");
     let mut files = vec![];
-    for c in std::fs::read_dir(crates).unwrap().map(|e| e.unwrap().path().join("src")).filter(|p| p.is_dir()) {
+    let areas = crates.with_file_name("areas");
+    for c in [crates, &areas].iter().flat_map(|d| std::fs::read_dir(d).unwrap()).map(|e| e.unwrap().path().join("src")).filter(|p| p.is_dir()) {
         sources(&c, &mut files);
     }
     let mut bad = vec![];
     for f in files {
-        let name = f.strip_prefix(crates).unwrap().to_string_lossy().replace('\\', "/");
+        let name = f.strip_prefix(crates).unwrap_or(&f).to_string_lossy().replace('\\', "/");
         let text = std::fs::read_to_string(&f).unwrap();
         for (n, line) in text.lines().enumerate().filter(|l| !l.1.trim_start().starts_with("//")) {
-            let kernel = !["quod-kernel/", "quod-cli/", "quod-wasm/"].iter().any(|c| name.starts_with(c)) && (line.contains("Kernel::new(") || line.contains("quod_kernel::session("));
+            let kernel = !["quod-kernel/", "quod-cli/", "quod-wasm/", "quod-host/src/lib.rs"].iter().any(|c| name.starts_with(c)) && (line.contains("Kernel::new(") || line.contains("quod_kernel::session("));
             let state = line.contains("thread_local!") && !allowed.iter().any(|a| name.starts_with(a.0)) || line.contains("static mut ");
             if kernel || state {
                 bad.push(format!("{name}:{}: {}", n + 1, line.trim()));

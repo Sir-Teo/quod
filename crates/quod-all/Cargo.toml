@@ -21,5 +21,6 @@ area-motion = { path = "../../areas/motion" }
 area-planets = { path = "../../areas/planets" }
 
 [dev-dependencies]
+quod-graphics.workspace = true
 quod-special.workspace = true
 quod-num.workspace = true

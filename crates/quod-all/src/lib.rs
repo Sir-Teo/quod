@@ -1,4 +1,5 @@
 //! All areas and all doors in one program.
+#![forbid(unsafe_code)]
 include!(concat!(env!("OUT_DIR"), "/areas.rs"));
 pub mod door;
 pub mod lock;

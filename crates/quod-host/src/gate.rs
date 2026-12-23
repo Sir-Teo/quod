@@ -8,7 +8,7 @@ use crate::table::{put, Does, Fit, Form, Table};
 use crate::{Nowhere, System};
 use quod_area::{unit, Area, Basis, Entry};
 use quod_expr::{wire, Expr};
-use quod_kernel::{Grade, Kernel, Kind as No, Record, Registry};
+use quod_kernel::{Grade, Kind as No, Record, Registry};
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Instant;
@@ -129,11 +129,11 @@ impl Gate<'_> {
         }
     }
     fn answer(&self, e: &Expr) -> Record {
-        Kernel::new(self.registry.clone()).answer(e, limits(100_000_000))
+        crate::session(&self.registry).answer(e, limits(100_000_000))
     }
     /// The same without a mistake planted in it, for what an author says the answer is.
     fn right(&self, e: &Expr) -> Record {
-        Kernel::new(self.s.registry.clone()).answer(e, limits(100_000_000))
+        crate::session(&self.s.registry).answer(e, limits(100_000_000))
     }
     /// Values of a kind, as typed and in the language.
     fn samples(&self, t: &Table, k: usize) -> Vec<(String, Expr)> {

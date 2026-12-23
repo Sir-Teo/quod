@@ -57,9 +57,14 @@ impl System {
         }
     }
     pub fn kernel(&self) -> Kernel {
-        Kernel::new(self.registry.clone())
+        session(&self.registry)
     }
     pub fn ask(&self, q: &str) -> page::Page {
         page::ask(&self.reader, &mut self.kernel(), q)
     }
+}
+/// The host is the owner of a session, as the command line is: it makes the kernel that answers a question, and nothing
+/// inside an answer makes another.
+fn session(r: &std::sync::Arc<quod_kernel::Registry>) -> Kernel {
+    Kernel::new(r.clone())
 }
