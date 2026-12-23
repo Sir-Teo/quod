@@ -476,6 +476,13 @@ pub(super) fn replace_all(cx: &mut Cx, a: &[Val]) -> R {
     cx.spend(list.len() as u64)?;
     let set = cx.kernel()?.rule_set(r)?;
     if set.plain {
+        if cx.explains() {
+            // All of them happen at once, so this is one line.
+            let to = e.rebuild_with(&|e| set.lits.get(e).map(|k| set.rules[*k].shown.1.clone()), &mut |e| e);
+            if to != *e {
+                cx.step(Step::new("replacement", e.clone(), to).with(r.clone()));
+            }
+        }
         return Ok(Out::Eval(literal(cx, &a[0], &set, &rp)));
     }
     let p = a[0].prov();

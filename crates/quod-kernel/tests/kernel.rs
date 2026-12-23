@@ -524,6 +524,49 @@ fn return_ends_one_definition() {
         ("1+Function[Return[1];2][]", "2"), ("j[0]:=Return[k[]]\nk[]:=(Return[1];2)\n1+j[0]", "2"),
     ]);
 }
+/// `Return` leaves the definition also from inside a scope or an argument of a scope.
+#[test]
+fn return_passes_through_scopes() {
+    all(&[
+        ("f[x_]:=Module[{y=Return[7]},y+1]\n1+f[1]", "8"), ("f[x_]:=(Module[{y=1},Return[y]];5)\n1+f[1]", "2"),
+        ("f[x_]:=(With[{y=1},Return[y]];5)\n1+f[1]", "2"), ("f[x_]:=(Block[{c=3},Return[c]];5)\nf[1]", "3"),
+    ]);
+}
+/// What is taken for granted when a name has no value yet, and what becomes of it when the name gets one.
+#[test]
+fn choices_that_could_not_be_made() {
+    let gone = |c: &str| format!("Indeterminate | note The value depended on a condition that does not hold here: {c}");
+    all(&[
+        ("w=Which[c<1,2,True,3]\nc=0\nw", "2"), ("w=Which[c<1,2,True,3]\nc=1\nw", "3"), ("Switch[c,1,a,_,b]", "b | taking c != 1"),
+        ("w=Switch[c,1,a,_,b]\nc=1\nw", &gone("c != 1")), ("w=Switch[c,1,a,_,b]\nc=2\nw", "b"),
+        // An assignment that waits for `k` does not depend on what the test looked at on the way.
+        ("a=1\nIf[k<=If[1<c,2,7],a=3]\nc=2\na", "1 | taking !k <= 2"),
+        // The variable of a `Block` has its old value again afterwards, whichever branch it was.
+        ("b=2\nIf[c<1,Block[{b=3},b]]\nc=0\nb", "2"), ("b=2\nIf[c<1,b=3]\nc=0\nb", &gone("!c < 1")),
+        ("r={##}&[If[c<1,1,3],5]\nc=0\nr", "{1,5}"),
+        // A call that could not be evaluated is no data.
+        ("Length[Cases[x,_]]", "Length[Cases[x,_]]"), ("Count[Position[x,1],_]", "Count[Position[x,1],_]"),
+    ]);
+}
+#[test]
+fn sequences_stay_together_in_assignments_and_rules() {
+    all(&[
+        ("{1,2}//.{p__}:>Sequence[p]", "Sequence[1,2]"), ("{1,2}/.{p___}:>{p,0}", "{1,2,0}"), ("{1,2}/.{p___}:>(a=p)\n{a}", "{1,2}"), ("{1,2}/.{p___}:>Hold[p]", "Hold[1,2]"),
+    ]);
+}
+/// One line for each definition and each rule that was used.
+#[test]
+fn definitions_and_replacements_are_explained() {
+    let mut k = session();
+    k.input("f[x_]:=x^2").unwrap();
+    k.explain(true);
+    let mut rules = |q: &str| k.input(q).unwrap().steps().iter().map(|s| s.rule).collect::<Vec<_>>();
+    assert_eq!(rules("f[3]"), ["definition"]);
+    assert_eq!(rules("g[a]/.g[t_]:>t"), ["replacement"]);
+    assert_eq!(rules("{a,b,a}/.{a->1,b->2}"), ["replacement"]);
+    assert!(rules("c/.a->1").is_empty());
+    assert!(rules("1+1").is_empty());
+}
 /// What did not happen because of a condition depends on it too.
 #[test]
 fn what_did_not_happen_is_a_consequence() {
