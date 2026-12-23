@@ -355,7 +355,9 @@ fn tidy(x: f64) -> f64 {
     if x.is_nan() { f64::NAN } else { x + 0.0 }
 }
 fn bucket(s: Sym) -> u64 {
-    if s.is_fixed() || s.as_local().is_some() { 0 } else { 1 << (s.stable_hash() >> 58) }
+    // Definitions can be kept with values that carry a unit, an error or a source, so these are seen like names of the user.
+    let carries = matches!(s, sym::QUANTITY | sym::AROUND | sym::SOURCED);
+    if s.is_fixed() && !carries || s.as_local().is_some() { 0 } else { 1 << (s.stable_hash() >> 58) }
 }
 /// The bucket bit used for a symbol in `Expr::bloom`.
 pub fn symbol_bit(s: Sym) -> u64 {

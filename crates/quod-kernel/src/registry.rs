@@ -85,6 +85,26 @@ pub enum Found {
     /// `D[D[f, x], y]` for `D[f, x, y]`. It is evaluated, and what it rests on is what the answer rests on.
     Again(Expr),
 }
+/// Code with data of its own: one piece of code behind many entries, as for the areas.
+pub trait Body: Send + Sync {
+    fn call(&self, cx: &mut Cx, args: &[Expr]) -> Result<Said, Stop>;
+    /// As [`Answers`], for what `call` found with a proof.
+    fn answers(&self, _args: &[Expr], _value: &Expr, _claim: &Expr) -> bool {
+        false
+    }
+    /// Does it look for an answer, so that a call left standing means that none was found?
+    fn searches(&self) -> bool {
+        false
+    }
+    /// As [`Function::binds`].
+    fn binds(&self, _args: &[Expr]) -> Vec<Expr> {
+        vec![]
+    }
+}
+pub enum Said {
+    Out(Out),
+    Found(Found),
+}
 pub type Run = fn(&mut Cx, &[Expr]) -> Result<Out, Stop>;
 /// Gets the head, `F[data]`, and the arguments of `F[data][arguments]`.
 pub type OnHead = fn(&mut Cx, &Expr, &[Expr]) -> Result<Out, Stop>;
@@ -100,6 +120,8 @@ pub(crate) enum Imp {
     Run(Basis, Run),
     /// Anything that looks for an answer.
     Search(Search, Answers),
+    /// Says itself what it rests on, and in each call whether it computed or searched.
+    Body(&'static dyn Body),
     /// Sees what each element depends on. Only this crate can make one.
     Parts(fn(&mut Cx, &[crate::Val]) -> Result<Out, Stop>),
     /// Control flow, scoping and definitions: part of the evaluator.
@@ -154,6 +176,10 @@ impl Function {
     /// claims that every result is a definition or exact arithmetic; it is written in the table so that it is reviewed.
     pub const fn run(mut self, by: Basis, f: Run) -> Function {
         self.imp = Imp::Run(by, f);
+        self
+    }
+    pub const fn body(mut self, f: &'static dyn Body) -> Function {
+        self.imp = Imp::Body(f);
         self
     }
     pub const fn search(mut self, f: Search, answers: Answers) -> Function {
@@ -341,7 +367,7 @@ impl Registry {
     }
     /// Does it look for an answer, so that a call left standing means that none was found?
     pub(crate) fn searches(&self, s: Sym) -> bool {
-        self.entry(s).is_some_and(|e| [Some(&e.f), e.behind.as_ref()].into_iter().flatten().any(|f| matches!(f.imp, Imp::Search(..))))
+        self.entry(s).is_some_and(|e| [Some(&e.f), e.behind.as_ref()].into_iter().flatten().any(|f| match f.imp { Imp::Search(..) => true, Imp::Body(b) => b.searches(), _ => false }))
     }
     /// Where the call of `s` with these arguments is defined.
     pub(crate) fn domain(&self, s: Sym, args: &[Expr]) -> Option<Expr> {

@@ -12,7 +12,7 @@ impl Kernel {
         let mut inner = binds.map(|b| (b, f.nearly));
         let behind = self.reg.behind(h, n).map(|f| (f.imp, f.binds, f.nearly));
         // Rules by which numbers are computed, and searches, take what they do not know for an unknown number.
-        let looks = matches!(imp, Imp::Run(..)) && f.attrs & (attr::NUMERIC | attr::GENERIC) == 0;
+        let looks = matches!(imp, Imp::Run(..) | Imp::Body(_)) && f.attrs & (attr::NUMERIC | attr::GENERIC) == 0;
         if n == 1 && lo > 1 && f.attrs & (attr::OPERATOR | attr::OPERATOR_LAST) != 0 {
             return Ok(self.rebuild(Expr::symbol(h), Some(&e), base));
         }
@@ -80,7 +80,10 @@ impl Kernel {
                 self.cx.noted = self.cx.noted.wrapping_add(1);
             }
         }
-        let bound = inner.map(|(b, nearly)| (b(&self.vals[base..]), nearly));
+        let mut bound = inner.map(|(b, nearly)| (b(&self.vals[base..]), nearly));
+        if let Imp::Body(b) = imp {
+            bound = Some((b.binds(&self.vals[base..]), false)).filter(|b| !b.0.is_empty());
+        }
         let mut p = self.drop_args(base);
         if let (true, Ok(Out::Done(v) | Out::Eval(v))) = (cases, &out) {
             p = p.covered(v);
@@ -99,7 +102,7 @@ impl Kernel {
         match imp {
             Imp::Core | Imp::Inert => Ok(Out::Same),
             // Whatever it said about the `If`, it might be another thing about the branch.
-            Imp::Run(..) if looks && self.vals[base..].iter().any(|v| v.head_sym().is_some_and(crate::cx::is_branch)) => Ok(Out::Same),
+            Imp::Run(..) | Imp::Body(_) if looks && self.vals[base..].iter().any(|v| v.head_sym().is_some_and(crate::cx::is_branch)) => Ok(Out::Same),
             Imp::Run(by, f) => {
                 let r = self.lend(base, f);
                 if !matches!(r, Ok(Out::Same)) {
@@ -116,38 +119,50 @@ impl Kernel {
                 }
                 r
             }
+            Imp::Body(b) => match self.lend(base, |cx, a| b.call(cx, a)) {
+                Err(s) => Err(s),
+                Ok(Said::Out(o)) => Ok(o),
+                Ok(Said::Found(f)) => {
+                    let bound = b.binds(&self.vals[base..]);
+                    self.found(h, Ok(f), &|a, v, c| b.answers(a, v, c), bound, base, proof)
+                }
+            },
             Imp::Search(f, answers) => {
                 let found = self.lend(base, f);
-                let (v, basis) = match found {
-                    Err(s) => (Err(s), Basis::Exact),
-                    Ok(Found::Nothing) => (Ok(None), Basis::Exact),
-                    Ok(Found::Again(e)) => return Ok(if e.head().is(h) && e.args() == &self.vals[base..] { Out::Same } else { Out::Eval(e) }),
-                    Ok(Found::Proved(v, p)) if !p.is_trivial() && answers(&self.vals[base..], &v, p.claim()) => {
-                        *proof = Some(Arc::new(p));
-                        (Ok(Some(v)), Basis::Exact)
-                    }
-                    // A proof of something else, or of nothing, is not evidence for this answer.
-                    Ok(Found::Proved(v, _) | Found::Weak(v, Basis::Exact)) => (Ok(Some(v)), Basis::Unchecked),
-                    Ok(Found::Weak(v, b)) => (Ok(Some(v)), b),
-                };
-                match v {
-                    Err(s) => Err(s),
-                    // The question again: nothing was found.
-                    Ok(Some(v)) if v.head().is(h) && v.args() == &self.vals[base..] => Ok(Out::Same),
-                    Ok(None) => Ok(Out::Same),
-                    Ok(Some(v)) => {
-                        if let Some(p) = proof {
-                            self.cx.used = std::mem::take(&mut self.cx.used).vouched();
-                            self.cx.todo.extend(p.conditions().iter().map(|c| Cond::new(c.clone(), Why::Rewrite)));
-                        }
-                        self.cx.used.join(&Prov::basis_of(basis));
-                        // The checker compares where both sides are defined. A variable that only the question has, as in
-                        // an integral from 0 to 1, is no matter of the answer.
-                        let bound = binds.map_or(vec![], |f| f(&self.vals[base..]));
-                        let args = self.vals[base..].to_vec();
-                        args.iter().try_for_each(|a| self.cx.needs(a, std::slice::from_ref(&v), &|c| bound.iter().any(|x| c.contains(x)))).map(|_| Out::Eval(v))
-                    }
+                let bound = binds.map_or(vec![], |f| f(&self.vals[base..]));
+                self.found(h, found, &answers, bound, base, proof)
+            }
+        }
+    }
+    /// What a search found, with the weight of its evidence.
+    fn found(&mut self, h: Sym, found: R<Found>, answers: &dyn Fn(&[Expr], &Expr, &Expr) -> bool, bound: Vec<Expr>, base: usize, proof: &mut Option<Arc<Proof>>) -> R<Out> {
+        let (v, basis) = match found {
+            Err(s) => (Err(s), Basis::Exact),
+            Ok(Found::Nothing) => (Ok(None), Basis::Exact),
+            Ok(Found::Again(e)) => return Ok(if e.head().is(h) && e.args() == &self.vals[base..] { Out::Same } else { Out::Eval(e) }),
+            Ok(Found::Proved(v, p)) if !p.is_trivial() && answers(&self.vals[base..], &v, p.claim()) => {
+                *proof = Some(Arc::new(p));
+                (Ok(Some(v)), Basis::Exact)
+            }
+            // A proof of something else, or of nothing, is not evidence for this answer.
+            Ok(Found::Proved(v, _) | Found::Weak(v, Basis::Exact)) => (Ok(Some(v)), Basis::Unchecked),
+            Ok(Found::Weak(v, b)) => (Ok(Some(v)), b),
+        };
+        match v {
+            Err(s) => Err(s),
+            // The question again: nothing was found.
+            Ok(Some(v)) if v.head().is(h) && v.args() == &self.vals[base..] => Ok(Out::Same),
+            Ok(None) => Ok(Out::Same),
+            Ok(Some(v)) => {
+                if let Some(p) = proof {
+                    self.cx.used = std::mem::take(&mut self.cx.used).vouched();
+                    self.cx.todo.extend(p.conditions().iter().map(|c| Cond::new(c.clone(), Why::Rewrite)));
                 }
+                self.cx.used.join(&Prov::basis_of(basis));
+                // The checker compares where both sides are defined. A variable that only the question has, as in
+                // an integral from 0 to 1, is no matter of the answer.
+                let args = self.vals[base..].to_vec();
+                args.iter().try_for_each(|a| self.cx.needs(a, std::slice::from_ref(&v), &|c| bound.iter().any(|x| c.contains(x)))).map(|_| Out::Eval(v))
             }
         }
     }
