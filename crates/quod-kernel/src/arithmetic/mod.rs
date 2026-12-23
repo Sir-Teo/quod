@@ -3,7 +3,7 @@ pub mod arith;
 mod simplify;
 
 use crate::prov::Basis::*;
-use crate::registry::{attr::*, f, later, Function, Out, Package};
+use crate::registry::{attr::*, f, Function, Out, Package};
 use crate::{Cx, Stop};
 use quod_expr::{sym, Expr};
 use simplify::{integrate, simplify};
@@ -13,17 +13,9 @@ type R = Result<Out, Stop>;
 pub const PACKAGE: Package = Package { name: "arithmetic", version: env!("CARGO_PKG_VERSION"), functions: FUNCTIONS, prelude: "" };
 
 const FUNCTIONS: &[Function] = &[
-    later("AddTo", "x += v adds v to x"),
-    later("SubtractFrom", "x -= v subtracts v from x"),
-    later("TimesBy", "x *= v multiplies x by v"),
-    later("DivideBy", "x /= v divides x by v"),
-    later("Increment", "x++ adds 1 to x"),
-    later("Decrement", "x-- subtracts 1 from x"),
-    later("PreIncrement", "++x adds 1 to x"),
-    later("PreDecrement", "--x subtracts 1 from x"),
     f("Plus", "a + b").attrs(LISTABLE | NUMERIC | FLAT | ORDERLESS | CANONICAL | ONE_IDENTITY).run(Exact, |cx, a| arith::plus(cx, a).map(Out::Done)).examples(&[("x+1+x", "1+2*x")]),
     f("Times", "a b").attrs(LISTABLE | NUMERIC | FLAT | ORDERLESS | CANONICAL | ONE_IDENTITY).run(Exact, |cx, a| arith::times(cx, a).map(Out::Done)).examples(&[("x*3*x", "3*x^2")]),
-    f("Power", "a^b").attrs(LISTABLE | NUMERIC).args(2, 2).run(Exact, |cx, a| Ok(arith::power(cx, &a[0], &a[1])?.map_or(Out::Same, Out::Done))),
+    f("Power", "a^b").attrs(LISTABLE | NUMERIC | ONE_IDENTITY).args(2, 2).run(Exact, |cx, a| Ok(arith::power(cx, &a[0], &a[1])?.map_or(Out::Same, Out::Done))),
     f("Subtract", "a - b").attrs(LISTABLE).args(2, 2).run(Exact, |_, a| Ok(Out::Eval(Expr::fn2(sym::PLUS, a[0].clone(), Expr::fn2(sym::TIMES, Expr::from(-1), a[1].clone()))))),
     f("Minus", "-a").attrs(LISTABLE).args(1, 1).run(Exact, |_, a| Ok(Out::Eval(Expr::fn2(sym::TIMES, Expr::from(-1), a[0].clone())))),
     f("Divide", "a / b").attrs(LISTABLE).args(2, 2).run(Exact, |_, a| Ok(Out::Eval(Expr::fn2(sym::TIMES, a[0].clone(), Expr::fn2(sym::POWER, a[1].clone(), Expr::from(-1)))))),
