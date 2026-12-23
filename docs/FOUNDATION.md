@@ -373,7 +373,7 @@ Processor time of the whole process, release build, best of 4 runs (kernel: best
 | Program | Before | Now | Kernel |
 |---|---|---|---|
 | start and answer `1` | 3 ms | 3 ms | 2 ms |
-| the single-line questions of the trust gate, one process each | 22.7 s | 20.8 s | - |
+| the single-line questions of the trust gate, one process each | 22.7 s | 20.8 s | 21.8 s with the bridge (20.1 s for the old engine in the same run) |
 | recursive `fib[25]` | 343 ms | 277 ms | 83 ms |
 | 300 memoised values | 10 ms | 11 ms | 3 ms |
 | 1000 stored values, 20,000 look-ups | 730 ms | 429 ms | 15 ms |
