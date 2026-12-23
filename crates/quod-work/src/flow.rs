@@ -1,0 +1,2613 @@
+//! Walk through the working and judge every claim against what came before.
+use crate::calc::{has_integral, main_var, opaque, pretty, resolve, Def, Notes};
+use crate::decide::{self, avoids, compare, crosses, equal_when, holds, only_roots, roots, separate, Diff, Point, Tested};
+use crate::read::{differential_letter, read_piece, Read, Reading, Stmt};
+use crate::real::*;
+use crate::slips::{self, Slip};
+use crate::text::Line;
+use crate::{Check, LineReport, Status, Witness};
+use quod_check::{diff, prove_derivative, prove_equal};
+use quod_engine::{answer, arith, numeric, simplify, solve};
+use quod_expr::Expr;
+use quod_num::{Ball, Rat};
+
+#[derive(Clone, Debug)]
+enum Cur {
+    None,
+    Expr(Expr),
+    Form(Form),
+}
+/// One claim with the words around it.
+struct Item {
+    line: usize,
+    pre: String,
+    post: String,
+    fresh: bool,
+    read: Read,
+}
+struct Flow<'a> {
+    lines: &'a [Line],
+    items: Vec<Item>,
+    /// Index of the item being judged.
+    now: usize,
+    defs: Vec<Def>,
+    cur: Cur,
+    cur_line: Option<usize>,
+    orig: Option<Form>,
+    /// Conditions stated in the working.
+    given: Form,
+    /// "when x = 3"
+    env: Vec<(Expr, Expr)>,
+    anti: Option<Expr>,
+    /// The integrand whose antiderivative is being worked out, for naming slips.
+    goal: Option<Goal>,
+    /// The last expression written, which "= ..." continues.
+    last: Option<(Expr, Notes)>,
+    parent: Option<(Form, Form)>,
+    systems: Vec<(Vec<Form>, Vec<Expr>, Vec<Vec<(Expr, Expr)>>, bool)>,
+    solving: bool,
+    rounded: bool,
+    broken: bool,
+    unread: Option<usize>,
+    identity_of: Option<(Expr, Expr)>,
+    /// y and the letter that stands for dy/dx.
+    implicit: Option<(Expr, Expr)>,
+}
+#[derive(Clone)]
+enum Goal {
+    Diff(Expr, Expr),
+    Anti
+}
+
+const REJECT: &[&str] = &[
+    "reject", "extraneous", "discard", "not valid", "invalid", "doesn't work", "does not work", "fails", "not a solution", "✗", "can't be", "cannot be",
+    "not allowed", "doesn't satisfy", "does not satisfy", "isn't a solution", "throw out", "not in the domain", "no good", "rule out", "ruled out", "ignore",
+    "not true", "false", "contradiction", "not possible", "impossible", "doesn't fit", "outside", "exclude",
+];
+/// Words that show a quantity can't be negative.
+const MEASURE: &[&str] = &["pythagoras", "pythagorean", "length", "hypotenuse", "distance", "radius", "diameter", "triangle", "rectangle", "square", "circle", "speed", "area", "volume", "width", "height", "perimeter", "mass", "age", "cm", "km", "metres", "meters", "positive"];
+const COND: &[&str] = &[
+    "since", "because", "as", "if", "when", "where", "for", "with", "given", "assuming", "assume", "provided", "suppose", "at", "using", "substitute",
+    "substituting", "sub", "plug", "plugging", "putting", "into", "whenever", "that", "domain", "need", "require", "requires", "must", "needs", "range", "interval", "on",
+];
+fn has(s: &str, ws: &[&str]) -> bool {
+    ws.iter().any(|w| s.contains(w))
+}
+fn word(s: &str, ws: &[&str]) -> bool {
+    s.split(|c: char| !(c.is_alphanumeric() || c == '\'')).any(|t| ws.contains(&t))
+}
+
+pub fn run(lines: &[Line], rd: Reading) -> Vec<LineReport> {
+    let mut items = vec![];
+    for (k, l) in lines.iter().enumerate() {
+        for p in &l.pieces {
+            items.push(Item { line: k, pre: p.pre.clone(), post: p.post.clone(), fresh: p.fresh, read: read_piece(p, rd) });
+        }
+    }
+    let mut f = Flow {
+        lines,
+        items,
+        now: 0,
+        defs: vec![],
+        cur: Cur::None,
+        cur_line: None,
+        orig: None,
+        given: Form::All,
+        env: vec![],
+        anti: None,
+        goal: None,
+        last: None,
+        parent: None,
+        systems: vec![],
+        solving: false,
+        rounded: false,
+        broken: false,
+        unread: None,
+        identity_of: None,
+        implicit: None,
+    };
+    let mut out = vec![];
+    for k in 0..lines.len() {
+        out.push(f.line(k));
+    }
+    out
+}
+
+/// Words that change the meaning of a formula in ways this crate doesn't model.
+fn vague(s: &str) -> Option<&'static str> {
+    const WORDS: &[&str] = &["remainder", "mod", "lim", "limit", "sum", "base", "choose", "vector", "matrix", "det", "average", "mean", "probability", "gcd", "lcm", "gcf", "hcf", "floor", "ceil"];
+    const SIGNS: &[&str] = &["%", "∑", "∏", "∞", "≡", "→", "∂", "∇", "×10", "$ ", "€"];
+    s.split(|c: char| !c.is_alphabetic()).find_map(|t| WORDS.iter().find(|w| **w == t)).or_else(|| SIGNS.iter().find(|t| s.contains(**t))).copied()
+}
+fn show_form(f: &Form) -> String {
+    human(&f.to_string())
+}
+fn plain(e: &Expr) -> String {
+    human(&e.to_string())
+}
+fn values(v: &[Expr]) -> Vec<String> {
+    v.iter().map(|e| plain(e)).collect()
+}
+fn point_text(at: &[(Expr, Expr)]) -> String {
+    at.iter().map(|(k, v)| format!("{} = {}", plain(k), show_point(v))).collect::<Vec<_>>().join(", ")
+}
+fn witness(at: &[(Expr, Expr)], l: Option<&Expr>, r: Option<&Expr>) -> Witness {
+    Witness { solution: false, at: at.iter().map(|(k, v)| (plain(k), show_point(v))).collect(), left: l.map(show), right: r.map(show) }
+}
+
+impl Flow<'_> {
+    fn line(&mut self, k: usize) -> LineReport {
+        let l = &self.lines[k];
+        let plain_text = l.plain.clone();
+        let (number, source) = (l.number, l.source.clone());
+        if plain_text.starts_with('\u{5}') && !matches!(self.cur, Cur::None) {
+            self.reset();
+        }
+        let was_broken = self.broken;
+        let mut checks: Vec<Check> = vec![];
+        let mut ids: Vec<usize> = (0..self.items.len()).filter(|&i| self.items[i].line == k).collect();
+        // "x = 5 (since x > 0)", "find dy/dx if y = ...": conditions and definitions come first
+        ids.sort_by_key(|&i| {
+            let it = &self.items[i];
+            let side = |f: &Form| !f.atoms().is_empty() && f.atoms().iter().all(|a| a.1 != Rel::Eq);
+            let first = word(&it.pre, COND) && match &it.read.stmts[..] {
+                [Stmt::Claim(f)] => side(f),
+                [Stmt::Chain { open: false, sides, .. }] if sides.len() == 2 => matches!(self.cur, Cur::None) && (sides[0].is_atom() || sides[0].args().len() == 1),
+                _ => false,
+            };
+            // "y'' + y = 0 has y = sin x as a solution"
+            let named = matches!(&it.read.stmts[..], [Stmt::Chain { open: false, sides, .. }] if sides.len() == 2 && sides[0].as_sym().is_some() && !sides[1].contains(&sides[0])
+                && self.items.iter().any(|t| t.line == k && t.read.stmts.iter().any(|s| mentions_deriv(s, &sides[0]))));
+            !(first || named)
+        });
+        let env0 = self.env.clone();
+        let mut compared = None;
+        // a new task starts a new problem
+        let task = ["solve", "simplify", "expand", "factor", "differentiate", "integrate", "evaluate", "prove", "show that", "find the derivative", "verify that", "compute", "calculate"]
+            .iter()
+            .any(|t| plain_text.trim_start().starts_with(t));
+        if task && !ids.is_empty() && !matches!(self.cur, Cur::None) && !word(&plain_text, &["for"]) && self.lines[k].pieces.iter().any(|p| p.parts.len() == 1 && p.parts[0].1.len() > 4) && !has(&plain_text, &["both sides"]) && k > 0 && self.finished(k) && !self.is_step(ids[0]) {
+            self.reset();
+        }
+        let any_rel = ids.iter().any(|&i| !word(&self.items[i].pre, COND) && !matches!(&self.items[i].read.stmts[..], [Stmt::Chain { open: false, sides, .. }] if sides.len() == 1) && !matches!(self.items[i].read.stmts[..], [Stmt::Unreadable(_)]));
+        let count = ids.iter().filter(|&&i| !word(&self.items[i].pre, COND)).count();
+        let limit = word(&plain_text, &["lim"]);
+        if limit && !ids.is_empty() {
+            self.unread = Some(number);
+            let mut c = Check::new(Status::CannotTell, "I can't check limits yet.");
+            c.read_as = source.clone();
+            checks.push(c);
+            ids.clear();
+        }
+        for &i in &ids {
+            self.now = i;
+            // "Evaluate x^2 - 2x at x = 5"
+            let task_here = matches!(self.cur, Cur::None) && word(&self.items[i].pre, &["evaluate", "simplify", "expand", "factor", "differentiate", "integrate", "find", "compute", "calculate", "value"]);
+            let any_rel = any_rel && !task_here;
+            let stmts = self.items[i].read.stmts.clone();
+            let text = self.items[i].read.text.clone();
+            let bare = matches!(&stmts[..], [Stmt::Chain { open: false, sides, .. }] if sides.len() == 1);
+            let unread = matches!(&stmts[..], [Stmt::Unreadable(_)]);
+            if (bare && (any_rel || !self.worth_reading(count) && !task_here)) || (unread && !crate::text::has_rel(&text) && (any_rel || !self.worth_reading(count) && !task_here)) {
+                continue;
+            }
+            for s in stmts {
+                let from = self.unread.or(self.cur_line);
+                let mut c = self.statement(s, &plain_text);
+                if c.read_as.is_empty() {
+                    c.read_as = text.clone();
+                }
+                if !matches!(c.status, Status::Prose | Status::Given) && compared.is_none() {
+                    compared = from.filter(|n| *n != number);
+                }
+                if c.status == Status::Breaks {
+                    let relative = c.witness.as_ref().is_some_and(|w| !w.at.is_empty());
+                    let odd = vague(&plain_text);
+                    if let (Some(u), true) = (self.unread, relative) {
+                        c = Check::new(Status::CannotTell, format!("This doesn't fit the last line I could read, but I couldn't read line {u} in between, so I can't say where the slip is."));
+                    } else if let Some(w) = odd {
+                        c = Check::new(Status::CannotTell, format!("Read literally this isn't true, but I don't understand “{w}” yet, so I may be misreading the line."));
+                    } else {
+                        self.broken = true;
+                    }
+                    c.read_as = text.clone();
+                }
+                if !matches!(c.status, Status::Prose) && !matches!(self.cur, Cur::None) {
+                    self.cur_line = Some(number);
+                    if c.status != Status::CannotTell {
+                        self.unread = None;
+                    }
+                }
+                checks.push(c);
+            }
+        }
+        // statements made in words
+        if !checks.iter().any(|c| c.status == Status::Breaks) {
+            if let Some(c) = self.words(&plain_text, !checks.is_empty()) {
+                if c.status == Status::Breaks {
+                    self.broken = true;
+                }
+                compared = compared.or(self.cur_line);
+                checks.push(c);
+            }
+        }
+        // "2x + 1 when x = 3" sets the value for the whole chain
+        let started = self.env.len() > env0.len() && checks.len() > 1 && checks.iter().all(|c| c.status == Status::Given) && matches!(self.cur, Cur::Expr(_));
+        if !started && !self.persistent_env(&plain_text) {
+            self.env = env0;
+        }
+        for c in &mut checks {
+            let own = |s: &mut String| *s = s.replace('Ɛ', "E").replace('Ɩ', "I");
+            own(&mut c.why);
+            [&mut c.when, &mut c.lost, &mut c.invented].into_iter().flatten().for_each(own);
+            c.caution.iter_mut().for_each(own);
+            if let Some(w) = &mut c.witness {
+                w.at.iter_mut().for_each(|(k, v)| {
+                    own(k);
+                    own(v);
+                });
+                w.left.iter_mut().chain(w.right.iter_mut()).for_each(own);
+            }
+        }
+        let status = checks.iter().map(|c| c.status).max_by_key(|s| s.rank()).unwrap_or(Status::Prose);
+        LineReport { number, source, status, checks, compared_to: compared, after_break: was_broken }
+    }
+    fn persistent_env(&self, s: &str) -> bool {
+        matches!(self.cur, Cur::None | Cur::Expr(_)) && has(s, &["evaluate", "find the value", "compute", "value of"]) || (s.starts_with("let") || s.starts_with("given") || s.starts_with("when") || s.starts_with("for ")) && !self.solving && self.items.iter().filter(|i| i.line == self.items[self.now.min(self.items.len() - 1)].line).count() == 1
+    }
+    /// "Factor both: ..." names a step; "Factor x^2 - 4" sets a new task.
+    fn is_step(&self, i: usize) -> bool {
+        const FILL: &[&str] = &["|", "the", "following", "this", "expression", "problem", "function", "integral", "derivative", "of", "equation", "for", "x"];
+        let it = &self.items[i];
+        let extra = it.pre.split_whitespace().skip(1).any(|w| !FILL.contains(&w));
+        let same = match (&self.cur, &it.read.stmts[..]) {
+            (Cur::Expr(e), [Stmt::Chain { open: false, sides, .. }]) => {
+                let mut n = Notes::default();
+                resolve(&sides[0], &self.defs, &mut n).is_ok_and(|v| !heavy(&v) && self.quick_identity(e, &v))
+            }
+            _ => false,
+        };
+        it.fresh && extra || same
+    }
+    fn finished(&self, k: usize) -> bool {
+        // the previous formula was a final answer, or the new line is not about the old letters
+        let _ = k;
+        match &self.cur {
+            Cur::Form(f) => f.vars().first().is_some_and(|x| f.solved(x)),
+            _ => true,
+        }
+    }
+    fn reset(&mut self) {
+        self.defs.clear();
+        self.cur = Cur::None;
+        self.cur_line = None;
+        self.orig = None;
+        self.given = Form::All;
+        self.env.clear();
+        self.anti = None;
+        self.goal = None;
+        self.last = None;
+        self.parent = None;
+        self.systems.clear();
+        self.solving = false;
+        self.rounded = false;
+        self.unread = None;
+        self.identity_of = None;
+        self.implicit = None;
+    }
+    /// Is a formula without "=" the subject of the line, or just mentioned in a sentence?
+    fn worth_reading(&self, n: usize) -> bool {
+        const OK: &[&str] = &[
+            "simplify", "expand", "factor", "differentiate", "integrate", "evaluate", "the", "answer", "final", "result", "so", "therefore", "thus", "we", "get", "gives", "is",
+            "hence", "then", "which", "find", "derivative", "integral", "of", "compute", "calculate", "simplifies", "to", "now", "finally", "expression", "function", "fully",
+            "completely", "a", "becomes", "and", "problem", "start", "starting", "original", "distribute", "combine", "like", "terms", "rewrite", "simplifying", "expanding", "factoring", "cancel", "it", "has", "you", "i", "or", "that", "be", "equals", "write", "as", "first", "next", "finding", "check", "distributing", "combining", "group", "multiply", "add", "subtract", "divide", "apply", "rule", "power", "chain", "product", "quotient", "using", "use", "by", "in", "simplified", "form", "work", "out", "value", "exactly", "solution", "with", "respect", "✓", "indefinite", "definite",
+        ];
+        let it = &self.items[self.now];
+        const LEAD: &[&str] = &["is", "get", "gives", "equals", "answer", "result", "so", "therefore", "have", "becomes", "to", "obtain", "thus", "hence", "then", "finally", "now", "simplify", "expand", "evaluate"];
+        // "multiply by 2" mentions a number; "we get 2x" claims a result
+        const STEP: &[&str] = &["factor", "expand", "cancel", "distribute", "simplify", "combine", "collect", "multiply", "divide", "rewrite", "group", "rearrange", "add", "subtract", "substitute", "apply", "step", "result", "answer"];
+        let line = &self.lines[it.line].plain;
+        let last = self.items.get(self.now + 1).is_none_or(|t| t.line != it.line);
+        // "Cancel (x-3) and x: 2/3"
+        if it.fresh && last && it.post.trim().is_empty() && line.contains(':') && word(line.split(' ').next().unwrap_or(""), STEP) {
+            return true;
+        }
+        if n > 1 {
+            return false;
+        }
+        let leads = it.fresh || it.pre.split_whitespace().last().is_none_or(|w| LEAD.contains(&w));
+        leads && it.pre.split_whitespace().chain(it.post.split_whitespace()).all(|w| OK.contains(&w))
+    }
+    /// Statements before the current one are done; what comes later about the same unknown?
+    fn upcoming(&self, x: &Expr) -> Vec<Form> {
+        let mut out = vec![];
+        for it in self.items.iter().skip(self.now + 1).take(24) {
+            if self.lines[it.line].plain.starts_with('\u{5}') {
+                break;
+            }
+            if has(&it.pre, REJECT) || has(&it.post, REJECT) || has(&self.lines[it.line].plain, &["check", "verify"]) {
+                continue;
+            }
+            for s in &it.read.stmts {
+                let f = match s {
+                    Stmt::Claim(f) => f.clone(),
+                    Stmt::Chain { open: false, sides, .. } if sides.len() >= 2 => Form::eq(&sides[0], &sides[1]),
+                    _ => continue,
+                };
+                let mut n = Notes::default();
+                let f = f.map(&mut |e| resolve(e, &self.defs, &mut n).unwrap_or(e.clone()));
+                if f.vars() == [x.clone()] {
+                    out.push(f);
+                }
+            }
+        }
+        out
+    }
+    fn rejected_later(&self) -> bool {
+        let l = self.items[self.now].line;
+        self.lines.iter().skip(l).take_while(|t| t.number == self.lines[l].number || !t.plain.starts_with('\u{5}')).any(|t| has(&t.plain, REJECT) || t.plain.contains('≠') || has(&t.plain, &["only x", "only solution", "only the"]))
+    }
+
+    // ---------- one statement ----------
+    fn statement(&mut self, s: Stmt, plain_text: &str) -> Check {
+        let (pre, post) = (self.items[self.now].pre.clone(), self.items[self.now].post.clone());
+        let reject = has(&pre, REJECT) || has(&post, REJECT);
+        let checking = has(plain_text, &["check", "verif", "plug", "test"]) && !plain_text.contains("solve");
+        match s {
+            Stmt::Unreadable(m) => {
+                self.unread = Some(self.lines[self.items[self.now].line].number);
+                Check::new(Status::CannotTell, format!("{m}. The next line is compared with the last one I could read."))
+            }
+            Stmt::Differential(v) => {
+                let mut out = Check::new(Status::CannotTell, "I can't read this differential.");
+                for w in v.windows(2) {
+                    // du = 2x dx = ...: each side is compared with the first
+                    out = self.differential(&v[0], &w[1]);
+                    if matches!(out.status, Status::Breaks | Status::CannotTell) {
+                        break;
+                    }
+                }
+                out
+            }
+            // dy/du = 3u^2, du/dx = cos x: each is a claim of its own
+            Stmt::Claim(Form::And(v)) if !matches!(self.cur, Cur::Form(_)) && v.len() > 1 && v.iter().all(|f| matches!(f, Form::Atom(a, Rel::Eq, _) if a.head_name() == Some("Deriv"))) => {
+                let mut worst: Option<Check> = None;
+                for f in &v {
+                    if let Form::Atom(a, _, b) = f {
+                        let c = self.chain(false, vec![a.clone(), b.clone()], false, &pre, reject, checking);
+                        if worst.as_ref().is_none_or(|w| c.status.rank() > w.status.rank()) {
+                            worst = Some(c);
+                        }
+                    }
+                }
+                worst.unwrap_or_else(|| Check::new(Status::CannotTell, "I can't read this line."))
+            }
+            Stmt::Claim(f) => {
+                // u = sin x, y = u^3 beside y = (sin x)^3
+                if let (true, Form::And(_), false) = (matches!(self.cur, Cur::Expr(_)) && !self.solving && !reject, &f, f.atoms().is_empty()) {
+                    let ok = f.atoms().iter().all(|(a, r, b)| *r == Rel::Eq && a.as_sym().is_some() && !b.contains(a) && !b.variables().is_empty());
+                    if ok {
+                        let atoms: Vec<(Expr, Expr)> = f.atoms().iter().map(|(a, _, b)| ((*a).clone(), (*b).clone())).collect();
+                        let (old, new): (Vec<_>, Vec<_>) = atoms.into_iter().partition(|(a, _)| self.defs.iter().any(|d| a.is_sym(&d.name)));
+                        for (a, b) in new {
+                            self.defs.push(Def { name: a.to_string(), param: None, body: b });
+                        }
+                        for (a, b) in old {
+                            if let (Ok((u, _)), Ok((v, _))) = (self.side(&a), self.side(&b)) {
+                                let c = self.equal(&u, &v, false);
+                                if c.status != Status::Follows {
+                                    return c;
+                                }
+                            }
+                        }
+                        return Check::new(Status::Given, "I take this as notation.");
+                    }
+                }
+                let f = match self.resolve_form(&f) {
+                    Ok(f) => f,
+                    Err(m) => return Check::new(Status::CannotTell, m),
+                };
+                if reject {
+                    return self.rejection(&f);
+                }
+                if self.is_condition(&f, &pre) {
+                    return self.condition(f, &pre);
+                }
+                // let u = x and v = e^x
+                if word(&pre, &["let", "put", "choose", "with", "define"]) && matches!(f, Form::And(_)) && f.atoms().iter().all(|(a, r, b)| *r == Rel::Eq && a.as_sym().is_some() && !b.contains(a)) {
+                    for (a, _, b) in f.atoms() {
+                        if self.defs.iter().any(|d| a.is_sym(&d.name)) {
+                            continue;
+                        }
+                        self.defs.push(Def { name: a.to_string(), param: None, body: b.clone() });
+                    }
+                    return Check::new(Status::Given, "I take this as notation.");
+                }
+                // 4(8) - 7 = 25 and 2(8) + 9 = 25
+                if f.vars().is_empty() && !f.atoms().is_empty() && !matches!(self.cur, Cur::None) {
+                    if let Some(c) = self.numbers(&f, checking) {
+                        return c;
+                    }
+                }
+                self.claim(f)
+            }
+            Stmt::Chain { open, sides, approx } => self.chain(open, sides, approx, &pre, reject, checking),
+        }
+    }
+    fn resolve_form(&mut self, f: &Form) -> Result<Form, String> {
+        let mut n = Notes::default();
+        let mut bad = None;
+        let g = f.map(&mut |e| match resolve(e, &self.defs, &mut n) {
+            Ok(v) => v,
+            Err(m) => {
+                bad.get_or_insert(m);
+                e.clone()
+            }
+        });
+        if n.anti.is_some() || n.blow.is_some() || !n.env.is_empty() {
+            return Err("I can't follow an integral inside this statement yet".into());
+        }
+        if let Some(m) = bad { Err(m) } else { Ok(g) }
+    }
+    /// A statement about plain numbers stands on its own unless it closes an argument.
+    fn numbers(&mut self, f: &Form, checking: bool) -> Option<Check> {
+        if let Cur::Form(p) = &self.cur {
+            if let [x] = &p.vars()[..] {
+                if compare(&Form::And(vec![p.clone(), self.given.clone()]), &Form::And(vec![f.clone(), self.given.clone()]), x).same() {
+                    return None;
+                }
+            }
+        }
+        match f.truth() {
+            Some(true) => Some(Check::new(Status::Follows, "True: both sides are exactly the same number.")),
+            Some(false) if checking && self.rejected_later() => Some(Check::new(Status::Follows, "This test fails, so the value being tested is not a solution.")),
+            Some(false) => {
+                let (a, r, b) = f.atoms().into_iter().find(|(a, r, b)| Form::Atom((*a).clone(), *r, (*b).clone()).truth() == Some(false))?;
+                let mut c = Check::new(Status::Breaks, format!("{} {} {} is not true: the left is {}, the right is {}.", plain(a), r.text(), plain(b), show(a), show(b)));
+                c.witness = Some(witness(&[], Some(a), Some(b)));
+                Some(c)
+            }
+            None => Some(Check::new(Status::CannotTell, "I can't settle this statement about numbers.")),
+        }
+    }
+    /// "since x > 0", "x ≠ 1", "for 0 ≤ x < 2π"
+    fn is_condition(&self, f: &Form, pre: &str) -> bool {
+        let at = f.atoms();
+        if at.is_empty() {
+            return false;
+        }
+        let side = at.iter().all(|a| a.1 != Rel::Eq);
+        if side && at.iter().all(|a| a.1 == Rel::Ne) {
+            return !f.vars().is_empty();
+        }
+        let equation = match &self.cur {
+            Cur::Form(p) => p.atoms().iter().any(|a| a.1 == Rel::Eq),
+            Cur::Expr(_) => true,
+            Cur::None => false,
+        };
+        side && !f.vars().is_empty() && (equation || word(pre, COND)) && (word(pre, COND) || f.vars().iter().all(|x| f.solved(x)))
+    }
+    fn condition(&mut self, f: Form, pre: &str) -> Check {
+        let mut c = Check::new(Status::Given, "I take this as a condition for the lines that follow.");
+        // a condition that throws away a real solution deserves a word
+        if let (Cur::Form(p), [x]) = (&self.cur, &f.vars()[..]) {
+            if p.vars() == [x.clone()] {
+                let d = compare(&Form::And(vec![p.clone(), self.given.clone()]), &f, x);
+                if let Some(v) = d.lost.first() {
+                    if !word(pre, &["given", "assuming", "assume", "where", "for", "domain", "suppose", "with"]) {
+                        c.caution = Some(format!("{} = {} solves the line before, and this condition leaves it out.", plain(x), plain(v)));
+                    }
+                }
+            }
+        }
+        self.given = Form::and(match std::mem::replace(&mut self.given, Form::All) {
+            Form::All => vec![f],
+            Form::And(mut v) => {
+                v.push(f);
+                v
+            }
+            g => vec![g, f],
+        });
+        c
+    }
+    /// "x = 1 is extraneous"
+    fn rejection(&mut self, f: &Form) -> Check {
+        let vars = f.vars();
+        if let (Some(o), [x]) = (&self.orig, &vars[..]) {
+            if f.solved(x) && f.atoms().iter().all(|a| a.1 == Rel::Eq) && o.vars() == vars {
+                for (a, _, b) in f.atoms() {
+                    let v = if a == x { b } else { a };
+                    match holds(&Form::And(vec![o.clone(), self.given.clone()]), x, v) {
+                        Some(true) if !self.broken => {
+                            let it = &self.items[self.now];
+                            const VERB: &[&str] = &["reject", "discard", "exclude", "ignore", "eliminate"];
+                            let clear = it.pre.split_whitespace().last().is_some_and(|w| VERB.contains(&w)) || has(it.post.split(',').next().unwrap_or(""), &["is extraneous", "rejected", "discarded", "is not a solution", "isn't a solution", "doesn't work", "does not work", "is invalid"]);
+                            if !clear {
+                                // "without the extraneous root, x = 3"
+                                return self.claim(f.clone());
+                            }
+                            let mut c = Check::new(Status::Breaks, format!("{} = {} does satisfy the original line, so it shouldn't be thrown out.", plain(x), plain(v)));
+                            c.lost = vec![plain(v)];
+                            c.witness = Some(witness(&[(x.clone(), v.clone())], None, None));
+                            return c;
+                        }
+                        Some(false) => {
+                            // what remains
+                            if let Cur::Form(p) = &self.cur {
+                                let rest = Form::And(vec![p.clone(), Form::Atom(x.clone(), Rel::Ne, v.clone())]);
+                                self.cur = Cur::Form(rest);
+                            }
+                            return Check::new(Status::Follows, format!("Right: {} = {} doesn't satisfy the original line.", plain(x), plain(v)));
+                        }
+                        _ => return Check::new(Status::CannotTell, "I can't settle whether this value satisfies the original line."),
+                    }
+                }
+            }
+        }
+        if vars.is_empty() {
+            return match f.truth() {
+                Some(false) => Check::new(Status::Follows, "Right, this statement is false."),
+                Some(true) if f.atoms().iter().any(|a| a.1 == Rel::Ne) => Check::new(Status::Follows, "Right: the two sides are different, so the value being tested fails."),
+                Some(true) => Check::new(Status::CannotTell, "The formula here is true, so I may have misread the sentence."),
+                None => Check::new(Status::Prose, "A value that is being ruled out."),
+            };
+        }
+        Check::new(Status::Prose, "A value that is being ruled out.")
+    }
+    fn words(&mut self, s: &str, had: bool) -> Option<Check> {
+        let none = has(s, &["no solution", "no real solution", "no real root", "has no solutions", "no solutions", "∅", "never true", "no such x"]) || (s.contains("contradiction") && !had);
+        let all = has(s, &["all real numbers", "infinitely many solutions", "every real number", "true for all", "always true", "any real number"]);
+        if s.contains("no solution for") || !(none || all) || (had && !matches!(self.cur, Cur::Form(_))) {
+            return None;
+        }
+        let Cur::Form(_) = &self.cur else { return None };
+        if had && has(s, &["is no solution", "x = "]) && !matches!(self.cur, Cur::Form(ref f) if f.vars().is_empty()) {
+            // "x = 9 ... no solution": judge against the original
+        }
+        self.now = self.now.min(self.items.len().saturating_sub(1));
+        let target = if none { Form::None } else { Form::All };
+        let o = self.orig.clone()?;
+        let vars = o.vars();
+        if !self.broken && vars.len() == 1 {
+            let d = compare(&Form::And(vec![o.clone(), self.given.clone()]), &Form::And(vec![target.clone(), self.given.clone()]), &vars[0]);
+            if d.same() {
+                self.cur = Cur::Form(target);
+                let mut c = Check::new(Status::Follows, if none { "Right: no real number satisfies the original line." } else { "Right: every real number for which both sides make sense satisfies it." });
+                c.read_as = if none { "no solution".into() } else { "all real numbers".into() };
+                return Some(c);
+            }
+        }
+        let c = self.claim(target);
+        Some(c)
+    }
+
+    // ---------- chains of "=" ----------
+    fn side(&mut self, e: &Expr) -> Result<(Expr, Notes), String> {
+        let mut n = Notes::default();
+        // LHS / RHS of an identity being proved
+        let e = match &self.identity_of {
+            Some((l, r)) => e.subst_raw(&Expr::sym("LHS"), l).subst_raw(&Expr::sym("lhs"), l).subst_raw(&Expr::sym("RHS"), r).subst_raw(&Expr::sym("rhs"), r),
+            None => e.clone(),
+        };
+        let v = resolve(&e, &self.defs, &mut n)?;
+        if heavy(&v) {
+            return Err("This expression is too large for me to check".into());
+        }
+        Ok((v, n))
+    }
+    fn mentions(&self, ws: &[&str]) -> bool {
+        self.lines.iter().any(|l| has(&l.plain, ws))
+    }
+    fn is_def(&self, name: &str, body: &Expr, pre: &str) -> bool {
+        if self.defs.iter().any(|d| d.name == name) {
+            return false;
+        }
+        let v = Expr::sym(name);
+        if body.contains(&v) {
+            return false;
+        }
+        if word(pre, &["let", "define", "put", "set", "substitution", "call", "choose", "pick", "take"]) && !(self.solving && body.variables().is_empty()) {
+            return true;
+        }
+        let dy = [format!("d{name}/d"), format!("d{name} /"), format!("{name}'"), format!("{name}′")];
+        if self.lines.iter().any(|l| dy.iter().any(|t| l.plain.contains(t.as_str())) || l.plain.contains(&format!("{{d{name}}}")) ) || self.items.iter().any(|i| i.read.stmts.iter().any(|s| mentions_deriv(s, &v) || matches!(s, Stmt::Differential(..)) && i.read.text.contains(&format!("d{name}")))) {
+            return true;
+        }
+        match &self.cur {
+            Cur::Form(p) => !p.vars().contains(&v) && self.systems.iter().all(|s| !s.1.contains(&v)),
+            Cur::Expr(p) => !p.contains(&v),
+            Cur::None => false,
+        }
+    }
+    fn chain(&mut self, open: bool, sides: Vec<Expr>, approx: bool, pre: &str, reject: bool, checking: bool) -> Check {
+        let mut raw = sides;
+        if reject && !open && raw.len() == 2 && raw[0].as_sym().is_some() && raw[1].variables().is_empty() && matches!(self.cur, Cur::Form(_)) {
+            return self.rejection(&Form::eq(&raw[0], &raw[1]));
+        }
+        // definitions: f(x) = ..., y = ..., let u = ...
+        if !open && raw.len() >= 2 {
+            let lhs = raw[0].clone();
+            let fun = lhs.head_name().filter(|h| h.chars().count() == 1 && lhs.args().len() == 1 && lhs.args()[0].as_sym().is_some()).map(|h| (h.to_string(), Some(lhs.args()[0].clone())));
+            let name = fun.or_else(|| lhs.as_sym().filter(|_| !lhs.variables().is_empty()).map(|s| (s.name().to_string(), None)));
+            if let Some((name, param)) = name {
+                let known = self.defs.iter().any(|d| d.name == name);
+                if !known && (param.is_some() || self.is_def(&name, &raw[1], pre)) {
+                    let body = match self.side(&raw[1]) {
+                        Ok((b, n)) if n.anti.is_none() && n.blow.is_none() && n.env.is_empty() => b,
+                        Ok((b, n)) => {
+                            // I = ∫ ...: the name is only a label
+                            raw.remove(0);
+                            if n.anti.is_some() && has_integral(&b) {
+                                self.defs.push(Def { name, param: None, body: b });
+                            }
+                            return self.links(raw, approx, false);
+                        }
+                        Err(m) => return Check::new(Status::CannotTell, m),
+                    };
+                    if let Some(p) = &param {
+                        if body.is_number() && body.is_int(0) && !matches!(self.cur, Cur::None) {
+                            let _ = p;
+                        }
+                    }
+                    self.defs.push(Def { name: name.clone(), param: param.clone(), body: body.clone() });
+                    if matches!(self.cur, Cur::None) || (param.is_some() && !self.solving) {
+                        if !matches!(self.cur, Cur::Form(_)) {
+                            self.cur = Cur::Expr(body.clone());
+                        }
+                    }
+                    // "let u = x^2" is an aside: "= ..." still continues the main line
+                    let aside = word(pre, &["let", "put", "set", "substitution", "choose", "pick", "take"]) || matches!(&self.cur, Cur::Expr(e) if has_integral(e));
+                    if !aside || self.last.is_none() {
+                        self.last = Some((body, Notes::default()));
+                    }
+                    if raw.len() > 2 {
+                        raw.remove(0);
+                        return self.links(raw, approx, true);
+                    }
+                    // v = e^x after dv = e^x dx
+                    if let Some(c) = self.pending_differential(&name) {
+                        return c;
+                    }
+                    return Check::new(Status::Given, format!("I take this as the meaning of {name}."));
+                }
+            }
+        }
+        if raw.len() == 1 && !open {
+            return self.bare(&raw[0], pre);
+        }
+        if !open && word(pre, &["at", "when", "if", "for", "substitute", "substituting", "sub", "plug", "plugging", "putting", "given", "let", "suppose", "using"]) && raw.len() == 2 {
+            // "when x = 3"
+            let (a, b) = (&raw[0], &raw[1]);
+            if a.as_sym().is_some() && b.variables().is_empty() && !(self.solving && matches!(self.cur, Cur::None)) {
+                if let Ok((b, _)) = self.side(b) {
+                    self.env.retain(|(k, _)| k != a);
+                    self.env.push((a.clone(), b));
+                    return Check::new(Status::Given, format!("I use {} = {} in this step.", plain(a), plain(&raw[1])));
+                }
+            }
+        }
+        // "speed = 150 / 2.5 = 60": the word names the value
+        const JOIN: &[&str] = &["so", "is", "are", "we", "get", "gives", "which", "this", "that", "to", "then", "thus", "hence", "therefore", "now", "and", "or", "it", "equals", "becomes", "simplify", "expand", "factor", "have", "obtain", "finally", "terms", "sides", "answer", "result"];
+        if open && !self.items[self.now].fresh && pre.split_whitespace().last().is_some_and(|w| w.chars().count() > 1 && !JOIN.contains(&w)) {
+            if raw.len() == 1 {
+                return match self.side(&raw[0]) {
+                    Ok((v, n)) => {
+                        if !matches!(self.cur, Cur::Form(_)) {
+                            self.start(&v, &n);
+                        } else {
+                            self.last = Some((v, n));
+                        }
+                        Check::new(Status::Given, "I take this as the value of the name in front of it.")
+                    }
+                    Err(m) => self.lost_track(m),
+                };
+            }
+            if !matches!(self.cur, Cur::Form(_)) {
+                self.cur = Cur::None;
+            }
+            self.anti = None;
+            return self.links(raw, approx, false);
+        }
+        // "= 8x - 4 - 3x - 6 = 5" under an equation is the whole equation again
+        if open && self.unread.is_none() {
+            if let (Cur::Form(Form::Atom(l, Rel::Eq, r)), Ok((v, _))) = (self.cur.clone(), self.side(&raw[0])) {
+                if l.variables().len() + r.variables().len() > 0 && !self.quick_identity(&r, &v) {
+                    if raw.len() == 2 {
+                        if let Ok((w, _)) = self.side(&raw[1]) {
+                            return self.claim(Form::eq(&v, &w));
+                        }
+                    } else if raw.len() == 1 && self.quick_identity(&l, &v) {
+                        return Check::new(Status::Follows, "This rewrites the left side, and its value is the same.");
+                    }
+                }
+            }
+        }
+        if open {
+            let Some((e, _)) = self.last.clone() else {
+                return Check::new(Status::CannotTell, "This line begins with “=”, but I found nothing before it to continue.");
+            };
+            if let Some(u) = self.unread {
+                let mut best = None;
+                for r in &raw {
+                    if let Ok((v, n)) = self.side(r) {
+                        self.remember_forward(&n, &v);
+                        best = Some((v, n));
+                    }
+                }
+                if let Some((v, n)) = best {
+                    if matches!(self.cur, Cur::Expr(_)) {
+                        self.cur = Cur::Expr(v.clone());
+                    }
+                    self.last = Some((v, n));
+                    self.unread = None;
+                }
+                return Check::new(Status::CannotTell, format!("This continues line {u}, which I couldn't read."));
+            }
+            // after an equation, "= 3" continues its right side
+            let c = self.links_from(Some(e), raw, approx, false);
+            return c;
+        }
+        // implicit differentiation: dy/dx when x and y are tied by an equation
+        let dys: Vec<(Expr, Expr)> = {
+            let mut v = vec![];
+            for e in &raw {
+                e.any(&mut |t| {
+                    if let Some([y, x]) = t.args_of("Deriv") {
+                        v.push((y.clone(), x.clone()));
+                    }
+                    false
+                });
+            }
+            v
+        };
+        if let [(y, x0), ..] = &dys[..] {
+            let known = y.as_sym().is_none_or(|n| self.defs.iter().any(|d| d.name == n.name()));
+            if !known && self.implicit.is_none() {
+                if let Cur::Form(Form::Atom(a, Rel::Eq, b)) = &self.cur {
+                    let r = minus(a, b);
+                    let x = if x0.is_sym("Main") { r.variables().into_iter().find(|v| v != y) } else { Some(x0.clone()) };
+                    if let (Some(x), true) = (x, r.contains(y)) {
+                        if let (Some(fx), Some(fy)) = (diff(&r, &x), diff(&r, y)) {
+                            let p = Expr::sym(&format!("{y}'"));
+                            let f = Form::eq(&Expr::call("Plus", vec![fx, times(&fy, &p)]), &Expr::from(0));
+                            self.implicit = Some((y.clone(), p));
+                            self.orig = Some(f.clone());
+                            self.cur = Cur::Form(f);
+                        }
+                    }
+                }
+            }
+            if let Some((v, p)) = self.implicit.clone() {
+                if dys.iter().all(|(y, _)| *y == v) {
+                    for e in &mut raw {
+                        for (_, x) in &dys {
+                            *e = e.subst_raw(&call("Deriv", &[&v, x]), &p);
+                        }
+                    }
+                }
+            }
+        }
+        // "∫ e^x sin x dx = I" names the integral
+        if let ([a, b], true) = (&raw[..], raw.len() == 2 && !open) {
+            if let (Some(n), true) = (b.as_sym(), a.head_name() == Some("Integ") && !b.variables().is_empty() && !a.contains(b) && !b.is_sym("C")) {
+                let name = n.name().to_string();
+                if let (Ok((v, n)), false) = (self.side(&raw[0]), self.defs.iter().any(|d| d.name == name)) {
+                    self.remember(&n, &v);
+                    if n.anti.is_some() {
+                        self.defs.push(Def { name: name.clone(), param: None, body: v.clone() });
+                    }
+                    self.start(&v, &n);
+                    return Check::new(Status::Given, format!("I take {name} as a name for this integral."));
+                }
+            }
+        }
+        // equation or identity?
+        let special = raw[0].any(&mut |t| matches!(t.head_name(), Some("Deriv" | "Integ" | "Brack" | "At"))) || raw[0].any(&mut |t| t.head_name().is_some_and(|h| self.defs.iter().any(|d| d.param.is_some() && d.name == h)));
+        let lead = match self.side(&raw[0]) {
+            Ok(v) => v,
+            Err(m) => {
+                // "f'(x) = ..." before f is known by name: use the expression at hand
+                if let (Cur::Expr(e), true) = (&self.cur, special) {
+                    let e = e.clone();
+                    let mut trial = self.defs.clone();
+                    for (n, p) in [("y", None), ("f", main_var(&e))] {
+                        if !trial.iter().any(|d| d.name == n) {
+                            trial.push(Def { name: n.into(), param: p.clone(), body: e.clone() });
+                        }
+                    }
+                    let old = std::mem::replace(&mut self.defs, trial);
+                    match self.side(&raw[0]) {
+                        Ok(v) => v,
+                        Err(m) => {
+                            self.defs = old;
+                            return self.lost_track(m);
+                        }
+                    }
+                } else {
+                    return self.lost_track(m);
+                }
+            }
+        };
+        if opaque(&lead.0).is_some() && !special {
+            return self.lost_track("I don't know which function this is, so I can't check it".into());
+        }
+        if special {
+            // f'(x) = 0 asks a new question
+            let rhs0 = self.side(&raw[1]).ok().map(|r| r.0);
+            let zero = rhs0.as_ref().is_some_and(|r| r.variables().is_empty() && rational(r).is_some_and(|r| r.is_zero()));
+            let constant = rhs0.as_ref().is_some_and(|r| r.variables().is_empty());
+            if raw.len() == 2 && !lead.0.variables().is_empty() && lead.1.blow.is_none() && lead.1.area.is_none() && lead.1.anti.is_none() && self.env.is_empty() && (zero || constant && word(pre, &["set", "solve", "when", "want", "need", "where"])) && !prove_equal(&lead.0, rhs0.as_ref().unwrap()) {
+                self.solving = true;
+                self.orig = None;
+                self.parent = None;
+                self.cur = Cur::None;
+                return self.claim(Form::eq(&lead.0, rhs0.as_ref().unwrap()));
+            }
+            return self.links(raw, approx, false);
+        }
+        let second = match self.side(&raw[1]) {
+            Ok(v) => v,
+            Err(m) => return self.lost_track(m),
+        };
+        let vars = Form::eq(&lead.0, &second.0).vars();
+        if vars.is_empty() {
+            // a number claim such as 2(3) + 1 = 7, or the end of an equation such as 0 = 5
+            if raw.len() == 2 && !checking && !reject {
+                if let Cur::Form(p) = &self.cur {
+                    let f = Form::eq(&lead.0, &second.0);
+                    if f.truth() == Some(false) && !p.vars().is_empty() {
+                        let p1 = p.vars();
+                        if p1.len() == 1 && compare(&Form::And(vec![p.clone(), self.given.clone()]), &Form::None, &p1[0]).same() {
+                            return self.claim(f);
+                        }
+                        if !self.systems.is_empty() || p1.len() > 1 {
+                            return Check::new(Status::CannotTell, "This says two different numbers are equal. I can't settle whether the lines above force that.");
+                        }
+                    }
+                    if f.truth() == Some(true) && p.vars().len() == 1 && compare(p, &f, &p.vars()[0]).same() {
+                        return self.claim(f);
+                    }
+                }
+            }
+            let (keep, last) = (self.cur.clone(), self.last.clone());
+            let mut c = self.links(raw, approx, false);
+            if !matches!(keep, Cur::None) {
+                (self.cur, self.last) = (keep, last);
+            }
+            if c.status == Status::Breaks && (reject || checking && self.rejected_later()) {
+                let w = c.witness.clone();
+                c = Check::new(Status::Follows, "This test fails, so the value being tested is not a solution.");
+                c.witness = w;
+            }
+            return c;
+        }
+        let first = self.quick_identity(&lead.0, &second.0);
+        let mode = self.equation_mode(&lead.0, &second.0, first, pre);
+        if !mode || first {
+            // identities
+            if first && self.solving && raw.len() == 3 && matches!(self.cur, Cur::Form(_) | Cur::None) {
+                // 2(x+3) = 2x + 6 = 10
+                if let Ok((t, _)) = self.side(&raw[2]) {
+                    if !self.quick_identity(&second.0, &t) {
+                        return self.claim(Form::eq(&second.0, &t));
+                    }
+                }
+            }
+            return self.links(raw, approx, false);
+        }
+        self.solving = true;
+        // approximations of solutions: x ≈ 1.41
+        let mut c = self.claim(Form::eq(&lead.0, &second.0));
+        self.last = Some(second.clone());
+        if raw.len() > 2 {
+            let keep = self.cur.clone();
+            let t = self.links_from(Some(second.0), raw[2..].to_vec(), approx, false);
+            self.cur = keep;
+            if t.status.rank() > c.status.rank() || c.status == Status::Given {
+                c = t;
+            }
+        }
+        c
+    }
+    fn lost_track(&mut self, m: String) -> Check {
+        self.unread = Some(self.lines[self.items[self.now].line].number);
+        Check::new(Status::CannotTell, m)
+    }
+    fn quick_identity(&self, a: &Expr, b: &Expr) -> bool {
+        a == b || prove_equal(a, b)
+    }
+    /// Is "a = b" an equation to work with, or a claim that a and b are the same?
+    fn equation_mode(&mut self, a: &Expr, b: &Expr, identity: bool, pre: &str) -> bool {
+        if self.solving {
+            return true;
+        }
+        if matches!(self.cur, Cur::Form(_)) {
+            return true;
+        }
+        if has(pre, &["simplify", "expand", "factor", "prove", "show that", "verify", "identity", "evaluate"]) || word(pre, &["show", "simplify"]) {
+            if word(pre, &["prove", "show", "verify"]) {
+                self.identity_of = Some((a.clone(), b.clone()));
+            }
+            return false;
+        }
+        if word(pre, &["solve", "equation", "root", "roots", "zero"]) || self.mentions(&["solve", "solution", "roots", "solutions", "no real", "solving", "both sides"]) {
+            return true;
+        }
+        if identity {
+            return false;
+        }
+        let vars = Form::eq(a, b).vars();
+        // a later line of the form "x = number" means that this is an equation
+        let later = self.items.iter().skip(self.now).any(|i| {
+            i.read.stmts.iter().any(|s| match s {
+                Stmt::Claim(f) => vars.iter().any(|x| f.atoms().iter().any(|t| t.0 == x || t.2 == x)),
+                Stmt::Chain { sides, open, .. } => !open && sides.len() >= 2 && vars.iter().any(|x| (sides[0] == *x && !sides[1].contains(x)) || (sides[1] == *x && !sides[0].contains(x))),
+                _ => false,
+            })
+        });
+        let slip = slips::identity(a, b).is_some();
+        // the next formula: "= ..." continues an identity, a new left side means an equation
+        let next = self.items.iter().skip(self.now + 1).take_while(|i| !self.lines[i.line].plain.starts_with('\u{5}')).find_map(|i| match &i.read.stmts[..] {
+            [Stmt::Chain { open: true, .. }] => Some(false),
+            [Stmt::Chain { open: false, sides, .. }] if sides.len() == 2 => Some(sides[0] != *a),
+            [Stmt::Claim(_)] => Some(true),
+            _ => None,
+        });
+        if let Cur::Expr(e) = &self.cur {
+            if self.quick_identity(e, a) {
+                let constant = b.variables().is_empty() && !a.variables().is_empty();
+                return !slip && (later || constant || next == Some(true));
+            }
+        }
+        if later {
+            return true;
+        }
+        // √(x^2) = x on its own is a rule someone wants checked
+        if self.items.len() == 1 && equal_when(a, b).is_some() {
+            return false;
+        }
+        if next == Some(false) {
+            return false;
+        }
+        // PV = nRT is a formula: an identity has the same letters on both sides
+        let formula = vars.iter().any(|v| a.contains(v) != b.contains(v));
+        if slip || (vars.len() >= 2 && !formula && matches!(self.cur, Cur::None)) {
+            return next == Some(true);
+        }
+        true
+    }
+    /// A formula without "=".
+    fn bare(&mut self, e: &Expr, pre: &str) -> Check {
+        let (v, mut n) = match self.side(e) {
+            Ok(v) => v,
+            Err(m) => return self.lost_track(m),
+        };
+        let l = self.lines[self.items[self.now].line].plain.clone();
+        if n.deriv.is_some() && e.args_of("Deriv").is_some() && !matches!(self.cur, Cur::Form(_)) {
+            self.start(&v, &n);
+            return Check::new(Status::Given, "This is what has to be found.");
+        }
+        // "2. 7y - y" after a finished chain is the next exercise
+        let it = &self.items[self.now];
+        let numbered = {
+            let t = self.lines[it.line].source.trim_start_matches(['(', '*', ' ']);
+            let d = t.chars().take_while(|c| c.is_ascii_digit()).count();
+            (1..=2).contains(&d) && t[d..].starts_with(['.', ')'])
+        };
+        let chained = self.now > 0 && matches!(self.items[self.now - 1].read.stmts[..], [Stmt::Chain { open: true, .. }]);
+        if let Cur::Expr(q) = &self.cur {
+            let (u, w) = (q.variables(), v.variables());
+            let apart = !u.is_empty() && !w.is_empty() && w.iter().all(|t| !u.contains(t));
+            if (apart || numbered && chained) && it.pre.is_empty() && self.defs.is_empty() && self.env.is_empty() && !self.quick_identity(q, &v) {
+                self.reset();
+            }
+        }
+        match self.cur.clone() {
+            Cur::Expr(p) => {
+                if self.task(&v, &mut n, &l, pre) {
+                    return Check::new(Status::Given, "The starting point.");
+                }
+                let from = self.last.clone().map_or(p, |t| t.0);
+                let (keep, last, broken) = (self.cur.clone(), self.last.clone(), self.broken);
+                let c = self.links_from(Some(from), vec![e.clone()], false, false);
+                if c.status == Status::Breaks && word(&l, &["divide", "dividing", "multiply", "multiplying", "times", "add", "adding", "subtract", "subtracting", "square", "squaring", "both", "invert", "reciprocal"]) {
+                    (self.last, self.broken) = (last, broken);
+                    let _ = keep;
+                    self.start(&v, &n);
+                    return Check::new(Status::Given, "This step changes the value on purpose, so I take the result as a new starting point.");
+                }
+                c
+            }
+            Cur::Form(_) => {
+                if n.anti.is_some() || n.area.is_some() {
+                    self.last = Some((v.clone(), n.clone()));
+                    self.anti = n.anti.clone();
+                    self.cur = Cur::Expr(v);
+                    return Check::new(Status::Given, "A new starting point.");
+                }
+                Check::new(Status::Prose, "A formula without a claim.")
+            }
+            Cur::None => {
+                self.task(&v, &mut n, &l, pre);
+                Check::new(Status::Given, "The starting point.")
+            }
+        }
+    }
+    /// "Differentiate x^2 sin x" sets the target the next lines are compared with.
+    fn task(&mut self, v: &Expr, n: &mut Notes, l: &str, _pre: &str) -> bool {
+        let new = matches!(self.cur, Cur::None);
+        let x = main_var(v).unwrap_or(Expr::sym("x"));
+        if has(l, &["differentiate", "find the derivative", "derivative of"]) && n.deriv.is_none() {
+            if let Some(d) = diff(v, &x) {
+                for (name, p) in [("y", None), ("f", Some(x.clone()))] {
+                    self.defs.push(Def { name: name.into(), param: p, body: v.clone() });
+                }
+                self.goal = Some(Goal::Diff(v.clone(), x));
+                self.cur = Cur::Expr(d.clone());
+                self.last = Some((d, Notes::default()));
+                return true;
+            }
+        }
+        if has(l, &["integrate", "antiderivative", "find the integral"]) && n.anti.is_none() && n.area.is_none() {
+            let i = call("Integrate", &[v, &x]);
+            self.goal = Some(Goal::Anti);
+            self.anti = Some(x.clone());
+            n.anti = Some(x);
+            self.cur = Cur::Expr(i.clone());
+            self.last = Some((i, n.clone()));
+            return true;
+        }
+        if new {
+            self.start(v, n);
+        }
+        new
+    }
+    fn start(&mut self, v: &Expr, n: &Notes) {
+        self.cur = Cur::Expr(v.clone());
+        self.last = Some((v.clone(), n.clone()));
+        self.remember(n, v);
+    }
+    fn remember(&mut self, n: &Notes, v: &Expr) {
+        if let Some(x) = &n.anti {
+            self.anti = Some(x.clone());
+            if v.head_name() == Some("Integrate") {
+                self.goal = Some(Goal::Anti);
+            }
+        } else if let Some((f, x)) = &n.deriv {
+            self.goal = Some(Goal::Diff(f.clone(), x.clone()));
+            self.anti = None;
+        } else if n.area.is_some() {
+            self.anti = None;
+            self.goal = None;
+        }
+    }
+    fn links(&mut self, raw: Vec<Expr>, approx: bool, _def: bool) -> Check {
+        self.links_from(None, raw, approx, false)
+    }
+    /// Judge a = b = c link by link; the first problem decides.
+    fn links_from(&mut self, start: Option<Expr>, raw: Vec<Expr>, approx: bool, _x: bool) -> Check {
+        let mut sides: Vec<(Expr, Notes, Option<Expr>)> = vec![];
+        if let Some(s) = start {
+            let n = self.last.as_ref().filter(|l| l.0 == s).map(|l| l.1.clone()).unwrap_or_default();
+            sides.push((s, n, None));
+        }
+        for r in &raw {
+            match self.side(r) {
+                Ok((v, n)) => sides.push((v, n, Some(r.clone()))),
+                Err(m) => {
+                    if sides.len() < 2 {
+                        return self.lost_track(m);
+                    }
+                    let mut c = self.judge_links(&sides, approx);
+                    if c.status.rank() < Status::CannotTell.rank() {
+                        c = Check::new(Status::CannotTell, m);
+                    }
+                    return c;
+                }
+            }
+        }
+        self.judge_links(&sides, approx)
+    }
+    fn judge_links(&mut self, sides: &[(Expr, Notes, Option<Expr>)], approx: bool) -> Check {
+        // a chain whose left side is new makes a claim of its own
+        let connected = match (&self.cur, sides[0].2.is_some()) {
+            (_, false) => true,
+            (Cur::Expr(e), true) => sides[0].1.deriv.is_some() || sides[0].1.anti.is_some() || self.quick_identity(e, &sides[0].0),
+            _ => true,
+        };
+        if sides[0].1.anti.is_some() || sides[0].1.deriv.is_some() || sides[0].1.area.is_some() {
+            let (n, v) = (sides[0].1.clone(), sides[0].0.clone());
+            self.remember(&n, &v);
+        }
+        let mut best: Option<Check> = None;
+        for w in sides.windows(2) {
+            self.remember_forward(&w[1].1, &w[1].0);
+            let c = self.identity(&w[0].0, &w[0].1, &w[1].0, &w[1].1, approx, w[1].2.as_ref());
+            let stop = c.status == Status::Breaks;
+            if best.as_ref().is_none_or(|b| c.status.rank() > b.status.rank() || (c.status == b.status && b.when.is_empty() && !c.when.is_empty()) || (c.status == b.status && c.caution.is_some())) {
+                best = Some(c);
+            }
+            if stop {
+                break;
+            }
+        }
+        let l = sides.last().unwrap();
+        self.last = Some((l.0.clone(), l.1.clone()));
+        if connected && !matches!(self.cur, Cur::Form(_)) {
+            self.cur = Cur::Expr(l.0.clone());
+        }
+        best.unwrap_or_else(|| Check::new(Status::Given, "The starting point."))
+    }
+    fn remember_forward(&mut self, n: &Notes, v: &Expr) {
+        if n.anti.is_some() {
+            self.remember(n, v);
+        }
+    }
+
+    // ---------- a = b for all values ----------
+    fn identity(&mut self, a: &Expr, na: &Notes, b: &Expr, nb: &Notes, approx: bool, _raw: Option<&Expr>) -> Check {
+        // integrals across a pole
+        if let Some((f, c)) = na.blow.as_ref().or(nb.blow.as_ref()) {
+            if na.blow.is_some() && nb.blow.is_some() {
+                return Check::new(Status::CannotTell, format!("The function shoots off to infinity at {}, inside the range, so neither integral has a value.", plain(c)));
+            }
+            let mut k = Check::new(Status::Breaks, format!("{} has no value at {} and grows without bound there. That point is in the range, so this integral has no finite value.", pretty(f), plain(c)));
+            let x = main_var(f).unwrap_or(Expr::sym("x"));
+            k.witness = Some(witness(&[(x, c.clone())], None, None));
+            k.slip = Some(slips::POLE);
+            return k;
+        }
+        // [F] must come from an antiderivative of the integrand
+        if let (Some((f, x)), Some((g, y))) = (&na.area, &nb.brack) {
+            if x == y && !prove_derivative(g, x, f) {
+                if let Some(d) = diff(g, x) {
+                    if let Tested::Differ(p) = separate(&d, f, &Form::All) {
+                        let mut k = Check::new(
+                            Status::Breaks,
+                            format!("The derivative of your antiderivative should give back the function. At {} it is {}, but the function is {}.", point_text(&p.at), show(&p.left), show(&p.right)),
+                        );
+                        k.witness = Some(witness(&p.at, Some(&p.left), Some(&p.right)));
+                        k.slip = slips::integral(f, x, g);
+                        return k;
+                    }
+                }
+            }
+        }
+        // indefinite integrals are compared through their derivatives
+        let anti = na.anti.clone().or(nb.anti.clone()).or_else(|| if has_integral(a) || has_integral(b) { self.anti.clone() } else { None }).or_else(|| self.anti.clone());
+        if let Some(x) = anti {
+            let (Some(da), Some(db)) = (diff(a, &x), diff(b, &x)) else {
+                return Check::new(Status::CannotTell, "I can't differentiate this to check it.");
+            };
+            let mut c = self.equal(&da, &db, false);
+            let done = !has_integral(b) && has_integral(a);
+            match c.status {
+                Status::Follows => {
+                    c.why = if done { "Differentiating your answer gives back the function, so this antiderivative is right.".into() } else { "Both sides have the same derivative, so they agree up to a constant.".into() };
+                    if !has_integral(b) && !b.any(&mut |t| ["C", "K", "c", "k"].iter().any(|n| t.is_sym(n) && !x.is_sym(n))) {
+                        c.caution = Some("An indefinite integral stands for a whole family of functions. Add “+ C”.".into());
+                    }
+                }
+                Status::Breaks => {
+                    let p = c.witness.clone().unwrap_or_default();
+                    let at = p.at.iter().map(|(k, v)| format!("{k} = {v}")).collect::<Vec<_>>().join(", ");
+                    c.why = format!(
+                        "The derivative of this should be the same as before. At {at} it should be {}, but yours gives {}.",
+                        p.left.clone().unwrap_or_default(),
+                        p.right.clone().unwrap_or_default()
+                    );
+                    c.slip = match (&a.args_of("Integrate"), has_integral(b)) {
+                        (Some([f, y]), false) => slips::integral(f, y, b),
+                        (Some([f, y]), true) => split_slip(f, y, b).or_else(|| slips::identity(&da, &db)),
+                        _ if !has_integral(a) && !has_integral(b) => slips::identity(a, b),
+                        _ => None,
+                    };
+                }
+                _ => {}
+            }
+            return c;
+        }
+        let mut env = na.env.clone();
+        for (k, v) in &nb.env {
+            // both sides number their integrals from zero
+            env.push((k.clone(), v.clone()));
+        }
+        if !env.is_empty() {
+            if !na.env.is_empty() && !nb.env.is_empty() {
+                return Check::new(Status::CannotTell, "Both sides contain integrals I only know approximately.");
+            }
+            return match numeric::ball(&minus(a, b), &env, 80).map(|d| (d.sign(), d)) {
+                Some((Some(s), _)) if s != 0 => {
+                    let v = |e: &Expr| numeric::ball(e, &env, 80).map_or("?".into(), |b| format!("about {}", decimal(b.to_f64())));
+                    let mut c = Check::new(Status::Breaks, format!("The two sides differ: the left is {}, the right is {}.", v(a), v(b)));
+                    c.witness = Some(Witness { left: Some(v(a)), right: Some(v(b)), ..Default::default() });
+                    c
+                }
+                Some((None, _)) => Check::new(Status::Checked, "Numerical integration with an error bound gives the same value to about six digits; I found no exact proof."),
+                _ => Check::new(Status::CannotTell, "I can't put a number to one of the sides."),
+            };
+        }
+        let mut c = self.equal(a, b, approx);
+        if na.weak || nb.weak {
+            match c.status {
+                Status::Follows => {
+                    c.status = Status::Checked;
+                    c.why = "This is the value I get as well, but the integral is improper and I can't prove its value yet.".into();
+                }
+                Status::Breaks => {
+                    c = Check::new(Status::CannotTell, "I get a different value for this improper integral, but I can't prove mine yet. Please check this line again.");
+                }
+                _ => {}
+            }
+        }
+        if let (Status::Follows, Some((f, x))) = (c.status, &na.area) {
+            if nb.brack.is_none() && f.contains(x) && nb.area.is_none() {
+                c.why = "The function has no break in the range, and its antiderivative gives the same value.".into();
+            }
+        }
+        if let (Some((f, x)), None) = (&na.deriv, &nb.deriv) {
+            if c.status == Status::Follows {
+                c.why = "This is the derivative: differentiating with independent rules gives the same expression.".into();
+            }
+            if c.status == Status::Breaks {
+                c.slip = slips::derivative(f, x, b);
+                if let Some(w) = &c.witness {
+                    let at = w.at.iter().map(|(k, v)| format!("{k} = {v}")).collect::<Vec<_>>().join(", ");
+                    let (l, r) = (w.left.clone().unwrap_or_default(), w.right.clone().unwrap_or_default());
+                    c.why = if at.is_empty() { format!("The derivative there is {l}, but this line says {r}.") } else { format!("At {at} the slope is {l}, but this line gives {r}.") };
+                }
+            }
+        } else if c.status == Status::Breaks && c.slip.is_none() {
+            c.slip = match &self.goal {
+                Some(Goal::Diff(f, x)) if diff(f, x).as_ref() == Some(a) => slips::derivative(f, x, b),
+                _ => None,
+            }
+            .or_else(|| slips::identity(a, b));
+        }
+        if c.status == Status::Follows && !has_integral(a) {
+            if let Some(w) = self.domain_note(a, b) {
+                c.when = w;
+            }
+        }
+        c
+    }
+    /// Conditions one side needs and the other doesn't.
+    fn domain_note(&self, a: &Expr, b: &Expr) -> Option<Vec<String>> {
+        if a.variables().len() > 2 || a.variables().is_empty() || a.leaves() > 60 || b.leaves() > 60 || a.any(&mut |t| matches!(t.head_name(), Some("Sin" | "Cos" | "Tan" | "Sec" | "Csc" | "Cot"))) {
+            return None;
+        }
+        let c = |e: &Expr| answer::conditions(&[&arith::canon(e)]);
+        let (p, q) = (c(a), c(b));
+        let v: Vec<String> = p.iter().filter(|t| !q.contains(t)).chain(q.iter().filter(|t| !p.contains(t))).map(plain).collect();
+        if v.is_empty() { None } else { Some(v) }
+    }
+    /// The core test for a = b, under the stated conditions.
+    fn equal(&mut self, a0: &Expr, b0: &Expr, approx: bool) -> Check {
+        let (a, b) = (subst(a0, &self.env), subst(b0, &self.env));
+        let (a, b) = (&a, &b);
+        if has_imaginary(a) || has_imaginary(b) {
+            return complex_equal(a, b);
+        }
+        if opaque(a).is_some() || opaque(b).is_some() {
+            if a == b || prove_equal(a, b) {
+                return Check::new(Status::Follows, "Both sides are the same expression, rearranged.");
+            }
+            return Check::new(Status::CannotTell, "This uses a function I haven't been told the formula of.");
+        }
+        let constant = a.variables().is_empty() && b.variables().is_empty();
+        if a == b || prove_equal(a, b) {
+            if constant && defined(a) == Some(false) {
+                return Check::new(Status::CannotTell, format!("{} is not a real number.", plain(a)));
+            }
+            if (a, b) != (a0, b0) && !prove_equal(a0, b0) {
+                let at: Vec<(Expr, Expr)> = self.env.iter().filter(|(k, _)| a0.contains(k) || b0.contains(k)).cloned().collect();
+                return Check::new(Status::Follows, format!("With {} both sides are equal.", point_text(&at)));
+            }
+            return Check::new(Status::Follows, if constant { "Both sides are exactly the same number." } else { "Both sides are equal for every value where they are defined." });
+        }
+        let test = separate(a, b, &self.given);
+        if let Tested::Differ(p) = &test {
+            if let Some(c) = self.rounding(a, b, approx, p) {
+                return c;
+            }
+        }
+        // sqrt(x^2) = x and similar
+        if !constant {
+            if let Some(need) = equal_when(a, b) {
+                let need = Form::and(need);
+                let when: Vec<String> = need.atoms().iter().map(|(u, r, v)| self.short_condition(u, *r, v)).fold(vec![], |mut v, s| {
+                    if !v.contains(&s) {
+                        v.push(s);
+                    }
+                    v
+                });
+                return match &test {
+                    Tested::Differ(p) => {
+                        let mut c = Check::new(
+                            Status::Conditional,
+                            format!("This is true only when {}. At {} the left is {}, the right is {}.", when.join(" and "), point_text(&p.at), show(&p.left), show(&p.right)),
+                        );
+                        c.witness = Some(witness(&p.at, Some(&p.left), Some(&p.right)));
+                        c.when = when;
+                        c
+                    }
+                    Tested::Agree(_) => {
+                        let mut c = Check::new(Status::Follows, "Both sides are equal wherever both are real numbers.");
+                        c.when = when;
+                        c
+                    }
+                };
+            }
+        }
+        match test {
+            Tested::Differ(p) => {
+                let why = if p.at.is_empty() {
+                    format!("The left is {}, the right is {}.", show(&p.left), show(&p.right))
+                } else {
+                    format!("At {} the left is {}, the right is {}.", point_text(&p.at), show(&p.left), show(&p.right))
+                };
+                let mut c = Check::new(Status::Breaks, why);
+                c.witness = Some(witness(&p.at, Some(&p.left), Some(&p.right)));
+                c
+            }
+            Tested::Agree(n) if n >= 5 || (constant && n == 1) => {
+                Check::new(Status::Checked, if constant { "The two numbers agree to hundreds of digits, but I found no exact proof.".into() } else { format!("Both sides agree at all {n} points I tested, but I found no exact proof.") })
+            }
+            _ => Check::new(Status::CannotTell, "I found neither a proof nor a counterexample."),
+        }
+    }
+    fn short_condition(&self, u: &Expr, r: Rel, v: &Expr) -> String {
+        let h = match r {
+            Rel::Ge => "GreaterEqual",
+            Rel::Gt => "Greater",
+            Rel::Le => "LessEqual",
+            Rel::Lt => "Less",
+            _ => return show_form(&Form::Atom(u.clone(), r, v.clone())),
+        };
+        let vs = u.variables();
+        if let [x] = &vs[..] {
+            if let Some(s) = solve::inequality(&Expr::call(h, vec![arith::canon(u), v.clone()]), x) {
+                if s.args().len() == 2 {
+                    return plain(&s);
+                }
+            }
+        }
+        format!("{} {} {}", pretty(u), r.text(), plain(v))
+    }
+    /// Could the decimals typed here have been rounded?
+    fn rounding(&mut self, a: &Expr, b: &Expr, approx: bool, p: &Point) -> Option<Check> {
+        let mut decs = self.items[self.now].read.decs.clone();
+        // a decimal that the line before already had is exact
+        if !self.rounded {
+            decs.retain(|(v, _)| !a.any(&mut |t| t.as_rat().is_some_and(|r| r.abs() == *v)));
+        } else {
+            for it in &self.items[..self.now] {
+                for d in &it.read.decs {
+                    if !decs.contains(d) {
+                        decs.push(d.clone());
+                    }
+                }
+            }
+        }
+        if approx || self.rounded {
+            if let Some(r) = b.as_rat().filter(|r| r.is_int()) {
+                decs.push((r.abs(), Rat::one()));
+            }
+        }
+        if decs.is_empty() {
+            return None;
+        }
+        // one number written as a decimal: rounded to the nearest or cut off, nothing looser
+        if let (Some(r), true, false) = (b.as_rat(), a.variables().is_empty(), self.rounded) {
+            if let Some((_, u)) = decs.iter().find(|(v, _)| *v == r.abs()) {
+                let t = if r.is_neg() { neg(a) } else { a.clone() };
+                let lo = Expr::rat(r.abs() - u * &Rat::frac(1, 2));
+                let hi = Expr::rat(r.abs() + u.clone());
+                if sign(&minus(&t, &lo)).is_some_and(|s| s < 0) || sign(&minus(&hi, &t)).is_some_and(|s| s <= 0) {
+                    return None;
+                }
+            }
+        }
+        let mut env: Vec<(Expr, Ball)> = vec![];
+        let (x, y) = (if self.rounded { loosen(&subst(a, &p.at), &decs, &mut env, 80) } else { subst(a, &p.at) }, loosen(b, &decs, &mut env, 80));
+        let d = numeric::ball(&minus(&x, &subst(&y, &p.at)), &env, 80);
+        match d {
+            Some(d) if d.sign().is_some_and(|s| s != 0) => None,
+            Some(_) if a.variables().is_empty() && b.variables().is_empty() => {
+                let bare = b.as_rat().is_some() && !self.rounded;
+                self.rounded = true;
+                let mut c = if bare { Check::new(Status::Follows, "This is the right value, rounded to the digits shown.") } else { Check::new(Status::Checked, "This agrees within the rounding of the numbers used.") };
+                if !approx {
+                    c.caution = Some("The number is rounded, so “≈” is more accurate than “=”. Keep the exact value for later steps.".into());
+                }
+                Some(c)
+            }
+            Some(_) => {
+                self.rounded = true;
+                Some(Check::new(Status::CannotTell, "The numbers here look rounded, and within rounding this line could be right. Exact fractions would let me check it."))
+            }
+            None => Some(Check::new(Status::CannotTell, "The numbers here look rounded, so I can't settle this line exactly.")),
+        }
+    }
+
+    // ---------- du = 2x dx ----------
+    fn differential(&mut self, a: &Expr, b: &Expr) -> Check {
+        let ds: Vec<Expr> = a.variables().into_iter().chain(b.variables()).filter(|v| differential_letter(v).is_some()).collect();
+        let (mut p, mut q) = (a.clone(), b.clone());
+        let mut base: Option<Expr> = None;
+        for d in &ds {
+            let n = differential_letter(d).unwrap();
+            if let Some(t) = self.defs.iter().rev().find(|t| t.name == n && t.param.is_none()) {
+                let Some(x) = main_var(&t.body) else { return Check::new(Status::CannotTell, "This substitution has no variable.") };
+                let Some(du) = diff(&t.body, &x) else { return Check::new(Status::CannotTell, "I can't differentiate this substitution.") };
+                let dx = Expr::sym(&format!("D{x}{x}"));
+                let r = times(&du, &dx);
+                p = p.subst_raw(d, &r);
+                q = q.subst_raw(d, &r);
+                base = Some(x);
+            }
+        }
+        let Some(x) = base else {
+            // dv = e^x dx: v is worked out on a later line
+            if let Some(n) = differential_letter(a) {
+                let dx = ds.iter().find(|d| *d != a).cloned();
+                if let Some(dx) = dx {
+                    let g = arith::canon(&b.subst_raw(&dx, &Expr::from(1)));
+                    self.defs.push(Def { name: format!("\u{1}d{n}"), param: None, body: g });
+                    return Check::new(Status::Given, format!("I take this as the choice of {n}."));
+                }
+            }
+            return Check::new(Status::CannotTell, "I don't know what this substitution refers to.");
+        };
+        let mut n = Notes::default();
+        let (p, q) = match (resolve(&p, &self.defs, &mut n), resolve(&q, &self.defs, &mut n)) {
+            (Ok(p), Ok(q)) => (p, q),
+            _ => return Check::new(Status::CannotTell, "I can't follow this substitution."),
+        };
+        let one = |e: &Expr| e.subst_raw(&Expr::sym(&format!("D{x}{x}")), &Expr::from(1));
+        let (p, q) = (one(&p), one(&q));
+        let mut c = self.equal(&p, &q, false);
+        match c.status {
+            Status::Follows => c.why = "This is the derivative of the substitution.".into(),
+            Status::Breaks => {
+                if let Some(d) = self.defs.iter().rev().find(|t| t.param.is_none() && ds.iter().any(|d| differential_letter(d).as_deref() == Some(&t.name))) {
+                    c.slip = slips::derivative(&d.body, &x, &q);
+                }
+                if let Some(w) = &c.witness {
+                    c.why = format!("Differentiating the substitution gives something else: at {} = {} the factor should be {}, not {}.", plain(&x), w.at.first().map_or(String::new(), |t| t.1.clone()), w.left.clone().unwrap_or_default(), w.right.clone().unwrap_or_default());
+                }
+            }
+            _ => {}
+        }
+        c
+    }
+    fn pending_differential(&mut self, name: &str) -> Option<Check> {
+        let g = self.defs.iter().find(|d| d.name == format!("\u{1}d{name}"))?.body.clone();
+        let body = self.defs.iter().rev().find(|d| d.name == name)?.body.clone();
+        let x = main_var(&body).or_else(|| main_var(&g))?;
+        let d = diff(&body, &x)?;
+        let mut c = self.equal(&g, &d, false);
+        match c.status {
+            Status::Follows => c.why = format!("Differentiating {name} gives back d{name}."),
+            Status::Breaks => c.slip = slips::integral(&g, &x, &body),
+            _ => {}
+        }
+        Some(c)
+    }
+
+    // ---------- statements about an unknown ----------
+    fn claim(&mut self, s: Form) -> Check {
+        self.solving = true;
+        self.last = match &s {
+            Form::Atom(_, Rel::Eq, b) => Some((b.clone(), Notes::default())),
+            _ => None,
+        };
+        // x = (-2 ± sqrt(-16))/2 names complex numbers
+        let s = if s.atoms().iter().any(|(a, r, b)| *r == Rel::Eq && a.is_atom() && b.variables().is_empty() && defined(b) == Some(false)) {
+            s.map(&mut |e| { let c = arith::canon(e); if e.variables().is_empty() && has_imaginary(&c) { c } else { e.clone() } })
+        } else {
+            s
+        };
+        if s.atoms().iter().any(|(a, _, b)| has_imaginary(a) || has_imaginary(b)) {
+            return self.complex_claim(s);
+        }
+        let p = match &self.cur {
+            Cur::Form(p) => p.clone(),
+            _ => {
+                // "tan x = 1, 0 < x < 90": an equation and the range it is asked for
+                let s = match &s {
+                    Form::And(v) if s.vars().len() == 1 => {
+                        let (eq, rest): (Vec<Form>, Vec<Form>) = v.iter().cloned().partition(|f| f.atoms().iter().any(|a| a.1 == Rel::Eq));
+                        if eq.len() == 1 && !rest.is_empty() && rest.iter().all(|f| f.solved(&s.vars()[0])) {
+                            self.condition(Form::and(rest), "for");
+                            eq.into_iter().next().unwrap()
+                        } else {
+                            s.clone()
+                        }
+                    }
+                    // "y = 2x + 3 and y = x^2" are two curves, not two values
+                    Form::Or(v) if v.iter().all(|f| matches!(f, Form::Atom(a, Rel::Eq, _) if a.is_atom())) && v.iter().any(|f| f.vars().len() > 1) => Form::And(v.clone()),
+                    _ => s.clone(),
+                };
+                // several equations in several unknowns form a system
+                self.orig = Some(s.clone());
+                self.cur = Cur::Form(s.clone());
+                self.add_system(&s);
+                return Check::new(Status::Given, "The starting point.");
+            }
+        };
+        let (pv, sv) = (p.vars(), s.vars());
+        if !self.systems.is_empty() || self.second_equation(&p, &s) {
+            return self.system_claim(s);
+        }
+        let mut vars = pv.clone();
+        for v in &sv {
+            if !vars.contains(v) {
+                vars.push(v.clone());
+            }
+        }
+        if !sv.is_empty() && !pv.is_empty() && sv.iter().all(|v| !pv.contains(v)) {
+            // other letters: notation such as a = 1, b = -5
+            for (a, r, b) in s.atoms() {
+                if let (Some(n), Rel::Eq) = (a.as_sym(), r) {
+                    self.defs.push(Def { name: n.name().into(), param: None, body: b.clone() });
+                }
+            }
+            return Check::new(Status::Given, "New letters, so I take this as notation.");
+        }
+        let case = {
+            let it = &self.items[self.now];
+            word(self.lines[it.line].plain.split(' ').next().unwrap_or(""), &["case"]) && (self.now == 0 || self.items[self.now - 1].line != it.line)
+        };
+        let (orig, parent) = (self.orig.clone(), self.parent.clone());
+        let c = match vars.len() {
+            0 => match (p.truth(), s.truth()) {
+                (Some(a), Some(b)) if a == b => Check::new(Status::Follows, "Both lines say the same."),
+                _ => Check::new(Status::CannotTell, "I can't compare this line with the one before."),
+            },
+            1 => {
+                let c = self.one_unknown(&p, &s, &vars[0]);
+                // after a finished answer, an unrelated equation starts the next problem
+                if c.status == Status::Breaks && !case && !c.invented.is_empty() && p.solved(&vars[0]) && !s.solved(&vars[0]) && self.orig.as_ref() != Some(&p) {
+                    self.reset();
+                    self.solving = true;
+                    self.orig = Some(s.clone());
+                    self.cur = Cur::Form(s);
+                    return Check::new(Status::Given, "The line before was a finished answer that doesn't fit here, so I take this as a new problem.");
+                }
+                c
+            }
+            _ => self.many_unknowns(&p, &s, &vars),
+        };
+        if case && matches!(c.status, Status::Breaks | Status::CannotTell) {
+            // the answer is tested against the first line in any case
+            self.parent = parent.or(Some((p.clone(), Form::None)));
+            self.orig = orig;
+            self.cur = Cur::Form(s);
+            return Check::new(Status::Given, "I take this as a case to look at.");
+        }
+        if c.status == Status::Breaks {
+            self.orig = Some(s.clone());
+            self.parent = None;
+        }
+        if !matches!(c.why.as_str(), "This holds for every value, so it doesn't change the problem.") {
+            self.cur = Cur::Form(s);
+        }
+        c
+    }
+    fn one_unknown(&mut self, p: &Form, s: &Form, x: &Expr) -> Check {
+        let g = self.given.clone();
+        let with = |f: &Form| if g == Form::All || g.vars() != [x.clone()] { f.clone() } else { Form::And(vec![f.clone(), g.clone()]) };
+        if let Form::Atom(a, Rel::Eq, b) = s {
+            if s.vars().len() == 1 && !p.vars().is_empty() && prove_equal(a, b) {
+                return Check::new(Status::Follows, "This holds for every value, so it doesn't change the problem.");
+            }
+        }
+        let (pg, sg) = (with(p), with(s));
+        let trig = |f: &Form| f.atoms().iter().any(|(a, _, b)| [a, b].iter().any(|e| e.any(&mut |t| matches!(t.head_name(), Some("Sin" | "Cos" | "Tan" | "Sec" | "Csc" | "Cot")) && t.contains(x))));
+        if trig(&pg) && s.solved(x) {
+            if let Some(c) = self.trig_solution(p, s, x) {
+                return c;
+            }
+        }
+        let free = trig(&pg) && !self.bounded(x);
+        let mut d = compare(&pg, &sg, x);
+        if d.same() {
+            // two equations without real solutions agree for the wrong reason
+            if !matches!(s, Form::None) && !s.vars().is_empty() && !p.vars().is_empty() && !same_zero_set(p, s) && self.by_sides(p, s, x).is_none() && compare(&sg, &Form::None, x).same() && p.atoms().iter().chain(s.atoms().iter()).all(|a| a.1 == Rel::Eq) {
+                return Check::new(Status::CannotTell, "Neither line has a real solution, so comparing solutions doesn't show whether this step is right.");
+            }
+            // 7 - 3(x+2) = 4 and 4(x+2) = 4 share their solution by accident
+            if let (Form::Atom(a, Rel::Eq, b), Form::Atom(c, Rel::Eq, e)) = (p, s) {
+                let odd = |u: &Expr, v: &Expr, k: &Expr, l: &Expr| u.contains(x) && v.contains(x) && prove_equal(k, l) && rational(k).is_some_and(|r| !r.is_zero() && !r.is_one()) && !prove_equal(u, v);
+                if odd(a, c, b, e) || odd(b, e, a, c) {
+                    let (u, v) = if odd(a, c, b, e) { (a, c) } else { (b, e) };
+                    if let Tested::Differ(q) = separate(u, v, &Form::All) {
+                        let mut k = Check::new(Status::Follows, "This has the same solutions as the line before.");
+                        k.caution = Some(format!("That may be luck: only one side was changed, and its value is no longer the same. At {} it was {} and is now {}.", point_text(&q.at), show(&q.left), show(&q.right)));
+                        return k;
+                    }
+                }
+            }
+            // the values may still fail the first line of the problem
+            return self.against_original(s, x).unwrap_or_else(|| Check::new(Status::Follows, same_words(p, s, x)));
+        }
+        if !d.complete && d.lost.is_empty() && d.gained.is_empty() && same_zero_set(p, s) {
+            return Check::new(Status::Follows, "One line is a nonzero multiple of the other, so they have the same solutions.");
+        }
+        // rounded answers
+        if let Some(c) = self.rounded_roots(&pg, s, x) {
+            return c;
+        }
+        let o = self.orig.clone().map(|o| with(&o));
+        let fails = |v: &Expr| o.as_ref().and_then(|o| holds(o, x, v)) == Some(false);
+        let dropped: Vec<Expr> = d.lost.iter().filter(|v| fails(v)).cloned().collect();
+        d.lost.retain(|v| !fails(v));
+        if d.complete && d.lost.is_empty() && d.gained.is_empty() {
+            let mut c = Check::new(Status::Follows, format!("Leaving out {} is right: it doesn't satisfy the original line.", values(&dropped).iter().map(|v| format!("{x} = {v}")).collect::<Vec<_>>().join(", ")));
+            if dropped.len() > 1 && !p.atoms().iter().all(|a| a.1 == Rel::Eq) {
+                c.why = "The values left out don't satisfy the original line, so leaving them out is right.".into();
+            }
+            return c;
+        }
+        // back to cases of an earlier line
+        if let Some((parent, seen)) = self.parent.clone() {
+            let e = compare(&with(&parent), &sg, x);
+            if e.same() {
+                self.parent = None;
+                return self.against_original(s, x).unwrap_or_else(|| Check::new(Status::Follows, "This brings the cases together."));
+            }
+            if e.complete && e.gained.is_empty() && !d.gained.is_empty() {
+                let all = Form::Or(vec![seen, s.clone()]);
+                self.parent = Some((parent, all));
+                return Check::new(Status::Follows, "This is the next case.");
+            }
+            if !e.gained.is_empty() && s.solved(x) && !d.gained.is_empty() && !d.lost.is_empty() && p.solved(x) {
+                d = e; // a wrong case is judged against the line that split
+                d.lost.clear();
+            }
+        }
+        let is_eq = |f: &Form| f.atoms().iter().all(|a| a.1 == Rel::Eq);
+        // a line about one of several cases
+        if d.gained.is_empty() && !d.lost.is_empty() && d.complete {
+            let mut all = s.clone();
+            let mut steps = 0;
+            for f in self.upcoming(x) {
+                let e = compare(&pg, &with(&f), x);
+                if !e.complete {
+                    break;
+                }
+                if !e.gained.is_empty() {
+                    // the list goes on with a wrong value; that line will be judged itself
+                    if f.solved(x) && s.solved(x) && steps == 0 && is_eq(&f) && is_eq(s) && p.atoms().len() + 1 > 0 && !compare(&f, s, x).same() && d.lost.len() == 1 {
+                        self.parent = Some((p.clone(), s.clone()));
+                        return Check::new(Status::Follows, "This is one of the cases of the line before.");
+                    }
+                    break;
+                }
+                steps += 1;
+                all = Form::Or(vec![all, f.clone()]);
+                let mut rest = compare(&pg, &with(&all), x);
+                rest.lost.retain(|v| !fails(v));
+                if rest.lost.is_empty() {
+                    self.parent = Some((p.clone(), s.clone()));
+                    return Check::new(Status::Follows, "This is one of the cases of the line before.");
+                }
+            }
+        }
+        let line = |v: &Expr| format!("{x} = {}", show_point(v));
+        // solutions that don't belong: is that harmless for now?
+        if d.lost.is_empty() && !d.gained.is_empty() {
+            let v = d.gained[0].clone();
+            let final_form = s.solved(x);
+            let later = self.upcoming(x).iter().any(|f| f.solved(x) && holds(f, x, &v) == Some(false)) || self.rejected_later();
+            let known = explained(p, s, x, &v);
+            if known && (!final_form || later) {
+                let mut c = Check::new(Status::Follows, "Every solution of the line before still works here.");
+                c.caution = Some(format!("This step can let in extra values: {} satisfies this line but not the one before. Test your answers in the original equation at the end.", line(&v)));
+                return c;
+            }
+            if !d.complete && !final_form {
+                let mut c = Check::new(Status::CannotTell, format!("{} satisfies this line but not the one before. That can be harmless if you test your answers at the end.", line(&v)));
+                c.invented = vec![plain(&v)];
+                return c;
+            }
+        }
+        let ineq = !is_eq(p) || !is_eq(s);
+        let both = !d.gained.is_empty() && !d.lost.is_empty();
+        // a wrong value shows the slip without giving the right one away
+        let pick = if both && !ineq { d.gained.first() } else { d.lost.first().or(d.gained.first()) };
+        if let Some(v) = pick.cloned() {
+            let lost = !d.lost.is_empty() && (ineq || !both);
+            let mut c = Check::new(Status::Breaks, "");
+            c.why = if lost && ineq {
+                format!("{} fits the line before but not this one.", line(&v))
+            } else if ineq {
+                format!("{} fits this line but not the one before.", line(&v))
+            } else if lost {
+                format!("The solution {} got lost: it solves the line before but not this one.", line(&v))
+            } else if s.solved(x) {
+                format!("{} does not satisfy the line before it.", line(&v))
+            } else {
+                format!("{} solves this line but not the one before.", line(&v))
+            };
+            let atom = if lost { s } else { p };
+            let mut w = witness(&[(x.clone(), v.clone())], None, None);
+            if let Form::Atom(a, _, b) = atom {
+                let (l, r) = (a.subst_raw(x, &v), b.subst_raw(x, &v));
+                if defined(&l) == Some(true) && defined(&r) == Some(true) && !atom.solved(x) {
+                    let which = if lost { "This line" } else { "The line before" };
+                    c.why += &format!(" {which} would say {} {} {}.", show(&l), atom.atoms()[0].1.text(), show(&r));
+                    (w.left, w.right) = (Some(show(&l)), Some(show(&r)));
+                }
+            }
+            // a restriction that was stated rather than derived
+            let excluded = lost && !both && g_excludes(&self.given, x, &v);
+            // c² = 169 for a side of a triangle
+            let measured = lost && !both && d.lost.iter().all(|v| sign(v).is_some_and(|s| s < 0)) && s.solved(x) && self.lines.iter().any(|l| word(&l.plain, MEASURE));
+            if measured {
+                c.status = Status::Conditional;
+                c.why += &format!(" That is fine if {x} stands for something that can't be negative, such as a length.");
+                c.when = vec![format!("{x} ≥ 0")];
+            }
+            if free && lost && !both && s.solved(x) {
+                c.status = Status::Conditional;
+                c.why += &format!(" If the question limits {x} to a range, write that range down.");
+                c.when = vec!["the question asks only for these values".into()];
+            }
+            if excluded {
+                c.status = Status::Conditional;
+            }
+            w.solution = lost;
+            c.witness = Some(w);
+            if !ineq {
+                c.lost = if both { vec![] } else { values(&d.lost) };
+                c.invented = values(&d.gained);
+            }
+            c.slip = if c.status == Status::Breaks { slips::equation(p, s, x, &d.lost, &d.gained) } else { None };
+            if c.slip == Some(slips::INVENTED) && !explained(p, s, x, &v) {
+                c.slip = None;
+            }
+            return c;
+        }
+        if !d.complete {
+            if let Some(c) = self.by_sides(p, s, x) {
+                return c;
+            }
+            // approximate roots of a polynomial without a formula
+            if let Some(c) = self.isolated_roots(p, s, x).filter(|_| !free) {
+                return c;
+            }
+            // every solution found works in both
+            let rs: Vec<Expr> = p.atoms().iter().chain(s.atoms().iter()).flat_map(|(a, _, b)| roots(&minus(a, b), x)).collect();
+            let ok = rs.iter().filter(|v| holds(&pg, x, v) == Some(true) && holds(&sg, x, v) == Some(true)).count();
+            if ok > 0 && is_eq(p) && is_eq(s) {
+                return Check::new(Status::Checked, "Every solution I could find works in both lines, but I can't prove that there are no others.");
+            }
+        }
+        Check::new(Status::CannotTell, "I can't settle whether this line has the same solutions as the one before.")
+    }
+    /// A final answer must also satisfy the first line of the problem.
+    fn against_original(&mut self, s: &Form, x: &Expr) -> Option<Check> {
+        let o = self.orig.clone()?;
+        if !s.solved(x) || self.broken || o.vars() != [x.clone()] {
+            return None;
+        }
+        let o = Form::And(vec![o, self.given.clone()]);
+        let d = compare(&o, &Form::And(vec![s.clone(), self.given.clone()]), x);
+        let v = d.gained.first()?.clone();
+        let later = self.upcoming(x).iter().any(|f| f.solved(x) && holds(f, x, &v) == Some(false)) || self.rejected_later();
+        let at = format!("{x} = {}", show_point(&v));
+        if later {
+            let mut c = Check::new(Status::Follows, "This has the same solutions as the line before.");
+            c.caution = Some(format!("{at} does not satisfy the original line, so it still has to be ruled out."));
+            return Some(c);
+        }
+        let mut c = Check::new(Status::Breaks, format!("{at} does not satisfy the original line."));
+        let mut w = witness(&[(x.clone(), v.clone())], None, None);
+        if let Some(Form::Atom(a, r, b)) = &self.orig {
+            let (l, q) = (a.subst_raw(x, &v), b.subst_raw(x, &v));
+            if defined(&l) == Some(true) && defined(&q) == Some(true) {
+                c.why += &format!(" There it would say {} {} {}.", show(&l), r.text(), show(&q));
+                (w.left, w.right) = (Some(show(&l)), Some(show(&q)));
+            } else if defined(&l) == Some(false) || defined(&q) == Some(false) {
+                c.why += " One of its sides has no real value there.";
+            }
+        }
+        c.witness = Some(w);
+        c.invented = values(&d.gained);
+        c.slip = Some(slips::INVENTED);
+        Some(c)
+    }
+    /// Do the stated conditions confine x to a finite range?
+    fn bounded(&self, x: &Expr) -> bool {
+        let side = |up: bool| self.given.atoms().iter().any(|(a, r, b)| {
+            let less = matches!(r, Rel::Lt | Rel::Le);
+            let more = matches!(r, Rel::Gt | Rel::Ge);
+            if up { (*a == x && less) || (*b == x && more) } else { (*a == x && more) || (*b == x && less) }
+        });
+        side(true) && side(false)
+    }
+    /// The same operation applied to both sides, when no complete list of solutions is available.
+    fn by_sides(&self, p: &Form, s: &Form, x: &Expr) -> Option<Check> {
+        let (Form::Atom(a, Rel::Eq, b), Form::Atom(c, Rel::Eq, d)) = (p, s) else { return None };
+        let same = |a: &Expr, b: &Expr| (prove_equal(a, c) && prove_equal(b, d)) || (prove_equal(a, d) && prove_equal(b, c));
+        if same(a, b) {
+            return Some(Check::new(Status::Follows, "Only one side was rewritten, and its value is the same."));
+        }
+        let e = |t: &Expr| call("Power", &[&Expr::sym("E"), t]);
+        if same(&e(a), &e(b)) {
+            return Some(Check::new(Status::Follows, "Applying e^( ) to both sides keeps the same solutions."));
+        }
+        let (ec, ed) = (e(c), e(d));
+        if (prove_equal(&ec, a) && prove_equal(&ed, b)) || (prove_equal(&ec, b) && prove_equal(&ed, a)) {
+            return Some(Check::new(Status::Follows, "Taking logarithms of both sides keeps the same solutions."));
+        }
+        let _ = x;
+        None
+    }
+    /// x ≈ 1.32 for an equation without a formula for its roots, and similar rounded answers.
+    fn rounded_roots(&mut self, p: &Form, s: &Form, x: &Expr) -> Option<Check> {
+        let decs = self.items[self.now].read.decs.clone();
+        let approx = self.items[self.now].read.text.contains('≈');
+        if !s.solved(x) || !s.atoms().iter().all(|a| a.1 == Rel::Eq) || s.atoms().is_empty() || (decs.is_empty() && !approx) {
+            return None;
+        }
+        let Form::Atom(a, Rel::Eq, b) = (match p {
+            Form::And(v) if v.len() == 2 => &v[0],
+            f => f,
+        }) else {
+            // several exact solutions, each rounded
+            return self.rounded_list(p, s, x, &decs);
+        };
+        let r = minus(a, b);
+        let mut boxes = vec![];
+        for (u, _, v) in s.atoms() {
+            let v = rational(if u == x { v } else { u })?;
+            let ulp = decs.iter().find(|(d, _)| *d == v.abs()).map(|d| d.1.clone()).or(if approx { Some(Rat::one()) } else { None })?;
+            boxes.push((&v - &ulp, &v + &ulp));
+        }
+        let mut hit = 0;
+        for (lo, hi) in &boxes {
+            if avoids(&r, x, lo, hi) {
+                let m = (lo + hi) * Rat::frac(1, 2);
+                let mut c = Check::new(Status::Breaks, format!("No number that rounds to {} solves the line before.", decimal(m.to_f64())));
+                c.witness = Some(witness(&[(x.clone(), Expr::rat(m.clone()))], Some(&a.subst_raw(x, &Expr::rat(m.clone()))), Some(&b.subst_raw(x, &Expr::rat(m)))));
+                return Some(c);
+            }
+            let exact = roots(&r, x).iter().any(|t| sign(&minus(t, &Expr::rat(lo.clone()))).is_some_and(|s| s >= 0) && sign(&minus(&Expr::rat(hi.clone()), t)).is_some_and(|s| s >= 0));
+            hit += (exact || crosses(&r, x, lo, hi)) as usize;
+        }
+        if hit < boxes.len() {
+            return None;
+        }
+        self.rounded = true;
+        // are there others?
+        let outside: Vec<Expr> = decide::zeros(&r, x, 0).unwrap_or_else(|| roots(&r, x)).into_iter().filter(|t| holds(p, x, t) == Some(true) && !boxes.iter().any(|(lo, hi)| sign(&minus(t, &Expr::rat(lo.clone()))).is_none_or(|s| s >= 0) && sign(&minus(&Expr::rat(hi.clone()), t)).is_none_or(|s| s >= 0))).collect();
+        if let Some(v) = outside.first() {
+            let mut c = Check::new(Status::Breaks, format!("This value is right, but {x} = {} also solves the line before and is missing here.", show_point(v)));
+            c.lost = values(&outside);
+            c.witness = Some(witness(&[(x.clone(), v.clone())], None, None));
+            c.slip = slips::equation(p, s, x, &outside, &[]);
+            return Some(c);
+        }
+        let mut c = Check::new(if decide::zeros(&r, x, 0).is_some() { Status::Follows } else { Status::Checked }, "The line before has a solution that rounds to each value given.");
+        c.caution = Some("These values are rounded. Keep the exact form for later steps.".into());
+        Some(c)
+    }
+    fn rounded_list(&mut self, p: &Form, s: &Form, x: &Expr, decs: &[(Rat, Rat)]) -> Option<Check> {
+        if !p.solved(x) || !p.atoms().iter().all(|a| a.1 == Rel::Eq) {
+            return None;
+        }
+        let vals = |f: &Form| f.atoms().iter().map(|(a, _, b)| (if *a == x { *b } else { *a }).clone()).collect::<Vec<_>>();
+        let (ps, ss) = (vals(p), vals(s));
+        let near = |t: &Expr, v: &Expr| -> bool {
+            let Some(v) = rational(v) else { return false };
+            let Some((_, u)) = decs.iter().find(|(d, _)| *d == v.abs()) else { return false };
+            sign(&minus(t, &Expr::rat(&v - u))).is_some_and(|s| s >= 0) && sign(&minus(&Expr::rat(&v + u), t)).is_some_and(|s| s >= 0)
+        };
+        if ps.iter().all(|t| ss.iter().any(|v| near(t, v))) && ss.iter().all(|v| ps.iter().any(|t| near(t, v))) {
+            self.rounded = true;
+            let mut c = Check::new(Status::Follows, "These are the same values, rounded.");
+            c.caution = Some("These values are rounded. Keep the exact form for later steps.".into());
+            return Some(c);
+        }
+        None
+    }
+    /// A sign change pins down a root of `p` that `s` excludes.
+    fn isolated_roots(&self, p: &Form, s: &Form, x: &Expr) -> Option<Check> {
+        let (Form::Atom(a, Rel::Eq, b), Form::Atom(c, Rel::Eq, d)) = (p, s) else { return None };
+        let (f, g) = (minus(a, b), minus(c, d));
+        let near = solve::scan_roots(&arith::canon(&f), x);
+        for t in near.into_iter().take(6) {
+            let v = Rat::from_f64(t)?;
+            let e = Rat::frac(1, 1 << 30);
+            let (lo, hi) = (&v - &e, &v + &e);
+            if crosses(&f, x, &lo, &hi) && avoids(&g, x, &lo, &hi) {
+                let at = Expr::rat(v);
+                let mut k = Check::new(Status::Breaks, format!("The line before has a solution near {x} = {}, and this line doesn't.", decimal(t)));
+                k.witness = Some(witness(&[(x.clone(), at)], None, None));
+                k.lost = vec![format!("about {}", decimal(t))];
+                k.slip = slips::equation(p, s, x, &[], &[]);
+                return Some(k);
+            }
+        }
+        None
+    }
+
+    // ---------- trigonometric equations ----------
+    fn trig_solution(&mut self, p: &Form, s: &Form, x: &Expr) -> Option<Check> {
+        let Form::Atom(a, Rel::Eq, b) = p else { return None };
+        let r = minus(a, b);
+        if s.vars().iter().any(|v| v != x) {
+            return None;
+        }
+        let claimed: Vec<Expr> = s.atoms().iter().map(|(u, _, v)| (if *u == x { *v } else { *u }).clone()).collect();
+        if s.atoms().iter().any(|a| a.1 != Rel::Eq) {
+            return None;
+        }
+        let at = |v: &Expr| format!("{x} = {}", show_point(v));
+        for v in &claimed {
+            if holds(p, x, v) == Some(false) {
+                if self.items[self.now].read.decs.iter().any(|_| true) {
+                    return None;
+                }
+                let mut c = Check::new(Status::Breaks, format!("{} does not satisfy the line before it: the left is {}, the right is {}.", at(v), show(&a.subst_raw(x, v)), show(&b.subst_raw(x, v))));
+                c.invented = vec![plain(v)];
+                c.witness = Some(witness(&[(x.clone(), v.clone())], Some(&a.subst_raw(x, v)), Some(&b.subst_raw(x, v))));
+                return Some(c);
+            }
+        }
+        let known: Vec<Expr> = {
+            let mut k = roots(&r, x);
+            k.extend(claimed.iter().cloned());
+            k.retain(|v| holds(p, x, v) == Some(true));
+            k
+        };
+        let bound = |lower: bool| -> Option<Expr> {
+            self.given.atoms().iter().filter_map(|(a, r, b)| {
+                let (e, r) = if *a == x { (*b, *r) } else if *b == x { (*a, match r { Rel::Lt => Rel::Gt, Rel::Le => Rel::Ge, Rel::Gt => Rel::Lt, Rel::Ge => Rel::Le, q => *q }) } else { return None };
+                let ok = if lower { matches!(r, Rel::Gt | Rel::Ge) } else { matches!(r, Rel::Lt | Rel::Le) };
+                if ok && e.variables().is_empty() { Some(e.clone()) } else { None }
+            }).next()
+        };
+        let missing: Vec<Expr> = known.iter().filter(|v| holds(&self.given, x, v) != Some(false) && holds(s, x, v) == Some(false)).cloned().collect();
+        if let (Some(lo), Some(hi)) = (bound(true), bound(false)) {
+            let inside: Vec<Expr> = missing.into_iter().filter(|v| holds(&self.given, x, v) == Some(true)).collect();
+            if let Some(v) = inside.first() {
+                let mut c = Check::new(Status::Breaks, format!("{} is also in the given range and solves the line before, but it is missing here.", at(v)));
+                c.lost = values(&inside);
+                c.witness = Some(witness(&[(x.clone(), v.clone())], None, None));
+                c.slip = Some(slips::MISSING_SOLUTION);
+                return Some(c);
+            }
+            if let Some(v) = claimed.iter().find(|v| holds(&self.given, x, v) == Some(false)) {
+                let mut c = Check::new(Status::Breaks, format!("{} is outside the given range.", at(v)));
+                c.invented = vec![plain(v)];
+                c.witness = Some(witness(&[(x.clone(), v.clone())], None, None));
+                return Some(c);
+            }
+            let (l, h) = (numeric::real(&lo)?, numeric::real(&hi)?);
+            let e = Rat::frac(1, 64);
+            let (l, h) = (Rat::from_f64((l * 64.0).floor() / 64.0)? - e.clone(), Rat::from_f64((h * 64.0).ceil() / 64.0)? + e);
+            if only_roots(&r, x, &l, &h, &known) {
+                return Some(Check::new(Status::Follows, "Each value works, and interval arithmetic rules out any others in the range."));
+            }
+            return Some(Check::new(Status::Checked, "Each value works. I can't prove that these are all of them in the range."));
+        }
+        if let Some(v) = missing.first() {
+            let mut c = Check::new(Status::Conditional, format!("What you have works, but so does {}. If the question limits {x} to a range, write that range down; otherwise more solutions are needed.", at(v)));
+            c.lost = values(&missing[..missing.len().min(3)]);
+            c.witness = Some(witness(&[(x.clone(), v.clone())], None, None));
+            c.when = vec!["the question asks only for these values".into()];
+            return Some(c);
+        }
+        None
+    }
+    /// x = π/6 + 2πn for a whole number n
+    fn family(&mut self, p: &Form, s: &Form, x: &Expr, n: &Expr) -> Option<Check> {
+        let Form::Atom(a, Rel::Eq, b) = p else { return None };
+        let r = minus(a, b);
+        let mut fam = vec![];
+        for (u, q, v) in s.atoms() {
+            let v = if u == x { v } else { u };
+            if q != Rel::Eq || v.contains(x) {
+                return None;
+            }
+            let (k, o) = if v.contains(n) { simplify::linear(&arith::canon(v), n)? } else { (Expr::from(0), v.clone()) };
+            fam.push((o, k));
+        }
+        for (o, k) in &fam {
+            for j in [0, 1, -1, 2] {
+                let v = arith::canon(&Expr::call("Plus", vec![o.clone(), times(k, &Expr::from(j))]));
+                if holds(p, x, &v) == Some(false) {
+                    let mut c = Check::new(Status::Breaks, format!("With {n} = {j} this gives {x} = {}, which does not satisfy the line before it.", plain(&v)));
+                    c.invented = vec![plain(&v)];
+                    c.witness = Some(witness(&[(x.clone(), v.clone())], Some(&a.subst_raw(x, &v)), Some(&b.subst_raw(x, &v))));
+                    return Some(c);
+                }
+            }
+        }
+        let member = |t: &Expr| fam.iter().map(|(o, k)| {
+            let d = minus(t, o);
+            if k.is_int(0) {
+                return sign(&d).map(|s| s == 0);
+            }
+            let q = simplify::together(&arith::canon(&times(&d, &pow(k, Rat::from(-1)))));
+            if let Some(r) = rational(&q) { return Some(r.is_int()) }
+            // not a whole number if strictly between two
+            let f = numeric::real(&q)?.floor() as i64;
+            if sign(&minus(&q, &Expr::from(f)))? > 0 && sign(&minus(&q, &Expr::from(f + 1)))? < 0 { Some(false) } else { None }
+        }).fold(Some(false), |a, b| if a == Some(true) || b == Some(true) { Some(true) } else if a.is_none() || b.is_none() { None } else { Some(false) });
+        let known: Vec<Expr> = roots(&r, x).into_iter().filter(|v| holds(p, x, v) == Some(true)).collect();
+        let missing: Vec<Expr> = known.iter().filter(|v| member(v) == Some(false)).cloned().collect();
+        if let Some(v) = missing.first() {
+            let mut c = Check::new(Status::Breaks, format!("{x} = {} solves the line before, but no whole number {n} produces it here.", plain(v)));
+            c.lost = values(&missing[..missing.len().min(3)]);
+            c.witness = Some(witness(&[(x.clone(), v.clone())], None, None));
+            c.slip = Some(slips::MISSING_SOLUTION);
+            return Some(c);
+        }
+        // complete over one period?
+        for t in ["Pi", "2 Pi", "4 Pi", "6 Pi", "180 Degree", "360"] {
+            let t = match t {
+                "Pi" => Expr::sym("Pi"),
+                "2 Pi" => times(&Expr::from(2), &Expr::sym("Pi")),
+                "4 Pi" => times(&Expr::from(4), &Expr::sym("Pi")),
+                "6 Pi" => times(&Expr::from(6), &Expr::sym("Pi")),
+                "360" => Expr::from(360),
+                _ => Expr::from(180),
+            };
+            if !prove_equal(&r.subst_raw(x, &Expr::call("Plus", vec![x.clone(), t.clone()])), &r) {
+                continue;
+            }
+            let steady = fam.iter().all(|(_, k)| !k.is_int(0) && rational(&simplify::together(&arith::canon(&times(&t, &pow(k, Rat::from(-1)))))).is_some_and(|q| q.is_int()));
+            let top = numeric::real(&t)?;
+            let mut all = vec![];
+            for (o, k) in &fam {
+                let (o0, k0) = (numeric::real(o)?, numeric::real(k)?);
+                if k0 == 0.0 || top / k0.abs() > 40.0 {
+                    return None;
+                }
+                let (j0, j1) = ((-1.0 - o0) / k0, (top + 1.0 - o0) / k0);
+                for j in (j0.min(j1).floor() as i64)..=(j0.max(j1).ceil() as i64) {
+                    all.push(arith::canon(&Expr::call("Plus", vec![o.clone(), times(k, &Expr::from(j))])));
+                }
+            }
+            all.retain(|v| holds(p, x, v) == Some(true));
+            let mut uniq: Vec<Expr> = vec![];
+            for v in all {
+                if !uniq.iter().any(|u| sign(&minus(u, &v)) == Some(0)) {
+                    uniq.push(v);
+                }
+            }
+            if steady && only_roots(&r, x, &Rat::frac(-1, 64), &(Rat::from_f64((top * 64.0).ceil() / 64.0)? + Rat::frac(1, 64)), &uniq) {
+                return Some(Check::new(Status::Follows, "Each value works, and over one full period there are no others."));
+            }
+            break;
+        }
+        Some(Check::new(Status::Checked, format!("The values for {n} = 0, 1, −1 and 2 all work. I can't prove that no solution is missing.")))
+    }
+
+    // ---------- several unknowns ----------
+    fn many_unknowns(&mut self, p: &Form, s: &Form, vars: &[Expr]) -> Check {
+        // x = π/6 + 2πn
+        if let ([x], true) = (&p.vars()[..], s.vars().len() == 2) {
+            if let Some(n) = s.vars().into_iter().find(|v| v != x && ["n", "k", "m"].iter().any(|t| v.is_sym(t))) {
+                if let Some(c) = self.family(p, s, x, &n) {
+                    return c;
+                }
+            }
+        }
+        let target = vars.iter().find(|v| s.solved(v)).cloned().or_else(|| main_var(&Expr::list(vars.to_vec())));
+        if let (Form::Atom(a, r1, b), Form::Atom(c, r2, d)) = (p, s) {
+            let (r, q) = (minus(a, b), minus(c, d));
+            if *r1 == Rel::Eq && *r2 == Rel::Eq {
+                if let Some((kn, kd)) = ratio(&r, &q) {
+                    let risky: Vec<Expr> = [&kn, &kd].iter().filter(|k| !k.variables().is_empty()).map(|k| (*k).clone()).collect();
+                    if risky.iter().all(|k| target.as_ref().is_none_or(|t| !k.contains(t))) {
+                        // a factor that can be zero hides solutions, unless the new line has no value there
+                        let bare = |q: &Expr, k: &Expr| {
+                            let f = simplify::factor(&arith::canon(k));
+                            let den = simplify::numden(&simplify::together(&arith::canon(q))).1;
+                            f.args_of("Times").map_or(vec![f.clone()], |v| v.to_vec()).iter().map(|t| t.base_exp().0).filter(|t| !t.variables().is_empty()).any(|t| {
+                                let left = simplify::numden(&arith::canon(&times(&den, &pow(&t, Rat::from(-1))))).1;
+                                !left.variables().is_empty()
+                            })
+                        };
+                        if !kn.variables().is_empty() && bare(&q, &kn) {
+                            let when: Vec<String> = nonzero_text(&kn).into_iter().collect();
+                            let mut c = Check::new(Status::Conditional, format!("This divides by {}, so it is right only when {}. The case where that is zero needs its own line.", plain(&simplify::factor(&arith::canon(&kn))), when.join(", ")));
+                            c.when = when;
+                            c.slip = Some(slips::DIVIDED_BY_ZERO);
+                            return c;
+                        }
+                        let mut c = Check::new(Status::Follows, "One line is a multiple of the other, so they say the same thing.");
+                        c.when = risky.iter().filter_map(|k| nonzero_text(k)).collect();
+                        return c;
+                    }
+                }
+                // the letters are used as in a formula: both sides rewritten?
+                if prove_equal(a, c) && prove_equal(b, d) {
+                    return Check::new(Status::Follows, "Both sides keep their values.");
+                }
+            }
+        }
+        // cut down to one unknown by giving the others values
+        let Some(x) = target else { return Check::new(Status::CannotTell, "I can't settle this line.") };
+        let others: Vec<Expr> = vars.iter().filter(|v| **v != x).cloned().collect();
+        let mut agree = 0;
+        let mut found: Option<(Vec<(Expr, Expr)>, Diff)> = None;
+        for t in [[2, 3, 5], [3, 5, 2], [5, 2, 7], [1, 4, 3], [7, 3, 2]] {
+            if others.len() > 3 {
+                break;
+            }
+            let env: Vec<(Expr, Expr)> = others.iter().cloned().zip(t.iter().map(|n| Expr::from(*n))).collect();
+            let d = compare(&p.at(&env), &s.at(&env), &x);
+            if d.same() {
+                agree += 1;
+            } else if !d.lost.is_empty() && found.is_none() {
+                found = Some((env, d));
+            }
+        }
+        let text = &self.lines[self.items[self.now].line].plain;
+        if found.is_some() && matches!(p, Form::Or(_)) | word(text, &["case", "either", "if", "when"]) {
+            return Check::new(Status::CannotTell, "This looks like one case of several, and I can't follow cases with several letters yet.");
+        }
+        if let Some((mut env, d)) = found {
+            let v = d.lost[0].clone();
+            let positive = d.lost.iter().all(|v| sign(v).is_some_and(|s| s < 0)) && d.gained.is_empty();
+            env.push((x.clone(), v.clone()));
+            let mut c = Check::new(if positive { Status::Conditional } else { Status::Breaks }, format!("At {} the line before is true, but this one is not.", point_text(&env)));
+            if positive {
+                c.why += &format!(" It is fine if {x} can't be negative, for example when it stands for a length.");
+                c.when = vec![format!("{x} ≥ 0")];
+            }
+            let mut w = witness(&env, None, None);
+            if let Form::Atom(l, _, r) = &s.at(&env) {
+                (w.left, w.right) = (Some(show(l)), Some(show(r)));
+            }
+            c.witness = Some(w);
+            if let (Form::Atom(..), Form::Atom(..), false) = (p, s, positive) {
+                let one = &env[..env.len() - 1];
+                c.slip = slips::equation(&p.at(one), &s.at(one), &x, &d.lost, &d.gained);
+            }
+            return c;
+        }
+        if agree >= 3 {
+            return Check::new(Status::Checked, format!("With {agree} sets of numbers for the other letters, both lines have the same solutions. I found no general proof."));
+        }
+        Check::new(Status::CannotTell, "I can't settle this line for general letters.")
+    }
+
+    // ---------- systems ----------
+    fn second_equation(&self, p: &Form, s: &Form) -> bool {
+        // two equations in the same two unknowns, each solved for later
+        let v = p.vars();
+        if v.len() != 2 || self.systems.len() > 1 || self.orig.as_ref() != Some(p) || s.vars().iter().any(|x| !v.contains(x)) || s.vars().len() != 2 {
+            return false;
+        }
+        let (Form::Atom(_, Rel::Eq, _), Form::Atom(_, Rel::Eq, _)) = (p, s) else { return false };
+        let solved = |x: &Expr| self.items.iter().skip(self.now + 1).any(|i| i.read.stmts.iter().any(|t| match t {
+            Stmt::Chain { sides, open: false, .. } => sides.len() >= 2 && sides[0] == *x && sides[1].variables().is_empty(),
+            Stmt::Claim(f) => f.atoms().iter().any(|a| a.0 == x && a.2.variables().is_empty()),
+            _ => false,
+        }));
+        v.iter().all(solved) || self.mentions(&["system", "simultaneous"])
+    }
+    fn add_system(&mut self, s: &Form) {
+        let Form::And(v) = s else { return };
+        let eqs: Vec<Form> = v.iter().filter(|f| matches!(f, Form::Atom(_, Rel::Eq, _))).cloned().collect();
+        let vars = s.vars();
+        if eqs.len() < 2 || vars.len() < 2 || vars.len() > 4 {
+            return;
+        }
+        if let Some((pts, ok)) = solve_system(&eqs, &vars) {
+            self.systems = vec![(eqs, vars, pts, ok)];
+        }
+    }
+    fn system_claim(&mut self, s: Form) -> Check {
+        if self.systems.is_empty() {
+            let Cur::Form(p) = self.cur.clone() else { return Check::new(Status::CannotTell, "I lost track of the system here.") };
+            let both = Form::And(vec![p.clone(), s.clone()]);
+            self.add_system(&both);
+            if self.systems.is_empty() {
+                self.cur = Cur::Form(s);
+                return Check::new(Status::CannotTell, "I can't solve this system, so I can't check the steps against its solution.");
+            }
+            self.orig = Some(both);
+            return Check::new(Status::Given, "I take this as the second equation of a system.");
+        }
+        let truth = |sys: &(Vec<Form>, Vec<Expr>, Vec<Vec<(Expr, Expr)>>, bool)| -> Vec<Option<bool>> { sys.2.iter().map(|pt| s.at(pt).truth()).collect() };
+        let known = self.systems[0].1.clone();
+        if s.vars().iter().any(|v| !known.contains(v)) {
+            return Check::new(Status::CannotTell, "This line uses a letter that isn't in the system.");
+        }
+        for sys in &self.systems {
+            let t = truth(sys);
+            if !t.is_empty() && t.iter().all(|v| *v == Some(true)) {
+                let full = s.vars().len() == sys.1.len() && sys.1.iter().all(|v| s.atoms().iter().any(|a| a.0 == v || a.2 == v)) && s.atoms().iter().all(|a| a.0.is_atom() && a.2.variables().is_empty());
+                let mut c = Check::new(if sys.3 { Status::Follows } else { Status::Checked }, if full { "These values satisfy every equation of the system." } else { "This holds at the solution of the system." });
+                if !sys.3 {
+                    c.why += " I can't prove that the system has no other solution.";
+                }
+                self.cur = Cur::Form(s);
+                return c;
+            }
+            if sys.2.is_empty() && sys.3 && s.truth() == Some(false) {
+                self.cur = Cur::Form(s);
+                return Check::new(Status::Follows, "Right: the equations contradict each other.");
+            }
+        }
+        let sys = self.systems[0].clone();
+        let t = truth(&sys);
+        // values put into the equations
+        let env: Vec<(Expr, Expr)> = s.atoms().iter().filter(|a| a.0.is_atom() && a.1 == Rel::Eq && a.2.variables().is_empty()).map(|a| (a.0.clone(), a.2.clone())).collect();
+        let refuted = matches!(s, Form::Atom(..) | Form::And(_)) && !env.is_empty() && sys.0.iter().any(|e| e.at(&env).truth() == Some(false));
+        // a one-line comparison names the slip without showing the solution
+        let local = match &self.cur {
+            Cur::Form(p) if p.vars().len() == 1 && p.vars() == s.vars() => {
+                let (p, x) = (p.clone(), p.vars()[0].clone());
+                let sys_ok = sys.2.iter().all(|pt| p.at(pt).truth() == Some(true));
+                if sys_ok && sys.3 {
+                    let orig = self.orig.replace(p.clone());
+                    let c = self.one_unknown(&p, &s, &x);
+                    self.orig = orig;
+                    Some(c).filter(|c| c.status == Status::Breaks && !c.invented.is_empty())
+                } else {
+                    None
+                }
+            }
+            _ => None,
+        };
+        let out = if t.iter().any(|v| v.is_none()) {
+            Check::new(Status::CannotTell, "I can't settle whether the solution of the system satisfies this line.")
+        } else if t.iter().any(|v| *v == Some(true)) {
+            Check::new(Status::CannotTell, "This is true for one solution of the system but not for all of them, so it may be one case.")
+        } else if !sys.3 && !refuted {
+            Check::new(Status::CannotTell, "The solution I found for the system doesn't satisfy this line, but there may be others.")
+        } else if let Some(c) = local {
+            c
+        } else if let Some(pt) = sys.2.first() {
+            let mut c = Check::new(Status::Breaks, "The solution of the system does not satisfy this line.");
+            let mut w = witness(pt, None, None);
+            w.solution = true;
+            if let Form::Atom(a, r, b) = &s {
+                let (l, q) = (subst(a, pt), subst(b, pt));
+                if defined(&l) == Some(true) && defined(&q) == Some(true) && !(a.is_atom() && b.variables().is_empty()) {
+                    c.why += &format!(" There it would say {} {} {}.", show(&l), r.text(), show(&q));
+                    (w.left, w.right) = (Some(show(&l)), Some(show(&q)));
+                } else if a.is_atom() {
+                    // say what fails without giving the solution away
+                    if let Some(e) = sys.0.iter().find(|e| e.at(&[(a.clone(), b.clone())]).vars().is_empty() && e.at(&[(a.clone(), b.clone())]).truth() == Some(false)) {
+                        c.why = format!("With this value the equation {} is not true.", show_form(e));
+                        w = witness(&[(a.clone(), b.clone())], None, None);
+                    } else {
+                        c.why = format!("No solution of the system has {}.", show_form(&s));
+                    }
+                }
+            }
+            if let Form::And(_) = &s {
+                if let Some(e) = sys.0.iter().find(|e| {
+                    let env: Vec<(Expr, Expr)> = s.atoms().iter().map(|a| (a.0.clone(), a.2.clone())).collect();
+                    e.at(&env).truth() == Some(false)
+                }) {
+                    c.why = format!("These values don't satisfy {}.", show_form(e));
+                }
+            }
+            c.witness = Some(w);
+            // the slip may be a one-line one
+            if let Cur::Form(Form::Atom(a, Rel::Eq, b)) = &self.cur {
+                let p = Form::eq(a, b);
+                if let ([x], [y]) = (&p.vars()[..], &s.vars()[..]) {
+                    if x == y {
+                        let d = compare(&p, &s, x);
+                        c.slip = slips::equation(&p, &s, x, &d.lost, &d.gained);
+                    }
+                }
+            }
+            c
+        } else {
+            Check::new(Status::CannotTell, "The system has no solution that I could find.")
+        };
+        // later lines may rest on this one together with any of the given equations
+        if out.status == Status::Breaks {
+            let mut next = vec![];
+            for e in &sys.0 {
+                let eqs = vec![s.clone(), e.clone()];
+                if let Form::Atom(..) = &s {
+                    if let Some((pts, ok)) = solve_system(&eqs, &sys.1) {
+                        if !pts.is_empty() {
+                            next.push((eqs, sys.1.clone(), pts, ok));
+                        }
+                    }
+                }
+            }
+            if !next.is_empty() {
+                self.systems = next;
+            }
+        }
+        self.cur = Cur::Form(s);
+        out
+    }
+
+    // ---------- complex solutions ----------
+    fn complex_claim(&mut self, s: Form) -> Check {
+        let Cur::Form(p) = self.cur.clone() else {
+            self.orig = Some(s.clone());
+            self.cur = Cur::Form(s);
+            return Check::new(Status::Given, "The starting point.");
+        };
+        self.cur = Cur::Form(s.clone());
+        let v = p.vars();
+        // one list of complex numbers after another
+        if let [x] = &v[..] {
+            let list = |f: &Form| -> Option<Vec<Expr>> { f.atoms().iter().map(|t| if t.0 == x && t.1 == Rel::Eq && !t.2.contains(x) { Some(t.2.clone()) } else { None }).collect() };
+            if let (Some(ps), Some(ss)) = (list(&p), list(&s)) {
+                if let Some(t) = ss.iter().find(|t| ps.iter().all(|q| complex_equal(q, t).status == Status::Breaks)) {
+                    let mut c = Check::new(Status::Breaks, format!("{x} = {} is not one of the values in the line before.", plain(t)));
+                    c.witness = Some(witness(&[(x.clone(), t.clone())], None, None));
+                    c.invented = vec![plain(t)];
+                    return c;
+                }
+                if let Some(t) = ps.iter().find(|t| ss.iter().all(|q| complex_equal(q, t).status == Status::Breaks)) {
+                    let mut c = Check::new(Status::Breaks, "One of the values in the line before is missing here.");
+                    c.witness = Some(witness(&[(x.clone(), t.clone())], None, None));
+                    c.lost = vec![plain(t)];
+                    c.slip = Some(slips::MISSING_SOLUTION);
+                    return c;
+                }
+                let all = |a: &[Expr], b: &[Expr]| a.iter().all(|t| b.iter().any(|q| prove_equal(t, q)));
+                if all(&ps, &ss) && all(&ss, &ps) {
+                    return Check::new(Status::Follows, "These are the same complex numbers.");
+                }
+                return Check::new(Status::CannotTell, "I can't settle whether these are the same complex numbers.");
+            }
+        }
+        let ([x], Form::Atom(a, Rel::Eq, b)) = (&v[..], &p) else { return Check::new(Status::CannotTell, "I can't compare complex numbers in this step yet.") };
+        let claimed: Vec<Expr> = s.atoms().iter().filter(|t| t.0 == x && t.1 == Rel::Eq && !t.2.contains(x)).map(|t| t.2.clone()).collect();
+        if claimed.len() != s.atoms().len() {
+            return Check::new(Status::CannotTell, "I can't compare complex numbers in this step yet.");
+        }
+        let r = minus(a, b);
+        for t in &claimed {
+            let c = complex_equal(&a.subst_raw(x, t), &b.subst_raw(x, t));
+            if c.status == Status::Breaks {
+                let mut k = Check::new(Status::Breaks, format!("{x} = {} does not satisfy the line before it: the left is {}, the right is {}.", plain(t), c.witness.as_ref().and_then(|w| w.left.clone()).unwrap_or_default(), c.witness.as_ref().and_then(|w| w.right.clone()).unwrap_or_default()));
+                k.witness = c.witness.map(|w| Witness { at: vec![(plain(x), plain(t))], ..w });
+                return k;
+            }
+            if c.status != Status::Follows {
+                return Check::new(Status::CannotTell, "I can't settle whether these complex numbers satisfy the line before.");
+            }
+        }
+        match solve::solve(&call("Equal", &[&arith::canon(&r), &Expr::from(0)]), x).filter(|z| z.complete && !z.approx) {
+            Some(z) => match z.roots.iter().find(|t| !claimed.iter().any(|c| prove_equal(c, t))) {
+                None => Check::new(Status::Follows, "Each value works, and the factors show that there are no others."),
+                Some(t) if claimed.iter().all(|c| complex_equal(c, t).status == Status::Breaks) => {
+                    let mut c = Check::new(Status::Breaks, "Each value works, but this equation has another solution.");
+                    c.lost = vec![plain(t)];
+                    c.witness = Some(witness(&[(x.clone(), t.clone())], None, None));
+                    c.slip = Some(slips::MISSING_SOLUTION);
+                    c
+                }
+                _ => Check::new(Status::CannotTell, "Each value works, but I can't settle whether any are missing."),
+            },
+            None => Check::new(Status::Checked, "Each value works. I can't prove that there are no others."),
+        }
+    }
+}
+
+fn mentions_deriv(s: &Stmt, v: &Expr) -> bool {
+    let f = |e: &Expr| e.any(&mut |t| t.args_of("Deriv").is_some_and(|a| a[0] == *v));
+    match s {
+        Stmt::Chain { sides, .. } => sides.iter().any(f),
+        Stmt::Claim(g) => g.atoms().iter().any(|a| f(a.0) || f(a.2)),
+        _ => false,
+    }
+}
+fn g_excludes(g: &Form, x: &Expr, v: &Expr) -> bool {
+    *g != Form::All && holds(g, x, v) == Some(false)
+}
+/// kn / kd = r / q, proved; both free of common factors.
+fn ratio(r: &Expr, q: &Expr) -> Option<(Expr, Expr)> {
+    if q.is_int(0) || r.is_int(0) || heavy(r) || heavy(q) {
+        return None;
+    }
+    let k = arith::canon(&times(r, &pow(q, Rat::from(-1))));
+    if k.any(&mut |t| t.is_sym("ComplexInfinity") || t.is_sym("Indeterminate")) {
+        return None;
+    }
+    let (n, d) = simplify::numden(&k);
+    if !n.is_int(0) && prove_equal(&times(r, &d), &times(q, &n)) { Some((n, d)) } else { None }
+}
+/// Are the two statements nonzero constant multiples of each other, with nothing that could be
+/// undefined on one side only?
+fn same_zero_set(p: &Form, s: &Form) -> bool {
+    let (Form::Atom(a, Rel::Eq, b), Form::Atom(c, Rel::Eq, d)) = (p, s) else { return false };
+    let Some((n, m)) = ratio(&minus(a, b), &minus(c, d)) else { return false };
+    let risky = |e: &Expr| e.any(&mut |t| matches!(t.head_name(), Some("Log" | "Sqrt" | "Tan" | "Sec" | "Cot" | "Csc" | "ArcSin" | "ArcCos")) || t.args_of("Power").is_some_and(|q| q[1].as_i64().is_none_or(|n| n < 0) && !q[0].variables().is_empty()));
+    let safe = [a, b].iter().any(|e| risky(e)) == [c, d].iter().any(|e| risky(e));
+    n.variables().is_empty() && m.variables().is_empty() && safe && sign(&n).is_some_and(|s| s != 0)
+}
+/// Can an extra solution `v` be put down to squaring or to multiplying by something?
+fn explained(p: &Form, s: &Form, x: &Expr, v: &Expr) -> bool {
+    let residual = |f: &Form| -> Option<Expr> {
+        match f {
+            Form::Atom(a, Rel::Eq, b) => Some(minus(a, b)),
+            Form::Or(g) => {
+                let r: Option<Vec<Expr>> = g.iter().map(|t| if let Form::Atom(a, Rel::Eq, b) = t { Some(minus(a, b)) } else { None }).collect();
+                r.map(|r| Expr::call("Times", r))
+            }
+            _ => None,
+        }
+    };
+    // a side of the earlier line has no value there: 1/x, log x, sqrt x
+    if p.atoms().iter().any(|(a, _, b)| [a, b].iter().any(|e| defined(&e.subst_raw(x, v)) == Some(false))) {
+        return true;
+    }
+    let (Some(r), Some(q)) = (residual(p), residual(s)) else { return false };
+    if ratio(&r, &q).is_some_and(|(n, _)| !n.contains(x)) {
+        return true;
+    }
+    let poly = !r.any(&mut |t| matches!(t.head_name(), Some("Sqrt" | "Abs" | "Log")) || t.args_of("Power").is_some_and(|a| a[1].as_i64().is_none()));
+    !poly && decide::zeros(&r, x, 0).is_some_and(|z| z.iter().any(|t| sign(&minus(t, v)) == Some(0)))
+}
+fn nonzero_text(k: &Expr) -> Option<String> {
+    let f = simplify::factor(&arith::canon(k));
+    let fs = f.args_of("Times").map_or(vec![f.clone()], |v| v.to_vec());
+    let v: Vec<String> = fs.iter().map(|t| t.base_exp().0).filter(|t| !t.variables().is_empty()).map(|t| format!("{} ≠ 0", plain(&t))).collect();
+    if v.is_empty() { None } else { Some(v.join(", ")) }
+}
+fn same_words(p: &Form, s: &Form, x: &Expr) -> &'static str {
+    if s.solved(x) && !p.solved(x) {
+        "These are exactly the solutions of the line before."
+    } else if matches!((p, s), (Form::Atom(_, Rel::Eq, _), Form::Atom(_, Rel::Eq, _))) {
+        "This has the same solutions as the line before."
+    } else {
+        "This says the same as the line before."
+    }
+}
+fn complex_equal(a: &Expr, b: &Expr) -> Check {
+    // |3 + 4i| through its parts
+    fn modulus(e: &Expr) -> Expr {
+        if e.is_atom() {
+            return e.clone();
+        }
+        let v: Vec<Expr> = e.args().iter().map(modulus).collect();
+        if let (Some("Abs"), [z]) = (e.head_name(), &v[..]) {
+            if let Some((p, q)) = numeric::complex_parts(&arith::canon(z)).filter(|_| z.variables().is_empty()) {
+                return arith::canon(&call("Sqrt", &[&Expr::call("Plus", vec![times(&p, &p), times(&q, &q)])]));
+            }
+        }
+        e.head_name().map_or(e.clone(), |h| Expr::call(h, v))
+    }
+    let (a, b) = (&modulus(a), &modulus(b));
+    if a == b || prove_equal(a, b) {
+        return Check::new(Status::Follows, "Both sides are the same complex number.");
+    }
+    if a.variables().is_empty() && b.variables().is_empty() {
+        let (a, b) = (arith::canon(a), arith::canon(b));
+        if let (Some((p, q)), Some((r, s))) = (numeric::complex_parts(&a), numeric::complex_parts(&b)) {
+            let off = |u: &Expr, v: &Expr| defined(u) == Some(true) && defined(v) == Some(true) && sign(&minus(u, v)).is_some_and(|s| s != 0);
+            if off(&p, &r) || off(&q, &s) {
+                let t = |u: &Expr, v: &Expr| format!("{} + {}i", show(u), show(v)).replace("+ -", "- ");
+                let mut c = Check::new(Status::Breaks, format!("The left is {}, the right is {}.", t(&p, &q), t(&r, &s)));
+                c.witness = Some(Witness { left: Some(t(&p, &q)), right: Some(t(&r, &s)), ..Default::default() });
+                return c;
+            }
+        }
+    }
+    Check::new(Status::CannotTell, "I can't settle this step with complex numbers.")
+}
+/// ∫(f + g) or ∫ f g split up wrongly while integral signs remain.
+fn split_slip(f: &Expr, x: &Expr, b: &Expr) -> Option<Slip> {
+    let fs: Vec<Expr> = f.args_of("Times")?.iter().filter(|t| t.contains(x)).cloned().collect();
+    let count = {
+        let mut n = 0;
+        b.any(&mut |t| {
+            n += (t.head_name() == Some("Integrate")) as usize;
+            false
+        });
+        n
+    };
+    if fs.len() >= 2 && count >= 2 && b.args_of("Times").is_some() { Some(slips::INTEGRAL_PRODUCT) } else { None }
+}
+type System = (Vec<Vec<(Expr, Expr)>>, bool);
+/// Solutions of a system, each verified, and whether they are proved to be all.
+fn solve_system(eqs: &[Form], vars: &[Expr]) -> Option<System> {
+    let es: Vec<Expr> = eqs.iter().map(|f| if let Form::Atom(a, Rel::Eq, b) = f { Some(arith::canon(&call("Equal", &[a, b]))) } else { None }).collect::<Option<_>>()?;
+    if es.iter().any(heavy) || es.iter().any(|e| e.args_of("Equal").is_none()) {
+        return None;
+    }
+    let (sols, _) = solve::system(&es, vars)?;
+    let mut out = vec![];
+    for s in sols {
+        let pt: Vec<(Expr, Expr)> = s.iter().map(|r| (r.args()[0].clone(), r.args()[1].clone())).collect();
+        if pt.len() != vars.len() || pt.iter().any(|(_, v)| !v.variables().is_empty()) {
+            return None;
+        }
+        if pt.iter().any(|(_, v)| has_imaginary(v)) {
+            continue;
+        }
+        if eqs.iter().all(|e| e.at(&pt).truth() == Some(true)) {
+            out.push(pt);
+        } else {
+            return None;
+        }
+    }
+    // complete when the equations are linear with an invertible matrix
+    let row = |e: &Expr| -> Option<Vec<Rat>> {
+        let r = minus(&e.args()[0], &e.args()[1]);
+        let zero: Vec<(Expr, Expr)> = vars.iter().map(|v| (v.clone(), Expr::from(0))).collect();
+        let c0 = rational(&subst(&r, &zero))?;
+        let mut row = vec![];
+        for v in vars {
+            let one: Vec<(Expr, Expr)> = vars.iter().map(|w| (w.clone(), Expr::from((w == v) as i64))).collect();
+            row.push(rational(&subst(&r, &one))? - c0.clone());
+        }
+        let lin = Expr::call("Plus", vars.iter().zip(&row).map(|(v, k)| times(&Expr::rat(k.clone()), v)).chain([Expr::rat(c0)]).collect());
+        if prove_equal(&lin, &r) { Some(row) } else { None }
+    };
+    let rows: Option<Vec<Vec<Rat>>> = es.iter().map(row).collect();
+    let full = rows.is_some_and(|m| rank(m) == vars.len());
+    if !full {
+        if let Some(all) = by_substitution(eqs, &es, vars) {
+            return Some((all, true));
+        }
+    }
+    if out.is_empty() {
+        return Some((out, false));
+    }
+    Some((out, full))
+}
+/// Two unknowns, one equation linear in one of them: every real solution comes from a zero of
+/// what is left after substituting, and `zeros` lists all of those.
+fn by_substitution(eqs: &[Form], es: &[Expr], vars: &[Expr]) -> Option<Vec<Vec<(Expr, Expr)>>> {
+    let [x, y] = vars else { return None };
+    for (k, e) in es.iter().enumerate() {
+        let r = arith::canon(&minus(&e.args()[0], &e.args()[1]));
+        for (u, v) in [(x, y), (y, x)] {
+            let Some((a, b)) = simplify::linear(&r, u) else { continue };
+            if !a.variables().is_empty() || sign(&a).is_none_or(|s| s == 0) || !prove_equal(&Expr::call("Plus", vec![times(&a, u), b.clone()]), &r) {
+                continue;
+            }
+            let f = arith::canon(&times(&neg(&b), &pow(&a, Rat::from(-1))));
+            let j = (0..es.len()).find(|j| *j != k)?;
+            let g = arith::canon(&minus(&es[j].args()[0], &es[j].args()[1]).subst_raw(u, &f));
+            if g.is_int(0) || !g.contains(v) {
+                continue;
+            }
+            let Some(z) = decide::zeros(&g, v, 0) else { continue };
+            let mut out: Vec<Vec<(Expr, Expr)>> = vec![];
+            for t in z {
+                let w = simplify::simplify(&arith::canon(&f.subst_raw(v, &t)));
+                let pt = if u == x { vec![(u.clone(), w), (v.clone(), t)] } else { vec![(v.clone(), t), (u.clone(), w)] };
+                let truth: Option<Vec<bool>> = eqs.iter().map(|e| e.at(&pt).truth()).collect();
+                if truth?.iter().all(|t| *t) {
+                    out.push(pt);
+                }
+            }
+            return Some(out);
+        }
+    }
+    None
+}
+fn rank(mut m: Vec<Vec<Rat>>) -> usize {
+    let (mut r, cols) = (0, m.first().map_or(0, |v| v.len()));
+    for c in 0..cols {
+        let Some(k) = (r..m.len()).find(|&k| !m[k][c].is_zero()) else { continue };
+        m.swap(r, k);
+        for i in 0..m.len() {
+            if i != r && !m[i][c].is_zero() {
+                let q = &m[i][c] / &m[r][c];
+                for j in 0..cols {
+                    let t = &m[r][j] * &q;
+                    m[i][j] = &m[i][j] - &t;
+                }
+            }
+        }
+        r += 1;
+    }
+    r
+}

@@ -1,0 +1,397 @@
+//! Values at a point, over the real numbers, with proof.
+//!
+//! Every function here answers only what it can prove: `None` always means "not settled".
+//! Rational values are exact; the others are enclosed by interval arithmetic
+//! (`quod_engine::numeric::ball`), and a zero is reported only when `quod_check` proves it.
+use quod_engine::numeric;
+use quod_expr::{Expr, Node};
+use quod_num::{Ball, Int, Rat};
+
+pub fn call(h: &str, a: &[&Expr]) -> Expr {
+    Expr::call(h, a.iter().map(|x| (*x).clone()).collect())
+}
+pub fn minus(a: &Expr, b: &Expr) -> Expr {
+    if b.is_int(0) {
+        return a.clone();
+    }
+    Expr::call("Plus", vec![a.clone(), neg(b)])
+}
+pub fn neg(a: &Expr) -> Expr {
+    match a.as_rat() {
+        Some(r) => Expr::rat(-r),
+        None => Expr::call("Times", vec![Expr::from(-1), a.clone()]),
+    }
+}
+pub fn times(a: &Expr, b: &Expr) -> Expr {
+    call("Times", &[a, b])
+}
+pub fn pow(a: &Expr, r: Rat) -> Expr {
+    Expr::call("Power", vec![a.clone(), Expr::rat(r)])
+}
+pub fn has_imaginary(e: &Expr) -> bool {
+    e.contains(&Expr::sym("I"))
+}
+
+/// Exact rational value of a constant, when it has one that is easy to see.
+pub fn rational(e: &Expr) -> Option<Rat> {
+    if let Some(r) = e.as_rat() {
+        return Some(r);
+    }
+    let a = e.args();
+    match (e.head_name()?, a) {
+        ("Plus", _) => a.iter().try_fold(Rat::zero(), |s, t| Some(s + rational(t)?)),
+        ("Times", _) => a.iter().try_fold(Rat::one(), |s, t| Some(s * rational(t)?)),
+        ("Power", [b, n]) => {
+            let (b, n) = (rational(b)?, rational(n)?);
+            let k = n.num().to_i64().filter(|k| k.abs() <= 400)?;
+            if b.is_zero() {
+                return if k > 0 { Some(b) } else { None };
+            }
+            if (b.num().bits() + b.den().bits()) as u64 * k.unsigned_abs() > 20_000 {
+                return None;
+            }
+            root(&b, n.den().to_u64()?).map(|r| r.pow(k))
+        }
+        ("Sqrt", [b]) => root(&rational(b)?, 2),
+        ("Abs", [u]) => Some(rational(u)?.abs()),
+        ("Factorial", [n]) => {
+            let n = rational(n)?.to_i64().filter(|n| (0..=300).contains(n))?;
+            Some(Rat::from(Int::factorial(n as u64)))
+        }
+        ("Exp" | "Cos", [u]) if rational(u)?.is_zero() => Some(Rat::one()),
+        ("Sin" | "Tan" | "ArcSin" | "ArcTan", [u]) if rational(u)?.is_zero() => Some(Rat::zero()),
+        ("Log", [u]) if rational(u)?.is_one() => Some(Rat::zero()),
+        _ => None,
+    }
+}
+fn root(b: &Rat, d: u64) -> Option<Rat> {
+    if d == 1 {
+        return Some(b.clone());
+    }
+    if d > 12 || b.is_neg() {
+        return None; // the real cube root of a negative number is a matter of convention
+    }
+    let (n, m) = (b.num().root(d), b.den().root(d));
+    if n.pow(d) == *b.num() && m.pow(d) == *b.den() { Some(Rat::new(n, m)) } else { None }
+}
+
+/// Simple rewriting that is true everywhere: log_b(u) as a quotient of natural logarithms.
+pub fn plain_logs(e: &Expr) -> Expr {
+    if e.is_atom() {
+        return e.clone();
+    }
+    let a: Vec<Expr> = e.args().iter().map(plain_logs).collect();
+    match (e.head_name(), &a[..]) {
+        // tan(arctan u) = u and so on hold for every u
+        (Some("Sin"), [u]) if u.args_of("ArcSin").is_some_and(|v| v.len() == 1) => u.args()[0].clone(),
+        (Some("Cos"), [u]) if u.args_of("ArcCos").is_some_and(|v| v.len() == 1) => u.args()[0].clone(),
+        (Some("Tan"), [u]) if u.args_of("ArcTan").is_some_and(|v| v.len() == 1) => u.args()[0].clone(),
+        (Some("Log"), [b, u]) => times(&call("Log", &[u]), &pow(&call("Log", &[b]), Rat::from(-1))),
+        (Some(h), _) => Expr::call(h, a),
+        _ => e.clone(),
+    }
+}
+/// Proven sign of a real constant.
+pub fn sign(e: &Expr) -> Option<i32> {
+    if let Some(r) = rational(e) {
+        return Some(r.num().signum());
+    }
+    if e.leaves() > 400 || has_imaginary(e) {
+        return None;
+    }
+    let e = plain_logs(e);
+    match rational(&e) {
+        Some(r) => Some(r.num().signum()),
+        None => numeric::sign(&e),
+    }
+}
+/// Does this constant expression name a real number? `Some(false)` is a proof that it does not.
+pub fn defined(e: &Expr) -> Option<bool> {
+    if rational(e).is_some() {
+        return Some(true);
+    }
+    let all = |a: &[Expr]| {
+        let mut ok = Some(true);
+        for t in a {
+            match defined(t) {
+                Some(true) => {}
+                Some(false) => return Some(false),
+                None => ok = None,
+            }
+        }
+        ok
+    };
+    match &**e {
+        Node::Int(_) | Node::Rat(_) | Node::Dec(..) => return Some(true),
+        Node::Sym(s) => return if matches!(s.name(), "Pi" | "E" | "Degree" | "GoldenRatio") { Some(true) } else { None },
+        Node::Fn(..) => {}
+        _ => return None,
+    }
+    let a = e.args();
+    let inner = all(a);
+    if inner != Some(true) {
+        return inner;
+    }
+    match (e.head_name()?, a) {
+        ("Plus" | "Times" | "Abs" | "Sin" | "Cos" | "Exp" | "ArcTan" | "Sinh" | "Cosh" | "Tanh" | "ArcSinh" | "Erf", _) => Some(true),
+        ("Power", [b, n]) => {
+            if b.is_sym("E") {
+                return Some(true);
+            }
+            let s = sign(b)?;
+            let Some(r) = rational(n) else { return if s > 0 { Some(true) } else { None } };
+            match s {
+                1 => Some(true),
+                0 if r.is_zero() => None,
+                0 => Some(!r.is_neg()),
+                _ if r.is_int() => Some(true),
+                _ if r.den().is_even() => Some(false),
+                _ => None,
+            }
+        }
+        ("Sqrt", [b]) => Some(sign(b)? >= 0),
+        ("Log", [u]) => Some(sign(u)? > 0),
+        ("Log", [b, u]) => Some(sign(b)? > 0 && sign(u)? > 0 && sign(&minus(b, &Expr::from(1)))? != 0),
+        ("Tan" | "Sec", [u]) => Some(sign(&call("Cos", &[u]))? != 0),
+        ("Cot" | "Csc", [u]) => Some(sign(&call("Sin", &[u]))? != 0),
+        ("ArcSin" | "ArcCos", [u]) => Some(sign(&minus(&Expr::from(1), &pow(u, Rat::from(2))))? >= 0),
+        _ => None,
+    }
+}
+/// Engine notation as it is written on paper: Sqrt[3] becomes √(3), Log[2] ln(2), E e.
+pub fn human(s: &str) -> String {
+    let c: Vec<char> = s.chars().collect();
+    let mut o = String::new();
+    let mut i = 0;
+    while i < c.len() {
+        if c[i].is_alphabetic() {
+            let st = i;
+            while i < c.len() && c[i].is_alphanumeric() {
+                i += 1;
+            }
+            let w: String = c[st..i].iter().collect();
+            let call = c.get(i) == Some(&'[');
+            o += &match w.as_str() {
+                "Pi" => "π".to_string(),
+                "E" => "e".into(),
+                "I" => "i".into(),
+                "Infinity" => "∞".into(),
+                "Degree" => "°".into(),
+                "Sqrt" if call => "√".into(),
+                "Log" if call => "ln".into(),
+                _ if call && w.len() > 1 => w.to_lowercase(),
+                _ => w,
+            };
+            continue;
+        }
+        o.push(match c[i] {
+            '[' => '(',
+            ']' => ')',
+            t => t,
+        });
+        i += 1;
+    }
+    o.replace("!=", "≠").replace(">=", "≥").replace("<=", "≤")
+}
+/// A readable value: exact when short, otherwise a decimal marked "about".
+pub fn show(e: &Expr) -> String {
+    if let Some(r) = rational(e) {
+        let t = r.to_string();
+        if t.len() <= 14 {
+            return t;
+        }
+        return format!("about {}", decimal(r.to_f64()));
+    }
+    match numeric::ball_const(&plain_logs(e), 120) {
+        Some(b) => format!("about {}", decimal(b.to_f64())),
+        None => human(&e.to_string()),
+    }
+}
+/// The point itself: short exact forms stay as they are.
+pub fn show_point(e: &Expr) -> String {
+    if e.is_number() || e.leaves() <= 14 { human(&e.to_string()) } else { show(e) }
+}
+pub fn decimal(v: f64) -> String {
+    if v == 0.0 || (1e-3..1e7).contains(&v.abs()) {
+        let d = (5 - v.abs().max(1e-3).log10().floor() as i32).clamp(0, 8) as usize;
+        let t = format!("{v:.d$}");
+        return if t.contains('.') { t.trim_end_matches('0').trim_end_matches('.').to_string() } else { t };
+    }
+    format!("{v:.4e}")
+}
+
+/// Replace each decimal in `decs` by a name bound to the range of numbers it could have been
+/// rounded or cut off from.
+pub fn loosen(e: &Expr, decs: &[(Rat, Rat)], env: &mut Vec<(Expr, Ball)>, p: usize) -> Expr {
+    if let Some(r) = e.as_rat() {
+        for (v, ulp) in decs {
+            if r.abs() == *v {
+                let key = Expr::sym(&format!("\u{1}{v}"));
+                if !env.iter().any(|(k, _)| *k == key) {
+                    env.push((key.clone(), Ball::interval(&(v - ulp), &(v + ulp), p)));
+                }
+                return if r.is_neg() { neg(&key) } else { key };
+            }
+        }
+        return e.clone();
+    }
+    match &**e {
+        Node::Fn(h, a) => Expr::apply(h.clone(), a.iter().map(|t| loosen(t, decs, env, p)).collect()),
+        _ => e.clone(),
+    }
+}
+
+/// Relation between two sides.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Rel {
+    Eq,
+    Ne,
+    Lt,
+    Le,
+    Gt,
+    Ge,
+}
+impl Rel {
+    pub fn holds(self, s: i32) -> bool {
+        match self {
+            Rel::Eq => s == 0,
+            Rel::Ne => s != 0,
+            Rel::Lt => s < 0,
+            Rel::Le => s <= 0,
+            Rel::Gt => s > 0,
+            Rel::Ge => s >= 0,
+        }
+    }
+    pub fn text(self) -> &'static str {
+        match self {
+            Rel::Eq => "=",
+            Rel::Ne => "≠",
+            Rel::Lt => "<",
+            Rel::Le => "≤",
+            Rel::Gt => ">",
+            Rel::Ge => "≥",
+        }
+    }
+}
+/// A statement about unknowns. It is false wherever one of its sides is undefined.
+#[derive(Clone, PartialEq, Debug)]
+pub enum Form {
+    All,
+    None,
+    Atom(Expr, Rel, Expr),
+    And(Vec<Form>),
+    Or(Vec<Form>),
+}
+impl Form {
+    pub fn eq(a: &Expr, b: &Expr) -> Form {
+        Form::Atom(a.clone(), Rel::Eq, b.clone())
+    }
+    pub fn and(v: Vec<Form>) -> Form {
+        if v.len() == 1 { v.into_iter().next().unwrap() } else if v.is_empty() { Form::All } else { Form::And(v) }
+    }
+    pub fn or(v: Vec<Form>) -> Form {
+        if v.len() == 1 { v.into_iter().next().unwrap() } else if v.is_empty() { Form::None } else { Form::Or(v) }
+    }
+    pub fn atoms(&self) -> Vec<(&Expr, Rel, &Expr)> {
+        match self {
+            Form::All | Form::None => vec![],
+            Form::Atom(a, r, b) => vec![(a, *r, b)],
+            Form::And(v) | Form::Or(v) => v.iter().flat_map(|f| f.atoms()).collect(),
+        }
+    }
+    pub fn map(&self, g: &mut dyn FnMut(&Expr) -> Expr) -> Form {
+        match self {
+            Form::Atom(a, r, b) => Form::Atom(g(a), *r, g(b)),
+            Form::And(v) => Form::And(v.iter().map(|f| f.map(g)).collect()),
+            Form::Or(v) => Form::Or(v.iter().map(|f| f.map(g)).collect()),
+            f => f.clone(),
+        }
+    }
+    pub fn vars(&self) -> Vec<Expr> {
+        let mut out: Vec<Expr> = vec![];
+        for (a, _, b) in self.atoms() {
+            for v in a.variables().into_iter().chain(b.variables()) {
+                if !out.contains(&v) {
+                    out.push(v);
+                }
+            }
+        }
+        out
+    }
+    pub fn at(&self, env: &[(Expr, Expr)]) -> Form {
+        self.map(&mut |e| subst(e, env))
+    }
+    /// Proven truth value of a statement without free variables.
+    pub fn truth(&self) -> Option<bool> {
+        match self {
+            Form::All => Some(true),
+            Form::None => Some(false),
+            Form::Atom(a, r, b) => match (defined(a), defined(b)) {
+                (Some(false), _) | (_, Some(false)) => Some(false),
+                (Some(true), Some(true)) => Some(r.holds(sign(&minus(a, b))?)),
+                _ => None,
+            },
+            Form::And(v) => {
+                let t: Vec<_> = v.iter().map(|f| f.truth()).collect();
+                if t.contains(&Some(false)) { Some(false) } else if t.contains(&None) { None } else { Some(true) }
+            }
+            Form::Or(v) => {
+                let t: Vec<_> = v.iter().map(|f| f.truth()).collect();
+                if t.contains(&Some(true)) { Some(true) } else if t.contains(&None) { None } else { Some(false) }
+            }
+        }
+    }
+    /// "x = c", "x < c", or several of these joined, for one letter.
+    pub fn solved(&self, x: &Expr) -> bool {
+        match self {
+            Form::All | Form::None => true,
+            _ => self.atoms().iter().all(|(a, _, b)| (*a == x && !b.contains(x)) || (*b == x && !a.contains(x))),
+        }
+    }
+}
+impl std::fmt::Display for Form {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        let join = |v: &[Form], s: &str| v.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(s);
+        match self {
+            Form::All => write!(f, "every real number"),
+            Form::None => write!(f, "no solution"),
+            Form::Atom(a, r, b) => write!(f, "{a} {} {b}", r.text()),
+            Form::And(v) => write!(f, "{}", join(v, " and ")),
+            Form::Or(v) => write!(f, "{}", join(v, " or ")),
+        }
+    }
+}
+pub fn subst(e: &Expr, env: &[(Expr, Expr)]) -> Expr {
+    if env.is_empty() {
+        return e.clone();
+    }
+    if let Some((_, v)) = env.iter().find(|(k, _)| k == e) {
+        return v.clone();
+    }
+    match &**e {
+        Node::Fn(h, a) => Expr::apply(h.clone(), a.iter().map(|t| subst(t, env)).collect()),
+        _ => e.clone(),
+    }
+}
+/// Rough size of the fully expanded expression; symbolic proofs are skipped above a limit.
+pub fn weight(e: &Expr) -> f64 {
+    match (e.head_name(), e.args()) {
+        (Some("Plus"), a) => a.iter().map(weight).sum(),
+        (Some("Times"), a) => a.iter().map(weight).product(),
+        (Some("Power"), [b, n]) => {
+            let k = if n.variables().is_empty() { numeric::eval(n, &[]).map_or(1.0, |v| v.abs()) } else { 1.0 };
+            let w = weight(b).max(weight(n));
+            if k.is_nan() || k > 1e5 {
+                return f64::INFINITY;
+            }
+            let digits = if b.is_number() { k / 40.0 } else { k / 4.0 };
+            if w > 1.0 { w.powf(k.min(60.0)).max(digits) } else { digits.max(w) }
+        }
+        (Some(_), a) => a.iter().map(weight).fold(1.0, f64::max),
+        _ => 1.0,
+    }
+}
+pub fn heavy(e: &Expr) -> bool {
+    // NaN counts as heavy.
+    e.leaves() > 500 || !(weight(e) <= 1500.0)
+}

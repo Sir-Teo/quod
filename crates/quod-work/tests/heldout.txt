@@ -1,0 +1,301 @@
+## h-1 ok
+7 - 3(x + 2) = 4
+7 - 3x - 6 = 4
+1 - 3x = 4
+-3x = 3
+x = -1
+#sol 7-3*(x+2)-4 ; -1
+## h-2 break 2
+7 - 3(x + 2) = 1
+4(x + 2) = 1
+x + 2 = 1/4
+x = -7/4
+#sol 7-3*(x+2)-1 ; 0
+## h-3 ok
+Step 1: 2x² − 8 = 0
+Step 2: 2x² = 8
+Step 3: x² = 4
+Step 4: x = ±2
+#sol 2*x**2-8 ; -2, 2
+## h-4 break 3
+Step 1: 2x² − 8 = 0
+Step 2: 2x² = 8
+Step 3: x² = 16
+Step 4: x = ±4
+#sol 2*x**2-8 ; -2, 2
+## h-5 ok
+Sure! Let's solve \(5(x-1) = 2(x+4)\).
+
+First, distribute on both sides: \(5x - 5 = 2x + 8\).
+Next, subtract \(2x\): \(3x - 5 = 8\).
+Then add 5: \(3x = 13\).
+Finally, divide by 3: \(x = \frac{13}{3} \approx 4.33\).
+#sol 5*(x-1)-2*(x+4) ; Rational(13,3)
+## h-6 break 5
+Sure! Let's solve \(5(x-1) = 2(x+4)\).
+
+First, distribute on both sides: \(5x - 5 = 2x + 8\).
+Next, subtract \(2x\): \(3x - 5 = 8\).
+Then add 5: \(3x = 3\).
+Finally, divide by 3: \(x = 1\).
+#sol 5*(x-1)-2*(x+4) ; Rational(13,3)
+## h-7 ok
+f(x) = (2x - 1)/(x + 3)
+f'(x) = [2(x+3) - (2x-1)]/(x+3)^2
+f'(x) = 7/(x+3)^2
+#eq diff((2*x-1)/(x+3),x) ; 7/(x+3)**2
+## h-8 break 3
+f(x) = (2x - 1)/(x + 3)
+f'(x) = [2(x+3) - (2x-1)]/(x+3)^2
+f'(x) = 5/(x+3)^2
+#ne diff((2*x-1)/(x+3),x) ; 5/(x+3)**2
+## h-9 ok
+∫ x ln x dx = (x²/2) ln x − ∫ x/2 dx = (x²/2) ln x − x²/4 + C
+#eq diff(x**2/2*log(x)-x**2/4,x) ; x*log(x)
+## h-10 break 1
+∫ x ln x dx = (x²/2) ln x − ∫ x/2 dx = (x²/2) ln x − x²/2 + C
+#ne diff(x**2/2*log(x)-x**2/2,x) ; x*log(x)
+## h-11 ok
+x² + 10x + 21 = 0 → (x + 3)(x + 7) = 0 → x = −3, −7
+#sol x**2+10*x+21 ; -7, -3
+## h-12 break 1
+x² + 10x + 21 = 0 → (x + 3)(x + 7) = 0 → x = 3, 7
+#sol x**2+10*x+21 ; -7, -3
+## h-13 ok
+log2(x) + log2(x - 2) = 3
+log2(x(x-2)) = 3
+x(x - 2) = 8
+x^2 - 2x - 8 = 0
+(x - 4)(x + 2) = 0
+x = 4 (x = -2 rejected, log of a negative number)
+#sol log(x,2)+log(x-2,2)-3 ; 4
+## h-14 break 3
+log2(x) + log2(x - 2) = 3
+log2(x(x-2)) = 3
+x(x - 2) = 6
+#ne 2**3 ; 6
+## h-15 ok
+Simplify: (3a^2b)(2ab^3)
+= 6a^3b^4
+#eq (3*a**2*b)*(2*a*b**3) ; 6*a**3*b**4
+## h-16 break 2
+Simplify: (3a^2b)(2ab^3)
+= 6a^2b^3
+#ne (3*a**2*b)*(2*a*b**3) ; 6*a**2*b**3
+## h-17 ok
+√72 = √36·√2 = 6√2
+#eq sqrt(72) ; 6*sqrt(2)
+## h-18 break 1
+√72 = √36·√2 = 18√2
+#ne sqrt(72) ; 18*sqrt(2)
+## h-19 ok
+Rationalise 6/√3:
+6/√3 = 6√3/3 = 2√3
+#eq 6/sqrt(3) ; 2*sqrt(3)
+## h-20 ok
+2x - y = 4
+3x + y = 11
+Add them: 5x = 15
+x = 3
+So 6 - y = 4 and y = 2
+#eq 2*3-2 ; 4
+## h-21 break 4
+2x - y = 4
+3x + y = 11
+Add them: 5x = 15
+x = 5
+y = -4
+#ne 5*5 ; 15
+## h-22 ok
+-4x + 1 < 13
+-4x < 12
+x > -3
+#true -4*0+1 < 13
+## h-23 break 3
+-4x + 1 < 13
+-4x < 12
+x < -3
+#true -4*0+1 < 13
+## h-24 ok
+|2x - 5| > 3
+2x - 5 > 3 or 2x - 5 < -3
+2x > 8 or 2x < 2
+x > 4 or x < 1
+#true abs(2*0-5) > 3
+## h-25 break 3
+|2x - 5| > 3
+2x - 5 > 3 or 2x - 5 < -3
+2x > 8 or 2x < -8
+x > 4 or x < -4
+#true abs(2*0-5) > 3
+## h-26 ok
+9^x = 27
+3^(2x) = 3^3
+2x = 3
+x = 1.5
+#sol 9**x-27 ; Rational(3,2)
+## h-27 ok
+y = x^2 e^(3x)
+y' = 2x e^(3x) + 3x^2 e^(3x)
+y' = x e^(3x) (2 + 3x)
+#eq diff(x**2*exp(3*x),x) ; x*exp(3*x)*(2+3*x)
+## h-28 break 2
+y = x^2 e^(3x)
+y' = 2x e^(3x) + x^2 e^(3x)
+#ne diff(x**2*exp(3*x),x) ; 2*x*exp(3*x)+x**2*exp(3*x)
+## h-29 ok
+y = arctan(2x)
+dy/dx = 2/(1 + 4x^2)
+#eq diff(atan(2*x),x) ; 2/(1+4*x**2)
+## h-30 break 2
+y = arctan(2x)
+dy/dx = 1/(1 + 4x^2)
+#ne diff(atan(2*x),x) ; 1/(1+4*x**2)
+## h-31 ok
+\int_0^2 (3x^2 - 2x)\,dx = \left[ x^3 - x^2 \right]_0^2 = 8 - 4 = 4
+#eq integrate(3*x**2-2*x,(x,0,2)) ; 4
+## h-32 break 1
+\int_0^2 (3x^2 - 2x)\,dx = \left[ x^3 - x^2 \right]_0^2 = 8 - 2 = 6
+#ne integrate(3*x**2-2*x,(x,0,2)) ; 6
+## h-33 ok
+∫ (2x+1)^4 dx
+u = 2x+1, du = 2 dx
+= 1/2 ∫ u^4 du
+= u^5/10 + C
+= (2x+1)^5/10 + C
+#eq diff((2*x+1)**5/10,x) ; (2*x+1)**4
+## h-34 break 3
+∫ (2x+1)^4 dx
+u = 2x+1, du = 2 dx
+= ∫ u^4 du
+= u^5/5 + C
+#ne diff((2*x+1)**5/5,x) ; (2*x+1)**4
+## h-35 ok
+The roots of 6x^2 - x - 2 = 0 are
+x = (1 ± √(1 + 48))/12 = (1 ± 7)/12
+x = 2/3 or x = -1/2
+#sol 6*x**2-x-2 ; Rational(-1,2), Rational(2,3)
+## h-36 break 2
+The roots of 6x^2 - x - 2 = 0 are
+x = (-1 ± √(1 + 48))/12
+x = 1/2 or x = -2/3
+#sol 6*x**2-x-2 ; Rational(-1,2), Rational(2,3)
+## h-37 ok
+(x^2+3x)/(x^2-9) = x(x+3)/((x-3)(x+3)) = x/(x-3)
+#eq (x**2+3*x)/(x**2-9) ; x/(x-3)
+## h-38 break 1
+(x^2+3x)/(x^2-9) = 3x/(-9) = -x/3
+#ne (x**2+3*x)/(x**2-9) ; -x/3
+## h-39 ok
+4/(x-1) = 2
+4 = 2(x - 1)
+4 = 2x - 2
+6 = 2x
+3 = x
+#sol 4/(x-1)-2 ; 3
+## h-40 break 2
+4/(x-1) = 2
+4 = 2x - 1
+5 = 2x
+x = 5/2
+#sol 4/(x-1)-2 ; 3
+## h-41 ok
+Prove that (sin x + cos x)^2 = 1 + sin 2x
+LHS = sin^2 x + 2 sin x cos x + cos^2 x
+= 1 + 2 sin x cos x
+= 1 + sin 2x = RHS
+#eq (sin(x)+cos(x))**2 ; 1+sin(2*x)
+## h-42 break 1
+Prove that (sin x + cos x)^2 = 1
+#ne (sin(x)+cos(x))**2 ; 1
+## h-43 ok
+Given F = ma, a = F/m
+#eq m*(F/m) ; F
+## h-44 ok
+P V = n R T
+T = PV/(nR)
+#eq a*b*(c/(a*b)) ; c
+## h-45 break 2
+1/f = 1/u + 1/v
+f = u + v
+#ne 1/(1/x+1/y) ; x+y
+## h-46 ok
+1/f = 1/u + 1/v
+1/f = (u + v)/(uv)
+f = uv/(u + v)
+#eq 1/(1/x+1/y) ; x*y/(x+y)
+## h-47 ok
+**Answer:**
+- $x^3 - x = 0$
+- $x(x^2 - 1) = 0$
+- $x(x-1)(x+1) = 0$
+- $x = 0, 1, -1$
+#sol x**3-x ; -1, 0, 1
+## h-48 break 2
+$x^3 - x = 0$
+$x^2 - 1 = 0$
+$x = \pm 1$
+#sol x**3-x ; -1, 0, 1
+## h-49 ok
+5! / 3! = (5·4·3!)/3! = 20
+#eq factorial(5)/factorial(3) ; 20
+## h-50 ok
+3.6 × 10^3 = 3600
+#eq Rational(36,10)*1000 ; 3600
+## h-51 ok
+Solve cos x = 0 on [0, 2π].
+x = π/2, 3π/2
+#sol_in cos(x) ; pi/2, 3*pi/2 ; 0 ; 2*pi
+## h-52 break 2
+Solve cos x = 0 on [0, 2π].
+x = 0, π
+#ne cos(0) ; 0
+## h-53 ok
+(a^3)^2 · a^-4 = a^6 · a^-4 = a^2
+#eq (a**3)**2*a**(-4) ; a**2
+## h-54 break 1
+(a^3)^2 · a^-4 = a^5 · a^-4 = a
+#ne (a**3)**2*a**(-4) ; a
+## h-55 ok
+x - 2√x - 3 = 0
+let t = √x
+t^2 - 2t - 3 = 0
+(t - 3)(t + 1) = 0
+t = 3 or t = -1
+√x = 3 since √x can't be negative
+x = 9
+#sol x-2*sqrt(x)-3 ; 9
+## h-56 break 7
+x - 2√x - 3 = 0
+let t = √x
+t^2 - 2t - 3 = 0
+(t - 3)(t + 1) = 0
+t = 3 or t = -1
+√x = 3 since √x can't be negative
+x = √3
+#sol x-2*sqrt(x)-3 ; 9
+## h-57 ok
+The vertex: y = x^2 - 6x + 5 = (x - 3)^2 - 4
+#eq x**2-6*x+5 ; (x-3)**2-4
+## h-58 break 1
+The vertex: y = x^2 - 6x + 5 = (x - 3)^2 + 4
+#ne x**2-6*x+5 ; (x-3)**2+4
+## h-59 ok
+12 ÷ 4 × 3 = 3 × 3 = 9
+#eq Rational(12,4)*3 ; 9
+## h-60 break 1
+12 ÷ 4 × 3 = 12 ÷ 12 = 1
+#ne Rational(12,4)*3 ; 1
+## h-61 break 4 
+x^2 - x = 6
+x^2 - x - 6 = 0
+(x-3)(x+2) = 0
+x = 3, and x = -2 is rejected
+#sol x**2-x-6 ; -2, 3
+## h-62 ok
+√(x+3) = x - 3
+x + 3 = x^2 - 6x + 9
+x^2 - 7x + 6 = 0
+x = 1 or x = 6
+After removing the extraneous solution, x = 6
+#sol sqrt(x+3)-x+3 ; 6
