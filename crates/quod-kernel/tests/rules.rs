@@ -65,7 +65,7 @@ fn no_second_kernel_and_no_hidden_state() {
         let name = f.strip_prefix(crates).unwrap_or(&f).to_string_lossy().replace('\\', "/");
         let text = std::fs::read_to_string(&f).unwrap();
         for (n, line) in text.lines().enumerate().filter(|l| !l.1.trim_start().starts_with("//")) {
-            let kernel = !["quod-kernel/", "quod-cli/", "quod-wasm/", "quod-host/src/lib.rs"].iter().any(|c| name.starts_with(c)) && (line.contains("Kernel::new(") || line.contains("quod_kernel::session("));
+            let kernel = !["quod-kernel/", "quod-cli/", "quod-wasm/", "quod-host/src/lib.rs", "quod-bridge/src/lib.rs"].iter().any(|c| name.starts_with(c)) && (line.contains("Kernel::new(") || line.contains("quod_kernel::session("));
             let state = line.contains("thread_local!") && !allowed.iter().any(|a| name.starts_with(a.0)) || line.contains("static mut ");
             if kernel || state {
                 bad.push(format!("{name}:{}: {}", n + 1, line.trim()));

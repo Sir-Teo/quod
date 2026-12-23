@@ -78,7 +78,7 @@ impl Kernel {
                 match &mut out {
                     Ok(Out::Done(v) | Out::Eval(v)) if !v.contains(&Expr::symbol(s)) => {
                         self.cx.used.join(&Prov::basis_of(Basis::Nothing));
-                        self.cx.note(format!("There is no function {s} here, so this is about the expression {s}[...] and not about a value of it"));
+                        self.cx.note(format!("{s} is not a function that is known here, so this is about the expression {s}[...] and not about a value of it"));
                     }
                     Err(Stop::Refuse(r)) => r.text += &format!(". There is no function {s} here"),
                     _ => {}

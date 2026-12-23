@@ -362,7 +362,9 @@ impl Table {
         if let Some([k, v]) = e.args_of("Rule").filter(|r| r[0].as_str().is_some()) {
             return format!("{} = {}", k.as_str().unwrap_or(""), self.say(v));
         }
-        match self.kind_of(e).and_then(|k| k.def.short) {
+        // A kind that bears the name of the value says it, where a wider one has no words of its own.
+        let own = || self.kinds.iter().position(|k| e.head_name() == Some(k.name)).filter(|k| self.fit(e, *k) == Fit::Yes).and_then(|k| self.kinds[k].def.short);
+        match self.kind_of(e).and_then(|k| k.def.short).or_else(own) {
             Some(f) => f(e),
             None => match (e.args_of("Quantity"), e.args_of("Entity")) {
                 (Some([v, u]), _) => {

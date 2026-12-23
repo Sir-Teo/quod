@@ -242,6 +242,14 @@ pub fn roots(e: &Option<Expr>, r: &Expr) -> Option<Vec<Piece>> {
 fn rounded(e: &Expr) -> Expr {
     quod_engine::simplify::map(e, &|t| if matches!(t.node(), quod_expr::Node::Real(_)) { t.to_string().parse::<f64>().ok().and_then(|v| format!("{v:.9e}").parse().ok()).map(Expr::real) } else { None })
 }
+/// What a name stands for is said in words, any other condition as a formula.
+fn condition(c: &Expr) -> Piece {
+    match c.args_of("Element") {
+        Some([x, d]) if x.as_sym().is_some() && d.is_sym("Reals") => format!("{x} is a real number").into(),
+        Some([x, d]) if x.as_sym().is_some() && d.is_sym("Integers") => format!("{x} is a whole number").into(),
+        _ => Piece::from(c),
+    }
+}
 /// A finished answer of the evaluator as a page. Its grade and conditions are taken over as they are.
 pub fn from_kernel(a: reply::Reply, area: &'static str, text: Option<&str>) -> Found {
     // Units are read as they were typed; the call that stands for them is for the notebook
@@ -274,7 +282,7 @@ pub fn from_kernel(a: reply::Reply, area: &'static str, text: Option<&str>) -> F
     if let Some(e) = &input {
         f.subjects = subjects(e, a.result.as_ref());
     }
-    let conditions = grouped(&a.conditions).iter().map(Piece::from).collect();
+    let conditions = grouped(&a.conditions).iter().map(condition).collect();
     f = f.answer(&a.title, line, Grade::of(a.grade), a.reason.clone());
     let v = a.value.or(a.result);
     if let Some(p) = &mut f.answer {
@@ -335,6 +343,8 @@ fn settle(f: &mut Found, brain: &mut dyn Brain) {
     } else if let (Some("FunctionDomain"), g, [x]) = (e.head_name(), e.args().first().unwrap_or(&e), &e.args().first().map_or(vec![], |a| a.variables())[..]) {
         if let Some(n) = crate::study::tried(g, x, &v) {
             (a.grade, a.reason) = (Grade::CHECKED, format!("Tested at {n} points: the formula has a real value exactly where this says"));
+            f.cards.iter_mut().for_each(|c| if let Body::Notes(n) = &mut c.body { n.retain(|n| !n.ends_with("not independently verified.")) });
+            f.cards.retain(|c| !matches!(&c.body, Body::Notes(n) if n.is_empty()));
         }
     } else if a.title == "Expression" && !v.variables().is_empty() && !v.is_list() {
         // A formula on its own: shown in its shortest form, if there is a shorter one
@@ -374,6 +384,9 @@ fn shorter(f: &mut Found, e: &Expr, brain: &mut dyn Brain) {
                 if let Some(p) = check::derivative(g, x, &w) {
                     a.grade = Grade::proved(&p);
                     put(a, &w, false);
+                    // Where a is 0 there was no function, and the fraction does not show that any more
+                    let still = quod_engine::conditions::conditions(&[&w]);
+                    a.conditions.extend(quod_engine::conditions::conditions(&[g]).iter().filter(|c| !c.contains(x) && !still.contains(c)).map(Piece::from));
                     if let Some(s) = f.cards.iter_mut().find_map(|c| if let Body::Steps(s) = &mut c.body { Some(s) } else { None }) {
                         s.push(Step::new("Written as one fraction", &w));
                     }

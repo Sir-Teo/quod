@@ -284,7 +284,17 @@ pub(crate) fn expand(cx: &mut Cx, e: &Expr) -> Result<Expr, Stop> {
     if e.depth() > DEEPEST || !has_products(e) {
         return Ok(e.clone());
     }
-    let many = e.variables().iter().fold(1.0, |n, x| n * (degree(e, x) + 1.0)).min(size(e));
+    // Each root adds its own factors: Sqrt[2], Sqrt[3] and Sqrt[6] beside 1.
+    let mut roots: Vec<Expr> = vec![];
+    e.visit(&mut |t| {
+        let root = t.args_if(sym::POWER).is_some_and(|a| a[0].variables().is_empty() && a[1].as_int().is_none());
+        if root && roots.len() < 64 && !roots.contains(t) {
+            roots.push(t.clone());
+        }
+        !root
+    });
+    let orders = roots.iter().fold(1.0, |n, r| n * r.args()[1].as_rat().map_or(f64::INFINITY, |q| q.den().to_f64()));
+    let many = e.variables().iter().fold(orders, |n, x| n * (degree(e, x) + 1.0)).min(size(e));
     if many > MOST_TERMS {
         return cx.refuse(Kind::Budget, format!("Multiplied out, this would have up to about {many:.1e} terms, more than the {MOST_TERMS} that are written down here"));
     }

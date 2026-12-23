@@ -1,7 +1,7 @@
 //! Questions, scripts and the interactive session.
 use crate::Style;
 use quod_bridge::beside::{picture, related, to_json, working, Plot, Working};
-use quod_bridge::reply::{grouped, limits, name, reply, wants_steps, Reply};
+use quod_bridge::reply::{grouped, limits, name, wants_steps, Reply};
 use quod_kernel::{Grade, Kernel, Outside, Record};
 use std::hash::{BuildHasher, Hasher};
 use std::io::{BufRead, IsTerminal, Write};
@@ -147,7 +147,7 @@ pub fn run(st: &Style, args: &[String], how: How) -> i32 {
         for l in std::io::stdin().lock().lines().map_while(Result::ok) {
             let mut k = Kernel::new(table.clone());
             k.explain(true);
-            let r = reply(&mut k, &l);
+            let r = quod_all::reply(&mut k, &l);
             println!("{}", to_json(&l, &k, &r));
         }
         return 0;
@@ -193,7 +193,7 @@ pub fn run(st: &Style, args: &[String], how: How) -> i32 {
     let one = |k: &mut Kernel, q: &str| {
         let with_steps = steps || wants_steps(q);
         k.explain(with_steps || json);
-        let r = reply(k, q);
+        let r = quod_all::reply(k, q);
         if json {
             println!("{}", to_json(q, k, &r));
             return r.is_err() as i32;

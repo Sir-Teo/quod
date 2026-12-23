@@ -59,7 +59,7 @@ const inline = (p, area) => { const n = piece(p, area); n.querySelector('math')?
 const sentence = t => t ? (/^[a-z]{2}/.test(t) ? t[0].toUpperCase() + t.slice(1) : t) + (/[.!?…]$/.test(t) ? '' : '.') : '';
 
 const GRADES = {
-  proved: 'Proved', exact: 'Exact', enclosed: 'Proven bounds', checked: 'Checked', sourced: 'Sourced', derived: 'Derived from sources',
+  proved: 'Proved', exact: 'Exact', certified: 'Certified', checked: 'Checked', sourced: 'Sourced', derived: 'Derived from sources',
   estimate: 'Estimate', unverified: 'Not verified',
 };
 const mark = g => GRADES[g] ? el('i', { className: `mark ${g}`, title: GRADES[g] }, el('span', { className: 'sr' }, GRADES[g])) : null;

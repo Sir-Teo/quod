@@ -10,7 +10,7 @@ pub use quod_engine::diff::Step as Working;
 use quod_engine::natural::main_var;
 use quod_engine::{numeric, simplify as sp, solve};
 use quod_expr::Expr;
-use quod_kernel::{Grade, Kernel, Step};
+use quod_kernel::{Grade, Kernel, Saved, Step};
 
 /// The lines of the working, if the kernel was told to explain itself.
 pub fn working(r: &Reply) -> Vec<Working> {
@@ -27,6 +27,10 @@ fn line(s: &Step) -> Working {
 /// The arguments with what the session has defined put in.
 pub(crate) fn arguments(k: &Kernel, e: &Expr) -> Vec<Expr> {
     let mut side = k.fork();
+    // The variable of a plot or an integral stands for itself there, whatever value it has outside.
+    for x in e.args().iter().skip(1).filter_map(|r| r.args_of("List").filter(|r| r.len() == 3)?[0].as_sym()).filter(|x| k.valued(*x)) {
+        let _ = side.answer(&Expr::call("Unset", vec![Expr::symbol(x)]), limits());
+    }
     let own = e.variables().iter().any(|v| v.as_sym().is_some_and(|s| k.knows(s))) || e.any(&mut |t| t.head_sym().is_some_and(|s| quod_engine::eval::builtin_info(s.name()).is_none() && k.knows(s)));
     e.args().iter().map(|a| if own { side.answer(a, limits()).value().cloned().unwrap_or(a.clone()) } else { quod_engine::arith::canon(a) }).collect()
 }
@@ -155,6 +159,17 @@ pub fn related(k: &Kernel, r: &Reply) -> Vec<Related> {
     }
     out
 }
+/// A record as text for a notebook file, unless it is long: `Record::save` in hexadecimal digits.
+fn saved(r: &Reply) -> Option<String> {
+    // A definition has no value that could go out of date.
+    let b = r.record.as_ref().filter(|r| r.value().is_ok_and(|v| *v != Expr::null()))?.save();
+    (b.len() <= 8192).then(|| b.iter().map(|b| format!("{b:02x}")).collect())
+}
+/// Did a function that this saved record was made with change since, or disappear? What cannot be read is out of date too.
+pub fn stale(k: &Kernel, record: &str) -> bool {
+    let pairs = record.as_bytes().chunks(2).map(|p| std::str::from_utf8(p).ok().filter(|p| p.len() == 2).and_then(|p| u8::from_str_radix(p, 16).ok()));
+    pairs.collect::<Option<Vec<u8>>>().and_then(|b| Saved::load(&b, k).ok()).is_none_or(|s| s.stale(k))
+}
 /// The answer with everything beside it.
 pub fn to_json(src: &str, k: &Kernel, r: &Result<Reply, String>) -> String {
     let r = match r {
@@ -174,14 +189,16 @@ pub fn to_json(src: &str, k: &Kernel, r: &Result<Reply, String>) -> String {
     let h = r.question.head_name().unwrap_or("");
     let defines = r.question.any(&mut |t| matches!(t.head_name(), Some("Set" | "SetDelayed" | "UpSet" | "TagSet" | "Clear" | "ClearAll" | "Unset" | "AddTo" | "SubtractFrom" | "TimesBy" | "DivideBy" | "Increment" | "Decrement" | "PreIncrement" | "PreDecrement")));
     let sources = r.record.as_ref().map_or(vec![], |r| r.sources());
+    // What was printed says it all where there is no value.
+    let words = r.words.as_ref().filter(|_| r.printed.is_empty() || r.value.as_ref().is_some_and(|v| *v != Expr::null()));
     let steps = working(r).iter().map(|s| step_js(s, 0, &mut left)).collect::<Vec<_>>();
     format!(
-        "{{\"ok\":true,\"query\":{},\"title\":{},\"input\":{},\"result\":{},\"words\":{},\"grade\":{},\"reason\":{},\"decimal\":{},\"conditions\":{},\"notes\":{},\"sources\":{},\"steps\":{},\"related\":{},\"printed\":{},\"show_steps\":{},\"defines\":{defines},\"reading\":{},\"plot\":{plot}}}",
+        "{{\"ok\":true,\"query\":{},\"title\":{},\"input\":{},\"result\":{},\"words\":{},\"grade\":{},\"reason\":{},\"decimal\":{},\"conditions\":{},\"notes\":{},\"sources\":{},\"steps\":{},\"related\":{},\"printed\":{},\"show_steps\":{},\"defines\":{defines},\"record\":{},\"reading\":{},\"plot\":{plot}}}",
         js(src),
         js(&r.title),
         ex(&r.question),
         r.result.as_ref().map_or("null".into(), |v| result_js(h, v)),
-        r.words.as_ref().map_or("null".into(), |w| js(w)),
+        words.map_or("null".into(), |w| js(w)),
         js(name(r.grade)),
         js(&r.reason),
         opt(&r.decimal),
@@ -192,6 +209,7 @@ pub fn to_json(src: &str, k: &Kernel, r: &Result<Reply, String>) -> String {
         arr(related(k, r).iter().map(|r| format!("{{\"title\":{},\"result\":{},\"grade\":{},\"conditions\":{},\"query\":{}}}", js(r.title), result_js(r.query.split('[').next().unwrap_or(""), &r.result), js(name(r.grade)), arr(r.conditions.iter().map(ex)), js(&r.query)))),
         arr(r.printed.iter().map(|p| js(p))),
         quod_engine::natural::wants_steps(src),
+        saved(r).map_or("null".into(), |t| js(&t)),
         reading(&r.question),
     )
 }

@@ -116,7 +116,7 @@ pub fn output_text(r: &Output) -> String {
             field(&mut o, k, v);
         }
     }
-    for (k, v) in [("when", &r.conditions), ("note", &r.notes), ("print", &r.printed)] {
+    for (k, v) in [("when", &r.conditions), ("note", &r.notes), ("print", &r.printed), ("source", &r.sources)] {
         v.iter().for_each(|v| field(&mut o, k, v));
     }
     if let Some(g) = &r.graph {
@@ -126,6 +126,9 @@ pub fn output_text(r: &Output) -> String {
             let y: Vec<String> = y.iter().map(|v| v.map_or("-".into(), short)).collect();
             field(&mut o, "values", &y.join(" "));
         }
+    }
+    if let Some(v) = &r.record {
+        field(&mut o, "record", v);
     }
     o
 }
@@ -355,6 +358,8 @@ fn output_from(body: &[&str], line: usize, notes: &mut Vec<String>) -> Result<Ou
             "when" => r.conditions.push(v),
             "note" => r.notes.push(v),
             "print" => r.printed.push(v),
+            "source" => r.sources.push(v),
+            "record" => r.record = Some(v),
             "graph" => {
                 let mut p = v.splitn(3, ' ');
                 let mut num = || p.next().and_then(|t| t.parse::<f64>().ok()).filter(|v| v.is_finite()).ok_or_else(bad);

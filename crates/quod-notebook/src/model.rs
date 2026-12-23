@@ -86,7 +86,12 @@ pub struct Output {
     pub conditions: Vec<String>,
     pub notes: Vec<String>,
     pub printed: Vec<String>,
+    /// Where values that nobody computed come from.
+    pub sources: Vec<String>,
     pub graph: Option<Graph>,
+    /// The engine's own record of the answer. Only the engine can read it, and it says whether a function used for the
+    /// answer has changed since. Files from before there were records have none.
+    pub record: Option<String>,
 }
 impl Output {
     pub fn error(m: impl Into<String>) -> Output {
@@ -97,6 +102,10 @@ impl Output {
     }
     pub fn is_empty(&self) -> bool {
         *self == Output::default()
+    }
+    /// What is written under a result: the notes, and where its data comes from.
+    pub fn remarks(&self) -> Vec<String> {
+        self.notes.iter().cloned().chain(self.sources.iter().map(|s| format!("Source: {s}"))).collect()
     }
     /// Read the engine's JSON answer. Fields added by later engines are ignored here;
     /// the browser still gets the full answer.
@@ -128,7 +137,9 @@ impl Output {
             conditions: texts("conditions"),
             notes: texts("notes"),
             printed: texts("printed"),
+            sources: texts("sources"),
             graph: graph.filter(|g| !g.curves.is_empty()),
+            record: some(j.text("record")),
         }
     }
     /// The same shape as the engine's answer, for results read back from a file.
@@ -158,6 +169,8 @@ impl Output {
             ("steps", Json::Arr(vec![])),
             ("related", Json::Arr(vec![])),
             ("printed", Json::list(&self.printed)),
+            ("sources", Json::list(&self.sources)),
+            ("record", self.record.as_ref().map_or(Json::Null, Json::s)),
             ("reading", Json::Null),
             ("plot", graph),
         ])

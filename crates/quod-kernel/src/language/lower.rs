@@ -86,9 +86,11 @@ pub(crate) fn late(e: &Expr) -> Option<Expr> {
     let last = end(last)?;
     Some(e.with_args(first.iter().cloned().chain([last]).collect()))
 }
+/// Where to look for these names. A built-in name leaves no trace in `bloom`: `Module[{D = 3}, D]` is looked through.
 fn mask(n: &[(Sym, u32)]) -> u64 {
-    n.iter().fold(0, |m, s| m | symbol_bit(s.0))
+    n.iter().fold(0, |m, s| if symbol_bit(s.0) == 0 { ANYWHERE } else { m | symbol_bit(s.0) })
 }
+const ANYWHERE: u64 = u64::MAX;
 /// The initial values in the declaration of `With` and `Module` belong to the outside.
 fn inits(e: &Expr, f: &mut dyn FnMut(&Expr) -> Expr) -> Expr {
     let Some(v) = e.args()[0].args_if(sym::LIST) else { return e.args()[0].clone() };
@@ -104,7 +106,7 @@ pub(crate) fn bind(e: &Expr, names: &[(Sym, u32)]) -> Expr {
     go(e, names, mask(names))
 }
 fn go(e: &Expr, names: &[(Sym, u32)], m: u64) -> Expr {
-    if e.bloom() & m == 0 {
+    if m != ANYWHERE && e.bloom() & m == 0 {
         return e.clone();
     }
     if let Some(e) = nest(e) {
@@ -265,7 +267,7 @@ pub(crate) fn close(e: &Expr, env: &[Expr], serials: &Serials) -> Option<Expr> {
         let mut new = vec![];
         for (d, n) in decl.args().iter().zip(names.args()) {
             let s = n.as_sym()?;
-            let t = Expr::symbol(if used & symbol_bit(s) == 0 { s } else { s.temporary(serials.take(1)?) });
+            let t = Expr::symbol(if used == 0 || symbol_bit(s) != 0 && used & symbol_bit(s) == 0 { s } else { s.temporary(serials.take(1)?) });
             let k = slot(d)?;
             if inner.len() <= k {
                 inner.resize(k + 1, Expr::null());
@@ -283,7 +285,7 @@ pub(crate) fn close(e: &Expr, env: &[Expr], serials: &Serials) -> Option<Expr> {
         // Would a value put inside be captured by a name bound here?
         let used = mentioned(e, env, &[]);
         let mut r = e.clone();
-        for s in b.into_iter().filter(|s| used & symbol_bit(*s) != 0) {
+        for s in b.into_iter().filter(|s| used != 0 && symbol_bit(*s) == 0 || used & symbol_bit(*s) != 0) {
             r = rename(&r, s, s.temporary(serials.take(1)?));
         }
         return Some(Expr::apply(r.head().clone(), all(e.head(), r.args(), env, serials)?));

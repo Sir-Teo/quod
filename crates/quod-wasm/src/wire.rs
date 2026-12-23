@@ -1,19 +1,28 @@
 //! The functions a host finds by name.
 //!
-//! Such names are what `unsafe_code` forbids: two of them could collide. There is no `unsafe` here.
+//! Such names are what `unsafe_code` forbids: two of them could collide. The one `unsafe` here introduces the clock.
 #![allow(unsafe_code)]
 use quod_all::door::{open, pull, reading};
 use quod_ask::{Asked, Context};
-use quod_engine::answer::{answer, preview, to_json};
-use quod_engine::Engine;
+use quod_bridge::beside::{stale, to_json};
+use quod_engine::answer::preview;
 use quod_graphics::{draw, Options, Request, Theme};
 use quod_graphics::scene::esc;
+use quod_kernel::Kernel;
 use std::cell::RefCell;
+
+unsafe extern "C" {
+    /// Seconds since any fixed moment. The page gives this function with the module; WebAssembly itself has no clock.
+    safe fn quod_now() -> f64;
+}
 
 thread_local! {
     /// All areas with their readers. It holds no definitions, so it is made once.
-    static AREAS: quod_host::System = quod_all::system();
-    static ENGINE: RefCell<Engine<'static>> = RefCell::new(Engine::new());
+    static AREAS: quod_host::System = {
+        quod_num::work::set_clock(|| quod_now());
+        quod_all::system()
+    };
+    static KERNEL: RefCell<Kernel> = RefCell::new(AREAS.with(|s| s.kernel()));
     static PAGE: RefCell<Option<Asked>> = const { RefCell::new(None) };
     static INPUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     static OUTPUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
@@ -28,7 +37,7 @@ pub extern "C" fn quod_input(n: usize) -> *mut u8 {
         b.as_mut_ptr()
     })
 }
-fn reply(g: impl FnOnce(&str) -> String) -> *const u8 {
+fn say(g: impl FnOnce(&str) -> String) -> *const u8 {
     let text = INPUT.with(|b| String::from_utf8_lossy(&b.borrow()).into_owned());
     let out = g(&text);
     OUTPUT.with(|b| {
@@ -42,7 +51,19 @@ fn reply(g: impl FnOnce(&str) -> String) -> *const u8 {
 /// Answer the input. Definitions persist between calls.
 #[no_mangle]
 pub extern "C" fn quod_answer() -> *const u8 {
-    reply(|q| ENGINE.with(|e| to_json(q, &answer(&mut e.borrow_mut(), q))))
+    say(|q| {
+        KERNEL.with(|k| {
+            let mut k = k.borrow_mut();
+            k.explain(true);
+            let r = quod_all::reply(&mut k, q);
+            to_json(q, &k, &r)
+        })
+    })
+}
+/// Records from a notebook file, one on each line: `[true, false]` says which are out of date.
+#[no_mangle]
+pub extern "C" fn quod_stale() -> *const u8 {
+    say(|q| KERNEL.with(|k| format!("[{}]", q.lines().map(|l| stale(&k.borrow(), l).to_string()).collect::<Vec<_>>().join(","))))
 }
 /// The first line of a question for `quod_ask` is the date and the language of the person asking, as in `2026-12-31 en-GB`;
 /// the question follows.
@@ -56,9 +77,9 @@ fn question(q: &str) -> (Context, &str) {
 /// Read a question in everyday words and answer it with a page (docs/ASK.md). The slow cards come from `quod_ask_next`.
 #[no_mangle]
 pub extern "C" fn quod_ask() -> *const u8 {
-    reply(|q| {
+    say(|q| {
         let (cx, text) = question(q);
-        ENGINE.with(|e| {
+        KERNEL.with(|e| {
             let a = AREAS.with(|s| open(s, text, &cx, &mut *e.borrow_mut()).0);
             let out = a.page.json();
             PAGE.with(|p| *p.borrow_mut() = Some(a));
@@ -70,8 +91,8 @@ pub extern "C" fn quod_ask() -> *const u8 {
 /// `{"card": ..., "more": ...}`, where a card of null says that the page is complete.
 #[no_mangle]
 pub extern "C" fn quod_ask_next(millions: u32) -> *const u8 {
-    reply(|_| {
-        ENGINE.with(|e| {
+    say(|_| {
+        KERNEL.with(|e| {
             PAGE.with(|p| {
                 let mut p = p.borrow_mut();
                 let card = p.as_mut().and_then(|a| a.next(&mut *e.borrow_mut(), millions as u64 * 1_000_000).map(|c| c.json()));
@@ -84,9 +105,9 @@ pub extern "C" fn quod_ask_next(millions: u32) -> *const u8 {
 /// isn't understood yet or takes more than about a twentieth of a second.
 #[no_mangle]
 pub extern "C" fn quod_ask_reading() -> *const u8 {
-    reply(|q| {
+    say(|q| {
         let (cx, text) = question(q);
-        let r = ENGINE.with(|e| AREAS.with(|s| reading(s, text, &cx, &*e.borrow(), 10_000_000)));
+        let r = KERNEL.with(|e| AREAS.with(|s| reading(s, text, &cx, &*e.borrow(), 10_000_000)));
         format!("{{\"reading\":{}}}", r.map_or("null".into(), |r| r.json()))
     })
 }
@@ -95,7 +116,7 @@ pub extern "C" fn quod_ask_reading() -> *const u8 {
 /// what it shows in words, and how to ask for a page about that; or `{"error": "..."}`.
 #[no_mangle]
 pub extern "C" fn quod_pull() -> *const u8 {
-    reply(|q| {
+    say(|q| {
         let (head, source) = q.split_once('\n').unwrap_or((q, ""));
         let mut n = head.split(' ').map(|n| n.parse::<f64>().ok().filter(|x| x.is_finite()));
         let (Some(Some(k)), Some(Some(x)), Some(Some(y))) = (n.next(), n.next(), n.next()) else { return "{\"error\":\"This names no place\"}".into() };
@@ -110,7 +131,7 @@ pub extern "C" fn quod_pull() -> *const u8 {
 /// `svg` isn't 0, or `{"error": "..."}`.
 #[no_mangle]
 pub extern "C" fn quod_plot(svg: u32) -> *const u8 {
-    reply(|q| {
+    say(|q| {
         let (head, source) = q.split_once('\n').unwrap_or(("", q));
         let n: Vec<f64> = head.split_whitespace().filter_map(|n| n.parse().ok()).collect();
         let mut r = Request::default();
@@ -130,11 +151,14 @@ pub extern "C" fn quod_plot(svg: u32) -> *const u8 {
 /// How the input would be read, without computing anything.
 #[no_mangle]
 pub extern "C" fn quod_preview() -> *const u8 {
-    reply(preview)
+    say(preview)
 }
 /// Forget every definition.
 #[no_mangle]
 pub extern "C" fn quod_reset() {
-    ENGINE.with(|e| *e.borrow_mut() = Engine::new());
+    KERNEL.with(|k| {
+        let new = k.borrow().fresh();
+        *k.borrow_mut() = new;
+    });
     PAGE.with(|p| *p.borrow_mut() = None);
 }

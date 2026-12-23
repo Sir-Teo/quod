@@ -243,6 +243,53 @@ fn periodic(cx: &mut Cx, a: &[Expr]) -> F {
         Some(_) => cx.refuse(Kind::Input, "The number of terms of a Fourier series is from 0 to 1000 here"),
     }
 }
+/// An infinite sum, added up as far as it takes at two places where its conditions hold.
+fn endless(cx: &mut Cx, f: &Expr, k: &Expr, lo: &Expr, v: &Expr, needs: &[Expr]) -> Result<Basis, Stop> {
+    let Some(lo) = lo.as_i64() else { return Ok(Basis::Unchecked) };
+    let names: Vec<Expr> = chosen(&[f, v], &[k]).into_iter().map(|n| n.0).collect();
+    let mut needs = needs.to_vec();
+    if !names.is_empty() {
+        // The ratio test says where it converges: the sum of x^k is 1/(1 - x) for |x| < 1 only.
+        let next = quod_engine::simplify::simplify(&quod_engine::arith::div(&f.subst_raw(k, &quod_engine::arith::add(k, &Expr::from(1))), f));
+        let to = Expr::call("Limit", vec![next, Expr::fn2(sym::RULE, k.clone(), Expr::symbol(sym::INFINITY))]);
+        let r = cx.value(&to)?;
+        if r.variables().iter().all(|n| names.contains(n)) && !r.variables().is_empty() && !r.any(&mut |t| t.head_name() == Some("Limit")) {
+            let c = Expr::fn2(sym::LESS, Expr::fn1(sym::ABS, r), Expr::from(1));
+            cx.need(c.clone())?;
+            needs.push(c);
+        }
+    }
+    let tries = [[3, 10], [-2, 7], [5, 4], [7, 3], [-9, 4]];
+    let mut good = 0;
+    for (j, _) in tries.iter().enumerate() {
+        let with: Vec<(Expr, Expr)> = names.iter().enumerate().map(|(i, n)| (n.clone(), { let [p, q] = tries[(i + j) % tries.len()]; Expr::frac(p, q) })).collect();
+        let at: Vec<_> = with.iter().filter_map(|(n, v)| Some((n.clone(), numeric::c(numeric::real(v)?, 0.0)))).collect();
+        if !needs.iter().all(|c| numeric::truth(c, &at) == Some(true)) {
+            continue;
+        }
+        // Where it does not converge the formula is no answer, and nothing said so.
+        let Ok(q) = numeric::sum_infinite(&put(f, &with), k, lo) else { return Ok(Basis::Unchecked) };
+        cx.spend(200)?;
+        let w = put(v, &with);
+        let w = match numeric::eval(&w, &[]) {
+            Some(w) => w,
+            // Zeta and its like are known to the kernel alone.
+            None => match cx.value(&Expr::call("N", vec![w]))?.as_real() {
+                Some(w) => numeric::c(w, 0.0),
+                None => continue,
+            },
+        };
+        if w.add(q.val.scale(-1.0)).abs() > 10.0 * q.err + 1e-8 * q.mass {
+            return cx.refuse(Kind::Unsupported, "Adding the terms numerically gives a different value than the formula that was found, so it is not shown");
+        }
+        good += 1;
+        if good == 2 || names.is_empty() {
+            cx.because(sym::SUM, quod_kernel::Grade::Checked, "Adding the terms numerically, with an estimate of the tail, gives the same value");
+            return Ok(Basis::Sampled);
+        }
+    }
+    Ok(Basis::Unchecked)
+}
 /// A sum that the older formulas had nothing to say about.
 pub fn sum(cx: &mut Cx, f: &Expr, r: &Expr) -> Result<Option<Found>, Stop> {
     let Some(o) = ask(cx, "Sum", &[f.clone(), r.clone()])? else { return Ok(None) };
@@ -253,10 +300,13 @@ pub fn sum(cx: &mut Cx, f: &Expr, r: &Expr) -> Result<Option<Found>, Stop> {
     if v.any(&mut |t| t.head_sym() == Some(sym::SUM)) {
         return Ok(None);
     }
-    let (r, f) = (r.args(), f.clone());
+    let (r, f, needs) = (r.args(), f.clone(), o.conditions.clone());
     let (k, lo, hi) = (r[0].clone(), r[1].clone(), r[2].clone());
     give(cx, o, |cx, v| {
-        // Added up for a few upper ends; an infinite sum has no such test here.
+        // Added up for a few upper ends.
+        if hi.is(sym::INFINITY) && !v.is_sym("Indeterminate") && v.flags() & quod_expr::flag::INFINITE == 0 {
+            return endless(cx, &f, &k, &lo, v, &needs);
+        }
         let Some(n) = hi.as_sym().filter(|_| !hi.is(sym::INFINITY)).map(|_| hi.clone()) else { return Ok(Basis::Unchecked) };
         let with = chosen(&[&f, v, &lo], &[&k, &n]);
         let (f, v, lo) = (put(&f, &with), put(v, &with), put(&lo, &with));

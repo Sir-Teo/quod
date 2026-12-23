@@ -145,6 +145,10 @@ pub fn verify(q: &Question, r: &Expr, out: &mut Answer) -> Verdict {
                 _ => Verdict::unverified("The checker does not know every derivative in this result"),
             }
         }
+        ("Series", [f0, s]) => match s.args_of("List") {
+            Some([x, p, n]) => expansion(f0, x, p, n, r, out),
+            _ => no_check(),
+        },
         ("Factor", _) if q.warned => match check::equal(&first, r) {
             Some(p) if !p.is_trivial() => Verdict::checked("The product equals the input, but the search for factors stopped early"),
             _ => Verdict::unverified("The search for factors stopped before it could finish"),
@@ -517,6 +521,22 @@ fn every_root(res: &Expr, x: &Expr, roots: &[Expr]) -> Option<Proof> {
     if all.len() != n { None } else { check::roots(&top, &cs[n], x, &all) }
 }
 
+/// The remainder of a series must shrink faster than the last power that was kept.
+fn expansion(f0: &Expr, x: &Expr, p: &Expr, degree: &Expr, r: &Expr, out: &mut Answer) -> Verdict {
+    let n = canon(&sp::map(r, &|t| t.args_of("O").map(|_| i(0))));
+    let Some(at) = numeric::real(p).filter(|p| p.is_finite()) else { return no_check() };
+    let e1 = |h: f64| Some((numeric::at(f0, x, at + h)? - numeric::at(&n, x, at + h)?).abs());
+    let degree = degree.as_i64().unwrap_or(1).clamp(1, 40) as i32;
+    let good = |s: f64| e1(0.1 * s).zip(e1(0.05 * s)).map(|(a, b)| b <= 2.0 * a / 2f64.powi(degree) + 1e-13);
+    match (good(1.0), good(-1.0)) {
+        (Some(true), Some(false)) => {
+            out.notes.push(format!("This expansion holds only for {x} above {p}."));
+            no_check()
+        }
+        (Some(true), _) | (None, Some(true)) => Verdict::checked("The error shrinks at the expected rate as the point is approached"),
+        _ => no_check(),
+    }
+}
 fn sum(f0: &Expr, k: &Expr, lo: &Expr, hi: &Expr, r: &Expr, out: &mut Answer) -> Verdict {
     if r.is_sym("Infinity") {
         out.words = Some("This sum diverges: it grows without bound".into());

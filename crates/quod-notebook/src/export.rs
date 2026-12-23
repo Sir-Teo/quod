@@ -86,7 +86,7 @@ pub fn to_markdown(n: &Notebook) -> String {
             if !r.conditions.is_empty() {
                 p(&format!("Valid when {}", r.conditions.iter().map(|c| typeset::tex(c).map_or(c.clone(), |t| format!("${t}$"))).collect::<Vec<_>>().join(", ")));
             }
-            for t in &r.notes {
+            for t in &r.remarks() {
                 p(&format!("- {t}"));
             }
             let _ = writeln!(o, "{OUT_END}");
@@ -230,7 +230,7 @@ pub fn to_latex(n: &Notebook) -> String {
             if !r.conditions.is_empty() {
                 let _ = writeln!(o, "Valid when {}.\n", r.conditions.iter().map(|c| typeset::tex(c).map_or(tex_escape(c), |t| format!("${t}$"))).collect::<Vec<_>>().join(", "));
             }
-            for t in &r.notes {
+            for t in &r.remarks() {
                 let _ = writeln!(o, "{{\\small {}}}\n", tex_escape(t));
             }
         }
@@ -387,7 +387,7 @@ pub fn to_ipynb(n: &Notebook) -> String {
 }
 
 // ---------- a page to read ----------
-const CSS: &str = "body{max-width:44rem;margin:2rem auto;padding:0 1.2rem;font:16px/1.55 system-ui,sans-serif;color:#191919;background:#fff}h1,h2,h3,h4{line-height:1.25}pre{font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;background:#f4f5f5;padding:.7rem .9rem;margin:.8rem 0;border-radius:4px}.out{margin:0 0 1.4rem .9rem;overflow-x:auto}.out math{font-size:1.25em}.claim{font-size:14px;color:#5f5f5f}.claim b{color:#8a5a00}.proved b{color:#006c10}.checked b{color:#1b64be}.error{color:#b3261e}.n{float:right;font-size:12px;color:#767676}math[display=block]{width:max-content;margin:0}.formula math{margin:auto}@media(prefers-color-scheme:dark){body{color:#efefef;background:#191919}pre{background:#222323}.claim,.n{color:#a3a3a3}.claim b{color:#fbb315}.proved b{color:#53c556}.checked b{color:#6aabf1}.error{color:#f28b82}}";
+const CSS: &str = "body{max-width:44rem;margin:2rem auto;padding:0 1.2rem;font:16px/1.55 system-ui,sans-serif;color:#191919;background:#fff}h1,h2,h3,h4{line-height:1.25}pre{font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;background:#f4f5f5;padding:.7rem .9rem;margin:.8rem 0;border-radius:4px}.out{margin:0 0 1.4rem .9rem;overflow-x:auto}.out math{font-size:1.25em}.claim{font-size:14px;color:#5f5f5f}.claim b{color:#8a5a00}.proved b,.exact b,.certified b{color:#006c10}.sourced b{color:#4d6a94}.checked b{color:#1b64be}.error{color:#b3261e}.n{float:right;font-size:12px;color:#767676}math[display=block]{width:max-content;margin:0}.formula math{margin:auto}@media(prefers-color-scheme:dark){body{color:#efefef;background:#191919}pre{background:#222323}.claim,.n{color:#a3a3a3}.claim b{color:#fbb315}.proved b,.exact b,.certified b{color:#53c556}.sourced b{color:#92aed6}.checked b{color:#6aabf1}.error{color:#f28b82}}";
 /// A static page: small, with no scripts, for reading. `pack::single_file` makes the live one.
 pub fn to_html(n: &Notebook) -> String {
     let mut o = format!("<!doctype html>\n<html lang=\"en\">\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>{}</title>\n<style>{CSS}</style>\n", escape(&n.name()));
@@ -440,7 +440,7 @@ fn output_html(r: &Output) -> String {
     if !r.conditions.is_empty() {
         let _ = write!(o, "<p>Valid when {}</p>", r.conditions.iter().map(|c| math(c).replace(" display=\"block\"", "")).collect::<Vec<_>>().join(", "));
     }
-    for t in &r.notes {
+    for t in &r.remarks() {
         let _ = write!(o, "<p class=\"claim\">{}</p>", escape(t));
     }
     o + "</div>\n"

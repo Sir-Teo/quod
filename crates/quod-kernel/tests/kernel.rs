@@ -438,10 +438,13 @@ fn depth_and_sharing_are_no_danger() {
     let r = session().answer(&quod_expr::parse("t=Nest[g,y,50000];f[y_]=t;f[1]").unwrap(), small());
     assert_eq!(r.value().unwrap_err().kind, Kind::Budget);
     // Searches and large powers stop when the budget ends.
-    for s in ["f[{a___,b___,c___,d___,e___,q_,q_}]:=1;f[Range[300]]", "Simplify[(x+y+z+1)^2000/(x+1)]", "Integrate[(x+y+z+1)^2000,x]"] {
+    for s in ["f[{a___,b___,c___,d___,e___,q_,q_}]:=1;f[Range[300]]", "Integrate[(x+y+z+1)^2000,x]"] {
         let r = session().answer(&quod_expr::parse(s).unwrap(), small());
         assert_eq!(r.value().unwrap_err().kind, Kind::Budget, "{s}");
     }
+    // Nobody can read a formula with a billion terms, so this one is not multiplied out to see whether it gets shorter.
+    let r = session().answer(&quod_expr::parse("Simplify[(x+y+z+1)^2000/(x+1)]").unwrap(), small());
+    assert_eq!(r.value().unwrap().to_string(), "(x + y + z + 1)^2000/(x + 1)");
 }
 /// What was assumed because nobody could tell is said.
 #[test]

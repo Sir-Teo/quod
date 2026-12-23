@@ -1423,6 +1423,10 @@ impl Kernel {
     pub fn knows(&self, s: Sym) -> bool {
         self.reg.get(s).is_some() || self.defs.get(s).is_some()
     }
+    /// Was it given a value, as in `x = 3`?
+    pub fn valued(&self, s: Sym) -> bool {
+        self.defs.get(s).is_some_and(|d| d.has_value(s))
+    }
     /// Variables of `Module` that are still in use.
     pub fn temporaries(&self) -> usize {
         self.defs.temporaries()

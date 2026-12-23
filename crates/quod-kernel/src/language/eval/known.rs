@@ -63,7 +63,7 @@ impl Kernel {
             !matches!(t.head_name(), Some("Hold" | "HoldForm" | "HoldComplete" | "HoldPattern" | "Unevaluated"))
         });
         // Not what was said when a part was taken.
-        found.into_iter().filter(|h| !notes.iter().any(|t| t.starts_with(&format!("There is no function {h} here")))).map(|h| {
+        found.into_iter().filter(|h| !notes.iter().any(|t| t.starts_with(&format!("{h} is not a function that is known here")))).map(|h| {
             let n = h.name();
             let mut near: Vec<(usize, &str)> = self.reg.all().map(|f| (distance(n, f.name), f.name)).filter(|(d, _)| *d <= match n.len() { 0..=3 => 0, 4..=5 => 1, _ => 2 }).collect();
             near.sort_unstable();

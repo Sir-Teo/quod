@@ -3,7 +3,7 @@
 :root {
   color-scheme: light;
   --page: #ffffff; --ink: #191919; --dim: #5f5f5f; --rule: #e7e7e7; --axis: #a8a8a8; --wash: #f4f5f5; --raise: #ffffff;
-  --proved: #006c10; --checked: #1b64be; --unverified: #8a5a00; --error: #b3261e;
+  --proved: #006c10; --checked: #1b64be; --sourced: #4d6a94; --unverified: #8a5a00; --error: #b3261e;
   --tag: #4d6a94; --bracket: #a9b4c4; --pick: #dfe9f7;
   --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s8: #ec4647;
   --ui: "Avenir Next", "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
@@ -14,7 +14,7 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
   --page: #191919; --ink: #efefef; --dim: #a3a3a3; --rule: #303030; --axis: #6a6a6a; --wash: #222323; --raise: #262727;
-  --proved: #53c556; --checked: #6aabf1; --unverified: #fbb315; --error: #f28b82;
+  --proved: #53c556; --checked: #6aabf1; --sourced: #92aed6; --unverified: #fbb315; --error: #f28b82;
   --tag: #92aed6; --bracket: #56616f; --pick: #26364c;
   --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
 }
@@ -29,6 +29,9 @@ button:disabled { opacity: .35; cursor: default; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .mark { display: inline-block; flex: none; width: .56em; height: .8em; border: 1.5px solid currentColor; }
 .mark.proved { color: var(--proved); background: currentColor; }
+.mark.exact { color: var(--proved); background: currentColor; box-shadow: inset 0 0 0 1.5px var(--page); }
+.mark.certified { color: var(--proved); border-width: 0 2.5px; }
+.mark.sourced { color: var(--sourced); width: .72em; height: .72em; border-radius: 50%; }
 .mark.checked { color: var(--checked); background: linear-gradient(to top, currentColor 50%, transparent 50%); }
 .mark.unverified { color: var(--unverified); }
 
@@ -162,7 +165,7 @@ math[display="block"] { width: max-content; margin: 0; }
 .printed { font: 14px/1.5 var(--code); white-space: pre-wrap; }
 .grade { display: flex; flex-wrap: wrap; gap: 0 8px; align-items: baseline; font-size: 14px; color: var(--dim); }
 .grade strong { font-weight: 600; }
-.grade.proved strong { color: var(--proved); } .grade.checked strong { color: var(--checked); } .grade.unverified strong { color: var(--unverified); }
+.grade.proved strong, .grade.exact strong, .grade.certified strong { color: var(--proved); } .grade.checked strong { color: var(--checked); } .grade.sourced strong { color: var(--sourced); } .grade.unverified strong { color: var(--unverified); }
 .when, .notes { font-size: 14px; }
 .when { display: flex; flex-wrap: wrap; gap: 2px 14px; align-items: baseline; }
 .when math { display: inline math; }

@@ -135,10 +135,10 @@ function call(f, t) {
 }
 onmessage = async ({ data }) => {
   try {
-    if (data.wasm) { ready = WebAssembly.instantiate(data.wasm, {}).then(m => { w = m.instance.exports; }); return; }
+    if (data.wasm) { ready = WebAssembly.instantiate(data.wasm, { env: { quod_now: () => performance.now() / 1000 } }).then(m => { w = m.instance.exports; }); return; }
     await ready;
     if (data.reset) w.quod_reset();
-    postMessage({ id: data.id, out: data.reset ? null : call('quod_answer', data.text) });
+    postMessage({ id: data.id, out: data.reset ? null : data.records ? call('quod_stale', data.records) : call('quod_answer', data.text) });
   } catch (e) { postMessage({ id: data.id, crash: String(e && e.message || e) }); }
 };`;
 const engine = {
@@ -161,6 +161,13 @@ const engine = {
   stop(why) { this.worker.terminate(); this.boot(); this.fail(why); },
   fail(why) { const f = this.open; this.open = null; if (f) { clearTimeout(f.timer); f.done({ why }); } },
 };
+/** Which answers from the file were made with a function that has changed since? */
+async function aged() {
+  const old = [...cells.values()].flatMap(c => c.data.answers.filter(a => !a.live && a.record).map(a => [c, a]));
+  if (!old.length || pumping || engine.open) return;
+  const { out } = await engine.ask({ records: old.map(([, a]) => a.record).join('\n') });
+  if (out) old.forEach(([c, a], k) => { if (out[k]) { a.aged = true; if (c.node) drawAnswers(c); } });
+}
 const limit = () => Number(keep.get('quod.limit')) || 20;
 
 // ---------- running ----------
@@ -256,9 +263,12 @@ function rewind(what) {
 
 // ---------- drawing ----------
 const GRADES = {
-  proved: ['Proved', 'An exact check succeeded'],
-  checked: ['Checked', 'Numerical evidence agrees'],
-  unverified: ['Unverified', 'No independent check succeeded'],
+  proved: ['Proved', 'An independent checker proved it'],
+  exact: ['Exact', 'Worked out by rules that always hold'],
+  certified: ['Certified', 'Rigorous bounds guarantee it'],
+  sourced: ['Sourced', 'It follows from the source named with it'],
+  checked: ['Checked', 'A test with numbers agrees, or machine numbers were used'],
+  unverified: ['Unverified', 'One method gave it and nothing confirms it'],
 };
 const mark = g => el('span', { className: `mark ${g}`, title: (GRADES[g] || [''])[0] });
 const doc = $('#doc');
@@ -478,17 +488,18 @@ function answer(c, a) {
     const [n] = GRADES[a.grade];
     // An answer that came with the file is what the file says, not what this engine found
     add(el('p', { className: `grade ${a.live ? a.grade : ''}` }, a.live ? mark(a.grade) : null, el('strong', { textContent: a.live ? n : `Saved as ${n.toLowerCase()}` }),
-      el('span', { textContent: a.live ? a.reason : `${a.reason ? a.reason.replace(/\.?$/, '. ') : ''}Run the cell to check it here.` })));
+      el('span', { textContent: a.live ? a.reason : `${a.reason ? a.reason.replace(/\.?$/, '. ') : ''}${a.aged ? 'A function that was used has changed since, so run the cell again.' : 'Run the cell to check it here.'}` })));
   } else if (!a.live && a.result) add(el('p', { className: 'grade', textContent: 'Saved with the file, not computed here yet' }));
   if (a.conditions.length) add(el('p', { className: 'when' }, el('span', { className: 'dim', textContent: 'Valid when' }), ...a.conditions.map(x => show(x))));
   if (a.notes.length) add(el('ul', { className: 'notes' }, ...a.notes.map(n => el('li', { textContent: n }))));
+  if (a.sources && a.sources.length) add(el('p', { className: 'notes' }, el('span', { className: 'dim', textContent: 'Source' }), ` ${a.sources.join('; ')}`));
   if (a.plot) add(plot(a.plot, Math.min(640, Math.max(280, doc.clientWidth - (innerWidth > 720 ? 130 : 48))), a.plot.curves.length === 2 && NAMES[a.title]));
   if (a.grade === 'none' && a.reason) add(el('p', { className: 'grade', textContent: a.reason }));
   if (a.steps.length) add(el('details', { className: 'steps' }, el('summary', { textContent: 'Show the steps' }), el('ol', {}, ...a.steps.map(step))));
   if (a.related.length) {
     add(el('details', {}, el('summary', { textContent: 'More about this' }), el('dl', { className: 'related' }, ...a.related.flatMap(r => [
       el('dt', {}, mark(r.grade), el('button', { type: 'button', textContent: r.title, title: 'Ask this in a new cell', onclick: () => run([insert(index(c.data.id) + 1, 'ask', r.query)]) })),
-      el('dd', {}, ...(r.result.lines.length ? r.result.lines.map(l => math(l)) : [r.result.text === '{}' ? 'None' : show(r.result)])),
+      el('dd', {}, ...(r.result.lines.length ? r.result.lines.map(l => math(l)) : [r.result.text === '{}' ? 'None' : show(r.result)]), ...(r.conditions.length ? [el('span', { className: 'when' }, el('span', { className: 'dim', textContent: 'when' }), ...r.conditions.map(x => show(x)))] : [])),
     ]))));
   }
   if (a.result) add(el('div', { className: 'tools' }, copy('Copy', a.result.text), a.result.tex ? copy('Copy TeX', a.result.tex) : null));
@@ -1518,6 +1529,7 @@ function fresh(s) {
   scrollTo(0, 0);
   // Cells without results compute themselves; saved results stay as they were saved
   if (S.mode === 'reactive' && S.order.some(id => ['new', 'stale'].includes(cells.get(id).data.status))) runAll(false);
+  aged();
 }
 const picker = el('input', { type: 'file', accept: '.quod,.nb,.wl,.wls,.m,.ipynb,.md,.markdown,.html,.htm,.txt', hidden: true });
 document.body.append(picker);

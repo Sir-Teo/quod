@@ -1,6 +1,6 @@
 //! Notebooks run by the real engine.
 #![cfg(feature = "engine")]
-use quod_notebook::engine::{reader, QuodEngine};
+use quod_notebook::engine::{reader, Quod};
 use quod_notebook::*;
 
 fn run(mode: Mode, cells: &[(Kind, &str)]) -> Session {
@@ -10,7 +10,7 @@ fn run(mode: Mode, cells: &[(Kind, &str)]) -> Session {
     }
     let mut s = Session::new(n, reader);
     s.request_all();
-    assert!(s.run_with(&mut QuodEngine::default(), || true));
+    assert!(s.run_with(&mut Quod::default(), || true));
     s
 }
 fn see(s: &Session) -> Vec<String> {
@@ -66,7 +66,7 @@ fn both_orders_agree_where_they_must() {
 fn moving_a_slider() {
     let mut s = run(Mode::Reactive, &[(Kind::Slider, "a = 2 from 0 to 5 step 1"), (C, "Integrate[x^a, {x, 0, 1}]"), (C, "Manipulate[n^2, {n, 1, 9, 1}]"), (C, "1 + 1")]);
     assert_eq!(see(&s)[1..], ["1/3", "1", "2"]);
-    let mut e = QuodEngine::default();
+    let mut e = Quod::default();
     let id = s.notebook().cells[0].id.clone();
     s.edit(Edit::Source { id: id.clone(), text: "a = 4 from 0 to 5 step 1".into() }).unwrap();
     s.request(&[&id], true);
@@ -157,7 +157,7 @@ fn definitions_replace_by_meaning() {
         n.push(C, t);
     }
     let mut s = Session::new(n, reader);
-    let mut e = QuodEngine::default();
+    let mut e = Quod::default();
     for id in ["c2", "c1", "c3"] {
         s.request(&[id], false);
         s.run_with(&mut e, || true);
@@ -246,7 +246,7 @@ fn a_long_chain_keeps_its_values() {
     let src: String = (1..400).map(|k| format!("\n--- code a{k}\nx{k} = x{} + 1\n", k - 1)).collect();
     let mut s = Session::new(parse(&format!("quod notebook 1\n\n--- code a0\nx0 = 5!\n{src}")).unwrap(), reader);
     s.request_all();
-    s.run_with(&mut QuodEngine::default(), || true);
+    s.run_with(&mut Quod::default(), || true);
     assert_eq!(see(&s)[399], "519");
 }
 #[test]

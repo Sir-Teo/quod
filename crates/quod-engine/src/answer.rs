@@ -501,17 +501,6 @@ pub fn answer_expr(en: &mut Engine, e: &Expr, extras: bool) -> Result<Answer, St
                 let n = en.run(&Expr::call("Normal", vec![r.clone()])).unwrap_or(r.clone());
                 if let Some(p) = numeric::real(p).filter(|p| p.is_finite()) {
                     out.plot = plot_of(&[f0.clone(), n.clone()], x, p - 4.0, p + 4.0);
-                    // The remainder must shrink faster than the last kept power
-                    let e1 = |h: f64| Some((numeric::at(f0, x, p + h)? - numeric::at(&n, x, p + h)?).abs());
-                    let degree = sp.args()[2].as_i64().unwrap_or(1).clamp(1, 40) as i32;
-                    let good = |s: f64| e1(0.1 * s).zip(e1(0.05 * s)).map(|(a, b)| b <= 2.0 * a / 2f64.powi(degree) + 1e-13);
-                    match (good(1.0), good(-1.0)) {
-                        (Some(true), Some(false)) => out.notes.push(format!("This expansion holds only for {x} above {}.", args[1].args()[1])),
-                        (Some(true), _) | (None, Some(true)) => {
-                            out.verdict = Verdict::checked("The error shrinks at the expected rate as the point is approached");
-                        }
-                        _ => {}
-                    }
                 }
             }
         }

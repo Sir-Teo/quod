@@ -9,11 +9,14 @@ publish.workspace = true
 quod-expr.workspace = true
 quod-data.workspace = true
 quod-engine = { workspace = true, optional = true }
+quod-kernel = { workspace = true, optional = true }
+quod-bridge = { workspace = true, optional = true }
+quod-all = { workspace = true, optional = true }
 
 [features]
 default = ["engine"]
-# Read plain-English cells and run notebooks with quod-engine.
-engine = ["dep:quod-engine"]
+# Read plain-English cells and run notebooks with the kernel and all areas.
+engine = ["dep:quod-engine", "dep:quod-kernel", "dep:quod-bridge", "dep:quod-all"]
 # Export the C interface used by web/notebook.js. Off by default so that a program
 # which links this crate does not export these names by accident.
 host = []

@@ -108,6 +108,7 @@ dependencies = [
  "area-strings",
  "quod-area",
  "quod-ask",
+ "quod-bridge",
  "quod-data",
  "quod-engine",
  "quod-expr",
@@ -282,9 +283,12 @@ dependencies = [
 name = "quod-notebook"
 version = "0.1.0"
 dependencies = [
+ "quod-all",
+ "quod-bridge",
  "quod-data",
  "quod-engine",
  "quod-expr",
+ "quod-kernel",
 ]
 
 [[package]]
@@ -344,10 +348,13 @@ version = "0.1.0"
 dependencies = [
  "quod-all",
  "quod-ask",
+ "quod-bridge",
  "quod-engine",
  "quod-expr",
  "quod-graphics",
  "quod-host",
+ "quod-kernel",
+ "quod-num",
 ]
 
 [[package]]

@@ -189,7 +189,13 @@ fn unrestricted(eq: &Expr, x: &Expr) -> Option<Solved> {
                     gaps |= members(&r).iter().any(undefined);
                     found.push((r, c));
                 }
-                Some(None) => {}
+                Some(None) => {
+                    // A false solution is named, and why it is none.
+                    let v = simplify(&subst(&e, x, &r));
+                    if v.is_number() && !v.is_int(0) && w.steps.len() < 30 {
+                        w.steps.push(step("This is no solution. Put into the equation, with everything on one side, it does not give 0", &Expr::call("Equal", vec![x.clone(), r]), &Expr::call("Unequal", vec![v, i(0)])));
+                    }
+                }
                 None => return None,
             }
         }

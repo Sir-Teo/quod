@@ -7,6 +7,9 @@ license.workspace = true
 
 [dependencies]
 quod-engine.workspace = true
+quod-kernel.workspace = true
+quod-bridge.workspace = true
+quod-num.workspace = true
 quod-ask.workspace = true
 quod-all.workspace = true
 quod-host.workspace = true

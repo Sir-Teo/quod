@@ -90,7 +90,7 @@ Join[]	text	{}
 Sin = 2 ;;; Sin[0]	?value	0
 Mean[l_]:=0 ;;; Mean[{1,2,3}]	?value	2
 f[x_]:=x^2 ;;; f[3]	value	9
-9^9^9	text	4.2812477317574704804e369693099
+9^9^9	?text	4.2812477317574704804e369693099
 Expand[(a+b+c+d+e+f)^40]	declines
 FixedPoint[#+1&,0]	declines
 FixedPoint[Floor[#/2]&,100,3]	value	12

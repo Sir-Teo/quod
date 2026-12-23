@@ -15,6 +15,11 @@ fn range(e: &Expr) -> Option<(&Expr, &[Expr])> {
     let v = e.args_if(sym::LIST)?;
     v.first().filter(|x| x.as_sym().is_some()).map(|x| (x, &v[1..]))
 }
+/// `e` with `y` in place of `x`, also in names that were given a formula in `x`: with `u := x^2`, `u` is `y^2` here.
+pub fn renamed(cx: &Cx, e: &Expr, x: &Expr, y: &Expr) -> Expr {
+    let named = e.any(&mut |t| t != x && t.as_sym().or(t.head_sym()).is_some_and(|s| !cx.is_built_in(s)));
+    if named { Expr::call("Block", vec![Expr::list(vec![Expr::fn2(sym::SET, x.clone(), y.clone())]), e.clone()]) } else { e.subst_raw(x, y) }
+}
 /// The call in which every variable of a range is a name of its own, whatever value it has or is assumed to have outside,
 /// and `x -> a` too.
 fn own_names(cx: &mut Cx, a: &[Expr]) -> Result<Vec<Expr>, Stop> {
@@ -27,7 +32,7 @@ fn own_names(cx: &mut Cx, a: &[Expr]) -> Result<Vec<Expr>, Stop> {
             // The bounds of this range and of those before it are outside.
             let own = a[j].args().iter().enumerate().map(|(k, t)| if k == 0 { y.clone() } else { t.clone() }).collect();
             a[j] = a[j].with_args(own);
-            (j + 1..a.len()).chain([0]).for_each(|k| a[k] = a[k].subst_raw(&x, &y));
+            (j + 1..a.len()).chain([0]).for_each(|k| a[k] = renamed(cx, &a[k], &x, &y));
         }
     }
     Ok(a)
@@ -63,6 +68,11 @@ fn no_old_slope(h: Sym) -> bool {
 }
 fn derive(cx: &mut Cx, a: &[Expr]) -> F {
     let body = match a.get(1).map(|s| range(s).map_or(s, |r| r.0)).filter(|x| x.as_sym().is_some()) {
+        // Taken for functions of a real variable, these have a slope; as functions of a complex one they have none.
+        Some(x) if a[0].any(&mut |t| t.contains(x) && matches!(t.head_name(), Some("Conjugate" | "Re" | "Im" | "Arg"))) => {
+            cx.need(Expr::fn2(sym::ELEMENT, x.clone(), Expr::symbol(sym::REALS)))?;
+            all_at_once(cx, &a[0], x, &[], Span::Line)?
+        }
         Some(x) => all_at_once(cx, &a[0], x, &[], Span::Line)?,
         None => Some(cx.value(&a[0])?),
     };
@@ -283,6 +293,12 @@ fn integral(cx: &mut Cx, a: &[Expr]) -> F {
     let x = a[1].args_if(sym::LIST).and_then(|r| r.first()).unwrap_or(&a[1]);
     if x.as_sym().is_none() {
         return cx.refuse(Kind::Input, format!("{} is not a variable", x.text(60).0));
+    }
+    // x |x|/2 says more than a quotient with x below, which has no value at 0.
+    if quod_engine::cases::has(f, x) && !quod_engine::cases::chooses(f, x) {
+        if let r @ Found::Proved(..) = search(cx, "Integrate", a)? {
+            return Ok(r);
+        }
     }
     let r = integrate(f, x, quod_integrate::DEFAULT_BUDGET.min(work::left() / 4));
     cx.spend(200)?;
@@ -748,5 +764,5 @@ pub const FUNCTIONS: &[Function] = &[
     f("Reduce", "Reduce[inequality, x] describes all solutions").args(1, 3).attrs(HOLD_FIRST).binds(unknowns).search(|cx, a| solve(cx, "Reduce", a), claims::never).examples(&[("Reduce[x^2<4,x]", "-2<x<2")]),
     f("DSolve", "DSolve[equation, y[x], x] solves a differential equation").args(3, 3).attrs(HOLD_FIRST).search(differential, claims::ode).examples(&[("DSolve[{y'[x]==y[x],y[0]==1},y[x],x]", "{{y[x]->E^x}}")]),
     f("FindRoot", "FindRoot[f, {x, x0}] looks for a zero near x0").args(2, 2).attrs(HOLD_ALL).search(find_root, claims::never),
-    f("FunctionDomain", "FunctionDomain[f, x] says for which real x the function has a real value").args(1, 2).attrs(HOLD_ALL).search(domain_of, claims::never).examples(&[("FunctionDomain[Log[x],x]", "x>0")]),
+    f("FunctionDomain", "FunctionDomain[f, x] says for which real x the function has a real value").args(1, 2).attrs(HOLD_ALL).binds(|a| a.iter().flat_map(|e| e.variables()).collect()).search(domain_of, claims::never).examples(&[("FunctionDomain[Log[x],x]", "x>0")]),
 ];

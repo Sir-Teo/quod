@@ -23,7 +23,7 @@ fn plot(cx: &mut Cx, a: &[Expr]) -> R {
         return cx.refuse(Kind::Input, "The plot range must go from a smaller number to a larger one");
     }
     let y = Expr::sym("\u{1}x");
-    let f = match cx.at_once(&a[0].subst_raw(x, &y), &y, &[Expr::fn2(sym::GREATER_EQUAL, y.clone(), Expr::real(lo)), Expr::fn2(sym::LESS_EQUAL, y.clone(), Expr::real(hi))], Span::Interval)? {
+    let f = match cx.at_once(&crate::calculus::renamed(cx, &a[0], x, &y), &y, &[Expr::fn2(sym::GREATER_EQUAL, y.clone(), Expr::real(lo)), Expr::fn2(sym::LESS_EQUAL, y.clone(), Expr::real(hi))], Span::Interval)? {
         Ok(f) => f,
         Err(why) => return cx.refuse(Kind::Unsupported, why.replace('\u{1}', "")),
     };

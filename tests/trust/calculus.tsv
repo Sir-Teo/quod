@@ -133,7 +133,7 @@ Sum[1/2^k,{k,0,Infinity}]	value	2
 Sum[1/k,{k,1,Infinity}]	declines
 Sum[(-1)^k,{k,0,Infinity}]	declines
 Sum[f[k],{k,1,Infinity}]	declines
-Sum[x^k,{k,0,Infinity}]	declines
+Sum[x^k,{k,0,Infinity}]	?value	1/(1-x)
 Sum[1/k^2,{k,0,Infinity}]	declines
 Sum[1/((k-3)(k-4)),{k,1,Infinity}]	declines
 Sum[2^k,{k,0,Infinity}]	declines

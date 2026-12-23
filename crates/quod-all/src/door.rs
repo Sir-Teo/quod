@@ -31,7 +31,12 @@ pub fn open(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Ask
     }
     // Understood and not answered, or not as well: perhaps the older readers can.
     let old = quod_ask::open(text, cx, brain);
-    if old.page.problem.is_none() { (old, By::Before) } else { (Asked::done(show(s, &p)), By::Areas) }
+    let mine = show(s, &p);
+    // The reason that says more is shown, if both have none but a reason.
+    let says = |p: &Page| p.problem.as_ref().map_or(String::new(), |p| p.message.clone());
+    let vague = |m: &str| m.starts_with("This cannot be computed yet") || m.ends_with("fits these values");
+    let general = |m: &str| m.starts_with("This was not understood") || m.starts_with("The word") || vague(m);
+    if old.page.problem.is_none() || vague(&says(&mine)) && !general(&says(&old.page)) { (old, By::Before) } else { (Asked::done(mine), By::Areas) }
 }
 /// How the text would be read, for showing it while somebody types.
 pub fn reading(s: &System, text: &str, cx: &Context, brain: &dyn Brain, units: u64) -> Option<Reading> {
@@ -99,8 +104,11 @@ fn condition(p: &Expr) -> Piece {
 }
 /// Words where the areas have some, mathematics otherwise.
 fn piece(s: &System, v: &Expr) -> Piece {
+    if let Some(t) = v.as_str() {
+        return Piece::from(t.to_string());
+    }
     let text = s.reader.table.say(v);
-    let words = v.as_rat().is_some() || v.as_real().is_some() || v.as_str().is_some() || v.any(&mut |t| matches!(t.head_name(), Some("Quantity" | "Entity" | "Rule")) || t.as_str().is_some());
+    let words = v.as_rat().is_some() || v.as_real().is_some() || v.any(&mut |t| matches!(t.head_name(), Some("Quantity" | "Entity" | "Rule" | "Around")) || t.as_str().is_some());
     if words || text != v.to_string() { Piece::from(text) } else { Piece::from(v) }
 }
 /// `10 Pi ≈ 31.4159`, and only the decimal where the exact form is long. For the lines beside an answer.
@@ -126,7 +134,7 @@ fn reason(r: &Record) -> &'static str {
         G::Certified => "Rigorous bounds guarantee every digit",
         G::Sourced => "It was read from the source named below",
         G::Checked if r.value().is_ok_and(|v| v.any(&mut |t| t.as_real().is_some())) => "It was worked out with machine numbers",
-        G::Checked => "It was worked out by one method, which nobody but its author has read yet",
+        G::Checked => "It was worked out by one method, from a formula that no second person has confirmed yet",
         G::Unverified => "One method gave this and nothing has confirmed it",
         _ => "",
     }

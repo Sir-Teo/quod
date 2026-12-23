@@ -637,6 +637,19 @@ pub fn antiderivative(e: &Expr, x: &Expr) -> Option<(Expr, diff::Step)> {
 }
 /// Is `big` an antiderivative of `e`: on every piece by the checker, and without a jump where they meet?
 pub fn integral_proved(big: &Expr, e: &Expr, x: &Expr) -> bool {
+    // Where |x - a| changes is a number once x counts from a.
+    let mut from = None;
+    e.any(&mut |t| {
+        if matches!(head(t), "Abs" | "Sign") && from.is_none() && t.len() == 1 && t.variables().len() > 1 {
+            from = crate::simplify::coeffs(&t.args()[0], x).filter(|c| c.len() == 2 && c[1].is_number()).map(|c| crate::simplify::expand(&neg(&div(&c[0], &c[1]))));
+        }
+        from.is_some()
+    });
+    if let Some(z) = from.filter(|z| !z.variables().is_empty()) {
+        let moved = |e: &Expr| crate::simplify::map(&canon(&subst(e, x, &add(x, &z))), &|t| (matches!(head(t), "Abs" | "Sign") && t.len() == 1).then(|| canon(&call(head(t), vec![crate::simplify::expand(&t.args()[0])]))));
+        let (big, e) = (moved(big), moved(e));
+        return z.variables().iter().all(|p| !e.any(&mut |t| is_case(t) && t.contains(p))) && integral_proved(&big, &e, x);
+    }
     let (lo, hi) = whole_line();
     if let Some((v, rest)) = listed(e).filter(|(v, _)| v.iter().all(|c| !c.1.contains(x))) {
         let Some((w, last)) = listed(big).filter(|(w, _)| w.len() == v.len() && w.iter().zip(&v).all(|(a, b)| a.1 == b.1)) else { return false };

@@ -1,6 +1,6 @@
 //! quod-nb: convert, run and pack notebooks from the command line.
 #![forbid(unsafe_code)]
-use quod_notebook::engine::{reader, QuodEngine};
+use quod_notebook::engine::{reader, Quod};
 use quod_notebook::{export, import, pack, write, Action, Evaluator, Notebook, Outputs, Reply, Session};
 use std::path::Path;
 use std::sync::mpsc::{channel, Receiver, Sender};
@@ -34,7 +34,7 @@ impl Worker {
     fn new() -> Worker {
         let ((ask, asked), (tell, told)) = (channel::<Option<String>>(), channel());
         roomy(move || {
-            let mut e = QuodEngine::default();
+            let mut e = Quod::default();
             for t in asked {
                 let r = match t {
                     Some(t) => e.ask(&t),

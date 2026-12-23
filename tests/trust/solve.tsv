@@ -104,7 +104,7 @@ DSolve[{x y'[x]==2y[x],y[1]==1,y[-1]==5},y,x]	declines
 y[x]/.DSolve[{y''[x]+4 y[x]==Sin[v x],y[0]==0,y'[0]==0},y,x][[1]]	?value	(Sin[v x]-v Sin[2x]/2)/(4-v^2)
 # Inequalities
 Reduce[x^2<4,x]	text	-2 < x < 2
-Reduce[x^2+1>0,x]	?text	True
+Reduce[x^2+1>0,x]	?text	True || True for all real numbers
 # x = 1 has to be left out, so there are two pieces
 Length[Reduce[(x^2-1)/(x-1)>0,x]]	value	2
 Reduce[Sqrt[x-1]<2,x]	?text	1 <= x < 5 || 1 <= x && x < 5

@@ -2,6 +2,8 @@
 // The page compiles the engine once and sends it here, so a new worker starts at once.
 'use strict';
 let wasm, ready;
+// WebAssembly has no clock of its own. With this one the engine stops by itself after ten seconds and says so.
+const CLOCK = { env: { quod_now: () => performance.now() / 1000 } };
 const enc = new TextEncoder(), dec = new TextDecoder();
 function call(name, text, arg) {
   const b = enc.encode(text);
@@ -49,6 +51,6 @@ const KINDS = {
   },
 };
 onmessage = async ({ data }) => {
-  if (data.wasm) { ready = WebAssembly.instantiate(data.wasm, {}).then(m => { wasm = m.exports; }); return; }
+  if (data.wasm) { ready = WebAssembly.instantiate(data.wasm, CLOCK).then(m => { wasm = m.exports; }); return; }
   try { await ready; KINDS[data.kind](data); } catch (e) { failed(data.id, e); }
 };

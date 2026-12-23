@@ -4,25 +4,16 @@ use quod_check as check;
 use quod_engine::arith::canon;
 use quod_engine::answer::{no_answer, places, short, title};
 use quod_engine::conditions::conditions;
-use quod_engine::natural::{interpret, main_var, remarks, Request};
+use quod_engine::natural::{interpret, main_var, named, remarks, Request};
 pub use quod_engine::natural::wants_steps;
 use quod_expr::{sym, Expr, Node, Sym};
 use quod_kernel::{Grade, Kernel, Kind, Record};
 use quod_num::work::Limits;
 use quod_num::Rat;
-#[cfg(not(target_arch = "wasm32"))]
-use std::sync::Arc;
 
-/// What one question may cost, from now on: ten seconds, and a gigabyte. A browser has no such clock and stops at the units.
+/// What one question may cost, from now on: ten seconds, and a gigabyte.
 pub fn limits() -> Limits {
-    #[cfg(not(target_arch = "wasm32"))]
-    let late: Option<Arc<dyn Fn() -> bool + Send + Sync>> = {
-        let start = std::time::Instant::now();
-        Some(Arc::new(move || start.elapsed().as_secs() >= 10))
-    };
-    #[cfg(target_arch = "wasm32")]
-    let late = None;
-    Limits { units: Some(3_000_000_000), bytes: Some(1 << 30), late, ..Default::default() }
+    Limits { units: Some(3_000_000_000), bytes: Some(1 << 30), late: quod_num::work::after(10.0), ..Default::default() }
 }
 
 pub struct Reply {
@@ -74,9 +65,35 @@ fn language(src: &str) -> Option<Expr> {
     let s = src.trim_start();
     if dollar || s.starts_with("<<") || s.strip_prefix('?').is_some_and(|r| r.starts_with(|c: char| c.is_alphabetic() || c == '$')) { quod_expr::parse(src).ok() } else { None }
 }
+/// `rent = 900` gives a word a value, `x = 3; x^2` is a small program, and where a word has a value a line with it is in
+/// the language. A letter alone is left to school notation, in which `x = 3` is an equation.
+fn program(k: &Kernel, src: &str) -> Option<Result<Expr, String>> {
+    let src = src.trim();
+    let word = |n: &str| n.chars().count() > 1 && !n.starts_with(|c: char| c.is_ascii_digit());
+    let set = |t: &str| named(t.trim()).is_some();
+    if let Some((first, last)) = src.split_once(';').and_then(|_| Some((src.split(';').next()?, src.split(';').next_back()?))) {
+        return if set(first) && !set(last) { quod_expr::parse(src).ok().map(Ok) } else { None };
+    }
+    let valued = |t: &str| t.split(|c: char| !c.is_alphanumeric()).any(|w| word(w) && k.valued(Sym::new(w)));
+    match named(src) {
+        Some((n, v)) if word(n) && (!k.knows(Sym::new(n)) || k.valued(Sym::new(n))) => {
+            let value = if valued(v) { quod_expr::parse(v).map_err(|e| e.msg) } else {
+                match interpret(v) {
+                    Ok(Request::Math(e)) => Ok(e),
+                    Ok(Request::Quantity(c)) => Ok(quantity(&c.value, &c.unit)),
+                    Ok(_) => return None,
+                    Err(m) => Err(m),
+                }
+            };
+            Some(value.map(|v| Expr::call("Set", vec![Expr::sym(n), v])))
+        }
+        _ if valued(src) => quod_expr::parse(src).ok().map(Ok),
+        _ => None,
+    }
+}
 pub fn reply(k: &mut Kernel, src: &str) -> Result<Reply, String> {
-    let request = match language(src) {
-        Some(e) => Request::Math(e),
+    let request = match language(src).map(Ok).or_else(|| program(k, src)) {
+        Some(e) => Request::Math(e?),
         None => interpret(src)?,
     };
     match request {
@@ -93,7 +110,8 @@ pub fn reply(k: &mut Kernel, src: &str) -> Result<Reply, String> {
         Request::Quantity(c) => {
             let e = quantity(&c.value, &c.unit);
             let mut r = Reply::new("Unit calculation", &e, Grade::Exact);
-            r.words = Some(format!("{} {}", short(&c.value), c.unit).trim().into());
+            let is = named(src).map_or(String::new(), |(n, _)| format!("{n} is "));
+            r.words = Some(format!("{is}{} {}", short(&c.value), c.unit).trim().into());
             r.result = Some(Expr::rat(c.value.clone()));
             let numbers = src.split(|c: char| !c.is_ascii_digit() && !matches!(c, '.' | ',')).filter(|w| !w.is_empty()).count();
             r.reason = BY_LAW.into();
@@ -261,8 +279,13 @@ pub fn expression(k: &mut Kernel, e: &Expr) -> Result<Reply, String> {
     if let Some(k) = r.notes.iter().position(|n| headline(n)).filter(|_| SEARCHES.contains(&h)) {
         r.words = Some(r.notes.remove(k));
         r.notes.retain(|n| !headline(n));
+        // "There are no real solutions" says already what kind of number is meant.
+        if r.words.as_ref().is_some_and(|w| w.contains("real solutions")) {
+            r.conditions.retain(|c| !c.args_of("Element").is_some_and(|a| a[1].is_sym("Reals")));
+        }
     }
     r.value = Some(v.clone());
+    let v = with_i(k, &v).unwrap_or(v);
     if v == Expr::null() {
         r.words = Some(if r.printed.is_empty() { "Done".into() } else { r.printed.join("\n") });
         r.grade = Grade::NoClaim;
@@ -280,6 +303,9 @@ pub fn expression(k: &mut Kernel, e: &Expr) -> Result<Reply, String> {
         r.grade = Grade::NoClaim;
     } else if unknown(k, e) || unknown(k, &v) || restated(h, e, &v) {
         r.grade = Grade::NoClaim;
+        if quod_engine::answer::readable(e) {
+            r.title = "Expression".into();
+        }
         present(&mut r, h, e, v);
     } else if h == "Sum" && (endless(&v) || v.is_sym("Indeterminate")) {
         r.words.get_or_insert(if endless(&v) { "The series diverges to infinity" } else { "The series diverges, so it has no sum" }.into());
@@ -303,6 +329,21 @@ pub fn expression(k: &mut Kernel, e: &Expr) -> Result<Reply, String> {
     }
     r.record = Some(rec);
     Ok(r)
+}
+/// `(-1)^(1/3)` as `1/2 + I Sqrt[3]/2`, which is how people write it.
+fn with_i(k: &Kernel, v: &Expr) -> Option<Expr> {
+    if v.leaves() > 200 || !v.any(&mut |t| matches!(t.args_if(sym::POWER), Some([b, n]) if b.is_int(-1) && n.as_int().is_none())) {
+        return None;
+    }
+    let w = v.rebuild_with(&|_| None, &mut |t| match t.args_if(sym::POWER) {
+        Some([b, n]) if b.is_int(-1) && n.as_rat().is_some() => {
+            let r = k.fork().answer(&Expr::call("ComplexExpand", vec![t.clone()]), limits());
+            r.value().ok().filter(|w| !w.any(&mut |t| matches!(t.head_name(), Some("Sin" | "Cos")))).cloned().unwrap_or(t)
+        }
+        _ => t,
+    });
+    let w = k.fork().answer(&w, limits()).value().ok()?.clone();
+    Some(w).filter(|w| !w.any(&mut |t| matches!(t.args_if(sym::POWER), Some([b, _]) if b.is_int(-1))) && w.leaves() < 3 * v.leaves() + 12)
 }
 /// Plus or minus infinity.
 fn endless(v: &Expr) -> bool {
@@ -359,9 +400,34 @@ fn equation(k: &mut Kernel, h: &str, e: &Expr) -> Result<Reply, String> {
     let x = main_var(e).ok_or("This has no unknown to solve for")?;
     expression(k, &Expr::call(if h == "Equal" { "Solve" } else { "Reduce" }, vec![e.clone(), x]))
 }
+/// `x - 1 != 0` as `x != 1`, and `x^2 - 1 != 0` as `x != 1` and `x != -1`, where all roots are fractions.
+fn solved(c: &Expr) -> Vec<Expr> {
+    let same = || vec![c.clone()];
+    let ([a, b], [x], Some(h)) = (c.args(), &c.variables()[..], c.head_sym()) else { return same() };
+    if a == x && b.is_number() || !matches!(h, sym::LESS | sym::LESS_EQUAL | sym::GREATER | sym::GREATER_EQUAL | sym::UNEQUAL) {
+        return same();
+    }
+    let Some(k) = quod_engine::simplify::coeffs(&quod_engine::arith::sub(a, b), x) else { return same() };
+    let Some(k) = k.iter().map(|k| k.as_rat()).collect::<Option<Vec<Rat>>>() else { return same() };
+    if let [c, k] = &k[..] {
+        let turned = match h {
+            _ if !k.is_neg() => h,
+            sym::LESS => sym::GREATER,
+            sym::LESS_EQUAL => sym::GREATER_EQUAL,
+            sym::GREATER => sym::LESS,
+            sym::GREATER_EQUAL => sym::LESS_EQUAL,
+            _ => h,
+        };
+        return vec![Expr::fn2(turned, x.clone(), Expr::rat(-(c / k)))];
+    }
+    let roots = quod_engine::conditions::tidy_condition(c);
+    let plain = h == sym::UNEQUAL && roots.len() + 1 == k.len() && roots.iter().all(|r| matches!(r.args_if(sym::UNEQUAL), Some([y, v]) if y == x && v.as_rat().is_some()));
+    if plain { roots } else { same() }
+}
 /// The conditions as a reader wants them: what is said about one thing stands together, two bounds are one statement, and
 /// what follows from another condition is not said. Nothing else is left out.
 pub fn grouped(all: &[Expr]) -> Vec<Expr> {
+    let all: Vec<Expr> = all.iter().flat_map(solved).collect();
     /// The thing, the relation as if the thing stood on its left, and the number on the other side.
     fn bound(c: &Expr) -> Option<(Expr, Sym, Rat)> {
         let ([a, b], h) = (c.args(), c.head_sym()?) else { return None };

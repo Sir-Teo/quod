@@ -93,7 +93,7 @@ A **piece** is `{"text"}`, or `{"text", "mathml", "tex"}` for a formula. A **lin
 |---|---|---|
 | `proved` | the checker returned a proof | yes |
 | `exact` | worked out exactly by one method, without a second one to confirm it | yes |
-| `enclosed` | every digit shown is guaranteed by error bounds | yes |
+| `certified` | every digit shown is guaranteed by error bounds | yes |
 | `checked` | numerical evidence agrees; not a proof | yes |
 | `sourced` | read from a named source | yes |
 | `derived` | exact arithmetic on sourced figures | yes |

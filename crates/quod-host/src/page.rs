@@ -41,7 +41,7 @@ pub struct Page {
     pub near: Vec<&'static str>,
 }
 pub fn limits(units: u64) -> Limits {
-    Limits { units: Some(units), bytes: Some(1 << 28), ..Default::default() }
+    Limits { units: Some(units), bytes: Some(1 << 28), late: quod_num::work::after(10.0), ..Default::default() }
 }
 const NAME: &str = "thisAnswer";
 /// So many meanings are worked out. The others are named with a link: nothing that was understood is dropped in silence.

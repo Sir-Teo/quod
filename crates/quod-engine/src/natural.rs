@@ -647,6 +647,13 @@ fn rounded(x: &Expr, p: Places, round: bool) -> E {
 /// Arithmetic with units, such as 5 kg * 3 m/s^2 in N. This is the only place to connect it:
 /// it runs before anything else looks at the words.
 fn quantity(t: &str) -> Option<Res> {
+    // P = 5 kN says what P is. x = 5 m can be an equation for m.
+    if let Some((_, v)) = named(t).filter(|(n, v)| !matches!(*n, "x" | "y" | "z") && v.starts_with(|c: char| c.is_ascii_digit())) {
+        return match crate::units::calculate(v)? {
+            Ok(c) => Some(Ok(Request::Quantity(c))),
+            Err(_) => None,
+        };
+    }
     // C(5, 2) and gcd(12, 180) are functions, whatever the letters could stand for
     let c: Vec<char> = t.chars().collect();
     let call = c.windows(2).any(|w| w[0].is_alphabetic() && w[1] == '(');
@@ -655,12 +662,22 @@ fn quantity(t: &str) -> Option<Res> {
     if call || list || matches!(english(t), Some(Ok(Request::Convert(..)))) {
         return None;
     }
-    // With one-letter units only, 3m + 2s is as likely to be algebra, and means the same
+    // With one-letter units only, 3m + 2s is as likely to be algebra, and means the same. 3 V + 2 A is not: each letter
+    // is the capital of an electrical or mechanical unit, with a number and a space before it.
     let target = [" in ", " to ", " into ", " as "].iter().any(|w| t.contains(w));
-    if !target && !letters(t).any(|w| w.chars().count() > 1) {
+    let spaced = |k: usize| k > 1 && c[k - 1] == ' ' && c[k - 2].is_ascii_digit() && matches!(c[k], 'V' | 'A' | 'W' | 'N' | 'J' | 'Ω');
+    let capitals = (0..c.len()).filter(|&k| c[k].is_alphabetic()).all(spaced);
+    if !target && !capitals && !letters(t).any(|w| w.chars().count() > 1) {
         return None;
     }
     Some(crate::units::calculate(t)?.map(Request::Quantity))
+}
+/// `name = something`: the name and the rest.
+pub fn named(t: &str) -> Option<(&str, &str)> {
+    let (n, v) = t.split_once('=')?;
+    let (n, v) = (n.trim(), v.trim());
+    let is = n.starts_with(char::is_alphabetic) && n.chars().all(char::is_alphanumeric) && !v.is_empty() && !v.contains('=');
+    is.then_some((n, v))
 }
 /// 5% is a percentage; % on its own is the last result.
 fn recall(src: &str) -> bool {
@@ -1391,7 +1408,11 @@ fn solve(r: &str, named: bool, roots: bool) -> Res {
     let all = whole.variables();
     let vs = match vars {
         Some(v) => list_of(v)?,
-        None if eqs.len() > 1 => Expr::list(all.clone()),
+        None if eqs.len() > 1 => {
+            // With more letters than equations the unknowns are x, y, z before any other: x + y = 10 m gives lengths.
+            let usual: Vec<Expr> = ["x", "y", "z"].iter().map(|n| s(n)).filter(|v| all.contains(v)).collect();
+            Expr::list(if all.len() > eqs.len() && usual.len() == eqs.len() { usual } else { all.clone() })
+        }
         None if all.len() > 1 && !all.contains(&s("x")) => return Err(format!("Say which variable to solve for, as in solve {r} for {}", all[0])),
         None => Expr::list(vec![main_var(&whole).ok_or("There is no variable to solve for. To compare two numbers, leave out “solve”")?]),
     };

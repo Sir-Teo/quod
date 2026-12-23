@@ -35,6 +35,24 @@ pub struct Limits {
     /// small to reserve. Neither question may be answered by a computation that is itself limited; they run outside.
     pub used: Option<Arc<dyn Fn() -> u64 + Send + Sync>>,
 }
+/// The clock of a host that has none of its own, in seconds. A browser gives one before it asks the first question.
+static CLOCK: std::sync::OnceLock<fn() -> f64> = std::sync::OnceLock::new();
+pub fn set_clock(now: fn() -> f64) {
+    // The first one stays: there is only one kind of time.
+    let _ = CLOCK.set(now);
+}
+/// For `Limits::late`: true from so many seconds on, or nothing where there is no clock.
+pub fn after(seconds: f64) -> Option<Arc<dyn Fn() -> bool + Send + Sync>> {
+    if let Some(now) = CLOCK.get() {
+        let start = now();
+        return Some(Arc::new(move || now() - start >= seconds));
+    }
+    if cfg!(target_arch = "wasm32") {
+        return None;
+    }
+    let start = std::time::Instant::now();
+    Some(Arc::new(move || start.elapsed().as_secs_f64() >= seconds))
+}
 struct Pool {
     lim: Limits,
     /// The most the process may use, going by `lim.used`.

@@ -154,6 +154,7 @@ const WAYS: &[Way] = &[
     way(For::Logs, false, true, |cx, e| tr::power_expand(cx, e, true, true)),
     way(For::Roots, false, true, |cx, e| tr::power_expand(cx, e, false, true)),
     way(For::Roots, false, true, one_root),
+    way(For::Roots, false, false, squares_out),
     way(For::Roots, false, false, no_roots_below),
     way(For::Factorials, false, false, tr::function_expand),
     way(For::Constant, false, false, recognized),
@@ -372,6 +373,30 @@ fn one_root(cx: &mut Cx, e: &Expr) -> E {
             i += 1;
         }
         if hit { mul(cx, &v).map(Some) } else { Ok(None) }
+    })
+}
+/// `Sqrt[x^2 y]` as `Abs[x] Sqrt[y]`: what is never negative for real numbers comes out of the root.
+fn squares_out(cx: &mut Cx, e: &Expr) -> E {
+    walk(cx, e, &mut |cx, t| {
+        let Some([b, r]) = t.args_if(sym::POWER).filter(|a| a[1].as_rat().is_some_and(|r| !r.is_int())) else { return Ok(None) };
+        let Some(v) = b.args_if(sym::TIMES) else { return Ok(None) };
+        let even = |t: &Expr| t.args_if(sym::POWER).filter(|a| a[1].as_i64().is_some_and(|n| n % 2 == 0)).map(|a| (a[0].clone(), a[1].clone()));
+        let (out, rest): (Vec<&Expr>, Vec<&Expr>) = v.iter().partition(|t| even(t).is_some());
+        if out.is_empty() {
+            return Ok(None);
+        }
+        let mut all = vec![];
+        for (x, n) in out.into_iter().filter_map(even) {
+            cx.need(Expr::fn2(sym::ELEMENT, x.clone(), Expr::symbol(sym::REALS)))?;
+            let n = arith::times(cx, &[n, r.clone()])?;
+            let x = cx.value(&Expr::fn1(sym::ABS, x))?;
+            all.push(poly::raise(cx, &x, &n)?);
+        }
+        if !rest.is_empty() {
+            let rest = arith::times(cx, &rest.into_iter().cloned().collect::<Vec<_>>())?;
+            all.push(poly::raise(cx, &rest, r)?);
+        }
+        arith::times(cx, &all).map(Some)
     })
 }
 /// `1/(a + b Sqrt[c])` as `(a - b Sqrt[c])/(a^2 - b^2 c)`.
