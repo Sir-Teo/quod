@@ -199,23 +199,40 @@ pub fn times(cx: &mut Cx, v: &[Expr]) -> Result<Expr, Stop> {
     t.sort_by(|a, b| cmp(&a.0, &b.0));
     let mut out: Vec<(Expr, Expr)> = vec![];
     let mut lost = vec![];
+    // Exponents that were added up, and where their sum stands in `out`.
+    let mut added: Vec<(usize, Expr)> = vec![];
+    let neg = |x: &Expr| x.as_rat().is_some_and(|r| r.is_neg());
     for (b, x) in t {
+        let at = out.len().wrapping_sub(1);
         match out.last_mut() {
             Some(l) if l.0 == b && !(infinite(&b) && [&l.1, &x].iter().any(|x| x.as_rat().is_none_or(|r| r.is_neg()))) => {
                 let s = plus(cx, &[l.1.clone(), x.clone()])?;
-                let neg = |x: &Expr| x.as_rat().is_some_and(|r| r.is_neg());
                 // Was the product undefined at b = 0 in a way that the result no longer shows?
-                let hidden = if s.as_rat().is_some() { [&l.1, &x].iter().any(|x| x.as_rat().is_none() || neg(x)) } else { neg(&l.1) || neg(&x) };
-                if hidden && !neg(&s) {
+                if s.as_rat().is_some_and(|s| !s.is_neg()) && [&l.1, &x].iter().any(|x| x.as_rat().is_none() || neg(x)) {
                     lost.push(Expr::fn2(sym::UNEQUAL, b.clone(), Expr::from(0)));
                 }
                 if s.is_int(0) {
                     cx.needs(&b, &[])?;
                 }
+                if added.last().is_none_or(|a| a.0 != at) {
+                    added.push((at, l.1.clone()));
+                }
+                added.push((at, x));
                 l.1 = s;
             }
             Some(l) if l.0 == b && is_infinite(&b) => return Ok(Expr::symbol(sym::INDETERMINATE)),
             _ => out.push((b, x)),
+        }
+    }
+    for (at, x) in &added {
+        // One that is negative says all there is to say.
+        if !neg(x) && added.iter().any(|a| a.0 == *at && neg(&a.1)) {
+            continue;
+        }
+        // With a sum that is not a number the same question stays open: x^a x^b is undefined at 0 where x^(a+b) may not be.
+        let (b, s) = &out[*at];
+        if s.as_rat().is_none() {
+            cx.needs(&Expr::fn2(sym::POWER, b.clone(), x.clone()), &[Expr::fn2(sym::POWER, b.clone(), s.clone())])?;
         }
     }
     out.retain(|t| !t.1.is_int(0) || infinite(&t.0));
@@ -276,10 +293,10 @@ pub fn power(cx: &mut Cx, b: &Expr, x: &Expr) -> Result<Option<Expr>, Stop> {
     match (b.args_if(sym::POWER), b.args_if(sym::TIMES), n) {
         (Some([c, y]), _, Some(_)) => {
             let e = times(cx, &[y.clone(), x.clone()])?;
-            if y.as_rat().is_some_and(|y| y.is_neg()) && e.as_rat().is_none_or(|e| !e.is_neg()) {
-                cx.needs(b, &[])?;
-            }
-            Ok(Some(if e.is_int(1) { c.clone() } else { Expr::fn2(sym::POWER, c.clone(), e) }))
+            let r = if e.is_int(1) { c.clone() } else { Expr::fn2(sym::POWER, c.clone(), e) };
+            // Defined where c^y was, and c^(x y) may be in more places.
+            cx.needs(b, std::slice::from_ref(&r))?;
+            Ok(Some(r))
         }
         (_, Some(f), Some(_)) => {
             let v: Result<Vec<Expr>, Stop> = f.iter().map(|t| Ok(power(cx, t, x)?.unwrap_or_else(|| Expr::fn2(sym::POWER, t.clone(), x.clone())))).collect();

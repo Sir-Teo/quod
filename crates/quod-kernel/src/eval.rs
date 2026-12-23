@@ -1243,6 +1243,9 @@ impl Kernel {
             });
             // Under a scope the name may be another one, and on the left of an assignment it must stay a name.
             let plain = !a[k].any(&mut |t| t.head_sym().is_some_and(|h| h != sym::IF && self.attrs(h) & attr::HOLD_COMPLETE != 0));
+            // A name without a value may leave a `Block` in a result, and what is computed from it by arithmetic then has the
+            // same value inside and outside.
+            let sums = !a[k].any(&mut |t| t.head_sym().map_or(t.as_sym().is_none() && !t.args().is_empty(), |h| ![sym::LIST, sym::PLUS, sym::TIMES, sym::POWER].contains(&h)));
             let mut kept = vec![];
             for &s in &bound {
                 let here = a[k].contains_sym(s);
@@ -1264,6 +1267,7 @@ impl Kernel {
                             kept.push(Expr::fn2(sym::SET, Expr::symbol(s), v));
                         }
                     }
+                    None if sums && !far.contains(&s) => {}
                     None => kept.push(Expr::symbol(s)),
                 }
             }

@@ -297,6 +297,11 @@ fn conditions_survive_every_exit() {
         ("Block[{y=x/x},y]", c),
         ("Log[x]/Log[x]", "1 | valid when x != 0, Log[x] != 0"),
         ("x^a/x", "x^(a-1) | valid when x != 0"),
+        ("x^a*x^b", "x^(a+b) | valid when x != 0 || a > 0, x != 0 || b > 0"),
+        ("x^a*x^b/.{a->2,b->-1,x->0}", "Indeterminate | note The value depended on a condition that does not hold here: 0 != 0 || -1 > 0"),
+        ("x^a*x^b/.{a->2,b->3,x->0}", "0"),
+        ("E^a*E^b*2^a*2^b", "2^(a+b)*E^(a+b)"),
+        ("Log[y]^a*Log[y]", "Log[y]^(a+1) | valid when Log[y] != 0 || a > 0"),
     ]);
 }
 #[test]
@@ -427,6 +432,9 @@ fn an_undecided_branch_keeps_its_surroundings() {
         ("r=Block[{a=7},If[u>0,a,0]]\nu=5\nr", "7"),
         ("g[]:=a+1\nr=Block[{a=7},If[u>0,g[],0]]\na=1\nu=5\nr", "8"),
         ("r=Block[{a=7},If[u>0,Function[{a},a+1][a],0]]\nu=5\nr", "8"),
+        ("Block[{c},If[u>0,c+1,c===3]]", "If[u>0,c+1,Block[{c},c===3]]"),
+        ("r=Block[{c},If[u>0,c+1,c===3]]\nc=3\nu=5\nr", "4"),
+        ("r=Block[{c},If[u>0,c+1,c===3]]\nc=3\nu=-5\nr", "False"),
         ("r=Table[If[u>1,Table[j,{j,j}],0],{j,2}]\nu=5\nr", "{{1},{1,2}}"),
         ("r=Block[{a=x/x},If[u>0,a,0]]\nx=0\nu=5\nr", "Indeterminate | note The value depended on a condition that does not hold here: x != 0"),
         ("r=Block[{g},g[t_]:=t+1;If[u>0,g[3],0]]\nu=5\nr", "Indeterminate | note The value depended on a condition that does not hold here: !u > 0"),

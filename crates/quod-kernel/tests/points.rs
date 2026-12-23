@@ -71,3 +71,30 @@ fn before_and_after() {
     println!("{numbers} points with a value, {none} without");
     assert!(numbers > 5000 && none > 1000);
 }
+/// The same for exponents that are not numbers yet.
+#[test]
+fn symbolic_exponents() {
+    let mut r = Rng(0xD1B5_4A32_D192_ED03);
+    let (mut numbers, mut none) = (0, 0);
+    for _ in 0..1500 {
+        let mut e = String::from("1");
+        for _ in 0..1 + r.below(4) {
+            let x = ["v", "w", "(-v)", "(v+w)", "(v-w)", "(2*v)", "2", "(-1)", "1"][r.below(9) as usize];
+            let b = ["u", "u", "u", "(u+1)", "(u*(u+1))", "2"][r.below(6) as usize];
+            e += &if r.below(4) == 0 { format!("*({b}^{x})^{}", ["2", "(-1)", "(-2)"][r.below(3) as usize]) } else { format!("*{b}^{x}") };
+        }
+        let mut k = session();
+        ask(&mut k, &format!("r={e}"));
+        for _ in 0..6 {
+            let [p, q, s] = [0, 1, 2].map(|_| ["0", "1", "-1", "2", "-2", "3"][r.below(6) as usize]);
+            let first = ask(&mut session(), &e.replace('u', &format!("({p})")).replace('v', &format!("({q})")).replace('w', &format!("({s})")));
+            let number = first.chars().all(|c| c.is_ascii_digit() || c == '-' || c == '/');
+            let after = claim(&mut k, &format!("r/.{{u->{p},v->{q},w->{s}}}"));
+            let undefined = after.contains("Indeterminate") || after.contains("Infinity");
+            assert!(if number { after == first || undefined } else { undefined }, "{e} at u = {p}, v = {q}, w = {s}\n  first {first}\n  after {after}\n  {}", ask(&mut k, "r"));
+            if number { numbers += 1 } else { none += 1 }
+        }
+    }
+    println!("{numbers} points with a value, {none} without");
+    assert!(numbers > 2000 && none > 1000);
+}
