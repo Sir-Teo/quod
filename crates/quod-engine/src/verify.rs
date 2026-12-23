@@ -140,6 +140,7 @@ pub fn verify(q: &Question, r: &Expr, out: &mut Answer) -> Verdict {
             Some(p) if !p.is_trivial() => Verdict::checked("The product equals the input, but the search for factors stopped early"),
             _ => Verdict::unverified("The search for factors stopped before it could finish"),
         },
+        ("Simplify" | "FullSimplify", _) if q.warned => Verdict::unverified("The assumptions given were not used"),
         ("Simplify" | "FullSimplify" | "Expand" | "Factor" | "Together" | "Cancel" | "Apart" | "TrigExpand" | "TrigReduce" | "TrigFactor" | "ExpandAll" | "Collect" | "Normal", [_, ..]) => {
             equal(&first, r, "The checker proved the answer equal to the input")
         }
@@ -277,7 +278,7 @@ fn definite(h: &str, typed: &Expr, f0: &Expr, x: &Expr, p: &Expr, t: &Expr, r: &
     if exact {
         return Verdict::checked("Numerical integration by a separate method gives the same value");
     }
-    out.result = Some(numeric::complex_expr(numeric::c(shown_digits(v.re, q.err.max(1e-16 * v.abs())), shown_digits(v.im, q.err.max(1e-16 * v.abs())))));
+    out.result = Some(numeric::complex_expr(numeric::c(shown_digits(v.re, q.err.max(4e-16 * v.abs())), shown_digits(v.im, q.err.max(4e-16 * v.abs())))));
     match numeric::enclose_integral(typed, x, p, t) {
         Some((a, b)) if v.im == 0.0 && a <= v.re + q.err && v.re - q.err <= b => {
             if h == "Integrate" {
@@ -289,7 +290,7 @@ fn definite(h: &str, typed: &Expr, f0: &Expr, x: &Expr, p: &Expr, t: &Expr, r: &
             if h == "Integrate" {
                 out.notes.push("No closed form was found, so this is a decimal value.".into());
             }
-            Verdict::checked(format!("Computed numerically, with an estimated error of {:.0e}", q.err.max(1e-16 * v.abs())))
+            Verdict::checked(format!("Computed numerically, with an estimated error of {:.0e}", q.err.max(4e-16 * v.abs())))
         }
     }
 }
@@ -331,11 +332,12 @@ fn solutions(h: &str, typed: &Expr, e: &Expr, rest: &[Expr], r: &Expr, out: &mut
     // The question as typed, where it has the same shape as the evaluated one
     let eqs = if e.is_sym("True") || e.is_sym("False") || conj(typed).len() == conj(e).len() { conj(typed) } else { conj(e) };
     let relation = |q: &Expr| matches!(q.head_name(), Some("Less" | "LessEqual" | "Greater" | "GreaterEqual" | "Unequal"));
-    let res: Vec<Expr> = eqs.iter().filter(|q| !relation(q)).map(difference).collect();
+    let raw: Vec<Expr> = eqs.iter().filter(|q| !relation(q)).map(difference).collect();
+    let res: Vec<Expr> = raw.iter().map(canon).collect();
     if sol.everywhere || r.is_sym("True") {
         out.words = Some("True wherever both sides are defined".into());
         out.result = Some(Expr::bool(true));
-        return match res.iter().map(check::zero).collect::<Option<Vec<_>>>().and_then(Proof::all) {
+        return match raw.iter().map(check::zero).collect::<Option<Vec<_>>>().and_then(Proof::all) {
             Some(p) => Verdict::proved(p, "The checker proved that both sides are equal"),
             None => no_luck(),
         };
@@ -351,16 +353,19 @@ fn solutions(h: &str, typed: &Expr, e: &Expr, rest: &[Expr], r: &Expr, out: &mut
             (true, false) => "There are no solutions under the conditions shown",
             _ => "No real solutions were found",
         }.into());
-        for g in &res {
+        for g in &raw {
             // A constant difference rules out complex solutions too
-            let c = sp::simplify(&sp::expand(g));
+            let c = sp::simplify(&sp::expand(&canon(g)));
             if c.variables().is_empty() {
                 if let Some(p) = check::equal(g, &c).zip(check::never_zero(&c)).and_then(|(a, b)| Proof::all(vec![a, b])) {
                     out.words = Some("There are no solutions".into());
                     return Verdict::proved(p, "The two sides always differ by the same nonzero amount");
                 }
             }
-            if let Some(p) = check::never_zero(g) {
+            // A fraction is zero only where its numerator is
+            let (top, den) = sp::numden(&sp::together(&canon(g)));
+            let fraction = || Proof::all(vec![check::equal(g, &div(&top, &den))?, check::never_zero(&top)?]);
+            if let Some(p) = check::never_zero(g).or_else(fraction) {
                 if !real {
                     out.words = Some(if sol.complete { "There are no solutions" } else { "There are no real solutions" }.into());
                     if sol.complete {
@@ -377,12 +382,13 @@ fn solutions(h: &str, typed: &Expr, e: &Expr, rest: &[Expr], r: &Expr, out: &mut
         let ok = var.as_ref().is_some_and(|x| {
             r.args().iter().all(|t| t.args().iter().all(|rule| numeric::eval(&rule.args()[1], &[]).is_some_and(|v| res.iter().all(|g| near_root(g, x, v)))))
         });
+        out.notes.retain(|n| !n.contains("may be others") && !n.contains("were searched for"));
         out.notes.push(if complete {
             "These are all the solutions, as decimals. No expression in square roots was found.".into()
         } else if all_real {
             "These are all the real solutions, as decimals.".into()
         } else {
-            "These are the real solutions found by a numerical search; there may be others.".into()
+            "These are the real solutions found by a numerical search between -50 and 50; there may be others.".into()
         });
         return if ok { Verdict::checked("Substituting each value back leaves a residual near zero") } else { no_luck() };
     }

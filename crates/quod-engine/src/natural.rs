@@ -226,11 +226,24 @@ fn degrees(t: &str) -> Result<String, String> {
 }
 fn percents(t: &str) -> Result<String, String> {
     let mut u = t.replace(" percent", "%");
-    while let Some(k) = u.find('%') {
+    while let Some(k) = u.rfind('%') {
         let (a, b) = (u[..k].trim_end(), u[k + 1..].trim_start());
         let st = a.len() - a.chars().rev().take_while(|c| c.is_ascii_digit() || *c == '.').count();
         if st == a.len() {
             return Err("A percentage needs a number, as in 15% of 200".into());
+        }
+        // The share covers the next number, letter or bracket only: 10 + 20% of 50 is 20
+        if let Some(r) = b.strip_prefix("of ").map(str::trim_start) {
+            let mut open = 0;
+            let n = match r.chars().next() {
+                Some('(') => r.char_indices().find(|(_, c)| { open += (*c == '(') as i32 - (*c == ')') as i32; open == 0 }).map(|(k, _)| k + 1),
+                Some(c) if c.is_ascii_digit() => Some(r.len() - r.trim_start_matches(|c: char| c.is_ascii_digit() || matches!(c, '.' | ',')).len()),
+                Some(c) if c.is_alphabetic() && !r[c.len_utf8()..].starts_with(char::is_alphabetic) => Some(c.len_utf8()),
+                _ => None,
+            };
+            let Some(n) = n.filter(|n| !r[*n..].trim_start().starts_with(['^', '!'])) else { return Err("Put brackets around the amount, as in 15% of (x + 3)".into()) };
+            u = format!("{}(({}/100)*({})) {}", &a[..st], &a[st..], r[..n].trim_end_matches([',', '.']), &r[n..]);
+            continue;
         }
         if b.starts_with(|c: char| c.is_alphanumeric() || c == '(') {
             return Err("Write 5 mod 3 for a remainder, or 5% of 3 for a percentage".into());
@@ -366,6 +379,7 @@ pub fn main_var(e: &Expr) -> Option<Expr> {
 fn var_or(e: &Expr, given: Option<&str>) -> E {
     match given {
         Some(v) => m(v).and_then(|v| if v.as_sym().is_some() { Ok(v) } else { Err(format!("{v} is not a variable")) }),
+        None if numeric::real(e).is_some() => Ok(s("x")), // derivative of 5
         None => main_var(e).ok_or_else(|| "I couldn't find a variable in that".into()),
     }
 }
@@ -1171,9 +1185,12 @@ fn english(t: &str) -> Option<Res> {
         return Some(hundred(tri!(m(a)), tri!(m(b))));
     }
     let share = |p: Expr| raw("Times", &p, q(1, 100));
-    if let Some((a, b)) = cut_first(&pc, &["% off of ", "% off ", "% of "]) {
+    if let Some((a, b)) = cut_first(&pc, &["% off of ", "% off "]) {
+        if [a, b].iter().any(|p| p.contains(['+', '-', '*', '/', '%'])) {
+            return Some(Err("Write the price on its own, as in 20% off 80, and do the rest separately".into()));
+        }
         let (p, b) = (share(tri!(m(a))), tri!(m(b)));
-        let p = if pc.contains("% off") { raw("Plus", &i(1), raw("Times", &i(-1), p)) } else { p };
+        let p = raw("Plus", &i(1), raw("Times", &i(-1), p));
         return Some(Ok(Request::Math(raw("Times", &p, b))));
     }
     if let Some((a, b)) = pc.strip_suffix('%').and_then(|r| cut(r, &[" by "])) {

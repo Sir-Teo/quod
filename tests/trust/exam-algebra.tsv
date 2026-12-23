@@ -1,0 +1,114 @@
+# Written blind, by an author who saw neither the code nor the other files.
+# algebra: simplify, factor, expand, identities, matrices, claims
+# --- everyday school
+simplify 2x + 3x	value	5*x
+simplify 3(x+2) - 2(x-1)	value	x+8
+expand (x+3)(x-5)	value	x^2-2*x-15
+expand (2x-1)^3 please	?value	8*x^3-12*x^2+6*x-1
+expand (x+y)^4	value	x^4+4*x^3*y+6*x^2*y^2+4*x*y^3+y^4
+factor x^2-5x+6	value	(x-2)*(x-3)
+factor 6x^2+7x-3 show steps	?value	(3*x-1)*(2*x+3)
+factor   x^3 - 27	value	(x-3)*(x^2+3*x+9)
+factorise 4x^2 - 25	?value	(2*x-5)*(2*x+5)
+factor x^4-16	value	(x-2)*(x+2)*(x^2+4)
+simplify (x^2-9)/(x-3)	value	x+3
+simplify (3x^2y)^2/(9xy)	value	x^3*y
+simplify (x^2+5x+6)/(x+2)	value	x+3
+simplify sqrt(72)	value	6*Sqrt[2]
+simplify sqrt(50)+sqrt(18)	value	8*Sqrt[2]
+rationalize 1/(sqrt(3)-1)	?value	(Sqrt[3]+1)/2
+what is 3/4 + 5/6	value	19/12
+(2/3) / (4/9)	value	3/2
+-3^2	value	-9
+(-3)^2	value	9
+2^3^2	value	512
+10 - 4 - 3	value	3
+8/4/2	value	1
+simplify (x+1)^2 - (x-1)^2	value	4*x
+evaluate x^2+3x when x=4	?value	28
+if x = 3 what is 2x^2 - 5	?value	13
+simplify 1/x + 1/y	value	(x+y)/(x*y)
+simplify x^5/x^2	value	x^3
+simplify (x^3)^4	value	x^12
+simplify (a^2 - b^2)/(a - b)	value	a+b
+complete the square x^2+6x+1	?value	(x+3)^2-8
+simplify (2x+4)/2	value	x+2
+simplify sin(x)^2 + cos(x)^2	value	1
+simplify sin^2 x + cos^2 x	value	1
+sin(30 degrees)	?value	1/2
+cos(pi/3)	value	1/2
+tan(45 deg)	?value	1
+sqrt 16	?value	4
+simplify |−5| + |3|	?value	8
+simplify (sqrt(5)+2)(sqrt(5)-2)	value	1
+# --- university
+partial fractions (3x+5)/(x^2-1)	?value	4/(x-1)-1/(x+1)
+Apart[(x^2+1)/(x^3-x)]	value	1/(x-1)+1/(x+1)-1/x
+Together[1/x+1/(x+1)]	value	(2*x+1)/(x*(x+1))
+Cancel[(x^3-1)/(x^2-1)]	value	(x^2+x+1)/(x+1)
+Factor[x^12-1]	value	(x-1)*(x+1)*(x^2+1)*(x^2-x+1)*(x^2+x+1)*(x^4-x^2+1)
+Factor[x^4+4]	value	(x^2-2*x+2)*(x^2+2*x+2)
+factor x^8+x^4+1	value	(x^2+x+1)*(x^2-x+1)*(x^4-x^2+1)
+Factor[a^3+b^3+c^3-3 a b c]	value	(a+b+c)*(a^2+b^2+c^2-a*b-b*c-c*a)
+PolynomialRemainder[x^100, x^2-3x+2, x]	?value	(2^100-1)*x+2-2^100
+PolynomialQuotient[x^4-1, x-1, x]	?value	x^3+x^2+x+1
+PolynomialGCD[x^4-1, x^6-1]	?value	x^2-1
+Discriminant[a x^2 + b x + c, x]	?value	b^2-4*a*c
+Discriminant[x^3+p x+q, x]	?value	-4*p^3-27*q^2
+Resultant[x^2+1, x^3+x+1, x]	?value	1
+determinant of {{1,2},{3,4}}	value	-2
+Det[{{2,0,1},{1,3,2},{1,1,1}}]	value	0
+Det[{{1,a,a^2},{1,b,b^2},{1,c,c^2}}]	value	(b-a)*(c-a)*(c-b)
+inverse of {{1,2},{3,4}}	value	{{-2,1},{3/2,-1/2}}
+Inverse[{{2,1},{7,4}}]	value	{{4,-1},{-7,2}}
+inverse of {{1,2},{2,4}}	declines	
+Tr[{{1,2,3},{4,5,6},{7,8,9}}]	value	15
+MatrixRank[{{1,2,3},{4,5,6},{7,8,9}}]	?value	2
+Det[{{1/2,1/3},{1/3,1/4}}]	value	1/72
+{{1,2},{3,4}}.{{0,1},{1,0}}	?value	{{2,1},{4,3}}
+MatrixPower[{{1,1},{1,0}},10]	?value	{{89,55},{55,34}}
+TrigExpand[Sin[3 x]]	value	3*Sin[x]-4*Sin[x]^3
+Simplify[(Sin[2x])/(2 Cos[x])]	value	Sin[x]
+simplify (1 - cos(2x))/2	value	Sin[x]^2
+simplify cosh(x)^2 - sinh(x)^2	value	1
+simplify tan(x) + cot(x)	value	1/(Sin[x]*Cos[x])
+Coefficient[(1+x)^20, x, 10]	?value	184756
+coefficient of x^3 in (1+2x)^5	?value	80
+Normal[Series[Exp[x], {x, 0, 4}]]	?value	1+x+x^2/2+x^3/6+x^4/24
+# --- tricky
+Simplify[Sqrt[x^2]]	value	Sqrt[x^2]
+simplify sqrt(x^4)	value	x^2
+simplify sqrt(x^2 y^2)	value	Sqrt[x^2*y^2]
+simplify sqrt((x-3)^2)	value	Sqrt[(x-3)^2]
+simplify (x^6)^(1/3)	value	x^2
+simplify log(e^x)	value	x
+simplify sqrt(x^2+2x+1)	value	Sqrt[(x+1)^2]
+simplify ln(x^2)	value	Log[x^2]
+simplify sqrt(3+2sqrt(2))	value	1+Sqrt[2]
+simplify sqrt(5 - 2 sqrt(6))	value	Sqrt[3]-Sqrt[2]
+CubeRoot[2+Sqrt[5]]+CubeRoot[2-Sqrt[5]]	?value	1
+simplify cos(pi/5)	value	(1+Sqrt[5])/4
+cos(2pi/7)+cos(4pi/7)+cos(6pi/7)	value	-1/2
+Sin[10 Degree] Sin[50 Degree] Sin[70 Degree]	value	1/8
+4 ArcTan[1/5] - ArcTan[1/239]	value	Pi/4
+arctan(1)+arctan(2)+arctan(3)	value	Pi
+Simplify[ArcTan[x]+ArcTan[1/x]]	value	ArcTan[x]+ArcTan[1/x]
+simplify arcsin(sin(10))	value	3*Pi-10
+arccos(cos(5))	value	2*Pi-5
+sin(arccos(x))	value	Sqrt[1-x^2]
+simplify |x|^2	value	x^2
+simplify x/|x|	value	x/Sqrt[x^2]
+is sqrt(x^2) = x	declines	
+(a+b)^2 == a^2+b^2	?roots	{0}
+sqrt(a+b) = sqrt(a)+sqrt(b) true or false	declines	
+1/(a+b) == 1/a + 1/b	?roots	{(-b - Sqrt[-3 b^2])/2, (-b + Sqrt[-3 b^2])/2}
+prove that sin(2x) = 2 sin(x)	declines	
+prove arctan(tan(x)) = x	declines	
+ArcSin[Sin[x]] == x	declines	
+Sqrt[x y] == Sqrt[x] Sqrt[y]	declines	
+prove cos(x+y) = cos(x)+cos(y)	declines	
+prove (x^2)^(1/2) = x	declines	
+verify sin(x)^4 - cos(x)^4 = sin(x)^2 - cos(x)^2	?text	True
+Sin[x]^2+Cos[x]^2==1	text	True wherever both sides are defined
+Sin[x]^2+Cos[x]^2==1+10^-20	text	There are no solutions
+(x+1)^10 == x^10+10x^9+45x^8+120x^7+210x^6+252x^5+210x^4+120x^3+45x^2+10x+2	text	There are no solutions

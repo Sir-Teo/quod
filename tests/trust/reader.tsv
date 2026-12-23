@@ -88,6 +88,14 @@ round 47 to the nearest ten	?value	50
 pi to 2 decimal places	?text	3.14
 15% of 200	value	30
 20% off 80	value	64
+100 - 25% of 80	value	80
+10 + 20% of 50	value	20
+20% of 50 + 10	value	20
+3 * 20% of 50	value	30
+20% of 50% of 80	value	8
+20% of (50 + 10)	value	12
+15% of x + 3	value	3*x/20 + 3
+derivative of 5	value	0
 increase 50 by 10%	value	55
 15 is what percent of 60	value	25
 what percent of 60 is 15	value	25

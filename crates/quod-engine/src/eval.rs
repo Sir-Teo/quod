@@ -948,7 +948,12 @@ impl Engine {
                 };
                 Ok(r.map(|r| Expr::list(r.solutions.into_iter().map(|s| Expr::list(vec![Expr::call("Rule", vec![applied.clone(), s])])).collect())))
             }
-            ("Simplify" | "FullSimplify", [e, ..]) => some(sp::simplify(e)),
+            ("Simplify" | "FullSimplify", [e, rest @ ..]) => {
+                if !rest.is_empty() {
+                    self.warnings.push("The assumptions were not used: Quod can't simplify under assumptions yet, so a shorter form may exist".into());
+                }
+                some(sp::simplify(e))
+            }
             ("Expand" | "ExpandAll", [e]) => {
                 let n = sp::expand_size(e);
                 if n > sp::EXPAND_TERMS as f64 {

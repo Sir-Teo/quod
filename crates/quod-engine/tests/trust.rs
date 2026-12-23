@@ -12,7 +12,9 @@
 //! | `proved` | like `text`, and the grade must be "proved" |
 //!
 //! `?text`, `?value` and `?roots` also accept declining. What none of them ever accept is a
-//! wrong answer wearing a badge. Set `TRUST=name` to run only files whose name contains it.
+//! wrong answer wearing a badge. Set `TRUST=name` to run only files whose name contains it, and
+//! `TRUST_DIR=path` to run another set of questions. `TRUST_DECLINED=1` with `--nocapture`
+//! lists the questions that were declined although an answer exists.
 use quod_engine::answer::{answer, Answer, Grade};
 use quod_engine::{numeric, Engine};
 use quod_expr::{parse, Expr};
@@ -56,25 +58,27 @@ fn roots(r: &Expr) -> Option<Vec<Expr>> {
         })
         .collect()
 }
-fn judge(rule: &str, want: &str, got: &Result<Answer, String>) -> Result<(), String> {
+/// Ok(true) for the right answer, Ok(false) where declining was accepted instead.
+fn judge(rule: &str, want: &str, got: &Result<Answer, String>) -> Result<bool, String> {
     let (soft, rule) = match rule.strip_prefix('?') {
         Some(r) => (true, r),
         None => (false, rule),
     };
     let a = match got {
         Ok(a) => a,
-        Err(e) => return if soft || rule == "declines" { Ok(()) } else { Err(format!("error: {e}")) },
+        Err(e) => return if soft || rule == "declines" { Ok(rule == "declines") } else { Err(format!("error: {e}")) },
     };
     let badge = matches!(a.grade(), Grade::Proved | Grade::Checked);
     if rule == "declines" {
-        return if badge { Err("a badge was given".into()) } else { Ok(()) };
+        return if badge { Err("a badge was given".into()) } else { Ok(true) };
     }
     let right = match rule {
         "text" => want.split(" || ").any(|w| w == shown(a)),
         "proved" => want.split(" || ").any(|w| w == shown(a)) && a.grade() == Grade::Proved,
         "value" => {
             let t = truth(want)?;
-            a.result.as_ref().is_some_and(|r| same(r, &t))
+            // A single solution {{x -> v}} counts as the value v
+            a.result.as_ref().is_some_and(|r| same(r, &t) || roots(r).is_some_and(|v| matches!(&v[..], [v] if same(v, &t))))
         }
         "roots" => {
             let t = truth(want)?;
@@ -83,7 +87,7 @@ fn judge(rule: &str, want: &str, got: &Result<Answer, String>) -> Result<(), Str
         }
         _ => return Err(format!("unknown rule {rule}")),
     };
-    if right || soft && !badge { Ok(()) } else { Err("wrong".into()) }
+    if right || soft && !badge { Ok(right) } else { Err("wrong".into()) }
 }
 struct Case {
     at: String,
@@ -92,7 +96,7 @@ struct Case {
     truth: String,
 }
 fn load() -> Vec<Case> {
-    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/trust");
+    let dir = std::env::var("TRUST_DIR").unwrap_or(concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/trust").into());
     let only = std::env::var("TRUST").unwrap_or_default();
     let mut files: Vec<_> = std::fs::read_dir(dir).unwrap().map(|f| f.unwrap().path()).filter(|p| p.extension().is_some_and(|e| e == "tsv")).collect();
     files.sort();
@@ -113,7 +117,7 @@ fn load() -> Vec<Case> {
     }
     out
 }
-fn run(c: &Case) -> Result<(), String> {
+fn run(c: &Case) -> Result<bool, String> {
     let (tx, rx) = mpsc::channel();
     let (question, rule, want) = (c.question.clone(), c.rule.clone(), c.truth.clone());
     let started = Instant::now();
@@ -133,7 +137,7 @@ fn run(c: &Case) -> Result<(), String> {
         })
         .unwrap();
     match rx.recv_timeout(LIMIT) {
-        Ok((Ok(()), _)) => Ok(()),
+        Ok((Ok(right), _)) => Ok(right),
         Ok((Err(why), line)) => Err(format!("{why}\n    got   {line}")),
         Err(mpsc::RecvTimeoutError::Timeout) => Err(format!("no answer after {:?}", started.elapsed())),
         Err(_) => Err("crashed".into()),
@@ -150,17 +154,29 @@ fn no_wrong_answer_wears_a_badge() {
         .map(|_| {
             let queue = queue.clone();
             std::thread::spawn(move || {
-                let mut bad = vec![];
+                let (mut bad, mut shy) = (vec![], vec![]);
                 loop {
-                    let Some(c) = queue.lock().unwrap().next() else { return bad };
-                    if let Err(why) = run(&c) {
-                        bad.push(format!("{}  {}\n    want  {} {}\n    {why}", c.at, c.question, c.rule, c.truth));
+                    let Some(c) = queue.lock().unwrap().next() else { return (bad, shy) };
+                    match run(&c) {
+                        Ok(true) => {}
+                        Ok(false) => shy.push(format!("{}  {}", c.at, c.question)),
+                        Err(why) => bad.push(format!("{}  {}\n    want  {} {}\n    {why}", c.at, c.question, c.rule, c.truth)),
                     }
                 }
             })
         })
         .collect();
-    let mut bad: Vec<String> = handles.into_iter().flat_map(|h| h.join().unwrap()).collect();
+    let (mut bad, mut shy) = (vec![], vec![]);
+    for h in handles {
+        let (b, s) = h.join().unwrap();
+        bad.extend(b);
+        shy.extend(s);
+    }
+    println!("{} right, {} declined where an answer exists, {} failed", total - bad.len() - shy.len(), shy.len(), bad.len());
+    if std::env::var("TRUST_DECLINED").is_ok() {
+        shy.sort();
+        println!("{}", shy.join("\n"));
+    }
     bad.sort();
     assert!(bad.is_empty(), "{} of {total} trust cases failed\n\n{}", bad.len(), bad.join("\n\n"));
 }

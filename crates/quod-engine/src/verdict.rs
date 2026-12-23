@@ -1,7 +1,7 @@
 //! How sure Quod is of a result, and why. "Proved" can be reached in two ways only: with a
 //! [`Proof`], which nothing but the checker can make, or as a definition. No branch of the
 //! answer layer can award it by falling through.
-use crate::solve;
+use crate::conditions::tidy_condition;
 use quod_check::Proof;
 use quod_expr::Expr;
 
@@ -46,7 +46,7 @@ impl Verdict {
             return Verdict::none("Nothing was changed, so there is nothing to check");
         }
         let mut conditions = vec![];
-        for c in p.conditions().iter().flat_map(solve::tidy) {
+        for c in p.conditions().iter().flat_map(tidy_condition) {
             if !conditions.contains(&c) {
                 conditions.push(c);
             }

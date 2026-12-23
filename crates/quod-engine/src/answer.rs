@@ -1,7 +1,7 @@
 //! The answer layer. Evaluates a request, has the result tested by independent means
 //! (`verify`), and collects what a reader needs beside it: conditions, notes, steps, a picture.
 use crate::arith::*;
-use crate::conditions::{conditions, positive};
+use crate::conditions::{conditions, positive, tidy_condition};
 use crate::diff::{self, Step};
 use crate::eval::{self, Engine};
 use crate::natural::{self, interpret, main_var, Request};
@@ -524,7 +524,7 @@ pub fn answer_expr(en: &mut Engine, e: &Expr, extras: bool) -> Result<Answer, St
         }
         _ => {}
     }
-    out.conditions.splice(0..0, must);
+    out.conditions.splice(0..0, must.iter().flat_map(|c| if c.head_name() == Some("Unequal") { tidy_condition(c) } else { vec![c.clone()] }));
     let mut seen: Vec<Expr> = vec![];
     out.conditions.retain(|c| !seen.contains(c) && { seen.push(c.clone()); true });
     // "x < 0 or x > 0" adds nothing next to "x > 0"
