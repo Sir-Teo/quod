@@ -4,7 +4,7 @@
 use crate::arith::*;
 use crate::numeric::{self, C};
 use quod_expr::Expr;
-use quod_num::{Ball, Int, Rat};
+use quod_num::{work, Ball, Int, Rat};
 
 fn cadd(a: C, b: C) -> C {
     numeric::c(a.re + b.re, a.im + b.im)
@@ -90,6 +90,9 @@ fn float_stage(c: &[Int]) -> (f64, Vec<C>) {
         numeric::c(r * t.cos(), r * t.sin())
     }).collect();
     for _ in 0..400 {
+        if !work::spend(4 * (n * n) as u64) {
+            break;
+        }
         let mut mv = 0.0f64;
         for k in 0..n {
             let Some(q) = slope(z[k]) else { continue };
@@ -143,6 +146,10 @@ pub fn polynomial(cs: &[Rat]) -> Option<(Vec<C>, bool)> {
         if n <= 150 {
             aberth(&c, &mut z, p);
         }
+        // What a stopped search leaves is thrown away.
+        if work::stopped() {
+            return None;
+        }
         if let Some(r) = certify(&c, &z, p, even) {
             out.extend(r);
             sort(&mut out);
@@ -173,6 +180,10 @@ fn aberth(c: &[Int], z: &mut [Fix], p: usize) {
     for _ in 0..60 {
         let mut done = true;
         for k in 0..n {
+            let words = (p / 64 + 1) as u64;
+            if !work::spend(n as u64 * (100 + 8 * words * words)) {
+                return;
+            }
             let (mut v, mut d) = (Fix(Int::ZERO, Int::ZERO), Fix(Int::ZERO, Int::ZERO));
             for a in c.iter().rev() {
                 d = mul(&d, &z[k]);
@@ -222,6 +233,10 @@ fn certify(c: &[Int], z: &[Fix], p: usize, even: bool) -> Option<Vec<C>> {
     let mut rad = vec![];
     for t in z {
         let b = |x: &Int| Ball { mid: x.clone(), rad: Int::ZERO, p };
+        let words = (p / 64 + 1) as u64;
+        if !work::spend(c.len() as u64 * (200 + 16 * words * words)) {
+            return None;
+        }
         let t: CBall = (b(&t.0), b(&t.1));
         let zero = || (Ball::from_i64(0, p), Ball::from_i64(0, p));
         let (mut v, mut d) = (zero(), zero());

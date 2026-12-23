@@ -3,6 +3,7 @@ use crate::arith::*;
 use crate::simplify::*;
 use crate::solve;
 use quod_expr::Expr;
+use quod_num::work;
 
 /// Closed form of sum_{k=lo}^{n} f(k).
 pub fn sum(f0: &Expr, k: &Expr, lo: &Expr, hi: &Expr) -> Option<Expr> {
@@ -203,12 +204,13 @@ pub fn dot(a: &Mat, b: &Mat) -> Option<Mat> {
     Some(a.iter().map(|r| bt.iter().map(|c| plus(r.iter().zip(c).map(|(x, y)| mul(x, y)).collect())).collect()).collect())
 }
 /// Reduced row echelon form, its pivots, and the determinant factor accumulated on the way.
+/// A stopped computation breaks off; its result is not used.
 pub fn rref(m: &Mat) -> (Mat, Vec<usize>, Expr) {
     let mut m = m.clone();
     let (rows, cols) = (m.len(), m[0].len());
     let (mut r, mut piv, mut det) = (0, vec![], i(1));
     for c in 0..cols {
-        if r == rows {
+        if r == rows || work::stopped() {
             break;
         }
         let pick = (r..rows).filter(|&k| !is_zero(&m[k][c])).min_by_key(|&k| (!m[k][c].is_number(), m[k][c].leaves()));
@@ -224,7 +226,7 @@ pub fn rref(m: &Mat) -> (Mat, Vec<usize>, Expr) {
         }
         let row = m[r].clone();
         for (k, t) in m.iter_mut().enumerate() {
-            if k != r && !t[c].is_int(0) {
+            if k != r && !t[c].is_int(0) && !work::stopped() {
                 let g = t[c].clone();
                 for (x, y) in t.iter_mut().zip(&row) {
                     *x = norm(&sub(x, &mul(&g, y)));
