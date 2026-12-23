@@ -2,7 +2,7 @@
 use crate::claims;
 use crate::old::{ask, judge, search, R};
 use quod_check as check;
-use quod_engine::{arith::canon, numeric};
+use quod_engine::{arith::{canon, is_infinite}, numeric};
 use quod_expr::{sym, Expr, Sym};
 use quod_integrate::{continuous_on, integrate, Antiderivative, Continuity, Outcome, Proof as Sure};
 use quod_kernel::{attr::*, Basis, Cx, Found, Function, Kind, Out, Stop};
@@ -306,6 +306,9 @@ fn limit(cx: &mut Cx, a: &[Expr]) -> F {
     if a.len() < 2 || a.iter().any(|x| x.is_list()) {
         return Ok(Found::Nothing);
     }
+    if let Some([x, _]) = a[1].args_if(sym::RULE) {
+        unknown(cx, x)?;
+    }
     if let Some(o) = a.get(2) {
         match o.args_if(sym::RULE) {
             Some([n, p]) if n.is_sym("Assumptions") => return Ok(Found::Again(Expr::call("Assuming", vec![p.clone(), Expr::call("Limit", a[..2].to_vec())]))),
@@ -359,6 +362,12 @@ fn add_up(cx: &mut Cx, name: &str, a: &[Expr]) -> F {
         }
         return Ok(Found::Nothing);
     };
+    if v.head_name() != Some(name) && !is_infinite(&lo) && !is_infinite(&hi) && whole(&lo).zip(whole(&hi)).is_none() {
+        // The formula counts the terms, and stands for something else between two whole numbers: k from 1 to 5/2 stops at 2.
+        let end = if whole(&lo).is_some() { hi.clone() } else { cx.value(&Expr::call("Subtract", vec![hi.clone(), lo.clone()]))? };
+        cx.need(Expr::call("GreaterEqual", vec![hi.clone(), lo.clone()]))?;
+        cx.need(Expr::fn2(sym::ELEMENT, end, Expr::symbol(sym::INTEGERS)))?;
+    }
     // If nothing in the call had to be worked out, the checker can be asked about the call itself.
     let same = f == a[0] && a[1].args() == args[1].args();
     if let (true, "Sum", true) = (same, name, hi.as_sym().is_some()) {
@@ -382,8 +391,13 @@ fn add_up(cx: &mut Cx, name: &str, a: &[Expr]) -> F {
 // ---------- equations ----------
 const EVERYWHERE: &str = "True wherever both sides are defined";
 /// Is this something one can solve for? A name that has a value has been replaced by it.
-fn unknown(cx: &Cx, x: &Expr) -> Result<(), Stop> {
-    if x.is_number() || x.as_str().is_some() { cx.refuse(Kind::Input, format!("{} is not a variable", x.text(60).0)) } else { Ok(()) }
+pub fn unknown(cx: &Cx, x: &Expr) -> Result<(), Stop> {
+    if x.as_str().is_some() || numeric::real(x).is_some() { cx.refuse(Kind::Input, format!("{} is not a variable", x.text(60).0)) } else { Ok(()) }
+}
+/// A name in an argument that arrives as it was typed, and that the answer speaks about.
+fn free(cx: &mut Cx, x: &Expr) -> Result<(), Stop> {
+    let v = cx.value(x)?;
+    if v == *x { Ok(()) } else { cx.refuse(Kind::Input, format!("{0} has the value {1} already. Use another name, or {0} =. first", x.text(60).0, v.text(60).0)) }
 }
 /// The question with its first argument worked out while nothing is taken for granted about the unknowns. Without that,
 /// `x^2 + 1 == 0` would already be False when it arrives, because names stand for real numbers unless told otherwise.
@@ -438,7 +452,11 @@ fn differential(cx: &mut Cx, a: &[Expr]) -> F {
 }
 /// Constants compared: by an exact proof or by intervals that separate them. Anything with a name in it is the kernel's.
 fn domain_of(cx: &mut Cx, a: &[Expr]) -> F {
-    let c = quod_engine::conditions::conditions(&[&a[0], &canon(&a[0])]);
+    // As it was typed, because x/x becomes 1, and as it is evaluated, because only that knows what f[x] means.
+    let x = a.get(1).cloned().or_else(|| a[0].variables().first().cloned()).unwrap_or(Expr::symbol(sym::NULL));
+    free(cx, &x)?;
+    let v = cx.value(&a[0])?;
+    let c = quod_engine::conditions::conditions(&[&a[0], &canon(&a[0]), &v]);
     cx.note("Collected from every denominator, logarithm and root; not independently verified.");
     Ok(Found::Weak(match c.len() {
         0 => Expr::bool(true),
@@ -448,12 +466,13 @@ fn domain_of(cx: &mut Cx, a: &[Expr]) -> F {
 }
 fn find_root(cx: &mut Cx, a: &[Expr]) -> F {
     let Some((x, [start])) = range(&a[1]).map(|(x, r)| (x.clone(), r)) else { return cx.refuse(Kind::Input, "FindRoot needs a starting point such as {x, 1}") };
-    let (y, f) = within(cx, &x, &a[0])?;
+    free(cx, &x)?;
+    let f = cx.value(&a[0])?;
     let start = cx.value(start)?;
-    let Some((v, _)) = ask(cx, "FindRoot", &[f.clone(), Expr::list(vec![y.clone(), start])])? else { return Ok(Found::Nothing) };
+    let Some((v, _)) = ask(cx, "FindRoot", &[f.clone(), Expr::list(vec![x.clone(), start])])? else { return Ok(Found::Nothing) };
     let near = v.args().first().and_then(|r| numeric::real(r.args().get(1)?)).is_some_and(|t| {
         let g = quod_engine::solve::residual(&f);
-        let at = |t: f64| numeric::at(&g, &y, t);
+        let at = |t: f64| numeric::at(&g, &x, t);
         let h = 1e-7 * (1.0 + t.abs());
         // A change of sign beside the point shows that a zero is there, if the function is continuous.
         at(t - h).zip(at(t + h)).is_some_and(|(a, b)| a * b <= 0.0)
@@ -461,7 +480,7 @@ fn find_root(cx: &mut Cx, a: &[Expr]) -> F {
     if near {
         cx.note("The function changes its sign there.");
     }
-    Ok(Found::Weak(v.subst_raw(&y, &x), if near { Basis::Machine } else { Basis::Unchecked }))
+    Ok(Found::Weak(v, if near { Basis::Machine } else { Basis::Unchecked }))
 }
 /// Variables of the ranges, which an answer does not speak about.
 fn bound(a: &[Expr]) -> Vec<Expr> {
