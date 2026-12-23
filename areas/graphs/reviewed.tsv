@@ -1,0 +1,9 @@
+Graph[edges: List, more: List = {}] -> Graph	8cd2c23158158369	second reader, compared with a separate program on 60 random graphs	2026-12-23
+VertexList[g: Graph] -> List	4f5b15e702e47728	second reader, compared with a separate program on 60 random graphs	2026-12-23
+VertexCount[g: Graph] -> Integer	2aba7a76ea4c5960	second reader, compared with a separate program on 60 random graphs	2026-12-23
+EdgeCount[g: Graph] -> Integer	d158b2aad20e76de	second reader, compared with a separate program on 60 random graphs	2026-12-23
+AverageDegree[g: Graph] -> Number	fbda0ba8c6fd5ede	second reader, compared with a separate program on 60 random graphs	2026-12-23
+VertexDegree[g: Graph, v: Vertex] -> Integer	da23d705d09afce7	second reader, compared with a separate program on 60 random graphs	2026-12-23
+FindShortestPath[g: Graph, from: Vertex, to: Vertex] -> List	d88f3741546c6175	second reader, compared with a separate program on 60 random graphs	2026-12-23
+ConnectedQ[g: Graph] -> Truth	f94e4b23219f0b68	second reader, compared with a separate program on 60 random graphs	2026-12-23
+GraphDiameter[g: Graph] -> Any	733f4a88e3d55c71	second reader, compared with a separate program on 60 random graphs	2026-12-23

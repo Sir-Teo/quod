@@ -1,0 +1,9 @@
+[package]
+name = "area-planets"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+quod-area.workspace = true

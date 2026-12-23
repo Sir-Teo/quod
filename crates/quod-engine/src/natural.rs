@@ -118,6 +118,11 @@ const TOPICS: &[(&[&str], &str)] = &[
     (&["interval notation", "between", "interval"], "Give a range as in: integrate x^2 from 0 to 1"),
     (&["dollars", "euros", "price", "weather", "population", "president", "capital", "tomorrow", "today", "christmas", "distance to", "mass of", "gravitational constant", "speed of sound", "electron"], "Quod computes; it doesn't look up facts about the world"),
 ];
+/// A thing asked for as if it were a unit: how many bananas in a bunch.
+fn unknown_unit(of: &[&str]) -> Option<String> {
+    let w = of.iter().find(|w| !w.is_empty() && units::convert(&Rat::one(), w, w).is_none())?;
+    Some(format!("\"{w}\" is not a unit that is known here"))
+}
 fn topic(t: &str) -> Option<String> {
     TOPICS.iter().find(|(ws, _)| ws.iter().any(|w| find(t, w).is_some())).map(|x| x.1.into())
 }
@@ -1246,7 +1251,7 @@ fn english(t: &str) -> Option<Res> {
         let v = if a[..k].trim().is_empty() { Some(Rat::one()) } else { Rat::parse(&a[..k].trim().replace(',', "")) };
         return Some(match (v, units::convert(&Rat::one(), &a[k..], b)) {
             (Some(v), Some(_)) => Ok(Request::Convert(v, a[k..].trim().into(), b.into())),
-            _ => Err(topic(t).unwrap_or(format!("I don't know how to convert {a} to {b}"))),
+            _ => Err(topic(t).unwrap_or(unknown_unit(&[a[k..].trim(), b]).unwrap_or(format!("I don't know how to convert {a} to {b}")))),
         });
     }
     if let Some((a, b)) = cut(u, &[" to ", " in ", " into ", " as "]) {

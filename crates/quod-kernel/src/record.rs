@@ -323,7 +323,7 @@ impl Kernel {
         let same = q.head_sym().filter(|s| v.head_sym() == Some(*s)).is_some_and(|s| match self.reg.get(s) {
             None => true,
             // Sums, products and powers are values, and may have become simpler. So may the angle of a sine.
-            Some(f) => crate::cx::is_branch(s) || s != sym::POWER && f.attrs & attr::CANONICAL == 0 && matches!(f.imp, Imp::Run(..) | Imp::Parts(_)) && (f.attrs & attr::NUMERIC == 0 || v.leaves() >= q.leaves()),
+            Some(f) => crate::cx::is_branch(s) || s != sym::POWER && f.attrs & attr::CANONICAL == 0 && matches!(f.imp, Imp::Run(..) | Imp::Parts(_) | Imp::Body(_)) && (f.attrs & attr::NUMERIC == 0 || v.leaves() >= q.leaves()),
         });
         same || !v.is_atom() && q == v || q.head_sym() == Some(sym::SQRT) && half(v)
             || v.any(&mut |t| t.head_sym().is_some_and(|s| self.reg.searches(s)))

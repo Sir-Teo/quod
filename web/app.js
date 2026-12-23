@@ -407,6 +407,7 @@ const CARDS = {
     c.report.readings.length ? el('div', { className: 'notes dim' }, c.report.readings.map(r => el('p', {}, prose(sentence(r))))) : null];
   },
   'number-line': c => [[], numberLine(c.spans)],
+  drawing: c => [[], ...drawing(c)],
 };
 
 // ---------- pictures ----------
@@ -431,6 +432,62 @@ const readable = s => ({ ...s, legend: s.legend.map(([c, n]) => [c, human(n.repl
 function picture(host, c) {
   const scene = c.kind === 'bars' ? columns(c) : c.scene;
   pictures.set(c, QuodPlot.mount(host, readable(scene), c.kind === 'plot' && scene.source ? { resample: async b => readable((await draw({ source: scene.source, box: [...b.x, ...b.y, b.width, b.height] })).scene) } : {}));
+}
+/** A drawing from an area. What can be pulled is worked out again by the engine for every place, so the picture never shows
+    something that was not computed. The markup is our own, like the formulas. */
+function drawing(c) {
+  const box = el('div', { className: 'drawing' }), told = el('p', { className: 'dim' }), at = {};
+  told.setAttribute('role', 'status');
+  let held = null, asked = null, waiting = false; // the handle in the hand, the last place that was wanted, a question under way
+  const fill = card => {
+    c = card;
+    box.innerHTML = c.svg;
+    box.querySelectorAll('[data-handle]').forEach(h => {
+      const k = +h.dataset.handle;
+      at[k] = [+h.getAttribute('cx'), +h.getAttribute('cy')];
+      for (const [n, v] of [['tabindex', '0'], ['role', 'button'], ['aria-label', 'A point that can be moved with the arrow keys']]) h.setAttribute(n, v);
+      if (k === held) h.classList.add('held');
+    });
+  };
+  const pull = (k, to) => {
+    asked = [k, to];
+    if (waiting || busy()) return;
+    waiting = true;
+    const [handle, place] = asked, source = c.source, keys = document.activeElement?.dataset?.handle;
+    asked = null;
+    engine.send({ kind: 'pull', source, handle, at: place }, r => {
+      waiting = false;
+      if (r.card) {
+        fill(r.card);
+        if (keys != null) box.querySelector(`[data-handle="${keys}"]`)?.focus({ preventScroll: true });
+        told.replaceChildren('Now: ', prose(r.reading), '. ', ask('Everything about this', r.query));
+      } else if (r.error) told.textContent = sentence(r.error);
+      if (asked) pull(...asked);
+      return true;
+    });
+  };
+  const place = e => { const s = box.firstElementChild, p = new DOMPoint(e.clientX, e.clientY).matrixTransform(s.getScreenCTM().inverse()); return [p.x, p.y]; };
+  box.addEventListener('pointerdown', e => {
+    const h = e.target.closest('[data-handle]');
+    if (!h) return;
+    e.preventDefault();
+    h.focus({ preventScroll: true });
+    held = +h.dataset.handle;
+    // The box stays while the drawing in it is replaced
+    box.setPointerCapture(e.pointerId);
+  });
+  box.addEventListener('pointermove', e => { if (held != null) pull(held, place(e)); });
+  for (const n of ['pointerup', 'pointercancel']) box.addEventListener(n, () => { held = null; });
+  box.addEventListener('keydown', e => {
+    const h = e.target.closest('[data-handle]'), d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    if (!h || !d) return;
+    e.preventDefault();
+    const k = +h.dataset.handle, far = e.shiftKey ? 32 : 8;
+    pull(k, at[k].map((x, j) => x + d[j] * far));
+  });
+  fill(c);
+  if (c.handles) told.textContent = c.handles > 1 ? 'Drag the round points.' : 'Drag the round point.';
+  return [box, c.handles ? told : null];
 }
 /** A list of labelled heights as a scene for plot.js. Its grade is that of the page, so the picture states none. */
 function columns(c) {

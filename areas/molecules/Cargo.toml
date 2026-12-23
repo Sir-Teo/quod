@@ -1,0 +1,10 @@
+[package]
+name = "area-molecules"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+quod-expr.workspace = true
+quod-area.workspace = true

@@ -6,6 +6,7 @@ use crate::data::*;
 use crate::facts::*;
 use crate::names::{self, norm, Thing};
 use crate::value::{decimal, magnitude, number, plain, pow10, with_unit, Value};
+use quod_area::unit;
 use quod_num::{Int, Rat};
 
 /// phrase, key, and whether the phrase alone marks the question as ours
@@ -614,28 +615,12 @@ fn trailing_unit(w: &mut Words) -> Option<String> {
     None
 }
 
-/// From a unit of ours to one asked for: the exact factor.
+/// From a unit of ours to one asked for: the exact factor. A ton of a mountain or a bridge is a metric one.
 fn factor(own: &str, u: &str) -> Option<Rat> {
-    let r = |s: &str| decimal(s).map(|x| x.0);
-    let mile = || r("1.609344");
-    let pound = || r("0.45359237");
-    Some(match (own, u) {
-        ("km", "miles") => mile()?.recip(),
-        ("km", "m" | "meters" | "metres") | ("g/cm3", "kg/m3") => Rat::from(1000),
-        ("km", "feet") => r("0.0003048")?.recip(),
-        ("km2", "square miles") => (&mile()? * &mile()?).recip(),
-        ("km2", "hectares") => Rat::from(100),
-        ("km2", "acres") => r("0.0040468564224")?.recip(),
-        ("m/s", "km/s") | ("kg", "tons" | "tonnes") | ("m", "km" | "kilometers" | "kilometres") | ("g/mol", "kg/mol") => Rat::frac(1, 1000),
-        ("km/s", "m/s") | ("kg", "g" | "grams") => Rat::from(1000),
-        ("m/s", "km/h") => Rat::frac(18, 5),
-        ("km/s", "km/h") => Rat::from(3600),
-        ("m/s", "mph") => &Rat::frac(18, 5) / &mile()?,
-        ("km/s", "mph") => &Rat::from(3600) / &mile()?,
-        ("kg", "pounds" | "lbs") => pound()?.recip(),
-        ("m", "miles") => &Rat::frac(1, 1000) / &mile()?,
-        _ => return None,
-    })
+    let read = |u: &str| unit::unit(&match u { "tons" => "tonne", "square miles" => "mi^2", u => u }.replace("m2", "m^2").replace("m3", "m^3"));
+    let (a, b) = (read(own)?, read(u)?);
+    let plain = |u: &unit::Unit| u.zero.is_zero() && u.pi == 0 && u.coin.is_none();
+    (a.dim == b.dim && a.dim != unit::NONE && plain(&a) && plain(&b)).then(|| &a.factor / &b.factor)
 }
 
 /// The answer in the unit asked for, or that it isn't converted.

@@ -3,15 +3,142 @@
 version = 4
 
 [[package]]
+name = "area-body"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+]
+
+[[package]]
+name = "area-clock"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+]
+
+[[package]]
+name = "area-elements"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+]
+
+[[package]]
+name = "area-figures"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+]
+
+[[package]]
+name = "area-graphs"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+]
+
+[[package]]
+name = "area-lists"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+]
+
+[[package]]
+name = "area-mechanics"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+]
+
+[[package]]
+name = "area-molecules"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+]
+
+[[package]]
+name = "area-numerals"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+]
+
+[[package]]
+name = "area-planets"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+]
+
+[[package]]
+name = "area-school"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+]
+
+[[package]]
+name = "area-strings"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+]
+
+[[package]]
+name = "quod-all"
+version = "0.1.0"
+dependencies = [
+ "area-body",
+ "area-clock",
+ "area-elements",
+ "area-figures",
+ "area-graphs",
+ "area-lists",
+ "area-mechanics",
+ "area-molecules",
+ "area-numerals",
+ "area-planets",
+ "area-school",
+ "area-strings",
+ "quod-area",
+ "quod-ask",
+ "quod-data",
+ "quod-engine",
+ "quod-expr",
+ "quod-graphics",
+ "quod-host",
+ "quod-kernel",
+ "quod-num",
+ "quod-special",
+]
+
+[[package]]
+name = "quod-area"
+version = "0.1.0"
+dependencies = [
+ "quod-code",
+ "quod-expr",
+ "quod-num",
+]
+
+[[package]]
 name = "quod-ask"
 version = "0.1.0"
 dependencies = [
+ "quod-area",
  "quod-check",
  "quod-engine",
  "quod-expr",
  "quod-facts",
  "quod-graphics",
  "quod-integrate",
+ "quod-kernel",
  "quod-life",
  "quod-num",
  "quod-numeric",
@@ -51,6 +178,7 @@ dependencies = [
 name = "quod-cli"
 version = "0.1.0"
 dependencies = [
+ "quod-all",
  "quod-ask",
  "quod-bridge",
  "quod-engine",
@@ -67,9 +195,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "quod-data"
+version = "0.1.0"
+
+[[package]]
 name = "quod-engine"
 version = "0.1.0"
 dependencies = [
+ "quod-area",
  "quod-check",
  "quod-expr",
  "quod-num",
@@ -87,6 +220,7 @@ dependencies = [
 name = "quod-facts"
 version = "0.1.0"
 dependencies = [
+ "quod-area",
  "quod-num",
 ]
 
@@ -95,6 +229,20 @@ name = "quod-graphics"
 version = "0.1.0"
 dependencies = [
  "quod-expr",
+ "quod-num",
+]
+
+[[package]]
+name = "quod-host"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-bridge",
+ "quod-check",
+ "quod-code",
+ "quod-data",
+ "quod-expr",
+ "quod-kernel",
  "quod-num",
 ]
 
@@ -126,6 +274,7 @@ dependencies = [
 name = "quod-life"
 version = "0.1.0"
 dependencies = [
+ "quod-area",
  "quod-num",
 ]
 
@@ -133,6 +282,7 @@ dependencies = [
 name = "quod-notebook"
 version = "0.1.0"
 dependencies = [
+ "quod-data",
  "quod-engine",
  "quod-expr",
 ]
@@ -175,6 +325,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "quod-split"
+version = "0.1.0"
+
+[[package]]
 name = "quod-sums"
 version = "0.1.0"
 dependencies = [
@@ -188,10 +342,12 @@ dependencies = [
 name = "quod-wasm"
 version = "0.1.0"
 dependencies = [
+ "quod-all",
  "quod-ask",
  "quod-engine",
  "quod-expr",
  "quod-graphics",
+ "quod-host",
 ]
 
 [[package]]

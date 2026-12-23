@@ -110,7 +110,7 @@ pub fn zeros(e: &Expr, x: &Expr) -> Option<Vec<Expr>> {
             return None;
         }
         let (re, im) = numeric::eval(t, &[]).map(|c| (c.re, c.im))?;
-        if im.abs() < 1e-12 && numeric::at(e, x, re).is_none_or(|v| v.abs() < 1e-6 * (1.0 + re.abs()).powi(4)) {
+        if im.abs() < 1e-12 && defined(e, x, t) && numeric::at(e, x, re).is_none_or(|v| v.abs() < 1e-6 * (1.0 + re.abs()).powi(4)) {
             v.push((re, t.clone()));
         }
     }
@@ -120,6 +120,34 @@ pub fn zeros(e: &Expr, x: &Expr) -> Option<Vec<Expr>> {
 }
 fn list(v: &[Expr], x: &Expr) -> Piece {
     v.iter().map(|r| format!("{x} = {r}")).collect::<Vec<_>>().join(", ").into()
+}
+/// Conditions of the formula as typed that its tidy form no longer shows: x != 0 for x^3/x.
+pub fn lost(f: &Expr, x: &Expr) -> Vec<Expr> {
+    missing(f, &canon(f), x)
+}
+fn missing(f: &Expr, from: &Expr, x: &Expr) -> Vec<Expr> {
+    let kept = conditions::conditions(&[from]);
+    conditions::conditions(&[f]).into_iter().filter(|c| c.contains(x) && !kept.contains(c)).collect()
+}
+/// Is there a place where the formula as typed has no value and its simplified form has one?
+pub fn narrower(f: &Expr, simple: &Expr, x: &Expr) -> bool {
+    !missing(f, simple, x).is_empty()
+}
+/// The single points that such conditions take out of the line. None if they take out more, or it is not certain.
+fn holes(f: &Expr, x: &Expr) -> Option<Vec<Expr>> {
+    let mut out = vec![];
+    for c in lost(f, x) {
+        let [a, b] = c.args_of("Unequal")? else { return None };
+        out.extend(zeros(&sub(a, b), x)?);
+    }
+    Some(out)
+}
+/// Has the formula as typed a value here? A tidy form may have one where it has none.
+fn defined(f: &Expr, x: &Expr, at: &Expr) -> bool {
+    lost(f, x).iter().all(|c| {
+        let c = subst(c, x, at);
+        !c.is_sym("False") && c.args_of("Unequal").is_none_or(|p| numeric::real(&sub(&p[0], &p[1])).is_none_or(|v| v.abs() > 1e-12)) && (c.is_sym("True") || c.args_of("Unequal").is_some() || numeric::truth(&c, &[]) != Some(false))
+    })
 }
 /// Where the formula has a real value.
 pub fn domain(f: &Expr, x: &Expr) -> Option<(Piece, usize)> {
@@ -164,7 +192,9 @@ pub fn range(f: &Expr, x: &Expr) -> Option<(Piece, String, Expr)> {
     if f.any(&mut |t| t.head_name().is_some_and(|h| !matches!(h, "Plus" | "Times" | "Power" | "Abs"))) || f.any(&mut |t| t.args_of("Power").is_some_and(|a| a[1].as_rat().is_none())) {
         return None;
     }
-    let e = Expr::call("Exists", vec![Expr::list(vec![x.clone()]), equals(f, &y)]);
+    let mut all = lost(f, x);
+    all.push(equals(&canon(f), &y));
+    let e = Expr::call("Exists", vec![Expr::list(vec![x.clone()]), if all.len() == 1 { all.remove(0) } else { Expr::call("And", all) }]);
     let r = depth::reals(&e, || quod_reals::reduce::reduce(&e, std::slice::from_ref(&y)));
     (r.status == quod_reals::answer::Status::Exact).then(|| (if r.result.is_sym("True") { "all real numbers".into() } else { (&r.result).into() }, r.reason, r.result))
 }
@@ -184,13 +214,13 @@ pub fn properties(f: &Expr, x: &Expr, brain: &mut dyn Brain) -> Vec<Row> {
     }
     if let Some(z) = zeros(f, x) {
         out.push(Row::new("Real zeros", if z.is_empty() { "none".into() } else { list(&z, x) }, Grade::EXACT).ask(format!("solve {f} = 0")));
-    } else if let Ok(a) = brain.answer(&call("Solve", &[&equals(f, &i(0)), x])) {
+    } else if let Ok(a) = if lost(f, x).is_empty() { brain.answer(&call("Solve", &[&equals(f, &i(0)), x])) } else { Err(String::new()) } {
         if let Some(r) = a.result.as_ref().filter(|r| !eval::is_unevaluated(r)) {
             out.push(Row::new(under("Zeros", &a), a.words.clone().map(Piece::from).or_else(|| crate::adapt::roots(&a.input, r).map(|v| v.iter().map(|p| p.text.clone()).collect::<Vec<_>>().join(", ").into())).unwrap_or(r.into()), Grade::of(&a.verdict)).ask(format!("solve {f} = 0")));
         }
     }
     // x^2 sin(1/x) becomes 0 when 0 is put in, but it has no value there
-    let at0 = Some(()).filter(|_| numeric::at(f, x, 0.0).is_some_and(f64::is_finite)).and_then(|_| brain.run(&subst(f, x, &i(0))).ok()).filter(|v| numeric::real(v).is_some_and(f64::is_finite));
+    let at0 = Some(()).filter(|_| defined(f, x, &i(0)) && numeric::at(f, x, 0.0).is_some_and(f64::is_finite)).and_then(|_| brain.run(&subst(f, x, &i(0))).ok()).filter(|v| numeric::real(v).is_some_and(f64::is_finite));
     if let Some(v) = at0 {
         out.push(Row::new("Crosses the vertical axis at", &v, Grade::EXACT));
     }
@@ -203,6 +233,12 @@ pub fn properties(f: &Expr, x: &Expr, brain: &mut dyn Brain) -> Vec<Row> {
     out
 }
 pub fn symmetry(f: &Expr, x: &Expr) -> Option<(&'static str, Grade)> {
+    // The points that are left out have to be mirrored as well
+    let gone = holes(f, x)?;
+    if !gone.iter().all(|h| gone.contains(&canon(&neg(h)))) {
+        return None;
+    }
+    let f = &canon(f);
     let m = subst(f, x, &neg(x));
     if let Some(p) = check::equal(&m, f) {
         return Some(("even: f(-x) = f(x), a mirror image in the vertical axis", Grade::exact_or_proved(&p)));
@@ -212,6 +248,9 @@ pub fn symmetry(f: &Expr, x: &Expr) -> Option<(&'static str, Grade)> {
 }
 /// A period from the trigonometric parts, proved to be one. It need not be the shortest.
 pub fn period(f: &Expr, x: &Expr) -> Option<(Expr, Grade)> {
+    if !lost(f, x).is_empty() {
+        return None;
+    }
     let mut rates: Vec<quod_num::Rat> = vec![];
     let mut fits = true;
     f.any(&mut |t| {
@@ -265,6 +304,9 @@ pub fn turns(f: &Expr, x: &Expr, brain: &mut dyn Brain) -> Option<Vec<Turn>> {
     let mut out = vec![];
     for r in z {
         let v = numeric::real(&r)?;
+        if !defined(f, x, &r) {
+            continue;
+        }
         let y = brain.run(&subst(f, x, &r)).ok()?;
         numeric::real(&y).filter(|y| y.is_finite())?;
         let near = stops.iter().map(|t| (t - v).abs()).filter(|d| *d > 1e-9).fold(1.0, f64::min) / 2.0;
@@ -282,7 +324,7 @@ pub fn turns(f: &Expr, x: &Expr, brain: &mut dyn Brain) -> Option<Vec<Turn>> {
 pub fn inflections(f: &Expr, x: &Expr, brain: &mut dyn Brain) -> Option<Vec<(Expr, Expr)>> {
     let d = brain.run(&call("D", &[f, x])).ok()?;
     let t = turns(&d, x, brain)?;
-    t.into_iter().filter(|t| t.kind.starts_with("local")).map(|t| Some((t.x.clone(), neat(&brain.run(&subst(f, x, &t.x)).ok()?)))).collect()
+    t.into_iter().filter(|t| t.kind.starts_with("local") && defined(f, x, &t.x)).map(|t| Some((t.x.clone(), neat(&brain.run(&subst(f, x, &t.x)).ok()?)))).collect()
 }
 pub fn asymptotes(f: &Expr, x: &Expr, brain: &mut dyn Brain) -> Vec<Row> {
     let mut out = vec![];

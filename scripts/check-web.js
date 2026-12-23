@@ -14,7 +14,7 @@ const ASK = [
   ['integrate x^2 sin x', 'Cos[x]'], ['derivative of ln x', '1/x'], ['limit of (1 + 1/n)^n as n -> infinity', 'E'], ['sum of 1/n^2 from n = 1 to infinity', 'Pi^2/6'],
   ["solve y'' + y = 0", 'y[x] = '], ['does the series 1/n converge', 'diverges'],
   ['inverse of [[1,2],[3,4]]', '3/2'], ['eigenvalues of [[2,1],[1,2]]', '3'], ['truth table for p and not q', '1 of 4'],
-  ['area of a circle with radius 5', '25*Pi'], ['standard deviation of 2, 4, 4, 6', '1.63'], ['distribution of the sum of 2 dice', '', 'bars'],
+  ['area of a circle with radius 5', '25*Pi'], ['standard deviation of 2, 4, 4, 6', '1.63'], ['distribution of the sum of 2 dice', '', 'bars'], ['rectangle 3 by 4', 'perimeter = 14', 'drawing'], ['kinetic energy of a 2 kg ball at 3 m/s', '9 J', 'steps'],
   ['plot sin(x)/x', '', 'plot'], ['plot z = x^2 - y^2', '', 'plot'], ['vector field (-y, x)', '', 'plot'], ['range of x^2 + 1', '', 'number-line'],
   ['balance Fe + O2 -> Fe2O3', '4 Fe'], ['molar mass of glucose', '180.16', 'sources'], ['population of France', 'people', 'sources'], ['distance from Paris to Tokyo', 'km', 'sources'],
   ['72 fahrenheit in celsius', '22.2'], ['monthly payment on a 200000 loan at 6% for 30 years', '1,199.10', 'table'], ['what day of the week is 2000-01-01', 'Saturday'],
@@ -136,6 +136,23 @@ function look() {
     if (!fs.readFileSync(await svg.path(), 'utf8').startsWith('<svg')) fault('SVG', 'the file is not a drawing');
     const [png] = await Promise.all([p.waitForEvent('download'), p.click('.qp-bar button:has-text("Save image")')]);
     if (fs.readFileSync(await png.path()).subarray(1, 4).toString() !== 'PNG') fault('PNG', 'the file is not an image');
+  });
+  await test('a drawing that can be pulled', async () => {
+    const q = 'circle with radius 3 cm';
+    await p.fill('#q', q); await p.press('#q', 'Enter'); await answered(p, q);
+    const told = t => p.waitForFunction(t => document.querySelector('.drawing + p').textContent.includes(t), t);
+    const h = await p.locator('.drawing .handle').boundingBox(), box = await p.locator('.drawing svg').boundingBox(), one = box.width / 416 * 40;
+    const [x, y] = [h.x + h.width / 2, h.y + h.height / 2];
+    await p.mouse.move(x, y); await p.mouse.down();
+    for (const k of [0.3, 0.7, 1]) await p.mouse.move(x + k * one, y + 20);
+    await told('radius 4 cm');
+    await p.mouse.up();
+    await p.focus('.drawing .handle');
+    await p.keyboard.press('ArrowLeft'); await told('radius 3.8 cm');
+    same('the point keeps the focus', await p.evaluate(() => document.activeElement.dataset.handle), '0');
+    await check(p, q);
+    await p.click('text=Everything about this');
+    await p.waitForFunction(() => now.done && /7\.6 cm/.test(document.querySelector('.result')?.textContent || ''));
   });
   await test('stop', async () => {
     const q = 'FactorInteger[2^389 - 25]'; // takes seconds, so there is time to stop it by hand; 2^389 - 21 is a prime and is known at once

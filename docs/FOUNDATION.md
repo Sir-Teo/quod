@@ -536,7 +536,6 @@ Processor time of the whole process, release build, on a shared four-core machin
 
 (*) This table used to say 36 ms here. That build does not have `Sort`, so the number was for another program.
 
->>>>>>> worktree-wf_3d1e8b8a-b57-3
 
 Of the 46 s for the trust questions, 20 are two questions that run into the ten-second limit. `FixedPoint[# + 1 &, 0]` never ends, and the old engine gave up after a number of rounds. `Expand[(a+b+c+d+e+f)^40]` has 1.2 million terms, and the old engine refuses it before it starts. The kernel makes the 325,000 terms of the 30th power in 6 s; most of that is squaring large polynomials, where multiplying by the sum again and again would be less work.
 

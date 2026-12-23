@@ -148,7 +148,7 @@ fn ask(mut args: Vec<String>) -> i32 {
         return 2;
     }
     let mut en = Engine::new();
-    let page = quod_ask::open(&q, &cx, &mut en).finish(&mut en);
+    let page = quod_all::door::open(&quod_all::system(), &q, &cx, &mut en).0.finish(&mut en);
     if json { println!("{}", page.json()) } else { print!("{}", page.text()) }
     page.problem.is_some() as i32
 }

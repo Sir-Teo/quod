@@ -44,7 +44,7 @@ sh scripts/build-web.sh
 python3 -m http.server 8731 --directory web
 ```
 
-Then open <http://localhost:8731>. Any static file host works. The engine is one WebAssembly file of about 10 MB, 3.6 MB when the server compresses it; the notebook adds 1.8 MB when it is opened. After the first visit both work without a connection.
+Then open <http://localhost:8731>. Any static file host works. The engine is one WebAssembly file of about 14 MB, 5.1 MB when the server compresses it; the notebook adds 2 MB when it is opened. After the first visit both work without a connection.
 
 The first page is **Ask**: one box, and a page for every question with the result, how far it was checked, steps, graphs you can drag and zoom, properties and sources. The address holds the question, so a page can be linked and bookmarked. Any result opens in the **Notebook** (`notebook.html`), which keeps text, mathematics, code and graphics in one document.
 
@@ -70,11 +70,12 @@ Other modes: `quod --steps "..."`, `quod --json "..."`, `quod --batch` (one ques
 - **Graphics:** curves, surfaces, vector fields, polar and parametric plots, that say where a gap or spike could hide
 - **Everyday questions:** money, dates, chance, statistics, geometry, logic
 - **Facts with sources:** countries, elements and compounds, constants, planets, distances
+- **Areas:** figures and solids worked out from any two parts that settle them, with drawings you can pull; graphs, molecules, mechanics
 - **Your own working:** pasted line by line, it finds the first line that does not follow
 
 ## What doesn't yet
 
-Quod covers a small part of what Mathematica does. Missing so far: assumptions (variables are taken to be real), partial and most nonlinear differential equations, data import, and most world knowledge of the Wolfram|Alpha kind. Some of what Ask answers, such as 3D plots and optimisation, the notebook cannot compute yet. See the [roadmap](docs/ROADMAP.md).
+Quod covers a small part of what Mathematica, Wolfram|Alpha or MATLAB do. [The plan](docs/PLAN.md) says what comes in which order, and what stays out. Many names and wordings are already understood and answered with "This cannot be computed yet". Missing so far: assumptions (variables are taken to be real), partial and most nonlinear differential equations, data import, and most world knowledge of the Wolfram|Alpha kind. Some of what Ask answers, such as 3D plots and optimisation, the notebook cannot compute yet. See the [roadmap](docs/ROADMAP.md).
 
 ## Tests
 
@@ -82,7 +83,7 @@ Quod covers a small part of what Mathematica does. Missing so far: assumptions (
 cargo test --workspace
 ```
 
-The web pages are tested in a real browser. This asks 34 questions on a small light and a large dark screen, and fails on errors, sideways scrolling, missing labels, poor contrast or a request to another server. It needs [Playwright](https://playwright.dev) for Node:
+The web pages are tested in a real browser. This asks 35 questions on a small light and a large dark screen, and fails on errors, sideways scrolling, missing labels, poor contrast or a request to another server. It needs [Playwright](https://playwright.dev) for Node:
 
 ```bash
 sh scripts/build-web.sh && node scripts/check-web.js
@@ -103,8 +104,11 @@ cargo build --release -p quod-cli && python3 tests/oracle/compare.py 1 50
 | `quod-poly` | polynomials, factoring, Gröbner bases |
 | `quod-check` | the independent checker |
 | `quod-engine` | evaluator, calculus, solvers, plain-English input, graded answers |
-| `quod-kernel`, `quod-code` | the next evaluator and compiled numerics; [in construction](docs/FOUNDATION.md), not used by the engine yet |
+| `quod-kernel`, `quod-code` | the next evaluator and compiled numerics; [in construction](docs/FOUNDATION.md); the areas run on it, the engine does not yet |
 | `quod-ask` | [questions in everyday words](docs/ASK.md), answered with a page; joins the crates below |
+| `quod-area`, `areas/*` | [subjects](docs/AREAS.md) such as figures, graphs or planets: one folder and one list of entries each |
+| `quod-host`, `quod-all` | join the areas to the kernel, read questions, build pages, check every entry |
+| `quod-data` | tables of facts: format, sources, a tool that makes and packs them |
 | `quod-cli` | the `quod` command |
 | `quod-wasm` | the engine as a WebAssembly module |
 
@@ -123,7 +127,7 @@ Used by `quod-ask`, not by the engine itself:
 | `quod-reals` | exact real algebra, `Reduce` and quantifiers |
 | `quod-sums` | sums, recurrences and transforms |
 
-Each crate can be used on its own. [How it works](docs/ARCHITECTURE.md) explains the design, [the foundation](docs/FOUNDATION.md) the lower layers.
+Each crate can be used on its own. [How it works](docs/ARCHITECTURE.md) explains the design, [the foundation](docs/FOUNDATION.md) the lower layers, [areas](docs/AREAS.md) how to add a subject.
 
 ## Licence
 
@@ -131,5 +135,5 @@ Each crate can be used on its own. [How it works](docs/ARCHITECTURE.md) explains
 
 The facts in `crates/quod-facts/data` (countries, elements, constants, planets) come from public sources and keep
 their own terms, mostly CC BY 4.0, which asks for visible credit. They are listed in
-[DATA-LICENSES.md](crates/quod-facts/data/DATA-LICENSES.md). The half-lives in `crates/quod-ask/data` are CC BY 3.0, see
+[DATA-LICENSES.md](crates/quod-facts/data/DATA-LICENSES.md). The tables of the areas name their sources in their first lines. The half-lives in `crates/quod-ask/data` are CC BY 3.0, see
 [there](crates/quod-ask/data/DATA-LICENSES.md). The site credits all of them in `web/credits.html`; a test fails if one is missing there.

@@ -4,6 +4,7 @@ use crate::found::*;
 use crate::page::*;
 use crate::words::*;
 use quod_engine::units;
+use quod_area::unit::size;
 use quod_num::Rat;
 
 const AREA: &str = "everyday";
@@ -419,13 +420,13 @@ fn racing(t: &str) -> Reply {
     if let Some(r) = try_fit(t, &["(how|what) (far|long|is) (is) (the) (length|distance) (of) (a|the) half-marathon|marathon (length|distance) (in|race) (race|in) (km|miles|mi|kilometers|kilometres|metres|meters|m)", "half-marathon|marathon distance|length (in) (km|miles|mi|kilometers|kilometres|metres|meters|m)", "how many km|miles|kilometers|kilometres|metres|meters (is|are) (in|there) (in) (a|the) half-marathon|marathon"], |_| {
         let half = has_word(t, &["half"]);
         let m = Rat::parse(if half { "21097.5" } else { "42195" })?;
-        let unit = if has_word(t, &["miles", "mi"]) { ("miles", "1609.344") } else if has_word(t, &["metres", "meters", "m"]) { ("m", "1") } else { ("km", "1000") };
-        let say = |u: (&str, &str)| { let v = &m / &Rat::parse(u.1).unwrap(); format!("{} {}", short(&quod_expr::Expr::rat(v.clone()), 5 + (unit.0 == "m") as usize), u.0) };
-        let other = if unit.0 == "miles" { ("km", "1000") } else { ("miles", "1609.344") };
+        let unit = if has_word(t, &["miles", "mi"]) { ("miles", "mi") } else if has_word(t, &["metres", "meters", "m"]) { ("m", "m") } else { ("km", "km") };
+        let say = |u: (&str, &str)| { let v = &m / &size(u.1); format!("{} {}", short(&quod_expr::Expr::rat(v.clone()), 5 + (unit.0 == "m") as usize), u.0) };
+        let other = if unit.0 == "miles" { ("km", "km") } else { ("miles", "mi") };
         let exact_km = if half { "21.0975 km" } else { "42.195 km" };
         let line = if unit.0 == "miles" { format!("about {}", say(unit)) } else if unit.0 == "km" { exact_km.to_string() } else { say(unit) };
         let mut f = Found::new(AREA, format!("the length of a {}marathon", if half { "half " } else { "" })).answer("Distance", vec![line.into()], Grade::EXACT, format!("The rules of athletics fix the distance at {exact_km}"));
-        f.answer.as_mut()?.value = Some(quod_expr::Expr::rat(&m / &Rat::parse(unit.1)?));
+        f.answer.as_mut()?.value = Some(quod_expr::Expr::rat(&m / &size(unit.1)));
         Some(Ok(f.rows("properties", "Also", vec![Row::new("In other units", if other.0 == "km" { exact_km.to_string() } else { format!("about {}", say(other)) }, Grade::EXACT)])))
     }) {
         return Some(r);
@@ -444,7 +445,7 @@ fn racing(t: &str) -> Reply {
         if !tail.is_empty() && !["km", "mile", "km/h", "mph", "m/s", "kph"].contains(&tail) {
             return None;
         }
-        let mile = Rat::parse("1609.344")?;
+        let mile = size("mi");
         let pace = |u: &Rat, w: &str| format!("{} per {w}", minutes(&(&s * &(u / &d))));
         let speed = |k: &str, u: &str| { let v = &(&d / &s) * &Rat::parse(k).unwrap(); format!("{}{} {u}", if all_digits(&v, 6) { "" } else { "≈ " }, short(&quod_expr::Expr::rat(v), 6)) };
         let speeds = [("km/h", speed("3.6", "km/h")), ("mph", { let v = &(&d / &s) * &(n(3600) / &mile); format!("{}{} mph", if all_digits(&v, 6) { "" } else { "≈ " }, short(&quod_expr::Expr::rat(v), 6)) }), ("m/s", speed("1", "m/s"))];
@@ -467,7 +468,7 @@ fn racing(t: &str) -> Reply {
     // Finishing time at a pace
     try_fit(t, &["(what|how) (is|long) (the) (finish|finishing) (time) (for|of) (a|the) * at (a) (pace) (of) * per|a|/ km|mile", "how long (does|will|would) (a|the) * take at (a) (pace) (of) * per|a|/ km|mile"], |c| {
         let ((d, dt), p) = (distance(c[0])?, seconds(c[1])?);
-        let one = if t.trim_end_matches('?').ends_with("mile") { Rat::parse("1609.344")? } else { n(1000) };
+        let one = if t.trim_end_matches('?').ends_with("mile") { size("mi") } else { n(1000) };
         let s = &(&d / &one) * &p;
         Some(Ok(exact(format!("{dt} at {} per {}", c[1], if one == n(1000) { "km" } else { "mile" }), "Time", clock(s.to_f64()), &s, "Exact arithmetic, rounded to the second")))
     })

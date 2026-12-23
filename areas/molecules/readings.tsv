@@ -1,0 +1,3 @@
+formula of ethanol	MolecularFormula[Molecule["CCO"]]	
+molar mass of ethanol	MolarMass[Molecule["CCO"]]	
+diameter of benzene	GraphDiameter[BondGraph[Molecule["C1=CC=CC=C1"]]]	

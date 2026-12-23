@@ -14,7 +14,7 @@ use crate::language::order;
 use crate::language::view;
 use crate::language::pat::{About, Ev, Matcher, Prog};
 use crate::prov::{calls_in, given, guard, Basis, Cond, Guarded, Prov, Val, Why};
-use crate::registry::{attr, Found, Imp, Out, Registry, Resume};
+use crate::registry::{attr, Found, Imp, Out, Registry, Resume, Said};
 use crate::{Cx, Kind, Refusal};
 use quod_check::Proof;
 use quod_expr::{call_hash, flag, sym, Expr, Sym};

@@ -1,0 +1,8 @@
+radius of mars	MeanRadius[Entity["Planet", "Mars"]]	
+radius of mars in m	ConvertTo[MeanRadius[Entity["Planet", "Mars"]], "m"]	
+density of mercury	Density[Entity["ChemicalElement", "mercury"]] ; Density[Entity["Planet", "Mercury"]]	
+which planet has the largest radius	EntityMax["Planet", "MeanRadius"]	density ; distance from the sun ; gravity ; mass ; mean radius ; mean temperature ; orbital period ; orbital speed ; rotation period
+planets with a radius below 5000 km	EntityBelow["Planet", "MeanRadius", Quantity[5000, "km"]]	
+gravity of mars	PlanetGravity[Entity["Planet", "Mars"]]	
+distance from the sun of jupiter	SolarDistance[Entity["Planet", "Jupiter"]]	
+mean temperature of venus	MeanTemperature[Entity["Planet", "Venus"]]	

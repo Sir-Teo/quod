@@ -1,0 +1,6 @@
+atomic number of iron	AtomicNumber[Entity["ChemicalElement", "iron"]]	
+square root of the atomic number of iron	Sqrt[AtomicNumber[Entity["ChemicalElement", "iron"]]]	
+atomic number of iron, copper and gold	{AtomicNumber[Entity["ChemicalElement", "iron"]], AtomicNumber[Entity["ChemicalElement", "copper"]], AtomicNumber[Entity["ChemicalElement", "gold"]]}	
+chemical element with the largest density	EntityMax["ChemicalElement", "Density"]	atomic mass ; atomic number ; boiling point ; density ; electronegativity ; melting point
+boiling point of iron	BoilingPoint[Entity["ChemicalElement", "iron"]]	
+electronegativity of fluorine	Electronegativity[Entity["ChemicalElement", "fluorine"]]	

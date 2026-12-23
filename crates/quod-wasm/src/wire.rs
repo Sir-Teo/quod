@@ -2,7 +2,8 @@
 //!
 //! Such names are what `unsafe_code` forbids: two of them could collide. There is no `unsafe` here.
 #![allow(unsafe_code)]
-use quod_ask::{open, reading, Asked, Context};
+use quod_all::door::{open, pull, reading};
+use quod_ask::{Asked, Context};
 use quod_engine::answer::{answer, preview, to_json};
 use quod_engine::Engine;
 use quod_graphics::{draw, Options, Request, Theme};
@@ -10,6 +11,8 @@ use quod_graphics::scene::esc;
 use std::cell::RefCell;
 
 thread_local! {
+    /// All areas with their readers. It holds no definitions, so it is made once.
+    static AREAS: quod_host::System = quod_all::system();
     static ENGINE: RefCell<Engine<'static>> = RefCell::new(Engine::new());
     static PAGE: RefCell<Option<Asked>> = const { RefCell::new(None) };
     static INPUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
@@ -56,7 +59,7 @@ pub extern "C" fn quod_ask() -> *const u8 {
     reply(|q| {
         let (cx, text) = question(q);
         ENGINE.with(|e| {
-            let a = open(text, &cx, &mut *e.borrow_mut());
+            let a = AREAS.with(|s| open(s, text, &cx, &mut *e.borrow_mut()).0);
             let out = a.page.json();
             PAGE.with(|p| *p.borrow_mut() = Some(a));
             out
@@ -83,8 +86,23 @@ pub extern "C" fn quod_ask_next(millions: u32) -> *const u8 {
 pub extern "C" fn quod_ask_reading() -> *const u8 {
     reply(|q| {
         let (cx, text) = question(q);
-        let r = ENGINE.with(|e| reading(text, &cx, &*e.borrow(), 10_000_000));
+        let r = ENGINE.with(|e| AREAS.with(|s| reading(s, text, &cx, &*e.borrow(), 10_000_000)));
         format!("{{\"reading\":{}}}", r.map_or("null".into(), |r| r.json()))
+    })
+}
+/// A handle of a picture was dragged. The first line of the input is its number and the place in the markup, `0 120.5 88`;
+/// the `source` of the card follows. The reply is `{"card": ..., "reading": "...", "query": "..."}`: the picture as it is now,
+/// what it shows in words, and how to ask for a page about that; or `{"error": "..."}`.
+#[no_mangle]
+pub extern "C" fn quod_pull() -> *const u8 {
+    reply(|q| {
+        let (head, source) = q.split_once('\n').unwrap_or((q, ""));
+        let mut n = head.split(' ').map(|n| n.parse::<f64>().ok().filter(|x| x.is_finite()));
+        let (Some(Some(k)), Some(Some(x)), Some(Some(y))) = (n.next(), n.next(), n.next()) else { return "{\"error\":\"This names no place\"}".into() };
+        match AREAS.with(|s| pull(s, source, k as usize, [x, y])) {
+            Ok(p) => format!("{{\"card\":{},\"reading\":{},\"query\":{}}}", p.card.json(), esc(&p.says), esc(&p.query)),
+            Err(m) => format!("{{\"error\":{}}}", esc(&m)),
+        }
     })
 }
 /// Draw a picture again. The first line of the input is the window `x0 x1 y0 y1` and the size in pixels, or only the size;

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/*"]
+members = ["crates/*", "areas/*"]
 
 [workspace.package]
 version = "0.1.0"
@@ -29,6 +29,10 @@ quod-notebook = { path = "crates/quod-notebook" }
 quod-reals = { path = "crates/quod-reals" }
 quod-sums = { path = "crates/quod-sums" }
 quod-ask = { path = "crates/quod-ask" }
+quod-data = { path = "crates/quod-data" }
+quod-area = { path = "crates/quod-area" }
+quod-host = { path = "crates/quod-host" }
+quod-all = { path = "crates/quod-all" }
 
 [profile.release]
 opt-level = 3

@@ -1,0 +1,4 @@
+kinetic energy of a 2 kg ball at 3 m/s	KineticEnergy[Quantity[2, "kg"], Quantity[3, "m/s"]]	
+speed of a 2 kg ball with kinetic energy 9 J	SolveFor["KineticEnergy", "v", {"m" -> Quantity[2, "kg"], "KineticEnergy" -> Quantity[9, "J"]}]	
+mass when momentum is 6 kg*m/s and speed is 3 m/s	SolveFor["LinearMomentum", "m", {"v" -> Quantity[3, "m/s"], "LinearMomentum" -> Quantity[6, "kg*m/s"]}]	
+potential energy of 2 kg at height 10 m	LiftingEnergy[Quantity[2, "kg"], Quantity[10, "m"]]	

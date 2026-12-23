@@ -1,10 +1,11 @@
-//! Exact units and quantity arithmetic. Every factor is a defined ratio, not a measurement.
+//! Exact units and quantity arithmetic. The units themselves are the one table in `quod_area::unit::table`.
 //!
 //! Unit symbols are case-sensitive SI symbols with the systematic prefixes, so mW is a milliwatt
 //! and MW a megawatt, Mb a megabit and MB a megabyte. Full names (kilowatt, Miles) ignore case.
 //! An all-lowercase or all-uppercase spelling of a symbol (KM, kw, MPH) is accepted only when it
 //! has a single reading; otherwise the user is asked which one was meant.
-use quod_num::{Int, Rat};
+use quod_area::unit::{self, table::{PHRASES, PREFIXES, SIZES, UNITS}};
+use quod_num::Rat;
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
@@ -43,71 +44,6 @@ const KINDS: &[(Dim, &str, &str)] = &[
     ([3, 1, -2, 0, 0, 0, 0, 0], "torque or energy", "J"), ([-3, 1, 0, 0, 0, 0, 0, 0], "density", "kg/m^3"),
     ([1, 1, -1, 0, 0, 0, 0, 0], "momentum", "kg*m/s"), (ONE, "pure number", ""),
 ];
-const SI: &str = "E P T G M k h da d c m µ μ u n p f a";
-const DATA: &str = "k M G T P E Ki Mi Gi Ti Pi Ei";
-#[rustfmt::skip]
-const PREFIXES: &[(&str, &str, i32)] = &[
-    ("E", "exa", 18), ("P", "peta", 15), ("T", "tera", 12), ("G", "giga", 9), ("M", "mega", 6), ("k", "kilo", 3),
-    ("h", "hecto", 2), ("da", "deca", 1), ("d", "deci", -1), ("c", "centi", -2), ("m", "milli", -3), ("µ", "micro", -6),
-    ("μ", "micro", -6), ("u", "micro", -6), ("n", "nano", -9), ("p", "pico", -12), ("f", "femto", -15), ("a", "atto", -18),
-    ("Ki", "kibi", 10), ("Mi", "mebi", 20), ("Gi", "gibi", 30), ("Ti", "tebi", 40), ("Pi", "pebi", 50), ("Ei", "exbi", 60),
-];
-/// Symbols, names (ignoring case; "s" plurals are added), factor to SI, dimension, allowed prefixes.
-#[rustfmt::skip]
-const UNITS: &[(&str, &str, &str, Dim, &str)] = &[
-    ("m", "meter metre", "1", L, SI), ("in", "inch inches", "254/10000", L, ""), ("ft", "foot feet", "3048/10000", L, ""),
-    ("yd", "yard", "9144/10000", L, ""), ("mi", "mile", "1609344/1000", L, ""), ("nmi", "nauticalmile", "1852", L, ""),
-    ("au", "astronomicalunit", "149597870700", L, ""), ("ly", "lightyear", "9460730472580800", L, ""),
-    ("Å", "angstrom ångström", "1/10000000000", L, ""), ("micron", "micron", "1/1000000", L, ""),
-    ("g", "gram gramme", "1/1000", M, SI), ("t", "tonne metricton", "1000", M, "k M G"),
-    ("lb lbs", "pound", "45359237/100000000", M, ""), ("oz", "ounce", "45359237/1600000000", M, ""),
-    ("st", "stone", "635029318/100000000", M, ""), ("ton", "ton shortton", "90718474/100000", M, ""),
-    ("s sec", "second secs", "1", T, SI), ("min", "minute mins", "60", T, ""), ("h hr", "hour hrs", "3600", T, ""),
-    ("d", "day", "86400", T, ""), ("wk", "week", "604800", T, ""), ("yr", "year yrs", "31557600", T, ""),
-    ("A", "ampere amp", "1", I, SI), ("K", "kelvin", "1", K, "m µ μ u n"), ("mol", "mole", "1", N, SI),
-    ("cd", "candela", "1", J, SI),
-    ("ha", "hectare", "10000", AR, ""), ("acre", "acre", "40468564224/10000000", AR, ""),
-    ("sqft", "", "9290304/100000000", AR, ""), ("sqin", "", "64516/100000000", AR, ""), ("sqm", "", "1", AR, ""),
-    ("sqmi", "", "2589988110336/1000000", AR, ""), ("sqkm", "", "1000000", AR, ""),
-    ("L l", "liter litre", "1/1000", VO, SI), ("gal", "gallon", "3785411784/1000000000000", VO, ""),
-    ("qt", "quart", "946352946/1000000000000", VO, ""), ("pt", "pint", "473176473/1000000000000", VO, ""),
-    ("cup", "cup", "2365882365/10000000000000", VO, ""), ("floz", "fluidounce", "295735295625/10000000000000000", VO, ""),
-    ("tbsp", "tablespoon", "1478676478125/100000000000000000", VO, ""),
-    ("tsp", "teaspoon", "492892159375/100000000000000000", VO, ""),
-    ("", "ukgallon", "454609/100000000", VO, ""), ("", "ukquart", "454609/400000000", VO, ""), ("", "ukpint", "454609/800000000", VO, ""),
-    ("", "ukfluidounce", "454609/16000000000", VO, ""), ("", "metriccup", "1/4000", VO, ""),
-    ("J", "joule", "1", EN, SI), ("cal", "", "4184/1000", EN, "k"), ("Cal", "", "4184", EN, ""),
-    ("Wh", "watthour", "3600", EN, SI), ("eV", "electronvolt", "1602176634/10000000000000000000000000000", EN, SI),
-    ("BTU Btu", "britishthermalunit", "105505585262/100000000", EN, ""),
-    ("W", "watt", "1", PW, SI), ("hp", "horsepower", "37284993579113511/50000000000000", PW, ""),
-    ("N", "newton", "1", FO, SI), ("lbf", "poundforce", "44482216152605/10000000000000", FO, ""),
-    ("Pa", "pascal", "1", PR, SI), ("bar", "bar", "100000", PR, "m k M"), ("atm", "atmosphere", "101325", PR, ""),
-    ("psi", "", "8896443230521/1290320000", PR, ""), ("mmHg", "", "133322387415/1000000000", PR, ""),
-    ("Torr torr", "", "101325/760", PR, ""),
-    ("mph", "", "44704/100000", SP, ""), ("kph kmh", "", "5/18", SP, ""), ("kn", "knot", "463/900", SP, ""),
-    ("Hz", "hertz", "1", HZ, SI), ("V", "volt", "1", VT, SI), ("Ω ohm", "ohm", "1", OH, SI), ("", "coulomb", "1", CH, SI),
-    // C alone is a degree Celsius, but nobody writes milli-degrees as mC
-    ("mC", "", "1/1000", CH, ""), ("uC µC μC", "", "1/1000000", CH, ""), ("nC", "", "1/1000000000", CH, ""), ("pC", "", "1/1000000000000", CH, ""),
-    ("°C degC", "celsius", "1", K, ""), ("C", "", "1", K, ""), ("°F degF F", "fahrenheit", "5/9", K, ""),
-    // F alone is a degree Fahrenheit
-    ("", "farad", "1", FA, SI), ("mF", "", "1/1000", FA, ""), ("uF µF μF", "", "1/1000000", FA, ""), ("nF", "", "1/1000000000", FA, ""), ("pF", "", "1/1000000000000", FA, ""),
-    ("H", "henry", "1", [2, 1, -2, -2, 0, 0, 0, 0], "m µ μ u n"), ("T", "tesla", "1", [0, 1, -2, -1, 0, 0, 0, 0], "m µ μ u n"),
-    ("B", "byte", "1", B, DATA), ("KB", "", "1000", B, ""), ("b bit", "bit", "1/8", B, DATA),
-];
-/// Spellings made of several words, joined before a unit expression is read.
-#[rustfmt::skip]
-const PHRASES: &[(&str, &str)] = &[
-    ("nautical mile", "nauticalmile"), ("light year", "lightyear"), ("light-year", "lightyear"), ("fluid ounce", "fluidounce"),
-    ("fl oz", "floz"), ("fl. oz.", "floz"), ("astronomical unit", "astronomicalunit"), ("metric ton", "metricton"),
-    ("short ton", "shortton"), ("pound force", "poundforce"), ("pound-force", "poundforce"), ("watt hour", "watthour"),
-    ("watt-hour", "watthour"), ("british thermal unit", "britishthermalunit"), ("degrees ", ""), ("degree ", ""),
-    ("° c", "°C"), ("° f", "°F"), ("miles per hour", "mph"), ("kilometers per hour", "kph"), ("kilometres per hour", "kph"),
-    ("km/h", "kph"), ("metric cup", "metriccup"),
-];
-/// Names for the two sizes of gallon, quart, pint and fluid ounce.
-const SIZES: &[(&str, &str)] = &[
-    ("imperial", "uk"), ("british", "uk"), ("uk", "uk"), ("UK", "uk"), ("Imperial", "uk"), ("British", "uk"), ("us", ""), ("US", ""), ("american", ""), ("American", ""), ("U.S.", ""), ("u.s.", ""),
-];
 fn rat(t: &str) -> Rat {
     Rat::parse(t).unwrap()
 }
@@ -120,9 +56,19 @@ struct Unit {
     /// Kelvin at zero of this scale: the offset of °C and °F.
     off: Rat,
 }
-/// The factor of a prefix: binary ones (Ki, Mi) are powers of 2.
-fn scale(p: &(&str, &str, i32)) -> Rat {
-    if p.0.ends_with('i') { Rat::from(Int::ONE.shl(p.2 as usize)) } else { Rat::from(10).pow(p.2 as i64) }
+type Row = (&'static str, &'static str, &'static str, &'static str, &'static str);
+/// The table of the whole program, with what people mean who write C and F alone in a conversion: temperatures. Nobody
+/// writes milli-degrees as mC, so that is a charge. The dalton is measured, and what this module says is exact.
+fn rows() -> Vec<Row> {
+    let mut v: Vec<Row> = UNITS.iter().filter(|r| r.1 != "dalton").copied().collect();
+    for r in &mut v {
+        r.0 = match r.1 { "coulomb" | "farad" => "", "fahrenheit" => "°F degF F", _ => r.0 };
+    }
+    v.push(("C", "", "1", "K", ""));
+    for (of, names) in [("A s", ["mC", "uC µC μC", "nC", "pC"]), ("kg-1 m-2 s4 A2", ["mF", "uF µF μF", "nF", "pF"])] {
+        v.extend(names.into_iter().zip(["1/1000", "1/1000000", "1/1000000000", "1/1000000000000"]).map(|(n, f)| (n, "", f, of, "")));
+    }
+    v
 }
 struct Tables {
     syms: HashMap<String, Vec<Unit>>,
@@ -132,7 +78,16 @@ fn tables() -> &'static Tables {
     static T: OnceLock<Tables> = OnceLock::new();
     T.get_or_init(|| {
         let (mut syms, mut names) = (HashMap::<String, Vec<Unit>>::new(), HashMap::new());
-        for &(ss, ns, f, d, pre) in UNITS {
+        for &(ss, ns, f, of, pre) in rows().iter() {
+            let (f, pi) = unit::factor(f);
+            let d = unit::made(of);
+            // Angles and money are left to `quod_area::unit`, and so is what has a pi in it, because values here are fractions.
+            if pi != 0 || d[7] != 0 || d[9] != 0 || of.is_empty() {
+                continue;
+            }
+            // Data are counted in bytes here
+            let f = if d[8] == 0 { f } else { &f / &Rat::from(8) };
+            let d: Dim = std::array::from_fn(|k| d[if k == 7 { 8 } else { k }] / unit::WHOLE);
             let off = match ns {
                 "celsius" => rat("27315/100"),
                 "fahrenheit" => rat("45967/180"), // 459.67 * 5/9
@@ -146,13 +101,13 @@ fn tables() -> &'static Tables {
                 "C" => "celsius",
                 _ => ss.split(' ').next().unwrap(),
             });
-            let base = Unit { sym: ss.split(' ').next().unwrap().into(), long: long.into(), f: rat(f), d, off };
+            let base = Unit { sym: ss.split(' ').next().unwrap().into(), long: long.into(), f, d, off };
             let pres: Vec<&(&str, &str, i32)> = PREFIXES.iter().filter(|p| pre.split(' ').any(|q| q == p.0)).collect();
             for s in ss.split(' ').filter(|s| !s.is_empty()) {
                 syms.entry(s.into()).or_default().push(Unit { sym: s.into(), ..base.clone() });
                 for p in &pres {
                     let sym = format!("{}{s}", p.0);
-                    let u = Unit { sym: sym.clone(), long: format!("{}{}", p.1, base.long), f: &base.f * &scale(p), ..base.clone() };
+                    let u = Unit { sym: sym.clone(), long: format!("{}{}", p.1, base.long), f: &base.f * &unit::prefix(p), ..base.clone() };
                     syms.entry(sym).or_default().push(u);
                 }
             }
@@ -164,7 +119,7 @@ fn tables() -> &'static Tables {
                 for form in &bare {
                     names.entry(form.clone()).or_insert(base.clone());
                     for p in pres.iter().filter(|p| p.0 != "μ" && p.0 != "u") {
-                        let u = Unit { long: format!("{}{}", p.1, base.long), f: &base.f * &scale(p), ..base.clone() };
+                        let u = Unit { long: format!("{}{}", p.1, base.long), f: &base.f * &unit::prefix(p), ..base.clone() };
                         names.entry(format!("{}{form}", p.1)).or_insert(u);
                     }
                 }
@@ -261,7 +216,7 @@ fn lex(s: &str) -> Option<Vec<Tok>> {
         (" plus ", " + "), (" minus ", " - "), (" divided by ", " / "), (" squared", "^2"), (" cubed", "^3"), (" square ", " sq "), (" cubic ", " cu ")] {
         s = s.replace(a, b);
     }
-    for (a, b) in PHRASES {
+    for (a, b) in PHRASES.iter().chain(&[("degrees ", ""), ("degree ", ""), ("° c", "°C"), ("° f", "°F")]) {
         s = s.replace(a, b);
     }
     for (a, b) in SIZES {

@@ -1,0 +1,11 @@
+[package]
+name = "quod-area"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+quod-num.workspace = true
+quod-expr.workspace = true
+quod-code.workspace = true

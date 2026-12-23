@@ -24,7 +24,7 @@ pub use language::session::Outside;
 pub use prov::{Basis, Cond, Prov, Val, Why};
 pub use record::{Grade, Record, Saved, Step};
 pub use quod_expr::Source;
-pub use registry::{attr, Found, Function, Out, Package, Registry, Resume};
+pub use registry::{attr, Body, Said, Found, Function, Out, Package, Registry, Resume};
 
 /// The functions every kernel has, by who looks after them. Each folder has one table, and this is the only list of them.
 pub const PACKAGES: &[Package] = &[language::PACKAGE, data::PACKAGE, arithmetic::PACKAGE, assume::PACKAGE];

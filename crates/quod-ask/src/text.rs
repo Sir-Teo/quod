@@ -110,6 +110,7 @@ impl Page {
                     }
                 }
                 Body::Code(t) => t.lines().for_each(|l| o += &format!("  {l}\n")),
+                Body::Drawing { .. } => o += "  a picture\n",
                 Body::Working { text, .. } => text.lines().for_each(|l| o += &format!("  {l}\n")),
             }
         }

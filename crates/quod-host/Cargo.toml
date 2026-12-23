@@ -1,0 +1,16 @@
+[package]
+name = "quod-host"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+quod-num.workspace = true
+quod-expr.workspace = true
+quod-code.workspace = true
+quod-check.workspace = true
+quod-bridge.workspace = true
+quod-kernel.workspace = true
+quod-area.workspace = true
+quod-data.workspace = true

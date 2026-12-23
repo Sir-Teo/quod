@@ -7,6 +7,7 @@ use crate::Brain;
 use quod_engine::arith::{i, sub, subst};
 use quod_engine::{natural, numeric, simplify as sp};
 use quod_expr::Expr;
+use quod_area::unit::size;
 use quod_num::Rat;
 
 /// Readings that have to come before all others, with what the page says about them.
@@ -467,8 +468,8 @@ fn fuel(t: &str) -> Reply {
     try_fit(t, &["(what|convert|how) (is|much) (is) * mpg|miles-per-gallon (uk|us|imperial) (in|to|as) l/100km|l/100-km|litres-per-100km|liters-per-100km|litres-per-100-km|liters-per-100-km", "(what|convert|how) (is|much) (is) * l/100km|l/100-km|litres-per-100km|liters-per-100km|litres-per-100-km|liters-per-100-km (in|to|as) mpg|miles-per-gallon (uk|us|imperial)", "(what|convert) (is) * mpg|miles-per-gallon (uk|us|imperial) (in|to|as) km/l|kilometres-per-litre|kilometers-per-liter"], |c| {
         let v = crate::numbers::rational(c[0]).filter(|v| !v.is_zero() && !v.is_neg())?;
         let uk = has_word(t, &["uk", "imperial"]);
-        let gallon = |uk: bool| if uk { Rat::frac(454609, 100000) } else { Rat::parse("3.785411784").unwrap() };
-        let mile = Rat::parse("1.609344").unwrap();
+        let gallon = |uk: bool| &size(if uk { "ukgallon" } else { "gallon" }) * &Rat::from(1000);
+        let mile = &size("mi") / &Rat::from(1000);
         let to_km = has_word(t, &["km l"]) || t.contains("km/l") || t.contains("per lit");
         let to_km = to_km && !t.contains("100");
         // The same formula both ways: 100 g/(v m)
@@ -744,6 +745,9 @@ pub fn decline(t: &str) -> Option<String> {
     }
     if let Some(p) = lo.split(['=', ' ', ',']).filter(|w| !w.is_empty()).collect::<Vec<_>>().windows(2).find(|w| w[0] == "p").and_then(|w| w[1].trim_end_matches('%').parse::<f64>().ok()).filter(|p| has("binomial") && !(0.0..=1.0).contains(p)) {
         return Some(format!("A probability lies between 0 and 1, so p = {p} is not possible"));
+    }
+    if has_word(&lo, &["calories", "calorie", "kcal", "protein", "proteins", "carbs", "carbohydrates", "fat", "fibre", "fiber", "sugar", "sodium", "salt", "vitamin", "vitamins"]) && !fits(&lo, "* in|does|has|have|contain|contains *").is_empty() {
+        return Some("Quod has no table of foods yet, so it cannot say what is in something to eat or drink. Calories are known as a unit of energy, for example: 200 kcal in kJ".into());
     }
     if !digits && has("how many") && (has("fit") || has("fits")) {
         return Some("This needs sizes: how large the container is, how large one piece is, and how tightly they pack".into());

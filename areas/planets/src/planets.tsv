@@ -1,0 +1,12 @@
+#edition	2026-12
+#source	NASA/JPL Solar System Dynamics	NASA data, free to use with credit	2026-12-23
+#source	NASA Planetary Fact Sheet (D. R. Williams, NSSDCA)	US government work, public domain	2026-12-23	SolarDistance,OrbitalSpeed,MeanTemperature
+key	names	MeanRadius:km:mean radius,radius	Density:g/cm^3:density	PlanetMass:kg:mass	PlanetGravity:m/s^2:gravity,surface gravity	RotationPeriod:d:rotation period	OrbitalPeriod:yr:orbital period	SolarDistance:km:distance from the sun	OrbitalSpeed:km/s:orbital speed,orbital velocity	MeanTemperature:degC:mean temperature,temperature
+Mercury	mercury	2439.4	5.4289	0.330103e24	3.70	58.6462	0.2408467	57.9e6	47.4	167
+Venus	venus	6051.8	5.243	4.86731e24	8.87	-243.018	0.61519726	108.2e6	35.0	464
+Earth	earth	6371.0084	5.5134	5.97217e24	9.80	0.99726968	1.0000174	149.6e6	29.8	15
+Mars	mars	3389.50	3.9340	0.641691e24	3.71	1.02595676	1.8808476	228.0e6	24.1	-65
+Jupiter	jupiter	69911	1.3262	1898.125e24	24.79	0.41354	11.862615	778.5e6	13.1	-110
+Saturn	saturn	58232	0.6871	568.317e24	10.44	0.44401	29.447498	1432.0e6	9.7	-140
+Uranus	uranus	25362	1.270	86.8099e24	8.87	-0.71833	84.016846	2867.0e6	6.8	-195
+Neptune	neptune	24622	1.638	102.4092e24	11.15	0.67125	164.79132	4515.0e6	5.4	-200

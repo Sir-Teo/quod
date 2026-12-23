@@ -177,7 +177,12 @@ fn subjects(e: &Expr, r: Option<&Expr>) -> Vec<Subject> {
             Some(r) if r.is_number() || r.variables().is_empty() && quod_engine::numeric::real(r).is_some_and(f64::is_finite) => vec![Subject::Number(r.clone())],
             Some(r) if eval::is_unevaluated(r) => vec![],
             Some(r) => match one(r) {
-                Some(x) => vec![Subject::Function(r.clone(), x), Subject::Formula(r.clone())],
+                // The function is the one that was typed: x^3/x has no value at 0, though its simplified form has
+                Some(x) => {
+                    let typed = if matches!(h, "Simplify" | "FullSimplify" | "Factor" | "Expand" | "Together" | "Cancel" | "ExpandAll") { a.first().unwrap_or(e) } else { e };
+                    let f = if one(typed).as_ref() == Some(&x) && crate::study::narrower(typed, r, &x) { typed } else { r };
+                    vec![Subject::Function(f.clone(), x), Subject::Formula(r.clone())]
+                }
                 None if r.is_list() || r.any(&mut |t| matches!(t.head_name(), Some("Equal" | "Rule" | "Less" | "Greater"))) => vec![],
                 None => vec![Subject::Formula(r.clone())],
             },
