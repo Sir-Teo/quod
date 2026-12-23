@@ -14,6 +14,7 @@ quod-expr = { path = "crates/quod-expr" }
 quod-poly = { path = "crates/quod-poly" }
 quod-check = { path = "crates/quod-check" }
 quod-engine = { path = "crates/quod-engine" }
+quod-special = { path = "crates/quod-special" }
 
 [profile.release]
 opt-level = 3
