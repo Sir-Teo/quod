@@ -2,7 +2,7 @@
 
 ## One question, start to finish
 
-1. **Read.** `natural.rs` turns the text into an expression. Input containing `f[...]` is parsed as Wolfram-style code; everything else as school notation. The interpretation is always shown.
+1. **Read.** `natural.rs` turns the text into an expression. Input containing `f[...]` is parsed as Wolfram-style code; everything else as school notation. A word it doesn't know is refused by name, never split into variables. The interpretation is always shown.
 2. **Evaluate.** `eval.rs` applies definitions, control flow and list operations, and hands mathematics to the algorithm modules.
 3. **Verify.** `answer.rs` picks a check that suits the result and runs it. The outcome sets the grade.
 4. **Present.** Conditions, steps, a plot and related results are added. The command line and the browser render the same data (`quod --json` shows it).

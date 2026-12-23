@@ -18,12 +18,14 @@ enum Tok {
     /// name, number of blanks, optional head, optional flag
     Pat(String, usize, String, bool),
     Slot(Expr),
+    /// Subscript digits
+    Sub(i64),
     Op(&'static str),
     Eof,
 }
 
 const OPS: &[&str] = &[
-    "===", "=!=", "//.", "@@@", "->", ":>", ":=", "==", "!=", "<=", ">=", "&&", "||", "//", "/.", "/;", "/@", "@@",
+    "===", "=!=", "//.", "@@@", "!!", "->", ":>", ":=", "==", "!=", "<=", ">=", "&&", "||", "//", "/.", "/;", "/@", "@@",
     "++", "--", "+=", "-=", "*=", "/=", "<>", "[[", "[", "]", "{", "}", "(", ")", "+", "-", "*", "/", "^", "=", "<",
     ">", "!", "&", "|", ",", ";", "@", "?", "'", ".", ":", "_",
 ];
@@ -32,6 +34,8 @@ struct Lexer<'a> {
     s: &'a [char],
     i: usize,
     math: bool,
+    /// Brackets still open
+    open: i32,
 }
 impl Lexer<'_> {
     fn err<T>(&self, m: impl Into<String>) -> R<T> {
@@ -42,8 +46,8 @@ impl Lexer<'_> {
     }
     fn ident(&mut self) -> String {
         let st = self.i;
-        while self.peek(0).is_alphanumeric() || self.peek(0) == '$' || (self.peek(0) == '`') {
-            if superscript(self.peek(0)).is_some() {
+        while self.peek(0).is_alphanumeric() || !self.math && matches!(self.peek(0), '$' | '`') {
+            if superscript(self.peek(0)).is_some() || self.math && (subscript(self.peek(0)).is_some() || self.peek(0) == 'π') {
                 break;
             }
             self.i += 1;
@@ -144,7 +148,7 @@ impl Lexer<'_> {
         let uni = match c {
             'π' => Some(Tok::Id("Pi".into())),
             '∞' => Some(Tok::Id("Infinity".into())),
-            '√' => Some(Tok::Id("Sqrt".into())),
+            '√' => Some(Tok::Id("√".into())),
             '×' | '·' | '⋅' | '∙' => Some(Tok::Op("*")),
             '÷' => Some(Tok::Op("/")),
             '−' | '–' => Some(Tok::Op("-")),
@@ -167,10 +171,19 @@ impl Lexer<'_> {
             let n = Int::parse(&t).ok_or(ParseError { msg: "Unreadable exponent".into(), pos: self.i })?;
             return Ok(Tok::Pat(String::new(), 0, n.to_string(), false)); // superscript literal
         }
+        if subscript(c).is_some() && self.math {
+            // log₂8 is log_2 8
+            let mut n = 0i64;
+            while let Some(d) = subscript(self.peek(0)) {
+                n = n.saturating_mul(10).saturating_add(d);
+                self.i += 1;
+            }
+            return Ok(Tok::Sub(n));
+        }
         if c == '_' && !self.math {
             return Ok(self.blanks(String::new()));
         }
-        if c.is_alphabetic() || c == '$' {
+        if c.is_alphabetic() || c == '$' && !self.math {
             let id = self.ident();
             if self.peek(0) == '_' && !self.math {
                 return Ok(self.blanks(id));
@@ -180,7 +193,7 @@ impl Lexer<'_> {
         for op in OPS {
             let o: Vec<char> = op.chars().collect();
             if self.s[self.i..].starts_with(&o) {
-                if self.math && matches!(*op, "[[" | "." | ":" | "//" | "++" | "--" | "&") {
+                if self.math && matches!(*op, "[[" | "." | ":" | "//" | "++" | "--" | "&" | "||") {
                     continue;
                 }
                 // x/.5 is a division, not a replacement
@@ -188,6 +201,11 @@ impl Lexer<'_> {
                     continue;
                 }
                 self.i += o.len();
+                self.open += match *op {
+                    "(" | "[" | "{" => 1,
+                    ")" | "]" | "}" => -1,
+                    _ => 0,
+                };
                 return Ok(Tok::Op(op));
             }
         }
@@ -198,7 +216,21 @@ impl Lexer<'_> {
         while self.peek(0).is_ascii_digit() {
             self.i += 1;
         }
+        let mut t: String = self.s[st..self.i].iter().collect();
+        if self.math && t.len() > 1 && t.starts_with('0') {
+            return self.err(format!("“{t}” starts with a zero. If it is part of a date, a time or a code, I can't compute with it"));
+        }
+        // 1,000,000 and 1 000 000, where nothing else could be meant
+        if self.math && (1..=3).contains(&t.len()) && (st == 0 || !matches!(self.s[st - 1], '^' | '_' | '.')) {
+            if let Some(sep) = [',', ' '].into_iter().find(|c| *c == self.peek(0) && (*c == ' ' || self.open == 0)) {
+                while self.peek(0) == sep && (1..4).all(|k| self.peek(k).is_ascii_digit()) && !self.peek(4).is_ascii_digit() {
+                    t.extend((1..4).map(|k| self.peek(k)));
+                    self.i += 4;
+                }
+            }
+        }
         let mut real = false;
+        let whole = self.i;
         if self.peek(0) == '.' && self.peek(1) != '.' {
             real = true;
             self.i += 1;
@@ -206,7 +238,7 @@ impl Lexer<'_> {
                 self.i += 1;
             }
         }
-        let mut t: String = self.s[st..self.i].iter().collect();
+        t.extend(&self.s[whole..self.i]);
         let mut exp = 0i64;
         let sci = if self.peek(0) == '*' && self.peek(1) == '^' {
             2
@@ -251,6 +283,10 @@ fn superscript(c: char) -> Option<char> {
     })
 }
 
+fn subscript(c: char) -> Option<i64> {
+    ('₀'..='₉').contains(&c).then(|| c as i64 - '₀' as i64)
+}
+
 pub(crate) const FUNCS: &[(&str, &str)] = &[
     ("sin", "Sin"), ("cos", "Cos"), ("tan", "Tan"), ("sec", "Sec"), ("csc", "Csc"), ("cot", "Cot"),
     ("arcsin", "ArcSin"), ("asin", "ArcSin"), ("arccos", "ArcCos"), ("acos", "ArcCos"), ("arctan", "ArcTan"),
@@ -262,6 +298,7 @@ pub(crate) const FUNCS: &[(&str, &str)] = &[
     ("min", "Min"), ("factorial", "Factorial"), ("binomial", "Binomial"), ("mod", "Mod"), ("det", "Det"),
     ("inverse", "Inverse"), ("transpose", "Transpose"), ("rank", "MatrixRank"), ("trace", "Tr"),
     ("eigenvalues", "Eigenvalues"), ("eigenvectors", "Eigenvectors"), ("rref", "RowReduce"),
+    ("√", "Sqrt"),
 ];
 const NAMES: &[(&str, &str)] = &[
     ("pi", "Pi"), ("e", "E"), ("i", "I"), ("infinity", "Infinity"), ("inf", "Infinity"), ("oo", "Infinity"),
@@ -272,7 +309,130 @@ const GREEK: &[&str] = &[
     "sigma", "tau", "phi", "chi", "psi", "omega",
 ];
 fn func(s: &str) -> Option<&'static str> {
-    FUNCS.iter().find(|(a, b)| *a == s || *b == s).map(|x| x.1)
+    let lo = s.to_ascii_lowercase();
+    FUNCS.iter().find(|(a, b)| *a == lo || *b == s).map(|x| x.1)
+}
+
+// ---------- letters written side by side ----------
+//
+// School notation runs letters together: xy, abc, 2pir, sinx. English does too. The rule:
+//   * a function name may touch a short argument and short factors before it: sinx, xlnx, sinxcosx;
+//   * two letters are a product unless they are a word, a unit after a number, or contain "o";
+//   * three letters are a product only in the shape algebra gives them: in alphabetical order
+//     (abc, bxy, nRT) without e, i, o or a later a, or one of a few formulas (mgh, lwh);
+//   * longer runs never are, except consecutive letters (abcd) and pi with its factors (2pirh);
+//   * words that are also common products (by in ax + by = c) count as products only when no
+//     space joins them to a neighbour.
+// Everything else is refused by name, so prose never becomes a product of variables.
+
+/// Functions that may touch their argument, longest first.
+const GLUE: &[&str] = &["arcsin", "arccos", "arctan", "sinh", "cosh", "tanh", "sqrt", "sin", "cos", "tan", "sec", "csc", "cot", "exp", "log", "ln"];
+/// Words the shape rules would let through.
+const WORDS: &[&str] = &[
+    "is", "in", "it", "if", "he", "me", "we", "us", "up", "hi", "vs", "ex", "ed", "id", "eh", "ah", "uh", "ha", "pm", "uk", "mr", "dr",
+    "abs", "act", "add", "ads", "aft", "alt", "amp", "ans", "ant", "any", "apr", "apt", "art", "aux", "btu", "btw", "bus", "but", "buy", "cry", "cut", "cuz", "dry", "flu", "fly", "fry", "ghz",
+    "gnu", "gps", "gut", "guy", "hrs", "hut", "mps", "mrs", "pry", "yrs", "pic", "pig", "pin", "pint", "pip", "pit", "pity", "pix",
+    // containing a function name
+    "blog", "blogs", "clog", "cost", "costs", "cosy", "cots", "coty", "exps", "flog", "logs", "mutant", "scots", "scott", "scotty", "sect", "secs", "secy", "sink", "sins", "sinus", "slog", "stand",
+    "tang", "tank", "tans",
+];
+/// Words that school algebra also uses as products.
+const EITHER: &[&str] = &["am", "an", "as", "at", "be", "by", "my"];
+/// Units, when they follow a number or a space.
+const UNITS: &[&str] = &[
+    "cm", "mm", "km", "nm", "ft", "yd", "mi", "kg", "mg", "lb", "oz", "ml", "cl", "dl", "hr", "ms", "kw", "kj", "hz", "mb", "gb", "kb", "tb", "lbs", "min", "sec", "feet", "foot", "inch", "inches",
+    "mile", "miles", "yards", "meters", "metres", "grams", "pounds", "seconds", "minutes", "hours", "days", "liters", "litres", "newtons", "joules", "watts", "volts",
+];
+
+fn first_glued(s: &str) -> Option<(usize, &'static str)> {
+    GLUE.iter().filter_map(|f| s.find(f).map(|k| (k, *f))).min_by_key(|(k, f)| (*k, std::cmp::Reverse(f.len())))
+}
+/// Split sinxcosx at its functions into sin, x, cos, x.
+fn at_functions(s: &str) -> Option<Vec<&str>> {
+    let (k, f) = first_glued(s)?;
+    let (a, b) = (&s[..k], &s[k + f.len()..]);
+    let near = |t: &str| GREEK.contains(&t) || t == "pi" || product(t).is_some_and(|p| p.len() < 3) && !EITHER.contains(&t);
+    // sin ax, but not s in "scotch" or g in "sing"
+    let fine_a = a.is_empty() || near(a) && (a.len() < 2 || !a.contains(['a', 'e', 'i', 'o', 'u']));
+    let fine_b = near(b) && (b.len() == 1 && !"eig".contains(b) || b.ends_with(['x', 'y', 'z', 't']) || !b.is_ascii() || GREEK.contains(&b) || b == "pi");
+    // asinx might be a sin x or arcsin x
+    if WORDS.contains(&s) || !fine_a || a == "a" && matches!(f, "sin" | "cos" | "tan" | "sinh" | "cosh" | "tanh") {
+        return None;
+    }
+    let mut out = if a.is_empty() { vec![f] } else { vec![a, f] };
+    if fine_b {
+        out.push(b);
+    } else if !b.is_empty() {
+        out.extend(at_functions(b)?);
+    }
+    Some(out)
+}
+/// The parts of a run that contains a function: xsinx, sin2x, and log2 as a base when an operand follows.
+fn spell(s: &str, follows: bool) -> Option<Vec<Tok>> {
+    let ids = |v: Vec<&str>| v.into_iter().map(|t| Tok::Id(t.into())).collect::<Vec<_>>();
+    let Some(k) = s.find(|c: char| c.is_ascii_digit()) else { return at_functions(s).map(ids) };
+    let (h, rest) = s.split_at(k);
+    let (d, tail) = rest.split_at(rest.find(|c: char| !c.is_ascii_digit()).unwrap_or(rest.len()));
+    let h = if GLUE.contains(&h) { vec![h] } else { at_functions(h)? };
+    let f = h.last().filter(|f| GLUE.contains(f))?;
+    let log = *f == "log";
+    let mut out = ids(h);
+    if follows && tail.is_empty() {
+        if !log {
+            return None;
+        }
+        out.push(Tok::Op("_"));
+    }
+    out.push(Tok::Num(Expr::int(Int::parse(d)?)));
+    if !tail.is_empty() {
+        if log {
+            return None;
+        }
+        out.extend(spell(tail, follows).unwrap_or_else(|| ids(vec![tail])));
+    }
+    Some(out)
+}
+/// The factors of a run of letters without functions, if it can be a product.
+fn product(s: &str) -> Option<Vec<&str>> {
+    let lo = s.to_ascii_lowercase();
+    let n = s.chars().count();
+    let vowel = |c: char| "aeiou".contains(c);
+    // Capital E and I next to other letters are quantities, not constants
+    if WORDS.contains(&lo.as_str()) || lo.contains('o') || n > 1 && s.contains(['E', 'I']) || !s.chars().all(|c| c.is_ascii_alphabetic() || ('α'..='ω').contains(&c)) {
+        return None;
+    }
+    let letters = |t: &'_ str| t.char_indices().map(|(k, c)| (k, k + c.len_utf8())).collect::<Vec<_>>();
+    if let Some((a, b)) = s.split_once("pi") {
+        let fine = !b.contains(vowel) && !a.contains(vowel) && match (a.len(), b.len()) {
+            (0 | 1, 0) | (0, 1) => true,
+            (0, 2) => b.starts_with('r') || b.ends_with(['x', 'y', 't', 'n']) && b[..1] != b[1..],
+            (1, 1) => "nkm".contains(a) && "xt".contains(b),
+            _ => false,
+        };
+        return fine.then(|| {
+            let mut f: Vec<&str> = letters(a).into_iter().map(|(p, q)| &a[p..q]).collect();
+            f.push("pi");
+            f.extend(letters(b).into_iter().map(|(p, q)| &b[p..q]));
+            f
+        });
+    }
+    let ch: Vec<char> = lo.chars().collect();
+    let fine = match n {
+        0 => false,
+        1 | 2 => true,
+        3 => ch.windows(2).all(|w| w[0] < w[1]) && !ch.contains(&'e') && !ch.contains(&'i') || ["mgh", "lwh", "lbh"].contains(&lo.as_str()),
+        _ => ch.windows(2).all(|w| w[1] as u32 == w[0] as u32 + 1),
+    };
+    fine.then(|| letters(s).into_iter().map(|(p, q)| &s[p..q]).collect())
+}
+fn no_such_word(w: &str) -> String {
+    let n = w.chars().count();
+    let hint = if (2..=4).contains(&n) && w.contains(['x', 'y', 'z']) && !WORDS.contains(&w) && !w.contains('o') && w.chars().all(|c| c.is_alphabetic()) {
+        format!("If you mean a product, write {}", w.chars().map(|c| c.to_string()).collect::<Vec<_>>().join("*"))
+    } else {
+        "Try rephrasing, or use Wolfram-style input such as Integrate[x^2, x]".into()
+    };
+    format!("I don't know what “{w}” means here. {hint}")
 }
 
 struct Parser {
@@ -316,8 +476,29 @@ impl Parser {
             Tok::Num(_) | Tok::Str(_) | Tok::Id(_) | Tok::Slot(_) => true,
             Tok::Pat(_, n, _, _) => *n > 0,
             Tok::Op(o) => matches!(*o, "(" | "{"),
-            Tok::Eof => false,
+            Tok::Sub(_) | Tok::Eof => false,
         }
+    }
+    /// Is this token written against the one before it?
+    fn glued(&self) -> bool {
+        !self.toks[self.i].2
+    }
+    fn num_at(&self, k: usize) -> bool {
+        matches!(self.toks.get(k), Some((Tok::Num(_), ..)))
+    }
+    /// Two operands side by side multiply, unless both are numbers.
+    fn beside(&self) -> R<()> {
+        let k = self.i;
+        if !self.math || k == 0 || !self.num_at(k) {
+            return Ok(());
+        }
+        if self.num_at(k - 1) {
+            return self.err("Two numbers stand side by side here. Put an operator or a comma between them");
+        }
+        if k > 1 && self.num_at(k - 2) && self.toks[k - 1].0 == Tok::Id("x".into()) && self.toks[k - 1].2 {
+            return self.err("If x is a times sign here, write * instead");
+        }
+        Ok(())
     }
     fn expr(&mut self, min: u32) -> R<Expr> {
         self.depth += 1;
@@ -329,7 +510,11 @@ impl Parser {
         r
     }
     fn expr_inner(&mut self, min: u32) -> R<Expr> {
-        let mut l = self.prefix()?;
+        let l = self.prefix()?;
+        self.climb(l, min)
+    }
+    /// Extend l with every operator that binds at least as tightly as min.
+    fn climb(&mut self, mut l: Expr, min: u32) -> R<Expr> {
         loop {
             let c = |h: &str, a: Vec<Expr>| Expr::call(h, a);
             // (operator, left precedence, right precedence, head)
@@ -346,6 +531,7 @@ impl Parser {
                     if min > TIMES {
                         break;
                     }
+                    self.beside()?;
                     let r = self.expr(TIMES + 1)?;
                     l = times(l, r);
                     continue;
@@ -379,6 +565,14 @@ impl Parser {
                     self.adv();
                     l = c("Factorial", vec![l]);
                 }
+                "!!" => {
+                    if min > 610 {
+                        break;
+                    }
+                    self.adv();
+                    l = c("Factorial2", vec![l]);
+                }
+                "'" if self.math && l.is_number() => return self.err("A prime marks the derivative of a function, as in y'. A number has none"),
                 "'" => {
                     self.adv();
                     l = match &*l {
@@ -388,6 +582,11 @@ impl Parser {
                         }
                         _ => Expr::apply(c("Derivative", vec![Expr::from(1)]), vec![l]),
                     };
+                    // y'(0) is a value of y', not a product
+                    if self.math && self.is("(") && self.glued() {
+                        self.adv();
+                        l = Expr::apply(l, self.args(")")?);
+                    }
                 }
                 "&" => {
                     if min > 90 {
@@ -437,7 +636,11 @@ impl Parser {
                         break;
                     }
                     self.adv();
+                    let k = self.i;
                     let r = self.expr(590)?;
+                    if self.math {
+                        self.clear_exponent(&l, k)?;
+                    }
                     l = c("Power", vec![l, r]);
                 }
                 "==" | "!=" | "<" | ">" | "<=" | ">=" | "===" | "=!=" => {
@@ -476,7 +679,9 @@ impl Parser {
                     }
                     self.adv();
                     let r = self.expr(291)?;
-                    l = c("Equal", vec![l, r]);
+                    let mut a = l.args_of("Equal").map_or(vec![l.clone()], |v| v.to_vec());
+                    a.push(r);
+                    l = c("Equal", a);
                 }
                 _ => {
                     let (lp, rp, h) = match op {
@@ -525,6 +730,22 @@ impl Parser {
         }
         Ok(l)
     }
+    /// e^2x and x^1/2 are written for two different things; ask rather than choose.
+    fn clear_exponent(&self, base: &Expr, k: usize) -> R<()> {
+        let k = k + matches!(self.toks[k].0, Tok::Op("-")) as usize;
+        if self.i != k + 1 || !self.num_at(k) || !self.glued() {
+            return Ok(());
+        }
+        let Tok::Num(n) = &self.toks[k].0 else { return Ok(()) };
+        match self.tok() {
+            Tok::Id(v) if base.is_number() || base.is_sym("E") => {
+                let b = if base.is_sym("E") { "e".into() } else { base.to_string() };
+                self.err(format!("“{b}^{n}{v}” can be read two ways. Write {b}^({n}{v}) or {b}^{n}*{v}"))
+            }
+            Tok::Op("/") if n.is_int(1) && self.num_at(self.i + 1) && !self.toks[self.i + 1].2 => self.err("Put brackets around a fraction in an exponent, as in x^(1/2)"),
+            _ => Ok(()),
+        }
+    }
     fn args(&mut self, close: &str) -> R<Vec<Expr>> {
         let mut a = vec![];
         if self.eat(close) {
@@ -557,6 +778,10 @@ impl Parser {
                 return self.err("An exponent needs something to its left");
             }
             Tok::Id(s) => return self.name(s),
+            Tok::Sub(_) => {
+                self.i -= 1;
+                return self.err("A subscript needs a letter to its left");
+            }
             Tok::Op("(") => {
                 let e = self.expr(0)?;
                 if self.is(",") && self.math {
@@ -581,7 +806,7 @@ impl Parser {
                 negate(e)
             }
             Tok::Op("+") => self.expr(480)?,
-            Tok::Op("!") => Expr::call("Not", vec![self.expr(230)?]),
+            Tok::Op("!") if !self.math => Expr::call("Not", vec![self.expr(230)?]),
             Tok::Eof => return self.err("The input ends too early"),
             Tok::Op(o) => {
                 self.i -= 1;
@@ -593,35 +818,146 @@ impl Parser {
         if !self.math {
             return Ok(Expr::sym(&s));
         }
+        let at = self.i - 1;
         let paren = self.is("(");
         if self.is("[") {
             return Ok(Expr::sym(func(&s).unwrap_or(&s)));
         }
+        let lo = s.to_ascii_lowercase();
+        let follows = self.starts_operand() || self.is("^") || self.is("|");
+        let after_number = at > 0 && self.num_at(at - 1);
+        // 5 min, 30 sec, 3kg; also kg after any other factor
+        let unit = UNITS.contains(&lo.as_str()) && if func(&s).is_some() { after_number && !follows } else { after_number || self.joined(at) };
+        if unit {
+            self.i = at;
+            return self.err(format!("“{s}” looks like a unit. I convert units, as in 5 miles to km, but can't use them inside a formula. If you mean a product, put * between the letters"));
+        }
         if let Some(f) = func(&s) {
             return self.math_call(f, &s);
         }
-        if let Some((_, n)) = NAMES.iter().find(|(a, _)| *a == s) {
+        if let Some((_, n)) = NAMES.iter().find(|(a, _)| *a == s || *a == lo && lo.len() > 1) {
             return Ok(Expr::sym(n));
         }
-        let first = s.chars().next().unwrap();
-        if paren && (matches!(s.as_str(), "f" | "g" | "h") || (first.is_uppercase() && s.len() > 1)) {
+        let mut ch = s.chars();
+        let (first, n) = (ch.next().unwrap(), s.chars().count());
+        if n == 1 {
+            return self.letter(s);
+        }
+        if GREEK.contains(&lo.as_str()) || crate::is_constant(&s) {
+            return Ok(Expr::sym(&s));
+        }
+        if paren && first.is_uppercase() && n > 3 && ch.any(|c| c.is_lowercase()) {
             self.adv();
             let a = self.args(")")?;
             return Ok(Expr::call(&s, a));
         }
-        let n = s.chars().count();
-        if (2..=4).contains(&n) && s.chars().all(|c| c.is_ascii_lowercase()) && !GREEK.contains(&s.as_str()) {
-            // "xy" means x times y. "xe" and "2pir" also resolve sensibly.
-            let mut f = vec![];
-            let mut rest = s.as_str();
-            while !rest.is_empty() {
-                let (h, t) = if let Some(t) = rest.strip_prefix("pi") { ("pi", t) } else { rest.split_at(1) };
-                f.push(Expr::sym(NAMES.iter().find(|(a, _)| *a == h).map_or(h, |x| x.1)));
-                rest = t;
+        if let Some(p) = spell(&s, self.starts_operand()) {
+            // One factor, so that 1/xsinx divides by all of it
+            let end = self.toks.len() - self.i;
+            self.respell(at, p);
+            self.i = at;
+            let mut e = self.expr(TIMES + 1)?;
+            while self.toks.len() - self.i > end {
+                e = times(e, self.expr(TIMES + 1)?);
             }
-            return Ok(Expr::call("Times", f));
+            return Ok(e);
         }
-        Ok(Expr::sym(&s))
+        if s.contains(|c: char| c.is_ascii_digit()) {
+            if s[first.len_utf8()..].chars().all(|c| c.is_ascii_digit()) {
+                return Ok(Expr::sym(&s));
+            }
+            self.i = at;
+            return self.err(format!("I can't tell what “{s}” means. Write powers with ^, as in x^2, and put brackets around the argument of a function, as in sin(2x)"));
+        }
+        if matches!(lo.as_str(), "dx" | "dy" | "dt" | "du" | "dz") {
+            self.i = at;
+            return self.err(format!("“{s}” belongs to an integral or a derivative, as in integrate x^2 dx or dy/dx = 2x"));
+        }
+        // Alone, or joined to something by a space, by and at are words
+        let beside = self.joined(at) || self.starts_operand() && !self.glued() || at == 0 && *self.tok() == Tok::Eof;
+        let Some(p) = product(&s).filter(|_| !(EITHER.contains(&lo.as_str()) && beside)) else {
+            self.i = at;
+            if n < 4 && s.contains(['E', 'I']) {
+                return self.err(format!("In “{s}”, E would be 2.718... and I the imaginary unit. For quantities, use other letters"));
+            }
+            return self.err(no_such_word(&s));
+        };
+        // An exponent belongs to the last letter only: ax^2 is a x^2
+        let mut f: Vec<Expr> = p.iter().map(|h| Expr::sym(NAMES.iter().find(|(a, _)| a == h).map_or(h, |x| x.1))).collect();
+        let last = f.pop().unwrap();
+        f.push(self.climb(last, 590)?);
+        Ok(Expr::call("Times", f))
+    }
+    /// Is token k multiplied by an operand that a space separates from it?
+    fn joined(&self, k: usize) -> bool {
+        self.toks[k].2 && k > 0 && matches!(&self.toks[k - 1].0, Tok::Num(_) | Tok::Id(_) | Tok::Pat(..) | Tok::Sub(_) | Tok::Op(")" | "}" | "]" | "!" | "'" | "|"))
+    }
+    fn respell(&mut self, k: usize, new: Vec<Tok>) {
+        let (_, pos, space) = self.toks[k];
+        self.toks.splice(k..=k, new.into_iter().enumerate().map(|(j, t)| (t, pos, space && j == 0)));
+    }
+    /// Split sinxcosx here, so that the argument of the sine can end inside it.
+    fn unglue(&mut self) {
+        if let Tok::Id(s) = self.tok() {
+            let next = matches!(self.toks[self.i + 1].0, Tok::Num(_) | Tok::Id(_) | Tok::Op("("));
+            if let Some(t) = spell(s, next).filter(|_| func(s).is_none()) {
+                self.respell(self.i, t);
+            }
+        }
+    }
+    fn letter(&mut self, s: String) -> R<Expr> {
+        // x_1 and x₁
+        if self.glued() {
+            let sub = match (self.tok().clone(), self.toks.get(self.i + 1)) {
+                (Tok::Sub(n), _) => Some((1, n.to_string())),
+                (Tok::Op("_"), Some((Tok::Num(n), _, false))) => Some((2, n.to_string())),
+                (Tok::Op("_"), Some((Tok::Id(n), _, false))) if n.len() == 1 => Some((2, n.clone())),
+                _ => None,
+            };
+            if let Some((k, n)) = sub {
+                self.i += k;
+                return Ok(Expr::sym(&format!("{s}{n}")));
+            }
+        }
+        if !self.is("(") || !self.glued() {
+            return Ok(Expr::sym(&s));
+        }
+        if matches!(s.as_str(), "f" | "g" | "h") {
+            self.adv();
+            return Ok(Expr::call(&s, self.args(")")?));
+        }
+        // y(x) is a value of the function y, while a(x + 1) is a product
+        if let [_, (Tok::Id(x), ..), (Tok::Op(")"), ..), ..] = &self.toks[self.i..] {
+            if matches!(x.as_str(), "x" | "t") && *x != s {
+                let x = Expr::sym(x);
+                self.i += 3;
+                return Ok(Expr::call(&s, vec![x]));
+            }
+        }
+        if s == "y" && self.num_at(self.i + 1) && matches!(self.toks.get(self.i + 2), Some((Tok::Op(")"), ..))) {
+            return self.err("y(…) here is a value of the function y. Give the differential equation too, as in y' = y, y(0) = 1, or write y*(…) for a product");
+        }
+        // C(5, 2)
+        let mut depth = 0;
+        let comma = self.toks[self.i..].iter().take_while(|t| {
+            depth += match t.0 {
+                Tok::Op("(" | "{" | "[") => 1,
+                Tok::Op(")" | "}" | "]") => -1,
+                _ => 0,
+            };
+            depth > 0
+        });
+        if comma.filter(|t| t.0 == Tok::Op(",")).count() == 0 {
+            return Ok(Expr::sym(&s));
+        }
+        let k = self.i;
+        self.adv();
+        let a = self.args(")")?;
+        if s == "C" && a.len() == 2 {
+            return Ok(Expr::call("Binomial", a));
+        }
+        self.i = k;
+        self.err(format!("I don't know the function “{s}”. For combinations write C(5, 2) or 5 choose 2"))
     }
     /// sin(x), sin x, sin^2 x, sin^-1(x), log_2(x)
     fn math_call(&mut self, f: &'static str, typed: &str) -> R<Expr> {
@@ -629,6 +965,9 @@ impl Parser {
         let mut base = None;
         if self.eat("_") {
             base = Some(self.prefix()?);
+        } else if let Tok::Sub(n) = *self.tok() {
+            self.adv();
+            base = Some(Expr::from(n));
         }
         if let Tok::Pat(_, 0, n, _) = self.tok().clone() {
             self.adv();
@@ -641,9 +980,33 @@ impl Parser {
         } else if self.starts_operand() || self.is("-") || self.is("|") || (self.is("[") && self.math) {
             // Without parentheses the argument is the following product, stopping at the next function.
             let neg = self.eat("-");
+            self.unglue();
             let mut e = self.expr(TIMES + 1)?;
-            while self.starts_operand() && !matches!(self.tok(), Tok::Id(s) if func(s).is_some()) && !self.is("(") {
+            loop {
+                self.unglue();
+                if !self.starts_operand() || matches!(self.tok(), Tok::Id(s) if func(s).is_some()) {
+                    break;
+                }
+                if self.is("(") {
+                    // sin 2(x+1), but sin x (x+1) ends at the space
+                    if !self.glued() {
+                        break;
+                    }
+                    if !e.is_number() {
+                        return self.err(format!("Put brackets around the argument of {typed}, as in {typed}(x)"));
+                    }
+                }
+                self.beside()?;
                 e = times(e, self.expr(TIMES + 1)?);
+            }
+            // sin pi/6 is meant as a whole; sin x/2 and sqrt 2/2 could go either way
+            if self.is("/") && self.glued() && self.num_at(self.i + 1) && !self.toks[self.i + 1].2 && typed != "√" {
+                let circular = matches!(f, "Sin" | "Cos" | "Tan" | "Sec" | "Csc" | "Cot") && e.contains(&Expr::sym("Pi")) || f.starts_with("Arc");
+                if !circular || !e.variables().is_empty() {
+                    return self.err(format!("I can't tell where the argument of {typed} ends. Write {typed}(a/b) or {typed}(a)/b"));
+                }
+                self.adv();
+                e = divide(e, self.prefix()?);
             }
             vec![if neg { negate(e) } else { e }]
         } else {
@@ -692,9 +1055,25 @@ fn divide(l: Expr, r: Expr) -> Expr {
     times(l, Expr::call("Power", vec![r, Expr::from(-1)]))
 }
 
+/// 2 1/2 is two and a half.
+fn mixed_numbers(t: &mut Vec<(Tok, usize, bool)>) {
+    let mut k = 0;
+    while k + 3 < t.len() {
+        if let [(Tok::Num(w), ..), (Tok::Num(a), _, true), (Tok::Op("/"), _, false), (Tok::Num(b), _, false)] = &t[k..k + 4] {
+            let lone = k == 0 || !matches!(t[k - 1].0, Tok::Op("^" | "/" | "_") | Tok::Num(_));
+            if let (true, Some(w), Some(a), Some(b)) = (lone, w.as_int(), a.as_int(), b.as_int()) {
+                if a < b && !a.is_zero() {
+                    t[k].0 = Tok::Num(Expr::rat(Rat::from(w.clone()) + Rat::new(a.clone(), b.clone())));
+                    t.drain(k + 1..k + 4);
+                }
+            }
+        }
+        k += 1;
+    }
+}
 fn run(src: &str, math: bool) -> R<Expr> {
     let chars: Vec<char> = src.chars().collect();
-    let mut lx = Lexer { s: &chars, i: 0, math };
+    let mut lx = Lexer { s: &chars, i: 0, math, open: 0 };
     let mut toks = vec![];
     loop {
         let t = lx.next()?;
@@ -703,6 +1082,9 @@ fn run(src: &str, math: bool) -> R<Expr> {
         if end {
             break;
         }
+    }
+    if math {
+        mixed_numbers(&mut toks);
     }
     let mut p = Parser { toks, i: 0, math, depth: 0 };
     if *p.tok() == Tok::Eof {
@@ -766,6 +1148,49 @@ mod tests {
         assert_eq!(m("√(2)"), "Sqrt[2]");
         assert_eq!(m("0.1"), "1/10");
         assert_eq!(m("log_2(8)"), "Log[2,8]");
+    }
+    #[test]
+    fn letters_side_by_side() {
+        for (q, want) in [
+            ("ax^2+bx+c", "Plus[Times[a,Power[x,2]],Times[b,x],c]"),
+            ("2ab^2", "Times[2,Times[a,Power[b,2]]]"),
+            ("(xy)^2", "Power[Times[x,y],2]"),
+            ("xe^x", "Times[x,Power[E,x]]"),
+            ("e^kt", "Power[E,Times[k,t]]"),
+            ("1/ab^2", "Times[1,Power[Times[a,Power[b,2]],-1]]"),
+            ("2pirh", "Times[2,Times[Pi,r,h]]"),
+            ("xsinx", "Times[x,Sin[x]]"),
+            ("sinx cosx", "Times[Sin[x],Cos[x]]"),
+            ("sinxcosx", "Times[Sin[x],Cos[x]]"),
+            ("1/xsinx", "Times[1,Power[Times[x,Sin[x]],-1]]"),
+            ("sin 2xcos x", "Times[Sin[Times[2,x]],Cos[x]]"),
+            ("sin2x", "Sin[Times[2,x]]"),
+            ("sin2xcos3x", "Times[Sin[Times[2,x]],Cos[Times[3,x]]]"),
+            ("log2(8)", "Log[2,8]"),
+            ("log₂8", "Log[2,8]"),
+            ("ln2", "Log[2]"),
+            ("ax + by = c", "Equal[Plus[Times[a,x],Times[b,y]],c]"),
+            ("PV = nRT", "Equal[Times[P,V],Times[n,R,T]]"),
+            ("x_1 + x2", "Plus[x1,x2]"),
+            ("y(x)", "y[x]"),
+            ("C(5,2)", "Binomial[5,2]"),
+            ("sin pi/6", "Sin[Times[Pi,Power[6,-1]]]"),
+            ("√2/2", "Times[Sqrt[2],Power[2,-1]]"),
+            ("3!!", "Factorial2[3]"),
+            ("1,000,000 + 10 000", "Plus[1000000,10000]"),
+            ("gcd(12,180)", "GCD[12,180]"),
+            ("2 1/2", "5/2"),
+        ] {
+            assert_eq!(m(q), want, "{q}");
+        }
+        // Words, units and ambiguous spellings are refused by name
+        for q in [
+            "is", "show", "in", "ten", "the x", "x is 2", "2x show", "cost", "since", "stand", "asinx", "x at 3", "2 by 3", "5 kg", "3 cm + 2", "5 min", "C3H8", "x2y", "plot3d(x)", "2 3", "1 2 3",
+            "5 x 3", "e^2x", "x^1/2", "sin x/2", "sqrt 2/2", "sin x(x+1)", "2025-01-01", "0x1F", "$5", "y(0)", "P(5,2)", "dx", "V = IR", "balance H2", "sin2(x)", "log2x", "foo(x)", "hello",
+        ] {
+            assert!(parse_math(q).is_err(), "{q} was read as {}", m(q));
+        }
+        assert!(parse_math("2x show").unwrap_err().msg.contains("“show”"));
     }
     #[test]
     fn errors_are_reported_not_panicked() {
