@@ -230,6 +230,9 @@ impl Kernel {
         let int = |k: usize| r.args().get(k).and_then(|x| x.as_i64()).filter(|n| *n != i64::MIN);
         let items = var.is_some() && r.len() == 1 && r.args()[0].is_list();
         if !items && (r.len() > 3 || (0..r.len()).any(|k| int(k).is_none())) {
+            if e.head_sym().is_some_and(|h| self.reg.behind(h, e.len()).is_some()) {
+                return self.args(e.clone(), 0, base);
+            }
             let shown = self.closed(&e.args()[1])?.0;
             return self.cx.refuse(Kind::Unsupported, format!("The range {shown} is not made of whole numbers"));
         }
@@ -251,6 +254,10 @@ impl Kernel {
                 return self.cx.refuse(Kind::Input, format!("The range {shown} never moves on, because its step is 0"));
             }
             let n = ((end as i128 - next as i128) / step as i128 + 1).max(0) as u64;
+            // A formula for the sum beats adding this many terms.
+            if n > 5000 && what == What::Sum && self.reg.behind(sym::SUM, e.len()).is_some() {
+                return self.args(e.clone(), 0, base);
+            }
             if what != What::Do {
                 // 24 bytes per element; ask for them before starting, not when they are gone.
                 _room = Some(self.cx.reserve(n.saturating_mul(24))?);

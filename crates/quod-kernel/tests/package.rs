@@ -58,3 +58,40 @@ fn a_package_from_outside() {
     // Two packages may not define the same name.
     assert!(Registry::new(&[PACKAGE, PACKAGE]).is_err());
 }
+/// An older implementation is asked exactly where the newer one of the same name has nothing to say.
+#[test]
+fn a_package_that_stands_behind() {
+    fn old(cx: &mut Cx, a: &[Expr]) -> Result<Out, Stop> {
+        cx.rests_on(Basis::Unchecked);
+        Ok(if a.len() == 3 || a[0].is_sym("known") { Out::Done(Expr::from(7)) } else { Out::Same })
+    }
+    let old = Package {
+        name: "old",
+        version: "1",
+        prelude: "",
+        functions: const {
+            &[
+                Function::new("Harmonic", "").args(1, 1).run(Basis::Exact, old),
+                Function::new("Length", "").args(1, 3).run(Basis::Exact, old),
+                Function::new("Sum", "").args(2, 2).attrs(quod_kernel::attr::HOLD_ALL).run(Basis::Exact, |_, a| Ok(if a[1].args()[2].as_int().is_none() { Out::Done(Expr::sym("closed")) } else { Out::Same })),
+                Function::new("Cos", "").args(1, 1).run(Basis::Exact, old).domain("# > 5 &"),
+                Function::new("OnlyOld", "").args(1, 1).run(Basis::Exact, old),
+            ]
+        },
+    };
+    let mut k = Kernel::new(Registry::backed(&[PACKAGE], &[old]).unwrap());
+    let mut show = |s: &str| match k.input(s).unwrap().value() {
+        Ok(v) => v.to_string(),
+        Err(r) => r.text.clone(),
+    };
+    for (q, a) in [
+        ("Harmonic[4]", "25/12"), ("Harmonic[known]", "7"), ("Harmonic[u]", "Harmonic[u]"), ("Length[{1,2}]", "2"), ("Length[1,2,3]", "7"),
+        ("Sum[k,{k,1,n}]", "closed"), ("Sum[k,{k,1,3}]", "6"), ("Table[n=j;Sum[k,{k,1,j}],{j,2}]", "{1, 3}"), ("OnlyOld[known]", "7"), ("Cos[2]", "Indeterminate"),
+        ("Harmonic[1,2]", "Harmonic takes 1 argument but was given 2"),
+    ] {
+        assert_eq!(show(q), a, "{q}");
+    }
+    assert_eq!(k.input("Harmonic[4]").unwrap().grade(), Grade::Exact);
+    assert_eq!(k.input("Harmonic[known]").unwrap().grade(), Grade::Unverified);
+    assert!(Registry::backed(&[], &[old, old]).is_err());
+}

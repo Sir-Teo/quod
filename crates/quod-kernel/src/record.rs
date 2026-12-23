@@ -267,7 +267,7 @@ impl Kernel {
             Some(f) => s == sym::IF || s != sym::POWER && f.attrs & attr::CANONICAL == 0 && matches!(f.imp, Imp::Run(..) | Imp::Parts(_)),
         });
         same || !v.is_atom() && q == v || q.head_sym() == Some(sym::SQRT) && half(v)
-            || v.any(&mut |t| t.head_sym().and_then(|s| self.reg.get(s)).is_some_and(|f| matches!(f.imp, Imp::Search(..))))
+            || v.any(&mut |t| t.head_sym().is_some_and(|s| self.reg.searches(s)))
     }
     /// Collect the lines of explanations from now on, or stop doing so.
     pub fn explain(&mut self, on: bool) {

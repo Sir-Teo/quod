@@ -220,6 +220,8 @@ pub struct Package {
 struct Entry {
     f: Function,
     domain: Option<Expr>,
+    /// Asked where `f` leaves the call as it is or does not take that many arguments.
+    behind: Option<Function>,
 }
 /// Built once and then shared read-only between kernels and threads.
 #[derive(Default)]
@@ -234,9 +236,16 @@ type Group = [Option<Box<Entry>>; 64];
 impl Registry {
     /// The packages of this crate, and `more`.
     pub fn new(more: &[Package]) -> Result<Arc<Registry>, String> {
-        let packages = [crate::PACKAGES, more].concat();
+        Registry::backed(more, &[])
+    }
+    /// As `new`. The functions of `backing` step behind those of the same name: they are asked where the others have
+    /// nothing to say, and lend them the numeric form, derivative and domain that they lack. So an older implementation
+    /// stays in use exactly as far as nothing has replaced it.
+    pub fn backed(more: &[Package], backing: &[Package]) -> Result<Arc<Registry>, String> {
+        let packages = [crate::PACKAGES, more, backing].concat();
+        let first = packages.len() - backing.len();
         let mut r = Registry::default();
-        for p in &packages {
+        for (k, p) in packages.iter().enumerate() {
             r.packages.push((p.name, p.version));
             for f in p.functions {
                 let id = Sym::new(f.name).id();
@@ -247,8 +256,21 @@ impl Registry {
                 let domain = if f.domain.is_empty() { None } else { Some(read(f.domain)?) };
                 f.derivative.iter().try_for_each(|d| read(d).map(drop))?;
                 let place = &mut r.by_id[id / 64].get_or_insert_with(|| Box::new([const { None }; 64]))[id % 64];
-                if place.replace(Box::new(Entry { f: *f, domain })).is_some() {
-                    return Err(format!("{} is defined twice, the second time by {}", f.name, p.name));
+                match place {
+                    None => *place = Some(Box::new(Entry { f: *f, domain, behind: None })),
+                    Some(e) if k >= first && e.behind.is_none() => {
+                        e.behind = Some(*f);
+                        if let (None, Some(n)) = (e.f.numeric, f.numeric) {
+                            e.f = e.f.numeric(n);
+                        }
+                        if e.f.derivative.is_empty() {
+                            e.f.derivative = f.derivative;
+                        }
+                        if e.domain.is_none() {
+                            (e.f.domain, e.domain) = (f.domain, domain);
+                        }
+                    }
+                    _ => return Err(format!("{} is defined twice, the second time by {}", f.name, p.name)),
                 }
             }
         }
@@ -271,6 +293,15 @@ impl Registry {
     #[inline]
     pub fn get(&self, s: Sym) -> Option<&Function> {
         self.entry(s).map(|e| &e.f)
+    }
+    /// What to ask where the function has nothing to say to `n` arguments.
+    #[inline]
+    pub(crate) fn behind(&self, s: Sym, n: usize) -> Option<&Function> {
+        self.entry(s)?.behind.as_ref().filter(|f| f.takes(n))
+    }
+    /// Does it look for an answer, so that a call left standing means that none was found?
+    pub(crate) fn searches(&self, s: Sym) -> bool {
+        self.entry(s).is_some_and(|e| [Some(&e.f), e.behind.as_ref()].into_iter().flatten().any(|f| matches!(f.imp, Imp::Search(..))))
     }
     /// Where the call of `s` with these arguments is defined.
     pub(crate) fn domain(&self, s: Sym, args: &[Expr]) -> Option<Expr> {

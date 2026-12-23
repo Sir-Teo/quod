@@ -1,6 +1,7 @@
 //! Calls of the functions of the table: arity, domain, numeric form, and what the result depends on.
 use super::*;
 use crate::arithmetic::arith;
+use quod_check::Proof;
 use quod_num::RealBall;
 
 impl Kernel {
@@ -8,9 +9,11 @@ impl Kernel {
         let Some(f) = self.reg.get(h) else { return Ok(self.rebuild(Expr::symbol(h), Some(&e), base)) };
         let (imp, (lo, hi), numeric, n) = (f.imp, f.arity, f.numeric, self.vals.len() - base);
         let (has_domain, binds) = (!f.domain.is_empty(), f.binds);
+        let behind = self.reg.behind(h, n).map(|f| (f.imp, f.binds));
         // Rules by which numbers are computed, and searches, take what they do not know for an unknown number.
         let looks = matches!(imp, Imp::Run(..)) && f.attrs & (attr::NUMERIC | attr::GENERIC) == 0;
-        if n < lo || n > hi {
+        let takes = lo <= n && n <= hi;
+        if !takes && behind.is_none() {
             let want = if lo == hi { format!("{lo}") } else if hi == usize::MAX { format!("at least {lo}") } else { format!("{lo} to {hi}") };
             return self.cx.refuse(Kind::Input, format!("{h} takes {want} argument{} but was given {n}", if want == "1" || want == "at least 1" { "" } else { "s" }));
         }
@@ -22,60 +25,11 @@ impl Kernel {
             }
         }
         let mut proof = None;
-        let mut out = match imp {
-            Imp::Core => return Ok(self.rebuild(Expr::symbol(h), Some(&e), base)),
-            Imp::Inert => Ok(Out::Same),
-            // Whatever it said about the `If`, it might be another thing about the branch.
-            Imp::Run(..) if looks && self.vals[base..].iter().any(|v| v.head_sym() == Some(sym::IF)) => Ok(Out::Same),
-            Imp::Run(by, f) => {
-                let r = self.lend(base, f);
-                if !matches!(r, Ok(Out::Same)) {
-                    self.cx.used.join(&Prov::basis_of(by));
-                }
-                r
-            }
-            Imp::Parts(f) => {
-                let v: Vec<Val> = self.vals[base..].iter().zip(&self.vprov[base..]).map(|(v, p)| Val::new(v.clone(), p.clone())).collect();
-                let r = self.lend(base, |cx, _| f(cx, &v));
-                if !matches!(r, Ok(Out::Same)) {
-                    // Such a function says itself what the result depends on, by passing on guarded elements.
-                    self.vprov[base..].fill(Prov::NONE);
-                }
-                r
-            }
-            Imp::Search(f, answers) => {
-                let found = self.lend(base, f);
-                let (v, basis) = match found {
-                    Err(s) => (Err(s), Basis::Exact),
-                    Ok(Found::Nothing) => (Ok(None), Basis::Exact),
-                    Ok(Found::Proved(v, p)) if !p.is_trivial() && answers(&self.vals[base..], &v, p.claim()) => {
-                        proof = Some(Arc::new(p));
-                        (Ok(Some(v)), Basis::Exact)
-                    }
-                    // A proof of something else, or of nothing, is not evidence for this answer.
-                    Ok(Found::Proved(v, _) | Found::Weak(v, Basis::Exact)) => (Ok(Some(v)), Basis::Unchecked),
-                    Ok(Found::Weak(v, b)) => (Ok(Some(v)), b),
-                };
-                match v {
-                    Err(s) => Err(s),
-                    // The question again: nothing was found.
-                    Ok(Some(v)) if v.head().is(h) && v.args() == &self.vals[base..] => Ok(Out::Same),
-                    Ok(None) => Ok(Out::Same),
-                    Ok(Some(v)) => {
-                        if let Some(p) = &proof {
-                            self.cx.used = std::mem::take(&mut self.cx.used).vouched();
-                            self.cx.todo.extend(p.conditions().iter().map(|c| Cond::new(c.clone(), Why::Rewrite)));
-                        }
-                        self.cx.used.join(&Prov::basis_of(basis));
-                        // The checker compares where both sides are defined. A variable that only the question has, as in
-                        // an integral from 0 to 1, is no matter of the answer.
-                        let bound = binds.map_or(vec![], |f| f(&self.vals[base..]));
-                        let args = self.vals[base..].to_vec();
-                        args.iter().try_for_each(|a| self.cx.needs(a, std::slice::from_ref(&v), &|c| bound.iter().any(|x| c.contains(x)))).map(|_| Out::Eval(v))
-                    }
-                }
-            }
-        };
+        let mut out = if takes { self.rule(h, imp, binds, looks, base, &mut proof) } else { Ok(Out::Same) };
+        if let (Ok(Out::Same), Some((imp, binds))) = (&out, behind) {
+            (self.cx.used, self.cx.todo) = (Prov::NONE, vec![]);
+            out = self.rule(h, imp, binds, looks, base, &mut proof);
+        }
         if let Ok(Out::Same) = out {
             // Nothing was done, so nothing that was looked at matters.
             (self.cx.used, self.cx.todo) = (Prov::NONE, vec![]);
@@ -115,6 +69,62 @@ impl Kernel {
             self.push(Frame::Proof(p))?;
         }
         self.finish(out, p, looks)
+    }
+    /// Ask one implementation about the arguments from `base` on.
+    fn rule(&mut self, h: Sym, imp: Imp, binds: Option<fn(&[Expr]) -> Vec<Expr>>, looks: bool, base: usize, proof: &mut Option<Arc<Proof>>) -> R<Out> {
+        match imp {
+            Imp::Core | Imp::Inert => Ok(Out::Same),
+            // Whatever it said about the `If`, it might be another thing about the branch.
+            Imp::Run(..) if looks && self.vals[base..].iter().any(|v| v.head_sym() == Some(sym::IF)) => Ok(Out::Same),
+            Imp::Run(by, f) => {
+                let r = self.lend(base, f);
+                if !matches!(r, Ok(Out::Same)) {
+                    self.cx.used.join(&Prov::basis_of(by));
+                }
+                r
+            }
+            Imp::Parts(f) => {
+                let v: Vec<Val> = self.vals[base..].iter().zip(&self.vprov[base..]).map(|(v, p)| Val::new(v.clone(), p.clone())).collect();
+                let r = self.lend(base, |cx, _| f(cx, &v));
+                if !matches!(r, Ok(Out::Same)) {
+                    // Such a function says itself what the result depends on, by passing on guarded elements.
+                    self.vprov[base..].fill(Prov::NONE);
+                }
+                r
+            }
+            Imp::Search(f, answers) => {
+                let found = self.lend(base, f);
+                let (v, basis) = match found {
+                    Err(s) => (Err(s), Basis::Exact),
+                    Ok(Found::Nothing) => (Ok(None), Basis::Exact),
+                    Ok(Found::Proved(v, p)) if !p.is_trivial() && answers(&self.vals[base..], &v, p.claim()) => {
+                        *proof = Some(Arc::new(p));
+                        (Ok(Some(v)), Basis::Exact)
+                    }
+                    // A proof of something else, or of nothing, is not evidence for this answer.
+                    Ok(Found::Proved(v, _) | Found::Weak(v, Basis::Exact)) => (Ok(Some(v)), Basis::Unchecked),
+                    Ok(Found::Weak(v, b)) => (Ok(Some(v)), b),
+                };
+                match v {
+                    Err(s) => Err(s),
+                    // The question again: nothing was found.
+                    Ok(Some(v)) if v.head().is(h) && v.args() == &self.vals[base..] => Ok(Out::Same),
+                    Ok(None) => Ok(Out::Same),
+                    Ok(Some(v)) => {
+                        if let Some(p) = proof {
+                            self.cx.used = std::mem::take(&mut self.cx.used).vouched();
+                            self.cx.todo.extend(p.conditions().iter().map(|c| Cond::new(c.clone(), Why::Rewrite)));
+                        }
+                        self.cx.used.join(&Prov::basis_of(basis));
+                        // The checker compares where both sides are defined. A variable that only the question has, as in
+                        // an integral from 0 to 1, is no matter of the answer.
+                        let bound = binds.map_or(vec![], |f| f(&self.vals[base..]));
+                        let args = self.vals[base..].to_vec();
+                        args.iter().try_for_each(|a| self.cx.needs(a, std::slice::from_ref(&v), &|c| bound.iter().any(|x| c.contains(x)))).map(|_| Out::Eval(v))
+                    }
+                }
+            }
+        }
     }
     pub(super) fn sources_of(&mut self, v: &Expr) {
         if v.flags() & flag::OBJ != 0 {
