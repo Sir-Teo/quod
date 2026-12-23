@@ -7,7 +7,7 @@ use crate::eval::{self, Engine};
 use crate::natural::{self, interpret, main_var, Request};
 use crate::verdict::Verdict;
 use crate::verify::{self, verify, Question};
-use crate::{integrate, numeric, simplify as sp, solve, units};
+use crate::{cases, integrate, numeric, simplify as sp, solve, units};
 use quod_check::{self as check, Proof};
 use quod_expr::{to_mathml, to_tex, Expr, Node};
 use quod_num::{work, Rat};
@@ -144,18 +144,6 @@ pub fn no_answer(h: &str) -> String {
 fn unevaluated(h: &str, r: &Expr) -> bool {
     r.any(&mut |t| t.head_name() == Some(h)) && matches!(h, "Integrate" | "Limit" | "Solve" | "DSolve" | "Sum" | "Reduce" | "Series" | "Det" | "Inverse" | "Eigenvalues")
 }
-fn held_args(en: &mut Engine, h: &str, a: &[Expr]) -> Vec<Expr> {
-    a.iter()
-        .enumerate()
-        .map(|(k, x)| match (h, x.args_of("List")) {
-            // Keep the bound variable of {x, a, b} as a name
-            ("Sum" | "Plot" | "Product" | "NIntegrate", Some(v)) if k > 0 && !v.is_empty() => {
-                Expr::list(v.iter().enumerate().map(|(j, t)| if j == 0 { t.clone() } else { en.run(t).unwrap_or(t.clone()) }).collect())
-            }
-            _ => en.run(x).unwrap_or(x.clone()),
-        })
-        .collect()
-}
 /// Rewrite parts of an expression without evaluating anything.
 fn replace(e: &Expr, g: &dyn Fn(&Expr) -> Option<Expr>) -> Expr {
     match (g(e), e.node()) {
@@ -269,7 +257,7 @@ pub fn answer_expr(en: &mut Engine, e: &Expr, extras: bool) -> Result<Answer, St
     let mut out = Answer::new(title(h));
     out.input = Some(e.clone());
     if h == "Plot" {
-        let a = held_args(en, h, e.args());
+        let a = en.arguments(h, e.args())?;
         let [f0, sp] = &a[..] else { return Err("Write plots as Plot[f, {x, a, b}]".into()) };
         let Some([x, p, q]) = sp.args_of("List") else { return Err("Write plots as Plot[f, {x, a, b}]".into()) };
         let (Some(p), Some(q)) = (numeric::real(p), numeric::real(q)) else { return Err("The plot range must be real numbers".into()) };
@@ -368,7 +356,7 @@ pub fn answer_expr(en: &mut Engine, e: &Expr, extras: bool) -> Result<Answer, St
         return Ok(out);
     }
     let floaty = r.any(&mut |t| matches!(t.node(), Node::Real(_)));
-    let args = held_args(en, h, e.args());
+    let args = en.arguments(h, e.args()).unwrap_or_else(|_| e.args().to_vec());
     // The checker reads the question as typed, unless it uses definitions or operations that only the engine knows
     let typed: Vec<Expr> = e.args().iter().zip(&args).map(|(t, v)| if statement(t) && !en.is_defined(t) { t.clone() } else { v.clone() }).collect();
     let question = Question { head: h, typed: &typed, args: &args, warned: !warnings.is_empty() };
@@ -434,6 +422,10 @@ pub fn answer_expr(en: &mut Engine, e: &Expr, extras: bool) -> Result<Answer, St
             }
         }
     }
+    let joints = match (h, &args[..]) {
+        ("D", [f0, specs @ ..]) => cases::derivatives(f0, &verify::orders(specs).unwrap_or_default()).1.iter().flat_map(tidy_condition).collect(),
+        _ => vec![],
+    };
     // Conditions, derivation and picture
     match (h, &args[..]) {
         ("Integrate", [f0, x]) => {
@@ -461,6 +453,7 @@ pub fn answer_expr(en: &mut Engine, e: &Expr, extras: bool) -> Result<Answer, St
         }
         ("D", [f0, x]) => {
             out.conditions = conditions(&[&typed[0], f0, &r]);
+            out.conditions.extend(joints);
             if x.args_of("List").is_none() {
                 out.steps = vec![diff::steps(f0, x)];
                 let w = window(f0, x);
@@ -518,6 +511,7 @@ pub fn answer_expr(en: &mut Engine, e: &Expr, extras: bool) -> Result<Answer, St
                 out.plot = plot_of(&[f0.clone(), l.clone()], x, p - 4.0, p + 4.0);
             }
         }
+        ("D", _) => out.conditions.extend(joints),
         _ if readable(e) => {
             out.conditions = conditions(&[e]);
             let vs = r.variables();

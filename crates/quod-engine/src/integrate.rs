@@ -27,6 +27,21 @@ fn wrong(big: &Expr, x: &Expr, f0: &Expr) -> bool {
 
 /// Antiderivative of f0 with its derivation, or None if no method applies.
 pub fn integrate(f0: &Expr, x: &Expr) -> Ans {
+    if !crate::cases::has(f0, x) {
+        return ordinary(f0, x);
+    }
+    // The rules know |u| and its sign, and x |x|/2 reads better than two cases. But they take a derivative for all there is
+    // to say, and a function that jumps has one as well.
+    if !crate::cases::chooses(f0, x) {
+        let r = ordinary(f0, x);
+        if r.as_ref().is_some_and(|r| crate::cases::integral_proved(&r.0, f0, x)) {
+            return r;
+        }
+        return crate::cases::antiderivative(f0, x).or(r);
+    }
+    crate::cases::antiderivative(f0, x)
+}
+fn ordinary(f0: &Expr, x: &Expr) -> Ans {
     let mut c = Ctx { depth: 0, budget: 400, seen: vec![], fresh: 0 };
     // Cancel common factors first: (x^2-1)/(x-1) is just x + 1.
     let short = together(f0);
@@ -908,6 +923,19 @@ fn work_out(f0: &Expr, x: &Expr, a: &Expr, b: &Expr) -> Report {
         let (r, stopped) = work::limited(work::left().min(crate::eval::WORK) / 3, || integrate(f0, x));
         r.filter(|_| stopped.is_none())
     };
+    if symbolic && crate::cases::has(f0, x) {
+        // The pieces of the antiderivative meet, so that it holds from anywhere to anywhere. Poles show up in the test.
+        let found = || {
+            let (big, st) = anti().filter(|(big, _)| crate::cases::integral_proved(big, f0, x))?;
+            let v = simplify(&crate::cases::decided(&sub(&value_at(&big, x, b, true)?, &value_at(&big, x, a, false)?)));
+            let mut vars: Vec<Expr> = f0.variables().into_iter().chain(a.variables()).chain(b.variables()).filter(|y| y != x).collect();
+            vars.sort_by_key(|v| v.to_string());
+            vars.dedup();
+            let t = referee(f0, x, a, b, &vars, &[], Some(&v));
+            (t.differed + t.diverged == 0 && t.agreed >= 4).then(|| Report { value: finish(f0, x, a, b, v, st, false), conditions: vec![], tested: t.agreed })
+        };
+        return found().unwrap_or(plain(Definite::Unknown));
+    }
     if symbolic {
         return anti().map_or(plain(Definite::Unknown), |(big, st)| with_parameters(f0, x, a, b, &big, st));
     }
@@ -927,7 +955,8 @@ fn work_out(f0: &Expr, x: &Expr, a: &Expr, b: &Expr) -> Report {
         Err(n @ numeric::NoQuad::Diverges(_)) => Definite::Diverges(n.reason(x).trim_start_matches("This integral diverges: ").into()),
         Err(_) => Definite::Unknown,
     };
-    if let Some(o) = split_abs(f0, x, a, b, p, r) {
+    if crate::cases::has(f0, x) {
+        let o = crate::cases::definite(f0, x, a, b).map_or(Definite::Unknown, |(v, st)| Definite::Value(v, st, false));
         // The pieces must add up to the numerical value of the whole.
         return match numeric_value() {
             Definite::Numeric(n) => match o {
@@ -1024,39 +1053,6 @@ fn finite_inside(big: &Expr, x: &Expr, a: &Expr, b: &Expr) -> bool {
     };
     half(m, 1.0, r) && half(m, -1.0, p)
 }
-/// |u| changes formula where u crosses zero: integrate each side separately.
-fn split_abs(f0: &Expr, x: &Expr, a: &Expr, b: &Expr, p: f64, r: f64) -> Option<Definite> {
-    let mut inner = None;
-    f0.any(&mut |t| {
-        if inner.is_none() && t.head_name() == Some("Abs") && t.contains(x) {
-            inner = Some(t.args()[0].clone());
-        }
-        inner.is_some()
-    });
-    let u = inner?;
-    let Some(z) = crate::solve::solve(&u, x).filter(|z| z.complete && !z.approx) else { return Some(Definite::Unknown) };
-    let mut cuts: Vec<Expr> = z.roots.into_iter().filter(|c| numeric::real(c).is_some_and(|c| c > p && c < r)).collect();
-    cuts.sort_by(|a, b| numeric::real(a).unwrap().total_cmp(&numeric::real(b).unwrap()));
-    cuts.insert(0, a.clone());
-    cuts.push(b.clone());
-    let (mut parts, mut kids) = (vec![], vec![]);
-    for w in cuts.windows(2) {
-        let (l, h) = (endpoint(&w[0])?, endpoint(&w[1])?);
-        let m = if l.is_finite() && h.is_finite() { (l + h) / 2.0 } else if l.is_finite() { l + 1.0 } else if h.is_finite() { h - 1.0 } else { 0.0 };
-        let Some(um) = numeric::at(&u, x, m) else { return Some(Definite::Unknown) };
-        let sg = if um < 0.0 { neg(&u) } else { u.clone() };
-        match definite(&canon(&f0.subst_raw(&f("Abs", &u), &sg)), x, &w[0], &w[1]) {
-            Definite::Value(v, ..) => {
-                let piece = Expr::call("Integrate", vec![f0.clone(), Expr::list(vec![x.clone(), w[0].clone(), w[1].clone()])]);
-                kids.push(Step::new("On this piece the absolute value has a fixed sign", piece, v.clone(), vec![]));
-                parts.push(v);
-            }
-            _ => return Some(Definite::Unknown),
-        }
-    }
-    Some(Definite::Value(simplify(&plus(parts)), kids, false))
-}
-
 // ---------- integrals with parameters ----------
 /// Real points where F or f may break, in terms of the parameters.
 #[derive(Default)]

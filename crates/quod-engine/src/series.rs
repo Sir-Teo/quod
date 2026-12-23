@@ -1,5 +1,6 @@
 //! Generalized power series at 0+, and limits by Gruntz's algorithm.
 use crate::arith::*;
+use crate::cases;
 use crate::diff::d;
 use crate::numeric;
 use crate::simplify::{is_zero, simplify, together};
@@ -497,11 +498,15 @@ fn lim_inf(e: &Expr, x: &Expr, dp: u32) -> Option<Expr> {
         _ => return None,
     })
 }
+/// The sign of e for all large x.
+pub(crate) fn sign_far(e: &Expr, x: &Expr) -> Option<i32> {
+    sign_inf(&simplify(e), x, 0)
+}
 /// Functions whose behaviour this module knows; about any other f, nothing can be said.
 fn familiar(e: &Expr, x: &Expr) -> bool {
     !e.any(&mut |t| {
-        let plain = |h| numeric::supported(h) || matches!(h, "Plus" | "Times" | "Power" | "Gamma" | "Factorial" | "Binomial" | "Sign" | "Floor" | "Ceiling" | "Round" | "Mod" | "Quotient");
-        matches!(t.node(), quod_expr::Node::Fn(..)) && t.contains(x) && !t.head_name().is_some_and(plain)
+        let plain = |h| numeric::supported(h) || matches!(h, "Plus" | "Times" | "Power" | "Gamma" | "Factorial" | "Binomial" | "List" | "Less" | "LessEqual" | "Greater" | "GreaterEqual" | "Equal" | "Unequal" | "And" | "Or" | "Not");
+        matches!(t.node(), quod_expr::Node::Fn(..)) && t.contains(x) && !t.head_name().is_some_and(plain) && !cases::is_case(t)
     })
 }
 /// With i present, substitution may land on the wrong side of a branch cut: look at values.
@@ -617,38 +622,16 @@ pub fn at_infinity(e: &Expr, x: &Expr) -> Option<Expr> {
     if !familiar(&e, x) {
         return None;
     }
-    // Step functions: decide which side of the jump the argument approaches from.
-    let mut step = None;
-    e.any(&mut |t| {
-        if step.is_none() && t.contains(x) && matches!(t.head_name(), Some("Floor" | "Ceiling" | "Round" | "Mod" | "Quotient")) {
-            step = Some(t.clone());
-        }
-        step.is_some()
-    });
-    if let Some(t) = step {
-        let up = match t.head_name() {
-            Some("Floor") => false,
-            Some("Ceiling") => true,
-            _ => return None,
-        };
-        let u = t.args()[0].clone();
-        let l = at_infinity(&u, x)?;
-        if numeric::real(&l).is_none() || is_infinite(&l) {
+    // Cases settle to one of them, and steps to one side of the jump
+    if cases::has(&e, x) {
+        let g = cases::resolve(&e, &cases::Far(x), 0)?;
+        if cases::has(&g, x) {
             return None;
         }
-        let base = f("Floor", &l);
-        let v = if base == l {
-            match (sign_inf(&sub(&u, &l), x, 0)?, up) {
-                (1, true) => add(&l, &i(1)),
-                (-1, false) => sub(&l, &i(1)),
-                _ => l,
-            }
-        } else if up {
-            add(&base, &i(1))
-        } else {
-            base
-        };
-        return at_infinity(&e.subst_raw(&t, &v), x);
+        let l = at_infinity(&g, x)?;
+        // Several steps may move together, which what stands for them does not show: the values have to.
+        let several = l.is_sym("Indeterminate") && oscillating(&g, x).len() != 1;
+        return if several && !spread(&e, x) { None } else { Some(l) };
     }
     // Sine and cosine of a growing argument never settle; only bounds are usable.
     let osc = oscillating(&e, x);
@@ -660,24 +643,12 @@ pub fn at_infinity(e: &Expr, x: &Expr) -> Option<Expr> {
         return bounded(&e, x, osc);
     }
     // Extended-real arithmetic settles easy cases; it answers Indeterminate when unsure.
-    // It takes every function to be continuous, which a sign is not.
     let v = subst(&e, x, &infinity());
     let clean = !["Infinity", "ComplexInfinity", "Indeterminate"].iter().any(|n| v.contains(&s(n)));
-    let jumps = e.any(&mut |t| t.head_name() == Some("Sign") && t.contains(x));
     // 0^a is 0 only for a > 0, which nobody promised.
     let open = v.any(&mut |t| t.args_of("Power").is_some_and(|a| a[0].is_int(0)));
-    if (clean || v.is_sym("Infinity") || is_neg_infinity(&v)) && !jumps {
+    if clean || v.is_sym("Infinity") || is_neg_infinity(&v) {
         return if open || !approached(&e, x, &v) { None } else { Some(simplify(&v)) };
-    }
-    // |u| and sign(u) settle to one branch for large x.
-    let abs = |t: &Expr| t.args_of("Abs").or(t.args_of("Sign")).filter(|a| a[0].contains(x)).map(|a| a[0].clone());
-    if let Some(u) = { let mut u = None; e.any(&mut |t| { u = u.take().or(abs(t)); u.is_some() }); u } {
-        let sg = sign_inf(&u, x, 0)?;
-        if sg == 0 {
-            return None;
-        }
-        let g = e.subst_raw(&f("Abs", &u), &mul(&i(sg as i64), &u)).subst_raw(&f("Sign", &u), &i(sg as i64));
-        return at_infinity(&g, x);
     }
     let r = lim_inf(&open_logs(&to_exp(&e, x), x), x, 0)?;
     Some(simplify(&r))

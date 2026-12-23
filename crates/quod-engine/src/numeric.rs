@@ -169,6 +169,21 @@ pub fn eval(e: &Expr, env: &[(Expr, C)]) -> Option<C> {
             let k = a.chunks_exact(2).map(|p| truth(&p[0], env)).position(|t| t != Some(false))?;
             return truth(&a[2 * k], env).and_then(|_| eval(&a[2 * k + 1], env));
         }
+        ("Piecewise", 1 | 2) => {
+            for c in a[0].args_of("List")? {
+                let [v, c] = c.args_of("List")? else { return None };
+                if truth(c, env)? {
+                    return eval(v, env);
+                }
+            }
+            return a.get(1).map_or(Some(c(0.0, 0.0)), |r| eval(r, env));
+        }
+        ("Boole", 1) => return truth(&a[0], env).map(|b| c(b as i64 as f64, 0.0)),
+        ("UnitStep", _) => {
+            let v: Vec<f64> = a.iter().map(|x| real_at(x, env)).collect::<Option<_>>()?;
+            return Some(c(v.iter().all(|x| *x >= 0.0) as i64 as f64, 0.0));
+        }
+        ("Quotient", 2) => return Some(c((real_at(&a[0], env)? / real_at(&a[1], env)?).floor(), 0.0)),
         ("Max" | "Min", _) => {
             let mut it = a.iter().map(|x| real_at(x, env));
             let first = it.next()??;
@@ -229,6 +244,8 @@ pub fn eval(e: &Expr, env: &[(Expr, C)]) -> Option<C> {
         "Floor" if real => c(x.re.floor(), 0.0),
         "Ceiling" if real => c(x.re.ceil(), 0.0),
         "Round" if real => c(x.re.round_ties_even(), 0.0),
+        "IntegerPart" if real => c(x.re.trunc(), 0.0),
+        "FractionalPart" if real => c(x.re.fract(), 0.0),
         "Re" => c(x.re, 0.0),
         "Im" => c(x.im, 0.0),
         "Conjugate" => c(x.re, -x.im),
@@ -250,6 +267,11 @@ pub fn truth(e: &Expr, env: &[(Expr, C)]) -> Option<bool> {
         Some("LessEqual") => chain(&|a, b| a <= b),
         Some("Greater") => chain(&|a, b| a > b),
         Some("GreaterEqual") => chain(&|a, b| a >= b),
+        // Rounded values tell equal from different only where they are the same or clearly not.
+        Some(h @ ("Equal" | "Unequal")) if a.len() == 2 => {
+            let (p, q) = (real_at(&a[0], env)?, real_at(&a[1], env)?);
+            if p != q && (p - q).abs() < 1e-12 * (p.abs() + q.abs()) { None } else { Some((p == q) == (h == "Equal")) }
+        }
         Some("And") => a.iter().try_fold(true, |s, t| Some(s & truth(t, env)?)),
         Some("Or") => a.iter().try_fold(false, |s, t| Some(s | truth(t, env)?)),
         Some("Not") => Some(!truth(a.first()?, env)?),
@@ -335,7 +357,7 @@ pub fn complex_expr(v: C) -> Expr {
 pub fn supported_at_all(e: &Expr) -> bool {
     !e.any(&mut |t| {
         t.head_name().is_some_and(|h| {
-            !supported(h) && !matches!(h, "Plus" | "Times" | "Power" | "If" | "Max" | "Min" | "Mod" | "Binomial" | "Gamma" | "Factorial" | "Sign" | "Cbrt" | "Floor" | "Ceiling"
+            !supported(h) && !matches!(h, "Plus" | "Times" | "Power" | "If" | "Which" | "Piecewise" | "List" | "Boole" | "UnitStep" | "IntegerPart" | "FractionalPart" | "Quotient" | "Equal" | "Unequal" | "Max" | "Min" | "Mod" | "Binomial" | "Gamma" | "Factorial" | "Sign" | "Cbrt" | "Floor" | "Ceiling"
                 | "Round" | "Re" | "Im" | "Conjugate" | "Less" | "LessEqual" | "Greater" | "GreaterEqual" | "And" | "Or" | "Not")
         })
     })
@@ -437,6 +459,7 @@ pub fn ball(e: &Expr, env: &[(Expr, Ball)], p: usize) -> Option<Ball> {
                 None => x.powi(2)?.sqrt(),
             }
         }
+        _ if crate::cases::is_case(e) => ball(&crate::cases::resolve(e, &crate::cases::Within(env, p), 0)?, env, p),
         _ => None,
     }
 }

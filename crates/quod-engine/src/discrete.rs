@@ -302,7 +302,64 @@ pub fn null_space(m: &Mat) -> Mat {
 pub fn char_poly(m: &Mat, x: &Expr) -> Expr {
     let n = m.len();
     let a: Mat = (0..n).map(|r| (0..n).map(|c| if r == c { sub(&m[r][c], x) } else { m[r][c].clone() }).collect()).collect();
-    if n <= 6 { expand(&leibniz(&a)) } else { expand(&rref(&a).2) }
+    if n <= 6 {
+        return expand(&leibniz(&a));
+    }
+    if let Some(p) = det_rational(&a) {
+        return expand(&p);
+    }
+    // Without a division by an entry (Faddeev and LeVerrier): the coefficients come out as sums of products whatever the
+    // entries are.
+    let (mut b, mut p) = (identity(n), vec![i(1)]);
+    for k in 1..=n {
+        if work::stopped() {
+            break;
+        }
+        let Some(t) = dot(m, &b) else { break };
+        let c = norm(&mul(&q(-1, k as i64), &plus((0..n).map(|j| t[j][j].clone()).collect())));
+        b = t.into_iter().enumerate().map(|(r, row)| row.into_iter().enumerate().map(|(j, e)| norm(&if r == j { add(&e, &c) } else { e })).collect()).collect();
+        p.push(c);
+    }
+    p.reverse();
+    expand(&mul(&i(if n % 2 == 0 { 1 } else { -1 }), &from_coeffs(&p, x)))
+}
+/// A vector of length 1 that a matrix of numbers takes nearly to 0, where rounding hides that it is singular.
+pub fn near_null(m: &Mat) -> Option<Vec<Expr>> {
+    use crate::numeric::{c, eval, C};
+    let n = m.len();
+    let mut a: Vec<Vec<C>> = m.iter().map(|r| r.iter().map(|e| eval(e, &[]).filter(|v| v.finite())).collect()).collect::<Option<_>>()?;
+    let size = a.iter().flatten().fold(0f64, |s, v| s.max(v.abs()));
+    let whole = a.clone();
+    let mut at: Vec<usize> = (0..n).collect(); // which unknown each column stands for
+    for k in 0..n - 1 {
+        if !work::spend((n * n) as u64 * 20) {
+            return None;
+        }
+        let (r, j) = (k..n).flat_map(|r| (k..n).map(move |j| (r, j))).max_by(|p, q| a[p.0][p.1].abs().total_cmp(&a[q.0][q.1].abs()))?;
+        a.swap(k, r);
+        a.iter_mut().for_each(|r| r.swap(k, j));
+        at.swap(k, j);
+        if a[k][k].abs() <= 1e-9 * size {
+            return None; // more than one direction, which rounded numbers can't tell apart
+        }
+        for r in k + 1..n {
+            let g = a[r][k].mul(a[k][k].inv()).scale(-1.0);
+            for j in k..n {
+                a[r][j] = a[r][j].add(a[k][j].mul(g));
+            }
+        }
+    }
+    let mut v = vec![c(0.0, 0.0); n];
+    v[n - 1] = c(1.0, 0.0);
+    for k in (0..n - 1).rev() {
+        let t = (k + 1..n).fold(c(0.0, 0.0), |t, j| t.add(a[k][j].mul(v[j])));
+        v[k] = t.mul(a[k][k].inv()).scale(-1.0);
+    }
+    let len = v.iter().map(|z| z.abs().powi(2)).sum::<f64>().sqrt();
+    let mut out = vec![c(0.0, 0.0); n];
+    at.iter().zip(&v).for_each(|(j, z)| out[*j] = z.scale(1.0 / len));
+    let small = whole.iter().all(|r| r.iter().zip(&out).fold(c(0.0, 0.0), |t, (p, q)| t.add(p.mul(*q))).abs() <= 1e-8 * size);
+    small.then(|| out.into_iter().map(crate::numeric::complex_expr).collect())
 }
 /// Eigenvalues with multiplicity, largest first; the flag says the checker confirmed them.
 pub fn eigenvalues(m: &Mat) -> Option<(Vec<Expr>, bool)> {

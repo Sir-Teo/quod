@@ -10,8 +10,13 @@ fn domain(e: &Expr, out: &mut Vec<Expr>) {
             out.push(c);
         }
     };
-    e.any(&mut |t| {
+    let mut branches = vec![];
+    e.visit(&mut |t| {
         let zero = i(0);
+        if let Some(v) = crate::cases::regions(t) {
+            branches.extend(v);
+            return false;
+        }
         match (t.head_name(), t.args()) {
             (Some("Power"), [b, n]) if !b.is_number() => {
                 if let Some(r) = n.as_rat() {
@@ -28,8 +33,16 @@ fn domain(e: &Expr, out: &mut Vec<Expr>) {
             (Some("Cot" | "Csc"), [u]) => push(Expr::call("Unequal", vec![f("Sin", u), zero])),
             _ => {}
         }
-        false
+        true
     });
+    // What a branch needs matters only where it is the one that counts.
+    for (v, when) in branches {
+        let mut inner = vec![];
+        domain(&v, &mut inner);
+        for c in inner.iter().flat_map(tidy_condition) {
+            crate::cases::within(&c, &when).into_iter().filter(|c| !out.contains(c)).collect::<Vec<_>>().into_iter().for_each(|c| out.push(c));
+        }
+    }
 }
 /// Rewrite a requirement in solved form; None when it always holds.
 pub fn tidy_condition(c: &Expr) -> Vec<Expr> {
@@ -38,6 +51,9 @@ pub fn tidy_condition(c: &Expr) -> Vec<Expr> {
         return vec![];
     }
     let keep = vec![c.clone()];
+    if matches!(c.head_name(), Some("Or" | "And" | "Not" | "Element")) {
+        return keep;
+    }
     if c.head_name() == Some("Unequal") {
         let u = &c.args()[0];
         // A product is nonzero when each factor is
@@ -46,6 +62,9 @@ pub fn tidy_condition(c: &Expr) -> Vec<Expr> {
             return fs.iter().filter(|t| !t.is_number()).flat_map(|t| tidy_condition(&Expr::call("Unequal", vec![t.base_exp().0, i(0)]))).collect();
         }
         let u = &g.base_exp().0;
+        if let Some([v]) = u.args_of("Abs") {
+            return tidy_condition(&Expr::call("Unequal", vec![v.clone(), i(0)]));
+        }
         if u.base_exp().0.is_sym("E") {
             return vec![];
         }

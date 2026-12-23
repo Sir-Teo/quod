@@ -1,7 +1,7 @@
 //! The evaluator: user definitions, control flow, lists, and dispatch to the algorithms.
 use crate::arith::*;
 use crate::pattern::{fill, first_match, head_of};
-use crate::{diff, discrete, funcs, integrate, numeric, ode, series, simplify as sp, solve};
+use crate::{cases, diff, discrete, funcs, integrate, numeric, ode, series, simplify as sp, solve};
 use quod_expr::{cmp, sym, Expr, Node, Sym};
 use quod_num::{prime, work, Int, Rat};
 use std::collections::HashMap;
@@ -36,6 +36,8 @@ pub struct Engine<'h> {
     pub warnings: Vec<String>,
     /// Where the engine works for another evaluator: who knows the names and functions that it does not.
     host: Option<Host<'h>>,
+    /// Names that stand for all numbers at the moment, and whether only for whole ones.
+    free: Vec<(Sym, bool)>,
 }
 impl Default for Engine<'_> {
     fn default() -> Self {
@@ -48,7 +50,7 @@ fn hold(h: &str) -> u8 {
         "Set" | "AddTo" | "SubtractFrom" | "TimesBy" | "DivideBy" | "Increment" | "Decrement" => 1,
         "SetDelayed" | "Module" | "With" | "Block" | "Table" | "Do" | "Function" | "Hold" | "HoldForm" | "While" | "For"
         | "RuleDelayed" | "And" | "Or" | "CompoundExpression" | "Clear" | "Sum" | "Product" | "Plot" | "HoldPattern" | "Pattern"
-        | "Catch" | "NIntegrate" | "Which" => 2,
+        | "Catch" | "NIntegrate" | "Which" | "Piecewise" => 2,
         "If" | "Condition" | "Switch" => 3,
         _ => 0,
     }
@@ -63,6 +65,8 @@ fn listable(h: &str) -> bool {
 }
 /// Work allowed for one top-level evaluation: a few seconds (see `quod_num::work`).
 pub const WORK: u64 = 1_500_000_000;
+/// A sum over more numbers than this is added up by a formula if there is one.
+const LONG: usize = 20_000;
 /// Work allowed for one integer factorization before it reports the part it could not split.
 pub const FACTOR_WORK: u64 = 250_000_000;
 /// Browsers give WebAssembly far less stack than a native thread has.
@@ -70,7 +74,7 @@ const MAX_DEPTH: usize = if cfg!(target_arch = "wasm32") { 1000 } else { 20_000 
 
 impl<'h> Engine<'h> {
     pub fn new() -> Engine<'h> {
-        Engine { own: HashMap::new(), down: HashMap::new(), depth: 0, ops: 0, limit: 50_000_000, uniq: 0, printed: vec![], history: vec![], warnings: vec![], host: None }
+        Engine { own: HashMap::new(), down: HashMap::new(), depth: 0, ops: 0, limit: 50_000_000, uniq: 0, printed: vec![], history: vec![], warnings: vec![], host: None, free: vec![] }
     }
     /// An engine that lends its built-in functions to another evaluator. The arguments are evaluated already; names,
     /// functions given as arguments and everything that is not built in are the host's.
@@ -96,6 +100,7 @@ impl<'h> Engine<'h> {
     pub fn run(&mut self, e: &Expr) -> Result<Expr, String> {
         self.depth = 0;
         self.ops = 0;
+        self.free.clear();
         self.warnings.clear();
         let (r, why) = work::limited(WORK, || self.eval(e));
         if let Some(why) = why {
@@ -138,8 +143,9 @@ impl<'h> Engine<'h> {
         let h = self.eval(h)?;
         let name = h.as_sym().map_or("", |s| s.name());
         let held = hold(name);
-        let mut args = Vec::with_capacity(a.len());
-        for (k, x) in a.iter().enumerate() {
+        let ready = self.prepared(name, a)?;
+        let mut args = ready.unwrap_or_else(|| Vec::with_capacity(a.len()));
+        for (k, x) in a.iter().enumerate().skip(args.len()) {
             let keep = held == 2 || (held == 1 && k == 0) || (held == 3 && k > 0);
             let v = if keep { x.clone() } else { self.eval(x)? };
             match v.args_of("Sequence") {
@@ -177,6 +183,11 @@ impl<'h> Engine<'h> {
         }
         if let Some(sym) = base.as_sym() {
             if let Some(rules) = self.down.get(&sym).cloned() {
+                if !self.free.is_empty() {
+                    if let Some(v) = self.by_cases(&rules, &now)? {
+                        return Ok(v);
+                    }
+                }
                 for (p, rhs) in rules.iter() {
                     if let Some(b) = first_match(self, p, &now) {
                         return match self.eval(&fill(rhs, &b)) {
@@ -189,6 +200,11 @@ impl<'h> Engine<'h> {
         }
         if name.is_empty() {
             return self.apply_other(&h, args);
+        }
+        if !self.free.is_empty() {
+            if let Some(v) = self.undecided(name, &args)? {
+                return Ok(v);
+            }
         }
         match self.builtin(name, &args)? {
             Some(v) => Ok(v),
@@ -282,6 +298,11 @@ impl<'h> Engine<'h> {
                 Ok(())
             }
             Node::Fn(..) => {
+                // f[x_] := v /; c is the same as f[x_] /; c := v
+                let (l, r) = &match r.args_of("Condition").filter(|_| delayed) {
+                    Some([v, c]) => (Expr::call("Condition", vec![l.clone(), c.clone()]), v.clone()),
+                    _ => (l.clone(), r.clone()),
+                };
                 let (pat, rhs) = match l.args_of("Condition") {
                     Some([p, _]) => (l.clone(), (p.clone(), r.clone())),
                     _ => (l.clone(), (l.clone(), r.clone())),
@@ -332,7 +353,260 @@ impl<'h> Engine<'h> {
             _ => Ok(e.clone()),
         }
     }
-    /// Run body for each iterator value, with the loop variable bound by substitution.
+    /// Evaluates with the name `k` standing for `v`, or for itself. The name gets its own value back afterwards.
+    fn bound<T>(&mut self, k: &Expr, v: Option<&Expr>, f: impl FnOnce(&mut Self) -> T) -> T {
+        let Some(y) = k.as_sym() else { return f(self) };
+        let old = self.own.remove(&y);
+        if let Some(v) = v {
+            self.own.insert(y, v.clone());
+        }
+        let r = f(self);
+        match old {
+            Some(o) => self.own.insert(y, o),
+            None => self.own.remove(&y),
+        };
+        r
+    }
+    fn has_value(&self, x: &Expr) -> bool {
+        x.as_sym().is_some_and(|y| self.own.get(&y).is_some_and(|v| v != x))
+    }
+    /// The value of an expression in which some names stand for all numbers at once (`whole`: for all whole numbers). They
+    /// have no value here, and what would ask such a name about a single number is refused: see `undecided`.
+    fn open(&mut self, e: &Expr, names: &[Expr], whole: bool) -> R {
+        if self.host.is_some() {
+            return self.eval(e); // the arguments are values already
+        }
+        let names: Vec<Sym> = names.iter().filter_map(|x| x.as_sym()).collect();
+        let old: Vec<(Sym, Expr)> = names.iter().filter_map(|y| Some((*y, self.own.remove(y)?))).collect();
+        let n = self.free.len();
+        self.free.extend(names.iter().map(|y| (*y, whole)));
+        let r = self.eval(e).and_then(|v| self.branches(&v));
+        self.free.truncate(n);
+        names.iter().for_each(|y| drop(self.own.remove(y)));
+        self.own.extend(old);
+        r
+    }
+    /// The branches of the cases in an argument, which are held until it is known which one counts. Calculus reads them all.
+    fn branches(&mut self, e: &Expr) -> R {
+        if !e.any(&mut |t| matches!(t.head_name(), Some("If" | "Which"))) {
+            return Ok(e.clone());
+        }
+        let Node::Fn(h, a) = e.node() else { return Ok(e.clone()) };
+        let cond = |k: usize| if h.is_sym("If") { k == 0 } else { !h.is_sym("Which") || k % 2 == 0 };
+        let a = a.iter().enumerate().map(|(k, t)| {
+            let t = if cond(k) { t.clone() } else { self.eval(t)? };
+            self.branches(&t)
+        });
+        Ok(Expr::apply(h.clone(), a.collect::<Result<_, _>>()?))
+    }
+    /// The arguments of the operations of calculus, or `None` for anything else. The variable of an integral from a to b, of a
+    /// limit or of a search is a name of its own: a value that this name has outside has nothing to do with it. Where the
+    /// answer is a formula in the variable, a value makes the question meaningless, and it is refused.
+    fn prepared(&mut self, name: &str, a: &[Expr]) -> Result<Option<Vec<Expr>>, Stop> {
+        if self.host.is_some() || a.len() < 2 {
+            return Ok(None);
+        }
+        let last = match name {
+            "D" | "Integrate" => a.len(),
+            "Solve" | "NSolve" | "Roots" | "Reduce" | "TangentLine" | "Limit" | "Series" | "FindRoot" | "NIntegrate" | "Plot" => 2,
+            "DSolve" => 3,
+            _ => return Ok(None),
+        };
+        let mut vars: Vec<Expr> = vec![];
+        let mut out = vec![];
+        for (k, spec) in a.iter().enumerate().skip(1) {
+            if k >= last || name == "DSolve" && k == 1 {
+                out.push(self.open(spec, &vars, false)?);
+                continue;
+            }
+            let v = match name {
+                "Limit" => spec.args_of("Rule"),
+                "Solve" | "NSolve" | "Reduce" | "Roots" | "TangentLine" | "DSolve" => None,
+                _ => spec.args_of("List"),
+            };
+            match v {
+                Some([x, rest @ ..]) if x.as_sym().is_some() => {
+                    if matches!(name, "D" | "Series") {
+                        self.no_value(x)?;
+                    }
+                    // What stands beside the variable belongs to the outside, where the name has its value.
+                    let rest: Vec<Expr> = rest.iter().map(|t| self.open(t, &vars, false)).collect::<Result<_, _>>()?;
+                    out.push(Expr::call(spec.head_name().unwrap(), std::iter::once(x.clone()).chain(rest).collect()));
+                    vars.push(x.clone());
+                }
+                _ => {
+                    let several = spec.args_of("List").map_or(vec![spec.clone()], |v| v.to_vec());
+                    several.iter().try_for_each(|x| self.no_value(x))?;
+                    let v = self.eval(spec)?;
+                    vars.extend(v.args_of("List").map_or(vec![v.clone()], |v| v.to_vec()));
+                    out.push(v);
+                }
+            }
+        }
+        let first = self.open(&a[0], &vars, false)?;
+        out.insert(0, first);
+        Ok(Some(out))
+    }
+    fn no_value(&mut self, x: &Expr) -> Result<(), Stop> {
+        if !self.has_value(x) {
+            return Ok(());
+        }
+        let v = self.eval(x)?;
+        // Another name does as well.
+        if v.as_sym().is_some() { Ok(()) } else { err(format!("{x} has the value {} already, so it can't be the variable here. Use another name, or Clear[{x}] first", short(&v))) }
+    }
+    /// The arguments of a call as it sees them, for those who explain and check its result. A variable of its own stays a name.
+    pub fn arguments(&mut self, h: &str, a: &[Expr]) -> Result<Vec<Expr>, String> {
+        self.depth = 0;
+        if let ("Sum" | "Product", [b, spec]) = (h, a) {
+            if let Some([k, rest @ ..]) = spec.args_of("List") {
+                let rest: Vec<Expr> = rest.iter().map(|t| self.run(t).unwrap_or(t.clone())).collect();
+                // Only the term as a formula says the same for a name as for a number.
+                let term = self.open(b, std::slice::from_ref(k), true).unwrap_or(b.clone());
+                return Ok(vec![term, Expr::list(std::iter::once(k.clone()).chain(rest).collect())]);
+            }
+        }
+        match self.prepared(h, a) {
+            Ok(Some(v)) => Ok(v),
+            Ok(None) => Ok(a.iter().map(|t| self.run(t).unwrap_or(t.clone())).collect()),
+            Err(Stop::Error(m)) => Err(m),
+            Err(_) => Err("This could not be evaluated".into()),
+        }
+    }
+    /// What becomes of a call that is given a name standing for many numbers. A question about a single number has no answer
+    /// then, although the name itself would give one: `EvenQ[k]` is False for a name. If `k` is known to be whole it can
+    /// often be asked about the value instead; if not, this is an error.
+    fn undecided(&mut self, name: &str, args: &[Expr]) -> Result<Option<Expr>, Stop> {
+        const ASKS: &[&str] = &["EvenQ", "OddQ", "PrimeQ", "IntegerQ", "NumberQ", "NumericQ", "AtomQ", "Divisible", "Positive", "Negative", "SameQ", "UnsameQ", "MatchQ", "MemberQ", "FreeQ",
+            "Head", "Switch", "Cases", "Count", "Position", "DeleteCases", "ToString", "While", "For", "NestWhile", "FixedPoint", "Sort", "SortBy", "Union", "Intersection", "Complement",
+            "DeleteDuplicates", "Tally", "Counts", "GroupBy", "MaximalBy", "MinimalBy", "Median"];
+        const READS: &[&str] = &["Length", "First", "Last", "Rest", "Most", "Reverse", "Part", "Take", "Drop", "Append", "Prepend", "Map", "Apply", "Select", "Total", "Accumulate", "Differences",
+            "Flatten", "Partition", "Characters", "StringLength", "StringJoin", "StringReverse", "Mean", "Variance", "StandardDeviation", "MapIndexed", "MapApply"];
+        const CHANGES: &[&str] = &["Set", "SetDelayed", "AddTo", "SubtractFrom", "TimesBy", "DivideBy", "Increment", "Decrement", "Clear", "Print", "RandomInteger", "RandomReal", "Throw", "Break", "Continue"];
+        let free = |e: &Expr| e.any(&mut |t| t.as_sym().is_some_and(|y| self.free.iter().any(|f| f.0 == y)));
+        let whole = self.free.iter().any(|f| f.1);
+        // What a term of a sum does besides having a value, it does once for each number.
+        let own = args.first().and_then(|x| x.as_sym()).is_some_and(|y| y.name().contains('$'));
+        let refuse = || err(format!("{name} asks about a single number here, but the variable stands for all of them, so there is no formula"));
+        if whole && !own && CHANGES.contains(&name) {
+            return refuse();
+        }
+        let data = if name == "Map" || name == "Apply" { args.get(1) } else { args.first() };
+        let asks = ASKS.contains(&name) && args.iter().any(free) || READS.contains(&name) && data.is_some_and(|d| free(d) && d.args_of("List").is_none());
+        if !asks {
+            return Ok(None);
+        }
+        let e = Expr::call(name, args.to_vec());
+        for (y, whole) in self.free.clone() {
+            let v = if whole { cases::spelled(&e, &Expr::from(y)) } else { e.clone() };
+            if v != e {
+                return self.eval(&v).map(Some);
+            }
+        }
+        refuse()
+    }
+    /// The definitions of a function applied to such a name: which of them counts may depend on the number, and then the
+    /// value is one with cases. `None` if there is no definition for it.
+    fn by_cases(&mut self, rules: &[(Expr, Expr)], now: &Expr) -> Result<Option<Expr>, Stop> {
+        // A recursion that ends at a number never ends at a name.
+        if self.depth > 500 {
+            return err(format!("{} refers to itself again and again for a variable, so there is no formula", now.head()));
+        }
+        let mut found: Vec<(Expr, Expr)> = vec![];
+        let mut rest = None;
+        for (p, rhs) in rules {
+            let mut conds = vec![];
+            let Some(q) = self.relaxed(p, now, &mut conds, 0) else {
+                return err(format!("Which definition of {} counts depends on the number that the variable stands for, so there is no formula", now.head()));
+            };
+            let Some(b) = q.and_then(|q| first_match(self, &q, now)) else { continue };
+            let mut left = vec![];
+            let mut never = false;
+            for c in &conds {
+                let c = self.eval(&fill(c, &b))?;
+                never |= c.is_sym("False");
+                if !c.is_sym("True") {
+                    left.push(c);
+                }
+            }
+            if never {
+                continue;
+            }
+            let v = match self.eval(&fill(rhs, &b)) {
+                Err(Stop::Return(v)) => v,
+                r => r?,
+            };
+            if left.is_empty() {
+                rest = Some(v);
+                break;
+            }
+            found.push((v, if left.len() == 1 { left.remove(0) } else { Expr::call("And", left) }));
+        }
+        if found.is_empty() {
+            return Ok(rest);
+        }
+        // Where none applies the call stands for itself.
+        let rest = rest.unwrap_or(now.clone());
+        Ok(Some(found.into_iter().rev().fold(rest, |r, (v, c)| Expr::call("If", vec![c, v, r]))))
+    }
+    /// The pattern without the parts that a name can't settle, which become conditions. `Some(None)` if it can't fit, `None` if
+    /// that is not known.
+    fn relaxed(&mut self, p: &Expr, e: &Expr, conds: &mut Vec<Expr>, deep: usize) -> Option<Option<Expr>> {
+        let blank = || Expr::call("Blank", vec![]);
+        if deep > 50 {
+            return None;
+        }
+        if let Some([q, c]) = p.args_of("Condition") {
+            let q = self.relaxed(q, e, conds, deep + 1)?;
+            conds.push(c.clone());
+            return Some(q);
+        }
+        let free: Vec<(Sym, bool)> = self.free.iter().filter(|f| e.any(&mut |t| t.as_sym() == Some(f.0))).copied().collect();
+        if free.is_empty() || p == e {
+            return Some(Some(p.clone()));
+        }
+        match (p.head_name(), p.args()) {
+            (Some("Blank"), []) => Some(Some(p.clone())),
+            (Some("Blank"), [h]) => {
+                let whole = h.is_sym("Integer") && free.iter().all(|f| f.1) && cases::whole(e, &free.iter().map(|f| Expr::from(f.0)).collect::<Vec<_>>());
+                whole.then(|| Some(blank()))
+            }
+            (Some("Pattern"), [n, q]) => Some(self.relaxed(q, e, conds, deep + 1)?.map(|q| Expr::call("Pattern", vec![n.clone(), q]))),
+            (Some("PatternTest"), [q, t]) => {
+                conds.push(Expr::apply(t.clone(), vec![e.clone()]));
+                self.relaxed(q, e, conds, deep + 1)
+            }
+            _ if p.as_rat().is_some() => {
+                conds.push(Expr::call("Equal", vec![e.clone(), p.clone()]));
+                Some(Some(blank()))
+            }
+            (_, ps) if !ps.is_empty() && p.head() == e.head() && !matches!(p.head_name(), Some("Plus" | "Times" | "Power")) => {
+                let plain = |q: &Expr| !q.any(&mut |t| matches!(t.head_name(), Some("BlankSequence" | "BlankNullSequence" | "Optional" | "Alternatives" | "Except")));
+                if !ps.iter().all(plain) {
+                    return None;
+                }
+                if ps.len() != e.args().len() {
+                    return Some(None);
+                }
+                let mut names = vec![];
+                p.visit(&mut |t| { names.extend(t.args_of("Pattern").map(|a| a[0].clone())); true });
+                if names.iter().enumerate().any(|(k, n)| names[..k].contains(n)) {
+                    return None;
+                }
+                let mut out = vec![];
+                for (q, x) in ps.iter().zip(e.args()) {
+                    match self.relaxed(q, x, conds, deep + 1)? {
+                        Some(q) => out.push(q),
+                        None => return Some(None),
+                    }
+                }
+                Some(Some(Expr::apply(p.head().clone(), out)))
+            }
+            _ => None,
+        }
+    }
+    /// Run body for each iterator value. The loop variable is put into the body, and is the value of its name meanwhile, for
+    /// definitions that mention it.
     fn iterate(&mut self, specs: &[Expr], body: &Expr, f: &mut dyn FnMut(&mut Engine, &Expr) -> Result<(), Stop>) -> Result<(), Stop> {
         let Some(sp) = specs.first() else { return f(self, body) };
         let v = match sp.args_of("List") {
@@ -363,7 +637,11 @@ impl<'h> Engine<'h> {
             } else {
                 (specs[1..].to_vec(), body.clone())
             };
-            self.iterate(&rest, &bd, f)?;
+            if v.len() > 1 {
+                self.bound(&v[0], Some(&x), |en| en.iterate(&rest, &bd, f))?;
+            } else {
+                self.iterate(&rest, &bd, f)?;
+            }
         }
         Ok(())
     }
@@ -503,6 +781,30 @@ impl<'h> Engine<'h> {
                     left = rest;
                 }
                 return null();
+            }
+            ("Piecewise", [l, rest @ ..]) if rest.len() < 2 => {
+                let l = if l.args_of("List").is_some() { l.clone() } else { self.eval(l)? };
+                let Some(l) = l.args_of("List") else { return Ok(None) };
+                let rest = rest.first().cloned().unwrap_or(i(0));
+                let mut left = vec![];
+                for c in l {
+                    let Some([v, c]) = c.args_of("List") else { return err("Write cases as Piecewise[{{value, condition}, ...}, value otherwise]") };
+                    let c = self.eval(c)?;
+                    if c.is_sym("True") {
+                        let v = self.eval(v)?;
+                        return some(cases::write(left, v));
+                    }
+                    if !c.is_sym("False") {
+                        left.push((self.eval(v)?, c));
+                    }
+                }
+                let rest = self.eval(&rest)?;
+                return some(cases::write(left, rest));
+            }
+            ("Boole", [c]) if c.is_sym("True") || c.is_sym("False") => return some(i(c.is_sym("True") as i64)),
+            ("UnitStep", _) => {
+                let v: Vec<Option<bool>> = a.iter().map(|x| compare("GreaterEqual", x, &i(0))).collect();
+                return Ok(if v.contains(&Some(false)) { Some(i(0)) } else { v.iter().all(|b| b.is_some()).then(|| i(1)) });
             }
             ("Switch", [e, rest @ ..]) => {
                 for p in rest.chunks(2) {
@@ -797,7 +1099,6 @@ impl<'h> Engine<'h> {
             ("Sum" | "Product", [b, specs @ ..]) if !specs.is_empty() => return self.sum(h, b, specs).map(Some),
             ("NIntegrate", [b, sp]) => {
                 let Some([x, lo, hi]) = sp.args_of("List") else { return Ok(None) };
-                let (b, lo, hi) = (self.eval(b)?, self.eval(lo)?, self.eval(hi)?);
                 let lim = |e: &Expr| if is_neg_infinity(e) { Some(f64::NEG_INFINITY) } else { numeric::eval(e, &[]).filter(|v| v.im == 0.0).map(|v| v.re) };
                 let (Some(p), Some(r)) = (lim(&lo), lim(&hi)) else { return err("NIntegrate needs real numbers as limits") };
                 return match numeric::integral(&b, x, p, r) {
@@ -818,49 +1119,111 @@ impl<'h> Engine<'h> {
         }
         self.algebra(h, a)
     }
+    /// `Sum` and `Product`. A range of numbers is gone through term by term, because a term may do anything with the number
+    /// it gets. A formula takes the index as a name, so it is asked for only if the range is not one of numbers or is very
+    /// long, only for terms that treat a name as any number, and it has to agree with real terms.
     fn sum(&mut self, h: &str, b: &Expr, specs: &[Expr]) -> R {
-        if specs.len() > 1 {
-            let inner = self.sum(h, b, &specs[1..])?;
-            return self.sum(h, &inner, &specs[..1]);
-        }
+        let add_up = h == "Sum";
         let v: Vec<Expr> = specs[0].args_of("List").map(|v| v.to_vec()).unwrap_or_default();
-        let (k, lo, hi) = match &v[..] {
-            [k, hi] => (k.clone(), i(1), self.eval(hi)?),
-            [k, lo, hi] => (k.clone(), self.eval(lo)?, self.eval(hi)?),
-            _ => return err(format!("{h} needs a range such as {{k, 1, n}}")),
+        if !v.first().is_some_and(|k| k.as_sym().is_some()) || !(2..=4).contains(&v.len()) {
+            return err(format!("{h} needs a range such as {{k, 1, n}}"));
+        }
+        let k = v[0].clone();
+        let r: Vec<Expr> = v[1..].iter().map(|t| self.eval(t)).collect::<Result<_, _>>()?;
+        let list = r[0].args_of("List").filter(|_| r.len() == 1).map(|l| l.to_vec());
+        let (lo, hi) = if r.len() == 1 { (i(1), r[0].clone()) } else { (r[0].clone(), r[1].clone()) };
+        let step = r.get(2).cloned().unwrap_or(i(1));
+        // Several ranges: the first one is the outermost, and the others may depend on its index.
+        let inner = if specs.len() > 1 { Expr::call(h, std::iter::once(b.clone()).chain(specs[1..].iter().cloned()).collect()) } else { b.clone() };
+        let count = match &list {
+            Some(l) => Some(l.len() as f64),
+            None if is_infinite(&hi) || is_infinite(&lo) || step.is_int(0) => None,
+            None => f("Floor", &div(&sub(&hi, &lo), &step)).as_rat().map(|n| n.to_f64() + 1.0),
         };
-        if let (Some(p), Some(r)) = (lo.as_i64(), hi.as_i64()) {
-            if r - p <= 20_000 {
-                let mut out = vec![];
-                for j in p..=r {
-                    out.push(self.eval(&b.subst_raw(&k, &i(j)))?);
+        if let Some(n) = count {
+            let long = n > LONG as f64;
+            let formula = if long && step.is_int(1) && list.is_none() { self.closed(h, &inner, &k, &lo, &hi) } else { None };
+            if let Some(v) = formula {
+                return Ok(v);
+            }
+            let Some(vals) = list.or_else(|| range(&lo, &hi, &step)) else { return err(format!("This has {} terms, too many to go through one by one, and no formula was found", big_count(n))) };
+            let mut out = vec![];
+            let mut total = i(!add_up as i64);
+            for x in vals {
+                out.push(self.bound(&k, Some(&x), |en| en.eval(&inner.subst_raw(&k, &x)))?);
+                if out.len() == 1000 {
+                    out.push(total);
+                    total = if add_up { plus(std::mem::take(&mut out)) } else { times(std::mem::take(&mut out)) };
+                    if !work::spend(200 * total.args().len() as u64) {
+                        return err("This computation was stopped because it ran too long");
+                    }
                 }
-                return Ok(if h == "Sum" { sp::simplify(&plus(out)) } else { times(out) });
+            }
+            out.push(total);
+            let r = if add_up { plus(out) } else { times(out) };
+            // Simplifying looks at all pairs of terms in many ways, and is of no use for a long sum of different roots.
+            return Ok(if add_up && r.args().len() <= 200 { sp::simplify(&r) } else { r });
+        }
+        if step.is_int(1) {
+            if let Some(v) = self.closed(h, &inner, &k, &lo, &hi) {
+                return Ok(v);
             }
         }
-        let body = self.eval(b)?;
-        let inert = Expr::call(h, vec![body.clone(), Expr::list(vec![k.clone(), lo.clone(), hi.clone()])]);
-        if h == "Sum" {
-            let v = discrete::sum(&body, &k, &lo, &hi);
-            // A closed form that the terms themselves contradict is no answer.
-            let fits = |v: &Expr| match lo.as_i64().filter(|_| hi.is_sym("Infinity") && body.variables().iter().all(|x| *x == k)) {
-                Some(lo) => match numeric::sum_infinite(&body, &k, lo) {
-                    Ok(q) => numeric::eval(v, &[]).is_none_or(|w| w.add(q.val.scale(-1.0)).abs() <= 10.0 * q.err + 1e-8 * q.mass) && !is_infinite(v),
-                    Err(numeric::NoQuad::Undefined(_)) => false,
-                    Err(numeric::NoQuad::Diverges(_)) => is_infinite(v) || v.is_sym("Indeterminate"),
-                    Err(_) => true,
-                },
-                None => true,
-            };
-            return Ok(v.filter(fits).unwrap_or(inert));
+        let mut spec = vec![k, lo, hi];
+        spec.extend(r.get(2).cloned());
+        Ok(Expr::call(h, vec![inner, Expr::list(spec)]))
+    }
+    /// A formula for the sum or product, if one is found and real terms agree with it.
+    fn closed(&mut self, h: &str, b: &Expr, k: &Expr, lo: &Expr, hi: &Expr) -> Option<Expr> {
+        let body = self.open(b, std::slice::from_ref(k), true).ok()?;
+        let split = cases::has(&body, k);
+        let find = |hi: &Expr| match h {
+            "Sum" if split => cases::sum(&body, k, lo, hi),
+            "Sum" => discrete::sum(&body, k, lo, hi),
+            _ if split => None,
+            _ if body == *k => lo.as_i64().filter(|l| *l >= 1).map(|l| div(&f("Factorial", hi), &f("Factorial", &i(l - 1)))),
+            _ if !body.contains(k) => Some(power(&body, &add(&sub(hi, lo), &i(1)))),
+            _ => None,
+        };
+        let v = find(hi)?;
+        if ["Indeterminate", "ComplexInfinity"].iter().any(|n| v.contains(&s(n))) && !v.is_sym("Indeterminate") {
+            return None;
         }
-        if body == k && lo.is_int(1) {
-            return Ok(f("Factorial", &hi));
+        let Some(l) = lo.as_i64() else { return Some(v).filter(|_| !split) };
+        if hi.is_sym("Infinity") {
+            if !body.variables().iter().all(|x| x == k) {
+                return Some(v);
+            }
+            return match numeric::sum_infinite(&body, k, l) {
+                Ok(q) => numeric::eval(&v, &[]).is_none_or(|w| w.add(q.val.scale(-1.0)).abs() <= 10.0 * q.err + 1e-8 * q.mass) && !is_infinite(&v),
+                Err(numeric::NoQuad::Undefined(_)) => false,
+                Err(numeric::NoQuad::Diverges(_)) => is_infinite(&v) || v.is_sym("Indeterminate"),
+                Err(_) => true,
+            }
+            .then_some(v);
         }
-        if !body.contains(&k) {
-            return Ok(power(&body, &add(&sub(&hi, &lo), &i(1))));
+        // A closed form that the terms themselves contradict is no answer.
+        let m = s("\u{1}m");
+        let general = if hi.as_sym().is_some() { subst(&v, hi, &m) } else { find(&m)? };
+        // The last index may stand in the terms as well, as in Sum[Binomial[n, k], {k, 0, n}]
+        let moves = hi.as_sym().is_some() && b.contains(hi);
+        let empty = i((h != "Sum") as i64);
+        let mut total = empty.clone();
+        for j in l..l + 14 {
+            if moves {
+                total = empty.clone();
+            }
+            for t in if moves { l } else { j }..=j {
+                let b = if moves { b.subst_raw(hi, &i(j)) } else { b.clone() };
+                let t = self.bound(k, Some(&i(t)), |en| en.eval(&b.subst_raw(k, &i(t)))).ok()?;
+                total = if h == "Sum" { add(&total, &t) } else { mul(&total, &t) };
+            }
+            let here = self.eval(&canon(&general.subst_raw(&m, &i(j)))).ok()?;
+            if !sp::is_zero(&sub(&total, &here)) {
+                return None;
+            }
         }
-        Ok(inert)
+        Some(if hi.as_sym().is_some() { v } else { self.eval(&v).ok()? })
     }
 
     fn algebra(&mut self, h: &str, a: &[Expr]) -> Result<Option<Expr>, Stop> {
@@ -868,7 +1231,7 @@ impl<'h> Engine<'h> {
         let var = |e: &Expr| e.variables().into_iter().next();
         match (h, a) {
             ("D", [e, xs @ ..]) if !xs.is_empty() => {
-                let mut r = e.clone();
+                let mut list = vec![];
                 for x in xs {
                     let (x, n) = match x.args_of("List") {
                         Some([x, n]) => match n.as_i64() {
@@ -880,9 +1243,13 @@ impl<'h> Engine<'h> {
                     if x.is_number() {
                         return err(format!("{x} is not a variable"));
                     }
-                    for _ in 0..n {
-                        r = diff::d(&r, &x);
-                    }
+                    list.push((x, n as u32));
+                }
+                let (r, joints) = cases::derivatives(e, &list);
+                // At the top of a question the conditions are shown with the answer.
+                if self.depth > 1 && !joints.is_empty() {
+                    let c: Vec<String> = joints.iter().flat_map(crate::conditions::tidy_condition).map(|c| c.to_string()).collect();
+                    self.warnings.push(format!("The derivative used here holds only where {}", c.join(" and ")));
                 }
                 some(r)
             }
@@ -1188,6 +1555,7 @@ impl<'h> Engine<'h> {
                     _ => {
                         let Some((vals, _)) = discrete::eigenvalues(&m) else { return Ok(None) };
                         let mut vecs = vec![];
+                        let mut missing = 0;
                         let mut seen: Vec<Expr> = vec![];
                         for l in &vals {
                             if seen.contains(l) {
@@ -1195,11 +1563,20 @@ impl<'h> Engine<'h> {
                             }
                             seen.push(l.clone());
                             let t = m.iter().enumerate().map(|(r, row)| row.iter().enumerate().map(|(c, x)| if r == c { sub(x, l) } else { x.clone() }).collect()).collect();
-                            let ns = discrete::null_space(&t);
+                            let mut ns = discrete::null_space(&t);
+                            if ns.is_empty() {
+                                // Every eigenvalue has a vector. A rounded one has it only nearly.
+                                let Some(v) = discrete::near_null(&t) else { return err(format!("The eigenvectors that belong to the eigenvalue {l} could not be worked out")) };
+                                ns.push(v);
+                            }
                             let mult = vals.iter().filter(|v| *v == l).count();
+                            missing += mult.saturating_sub(ns.len());
                             for k in 0..mult {
                                 vecs.push(Expr::list(ns.get(k).cloned().unwrap_or(vec![i(0); m.len()])));
                             }
+                        }
+                        if missing > 0 {
+                            self.warnings.push("The matrix has fewer independent eigenvectors than eigenvalues. A row of zeros stands for each one that does not exist".into());
                         }
                         Some(if h == "Eigenvectors" { Expr::list(vecs) } else { Expr::list(vec![Expr::list(vals), Expr::list(vecs)]) })
                     }
@@ -1231,6 +1608,9 @@ const BUILTINS: &[(&str, u8, u8, Kind)] = &[
     ("PowerMod", 3, 3, Function),
     ("Plus Times GCD LCM Max Min", 0, ANY, Function),
     ("Power", 2, ANY, Function),
+    ("Piecewise", 1, 2, Function),
+    ("UnitStep", 1, ANY, Function),
+    ("Boole", 1, 1, Function),
     ("D Integrate Sum Product NIntegrate Table Do", 2, ANY, Operation),
     ("Limit Solve NSolve Roots Reduce Simplify FullSimplify Expand ExpandAll Factor Series N Apart", 1, 3, Operation),
     ("DSolve Coefficient", 2, 3, Operation),
@@ -1335,6 +1715,11 @@ fn protected_message(n: &str) -> String {
 }
 pub fn text(e: &Expr) -> String {
     if let Node::Str(t) = e.node() { t.to_string() } else { e.to_string() }
+}
+/// A value within a sentence.
+fn short(e: &Expr) -> String {
+    let t = e.to_string();
+    if t.chars().count() > 40 { "it was given".into() } else { t }
 }
 fn num_cmp(a: &Expr, b: &Expr) -> std::cmp::Ordering {
     match compare("Less", a, b) {

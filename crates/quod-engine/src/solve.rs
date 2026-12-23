@@ -1416,28 +1416,17 @@ fn covers(a: &[Expr], b: &[Expr]) -> bool {
     })
 }
 
-/// Solution set of a one-variable inequality as a disjunction of intervals.
-pub fn inequality(e: &Expr, x: &Expr) -> Option<Expr> {
-    let h = e.head_name()?;
-    let (strict, up) = match h {
-        "Less" => (true, false),
-        "LessEqual" => (false, false),
-        "Greater" => (true, true),
-        "GreaterEqual" => (false, true),
-        _ => return None,
-    };
-    if e.args().len() != 2 || e.variables().len() != 1 {
-        return None;
-    }
-    let g = sub(&e.args()[0], &e.args()[1]);
-    let (n, den) = numden(&g);
+/// Expressions whose zeros are the only places where g(x) may change its sign, for a g made of functions that are continuous
+/// wherever they are real; with 0 for one that is a pole, 1 for a zero of g, 2 for an edge of the domain.
+fn breaks(g: &Expr, x: &Expr) -> Option<Vec<(Expr, u8)>> {
+    let (n, den) = numden(g);
     // Only functions that are continuous wherever they are real
     if g.any(&mut |t| t.head_name().is_some_and(|h| !matches!(h, "Plus" | "Times" | "Power" | "Log" | "Abs" | "Erf" | "Sin" | "Cos" | "ArcSin" | "ArcCos" | "ArcTan" | "Sinh" | "Cosh" | "Tanh" | "ArcSinh" | "ArcCosh" | "ArcTanh"))) {
         return None;
     }
     // The truth value can only change at a root, a pole, or an edge of the domain.
     let mut breaks: Vec<(Expr, u8)> = vec![(n, 1), (den, 0)];
-    breaks.extend(denominators(&g).into_iter().map(|d| (numden(&d).0, 0))); // cancelling a pole does not remove it
+    breaks.extend(denominators(g).into_iter().map(|d| (numden(&d).0, 0))); // cancelling a pole does not remove it
     g.any(&mut |t| {
         let u = &t.args().first().cloned().unwrap_or(i(0));
         match t.args_of("Power") {
@@ -1453,6 +1442,28 @@ pub fn inequality(e: &Expr, x: &Expr) -> Option<Expr> {
         }
         false
     });
+    Some(breaks)
+}
+/// The same without saying which is which.
+pub fn edges(g: &Expr, x: &Expr) -> Option<Vec<Expr>> {
+    Some(breaks(g, x)?.into_iter().map(|b| b.0).collect())
+}
+
+/// Solution set of a one-variable inequality as a disjunction of intervals.
+pub fn inequality(e: &Expr, x: &Expr) -> Option<Expr> {
+    let h = e.head_name()?;
+    let (strict, up) = match h {
+        "Less" => (true, false),
+        "LessEqual" => (false, false),
+        "Greater" => (true, true),
+        "GreaterEqual" => (false, true),
+        _ => return None,
+    };
+    if e.args().len() != 2 || e.variables().len() != 1 {
+        return None;
+    }
+    let g = sub(&e.args()[0], &e.args()[1]);
+    let breaks = breaks(&g, x)?;
     let mut pts: Vec<(Expr, u8)> = vec![]; // 0 excluded, 1 root, 2 domain edge
     for (p, zero) in breaks {
         let p = &p;

@@ -5,7 +5,7 @@ use crate::arith::*;
 use crate::natural::main_var;
 use crate::series::{limit, limit_evidence, Evidence, Side};
 use crate::verdict::Verdict;
-use crate::{conditions::tidy_condition, discrete, eval, integrate, numeric, ode, simplify as sp, solve};
+use crate::{cases, conditions::tidy_condition, discrete, eval, integrate, numeric, ode, simplify as sp, solve};
 use quod_check::{self as check, Proof};
 use quod_expr::{Expr, Node};
 use quod_num::{prime, Int, Rat};
@@ -99,6 +99,14 @@ pub struct Question<'a> {
     pub args: &'a [Expr],
     pub warned: bool,
 }
+/// The variables of a derivative and how often each is used.
+pub fn orders(specs: &[Expr]) -> Option<Vec<(Expr, u32)>> {
+    specs.iter().map(|x| match x.args_of("List") {
+        Some([x, n]) => Some((x.clone(), u32::try_from(n.as_i64()?).ok()?)),
+        Some(_) => None,
+        None => Some((x.clone(), 1)),
+    }).collect()
+}
 pub fn verify(q: &Question, r: &Expr, out: &mut Answer) -> Verdict {
     let (h, a) = (q.head, q.args);
     let first = q.typed.first().cloned().unwrap_or(i(0));
@@ -106,6 +114,9 @@ pub fn verify(q: &Question, r: &Expr, out: &mut Answer) -> Verdict {
         ("Integrate", [_, x]) if x.args_of("List").is_none() => {
             if let Some(p) = check::derivative(r, x, &first) {
                 return Verdict::proved(p, "Differentiating the answer gives back the integrand, confirmed exactly by the checker");
+            }
+            if cases::has(&a[0], x) && cases::integral_proved(r, &a[0], x) {
+                return Verdict::checked("On every piece, differentiating the answer gives back the integrand, confirmed by the checker, and the pieces meet without a jump");
             }
             match check::diff(r, x).and_then(|d| numeric::agree(&d, &first)) {
                 Some(n) => Verdict::checked(format!("Its derivative matches the integrand at {n} sample points; no exact proof was found")),
@@ -117,16 +128,14 @@ pub fn verify(q: &Question, r: &Expr, out: &mut Answer) -> Verdict {
             _ => no_check(),
         },
         ("D", [_, specs @ ..]) if !specs.is_empty() => {
-            let list: Option<Vec<(Expr, u32)>> = specs.iter().map(|x| match x.args_of("List") {
-                Some([x, n]) => Some((x.clone(), u32::try_from(n.as_i64()?).ok()?)),
-                Some(_) => None,
-                None => Some((x.clone(), 1)),
-            }).collect();
-            let Some(list) = list else { return no_check() };
+            let Some(list) = orders(specs) else { return no_check() };
             let how = "The checker's own differentiator gives an equal expression";
             if let [(x, n)] = &list[..] {
                 if let Some(p) = check::nth_derivative(&first, x, *n, r) {
                     return Verdict::proved(p, how);
+                }
+                if cases::has(&a[0], x) && cases::slopes_proved(&a[0], x, *n, r) {
+                    return Verdict::checked("The checker's own differentiator gives the same formula on every piece");
                 }
             }
             let g = list.iter().try_fold(first, |g, (x, n)| (0..*n).try_fold(g, |g, _| check::diff(&g, x)));
@@ -497,6 +506,21 @@ fn sum(f0: &Expr, k: &Expr, lo: &Expr, hi: &Expr, r: &Expr, out: &mut Answer) ->
     if hi.as_sym().is_some() && !is_infinite(hi) {
         if let Some(p) = check::sum(r, f0, k, lo, hi) {
             return Verdict::proved(p, "Proved by induction: the first term matches and each further term adds exactly the right amount");
+        }
+        // With cases there is no induction yet, but the first terms can be added up.
+        let real = |e: &Expr, x: &Expr, v: i64| numeric::at(e, x, v as f64);
+        if let Some(l) = lo.as_i64().filter(|_| cases::has(f0, k)) {
+            let mut total = 0.0;
+            let agrees = |j: i64| {
+                total += real(f0, k, j)?;
+                Some((real(r, hi, j)? - total).abs() <= 1e-9 * (1.0 + total.abs())).filter(|ok| *ok)
+            };
+            if (l..l + 200).map_while(agrees).count() == 200 {
+                // An empty sum is 0, which the formula may say as well.
+                let from = if real(r, hi, l - 1).is_some_and(|v| v.abs() < 1e-12) { l - 1 } else { l };
+                out.conditions.push(Expr::call("GreaterEqual", vec![hi.clone(), i(from)]));
+                return Verdict::checked("Adding the terms one by one gives the same value for the first 200 upper limits");
+            }
         }
         return no_luck();
     }

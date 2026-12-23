@@ -86,6 +86,7 @@ pub fn d(e: &Expr, x: &Expr) -> Expr {
             mul(e, &add(&mul(&d(n, x), &log(b)), &times(vec![n.clone(), d(b, x), powi(b, -1)])))
         }
         (Some("Integrate"), 2) if a[1] == *x => a[0].clone(),
+        _ if crate::cases::is_case(e) && outer(e.head_name().unwrap_or(""), &a[0]).is_none() => crate::cases::derivative(e, x).unwrap_or_else(inert),
         (Some(h), 1) => match outer(h, &a[0]) {
             Some(o) => mul(&o, &d(&a[0], x)),
             None if matches!(h, "Factorial" | "Gamma" | "Sum" | "Det") => inert(),
@@ -161,6 +162,7 @@ pub fn steps(e: &Expr, x: &Expr) -> Step {
                 mk(&format!("Chain rule on the {t}: differentiate outside, then multiply by the inside’s derivative"), sub_steps(vec![&a[0]]))
             }
         }
+        _ if crate::cases::is_case(e) => mk("Differentiate in each case separately; where the cases meet has to be looked at on its own", vec![]),
         _ => mk("Definition of the derivative", vec![]),
     }
 }
