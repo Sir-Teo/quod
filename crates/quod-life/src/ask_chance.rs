@@ -6,7 +6,7 @@ use crate::text::Q;
 use crate::{Bar, Intent, LifeAnswer, Out};
 use quod_num::{Int, Rat};
 
-pub(crate) const INTENTS: &[Intent] = &[birthday, children, opposite, coins, poker, cards, dice, urn, bayes, repeat, odds, lottery, letters, passwords, handshakes, seats, share, arrange, roles, pick];
+pub(crate) const INTENTS: &[Intent] = &[birthday, children, opposite, coins, poker, cards, dice, urn, bayes, repeat, odds, lottery, letters, passwords, handshakes, seats, share, derange, arrange, roles, committee, pick];
 const BUDGET: &str = "These numbers are too large for me to work out exactly within my budget";
 
 fn ans(title: &str, read: impl Into<String>) -> LifeAnswer {
@@ -70,7 +70,8 @@ fn want(q: &mut Q, what: &[&str]) -> Option<Want> {
             w = Want::AtMost(k);
             j += 2;
         } else if matches!(q.raw(j), "to" | "and" | "-" | "or") {
-            if let Some(m) = int(q, j + 1).filter(|_| hit(q, j + 2) > 0) {
+            let paired = q.raw(j) != "and" || i > 0 && matches!(q.raw(i - 1), "between" | "from");
+            if let Some(m) = int(q, j + 1).filter(|_| paired && hit(q, j + 2) > 0) {
                 if q.raw(j) == "or" && m != k + 1 {
                     return None;
                 }
@@ -111,7 +112,13 @@ fn want(q: &mut Q, what: &[&str]) -> Option<Want> {
     None
 }
 fn plain_count(q: &mut Q, ws: &[&str]) -> Option<i64> {
-    q.before(ws).and_then(|v| v.to_i64()).filter(|v| (0..1 << 40).contains(v))
+    // Work on a copy, so that "-5 people" stays unread and is reported
+    let mut p = q.clone();
+    let v = p.before(ws)?;
+    let i = (0..q.len()).find(|&i| q.is_num(i) && !p.is_num(i))?;
+    int(q, i).filter(|k| r(*k) == v)?;
+    *q = p;
+    v.to_i64()
 }
 fn binomial_answer(title: &str, read: String, n: i64, p: &Rat, w: &Want, what: &str) -> Result<LifeAnswer, String> {
     let (a, b) = w.range(n);
@@ -249,11 +256,12 @@ fn coins(q: &mut Q) -> Out {
         q.allow(&["them", "those"]);
     }
     let row = q.takes(&["in a row", "consecutive", "consecutively", "straight", "streak of", "run of", "successive", "in succession"]);
+    let exact_run = row && q.has(&["exactly", "precisely"]);
     let times = side_times(q);
     let mut n = plain_count(q, &["coin flips", "coin tosses", "fair coin flips", "fair coin tosses", "flips of a fair coin", "flips of a coin", "tosses of a coin", "tosses of a fair coin", "flips", "tosses", "throws", "coins", "fair coins", "times", "trials", "flip", "toss", "fair flips"]);
     if n.is_none() {
         for (w, k) in [("twice", 2), ("once", 1), ("thrice", 3)] {
-            if q.takes(&[w]) {
+            if n.is_none() && q.takes(&[w]) {
                 n = Some(k);
             }
         }
@@ -267,7 +275,7 @@ fn coins(q: &mut Q) -> Out {
     if let (Some(Want::Exactly(k) | Want::AtLeast(k)), None) = (&times, n) {
         n = Some(*k);
     }
-    let w = if every { None } else if times.is_some() { q.takes(SIDE); times } else { want(q, SIDE) };
+    let w = if every { None } else if times.is_some() { q.takes(SIDE); times.clone() } else { want(q, SIDE) };
     let one = w.is_none() && !every && q.takes(&["at least a head", "at least a tail", "any heads", "any tails", "some heads"]);
     let bare = w.is_none() && !every && !one && q.takes(&["a head", "a tail", "heads", "tails", "head", "tail"]);
     q.allow(CHANCE);
@@ -281,7 +289,9 @@ fn coins(q: &mut Q) -> Out {
         if expected {
             let k = match &w { Some(Want::Exactly(k)) if *k > 0 => *k, None if bare => 1, _ => return Err("Ask, for example, for the expected number of flips to get 3 heads in a row".into()) };
             if let Some(n) = n {
-                let _ = k;
+                if w.is_some() {
+                    return Err(format!("With {} the expected number of {side} is one number, so I don't know what the {k} asks for", count(n, "flip")));
+                }
                 let e = r(n) * &p1;
                 return Ok(fair(ans("Expected number", format!("the average number of {side} in {} of {coin}", count(n, "flip"))).rat(&e).step("Flips times the chance each time", format!("{n} × {}", show(&p1)))));
             }
@@ -297,15 +307,23 @@ fn coins(q: &mut Q) -> Out {
             if k > n {
                 return Ok(ans("Coin flips", format!("a run of {k} {side} in {}", count(n, "flip"))).chance(&Num::exact(r(0))));
             }
-            let v = if k == n { p1.pow(k.min(2000)) } else { run_probability(n as usize, k as usize, &p1).ok_or(BUDGET)? };
             if k > 2000 {
                 return Err(BUDGET.into());
             }
-            let a = ans("Runs of coin flips", format!("the probability of at least {k} {side} in a row somewhere in {} of {coin}", count(n, "flip"))).chance(&Num::exact(v));
+            let v = if k == n { Num::exact(p1.pow(k)) } else { run_probability(n as usize, k as usize, &p1).ok_or(BUDGET)? };
+            if exact_run && k < n {
+                let longer = run_probability(n as usize, k as usize + 1, &p1).ok_or(BUDGET)?;
+                let a = ans("Runs of coin flips", format!("the probability that the longest run of {side} in {} of {coin} is exactly {k}", count(n, "flip"))).chance(&v.minus(&longer));
+                return Ok(fair(a.step(format!("A run of at least {k}, but none of {}", k + 1), format!("{} - {}", v.prob(8), longer.prob(8))).alt(format!("If at least {k} in a row was meant"), v.prob(8))));
+            }
+            let a = ans("Runs of coin flips", format!("the probability of at least {k} {side} in a row somewhere in {} of {coin}", count(n, "flip"))).chance(&v);
             return Ok(fair(if k == n { a.step("Every flip must succeed", format!("({})^{k}", show(&p1))) } else { a.step("Follow the length of the current run flip by flip", "adding up the chances of every history that never reaches the run, then taking them from 1") }));
         }
         let read = |s: String, n: i64| format!("the probability of {s} in {} of {coin}", count(n, "flip"));
         if every {
+            if times.is_some() {
+                return Err("“All” and a number of times can't both hold here, so please say only one of them".into());
+            }
             let n = n.ok_or("I need the number of flips")?;
             return binomial_answer("Coin flips", read(format!("only {side}"), n), n, &p1, &Want::Exactly(n), side).map(fair);
         }
@@ -344,7 +362,9 @@ fn opposite(q: &mut Q) -> Out {
         return None;
     }
     let i = q.take(&["not"])?;
-    if q.has(&["not"]) || q.nums().iter().any(|&k| k < i) {
+    // "Roll 2 dice, the total is not 7" is fine, "3 are not red" is not
+    let single = i > 1 && q.raw(i - 1) == "is" && matches!(q.raw(i - 2), "total" | "sum" | "number" | "it" | "result" | "card");
+    if q.has(&["not"]) || !single && q.nums().iter().any(|&k| k < i) {
         return None;
     }
     let a = cards(q).or_else(|| dice(q))?;
@@ -396,6 +416,27 @@ fn dice(q: &mut Q) -> Out {
         q.mark(i, len);
         q.takes(&["in a row", "consecutively", "in succession"]);
     }
+    // "an even number twice" wants two even rolls; "roll a die twice" only says how often it is rolled
+    let again = (1..q.len()).find(|&i| matches!(q.raw(i - 1), "even" | "odd" | "prime" | "number" | "doubles" | "yahtzee" | "eyes" | "pair" | "triples") && (matches!(q.raw(i), "twice" | "thrice") || int(q, i).is_some() && q.raw(i + 1) == "times"));
+    let mut repeated = None;
+    if let Some(i) = again {
+        if matches!(q.raw(i - 1), "doubles" | "yahtzee" | "eyes" | "pair" | "triples") {
+            q.mark(0, q.len());
+            return Some(Err("Ask for the chance of one such roll first; the chance of getting it every time is that chance multiplied by itself".into()));
+        }
+        repeated = match q.raw(i) { "twice" => Some(2), "thrice" => Some(3), _ => int(q, i) };
+        q.mark(i, 1 + (q.raw(i + 1) == "times") as usize);
+    }
+    // "three 6s" is "three sixes"
+    for i in 0..q.len() {
+        if let (Some(f), "s", true) = (int(q, i), q.raw(i + 1), q.t.get(i + 1).is_some_and(|t| t.tight)) {
+            if let Some((w, _)) = FACES.iter().find(|x| x.1 == f) {
+                q.t[i].raw = w.to_string();
+                q.t[i].num = None;
+                q.mark(i + 1, 1);
+            }
+        }
+    }
     let expected = q.takes(&["expected value", "expected total", "expected sum", "average", "mean", "expected"]);
     if let Some(s) = q.before(&["sided dice", "sided die", "sided", "sides", "sided fair dice", "sided fair die"]) {
         sides = s.to_i64();
@@ -405,9 +446,16 @@ fn dice(q: &mut Q) -> Out {
     if n.is_none() {
         n = plain_count(q, &["fair dice", "standard dice", "six sided dice", "dice", "fair six sided dice", "die", "regular dice"]);
     }
-    for (w, k) in [("twice", 2), ("a pair of dice", 2), ("pair of dice", 2), ("once", 1)] {
-        if q.takes(&[w]) {
-            if k == 2 && w != "twice" { n = Some(2) } else { rolls = rolls.or(Some(k)) }
+    if n.is_some_and(|n| n > 1) && sides.is_none() && (1..q.len()).any(|i| q.t[i].raw == "die" && q.t[i - 1].num.is_some()) {
+        q.mark(0, q.len());
+        return Some(Err("I can't tell whether that number counts dice or sides, so say for example 2 dice, or a 20-sided die".into()));
+    }
+    if q.takes(&["a pair of dice", "pair of dice"]) {
+        n = Some(2);
+    }
+    for (w, k) in [("twice", 2), ("once", 1)] {
+        if rolls.is_none() && q.takes(&[w]) {
+            rolls = Some(k);
         }
     }
     if q.takes(&["outcomes", "possible outcomes", "combinations"]) && q.has(&["how many", "number of"]) {
@@ -437,7 +485,10 @@ fn dice(q: &mut Q) -> Out {
     };
     let allow = |q: &mut Q| {
         q.allow(CHANCE);
-        q.allow(&["roll", "rolls", "rolling", "rolled", "dice", "die", "fair", "throw", "throwing", "thrown", "standard", "regular", "number", "value", "when", "score", "and", "total", "each", "up", "of", "face", "side", "result", "showing", "show", "both", "two", "them", "come", "comes", "ordinary", "normal", "numbers", "roll?"]);
+        q.allow(&["roll", "rolls", "rolling", "rolled", "dice", "die", "fair", "throw", "throwing", "thrown", "tossed", "simultaneously", "obtaining", "standard", "regular", "number", "value", "when", "score", "and", "total", "up", "of", "face", "side", "result", "showing", "show", "two", "them", "come", "comes", "ordinary", "normal", "numbers"]);
+        if sum_word {
+            q.allow(&["each"]);
+        }
     };
     if expected {
         if first {
@@ -452,6 +503,10 @@ fn dice(q: &mut Q) -> Out {
         allow(q);
         let e = r(many) * fr(s + 1, 2);
         return Some(Ok(fair(ans("Average total", format!("the average total of {set}")).rat(&e).step("Average of one die", format!("(1 + {s}) / 2 = {}", show(&fr(s + 1, 2)))).step("Times the number of dice", format!("{many} × {}", show(&fr(s + 1, 2)))))));
+    }
+    // "all three are the same" with three dice
+    if let Some(i) = (0..q.len()).find(|&i| q.raw(i) == "all" && int(q, i + 1) == Some(many)) {
+        q.mark(i + 1, 1);
     }
     // Same number on every die
     if yahtzee || q.takes(&["all the same number", "the same number", "all the same", "same number", "same", "matching", "doubles", "double", "triples", "a pair"]) {
@@ -505,6 +560,16 @@ fn dice(q: &mut Q) -> Out {
     for (w, f, name) in [("even", (|k: i64| k % 2 == 0) as fn(i64) -> bool, "an even number"), ("odd", |k| k % 2 == 1, "an odd number"), ("prime", |k| k > 1 && (2..k).take_while(|d| d * d <= k).all(|d| k % d != 0), "a prime number")] {
         if q.takes(&[w]) {
             if s > 10_000 { return Some(Err(BUDGET.into())); }
+            if repeated.is_some() && sum_word {
+                return Some(Err("Ask for the chance of one such total first; the chance of getting it every time is that chance multiplied by itself".into()));
+            }
+            if let Some(k) = repeated {
+                let hits = (1..=s).filter(|k| f(*k)).count() as i64;
+                allow(q);
+                let m = if n.is_some() || rolls.is_some() { many } else { k };
+                let a = binomial_answer("Dice", format!("the probability of {name} exactly {k} times in {m} rolls of a {s}-sided die"), m, &fr(hits, s), &Want::Exactly(k), "successes");
+                return Some(a.map(|a| if m == k { fair(a).note("Every roll has to work, because no other number of rolls was given") } else { fair(a) }));
+            }
             if sum_word || many > 1 && !q.has(&["all", "each", "both"]) {
                 let v = match dice_totals(many as usize, s as usize) { Some(v) => v, None => return Some(Err(BUDGET.into())) };
                 allow(q);
@@ -573,23 +638,46 @@ fn dice(q: &mut Q) -> Out {
             return Some(Ok(fair(ans("Dice", format!("the probability that {set} show a {a} and a {b}, in either order")).chance(&Num::exact(fr(if a == b { 1 } else { 2 }, s * s))).step("Rolls that work", format!("{} of {}", if a == b { 1 } else { 2 }, s * s)))));
         }
     }
-    if nums.len() == 2 && (nums[0]..nums[1]).any(|i| q.raw(i) == "or") && !sum_word {
+    let joined = nums.len() == 2 && (nums[0]..nums[1]).any(|i| q.raw(i) == "or") && (nums[0] + 1..nums[1]).all(|i| matches!(q.raw(i), "or" | "a" | "an" | "either" | ","));
+    if joined {
         let (a, b) = (int(q, nums[0])?, int(q, nums[1])?);
         if many > 1 && (a > s || b > s) || sum_word {
             // Two possible totals
             q.mark(nums[0], nums[1] - nums[0] + 1);
             allow(q);
+            q.allow(&["either"]);
             let v = match dice_totals(many as usize, s as usize) { Some(v) => v, None => return Some(Err(BUDGET.into())) };
-            let at = |t: i64| if t < many || a == b && t == b { Int::ZERO } else { v.get((t - many) as usize).cloned().unwrap_or(Int::ZERO) };
-            return Some(Ok(fair(ans("Dice total", format!("the probability that the total of {set} is {a} or {b}")).chance(&Num::exact(Rat::new(at(a) + v.get((b - many).max(0) as usize).cloned().unwrap_or(Int::ZERO), Int::from(s).pow(many as u64)))))));
+            let at = |t: i64| if t < many { Int::ZERO } else { v.get((t - many) as usize).cloned().unwrap_or(Int::ZERO) };
+            let hits = if a == b { at(a) } else { at(a) + at(b) };
+            return Some(Ok(fair(ans("Dice total", format!("the probability that the total of {set} is {a} or {b}")).chance(&Num::exact(Rat::new(hits, Int::from(s).pow(many as u64)))))));
         }
         q.mark(nums[0], nums[1] - nums[0] + 1);
         q.allow(&["either"]);
         if a < 1 || b < 1 || a > s || b > s { return Some(Err(format!("A {s}-sided die shows 1 to {s}"))); }
         return Some(per_die(if a == b { 1 } else { 2 }, &if many == 1 { Want::Exactly(1) } else { Want::AtLeast(1) }, &format!("a {a} or a {b}"), q));
     }
+    // "a 6 and a 6", "a 1 and a 2": one number for each of two dice
+    let faces: Vec<usize> = q.nums();
+    if let ([a, b], 2, false) = (faces.as_slice(), many, sum_word) {
+        if (a + 1..*b).any(|i| q.raw(i) == "and") && (a + 1..*b).all(|i| matches!(q.raw(i), "and" | "a" | "an" | "one")) && !matches!(q.raw(a.wrapping_sub(1)), "between" | "from") {
+            let (x, y) = (int(q, *a)?, int(q, *b)?);
+            q.mark(*a, b - a + 1);
+            allow(q);
+            if [x, y].iter().any(|f| !(1..=s).contains(f)) {
+                return Some(Err(format!("A {s}-sided die shows only 1 to {s}")));
+            }
+            let hits = if x == y { 1 } else { 2 };
+            return Some(Ok(fair(ans("Dice", format!("the probability that one die shows {x} and the other {y}, in either order")).chance(&Num::exact(fr(hits, s * s))).step("Count ordered pairs", format!("{hits} of {s} × {s}")))));
+        }
+    }
     // One or two numbers with a comparison
+    let every = many > 1 && !sum_word && q.takes(&["both", "all", "each", "every"]);
     let w = compare(q)?;
+    if every {
+        let (a, b) = w.range(s);
+        let what = match w { Want::Exactly(k) => k.to_string(), _ => format!("a number that is {}", w.say()) };
+        return Some(per_die((b.min(s) - a.max(1) + 1).max(0), &Want::Exactly(many), &what, q));
+    }
     let single = matches!(w, Want::Exactly(_));
     if many == 1 {
         let (a, b) = w.range(s);
@@ -623,7 +711,8 @@ fn dice(q: &mut Q) -> Out {
 /// "7", "at least 15", "more than 9", "between 5 and 9", "10 or higher", "≥ 10".
 fn compare(q: &mut Q) -> Option<Want> {
     let n = q.nums();
-    if n.len() == 2 && matches!(q.raw(n[0] + 1), "and" | "to" | "-") && n[1] == n[0] + 2 {
+    let paired = q.raw(n.first()? + 1) != "and" || n[0] > 0 && matches!(q.raw(n[0] - 1), "between" | "from");
+    if n.len() == 2 && paired && matches!(q.raw(n[0] + 1), "and" | "to" | "-") && n[1] == n[0] + 2 {
         let (a, b) = (int(q, n[0])?, int(q, n[1])?);
         q.mark(n[0], 3);
         q.takes(&["between", "from"]);
@@ -732,9 +821,10 @@ fn cards(q: &mut Q) -> Out {
     q.claim("a question about playing cards");
     let back = q.takes(&["with replacement", "replacing", "with replacing"]);
     q.takes(&["without replacement", "without replacing"]);
-    // How many are drawn
+    // The size of the deck is not the number drawn
+    q.takes(&["deck of 52 playing cards", "pack of 52 playing cards", "deck of 52 cards", "pack of 52 cards", "52 card deck", "52 cards deck", "deck of 52", "pack of 52", "52 playing cards"]);
     let mut n = plain_count(q, &["cards", "draws", "card hand", "card poker hand", "random cards"]);
-    let row = q.takes(&["in a row", "consecutively", "in succession", "back to back"]);
+    q.takes(&["in a row", "consecutively", "in succession", "back to back"]);
     if q.has(&["both"]) {
         n = n.or(Some(2));
     }
@@ -742,7 +832,6 @@ fn cards(q: &mut Q) -> Out {
     let every = !all && (q.has(&["are"]) && q.takes(&["each"]));
     // Kinds: "king or heart"
     let (mut name, mut set, len) = card_kind(q, first)?;
-    let count_at = first.checked_sub(1).filter(|&i| int(q, i).is_some());
     let mut end = first + len;
     while matches!(q.raw(end), "or") {
         let k = end + 1 + matches!(q.raw(end + 1), "a" | "an") as usize;
@@ -759,7 +848,7 @@ fn cards(q: &mut Q) -> Out {
         q.mark(first, len);
         q.mark(k, l);
         q.allow(CHANCE);
-        q.allow(&["card", "cards", "deck", "drawing", "draw", "drawn", "dealt", "and", "first", "second", "next", "standard", "52", "one", "then", "two", "random"]);
+        q.allow(&["card", "cards", "deck", "drawing", "draw", "drawn", "dealt", "and", "first", "second", "next", "standard", "one", "then", "two", "random"]);
         if n.is_some_and(|n| n != 2) || !ordered && set & t != 0 || all {
             return None;
         }
@@ -781,18 +870,16 @@ fn cards(q: &mut Q) -> Out {
         q.takes(&["kind"]);
     }
     let w = if w.is_none() && !all && q.takes(&["twice"]) { n = n.or(Some(2)); Some(Want::Exactly(2)) } else { w };
-    let _ = count_at;
     q.allow(CHANCE);
-    q.allow(&["card", "cards", "deck", "drawing", "draw", "drawn", "dealt", "deal", "pack", "standard", "52", "playing", "random", "shuffled", "single", "one", "hand", "picking", "pick", "pulling", "pull", "and", "are", "regular", "full", "well", "each", "in", "any", "being", "selecting", "choosing", "at", "exactly", "poker", "5"]);
-    q.takes(&["52"]);
+    q.allow(&["card", "cards", "deck", "drawing", "draw", "drawn", "dealt", "deal", "pack", "standard", "playing", "random", "shuffled", "single", "one", "hand", "picking", "pick", "pulling", "pull", "and", "are", "regular", "full", "well", "each", "in", "any", "being", "selecting", "choosing", "at", "exactly", "poker"]);
     let w = match (w, all || every) {
         (Some(w), false) => w,
-        (Some(Want::Exactly(k)), true) => { n = n.or(Some(k)); Want::Exactly(n?) }
+        (Some(Want::Exactly(k)), true) => { n = n.or(Some(k)); Want::Exactly(k) }
         (None, true) => Want::Exactly(n?),
         (None, false) => if n.unwrap_or(1) > 1 { Want::AtLeast(1) } else { Want::Exactly(1) },
         _ => return None,
     };
-    let n = match (n, &w) { (Some(n), _) => n, (None, Want::Exactly(k)) => { let _ = row; (*k).max(1) } _ => return Some(Err("I need to know how many cards are drawn".into())) };
+    let n = match (n, &w) { (Some(n), _) => n, (None, Want::Exactly(k)) => (*k).max(1), _ => return Some(Err("I need to know how many cards are drawn".into())) };
     if n > 52 && !back {
         return Some(Err("A deck has only 52 cards".into()));
     }
@@ -839,7 +926,9 @@ fn birthday(q: &mut Q) -> Out {
     let days = plain_count(q, &["days in a year", "days a year", "day year", "days"]).unwrap_or(365);
     let words = |q: &mut Q| {
         q.allow(CHANCE);
-        q.allow(&["birthday", "birthdays", "share", "shared", "sharing", "same", "problem", "paradox", "match", "matching", "room", "group", "people", "person", "at", "least", "two", "or", "more", "class", "any", "common", "between", "among", "students", "needed", "before", "them", "party", "greater", "than", "over", "2", "and", "kids", "children"]);
+        q.takes(&["at least two", "at least 2", "two or more", "2 or more", "more than one", "more than 1"]);
+        q.allow(&["birthday", "birthdays", "share", "shared", "sharing", "same", "problem", "paradox", "match", "matching", "room", "group", "people", "person", "two", "class", "any", "common", "between", "among", "students", "needed", "before", "them", "party", "greater", "than", "over", "and", "kids", "children"]);
+        if let Some(i) = q.nums().into_iter().find(|&i| int(q, i) == Some(2)) { q.mark(i, 1); }
     };
     let fair = |a: LifeAnswer| a.assume(format!("birthdays are spread evenly over {days} days and leap days are ignored"));
     if !(1..=100_000).contains(&days) {
@@ -847,24 +936,21 @@ fn birthday(q: &mut Q) -> Out {
         return Some(Err("I need a year of 1 to 100,000 days".into()));
     }
     let n = plain_count(q, &["people", "persons", "students", "person", "kids", "children", "friends", "guests", "players"]).filter(|n| *n != 2 || q.nums().is_empty()).or_else(|| q.after(&["group of", "class of", "room of", "party of", "room with"]).and_then(|v| v.to_i64()));
-    let goal = q.percent();
-    if let (Some(g), None) = (&goal, &n) {
+    let goal = if n.is_none() { q.percent() } else { None };
+    if let Some(g) = &goal {
         words(q);
         if g <= &r(0) || g > &r(1) {
             return Some(Err("I need a probability above 0% and up to 100%".into()));
         }
-        let k = people_for_birthday(g, days);
-        let p = shared_birthday(k, days);
-        return Some(Ok(fair(ans("Birthday problem", format!("the smallest group with at least a {} chance that two share a birthday", pct(g))).rat(&r(k)).words(count(k, "person").replace("persons", "people")).step(format!("With {k}"), pct(&p)).step(format!("With {}", k - 1), pct(&shared_birthday(k - 1, days))))));
+        let Some(k) = people_for_birthday(g, days) else { return Some(Err(BUDGET.into())) };
+        let say = |k: i64| shared_birthday(k, days).prob(7);
+        return Some(Ok(fair(ans("Birthday problem", format!("the smallest group with at least a {} chance that two share a birthday", pct(g))).rat(&r(k)).words(count(k, "person").replace("persons", "people")).step(format!("With {k}"), say(k)).step(format!("With {}", k - 1), say(k - 1)))));
     }
     let n = n.or_else(|| q.nums().iter().rev().find_map(|&i| int(q, i).map(|v| (i, v))).filter(|p| p.1 > 2).map(|(i, v)| { q.mark(i, 1); v }));
     words(q);
     let Some(n) = n else { return Some(Err("I need the number of people, for example 23 people".into())) };
-    if n > 5000 {
-        return Some(if n > days { Ok(fair(ans("Birthday problem", format!("two of {n} people sharing a birthday")).chance(&Num::exact(r(1))))) } else { Err(BUDGET.into()) });
-    }
     let v = shared_birthday(n, days);
-    Some(Ok(fair(ans("Birthday problem", format!("the probability that at least two of {n} people share a birthday")).chance(&Num::exact(v.clone())).step("Find the chance that all birthdays differ", format!("{days}/{days} × {}/{days} × ... ({n} factors) ≈ {}", days - 1, crate::num::sig(&(r(1) - v), 7))).step("Take it from 1", "1 - that"))))
+    Some(Ok(fair(ans("Birthday problem", format!("the probability that at least two of {n} people share a birthday")).chance(&v).step("Find the chance that all birthdays differ", format!("{days}/{days} × {}/{days} × ... ({n} factors) ≈ {}", days - 1, v.one_minus("").dec(7))).step("Take it from 1", "1 - that"))))
 }
 
 // ---------- bags ----------
@@ -875,6 +961,7 @@ fn urn(q: &mut Q) -> Out {
         return None;
     }
     q.claim("drawing from a bag");
+    q.takes(&["one after the other", "one after another", "one by one", "one at a time"]);
     let back = q.takes(&["with replacement", "replacing", "put back", "replaced"]);
     q.takes(&["without replacement", "without replacing"]);
     // Contents: the first run of "5 red", "3 blue"
@@ -899,6 +986,18 @@ fn urn(q: &mut Q) -> Out {
             continue;
         }
         i += 1;
+    }
+    // "10 marbles, 4 of which are red"
+    if kinds.is_empty() {
+        let found = (0..q.len()).find_map(|i| {
+            let k = int(q, i)?;
+            let n = ["of which are", "of them are", "of them", "are", "of these are"].iter().map(|w| q.at(i + 1, w)).max()?;
+            (n > 0 && COLORS.contains(&q.raw(i + 1 + n))).then(|| (i, n + 2, q.raw(i + 1 + n).to_string(), k))
+        });
+        if let Some((i, n, c, k)) = found {
+            q.mark(i, n);
+            kinds.push((c, k));
+        }
     }
     if kinds.is_empty() {
         return None;
@@ -927,49 +1026,176 @@ fn urn(q: &mut Q) -> Out {
             break;
         }
     }
+    let differ = q.takes(&["different color", "different colour", "different colors", "different colours", "not the same color", "not the same colour"]);
     let same = q.takes(&["same color", "same colour", "matching pair", "match", "matching", "same"]);
-    let n = n.unwrap_or(1);
-    let goal = COLORS.iter().find(|c| q.has(&[c])).map(|c| c.to_string());
+    // "The first is red and the second is blue", "one after the other"
+    let turn = q.takes(&["first is", "first one is", "first ball is", "first marble is", "first"]) && q.takes(&["second is", "second one is", "second ball is", "second marble is", "second"]);
+    if q.has(&["both"]) || turn {
+        n = n.filter(|n| *n > 1).or(Some(2));
+    }
     let allow = |q: &mut Q| {
         q.allow(CHANCE);
         q.allow(ITEMS);
         q.allow(&["bag", "urn", "jar", "box", "drawer", "bowl", "hat", "container", "contains", "contain", "containing", "basket", "batch", "and", "draw", "drawing", "drawn", "pick", "picking", "picked", "choose", "choosing", "chosen", "take", "taking", "taken", "random", "at", "randomly", "are", "color", "colour", "of", "same", "one", "after", "holds", "there", "select", "selected", "selecting", "a", "being", "them", "exactly", "two", "each", "out"]);
     };
-    if n < 1 || n > all && !back {
-        q.mark(0, q.len());
-        return Some(Err(format!("There are only {all} to draw from")));
-    }
     let inside = join(&kinds.iter().map(|(c, k)| format!("{k} {c}")).chain((total.is_some()).then(|| format!("{} others", all - sum))).collect::<Vec<_>>());
     let how = if back { "putting each one back" } else { "putting nothing back" };
-    if same {
+    let fair = |a: LifeAnswer| a.assume("every item is equally likely to be drawn");
+    let drawable = |n: i64| if n < 1 || n > all && !back { Err(format!("There are only {all} to draw from")) } else if n > 2000 { Err(BUDGET.to_string()) } else { Ok(()) };
+    if same || differ {
+        let n = n.unwrap_or(2);
         allow(q);
-        if n < 2 {
-            return Some(Err("I need at least two draws to compare colours".into()));
-        }
-        let mut v = r(0);
-        for (_, k) in &kinds {
-            let d = if back { Dist::Binomial { n, p: fr(*k, all) } } else { Dist::Hypergeometric { total: all, good: *k, draws: n } };
-            match d.density(&r(n)) { Ok(p) => v = v + p.lo, Err(e) => return Some(Err(e)) }
-        }
-        return Some(Ok(ans("Drawing from a bag", format!("the probability that {n} drawn from {inside} are all the same colour, {how}")).chance(&Num::exact(v)).step("Add the chance of each colour", kinds.iter().map(|(c, k)| if back { format!("({k}/{all})^{n} for {c}") } else { format!("C({k},{n})/C({all},{n}) for {c}") }).collect::<Vec<_>>().join(" + "))));
+        q.allow(&["they", "both", "all"]);
+        return Some((|| {
+            drawable(n)?;
+            if n < 2 {
+                return Err("I need at least two draws to compare colours".into());
+            }
+            if total.is_some() {
+                return Err("To compare colours I need to know every colour in the bag".into());
+            }
+            if differ {
+                // Coefficient of t^n in the product of (1 + k t): one of each of n different colours
+                let mut e = vec![Int::ONE];
+                for (_, k) in &kinds {
+                    let up: Vec<Int> = e.iter().map(|c| c * &Int::from(*k)).collect();
+                    e.push(Int::ZERO);
+                    up.into_iter().enumerate().for_each(|(i, c)| e[i + 1] = &e[i + 1] + &c);
+                }
+                let ways = e.get(n as usize).cloned().unwrap_or(Int::ZERO);
+                let v = if back { Rat::new(ways * Int::factorial(n as u64), Int::from(all).pow(n as u64)) } else { Rat::new(ways, choose(all, n)) };
+                let a = ans("Drawing from a bag", format!("the probability that {n} drawn from {inside} all have different colours, {how}")).chance(&Num::exact(v));
+                return Ok(fair(a.step("Count the draws with one item from each of that many colours", if back { format!("divided by {all}^{n}") } else { format!("divided by C({all},{n})") })));
+            }
+            let mut v = r(0);
+            for (_, k) in &kinds {
+                let d = if back { Dist::Binomial { n, p: fr(*k, all) } } else { Dist::Hypergeometric { total: all, good: *k, draws: n } };
+                v = v + d.density(&r(n))?.lo;
+            }
+            let a = ans("Drawing from a bag", format!("the probability that {n} drawn from {inside} are all the same colour, {how}")).chance(&Num::exact(v));
+            Ok(fair(a.step("Add the chance of each colour", kinds.iter().map(|(c, k)| if back { format!("({k}/{all})^{n} for {c}") } else { format!("C({k},{n})/C({all},{n}) for {c}") }).collect::<Vec<_>>().join(" + "))))
+        })());
     }
-    let Some(goal) = goal else { return Some(Err("I need to know which colour you want, for example that both are red".into())) };
-    let Some(good) = kinds.iter().find(|k| k.0 == goal).map(|k| k.1) else { return Some(Err(format!("The bag has nothing {goal} in it, as far as I was told"))) };
+    // The colours asked for, each with its place and number
+    let size = |c: &str| kinds.iter().find(|k| k.0 == c).map(|k| k.1);
+    let mut goals: Vec<(String, i64)> = vec![];
+    if q.takes(&["one of each color", "one of each colour", "1 of each color", "1 of each colour", "one of each", "one each color"]) {
+        goals = kinds.iter().map(|k| (k.0.clone(), 1)).collect();
+    }
+    let at: Vec<usize> = (0..q.len()).filter(|&i| COLORS.contains(&q.raw(i)) && !ITEMS.contains(&q.raw(i))).collect();
+    if goals.is_empty() && at.is_empty() {
+        return Some(Err("I need to know which colour you want, for example that both are red".into()));
+    }
+    if let Some(c) = at.iter().map(|&i| q.raw(i)).find(|c| size(c).is_none()) {
+        return Some(Err(format!("The bag has nothing {c} in it, as far as I was told")));
+    }
+    if at.len() == 2 && q.raw(at[0] + 1 + matches!(q.raw(at[0] + 1), "one" | "marble" | "ball") as usize) == "or" && n.unwrap_or(1) == 1 && q.raw(at[0]) != q.raw(at[1]) {
+        let (c, d) = (q.raw(at[0]).to_string(), q.raw(at[1]).to_string());
+        at.iter().for_each(|&i| q.mark(i, 1));
+        allow(q);
+        q.allow(&["or", "either"]);
+        let good = size(&c)? + size(&d)?;
+        return Some(Ok(fair(ans("Drawing from a bag", format!("the probability of {c} or {d} when drawing 1 from {inside}")).chance(&Num::exact(fr(good, all))).step("In the bag", format!("{all}, of which {good} are {c} or {d}")))));
+    }
+    if at.len() > 1 {
+        for &i in &at {
+            let (c, before) = (q.raw(i).to_string(), i.checked_sub(1).and_then(|j| int(q, j)));
+            if before.is_some() {
+                q.mark(i - 1, 1);
+            }
+            q.mark(i, 1);
+            goals.push((c, before.unwrap_or(1)));
+        }
+    }
+    if !goals.is_empty() {
+        let mut ordered = turn;
+        while q.takes(&["and then", "then", "followed by"]) {
+            ordered = true;
+        }
+        allow(q);
+        return Some((|| {
+            let want = goals.iter().map(|g| g.1).sum::<i64>();
+            let n = n.unwrap_or(want);
+            drawable(n)?;
+            if want != n {
+                return Err(format!("The colours asked for add up to {want}, but {n} are drawn, so please say what the others should be"));
+            }
+            let words = goals.iter().map(|(c, k)| format!("{k} {c}")).collect::<Vec<_>>();
+            if ordered {
+                let mut left = kinds.clone();
+                let (mut v, mut out, mut parts) = (r(1), 0, vec![]);
+                for (c, k) in &goals {
+                    let slot = left.iter_mut().find(|x| x.0 == *c).ok_or("I lost track of a colour")?;
+                    for _ in 0..*k {
+                        v = v * fr(slot.1.max(0), all - out);
+                        if parts.len() < 12 { parts.push(format!("{}/{}", slot.1.max(0), all - out)); }
+                        if !back { slot.1 -= 1; out += 1; }
+                    }
+                }
+                let a = ans("Drawing from a bag", format!("the probability of {} in exactly that order from {inside}, {how}", words.join(" and then "))).chance(&Num::exact(v));
+                return Ok(fair(a.step("Multiply the chance of each draw in turn", parts.join(" × "))));
+            }
+            let mut distinct: Vec<(String, i64)> = vec![];
+            for (c, k) in &goals {
+                match distinct.iter_mut().find(|d| d.0 == *c) { Some(d) => d.1 += k, None => distinct.push((c.clone(), *k)) }
+            }
+            let orders = multinomial(&distinct.iter().map(|d| d.1).collect::<Vec<_>>());
+            let v = if back {
+                distinct.iter().fold(Rat::from(orders), |v, (c, k)| v * fr(size(c).unwrap_or(0), all).pow(*k))
+            } else {
+                Rat::new(distinct.iter().fold(Int::ONE, |v, (c, k)| v * choose(size(c).unwrap_or(0), *k)), choose(all, n))
+            };
+            let a = ans("Drawing from a bag", format!("the probability of {} in any order from {inside}, {how}", join(&words))).chance(&Num::exact(v));
+            Ok(fair(if back { a.step("Orders times the chance of each", format!("each draw has {all} possibilities")) } else { a.step("Choose the items of each colour", format!("{} / C({all},{n})", distinct.iter().map(|(c, k)| format!("C({},{k})", size(c).unwrap_or(0))).collect::<Vec<_>>().join(" × "))) }))
+        })());
+    }
+    let goal = q.raw(at[0]).to_string();
+    let good = size(&goal)?;
+    let none = n.unwrap_or(1) == 1 && at[0] > 0 && q.raw(at[0] - 1) == "not";
+    if none {
+        q.mark(at[0] - 1, 1);
+    }
+    // "none is red"
+    if q.takes(&["none is", "none are", "none of them is", "none of them are", "neither is", "none"]) {
+        if n.is_none() {
+            return Some(Err("I need to know how many are drawn".into()));
+        }
+        q.mark(at[0], 1);
+        allow(q);
+        let n = n?;
+        return Some(drawable(n).and_then(|()| drawn(ans("Drawing from a bag", format!("the probability of no {goal} when drawing {n} from {inside}, {how}")), all, good, n, 0, 0, back)).map(fair));
+    }
     let every = q.takes(&["both", "all"]);
-    let w = if every { None } else { want(q, &[&goal]) };
+    let w = if every || none { None } else { want(q, &[&goal]) };
     if w.is_none() {
         q.takes(&[&goal]);
     }
     allow(q);
-    let w = match (w, every) { (Some(w), _) => w, (None, true) => Want::Exactly(n), (None, false) => if n == 1 { Want::Exactly(1) } else { Want::AtLeast(1) } };
+    let assumed = n.is_none();
+    let (w, n) = match (w, every, n) {
+        _ if none => (Want::Exactly(0), 1),
+        (Some(Want::Exactly(k)), _, None) if k > 0 => (Want::Exactly(k), k),
+        (Some(_), _, None) => return Some(Err("I need to know how many are drawn".into())),
+        (Some(w), _, Some(n)) => (w, n),
+        (None, true, Some(n)) => (Want::Exactly(n), n),
+        (None, true, None) => return Some(Err("I need to know how many are drawn".into())),
+        (None, false, n) => { let n = n.unwrap_or(1); (if n == 1 { Want::Exactly(1) } else { Want::AtLeast(1) }, n) }
+    };
+    if let Err(e) = drawable(n) {
+        q.mark(0, q.len());
+        return Some(Err(e));
+    }
     let (a, b) = w.range(n);
-    Some(drawn(ans("Drawing from a bag", format!("the probability of {} {goal} when drawing {n} from {inside}, {how}", w.say())), all, good, n, a, b, back).map(|x| x.step("In the bag", format!("{all}, of which {good} are {goal}")).assume("every item is equally likely to be drawn")))
+    Some(drawn(ans("Drawing from a bag", format!("the probability of {} {goal} when drawing {n} from {inside}, {how}", w.say())), all, good, n, a, b, back).map(|x| {
+        let x = fair(x.step("In the bag", format!("{all}, of which {good} are {goal}")));
+        if assumed && n > 1 { x.note(format!("The number drawn was not given, so {n} was used")) } else { x }
+    }))
 }
 
 // ---------- repeated tries, tests, odds ----------
 /// "1% drop rate, chance of at least one in 100 tries"
 fn repeat(q: &mut Q) -> Out {
-    const TRY: &[&str] = &["days", "weeks", "months", "years", "nights", "tries", "attempts", "times", "trials", "kills", "pulls", "draws", "tests", "shots", "chances", "runs", "spins", "people", "products", "items", "games", "boxes"];
+    const TRY: &[&str] = &["days", "weeks", "months", "years", "nights", "tries", "attempts", "times", "trials", "kills", "pulls", "draws", "tests", "shots", "chances", "runs", "spins", "people", "products", "items", "games", "boxes", "students", "patients", "bulbs", "parts", "seeds"];
     if !q.nums().iter().any(|&i| q.t[i].pct || q.val(i) < r(1) && q.val(i) > r(0)) || q.has(&["flips", "coin", "dice", "normal", "binomial", "poisson", "interest", "confidence", "tip", "tax", "off"]) {
         return None;
     }
@@ -978,7 +1204,7 @@ fn repeat(q: &mut Q) -> Out {
         let j = i + 1 + q.at(i + 1, "out of").max(q.at(i + 1, "of the").max(q.at(i + 1, "of")));
         j > i + 1 && int(q, j).is_some()
     });
-    if !(asks_chance(q) || q.has(&["success", "successes", "drop rate"])) || !(q.has(TRY) || part.is_some()) {
+    if !(asks_chance(q) || q.has(&["success", "successes", "drop rate"])) || !(q.has(TRY) || part.is_some() || q.has(&["sample of"])) {
         return None;
     }
     q.claim("repeated independent tries");
@@ -999,11 +1225,11 @@ fn repeat(q: &mut Q) -> Out {
         }
         q.allow(&["player", "makes", "make", "making", "throws", "free", "basketball", "people", "population", "randomly", "random", "selected", "chosen", "sample", "group", "makes", "shots", "exactly?", "patients", "students", "customers", "products", "items"]);
     }
-    let n = match n { Some(n) => n, None => plain_count(q, TRY)? };
+    let n = match n { Some(n) => n, None => match q.after(&["sample of", "batch of"]).and_then(|v| v.to_i64()) { Some(n) => n, None => plain_count(q, TRY)? } };
     let p = match q.percent() { Some(p) => p, None => { let i = q.nums().into_iter().find(|&i| q.val(i) < r(1) && !q.val(i).is_neg())?; q.mark(i, 1); q.val(i) } };
-    let w = want(q, &["success", "successes", "hit", "hits", "drop", "drops", "win", "wins", "time", "defective", "defects", "failure", "failures"]).or_else(|| (q.takes(&["at least once", "at least one", "at least 1", "one or more"])).then_some(Want::AtLeast(1))).or_else(|| q.takes(&["never", "none", "not once"]).then_some(Want::Exactly(0)));
+    let w = want(q, &["success", "successes", "hit", "hits", "drop", "drops", "win", "wins", "time", "defective", "defects", "failure", "failures", "rainy days", "rain", "rains", "pass", "germinate", "survive", "recover", "respond"]).or_else(|| (q.takes(&["at least once", "at least one", "at least 1", "one or more"])).then_some(Want::AtLeast(1))).or_else(|| q.takes(&["never", "none", "not once"]).then_some(Want::Exactly(0)));
     q.allow(CHANCE);
-    q.allow(&["rain", "rains", "raining", "day", "year", "week", "days", "years", "success", "successes", "drop", "rate", "each", "time", "per", "try", "attempt", "event", "happens", "happen", "happening", "after", "and", "win", "winning", "item", "over", "out", "of", "has", "hit", "are", "shot", "trial", "with", "a", "one", "every", "independent"]);
+    q.allow(&["defective", "rain", "rains", "raining", "day", "year", "week", "days", "years", "success", "successes", "drop", "rate", "each", "time", "per", "try", "attempt", "event", "happens", "happen", "happening", "after", "and", "win", "winning", "item", "over", "out", "of", "has", "hit", "are", "shot", "trial", "with", "a", "one", "every", "independent", "sample", "in", "if", "machine", "produces", "items", "item", "products", "student", "students", "passes", "takes", "take", "test", "exam", "parts", "part", "bulbs", "seed", "seeds", "patient", "patients", "germinates", "survives", "recovers", "responds", "random"]);
     let Some(w) = w else { return Some(Err("I need to know how many successes you want, for example at least once".into())) };
     if p > r(1) || p.is_neg() {
         return Some(Err("A probability must lie between 0 and 1".into()));
@@ -1057,14 +1283,13 @@ fn odds(q: &mut Q) -> Out {
     q.claim("converting odds");
     let (x, y) = (q.val(a), q.val(b));
     q.mark(a, 3);
-    let for_ = q.takes(&["in favor", "in favour", "for", "on"]);
+    q.takes(&["in favor", "in favour", "for", "on"]);
     let against = q.takes(&["against"]);
     q.allow(&["odds", "probability", "percent", "percentage", "chance", "as", "convert", "into", "implied"]);
     if x.is_neg() || y.is_neg() || (&x + &y).is_zero() {
         return Some(Err("Odds need two numbers that are not negative and not both 0".into()));
     }
     let (win, lose) = (&x / &(&x + &y), &y / &(&x + &y));
-    let _ = for_;
     let (v, w) = if against { (&lose, &win) } else { (&win, &lose) };
     Some(Ok(ans("Odds as a probability", format!("odds of {} to {} {}", show(&x), show(&y), if against { "against" } else { "in favour" })).chance(&Num::exact(v.clone())).step("Share of the total", format!("{} / ({} + {})", show(if against { &y } else { &x }), show(&x), show(&y))).alt(if against { "If the odds are in favour" } else { "If the odds are against, as bookmakers quote them" }, w.to_string())))
 }
@@ -1229,8 +1454,8 @@ fn share(q: &mut Q) -> Out {
     q.mark(a, 1);
     q.mark(b, 1);
     // The things and the receivers are named by one word each
-    q.mark(a + 1, (q.raw(a + 1) != "among" && q.raw(a + 1) != "into") as usize);
-    q.mark(b + 1, 1);
+    q.noun(a);
+    q.noun(b);
     q.claim("sharing identical things");
     let min = q.takes(&["each gets at least one", "at least one each", "none empty", "no empty", "each child gets at least one", "nonempty", "each person gets at least one"]);
     q.allow(COUNT);
@@ -1245,6 +1470,25 @@ fn share(q: &mut Q) -> Out {
     }
     let a = counted(ans("Sharing identical things", format!("ways to share {x} identical things among {k}{}", if min { ", each getting at least one" } else { "" })), &v);
     Some(Ok(a.step("Place dividers between the things", if min { format!("C({x} - 1, {k} - 1)") } else { format!("C({x} + {k} - 1, {k} - 1)") }).alt(if min { "If some may get nothing" } else { "If each must get at least one" }, group(&f(!min).to_string()))))
+}
+/// "derangements of 5", "5 people, nobody gets their own hat"
+fn derange(q: &mut Q) -> Out {
+    if !q.takes(&["derangements of", "derangements", "derangement of"]) {
+        return None;
+    }
+    let i = *q.nums().first()?;
+    let n = int(q, i)?;
+    q.claim("counting derangements");
+    q.noun(i);
+    q.mark(i, 1);
+    q.allow(COUNT);
+    if n > 2000 {
+        return Some(Err(BUDGET.into()));
+    }
+    let v = derangements(n);
+    Some(Ok(counted(ans("Derangements", format!("orders of {n} things in which nothing stays in its own place")), &v)
+        .step("Add one thing at a time", "D(n) = n × D(n - 1) + 1 when n is even, and n × D(n - 1) - 1 when n is odd, starting from D(0) = 1")
+        .note(format!("As a share of all {n}! orders that is about {}", crate::num::sig(&Rat::new(v, Int::factorial(n as u64)), 6)))))
 }
 fn arrange(q: &mut Q) -> Out {
     if !(q.has(&["chairs", "seats", "arrange", "arranged", "order", "ordered", "line up", "lined up", "arrangements", "queue", "permute", "arranging", "sit in a row", "ranked"]) && q.has(&["ways", "how many", "number of", "orders", "arrangements"])) || q.has(&["probability", "word", "letters"]) {
@@ -1261,12 +1505,9 @@ fn arrange(q: &mut Q) -> Out {
     }
     for &i in &n {
         q.mark(i, 1);
-        q.allow(&["different", "distinct"]);
         // The things arranged: one word after the number
-        let w = q.raw(i + 1);
-        if w.len() > 2 && !["from", "ways", "not", "with", "such", "where", "without", "that", "probability"].contains(&w) {
-            q.mark(i + 1, 1);
-        }
+        q.noun(i + matches!(q.raw(i + 1), "different" | "distinct") as usize);
+        q.allow(&["different", "distinct"]);
     }
     q.allow(COUNT);
     q.allow(&["chairs", "seats", "seated", "fill", "arrange", "arranged", "order", "ordered", "line", "up", "lined", "arranging", "queue", "permute", "row", "shelf", "be", "people", "books", "objects", "things", "sit", "ranked", "taken", "at", "time", "a", "out", "selected", "chosen", "from"]);
@@ -1292,6 +1533,30 @@ fn roles(q: &mut Q) -> Out {
     q.allow(COUNT);
     q.allow(&[",", "and", "choose", "elect", "select", "pick", "choosing", "chosen", "elected", "selected", "people", "members", "club", "group", "class", "students", "candidates", "person", "committee", "officers", "team", "be"]);
     Some(Ok(counted(ans("Filling posts", format!("ways to give {k} different posts to {k} of {m} people")), &permutations(m, k)).step("Choices for each post in turn", format!("{m} × {} × ... ({k} factors)", m - 1)).assume("nobody holds two posts")))
+}
+/// "3 men and 2 women from 7 men and 5 women": choose each kind by itself.
+fn committee(q: &mut Q) -> Out {
+    if !q.has(&["ways", "how many"]) || asks_chance(q) || !q.has(&["choose", "chosen", "select", "selected", "pick", "picked", "form", "formed", "from", "committee", "team", "committees", "teams"]) {
+        return None;
+    }
+    let n = q.nums();
+    let [a, b, x, y] = n[..] else { return None };
+    let (one, two) = (q.raw(a + 1).to_string(), q.raw(b + 1).to_string());
+    if one == two || q.raw(x + 1) != one || q.raw(y + 1) != two || !(b..x).any(|i| matches!(q.raw(i), "from" | "of" | "out")) {
+        return None;
+    }
+    q.claim("choosing from two groups");
+    let v = [int(q, a)?, int(q, b)?, int(q, x)?, int(q, y)?];
+    n.iter().for_each(|&i| q.noun(i));
+    n.iter().for_each(|&i| q.mark(i, 1));
+    q.allow(COUNT);
+    q.allow(&["committee", "committees", "team", "teams", "group", "choose", "chosen", "select", "selected", "pick", "picked", "form", "formed", "from", "out", "be", "and", "consisting", "of"]);
+    if v.iter().any(|v| *v > 20_000) {
+        return Some(Err(BUDGET.into()));
+    }
+    let (c, d) = (choose(v[2], v[0]), choose(v[3], v[1]));
+    Some(Ok(counted(ans("Counting selections", format!("ways to choose {} {one} from {} and {} {two} from {}", v[0], v[2], v[1], v[3])), &(&c * &d))
+        .step("Choose each group by itself", format!("C({},{}) = {c} and C({},{}) = {d}", v[2], v[0], v[3], v[1])).step("Multiply, because the choices don't affect each other", format!("{c} × {d}"))))
 }
 fn pick(q: &mut Q) -> Out {
     // "5 cards from a deck", "5 card hands"
@@ -1319,10 +1584,7 @@ fn pick(q: &mut Q) -> Out {
         (m, k) = (x.max(y), x.min(y));
         // The things chosen: one word after each number
         for i in [a, b] {
-            let w = q.raw(i + 1);
-            if w.len() > 2 && !["from", "ways", "with", "and", "out", "such", "not", "that", "without", "where", "must", "taken"].contains(&w) {
-                q.mark(i + 1, 1);
-            }
+            q.noun(i);
         }
         q.allow(COUNT);
         q.allow(&["choose", "pick", "select", "combination", "permutation", "committee", "committees", "choosing", "picking", "selecting", "form", "formed", "subsets", "from", "out", "group", "groups", "team", "teams", "people", "selections", "taken", "at", "time", "a", "chosen", "selected", "be", "order", "matters", "members", "size", "objects", "things", "items", "set", "elements", "order", "class", "ordered"]);
@@ -1333,7 +1595,7 @@ fn pick(q: &mut Q) -> Out {
     q.mark(a, 1);
     q.mark(b, 1);
     q.allow(&["(", ")"]);
-    if m > 1_000_000 || k.min(m - k) > 20_000 || order && k > 5000 {
+    if m > 1_000_000 || k.min(m - k) > 5_000 || order && k > 5000 {
         return Some(Err(BUDGET.into()));
     }
     let (c, p) = (choose(m, k), if k <= 5000 { permutations(m, k) } else { Int::ZERO });

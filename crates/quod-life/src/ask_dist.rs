@@ -49,8 +49,11 @@ const CUT: &str = "distribution";
 fn dist(q: &mut Q) -> Option<Result<Dist, String>> {
     // A unit changes nothing as long as only one is used
     const UNITS: &[&str] = &["cm", "mm", "m", "km", "kg", "g", "grams", "inches", "inch", "feet", "lbs", "pounds", "ml", "liters", "litres", "minutes", "hours", "seconds", "days", "years", "months", "points", "ounces", "oz", "miles", "degrees"];
-    let at: Vec<usize> = (1..q.len()).filter(|&i| q.t[i - 1].num.is_some() && UNITS.contains(&q.raw(i))).collect();
-    if at.windows(2).all(|w| q.raw(w[0]) == q.raw(w[1])) {
+    let at: Vec<usize> = (1..q.len()).filter(|&i| q.t[i - 1].num.is_some() && UNITS.contains(&q.raw(i)) && !(q.raw(i) == "degrees" && q.raw(i + 1) == "of")).collect();
+    let singular = |w: &str| w.trim_end_matches('s').to_string();
+    // "3 per hour" with "10 minutes" needs a conversion, so the unit must stay visible
+    let per = (0..q.len()).find(|&i| matches!(q.raw(i), "per" | "every" | "each")).map(|i| singular(q.raw(i + 1))).filter(|w| crate::text::span_unit(w).is_some());
+    if at.windows(2).all(|w| singular(q.raw(w[0])) == singular(q.raw(w[1]))) && at.first().is_none_or(|&i| per.as_ref().is_none_or(|p| *p == singular(q.raw(i)))) {
         at.iter().for_each(|&i| q.mark(i, 1));
     }
     let word = |q: &mut Q, ws: &[&str]| -> Option<usize> {
@@ -82,7 +85,12 @@ fn dist(q: &mut Q) -> Option<Result<Dist, String>> {
             Some(v) => v,
             None => {
                 let mut v = vec![];
-                // Upper and lower case read alike here, so take the letters in order of size
+                // N = 52, K = 4, n = 5
+                let named = |cap: bool, w: &str| (0..q.len()).find(|&i| q.t[i].cap == cap && q.raw(i) == w && q.raw(i + 1) == "=" && q.is_num(i + 2)).map(|i| (i, q.val(i + 2)));
+                if let (Some((i, total)), Some((j, good)), Some((k, draws))) = (named(true, "n"), named(true, "k").or(named(true, "m")), named(false, "n")) {
+                    [i, j, k].iter().for_each(|&i| q.mark(i, 3));
+                    return Some((|| Ok(Dist::Hypergeometric { draws: int(draws, "number of draws")?, good: int(good, "number of successes")?, total: int(total, "number of items")? }))());
+                }
                 for w in ["n", "k", "n", "m"] {
                     if let Some(x) = q.after(&[w]) {
                         v.push(x);
@@ -201,6 +209,7 @@ fn dist(q: &mut Q) -> Option<Result<Dist, String>> {
             return Some(Ok(Dist::Normal { mean: m, var: v }));
         }
         // N(100, 15): statistics books put the variance second, many courses the deviation
+        q.by_variance = Some((m.clone(), v.clone()));
         q.notes.push(format!("N({}, {}) was read with {} as the standard deviation; many books put the variance there instead, so write N({}, {}^2) or say sd to be sure", show(&m), show(&v), show(&v), show(&m), show(&v)));
         return Some(Ok(Dist::Normal { mean: m, var: &v * &v }));
     }
@@ -249,7 +258,7 @@ fn event(q: &mut Q) -> Option<Event> {
         let bar = |q: &Q, k: usize| q.raw(k) == "|";
         if i >= 1 && q.is_num(i - 1) && (NAME.contains(&q.raw(i + 1)) || bar(q, i + 1)) {
             let a = q.frac(i - 1);
-            let mut k = i + 2;
+            let k = i + 2;
             if op(q, k) && q.is_num(k + 1) && !bar(q, i + 1) {
                 let same = matches!(q.raw(k), "<" | "≤") == below && q.raw(k) != "=" && o != "=";
                 if !same {
@@ -258,8 +267,6 @@ fn event(q: &mut Q) -> Option<Event> {
                 let s2 = matches!(q.raw(k), "<" | ">");
                 let b = q.frac(k + 1);
                 q.mark(i - 1, k + 3 - i);
-                k += 2;
-                let _ = k;
                 return Some(if below { Event { lo: Some((a, !strict)), hi: Some((b, !s2)), abs: false } } else { Event { lo: Some((b, !s2)), hi: Some((a, !strict)), abs: false } });
             }
             if !bar(q, i + 1) {
@@ -326,7 +333,7 @@ fn event_text(lo: &End, hi: &End, abs: bool) -> String {
         _ => x.into(),
     }
 }
-const TALK: &[&str] = &["probability", "chance", "chances", "prob", "p", "pr", "that", "distribution", "random", "variable", "where", "and", "follows", "following", "x", "z", "y", "k", "cdf", "pdf", "pmf", "density", "function", "cumulative", "percentage", "percent", "proportion", "fraction", "scores", "score", "score?", "values", "people", "than", "area", "under", "curve", "given", "~", "=", "variable", "t", "f", "events", "event", "successes", "success", "times", "adults", "students", "data", "population", "iq", "heights", "height", "weights", "weight", "exactly", "or", "per", "hour", "minute", "day", "week", "calls", "customers", "arrivals", "occur", "occurring", "likely", "having", "trials", "falls", "|", "with", "rate", "test", "let", "suppose", "are", "taller", "heavier", "longer", "shorter", "lighter", "men", "women", "lengths", "lifetimes", "last", "lasts", "longer", "weigh", "weighs", "battery", "male", "female", "randomly", "random", "selected", "chosen", "person", "student", "will", "have", "having", "more", "less"];
+const TALK: &[&str] = &["probability", "chance", "chances", "prob", "p", "pr", "that", "distribution", "random", "variable", "where", "and", "follows", "following", "x", "z", "y", "k", "cdf", "pdf", "pmf", "density", "function", "cumulative", "percentage", "percent", "proportion", "fraction", "scores", "score", "score?", "values", "people", "than", "area", "under", "curve", "given", "~", "=", "variable", "t", "f", "events", "event", "successes", "success", "times", "adults", "students", "data", "population", "iq", "heights", "height", "weights", "weight", "exactly", "or", "per", "hour", "minute", "day", "week", "calls", "customers", "arrivals", "occur", "occurring", "likely", "having", "trials", "falls", "|", "with", "rate", "test", "let", "suppose", "are", "taller", "heavier", "longer", "shorter", "lighter", "men", "women", "lengths", "lifetimes", "last", "lasts", "longer", "weigh", "weighs", "battery", "male", "female", "randomly", "random", "selected", "chosen", "person", "student", "will", "have", "having"];
 fn probability(q: &mut Q) -> Out {
     let asked = q.has(&["probability", "chance", "chances", "p", "pr", "prob", "cdf", "pdf", "pmf", "density", "percentage", "percent", "proportion", "fraction", "area", "how likely", "what percent", "percentile", "what fraction"]);
     if !asked {
@@ -363,6 +370,7 @@ fn probability(q: &mut Q) -> Out {
         d = Some(Ok(Dist::Normal { mean: r(0), var: r(1) }));
     }
     let d = d?;
+    let twin = q.by_variance.clone();
     q.allow(TALK);
     q.allow(&["area"]);
     Some((|| {
@@ -387,7 +395,7 @@ fn probability(q: &mut Q) -> Out {
             let inside = d.between(Some((-&c.0 .0, c.0 .1 != c.1)), Some((c.0 .0.clone(), c.0 .1 != c.1)))?;
             let two = |t: &Rat, df: Option<&Rat>| Num::real("", &|p| match df { Some(df) => t_two_tail(&(t * t), df, p), None => crate::dist::z_two_tail(&(t * t), p) });
             match (&d, c.1) {
-                (Dist::Normal { mean, var }, true) if mean.is_zero() && !c.0 .0.is_zero() => { let _ = var; z_p(&(&c.0 .0 * &c.0 .0 / var))? }
+                (Dist::Normal { mean, var }, true) if mean.is_zero() && !c.0 .0.is_zero() => z_p(&(&c.0 .0 * &c.0 .0 / var))?,
                 (Dist::StudentT { df }, true) if !c.0 .0.is_zero() => two(&c.0 .0, Some(df))?,
                 (_, true) => inside.one_minus(""),
                 (_, false) => inside,
@@ -404,6 +412,10 @@ fn probability(q: &mut Q) -> Out {
             a = a.note("No distribution was named, so the standard normal (mean 0, standard deviation 1) was used; name another one if you meant it");
         }
         a = working(a, &d, &e, single);
+        if let (Some((mean, var)), false) = (twin, e.abs) {
+            let v = Dist::Normal { mean, var: var.clone() }.between(e.lo.clone(), e.hi.clone())?;
+            a = a.alt(format!("If {} is the variance", show(&var)), v.prob(8));
+        }
         if d.is_discrete() {
             a = shape(a, &d, &e);
             if single {
@@ -425,7 +437,7 @@ fn probability(q: &mut Q) -> Out {
     })())
 }
 fn short(v: &Num) -> String {
-    match v.as_rat() { Some(x) if x.to_string().len() < 20 => format!("{x} ({})", near(x)), _ => v.prob(8) }
+    match v.as_rat() { Some(x) if x.is_int() => x.to_string(), Some(x) if x.to_string().len() < 20 => format!("{x} ({})", near(x)), _ => v.prob(8) }
 }
 fn ordinal(s: &str) -> String {
     if s.contains('.') { return format!("{s}th"); }
@@ -534,6 +546,7 @@ fn quantile(q: &mut Q) -> Out {
     q.allow(TALK);
     q.allow(&["(", ")", "cutoff", "cut", "off", "z", "value", "minimum", "need", "score", "be", "of", "inverse", "corresponds", "corresponding"]);
     let d = d?;
+    let twin = q.by_variance.clone();
     Some((|| {
         let d = d?;
         let v = d.quantile(&p)?;
@@ -543,6 +556,9 @@ fn quantile(q: &mut Q) -> Out {
                 let z = Dist::Normal { mean: r(0), var: r(1) }.quantile(&p)?;
                 a = a.step("z for that probability", z.dec(8)).step("Scale back: mean + z × sd", format!("{} + {} × {} = {}", show(mean), z.dec(6), crate::num::pretty(&sqrt(var).form), v.dec(8)));
             }
+        }
+        if let Some((mean, var)) = twin {
+            a = a.alt(format!("If {} is the variance", show(&var)), Dist::Normal { mean, var }.quantile(&p)?.dec(8));
         }
         if zfor && p > fr(1, 2) {
             a = a.alt(format!("With the middle {} between -z and z", pct(&p)), d.quantile(&((r(1) + &p) / r(2)))?.dec(8));
@@ -675,11 +691,16 @@ fn rule_of_sd(q: &mut Q) -> Out {
 }
 /// "average 3 calls per hour, probability of 5 calls": Poisson in words.
 fn between_waits(q: &mut Q) -> Out {
-    if !q.has(&["probability", "chance"]) || !q.has(&["average", "averages", "mean", "on average", "rate"]) || !q.has(&["per", "an", "every", "each", "a"]) {
+    if !q.has(&["probability", "chance"]) || !q.has(&["per", "an", "every", "each", "a"]) {
         return None;
     }
     const EVENTS: &[&str] = &["calls", "customers", "arrivals", "events", "accidents", "emails", "goals", "cars", "visitors", "errors", "typos", "orders", "buses", "defects", "earthquakes", "messages", "patients"];
     let what = EVENTS.iter().find(|w| q.has(&[w]))?;
+    // "the average number of accidents per month is 3" is "3 accidents per month"
+    if let Some(i) = (0..q.len()).find(|&i| q.raw(i) == *what && matches!(q.raw(i + 1), "per" | "a" | "every" | "each") && q.raw(i + 3) == "is" && q.is_num(i + 4)) {
+        q.t[i..i + 5].rotate_right(1);
+        q.mark(i + 4, 1);
+    }
     let rate_at = q.nums().into_iter().find(|&i| q.raw(i + 1) == *what && matches!(q.raw(i + 2), "per" | "an" | "a" | "every" | "each") || matches!(q.raw(i.wrapping_sub(1)), "averages" | "average" | "of") && q.raw(i + 1) == *what && matches!(q.raw(i + 2), "per" | "an" | "a"))?;
     let unit = q.raw(rate_at + 3).to_string();
     crate::text::span_unit(&unit)?;
@@ -693,7 +714,7 @@ fn between_waits(q: &mut Q) -> Out {
     q.claim("counting random events");
     q.allow(TALK);
     q.allow(EVENTS);
-    q.allow(&["average", "averages", "mean", "on", "rate", "receives", "gets", "receive", "center", "centre", "store", "shop", "call", "office", "arrive", "come", "comes", "next", "one", "same", &unit]);
+    q.allow(&["average", "averages", "mean", "on", "rate", "receives", "gets", "receive", "center", "centre", "store", "shop", "call", "office", "arrive", "come", "comes", "next", "number", "one", "same", &unit]);
     let d = Dist::Poisson { rate: &rate * &scale };
     Some((|| {
         d.check()?;

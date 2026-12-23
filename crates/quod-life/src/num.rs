@@ -81,6 +81,10 @@ pub fn eq(x: &Rat) -> String {
 }
 pub fn pct(x: &Rat) -> String {
     let v = x * r(100);
+    // 99.99999999% must not turn into 100%
+    if v < r(100) && round_to(&v, 4) == r(100) {
+        return match (5..60).find(|&p| round_to(&v, p) != r(100)) { Some(p) => format!("{}%", fixed(&v, p as usize)), None => "just under 100%".into() };
+    }
     format!("{}%", terminating(&v, 4).unwrap_or_else(|| if v.abs() >= fr(1, 100) { fixed(&v, 4) } else { sig(&v, 4) }))
 }
 pub fn money(x: &Rat, cur: Option<char>) -> String {
@@ -172,8 +176,8 @@ impl Num {
     pub fn prob(&self, d: usize) -> String {
         if !self.is_exact() || !self.lo.is_one() {
             let c = Num { lo: r(1) - &self.hi, hi: r(1) - &self.lo, form: String::new() };
-            if self.lo > fr(999_999, 1_000_000) && c.lo > r(0) && self.dec(d).parse::<f64>() == Ok(1.0) {
-                return format!("1 - {}", c.dec(3));
+            if self.lo > fr(999_999, 1_000_000) && self.dec(d) == "1" {
+                return if c.lo > r(0) { format!("1 - {}", c.dec(3)) } else { format!("within {} of 1", sig(&c.hi, 1)) };
             }
         }
         self.dec(d)
@@ -181,6 +185,12 @@ impl Num {
     pub fn scale(&self, k: &Rat, form: &str) -> Num {
         let (a, b) = (&self.lo * k, &self.hi * k);
         Num { lo: a.clone().min(b.clone()), hi: a.max(b), form: form.into() }
+    }
+    pub fn minus(&self, o: &Num) -> Num {
+        if let (Some(a), Some(b)) = (self.as_rat(), o.as_rat()) {
+            return Num::exact(a - b);
+        }
+        Num { lo: &self.lo - &o.hi, hi: &self.hi - &o.lo, form: String::new() }
     }
     pub fn one_minus(&self, form: &str) -> Num {
         Num { lo: r(1) - &self.hi, hi: r(1) - &self.lo, form: form.into() }

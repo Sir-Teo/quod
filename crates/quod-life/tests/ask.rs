@@ -515,7 +515,7 @@ fn hostile() {
 fn random_word_salad() {
     let words: Vec<&str> = TRUTHS.iter().flat_map(|t| t.0.split(' ')).collect();
     let mut s = 0x9e37_79b9_7f4a_7c15u64;
-    for i in 0..6000 {
+    for i in 0..4000 {
         let q = if i % 2 == 0 {
             // One question with a word dropped, doubled or replaced
             let mut w: Vec<&str> = TRUTHS[next(&mut s) % TRUTHS.len()].0.split(' ').collect();

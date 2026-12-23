@@ -14,6 +14,8 @@ pub struct Tok {
     pub ord: bool,
     pub pct: bool,
     pub cur: Option<char>,
+    /// Written with a capital: N and n are different quantities
+    pub cap: bool,
 }
 #[derive(Clone)]
 pub struct Q {
@@ -25,6 +27,8 @@ pub struct Q {
     /// Set once the question type is certain; used to explain a word that was not understood
     pub topic: Option<String>,
     pub notes: Vec<String>,
+    /// The mean and variance of N(a, b) when b is taken as the variance
+    pub by_variance: Option<(Rat, Rat)>,
 }
 /// Words that never change the meaning of a question.
 const FILLER: &[&str] = &[
@@ -92,8 +96,25 @@ fn commas_join(s: &str) -> bool {
 }
 fn lex(text: &str, list: bool) -> Vec<Tok> {
     let mut s = String::new();
-    for ch in text.chars() {
+    let all: Vec<char> = text.chars().collect();
+    let digit_at = |i: usize| all.get(i).is_some_and(|x| x.is_ascii_digit());
+    let mut feet = false;
+    for (i, &ch) in all.iter().enumerate() {
+        let after_digit = i > 0 && digit_at(i - 1);
         match ch {
+            // 5'10" is a height or an angle, not 510; 1'000 is a Swiss thousand
+            '’' | '\'' | '′' if after_digit && !(digit_at(i + 1) && digit_at(i + 2) && digit_at(i + 3) && !digit_at(i + 4)) && digit_at(i + 1) => {
+                feet = true;
+                s += " ′ ";
+            }
+            '"' | '”' | '″' if after_digit && feet => s += " ″ ",
+            // 1..10 and 1, 2, ..., 10
+            '…' => s += " … ",
+            '.' if all.get(i + 1) == Some(&'.') || i > 0 && all[i - 1] == '.' => {
+                if i == 0 || all[i - 1] != '.' {
+                    s += " … ";
+                }
+            }
             '–' | '—' | '−' | '‐' | '‑' => s.push('-'),
             '×' | '·' => s.push('*'),
             '÷' => s.push('/'),
@@ -103,7 +124,15 @@ fn lex(text: &str, list: bool) -> Vec<Tok> {
             '¼' => s += " 1/4",
             '¾' => s += " 3/4",
             '’' | '\'' | '‘' | '`' | '"' | '“' | '”' => {}
-            '\u{a0}' | '\t' | '\n' | '\r' => s.push(' '),
+            // 1 000 is a thousand: a group never starts a number of its own with a 0, and the narrow
+            // and unbreakable spaces exist to hold groups together
+            c if c.is_whitespace() => {
+                let run = all[..i].iter().rev().take_while(|x| x.is_ascii_digit()).count();
+                let group = digit_at(i + 1) && digit_at(i + 2) && digit_at(i + 3) && !digit_at(i + 4) && (1..=3).contains(&run) && !(i > run && all[i - run - 1] == '.');
+                if !group || !(matches!(c, '\u{a0}' | '\u{202f}' | '\u{2009}') || all[i + 1] == '0') {
+                    s.push(' ');
+                }
+            }
             c => s.push(c),
         }
     }
@@ -122,7 +151,7 @@ fn lex(text: &str, list: bool) -> Vec<Tok> {
             i += 1;
             continue;
         }
-        let mut tok = Tok { raw: String::new(), num: None, tight: !space, ord: false, pct: false, cur: None };
+        let mut tok = Tok { raw: String::new(), num: None, tight: !space, ord: false, pct: false, cur: None, cap: false };
         let sign = matches!(c[i], '-' | '+') && {
             let next = if c.get(i + 1).is_some_and(|x| CURRENCY.contains(*x)) { i + 2 } else { i + 1 };
             // A sign belongs to the number when nothing stands directly before it
@@ -190,6 +219,7 @@ fn lex(text: &str, list: bool) -> Vec<Tok> {
             i = j;
         } else if c[i].is_alphabetic() || c[i] == 'μ' || c[i] == 'σ' {
             let mut j = i;
+            tok.cap = c[i].is_uppercase();
             while j < c.len() && c[j].is_alphabetic() {
                 tok.raw.extend(c[j].to_lowercase());
                 j += 1;
@@ -415,7 +445,7 @@ impl Q {
     pub fn new(text: &str, list: bool, today: Option<Date>) -> Q {
         let t = lex(text, list);
         let cur = t.iter().find_map(|t| t.cur);
-        Q { used: vec![false; t.len()], t, today, cur, topic: None, notes: vec![] }
+        Q { used: vec![false; t.len()], t, today, cur, topic: None, notes: vec![], by_variance: None }
     }
     pub fn claim(&mut self, s: &str) {
         self.topic = Some(s.into());
@@ -460,10 +490,25 @@ impl Q {
     pub fn takes(&mut self, ps: &[&str]) -> bool {
         self.take(ps).is_some()
     }
+    /// Takes the word that names the things counted by the number at `i`, as in "5 books". A word
+    /// that changes the question, as in "5 except", stays and is reported.
+    pub fn noun(&mut self, i: usize) {
+        const TELLING: &[&str] = &[
+            "except", "excluding", "without", "not", "no", "never", "only", "first", "second", "third", "last", "next", "other", "same", "identical", "alike", "indistinguishable", "different", "distinct", "twice", "once", "times", "each", "every", "either", "neither", "both", "all", "least", "most", "more",
+            "less", "fewer", "than", "exactly", "must", "cannot", "together", "apart", "adjacent", "between", "before", "after", "and", "or", "plus", "minus", "half", "double", "even", "odd", "again", "repeated", "from", "ways", "with", "such", "where", "that", "probability", "out", "taken", "how", "many", "what", "when", "are", "is", "at", "among", "into",
+        ];
+        let w = self.raw(i + 1);
+        if w.len() > 2 && w.chars().all(char::is_alphabetic) && !TELLING.contains(&w) {
+            self.mark(i + 1, 1);
+        }
+    }
     /// Words that are fine in this kind of question and change nothing.
     pub fn allow(&mut self, ws: &[&str]) {
         for i in 0..self.len() {
-            if !self.used[i] && ws.contains(&self.t[i].raw.as_str()) {
+            let t = &self.t[i];
+            // "52" may be harmless, but -52, 52% and 52nd are not
+            let odd = t.pct || t.ord || t.cur.is_some() || t.num.as_ref().is_some_and(Rat::is_neg);
+            if !self.used[i] && !odd && ws.contains(&t.raw.as_str()) {
                 self.used[i] = true;
             }
         }
@@ -514,7 +559,8 @@ impl Q {
                     continue;
                 }
                 let mut j = i + n;
-                while j < self.len() && j < i + n + 3 && LINK.contains(&self.raw(j)) {
+                // "P(2 < X)" does not say that p is 2
+                while j < self.len() && j < i + n + 3 && LINK.contains(&self.raw(j)) && !(p.len() == 1 && self.raw(j) == "(") {
                     j += 1;
                 }
                 if self.is_num(j) && best.is_none_or(|b| n > b.1) {
@@ -541,12 +587,12 @@ impl Q {
         self.mark(i, n + 1);
         Some(self.frac(i))
     }
-    /// The first word that was not understood.
-    pub fn leftover(&self) -> Option<String> {
-        (0..self.len()).find(|&i| {
+    /// The words that were not understood.
+    pub fn leftover(&self) -> Vec<&str> {
+        (0..self.len()).filter(|&i| {
             let t = &self.t[i];
             !self.used[i] && (t.num.is_some() || !(FILLER.contains(&t.raw.as_str()) || [",", "?", ".", "!", ";", ":", "(", ")"].contains(&t.raw.as_str()) || (t.raw == "=" && i + 1 >= self.len() - self.t.iter().rev().take_while(|t| t.raw == "?").count())))
-        }).map(|i| self.t[i].raw.clone())
+        }).map(|i| self.t[i].raw.as_str()).collect()
     }
     /// A length of time starting at token `i`, and how many tokens it covers.
     pub fn span_at(&self, i: usize) -> Option<(Span, usize)> {
@@ -778,12 +824,35 @@ impl Q {
         }
         None
     }
+    /// Whether another date in the text, such as 25/12/2024, can only have been written day first
+    /// (true) or month first (false).
+    fn day_first(&self) -> Option<bool> {
+        let n = |k: usize| self.t.get(k).filter(|t| t.raw.len() <= 2).and_then(|t| t.num.as_ref()).and_then(|v| v.to_i64());
+        let mut seen = None;
+        for i in 0..self.len().saturating_sub(4) {
+            let sep = &self.t[i + 1].raw;
+            if !matches!(sep.as_str(), "/" | "-" | ".") || &self.t[i + 3].raw != sep || self.t[i + 4].num.is_none() {
+                continue;
+            }
+            match (n(i), n(i + 2)) {
+                (Some(a), Some(b)) if a > 12 && b <= 12 => seen = seen.or(Some(true)),
+                (Some(a), Some(b)) if b > 12 && a <= 12 => seen = seen.or(Some(false)),
+                _ => {}
+            }
+        }
+        seen
+    }
     /// 3/4/2024 is 4 March in the United States and 3 April in most other places.
     fn slashed(&mut self, a: i64, b: i64, y: i64, sep: &str) -> When {
-        let us = sep != ".";
+        let dayfirst = self.day_first();
+        let us = sep != "." && dayfirst != Some(true);
         let mk = |m: i64, d: i64| Date::new(y as i32, m.clamp(0, 99) as u8, d.clamp(0, 99) as u8);
         let (first, second) = if us { (mk(a, b), mk(b, a)) } else { (mk(b, a), mk(a, b)) };
         match (first, second) {
+            (Ok(d), Ok(e)) if d != e && dayfirst.is_some() => {
+                self.notes.push(format!("{a}{sep}{b}{sep}{y} was read as {d}, in the same order as the other date"));
+                When::Fixed(d)
+            }
             (Ok(d), Ok(e)) if d != e => {
                 self.notes.push(format!("{a}{sep}{b}{sep}{y} was read as {d}, the {} order; written {} it would be {e}. Use {} to avoid doubt", if us { "month-first United States" } else { "day-first" }, if us { "day first" } else { "month first" }, d.iso()));
                 When::Fixed(d)

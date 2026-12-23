@@ -264,7 +264,12 @@ pub fn ask(text: &str, today: Option<Date>) -> Option<Result<LifeAnswer, String>
     }
     let plain = text::Q::new(text, false, today);
     let list = text::Q::new(text, true, today);
-    let mut near: Option<String> = None;
+    // "Twice the probability of a 6" is a sum about another answer
+    if matches!(plain.raw(0), "twice" | "double" | "triple" | "thrice" | "half") && (1..4).any(|i| matches!(plain.raw(i), "probability" | "chance" | "odds" | "expected" | "average" | "mean" | "median" | "number" | "how" | "what")) {
+        return Some(Err(format!("I answer one question at a time, so ask without “{}” first and then multiply the answer", plain.raw(0))));
+    }
+    // The reading that left the fewest words over explains a refusal best
+    let mut near: Option<(usize, String)> = None;
     let groups: [(&text::Q, &[Intent]); 6] = [
         (&plain, ask_date::INTENTS),
         (&plain, ask_rate::INTENTS),
@@ -277,22 +282,24 @@ pub fn ask(text: &str, today: Option<Date>) -> Option<Result<LifeAnswer, String>
         for f in intents {
             let mut q = base.clone();
             let Some(out) = f(&mut q) else { continue };
-            match q.leftover() {
-                None => {
-                    return Some(out.map(|mut a| {
-                        a.notes.append(&mut q.notes);
-                        a
-                    }))
-                }
-                // A lone letter is more likely a variable: leave the text to the algebra engine
-                Some(w) if w.len() == 1 && w.chars().all(|c| c.is_alphabetic()) => {}
-                Some(w) => {
-                    if let (None, Some(t)) = (&near, &q.topic) {
-                        near = Some(out.err().unwrap_or_else(|| format!("I read this as {t}, but I don't know what to do with “{w}”, and I would rather ask than ignore it. Try leaving it out or saying it another way")));
-                    }
-                }
+            let left = q.leftover();
+            let Some(w) = left.first() else {
+                return Some(out.map(|mut a| {
+                    a.notes.append(&mut q.notes);
+                    a
+                }));
+            };
+            // A lone letter is more likely a variable: leave the text to the algebra engine
+            let variable = w.len() == 1 && w.chars().all(|c| c.is_alphabetic());
+            if let (false, true, Some(t)) = (variable, near.as_ref().is_none_or(|n| left.len() < n.0), &q.topic) {
+                let why = match *w {
+                    "′" | "″" => "I can't do arithmetic with feet and inches or minutes and seconds of arc, so please write one plain number, for example 70 inches for 5 feet 10".into(),
+                    "…" => "I can fill in a run of whole numbers only when it goes up or down in equal steps and has at most 5,000 numbers, for example 1 to 100 or 2, 4, ..., 50".into(),
+                    w => format!("I read this as {t}, but I don't know what to do with “{w}”, and I would rather ask than ignore it. Try leaving it out or saying it another way"),
+                };
+                near = Some((left.len(), out.err().unwrap_or(why)));
             }
         }
     }
-    near.map(Err)
+    near.map(|n| Err(n.1))
 }

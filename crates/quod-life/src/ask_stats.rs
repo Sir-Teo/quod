@@ -49,8 +49,26 @@ fn lists(q: &mut Q, split: bool) -> Vec<Vec<Rat>> {
     }
     out
 }
-/// All the data in one list.
+/// All the data in one list. "1 to 100" and "1, 2, ..., 10" stand for every number in between.
 fn data(q: &mut Q) -> Vec<Rat> {
+    let n = q.nums();
+    let hole = n.windows(2).position(|w| (w[0] + 1..w[1]).any(|i| q.raw(i) == "…") || n.len() == 2 && q.raw(w[0] + 1) == "to" && w[1] == w[0] + 2);
+    if let Some(k) = hole {
+        let (from, to) = (q.val(n[k]), q.val(n[k + 1]));
+        let step = if k > 0 { &from - q.val(n[k - 1]) } else if to < from { r(-1) } else { r(1) };
+        let count = if step.is_zero() { None } else { ((&to - &from) / &step).to_i64().filter(|c| (1..=5000).contains(c)) };
+        if let Some(count) = count.filter(|_| k > 0 || from.is_int()) {
+            q.mark(n[k], n[k + 1] + 1 - n[k]);
+            let mut v: Vec<Rat> = n[..k].iter().map(|&i| q.val(i)).collect();
+            v.extend((0..=count).map(|i| &from + &step * r(i)));
+            v.extend(n[k + 2..].iter().map(|&i| q.val(i)));
+            n.iter().for_each(|&i| q.mark(i, 1));
+            q.notes.push(format!("Every number from {} to {} in steps of {} was used", show(&v[0]), show(&to), show(&step)));
+            return v;
+        }
+        // Not a run of numbers: leave the gap to be reported
+        q.t[n[k] + 1].raw = "…".into();
+    }
     lists(q, false).concat()
 }
 /// The other reading of 1,234 and 5: groups of three digits glued to a comma are one number.
@@ -131,6 +149,10 @@ fn summary(q: &mut Q) -> Out {
         [(i, What::Outliers)] => q.nums().first().copied().filter(|&k| k < i && q.raw(k + 1) == "an"),
         _ => None,
     }.map(|k| { q.mark(k, 1); q.val(k) });
+    // "mode 7 of 1, 2, 2": a number that is not part of the list
+    if q.nums().first().is_some_and(|&i| q.nums().len() > 1 && (want.iter().any(|w| w.0 < i) && matches!(q.raw(i + 1), "of" | "in") || want.iter().any(|w| w.0 == i + 1))) {
+        return Some(Err("I can't tell what the first number means here. Give the data after “of”, for example mean of 3, 4, 5".into()));
+    }
     let percents = q.nums().iter().filter(|&&i| q.t[i].pct).count();
     if percents > 0 && percents < q.nums().len() {
         return Some(Err("Some of these numbers are percentages and some are not, so I can't tell how to combine them".into()));
@@ -159,6 +181,8 @@ fn summary(q: &mut Q) -> Out {
     if want.len() == 1 {
         return Some(one(want[0].1).map(|mut a| {
             if percents > 0 && want[0].1 != What::Var { a.result.push('%') }
+            let amounts = matches!(want[0].1, What::Mean | What::Median | What::Range | What::Sum | What::Min | What::Max | What::Midrange | What::Mode);
+            if let (true, Some(cur), Value::Rational(x)) = (amounts, q.cur, a.value.clone()) { a = a.cash(&x, Some(cur)); }
             if let Some(m) = joined.filter(|m| m.len() >= 2) {
                 if let Ok(b) = single(want[0].1, &m, population, sample) {
                     a = a.note("Every comma was read as separating two numbers; put a space after separating commas to avoid doubt").alt(format!("If commas inside numbers separate thousands ({})", m.iter().map(show).collect::<Vec<_>>().join("; ")), b.result);
@@ -473,16 +497,17 @@ fn weighted(q: &mut Q) -> Out {
     Some(Ok(a))
 }
 fn grade(q: &mut Q) -> Out {
-    if !q.has(&["final", "final exam", "exam"]) || !q.has(&["need", "needed", "get", "score"]) || !q.has(&["grade", "currently", "current", "average", "worth", "counts"]) {
+    if !q.has(&["final", "final exam", "exam"]) || !q.has(&["need", "needed", "get", "score", "want"]) || !q.has(&["grade", "currently", "current", "average", "worth", "counts"]) && !q.has(&["final is", "exam is"]) || q.has(&["probability", "chance"]) {
         return None;
     }
-    let w = q.nums().into_iter().find(|&i| q.t[i].pct && (0..i).rev().take(4).any(|k| matches!(q.raw(k), "worth" | "counts" | "weight" | "weighs")))?;
+    let w = q.nums().into_iter().find(|&i| q.t[i].pct && (0..i).rev().take(4).any(|k| matches!(q.raw(k), "worth" | "counts" | "weight" | "weighs") || q.at(k, "final is") + q.at(k, "exam is") > 0))?;
     q.claim("the grade needed on a final exam");
     q.mark(w, 1);
     let w = q.frac(w);
-    let want = q.after(&["to get a", "to get an", "to get", "to end with", "to finish with", "for a", "for an", "to have", "end up with", "to pass with", "to earn", "to make", "goal", "want", "target"]);
-    let have = q.after(&["have", "current grade", "current", "currently", "grade is", "average is", "have an", "have a", "at"]).or_else(|| q.nums().first().copied().map(|i| { q.mark(i, 1); q.val(i) }));
-    q.allow(&["final", "exam", "need", "needed", "grade", "currently", "current", "average", "worth", "counts", "class", "overall", "course", "score", "my", "get", "end", "finish", "earn", "and", "weight", "right", "now", "total", "pass", "up", "make", ",", "?"]);
+    // Points out of 100, whether written 85 or 85%
+    let want = q.after_at(&["to get a", "to get an", "to get", "to end with", "to finish with", "for a", "for an", "to have", "end up with", "to pass with", "to earn", "to make", "goal", "want", "want a", "want to get", "target"]).map(|i| q.val(i));
+    let have = q.after_at(&["have", "current grade", "current", "currently", "grade is", "average is", "have an", "have a", "at"]).map(|i| q.val(i)).or_else(|| q.nums().first().copied().map(|i| { q.mark(i, 1); q.val(i) }));
+    q.allow(&["final", "exam", "need", "needed", "grade", "currently", "current", "average", "worth", "counts", "class", "overall", "course", "score", "my", "get", "end", "finish", "earn", "and", "weight", "right", "now", "total", "pass", "up", "make", "want", "have", "with", "if", ",", "?"]);
     let (Some(t), Some(c)) = (want, have) else { return Some(Err("I need your current grade, the grade you want and what the final is worth".into())) };
     if w <= r(0) || w > r(1) {
         return Some(Err("The final must be worth more than 0% and at most 100%".into()));
@@ -499,7 +524,9 @@ fn grade(q: &mut Q) -> Out {
 /// The confidence level, if one is named.
 fn level(q: &mut Q) -> Option<Rat> {
     let l = q.before(&["confidence level", "confidence interval", "confidence", "ci", "level of confidence"]).or_else(|| q.after(&["confidence level", "level of confidence", "confidence", "confident"])).or_else(|| q.percent())?;
-    Some(if l > r(1) { l / r(100) } else { l })
+    // "95 confidence" means 95%, but 150% stays above 1 and is refused
+    let percent = q.t.iter().any(|t| t.pct && t.num.as_ref().is_some_and(|v| v / r(100) == l));
+    Some(if l > r(1) && !percent { l / r(100) } else { l })
 }
 fn between(a: LifeAnswer, lo: &Num, hi: &Num, m: &Num, unit: impl Fn(&Num) -> String) -> LifeAnswer {
     let mut a = a.words(format!("{} to {}", unit(lo), unit(hi)));
@@ -571,18 +598,30 @@ fn proportion(q: &mut Q) -> Out {
         let z = Dist::Normal { mean: r(0), var: r(1) };
         let (lo, hi, m, k) = interval(&p, &(&p * (r(1) - &p) / &n), &l, &z)?;
         let say = |v: &Num| format!("{}%", fixed(&(v.mid() * r(100)), 2));
-        let mut a = between(ans("Confidence interval for a proportion", format!("a {} confidence interval for a share seen as {} out of {}", pct(&l), show(&x), show(&n))), &lo, &hi, &m, say);
+        let title = || ans("Confidence interval for a proportion", format!("a {} confidence interval for a share seen as {} out of {}", pct(&l), show(&x), show(&n)));
+        let few = x < r(10) || &n - &x < r(10);
+        let mut a = between(title(), &lo, &hi, &m, say);
         a = a.step("Observed share", format!("{} / {} = {}", show(&x), show(&n), pct(&p))).step("Standard error: √(p(1 - p)/n)", sqrt(&(&p * (r(1) - &p) / &n)).dec(6)).step("Critical value of the standard normal distribution", k.dec(6));
         // Wilson (1927): solve |p - q| = z √(q(1-q)/n) for q
         let z2 = k.mid() * k.mid();
         let c = (&p + &z2 / (r(2) * &n)) / (r(1) + &z2 / &n);
         let h = sqrt(&((&p * (r(1) - &p) / &n + &z2 / (r(4) * &n * &n)) / (r(1) + &z2 / &n).pow(2))).mid() * k.mid();
-        let w = |x: Rat| format!("{}%", fixed(&(x * r(100)), 2));
-        a = a.alt("Wilson's interval, better for small samples and shares near 0% or 100%", format!("{} to {}", w(&c - &h), w(&c + &h)));
-        if x < r(10) || &n - &x < r(10) { a = a.note("Fewer than 10 on one side, so this simple formula is poor here; prefer Wilson's interval below"); }
+        let near_to = |x: Rat| { let e = fr(1, 1 << 50); Num { lo: &x - &e, hi: &x + &e, form: String::new() } };
+        let (wl, wh, wm) = (near_to((&c - &h).max(r(0))), near_to((&c + &h).min(r(1))), near_to(h.clone()));
+        if few {
+            // The textbook formula gives nonsense here, such as 0% to 0% for 0 out of 20
+            let plain = a.result;
+            a = between(title(), &wl, &wh, &wm, say).step("Observed share", format!("{} / {} = {}", show(&x), show(&n), pct(&p))).step("Critical value of the standard normal distribution", k.dec(6)).step("Solve |p - q| = z × √(q(1 - q)/n) for q", format!("centre {} and half-width {}", w_pct(&c), w_pct(&h)));
+            a = a.note("Fewer than 10 on one side, so Wilson's interval was used; the textbook formula p ± z × √(p(1 - p)/n) is poor there").alt("By the textbook formula, unreliable here", plain);
+        } else {
+            a = a.alt("Wilson's interval, better for small samples and shares near 0% or 100%", format!("{} to {}", say(&wl), say(&wh)));
+        }
         if !given { a = a.note("No level was given, so 95% was used"); }
-        Ok(a.assume("the sample was drawn at random").note(MEANING).estimate("The textbook formula treats a count as if it were normally distributed, which is only approximately true"))
+        Ok(a.assume("the sample was drawn at random").note(MEANING).estimate("The method treats a count as if it were normally distributed, which is only approximately true"))
     })())
+}
+fn w_pct(x: &Rat) -> String {
+    format!("{}%", fixed(&(x * r(100)), 2))
 }
 fn margin(q: &mut Q) -> Out {
     if !q.has(&["margin of error", "margin"]) || q.has(&["sample size", "how many people", "profit", "how large"]) && q.after(&["n", "sample size"]).is_none() {
@@ -624,7 +663,8 @@ fn sample_size(q: &mut Q) -> Out {
         return None;
     }
     q.claim("a sample size");
-    let e = q.after_at(&["margin of error", "margin", "within"]).or_else(|| (0..q.len()).find(|&i| q.is_num(i) && q.at(i + 1, "margin") > 0));
+    // "3% margin of error" before "margin of error 3%": the number after it may be the confidence level
+    let e = (0..q.len()).find(|&i| q.is_num(i) && q.at(i + 1, "margin") > 0).or_else(|| q.after_at(&["margin of error", "margin", "within"]));
     let Some(e) = e else { return Some(Err("I need the margin of error, for example 3%".into())) };
     q.mark(e, 1);
     let share = q.t[e].pct || q.val(e) < r(1);
@@ -706,9 +746,11 @@ fn t_test(q: &mut Q) -> Out {
                 return Ok(two(&t_paired(x, y)?, "Paired t-test", read("pairs matched in order")));
             }
             let t = t_two_sample(x, y, pooled)?;
+            let welch = "The t statistic is exact, but Welch's test takes its p-value from a t distribution that only approximates the true one";
             let mut a = two(&t, "Two-sample t-test", read(if pooled { "assuming equal variances" } else { "Welch's test, which does not assume equal variances" }));
             a = other(a, if pooled { "Without assuming equal variances (Welch)" } else { "Assuming equal variances (pooled, Student)" }, t_two_sample(x, y, !pooled));
-            Ok(if x.len() == y.len() { other(a, "If the values are matched pairs", t_paired(x, y)) } else { a })
+            if x.len() == y.len() { a = other(a, "If the values are matched pairs", t_paired(x, y)); }
+            Ok(if pooled || t.square.is_zero() { a } else { a.estimate(welch) })
         }
         _ => Err("I need one list and a mean to test against, or two lists, for example t-test 5,6,7 vs 8,9,9".into()),
     })())

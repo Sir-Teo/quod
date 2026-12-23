@@ -162,6 +162,7 @@ fn loan(q: &mut Q) -> Out {
     let cur = q.cur;
     let house = q.has(&["mortgage", "house", "home"]);
     let want_interest = q.takes(&["total interest", "how much interest", "interest paid", "interest will i pay", "what is the interest", "whats the interest", "interest on", "interest for", "interest cost"]);
+    let want_total = !want_interest && q.takes(&["in total", "altogether", "total cost", "total amount", "total paid", "total repaid", "total repayment", "total payment", "total payments", "pay back"]);
     let extra = q.before(&["extra a month", "extra per month", "extra each month", "extra monthly", "extra every month"]).or_else(|| q.has(&["extra", "additional", "overpay", "overpayment"]).then(|| q.after(&["extra", "additional", "overpay", "overpayment"])).flatten());
     if extra.is_some() {
         q.takes(&MONTHLY[..9]);
@@ -233,8 +234,8 @@ fn loan(q: &mut Q) -> Out {
         let pay = ends(&i, |i| payment(&p, i, n))?;
         let total = times(&pay, &r(n));
         let int = minus(&total, &p);
-        let mut a = ans(if house { "Mortgage payment" } else { "Loan payment" }, format!("{} borrowed at {rate_text} for {}, repaid in {} equal monthly payments", money(&p, cur), span_text(&y), n));
-        a = if want_interest { cash(a, &int, cur) } else { cash(a, &pay, cur).unit("a month") };
+        let mut a = ans(if house { "Mortgage payment" } else { "Loan payment" }, format!("{}{} borrowed at {rate_text} for {}, repaid in {} equal monthly payments", if want_interest { "the total interest on " } else if want_total { "the total paid on " } else { "" }, money(&p, cur), span_text(&y), n));
+        a = if want_interest { cash(a, &int, cur) } else if want_total { cash(a, &total, cur).step("Monthly payment", both(&pay, cur)) } else { cash(a, &pay, cur).unit("a month") };
         for (w, m) in head {
             a = a.step(w, m);
         }
@@ -250,7 +251,7 @@ fn loan(q: &mut Q) -> Out {
         if !rt.monthly && !rt.effective && c.is_none() {
             a = a.note("The yearly rate is divided by 12 and charged monthly, as in the United States and the United Kingdom");
             let e = ends(&month_rate(&Rate { v: rt.v.clone(), monthly: false, effective: true }, None)?.0, |i| payment(&p, i, n))?;
-            if !want_interest {
+            if !want_interest && !want_total {
                 if house {
                     let ca = ends(&month_rate(&rt, Some(Compounding::Times(2)))?.0, |i| payment(&p, i, n))?;
                     a = a.alt("Compounded twice a year, as for fixed mortgages in Canada", format!("{} a month", both(&ca, cur)));
@@ -340,7 +341,7 @@ fn grow(q: &mut Q) -> Out {
     let c = compounding(q);
     let start_first = q.takes(&["at the beginning of each month", "at the start of each month"]);
     let monthly = per_month(q);
-    let yearly = if monthly.is_none() { q.before(&["a year", "per year", "each year", "every year", "annually"]).filter(|_| deposit_words) } else { None };
+    let yearly = if monthly.is_none() && deposit_words { q.before(&["a year", "per year", "each year", "every year", "annually"]) } else { None };
     let rt = rate(q)?;
     let y = years(q)?;
     let p = q.amount();
@@ -414,6 +415,9 @@ fn goal(q: &mut Q) -> Out {
     }
     let cur = q.cur;
     let long = q.has(&["how long"]);
+    // "How much must I invest to have 10000 in 5 years" is one sum paid now
+    let once = q.has(&["invest", "deposit"]) && !long && !q.has(&["save", "saving", "month", "monthly"]);
+    q.takes(&["one time", "once", "as a lump sum", "lump sum"]);
     let c = compounding(q);
     let start = q.after(&["starting with", "start with", "already have", "i have", "starting from"]);
     let pay = if long { per_month(q).or_else(|| q.after(&["saving", "putting away"])) } else { None };
@@ -422,7 +426,7 @@ fn goal(q: &mut Q) -> Out {
     let goal = q.amount()?;
     q.claim("a savings goal");
     q.takes(&["a month", "per month", "each month", "every month", "monthly"]);
-    q.allow(&["save", "saving", "deposit", "invest", "put", "away", "set", "aside", "reach", "goal", "target", "up", "month", "must", "long", "take", "and", "savings", "interest", "after", "into", "year", "over", "earning", "starting", "already", "need", "monthly"]);
+    q.allow(&["today", "now", "save", "saving", "deposit", "invest", "put", "away", "set", "aside", "reach", "goal", "target", "up", "month", "must", "long", "take", "and", "savings", "interest", "after", "into", "year", "over", "earning", "starting", "already", "need", "monthly"]);
     Some((|| {
         let start = start.unwrap_or_else(|| r(0));
         if goal <= start {
@@ -451,6 +455,18 @@ fn goal(q: &mut Q) -> Out {
             return Ok(ans("Time to reach a goal", format!("saving {} a month to reach {}{rate_text}{begin}", money(&d, cur), money(&goal, cur))).rat(&r(n)).words(crate::text::Span { months: r(n), days: r(0), secs: r(0) }.words()).step("Balance then", money(&b, cur)).note("Counts whole monthly deposits, made at the end of each month"));
         }
         let y = y.ok_or("I need how long you have, for example in 3 years")?;
+        if once {
+            let c2 = c.unwrap_or(Compounding::Times(1));
+            let need = minus(&times(&c2.over(&rt.v, &-&y)?, &goal), &start);
+            if need.lo.is_neg() {
+                return Ok(ans("Investing for a goal", format!("reaching {} in {}{rate_text}{begin}", money(&goal, cur), span_text(&y))).words("Nothing more is needed: the interest on what you have is enough"));
+            }
+            let a = cash(ans("Investing for a goal", format!("the single sum to invest now that reaches {} in {}{rate_text}, compounded {}{begin}", money(&goal, cur), span_text(&y), c2.name())), &need, cur);
+            let a = a.step("Divide the goal by the growth over that time", format!("{} / {}", show(&goal), c2.over(&rt.v, &y)?.dec(8)));
+            let n = whole_months(&y)?;
+            let v = ends(&i, |i| deposit_for_goal(&goal, &start, i, n))?;
+            return Ok(if v.lo.is_neg() { a } else { a.alt("If the same amount is paid in every month instead", format!("{} a month", both(&v, cur))) }.assume("the rate stays the same throughout"));
+        }
         let n = whole_months(&y)?;
         let v = ends(&i, |i| deposit_for_goal(&goal, &start, i, n))?;
         if v.lo.is_neg() {
@@ -610,10 +626,12 @@ fn inflation(q: &mut Q) -> Out {
     q.claim("inflation");
     let cur = q.cur;
     let past = q.has(&["buying power", "purchasing power", "worth in todays money", "todays money", "lose", "loses", "real value"]);
+    // "What will 100 dollars be worth in 20 years" asks what it still buys; "worth today" asks the opposite
+    let past = past || q.has(&["worth"]) && !q.has(&["worth today", "worth now", "today", "now", "cost", "costs", "price", "item"]);
     let rt = rate(q);
     let y = years(q);
     let p = q.amount();
-    q.allow(&["rate", "worth", "after", "buying", "purchasing", "power", "year", "years", "adjusted", "adjust", "cost", "costs", "price", "item", "and", "future", "value", "real", "money", "todays", "lose", "loses", "yearly", "today", "now", "over", "same", "thing", "average", "since", "later", "dollar", "dollars"]);
+    q.allow(&["ago", "rate", "worth", "after", "buying", "purchasing", "power", "year", "years", "adjusted", "adjust", "cost", "costs", "price", "item", "and", "future", "value", "real", "money", "todays", "lose", "loses", "yearly", "today", "now", "over", "same", "thing", "average", "since", "later", "dollar", "dollars"]);
     if rt.is_none() {
         q.mark(0, q.len());
         return Some(Err("I carry no price history, so I need the inflation rate from you, for example 100 dollars in 10 years at 3% inflation".into()));

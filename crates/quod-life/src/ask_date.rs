@@ -110,7 +110,8 @@ fn leap(q: &mut Q) -> Out {
         return None;
     }
     q.claim("a question about leap years");
-    q.allow(&["or", "not", "and", "between", "there", "number", "after"]);
+    q.takes(&["or not"]);
+    q.allow(&["and", "between", "there", "number", "after"]);
     let rule = |y: i32| match () {
         _ if y % 400 == 0 => format!("{y} is divisible by 400, so it is a leap year"),
         _ if y % 100 == 0 => format!("{y} is divisible by 100 but not by 400, so it is not a leap year"),
@@ -177,6 +178,9 @@ fn age(q: &mut Q) -> Out {
             ([], [y]) | ([], [y, _]) => {
                 let born = good_year(*y)?;
                 let on = match years.get(1) { Some(y) => good_year(*y)?, None => need(q.today)?.year() };
+                if years.len() == 1 && born > on {
+                    return Err(format!("{born} is after {on}, so there is no age yet"));
+                }
                 let (born, on) = (born.min(on), born.max(on));
                 let n = on - born;
                 return Ok(ans("Age", format!("the age in {on} of someone born in {born}, with the birthday unknown")).words(if n == 0 { "0".into() } else { format!("{} or {n}", n - 1) }).step("Subtract the years", format!("{on} - {born} = {n}")).note(format!("{n} if the birthday has passed in {on}, {} if not", (n - 1).max(0))));
@@ -355,7 +359,7 @@ fn week(q: &mut Q) -> Out {
         Ok(a.alt("Weeks starting on Sunday, with 1 January always in week 1 (common in the United States)", format!("Week {us} of {}", d.year())).step("ISO form", format!("{y}-W{w:02}-{}", d.weekday() + 1)))
     })())
 }
-const COUNT_WORDS: &[&str] = &["left", "there", "remain", "remaining", "go", "more", "away", "far", "passed", "elapsed", "gone", "number", "date", "dates", "exactly", "still", "count", "difference", "time", "has", "until", "it", "been", "and", "between", "next", "since", "ago", "long", "my", "birthday", "exam", "wedding", "holiday", "vacation", "trip", "day", "s"];
+const COUNT_WORDS: &[&str] = &["left", "there", "remain", "remaining", "go", "away", "far", "passed", "elapsed", "gone", "number", "date", "dates", "exactly", "still", "count", "difference", "time", "has", "until", "it", "been", "and", "between", "next", "since", "ago", "long", "my", "birthday", "exam", "wedding", "holiday", "vacation", "trip", "day", "s"];
 /// Resolves two dates that may lack a year.
 fn pair(q: &mut Q, a: &When, b: &When) -> Result<(Date, Date), String> {
     let loose = |w: &When| matches!(w, When::Yearless(..) | When::Holiday(_));
@@ -447,6 +451,7 @@ fn between(q: &mut Q) -> Out {
     *q = p;
     Some((|| {
         let (mut a, mut b);
+        let mut turned = "";
         match ds.as_slice() {
             [d] if since => {
                 b = need(q.today)?;
@@ -464,6 +469,7 @@ fn between(q: &mut Q) -> Out {
         if a > b {
             if ds.len() == 1 {
                 q.notes.push(if since { format!("{a} is still to come") } else { format!("{b} has already passed") });
+                turned = if since { "from now" } else { "ago" };
             }
             (a, b) = (b, a);
         }
@@ -479,6 +485,12 @@ fn between(q: &mut Q) -> Out {
             }
             return Ok(x.step("Calendar days", count(n, "day")).step("Of these, Monday to Friday", k.to_string()).note("Counts the first day but not the last").note("Public holidays are not removed, because they differ from place to place").alt("Counting both the first and the last day", count(incl, "weekday")));
         }
+        let turn = |mut x: LifeAnswer| {
+            if !turned.is_empty() {
+                x.result = format!("{} {turned}", x.result);
+            }
+            x
+        };
         let mut x = ans("Time between dates", read);
         let total = r(n + both as i64);
         x = match unit {
@@ -507,7 +519,7 @@ fn between(q: &mut Q) -> Out {
         if matches!(unit, "months" | "years") {
             x = x.note("Full months run from a day to the same day of a later month");
         }
-        Ok(calendar(x, &[a, b]))
+        Ok(calendar(turn(x), &[a, b]))
     })())
 }
 fn shift(q: &mut Q) -> Out {
@@ -690,7 +702,7 @@ fn weekday(q: &mut Q) -> Out {
         return None;
     }
     q.claim("the weekday of a date");
-    q.allow(&["day", "week", "fall", "falls", "born", "date", "on", "or", "not", "happen", "land"]);
+    q.allow(&["day", "week", "fall", "falls", "born", "date", "on", "happen", "land"]);
     Some((|| {
         let d = resolve(&ds[0], Side::Next, q.today)?;
         if matches!(ds[0], When::Yearless(..) | When::Holiday(_)) {
