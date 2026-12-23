@@ -709,7 +709,10 @@ pub(super) fn log(cx: &mut Cx, a: &[Expr]) -> R {
     if x.flags() & flag::INFINITE != 0 {
         return Ok(Out::Same);
     }
-    if let Some(r) = x.as_rat().filter(|r| !r.is_zero()) {
+    if x.is_int(0) {
+        return minus(cx, Expr::symbol(sym::INFINITY));
+    }
+    if let Some(r) = x.as_rat() {
         if r.is_one() {
             return Ok(Out::Done(Expr::from(0)));
         }

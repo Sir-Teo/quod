@@ -796,7 +796,8 @@ pub fn compare(cx: &mut Cx, a: &Expr, b: &Expr) -> Option<Ordering> {
             if (a - b).abs() <= a.abs().max(b.abs()) * (0.5f64).powi(46) { Some(Ordering::Equal) } else { a.partial_cmp(&b) }
         }
         _ => {
-            let e = |n: &N| if let N::Dec(r, d) = n { r.abs() / Rat::from(Int::from(10).pow(*d as u64)) } else { Rat::zero() };
+            // At least one unit of the last digit that is written, so that rounding there makes no difference.
+            let e = |n: &N| if let N::Dec(r, d) = n { r.abs() * Rat::from(10) / Rat::from(Int::from(10).pow(*d as u64)) } else { Rat::zero() };
             let o = exactly(&x, &y)?;
             let (N::Exact(p) | N::Dec(p, _), N::Exact(q) | N::Dec(q, _)) = (&x, &y) else { return Some(o) };
             Some(if (p - q).abs() <= e(&x) + e(&y) { Ordering::Equal } else { o })

@@ -398,6 +398,11 @@ impl Look {
     }
 }
 /// What is taken for granted of a name.
+/// An upper bound for the numbers whose square is less than `k`, or not more where `closed`.
+fn root_of(k: &Rat, closed: bool) -> End {
+    let r = Rat::new(k.num().root(2), k.den().root(2));
+    if &r * &r == *k { At(r, closed) } else { Range { real: true, ..Range::point(k.clone()) }.grown(&|k| k.sqrt()).hi }
+}
 fn real(x: &Expr) -> Cond {
     Cond::new(Expr::fn2(sym::ELEMENT, x.clone(), Expr::symbol(sym::REALS)), Why::Default)
 }
@@ -452,12 +457,16 @@ impl Assumptions {
                 (Some(op @ (sym::LESS | sym::GREATER | sym::LESS_EQUAL | sym::GREATER_EQUAL | sym::EQUAL | sym::UNEQUAL)), v) => {
                     hit = false;
                     for w in v.windows(2) {
-                        // Abs[x] < 3 says two things about x.
-                        if let (Some([x]), Some(k), true) = (w[0].args_if(sym::ABS), w[1].as_rat(), matches!(op, sym::LESS | sym::LESS_EQUAL)) {
+                        // Abs[x] < 3 and x^2 < 9 say two things about x.
+                        let (small, large, at) = if matches!(op, sym::LESS | sym::LESS_EQUAL) { (&w[0], &w[1], op == sym::LESS_EQUAL) } else { (&w[1], &w[0], op == sym::GREATER_EQUAL) };
+                        let inside = small.args_if(sym::ABS).map(|a| (&a[0], 1)).or_else(|| small.args_if(sym::POWER).filter(|a| a[1].is_int(2)).map(|a| (&a[0], 2)));
+                        if let (Some((x, p)), Some(k), true) = (inside, large.as_rat(), !matches!(op, sym::EQUAL | sym::UNEQUAL)) {
                             if x == e && x.as_sym().is_some_and(|s| !self.is_complex(s)) {
                                 hit = true;
                                 look.rely(real(x));
-                                *r = r.meet(&Range { lo: At(-&k, op == sym::LESS_EQUAL), hi: At(k, op == sym::LESS_EQUAL), ..Range::real() });
+                                let hi = if p == 1 || k.is_neg() { At(k, at) } else { root_of(&k, at) };
+                                let m = Range { hi, ..Range::real() };
+                                *r = r.meet(&m).meet(&m.minus());
                             }
                         }
                         let (op, k) = if &w[0] == e {

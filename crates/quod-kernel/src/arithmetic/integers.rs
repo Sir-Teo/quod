@@ -39,7 +39,8 @@ pub(super) static CEILING: Elementary = Elementary::new("Ceiling", |x| x.ceil() 
 pub(super) static ROUND: Elementary = Elementary::new("Round", |x| x.round_ties_even() + 0.0).ball(|x| step(x, round)).complex_ball(|z| on_line(z, round));
 pub(super) static TRUNCATE: Elementary = Elementary::new("IntegerPart", |x| x.trunc() + 0.0).ball(|x| step(x, truncate)).complex_ball(|z| on_line(z, truncate));
 fn on_line(z: &ComplexBall, f: fn(&Rat) -> Int) -> ComplexBall {
-    if z.is_real() { step(&z.re, f).into() } else { ComplexBall::unknown() }
+    // The real and the imaginary part each for itself.
+    ComplexBall { re: step(&z.re, f), im: step(&z.im, f) }
 }
 /// `Mod[m, n]` with the sign of `n`.
 pub(super) struct Remainder;
@@ -158,7 +159,14 @@ pub(super) fn rounded(cx: &mut Cx, h: Sym, a: &[Expr]) -> R {
         // Floor[Pi 10^20]: with enough digits the bounds agree, unless it is a whole number itself.
         for bits in [80, 200, 600, 2000] {
             cx.spend(1)?;
-            let Some(z) = c.enclose(bits).filter(|z| z.is_real()) else { continue };
+            let Some(z) = c.enclose(bits) else { continue };
+            if z.im.sign().is_some_and(|s| s != 0) {
+                let part = |p| Expr::fn1(h, super::elementary::call(p, x.clone()));
+                return Ok(Out::Eval(Expr::fn2(sym::PLUS, part("Re"), Expr::fn2(sym::TIMES, Expr::symbol(sym::I), part("Im")))));
+            }
+            if !z.is_real() {
+                continue;
+            }
             if let Some(n) = step(&z.re, f).as_int() {
                 return Ok(Out::Done(Expr::int(n)));
             }
@@ -402,7 +410,7 @@ pub(super) fn factorial(cx: &mut Cx, a: &[Expr], shift: i64) -> R {
         let Some(n) = r.num().to_u64().filter(|n| *n <= LARGEST) else { return cx.refuse(Kind::Budget, "This factorial is too large to write down") };
         return Ok(Out::Done(Expr::int(product(cx, n, 1)?)));
     }
-    if *r.den() != Int::from(2) || shift == 0 {
+    if *r.den() != Int::from(2) {
         return Ok(Out::Same);
     }
     // Gamma[1/2 + k] = Sqrt[Pi] (2k - 1)!!/2^k, and for negative k the reciprocal.

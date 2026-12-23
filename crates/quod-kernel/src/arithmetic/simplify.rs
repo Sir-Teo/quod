@@ -3,7 +3,7 @@
 //! `Simplify` is a search: every rewriting in `WAYS` is tried on the shortest formulas found so far, from the inside to the
 //! outside, and the shortest result is taken. All ways are identities. Still the winner is compared with the question once
 //! more, by the checker or at points with certified numbers, and is not given if that fails.
-use super::arith::{self, compare};
+use super::arith;
 use super::digits::{self, Constant};
 use super::number::C;
 use super::poly;
@@ -30,6 +30,9 @@ pub(super) fn leaves(e: &Expr) -> i64 {
     })
 }
 fn count(e: &Expr, leaf: &dyn Fn(&Expr) -> i64) -> i64 {
+    if e.leaves() > 10_000 {
+        return count_shared(e, leaf);
+    }
     let (mut n, mut todo) = (0i64, vec![e.clone()]);
     while let Some(e) = todo.pop() {
         if !work::spend(2) {
@@ -43,6 +46,30 @@ fn count(e: &Expr, leaf: &dyn Fn(&Expr) -> i64) -> i64 {
         todo.extend((0..e.len()).filter_map(|k| e.at(k)));
     }
     n
+}
+/// The same where a part that occurs in many places is looked at once.
+fn count_shared(e: &Expr, leaf: &dyn Fn(&Expr) -> i64) -> i64 {
+    let mut done: HashMap<Expr, i64> = HashMap::new();
+    let mut todo = vec![(e.clone(), false)];
+    while let Some((e, ready)) = todo.pop() {
+        if done.contains_key(&e) || !work::spend(8) {
+            continue;
+        }
+        if e.is_atom() {
+            let n = leaf(&e);
+            done.insert(e, n);
+            continue;
+        }
+        let parts: Vec<Expr> = std::iter::once(e.head().clone()).chain((0..e.len()).filter_map(|k| e.at(k))).collect();
+        if ready {
+            let n = parts.iter().fold(0i64, |n, t| n.saturating_add(done.get(t).copied().unwrap_or(1)));
+            done.insert(e, n);
+        } else {
+            todo.push((e, true));
+            todo.extend(parts.into_iter().map(|t| (t, false)));
+        }
+    }
+    done.get(e).copied().unwrap_or(i64::MAX)
 }
 /// The measure of `Simplify`: leaves, and digits of numbers. A minus sign counts.
 pub(crate) fn cost(e: &Expr) -> i64 {
@@ -163,7 +190,7 @@ fn grouped(cx: &mut Cx, e: &Expr) -> E {
         while j < v.len() {
             let s = arith::plus(cx, &[v[i].clone(), v[j].clone()])?;
             let f = poly::factor(cx, &s)?;
-            if cost(&f) < cost(&v[i]) + cost(&v[j]) {
+            if cost(&f) < cost(&v[i]).saturating_add(cost(&v[j])) {
                 v[i] = f;
                 v.remove(j);
                 j = i + 1;
@@ -395,7 +422,7 @@ fn recognized(cx: &mut Cx, e: &Expr) -> E {
         }
         let r = |cx: &mut Cx, r: Rat| poly::raise(cx, &Expr::rat(r), &Expr::frac(1, 2));
         let (m, n) = (r(cx, m)?, r(cx, n)?);
-        let minus = compare(cx, s, &0.into()) == Some(std::cmp::Ordering::Less);
+        let minus = Constant::new(s).and_then(|c| digits::sign(&c)) == Some(-1);
         let n = arith::times(cx, &[if minus { -1 } else { 1 }.into(), n])?;
         let v = arith::plus(cx, &[m, n])?;
         let v = poly::raise(cx, &v, &Expr::rat(&x * &Rat::from(2)))?;
@@ -440,11 +467,12 @@ struct Form {
 }
 impl Search<'_> {
     fn cost(&self, cx: &mut Cx, e: &Expr) -> Result<i64, Stop> {
-        let Some(f) = self.measure else { return Ok(cost(e)) };
+        // Shared parts count each time, so this can be any number. Below a limit the sums made with it are safe.
+        let Some(f) = self.measure else { return Ok(cost(e).min(1 << 60)) };
         let v = cx.value(&Expr::apply(f.clone(), vec![e.clone()]))?;
         match Constant::new(&v).and_then(|c| c.enclose(64)).and_then(|z| z.re.mid_rat()) {
             // Fractions of a point count.
-            Some(r) => Ok((r * Rat::from(1000)).floor().to_i64().unwrap_or(i64::MAX)),
+            Some(r) => Ok((r * Rat::from(1000)).floor().to_i64().unwrap_or(i64::MAX).clamp(-1 << 60, 1 << 60)),
             None => cx.refuse(Kind::Input, format!("ComplexityFunction has to give a number, and gave {}", v.text(60).0)),
         }
     }

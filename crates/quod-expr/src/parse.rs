@@ -295,8 +295,9 @@ impl Lexer<'_> {
             return Ok(Tok::Num(Expr::rat(r)));
         }
         let x = r.to_f64();
-        // 1.5*^400 fits into no machine number, but it is a number with as many digits.
-        Ok(Tok::Num(if x.is_normal() || r.is_zero() { Expr::real(x) } else { Expr::dec(r, 15) }))
+        // More digits than a machine number holds are kept. 1.5*^400 fits into none, but it is a number with as many digits.
+        let digits = t.trim_start_matches(['0', '.']).bytes().filter(|b| *b != b'.').count();
+        Ok(Tok::Num(if r.is_zero() || x.is_normal() && digits <= 17 { Expr::real(x) } else { Expr::dec(r, digits.clamp(15, 1 << 20) as u32) }))
     }
 }
 fn superscript(c: char) -> Option<char> {
