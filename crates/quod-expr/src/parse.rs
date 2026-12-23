@@ -829,6 +829,7 @@ impl Parser {
             }
             Tok::Op("+") => self.expr(480)?,
             Tok::Op("!") if !self.math => Expr::call("Not", vec![self.expr(230)?]),
+            Tok::Op("!!") if !self.math => Expr::call("Not", vec![Expr::call("Not", vec![self.expr(230)?])]),
             Tok::Eof => return self.err("The input ends too early"),
             Tok::Op(o) => {
                 self.i -= 1;
@@ -1190,6 +1191,7 @@ mod tests {
         assert_eq!(w("0 < x < 1"), "Less[0,x,1]");
         assert_eq!(w("f''[x]"), "Derivative[2][f][x]");
         assert_eq!(w("f[g[x]]"), "f[g[x]]");
+        assert_eq!(w("!!a"), "Not[Not[a]]");
     }
     #[test]
     fn words_of_the_caller() {
