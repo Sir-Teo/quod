@@ -19,6 +19,7 @@ quod-work = { path = "crates/quod-work" }
 quod-life = { path = "crates/quod-life" }
 quod-facts = { path = "crates/quod-facts" }
 quod-special = { path = "crates/quod-special" }
+quod-integrate = { path = "crates/quod-integrate" }
 
 [profile.release]
 opt-level = 3
