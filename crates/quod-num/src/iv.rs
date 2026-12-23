@@ -364,7 +364,7 @@ impl Iv {
         }
         if self.hi == 0.0 {
             // 0^r is 0 for r > 0 and undefined otherwise.
-            return if r.lo > 0.0 { Iv { lo: 0.0, hi: 0.0, ok: self.ok && r.ok && self.lo == 0.0 } } else { Iv::EMPTY };
+            return if r.hi > 0.0 { Iv { lo: 0.0, hi: 0.0, ok: self.ok && r.ok && self.lo == 0.0 && r.lo > 0.0 } } else { Iv::EMPTY };
         }
         let ends = Iv { lo: 0.0, hi: self.hi, ok: self.ok && self.lo == 0.0 };
         let top = Iv { lo: self.hi, hi: self.hi, ok: true }.ln().mul(r).exp();
@@ -382,6 +382,13 @@ impl Iv {
         if r.lo == r.hi && r.lo == r.lo.trunc() && r.lo.abs() < 1e9 {
             let mut v = self.powi(r.lo as i32);
             v.ok &= r.ok;
+            // `powi(0)` is 1 everywhere, as polynomials need it. As a function of two variables 0^0 is undefined.
+            if r.lo == 0.0 && self.has_zero() {
+                v.ok = false;
+                if self.lo == 0.0 && self.hi == 0.0 {
+                    return Iv::EMPTY;
+                }
+            }
             return v;
         }
         if self.lo < 0.0 && !self.is_empty() && !r.is_empty() { Iv::ALL } else { self.powr(r) }

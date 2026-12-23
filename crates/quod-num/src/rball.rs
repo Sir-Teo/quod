@@ -31,10 +31,6 @@ fn spent(n: u64) -> bool {
 pub fn exhausted() -> bool {
     !work::spend(20)
 }
-/// The value has more than 2^58 digits.
-fn set_big() {
-    work::stop("The value is too large to write down");
-}
 
 /// The interval [m*2^e - r, m*2^e + r].
 #[derive(Clone, Debug)]
@@ -43,7 +39,7 @@ pub struct RealBall {
     e: i64,
     r: Mag,
 }
-/// Exponents beyond this are reported as "too large to write down".
+/// Numbers with larger exponents become unknown. That spoils the results they go into and nothing else.
 const ELIM: i64 = 1 << 58;
 /// Exponents up to this size are converted to fractions.
 const RAT_LIM: i64 = 1 << 18;
@@ -81,7 +77,6 @@ impl RealBall {
             return RealBall::error(r.add(Mag::pow2(top)));
         }
         if top > ELIM {
-            set_big();
             return RealBall::unknown();
         }
         RealBall { m, e, r }
@@ -388,7 +383,7 @@ impl RealBall {
             if self.m.is_neg() {
                 return RealBall::error(Mag::pow2(-1 << 49));
             }
-            set_big();
+            // More than 2^50 digits. Nothing is known about it; the rest of the computation goes on.
             return RealBall::unknown();
         }
         // x = k log 2 + 2^s r, Taylor series for e^r, then s squarings.
@@ -453,7 +448,6 @@ impl RealBall {
             return (self.plus_error(Mag::pow2(3 * top)), RealBall::one().plus_error(Mag::pow2(2 * top)));
         }
         if top > 1 << 17 {
-            set_big();
             let b = RealBall::error(Mag::pow2(0));
             return (b.clone(), b);
         }
@@ -811,12 +805,12 @@ pub fn zeta3() -> RealBall {
         RealBall::from_fixed(s, wp, 4 * k + 4).mul_i(5).mul_2k(-1)
     })
 }
-/// Bernoulli numbers B_2, B_4, ..., B_2n at least, exactly, as (numerator, denominator).
+/// Bernoulli numbers B_2, B_4, ..., B_2n at least, exactly, as (numerator, denominator). `None` when the meter runs out.
 /// Tangent-number recurrence of Brent and Harvey (2011); denominators by von Staudt-Clausen.
-pub fn bernoulli(n: usize) -> Rc<Vec<(Int, Int)>> {
+pub fn bernoulli(n: usize) -> Option<Rc<Vec<(Int, Int)>>> {
     let have = BERN.with(|b| b.borrow().clone());
     if have.len() >= n {
-        return have;
+        return Some(have);
     }
     let n = n.max(have.len() * 3 / 2).max(64);
     // Tangent numbers as little-endian words, updated in place.
@@ -840,7 +834,7 @@ pub fn bernoulli(n: usize) -> Rc<Vec<(Int, Int)>> {
     }
     for k in 2..=n {
         if spent((n - k) as u64 * (40 + 2 * t[n].len() as u64)) {
-            return have;
+            return None;
         }
         for j in k..=n {
             let (p, q) = t.split_at_mut(j);
@@ -858,7 +852,7 @@ pub fn bernoulli(n: usize) -> Rc<Vec<(Int, Int)>> {
         .map(|k| {
             let four = Int::ONE.shl(2 * k);
             let d = (1..=2 * k as u64)
-                .filter(|d| 2 * k as u64 % d == 0 && crate::prime::is_prime(&Int::from(d + 1)))
+                .filter(|d| 2 * k as u64 % d == 0 && crate::prime::is_prime(&Int::from(d + 1)) == Some(true))
                 .fold(Int::ONE, |a, d| a * Int::from(d + 1));
             let num = join(&t[k]) * Int::from(2 * k) * &d / (&four * &(&four - &Int::ONE));
             (if k % 2 == 0 { -num } else { num }, d)
@@ -866,5 +860,5 @@ pub fn bernoulli(n: usize) -> Rc<Vec<(Int, Int)>> {
         .collect();
     let v = Rc::new(v);
     BERN.with(|b| *b.borrow_mut() = v.clone());
-    v
+    Some(v)
 }

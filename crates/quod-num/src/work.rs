@@ -8,7 +8,7 @@
 //! limited, so the checker and library callers always finish.
 use std::cell::{Cell, RefCell};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 /// Why a computation stopped before it had an answer.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -25,45 +25,110 @@ pub enum Why {
 #[derive(Clone, Default)]
 pub struct Limits {
     pub units: Option<u64>,
-    /// Bytes reserved at the same time, on top of what the surrounding computation holds.
+    /// Bytes this computation may take, on top of what is held when it starts. Both what it reserves and what `used`
+    /// reports are held to it.
     pub bytes: Option<u64>,
     pub cancel: Option<Arc<AtomicBool>>,
     /// Asked every few million units: true when time is up. The host supplies the clock, so a browser can use its own.
     pub late: Option<Arc<dyn Fn() -> bool + Send + Sync>>,
-    /// Asked at the same time: how many bytes the process uses. It catches memory taken in pieces too small to reserve.
+    /// Asked at the same time and at the start: how many bytes the process uses. It catches memory taken in pieces too
+    /// small to reserve. Neither question may be answered by a computation that is itself limited; they run outside.
     pub used: Option<Arc<dyn Fn() -> u64 + Send + Sync>>,
 }
-impl Limits {
+struct Pool {
+    lim: Limits,
+    /// The most the process may use, going by `lim.used`.
+    most: Option<u64>,
+    /// Shared by every thread that works on the same input.
+    held: Arc<AtomicU64>,
+}
+impl Pool {
     fn interrupted(&self) -> Option<(Why, String)> {
-        if self.cancel.as_ref().is_some_and(|c| c.load(Relaxed)) {
+        let l = &self.lim;
+        if l.cancel.as_ref().is_some_and(|c| c.load(Relaxed)) {
             Some((Why::Cancelled, "Stopped".into()))
-        } else if self.late.as_ref().is_some_and(|f| f()) {
+        } else if l.late.as_ref().is_some_and(|f| f()) {
             Some((Why::Time, "This computation was stopped because it took too long".into()))
-        } else if self.used.as_ref().zip(self.bytes).is_some_and(|(f, b)| f() > b) {
-            Some((Why::Memory, "This computation was stopped because it needs too much memory".into()))
+        } else if l.used.as_ref().zip(self.most).is_some_and(|(f, b)| f() > b) {
+            Some((Why::Memory, TOO_MUCH.into()))
         } else {
             None
         }
     }
 }
-struct Pool {
-    lim: Limits,
-    /// Shared by every thread that works on the same input.
-    held: Arc<AtomicU64>,
+const TOO_MUCH: &str = "This computation was stopped because it needs too much memory";
+const TOO_LONG: &str = "This computation was stopped because it ran too long";
+/// Units that several threads draw from.
+struct Bank {
+    left: AtomicU64,
+    used: AtomicU64,
+    why: Mutex<Option<(Why, String)>>,
+}
+impl Bank {
+    fn draw(&self, want: u64) -> u64 {
+        let had = self.left.fetch_update(Relaxed, Relaxed, |x| Some(x.saturating_sub(want))).unwrap_or(0);
+        had.min(want)
+    }
+    /// A slice for one thread: a part of what is left, so that nobody is told there is nothing while another holds much.
+    fn slice(&self, want: u64) -> u64 {
+        self.draw(want.min((self.left.load(Relaxed) / 16).max(256)))
+    }
 }
 struct Scope {
     /// Units not yet handed to `SLICE`.
     rest: u64,
     pool: Option<Arc<Pool>>,
     why: Option<(Why, String)>,
+    /// Where slices are drawn from as well, on a thread that shares its units with others.
+    bank: Option<Arc<Bank>>,
+}
+const FREE: Scope = Scope { rest: ENDLESS, pool: None, why: None, bank: None };
+impl Scope {
+    /// Hand out the next slice. Zero means there is nothing left.
+    fn refill(&mut self) {
+        let want = self.rest.min(LOOK_EVERY);
+        let got = self.bank.as_ref().map_or(want, |b| b.slice(want));
+        self.rest -= got;
+        SLICE.set(got);
+    }
+    /// Take back what is left of the slice.
+    fn collect(&mut self) {
+        let k = SLICE.replace(0);
+        if let Some(b) = &self.bank {
+            b.left.fetch_add(k, Relaxed);
+        }
+        self.rest += k;
+    }
+    fn left(&self) -> u64 {
+        if self.pool.is_none() {
+            return ENDLESS;
+        }
+        let mine = SLICE.get().saturating_add(self.rest);
+        self.bank.as_ref().map_or(mine, |b| mine.min(SLICE.get().saturating_add(b.left.load(Relaxed))))
+    }
 }
 const ENDLESS: u64 = 1 << 62;
 const LOOK_EVERY: u64 = 1 << 22;
 thread_local! {
     /// Units until the slow path has to look at anything else. Zero after a stop.
     static SLICE: Cell<u64> = const { Cell::new(u64::MAX) };
-    static SCOPE: RefCell<Scope> = const { RefCell::new(Scope { rest: ENDLESS, pool: None, why: None }) };
+    static SCOPE: RefCell<Scope> = const { RefCell::new(FREE) };
     static PREC: Cell<u32> = const { Cell::new(64) };
+}
+/// Run `f` as if nothing were limited, and put everything back, also after a panic. The questions to the host run here, so
+/// the clock may itself use the meter.
+fn aside<T>(f: impl FnOnce() -> T) -> T {
+    struct Back(Option<Scope>, u64);
+    impl Drop for Back {
+        fn drop(&mut self) {
+            if let Some(s) = self.0.take() {
+                SCOPE.set(s);
+                SLICE.set(self.1);
+            }
+        }
+    }
+    let _b = Back(Some(SCOPE.replace(FREE)), SLICE.replace(u64::MAX));
+    f()
 }
 
 /// Charge `n` units; false once the computation should stop. Cheap enough for inner loops.
@@ -78,33 +143,55 @@ pub fn spend(n: u64) -> bool {
 }
 #[cold]
 fn slow(n: u64) -> bool {
+    let pool = SCOPE.with(|s| {
+        let s = s.borrow();
+        if s.why.is_some() { None } else { Some(s.pool.clone()) }
+    });
+    let Some(pool) = pool else { return false };
+    let Some(pool) = pool else {
+        SLICE.set(u64::MAX);
+        return true;
+    };
+    let stop = aside(|| pool.interrupted());
     SCOPE.with(|s| {
         let s = &mut *s.borrow_mut();
-        let Some(p) = &s.pool else {
-            SLICE.set(u64::MAX);
-            return true;
-        };
-        if s.why.is_some() {
-            return false;
+        // Pay out of the slice first, then slice by slice.
+        let mut owed = n;
+        while owed >= SLICE.get() && (s.rest > 0 || SLICE.get() > 0) {
+            owed -= SLICE.replace(0);
+            let short = owed;
+            s.refill();
+            if SLICE.get() == 0 {
+                break;
+            }
+            // A large charge need not be paid in small slices.
+            if short > LOOK_EVERY {
+                let got = s.rest.min(short);
+                let got = s.bank.as_ref().map_or(got, |b| b.draw(got));
+                s.rest -= got;
+                owed -= got;
+            }
         }
-        let left = (SLICE.get() + s.rest).saturating_sub(n);
-        let stop = if left == 0 {
-            Some((Why::Steps, "This computation was stopped because it ran too long".into()))
+        let paid = SLICE.get() > owed;
+        s.why = stop.or_else(|| (!paid).then(|| (Why::Steps, TOO_LONG.into())));
+        if s.why.is_none() {
+            SLICE.set(SLICE.get() - owed);
+            return true;
+        }
+        if paid {
+            SLICE.set(SLICE.get() - owed);
+            s.collect();
         } else {
-            p.lim.interrupted()
-        };
-        let slice = if stop.is_some() { 0 } else { left.min(LOOK_EVERY) };
-        SLICE.set(slice);
-        s.rest = left - slice;
-        s.why = stop;
-        s.why.is_none()
+            SLICE.set(0);
+        }
+        false
     })
 }
 fn halt(w: Why, t: String) {
     SCOPE.with(|s| {
         let s = &mut *s.borrow_mut();
         if s.pool.is_some() && s.why.is_none() {
-            s.rest += SLICE.replace(0);
+            s.collect();
             s.why = Some((w, t));
         }
     })
@@ -126,7 +213,7 @@ pub fn active() -> bool {
 }
 /// Units left, for algorithms that choose a method by what they can afford.
 pub fn left() -> u64 {
-    SCOPE.with(|s| if s.borrow().pool.is_none() { ENDLESS } else { SLICE.get().saturating_add(s.borrow().rest) })
+    SCOPE.with(|s| s.borrow().left())
 }
 
 pub struct Ran<T> {
@@ -138,65 +225,74 @@ pub struct Ran<T> {
 /// Run `f` under `lim`, on top of whatever limits already apply. What it uses is charged to the caller as well.
 /// Running out of a smaller inner allowance leaves the caller running.
 pub fn within<T>(lim: Limits, f: impl FnOnce() -> T) -> Ran<T> {
-    struct Back(Option<Scope>, u64, u64);
+    /// The scope of the caller, and the units the inner one started with.
+    struct Back(Option<Scope>, u64);
     impl Drop for Back {
         fn drop(&mut self) {
-            if let Some(mut old) = self.0.take() {
-                SCOPE.with(|s| {
-                    let used = self.2 - (SLICE.get() + s.borrow().rest).min(self.2);
-                    if old.pool.is_some() {
-                        let left = (self.1 + old.rest).saturating_sub(used);
-                        if left == 0 && old.why.is_none() {
-                            old.why = Some((Why::Steps, "This computation was stopped because it ran too long".into()));
-                        }
-                        // If the inner computation was stopped by our own button or clock, so are we.
-                        if old.why.is_none() && matches!(s.borrow().why, Some((Why::Cancelled | Why::Time | Why::Memory, _))) {
-                            old.why = old.pool.as_ref().and_then(|p| p.lim.interrupted());
-                        }
-                        let slice = if old.why.is_some() { 0 } else { left.min(LOOK_EVERY) };
-                        SLICE.set(slice);
-                        old.rest = left - slice;
-                    } else {
-                        SLICE.set(u64::MAX);
+            let Some(mut old) = self.0.take() else { return };
+            let inner = SCOPE.with(|s| {
+                let s = &mut *s.borrow_mut();
+                s.collect();
+                std::mem::replace(s, FREE)
+            });
+            SLICE.set(u64::MAX);
+            if let Some(p) = &old.pool {
+                old.rest = old.rest.saturating_sub(self.1 - inner.rest.min(self.1));
+                // If the inner computation was stopped by our own button or clock, so are we.
+                if old.why.is_none() && matches!(inner.why, Some((Why::Cancelled | Why::Time | Why::Memory, _))) {
+                    old.why = aside(|| p.interrupted());
+                }
+                SLICE.set(0);
+                if old.why.is_none() {
+                    old.refill();
+                    if SLICE.get() == 0 {
+                        old.why = Some((Why::Steps, TOO_LONG.into()));
                     }
-                    *s.borrow_mut() = old;
-                })
+                }
             }
+            SCOPE.set(old);
         }
     }
-    let have = left();
-    let start = lim.units.unwrap_or(ENDLESS).min(have);
-    let slice = SLICE.get();
-    let old = SCOPE.with(|s| {
-        let s = &mut *s.borrow_mut();
-        let (o, held) = s.pool.as_ref().map_or((Limits::default(), Arc::default()), |p| (p.lim.clone(), p.held.clone()));
-        let bytes = match (lim.bytes.map(|b| b.saturating_add(held.load(Relaxed))), o.bytes) {
-            (Some(a), Some(b)) => Some(a.min(b)),
-            (a, b) => a.or(b),
-        };
-        // An inner clock or button adds to the outer one, never replaces it.
-        let late = match (lim.late, o.late) {
-            (Some(a), Some(b)) => Some(Arc::new(move || a() || b()) as Arc<dyn Fn() -> bool + Send + Sync>),
-            (a, b) => a.or(b),
-        };
-        let (cancel, late) = match (lim.cancel, o.cancel) {
-            (Some(a), Some(b)) if !Arc::ptr_eq(&a, &b) => {
-                let l = late.unwrap_or_else(|| Arc::new(|| false));
-                (Some(a), Some(Arc::new(move || b.load(Relaxed) || l()) as Arc<dyn Fn() -> bool + Send + Sync>))
-            }
-            (a, b) => (a.or(b), late),
-        };
-        let why = s.why.clone();
-        let pool = Some(Arc::new(Pool { lim: Limits { units: None, bytes, cancel, late, used: lim.used.or(o.used) }, held }));
-        SLICE.set(if why.is_some() { 0 } else { start.min(LOOK_EVERY) });
-        let rest = if why.is_some() { start } else { start - start.min(LOOK_EVERY) };
-        std::mem::replace(s, Scope { rest, pool, why })
-    });
+    let probe = lim.used.clone().or_else(|| SCOPE.with(|s| s.borrow().pool.as_ref().and_then(|p| p.lim.used.clone())));
+    let now = probe.filter(|_| lim.bytes.is_some()).map(|f| aside(|| f()));
+    let mut old = SCOPE.replace(FREE);
+    let (o, most, held) = old.pool.as_ref().map_or((Limits::default(), None, Arc::default()), |p| (p.lim.clone(), p.most, p.held.clone()));
+    let least = |a: Option<u64>, b: Option<u64>| match (a, b) {
+        (Some(a), Some(b)) => Some(a.min(b)),
+        (a, b) => a.or(b),
+    };
+    let bytes = least(lim.bytes.map(|b| b.saturating_add(held.load(Relaxed))), o.bytes);
+    let most = least(lim.bytes.map(|b| b.saturating_add(now.unwrap_or(0))), most);
+    // An inner clock or button adds to the outer one, never replaces it.
+    let late = match (lim.late, o.late) {
+        (Some(a), Some(b)) => Some(Arc::new(move || a() || b()) as Arc<dyn Fn() -> bool + Send + Sync>),
+        (a, b) => a.or(b),
+    };
+    let (cancel, late) = match (lim.cancel, o.cancel) {
+        (Some(a), Some(b)) if !Arc::ptr_eq(&a, &b) => {
+            let l = late.unwrap_or_else(|| Arc::new(|| false));
+            (Some(a), Some(Arc::new(move || b.load(Relaxed) || l()) as Arc<dyn Fn() -> bool + Send + Sync>))
+        }
+        (a, b) => (a.or(b), late),
+    };
+    let pool = Some(Arc::new(Pool { lim: Limits { units: None, bytes, cancel, late, used: lim.used.or(o.used) }, most, held }));
+    if old.pool.is_some() {
+        old.collect();
+    }
+    let start = lim.units.unwrap_or(ENDLESS).min(if old.pool.is_some() { old.rest } else { ENDLESS });
     let outer_why = old.why.is_some();
-    let back = Back(Some(old), slice, start);
+    let mut inner = Scope { rest: start, pool, why: old.why.clone(), bank: old.bank.clone() };
+    SLICE.set(0);
+    if !outer_why {
+        inner.refill();
+    }
+    SCOPE.set(inner);
+    let back = Back(Some(old), start);
     let value = f();
-    let units = start - left().min(start);
-    let why = if outer_why { None } else { reason() };
+    let (units, why) = SCOPE.with(|s| {
+        let s = s.borrow();
+        (start - (s.rest + SLICE.get()).min(start), if outer_why { None } else { s.why.clone() })
+    });
     drop(back);
     Ran { value, why: why.or_else(reason), units }
 }
@@ -205,25 +301,54 @@ pub fn limited<T>(units: u64, f: impl FnOnce() -> T) -> (T, Option<String>) {
     let r = within(Limits { units: Some(units), ..Limits::default() }, f);
     (r.value, r.why.map(|w| w.1))
 }
-/// The limits in force, to be entered again (with a share of the units) on another thread.
+/// The limits in force, to be entered again on other threads, with `units` units for all of them together. The precision of
+/// the caller goes with it.
 pub fn share(units: u64) -> Shared {
-    SCOPE.with(|s| Shared(s.borrow().pool.clone(), units.min(left())))
+    SCOPE.with(|s| {
+        let s = s.borrow();
+        let pool = s.pool.clone().unwrap_or_else(|| Arc::new(Pool { lim: Limits::default(), most: None, held: Arc::default() }));
+        let bank = Bank { left: AtomicU64::new(units.min(s.left())), used: AtomicU64::new(0), why: Mutex::new(None) };
+        Shared { pool, bank: Arc::new(bank), prec: prec() }
+    })
 }
 #[derive(Clone)]
-pub struct Shared(Option<Arc<Pool>>, u64);
+pub struct Shared {
+    pool: Arc<Pool>,
+    bank: Arc<Bank>,
+    prec: u32,
+}
 impl Shared {
-    /// Run `f` on this thread as part of the computation that called `share`. The caller charges itself `Ran::units`.
+    /// Run `f` as part of the computation that called `share`: on another thread, or on the same one where there are no
+    /// threads. Everybody draws on the same units. Once all are done the caller calls `settle`.
     pub fn enter<T>(&self, f: impl FnOnce() -> T) -> Ran<T> {
-        SCOPE.with(|s| {
-            let mut s = s.borrow_mut();
-            assert!(s.pool.is_none(), "this thread already works for another computation");
-            s.pool = self.0.clone();
+        struct Back<'a>(Option<Scope>, u64, &'a Shared);
+        impl Drop for Back<'_> {
+            fn drop(&mut self) {
+                let Some(old) = self.0.take() else { return };
+                let mut mine = SCOPE.replace(old);
+                mine.collect();
+                SLICE.set(self.1);
+                self.2.bank.used.fetch_add(ENDLESS - mine.rest.min(ENDLESS), Relaxed);
+                if let Some(w) = mine.why {
+                    self.2.bank.why.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert(w);
+                }
+            }
+        }
+        let mine = Scope { rest: ENDLESS, pool: Some(self.pool.clone()), why: None, bank: Some(self.bank.clone()) };
+        let back = Back(Some(SCOPE.replace(mine)), SLICE.replace(0), self);
+        let value = with_prec(self.prec, f);
+        let (units, why) = SCOPE.with(|s| {
+            let s = s.borrow();
+            (ENDLESS - (s.rest + SLICE.get()).min(ENDLESS), s.why.clone())
         });
-        SLICE.set(0);
-        let r = within(Limits { units: Some(self.1), ..Limits::default() }, f);
-        SCOPE.with(|s| *s.borrow_mut() = Scope { rest: ENDLESS, pool: None, why: None });
-        SLICE.set(u64::MAX);
-        r
+        drop(back);
+        Ran { value, why, units }
+    }
+    /// Charge the caller what the others used since the last time, and say why the first of them stopped, if one did. A
+    /// worker that gave up does not stop the caller; the caller decides what that means.
+    pub fn settle(&self) -> Option<(Why, String)> {
+        spend(self.bank.used.swap(0, Relaxed));
+        self.bank.why.lock().unwrap_or_else(|e| e.into_inner()).take()
     }
 }
 
@@ -246,7 +371,7 @@ pub fn reserve(bytes: u64) -> Option<Reserved> {
     let now = p.held.fetch_add(bytes, Relaxed).saturating_add(bytes);
     if now > p.lim.bytes.unwrap_or(isize::MAX as u64) {
         drop(r);
-        halt(Why::Memory, "This computation was stopped because it needs too much memory".into());
+        halt(Why::Memory, TOO_MUCH.into());
         return None;
     }
     Some(r)
@@ -308,7 +433,9 @@ mod tests {
         assert!(r.value < 10 && r.why.unwrap().0 == Why::Cancelled);
         let r = within(Limits { late: Some(Arc::new(|| true)), ..Limits::default() }, || while spend(1 << 20) {});
         assert_eq!(r.why.unwrap().0, Why::Time);
-        let lim = Limits { bytes: Some(100), used: Some(Arc::new(|| 101)), ..Limits::default() };
+        // 50 bytes more at every look.
+        let grows = AtomicU64::new(1000);
+        let lim = Limits { bytes: Some(100), used: Some(Arc::new(move || grows.fetch_add(50, Relaxed))), ..Limits::default() };
         assert_eq!(within(lim, || while spend(1 << 20) {}).why.unwrap().0, Why::Memory);
         let _ = std::panic::catch_unwind(|| within(units(5), || with_prec(500, || panic!("as intended"))));
         assert!(!active() && prec() == 64 && spend(1 << 50));
@@ -321,11 +448,66 @@ mod tests {
             drop(a);
             let _b = reserve(60).unwrap();
             let sh = share(1000);
-            let t = std::thread::spawn(move || sh.enter(|| (reserve(60).is_none(), spend(10))));
-            t.join().unwrap().value
+            let of = sh.clone();
+            let t = std::thread::spawn(move || of.enter(|| (reserve(60).is_none(), spend(10))));
+            let v = t.join().unwrap().value;
+            assert_eq!(sh.settle().unwrap().0, Why::Memory);
+            v
         });
         assert_eq!(r.value, (true, false));
         assert!(r.why.is_none());
         assert!(reserve(u64::MAX).is_none() && reserve(1 << 40).is_some());
+    }
+    /// However many threads work, together they get what was shared, and the caller pays for it.
+    #[test]
+    fn one_budget_for_all_threads() {
+        let r = within(units(10_000_000), || {
+            let sh = share(1_000_000);
+            let work = |s: Shared| std::thread::spawn(move || s.enter(|| while within(units(1 << 40), || spend(1000)).value {}).units);
+            let t: Vec<_> = (0..4).map(|_| work(sh.clone())).collect();
+            let sum: u64 = t.into_iter().map(|t| t.join().unwrap()).sum();
+            assert!(sum <= 1_000_000 && sum > 900_000, "{sum}");
+            assert_eq!(sh.settle().unwrap().0, Why::Steps);
+            assert!(sh.settle().is_none());
+        });
+        assert!(r.why.is_none() && r.units <= 1_000_001 && r.units > 900_000, "{}", r.units);
+    }
+    #[test]
+    fn sharing_with_oneself() {
+        let r = with_prec(1000, || {
+            within(units(1000), || {
+                let s = share(100);
+                let v = (s.enter(prec).value, s.enter(|| spend(60)).value, s.enter(|| spend(60)).value);
+                let p = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| s.enter(|| with_prec(9, || panic!("as intended")))));
+                assert!(p.is_err() && prec() == 1000 && !stopped());
+                (v, left())
+            })
+        });
+        assert_eq!(r.value.0, (1000, true, false));
+        assert_eq!(r.value.1, 1000);
+        assert!(!active() && spend(1 << 50));
+        // Outside any limits the share is a limit of its own.
+        assert_eq!(share(10).enter(|| spend(20)).why.unwrap().0, Why::Steps);
+    }
+    #[test]
+    fn the_host_may_use_the_meter() {
+        let late = Arc::new(|| within(units(5), || while spend(1) {}).why.is_none() || left() != ENDLESS);
+        let r = within(Limits { late: Some(late), units: Some(1 << 30), ..Limits::default() }, || spend(1 << 23) && spend(1 << 23));
+        assert!(r.value && r.why.is_none());
+        assert_eq!(r.units, 1 << 24);
+    }
+    /// A process that already uses a lot can still allow a small computation a little.
+    #[test]
+    fn memory_is_counted_from_the_start() {
+        let uses = Arc::new(AtomicU64::new(300));
+        let of = uses.clone();
+        let lim = |b| Limits { bytes: Some(b), units: Some(1 << 40), used: Some(Arc::new({ let u = of.clone(); move || u.load(Relaxed) })), ..Limits::default() };
+        let r = within(lim(1000), || {
+            assert!(within(Limits { used: None, ..lim(64) }, || spend(1 << 25)).value);
+            uses.store(400, Relaxed);
+            let r = within(Limits { used: None, ..lim(64) }, || { uses.store(500, Relaxed); spend(1 << 25) });
+            (r.why.unwrap().0, stopped())
+        });
+        assert_eq!((r.value, r.why), ((Why::Memory, false), None));
     }
 }

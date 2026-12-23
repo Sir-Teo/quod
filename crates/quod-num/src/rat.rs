@@ -89,11 +89,26 @@ impl Rat {
                 return a as f64 / b as f64;
             }
         }
-        // Scale so the integer quotient has 64+ bits, then undo the scale.
-        let sh = 66 + self.d.bits() as i64 - self.n.bits() as i64;
-        let q = if sh >= 0 { self.n.shl(sh as usize) / self.d.clone() } else { &self.n / &self.d.shl(-sh as usize) };
-        let v = q.to_f64();
-        if sh.abs() < 1000 { v * 2f64.powi(-sh as i32) } else { v * 2f64.powi((-sh / 2) as i32) * 2f64.powi((-sh - -sh / 2) as i32) }
+        // The value lies between 2^(k-1) and 2^(k+1).
+        let k = self.n.bits() as i64 - self.d.bits() as i64;
+        let sign = if self.is_neg() { -1.0 } else { 1.0 };
+        if self.is_zero() || k < -1080 {
+            return 0.0;
+        }
+        if k > 1030 {
+            return sign * f64::INFINITY;
+        }
+        // The quotient in units of 2^w, with at least two bits more than fit into the result, and whether it is cut short.
+        let w = (k - 56).max(-1076);
+        let (q, r) = if w <= 0 { self.n.abs().shl(-w as usize).divrem(&self.d) } else { self.n.abs().divrem(&self.d.shl(w as usize)) };
+        let q = q.to_u64().unwrap_or(0);
+        // Round once, half to even, at the last bit the result has.
+        let e = (w + 64 - q.leading_zeros() as i64 - 53).max(-1074);
+        let (m, rest, half) = (q >> (e - w), q & ((1 << (e - w)) - 1), 1u64 << (e - w - 1));
+        let up = rest > half || rest == half && (!r.is_zero() || m & 1 == 1);
+        let m = sign * (m + up as u64) as f64;
+        let two = |e: i64| f64::from_bits(((e + 1023) as u64) << 52);
+        if e >= -1000 { if e > 1023 { m * f64::INFINITY } else { m * two(e) } } else { m * two(-1000) * two(e + 1000) }
     }
     /// The exact value of a finite float.
     pub fn from_f64(x: f64) -> Option<Rat> {
@@ -204,5 +219,31 @@ mod tests {
         assert_eq!(Rat::decimal(Int::from(-1250), 4), Rat::frac(-1, 8));
         assert_eq!(Rat::decimal(Int::from(3), 1), Rat::frac(3, 10));
         assert_eq!(Rat::new(Int::from(10).pow(300), Int::from(10).pow(299) * Int::from(3)).to_f64(), 10.0 / 3.0);
+    }
+    /// Correct rounding, also beside a tie and among the smallest numbers.
+    #[test]
+    fn to_the_nearest_float() {
+        let mut g = 88172645463325252u64;
+        let mut r = |n: u64| {
+            g ^= g << 13;
+            g ^= g >> 7;
+            g ^= g << 17;
+            g % n
+        };
+        for i in 0..20_000 {
+            // A float, the next one, and points at, just below and just above the middle.
+            let b = if i % 4 == 0 { r(1 << 53) } else { r(0x7FEF_FFFF_FFFF_FFFF) };
+            let (lo, hi) = (f64::from_bits(b), f64::from_bits(b + 1));
+            let (l, h) = (Rat::from_f64(lo).unwrap(), Rat::from_f64(hi).unwrap());
+            let mid = (&l + &h) * Rat::frac(1, 2);
+            let tiny = (&h - &l) * Rat::new(Int::ONE, Int::from(3) * Int::ONE.shl(r(300) as usize));
+            assert_eq!((&mid + &tiny).to_f64(), hi, "{lo:e}");
+            assert_eq!((&mid - &tiny).to_f64(), lo, "{lo:e}");
+            assert_eq!((-&mid).to_f64(), if b % 2 == 0 { -lo } else { -hi }, "{lo:e}");
+            assert_eq!(l.to_f64(), lo);
+        }
+        assert_eq!(Rat::from(10).pow(400).to_f64(), f64::INFINITY);
+        assert_eq!(Rat::from(10).pow(-400).to_f64(), 0.0);
+        assert_eq!(Rat::from_f64(f64::MAX).unwrap().to_f64(), f64::MAX);
     }
 }

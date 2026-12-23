@@ -1,8 +1,12 @@
 //! What coefficients have in common, so that one polynomial algorithm serves all of them.
 use crate::{Int, Rat};
 
-/// A commutative ring. The ring is a value, because the modulus belongs to it and not to its elements.
+/// A commutative ring with exact elements. The ring is a value, because the modulus belongs to it and not to its elements.
 /// Sums of products go through an accumulator that may be wider or lazier than an element; that is where the speed is.
+///
+/// Every operation is right for every argument, takes no more than one multiplication's time and never asks the meter:
+/// the algorithm that uses the ring charges for its loops, and is the one to say that it was stopped. Numbers with
+/// errors, such as `RealBall`, are not a ring in this sense: `is_zero` has no answer for them.
 pub trait Ring: Clone {
     type C: Clone + PartialEq + std::fmt::Debug;
     type Acc: Clone + Default;
@@ -34,7 +38,8 @@ pub trait Ring: Clone {
 /// Whole numbers of any size.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Integers;
-/// Whole numbers in machine words, with 128-bit accumulators. Check `fits` first; results may need `Integers`.
+/// Whole numbers in machine words, with 128-bit accumulators. For speed only: an algorithm asks `fits` first and uses
+/// `Integers` where it says no. Adding up a product of larger numbers is a mistake in the algorithm and panics.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SmallInts;
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -115,7 +120,8 @@ impl Ring for SmallInts {
     }
     #[inline]
     fn mul_add(&self, acc: &mut i128, a: &Int, b: &Int) {
-        *acc += a.to_i64().unwrap_or(0) as i128 * b.to_i64().unwrap_or(0) as i128;
+        let word = |x: &Int| x.to_i64().expect("numbers too large for this ring; ask `fits` first") as i128;
+        *acc = acc.checked_add(word(a) * word(b)).expect("too many numbers for this ring; ask `fits` first");
     }
     fn finish(&self, acc: i128) -> Int {
         if let Ok(x) = i64::try_from(acc) {
@@ -153,7 +159,7 @@ impl Ring for Rationals {
 impl Zp {
     /// `None` unless `p` is a prime below 2^63.
     pub fn new(p: u64) -> Option<Zp> {
-        (p < 1 << 63 && crate::prime::is_prime(&Int::from(p))).then_some(Zp { p })
+        (p < 1 << 63 && crate::prime::is_prime(&Int::from(p)) == Some(true)).then_some(Zp { p })
     }
     pub fn modulus(&self) -> u64 {
         self.p
@@ -237,5 +243,10 @@ mod tests {
         let mut a = 0i128;
         SmallInts.mul_add(&mut a, &Int::from(i64::MIN), &Int::from(i64::MAX));
         assert_eq!(SmallInts.finish(a), &Int::from(i64::MIN) * &Int::from(i64::MAX));
+    }
+    #[test]
+    #[should_panic(expected = "ask `fits` first")]
+    fn small_numbers_only() {
+        SmallInts.mul_add(&mut 0, &Int::ONE.shl(70), &Int::from(3));
     }
 }

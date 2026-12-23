@@ -218,7 +218,7 @@ fn constants_have_their_known_digits() {
         }
         assert!(at(160, || f().rel_bits() > 140.0), "{d}");
     }
-    let b = constant::bernoulli(10);
+    let b = constant::bernoulli(10).unwrap();
     let want = [(1, 6), (-1, 30), (1, 42), (-1, 30), (5, 66), (-691, 2730), (7, 6), (-3617, 510)];
     for ((n, d), (p, q)) in b.iter().zip(want) {
         assert_eq!(Rat::new(n.clone(), d.clone()), Rat::frac(p, q));
@@ -275,4 +275,28 @@ fn running_out_never_makes_a_ball_wrong() {
             assert!(!y.is_finite() || y.contains(&lo) && y.contains(&hi), "{}({x:?}) with {units} units", f.name);
         }
     }
+}
+/// One value too large to write down says nothing, and stops nothing.
+#[test]
+fn an_overflow_is_local() {
+    let r = work::within(work::Limits { units: Some(1 << 40), ..Default::default() }, || {
+        assert!(!RealBall::from(1i64 << 55).exp().is_finite());
+        let s = RealBall::from(1).mul_2k(200_000).sin();
+        assert!(s.contains(&Rat::from(1)) && s.contains(&Rat::from(-1)));
+        assert!(!RealBall::from(1).mul_2k(1 << 59).is_finite());
+        (RealBall::from(2).sqrt().to_f64(), work::stopped())
+    });
+    assert_eq!((r.value, r.why), ((2f64.sqrt(), false), None));
+    // A sequence of values that was not finished is not returned as if it were.
+    std::thread::spawn(|| assert!(work::limited(1000, || constant::bernoulli(200)).0.is_none())).join().unwrap();
+}
+/// Powers of a base that touches zero: undefined points are left out, but an empty result must mean undefined everywhere.
+#[test]
+fn powers_at_zero() {
+    let r = Iv::new(-1.0, 1.0);
+    let p = Iv::ZERO.pow(r);
+    assert!(p.contains(0.0) && !p.is_ok());
+    assert!(Iv::ZERO.pow(Iv::ZERO).is_empty() && !Iv::new(0.0, 1.0).pow(Iv::ZERO).is_ok());
+    assert!(Iv::ZERO.pow(Iv::new(-2.0, -1.0)).is_empty());
+    assert!(Iv::new(0.0, 2.0).pow(Iv::new(0.5, 1.0)).is_ok());
 }

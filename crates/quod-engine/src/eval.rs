@@ -1540,7 +1540,10 @@ fn numbers(h: &str, a: &[Expr]) -> Option<Expr> {
         ("StringQ", [x]) => return yes(matches!(x.node(), Node::Str(_))),
         ("EvenQ", [_]) => return yes(n.is_some_and(|n| n.is_even())),
         ("OddQ", [_]) => return yes(n.is_some_and(|n| !n.is_even())),
-        ("PrimeQ", [_]) => return yes(n.is_some_and(prime::is_prime)),
+        ("PrimeQ", [_]) => return yes(match n {
+            Some(n) => prime::is_prime(n)?,
+            None => false,
+        }),
         ("Positive" | "Negative", [x]) => return yes(numeric::sign_real(x)? == if h == "Positive" { 1 } else { -1 }),
         ("Prime", [x]) => {
             let k = usize::try_from(x.as_i64()?).ok().filter(|k| (1..=2_000_000).contains(k))?;
@@ -1548,7 +1551,7 @@ fn numbers(h: &str, a: &[Expr]) -> Option<Expr> {
             i(sieve(m).into_iter().nth(k - 1)? as i64)
         }
         ("PrimePi", [x]) => i(sieve(usize::try_from(f("Floor", x).as_i64()?).ok().filter(|n| *n <= 50_000_000)?).len() as i64),
-        ("NextPrime", [_]) => Expr::int(prime::next_prime(n?)),
+        ("NextPrime", [_]) => Expr::int(prime::next_prime(n?)?),
         ("IntegerDigits", [_, rest @ ..]) => {
             let b = rest.first().map_or(Some(10), |b| b.as_i64()).filter(|b| *b > 1)? as u64;
             // Divide and conquer, so that a million digits take a moment rather than an hour.
@@ -1645,7 +1648,7 @@ pub fn factorization_complete(n: &Expr, r: &Expr) -> bool {
     for t in v {
         let Some([p, k]) = t.args_of("List") else { return false };
         let (Some(p), Some(k)) = (p.as_int(), k.as_i64()) else { return false };
-        if !(p.is_one() || *p == Int::from(-1) || prime::is_prime(p)) {
+        if !(p.is_one() || *p == Int::from(-1) || prime::is_prime(p) == Some(true)) {
             return false;
         }
         prod = prod * Rat::from(p.clone()).pow(k);
