@@ -11,7 +11,7 @@ use super::transform::{self as tr, add, mul, walk, E};
 use crate::prov::{Basis, Basis::*, Prov, Why};
 use crate::{Cond, Cx, Found, Kind, Stop};
 use quod_check::Proof;
-use quod_expr::{flag, sym, Expr, Node};
+use quod_expr::{flag, sym, Expr, Node, Sym};
 use quod_num::work::{self, with_prec};
 use quod_num::{ComplexBall, Int, Rat};
 use quod_poly::convert::{from_poly, to_poly, Gens};
@@ -500,7 +500,18 @@ impl Search<'_> {
                 return Ok(None);
             }
             if !self.memo.contains_key(t) {
-                let v = self.best(cx, t)?;
+                // Terms with angles first among themselves: the others would be in the way.
+                let (a, b): (Vec<Expr>, Vec<Expr>) = t.args_if(sym::PLUS).unwrap_or(&[]).iter().cloned().partition(tr::has_trig);
+                let v = if a.len() > 1 && !b.is_empty() {
+                    let a = arith::plus(cx, &a)?;
+                    let (a, mut p) = self.best(cx, &a)?;
+                    let t = arith::plus(cx, &[vec![a], b].concat())?;
+                    let (v, q) = self.best(cx, &t)?;
+                    p.join(&q);
+                    (v, p)
+                } else {
+                    self.best(cx, t)?
+                };
                 self.memo.insert(t.clone(), v);
             }
             let (v, p) = &self.memo[t];
@@ -589,6 +600,9 @@ fn simple(cx: &mut Cx, s: &mut Search, asked: &Expr, e: &Expr, depth: u32) -> Re
         }
         return Ok(Got { v, how: How::Basis(basis) });
     }
+    if let (Some(h @ (sym::IF | sym::PIECEWISE)), true) = (e.head_sym(), depth < DEEP) {
+        return Ok(same(&by_cases(cx, s, h, e)?));
+    }
     let (v, used) = s.run(cx, e)?;
     if v == *asked {
         return Ok(same(asked));
@@ -610,6 +624,39 @@ fn simple(cx: &mut Cx, s: &mut Search, asked: &Expr, e: &Expr, depth: u32) -> Re
     let new = missing(cx, new, asked)?;
     cx.take_on(&known, new, asked)?;
     Ok(Got { v, how })
+}
+/// Every case where it holds.
+fn by_cases(cx: &mut Cx, s: &Search, h: Sym, e: &Expr) -> E {
+    let one = |cx: &mut Cx, v: &Expr, given: &[Expr]| {
+        let mut call = vec![v.clone()];
+        call.extend(s.measure.map(|f| Expr::fn2(sym::RULE, Expr::symbol(Sym::new("ComplexityFunction")), f.clone())));
+        let call = Expr::apply(Expr::symbol(Sym::new(if s.full { "FullSimplify" } else { "Simplify" })), call);
+        // Itself if it needs more than is given.
+        cx.case(&call, given).map(|w| if w == call { v.clone() } else { w })
+    };
+    let not = |c: &Expr| Expr::fn1(sym::NOT, c.clone());
+    Ok(match (h, e.args()) {
+        (sym::IF, [c, x, y]) => {
+            let v = [one(cx, c, &[])?, one(cx, x, std::slice::from_ref(c))?, one(cx, y, &[not(c)])?];
+            Expr::of(sym::IF, v.to_vec())
+        }
+        (sym::PIECEWISE, [cases, d @ ..]) => {
+            let (mut before, mut out) = (vec![], vec![]);
+            for c in cases.args() {
+                let [v, c] = c.args() else { return Ok(e.clone()) };
+                let w = one(cx, c, &before)?;
+                before.push(c.clone());
+                out.push(Expr::list(vec![one(cx, v, &before)?, w]));
+                *before.last_mut().unwrap() = not(c);
+            }
+            let mut v = vec![Expr::list(out)];
+            if let [d] = d {
+                v.push(one(cx, d, &before)?);
+            }
+            Expr::of(sym::PIECEWISE, v)
+        }
+        _ => e.clone(),
+    })
 }
 /// Those of the conditions `new` that do not follow from what `asked` needs, looked at in sines and cosines of simple angles:
 /// where `Cos[x] + Cos[3 x]` is not 0, `Cos[x]` is not.

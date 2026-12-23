@@ -7,7 +7,7 @@ impl Kernel {
     pub(super) fn builtin(&mut self, e: Expr, h: Sym, base: usize) -> R<Act> {
         let Some(f) = self.reg.get(h) else { return Ok(self.rebuild(Expr::symbol(h), Some(&e), base)) };
         let (imp, (lo, hi), numeric, n) = (f.imp, f.arity, f.numeric, self.vals.len() - base);
-        let (has_domain, binds) = (!f.domain.is_empty(), f.binds);
+        let (has_domain, binds, cases) = (!f.domain.is_empty(), f.binds, f.attrs & attr::CASES == attr::CASES);
         // Rules by which numbers are computed, and searches, take what they do not know for an unknown number.
         let looks = matches!(imp, Imp::Run(..)) && f.attrs & (attr::NUMERIC | attr::GENERIC) == 0;
         if n < lo || n > hi {
@@ -110,7 +110,10 @@ impl Kernel {
         if self.overtaken(base) {
             out = out.map(|o| if let Out::Done(v) = o { Out::Eval(v) } else { o });
         }
-        let p = self.drop_args(base);
+        let mut p = self.drop_args(base);
+        if let (true, Ok(Out::Done(v) | Out::Eval(v))) = (cases, &out) {
+            p = p.covered(v);
+        }
         if let Some(p) = proof.filter(|_| out.is_ok()) {
             self.push(Frame::Proof(p))?;
         }

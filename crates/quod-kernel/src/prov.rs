@@ -268,6 +268,15 @@ impl Prov {
         let parts = d.parts.as_ref().map(|v| v.iter().map(Prov::firm).collect());
         Prov::of(Data { conds, parts, ..(**d).clone() })
     }
+    /// For a result that covers all cases of the calls that are no longer in it: which case holds does not matter.
+    pub(crate) fn covered(&self, v: &Expr) -> Prov {
+        let p = self.whole();
+        let gone = |c: &Cond| c.call.as_ref().is_some_and(|f| !v.contains(f));
+        match p.0.as_ref().filter(|d| d.conds.iter().any(gone)) {
+            Some(d) => Prov::of(Data { conds: d.conds.iter().filter(|c| !gone(c)).cloned().collect(), ..(**d).clone() }),
+            None => p,
+        }
+    }
     /// Take out the conditions for which `f` holds. Those of open calls are not needed inside a function: the calls are
     /// evaluated again there.
     pub(crate) fn split(self, f: &dyn Fn(&Expr) -> bool) -> (Vec<Expr>, Prov) {

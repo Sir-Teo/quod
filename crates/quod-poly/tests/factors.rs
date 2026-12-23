@@ -46,3 +46,21 @@ fn products_come_apart() {
     println!("{parts} factors, {sure} of 400 known to be complete");
     assert!(sure > 390 && parts > 900);
 }
+#[test]
+fn roots_of_unity() {
+    for n in 1..=60u32 {
+        for sign in [-1, 1] {
+            let p = Poly::var(0).pow(n).add(&Poly::constant(Rat::from(sign)));
+            let (c, fs, full) = factor_full(&p);
+            assert!(full && c == Rat::one() && fs.iter().fold(Poly::one(), |a, f| a.mul(&f.0)) == p, "{n} {sign}");
+            // One for every divisor, or for every divisor of 2 n that does not divide n.
+            let m = if sign < 0 { n } else { 2 * n };
+            assert_eq!(fs.len(), (1..=m).filter(|d| m % d == 0 && (m == n || n % d != 0)).count(), "{n} {sign}");
+            // The same product with a factor in front takes the long way.
+            if n <= 24 {
+                let (_, gs, _) = factor_full(&p.mul(&Poly::var(0).add(&Poly::constant(Rat::from(7)))));
+                assert_eq!(gs.len(), fs.len() + 1, "{n} {sign}");
+            }
+        }
+    }
+}

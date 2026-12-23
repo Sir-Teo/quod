@@ -27,6 +27,8 @@ pub mod attr {
     /// Without this, or `NUMERIC`, a result says what it takes for granted about calls in the arguments that are only
     /// open because a test could not be decided.
     pub const GENERIC: u32 = 1 << 20;
+    /// `GENERIC`, and every case of an `If` or `Piecewise` that it changes is in the result.
+    pub const CASES: u32 = GENERIC | 1 << 21;
     pub const PROTECTED: u32 = 512;
     pub const LOCKED: u32 = 1024;
     /// Does more than give a value: assigns, or leaves a loop or a function. Whether such a call runs matters to what

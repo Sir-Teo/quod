@@ -28,10 +28,11 @@ fn over(cx: &mut Cx, a: &Expr, b: &Expr) -> E {
     let b = raise(cx, b, &(-1).into())?;
     times(cx, &[a.clone(), b])
 }
-/// `e` from the inside to the outside, every part in normal form before `f` sees it. Held parts stay as they are.
+/// `e` from the inside to the outside, every part in normal form before `f` sees it. Held parts and the cases of
+/// `If` and `Piecewise` stay as they are.
 pub(super) fn walk(cx: &mut Cx, e: &Expr, f: &mut dyn FnMut(&mut Cx, &Expr) -> Result<Option<Expr>, Stop>) -> E {
     let mut failed = None;
-    let keep = |t: &Expr| matches!(t.head_sym(), Some(sym::FUNCTION | sym::HOLD | sym::HOLD_FORM | sym::HOLD_COMPLETE));
+    let keep = |t: &Expr| matches!(t.head_sym(), Some(sym::FUNCTION | sym::HOLD | sym::HOLD_FORM | sym::HOLD_COMPLETE | sym::IF | sym::PIECEWISE));
     let mut held = std::collections::HashMap::<Expr, Expr>::new();
     let v = e.rebuild(&keep, &mut |t| {
         if failed.is_some() || t.is_atom() {

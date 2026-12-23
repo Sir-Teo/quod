@@ -319,11 +319,58 @@ fn to_p(a: &Z, p: u64) -> P {
     modp::trim(&mut r);
     r
 }
+/// The factors of x^n - 1 and x^n + 1: cyclotomic polynomials.
+fn roots_of_unity(f: &Z) -> Option<Vec<Z>> {
+    let n = f.len() - 1;
+    if !f[n].is_one() || !f[0].abs().is_one() || f[1..n].iter().any(|c| !c.is_zero()) {
+        return None;
+    }
+    let m = if f[0].is_neg() { n } else { 2 * n };
+    // The product of x^d - 1 over divisors, each up or down, one prime after the other.
+    let one = |d: usize| {
+        let mut parts = vec![(d, true)];
+        let (mut rest, mut p) = (d, 2);
+        while rest > 1 {
+            if rest % p == 0 {
+                while rest % p == 0 {
+                    rest /= p;
+                }
+                parts.extend(parts.clone().into_iter().map(|(k, up)| (k / p, !up)));
+            }
+            p += 1;
+        }
+        parts.sort_by_key(|x| (!x.1, x.0));
+        let mut a = vec![Int::ONE];
+        for (k, up) in parts {
+            if !work::spend(4 * (a.len() + k) as u64) {
+                return None;
+            }
+            if up {
+                let mut b = vec![Int::ZERO; a.len() + k];
+                for (i, c) in a.iter().enumerate() {
+                    b[i] = &b[i] - c;
+                    b[i + k] = &b[i + k] + c;
+                }
+                a = b;
+            } else {
+                for i in 0..a.len() - k {
+                    a[i] = if i < k { -&a[i] } else { &a[i - k] - &a[i] };
+                }
+                a.truncate(a.len() - k);
+            }
+        }
+        Some(a)
+    };
+    (1..=m).filter(|d| m % d == 0 && (m == n || n % d != 0)).map(one).collect()
+}
 /// Factor a primitive squarefree integer polynomial with positive leading coefficient.
 fn factor_z(f: &Z) -> (Vec<Z>, bool) {
     let n = f.len() - 1;
     if n <= 1 {
         return (vec![f.clone()], true);
+    }
+    if let Some(fs) = roots_of_unity(f) {
+        return (fs, true);
     }
     let lc = f.last().unwrap().clone();
     let mut best: Option<(u64, Vec<P>)> = None;
@@ -345,7 +392,7 @@ fn factor_z(f: &Z) -> (Vec<Z>, bool) {
             continue;
         }
         tries += 1;
-        let fs = modp::factor(&modp::monic(&g, q), q);
+        let Some(fs) = modp::factor(&modp::monic(&g, q), q) else { return (vec![f.clone()], false) };
         if fs.len() == 1 {
             return (vec![f.clone()], true);
         }
@@ -362,7 +409,7 @@ fn factor_z(f: &Z) -> (Vec<Z>, bool) {
         pk = pk * Int::from(p);
         k += 1;
     }
-    let mut lifted = lift(f, fs, p, k, &pk);
+    let Some(mut lifted) = lift(f, fs, p, k, &pk) else { return (vec![f.clone()], false) };
     // Recombine modular factors into true ones, smallest subsets first.
     let (mut rest, mut out, mut size) = (f.clone(), vec![], 1);
     let (mut budget, mut full) = (400_000usize, true);
@@ -412,8 +459,8 @@ fn factor_z(f: &Z) -> (Vec<Z>, bool) {
     }
     (out, full)
 }
-/// Hensel-lift f = lc * prod(fs) from modulo p to modulo p^k; returns monic factors.
-fn lift(f: &Z, fs: Vec<P>, p: u64, k: u32, pk: &Int) -> Vec<Z> {
+/// Hensel-lift f = lc * prod(fs) from modulo p to modulo p^k; returns monic factors, or `None` when the budget is gone.
+fn lift(f: &Z, fs: Vec<P>, p: u64, k: u32, pk: &Int) -> Option<Vec<Z>> {
     let mut out = vec![];
     let mut target = zmod(f, pk);
     let pi = Int::from(p);
@@ -427,6 +474,9 @@ fn lift(f: &Z, fs: Vec<P>, p: u64, k: u32, pk: &Int) -> Vec<Z> {
         *h.last_mut().unwrap() = target.last().unwrap().clone();
         let mut q = pi.clone();
         for _ in 1..k {
+            if !work::spend((g.len() * h.len()) as u64 * (4 + q.bits() as u64 / 32)) {
+                return None;
+            }
             let gh = zmul(&g, &h);
             let e: Z = (0..target.len().max(gh.len()))
                 .map(|j| {
@@ -454,5 +504,5 @@ fn lift(f: &Z, fs: Vec<P>, p: u64, k: u32, pk: &Int) -> Vec<Z> {
     // The last factor still carries the leading coefficient; make it monic modulo p^k.
     let inv = target.last().unwrap().xgcd(pk).1;
     out.push(zmod(&target.iter().map(|c| c * &inv).collect(), pk));
-    out
+    Some(out)
 }

@@ -26,7 +26,7 @@ const FUNCTIONS: &[Function] = &[
     f("Element", "Element[x, dom] says that x is in Integers, Rationals, Reals, Complexes or Primes").args(2, 2).run(Exact, element).examples(&[("Element[Pi,Rationals]", "False"), ("Element[7,Primes]", "True")]),
     f("Refine", "Refine[e, p] is e where p holds").attrs(GENERIC).args(1, 2).run(Exact, |_, a| Ok(Out::Eval(if let [e, p] = a { Expr::fn2(sym::ASSUMING, p.clone(), e.clone()) } else { a[0].clone() }))).examples(&[("Refine[Sqrt[x^2],x<0]", "-x")]),
     f("Piecewise", "Piecewise[{{v1, c1}, {v2, c2}}, d] is v1 where c1 holds, otherwise v2 where c2 holds, and otherwise d").attrs(HOLD_ALL).args(1, 2).run(Exact, cases::piecewise).examples(&[("Piecewise[{{1,2<1},{x,1<2}}]", "x")]),
-    f("PiecewiseExpand", "writes Abs, Sign, Max, Min, If and the like as cases").attrs(GENERIC).args(1, 2).run(Exact, cases::expand).examples(&[("PiecewiseExpand[If[x>0,1,2]]", "Piecewise[{{1,x>0}},2]")]),
+    f("PiecewiseExpand", "writes Abs, Sign, Max, Min, If and the like as cases").attrs(CASES).args(1, 2).run(Exact, cases::expand).examples(&[("PiecewiseExpand[If[x>0,1,2]]", "Piecewise[{{1,x>0}},2]")]),
 ];
 
 /// The opposite of a statement.
