@@ -145,6 +145,39 @@ pub fn eval(e: &Expr, env: &[(Expr, f64)]) -> Option<C> {
     }
     unary(h, eval(&a[0], env)?)
 }
+/// Value of e and an estimate of its rounding error, by pushing the error of each part
+/// through the operation that uses it.
+pub fn eval_err(e: &Expr, env: &[(Expr, f64)]) -> Option<(C, f64)> {
+    const U: f64 = 2.3e-16;
+    let v = eval(e, env)?;
+    let a = e.args();
+    if a.is_empty() || !v.finite() {
+        return Some((v, U * v.abs()));
+    }
+    let h = e.head_name()?;
+    if crate::ops::SPECIAL.contains(&h) || h == "RootSum" {
+        return Some((v, U * v.abs()));
+    }
+    let p: Vec<(C, f64)> = a.iter().map(|t| eval_err(t, env)).collect::<Option<_>>()?;
+    // how far the value moves when an argument moves by its error
+    let moved = |w: Option<C>| w.filter(|w| w.finite()).map_or(f64::INFINITY, |w| w.sub(v).abs());
+    let push = |g: &dyn Fn(C) -> Option<C>, (u, d): (C, f64)| {
+        let r = moved(g(c(u.re + d, u.im))).max(moved(g(c(u.re - d, u.im))));
+        if u.im == 0.0 { r } else { r.max(moved(g(c(u.re, u.im + d)))) }
+    };
+    let err = match (h, &p[..]) {
+        ("Plus", _) => p.iter().map(|t| t.1 + U * t.0.abs()).sum(),
+        ("Times", _) => (0..p.len()).map(|k| p.iter().enumerate().map(|(j, t)| if j == k { t.1 + U * t.0.abs() } else { t.0.abs() + t.1 }).product::<f64>()).sum(),
+        ("Power", [b, n]) => {
+            let root = a[1].as_rat().is_some_and(|r| r == Rat::frac(1, 2) || r == Rat::frac(-1, 2));
+            let f = |b: C, n: C| if root { let s = b.sqrt(); if n.re < 0.0 { s.inv() } else { s } } else { b.pow(n) };
+            if a[0].is_sym("E") { push(&|n| Some(n.exp()), *n) } else if a[1].is_number() { push(&|b| Some(f(b, n.0)), *b) } else { push(&|b| Some(f(b, n.0)), *b) + push(&|n| Some(f(b.0, n)), *n) }
+        }
+        (_, [u]) => push(&|u| unary(h, u), *u),
+        _ => 0.0,
+    };
+    Some((v, err + U * v.abs()))
+}
 pub fn unary(h: &str, x: C) -> Option<C> {
     let real = x.im == 0.0;
     let ex = |x: C| (x.exp(), x.scale(-1.0).exp());

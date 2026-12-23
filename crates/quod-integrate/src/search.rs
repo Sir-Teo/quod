@@ -99,6 +99,9 @@ impl<'a> Search<'a> {
             open.extend(self.change(&st, f, &phi, &u, &w, "substitute").map(|s| (0, s)));
         }
         open.extend(self.inner(&st).into_iter().map(|s| (0, s)));
+        if let Some(g) = harmonics(f, &x) {
+            open.push((0, State { g, how: vec!["write products of sines and cosines as sums".into()], ..st.clone() }));
+        }
         open.push((1, st));
         let mut done: Vec<(Tower, Elem, State)> = vec![];
         let mut steps = 0;
@@ -121,6 +124,13 @@ impl<'a> Search<'a> {
                 }
                 continue;
             }
+            if t.is_const(&fe) {
+                // locally constant, such as |x|/x
+                if self.emit(&st, Found { f: mul(&t.expr(&fe), &st.var), conditions: vec![] }, TABLE) {
+                    return true;
+                }
+                continue;
+            }
             if self.impossible.is_none() {
                 if let Ok(Some(r)) = liouville::prove(&t, &fe) {
                     self.impossible = Some(told(&st, &x, r));
@@ -131,7 +141,7 @@ impl<'a> Search<'a> {
                 hyper = crate::special::binomial(&st.g, &st.var).map(|f| (f, st.clone()));
             }
             if self.impossible.is_none() {
-                let r = attempt(&mut t, &fe, &Options { excess: 1, extra_den: 0, specials: false }, &mut false);
+                let r = attempt(&mut t, &fe, &Options { excess: 1, extra_den: 0, specials: false });
                 if let Ok(Some(r)) = r {
                     if self.emit(&st, r, RISCH) {
                         return true;
@@ -167,7 +177,7 @@ impl<'a> Search<'a> {
         done.sort_by_key(|(t, f, s)| cost(t, f) + 2 * s.how.len());
         if self.impossible.is_none() {
             for (t, fe, st) in done.iter_mut().take(6) {
-                if let Ok(Some(r)) = attempt(t, fe, &Options { excess: 2, extra_den: 1, specials: false }, &mut false) {
+                if let Ok(Some(r)) = attempt(t, fe, &Options { excess: 2, extra_den: 1, specials: false }) {
                     if self.emit(st, r, RISCH) {
                         return true;
                     }
@@ -176,7 +186,7 @@ impl<'a> Search<'a> {
         }
         for o in [Options { excess: 1, extra_den: 0, specials: true }, Options { excess: 2, extra_den: 0, specials: true }] {
             for (t, fe, st) in done.iter_mut().take(12) {
-                if let Ok(Some(r)) = attempt(t, fe, &o, &mut false) {
+                if let Ok(Some(r)) = attempt(t, fe, &o) {
                     if self.emit(st, r, RISCH) {
                         return true;
                     }
@@ -588,7 +598,7 @@ impl<'a> Search<'a> {
             let Ok(a) = t.make(cs[1].clone(), fe.d.clone()) else { continue };
             let Ok(h) = t.make(cs[0].clone(), fe.d.clone()) else { continue };
             let Ok((mut t2, e2)) = Tower::build(&[t.expr(&a)], &st.var, st.samples.clone(), self.fuel.clone()) else { continue };
-            let r = attempt(&mut t2, &e2[0], &Options { excess: 1, extra_den: 0, specials: false }, &mut false);
+            let r = attempt(&mut t2, &e2[0], &Options { excess: 1, extra_den: 0, specials: false });
             let Ok(Some(r)) = r else { continue };
             if has(&r.f, &["Log", "ArcTan"]) && live.len() > 3 {
                 continue;
@@ -632,7 +642,6 @@ fn merged_roots(t: &Tower, f: &Elem, samples: &[Env]) -> Option<Expr> {
     let e = subst(&e, &t.g[b].expr, &times(vec![i(sg as i64), y, powi(&t.g[a].expr, -1)]));
     if e.any(&mut |u| *u == t.g[a].expr) { None } else { Some(e) }
 }
-/// "substitute v = u^2" at depth 1, and so on.
 /// Letters for the substitutions, skipping those the integrand uses itself.
 fn letters(f: &Expr) -> Rc<Vec<Expr>> {
     let used = f.variables();
@@ -640,6 +649,7 @@ fn letters(f: &Expr) -> Rc<Vec<Expr>> {
     let more = (1..=8).map(|k| s(&format!("u{k}")));
     Rc::new(std::iter::once(i(0)).chain(all.chain(more).take(8)).collect())
 }
+/// "v = u^2" at depth 1, and so on.
 fn named(st: &State, orig: &Expr, e: &Expr) -> String {
     let d = st.how.iter().filter(|h| h.contains('=')).count().min(6);
     let old = if d == 0 { orig.clone() } else { st.names[d].clone() };
@@ -673,7 +683,54 @@ pub fn proper(e: &Expr, x: &Expr) -> Option<Expr> {
     let (q, r) = n.divrem_uni(d, 0);
     Some(add(&t.poly_expr(&q), &div(&t.poly_expr(&r), &t.poly_expr(d))))
 }
-/// c (a x + b)^r and c E^(a x + b), with numbers for r, a, b and c, and sums of these.
+/// Products of sines and cosines as sums, when an angle a x has |a| > 20 or a denominator
+/// above 6: such multiple angles are too long as polynomials in one sine and cosine.
+fn harmonics(f: &Expr, x: &Expr) -> Option<Expr> {
+    let fast = |u: &Expr| linear(u, x).and_then(|l| l.0.as_rat()).is_some_and(|a| a.abs() > Rat::from(20) || *a.den() > quod_num::Int::from(6));
+    if !f.any(&mut |t| matches!(t.head_name(), Some("Sin" | "Cos")) && t.args().len() == 1 && fast(&t.args()[0])) {
+        return None;
+    }
+    let mut out = vec![];
+    for t in f.args_of("Plus").map_or(vec![f.clone()], |v| v.to_vec()) {
+        // (coefficient, angle, is it a cosine)
+        let mut sum = vec![(i(1), i(0), true)];
+        for u in t.args_of("Times").map_or(vec![t.clone()], |v| v.to_vec()) {
+            let (b, k) = u.base_exp();
+            let (h, n) = (b.head_name(), k.as_i64().unwrap_or(0));
+            if !matches!(h, Some("Sin" | "Cos")) || !(1..=5).contains(&n) || linear(&b.args()[0], x).is_none() {
+                sum.iter_mut().for_each(|s| s.0 = mul(&s.0, &u));
+                continue;
+            }
+            let (v, cos) = (&b.args()[0], h == Some("Cos"));
+            for _ in 0..n {
+                sum = (sum.iter())
+                    .flat_map(|(c, w, wc)| {
+                        // sin sin = (cos(-) - cos(+))/2, cos sin = (sin(+) - sin(-))/2, ...
+                        let c = mul(&q(1, 2), c);
+                        let (lo, hi) = match (*wc, cos) {
+                            (_, true) => (c.clone(), c.clone()),
+                            (false, false) => (c.clone(), neg(&c)),
+                            (true, false) => (neg(&c), c.clone()),
+                        };
+                        let cs = *wc == cos;
+                        [(lo, sub(w, v), cs), (hi, add(w, v), cs)]
+                    })
+                    .collect();
+                if sum.len() > 64 {
+                    return None;
+                }
+            }
+        }
+        out.extend(sum.into_iter().map(|(c, w, cs)| match (w.is_int(0), cs) {
+            (true, true) => c,
+            (true, false) => i(0),
+            _ => mul(&c, &crate::ops::f(if cs { "Cos" } else { "Sin" }, &pretty::tidy(&w))),
+        }));
+    }
+    Some(pretty::tidy(&plus(out)))
+}
+/// c (a x + b)^r, c E^(a x + b) and c Sin[a x + b], with numbers for r, a and c, and sums of
+/// these.
 fn direct(e: &Expr, x: &Expr) -> Option<Expr> {
     if let Some(ts) = e.args_of("Plus") {
         return ts.iter().map(|t| direct(t, x)).collect::<Option<Vec<_>>>().map(plus);
@@ -687,7 +744,13 @@ fn direct(e: &Expr, x: &Expr) -> Option<Expr> {
             return None;
         }
     }
-    let (b, k) = hot?.base_exp();
+    let hot = hot?;
+    if let (Some(h @ ("Sin" | "Cos")), [u]) = (hot.head_name(), hot.args()) {
+        let (a, _) = linear(u, x).filter(|l| l.0.as_rat().is_some())?;
+        let (g, sg) = if h == "Sin" { ("Cos", -1) } else { ("Sin", 1) };
+        return Some(times(vec![i(sg), e.clone(), powi(&hot, -1), powi(&a, -1), f(g, u)]));
+    }
+    let (b, k) = hot.base_exp();
     if let Some(r) = k.as_rat() {
         let (a, _) = linear(&b, x)?;
         let r1 = r + Rat::one();

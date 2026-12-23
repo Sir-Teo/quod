@@ -950,7 +950,7 @@ pub fn ansatz(t: &Tower, f: &Elem, on: &[bool], o: &Options) -> R<(Poly, Vec<Mon
     Ok((den, out, facs))
 }
 /// One attempt at integrating f. `t` may gain algebraic constants.
-pub fn attempt(t: &mut Tower, f: &Elem, o: &Options, none: &mut bool) -> R<Option<Found>> {
+pub fn attempt(t: &mut Tower, f: &Elem, o: &Options) -> R<Option<Found>> {
     let base_on = t.support(&[f]);
     let (den, monos, facs) = ansatz(t, f, &base_on, o)?;
     let k0: Vec<usize> = (0..t.g.len()).filter(|&i| base_on[i] && t.g[i].cst && t.is_alg(i)).collect();
@@ -997,10 +997,10 @@ pub fn attempt(t: &mut Tower, f: &Elem, o: &Options, none: &mut bool) -> R<Optio
             }
         })?;
     }
-    solve_with(t, f, &den, &monos, &k0, g.c, &base_on, none)
+    solve_with(t, f, &den, &monos, &k0, g.c, &base_on)
 }
 #[allow(clippy::too_many_arguments)]
-pub fn solve_with(t: &Tower, f: &Elem, den: &Poly, monos: &[Mono], k0: &[usize], cands: Vec<Cand>, base_on: &[bool], none: &mut bool) -> R<Option<Found>> {
+pub fn solve_with(t: &Tower, f: &Elem, den: &Poly, monos: &[Mono], k0: &[usize], cands: Vec<Cand>, base_on: &[bool]) -> R<Option<Found>> {
     let n = t.g.len();
     let pad = |m: &Mono| {
         let mut m = m.clone();
@@ -1059,7 +1059,7 @@ pub fn solve_with(t: &Tower, f: &Elem, den: &Poly, monos: &[Mono], k0: &[usize],
         return Err(Stop::Budget);
     }
     let pb = Problem { t, f, den, cands: &keep, cols, on };
-    let Some(sol) = pb.solve(none)? else { return Ok(None) };
+    let Some(sol) = pb.solve(&mut false)? else { return Ok(None) };
     // Assemble.
     let mut p = Elem::int(0);
     let mut parts: Vec<(usize, Elem)> = vec![];

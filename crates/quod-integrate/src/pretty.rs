@@ -432,6 +432,73 @@ pub fn continuous_tan(e: &Expr, x: &Expr, sign: &dyn Fn(&Expr) -> Option<f64>) -
         Some(mul(&i(sg), &add(u, &f("ArcTan", &ratio(&nn, &dd)))))
     })
 }
+/// An antiderivative with |b| or sqrt(b^2) often steps at a zero t of b, where the integrand is
+/// fine. Choose the constants so that the steps at rational t vanish: T(x) |b|/b becomes
+/// (T(x) - T(t)) |b|/b, and otherwise a multiple of |x - t|/(x - t) is added.
+pub fn mend_steps(e: &Expr, x: &Expr, jumps: &[f64]) -> Option<Expr> {
+    let field = |u: &Expr| Tower::build(&[u.clone()], x, std::rc::Rc::new(vec![]), Fuel::new(300_000)).ok();
+    // the factors of a polynomial in x
+    let factors = |u: &Expr| -> Option<(Rat, Vec<(Poly, u32)>)> {
+        let (t, es) = field(u)?;
+        (t.g.len() == 1 && es[0].d.is_one()).then(|| t.factor(&es[0].n))
+    };
+    let mut abs: Vec<(Expr, Expr, Vec<(Poly, u32)>)> = vec![];
+    e.any(&mut |t| {
+        if abs.iter().any(|a| a.0 == *t) || !t.contains(x) {
+            return false;
+        }
+        if let Some([b]) = t.args_of("Abs") {
+            if let Some((_, fs)) = factors(b) {
+                abs.push((t.clone(), b.clone(), fs));
+            }
+        } else if let Some([b, k]) = t.args_of("Power") {
+            if k.as_rat() == Some(Rat::frac(1, 2)) {
+                if let Some((c, fs)) = factors(b).filter(|f| !f.0.is_neg() && f.1.iter().all(|p| p.1 % 2 == 0)) {
+                    let px = |p: &Poly| plus(p.terms().map(|(m, c)| mul(&Expr::rat(c.clone()), &powi(x, m.first().copied().unwrap_or(0) as i64))).collect());
+                    let b = times(std::iter::once(sqrt(&Expr::rat(c))).chain(fs.iter().map(|(p, k)| powi(&px(p), *k as i64 / 2))).collect());
+                    abs.push((t.clone(), b, fs.into_iter().map(|(p, k)| (p, k / 2)).collect()));
+                }
+            }
+        }
+        false
+    });
+    let mut e = e.clone();
+    let mut changed = false;
+    for (a, b, fs) in abs {
+        let ts: Vec<Expr> = (fs.iter().filter(|f| f.1 % 2 == 1 && f.0.degree(0) == 1))
+            .filter_map(|(p, _)| p.univariate(0).map(|c| -(&c[0] / &c[1])))
+            .filter(|t| jumps.iter().any(|j| (j - t.to_f64()).abs() < 1e-4 * (1.0 + j.abs())))
+            .map(Expr::rat)
+            .collect();
+        if ts.is_empty() || ts.len() > 4 {
+            continue;
+        }
+        let (with, rest): (Vec<Expr>, Vec<Expr>) = e.args_of("Plus").map_or(vec![e.clone()], |v| v.to_vec()).into_iter().partition(|t| t.contains(&a));
+        let tidy_up = |u: &Expr| field(u).map(|(t, es)| t.factored(&es[0]));
+        // the formula to the right and to the left of a zero where b increases
+        let (Some(up), Some(down)) = (tidy_up(&subst(&plus(with.clone()), &a, &b)), tidy_up(&subst(&plus(with.clone()), &a, &neg(&b)))) else { continue };
+        let at = |g: &Expr, t: &Expr| tidy_up(&subst(g, x, t));
+        let odd = field(&add(&up, &down)).is_some_and(|(_, es)| es[0].is_zero());
+        let new = if odd && fs.len() == 1 && fs[0].1 == 1 && fs[0].0.degree(0) == 1 {
+            at(&up, &ts[0]).and_then(|c| tidy_up(&div(&sub(&up, &c), &b))).map(|q| mul(&q, &a))
+        } else {
+            let mut v = with;
+            for t in &ts {
+                let (c, d) = (at(&up, t)?, at(&down, t)?);
+                let rise = crate::num::real(&crate::ops::diff(&b, x)?, &[(x.clone(), t.as_rat()?.to_f64())])?;
+                let half = mul(&q(if rise > 0.0 { -1 } else { 1 }, 2), &sub(&c, &d));
+                let z = sub(x, t);
+                v.push(times(vec![half, f("Abs", &z), powi(&z, -1)]));
+            }
+            Some(plus(v))
+        };
+        if let Some(n) = new {
+            e = add(&plus(rest), &n);
+            changed = true;
+        }
+    }
+    changed.then_some(e)
+}
 /// Multiply out small products and powers of constants.
 pub fn expand_consts(e: &Expr) -> Expr {
     fn terms(e: &Expr) -> Vec<Expr> {

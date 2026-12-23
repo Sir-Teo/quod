@@ -39,13 +39,13 @@ pub fn integrate(t: &mut Tower, f: &Elem) -> R<Option<Expr>> {
     for (mut n, p, mut e) in parts {
         let piece = t.make(n.clone(), p.pow(e))?;
         let o = Options { excess: 1, extra_den: 0, specials: false };
-        if let Ok(Some(r)) = attempt(t, &piece, &o, &mut false) {
+        if let Ok(Some(r)) = attempt(t, &piece, &o) {
             out.push(r.f);
             continue;
         }
         // Hermite: n/p^e with a p + b p' = 1
         t.fuel.spend(500 * (p.degree(0) as usize).pow(2))?;
-        let Some((a, b)) = p.bezout_uni(&p.derivative(0), 0) else { return Ok(None) };
+        let Some((_, b)) = p.bezout_uni(&p.derivative(0), 0) else { return Ok(None) };
         let mut extra = Poly::zero();
         while e > 1 {
             let nb = rem(&n.mul(&b), &p);
@@ -56,7 +56,6 @@ pub fn integrate(t: &mut Tower, f: &Elem) -> R<Option<Expr>> {
             n = na.add(&nb.derivative(0).scale(&k));
             e -= 1;
         }
-        let _ = a;
         let (quo, r) = n.divrem_uni(&p, 0);
         extra = extra.add(&quo);
         out.push(anti(&extra));
@@ -64,7 +63,7 @@ pub fn integrate(t: &mut Tower, f: &Elem) -> R<Option<Expr>> {
             continue;
         }
         let easy = t.make(r.clone(), p.clone())?;
-        if let Ok(Some(s)) = attempt(t, &easy, &Options { excess: 1, extra_den: 0, specials: false }, &mut false) {
+        if let Ok(Some(s)) = attempt(t, &easy, &Options { excess: 1, extra_den: 0, specials: false }) {
             out.push(s.f);
             continue;
         }
@@ -72,8 +71,8 @@ pub fn integrate(t: &mut Tower, f: &Elem) -> R<Option<Expr>> {
             out.push(s);
             continue;
         }
-        if p.degree(0) > 60 {
-            return Ok(None); // the exact check of so long a root sum would take too long
+        if p.degree(0) > 150 {
+            return Ok(None); // too long to be read or checked
         }
         out.push(root_sum(&r, &p, &x));
     }
@@ -91,8 +90,9 @@ fn root_sum(n: &Poly, p: &Poly, x: &Expr) -> Expr {
         ],
     )
 }
-/// The derivative of a RootSum of the shape above, computed exactly from power sums of the
-/// roots (Newton's identities), so it is a check independent of how the sum was found.
+/// The derivative of a RootSum of the shape above, from its text alone: with h the factor in
+/// front of the logarithm, sum h(r)/(x - r) = N(x)/p(x), where N is the polynomial of degree
+/// below deg p with N(r) = h(r) p'(r) at every root (Lagrange). p must be squarefree.
 pub fn root_sum_derivative(e: &Expr, x: &Expr) -> Option<Expr> {
     let [pf, gf] = e.args_of("RootSum")? else { return None };
     let sl = Expr::call("Slot", vec![i(1)]);
@@ -110,39 +110,22 @@ pub fn root_sum_derivative(e: &Expr, x: &Expr) -> Option<Expr> {
         return None;
     }
     let p = uni(&p, &v)?;
-    let h = {
-        // h = a(#)/b(#) reduced modulo p
-        let (mut a, mut b) = (Poly::one(), Poly::one());
-        for t in h.args_of("Times").map_or(vec![h.clone()], |v| v.to_vec()) {
-            let (base, ex) = t.base_exp();
-            match ex.as_i64()? {
-                k if k > 0 => a = a.mul(&uni(&base, &v)?.pow(k as u32)),
-                k => b = b.mul(&uni(&base, &v)?.pow(k.unsigned_abs() as u32)),
-            }
+    // h = a(#)/b(#)
+    let (mut a, mut b) = (Poly::one(), Poly::one());
+    for t in h.args_of("Times").map_or(vec![h.clone()], |v| v.to_vec()) {
+        let (base, ex) = t.base_exp();
+        match ex.as_i64()? {
+            k if k > 0 => a = a.mul(&uni(&base, &v)?.pow(k as u32)),
+            k => b = b.mul(&uni(&base, &v)?.pow(k.unsigned_abs() as u32)),
         }
-        let inv = if let Some(c) = b.as_constant() { Poly::constant(c.recip()) } else { p.bezout_uni(&b, 0)?.1 };
-        rem(&a.mul(&inv), &p)
+    }
+    let dp = p.derivative(0);
+    p.gcd(&dp).as_constant()?;
+    let q = match dp.div_exact(&b) {
+        Some(q) => q,
+        None => rem(&p.bezout_uni(&b, 0)?.1.mul(&dp), &p),
     };
-    let n = p.degree(0) as usize;
-    let c = p.univariate(0)?;
-    // power sums of the roots
-    let mut ps = vec![Rat::from(n as i64)];
-    for k in 1..2 * n {
-        let mut sm = Rat::zero();
-        for j in 1..=k.min(n) {
-            let a = &c[n - j] / &c[n];
-            sm = sm - if j == k { a * Rat::from(k as i64) } else { a * &ps[k - j] };
-        }
-        ps.push(sm);
-    }
-    let trace = |q: &Poly| q.terms().map(|(m, c)| c * &ps[m.first().copied().unwrap_or(0) as usize]).fold(Rat::zero(), |a, b| a + b);
-    // p(x)/(x - r) = sum_k x^k (c_(k+1) + c_(k+2) r + ...)
-    let mut num = vec![];
-    for k in 0..n {
-        let q = Poly::from_univariate(&c[k + 1..], 0);
-        num.push(mul(&Expr::rat(trace(&rem(&q.mul(&h), &p))), &powi(x, k as i64)));
-    }
-    Some(div(&plus(num), &pe(&p, x)))
+    Some(div(&pe(&rem(&a.mul(&q), &p), x), &pe(&p, x)))
 }
 pub fn uni(e: &Expr, v: &Expr) -> Option<Poly> {
     if e == v {

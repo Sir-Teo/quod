@@ -4,19 +4,19 @@
 //! integrator"; Blake, arXiv 2609.25616, for radicals) over towers of logarithms,
 //! exponentials, trigonometric pairs, inverse functions and square or higher roots, driven by
 //! a budgeted search over changes of variable. Where no elementary antiderivative exists the
-//! crate says so only when it has a proof (see [`liouville`]).
+//! crate says so only when it has a proof (`liouville.rs` lists the theorems).
 //!
 //! What each answer is worth:
 //! * exact and proved: `Proof::Proved` (the independent checker differentiated the answer) and
 //!   `Proof::ProvedWithDefinitions` (the derivatives of Erf, ArcCosh, ... come from this crate);
-//! * evidence: `Proof::Checked`, F' = f at the stated number of points. Nothing here is a
-//!   rigorous numerical enclosure;
+//! * evidence: `Proof::Checked`, F' = f at the stated number of points, to about nine digits;
 //! * a theorem: `Outcome::NotElementary`, for general values of any parameters;
 //! * refused: `Outcome::GaveUp`, with one sentence saying why.
 //!
 //! An antiderivative is unique up to a constant on each interval where it is continuous.
-//! `conditions` and `jumps` say where that matters; endpoint values must not be subtracted
-//! across a jump.
+//! `conditions` name the part of the line an answer is for, and `jumps` lists steps that were
+//! seen. For a definite integral ask [`continuous_on`], which answers `Proved` only from
+//! rigorous enclosures (`quod_num::Ball`), and then subtract the endpoint values.
 //!
 //! ```
 //! use quod_expr::{parse, Expr};
@@ -29,12 +29,13 @@
 //! assert!(matches!(r, Outcome::NotElementary { special_form: Some(_), .. }));
 //! ```
 mod fp;
-pub mod liouville;
+mod liouville;
 mod linear;
 mod num;
 mod ops;
 mod pmint;
 mod pretty;
+mod range;
 mod rational;
 mod search;
 mod special;
@@ -42,6 +43,7 @@ mod tower;
 mod verify;
 
 pub use ops::{canon, diff, SPECIAL};
+pub use range::{continuous_on, Continuity};
 pub use verify::Proof;
 
 use quod_expr::Expr;
@@ -56,13 +58,17 @@ pub struct Antiderivative {
     pub antiderivative: Expr,
     /// One line in plain words.
     pub method: String,
-    /// Where F' = f was established: `Unequal[a, 0]`, `Greater[x, 0]`, ...
+    /// Where F' = f was established: `Unequal[a, 0]`, `Greater[x, 0]`, ..., or
+    /// `Element[f, Reals]` for wherever the integrand is real.
     pub conditions: Vec<Expr>,
     pub proof: Proof,
     /// False if special functions such as Erf occur.
     pub elementary: bool,
-    /// Points where this formula jumps although the integrand is continuous there (found by
-    /// sampling). Do not subtract endpoint values across one of these.
+    /// Points where this formula jumps although the integrand is continuous there. Found by
+    /// sampling between -7 and 7 and at zeros of arguments of roots, logarithms and absolute
+    /// values; not searched with parameters or special functions. So a listed point is a
+    /// warning, but an empty list is no guarantee: ask [`continuous_on`] about an interval
+    /// before subtracting endpoint values.
     pub jumps: Vec<f64>,
 }
 #[derive(Clone, Debug)]
@@ -97,7 +103,8 @@ fn by_terms(f: &Expr, ts: &[Expr], x: &Expr, budget: u64, r: Outcome) -> Outcome
     for t in ts {
         match whole(t, x, budget / ts.len() as u64) {
             Outcome::Found(a) => {
-                open |= !a.elementary;
+                // a theorem about the sum needs the other parts proved, not just checked
+                open |= !a.elementary || !a.proof.is_proof();
                 sum.push(a.antiderivative);
                 cond.extend(a.conditions);
             }
@@ -117,9 +124,9 @@ fn by_terms(f: &Expr, ts: &[Expr], x: &Expr, budget: u64, r: Outcome) -> Outcome
     }
     let total = if complete { Some(ops::plus(sum)) } else { None };
     let special = total.and_then(|e| {
-        let g = ops::canon(f);
-        let pts = verify::samples(&g, x);
-        let (proof, region) = verify::check(&e, x, &g, f, &pts)?;
+        let g = ops::plain_logs(&ops::canon(f));
+        let (pts, odd) = verify::samples(&g, x);
+        let (proof, region) = verify::check(&e, x, &g, f, (&pts, &odd))?;
         cond.retain(|c| c.head_name() == Some("Unequal"));
         cond.extend(region);
         nonzero(&e, &g, x, &mut cond);
@@ -169,7 +176,10 @@ fn whole(f: &Expr, x: &Expr, budget: u64) -> Outcome {
     if let Some(h) = odd {
         return give(&format!("{h} takes exactly one input."));
     }
-    let g = ops::canon(f);
+    if undefined(f) {
+        return give("Part of the integrand is undefined: a division by zero, 0^0, the logarithm of zero or a tangent at a pole.");
+    }
+    let g = ops::plain_logs(&ops::canon(f));
     let zero_div = |t: &Expr| t.args_of("Power").is_some_and(|a| a[0].is_int(0) && !a[1].as_rat().is_some_and(|r| !r.is_neg() && !r.is_zero()));
     if g.any(&mut |t| BAD.iter().any(|b| t.is_sym(b)) || zero_div(t) || t.args_of("Log").is_some_and(|a| a.first().is_some_and(|b| b.is_int(0)))) {
         return give("The integrand divides by zero or takes the logarithm of zero, so it is undefined.");
@@ -185,9 +195,21 @@ fn whole(f: &Expr, x: &Expr, budget: u64) -> Outcome {
         });
     }
     let fuel = tower::Fuel::new(budget);
-    let pts = Rc::new(verify::samples(&g, x));
+    let (pts, odd) = verify::samples(&g, x);
+    let pts = Rc::new(pts);
     if pts.len() < 4 {
         return give("The integrand could not be evaluated at enough points to check an answer.");
+    }
+    let small = |p: &verify::Env| num::eval(&g, p).is_some_and(|v| v.abs() < 1e-9) || p.last().is_some_and(|v| v.1.abs() > 1.5);
+    if pts.iter().all(small) && quod_check::prove_zero(f) {
+        return Outcome::Found(Antiderivative {
+            antiderivative: Expr::from(0),
+            method: "the integrand is zero".into(),
+            conditions: vec![],
+            proof: Proof::Proved,
+            elementary: true,
+            jumps: vec![],
+        });
     }
     let mut best: Option<Antiderivative> = None;
     let mut impossible;
@@ -200,13 +222,23 @@ fn whole(f: &Expr, x: &Expr, budget: u64) -> Outcome {
         let mut accept = |h: search::Hit| -> bool {
             tries += 1;
             for tidy in [true, false] {
-                let e = if tidy { tidy_tan(&h.f, x, &pts) } else { h.f.clone() };
-                if let Some((proof, region)) = verify::check(&e, x, &g, f, &pts) {
+                let e = if tidy { tidy_tan(&h.f, x, &pts) } else { ops::plain_logs(&h.f) };
+                if let Some((proof, region)) = verify::check(&e, x, &g, f, (&pts, &odd)) {
                     let mut conditions: Vec<Expr> = h.conditions.iter().filter(|c| !c.variables().is_empty()).cloned().collect();
                     conditions.extend(region);
                     nonzero(&e, &g, x, &mut conditions);
                     let mut method = h.how.iter().map(|s| s.as_str()).chain([h.by]).collect::<Vec<_>>().join("; then ");
-                    let jumps = if g.variables().len() == 1 { verify::jumps(&e, x, &g, &pts[0]) } else { vec![] };
+                    let single = g.variables().len() == 1;
+                    let mut jumps = if single { verify::jumps(&e, x, &g, &pts[0]) } else { vec![] };
+                    let (mut e, mut proof) = (e, proof);
+                    if let Some(m) = pretty::mend_steps(&e, x, &jumps) {
+                        if let Some((p, None)) = verify::check(&m, x, &g, f, (&pts, &odd)) {
+                            let left = verify::jumps(&m, x, &g, &pts[0]);
+                            if left.len() < jumps.len() && (p.is_proof() || !proof.is_proof()) {
+                                (e, proof, jumps) = (m, p, left);
+                            }
+                        }
+                    }
                     if ops::has(&e, SPECIAL) {
                         method += ", with special functions";
                     }
@@ -244,6 +276,28 @@ fn whole(f: &Expr, x: &Expr, budget: u64) -> Outcome {
         (None, None) if fuel.left() < 0 => give("The work limit was reached before an antiderivative was found."),
         (None, None) => give("No antiderivative was found, and no proof that none exists."),
     }
+}
+/// Is there a division by an exact zero, 0^0, log 0 or tan(pi/2)? Looked for before anything
+/// is simplified, since 0/0 would otherwise turn into 0.
+fn undefined(e: &Expr) -> bool {
+    let zero = |b: &Expr| {
+        let c = ops::canon(b);
+        c.is_int(0) || c.variables().is_empty() && !c.is_number() && num::eval(&c, &[]).is_some_and(|v| v.abs() < 1e-9) && quod_check::prove_zero(b)
+    };
+    e.any(&mut |t| {
+        if t.leaves() > 60 {
+            return false;
+        }
+        match (t.head_name(), t.args()) {
+            (Some("Power"), [b, k]) => !k.as_rat().is_some_and(|r| !r.is_neg() && !r.is_zero()) && zero(b),
+            (Some("Log"), [u]) => zero(u),
+            (Some("Log"), [b, u]) => zero(u) || zero(&ops::sub(b, &Expr::from(1))),
+            (Some("Tan" | "Sec"), [u]) => zero(&ops::f("Cos", u)),
+            (Some("Cot" | "Csc"), [u]) => zero(&ops::f("Sin", u)),
+            (Some("Coth" | "Csch"), [u]) => zero(u),
+            _ => false,
+        }
+    })
 }
 /// Real value of an elementary formula at a point, None where it is complex, undefined or has
 /// a special function. Machine precision, for plots and endpoint tests.
@@ -306,6 +360,6 @@ fn tidy_tan(e: &Expr, x: &Expr, pts: &[verify::Env]) -> Expr {
         let all = v.iter().all(|w| *w > 0.0) || v.iter().all(|w| *w < 0.0);
         if all && !v.is_empty() && v.len() == pts.len() { Some(v[0]) } else { None }
     };
-    let r = pretty::continuous_tan(&pretty::tidy(e), x, &sign);
+    let r = pretty::continuous_tan(&pretty::tidy(&ops::plain_logs(e)), x, &sign);
     pretty::finish(&r, x, &sign)
 }

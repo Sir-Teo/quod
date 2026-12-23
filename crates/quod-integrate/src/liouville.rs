@@ -116,7 +116,9 @@ pub fn prove(t: &Tower, f: &Elem) -> R<Option<String>> {
             Kind::Exp(..) => return tall_exponential(t, f, &live, i),
             Kind::Sin(k) if rational_in_x(t, k) => pairs.push(i),
             Kind::Cos => {}
-            Kind::Log(_) | Kind::Prim("ArcTan" | "ArcTanh" | "ArcCot", _) if rational_in_x(t, &t.g[i].d) => prims.push(i),
+            // the argument itself must be rational: log(e^x) has a rational derivative too,
+            // but is not transcendental over C(x)
+            Kind::Log(a) | Kind::Prim("ArcTan" | "ArcTanh" | "ArcCot", a) if rational_in_x(t, a) => prims.push(i),
             _ => return Ok(None),
         }
     }
@@ -248,7 +250,7 @@ pub fn prove(t: &Tower, f: &Elem) -> R<Option<String>> {
 /// int r e^u where u' has degree q >= 1 in a logarithm L and r has degree < q in L: if R had
 /// degree d then R' + u'R would have degree d + q > deg r, a contradiction (x^x is typical).
 fn tall_exponential(t: &Tower, f: &Elem, live: &[usize], th: usize) -> R<Option<String>> {
-    let Some(&l) = live.iter().find(|&&i| matches!(t.g[i].kind, Kind::Log(_)) && rational_in_x(t, &t.g[i].d)) else { return Ok(None) };
+    let Some(&l) = live.iter().find(|&&i| matches!(&t.g[i].kind, Kind::Log(a) if rational_in_x(t, a))) else { return Ok(None) };
     if live.iter().any(|&i| i != l && i != th) {
         return Ok(None);
     }
@@ -403,7 +405,12 @@ pub fn binomial_form(f: &Expr, x: &Expr) -> Option<(Expr, Rat, Rat, (Rat, Rat), 
 /// Chebyshev: int x^m (a + b x^n)^p dx with rational m, n, p is elementary iff p, (m+1)/n or
 /// (m+1)/n + p is an integer.
 pub fn chebyshev(f: &Expr, x: &Expr) -> Option<String> {
-    let (_, m, p, (_, n1), (_, n2)) = binomial_form(f, x)?;
+    let (c, m, p, (_, n1), (_, n2)) = binomial_form(f, x)?;
+    // a constant factor that is zero in disguise would make the integral trivial
+    let env: Vec<(Expr, f64)> = c.variables().into_iter().enumerate().map(|(k, v)| (v, 0.7312 + 0.613 * k as f64)).collect();
+    if !crate::num::eval(&c, &env).is_some_and(|v| v.finite() && v.abs() > 1e-9) {
+        return None;
+    }
     // pull x^(n1 p) out: x^(m + n1 p) (a + b x^(n2-n1))^p
     let m = m + &n1 * &p;
     let k = (m + Rat::one()) / (n2 - n1);

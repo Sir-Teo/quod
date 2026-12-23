@@ -46,6 +46,9 @@ pub fn log(a: &Expr) -> Expr {
     f("Log", a)
 }
 pub fn f(h: &str, a: &Expr) -> Expr {
+    if let (Some(r), "Abs") = (a.as_rat(), h) {
+        return Expr::rat(r.abs());
+    }
     Expr::call(h, vec![a.clone()])
 }
 /// Numeric coefficient and the rest.
@@ -275,11 +278,37 @@ pub fn canon(e: &Expr) -> Expr {
         ("Divide", [u, v]) => div(u, v),
         ("Log", [b, u]) => div(&log(u), &log(b)),
         ("Log", [u]) => log(u),
+        // the angle of the point (u, v), u > 0
+        ("ArcTan", [u, v]) if u.as_rat().is_some_and(|r| !r.is_neg() && !r.is_zero()) => f("ArcTan", &div(v, u)),
+        ("Abs", [u]) => f("Abs", u),
         ("Coth", [u]) => powi(&f("Tanh", u), -1),
         ("Sech", [u]) => powi(&f("Cosh", u), -1),
         ("Csch", [u]) => powi(&f("Sinh", u), -1),
         _ => Expr::apply(h.clone(), a),
     }
+}
+/// Is e real for every real value of its letters? (Sufficient, not necessary.)
+fn surely_real(e: &Expr) -> bool {
+    match &**e {
+        Node::Int(_) | Node::Rat(_) => true,
+        Node::Sym(y) => !matches!(y.name(), "I" | "Infinity" | "ComplexInfinity" | "Indeterminate" | "True" | "False" | "Null"),
+        Node::Fn(_, a) => match (e.head_name(), &a[..]) {
+            (Some("Power"), [b, n]) => surely_real(b) && (n.as_i64().is_some() || surely_real(n) && surely_positive(b)),
+            (Some("Plus" | "Times" | "Sin" | "Cos" | "Tan" | "Sinh" | "Cosh" | "Tanh" | "ArcTan" | "ArcSinh" | "Abs"), a) => a.iter().all(surely_real),
+            _ => false,
+        },
+        _ => false,
+    }
+}
+fn surely_positive(b: &Expr) -> bool {
+    b.is_sym("E") || b.is_sym("Pi") || b.as_rat().is_some_and(|r| !r.is_neg() && !r.is_zero()) || b.args_of("Power").is_some_and(|a| surely_positive(&a[0]) && surely_real(&a[1]))
+}
+/// log(b^u) = u log b for a positive number b and real u.
+pub fn plain_logs(e: &Expr) -> Expr {
+    map(e, &|t| {
+        let [b, u] = t.args_of("Log")?.first()?.args_of("Power")? else { return None };
+        (surely_positive(b) && surely_real(u)).then(|| mul(u, &log(b)))
+    })
 }
 pub fn subst(e: &Expr, from: &Expr, to: &Expr) -> Expr {
     fn go(e: &Expr, from: &Expr, to: &Expr) -> Expr {

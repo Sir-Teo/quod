@@ -118,8 +118,6 @@ pub struct Tower {
     pub fuel: Fuel,
     /// Points (values for x and every parameter) where the integrand is real.
     pub samples: Rc<Vec<Vec<(Expr, f64)>>>,
-    /// True when a sign was settled by looking at the sample points.
-    pub sampled_sign: bool,
     /// Likely logarithm arguments, see `note_logands`.
     pub logands: Vec<Elem>,
     roots: Vec<RootRec>,
@@ -134,7 +132,7 @@ const MAX_TERMS: usize = 3000;
 impl Tower {
     pub fn new(x: &Expr, samples: Rc<Vec<Vec<(Expr, f64)>>>, fuel: Fuel) -> Tower {
         let g = vec![Gen { kind: Kind::X, expr: x.clone(), d: Elem::int(1), cst: false, l: 1 }];
-        Tower { g, x: x.clone(), fuel, samples, sampled_sign: false, logands: vec![], roots: vec![], hints: Hints::default(), used: [0; 4], hyper: false }
+        Tower { g, x: x.clone(), fuel, samples, logands: vec![], roots: vec![], hints: Hints::default(), used: [0; 4], hyper: false }
     }
     /// The field containing every expression in `es`, and their images.
     pub fn build(es: &[Expr], x: &Expr, samples: Rc<Vec<Vec<(Expr, f64)>>>, fuel: Fuel) -> R<(Tower, Vec<Elem>)> {
@@ -648,6 +646,8 @@ impl Tower {
                     continue;
                 }
             }
+            // a large multiple gets a generator of its own
+            let (c, key) = if c.abs() > Rat::from(60) { (Rat::one(), key.scale(&c)) } else { (c, key) };
             let mut hit = None;
             for (i, g) in self.g.iter().enumerate() {
                 if let Kind::Exp(b, k) = &g.kind {
@@ -698,6 +698,7 @@ impl Tower {
                 let si = self.param(&f(if hyp { "Sinh" } else { "Sin" }, &ang));
                 (si.scale(&Rat::from(if c.is_neg() { -1 } else { 1 })), self.param(&f(if hyp { "Cosh" } else { "Cos" }, &ang)))
             } else {
+                let (c, key) = if c.abs() > Rat::from(20) { (Rat::one(), key.scale(&c)) } else { (c, key) };
                 let mut hit = None;
                 let mut h = 0;
                 for (i, g) in self.g.iter().enumerate() {
@@ -793,6 +794,9 @@ impl Tower {
             }
             _ => {}
         }
+        if let Some(w) = self.log_of_powers(&v)? {
+            return self.add(&out, &w);
+        }
         let i = match self.g.iter().position(|g| matches!(&g.kind, Kind::Log(a) if *a == v)) {
             Some(i) => i,
             None => {
@@ -803,6 +807,54 @@ impl Tower {
             }
         };
         self.add(&out, &Elem::var(i))
+    }
+    /// log(p^k ...) = k log p + ..., log(e^u) = u where that is right at every sample point.
+    fn log_of_powers(&mut self, v: &Elem) -> R<Option<Elem>> {
+        if v.n.len() + v.d.len() > 40 || self.samples.is_empty() {
+            return Ok(None);
+        }
+        let mut fs: Vec<(Poly, i64)> = self.factor(&v.n).1.into_iter().map(|(p, k)| (p, k as i64)).collect();
+        fs.extend(self.factor(&v.d).1.into_iter().map(|(p, k)| (p, -(k as i64))));
+        let power = |t: &Tower, p: &Poly| Tower::single(&Elem::poly(p.clone())).filter(|&i| matches!(&t.g[i].kind, Kind::Exp(b, _) if b.as_ref().is_none_or(|b| b.as_rat().is_some())));
+        if !fs.iter().any(|(p, k)| k.abs() > 1 || power(self, p).is_some()) {
+            return Ok(None);
+        }
+        let parts: Vec<Expr> = fs
+            .iter()
+            .map(|(p, k)| {
+                let l = match power(self, p).and_then(|i| self.g[i].expr.args_of("Power").map(|a| a.to_vec())) {
+                    Some(a) => mul(&a[1], &log(&a[0])),
+                    None => log(&self.poly_expr(p)),
+                };
+                mul(&i(*k), &l)
+            })
+            .collect();
+        let (whole, sum) = (log(&self.expr(v)), plus(parts));
+        let same = |p: &Vec<(Expr, f64)>| match (num::eval(&whole, p), num::eval(&sum, p)) {
+            (Some(a), Some(b)) if a.finite() && b.finite() => a.sub(b).abs() < 1e-7 * (1.0 + a.abs()),
+            _ => true,
+        };
+        if !self.samples.iter().all(same) {
+            return Ok(None);
+        }
+        let mut out = Elem::int(0);
+        for (p, k) in fs {
+            let l = match power(self, &p).map(|i| (self.g[i].kind.clone(), self.g[i].l)) {
+                Some((Kind::Exp(b, key), l)) => {
+                    let u = key.scale(&Rat::frac(1, l));
+                    match b {
+                        Some(b) => {
+                            let lb = self.log(&b)?;
+                            self.mul(&u, &lb)?
+                        }
+                        None => u,
+                    }
+                }
+                _ => self.log(&Elem::poly(p))?,
+            };
+            out = self.add(&out, &l.scale(&Rat::from(k)))?;
+        }
+        Ok(Some(out))
     }
     /// A quantity e with e^2 = 1: +-1 if every sample point agrees, else a generator.
     fn sign_gen(&mut self, e: Expr) -> Elem {
@@ -817,7 +869,6 @@ impl Tower {
             }
         }
         if (seen[0] > 0) != (seen[1] > 0) {
-            self.sampled_sign = true;
             return Elem::int(if seen[0] > 0 { 1 } else { -1 });
         }
         if let Some(i) = self.g.iter().position(|g| g.expr == e) {
@@ -825,7 +876,7 @@ impl Tower {
         }
         Elem::var(self.push(Kind::Sign, e, Elem::int(0), true, 1))
     }
-    fn always_one(&mut self, e: &Expr) -> bool {
+    fn always_one(&self, e: &Expr) -> bool {
         let mut n = 0;
         for p in self.samples.iter() {
             if let Some(v) = num::eval(e, p).filter(|v| v.finite()) {
@@ -835,7 +886,6 @@ impl Tower {
                 n += 1;
             }
         }
-        self.sampled_sign |= n > 0;
         n > 0
     }
     fn const_root(&mut self, p: &Rat, e: &Rat) -> R<Elem> {
