@@ -731,8 +731,19 @@ fn exponential(cx: &mut Cx, x: &Expr) -> Result<Option<Expr>, Stop> {
 fn to_a_name(cx: &mut Cx, b: &Expr, m: &C, x: &Expr) -> Result<Option<Expr>, Stop> {
     // 2^(1 + x) is 2 2^x.
     if let Some([k, rest @ ..]) = x.args_if(sym::PLUS) {
-        if k.as_rat().is_some() {
+        if let Some(whole) = k.as_rat() {
             let r = one_or(sym::PLUS, rest.to_vec(), 0);
+            // Roots of complex numbers stay, and would come together with the rest again.
+            let (k, r) = if m.as_rat().is_some() || whole.is_int() {
+                (k.clone(), r)
+            } else {
+                let n = whole.floor();
+                if n.is_zero() {
+                    return Ok(None);
+                }
+                (Expr::int(n.clone()), plus(cx, &[Expr::rat(whole - &Rat::from(n)), r])?)
+            };
+            let k = &k;
             let p = power(cx, b, k)?.unwrap_or_else(|| Expr::fn2(sym::POWER, b.clone(), k.clone()));
             let q = power(cx, b, &r)?.unwrap_or_else(|| Expr::fn2(sym::POWER, b.clone(), r));
             return times(cx, &[p, q]).map(Some);
