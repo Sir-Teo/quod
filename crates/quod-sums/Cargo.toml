@@ -1,0 +1,12 @@
+[package]
+name = "quod-sums"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+quod-num.workspace = true
+quod-expr.workspace = true
+quod-poly.workspace = true
+quod-check.workspace = true
