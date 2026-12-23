@@ -231,7 +231,7 @@ impl Kernel {
         let (mut proved, mut open) = (false, false);
         if let Ok(v) = &value {
             // A name of the claim that has a value now stands for something else.
-            let plain = |e: &Expr| !e.any(&mut |t| t.as_sym().is_some_and(|s| self.defs.get(s).is_some_and(|d| d.own.is_some() || d.has_rules())));
+            let plain = |e: &Expr| !e.any(&mut |t| t.as_sym().is_some_and(|s| self.defs.get(s).is_some_and(|d| d.has_value(s) || d.has_rules())));
             proved = prov.whole().proves(v, &|p| plain(p.claim()));
             open = self.unanswered(e, v);
         }

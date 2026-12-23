@@ -370,3 +370,69 @@ fn depth_and_sharing_are_no_danger() {
         assert_eq!(r.value().unwrap_err().kind, Kind::Budget, "{s}");
     }
 }
+/// What was assumed because nobody could tell is said.
+#[test]
+fn undecided_conditions_are_said() {
+    all(&[
+        ("f[x_]:=1/;x>3\nf[x_]:=2\nf[a]", "2 | taking !a > 3"),
+        ("f[x_]:=1/;x>3\nf[x_]:=2\nr=f[a]\na=1\nr", "2"),
+        ("f[x_]:=1/;x>3\nf[x_]:=2\nr=f[a]\na=5\nr", "Indeterminate | note The value depended on a condition that does not hold here: !a > 3"),
+        ("f[x_]:=1/;x>3\nf[a]", "f[a]"),
+        ("i=0\nWhile[i<n,i=i+1]\ni", "0 | taking !0 < n"),
+        ("a>0&&(b=1;True)\nb", "1 | taking a > 0"),
+        ("(If[u>3,Return[7]];5)", "5 | taking !u > 3"),
+        ("If[u>3,b=1,c=2]\n{b,c}", "{b,c} | taking !u > 3, u > 3"),
+        ("Do[If[u>i,Throw[i]],{i,2}]", "Null | taking !u > 1, !u > 2"),
+        ("Function[t,0][If[u>3,Throw[1]]]", "0 | taking !u > 3"),
+        ("f[n_]:=(f[n]=n+1)/;n>3\nf[k];7", "7 | taking !k > 3"),
+        // Nothing is said where nothing depends on it.
+        ("f[x_]:=If[x>3,1,2]\nf[a];5", "5"),
+        ("If[u>3,Return[7]]", "If[u>3,Return[7]]"),
+    ]);
+}
+/// What did not happen because of a condition depends on it too.
+#[test]
+fn what_did_not_happen_is_a_consequence() {
+    let c = " | valid when x != 0";
+    let t: Vec<(String, String)> = [
+        ("If[x/x==2,a=1]\na", "a"), ("If[x/x==2,g[t_]:=1]\ng[5]", "g[5]"), ("g[]:=(a=1)\na=0\nIf[x/x==2,g[]]\na", "0"), ("Catch[If[x/x==1,Throw[3]];a=1]\na", "a"),
+        ("a=0\nCatch[{Throw[x/x],a=1}]\na", "0"), ("a=x/x*a\na", "a"), ("Range[x/x-1]", "{}"), ("Map[f,Range[x/x-1]]", "{}"), ("Table[1,{i,x/x}]", "{1}"),
+        ("Do[If[x/x==1,Break[]];a=1,{3}]\na", "a"), ("Module[{t},t=x/x;t]", "1"), ("Module[{n=0},Do[n=n+1,{x/x}];n]", "1"), ("ConditionalExpression[5,x/x==1]", "5"),
+    ].map(|(q, a)| (q.to_string(), format!("{a}{c}"))).into();
+    all(&t.iter().map(|(q, a)| (q.as_str(), a.as_str())).collect::<Vec<_>>());
+}
+#[test]
+fn the_more_specific_rule_is_first() {
+    all(&[
+        ("f[x_,y_]:=1\nf[x_Integer,y_]:=2\nf[x_,y_Integer]:=3\n{f[1,1],f[1,a],f[a,1],f[a,a]}", "{2,2,3,1}"),
+        ("f[x_List]:=1\nf[{x_,y_}]:=2\nf[{x_,x_}]:=3\nf[{1,x_}]:=4\n{f[{a,b}],f[{a,a}],f[{1,a}],f[{}]}", "{2,3,4,1}"),
+        ("f[___]:=0\nf[x__]:=1\nf[x_]:=2\n{f[],f[1],f[1,2]}", "{0,2,1}"),
+        ("f[x_]:=0\nf[x_?EvenQ]:=1\n{f[2],f[3]}", "{1,0}"),
+        ("f[x_/;x>5]:=1\nf[x_/;x>3]:=2\n{f[7],f[4]}", "{1,2}"),
+        ("f[g[x_]]:=1\nf[x_]:=2\nf[g[1]]", "1"),
+    ]);
+}
+#[test]
+fn loops_take_variables_of_scopes() {
+    all(&[
+        ("Module[{i},Table[i^2,{i,3}]]", "{1,4,9}"),
+        ("Module[{i=7},Sum[i,{i,4}]+i]", "17"),
+        ("Module[{a=1},Block[{a=2},a]+a]", "3"),
+        ("Table[1,{Sin,3}]", "The variable of an iterator must be a name that is not built in"),
+    ]);
+}
+#[test]
+fn numbers_at_the_limits() {
+    all(&[
+        ("10^400==1.", "False"), ("10.^400", "The machine numbers here are too large. Use N[expr, digits] for numbers without this limit"),
+        ("10.^-400", "The machine numbers here are too close to 0. Use N[expr, digits] for numbers without this limit"),
+        ("0.^0", "Indeterminate"), ("0*Infinity", "Indeterminate"), ("f[Infinity]-f[Infinity]", "f[Infinity]-f[Infinity]"), ("-2*Infinity", "-Infinity"), ("Infinity==Infinity", "True"),
+    ]);
+}
+/// A loop that depends on conditions, and one that ends in a tail call under them, take no more room than others.
+#[test]
+fn conditions_take_no_room() {
+    let mut k = session();
+    k.depth = 1000;
+    assert_eq!(run(&mut k, "f[n_,s_]:=If[n==0,s,f[n-1,s]]\nf[5000,x/x]"), "1 | valid when  x != 0");
+}

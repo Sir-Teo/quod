@@ -45,6 +45,10 @@ pub(crate) struct SymDef {
     pub impure: bool,
 }
 impl SymDef {
+    /// Does `s`, whose definitions these are, stand for anything but itself?
+    pub fn has_value(&self, s: Sym) -> bool {
+        self.own.as_ref().is_some_and(|o| o.0.as_sym() != Some(s))
+    }
     pub fn has_rules(&self) -> bool {
         !self.lit.is_empty() || !self.down.is_empty()
     }

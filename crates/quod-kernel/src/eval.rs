@@ -61,6 +61,8 @@ struct Trial {
     look: Prov,
     /// Conditions that were neither true nor false. They matter if a later rule applies.
     doubt: Prov,
+    /// One of those rules does more than give a value.
+    acts: bool,
 }
 struct Ask {
     t: Trial,
@@ -73,6 +75,8 @@ struct Check {
     keep: Prov,
     todo: Vec<Cond>,
     now: usize,
+    /// The condition was written here, and has never been evaluated.
+    fresh: bool,
 }
 enum Frame {
     /// `ver`: version of the definitions when the first argument was begun.
@@ -135,6 +139,11 @@ pub struct Kernel {
     inner: u32,
     /// A variable of a `Module` was put where it may outlive it.
     escaped: bool,
+    /// Has there been an `If` that could not be decided and whose branches do more than give a value?
+    pends: bool,
+    /// Calls that stand for themselves because of a condition that could not be decided, on a rule that does more than
+    /// give a value; with what is true as long as the rule does not apply.
+    doubts: HashMap<Expr, Prov>,
     pub(crate) history: Vec<Val>,
     /// Most frames that may wait at once.
     pub depth: usize,
@@ -145,7 +154,7 @@ impl Kernel {
         let (defs, serials) = reg.start.get().map_or_else(|| (Defs::new(), Serials::default()), |s| (s.0.fork(), s.1.copy()));
         Kernel {
             reg: reg.clone(), defs, cx: State::new(Some(reg)), prov: Prov::NONE, path: Prov::NONE, open: Prov::NONE, vals: vec![], vprov: vec![], env: vec![], eprov: vec![],
-            at: 0, frames: vec![], lambdas: HashMap::new(), ver: 0, serials, loading: false, inner: 0, escaped: false, history: vec![], depth: 1_000_000,
+            at: 0, frames: vec![], lambdas: HashMap::new(), ver: 0, serials, loading: false, inner: 0, escaped: false, pends: false, doubts: HashMap::new(), history: vec![], depth: 1_000_000,
         }
     }
     /// An independent kernel, for another thread, that starts from the same definitions and assumptions. Values of both
@@ -156,6 +165,7 @@ impl Kernel {
         k.cx.facts = self.cx.facts.clone();
         k.serials = self.serials.clone();
         k.depth = self.depth;
+        k.pends = self.pends;
         k
     }
     /// Run the definitions that come with a package.
@@ -180,6 +190,7 @@ impl Kernel {
         let mut prov = std::mem::take(&mut self.prov);
         prov.join(&std::mem::take(&mut self.path));
         self.open = Prov::NONE;
+        self.doubts.clear();
         let r = match r {
             Ok(v) | Err(Stop::Return(v) | Stop::Throw(v)) => Ok(Val::new(v, prov)),
             Err(Stop::Refuse(r)) => Err(r),
@@ -373,9 +384,14 @@ impl Kernel {
                 Some(i) => (self.env[self.at + i].clone(), self.eprov[self.at + i].clone()),
                 None => self.defs.get(s).and_then(|d| d.own.clone()).unwrap(),
             };
-            if v == e {
-                self.prov = Prov::NONE;
-                return Ok(Act::Ret(v));
+            // A condition that mentions the name itself was about what it stood for before. It cannot be looked at again.
+            let own = v == e;
+            if own || s.as_local().is_none() && p.whole().conds().iter().any(|c| c.pred.contains_sym(s)) {
+                if own {
+                    return Ok(self.ret(v, p));
+                }
+                self.under(p.whole())?;
+                return Ok(Act::Eval(v));
             }
             return Ok(Act::Eval(self.again(v, p)));
         }
@@ -423,11 +439,12 @@ impl Kernel {
     }
     fn check(&mut self, value: Expr, p: Prov) -> R<Act> {
         let p = p.whole();
-        self.next_check(Box::new(Check { value, keep: p.unconditional(), todo: p.conds().to_vec(), now: 0 }))
+        self.next_check(Box::new(Check { value, keep: p.unconditional(), todo: p.conds().to_vec(), now: 0, fresh: false }))
     }
     fn next_check(&mut self, mut c: Box<Check>) -> R<Act> {
         while let Some(t) = c.todo.get(c.now) {
-            if self.defs.ready(&t.pred) {
+            // A condition that would do more than give a value is left as it is: its author meant it to run once.
+            if self.defs.ready(&t.pred) || !c.fresh && self.acts(&t.pred) {
                 c.now += 1;
                 if !self.settle(&t.pred.clone(), t.why, &t.pred.clone(), &mut c.keep) {
                     return Ok(self.ret(Expr::symbol(sym::INDETERMINATE), c.keep));
@@ -550,7 +567,7 @@ impl Kernel {
                 return Ok(r);
             }
             let rules = self.defs.get(h).unwrap().down.clone();
-            return self.rules(Trial { e, rules, k: 0, prev: 0, base: base as u32, ver: self.ver, look: Prov::NONE, doubt: Prov::NONE });
+            return self.rules(Trial { e, rules, k: 0, prev: 0, base: base as u32, ver: self.ver, look: Prov::NONE, doubt: Prov::NONE, acts: false });
         }
         self.builtin(e, h, base)
     }
@@ -667,7 +684,7 @@ impl Kernel {
                     Ok(a) => return Ok(a),
                     Err(b) => t = b,
                 }
-                self.passed(&r, &t);
+                self.passed(&r, &mut t);
                 continue;
             };
             let a = &self.vals[base..];
@@ -683,7 +700,7 @@ impl Kernel {
                 }
             }
             if !ok {
-                self.passed(&r, &t);
+                self.passed(&r, &mut t);
                 continue;
             }
             let start = self.env.len();
@@ -707,19 +724,33 @@ impl Kernel {
                 }
             }
             self.cut(base);
-            return self.enter(start, r.rhs.clone(), t.look.and(&t.doubt), &r.prov);
+            self.believe(&mut t);
+            return self.enter(start, r.rhs.clone(), t.look, &r.prov);
         }
         let h = t.e.head().as_sym().unwrap();
         if !matches!(self.reg.get(h).map(|f| &f.imp), None | Some(Imp::Inert)) {
-            t.look.join(&t.doubt);
+            self.believe(&mut t);
+        } else if t.acts {
+            self.doubts.insert(Expr::apply(t.e.head().clone(), self.vals[base..].to_vec()), std::mem::take(&mut t.doubt));
         }
         self.under(t.look)?;
         self.builtin(t.e, h, base)
     }
     /// A rule was not used. What it would have done has not happened, and that may depend on something.
-    fn passed(&mut self, r: &Rule, t: &Trial) {
-        let p = t.look.clone().and(&t.doubt);
+    fn passed(&mut self, r: &Rule, t: &mut Trial) {
+        let p = t.look.clone();
         self.decided(&r.rhs, &p);
+        if !t.doubt.is_none() && self.acts(&r.rhs) {
+            t.acts = true;
+            self.mark(&r.rhs, &p.and(&t.doubt));
+        }
+    }
+    /// The conditions that could not be decided matter after all: another rule applies, or a built-in function does.
+    fn believe(&mut self, t: &mut Trial) {
+        if t.acts {
+            self.path.join(&t.doubt);
+        }
+        t.look.join(&std::mem::take(&mut t.doubt));
     }
     /// `v` was wanted as `True` or `False` and is neither. If it may become one of them, what follows is right only as
     /// long as it is not `not`.
@@ -732,6 +763,7 @@ impl Kernel {
     /// Run `body` in the slots from `start`. If the caller has nothing left to do, its slots are given up first, so a
     /// tail call uses no space.
     fn enter(&mut self, start: usize, body: Expr, look: Prov, rule: &Prov) -> R<Act> {
+        self.unused(start, &body);
         if let Some(Frame::Env { add, .. }) = self.frames.last_mut() {
             add.join(&look);
             self.env.drain(self.at..start);
@@ -749,7 +781,7 @@ impl Kernel {
             let keep = rule.conds().iter().fold(rule.unconditional().and(&self.slot_prov(&body)), |p, c| p.and(&self.slot_prov(&c.pred)));
             let conds = rule.conds().iter().map(|c| Ok(Cond { pred: self.closed(&c.pred)?.0, why: c.why })).collect::<R<_>>()?;
             let value = self.closed(&body)?.0;
-            return self.next_check(Box::new(Check { value, keep, todo: conds, now: 0 }));
+            return self.next_check(Box::new(Check { value, keep, todo: conds, now: 0, fresh: false }));
         }
         Ok(Act::Eval(body))
     }
@@ -775,7 +807,8 @@ impl Kernel {
             return Ok(Ok(Act::Eval(c.clone())));
         }
         self.cut(t.base as usize);
-        self.enter(start, r.rhs.clone(), t.look.and(&t.doubt), &r.prov).map(Ok)
+        self.believe(&mut t);
+        self.enter(start, r.rhs.clone(), t.look, &r.prov).map(Ok)
     }
     fn fill(&mut self, start: usize, a: &Ask) {
         let slots = a.t.rules[a.t.k - 1].slots as usize;
@@ -798,6 +831,9 @@ impl Kernel {
             return self.cx.refuse(Kind::Input, format!("This function needs {} arguments but got {n}", l.params));
         }
         let start = self.env.len();
+        for k in base + l.params as usize..self.vals.len() {
+            self.discard(&self.vals[k].clone());
+        }
         self.vals.truncate(base + l.params as usize);
         self.vprov.truncate(base + l.params as usize);
         self.env.extend(self.vals.drain(base..));
@@ -980,7 +1016,7 @@ impl Kernel {
             self.defs.stamp(&v);
         }
         if !todo.is_empty() {
-            return self.next_check(Box::new(Check { value: v, keep: p, todo, now: 0 }));
+            return self.next_check(Box::new(Check { value: v, keep: p, todo, now: 0, fresh: false }));
         }
         if done {
             return Ok(self.ret(v, p));
@@ -1027,7 +1063,7 @@ impl Kernel {
             (sym::EVALUATE, [x]) => Act::Eval(x.clone()),
             (sym::CONDITIONAL, [v, c]) => {
                 let (c, p) = self.closed(c)?;
-                self.next_check(Box::new(Check { value: v.clone(), keep: p, todo: vec![Cond { pred: c, why: Why::Rewrite }], now: 0 }))?
+                self.next_check(Box::new(Check { value: v.clone(), keep: p, todo: vec![Cond { pred: c, why: Why::Rewrite }], now: 0, fresh: true }))?
             }
             (sym::MODULE | sym::WITH, [_, _]) => {
                 // Not part of a definition: give it slots of its own.
@@ -1117,6 +1153,9 @@ impl Kernel {
                 }
                 (self.env[slot], self.eprov[slot]) = (Expr::symbol(t), Prov::NONE);
             } else if let Some((v, p)) = init {
+                if self.pends && !e.args()[1].any(&mut |t| t.as_sym().and_then(|s| s.as_local()) == Some(slot - self.at)) {
+                    self.discard(&v);
+                }
                 (self.env[slot], self.eprov[slot]) = (v, p);
             }
         }
@@ -1256,13 +1295,57 @@ impl Kernel {
     fn mark(&mut self, e: &Expr, p: &Prov) {
         let mut names = vec![];
         self.effects(e, Some(&mut names));
+        names.sort_by_key(|s| (s.id(), s.serial()));
+        names.dedup();
+        names.retain(|s| !self.taken(*s));
         for s in names {
-            if self.defs.get(s).is_some_and(|d| d.own.is_some()) {
-                if let Some(o) = &mut self.defs.edit(s).own {
-                    o.1.join(&p.whole());
-                }
+            // A name without a value stands for itself, and that is a value too: it would have another one otherwise.
+            let old = self.defs.get(s).and_then(|d| d.own.clone()).unwrap_or_else(|| (Expr::symbol(s), Prov::NONE));
+            let new = old.1.clone().and(&p.whole());
+            // Changing a definition makes everything that mentions the name be looked at again, so not without need.
+            if new != old.1 {
+                self.defs.edit(s).own = Some((old.0, new));
             }
         }
+    }
+    /// `v` is thrown away. If it contains an `If` that could not be decided and whose branches do more than give a value,
+    /// everything from now on is right only as long as they are not wanted.
+    fn discard(&mut self, v: &Expr) {
+        if !self.pends && self.doubts.is_empty() || v.bloom() == 0 {
+            return;
+        }
+        let mut found = vec![];
+        let mut doubts = vec![];
+        v.visit(&mut |t| {
+            if t.head().is(sym::IF) {
+                found.push(t.clone());
+            } else if let Some(p) = self.doubts.get(t) {
+                doubts.push(p.clone());
+            }
+            t.head_sym().is_none_or(|h| self.attrs(h) & (attr::HOLD_ALL | attr::COMPLETE) == 0)
+        });
+        doubts.iter().for_each(|p| self.path.join(p));
+        for e in found {
+            for (_, c) in self.pending(&e) {
+                self.path.join(&c);
+            }
+        }
+    }
+    /// Values in the slots from `start` that `body` does not mention are thrown away.
+    fn unused(&mut self, start: usize, body: &Expr) {
+        if !self.pends && self.doubts.is_empty() {
+            return;
+        }
+        for i in start..self.env.len() {
+            if self.env[i].bloom() != 0 && !body.any(&mut |t| t.as_sym().and_then(|s| s.as_local()) == Some(i - start)) {
+                self.discard(&self.env[i].clone());
+            }
+        }
+    }
+    /// The branches of an undecided `If` that do more than give a value, each with what is true as long as it did not run.
+    fn pending(&self, e: &Expr) -> Vec<(Expr, Prov)> {
+        let Some((c, v)) = e.args().split_first() else { return vec![] };
+        v.iter().zip([true, false]).filter(|(x, _)| self.acts(x)).map(|(x, not)| (x.clone(), Kernel::undecided(c, not))).collect()
     }
     /// Does `e` mention, itself or in the definitions of the names in it, anything that does more than give a value?
     /// With `names` the search goes on to the end and collects what is assigned.
@@ -1343,12 +1426,13 @@ impl Kernel {
                 let r = t.rules[t.k - 1].clone();
                 if v.is(sym::TRUE) {
                     self.cut(t.base as usize);
-                    return self.enter(start, r.rhs.clone(), t.look.and(&t.doubt), &r.prov);
+                    self.believe(&mut t);
+                    return self.enter(start, r.rhs.clone(), t.look, &r.prov);
                 }
                 self.env.truncate(start);
                 self.eprov.truncate(start);
                 t.doubt.join(&Kernel::undecided(&v, true));
-                self.passed(&r, &t);
+                self.passed(&r, &mut t);
                 self.rules(*t)
             }
             Frame::Ask(mut a) => {
@@ -1358,9 +1442,9 @@ impl Kernel {
                 let ev = a.m.answer(v.is(sym::TRUE));
                 match self.matched(a, ev)? {
                     Ok(r) => Ok(r),
-                    Err(t) => {
+                    Err(mut t) => {
                         let r = t.rules[t.k - 1].clone();
-                        self.passed(&r, &t);
+                        self.passed(&r, &mut t);
                         self.rules(t)
                     }
                 }
@@ -1380,7 +1464,13 @@ impl Kernel {
                             rest.push(x);
                             p.join(&q);
                         }
-                        return Ok(self.ret(Expr::of(sym::IF, rest), p));
+                        let e = Expr::of(sym::IF, rest);
+                        for (x, c) in self.pending(&e) {
+                            self.pends = true;
+                            self.mark(&x, &c.and(&p));
+                        }
+                        self.defs.stamp(&e);
+                        return Ok(self.ret(e, p));
                     }
                 };
                 let p = if self.decided(&e, &p) { Prov::NONE } else { p };
@@ -1390,6 +1480,7 @@ impl Kernel {
             }
             Frame::Seq { e, i } => {
                 self.prov = Prov::NONE;
+                self.discard(&v);
                 let x = e.args()[i as usize].clone();
                 if (i as usize) + 1 < e.len() {
                     self.push(Frame::Seq { e, i: i + 1 })?;
@@ -1469,13 +1560,19 @@ impl Kernel {
                     self.path.join(&p);
                     self.mark(&e, &p);
                     if !v.is(sym::TRUE) {
-                        self.path.join(&Kernel::undecided(&v, true));
+                        let p = Kernel::undecided(&v, true);
+                        self.path.join(&p);
+                        if !p.is_none() {
+                            self.mark(&e, &p);
+                        }
                         return Ok(self.ret(Expr::null(), Prov::NONE));
                     }
                     if let Some(b) = e.args().get(1).cloned() {
                         self.push(Frame::While { e, body: true, base })?;
                         return Ok(Act::Eval(b));
                     }
+                } else {
+                    self.discard(&v);
                 }
                 let t = e.args()[0].clone();
                 self.push(Frame::While { e, body: false, base })?;
@@ -1490,6 +1587,8 @@ impl Kernel {
                 let p = std::mem::take(&mut self.prov);
                 if l.what != What::Do {
                     self.push_val(v, p);
+                } else {
+                    self.discard(&v);
                 }
                 self.next_round(l)
             }
@@ -1572,6 +1671,19 @@ impl Kernel {
                     Frame::AndOr { .. } => self.prov.join(&self.open),
                     Frame::Loop(l) => self.prov.join(&l.add),
                     _ => {}
+                }
+                // What would have come next does not come.
+                let rest = match &f {
+                    Frame::Seq { e, .. } | Frame::Args { e, .. } | Frame::AndOr { e, .. } | Frame::While { e, .. } | Frame::Set { e } | Frame::With { e, .. } | Frame::Inits { e } | Frame::If { e } | Frame::Range { e, .. } => Some(e),
+                    Frame::Loop(l) => Some(&l.body),
+                    _ => None,
+                };
+                if let Some(e) = rest.filter(|_| !self.prov.is_none() || !self.path.is_none()) {
+                    let (e, p) = (e.clone(), self.prov.whole().and(&self.path));
+                    self.mark(&e, &p);
+                }
+                for k in height(&f).map_or(self.vals.len(), |b| b as usize)..self.vals.len() {
+                    self.discard(&self.vals[k].clone());
                 }
             }
             match f {
@@ -1756,6 +1868,14 @@ impl Kernel {
             self.defs.impure |= quod_expr::symbol_bit(s);
         }
         Ok(())
+    }
+}
+/// The height of `vals` when what waits here began, if it knows.
+fn height(f: &Frame) -> Option<u32> {
+    match f {
+        Frame::Args { base, .. } | Frame::AndOr { base, .. } | Frame::With { base, .. } => Some(*base),
+        Frame::Loop(l) => Some(l.top),
+        _ => None,
     }
 }
 /// A numeric function of numbers, at least one of them a machine number.
