@@ -8,7 +8,8 @@
 //! instead of approximated.
 use crate::curve::{sgn, Axis};
 use crate::iv::Iv;
-use crate::prog::{fraction, Ext, Prog, Val, J};
+use crate::complex::real_form;
+use crate::prog::{fraction, Ext, Prog, J};
 use crate::scene::P2;
 use quod_expr::Expr;
 use std::collections::{HashMap, HashSet};
@@ -37,6 +38,8 @@ struct Grid<'a> {
     bi: Vec<J2>,
     bf: Vec<J<f64, 0>>,
     evals: usize,
+    /// Past this many evaluations borders are only sampled.
+    limit: usize,
 }
 impl Grid<'_> {
     fn gx(&self, i: u64) -> f64 {
@@ -57,9 +60,6 @@ impl Grid<'_> {
         self.p.run(&[J::k(x), J::k(y)], &mut self.bf).v
     }
 }
-fn even(k: u32) -> u32 {
-    k * 2
-}
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum State {
@@ -70,7 +70,7 @@ enum State {
 
 /// Trace f = 0. `base` is the depth to which every box containing curve is split.
 pub fn zero_set(e: &Expr, vars: &[Expr; 2], x: Axis, y: Axis, base: u32, max: usize, ext: &[Ext]) -> Result<Contour, String> {
-    let (num, den) = fraction(e);
+    let (num, den) = fraction(&real_form(e)?);
     let f = Prog::new(&num, vars, ext)?;
     let den = if den.is_int(1) { None } else { Some(Prog::new(&den, vars, ext)?) };
     // grow the view a little, by unround amounts, so that grid lines miss special points
@@ -79,11 +79,12 @@ pub fn zero_set(e: &Expr, vars: &[Expr; 2], x: Axis, y: Axis, base: u32, max: us
         Axis { lo: l, hi: h, ..a }
     };
     let (gx, gy) = (grow(x, 0.007_31, 0.009_17), grow(y, 0.008_23, 0.006_71));
-    let mut g = Grid { p: &f, x: gx, y: gy, bi: vec![], bf: vec![], evals: 0 };
+    let mut g = Grid { p: &f, x: gx, y: gy, bi: vec![], bf: vec![], evals: 0, limit: usize::MAX };
     if !f.sure || den.as_ref().is_some_and(|d| !d.sure) {
         return Ok(march(&mut g, den.as_ref()));
     }
     let deepest = base + 8;
+    let max = f.allow(max);
     let mut level: Vec<Key> = vec![(0, 0, 0)];
     let mut done: Vec<(Key, State)> = vec![];
     let mut corners: HashSet<(u64, u64)> = HashSet::new();
@@ -126,7 +127,7 @@ pub fn zero_set(e: &Expr, vars: &[Expr; 2], x: Axis, y: Axis, base: u32, max: us
                 continue;
             }
             for (i, j) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
-                next.push((k.0 + 1, even(k.1) + i, even(k.2) + j));
+                next.push((k.0 + 1, 2 * k.1 + i, 2 * k.2 + j));
             }
         }
         level = next;
@@ -134,6 +135,7 @@ pub fn zero_set(e: &Expr, vars: &[Expr; 2], x: Axis, y: Axis, base: u32, max: us
     }
     if full > 0 { exhausted = true }
 
+    g.limit = g.evals + 3 * max;
     // every border is cut at all known corners, so neighbours share the same pieces
     let mut cross: HashMap<(u64, u64, u64, bool), (Vec<P2>, bool)> = HashMap::new();
     let mut proved = true;
@@ -169,6 +171,7 @@ pub fn zero_set(e: &Expr, vars: &[Expr; 2], x: Axis, y: Axis, base: u32, max: us
             if let [p, q] = w { arcs.push((g.rect(k), over_x, *p, *q)) }
         }
     }
+    exhausted |= g.evals > g.limit;
     for (r, over_x, p, q) in arcs {
         let mut line = vec![p];
         flatten(&mut g, r, over_x, p, q, 0, &mut line);
@@ -239,6 +242,7 @@ fn border(g: &mut Grid, c: u64, p: u64, q: u64, horiz: bool) -> (Vec<P2>, bool) 
     let (mut out, mut ok, mut n) = (vec![], true, 0);
     let mut todo = vec![(a, b)];
     let w = b - a;
+    if g.evals > g.limit { todo.clear(); ok = false; if let (Some(l), Some(r)) = (sgn(look(g, a, a).0), sgn(look(g, b, b).0)) { if l != r { out.push(0.5 * (a + b)) } } }
     while let Some((p, q)) = todo.pop() {
         n += 1;
         let (v, d) = look(g, p, q);
@@ -371,6 +375,8 @@ pub struct Region {
     /// Share of the view decided by interval arithmetic.
     pub decided: f64,
     pub area: f64,
+    /// Number of border pieces: how finely the area was measured.
+    pub pieces: usize,
     pub any: bool,
 }
 /// The comparisons inside a condition as functions that are negative where they hold,
@@ -403,8 +409,17 @@ impl Cond {
                 }).collect::<Result<Vec<_>, String>>()?;
                 if v.len() == 1 { v.into_iter().next().unwrap() } else if neg { Tree::Or(v) } else { Tree::And(v) }
             }
-            (Some("Equal"), _) => return Err("An equation describes a curve, not a region; use ContourPlot for it".into()),
-            (Some("Unequal"), _) => Tree::Const(!neg),
+            (Some("Nand"), a) => self.build(&Expr::call("And", a.to_vec()), !neg, vars, ext)?,
+            (Some("Nor"), a) => self.build(&Expr::call("Or", a.to_vec()), !neg, vars, ext)?,
+            (Some("Implies"), [a, b]) => self.build(&Expr::call("Or", vec![Expr::call("Not", vec![a.clone()]), b.clone()]), neg, vars, ext)?,
+            (Some("Xor"), [a, b]) => {
+                let not = |x: &Expr| Expr::call("Not", vec![x.clone()]);
+                let one = |x: Expr, y: Expr| Expr::call("And", vec![x, y]);
+                self.build(&Expr::call("Or", vec![one(a.clone(), not(b)), one(not(a), b.clone())]), neg, vars, ext)?
+            }
+            // everything but a curve, which the caller draws
+            (Some("Unequal"), [_, _]) if !neg => Tree::Const(true),
+            (Some("Equal" | "Unequal"), _) => return Err("An equation describes a curve, not a region; use ContourPlot for it".into()),
             _ if e.is_sym("True") => Tree::Const(!neg),
             _ if e.is_sym("False") => Tree::Const(neg),
             _ => return Err(format!("{e} isn't an inequality; write a condition such as x^2 + y^2 < 1")),
@@ -542,10 +557,5 @@ pub fn region(e: &Expr, vars: &[Expr; 2], x: Axis, y: Axis, max: usize, ext: &[E
         border.extend(stitch(part, &x, &y).into_iter().map(|p| (p, closed)));
     }
     let any = !loops.is_empty();
-    Ok(Region { loops, border, decided: decided as f64 / (n * n) as f64, area, any })
-}
-/// Is the value usable as a truth value at a point?
-pub fn holds(p: &Prog, x: f64, y: f64) -> bool {
-    let v = p.f(&[x, y]);
-    !Val::less(v, 0.5, false).is_nan() && v > 0.5
+    Ok(Region { loops, border, decided: decided as f64 / (n * n) as f64, area, pieces: frontier.len(), any })
 }

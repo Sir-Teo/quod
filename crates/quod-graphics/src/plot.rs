@@ -1,9 +1,11 @@
 //! Plot, LogPlot, ParametricPlot and PolarPlot.
+use crate::complex::{split, Z};
 use crate::curve::{self, rough, trace, Axis, Cell, Formula, Graph, Path, Side, What};
 use crate::iv::Iv;
-use crate::prog::{Ext, Prog};
+use crate::prog::{exact, Ex, Ext, Prog, ROOT_NOTE};
 use crate::scene::*;
-use crate::study::{features, trig, windows, Func, Study};
+use crate::study::{close, features, show, trig, windows, Func, Study};
+use crate::ticks::number;
 use quod_expr::Expr;
 
 /// The size the picture is computed for, in pixels, and other wishes.
@@ -15,7 +17,7 @@ pub struct Want {
     pub y: Option<(f64, f64)>,
     pub log: (bool, bool),
     pub names: Vec<String>,
-    /// Fill between the curve and this height.
+    /// Fill between the curve and this height; infinities stand for the edges of the picture.
     pub fill: Option<f64>,
     /// Fill between the first two curves.
     pub between: bool,
@@ -44,7 +46,8 @@ pub(crate) fn assemble<P: Path<2>>(p: &mut P, cells: &[Cell<2>], view: &[Axis; 2
     let (mut dense, mut vague): (Vec<[f64; 4]>, Vec<[f64; 4]>) = (vec![], vec![]);
     let mut soft = 0;
     // clamp far outside the view: those parts are proved invisible
-    let clamp = |v: f64, a: &Axis| { let q = a.pos(v); if q.is_nan() { if a.log { a.inv(-a.px) } else { v } } else { a.inv(q.clamp(-a.px, 2.0 * a.px)) } };
+    let low = |a: &Axis| a.inv(-a.px).max(f64::MIN_POSITIVE);
+    let clamp = |v: f64, a: &Axis| { let q = a.pos(v); if q.is_nan() { if a.log { low(a) } else { v } } else if a.log { a.inv(q.clamp(-a.px, 2.0 * a.px)).clamp(low(a), f64::MAX) } else { a.inv(q.clamp(-a.px, 2.0 * a.px)) } };
     let mut last = f64::NAN;
     let sure = p.sure();
     let put = |cur: &mut Vec<P2>, t: f64, p: &mut P| {
@@ -93,8 +96,9 @@ pub(crate) fn assemble<P: Path<2>>(p: &mut P, cells: &[Cell<2>], view: &[Axis; 2
     let mut items = vec![];
     let n = vague.len();
     if !vague.is_empty() { items.push(Item::Unresolved { series, boxes: vague }) }
-    let is_dense = !dense.is_empty();
-    if is_dense { items.push(Item::Dense { series, boxes: dense }) }
+    // a sliver at a cusp needs no explanation
+    let is_dense = dense.len() > 3 || dense.iter().any(|b| view[0].pos(b[1]) - view[0].pos(b[0]) > 1.0);
+    if !dense.is_empty() { items.push(Item::Dense { series, boxes: dense }) }
     items.push(Item::Lines { style: Style::series(series), paths });
     Drawn { items, grade: if n == 0 && soft == 0 { Grade::Rigorous } else { Grade::Estimate }, vague: n, dense: is_dense }
 }
@@ -130,14 +134,36 @@ pub(crate) fn thin(p: Vec<P2>, view: &[Axis; 2]) -> Vec<P2> {
     }
     p.into_iter().zip(keep).filter(|x| x.1).map(|x| x.0).collect()
 }
+/// Evenly spread places on the horizontal axis.
+fn places(n: usize, x: (f64, f64), log: bool) -> impl Iterator<Item = f64> {
+    (0..=n).map(move |i| { let t = i as f64 / n as f64; if log { 10f64.powf(x.0.log10() * (1.0 - t) + x.1.log10() * t) } else { x.0 + (x.1 - x.0) * t } })
+}
+/// The level of a curve whose ups and downs are all smaller than its rounding errors, and that error.
+fn level(f: &Func, x: (f64, f64), log: bool) -> Option<(f64, f64)> {
+    if !f.f.sure { return None }
+    let (mut hull, mut err, mut n): (Option<Iv>, Vec<f64>, _) = (None, vec![], 0);
+    for i in places(100, x, log).map(|x| f.f.iv(&[Iv::pt(x)])).filter(|i| !i.none()) {
+        if !i.finite() { return None }
+        n += 1;
+        err.push(i.width());
+        // the common part of all enclosures: a constant would lie in it
+        hull = Some(match hull { None => i, Some(h) => Iv { lo: h.lo.max(i.lo), hi: h.hi.min(i.hi), ..i } });
+    }
+    let h = hull.filter(|h| n > 20 && h.lo <= h.hi)?;
+    err.sort_by(f64::total_cmp);
+    let e = err[err.len() / 2];
+    (e > 0.0).then(|| (if h.has(0.0) { 0.0 } else { h.mid() }, e))
+}
 /// The vertical window: everything if the curve is bounded, the telling part if it isn't.
-fn heights(fs: &[Func], st: &[Study], x: (f64, f64), log: (bool, bool)) -> (f64, f64, bool) {
-    let n = 500;
-    let at = |i: usize| { let t = i as f64 / n as f64; if log.0 { 10f64.powf(x.0.log10() * (1.0 - t) + x.1.log10() * t) } else { x.0 + (x.1 - x.0) * t } };
+fn heights(fs: &[Func], st: &[Study], flat: &[Option<(f64, f64)>], x: (f64, f64), log: (bool, bool)) -> (f64, f64, bool) {
     let mut v: Vec<f64> = vec![];
     let (mut keep, mut blow) = (vec![], false);
-    for (f, s) in fs.iter().zip(st) {
-        v.extend((0..=n).map(|i| f.at(at(i))));
+    for ((f, s), flat) in fs.iter().zip(st).zip(flat) {
+        if let Some((c, _)) = flat { keep.push(*c); continue }
+        let n = v.len();
+        v.extend(places(500, x, log.0).map(|x| f.at(x)));
+        // off the end of floating point counts as growing without bound
+        blow |= v[n..].iter().any(|y| y.abs() > 1e300) && v[n..].iter().any(|y| y.abs() < 1e290);
         keep.extend(s.turns.iter().map(|z| f.at(z.at.mid())));
         for b in &s.breaks {
             for d in [b.left, b.right] {
@@ -156,9 +182,11 @@ fn heights(fs: &[Func], st: &[Study], x: (f64, f64), log: (bool, bool)) -> (f64,
     if !v.is_empty() {
         let q = |t: f64| v[((v.len() - 1) as f64 * t) as usize];
         let (a, b) = (q(0.08), q(0.92));
-        let w = (b - a).max(1e-9 * (a.abs() + b.abs())).max(1e-300);
+        let w = if b > a { (b - a).max(1e-9 * (a.abs() + b.abs())) } else { b.abs().max(1.0) };
         if blow {
             if hi > b + 1.2 * w { hi = b + 0.35 * w; cut = true }
+            // when even most of the curve is astronomically high, show where it starts to climb
+            if hi > 1e30 && !log.1 { let m = v.iter().rev().find(|y| **y < 1e6).copied().unwrap_or(hi); hi = hi.min(m.max(1.0)); cut = true }
             if lo < a - 1.2 * w { lo = a - 0.35 * w; cut = true }
         }
         for &k in &keep {
@@ -172,7 +200,7 @@ fn heights(fs: &[Func], st: &[Study], x: (f64, f64), log: (bool, bool)) -> (f64,
     }
     let pad = 0.06 * (hi - lo);
     let (lo, hi) = (if lo == 0.0 { -0.3 * pad } else { lo - pad }, if hi == 0.0 { 0.3 * pad } else { hi + pad });
-    if log.1 { (10f64.powf(lo), 10f64.powf(hi), cut) } else { (lo, hi, cut) }
+    if log.1 { (10f64.powf(lo.max(-300.0)), 10f64.powf(hi.min(300.0)), cut) } else { (lo, hi, cut) }
 }
 
 pub fn plot(es: &[Expr], x: &Expr, want: &Want, ext: &[Ext]) -> Result<Scene, String> {
@@ -190,7 +218,17 @@ pub fn plot(es: &[Expr], x: &Expr, want: &Want, ext: &[Ext]) -> Result<Scene, St
     if b - a < 1e-11 * a.abs().max(b.abs()) || b - a > 1e300 { return Err("This range is too narrow or too wide for the plotter's 16-digit arithmetic".into()) }
     if want.log.0 && a <= 0.0 { return Err("A logarithmic axis can only show positive numbers".into()) }
     let mut st: Vec<Study> = fs.iter().map(|f| f.study(a, b, 10_000)).collect();
-    let (c, d) = want.y.unwrap_or_else(|| { let (c, d, cut) = heights(&fs, &st, (a, b), want.log); if cut { notes.push("The curve continues above or below this window.".into()) } (c, d) });
+    if st.iter().all(|s| s.gaps.is_empty()) { notes.retain(|n| n != ROOT_NOTE) }
+    let flat: Vec<Option<(f64, f64)>> = fs.iter().map(|f| level(f, (a, b), want.log.0)).collect();
+    for (i, l) in flat.iter().enumerate() {
+        let Some((c, e)) = l else { continue };
+        if *e > 1e-6 * (1.0 + c.abs()) { return Err(format!("The values of {} are lost in rounding error here, so there is no honest picture of it", name(want, es, i))) }
+        if es[i].contains(x) { notes.push(format!("{} stays at {} here, as far as 16-digit arithmetic can tell; anything smaller than about {} is rounding error.", name(want, es, i), number(*c, 6), number(*e, 1))) }
+    }
+    if fs.iter().all(|f| places(200, (a, b), want.log.0).all(|x| !f.at(x).is_finite())) && fs.iter().any(|f| places(200, (a, b), want.log.0).any(|x| f.at(x).is_infinite())) {
+        return Err("The values here are larger than 10³⁰⁸, too large for this plotter".into());
+    }
+    let (c, d) = want.y.unwrap_or_else(|| { let (c, d, cut) = heights(&fs, &st, &flat, (a, b), want.log); if cut { notes.push("The curve continues above or below this window.".into()) } (c, d) });
     if !(c.is_finite() && d.is_finite() && c < d) { return Err("The vertical range must go from a smaller number to a larger one".into()) }
     if want.log.1 && c <= 0.0 { return Err("A logarithmic axis can only show positive numbers".into()) }
     let (ta, tb) = if want.log.0 { (a.log10(), b.log10()) } else { (a, b) };
@@ -202,7 +240,7 @@ pub fn plot(es: &[Expr], x: &Expr, want: &Want, ext: &[Ext]) -> Result<Scene, St
         if !want.log.0 { g.soft = st[i].breaks.iter().filter(|b| b.kind == Some(Kind::Hole)).filter_map(|b| f.soft(&b.at)).map(|(c, k)| (f, c, k)).collect() }
         let holes: Vec<f64> = st[i].breaks.iter().filter(|b| b.kind == Some(Kind::Hole) || (b.kind.is_none() && matches!((b.left, b.right), (Side::To(..), Side::To(..))))).map(|b| b.at.mid()).collect();
         let mut one = if f.f.sure {
-            let mut t = trace(&mut g, ta, tb, &view, true, want.budget);
+            let mut t = trace(&mut g, ta, tb, &view, true, f.f.allow(want.budget));
             // next to a hole enclosures of a quotient are loose; trust the samples there, but say so
             let zone = 40.0 * (b - a) / (want.w * 8.0);
             let mut trusted = false;
@@ -222,6 +260,7 @@ pub fn plot(es: &[Expr], x: &Expr, want: &Want, ext: &[Ext]) -> Result<Scene, St
         dense |= one.dense;
         for it in &one.items { drawn |= match it { Item::Lines { paths, .. } => !paths.is_empty(), Item::Dense { .. } => true, _ => false } }
         if let Some(base) = want.fill {
+            let base = if base == f64::INFINITY { d } else if base == f64::NEG_INFINITY || want.log.1 && base <= 0.0 { c } else { base };
             let loops = one.items.iter().filter_map(|i| if let Item::Lines { paths, .. } = i { Some(paths) } else { None }).flatten().map(|p| {
                 let mut p = p.clone();
                 let (l, r) = (p[p.len() - 1][0], p[0][0]);
@@ -260,8 +299,10 @@ pub fn plot(es: &[Expr], x: &Expr, want: &Want, ext: &[Ext]) -> Result<Scene, St
         }
         let mut crowd = false;
         if s.flat_zero { notes.push(format!("{} is 0 along a whole stretch.", name(want, es, i))) }
+        // rounding noise has no roots or turning points worth the name
+        if flat[i].is_some() { s.roots.clear(); s.turns.clear() }
         if want.features {
-            let mut fe = features(f, s, i);
+            let mut fe = features(f, s, i, b - a);
             crowd = fe.len() > 60;
             if crowd { notes.push(format!("{} has {}{} notable points here, too many to mark.", name(want, es, i), if s.complete { "" } else { "at least " }, fe.len())); fe.clear() }
             if fs.len() > 1 { let n = name(want, es, i); for f in &mut fe { let mut c = f.text.chars(); f.text = format!("{n}: {}{}", c.next().unwrap().to_lowercase(), c.as_str()) } }
@@ -269,42 +310,52 @@ pub fn plot(es: &[Expr], x: &Expr, want: &Want, ext: &[Ext]) -> Result<Scene, St
             feats.extend(fe);
             if a <= 0.0 && b >= 0.0 && !want.log.0 && !known {
                 let y = f.at(0.0);
-                if y.is_finite() && y != 0.0 {
-                    let q = crate::prog::exact(&f.e, x, &crate::prog::Ex::int(0)).and_then(|v| crate::study::show(&v.0));
-                    let say = q.as_ref().map_or_else(|| approx(y), |r| format!("= {r}"));
+                if y.is_finite() && y != 0.0 && (flat[i].is_none() || !es[i].contains(x)) {
+                    let q = exact(&f.e, x, &Ex::int(0)).and_then(|v| show(&v.0));
+                    let say = q.as_ref().map_or_else(|| close(y, f64::INFINITY), |r| format!("= {r}"));
                     let grade = if q.is_some() { Grade::Exact } else if f.f.sure { Grade::Rigorous } else { Grade::Estimate };
                     feats.push(Feature { kind: Kind::Intercept, series: i, x: 0.0, y, lo: 0.0, hi: 0.0, grade, text: if fs.len() > 1 { format!("{}: crosses the y-axis at y {say}", name(want, es, i)) } else { format!("Crosses the y-axis at y {say}") } });
                 }
             }
             for right in [false, true] {
-                if want.log.0 { continue }
+                if want.log.0 || flat[i].is_some() { continue }
                 let Some((v, g)) = f.level(right) else { continue };
                 let e = f.at(if right { b } else { a });
                 let flat = matches!(f.at(1.2345e7 * if right { 1.0 } else { -1.0 }), u if u == e);
                 if (e - v).abs() > 0.12 * (d - c) || flat || v < c || v > d { continue }
                 if !items.iter().any(|i| matches!(i, Item::Rule { vertical: false, at } if (*at - v).abs() < 1e-9)) && v != 0.0 { items.push(Item::Rule { vertical: false, at: v }) }
                 let far = if right { f64::INFINITY } else { f64::NEG_INFINITY };
-                feats.push(Feature { kind: Kind::Asymptote, series: i, x: far, y: v, lo: far, hi: far, grade: g, text: format!("Approaches y {} {} as x goes to {}", if g == Grade::Exact { "=" } else { "≈" }, crate::ticks::number(v, 6), if right { "∞" } else { "−∞" }) });
+                feats.push(Feature { kind: Kind::Asymptote, series: i, x: far, y: v, lo: far, hi: far, grade: g, text: format!("Approaches y {} {} as x goes to {}", if g == Grade::Exact { "=" } else { "≈" }, number(v, 6), if right { "∞" } else { "−∞" }) });
             }
         }
-        if !s.complete && f.f.sure && !crowd { notes.push(format!("Some notable points of {} may be missing: the search reached its work limit, or values came too close to 0 to tell apart.", name(want, es, i))) }
+        if !s.complete && f.f.sure && !crowd && flat[i].is_none() { notes.push(format!("Some notable points of {} may be missing: the search reached its work limit, or values came too close to 0 to tell apart.", name(want, es, i))) }
     }
+    if fs.len() > 4 && want.features { notes.push("With more than four curves, the places where they cross aren't listed.".into()) }
     if fs.len() > 1 && fs.len() <= 4 && want.features {
-        let mut hits: Vec<Feature> = vec![];
+        let (mut hits, mut sure): (Vec<Feature>, bool) = (vec![], true);
         for i in 0..fs.len() {
             for j in i + 1..fs.len() {
-                let d = Func::new(&Expr::call("Subtract", vec![es[i].clone(), es[j].clone()]), x, ext)?;
-                let (z, _, _) = d.zeros(0, a, b, 20_000);
+                let (n, m) = (name(want, es, i), name(want, es, j));
+                let g = Func::new(&Expr::call("Subtract", vec![es[i].clone(), es[j].clone()]), x, ext)?;
+                if es[i] == es[j] { notes.push(format!("{n} is drawn twice, so one curve covers the other.")); continue }
+                if level(&g, (a, b), want.log.0).is_some_and(|l| l.0 == 0.0) { notes.push(format!("{n} and {m} agree here as far as 16-digit arithmetic can tell, so one curve covers the other.")); continue }
+                let (z, done, flat) = g.zeros(0, a, b, g.f.allow(20_000));
+                sure &= done && z.iter().all(|z| z.grade > Grade::Estimate);
+                if flat { notes.push(format!("{n} and {m} run together along a whole stretch.")) }
+                let all: Vec<f64> = z.iter().map(|z| z.at.mid()).collect();
                 for z in z {
                     let (u, ex) = (z.at.mid(), z.grade == Grade::Exact);
                     let y = fs[i].at(u);
-                    if !y.is_finite() { continue }
-                    let at = z.at.name.as_ref().filter(|_| ex).map_or(approx(u), |n| format!("= {n}"));
-                    hits.push(Feature { kind: Kind::Crossing, series: i, x: u, y, lo: z.at.lo, hi: z.at.hi, grade: z.grade, text: format!("{} and {} meet at x {at}, y ≈ {}", name(want, es, i), name(want, es, j), crate::ticks::number(y, 6)) });
+                    if !y.is_finite() || y < c || y > d { continue }
+                    let gap = all.iter().map(|o| (o - u).abs()).filter(|d| *d > 0.0).fold(b - a, f64::min);
+                    let at = z.at.name.as_ref().filter(|_| ex).map_or_else(|| close(u, gap), |n| format!("= {n}"));
+                    let up = if ex { fs[i].exact(&z.at).and_then(|v| show(&v)) } else { None }.map_or_else(|| close(y, d - c), |y| format!("= {y}"));
+                    hits.push(Feature { kind: Kind::Crossing, series: i, x: u, y, lo: z.at.lo, hi: z.at.hi, grade: z.grade, text: format!("{n} and {m} meet at x {at}, y {up}") });
                 }
             }
         }
-        if hits.len() <= 40 { feats.extend(hits) }
+        if hits.len() > 40 { notes.push(format!("The curves meet in {}{} places here, too many to list.", if sure { "" } else { "at least " }, hits.len())) }
+        else { if !sure { notes.push("Some places where the curves meet may be missing.".into()) } feats.extend(hits) }
     }
     if want.between && fs.len() >= 2 {
         let n = 600;
@@ -318,10 +369,15 @@ pub fn plot(es: &[Expr], x: &Expr, want: &Want, ext: &[Ext]) -> Result<Scene, St
         items.insert(0, Item::Area { style: Style::series(0).alpha(0.16), loops });
     }
     feats.retain(|f| !f.y.is_finite() || f.kind == Kind::Asymptote || (f.y >= c - 1e-9 * (d - c) && f.y <= d + 1e-9 * (d - c)));
+    for (i, f) in fs.iter().enumerate() {
+        if !st[i].gaps.is_empty() && veiled(&f.e, x, ext, &st[i].gaps) { notes.push(format!("{} has more real values, reached by way of complex numbers. Plot Re[{0}] to see them.", name(want, es, i))) }
+    }
     if !drawn {
         let undefined = st.iter().all(|s| s.gaps.iter().map(|g| g.1 - g.0).sum::<f64>() > 0.999 * (b - a));
         if items.iter().any(|i| matches!(i, Item::Unresolved { .. })) { return Err("This curve breaks too often here to draw truthfully; try a smaller range".into()) }
-        return Err(if undefined { "There is nothing to draw: the function has no real value anywhere in this range".into() } else { "Nothing falls inside this window; try a different range".into() });
+        if !undefined { return Err("Nothing falls inside this window; try a different range".into()) }
+        let more = if veiled(&fs[0].e, x, ext, &st[0].gaps) { format!(". It does have some by way of complex numbers: plot Re[{}]", name(want, es, 0)) } else { String::new() };
+        return Err(format!("There is nothing to draw: no stretch of this range gives the function real values{more}"));
     }
     let reason = if fs.iter().any(|f| !f.f.sure) {
         "The curve is sampled at many points, so a very narrow spike or gap could be missed"
@@ -349,9 +405,21 @@ pub fn plot(es: &[Expr], x: &Expr, want: &Want, ext: &[Ext]) -> Result<Scene, St
         notes, controls: vec![], source: String::new(),
     })
 }
-fn name(want: &Want, es: &[Expr], i: usize) -> String {
-    want.names.get(i).cloned().unwrap_or_else(|| pretty(&es[i]))
+/// Is the formula real somewhere in the gaps after all, because imaginary parts cancel?
+fn veiled(e: &Expr, x: &Expr, ext: &[Ext], gaps: &[(f64, f64)]) -> bool {
+    let Some(Z { re, im: Some(im) }) = split(e) else { return false };
+    let v = std::slice::from_ref(x);
+    let (Ok(p), Ok(q)) = (Prog::new(&re, v, ext), Prog::new(&im, v, ext)) else { return false };
+    let hits = gaps.iter().filter(|g| g.1 > g.0).take(20).flat_map(|g| (1..8).map(move |i| g.0 + (g.1 - g.0) * (i as f64 + 0.123) / 8.3)).filter(|&t| { let (r, i) = (p.f(&[t]), q.iv(&[Iv::pt(t)])); r.is_finite() && i.has(0.0) && i.mag() <= 1e-12 * r.abs() }).count();
+    hits > 2
 }
+fn name(want: &Want, es: &[Expr], i: usize) -> String {
+    want.names.get(i).cloned().unwrap_or_else(|| {
+        let s = pretty(&es[i]);
+        if s.chars().count() > 60 { s.chars().take(57).chain("...".chars()).collect() } else { s }
+    })
+}
+const SUPS: [char; 10] = ['⁰', '¹', '²', '³', '⁴', '⁵', '⁶', '⁷', '⁸', '⁹'];
 /// Formula text with a real minus sign and raised digits.
 pub fn pretty(e: &Expr) -> String {
     let s = e.to_string();
@@ -362,9 +430,9 @@ pub fn pretty(e: &Expr) -> String {
         if c[i] == '^' && c.get(i + 1).is_some_and(|d| d.is_ascii_digit()) {
             let mut j = i + 1;
             while j < c.len() && c[j].is_ascii_digit() { j += 1 }
-            if c.get(j) != Some(&'.') {
+            if !matches!(c.get(j), Some('.' | '^')) && !(i > 0 && o.ends_with(SUPS)) {
                 let n: String = c[i + 1..j].iter().collect();
-                if let Ok(n) = n.parse::<i32>() { o += &crate::ticks::sup(n); i = j; continue }
+                if let Ok(n) = n.parse::<i32>() { if n != 1 { o += &crate::ticks::sup(n) } i = j; continue }
             }
         }
         o.push(if c[i] == '-' { '−' } else { c[i] });
@@ -394,10 +462,10 @@ pub fn parametric(cs: &[(Expr, Expr)], t: &Expr, tr: (f64, f64), want: &Want, ex
     let span = |v: &mut Vec<f64>| {
         v.sort_by(f64::total_cmp);
         let q = |t: f64| v[((v.len() - 1) as f64 * t) as usize];
-        let (mut lo, mut hi, a, b) = (v[0], v[v.len() - 1], q(0.05), q(0.95));
+        let (mut lo, mut hi, a, b) = (v[0], v[v.len() - 1], q(0.1), q(0.9));
         let w = (b - a).max(1e-9);
         let cut = hi - lo > 20.0 * w;
-        if cut { lo = lo.max(a - w); hi = hi.min(b + w) }
+        if cut { lo = lo.max(a - 0.35 * w); hi = hi.min(b + 0.35 * w) }
         if hi - lo < 1e-9 * (1.0 + hi.abs()) { lo -= 1.0; hi += 1.0 }
         let p = 0.06 * (hi - lo);
         (lo - p, hi + p, cut)
@@ -413,7 +481,7 @@ pub fn parametric(cs: &[(Expr, Expr)], t: &Expr, tr: (f64, f64), want: &Want, ex
     for (i, (p, q)) in ps.iter().enumerate() {
         let mut c = Formula::new([p, q]);
         let mut one = if p.sure && q.sure {
-            let tr2 = trace(&mut c, tr.0, tr.1, &view, true, want.budget);
+            let tr2 = trace(&mut c, tr.0, tr.1, &view, true, p.allow(q.allow(want.budget)));
             let mut c2 = Formula::new([p, q]);
             let w = tr.1 - tr.0;
             assemble(&mut c, &tr2.cells, &view, i, false, |cell, _, _| {
@@ -430,6 +498,10 @@ pub fn parametric(cs: &[(Expr, Expr)], t: &Expr, tr: (f64, f64), want: &Want, ex
         grade = grade.min(one.grade);
         vague += one.vague;
         dense |= one.dense;
+        // a curve that never moves is a point
+        if let Some(Item::Lines { paths, .. }) = one.items.last() {
+            if let [p] = &paths[..] { if p.iter().all(|q| (view[0].pos(q[0]) - view[0].pos(p[0][0])).hypot(view[1].pos(q[1]) - view[1].pos(p[0][1])) < 0.5) { one.items.push(Item::Dots { style: Style::series(i), pts: vec![p[0]], open: false, size: 4.0, labels: vec![] }) } }
+        }
         items.append(&mut one.items);
     }
     if dense { notes.push("Where the curve changes faster than the picture can show, shaded boxes mark where it stays.".into()) }

@@ -58,11 +58,15 @@ pub fn equations(es: &[Expr], v: &[Expr; 2], want: &Want, ext: &[Ext]) -> Result
         items.push(Item::Lines { style: Style::series(i), paths: c.paths });
         for n in Prog::new(f, v, ext)?.notes { if !notes.contains(&n) { notes.push(n) } }
     }
+    feats.retain(|f: &Feature| f.x >= ax.lo && f.x <= ax.hi && f.y >= ay.lo && f.y <= ay.hi);
+    if feats.len() > 40 { notes.push(format!("There are {} crossings, ends and other special points here, too many to mark.", feats.len())); feats.clear() }
+    let singular = !feats.is_empty() || notes.iter().any(|n| n.starts_with("There are"));
     if !any && vague == 0 {
         return Err(if proved { "Interval arithmetic proved that no point of this window satisfies the equation".into() } else { "No solutions were found in this window".into() });
     }
     let sure = fs.iter().all(|f| Prog::new(f, v, ext).is_ok_and(|p| p.sure));
-    let singular = feats.iter().any(|f| f.kind == Kind::Singular);
+    if vague > 0 { notes.push("A hatched spot is too close to 0 to tell whether it holds solutions.".into()) }
+    let proved = proved && vague == 0;
     let status = if !sure { Status { grade: Grade::Estimate, reason: "The curve is found by sampling, so a small loop could be missed".into() } }
         else if proved && !singular { Status { grade: Grade::Rigorous, reason: "Every piece of the curve in this window is shown and joined correctly, proved with interval arithmetic".into() } }
         else if proved { Status { grade: Grade::Rigorous, reason: "Every piece is shown and joined correctly by interval arithmetic, except inside the tiny marked spots".into() } }
@@ -73,22 +77,31 @@ pub fn equations(es: &[Expr], v: &[Expr; 2], want: &Want, ext: &[Ext]) -> Result
 fn small(k: &([f64; 4], usize), x: &Axis, y: &Axis) -> bool {
     (x.pos(k.0[1]) - x.pos(k.0[0])).max(y.pos(k.0[3]) - y.pos(k.0[2])) < 4.0
 }
+/// A simple fraction pair inside the box that solves f = 0 exactly.
+fn solution(f: &Expr, v: &[Expr; 2], b: &[f64; 4]) -> Option<P2> {
+    let (p, q) = (Loc::near(b[0], b[1])?, Loc::near(b[2], b[3])?);
+    exact_at(&f.subst_raw(&v[1], &Expr::rat(q.clone())), &v[0], &p)?.is_zero().then(|| [p.to_f64(), q.to_f64()])
+}
 #[allow(clippy::too_many_arguments)]
 fn knots(c: &Contour, f: &Expr, v: &[Expr; 2], i: usize, ax: &Axis, ay: &Axis, items: &mut Vec<Item>, feats: &mut Vec<Feature>, vague: &mut usize, any: &mut bool) {
     let (mut boxes, mut dots) = (vec![], vec![]);
+    let saddle = Prog::new(f, v, &[]).ok();
     for k in &c.knots {
         let (b, n) = k;
         if !small(k, ax, ay) { boxes.push(*b); *vague += 1; continue }
-        let (lx, ly) = (Loc::near(b[0], b[1]), Loc::near(b[2], b[3]));
-        let hit = match (&lx, &ly) { (Some(p), Some(q)) => exact_at(&f.subst_raw(&v[1], &Expr::rat(q.clone())), &v[0], p).is_some_and(|r| r.is_zero()), _ => false };
-        let (x, y) = if hit { (lx.unwrap().to_f64(), ly.unwrap().to_f64()) } else { (0.5 * (b[0] + b[1]), 0.5 * (b[2] + b[3])) };
+        let on = solution(f, v, b);
+        let (hit, [x, y]) = (on.is_some(), on.unwrap_or([0.5 * (b[0] + b[1]), 0.5 * (b[2] + b[3])]));
         if *n == 0 && !hit { boxes.push(*b); *vague += 1; continue }
-        let place = format!("({}, {})", number(x, 4), number(y, 4));
+        let cross = if *n == 4 && !hit { saddle.as_ref().and_then(|p| crossing(p, b)) } else { None };
+        let ([x, y], digits) = match cross { Some(p) => (p, 6), None => ([x, y], 4) };
+        let place = format!("({}, {})", number(x, digits), number(y, digits));
         let text = match n {
             0 => format!("Isolated point at {place}"),
             1 => format!("The curve ends near {place}"),
             2 => format!("Sharp or unsettled point near {place}"),
-            n => format!("{n} branches meet {} {place}", if hit { "at" } else { "near" }),
+            _ if cross.is_some() => format!("The curve crosses itself near {place}"),
+            n if hit => format!("{n} branches meet at {place}"),
+            _ => format!("Several branches come together near {place}"),
         };
         if *n == 0 { dots.push([x, y]); *any = true }
         if *n != 2 || hit { feats.push(Feature { kind: Kind::Singular, series: i, x, y, lo: b[0], hi: b[1], grade: if hit { Grade::Exact } else { Grade::Estimate }, text }) }
@@ -96,27 +109,66 @@ fn knots(c: &Contour, f: &Expr, v: &[Expr; 2], i: usize, ax: &Axis, ay: &Axis, i
     if !boxes.is_empty() { items.push(Item::Unresolved { series: i, boxes }) }
     if !dots.is_empty() { items.push(Item::Dots { style: Style::series(i), pts: dots, open: false, size: 4.0, labels: vec![] }) }
 }
+/// Newton's method for a critical point of f in the box, and a look at the second derivatives:
+/// a saddle at height 0 is where exactly two smooth branches cross. Returns that place.
+fn crossing(p: &Prog, b: &[f64; 4]) -> Option<P2> {
+    let (w, h) = (b[1] - b[0], b[3] - b[2]);
+    let (mut x, mut y) = (0.5 * (b[0] + b[1]), 0.5 * (b[2] + b[3]));
+    let mut buf = vec![];
+    let mut g = |x: f64, y: f64| p.run(&[J::<f64, 2>::var(x, 0), J::var(y, 1)], &mut buf);
+    let mut det = 0.0;
+    for _ in 0..12 {
+        let c = g(x, y);
+        let (dx, dy) = (1e-3 * w, 1e-3 * h);
+        let (r, u) = (g(x + dx, y), g(x, y + dy));
+        let (a, m, d) = ((r.d[0] - c.d[0]) / dx, (u.d[0] - c.d[0]) / dy, (u.d[1] - c.d[1]) / dy);
+        det = a * d - m * m;
+        if !(det.abs() > 0.0) { return None }
+        x -= (d * c.d[0] - m * c.d[1]) / det;
+        y -= (a * c.d[1] - m * c.d[0]) / det;
+    }
+    // at a crossing f stays below its size at the corners of the box
+    let edge = [(b[0], b[2]), (b[1], b[2]), (b[0], b[3]), (b[1], b[3])].map(|(x, y)| g(x, y).v.abs()).into_iter().fold(0.0, f64::max);
+    let ok = det < 0.0 && x >= b[0] - w && x <= b[1] + w && y >= b[2] - h && y <= b[3] + h && g(x, y).v.abs() <= 1e-6 * edge;
+    let tidy = |v: f64, w: f64| if v.abs() < 1e-6 * w { 0.0 } else { v };
+    ok.then(|| [tidy(x, w), tidy(y, h)])
+}
 /// A window that contains the curves, or a natural part of them.
 fn fit(fs: &[Expr], v: &[Expr; 2], ext: &[Ext]) -> Result<((f64, f64), (f64, f64)), String> {
-    for r in [1.0, 10.0, 100.0, 1000.0] {
+    let around = |b: [f64; 4], least: f64| {
+        let m = 0.18 * (b[1] - b[0]).max(b[3] - b[2]).max(least);
+        let s = crate::ticks::step(b[1] - b[0] + b[3] - b[2] + 4.0 * m, 60.0);
+        let t = |x: f64, up: f64| (x / s * up).ceil() * s * up;
+        ((t(b[0] - m, -1.0), t(b[1] + m, 1.0)), (t(b[2] - m, -1.0), t(b[3] + m, 1.0)))
+    };
+    // spots that may or may not hold a single point
+    let (mut maybe, mut none) = (None, false);
+    for r in [1.0, 10.0, 100.0, 1e3, 1e4, 1e5, 1e6] {
         let a = Axis::new(-r, r, 256.0);
+        let (mut near, mut curve) = (false, false);
+        none = true;
         let mut b = [f64::INFINITY, f64::NEG_INFINITY, f64::INFINITY, f64::NEG_INFINITY];
         for f in fs {
             let c = zero_set(f, v, a, a, 5, 20_000, ext)?;
-            let ks = c.knots.iter().filter(|k| k.1 > 0).flat_map(|k| [[k.0[0], k.0[2]], [k.0[1], k.0[3]]]);
-            for p in c.paths.iter().flatten().copied().chain(ks) { b = [b[0].min(p[0]), b[1].max(p[0]), b[2].min(p[1]), b[3].max(p[1])] }
+            curve |= !c.paths.is_empty();
+            none &= c.proved && c.paths.is_empty() && c.knots.is_empty();
+            type Knots<'a> = Vec<&'a ([f64; 4], usize)>;
+            let (ks, open): (Knots, Knots) = c.knots.iter().partition(|k| k.1 > 0 || solution(f, v, &k.0).is_some());
+            if let (None, false) = (maybe, open.is_empty()) {
+                let e = |k: usize, up: bool| open.iter().map(|q| q.0[k]).fold(if up { f64::NEG_INFINITY } else { f64::INFINITY }, |a, x| if up { a.max(x) } else { a.min(x) });
+                maybe = Some(around([e(0, false), e(1, true), e(2, false), e(3, true)], r));
+            }
+            for p in c.paths.iter().flatten().copied().chain(ks.iter().flat_map(|k| [[k.0[0], k.0[2]], [k.0[1], k.0[3]]])) {
+                near |= p[0].abs().max(p[1].abs()) < 0.4 * r;
+                b = [b[0].min(p[0]), b[1].max(p[0]), b[2].min(p[1]), b[3].max(p[1])]
+            }
         }
         if b[0] > b[1] { continue }
         let closed = b.iter().all(|x| x.abs() < 0.98 * r);
-        if closed {
-            let m = 0.18 * (b[1] - b[0]).max(b[3] - b[2]).max(1e-3 * r);
-            let s = crate::ticks::step(b[1] - b[0] + b[3] - b[2] + 4.0 * m, 60.0);
-            let t = |x: f64, up: f64| (x / s * up).ceil() * s * up;
-            return Ok(((t(b[0] - m, -1.0), t(b[1] + m, 1.0)), (t(b[2] - m, -1.0), t(b[3] + m, 1.0))));
-        }
-        if r >= 10.0 { return Ok(((-r / 2.0, r / 2.0), (-r / 2.0, r / 2.0))) }
+        if closed { return Ok(around(b, if curve { 1e-3 * r } else { r.min(1.0) })) }
+        if r >= 10.0 && near { return Ok(((-r / 2.0, r / 2.0), (-r / 2.0, r / 2.0))) }
     }
-    Ok(((-5.0, 5.0), (-5.0, 5.0)))
+    maybe.ok_or(if none { "Interval arithmetic proved that there are no solutions with both coordinates between −1,000,000 and 1,000,000" } else { "No solutions were found with both coordinates between −1,000,000 and 1,000,000" }.into())
 }
 
 /// ContourPlot (with `levels`) or DensityPlot of a function.
@@ -184,12 +236,22 @@ pub fn regions(es: &[Expr], v: &[Expr; 2], want: &Want, ext: &[Ext]) -> Result<S
         any |= r.any;
         decided = decided.min(r.decided);
         items.push(Item::Area { style: Style::series(i).alpha(0.24), loops: r.loops });
+        // lines cut out by "is not equal to"
+        let mut cut = vec![];
+        e.any(&mut |s| { if let Some([a, b]) = s.args_of("Unequal") { cut.push(Expr::call("Subtract", vec![a.clone(), b.clone()])) } false });
+        for c in cut.iter().take(8) {
+            let paths = zero_set(c, v, ax, ay, 5, want.budget, ext)?.paths;
+            open |= !paths.is_empty();
+            if !paths.is_empty() { lines.push(Item::Lines { style: Style { dash: true, ..Style::series(i) }, paths }) }
+        }
         for closed in [true, false] {
             let p: Vec<Vec<P2>> = r.border.iter().filter(|b| b.1 == closed).map(|b| b.0.clone()).collect();
             open |= !closed && !p.is_empty();
             if !p.is_empty() { lines.push(Item::Lines { style: Style { dash: !closed, ..Style::series(i) }, paths: p }) }
         }
-        if es.len() == 1 && r.any { notes.push(format!("The shaded part covers about {} square units of this window.", number(r.area, 3))) }
+        if es.len() == 1 && r.any {
+            notes.push(if r.pieces > 0 && r.pieces < 40 { "The shaded part is too small or too thin in this window for its area to be measured.".into() } else { format!("The shaded part covers about {} square units of this window.", number(r.area, if r.pieces < 150 && r.pieces > 0 { 2 } else { 3 })) })
+        }
     }
     if open { notes.push("A dashed border is not part of the region; a solid one is.".into()) }
     let sure = es.iter().all(|e| Prog::new(e, v, ext).is_ok_and(|p| p.sure));

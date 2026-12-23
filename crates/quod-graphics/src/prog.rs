@@ -1,7 +1,8 @@
 //! Expressions compiled to a flat program, evaluated over floats or intervals,
 //! with first derivatives in several variables or two derivatives in one
 //! (forward automatic differentiation; Griewank and Walther, 2008).
-use crate::iv::{self, Def, Iv};
+use crate::iv::{self, Iv};
+use crate::complex::real_form;
 use quod_expr::{Expr, Node};
 use quod_num::Rat;
 use std::collections::HashMap;
@@ -11,6 +12,8 @@ use std::f64::consts::PI;
 pub enum Fun {
     Exp, Ln, Sqrt, Sin, Cos, Tan, Asin, Acos, Atan, Sinh, Cosh, Tanh, Asinh, Acosh, Atanh,
     Abs, Sign, Floor, Ceil, Round, Trunc, Erf, Gamma, Digamma,
+    /// 1/Gamma.
+    Rgamma,
 }
 
 /// A function supplied by the caller, such as a Bessel function from another crate.
@@ -112,7 +115,7 @@ impl Val for f64 {
             Fun::Tanh => x.tanh(),
             Fun::Asinh => x.asinh(),
             Fun::Acosh => x.acosh(),
-            Fun::Atanh => real(x.atanh()),
+            Fun::Atanh => real(iv::atanh(x)),
             Fun::Abs => x.abs(),
             Fun::Sign => if x == 0.0 { 0.0 } else { x.signum() },
             Fun::Floor => x.floor(),
@@ -121,6 +124,7 @@ impl Val for f64 {
             Fun::Trunc => x.trunc(),
             Fun::Erf => iv::erf(x),
             Fun::Gamma => iv::gamma(x),
+            Fun::Rgamma => iv::rgamma(x),
             Fun::Digamma => iv::digamma(x),
         }
     }
@@ -171,6 +175,7 @@ impl Val for Iv {
             Fun::Trunc => self.step(f64::trunc),
             Fun::Erf => self.erf(),
             Fun::Gamma => self.gamma(),
+            Fun::Rgamma => self.rgamma(),
             Fun::Digamma => {
                 if self.none() || !self.finite() { return Iv { lo: -f64::INFINITY, hi: f64::INFINITY, ..self } }
                 if self.lo <= 0.0 && self.lo.ceil() <= self.hi.floor() { return Iv::WHOLE }
@@ -277,6 +282,7 @@ impl<T: Val, const N: usize> J<T, N> {
             Fun::Atanh => self.chain(g, || one.div(sub(one, sq(x))), |a| T::c(2.0).mul(x).mul(sq(a))),
             Fun::Erf => self.chain(g, || T::k(2.0 / PI.sqrt(), Iv::near(2.0 / PI.sqrt())).mul(sq(x).neg().fun(Fun::Exp)), |a| T::c(-2.0).mul(x).mul(a)),
             Fun::Gamma => self.chain(g, || g.mul(x.fun(Fun::Digamma)), |_| T::unknown()),
+            Fun::Rgamma => self.chain(g, || g.mul(x.fun(Fun::Digamma)).neg(), |_| T::unknown()),
             Fun::Digamma => self.chain(g, T::unknown, |_| T::unknown()),
             Fun::Abs => {
                 // at 0 the slope is anything in [-1, 1] (Clarke's generalised gradient)
@@ -288,8 +294,7 @@ impl<T: Val, const N: usize> J<T, N> {
         }
     }
     fn pick(self, o: Self, first: bool) -> Self {
-        let (a, b) = if first { (self.v.min(o.v), T::min as fn(T, T) -> T) } else { (self.v.max(o.v), T::max as fn(T, T) -> T) };
-        let _ = b;
+        let a = if first { self.v.min(o.v) } else { self.v.max(o.v) };
         match self.v.order(o.v) {
             Some(lt) => {
                 let w = if lt == first { self } else { o };
@@ -356,18 +361,16 @@ pub struct Prog {
 impl Prog {
     pub fn new(e: &Expr, vars: &[Expr], ext: &[Ext]) -> Result<Prog, String> {
         let mut c = Compiler { vars, ext, p: Prog { ops: vec![], ext: ext.to_vec(), sure: true, notes: vec![] }, seen: HashMap::new(), depth: 0 };
-        let r = c.go(e)?;
+        let r = c.go(&real_form(e)?)?;
         // the answer is always the last instruction
         if r + 1 != c.p.ops.len() {
             c.p.ops.push(c.p.ops[r]);
         }
         Ok(c.p)
     }
-    pub fn len(&self) -> usize {
-        self.ops.len()
-    }
-    pub fn is_empty(&self) -> bool {
-        self.ops.is_empty()
+    /// A work limit meant for formulas of ordinary size, cut down for a very long one.
+    pub(crate) fn allow(&self, max: usize) -> usize {
+        max.min(max * 200 / self.ops.len().max(1))
     }
     pub fn run<T: Val, const N: usize>(&self, x: &[J<T, N>], buf: &mut Vec<J<T, N>>) -> J<T, N> {
         buf.clear();
@@ -418,6 +421,8 @@ impl Prog {
     }
 }
 
+/// Said when an odd root is written as a power; worth showing only if part of the curve is missing.
+pub(crate) const ROOT_NOTE: &str = "A root such as x^(1/3) means the principal root, which isn't real for negative x, so nothing is drawn there. Use CubeRoot[x] or Surd[x, n] for the real root.";
 struct Compiler<'a> {
     vars: &'a [Expr],
     ext: &'a [Ext],
@@ -489,7 +494,6 @@ impl Compiler<'_> {
                     "Catalan" => self.near(0.915_965_594_177_219),
                     "True" => self.c(1.0),
                     "False" => self.c(0.0),
-                    "I" => return Err("This formula uses the imaginary unit; only real values can be plotted. Plot Re[...], Im[...] or Abs[...] of a simplified form instead".into()),
                     "Infinity" | "ComplexInfinity" | "Indeterminate" => return Err(format!("{} isn't a number that can be plotted", s.name())),
                     n => {
                         let known: Vec<String> = self.vars.iter().map(|v| v.to_string()).collect();
@@ -523,14 +527,6 @@ impl Compiler<'_> {
         };
         if let Some(f) = simple {
             if a.len() != 1 { return Err(arity(h, a.len())) }
-            // |b^r| = |b|^r is real even where b^r is complex
-            if f == Fun::Abs {
-                if let Some([b, r]) = a[0].args_of("Power") {
-                    if r.as_rat().is_some_and(|r| !r.is_int()) {
-                        return self.go(&Expr::call("Power", vec![Expr::call("Abs", vec![b.clone()]), r.clone()]));
-                    }
-                }
-            }
             let x = self.go(&a[0])?;
             return Ok(self.op(Op::F(f, x)));
         }
@@ -577,6 +573,7 @@ impl Compiler<'_> {
                     let x = self.go(n)?;
                     return Ok(self.op(Op::F(Fun::Exp, x)));
                 }
+                if b.is_int(0) && !n.is_number() { return self.go(&Expr::call("If", vec![Expr::call("Greater", vec![n.clone(), Expr::from(0)]), Expr::from(0)])) }
                 let rat = match &**n { Node::Real(x) => Rat::from_f64(*x), _ => exact(n, &Expr::str("?"), &Ex::int(0)).and_then(|v| v.0.as_rat().cloned()) };
                 let x = self.go(b)?;
                 let Some(r) = rat else {
@@ -590,8 +587,7 @@ impl Compiler<'_> {
                     return Ok(self.op(Op::F(Fun::Sqrt, x)));
                 }
                 if !r.den().is_even() && !b.variables().is_empty() && !matches!(&**n, Node::Dec(..) | Node::Real(_)) {
-                    let m = "A root such as x^(1/3) means the principal root, which isn't real for negative x, so nothing is drawn there. Use CubeRoot[x] or Surd[x, n] for the real root.";
-                    if !self.p.notes.iter().any(|n| n == m) { self.p.notes.push(m.into()) }
+                    if !self.p.notes.iter().any(|n| n == ROOT_NOTE) { self.p.notes.push(ROOT_NOTE.into()) }
                 }
                 let v = r.to_f64();
                 Ok(self.op(Op::Powf(x, v, Rat::from_f64(v).is_some_and(|q| q == r))))
@@ -617,11 +613,14 @@ impl Compiler<'_> {
                 let x = self.go(x)?;
                 Ok(recip(self, match h { "Sec" => Fun::Cos, "Csc" => Fun::Sin, "Sech" => Fun::Cosh, _ => Fun::Sinh }, x))
             }
-            ("ArcCot" | "ArcSec" | "ArcCsc", [x]) => {
+            // ArcCot jumps from -Pi/2 to Pi/2 at 0, where it is Pi/2
+            ("ArcCot", [x]) if !x.is_number() => self.go(&Expr::call("If", vec![Expr::call("Equal", vec![x.clone(), Expr::from(0)]), Expr::call("Divide", vec![Expr::sym("Pi"), Expr::from(2)]), Expr::call("ArcTan", vec![Expr::call("Divide", vec![Expr::from(1), x.clone()])])])),
+            ("ArcCot" | "ArcSec" | "ArcCsc" | "ArcCoth" | "ArcSech" | "ArcCsch", [x]) => {
+                if h == "ArcCot" && x.is_int(0) { return Ok(self.near(PI / 2.0)) }
                 let one = self.c(1.0);
                 let x = self.go(x)?;
                 let y = self.op(Op::Div(one, x));
-                Ok(self.op(Op::F(match h { "ArcCot" => Fun::Atan, "ArcSec" => Fun::Acos, _ => Fun::Asin }, y)))
+                Ok(self.op(Op::F(match h { "ArcCot" => Fun::Atan, "ArcSec" => Fun::Acos, "ArcCsc" => Fun::Asin, "ArcCoth" => Fun::Atanh, "ArcSech" => Fun::Acosh, _ => Fun::Asinh }, y)))
             }
             ("Sinc", [x]) => self.go(&Expr::call("Piecewise", vec![
                 Expr::list(vec![Expr::list(vec![Expr::from(1), Expr::call("Equal", vec![x.clone(), Expr::from(0)])])]),
@@ -638,13 +637,27 @@ impl Compiler<'_> {
                 let y = self.op(Op::Add(x, one));
                 Ok(self.op(Op::F(Fun::Gamma, y)))
             }
-            ("Binomial", [n, k]) => {
-                let f = |e: Expr| Expr::call("Factorial", vec![e]);
-                let d = Expr::call("Subtract", vec![n.clone(), k.clone()]);
-                self.go(&Expr::call("Divide", vec![f(n.clone()), Expr::call("Times", vec![f(k.clone()), f(d)])]))
+            // a polynomial when k is a whole number
+            ("Binomial", [n, k]) if k.as_i64().is_some_and(|k| k <= 40) => {
+                let k = k.as_i64().unwrap();
+                if k <= 0 { self.go(n)?; return Ok(self.c((k == 0) as u8 as f64)) }
+                let term = |i: i64| Expr::call("Divide", vec![Expr::call("Subtract", vec![n.clone(), Expr::from(i)]), Expr::from(k - i)]);
+                self.go(&Expr::call("Times", (0..k).map(term).collect()))
             }
-            ("Re" | "Conjugate", [x]) => self.go(x),
-            ("Im", [x]) => { self.go(x)?; Ok(self.c(0.0)) }
+            ("Binomial", [n, k]) => {
+                let n1 = self.go(&Expr::call("Factorial", vec![n.clone()]))?;
+                let mut low = |e: &Expr| -> Result<usize, String> { let (x, one) = (self.go(e)?, self.c(1.0)); let y = self.op(Op::Add(x, one)); Ok(self.op(Op::F(Fun::Rgamma, y))) };
+                let (a, b) = (low(k)?, low(&Expr::call("Subtract", vec![n.clone(), k.clone()]))?);
+                let r = self.op(Op::Mul(n1, a));
+                Ok(self.op(Op::Mul(r, b)))
+            }
+            ("Quotient", [m, n]) => self.go(&Expr::call("Floor", vec![Expr::call("Divide", vec![m.clone(), n.clone()])])),
+            ("Clip", [x]) => self.go(&Expr::call("Max", vec![Expr::call("Min", vec![x.clone(), Expr::from(1)]), Expr::from(-1)])),
+            ("Clip", [x, r]) => {
+                let Some([lo, hi]) = r.args_of("List") else { return Err("Write it as Clip[x, {smallest, largest}]".into()) };
+                self.go(&Expr::call("Max", vec![Expr::call("Min", vec![x.clone(), hi.clone()]), lo.clone()]))
+            }
+            ("Evaluate" | "N", [x]) => self.go(x),
             ("Max", [_, ..]) => self.chain(a, Op::Max, 0.0),
             ("Min", [_, ..]) => self.chain(a, Op::Min, 0.0),
             ("Mod", [x, m]) => {
@@ -665,8 +678,9 @@ impl Compiler<'_> {
             ("Less" | "LessEqual" | "Greater" | "GreaterEqual" | "Equal" | "Unequal", [_, _, ..]) => {
                 let v = a.iter().map(|x| self.go(x)).collect::<Result<Vec<_>, _>>()?;
                 let mut r = None;
-                for w in v.windows(2) {
-                    let (x, y) = (w[0], w[1]);
+                // "all different" compares every pair, the others only neighbours
+                let pairs: Vec<(usize, usize)> = if h == "Unequal" { (0..v.len()).flat_map(|i| (i + 1..v.len()).map(move |j| (i, j))).map(|(i, j)| (v[i], v[j])).collect() } else { v.windows(2).map(|w| (w[0], w[1])).collect() };
+                for (x, y) in pairs {
                     let mut t = self.op(match h {
                         "Less" => Op::Less(x, y, true),
                         "LessEqual" => Op::Less(x, y, false),
@@ -692,6 +706,7 @@ impl Compiler<'_> {
                 let n = self.not(y);
                 Ok(self.op(Op::Select(x, n, y)))
             }
+            ("Nand" | "Nor", [_, _, ..]) => { let x = self.go(&Expr::call(if h == "Nand" { "And" } else { "Or" }, a.to_vec()))?; Ok(self.not(x)) }
             ("Not", [x]) => { let x = self.go(x)?; Ok(self.not(x)) }
             ("Implies", [x, y]) => { let (x, y) = (self.go(x)?, self.go(y)?); let one = self.c(1.0); Ok(self.op(Op::Select(x, y, one))) }
             ("If", [c, t]) => { let (c, t) = (self.go(c)?, self.go(t)?); let n = self.op(Op::K(f64::NAN, Iv::NONE)); Ok(self.op(Op::Select(c, t, n))) }
@@ -720,7 +735,7 @@ impl Compiler<'_> {
                 let lt = |a: &Expr| Expr::call("Less", vec![a.clone(), Expr::from(0)]);
                 self.go(&Expr::call("Which", vec![gt(x), q, gt(y), up, lt(y), dn, lt(x), Expr::sym("Pi")]))
             }
-            ("Sin" | "Cos" | "Power" | "Mod" | "If" | "Piecewise" | "Surd", _) => Err(arity(h, a.len())),
+            ("Power" | "Mod" | "If" | "Piecewise" | "Surd" | "Min" | "Max" | "Log" | "ArcTan" | "Binomial" | "Factorial" | "Sinc" | "CubeRoot" | "Subtract" | "Divide" | "Quotient" | "Clip", _) => Err(arity(h, a.len())),
             ("List", _) => Err("A list appeared where a single number was expected".into()),
             _ => Err(format!("This plotter doesn't know the function {h}")),
         }
@@ -756,40 +771,58 @@ pub fn constant(e: &Expr) -> Result<f64, String> {
 
 /// Write `e` as numerator over denominator, with Tan, Cot, Sec and Csc taken apart.
 /// The two agree wherever the denominator isn't zero.
+///
+/// Common denominators can grow exponentially with nesting; a formula whose fraction would be
+/// too large is left whole, over 1.
 pub fn fraction(e: &Expr) -> (Expr, Expr) {
-    let one = || Expr::from(1);
-    let mul = |a: Expr, b: Expr| if a.is_int(1) { b } else if b.is_int(1) { a } else { Expr::call("Times", vec![a, b]) };
-    match (e.head_name(), e.args()) {
+    let mut left = 20_000;
+    match apart(e, &mut left) { Some((n, d)) if n.1 + d.1 <= 1200 + 2 * e.leaves() => (n.0, d.0), _ => (e.clone(), Expr::from(1)) }
+}
+/// A formula and its size.
+type Sized = (Expr, usize);
+fn apart(e: &Expr, left: &mut usize) -> Option<(Sized, Sized)> {
+    let one = || (Expr::from(1), 1);
+    let mul = |a: Sized, b: Sized| if a.0.is_int(1) { b } else if b.0.is_int(1) { a } else { (Expr::call("Times", vec![a.0, b.0]), a.1 + b.1 + 1) };
+    let call = |h: &str, x: &Expr| { let n = x.leaves(); (Expr::call(h, vec![x.clone()]), n + 1) };
+    let r = match (e.head_name(), e.args()) {
         (Some("Plus"), a) => {
-            let parts: Vec<_> = a.iter().map(fraction).collect();
-            let mut dens: Vec<Expr> = vec![];
+            let parts = a.iter().map(|x| apart(x, left)).collect::<Option<Vec<_>>>()?;
+            let mut dens: Vec<Sized> = vec![];
             for (_, d) in &parts {
-                if !d.is_int(1) && !dens.contains(d) { dens.push(d.clone()) }
+                if !d.0.is_int(1) && !dens.iter().any(|x| x.0 == d.0) { dens.push(d.clone()) }
             }
-            let terms = parts.into_iter().map(|(n, d)| {
-                dens.iter().filter(|x| **x != d).fold(n, |n, x| mul(n, x.clone()))
-            }).collect();
-            (Expr::call("Plus", terms), dens.into_iter().fold(one(), mul))
+            let all: usize = dens.iter().map(|d| d.1 + 1).sum();
+            *left = left.checked_sub(all * parts.len())?;
+            let terms: Vec<Sized> = parts.into_iter().map(|(n, d)| dens.iter().filter(|x| x.0 != d.0).fold(n, |n, x| mul(n, x.clone()))).collect();
+            let size = terms.iter().map(|t| t.1).sum::<usize>() + 1;
+            ((Expr::call("Plus", terms.into_iter().map(|t| t.0).collect()), size), dens.into_iter().fold(one(), mul))
         }
-        (Some("Subtract"), [a, b]) => fraction(&Expr::call("Plus", vec![a.clone(), Expr::call("Times", vec![Expr::from(-1), b.clone()])])),
-        (Some("Minus"), [a]) => fraction(&Expr::call("Times", vec![Expr::from(-1), a.clone()])),
-        (Some("Times"), a) => a.iter().map(fraction).fold((one(), one()), |(n, d), (p, q)| (mul(n, p), mul(d, q))),
+        (Some("Subtract"), [a, b]) => apart(&Expr::call("Plus", vec![a.clone(), Expr::call("Times", vec![Expr::from(-1), b.clone()])]), left)?,
+        (Some("Minus"), [a]) => apart(&Expr::call("Times", vec![Expr::from(-1), a.clone()]), left)?,
+        (Some("Times"), a) => a.iter().map(|x| apart(x, left)).try_fold((one(), one()), |(n, d), p| { let (p, q) = p?; Some((mul(n, p), mul(d, q))) })?,
+        // dividing by a number is no denominator
+        (Some("Divide"), [a, b]) if b.as_i64().is_some_and(|b| b != 0) => {
+            let (n, d) = apart(a, left)?;
+            ((Expr::call("Divide", vec![n.0, b.clone()]), n.1 + 2), d)
+        }
         (Some("Divide"), [a, b]) => {
-            let ((n, d), (p, q)) = (fraction(a), fraction(b));
+            let ((n, d), (p, q)) = (apart(a, left)?, apart(b, left)?);
             (mul(n, q), mul(d, p))
         }
         (Some("Power"), [b, k]) if k.as_i64().is_some() => {
-            let (n, d) = fraction(b);
+            let (n, d) = apart(b, left)?;
             let m = k.as_i64().unwrap();
-            let p = |x: Expr| if x.is_int(1) || m.abs() == 1 { x } else { Expr::call("Power", vec![x, Expr::from(m.abs())]) };
+            let p = |x: Sized| if x.0.is_int(1) || m.unsigned_abs() == 1 { x } else { (Expr::call("Power", vec![x.0, Expr::from(m.saturating_abs())]), x.1 + 2) };
             if m >= 0 { (p(n), p(d)) } else { (p(d), p(n)) }
         }
-        (Some("Tan"), [x]) => (Expr::call("Sin", vec![x.clone()]), Expr::call("Cos", vec![x.clone()])),
-        (Some("Cot"), [x]) => (Expr::call("Cos", vec![x.clone()]), Expr::call("Sin", vec![x.clone()])),
-        (Some("Sec"), [x]) => (one(), Expr::call("Cos", vec![x.clone()])),
-        (Some("Csc"), [x]) => (one(), Expr::call("Sin", vec![x.clone()])),
-        _ => (e.clone(), one()),
-    }
+        (Some("Tan"), [x]) => (call("Sin", x), call("Cos", x)),
+        (Some("Cot"), [x]) => (call("Cos", x), call("Sin", x)),
+        (Some("Sec"), [x]) => (one(), call("Cos", x)),
+        (Some("Csc"), [x]) => (one(), call("Sin", x)),
+        _ => ((e.clone(), e.leaves()), one()),
+    };
+    *left = left.checked_sub(r.0.1 + r.1.1)?;
+    Some(r)
 }
 
 /// An exact number of the form a + b Pi with rational a and b.
@@ -836,7 +869,12 @@ impl Ex {
     }
 }
 /// Exact value and exact derivative of `e` at x = v, where both have the form a + b Pi.
+/// Gives up when the numbers outgrow a few thousand digits.
 pub fn exact(e: &Expr, x: &Expr, v: &Ex) -> Option<(Ex, Option<Ex>)> {
+    let size = |v: &Ex| v.r.num().bits() + v.r.den().bits() + v.p.num().bits() + v.p.den().bits();
+    exact_value(e, x, v).filter(|(a, d)| size(a) < 8192 && d.as_ref().is_none_or(|d| size(d) < 16_384))
+}
+fn exact_value(e: &Expr, x: &Expr, v: &Ex) -> Option<(Ex, Option<Ex>)> {
     let zero = || Some(Ex::int(0));
     if e == x { return Some((v.clone(), Some(Ex::int(1)))) }
     if let Node::Dec(r, _) = &**e { return Some((Ex::rat(r.clone()), zero())) }
@@ -864,8 +902,10 @@ pub fn exact(e: &Expr, x: &Expr, v: &Ex) -> Option<(Ex, Option<Ex>)> {
             let (b, d) = g(b)?;
             if n.is_one() { return Some((b, d)) }
             let b = b.as_rat()?.clone();
+            if b.is_zero() && !n.is_int() { return (!n.is_neg()).then(|| (Ex::int(0), None)) }
+            if b.is_one() { return Some((Ex::int(1), None)) }
             if let Some(k) = n.to_i64() {
-                if (k.abs() > 64 && !b.is_zero()) || k.abs() > 1 << 30 || (b.is_zero() && k <= 0) { return None }
+                if (k.abs() > 64 && !b.is_zero()) || k.abs() > 1 << 30 || (b.is_zero() && k <= 0) || (b.num().bits() + b.den().bits()) as u64 * k.unsigned_abs() > 16_384 && !b.is_zero() { return None }
                 return f(Some(Ex::rat(b.pow(k))), (!b.is_zero() || k > 0).then(|| Ex::rat(&b.pow(k - 1) * &Rat::frac(k, 1))), d);
             }
             if b.is_neg() || n != half { return None }
@@ -876,6 +916,8 @@ pub fn exact(e: &Expr, x: &Expr, v: &Ex) -> Option<(Ex, Option<Ex>)> {
         }
         ("Sin", [a]) => { let (a, d) = g(a)?; f(a.sin(), a.cos(), d) }
         ("Cos", [a]) => { let (a, d) = g(a)?; f(a.cos(), a.sin().and_then(|s| s.mul(&Ex::int(-1))), d) }
+        ("CubeRoot", [a]) | ("Surd", [a, _]) => g(a)?.0.is_zero().then(|| (Ex::int(0), None)),
+        ("Sinc", [a]) => { let (a, d) = g(a)?; if a.is_zero() { f(one(), zero(), d) } else if a.sin()?.is_zero() { Some((Ex::int(0), None)) } else { None } }
         ("Tan", [a]) => { let (a, _) = g(a)?; if a.sin()?.is_zero() { Some((Ex::int(0), None)) } else { None } }
         ("ArcSin" | "ArcTan" | "Sinh" | "Tanh" | "ArcSinh" | "ArcTanh", [a]) => { let (a, d) = g(a)?; if a.is_zero() { f(zero(), one(), d) } else { None } }
         ("Cosh", [a]) => { let (a, d) = g(a)?; if a.is_zero() { f(one(), zero(), d) } else { None } }
@@ -901,6 +943,7 @@ pub fn breaks_at(e: &Expr, x: &Expr, v: &Ex) -> bool {
         let a = s.args();
         match (s.head_name(), a) {
             (Some("Power"), [b, n]) => zero(b) && !b.is_number() && !matches!(exact(n, x, v).map(|n| n.0.r), Some(r) if r.is_int() && !r.is_neg()),
+            (Some("CubeRoot" | "Surd"), [b, ..]) => zero(b),
             (Some("Sqrt" | "Log" | "Sign" | "UnitStep" | "HeavisideTheta" | "Cot" | "Csc"), [b]) => zero(b) || (s.head_name() == Some("Cot") || s.head_name() == Some("Csc")) && at(&Expr::call("Sin", vec![b.clone()])).is_some_and(|r| r.is_zero()),
             (Some("Tan" | "Sec"), [b]) => at(&Expr::call("Cos", vec![b.clone()])).is_some_and(|r| r.is_zero()),
             (Some("Divide"), [_, b]) => zero(b),
@@ -912,8 +955,4 @@ pub fn breaks_at(e: &Expr, x: &Expr, v: &Ex) -> bool {
             _ => false,
         }
     })
-}
-
-pub fn defined(i: Iv) -> bool {
-    i.def == Def::Everywhere
 }

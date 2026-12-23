@@ -302,7 +302,7 @@ impl Iv {
     pub fn tanh(self) -> Iv {
         self.inc(f64::tanh, ULPS, -1.0, 1.0)
     }
-    // Rust computes these three itself from ln_1p, so allow more.
+    // These three are computed from ln_1p, so allow more.
     pub fn asinh(self) -> Iv {
         self.inc(f64::asinh, 16, -INF, INF)
     }
@@ -313,7 +313,7 @@ impl Iv {
         if self.hi <= -1.0 || self.lo >= 1.0 { return Iv::NONE }
         let mut r = self.restrict(-1.0, 1.0);
         if self.lo <= -1.0 || self.hi >= 1.0 { r = r.tag(Def::Maybe, false) }
-        r.inc(f64::atanh, 16, -INF, INF)
+        r.inc(atanh, 16, -INF, INF)
     }
     /// Step functions that round to an integer.
     pub fn step(self, f: impl Fn(f64) -> f64) -> Iv {
@@ -392,21 +392,33 @@ impl Iv {
         const YM: f64 = 0.885_603_194_410_888_7;
         if self.none() { return self }
         if self.lo > 0.0 {
-            let g = |x: f64| { let v = gamma(x); if x == INF || !v.is_finite() { Iv::new(f64::MAX, INF) } else { Iv::new(v * (1.0 - 1e-13), v * (1.0 + 1e-13)) } };
+            // the power in Lanczos' formula costs more digits as x grows
+            let g = |x: f64| { let (v, e) = (gamma(x), 1e-13 * (1.0 + x / 20.0)); if x == INF || !v.is_finite() { Iv::new(f64::MAX, INF) } else { Iv::new(v * (1.0 - e), v * (1.0 + e)) } };
             let (a, b) = (g(self.lo), g(self.hi));
             let lo = if self.lo >= 1.4616 && self.lo > XM { a.lo } else if self.hi < XM { b.lo } else { YM * (1.0 - 1e-15) };
             return self.with(lo, a.hi.max(b.hi));
         }
         if self.hi <= 0.0 && self.lo == self.hi && self.lo.fract() == 0.0 { return Iv::NONE }
         if self.lo.ceil() <= self.hi.floor() && self.lo.ceil() <= 0.0 { return Iv::WHOLE }
-        let pi = Iv::near(PI);
-        let g = Iv::pt(1.0).sub(self).gamma();
+        let r = Iv::pt(1.0).div(self.reflect());
+        r.tag(r.def.min(self.def), r.cont && self.cont)
+    }
+    /// 1/Gamma(x) = sin(pi x) Gamma(1 - x) / pi for x < 1.
+    fn reflect(self) -> Iv {
         // sin(pi x) loses all accuracy next to a pole, so measure from the nearest one
         let n = self.mid().round();
-        let s = self.sub(Iv::pt(n)).mul(pi).sin();
+        let s = self.sub(Iv::pt(n)).mul(Iv::near(PI)).sin();
         let s = if n.rem_euclid(2.0) == 1.0 { s.neg() } else { s };
-        let r = pi.div(s.mul(g));
-        r.tag(r.def.min(self.def), r.cont && self.cont)
+        s.mul(Iv::pt(1.0).sub(self).gamma()).div(Iv::near(PI))
+    }
+    /// 1/Gamma, which is defined and continuous everywhere.
+    pub fn rgamma(self) -> Iv {
+        if self.none() { return self }
+        let cut = 0.25;
+        if self.lo > 0.0 { let g = self.gamma(); return self.with(div_dn(1.0, g.hi).max(0.0), div_up(1.0, g.lo)) }
+        if self.hi <= cut { return self.reflect().tag(self.def, self.cont) }
+        let (a, b) = (Iv { hi: cut, ..self }.rgamma(), Iv { lo: cut, ..self }.rgamma());
+        self.with(a.lo.min(b.lo), a.hi.max(b.hi))
     }
     /// Truth value of `a < b` or `a <= b`: [1,1], [0,0] or [0,1].
     pub fn less(self, o: Iv, strict: bool) -> Iv {
@@ -444,6 +456,11 @@ pub fn root(x: f64, n: i64) -> f64 {
     if x < 0.0 { if n % 2 == 0 { f64::NAN } else { -r } } else { r }
 }
 
+/// Odd by construction, so nothing cancels next to -1.
+pub fn atanh(x: f64) -> f64 {
+    let a = x.abs();
+    x.signum() * 0.5 * (2.0 * a / (1.0 - a)).ln_1p()
+}
 /// Error function: Maclaurin series, then the continued fraction of the complement.
 pub fn erf(x: f64) -> f64 {
     let a = x.abs();
@@ -484,10 +501,13 @@ pub fn gamma(x: f64) -> f64 {
     let p = t.powf(0.5 * (x + 0.5));
     (2.0 * PI).sqrt() * p * (-t).exp() * p * a
 }
+pub fn rgamma(x: f64) -> f64 {
+    if x <= 0.0 && x == x.trunc() { 0.0 } else { 1.0 / gamma(x) }
+}
 /// Digamma by recurrence and the asymptotic series.
 pub fn digamma(mut x: f64) -> f64 {
     if x <= 0.0 && x == x.trunc() { return f64::NAN }
-    if x < 0.0 { return digamma(1.0 - x) - PI / (PI * x).tan() }
+    if x < 0.0 { return digamma(1.0 - x) - PI / (PI * (x - x.round())).tan() }
     let mut s = 0.0;
     while x < 10.0 {
         s -= 1.0 / x;

@@ -61,7 +61,14 @@ struct Opts {
     ignored: Vec<String>,
 }
 fn items(e: &Expr) -> Vec<Expr> {
-    e.args_of("List").map_or_else(|| vec![e.clone()], |v| v.to_vec())
+    match (e.head_name(), e.args()) {
+        (Some("List"), v) => v.to_vec(),
+        (Some("Evaluate" | "Tooltip"), [x, ..]) => items(x),
+        (Some(h @ ("ReIm" | "AbsArg")), [x]) => if h == "ReIm" { ["Re", "Im"] } else { ["Abs", "Arg"] }.map(|h| Expr::call(h, vec![x.clone()])).to_vec(),
+        // a family of curves
+        (Some("Table"), _) => table(e, &mut 100).ok().flatten().unwrap_or_else(|| vec![e.clone()]),
+        _ => vec![e.clone()],
+    }
 }
 fn word(e: &Expr) -> String {
     match &**e {
@@ -99,13 +106,13 @@ fn options(rules: &[Expr], three: bool) -> Result<Opts, String> {
                 }
             }
             "Filling" => match &**v {
-                Node::Sym(s) if s.name() == "Axis" || s.name() == "Bottom" => o.fill = Some(0.0),
-                Node::Sym(_) => {}
+                Node::Sym(s) => match s.name() { "Axis" => o.fill = Some(0.0), "Bottom" => o.fill = Some(f64::NEG_INFINITY), "Top" => o.fill = Some(f64::INFINITY), "None" => {} n => return Err(format!("Filling can be Axis, Bottom, Top, a height, or {{1 -> {{2}}}} for the space between two curves, not {n}")) },
                 _ if v.args_of("List").is_some() => o.between = true,
                 _ => o.fill = Some(constant(v)?),
             },
-            "AspectRatio" | "BoxRatios" => o.equal = Some(v.is_sym("Automatic")),
-            "PlotPoints" | "MaxRecursion" => if key == "PlotPoints" && !auto { o.n = constant(v)? as usize },
+            "AspectRatio" | "BoxRatios" => { o.equal = Some(v.is_sym("Automatic")); if !auto { o.ignored.push(key) } }
+            "PlotPoints" => if !auto { o.n = constant(v)? as usize },
+            "MaxRecursion" => {}
             "Joined" => o.joined = Some(yes),
             "Contours" => if !auto { o.levels = Some(match v.args_of("List") { Some(l) => Levels::At(l.iter().map(constant).collect::<Result<_, _>>()?), None => { let n = constant(v)?; if !(1.0..=60.0).contains(&n) { return Err("Contours takes a number from 1 to 60, or a list of levels".into()) } Levels::Count(n as usize) } }) },
             "Axes" => o.axes = Some(!v.is_sym("False")),
@@ -136,6 +143,8 @@ fn split(a: &[Expr], three: bool) -> Result<Args, String> {
 /// `{x, a, b}`, or a bare variable for an automatic range.
 fn spec(e: &Expr) -> Result<(Expr, Option<(f64, f64)>), String> {
     let bad = || format!("{e} isn't a range; write it as {{x, 0, 5}}");
+    let v = e.args_of("List").and_then(|l| l.first()).unwrap_or(e);
+    if v.as_sym().is_some_and(|s| quod_expr::is_constant(s.name())) { return Err(format!("{v} is a fixed number, so it can't be the variable of a plot")) }
     match e.args_of("List") {
         Some([v, a, b]) if v.as_sym().is_some() => {
             let r = (constant(a)?, constant(b)?);
@@ -151,10 +160,13 @@ fn full_spec(e: &Expr) -> Result<(Expr, (f64, f64)), String> {
     let (v, r) = spec(e)?;
     Ok((v.clone(), r.ok_or(format!("Give a range for {v}, such as {{{v}, 0, 5}}"))?))
 }
+fn different(v: &[&Expr]) -> Result<(), String> {
+    if (0..v.len()).any(|i| v[..i].contains(&v[i])) { Err("The ranges must use different variables".into()) } else { Ok(()) }
+}
 /// Two ranges, or the free variables themselves if none are given.
 fn two(body: &[Expr], vars: &[Expr], usual: &str) -> Result<([Expr; 2], Option<(f64, f64)>, Option<(f64, f64)>), String> {
     match body {
-        [a, b] => { let ((u, r), (v, s)) = (spec(a)?, spec(b)?); if u == v { return Err("The two ranges must use different variables".into()) } Ok(([u, v], r, s)) }
+        [a, b] => { let ((u, r), (v, s)) = (spec(a)?, spec(b)?); different(&[&u, &v])?; Ok(([u, v], r, s)) }
         [] => match vars {
             [u, v] => Ok(([u.clone(), v.clone()], None, None)),
             [u] => { let o = Expr::sym(if u.is_sym("y") { "x" } else { "y" }); Ok((if u.is_sym("y") { [o, u.clone()] } else { [u.clone(), o] }, None, None)) }
@@ -163,30 +175,47 @@ fn two(body: &[Expr], vars: &[Expr], usual: &str) -> Result<([Expr; 2], Option<(
         _ => Err(usual.to_string()),
     }
 }
+/// The most numbers one picture reads.
+const MOST: usize = 200_000;
 /// `Table` and `Range` with numbers, so data can be written without the full engine.
 fn values(e: &Expr) -> Result<Expr, String> {
+    fn go(e: &Expr, left: &mut usize) -> Result<Expr, String> {
+        if let Some(l) = table(e, left)? { return l.iter().map(|x| go(x, left)).collect::<Result<_, _>>().map(Expr::list) }
+        match e.args_of("List") { Some(a) => Ok(Expr::list(a.iter().map(|x| go(x, left)).collect::<Result<_, _>>()?)), None => constant(e).map(Expr::real) }
+    }
+    go(e, &mut (4 * MOST))
+}
+/// The entries of a `Table` or `Range`, not yet evaluated. `left` limits how many are made in all.
+fn table(e: &Expr, left: &mut usize) -> Result<Option<Vec<Expr>>, String> {
+    let mut run = |lo: f64, hi: f64, st: f64| -> Result<Vec<Expr>, String> {
+        let v = steps(lo, hi, st)?;
+        *left = left.checked_sub(v.len()).ok_or(TOO_MUCH)?;
+        // whole numbers stay whole, so (-1)^i works
+        Ok(v.into_iter().map(tidy).collect())
+    };
     match (e.head_name(), e.args()) {
-        (Some("List"), a) => Ok(Expr::list(a.iter().map(values).collect::<Result<_, _>>()?)),
         (Some("Range"), a) if (1..=3).contains(&a.len()) => {
             let v = a.iter().map(constant).collect::<Result<Vec<_>, _>>()?;
             let (lo, hi, st) = match v[..] { [n] => (1.0, n, 1.0), [a, b] => (a, b, 1.0), _ => (v[0], v[1], v[2]) };
-            Ok(Expr::list(steps(lo, hi, st)?.into_iter().map(Expr::real).collect()))
+            run(lo, hi, st).map(Some)
         }
-        (Some("Table"), [f, r]) => {
+        (Some("Table"), [f, r, more @ ..]) => {
             let bad = "Write Table[f, {i, a, b}]";
             let l = r.args_of("List").ok_or(bad)?;
+            // the first range is the outermost; the others are worked out inside it
+            let f = if more.is_empty() { f.clone() } else { Expr::call("Table", [&[f.clone()], more].concat()) };
+            if let [v, list] = l { if let Some(l) = list.args_of("List") { return Ok(Some(l.iter().map(|x| f.subst_raw(v, x)).collect())) } }
             let (v, lo, hi, st) = match l { [v, n] => (v, 1.0, constant(n)?, 1.0), [v, a, b] => (v, constant(a)?, constant(b)?, 1.0), [v, a, b, s] => (v, constant(a)?, constant(b)?, constant(s)?), _ => return Err(bad.into()) };
-            // whole numbers stay whole, so (-1)^i works
-            let num = |x: f64| if x.fract() == 0.0 && x.abs() < 1e15 { Expr::from(x as i64) } else { Expr::real(x) };
-            steps(lo, hi, st)?.into_iter().map(|x| values(&f.subst_raw(v, &num(x)))).collect::<Result<Vec<_>, _>>().map(Expr::list)
+            Ok(Some(run(lo, hi, st)?.iter().map(|x| f.subst_raw(v, x)).collect()))
         }
-        _ => constant(e).map(Expr::real),
+        _ => Ok(None),
     }
 }
+const TOO_MUCH: &str = "That is too much data for one picture; at most 200,000 values can be drawn";
 fn steps(lo: f64, hi: f64, st: f64) -> Result<Vec<f64>, String> {
     if st == 0.0 { return Err("The step can't be 0".into()) }
     let n = ((hi - lo) / st + 1e-9).floor();
-    if n > 200_000.0 { return Err("That is too much data for one picture".into()) }
+    if n > MOST as f64 { return Err(TOO_MUCH.into()) }
     Ok((0..=n as i64).map(|k| lo + st * k as f64).collect())
 }
 fn num(e: &Expr) -> Option<f64> {
@@ -253,7 +282,9 @@ fn one(h: &str, a: &[Expr], q: &Request) -> Result<Scene, String> {
             };
             w.x = q.x.or(r).or(o.x);
             w.log = (h.starts_with("LogL") || o.log.0 == Some(true), h == "LogPlot" || h == "LogLogPlot" || o.log.1 == Some(true));
-            if let [f] = &fs[..] { if f.args_of("Equal").is_some() { return Err("Plot draws a function; use ContourPlot for an equation".into()) } }
+            if fs.iter().any(|f| f.args_of("Equal").is_some()) { return Err("Plot draws a function; use ContourPlot for an equation".into()) }
+            if let Some(f) = fs.iter().find(|f| condition(f)) { return Err(format!("{} is true or false, not a number. Use RegionPlot to shade where it holds, or Boole[...] to plot it as 1 and 0", pretty(f))) }
+            if r.is_some() && o.x.is_some() { o.notes.push(format!("PlotRange also gives a range for {x}; the one in {{{x}, ...}} is used.")) }
             plot(&fs, &x, &w, ext)?
         }
         "ParametricPlot" | "PolarPlot" => {
@@ -276,6 +307,8 @@ fn one(h: &str, a: &[Expr], q: &Request) -> Result<Scene, String> {
             let (v, x, y) = two(&body[1..], &free(&fs), &how)?;
             w.x = q.x.or(x).or(o.x);
             w.y = q.y.or(y).or(o.y);
+            // an inequality describes a region, whatever the picture is called
+            let h = if h == "ContourPlot" && fs.iter().all(condition) { "RegionPlot" } else { h };
             let eq = fs.iter().any(|f| f.args_of("Equal").is_some());
             let square = |r: Option<(f64, f64)>, s: Option<(f64, f64)>| match (r, s) { (Some(a), Some(b)) => { let k = (a.1 - a.0) / (b.1 - b.0); (0.3..3.4).contains(&k) } _ => true };
             if h == "RegionPlot" { w.equal = o.equal.unwrap_or(square(x, y)); regions(&fs, &v, &w, ext)? }
@@ -299,7 +332,7 @@ fn one(h: &str, a: &[Expr], q: &Request) -> Result<Scene, String> {
         "ListPlot" | "ListLinePlot" | "ListLogPlot" | "ListLogLogPlot" => {
             let mut c = ch;
             if h != "ListPlot" && h != "ListLinePlot" { c.log = (h == "ListLogLogPlot", true) }
-            data::points(point_sets(f)?, o.joined.unwrap_or(h == "ListLinePlot"), o.fill.is_some(), &c)?
+            data::points(point_sets(f)?, o.joined.unwrap_or(h == "ListLinePlot"), o.fill, &c)?
         }
         "BarChart" => {
             let v = values(f)?;
@@ -317,6 +350,7 @@ fn one(h: &str, a: &[Expr], q: &Request) -> Result<Scene, String> {
         "Plot3D" => {
             only(3, "Plot3D[f, {x, a, b}, {y, c, d}]")?;
             let ((u, r), (v, s)) = (full_spec(&body[1])?, full_spec(&body[2])?);
+            different(&[&u, &v])?;
             mesh::plot3(&items(f), &[u, v], r, s, &w3, ext)?
         }
         "ParametricPlot3D" => {
@@ -325,7 +359,7 @@ fn one(h: &str, a: &[Expr], q: &Request) -> Result<Scene, String> {
             let es = if l.iter().all(|e| e.args_of("List").is_some()) { l.iter().map(c).collect::<Option<Vec<_>>>() } else { c(f).map(|p| vec![p]) }.ok_or("A point in space needs three coordinates: {x, y, z}")?;
             match &body[1..] {
                 [t] => { let (t, r) = full_spec(t)?; mesh::curves3(&es, &t, r, &w3, ext)? }
-                [u, v] => { let ((u, r), (v, s)) = (full_spec(u)?, full_spec(v)?); mesh::surfaces(&es, &[u, v], r, s, &w3, ext)? }
+                [u, v] => { let ((u, r), (v, s)) = (full_spec(u)?, full_spec(v)?); different(&[&u, &v])?; mesh::surfaces(&es, &[u, v], r, s, &w3, ext)? }
                 _ => return Err("Write it as ParametricPlot3D[{x, y, z}, {u, a, b}, {v, c, d}]".into()),
             }
         }
@@ -343,6 +377,7 @@ fn one(h: &str, a: &[Expr], q: &Request) -> Result<Scene, String> {
         "SphericalPlot3D" => {
             only(3, "SphericalPlot3D[r, {t, 0, Pi}, {p, 0, 2 Pi}]")?;
             let ((t, r), (p, s)) = (full_spec(&body[1])?, full_spec(&body[2])?);
+            different(&[&t, &p])?;
             let g = |h: &str, x: &Expr| Expr::call(h, vec![x.clone()]);
             let m = |v: Vec<Expr>| Expr::call("Times", v);
             let es: Vec<[Expr; 3]> = items(f).iter().map(|f| [m(vec![f.clone(), g("Sin", &t), g("Cos", &p)]), m(vec![f.clone(), g("Sin", &t), g("Sin", &p)]), m(vec![f.clone(), g("Cos", &t)])]).collect();
@@ -351,6 +386,8 @@ fn one(h: &str, a: &[Expr], q: &Request) -> Result<Scene, String> {
         "ContourPlot3D" => {
             only(4, "ContourPlot3D[f == g, {x, a, b}, {y, c, d}, {z, e, f}]")?;
             let v = body[1..].iter().map(full_spec).collect::<Result<Vec<_>, _>>()?;
+            different(&[&v[0].0, &v[1].0, &v[2].0])?;
+            if condition(f) { return Err("ContourPlot3D draws surfaces; give an equation such as x^2 + y^2 + z^2 == 1".into()) }
             let g = match f.args_of("Equal") { Some([a, b]) => Expr::call("Subtract", vec![a.clone(), b.clone()]), Some(_) => return Err("Give one equation".into()), None => f.clone() };
             mesh::implicit3(&g, &[v[0].0.clone(), v[1].0.clone(), v[2].0.clone()], [v[0].1, v[1].1, v[2].1], &w3, ext)?
         }
@@ -364,6 +401,8 @@ fn one(h: &str, a: &[Expr], q: &Request) -> Result<Scene, String> {
     };
     s.title = o.title;
     s.notes.append(&mut o.notes);
+    let legend = match &s.view { View::Flat(f) => f.legend.len(), View::Solid(f) => f.legend.len() };
+    if legend > 0 && !o.names.is_empty() && o.names.len() != legend { s.notes.push(format!("PlotLegends has {} name{} for {legend} curves or sets.", o.names.len(), if o.names.len() == 1 { "" } else { "s" })) }
     if let View::Flat(f) = &mut s.view {
         if let Some(l) = o.labels.first() { if o.labels.len() == 1 { f.y.label = l.clone() } else { f.x.label = l.clone(); f.y.label = o.labels[1].clone() } }
         if o.axes == Some(false) { f.axes = false }
@@ -371,6 +410,10 @@ fn one(h: &str, a: &[Expr], q: &Request) -> Result<Scene, String> {
     Ok(s)
 }
 
+/// Is this a statement rather than a number?
+fn condition(e: &Expr) -> bool {
+    matches!(e.head_name(), Some("Less" | "LessEqual" | "Greater" | "GreaterEqual" | "Unequal" | "And" | "Or" | "Not" | "Xor" | "Nand" | "Nor" | "Implies"))
+}
 fn shift(p: &mut Paint, by: usize) {
     if let Paint::Series(i) = p { *i += by }
 }
@@ -379,6 +422,7 @@ fn show(a: &[Expr], q: &Request) -> Result<Scene, String> {
     let n = a.iter().position(|x| matches!(x.head_name(), Some("Rule"))).unwrap_or(a.len());
     let parts: Vec<Expr> = a[..n].iter().flat_map(items).collect();
     if parts.is_empty() { return Err("Show needs at least one picture".into()) }
+    if parts.iter().any(|p| p.args_of("Manipulate").is_some()) { return Err("Put Manipulate outside Show: Manipulate[Show[...], {a, 0, 5}]".into()) }
     let o = options(&a[n..], false)?;
     let q = Request { x: q.x.or(o.x), y: q.y.or(o.y), ..q.clone() };
     let mut out: Option<Scene> = None;
@@ -452,7 +496,7 @@ fn show(a: &[Expr], q: &Request) -> Result<Scene, String> {
     }
     s.title = o.title;
     if let (View::Flat(f), Some(a)) = (&mut s.view, o.axes) { f.axes = a }
-    if let (View::Solid(f), Some(z)) = (&mut s.view, o.z) { f.lo[2] = z.0; f.hi[2] = z.1; for s in &mut f.surfaces { clip(&mut s.mesh, 2, z.1, 1.0); clip(&mut s.mesh, 2, z.0, -1.0) } }
+    if let (View::Solid(f), Some(z)) = (&mut s.view, o.z) { f.lo[2] = z.0; f.hi[2] = z.1; for s in &mut f.surfaces { clip(&mut s.mesh, 2, z.1, 1.0); clip(&mut s.mesh, 2, z.0, -1.0); } }
     Ok(s)
 }
 
@@ -541,6 +585,7 @@ fn walk(e: &Expr, pen: &mut Pen, out: &mut Vec<Item>) -> Result<(), String> {
         return walk(x, &mut inner, out);
     }
     if pen_change(e, pen)? { return Ok(()) }
+    if let Some(l) = table(e, &mut 20_000)? { return walk(&Expr::list(l), pen, out) }
     let a = e.args();
     let s = pen.s;
     let need = |w: &str| format!("Write it as {w}");
@@ -647,6 +692,7 @@ fn walk3(e: &Expr, pen: &mut Pen, sc: &mut Scene3, n: usize) -> Result<(), Strin
         return l.iter().try_for_each(|x| walk3(x, &mut inner, sc, n));
     }
     if pen_change(e, pen)? { return Ok(()) }
+    if let Some(l) = table(e, &mut 2000)? { return walk3(&Expr::list(l), pen, sc, n) }
     let a = e.args();
     let c = pen.s.paint;
     let mut add = |m: Mesh| sc.surfaces.push(Surface { mesh: m, paint: Some(match c { Paint::Rgb(_) | Paint::Series(_) => c, _ => Paint::Rgb([150; 3]) }), lines: [0, 0], alpha: pen.s.alpha });
@@ -752,6 +798,7 @@ fn manipulate(e: &Expr, q: &Request) -> Result<Scene, String> {
             }
         }
     }
+    if b.any(&mut |s| s.args_of("Manipulate").is_some()) { return Err("Put all the controls in one Manipulate: Manipulate[picture, {a, 0, 5}, {b, 0, 5}]".into()) }
     if !is_graphic(&b) { return Err("Manipulate needs a picture inside, such as Plot[Sin[a x], {x, 0, 10}]".into()) }
     let mut s = draw(&b, &Request { params: vec![], ..q.clone() })?;
     s.controls = c;

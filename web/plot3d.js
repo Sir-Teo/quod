@@ -84,10 +84,8 @@ function context() {
   return shared;
 }
 
-function mount(host, first, opts = {}) {
-  const { el, num, linear, bytes, style, controls, status, watchTheme, isDark, still, sequential } = window.QuodPlot;
-  if (first.dim !== 3) return window.QuodPlot.mount(host, first, opts);
-  style();
+function solid(host, first, opts) {
+  const { el, num, linear, bytes, controls, status, watchTheme, isDark, still, sequential, fault, oops, failed } = window.QuodPlot;
   let scene = first, cam = { ...HOME }, W = 0, H = 0, ink = {}, dark = false, frame = 0, tween = 0, ticket = 0, hidden = new Set();
   let data = null, made = 0, seen = null, hit = null, unitScale = 1;
   const fig = el('figure', { className: 'qp' }), canvas = el('canvas', { tabIndex: 0 });
@@ -99,7 +97,8 @@ function mount(host, first, opts = {}) {
   const back = btn('Reset', 'Reset the view', () => go(HOME));
   const bar = el('div', { className: 'qp-bar' }, btn('+', 'Zoom in', () => go({ ...cam, zoom: cam.zoom * 1.35 })), btn('−', 'Zoom out', () => go({ ...cam, zoom: cam.zoom / 1.35 })), btn('From above', 'Look straight down', () => go({ ...cam, az: -Math.PI / 2, el: Math.PI / 2 })), back, btn('Save image', 'Save as a PNG image', save));
   let stat = el('div'), ctl = null;
-  fig.append(title, legend, stage, bar);
+  const warn = oops();
+  fig.append(title, legend, stage, warn.n, bar);
   host.append(fig);
   const g = canvas.getContext('2d');
 
@@ -108,10 +107,9 @@ function mount(host, first, opts = {}) {
     data = {
       surfaces: scene.surfaces.map(s => ({ ...s, pos: new Float32Array(bytes(s.pos).buffer), nor: new Int8Array(bytes(s.nor).buffer), uv: new Uint16Array(bytes(s.uv).buffer), idx: s.wide ? new Uint32Array(bytes(s.idx).buffer) : new Uint16Array(bytes(s.idx).buffer) })),
     };
-    made = 0;
     seen = null;
   }
-  const free = () => { const c = shared; if (c && made === c.id) for (const o of data.gpu) { c.gl.deleteVertexArray(o.vao); o.bufs.forEach(b => c.gl.deleteBuffer(b)); } made = 0; };
+  const free = d => { const c = shared; if (c && made === c.id) for (const o of d.gpu) { c.gl.deleteVertexArray(o.vao); o.bufs.forEach(b => c.gl.deleteBuffer(b)); } made = 0; };
   function upload(c) {
     const { gl } = c;
     data.gpu = [];
@@ -415,7 +413,7 @@ function mount(host, first, opts = {}) {
   const up = e => { fingers.delete(e.pointerId); grip = null; canvas.style.cursor = 'grab'; if (!moved && e.type === 'pointerup') point(...pos(e)); };
   canvas.addEventListener('pointerup', up);
   canvas.addEventListener('pointercancel', up);
-  canvas.addEventListener('pointerleave', () => { if (!fingers.size) leave(); });
+  canvas.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch' && !fingers.size) leave(); });
   canvas.addEventListener('dblclick', () => go(HOME));
   canvas.addEventListener('wheel', e => {
     if (!e.ctrlKey && !e.metaKey && document.activeElement !== canvas) return;
@@ -458,12 +456,26 @@ function mount(host, first, opts = {}) {
     ctl = controls(scene, async v => {
       if (!opts.control) return;
       const n = ++ticket;
-      try { const s = await opts.control(v); if (n === ticket && s) take(s); } catch { /* keep the last good picture */ }
+      try { const s = await opts.control(v); if (n === ticket) take(s); } catch (e) { if (n === ticket) warn.say(failed(e)); }
     });
     if (ctl) stage.after(ctl);
   }
-  function take(s) { free(); scene = s; hit = null; tip.hidden = true; unpack(); measure(); around(); draw(); }
+  function take(s) {
+    const why = fault(s) || (s.dim === 3 ? '' : 'it is a flat picture');
+    if (why) throw Error(why);
+    const old = scene, was = data;
+    scene = s;
+    try { unpack(); } catch (e) { scene = old; data = was; throw Error('its data is damaged'); }
+    free(was);
+    warn.say('');
+    hit = null;
+    tip.hidden = true;
+    measure();
+    around();
+    draw();
+  }
   function save() {
+    leave();
     render();
     canvas.toBlob(b => { const a = el('a', { href: URL.createObjectURL(b), download: 'quod-plot.png' }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); });
   }
@@ -477,9 +489,10 @@ function mount(host, first, opts = {}) {
   ro.observe(stage);
   const unwatch = watchTheme(() => { palette(); draw(); });
   return {
-    update(s) { hidden.clear(); cam = { ...HOME }; take(s); build(); },
-    destroy() { ro.disconnect(); unwatch(); cancelAnimationFrame(frame); cancelAnimationFrame(tween); free(); fig.remove(); },
+    complain: warn.say,
+    update(s) { ticket++; cancelAnimationFrame(tween); try { take(s); hidden.clear(); cam = { ...HOME }; build(); around(); } catch (e) { warn.say(failed(e)); } },
+    destroy() { ticket++; ro.disconnect(); unwatch(); cancelAnimationFrame(frame); cancelAnimationFrame(tween); free(data); fig.remove(); },
   };
 }
-window.QuodPlot3D = { mount };
+window.QuodPlot3D = { solid, mount: window.QuodPlot.mount };
 })();

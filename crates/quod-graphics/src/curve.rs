@@ -6,7 +6,7 @@
 //! narrowed to about thirteen digits and then classified as a pole, jump, hole or edge.
 //! The idea follows Tupper, "Reliable two-dimensional graphing methods" (SIGGRAPH 2001).
 use crate::iv::{Def, Iv};
-use crate::prog::{Prog, Val, Fun, J};
+use crate::prog::{Fun, Prog, J};
 
 pub type J1 = J<Iv, 1>;
 
@@ -168,6 +168,10 @@ impl<P: Path<D>, const D: usize> Tracer<'_, P, D> {
         if j.iter().any(|c| c.v.none()) {
             return (j, Some(What::Gap));
         }
+        // on a log axis, a value too small for floating point is certainly below the picture
+        if self.exact && (0..D).any(|k| self.view[k].log && raw[k].v.good() && raw[k].v.lo >= 0.0 && raw[k].v.hi > 0.0 && j[k].v.hi < -2.0) {
+            return (j, Some(What::Far));
+        }
         if j.iter().any(|c| c.v.def != Def::Everywhere || !c.v.cont) {
             return (j, None);
         }
@@ -309,6 +313,11 @@ pub fn side(mut f: impl FnMut(f64) -> f64, t: f64, w: f64) -> Side {
     let n = d.len();
     let grows = d.windows(2).all(|p| p[1].abs() >= 0.8 * p[0].abs() && p[1] * p[0] > 0.0);
     if grows { return if d[n - 1] > 0.0 { Side::Up } else { Side::Down } }
+    if n > 3 {
+        // steps shrinking by a steady factor, as for x^(1/4) at 0, add up like a geometric series
+        let (p, q) = (d[n - 2] / d[n - 3], d[n - 1] / d[n - 2]);
+        if p > 0.0 && q > 0.0 && q < 0.95 && (p - q).abs() < 1e-3 { let e = d[n - 1] * q / (1.0 - q); return Side::To(v[n] + e, 0.01 * e.abs()) }
+    }
     let k = (0..n).min_by(|&i, &j| d[i].abs().total_cmp(&d[j].abs())).unwrap();
     let scale = v.iter().fold(0.0f64, |m, x| m.max(x.abs()));
     if d[k].abs() > 0.01 * scale.max(1e-300) && d[k].abs() > 1e-12 { return Side::None }
@@ -377,8 +386,4 @@ pub fn rough<P: Path<D>, const D: usize>(p: &mut P, a: f64, b: f64, view: &[Axis
 /// Sign of an enclosure, if settled.
 pub fn sgn(i: Iv) -> Option<i32> {
     if i.none() || i.def != Def::Everywhere { None } else if i.lo > 0.0 { Some(1) } else if i.hi < 0.0 { Some(-1) } else { None }
-}
-/// `less` on plain numbers, re-exported for predicates.
-pub fn truth(v: f64) -> bool {
-    !v.is_nan() && Val::less(0.5, v, true) == 1.0
 }

@@ -85,7 +85,7 @@ pub struct Want3 {
 }
 impl Default for Want3 {
     fn default() -> Want3 {
-        Want3 { n: 48, x: None, y: None, z: None, names: vec![], labels: Default::default(), equal: false, budget: 60_000 }
+        Want3 { n: 48, x: None, y: None, z: None, names: vec![], labels: Default::default(), equal: false, budget: 30_000 }
     }
 }
 fn cross(a: P3, b: P3) -> P3 {
@@ -109,12 +109,18 @@ struct Patch {
     open: usize,
     /// Patches cut where the formula stops being real.
     edge: usize,
+    /// Some of it lies above or below the box.
+    past: bool,
+    /// Share of the patches that bend too fast for the grid to follow.
+    wild: f64,
     mesh: Mesh,
 }
 /// Triangulate a surface given by three formulas of (u, v).
 /// `size` is the box the picture is measured against.
 fn patches(p: &[Prog; 3], u: (f64, f64), v: (f64, f64), size: P3, z: (f64, f64), n: usize, max: usize) -> Patch {
-    const DEEP: u32 = 5;
+    // a possible break is worth five levels, a spike eight
+    const DEEP: u32 = 8;
+    const BREAK: u32 = 5;
     let one = 1u64 << DEEP;
     let m = n as u64 * one;
     let at = |i: u64, r: (f64, f64)| if i == m { r.1 } else { r.0 + (r.1 - r.0) * i as f64 / m as f64 };
@@ -143,6 +149,7 @@ fn patches(p: &[Prog; 3], u: (f64, f64), v: (f64, f64), size: P3, z: (f64, f64),
     let mut leaves: Vec<(u32, u64, u64)> = vec![];
     let mut corners: HashSet<(u64, u64)> = HashSet::new();
     let (mut proved, mut open, mut evals, mut edge) = (sure, 0, 0, 0);
+    let (mut past, mut wild, max) = (false, 0usize, p.iter().fold(max, |m, p| p.allow(m)));
     let mut cut: HashMap<((u64, u64), (u64, u64)), Option<u32>> = HashMap::new();
     let mut rims: Vec<Vec<u32>> = vec![];
     let tol = 0.004;
@@ -153,27 +160,27 @@ fn patches(p: &[Prog; 3], u: (f64, f64), v: (f64, f64), size: P3, z: (f64, f64),
             for (a, b) in [(0, 0), (s, 0), (0, s), (s, s)] { corners.insert((i + a, j + b)); }
             let (iu, iv) = (Iv::new(at(i, u), at(i + s, u)), Iv::new(at(j, v), at(j + s, v)));
             let mut good = false;
-            let mut unbroken = true;
+            let (mut unbroken, mut err) = (true, 0.0);
             if sure {
                 evals += 1;
                 let q: [J2; 3] = std::array::from_fn(|k| p[k].run(&[J::var(iu, 0), J::var(iv, 1)], &mut bi));
                 if q.iter().any(|c| c.v.none()) { continue }
                 // nothing to draw outside the height range
-                if q[2].v.good() && (q[2].v.lo > z.1 || q[2].v.hi < z.0) { continue }
+                if q[2].v.good() && (q[2].v.lo > z.1 || q[2].v.hi < z.0) { past = true; continue }
                 unbroken = q.iter().all(|c| c.v.def == crate::iv::Def::Everywhere && c.v.cont);
-                let err = q.iter().zip(size).map(|(c, w)| if c.d[0].good() && c.d[1].good() { (0.5 * c.d[0].width() * iu.width() + 0.5 * c.d[1].width() * iv.width()) / w } else { f64::INFINITY }).fold(0.0, f64::max);
+                err = q.iter().zip(size).map(|(c, w)| if c.d[0].good() && c.d[1].good() { (0.5 * c.d[0].width() * iu.width() + 0.5 * c.d[1].width() * iv.width()) / w } else { f64::INFINITY }).fold(0.0, f64::max);
                 good = unbroken && err <= tol;
             }
             if good { leaves.push((d, i, j)); continue }
-            if d < DEEP && sure && evals < max {
-                // curvature alone is worth two more levels, a possible break is worth all
-                if !unbroken || d < 2 {
+            if sure && evals < max {
+                // curvature alone is worth two more levels, unless only a few patches are so steep
+                if d < 2 || (if unbroken { d < DEEP && err > 0.1 && next.len() < 400 } else { d < BREAK }) {
                     let h = s / 2;
                     for (a, b) in [(0, 0), (h, 0), (0, h), (h, h)] { next.push((d + 1, i + a, j + b)) }
                     continue;
                 }
             }
-            if unbroken && sure { proved = false; leaves.push((d, i, j)); continue }
+            if unbroken && sure { proved = false; wild += (err > 0.5 && err.is_finite()) as usize; leaves.push((d, i, j)); continue }
             // last resort: is it unbroken judging by the corners?
             let c: Vec<_> = [(0, 0), (s, 0), (s, s), (0, s)].iter().map(|(a, b)| point(i + a, j + b, &mut mesh)).collect();
             if sure && c.iter().any(|c| c.is_none()) && c.iter().any(|c| c.is_some()) {
@@ -212,6 +219,7 @@ fn patches(p: &[Prog; 3], u: (f64, f64), v: (f64, f64), size: P3, z: (f64, f64),
         }
         level = next;
     }
+    let wild = wild as f64 / leaves.len().max(1) as f64;
     for (d, i, j) in leaves {
         let s = one >> d;
         // walk the border, picking up the corners of finer neighbours so no cracks appear
@@ -233,7 +241,7 @@ fn patches(p: &[Prog; 3], u: (f64, f64), v: (f64, f64), size: P3, z: (f64, f64),
     }
     for r in rims { for k in 1..r.len().saturating_sub(1) { mesh.tri.push([r[0], r[k], r[k + 1]]) } }
     mend(&mut mesh, size);
-    Patch { proved, open, edge, mesh }
+    Patch { proved, open, edge, past, wild, mesh }
 }
 /// Fill in missing normals from the faces around a vertex.
 fn mend(m: &mut Mesh, size: P3) {
@@ -249,9 +257,10 @@ fn mend(m: &mut Mesh, size: P3) {
     for (i, b) in bad.iter().enumerate() { if *b { m.nor[i] = unit(sum[i]) } }
 }
 /// Cut the mesh at the plane coordinate k = c, keeping the side where s*(x - c) <= 0.
-pub fn clip(m: &mut Mesh, k: usize, c: f64, s: f64) {
+/// Says whether anything was cut away.
+pub fn clip(m: &mut Mesh, k: usize, c: f64, s: f64) -> bool {
     let out: Vec<bool> = m.pos.iter().map(|p| s * (p[k] - c) > 0.0).collect();
-    if !out.iter().any(|b| *b) { return }
+    if !out.iter().any(|b| *b) { return false }
     let mut cut: HashMap<(u32, u32), u32> = HashMap::new();
     let mut tri = vec![];
     for t in std::mem::take(&mut m.tri) {
@@ -292,6 +301,7 @@ pub fn clip(m: &mut Mesh, k: usize, c: f64, s: f64) {
         }));
     }
     *m = keep;
+    true
 }
 fn status(proved: bool, open: usize, edge: usize, sure: bool) -> Status {
     let (grade, reason) = if !sure { (Grade::Estimate, "The surface is sampled on a grid, so small details could be missed") }
@@ -321,6 +331,44 @@ fn scene3(s: Scene3, status: Status, notes: Vec<String>) -> Scene {
 }
 fn labels(w: &Want3, d: [&str; 3]) -> [String; 3] {
     std::array::from_fn(|k| if w.labels[k].is_empty() { d[k].to_string() } else { w.labels[k].clone() })
+}
+
+const PAST: &str = "The surface continues above or below this box.";
+const OUTSIDE: &str = "Part of it lies outside this box.";
+const WILD: &str = "The height changes faster than the grid can follow in many places, so the pattern you see there is not reliable; choose a smaller range.";
+
+/// Stretch `r` to the highest and lowest values of f over a rectangle, by always splitting
+/// the cell whose interval bound promises most (branch and bound). Spikes that sampling had
+/// missed are returned with their height.
+fn reach(f: &Prog, x: (f64, f64), y: (f64, f64), r: &mut (f64, f64)) -> Vec<P3> {
+    let mut spikes = vec![];
+    for s in [1.0, -1.0] {
+        let bound = |a: Iv, b: Iv| { let v = f.iv(&[a, b]); if v.none() { f64::NEG_INFINITY } else if s > 0.0 { v.hi } else { -v.lo } };
+        let mut cells: Vec<(f64, Iv, Iv)> = vec![];
+        for i in 0..16 { for j in 0..16 {
+            let c = |r: (f64, f64), i: i32| Iv::new(r.0 + (r.1 - r.0) * i as f64 / 16.0, r.0 + (r.1 - r.0) * (i + 1) as f64 / 16.0);
+            let (a, b) = (c(x, i), c(y, j));
+            cells.push((bound(a, b), a, b));
+        } }
+        let mut best = if s > 0.0 { r.1 } else { -r.0 };
+        let (seen, wide, mut place) = (best, r.1 - r.0, None);
+        for _ in 0..f.allow(1500) {
+            let Some(k) = (0..cells.len()).max_by(|&a, &b| cells[a].0.total_cmp(&cells[b].0)) else { break };
+            let (top, a, b) = cells.swap_remove(k);
+            if !(top > best + 0.01 * (r.1 - r.0)) || !top.is_finite() { break }
+            let v = s * f.f(&[a.mid(), b.mid()]);
+            if v.is_finite() && v > best { best = v; place = Some([a.mid(), b.mid(), s * v]) }
+            let wide = a.width() / (x.1 - x.0) > b.width() / (y.1 - y.0);
+            let c = if wide { a } else { b };
+            for h in [Iv::new(c.lo, c.mid()), Iv::new(c.mid(), c.hi)] {
+                let (a, b) = if wide { (h, b) } else { (a, h) };
+                cells.push((bound(a, b), a, b));
+            }
+        }
+        if best - seen > 0.5 * wide { spikes.extend(place) }
+        if s > 0.0 { r.1 = r.1.max(best) } else { r.0 = r.0.min(-best) }
+    }
+    spikes
 }
 
 /// Plot3D: one or more surfaces z = f(x, y).
@@ -357,7 +405,15 @@ pub fn plot3(es: &[Expr], vars: &[Expr; 2], x: (f64, f64), y: (f64, f64), want: 
             if blow && hi - lo > 3.0 * w && w > 0.0 {
                 lo = lo.max(a - 0.5 * w);
                 hi = hi.min(b + 0.5 * w);
-                notes.push("The surface continues above or below this box.".into());
+            } else if !blow {
+                let mut r = (lo, hi);
+                for p in &ps { if p[2].sure {
+                    for s in reach(&p[2], x, y, &mut r) {
+                        let n = |v: f64| crate::ticks::number(v, 4);
+                        notes.push(format!("It reaches about {} near ({}, {}), on a spike so narrow that it may be hard to see.", n(s[2]), n(s[0]), n(s[1])));
+                    }
+                } }
+                (lo, hi) = r;
             }
             if hi - lo < 1e-9 * (1.0 + hi.abs()) { (lo - 1.0, hi + 1.0) } else { (lo - 0.02 * (hi - lo), hi + 0.02 * (hi - lo)) }
         }
@@ -370,8 +426,8 @@ pub fn plot3(es: &[Expr], vars: &[Expr; 2], x: (f64, f64), y: (f64, f64), want: 
         proved &= r.proved;
         open += r.open;
         edge += r.edge;
-        clip(&mut r.mesh, 2, z.1, 1.0);
-        clip(&mut r.mesh, 2, z.0, -1.0);
+        let past = r.past | clip(&mut r.mesh, 2, z.1, 1.0) | clip(&mut r.mesh, 2, z.0, -1.0);
+        for (on, n) in [(past, PAST), (r.wild > 0.05, WILD)] { if on && !notes.iter().any(|m| m == n) { notes.push(n.into()) } }
         surfaces.push(Surface { mesh: r.mesh, paint: if ps.len() == 1 { None } else { Some(Paint::Series(i)) }, lines: [15, 15], alpha: 1.0 });
     }
     for p in &ps { for n in &p[2].notes { if !notes.contains(n) { notes.push(n.clone()) } } }
@@ -411,7 +467,9 @@ pub fn surfaces(es: &[[Expr; 3]], vars: &[Expr; 2], u: (f64, f64), v: (f64, f64)
         proved &= r.proved;
         open += r.open;
         edge += r.edge;
-        for k in 0..3 { clip(&mut r.mesh, k, hi[k], 1.0); clip(&mut r.mesh, k, lo[k], -1.0) }
+        let mut past = r.past;
+        for k in 0..3 { past |= clip(&mut r.mesh, k, hi[k], 1.0) | clip(&mut r.mesh, k, lo[k], -1.0) }
+        for (on, n) in [(past, OUTSIDE), (r.wild > 0.05, WILD)] { if on && !notes.iter().any(|m| m == n) { notes.push(n.into()) } }
         out.push(Surface { mesh: r.mesh, paint: Some(Paint::Series(i)), lines: [18, 18], alpha: 1.0 });
         for q in p { for n in &q.notes { if !notes.contains(n) { notes.push(n.clone()) } } }
     }
@@ -471,7 +529,7 @@ pub fn curves3(es: &[[Expr; 3]], t: &Expr, tr: (f64, f64), want: &Want3, ext: &[
     for k in 0..3 { let w = 0.03 * (hi[k] - lo[k]); lo[k] -= w; hi[k] += w }
     for (k, r) in [want.x, want.y, want.z].into_iter().enumerate() { if let Some(r) = r { range_ok(r)?; lo[k] = r.0; hi[k] = r.1 } }
     let view: [Axis; 3] = std::array::from_fn(|k| Axis::new(lo[k], hi[k], 500.0));
-    let (mut out, mut proved) = (vec![], true);
+    let (mut out, mut proved, mut cut) = (vec![], true, false);
     for (i, p) in ps.iter().enumerate() {
         let mut paths: Vec<Vec<P3>> = vec![];
         let mut cur: Vec<P3> = vec![];
@@ -492,12 +550,14 @@ pub fn curves3(es: &[[Expr; 3]], t: &Expr, tr: (f64, f64), want: &Want3, ext: &[
         }
         paths.push(cur);
         // cut at the box
+        let whole: usize = paths.iter().map(|p| p.len()).sum();
         let mut inside: Vec<Vec<P3>> = vec![];
         for p in paths {
             let mut part = vec![];
             for q in p { if (0..3).all(|k| q[k] >= lo[k] - 1e-9 * (hi[k] - lo[k]) && q[k] <= hi[k] + 1e-9 * (hi[k] - lo[k])) { part.push(q) } else { inside.push(std::mem::take(&mut part)) } }
             inside.push(part);
         }
+        cut |= inside.iter().map(|p| p.len()).sum::<usize>() < whole;
         inside.retain(|p| p.len() > 1);
         out.push((inside, Paint::Series(i)));
     }
@@ -505,7 +565,7 @@ pub fn curves3(es: &[[Expr; 3]], t: &Expr, tr: (f64, f64), want: &Want3, ext: &[
     let big = size.iter().fold(0.0f64, |m, x| m.max(*x));
     let legend = if es.len() > 1 { (0..es.len()).map(|i| (i, want.names.get(i).cloned().unwrap_or_else(|| format!("Curve {}", i + 1)))).collect() } else { vec![] };
     let st = if proved { Status { grade: Grade::Rigorous, reason: "Interval arithmetic checked the whole curve, so no gap or loop is hidden between samples".into() } } else { Status { grade: Grade::Estimate, reason: "The curve was sampled closely, but parts of it could not be proved unbroken".into() } };
-    Ok(scene3(Scene3 { lo, hi, ratio: size.map(|s| (s / big).max(0.25)), labels: labels(want, ["x", "y", "z"]), surfaces: vec![], curves: out, points: vec![], legend, axes: true }, st, vec![]))
+    Ok(scene3(Scene3 { lo, hi, ratio: size.map(|s| (s / big).max(0.25)), labels: labels(want, ["x", "y", "z"]), surfaces: vec![], curves: out, points: vec![], legend, axes: true }, st, if cut { vec![OUTSIDE.into()] } else { vec![] }))
 }
 
 /// ContourPlot3D: the surface f(x, y, z) = 0, by surface nets (Gibson 1998) with every
@@ -608,7 +668,7 @@ pub fn implicit3(e: &Expr, vars: &[Expr; 3], r: [(f64, f64); 3], want: &Want3, e
     let size: P3 = std::array::from_fn(|k| r[k].1 - r[k].0);
     for n in &mut mesh.nor { *n = unit(std::array::from_fn(|k| n[k] * size[k])) }
     mend(&mut mesh, size);
-    for k in 0..3 { clip(&mut mesh, k, r[k].1, 1.0); clip(&mut mesh, k, r[k].0, -1.0) }
+    for k in 0..3 { clip(&mut mesh, k, r[k].1, 1.0); clip(&mut mesh, k, r[k].0, -1.0); }
     if mesh.tri.is_empty() { return Err("No surface was found in this box".into()) }
     let big = size.iter().fold(0.0f64, |m, x| m.max(*x));
     let reason = if f.sure { format!("The surface is found on a {n}×{n}×{n} grid; interval arithmetic proved {}% of the box empty, but a sheet thinner than a grid cell could be missed", empty * 100 / (nb * nb * nb)) } else { format!("The surface is found on a {n}×{n}×{n} grid, so details smaller than a cell could be missed") };
@@ -628,9 +688,12 @@ pub fn points3(sets: Vec<Vec<P3>>, want: &Want3) -> Result<Scene, String> {
     for k in 0..3 { let w = 0.04 * (hi[k] - lo[k]); lo[k] -= w; hi[k] += w }
     for (k, r) in [want.x, want.y, want.z].into_iter().enumerate() { if let Some(r) = r { range_ok(r)?; lo[k] = r.0; hi[k] = r.1 } }
     let legend = if sets.len() > 1 { (0..sets.len()).map(|i| (i, want.names.get(i).cloned().unwrap_or_else(|| format!("Set {}", i + 1)))).collect() } else { vec![] };
-    let points = sets.into_iter().enumerate().map(|(i, s)| (s, Paint::Series(i))).collect();
+    let all: usize = sets.iter().map(|s| s.len()).sum();
+    let points: Vec<(Vec<P3>, Paint)> = sets.into_iter().enumerate().map(|(i, s)| (s.into_iter().filter(|p| (0..3).all(|k| p[k] >= lo[k] && p[k] <= hi[k])).collect(), Paint::Series(i))).collect();
+    let out = all - points.iter().map(|p| p.0.len()).sum::<usize>();
+    let notes = if out > 0 { vec![format!("{out} of {all} points lie outside this box or aren't finite numbers.")] } else { vec![] };
     Ok(scene3(
         Scene3 { lo, hi, ratio: [1.0, 1.0, 0.7], labels: labels(want, ["x", "y", "z"]), surfaces: vec![], curves: vec![], points, legend, axes: true },
-        Status { grade: Grade::Exact, reason: "Every point is drawn where the data puts it".into() }, vec![],
+        Status { grade: Grade::Exact, reason: "Every point is drawn where the data puts it".into() }, notes,
     ))
 }

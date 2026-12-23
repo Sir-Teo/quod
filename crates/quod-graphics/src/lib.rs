@@ -12,6 +12,7 @@
 //! assert!(s.svg(&Default::default()).starts_with("<svg"));
 //! ```
 pub mod color;
+mod complex;
 pub mod curve;
 pub mod data;
 mod draw;

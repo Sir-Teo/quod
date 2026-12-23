@@ -6,14 +6,15 @@
 //   });
 //   p.update(scene); p.destroy();
 //
-// Solid scenes (dim 3) are handed to plot3d.js. No libraries.
+// Solid scenes (dim 3) are handed to plot3d.js. Damaged scenes and failed callbacks give a
+// plain message, never an exception. No libraries.
 'use strict';
 (() => {
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter(k => k != null)); return n; };
 const CSS = `
 .qp{--q0:var(--s1,#257de0);--q1:var(--s2,#f47230);--q2:var(--s3,#00b894);--q3:var(--s4,#f2a600);--q4:var(--s5,#ee7fac);--q5:var(--s6,#008a17);--q6:var(--s7,#6a4ce2);--q7:var(--s8,#ec4647);
 --qbg:var(--page,#fff);--qink:var(--ink,#191919);--qdim:var(--dim,#5f5f5f);--qgrid:var(--rule,#e7e7e7);--qaxis:var(--axis,#a8a8a8);
-margin:0;color:var(--qink);font:14px/1.45 var(--ui,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif);position:relative}
+margin:0;background:var(--qbg);color:var(--qink);font:14px/1.45 var(--ui,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif);position:relative}
 .qp *{box-sizing:border-box}
 .qp-title{font-weight:600;font-size:15px;margin:0 0 4px}
 .qp-legend{display:flex;flex-wrap:wrap;gap:2px 16px;margin:0 0 6px}
@@ -39,6 +40,8 @@ margin:0;color:var(--qink);font:14px/1.45 var(--ui,system-ui,-apple-system,"Sego
 .qp-controls input[type=range]{width:100%;min-height:24px;margin:0;accent-color:var(--q0)}
 .qp-controls select{font:inherit;color:inherit;background:var(--qbg);border:1px solid var(--qaxis);border-radius:4px;padding:5px 8px;justify-self:start}
 .qp-controls output{font-variant-numeric:tabular-nums}
+.qp-oops{margin:8px 0 0;font-size:13px;max-width:68ch;border-left:3px solid var(--q7);padding:2px 0 2px 10px}
+.qp-oops[hidden]{display:none}
 .qp-status{margin:10px 0 0;color:var(--qdim);max-width:68ch;font-size:13px}
 .qp-status strong{color:var(--qink);font-weight:600}
 .qp-status ul{margin:4px 0 0;padding:0 0 0 1.2em}
@@ -164,9 +167,53 @@ function status(scene) {
   return box;
 }
 
+// ---------- scenes that can't be trusted ----------
+const isNum = v => typeof v === 'number' && isFinite(v), isText = v => typeof v === 'string', isList = (v, f) => Array.isArray(v) && v.every(f);
+const three = v => isList(v, isNum) && v.length === 3, flat = v => isList(v, p => isList(p, isNum));
+const PARTS = {
+  line: i => flat(i.p), area: i => flat(i.p), arrow: i => isList(i.p, isNum) && i.p.length >= 4, dots: i => isList(i.p, isNum),
+  dense: i => flat(i.b), unresolved: i => flat(i.b), rule: i => isNum(i.at), text: i => isList(i.at, isNum) && isText(i.t), arrows: i => flat(i.p) && isNum(i.cell),
+  bars: i => isList(i.b, b => Array.isArray(b) && b.slice(0, 5).every(isNum)),
+  raster: i => isList(i.rect, isNum) && i.rect.length === 4 && [i.nx, i.ny, i.lo, i.hi].every(isNum) && isText(i.f32) && isList(i.levels, isNum),
+};
+/** What is wrong with a scene, or '' when nothing is. */
+function fault(s) {
+  if (!s || typeof s !== 'object') return 'there is no scene';
+  if (s.dim !== 2 && s.dim !== 3) return 'it does not say whether it is flat or solid';
+  if (!GRADE[s.grade] || !isText(s.reason)) return 'it does not say how far it can be trusted';
+  if (!isList(s.notes, isText) || !isList(s.legend, l => Array.isArray(l) && isNum(l[0]) && isText(l[1]))) return 'its notes or legend are damaged';
+  if (!isList(s.controls || [], c => c && isText(c.name) && (c.k === 'slider' ? [c.lo, c.hi, c.step, c.init].every(isNum) : isList(c.options, isText)))) return 'its controls are damaged';
+  if (s.dim === 3) {
+    if (!three(s.lo) || !three(s.hi) || !three(s.ratio) || !s.lo.every((v, k) => v < s.hi[k]) || !isList(s.labels, isText) || s.labels.length !== 3) return 'its box is damaged';
+    return isList(s.surfaces, q => q && [q.pos, q.nor, q.uv, q.idx].every(isText) && isList(q.lines, isNum)) && isList(s.curves, q => q && flat(q.p)) && isList(s.points, q => q && isList(q.p, isNum)) ? '' : 'its shapes are damaged';
+  }
+  for (const a of [s.x, s.y]) if (!a || !isNum(a.lo) || !isNum(a.hi) || !(a.lo < a.hi) || (a.log && !(a.lo > 0)) || !isList(a.names, n => Array.isArray(n) && isNum(n[0]) && isText(n[1]))) return 'its axes are damaged';
+  if (!isList(s.features, f => f && isText(f.text) && isText(f.k) && GRADE[f.grade])) return 'its list of notable points is damaged';
+  const bad = Array.isArray(s.items) ? s.items.find(i => !i || !Object.hasOwn(PARTS, i.k) || !PARTS[i.k](i)) : {};
+  return bad === undefined ? '' : `it has a part that is damaged or unknown${bad && isText(bad.k) ? ` (${bad.k})` : ''}`;
+}
 function mount(host, first, opts = {}) {
   style();
-  if (first.dim === 3) return window.QuodPlot3D.mount(host, first, opts);
+  let inner, kind;
+  const sorry = why => { const fig = el('figure', { className: 'qp' }, el('div', { className: 'qp-oops', textContent: `This picture can't be shown: ${why}.` })); fig.firstChild.setAttribute('role', 'alert'); host.append(fig); return { destroy() { fig.remove(); } }; };
+  const open = s => {
+    const why = fault(s) || (s.dim === 3 && !window.QuodPlot3D ? 'plot3d.js is not loaded' : ''), before = host.childNodes.length;
+    kind = why ? 0 : s.dim;
+    try { inner = why ? sorry(why) : (kind === 3 ? window.QuodPlot3D.solid : plane)(host, s, opts); }
+    catch (e) { kind = 0; while (host.childNodes.length > before) host.lastChild.remove(); inner = sorry(`its data is damaged (${e.message})`); }
+  };
+  open(first);
+  return {
+    update(s) { const why = kind && fault(s); if (why) inner.complain(`The new picture can't be shown: ${why}. This is the one before it.`); else if (kind && s.dim === kind) inner.update(s); else { inner.destroy(); open(s); } },
+    get view() { return inner.view; },
+    destroy() { inner.destroy(); },
+  };
+}
+/** Where the pictures say what went wrong. */
+const oops = () => { const n = el('div', { className: 'qp-oops', hidden: true }); n.setAttribute('role', 'status'); return { n, say: t => { if (n.textContent !== t) n.textContent = t; n.hidden = !t; } }; };
+const failed = e => `The picture could not be redrawn${e && e.message ? `: ${String(e.message).replace(/\.$/, '')}` : ''}. This is the last one that worked.`;
+
+function plane(host, first, opts) {
   let scene = first, home, view, hidden = new Set(), W = 0, H = 0, box = {}, cache = new Map(), dark = false, ink = {};
   let trace = null, focusPoint = null, timer = 0, ticket = 0, frame = 0, tween = 0, drag = null;
   const fig = el('figure', { className: 'qp' });
@@ -180,12 +227,15 @@ function mount(host, first, opts = {}) {
   const btn = (text, label, f) => { const b = el('button', { type: 'button', textContent: text, title: label }); b.setAttribute('aria-label', label); b.addEventListener('click', f); return b; };
   const back = btn('Reset', 'Reset the view', () => go(home));
   const bar = el('div', { className: 'qp-bar' }, btn('+', 'Zoom in', () => zoom(0.6)), btn('−', 'Zoom out', () => zoom(1 / 0.6)), back, btn('Save image', 'Save as a PNG image', save));
-  let stat = el('div'), points = el('details'), ctl = null;
-  fig.append(title, legend, stage, bar, live);
+  let stat = el('div'), points = el('details'), ctl = null, tabled = false;
+  const warn = oops();
+  fig.append(title, legend, stage, warn.n, bar, live);
   host.append(fig);
   const g = canvas.getContext('2d');
 
   // ---------- axes ----------
+  /** Whether a place lies in the part of the plane this scene was computed for. */
+  const known = (a, v) => { const [p, q, u] = [fwd(a, a.lo), fwd(a, a.hi), fwd(a, v)], e = 1e-9 * (q - p); return u >= p - e && u <= q + e; };
   const fwd = (a, v) => a.log ? (v > 0 ? Math.log10(v) : NaN) : v;
   const inv = (a, u) => a.log ? 10 ** u : u;
   const X = v => box.l + (fwd(scene.x, v) - view.x[0]) / (view.x[1] - view.x[0]) * box.w;
@@ -485,9 +535,10 @@ function mount(host, first, opts = {}) {
       const rows = [], dots = [];
       for (const i of gs) {
         const v = valueAt(i, x), n = label(i.c);
-        if (Array.isArray(v)) rows.push([i.c, `between ${sayY(v[0])} and ${sayY(v[1])}`, n]);
+        if (!known(scene.x, x)) rows.push([i.c, 'not computed here', n]);
+        else if (Array.isArray(v)) rows.push([i.c, `between ${sayY(v[0])} and ${sayY(v[1])}`, n]);
         else if (v == null) rows.push([i.c, 'undefined', n]);
-        else { const inside = Y(v) >= box.t && Y(v) <= box.t + box.h; rows.push([i.c, inside ? sayY(v) : v > unY(box.t) ? 'above this view' : 'below this view', n]); if (inside) dots.push([x, v, i.c]); }
+        else { const inside = Y(v) >= box.t && Y(v) <= box.t + box.h; const past = v > unY(box.t + box.h / 2) ? 'above' : 'below'; rows.push([i.c, !inside ? `${past} this view` : known(scene.y, v) ? sayY(v) : `${past} what was computed`, n]); if (inside && known(scene.y, v)) dots.push([x, v, i.c]); }
       }
       trace = { x, y: dots.length ? dots[0][1] : null, line: true, dots, rows, head: `${scene.x.label || 'x'} = ${sayX(x)}` };
       return;
@@ -536,22 +587,24 @@ function mount(host, first, opts = {}) {
 
   // ---------- moving the view ----------
   const same = (a, b) => ['x', 'y'].every(k => a[k].every((v, i) => Math.abs(v - b[k][i]) < 1e-9 * (Math.abs(b[k][1] - b[k][0]) || 1)));
-  const legal = v => ['x', 'y'].every(k => { const w = v[k][1] - v[k][0], m = Math.max(Math.abs(v[k][0]), Math.abs(v[k][1])); return w > 1e-9 * m && w > 1e-12 && w < 1e12; });
+  const legal = v => ['x', 'y'].every(k => { const w = v[k][1] - v[k][0], m = Math.max(Math.abs(v[k][0]), Math.abs(v[k][1])); const h = home[k][1] - home[k][0]; return isFinite(m) && w > 1e-9 * m && w > 1e-12 * h && w < 1e6 * h && (!scene[k].log || m < 300); });
   function set(v) {
     if (!legal(v)) return;
     view = v;
     back.disabled = same(view, home);
     draw();
     clearTimeout(timer);
-    if (opts.resample && scene.live) timer = setTimeout(refresh, 140);
+    if (!scene.live) return;
+    if (opts.resample) timer = setTimeout(refresh, 140);
+    else warn.say(same(view, home) || ['x', 'y'].every(k => known(scene[k], inv(scene[k], view[k][0])) && known(scene[k], inv(scene[k], view[k][1]))) ? '' : `Only x from ${num(scene.x.lo, 3)} to ${num(scene.x.hi, 3)} and y from ${num(scene.y.lo, 3)} to ${num(scene.y.hi, 3)} was computed; there may be more outside it.`);
   }
   async function refresh() {
     const n = ++ticket, a = s => [inv(scene.x, s[0]), inv(scene.x, s[1])], b = s => [inv(scene.y, s[0]), inv(scene.y, s[1])];
     stage.classList.add('busy');
     try {
       const s = await opts.resample({ x: a(view.x), y: b(view.y), width: Math.round(box.w), height: Math.round(box.h) });
-      if (n === ticket && s) take(s);
-    } catch { /* keep the picture that is already there */ }
+      if (n === ticket) take(s);
+    } catch (e) { if (n === ticket) warn.say(failed(e)); }
     if (n === ticket) stage.classList.remove('busy');
   }
   function go(to) {
@@ -600,7 +653,7 @@ function mount(host, first, opts = {}) {
   const up = e => { const p = pos(e); fingers.delete(e.pointerId); if (drag && drag.at && !drag.moved && e.type === 'pointerup') point(...p); if (!fingers.size) { drag = null; canvas.classList.remove('drag'); } };
   canvas.addEventListener('pointerup', up);
   canvas.addEventListener('pointercancel', up);
-  canvas.addEventListener('pointerleave', () => { if (!fingers.size && document.activeElement !== canvas) leave(); });
+  canvas.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch' && !fingers.size && document.activeElement !== canvas) leave(); });
   canvas.addEventListener('wheel', e => {
     // plain scrolling belongs to the page until the picture has been clicked
     if (!e.ctrlKey && !e.metaKey && document.activeElement !== canvas) return;
@@ -608,23 +661,47 @@ function mount(host, first, opts = {}) {
     set(scaled(Math.exp(Math.max(-60, Math.min(60, e.deltaY)) * 0.004), ...pos(e)));
   }, { passive: false });
   canvas.addEventListener('dblclick', e => go(scaled(0.5, ...pos(e))));
-  let cursor = 0.5;
+  let cursor = 0.5, at = 0;
+  /** Places to step through with the arrow keys when the picture isn't a graph over x. */
+  function stops() {
+    const bars = scene.items.find(i => i.k === 'bars');
+    if (bars) return bars.b.map((b, k) => ({ bar: [bars, k], x: bars.h ? b[3] : (b[0] + b[1]) / 2, y: bars.h ? (b[0] + b[1]) / 2 : b[3], dots: [], rows: [[b[4], b[5]]] })).filter(t => !hidden.has(t.rows[0][0]));
+    const spot = (x, y, c, text) => ({ x, y, dots: [[x, y, c]], rows: [[c, text || `(${sayX(x)}, ${sayY(y)})`, text ? '' : label(c)]] });
+    let out = marked().map(f => spot(f.x, f.y, f.s, f.text));
+    const seen = i => typeof i.c === 'number' && !hidden.has(i.c);
+    if (!out.length) for (const i of scene.items) if (i.k === 'dots' && seen(i)) for (let k = 0; k < i.p.length; k += 2) out.push(spot(i.p[k], i.p[k + 1], i.c));
+    if (!out.length) for (const i of scene.items) if (i.k === 'line' && seen(i)) for (const p of i.p) { const n = Math.max(2, 2 * Math.floor(p.length / 32)); for (let k = 0; k + 1 < p.length; k += n) out.push(spot(p[k], p[k + 1], i.c)); }
+    out = out.filter(t => X(t.x) >= box.l - 1 && X(t.x) <= box.l + box.w + 1 && Y(t.y) >= box.t - 1 && Y(t.y) <= box.t + box.h + 1);
+    return out.sort((a, b) => a.x - b.x || a.y - b.y);
+  }
+  /** Move the reading by keyboard. */
+  function read(d) {
+    const gs = graphs();
+    if (scene.items.some(i => i.k === 'raster') || (scene.live && gs.length && gs.every(i => i.graph))) {
+      cursor = Math.min(Math.max((trace ? (X(trace.x) - box.l) / box.w : cursor) + d * 0.01, 0), 1);
+      point(box.l + cursor * box.w, box.t + box.h / 2, true);
+      return;
+    }
+    const s = stops();
+    if (!s.length) return;
+    at = Math.min(Math.max(at + d, 0), s.length - 1);
+    trace = s[at];
+    showTip(true);
+    draw();
+  }
   canvas.addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const s = e.shiftKey, dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
     if (dir && (s || dir[1])) { set(shifted(-dir[0] * box.w * 0.08, -dir[1] * box.h * 0.08)); }
-    else if (dir) {
-      const bars = scene.items.find(i => i.k === 'bars'), st = bars ? 1 / Math.max(bars.b.length * 2, 1) : 0.01;
-      cursor = Math.min(Math.max((trace && !trace.bar ? (X(trace.x) - box.l) / box.w : cursor) + dir[0] * st, 0), 1);
-      point(box.l + cursor * box.w, box.t + box.h / 2, true);
-    } else if (e.key === '+' || e.key === '=') zoom(0.6);
+    else if (dir) read(dir[0]);
+    else if (e.key === '+' || e.key === '=') zoom(0.6);
     else if (e.key === '-') zoom(1 / 0.6);
     else if (e.key === '0' || e.key === 'Home') go(home);
     else if (e.key === 'Escape') leave();
     else return;
     e.preventDefault();
   });
-  canvas.addEventListener('focus', () => { if (canvas.matches(':focus-visible')) point(box.l + cursor * box.w, box.t + box.h / 2, true); });
+  canvas.addEventListener('focus', () => { if (canvas.matches(':focus-visible')) read(0); });
   canvas.addEventListener('blur', leave);
 
   // ---------- the parts around the picture ----------
@@ -654,7 +731,8 @@ function mount(host, first, opts = {}) {
     const table = el('details');
     table.append(el('summary', { textContent: 'Table of values' }));
     table.hidden = !gs.length && !scene.items.some(i => i.k === 'bars' || i.k === 'dots');
-    table.addEventListener('toggle', () => { if (table.open && table.childElementCount === 1) table.append(tabulate(gs)); });
+    table.addEventListener('toggle', () => { if (!table.isConnected) return; tabled = table.open; if (tabled && table.childElementCount === 1) table.append(tabulate(gs)); });
+    table.open = tabled && !table.hidden;
     stat.replaceWith(st);
     points.replaceWith(pts);
     stat = st;
@@ -670,7 +748,7 @@ function mount(host, first, opts = {}) {
       gs.forEach(i => head.push(label(i.c) || 'value'));
       const n = scene.x.pi ? null : 10;
       const xs = n ? [...Array(n + 1).keys()].map(k => inv(scene.x, view.x[0] + (view.x[1] - view.x[0]) * k / n)) : ticks(scene.x, view.x, 9).map(t => t[0]);
-      for (const x of xs) rows.push([sayX(x), ...gs.map(i => { const v = valueAt(i, x); return v == null ? 'undefined' : Array.isArray(v) ? `${num(v[0], 3)} to ${num(v[1], 3)}` : Y(v) < box.t || Y(v) > box.t + box.h ? 'out of view' : sayY(v); })]);
+      for (const x of xs) rows.push([sayX(x), ...gs.map(i => { const v = valueAt(i, x); return !known(scene.x, x) ? 'not computed' : v == null ? 'undefined' : Array.isArray(v) ? `${num(v[0], 3)} to ${num(v[1], 3)}` : Y(v) < box.t || Y(v) > box.t + box.h || !known(scene.y, v) ? 'out of view' : sayY(v); })]);
     } else {
       const b = scene.items.find(i => i.k === 'bars'), d = scene.items.filter(i => i.k === 'dots');
       if (b) { head.splice(0, 1, 'bar'); for (const r of b.b.slice(0, 200)) rows.push([r[5]]); }
@@ -686,6 +764,10 @@ function mount(host, first, opts = {}) {
     trace = t;
   }
   function take(s) {
+    const why = fault(s) || (s.dim === 2 ? '' : 'it is a solid picture');
+    if (why) throw Error(why);
+    warn.say('');
+    stage.classList.remove('busy');
     scene = s;
     cache.clear();
     if (trace && !trace.line) { trace = null; showTip(); }
@@ -697,27 +779,31 @@ function mount(host, first, opts = {}) {
     ctl = controls(scene, async v => {
       if (!opts.control) return;
       const n = ++ticket;
-      try { const s = await opts.control(v, same(view, home) ? null : { x: view.x.map(u => inv(scene.x, u)), y: view.y.map(u => inv(scene.y, u)) }); if (n === ticket && s) { const moved = !same(view, home); take(s); if (!moved) { home = start(s); view = start(s); } } } catch { /* keep the last good picture */ }
+      try { const s = await opts.control(v, same(view, home) ? null : { x: view.x.map(u => inv(scene.x, u)), y: view.y.map(u => inv(scene.y, u)) }); if (n === ticket) { const moved = !same(view, home); take(s); if (!moved) rehome(); } } catch (e) { if (n === ticket) { stage.classList.remove('busy'); warn.say(failed(e)); } }
     });
     if (ctl) stage.after(ctl);
   }
-  home = start(scene);
-  view = start(scene);
+  /** Back to the window the scene asks for, grown where circles need it to stay round. */
+  function rehome() {
+    view = start(scene);
+    frameBox();
+    home = { x: [...view.x], y: [...view.y] };
+    back.disabled = true;
+  }
   build();
   layout();
-  frameBox();
-  home = { x: [...view.x], y: [...view.y] };
-  back.disabled = true;
+  rehome();
   around();
   paintAll();
   const ro = new ResizeObserver(() => { const w = stage.clientWidth; if (w && Math.abs(w - W) > 0.5) { layout(); paintAll(); } });
   ro.observe(stage);
   const unwatch = watchTheme(() => { palette(); draw(); });
   return {
-    update(s) { scene = s; home = start(s); view = start(s); hidden.clear(); trace = null; showTip(); build(); layout(); around(); draw(); },
+    complain: warn.say,
+    update(s) { ticket++; clearTimeout(timer); cancelAnimationFrame(tween); hidden.clear(); trace = null; focusPoint = null; at = 0; cursor = 0.5; take(s); build(); layout(); rehome(); showTip(); draw(); },
     get view() { return { x: view.x.map(u => inv(scene.x, u)), y: view.y.map(u => inv(scene.y, u)) }; },
-    destroy() { ro.disconnect(); unwatch(); cancelAnimationFrame(frame); cancelAnimationFrame(tween); clearTimeout(timer); fig.remove(); },
+    destroy() { ticket++; ro.disconnect(); unwatch(); cancelAnimationFrame(frame); cancelAnimationFrame(tween); clearTimeout(timer); fig.remove(); },
   };
 }
-window.QuodPlot = { mount, num, linear, bytes, el, style, controls, status, watchTheme, isDark, still, sequential };
+window.QuodPlot = { mount, num, linear, bytes, el, controls, status, watchTheme, isDark, still, sequential, fault, oops, failed };
 })();

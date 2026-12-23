@@ -191,10 +191,20 @@ pub fn flat(s: &Scene, f: &Scene2, o: &Options) -> String {
             Item::Lines { style, paths } => { let p = path(paths, false, &mut busy); if !p.is_empty() { let _ = write!(d.o, "<path d=\"{p}\" fill=\"none\" {}/>", stroke(style)); } }
             Item::Area { style, loops } => { let p = path(loops, true, &mut busy); if !p.is_empty() { let _ = write!(d.o, "<path d=\"{p}\" fill=\"{}\" fill-opacity=\"{}\" fill-rule=\"evenodd\"/>", paint(style.paint, false), style.alpha); } }
             Item::Dots { style, pts, open, size, .. } => {
+                if !open && *size < 3.0 {
+                    // a big cloud is one path of round dots, at most one for every pixel
+                    let (mut seen, mut p) = (std::collections::HashSet::new(), String::new());
+                    for q in pts {
+                        let (x, y) = (px(q[0]), py(q[1]));
+                        if x.abs() < 1e5 && y.abs() < 1e5 && seen.insert((x.round() as i32, y.round() as i32)) { let _ = write!(p, "M{x:.1} {y:.1}h0"); busy.push((x, y)) }
+                    }
+                    let _ = write!(d.o, "<path d=\"{p}\" stroke=\"{}\" stroke-width=\"{}\" stroke-linecap=\"round\"/>", paint(style.paint, false), 2.0 * size);
+                    continue;
+                }
                 for p in pts {
                     let (x, y) = (px(p[0]), py(p[1]));
                     let c = paint(style.paint, false);
-                    let a = if *open { format!("fill=\"var(--bg)\" stroke=\"{c}\" stroke-width=\"2\"") } else if *size >= 3.0 { format!("fill=\"{c}\" stroke=\"var(--bg)\" stroke-width=\"1.5\"") } else { format!("fill=\"{c}\"") };
+                    let a = if *open { format!("fill=\"var(--bg)\" stroke=\"{c}\" stroke-width=\"2\"") } else { format!("fill=\"{c}\" stroke=\"var(--bg)\" stroke-width=\"1.5\"") };
                     let _ = write!(d.o, "<circle cx=\"{x:.1}\" cy=\"{y:.1}\" r=\"{size}\" {a}/>");
                     busy.push((x, y));
                 }

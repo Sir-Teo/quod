@@ -1,6 +1,5 @@
 //! The picture as data: everything a renderer needs, and how far to trust it.
 use crate::mesh::Scene3;
-use crate::ticks::number;
 
 /// How strongly something is known.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -292,8 +291,4 @@ impl Scene {
     pub fn table(&self) -> Vec<String> {
         match &self.view { View::Flat(s) => s.features.iter().map(|f| f.text.clone()).collect(), View::Solid(_) => vec![] }
     }
-}
-/// "≈ 1.234" with six digits, or the exact name.
-pub fn approx(v: f64) -> String {
-    format!("≈ {}", number(v, 6))
 }

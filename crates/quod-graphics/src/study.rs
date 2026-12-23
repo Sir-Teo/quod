@@ -1,10 +1,11 @@
 //! What is worth seeing on the graph of y = f(x): zeros, turning points, breaks,
 //! asymptotes and a good window. Zeros are isolated by interval bisection with a
 //! monotonicity test, so nothing in range is missed unless the search says so.
+use crate::complex::real_form;
 use crate::curve::{self, sgn, side, simplest, Axis, Graph, Side, What, J1};
 use crate::iv::Iv;
 use crate::prog::{breaks_at, exact, fraction, Ex, Ext, Prog, J};
-use crate::scene::{approx, Feature, Grade, Kind};
+use crate::scene::{Feature, Grade, Kind};
 use crate::ticks::{number, pi_label};
 use quod_expr::Expr;
 use quod_num::Rat;
@@ -42,10 +43,15 @@ impl Loc {
     pub fn mid(&self) -> f64 {
         match &self.ex { Some(r) => r.to_f64(), None => 0.5 * self.lo + 0.5 * self.hi }
     }
-    /// "= 3/2" when exact, otherwise "≈ 1.5".
-    fn say(&self, exact: bool) -> String {
-        match &self.name { Some(n) if exact => format!("= {n}"), _ => approx(self.mid()) }
+    /// "= 3/2" when exact, otherwise "≈ 1.5", with enough digits to tell it from anything `d` away.
+    fn say(&self, exact: bool, d: f64) -> String {
+        match &self.name { Some(n) if exact => format!("= {n}"), _ => close(self.mid(), d) }
     }
+}
+/// "≈ v" with at least six digits, and as many as it takes to be off by less than d/1000.
+pub(crate) fn close(v: f64, d: f64) -> String {
+    let n = (6..15).find(|n| format!("{:.*e}", n - 1, v).parse::<f64>().is_ok_and(|r| (r - v).abs() <= 1e-3 * d)).unwrap_or(15);
+    format!("≈ {}", number(v, n))
 }
 fn number_frac(p: i64, q: i64) -> String {
     let s = if p < 0 { "−" } else { "" };
@@ -87,6 +93,7 @@ pub struct Study {
 impl Func {
     pub fn new(e: &Expr, x: &Expr, ext: &[Ext]) -> Result<Func, String> {
         let vars = std::slice::from_ref(x);
+        let e = &real_form(e)?;
         let f = Prog::new(e, vars, ext)?;
         let (n, d) = fraction(e);
         let parts = if d.is_int(1) { None } else { Some((Prog::new(&n, vars, ext)?, Prog::new(&d, vars, ext)?, n, d)) };
@@ -102,7 +109,7 @@ impl Func {
         let i = self.f.iv(&[Iv::pt(x)]);
         if i.width() <= 1e-6 * (1.0 + i.mag()) || i.mag() > 1e12 { v } else { f64::NAN }
     }
-    fn exact(&self, l: &Loc) -> Option<Ex> {
+    pub(crate) fn exact(&self, l: &Loc) -> Option<Ex> {
         Some(exact(&self.e, &self.x, l.ex.as_ref()?)?.0)
     }
     /// Does the exact name of this place satisfy f = 0 (order 0) or f' = 0 (order 1)?
@@ -168,8 +175,17 @@ impl Func {
                     match (l, r) {
                         (Some(s), Some(t)) if s == t => continue,
                         (Some(s), Some(t)) => {
-                            // bisect, keeping proven signs at both ends
-                            let (mut lo, mut hi) = (p, q);
+                            // interval Newton first, then bisect for the last bits
+                            let (mut lo, mut hi, mut slope) = (p, q, dg);
+                            for _ in 0..20 {
+                                let m = 0.5 * lo + 0.5 * hi;
+                                let i = Iv::pt(m).sub(look(m, m).0.div(slope));
+                                let (l, h) = (lo.max(i.lo), hi.min(i.hi));
+                                if !i.good() || !(l <= h && h - l < 0.5 * (hi - lo)) { break }
+                                (lo, hi) = (l, h);
+                                slope = look(lo, hi).1;
+                                if !slope.good() || slope.has(0.0) { break }
+                            }
                             for _ in 0..200 {
                                 let m = 0.5 * lo + 0.5 * hi;
                                 if m <= lo || m >= hi { break }
@@ -232,17 +248,35 @@ impl Func {
                 }
                 let v = self.at(c);
                 if lone.is_some() && v.abs() < 1e-12 * scale.max(1e-300) { out.push(Zero { at, grade: Grade::Estimate, turn }) }
-            } else if order == 1 && g.good() && g.mag() < 1e-7 * scale.max(1e-300) && lone.is_some_and(|(s, t)| s != t) {
-                out.push(Zero { at, grade: Grade::Estimate, turn: lone.unwrap() });
+                else if g.good() && lone.is_none() { done = false }
+            } else if order == 1 && self.f.iv(&[Iv::new(p, q)]).good() {
+                // f is unbroken here although its slope can't be settled: a corner, or a flat spot
+                match lone {
+                    Some((s, t)) if s != t => out.push(Zero { at, grade: Grade::Estimate, turn: (s, t) }),
+                    Some(_) => {}
+                    None => done = false,
+                }
             }
         }
         for z in &mut out {
-            if z.grade == Grade::Rigorous && self.vanishes(&z.at, order) {
-                z.grade = Grade::Exact;
-            }
+            // a corner of |u| sits exactly where u = 0
+            let corner = |z: &Zero| order == 1 && z.at.ex.as_ref().is_some_and(|v| self.e.any(&mut |s| s.args_of("Abs").is_some_and(|a| exact(&a[0], &self.x, v).is_some_and(|r| r.0.is_zero()))));
+            if z.grade == Grade::Rigorous && (self.vanishes(&z.at, order) || corner(z)) { z.grade = Grade::Exact }
         }
         out.sort_by(|a, b| a.at.lo.total_cmp(&b.at.lo));
         out.dedup_by(|a, b| a.at.lo <= b.at.hi);
+        // a multiple zero is surrounded by places where rounding hides the sign: not zeros of their own
+        let sure: Vec<(f64, f64)> = out.iter().filter(|z| z.grade != Grade::Estimate).map(|z| (z.at.lo, z.at.hi)).collect();
+        let n = out.len();
+        out.retain(|z| z.grade != Grade::Estimate || !sure.iter().any(|s| {
+            if (s.0 - z.at.lo).abs() > 1e-4 * w { return false }
+            let (p, q) = (s.0.min(z.at.lo), s.1.max(z.at.hi));
+            let (v, d) = look(p, q);
+            let m = 0.5 * p + 0.5 * q;
+            let v = v.meet(look(m, m).0.add(d.mul(Iv::new(p, q).sub(Iv::pt(m)))));
+            v.finite() && v.mag() < 1e-9 * scale
+        }));
+        done &= out.len() == n;
         if let Some((_, d, _, de)) = &self.parts {
             // where the denominator vanishes too there is a hole or a pole, not a zero
             out.retain(|z| !d.iv(&[Iv::new(z.at.lo, z.at.hi)]).has(0.0) && !z.at.ex.as_ref().and_then(|v| exact(de, &self.x, v)).is_some_and(|v| v.0.is_zero()));
@@ -347,6 +381,10 @@ impl Func {
             let (p, q) = (self.f.iv(&[Iv::new(lo - d, lo)]), self.f.iv(&[Iv::new(hi, hi + d)]));
             if p.good() && q.good() && (p.hi < q.lo || q.hi < p.lo) { grade = Grade::Rigorous }
         }
+        if kind == Some(Kind::Edge) && left == Side::None && gap(l) && r == Some(What::Line) || kind == Some(Kind::Edge) && right == Side::None && gap(r) && l == Some(What::Line) {
+            // proved undefined on one side and proved unbroken on the other
+            grade = Grade::Rigorous
+        }
         let named = at.ex.as_ref().is_some_and(|v| breaks_at(&self.e, &self.x, v));
         if kind == Some(Kind::Hole) && named && value.is_nan() && self.soft(&at).is_some() { grade = Grade::Exact }
         Some(Break { named, at, kind, left, right, grade, value })
@@ -373,6 +411,7 @@ impl Func {
         q.good().then_some(q)
     }
     pub fn study(&self, a: f64, b: f64, max: usize) -> Study {
+        let max = self.f.allow(max);
         let (breaks, gaps, k1) = self.breaks(a, b, max);
         let (roots, k2, flat_zero) = self.zeros(0, a, b, max);
         let (mut turns, k3, _) = self.zeros(1, a, b, max);
@@ -397,10 +436,11 @@ impl Func {
         }
         let v = [far(4), far(5), far(6)];
         if v.iter().any(|x| !x.is_finite()) { return None }
-        // sample between the powers of ten as well, or a periodic function could look settled
+        // a limit shows as steps that shrink; Log[Log[x]] creeps on forever.
+        // Sample between the powers of ten as well, or a periodic function could look settled
         let more = [s * 23_456.7, s * 345_678.9, s * 912_345.6].map(|x| self.at(x));
         let c = v[2];
-        let ok = more.iter().chain(&v).all(|x| (x - c).abs() < 1e-3 * (1.0 + c.abs())) && (v[1] - c).abs() <= (v[0] - c).abs();
+        let ok = more.iter().chain(&v).all(|x| (x - c).abs() < 1e-3 * (1.0 + c.abs())) && (v[1] - c).abs() <= 0.5 * (v[0] - v[1]).abs() + 1e-12 * (1.0 + c.abs());
         if !ok { return None }
         // follow the last two steps to where they are heading
         let (p, q) = (v[1] - v[0], v[2] - v[1]);
@@ -420,8 +460,11 @@ fn snap(v: f64) -> f64 {
     simplest(v - 2e-6, v + 2e-6).filter(|r| r.1 <= 60).map_or(v, |(p, q)| p as f64 / q as f64)
 }
 
-pub fn features(f: &Func, s: &Study, series: usize) -> Vec<Feature> {
+/// The notable points as sentences, for a picture `w` wide.
+pub fn features(f: &Func, s: &Study, series: usize, w: f64) -> Vec<Feature> {
     let mut out = vec![];
+    let all: Vec<f64> = s.roots.iter().chain(&s.turns).map(|z| z.at.mid()).chain(s.breaks.iter().map(|b| b.at.mid())).collect();
+    let far = |x: f64| all.iter().map(|o| (o - x).abs()).filter(|d| *d > 1e-9 * w).fold(w, f64::min);
     let y_of = |z: &Loc| {
         if let Some(s) = f.exact(z).and_then(|v| Some((v.to_f64(), show(&v)?))) { return (s.0, s.1, true) }
         let v = f.at(z.mid());
@@ -433,7 +476,7 @@ pub fn features(f: &Func, s: &Study, series: usize) -> Vec<Feature> {
         let ex = z.grade == Grade::Exact;
         out.push(Feature {
             kind: Kind::Root, series, x: z.at.mid(), y: 0.0, lo: z.at.lo, hi: z.at.hi, grade: z.grade,
-            text: format!("Root at x {}", z.at.say(ex)),
+            text: format!("Root at x {}", z.at.say(ex, if z.grade == Grade::Estimate { f64::INFINITY } else { far(z.at.mid()) })),
         });
     }
     for z in &s.turns {
@@ -441,28 +484,28 @@ pub fn features(f: &Func, s: &Study, series: usize) -> Vec<Feature> {
         let max = z.turn.0 > 0;
         out.push(Feature {
             kind: if max { Kind::Max } else { Kind::Min }, series, x: z.at.mid(), y, lo: z.at.lo, hi: z.at.hi, grade: z.grade,
-            text: format!("Local {} at x {}, value {}{ys}", if max { "maximum" } else { "minimum" }, z.at.say(z.grade == Grade::Exact), if ey && z.grade == Grade::Exact { "" } else { "≈ " }),
+            text: format!("Local {} at x {}, value {}{ys}", if max { "maximum" } else { "minimum" }, z.at.say(z.grade == Grade::Exact, far(z.at.mid())), if ey && z.grade == Grade::Exact { "" } else { "≈ " }),
         });
     }
     for b in &s.breaks {
         let Some(kind) = b.kind else {
             if b.value.is_nan() && b.named && b.left == Side::None && b.right == Side::None {
                 let x = b.at.mid();
-                out.push(Feature { kind: Kind::Hole, series, x, y: f64::NAN, lo: b.at.lo, hi: b.at.hi, grade: Grade::Estimate, text: format!("Undefined at x {}, and values nearby don't settle", b.at.say(true)) });
+                out.push(Feature { kind: Kind::Hole, series, x, y: f64::NAN, lo: b.at.lo, hi: b.at.hi, grade: Grade::Estimate, text: format!("Undefined at x {}, and values nearby don't settle", b.at.say(true, w)) });
             }
             continue;
         };
         let ex = b.grade == Grade::Exact;
         let show = |s: Side| match s { Side::To(v, _) => number(snap(v), 6), Side::Up => "∞".into(), Side::Down => "−∞".into(), Side::None => "undefined".into() };
         let lim = |s: Side| if let Side::To(v, _) = s { snap(v) } else { f64::NAN };
-        let x = b.at.say(ex || b.named);
+        let x = b.at.say(ex || b.named, far(b.at.mid()));
         let (y, text) = match kind {
             Kind::Pole => (f64::NAN, format!("Vertical asymptote at x {x}")),
             Kind::Jump => (b.value, format!("Jump at x {x}, from {} to {}", show(b.left), show(b.right))),
             Kind::Hole => (lim(b.left), format!("Hole at x {x}: {}, though values nearby approach {}", if b.value.is_nan() { "undefined there".to_string() } else { format!("the value there is {}", number(b.value, 6)) }, show(b.left))),
             Kind::Edge => {
                 let (l, r) = (b.left != Side::None, b.right != Side::None);
-                (b.value, if !l && !r { format!("Single point at x {x}") } else { format!("{} defined {} x {x}", if r { "Starts being" } else { "Stops being" }, if r { "at" } else { "after" }) })
+                (b.value, if !l && !r { format!("Single point at x {x}") } else { format!("{} defined {} x {x}", if r { "Starts being" } else { "Stops being" }, if r != b.value.is_nan() { "at" } else { "after" }) })
             }
             _ => continue,
         };
@@ -480,13 +523,12 @@ pub struct Window {
 }
 /// Windows worth showing: first a close view of the interesting part, then a wider one.
 pub fn windows(fs: &[Func]) -> Vec<Window> {
-    let (mut pts, mut why) = (vec![], [0usize; 4]);
-    let (mut edges, mut gaps): (Vec<(f64, bool)>, bool) = (vec![], false);
-    let mut busy = false;
-    for r in [10.0, 100.0, 1000.0] {
-        (pts, edges, why, gaps) = (vec![], vec![], [0; 4], false);
+    struct Look { pts: Vec<f64>, edges: Vec<(f64, bool)>, why: [usize; 4], busy: bool }
+    let look = |r: f64| {
+        let (mut pts, mut edges, mut why, mut busy) = (vec![], vec![], [0; 4], false);
         for f in fs {
-            let s = f.study(-r, r, 6000);
+            // a touch off centre, so that a point at a round distance isn't cut in half
+            let s = f.study(-1.000_7 * r, 1.000_9 * r, 6000);
             pts.extend(s.roots.iter().map(|z| z.at.mid()));
             pts.extend(s.turns.iter().map(|z| z.at.mid()));
             why[0] += s.roots.len();
@@ -499,24 +541,37 @@ pub fn windows(fs: &[Func]) -> Vec<Window> {
                 }
                 pts.push(b.at.mid());
             }
-            gaps |= !s.gaps.is_empty();
             busy |= !s.complete;
         }
         pts.sort_by(f64::total_cmp);
         pts.dedup_by(|a, b| (*a - *b).abs() < 1e-9 * r);
-        if pts.len() >= 9 || (busy && !pts.is_empty()) { break }
+        Look { pts, edges, why, busy }
+    };
+    let mut l = look(10.0);
+    if l.busy && l.pts.len() >= 9 {
+        // too crowded to settle: come closer until everything in view is found
+        if let Some(c) = [1.0, 0.1, 1e-2, 1e-3, 1e-4].into_iter().map(look).find(|c| !c.busy && c.pts.len() >= 3) { l = c }
+    } else {
+        for r in [1e2, 1e3, 1e4, 1e5, 1e6] {
+            // go on while there is room for more, but past 1000 only when nothing nearer sets the scale
+            if l.pts.len() >= 9 || l.busy && !l.pts.is_empty() || r > 1e3 && l.pts.iter().any(|p| p.abs() < 0.03 * r) { break }
+            l = look(r);
+        }
     }
-    let _ = gaps;
+    let Look { mut pts, edges, why, busy } = l;
     let mut all = true;
     if pts.len() > 11 {
-        pts.sort_by(|a, b| a.abs().total_cmp(&b.abs()));
+        // points that crowd together without end, as in Sin[1/x], are best seen from outside
+        pts.sort_by(|a, b| if busy { b.abs().total_cmp(&a.abs()) } else { a.abs().total_cmp(&b.abs()) });
         pts.truncate(9);
+        // the search may have run out on one side only
+        if busy && pts.iter().all(|p| *p < 0.0) && fs.iter().any(|f| f.at(-pts[0]).is_finite()) { pts.extend(pts.clone().iter().map(|p| -p)) }
         pts.sort_by(f64::total_cmp);
         all = false;
     }
     let plural = |n: usize, w: &str| if n == 1 { format!("1 {w}") } else { format!("{n} {w}s") };
     let parts: Vec<String> = [(why[0], "root"), (why[1], "turning point"), (why[2], "break"), (why[3], "domain edge")].iter().filter(|p| p.0 > 0).map(|p| plural(p.0, p.1)).collect();
-    let mut reason = if parts.is_empty() { "No roots or turning points were found, so this is a window around 0".to_string() } else if all { format!("Chosen to show {}", parts.join(", ")) } else { "The pattern keeps repeating; this shows the part nearest 0".to_string() };
+    let mut reason = if parts.is_empty() { "No roots or turning points were found, so this is a window around 0".to_string() } else if all { format!("Chosen to show {}", parts.join(", ")) } else if busy { "There are more roots, turning points or breaks than can be listed; this shows the outermost found".to_string() } else { "The pattern keeps repeating; this shows the part nearest 0".to_string() };
     if fs.iter().any(|f| !f.f.sure) { reason += " (found by sampling)" }
     // a natural length for f near p: where the function changes by its own size
     let scale = |p: f64| fs.iter().filter_map(|f| {
