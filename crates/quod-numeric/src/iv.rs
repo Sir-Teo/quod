@@ -691,7 +691,8 @@ fn reduce(x: f64) -> (i64, Iv) {
     let p = 1300;
     let h = Ball::pi(p).mul(&Ball::rat(&Rat::frac(1, 2), p));
     let b = Ball::rat(&Rat::from_f64(x).unwrap(), p);
-    let q = b.div(&h).unwrap();
+    // `None` once the work of the question has been stopped: then nobody uses what comes out.
+    let Some(q) = b.div(&h) else { return (0, Iv::ALL) };
     let k = (&q.mid + &Int::ONE.shl(p - 1)).shr(p);
     // k is only a guess at the nearest multiple; r below is right whatever it is.
     let r = b.sub(&h.mul(&Ball::int(&k, p)));

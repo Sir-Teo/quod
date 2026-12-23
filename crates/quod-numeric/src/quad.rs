@@ -126,6 +126,7 @@ pub(crate) fn integrate_noisy(f: &dyn Fn(f64) -> f64, noise: Option<&dyn Fn(f64)
     let (mut v, mut e, mut floor) = (0.0, f64::INFINITY, 0.0);
     let mut broken = false;
     for i in 0..2000 {
+        crate::go_on()?;
         if i % 50 == 0 || i < 20 {
             (v, e, floor) = heap.iter().fold((0.0, 0.0, 0.0), |(v, e, f), p| (v + p.v, e + p.e, f + p.floor));
         }
@@ -355,6 +356,7 @@ pub fn enclose(p: &Program, a: Iv, b: Iv, tol: f64, max_panels: usize) -> R<Encl
     let mut n = 1;
     let sum = |h: &BinaryHeap<P>| h.iter().fold(Iv::ZERO, |s, p| s.add(p.3.unwrap_or(Iv::ALL)));
     while n < max_panels {
+        crate::go_on()?;
         if n % 16 == 0 || n < 16 {
             let total = sum(&heap);
             if total.is_bounded() && total.width() <= tol * (1.0 + total.mag()) {

@@ -98,6 +98,11 @@ pub type R<T> = Result<T, Refusal>;
 pub(crate) fn no<T>(kind: Kind, why: impl Into<String>) -> R<T> {
     Err(Refusal { kind, why: why.into() })
 }
+/// Everything here is counted where a formula is evaluated. Loops ask whether to go on: once the clock, the units or the
+/// stop button of the question have ended it, nobody uses what comes out.
+pub(crate) fn go_on() -> R<()> {
+    if quod_num::work::stopped() { no(Kind::Budget, "This computation was stopped.") } else { Ok(()) }
+}
 pub(crate) fn bad<T>(why: impl Into<String>) -> R<T> {
     no(Kind::BadInput, why)
 }

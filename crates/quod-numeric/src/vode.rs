@@ -86,6 +86,7 @@ pub fn enclose(p: &Program, t0: f64, y0: &[Iv], times: &[f64], o: &Options) -> R
     };
     for &goal in times {
         while t != goal {
+            crate::go_on()?;
             out.steps += 1;
             if out.steps > o.max_steps {
                 stop(&mut out, t, "the step limit was reached.");

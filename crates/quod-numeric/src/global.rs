@@ -84,6 +84,7 @@ pub fn minimize(p: &Program, domain: &[Iv], tol: f64, max_boxes: usize) -> R<Glo
     let mut boxes = 0;
     let least: Vec<f64> = domain.iter().map(|d| 1e-13 * d.width()).collect();
     while let Some(Node { lo, x }) = heap.pop() {
+        crate::go_on()?;
         if lo > best.0 {
             break; // everything left is higher
         }

@@ -90,6 +90,7 @@ pub fn nelder_mead(f: Fun, x0: &[f64], b: Bounds, max_evals: usize) -> R<Min> {
             evals += 1;
         }
         while evals < max_evals {
+            crate::go_on()?;
             s.sort_by(|a, b| a.0.total_cmp(&b.0));
             if s[0].0 == f64::NEG_INFINITY || s[0].0 < -1e300 {
                 return unbounded();
@@ -164,6 +165,7 @@ pub fn bfgs(fg: FunGrad, x0: &[f64], b: Bounds, max_iter: usize) -> R<Min> {
     let mut fix = held(&x, &g);
     let mut small = 0;
     for it in 0..max_iter {
+        crate::go_on()?;
         let free = |g: &[f64], fix: &[bool]| -> Vec<f64> { g.iter().zip(fix).map(|(g, f)| if *f { 0.0 } else { *g }).collect() };
         let gf = free(&g, &fix);
         let gn = gf.iter().fold(0.0f64, |m, v| m.max(v.abs()));
@@ -284,6 +286,7 @@ pub fn levenberg_marquardt(rj: &dyn Fn(&[f64]) -> (Vec<f64>, Mat), p0: &[f64], m
     }
     let (mut s, mut mu, mut up) = (ss(&r), 1e-3f64, 2.0);
     for it in 0..max_iter {
+        crate::go_on()?;
         if !j.data().iter().all(|v| v.is_finite()) {
             return no(Kind::Undefined, "The slope of the model is undefined on the way to the best fit.");
         }
