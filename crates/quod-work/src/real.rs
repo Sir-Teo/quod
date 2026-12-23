@@ -82,14 +82,75 @@ pub fn plain_logs(e: &Expr) -> Expr {
     }
     let a: Vec<Expr> = e.args().iter().map(plain_logs).collect();
     match (e.head_name(), &a[..]) {
-        // tan(arctan u) = u and so on hold for every u
-        (Some("Sin"), [u]) if u.args_of("ArcSin").is_some_and(|v| v.len() == 1) => u.args()[0].clone(),
-        (Some("Cos"), [u]) if u.args_of("ArcCos").is_some_and(|v| v.len() == 1) => u.args()[0].clone(),
-        (Some("Tan"), [u]) if u.args_of("ArcTan").is_some_and(|v| v.len() == 1) => u.args()[0].clone(),
+        (Some("Sin" | "Cos" | "Tan"), [u]) => of_inverse(e.head_name().unwrap(), u).unwrap_or_else(|| Expr::call(e.head_name().unwrap(), a.clone())),
         (Some("Log"), [b, u]) => times(&call("Log", &[u]), &pow(&call("Log", &[b]), Rat::from(-1))),
         (Some(h), _) => Expr::call(h, a),
         _ => e.clone(),
     }
+}
+/// sin, cos or tan of k*Pi ± arcsin/arccos/arctan u, written without them (Abramowitz and
+/// Stegun 4.4.31-33; the forms used hold for all real u where the inverse is real).
+fn of_inverse(f: &str, u: &Expr) -> Option<Expr> {
+    let ts = u.args_of("Plus").map_or(vec![u.clone()], |v| v.to_vec());
+    let mut turns = Rat::zero();
+    let mut rest: Option<(i32, Expr)> = None;
+    for t in ts {
+        if t.is_sym("Pi") {
+            turns = turns + Rat::one();
+            continue;
+        }
+        let (k, v) = match t.args_of("Times") {
+            Some([k, v]) if k.as_rat().is_some() => (k.as_rat()?, v.clone()),
+            _ => (Rat::one(), t.clone()),
+        };
+        if v.is_sym("Pi") {
+            turns = turns + k;
+        } else if rest.is_none() && k.abs().is_one() && matches!(v.head_name(), Some("ArcSin" | "ArcCos" | "ArcTan")) && v.args().len() == 1 {
+            rest = Some((k.num().signum(), v));
+        } else {
+            return None;
+        }
+    }
+    let (s, v) = rest?;
+    if !turns.is_int() {
+        return None;
+    }
+    let odd = !(&turns * &Rat::frac(1, 2)).is_int();
+    let z = &v.args()[0];
+    let one = Expr::from(1);
+    let half = Rat::frac(1, 2);
+    let sq = times(z, z);
+    let (c, d) = (pow(&minus(&one, &sq), half.clone()), pow(&Expr::call("Plus", vec![one.clone(), sq.clone()]), half));
+    let inv = |t: &Expr| pow(t, Rat::from(-1));
+    let (sin, cos) = match v.head_name()? {
+        "ArcSin" => (z.clone(), c),
+        "ArcCos" => (c, z.clone()),
+        _ => (times(z, &inv(&d)), inv(&d)),
+    };
+    let sin = if (s < 0) != odd { neg(&sin) } else { sin };
+    let cos = if odd { neg(&cos) } else { cos };
+    Some(quod_engine::arith::canon(&match f {
+        "Sin" => sin,
+        "Cos" => cos,
+        _ if v.head_name() == Some("ArcTan") => if s < 0 { neg(z) } else { z.clone() },
+        _ => times(&sin, &inv(&cos)),
+    }))
+}
+thread_local! {
+    static BUDGET: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+    static SEEN: std::cell::RefCell<std::collections::BTreeMap<String, Option<i32>>> = const { std::cell::RefCell::new(std::collections::BTreeMap::new()) };
+}
+/// Work allowed for one report; when it runs out, sign tests answer "unknown".
+pub fn refill() {
+    BUDGET.with(|b| b.set(300_000));
+    SEEN.with(|m| m.borrow_mut().clear());
+}
+pub fn spend(n: u32) -> bool {
+    BUDGET.with(|b| {
+        let left = b.get();
+        b.set(left.saturating_sub(n));
+        left >= n
+    })
 }
 /// Proven sign of a real constant.
 pub fn sign(e: &Expr) -> Option<i32> {
@@ -102,8 +163,32 @@ pub fn sign(e: &Expr) -> Option<i32> {
     let e = plain_logs(e);
     match rational(&e) {
         Some(r) => Some(r.num().signum()),
-        None => numeric::sign(&e),
+        None => {
+            let key = e.to_string();
+            if let Some(v) = SEEN.with(|m| m.borrow().get(&key).copied()) {
+                return v;
+            }
+            let v = hard_sign(&e);
+            SEEN.with(|m| m.borrow_mut().insert(key, v));
+            v
+        }
     }
+}
+/// The engine's own test climbs to 3000 bits, too slow for hundreds of candidates.
+fn hard_sign(e: &Expr) -> Option<i32> {
+    let w = e.leaves() as u32;
+    for p in [80, 300] {
+        if !spend(w * p / 80) {
+            return None;
+        }
+        if let Some(v) = numeric::ball(e, &[], p as usize)?.sign() {
+            return Some(v);
+        }
+    }
+    if !spend(20 * w) {
+        return None;
+    }
+    if quod_check::prove_zero(e) { Some(0) } else { None }
 }
 /// Does this constant expression name a real number? `Some(false)` is a proof that it does not.
 pub fn defined(e: &Expr) -> Option<bool> {

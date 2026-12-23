@@ -26,7 +26,7 @@ pub fn zeros(e: &Expr, x: &Expr, depth: u32) -> Option<Vec<Expr>> {
     if !e.contains(x) {
         return Some(vec![]);
     }
-    if depth > 6 || heavy(e) {
+    if depth > 6 || heavy(e) || degree(e, x) > 40 {
         return None;
     }
     let e = &plain_logs(e);
@@ -306,9 +306,23 @@ fn candidates(fs: &[&Form], x: &Expr) -> Vec<Expr> {
     }
     out
 }
+/// An upper bound for the degree in x once everything is multiplied out.
+fn degree(e: &Expr, x: &Expr) -> u32 {
+    let a = || e.args().iter().map(|t| degree(t, x));
+    match e.head_name() {
+        _ if e == x => 1,
+        Some("Times") => a().fold(0, |s, d| s.saturating_add(d)),
+        Some("Power") => e.args()[1].as_i64().map_or(1, |n| (n.unsigned_abs().min(10_000) as u32).saturating_mul(degree(&e.args()[0], x))),
+        _ => a().max().unwrap_or(0),
+    }
+}
 /// Exact solutions the engine finds for e = 0, with whole-number parameters filled in.
 pub fn roots(e: &Expr, x: &Expr) -> Vec<Expr> {
     if heavy(e) || !e.contains(x) || e.variables().len() != 1 {
+        return vec![];
+    }
+    let d = degree(e, x);
+    if d > 24 || !spend(10 * d * d) {
         return vec![];
     }
     let Some(r) = solve::solve(&Expr::call("Equal", vec![arith::canon(e), Expr::from(0)]), x) else { return vec![] };

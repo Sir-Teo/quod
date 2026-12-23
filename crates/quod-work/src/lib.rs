@@ -147,6 +147,7 @@ pub fn check_work(input: &str) -> Report {
         let n = |s: Status| r.iter().flat_map(|l| &l.checks).filter(|c| c.status == s).count();
         (n(Status::Breaks), n(Status::CannotTell) + n(Status::Conditional))
     };
+    real::refill();
     let mut best = (base, flow::run(&lines, base));
     // Other readings are tried only when the plain one finds a problem.
     if score(&best.1) != (0, 0) {

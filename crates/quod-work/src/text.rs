@@ -315,6 +315,18 @@ fn tidy(s: &str) -> String {
                 let d = "⁰¹²³⁴⁵⁶⁷⁸⁹".chars().position(|x| x == c[i]).unwrap();
                 t.push(char::from_digit(d as u32, 10).unwrap());
             }
+            // a²b³ -> a^2 b^3, x⁻² -> x^(-2)
+            '⁰' | '¹' | '²' | '³' | '⁴'..='⁹' | '⁻' => {
+                let st = i;
+                while c.get(i + 1).is_some_and(|x| "⁰¹²³⁴⁵⁶⁷⁸⁹".contains(*x)) {
+                    i += 1;
+                }
+                let n: String = c[st..=i].iter().filter_map(|x| "⁰¹²³⁴⁵⁶⁷⁸⁹".chars().position(|y| y == *x)).map(|d| d.to_string()).collect();
+                t.push_str(&if c[st] == '⁻' { format!("^(-{n})") } else { format!("^{n}") });
+                if c.get(i + 1).is_some_and(|x| x.is_alphanumeric()) {
+                    t.push(' ');
+                }
+            }
             '₀'..='₉' => {
                 if !matches!(t.chars().last(), Some('_')) {
                     t.push('_');

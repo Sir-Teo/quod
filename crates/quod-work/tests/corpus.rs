@@ -88,3 +88,7 @@ fn third_set() {
 fn fourth_set() {
     grade(include_str!("heldout3.txt"), 40);
 }
+#[test]
+fn fifth_set() {
+    grade(include_str!("heldout4.txt"), 40);
+}

@@ -50,6 +50,8 @@ struct Flow<'a> {
     broken: bool,
     unread: Option<usize>,
     identity_of: Option<(Expr, Expr)>,
+    /// A double inequality being worked on in parts.
+    split: Option<Form>,
     /// y and the letter that stands for dy/dx.
     implicit: Option<(Expr, Expr)>,
 }
@@ -105,6 +107,7 @@ pub fn run(lines: &[Line], rd: Reading) -> Vec<LineReport> {
         unread: None,
         identity_of: None,
         implicit: None,
+        split: None,
     };
     let mut out = vec![];
     for k in 0..lines.len() {
@@ -172,9 +175,13 @@ impl Flow<'_> {
         let any_rel = ids.iter().any(|&i| !word(&self.items[i].pre, COND) && !matches!(&self.items[i].read.stmts[..], [Stmt::Chain { open: false, sides, .. }] if sides.len() == 1) && !matches!(self.items[i].read.stmts[..], [Stmt::Unreadable(_)]));
         let count = ids.iter().filter(|&&i| !word(&self.items[i].pre, COND)).count();
         let limit = word(&plain_text, &["lim"]);
-        if limit && !ids.is_empty() {
+        // 1 + 2 + ... + 100, 0.333...
+        let dots = ["...", "…", "⋯", "\\cdots", "\\ldots", "\\dots"].iter().any(|d| {
+            source.split(d).zip(source.split(d).skip(1)).any(|(a, b)| a.trim_end().ends_with(|c: char| c.is_ascii_digit() || "+-*·×,".contains(c)) || b.trim_start().starts_with(['+', '-', '*', '×', '=']))
+        });
+        if (limit || dots) && !ids.is_empty() {
             self.unread = Some(number);
-            let mut c = Check::new(Status::CannotTell, "I can't check limits yet.");
+            let mut c = Check::new(Status::CannotTell, if limit { "I can't check limits yet." } else { "I can't read the dots as an exact expression, so I can't check this line." });
             c.read_as = source.clone();
             checks.push(c);
             ids.clear();
@@ -294,6 +301,7 @@ impl Flow<'_> {
         self.unread = None;
         self.identity_of = None;
         self.implicit = None;
+        self.split = None;
     }
     /// Is a formula without "=" the subject of the line, or just mentioned in a sentence?
     fn worth_reading(&self, n: usize) -> bool {
@@ -949,7 +957,8 @@ impl Flow<'_> {
         // the next formula: "= ..." continues an identity, a new left side means an equation
         let next = self.items.iter().skip(self.now + 1).take_while(|i| !self.lines[i.line].plain.starts_with('\u{5}')).find_map(|i| match &i.read.stmts[..] {
             [Stmt::Chain { open: true, .. }] => Some(false),
-            [Stmt::Chain { open: false, sides, .. }] if sides.len() == 2 => Some(sides[0] != *a),
+            [Stmt::Chain { open: false, sides, .. }] if sides.len() == 2 && sides[0] != *a => Some(true),
+            [Stmt::Chain { open: false, sides, .. }] if sides.len() == 2 && matches!(self.cur, Cur::Expr(_)) => Some(false),
             [Stmt::Claim(_)] => Some(true),
             _ => None,
         });
@@ -1610,6 +1619,30 @@ impl Flow<'_> {
                 return c;
             }
         }
+        // x - 3 < 2x + 1 < 9 taken apart: each half follows, and together they give everything
+        if let Some(whole) = self.split.clone() {
+            let e = compare(&with(&whole), &sg, x);
+            if e.complete && e.lost.is_empty() {
+                if e.gained.is_empty() {
+                    self.split = None;
+                    return Check::new(Status::Follows, "This brings the parts together.");
+                }
+                return Check::new(Status::Follows, "This follows from the line that was taken apart.");
+            }
+        }
+        if p.atoms().iter().all(|a| a.1 != Rel::Eq) && s.atoms().iter().all(|a| a.1 != Rel::Eq) && matches!(p, Form::And(_)) {
+            let d = compare(&pg, &sg, x);
+            if d.complete && d.lost.is_empty() && !d.gained.is_empty() {
+                let mut all = vec![sg.clone()];
+                for f in self.upcoming(x).into_iter().take(8) {
+                    all.push(f);
+                    if compare(&pg, &Form::And(all.clone()), x).same() {
+                        self.split = Some(p.clone());
+                        return Check::new(Status::Follows, "This is one part of the line before.");
+                    }
+                }
+            }
+        }
         let free = trig(&pg) && !self.bounded(x);
         let mut d = compare(&pg, &sg, x);
         if d.same() {
@@ -1749,6 +1782,11 @@ impl Flow<'_> {
                 c.status = Status::Conditional;
                 c.why += &format!(" That is fine if {x} stands for something that can't be negative, such as a length.");
                 c.when = vec![format!("{x} ≥ 0")];
+            }
+            // an acute angle has a positive cosine
+            if free && !s.solved(x) && self.lines.iter().any(|l| word(&l.plain, &["acute", "obtuse", "quadrant", "triangle", "reflex"])) {
+                c.status = Status::CannotTell;
+                c.why += " The angle is described in words that I don't use yet, and that may exclude this value.";
             }
             if free && lost && !both && s.solved(x) {
                 c.status = Status::Conditional;
@@ -1891,7 +1929,11 @@ impl Flow<'_> {
             c.slip = slips::equation(p, s, x, &outside, &[]);
             return Some(c);
         }
-        let mut c = Check::new(if decide::zeros(&r, x, 0).is_some() { Status::Follows } else { Status::Checked }, "The line before has a solution that rounds to each value given.");
+        let all = decide::zeros(&r, x, 0).is_some();
+        let mut c = Check::new(if all { Status::Follows } else { Status::Checked }, "The line before has a solution that rounds to each value given.");
+        if !all {
+            c.why += " I can't rule out further solutions.";
+        }
         c.caution = Some("These values are rounded. Keep the exact form for later steps.".into());
         Some(c)
     }

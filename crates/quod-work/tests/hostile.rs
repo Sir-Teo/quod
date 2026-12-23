@@ -19,9 +19,18 @@ fn garbage_is_survived() {
         "x = = 3", "±", "± = ±", "x ± ± 3 = 0", "0/0 = 1", "1/0 = 1/0", "9^9^9^9 = 1", "x^(10^30) = 1\nx = 1", "e^e^e^e^e = 3", "((x)))=3", "\u{1}\u{2}\u{5}", "x_{", "f(f(f(", "sin = 3",
         "log log log", "x'''' = 3", "1e999999999 = 2", "0.00000000000000000001 = 0", "🙂 = 🙃", "x=1;;;;;x=2", "a=b=c=d=e=f", "NaN = NaN", "Infinity = Infinity + 1", "i = 3", "e = 2.718",
         "x < y < z < x", "∅ = x", "=> => =>", "\\begin{aligned}", "\\left( x \\right", "|||x|||=3", "∫_0^1 ∫_0^1 x dx dx = 1", "Integrate[x, x] = 3", "While[True, 1] = 2", "x! = 6\nx = 3", "x^x = 4\nx = 2",
+        "sin(x)^7 + cos(3x)^5 = tan(x)/7\nx = arcsin(1/7)\ncos x = 3/7\ntan(2x) = 5",
+        "√(x+√(x+√(x+1))) = 3\nx + √(x+√(x+1)) = 9\nx = 5",
+        "x^50 + 3x^7 = 11\nx^49 = 11 - 3x^6\nx = 1.03",
+        "|x-1| + |x-2| + |x-3| + |x-4| + |x-5| = 9\nx = 3 ± 1.2",
+        "e^x + x^2 + sin x = 3\nx = ln(3 - x^2 - sin x)",
+        "(a+b+c+d)^12 = a^12\n(a+b+c+d)^11 = a^11",
+        "∫ sin(x^2) e^x / ln x dx = cos x + C",
         "sin(1/x) = 0\nx = 1/π", "x^(1/x) = 0", &deep, &long, &wide,
     ] {
+        let clock = std::time::Instant::now();
         let r = check_work(t);
+        assert!(clock.elapsed().as_secs() < 15, "slow: {}", &t[..t.len().min(80)]);
         let j = r.to_json();
         assert!(j.starts_with('{') && j.ends_with('}'));
         let _ = r.to_text();
