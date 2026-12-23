@@ -62,6 +62,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "quod-special"
+version = "0.1.0"
+dependencies = [
+ "quod-expr",
+ "quod-num",
+]
+
+[[package]]
 name = "quod-wasm"
 version = "0.1.0"
 dependencies = [
