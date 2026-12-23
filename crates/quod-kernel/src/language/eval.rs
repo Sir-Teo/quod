@@ -12,7 +12,7 @@ use crate::language::fit::{Fit, Now};
 use crate::language::lower::{self, close, Lambda};
 use crate::language::order;
 use crate::language::pat::{About, Ev, Matcher, Prog};
-use crate::prov::{given, guard, Basis, Cond, Guarded, Prov, Val, Why};
+use crate::prov::{calls_in, given, guard, Basis, Cond, Guarded, Prov, Val, Why};
 use crate::registry::{attr, Found, Imp, Out, Registry, Resume};
 use crate::{Cx, Kind, Refusal};
 use quod_check::Proof;
@@ -575,21 +575,22 @@ impl Kernel {
         guard(v, p)
     }
     fn check(&mut self, value: Expr, p: Prov) -> R<Act> {
-        let p = p.whole();
-        let (todo, keep) = self.still(&value, p.conds().into_iter().cloned().collect(), p.unconditional());
+        let (keep, todo) = p.whole().sift(&self.defs);
+        let (todo, keep) = self.still(&value, todo, keep);
         self.next_check(Box::new(Check { value, keep, todo, now: 0, fresh: false }))
     }
     /// The conditions to look at again before `v`, which depends on them, is used. An open call in it is evaluated again if
     /// anything changed, and then says itself what it is open for; otherwise its conditions are added to `keep`.
     fn still(&self, v: &Expr, conds: Vec<Cond>, mut keep: Prov) -> (Vec<Cond>, Prov) {
         let mut todo = vec![];
+        let there = calls_in(conds.iter().filter_map(|c| c.call.as_ref()), v);
         for c in conds {
             match &c.call {
                 // Arithmetic with a list goes through its elements, so what still has the name in it is right for a list too.
                 None if c.why == Why::Number && !self.defs.ready(&c.pred) && c.pred.args().first().is_some_and(|x| self.carries(v, x)) => {}
                 None => todo.push(c),
                 // Somebody took the call apart.
-                Some(f) if !v.contains(f) => todo.push(Cond::new(c.pred, c.why)),
+                Some(f) if !there.contains(f) => todo.push(Cond::new(c.pred, c.why)),
                 Some(f) if self.defs.ready(f) => keep.join(&Prov::cond(c.pred, c.why).open(f)),
                 Some(_) => {}
             }

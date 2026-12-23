@@ -69,10 +69,12 @@ pub(crate) struct State {
     pub machine: Prov,
     /// The last few long numbers under a root and their factors.
     pub factored: Vec<(quod_num::Int, Vec<(quod_num::Int, u32)>)>,
+    /// The last few long sums that `Plus` gave.
+    pub sums: Vec<Expr>,
 }
 impl State {
     pub fn new(reg: Option<Arc<Registry>>) -> State {
-        State { facts: Assumptions::new(reg.clone()), reg, used: Prov::NONE, todo: vec![], notes: vec![], noted: 0, steps: None, behind: Prov::NONE, base: 0, level: 0, failed: None, came: Prov::NONE, machine: Prov::basis_of(Basis::Machine), factored: vec![] }
+        State { facts: Assumptions::new(reg.clone()), reg, used: Prov::NONE, todo: vec![], notes: vec![], noted: 0, steps: None, behind: Prov::NONE, base: 0, level: 0, failed: None, came: Prov::NONE, machine: Prov::basis_of(Basis::Machine), factored: vec![], sums: vec![] }
     }
     pub fn refuse<T>(&self, kind: Kind, text: impl Into<String>) -> R<T> {
         Err(Stop::Refuse(Refusal { kind, text: text.into(), at: None }))

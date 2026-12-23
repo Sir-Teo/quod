@@ -2,7 +2,7 @@
 //! set for each step would make the work grow with its square. So a set is a tree by hash whose branches are shared, and
 //! two sets that have most of it in common are joined by looking at the rest.
 use crate::language::defs::Defs;
-use crate::prov::Cond;
+use crate::prov::{Cond, Why};
 use quod_num::work;
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use std::sync::{Arc, OnceLock};
@@ -44,6 +44,14 @@ fn branch(h: u64, deep: u32) -> usize {
 }
 /// There are no more bits: conditions with the same hash stay together.
 const LAST: u32 = 15;
+fn one_settled(c: &Cond, defs: &Defs) -> bool {
+    match &c.call {
+        Some(f) => defs.ready(f),
+        // Of a name that was taken for a number only the name matters.
+        None if c.why == Why::Number => c.pred.args().first().is_some_and(|x| defs.ready(x)),
+        None => defs.fresh(&c.pred),
+    }
+}
 impl Clone for Tree {
     fn clone(&self) -> Tree {
         let kids = match &self.kids {
@@ -119,13 +127,37 @@ impl Tree {
         }
         work::spend(4);
         let yes = match &self.kids {
-            Kids::Few(v) => v.iter().all(|(_, c)| c.call.as_ref().map_or_else(|| defs.fresh(&c.pred), |f| defs.ready(f))),
+            Kids::Few(v) => v.iter().all(|(_, c)| one_settled(c, defs)),
             Kids::Many(v) => v.iter().flatten().all(|k| k.settled(defs)),
         };
         if yes && self.bloom & defs.impure == 0 {
             self.stamp.store(defs.now(), Relaxed);
         }
         yes
+    }
+    /// Those that are settled. The others go to `out`.
+    fn sift(self: &Arc<Tree>, defs: &Defs, deep: u32, out: &mut Vec<(i64, Cond)>) -> Option<Arc<Tree>> {
+        if self.settled(defs) {
+            return Some(self.clone());
+        }
+        let v = match &self.kids {
+            Kids::Few(v) => {
+                let mut t = Tree { last: self.last, ..Tree::empty() };
+                for (at, c) in v {
+                    if one_settled(c, defs) { t.put(key(c), *at, c.clone(), deep) } else { out.push((*at, c.clone())) }
+                }
+                return (t.len > 0).then(|| Arc::new(t));
+            }
+            Kids::Many(v) => v,
+        };
+        let kids: Box<[Option<Arc<Tree>>; FEW]> = Box::new(std::array::from_fn(|k| v[k].as_ref().and_then(|k| k.sift(defs, deep + 1, out))));
+        self.of(kids)
+    }
+    /// The same with other branches, which have none but conditions of this one, with their numbers.
+    fn of(&self, kids: Box<[Option<Arc<Tree>>; FEW]>) -> Option<Arc<Tree>> {
+        let all = || kids.iter().flatten();
+        let (len, bloom, open) = (all().map(|k| k.len).sum(), all().fold(0, |b, k| b | k.bloom), all().any(|k| k.open));
+        (len > 0).then(|| Arc::new(Tree { kids: Kids::Many(kids), len, bloom, open, first: self.first, last: self.last, ..Tree::empty() }))
     }
     fn firm(self: &Arc<Tree>, deep: u32) -> Conds {
         if !self.open {
@@ -136,9 +168,7 @@ impl Tree {
             match &self.kids {
                 Kids::Many(v) if deep < CALL => {
                     let kids: Box<[Option<Arc<Tree>>; FEW]> = Box::new(std::array::from_fn(|k| v[k].as_ref().and_then(|k| k.firm(deep + 1).0)));
-                    let len = kids.iter().flatten().map(|k| k.len).sum();
-                    let bloom = kids.iter().flatten().fold(0, |b, k| b | k.bloom);
-                    Conds(Some(Arc::new(Tree { kids: Kids::Many(kids), len, bloom, first: self.first, last: self.last, ..Tree::empty() })))
+                    Conds(self.of(kids))
                 }
                 _ => {
                     let mut v = vec![];
@@ -221,6 +251,13 @@ impl Conds {
     pub fn settled(&self, defs: &Defs) -> bool {
         self.0.as_ref().is_none_or(|t| t.settled(defs))
     }
+    /// Those that are settled, and the others in their order.
+    pub fn sift(&self, defs: &Defs) -> (Conds, Vec<Cond>) {
+        let mut v = vec![];
+        let keep = Conds(self.0.as_ref().and_then(|t| t.sift(defs, 0, &mut v)));
+        v.sort_by_key(|c| c.0);
+        (keep, v.into_iter().map(|c| c.1).collect())
+    }
     /// The same without the calls that are open because of them.
     pub fn firm(&self) -> Conds {
         self.0.as_ref().map_or(Conds::NONE, |t| t.firm(0))
@@ -255,7 +292,6 @@ impl std::fmt::Debug for Conds {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::prov::Why;
     use quod_expr::Expr;
     fn c(k: i64) -> Cond {
         Cond::new(Expr::call("c", vec![Expr::from(k)]), Why::Rewrite)

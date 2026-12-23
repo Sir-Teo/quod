@@ -8,6 +8,7 @@ use crate::language::defs::Defs;
 use quod_check::Proof;
 use quod_expr::{sym, Expr, Source};
 use quod_num::work;
+use std::collections::HashSet;
 use std::sync::{Arc, OnceLock};
 
 /// Why a condition is there.
@@ -418,8 +419,11 @@ impl Prov {
     /// For a result that covers all cases of the calls that are no longer in it: which case holds does not matter.
     pub(crate) fn covered(&self, v: &Expr) -> Prov {
         let p = self.whole();
-        let gone = |c: &Cond| c.call.as_ref().is_some_and(|f| !v.contains(f));
-        if p.any_open() { p.sifted(|c| (!gone(c)).then(|| c.clone())) } else { p }
+        if !p.any_open() {
+            return p;
+        }
+        let there = p.calls_in(v);
+        p.sifted(|c| c.call.as_ref().is_none_or(|f| there.contains(f)).then(|| c.clone()))
     }
     /// Take out the conditions for which `f` holds. Those of open calls are not needed inside a function: the calls are
     /// evaluated again there.
@@ -437,8 +441,12 @@ impl Prov {
         if !self.any_open() {
             return self;
         }
-        work::spend(self.0.as_ref().map_or(0, |d| d.conds.len() as u64) * e.size());
-        self.sifted(|c| c.call.as_ref().is_none_or(|f| !e.contains(f)).then(|| c.clone()))
+        let there = self.calls_in(e);
+        self.sifted(|c| c.call.as_ref().is_none_or(|f| !there.contains(f)).then(|| c.clone()))
+    }
+    /// Those open calls that occur in `e`.
+    pub(crate) fn calls_in(&self, e: &Expr) -> HashSet<Expr> {
+        calls_in(self.conds().into_iter().filter_map(|c| c.call.as_ref()), e)
     }
     /// Without what is no matter of an answer that does not speak about the variables `bound`: why a call with one of
     /// them stands for itself, since the call as it is was the question. `nearly`: nor single points.
@@ -452,10 +460,35 @@ impl Prov {
     pub(crate) fn unconditional(&self) -> Prov {
         self.0.as_ref().map_or(Prov::NONE, |d| Prov::of(Data { conds: Conds::NONE, ..(**d).clone() }))
     }
+    /// The same with only those conditions that need no second look, and the others.
+    pub(crate) fn sift(&self, defs: &Defs) -> (Prov, Vec<Cond>) {
+        let Some(d) = &self.0 else { return (Prov::NONE, vec![]) };
+        let (conds, todo) = d.conds.sift(defs);
+        (Prov::of(Data { conds, ..(**d).clone() }), todo)
+    }
     /// The same, for a value that the checker vouched for: how it was found no longer matters, what it needs does.
     pub(crate) fn vouched(&self) -> Prov {
         self.0.as_ref().map_or(Prov::NONE, |d| Prov::of(Data { basis: Basis::Exact, ..(**d).clone() }))
     }
+}
+/// Which of these calls occur in `e`? In one walk, however many they are.
+pub(crate) fn calls_in<'a>(calls: impl Iterator<Item = &'a Expr>, e: &Expr) -> HashSet<Expr> {
+    let calls: HashSet<&Expr> = calls.collect();
+    // What every one of them has in it, and so everything around one of them too.
+    let need = calls.iter().fold(u64::MAX, |b, f| b & f.bloom());
+    let mut there = HashSet::new();
+    if !calls.is_empty() {
+        e.visit(&mut |t| {
+            if t.bloom() & need != need || there.len() == calls.len() {
+                return false;
+            }
+            if !t.is_atom() && calls.contains(t) {
+                there.insert(t.clone());
+            }
+            true
+        });
+    }
+    there
 }
 /// Does `pred` leave out finitely many values of `x`, and nothing else? Yes for `p != q` where `p - q` is a sum of
 /// different powers of `x`.

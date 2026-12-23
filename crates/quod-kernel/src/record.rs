@@ -53,7 +53,8 @@ impl Step {
 fn shown(p: &Prov, v: &Expr) -> Vec<Cond> {
     let mut seen = std::collections::HashSet::new();
     let p = p.whole();
-    let open = |c: &Cond| c.call.as_ref().is_some_and(|f| v.contains(f));
+    let there = p.calls_in(v);
+    let open = |c: &Cond| c.call.as_ref().is_some_and(|f| there.contains(f));
     p.conds().iter().filter(|c| c.why != Why::Number && !open(c)).map(|c| Cond::new(c.pred.clone(), c.why)).filter(|c| seen.insert(c.clone())).collect()
 }
 /// `Record::show` cuts values that are longer than this many bytes, and says so.
