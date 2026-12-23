@@ -136,10 +136,16 @@ pub(super) const FUNCTIONS: &[Function] = &[
         if !listed(cx, &a[0], "Normalize")? {
             return Ok(Out::Same);
         }
-        if (0..a[0].len()).all(|k| exact(&a[0].at(k).unwrap()).is_some_and(|x| x.is_zero())) {
+        // The vector 0 stays as it is, so what has names in it must be another.
+        let zero = |k: usize| exact(&a[0].at(k).unwrap()).is_some_and(|x| x.is_zero());
+        if (0..a[0].len()).all(zero) {
             return Ok(Out::Done(a[0].clone()));
         }
-        Ok(Out::Eval(Expr::fn2(sym::TIMES, a[0].clone(), Expr::fn2(sym::POWER, Expr::call("Norm", vec![a[0].clone()]), Expr::from(-1)))))
+        let norm = Expr::call("Norm", vec![a[0].clone()]);
+        if (0..a[0].len()).all(|k| zero(k) || !a[0].at(k).unwrap().is_number()) {
+            cx.need(Expr::fn2(sym::UNEQUAL, norm.clone(), Expr::from(0)))?;
+        }
+        Ok(Out::Eval(Expr::fn2(sym::TIMES, a[0].clone(), Expr::fn2(sym::POWER, norm, Expr::from(-1)))))
     }).examples(&[("Normalize[{3,4}]", "{3/5,4/5}")]),
     f("Cross", "the vector product of two vectors with three elements").args(2, 2).run(Exact, |cx, a| {
         if !listed(cx, &a[0], "Cross")? || !listed(cx, &a[1], "Cross")? {
