@@ -101,3 +101,21 @@ laplace transform of e^(-3t)	value	(s + 3)^(-1)
 inverse laplace transform of 1/(s^2+1)	value	Sin[t]
 solve the recurrence a(n) = 2a(n-1), a(0) = 1	has	2^n
 fourier series of x	has	Sin
+# --- shape of a curve, several integrals, power series
+where is x^3 - 3x increasing	has	Increasing: x < -1 or x > 1
+on which intervals is x^2 decreasing	has	Decreasing: x < 0
+intervals of increase of ln x	has	Increasing: x > 0
+concavity of x^3	has	Curves downward (concave): x < 0
+double integral of x*y over x from 0 to 1 and y from 0 to 2	value	1
+double integral of x + y for x from 0 to 1 and y from 0 to x	value	1/2
+triple integral of x y z over x from 0 to 1, y from 0 to 2, z from 0 to 3	value	9/2
+curvature of x^2 at 1	value	(2/25)*5^(1/2)
+surface area of revolution of y = x from 0 to 1	value	2^(1/2)*Pi
+volume of revolution of x^2 from 0 to 1 around the x-axis	value	(1/5)*Pi
+volume of revolution of sqrt(x) from 0 to 4	value	8*Pi
+radius of convergence of x^n/2^n	value	2
+radius of convergence of (2n)!/(n!)^2 x^n	value	1/4
+interval of convergence of x^n/n	has	converges for -1 <= x < 1
+maximum of sin x + cos x	value	2^(1/2)
+minimum of 3 sin(2x) - 4 cos(2x) + 1	value	-4
+d/dx of x^2 + 1	value	2*x

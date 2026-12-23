@@ -301,6 +301,13 @@ impl Card {
         format!("{{\"id\":\"{}\",\"kind\":\"{kind}\",\"title\":{},{body}}}", self.id, esc(&self.title))
     }
 }
+/// The formula in a request such as Solve[x^2 == 4, x]: a reader wants to see the equation, not the name of the function.
+fn asked_about(e: &Expr) -> &Expr {
+    match (e.head_name(), e.args()) {
+        (Some("Solve" | "NSolve" | "Reduce" | "Factor" | "Expand" | "Simplify" | "FullSimplify" | "Together" | "Apart" | "FunctionDomain" | "FactorInteger" | "PrimeQ" | "N"), [f, ..]) => f,
+        _ => e,
+    }
+}
 impl Page {
     pub fn json(&self) -> String {
         let r = &self.reading;
@@ -308,7 +315,7 @@ impl Page {
             "{{\"area\":{},\"text\":{},\"math\":{},\"corrected\":{},\"conventions\":{},\"others\":{}}}",
             esc(r.area),
             cut(&r.text),
-            r.math.as_ref().map_or("null".into(), |e| Piece::from(e).json()),
+            r.math.as_ref().map_or("null".into(), |e| Piece::from(asked_about(e)).json()),
             list(&r.corrected, |(a, b)| format!("{{\"from\":{},\"to\":{}}}", esc(a), esc(b))),
             strings(&r.conventions),
             list(&r.others, Link::json)

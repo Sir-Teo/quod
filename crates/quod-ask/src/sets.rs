@@ -43,6 +43,28 @@ fn answer(read: String, title: &str, v: Vec<String>) -> Found {
     p.answer.as_mut().unwrap().value = v.iter().map(|t| quod_expr::parse(t).ok()).collect::<Option<Vec<_>>>().map(Expr::list);
     p.rows("properties", "Also", vec![Row::new("Number of elements", v.len().to_string(), Grade::EXACT)])
 }
+/// A = {1,2}, B = {2,3}, A union B: the names are filled in
+fn named(t: &str) -> Option<String> {
+    if !t.contains('=') || !t.contains('{') {
+        return None;
+    }
+    let t = t.trim_start_matches("if ").trim_start_matches("given ").trim_start_matches("let ").replace(" and ", ", ").replace(" then ", ", ").replace(" find ", ", ");
+    let mut names: Vec<(char, String)> = vec![];
+    let mut ask = None;
+    for p in quod_engine::natural::split_top(&t, false) {
+        let p = p.trim().trim_start_matches("what is ").trim_start_matches("find ").trim_end_matches('?').trim();
+        match p.split_once('=') {
+            Some((n, s)) if n.trim().chars().count() == 1 && set(s.trim()).is_some() => names.push((n.trim().chars().next()?, s.trim().into())),
+            _ if p.is_empty() => {}
+            _ if ask.is_none() => ask = Some(p.to_string()),
+            _ => return None,
+        }
+    }
+    let ask = ask.filter(|_| names.len() > 1)?;
+    let c: Vec<char> = ask.chars().collect();
+    let lone = |k: usize| !(k > 0 && c[k - 1].is_alphanumeric()) && !c.get(k + 1).is_some_and(|c| c.is_alphanumeric());
+    Some(c.iter().enumerate().map(|(k, x)| names.iter().find(|n| n.0 == *x && lone(k)).map_or(x.to_string(), |n| n.1.clone())).collect())
+}
 /// A union B intersect C, from left to right with brackets
 fn combine(t: &str) -> Option<(Vec<String>, usize)> {
     const OPS: &[(&str, u8)] = &[(" union with ", b'u'), (" union ", b'u'), (" intersection with ", b'i'), (" intersection ", b'i'), (" intersected with ", b'i'), (" intersect ", b'i'), (" minus ", b'm'), (" without ", b'm'), (" - ", b'm'), (" \\ ", b'm'), (" symmetric difference ", b's')];
@@ -290,6 +312,12 @@ fn logic(t: &str) -> Option<Result<Found, String>> {
     }) {
         return Some(Ok(f));
     }
+    // A statement on its own, with at least one word of logic in it
+    if has_word(t, &["and", "or", "not", "xor", "nand", "nor", "implies", "iff"]) || t.contains(['∧', '∨', '¬', '→', '⊕']) {
+        if let Some((e, (_, r, body))) = statement(t).and_then(|e| table(&e).map(|t| (e, t))) {
+            return Some(Ok(Found::new(AREA, format!("the statement {}", e.text())).answer("Logic", vec![kind(&r).into()], Grade::EXACT, "Every combination of true and false was worked out").card("table", "Truth table", body)));
+        }
+    }
     try_fit(t, &["is * a tautology|contradiction", "is * satisfiable"], |c| {
         let e = statement(c[0])?;
         let (_, r, body) = table(&e)?;
@@ -299,6 +327,9 @@ fn logic(t: &str) -> Option<Result<Found, String>> {
     })
 }
 pub fn read(t: &str) -> Reply {
+    if let Some(f) = named(t).and_then(|t| sets(&t)) {
+        return Some(Ok(f));
+    }
     if let Some(f) = sets(t) {
         return Some(Ok(f));
     }

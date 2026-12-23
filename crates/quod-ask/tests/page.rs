@@ -1,0 +1,120 @@
+//! The page itself: its JSON, its cards one after another, and what happens when nothing can answer.
+use quod_ask::{open, Context, EXAMPLES};
+use quod_engine::Engine;
+
+fn deep(f: impl FnOnce() + Send + 'static) {
+    std::thread::Builder::new().stack_size(1 << 28).spawn(f).unwrap().join().unwrap();
+}
+fn cx() -> Context {
+    Context::of_locale("en-GB", Some((2026, 12, 23)))
+}
+/// Reads one JSON value and returns what follows it. Panics where the text is not JSON.
+fn value(t: &str) -> &str {
+    let t = t.trim_start();
+    let list = |t: &str, end: char, keys: bool| -> usize {
+        let whole = t.len();
+        let mut r = t[1..].trim_start();
+        while !r.starts_with(end) {
+            if keys {
+                assert!(r.starts_with('"'), "a key was expected at {}", &r[..r.len().min(40)]);
+                r = value(r).trim_start().strip_prefix(':').expect("a colon");
+            }
+            r = value(r).trim_start();
+            r = r.strip_prefix(',').unwrap_or(r).trim_start();
+        }
+        whole - r.len() + 1
+    };
+    match t.chars().next().expect("a value") {
+        '{' => &t[list(t, '}', true)..],
+        '[' => &t[list(t, ']', false)..],
+        '"' => {
+            let mut c = t.char_indices().skip(1);
+            while let Some((k, x)) = c.next() {
+                match x {
+                    '\\' => assert!(matches!(c.next().unwrap().1, '"' | '\\' | '/' | 'b' | 'f' | 'n' | 'r' | 't' | 'u')),
+                    '"' => return &t[k + 1..],
+                    x => assert!(x >= ' ', "a control character inside a string"),
+                }
+            }
+            panic!("a string without an end")
+        }
+        _ => {
+            let n = t.find([',', '}', ']']).unwrap_or(t.len());
+            assert!(matches!(&t[..n], "true" | "false" | "null") || t[..n].parse::<f64>().is_ok_and(f64::is_finite), "{}", &t[..n]);
+            &t[n..]
+        }
+    }
+}
+/// These are offered as questions that work, and as related ones.
+#[test]
+fn every_example_works() {
+    deep(|| {
+        for q in EXAMPLES {
+            let mut en = Engine::new();
+            let a = open(q, &cx(), &mut en);
+            assert!(a.page.problem.is_none(), "{q}: {:?}", a.page.problem.map(|p| p.message));
+            assert!(a.page.answer.as_ref().is_some_and(|a| a.grade.is_badge() || !a.lines.is_empty()) || !a.page.cards.is_empty(), "{q}");
+            assert_eq!(value(&a.page.json()), "", "{q}");
+        }
+    });
+}
+#[test]
+fn cards_follow_the_answer() {
+    deep(|| {
+        let mut en = Engine::new();
+        let mut a = open("x^3 - 3x", &cx(), &mut en);
+        assert!(a.page.answer.is_some() && a.page.more);
+        let before = a.page.cards.len();
+        let mut ids = vec![];
+        while let Some(c) = a.next(&mut en, 100_000_000) {
+            assert_eq!(value(&c.json()), "");
+            ids.push(c.id);
+        }
+        assert!(!a.page.more && a.page.cards.len() == before + ids.len());
+        for id in ["plot", "shape", "calculus"] {
+            assert!(a.page.cards.iter().any(|c| c.id == id), "{id} is missing: {ids:?}");
+        }
+        assert_eq!(value(&a.page.json()), "");
+        // The same text gives the same page
+        let mut en = Engine::new();
+        let again = open("x^3 - 3x", &cx(), &mut en).finish(&mut en);
+        assert_eq!(again.json(), a.page.json());
+    });
+}
+/// A card that runs out of work is left out. The page stays valid and ends.
+#[test]
+fn small_budgets() {
+    deep(|| {
+        let mut en = Engine::new();
+        let mut a = open("sin(x)/(x^2 + 1)", &cx(), &mut en);
+        while a.next(&mut en, 1000).is_some() {}
+        assert!(!a.page.more);
+        assert_eq!(value(&a.page.json()), "");
+    });
+}
+#[test]
+fn never_a_dead_end() {
+    deep(|| {
+        for (q, word) in [("blorp of 7", Some("blorp")), ("flag of Japan", Some("flag")), ("", None), ("weather in Paris", Some("weather")), ("\"\\ <b>", None), ("((((", None)] {
+            let mut en = Engine::new();
+            let p = open(q, &cx(), &mut en).page;
+            assert!(p.answer.is_none(), "{q}");
+            let b = p.problem.as_ref().unwrap();
+            assert_eq!(b.word.as_deref(), word, "{q}");
+            assert!((1..=3).contains(&b.nearest.len()) && b.message.ends_with(['.', '?', '!']), "{q}: {}", b.message);
+            for l in &b.nearest {
+                assert!(open(&l.query, &cx(), &mut Engine::new()).page.problem.is_none(), "{q} offers {}", l.query);
+            }
+            assert_eq!(value(&p.json()), "");
+        }
+        // Without a date nobody can count the days
+        let mut en = Engine::new();
+        assert!(open("days until Christmas", &Context::of_locale("", None), &mut en).page.problem.is_some());
+    });
+}
+#[test]
+fn dates_follow_the_reader() {
+    for (tag, day_first) in [("en-US", false), ("en_US.UTF-8", false), ("en-GB", true), ("de-DE", true), ("de", true)] {
+        assert_eq!(Context::of_locale(tag, None).day_first, day_first, "{tag}");
+    }
+}

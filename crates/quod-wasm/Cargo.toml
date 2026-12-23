@@ -7,6 +7,7 @@ license.workspace = true
 
 [dependencies]
 quod-engine.workspace = true
+quod-ask.workspace = true
 
 [lib]
 crate-type = ["cdylib"]

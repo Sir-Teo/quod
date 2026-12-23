@@ -4,7 +4,7 @@ use quod_expr::Expr;
 
 // ---------- phrases ----------
 /// Every way in which the whole of `t` fits the pattern, as the pieces under its stars. Words match whatever their case
-/// and the punctuation after them. In a pattern `a|b` is either word, `(the)` may be missing, `a-b` stands for "a b" and `*`
+/// and the punctuation after them. In a pattern `a|b` is either word, `(the)` may be missing, `a-b` stands for "a b" or "a-b" and `*`
 /// takes one or more words. The whole text has to fit, so no word can be skipped.
 pub fn fits<'a>(t: &'a str, pattern: &str) -> Vec<Vec<&'a str>> {
     let words: Vec<(usize, usize, String)> = spans(t).into_iter().map(|(a, b)| (a, b, plain(&t[a..b]))).collect();
@@ -57,6 +57,9 @@ fn go<'a>(t: &'a str, w: &[(usize, usize, String)], p: &[&str], got: &mut Vec<&'
         let n = a.split('-').count();
         if w.len() >= n && a.split('-').zip(w).all(|(a, w)| a == w.2) {
             go(t, &w[n..], rest, got, out);
+        } else if n > 1 && w.first().is_some_and(|w| w.2 == a) {
+            // x-axis typed with its hyphen
+            go(t, &w[1..], rest, got, out);
         }
     }
     if optional {
@@ -105,6 +108,14 @@ pub fn tidy(src: &str) -> (String, Vec<String>) {
     }
     for (a, b) in [("½", "1/2"), ("⅓", "1/3"), ("⅔", "2/3"), ("¼", "1/4"), ("¾", "3/4"), ("⅕", "1/5"), ("⅛", "1/8"), ("⅜", "3/8"), ("⅝", "5/8"), ("⅞", "7/8"), ("∛", "cbrt"), ("∩", " intersect "), ("∪", " union ")] {
         t = t.replace(a, &if a.len() > 2 && b.contains('/') { format!(" {b}") } else { b.into() });
+    }
+    // d/dx of x^2 + 1 is about the whole sum
+    if let Some((d, f)) = t.split_once(" of ").filter(|(d, _)| d.starts_with('d') && d.len() < 12 && d.split_once("/d").is_some_and(|(a, b)| a.trim_start_matches('d').trim_start_matches('^').chars().all(|c| c.is_ascii_digit()) && b.starts_with(|c: char| c.is_ascii_lowercase()) && b[1..].trim_start_matches('^').chars().all(|c| c.is_ascii_digit()))) {
+        t = format!("{d} ({f})");
+    }
+    if let Some(a) = t.strip_prefix("sec ").and_then(|a| a.strip_suffix(" degrees").or(a.strip_suffix('°'))).filter(|a| constant(a).is_some()) {
+        notes.push("sec before an angle is the secant, not the second".into());
+        t = format!("sec({a} degrees)");
     }
     // 144 / 12 = ?
     let u = t.trim_end_matches(['?', ' ']);
@@ -206,10 +217,12 @@ fn mixed(t: &str) -> Option<String> {
 }
 
 // ---------- LaTeX ----------
+const ROW: &str = "\u{1}";
 /// Homework pasted as LaTeX, in school notation. What it does not know stays, and is refused by name later.
 pub fn latex(t: &str) -> String {
-    let mut t = t.replace("$$", " ").replace('$', " ").replace("\\[", " ").replace("\\]", " ").replace("\\(", " ").replace("\\)", " ");
-    for (a, b) in [("\\left", ""), ("\\right", ""), ("\\displaystyle", ""), ("\\limits", ""), ("\\,", " "), ("\\;", " "), ("\\:", " "), ("\\!", ""), ("\\quad", " "), ("\\qquad", " "), ("\\ ", " "), ("\\{", "{"), ("\\}", "}"), ("\\%", "%"), ("^\\circ", " degrees "), ("^{\\circ}", " degrees "), ("\\degree", " degrees "), ("\\dfrac", "\\frac"), ("\\tfrac", "\\frac"), ("\\bigl", ""), ("\\bigr", ""), ("\\big", ""), ("\\partial ", "d"), ("\\partial", "d")] {
+    // A double backslash ends a row, whatever follows it
+    let mut t = t.replace("\\\\", ROW).replace("$$", " ").replace('$', " ").replace("\\[", " ").replace("\\]", " ").replace("\\(", " ").replace("\\)", " ");
+    for (a, b) in [("\\left", ""), ("\\right", ""), ("\\displaystyle", ""), ("\\vec", ""), ("\\mathbb", ""), ("\\limits", ""), ("\\,", " "), ("\\;", " "), ("\\:", " "), ("\\!", ""), ("\\quad", " "), ("\\qquad", " "), ("\\ ", " "), ("\\{", "{"), ("\\}", "}"), ("\\%", "%"), ("^\\circ", " degrees "), ("^{\\circ}", " degrees "), ("\\degree", " degrees "), ("\\dfrac", "\\frac"), ("\\tfrac", "\\frac"), ("\\bigl", ""), ("\\bigr", ""), ("\\big", ""), ("\\partial ", "d"), ("\\partial", "d")] {
         t = t.replace(a, b);
     }
     // \frac{d}{dx} and \frac{dy}{dx} are not divisions
@@ -228,7 +241,7 @@ pub fn latex(t: &str) -> String {
         }
     }
     let c: Vec<char> = t.chars().collect();
-    tex(&c).split_whitespace().collect::<Vec<_>>().join(" ")
+    tex(&c).replace(ROW, ", ").split_whitespace().collect::<Vec<_>>().join(" ")
 }
 /// The braces that start at k, without them, and the place after them. A single character counts as a group.
 fn braces(c: &[char], mut k: usize) -> Option<(&[char], usize)> {
@@ -300,12 +313,12 @@ fn tex(c: &[char]) -> String {
                 let end: Vec<char> = format!("\\end{{{kind}}}").chars().collect();
                 let n = c[j..].windows(end.len()).position(|w| w == end)?;
                 let body: String = c[j..j + n].iter().collect();
-                let rows: Vec<String> = body.split("\\\\").filter(|r| !r.trim().is_empty()).map(|r| format!("{{{}}}", r.split('&').map(|x| tex(&x.chars().collect::<Vec<_>>()).trim().to_string()).collect::<Vec<_>>().join(", "))).collect();
+                let rows: Vec<String> = body.split(ROW).filter(|r| !r.trim().is_empty()).map(|r| format!("{{{}}}", r.split('&').map(|x| tex(&x.chars().collect::<Vec<_>>()).trim().to_string()).collect::<Vec<_>>().join(", "))).collect();
                 let q = j + n + end.len();
                 match kind.as_str() {
                     "pmatrix" | "bmatrix" | "matrix" => Some((format!("{{{}}}", rows.join(", ")), q)),
                     "vmatrix" => Some((format!("det({{{}}})", rows.join(", ")), q)),
-                    "cases" | "aligned" | "align" => Some((body.split("\\\\").map(|r| tex(&r.replace('&', "").chars().collect::<Vec<_>>())).collect::<Vec<_>>().join(", "), q)),
+                    "cases" | "aligned" | "align" => Some((body.split(ROW).map(|r| tex(&r.replace('&', "").chars().collect::<Vec<_>>())).collect::<Vec<_>>().join(", "), q)),
                     _ => None,
                 }
             }),

@@ -35,5 +35,17 @@ lto = true
 codegen-units = 1
 panic = "unwind"
 
+# The browser build: small, because it is downloaded, with the arithmetic still built for speed
+[profile.web]
+inherits = "release"
+opt-level = "s"
+strip = true
+
+[profile.web.package.quod-num]
+opt-level = 3
+
+[profile.web.package.quod-poly]
+opt-level = 3
+
 [profile.dev]
 opt-level = 1

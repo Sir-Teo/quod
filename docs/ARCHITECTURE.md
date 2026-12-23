@@ -39,7 +39,11 @@ When the exact check doesn't succeed, a numerical one is tried, and success earn
 
 ## The browser build
 
-`quod-wasm` exports four C functions: reserve an input buffer, answer, preview, reset. `web/worker.js` calls them off the main thread, so Stop can end a runaway computation. Definitions made earlier in the session are then replayed.
+`quod-wasm` exports six C functions: reserve an input buffer, answer, preview, reset, and two for [pages](ASK.md): ask, and compute the next card. `web/worker.js` calls them off the main thread, so Stop can end a runaway computation. Definitions made earlier in the session are then replayed.
+
+## Questions in everyday words
+
+`quod-ask` sits above the evaluator and the specialised crates. It reads a line of text, asks whichever of them understands it, and returns a page. [Ask](ASK.md) describes the order of the readers and the form of the page.
 
 ## The next evaluator
 

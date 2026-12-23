@@ -87,13 +87,15 @@ impl Page {
                 Body::Steps(v) => steps(v, 0, &mut o),
                 Body::Rows(v) => {
                     let w = v.iter().map(|r| r.label.chars().count()).max().unwrap_or(0).min(44);
-                    v.iter().for_each(|r| o += &format!("  {}{}  {}\n", r.label, " ".repeat(w.saturating_sub(r.label.chars().count())), r.value.text));
+                    v.iter().for_each(|r| o += &format!("  {}{}  {}\n", r.label, " ".repeat(w.saturating_sub(r.label.chars().count())), if r.grade.is_badge() || r.grade == Grade::NO_CLAIM { r.value.text.clone() } else { format!("{}  [{}]", r.value.text, r.grade.name()) }));
                 }
                 Body::Table { head, rows } => cells(head, rows, &mut o),
                 Body::Bars(v) => {
                     let most = v.iter().map(|b| b.1.abs()).fold(0.0, f64::max);
                     let w = v.iter().map(|b| b.0.chars().count()).max().unwrap_or(0);
-                    for (l, h, m) in v.iter().take(40) {
+                    // At most about forty bars, evenly spread and with the last one
+                    let every = v.len().div_ceil(40).max(1);
+                    for (l, h, m) in v.iter().rev().step_by(every).collect::<Vec<_>>().into_iter().rev() {
                         let k = if most > 0.0 { (h.abs() / most * 40.0).round() as usize } else { 0 };
                         o += &format!("  {l}{}  {}{}\n", " ".repeat(w - l.chars().count()), "#".repeat(k), if *m { " *" } else { "" });
                     }

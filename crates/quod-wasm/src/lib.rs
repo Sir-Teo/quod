@@ -1,12 +1,14 @@
-//! A four-function C interface for hosts that load the engine as WebAssembly.
+//! A small C interface for hosts that load the engine as WebAssembly.
 //! Strings cross the boundary as UTF-8. A returned pointer addresses a little-endian
 //! u32 length followed by that many bytes, valid until the next call.
+use quod_ask::{open, Asked, Context};
 use quod_engine::answer::{answer, preview, to_json};
 use quod_engine::Engine;
 use std::cell::RefCell;
 
 thread_local! {
     static ENGINE: RefCell<Engine> = RefCell::new(Engine::new());
+    static PAGE: RefCell<Option<Asked>> = const { RefCell::new(None) };
     static INPUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     static OUTPUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
 }
@@ -35,6 +37,38 @@ fn reply(g: impl FnOnce(&str) -> String) -> *const u8 {
 #[no_mangle]
 pub extern "C" fn quod_answer() -> *const u8 {
     reply(|q| ENGINE.with(|e| to_json(q, &answer(&mut e.borrow_mut(), q))))
+}
+/// Read a question in everyday words and answer it with a page (docs/ASK.md). The first line of the input is the date and
+/// the language of the person asking, as in `2026-12-31 en-GB`; the question follows. The slow cards come from
+/// `quod_ask_next`.
+#[no_mangle]
+pub extern "C" fn quod_ask() -> *const u8 {
+    reply(|q| {
+        let (head, text) = q.split_once('\n').unwrap_or(("", q));
+        let (date, tag) = head.split_once(' ').unwrap_or((head, ""));
+        let n: Vec<&str> = date.split('-').collect();
+        let today = if let [y, m, d] = n[..] { y.parse().ok().zip(m.parse().ok()).zip(d.parse().ok()).map(|((y, m), d)| (y, m, d)) } else { None };
+        ENGINE.with(|e| {
+            let a = open(text, &Context::of_locale(tag, today), &mut *e.borrow_mut());
+            let out = a.page.json();
+            PAGE.with(|p| *p.borrow_mut() = Some(a));
+            out
+        })
+    })
+}
+/// The next card of the page, with at most `millions` of units of work; 100 are up to about a second. The reply is
+/// `{"card": ..., "more": ...}`, where a card of null says that the page is complete.
+#[no_mangle]
+pub extern "C" fn quod_ask_next(millions: u32) -> *const u8 {
+    reply(|_| {
+        ENGINE.with(|e| {
+            PAGE.with(|p| {
+                let mut p = p.borrow_mut();
+                let card = p.as_mut().and_then(|a| a.next(&mut *e.borrow_mut(), millions as u64 * 1_000_000).map(|c| c.json()));
+                format!("{{\"card\":{},\"more\":{}}}", card.as_deref().unwrap_or("null"), card.is_some() && p.as_ref().is_some_and(|a| a.page.more))
+            })
+        })
+    })
 }
 /// How the input would be read, without computing anything.
 #[no_mangle]

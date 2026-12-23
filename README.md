@@ -46,6 +46,14 @@ python3 -m http.server 8731 --directory web
 
 Then open <http://localhost:8731>. Any static file host works; the engine is one WebAssembly file of about 3 MB.
 
+Questions in everyday words get a whole page, with plots, properties, steps and sources:
+
+```
+$ quod ask "is 6, 8, 10 a right triangle"
+$ quod ask "area between y = x and y = x^2"
+$ quod ask --json "half life of carbon-14"
+```
+
 Other modes: `quod --steps "..."`, `quod --json "..."`, `quod --batch` (one question per line), `quod --file script.wl`.
 
 ## What works today
@@ -84,10 +92,11 @@ cargo build --release -p quod-cli && python3 tests/oracle/compare.py 1 50
 | `quod-check` | the independent checker |
 | `quod-engine` | evaluator, calculus, solvers, plain-English input, graded answers |
 | `quod-kernel`, `quod-code` | the next evaluator and compiled numerics; [in construction](docs/FOUNDATION.md), not used by the engine yet |
+| `quod-ask` | [questions in everyday words](docs/ASK.md), answered with a page; joins the crates below |
 | `quod-cli` | the `quod` command |
 | `quod-wasm` | the engine as a WebAssembly module |
 
-Built and tested, but not connected to the engine or the web page yet:
+Used by `quod-ask`, not by the engine itself:
 
 | Crate | Job |
 |---|---|
@@ -98,7 +107,7 @@ Built and tested, but not connected to the engine or the web page yet:
 | `quod-integrate` | antiderivatives by the Risch method and special forms |
 | `quod-numeric` | numerical integrals, roots, optimisation, differential equations, matrices |
 | `quod-graphics` | plots in two and three dimensions |
-| `quod-notebook` | notebooks, saved as single files |
+| `quod-notebook` | notebooks, saved as single files; not connected yet |
 | `quod-reals` | exact real algebra, `Reduce` and quantifiers |
 | `quod-sums` | sums, recurrences and transforms |
 
@@ -110,4 +119,5 @@ Each crate can be used on its own. [How it works](docs/ARCHITECTURE.md) explains
 
 The facts in `crates/quod-facts/data` (countries, elements, constants, planets) come from public sources and keep
 their own terms, mostly CC BY 4.0, which asks for visible credit. They are listed in
-[DATA-LICENSES.md](crates/quod-facts/data/DATA-LICENSES.md).
+[DATA-LICENSES.md](crates/quod-facts/data/DATA-LICENSES.md). The half-lives in `crates/quod-ask/data` are CC BY 3.0, see
+[there](crates/quod-ask/data/DATA-LICENSES.md).

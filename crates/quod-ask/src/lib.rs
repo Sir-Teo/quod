@@ -16,6 +16,7 @@
 mod adapt;
 mod brain;
 mod calc;
+mod curves;
 mod cards;
 mod depth;
 mod found;

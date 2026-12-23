@@ -33,7 +33,8 @@ pub fn open(text: &str, cx: &Context, brain: &mut dyn Brain) -> (Page, VecDeque<
                 f.cards.push(Card::new("code", "For the notebook", Body::Code(c)));
             }
             // A decimal that only repeats the result says nothing
-            if let Some(a) = f.answer.as_mut().filter(|a| a.lines.first().is_some_and(|l| a.decimal.as_ref() == Some(&l.text) || l.text.ends_with('°'))) {
+            let number = |t: &str| t.trim_start_matches('-').chars().all(|c| c.is_ascii_digit() || c == '.');
+            if let Some(a) = f.answer.as_mut().filter(|a| a.lines.first().is_some_and(|l| l.text.ends_with('°') || a.decimal.as_ref().is_some_and(|d| *d == l.text || number(&l.text) && l.text.len() > d.len()))) {
                 a.decimal = None;
             }
             (page.reading, page.answer, page.cards) = (f.reading, f.answer, f.cards);
@@ -79,7 +80,8 @@ fn find(text: &str, cx: &Context, brain: &mut dyn Brain) -> Result<Found, String
             return Ok(f);
         }
     }
-    if natural::coded(raw) && !raw.contains('\\') && !raw.starts_with("[[") {
+    let logic = words::has_word(raw, &["truth", "tautology", "contradiction"]);
+    if natural::coded(raw) && !logic && !raw.contains('\\') && !raw.starts_with("[[") {
         return adapt::engine(raw, brain);
     }
     let (t, notes) = tidy(raw);

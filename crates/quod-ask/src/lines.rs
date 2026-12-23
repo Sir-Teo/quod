@@ -181,6 +181,32 @@ fn straight(t: &str) -> Option<Result<Found, String>> {
     }) {
         return Some(Ok(f));
     }
+    if let Some(r) = try_fit(t, &["(what|find) (is) (the) (equation) (of) (the) perpendicular bisector of (the) (segment|line|points) (between|from) * and|to *"], |c| {
+        let (p, q) = two(c[0], c[1]).filter(|(p, _)| p.len() == 2)?;
+        let m = [neat(&mul(&half(), &add(&p[0], &q[0]))), neat(&mul(&half(), &add(&p[1], &q[1])))];
+        let (a, b) = (neat(&sub(&q[0], &p[0])), neat(&sub(&q[1], &p[1])));
+        if a.is_int(0) && b.is_int(0) {
+            return Some(Err("The two points are the same".into()));
+        }
+        let l = [a.clone(), b.clone(), neat(&neg(&add(&mul(&a, &m[0]), &mul(&b, &m[1]))))];
+        Some(Ok(eqn_answer(format!("perpendicular bisector of {} and {}", point(&p), point(&q)), "Line", &l, "Through the midpoint, at a right angle to the segment").steps(vec![Step::new("Midpoint", point(&m)), Step::new("Direction of the segment, which is at a right angle to the line", point(&[a, b]))])))
+    }) {
+        return Some(r);
+    }
+    if let Some(f) = try_fit(t, &["are|is (the) (points) * collinear", "are|is (the) (points) * on|in (the) (a) (one) (same) (straight) line"], |c| {
+        let v = points(&c[0].replace(" and ", ", "))?;
+        if v.len() < 3 || v[0].len() != 2 {
+            return None;
+        }
+        let q = v.iter().find(|q| **q != v[0])?;
+        let l = through(&v[0], q);
+        let off = v.iter().find(|p| !at(&l, p).is_int(0));
+        let line = Piece::from(&slope_form(&l)).text;
+        let say = off.map_or(format!("Yes: all lie on {line}"), |p| format!("No: {} is not on the line {line} through {} and {}", point(p), point(&v[0]), point(q)));
+        Some(Found::new(AREA, format!("do {} lie on one line?", v.iter().map(|p| point(p)).collect::<Vec<_>>().join(", "))).answer("Collinear points", vec![say.into()], Grade::EXACT, "Every point was put into the equation of the line through two of them"))
+    }) {
+        return Some(Ok(f));
+    }
     if let Some(f) = try_fit(t, &["(what|find) (is) (the) distance from|between (the) (point) * to|and (the) (line) *"], |c| {
         let (p, l) = (points(c[0])?, line(c[1])?);
         let [p] = &p[..] else { return None };
@@ -312,7 +338,7 @@ fn conic(c: &[Expr; 6]) -> Option<Conic> {
             return Some(Conic { kind: "empty: no real points", form: None, rows: vec![] });
         }
         let rad = neat(&sqrt(&m));
-        return Some(Conic { kind: "circle", form: Some(equals(&add(&dx, &dy), &m)), rows: vec![g("Center", pt(&h, &k)), g("Radius", (&rad).into()), g("Area", (&neat(&mul(&pi(), &m))).into()), g("Circumference", (&neat(&mul(&i(2), &mul(&pi(), &rad)))).into())] });
+        return Some(Conic { kind: "circle", form: Some(equals(&squares(&h, &k), &m)), rows: vec![g("Center", pt(&h, &k)), g("Radius", (&rad).into()), g("Area", (&neat(&mul(&pi(), &m))).into()), g("Circumference", (&neat(&mul(&i(2), &mul(&pi(), &rad)))).into())] });
     }
     let form = equals(&add(&div(&dx, &m), &div(&dy, &n)), &i(1));
     match (is_positive(&m), is_positive(&n)) {
@@ -339,6 +365,10 @@ fn conic(c: &[Expr; 6]) -> Option<Conic> {
         }
     }
 }
+/// (x - a)^2 + (y - b)^2, in this order
+fn squares(a: &Expr, b: &Expr) -> Expr {
+    Expr::call("Plus", vec![square_of(&shifted(&x(), a)), square_of(&shifted(&y(), b))])
+}
 fn conics(t: &str) -> Option<Result<Found, String>> {
     if let Some(r) = try_fit(t, &["(what|find) (is) (the) (equation) (of) (a|the) circle with center|centre (at) * and radius *", "(what|find) (is) (the) (equation) (of) (a|the) circle (with) center|centre (at) * (and|with) radius *", "(what|find) (is) (the) (equation) (of) (a|the) circle with radius * and center|centre (at) *", "(what|find) (is) (the) (equation) (of) (a|the) circle with center|centre (at) * (and|passing|that) (passes) through *"], |c| {
         let (p, r) = match (points(c[0]), points(c[1])) {
@@ -357,7 +387,7 @@ fn conics(t: &str) -> Option<Result<Found, String>> {
         if !is_positive(&r) {
             return Some(Err("The radius of a circle has to be greater than zero".into()));
         }
-        let e = equals(&add(&square_of(&shifted(&x(), &p[0])), &square_of(&shifted(&y(), &p[1]))), &neat(&mul(&r, &r)));
+        let e = equals(&squares(&p[0], &p[1]), &neat(&mul(&r, &r)));
         let mut f = Found::new(AREA, format!("circle with center {} and radius {r}", point(p))).math(&e).answer("Circle", vec![Piece::from(&e)], Grade::EXACT, "Every point at this distance from the center, by the theorem of Pythagoras");
         f.answer.as_mut().unwrap().value = Some(e.clone());
         Some(Ok(f.rows("properties", "Measures", vec![Row::new("Area", &neat(&mul(&pi(), &mul(&r, &r))), Grade::EXACT), Row::new("Circumference", &neat(&mul(&i(2), &mul(&pi(), &r))), Grade::EXACT)]).about(picture(&e, p, &r))))
@@ -383,7 +413,7 @@ fn conics(t: &str) -> Option<Result<Found, String>> {
         let cx = neat(&div(&sub(&mul(&m[2], &n[1]), &mul(&m[1], &n[2])), &d));
         let cy = neat(&div(&sub(&mul(&m[0], &n[2]), &mul(&m[2], &n[0])), &d));
         let r2 = neat(&add(&square_of(&sub(&p[0], &cx)), &square_of(&sub(&p[1], &cy))));
-        let e = equals(&add(&square_of(&shifted(&x(), &cx)), &square_of(&shifted(&y(), &cy))), &r2);
+        let e = equals(&squares(&cx, &cy), &r2);
         let mut f = Found::new(AREA, format!("circle through {}", v.iter().map(|p| point(p)).collect::<Vec<_>>().join(", "))).math(&e).answer("Circle", vec![Piece::from(&e)], Grade::EXACT, "The center has the same distance from all three points, which gives two linear equations");
         f.answer.as_mut().unwrap().value = Some(e.clone());
         let rad = neat(&sqrt(&r2));
@@ -537,15 +567,15 @@ mod tests {
             ("equation of the line through (1,2) and (3,8)", "y = 3*x - 1"),
             ("distance between (1,2) and (4,6)", "5"),
             ("midpoint of (1,2) and (4,6)", "(5/2, 4)"),
-            ("line with slope 2 through (1,1)", "y == 2*x - 1"),
-            ("line perpendicular to y=2x+1 through (0,0)", "y == -x/2"),
+            ("line with slope 2 through (1,1)", "y = 2*x - 1"),
+            ("line perpendicular to y=2x+1 through (0,0)", "y = -x/2"),
             ("distance from the point (0,0) to the line 3x+4y=10", "2"),
             ("center and radius of the circle x^2+y^2-4x+6y=12", "Center: (2, -3) | Radius: 5"),
             ("foci of the ellipse x^2/25+y^2/9=1", "(-4, 0) and (4, 0)"),
             ("focus of the parabola y=x^2", "(0, 1/4)"),
             ("what conic is x*y=1", "Hyperbola"),
-            ("circle with center (1,2) and radius 3", "(x - 1)^2 + (y - 2)^2 == 9"),
-            ("circle through the points (0,0), (2,0), (0,2)", "(x - 1)^2 + (y - 1)^2 == 2"),
+            ("circle with center (1,2) and radius 3", "(x - 1)^2 + (y - 2)^2 = 9"),
+            ("circle through the points (0,0), (2,0), (0,2)", "(x - 1)^2 + (y - 1)^2 = 2"),
             ("slope of the line 3x+4y=12", "-3/4"),
         ] {
             assert_eq!(say(q), a, "{q}");

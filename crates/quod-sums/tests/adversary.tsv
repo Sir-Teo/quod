@@ -643,3 +643,5 @@ Sum[Pochhammer[-1/2,k] x^k/k!,{k,0,Infinity}]	Exact	Sqrt[1 - x]	-1 <= x <= 1
 Sum[Pochhammer[1/2,k] x^k/k!,{k,0,Infinity}]	Exact	1/Sqrt[1 - x]	-1 <= x && x < 1
 Sum[(-1)^k Pochhammer[a,k] x^k/k!,{k,0,Infinity}]	Exact	(x + 1)^(-a)	Abs[x] < 1
 Sum[Pochhammer[-a,k] (-x)^k/k!,{k,0,Infinity}]	Exact	(x + 1)^a	Abs[x] < 1
+Sum[Cos[k],{k,1,Infinity}]	Exact	Indeterminate	
+Sum[Cos[k/1000],{k,1,Infinity}]	Refused	-	

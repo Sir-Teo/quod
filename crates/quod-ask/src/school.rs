@@ -395,6 +395,8 @@ pub fn rephrase(t: &str) -> Vec<String> {
         ("(what) (is) double|twice *", "2 *"),
         ("(what) (is) triple *", "3 *"),
         ("(what) (is) (the) absolute value of *", "abs"),
+        ("normal distribution (with) mean * (and) (,) sd|standard-deviation|stdev|sigma * (,) above|over|greater-than|more-than *", "P(X >"),
+        ("normal distribution (with) mean * (and) (,) sd|standard-deviation|stdev|sigma * (,) below|under|less-than *", "P(X <"),
         ("* factorial", "!"),
         ("(what) (is) (the) factorial of *", "!"),
         ("(what) (is) (the) opposite of *", "-1 *"),
@@ -419,6 +421,32 @@ pub fn rephrase(t: &str) -> Vec<String> {
         if c[0].matches('=').count() == 1 && v.len() == 1 && v.chars().all(|c| c.is_ascii_lowercase()) {
             out.push(format!("solve {} for {v}", c[0].trim_end_matches([',', ' '])));
         }
+    }
+    // make r the subject of A = pi r^2
+    if let Some((v, q)) = try_fit(t, &["make|making * the subject of|in (the) (formula|equation) *", "make * the subject *"], |c| Some((c[0], c[1]))).or_else(|| try_fit(t, &["rearrange|rewrite|transpose|solve (the) (formula|equation) * for|to-find|to-make|to-get * (the) (subject)"], |c| Some((c[1], c[0])))) {
+        if q.matches('=').count() == 1 && v.chars().count() == 1 {
+            out.push(format!("solve {q} for {v}"));
+        }
+    }
+    // is 2 + 2 = 5
+    if let Some(q) = t.strip_prefix("is ").filter(|q| q.matches('=').count() == 1 && !q.contains(['<', '>', '!'])) {
+        if q.split('=').all(|s| constant(s).is_some()) {
+            out.push(q.into());
+        }
+    }
+    // circle area 50 find radius
+    if let Some(c) = fits(t, "(a) circle|sphere|square|cube|triangle (with|of|has) area|volume|circumference|perimeter|diameter|radius (=|is|of) * (,) find|what-is|what-is-the|calculate (the) *").first() {
+        let w: Vec<&str> = t.trim_start_matches("a ").split(' ').collect();
+        let measure = w.iter().find(|w| matches!(**w, "area" | "volume" | "circumference" | "perimeter" | "diameter" | "radius"));
+        if let Some(m) = measure {
+            out.push(format!("{} of a {} with {m} {}", c[1], w[0], c[0]));
+        }
+    }
+    if let Some(c) = fits(t, "(what|give|write) (is|are) (the) (first) * significant figures|digits|figs|figure|digit of *").first() {
+        out.push(format!("round {} to {} significant figures", c[1], c[0]));
+    }
+    if let Some(c) = fits(t, "sigma (of) * from * to *").first() {
+        out.push(format!("sum of {} from {} to {}", c[0], c[1], c[2]));
     }
     // 350 f to c
     if let Some(c) = fits(t, "(convert) * f|c to|in|into f|c").first() {
@@ -494,6 +522,7 @@ pub fn rephrase(t: &str) -> Vec<String> {
                 ("mod", 2) => format!("{} mod {}", c[0], c[1]),
                 ("square" | "cube", 1) if math(c[0]).is_some() => format!("{}^{}", b(0), if *h == "square" { 2 } else { 3 }),
                 ("sqrt" | "cbrt" | "abs", 1) => format!("{h}{}", b(0)),
+                ("P(X >" | "P(X <", 3) => format!("{h} {}) normal mean {} sd {}", c[2], c[0], c[1]),
                 ("!", 1) if whole(c[0]).is_some() => format!("{}!", c[0]),
                 ("1/", 1) => format!("1/{}", b(0)),
                 ("1/2 *" | "1/3 *" | "1/4 *" | "2 *" | "3 *" | "-1 *", 1) if constant(c[0]).is_some() => format!("{h} {}", b(0)),

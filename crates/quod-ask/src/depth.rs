@@ -368,7 +368,9 @@ fn limit_table(e: &Expr, f: &Expr, r: &[Expr]) -> Option<Found> {
     let left = if *a == infinity() { None } else { Some(at(canon(&Expr::call("Plus", vec![a.clone(), Expr::rat(-quod_num::Rat::from(10).pow(-7))])))?) };
     let last = *v.last()?;
     let settled = (last - v[4]).abs() < 1e-5 * last.abs().max(1.0) && (v[4] - v[3]).abs() < 1e-4 * last.abs().max(1.0) && left.is_none_or(|l| (l - last).abs() < 1e-5 * last.abs().max(1.0));
-    if !settled || !last.is_finite() {
+    // 10^-5, 10^-6, 10^-7 are close to each other and still show no value that they settle at
+    let steady = (last - v[4]).abs() <= 1e-3 * last.abs();
+    if !settled || !steady || !last.is_finite() {
         return None;
     }
     let shown = tidy_float(&format!("{last:.4e}"));

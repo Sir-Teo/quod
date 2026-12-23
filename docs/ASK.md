@@ -1,0 +1,96 @@
+# Ask: a line of text in, a page out
+
+`quod-ask` reads a question in everyday words, school notation, LaTeX or the language, and answers it with a page: how it was read, the result with its grade, and cards that belong to this kind of question. It is a program of fixed rules. The same text always gives the same page.
+
+## Calling it
+
+```rust
+let mut brain = quod_engine::Engine::new();
+let cx = quod_ask::Context::of_locale("en-GB", Some((2026, 12, 31)));
+let mut asked = quod_ask::open("days until Christmas", &cx, &mut brain);
+show(&asked.page);                                   // the answer is there
+while let Some(card) = asked.next(&mut brain, 100_000_000) {
+    add(card);                                       // slow cards follow, each with its own budget of work
+}
+```
+
+`Asked::finish` computes everything at once. `Page::json` and `Page::text` write the page. `Context` holds what the text can't say: the date, and whether 12/3/2024 has the day first. Without a date, "days until Christmas" is refused.
+
+The evaluator stands behind the trait `Brain` (`run`, `answer`, `answer_text`, `fresh`), implemented for `quod_engine::Engine`. Another evaluator needs only these four functions.
+
+On the command line: `quod ask "..."`, with `--json`, `--today 2026-12-31`, `--day-first` or `--month-first`. Without a question it reads standard input, for working of several lines.
+
+In the browser, `quod-wasm` has two functions. `quod_ask` takes `2026-12-31 en-GB`, a new line and the question, and returns the page. `quod_ask_next(millions)` returns `{"card": ..., "more": true}` until `card` is null. `web/worker.js` wraps them: post `{id, kind: 'ask', text, today, locale}`; it replies with `{id, out, ms}`, then `{id, card, more}` for every card and `{id, done: true}` at the end. A new question stops the cards of the old one.
+
+## How a text is read
+
+The order is fixed and the first reader that understands the whole text answers.
+
+1. Several lines are somebody's working, if `quod-work` can follow them.
+2. `maths:`, `facts:` or `everyday:` in front names the reader.
+3. Input in the language, such as `Solve[x^2 == 2, x]`, goes to the evaluator.
+4. Texts that mean two things are settled by a list with one rule each: Mercury is the planet, `12/3/2024` is a date, `2, 5, 8, 11` is a sequence, `ln x^2` is `ln(x^2)`. The page names the rule and links to the other reading.
+5. Phrases of this crate; then money, dates and chance (`quod-life`); then facts (`quod-facts`); then school notation. If another reader gets a different number from the same text, the page links to it.
+6. The same with the words in another order ("x^2 - 9 factor"), then with misspelt words corrected. A correction is always shown.
+7. Otherwise the page names the word that was not understood and offers up to three questions that do work. Each was tried before it is offered.
+
+No reader may skip a word. A phrase has to fit the text from beginning to end, and only words that carry no meaning ("please", "the") may be optional in it.
+
+When the evaluator leaves an integral, sum, limit, equation or optimum unanswered, the specialised crates are asked (`depth.rs`), and their status and conditions are taken over.
+
+## The page as JSON, version 1
+
+`version` changes only when a program that reads the old form would misread the new one. New fields and new kinds of cards can appear without that, so skip what you don't know.
+
+| Field | Meaning |
+|---|---|
+| `version` | 1 |
+| `query` | the text as typed |
+| `reading` | see below |
+| `answer` | see below, or null |
+| `problem` | null, or `message`, `word` (what was not understood, or null) and `nearest`: links that work |
+| `cards` | the cards that are ready |
+| `more` | true while `next` can add cards |
+
+A **piece** is `{"text"}`, or `{"text", "mathml", "tex"}` for a formula. A **link** is `{"text", "query"}`: ask `query` when it is chosen.
+
+**`reading`**: `area` ("geometry"), `text` (the question in other words), `math` (a piece or null), `corrected` (list of `{"from", "to"}`), `conventions` (sentences) and `others` (links to readings that were not taken).
+
+**`answer`**: `title`, `lines` (pieces, one for each result), `value` (the unrounded result in the language, or null), `decimal`, `unit`, `grade`, `badge` (true if the page vouches for the result), `reason` (one sentence) and `conditions` (pieces; the result holds when all of them do).
+
+| Grade | Meaning | Badge |
+|---|---|---|
+| `proved` | the checker returned a proof | yes |
+| `exact` | worked out exactly by one method, without a second one to confirm it | yes |
+| `enclosed` | every digit shown is guaranteed by error bounds | yes |
+| `checked` | numerical evidence agrees; not a proof | yes |
+| `sourced` | read from a named source | yes |
+| `derived` | exact arithmetic on sourced figures | yes |
+| `estimate` | a number without a guarantee | no |
+| `unverified` | no independent check | no |
+| `none` | nothing is claimed, as for a picture | no |
+
+**Cards** have `id`, `kind`, `title` and the fields of their kind:
+
+| `kind` | Fields |
+|---|---|
+| `plot` | `scene`, the scene of `quod-graphics` |
+| `number-line` | `spans`: `from`, `to` (numbers, null at infinity), `fromText`, `toText`, `fromClosed`, `toClosed` |
+| `steps` | `steps`: `say` (list of strings and pieces), `math` (piece or null), `checked`, `steps` |
+| `rows` | `rows`: `label`, `value` (piece), `grade`, `query` (or null). Ids: `properties`, `shape`, `calculus`, `forms`, `features`, `alternatives` |
+| `table` | `head`, `rows`: lists of strings |
+| `bars` | `bars`: `label`, `height`, `marked` |
+| `notes` | `notes`: sentences. Ids: `notes`, `assumptions` |
+| `links` | `links`. Id: `related`; each was tried and works |
+| `sources` | `sources`: `claim`, `value`, `valid`, `source`, `licence`, `url`, `retrieved`. Always show this card: the licences ask for it |
+| `code` | `code`: input for the notebook with the same result |
+| `working` | `report`: the report of `quod-work` |
+
+## Tests
+
+`tests/ask/*.tsv` holds the questions with their true answers; `crates/quod-ask/tests/corpus.rs` explains the rules. The truths are written by `scripts/ask/corpus.py`, which computes them with SymPy and mpmath. The trust gate in `tests/trust` is asked in the same way; `tests/ask/trust-differences.tsv` lists every question where a page says something else than the evaluator, with the reason.
+
+```bash
+cargo test -p quod-ask
+ASK=geometry cargo test -p quod-ask --test corpus everyday -- --nocapture
+```

@@ -8,13 +8,26 @@ const HELP: &str = "quod: exact mathematics with checked answers
 
   quod                     start an interactive session
   quod \"integrate x^2\"     answer one question
+  quod ask \"...\"          answer a question in everyday words with a whole page:
+                           plots, properties, steps, tables and sources
   quod --steps \"...\"       include the derivation
   quod --json \"...\"        print the full answer as JSON
   quod --batch             read one question per line, print one JSON answer per line
   quod --file script.wl    run a file of Wolfram-style input
 
+After ask:
+  --json                   the page as JSON, described in docs/ASK.md
+  --today 2026-12-31       the date for questions such as \"days until Christmas\";
+                           without it the date in UTC is used
+  --day-first              12/3/2024 is 12 March; --month-first for December 3
+                           (otherwise the language of the system decides)
+  Without a question the text is read from standard input, several lines at once,
+  so that working can be checked line by line.
+
 Grades: [proved] an exact check succeeded, [checked] numerical evidence agrees,
-[unverified] no independent check was made.";
+[unverified] no independent check was made. Pages also use [exact]: worked out exactly
+by one method, [enclosed]: every digit shown is guaranteed, [sourced] and [derived]:
+from a named source, and [estimate].";
 
 struct Style(bool);
 impl Style {
@@ -95,8 +108,53 @@ fn plot(a: &Answer) {
     }
     println!("{:>11}{:<w$}{}", p.from, "", p.to, w = w - 2);
 }
+/// The day in UTC, from days since 1970 with years that start in March.
+fn utc_today() -> Option<(i32, u8, u8)> {
+    let s = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok()?.as_secs();
+    let z = (s / 86400) as i64 + 719_468;
+    let (era, doe) = (z.div_euclid(146_097), z.rem_euclid(146_097));
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let (d, m) = (doy - (153 * mp + 2) / 5 + 1, if mp < 10 { mp + 3 } else { mp - 9 });
+    Some(((yoe + era * 400 + (m <= 2) as i64) as i32, m as u8, d as u8))
+}
+fn ask(mut args: Vec<String>) -> i32 {
+    let mut take = |f: &str| args.iter().position(|a| a == f).map(|k| args.remove(k)).is_some();
+    let (json, day, month) = (take("--json"), take("--day-first"), take("--month-first"));
+    let mut today = utc_today();
+    if let Some(k) = args.iter().position(|a| a == "--today") {
+        today = args.get(k + 1).and_then(|t| {
+            let p: Vec<&str> = t.split('-').collect();
+            let [y, m, d] = p[..] else { return None };
+            Some((y.parse().ok()?, m.parse().ok()?, d.parse().ok()?))
+        });
+        if today.is_none() {
+            eprintln!("Write the date as in --today 2026-12-31");
+            return 2;
+        }
+        args.drain(k..k + 2);
+    }
+    let tag = ["LC_ALL", "LC_TIME", "LANG"].iter().find_map(|v| std::env::var(v).ok().filter(|t| !t.is_empty())).unwrap_or_default();
+    let mut cx = quod_ask::Context::of_locale(&tag, today);
+    if day || month {
+        cx.day_first = day;
+    }
+    let mut q = args.join(" ");
+    if q.is_empty() && std::io::stdin().read_to_string(&mut q).is_err() {
+        eprintln!("Can't read the question");
+        return 2;
+    }
+    let mut en = Engine::new();
+    let page = quod_ask::open(&q, &cx, &mut en).finish(&mut en);
+    if json { println!("{}", page.json()) } else { print!("{}", page.text()) }
+    page.problem.is_some() as i32
+}
 fn run() -> i32 {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().is_some_and(|a| a == "ask") {
+        return ask(args.split_off(1));
+    }
     let mut take = |f: &str| args.iter().position(|a| a == f).map(|k| args.remove(k)).is_some();
     if take("--help") || take("-h") {
         println!("{HELP}");

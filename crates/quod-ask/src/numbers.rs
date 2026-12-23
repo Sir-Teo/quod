@@ -3,7 +3,7 @@ use crate::found::*;
 use crate::page::*;
 use crate::words::*;
 use quod_check as check;
-use quod_engine::arith::i;
+use quod_engine::arith::{div, i, mul};
 use quod_engine::{numeric, units};
 use quod_expr::Expr;
 use quod_num::{prime, Int, Rat};
@@ -552,6 +552,20 @@ fn digits(t: &str) -> Option<Result<Found, String>> {
     }) {
         return Some(r);
     }
+    if let Some(r) = try_fit(t, &["(find) (the) (number) (of) (trailing) zeros|zeroes (at) (the) (end) (of) (in) *", "how many (trailing) zeros|zeroes (are) (there) (at|on) (the) (end) (of) (in) (does) * (end) (have|with)"], |c| {
+        let n = has_word(t, &["trailing", "end"]).then(|| constant(c[0])).flatten()?;
+        let n = n.args_of("Factorial")?[0].as_int()?.to_u64()?;
+        let (mut p, mut rows, mut all) = (5u64, vec![], 0);
+        while p <= n {
+            rows.push(vec![format!("multiples of {p} up to {n}"), (n / p).to_string()]);
+            all += n / p;
+            let Some(q) = p.checked_mul(5) else { break };
+            p = q;
+        }
+        Some(Ok(number_answer(format!("zeros at the end of {n}!"), "Zeros at the end", &Expr::int(Int::from(all)), "Every zero needs a factor 5, and there are always enough factors 2. So the factors 5 were counted").table("Factors 5", &["counted", "how many"], rows)))
+    }) {
+        return Some(r);
+    }
     // The last digits come from the remainder, without the whole number
     try_fit(t, &["(what|find) (is|are) (the) last|final digit of|in *", "(what|find) (is) (the) units|ones|unit digit of|in *", "(what|find) (is|are) (the) last|final * digits of|in *"], |c| {
         let (k, n) = match c {
@@ -571,6 +585,86 @@ fn digits(t: &str) -> Option<Result<Found, String>> {
         let text = format!("{}{r}", "0".repeat((k as usize).saturating_sub(r.to_string().len())));
         Some(Ok(words_answer(format!("last {k} digit{} of {n}", if k == 1 { "" } else { "s" }), "Last digits", text, "This is the remainder after division by a power of ten, worked out exactly").value(&Expr::int(r))))
     })
+}
+
+/// If 3 apples cost 2.40, how much do 5 cost?
+fn in_proportion(t: &str) -> Option<Found> {
+    try_fit(t, &["if|when * cost|costs|weigh|weighs|take|takes|need|needs|use|uses|make|makes * (then) (what|how) (much|many) (is|are|do|does|will|would) (the) (cost|price|weight) (of|for) * (cost|weigh|take|need|use|make)", "* cost|costs|weigh|weighs|need|needs|use|uses|make|makes * (then) what|how (much|many) (is|are|do|does|will|would) (the) (cost|price|weight) (of|for) * (cost|weigh|need|use|make)"], |c| {
+        // More people take less time, so times are left alone
+        if has_word(t, &["take", "takes", "workers", "people", "men", "hours", "days", "minutes"]) {
+            return None;
+        }
+        let count = |t: &str| -> Option<(Expr, String)> {
+            let (n, what) = t.split_once(' ').unwrap_or((t, ""));
+            Some((undecimal(&constant(n)?), what.trim().to_lowercase()))
+        };
+        let ((a, what), (b, other)) = (count(c[0])?, count(c[2])?);
+        let same = |a: &str, b: &str| a.trim_end_matches('s') == b.trim_end_matches('s');
+        if what.is_empty() || !other.is_empty() && !same(&what, &other) || !is_positive(&a) || !is_positive(&b) {
+            return None;
+        }
+        // 2.40, €2.40 or 250 g
+        let p = c[1].trim();
+        let sign = p.chars().next().filter(|c| matches!(c, '$' | '€' | '£'));
+        let p = p.trim_start_matches(['$', '€', '£']);
+        let (n, unit) = p.split_once(' ').unwrap_or((p, ""));
+        let price = undecimal(&constant(n)?);
+        let one = neat(&div(&price, &a));
+        let all = neat(&mul(&one, &b));
+        let money = has_word(t, &["cost", "costs"]);
+        let show = |v: &Expr| -> String {
+            let n = match v.as_rat() {
+                Some(r) if money && (&r * &Rat::from(100)).is_int() => format!("{:.2}", r.to_f64()),
+                _ => short(v, 8),
+            };
+            format!("{}{n}{}", sign.map_or(String::new(), String::from), if unit.is_empty() { String::new() } else { format!(" {unit}") })
+        };
+        let p = words_answer(format!("{} for {a} {what}, so how much for {b}", show(&price)), if money { "Cost" } else { "Amount" }, show(&all), "Divided by the first number and multiplied by the second").value(&all);
+        Some(p.as_usual("The amount grows in proportion to the number").steps(vec![Step::new("For one", show(&one)), Step::new(format!("For {b}"), format!("{b} * {} = {}", show(&one), show(&all)))]))
+    })
+}
+/// 7:45 + 1:30
+fn clock_sum(t: &str) -> Option<Found> {
+    let u = t.replace(" plus ", " + ").replace(" minus ", " - ").replace(" - ", " + -").replace(' ', "");
+    let v: Vec<(i64, u64)> = u.split('+').map(|p| {
+        let (sign, p) = p.strip_prefix('-').map_or((1, p), |p| (-1, p));
+        let (h, m) = p.split_once(':')?;
+        let ok = |t: &str, n: std::ops::RangeInclusive<usize>| n.contains(&t.len()) && t.chars().all(|c| c.is_ascii_digit());
+        let m = ok(h, 1..=4).then_some(()).and(ok(m, 2..=2).then(|| m.parse::<u64>().ok()).flatten()).filter(|m| *m < 60)?;
+        Some((sign, h.parse::<u64>().ok()? * 60 + m))
+    }).collect::<Option<_>>()?;
+    if v.len() < 2 {
+        return None;
+    }
+    let all: i64 = v.iter().map(|(s, m)| s * *m as i64).sum();
+    let (sign, n) = (if all < 0 { "-" } else { "" }, all.unsigned_abs());
+    let many = |n: u64, w: &str| format!("{n} {w}{}", if n == 1 { "" } else { "s" });
+    let p = words_answer(t.to_string(), "Time", format!("{sign}{}:{:02}", n / 60, n % 60), "Hours and minutes were added with 60 minutes to the hour");
+    Some(p.as_usual("The numbers are read as hours and minutes").rows("forms", "Other forms", vec![Row::new("In words", format!("{sign}{} {}", many(n / 60, "hour"), many(n % 60, "minute")), Grade::EXACT), Row::new("In minutes", all.to_string(), Grade::EXACT)]))
+}
+/// The sum of some dice: every total with its chance.
+fn dice(t: &str) -> Option<Found> {
+    let n = try_fit(t, &["(roll|throw|rolling|throwing) * (six-sided|fair) dice|die", "(roll|throw) (a) (fair) dice|die", "(probability) distribution|probabilities of|for (the) (sum) (of) (rolling) * (fair) dice"], |c| match c {
+        [n] => small(n, 12).or_else(|| SMALL.iter().position(|w| w == n).map(|k| k as u64)),
+        _ => Some(1),
+    }).filter(|n| (1..=12).contains(n))?;
+    // ways[k] is the number of ways to throw k with the dice so far
+    let mut ways = vec![Int::from(1u64)];
+    for _ in 0..n {
+        let mut next = vec![Int::from(0u64); ways.len() + 6];
+        for (k, w) in ways.iter().enumerate() {
+            (1..=6).for_each(|d| next[k + d] = &next[k + d] + w);
+        }
+        ways = next;
+    }
+    let all = Int::from(6u64).pow(n);
+    let rows: Vec<(usize, Rat)> = ways.iter().enumerate().skip(n as usize).map(|(k, w)| (k, Rat::new(w.clone(), all.clone()))).collect();
+    let mean = Rat::frac(7 * n as i64, 2);
+    let line = if n == 1 { "Each of the six faces has the chance 1/6".to_string() } else { format!("Totals from {n} to {}, with the mean {mean}", 6 * n) };
+    let p = Found::new("chance", if n == 1 { "one throw of a fair die".into() } else { format!("the total of {n} fair dice") }).answer("Chances", vec![line.into()], Grade::EXACT, "All throws are equally likely and were counted");
+    let p = p.card("distribution", "Distribution", Body::Bars(rows.iter().map(|(k, r)| (k.to_string(), r.to_f64(), false)).collect()));
+    let p = p.table("Chance of every total", &["total", "chance", "decimal"], rows.iter().map(|(k, r)| vec![k.to_string(), r.to_string(), short(&Expr::rat(r.clone()), 6)]).collect());
+    Some(p.note("Quod works out chances. It does not throw dice for you, because a page always gives the same answer to the same question."))
 }
 
 // ---------- comparing ----------
@@ -624,6 +718,21 @@ fn comparing(t: &str) -> Option<Found> {
             }
             return Some(f);
         }
+    }
+    // The greatest of several
+    if let Some(f) = try_fit(t, &["(what|which|find) (one) (is) (the) greatest|largest|biggest|highest|maximum|max|smallest|least|lowest|minimum|min (number|fraction|value) (of|from|among|in|:) (the) (numbers|fractions|following|list) *"], |c| {
+        let up = has_word(t, &["greatest", "largest", "biggest", "highest", "maximum", "max"]);
+        let v: Vec<(String, Expr)> = parts(&c[0].replace(" or ", ", ")).iter().map(|p| Some((p.clone(), value_of(p)?))).collect::<Option<_>>()?;
+        let mut best = v.first().filter(|_| v.len() > 1)?;
+        for x in &v[1..] {
+            if order(&x.1, &best.1)?.0 == if up { 1 } else { -1 } {
+                best = x;
+            }
+        }
+        let pairs: Vec<(&str, &Expr)> = v.iter().map(|x| (x.0.as_str(), &x.1)).collect();
+        Some(words_answer(format!("the {} of {}", if up { "greatest" } else { "smallest" }, v.iter().map(|x| x.0.as_str()).collect::<Vec<_>>().join(", ")), if up { "Greatest" } else { "Smallest" }, best.0.clone(), "Every number was compared exactly with the best one so far").value(&best.1).card("table", "Side by side", side_by_side(&pairs)))
+    }) {
+        return Some(f);
     }
     try_fit(t, &["(put|order|sort|arrange) (these) (numbers|fractions) (in) (order) (from) (least|smallest|lowest|ascending) (to|order) (greatest|largest|biggest|highest) *", "(put|order|sort|arrange) * (in) (order) (from) least|smallest|lowest|ascending (to|order) (greatest|largest|biggest|highest)", "order|sort (the) (numbers|fractions) *"], |c| {
         if !has_word(t, &["order", "sort", "arrange", "ascending"]) {
@@ -1201,6 +1310,44 @@ fn sequences(t: &str) -> Option<Result<Found, String>> {
     }
     series(t).map(Ok)
 }
+/// An arithmetic or geometric sequence given by its first term and its step.
+fn progression(t: &str) -> Option<Result<Found, String>> {
+    const GIVEN: &str = "arithmetic|geometric sequence|progression|series (with|where|having|if|:) (first-term|a|a1|a_1|a₁|start|starting) (=|is|of|at|with) * (and) (common) difference|ratio|d|r (=|is|of) *";
+    let t = &t.split_whitespace().collect::<Vec<_>>().join(" ").replace('=', " = ").replace("  ", " ");
+    let ask = [
+        (format!("(what|find) (is) (the) * term (of|in) (the|an|a) {GIVEN}"), 'n', 0),
+        (format!("(the) (an) {GIVEN} (,) (find|what-is) (the) * term"), 'n', 2),
+        (format!("(the) (an) {GIVEN} (,) (find|list|show|what) (are) (the) first * terms"), 'l', 2),
+        (format!("(what|find|list) (are) (the) first * terms (of|in) (the|an|a) {GIVEN}"), 'l', 0),
+        (format!("(what|find) (is) (the) sum of (the) first * terms (of|in) (the|an|a) {GIVEN}"), 's', 0),
+        (format!("(the) (an) {GIVEN} (,) (find|what-is) (the) sum (of) (the) (first) * terms"), 's', 2),
+    ];
+    ask.iter().find_map(|(p, kind, at)| try_fit(t, &[p.as_str()], |c| {
+        let n = position(c[*at], 100_000).filter(|n| *n > 0)?;
+        let rest: Vec<&str> = c.iter().enumerate().filter(|x| x.0 != *at).map(|x| *x.1).collect();
+        let (a, d) = (rational(rest[0])?, rational(rest[1])?);
+        let geometric = has_word(t, &["geometric"]);
+        // A ratio belongs to a geometric sequence and a difference to an arithmetic one
+        if geometric == has_word(t, &["difference", "d"]) || !geometric && has_word(t, &["ratio", "r"]) {
+            return None;
+        }
+        if geometric && n > 5000 {
+            return Some(Err("This number would be too long to write down. Ask for a smaller one".into()));
+        }
+        let term = |k: u64| if geometric { &a * &d.pow(k as i64 - 1) } else { &a + &(&d * &Rat::from(k as i64 - 1)) };
+        let what = format!("{} sequence with first term {a} and {} {d}", if geometric { "geometric" } else { "arithmetic" }, if geometric { "ratio" } else { "difference" });
+        let (rule, name) = if geometric { (format!("{a}*({d})^(n - 1)"), "first term times the ratio to the power n - 1") } else { (format!("{a} + (n - 1)*({d})"), "first term plus n - 1 differences") };
+        let steps = vec![Step::new(format!("Term number n is the {name}"), rule)];
+        Some(Ok(match kind {
+            'n' => number_answer(format!("term number {n} of the {what}"), "Term", &Expr::rat(term(n)), "The formula for the terms, in exact arithmetic").steps(steps),
+            'l' => words_answer(format!("first {n} terms of the {what}"), "Terms", (1..=n.min(200)).map(|k| term(k).to_string()).collect::<Vec<_>>().join(", ") + if n > 200 { ", ..." } else { "" }, "The formula for the terms, in exact arithmetic").steps(steps),
+            _ => {
+                let s = if geometric && !d.is_one() { &(&a * &(&d.pow(n as i64) - &Rat::one())) / &(&d - &Rat::one()) } else { &(&Rat::from(n as i64) * &(&a + &term(n))) / &Rat::from(2) };
+                number_answer(format!("sum of the first {n} terms of the {what}"), "Sum", &Expr::rat(s), if geometric { "The formula for a geometric series" } else { "The number of terms times the mean of the first and the last" })
+            }
+        }))
+    }))
+}
 /// 1 + 2 + 3 + ... + 100 and sums in words
 fn series(t: &str) -> Option<Found> {
     let sum = |a: Rat, d: Rat, z: Rat, read: String| -> Option<Found> {
@@ -1214,7 +1361,8 @@ fn series(t: &str) -> Option<Found> {
         let s = &(&n * &(&a + &z)) / &Rat::from(2);
         Some(number_answer(read, "Sum", &Expr::rat(s.clone()), "The formula for an arithmetic series: number of terms times the mean of first and last").steps(vec![Step::new("Count the terms", format!("({z} - {a})/{d} + 1 = {n}")), Step::new("Multiply by half the sum of the first and last", format!("{n}*({a} + {z})/2 = {s}"))]))
     };
-    let flat = t.replace('…', "...").replace(' ', "");
+    let bare = fits(t, "(what|find) (is) (the) sum of (the) (arithmetic|geometric) (series|sequence|progression) *").first().map_or(t, |c| c[0]);
+    let flat = bare.replace('…', "...").replace(' ', "");
     if let Some((a, b)) = flat.split_once("+...+") {
         let v: Vec<Rat> = a.split('+').map(rational).collect::<Option<_>>()?;
         let z = rational(b)?;
@@ -1354,6 +1502,12 @@ pub fn read(t: &str) -> Reply {
     }
     if let Some(r) = digits(t) {
         return Some(r);
+    }
+    if let Some(r) = progression(t) {
+        return Some(r);
+    }
+    if let Some(f) = clock_sum(t).or_else(|| dice(t)).or_else(|| in_proportion(t)) {
+        return Some(Ok(f));
     }
     let f = bases(t).or_else(|| named(t)).or_else(|| rounding(t)).or_else(|| forms(t)).or_else(|| measures(t)).or_else(|| sharing(t)).or_else(|| factors(t)).or_else(|| primes(t)).or_else(|| long_division(t)).or_else(|| comparing(t)).or_else(|| arrangements(t)).or_else(|| spelling(t));
     match f {

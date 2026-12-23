@@ -18,7 +18,10 @@ z-score of 85 with mean 70 and standard deviation 10	value	3/2
 correlation of (1,2), (2,4), (3,5)	near	0.98198050606196563006
 linear regression of (1,2), (2,4), (3,6)	has	2*x
 quartiles of 1, 2, 3, 4, 5, 6, 7, 8	?has	4.5 || 9/2
+distribution of the sum of 2 dice	has	mean 7
 # --- counting
+how many zeros at the end of 100!	value	24
+number of trailing zeros in 1000!	value	249
 10 choose 3	value	120
 5 choose 2	value	10
 C(52,5)	value	2598960
@@ -36,6 +39,7 @@ probability of at least one six in 4 rolls	value	671/1296
 chance of drawing an ace from a deck of cards	value	1/13
 probability of exactly 2 successes in 10 trials with p = 0.3	value	466948881/2000000000
 P(X < 1.96) for a standard normal	near	0.97500210485177956586
+normal distribution mean 100 sd 15 above 130	near	0.0227501319481792072
 P(X > 110) for a normal with mean 100 and sd 15	?near	0.25249253754692291306
 probability that 23 people share a birthday	near	0.50729723432398540723
 expected value of a die roll	value	7/2

@@ -164,7 +164,7 @@ fn matrices(t: &str, brain: &mut dyn Brain) -> Option<Result<Found, String>> {
     }) {
         return Some(r);
     }
-    if let Some(r) = try_fit(t, &["(what|find) (is) (the) rank of (the) (matrix) *", "(what|find) (is) (the) trace of (the) (matrix) *", "(what|find) (is) (the) transpose of (the) (matrix) *", "(what|find) (is) (the) null space|nullspace|kernel of (the) (matrix) *", "transpose (the) (matrix) *"], |c| {
+    if let Some(r) = try_fit(t, &["(what|find) (is) (the) rank of|for (the) (matrix) *", "(what|find) (is) (the) rank|trace|transpose *", "(what|find) (is) (the) trace of (the) (matrix) *", "(what|find) (is) (the) transpose of (the) (matrix) *", "(what|find) (is) (the) null space|nullspace|kernel of (the) (matrix) *", "transpose (the) (matrix) *"], |c| {
         let m = matrix(c[0])?;
         let name = show(&m);
         if has_word(t, &["rank"]) {
@@ -291,7 +291,7 @@ fn vectors(t: &str) -> Option<Result<Found, String>> {
     }) {
         return Some(r);
     }
-    if let Some(r) = try_fit(t, &["(what|find|calculate) (is) (the) cross|vector product of|between (the) (vectors) * and|with *", "(what|find|calculate) (is) * cross *"], |c| {
+    if let Some(r) = try_fit(t, &["(what|find|calculate) (is) (the) cross|vector product of|between (the) (vectors) * and|with *", "(what|find|calculate) (is) * cross *", "(what|find|calculate) (is) (the) (vector) (cross) product (of) * x|×|and *"], |c| {
         let (a, b) = match two(c)? {
             Ok(v) => v,
             Err(m) => return Some(Err(m)),
@@ -431,7 +431,20 @@ fn solution(read: String, vars: &[Expr], m: &Mat, v: &[Expr], steps: Vec<Step>) 
     f.answer.as_mut().unwrap().value = Some(Expr::list(vec![Expr::list(vars.iter().zip(v).map(|(x, v)| call("Rule", &[x, v])).collect())]));
     f
 }
+/// {{1,2},{3,4}} x = {5,6}, written out as equations
+fn matrix_equation(t: &str) -> Reply {
+    let c = fits(t, "(solve) * x = *").into_iter().next()?;
+    let (m, b) = (matrix(c[0])?, vector(c[1]).or_else(|| Some(matrix(c[1])?.into_iter().flatten().collect()))?);
+    if m.len() != b.len() {
+        return Some(Err(format!("The matrix has {} rows and the right side {} entries, so they do not fit together", m.len(), b.len())));
+    }
+    let eqs: Vec<String> = m.iter().zip(&b).map(|(r, b)| format!("{} = {b}", r.iter().enumerate().map(|(k, a)| format!("({a})*x{}", k + 1)).collect::<Vec<_>>().join(" + "))).collect();
+    systems(&format!("solve {} by elimination", eqs.join(", ")))
+}
 pub fn read(t: &str, brain: &mut dyn Brain) -> Reply {
+    if let Some(r) = matrix_equation(t) {
+        return Some(r);
+    }
     if let Some(r) = systems(t) {
         return Some(r);
     }

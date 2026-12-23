@@ -113,7 +113,7 @@ fn quadratics(t: &str) -> Option<Found> {
 
 // ---------- extremes and other features ----------
 /// "[0, 3]", "0 <= x <= 3", "x = 0 to 3"
-fn interval(t: &str) -> Option<(Expr, Expr)> {
+pub fn interval(t: &str) -> Option<(Expr, Expr)> {
     let t = t.trim();
     let t = t.strip_prefix("the interval ").unwrap_or(t).trim();
     if let Some(r) = t.strip_prefix('[').and_then(|r| r.strip_suffix(']')) {
@@ -174,6 +174,16 @@ fn extremes(t: &str, brain: &mut dyn Brain) -> Option<Result<Found, String>> {
             }
         }
         let [x] = &vars[..] else { return critical_in_plane(&f, &vars, brain).map(Ok) };
+        if let Some(w) = crate::curves::wave(&undecimal(&f), x) {
+            let word = words(which);
+            let (v, at) = if which { (&w.high, &w.at.0) } else { (&w.low, &w.at.1) };
+            let why = "a sin u + b cos u is one wave whose height is the root of a^2 + b^2";
+            let place = |at: &Expr| format!("at {x} = {at}, and again every {}", w.every);
+            let p = if one { Found::new(AREA, format!("{word} of {f}")).answer(if which { "Maximum" } else { "Minimum" }, vec![Piece::from(v), place(at).into()], Grade::EXACT, why).value(v) } else {
+                Found::new(AREA, format!("turning points of {f}")).answer("Turning points", vec![format!("highest value {} {}", w.high, place(&w.at.0)).into(), format!("lowest value {} {}", w.low, place(&w.at.1)).into()], Grade::EXACT, why)
+            };
+            return Some(Ok(graph(p, &f, x)));
+        }
         let turns = study::turns(&f, x, brain);
         let Some(v) = turns else {
             return Some(Err(format!("The turning points of {f} could not all be found exactly")));
@@ -375,6 +385,16 @@ fn features(t: &str, brain: &mut dyn Brain) -> Option<Result<Found, String>> {
 }
 /// a*sin(u) + b: the wave covers everything between its lowest and highest value
 fn range_by_turns(f: &Expr, x: &Expr, _brain: &mut dyn Brain) -> Option<Found> {
+    let between = |lo: &Expr, hi: &Expr, why: &str| {
+        let y = s("y");
+        let e = Expr::call("And", vec![call("GreaterEqual", &[&y, lo]), call("LessEqual", &[&y, hi])]);
+        let mut p = Found::new(AREA, format!("range of {f}")).answer("Range", vec![Piece::from(&e)], Grade::EXACT, why);
+        p.answer.as_mut().unwrap().value = Some(e);
+        Some(graph(p, f, x))
+    };
+    if let Some(w) = crate::curves::wave(&undecimal(f), x) {
+        return between(&w.low, &w.high, "a sin u + b cos u is one wave whose height is the root of a^2 + b^2");
+    }
     let mut wave = None;
     let n = std::cell::Cell::new(0);
     f.any(&mut |t| {
@@ -391,11 +411,7 @@ fn range_by_turns(f: &Expr, x: &Expr, _brain: &mut dyn Brain) -> Option<Found> {
     let (a, b) = sp::linear(&g, &u).filter(|_| !g.contains(x))?;
     let (p, q) = (neat(&sub(&b, &a)), neat(&add(&b, &a)));
     let (lo, hi) = if is_negative(&a) { (q, p) } else { (p, q) };
-    let y = s("y");
-    let e = Expr::call("And", vec![call("GreaterEqual", &[&y, &lo]), call("LessEqual", &[&y, &hi])]);
-    let mut p = Found::new(AREA, format!("range of {f}")).answer("Range", vec![Piece::from(&e)], Grade::EXACT, "Sine and cosine take every value from -1 to 1 and no other");
-    p.answer.as_mut().unwrap().value = Some(e);
-    Some(graph(p, f, x))
+    between(&lo, &hi, "Sine and cosine take every value from -1 to 1 and no other")
 }
 
 // ---------- values and inverses ----------
@@ -677,7 +693,7 @@ fn areas(t: &str, brain: &mut dyn Brain) -> Option<Result<Found, String>> {
     }) {
         return Some(r);
     }
-    if let Some(r) = try_fit(t, &["(what|find) (is) (the) volume (of) (the) (solid) (of) (revolution) (when|of|formed|obtained|by|if) (by) (rotating|revolving) * (is) (rotated|revolved) (about|around) (the) x-axis|y-axis from|between|for *", "(what|find) (is) (the) volume (of) (the) (solid) (of) (revolution) (when|of|formed|obtained|by|if) (by) (rotating|revolving) * from|between|for * (is) (rotated|revolved) about|around (the) x-axis|y-axis"], |c| {
+    if let Some(r) = try_fit(t, &["(what|find) (is) (the) volume (of) (the) (solid) (of) (revolution) (when|of|formed|obtained|by|if) (by) (rotating|revolving) * (is) (rotated|revolved) (about|around) (the) x-axis|y-axis from|between|for *", "(what|find) (is) (the) volume (of) (the) (solid) (of) (revolution) (when|of|formed|obtained|by|if) (by) (rotating|revolving) * from|between|for * (is) (rotated|revolved) about|around (the) x-axis|y-axis", "(what|find) (is) (the) volume of (the) (solid) (of) revolution of|for * from|between|for *"], |c| {
         let (f, x, a, b) = of(c)?;
         let vertical = has_word(t, &["y axis"]);
         if vertical && !numeric::real(&a).is_some_and(|a| a >= 0.0) {
@@ -828,7 +844,7 @@ pub fn read(t: &str, brain: &mut dyn Brain) -> Reply {
             Some(a) => crate::adapt::from_engine(a, "geometry", None),
             None => depth::rescue(&q, brain)?,
         };
-        p.reading.text = format!("where {} and {} meet", eqs[0], eqs[1]);
+        p.reading.text = format!("where {} and {} meet", Piece::from(&eqs[0]).text, Piece::from(&eqs[1]).text);
         if let Some(a) = &mut p.answer {
             a.title = "Intersection".into();
             // Points are easier to read than rules
@@ -840,5 +856,5 @@ pub fn read(t: &str, brain: &mut dyn Brain) -> Reply {
         }
         return Some(Ok(p));
     }
-    areas(t, brain).or_else(|| vector_calculus(t, brain)).or_else(|| extremes(t, brain)).or_else(|| features(t, brain)).or_else(|| values(t, brain))
+    crate::curves::read(t, brain).or_else(|| areas(t, brain)).or_else(|| vector_calculus(t, brain)).or_else(|| extremes(t, brain)).or_else(|| features(t, brain)).or_else(|| values(t, brain))
 }

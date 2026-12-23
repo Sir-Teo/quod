@@ -253,6 +253,7 @@ fn shape(t: &str) -> Option<Result<Found, String>> {
                 None => continue,
             },
         };
+        let an = with_article(name);
         let mut names: Vec<(&'static str, u32)> = s.vars.iter().map(|v| (v.1, v.2)).collect();
         if s.names[0] == "regular polygon" && polygon.is_none() {
             // "with 7 sides of length 3"
@@ -304,7 +305,7 @@ fn shape(t: &str) -> Option<Result<Found, String>> {
             let Some((l, r)) = s.eqs.iter().find(|e| e.0.trim_end_matches("^2") == w.0).map(|e| (formula(e.0), formula(e.1))) else { continue };
             let letters = s.vars.iter().filter(|v| equals(&l, &r).contains(&Expr::sym(v.0))).map(|v| format!("{} is the {}", v.0, v.1.split('|').next().unwrap_or(""))).collect::<Vec<_>>().join(", ");
             let e = equals(&l, &r);
-            return Some(Ok(Found::new("geometry", format!("formula for the {} of a {name}", w.1.split('|').next().unwrap_or(""))).math(&e).answer("Formula", vec![Piece::from(&e)], Grade::EXACT, "The standard formula").note(format!("Here {letters}.")).ask_next([format!("{} of a {name} with {}", w.1.split('|').next().unwrap_or(""), example(s))])));
+            return Some(Ok(Found::new("geometry", format!("formula for the {} of {an}", w.1.split('|').next().unwrap_or(""))).math(&e).answer("Formula", vec![Piece::from(&e)], Grade::EXACT, "The standard formula").note(format!("Here {letters}.")).ask_next([format!("{} of {an} with {}", w.1.split('|').next().unwrap_or(""), example(s))])));
         }
         // One unit for every length
         let lengths: Vec<Length> = given.iter().filter_map(|g| if let Token::Value(l) = &g.1 { Some(l.clone()) } else { None }).collect();
@@ -325,7 +326,7 @@ fn shape(t: &str) -> Option<Result<Found, String>> {
                 Token::Name(_) => return None,
             };
             if !is_positive(&e) {
-                return Some(Err(format!("A measure of a {name} has to be greater than zero")));
+                return Some(Err(format!("A measure of {an} has to be greater than zero")));
             }
             known.push((Expr::sym(n), e));
         }
@@ -340,7 +341,7 @@ fn shape(t: &str) -> Option<Result<Found, String>> {
             Token::Value(l) => format!("{} {}", l.v, l.unit).trim().to_string(),
             Token::Angle(a) => degrees(a),
             _ => String::new(),
-        }))).collect::<Vec<_>>().join(" and ");
+        }))).collect::<Vec<_>>().join(" and ").replace(" and base 2 ", " and ");
         let with = if given_text.is_empty() { String::new() } else { format!(" with {given_text}") };
         let value = |v: &(&'static str, &'static str, u32)| known.iter().find(|k| k.0.is_sym(v.0)).map(|k| k.1.clone());
         // Everything else that follows
@@ -361,11 +362,11 @@ fn shape(t: &str) -> Option<Result<Found, String>> {
             return Some(Ok(Found::new("geometry", format!("{name}{with}")).answer(&capital(name), rows.iter().map(|r| Piece::from(format!("{}: {}", r.label, r.value.text))).collect(), Grade::EXACT, "Exact arithmetic with the standard formulas shown below").steps(rest_steps)));
         };
         let Some(v) = value(w) else {
-            why = Some(format!("What is given does not settle the {} of a {name}", w.1.split('|').next().unwrap_or("")));
+            why = Some(format!("What is given does not settle the {} of {an}", w.1.split('|').next().unwrap_or("")));
             continue;
         };
         let label = w.1.split('|').next().unwrap_or("").to_string();
-        let mut p = Found::new("geometry", format!("{label} of a {name}{with}"));
+        let mut p = Found::new("geometry", format!("{label} of {an}{with}"));
         p = if is_angle(s, w.0) { p.answer(&capital(&label), vec![degrees(&v).into()], Grade::EXACT, "Exact arithmetic with the standard formula shown below").value(&v) } else { p.answer(&capital(&label), vec![Piece::from(&v)], Grade::EXACT, "Exact arithmetic with the standard formula shown below").value(&v).unit(&unit_power(&unit, w.2)) };
         return Some(Ok(p.steps(steps).rows("properties", &format!("More about this {name}"), rows).code(v.to_string())));
     }
@@ -373,6 +374,10 @@ fn shape(t: &str) -> Option<Result<Found, String>> {
 }
 fn example(s: &Shape) -> String {
     s.order.chars().zip([3, 4, 5]).filter_map(|(c, k)| Some(format!("{} {k}", s.vars.iter().find(|v| v.0.starts_with(c))?.1.split('|').next()?))).collect::<Vec<_>>().join(" and ")
+}
+/// "a cube", "an arc"
+fn with_article(n: &str) -> String {
+    format!("{} {n}", if n.starts_with(['a', 'e', 'i', 'o', 'u']) { "an" } else { "a" })
 }
 pub fn capital(t: &str) -> String {
     let mut c = t.chars();

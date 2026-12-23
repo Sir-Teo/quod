@@ -431,7 +431,7 @@ mod tests {
             ("half life of carbon-14", "5700 ± 30 years"),
             ("half-life of uranium 238", "4.463 ± 0.003 billion years"),
             ("half life of iodine", "! Which isotope of iodine? Give its mass number, as in carbon-14"),
-            ("how much of 100 g of iodine-131 is left after 8 days", "about 50.08 g"),
+            ("how much of 100 g of iodine-131 is left after 8 days", "about 50.11 g"),
         ] {
             assert_eq!(say(q), a, "{q}");
         }
