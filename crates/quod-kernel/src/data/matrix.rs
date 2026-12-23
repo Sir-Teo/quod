@@ -243,6 +243,10 @@ pub(super) const FUNCTIONS: &[Function] = &[
         if let Some(m) = machine::given(cx, &a[0], "Orthogonalize")? {
             return machine::orthogonal(cx, &m);
         }
+        // The bridge does it for roots and names.
+        if matrix(cx, &a[0], "Orthogonalize")?.is_none_or(|m| m.rows.iter().flatten().any(|x| x.as_rat().is_none())) {
+            return Ok(Out::Same);
+        }
         let Some(m) = rationals(cx, &a[0], "Orthogonalize")? else { return Ok(Out::Same) };
         let w = perpendicular(cx, &m)?;
         Ok(Out::Eval(Expr::list(w.into_iter().map(|v| Expr::call("Normalize", vec![pack(v.into_iter().map(Expr::rat).collect())])).collect())))
@@ -486,7 +490,8 @@ fn exponential(cx: &mut Cx, e: &Expr) -> R {
         }
     }
     if n != 2 {
-        return cx.refuse(Kind::Unsupported, "MatrixExp of an exact matrix is here for two rows, for diagonal matrices and for those with a power that is 0. With machine numbers, as in MatrixExp[N[m]], it works for all");
+        // The bridge has a formula in the eigenvalues, where those are known.
+        return Ok(Out::Same);
     }
     // e^s (cosh q + (m - s) sinh q / q) with the mean s of the diagonal and q^2 = ((a - d)/2)^2 + b c.
     let half = |x: Expr| Expr::fn2(sym::TIMES, Expr::frac(1, 2), x);

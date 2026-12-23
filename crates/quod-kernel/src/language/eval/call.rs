@@ -109,11 +109,21 @@ impl Kernel {
         if let Some((bound, nearly, covers)) = bound {
             p.join(&std::mem::take(&mut self.cx.used));
             p = p.outside(&bound, nearly);
-            if let (true, Ok(Out::Done(v) | Out::Eval(v))) = (covers, &out) {
-                let left = |c: &&Cond| c.why != Why::Number && c.pred.head_sym() != Some(sym::ELEMENT) && bound.iter().any(|x| c.pred.contains(x) && !v.contains(x));
-                if let Some(c) = p.conds().iter().copied().chain(&self.cx.todo).find(left) {
-                    let text = format!("An answer was found that needs {} everywhere in the range, and that could not be shown", c.pred.text(100).0);
-                    return self.cx.refuse(Kind::Unsupported, text);
+            if covers {
+                if let Ok(Out::Done(v) | Out::Eval(v)) = &out {
+                    let left = |c: &&Cond| c.why != Why::Number && c.pred.head_sym() != Some(sym::ELEMENT) && bound.iter().any(|x| c.pred.contains(x) && !v.contains(x));
+                    if let Some(c) = p.conds().iter().copied().chain(&self.cx.todo).find(left) {
+                        let text = format!("An answer was found that needs {} everywhere in the range, and that could not be shown", c.pred.text(100).0);
+                        return self.cx.refuse(Kind::Unsupported, text);
+                    }
+                }
+            } else {
+                // A rule for `x > 0` was passed over since nobody knows whether `x > 0`, but where x runs over many values it
+                // is so for some and not for others: no value rests on that.
+                let split = p.whole().conds().iter().find(|c| c.why == Why::Undecided && c.call.is_none() && bound.iter().any(|x| c.pred.contains(x))).map(|c| c.pred.clone());
+                if let (true, Some(c)) = (out.is_ok(), split) {
+                    let text = format!("This was worked out as if {} held, which need not be so for every value that is meant here. Write the cases with Piecewise or If", c.text(100).0.replace('\u{1}', ""));
+                    out = self.cx.refuse(Kind::Unsupported, text);
                 }
             }
         }

@@ -1,0 +1,91 @@
+//! What can be said about a name: `Names` and `Information`.
+use super::symbols::fits;
+use super::*;
+
+impl Kernel {
+    /// The names of the table and those with a definition that fit the pattern, in the order of the alphabet.
+    pub(crate) fn known_names(&self, pattern: &str) -> R<Vec<String>> {
+        let p = pattern.strip_prefix("Global`").or(pattern.strip_prefix("System`")).unwrap_or(pattern);
+        if !p.contains(['*', '@']) {
+            return Ok(if self.knows(Sym::new(p)) || quod_expr::is_constant_sym(Sym::new(p)) { vec![p.to_string()] } else { vec![] });
+        }
+        let mut v: Vec<&str> = self.reg.all().map(|f| f.name).chain(self.defs.symbols().into_iter().filter(|s| s.serial() == 0).map(|s| s.name())).collect();
+        self.cx.spend((8 + p.len() as u64) * 8 * v.len() as u64)?;
+        v.retain(|n| fits(p, n));
+        v.sort_unstable();
+        v.dedup();
+        Ok(v.into_iter().map(str::to_string).collect())
+    }
+    /// The help text of a function of the table, or the text and the definitions that the user gave a name.
+    pub(crate) fn told_about(&mut self, s: Sym) -> String {
+        if let Some(f) = self.reg.get(s) {
+            let mut t = if f.usage.starts_with(f.name) { f.usage.to_string() } else { format!("{}: {}", f.name, f.usage) };
+            for (q, a) in f.examples {
+                t += &format!("\n  {q}  gives  {a}");
+            }
+            return t;
+        }
+        if quod_expr::is_constant_sym(s) {
+            return format!("{s} is a constant");
+        }
+        let usage = self.text_of(&[Expr::symbol(s), Expr::str("usage")]).and_then(|t| t.as_str().map(str::to_string));
+        let mut t = usage.unwrap_or_else(|| s.to_string());
+        for what in ["OwnValues", "DownValues", "SubValues", "UpValues"] {
+            let Ok(Out::Done(v) | Out::Eval(v)) = self.values_of(what, &[Expr::symbol(s)]) else { continue };
+            for r in v.args() {
+                let (l, r) = (&r.args()[0], &r.args()[1]);
+                t += &format!("\n  {} := {}", l.args().first().unwrap_or(l).text(200).0, r.text(400).0);
+            }
+        }
+        t
+    }
+    /// Functions that the question names like built-in ones, with a capital letter, and that are still there in the value
+    /// because nobody has defined them, or of which a part was taken: a sentence for each. `F` and `Tax` with a definition are the user's own business.
+    pub(crate) fn strangers(&self, question: &Expr, v: &Expr, notes: &[String]) -> Vec<String> {
+        let mut found: Vec<Sym> = vec![];
+        let mut look = |t: &Expr| {
+            if let Some(h) = t.head_sym().filter(|h| h.serial() == 0 && !t.is_atom() && found.len() < 3 && !found.contains(h)) {
+                let n = h.name();
+                if n.len() > 2 && n != "Sequence" && n.starts_with(|c: char| c.is_ascii_uppercase()) && !n.contains('`') && !self.knows(h) && !quod_expr::is_constant_sym(h) && question.contains_sym(h) {
+                    found.push(h);
+                }
+            }
+        };
+        v.visit(&mut |t| {
+            look(t);
+            true
+        });
+        // A part of such a call, as in `Timng[f[x]][[1]]`, is a part of what was typed and not of a result.
+        question.visit(&mut |t| {
+            if matches!(t.head_name(), Some("Part" | "First" | "Last" | "Most" | "Rest" | "Take" | "Drop" | "Extract" | "Length")) {
+                t.args().first().into_iter().for_each(&mut look);
+            }
+            !matches!(t.head_name(), Some("Hold" | "HoldForm" | "HoldComplete" | "HoldPattern" | "Unevaluated"))
+        });
+        // Not what was said when a part was taken.
+        found.into_iter().filter(|h| !notes.iter().any(|t| t.starts_with(&format!("There is no function {h} here")))).map(|h| {
+            let n = h.name();
+            let mut near: Vec<(usize, &str)> = self.reg.all().map(|f| (distance(n, f.name), f.name)).filter(|(d, _)| *d <= match n.len() { 0..=3 => 0, 4..=5 => 1, _ => 2 }).collect();
+            near.sort_unstable();
+            let hint = near.first().map_or(String::new(), |(_, m)| format!(". Perhaps {m} was meant"));
+            format!("{n} is not a function that is known here, so it stands for itself{hint}")
+        }).collect()
+    }
+}
+/// How many letters have to be put in, left out or changed, where large and small ones count as the same.
+fn distance(a: &str, b: &str) -> usize {
+    let (a, b) = (a.to_ascii_lowercase().into_bytes(), b.to_ascii_lowercase().into_bytes());
+    if a.len().abs_diff(b.len()) > 2 {
+        return usize::MAX;
+    }
+    let mut row: Vec<usize> = (0..=b.len()).collect();
+    for (i, x) in a.iter().enumerate() {
+        let mut corner = row[0];
+        row[0] = i + 1;
+        for (j, y) in b.iter().enumerate() {
+            let d = (corner + (x != y) as usize).min(row[j] + 1).min(row[j + 1] + 1);
+            corner = std::mem::replace(&mut row[j + 1], d);
+        }
+    }
+    row[b.len()]
+}

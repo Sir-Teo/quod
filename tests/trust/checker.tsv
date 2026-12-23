@@ -11,8 +11,8 @@ Sin[1,2]	declines
 Power[]	declines
 D[Zeta[x],x]	declines
 D[Conjugate[x],x]	?value	1
-Minimize[x^2+y^2-x,{x,y}]	declines
-NDSolve[{y'[x]==y[x]^2-x,y[0]==0},y,{x,0,1}]	declines
+Minimize[x^2+y^2-x,{x,y}]	?text	{-1/4, {x -> 1/2, y -> 0}}
+y[1]/.NDSolve[{y'[x]==y[x]^2-x,y[0]==0},y,{x,0,1}]	?value	{-0.455544526081873556625182036229}
 
 # |u|^2 = u^2 needs a real u
 Abs[E^Sqrt[-1-x^2]]^2 == E^(2 Sqrt[-1-x^2])	declines

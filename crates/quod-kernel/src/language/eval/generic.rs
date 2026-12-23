@@ -285,12 +285,12 @@ impl Cx<'_> {
         let c: Vec<Expr> = c.iter().filter(|c| !c.is_int(0)).map(|c| Expr::fn2(sym::UNEQUAL, c.clone(), zero())).collect();
         Ok((!c.is_empty()).then(|| Some(if c.len() == 1 { c[0].clone() } else { Expr::of(sym::OR, c) })))
     }
-    /// The value of `e`, in which `x` is about to become the argument of a function: what the value needs of `x` is
+    /// The value of `e`, in which `xs` are about to become the arguments of a function: what the value needs of them is
     /// written into it, and looked at when the function is used.
-    pub fn as_body(&mut self, e: &Expr, x: &Expr) -> R<Expr> {
+    pub fn as_body(&mut self, e: &Expr, xs: &[Expr]) -> R<Expr> {
         let (v, p) = self.apart(e, &[])?;
         let whole = p.whole();
-        let (mine, rest): (Vec<&Cond>, Vec<&Cond>) = whole.conds().iter().partition(|c| c.pred.contains(x));
+        let (mine, rest): (Vec<&Cond>, Vec<&Cond>) = whole.conds().iter().partition(|c| xs.iter().any(|x| c.pred.contains(x)));
         let st = self.st_mut();
         st.used.join(&p.unconditional());
         rest.into_iter().for_each(|c| st.used.join(&Prov::cond(c.pred.clone(), c.why)));

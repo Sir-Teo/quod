@@ -2,10 +2,13 @@
 pub mod arith;
 pub(crate) mod digits;
 pub(crate) mod number;
+mod classical;
 mod complex;
+mod counting;
 mod elementary;
 mod integers;
 pub(crate) mod poly;
+mod precision;
 mod simplify;
 mod transform;
 
@@ -20,7 +23,10 @@ use simplify::integrate;
 
 type R = Result<Out, Stop>;
 
-pub const PACKAGE: Package = Package { name: "arithmetic", version: env!("CARGO_PKG_VERSION"), functions: FUNCTIONS, prelude: "" };
+pub const PACKAGE: Package = Package { name: "arithmetic", version: env!("CARGO_PKG_VERSION"), functions: &ALL, prelude: "$MachinePrecision=15.954589770191003;$MachineEpsilon=2.220446049250313*^-16;" };
+
+/// The tables of this folder in one.
+const ALL: [Function; FUNCTIONS.len() + classical::FUNCTIONS.len() + counting::FUNCTIONS.len() + precision::FUNCTIONS.len()] = crate::registry::joined(&[FUNCTIONS, classical::FUNCTIONS, counting::FUNCTIONS, precision::FUNCTIONS]);
 
 const FUNCTIONS: &[Function] = &[
     f("Plus", "a + b").attrs(LISTABLE | NUMERIC | FLAT | ORDERLESS | CANONICAL | ONE_IDENTITY).run(Exact, |cx, a| arith::plus(cx, a).map(Out::Done)).examples(&[("x+1+x", "1+2*x")]),
@@ -38,6 +44,8 @@ const FUNCTIONS: &[Function] = &[
     f("CubeRoot", "the real cube root").attrs(LISTABLE).args(1, 1).run(Exact, |_, a| Ok(Out::Eval(Expr::call("Surd", vec![a[0].clone(), 3.into()])))).examples(&[("CubeRoot[-8]", "-2")]),
     f("Exp", "Exp[x] is E^x").attrs(NUMERIC | LISTABLE).args(1, 1).derivative(&["Exp[#]&"]).numeric(&quod_code::EXP).run(Exact, |_, a| Ok(Out::Eval(Expr::fn2(sym::POWER, Expr::symbol(sym::E), a[0].clone())))).examples(&[("Exp[0]", "1"), ("Exp[I Pi]", "-1")]),
     f("Log", "Log[x] is the natural logarithm, Log[b, x] the one to base b").args(1, 2).derivative(&["1/#&"]).numeric(&elementary::LOGARITHM).domain("# != 0 &").run(Exact, elementary::log).examples(&[("Log[E^2]", "2"), ("Log[2,8]", "3")]),
+    f("Log2", "the logarithm to base 2").attrs(LISTABLE | NUMERIC).args(1, 1).domain("# != 0 &").run(Exact, |cx, a| to_base(cx, &a[0], 2, f64::log2)).examples(&[("Log2[8]", "3"), ("Log2[1/4]", "-2")]),
+    f("Log10", "the logarithm to base 10").attrs(LISTABLE | NUMERIC).args(1, 1).domain("# != 0 &").run(Exact, |cx, a| to_base(cx, &a[0], 10, f64::log10)).examples(&[("Log10[1000]", "3")]),
     f("Sin", "the sine").args(1, 1).derivative(&["Cos[#]&"]).numeric(&quod_code::SIN).run(Exact, |cx, a| elementary::circular(cx, Sym::new("Sin"), a, &quod_code::SIN)).examples(&[("Sin[Pi/6]", "1/2")]),
     f("Cos", "the cosine").args(1, 1).derivative(&["-Sin[#]&"]).numeric(&quod_code::COS).run(Exact, |cx, a| elementary::circular(cx, Sym::new("Cos"), a, &quod_code::COS)).examples(&[("Cos[Pi]", "-1")]),
     f("Tan", "the tangent").args(1, 1).derivative(&["Sec[#]^2&"]).numeric(&elementary::TAN).domain("Cos[#] != 0 &").run(Exact, |cx, a| elementary::circular(cx, Sym::new("Tan"), a, &elementary::TAN)).examples(&[("Tan[Pi/4]", "1")]),
@@ -74,6 +82,10 @@ const FUNCTIONS: &[Function] = &[
         [p, q] if p.as_int().is_some() && q.as_int().is_some() => Out::Eval(Expr::fn2(sym::TIMES, p.clone(), Expr::fn2(sym::POWER, q.clone(), Expr::from(-1)))),
         _ => Out::Same,
     })).examples(&[("Rational[6,8]", "3/4"), ("3/4/.Rational[p_,q_]:>{p,q}", "{3,4}")]),
+    f("Positive", "is it a number above 0?").attrs(LISTABLE).args(1, 1).run(Exact, |cx, a| side(cx, &a[0], sym::GREATER)).examples(&[("Positive[{3,0,-Pi}]", "{True,False,False}")]),
+    f("Negative", "is it a number below 0?").attrs(LISTABLE).args(1, 1).run(Exact, |cx, a| side(cx, &a[0], sym::LESS)).examples(&[("Negative[{3,0,-Pi}]", "{False,False,True}")]),
+    f("NonNegative", "is it 0 or a number above?").attrs(LISTABLE).args(1, 1).run(Exact, |cx, a| side(cx, &a[0], sym::GREATER_EQUAL)).examples(&[("NonNegative[{3,0,-Pi}]", "{True,True,False}")]),
+    f("NonPositive", "is it 0 or a number below?").attrs(LISTABLE).args(1, 1).run(Exact, |cx, a| side(cx, &a[0], sym::LESS_EQUAL)).examples(&[("NonPositive[{3,0,-Pi}]", "{False,True,True}")]),
     f("Re", "the real part").args(1, 1).numeric(&complex::RE).run(Exact, |cx, a| complex::part(cx, "Re", a)).examples(&[("Re[2+3I]", "2")]),
     f("Im", "the imaginary part").args(1, 1).numeric(&complex::IM).run(Exact, |cx, a| complex::part(cx, "Im", a)).examples(&[("Im[2+3I]", "3")]),
     f("Conjugate", "a - b I for a + b I").args(1, 1).numeric(&complex::CONJUGATE).run(Exact, |cx, a| complex::part(cx, "Conjugate", a)).examples(&[("Conjugate[2+3I]", "2-3I")]),
@@ -180,6 +192,20 @@ fn numbers(cx: &mut Cx, a: &[Expr]) -> R {
 fn root(cx: &mut Cx, x: &Expr, n: i64) -> R {
     let r = Expr::frac(1, n);
     Ok(arith::power(cx, x, &r)?.map_or_else(|| Out::Eval(Expr::fn2(sym::POWER, x.clone(), r)), Out::Done))
+}
+/// A machine number at once, so that `Log10[1000.]` is 3 and not nearly 3.
+fn to_base(cx: &mut Cx, x: &Expr, b: i64, f: fn(f64) -> f64) -> R {
+    if let Some(v) = x.as_real().filter(|v| *v > 0.0).map(f).filter(|v| v.is_finite() && *v != 0.0) {
+        cx.machine();
+        return Ok(Out::Done(Expr::real(v)));
+    }
+    Ok(Out::Eval(Expr::fn2(sym::LOG, b.into(), x.clone())))
+}
+/// On which side of 0 is it? A number that is not real is on none.
+fn side(cx: &mut Cx, x: &Expr, op: Sym) -> R {
+    let zero = |op, x: &Expr| Expr::fn2(op, x.clone(), 0.into());
+    let known = cx.decide(&zero(op, x)).or_else(|| cx.decide(&Expr::fn2(sym::ELEMENT, x.clone(), Expr::symbol(sym::REALS))).filter(|real| !real));
+    Ok(known.map_or(Out::Same, |b| Out::Done(Expr::bool(b))))
 }
 /// The real root: that of a negative number is negative, and there is none for an even n.
 fn surd(cx: &mut Cx, a: &[Expr]) -> R {

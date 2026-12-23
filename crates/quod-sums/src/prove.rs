@@ -398,7 +398,7 @@ impl SumProof {
     }
 }
 
-const FUEL: i64 = 60_000_000;
+const FUEL: u64 = 60_000_000;
 /// Find a recurrence for S(n) = sum of f over lo <= k <= hi, and a closed form if there is a
 /// hypergeometric one over the rationals. The result has passed [`SumProof::verify`].
 pub fn prove_sum(f: &Expr, k: &Expr, lo: &Expr, hi: &Expr, n: &Expr) -> Result<SumProof, String> {

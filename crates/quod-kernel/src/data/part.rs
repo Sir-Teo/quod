@@ -16,6 +16,13 @@ pub(super) fn index(k: i64, n: usize) -> Option<usize> {
 fn missing<T>(cx: &Cx, k: impl std::fmt::Display, n: usize) -> Result<T, Stop> {
     cx.refuse(Kind::Input, format!("Part {k} does not exist: there are {n}"))
 }
+/// The same for a part of `e`. The usual reason with a call is that its function is not one that Quod knows.
+fn no_part<T>(cx: &Cx, k: i64, e: &Expr) -> Result<T, Stop> {
+    match e.head_sym().filter(|h| !cx.is_built_in(*h) && e.args_if(*h).is_some()) {
+        Some(h) => cx.refuse(Kind::Input, format!("{h} is not a function that is known here, so {} stays as it is written and has no part {k}", e.text(60).0)),
+        None => missing(cx, k, e.len()),
+    }
+}
 /// A place counted from either end; `All` is the given one.
 fn end(e: &Expr, all: i64, n: usize) -> Option<i64> {
     match e.as_i64() {
@@ -99,7 +106,7 @@ enum At {
 fn at(cx: &mut Cx, e: &Expr, s: &Expr) -> Result<Option<At>, Stop> {
     let n = e.len();
     if let Some(k) = s.as_i64() {
-        return if k == 0 { Ok(Some(At::Head)) } else { index(k, n).map_or_else(|| missing(cx, k, n), |j| Ok(Some(At::One(j)))) };
+        return if k == 0 { Ok(Some(At::Head)) } else { index(k, n).map_or_else(|| no_part(cx, k, e), |j| Ok(Some(At::One(j)))) };
     }
     if s.is(sym::ALL) {
         return Ok(Some(At::Run(Run::all(n))));
@@ -132,7 +139,7 @@ fn at(cx: &mut Cx, e: &Expr, s: &Expr) -> Result<Option<At>, Stop> {
             let Some(k) = s.at(i).unwrap().as_i64() else { return Ok(None) };
             match index(k, n) {
                 Some(j) => v.push(j),
-                None => return missing(cx, k, n),
+                None => return no_part(cx, k, e),
             }
         }
         return Ok(Some(At::Many(v)));

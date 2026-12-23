@@ -248,6 +248,22 @@ impl Function {
 pub(crate) const fn f(name: &'static str, usage: &'static str) -> Function {
     Function::new(name, usage)
 }
+/// Several tables in one.
+pub(crate) const fn joined<const N: usize>(tables: &[&[Function]]) -> [Function; N] {
+    let mut all = [tables[0][0]; N];
+    let (mut n, mut t) = (0, 0);
+    while t < tables.len() {
+        let mut k = 0;
+        while k < tables[t].len() {
+            all[n] = tables[t][k];
+            n += 1;
+            k += 1;
+        }
+        t += 1;
+    }
+    assert!(n == N);
+    all
+}
 #[derive(Clone, Copy)]
 pub struct Package {
     pub name: &'static str,
@@ -340,6 +356,11 @@ impl Registry {
         let mut k = Kernel::new(r.clone());
         for p in packages.iter().filter(|p| !p.prelude.is_empty()) {
             k.prelude(p.prelude).map_err(|e| format!("the prelude of {}: {e}", p.name))?;
+        }
+        // One rule with a condition would keep every name that shares a bit with it from being marked as evaluated, and the
+        // kernel would look at large expressions again and again.
+        if k.conditional() {
+            return Err("a prelude has a rule with a condition or a test. Write the test into the pattern, or the function in Rust".into());
         }
         let _ = r.start.set(k.into_start());
         Ok(r)

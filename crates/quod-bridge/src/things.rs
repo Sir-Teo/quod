@@ -6,9 +6,6 @@ use quod_num::Rat;
 
 type R = Result<Out, Stop>;
 
-fn random(cx: &mut Cx, _: &[Expr]) -> R {
-    cx.refuse(Kind::Unsupported, "Random numbers are not part of Quod yet")
-}
 /// How many points of a curve are worked out.
 const SAMPLES: usize = 801;
 /// A picture: one line for each stretch on which the function has real values.
@@ -106,10 +103,7 @@ pub const FUNCTIONS: &[Function] = &[
         cx.note(a.iter().map(quod_engine::eval::text).collect::<String>());
         Ok(Out::Done(Expr::null()))
     }).examples(&[("Print[1]", "Null")]),
-    // Left standing, two of them would look like the same number.
-    Function::new("RandomInteger", "a random whole number").args(0, 2).run(Basis::Exact, random),
-    Function::new("RandomReal", "a random number").args(0, 2).run(Basis::Exact, random),
-    Function::new("Plot", "Plot[f, {x, a, b}] draws the graph").args(2, 2).attrs(HOLD_ALL | GENERIC).run(Basis::Machine, plot),
+    Function::new("Plot", "Plot[f, {x, a, b}] draws the graph").args(2, 2).attrs(HOLD_ALL | GENERIC).binds(|a| crate::calculus::bound(a).iter().map(|_| Expr::sym("\u{1}x")).collect()).run(Basis::Machine, plot),
     Function::new("Graphics", "a picture"),
     Function::new("Line", "a line through points"),
     Function::new("Quantity", "Quantity[5, \"km\"] is a number with a unit; Quantity[\"5 km + 3 m\"] works out what is written").attrs(FORM).args(1, 2).run(Basis::Exact, measure).examples(&[("Quantity[\"2 km + 500 m\"]", "Quantity[5/2,\"km\"]")]),

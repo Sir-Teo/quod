@@ -286,6 +286,7 @@ pub fn all_roots(p: &Program, domain: &[Iv], max_boxes: usize) -> R<AllRoots> {
     let mut undecided: Vec<Vec<Iv>> = vec![];
     let mut boxes = 0;
     while let Some((mut x, depth)) = stack.pop() {
+        crate::go_on()?;
         boxes += 1;
         if boxes > max_boxes {
             undecided.push(x);

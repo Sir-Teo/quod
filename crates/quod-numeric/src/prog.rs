@@ -806,6 +806,7 @@ impl Program {
     /// Run over any number type; the registers are left in `r`.
     pub fn run<S: Scalar>(&self, x: &[S], r: &mut Vec<S>) {
         assert_eq!(x.len(), self.nvars, "wrong number of variables");
+        quod_num::work::spend((self.ops.len() * std::mem::size_of::<S>() / 8) as u64);
         r.clear();
         r.reserve(self.ops.len());
         for op in &self.ops {

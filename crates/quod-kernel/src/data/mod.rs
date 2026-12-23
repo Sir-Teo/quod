@@ -3,8 +3,10 @@
 //! Functions that move elements take them as `Val`s and give each one back with what it alone depends on. Functions that
 //! look at all elements depend on all of them.
 pub(crate) mod assoc;
+mod bits;
 mod func;
 mod lists;
+mod logic;
 mod machine;
 mod matrix;
 mod numbers;
@@ -12,6 +14,7 @@ mod order;
 pub(crate) mod part;
 mod regex;
 pub(crate) mod seq;
+mod stats;
 mod strings;
 
 use crate::language::view;
@@ -20,10 +23,11 @@ use crate::Stop;
 use quod_expr::Expr;
 
 type R = Result<Out, Stop>;
+pub(crate) use numbers::digits as digits_of;
 
-pub const PACKAGE: Package = Package { name: "data", version: env!("CARGO_PKG_VERSION"), functions: &ALL, prelude: "" };
+pub const PACKAGE: Package = Package { name: "data", version: env!("CARGO_PKG_VERSION"), functions: &ALL, prelude: stats::PRELUDE };
 
-const TABLES: &[&[Function]] = &[FUNCTIONS, assoc::FUNCTIONS, func::FUNCTIONS, lists::FUNCTIONS, matrix::FUNCTIONS, numbers::FUNCTIONS, order::FUNCTIONS, strings::FUNCTIONS];
+const TABLES: &[&[Function]] = &[FUNCTIONS, assoc::FUNCTIONS, bits::FUNCTIONS, func::FUNCTIONS, lists::FUNCTIONS, logic::FUNCTIONS, matrix::FUNCTIONS, numbers::FUNCTIONS, order::FUNCTIONS, stats::FUNCTIONS, strings::FUNCTIONS];
 const fn count() -> usize {
     let (mut n, mut t) = (0, 0);
     while t < TABLES.len() {

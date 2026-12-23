@@ -438,6 +438,7 @@ fn solve_near(f: Rhs, jac: Option<Jac>, t0: f64, y0: &[f64], t1: f64, events: &[
     let (mut err_old, mut rejected, mut stiff_hits, mut soft_hits, mut steps) = (1e-4f64, false, 0, 0, 0);
     let mut g_old: Vec<f64> = events.iter().map(|e| (e.g)(t, &y)).collect();
     while t != t1 && span > 0.0 {
+        crate::go_on()?;
         steps += 1;
         if steps > o.max_steps {
             sol.end = End::StepLimit;

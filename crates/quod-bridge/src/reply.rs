@@ -56,8 +56,23 @@ pub fn name(g: Grade) -> &'static str {
         _ => "none",
     }
 }
+/// `?Plot`, `<<file` and names such as `$Context` are the language and nothing that school or plain English writes.
+fn language(src: &str) -> Option<Expr> {
+    let mut before = ' ';
+    let dollar = src.chars().zip(src.chars().skip(1)).any(|(c, next)| {
+        let is = c == '$' && next.is_ascii_uppercase() && !before.is_alphanumeric();
+        before = c;
+        is
+    });
+    let s = src.trim_start();
+    if dollar || s.starts_with("<<") || s.strip_prefix('?').is_some_and(|r| r.starts_with(|c: char| c.is_alphabetic() || c == '$')) { quod_expr::parse(src).ok() } else { None }
+}
 pub fn reply(k: &mut Kernel, src: &str) -> Result<Reply, String> {
-    match interpret(src)? {
+    let request = match language(src) {
+        Some(e) => Request::Math(e),
+        None => interpret(src)?,
+    };
+    match request {
         Request::Math(e) => {
             let mut r = question(k, &measured(src, &recall(k, &e)?))?;
             for n in remarks(src) {
@@ -214,7 +229,12 @@ fn question(k: &mut Kernel, e: &Expr) -> Result<Reply, String> {
         r.words = Some(if r.notes.is_empty() { "Done".into() } else { std::mem::take(&mut r.notes).join("\n") });
         r.grade = Grade::NoClaim;
     } else if (rec.grade() == Grade::NoClaim || unknown(k, e)) && v.any(&mut |t| t.head_name() == Some(h)) && operation(h) {
-        r.words = Some(no_answer(h));
+        // A note says which function is not known, if that is why.
+        r.words = Some(match no_answer(h) {
+            w if !w.starts_with("This stayed") => w,
+            _ if unknown(k, e) => "This stays as it is written.".into(),
+            _ => format!("{h} found no answer to this question."),
+        });
         r.grade = Grade::NoClaim;
     } else if unknown(k, e) || unknown(k, &v) || restated(h, e, &v) {
         r.grade = Grade::NoClaim;

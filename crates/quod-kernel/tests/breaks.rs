@@ -158,8 +158,8 @@ fn what_an_answer_rests_on() {
         ("Pi==3.141592653589793", "True [Checked]"),
         ("If[Sqrt[2]==1.4142135623730951,yes,no]", "yes [Checked]"),
         ("Sqrt[4]==2", "True [Exact]"),
-        ("Length[Quartiles[{1,2,3}]]", "1 | note  There is no function Quartiles here, so this is about the expression Quartiles[...] and not about a value of it [NoClaim]"),
-        ("f=Quartiles@@Length[f[{1,2,3}]]", "1 | note  There is no function Quartiles here, so this is about the expression Quartiles[...] and not about a value of it [NoClaim]"),
+        ("Length[Hexiles[{1,2,3}]]", "1 | note  There is no function Hexiles here, so this is about the expression Hexiles[...] and not about a value of it [NoClaim]"),
+        ("f=Hexiles@@Length[f[{1,2,3}]]", "1 | note  There is no function Hexiles here, so this is about the expression Hexiles[...] and not about a value of it [NoClaim]"),
         ("Length[Eigenvalues[{{1,2},{3,4}}]]", "Length[Eigenvalues[{{1, 2}, {3, 4}}]] [NoClaim]"),
         ("Length[Range[n]]", "Length[Range[n]] [NoClaim]"),
         ("{1.,2.}.{3.,4.}", "11. [Checked]"),
@@ -192,11 +192,12 @@ fn any_call_answers_or_refuses() {
     };
     for _ in 0..20_000 {
         let src = call(&mut r, &names, 2);
-        // Loops without an end, like the functions left out above.
-        if src.contains("Do[") && src.contains("Infinity") {
-            continue;
-        }
-        let done = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(&mut k, &src)));
+        // Without a limit one `Do[x, 10^30]` takes minutes.
+        let done = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            if let Ok(e) = quod_expr::parse(&src) {
+                k.answer(&e, quod_num::work::Limits { units: Some(20_000_000), bytes: Some(1 << 30), ..Default::default() }).show();
+            }
+        }));
         assert!(done.is_ok(), "{src}");
     }
 }

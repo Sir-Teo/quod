@@ -17,12 +17,9 @@ macro_rules! rows {
     (@ $n:literal) => { $n };
 }
 rows! { TESTS
-    "Positive" 1 1 "is it a positive number?" "Positive[3]" => "True";
-    "Negative" 1 1 "is it a negative number?" "Negative[3]" => "False";
     "Divisible" 2 2 "Divisible[n, m]: is n a multiple of m?" "Divisible[12,4]" => "True";
 }
 rows! { WHOLE
-    "Rationalize" 1 2 "a fraction near a decimal number" "Rationalize[0.25]" => "1/4";
     "Prime" 1 2 "Prime[n] is the n-th prime number" "Prime[10]" => "29";
     "PrimePi" 1 2 "how many prime numbers there are up to x" "PrimePi[100]" => "25";
     "NextPrime" 1 2 "the next prime number" "NextPrime[13]" => "17";

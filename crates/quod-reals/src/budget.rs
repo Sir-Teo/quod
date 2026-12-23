@@ -1,6 +1,6 @@
 //! Work limits. Real quantifier elimination is doubly exponential, so every loop that can
 //! grow pays into a counter and stops with an explanation when it runs out.
-use std::cell::Cell;
+use quod_num::work::{self, Limits};
 use std::fmt;
 
 /// Why there is no answer.
@@ -40,80 +40,47 @@ pub(crate) fn bad<T>(s: impl Into<String>) -> Res<T> {
 /// Default allowance: a few seconds of native work.
 pub const DEFAULT_WORK: u64 = 400_000_000;
 
-thread_local! {
-    static FUEL: Cell<u64> = const { Cell::new(DEFAULT_WORK) };
-    static SCOPED: Cell<bool> = const { Cell::new(false) };
-    static POISON: Cell<bool> = const { Cell::new(false) };
-}
 /// Called by a routine that cannot report an error and stopped early because the allowance
 /// ran out: whatever it returned must not be used, so the whole call is refused.
 pub(crate) fn poison() {
-    POISON.with(|c| c.set(true));
-    FUEL.with(|c| c.set(0));
+    work::stop("A routine had to stop early");
 }
-/// Whether some routine stopped early in the current allowance.
+/// Whether some routine stopped early in the current allowance, those of exact arithmetic among them.
 pub fn poisoned() -> bool {
-    POISON.with(|c| c.get())
+    work::stopped()
 }
-/// Run `f` with an allowance of `work` units (one unit is roughly ten nanoseconds of native work).
+fn within<T>(units: u64, f: impl FnOnce() -> T) -> work::Ran<T> {
+    work::within(Limits { units: Some(units), ..Limits::default() }, f)
+}
+/// Run `f` with an allowance of `work` units (one unit is roughly ten nanoseconds of native work), on top of every limit
+/// that is in force already. Whoever uses the value asks [`poisoned`] inside, as the entry points here do.
 pub fn with_budget<T>(work: u64, f: impl FnOnce() -> T) -> T {
-    struct Restore(u64, bool, bool);
-    impl Drop for Restore {
-        fn drop(&mut self) {
-            FUEL.with(|c| c.set(self.0));
-            SCOPED.with(|c| c.set(self.1));
-            POISON.with(|c| c.set(self.2));
-        }
-    }
-    let _r = Restore(FUEL.with(|c| c.replace(work)), SCOPED.with(|c| c.replace(true)), POISON.with(|c| c.replace(false)));
-    f()
+    within(work, f).value
 }
-/// Run a public entry point: inside a caller's `with_budget` it shares that allowance;
+/// Run a public entry point: inside a caller's limits it shares their allowance;
 /// otherwise it gets a fresh default allowance of its own.
 pub fn entry<T>(f: impl FnOnce() -> T) -> T {
-    if SCOPED.with(|c| c.get()) {
-        f()
-    } else {
-        with_budget(DEFAULT_WORK, f)
-    }
+    if work::active() { f() } else { with_budget(DEFAULT_WORK, f) }
 }
 /// Units left.
 pub fn left() -> u64 {
-    FUEL.with(|c| c.get())
+    work::left()
 }
 /// Try something optional with at most `share` units; the units used are charged to the caller.
 pub fn attempt<T>(share: u64, f: impl FnOnce() -> Res<T>) -> Res<T> {
-    let have = left();
-    let give = share.min(have);
-    FUEL.with(|c| c.set(give));
-    let r = f();
-    let used = give - left();
-    FUEL.with(|c| c.set(have - used));
-    r
+    let r = within(share, f);
+    // What was still computed after the allowance ran out is not to be trusted.
+    if r.why.is_some() && r.value.is_ok() { Err(out()) } else { r.value }
 }
 /// Run something optional with at most `share` units of its own, charged to the caller;
 /// `None` when a routine inside had to stop early. The caller's allowance stays usable.
 pub fn trial<T>(share: u64, f: impl FnOnce() -> T) -> Option<T> {
-    let have = left();
-    let give = share.min(have);
-    let (r, used) = with_budget(give, || {
-        let r = f();
-        ((!poisoned()).then_some(r), give - left())
-    });
-    FUEL.with(|c| c.set(have - used));
-    r
+    let r = within(share, f);
+    r.why.is_none().then_some(r.value)
 }
 #[inline]
 pub(crate) fn spend(n: u64) -> Res<()> {
-    FUEL.with(|c| {
-        let k = c.get();
-        if k < n {
-            c.set(0);
-            return Err(out());
-        }
-        c.set(k - n);
-        Ok(())
-    })
+    if work::spend(n) { Ok(()) } else { Err(out()) }
 }
 #[cold]
 fn out() -> Refusal {

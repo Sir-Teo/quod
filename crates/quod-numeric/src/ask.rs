@@ -174,6 +174,7 @@ fn sampled_integral(p: &Program, a: Iv, b: Iv, core: Option<quad::Enclosure>) ->
     cuts.sort_by(f64::total_cmp);
     let (mut v, mut e, mut evals) = (0.0, 0.0, 0);
     for c in cuts.windows(2).filter(|c| c[0] < c[1]) {
+        crate::go_on()?;
         let q = integrate(c[0], c[1])?;
         (v, e, evals) = (v + q.value, e + q.error, evals + q.evals);
         if evals > 150_000 {
@@ -258,6 +259,7 @@ pub fn minimize_from(e: &Expr, vars: &[Expr], start: &[f64]) -> R<LocalMin> {
     let mut from = start.to_vec();
     let mut tries = 0;
     let (mut min, proof) = loop {
+        crate::go_on()?;
         tries += 1;
         let first = if smooth { opt::bfgs(&|x| p.grad(x), &from, &[], 2000) } else { bad("") };
         let min = match first {
@@ -438,6 +440,7 @@ pub fn ode_program(p: &Program, t0: f64, y0: &[f64], t1: f64, o: &ode::Options) 
     let mut near: Vec<(f64, f64)> = vec![];
     // Pulses that either run stepped over are pointed out to both, a few times if need be.
     let (mut run, found) = loop {
+        crate::go_on()?;
         let (run, loose) = ode::solve_checked_near(&f, jac, t0, y0, t1, &[], o, &near)?;
         let found = audit(p, &run.solution, run.agreement, o.atol);
         let mut missed = audit(p, &loose, run.agreement, o.atol).missed;

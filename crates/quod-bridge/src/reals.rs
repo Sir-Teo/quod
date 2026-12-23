@@ -1,0 +1,178 @@
+//! Exact statements about real and whole numbers: `quod-reals`, whose answers carry a certificate that it checks itself.
+use crate::calculus::unknown;
+use crate::claims;
+use crate::sums::{sentence, F};
+use quod_expr::{sym, Expr};
+use quod_kernel::{attr::{HOLD_ALL, HOLD_FIRST}, Basis, Cx, Found, Function, Kind, Stop};
+use quod_num::work;
+use quod_reals::answer::{Answer, Status};
+use quod_reals::reduce::Domain;
+
+/// At most a third of what the question may still cost, so that other methods have their turn.
+fn within(cx: &Cx, f: impl FnOnce() -> Answer) -> Result<Answer, Stop> {
+    let r = quod_reals::budget::with_budget(work::left() / 3, f);
+    cx.spend(200)?;
+    Ok(r)
+}
+fn give(cx: &mut Cx, r: Answer) -> F {
+    let b = match r.status {
+        Status::Refused => {
+            if !r.reason.is_empty() {
+                cx.note(sentence(&r.reason));
+            }
+            return Ok(Found::Nothing);
+        }
+        Status::Exact if r.certificate.checked.is_some() => Basis::Certified,
+        Status::Enclosure => Basis::Certified,
+        Status::Exact => Basis::Unchecked,
+        Status::Estimate => Basis::Sampled,
+    };
+    Ok(Found::Weak(r.result, b))
+}
+fn list(e: &Expr) -> Vec<Expr> {
+    e.args_if(sym::LIST).map_or(vec![e.clone()], |v| v.to_vec())
+}
+fn variables(cx: &Cx, e: &Expr) -> Result<Vec<Expr>, Stop> {
+    let v = list(e);
+    v.iter().try_for_each(|x| unknown(cx, x))?;
+    Ok(v)
+}
+fn statement(e: &Expr) -> Expr {
+    e.args_if(sym::LIST).map_or(e.clone(), |v| Expr::of(sym::AND, v.to_vec()))
+}
+/// The value of `e`, where nothing is taken for granted about `xs`.
+fn about(cx: &mut Cx, e: &Expr, xs: &[Expr]) -> Result<Expr, Stop> {
+    let any = Expr::list(xs.iter().map(|x| Expr::fn2(sym::ELEMENT, x.clone(), Expr::sym("Complexes"))).collect());
+    cx.value(&Expr::call("Assuming", vec![any, e.clone()]))
+}
+/// The statement with what stands under `ForAll` and `Exists` worked out, from the inside. Nothing is taken for granted about
+/// the names there, or `x^2 + 1 > 0` would become True because names stand for real numbers, and say so.
+fn opened(cx: &mut Cx, e: &Expr) -> Result<Expr, Stop> {
+    let quantifier = |t: &Expr| matches!(t.head_name(), Some("ForAll" | "Exists")) && t.len() > 1;
+    if !e.any(&mut |t| quantifier(t)) {
+        return Ok(e.clone());
+    }
+    let mut stop = None;
+    let r = e.rebuild_with(&|_| None, &mut |t| {
+        if stop.is_some() || !quantifier(&t) {
+            return t;
+        }
+        let xs = list(&t.args()[0]);
+        let mut open = || {
+            for x in &xs {
+                if cx.value(x)? != *x || x.as_sym().is_none() {
+                    return cx.refuse(Kind::Input, format!("{} has a value already, or is no name, so a statement cannot speak about all or some of its values", x.text(60).0));
+                }
+            }
+            t.args()[1..].iter().map(|p| about(cx, p, &xs)).collect::<Result<Vec<Expr>, Stop>>()
+        };
+        match open() {
+            Ok(p) => t.with_args([vec![t.args()[0].clone()], p].concat()),
+            Err(s) => {
+                stop = Some(s);
+                t
+            }
+        }
+    });
+    stop.map_or(Ok(r), Err)
+}
+fn domain(cx: &Cx, d: Option<&Expr>) -> Result<Domain, Stop> {
+    match d.and_then(|d| d.as_sym()).map(|s| s.name()) {
+        None if d.is_none() => Ok(Domain::Reals),
+        Some("Reals") => Ok(Domain::Reals),
+        Some("Integers") => Ok(Domain::Integers),
+        Some("Complexes") => Ok(Domain::Complexes),
+        _ => cx.refuse(Kind::Unsupported, format!("{} is no domain that is known here: use Reals, Integers or Complexes", d.unwrap().text(60).0)),
+    }
+}
+/// Is this a question that the older rules for one equation cannot be asked?
+pub fn is_statement(a: &[Expr]) -> bool {
+    let more = |v: &Expr| a[0].variables().iter().any(|x| !list(v).contains(x));
+    a.len() == 3 || a.get(1).is_some_and(more) || a.get(1).is_some_and(|v| v.args_if(sym::LIST).is_some_and(|v| v.len() > 1))
+        || a[0].any(&mut |t| matches!(t.head_name(), Some("Less" | "LessEqual" | "Greater" | "GreaterEqual" | "ForAll" | "Exists" | "Or" | "Not" | "Unequal" | "Implies")))
+}
+pub fn reduce(cx: &mut Cx, a: &[Expr]) -> F {
+    let v = if let Some(v) = a.get(1) { variables(cx, v)? } else { a[0].variables() };
+    let d = domain(cx, a.get(2))?;
+    let e = opened(cx, &a[0])?;
+    let r = within(cx, || quod_reals::reduce::reduce_in(&statement(&e), &v, d))?;
+    if a.len() < 3 && r.status != Status::Refused && !v.is_empty() {
+        cx.note("The names stand for real numbers here.");
+    }
+    give(cx, r)
+}
+fn resolve(cx: &mut Cx, a: &[Expr]) -> F {
+    if !matches!(domain(cx, a.get(1))?, Domain::Reals) {
+        return cx.refuse(Kind::Unsupported, "Resolve works over the real numbers here");
+    }
+    let e = opened(cx, &a[0])?;
+    let r = within(cx, || quod_reals::reduce::resolve(&statement(&e)))?;
+    give(cx, r)
+}
+fn instance(cx: &mut Cx, a: &[Expr]) -> F {
+    let v = variables(cx, &a[1])?;
+    let e = statement(&about(cx, &a[0], &v)?);
+    let r = match domain(cx, a.get(2))? {
+        Domain::Reals => within(cx, || quod_reals::reduce::find_instance(&e, &v))?,
+        Domain::Integers => {
+            let r = within(cx, || quod_reals::reduce::reduce_in(&e, &v, Domain::Integers))?;
+            match (&r.witness, r.result.is(sym::FALSE)) {
+                (Some(w), _) => Answer { result: Expr::list(vec![quod_reals::answer::rules(w)]), ..r },
+                (None, true) => Answer { result: Expr::list(vec![]), ..r },
+                _ => Answer::refused("No single point was picked out of the solutions."),
+            }
+        }
+        Domain::Complexes => return cx.refuse(Kind::Unsupported, "FindInstance works with real or whole numbers here"),
+    };
+    // What holds everywhere holds at 0.
+    let r = if e.is(sym::TRUE) { Answer { result: Expr::list(vec![Expr::list(v.iter().map(|x| Expr::fn2(sym::RULE, x.clone(), 0.into())).collect())]), ..r } } else { r };
+    give(cx, r)
+}
+#[derive(Clone, Copy)]
+enum Want {
+    Both,
+    Value,
+    Point,
+}
+fn optimum(cx: &mut Cx, a: &[Expr], up: bool, want: Want) -> F {
+    let v = variables(cx, &a[1])?;
+    let e = about(cx, &a[0], &v)?;
+    let (f, cons) = match e.args_if(sym::LIST) {
+        Some([f, c @ ..]) => (f.clone(), if c.is_empty() { Expr::bool(true) } else { Expr::of(sym::AND, c.to_vec()) }),
+        Some([]) => return cx.refuse(Kind::Input, "There is nothing to optimize"),
+        None => (e.clone(), Expr::bool(true)),
+    };
+    let r = within(cx, || if up { quod_reals::minimize::maximize(&f, &cons, &v) } else { quod_reals::minimize::minimize(&f, &cons, &v) })?;
+    let no = |s: &str| r.extra.iter().any(|(n, v)| n == s && v.is(sym::FALSE));
+    if no("attained") || no("feasible") || no("bounded") {
+        cx.note(sentence(&r.reason));
+    }
+    let r = match (want, r.status, r.result.args_if(sym::LIST)) {
+        (_, Status::Refused, _) | (Want::Both, ..) => r,
+        (Want::Value, _, Some([m, _])) => Answer { result: m.clone(), ..r },
+        (Want::Point, _, Some([_, p])) => {
+            let at: Option<Vec<Expr>> = v.iter().map(|x| p.args().iter().filter_map(|r| r.args_if(sym::RULE)).find(|r| r[0] == *x).map(|r| r[1].clone())).collect();
+            match at {
+                Some(p) => Answer { result: if a[1].is_list() { Expr::list(p) } else { p[0].clone() }, ..r },
+                None => return cx.refuse(Kind::Undefined, sentence(&r.reason)),
+            }
+        }
+        _ => r,
+    };
+    give(cx, r)
+}
+const fn f(name: &'static str, usage: &'static str, lo: usize, hi: usize) -> Function {
+    Function::new(name, usage).args(lo, hi)
+}
+pub const FUNCTIONS: &[Function] = &[
+    f("Minimize", "Minimize[f, x] is the least value of f and where it is; Minimize[{f, conditions}, {x, y}] with conditions", 2, 2).attrs(HOLD_FIRST).search(|cx, a| optimum(cx, a, false, Want::Both), claims::never).examples(&[("Minimize[x^2-2x,x]", "{-1,{x->1}}"), ("Minimize[{x+y,x^2+y^2<=1},{x,y}][[1]]", "-Sqrt[2]")]),
+    f("Maximize", "Maximize[f, x] is the greatest value of f and where it is; Maximize[{f, conditions}, {x, y}] with conditions", 2, 2).attrs(HOLD_FIRST).search(|cx, a| optimum(cx, a, true, Want::Both), claims::never).examples(&[("Maximize[{x y,x+y==10},{x,y}]", "{25,{x->5,y->5}}")]),
+    f("MinValue", "the least value of a function, as in MinValue[f, x]", 2, 2).attrs(HOLD_FIRST).search(|cx, a| optimum(cx, a, false, Want::Value), claims::never).examples(&[("MinValue[x^2-2x,x]", "-1")]),
+    f("MaxValue", "the greatest value of a function, as in MaxValue[f, x]", 2, 2).attrs(HOLD_FIRST).search(|cx, a| optimum(cx, a, true, Want::Value), claims::never).examples(&[("MaxValue[4-x^2,x]", "4")]),
+    f("ArgMin", "where a function has its least value, as in ArgMin[f, x]", 2, 2).attrs(HOLD_FIRST).search(|cx, a| optimum(cx, a, false, Want::Point), claims::never).examples(&[("ArgMin[x^2-2x,x]", "1")]),
+    f("ArgMax", "where a function has its greatest value, as in ArgMax[f, x]", 2, 2).attrs(HOLD_FIRST).search(|cx, a| optimum(cx, a, true, Want::Point), claims::never).examples(&[("ArgMax[4-(x-3)^2,x]", "3")]),
+    f("Resolve", "Resolve[statement] gives a condition without ForAll and Exists that says the same about real numbers", 1, 2).search(resolve, claims::never).examples(&[("Resolve[ForAll[x,x^2+1>0]]", "True")]),
+    f("FindInstance", "FindInstance[conditions, {x, y}] gives numbers that satisfy them; as third argument Reals or Integers", 2, 3).attrs(HOLD_FIRST).search(instance, claims::never).examples(&[("FindInstance[x^2==4&&x>0,x]", "{{x->2}}")]),
+    f("ForAll", "ForAll[x, p] says that p holds for every x", 2, 3).attrs(HOLD_ALL).examples(&[("Resolve[ForAll[x,x^2>=0]]", "True")]),
+    f("Exists", "Exists[x, p] says that p holds for some x", 2, 3).attrs(HOLD_ALL).examples(&[("Resolve[Exists[x,x^2<0]]", "False")]),
+];

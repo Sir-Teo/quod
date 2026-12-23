@@ -20,6 +20,7 @@ pub use assume::facts::{Assumptions, Fact, Truth};
 pub use cx::{Cx, Stop};
 pub use language::eval::generic::{Case, Span};
 pub use language::eval::Kernel;
+pub use language::session::Outside;
 pub use prov::{Basis, Cond, Prov, Val, Why};
 pub use record::{Grade, Record, Saved, Step};
 pub use quod_expr::Source;

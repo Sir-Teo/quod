@@ -294,7 +294,7 @@ fn total(cx: &mut Cx, a: &[Val]) -> R {
     Ok(Out::Eval(sum(cx, v)?))
 }
 /// The numbers of a list from the smallest to the largest.
-fn sorted(cx: &mut Cx, l: &Expr, name: &str) -> Result<Option<Vec<Expr>>, Stop> {
+pub(super) fn sorted(cx: &mut Cx, l: &Expr, name: &str) -> Result<Option<Vec<Expr>>, Stop> {
     let v = Val::plain(l.clone());
     if some(cx, &v, name)?.is_none() {
         return Ok(None);
@@ -315,7 +315,7 @@ fn sorted(cx: &mut Cx, l: &Expr, name: &str) -> Result<Option<Vec<Expr>>, Stop> 
                 match cx.decide(&Expr::fn2(sym::LESS, y.clone(), out[k].clone())) {
                     Some(true) => hi = k,
                     Some(false) => lo = k + 1,
-                    None => return cx.refuse(Kind::Unsupported, format!("{name} needs real numbers in order, and {} could not be compared", y.text(60).0)),
+                    None => return cx.refuse(Kind::Unsupported, format!("{name} needs real numbers in order, and {} could not be compared with {}", y.text(60).0, out[k].text(60).0)),
                 }
             }
             out.insert(lo, y);
@@ -367,9 +367,27 @@ fn deviation(cx: &mut Cx, l: &Expr) -> R {
         }
     }
     Ok(match variance(cx, l)? {
-        Out::Done(v) => Out::Eval(Expr::fn1(sym::SQRT, v)),
+        Out::Done(v) | Out::Eval(v) => Out::Eval(Expr::fn1(sym::SQRT, v)),
         o => o,
     })
+}
+/// Are these real numbers, as far as anyone can say? Names in a short list are taken for real numbers, and the answer says so.
+pub(super) fn all_real(cx: &mut Cx, x: &[Expr]) -> Result<bool, Stop> {
+    for x in x {
+        let p = Expr::fn2(sym::ELEMENT, x.clone(), Expr::symbol(sym::REALS));
+        // What can be compared with 0 is a real number.
+        if cx.decide(&p) != Some(true) && cx.decide(&Expr::fn2(sym::LESS, x.clone(), 0.into())).is_none() {
+            // Nothing can be decided once the time is up.
+            cx.spend(1)?;
+            if x.bloom() == 0 || x.is_list() || cx.decide(&p) == Some(false) {
+                return Ok(false);
+            }
+        }
+        if x.bloom() != 0 {
+            cx.need(p)?;
+        }
+    }
+    Ok(true)
 }
 fn variance(cx: &mut Cx, l: &Expr) -> R {
     let v = Val::plain(l.clone());
@@ -385,11 +403,8 @@ fn variance(cx: &mut Cx, l: &Expr) -> R {
         return if v != 0.0 && !r.is_normal() { beyond(cx, r) } else { Ok(Out::Done(Expr::real(r))) };
     }
     let Some(y) = x.iter().map(|x| x.as_rat()).collect::<Option<Vec<Rat>>>() else {
-        if l.bloom() != 0 {
-            return Ok(Out::Same);
-        }
-        if x.iter().any(|x| cx.decide(&Expr::fn2(sym::ELEMENT, x.clone(), Expr::symbol(sym::REALS))) != Some(true)) {
-            return cx.refuse(Kind::Unsupported, "The variance needs real numbers here");
+        if !all_real(cx, &x)? {
+            return if l.bloom() != 0 { Ok(Out::Same) } else { cx.refuse(Kind::Unsupported, "The variance needs real numbers here") };
         }
         let away = |x| Expr::fn2(sym::POWER, Expr::fn2(sym::PLUS, x, Expr::fn2(sym::TIMES, Expr::frac(-1, n), Expr::of(sym::PLUS, v.els().map(|x| x.expr().clone()).collect()))), 2.into());
         cx.spend(4 * n as u64 * n as u64)?;
@@ -616,7 +631,7 @@ fn based(cx: &Cx, a: &[Expr]) -> Result<Option<(Int, Int)>, Stop> {
     }
 }
 /// The digits of `n`, which is not negative, from the highest on. Halving the number of digits keeps the divisions fast.
-fn digits(cx: &Cx, n: &Int, b: &Int) -> Result<Vec<Int>, Stop> {
+pub(crate) fn digits(cx: &Cx, n: &Int, b: &Int) -> Result<Vec<Int>, Stop> {
     let _room = cx.reserve(16 * (n.bits() as u64 / (b.bits() as u64 - 1).max(1) + 1))?;
     let mut powers = vec![b.clone()];
     while powers.last().unwrap() <= n {

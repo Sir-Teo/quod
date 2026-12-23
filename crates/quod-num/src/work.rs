@@ -86,7 +86,11 @@ const FREE: Scope = Scope { rest: ENDLESS, pool: None, why: None, bank: None };
 impl Scope {
     /// Hand out the next slice. Zero means there is nothing left.
     fn refill(&mut self) {
-        let want = self.rest.min(LOOK_EVERY);
+        self.refill_for(LOOK_EVERY);
+    }
+    /// The same, for the next look at the clock after `most` units.
+    fn refill_for(&mut self, most: u64) {
+        let want = self.rest.min(most.clamp(1, LOOK_EVERY));
         let got = self.bank.as_ref().map_or(want, |b| b.slice(want));
         self.rest -= got;
         SLICE.set(got);
@@ -234,11 +238,12 @@ pub struct Ran<T> {
 /// Run `f` under `lim`, on top of whatever limits already apply. What it uses is charged to the caller as well.
 /// Running out of a smaller inner allowance leaves the caller running.
 pub fn within<T>(lim: Limits, f: impl FnOnce() -> T) -> Ran<T> {
-    /// The scope of the caller, and the units the inner one started with.
-    struct Back(Option<Scope>, u64);
+    /// The scope of the caller, the units the inner one started with, and those that were left until the next look.
+    struct Back(Option<Scope>, u64, u64);
     impl Drop for Back {
         fn drop(&mut self) {
             let Some(mut old) = self.0.take() else { return };
+            let slice = SLICE.get();
             let inner = SCOPE.with(|s| {
                 let s = &mut *s.borrow_mut();
                 s.collect();
@@ -246,14 +251,15 @@ pub fn within<T>(lim: Limits, f: impl FnOnce() -> T) -> Ran<T> {
             });
             SLICE.set(u64::MAX);
             if let Some(p) = &old.pool {
-                old.rest = old.rest.saturating_sub(self.1 - inner.rest.min(self.1));
+                let used = self.1 - inner.rest.min(self.1);
+                old.rest = old.rest.saturating_sub(used);
                 // If the inner computation was stopped by our own button or clock, so are we.
                 if old.why.is_none() && matches!(inner.why, Some((Why::Cancelled | Why::Time | Why::Memory, _))) {
                     old.why = aside(|| p.interrupted(true));
                 }
                 SLICE.set(0);
                 if old.why.is_none() {
-                    old.refill();
+                    old.refill_for(if used < self.2 { self.2 - used } else { slice });
                     if SLICE.get() == 0 {
                         old.why = Some((Why::Steps, TOO_LONG.into()));
                     }
@@ -285,6 +291,8 @@ pub fn within<T>(lim: Limits, f: impl FnOnce() -> T) -> Ran<T> {
         (a, b) => (a.or(b), late),
     };
     let pool = Some(Arc::new(Pool { lim: Limits { units: None, bytes, cancel, late, used: lim.used.or(o.used) }, most, held }));
+    // Many short computations inside a long one must not put off the next look at the clock again and again.
+    let until = SLICE.get();
     if old.pool.is_some() {
         old.collect();
     }
@@ -293,10 +301,10 @@ pub fn within<T>(lim: Limits, f: impl FnOnce() -> T) -> Ran<T> {
     let mut inner = Scope { rest: start, pool, why: old.why.clone(), bank: old.bank.clone() };
     SLICE.set(0);
     if !outer_why {
-        inner.refill();
+        inner.refill_for(until);
     }
     SCOPE.set(inner);
-    let back = Back(Some(old), start);
+    let back = Back(Some(old), start, until);
     let value = f();
     let (units, why) = SCOPE.with(|s| {
         let s = s.borrow();
@@ -408,6 +416,15 @@ mod tests {
     use super::*;
     fn units(n: u64) -> Limits {
         Limits { units: Some(n), ..Limits::default() }
+    }
+    #[test]
+    fn short_computations_do_not_put_off_the_clock() {
+        let asked = Arc::new(AtomicU64::new(0));
+        let a = asked.clone();
+        let lim = Limits { late: Some(Arc::new(move || a.fetch_add(1, Relaxed) == u64::MAX)), ..Limits::default() };
+        within(lim, || (0..1000).for_each(|_| { within(units(1 << 30), || spend(LOOK_EVERY / 10)); }));
+        let n = asked.load(Relaxed);
+        assert!((90..=110).contains(&n), "{n}");
     }
     #[test]
     fn steps() {

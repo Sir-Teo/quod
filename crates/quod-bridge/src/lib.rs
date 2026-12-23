@@ -6,16 +6,24 @@
 //!
 //! * `old`: a call into the old engine, and what an independent test says about its answer.
 //! * `claims`: which claim of the checker proves which answer.
-//! * `table`: functions that need nothing but their arguments. `calculus`: those with an algorithm around them.
+//! * `table`: functions that need nothing but their arguments. `calculus`: those with an algorithm around them, and
+//!   `improper` the integrals to infinity with names in them.
+//! * `sums`, `reals`, `decimals`, `matrices`: transforms and recurrences, exact statements about real numbers, searches for
+//!   decimals, and the Fourier transform of lists, by the crates quod-sums, quod-reals and quod-numeric.
 //! * `numeric`, `special`: values in every kind of number, for decimals, plots and bounds.
 //! * `reply`: questions as people type them, and what is said beside an answer.
 #![forbid(unsafe_code)]
 mod calculus;
 pub mod claims;
+mod decimals;
+mod improper;
+mod matrices;
 pub mod numeric;
 mod old;
+mod reals;
 pub mod reply;
 pub mod special;
+mod sums;
 mod table;
 mod things;
 
@@ -33,6 +41,10 @@ pub const PACKAGES: &[Package] = &[
     package("names", table::NAMES),
     package("algebra", table::SEARCHES),
     package("calculus", calculus::FUNCTIONS),
+    package("sums and transforms", sums::FUNCTIONS),
+    package("real numbers", reals::FUNCTIONS),
+    package("decimals", decimals::FUNCTIONS),
+    package("more on matrices", matrices::FUNCTIONS),
     package("pictures and units", things::FUNCTIONS),
 ];
 /// The kernel's table with the old functions behind it.

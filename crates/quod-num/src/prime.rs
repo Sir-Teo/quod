@@ -243,21 +243,36 @@ macro_rules! ring {
 }
 
 // ---------- primality ----------
-fn strong_probable_prime<R: Ring>(r: &R, base: u64) -> bool {
+/// Bit `i` is next, and each costs `muls` products: pays for 32 of them at a time. A single test of a number with thousands of
+/// digits takes seconds, so it has to be possible to stop in the middle.
+/// Numbers of one word are always decided; that takes no time.
+fn go_on<R: Ring>(r: &R, i: usize, first: bool, muls: u64) -> bool {
+    !first && i % 32 != 31 || r.n().bits() <= 64 || work::spend((i as u64 % 32 + 1) * muls * r.cost())
+}
+/// `None` when the meter stops it, as for all tests here.
+fn strong_probable_prime<R: Ring>(r: &R, base: u64) -> Option<bool> {
     let n1 = r.n() - &Int::ONE;
     let s = (0..).find(|&i| n1.bit(i)).unwrap();
-    let (one, minus) = (r.one(), r.small(-1));
-    let mut x = r.pow(&r.small(base as i64), &n1.shr(s));
-    if x == one || x == minus {
-        return true;
-    }
-    for _ in 1..s {
+    let (one, minus, b, e) = (r.one(), r.small(-1), r.small(base as i64), n1.shr(s));
+    let (mut x, top) = (one.clone(), e.bits() - 1);
+    for i in (0..=top).rev() {
+        go_on(r, i, i == top, 1).then_some(())?;
         x = r.mul(&x, &x);
-        if x == minus {
-            return true;
+        if e.bit(i) {
+            x = r.mul(&x, &b);
         }
     }
-    false
+    if x == one || x == minus {
+        return Some(true);
+    }
+    for i in (1..s).rev() {
+        go_on(r, i, i + 1 == s, 1).then_some(())?;
+        x = r.mul(&x, &x);
+        if x == minus {
+            return Some(true);
+        }
+    }
+    Some(false)
 }
 /// Jacobi symbol (a/n) for odd positive n.
 fn jacobi(a: &Int, n: &Int) -> i32 {
@@ -279,18 +294,18 @@ fn jacobi(a: &Int, n: &Int) -> i32 {
     if n.is_one() { t } else { 0 }
 }
 /// Strong Lucas probable-prime test with Selfridge's parameters (P = 1).
-fn strong_lucas<R: Ring>(r: &R) -> bool {
+fn strong_lucas<R: Ring>(r: &R) -> Option<bool> {
     let n = r.n();
     let mut d = 5i64;
     loop {
         match jacobi(&Int::from(d), n) {
             -1 => break,
-            0 if Int::from(d.abs()) != *n => return false,
+            0 if Int::from(d.abs()) != *n => return Some(false),
             _ => {}
         }
         d = if d > 0 { -d - 2 } else { -d + 2 };
         if d.abs() > 1000 {
-            return false; // only perfect squares get here, and they are rejected earlier
+            return Some(false); // only perfect squares get here, and they are rejected earlier
         }
     }
     let (dd, q) = (r.small(d), r.small((1 - d) / 4));
@@ -298,7 +313,9 @@ fn strong_lucas<R: Ring>(r: &R) -> bool {
     let s = (0..).find(|&i| m.bit(i)).unwrap();
     let e = m.shr(s);
     let (mut u, mut v, mut qk) = (r.one(), r.one(), q.clone());
-    for i in (0..e.bits() - 1).rev() {
+    let below = e.bits() - 1;
+    for i in (0..below).rev() {
+        go_on(r, i, i + 1 == below, 4).then_some(())?;
         u = r.mul(&u, &v);
         v = r.sub(&r.mul(&v, &v), &r.add(&qk, &qk));
         qk = r.mul(&qk, &qk);
@@ -309,31 +326,28 @@ fn strong_lucas<R: Ring>(r: &R) -> bool {
     }
     let zero = r.zero();
     if u == zero || v == zero {
-        return true;
+        return Some(true);
     }
-    for _ in 1..s {
+    for i in (1..s).rev() {
+        go_on(r, i, i + 1 == s, 4).then_some(())?;
         v = r.sub(&r.mul(&v, &v), &r.add(&qk, &qk));
         if v == zero {
-            return true;
+            return Some(true);
         }
         qk = r.mul(&qk, &qk);
     }
-    false
+    Some(false)
 }
-/// `None` when the meter does not allow another round. Numbers of one word are always decided; that takes no time.
 fn probable<R: Ring>(r: &R, all: bool) -> Option<bool> {
-    let bits = r.n().bits() as u64;
-    let paid = |rounds: u64| bits <= 64 || work::spend(rounds * bits * r.cost());
     for b in SMALL {
-        paid(1).then_some(())?;
-        if !strong_probable_prime(r, b) {
+        if !strong_probable_prime(r, b)? {
             return Some(false);
         }
     }
     if !all {
         return Some(true);
     }
-    paid(4).then(|| strong_lucas(r))
+    strong_lucas(r)
 }
 /// Below this bound the 13 bases 2..41 decide primality (Sorenson and Webster).
 pub fn is_provable_range(n: &Int) -> bool {
@@ -845,6 +859,10 @@ mod tests {
         assert!(t.elapsed().as_millis() < 100);
         assert_eq!(work::limited(1, || super::is_prime(&int("18446744073709551557"))).0, Some(true));
         assert_eq!(next_prime(&Int::from(100)), Some(Int::from(101)));
+        // It stops in the middle of a test and not after it.
+        let whole = work::within(work::Limits::default(), || super::is_prime(&(Int::from(2).pow(2203) - Int::ONE)));
+        let part = work::within(work::Limits { units: Some(whole.units / 50), ..Default::default() }, || super::is_prime(&(Int::from(2).pow(2203) - Int::ONE)));
+        assert!(whole.value == Some(true) && part.value.is_none() && part.units < whole.units / 25, "{} {}", whole.units, part.units);
     }
     #[test]
     fn certificates() {

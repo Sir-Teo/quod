@@ -47,9 +47,7 @@ fn no_second_kernel_and_no_hidden_state() {
         ("quod-expr/src/expr.rs", "expressions waiting to be dropped"),
         ("quod-engine", "the old evaluator"),
         ("quod-wasm/src/wire.rs", "the one session of a page"),
-        ("quod-reals/src/budget.rs", "the budget of one question, until it uses that of quod-num"),
         ("quod-reals/src/modp.rs", "a table of primes"),
-        ("quod-sums/src/rf.rs", "the budget of one question, until it uses that of quod-num"),
         ("quod-notebook/src/wire.rs", "the one session of a page"),
         ("quod-work/src/real.rs", "the budget of one report and signs already found, both reset when a report starts"),
     ];

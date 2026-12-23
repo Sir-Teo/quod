@@ -281,10 +281,10 @@ impl Kernel {
         }
         t.look = t.look.firm().and(&std::mem::take(&mut t.doubt));
     }
-    /// `v` was wanted as `True` or `False` and is neither. If it may become one of them, what follows is right only as
+    /// `v` was wanted as `True` or `False` and is neither. If it may become one of them, which a list never does, what follows is right only as
     /// long as it is not `not`.
     pub(crate) fn undecided(v: &Expr, not: bool) -> Prov {
-        if v.is(sym::TRUE) || v.is(sym::FALSE) || v.bloom() == 0 {
+        if v.is(sym::TRUE) || v.is(sym::FALSE) || v.is_list() || v.bloom() == 0 {
             return Prov::NONE;
         }
         Prov::cond(if not { Expr::fn1(sym::NOT, v.clone()) } else { v.clone() }, Why::Undecided)

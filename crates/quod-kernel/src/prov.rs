@@ -444,6 +444,15 @@ impl Prov {
         });
         (out, p)
     }
+    /// The same without the conditions for which `f` holds, also those of single elements.
+    pub(crate) fn without(&self, f: &dyn Fn(&Expr) -> bool) -> Prov {
+        let mut p = self.sifted(|c| (!f(&c.pred)).then(|| c.clone()));
+        if let Some(d) = p.0.as_mut().filter(|d| d.parts.is_some()) {
+            let d = Arc::make_mut(d);
+            d.parts = d.parts.take().map(|q| q.map(|p| p.without(f)));
+        }
+        p
+    }
     /// The same without what the calls inside `e` were left open for: whenever `e` is evaluated or asked again, so are they.
     pub(crate) fn beside(self, e: &Expr) -> Prov {
         if !self.any_open() {
@@ -499,8 +508,11 @@ pub(crate) fn calls_in<'a>(calls: impl Iterator<Item = &'a Expr>, e: &Expr) -> H
     there
 }
 /// Does `pred` leave out finitely many values of `x`, and nothing else? Yes for `p != q` where `p - q` is a sum of
-/// different powers of `x`.
+/// different powers of `x`, and all the more for this or something else.
 pub(crate) fn points(pred: &Expr, x: &Expr) -> bool {
+    if let Some(v) = pred.args_if(sym::OR) {
+        return v.iter().any(|p| points(p, x));
+    }
     let Some([a, b]) = pred.args_if(sym::UNEQUAL) else { return false };
     let power = |t: &Expr| if t == x { Some(1) } else { t.args_if(sym::POWER).filter(|p| p[0] == *x).and_then(|p| p[1].as_i64()).filter(|n| *n > 1) };
     let mut seen = vec![];

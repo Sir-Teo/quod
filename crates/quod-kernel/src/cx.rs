@@ -1,5 +1,6 @@
 //! What a built-in function may do.
 use crate::language::eval::threads;
+use crate::language::session::Session;
 use crate::arithmetic::poly;
 use crate::assume::facts::{Assumptions, Truth};
 use crate::prov::{given, Basis, Cond, Prov, Why};
@@ -71,10 +72,12 @@ pub(crate) struct State {
     pub factored: Vec<(quod_num::Int, Vec<(quod_num::Int, u32)>)>,
     /// The last few long sums that `Plus` gave.
     pub sums: Vec<Expr>,
+    /// Random numbers, contexts, and what the program around the kernel lends.
+    pub session: Session,
 }
 impl State {
     pub fn new(reg: Option<Arc<Registry>>) -> State {
-        State { facts: Assumptions::new(reg.clone()), reg, used: Prov::NONE, todo: vec![], notes: vec![], noted: 0, steps: None, behind: Prov::NONE, base: 0, level: 0, failed: None, came: Prov::NONE, machine: Prov::basis_of(Basis::Machine), factored: vec![], sums: vec![] }
+        State { facts: Assumptions::new(reg.clone()), reg, used: Prov::NONE, todo: vec![], notes: vec![], noted: 0, steps: None, behind: Prov::NONE, base: 0, level: 0, failed: None, came: Prov::NONE, machine: Prov::basis_of(Basis::Machine), factored: vec![], sums: vec![], session: Session::default() }
     }
     pub fn refuse<T>(&self, kind: Kind, text: impl Into<String>) -> R<T> {
         Err(Stop::Refuse(Refusal { kind, text: text.into(), at: None }))
@@ -462,6 +465,10 @@ impl<'k> Cx<'k> {
             }
         }
         Ok(e)
+    }
+    /// Is something assumed about `x`? The variable of a range is another one, which only looks the same.
+    pub fn assumes(&self, x: &Expr) -> bool {
+        self.st().facts.all().iter().any(|c| c.pred.contains(x))
     }
     /// The assumptions in force.
     pub(crate) fn facts(&self) -> &Assumptions {
