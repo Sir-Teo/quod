@@ -401,7 +401,7 @@ The program ships after every step, and the trust gate (`tests/trust`) passes at
 | M2 | `quod-expr` rebuilt, everything that uses it moved | Built |
 | M3 | Open feature branches merge M2 and run the script | Built |
 | M4 | `quod-code` and `quod-kernel` beside the engine, unused | Built |
-| M5 | A bridge package offers every function of the old engine to the kernel. A verdict with a proof becomes `Found::Proved`, anything else is unchecked. The trust gate runs with both, and every difference is judged. | Built |
+| M5 | A bridge package offers every function of the old engine that the kernel lacks to the kernel. A verdict with a proof becomes `Found::Proved`, anything else is unchecked. The trust gate runs with both, and every difference is judged. | Built |
 | M6 | The command line, then the web page, use `Kernel` and show `Record` | Designed |
 | M7 | Functions move from the engine into packages, one group at a time; each move deletes its branch in `eval.rs` | Designed |
 | M8 | Duplicates go: one interval type, one polynomial type, one compiler of numerics | Designed |
@@ -430,27 +430,36 @@ The numbers are those in the second field of the semantic cases.
 
 ## Speed
 
-Processor time of the whole process, release build, best of 4 runs (kernel: best of 5), on a shared four-core machine that was doing other work. Ratios are good to about 15 %, absolute numbers are not. "Before" and "now" are the program users have, before and after steps M1 and M2; "kernel" is the new evaluator, which they do not have yet, measured again after its second repair (best of 8; the machine was busy).
+Processor time of the whole process, release build, on a shared four-core machine that was doing other work. Ratios are good to about 15 %, absolute numbers are not. "Before" and "now" are the program users have, before and after steps M1 and M2 (best of 4 runs). "Kernel, first" is the new evaluator before the packages for the language, data, arithmetic and assumptions, "kernel" the same with all of them; those two were measured in alternating runs (best of 7).
 
-| Program | Before | Now | Kernel |
-|---|---|---|---|
-| start and answer `1` | 3 ms | 3 ms | 2 ms |
-| the single-line questions of the trust gate, one process each | 22.7 s | 20.8 s | 21.8 s with the bridge (20.1 s for the old engine in the same run) |
-| recursive `fib[25]` | 343 ms | 277 ms | 83 ms |
-| 300 memoised values | 10 ms | 11 ms | 3 ms |
-| 1000 stored values, 20,000 look-ups | 730 ms | 429 ms | 15 ms |
-| Ackermann (2, 150) | 68 ms | 60 ms | 25 ms |
-| 50,000 calls with `Module` | 339 ms | 280 ms | 76 ms |
-| `Do` with 1,000,000 additions | 1,490 ms, 103 MB | 1,020 ms, 20 MB | 296 ms |
-| `Table` of 1,000,000 machine numbers | 1,120 ms, 110 MB | 677 ms, 35 MB | 479 ms, 72 MB |
-| sort 100,000 calls `h[n]` | 5,490 ms, 81 MB | 3,310 ms, 44 MB | 36 ms |
-| replace in 50,000 calls | 160 ms | 106 ms | see below |
-| `Expand[(a+b+c+d)^20]` | 32 ms | 21 ms | 8 ms |
-| recursion 50,000 deep | refused | refused | 24 ms |
+| Program | Before | Now | Kernel, first | Kernel |
+|---|---|---|---|---|
+| start and answer `1` | 3 ms | 3 ms | 1.3 ms | 1.9 ms |
+| the single-line questions of the trust gate, one process each | 22.7 s | 20.8 s | 21.8 s with the bridge | 46.0 s with the bridge, 22.8 s for the old engine in the same run; see below |
+| recursive `fib[25]` | 343 ms | 277 ms | 87 ms | 88 ms |
+| 300 memoised values | 10 ms | 11 ms | 3 ms | 3 ms |
+| 200,000 memoised values | | | 394 ms | 453 ms |
+| 1000 stored values, 20,000 look-ups | 730 ms | 429 ms | 13 ms | 14 ms |
+| Ackermann (2, 150) | 68 ms | 60 ms | 19 ms | 20 ms |
+| 50,000 calls with `Module` | 339 ms | 280 ms | 78 ms | 75 ms |
+| `Do` with 1,000,000 additions | 1,490 ms, 103 MB | 1,020 ms, 20 MB | 297 ms | 308 ms |
+| `While` with 300,000 rounds | | | 816 ms | 379 ms |
+| `Table` of 1,000,000 machine numbers | 1,120 ms, 110 MB | 677 ms, 35 MB | 496 ms, 72 MB | 381 ms, 66 MB |
+| `Table[x^k + k x, {k, 50000}]` | | | 82 ms | 100 ms |
+| make and sort 100,000 calls `h[n]` | 5,490 ms, 81 MB | 3,310 ms, 44 MB | no `Sort` (*) | 74 ms, 23 MB |
+| replace in 50,000 calls | 160 ms | 106 ms | no patterns there | 64 ms |
+| `Expand[(a+b+c+d)^20]` | 32 ms | 21 ms | no `Expand` | 6 ms |
+| recursion 50,000 deep | refused | refused | 25 ms | 26 ms |
 
-The browser module grew from 3.40 to 3.47 MB. With compiled loops (work package 8) `Do` and `Table` above are meant to take about 10 ms each; that is a target, not a measurement. The second repair (charging copies, looking at the clock more often, undecided calls) changed no line by more than 8 %, compared with the build before it in alternating runs; that is within the noise. 
+(*) This table used to say 36 ms here. That build does not have `Sort`, so the number was for another program.
 
-When the language was completed, the kernel was compared with the build before it (user time, best of 7 alternating runs, busy machine): `fib[27]` 235 and 231 ms, the same with `If` 447 and 456 ms, `Do` with 1,000,000 additions 487 and 470 ms, 50,000 calls with `Module` 71 and 69 ms, a `While` loop of 300,000 rounds 885 and 422 ms, Ackermann (2, 150) 18 and 19 ms, 200,000 memoised values 426 and 474 ms. The last one is slower because a definition is now looked at for more: whose it is, `Flat`, `Orderless` and options. Replacing in 20,000 calls with a pattern takes about 30 ms.
+What became slower has a reason. A definition is looked at for more when a value is stored: whose it is, `Flat`, `Orderless` and options. Symbolic sums and products go through one normal form that also knows roots, complex numbers and exact numbers with digits. The table that is made at the start has 472 entries instead of 113.
+
+Of the 46 s for the trust questions, 20 are two questions that run into the ten-second limit. `FixedPoint[# + 1 &, 0]` never ends, and the old engine gave up after a number of rounds. `Expand[(a+b+c+d+e+f)^40]` has 1.2 million terms, and the old engine refuses it before it starts. The kernel makes the 325,000 terms of the 30th power in 6 s; most of that is squaring large polynomials, where multiplying by the sum again and again would be less work.
+
+**A browser has no clock in the limits.** An endless loop uses up its 3 billion units there after about 50 s, not 10. A host should hand over its clock in `Limits::late`.
+
+The browser module is 3.74 MB (3.40 MB before M1). It holds the old engine, not the kernel. With compiled loops (work package 8) `Do` and `Table` above are meant to take about 10 ms each; that is a target, not a measurement.
 
 Mathematica was not available for comparison.
 
@@ -476,7 +485,7 @@ Lists, texts and associations in the kernel, wall time in seconds without the st
 | `StringCases` with a regular expression, 10 n characters | 0.07 | 0.20 | 0.65 |
 | `Total[Select[Map[#^2 &, l], EvenQ]]` | 0.10 | 0.30 | 0.97 |
 
-The arithmetic with a full normal form was compared with the build before it in the same way: programs of the language and machine arithmetic are as fast or faster, and symbolic sums and products such as `Table[x^k + k x, {k, 50000}]` take about 20 % longer (80 against 97 ms), because roots, complex numbers and exact numbers with digits now go through one place. 300 formulas through `Simplify` take about 6 s in one process with little optimisation, the slowest half a second.
+300 formulas through `Simplify` take about 4 s in one process with little optimisation, the slowest a quarter of a second.
 
 A change that makes one of these 20 % slower needs a reason.
 
