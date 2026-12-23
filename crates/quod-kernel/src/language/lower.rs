@@ -157,6 +157,8 @@ fn holes(e: &Expr, n: u32) -> Expr {
     match (e.head_sym(), e.args()) {
         (Some(sym::SLOT), [k]) => match k.as_i64() {
             Some(k) if k >= 1 && k <= n as i64 => Expr::local(k as u32 - 1),
+            // `#name` is the value for the key in the first argument, an association.
+            None if n > 0 && k.as_str().is_some() => Expr::apply(Expr::local(0), vec![k.clone()]),
             _ => e.clone(),
         },
         (Some(sym::SLOT_SEQ), [k]) => match k.as_i64() {
