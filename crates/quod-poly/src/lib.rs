@@ -2,7 +2,7 @@
 mod factor;
 mod groebner;
 mod modp;
-pub use factor::{factor, squarefree};
+pub use factor::{factor, factor_full, squarefree};
 pub use groebner::groebner;
 
 use quod_num::{Int, Rat};
@@ -154,6 +154,7 @@ impl Poly {
         if let Some(c) = self.as_constant() {
             return o.scale(&c);
         }
+        quod_num::work::spend((self.len() * o.len()) as u64 * 8);
         let mut r = Poly::zero();
         for (m, c) in &self.t {
             for (n, d) in &o.t {
@@ -222,6 +223,7 @@ impl Poly {
         let (mut r, mut q) = (self.clone(), Poly::zero());
         while let Some((m, c)) = r.lead() {
             let (m, c) = (mono_div(m, lm)?, c / lc);
+            quod_num::work::spend(o.len() as u64 * 8);
             for (n, d) in &o.t {
                 r.add_term(mono_mul(n, &m), -(d * &c));
             }
