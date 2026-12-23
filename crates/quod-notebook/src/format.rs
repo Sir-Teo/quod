@@ -218,6 +218,9 @@ fn fields(ls: &[&str], from: usize) -> Result<Vec<(String, String)>, String> {
             p.1.push_str(m);
         } else if !l.is_empty() {
             let Some((k, x)) = l.split_once(':') else {
+                if l.starts_with("<<<<<<<") {
+                    return Err(format!("Line {}: two versions of this file were joined by a version control program and still have to be merged. Keep one side of each <<<<<<< ... >>>>>>> part", from + i));
+                }
                 return Err(format!("Line {}: expected “name: value”, found “{l}”", from + i));
             };
             v.push((k.trim().into(), x.strip_prefix(' ').unwrap_or(x).into()));

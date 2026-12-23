@@ -16,6 +16,7 @@
 //! `run_with` is the same loop for an engine at hand.
 use crate::analyse::{analyse, Analysis, Names, Reader};
 use crate::code::{self, as_ref, Control, Ref, Statement};
+use crate::guard::{self, Variable};
 use crate::json::Json;
 use crate::model::*;
 use quod_expr::Expr;
@@ -220,12 +221,24 @@ enum Pending {
     Plain(Statement),
     Words,
     Store(String, String),
+    /// Has this variable a value that would get in the way?
+    Probe(Variable),
+    /// A statement that must run once only was sent as `TEMP = statement;`.
+    Wrapped(Statement),
+    /// ... and this asks for TEMP.
+    Unwrap(Statement, Reply),
 }
+const TEMP: &str = "Quod$";
 struct Run {
     id: String,
     silent: bool,
     queue: VecDeque<Statement>,
     words: Option<String>,
+    /// Variables of the next statement that are still to be looked at, and the statement.
+    probes: VecDeque<Variable>,
+    probed: bool,
+    /// Assignments to repeat after the next statement.
+    restore: Vec<String>,
     outputs: Vec<Output>,
     raw: Vec<Option<Json>>,
     /// Results of the statements so far.
@@ -259,6 +272,10 @@ pub struct Session {
     loaded: HashMap<String, String>,
     /// Names the engine holds, with the cells that put them there.
     owners: BTreeMap<&'static str, Vec<String>>,
+    /// Function clauses the engine holds: (name, clause) and the pattern names it was given.
+    clauses: BTreeMap<(&'static str, String), Vec<&'static str>>,
+    /// Has the engine been told of names that lost their cell, for this graph?
+    swept: bool,
     want: Vec<String>,
     force: HashSet<String>,
     quiet: VecDeque<Action>,
@@ -295,7 +312,7 @@ impl Session {
         let counter = nb.cells.iter().filter_map(|c| c.label).max().unwrap_or(0);
         Session {
             nb, words, counter, info: HashMap::new(), graph: None, raw: HashMap::new(), values: HashMap::new(), cache: HashMap::new(), cache_order: VecDeque::new(),
-            loaded: HashMap::new(), owners: BTreeMap::new(), want: vec![], force: HashSet::new(), quiet: VecDeque::new(), run: None, asked: None, undo: vec![], redo: vec![],
+            loaded: HashMap::new(), owners: BTreeMap::new(), clauses: BTreeMap::new(), swept: false, want: vec![], force: HashSet::new(), quiet: VecDeque::new(), run: None, asked: None, undo: vec![], redo: vec![],
             stopped: HashSet::new(), log: vec![], history: vec![], writers: HashMap::new(), later: HashMap::new(), seen: HashMap::new(), clock: 0,
         }
     }
@@ -305,6 +322,51 @@ impl Session {
     /// The engine's full answers for a cell, one per output.
     pub fn answers(&self, id: &str) -> Option<&[Option<Json>]> {
         self.raw.get(id).map(|v| &v[..])
+    }
+
+    /// Cells that are waiting to run.
+    pub fn waiting(&self) -> &[String] {
+        &self.want
+    }
+    /// The notebook for readers who can't re-run it. A result that was only read from a
+    /// file, or that later edits have overtaken, says so in place of its grade.
+    pub fn report(&mut self) -> Notebook {
+        let mut n = self.nb.clone();
+        for (k, c) in n.cells.iter_mut().enumerate() {
+            let old = self.status(k) == Status::Stale;
+            let live = self.raw.contains_key(&c.id);
+            for o in c.outputs.iter_mut().filter(|o| o.error.is_none()) {
+                if old {
+                    (o.grade, o.reason) = (String::new(), "This result is from before the last change, so it may no longer hold".into());
+                } else if !live && !o.grade.is_empty() {
+                    o.reason = format!("Read from the file, which calls it {}; not checked again", std::mem::take(&mut o.grade));
+                }
+            }
+        }
+        n
+    }
+    /// The report with every cell after what it needs, for programs that run from top to bottom.
+    pub fn report_in_order(&mut self) -> Notebook {
+        let mut n = self.report();
+        let g = self.graph();
+        let mut left: Vec<Option<Cell>> = std::mem::take(&mut n.cells).into_iter().map(Some).collect();
+        let mut seen = vec![false; left.len()];
+        for k in 0..left.len() {
+            let mut st = vec![k];
+            while let Some(&t) = st.last() {
+                match g.deps[t].iter().find(|d| !seen[**d] && left[**d].is_some()) {
+                    Some(&d) => {
+                        seen[d] = true;
+                        st.push(d);
+                    }
+                    None => {
+                        n.cells.extend(left[t].take());
+                        st.pop();
+                    }
+                }
+            }
+        }
+        n
     }
 
     // ---------- editing ----------
@@ -381,6 +443,7 @@ impl Session {
             return g.clone();
         }
         let g = Rc::new(self.build());
+        self.swept = false;
         self.graph = Some(g.clone());
         g
     }
@@ -483,14 +546,14 @@ impl Session {
         let mut left: Vec<usize> = deps.iter().map(|d| d.len()).collect();
         let mut ready: BTreeSet<usize> = (0..n).filter(|k| left[*k] == 0).collect();
         let mut order = vec![];
+        let mut users: Vec<Vec<usize>> = vec![vec![]; n];
+        deps.iter().enumerate().for_each(|(j, d)| d.iter().for_each(|k| users[*k].push(j)));
         while let Some(k) = ready.pop_first() {
             order.push(k);
-            for j in 0..n {
-                if deps[j].contains(&k) {
-                    left[j] -= 1;
-                    if left[j] == 0 {
-                        ready.insert(j);
-                    }
+            for &j in &users[k] {
+                left[j] -= 1;
+                if left[j] == 0 {
+                    ready.insert(j);
                 }
             }
         }
@@ -635,6 +698,8 @@ impl Session {
         let g = self.graph();
         if self.nb.mode == Mode::Sequential {
             self.restart();
+            self.counter = 0;
+            self.nb.cells.iter_mut().for_each(|c| c.label = None);
             self.quiet.push_back(Action::Reset);
         }
         self.stopped.clear();
@@ -673,6 +738,9 @@ impl Session {
         self.loaded.clear();
         self.owners.clear();
         self.quiet.clear();
+        if self.nb.mode == Mode::Reactive {
+            self.clauses.clear();
+        }
         if self.nb.mode == Mode::Sequential {
             self.quiet.extend(self.log.iter().map(|t| Action::Ask { cell: String::new(), text: t.clone() }));
         }
@@ -684,6 +752,7 @@ impl Session {
         self.want.clear();
         self.force.clear();
         self.log.clear();
+        self.clauses.clear();
         self.history.clear();
         self.writers.clear();
         self.later.clear();
@@ -766,6 +835,38 @@ impl Session {
                 let st = Statement { expr: Expr::sym("Null"), show: true };
                 run.take(&st, r);
             }
+            Pending::Probe(v) => {
+                let own = run.analysis.sets().contains(v.name);
+                match r.output.result.or(r.output.error) {
+                    Some(t) if t != v.name => {
+                        let run = self.run.as_mut().unwrap();
+                        if v.local && self.nb.mode == Mode::Reactive && !own {
+                            self.clear(vec![v.name]);
+                        } else if v.local && plain_number(&self.info, v.name) {
+                            run.restore.push(format!("Set[{},{}]", v.name, t));
+                            self.quiet.push_back(Action::Ask { cell: String::new(), text: format!("Clear[{}]", v.name) });
+                        } else {
+                            let t: String = if t.chars().count() > 40 { "a longer value".into() } else { t };
+                            let what = if v.of.starts_with("Replace") { format!("there is no {} left to replace", v.name) } else { format!("it can't also be the variable of {}", v.of) };
+                            let way = if self.nb.mode == Mode::Sequential { format!(", or run Clear[{}] first", v.name) } else { String::new() };
+                            run.fail(format!("{} stands for {t} here, so {what}. Use another letter for one of them{way}", v.name));
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            Pending::Wrapped(st) => {
+                if r.output.error.is_some() {
+                    run.take(&st, r);
+                } else {
+                    run.pending = Some(Pending::Unwrap(st, r));
+                }
+            }
+            Pending::Unwrap(st, first) => {
+                r.output.printed = first.output.printed;
+                r.patch("printed", Json::list(&r.output.printed.clone()));
+                run.take(&st, r);
+            }
             Pending::Store(name, text) => {
                 let v = if r.output.error.is_none() && r.output.result.as_deref() == Some(&text) { Value::Stored(name) } else { Value::Nothing };
                 if let Some(l) = run.values.last_mut() {
@@ -778,8 +879,17 @@ impl Session {
     fn advance(&mut self) -> Option<String> {
         let seq = self.nb.mode == Mode::Sequential;
         let mut run = self.run.take()?;
-        let text = 'a: {
+        let text = 'a: loop {
+            // Values that a plot had to put aside come back as soon as it is done
+            let back = |run: &mut Run| {
+                let t = run.restore.pop();
+                run.pending = t.as_ref().map(|_| Pending::Quiet);
+                t
+            };
             if run.failed {
+                if let Some(t) = back(&mut run) {
+                    break Some(t);
+                }
                 break 'a None;
             }
             // The last result cannot be written out exactly, so the engine keeps it.
@@ -790,12 +900,40 @@ impl Session {
                 run.pending = Some(Pending::Store(name, t));
                 break 'a Some(s);
             }
-            if let Some(Pending::Assign(st, _)) = &run.pending {
-                break 'a Some(format!("Set[{},Out[]]", code::full(&st.expr.args()[0])));
+            if let Some(Pending::Assign(st, right)) = &run.pending {
+                // Out[] is not always the answer: extras such as factors go there as well
+                let v = right.output.result.as_deref().filter(|t| portable(t)).and_then(|t| quod_expr::parse(t).ok());
+                break 'a Some(format!("Set[{},{}]", code::full(&st.expr.args()[0]), v.map_or("Out[]".into(), |v| code::full(&v))));
+            }
+            if let Some(Pending::Unwrap(..)) = &run.pending {
+                break 'a Some(TEMP.into());
+            }
+            if !run.probed {
+                if let Some(t) = back(&mut run) {
+                    break Some(t);
+                }
+            }
+            if let Some(v) = run.probes.pop_front() {
+                let t = format!("Identity[{}]", v.name);
+                run.pending = Some(Pending::Probe(v));
+                break 'a Some(t);
             }
             if let Some(w) = run.words.take() {
                 break 'a match self.fill_words(&run, &w) {
                     Ok(t) => {
+                        let e = (self.words)(&t);
+                        if !std::mem::replace(&mut run.probed, true) {
+                            run.probes = e.as_ref().map_or(vec![], |e| self.variables(e)).into();
+                            if !run.probes.is_empty() {
+                                run.words = Some(w);
+                                continue;
+                            }
+                        }
+                        run.probed = false;
+                        if let Some(e) = e.filter(|e| guard::repeats(e, &self.changers())) {
+                            run.queue.push_back(Statement { expr: e, show: true });
+                            continue;
+                        }
                         run.pending = Some(Pending::Words);
                         Some(t)
                     }
@@ -808,19 +946,39 @@ impl Session {
             let Some(st) = run.queue.pop_front() else { break 'a None };
             match self.fill(&run, &st.expr) {
                 Ok(e) => {
-                    let e = if st.show && !run.silent && !seq { self.known(&run.id, &e) } else { e };
+                    if !std::mem::replace(&mut run.probed, true) {
+                        run.probes = self.variables(&e).into();
+                        if !run.probes.is_empty() {
+                            run.queue.push_front(st);
+                            continue;
+                        }
+                    }
+                    run.probed = false;
+                    let e = match self.settled_clause(&e) {
+                        Ok(e) => e,
+                        Err(m) => {
+                            run.fail(m);
+                            continue;
+                        }
+                    };
                     // A lone statement wrapped by `reply` must be sent as it is
                     if let Some([x]) = e.args_of("CompoundExpression") {
                         run.pending = Some(Pending::Plain(Statement { expr: x.clone(), show: st.show }));
                         break 'a Some(code::as_code(x));
                     }
+                    if guard::repeats(&e, &self.changers()) {
+                        let t = format!("CompoundExpression[Set[{TEMP},{}],Null]", code::full(&e));
+                        run.pending = Some(Pending::Wrapped(st));
+                        break 'a Some(t);
+                    }
+                    let e = if st.show && !run.silent && !seq { self.known(&run.id, &e) } else { e };
                     let right = match e.args_of("Set") {
                         Some([l, v]) if st.show && !run.silent && l.as_sym().is_some() && worth_checking(v) => Some(code::as_code(v)),
                         _ => None,
                     };
                     let whole = code::as_code(&e);
                     let st = Statement { expr: e, show: st.show };
-                    match right {
+                    break match right {
                         Some(t) => {
                             run.pending = Some(Pending::Right(st));
                             Some(t)
@@ -829,16 +987,67 @@ impl Session {
                             run.pending = Some(Pending::Plain(st));
                             Some(whole)
                         }
-                    }
+                    };
                 }
                 Err(m) => {
                     run.fail(m);
-                    None
+                    break None;
                 }
             }
         };
         self.run = Some(run);
         text
+    }
+    /// Functions that set names when they are used.
+    fn changers(&self) -> Names {
+        self.info.values().flat_map(|i| &i.1.defs).filter(|d| !d.changes.is_empty()).map(|d| d.name).collect()
+    }
+    /// Variables in e, and in the definitions it uses, that some cell gives a value.
+    fn variables(&self, e: &Expr) -> Vec<Variable> {
+        if e.head_name() == Some("SetDelayed") {
+            return vec![]; // matters when it is used
+        }
+        let set = |n: &str| self.writers.contains_key(n) || self.info.values().any(|i| i.1.defs.iter().any(|d| d.name == n || d.changes.contains(n)));
+        let mut v = guard::variables(e);
+        let mut todo: Vec<&'static str> = vec![];
+        e.any(&mut |t| {
+            todo.extend(t.as_sym().map(|s| s.name()));
+            false
+        });
+        let mut seen = Names::new();
+        while let Some(n) = todo.pop() {
+            if seen.insert(n) {
+                for d in self.info.values().flat_map(|i| &i.1.defs).filter(|d| d.name == n) {
+                    todo.extend(&d.later);
+                    v.extend(d.vars.iter().cloned());
+                }
+            }
+        }
+        v.retain(|v| set(v.name));
+        v.sort_by_key(|v| (v.name, v.local, v.of));
+        v.dedup();
+        v
+    }
+    /// A definition written as the engine must see it to replace the one it stands for:
+    /// `f[y_] := y^2` takes the place of `f[x_] := x`.
+    fn settled_clause(&mut self, e: &Expr) -> Result<Expr, String> {
+        if let Some(names) = e.args_of("Clear").or(e.args_of("ClearAll")) {
+            self.clauses.retain(|c, _| !names.iter().any(|n| n.is_sym(c.0)));
+        }
+        let Some([l, _]) = e.args_of("SetDelayed").or(e.args_of("Set")) else { return Ok(e.clone()) };
+        let (c, names) = guard::clause(l);
+        let mut f = l.clone();
+        while let quod_expr::Node::Fn(h, _) = &*f.clone() {
+            f = h.clone();
+        }
+        let Some(f) = f.as_sym().map(|s| s.name()).filter(|_| !names.is_empty()) else { return Ok(e.clone()) };
+        match self.clauses.get(&(f, c.clone())) {
+            Some(old) if *old != names => guard::rename(e, &names, old).ok_or_else(|| format!("{f} was defined earlier with {} in place of {}, and here {} means something else. Use the same letters, or run Clear[{f}] first", old.join(", "), names.join(", "), old.join(", "))),
+            _ => {
+                self.clauses.insert((f, c), names);
+                Ok(e.clone())
+            }
+        }
     }
     fn lookup(&self, run: &Run, r: Ref) -> Result<Value, String> {
         let v = match r {
@@ -975,7 +1184,7 @@ impl Session {
             }
             return false;
         }
-        if !self.want.is_empty() {
+        if !self.want.is_empty() && !std::mem::replace(&mut self.swept, true) {
             self.sweep();
         }
         while let Some(id) = self.want.first().cloned() {
@@ -1003,7 +1212,7 @@ impl Session {
             let mut blocked = None;
             'down: loop {
                 for &d in &g.deps[at] {
-                    if g.problems[d].is_some() || self.is_fresh(&g, d) && self.is_failed(d) {
+                    if g.problems[d].is_some() || self.is_fresh(&g, d) && self.is_failed(d) || self.stopped.contains(&self.nb.cells[d].id) {
                         blocked = Some(d);
                         break 'down;
                     }
@@ -1066,6 +1275,7 @@ impl Session {
         if names.is_empty() {
             return;
         }
+        self.clauses.retain(|c, _| !names.contains(&c.0));
         for n in &names {
             for id in self.owners.remove(n).unwrap_or_default() {
                 self.loaded.remove(&id);
@@ -1093,7 +1303,9 @@ impl Session {
         }
         let id = self.nb.cells[k].id.clone();
         if self.nb.mode == Mode::Reactive {
-            let mine: Vec<&'static str> = self.owners.iter().filter(|o| o.1.contains(&id)).map(|o| *o.0).collect();
+            // Clauses are given in the order of the page: of two that match, the first counts.
+            let later = |i: &String| self.nb.find(i).is_some_and(|j| j > k);
+            let mine: Vec<&'static str> = self.owners.iter().filter(|o| o.1.contains(&id) || a.sets().contains(o.0) && o.1.iter().any(later)).map(|o| *o.0).collect();
             self.clear(mine);
             for n in a.sets() {
                 self.owners.entry(n).or_default().push(id.clone());
@@ -1131,7 +1343,7 @@ impl Session {
         }
         let stamp = if self.nb.mode == Mode::Sequential { Some(seq_stamp(&self.nb.cells[k])) } else { self.graph().stamps[k].clone() };
         let sets = !a.defs.is_empty() || a.volatile;
-        self.run = Some(Run { id, silent, queue, words, outputs: vec![], raw: vec![], values: vec![], pending: None, failed: false, sets, stamp, analysis: a, again: false });
+        self.run = Some(Run { id, silent, queue, words, probes: VecDeque::new(), probed: false, restore: vec![], outputs: vec![], raw: vec![], values: vec![], pending: None, failed: false, sets, stamp, analysis: a, again: false });
         true
     }
     fn finish(&mut self) {
@@ -1164,7 +1376,10 @@ impl Session {
         if c.kind != Kind::Slider && (seq || c.label.is_none()) {
             self.counter += 1;
             c.label = Some(self.counter);
-            self.graph = None; // Out[n] may refer to it from now on
+            // Out[n] may refer to it from now on
+            if self.info.values().any(|i| i.1.refs.iter().any(|r| matches!(r, Ref::Label(_)))) {
+                self.graph = None;
+            }
         }
         if seq && self.gives(k, &a) {
             self.history.push((self.counter, value));
@@ -1216,6 +1431,14 @@ fn seq_stamp(c: &Cell) -> String {
     let mut key = vec![c.kind.name(), &c.source];
     key.extend(c.attrs.iter().filter(|a| a.0.starts_with("at-")).flat_map(|a| [a.0.as_str(), a.1.as_str()]));
     hash(&key)
+}
+/// Is this name only ever set to plain numbers, at the top of a cell?
+fn plain_number(info: &HashMap<String, (String, Rc<Analysis>)>, name: &str) -> bool {
+    info.values().all(|(_, a)| {
+        let n = a.defs.iter().filter(|d| d.name == name || d.changes.contains(name)).count();
+        let numbers = a.statements.iter().filter_map(|s| s.expr.args_of("Set")).filter(|s| s[0].is_sym(name) && s[1].as_rat().is_some()).count();
+        n == numbers + a.controls.iter().filter(|c| c.name == name && a.statements.is_empty()).count()
+    })
 }
 const SCOPED: &[&str] = &["Function", "Module", "Block", "With", "Pattern", "Rule", "RuleDelayed", "Plot", "Manipulate", "Clear", "Unevaluated", "Slot", "CompoundExpression", "Condition"];
 /// Does the expression use this name as a name, as in {x, 0, 1} or D[f, x]?

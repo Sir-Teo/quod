@@ -150,16 +150,17 @@ impl Host {
         let n: String = n.join(" ").chars().take(60).collect();
         format!("{}.{ext}", if n.is_empty() { "Untitled" } else { &n })
     }
-    fn export(&self, f: &str) -> R {
+    fn export(&mut self, f: &str) -> R {
+        let shown = if matches!(f, "ipynb" | "wl") { self.s.report_in_order() } else { self.s.report() };
         let n = self.s.notebook();
         let (ext, mime, text) = match f {
             "quod" => ("quod", "text/plain", format::write(n, format::Outputs::Keep)),
             "source" => ("quod", "text/plain", format::write(n, format::Outputs::Omit)),
-            "md" => ("md", "text/markdown", export::to_markdown(n)),
-            "tex" => ("tex", "application/x-tex", export::to_latex(n)),
-            "ipynb" => ("ipynb", "application/x-ipynb+json", export::to_ipynb(n)),
-            "html" => ("html", "text/html", export::to_html(n)),
-            "wl" => ("wl", "text/plain", export::to_wl(n)),
+            "md" => ("md", "text/markdown", export::to_markdown(&shown)),
+            "tex" => ("tex", "application/x-tex", export::to_latex(&shown)),
+            "ipynb" => ("ipynb", "application/x-ipynb+json", export::to_ipynb(&shown)),
+            "html" => ("html", "text/html", export::to_html(&shown)),
+            "wl" => ("wl", "text/plain", export::to_wl(&shown)),
             _ => return Err(format!("Unknown format “{f}”")),
         };
         Ok(Json::obj(vec![("name", Json::s(self.file_name(ext))), ("mime", Json::s(mime)), ("text", Json::s(text))]))

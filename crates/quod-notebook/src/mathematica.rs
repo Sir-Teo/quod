@@ -23,7 +23,8 @@ struct Rd<'a> {
 const NAMED: &[(&str, &str)] = &[
     ("Integral", "∫"), ("DifferentialD", "ⅆ"), ("Sum", "∑"), ("Product", "∏"), ("ExponentialE", "ⅇ"), ("ImaginaryI", "ⅈ"), ("ImaginaryJ", "ⅈ"), ("Pi", "π"), ("Infinity", "∞"), ("Degree", "°"),
     ("Rule", "→"), ("RuleDelayed", "⧴"), ("Equal", "⩵"), ("LongEqual", "⩵"), ("NotEqual", "≠"), ("LessEqual", "≤"), ("LessSlantEqual", "≤"), ("GreaterEqual", "≥"), ("GreaterSlantEqual", "≥"),
-    ("Times", "×"), ("Cross", "×"), ("CenterDot", "·"), ("Divide", "÷"), ("Minus", "-"), ("And", "∧"), ("Or", "∨"), ("Not", "¬"), ("Function", "↦"), ("PartialD", "∂"), ("Prime", "′"), ("DoublePrime", "″"),
+    ("Times", "×"), ("Cross", "⨯"), ("LeftFloor", "⌊"), ("RightFloor", "⌋"), ("LeftCeiling", "⌈"), ("RightCeiling", "⌉"), ("LeftBracketingBar", "❲"), ("RightBracketingBar", "❳"), ("LeftDoubleBracketingBar", "⟬"), ("RightDoubleBracketingBar", "⟭"),
+    ("Transpose", "ᵀ"), ("CenterDot", "·"), ("Divide", "÷"), ("Minus", "-"), ("And", "∧"), ("Or", "∨"), ("Not", "¬"), ("Function", "↦"), ("PartialD", "∂"), ("Prime", "′"), ("DoublePrime", "″"),
     ("InvisibleSpace", ""), ("InvisibleTimes", " "), ("InvisibleApplication", "@"), ("InvisibleComma", ","), ("VeryThinSpace", " "), ("ThinSpace", " "), ("MediumSpace", " "), ("ThickSpace", " "),
     ("NegativeThinSpace", ""), ("NegativeMediumSpace", ""), ("NonBreakingSpace", " "), ("SpaceIndicator", " "), ("NoBreak", ""), ("Null", ""), ("AlignmentMarker", ""),
     ("IndentingNewLine", "\n"), ("NewLine", "\n"), ("LineSeparator", "\n"), ("ParagraphSeparator", "\n"), ("Continuation", ""),
@@ -259,8 +260,19 @@ struct Lost {
     boxes: Vec<String>,
 }
 const SIGNS: &[(&str, &str)] = &[("∫", "Integrate"), ("∑", "Sum"), ("∏", "Product")];
-/// The text of a token as Quod reads it.
+/// Boxes that stand for a function of their contents.
+const TEMPLATES: &[&str] = &["Abs", "Binomial", "Ceiling", "Conjugate", "Cross", "Floor", "Inverse", "Norm", "Transpose"];
+/// The text of a token as Quod reads it. `1.5`` is a machine number, 2.5`20. has 20 digits.
 fn token(s: &str) -> String {
+    if let Some((n, p)) = s.trim().split_once('`').filter(|x| x.0.starts_with(|c: char| c.is_ascii_digit()) && x.0.chars().all(|c| c.is_ascii_digit() || c == '.')) {
+        let digits = p.trim_end_matches('.').split('.').next().and_then(|p| p.parse::<u32>().ok());
+        if p.is_empty() || p.starts_with("*^") {
+            return format!("{n}{p}");
+        }
+        if let Some(d) = digits.filter(|_| p.chars().all(|c| c.is_ascii_digit() || c == '.')) {
+            return format!("N[{}, {}]", code::exact(n), d.max(1));
+        }
+    }
     let mut o = String::new();
     for c in s.chars() {
         o.push_str(match c {
@@ -281,6 +293,11 @@ fn token(s: &str) -> String {
             '〛' => "]]",
             '\u{a0}' => " ",
             '°' => " Degree",
+            '⌊' => "Floor[",
+            '⌈' => "Ceiling[",
+            '❲' => "Abs[",
+            '⟬' => "Norm[",
+            '⌋' | '⌉' | '❳' | '⟭' => "]",
             c => {
                 o.push(c);
                 continue;
@@ -338,6 +355,15 @@ impl Lost {
         let mut o = String::new();
         let mut k = 0;
         while k < v.len() {
+            if let T::Call(h, a) = v[k] {
+                if let ("SubscriptBox", [T::Str(d), x, ..]) = (h.as_str(), &a[..]) {
+                    if d.trim() == "∂" && k + 1 < v.len() {
+                        let f = self.row(&v[k + 1..]);
+                        glue(&mut o, &format!("D[{}, {}]", f.trim(), self.text(x)));
+                        return o;
+                    }
+                }
+            }
             // Integral, sum or product sign, with or without limits
             let (sign, lims) = match v[k] {
                 T::Str(s) => (s.trim(), vec![]),
@@ -355,6 +381,25 @@ impl Lost {
                                 _ => rest.push(t),
                             },
                             _ => rest.push(t),
+                        }
+                    }
+                    let spec = |x: String| if let [a, b] = &lims[..] { format!("{{{x}, {}, {}}}", a.trim(), b.trim()) } else { x };
+                    // The d x may stand in the numerator, as in dx/x
+                    if let Some(T::Call(h, a)) = rest.first() {
+                        if let ("FractionBox", [num, den, ..]) = (h.as_str(), &a[..]) {
+                            let mut top = vec![];
+                            flat(std::slice::from_ref(num), &mut top);
+                            if let [f @ .., d, x] = &top[..] {
+                                if is_token(d, "ⅆ") {
+                                    let f = self.row(f);
+                                    let f = if f.trim().is_empty() { "1".into() } else { atom(&f) };
+                                    let (den, x) = (atom(&self.text(den)), self.text(x));
+                                    glue(&mut o, &format!("Integrate[{f}/{den}, {}]", spec(x)));
+                                    let after = self.row(&rest[1..]);
+                                    glue(&mut o, &after);
+                                    return o;
+                                }
+                            }
                         }
                     }
                     let (mut open, mut end) = (1, None);
@@ -376,8 +421,7 @@ impl Lost {
                     if let Some(j) = end.filter(|j| j + 1 < rest.len()) {
                         let body = self.row(&rest[..j]);
                         let x = self.text(rest[j + 1]);
-                        let spec = if lims.len() == 2 { format!("{{{x}, {}, {}}}", lims[0].trim(), lims[1].trim()) } else { x };
-                        glue(&mut o, &format!("Integrate[{}, {spec}]", if body.trim().is_empty() { "1" } else { body.trim() }));
+                        glue(&mut o, &format!("Integrate[{}, {}]", if body.trim().is_empty() { "1" } else { body.trim() }, spec(x)));
                         let after = self.row(&rest[j + 2..]);
                         glue(&mut o, &after);
                         return o;
@@ -415,13 +459,21 @@ impl Lost {
             ("BoxData" | "StyleBox" | "TagBox" | "FormBox" | "InterpretationBox" | "FrameBox" | "PanelBox" | "AdjustmentBox" | "TooltipBox" | "ButtonBox" | "PaneBox" | "ItemBox" | "OutputFormData" | "Cell", [x, ..]) => self.text(x),
             ("SuperscriptBox", [x, y, ..]) => {
                 let b = self.text(x);
-                if is_token(y, "′") || is_token(y, "'") {
-                    return b + "'";
+                if let T::Str(p) = y {
+                    let p = token(p);
+                    if !p.trim().is_empty() && p.trim().chars().all(|c| c == '\'') {
+                        return b + p.trim();
+                    }
                 }
-                if is_token(y, "″") || is_token(y, "''") {
-                    return b + "''";
+                if let T::Call(h, a) = y {
+                    // f with a small (3) is the third derivative, not a power
+                    if h == "TagBox" && matches!(a.get(1), Some(T::Atom(d)) if d == "Derivative") {
+                        let n = self.text(&a[0]);
+                        let n = n.trim();
+                        return format!("Derivative[{}][{b}]", n.strip_prefix('(').and_then(|n| n.strip_suffix(')')).unwrap_or(n));
+                    }
                 }
-                if is_token(y, "\\[Transpose]") {
+                if is_token(y, "ᵀ") {
                     return format!("Transpose[{b}]");
                 }
                 format!("{}^{}", atom(&b), atom(&self.text(y)))
@@ -442,18 +494,20 @@ impl Lost {
                 self.pictures += 1;
                 String::new()
             }
+            ("TemplateBox", [T::List(v), T::Str(f), ..]) if TEMPLATES.contains(&f.as_str()) => format!("{f}[{}]", v.iter().map(|x| self.text(x)).collect::<Vec<_>>().join(", ")),
             _ => {
                 if !self.boxes.iter().any(|b| b == h) {
                     self.boxes.push(h.into());
                 }
-                String::new()
+                // An empty box: what is around it must not be run as if nothing were missing
+                "□".into()
             }
         }
     }
     /// Prose with bold, italic and formulas kept.
     fn prose(&mut self, t: &T) -> String {
         match t {
-            T::Str(s) => s.clone(),
+            T::Str(s) => s.replace(['❲', '❳'], "|").replace(['⟬', '⟭'], "‖"),
             T::List(v) => v.iter().map(|x| self.prose(x)).collect(),
             T::Call(h, a) => match (h.as_str(), &a[..]) {
                 ("TextData", [x, ..]) => self.prose(x),
@@ -503,7 +557,7 @@ pub fn read_nb(src: &str) -> Result<(Notebook, Vec<String>), String> {
         notes.push(format!("{} picture{} or interactive panel{} left out; run the cells to draw them again", lost.pictures, s(lost.pictures), s(lost.pictures)));
     }
     if !lost.boxes.is_empty() {
-        notes.push(format!("Some typesetting has no text form here and was left out: {}", lost.boxes.join(", ")));
+        notes.push(format!("Some typesetting has no text form here; an empty box □ marks where it was: {}", lost.boxes.join(", ")));
     }
     if unread > 0 {
         notes.push(format!("{unread} code cell{} use{} notation that Quod can't read yet; the text is kept", s(unread), if unread == 1 { "s" } else { "" }));
@@ -535,7 +589,11 @@ fn group(cells: &[T], n: &mut Notebook, lost: &mut Lost) {
         });
         match style {
             "Input" | "Code" | "InitializationCell" => {
-                let t = lost.text(body);
+                let before = lost.pictures;
+                let mut t = lost.text(body);
+                if lost.pictures > before && !t.trim().is_empty() {
+                    t = format!("□ {t}"); // a picture was part of this formula
+                }
                 if !t.trim().is_empty() {
                     n.push(Kind::Code, tidy_code(&t)).label = label;
                 }
@@ -677,11 +735,25 @@ mod tests {
             (r#"RowBox[{RowBox[{"(", RowBox[{"x", "+", "1"}], ")"}], "^", "3"}]"#, "(x+1)^3"),
             (r#"RowBox[{"2", "x", " ", RadicalBox["y", "3"]}]"#, "2 x y^(1/3)"),
             (r#"RowBox[{RowBox[{SuperscriptBox["y", "\[Prime]"], "[", "x", "]"}], "\[Equal]", RowBox[{"y", "[", "x", "]"}]}]"#, "y'[x]==y[x]"),
+            (r#"RowBox[{"\[Integral]", FractionBox[RowBox[{"\[DifferentialD]", "x"}], "x"]}]"#, "Integrate[1/x, x]"),
+            (r#"RowBox[{SubscriptBox["\[PartialD]", RowBox[{"{", RowBox[{"x", ",", "2"}], "}"}]], SuperscriptBox["x", "3"]}]"#, "D[x^3, {x,2}]"),
+            (r#"RowBox[{SuperscriptBox["f", TagBox[RowBox[{"(", "3", ")"}], Derivative], MultilineFunction->None], "[", "x", "]"}]"#, "Derivative[3][f][x]"),
+            (r#"RowBox[{SuperscriptBox["f", "\[Prime]\[Prime]", MultilineFunction->None], "[", "x", "]"}]"#, "f''[x]"),
+            (r#"RowBox[{TemplateBox[{RowBox[{"x", "+", "1"}]}, "Abs"], "+", RowBox[{"\[LeftFloor]", "y", "\[RightFloor]"}], "+", TemplateBox[{"n", "k"}, "Binomial"]}]"#, "Abs[x+1]+Floor[y]+Binomial[n, k]"),
+            (r#"RowBox[{"1.5`", "+", "2.5`20.", "+", "1.23`*^-5"}]"#, "1.5+N[25/10, 20]+1.23*^-5"),
             (r#"{RowBox[{RowBox[{"a", "=", "3"}], ";"}], "\[IndentingNewLine]", RowBox[{"a", "+", "\"\<text\>\""}]}"#, "a=3;\na+\"text\""),
             (r#"RowBox[{"Plot", "[", RowBox[{RowBox[{"Sin", "[", "x", "]"}], ",", RowBox[{"{", RowBox[{"x", ",", "0", ",", RowBox[{"2", "\[Pi]"}]}], "}"}]}], "]"}]"#, "Plot[Sin[x],{x,0,2 π}]"),
         ] {
             assert_eq!(one(b), t);
             assert!(code::statements(&one(b)).is_ok(), "{t}");
+        }
+    }
+    /// What can't be carried over must not leave different mathematics behind.
+    #[test]
+    fn gaps_do_not_run() {
+        for b in [r#"RowBox[{UnderscriptBox["\[Sum]", "k"], "k"}]"#, r#"RowBox[{"a", "+", TemplateBox[{"x"}, "Strange"]}]"#, r#"RowBox[{"a", "\[Cross]", "b"}]"#, r#"RowBox[{"f", "[", GraphicsBox[{}], "]"}]"#] {
+            let (n, _) = read_nb(&format!("Notebook[{{Cell[BoxData[{b}], \"Input\"]}}]")).unwrap();
+            assert!(code::statements(&n.cells[0].source).is_err(), "{}", n.cells[0].source);
         }
     }
     #[test]

@@ -158,11 +158,10 @@ fn only_what_is_affected_runs_again() {
 }
 #[test]
 fn exact_values_are_written_into_the_question() {
-    let mut l = Lab::new(R, &["a = 2", "b = 3; c = 4", "q = x", "a + b + c", "F[a, {b, 1, c}] + D[a, c]", "k = a + b", "g[x] := a x", "a q"]);
+    let mut l = Lab::new(R, &["a = 2", "b = 3; c = 4", "q = x", "a + b + c", "F[a, {b, 1, c}] + G[a, c]", "k = a + b", "g[x] := a x", "a q"]);
     l.all();
     let q = l.asked();
-    for t in ["Plus[2,3,4]", "Plus[F[2,List[b,1,4]],D[2,c]]", "Plus[2,3]", "SetDelayed[g[x],Times[a,x]]", "Times[2,x]"] {
-        let t = if t.contains("F[") { "Plus[F[2,List[b,1,c]],D[2,c]]" } else { t };
+    for t in ["Plus[2,3,4]", "Plus[F[2,List[b,1,c]],G[2,c]]", "Plus[2,3]", "SetDelayed[g[x],Times[a,x]]", "Times[2,x]"] {
         assert!(q.iter().any(|x| x == t), "{t}: {q:?}");
     }
 }

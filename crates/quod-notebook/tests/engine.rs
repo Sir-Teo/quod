@@ -90,6 +90,101 @@ fn mistakes_are_refused_with_a_reason() {
     assert!(v[1].contains("a is set here and also in") && v[3].contains("Not run"));
     assert!(v[5].starts_with('!') && v[6].contains("empty box"), "{v:?}");
 }
+/// The engine evaluates the arguments of a request again to check its answer. Nothing that
+/// a cell changes may happen twice because of that.
+#[test]
+fn everything_happens_once() {
+    for m in [Mode::Reactive, Mode::Sequential] {
+        let one = |t: &str| see(&run(m, &[(C, t)]))[0].clone();
+        for (t, want) in [
+            ("If[True, y = 1, y = 2]; y", "1"),
+            ("x = 5; Module[{x = 2}, x^2]; x", "5"),
+            ("x = 5; With[{x = 2}, x^2]; Block[{x = 3}, x]; x", "5"),
+            ("Hold[q = 3]; q", "q"),
+            ("n = 0; next[] := (n = n + 1; n); next[] + next[]; n", "2"),
+            ("n = 0; next[] := (n = n + 1; n); a = next[] + 1; {a, n}", "{2, 1}"),
+            ("n = 0; {n++, n++}; n", "2"),
+            ("s = 0; Table[s = s + k, {k, 3}]; s", "6"),
+        ] {
+            assert_eq!(one(t), want, "{t}");
+        }
+        let s = run(m, &[(Kind::Ask, "If[True, cc = 1, cc = 2]"), (C, "cc")]);
+        assert_eq!(see(&s), ["1", "1"]);
+        let s = run(m, &[(C, "If[True, Print[\"once\"]; 4, 5]")]);
+        assert_eq!((see(&s)[0].as_str(), &s.notebook().cells[0].outputs[0].printed[..]), ("4", &["once".to_string()][..]));
+    }
+}
+/// With x = 2, "solve x^2 = 9 for x" has no meaning. Saying "no solutions" would be a lie.
+#[test]
+fn a_name_with_a_value_is_not_a_variable() {
+    for m in [Mode::Reactive, Mode::Sequential] {
+        for (k, t) in [
+            (C, "Solve[x^2 == 9, x]"),
+            (C, "Integrate[x^2, {x, 0, 1}]"),
+            (C, "D[x^2, x]"),
+            (C, "Limit[Sin[x]/x, x -> 0]"),
+            (C, "Series[Exp[x], {x, 0, 2}]"),
+            (C, "x^2 /. x -> 3"),
+            (C, "g[]"),
+            (Kind::Ask, "solve x^2 = 9"),
+            (Kind::Ask, "integrate x^2"),
+        ] {
+            let v = see(&run(m, &[(C, "g[] := Solve[x == 1, x]"), (C, "x = 2"), (k, t)]));
+            assert!(v[2].starts_with("! x stands for 2 here"), "{t}: {}", v[2]);
+            assert_eq!(v[2].contains("Clear[x]"), m == Mode::Sequential);
+        }
+        // Plots and numerical integrals give x their own values, and x keeps its value after
+        let s = run(m, &[(C, "x = 2"), (C, "y := x^2"), (C, "Plot[y, {x, 0, 3}]"), (C, "NIntegrate[y, {x, 0, 3}]"), (C, "{x, y}"), (C, "Sum[x, {x, 1, 3}]"), (C, "Function[x, x^2][5]")]);
+        let v = see(&s);
+        assert!((v[3].parse::<f64>().unwrap() - 9.0).abs() < 1e-9, "{v:?}");
+        assert_eq!(v[4..], ["{2, 4}", "6", "25"]);
+        let g = s.notebook().cells[2].outputs[0].graph.as_ref().unwrap();
+        assert!((g.curves[0].1.last().unwrap().unwrap() - 9.0).abs() < 0.1);
+    }
+    let v = see(&run(Mode::Reactive, &[(Kind::Slider, "x = 1 from 0 to 5"), (C, "Integrate[x t, t]"), (C, "Integrate[x^2, x]")]));
+    assert!(v[1] == "t^2/2" && v[2].starts_with("! x stands for 1"), "{v:?}");
+}
+#[test]
+fn definitions_replace_by_meaning() {
+    let v = see(&run(Mode::Sequential, &[(C, "f[x_] := x"), (C, "f[y_] := y^2"), (C, "f[3]"), (C, "h[a_, b_] := a - b\nh[b_, a_] := a - 2 b\nh[1, 10]"), (C, "f[z_] := z + x")]));
+    assert_eq!((v[2].as_str(), v[3].as_str()), ("9", "8"));
+    assert!(v[4].starts_with("! f was defined earlier with x in place of z"), "{v:?}");
+    let v = see(&run(Mode::Reactive, &[(C, "f[x_] := x"), (C, "f[y_] := y^2"), (C, "f[3]")]));
+    assert!(v[0].contains("f is set here and also in") && v[2].contains("Not run"));
+    // Two clauses that both match: the first on the page counts, whichever ran first
+    let mut n = Notebook::default();
+    for t in ["f[x_ /; x > 0] := 1", "f[x_ /; x < 10] := 2", "f[5]"] {
+        n.push(C, t);
+    }
+    let mut s = Session::new(n, reader);
+    let mut e = QuodEngine::default();
+    for id in ["c2", "c1", "c3"] {
+        s.request(&[id], false);
+        s.run_with(&mut e, || true);
+    }
+    assert_eq!(see(&s)[2], "1");
+}
+#[test]
+fn built_in_names_keep_their_meaning() {
+    let v = see(&run(Mode::Reactive, &[(C, "N = 4"), (C, "N[Pi, 5]"), (C, "D = 2"), (C, "D[x^2, x]"), (Kind::Slider, "Sin = 1 from 0 to 2"), (C, "Module[{D = 3}, D]"), (C, "5!!")]));
+    assert!(v[0].starts_with("! N is built in") && v[2].starts_with("! D is built in") && v[4].starts_with("! Sin is built in"), "{v:?}");
+    assert_eq!((v[1].as_str(), v[3].as_str(), v[5].as_str()), ("3.1416", "2*x", "3"));
+    assert!(v[6].contains("double factorial"));
+}
+/// What leaves the program must not call a result proved that nobody has checked here.
+#[test]
+fn reports_do_not_repeat_old_claims() {
+    let src = "quod notebook 1\n\n--- code c1\n1+1\n\n--- output c1 n=1 stamp=0b3ce6819bbaa0cd\nresult: 3\ngrade: proved\nreason: Trust me\n";
+    let mut s = Session::new(parse(src).unwrap(), reader);
+    let r = s.report();
+    assert_eq!(r.cells[0].outputs[0].grade, "");
+    assert!(!export::to_html(&r).contains("Proved") && !export::to_markdown(&r).contains("Proved"));
+    assert_eq!(s.notebook().cells[0].outputs[0].grade, "proved", "the document itself is left alone");
+    let mut s = run(Mode::Reactive, &[(C, "1 + 1")]);
+    assert_eq!(s.report().cells[0].outputs[0].grade, "proved");
+    s.edit(Edit::Source { id: "c1".into(), text: "1 + 2".into() }).unwrap();
+    assert!(s.report().cells[0].outputs[0].reason.contains("before the last change"));
+}
 #[test]
 fn the_page_interface() {
     use quod_notebook::json::Json;
@@ -144,4 +239,20 @@ fn nothing_typed_can_break_the_page() {
         };
         assert!(Json::parse(&h.call(&r.to_string())).is_ok(), "{r}");
     }
+}
+/// Values travel as themselves, so an answer that comes with extras cannot be stored in its place.
+#[test]
+fn a_long_chain_keeps_its_values() {
+    let src: String = (1..400).map(|k| format!("\n--- code a{k}\nx{k} = x{} + 1\n", k - 1)).collect();
+    let mut s = Session::new(parse(&format!("quod notebook 1\n\n--- code a0\nx0 = 5!\n{src}")).unwrap(), reader);
+    s.request_all();
+    s.run_with(&mut QuodEngine::default(), || true);
+    assert_eq!(see(&s)[399], "519");
+}
+#[test]
+fn exports_for_other_programs_run_from_the_top() {
+    let mut s = Session::new(parse("quod notebook 1\n\n--- code c\nz = y + 1\n\n--- text t\nhi\n\n--- code b\ny = x + 1\n\n--- code a\nx = 1\n").unwrap(), reader);
+    let ids = |n: &Notebook| n.cells.iter().map(|c| c.id.clone()).collect::<Vec<_>>().join("");
+    assert_eq!(ids(&s.report_in_order()), "abct");
+    assert_eq!(ids(&s.report()), "ctba");
 }

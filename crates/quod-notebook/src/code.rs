@@ -163,6 +163,31 @@ pub fn statements(src: &str) -> Result<Vec<Statement>, CodeError> {
     if let Some(pos) = cs.iter().position(|c| *c == '□') {
         return Err(CodeError { msg: "There is an empty box to fill in".into(), pos });
     }
+    if let Some(k) = src.lines().position(|l| l.starts_with("<<<<<<< ")) {
+        let pos = src.lines().take(k).map(|l| l.chars().count() + 1).sum();
+        return Err(CodeError { msg: "A version control program joined two versions here. Keep one side of <<<<<<< ... >>>>>>>".into(), pos });
+    }
+    // The parser takes 5!! for (5!)!, where Mathematica means 5*3*1
+    let mut double = None;
+    scan(&cs, |i, c, inert| {
+        if !inert && c == '!' && cs.get(i + 1) == Some(&'!') && cs.get(i + 2) != Some(&'=') && double.is_none() && cs[..i].iter().rev().find(|c| **c != ' ').is_some_and(|c| c.is_alphanumeric() || ")]}".contains(*c)) {
+            double = Some(i);
+        }
+    });
+    if let Some(pos) = double {
+        return Err(CodeError { msg: "Quod has no double factorial “!!” yet. For the factorial of a factorial write (n!)!".into(), pos });
+    }
+    // 1 000 would be 1 times 0; nobody writes a factor as 000
+    let mut gap = None;
+    scan(&cs, |i, c, inert| {
+        if !inert && gap.is_none() && c == '0' && cs.get(i + 1).is_some_and(|c| c.is_ascii_digit()) && i > 0 && cs[i - 1] == ' ' {
+            let left = cs[..i].iter().rev().skip_while(|c| **c == ' ').take_while(|c| c.is_alphanumeric()).last();
+            gap = left.filter(|c| c.is_ascii_digit()).map(|_| i);
+        }
+    });
+    if let Some(pos) = gap {
+        return Err(CodeError { msg: "A space between numbers multiplies them. Write a long number without spaces, as in 1000000".into(), pos });
+    }
     let mut out = vec![];
     let mut start = 0;
     let mut k = 0;
@@ -465,6 +490,11 @@ mod tests {
         assert_eq!(e("Sin[x\ny = 2").msg, "This “[” is never closed");
         assert_eq!(e("1 + + )").pos, 6);
         assert_eq!(e("a = 1\nb = \n").msg, "The input ends too early");
+        assert_eq!(e("5!!").pos, 1);
+        assert_eq!(e("a = 1\n<<<<<<< HEAD\nb = 2\n=======\nb = 3\n>>>>>>> x").pos, 6);
+        assert_eq!(e("1 000 + 1").pos, 2);
+        assert!(statements("2 0 + x 3 + x1 00 + 2 3 + 1.0 0.5 + {1, 000}\n\"1 000\"").is_ok());
+        assert!(statements("(5!)! + !!True\nx! != y\n\"a!!\"").is_ok());
         assert_eq!(e("ok\nfoo ] 3").msg, "This “]” closes nothing");
     }
     #[test]

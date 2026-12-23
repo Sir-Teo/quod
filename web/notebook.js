@@ -169,7 +169,7 @@ const slides = new Map(); // positions of inputs being dragged, waiting for the 
 async function pump() {
   if (pumping) return;
   pumping = true;
-  let drawn = 0;
+  let due = 0;
   for (;;) {
     for (const [k, v] of slides) {
       slides.delete(k);
@@ -179,7 +179,8 @@ async function pump() {
     }
     const a = core({ do: 'next' });
     if (a.done) break;
-    if (performance.now() - drawn > 60) { draw(); drawn = performance.now(); }
+    const t = performance.now();
+    if (t > due) { draw(); due = performance.now() + Math.max(60, 4 * (performance.now() - t)); } // a long notebook costs more to draw
     const r = await engine.ask(a.reset ? { reset: true } : { text: a.ask });
     if (r.why || r.crash) {
       if (r.crash) engine.stop('');
@@ -316,7 +317,7 @@ function patch(c) {
     if (c.show.innerHTML !== d.html) c.show.innerHTML = d.html;
     for (const a of c.show.querySelectorAll('a')) { a.target = '_blank'; a.rel = 'noopener noreferrer'; }
   }
-  if (c.area && c.area.value !== d.source) { c.area.value = d.source; grow(c.area); }
+  if (c.area && c.area.value !== d.source) { c.area.value = d.source; growAll([c.area]); }
   if (c.fx && c.fx.text !== d.source) c.fx.set(d.source);
   if (runs(d)) {
     if (c.tag) c.tag.textContent = d.label ? `In[${d.label}]${d.kind === 'ask' ? '' : ':='}` : '';
@@ -384,7 +385,19 @@ function build(c, look) {
 }
 const later = f => setTimeout(f, 0);
 function grow(a) { a.style.height = 'auto'; a.style.height = a.scrollHeight + 'px'; }
-addEventListener('resize', () => { for (const c of cells.values()) if (c.area && c.ed && !c.ed.hidden) grow(c.area); document.querySelectorAll('.result').forEach(fit); });
+// Many at once: every measurement after a change lays out the whole page again
+let ungrown = new Set();
+function growAll(as) {
+  if (!ungrown.size) queueMicrotask(() => {
+    const all = [...ungrown];
+    ungrown = new Set();
+    for (const a of all) a.style.height = 'auto';
+    const h = all.map(a => a.scrollHeight);
+    all.forEach((a, k) => { a.style.height = `${h[k]}px`; });
+  });
+  for (const a of as) ungrown.add(a);
+}
+addEventListener('resize', () => { growAll([...cells.values()].filter(c => c.area && c.ed && !c.ed.hidden).map(c => c.area)); fit(document.querySelectorAll('.result')); });
 
 // Section brackets, and cells hidden under closed headings
 function group() {
@@ -443,7 +456,7 @@ function drawAnswers(c) {
     return p;
   }));
   if (keepOpen) c.out.querySelectorAll('details').forEach(x => { x.open = true; });
-  c.out.querySelectorAll('.result').forEach(fit);
+  fit(c.out.querySelectorAll('.result'));
 }
 // "Solve [equation] for x": a request in words around its mathematics
 const reads = r => [r.verb && el('span', { textContent: r.verb }), r.mathml && math(r.mathml), r.tail && el('span', { textContent: r.tail })].filter(Boolean);
@@ -498,15 +511,23 @@ async function clip(text) {
   t.remove();
   return ok;
 }
-// Shrink a wide formula before letting it scroll.
-function fit(n) {
-  n.style.fontSize = '';
-  let px = parseFloat(getComputedStyle(n).fontSize);
-  while (n.scrollWidth > n.clientWidth + 1 && px > 15) n.style.fontSize = `${--px}px`;
-  // What still does not fit fades out at the edge until it is scrolled there
-  const edge = () => n.classList.toggle('wide', n.scrollLeft + n.clientWidth < n.scrollWidth - 2);
-  n.onscroll = edge;
-  edge();
+// Shrink a wide formula before letting it scroll; all those of one drawing together, as above.
+let unfit = new Set();
+function fit(ns) {
+  if (!unfit.size) queueMicrotask(() => {
+    const all = [...unfit].filter(n => n.isConnected);
+    unfit = new Set();
+    for (const n of all) n.style.fontSize = '';
+    for (const n of all.filter(n => n.scrollWidth > n.clientWidth + 1)) {
+      let px = parseFloat(getComputedStyle(n).fontSize);
+      while (n.scrollWidth > n.clientWidth + 1 && px > 15) n.style.fontSize = `${--px}px`;
+    }
+    // What still does not fit fades out at the edge until it is scrolled there
+    const edge = n => n.scrollLeft + n.clientWidth < n.scrollWidth - 2;
+    const wide = all.map(edge);
+    all.forEach((n, k) => { n.onscroll = () => n.classList.toggle('wide', edge(n)); n.classList.toggle('wide', wide[k]); });
+  });
+  for (const n of ns) unfit.add(n);
 }
 function step(s) {
   return el('li', {},
@@ -823,6 +844,9 @@ function accept() {
 // ---------- keys ----------
 const mod = e => MAC ? e.metaKey : e.ctrlKey;
 const KINDS = { Digit1: ['heading', 1], Digit2: ['heading', 2], Digit3: ['heading', 3], Digit7: ['text'], Digit8: ['slider'], Digit9: ['code'], Digit0: ['ask'] };
+// Alt and a digit choose a kind of cell, but on many keyboards AltGr or Option and a digit write brackets
+const kindKey = e => e.altKey && !e.getModifierState('AltGraph') && !/^[[\]{}|\\@~#]$/.test(e.key) && KINDS[e.code];
+const writes = e => e.key.length === 1 && e.key !== ' ' && !e.metaKey && (e.altKey || e.getModifierState('AltGraph') ? !/^[a-z0-9]$/i.test(e.key) : !e.ctrlKey);
 function common(e, c) {
   if (e.isComposing) return true;
   const id = c.data.id;
@@ -833,7 +857,8 @@ function common(e, c) {
     if (e.shiftKey) onward(id);
     return true;
   }
-  if (e.altKey && KINDS[e.code]) { e.preventDefault(); const [k, l] = KINDS[e.code]; convert(id, k, l, k === 'slider' && !c.data.source.trim() ? STARTS.slider : null); return true; }
+  const kind = kindKey(e);
+  if (kind) { e.preventDefault(); const [k, l] = kind; convert(id, k, l, k === 'slider' && !c.data.source.trim() ? STARTS.slider : null); return true; }
   if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); shift(id, e.key === 'ArrowUp' ? -1 : 1); return true; }
   if (mod(e) && e.key.toLowerCase() === 'm') { e.preventDefault(); formula(id); return true; }
   return false;
@@ -897,15 +922,16 @@ function height(a, t) {
 function gapKey(e, at) {
   if (e.target.tagName === 'BUTTON' && (e.key === 'Enter' || e.key === ' ')) return;
   if (e.isComposing) return;
-  const plain = !e.ctrlKey && !e.metaKey && !e.altKey;
-  if (e.altKey && KINDS[e.code]) { e.preventDefault(); const [k, l] = KINDS[e.code]; insert(at, k, STARTS[k] || '', l); }
+  const plain = !e.ctrlKey && !e.metaKey && !e.altKey, kind = kindKey(e);
+  if (kind) { e.preventDefault(); const [k, l] = kind; insert(at, k, STARTS[k] || '', l); }
   else if (e.key === 'ArrowUp') { e.preventDefault(); if (at > 0) focusCell(seen(at - 1, -1), 'end'); }
   else if (e.key === 'ArrowDown') { e.preventDefault(); if (at < S.order.length) focusCell(S.order[at], 0); }
   else if (e.key === 'Backspace' && at > 0) { e.preventDefault(); pick([seen(at - 1, -1)]); }
   else if (e.key === 'Delete' && at < S.order.length) { e.preventDefault(); pick([S.order[at]]); }
   else if (e.key === 'Enter' && plain) { e.preventDefault(); insert(at, 'code'); }
   else if (e.key === '=' && plain) { e.preventDefault(); insert(at, 'ask'); }
-  else if (e.key.length === 1 && plain && e.key !== ' ') {
+  else if (e.key === 'Dead' || e.key === 'Process') insert(at, 'code'); // the new cell takes the accent or the composition
+  else if (writes(e)) {
     e.preventDefault();
     const id = insert(at, 'code', e.key), c = cells.get(id);
     focusCell(id, 'end');
@@ -955,8 +981,16 @@ doc.addEventListener('keydown', e => {
   if (common(e, c)) return;
   if (e.key === 'Enter') { e.preventDefault(); focusCell(c.data.id); }
   if (e.key === 'Escape') { e.preventDefault(); focusGap(k + 1); }
-  if (e.key === 'ArrowUp') { e.preventDefault(); if (e.shiftKey && k > 0) pick([seen(k - 1, -1)], true); else focusGap(index(picked[0])); }
-  if (e.key === 'ArrowDown') { e.preventDefault(); if (e.shiftKey && k + 1 < S.order.length) pick([seen(k + 1, 1)], true); else focusGap(index(picked[picked.length - 1]) + 1); }
+  if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+    e.preventDefault();
+    const d = e.key === 'ArrowUp' ? -1 : 1, next = k + d;
+    if (!e.shiftKey) focusGap(d < 0 ? index(picked[0]) : index(picked[picked.length - 1]) + 1);
+    else if (S.order[next]) {
+      const id = seen(next, d);
+      if (picked.includes(id)) picked = picked.filter(x => x !== c.data.id); // going back lets go of a cell
+      pick([id], true);
+    }
+  }
   if (e.key === 'ArrowLeft' && c.data.kind === 'heading' && c.data.attrs.closed !== 'yes') fold(c.data.id);
   if (e.key === 'ArrowRight' && c.data.kind === 'heading' && c.data.attrs.closed === 'yes') fold(c.data.id);
 });
@@ -1417,6 +1451,8 @@ function storeNow() {
   if (ok !== stored) { stored = ok; dock(); }
 }
 addEventListener('pagehide', storeNow);
+// Two tabs share one draft, and the later change wins.
+addEventListener('storage', e => { if (e.key === KEY && e.newValue) banner('This notebook has also been changed in another tab. Only the tab changed last is kept here. Save a file to keep this one.'); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) storeNow(); });
 addEventListener('beforeunload', e => { storeNow(); if (!stored) e.preventDefault(); });
 async function save(name, mime, text, again) {
@@ -1459,14 +1495,17 @@ async function savePage(again) {
 }
 function saveAs(format, again) { seal(); const r = core({ do: 'export', format }); save(r.name, r.mime, r.text, again); }
 const saveMain = () => ALONE ? savePage(true) : saveAs('quod', true);
-function openText(name, text) {
+// `back`: the notebook that was here can be brought back.
+function openText(name, text, back = true) {
+  const old = back && S.order.length ? core({ do: 'export', format: 'quod' }).text : null;
   const s = core({ do: 'open', name, text });
   if (s.error) { banner(`${name} could not be opened. ${s.error}`); return false; }
   if (pumping) engine.stop('');
   fresh(s);
   handle = null;
   const from = { MathematicaNotebook: 'Mathematica notebook', MathematicaPackage: 'Wolfram Language file', Jupyter: 'Jupyter notebook', Markdown: 'Markdown file' }[s.source];
-  if (s.notes.length || from) banner(from ? `Read from a ${from}.` : 'Opened with remarks.', s.notes);
+  const undo = old && old !== text && act('Bring back the one before', () => { if (openText('The notebook before', old)) store(); });
+  banner(from ? `Read from a ${from}.` : s.notes.length ? 'Opened with remarks.' : undo ? `${name === 'new.quod' ? 'New notebook' : S.title || name} is open.` : '', s.notes, s.notes.length ? 0 : 30000, undo);
   return true;
 }
 function fresh(s) {
@@ -1486,11 +1525,12 @@ picker.addEventListener('change', async () => { const f = picker.files[0]; picke
 addEventListener('dragover', e => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); });
 addEventListener('drop', async e => { const f = e.dataTransfer.files[0]; if (!f) return; e.preventDefault(); if (openText(f.name, await f.text())) store(); });
 let hiding = 0;
-function banner(text, more = [], ms) {
+const act = (t, f) => el('button', { type: 'button', textContent: t, onclick: () => { $('#banner').hidden = true; f(); } });
+function banner(text, notes = [], ms = 0, ...acts) {
   clearTimeout(hiding);
   const b = $('#banner');
   b.hidden = !text;
-  b.replaceChildren(el('span', { textContent: text }), ...(more.length && typeof more[0] === 'string' ? [el('ul', {}, ...more.map(t => el('li', { textContent: t })))] : more), el('button', { type: 'button', textContent: 'Close', onclick: () => { b.hidden = true; } }));
+  b.replaceChildren(el('span', { textContent: text }), notes.length ? el('ul', {}, ...notes.map(t => el('li', { textContent: t }))) : '', ...acts.filter(Boolean), el('button', { type: 'button', textContent: 'Close', onclick: () => { b.hidden = true; } }));
   if (ms) hiding = setTimeout(() => { b.hidden = true; }, ms);
 }
 
@@ -1620,12 +1660,11 @@ integrate 1/(x^4 + 1)
     KEY = `quod.page.${(h >>> 0).toString(16)}.${text.length}`;
     draft = keep.get(KEY);
   } else text = keep.get(KEY) || text;
-  if (!openText('notebook.quod', text)) openText('notebook.quod', 'quod notebook 1\n');
+  if (!openText('notebook.quod', text)) openText('notebook.quod', 'quod notebook 1\n', false);
   changed = false;
   clearTimeout(storing);
   if (draft && draft !== text) {
-    const act = (t, f) => el('button', { type: 'button', textContent: t, onclick: () => { $('#banner').hidden = true; f(); } });
-    banner('You changed this notebook here before without saving the page.', [act('Bring the changes back', () => openText('draft.quod', draft)), act('Forget them', () => keep.drop(KEY))]);
+    banner('You changed this notebook here before without saving the page.', [], 0, act('Bring the changes back', () => openText('draft.quod', draft)), act('Forget them', () => keep.drop(KEY)));
   }
   document.documentElement.dataset.ready = 'yes';
 })();

@@ -1,6 +1,5 @@
 //! Notebooks for other programs: Markdown, LaTeX, Jupyter, and a web page to read.
 //! Every result keeps its grade and reason, so a claim does not get stronger on the way out.
-use crate::code;
 use crate::format::output_text;
 use crate::import::{OUT_END, OUT_START};
 use crate::json::Json;
@@ -445,13 +444,4 @@ fn output_html(r: &Output) -> String {
         let _ = write!(o, "<p class=\"claim\">{}</p>", escape(t));
     }
     o + "</div>\n"
-}
-
-/// Plain Wolfram-style source of everything that runs, in order: `quod --file` accepts it.
-pub fn to_script(n: &Notebook) -> String {
-    n.cells.iter().filter_map(|c| match c.kind {
-        Kind::Code => Some(c.source.clone()),
-        Kind::Slider => code::slider(&c.source).ok().map(|s| format!("{} = {};", s.name, code::exact(&s.value))),
-        _ => None,
-    }).collect::<Vec<_>>().join("\n\n") + "\n"
 }

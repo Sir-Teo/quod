@@ -4,7 +4,9 @@
 //! f is used, so the cost of a change to a falls on the cells that call f. The analysis
 //! follows the evaluator's scoping (Module, Table, Function, patterns) and errs on the side
 //! of reporting a read: an unnecessary re-run is harmless, a missed one is a wrong answer.
+use crate::builtins::BUILTINS;
 use crate::code::{self, as_ref, CodeError, Control, Ref, Statement};
+use crate::guard::{self, Variable};
 use crate::model::{Cell, Kind};
 use quod_expr::{Expr, Node, Sym};
 use std::collections::BTreeSet;
@@ -15,13 +17,20 @@ pub type Names = BTreeSet<&'static str>;
 #[derive(Clone, Debug, PartialEq)]
 pub struct Def {
     pub name: &'static str,
-    /// The left side of a definition with patterns, such as `f[0]` or `f[x_]`. None for a
-    /// plain value and for changes such as x++.
+    /// The left side of a definition with patterns, such as `f[0]` or `f[x_]`, with its
+    /// pattern names numbered. None for a plain value and for changes such as x++.
     pub clause: Option<String>,
     /// Names the right side will read when the definition is used.
     pub later: Names,
     /// Names the right side will change when the definition is used.
     pub changes: Names,
+    /// Names the right side uses as variables, as x in Solve[x^2 == 9, x].
+    pub vars: Vec<Variable>,
+}
+impl Def {
+    fn plain(name: &'static str) -> Def {
+        Def { name, clause: None, later: Names::new(), changes: Names::new(), vars: vec![] }
+    }
 }
 #[derive(Clone, Debug, Default)]
 pub struct Analysis {
@@ -58,7 +67,7 @@ pub fn analyse(c: &Cell, read_words: Reader) -> Analysis {
                     Err(m) => a.error = Some(CodeError { msg: m, pos: 0 }),
                 }
                 a.reads = w.reads;
-                a.defs.push(Def { name, clause: None, later: Names::new(), changes: Names::new() });
+                a.defs.push(Def::plain(name));
                 a.controls.push(s);
             }
             Err(m) => a.error = Some(CodeError { msg: m, pos: 0 }),
@@ -105,9 +114,14 @@ pub fn analyse(c: &Cell, read_words: Reader) -> Analysis {
         }
         _ => {}
     }
+    let builtin = |n: &str| BUILTINS.iter().any(|b| b.0 == n);
     if a.error.is_some() && a.defs.is_empty() {
         a.defs = guess(&c.source);
+    } else if let Some(n) = a.defs.iter().map(|d| d.name).find(|n| builtin(n)) {
+        a.error = Some(CodeError { msg: format!("{n} is built in, so it can't be given another meaning. Choose another name"), pos: 0 });
     }
+    // The built-in function goes on working elsewhere
+    a.defs.retain(|d| !builtin(d.name));
     a
 }
 /// What a cell with a mistake in it was meant to set, going by lines that look like
@@ -124,7 +138,7 @@ fn guess(src: &str) -> Vec<Def> {
         }
         let rest = rest.strip_prefix(':').unwrap_or(rest);
         if name.starts_with(|c: char| c.is_alphabetic()) && rest.starts_with('=') && !rest.starts_with("==") {
-            v.push(Def { name: Sym::new(name).name(), clause: None, later: Names::new(), changes: Names::new() });
+            v.push(Def::plain(Sym::new(name).name()));
         }
     }
     v
@@ -158,7 +172,7 @@ struct Walk {
     volatile: bool,
 }
 /// Names bound by the patterns in e.
-fn pattern_names(e: &Expr) -> Vec<&'static str> {
+pub(crate) fn pattern_names(e: &Expr) -> Vec<&'static str> {
     let mut v = vec![];
     e.any(&mut |t| {
         if let Some([n, _]) = t.args_of("Pattern") {
@@ -179,10 +193,10 @@ impl Walk {
             self.reads.insert(n);
         }
     }
-    fn def(&mut self, name: &'static str, clause: Option<String>, later: Names, changes: Names) {
-        if !self.bound.contains(&name) {
-            self.known.insert(name);
-            self.defs.push(Def { name, clause, later, changes });
+    fn def(&mut self, d: Def) {
+        if !self.bound.contains(&d.name) {
+            self.known.insert(d.name);
+            self.defs.push(d);
         }
     }
     fn within(&mut self, names: Vec<&'static str>, f: impl FnOnce(&mut Walk)) {
@@ -208,7 +222,8 @@ impl Walk {
                 Some(r) if delayed => self.later(vec![], &[r]),
                 _ => Default::default(),
             };
-            return self.def(s.name(), None, later, ch);
+            let vars = r.filter(|_| delayed).map_or(vec![], guard::variables);
+            return self.def(Def { later, changes: ch, vars, ..Def::plain(s.name()) });
         }
         if let Some(v) = l.args_of("List") {
             return v.iter().for_each(|x| self.assign(x, r, delayed));
@@ -226,7 +241,7 @@ impl Walk {
             ix.iter().for_each(|x| self.eager(x));
             if let Some(s) = m.as_sym() {
                 self.read(s.name());
-                self.def(s.name(), None, Names::new(), Names::new());
+                self.def(Def::plain(s.name()));
             }
             return;
         }
@@ -243,7 +258,8 @@ impl Walk {
             parts.extend(target.args());
         }
         let (later, ch) = self.later(names, &parts);
-        self.def(s.name(), Some(l.to_string()), later, ch);
+        let vars = r.filter(|_| delayed).map_or(vec![], |r| guard::variables(&Expr::call("SetDelayed", vec![l.clone(), r.clone()])));
+        self.def(Def { name: s.name(), clause: Some(guard::clause(l).0), later, changes: ch, vars });
     }
     fn eager(&mut self, e: &Expr) {
         let (h, a) = match &**e {
@@ -275,7 +291,7 @@ impl Walk {
             ("Clear" | "ClearAll" | "Unset" | "Remove", _) => {
                 for x in a {
                     if let Some(s) = x.as_sym() {
-                        self.def(s.name(), None, Names::new(), Names::new());
+                        self.def(Def::plain(s.name()));
                     }
                 }
             }
@@ -383,7 +399,7 @@ mod tests {
         let a = go("f[x_, n_:2] := a x + g[n]");
         let _ = a;
         let a = go("f[x_] := a x + g[x]");
-        assert_eq!((a.defs[0].name, a.defs[0].clause.as_deref(), small(&a.defs[0].later)), ("f", Some("f[x_]"), "a g".into()));
+        assert_eq!((a.defs[0].name, a.defs[0].clause.as_deref(), small(&a.defs[0].later)), ("f", Some("f[$0_]"), "a g".into()));
         assert_eq!(small(&a.reads), "");
         let a = go("f[x_] = a x");
         assert_eq!((small(&a.reads), small(&a.defs[0].later)), ("a x".into(), "".into()));
