@@ -286,7 +286,7 @@ The vertex: y = x^2 - 6x + 5 = (x - 3)^2 + 4
 ## h-60 break 1
 12 ÷ 4 × 3 = 12 ÷ 12 = 1
 #ne Rational(12,4)*3 ; 1
-## h-61 break 4 
+## h-61 break 4
 x^2 - x = 6
 x^2 - x - 6 = 0
 (x-3)(x+2) = 0

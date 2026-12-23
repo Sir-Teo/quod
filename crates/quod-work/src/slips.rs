@@ -87,7 +87,7 @@ fn sum(v: Vec<Expr>) -> Expr {
 fn prod(v: Vec<Expr>) -> Expr {
     list("Times", v)
 }
-fn parts(e: &Expr, h: &str) -> Vec<Expr> {
+pub fn parts(e: &Expr, h: &str) -> Vec<Expr> {
     // flattened one level at a time, so 3*(x*y) has three factors
     match e.args_of(h) {
         Some(a) => a.iter().flat_map(|t| parts(t, h)).collect(),
@@ -388,7 +388,9 @@ pub fn identity(a: &Expr, b: &Expr) -> Option<Slip> {
     }
     let mut w = vec![];
     wrongs(a, &mut w, 0);
-    if let Some((s, _)) = w.iter().find(|(_, c)| same(c, b)) {
+    let hits: Vec<Slip> = w.iter().filter(|(_, c)| same(c, b)).map(|(s, _)| *s).collect();
+    // the order of operations can be blamed for almost anything
+    if let Some(s) = hits.iter().find(|s| **s != ORDER).or(hits.first()) {
         return Some(*s);
     }
     // factoring and collecting run the same rules backwards

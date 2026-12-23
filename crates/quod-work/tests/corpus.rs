@@ -92,3 +92,13 @@ fn fourth_set() {
 fn fifth_set() {
     grade(include_str!("heldout4.txt"), 40);
 }
+/// First runs of the later sets are recorded in the crate documentation; every case that failed
+/// then has been fixed since, so these are regression tests now.
+#[test]
+fn sixth_set() {
+    grade(include_str!("heldout5.txt"), 40);
+}
+#[test]
+fn seventh_set() {
+    grade(include_str!("heldout6.txt"), 90);
+}

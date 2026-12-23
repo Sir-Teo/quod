@@ -236,7 +236,18 @@ fn tidy(s: &str) -> String {
             '−' | '–' | '‐' | '‑' => t.push('-'),
             '—' => t.push_str(" ; "),
             '×' | '·' | '⋅' | '∙' | '•' => t.push('*'),
-            '÷' | '⁄' | '∕' => t.push('/'),
+            '÷' => {
+                // 2/3 ÷ 4/5 divides by the whole fraction
+                t.push('/');
+                let r: String = s.chars().skip(i + 1).collect();
+                let w = r.trim_start();
+                let k = w.find(|x: char| !(x.is_ascii_alphanumeric() || x == '/')).unwrap_or(w.len());
+                if w[..k].split('/').filter(|p| !p.is_empty()).count() == 2 && w[..k].matches('/').count() == 1 {
+                    t += &format!("({})", &w[..k]);
+                    i += r.chars().count() - w.chars().count() + k;
+                }
+            }
+            '⁄' | '∕' => t.push('/'),
             '½' => t.push_str("(1/2)"),
             '¼' => t.push_str("(1/4)"),
             '¾' => t.push_str("(3/4)"),
@@ -328,7 +339,8 @@ fn tidy(s: &str) -> String {
                 }
             }
             '₀'..='₉' => {
-                if !matches!(t.chars().last(), Some('_')) {
+                let on = i > 0 && ('₀'..='₉').contains(&c[i - 1]);
+                if !on && !matches!(t.chars().last(), Some('_')) {
                     t.push('_');
                 }
                 t.push(char::from_digit(c[i] as u32 - '₀' as u32, 10).unwrap());
@@ -785,6 +797,36 @@ fn phrases(s: &str) -> String {
     t
 }
 
+/// Units, ratios 3 : 4 = x : 8, and English words that look like internal names.
+fn quantities(s: &str) -> String {
+    let mut t: String = s.split(' ').map(|w| match w { "At" => "at", "Main" => "main", "Brack" => "brack", w => w }).collect::<Vec<_>>().join(" ");
+    for u in ["km/h", "m/s^2", "m/s", "km/s", "cm^3", "cm^2", "m^3", "m^2", "cm", "mm", "km", "kg", "J", "N", "W", "Pa", "Hz", "mph", "s", "m"] {
+        // only after a number and at the end of a statement
+        let mut from = 0;
+        while let Some(k) = t[from..].find(&format!(" {u}")).map(|k| k + from) {
+            let end = k + 1 + u.len();
+            let after = t[end..].trim_start();
+            let stop = after.is_empty() || after.starts_with([',', '.', ';', '⇒', '✓']) || after.starts_with("and ");
+            let alone = t[end..].chars().next().is_none_or(|c| !c.is_alphanumeric() && c != '^' && c != '/');
+            let num: String = t[..k].chars().rev().take_while(|c| c.is_ascii_digit() || *c == '.').collect();
+            let whole = t[..k - num.len()].trim_end().ends_with(['=', '≈']);
+            if stop && alone && !num.is_empty() && whole {
+                t.replace_range(k..end, "");
+                from = k;
+            } else {
+                from = k + 1;
+            }
+        }
+    }
+    if t.matches(" : ").count() == 2 && t.matches('=').count() == 1 {
+        let ok = t.split('=').all(|h| h.split_once(" : ").is_some_and(|(a, b)| [a, b].iter().all(|x| x.trim().chars().count() > 0 && !x.trim().contains(' '))));
+        if ok {
+            t = t.replace(" : ", " / ");
+        }
+    }
+    t
+}
+
 // ---------- words ----------
 const FUNCS: &[&str] = &[
     "sin", "cos", "tan", "sec", "csc", "cot", "arcsin", "asin", "arccos", "acos", "arctan", "atan", "sinh", "cosh", "tanh", "ln", "log", "exp",
@@ -797,7 +839,7 @@ const SHORT: &[&str] = &[
     "thus", "sum", "but", "all", "any", "put", "try", "yes", "you", "then", "from", "our", "may", "did", "say", "see", "way", "off", "had", "was", "how", "who", "why", "new",
     "both", "each", "via", "got", "per", "ans", "eq", "hey", "due", "too", "six", "ten",
 ];
-fn math_word(w: &str) -> bool {
+pub fn math_word(w: &str) -> bool {
     if FUNCS.contains(&w) || FUNCS.contains(&w.to_lowercase().as_str()) && w.len() > 2 {
         return true;
     }
@@ -853,7 +895,7 @@ fn tokens(s: &str) -> Vec<Tok> {
                 !math_word(&nw)
             };
             // v = u + at: a short word right after an operator is a product of letters
-            let product = w.is_ascii() && w.len() == 2 && "+-*/=^(".contains(prev) && !["is", "so", "or", "if", "in", "of", "we", "it"].contains(&w.as_str()) && (w.chars().all(|c| c.is_ascii_lowercase()) || !w.chars().next().unwrap().is_lowercase() && w.chars().nth(1).unwrap().is_uppercase() || w.chars().nth(1).unwrap().is_uppercase() && w.is_ascii());
+            let product = matches!(w.as_bytes(), [b'A'..=b'F', b'x' | b'y' | b't' | b's']) && "+-=*(0123456789".contains(prev) || w.is_ascii() && w.len() == 2 && "+-*/=^(".contains(prev) && !["is", "so", "or", "if", "in", "of", "we", "it"].contains(&w.as_str()) && (w.chars().all(|c| c.is_ascii_lowercase()) || !w.chars().next().unwrap().is_lowercase() && w.chars().nth(1).unwrap().is_uppercase() || w.chars().nth(1).unwrap().is_uppercase() && w.is_ascii());
             // 2as: letters stuck to a number are a product, never a word
             let stuck = st > 0 && c[st - 1].is_ascii_digit() && w.is_ascii() && (2..=3).contains(&w.len()) && !math_word(&w) && !["st", "nd", "rd", "th", "cm", "mm", "km", "kg", "ml", "ms", "hr", "am", "pm", "m", "or", "and"].contains(&w.as_str());
             if stuck {
@@ -1092,7 +1134,7 @@ pub fn read_lines(text: &str) -> Vec<Line> {
             if part.trim().is_empty() || part.trim().chars().all(|c| "-_=*$[]\\ ".contains(c)) {
                 continue;
             }
-            let t = tidy(&delatex(part, 0));
+            let t = quantities(&tidy(&delatex(part, 0)));
             let (t, heading, case) = strip_lead(&t);
             if t.trim().is_empty() {
                 continue;

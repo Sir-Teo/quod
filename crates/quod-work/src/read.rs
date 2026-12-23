@@ -244,7 +244,7 @@ fn tight(s: &str) -> String {
             }
             let run: String = c[k..j].iter().collect();
             let letters = k == st && !neg && c[i] == '/' && j - k == 2 && !["ln", "pi", "lg", "mu", "nu"].contains(&run.as_str()) && c.get(j) != Some(&'(');
-            if letters || k > st && j > k && j - k <= 2 {
+            if letters || k > st && j > k && j - k <= 2 && !["ln", "lg"].contains(&run.as_str()) {
                 o.push('(');
                 o.extend(&c[i + 1..j]);
                 o.push(')');
@@ -376,9 +376,12 @@ fn parse(p: &Piece, rd: Reading) -> Result<Vec<Stmt>, String> {
         }
         // x = (5 ± 1)/2 = 3 or 2: first the formula, then the list
         if let Some(k) = q.sides.iter().position(|s| s.contains('±')).filter(|k| *k + 1 < q.sides.len() && q.rels[..].iter().all(|r| matches!(r, '=' | '≈'))) {
-            if !q.sides[k + 1..].iter().any(|s| s.contains('±')) {
-                let head: Result<Vec<Form>, String> = signs(&q.sides[k]).iter().map(|s| Ok(Form::eq(&expr(&q.sides[0], rd)?, &expr(s, rd)?))).collect();
-                out.push(Stmt::Claim(Form::or(head?)));
+            if k > 0 {
+                // x = ±√5 ≈ ±2.236: one claim after the other
+                for j in k..q.sides.len() - 1 {
+                    let head: Result<Vec<Form>, String> = signs(&q.sides[j]).iter().map(|s| Ok(Form::eq(&expr(&q.sides[0], rd)?, &expr(s, rd)?))).collect();
+                    out.push(Stmt::Claim(Form::or(head?)));
+                }
                 q = Part { sides: vec![q.sides[0].clone(), q.sides.last().unwrap().clone()], rels: vec!['='] };
             }
         }

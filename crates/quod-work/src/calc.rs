@@ -24,6 +24,8 @@ pub struct Notes {
     pub blow: Option<(Expr, Expr)>,
     /// [F] from a to b, for comparison with the integral it came from.
     pub brack: Option<(Expr, Expr)>,
+    /// The side is this one integral or bracket and nothing else.
+    pub whole: bool,
     /// (integrand, variable) of a definite integral.
     pub area: Option<(Expr, Expr)>,
     /// A derivative was taken: (function, variable).

@@ -147,13 +147,16 @@ pub fn check_work(input: &str) -> Report {
         let n = |s: Status| r.iter().flat_map(|l| &l.checks).filter(|c| c.status == s).count();
         (n(Status::Breaks), n(Status::CannotTell) + n(Status::Conditional))
     };
+    let unsettled = |r: &[LineReport]| r.iter().flat_map(|l| &l.checks).filter(|c| c.status == Status::CannotTell).count();
     real::refill();
     let mut best = (base, flow::run(&lines, base));
     // Other readings are tried only when the plain one finds a problem.
     if score(&best.1) != (0, 0) {
         for r in alternatives(&plain) {
             let t = flow::run(&lines, r);
-            if score(&t).0 < score(&best.1).0 || (score(&best.1).0 == 0 && score(&t) < score(&best.1)) {
+            // a reading that only makes lines unreadable explains nothing
+            let better = score(&t).0 < score(&best.1).0 && unsettled(&t) <= unsettled(&best.1);
+            if better || (score(&best.1).0 == 0 && score(&t) < score(&best.1)) {
                 best = (r, t);
             }
             if score(&best.1) == (0, 0) {

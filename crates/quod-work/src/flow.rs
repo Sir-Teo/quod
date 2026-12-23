@@ -52,6 +52,8 @@ struct Flow<'a> {
     identity_of: Option<(Expr, Expr)>,
     /// A double inequality being worked on in parts.
     split: Option<Form>,
+    /// The chain being judged began with a name: E = ...
+    named: bool,
     /// y and the letter that stands for dy/dx.
     implicit: Option<(Expr, Expr)>,
 }
@@ -108,6 +110,7 @@ pub fn run(lines: &[Line], rd: Reading) -> Vec<LineReport> {
         identity_of: None,
         implicit: None,
         split: None,
+        named: false,
     };
     let mut out = vec![];
     for k in 0..lines.len() {
@@ -116,10 +119,51 @@ pub fn run(lines: &[Line], rd: Reading) -> Vec<LineReport> {
     out
 }
 
+/// Words that leave the meaning of a formula alone. A line with any other word is never called
+/// wrong: "Discriminant = k^2 - 36 = 0" and "so (x - 1) is a factor" taught me that.
+const HARMLESS: &[&str] = &[
+    "able", "about", "above", "according", "actually", "add", "added", "adding", "after", "again", "algebra", "all", "also", "always", "and", "another", "answer", "answers", "antiderivative", "any", "apply",
+    "applying", "are", "back", "because", "become", "becomes", "been", "before", "being", "below", "both", "bottom", "bracket", "brackets", "but", "calculate", "calculating", "can", "cancel", "canceling",
+    "cancelling", "cancels", "chain", "change", "check", "checking", "clear", "coefficient", "collect", "collecting", "combine", "combined", "combining", "common", "complete", "completing", "compute",
+    "computing", "constant", "constants", "correct", "denominator", "denominators", "derivative", "derivatives", "did", "difference", "differentiate", "differentiating", "distribute", "distributed",
+    "distributing", "distributive", "divide", "divided", "dividing", "division", "does", "done", "each", "easy", "either", "eliminate", "equal", "equals", "equation", "equations", "equivalent", "evaluate",
+    "evaluating", "even", "every", "exact", "exactly", "expand", "expanded", "expanding", "exponent", "exponents", "expression", "factor", "factored", "factoring", "factorise", "factorising", "factorize",
+    "factorizing", "factors", "final", "finally", "find", "finding", "finds", "first", "flip", "follows", "following", "for", "formula", "fraction", "fractions", "from", "fully", "function", "get", "gets",
+    "getting", "give", "gives", "giving", "going", "got", "group", "grouping", "had", "has", "have", "hello", "help", "hence", "here", "hey", "how", "identity", "inequality", "inside", "integral",
+    "integrate", "integrating", "integration", "into", "inverse", "isolate", "isolating", "its", "just", "know", "last", "left", "let", "lhs", "like", "line", "logarithm", "logarithms", "logs", "look",
+    "lowest", "make", "makes", "means", "method", "move", "moved", "moving", "multiplied", "multiply", "multiplying", "must", "need", "negative", "next", "not", "note", "notice", "now", "number", "numbers",
+    "numerator", "obtain", "one", "only", "original", "our", "out", "outside", "over", "parentheses", "part", "parts", "positive", "possible", "power", "powers", "problem", "product", "property", "prove",
+    "question", "quotient", "radical", "real", "rearrange", "rearranging", "recall", "reciprocal", "reduce", "reduces", "rejected", "remember", "remove", "removing", "replace", "rest", "result", "rewrite",
+    "rewriting", "rhs", "right", "root", "roots", "rule", "same", "satisfies", "second", "set", "setting", "shift", "should", "show", "side", "sides", "sign", "simple", "simplified", "simplifies",
+    "simplify", "simplifying", "since", "slope", "solution", "solutions", "solve", "solved", "solves", "solving", "some", "split", "splitting", "square", "squared", "squares", "squaring", "start", "step",
+    "steps", "still", "substitute", "substituting", "substitution", "subtract", "subtracting", "sure", "take", "taking", "term", "terms", "test", "than", "that", "the", "their", "them", "then", "there",
+    "therefore", "these", "they", "think", "third", "this", "those", "thus", "time", "times", "together", "top", "tried", "true", "turn", "turns", "two", "undo", "using", "use", "value", "values", "variable",
+    "variables", "verify", "want", "was", "way", "well", "what", "when", "where", "which", "will", "with", "work", "working", "works", "would", "write", "writing", "yes", "you", "your", "zero", "respect",
+    "case", "cases", "three", "four", "five", "half", "double", "between", "radians", "degrees", "indefinite", "definite", "trig", "quadratic", "linear", "cubic", "polynomial", "whole", "once", "rational",
+    "expect", "please", "okay", "right-hand", "left-hand", "hand", "given", "might", "could", "simply", "directly", "numerically", "approximately", "roughly", "around", "rounded", "exponential", "natural",
+    "max", "min", "maximum", "minimum", "vertex", "height", "form", "completing", "fits", "tangent", "sine", "cosine", "lines", "pythagorean", "pythagoras", "theorem", "angle", "range", "interval", "domain",
+];
+fn strange(plain: &str) -> Option<String> {
+    let mut t = String::new();
+    for w in plain.split(|c: char| !(c.is_alphabetic() || c == '\'' || c == '\\')) {
+        let w = w.trim_matches('\'');
+        if w.chars().count() < 3 || w.contains('\\') || crate::text::math_word(w) || HARMLESS.contains(&w) || w.split('\'').next().is_some_and(|h| h.len() < w.len()) || REJECT.contains(&w) {
+            continue;
+        }
+        t = w.into();
+        break;
+    }
+    if t.is_empty() { None } else { Some(t) }
+}
+
 /// Words that change the meaning of a formula in ways this crate doesn't model.
 fn vague(s: &str) -> Option<&'static str> {
-    const WORDS: &[&str] = &["remainder", "mod", "lim", "limit", "sum", "base", "choose", "vector", "matrix", "det", "average", "mean", "probability", "gcd", "lcm", "gcf", "hcf", "floor", "ceil"];
+    const WORDS: &[&str] = &["remainder", "mod", "lim", "limit", "sum", "base", "choose", "vector", "matrix", "det", "average", "mean", "probability", "gcd", "lcm", "gcf", "hcf", "floor", "ceil", "tangent", "normal", "slope", "gradient", "coefficient"];
     const SIGNS: &[&str] = &["%", "∑", "∏", "∞", "≡", "→", "∂", "∇", "×10", "$ ", "€"];
+    const PHRASES: &[&str] = &["is a factor", "is a root", "is a solution", "are factors", "are roots", "number of", "factor of", "times as", "more than", "less than"];
+    if let Some(p) = PHRASES.iter().find(|p| s.contains(**p)) {
+        return Some(p);
+    }
     s.split(|c: char| !c.is_alphabetic()).find_map(|t| WORDS.iter().find(|w| **w == t)).or_else(|| SIGNS.iter().find(|t| s.contains(**t))).copied()
 }
 fn show_form(f: &Form) -> String {
@@ -165,6 +209,7 @@ impl Flow<'_> {
         });
         let env0 = self.env.clone();
         let mut compared = None;
+        let mut misread = false;
         // a new task starts a new problem
         let task = ["solve", "simplify", "expand", "factor", "differentiate", "integrate", "evaluate", "prove", "show that", "find the derivative", "verify that", "compute", "calculate"]
             .iter()
@@ -209,11 +254,15 @@ impl Flow<'_> {
                 }
                 if c.status == Status::Breaks {
                     let relative = c.witness.as_ref().is_some_and(|w| !w.at.is_empty());
-                    let odd = vague(&plain_text);
+                    let odd = vague(&plain_text).map(|w| w.to_string()).or_else(|| strange(&plain_text));
                     if let (Some(u), true) = (self.unread, relative) {
                         c = Check::new(Status::CannotTell, format!("This doesn't fit the last line I could read, but I couldn't read line {u} in between, so I can't say where the slip is."));
                     } else if let Some(w) = odd {
                         c = Check::new(Status::CannotTell, format!("Read literally this isn't true, but I don't understand “{w}” yet, so I may be misreading the line."));
+                        if relative {
+                            self.unread = Some(number);
+                            misread = true;
+                        }
                     } else {
                         self.broken = true;
                     }
@@ -221,7 +270,7 @@ impl Flow<'_> {
                 }
                 if !matches!(c.status, Status::Prose) && !matches!(self.cur, Cur::None) {
                     self.cur_line = Some(number);
-                    if c.status != Status::CannotTell {
+                    if c.status != Status::CannotTell && !misread && (c.status != Status::Given || c.why == "The starting point.") {
                         self.unread = None;
                     }
                 }
@@ -391,6 +440,14 @@ impl Flow<'_> {
                 worst.unwrap_or_else(|| Check::new(Status::CannotTell, "I can't read this line."))
             }
             Stmt::Claim(f) => {
+                // f(x) = 3x + 2, g(x) = x^2
+                let fun = |a: &Expr| a.head_name().is_some_and(|h| h.chars().count() == 1) && a.args().len() == 1 && a.args()[0].as_sym().is_some();
+                if matches!(f, Form::And(_)) && f.atoms().iter().all(|(a, r, _)| *r == Rel::Eq && fun(a) && !self.defs.iter().any(|d| Some(d.name.as_str()) == a.head_name())) {
+                    for (a, _, b) in f.atoms() {
+                        self.defs.push(Def { name: a.head_name().unwrap().into(), param: Some(a.args()[0].clone()), body: b.clone() });
+                    }
+                    return Check::new(Status::Given, "I take these as the meaning of the functions.");
+                }
                 // u = sin x, y = u^3 beside y = (sin x)^3
                 if let (true, Form::And(_), false) = (matches!(self.cur, Cur::Expr(_)) && !self.solving && !reject, &f, f.atoms().is_empty()) {
                     let ok = f.atoms().iter().all(|(a, r, b)| *r == Rel::Eq && a.as_sym().is_some() && !b.contains(a) && !b.variables().is_empty());
@@ -436,6 +493,10 @@ impl Flow<'_> {
                     if let Some(c) = self.numbers(&f, checking) {
                         return c;
                     }
+                }
+                // e^(ln 5) = 5 and ln(e^x) = x
+                if matches!(self.cur, Cur::None) && !self.solving && f.atoms().len() > 1 && f.atoms().iter().all(|(a, r, b)| *r == Rel::Eq && self.quick_identity(a, b)) {
+                    return Check::new(Status::Follows, "Both sides are equal in each of these.");
                 }
                 self.claim(f)
             }
@@ -601,6 +662,7 @@ impl Flow<'_> {
         if heavy(&v) {
             return Err("This expression is too large for me to check".into());
         }
+        n.whole = matches!(e.head_name(), Some("Integ" | "Brack"));
         Ok((v, n))
     }
     fn mentions(&self, ws: &[&str]) -> bool {
@@ -629,8 +691,18 @@ impl Flow<'_> {
     }
     fn chain(&mut self, open: bool, sides: Vec<Expr>, approx: bool, pre: &str, reject: bool, checking: bool) -> Check {
         let mut raw = sides;
+        self.named = !open && raw.len() > 2 && raw[0].as_sym().is_some();
         if reject && !open && raw.len() == 2 && raw[0].as_sym().is_some() && raw[1].variables().is_empty() && matches!(self.cur, Cur::Form(_)) {
             return self.rejection(&Form::eq(&raw[0], &raw[1]));
+        }
+        if !open && !self.systems.is_empty() && raw.len() >= 2 {
+            self.settle(&raw.iter().flat_map(|e| e.variables()).collect::<Vec<_>>());
+        }
+        // "Tangent: y = 9(x - 2) + 2 = 9x - 16" is a new line, not the old y
+        if !open && raw.len() >= 2 && raw[0].as_sym().is_some() && word(pre, &["tangent", "normal"]) {
+            raw.remove(0);
+            self.reset();
+            return self.links(raw, approx, false);
         }
         // definitions: f(x) = ..., y = ..., let u = ...
         if !open && raw.len() >= 2 {
@@ -664,7 +736,7 @@ impl Flow<'_> {
                         }
                     }
                     // "let u = x^2" is an aside: "= ..." still continues the main line
-                    let aside = word(pre, &["let", "put", "set", "substitution", "choose", "pick", "take"]) || matches!(&self.cur, Cur::Expr(e) if has_integral(e));
+                    let aside = self.items.iter().any(|i| i.read.stmts.iter().any(|s| matches!(s, Stmt::Differential(..)))) || word(pre, &["let", "put", "set", "substitution", "choose", "pick", "take"]) || matches!(&self.cur, Cur::Expr(e) if has_integral(e));
                     if !aside || self.last.is_none() {
                         self.last = Some((body, Notes::default()));
                     }
@@ -697,6 +769,7 @@ impl Flow<'_> {
         // "speed = 150 / 2.5 = 60": the word names the value
         const JOIN: &[&str] = &["so", "is", "are", "we", "get", "gives", "which", "this", "that", "to", "then", "thus", "hence", "therefore", "now", "and", "or", "it", "equals", "becomes", "simplify", "expand", "factor", "have", "obtain", "finally", "terms", "sides", "answer", "result"];
         if open && !self.items[self.now].fresh && pre.split_whitespace().last().is_some_and(|w| w.chars().count() > 1 && !JOIN.contains(&w)) {
+            self.named = true;
             if raw.len() == 1 {
                 return match self.side(&raw[0]) {
                     Ok((v, n)) => {
@@ -709,6 +782,15 @@ impl Flow<'_> {
                     }
                     Err(m) => self.lost_track(m),
                 };
+            }
+            // "Discriminant = k^2 - 36 = 0" sets up an equation
+            if let ([a, b], false) = (&raw[..], raw[0].variables().is_empty()) {
+                if let (Ok((u, _)), Ok((v, _)), true) = (self.side(a), self.side(b), b.variables().is_empty()) {
+                    if !u.variables().is_empty() && !self.quick_identity(&u, &v) {
+                        self.reset();
+                        return self.claim(Form::eq(&u, &v));
+                    }
+                }
             }
             if !matches!(self.cur, Cur::Form(_)) {
                 self.cur = Cur::None;
@@ -732,6 +814,16 @@ impl Flow<'_> {
         }
         if open {
             let Some((e, _)) = self.last.clone() else {
+                if self.unread.is_none() && matches!(self.cur, Cur::None) {
+                    // "Speed = distance ÷ time", then "= 120 ÷ 1.5"
+                    if raw.len() > 1 {
+                        return self.links(raw, approx, false);
+                    }
+                    if let Ok((v, n)) = self.side(&raw[0]) {
+                        self.start(&v, &n);
+                        return Check::new(Status::Given, "The starting point.");
+                    }
+                }
                 return Check::new(Status::CannotTell, "This line begins with “=”, but I found nothing before it to continue.");
             };
             if let Some(u) = self.unread {
@@ -813,6 +905,11 @@ impl Flow<'_> {
         let special = raw[0].any(&mut |t| matches!(t.head_name(), Some("Deriv" | "Integ" | "Brack" | "At"))) || raw[0].any(&mut |t| t.head_name().is_some_and(|h| self.defs.iter().any(|d| d.param.is_some() && d.name == h)));
         let lead = match self.side(&raw[0]) {
             Ok(v) => v,
+            Err(_) if raw.len() > 2 && matches!(self.cur, Cur::None) && raw[0].head_name() == Some("Deriv") => {
+                // f'(x) = 3x^2 - 12 = 0 with f unknown
+                raw.remove(0);
+                return self.chain(false, raw, approx, pre, reject, checking);
+            }
             Err(m) => {
                 // "f'(x) = ..." before f is known by name: use the expression at hand
                 if let (Cur::Expr(e), true) = (&self.cur, special) {
@@ -884,7 +981,7 @@ impl Flow<'_> {
             }
             if c.status == Status::Breaks && (reject || checking && self.rejected_later()) {
                 let w = c.witness.clone();
-                c = Check::new(Status::Follows, "This test fails, so the value being tested is not a solution.");
+                c = Check::new(Status::Follows, if checking { "This test fails, so the value being tested is not a solution." } else { "Right, this statement is false." });
                 c.witness = w;
             }
             return c;
@@ -1131,7 +1228,12 @@ impl Flow<'_> {
         let mut best: Option<Check> = None;
         for w in sides.windows(2) {
             self.remember_forward(&w[1].1, &w[1].0);
-            let c = self.identity(&w[0].0, &w[0].1, &w[1].0, &w[1].1, approx, w[1].2.as_ref());
+            let mut c = self.identity(&w[0].0, &w[0].1, &w[1].0, &w[1].1, approx, w[1].2.as_ref());
+            // E = m v^2/2 = (1/2)(2)(3)^2: values were put in
+            let named = self.named || w[0].0.variables().len() > 1;
+            if c.status == Status::Breaks && named && self.env.is_empty() && !w[0].0.variables().is_empty() && w[1].0.variables().is_empty() && w[0].1.anti.is_none() {
+                c = Check::new(Status::CannotTell, "It looks as if values were put in for the letters. Write them down first, for example “when m = 2 and v = 3”, and I can check this.");
+            }
             let stop = c.status == Status::Breaks;
             if best.as_ref().is_none_or(|b| c.status.rank() > b.status.rank() || (c.status == b.status && b.when.is_empty() && !c.when.is_empty()) || (c.status == b.status && c.caution.is_some())) {
                 best = Some(c);
@@ -1168,7 +1270,7 @@ impl Flow<'_> {
         }
         // [F] must come from an antiderivative of the integrand
         if let (Some((f, x)), Some((g, y))) = (&na.area, &nb.brack) {
-            if x == y && !prove_derivative(g, x, f) {
+            if x == y && na.whole && nb.whole && !prove_derivative(g, x, f) {
                 if let Some(d) = diff(g, x) {
                     if let Tested::Differ(p) = separate(&d, f, &Form::All) {
                         let mut k = Check::new(
@@ -1545,6 +1647,9 @@ impl Flow<'_> {
                 return Check::new(Status::Given, "The starting point.");
             }
         };
+        if let Some(c) = self.fitted(&p, &s) {
+            return c;
+        }
         let (pv, sv) = (p.vars(), s.vars());
         if !self.systems.is_empty() || self.second_equation(&p, &s) {
             return self.system_claim(s);
@@ -1701,6 +1806,13 @@ impl Flow<'_> {
             }
         }
         let is_eq = |f: &Form| f.atoms().iter().all(|a| a.1 == Rel::Eq);
+        // sin x = 1/2 out of "sin x = 1/2 or sin x = -1"
+        if let (Form::Or(v), true) = (p, trig(&pg) && !s.solved(x)) {
+            if v.contains(s) {
+                self.parent = Some((p.clone(), s.clone()));
+                return Check::new(Status::Follows, "This is one of the cases of the line before.");
+            }
+        }
         // a line about one of several cases
         if d.gained.is_empty() && !d.lost.is_empty() && d.complete {
             let mut all = s.clone();
@@ -1777,7 +1889,7 @@ impl Flow<'_> {
             // a restriction that was stated rather than derived
             let excluded = lost && !both && g_excludes(&self.given, x, &v);
             // c² = 169 for a side of a triangle
-            let measured = lost && !both && d.lost.iter().all(|v| sign(v).is_some_and(|s| s < 0)) && s.solved(x) && self.lines.iter().any(|l| word(&l.plain, MEASURE));
+            let measured = lost && !both && d.lost.iter().all(|v| sign(v).is_some_and(|s| s < 0)) && s.solved(x) && self.lines.iter().any(|l| word(&l.plain, MEASURE) || l.plain.replace(' ', "").contains("a^2+b^2"));
             if measured {
                 c.status = Status::Conditional;
                 c.why += &format!(" That is fine if {x} stands for something that can't be negative, such as a length.");
@@ -2214,12 +2326,82 @@ impl Flow<'_> {
                 let one = &env[..env.len() - 1];
                 c.slip = slips::equation(&p.at(one), &s.at(one), &x, &d.lost, &d.gained);
             }
+            // l w = 50 beside 2(l + w) = 30 is a second fact, not a wrong step
+            let (mut u, mut v) = (p.vars(), s.vars());
+            u.sort_by_key(|x| x.to_string());
+            v.sort_by_key(|x| x.to_string());
+            let kept = match (p, s) {
+                (Form::Atom(a, _, b), Form::Atom(c, _, d)) => [(a, c), (b, d), (a, d), (b, c)].iter().any(|(p, q)| prove_equal(p, q))
+                    || [a, b, c, d].iter().all(|e| slips::parts(&arith::canon(e), "Plus").len() == 1),
+                _ => false,
+            };
+            // solving a formula for one of its letters
+            let kept = kept || v.iter().any(|x| s.solved(x)) && (v.len() > 2 || self.orig.as_ref() != Some(p));
+            if c.status == Status::Breaks && (u != v || c.slip.is_none() && !kept) {
+                return Check::new(Status::CannotTell, "This doesn't follow from the line before alone. It may be a new fact about these letters, so I can't call it wrong.");
+            }
             return c;
         }
         if agree >= 3 {
             return Check::new(Status::Checked, format!("With {agree} sets of numbers for the other letters, both lines have the same solutions. I found no general proof."));
         }
         Check::new(Status::CannotTell, "I can't settle this line for general letters.")
+    }
+
+    /// Partial fractions and similar: capital letters are constants that make an equation in x
+    /// hold for every x. They are fixed by comparing the sides at as many points as constants.
+    fn fitted(&self, p: &Form, s: &Form) -> Option<Check> {
+        let cap = |v: &Expr| v.as_sym().is_some_and(|n| matches!(n.name().as_bytes(), [b'A'..=b'F' | b'P'..=b'R']) || n.name() == "Ɛ");
+        let base = match (&self.orig, p) {
+            (Some(o @ Form::Atom(_, Rel::Eq, _)), _) if o.vars().iter().any(cap) => o.clone(),
+            _ => return None,
+        };
+        let (ks, xs): (Vec<Expr>, Vec<Expr>) = base.vars().into_iter().partition(cap);
+        let ([x], 1..=4) = (&xs[..], ks.len()) else { return None };
+        if s.vars().iter().any(|v| v != x && !ks.contains(v)) || s.vars().is_empty() {
+            return None;
+        }
+        let Form::Atom(a, _, b) = &base else { return None };
+        // a constant alone on one side would make this an ordinary formula
+        if ks.contains(a) || ks.contains(b) || a.contains(x) && b.contains(x) && ks.iter().any(|k| a.contains(k) && b.contains(k)) {
+            return None;
+        }
+        let points = [2, 3, 5, 7, 11, 13, 17];
+        let eqs: Vec<Form> = points.iter().map(|n| base.at(&[(x.clone(), Expr::from(*n))])).filter(|f| f.atoms().iter().all(|(a, _, b)| defined(&subst(&minus(a, b), &ks.iter().map(|k| (k.clone(), Expr::from(1))).collect::<Vec<_>>())) == Some(true))).take(ks.len()).collect();
+        if eqs.len() < ks.len() {
+            return None;
+        }
+        let (pts, true) = solve_system(&eqs, &ks)? else { return None };
+        let [pt] = &pts[..] else { return None };
+        if !prove_equal(&subst(a, pt), &subst(b, pt)) {
+            return None;
+        }
+        let t = s.at(pt);
+        if let ([], true) = (&t.vars()[..], !s.vars().is_empty()) {
+            return Some(match t.truth()? {
+                true => Check::new(Status::Follows, format!("This is what the constants must satisfy for the two sides to agree at every {x}.")),
+                false => {
+                    let mut c = Check::new(Status::Breaks, format!("The constants that make the two sides agree at every {x} don't satisfy this."));
+                    let mut w = witness(pt, None, None);
+                    w.solution = true;
+                    c.witness = Some(w);
+                    c
+                }
+            });
+        }
+        if s.vars() == [x.clone()] {
+            return if s.solved(x) { Some(Check::new(Status::Given, format!("The two sides agree at every {x}, so any value may be put in."))) } else { None };
+        }
+        let Form::Atom(c, Rel::Eq, d) = &t else { return None };
+        if prove_equal(c, d) {
+            return Some(Check::new(Status::Follows, "With the right constants this holds for the same values."));
+        }
+        if let Tested::Differ(q) = separate(c, d, &Form::All) {
+            let mut k = Check::new(Status::Breaks, format!("With the constants that fit the first line, this line fails at {}: the left is {}, the right is {}.", point_text(&q.at), show(&q.left), show(&q.right)));
+            k.witness = Some(witness(&q.at, Some(&q.left), Some(&q.right)));
+            return Some(k);
+        }
+        None
     }
 
     // ---------- systems ----------
@@ -2235,7 +2417,7 @@ impl Flow<'_> {
             Stmt::Claim(f) => f.atoms().iter().any(|a| a.0 == x && a.2.variables().is_empty()),
             _ => false,
         }));
-        v.iter().all(solved) || self.mentions(&["system", "simultaneous"])
+        v.iter().any(solved) || self.mentions(&["system", "simultaneous"])
     }
     fn add_system(&mut self, s: &Form) {
         let Form::And(v) = s else { return };
@@ -2247,6 +2429,18 @@ impl Flow<'_> {
         if let Some((pts, ok)) = solve_system(&eqs, &vars) {
             self.systems = vec![(eqs, vars, pts, ok)];
         }
+    }
+    /// A solved system followed by a new letter: its values become notation.
+    fn settle(&mut self, vars: &[Expr]) -> Option<Vec<(Expr, Expr)>> {
+        let (_, known, pts, true) = self.systems.first()? else { return None };
+        let ([pt], true) = (&pts[..], vars.iter().any(|v| !known.contains(v))) else { return None };
+        let pt = pt.clone();
+        for (v, e) in &pt {
+            self.defs.push(Def { name: v.to_string(), param: None, body: e.clone() });
+        }
+        self.systems.clear();
+        self.cur = Cur::None;
+        Some(pt)
     }
     fn system_claim(&mut self, s: Form) -> Check {
         if self.systems.is_empty() {
@@ -2260,11 +2454,15 @@ impl Flow<'_> {
             self.orig = Some(both);
             return Check::new(Status::Given, "I take this as the second equation of a system.");
         }
-        let truth = |sys: &(Vec<Form>, Vec<Expr>, Vec<Vec<(Expr, Expr)>>, bool)| -> Vec<Option<bool>> { sys.2.iter().map(|pt| s.at(pt).truth()).collect() };
         let known = self.systems[0].1.clone();
         if s.vars().iter().any(|v| !known.contains(v)) {
+            // a = 3, b = 4, then c^2 = a^2 + b^2
+            if let Some(pt) = self.settle(&s.vars()) {
+                return self.claim(s.at(&pt));
+            }
             return Check::new(Status::CannotTell, "This line uses a letter that isn't in the system.");
         }
+        let truth = |sys: &(Vec<Form>, Vec<Expr>, Vec<Vec<(Expr, Expr)>>, bool)| -> Vec<Option<bool>> { sys.2.iter().map(|pt| s.at(pt).truth()).collect() };
         for sys in &self.systems {
             let t = truth(sys);
             if !t.is_empty() && t.iter().all(|v| *v == Some(true)) {
