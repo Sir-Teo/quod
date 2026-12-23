@@ -4,9 +4,11 @@ use crate::{Int, Rat};
 /// A commutative ring with exact elements. The ring is a value, because the modulus belongs to it and not to its elements.
 /// Sums of products go through an accumulator that may be wider or lazier than an element; that is where the speed is.
 ///
-/// Every operation is right for every argument, takes no more than one multiplication's time and never asks the meter:
-/// the algorithm that uses the ring charges for its loops, and is the one to say that it was stopped. Numbers with
-/// errors, such as `RealBall`, are not a ring in this sense: `is_zero` has no answer for them.
+/// Every operation is right for every argument. The algorithm that uses the ring charges the meter for its own loops.
+/// An operation that is itself a computation, such as a product in Q\[t\]/(m), may charge for its work too. If it is
+/// stopped, what it returns means nothing: every algorithm that multiplies or divides in a ring returns an `Option` and
+/// looks at `work::stopped()` before it gives an answer. Numbers with errors, such as `RealBall`, are not a ring in this
+/// sense: `is_zero` has no answer for them.
 pub trait Ring: Clone {
     type C: Clone + PartialEq + std::fmt::Debug;
     type Acc: Clone + Default;

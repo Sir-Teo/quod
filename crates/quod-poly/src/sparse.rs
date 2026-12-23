@@ -140,7 +140,8 @@ impl<K: Key, R: Ring> Sparse<K, R> {
         }
         let mut terms: Vec<(K, R::C)> = tab.into_iter().filter(|x| x.1).map(|x| (x.0, r.finish(x.2))).filter(|t| !r.is_zero(&t.1)).collect();
         terms.sort_unstable_by_key(|t| std::cmp::Reverse(t.0));
-        Some(Sparse { ring: r.clone(), layout: self.layout, terms })
+        // An operation of the ring may have been stopped halfway.
+        (!work::stopped()).then(|| Sparse { ring: r.clone(), layout: self.layout, terms })
     }
     pub fn add(&self, o: &Self) -> Self {
         assert_eq!(self.layout, o.layout);

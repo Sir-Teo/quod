@@ -7,6 +7,10 @@ pub struct UPoly<R: Ring> {
     pub ring: R,
     c: Vec<R::C>,
 }
+/// `x`, unless the budget ran out: an operation of the ring may have been stopped halfway.
+fn done<T>(x: T) -> Option<T> {
+    (!work::stopped()).then_some(x)
+}
 impl<R: Ring> UPoly<R> {
     pub fn new(ring: R, mut c: Vec<R::C>) -> UPoly<R> {
         while c.last().is_some_and(|x| ring.is_zero(x)) {
@@ -40,7 +44,7 @@ impl<R: Ring> UPoly<R> {
             (lo..=hi).for_each(|i| self.ring.mul_add(&mut acc, &self.c[i], &o.c[k - i]));
             work::spend((hi - lo + 1) as u64).then(|| self.ring.finish(acc))
         });
-        Some(UPoly::new(self.ring.clone(), c.collect::<Option<_>>()?))
+        done(UPoly::new(self.ring.clone(), c.collect::<Option<_>>()?))
     }
     /// Quotient and remainder; `None` if a division in the ring fails or the budget ran out.
     pub fn divrem(&self, d: &Self) -> Option<(Self, Self)> {
@@ -56,7 +60,7 @@ impl<R: Ring> UPoly<R> {
             q[k] = t;
             work::spend(n as u64).then_some(())?;
         }
-        Some((UPoly::new(r.clone(), q), UPoly::new(r.clone(), a)))
+        done((UPoly::new(r.clone(), q), UPoly::new(r.clone(), a)))
     }
     /// Greatest common divisor over a field, with leading coefficient 1.
     pub fn gcd(&self, o: &Self) -> Option<Self> {
@@ -67,10 +71,12 @@ impl<R: Ring> UPoly<R> {
         }
         let Some(l) = a.c.last().cloned() else { return Some(a) };
         let c = a.c.iter().map(|x| a.ring.div(x, &l)).collect::<Option<_>>()?;
-        Some(UPoly::new(a.ring.clone(), c))
+        done(UPoly::new(a.ring.clone(), c))
     }
-    pub fn eval(&self, x: &R::C) -> R::C {
-        self.c.iter().rev().fold(self.ring.zero(), |s, c| self.ring.add(&self.ring.mul(&s, x), c))
+    /// The value at `x`; `None` when the budget ran out.
+    pub fn eval(&self, x: &R::C) -> Option<R::C> {
+        let step = |s: R::C, c| work::spend(1).then(|| self.ring.add(&self.ring.mul(&s, x), c));
+        done(self.c.iter().rev().try_fold(self.ring.zero(), step)?)
     }
 }
 #[cfg(test)]
@@ -88,6 +94,6 @@ mod tests {
         let f = Zp::new(7).unwrap();
         let m = |v: &[u64]| UPoly::new(f, v.to_vec());
         assert_eq!(m(&[6, 0, 1]).gcd(&m(&[1, 2, 1])).unwrap(), m(&[1, 1]));
-        assert_eq!(m(&[6, 0, 1]).eval(&3), 1);
+        assert_eq!(m(&[6, 0, 1]).eval(&3), Some(1));
     }
 }
