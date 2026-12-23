@@ -12,3 +12,93 @@ FactorInteger[0]	declines
 PrimeQ[2^257-1]	text	False
 PrimeQ[x_]:=True ;;; PrimeQ[9]	?text	False
 Eigenvalues[a_]:={7} ;;; Eigenvalues[{{1,2},{3,4}}]	?value	{(5+Sqrt[33])/2,(5-Sqrt[33])/2}
+# Unit symbols are case-sensitive; names are not; informal spellings only when unambiguous.
+1 MW to kW	value	1000
+250 mL to L	value	1/4
+3 mm to m	value	3/1000
+2 KM to m	value	2000
+2 Kilometers to m	value	2000
+8 Mb to MB	value	1
+1 kB to bits	value	8000
+1 KiB to B	value	1024
+1 GiB to MB	value	1073741824/1000000
+1 mw to W	declines
+1 mb to kb	declines
+1 MM to m	declines
+5 km to mi	value	5000/1609.344
+1 kg to lb	value	100000000/45359237
+1 atm to kPa	value	101.325
+1 lbf to N	value	4.4482216152605
+1 hp to W	value	37284993579113511/50000000000000
+1 psi to Pa	value	8896443230521/1290320000
+1 eV to J	value	1602176634/10^28
+1 kWh to MJ	value	18/5
+30 kn to km/h	value	55.56
+1 ly to km	value	9460730472580.8
+1 acre to m^2	value	4046.8564224
+1 mol to mmol	value	1000
+5 kg to m	declines
+# Temperatures: nothing is colder than absolute zero. Calorie (capital C) is the food kilocalorie.
+100 C to F	value	212
+-40 F to C	value	-40
+0 K to C	value	-5463/20
+-1 K to C	declines
+-500 F to K	declines
+1 Calorie to kJ	value	523/125
+1 calorie to J	value	523/125
+2000 kcal to MJ	value	8.368
+# Arithmetic on quantities.
+5 kg * 3 m/s^2 in N	?value	15
+2 m + 3 ft in m	?value	3643/1250
+60 mph * 2.5 h in miles	?value	150
+100 km / 2 h in km/h	?value	50
+2 m + 3 s	declines
+# Factoring: composites never shown as primes; functions that need the factors refuse without them.
+FactorInteger[360]	text	{{2, 3}, {3, 2}, {5, 1}}
+FactorInteger[-360/7]	text	{{-1, 1}, {2, 3}, {3, 2}, {5, 1}, {7, -1}}
+FactorInteger[1]	text	{{1, 1}}
+FactorInteger[2^64+1]	text	{{274177, 1}, {67280421310721, 1}}
+FactorInteger[10^30+1]	text	{{61, 1}, {101, 1}, {3541, 1}, {9901, 1}, {27961, 1}, {4188901, 1}, {39526741, 1}}
+FactorInteger[(10^20+39)(10^20+129)]	text	{{100000000000000000039, 1}, {100000000000000000129, 1}}
+FactorInteger[2^128+1]	?text	{{59649589127497217, 1}, {5704689200685129054721, 1}}
+FactorInteger[10^71-1]	?text	{{3, 2}, {241573142393627673576957439049, 1}, {45994811347886846310221728895223034301839, 1}}
+FactorInteger[x]	declines
+FactorInteger[1.5]	declines
+EulerPhi[2^257-1]	declines
+Divisors[2^257-1]	declines
+EulerPhi[(10^15+37)(10^15+91)]	value	(10^15+36)(10^15+90)
+EulerPhi[36]	value	12
+DivisorSigma[1,28]	value	56
+Divisors[28]	value	{1,2,4,7,14,28}
+MoebiusMu[30]	value	-1
+# Primality: deterministic only where proved; strong pseudoprimes to many bases are caught.
+PrimeQ[3317044064679887385961981]	text	False
+PrimeQ[318665857834031151167461]	text	False
+PrimeQ[561]	text	False
+PrimeQ[2^89-1]	text	True
+PrimeQ[10^300+331]	?text	True
+NextPrime[10^20]	value	10^20+39
+Prime[1000]	value	7919
+# The language: wrong argument counts, protected built-ins, budgets, guards.
+Sin[1,2]	declines
+Power[]	declines
+Power[x]	declines
+FunctionDomain[]	declines
+Table[{},{}]	declines
+Subsets[{},{}]	declines
+Join[]	text	{}
+Sin = 2 ;;; Sin[0]	?value	0
+Mean[l_]:=0 ;;; Mean[{1,2,3}]	?value	2
+f[x_]:=x^2 ;;; f[3]	value	9
+9^9^9	declines
+Expand[(a+b+c+d+e+f)^40]	declines
+FixedPoint[#+1&,0]	declines
+FixedPoint[Floor[#/2]&,100,3]	value	12
+Length[IntegerDigits[3^100000]]	value	47713
+IntegerDigits[2^100]	value	{1,2,6,7,6,5,0,6,0,0,2,2,8,2,2,9,4,0,1,4,9,6,7,0,3,2,0,5,3,7,6}
+D[Zeta[x],x]	declines
+Minimize[x^2,x]	declines
+# Algebra
+Apart[1/((x-a)(x-b)), x]	value	1/((a-b)(x-a)) - 1/((a-b)(x-b))
+Det[Table[Subscript[a,i,j],{i,1,7},{j,1,7}]] // Length	?value	5040
+Det[{{a,b},{c,d}}]	value	a d - b c

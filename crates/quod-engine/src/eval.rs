@@ -3,7 +3,7 @@ use crate::arith::*;
 use crate::pattern::{fill, first_match, head_of};
 use crate::{diff, discrete, funcs, integrate, numeric, ode, series, simplify as sp, solve};
 use quod_expr::{cmp, Expr, Node, Sym};
-use quod_num::{prime, Int, Rat};
+use quod_num::{prime, work, Int, Rat};
 use std::collections::HashMap;
 
 pub enum Stop {
@@ -27,6 +27,9 @@ pub struct Engine {
     uniq: usize,
     pub printed: Vec<String>,
     pub history: Vec<Expr>,
+    /// Caveats about the last result that the user must see, such as a factorization that may
+    /// not be complete. Cleared by each `run`.
+    pub warnings: Vec<String>,
 }
 impl Default for Engine {
     fn default() -> Self {
@@ -52,12 +55,16 @@ fn listable(h: &str) -> bool {
             | "Minus" | "Subtract" | "Divide" | "Cbrt" | "EulerPhi" | "FactorInteger" | "Divisors" | "IntegerDigits" | "Simplify" | "Expand" | "Factor" | "Together" | "Apart"
     ) || numeric::supported(h)
 }
+/// Work allowed for one top-level evaluation: a few seconds (see `quod_num::work`).
+pub const WORK: u64 = 1_500_000_000;
+/// Work allowed for one integer factorization before it reports the part it could not split.
+pub const FACTOR_WORK: u64 = 250_000_000;
 /// Browsers give WebAssembly far less stack than a native thread has.
 const MAX_DEPTH: usize = if cfg!(target_arch = "wasm32") { 1000 } else { 20_000 };
 
 impl Engine {
     pub fn new() -> Engine {
-        Engine { own: HashMap::new(), down: HashMap::new(), depth: 0, ops: 0, limit: 50_000_000, uniq: 0, printed: vec![], history: vec![] }
+        Engine { own: HashMap::new(), down: HashMap::new(), depth: 0, ops: 0, limit: 50_000_000, uniq: 0, printed: vec![], history: vec![], warnings: vec![] }
     }
     pub fn is_defined(&self, e: &Expr) -> bool {
         e.any(&mut |t| t.as_sym().is_some_and(|s| self.own.contains_key(&s) || self.down.contains_key(&s)))
@@ -66,7 +73,12 @@ impl Engine {
     pub fn run(&mut self, e: &Expr) -> Result<Expr, String> {
         self.depth = 0;
         self.ops = 0;
-        match self.eval(e) {
+        self.warnings.clear();
+        let (r, why) = work::limited(WORK, || self.eval(e));
+        if let Some(why) = why {
+            return Err(why);
+        }
+        match r {
             Ok(v) | Err(Stop::Return(v)) | Err(Stop::Throw(v)) => Ok(v),
             Err(Stop::Error(m)) => Err(m),
             Err(Stop::Break | Stop::Continue) => Err("Break or Continue was used outside a loop".into()),
@@ -74,7 +86,7 @@ impl Engine {
     }
     pub fn eval(&mut self, e: &Expr) -> R {
         self.ops += 1;
-        if self.ops > self.limit {
+        if self.ops > self.limit || !work::spend(150) {
             return err("This computation was stopped because it ran too long");
         }
         match &**e {
@@ -110,6 +122,9 @@ impl Engine {
                 Some(s) if held != 2 => args.extend_from_slice(s),
                 _ => args.push(v),
             }
+        }
+        if let Some(m) = arity_message(name, args.len()) {
+            return err(m);
         }
         if let Some([params @ .., body]) = h.args_of("Function") {
             return self.apply_function(params, body, &args);
@@ -205,8 +220,8 @@ impl Engine {
     fn assign(&mut self, l: &Expr, r: &Expr, delayed: bool) -> Result<(), Stop> {
         match &**l {
             Node::Sym(s) => {
-                if quod_expr::is_constant(s.name()) {
-                    return err(format!("{} is a built-in constant and can't be reassigned", s.name()));
+                if is_protected(s.name()) {
+                    return err(protected_message(s.name()));
                 }
                 self.own.insert(*s, r.clone());
                 Ok(())
@@ -248,8 +263,8 @@ impl Engine {
                     base = g.clone();
                 }
                 let Some(y) = base.as_sym() else { return err("This can't be given a definition") };
-                if PROTECTED.contains(&y.name()) {
-                    return err(format!("{} is built in and can't be redefined", y.name()));
+                if is_protected(y.name()) {
+                    return err(protected_message(y.name()));
                 }
                 let general = |p: &Expr| {
                     let mut n = 0;
@@ -296,6 +311,9 @@ impl Engine {
             Some(v) => v.to_vec(),
             None => vec![sp.clone()],
         };
+        if v.is_empty() || v.len() > 4 {
+            return err("Each iterator must look like {i, 1, 10}, {i, 10} or {10}");
+        }
         let vals = if v.len() == 1 {
             let n = self.eval(&v[0])?;
             range(&i(1), &n, &i(1))
@@ -663,14 +681,25 @@ impl Engine {
                 }
                 return some(if h == "Fold" { v.pop().unwrap() } else { Expr::list(v) });
             }
-            ("FixedPoint", [g, x]) => {
+            ("FixedPoint", [g, x, rest @ ..]) if rest.len() <= 1 => {
+                // With a step limit the last value is the answer; without one, running out is an error.
+                let cap = match rest.first() {
+                    Some(n) => match n.as_i64().filter(|n| *n >= 0) {
+                        Some(n) => n,
+                        None => return err("The step limit of FixedPoint must be a whole number"),
+                    },
+                    None => 100_000,
+                };
                 let mut c = x.clone();
-                for _ in 0..100_000 {
+                for _ in 0..cap {
                     let y = self.apply(g, vec![c.clone()])?;
                     if y == c {
-                        break;
+                        return some(c);
                     }
                     c = y;
+                }
+                if rest.is_empty() {
+                    return err(format!("FixedPoint did not reach a fixed point in {cap} steps. Give a step limit as a third argument to see where it got"));
                 }
                 return some(c);
             }
@@ -743,6 +772,9 @@ impl Engine {
         }
         if let Some(v) = lists(h, a) {
             return self.eval(&v).map(Some);
+        }
+        if let Some(v) = factored(h, a) {
+            return v.map(Some).or_else(err);
         }
         if let Some(v) = numbers(h, a) {
             return some(v);
@@ -917,10 +949,26 @@ impl Engine {
                 Ok(r.map(|r| Expr::list(r.solutions.into_iter().map(|s| Expr::list(vec![Expr::call("Rule", vec![applied.clone(), s])])).collect())))
             }
             ("Simplify" | "FullSimplify", [e, ..]) => some(sp::simplify(e)),
-            ("Expand" | "ExpandAll", [e]) => some(sp::expand(e)),
-            ("Factor", [e]) => some(sp::factor(e)),
+            ("Expand" | "ExpandAll", [e]) => {
+                let n = sp::expand_size(e);
+                if n > sp::EXPAND_TERMS as f64 {
+                    return err(format!("Expanding this would give about {} terms, more than the {} Quod expands", big_count(n), big_count(sp::EXPAND_TERMS as f64)));
+                }
+                some(sp::expand(e))
+            }
+            ("Factor", [e]) => {
+                let (r, full) = sp::factor_full(e);
+                if !full {
+                    self.warnings.push("Some factors shown may still factor further: the search for factors stopped at its limit".into());
+                }
+                some(r)
+            }
             ("Together" | "Cancel", [e]) => some(sp::together(e)),
-            ("Apart", [e, rest @ ..]) => Ok(rest.first().cloned().or_else(|| var(e)).map(|x| sp::apart(e, &x))),
+            ("Apart", [e, rest @ ..]) => Ok(match rest.first() {
+                Some(x) => Some(sp::apart(e, x)),
+                // No variable named: split in the one that gives the most terms; ties go to the last (x over a).
+                None => e.variables().iter().map(|x| sp::apart(e, x)).max_by_key(|r| r.args_of("Plus").map_or(1, |a| a.len())),
+            }),
             ("TrigExpand", [e]) => some(sp::trig_expand(e)),
             ("TrigReduce", [e]) => some(sp::trig_reduce(e)),
             ("TrigFactor", [e]) => some(sp::factor(&sp::trig_expand(e))),
@@ -1119,10 +1167,126 @@ impl Engine {
         }
     }
 }
-const PROTECTED: &[&str] = &[
-    "Plus", "Times", "Power", "Sin", "Cos", "Tan", "Log", "Exp", "Sqrt", "D", "Integrate", "List", "If", "Set", "Solve", "Limit", "Map", "Apply",
-    "Table", "Simplify", "Factor", "Expand", "Sum", "Rule", "Equal", "And", "Or", "Not", "Function",
+/// What a built-in name is: a mathematical function whose unevaluated form is a value (Sin[1]),
+/// an operation that should have computed something (Integrate), or structure and programming.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Kind {
+    Function,
+    Operation,
+    Structure,
+}
+use Kind::*;
+const ANY: u8 = u8::MAX; // no upper limit
+/// Every built-in name, with the numbers of arguments it accepts. This one table decides which
+/// names are protected from redefinition, which calls have the wrong number of arguments,
+/// and which unevaluated heads mean that a computation was not done.
+#[rustfmt::skip]
+const BUILTINS: &[(&str, u8, u8, Kind)] = &[
+    ("Sin Cos Tan Cot Sec Csc ArcSin ArcCos Sinh Cosh Tanh ArcSinh ArcCosh ArcTanh Exp Sqrt Cbrt Abs Sign IntegerPart FractionalPart Factorial Re Im Conjugate Arg Minus", 1, 1, Function),
+    ("ArcTan Log Floor Ceiling Round Gamma Fibonacci Erf", 1, 2, Function),
+    ("Binomial Subtract Divide Divisible", 2, 2, Function),
+    ("Mod Quotient", 2, 3, Function),
+    ("PowerMod", 3, 3, Function),
+    ("Plus Times GCD LCM Max Min", 0, ANY, Function),
+    ("Power", 2, ANY, Function),
+    ("D Integrate Sum Product NIntegrate Table Do", 2, ANY, Operation),
+    ("Limit Solve NSolve Roots Reduce Simplify FullSimplify Expand ExpandAll Factor Series N Apart", 1, 3, Operation),
+    ("DSolve Coefficient", 2, 3, Operation),
+    ("FindRoot CoefficientList Exponent", 2, 2, Operation),
+    ("GroebnerBasis Collect", 2, 3, Operation),
+    ("Plot", 2, ANY, Operation),
+    ("PolynomialGCD PolynomialLCM", 2, ANY, Operation),
+    ("PolynomialQuotient PolynomialRemainder", 2, 3, Operation),
+    ("TangentLine", 3, 3, Operation),
+    ("Together Cancel TrigExpand TrigReduce TrigFactor Numerator Denominator Normal Det Inverse RowReduce MatrixRank NullSpace Tr IdentityMatrix DiagonalMatrix", 1, 1, Operation),
+    ("Eigenvalues Eigenvectors Eigensystem FunctionDomain", 1, 2, Operation),
+    ("FactorInteger EulerPhi MoebiusMu Prime PrimePi Divisors Mean Median Variance StandardDeviation Total", 1, 2, Operation),
+    ("CharacteristicPolynomial MatrixPower LinearSolve Cross DivisorSigma", 2, 2, Operation),
+    ("NextPrime Transpose Norm Rationalize FromDigits", 1, 2, Operation),
+    ("IntegerDigits", 1, 3, Operation),
+    ("List Sequence Hold Alternatives And Or SameQ UnsameQ CompoundExpression Print StringJoin Join Union Clear Dot Which", 0, ANY, Structure),
+    ("Equal Unequal Less Greater LessEqual GreaterEqual Intersection Complement Part Derivative Switch", 1, ANY, Structure),
+    ("Rule RuleDelayed Set SetDelayed AddTo SubtractFrom TimesBy DivideBy Pattern Condition PatternTest ReplaceAll ReplaceRepeated MatchQ MemberQ FreeQ MapApply MapIndexed Take Drop Append Prepend ConstantArray Position Module With Block", 2, 2, Structure),
+    ("MapThread Array GroupBy MaximalBy MinimalBy", 2, 3, Structure),
+    ("SortBy Tuples", 1, 2, Structure),
+    ("Integer Real Rational Complex String Symbol All Automatic None Direction FromAbove FromBelow", 0, ANY, Structure),
+    ("Not Increment Decrement HoldForm ReleaseHold Evaluate Identity HoldPattern Verbatim Length Rest Most Reverse Accumulate Head StringLength ToString StringReverse ToUpperCase ToLowerCase Characters ToExpression IntegerQ NumberQ NumericQ ListQ AtomQ StringQ EvenQ OddQ PrimeQ Positive Negative C Counts", 1, 1, Structure),
+    ("If", 2, 4, Structure),
+    ("While Optional Except Sort First Last Flatten DeleteDuplicates Tally Differences Permutations Subsets Throw", 1, 2, Structure),
+    ("Cases Count DeleteCases Map Apply Select Fold FoldList FixedPoint Range Catch Function", 1, 3, Structure),
+    ("Nest NestList", 3, 3, Structure),
+    ("NestWhile", 3, 6, Structure),
+    ("For", 3, 4, Structure),
+    ("Partition", 2, 4, Structure),
+    ("O", 1, 2, Structure),
+    ("Return Out Slot SlotSequence Blank BlankSequence BlankNullSequence", 0, 1, Structure),
+    ("Break Continue", 0, 0, Structure),
+    ("RandomInteger RandomReal", 0, 2, Structure),
 ];
+/// Operations that Quod does not have yet. Left in a result, they mean nothing was computed.
+const NOT_YET: &str = "Minimize Maximize NMinimize NMaximize MinValue MaxValue ArgMin ArgMax FindMinimum FindMaximum NDSolve NDSolveValue DSolveValue RSolve RecurrenceTable Assuming Refine FunctionExpand ComplexExpand PowerExpand LaplaceTransform InverseLaplaceTransform FourierTransform InverseFourierTransform ZTransform Residue FindInstance Resolve Eliminate SolveAlways NSum NProduct NLimit Fit FindFit Interpolation Expectation Probability Plot3D ContourPlot ParametricPlot ListPlot Manipulate";
+/// Mathematical functions Quod has no rules for; a derivative of one is not a result.
+const FOREIGN: &str = "Zeta BesselJ BesselY BesselI BesselK Erfc Erfi PolyLog LogGamma Beta Hypergeometric2F1 Hypergeometric1F1 LegendreP ChebyshevT ChebyshevU HermiteH LaguerreL AiryAi AiryBi ExpIntegralEi ExpIntegralE SinIntegral CosIntegral EllipticK EllipticE EllipticF ProductLog PolyGamma Digamma StruveH FresnelS FresnelC LerchPhi DirichletEta HarmonicNumber";
+fn table() -> &'static HashMap<&'static str, (u8, u8, Kind)> {
+    static T: std::sync::OnceLock<HashMap<&'static str, (u8, u8, Kind)>> = std::sync::OnceLock::new();
+    T.get_or_init(|| BUILTINS.iter().flat_map(|&(ns, lo, hi, k)| ns.split(' ').map(move |n| (n, (lo, hi, k)))).collect())
+}
+/// The table entry of a built-in name: (fewest arguments, most arguments, kind).
+pub fn builtin_info(name: &str) -> Option<(u8, u8, Kind)> {
+    table().get(name).copied()
+}
+/// Names a user may not define: built-in functions and constants.
+pub fn is_protected(name: &str) -> bool {
+    (builtin_info(name).is_some() && name != "Derivative") || quod_expr::is_constant(name)
+}
+fn arity_message(name: &str, n: usize) -> Option<String> {
+    let (lo, hi, _) = builtin_info(name)?;
+    if n >= lo as usize && (hi == ANY || n <= hi as usize) {
+        return None;
+    }
+    let want = match (lo, hi) {
+        (a, b) if a == b => format!("{a} argument{}", if a == 1 { "" } else { "s" }),
+        (a, ANY) => format!("at least {a} argument{}", if a == 1 { "" } else { "s" }),
+        (a, b) => format!("{a} to {b} arguments"),
+    };
+    Some(format!("{name} takes {want}, but was given {n}"))
+}
+/// The first call in e with a wrong number of arguments, as a message for the user.
+pub fn arity_error(e: &Expr) -> Option<String> {
+    let mut out = None;
+    e.any(&mut |t| {
+        if let Node::Fn(h, a) = &**t {
+            if let Some(n) = h.as_sym() {
+                out = arity_message(n.name(), a.len());
+            }
+        }
+        out.is_some()
+    });
+    out
+}
+/// True when e still contains an operation that was returned undone: an unevaluated
+/// Integrate, Solve, Minimize, Assuming and the like, or the derivative of a known function
+/// that Quod could not differentiate. Unevaluated mathematical functions (Sin[1], Zeta[3]) and
+/// unknown user functions are values, not undone work.
+pub fn is_unevaluated(e: &Expr) -> bool {
+    let Node::Fn(h, a) = &**e else { return false };
+    let undone = match h.as_sym().map(|s| s.name()) {
+        Some("Hold" | "HoldForm") => return false, // held on purpose
+        Some(n) => builtin_info(n).is_some_and(|b| b.2 == Operation) || NOT_YET.split(' ').any(|w| w == n),
+        // Derivative[n][f] applied to arguments
+        None => match &**h {
+            Node::Fn(d, g) if d.head_name() == Some("Derivative") && !a.is_empty() => {
+                g.first().and_then(|f| f.as_sym()).is_some_and(|f| builtin_info(f.name()).is_some() || FOREIGN.split(' ').any(|w| w == f.name()))
+            }
+            _ => false,
+        },
+    };
+    undone || is_unevaluated(h) || a.iter().any(is_unevaluated)
+}
+fn protected_message(n: &str) -> String {
+    let what = if quod_expr::is_constant(n) { "a built-in constant" } else { "a built-in function" };
+    format!("{n} is {what} and can't be redefined. Choose another name, such as my{n}")
+}
 pub fn text(e: &Expr) -> String {
     if let Node::Str(t) = &**e { t.clone() } else { e.to_string() }
 }
@@ -1229,7 +1393,8 @@ fn lists(h: &str, a: &[Expr]) -> Option<Expr> {
         }
         ("Append", [x, y]) if !x.is_atom() => same([x.args(), std::slice::from_ref(y)].concat()),
         ("Prepend", [x, y]) if !x.is_atom() => same([std::slice::from_ref(y), x.args()].concat()),
-        ("Join", _) => same(a.iter().flat_map(|x| x.args().to_vec()).collect()),
+        ("Join", []) => Expr::list(vec![]),
+        ("Join", _) if a.iter().all(|x| !x.is_atom()) => same(a.iter().flat_map(|x| x.args().to_vec()).collect()),
         ("Reverse", [_]) if is_list => same(l0?.iter().rev().cloned().collect()),
         ("Flatten", [x, rest @ ..]) => {
             fn go(e: &Expr, d: i64, out: &mut Vec<Expr>) {
@@ -1318,11 +1483,20 @@ fn lists(h: &str, a: &[Expr]) -> Option<Expr> {
             }
             Expr::list(out.into_iter().map(Expr::list).collect())
         }
-        ("Subsets", [x, rest @ ..]) if x.args().len() <= 18 => {
+        ("Subsets", [x, rest @ ..]) if x.args().len() <= 18 && !x.is_atom() => {
             let v = x.args();
-            let want = rest.first().and_then(|r| r.args_of("List")).and_then(|r| r[0].as_i64());
+            // Subsets[l, k]: up to k elements; {k}: exactly k; {lo, hi}: between
+            let (lo, hi) = match rest.first() {
+                None => (0, v.len() as i64),
+                Some(k) => match (k.as_i64(), k.args_of("List")) {
+                    (Some(k), _) => (0, k),
+                    (_, Some([k])) => (k.as_i64()?, k.as_i64()?),
+                    (_, Some([p, q])) => (p.as_i64()?, q.as_i64()?),
+                    _ => return None,
+                },
+            };
             let mut out: Vec<Vec<usize>> = (0u32..1 << v.len()).map(|m| (0..v.len()).filter(|k| m >> k & 1 == 1).collect()).collect();
-            out.retain(|t: &Vec<usize>| want.is_none_or(|w| t.len() as i64 == w));
+            out.retain(|t: &Vec<usize>| (lo..=hi).contains(&(t.len() as i64)));
             out.sort_by(|p, q| p.len().cmp(&q.len()).then(p.cmp(q)));
             Expr::list(out.into_iter().map(|t| Expr::list(t.into_iter().map(|k| v[k].clone()).collect())).collect())
         }
@@ -1361,39 +1535,6 @@ fn numbers(h: &str, a: &[Expr]) -> Option<Expr> {
         ("OddQ", [_]) => return yes(n.is_some_and(|n| !n.is_even())),
         ("PrimeQ", [_]) => return yes(n.is_some_and(prime::is_prime)),
         ("Positive" | "Negative", [x]) => return yes(numeric::sign_real(x)? == if h == "Positive" { 1 } else { -1 }),
-        ("FactorInteger", [x]) => {
-            let r = x.as_rat()?;
-            let mut out = vec![];
-            if r.is_neg() {
-                out.push(Expr::list(vec![i(-1), i(1)]));
-            }
-            for (p, sg) in [(r.num(), 1), (r.den(), -1)] {
-                if p.abs().is_one() { continue; }
-                for (p, k) in prime::factor(p).0 {
-                    out.push(Expr::list(vec![Expr::int(p), i(sg * k as i64)]));
-                }
-            }
-            out.sort_by(|p, q| cmp(&p.args()[0], &q.args()[0]));
-            Expr::list(out)
-        }
-        ("Divisors", [_]) => {
-            let mut v = vec![Int::ONE];
-            for (p, k) in prime::factor(n.filter(|n| !n.is_zero())?).0 {
-                v = v.iter().flat_map(|d| (0..=k).map(|j| d * &p.pow(j as u64)).collect::<Vec<_>>()).collect();
-            }
-            v.sort();
-            Expr::list(v.into_iter().map(Expr::int).collect())
-        }
-        ("DivisorSigma", [k, m]) => {
-            let k = u64::try_from(k.as_i64()?).ok()?;
-            let fs = prime::factor(m.as_int().filter(|n| !n.is_zero())?).0;
-            Expr::int(fs.iter().fold(Int::ONE, |a, (p, e)| a * (0..=*e as u64).fold(Int::ZERO, |s, j| s + p.pow(j * k))))
-        }
-        ("EulerPhi", [_]) => Expr::int(prime::factor(n.filter(|n| !n.is_zero())?).0.iter().fold(Int::ONE, |a, (p, k)| a * p.pow(*k as u64 - 1) * (p - &Int::ONE))),
-        ("MoebiusMu", [_]) => {
-            let fs = prime::factor(n.filter(|n| !n.is_zero())?).0;
-            i(if fs.iter().any(|t| t.1 > 1) { 0 } else if fs.len() % 2 == 0 { 1 } else { -1 })
-        }
         ("Prime", [x]) => {
             let k = usize::try_from(x.as_i64()?).ok().filter(|k| (1..=2_000_000).contains(k))?;
             let m = ((k as f64) * ((k as f64).ln() + (k as f64).ln().max(1.0).ln()) + 20.0) as usize;
@@ -1402,16 +1543,32 @@ fn numbers(h: &str, a: &[Expr]) -> Option<Expr> {
         ("PrimePi", [x]) => i(sieve(usize::try_from(f("Floor", x).as_i64()?).ok().filter(|n| *n <= 50_000_000)?).len() as i64),
         ("NextPrime", [_]) => Expr::int(prime::next_prime(n?)),
         ("IntegerDigits", [_, rest @ ..]) => {
-            let b = rest.first().map_or(Some(10), |b| b.as_i64()).filter(|b| *b > 1)?;
-            let (mut m, mut v) = (n?.abs(), vec![]);
-            while !m.is_zero() {
-                let (q, r) = m.divrem(&Int::from(b));
-                v.push(Expr::int(r));
-                m = q;
+            let b = rest.first().map_or(Some(10), |b| b.as_i64()).filter(|b| *b > 1)? as u64;
+            // Divide and conquer, so that a million digits take a moment rather than an hour.
+            fn go(m: &Int, b: u64, pad: usize, out: &mut Vec<u64>) {
+                if m.bits() < 2048 {
+                    let (mut m, mut v) = (m.clone(), vec![]);
+                    while !m.is_zero() {
+                        let (q, r) = m.divrem(&Int::from(b));
+                        v.push(r.to_u64().unwrap());
+                        m = q;
+                    }
+                    out.extend(std::iter::repeat_n(0, pad.saturating_sub(v.len())));
+                    out.extend(v.iter().rev());
+                    return;
+                }
+                let lo = (m.bits() as f64 / (b as f64).log2() / 2.0) as usize;
+                let (q, r) = m.divrem(&Int::from(b).pow(lo as u64));
+                go(&q, b, pad.saturating_sub(lo), out);
+                go(&r, b, lo, out);
             }
-            if v.is_empty() { v.push(i(0)); }
-            v.reverse();
-            Expr::list(v)
+            let mut v = vec![];
+            go(&n?.abs(), b, 1, &mut v);
+            if let Some(len) = rest.get(1) {
+                let len = usize::try_from(len.as_i64()?).ok()?;
+                v = std::iter::repeat_n(0, len.saturating_sub(v.len())).chain(v.iter().copied().skip(v.len().saturating_sub(len))).collect();
+            }
+            Expr::list(v.into_iter().map(|d| Expr::int(Int::from(d))).collect())
         }
         ("FromDigits", [x, rest @ ..]) => {
             let b = rest.first().cloned().unwrap_or(i(10));
@@ -1436,6 +1593,115 @@ fn numbers(h: &str, a: &[Expr]) -> Option<Expr> {
         _ => return None,
     })
 }
+/// "1,221,759"
+fn big_count(n: f64) -> String {
+    if n >= 1e15 {
+        return format!("{n:.1e}");
+    }
+    let d = (n.round() as u64).to_string();
+    let mut out = String::new();
+    for (k, c) in d.chars().enumerate() {
+        if k > 0 && (d.len() - k) % 3 == 0 {
+            out.push(',');
+        }
+        out.push(c);
+    }
+    out
+}
+/// The complete prime factorization of a nonzero integer, or a message saying what part
+/// could not be split in the time allowed. Composite parts are never passed off as primes.
+pub fn prime_factors(n: &Int) -> Result<Vec<(Int, u32)>, String> {
+    let (ps, left) = prime::factor_parts(n, FACTOR_WORK);
+    if left.is_empty() {
+        return Ok(ps);
+    }
+    let found: Vec<String> = ps.iter().map(|(p, k)| if *k == 1 { p.to_string() } else { format!("{p}^{k}") }).collect();
+    let parts: Vec<String> = left.iter().map(|(m, _)| {
+        let t = m.to_string();
+        let shown = if t.len() > 24 { format!("{}…{}", &t[..10], &t[t.len() - 10..]) } else { t.clone() };
+        format!("{shown} ({} digits)", t.len())
+    }).collect();
+    Err(format!(
+        "{} could not be completely factored in the time allowed. {}The remaining part {} is composite, but no factor of it was found",
+        if n.to_string().len() > 30 { "This number".to_string() } else { n.to_string() },
+        if found.is_empty() { String::new() } else { format!("Prime factors found: {}. ", found.join(", ")) },
+        parts.join(" and ")
+    ))
+}
+/// Is this FactorInteger result a complete factorization into primes? Every listed base must
+/// pass the primality test (proved below 3.3e24, Baillie-PSW above; see `prime::certify` for a
+/// proof) and the product must be n. For the answer layer.
+pub fn factorization_complete(n: &Expr, r: &Expr) -> bool {
+    let Some(n) = n.as_rat() else { return false };
+    let Some(v) = r.args_of("List") else { return false };
+    let mut prod = Rat::one();
+    for t in v {
+        let Some([p, k]) = t.args_of("List") else { return false };
+        let (Some(p), Some(k)) = (p.as_int(), k.as_i64()) else { return false };
+        if !(p.is_one() || *p == Int::from(-1) || prime::is_prime(p)) {
+            return false;
+        }
+        prod = prod * Rat::from(p.clone()).pow(k);
+    }
+    prod == n
+}
+/// Number theory that needs the prime factors; an error when they could not all be found.
+fn factored(h: &str, a: &[Expr]) -> Option<Result<Expr, String>> {
+    if !matches!(h, "FactorInteger" | "Divisors" | "DivisorSigma" | "EulerPhi" | "MoebiusMu") {
+        return None;
+    }
+    let x = if h == "DivisorSigma" { a.get(1)? } else { a.first()? };
+    let need = || Some(Err(format!("{h} needs an integer{}, not {x}", if h == "FactorInteger" { " or a fraction" } else { "" })));
+    if h == "FactorInteger" {
+        let Some(r) = x.as_rat() else { return need() };
+        if r.is_zero() {
+            return Some(Err("0 has no prime factorization: every prime divides it".into()));
+        }
+        let mut out = vec![];
+        if r.is_neg() {
+            out.push(Expr::list(vec![i(-1), i(1)]));
+        }
+        for (p, sg) in [(r.num(), 1), (r.den(), -1)] {
+            if p.abs().is_one() {
+                continue;
+            }
+            match prime_factors(p) {
+                Ok(fs) => out.extend(fs.into_iter().map(|(p, k)| Expr::list(vec![Expr::int(p), i(sg * k as i64)]))),
+                Err(m) => return Some(Err(m)),
+            }
+        }
+        out.sort_by(|p, q| cmp(&p.args()[0], &q.args()[0]));
+        if out.is_empty() {
+            out.push(Expr::list(vec![i(1), i(1)])); // as Mathematica writes 1
+        }
+        return Some(Ok(Expr::list(out)));
+    }
+    let Some(n) = x.as_int().filter(|n| !n.is_zero()) else { return if x.is_number() && !x.is_int(0) { need() } else { None } };
+    let fs = match prime_factors(n) {
+        Ok(fs) => fs,
+        Err(m) => return Some(Err(format!("{h} needs the prime factors of its argument. {m}"))),
+    };
+    Some(Ok(match h {
+        "Divisors" => {
+            let count: f64 = fs.iter().map(|(_, k)| (*k + 1) as f64).product();
+            if count > 1e6 {
+                return Some(Err(format!("This number has {} divisors, too many to list", big_count(count))));
+            }
+            let mut v = vec![Int::ONE];
+            for (p, k) in &fs {
+                v = v.iter().flat_map(|d| (0..=*k).map(|j| d * &p.pow(j as u64)).collect::<Vec<_>>()).collect();
+            }
+            v.sort();
+            Expr::list(v.into_iter().map(Expr::int).collect())
+        }
+        "DivisorSigma" => {
+            let k = u64::try_from(a[0].as_i64()?).ok()?;
+            Expr::int(fs.iter().fold(Int::ONE, |a, (p, e)| a * (0..=*e as u64).fold(Int::ZERO, |s, j| s + p.pow(j * k))))
+        }
+        "EulerPhi" => Expr::int(fs.iter().fold(Int::ONE, |a, (p, k)| a * p.pow(*k as u64 - 1) * (p - &Int::ONE))),
+        _ => i(if fs.iter().any(|t| t.1 > 1) { 0 } else if fs.len() % 2 == 0 { 1 } else { -1 }),
+    }))
+}
 fn sieve(m: usize) -> Vec<usize> {
     let mut c = vec![true; m + 1];
     let mut out = vec![];
@@ -1450,4 +1716,69 @@ fn sieve(m: usize) -> Vec<usize> {
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn run(src: &str) -> Result<Expr, String> {
+        let mut en = Engine::new();
+        let mut r = Err(String::new());
+        for q in src.split(" ;; ") {
+            r = en.run(&quod_expr::parse(q).unwrap());
+        }
+        r
+    }
+    #[test]
+    fn every_name_the_engine_handles_is_in_the_table() {
+        let src = [include_str!("eval.rs"), include_str!("funcs.rs"), include_str!("numeric.rs")].concat();
+        for lit in src.split('"').skip(1).step_by(2) {
+            let name = lit.chars().next().is_some_and(|c| c.is_ascii_uppercase()) && lit.chars().all(|c| c.is_ascii_alphanumeric());
+            if name && !quod_expr::is_constant(lit) {
+                assert!(builtin_info(lit).is_some(), "{lit} is handled but missing from BUILTINS");
+            }
+        }
+    }
+    #[test]
+    fn arity_and_protection() {
+        assert!(run("Sin[1, 2]").unwrap_err().contains("takes 1 argument"));
+        assert!(run("Power[]").unwrap_err().contains("at least 2"));
+        assert!(run("Plus @@ Range[1000]").is_ok());
+        for d in ["PrimeQ[x_] := True", "Eigenvalues[a_] := {7}", "Mean[l_] := 0", "Pi = 3", "Sin = 2", "GCD[a_, b_] := 1"] {
+            assert!(run(d).unwrap_err().contains("built-in"), "{d}");
+        }
+        assert_eq!(run("f[x_] := x^2 ;; f[3]"), Ok(Expr::from(9)));
+        assert_eq!(run("g'[x_] := 5 ;; g'[1]"), Ok(Expr::from(5)));
+        assert_eq!(arity_error(&quod_expr::parse("f[Sin[1, 2]]").unwrap()).as_deref(), Some("Sin takes 1 argument, but was given 2"));
+    }
+    #[test]
+    fn unevaluated_operations() {
+        let u = |t: &str| is_unevaluated(&quod_expr::parse(t).unwrap());
+        for t in ["Minimize[x^2, x]", "NDSolve[y'[x] == y[x], y, x]", "Derivative[1][Zeta][x]", "Assuming[x > 0, Sqrt[x^2]]", "1 + Integrate[f[x], x]", "Derivative[2][Sin][x]"] {
+            assert!(u(t), "{t}");
+        }
+        for t in ["Sin[1]", "Zeta[3]", "f[x]", "Derivative[1][f][x]", "Hold[Integrate[x, x]]", "{1, x -> 2}"] {
+            assert!(!u(t), "{t}");
+        }
+    }
+    #[test]
+    fn factoring_never_hides_a_composite() {
+        let m = run("FactorInteger[10^71 - 1]").unwrap_err();
+        assert!(m.contains("composite") && m.contains("3^2"), "{m}");
+        assert!(run("EulerPhi[(2^257 - 1)]").unwrap_err().contains("EulerPhi needs the prime factors"));
+        assert_eq!(run("EulerPhi[(10^15 + 37) (10^15 + 91)]").unwrap(), Expr::int(Int::parse("1000000000000126000000000003240").unwrap()));
+        assert!(run("FactorInteger[0]").is_err() && run("FactorInteger[x]").is_err() && run("FactorInteger[1.5]").is_err());
+        let r = run("FactorInteger[-360/7]").unwrap();
+        assert!(factorization_complete(&Expr::rat(Rat::new(Int::from(-360), Int::from(7))), &r));
+        assert!(!factorization_complete(&Expr::from(15), &quod_expr::parse("{{15, 1}}").unwrap()));
+    }
+    #[test]
+    fn guards_instead_of_panics() {
+        for t in ["Table[{}, {}]", "FixedPoint[# + 1 &, 0]", "Expand[(a + b + c + d + e + f)^40]", "Divisors[2^257 - 1]"] {
+            assert!(run(t).is_err(), "{t}");
+        }
+        assert_eq!(run("Join[]"), Ok(Expr::list(vec![])));
+        assert_eq!(run("Subsets[{a, b, c}, 1]").unwrap().to_string(), "{{}, {a}, {b}, {c}}");
+        assert_eq!(run("FixedPoint[Floor[#/2] &, 100, 3]"), Ok(Expr::from(12)));
+    }
 }

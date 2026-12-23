@@ -238,6 +238,14 @@ impl Int {
             Big(n, m) => (*n, m),
         }
     }
+    /// Little-endian limbs of the magnitude.
+    pub(crate) fn limbs(&self) -> Vec<u64> {
+        let mut b = [0];
+        self.parts(&mut b).1.to_vec()
+    }
+    pub(crate) fn from_limbs(m: Vec<u64>) -> Int {
+        Int::from_mag(false, m)
+    }
     pub fn is_zero(&self) -> bool {
         matches!(self.0, Small(0))
     }
@@ -311,6 +319,9 @@ impl Int {
         let (mut x, mut y) = ([0], [0]);
         let (na, a) = self.parts(&mut x);
         let (nb, b) = o.parts(&mut y);
+        if a.len() * b.len() > 4096 {
+            crate::work::spend((a.len().saturating_sub(b.len()) * b.len() / 3) as u64);
+        }
         let (q, r) = mdivrem(a, b);
         (Int::from_mag(na != nb, q), Int::from_mag(na, r))
     }
@@ -565,6 +576,9 @@ impl<'a> Mul<&'a Int> for &Int {
         let (mut x, mut y) = ([0], [0]);
         let (na, a) = self.parts(&mut x);
         let (nb, b) = o.parts(&mut y);
+        if a.len() * b.len() > 4096 {
+            crate::work::spend((a.len() * b.len() / 8) as u64);
+        }
         Int::from_mag(na != nb, mmul(a, b))
     }
 }

@@ -246,6 +246,13 @@ pub fn det(m: &Mat) -> Option<Expr> {
     if m.len() <= 4 {
         return Some(simplify(&leibniz(m)));
     }
+    // Fraction-free elimination keeps symbolic entries polynomial; rref is the fallback.
+    if let Some(d) = det_rational(m) {
+        return Some(d);
+    }
+    if quod_num::work::stopped() {
+        return None;
+    }
     Some(simplify(&rref(m).2))
 }
 /// Determinant by cofactor expansion; also used as an independent check on `rref`.
