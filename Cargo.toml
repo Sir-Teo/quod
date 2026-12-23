@@ -16,6 +16,7 @@ quod-poly = { path = "crates/quod-poly" }
 quod-check = { path = "crates/quod-check" }
 quod-code = { path = "crates/quod-code" }
 quod-kernel = { path = "crates/quod-kernel" }
+quod-numeric = { path = "crates/quod-numeric" }
 quod-engine = { path = "crates/quod-engine" }
 quod-work = { path = "crates/quod-work" }
 quod-life = { path = "crates/quod-life" }
