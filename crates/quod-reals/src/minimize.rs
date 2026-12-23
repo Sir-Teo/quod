@@ -145,3 +145,43 @@ fn inf(pos: bool) -> Expr {
         Expr::call("DirectedInfinity", vec![Expr::from(-1)])
     }
 }
+
+/// The range of an objective at the low end: no feasible point, unbounded, or the exact
+/// minimum or infimum (with whether it is attained).
+pub enum Extent {
+    Infeasible,
+    Unbounded,
+    Value(RealAlg, bool),
+}
+/// The lowest (or, with `max`, highest) value of `f` under the constraints.
+pub fn extent(f: &Expr, cons: &Expr, vars: &[Expr], max: bool) -> Res<Extent> {
+    let t = Expr::sym("\u{1}value");
+    let obj = if max { crate::ex::neg(f) } else { f.clone() };
+    let body = crate::ex::and(vec![cons.clone(), Expr::call("Equal", vec![t.clone(), obj])]);
+    let stmt = Expr::call("Exists", vec![Expr::list(vars.to_vec()), body]);
+    let p = prepare(&stmt, std::slice::from_ref(&t))?;
+    if p.problem.free != 1 {
+        return unsupported("The constraints contain symbols that are not variables.");
+    }
+    let out = cad::solve(&p.problem)?;
+    let mut prev: Option<RealAlg> = None;
+    for l in &out.leaves {
+        let v = l.point.reals()?[0].clone();
+        let sec = l.sections.first().copied().unwrap_or(false);
+        if l.truth {
+            let s = |v: RealAlg| if max { v.neg() } else { v };
+            return Ok(if sec {
+                Extent::Value(s(v), true)
+            } else {
+                match prev {
+                    Some(p) => Extent::Value(s(p), false),
+                    None => Extent::Unbounded,
+                }
+            });
+        }
+        if sec {
+            prev = Some(v);
+        }
+    }
+    Ok(Extent::Infeasible)
+}

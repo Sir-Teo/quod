@@ -138,6 +138,21 @@ fn reduce_inner(e: &Expr, vars: &[Expr]) -> Res<Answer> {
     }
     Ok(a)
 }
+/// The domain of the variables.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Domain {
+    Reals,
+    Integers,
+    Complexes,
+}
+/// Reduce[statement, vars, domain].
+pub fn reduce_in(e: &Expr, vars: &[Expr], dom: Domain) -> Answer {
+    match dom {
+        Domain::Reals => reduce(e, vars),
+        Domain::Integers => crate::integers::reduce_over_integers(e, vars),
+        Domain::Complexes => crate::complex::reduce_complex(e, vars),
+    }
+}
 /// Resolve[statement]: eliminate the quantifiers, keeping every free symbol.
 pub fn resolve(e: &Expr) -> Answer {
     reduce(e, &[])

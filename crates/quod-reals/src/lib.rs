@@ -17,3 +17,5 @@ pub mod answer;
 pub mod reduce;
 pub mod integers;
 pub mod minimize;
+pub mod complex;
+pub mod sos;
