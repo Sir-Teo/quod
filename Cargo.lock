@@ -48,6 +48,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "quod-sums"
+version = "0.1.0"
+dependencies = [
+ "quod-check",
+ "quod-expr",
+ "quod-num",
+ "quod-poly",
+]
+
+[[package]]
 name = "quod-wasm"
 version = "0.1.0"
 dependencies = [

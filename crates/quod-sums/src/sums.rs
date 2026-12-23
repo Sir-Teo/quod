@@ -1,0 +1,1096 @@
+//! Finite and infinite sums, with the reason each answer can be trusted.
+use crate::apart::{apart, quadratic_tail, tail, zeta, Piece};
+use crate::asym::{convergence, power_series, Kind};
+use crate::hyper::{growth, gosper, slopes, Fac, Growth, Term, K};
+use crate::num::{self, C};
+use crate::outcome::{Outcome, Status};
+use crate::prove::{absorb, combine, pieces, prove_sum, SumProof};
+use crate::rf::{con, with_budget, Ctx, RF};
+use crate::util::{self, add, call, div, mul, n as int, neg, pow, powi, sqrt, sub, sym};
+use quod_expr::Expr;
+use quod_num::{Ball, Int, Rat};
+use quod_poly::Poly;
+
+fn context(k: &Expr) -> Ctx {
+    Ctx::new(&[&sym("$n"), k])
+}
+/// F with F(k+1) - F(k) = f(k), by Gosper's algorithm on each group of similar terms.
+/// `None` means no such F of hypergeometric type exists, or the term is outside the method.
+pub fn indefinite(f: &Expr, k: &Expr) -> Option<Expr> {
+    let mut ctx = context(k);
+    let ts = pieces(&mut ctx, &util::tidy(f)).ok()?;
+    let nv = ctx.vars.len();
+    let mut out = vec![];
+    for (t, s) in combine(ts.into_iter().filter(|t| !t.is_zero()).collect()) {
+        let t = t.times(&s);
+        if t.is_zero() {
+            continue;
+        }
+        let y: RF = gosper(&t.ratio(K)?, K, nv)?;
+        out.push(simplest(&ctx, &t.times(&y)));
+    }
+    Some(util::sum(out))
+}
+/// Shift a Gamma factor by one when that swallows a denominator: k k!/k reads k!.
+fn simplest(ctx: &Ctx, t: &Term) -> Expr {
+    absorb(&t.reduced()).expr(ctx)
+}
+/// Collect similar terms of a closed form in n.
+pub fn combine_terms(e: &Expr, n: &Expr) -> Expr {
+    let mut ctx = Ctx::new(&[n, &sym("$k")]);
+    let Ok(ts) = pieces(&mut ctx, e) else { return e.clone() };
+    let ts = ts.into_iter().filter(|t| !t.is_zero()).map(|t| t.reduced()).collect();
+    let v = util::sum(combine(ts).into_iter().filter(|g| !g.1.is_zero()).map(|(t, s)| t.times(&s).reduced().expr(&ctx)).collect());
+    if v.leaves() < e.leaves() { v } else { e.clone() }
+}
+/// Indefinite sum of a rational function using harmonic numbers; the closed form is
+/// F(k) with F(k+1) - F(k) = f(k), proved by partial fractions.
+fn harmonic(f: &Expr, k: &Expr) -> Option<Expr> {
+    let mut ctx = context(k);
+    let r = ctx.read(&util::tidy(f), &[k])?;
+    let (quo, ps) = apart(&r, K)?;
+    let p = quo.iter().enumerate().fold(RF::from(0), |s, (i, c)| s.add(&c.mul(&Poly::var_pow(K, i as u32).into())));
+    let mut out = vec![];
+    let nv = ctx.vars.len();
+    // the part Gosper can do
+    let mut rat = RF::from(0);
+    if !p.is_zero() {
+        rat = rat.add(&p.mul(&gosper(&Term::rational(&p).ratio(K)?, K, nv)?));
+    }
+    // classes c/(k + a)^m with a modulo whole numbers
+    let mut cls: Vec<(u32, RF, RF)> = vec![];
+    for p in &ps {
+        let (a, c) = p.linear(K)?;
+        match cls.iter_mut().find(|x| x.0 == p.power && a.sub(&x.1).constant().is_some_and(|d| d.is_int())) {
+            Some(x) => {
+                // F for 1/(k+a)^m is F for 1/(k+b)^m plus the terms in between
+                let d = a.sub(&x.1).constant()?.to_i64().filter(|d| d.abs() < 500)?;
+                for i in d.min(0)..d.max(0) {
+                    let t = RF::var(K).add(&x.1).add(&i.into()).powi(-(p.power as i64))?.mul(&c);
+                    rat = if d > 0 { rat.add(&t) } else { rat.sub(&t) };
+                }
+                x.2 = x.2.add(&c);
+            }
+            None => cls.push((p.power, a, c)),
+        }
+    }
+    for (m, a, c) in cls.iter().filter(|x| !x.2.is_zero()) {
+        let arg = |s: i64| ctx.expr(&RF::var(K).add(a).add(&s.into()));
+        out.push(mul(&ctx.expr(c), &if a.constant().is_some_and(|a| a.is_int()) {
+            if *m == 1 { call("HarmonicNumber", &[&arg(-1)]) } else { call("HarmonicNumber", &[&arg(-1), &int(*m as i64)]) }
+        } else {
+            let k = Rat::from(Int::factorial(*m as u64 - 1)).recip() * Rat::from(if m % 2 == 1 { 1 } else { -1 });
+            mul(&Expr::rat(k), &call("PolyGamma", &[&int(*m as i64 - 1), &arg(0)]))
+        }));
+    }
+    out.push(ctx.expr(&rat));
+    Some(util::sum(out))
+}
+fn describe(f: &Expr, k: &Expr, lo: &Expr, hi: &Expr) -> String {
+    format!("the sum of {f} for {k} from {lo} to {hi}")
+}
+/// The sum of f for k from lo to hi. Chooses between direct addition, telescoping,
+/// creative telescoping and the infinite-series methods.
+pub fn sum(f: &Expr, k: &Expr, lo: &Expr, hi: &Expr) -> Outcome {
+    let read = describe(f, k, lo, hi);
+    if k.as_sym().is_none() {
+        return Outcome::refused(format!("{k} is not a variable")).read(read);
+    }
+    if f.any(&mut |x| matches!(&**x, quod_expr::Node::Real(_) | quod_expr::Node::Dec(..))) {
+        return Outcome::refused("the term contains rounded decimals; write them as fractions to get an exact answer").read(read);
+    }
+    if lo.contains(k) || hi.contains(k) {
+        return Outcome::refused("a limit may not contain the summation variable").read(read);
+    }
+    let (f, lo, hi) = (util::tidy(f), util::tidy(lo), util::tidy(hi));
+    let o = if hi.is_sym("Infinity") || lo == neg(&sym("Infinity")) { infinite(&f, k, &lo, &hi) } else { finite(&f, k, &lo, &hi) };
+    o.read(read)
+}
+/// Notes that let a reader re-check a telescoping proof by hand.
+fn proof_notes(p: &SumProof, o: Outcome) -> Outcome {
+    let j = p.recurrence.len() - 1;
+    let s: Vec<String> = p.recurrence.iter().enumerate().filter(|x| !x.1.is_int(0)).map(|(i, a)| format!("({a}) S[{}]", add(&p.n, &int(i as i64)))).collect();
+    let mut o = o
+        .note(format!("recurrence: {} == {} for {} >= {}", s.join(" + "), p.boundary, p.n, p.from))
+        .note(format!("certificate: R = {}, with G = R F and sum_j a_j F[{} + j, {}] == G[{2} + 1] - G[{2}]", p.certificate, p.n, p.k));
+    for (n, v) in &p.before {
+        o = o.note(format!("at {} = {n} the sum is {v}", p.n));
+    }
+    let _ = j;
+    o
+}
+fn finite(f: &Expr, k: &Expr, lo: &Expr, hi: &Expr) -> Outcome {
+    if let (Some(a), Some(b)) = (lo.as_i64(), hi.as_i64()) {
+        if b < a {
+            return Outcome::exact(int(0), "the range is empty");
+        }
+        if b - a <= 2000 {
+            if let Some(e) = direct(f, k, a, b) {
+                return Outcome::exact(e, format!("all {} terms were added exactly", b - a + 1));
+            }
+        }
+        if let Some(o) = difference(f, k, lo, hi) {
+            return o;
+        }
+        return Outcome::refused("these terms could not be added exactly");
+    }
+    let vars = hi.variables();
+    let Some(n) = vars.iter().find(|v| *v != k).or(lo.variables().iter().find(|v| *v != k)).cloned() else {
+        return Outcome::refused("the limits must be whole numbers or contain a variable");
+    };
+    let range = |from: i64| [call("Element", &[&n, &sym("Integers")]), call("GreaterEqual", &[&n, &int(from)])];
+    let proof = prove_sum(f, k, lo, hi, &n);
+    if let Ok(p) = &proof {
+        if let Some(c) = &p.closed {
+            let c = combine_terms(c, &n);
+            return proof_notes(p, Outcome::exact(c, "proved by telescoping: a rational-function identity, the end terms and the starting values were all re-checked exactly")).when(range(p.first));
+        }
+    }
+    if let Some(o) = difference(f, k, lo, hi) {
+        return o;
+    }
+    match proof {
+        Ok(p) => {
+            let a = sym("a");
+            let at = |i: i64| Expr::apply(a.clone(), vec![add(&n, &int(i))]);
+            let lhs = util::sum(p.recurrence.iter().enumerate().map(|(i, c)| mul(c, &at(i as i64))).collect());
+            let mut eqs = vec![util::eq(&lhs, &p.boundary)];
+            eqs.extend(p.initial.iter().take(p.recurrence.len().max(2) - 1).enumerate().map(|(i, v)| util::eq(&Expr::apply(a.clone(), vec![int(p.first + i as i64)]), v)));
+            let sys = Expr::list(eqs);
+            if p.from <= p.first {
+                let o = crate::rsolve::rsolve(&sys, &a, &n);
+                if let (Status::Exact, Some(v)) = (o.status, &o.value) {
+                    if !v.any(&mut |x| matches!(x.head_name(), Some("Sum" | "Product"))) {
+                        return proof_notes(&p, Outcome::exact(v.clone(), "the recurrence was proved by creative telescoping, then solved exactly with matching starting values")).when(range(p.first));
+                    }
+                }
+            }
+            let v = Expr::apply(Expr::call("DifferenceRoot", vec![Expr::call("Function", vec![Expr::list(vec![a, n.clone()]), sys])]), vec![n.clone()]);
+            proof_notes(&p, Outcome::exact(v, "no closed form of hypergeometric type with rational data was found, so the sum is given by a proved recurrence and starting values")).when(range(p.first))
+        }
+        Err(e) => Outcome::refused(format!("no closed form was found: {e}")),
+    }
+}
+/// F(hi + 1) - F(lo) for an antidifference that is finite on the whole range.
+fn difference(f: &Expr, k: &Expr, lo: &Expr, hi: &Expr) -> Option<Outcome> {
+    // terms must be finite: only accept denominators nonzero for whole k >= lo
+    let mut ctx = context(k);
+    if let Some(r) = ctx.read(f, &[k]) {
+        if let Some(l) = lo.as_i64() {
+            if crate::rf::linear_roots(&r.d, K).0.iter().any(|x| x.0.constant().is_some_and(|c| c.is_int() && c >= Rat::from(l))) {
+                return Some(Outcome::refused("a term of the sum is infinite: its denominator is zero inside the range"));
+            }
+        }
+    }
+    let (big, why) = match with_budget(20_000_000, || indefinite(f, k)).flatten() {
+        Some(e) => (e, "the terms are differences of neighbouring values of one function (Gosper's algorithm), so everything between the ends cancels"),
+        None => (with_budget(20_000_000, || harmonic(f, k)).flatten()?, "partial fractions turn the sum into harmonic numbers, whose steps are 1/k^m by definition"),
+    };
+    let at = |x: &Expr| util::subst(&big, k, x);
+    let v = sub(&at(&add(hi, &int(1))), &at(lo));
+    let v = util::tidy(&map_harmonic(&v));
+    let v = match hi.variables().first() {
+        Some(n) => combine_terms(&v, n),
+        None => v,
+    };
+    let mut o = Outcome::exact(v, why).note(format!("antidifference: {big}"));
+    if hi.as_i64().is_none() {
+        o = o.when([call("GreaterEqual", &[hi, &sub(lo, &int(1))])]);
+    }
+    Some(o)
+}
+/// HarmonicNumber at small whole numbers has a rational value.
+fn map_harmonic(e: &Expr) -> Expr {
+    if let Some(a) = e.args_of("HarmonicNumber") {
+        if let Some(n) = a[0].as_i64().filter(|n| (0..200).contains(n)) {
+            let m = a.get(1).map_or(Some(1), |m| m.as_i64());
+            if let Some(m) = m {
+                return Expr::rat((1..=n).fold(Rat::zero(), |s, i| s + Rat::from(i).pow(-m)));
+            }
+        }
+    }
+    if let Some([m, q]) = e.args_of("PolyGamma") {
+        if let (true, Some(q)) = (m.is_int(0), q.as_rat()) {
+            if let Some(v) = tail(&Ctx::default(), 1, &q.into()) {
+                return neg(&v);
+            }
+        }
+    }
+    match &**e {
+        quod_expr::Node::Fn(h, a) => Expr::apply(h.clone(), a.iter().map(map_harmonic).collect()),
+        _ => e.clone(),
+    }
+}
+fn direct(f: &Expr, k: &Expr, a: i64, b: i64) -> Option<Expr> {
+    let mut ctx = context(k);
+    if let Ok(t) = Term::read(&mut ctx, f) {
+        let s = with_budget(20_000_000, || (a..=b).try_fold(crate::hyper::Value::zero(), |s, i| s.add(&t.eval(0, i)?)));
+        if let Some(Some(v)) = s {
+            return Some(v.expr(&ctx));
+        }
+        return None;
+    }
+    if b - a > 200 || f.contains(&sym("Infinity")) {
+        return None;
+    }
+    let v = util::sum((a..=b).map(|i| util::subst(f, k, &int(i))).collect());
+    // refuse anything containing a division by zero
+    if v.any(&mut |x| x.args_of("Power").is_some_and(|p| p[0].is_int(0))) { None } else { Some(v) }
+}
+
+// ----- infinite series -----
+
+/// Floating-point value of a convergent series, for cross-checks.
+pub fn nsum(f: &Expr, k: &Expr, lo: i64, env: &[(Expr, C)]) -> Option<C> {
+    let mut ctx = context(k);
+    let term = Term::read(&mut ctx, f).ok();
+    let direct = |i: i64| {
+        let mut e = env.to_vec();
+        e.push((k.clone(), C::re(i as f64)));
+        num::eval(f, &e).filter(|v| v.0.is_finite() && v.1.is_finite())
+    };
+    // Large factorials overflow, so hypergeometric terms are stepped by their ratio.
+    let step = term.as_ref().and_then(|t| t.ratio(K)).and_then(|r| {
+        let r = r.rf();
+        let part = |p: &Poly| p.coeffs(K).iter().map(|c| num::eval(&ctx.poly_expr(c), env)).collect::<Option<Vec<C>>>();
+        Some((part(&r.n)?, part(&r.d)?))
+    });
+    let cache: std::cell::RefCell<Vec<C>> = Default::default();
+    let at = |i: i64| -> Option<C> {
+        let Some((n, d)) = &step else { return direct(i) };
+        let mut v = cache.borrow_mut();
+        while v.len() as i64 <= i - lo {
+            let j = lo + v.len() as i64;
+            let h = |p: &[C]| p.iter().rev().fold(C::re(0.0), |s, c| s.scale(j as f64 - 1.0) + *c);
+            let t = match v.last() {
+                Some(t) if t.abs() > 0.0 && h(d).abs() > 0.0 => *t * h(n) / h(d),
+                _ if j - lo < 60 => direct(j)?,
+                Some(t) => *t,
+                None => return None,
+            };
+            v.push(t);
+        }
+        Some(v[(i - lo) as usize])
+    };
+    let zero = C::re(0.0);
+    // geometric or faster
+    let mut s = zero;
+    let mut big = 0f64;
+    let mut quiet = 0;
+    for i in lo..lo + 160 {
+        let Some(t) = at(i) else { break };
+        s = s + t;
+        big = big.max(t.abs());
+        quiet = if t.abs() < 1e-17 * big { quiet + 1 } else { 0 };
+        if quiet >= 4 {
+            return Some(s);
+        }
+    }
+    let (a, b, c) = (at(lo + 60)?, at(lo + 61)?, at(lo + 62)?);
+    if a.0 * b.0 < 0.0 && b.0 * c.0 < 0.0 {
+        // Cohen, Rodriguez Villegas, Zagier (2000), after skipping some terms
+        let skip = 12;
+        let head = (lo..lo + skip).try_fold(zero, |s, i| Some(s + at(i)?))?;
+        let n = 24;
+        let mut d = (3.0 + 8f64.sqrt()).powi(n);
+        d = (d + 1.0 / d) / 2.0;
+        let (mut b, mut c, mut s) = (-1.0, -d, zero);
+        for i in 0..n as i64 {
+            let sg = if i % 2 == 0 { 1.0 } else { -1.0 };
+            c = b - c;
+            s = s + at(lo + skip + i)?.scale(c * sg);
+            let i = i as f64;
+            b *= (i + n as f64) * (i - n as f64) / ((i + 0.5) * (i + 1.0));
+        }
+        return Some(head + s.scale(1.0 / d));
+    }
+    // power decay: t_k ~ k^theta, tails expand in N^(theta + 1 - j)
+    let theta = term.as_ref().and_then(|t| match growth(&t.ratio(K)?.rf(), K) {
+        Growth::Power { theta, .. } => num::eval(&ctx.expr(&theta), env).map(|c| c.0),
+        _ => None,
+    });
+    let theta = theta.or_else(|| {
+        // p-series read off numerically and rounded to a simple fraction
+        let r = |n: i64| Some((at(2 * n)?.0 / at(n)?.0).log2());
+        let (x, y) = (r(4000)?, r(8000)?);
+        let t = 2.0 * y - x;
+        let q = (t * 12.0).round() / 12.0;
+        if (t - q).abs() < 1e-4 { Some(q) } else { None }
+    })?;
+    if theta >= -1.0 {
+        return None;
+    }
+    let mut tab: Vec<C> = vec![];
+    let (mut s, mut i) = (zero, lo);
+    for j in 0..9 {
+        let stop = lo + (16 << j);
+        while i < stop {
+            s = s + at(i)?;
+            i += 1;
+        }
+        // midpoint bookkeeping: tails in powers of 1/(N + lo) differ only in later terms
+        tab.push(s);
+    }
+    let base: Vec<f64> = (0..9).map(|j| (lo + (16i64 << j)) as f64).collect();
+    // Fit limit + sum c_j N^(theta+1-j) through the last m partial sums; two fits must agree.
+    let fit = |m: usize| -> Option<C> {
+        let o = 9 - m;
+        let mut a: Vec<Vec<f64>> = (o..9)
+            .map(|r| {
+                let mut row = vec![1.0];
+                row.extend((0..m as i32 - 1).map(|j| (base[r] / base[o]).powf(theta + 1.0 - j as f64)));
+                row.extend([tab[r].0, tab[r].1]);
+                row
+            })
+            .collect();
+        for c in 0..m {
+            let p = (c..m).max_by(|x, y| a[*x][c].abs().total_cmp(&a[*y][c].abs()))?;
+            a.swap(c, p);
+            let row = a[c].clone();
+            for (r, o) in a.iter_mut().enumerate() {
+                if r != c {
+                    let k = o[c] / row[c];
+                    o.iter_mut().zip(&row).for_each(|(x, y)| *x -= k * y);
+                }
+            }
+        }
+        Some(C(a[0][m] / a[0][0], a[0][m + 1] / a[0][0]))
+    };
+    let (x, y) = (fit(8)?, fit(7)?);
+    if num::close(x, y, 1e-8) { Some(x) } else { None }
+}
+/// Compare a closed form with the series itself at sample values of the parameters.
+/// Some(true): agrees; Some(false): disagrees; None: could not be evaluated.
+fn agrees(v: &Expr, f: &Expr, k: &Expr, lo: i64) -> Option<bool> {
+    let mut vars = f.variables();
+    vars.retain(|x| x != k);
+    let mut seen = None;
+    for sample in [[0.37, 0.81, 0.23], [-0.29, 0.62, 0.47], [2.3, 3.7, 1.9], [0.11, 0.17, 0.13], [0.21, 1.3, 2.7]] {
+        let env: Vec<(Expr, C)> = vars.iter().zip(sample).map(|(v, x)| (v.clone(), C::re(x))).collect();
+        if vars.len() > 3 {
+            return None;
+        }
+        // the sample must lie inside the region of convergence
+        let numeric = |x: i64| {
+            let mut e = env.clone();
+            e.push((k.clone(), C::re(x as f64)));
+            num::eval(f, &e).map(|c| c.abs())
+        };
+        if !vars.is_empty() && numeric(lo + 121).zip(numeric(lo + 60)).is_some_and(|(a, b)| a > 0.9 * b) {
+            continue;
+        }
+        if let (Some(a), Some(b)) = (num::eval(v, &env), nsum(f, k, lo, &env)) {
+            if !num::close(a, b, 1e-7) {
+                return Some(false);
+            }
+            seen = Some(true);
+        }
+        if vars.is_empty() {
+            break;
+        }
+    }
+    seen
+}
+/// Accept a closed form unless the numbers contradict it.
+fn checked(v: Expr, f: &Expr, k: &Expr, lo: i64, why: &str) -> Option<Outcome> {
+    match agrees(&v, f, k, lo) {
+        Some(false) => None,
+        Some(true) => Some(Outcome::exact(v, why).note("cross-check: adding up the series numerically gives the same value")),
+        None => Some(Outcome::exact(v, why)),
+    }
+}
+fn infinite(f: &Expr, k: &Expr, lo: &Expr, hi: &Expr) -> Outcome {
+    if lo == &neg(&sym("Infinity")) {
+        // split a two-sided sum
+        if hi.is_sym("Infinity") {
+            let a = infinite(f, k, &int(0), hi);
+            let b = infinite(&util::subst(f, k, &neg(k)), k, &int(1), hi);
+            return match (&a.value, &b.value) {
+                (Some(x), Some(y)) if a.status == Status::Exact && b.status == Status::Exact && !x.is_sym("Infinity") && !y.is_sym("Infinity") => {
+                    let mut o = Outcome::exact(combine_const(&add(x, y)), "the two halves were summed separately").when(a.conditions.clone()).note(a.reason.clone());
+                    b.conditions.iter().filter(|c| !a.conditions.contains(c)).for_each(|c| o.conditions.push(c.clone()));
+                    o
+                }
+                _ => Outcome::refused("one half of this two-sided sum could not be done"),
+            };
+        }
+        return infinite(&util::subst(f, k, &neg(k)), k, &neg(hi), &sym("Infinity"));
+    }
+    let Some(l) = lo.as_i64() else {
+        // Sum[f, {k, m, Infinity}]: only by telescoping
+        return match telescope(f, k, lo) {
+            Some(v) => Outcome::exact(v, "the terms are differences of neighbouring values of one function that tends to 0"),
+            None => Outcome::refused("a symbolic lower limit is only supported when the series telescopes"),
+        };
+    };
+    // finiteness of every term
+    let mut ctx = context(k);
+    let term = Term::read(&mut ctx, f);
+    if let Ok(t) = &term {
+        let bad = t.rat.f.iter().filter(|x| x.1 < 0).flat_map(|x| crate::rf::linear_roots(&x.0, K).0).find_map(|r| r.0.constant().filter(|c| c.is_int() && *c >= Rat::from(l)));
+        if let Some(b) = bad {
+            // a zero of another factor may still save the term
+            if t.eval(0, b.to_i64().unwrap_or(l)).is_none() {
+                return Outcome::refused(format!("the term at {k} = {b} is infinite, so the sum is undefined"));
+            }
+        }
+    }
+    let params: Vec<Expr> = f.variables().into_iter().filter(|v| v != k).collect();
+    if !params.is_empty() {
+        // a sum that ends by itself, such as over Binomial[n, k]
+        for n in &params {
+            if let Ok(p) = prove_sum(f, k, lo, hi, n) {
+                if let Some(c) = &p.closed {
+                    let c = combine_terms(c, n);
+                    return proof_notes(&p, Outcome::exact(c, "the terms vanish beyond a point, and the finite sum was proved by telescoping")).when([call("Element", &[n, &sym("Integers")]), call("GreaterEqual", &[n, &int(p.first)])]);
+                }
+            }
+        }
+    }
+    // convergence first
+    let mut conds: Vec<Expr> = vec![];
+    let mut notes = vec![];
+    let c = convergence(f, k);
+    match c.kind {
+        Kind::Diverges => {
+            let far = |i: i64| num::eval(f, &[(k.clone(), C::re(i as f64))]).map(|c| c.0);
+            let sg = far(150).zip(far(151)).zip(far(152)).map(|((a, b), c)| (a.signum() + b.signum() + c.signum()) as i64);
+            let same = c.test != "term test" || sg.is_some_and(|s| s.abs() == 3);
+            let v = match sg {
+                Some(3) if same => sym("Infinity"),
+                Some(-3) if same => neg(&sym("Infinity")),
+                _ => sym("Indeterminate"),
+            };
+            return Outcome::exact(v, format!("the series diverges ({}): {}", c.test, c.reason));
+        }
+        Kind::Absolute | Kind::Conditional => {
+            notes.push(format!("{} ({}): {}", if c.kind == Kind::Absolute { "converges absolutely" } else { "converges conditionally" }, c.test, c.reason));
+        }
+        Kind::Depends => conds.push(c.condition.clone().unwrap()),
+        Kind::Unknown => {
+            if params.is_empty() {
+                return Outcome::refused("whether this series converges could not be decided, so no value is claimed");
+            }
+            let ps = params.iter().find_map(|x| power_series(f, k, x).ok());
+            match ps {
+                Some(p) => {
+                    if p.interval.is_sym("True") {
+                        notes.push(p.reason);
+                    } else {
+                        conds.push(p.interval);
+                        notes.push(p.reason);
+                    }
+                }
+                None => match term.as_ref().ok().and_then(|t| Some(growth(&t.ratio(K)?.rf(), K))) {
+                    Some(Growth::Fast) => notes.push("the ratio of neighbouring terms tends to 0, so the series converges for all parameter values".into()),
+                    Some(Growth::Power { limit, theta }) if limit != RF::from(1) => {
+                        let _ = theta;
+                        conds.push(Expr::call("Less", vec![call("Abs", &[&ctx.expr(&limit)]), int(1)]));
+                    }
+                    Some(Growth::Power { theta, .. }) => conds.push(Expr::call("Greater", vec![neg(&ctx.expr(&theta)), int(1)])),
+                    _ => return Outcome::refused("whether this series converges could not be decided, so no value is claimed"),
+                },
+            }
+        }
+    }
+    let finish = |mut o: Outcome| {
+        o.conditions.extend(conds.clone());
+        o.notes.extend(notes.clone());
+        o
+    };
+    if let Some(v) = with_budget(30_000_000, || telescope(f, k, lo)).flatten() {
+        if let Some(o) = checked(v, f, k, l, "the terms are differences of neighbouring values of one function that tends to 0 (Gosper's algorithm)") {
+            return finish(o);
+        }
+    }
+    let known = with_budget(30_000_000, || {
+        let t = term.as_ref().ok()?;
+        rational_series(t, &ctx, l)
+            .and_then(|(v, why)| checked(v, f, k, l, why))
+            .or_else(|| hypergeometric(t, &ctx, l).and_then(|(v, why)| checked(v, f, k, l, &why)))
+    })
+    .flatten()
+    .or_else(|| special(f, k, l).and_then(|(v, why)| checked(v, f, k, l, why)));
+    if let Some(o) = known {
+        return finish(o);
+    }
+    if params.is_empty() {
+        if let Ok(t) = &term {
+            if let Some(v) = enclosure(t, &ctx, l, 30) {
+                return finish(Outcome::new(v, Status::Enclosed, "no closed form was found; the digits are guaranteed by interval arithmetic and a geometric bound on the rest of the series"));
+            }
+        }
+        if let Some(v) = nsum(f, k, l, &[]) {
+            return finish(Outcome::estimate(Expr::real(v.0), "no closed form was found; this is an extrapolated numerical value, not a guaranteed one"));
+        }
+    }
+    finish(Outcome::refused("the series converges, but no closed form was found"))
+}
+/// -G(lo) when the antidifference G tends to 0, or the limit minus G(lo).
+fn telescope(f: &Expr, k: &Expr, lo: &Expr) -> Option<Expr> {
+    let mut ctx = context(k);
+    let ts = pieces(&mut ctx, f).ok()?;
+    let nv = ctx.vars.len();
+    let at = {
+        let r = ctx.read(lo, &[k])?;
+        r.poly()?.clone()
+    };
+    let mut out = vec![];
+    for (t, s) in combine(ts) {
+        let t = t.times(&s);
+        if t.is_zero() {
+            continue;
+        }
+        let y = gosper(&t.ratio(K)?, K, nv)?;
+        let g = absorb(&t.times(&y).reduced());
+        // limit of G
+        if g.gam.is_empty() && g.pows.is_empty() {
+            let r = g.rat.rf();
+            let (a, b) = (r.n.degree(K), r.d.degree(K));
+            if a > b {
+                return None;
+            }
+            if a == b {
+                out.push(ctx.expr(&RF::new(r.n.lc(K), r.d.lc(K))));
+            }
+        } else {
+            match growth(&g.ratio(K)?.rf(), K) {
+                Growth::Fast => {}
+                Growth::Power { limit, theta } => match limit.constant().map(|c| c.abs().cmp(&Rat::one())) {
+                    Some(std::cmp::Ordering::Less) => {}
+                    Some(std::cmp::Ordering::Equal) if theta.constant()?.is_neg() => {}
+                    None if !limit.has_var(K) && limit.nvars() > 0 => {} // the caller states |limit| < 1
+                    _ => return None,
+                },
+                Growth::Blow => return None,
+            }
+        }
+        out.push(neg(&g.subst(K, &at)?.reduced().expr(&ctx)));
+    }
+    let v = util::sum(out);
+    if v.any(&mut |x| x.args_of("Power").is_some_and(|p| p[0].is_int(0))) { None } else { Some(util::tidy(&v)) }
+}
+/// z with t(k) = R(k) z^k, if the term has that shape.
+fn geometric_part(t: &Term) -> Option<RF> {
+    if !t.gam.is_empty() {
+        return None;
+    }
+    let mut z = RF::from(1);
+    for (b, x) in &t.pows {
+        let (_, s, _) = slopes(x)?;
+        z = z.mul(&RF::from(b.clone()).powi(s)?);
+    }
+    Some(z)
+}
+fn rational_series(t: &Term, ctx: &Ctx, lo: i64) -> Option<(Expr, &'static str)> {
+    let t = &t.reduced();
+    let z = geometric_part(t)?;
+    // constant left over from the powers
+    let mut scale = Term { rat: Fac::one(), pows: t.pows.clone(), gam: vec![] }.eval(0, 0)?.r;
+    let r = t.rat.rf();
+    let nv = ctx.vars.len();
+    let minus = z == RF::from(-1);
+    let (quo, ps) = apart(&r, K)?;
+    let zero_free = |a: &RF| a.constant().is_none_or(|a| !a.is_int() || a > Rat::from(-lo));
+    let mut out = vec![];
+    if z == RF::from(1) || minus {
+        if !quo.is_empty() {
+            return None;
+        }
+        for p in &ps {
+            if p.q.degree(K) == 2 && !minus {
+                out.push(quadratic_tail(ctx, p, K, lo)?);
+                continue;
+            }
+            let (a, c) = p.linear(K)?;
+            let m = p.power;
+            if !zero_free(&a) {
+                return None;
+            }
+            let q = a.add(&lo.into());
+            if minus {
+                let half: RF = Rat::frac(1, 2).into();
+                let (x, y) = (tail(ctx, m, &q.mul(&half))?, tail(ctx, m, &q.add(&1.into()).mul(&half))?);
+                let s = Rat::from(2).pow(-(m as i64)) * Rat::from(if lo % 2 == 0 { 1 } else { -1 });
+                out.push(mul(&ctx.expr(&c.mul(&s.into())), &util::expand(&sub(&x, &y))));
+            } else {
+                out.push(util::expand(&mul(&ctx.expr(&c), &tail(ctx, m, &q)?)));
+            }
+        }
+        let v = combine_const(&util::expand(&mul(&ctx.expr(&scale), &util::sum(out))));
+        return Some((v, if minus { "splitting even and odd terms gives values of the zeta and digamma functions at known points" } else { "partial fractions reduce it to values of the zeta, digamma or cotangent functions at known points" }));
+    }
+    // |z| < 1: polylogarithms
+    let ze = ctx.expr(&z);
+    let p = quo.iter().enumerate().fold(RF::from(0), |s, (i, c)| s.add(&c.mul(&Poly::var_pow(K, i as u32).into())));
+    if !p.is_zero() {
+        let mut u = Term { rat: Fac::from_rf(&p), pows: t.pows.clone(), gam: vec![] };
+        let y = gosper(&u.ratio(K)?, K, nv)?;
+        u = u.times(&y);
+        out.push(neg(&u.subst(K, &con(lo))?.reduced().expr(ctx)));
+        // the leftover constant is already inside u
+        if !scale.is_zero() {
+            let k = out.pop()?;
+            out.push(div(&k, &ctx.expr(&scale)));
+        }
+    }
+    for p in &ps {
+        let (a, c) = p.linear(K)?;
+        if !zero_free(&a) {
+            return None;
+        }
+        out.push(mul(&ctx.expr(&c), &lerch(ctx, &ze, p, &a, lo)?));
+    }
+    if scale.is_zero() {
+        scale = RF::from(0);
+    }
+    let v = util::expand(&mul(&ctx.expr(&scale), &util::sum(out)));
+    let short = mul(&ctx.expr(&scale), &v);
+    let _ = short;
+    Some((v, "partial fractions reduce it to a geometric series and to logarithms or polylogarithms, by definition of those functions"))
+}
+/// sum_{k>=lo} z^k/(k+a)^m
+fn lerch(ctx: &Ctx, z: &Expr, p: &Piece, a: &RF, lo: i64) -> Option<Expr> {
+    let m = p.power as i64;
+    let first = |upto: i64, den: &dyn Fn(i64) -> Rat| util::sum((0..upto).map(|j| mul(&powi(z, j), &Expr::rat(den(j).pow(-m)))).collect());
+    match a.constant() {
+        Some(a) if a.is_int() => {
+            // j = k + a from lo + a >= 1
+            let (a, s) = (a.to_i64()?, a.to_i64()? + lo);
+            if s > 200 {
+                return None;
+            }
+            let li = if m == 1 { neg(&call("Log", &[&sub(&int(1), z)])) } else { polylog(m, z) };
+            let head = util::sum((1..s).map(|j| mul(&powi(z, j), &Expr::rat(Rat::from(j).pow(-m)))).collect());
+            Some(mul(&powi(z, -a), &sub(&li, &head)))
+        }
+        Some(a) if a.den() == &Int::from(2) => {
+            // k + a = (2 j + 1)/2 with j = k + a - 1/2
+            let s = (&a - &Rat::frac(1, 2)).to_i64()?;
+            if !(0..200).contains(&(lo + s)) {
+                return None;
+            }
+            let (w, negative) = root_of(z);
+            let full = if m == 1 {
+                div(&call(if negative { "ArcTan" } else { "ArcTanh" }, &[&w]), &w)
+            } else if !negative {
+                div(&sub(&polylog(m, &w), &polylog(m, &neg(&w))), &mul(&int(2), &w))
+            } else {
+                return None;
+            };
+            let head = first(lo + s, &|j| Rat::from(2 * j + 1));
+            Some(util::product(vec![powi(z, -s), powi(&int(2), m), sub(&full, &head)]))
+        }
+        _ => Some(mul(&powi(z, lo), &Expr::call("LerchPhi", vec![z.clone(), int(m), ctx.expr(&a.add(&lo.into()))]))),
+    }
+}
+fn polylog(m: i64, z: &Expr) -> Expr {
+    if m == 2 && z.as_rat() == Some(Rat::frac(1, 2)) {
+        let l = call("Log", &[&int(2)]);
+        return sub(&div(&powi(&sym("Pi"), 2), &int(12)), &div(&powi(&l, 2), &int(2)));
+    }
+    call("PolyLog", &[&int(m), z])
+}
+/// w with z = w^2, or z = -w^2 (second result true).
+pub(crate) fn root_of(z: &Expr) -> (Expr, bool) {
+    let (c, t) = util::coeff(z);
+    let negative = c.is_neg();
+    let a = if negative { neg(z) } else { z.clone() };
+    let mut w = vec![sqrt(&Expr::rat(c.abs()))];
+    for f in t.args_of("Times").map_or(vec![t.clone()], |v| v.to_vec()) {
+        match f.args_of("Power") {
+            Some([b, e]) if e.as_i64().is_some_and(|e| e % 2 == 0) => w.push(powi(b, e.as_i64().unwrap() / 2)),
+            _ if f.is_int(1) => {}
+            _ => return (sqrt(&a), negative),
+        }
+    }
+    (util::product(w), negative)
+}
+/// Gather logs and constants once more.
+fn combine_const(e: &Expr) -> Expr {
+    util::tidy(&util::expand(e))
+}
+
+// ----- hypergeometric series -----
+struct Pfq {
+    a: Vec<RF>,
+    b: Vec<RF>,
+    z: RF,
+}
+/// Write a ratio as prod (k + a_i)/prod (k + b_j) * z/(k + 1) after shifting k by lo.
+fn pfq(r: &Fac, lo: i64) -> Option<Pfq> {
+    let r = r.shift(K, lo);
+    let mut z = RF::from(r.c.clone());
+    let (mut a, mut b) = (vec![], vec![]);
+    for (p, e) in &r.f {
+        match p.degree(K) {
+            0 => z = z.mul(&RF::from(p.clone()).powi(*e)?),
+            1 => {
+                let c = p.coeffs(K);
+                z = z.mul(&RF::from(c[1].clone()).powi(*e)?);
+                let v = RF::new(c[0].clone(), c[1].clone());
+                (0..e.abs()).for_each(|_| if *e > 0 { a.push(v.clone()) } else { b.push(v.clone()) });
+            }
+            _ => return None,
+        }
+    }
+    match b.iter().position(|x| x == &RF::from(1)) {
+        Some(i) => {
+            b.remove(i);
+        }
+        None => a.push(RF::from(1)),
+    }
+    let key = |x: &RF| (x.constant().is_none(), x.constant());
+    a.sort_by(|x, y| key(x).cmp(&key(y)));
+    b.sort_by(|x, y| key(x).cmp(&key(y)));
+    Some(Pfq { a, b, z })
+}
+fn hypergeometric(t: &Term, ctx: &Ctx, lo: i64) -> Option<(Expr, String)> {
+    let t = t.reduced();
+    // P(k) b_k: apply P(z d/dz) to the series of b_k
+    let (mut p, mut base) = (Fac::one(), t.clone());
+    base.rat.f.retain(|(q, e)| {
+        let take = *e > 0 && q.has_var(K);
+        if take {
+            p.f.push((q.clone(), *e));
+        }
+        !take
+    });
+    if !p.f.is_empty() {
+        if let Some(v) = with_polynomial(&base, &p.part(1), ctx, lo) {
+            return Some((v, "the series is a polynomial in the index times a known series, which differentiation handles".into()));
+        }
+    }
+    let h = pfq(&t.ratio(K)?, lo)?;
+    // skip leading zeros
+    let first = t.eval(0, lo)?;
+    if first.r.is_zero() {
+        return None;
+    }
+    let c = first.expr(ctx);
+    let z = ctx.expr(&h.z);
+    if let Some((v, why)) = closed_pfq(&h, &z, ctx) {
+        return Some((util::tidy(&spread(&c, &v)), why));
+    }
+    let l = |v: &[RF]| Expr::list(v.iter().map(|x| ctx.expr(x)).collect());
+    let v = mul(&c, &Expr::call("HypergeometricPFQ", vec![l(&h.a), l(&h.b), z]));
+    Some((v, "the ratio of neighbouring terms matches a generalized hypergeometric series, whose name is the answer".into()))
+}
+fn spread(c: &Expr, v: &Expr) -> Expr {
+    match v.args_of("Plus") {
+        Some(a) => util::sum(a.iter().map(|x| mul(c, x)).collect()),
+        None => mul(c, v),
+    }
+}
+fn with_polynomial(base: &Term, p: &Poly, ctx: &Ctx, lo: i64) -> Option<Expr> {
+    if p.degree(K) > 8 {
+        return None;
+    }
+    // zeros of P may have hidden terms with k < lo; sum b_k from lo as is
+    let h = pfq(&base.ratio(K)?, lo)?;
+    let first = base.eval(0, lo)?;
+    if first.r.is_zero() {
+        return None;
+    }
+    let y = sym("$z");
+    let (v, _) = closed_pfq(&h, &y, ctx)?;
+    // sum b_k (z/z0)^k from lo: z^lo C(z) with C evaluated through theta = z d/dz
+    let g = mul(&powi(&y, lo), &v);
+    let cs = p.coeffs(K);
+    let mut th = g;
+    let mut acc = vec![];
+    for (i, c) in cs.iter().enumerate() {
+        if i > 0 {
+            th = util::expand(&mul(&y, &util::tidy(&quod_check::diff(&th, &y)?)));
+        }
+        acc.push(mul(&ctx.poly_expr(c), &th));
+    }
+    let z = ctx.expr(&h.z);
+    let s = util::subst(&util::sum(acc), &y, &z);
+    let s = spread(&div(&first.expr(ctx), &powi(&z, lo)), &s);
+    Some(util::tidy(&util::expand(&s)))
+}
+fn closed_pfq(h: &Pfq, z: &Expr, ctx: &Ctx) -> Option<(Expr, String)> {
+    let one = int(1);
+    let q = |n: i64, d: i64| Rat::frac(n, d);
+    let num = |v: &[RF]| v.iter().map(|x| x.constant()).collect::<Option<Vec<Rat>>>();
+    let nums = num(&h.a).zip(num(&h.b));
+    let (w, negative) = root_of(z);
+    let f = |s: &str, x: &Expr| call(s, &[x]);
+    let named = |v: Expr, s: &str| Some((v, format!("the terms are those of the Taylor series of {s}")));
+    match (h.a.len(), h.b.len()) {
+        (0, 0) => return named(util::exp(z), "the exponential function"),
+        (1, 0) => return named(pow(&sub(&one, z), &neg(&ctx.expr(&h.a[0]))), "a power of 1 - z (the binomial series)"),
+        _ => {}
+    }
+    if let Some((a, b)) = &nums {
+        let is = |x: &[Rat], y: &[Rat]| a == x && b == y;
+        let r = |e: &Expr| sqrt(&sub(&one, e));
+        if is(&[], &[q(1, 2)]) {
+            return named(f(if negative { "Cos" } else { "Cosh" }, &mul(&int(2), &w)), "cosine or hyperbolic cosine");
+        }
+        if is(&[], &[q(3, 2)]) {
+            let x = mul(&int(2), &w);
+            return named(div(&f(if negative { "Sin" } else { "Sinh" }, &x), &x), "sine or hyperbolic sine");
+        }
+        if a.is_empty() && b.len() == 1 && b[0].is_int() && b[0] > Rat::zero() {
+            let n = b[0].to_i64()? - 1;
+            let c = Expr::int(Int::factorial(n as u64));
+            let x = mul(&int(2), &w);
+            return named(util::product(vec![c, powi(&w, -n), call(if negative { "BesselJ" } else { "BesselI" }, &[&int(n), &x])]), "a Bessel function");
+        }
+        if is(&[q(1, 1)], &[q(2, 1)]) {
+            return named(div(&sub(&util::exp(z), &one), z), "(E^z - 1)/z");
+        }
+        if a.len() == 1 && a[0].is_one() && b.len() == 1 && b[0].is_int() && b[0] > Rat::from(2) && b[0] < Rat::from(30) {
+            // (n-1)! z^(1-n) (e^z - first terms)
+            let n = b[0].to_i64()?;
+            let head = util::sum((0..n - 1).map(|j| div(&powi(z, j), &Expr::int(Int::factorial(j as u64)))).collect());
+            return named(util::expand(&util::product(vec![Expr::int(Int::factorial(n as u64 - 1)), powi(z, 1 - n), sub(&util::exp(z), &head)])), "the exponential function without its first terms");
+        }
+        if is(&[q(1, 2)], &[q(3, 2)]) {
+            return named(util::product(vec![Expr::frac(1, 2), sqrt(&sym("Pi")), f(if negative { "Erf" } else { "Erfi" }, &w), powi(&w, -1)]), "the error function");
+        }
+        let s2 = |x: &[(i64, i64)]| x.iter().map(|p| q(p.0, p.1)).collect::<Vec<_>>();
+        if is(&s2(&[(1, 1), (1, 1)]), &s2(&[(2, 1)])) {
+            return named(neg(&div(&f("Log", &sub(&one, z)), z)), "the logarithm");
+        }
+        if is(&s2(&[(1, 2), (1, 1)]), &s2(&[(3, 2)])) {
+            return named(div(&f(if negative { "ArcTan" } else { "ArcTanh" }, &w), &w), "the inverse tangent");
+        }
+        let arcsin = f(if negative { "ArcSinh" } else { "ArcSin" }, &w);
+        if is(&s2(&[(1, 2), (1, 2)]), &s2(&[(3, 2)])) {
+            return named(div(&arcsin, &w), "the inverse sine");
+        }
+        if is(&s2(&[(1, 1), (1, 1)]), &s2(&[(3, 2)])) {
+            return named(div(&arcsin, &mul(&w, &r(z))), "ArcSin[x]/Sqrt[1 - x^2]");
+        }
+        if is(&s2(&[(1, 1), (1, 1)]), &s2(&[(1, 2)])) {
+            let sg = if negative { -1 } else { 1 };
+            return named(add(&powi(&sub(&one, z), -1), &util::product(vec![int(sg), w, arcsin, pow(&sub(&one, z), &Expr::frac(-3, 2))])), "the derivative of ArcSin[x]/Sqrt[1 - x^2]");
+        }
+        if is(&s2(&[(1, 1), (1, 1), (1, 1)]), &s2(&[(3, 2), (2, 1)])) {
+            let sg = if negative { -1 } else { 1 };
+            return named(util::product(vec![int(sg), powi(&arcsin, 2), powi(z, -1)]), "the square of the inverse sine");
+        }
+        if is(&s2(&[(1, 2), (1, 1)]), &s2(&[(2, 1)])) {
+            return named(div(&int(2), &add(&one, &r(z))), "2/(1 + Sqrt[1 - z])");
+        }
+        if is(&s2(&[(1, 1), (1, 1), (3, 2)]), &s2(&[(2, 1), (2, 1)])) {
+            return named(util::product(vec![int(-4), powi(z, -1), f("Log", &div(&add(&one, &r(z)), &int(2)))]), "the logarithm of 1 + Sqrt[1 - z]");
+        }
+        if is(&s2(&[(1, 2), (1, 2)]), &s2(&[(1, 1)])) && !z.is_int(1) {
+            return named(util::product(vec![int(2), powi(&sym("Pi"), -1), f("EllipticK", z)]), "the complete elliptic integral K");
+        }
+    }
+    // Theorems at z = 1 and z = -1.
+    let g = |x: &RF| f("Gamma", &ctx.expr(x));
+    if h.a.len() == 2 && h.b.len() == 1 && z.is_int(1) {
+        let (a, b, c) = (&h.a[0], &h.a[1], &h.b[0]);
+        let s = c.sub(a).sub(b);
+        let bad = |x: &RF| x.constant().is_some_and(|x| x.is_int() && x <= Rat::zero());
+        if bad(c) || s.constant().is_some_and(|s| s <= Rat::zero()) {
+            return None;
+        }
+        if bad(&c.sub(a)) || bad(&c.sub(b)) {
+            return Some((int(0), "Gauss's theorem for the hypergeometric series at 1".into()));
+        }
+        return Some((util::product(vec![g(c), g(&s), powi(&g(&c.sub(a)), -1), powi(&g(&c.sub(b)), -1)]), "Gauss's theorem for the hypergeometric series at 1".into()));
+    }
+    if h.a.len() == 2 && h.b.len() == 1 && z.is_int(-1) {
+        for (a, b) in [(&h.a[0], &h.a[1]), (&h.a[1], &h.a[0])] {
+            if h.b[0] == a.sub(b).add(&1.into()) {
+                let half = a.mul(&Rat::frac(1, 2).into()).add(&1.into());
+                return Some((
+                    util::product(vec![g(&h.b[0]), g(&half), powi(&g(&a.add(&1.into())), -1), powi(&g(&half.sub(b)), -1)]),
+                    "Kummer's theorem for the hypergeometric series at -1".into(),
+                ));
+            }
+        }
+    }
+    if h.a.len() == 3 && h.b.len() == 2 && z.is_int(1) {
+        for (i, j, l) in [(0, 1, 2), (1, 0, 2), (2, 0, 1)] {
+            let (a, b, c) = (&h.a[i], &h.a[j], &h.a[l]);
+            let (x, y) = (a.sub(b).add(&1.into()), a.sub(c).add(&1.into()));
+            if h.b == [x.clone(), y.clone()] || h.b == [y.clone(), x.clone()] {
+                let hf = a.mul(&Rat::frac(1, 2).into()).add(&1.into());
+                let top = [&hf, &x, &y, &hf.sub(b).sub(c)];
+                let bot = [&a.add(&1.into()), &hf.sub(b), &hf.sub(c), &x.sub(c)];
+                let pole = |x: &RF| x.constant().is_some_and(|x| x.is_int() && x <= Rat::zero());
+                if top.iter().chain(&bot).any(|x| pole(x)) {
+                    continue;
+                }
+                let mut v: Vec<Expr> = top.iter().map(|x| g(x)).collect();
+                v.extend(bot.iter().map(|x| powi(&g(x), -1)));
+                return Some((util::product(v), "Dixon's theorem for the well-poised series 3F2 at 1".into()));
+            }
+        }
+    }
+    None
+}
+/// p-series with a symbolic exponent, logarithmic and harmonic-number series.
+fn special(f: &Expr, k: &Expr, lo: i64) -> Option<(Expr, &'static str)> {
+    let (c, t) = util::coeff(f);
+    let c = Expr::rat(c);
+    let fs = t.args_of("Times").map_or(vec![t.clone()], |v| v.to_vec());
+    let (konst, fs): (Vec<Expr>, Vec<Expr>) = fs.into_iter().partition(|g| !g.contains(k));
+    let c = mul(&c, &util::product(konst));
+    let head = |g: &dyn Fn(i64) -> Expr| util::sum((1..lo).map(g).collect());
+    let exponent = |g: &Expr| -> Option<Expr> { g.args_of("Power").filter(|v| &v[0] == k && !v[1].contains(k)).map(|v| neg(&v[1])).or(if g == k { Some(int(-1)) } else { None }) };
+    if lo < 1 {
+        return None;
+    }
+    if let [g] = &fs[..] {
+        let p = exponent(g)?;
+        return Some((mul(&c, &sub(&call("Zeta", &[&p]), &head(&|i| util::pow(&int(i), &neg(&p))))), "it is the defining series of the zeta function"));
+    }
+    if let [x, y] = &fs[..] {
+        for (g, h) in [(x, y), (y, x)] {
+            let Some(p) = exponent(g) else { continue };
+            // (-1)^(k + s) k^-p
+            if h == &call("Log", &[k]) {
+                let d = Expr::apply(Expr::apply(Expr::call("Derivative", vec![int(1)]), vec![sym("Zeta")]), vec![p.clone()]);
+                return Some((mul(&c, &sub(&neg(&d), &head(&|i| mul(&call("Log", &[&int(i)]), &util::pow(&int(i), &neg(&p)))))), "differentiating the zeta series term by term brings down -Log[k]"));
+            }
+            if let Some([b, e]) = h.args_of("Power") {
+                if b.is_int(-1) {
+                    let s = sub(e, k).as_i64().or(add(e, k).as_i64())?;
+                    let sg = int(if s % 2 == 0 { -1 } else { 1 });
+                    let eta = mul(&sub(&int(1), &pow(&int(2), &sub(&int(1), &p))), &call("Zeta", &[&p]));
+                    let first = head(&|i| mul(&int(if i % 2 == 1 { 1 } else { -1 }), &util::pow(&int(i), &neg(&p))));
+                    return Some((util::product(vec![c, sg, sub(&eta, &first)]), "removing twice the even terms from the zeta series gives the alternating one"));
+                }
+            }
+            // Euler: sum H_k/k^q
+            if let (true, Some(q)) = (h == &call("HarmonicNumber", &[k]) && lo == 1, p.as_i64().filter(|q| (2..=20).contains(q))) {
+                let mut v = vec![mul(&Expr::frac(q + 2, 2), &zeta(q + 1))];
+                v.extend((1..q - 1).map(|j| util::product(vec![Expr::frac(-1, 2), zeta(j + 1), zeta(q - j)])));
+                return Some((mul(&c, &util::sum(v)), "Euler's formula for sums of harmonic numbers over powers"));
+            }
+        }
+    }
+    None
+}
+/// Guaranteed digits of a series whose term ratio tends to a rational limit below 1 in size.
+fn enclosure(t: &Term, ctx: &Ctx, lo: i64, digits: u32) -> Option<Expr> {
+    if ctx.vars.len() > 2 {
+        return None;
+    }
+    let r = t.ratio(K)?.rf();
+    let limit = match growth(&r, K) {
+        Growth::Fast => Rat::zero(),
+        Growth::Power { limit, .. } => limit.constant()?.abs(),
+        Growth::Blow => return None,
+    };
+    if limit >= Rat::one() {
+        return None;
+    }
+    let rho = (&limit + &Rat::one()) / Rat::from(2);
+    // rho^2 d^2 - n^2 has only non-negative coefficients after a shift: |ratio| <= rho from there on
+    let gap = r.d.mul(&r.d).scale(&(&rho * &rho)).sub(&r.n.mul(&r.n));
+    let mut from = lo.max(1);
+    while crate::rf::shift(&gap, K, from).terms().any(|x| x.1.is_neg()) {
+        from *= 2;
+        if from > 100_000 {
+            return None;
+        }
+    }
+    let p = digits as usize * 4 + 80;
+    let first = t.eval(0, lo)?;
+    let c = first.r.constant()?;
+    if !first.left.is_empty() || c.is_zero() {
+        return None;
+    }
+    let (mut term, mut s) = (Ball::rat(&c, p), Ball::from_i64(0, p));
+    for k in lo..lo + 40_000 {
+        s = s.add(&term);
+        let x = Rat::from(k);
+        let q = r.at(K, &x)?.constant()?;
+        term = term.mul(&Ball::rat(&q, p));
+        if k + 1 >= from {
+            // |rest| <= |t_{k+1}|/(1 - rho)
+            let b = Rat::new(term.mid.abs() + &term.rad, Int::ONE.shl(p)) / (Rat::one() - &rho);
+            if b.is_zero() || b < Rat::from(10).pow(-(digits as i64) - 6) {
+                let s = s.add(&Ball::interval(&-&b, &b, p));
+                return s.round_digits(digits as usize).map(|v| Expr::dec(v, digits));
+            }
+        }
+    }
+    None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use quod_expr::parse;
+    #[test]
+    fn show() {
+        for (s, lo, hi) in [
+            ("1/k", "1", "n"),
+            ("1/k^2", "1", "n"),
+            ("1/(2k+1)", "0", "n"),
+            ("(2k+3)/(k(k+1)(k+2))", "1", "n"),
+            ("k^4", "1", "n"),
+            ("Binomial[n-k,k]", "0", "n"),
+            ("Binomial[n,k]^3", "0", "n"),
+            ("k^2 x^k", "0", "n"),
+            ("1/k!", "0", "n"),
+            ("k^2", "1", "100"),
+            ("1/k^2", "1", "Infinity"),
+            ("1/k", "1", "Infinity"),
+            ("1/k^4", "3", "Infinity"),
+            ("1/k^3", "1", "Infinity"),
+            ("1/(k(k+1))", "1", "Infinity"),
+            ("1/(k^2+1)", "0", "Infinity"),
+            ("1/(k^2+a^2)", "1", "Infinity"),
+            ("1/(k^2+k+1)", "0", "Infinity"),
+            ("1/(4k^2-1)", "1", "Infinity"),
+            ("1/((3k+1)(3k+2))", "0", "Infinity"),
+            ("(-1)^k/(2k+1)", "0", "Infinity"),
+            ("(-1)^k/(2k+1)^2", "0", "Infinity"),
+            ("(-1)^(k+1)/k", "1", "Infinity"),
+            ("(-1)^k/(3k+1)", "0", "Infinity"),
+            ("1/2^k", "0", "Infinity"),
+            ("k^2/2^k", "0", "Infinity"),
+            ("1/(k 2^k)", "1", "Infinity"),
+            ("1/(k^2 2^k)", "1", "Infinity"),
+            ("x^k", "0", "Infinity"),
+            ("k x^k", "0", "Infinity"),
+            ("x^k/k", "1", "Infinity"),
+            ("x^k/k!", "0", "Infinity"),
+            ("k^3/k!", "0", "Infinity"),
+            ("(-1)^k x^(2k)/(2k)!", "0", "Infinity"),
+            ("(-1)^k x^(2k+1)/(2k+1)!", "0", "Infinity"),
+            ("(-1)^k x^(2k+1)/(2k+1)", "0", "Infinity"),
+            ("x^(2k+1)/(k! (2k+1))", "0", "Infinity"),
+            ("1/k!^2", "0", "Infinity"),
+            ("1/Binomial[2k,k]", "0", "Infinity"),
+            ("1/(k^2 Binomial[2k,k])", "1", "Infinity"),
+            ("1/(k Binomial[2k,k])", "1", "Infinity"),
+            ("Binomial[2k,k] x^k", "0", "Infinity"),
+            ("Binomial[2k,k] x^k/(k+1)", "0", "Infinity"),
+            ("Binomial[2k,k]^2/16^k/(k+1)", "0", "Infinity"),
+            ("Binomial[2k,k]/(4^k (2k+1))", "0", "Infinity"),
+            ("Binomial[a,k] x^k", "0", "Infinity"),
+            ("1/k^p", "1", "Infinity"),
+            ("(-1)^(k+1)/k^s", "1", "Infinity"),
+            ("HarmonicNumber[k]/k^2", "1", "Infinity"),
+            ("1/(k!+0) k!^2/(2k)! k!", "0", "Infinity"),
+            ("k!^3/(3k)!", "0", "Infinity"),
+            ("1/k^(3/2)", "1", "Infinity"),
+            ("Log[k]/k^2", "1", "Infinity"),
+            ("Sin[1/k]", "1", "Infinity"),
+            ("(-1)^k", "0", "Infinity"),
+            ("1/(k-3)", "1", "Infinity"),
+            ("1/(k^2+1)", "-Infinity", "Infinity"),
+            ("1/(k (k+x))", "1", "Infinity"),
+            ("k/((2k)!)", "0", "Infinity"),
+            ("(4k+1) k!/(2k+1)!", "0", "Infinity"),
+            ("Tan[k]", "0", "Infinity"),
+        ] {
+            let p = |s: &str| parse(s).unwrap();
+            let o = sum(&p(s), &p("k"), &p(lo), &p(hi));
+            println!("{s} [{lo},{hi}]\n    {} {:?} | {} | {:?} {:?}", o.value.map_or("-".into(), |v| v.to_string()), o.status, o.reason, o.conditions, o.notes);
+        }
+    }
+}
