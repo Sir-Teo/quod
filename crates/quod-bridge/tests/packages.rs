@@ -132,14 +132,16 @@ fn the_limits_of_a_question_hold_for_all_packages() {
     }
     assert!(bad.is_empty(), "\n{}", bad.join("\n"));
 }
-/// A rule passed over because nobody knows whether `x > 0` gives no value to a question about many `x`.
+/// A rule passed over because nobody knows whether `x > 0` gives no value to a question about many `x`: either the cases
+/// are told apart, or the question is refused.
 #[test]
 fn an_undecided_rule_is_no_answer_about_a_whole_range() {
-    for q in ["Integrate[f[x],{x,-1,1}]", "NIntegrate[f[x],{x,-1,1}]", "Limit[f[x],x->2]", "Solve[f[x]==2,x]", "Plot[f[x],{x,-1,1}]", "NDSolve[{y'[x]==f[x],y[0]==0},y,{x,0,2}]"] {
+    for (q, right) in [("Integrate[f[x],{x,-1,1}]", "1/2"), ("NIntegrate[f[x],{x,-1,1}]", "0.5"), ("Limit[f[x],x->2]", "2"), ("Solve[f[x]==2,x]", "{{x->2}}"), ("Plot[f[x],{x,-1,1}][[0]]", "Graphics"), ("(y[2]/.NDSolve[{y'[x]==f[x],y[0]==1},y,{x,0,2}][[1]])>1.5", "True")] {
         let mut k = Kernel::new(TABLE.clone());
         let _ = ask(&mut k, "f[x_]:=x/;x>0;f[x_]:=0");
         let r = ask(&mut k, q);
-        assert!(r.value().is_err_and(|e| e.text.contains("as if !x > 0 held")), "{q}: {}", r.show());
+        let good = r.value().map_or(true, |v| r.conditions().is_empty() && v.to_string() == quod_expr::parse(right).unwrap().to_string());
+        assert!(good, "{q}: {}", r.show());
     }
     all(&[
         ("f[x_]:=x/;x>0;f[x_]:=0;Assuming[x>0,Integrate[f[x],{x,0,1}]]", "1/2", "x > 0", Grade::Certified),

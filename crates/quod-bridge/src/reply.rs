@@ -56,8 +56,23 @@ pub fn name(g: Grade) -> &'static str {
         _ => "none",
     }
 }
+/// `?Plot`, `<<file` and names such as `$Context` are the language and nothing that school or plain English writes.
+fn language(src: &str) -> Option<Expr> {
+    let mut before = ' ';
+    let dollar = src.chars().zip(src.chars().skip(1)).any(|(c, next)| {
+        let is = c == '$' && next.is_ascii_uppercase() && !before.is_alphanumeric();
+        before = c;
+        is
+    });
+    let s = src.trim_start();
+    if dollar || s.starts_with("<<") || s.strip_prefix('?').is_some_and(|r| r.starts_with(|c: char| c.is_alphabetic() || c == '$')) { quod_expr::parse(src).ok() } else { None }
+}
 pub fn reply(k: &mut Kernel, src: &str) -> Result<Reply, String> {
-    match interpret(src)? {
+    let request = match language(src) {
+        Some(e) => Request::Math(e),
+        None => interpret(src)?,
+    };
+    match request {
         Request::Math(e) => {
             let mut r = question(k, &recall(k, &e)?)?;
             for n in remarks(src) {
