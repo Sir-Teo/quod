@@ -22,7 +22,10 @@ impl Const {
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum F {
-    Sqrt, Exp, Ln, Sin, Cos, Tan, Asin, Acos, Atan, Sinh, Cosh, Tanh, Asinh, Acosh, Atanh, Erf, Gamma, Abs, Sign, Floor, Ceil,
+    Sqrt, Exp, Ln, Sin, Cos, Tan, Asin, Acos, Atan, Sinh, Cosh, Tanh, Asinh, Acosh, Atanh, Erf, Erfc, Gamma, Abs, Sign, Floor, Ceil,
+    /// The same functions with jumps allowed: `ok` then only means "defined everywhere", which
+    /// is all a bound for an integral needs. Only [`Program::jumps_allowed`] makes them.
+    SignJ, FloorJ, CeilJ,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Op {
@@ -43,6 +46,8 @@ pub enum Op {
     Un(F, u32),
     /// erf(u) where the second register holds exp(-u^2); only in lowered programs.
     ErfT(u32, u32),
+    /// The same for 1 - erf(u).
+    ErfcT(u32, u32),
 }
 
 /// A number type programs can run on.
@@ -132,11 +137,12 @@ impl Scalar for f64 {
             F::Acosh => self.acosh(),
             F::Atanh => self.atanh(),
             F::Erf => iv::erf(self),
+            F::Erfc => iv::erfc(self),
             F::Gamma => iv::gamma(self),
             F::Abs => self.abs(),
-            F::Sign => self.abs_d(),
-            F::Floor => self.floor(),
-            F::Ceil => self.ceil(),
+            F::Sign | F::SignJ => self.abs_d(),
+            F::Floor | F::FloorJ => self.floor(),
+            F::Ceil | F::CeilJ => self.ceil(),
         }
     }
     fn max_d(self, o: f64) -> (f64, f64) {
@@ -204,11 +210,15 @@ impl Scalar for Iv {
             F::Acosh => self.acosh(),
             F::Atanh => self.atanh(),
             F::Erf => self.erf(),
+            F::Erfc => self.erfc(),
             F::Gamma => self.gamma(),
             F::Abs => self.abs(),
             F::Sign => self.sign(),
             F::Floor => self.floor(),
             F::Ceil => self.ceil(),
+            F::SignJ => Iv { ok: self.ok, ..self.sign() },
+            F::FloorJ => Iv { ok: self.ok, ..self.floor() },
+            F::CeilJ => Iv { ok: self.ok, ..self.ceil() },
         }
     }
     fn max_d(self, o: Iv) -> (Iv, Iv) {
@@ -252,10 +262,11 @@ fn un_d<S: Scalar>(f: F, x: S, y: S) -> S {
         F::Acosh => one.div(x.sqr().sub(one).un(F::Sqrt)),
         F::Atanh => one.div(one.sub(x.sqr())),
         F::Erf => S::cst(&Const { f: std::f64::consts::FRAC_2_SQRT_PI, iv: two_over_sqrt_pi() }).mul(x.sqr().neg().un(F::Exp)),
+        F::Erfc => un_d(F::Erf, x, y).neg(),
         F::Abs => x.abs_d(),
         // Piecewise constant away from the jumps, where `ok` is already false.
         F::Sign | F::Floor | F::Ceil => y.sub(y).mul(S::num(0.0)),
-        F::Gamma => S::num(f64::NAN),
+        F::Gamma | F::SignJ | F::FloorJ | F::CeilJ => S::num(f64::NAN),
     }
 }
 fn two_over_sqrt_pi() -> Iv {
@@ -314,7 +325,9 @@ impl<S: Scalar> Scalar for Dual<S> {
     }
     fn max_d(self, o: Self) -> (Self, Self) {
         let (a, b) = self.v.max_d(o.v);
-        let z = S::num(0.0);
+        // Where the larger one changes hands the slope jumps; `Sign` records whether it does.
+        let s = self.v.sub(o.v).un(F::Sign);
+        let z = s.sub(s).mul(S::num(0.0));
         (Dual { v: a, d: z }, Dual { v: b, d: z })
     }
     fn abs_d(self) -> Self {
@@ -415,6 +428,16 @@ impl Builder<'_> {
     fn num(&mut self, x: f64) -> u32 {
         self.cst(Iv::from(x))
     }
+    /// The real n-th root, negative for negative x when n is odd.
+    fn surd(&mut self, x: u32, n: i64) -> R<u32> {
+        let k = self.k(Iv::rat(&Rat::frac(1, n)));
+        if n % 2 == 0 {
+            return Ok(self.push(Op::Powr(x, k)));
+        }
+        let (s, a) = (self.un(F::Sign, x), self.un(F::Abs, x));
+        let r = self.push(Op::Powr(a, k));
+        Ok(self.push(Op::Mul(s, r)))
+    }
     fn un(&mut self, f: F, a: u32) -> u32 {
         if matches!(f, F::Abs | F::Sign | F::Floor | F::Ceil) {
             self.kinks = true;
@@ -464,7 +487,10 @@ impl Builder<'_> {
         let (h, a) = match &**e {
             Node::Int(_) | Node::Rat(_) => return Ok(self.cst(Iv::rat(&e.as_rat().unwrap()))),
             Node::Dec(r, _) => return Ok(self.cst(Iv::rat(r))),
-            Node::Real(x) if x.is_finite() => return Ok(self.num(*x)),
+            Node::Real(x) if x.is_finite() => {
+                let iv = decimal(*x).map_or(Iv::from(*x), |r| Iv::rat(&r).hull(&Iv::from(*x)));
+                return Ok(self.cst(iv));
+            }
             Node::Sym(s) => {
                 let g = |x: f64| Iv::new(x.next_down(), x.next_up());
                 return match s.name() {
@@ -559,6 +585,9 @@ impl Builder<'_> {
                 let b = self.expr(&a[0])?;
                 let ex = fold(&a[1], 8);
                 if let Some(r) = ex {
+                    if !r.num().signum().is_positive() && matches!(self.ops[b as usize], Op::Const(k) if self.consts[k as usize].iv.mag() == 0.0) {
+                        return bad(format!("`{e}` has no value."));
+                    }
                     if let Some(n) = r.to_i64().and_then(|n| i32::try_from(n).ok()).filter(|n| n.abs() < 1 << 30) {
                         return Ok(match n {
                             1 => b,
@@ -589,11 +618,25 @@ impl Builder<'_> {
             ("ArcTan", 2) => {
                 // Angle of the point (x, y): 2 atan(y / (r + x)), undefined on the negative x axis.
                 let (x, y) = (self.expr(&a[0])?, self.expr(&a[1])?);
+                let sign = |b: &Self, i: u32| match b.ops[i as usize] {
+                    Op::Const(k) => Some(b.consts[k as usize].iv).filter(|v| v.lo == v.hi || !v.has_zero()).map(|v| if v.lo > 0.0 { 1 } else if v.hi < 0.0 { -1 } else { 0 }),
+                    _ => None,
+                };
+                let (sx, sy) = (sign(self, x), sign(self, y));
+                if (sx, sy) == (Some(-1), Some(0)) {
+                    return Ok(self.cst(Iv::PI));
+                }
                 let (xx, yy) = (self.push(Op::Sqr(x)), self.push(Op::Sqr(y)));
                 let s = self.push(Op::Add(xx, yy));
                 let r = self.un(F::Sqrt, s);
-                let d = self.push(Op::Add(r, x));
-                let q = self.push(Op::Div(y, d));
+                let q = if sx == Some(-1) {
+                    // The same tangent of the half angle without cancellation.
+                    let d = self.push(Op::Sub(r, x));
+                    self.push(Op::Div(d, y))
+                } else {
+                    let d = self.push(Op::Add(r, x));
+                    self.push(Op::Div(y, d))
+                };
                 let t = self.un(F::Atan, q);
                 Ok(self.push(Op::Add(t, t)))
             }
@@ -613,8 +656,28 @@ impl Builder<'_> {
                 let m = self.push(Op::Mul(y, q));
                 Ok(self.push(Op::Sub(x, m)))
             }
+            ("Surd", 2) => {
+                let Some(n) = a[1].as_i64().filter(|n| n.abs() < 1 << 30 && *n != 0) else {
+                    return bad(format!("The root in `{e}` must be a whole number."));
+                };
+                let x = self.expr(&a[0])?;
+                self.surd(x, n)
+            }
             (_, 1) => {
                 let x = self.expr(&a[0])?;
+                if let Some(f) = match h {
+                    "ArcSec" => Some(F::Acos),
+                    "ArcCsc" => Some(F::Asin),
+                    "ArcCot" => Some(F::Atan),
+                    "ArcSech" => Some(F::Acosh),
+                    "ArcCsch" => Some(F::Asinh),
+                    "ArcCoth" => Some(F::Atanh),
+                    _ => None,
+                } {
+                    let o = self.num(1.0);
+                    let q = self.push(Op::Div(o, x));
+                    return Ok(self.un(f, q));
+                }
                 let simple = match h {
                     "Sqrt" => Some(F::Sqrt),
                     "Exp" => Some(F::Exp),
@@ -632,6 +695,7 @@ impl Builder<'_> {
                     "ArcCosh" => Some(F::Acosh),
                     "ArcTanh" => Some(F::Atanh),
                     "Erf" => Some(F::Erf),
+                    "Erfc" => Some(F::Erfc),
                     "Abs" => Some(F::Abs),
                     "Sign" => Some(F::Sign),
                     "Floor" => Some(F::Floor),
@@ -654,13 +718,22 @@ impl Builder<'_> {
                     return Ok(self.push(Op::Div(o, d)));
                 }
                 match h {
+                    "CubeRoot" | "Cbrt" => self.surd(x, 3),
+                    "Log2" | "Log10" => {
+                        let b = self.num(if h == "Log2" { 2.0 } else { 10.0 });
+                        let (b, x) = (self.un(F::Ln, b), self.un(F::Ln, x));
+                        Ok(self.push(Op::Div(x, b)))
+                    }
+                    "UnitStep" => {
+                        // 1 - Max[0, Sign[-x]] is right at 0 too.
+                        let (n, z, o) = (self.push(Op::Neg(x)), self.num(0.0), self.num(1.0));
+                        let s = self.un(F::Sign, n);
+                        let m = self.push(Op::Max(z, s));
+                        Ok(self.push(Op::Sub(o, m)))
+                    }
                     "Cot" => {
                         let (c, s) = (self.un(F::Cos, x), self.un(F::Sin, x));
                         Ok(self.push(Op::Div(c, s)))
-                    }
-                    "Erfc" => {
-                        let (o, v) = (self.num(1.0), self.un(F::Erf, x));
-                        Ok(self.push(Op::Sub(o, v)))
                     }
                     "Gamma" | "Factorial" => {
                         self.no_diff = Some("the Gamma function (its derivative is not available here)");
@@ -713,6 +786,23 @@ impl Program {
     pub fn has_kinks(&self) -> bool {
         self.kinks
     }
+    /// The same formula with jumps (Floor, Sign, ...) accepted as well-defined, or None if it has
+    /// none. For range bounds only.
+    pub(crate) fn jumps_allowed(&self) -> Option<Program> {
+        let swap = |f| match f {
+            F::Sign => Some(F::SignJ),
+            F::Floor => Some(F::FloorJ),
+            F::Ceil => Some(F::CeilJ),
+            _ => None,
+        };
+        let mut any = false;
+        let ops = self.ops.iter().map(|o| match *o {
+            Op::Un(f, a) => Op::Un(swap(f).inspect(|_| any = true).unwrap_or(f), a),
+            o => o,
+        });
+        let ops = ops.collect();
+        any.then(|| Program { ops, ..self.clone() })
+    }
     /// Run over any number type; the registers are left in `r`.
     pub fn run<S: Scalar>(&self, x: &[S], r: &mut Vec<S>) {
         assert_eq!(x.len(), self.nvars, "wrong number of variables");
@@ -736,6 +826,7 @@ impl Program {
                 Op::Min(a, b) => g(a).min(g(b)),
                 Op::Un(f, a) => g(a).un(f),
                 Op::ErfT(a, _) => g(a).un(F::Erf),
+                Op::ErfcT(a, _) => g(a).un(F::Erfc),
             };
             r.push(v);
         }
@@ -828,6 +919,7 @@ impl Program {
                 }
                 Op::Un(f, a) => put(a, un_d(f, g(a), r[i])),
                 Op::ErfT(a, _) => put(a, un_d(F::Erf, g(a), r[i])),
+                Op::ErfcT(a, _) => put(a, un_d(F::Erfc, g(a), r[i])),
             }
         }
         adj[..self.nvars].iter().map(|a| a.unwrap_or(zero)).collect()
@@ -876,6 +968,10 @@ impl Program {
     }
 }
 
+/// The number a person meant by a machine decimal: 0.1 is one tenth, not the nearest double.
+pub(crate) fn decimal(x: f64) -> Option<Rat> {
+    if x == x.trunc() { Rat::from_f64(x) } else { Rat::parse(&format!("{x}")) }
+}
 /// The exact value of a constant exponent such as 3/3 or 1/3 + 2/3: whether it is a whole number
 /// decides if a negative base makes sense, so an enclosure would not do.
 fn fold(e: &Expr, depth: u32) -> Option<Rat> {
@@ -884,7 +980,7 @@ fn fold(e: &Expr, depth: u32) -> Option<Rat> {
     match &**e {
         Node::Int(_) | Node::Rat(_) => return e.as_rat(),
         Node::Dec(r, _) => return Some(r.clone()),
-        Node::Real(x) => return Rat::from_f64(*x),
+        Node::Real(x) => return decimal(*x),
         _ => {}
     }
     if let Some(a) = e.args_of("Plus") {

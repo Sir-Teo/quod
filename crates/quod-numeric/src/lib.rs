@@ -12,10 +12,14 @@
 //! Everything is over the real numbers: a formula has no value wherever one of its steps leaves
 //! them (so `Abs[Sqrt[x]]` is undefined for x < 0), and answers over a range say when that matters.
 //!
+//! Decimals are read as written: 0.1 means one tenth, and proven limits hold for that number and
+//! for the nearest machine number alike.
+//!
 //! Rounding model: IEEE 754 binary64, round to nearest, which Rust guarantees on every
 //! target Quod supports. No fused multiply-add is used, so the matrix kernels return the same
 //! bits in a browser and on a server.
 pub mod ask;
+mod audit;
 pub mod cert;
 pub mod dense;
 pub mod eig;

@@ -317,7 +317,8 @@ impl<T> IndexMut<(usize, usize)> for Dense<T> {
     }
 }
 pub(crate) fn norm<T: Field>(v: &[T]) -> f64 {
-    let m = v.iter().fold(0.0f64, |m, x| m.max(x.abs()));
+    // `max` ignores NaN, but a missing value must not look like a zero.
+    let m = v.iter().fold(0.0f64, |m, x| if x.abs().is_nan() { f64::NAN } else { m.max(x.abs()) });
     if m == 0.0 || !m.is_finite() {
         return m;
     }

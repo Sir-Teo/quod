@@ -46,6 +46,9 @@ fn clip(x: &mut [f64], b: Bounds) {
 fn unbounded<T>() -> R<T> {
     no(Kind::NoAnswer, "The function keeps falling without limit, so it has no minimum here.")
 }
+fn runaway<T>() -> R<T> {
+    no(Kind::NoAnswer, "The search ran off towards infinity while the function kept falling, so no minimum was found that way.")
+}
 
 /// Derivative-free simplex search; copes with noise and corners in a few dimensions.
 pub fn nelder_mead(f: Fun, x0: &[f64], b: Bounds, max_evals: usize) -> R<Min> {
@@ -222,7 +225,7 @@ pub fn bfgs(fg: FunGrad, x0: &[f64], b: Bounds, max_iter: usize) -> R<Min> {
             return no(Kind::NotConverged, "No downhill step could be found although the slope is not zero; the function may have a corner or a jump there.");
         };
         if y.iter().any(|v| v.abs() > 1e100) {
-            return unbounded();
+            return if fy < -1e90 { unbounded() } else { runaway() };
         }
         let s: Vec<f64> = y.iter().zip(&x).map(|(a, b)| a - b).collect();
         let q: Vec<f64> = gy.iter().zip(&g).map(|(a, b)| a - b).collect();
@@ -275,10 +278,10 @@ pub fn levenberg_marquardt(rj: &dyn Fn(&[f64]) -> (Vec<f64>, Mat), p0: &[f64], m
     if n == 0 || m < n {
         return bad(format!("There are {n} parameters but only {m} data points, so the fit is not determined."));
     }
-    if !r.iter().all(|v| v.is_finite()) {
-        return no(Kind::Undefined, "The model has no value at the starting parameters.");
-    }
     let ss = |r: &[f64]| r.iter().map(|x| x * x).sum::<f64>();
+    if !ss(&r).is_finite() {
+        return no(Kind::Undefined, "The model has no value at the starting parameters, or one too large to square.");
+    }
     let (mut s, mut mu, mut up) = (ss(&r), 1e-3f64, 2.0);
     for it in 0..max_iter {
         if !j.data().iter().all(|v| v.is_finite()) {
@@ -316,6 +319,18 @@ pub fn levenberg_marquardt(rj: &dyn Fn(&[f64]) -> (Vec<f64>, Mat), p0: &[f64], m
             }
         }
         if finished {
+            // Undamped steps squeeze out the last digits.
+            for _ in 0..3 {
+                let neg: Vec<f64> = r.iter().map(|v| -v).collect();
+                let Ok(d) = j.least_squares(&neg) else { break };
+                let q: Vec<f64> = p.iter().zip(&d.x).map(|(a, b)| a + b).collect();
+                let (r2, j2) = rj(&q);
+                let s2 = ss(&r2);
+                if d.rank < n || q == p || !(s2 <= s * (1.0 + 1e-14)) || !j2.data().iter().all(|v| v.is_finite()) {
+                    break;
+                }
+                (p, r, j, s) = (q, r2, j2, s2);
+            }
             // Covariance sigma^2 (J^T J)^-1 from the triangular factor.
             let qr = j.qr(true)?;
             let det = qr.rank() == n;

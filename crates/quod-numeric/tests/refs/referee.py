@@ -40,8 +40,14 @@ def iv(s):
     return mpf(float(a)), mpf(float(b)), c == "1"
 
 
+def real_gamma(x):
+    if x > 170 or x < -100:
+        raise ValueError("out of reach")
+    return m.gamma(x)
+
+
 UN = [("Sin", m.sin), ("Cos", m.cos), ("Exp", m.exp), ("Log", m.log), ("Sqrt", m.sqrt), ("ArcTan", m.atan), ("Tanh", m.tanh), ("Tan", m.tan),
-      ("Sinh", m.sinh), ("Cosh", m.cosh), ("ArcSin", m.asin), ("ArcSinh", m.asinh), ("Erf", m.erf), ("Abs", abs), ("ArcCosh", m.acosh), ("ArcTanh", m.atanh), ("ArcCos", m.acos)]
+      ("Sinh", m.sinh), ("Cosh", m.cosh), ("ArcSin", m.asin), ("ArcSinh", m.asinh), ("Erf", m.erf), ("Erfc", m.erfc), ("Gamma", real_gamma), ("Abs", abs), ("ArcCosh", m.acosh), ("ArcTanh", m.atanh), ("ArcCos", m.acos)]
 
 
 def real(f):
@@ -111,7 +117,7 @@ for _ in range(size * 6):
     fs.append((t, f, c, w))
 for q, (st, a), (t, f, c, w) in zip(qs, ask(qs), fs):
     if st != "ok":
-        note("enclosure", "imaginary" in a or "Gamma" in a or "real" in a, q + a)
+        note("enclosure", "imaginary" in a or "no value" in a or "Gamma" in a or "real" in a, q + a)
         continue
     v, g, h = [[iv(z) for z in p.split()] for p in a.split(" | ")]
     for _ in range(4):
@@ -149,10 +155,10 @@ for _ in range(size * 20):
 with m.workprec(1500):
     for q, (st, a), (n, f, x, y) in zip(qs, ask(qs), fs):
         v, g, _ = [[iv(z) for z in p.split()] for p in a.split(" | ")]
-        if v[0] is not None and v[0][2] and x == y and v[0][1] < 1e300 and abs(v[0][0]) > 1e-290 and n not in ("Erf",):
+        if v[0] is not None and v[0][2] and x == y and v[0][1] < 1e300 and abs(v[0][0]) > 1e-290 and n not in ("Erf", "Erfc", "Gamma"):
             note("function tight", v[0][1] - v[0][0] <= abs(v[0][0]) * 1e-14, f"{q} {v[0]}")
         for t in [mpf(x), mpf(y), mpf(x) + (mpf(y) - mpf(x)) * mpf(R.random())]:
-            if n in ("Exp", "Sinh", "Cosh") and abs(t) > 1e5:
+            if n in ("Exp", "Sinh", "Cosh", "Erfc") and abs(t) > 1e5:
                 continue
             try:
                 w = f(t)
@@ -234,7 +240,7 @@ for q, (st, r), f in zip(qs, ask(qs), fs):
         continue
     b = iv(r.split()[1])
     low = min((v for v in (val(f, [-2 + (mpf(1.7) + 2) * i / 23, mpf(-1.1) + (2 - mpf(-1.1)) * j / 23]) for i in range(24) for j in range(24)) if v is not None), default=None)
-    note("minimum", low is None or low >= b[0], f"{q}: sampled {low} below {b}")
+    note("minimum", low is None or low >= b[0] - mpf(10) ** -30, f"{q}: sampled {low} below {b}")
     x = [mpf(float(z)) for z in r.split("[")[1].strip("]").split(",")]
     y = val(f, x)
     note("minimiser", y is not None and y <= b[1], f"{q}: f({x}) = {y} above {b}")
@@ -339,6 +345,103 @@ for q, (st, r), (co, y0) in zip(qs, ask(qs), fs):
             t += h
         for v, i in zip(y, map(iv, f[1:])):
             note("ode bounds", i[0] <= v <= i[1], f"{q} t={T}: {v} {i}")
+
+# 8. Strict conditions, and prices against moving each right-hand side a little
+def best(c, A, b, whole, lo, hi):
+    s = milp([-x for x in c], constraints=LinearConstraint(A, ub=b), integrality=[int(w) for w in whole], bounds=Bounds(lo, hi))
+    return None if s.status == 2 else -s.fun
+
+
+qs, fs = [], []
+for _ in range(size * 2):
+    n, k, whole = R.randint(1, 3), R.randint(1, 4), R.random() < 0.4
+    v = "abc"[:n]
+    c = [R.randint(-4, 6) for _ in v]
+    A = [[R.randint(-3, 4) for _ in v] for _ in range(k)]
+    b = [R.randint(-2, 9) for _ in range(k)]
+    strict = [R.random() < 0.5 for _ in b]
+    turn = [R.random() < 0.5 for _ in b]
+    cond = [f"{lin([-x for x in r] if t else r)} {'>' if t else '<'}{'' if s else '='} {-x if t else x}" for r, x, s, t in zip(A, b, strict, turn)]
+    cond += [f"{y} >= 0" for y in v] + [f"{y} <= 6" for y in v]
+    qs.append(f"lp|{lin(c)}|{';'.join(cond)}|{';'.join(v)}|{';'.join(v) if whole else ''}")
+    fs.append((c, A, b, strict, turn, whole))
+for q, (st, r), (c, A, b, strict, turn, whole) in zip(qs, ask(qs), fs):
+    n = len(c)
+    if whole:
+        fit = [sum(x * y for x, y in zip(c, p)) for p in np.ndindex(*[7] * n)
+               if all((sum(x * y for x, y in zip(a, p)) < d) if s else (sum(x * y for x, y in zip(a, p)) <= d) for a, d, s in zip(A, b, strict))]
+        note("strict whole", r == "infeasible" if not fit else r.split()[:3] == ["optimal", f"{float(max(fit))!r}", "false"], f"{q}: {r} vs {max(fit, default=None)}")
+        continue
+    # Room s in every strict condition, first anywhere and then at the best value
+    room = [a + [int(s)] for a, s in zip(A, strict)]
+    zero, box = [0] * n, ([0] * n + [0], [6] * n + [1])
+    s0 = best(zero + [1], room, b, [0] * (n + 1), *box)
+    v = best(c, A, b, [0] * n, 0, 6)
+    if v is None or (any(strict) and (s0 is None or s0 < 1e-9)):
+        note("strict", r == "infeasible", f"{q}: {r}, room {s0}")
+        continue
+    s1 = best(zero + [1], room + [[-x for x in c] + [0]], b + [-v + 1e-10], [0] * (n + 1), *box) if any(strict) else 1
+    w, g, limit, prices = (r.split() + [""] * 4)[:4]
+    note("strict", w == "optimal" and abs(float(g) - v) < 1e-7 and limit == ("true" if s1 is None or s1 < 1e-7 else "false"), f"{q}: {r} vs {v} room {s1}")
+    if w != "optimal":
+        continue
+    for i, y in enumerate(map(float, prices.split(",")[:len(b)])):
+        for d in (1e-3, -1e-3):
+            # The best value is concave in b, so its tangent lies above it.
+            e = -d if turn[i] else d
+            u = best(c, A, [x + e * (j == i) for j, x in enumerate(b)], [0] * n, 0, 6)
+            note("price", u is None or u <= v + y * d + 1e-9, f"{q}: condition {i} price {y}, best value {v} -> {u} for {d}")
+
+# 9. Plain ODE runs, with pulses and poles the solver may step over: whatever is trusted must be right
+from scipy.integrate import solve_ivp
+
+PULSE = [(lambda k, c: f"Exp[-{k} (t-{c})^2]", lambda k, c: lambda t: np.exp(-k * (t - c) ** 2)),
+         (lambda k, c: f"1/(1+{k} (t-{c})^2)", lambda k, c: lambda t: 1 / (1 + k * (t - c) ** 2)),
+         (lambda k, c: f"Sign[t-{c}]", lambda k, c: lambda t: np.sign(t - c)),
+         (lambda k, c: f"Sin[{c} t]", lambda k, c: lambda t: np.sin(c * t))]
+qs, fs = [], []
+for _ in range(max(6, size // 3)):
+    (T, F), k, c = R.choice(PULSE), 10 ** R.randint(0, 7), round(R.uniform(0.5, 19), 3)
+    a, d, h = R.randint(-3, 0), R.choice([0, 0, -1]), R.randint(1, 5)
+    qs.append(f"run|({a}) y + ({d}) y^3 + {h} {T(k, c)}|t;y|{h - 2}|0 20")
+    fs.append((F(k, c), a, d, h, k, c))
+for q, (st, r), (g, a, d, h, k, c) in zip(qs, ask(qs), fs):
+    if st != "ok":
+        note("run refused", False, q + r)
+        continue
+    t, ok, y = map(float, r.split())
+    u, at = [h - 2.0], 0.0
+    # Break the reference run at the pulse, tighter and tighter
+    for b in sorted({min(max(c + s * w / math.sqrt(k), 0), 20) for w in (0, 1, 3, 10, 100) for s in (-1, 1)} | {20.0}):
+        if b > at:
+            z = solve_ivp(lambda t, y: a * y + d * y ** 3 + h * g(t), (at, b), u, method="DOP853", rtol=1e-12, atol=1e-13, max_step=max((b - at) / 8, 1e-9))
+            u, at = [z.y[0][-1]], b
+    note("run trusted", ok == 20, f"{q}: {r}")
+    if ok == 20:
+        note("run", abs(y - u[0]) < 1e-5 * (1 + abs(u[0])), f"{q}: {r} vs {u[0]!r}")
+
+# 10. Infinite ranges: bumps and tails anywhere
+qs, fs = [], []
+for _ in range(size // 2):
+    c, w, p = R.choice([-1, 1]) * R.uniform(1, 9) * 10 ** R.randint(0, 7), 10 ** R.uniform(-1, 3), R.randint(3, 9) / 2
+    c, w = float(f"{c:.4g}"), float(f"{w:.3g}")
+    C, W = mpf(c), mpf(w)
+    k = R.randrange(4)
+    if k == 0:
+        qs.append(f"int|Exp[-((x-({c:f}))/{w:f})^2]|-Infinity|Infinity"); fs.append(W * m.sqrt(m.pi))
+    elif k == 1:
+        a = c + 0.5 * w
+        qs.append(f"int|1/(1+((x-({c:f}))/{w:f})^2)|{a:f}|Infinity"); fs.append(W * (m.pi / 2 - m.atan((mpf(f'{a:f}') - C) / W)))
+    elif k == 2:
+        qs.append(f"int|1/x^({p})|{abs(c):f}|Infinity"); fs.append(abs(C) ** (1 - mpf(p)) / (mpf(p) - 1))
+    else:
+        qs.append(f"int|Exp[-Abs[x-({c:f})]/{w:f}]|-Infinity|Infinity"); fs.append(2 * W)
+for q, (st, r), t in zip(qs, ask(qs), fs):
+    if st != "ok":
+        note("infinite range refused", True)
+        continue
+    v, e = map(float, r.split()[:2])
+    note("infinite range", abs(v - t) <= 3 * e + 1e-14 * abs(t), f"{q}: {r} vs {m.nstr(t, 18)}")
 
 for k, (n, b) in stats.items():
     print(f"{k:26} {n:6} checked {b:4} wrong")

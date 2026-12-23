@@ -472,6 +472,12 @@ impl Iv {
                 }
                 return s.scale(x);
             }
+            if x.abs() > 700.0 {
+                // e^|x| alone would overflow a little too early; the rest is below e^-700.
+                let h = exp_pt(0.5 * x.abs());
+                let v = h.scale(0.5).mul(h).add(Iv::new(-1e-300, 0.0));
+                return if x < 0.0 { v.neg() } else { v };
+            }
             let e = exp_pt(x);
             e.sub(exp_pt(-x)).scale(0.5)
         })
@@ -479,6 +485,10 @@ impl Iv {
     pub fn cosh(self) -> Iv {
         let a = self.abs();
         a.inc(|x| {
+            if x > 700.0 {
+                let h = exp_pt(0.5 * x);
+                return h.scale(0.5).mul(h).add(Iv::new(0.0, 1e-300));
+            }
             let v = exp_pt(x).add(exp_pt(-x)).scale(0.5);
             Iv { lo: v.lo.max(1.0), ..v }
         })
@@ -536,13 +546,28 @@ impl Iv {
     pub fn erf(self) -> Iv {
         self.inc(erf_pt)
     }
-    /// Gamma function, for positive arguments only.
+    pub fn erfc(self) -> Iv {
+        self.neg().inc(|x| erfc_pt(-x))
+    }
+    /// Gamma function; negative arguments are moved to (0, 1) by the recurrence.
     pub fn gamma(self) -> Iv {
         if self.is_empty() {
             return Iv::EMPTY;
         }
         if self.lo <= 0.0 {
-            return Iv::ALL;
+            if self.lo == self.hi && self.lo == self.lo.floor() {
+                return Iv::EMPTY;
+            }
+            let n = -self.lo.floor();
+            // Between two poles, and not beyond the reach of ordinary numbers.
+            if self.hi.ceil() != self.lo.floor() + 1.0 || self.lo == -n || self.hi == 1.0 - n || n > 180.0 {
+                return Iv::ALL;
+            }
+            let y = self.add(Iv::from(n));
+            if y.lo <= 0.0 {
+                return Iv::ALL;
+            }
+            return (0..n as i32).fold(y.gamma(), |g, k| g.div(self.add(Iv::from(k as f64))));
         }
         if self.lo == self.hi {
             let v = gamma_iv(self);
@@ -772,6 +797,26 @@ fn erf_pt(x: f64) -> Iv {
     };
     if x < 0.0 { r.neg() } else { r }
 }
+/// 1 - erf x without cancellation: for x >= 1 the continued fraction
+/// e^(-x^2)/sqrt(pi) / (x + (1/2)/(x + (2/2)/(x + (3/2)/(x + ...)))) (Abramowitz & Stegun 7.1.14).
+fn erfc_pt(x: f64) -> Iv {
+    if x < 1.0 {
+        return Iv::ONE.sub(erf_pt(x));
+    }
+    if x > 28.0 {
+        return Iv { lo: 0.0, hi: f64::from_bits(1), ok: true };
+    }
+    let i = Iv::from(x);
+    // The part cut off is x + n/2 / (something >= x), so it lies in [x, x + n/(2x)].
+    let n = if x < 2.0 { 200 } else { 60 };
+    let mut u = i.hull(&i.add(Iv::from(n as f64 * 0.5).div(i)));
+    for k in (1..n).rev() {
+        u = i.add(Iv::from(k as f64 * 0.5).div(u));
+    }
+    // 1/sqrt(pi) is half of 2/sqrt(pi).
+    let c = Iv { lo: std::f64::consts::FRAC_2_SQRT_PI, hi: std::f64::consts::FRAC_2_SQRT_PI.next_up(), ok: true }.scale(0.5);
+    i.sqr().neg().exp().mul(c).div(u)
+}
 /// Gamma of a positive thin interval: shift to x >= 14, then Stirling's series, whose error is
 /// smaller than the first omitted term (Abramowitz & Stegun 6.1.42).
 fn gamma_iv(x: Iv) -> Iv {
@@ -807,8 +852,11 @@ pub fn gamma(x: f64) -> f64 {
     } else {
         let s = Iv::PI.mul(Iv::from(x)).sin();
         let g = Iv::ONE.sub(Iv::from(x));
-        if g.hi > 171.0 { 0.0 } else { Iv::PI.div(s.mul(gamma_iv(g))).mid() }
+        if g.hi > 171.6 { 0.0 } else { Iv::PI.div(s.mul(gamma_iv(g))).mid() }
     }
+}
+pub fn erfc(x: f64) -> f64 {
+    if x.is_nan() { x } else { erfc_pt(x).mid() }
 }
 pub fn erf(x: f64) -> f64 {
     if x.is_nan() { x } else { erf_pt(x).mid() }

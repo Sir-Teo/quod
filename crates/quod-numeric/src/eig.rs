@@ -591,10 +591,6 @@ pub fn svd(a: &Mat) -> R<Svd> {
     let e = s[0] * EPS * (n as f64).sqrt();
     Ok(Svd { u, v, s, status: Status::estimate(format!("One-sided Jacobi rotations in ordinary decimals; singular values should be right to about {e:.0e}.")) })
 }
-/// Condition number in the 2-norm: how much relative errors in the data can be magnified.
-pub fn cond_2(a: &Mat) -> R<f64> {
-    Ok(svd(a)?.cond())
-}
 /// Moore-Penrose inverse.
 pub fn pinv(a: &Mat) -> R<Mat> {
     let s = svd(a)?;

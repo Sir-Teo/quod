@@ -1,5 +1,6 @@
 //! The front door: questions about expressions in, graded numbers out. Each function first
 //! computes fast and then tries to prove, and reports whichever it achieved.
+use crate::audit::audit;
 use crate::cert::{self, BallMat};
 use crate::iv::Iv;
 use crate::lp::{self, Outcome, Problem, Rel, Row};
@@ -12,8 +13,14 @@ use quod_num::Rat;
 /// Enclose a constant expression such as `Sqrt[2]/3`.
 pub fn constant(e: &Expr) -> R<Iv> {
     let v = Program::compile(std::slice::from_ref(e), &[])?.eval_iv(&[])[0];
-    if v.is_empty() || !v.is_bounded() {
-        return bad(format!("`{e}` is not a real number."));
+    if v.is_empty() {
+        return bad(format!("`{e}` has no value among the real numbers."));
+    }
+    if !v.is_bounded() {
+        return bad(format!("`{e}` is undefined, or a step in it is too large for ordinary decimals (about 10^308)."));
+    }
+    if !v.is_ok() {
+        return bad(format!("`{e}` sits too close to a jump or to the edge of where it exists to tell its value in ordinary decimals."));
     }
     Ok(v)
 }
@@ -36,7 +43,7 @@ pub struct Value {
     pub value: f64,
     /// Proven limits (then the status is `Enclosed`).
     pub bounds: Option<Iv>,
-    /// Estimated absolute error when there are no proven limits.
+    /// Estimated absolute error of `value`; at most half the distance between proven limits.
     pub error: f64,
     pub status: Status,
 }
@@ -53,18 +60,111 @@ pub fn integrate(e: &Expr, x: &Expr, a: &Expr, b: &Expr) -> R<Value> {
         constant(e)
     };
     let (a, b) = (end(a)?, end(b)?);
-    let inf = !(a.is_bounded() && b.is_bounded());
-    // Proof first: it is fast for smooth functions and cannot be fooled.
-    let far = |v: Iv| if v.is_bounded() { v } else { Iv::from(v.lo().clamp(-1000.0, 1000.0)) };
-    let core = quad::enclose(&p, far(a), far(b), 1e-13, 400).ok();
-    if let Some(r) = core.as_ref().filter(|r| !inf && r.value.width() <= (1e-6 * r.value.mag()).max(1e-13)) {
-        return Ok(Value { value: r.value.mid(), bounds: Some(r.value), error: r.value.rad(), status: r.status.clone() });
+    if a.is_bounded() && b.is_bounded() {
+        return finite_integral(&p, a, b);
     }
-    let (l, h) = (if a.is_bounded() { a.mid() } else { a.lo() }, if b.is_bounded() { b.mid() } else { b.lo() });
+    if a.lo() == b.lo() {
+        return bad("Both limits are the same infinity, which is not a range.");
+    }
+    if a.lo() > b.lo() {
+        let v = infinite_integral(&p, e, x, b, a)?;
+        return Ok(Value { value: -v.value, ..v });
+    }
+    infinite_integral(&p, e, x, a, b)
+}
+/// At least one end infinite, a < b: an ordinary middle part, and tails on a logarithmic scale,
+/// x = +-e^s, where a bump far out cannot hide.
+fn infinite_integral(p: &Program, e: &Expr, x: &Expr, a: Iv, b: Iv) -> R<Value> {
+    let far = |other: Iv| 1000.0 + if other.is_bounded() { 2.0 * other.mag() } else { 0.0 };
+    let l = if a.is_bounded() { a } else { Iv::from(-far(b)) };
+    let h = if b.is_bounded() { b } else { Iv::from(far(a)) };
+    let mut parts = vec![finite_integral(p, l, h)?];
+    for (end, from, sign) in [(b, h, 1.0), (a, l.neg(), -1.0)] {
+        if end.is_bounded() {
+            continue;
+        }
+        let up = Expr::call("Exp", vec![x.clone()]);
+        let at = if sign > 0.0 { up.clone() } else { Expr::call("Minus", vec![up.clone()]) };
+        let g = Program::compile(&[Expr::call("Times", vec![e.subst_raw(x, &at), up])], std::slice::from_ref(x))?;
+        // Overflow turns 1/x^2 into a silent zero; intervals notice.
+        let size = |s: f64| g.eval_iv(&[Iv::from(s)])[0].mag();
+        // Powers of a huge x overflow, so settle for a shorter reach (never below 10^10) if needed.
+        let mut tail = finite_integral(&g, from.ln(), Iv::from(100.0));
+        let mut last = 100.0;
+        for shorter in [50.0, 25.0] {
+            if tail.is_err() && !size(last).is_finite() && from.hi() < 1e9 {
+                last = shorter;
+                tail = finite_integral(&g, from.ln(), Iv::from(last));
+            }
+        }
+        parts.push(tail?);
+        // Beyond that the function is only sampled.
+        let f = |s: f64| g.eval1(&[s]);
+        let faded = (0..=8).all(|k| size(last + k as f64 * 0.5) < 1e-100);
+        if !faded {
+            // The rest beyond the last sample is guessed from the size there.
+            let Some(top) = [690.0, 340.0, 170.0].into_iter().filter(|t| size(*t).is_finite()).min_by(|a, b| (a * size(*a)).total_cmp(&(b * size(*b)))) else {
+                return crate::no(Kind::NotConverged, "The function grows too large to be followed towards infinity.");
+            };
+            let q = quad::integrate(&f, last, top, 1e-10, 1e-14)?;
+            parts.push(Value { value: q.value, bounds: None, error: q.error + 2.0 * top * size(top), status: q.status });
+        }
+    }
+    let value: f64 = parts.iter().map(|p| p.value).sum();
+    let error = parts.iter().map(|p| p.error).sum::<f64>().max(f64::EPSILON * value.abs()).max(f64::MIN_POSITIVE);
+    if !(error <= 1e-6 * (value.abs() + 1e-3)) {
+        return crate::no(Kind::NotConverged, "The integral did not settle: it may be infinite, or the function may fade away too slowly.");
+    }
+    Ok(Value { value, bounds: None, error, status: Status::estimate(format!("The pieces of the range add up with an estimated error of {error:.0e}. An infinite range can be sampled but not proved.")) })
+}
+fn finite_integral(p: &Program, a: Iv, b: Iv) -> R<Value> {
+    // Proof first: it is fast for smooth functions and cannot be fooled.
+    let core = quad::enclose(p, a, b, 1e-13, 400).ok();
+    if let Some(r) = core.as_ref().filter(|r| r.value.width() <= (1e-6 * r.value.mag()).max(1e-13)) {
+        let proved = Value { value: r.value.mid(), bounds: Some(r.value), error: r.value.rad(), status: r.status.clone() };
+        if r.value.width() > 1e-6 * r.value.mag() {
+            // Tiny: the limits are tight but may miss every digit, which sampling can supply.
+            if let Some(s) = sampled_integral(p, a, b, core).ok().filter(|s| s.error < 0.1 * proved.error) {
+                return Ok(Value { value: s.value, error: s.error, ..proved });
+            }
+        }
+        return Ok(proved);
+    }
+    sampled_integral(p, a, b, core)
+}
+fn sampled_integral(p: &Program, a: Iv, b: Iv, core: Option<quad::Enclosure>) -> R<Value> {
+    let (l, h) = (a.mid(), b.mid());
     let f = |t: f64| p.eval1(&[t]);
+    // How far each computed value may be from the true one.
+    let noise = |t: f64| Some(p.eval_iv(&[Iv::from(t)])[0]).filter(|v| v.is_bounded()).map_or(f64::INFINITY, |v| v.rad());
+    // An absolute goal of 1e-14 is no goal for a tiny integral, so that one is lowered to fit.
+    let integrate = |l: f64, h: f64| -> R<quad::Integral> {
+        let mut q = quad::integrate_noisy(&f, Some(&noise), l, h, 1e-12, 1e-14)?;
+        for _ in 0..4 {
+            let goal = 1e-12 * q.value.abs();
+            if q.value == 0.0 || q.error <= 1e4 * goal || goal > 1e-15 {
+                break;
+            }
+            match quad::integrate_noisy(&f, Some(&noise), l, h, 1e-12, goal) {
+                Ok(r) if r.error < q.error => q = r,
+                _ => break,
+            }
+        }
+        Ok(q)
+    };
+    // The ends themselves are only known to so many digits.
+    let ends: f64 = [(a, b), (b, a)]
+        .iter()
+        .filter(|(a, _)| a.width() > 0.0)
+        .map(|(a, b)| {
+            let m = p.eval_iv(&[*a])[0].mag();
+            // Next to a singular end, the value a little further in has to do.
+            a.width() * if m.is_finite() { m } else { f(a.mid() + 1e-15 * (b.mid() - a.mid())).abs() }
+        })
+        .sum();
     let Some(core) = core else {
-        let r = quad::integrate(&f, l, h, 1e-12, 1e-14)?;
-        return Ok(Value { value: r.value, bounds: None, error: r.error, status: Status::estimate(r.status.why + " A spike narrower than the sampling could be missed.") });
+        let r = integrate(l, h)?;
+        return Ok(Value { value: r.value, bounds: None, error: r.error + ends, status: Status::estimate(r.status.why + " A spike narrower than the sampling could be missed.") });
     };
     // Sampling can step over a narrow spike; the unfinished proof knows where to look.
     let (l, h, sign) = if l > h { (h, l, -1.0) } else { (l, h, 1.0) };
@@ -73,17 +173,15 @@ pub fn integrate(e: &Expr, x: &Expr, a: &Expr, b: &Expr) -> R<Value> {
     cuts.sort_by(f64::total_cmp);
     let (mut v, mut e, mut evals) = (0.0, 0.0, 0);
     for c in cuts.windows(2).filter(|c| c[0] < c[1]) {
-        let q = quad::integrate(&f, c[0], c[1], 1e-12, 1e-14)?;
+        let q = integrate(c[0], c[1])?;
         (v, e, evals) = (v + q.value, e + q.error, evals + q.evals);
-        if evals > 300_000 {
+        if evals > 150_000 {
             return crate::no(Kind::Budget, "The function varies too wildly to integrate within the work limit.");
         }
     }
     v *= sign;
+    e += ends;
     let b = core.value;
-    if inf {
-        return Ok(Value { value: v, bounds: None, error: e, status: Status::estimate(format!("Rules of different accuracy agree; the estimated error is {e:.0e}. An infinite range can be sampled but not proved.")) });
-    }
     if v + e < b.lo() || v - e > b.hi() {
         return crate::no(Kind::NotConverged, "Sampling the function disagrees with its proved limits, so it varies too wildly to integrate this way.");
     }
@@ -177,6 +275,9 @@ pub fn minimize_from(e: &Expr, vars: &[Expr], start: &[f64]) -> R<LocalMin> {
             None => break (min, proof),
         }
     };
+    if proof.as_ref().is_none_or(|c| c.nature == opt::Nature::Unclear) {
+        unproved_minimum(&|x| p.eval1(x), start, &mut min)?;
+    }
     if let Some(c) = &proof {
         match c.nature {
             opt::Nature::Minimum => min.status = Status::enclosed(format!("{} Lower points may exist elsewhere.", c.status.why)),
@@ -185,6 +286,47 @@ pub fn minimize_from(e: &Expr, vars: &[Expr], start: &[f64]) -> R<LocalMin> {
         }
     }
     Ok(LocalMin { min, proof })
+}
+/// Second thoughts about a low point without proof: a search also stops where the function falls
+/// ever more slowly towards infinity, plunges into a pole, or is simply flat.
+fn unproved_minimum(f: &dyn Fn(&[f64]) -> f64, start: &[f64], min: &mut opt::Min) -> R<()> {
+    let with = |x: &[f64], i: usize, v: f64| -> f64 {
+        let mut y = x.to_vec();
+        y[i] = v;
+        f(&y)
+    };
+    if min.value < -1e8 * (1.0 + f(start).abs()) {
+        return crate::no(Kind::NoAnswer, format!("The value plunges to {:.0e} next to a place where the function breaks, so there seems to be no minimum here.", min.value));
+    }
+    for (i, s) in start.iter().enumerate() {
+        let x = min.x[i];
+        // An exact zero often sits just below the last step.
+        if x != 0.0 && x.abs() < 1e-12 {
+            let v = with(&min.x, i, 0.0);
+            if v <= min.value {
+                (min.x[i], min.value) = (0.0, v);
+                continue;
+            }
+        }
+        let falls = |k: f64| {
+            let (a, b) = (with(&min.x, i, x * k), with(&min.x, i, x * k * k));
+            a < min.value && b <= a
+        };
+        if x.abs() > 10.0 * (1.0 + s.abs()) && falls(2.0) {
+            return crate::no(Kind::NoAnswer, "The function keeps falling, ever more slowly, however far the search goes, so no minimum was found that way.");
+        }
+        if x != 0.0 && x.abs() < 1e-9 && falls(0.5) && !with(&min.x, i, 0.0).is_finite() {
+            return crate::no(Kind::NoAnswer, "The function keeps falling right up to a point where it stops existing, so it has no minimum here.");
+        }
+    }
+    let flat = (0..start.len()).all(|i| {
+        let x = min.x[i];
+        [1e-2, 1e-4].iter().all(|h| [x + h * (1.0 + x.abs()), x - h * (1.0 + x.abs())].iter().all(|v| with(&min.x, i, *v) == min.value))
+    });
+    if flat {
+        min.status = Status::estimate("The function looks perfectly flat around this point, so nothing nearby is lower, but the real minimum may be somewhere else.");
+    }
+    Ok(())
 }
 /// A clearly lower point within a few percent of x, along the axes and curvature directions.
 fn lower_nearby(p: &Program, x: &[f64], f: f64, smooth: bool) -> Option<Vec<f64>> {
@@ -253,13 +395,29 @@ pub fn ode(rhs: &[Expr], t: &Expr, ys: &[Expr], t0: f64, y0: &[Expr], t1: f64, p
     let p = Program::compile(rhs, &vars)?;
     let y0: Vec<Iv> = y0.iter().map(constant).collect::<R<_>>()?;
     let start: Vec<f64> = y0.iter().map(|v| v.mid()).collect();
-    let run = ode_program(&p, t0, &start, t1, &ode::Options::default())?;
+    let mut run = ode_program(&p, t0, &start, t1, &ode::Options::default())?;
     let tube = if prove && p.differentiable().is_ok() && t1 != t0 {
         let times: Vec<f64> = (1..=10).map(|k| if k == 10 { t1 } else { t0 + (t1 - t0) * k as f64 / 10.0 }).collect();
         vode::enclose(&p, t0, &y0, &times, &vode::Options { max_steps: 1500, ..Default::default() }).ok()
     } else {
         None
     };
+    // Proof beats agreement: where the two part, the run is wrong.
+    if let Some(tube) = &tube {
+        let sizes = run.solution.sizes();
+        for (t, bounds) in tube.t.iter().zip(&tube.y) {
+            let Some(y) = run.solution.at(*t) else { break };
+            let inside = y.iter().zip(bounds).zip(&sizes[run.solution.index(*t)]).all(|((y, b), s)| {
+                let slack = run.agreement * s + ode::Options::default().atol;
+                *y >= b.lo() - slack && *y <= b.hi() + slack
+            });
+            if !inside && (run.trusted_until - t) * (t1 - t0) >= 0.0 {
+                run.trusted_until = t0;
+                run.status.why = format!("At t = {t} the solver's numbers lie outside the proved limits, so only the proved limits can be used.");
+                break;
+            }
+        }
+    }
     Ok(OdeAnswer { run, tube })
 }
 /// [`ode::solve_checked`] for a compiled right-hand side in the variables t, y1..yn, with
@@ -276,7 +434,29 @@ pub fn ode_program(p: &Program, t0: f64, y0: &[f64], t1: f64, o: &ode::Options) 
         Mat::from_fn(n, n, |i, k| j[(i, k + 1)])
     };
     let jac: Option<&dyn Fn(f64, &[f64]) -> Mat> = if p.differentiable().is_ok() { Some(&jac) } else { None };
-    ode::solve_checked(&f, jac, t0, y0, t1, &[], o)
+    let mut near: Vec<(f64, f64)> = vec![];
+    // Pulses that either run stepped over are pointed out to both, a few times if need be.
+    let (mut run, found) = loop {
+        let (run, loose) = ode::solve_checked_near(&f, jac, t0, y0, t1, &[], o, &near)?;
+        let found = audit(p, &run.solution, run.agreement, o.atol);
+        let mut missed = audit(p, &loose, run.agreement, o.atol).missed;
+        missed.extend(&found.missed);
+        if missed.is_empty() || near.len() > 400 {
+            break (run, found);
+        }
+        near.append(&mut missed);
+    };
+    let mut distrust = |t: Option<f64>, why: &dyn Fn(f64) -> String| {
+        if let Some(t) = t.filter(|t| (run.trusted_until - t) * (t1 - t0) >= 0.0) {
+            run.trusted_until = t;
+            run.status.why = why(t);
+        }
+    };
+    let first = found.missed.iter().map(|m| m.0).min_by(|a, b| ((a - b) * (t1 - t0)).total_cmp(&0.0));
+    distrust(first, &|t| format!("Near t = {t:.6} the equation has bursts too short for the solver to follow, so nothing after that can be trusted."));
+    distrust(found.branch, &|t| format!("Near t = {t:.6} the slope reacts infinitely sharply to the solution, so other solutions may branch off there; this is only one of them."));
+    distrust(found.broken, &|t| format!("The formula has no value near t = {t:.6}, so the starting values say nothing certain about what comes after that."));
+    Ok(run)
 }
 
 /// Coefficients of an expression that is linear in `vars`, plus its constant part.
@@ -293,7 +473,7 @@ pub fn linear_form(e: &Expr, vars: &[Expr]) -> R<(Vec<Rat>, Rat)> {
         Node::Int(_) | Node::Rat(_) => return konst(e.as_rat().unwrap()),
         Node::Dec(r, _) => return konst(r.clone()),
         // A float written as 0.1 means one tenth.
-        Node::Real(x) if x.is_finite() => return konst(Rat::parse(&format!("{x}")).ok_or(()).or_else(|_| err(e))?),
+        Node::Real(x) if x.is_finite() => return konst(crate::prog::decimal(*x).ok_or(()).or_else(|_| err(e))?),
         _ => {}
     }
     let add = |a: (Vec<Rat>, Rat), b: (Vec<Rat>, Rat)| (a.0.iter().zip(&b.0).map(|(x, y)| x + y).collect(), &a.1 + &b.1);
@@ -329,8 +509,19 @@ pub fn linear_form(e: &Expr, vars: &[Expr]) -> R<(Vec<Rat>, Rat)> {
 #[derive(Clone, Debug)]
 pub struct LpAnswer {
     pub solved: lp::Solved,
-    /// A strict inequality is tight at the optimum: the value is approached, not reached.
+    /// The value is a limit that can be approached but, because of a strict inequality, not
+    /// reached (proved). Then `x` is the limit point, which itself breaks a condition.
     pub not_attained: bool,
+    /// Shadow prices, one per elementary condition in the order given: how much the best value
+    /// changes per unit added to the right-hand side, for small changes. Empty unless there is a
+    /// best value and no whole-number requirement.
+    pub prices: Vec<(String, Rat)>,
+}
+/// Where an elementary condition ended up.
+enum Place {
+    Row(usize),
+    /// (variable, coefficient, limit, is it an upper limit)
+    Limit(usize, Rat, Rat, bool),
 }
 /// Maximise or minimise a linear expression subject to `LessEqual`, `GreaterEqual`, `Equal`
 /// (or strict) conditions. Variables may take any real value unless a condition says otherwise.
@@ -341,32 +532,74 @@ pub fn linear_program(objective: &Expr, maximize: bool, conditions: &[Expr], var
     if integers.iter().any(|v| !vars.contains(v)) {
         return bad("Only the variables of the problem can be required to be whole numbers.");
     }
+    // Strict conditions as a.x < b, apart from those that whole numbers turn into ordinary ones.
     let mut strict: Vec<(Vec<Rat>, Rat)> = vec![];
+    let mut places: Vec<(String, Place)> = vec![];
     let mut push = |l: &Expr, op: &str, r: &Expr| -> R<()> {
         let (f, g) = (linear_form(l, vars)?, linear_form(r, vars)?);
-        let a: Vec<Rat> = f.0.iter().zip(&g.0).map(|(x, y)| x - y).collect();
-        let b = &g.1 - &f.1;
-        let rel = match op {
-            "LessEqual" | "Less" => Rel::Le,
-            "GreaterEqual" | "Greater" => Rel::Ge,
-            "Equal" => Rel::Eq,
+        let mut a: Vec<Rat> = f.0.iter().zip(&g.0).map(|(x, y)| x - y).collect();
+        let mut b = &g.1 - &f.1;
+        let (mut rel, sign) = match op {
+            "LessEqual" | "Less" => (Rel::Le, "<"),
+            "GreaterEqual" | "Greater" => (Rel::Ge, ">"),
+            "Equal" => (Rel::Eq, "=="),
             _ => return bad(format!("`{op}` is not a condition a linear program can use.")),
         };
+        let mut used: Vec<usize> = (0..n).filter(|j| !a[*j].is_zero()).collect();
         if matches!(op, "Less" | "Greater") {
-            strict.push((a.clone(), b.clone()));
+            if rel == Rel::Ge {
+                a.iter_mut().for_each(|v| *v = -&*v);
+                (b, rel) = (-b, Rel::Le);
+            }
+            if used.is_empty() {
+                // No variable: simply true or false.
+                b = Rat::from(if b.num().signum() > 0 { 0 } else { -1 });
+            } else if !used.iter().all(|j| p.integer[*j]) {
+                strict.push((a.clone(), b.clone()));
+            }
         }
+        if !used.is_empty() && used.iter().all(|j| p.integer[*j]) {
+            // The left side only takes multiples of g, so the right side may as well be one.
+            let den = used.iter().fold(quod_num::Int::ONE, |d, j| d.lcm(a[*j].den()));
+            let num = used.iter().fold(quod_num::Int::ZERO, |d, j| d.gcd((&a[*j] * &Rat::from(den.clone())).num()));
+            let g = Rat::new(num, den);
+            let q = &b / &g;
+            let up = Rat::from(-(-&q).floor());
+            b = &g * &match rel {
+                Rel::Le if op != "LessEqual" => &up - &Rat::one(),
+                Rel::Le => Rat::from(q.floor()),
+                Rel::Ge => up,
+                Rel::Eq if up == q => q,
+                // Never equal: ask for the impossible 0 <= -1.
+                Rel::Eq => {
+                    a.iter_mut().for_each(|v| *v = Rat::zero());
+                    used.clear();
+                    rel = Rel::Le;
+                    -Rat::one() / &g
+                }
+            };
+        }
+        let text = format!("{l} {sign}{} {r}", if matches!(op, "LessEqual" | "GreaterEqual") { "=" } else { "" });
         // A condition on a single variable is a limit, which keeps the problem small.
-        let used: Vec<usize> = (0..n).filter(|j| !a[*j].is_zero()).collect();
         if let ([j], true) = (&used[..], rel != Rel::Eq) {
             let v = &b / &a[*j];
             let is_upper = (rel == Rel::Le) != a[*j].is_neg();
             let s = if is_upper { &mut p.upper[*j] } else { &mut p.lower[*j] };
             let tighter = s.as_ref().is_none_or(|s| if is_upper { v < *s } else { v > *s });
+            // Prices refer to the condition as written.
+            let k = if op == "Greater" { -&a[*j] } else { a[*j].clone() };
+            places.push((text, Place::Limit(*j, k, v.clone(), is_upper)));
             if tighter {
                 *s = Some(v);
             }
         } else {
-            p.rows.push(Row { a, rel, b });
+            places.push((text, Place::Row(p.rows.len())));
+            // A strict lower limit was turned round above; keep the sign of its price.
+            if op == "Greater" {
+                p.rows.push(Row { a: a.iter().map(|v| -v).collect(), rel: Rel::Ge, b: -b });
+            } else {
+                p.rows.push(Row { a, rel, b });
+            }
         }
         Ok(())
     };
@@ -385,15 +618,71 @@ pub fn linear_program(objective: &Expr, maximize: bool, conditions: &[Expr], var
     for e in conditions {
         walk(e, &mut push)?;
     }
-    let mut solved = lp::solve(&p, lp::WORK)?;
-    let mut not_attained = false;
-    if let Outcome::Optimal { x, value, .. } = &mut solved.outcome {
-        *value = &*value + &c0;
-        let at = |a: &[Rat]| a.iter().zip(x.iter()).fold(Rat::zero(), |s, (a, x)| &s + &(a * x));
-        not_attained = strict.iter().any(|(a, b)| at(a) == *b);
-        if not_attained {
-            solved.status.why = "Proved as a limit: the value can be approached as closely as you like, but a strict inequality may keep it from being reached.".into();
+    let settled = |outcome: Outcome, why: &str| lp::Solved { outcome, pivots: 0, work: 0, status: Status::exact(why) };
+    // Is there a point with room to spare in every strict condition (and equal to `goal`)?
+    let room = |p: &Problem, goal: Option<&Rat>| -> R<Option<Vec<Rat>>> {
+        let mut q = p.clone();
+        q.maximize = true;
+        q.rows.iter_mut().for_each(|r| r.a.push(Rat::zero()));
+        if let Some(v) = goal {
+            q.rows.push(Row { a: p.c.iter().cloned().chain([Rat::zero()]).collect(), rel: Rel::Eq, b: v.clone() });
         }
+        q.rows.extend(strict.iter().map(|(a, b)| Row { a: a.iter().cloned().chain([Rat::one()]).collect(), rel: Rel::Le, b: b.clone() }));
+        q.c = (0..=n).map(|j| Rat::from((j == n) as i64)).collect();
+        q.lower.push(Some(Rat::zero()));
+        q.upper.push(Some(Rat::one()));
+        q.integer.push(false);
+        Ok(match lp::solve(&q, lp::WORK)?.outcome {
+            Outcome::Optimal { mut x, value, .. } if !value.is_zero() => {
+                x.pop();
+                Some(x)
+            }
+            _ => None,
+        })
+    };
+    let mut solved = lp::solve(&p, lp::WORK)?;
+    if !strict.is_empty() && !matches!(solved.outcome, Outcome::Infeasible { .. }) && room(&p, None)?.is_none() {
+        solved = settled(Outcome::Infeasible { proof: vec![] }, "Proved: the strict conditions leave no room at all, so nothing satisfies them all.");
     }
-    Ok(LpAnswer { solved, not_attained })
+    let (mut not_attained, mut prices) = (false, vec![]);
+    if let Outcome::Optimal { x, value, dual, .. } = &mut solved.outcome {
+        if !strict.is_empty() {
+            if let Some(y) = room(&p, Some(value))? {
+                *x = y;
+            } else {
+                // With the whole numbers held fixed, points with room lie next to the limit point.
+                let mut q = p.clone();
+                for j in (0..n).filter(|j| p.integer[*j]) {
+                    (q.lower[j], q.upper[j]) = (Some(x[j].clone()), Some(x[j].clone()));
+                }
+                if p.integer.contains(&true) && room(&q, None)?.is_none() {
+                    return crate::no(Kind::NoAnswer, "This mixture of whole numbers and strict inequalities cannot be settled by this method.");
+                }
+                not_attained = true;
+                solved.status.why = "Proved as a limit: the value can be approached as closely as you like, but a strict inequality keeps it from being reached.".into();
+            }
+        }
+        if !p.integer.contains(&true) {
+            // What each variable is still worth after the rows have been paid for.
+            let left: Vec<Rat> = (0..n).map(|j| p.rows.iter().zip(dual.iter()).fold(p.c[j].clone(), |s, (r, y)| &s - &(&r.a[j] * y))).collect();
+            let mut paid = vec![false; n];
+            prices = places
+                .into_iter()
+                .map(|(text, at)| {
+                    let v = match at {
+                        Place::Row(i) => dual[i].clone(),
+                        Place::Limit(j, k, v, up) => {
+                            let active = if up { &p.upper[j] } else { &p.lower[j] };
+                            let binds = !left[j].is_zero() && (left[j].is_neg() != maximize) == up && active.as_ref() == Some(&v) && !paid[j];
+                            paid[j] |= binds;
+                            if binds { &left[j] / &k } else { Rat::zero() }
+                        }
+                    };
+                    (text, v)
+                })
+                .collect();
+        }
+        *value = &*value + &c0;
+    }
+    Ok(LpAnswer { solved, not_attained, prices })
 }

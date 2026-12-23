@@ -113,16 +113,16 @@ impl Program {
                             let q = push(Op::Un(F::Ln, q), &mut p);
                             push(Op::Mul(half, q), &mut p)
                         }
-                        F::Erf => {
+                        F::Erf | F::Erfc => {
                             let s = push(Op::Sqr(u), &mut p);
                             let s = push(Op::Neg(s), &mut p);
                             let w = push(Op::Un(F::Exp, s), &mut p);
-                            push(Op::ErfT(u, w), &mut p)
+                            push(if f == F::Erf { Op::ErfT(u, w) } else { Op::ErfcT(u, w) }, &mut p)
                         }
                         _ => un(f, u),
                     }
                 }
-                Op::Var(_) | Op::Const(_) | Op::ErfT(..) => push(*op, &mut p),
+                Op::Var(_) | Op::Const(_) | Op::ErfT(..) | Op::ErfcT(..) => push(*op, &mut p),
             };
             map.push(r);
         }
@@ -188,12 +188,14 @@ impl<'a, S: Scalar> Series<'a, S> {
                         s.div(kf.mul(u[0]))
                     }
                 }
-                Op::ErfT(a, w) => {
+                Op::ErfT(a, w) | Op::ErfcT(a, w) => {
+                    let plain = matches!(self.p.ops[i], Op::ErfT(..));
                     if k == 0 {
-                        c(a)[0].un(F::Erf)
+                        c(a)[0].un(if plain { F::Erf } else { F::Erfc })
                     } else {
                         let t = Iv { lo: std::f64::consts::FRAC_2_SQRT_PI, hi: std::f64::consts::FRAC_2_SQRT_PI.next_up(), ok: true };
-                        conv(c(a), c(w), 1, k).mul(S::cst(&Const { f: t.lo, iv: t })).div(kf)
+                        let v = conv(c(a), c(w), 1, k).mul(S::cst(&Const { f: t.lo, iv: t })).div(kf);
+                        if plain { v } else { v.neg() }
                     }
                 }
                 Op::Un(f, a) => {
@@ -251,6 +253,7 @@ impl<'a, S: Scalar> Series<'a, S> {
                             // Valid only where the sign is fixed; `Sign` records whether it is.
                             if k == 0 { u[0].un(F::Abs) } else { u[0].un(F::Sign).mul(u[k]) }
                         }
+                        // Piecewise constant.
                         _ => {
                             let y = u[0].un(f);
                             if k == 0 { y } else { y.sub(y).mul(zero) }

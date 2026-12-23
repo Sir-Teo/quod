@@ -74,9 +74,10 @@ pub fn newton(fj: &dyn Fn(&[f64]) -> (Vec<f64>, Mat), x0: &[f64], max_iter: usiz
         return bad(format!("There are {} equations for {} unknowns; Newton's method needs equally many.", f.len(), x.len()));
     }
     if !f.iter().all(|v| v.is_finite()) {
-        return no(Kind::Undefined, "The equations have no value at the starting point.");
+        return no(Kind::Undefined, "The equations have no value at the starting point, or one too large for ordinary decimals.");
     }
     let mut tiny = 0;
+    let start = norm(&f);
     for it in 0..max_iter {
         let nf = norm(&f);
         if nf == 0.0 {
@@ -122,8 +123,15 @@ pub fn newton(fj: &dyn Fn(&[f64]) -> (Vec<f64>, Mat), x0: &[f64], max_iter: usiz
             None => return no(Kind::NotConverged, "Newton's method got stuck where the equations are not zero; try another starting point."),
         }
         let residual = f.iter().fold(0.0f64, |m, v| m.max(v.abs()));
+        // A tiny relative step far from zero can still be a big miss: sin near 1e16, say.
+        let turn: Vec<f64> = x.iter().map(|v| 4.0 * f64::EPSILON * v.abs()).collect();
+        let reach = norm(&(0..f.len()).map(|i| (0..x.len()).map(|k| j[(i, k)].abs() * turn[k]).sum::<f64>()).collect::<Vec<_>>());
+        if reach > 1e-3 * start && norm(&x) > 1e6 * (1.0 + norm(x0)) {
+            return no(Kind::NotConverged, format!("Newton's method wandered to numbers so large ({:.0e}) that ordinary decimals cannot pin a root there; try another starting point.", norm(&x)));
+        }
         let c = j.cond_1()?;
-        let why = if c < 1e8 { "Newton's method settled; the last step only changed the final digit." } else { "Newton's method settled, but the equations are nearly degenerate there (a repeated root?), so many digits may be lost." };
+        let steep = j.norm_inf() * norm(&x).max(1e-3) > 1e-6 * start;
+        let why = if c < 1e8 && steep { "Newton's method settled; the last step only changed the final digit." } else { "Newton's method settled, but the equations are nearly degenerate there (a repeated root?), so many digits may be lost." };
         return Ok(Root { x, residual, iterations: it + 1, status: Status::estimate(why) });
     }
     no(Kind::NotConverged, "Newton's method did not settle within the allowed number of steps; try another starting point.")
@@ -190,6 +198,11 @@ pub struct Certified {
     pub unique_in: Vec<Iv>,
 }
 pub(crate) fn certify_with(fj: BoxFn, x0: &[f64]) -> Option<Certified> {
+    let (k, b) = around(fj, x0)?;
+    Some(shrink(fj, k, b))
+}
+/// A box around x0 with exactly one root, and the part of it that holds the root.
+fn around(fj: BoxFn, x0: &[f64]) -> Option<(Vec<Iv>, Vec<Iv>)> {
     let pt: Vec<Iv> = x0.iter().map(|v| Iv::from(*v)).collect();
     let k = krawczyk(fj, &pt)?;
     let mut rad: Vec<f64> = k.iter().zip(x0).map(|(k, x)| 4.0 * k.sub(Iv::from(*x)).mag() + 1e-15 * x.abs() + 1e-300).collect();
@@ -197,7 +210,7 @@ pub(crate) fn certify_with(fj: BoxFn, x0: &[f64]) -> Option<Certified> {
         let b: Vec<Iv> = x0.iter().zip(&rad).map(|(x, r)| Iv::ball(*x, *r)).collect();
         let k = krawczyk(fj, &b)?;
         if k.iter().zip(&b).all(|(k, b)| k.interior(b)) {
-            return Some(shrink(fj, k, b));
+            return Some((k, b));
         }
         rad.iter_mut().for_each(|r| *r *= 4.0);
         if rad.iter().zip(x0).any(|(r, x)| *r > 0.1 * (1.0 + x.abs())) {
@@ -215,6 +228,24 @@ fn shrink(fj: BoxFn, mut x: Vec<Iv>, unique_in: Vec<Iv>) -> Certified {
         }
         x = y;
     }
+    // Wide boxes around steep functions stall; a certificate for a point inside does not.
+    if x.iter().any(|v| v.width() > 1e-10 * v.mag().max(1e-3)) {
+        let mut m: Vec<f64> = x.iter().map(|v| v.mid()).collect();
+        for _ in 0..60 {
+            let pt: Vec<Iv> = m.iter().map(|v| Iv::from(*v)).collect();
+            let Some(k) = krawczyk(fj, &pt) else { break };
+            let next: Vec<f64> = k.iter().zip(&x).map(|(k, x)| k.mid().clamp(x.lo(), x.hi())).collect();
+            if next == m {
+                break;
+            }
+            m = next;
+        }
+        if let Some(k) = around(fj, &m).filter(|(_, b)| b.iter().zip(&unique_in).all(|(a, b)| a.subset(b))) {
+            x = k.0;
+        }
+    }
+    // Adding zero turns -0 into 0.
+    let x = x.iter().map(|v| Iv { lo: v.lo() + 0.0, hi: v.hi() + 0.0, ok: v.is_ok() }).collect();
     Certified { x, unique_in }
 }
 /// Prove that a simple root of the system lies next to `x0` and enclose it.

@@ -61,7 +61,10 @@ fn answer(f: &[&str]) -> Result<String, String> {
             let ints = if f[4].is_empty() { vec![] } else { list(f[4]) };
             let r = ask::linear_program(&parse(f[1]).unwrap(), true, &list(f[2]), &vars, &ints).map_err(e)?;
             match r.solved.outcome {
-                Outcome::Optimal { value, .. } => format!("optimal {:?}", value.to_f64()),
+                Outcome::Optimal { value, .. } => {
+                    let prices: Vec<String> = r.prices.iter().map(|p| format!("{:?}", p.1.to_f64())).collect();
+                    format!("optimal {:?} {} {}", value.to_f64(), r.not_attained, prices.join(","))
+                }
                 Outcome::Infeasible { .. } => "infeasible".into(),
                 Outcome::Unbounded { .. } => "unbounded".into(),
             }
@@ -71,6 +74,12 @@ fn answer(f: &[&str]) -> Result<String, String> {
             let y0: Vec<Iv> = nums(f[3]).iter().map(|x| Iv::from(*x)).collect();
             let r = vode::enclose(&p, 0.0, &y0, &nums(f[4]), &vode::Options::default()).map_err(e)?;
             r.t.iter().zip(&r.y).map(|(t, y)| format!("{t:?} {}", ivs(y))).collect::<Vec<_>>().join(" | ")
+        }
+        "run" => {
+            let p = Program::compile(&list(f[1]), &list(f[2])).map_err(e)?;
+            let t = nums(f[4]);
+            let r = ask::ode_program(&p, t[0], &nums(f[3]), t[1], &Default::default()).map_err(e)?;
+            format!("{:?} {:?} {}", r.solution.t_end(), r.trusted_until, r.solution.y_end().iter().map(|y| format!("{y:?}")).collect::<Vec<_>>().join(" "))
         }
         _ => return Err("unknown".into()),
     })

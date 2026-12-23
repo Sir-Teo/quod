@@ -125,13 +125,19 @@ pub fn minimize(p: &Program, domain: &[Iv], tol: f64, max_boxes: usize) -> R<Glo
         return no(Kind::Undefined, "No point of this range gave the function a definite value.");
     }
     let low = rest.iter().map(|b| b.lo).fold(best.0, f64::min);
-    let value = Iv::new(low, best.0);
+    // Adding zero turns -0 into 0.
+    let value = Iv::new(low + 0.0, best.0 + 0.0);
     let settled = value.width() <= 1.001 * tol * (1.0 + best.0.abs());
     let regions = merge(rest.into_iter().map(|b| b.x).collect());
     let status = Status::enclosed(if settled {
         "Proved: no point of the range gives a smaller value than the lower limit, and the point shown reaches the upper one.".to_string()
     } else {
-        format!("Proved limits, but the work limit was reached before they closed: the true minimum may be up to {:.2e} lower than the point shown.", value.width())
+        let how = if low == f64::NEG_INFINITY {
+            "no lower limit could be proved: the function may fall forever somewhere, for instance next to a pole".to_string()
+        } else {
+            format!("the true minimum may be up to {:.2e} lower than the point shown", value.width())
+        };
+        format!("The best point found is only that: {how}.")
     });
     Ok(GlobalMin { value, x: best.1, regions, settled, scope: if settled { Scope::Global } else { Scope::BestFound }, boxes, status })
 }

@@ -33,6 +33,8 @@ struct Panel {
     b: f64,
     v: f64,
     e: f64,
+    /// Rounding alone may cause this much of `e`.
+    floor: f64,
 }
 impl PartialEq for Panel {
     fn eq(&self, o: &Panel) -> bool {
@@ -70,7 +72,8 @@ fn gk21(f: &dyn Fn(f64) -> f64, a: f64, b: f64) -> Panel {
     if asc != 0.0 && e != 0.0 {
         e = asc * (200.0 * e / asc).powf(1.5).min(1.0);
     }
-    Panel { a, b, v: k * h, e: e.max(50.0 * f64::EPSILON * abs * h.abs()) }
+    let floor = 50.0 * f64::EPSILON * abs * h.abs();
+    Panel { a, b, v: k * h, e: e.max(floor), floor }
 }
 /// Ranges with infinite ends are mapped to a finite one.
 fn finite_range<'a>(f: &'a dyn Fn(f64) -> f64, a: f64, b: f64) -> (Box<dyn Fn(f64) -> f64 + 'a>, f64, f64) {
@@ -84,6 +87,10 @@ fn finite_range<'a>(f: &'a dyn Fn(f64) -> f64, a: f64, b: f64) -> (Box<dyn Fn(f6
 }
 /// Integrate f from a to b (infinite ends allowed) to the given relative/absolute tolerance.
 pub fn integrate(f: &dyn Fn(f64) -> f64, a: f64, b: f64, rtol: f64, atol: f64) -> R<Integral> {
+    integrate_noisy(f, None, a, b, rtol, atol)
+}
+/// The same, with a bound for the rounding error in each value of f added to the error estimate.
+pub(crate) fn integrate_noisy(f: &dyn Fn(f64) -> f64, noise: Option<&dyn Fn(f64) -> f64>, a: f64, b: f64, rtol: f64, atol: f64) -> R<Integral> {
     if a.is_nan() || b.is_nan() || !(rtol >= 0.0 && atol >= 0.0) {
         return bad("The limits of the integral must be numbers.");
     }
@@ -94,7 +101,7 @@ pub fn integrate(f: &dyn Fn(f64) -> f64, a: f64, b: f64, rtol: f64, atol: f64) -
         return Ok(Integral { value: 0.0, error: 0.0, evals: 0, status: Status::exact("The range is empty.") });
     }
     if a > b {
-        let mut r = integrate(f, b, a, rtol, atol)?;
+        let mut r = integrate_noisy(f, noise, b, a, rtol, atol)?;
         r.value = -r.value;
         return Ok(r);
     }
@@ -108,17 +115,25 @@ pub fn integrate(f: &dyn Fn(f64) -> f64, a: f64, b: f64, rtol: f64, atol: f64) -
         heap.push(gk21(g, lo + (hi - lo) * w[0], if w[1] == 1.0 { hi } else { lo + (hi - lo) * w[1] }));
     }
     let mut evals = 21 * 5;
-    let (mut v, mut e) = (0.0, f64::INFINITY);
+    // Overflow can turn a value into a silent zero, so an unlimited rounding error is a refusal.
+    const TOO_LARGE: &str = "Rounding inside the formula swamps its values on this range, so they cannot be trusted.";
+    let rounding = |ps: &mut dyn Iterator<Item = (f64, f64)>| {
+        noise.map_or(0.0, |n| {
+            let (n, ..) = finite_range(n, a, b);
+            ps.map(|(x, y)| gk21(&*n, x, y).v).map(|v| if v.is_nan() { f64::INFINITY } else { v }).sum::<f64>()
+        })
+    };
+    let (mut v, mut e, mut floor) = (0.0, f64::INFINITY, 0.0);
     let mut broken = false;
     for i in 0..2000 {
         if i % 50 == 0 || i < 20 {
-            (v, e) = heap.iter().fold((0.0, 0.0), |(v, e), p| (v + p.v, e + p.e));
+            (v, e, floor) = heap.iter().fold((0.0, 0.0, 0.0), |(v, e, f), p| (v + p.v, e + p.e, f + p.floor));
         }
         if !v.is_finite() || !e.is_finite() {
             broken = true;
             break;
         }
-        if e <= atol.max(rtol * v.abs()) {
+        if e <= atol.max(rtol * v.abs()).max(1.5 * floor) {
             break;
         }
         let p = heap.pop().unwrap();
@@ -134,8 +149,14 @@ pub fn integrate(f: &dyn Fn(f64) -> f64, a: f64, b: f64, rtol: f64, atol: f64) -
         heap.push(l);
         heap.push(r);
     }
-    let goal = atol.max(rtol * v.abs());
+    let goal = atol.max(rtol * v.abs()).max(1.5 * floor);
     if !broken && e <= goal {
+        let r = rounding(&mut heap.iter().map(|p| (p.a, p.b)));
+        // `floor` is 50 eps times the integral of |f|: rounding may cost digits, not all of them.
+        if !(r <= atol.max(1e-6 / f64::EPSILON * floor)) {
+            return no(Kind::NotConverged, TOO_LARGE);
+        }
+        let e = e + r;
         return Ok(Integral { value: v, error: e, evals, status: Status::estimate(format!("Two rules of different accuracy agree; the estimated error is {e:.0e}.")) });
     }
     // Singular somewhere: a rule that is immune to singular endpoints, split at the bad spots.
@@ -156,6 +177,12 @@ pub fn integrate(f: &dyn Fn(f64) -> f64, a: f64, b: f64, rtol: f64, atol: f64) -
         evals += n;
         sv += x;
         se += y;
+    }
+    if spots.windows(2).any(|w| (1..20).any(|k| g(w[0] + (w[1] - w[0]) * k as f64 / 20.0).is_nan())) {
+        return no(Kind::Undefined, "The function has no real value on part of the range.");
+    }
+    if !rounding(&mut spots.windows(2).map(|w| (w[0], w[1]))).is_finite() {
+        return no(Kind::NotConverged, TOO_LARGE);
     }
     let loose = atol.max(rtol.max(1e-10) * sv.abs());
     // The two methods must agree unless Gauss-Kronrod broke down completely.
@@ -261,6 +288,10 @@ pub fn enclose(p: &Program, a: Iv, b: Iv, tol: f64, max_panels: usize) -> R<Encl
     }
     const K: usize = 16;
     let low = p.lowered().ok();
+    // A bounded jump does no harm to an integral; it only needs more, cheaper panels.
+    let jumpy = p.jumps_allowed();
+    let max_panels = if jumpy.is_some() { max_panels * 20 } else { max_panels };
+    let p = jumpy.as_ref().unwrap_or(p);
     let (lo, hi) = (a.mid(), b.mid());
     if lo > hi {
         return bad("The limits are too close together to tell which is larger.");
@@ -336,7 +367,7 @@ pub fn enclose(p: &Program, a: Iv, b: Iv, tol: f64, max_panels: usize) -> R<Encl
             let at = p.0;
             heap.push(p);
             if !sum(&heap).is_bounded() {
-                return no(Kind::Undefined, format!("The function is not (provably) finite and continuous near {at}, so no bounds can be proved."));
+                return no(Kind::Undefined, format!("The function is not (provably) finite and continuous near {at:?}, so no bounds can be proved."));
             }
             break;
         }

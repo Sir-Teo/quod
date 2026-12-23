@@ -194,7 +194,9 @@ impl Cheb {
     pub fn integral(&self) -> f64 {
         self.c.iter().enumerate().step_by(2).map(|(k, c)| 2.0 * c / (1.0 - (k * k) as f64)).sum::<f64>() * 0.5 * (self.b - self.a)
     }
-    /// Real roots in the range: eigenvalues of the colleague matrix (degree up to 200).
+    /// Real roots in the range: eigenvalues of the colleague matrix (degree up to 200). These are
+    /// estimates: where the curve only touches zero, or nearly does, a root may be shown to half
+    /// the usual number of digits, or shown although the curve just misses zero.
     pub fn roots(&self) -> R<Vec<f64>> {
         let mut c = self.c.clone();
         while c.len() > 1 && c[c.len() - 1] == 0.0 {
@@ -223,6 +225,11 @@ impl Cheb {
             })
             .collect();
         r.sort_by(|a, b| a.total_cmp(b));
+        // A double root splits into two that differ by rounding only.
+        r.dedup_by(|b, a| *b - *a < 1e-7 * (self.b - self.a) && {
+            *a = 0.5 * (*a + *b);
+            true
+        });
         Ok(r)
     }
 }

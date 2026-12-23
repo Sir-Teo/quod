@@ -86,7 +86,7 @@ impl Solution {
         if !(t >= a.min(b) && t <= a.max(b)) {
             return None;
         }
-        let i = if b >= a { self.t.partition_point(|x| *x < t) } else { self.t.partition_point(|x| *x > t) };
+        let i = self.index(t);
         if self.t.get(i) == Some(&t) || self.segs.is_empty() {
             return Some(self.y[i].clone());
         }
@@ -94,6 +94,30 @@ impl Solution {
     }
     pub fn t_end(&self) -> f64 {
         *self.t.last().unwrap()
+    }
+    /// The steps: start, length, and the solution and its slope at a fraction 0..1 of the step.
+    pub(crate) fn steps(&self) -> impl Iterator<Item = (f64, f64, impl Fn(f64) -> (Vec<f64>, Vec<f64>) + '_)> {
+        self.segs.iter().zip(&self.t[1..]).map(|(g, end)| {
+            let at = move |s: f64| {
+                let slope = (0..g.c[0].len()).map(|i| (1..g.c.len()).rev().fold(0.0, |a, k| a * s + k as f64 * g.c[k][i]) / g.h).collect();
+                (g.at(g.t0 + s * g.h), slope)
+            };
+            (g.t0, end - g.t0, at)
+        })
+    }
+    /// For every time point, the largest size each unknown has reached by then.
+    pub(crate) fn sizes(&self) -> Vec<Vec<f64>> {
+        let mut m = vec![0.0f64; self.y[0].len()];
+        let grow = |y: &Vec<f64>| {
+            m.iter_mut().zip(y).for_each(|(m, y)| *m = m.max(y.abs()));
+            m.clone()
+        };
+        self.y.iter().map(grow).collect()
+    }
+    /// Index of the first time point at or after t.
+    pub(crate) fn index(&self, t: f64) -> usize {
+        let up = self.t_end() >= self.t[0];
+        self.t.partition_point(|x| if up { *x < t } else { *x > t }).min(self.t.len() - 1)
     }
     pub fn y_end(&self) -> &[f64] {
         self.y.last().unwrap()
@@ -360,6 +384,10 @@ impl Radau {
 
 /// Integrate from (t0, y0) to t1 (either direction).
 pub fn solve(f: Rhs, jac: Option<Jac>, t0: f64, y0: &[f64], t1: f64, events: &[Event], o: &Options) -> R<Solution> {
+    solve_near(f, jac, t0, y0, t1, events, o, &[])
+}
+#[allow(clippy::too_many_arguments)]
+fn solve_near(f: Rhs, jac: Option<Jac>, t0: f64, y0: &[f64], t1: f64, events: &[Event], o: &Options, near: &[(f64, f64)]) -> R<Solution> {
     if y0.is_empty() {
         return bad("There is no unknown to solve for.");
     }
@@ -391,6 +419,9 @@ pub fn solve(f: Rhs, jac: Option<Jac>, t0: f64, y0: &[f64], t1: f64, events: &[E
     };
     let dir = if t1 >= t0 { 1.0 } else { -1.0 };
     let span = (t1 - t0).abs();
+    if span > 0.0 && span < 16.0 * f64::EPSILON * t0.abs() {
+        return no(Kind::Budget, "The time range is too short to tell its ends apart in ordinary decimals; start the clock at 0 instead.");
+    }
     let mut stiff = o.method == Method::Radau;
     let new_radau = |s: &mut Sys, t: f64, y: &[f64], f: &[f64]| Radau {
         jac: s.jacobian(t, y, f, o.atol),
@@ -402,6 +433,8 @@ pub fn solve(f: Rhs, jac: Option<Jac>, t0: f64, y0: &[f64], t1: f64, events: &[E
     };
     let mut radau = if stiff { Some(new_radau(&mut s, t, &y, &fy)) } else { None };
     let mut h = if span > 0.0 { first_step(&mut s, o, t, &y, &fy, dir, span) * dir } else { 0.0 };
+    // Steps below this get nowhere; near t = 0 the scale is the first step, not the range.
+    let least = h.abs().min(span * 1e-6);
     let (mut err_old, mut rejected, mut stiff_hits, mut soft_hits, mut steps) = (1e-4f64, false, 0, 0, 0);
     let mut g_old: Vec<f64> = events.iter().map(|e| (e.g)(t, &y)).collect();
     while t != t1 && span > 0.0 {
@@ -410,11 +443,18 @@ pub fn solve(f: Rhs, jac: Option<Jac>, t0: f64, y0: &[f64], t1: f64, events: &[E
             sol.end = End::StepLimit;
             break;
         }
-        if h.abs() < 16.0 * f64::EPSILON * t.abs().max(span * 1e-6) || !h.is_finite() {
+        if h.abs() < 16.0 * f64::EPSILON * t.abs().max(least) || !h.is_finite() {
             sol.end = End::BlowUp;
             break;
         }
         h = h.clamp(-o.h_max, o.h_max);
+        for (c, w) in near {
+            // Distance to the critical zone, then small steps through it.
+            let (to, past) = ((c - t) * dir - 2.0 * w, (t - c) * dir - 2.0 * w);
+            if past < 0.0 {
+                h = h.clamp(-to.max(0.25 * w), to.max(0.25 * w));
+            }
+        }
         let last = (t + h * 1.0001 - t1) * dir >= 0.0;
         if last {
             h = t1 - t;
@@ -562,6 +602,7 @@ pub fn solve(f: Rhs, jac: Option<Jac>, t0: f64, y0: &[f64], t1: f64, events: &[E
     sol.status = Status::estimate(match sol.end {
         End::Reached => format!("Stepped so that each step's estimated error stays below {:.0e} relative; the total error is usually a little larger.", o.rtol),
         End::Event(_) => format!("Stopped at an event at t = {t}."),
+        End::BlowUp if sol.y_end().iter().any(|y| y.abs() > 1e290) => format!("Near t = {t} the solution grows past 10^308, the largest number ordinary decimals can hold; it may go on or blow up there."),
         End::BlowUp => format!("The steps shrank to nothing near t = {t}: the solution seems to blow up or cease to exist there."),
         End::StepLimit => format!("The step limit was reached at t = {t}, so the rest is missing."),
     });
@@ -573,35 +614,64 @@ pub fn solve(f: Rhs, jac: Option<Jac>, t0: f64, y0: &[f64], t1: f64, events: &[E
 pub struct Checked {
     /// The tighter run.
     pub solution: Solution,
-    /// Largest difference between the two runs at the end, relative to 1 + |y|.
+    /// Difference between the two runs at the end, one entry per unknown (absolute).
+    pub end_error: Vec<f64>,
+    /// The largest of these relative to the size its unknown reached along the way.
     pub end_difference: f64,
-    /// Up to here the runs agree to `agreement` (relative to the size of the solution).
+    /// Up to here the runs agree to `agreement` (relative to the size each unknown has reached by then).
     pub trusted_until: f64,
     pub agreement: f64,
     pub status: Status,
 }
 /// Solve twice and compare; the honest way to report digits, especially for chaotic systems.
 pub fn solve_checked(f: Rhs, jac: Option<Jac>, t0: f64, y0: &[f64], t1: f64, events: &[Event], o: &Options) -> R<Checked> {
-    let a = solve(f, jac, t0, y0, t1, events, o)?;
+    Ok(solve_checked_near(f, jac, t0, y0, t1, events, o, &[])?.0)
+}
+/// The same with small steps around the given (time, width) pairs, so that no pulse there is missed;
+/// the looser run comes along.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn solve_checked_near(f: Rhs, jac: Option<Jac>, t0: f64, y0: &[f64], t1: f64, events: &[Event], o: &Options, near: &[(f64, f64)]) -> R<(Checked, Solution)> {
+    let a = solve_near(f, jac, t0, y0, t1, events, o, near)?;
     let tight = Options { rtol: (o.rtol * 0.01).max(1e-14), atol: o.atol * 0.01, ..*o };
-    let b = solve(f, jac, t0, y0, t1, events, &tight)?;
+    let b = solve_near(f, jac, t0, y0, t1, events, &tight, near)?;
     let agreement = (o.rtol * 1e4).clamp(1e-6, 1e-3);
-    let size = b.y.iter().flatten().fold(0.0f64, |m, x| m.max(x.abs())).max(f64::MIN_POSITIVE);
-    let diff = |t: f64| -> Option<f64> {
+    // Each unknown is judged by its own size, down to where the solver was not asked to look.
+    // Size so far, not at the end: an error may not hide behind growth it caused itself.
+    let sizes = b.sizes();
+    let error = |t: f64| -> Option<Vec<f64>> {
         let (p, q) = (a.at(t)?, b.at(t)?);
-        Some(p.iter().zip(&q).map(|(x, y)| (x - y).abs()).fold(0.0, f64::max) / size)
+        Some(p.iter().zip(&q).map(|(x, y)| (x - y).abs()).collect())
     };
-    let mut trusted = t0;
-    for t in &b.t {
-        match diff(*t) {
-            Some(d) if d <= agreement => trusted = *t,
-            _ => break,
+    let relative = |e: &[f64], t: f64| e.iter().zip(&sizes[b.index(t)]).fold(0.0f64, |m, (e, s)| m.max(e / s.max(o.atol / agreement).max(f64::MIN_POSITIVE)));
+    let end = b.t_end();
+    let mut times = a.t.clone();
+    if error(end).is_some() {
+        times.retain(|t| (end - t) * (t1 - t0) > 0.0);
+        times.push(end);
+    }
+    let fine: Vec<bool> = times.iter().map(|t| error(*t).is_some_and(|e| relative(&e, *t) <= agreement)).collect();
+    // On a nearly vertical stretch the runs differ for a moment by being a hair early or late.
+    // That is harmless if they then agree again for good; runs that parted for real do not.
+    const FOR_GOOD: usize = 20;
+    let (mut trusted, mut spells, mut i) = (t0, 0, 0);
+    while i < times.len() {
+        if fine[i] {
+            trusted = times[i];
+            i += 1;
+            continue;
+        }
+        match (i..times.len().saturating_sub(FOR_GOOD)).find(|k| fine[*k..*k + FOR_GOOD].iter().all(|v| *v)) {
+            Some(k) => (spells, i) = (spells + 1, k),
+            None => break,
         }
     }
-    let end = b.t_end();
-    let end_difference = diff(end).unwrap_or(f64::INFINITY);
+    let end_error = error(end).unwrap_or(vec![f64::INFINITY; y0.len()]);
+    let end_difference = relative(&end_error, end);
     let mut why = if trusted == end {
-        format!("Solved twice with different accuracy; the two runs agree to about {:.0e} of the solution's size all the way.", end_difference.max(1e-16))
+        let worst = end_error.iter().fold(0.0f64, |m, e| m.max(*e));
+        let worst = if worst == 0.0 { "nothing at all".into() } else { format!("at most {worst:.0e}") };
+        let spells = if spells > 0 { " (apart from brief moments where it changes almost vertically)" } else { "" };
+        format!("Solved twice with different accuracy; the two runs stay together all the way{spells} and differ by {worst} at the end.")
     } else if a.end == b.end && (a.t_end() - end).abs() <= 1e-3 * (end - t0).abs() && b.end != End::Reached {
         "Solved twice with different accuracy; both runs stop at the same place.".to_string()
     } else {
@@ -610,5 +680,5 @@ pub fn solve_checked(f: Rhs, jac: Option<Jac>, t0: f64, y0: &[f64], t1: f64, eve
     if b.end != End::Reached {
         why = format!("{} {why}", b.status.why);
     }
-    Ok(Checked { solution: b, end_difference, trusted_until: trusted, agreement, status: Status::estimate(why) })
+    Ok((Checked { solution: b, end_error, end_difference, trusted_until: trusted, agreement, status: Status::estimate(why) }, a))
 }

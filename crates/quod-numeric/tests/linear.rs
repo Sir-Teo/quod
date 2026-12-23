@@ -307,3 +307,21 @@ fn bad_input_is_refused_politely() {
     close(eig::eig_sym(&b).unwrap().values[1] / 5e200, 1.0, 1e-15);
     close(eig::svd(&b).unwrap().s[0] / 5e200, 1.0, 1e-15);
 }
+#[test]
+fn hilbert_three_through_every_door() {
+    // Exact by hand: H^-1 = [9 -36 30; -36 192 -180; 30 -180 180], det H = 1/2160, cond = 11/6 * 408.
+    let h: Vec<Vec<quod_expr::Expr>> = (1..4).map(|i| (i..i + 3).map(|k| quod_expr::parse(&format!("1/{k}")).unwrap()).collect()).collect();
+    let b = ["1", "0", "0"].map(|s| quod_expr::parse(s).unwrap());
+    let x = quod_numeric::ask::linear_solve(&h, &b).unwrap().value;
+    let near = |v: Iv, t: f64| assert!(v.contains(t) && v.width() < 1e-9 * t.abs(), "{v:?} {t}");
+    x.iter().zip([9.0, -36.0, 30.0]).for_each(|(v, t)| near(*v, t));
+    near(cert::cond_inf(&quod_numeric::ask::matrix(&h).unwrap()).unwrap().value, 748.0);
+    let f = Mat::from_fn(3, 3, |i, j| 1.0 / (i + j + 1) as f64);
+    assert!((f.lu().unwrap().ln_abs_det() + 2160f64.ln()).abs() < 1e-12);
+    let (v, w) = (eig::eigvals_sym(&f).unwrap(), eig::eig_sym(&f).unwrap().values);
+    assert!(v.iter().zip(&w).all(|(a, b)| (a - b).abs() < 1e-15) && (v.iter().product::<f64>() * 2160.0 - 1.0).abs() < 1e-11);
+    // Second differences: x_i = i (n + 1 - i) / 2 solves -x'' = 1
+    let t: Vec<_> = (0..50usize).flat_map(|i| [(i, i, 2.0), (i, i + 1, -1.0), (i + 1, i, -1.0)]).filter(|t| t.0 < 50 && t.1 < 50).collect();
+    let x = Csr::from_triplets(50, 50, &t).unwrap().solve_enclosed(&[1.0; 50]).unwrap();
+    x.iter().enumerate().for_each(|(i, v)| near(*v, (i + 1) as f64 * (50 - i) as f64 / 2.0));
+}
