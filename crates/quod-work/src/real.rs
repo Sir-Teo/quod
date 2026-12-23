@@ -479,6 +479,37 @@ pub fn subst(e: &Expr, env: &[(Expr, Expr)]) -> Expr {
         _ => e.clone(),
     }
 }
+/// Places where e changes sign between -50 and 50 and is small: likely roots, found by sampling. Evidence, not proof.
+pub fn scan_roots(e: &Expr, x: &Expr) -> Vec<f64> {
+    if e.variables().iter().any(|v| v != x) {
+        return vec![];
+    }
+    let g = |t: f64| numeric::at(e, x, t);
+    let mut out: Vec<f64> = vec![];
+    let n = 20_000;
+    let pt = |k: i32| -50.0 + 100.0 * k as f64 / n as f64 + 1.234e-7;
+    for k in 0..n {
+        let (mut a, mut b) = (pt(k), pt(k + 1));
+        let (Some(mut fa), Some(fb)) = (g(a), g(b)) else { continue };
+        if fa * fb > 0.0 {
+            continue;
+        }
+        for _ in 0..80 {
+            let m = (a + b) / 2.0;
+            let Some(fm) = g(m) else { break };
+            if fa * fm <= 0.0 { b = m } else { a = m; fa = fm }
+        }
+        let r = (a + b) / 2.0;
+        // A pole also changes sign; a root has a small value.
+        if g(r).is_some_and(|v| v.abs() < 1e-6 * (1.0 + r.abs())) {
+            out.push(if r.abs() < 1e-14 { 0.0 } else { r });
+        }
+        if out.len() >= 40 {
+            break;
+        }
+    }
+    out
+}
 /// Rough size of the fully expanded expression; symbolic proofs are skipped above a limit.
 pub fn weight(e: &Expr) -> f64 {
     match (e.head_name(), e.args()) {

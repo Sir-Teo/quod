@@ -191,7 +191,7 @@ fn poly_zeros(n: &Expr, x: &Expr) -> Option<Vec<Expr>> {
         return None;
     }
     let r = solve::solve(&Expr::call("Equal", vec![n.clone(), Expr::from(0)]), x)?;
-    if !r.complete || r.approx {
+    if !r.complete || r.approx || !r.conditions.is_empty() {
         return None;
     }
     let mut out = vec![];

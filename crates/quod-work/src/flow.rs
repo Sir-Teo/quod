@@ -7,7 +7,7 @@ use crate::slips::{self, Slip};
 use crate::text::Line;
 use crate::{Check, LineReport, Status, Witness};
 use quod_check::{diff, prove_derivative, prove_equal};
-use quod_engine::{answer, arith, numeric, simplify, solve};
+use quod_engine::{arith, conditions, numeric, simplify, solve};
 use quod_expr::Expr;
 use quod_num::{Ball, Rat};
 
@@ -1815,7 +1815,7 @@ impl Flow<'_> {
         if a.variables().len() > 2 || a.variables().is_empty() || a.leaves() > 60 || b.leaves() > 60 || a.any(&mut |t| matches!(t.head_name(), Some("Sin" | "Cos" | "Tan" | "Sec" | "Csc" | "Cot"))) {
             return None;
         }
-        let c = |e: &Expr| answer::conditions(&[&arith::canon(e)]);
+        let c = |e: &Expr| conditions::conditions(&[&arith::canon(e)]);
         let (p, q) = (c(a), c(b));
         let v: Vec<String> = p.iter().filter(|t| !q.contains(t)).chain(q.iter().filter(|t| !p.contains(t))).map(plain).collect();
         if v.is_empty() { None } else { Some(v) }
@@ -2685,7 +2685,7 @@ impl Flow<'_> {
     fn isolated_roots(&self, p: &Form, s: &Form, x: &Expr) -> Option<Check> {
         let (Form::Atom(a, Rel::Eq, b), Form::Atom(c, Rel::Eq, d)) = (p, s) else { return None };
         let (f, g) = (minus(a, b), minus(c, d));
-        let near = solve::scan_roots(&arith::canon(&f), x);
+        let near = crate::real::scan_roots(&arith::canon(&f), x);
         for t in near.into_iter().take(6) {
             let v = Rat::from_f64(t)?;
             let e = Rat::frac(1, 1 << 30);
@@ -3246,7 +3246,7 @@ impl Flow<'_> {
                 return Check::new(Status::CannotTell, "I can't settle whether these complex numbers satisfy the line before.");
             }
         }
-        match solve::solve(&call("Equal", &[&arith::canon(&r), &Expr::from(0)]), x).filter(|z| z.complete && !z.approx) {
+        match solve::solve(&call("Equal", &[&arith::canon(&r), &Expr::from(0)]), x).filter(|z| z.complete && !z.approx && z.conditions.is_empty()) {
             Some(z) => match z.roots.iter().find(|t| !claimed.iter().any(|c| prove_equal(c, t))) {
                 None => Check::new(Status::Follows, "Each value works, and the factors show that there are no others."),
                 Some(t) if claimed.iter().all(|c| complex_equal(c, t).status == Status::Breaks) => {
@@ -3491,9 +3491,13 @@ fn solve_system(eqs: &[Form], vars: &[Expr]) -> Option<System> {
     if es.iter().any(heavy) || es.iter().any(|e| e.args_of("Equal").is_none() || vars.iter().any(|x| decide::degree(e, x) > 8)) {
         return None;
     }
-    let (sols, _) = solve::system(&es, vars)?;
+    let found = solve::system(&es, vars)?;
+    // An empty list would then mean "no solutions", which is the opposite of the truth.
+    if found.everywhere {
+        return None;
+    }
     let mut out = vec![];
-    for s in sols {
+    for s in found.list {
         let pt: Vec<(Expr, Expr)> = s.iter().map(|r| (r.args()[0].clone(), r.args()[1].clone())).collect();
         if pt.len() != vars.len() || pt.iter().any(|(_, v)| !v.variables().is_empty()) {
             return None;

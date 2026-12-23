@@ -1,7 +1,7 @@
 //! From one formula piece to statements.
 use crate::real::*;
 use crate::text::{Piece, Sep, RELS};
-use quod_expr::{parse_math, Expr, Node};
+use quod_expr::{parse_words, Expr, Node};
 use quod_num::Rat;
 
 /// How ambiguous notation is read. A step is called wrong only if it is wrong in every reading
@@ -150,7 +150,7 @@ pub fn expr(s: &str, rd: Reading) -> Result<Expr, String> {
         })
         .collect();
     // x_1 and x_2 name solutions of the same unknown
-    let e = parse_math(&t).map_err(|e| format!("I can't read “{}”: {}", s.trim(), e.msg))?;
+    let e = parse_words(&t).map_err(|e| format!("I can't read “{}”: {}", s.trim(), e.msg))?;
     let e = names(&e, rd)?;
     if e.any(&mut |t| matches!(&**t, Node::Str(_) | Node::Real(_))) {
         return Err(format!("I can't read “{s}”"));
