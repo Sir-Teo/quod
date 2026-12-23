@@ -52,7 +52,7 @@ impl Answer {
     pub fn reason(&self) -> &str {
         &self.verdict.reason
     }
-    fn new(title: &str) -> Answer {
+    pub fn new(title: &str) -> Answer {
         Answer {
             title: title.into(), input: None, result: None, value: None, words: None, verdict: Verdict::unverified(""), decimal: None,
             conditions: vec![], notes: vec![], steps: vec![], related: vec![], plot: None, printed: vec![], show_steps: false,

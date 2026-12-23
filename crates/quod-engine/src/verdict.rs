@@ -32,13 +32,18 @@ pub struct Verdict {
     pub reason: String,
     /// What the proof needs beyond both sides being defined. Must be shown.
     pub conditions: Vec<Expr>,
+    proof: Option<Proof>,
 }
 impl Verdict {
     fn new(grade: Grade, reason: impl Into<String>) -> Verdict {
-        Verdict { grade, reason: reason.into(), conditions: vec![] }
+        Verdict { grade, reason: reason.into(), conditions: vec![], proof: None }
     }
     pub fn grade(&self) -> Grade {
         self.grade
+    }
+    /// What was proved, for a reader who wants to know which claim it is.
+    pub fn into_proof(self) -> Option<Proof> {
+        self.proof
     }
     /// A proof that something equals itself is not an answer, so it earns nothing.
     pub fn proved(p: Proof, reason: impl Into<String>) -> Verdict {
@@ -51,7 +56,7 @@ impl Verdict {
                 conditions.push(c);
             }
         }
-        Verdict { conditions, ..Verdict::new(Grade::Proved, reason) }
+        Verdict { conditions, proof: Some(p), ..Verdict::new(Grade::Proved, reason) }
     }
     /// Exact by definition: conversion factors fixed by law, and constants the SI defines,
     /// combined by exact rational arithmetic. Not for measured values.
