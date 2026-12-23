@@ -240,7 +240,8 @@ enum Seen {
 fn agree(d: &Expr, f: &Expr, x: &Expr, pts: &[Env], odd: &[Env]) -> Seen {
     let test = |p: &Env| same(d, f, p);
     let res: Vec<(&Env, bool)> = pts.iter().filter_map(|p| Some((p, test(p)?))).collect();
-    let odd: Vec<(&Env, bool)> = odd.iter().filter_map(|p| Some((p, test(p)?))).collect();
+    // on a branch cut the comparison settles nothing, so do not claim it
+    let odd: Vec<(&Env, bool)> = odd.iter().map(|p| (p, test(p) == Some(true))).collect();
     let good = res.iter().filter(|r| r.1).count();
     if good < 6 {
         return if good == res.len() { Seen::Nothing } else { Seen::Differ };

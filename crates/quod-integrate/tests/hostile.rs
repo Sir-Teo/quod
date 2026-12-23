@@ -95,7 +95,7 @@ fn unseen_sides_are_not_claimed() {
 /// Where the integrand is not real the answer must say which part of the line it is for.
 #[test]
 fn half_lines_are_conditions() {
-    for (f, l, r, want) in [("(x^3)^(1/3)", 1.0, 2.0, 1.5), ("Sqrt[x^3]/x", 1.0, 4.0, 14.0 / 3.0), ("x^x (1+Log[x])+Abs[x]", 1.0, 2.0, 4.5)] {
+    for (f, l, r, want) in [("(x^3)^(1/3)", 1.0, 2.0, 1.5), ("Sqrt[x^3]/x", 1.0, 4.0, 14.0 / 3.0), ("x^x (1+Log[x])+Abs[x]", 1.0, 2.0, 4.5), ("Sin[x] ArcTan[Sqrt[Sec[x] - 1]]", 0.0, 1.0, 0.2191592214911871)] {
         let a = found(f);
         assert!(!a.conditions.is_empty(), "{f}: {a:?}");
         assert!((at(&a, r) - at(&a, l) - want).abs() < 1e-9, "{f}: {a:?}");
