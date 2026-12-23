@@ -1,0 +1,181 @@
+## n-1 ok
+Solve: 2/(x+1) = 3/(x−2)
+Cross-multiplying gives 2(x − 2) = 3(x + 1).
+2x − 4 = 3x + 3
+−7 = x
+#sol 2/(x+1)-3/(x-2) ; -7
+## n-2 break 3
+Solve: 2/(x+1) = 3/(x−2)
+Cross-multiplying gives 2(x − 2) = 3(x + 1).
+2x − 4 = 3x + 1
+−5 = x
+#sol 2/(x+1)-3/(x-2) ; -7
+## n-3 ok
+My attempt:
+x^2 + 5x = 14
+x^2 + 5x - 14 = 0
+factors of -14 that add to 5 are 7 and -2
+(x + 7)(x - 2) = 0
+x = -7 or x = 2
+#sol x**2+5*x-14 ; -7, 2
+## n-4 ok
+We know that sin^2 θ + cos^2 θ = 1 and sin θ = 3/5.
+cos^2 θ = 1 - 9/25 = 16/25
+cos θ = ±4/5
+#eq 1-Rational(9,25) ; Rational(16,25)
+## n-5 ok
+Tangent line to y = x^2 at x = 3:
+dy/dx = 2x
+slope = 2(3) = 6
+y - 9 = 6(x - 3)
+y = 6x - 9
+#eq 9+6*(x-3) ; 6*x-9
+## n-6 break 5
+Tangent line to y = x^2 at x = 3:
+dy/dx = 2x
+slope = 2(3) = 6
+y - 9 = 6(x - 3)
+y = 6x - 3
+#ne 9+6*(x-3) ; 6*x-3
+## n-7 ok
+1 + 2 + ... + 100 = 100·101/2 = 5050
+#eq Rational(100*101,2) ; 5050
+## n-8 ok
+2^5 · 2^(-3) = 2^(5-3) = 2^2 = 4
+#eq 2**5*Rational(1,8) ; 4
+## n-9 ok
+We complete the square:
+2x^2 + 8x + 3
+= 2(x^2 + 4x) + 3
+= 2[(x + 2)^2 - 4] + 3
+= 2(x + 2)^2 - 5
+#eq 2*x**2+8*x+3 ; 2*(x+2)**2-5
+## n-10 break 4
+We complete the square:
+2x^2 + 8x + 3
+= 2(x^2 + 4x) + 3
+= 2(x + 2)^2 - 4 + 3
+= 2(x + 2)^2 - 1
+#ne 2*x**2+8*x+3 ; 2*(x+2)**2-1
+## n-11 ok
+The price after a 20% discount is 0.8 × 45 = 36.
+#eq Rational(8,10)*45 ; 36
+## n-12 ok
+f(x) = x e^x
+f'(x) = e^x + x e^x = (1 + x) e^x
+f''(x) = e^x + (1 + x) e^x = (2 + x) e^x
+#eq diff(x*exp(x),x,2) ; (2+x)*exp(x)
+## n-13 break 3
+f(x) = x e^x
+f'(x) = e^x + x e^x = (1 + x) e^x
+f''(x) = (1 + x) e^x
+#ne diff(x*exp(x),x,2) ; (1+x)*exp(x)
+## n-14 ok
+Let x = 0.333...
+10x = 3.333...
+9x = 3
+x = 1/3
+#sol 9*x-3 ; Rational(1,3)
+## n-15 ok
+3(x+4) - 2 = 3x + 12 - 2 = 3x + 10
+#eq 3*(x+4)-2 ; 3*x+10
+## n-16 ok
+Is 5 a root of x^2 - 3x - 10? 5^2 - 3·5 - 10 = 25 - 15 - 10 = 0. Yes.
+#eq 25-15-10 ; 0
+## n-17 ok
+x + 1/x = 5/2
+2x^2 + 2 = 5x
+2x^2 - 5x + 2 = 0
+(2x - 1)(x - 2) = 0
+x = 1/2, 2
+#sol x+1/x-Rational(5,2) ; Rational(1,2), 2
+## n-18 ok
+Using substitution t = x^2:
+x^4 - 13x^2 + 36 = 0
+t^2 - 13t + 36 = 0
+(t - 4)(t - 9) = 0
+t = 4 or t = 9
+x = ±2, ±3
+#sol x**4-13*x**2+36 ; -3, -2, 2, 3
+## n-19 ok
+∫_1^2 1/x dx = [ln x]_1^2 = ln 2 - ln 1 = ln 2 ≈ 0.693
+#eq integrate(1/x,(x,1,2)) ; log(2)
+## n-20 ok
+The mean value: (1/(3-0)) ∫_0^3 x^2 dx = (1/3)(9) = 3
+#eq integrate(x**2,(x,0,3))/3 ; 3
+## n-21 ok
+√(4x) = 2√x
+#eq sqrt(4*9) ; 2*sqrt(9)
+## n-22 ok
+(a − b)³ = a³ − 3a²b + 3ab² − b³
+#eq (a-b)**3 ; a**3-3*a**2*b+3*a*b**2-b**3
+## n-23 break 1
+(a − b)³ = a³ − b³
+#ne (a-b)**3 ; a**3-b**3
+## n-24 ok
+x − 3 < 2x + 1 < 9
+From the left: −4 < x
+From the right: x < 4
+So −4 < x < 4
+#true (0-3 < 1 < 9)
+## n-25 ok
+P = 2l + 2w
+P - 2l = 2w
+w = (P - 2l)/2 = P/2 - l
+#eq (a-2*b)/2 ; a/2-b
+## n-26 ok
+y = ln(x² + 1) → y′ = 2x/(x² + 1)
+#eq diff(log(x**2+1),x) ; 2*x/(x**2+1)
+## n-27 break 1
+y = ln(x² + 1) → y′ = 1/(x² + 1)
+#ne diff(log(x**2+1),x) ; 1/(x**2+1)
+## n-28 ok
+Since the discriminant is b² − 4ac = 9 − 20 = −11 < 0, x² + 3x + 5 = 0 has no real solutions.
+#sol x**2+3*x+5 ;
+## n-29 ok
+4! + 3! = 24 + 6 = 30
+#eq factorial(4)+factorial(3) ; 30
+## n-30 ok
+Given: sin x = 0.6, x in quadrant II
+cos x = -√(1 - 0.36) = -0.8
+tan x = 0.6/(-0.8) = -0.75
+#eq -sqrt(1-Rational(36,100)) ; -Rational(8,10)
+## n-31 ok
+∫ x² e^x dx = x² e^x − 2∫ x e^x dx
+= x² e^x − 2(x e^x − e^x) + C
+= e^x (x² − 2x + 2) + C
+#eq diff(exp(x)*(x**2-2*x+2),x) ; x**2*exp(x)
+## n-32 break 2
+∫ x² e^x dx = x² e^x − 2∫ x e^x dx
+= x² e^x − 2x e^x − 2e^x + C
+#ne diff(x**2*exp(x)-2*x*exp(x)-2*exp(x),x) ; x**2*exp(x)
+## n-33 ok
+x = (−b ± √(b² − 4ac))/(2a) with a = 1, b = 2, c = −3
+x = (−2 ± √16)/2
+x = 1 or x = −3
+#sol x**2+2*x-3 ; -3, 1
+## n-34 ok
+4x − 2(3 − x) = 4x − 6 + 2x = 6x − 6
+#eq 4*x-2*(3-x) ; 6*x-6
+## n-35 break 1
+4x − 2(3 − x) = 4x − 6 − 2x = 2x − 6
+#ne 4*x-2*(3-x) ; 2*x-6
+## n-36 ok
+Thus the area is π(3)² = 9π ≈ 28.27 square units.
+#eq pi*9 ; 9*pi
+## n-37 ok
+|x| = 5 means x = 5 or x = -5
+#sol Abs(x)-5 ; -5, 5
+## n-38 ok
+(1 − cos x)(1 + cos x) = 1 − cos²x = sin²x
+#eq (1-cos(x))*(1+cos(x)) ; sin(x)**2
+## n-39 ok
+x^2 > 0 for all x ≠ 0
+#true True
+## n-40 ok
+Solve x³ = 27x.
+x³ − 27x = 0
+x(x² − 27) = 0
+x = 0 or x² = 27
+x = 0, x = ±3√3
+#sol x**3-27*x ; -3*sqrt(3), 0, 3*sqrt(3)

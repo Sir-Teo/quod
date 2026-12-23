@@ -11,7 +11,7 @@ mod symbol;
 pub mod wire;
 pub use expr::{call_hash, cmp, flag, into_args, symbol_bit, Assoc, Data, Expr, Leaf, Node, Packed, Source, MOST_DIGITS, MOST_DIMENSIONS};
 pub use layout::{layout, to_mathml, to_tex, MBox};
-pub use parse::{parse, parse_math, ParseError};
+pub use parse::{parse, parse_math, parse_words, ParseError};
 pub use print::LONGEST_TEXT;
 pub use symbol::{sym, Sym};
 

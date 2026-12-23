@@ -17,6 +17,7 @@ quod-check = { path = "crates/quod-check" }
 quod-code = { path = "crates/quod-code" }
 quod-kernel = { path = "crates/quod-kernel" }
 quod-engine = { path = "crates/quod-engine" }
+quod-work = { path = "crates/quod-work" }
 
 [profile.release]
 opt-level = 3

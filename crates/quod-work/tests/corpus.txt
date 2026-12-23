@@ -1,0 +1,1078 @@
+## simp-1 ok
+(x+3)^2 - 9
+= x^2 + 6x + 9 - 9
+= x^2 + 6x
+= x(x+6)
+#eq (x+3)**2-9 ; x*(x+6)
+## simp-2 break 2 power-of-sum
+(x+3)^2 - 9
+= x^2 + 9 - 9
+= x^2
+#ne (x+3)**2-9 ; x**2+9-9
+## simp-3 break 2 cancel-terms
+\frac{x+6}{x}
+= 6
+#ne (x+6)/x ; 6
+## simp-4 ok
+**Step 1:** Factor the numerator: $\frac{x^2-4}{x-2} = \frac{(x-2)(x+2)}{x-2}$
+**Step 2:** Cancel the common factor:
+$$= x+2$$
+#eq (x**2-4)/(x-2) ; x+2
+## simp-5 break 3 sign-distribution
+5x - (2x - 4)
+Distribute the minus sign.
+= 5x - 2x - 4
+= 3x - 4
+#ne 5*x-(2*x-4) ; 5*x-2*x-4
+## simp-6 ok
+Simplify 3(x - 2) - 2(x + 1)
+= 3x - 6 - 2x - 2
+= x - 8
+#eq 3*(x-2)-2*(x+1) ; x-8
+## simp-7 break 2 root-of-sum
+sqrt(x^2 + 9)
+= x + 3
+#ne sqrt(x**2+9) ; x+3
+## simp-8 ok
+√50 + √8
+= 5√2 + 2√2
+= 7√2
+#eq sqrt(50)+sqrt(8) ; 7*sqrt(2)
+## simp-9 break 2 root-of-sum
+√(9 + 16)
+= 3 + 4
+= 7
+#ne sqrt(25) ; 7
+## simp-10 ok
+\frac{1}{x} + \frac{1}{x+1}
+= \frac{x+1+x}{x(x+1)}
+= \frac{2x+1}{x^2+x}
+#eq 1/x+1/(x+1) ; (2*x+1)/(x**2+x)
+## simp-11 break 2 add-fractions
+\frac{1}{x} + \frac{1}{x+1}
+= \frac{2}{2x+1}
+#ne 1/x+1/(x+1) ; 2/(2*x+1)
+## simp-12 break 2 exponents-multiplied
+x^2 * x^3
+= x^6
+#ne x**5 ; x**6
+## simp-13 ok
+(2x^3)^2 / (4x)
+= 4x^6 / (4x)
+= x^5
+#eq (2*x**3)**2/(4*x) ; x**5
+## simp-14 break 2 power-of-product
+(2x^3)^2
+= 2x^6
+#ne (2*x**3)**2 ; 2*x**6
+## simp-15 ok
+log(8) + log(125)
+= log(1000)
+= 3 log(10)
+#eq log(8)+log(125) ; 3*log(10)
+## simp-16 ok
+log(20) + log(5) = log(100) = 2
+#eq log(20)/log(10)+log(5)/log(10) ; 2
+## simp-17 break 2 log-of-sum
+ln(x + y)
+= ln(x) + ln(y)
+#ne log(x+y) ; log(x)+log(y)
+## simp-18 ok
+sin^2(x) + cos^2(x) + tan^2(x)
+= 1 + tan^2 x
+= sec^2 x
+#eq sin(x)**2+cos(x)**2+tan(x)**2 ; sec(x)**2
+## simp-19 break 1 function-of-sum
+sin(a + b) = sin(a) + sin(b)
+#ne sin(x+y) ; sin(x)+sin(y)
+## simp-20 break 2 function-of-multiple
+cos(2x)
+= 2cos(x)
+#ne cos(2*x) ; 2*cos(x)
+## simp-21 ok
+- (a+b)^2 = (a+b)(a+b) = a^2 + ab + ba + b^2 = a^2 + 2ab + b^2
+#eq (a+b)**2 ; a**2+2*a*b+b**2
+## simp-22 break 1 power-of-sum
+(a+b)^2 = a^2 + b^2
+#ne (a+b)**2 ; a**2+b**2
+## simp-23 break 2 one-over-sum
+1/(a+b)
+= 1/a + 1/b
+#ne 1/(a+b) ; 1/a+1/b
+## simp-24 ok
+2 + 3 * 4^2
+= 2 + 3 * 16
+= 2 + 48
+= 50
+#eq 2+3*4**2 ; 50
+## simp-25 break 2 order-of-operations
+2 + 3 * 4
+= 5 * 4
+= 20
+#ne 14 ; 20
+## simp-26 break 2 squared-negative
+(-3)^2 + 1
+= -9 + 1
+= -8
+#ne 10 ; -8
+## simp-27 break 3 sign-slip
+Expand (x-2)(x+5)
+(x-2)(x+5) = x^2 + 5x - 2x - 10
+= x^2 - 3x - 10
+#ne (x-2)*(x+5) ; x**2-3*x-10
+## simp-28 ok
+1/2 + 1/3 = 3/6 + 2/6 = 5/6 ≈ 0.83
+#eq Rational(1,2)+Rational(1,3) ; Rational(5,6)
+## simp-29 break 2 adding-powers
+3x + 4x^2
+= 7x^3
+#ne 3*x+4*x**2 ; 7*x**3
+## simp-30 ok
+e^x * e^(2x)
+= e^(3x)
+#eq exp(x)*exp(2*x) ; exp(3*x)
+## simp-31 break 2 negative-exponent
+2^(-3)
+= -8
+#ne Rational(1,8) ; -8
+## simp-32 break 2 divide-one-term
+(6x + 4)/2
+= 3x + 4
+#ne (6*x+4)/2 ; 3*x+4
+## simp-33 break 1 first-and-last-only
+(x+2)(x+3) = x^2 + 6
+#ne (x+2)*(x+3) ; x**2+6
+## simp-34 break 2 middle-term
+(x+4)^2
+= x^2 + 4x + 16
+#ne (x+4)**2 ; x**2+4*x+16
+## simp-35 ok
+(2+3i)(1-i)
+= 2 - 2i + 3i - 3i^2
+= 2 + i + 3
+= 5 + i
+#eq (2+3*I)*(1-I) ; 5+I
+## simp-36 break 4
+(2+3i)(1-i)
+= 2 - 2i + 3i - 3i^2
+= 2 + i - 3i^2
+= -1 + i
+#ne (2+3*I)*(1-I) ; -1+I
+## eq-1 ok
+2x + 3 = 11
+2x = 8
+x = 4
+#sol 2*x+3-11 ; 4
+## eq-2 break 2 moved-without-sign
+2x + 3 = 11
+2x = 14
+x = 7
+#sol 2*x+3-11 ; 4
+## eq-3 break 3 divided-by-variable
+Solve x^2 = 3x
+Divide both sides by x:
+x = 3
+#sol x**2-3*x ; 0, 3
+## eq-4 ok
+Solve x^2 = 3x
+x^2 - 3x = 0
+x(x - 3) = 0
+x = 0 or x = 3
+#sol x**2-3*x ; 0, 3
+## eq-5 break 2 forgotten-plus-minus
+x^2 = 16
+x = 4
+#sol x**2-16 ; -4, 4
+## eq-6 ok
+x^2 = 16 => x = ±4
+#sol x**2-16 ; -4, 4
+## eq-7 break 5 squaring-adds-solutions
+√(x+3) = x - 3
+x + 3 = (x-3)^2
+x + 3 = x^2 - 6x + 9
+0 = x^2 - 7x + 6
+x = 1 or x = 6
+#sol sqrt(x+3)-x+3 ; 6
+## eq-8 ok
+√(x+3) = x - 3
+x + 3 = x^2 - 6x + 9
+x^2 - 7x + 6 = 0
+(x-1)(x-6) = 0
+x = 1 or x = 6
+Check: x = 1 gives √4 = 2 but 1 - 3 = -2, so reject x = 1.
+x = 6
+#sol sqrt(x+3)-x+3 ; 6
+## eq-9 ok
+$$3(x-2) = 2x + 1$$
+$$3x - 6 = 2x + 1$$
+$$x = 7$$
+#sol 3*(x-2)-2*x-1 ; 7
+## eq-10 break 2 partial-distribution
+3(x - 2) = 2x + 1
+3x - 2 = 2x + 1
+x = 3
+#sol 3*(x-2)-2*x-1 ; 7
+## eq-11 ok
+x^2 - 5x + 6 = 0
+a = 1, b = -5, c = 6
+D = b^2 - 4ac = 25 - 24 = 1
+x = (5 ± √1)/2
+x = 3 or x = 2
+#sol x**2-5*x+6 ; 2, 3
+## eq-12 break 3
+x^2 - 5x + 6 = 0
+Factor.
+(x-1)(x-6) = 0
+x = 1 or x = 6
+#sol x**2-5*x+6 ; 2, 3
+## eq-13 ok
+|x - 2| = 3
+x - 2 = 3 or x - 2 = -3
+x = 5 or x = -1
+#sol Abs(x-2)-3 ; -1, 5
+## eq-14 break 2 absolute-value-case
+|x - 2| = 3
+x - 2 = 3
+x = 5
+#sol Abs(x-2)-3 ; -1, 5
+## eq-15 ok
+|x - 2| = 3
+Case 1: x - 2 = 3 → x = 5
+Case 2: x - 2 = -3 → x = -1
+#sol Abs(x-2)-3 ; -1, 5
+## eq-16 ok
+2^x = 8
+2^x = 2^3
+x = 3
+#sol 2**x-8 ; 3
+## eq-17 ok
+ln(x) + ln(x-3) = ln(4)
+ln(x(x-3)) = ln 4
+x(x-3) = 4
+x^2 - 3x - 4 = 0
+(x-4)(x+1) = 0
+x = 4 or x = -1
+x = -1 is extraneous because ln(-1) is not defined, so x = 4
+#sol log(x)+log(x-3)-log(4) ; 4
+## eq-18 break 5 squaring-adds-solutions
+ln(x) + ln(x-3) = ln(4)
+x(x-3) = 4
+x^2 - 3x - 4 = 0
+(x-4)(x+1) = 0
+x = 4 or x = -1
+#sol log(x)+log(x-3)-log(4) ; 4
+## eq-19 ok
+\frac{x}{x-2} = 3
+\implies x = 3(x-2)
+\implies x = 3x - 6
+\implies 2x = 6
+\implies x = 3
+#sol x/(x-2)-3 ; 3
+## eq-20 ok
+2x + 1 = 2x + 5
+1 = 5
+This is a contradiction, so there is no solution.
+#sol 2*x+1-2*x-5 ;
+## eq-21 break 2 zero-product
+(x-2)(x-3) = 2
+x - 2 = 2 or x - 3 = 2
+x = 4 or x = 5
+#sol (x-2)*(x-3)-2 ; 1, 4
+## eq-22 break 2 wrong-inverse
+3x = 12
+x = 9
+#sol 3*x-12 ; 4
+## eq-23 break 2 divide-every-term
+2x + 4 = 10
+x + 4 = 5
+x = 1
+#sol 2*x+4-10 ; 3
+## eq-24 ok
+4x - 7 = 2x + 9
+Subtract 2x from both sides: 2x - 7 = 9
+Add 7 to both sides: 2x = 16
+Divide by 2: x = 8
+Check: 4(8) - 7 = 25 and 2(8) + 9 = 25 ✓
+#sol 4*x-7-2*x-9 ; 8
+## eq-25 break 3 moved-without-sign
+4x - 7 = 2x + 9
+2x - 7 = 9
+2x = 2
+x = 1
+#sol 4*x-7-2*x-9 ; 8
+## eq-26 ok
+x^4 - 5x^2 + 4 = 0
+Let u = x^2
+u^2 - 5u + 4 = 0
+(u-1)(u-4) = 0
+u = 1 or u = 4
+x^2 = 1 or x^2 = 4
+x = ±1 or x = ±2
+#sol x**4-5*x**2+4 ; -2, -1, 1, 2
+## eq-27 break 7
+x^4 - 5x^2 + 4 = 0
+Let u = x^2
+u^2 - 5u + 4 = 0
+(u-1)(u-4) = 0
+u = 1 or u = 4
+x^2 = 1 or x^2 = 4
+x = 1 or x = 2
+#sol x**4-5*x**2+4 ; -2, -1, 1, 2
+## eq-28 ok
+x^2 + 4x = 5
+x^2 + 4x + 4 = 9
+(x+2)^2 = 9
+x + 2 = ±3
+x = 1 or x = -5
+#sol x**2+4*x-5 ; -5, 1
+## eq-29 break 2
+x^2 + 4x = 5
+x^2 + 4x + 4 = 5
+(x+2)^2 = 5
+x = -2 ± √5
+#sol x**2+4*x-5 ; -5, 1
+## eq-30 ok
+5 - 2x = 11
+-2x = 6
+x = -3
+#sol 5-2*x-11 ; -3
+## eq-31 break 3 sign-slip
+5 - 2x = 11
+-2x = 6
+x = 3
+#sol 5-2*x-11 ; -3
+## eq-32 ok
+\sqrt{2x+1} = 5
+2x + 1 = 25
+2x = 24
+x = 12
+#sol sqrt(2*x+1)-5 ; 12
+## eq-33 break 2 squared-term-by-term
+√x + 2 = 5
+x + 4 = 25
+x = 21
+#sol sqrt(x)+2-5 ; 9
+## eq-34 ok
+3x^2 - 2 = 0
+x^2 = 2/3
+x = ±√(2/3)
+x ≈ ±0.816
+#sol 3*x**2-2 ; -sqrt(6)/3, sqrt(6)/3
+## eq-35 ok
+x^2 + 1 = 0
+x^2 = -1
+No real solutions.
+#sol x**2+1 ;
+## eq-36 ok
+x^2 + 2x + 5 = 0
+x = (-2 ± √(4 - 20))/2
+x = -1 ± 2i
+#sol x**2+2*x+5 ;
+## eq-37 break 3
+x^2 + 2x + 5 = 0
+Quadratic formula:
+x = 1 ± 2i
+#sol x**2+2*x+5 ;
+## eq-38 ok
+(x+1)/3 = (x-1)/2
+2(x+1) = 3(x-1)
+2x + 2 = 3x - 3
+5 = x
+#sol (x+1)/3-(x-1)/2 ; 5
+## eq-39 break 2 partial-distribution
+2(x+1) = 3(x-1)
+2x + 1 = 3x - 1
+x = 2
+#sol 2*(x+1)-3*(x-1) ; 5
+## eq-40 ok
+e^(2x) - 3e^x + 2 = 0
+(e^x - 1)(e^x - 2) = 0
+e^x = 1 or e^x = 2
+x = 0 or x = ln 2
+#sol exp(2*x)-3*exp(x)+2 ; 0, log(2)
+## eq-41 break 4
+e^(2x) - 3e^x + 2 = 0
+(e^x - 1)(e^x - 2) = 0
+e^x = 1 or e^x = 2
+x = 1 or x = ln 2
+#sol exp(2*x)-3*exp(x)+2 ; 0, log(2)
+## eq-42 ok
+Solve sin(x) = 1/2 for 0 ≤ x < 2π
+x = π/6 or x = 5π/6
+#sol_in sin(x)-Rational(1,2) ; pi/6, 5*pi/6 ; 0 ; 2*pi
+## eq-43 break 2 missing-solution
+Solve sin(x) = 1/2 for 0 ≤ x < 2π
+x = π/6
+#sol_in sin(x)-Rational(1,2) ; pi/6, 5*pi/6 ; 0 ; 2*pi
+## eq-44 ok
+A = πr^2
+r^2 = A/π
+#eq pi*r**2/pi ; r**2
+## eq-45 ok
+v = u + at
+v - u = at
+t = (v - u)/a
+#eq u+a*((v-u)/a) ; v
+## eq-46 break 2
+v = u + at
+t = v - u/a
+#ne u+a*(v-u/a) ; v
+## ineq-1 ok
+3x - 5 > 7
+3x > 12
+x > 4
+#eq 3*4-5 ; 7
+## ineq-2 break 3 inequality-direction
+5 - 2x > 11
+-2x > 6
+x > -3
+#true (5-2*(-4)) > 11
+## ineq-3 ok
+5 - 2x > 11
+-2x > 6
+x < -3
+#true (5-2*(-4)) > 11
+## ineq-4 ok
+x^2 > 9
+x < -3 or x > 3
+#true (-4)**2 > 9
+## ineq-5 break 2
+x^2 > 9
+x > 3
+#true (-4)**2 > 9
+## ineq-6 ok
+|x| ≤ 4
+-4 ≤ x ≤ 4
+#true abs(-4) <= 4
+## ineq-7 break 2
+x^2 < 4x
+x < 4
+#true not ((-1)**2 < 4*(-1))
+## ineq-8 ok
+x^2 < 4x
+x^2 - 4x < 0
+x(x-4) < 0
+0 < x < 4
+#true 2**2 < 8
+## ineq-9 break 2 inequality-direction
+1 - x ≤ 5
+x ≤ -4
+#true 1-0 <= 5
+## diff-1 ok
+f(x) = x^3 - 4x + 1
+f'(x) = 3x^2 - 4
+f''(x) = 6x
+#eq diff(x**3-4*x+1,x) ; 3*x**2-4
+## diff-2 break 2 derivative-of-constant
+f(x) = x^3 - 4x + 1
+f'(x) = 3x^2 - 4 + 1
+#ne diff(x**3-4*x+1,x) ; 3*x**2-3
+## diff-3 ok
+y = x^2 sin x
+dy/dx = 2x sin x + x^2 cos x
+= x(2 sin x + x cos x)
+#eq diff(x**2*sin(x),x) ; x*(2*sin(x)+x*cos(x))
+## diff-4 break 2 product-rule
+y = x^2 sin x
+dy/dx = 2x cos x
+#ne diff(x**2*sin(x),x) ; 2*x*cos(x)
+## diff-5 break 1 chain-rule
+d/dx (3x+1)^5 = 5(3x+1)^4
+#ne diff((3*x+1)**5,x) ; 5*(3*x+1)**4
+## diff-6 ok
+\frac{d}{dx}\left[(3x+1)^5\right] = 5(3x+1)^4 \cdot 3 = 15(3x+1)^4
+#eq diff((3*x+1)**5,x) ; 15*(3*x+1)**4
+## diff-7 break 1 power-rule-on-exponential
+The derivative of e^x is x e^(x-1)
+#ne diff(exp(x),x) ; x*exp(x-1)
+## diff-8 ok
+Differentiate ln(x)/x
+Using the quotient rule: y' = (1/x · x - ln x)/x^2
+= (1 - ln x)/x^2
+#eq diff(log(x)/x,x) ; (1-log(x))/x**2
+## diff-9 break 2 quotient-rule
+Differentiate ln(x)/x
+y' = (ln x - 1)/x^2
+#ne diff(log(x)/x,x) ; (log(x)-1)/x**2
+## diff-10 break 2 trig-sign
+g(x) = cos x
+g'(x) = sin x
+#ne diff(cos(x),x) ; sin(x)
+## diff-11 ok
+f(x) = x^3 - 3x
+f'(x) = 3x^2 - 3
+f'(x) = 0
+3x^2 - 3 = 0
+x^2 = 1
+x = ±1
+f(1) = 1 - 3 = -2
+f(-1) = -1 + 3 = 2
+#sol 3*x**2-3 ; -1, 1
+## diff-12 break 8
+f(x) = x^3 - 3x
+f'(x) = 3x^2 - 3
+f'(x) = 0
+3x^2 - 3 = 0
+x^2 = 1
+x = ±1
+f(1) = 1 - 3 = -2
+f(-1) = -1 - 3 = -4
+#ne (-1)**3+3 ; -4
+## diff-13 ok
+d/dx [e^{2x} \cos x] = 2e^{2x}\cos x - e^{2x}\sin x
+#eq diff(exp(2*x)*cos(x),x) ; 2*exp(2*x)*cos(x)-exp(2*x)*sin(x)
+## diff-14 break 1 chain-rule
+d/dx sin(x^2) = cos(x^2)
+#ne diff(sin(x**2),x) ; cos(x**2)
+## diff-15 break 2 power-rule
+f(x) = x^5
+f'(x) = x^4
+#ne 5*x**4 ; x**4
+## int-1 ok
+∫ (3x^2 + 2x) dx = x^3 + x^2 + C
+#eq diff(x**3+x**2,x) ; 3*x**2+2*x
+## int-2 break 1 integral-power-rule
+∫ x^3 dx = 3x^2 + C
+#ne diff(3*x**2,x) ; x**3
+## int-3 ok
+\int x e^x \, dx
+Let u = x, dv = e^x dx, so du = dx and v = e^x
+= x e^x - \int e^x \, dx
+= x e^x - e^x + C
+#eq diff(x*exp(x)-exp(x),x) ; x*exp(x)
+## int-4 break 3
+\int x e^x \, dx
+= x e^x - \int e^x \, dx
+= x e^x + e^x + C
+#ne diff(x*exp(x)+exp(x),x) ; x*exp(x)
+## int-5 break 1 integral-of-product
+∫ x cos x dx = x^2/2 sin x + C
+#ne diff(x**2/2*sin(x),x) ; x*cos(x)
+## int-6 ok
+∫ 2x e^(x^2) dx
+Let u = x^2
+du = 2x dx
+= ∫ e^u du
+= e^u + C
+= e^(x^2) + C
+#eq diff(exp(x**2),x) ; 2*x*exp(x**2)
+## int-7 break 3 power-rule
+∫ x e^(x^2) dx
+Let u = x^2
+du = x dx
+= ∫ e^u du
+= e^(x^2) + C
+#ne diff(x**2,x) ; x
+## int-8 break 2 integral-across-pole
+\int_{-1}^{1} \frac{1}{x^2} dx
+= \left[-\frac{1}{x}\right]_{-1}^{1}
+= -1 - 1 = -2
+#true oo > -2
+## int-9 ok
+∫_0^1 x^2 dx = [x^3/3]_0^1 = 1/3 - 0 = 1/3
+#eq integrate(x**2,(x,0,1)) ; Rational(1,3)
+## int-10 break 1
+∫_0^2 (x^2 + 1) dx = 8/3 + 1 = 11/3
+#ne integrate(x**2+1,(x,0,2)) ; Rational(11,3)
+## int-11 ok
+$$\int_0^{\pi} \sin x \, dx = [-\cos x]_0^{\pi} = -\cos\pi + \cos 0 = 1 + 1 = 2$$
+#eq integrate(sin(x),(x,0,pi)) ; 2
+## int-12 break 1 trig-sign
+∫_0^π sin x dx = [cos x]_0^π = -1 - 1 = -2
+#ne integrate(sin(x),(x,0,pi)) ; -2
+## int-13 break 1 integral-factor
+∫ cos(3x) dx = 3 sin(3x) + C
+#ne diff(3*sin(3*x),x) ; cos(3*x)
+## int-14 ok
+∫ 1/(x^2 - 1) dx
+= ∫ (1/2)/(x-1) - (1/2)/(x+1) dx
+= 1/2 ln|x-1| - 1/2 ln|x+1| + C
+#eq diff(log(x-1)/2-log(x+1)/2,x) ; 1/(x**2-1)
+## sys-1 ok
+x + y = 5
+x - y = 1
+2x = 6
+x = 3
+y = 2
+#eq 3+2 ; 5
+## sys-2 break 3
+x + y = 5
+x - y = 1
+2x = 5
+x = 2.5
+y = 2.5
+#ne 3-2.5 ; 2.5
+## sys-3 ok
+Solve the system 2x + y = 7, x - y = 2
+Adding: 3x = 9, so x = 3
+Then y = 7 - 2(3) = 1
+#eq 2*3+1 ; 7
+## sys-4 break 3
+Solve the system 2x + y = 7, x - y = 2
+Adding: 3x = 9, so x = 3
+Then y = 7 - 3 = 4
+#ne 3-4 ; 2
+## chat-1 ok
+### Solution
+To solve the equation $2(x - 1) = 3x + 4$, we follow these steps:
+
+1. **Expand the left side:**
+   \[ 2x - 2 = 3x + 4 \]
+2. **Subtract \(2x\) from both sides:**
+   \[ -2 = x + 4 \]
+3. **Subtract 4 from both sides:**
+   \[ x = -6 \]
+
+**Final Answer:** \( \boxed{x = -6} \)
+#sol 2*(x-1)-3*x-4 ; -6
+## chat-2 break 9
+### Solution
+To solve the equation $2(x - 1) = 3x + 4$, we follow these steps:
+
+1. **Expand the left side:**
+   \[ 2x - 2 = 3x + 4 \]
+2. **Subtract \(2x\) from both sides:**
+   \[ -2 = x + 4 \]
+3. **Isolate \(x\):**
+   \[ x = 2 \]
+
+**Final Answer:** \( \boxed{x = 2} \)
+#sol 2*(x-1)-3*x-4 ; -6
+## chat-3 ok
+\begin{aligned}
+\frac{x^2 - 9}{x + 3} &= \frac{(x-3)(x+3)}{x+3} \\
+&= x - 3
+\end{aligned}
+#eq (x**2-9)/(x+3) ; x-3
+## chat-4 break 3
+\begin{align*}
+(2x-3)^2 &= 4x^2 - 12x + 9 \\
+&= 4x(x - 3) - 9
+\end{align*}
+#ne (2*x-3)**2 ; 4*x*(x-3)-9
+## chat-5 ok
+We want to find the derivative of $f(x) = \frac{x^2+1}{x}$.
+First rewrite: $f(x) = x + \frac{1}{x}$.
+Then $f'(x) = 1 - \frac{1}{x^2}$.
+So the answer is $\boxed{1 - \frac{1}{x^2}}$.
+#eq diff((x**2+1)/x,x) ; 1-1/x**2
+## chat-6 break 3
+We want to find the derivative of $f(x) = \frac{x^2+1}{x}$.
+First rewrite: $f(x) = x + \frac{1}{x}$.
+Then $f'(x) = 1 + \frac{1}{x^2}$.
+#ne diff((x**2+1)/x,x) ; 1+1/x**2
+## chat-7 ok
+Let's simplify step by step.
+Start with: 2(3a - 4) + 5a
+Distribute: 6a - 8 + 5a
+Combine like terms: 11a - 8
+#eq 2*(3*a-4)+5*a ; 11*a-8
+## chat-8 break 4
+Let's simplify step by step.
+Start with: 2(3a - 4) + 5a
+Distribute: 6a - 8 + 5a
+Combine like terms: 11a + 8
+#ne 2*(3*a-4)+5*a ; 11*a+8
+## chat-9 ok
+Here's how to evaluate $\int_1^e \ln x \, dx$:
+$$\int_1^e \ln x\, dx = \Big[x\ln x - x\Big]_1^e$$
+$$= (e \cdot 1 - e) - (0 - 1)$$
+$$= 1$$
+#eq integrate(log(x),(x,1,E)) ; 1
+## chat-10 break 4
+Here's how to evaluate $\int_1^e \ln x \, dx$:
+$$\int_1^e \ln x\, dx = \Big[x\ln x - x\Big]_1^e$$
+$$= (e \cdot 1 - e) - (0 - 1)$$
+$$= -1$$
+#ne integrate(log(x),(x,1,E)) ; -1
+## chat-11 ok
+**Problem:** Solve $\frac{2}{x} + \frac{1}{x+1} = 1$
+Multiply by $x(x+1)$:
+$2(x+1) + x = x(x+1)$
+$3x + 2 = x^2 + x$
+$x^2 - 2x - 2 = 0$
+$x = \frac{2 \pm \sqrt{4 + 8}}{2} = 1 \pm \sqrt{3}$
+#sol 2/x+1/(x+1)-1 ; 1-sqrt(3), 1+sqrt(3)
+## chat-12 break 6
+**Problem:** Solve $\frac{2}{x} + \frac{1}{x+1} = 1$
+Multiply by $x(x+1)$:
+$2(x+1) + x = x(x+1)$
+$3x + 2 = x^2 + x$
+$x^2 - 2x - 2 = 0$
+$x = \frac{2 \pm \sqrt{4 - 8}}{2}$
+#sol 2/x+1/(x+1)-1 ; 1-sqrt(3), 1+sqrt(3)
+## chat-13 ok
+The equation is x^2 - 6x + 9 = 0.
+This is a perfect square: (x - 3)^2 = 0.
+Therefore x = 3 (a double root).
+#sol x**2-6*x+9 ; 3
+## chat-14 ok
+**Given:** 3x + 2y = 12, x - y = -1
+From the second equation: x = y - 1
+Substitute: 3(y - 1) + 2y = 12
+5y - 3 = 12
+5y = 15
+y = 3
+x = 2
+#eq 3*2+2*3 ; 12
+## chat-15 break 5
+**Given:** 3x + 2y = 12, x - y = -1
+From the second equation: x = y - 1
+Substitute: 3(y - 1) + 2y = 12
+5y - 3 = 12
+5y = 9
+y = 9/5
+x = 4/5
+#ne 5*3 ; 9
+## chat-16 ok
+Evaluate x^2 - 2x at x = 5
+= 5^2 - 2(5)
+= 25 - 10
+= 15
+#eq 5**2-10 ; 15
+## chat-17 break 3
+Evaluate x^2 - 2x at x = -5
+= (-5)^2 - 2(-5)
+= 25 - 10
+= 15
+#ne 25+10 ; 15
+## chat-18 ok
+• 7x - 3 = 4x + 12
+• 3x = 15
+• x = 5
+#sol 7*x-3-4*x-12 ; 5
+## chat-19 ok
+> Solve for y: 2y/3 = 8
+> 2y = 24
+> y = 12 ✅
+#sol 2*x/3-8 ; 12
+## chat-20 break 3
+> Solve for y: 2y/3 = 8
+> 2y = 24
+> y = 48
+#sol 2*x/3-8 ; 12
+## style-1 ok
+x²−4=0 ⇒ (x−2)(x+2)=0 ⇒ x=2 or x=−2
+#sol x**2-4 ; -2, 2
+## style-2 break 1
+x²−4=0 ⇒ (x−2)²=0 ⇒ x=2
+#sol x**2-4 ; -2, 2
+## style-3 ok
+2sin²x − 1 = −cos(2x)
+#eq 2*sin(x)**2-1 ; -cos(2*x)
+## style-4 ok
+tan x = sinx/cosx
+#eq tan(x) ; sin(x)/cos(x)
+## style-5 ok
+sin(30°) + cos(60°) = 1/2 + 1/2 = 1
+#eq sin(pi/6)+cos(pi/3) ; 1
+## style-6 ok
+sin(30) = 0.5
+#eq sin(pi/6) ; Rational(1,2)
+## style-7 ok
+tan θ = 1, 0 < θ < 90
+θ = 45
+#eq tan(pi/4) ; 1
+## style-8 ok
+2^10 = 1024
+log_2(1024) = 10
+#eq 2**10 ; 1024
+## style-9 break 1
+17 * 6 = 112
+#ne 17*6 ; 112
+## style-10 ok
+x = 1.5 satisfies 2x + 1 = 4
+#eq 2*Rational(3,2)+1 ; 4
+## style-11 ok
+17/3 ≈ 5.67
+#eq Rational(17,3) ; Rational(17,3)
+## style-12 break 1
+17/3 ≈ 5.76
+#ne Rational(17,3) ; Rational(576,100)
+## style-13 ok
+x^3 - 2x - 5 = 0
+x ≈ 2.0946
+#eq 1 ; 1
+## style-14 break 2
+x^3 - 2x - 5 = 0
+x ≈ 2.0964
+#ne 20946 ; 20964
+## style-15 ok
+Prove: (1 + tan^2 x) cos^2 x = 1
+LHS = sec^2 x cos^2 x
+= 1/cos^2 x * cos^2 x
+= 1
+= RHS
+#eq (1+tan(x)**2)*cos(x)**2 ; 1
+## style-16 ok
+x/2 + x/3 = 10
+3x + 2x = 60
+5x = 60
+x = 12
+#sol x/2+x/3-10 ; 12
+## style-17 break 2
+x/2 + x/3 = 10
+3x + 2x = 10
+5x = 10
+x = 2
+#sol x/2+x/3-10 ; 12
+## style-18 ok
+sqrt(x^2) = |x|
+#eq sqrt(4) ; Abs(-2)
+## style-19 ok
+5^(2x-1) = 125
+5^(2x-1) = 5^3
+2x - 1 = 3
+x = 2
+#sol 5**(2*x-1)-125 ; 2
+## style-20 ok
+log_3(x) = 4
+x = 3^4 = 81
+#sol log(x)/log(3)-4 ; 81
+## style-21 break 2
+log_3(x) = 4
+x = 4^3 = 64
+#sol log(x)/log(3)-4 ; 81
+## style-22 ok
+∫ sin^2 x dx = ∫ (1 - cos(2x))/2 dx = x/2 - sin(2x)/4 + C
+#eq diff(x/2-sin(2*x)/4,x) ; sin(x)**2
+## style-23 ok
+F(x) = ∫ (2x + 1) dx = x^2 + x + C
+#eq diff(x**2+x,x) ; 2*x+1
+## style-24 break 2
+Find dy/dx if y = (x^2+1)^3
+dy/dx = 3(x^2+1)^2
+#ne diff((x**2+1)**3,x) ; 3*(x**2+1)**2
+## style-25 ok
+Find dy/dx if y = (x^2+1)^3
+dy/dx = 3(x^2+1)^2 * 2x
+dy/dx = 6x(x^2+1)^2
+#eq diff((x**2+1)**3,x) ; 6*x*(x**2+1)**2
+## style-26 ok
+-2 < 3x + 1 ≤ 7
+-3 < 3x ≤ 6
+-1 < x ≤ 2
+#true -2 < 1
+## style-27 break 3
+-2 < 3x + 1 ≤ 7
+-3 < 3x ≤ 6
+-1 < x ≤ 3
+#true 3*3+1 > 7
+## style-28 ok
+(x-1)/(x+2) ≥ 0
+x < -2 or x ≥ 1
+#true True
+## style-29 break 2
+(x-1)/(x+2) ≥ 0
+x ≤ -2 or x ≥ 1
+#true True
+## style-30 ok
+x^2 - 2x - 1 = 0, so x = 1 ± √2, i.e. x ≈ 2.414 or x ≈ -0.414
+#sol x**2-2*x-1 ; 1-sqrt(2), 1+sqrt(2)
+## a-1 ok
+x = 2y and xy = 8
+2y^2 = 8
+y^2 = 4
+y = 2 or y = -2
+#sol 2*x**2-8 ; -2, 2
+## b-1 ok
+Simplify (x^2 - x - 6)/(x^2 - 9)
+Factor both: (x-3)(x+2)/((x-3)(x+3))
+Cancel (x-3): (x+2)/(x+3)
+#eq (x**2-x-6)/(x**2-9) ; (x+2)/(x+3)
+## b-2 break 3 cancel-terms
+Simplify (x^2 - x - 6)/(x^2 - 9)
+Factor both: (x-3)(x+2)/((x-3)(x+3))
+Cancel (x-3) and x: 2/3
+#ne (x+2)/(x+3) ; Rational(2,3)
+## b-3 ok
+ln(x^3 y) = 3 ln x + ln y
+#eq log(8*3) ; 3*log(2)+log(3)
+## b-4 break 1 log-of-product
+ln(x/y) = ln x / ln y
+#ne log(Rational(2,3)) ; log(2)/log(3)
+## b-5 ok
+|3x + 1| = 10
+3x + 1 = 10
+3x = 9
+x = 3
+3x + 1 = -10
+3x = -11
+x = -11/3
+So the solutions are x = 3 and x = -11/3
+#sol Abs(3*x+1)-10 ; Rational(-11,3), 3
+## b-6 break 6
+|3x + 1| = 10
+3x + 1 = 10
+3x = 9
+x = 3
+3x + 1 = -10
+3x = -9
+x = -3
+#sol Abs(3*x+1)-10 ; Rational(-11,3), 3
+## b-7 ok
+\sqrt{x} = x - 6 \quad\Rightarrow\quad x = (x-6)^2 = x^2 - 12x + 36
+x^2 - 13x + 36 = 0
+(x-4)(x-9) = 0
+x = 4, 9
+Checking: \sqrt{4} = 2 \neq -2, so only x = 9 works.
+#sol sqrt(x)-x+6 ; 9
+## b-8 ok
+Solve cos(2x) = cos(x), 0 ≤ x < 2π
+2cos^2(x) - 1 = cos x
+2cos^2(x) - cos(x) - 1 = 0
+(2cos x + 1)(cos x - 1) = 0
+cos x = -1/2 or cos x = 1
+x = 2π/3, 4π/3, 0
+#sol_in cos(2*x)-cos(x) ; 0, 2*pi/3, 4*pi/3 ; 0 ; 2*pi
+## b-9 break 5 missing-solution
+Solve cos(2x) = cos(x), 0 ≤ x < 2π
+2cos^2(x) - 1 = cos x
+2cos^2(x) - cos(x) - 1 = 0
+(2cos x + 1)(cos x - 1) = 0
+x = 2π/3 or x = 4π/3
+#sol_in cos(2*x)-cos(x) ; 0, 2*pi/3, 4*pi/3 ; 0 ; 2*pi
+## b-10 ok
+Solve 2 sin x = 1.
+sin x = 1/2
+x = π/6 + 2πn or x = 5π/6 + 2πn
+#eq sin(pi/6+2*pi) ; Rational(1,2)
+## b-11 break 3
+Solve 2 sin x = 1.
+sin x = 1/2
+x = π/6 + πn
+#ne sin(pi/6+pi) ; Rational(1,2)
+## b-12 break 3 missing-solution
+Solve 2 sin x = 1.
+sin x = 1/2
+x = π/6 + 2πn
+#eq sin(5*pi/6) ; Rational(1,2)
+## b-13 ok
+P(x) = x^3 - 6x^2 + 11x - 6
+P(1) = 1 - 6 + 11 - 6 = 0
+P(x) = (x-1)(x^2 - 5x + 6)
+P(x) = (x-1)(x-2)(x-3)
+#eq x**3-6*x**2+11*x-6 ; (x-1)*(x-2)*(x-3)
+## b-14 break 3
+P(x) = x^3 - 6x^2 + 11x - 6
+P(1) = 1 - 6 + 11 - 6 = 0
+P(x) = (x-1)(x^2 - 5x - 6)
+#ne x**3-6*x**2+11*x-6 ; (x-1)*(x**2-5*x-6)
+## b-15 ok
+f(x) = 2x^2 - 3x
+f(x+h) = 2(x+h)^2 - 3(x+h) = 2x^2 + 4xh + 2h^2 - 3x - 3h
+(f(x+h) - f(x))/h = (4xh + 2h^2 - 3h)/h = 4x + 2h - 3
+#eq 2*(x+y)**2-3*(x+y) ; 2*x**2+4*x*y+2*y**2-3*x-3*y
+## b-16 break 2 power-of-sum
+f(x) = x^2 + 1
+f(x+h) = x^2 + h^2 + 1
+#ne (x+y)**2+1 ; x**2+y**2+1
+## b-17 ok
+∫ tan x dx = ∫ sin x/cos x dx
+u = cos x, du = -sin x dx
+= -∫ du/u
+= -ln|u| + C
+= -ln|cos x| + C
+#eq diff(-log(cos(x)),x) ; tan(x)
+## b-18 break 5
+∫ tan x dx = ∫ sin x/cos x dx
+u = cos x, du = -sin x dx
+= -∫ du/u
+= -ln|u| + C
+= ln|cos x| + C
+#ne diff(log(cos(x)),x) ; tan(x)
+## b-19 ok
+∫_1^4 √x dx = ∫_1^4 x^(1/2) dx = [2/3 x^(3/2)]_1^4 = 2/3 (8 - 1) = 14/3
+#eq integrate(sqrt(x),(x,1,4)) ; Rational(14,3)
+## b-20 break 1
+∫_1^4 √x dx = [x^(3/2)]_1^4 = 8 - 1 = 7
+#ne integrate(sqrt(x),(x,1,4)) ; 7
+## b-21 ok
+y = 2x + 3 and y = x^2
+x^2 = 2x + 3
+x^2 - 2x - 3 = 0
+(x-3)(x+1) = 0
+x = 3 or x = -1
+#sol x**2-2*x-3 ; -1, 3
+## b-22 ok
+10% of 50? No percent here: 0.1 * 50 = 5
+#eq Rational(1,10)*50 ; 5
+## b-23 ok
+Area: A = 1/2 b h
+2A = bh
+h = 2A/b
+#eq 2*(x*y/2)/x ; y
+## b-24 break 2
+A = 1/2 b h
+A/2 = b h
+#ne x*y/4 ; x*y
+## b-25 ok
+(3/4) / (2/5) = 3/4 * 5/2 = 15/8 = 1.875
+#eq Rational(3,4)/Rational(2,5) ; Rational(15,8)
+## b-26 break 1
+(3/4) / (2/5) = 3/4 * 2/5 = 6/20 = 3/10
+#ne Rational(15,8) ; Rational(3,10)
+## b-27 ok
+x^(1/2) * x^(1/2) = x
+#eq sqrt(3)**2 ; 3
+## b-28 ok
+4^x = 32
+(2^2)^x = 2^5
+2^(2x) = 2^5
+2x = 5
+x = 5/2
+#sol 4**x-32 ; Rational(5,2)
+## b-29 break 3
+4^x = 32
+(2^2)^x = 2^5
+2^(2+x) = 2^5
+2 + x = 5
+x = 3
+#sol 4**x-32 ; Rational(5,2)
+## b-30 ok
+Let the number be n. Then 3n + 7 = 22
+3n = 15
+n = 5
+#sol 3*x+7-22 ; 5
+## b-31 ok
+Differentiate f(x) = e^x / x
+f'(x) = (x e^x - e^x)/x^2 = e^x (x-1)/x^2
+#eq diff(exp(x)/x,x) ; exp(x)*(x-1)/x**2
+## b-32 break 2 quotient-rule
+Differentiate f(x) = e^x / x
+f'(x) = e^x / 1 = e^x
+#ne diff(exp(x)/x,x) ; exp(x)
+## b-33 ok
+y = ln(cos x)
+y' = 1/cos x · (-sin x) = -tan x
+#eq diff(log(cos(x)),x) ; -tan(x)
+## b-34 break 2 chain-rule
+y = ln(cos x)
+y' = 1/cos x
+#ne diff(log(cos(x)),x) ; 1/cos(x)
+## b-35 ok
+x + 1/x = 2, multiply by x: x^2 + 1 = 2x, so (x-1)^2 = 0, hence x = 1
+#sol x+1/x-2 ; 1
+## b-36 ok
+\frac{x^2 - 1}{x - 1} = 0
+(x-1)(x+1) = 0
+x = 1 or x = -1
+But x = 1 makes the denominator zero, so x = -1.
+#sol (x**2-1)/(x-1) ; -1
+## b-37 break 3 squaring-adds-solutions
+\frac{x^2 - 1}{x - 1} = 0
+(x-1)(x+1) = 0
+x = 1 or x = -1
+#sol (x**2-1)/(x-1) ; -1
+## b-38 break 1
+∫ e^(2x) dx = e^(2x) + C
+#ne diff(exp(2*x),x) ; exp(2*x)
+## b-39 break 1
+√((-3)^2) = -3
+#ne sqrt(9) ; -3
+## b-40 ok
+x² + 6x + 9 = 25
+(x+3)² = 25
+x + 3 = 5 or x + 3 = −5
+x = 2 or x = −8
+#sol x**2+6*x+9-25 ; -8, 2
