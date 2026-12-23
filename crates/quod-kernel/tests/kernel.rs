@@ -389,10 +389,55 @@ fn undecided_conditions_are_said() {
         ("If[u>3,b=1,c=2]\n{b,c}", "{b,c} | taking !u > 3, u > 3"),
         ("Do[If[u>i,Throw[i]],{i,2}]", "Null | taking !u > 1, !u > 2"),
         ("Function[t,0][If[u>3,Throw[1]]]", "0 | taking !u > 3"),
-        ("f[n_]:=(f[n]=n+1)/;n>3\nf[k];7", "7 | taking !k > 3"),
+        ("f[n_]:=(b=n)/;n>3\nf[k];b", "b | taking !k > 3"),
         // Nothing is said where nothing depends on it.
         ("f[x_]:=If[x>3,1,2]\nf[a];5", "5"),
-        ("If[u>3,Return[7]]", "If[u>3,Return[7]]"),
+        ("If[u>3,b=1];5", "5"),
+    ]);
+}
+/// An `If` that was not decided and has a jump in it goes on as if there were none. Decided later, outside of what the
+/// jump would have ended, it would jump somewhere else.
+#[test]
+fn an_undecided_jump_does_not_outlive_its_place() {
+    let gone = "Indeterminate | note The value depended on a condition that does not hold here: !u > 0";
+    all(&[
+        ("r=1+Catch[If[u>0,Throw[1],7]]\nu=1\nr", gone),
+        ("r=1+Catch[If[u>0,Throw[1],7]]\nu=-1\nr", "8"),
+        ("g[x_]:=(If[u>0,Return[1],7])\nr=h[g[2]]\nu=1\nr", gone),
+        ("r=Table[If[u>0,Continue[],i],{i,1}]\nu=1\nr", gone),
+        ("j[]:=Throw[1]\nr=1+Catch[If[u>0,j[],7]]\nu=1\nr", gone),
+        ("f[x_]:=Throw[1]/;x>0\nr=1+Catch[f[u]]\nu=1\nr", gone),
+        ("(If[u<=0,0,Throw[2]]==1);5", "5 | taking u <= 0"),
+        ("If[If[u<=0,0,Throw[2]]==1,8,9];5", "5 | taking u <= 0"),
+        // A definition that might have been made, and would jump where it is used.
+        ("If[u==2,0,f[x_]:=Throw[3]]\nCatch[f[1];Throw[2]]", "2 | taking u == 2"),
+        ("If[u==2,0,b:=Throw[3]]\nCatch[b;7]", "7 | taking u == 2"),
+        ("If[u==2,0,b:=Throw[3]]\nb=4\nCatch[b;7]", "7"),
+        // These end inside.
+        ("j[]:=(Return[1];2)\nr=1+If[u>0,j[],7]\nu=1\nr", "2"),
+        ("r=1+If[u>0,Catch[Throw[1]],7]\nu=1\nr", "2"),
+    ]);
+}
+/// What an undecided `If` leaves behind means the same when the loop or the `Block` around it is over.
+#[test]
+fn an_undecided_branch_keeps_its_surroundings() {
+    all(&[
+        ("Table[If[u>1,j,u],{j,2}]", "{If[u>1,1,u],If[u>1,2,u]}"),
+        ("r=Sum[If[u>1,j,u],{j,2}]\nu=5\nr", "3"),
+        ("r=Block[{a=7},If[u>0,a,0]]\nu=5\nr", "7"),
+        ("g[]:=a+1\nr=Block[{a=7},If[u>0,g[],0]]\na=1\nu=5\nr", "8"),
+        ("r=Block[{a=7},If[u>0,Function[{a},a+1][a],0]]\nu=5\nr", "8"),
+        ("r=Table[If[u>1,Table[j,{j,j}],0],{j,2}]\nu=5\nr", "{{1},{1,2}}"),
+        ("r=Block[{a=x/x},If[u>0,a,0]]\nx=0\nu=5\nr", "Indeterminate | note The value depended on a condition that does not hold here: x != 0"),
+        ("r=Block[{g},g[t_]:=t+1;If[u>0,g[3],0]]\nu=5\nr", "Indeterminate | note The value depended on a condition that does not hold here: !u > 0"),
+    ]);
+}
+/// Also where the definition has no variables.
+#[test]
+fn return_ends_one_definition() {
+    all(&[
+        ("j[]:=(Return[1];2)\n1+j[]", "2"), ("j[0]:=(Return[1];2)\n1+j[0]", "2"), ("j[x_]:=(Return[1];2)\n1+j[0]", "2"), ("j:=(Return[1];2)\n1+j", "2"),
+        ("1+Function[Return[1];2][]", "2"), ("j[0]:=Return[k[]]\nk[]:=(Return[1];2)\n1+j[0]", "2"),
     ]);
 }
 /// What did not happen because of a condition depends on it too.

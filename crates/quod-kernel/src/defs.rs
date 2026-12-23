@@ -43,6 +43,9 @@ pub(crate) struct SymDef {
     pub attrs: Option<u32>,
     /// Whether a rule applies can change without this symbol changing, so nothing mentioning it is remembered.
     pub impure: bool,
+    /// As long as this holds, no definition was made that would leave the place where the name is used, by `Throw` or the
+    /// like. What comes after such a place depends on it, whatever becomes of the value.
+    pub stays: Prov,
 }
 impl SymDef {
     /// Does `s`, whose definitions these are, stand for anything but itself?

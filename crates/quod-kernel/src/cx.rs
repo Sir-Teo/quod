@@ -87,22 +87,36 @@ impl State {
         let dom = |e: &Expr| {
             let mut v: Vec<Expr> = vec![];
             let mut seen = std::collections::HashSet::new();
-            e.visit(&mut |t| {
-                // Numbers are looked at too: whether Sqrt[2]^2 - 2 is 0 may not be known here.
-                let Node::Fn(h, a) = t.node() else { return true };
-                let c = match (h.as_sym(), a) {
-                    (Some(sym::POWER), [b, x]) => match x.as_rat() {
-                        Some(r) => r.is_neg().then(|| Expr::fn2(sym::UNEQUAL, b.clone(), zero())),
-                        _ if b.as_rat().is_some_and(|b| !b.is_zero()) || b.as_sym().is_some_and(quod_expr::is_constant_sym) => None,
-                        // 0^x has a value only for some x.
-                        _ => Some(Expr::of(sym::OR, vec![Expr::fn2(sym::UNEQUAL, b.clone(), zero()), Expr::fn2(sym::GREATER, x.clone(), zero())])),
-                    },
-                    (Some(s), a) => reg.as_ref().and_then(|r| r.domain(s, a)),
-                    _ => None,
-                };
-                v.extend(c.filter(|c| seen.insert(c.clone())));
-                true
-            });
+            // What has to be so, or else one of the second: the tests of the `If`s it stands in.
+            let mut todo = vec![(e.clone(), vec![])];
+            while let Some((e, or)) = todo.pop() {
+                e.visit(&mut |t| {
+                    // Numbers are looked at too: whether Sqrt[2]^2 - 2 is 0 may not be known here.
+                    let Node::Fn(h, a) = t.node() else { return true };
+                    let c = match (h.as_sym(), a) {
+                        (Some(sym::IF), [test, branches @ ..]) => {
+                            todo.push((test.clone(), or.clone()));
+                            for (x, other) in branches.iter().zip([Expr::fn1(sym::NOT, test.clone()), test.clone()]) {
+                                todo.push((x.clone(), or.iter().cloned().chain([other]).collect()));
+                            }
+                            return false;
+                        }
+                        // Its variables are nobody's outside.
+                        (Some(sym::FUNCTION), _) => return false,
+                        (Some(sym::POWER), [b, x]) => match x.as_rat() {
+                            Some(r) => r.is_neg().then(|| Expr::fn2(sym::UNEQUAL, b.clone(), zero())),
+                            _ if b.as_rat().is_some_and(|b| !b.is_zero()) || b.as_sym().is_some_and(quod_expr::is_constant_sym) => None,
+                            // 0^x has a value only for some x.
+                            _ => Some(Expr::of(sym::OR, vec![Expr::fn2(sym::UNEQUAL, b.clone(), zero()), Expr::fn2(sym::GREATER, x.clone(), zero())])),
+                        },
+                        (Some(s), a) => reg.as_ref().and_then(|r| r.domain(s, a)),
+                        _ => None,
+                    };
+                    let c = c.map(|c| if or.is_empty() { c } else { Expr::of(sym::OR, or.iter().cloned().chain([c]).collect()) });
+                    v.extend(c.filter(|c| seen.insert(c.clone())));
+                    true
+                });
+            }
             v
         };
         let need = dom(from);
