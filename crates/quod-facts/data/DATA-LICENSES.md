@@ -22,6 +22,8 @@ Everything was retrieved on 2026-12-23.
 | `countries.tsv`, `cities.tsv` | GeoNames, <https://www.geonames.org> (`countryInfo.txt`, `cities15000.zip`) | CC BY 4.0 |
 | `countries.tsv`, columns `*_wikidata` | Wikidata, <https://www.wikidata.org> | CC0 1.0 |
 | `substances.tsv` | written for Quod, compared with PubChem and Wikidata; a few names neither lists were checked by hand | MIT, like the code |
+| `../tests/truth/worldbank.tsv` (tests only, not in the program) | The World Bank: World Development Indicators, <https://data.worldbank.org>, a random selection of figures as published | CC BY 4.0 |
+| `../tests/truth/molar.tsv` (tests only) | sums of the atomic weights above, made by `scripts/facts/make_truth.py` | figures quoted as facts |
 
 CC BY 4.0: <https://creativecommons.org/licenses/by/4.0/>. CC0 1.0: <https://creativecommons.org/publicdomain/zero/1.0/>.
 None of these organisations endorses Quod.

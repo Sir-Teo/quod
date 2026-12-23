@@ -91,4 +91,4 @@ Each crate can be used on its own. [How it works](docs/ARCHITECTURE.md) explains
 
 ## Licence
 
-[MIT](LICENSE). Use it, change it, ship it.
+[MIT](LICENSE). Use it, change it, ship it. The tables of facts in `crates/quod-facts/data` keep the terms of their sources, some of which ask for credit; [they are listed there](crates/quod-facts/data/DATA-LICENSES.md).
