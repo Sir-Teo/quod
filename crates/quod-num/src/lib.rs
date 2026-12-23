@@ -2,14 +2,34 @@
 //!
 //! * [`Int`]: arbitrary-precision integers with an inline fast path for machine-sized values.
 //! * [`Rat`]: exact rationals, always in lowest terms.
-//! * [`Ball`]: real numbers with a guaranteed error bound.
+//! * [`RealBall`], [`ComplexBall`]: numbers of any precision with a guaranteed error bound.
+//! * [`Iv`]: the same with machine numbers, for speed. [`C64`]: complex machine numbers, no bound.
+//! * [`Zp`]: remainders modulo a word-sized prime. [`Ring`]: what coefficients have in common.
+//! * [`Ball`]: the old fixed-point ball; used until its callers have moved to `RealBall`.
 //! * [`prime`]: primality testing and factorization.
-//! * [`work`]: a work budget that lets long computations stop with a reason.
+//! * [`work`]: the meter for work, memory, time and precision.
+#![forbid(unsafe_code)]
 mod ball;
+mod cball;
+mod cfloat;
 mod int;
+pub mod iv;
+mod mag;
 pub mod prime;
 mod rat;
+mod rball;
+mod ring;
 pub mod work;
 pub use ball::Ball;
+pub use cball::ComplexBall;
+pub use cfloat::{c64, C64};
 pub use int::Int;
+pub use iv::Iv;
+pub use mag::Mag;
 pub use rat::Rat;
+pub use rball::{exhausted, RealBall};
+pub use ring::{Integers, Rationals, Ring, SmallInts, Zp};
+/// Constants to the current precision.
+pub mod constant {
+    pub use crate::rball::{bernoulli, catalan, euler_gamma, ln2, pi, split_sum, zeta3};
+}
