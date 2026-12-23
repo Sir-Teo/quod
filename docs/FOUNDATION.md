@@ -13,8 +13,8 @@ Two marks are used throughout:
 | `quod-expr`: expressions, saved form | Built, used by everything. |
 | `quod-poly`: packed and dense polynomials, conversion | Built beside the old `Poly`, which the engine still uses. |
 | `quod-code`: compiled numerics | Built for machine numbers, intervals, balls, complex numbers and derivatives. Only the kernel and tests use it. |
-| `quod-kernel`: evaluation with conditions | Built with a small set of functions. **No user reaches it yet**: `quod-engine` still answers every question. |
-| Loop bytecode, full pattern matching, the function library, the bridge from the old engine | Designed. See [work packages](#work-packages). |
+| `quod-kernel`: evaluation with conditions | Built with the whole language (definitions, patterns, scopes, control) and a small set of other functions. **No user reaches it yet**: `quod-engine` still answers every question. |
+| Loop bytecode, the function library, the bridge from the old engine | Designed. See [work packages](#work-packages). |
 
 ## Crates
 
@@ -145,6 +145,10 @@ assert_eq!(r.show(), "1\n  valid when  x != 0");
 
 **Evaluation** is one loop over its own stack, so recursion depth of a program is a budget and not a crash. Pattern variables and local variables become slots of a frame when a definition is made; a call fills slots and copies nothing. Definitions are tried from the most specific to the most general, and equally specific ones in the order in which they were made.
 
+**Patterns** are compiled once, when a definition or rule is made (`language/pat.rs`). The matcher walks its own stack, gives one way of matching after another, and stops in between when a test needs the evaluator (`language/fit.rs`), so `/;` and `?` can choose among the ways. `Flat`, `Orderless`, `OneIdentity`, `Optional`, `Repeated`, `Longest` and the others work together in any combination. Every way that is tried is charged for: a pattern such as `{x___, y___, z___, x___}` on a long list ends in a refusal and not in a hang. Large sets of rules are looked up by the value or the head of the expression and not one after the other (`eval/sets.rs`); `Dispatch` is accepted and changes nothing.
+
+**`Return[v]`** ends the definition or function it stands in, and passes through `Module`, `With`, `Block` and loops. `Return[v, Module]` and the like end the nearest one of that kind.
+
 A built-in has two ways to get a value:
 
 - `cx.value(e)` returns it, for functions that sample, search or iterate. What the value depended on goes into the result by itself. These calls wait on the native stack, so at most 16 can be inside each other; more is a refusal.
@@ -186,9 +190,9 @@ Values that do not depend on such a decision do not mention it: `If[u>3, b=1]; 5
 
 ### What the kernel does not do
 
-- There are 52 functions with rules, enough to try every kind of entry, 13 names that stand for themselves (`Rule`, `Blank`, ...), and 20 commands that only refuse. `Simplify` only cancels common factors, `Integrate` knows polynomials, `ReplaceAll` takes literal rules.
-- There is no loop bytecode, no assignment to parts, no up values, no assignment of attributes, no `Clear`, no `Cases` or `MatchQ`. The 20 commands are those that would change something (`Clear`, `AppendTo`, `For`, ...): refusing them means they cannot be ignored silently.
-- Patterns: `Flat` functions are not matched by grouping, a sequence pattern that is not the last element of an `Orderless` function only takes one element, and tests inside `Except` are not looked at when definitions are ordered. Such a rule may fail to apply; it does not apply wrongly.
+- There are 113 functions with rules, 82 of them the language itself, 29 names that stand for themselves (`Rule`, `Blank`, ...), and 2 commands that only refuse (`AppendTo`, `PrependTo`): ignoring them silently would make everything after them wrong. `Simplify` only cancels common factors, `Integrate` knows polynomials.
+- There is no loop bytecode and no assignment to parts.
+- The attributes `NHoldAll`, `NHoldFirst`, `NHoldRest`, `Constant`, `ReadProtected`, `Temporary` and `Stub` are refused, because nothing would come of them yet. Messages have texts (`f::usage`), and `Message` adds a note; no built-in function sends one.
 - Definitions, compiled numerics and conversion to polynomials are written with functions that call themselves. They refuse input nested deeper than 2000 levels. Values may be nested much deeper.
 - A built-in cannot show progress or a preview, cannot ask for random numbers, and asks for its values one after the other. Each can be added to `Cx` later without changing a function that exists.
 
@@ -198,15 +202,14 @@ Found by attacking this code, and left for the package named. Most of them refus
 
 | Gap | For |
 |---|---|
-| `add[a_][b_] := ...` is refused | 2 |
-| `Table`, `Sum` and `Do` take one iterator; more are refused | 4 |
-| The parser reads `n_:5` as a pattern named `n_`, so optional arguments need `Optional[n_, 5]`. It has no `x..`, `f[1] =.` and `<|a -> b|>`. The old engine shares this. | 3, 4 |
+| Whether a call is looked at once more when a later argument changed what an earlier one means is not settled: `c + (c := 5)` uses the new value, `If[c > (c := 2), 5] + 2` keeps `c` as it was written | 2 |
+| `If[u > 0, Throw[1], Throw[2]]; 5` in a `Catch` is `5`, taking both `u > 0` and `!u > 0`. That can never hold, so it says too much, not too little. | 6 |
 | Powers with an enormous result, such as `10^(10^9)`, are refused. | 5 |
 | Names are taken as numbers: with `f[x_] := x - x`, `f[y]` is `0` even if `y` later becomes a list | 6 |
 | Repeated and typed patterns ask how an expression is written, as in Mathematica (known from its documentation). `d[x_, x_]` does not match `d[u, v]`, and `x_Integer` does not match `u`, without a condition, although `u` and `v` may become equal or whole numbers later. The same goes for `===`. | 3, 6 |
 | Numbers in patterns are compared with names only. With `f[0] = 1; f[x_] := 2 x`, `f[u + 1]` is `2 (u + 1)` without a condition, and so is a symbol, text or call in a pattern against a name (`f[a] = 1; f[u]`). | 3, 6 |
 | A function that looks at an open `If` inside a list states the conditions of both branches: `{If[u>3,2,1]} === {2}` is `False`, `taking !u > 3, u > 3`. That can never hold, so it says too much, not too little. | 6 |
-| A condition is read again with the values that names have when it is needed. If a name got a value in between, the answer may be `Indeterminate` where a value was right. | 6 |
+| A condition is read again with the values that names have when it is needed, also inside a `Block` or loop that gives them others. If a name got a value in between, the answer may be `Indeterminate` where a value was right. | 6 |
 | A `/;` test that assigns something is evaluated again when the answer is used later. `x > a && Module[...]` with an assignment inside states a condition that was not needed. | 6 |
 | `If[test, a, b, c]` gives `c` when the test is undecided, as in Mathematica. That is a statement about the question as typed, like `===`. It does not stay true when a number is put in, and no condition says so. | 6 |
 | `Block[{t}, ...]` where `t` is a parameter that received something other than a name is refused | 2 |
@@ -240,12 +243,14 @@ A change that breaks one of these is wrong even if every answer looks right. Tes
 | 18 | A program ends within about a second of its time | every loop, copy and long number charges the meter; the meter looks at the clock | `tests/limits.rs`, which runs every function of the table on something large |
 | 19 | A machine 0 is a true 0 | `Numeric::real`, `quod_code::nonzero`, confirmation with `ball` | `zero_means_zero` |
 | 20 | Compiled and interpreted evaluation agree exactly | **Designed**, with the bytecode | - |
+| 21 | Matching finds what a search through all possibilities finds, in the same order | `pat.rs` | `tests/patterns.rs`: 8,000 random patterns against the matcher in `tests/matcher/`, which is written to be read and not to be fast; `ReplaceList` compares every way |
+| 22 | Slots, remembered values, ordered definitions and prepared rules change nothing but the time | - | `tests/reference.rs`: random programs against a small evaluator that remembers nothing |
 
 The weak point, stated plainly: a function added with `.run` is trusted to state its conditions. The types cannot check that. `tests/points.rs` and `tests/programs.rs` find common mistakes; they do not find a branch cut that nobody samples. **Add your function to the generator of one of them.**
 
 ### The semantic cases
 
-The files in `crates/quod-kernel/tests/semantics/`, one for each folder of the kernel, hold 270 small programs with the answers the Wolfram Language gives. 191 pass today; the other 79 name the work package they wait for. The test fails when a passing case breaks, *and* when a waiting case starts to pass and is still marked as waiting, so the list cannot go stale. When your work makes one pass, empty its second field. Add a line for every wrong answer you find.
+The files in `crates/quod-kernel/tests/semantics/`, one for each folder of the kernel and `wolfram.tsv` with cases on definitions, patterns and control taken from the documentation of the Wolfram Language, hold 550 small programs with the answers that language gives. 515 pass today; the other 35 name the work package they wait for. The test fails when a passing case breaks, *and* when a waiting case starts to pass and is still marked as waiting, so the list cannot go stale. When your work makes one pass, empty its second field. Add a line for every wrong answer you find.
 
 ### Where Quod differs from Mathematica on purpose
 
@@ -262,6 +267,12 @@ What Mathematica does is taken from its documentation, or worked out from it by 
 | `Fold[f, 0, 5]`, `Nest[f, x, -1]` | a message, and the call | a refusal | 5 is not an empty list |
 | `Table[If[u > 1, j, 0], {j, 2}]` | `{If[u > 1, j, 0], If[u > 1, j, 0]}` | `{If[u > 1, 1, 0], If[u > 1, 2, 0]}` | `j` means nothing outside the loop |
 | `f[y_] = y/y; f[0]` | `1` | `Indeterminate`, with a note | `0/0` has no value |
+| `Switch[u, 1, a, _, b]` | `b` | `b`, taking `u != 1` | the same as for definitions |
+| `Count[x, _]`, `MemberQ[x, 1]`, `Cases[x, _]` with a name `x` | `0`, `False`, `{}` (reasoned) | stay as they are, and so does `Length[Cases[x, _]]` | `x` may become a list |
+| `Length[If[u > 1, {1}, {}]]` | `3` (reasoned) | stays as it is | it is not about the `If` but about what comes of it |
+| `Check[1/0, r]` | `r`, and a message | `r` | `1/0` is `ComplexInfinity` without a message, and `Check` hears of it |
+| `Return[v]` | leaves the nearest construct; which one that is depends on details (documented for `Do`, `Module` and others with a second argument) | leaves the definition or function | one rule that can be remembered |
+| `Table[i, {i, n}]` | a message, and the call | a refusal | the number of steps is not known |
 | `Sqrt[x^2]` | `Sqrt[x^2]` | `Abs[x]`, taking `x` real | variables are real unless said otherwise, and the answer says so |
 | `1.0*10^400`, too large for a machine number | a big number | a refusal that suggests exact digits | a machine number cannot hold it |
 | messages | beside the output | notes and refusals in the record | nothing important in passing |
@@ -270,7 +281,7 @@ What Mathematica does is taken from its documentation, or worked out from it by 
 
 | Folder of `quod-kernel/src` | Holds | Cases |
 |---|---|---|
-| `language/` | the evaluator (`eval.rs`, `eval/`), definitions (`defs`, `order`, `lower`), patterns (`pat`), scoping, control | `tests/semantics/language.tsv` |
+| `language/` | the evaluator (`eval.rs`, `eval/`), definitions (`defs`, `order`, `lower`), patterns (`pat`), searching and replacing (`search`), scoping, control | `tests/semantics/language.tsv`, `wolfram.tsv` |
 | `data/` | lists, strings, associations, functional programming | `data.tsv` |
 | `arithmetic/` | numbers, powers, simplification, polynomials | `arithmetic.tsv` |
 | `assume/` | assumptions, `decide` | `assume.tsv` |
@@ -339,8 +350,8 @@ The numbers are those in the second field of the semantic cases.
 | # | Package | Done when |
 |---|---|---|
 | 1 | Numbers | every ball function encloses the value at 100,000 random points; `N[e, digits]` prints only digits that are certain |
-| 2 | Evaluator | attributes, up values, clearing; its cases pass; random programs agree with a small reference evaluator that remembers nothing |
-| 3 | Patterns | flat, orderless, optional and repeated patterns agree with brute force on 5,000 random patterns; every search spends |
+| 2 | Evaluator | attributes, up values, clearing; its cases pass; random programs agree with a small reference evaluator that remembers nothing. **Built** |
+| 3 | Patterns | flat, orderless, optional and repeated patterns agree with brute force on 5,000 random patterns; every search spends. **Built** |
 | 4 | Core language | lists, strings, control and associations, with conditions per element; assignment to parts in place |
 | 5 | Arithmetic and simplification | every rewrite is in `before_and_after` |
 | 6 | Assumptions, bound variables, answers by cases | `decide` never contradicts random samples; `Solve[a x == b, x]` gives cases |
@@ -368,11 +379,15 @@ Processor time of the whole process, release build, best of 4 runs (kernel: best
 | `Do` with 1,000,000 additions | 1,490 ms, 103 MB | 1,020 ms, 20 MB | 296 ms |
 | `Table` of 1,000,000 machine numbers | 1,120 ms, 110 MB | 677 ms, 35 MB | 479 ms, 72 MB |
 | sort 100,000 calls `h[n]` | 5,490 ms, 81 MB | 3,310 ms, 44 MB | cannot sort yet |
-| replace in 50,000 calls | 160 ms | 106 ms | no patterns in rules yet |
+| replace in 50,000 calls | 160 ms | 106 ms | see below |
 | `Expand[(a+b+c+d)^20]` | 32 ms | 21 ms | no `Expand` yet |
 | recursion 50,000 deep | refused | refused | 24 ms |
 
-The browser module grew from 3.40 to 3.47 MB. With compiled loops (work package 8) `Do` and `Table` above are meant to take about 10 ms each; that is a target, not a measurement. The second repair (charging copies, looking at the clock more often, undecided calls) changed no line by more than 8 %, compared with the build before it in alternating runs; that is within the noise. Mathematica was not available for comparison.
+The browser module grew from 3.40 to 3.47 MB. With compiled loops (work package 8) `Do` and `Table` above are meant to take about 10 ms each; that is a target, not a measurement. The second repair (charging copies, looking at the clock more often, undecided calls) changed no line by more than 8 %, compared with the build before it in alternating runs; that is within the noise. 
+
+When the language was completed, the kernel was compared with the build before it (user time, best of 7 alternating runs, busy machine): `fib[27]` 235 and 231 ms, the same with `If` 447 and 456 ms, `Do` with 1,000,000 additions 487 and 470 ms, 50,000 calls with `Module` 71 and 69 ms, a `While` loop of 300,000 rounds 885 and 422 ms, Ackermann (2, 150) 18 and 19 ms, 200,000 memoised values 426 and 474 ms. The last one is slower because a definition is now looked at for more: whose it is, `Flat`, `Orderless` and options. Replacing in 20,000 calls with a pattern takes about 30 ms.
+
+Mathematica was not available for comparison.
 
 A change that makes one of these 20 % slower needs a reason.
 

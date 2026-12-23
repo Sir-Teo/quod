@@ -558,7 +558,7 @@ fn sequences_stay_together_in_assignments_and_rules() {
 #[test]
 fn definitions_and_replacements_are_explained() {
     let mut k = session();
-    k.input("f[x_]:=x^2").unwrap();
+    let _ = k.input("f[x_]:=x^2").unwrap();
     k.explain(true);
     let mut rules = |q: &str| k.input(q).unwrap().steps().iter().map(|s| s.rule).collect::<Vec<_>>();
     assert_eq!(rules("f[3]"), ["definition"]);
