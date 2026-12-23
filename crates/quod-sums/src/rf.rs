@@ -1,29 +1,20 @@
 //! Rational functions over the rationals, the bridge to expressions, and exact null spaces.
 use crate::util;
 use quod_expr::{Expr, Node};
+use quod_num::work::{self, Limits};
 use quod_num::{Int, Rat};
 use quod_poly::{factor, Poly};
-use std::cell::Cell;
 
-thread_local! {
-    static FUEL: Cell<i64> = const { Cell::new(i64::MAX) };
-}
-/// Run `f` with a budget of arithmetic operations. `None` means the budget ran out, so
-/// whatever was computed is discarded. Budgets nest: an inner one never exceeds the outer.
-pub fn with_budget<T>(ops: i64, f: impl FnOnce() -> T) -> Option<T> {
-    let before = FUEL.get();
-    let mine = ops.min(before);
-    FUEL.set(mine);
-    let r = f();
-    let left = FUEL.get();
-    FUEL.set((before - (mine - left.max(0))).max(0));
-    if left <= 0 { None } else { Some(r) }
+/// Run `f` with a budget of operations on coefficients, on top of every limit that is in force already. `None` means the
+/// budget ran out, so whatever was computed is discarded. The meter also counts the work on long numbers underneath, for
+/// which four units an operation leave room.
+pub fn with_budget<T>(ops: u64, f: impl FnOnce() -> T) -> Option<T> {
+    let r = work::within(Limits { units: Some(4 * ops), ..Limits::default() }, f);
+    if r.why.is_some() { None } else { Some(r.value) }
 }
 /// Charge for work; false once the budget is spent.
 pub fn spend(k: usize) -> bool {
-    let left = FUEL.get().saturating_sub(k as i64).max(0);
-    FUEL.set(left);
-    left > 0
+    work::spend(k as u64)
 }
 
 /// Quotient of coprime polynomials; the denominator is primitive with positive lead.
