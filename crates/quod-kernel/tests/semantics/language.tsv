@@ -23,7 +23,7 @@ tagset_plus	2	z + m[3]	m/:m[a_]+m[b_]:=m[a+b]	m[1]+m[2]+z
 subvalue	2	{1, 2}	f[a_][b_]:={a,b}	f[1][2]
 redefine		2	f[x_]:=1	f[x_]:=2	f[0]
 renamed_pat		2	f[x_]:=1	f[y_]:=2	f[0]
-optional	3	{{1, 5}, {1, 2}}	f[x_,n_:5]:={x,n}	{f[1],f[1,2]}
+optional		{{1, 5}, {1, 2}}	f[x_,n_:5]:={x,n}	{f[1],f[1,2]}
 default		{a, 0}	f[x_+y_.]:={x,y}	f[a]
 seqpat		{{1, 2}, 3}	f[x__,y_]:={{x},y}	f[1,2,3]
 nullseq		{0, 2}	f[x___]:=Length[{x}]	{f[],f[a,b]}
