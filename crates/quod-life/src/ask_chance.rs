@@ -130,7 +130,9 @@ fn binomial_answer(title: &str, read: String, n: i64, p: &Rat, w: &Want, what: &
     let v = of(a, b)?;
     let mut x = ans(title, read).chance(&v);
     let f = r(1) - p;
-    let term = |k: i64| format!("C({n},{k}) × {p}^{k} × {f}^{}", n - k);
+    let base = |p: &Rat| if p.is_int() { p.to_string() } else { format!("({p})") };
+    let (p1, f1) = (base(p), base(&f));
+    let term = |k: i64| format!("C({n},{k}) × {p1}^{k} × {f1}^{}", n - k);
     if a == b {
         x = x.step(format!("Choose which {a} of the {n} are {what}"), format!("C({n},{a}) = {}", group(&choose(n, a).to_string()).chars().take(40).collect::<String>()));
         x = x.step("Multiply by the chance of each such pattern", term(a));
@@ -139,7 +141,7 @@ fn binomial_answer(title: &str, read: String, n: i64, p: &Rat, w: &Want, what: &
     } else if b - a < 4 {
         x = x.step("Add the cases", (a..=b).map(term).collect::<Vec<_>>().join(" + "));
     } else {
-        x = x.step("Add the cases", format!("sum of C({n},k) × {p}^k × {f}^({n}-k) for k from {a} to {b}"));
+        x = x.step("Add the cases", format!("sum of C({n},k) × {p1}^k × {f1}^({n}-k) for k from {a} to {b}"));
     }
     if n <= 40 {
         x.bars = (0..=n).map(|k| Bar { label: k.to_string(), height: of(k, k).map_or(0.0, |v| v.mid().to_f64()), marked: (a..=b).contains(&k) }).collect();

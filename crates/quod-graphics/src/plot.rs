@@ -298,7 +298,7 @@ pub fn plot(es: &[Expr], x: &Expr, want: &Want, ext: &[Ext]) -> Result<Scene, St
             }
         }
         let mut crowd = false;
-        if s.flat_zero { notes.push(format!("{} is 0 along a whole stretch.", name(want, es, i))) }
+        if s.flat_zero && es[i].contains(x) { notes.push(format!("{} is 0 along a whole stretch.", name(want, es, i))) }
         // rounding noise has no roots or turning points worth the name
         if flat[i].is_some() { s.roots.clear(); s.turns.clear() }
         if want.features {

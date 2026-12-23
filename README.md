@@ -44,9 +44,11 @@ sh scripts/build-web.sh
 python3 -m http.server 8731 --directory web
 ```
 
-Then open <http://localhost:8731>. Any static file host works; the engine is one WebAssembly file of about 10 MB, 3.6 MB when the server compresses it.
+Then open <http://localhost:8731>. Any static file host works. The engine is one WebAssembly file of about 10 MB, 3.6 MB when the server compresses it; the notebook adds 1.8 MB when it is opened. After the first visit both work without a connection.
 
-Questions in everyday words get a whole page, with plots, properties, steps and sources:
+The first page is **Ask**: one box, and a page for every question with the result, how far it was checked, steps, graphs you can drag and zoom, properties and sources. The address holds the question, so a page can be linked and bookmarked. Any result opens in the **Notebook** (`notebook.html`), which keeps text, mathematics, code and graphics in one document.
+
+The same pages in the terminal:
 
 ```
 $ quod ask "is 6, 8, 10 a right triangle"
@@ -65,15 +67,25 @@ Other modes: `quod --steps "..."`, `quod --json "..."`, `quod --batch` (one ques
 - **Matrices:** determinant, inverse, rank, null space, eigenvalues and eigenvectors
 - **Language:** pattern matching, rules, recursion, `Module`/`Block`/`With`, functional operators
 - **Units:** conversions with exact legal definitions
+- **Graphics:** curves, surfaces, vector fields, polar and parametric plots, that say where a gap or spike could hide
+- **Everyday questions:** money, dates, chance, statistics, geometry, logic
+- **Facts with sources:** countries, elements and compounds, constants, planets, distances
+- **Your own working:** pasted line by line, it finds the first line that does not follow
 
 ## What doesn't yet
 
-Quod covers a small part of what Mathematica does. Missing so far: most special functions, assumptions (variables are taken to be real), partial and most nonlinear differential equations, 3D graphics, data import, statistics, saved notebooks, and world knowledge of the Wolfram|Alpha kind. See the [roadmap](docs/ROADMAP.md).
+Quod covers a small part of what Mathematica does. Missing so far: assumptions (variables are taken to be real), partial and most nonlinear differential equations, data import, and most world knowledge of the Wolfram|Alpha kind. Some of what Ask answers, such as 3D plots and optimisation, the notebook cannot compute yet. See the [roadmap](docs/ROADMAP.md).
 
 ## Tests
 
 ```bash
 cargo test --workspace
+```
+
+The web pages are tested in a real browser. This asks 34 questions on a small light and a large dark screen, and fails on errors, sideways scrolling, missing labels, poor contrast or a request to another server. It needs [Playwright](https://playwright.dev) for Node:
+
+```bash
+sh scripts/build-web.sh && node scripts/check-web.js
 ```
 
 `tests/oracle/compare.py` generates random problems and compares the answers with SymPy. SymPy is used only for testing:
@@ -107,7 +119,7 @@ Used by `quod-ask`, not by the engine itself:
 | `quod-integrate` | antiderivatives by the Risch method and special forms |
 | `quod-numeric` | numerical integrals, roots, optimisation, differential equations, matrices |
 | `quod-graphics` | plots in two and three dimensions |
-| `quod-notebook` | notebooks, saved as single files; not connected yet |
+| `quod-notebook` | notebooks, saved as single files |
 | `quod-reals` | exact real algebra, `Reduce` and quantifiers |
 | `quod-sums` | sums, recurrences and transforms |
 
@@ -120,4 +132,4 @@ Each crate can be used on its own. [How it works](docs/ARCHITECTURE.md) explains
 The facts in `crates/quod-facts/data` (countries, elements, constants, planets) come from public sources and keep
 their own terms, mostly CC BY 4.0, which asks for visible credit. They are listed in
 [DATA-LICENSES.md](crates/quod-facts/data/DATA-LICENSES.md). The half-lives in `crates/quod-ask/data` are CC BY 3.0, see
-[there](crates/quod-ask/data/DATA-LICENSES.md).
+[there](crates/quod-ask/data/DATA-LICENSES.md). The site credits all of them in `web/credits.html`; a test fails if one is missing there.

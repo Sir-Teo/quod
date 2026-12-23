@@ -1,10 +1,8 @@
-// Runs the engine off the main thread, so a long computation can be stopped.
-let wasm;
+// Runs the engine off the main thread, so that a long computation can be stopped by ending this worker.
+// The page compiles the engine once and sends it here, so a new worker starts at once.
+'use strict';
+let wasm, ready;
 const enc = new TextEncoder(), dec = new TextDecoder();
-const ready = fetch('quod.wasm')
-  .then(r => { if (!r.ok) throw new Error('quod.wasm is missing. Run scripts/build-web.sh.'); return r.arrayBuffer(); })
-  .then(b => WebAssembly.instantiate(b, {}))
-  .then(m => { wasm = m.instance.exports; });
 function call(name, text, arg) {
   const b = enc.encode(text);
   const p = wasm.quod_input(b.length);
@@ -13,6 +11,7 @@ function call(name, text, arg) {
   const n = new DataView(wasm.memory.buffer).getUint32(r, true);
   return JSON.parse(dec.decode(new Uint8Array(wasm.memory.buffer, r + 4, n)));
 }
+const failed = (id, e) => postMessage({ id, crash: String(e && e.message || e) });
 // The cards of a page follow one by one. In between, a new question can take over.
 let asked = 0;
 function cards(id) {
@@ -22,24 +21,30 @@ function cards(id) {
     if (card) postMessage({ id, card, more });
     if (more) setTimeout(cards, 0, id);
     else postMessage({ id, done: true });
-  } catch (e) {
-    postMessage({ id, crash: String(e && e.message || e) });
-  }
+  } catch (e) { failed(id, e); }
 }
-onmessage = async ({ data }) => {
-  try {
-    await ready;
+const KINDS = {
+  /** A question. Definitions made by earlier ones are forgotten: the same address always gives the same page. */
+  ask({ id, text, today, locale }) {
+    asked = id;
+    wasm.quod_reset();
     const t = performance.now();
-    if (data.kind === 'ask') {
-      asked = data.id;
-      const out = call('quod_ask', `${data.today || ''} ${data.locale || ''}\n${data.text}`);
-      postMessage({ id: data.id, out, ms: performance.now() - t });
-      if (out.more) setTimeout(cards, 0, data.id);
-      return;
-    }
-    const out = call(data.kind === 'preview' ? 'quod_preview' : 'quod_answer', data.text);
-    postMessage({ id: data.id, out, ms: performance.now() - t });
-  } catch (e) {
-    postMessage({ id: data.id, crash: String(e && e.message || e) });
-  }
+    const out = call('quod_ask', `${today} ${locale}\n${text}`);
+    postMessage({ id, out, ms: performance.now() - t });
+    if (out.more) setTimeout(cards, 0, id);
+  },
+  /** How the text would be read, while it is typed. What would take long to settle is read as a formula, without computing. */
+  reading({ id, text, today, locale }) {
+    const { reading } = call('quod_ask_reading', `${today} ${locale}\n${text}`);
+    const p = reading ? null : call('quod_preview', text);
+    postMessage({ id, reading, formula: p && p.ok ? p.reading : null });
+  },
+  /** A picture drawn again, for another window or as SVG. */
+  plot({ id, source, box, svg }) {
+    postMessage({ id, ...call('quod_plot', `${box.join(' ')}\n${source}`, svg ? 1 : 0) });
+  },
+};
+onmessage = async ({ data }) => {
+  if (data.wasm) { ready = WebAssembly.instantiate(data.wasm, {}).then(m => { wasm = m.exports; }); return; }
+  try { await ready; KINDS[data.kind](data); } catch (e) { failed(data.id, e); }
 };

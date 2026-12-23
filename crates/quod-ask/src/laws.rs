@@ -205,7 +205,7 @@ fn law(t: &str) -> Option<Result<Found, String>> {
         let line = short(&shown, if measured { 5 } else { 10 });
         let name = target.1.split('|').next().unwrap_or("");
         let given = put.iter().map(|(n, _, s)| format!("{} {s}", Q.iter().find(|q| q.0 == n).map_or("", |q| q.1.split('|').next().unwrap_or("")))).collect::<Vec<_>>().join(" and ");
-        let mut p = Found::new("physics", format!("{name} from {given}")).answer(&crate::shapes::capital(name), vec![format!("{line} {}", unit.replace("m/s^2", "m/s²").replace('*', " ")).into()], if measured { Grade::DERIVED } else { Grade::EXACT }, if measured { "Worked out from the formula shown and a measured constant" } else { "Exact arithmetic with the formula shown and the definitions of the units" });
+        let mut p = Found::new("physics", format!("{name} from {given}")).answer(&crate::shapes::capital(name), vec![format!("{line} {}", unit.replace("m/s^2", "m/s²").replace('*', " ")).into()], if measured { Grade::DERIVED } else { Grade::EXACT }, if measured { "Worked out from the formula shown and a measured constant" } else if shown.as_rat().is_some_and(|r| all_digits(&r, 10)) { "Exact arithmetic with the formula shown and the definitions of the units" } else { "Exact arithmetic with the formula shown and the definitions of the units, rounded to 10 digits at the end" });
         let a = p.answer.as_mut().unwrap();
         a.value = Some(shown.clone());
         let letters = e.variables().iter().filter_map(|v| Q.iter().find(|q| v.is_sym(q.0)).map(|q| format!("{} is the {}", q.0, q.1.split('|').next().unwrap_or("")))).collect::<Vec<_>>().join(", ");
@@ -324,7 +324,7 @@ fn decay(t: &str) -> Option<Result<Found, String>> {
         let (_, word, _) = TIMES.iter().find(|t| t.0 == s.unit)?;
         let ln2 = std::f64::consts::LN_2;
         let rows: Vec<Vec<String>> = (1..=5).map(|n| vec![format!("{} {word}", crate::numbers::plain(&(&s.half * &Rat::from(n)))), format!("{}%", crate::numbers::plain(&(Rat::from(100) / Rat::from(1 << n))))]).collect();
-        Some(Ok(p.rows("properties", "Also", vec![Row::new("Mean lifetime", format!("{:.4} {word}", s.half.to_f64() / ln2), Grade::DERIVED), Row::new("Decay constant", format!("{:.4e} per second", ln2 / steady.to_f64()).replace('e', " × 10^"), Grade::DERIVED)]).table("What is left", &["after", "left"], rows).card("sources", "Sources", s.credit())))
+        Some(Ok(p.rows("properties", "Also", vec![Row::new("Mean lifetime", format!("{:.4} {word}", s.half.to_f64() / ln2), Grade::DERIVED), Row::new("Decay constant", format!("{} per second", format!("{:.4e}", ln2 / steady.to_f64()).replace('e', " × 10^")), Grade::DERIVED)]).table("What is left", &["after", "left"], rows).card("sources", "Sources", s.credit())))
     }) {
         return Some(r);
     }

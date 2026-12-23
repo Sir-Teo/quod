@@ -70,6 +70,13 @@ pub fn open(text: &str, cx: &Context, brain: &mut dyn Brain) -> Asked {
     let (page, tasks) = read::open(text, cx, brain);
     Asked { page, tasks, cx: *cx }
 }
+/// How the text would be read, to be shown while it is typed. None where it isn't understood, or where saying so takes more
+/// than `units` of work: half a computation could have ended in another reading.
+pub fn reading(text: &str, cx: &Context, brain: &dyn Brain, units: u64) -> Option<Reading> {
+    let mut b = brain.fresh();
+    let (r, cut) = quod_num::work::limited(units, || read::find(text, cx, b.as_mut()));
+    r.ok().filter(|_| cut.is_none()).map(|f| f.reading)
+}
 impl Asked {
     /// The next card, computed with at most `units` of work (100 million are about a tenth of a second to a second), also
     /// added to the page. None when the page is complete. A card that cannot be made in that is left out.

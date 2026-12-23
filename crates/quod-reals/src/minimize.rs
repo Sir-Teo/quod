@@ -72,7 +72,8 @@ fn optimize(f: &Expr, cons: &Expr, vars: &[Expr], max: bool) -> Res<Answer> {
     };
     let seen = (0..24).map(|_| vars.iter().map(|v| (v.clone(), coord())).collect()).collect();
     debug_assert!(!vars.contains(&t));
-    Ok(answer(f, cons, max, e, w, seen, tc.notes, "the possible objective values were cut into finitely many pieces, and none below it can be reached"))
+    let how = format!("the possible objective values were cut into finitely many pieces, and none {} it can be reached", if max { "above" } else { "below" });
+    Ok(answer(f, cons, max, e, w, seen, tc.notes, &how))
 }
 #[allow(clippy::too_many_arguments)]
 fn answer(f: &Expr, cons: &Expr, max: bool, e: Extent, w: Option<Assignment>, seen: Vec<Assignment>, notes: Vec<String>, how: &str) -> Answer {

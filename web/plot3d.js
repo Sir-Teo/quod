@@ -487,7 +487,7 @@ function solid(host, first, opts) {
   render();
   const ro = new ResizeObserver(() => { const w = stage.clientWidth; if (w && Math.abs(w - W) > 0.5) { layout(); render(); } });
   ro.observe(stage);
-  const unwatch = watchTheme(() => { palette(); draw(); });
+  const unwatch = watchTheme(() => { palette(); draw(); }, () => { palette(); render(); });
   return {
     complain: warn.say,
     update(s) { ticket++; cancelAnimationFrame(tween); try { take(s); hidden.clear(); cam = { ...HOME }; build(); around(); } catch (e) { warn.say(failed(e)); } },

@@ -148,6 +148,10 @@ pub fn short(v: &Expr, digits: usize) -> String {
     };
     plain(&d.to_string())
 }
+/// Whether `digits` digits are all there are.
+pub fn all_digits(r: &quod_num::Rat, digits: usize) -> bool {
+    crate::numbers::finite(r) && crate::numbers::plain(r).chars().filter(char::is_ascii_digit).collect::<String>().trim_matches('0').len() <= digits
+}
 /// 1.2500*10^3 as 1250, 1.20*^-9 as 1.2 × 10^-9
 fn plain(t: &str) -> String {
     let (m, e) = match t.find("*^").map(|k| (k, 2)).or(t.find("*10^").map(|k| (k, 4))).or(t.find('e').map(|k| (k, 1))) {
@@ -240,8 +244,8 @@ pub fn angle(t: &str) -> Option<Expr> {
 pub fn from_degrees(v: &Expr) -> Expr {
     canon(&Expr::call("Times", vec![v.clone(), pi(), Expr::frac(1, 180)]))
 }
-/// Radians as words in degrees: exact where that is short, else rounded.
+/// Radians as words in degrees: exact where that is short, else rounded and marked as such.
 pub fn degrees(v: &Expr) -> String {
     let d = neat(&Expr::call("Times", vec![v.clone(), i(180), Expr::call("Power", vec![pi(), i(-1)])]));
-    if d.as_rat().is_some_and(|r| r.den().to_string().len() < 3) { format!("{}°", short(&d, 10)) } else { format!("{}°", short(&d, 8)) }
+    if d.as_rat().is_some_and(|r| all_digits(&r, 10)) { format!("{}°", short(&d, 10)) } else { format!("≈ {}°", short(&d, 8)) }
 }

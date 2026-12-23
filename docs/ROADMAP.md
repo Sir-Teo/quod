@@ -12,7 +12,7 @@ Quod is not a chatbot and contains no AI. It computes. Everything in it is our o
 | **Notebook** | serious work | Text, mathematics, code and live graphics in one document |
 | **Language** | programmers | The Wolfram-style language on the command line, as a Rust library and as WebAssembly |
 
-They share one engine and one kind of result, so any answer opens as a notebook cell and any cell can be asked in plain words. Wolfram sells these as separate products.
+They share one engine and one kind of result. Any answer of Ask opens as a notebook cell today; asking about a cell in plain words comes next. Wolfram sells these as separate products.
 
 ## What goes beyond both
 
@@ -28,17 +28,17 @@ They share one engine and one kind of result, so any answer opens as a notebook 
 
 | Area | Mathematica has | State here |
 |---|---|---|
-| Honest grading | no equivalent | being rebuilt |
-| Algebra, calculus, equations | very deep | good basics; new integrator in progress |
-| Special functions | very deep | rigorous, any precision: in progress |
-| Exact reals, inequalities, `Reduce` | deep | in progress |
-| Matrices, ODEs, optimization, FFT | very deep | in progress |
-| Statistics, probability, finance, dates | deep | in progress |
-| Chemistry, constants, planets, countries | very broad | core with sources: in progress |
-| 2D and 3D graphics | excellent | in progress |
-| Notebook | excellent, paid | in progress |
+| Honest grading | no equivalent | works: every result says how far it was checked |
+| Algebra, calculus, equations | very deep | good basics, with an integrator by the Risch method |
+| Special functions | very deep | rigorous, any precision; answered in Ask |
+| Exact reals, inequalities, `Reduce` | deep | works for polynomials; answered in Ask |
+| Matrices, ODEs, optimization, FFT | very deep | the first three answered in Ask |
+| Statistics, probability, finance, dates | deep | everyday questions answered in Ask |
+| Chemistry, constants, planets, countries | very broad | a core with sources, answered in Ask |
+| 2D and 3D graphics | excellent | live in Ask; the notebook draws in 2D |
+| Notebook | excellent, paid | works in the browser and saves as one file; uses the basic engine so far |
 | Kernel: packed arrays, compiled functions, parallelism | good | being designed; comes before features are joined |
-| Transforms, recurrences, hypergeometric sums | deep | next |
+| Transforms, recurrences, hypergeometric sums | deep | basics answered in Ask |
 | Partial differential equations | good | next |
 | Graphs, geometry, strings, sets, data import | broad | next |
 | Assumptions and proof export (Lean) | partial | next |
@@ -53,7 +53,7 @@ The number library, the plotter, the checker, the fact packs and the notebook fo
 
 1. **No wrong answer with a badge.** The trust gate (`tests/trust`) blocks everything else.
 2. **The foundation.** One kernel that every engine is written against, before any of them is joined to it: fast exact numbers, compact expressions, packed arrays, a real evaluator, assumptions, and results that carry their conditions and evidence.
-3. **Ask**: the new engines joined behind one box.
+3. **Ask**: the new engines joined behind one box. The page is there: live graphs, steps, sources, links, use without a connection. Next: more questions understood, and answers that are maps.
 4. **Notebook** with live 2D and 3D graphics, and single-file documents.
 5. **Depth**, area by area, with a published score: solved, refused, wrong.
 

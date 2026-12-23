@@ -32,6 +32,7 @@ pub fn in_words(e: &Expr) -> String {
         ("Limit", 2 | 3) => a[1].args_of("Rule").map_or(e.to_string(), |r| format!("limit of {f} as {} goes to {}", r[0], r[1])),
         ("Solve" | "NSolve", 2) => format!("solutions of {} for {}", listed(f), listed(&a[1])),
         ("Reduce", 2) => format!("where {} holds", listed(f)),
+        ("DSolve", 3) => format!("solutions of {} for {}", listed(f), listed(&a[1])),
         ("Factor", 1) => format!("factorization of {f}"),
         ("Expand", 1) => format!("expansion of {f}"),
         ("Simplify" | "FullSimplify", 1) => format!("simplest form of {f}"),
@@ -43,6 +44,8 @@ pub fn in_words(e: &Expr) -> String {
         ("Apart", _) => format!("partial fractions of {f}"),
         ("FunctionDomain", _) => format!("domain of {f}"),
         ("N", 1) => format!("decimal value of {f}"),
+        ("N", 2) => format!("{f} to {} digits", a[1]),
+        ("TangentLine", 3) => format!("tangent line to {f} at {} = {}", a[1], a[2]),
         ("Series", 2) if ends.is_some() => format!("Taylor series of {f} around {} = {}", ends.unwrap()[0], ends.unwrap()[1]),
         _ => e.to_string(),
     }
@@ -53,11 +56,17 @@ fn listed(e: &Expr) -> String {
 }
 pub fn steps(v: &[diff::Step]) -> Vec<Step> {
     v.iter()
-        .map(|t| Step {
-            say: t.rule.clone(),
-            math: Some(if t.lhs == t.rhs { Piece::from(&t.rhs) } else { Piece::from(equals(&t.lhs, &t.rhs)) }),
-            checked: false,
-            steps: steps(&t.kids),
+        .map(|t| {
+            // One equation follows from another; it does not equal it
+            let leads = matches!(t.lhs.head_name(), Some("Equal" | "Less" | "Greater" | "LessEqual" | "GreaterEqual"));
+            let to = if let Some([one]) = t.rhs.args_of("List").filter(|_| leads) { one } else { &t.rhs };
+            Step {
+                say: t.rule.clone(),
+                from: (leads && t.lhs != t.rhs).then(|| Piece::from(&t.lhs)),
+                math: Some(if leads || t.lhs == t.rhs { Piece::from(to) } else { Piece::from(equals(&t.lhs, &t.rhs)) }),
+                checked: false,
+                steps: steps(&t.kids),
+            }
         })
         .collect()
 }
@@ -126,7 +135,7 @@ fn factors(e: &Option<Expr>, r: &Expr) -> Option<String> {
 }
 /// {{x -> 2}, {x -> 3}} as x = 2 and x = 3 on two lines
 pub fn roots(e: &Option<Expr>, r: &Expr) -> Option<Vec<Piece>> {
-    if !matches!(e.as_ref()?.head_name(), Some("Solve" | "NSolve" | "FindRoot")) {
+    if !matches!(e.as_ref()?.head_name(), Some("Solve" | "NSolve" | "DSolve" | "FindRoot")) {
         return None;
     }
     let all = r.args_of("List")?;
@@ -303,7 +312,7 @@ pub fn life(text: &str, cx: &Context) -> Reply {
         p.lines.extend(exact.map(Piece::from));
     }
     f.code = a.expr;
-    f = f.steps(a.steps.into_iter().map(|s| Step { say: s.what, math: (!s.math.is_empty()).then(|| s.math.into()), checked: false, steps: vec![] }).collect());
+    f = f.steps(a.steps.into_iter().map(|s| Step { say: s.what, from: None, math: (!s.math.is_empty()).then(|| s.math.into()), checked: false, steps: vec![] }).collect());
     if let Some(t) = a.table {
         f = f.card("table", "Table", Body::Table { head: t.head, rows: t.rows });
     }
@@ -431,11 +440,13 @@ pub fn from_facts(a: quod_facts::FactAnswer) -> Found {
     if a.series.len() > 2 {
         f = f.card("history", "By year", Body::Bars(a.series.iter().map(|(y, v)| (y.to_string(), v.mid.to_f64(), false)).collect()));
     }
-    if !a.valid.is_empty() {
-        f = f.as_usual(format!("Figures for {}", a.valid));
+    // "2025" is a year, "2022 adjustment" an edition; "always" and "current" say nothing
+    let v = a.valid.trim();
+    if v.chars().any(|c| c.is_ascii_digit()) {
+        f = f.as_usual(if v.chars().any(char::is_alphabetic) { format!("Figures from the {v}") } else { format!("Figures for {v}") });
     }
-    if !a.range_means.is_empty() {
-        f = f.note(a.range_means);
+    if let Some(v) = a.value.as_ref().filter(|v| v.show_range() != "exact" && !a.notes.iter().any(|n| n.starts_with("The sources disagree"))) {
+        f = f.note(if a.range_means.is_empty() { format!("Range: {}", v.show_range()) } else { format!("Range: {}: {}", v.show_range(), a.range_means) });
     }
     for n in a.notes {
         f = f.note(n);

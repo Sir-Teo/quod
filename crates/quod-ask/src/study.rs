@@ -168,6 +168,12 @@ pub fn range(f: &Expr, x: &Expr) -> Option<(Piece, String, Expr)> {
     let r = depth::reals(&e, || quod_reals::reduce::reduce(&e, std::slice::from_ref(&y)));
     (r.status == quod_reals::answer::Status::Exact).then(|| (if r.result.is_sym("True") { "all real numbers".into() } else { (&r.result).into() }, r.reason, r.result))
 }
+/// What a row is about, with the conditions its value holds under.
+fn under(what: &str, v: &quod_engine::answer::Answer) -> String {
+    let c: Vec<String> = v.conditions.iter().map(|c| Piece::from(c).text).collect();
+    let c: Vec<String> = c.iter().map(|t| if v.conditions.len() > 1 && t.contains(" or ") { format!("({t})") } else { t.clone() }).collect();
+    if c.is_empty() { what.into() } else { format!("{what}, where {}", c.join(" and ")) }
+}
 pub fn properties(f: &Expr, x: &Expr, brain: &mut dyn Brain) -> Vec<Row> {
     let mut out = vec![];
     if let Some((d, _)) = domain(f, x) {
@@ -180,7 +186,7 @@ pub fn properties(f: &Expr, x: &Expr, brain: &mut dyn Brain) -> Vec<Row> {
         out.push(Row::new("Real zeros", if z.is_empty() { "none".into() } else { list(&z, x) }, Grade::EXACT).ask(format!("solve {f} = 0")));
     } else if let Ok(a) = brain.answer(&call("Solve", &[&equals(f, &i(0)), x])) {
         if let Some(r) = a.result.as_ref().filter(|r| !eval::is_unevaluated(r)) {
-            out.push(Row::new("Zeros", a.words.clone().map(Piece::from).or_else(|| crate::adapt::roots(&a.input, r).map(|v| v.iter().map(|p| p.text.clone()).collect::<Vec<_>>().join(", ").into())).unwrap_or(r.into()), Grade::of(&a.verdict)).ask(format!("solve {f} = 0")));
+            out.push(Row::new(under("Zeros", &a), a.words.clone().map(Piece::from).or_else(|| crate::adapt::roots(&a.input, r).map(|v| v.iter().map(|p| p.text.clone()).collect::<Vec<_>>().join(", ").into())).unwrap_or(r.into()), Grade::of(&a.verdict)).ask(format!("solve {f} = 0")));
         }
     }
     let at0 = brain.run(&subst(f, x, &i(0))).ok().filter(|v| numeric::real(v).is_some_and(f64::is_finite));
@@ -297,11 +303,11 @@ pub fn asymptotes(f: &Expr, x: &Expr, brain: &mut dyn Brain) -> Vec<Row> {
     let up = limit(f, &infinity());
     let down = limit(f, &neg(&infinity()));
     match (&up, &down) {
-        (Some((a, g)), Some((b, h))) if a == b => out.push(Row::new("Horizontal asymptote", format!("y = {a}"), if g == h { *g } else { Grade::CHECKED })),
+        (Some((a, g)), Some((b, h))) if a == b => out.push(Row::new("Horizontal asymptote", equals(&s("y"), a), if g == h { *g } else { Grade::CHECKED })),
         _ => {
             for (l, side) in [(&up, "to the right"), (&down, "to the left")] {
                 if let Some((a, g)) = l {
-                    out.push(Row::new(format!("Horizontal asymptote {side}"), format!("y = {a}"), *g));
+                    out.push(Row::new(format!("Horizontal asymptote {side}"), equals(&s("y"), a), *g));
                 }
             }
         }
@@ -338,17 +344,17 @@ pub fn calculus(f: &Expr, x: &Expr, brain: &mut dyn Brain) -> Vec<Row> {
     let d = call("D", &[f, x]);
     if let Ok(a) = brain.answer(&d) {
         if let Some(r) = a.result.as_ref().filter(|r| !eval::is_unevaluated(r)) {
-            out.push(Row::new("Derivative", r, Grade::of(&a.verdict)).ask(in_words(&d)));
+            out.push(Row::new(under("Derivative", &a), r, Grade::of(&a.verdict)).ask(in_words(&d)));
         }
     }
     let n = call("Integrate", &[f, x]);
-    let found = brain.answer(&n).ok().and_then(|a| Some((a.result.clone().filter(|r| !eval::is_unevaluated(r))?, Grade::of(&a.verdict))));
+    let found = brain.answer(&n).ok().and_then(|a| Some((under("Integral, plus any constant", &a), a.result.clone().filter(|r| !eval::is_unevaluated(r))?, Grade::of(&a.verdict))));
     let found = found.or_else(|| {
-        let p = crate::depth::rescue(&n, brain)?.answer?;
-        Some((p.value?, p.grade))
+        let p = crate::depth::rescue(&n, brain)?.answer.filter(|p| p.conditions.is_empty())?;
+        Some(("Integral, plus any constant".into(), p.value?, p.grade))
     });
-    if let Some((r, g)) = found {
-        out.push(Row::new("Integral, plus any constant", &r, g).ask(in_words(&n)));
+    if let Some((label, r, g)) = found {
+        out.push(Row::new(label, &r, g).ask(in_words(&n)));
     }
     out
 }

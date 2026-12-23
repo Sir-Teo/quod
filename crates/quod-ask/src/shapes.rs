@@ -638,7 +638,7 @@ fn triangle(t: &str) -> Option<Result<Found, String>> {
                 continue;
             }
         };
-        let words: Vec<String> = SYMBOLS.iter().zip(&s).filter_map(|(n, v)| Some(format!("{} = {}", n.0, v.as_ref()?))).chain(SYMBOLS.iter().zip(&g).filter_map(|(n, v)| Some(format!("{} = {}", n.1, degrees(v.as_ref()?))))).collect();
+        let words: Vec<String> = SYMBOLS.iter().zip(&s).filter_map(|(n, v)| Some(format!("{} = {}", n.0, v.as_ref()?))).chain(SYMBOLS.iter().zip(&g).filter_map(|(n, v)| Some(equal(n.1, &degrees(v.as_ref()?))))).collect();
         let mut p = Found::new("geometry", format!("{} triangle with {}", if want.is_empty() { "the".into() } else { format!("{want} of the") }, words.join(", ")));
         if let Some(n) = note {
             p = p.as_usual(n);
@@ -658,7 +658,7 @@ fn triangle(t: &str) -> Option<Result<Found, String>> {
                     Some(d) if v.leaves() < 8 => format!("{} = {v} ≈ {d}", n.0),
                     Some(d) => format!("{} ≈ {d}", n.0),
                 });
-                let angles = SYMBOLS.iter().zip(&t.angle).zip(&g).filter(|(_, known)| known.is_none()).map(|((n, v), _)| format!("{} = {}", n.1, degrees(v)));
+                let angles = SYMBOLS.iter().zip(&t.angle).zip(&g).filter(|(_, known)| known.is_none()).map(|((n, v), _)| equal(n.1, &degrees(v)));
                 Piece::from(if want == "side" { sides.collect::<Vec<_>>() } else if want == "angles" { angles.collect() } else { sides.chain(angles).collect() }.join(", "))
             }).collect()
         });
@@ -676,13 +676,25 @@ fn triangle(t: &str) -> Option<Result<Found, String>> {
     }
     why.map(Err)
 }
+/// "A = 90°", but "A ≈ 36.87°" where the value is rounded
+fn equal(name: &str, value: &str) -> String {
+    if value.starts_with('≈') { format!("{name} {value}") } else { format!("{name} = {value}") }
+}
 /// The triangle to scale, with C at the origin.
 fn drawing(t: &Triangle) -> Expr {
-    let n = |e: &Expr| Expr::real(numeric::real(e).unwrap_or(0.0));
-    let at = |r: &Expr, c: &str| n(&op("Times", vec![r.clone(), op(c, vec![t.angle[2].clone()])]));
-    let (o, a, b) = (Expr::list(vec![i(0), i(0)]), Expr::list(vec![at(&t.side[1], "Cos"), at(&t.side[1], "Sin")]), Expr::list(vec![n(&t.side[0]), i(0)]));
-    let name = |s: &str, p: &Expr| op("Text", vec![Expr::str(s), p.clone()]);
-    op("Graphics", vec![Expr::list(vec![op("Line", vec![Expr::list(vec![o.clone(), b.clone(), a.clone(), o.clone()])]), name("A", &a), name("B", &b), name("C", &o)])])
+    let n = |e: &Expr| numeric::real(e).unwrap_or(0.0);
+    let (side, angle) = (n(&t.side[1]), n(&t.angle[2]));
+    let p = [[side * angle.cos(), side * angle.sin()], [n(&t.side[0]), 0.0], [0.0, 0.0]];
+    let point = |p: [f64; 2]| Expr::list(p.map(Expr::real).to_vec());
+    // The names stand outside, away from the middle
+    let mid = [0, 1].map(|k| (p[0][k] + p[1][k] + p[2][k]) / 3.0);
+    let far = 0.06 * t.side.iter().map(n).fold(0.0, f64::max);
+    let name = |s: &str, p: [f64; 2]| {
+        let d = [p[0] - mid[0], p[1] - mid[1]];
+        let l = d[0].hypot(d[1]).max(f64::MIN_POSITIVE);
+        op("Text", vec![Expr::str(s), point([0, 1].map(|k| p[k] + far * d[k] / l))])
+    };
+    op("Graphics", vec![Expr::list(vec![op("Line", vec![Expr::list([2, 1, 0, 2].map(|k| point(p[k])).to_vec())]), name("A", p[0]), name("B", p[1]), name("C", p[2])])])
 }
 /// "hypotenuse of 3 and 4", "pythagoras 3 4"
 fn pythagoras(t: &str) -> Option<Found> {
@@ -805,7 +817,7 @@ mod tests {
     }
     #[test]
     fn solved_triangles() {
-        assert_eq!(say("triangle with sides 3, 4, 5"), "A = 36.869898°, B = 53.130102°, C = 90°");
+        assert_eq!(say("triangle with sides 3, 4, 5"), "A ≈ 36.869898°, B ≈ 53.130102°, C = 90°");
         assert!(say("triangle a=5 b=7 A=30 degrees").matches(" | ").count() == 1);
         assert_eq!(say("triangle a=1 b=7 A=30"), "! No triangle has these measures: the side opposite the angle is too short");
         assert_eq!(say("area of a purple circle with radius 5"), "-");

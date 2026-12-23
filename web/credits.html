@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Marks, sources and credits · Quod</title>
+<meta name="description" content="What the marks next to a result mean, and where the data in Quod comes from.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='3' y='1' width='10' height='14' fill='%23006c10'/%3E%3C/svg%3E">
+<script src="theme.js"></script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="./" aria-label="Quod, first page">quod<i class="mark proved" aria-hidden="true"></i></a>
+  <nav aria-label="Pages"><a href="./">Ask</a> <a href="notebook.html">Notebook</a></nav>
+</header>
+<main class="reading">
+  <h1>Marks, sources and credits</h1>
+  <section id="marks">
+    <h2>What the marks mean</h2>
+    <p>Every result says how far it was checked. A result that nobody vouches for is shown without a badge or not at all.</p>
+    <ul class="marks">
+      <li><i class="mark proved" aria-hidden="true"></i><b>Proved</b><span>A separate program, the checker, confirmed the result exactly. For an integral it differentiates the answer; for an equation it puts the solutions in. This is a check by Quod itself, not by a proof assistant.</span></li>
+      <li><i class="mark exact" aria-hidden="true"></i><b>Exact</b><span>Worked out exactly, without rounding, by one method. No second method confirmed it.</span></li>
+      <li><i class="mark enclosed" aria-hidden="true"></i><b>Proven bounds</b><span>Computed between two bounds, so every digit shown is right. For a graph: no gap or spike is hidden where the page says so.</span></li>
+      <li><i class="mark checked" aria-hidden="true"></i><b>Checked</b><span>Many numerical tests agree with the result. That is evidence, not a proof.</span></li>
+      <li><i class="mark sourced" aria-hidden="true"></i><b>Sourced</b><span>Read from a named source. Quod cannot test it against the world.</span></li>
+      <li><i class="mark derived" aria-hidden="true"></i><b>Derived from sources</b><span>Exact arithmetic on figures from named sources. It is as right as they are.</span></li>
+      <li><i class="mark estimate" aria-hidden="true"></i><b>Estimate</b><span>A number without a guarantee.</span></li>
+      <li><i class="mark unverified" aria-hidden="true"></i><b>Not verified</b><span>No check exists for this result, or none succeeded.</span></li>
+    </ul>
+  </section>
+  <section id="sources">
+    <h2>Where the data comes from</h2>
+    <p>The figures are kept inside the engine, so a question about them is never sent anywhere. All were retrieved on 23 December 2026. None of these organisations endorses Quod.</p>
+    <ul class="credits">
+      <li>
+        <h3>Physical constants</h3>
+        <p><a href="https://arxiv.org/abs/2409.03787" rel="noopener noreferrer">CODATA 2022 recommended values (Mohr, Newell, Taylor, Tiesinga, arXiv:2409.03787)</a>. <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener noreferrer">CC BY 4.0</a>.</p>
+        <p>A selection of the tables. Names and units are written in plain characters.</p>
+      </li>
+      <li>
+        <h3>Units and defined constants</h3>
+        <p><a href="https://www.bipm.org/en/publications/si-brochure" rel="noopener noreferrer">SI Brochure, 9th edition (BIPM)</a>. <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener noreferrer">CC BY 4.0</a>.</p>
+      </li>
+      <li>
+        <h3>Astronomical units</h3>
+        <p><a href="https://www.iau.org" rel="noopener noreferrer">International Astronomical Union, resolution B2 of 2012 and the Julian year</a>. Definition, free to quote.</p>
+      </li>
+      <li>
+        <h3>Atomic weights</h3>
+        <p><a href="https://ciaaw.org/atomic-weights.htm" rel="noopener noreferrer">IUPAC standard atomic weights 2024 (CIAAW)</a>. Individual figures quoted as facts.</p>
+      </li>
+      <li>
+        <h3>Elements</h3>
+        <p><a href="https://pubchem.ncbi.nlm.nih.gov/periodic-table/" rel="noopener noreferrer">PubChem periodic table (US National Library of Medicine)</a>. US government data, no restriction by NCBI.</p>
+      </li>
+      <li>
+        <h3>Elements and countries</h3>
+        <p><a href="https://www.wikidata.org" rel="noopener noreferrer">Wikidata</a>. <a href="https://creativecommons.org/publicdomain/zero/1.0/" rel="noopener noreferrer">CC0 1.0</a>.</p>
+        <p>A few figures were left out: a boiling point of silver that repeated its melting point, and an electronegativity of helium that is not on Pauling’s scale.</p>
+      </li>
+      <li>
+        <h3>Half-lives</h3>
+        <p><a href="https://www-nds.iaea.org/amdc/" rel="noopener noreferrer">NUBASE2020 (F. G. Kondev, M. Wang, W. J. Huang, S. Naimi, G. Audi, Chinese Physics C 45, 030001)</a>. <a href="https://creativecommons.org/licenses/by/3.0/" rel="noopener noreferrer">CC BY 3.0</a>.</p>
+        <p>A selection of 209 isotopes.</p>
+      </li>
+      <li>
+        <h3>Sun, planets and moons</h3>
+        <p><a href="https://ssd.jpl.nasa.gov/planets/phys_par.html" rel="noopener noreferrer">NASA/JPL Solar System Dynamics</a>. NASA data, free to use with credit.</p>
+        <p>Courtesy NASA/JPL-Caltech. Units are changed to km, kg, K, °C and g/cm³; no figure was computed again.</p>
+      </li>
+      <li>
+        <h3>Planets</h3>
+        <p><a href="https://nssdc.gsfc.nasa.gov/planetary/factsheet/" rel="noopener noreferrer">NASA Planetary Fact Sheet (D. R. Williams, NSSDCA)</a>. US government work, public domain.</p>
+      </li>
+      <li>
+        <h3>Countries through the years</h3>
+        <p><a href="https://data.worldbank.org" rel="noopener noreferrer">World Bank, World Development Indicators</a>. <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener noreferrer">CC BY 4.0</a>.</p>
+        <p>27 indicators. The latest figures are rounded to the digits shown, the yearly ones to three to five digits. One exchange rate of a currency that was replaced is left out.</p>
+      </li>
+      <li>
+        <h3>Cities, areas and borders</h3>
+        <p><a href="https://www.geonames.org" rel="noopener noreferrer">GeoNames</a>. <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener noreferrer">CC BY 4.0</a>.</p>
+        <p>A selection of columns. Cities of 100,000 people or more, and capitals; coordinates are rounded to 0.01 degree. One currency and seven borders were corrected.</p>
+      </li>
+    </ul>
+  </section>
+  <section id="program">
+    <h2>The program</h2>
+    <p>Quod is written from scratch and uses no libraries by others. Its code is free under the MIT licence: <a href="https://github.com/Sir-Teo/quod" rel="noopener noreferrer">source code</a>. The data above keeps the terms of its sources.</p>
+  </section>
+</main>
+</body>
+</html>

@@ -63,7 +63,8 @@ margin:0;background:var(--qbg);color:var(--qink);font:14px/1.45 var(--ui,system-
 :root[data-theme=dark] .qp{--q0:var(--s1,#338ced);--q1:var(--s2,#e76624);--q2:var(--s3,#00a888);--q3:var(--s4,#d28e05);--q4:var(--s5,#e24d8b);--q5:var(--s6,#0aac23);--q6:var(--s7,#9887ef);--q7:var(--s8,#eb6263);--qbg:var(--page,#191919);--qink:var(--ink,#efefef);--qdim:var(--dim,#a3a3a3);--qgrid:var(--rule,#303030);--qaxis:var(--axis,#6a6a6a)}
 @media(pointer:coarse){.qp-bar button{min-width:44px;height:44px}.qp-legend button,.qp-points button,.qp summary{min-height:44px}.qp-controls input[type=range]{min-height:44px}}`;
 let styled = false;
-const style = () => { if (!styled) { styled = true; document.head.append(el('style', { textContent: CSS })); } };
+// A sheet made by a script needs no exception in the page's security policy, as a style element would.
+const style = () => { if (!styled) { styled = true; const s = new CSSStyleSheet(); s.replaceSync(CSS); document.adoptedStyleSheets = [...document.adoptedStyleSheets, s]; } };
 
 // ---------- numbers and ticks: the same rules as ticks.rs ----------
 const SUP = '⁰¹²³⁴⁵⁶⁷⁸⁹';
@@ -127,15 +128,17 @@ const rgb = c => `rgb(${c.join()})`;
 
 const bytes = b64 => { const s = atob(b64), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; };
 const isDark = node => { const m = getComputedStyle(node).getPropertyValue('--qbg').trim(); const c = document.createElement('canvas').getContext('2d'); c.fillStyle = m || '#fff'; const h = c.fillStyle; if (h[0] !== '#') return false; return parseInt(h.slice(1, 3), 16) + parseInt(h.slice(3, 5), 16) + parseInt(h.slice(5, 7), 16) < 384; };
-const watchTheme = f => {
+/** `f` is called when the colours change, `print` just before printing, when a repaint cannot wait for the next frame. */
+const watchTheme = (f, print) => {
   const m = matchMedia('(prefers-color-scheme: dark)');
   m.addEventListener('change', f);
   const o = new MutationObserver(f);
   o.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class', 'style'] });
-  return () => { m.removeEventListener('change', f); o.disconnect(); };
+  addEventListener('beforeprint', print);
+  return () => { m.removeEventListener('change', f); removeEventListener('beforeprint', print); o.disconnect(); };
 };
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-const GRADE = { exact: 'Exact.', rigorous: 'Proved.', estimate: 'Estimate.' };
+const GRADE = { exact: 'Exact.', rigorous: 'Proven bounds.', estimate: 'Estimate.', none: '' };
 
 /** Sliders and choices, shared by the flat and solid viewers. */
 function controls(scene, onChange) {
@@ -161,8 +164,8 @@ function controls(scene, onChange) {
   return box;
 }
 function status(scene) {
-  const p = el('p', {}, el('strong', { textContent: GRADE[scene.grade] }), ` ${scene.reason}.`);
-  const box = el('div', { className: 'qp-status' }, p);
+  const box = el('div', { className: 'qp-status' });
+  if (scene.reason) box.append(el('p', {}, el('strong', { textContent: GRADE[scene.grade] }), ` ${scene.reason}.`));
   if (scene.notes.length) box.append(el('ul', {}, ...scene.notes.map(n => el('li', { textContent: n }))));
   return box;
 }
@@ -180,7 +183,7 @@ const PARTS = {
 function fault(s) {
   if (!s || typeof s !== 'object') return 'there is no scene';
   if (s.dim !== 2 && s.dim !== 3) return 'it does not say whether it is flat or solid';
-  if (!GRADE[s.grade] || !isText(s.reason)) return 'it does not say how far it can be trusted';
+  if (!Object.hasOwn(GRADE, s.grade) || !isText(s.reason)) return 'it does not say how far it can be trusted';
   if (!isList(s.notes, isText) || !isList(s.legend, l => Array.isArray(l) && isNum(l[0]) && isText(l[1]))) return 'its notes or legend are damaged';
   if (!isList(s.controls || [], c => c && isText(c.name) && (c.k === 'slider' ? [c.lo, c.hi, c.step, c.init].every(isNum) : isList(c.options, isText)))) return 'its controls are damaged';
   if (s.dim === 3) {
@@ -797,7 +800,7 @@ function plane(host, first, opts) {
   paintAll();
   const ro = new ResizeObserver(() => { const w = stage.clientWidth; if (w && Math.abs(w - W) > 0.5) { layout(); paintAll(); } });
   ro.observe(stage);
-  const unwatch = watchTheme(() => { palette(); draw(); });
+  const unwatch = watchTheme(() => { palette(); draw(); }, () => { palette(); paintAll(); });
   return {
     complain: warn.say,
     update(s) { ticket++; clearTimeout(timer); cancelAnimationFrame(tween); hidden.clear(); trace = null; focusPoint = null; at = 0; cursor = 0.5; take(s); build(); layout(); rehome(); showTip(); draw(); },

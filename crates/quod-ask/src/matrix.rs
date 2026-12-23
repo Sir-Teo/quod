@@ -104,7 +104,10 @@ fn eliminate(m: &Mat, pivots: usize) -> (Mat, Vec<usize>, Vec<Step>) {
 }
 fn determinant_steps(m: &Mat, d: &Expr) -> Vec<Step> {
     match m.len() {
-        2 => vec![Step::new("Main diagonal minus the other one", format!("({})*({}) - ({})*({}) = {d}", m[0][0], m[1][1], m[0][1], m[1][0]))],
+        2 => {
+            let factor = |e: &Expr| if e.args().is_empty() && !e.to_string().starts_with('-') { e.to_string() } else { format!("({e})") };
+            vec![Step::new("Main diagonal minus the other one", format!("{} * {} - {} * {} = {d}", factor(&m[0][0]), factor(&m[1][1]), factor(&m[0][1]), factor(&m[1][0])))]
+        }
         3 => {
             let minor = |c: usize| { let k: Vec<usize> = (0..3).filter(|j| *j != c).collect(); (m[1][k[0]].clone(), m[2][k[1]].clone(), m[1][k[1]].clone(), m[2][k[0]].clone()) };
             let mut v = vec![];

@@ -420,3 +420,13 @@ fn numbers_read_well() {
     let t: Vec<f64> = linear(-1.0, 1.0, 5.0).into_iter().map(|t| t.at).collect();
     assert_eq!(t, [-1.0, -0.5, 0.0, 0.5, 1.0]);
 }
+/// Written as a product, the slope of x^4 - 1 is lost in rounding close to 0. That is one flat spot, not hundreds of notable points.
+#[test]
+fn a_flat_spot_is_one_point() {
+    for f in ["(x-1)*(x+1)*(x^2+1)", "(x-1)*(x+1)*(x^2+x+1)*(x^2-x+1)"] {
+        let s = ok(&format!("Plot[{f}, {{x, -1.6, 1.6}}]"));
+        near(&xs(&s, Kind::Root), &[-1.0, 1.0], 1e-12);
+        assert!(xs(&s, Kind::Min).iter().all(|x| x.abs() < 1e-9) && xs(&s, Kind::Max).is_empty(), "{f}: {:?}", flat(&s).features);
+        assert!(!s.notes.iter().any(|n| n.contains("too many")), "{f}: {:?}", s.notes);
+    }
+}

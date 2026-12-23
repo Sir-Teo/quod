@@ -120,6 +120,8 @@ impl Link {
 pub struct Step {
     /// What was done. Formulas inside are marked ⟦like this⟧.
     pub say: String,
+    /// The equation this step starts from, where `math` is what follows from it
+    pub from: Option<Piece>,
     pub math: Option<Piece>,
     /// Confirmed on its own by the checker
     pub checked: bool,
@@ -127,10 +129,10 @@ pub struct Step {
 }
 impl Step {
     pub fn new(say: impl Into<String>, math: impl Into<Piece>) -> Step {
-        Step { say: say.into(), math: Some(math.into()), checked: false, steps: vec![] }
+        Step { say: say.into(), from: None, math: Some(math.into()), checked: false, steps: vec![] }
     }
     pub fn words(say: impl Into<String>) -> Step {
-        Step { say: say.into(), math: None, checked: false, steps: vec![] }
+        Step { say: say.into(), from: None, math: None, checked: false, steps: vec![] }
     }
 }
 /// How the question was understood.
@@ -273,7 +275,8 @@ impl Step {
             Ok(e) if k % 2 == 1 => Piece::from(e).json(),
             _ => esc(p),
         });
-        format!("{{\"say\":[{}],\"math\":{},\"checked\":{},\"steps\":{}}}", parts.collect::<Vec<_>>().join(","), self.math.as_ref().map_or("null".into(), Piece::json), self.checked, list(&self.steps, Step::json))
+        let some = |p: &Option<Piece>| p.as_ref().map_or("null".into(), Piece::json);
+        format!("{{\"say\":[{}],\"from\":{},\"math\":{},\"checked\":{},\"steps\":{}}}", parts.collect::<Vec<_>>().join(","), some(&self.from), some(&self.math), self.checked, list(&self.steps, Step::json))
     }
 }
 impl Card {
@@ -308,18 +311,61 @@ fn asked_about(e: &Expr) -> &Expr {
         _ => e,
     }
 }
+impl Reading {
+    /// The words with their formulas set as such.
+    fn say(&self) -> Vec<Piece> {
+        // Every largest part of `e` that the words contain
+        fn mark(e: &Expr, text: &str, found: &mut Vec<(usize, usize, Piece)>) {
+            if e.args().is_empty() {
+                return;
+            }
+            let t = plain(&e.to_string());
+            let free = |a: usize| found.iter().all(|f| a + t.len() <= f.0 || f.1 <= a);
+            match text.match_indices(&t).map(|m| m.0).find(|a| free(*a)) {
+                Some(a) => found.push((a, a + t.len(), Piece::from(e))),
+                None => e.args().iter().for_each(|x| mark(x, text, found)),
+            }
+        }
+        let (text, mut found) = (&self.text, vec![]);
+        match &self.math {
+            // These have a notation of their own that says all of it
+            Some(e) if matches!(e.head_name(), Some("Integrate" | "D" | "Sum" | "Product" | "Limit")) => return vec![e.into()],
+            Some(e) if e.leaves() < LONGEST => mark(e, text, &mut found),
+            // A matrix in the words of an area that has no expression for the whole question
+            _ => {
+                if let (Some(a), Some(b)) = (text.find("{{"), text.find("}}")) {
+                    if let Some(Ok(e)) = text.get(a..b + 2).map(quod_expr::parse) {
+                        found.push((a, b + 2, e.into()));
+                    }
+                }
+            }
+        }
+        found.sort_by_key(|f| f.0);
+        let (mut out, mut at) = (vec![], 0);
+        for (a, b, p) in found {
+            out.push(text[at..a].into());
+            out.push(p);
+            at = b;
+        }
+        out.push(text[at..].into());
+        out.retain(|p: &Piece| !p.text.is_empty());
+        out
+    }
+    pub fn json(&self) -> String {
+        format!(
+            "{{\"area\":{},\"text\":{},\"say\":{},\"math\":{},\"corrected\":{},\"conventions\":{},\"others\":{}}}",
+            esc(self.area),
+            cut(&self.text),
+            list(&self.say(), |p| if p.math.is_some() { p.json() } else { cut(&p.text) }),
+            self.math.as_ref().map_or("null".into(), |e| Piece::from(asked_about(e)).json()),
+            list(&self.corrected, |(a, b)| format!("{{\"from\":{},\"to\":{}}}", esc(a), esc(b))),
+            strings(&self.conventions),
+            list(&self.others, Link::json)
+        )
+    }
+}
 impl Page {
     pub fn json(&self) -> String {
-        let r = &self.reading;
-        let reading = format!(
-            "{{\"area\":{},\"text\":{},\"math\":{},\"corrected\":{},\"conventions\":{},\"others\":{}}}",
-            esc(r.area),
-            cut(&r.text),
-            r.math.as_ref().map_or("null".into(), |e| Piece::from(asked_about(e)).json()),
-            list(&r.corrected, |(a, b)| format!("{{\"from\":{},\"to\":{}}}", esc(a), esc(b))),
-            strings(&r.conventions),
-            list(&r.others, Link::json)
-        );
         let answer = self.answer.as_ref().map_or("null".into(), |a| {
             format!(
                 "{{\"title\":{},\"lines\":{},\"value\":{},\"decimal\":{},\"unit\":{},\"grade\":\"{}\",\"badge\":{},\"reason\":{},\"conditions\":{}}}",
@@ -335,6 +381,6 @@ impl Page {
             )
         });
         let problem = self.problem.as_ref().map_or("null".into(), |p| format!("{{\"message\":{},\"word\":{},\"nearest\":{}}}", esc(&p.message), some(&p.word), list(&p.nearest, Link::json)));
-        format!("{{\"version\":{VERSION},\"query\":{},\"reading\":{reading},\"answer\":{answer},\"problem\":{problem},\"cards\":{},\"more\":{}}}", esc(&self.query), list(&self.cards, Card::json), self.more)
+        format!("{{\"version\":{VERSION},\"query\":{},\"reading\":{},\"answer\":{answer},\"problem\":{problem},\"cards\":{},\"more\":{}}}", esc(&self.query), self.reading.json(), list(&self.cards, Card::json), self.more)
     }
 }

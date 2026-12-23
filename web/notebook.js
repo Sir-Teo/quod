@@ -104,7 +104,7 @@ function inflate(src) {
 async function load(name) {
   if (ALONE) return inflate(unbase64(part(name === 'quod.wasm' ? 'quod-engine' : 'quod-core').textContent));
   const r = await fetch(name);
-  if (!r.ok) throw new Error(`${name} is missing. Run crates/quod-notebook/build-web.sh.`);
+  if (!r.ok) throw new Error(`${name} is missing. Run scripts/build-web.sh.`);
   return new Uint8Array(await r.arrayBuffer());
 }
 
@@ -238,7 +238,7 @@ function remove(ids) {
 }
 // Results that lost or regained a definition are brought up to date, if that is wanted.
 function settle() { if (S.mode === 'reactive' && S.order.some(id => cells.get(id).data.status === 'stale')) { core({ do: 'run', ids: [], follow: true }); pump(); } }
-function history(what) {
+function rewind(what) {
   const old = new Map([...cells].map(([id, c]) => [id, c.data.source]));
   seal();
   draw(core({ do: what }));
@@ -1537,11 +1537,12 @@ function banner(text, notes = [], ms = 0, ...acts) {
 // ---------- the bar ----------
 $('#undo').append(icon('undo'));
 $('#redo').append(icon('redo'));
-$('#undo').onclick = () => history('undo');
-$('#redo').onclick = () => history('redo');
+$('#undo').onclick = () => rewind('undo');
+$('#redo').onclick = () => rewind('redo');
 $('#run-all').onclick = () => runAll(true);
 $('#palette-toggle').addEventListener('pointerdown', e => e.preventDefault());
 $('#palette-toggle').onclick = () => palette(pal.hidden);
+if (ALONE) $('.brand').removeAttribute('href'); // there is no Ask page next to a saved file
 $('#title').addEventListener('input', e => { edit({ op: 'title', text: e.target.value }); });
 $('#title').addEventListener('change', seal);
 $('#title').addEventListener('keydown', e => { if (e.key === 'Enter') focusGap(0); });
@@ -1559,6 +1560,7 @@ $('#menu').onclick = e => menu(e.currentTarget, [
   ['Export Jupyter', '.ipynb', () => saveAs('ipynb')],
   ['Export Wolfram Language', '.wl', () => saveAs('wl')],
   ['Print…', `${MOD}P`, () => print()],
+  ...ALONE ? [] : [null, ['Ask a question', '', () => { location.href = './'; }]],
 ]);
 const mode = m => { seal(); edit({ op: 'mode', mode: m }); seal(); core({ do: 'restart' }); draw(); };
 $('#settings').onclick = e => menu(e.currentTarget, [
@@ -1595,7 +1597,7 @@ addEventListener('keydown', e => {
   if (!mod(e) || e.altKey) return;
   if (k === 's') { e.preventDefault(); saveMain(); }
   if (k === 'o') { e.preventDefault(); picker.click(); }
-  if (k === 'z' || k === 'y') { e.preventDefault(); history(k === 'y' || e.shiftKey ? 'redo' : 'undo'); }
+  if (k === 'z' || k === 'y') { e.preventDefault(); rewind(k === 'y' || e.shiftKey ? 'redo' : 'undo'); }
 });
 
 // ---------- start ----------
@@ -1639,6 +1641,14 @@ Any question in words
 --- ask a1
 integrate 1/(x^4 + 1)
 `;
+/** A formula that the Ask page sends along in the address. */
+const sent = () => { try { return ALONE ? '' : decodeURIComponent((location.hash.match(/^#code=(.*)/s) || ['', ''])[1]); } catch { return ''; } };
+function receive() {
+  const code = sent();
+  if (!code) return;
+  history.replaceState(null, '', location.pathname); // so that a reload does not add it again
+  run([insert(S.order.length, 'code', code)]);
+}
 (async () => {
   try {
     const [c, e] = await Promise.all([load('notebook.wasm'), load('quod.wasm')]);
@@ -1659,12 +1669,14 @@ integrate 1/(x^4 + 1)
     for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
     KEY = `quod.page.${(h >>> 0).toString(16)}.${text.length}`;
     draft = keep.get(KEY);
-  } else text = keep.get(KEY) || text;
+  } else text = keep.get(KEY) || (sent() ? 'quod notebook 1\n' : text);
   if (!openText('notebook.quod', text)) openText('notebook.quod', 'quod notebook 1\n', false);
   changed = false;
   clearTimeout(storing);
   if (draft && draft !== text) {
     banner('You changed this notebook here before without saving the page.', [], 0, act('Bring the changes back', () => openText('draft.quod', draft)), act('Forget them', () => keep.drop(KEY)));
   }
+  receive();
+  addEventListener('hashchange', receive);
   document.documentElement.dataset.ready = 'yes';
 })();

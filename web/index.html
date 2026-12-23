@@ -4,26 +4,121 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Quod</title>
-<meta name="description" content="Exact mathematics that shows how far each answer has been proved.">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+<meta name="description" content="Type a question, a formula or your working. The answer is computed on your device and says how far it was checked.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="color-scheme" content="light dark">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='3' y='1' width='10' height='14' fill='%23006c10'/%3E%3C/svg%3E">
+<script src="theme.js"></script>
 <link rel="stylesheet" href="style.css">
+<script src="plot.js" defer></script>
+<script src="plot3d.js" defer></script>
+<script src="app.js" defer></script>
 </head>
 <body>
-<header>
-  <a class="brand" href="./" aria-label="Quod, start again">quod<span class="mark proved" aria-hidden="true"></span></a>
-  <button id="reset" class="plain" hidden>Clear session</button>
+<header class="top">
+  <a class="brand" href="#" aria-label="Quod, first page">quod<i class="mark proved" aria-hidden="true"></i></a>
+  <nav aria-label="Pages"><a href="notebook.html">Notebook</a></nav>
 </header>
+<form id="ask" role="search" autocomplete="off">
+  <label for="q" class="sr">Your question</label>
+  <textarea id="q" rows="1" spellcheck="false" autocapitalize="off" autocorrect="off" enterkeyhint="go" aria-keyshortcuts="/" aria-describedby="hint" placeholder="Type a question"></textarea>
+  <span id="hint" class="sr">Press Enter to compute, or Shift and Enter for a new line.</span>
+  <kbd aria-hidden="true">/</kbd>
+  <button id="go" type="submit">Compute</button>
+</form>
 <main>
-  <form id="ask" autocomplete="off">
-    <label for="q" class="sr">Your question</label>
-    <textarea id="q" rows="1" spellcheck="false" autocapitalize="off" autocorrect="off" placeholder="integrate x^2 sin x"></textarea>
-    <button id="go" type="submit">Compute</button>
-  </form>
-  <p id="preview" aria-live="polite"></p>
-  <div id="entries"></div>
-  <section id="start"></section>
+  <p id="note" hidden></p>
+  <h1 id="asked" class="sr" hidden></h1>
+  <div id="reading"></div>
+  <article id="page" aria-label="Answer" hidden></article>
+  <article id="start">
+    <h1>Mathematics, units, money, dates and facts, worked out on your own device</h1>
+    <p class="lede">Write a question as you would say it, or as a formula. The answer comes with its steps, a graph where there is one, and a mark that says how far it was checked.</p>
+    <ul class="pictures" aria-label="Pictures to try">
+      <li><a href="#q=plot%20sin(x)%2Fx"><svg viewBox="0 0 150 96" aria-hidden="true"><path class="base" d="M0 73.8H150M75 0V96"/><path d="M3.0 76.8L6.0 78.8L8.9 79.8L11.9 79.4L14.9 77.5L17.8 74.5L20.8 71.0L23.8 67.8L26.8 65.8L29.7 65.5L32.7 67.3L35.7 71.1L37.1 73.6L41.6 81.6L43.1 84.0L45.3 86.8L47.5 88.1L50.5 86.9L52.7 83.5L54.2 79.9L55.7 75.4L56.4 72.8L57.2 70.1L57.9 67.1L59.4 60.7L60.9 53.9L64.6 36.3L66.1 29.6L66.8 26.4L67.6 23.5L68.3 20.6L69.8 15.8L71.3 12.0L72.8 9.3L75.0 7.8M75.0 7.8L77.2 9.3L78.7 12.0L80.2 15.8L81.7 20.6L82.4 23.3L83.2 26.4L83.9 29.4L85.4 36.1L89.1 53.9L90.6 60.7L92.1 67.1L92.8 69.9L93.6 72.8L94.3 75.3L95.8 79.8L97.2 83.4L98.7 86.0L101.0 88.0L104.0 87.4L106.2 85.1L108.4 81.6L112.9 73.6L114.3 71.1L117.3 67.3L120.3 65.5L123.2 65.8L126.2 67.8L129.2 71.0L132.2 74.5L135.1 77.5L138.1 79.4L141.1 79.8L144.0 78.8L147.0 76.8"/></svg>plot sin(x)/x</a></li>
+      <li><a href="#q=polar%20plot%20r%20%3D%20cos(3t)"><svg viewBox="0 0 150 96" aria-hidden="true"><path d="M110.7 48.0L109.7 45.1L106.9 42.5L102.4 40.6L99.7 40.0L96.5 39.7L93.2 39.6L89.4 39.8L85.7 40.3L81.7 41.2L77.7 42.3L73.6 43.8L69.7 45.5L65.7 47.6L62.0 49.9L58.3 52.5L55.0 55.1L51.8 58.0L49.0 60.9L46.5 64.0L44.4 67.0L42.6 70.1L41.2 72.9L40.2 75.8L39.6 78.4L39.5 82.9L40.7 86.2L43.1 87.9L46.3 88.0L50.0 86.3L53.9 82.8L55.9 80.3L57.7 77.6L59.4 74.4L60.9 71.0L62.2 67.1L63.3 63.2L64.1 58.9L64.7 54.7L65.0 50.2L65.0 45.9L64.7 41.4L64.1 37.2L63.3 32.9L62.2 29.0L60.9 25.1L59.4 21.7L57.7 18.5L55.9 15.8L54.0 13.3L52.1 11.4L48.2 8.7L44.7 7.8L41.8 8.7L39.9 11.2L39.3 15.1L40.2 20.1L41.2 23.0L42.5 25.8L44.3 28.9L46.4 31.9L49.0 35.0L51.7 37.9L54.9 40.8L58.2 43.5L61.9 46.1L65.6 48.3L69.6 50.4L73.5 52.1L77.6 53.7L81.5 54.8L85.6 55.7L89.3 56.2L93.1 56.4L96.4 56.3L99.6 56.0L102.3 55.4L104.9 54.5L108.5 52.2L110.4 49.5L110.4 46.5L108.5 43.8L104.9 41.5L99.6 40.0L96.6 39.7L93.1 39.6L89.5 39.8L85.6 40.3L81.8 41.2L77.6 42.3L73.7 43.8L69.6 45.6L65.8 47.6L61.9 49.9L58.4 52.4L54.9 55.2L51.8 57.9L49.0 61.0L46.5 63.9L44.3 67.1L42.6 70.0L41.2 73.0L40.2 75.7L39.6 78.4L39.5 82.9L40.7 86.2L43.1 87.9L46.3 88.0L50.1 86.2L54.0 82.7L55.8 80.4L57.7 77.5L59.3 74.4L60.9 70.9L62.2 67.2L63.3 63.1L64.1 59.1L64.7 54.6L65.0 50.3L65.0 45.8L64.7 41.5L64.1 37.1L63.3 33.0L62.2 28.9L60.9 25.2L59.4 21.6L57.7 18.6L55.9 15.7L54.0 13.4L52.0 11.3L48.2 8.7L44.6 7.8L41.8 8.7L39.9 11.3L39.3 15.2L40.2 20.2L41.2 22.9L42.6 25.9L44.3 28.8L46.5 32.0L48.9 34.9L51.8 38.0L54.8 40.8L58.3 43.5L61.8 46.0L65.7 48.4L69.5 50.4L73.6 52.2L77.5 53.6L81.7 54.8L85.5 55.6L89.4 56.2L93.0 56.4L96.5 56.3L99.5 56.0L102.4 55.4L106.9 53.5L109.7 50.9L110.7 48.0"/></svg>polar plot r = cos(3t)</a></li>
+      <li><a href="#q=vector%20field%20(-y%2C%20x)"><svg viewBox="0 0 150 96" aria-hidden="true"><path class="thin" d="M26.7 85.1L38.3 92.7M35.3 92.5L38.3 92.7L36.9 90.0M36.8 86.1L48.2 91.8M45.3 91.9L48.2 91.8L46.5 89.3M46.8 87.0L58.2 90.9M55.2 91.4L58.2 90.9L56.2 88.6M56.9 87.8L68.1 90.0M65.3 90.9L68.1 90.0L65.8 88.1M66.9 88.7L78.1 89.1M75.4 90.5L78.1 89.1L75.5 87.6M76.9 89.5L88.1 88.3M85.6 90.0L88.1 88.3L85.3 87.1M86.9 90.4L98.1 87.4M96.0 89.5L98.1 87.4L95.2 86.7M96.8 91.3L108.2 86.5M106.3 88.9L108.2 86.5L105.2 86.2M106.7 92.2L118.3 85.6M116.7 88.2L118.3 85.6L115.3 85.7M28.3 68.0L36.7 77.1M33.9 76.1L36.7 77.1L36.0 74.2M38.2 69.0L46.8 76.1M43.8 75.5L46.8 76.1L45.7 73.3M48.2 70.1L56.8 75.0M53.8 75.0L56.8 75.0L55.3 72.5M58.1 71.2L66.9 73.9M63.9 74.5L66.9 73.9L64.8 71.8M68.2 72.3L76.8 72.8M74.1 74.1L76.8 72.8L74.3 71.2M78.2 73.4L86.8 71.7M84.5 73.6L86.8 71.7L84.0 70.8M88.2 74.5L96.8 70.6M95.0 73.0L96.8 70.6L93.9 70.4M98.2 75.6L106.8 69.5M105.5 72.2L106.8 69.5L103.8 69.9M108.3 76.6L116.7 68.5M115.8 71.4L116.7 68.5L113.8 69.3M30.8 50.7L34.2 61.7M32.0 59.6L34.2 61.7L34.8 58.7M40.6 51.5L44.4 60.8M42.1 58.9L44.4 60.8L44.7 57.9M50.3 52.5L54.7 59.9M52.1 58.3L54.7 59.9L54.6 56.9M59.9 53.7L65.1 58.7M62.2 57.9L65.1 58.7L64.2 55.8M69.4 55.6L75.6 56.8M72.7 57.7L75.6 56.8L73.3 54.9M79.6 57.8L85.4 54.5M83.8 57.1L85.4 54.5L82.4 54.6M90.1 59.3L94.9 53.0M94.4 56.0L94.9 53.0L92.1 54.3M100.5 60.4L104.5 52.0M104.7 55.0L104.5 52.0L102.1 53.7M110.7 61.3L114.3 51.1M114.8 54.1L114.3 51.1L112.0 53.1M34.2 34.3L30.8 45.3M30.2 42.4L30.8 45.3L33.0 43.2M44.4 35.2L40.6 44.5M40.3 41.5L40.6 44.5L42.9 42.6M54.7 36.1L50.3 43.5M50.4 40.5L50.3 43.5L52.9 42.0M65.1 37.3L59.9 42.3M60.8 39.5L59.9 42.3L62.8 41.5M75.6 39.2L69.4 40.4M71.7 38.5L69.4 40.4L72.3 41.3M85.4 41.5L79.6 38.2M82.6 38.2L79.6 38.2L81.2 40.7M94.9 43.0L90.1 36.7M92.9 37.9L90.1 36.7L90.6 39.6M104.5 44.0L100.5 35.6M102.9 37.4L100.5 35.6L100.3 38.6M114.3 44.9L110.7 34.7M113.0 36.8L110.7 34.7L110.2 37.7M36.7 18.9L28.3 28.0M29.0 25.1L28.3 28.0L31.1 27.0M46.8 19.9L38.2 27.0M39.3 24.2L38.2 27.0L41.2 26.4M56.8 21.0L48.2 25.9M49.7 23.4L48.2 25.9L51.2 25.9M66.9 22.1L58.1 24.8M60.2 22.7L58.1 24.8L61.1 25.4M76.8 23.2L68.2 23.7M70.7 22.1L68.2 23.7L70.9 25.0M86.8 24.3L78.2 22.6M81.0 21.7L78.2 22.6L80.5 24.5M96.8 25.4L88.2 21.5M91.1 21.3L88.2 21.5L90.0 23.9M106.8 26.5L98.2 20.4M101.2 20.8L98.2 20.4L99.5 23.1M116.7 27.5L108.3 19.4M111.2 20.2L108.3 19.4L109.2 22.3M38.3 3.3L26.7 10.9M28.1 8.2L26.7 10.9L29.7 10.6M48.2 4.2L36.8 9.9M38.5 7.5L36.8 9.9L39.7 10.1M58.2 5.1L46.8 9.0M48.8 6.8L46.8 9.0L49.8 9.5M68.1 6.0L56.9 8.2M59.2 6.3L56.9 8.2L59.7 9.1M78.1 6.9L66.9 7.3M69.5 5.8L66.9 7.3L69.6 8.6M88.1 7.7L76.9 6.5M79.7 5.3L76.9 6.5L79.4 8.2M98.1 8.6L86.9 5.6M89.8 4.9L86.9 5.6L89.0 7.7M108.2 9.5L96.8 4.7M99.8 4.4L96.8 4.7L98.7 7.0M118.3 10.4L106.7 3.8M109.7 3.8L106.7 3.8L108.3 6.3"/></svg>vector field (-y, x)</a></li>
+      <li><a href="#q=parametric%20plot%20(sin%203t%2C%20sin%204t)"><svg viewBox="0 0 150 96" aria-hidden="true"><path d="M75.0 48.0L82.8 37.7L86.5 32.9L90.2 28.1L93.7 23.9L97.1 19.8L100.2 16.4L103.2 13.4L105.8 11.1L108.2 9.3L111.1 8.0L113.8 8.4L115.1 11.5L115.1 15.5L114.5 18.9L113.7 22.6L112.4 27.0L110.9 31.5L108.9 36.5L106.7 41.4L104.1 46.7L101.3 51.8L98.2 57.0L95.0 61.9L91.4 66.8L87.9 71.1L84.0 75.2L80.3 78.7L76.3 81.9L72.5 84.3L68.5 86.3L64.8 87.5L61.0 88.1L57.5 88.1L54.0 87.3L50.8 85.9L47.8 83.8L45.1 81.3L42.6 78.0L40.5 74.4L38.6 70.1L37.2 65.7L36.0 60.8L35.3 55.9L34.9 50.6L34.9 45.5L35.2 40.2L36.0 35.3L37.1 30.4L38.6 26.0L40.4 21.7L42.5 18.1L45.0 14.8L47.7 12.2L50.8 10.1L53.9 8.7L57.4 8.0L60.9 7.9L64.7 8.5L68.4 9.7L72.4 11.6L76.2 14.0L80.2 17.2L83.9 20.7L87.8 24.8L91.3 29.1L94.9 34.0L98.1 38.8L101.3 44.1L104.0 49.2L106.6 54.5L108.8 59.4L110.8 64.4L112.4 68.9L113.7 73.3L114.5 77.0L115.0 80.4L115.2 83.2L114.7 86.3L112.7 88.1L109.3 87.3L105.8 84.9L103.3 82.6L100.3 79.6L97.2 76.3L93.8 72.2L90.3 68.0L86.5 63.2L82.9 58.4L67.3 37.8L63.5 32.8L59.9 28.2L56.2 23.8L53.0 19.9L49.7 16.4L46.9 13.5L44.2 11.1L41.9 9.4L38.9 8.0L36.2 8.4L34.9 11.5L35.0 15.6L35.4 18.8L36.3 22.7L37.5 26.9L39.2 31.6L41.0 36.3L43.4 41.5L45.8 46.6L48.7 51.9L51.7 56.9L55.1 62.0L58.5 66.6L62.2 71.2L65.9 75.1L69.8 78.8L73.6 81.8L77.6 84.4L81.4 86.3L85.3 87.5L88.9 88.1L92.6 88.0L95.9 87.3L99.2 85.9L102.2 83.9L105.0 81.2L107.4 78.1L109.6 74.3L111.4 70.2L112.9 65.6L114.0 60.9L114.8 55.8L115.1 50.7L115.1 45.4L114.8 40.4L114.0 35.2L112.9 30.5L111.4 25.9L109.6 21.8L107.4 18.0L105.0 14.9L102.2 12.2L99.3 10.2L96.0 8.7L92.7 8.0L89.0 7.9L85.4 8.4L81.5 9.7L77.7 11.5L73.7 14.1L69.9 17.1L66.0 20.8L62.3 24.7L58.6 29.2L55.2 33.9L51.8 39.0L48.8 44.0L45.9 49.3L43.4 54.3L41.1 59.5L39.2 64.3L37.6 69.0L36.4 73.2L35.5 77.1L35.0 80.4L34.8 83.2L35.3 86.3L37.3 88.1L40.7 87.3L42.9 85.9L45.4 83.9L48.2 81.3L51.2 78.1L56.2 72.4L59.8 67.9L63.4 63.3L67.2 58.3L75.0 48.0"/></svg>parametric plot (sin 3t, sin 4t)</a></li>
+      <li><a href="#q=distribution%20of%20the%20sum%20of%202%20dice"><svg viewBox="0 0 150 96" aria-hidden="true"><path class="fill" d="M1.5 93v-14h10.6v14zM15.1 93v-29h10.6v29zM28.8 93v-43h10.6v43zM42.4 93v-57h10.6v57zM56.0 93v-72h10.6v72zM69.7 93v-86h10.6v86zM83.3 93v-72h10.6v72zM97.0 93v-57h10.6v57zM110.6 93v-43h10.6v43zM124.2 93v-29h10.6v29zM137.9 93v-14h10.6v14z"/></svg>distribution of the sum of 2 dice</a></li>
+      <li><a href="#q=plot%20z%20%3D%20x%5E2%20-%20y%5E2"><svg viewBox="0 0 150 96" aria-hidden="true"><path class="thin" d="M64.8 24.9L69.9 30.8L75.0 36.0L80.1 40.5L85.2 44.3L90.3 47.5L95.4 50.0L100.6 51.9L105.7 53.0L110.8 53.5L115.9 53.3L121.0 52.4L126.1 50.9L131.3 48.7L136.4 45.8M64.8 24.9L61.1 22.6L57.5 21.0L53.8 20.1L50.1 19.8L46.5 20.2L42.8 21.3L39.2 23.0L35.5 25.5L31.9 28.6L28.2 32.4L24.6 36.8L20.9 41.9L17.3 47.7L13.6 54.2M58.4 21.3L63.5 27.2L68.6 32.4L73.7 36.9L78.8 40.8L83.9 44.0L89.1 46.5L94.2 48.3L99.3 49.5L104.4 49.9L109.5 49.7L114.6 48.9L119.8 47.3L124.9 45.1L130.0 42.3M73.7 34.7L70.1 32.4L66.4 30.8L62.8 29.9L59.1 29.6L55.4 30.0L51.8 31.1L48.1 32.9L44.5 35.3L40.8 38.4L37.2 42.2L33.5 46.6L29.9 51.8L26.2 57.6L22.6 64.0M52.0 19.8L57.1 25.7L62.2 30.9L67.3 35.4L72.4 39.3L77.6 42.5L82.7 45.0L87.8 46.8L92.9 48.0L98.0 48.4L103.1 48.3L108.2 47.4L113.4 45.9L118.5 43.6L123.6 40.8M82.7 42.5L79.0 40.2L75.4 38.6L71.7 37.7L68.1 37.4L64.4 37.8L60.7 38.9L57.1 40.6L53.4 43.1L49.8 46.2L46.1 50.0L42.5 54.4L38.8 59.5L35.2 65.3L31.5 71.8M45.6 20.4L50.7 26.3L55.8 31.5L60.9 36.0L66.0 39.9L71.2 43.0L76.3 45.5L81.4 47.4L86.5 48.5L91.6 49.0L96.7 48.8L101.9 48.0L107.0 46.4L112.1 44.2L117.2 41.3M91.6 48.2L88.0 45.9L84.3 44.3L80.7 43.4L77.0 43.1L73.4 43.5L69.7 44.6L66.0 46.4L62.4 48.8L58.7 51.9L55.1 55.7L51.4 60.1L47.8 65.2L44.1 71.0L40.5 77.5M39.2 23.0L44.3 28.9L49.4 34.1L54.5 38.6L59.7 42.5L64.8 45.7L69.9 48.2L75.0 50.0L80.1 51.2L85.2 51.6L90.3 51.5L95.5 50.6L100.6 49.1L105.7 46.8L110.8 44.0M100.6 51.9L96.9 49.6L93.3 48.0L89.6 47.0L86.0 46.8L82.3 47.2L78.7 48.2L75.0 50.0L71.3 52.4L67.7 55.5L64.0 59.3L60.4 63.8L56.7 68.9L53.1 74.7L49.4 81.1M32.8 27.7L37.9 33.6L43.0 38.8L48.1 43.3L53.3 47.2L58.4 50.4L63.5 52.9L68.6 54.7L73.7 55.9L78.8 56.3L84.0 56.1L89.1 55.3L94.2 53.7L99.3 51.5L104.4 48.7M109.5 53.4L105.9 51.1L102.2 49.5L98.6 48.6L94.9 48.3L91.3 48.7L87.6 49.8L84.0 51.6L80.3 54.0L76.6 57.1L73.0 60.9L69.3 65.3L65.7 70.5L62.0 76.3L58.4 82.7M26.4 34.5L31.5 40.4L36.6 45.6L41.8 50.1L46.9 53.9L52.0 57.1L57.1 59.6L62.2 61.4L67.3 62.6L72.4 63.1L77.6 62.9L82.7 62.0L87.8 60.5L92.9 58.3L98.0 55.4M118.5 53.0L114.8 50.7L111.2 49.1L107.5 48.1L103.9 47.9L100.2 48.3L96.6 49.3L92.9 51.1L89.3 53.5L85.6 56.6L81.9 60.4L78.3 64.9L74.6 70.0L71.0 75.8L67.3 82.3M20.0 43.3L25.1 49.2L30.2 54.4L35.4 58.9L40.5 62.8L45.6 65.9L50.7 68.4L55.8 70.3L60.9 71.4L66.1 71.9L71.2 71.7L76.3 70.9L81.4 69.3L86.5 67.1L91.6 64.2M127.4 50.4L123.8 48.1L120.1 46.5L116.5 45.6L112.8 45.3L109.2 45.7L105.5 46.8L101.9 48.6L98.2 51.0L94.6 54.1L90.9 57.9L87.2 62.3L83.6 67.4L79.9 73.2L76.3 79.7M13.6 54.2L18.7 60.1L23.9 65.3L29.0 69.8L34.1 73.6L39.2 76.8L44.3 79.3L49.4 81.1L54.6 82.3L59.7 82.8L64.8 82.6L69.9 81.7L75.0 80.2L80.1 78.0L85.2 75.1M136.4 45.8L132.7 43.5L129.1 41.9L125.4 41.0L121.8 40.7L118.1 41.1L114.5 42.2L110.8 44.0L107.2 46.4L103.5 49.5L99.9 53.3L96.2 57.7L92.5 62.8L88.9 68.6L85.2 75.1"/></svg>plot z = x^2 - y^2</a></li>
+    </ul>
+    <div class="examples">
+      <section>
+        <h2>School</h2>
+        <ul>
+          <li><a href="#q=3%2F4%20%2B%205%2F6">3/4 + 5/6</a> <span class="a">19/12</span></li>
+          <li><a href="#q=what%20is%2015%25%20of%2080">what is 15% of 80</a> <span class="a">12</span></li>
+          <li><a href="#q=is%2097%20prime">is 97 prime</a> <span class="a">Yes</span></li>
+          <li><a href="#q=solve%20x%5E2%20-%205x%20%2B%206%20%3D%200" data-a="x = 2">solve x^2 - 5x + 6 = 0</a> <span class="a">x = 2 or x = 3</span></li>
+          <li><a href="#q=area%20of%20a%20circle%20with%20radius%205" data-a="25*Pi">area of a circle with radius 5</a> <span class="a">25π</span></li>
+          <li><a href="#q=complete%20the%20square%20x%5E2%20%2B%206x%20%2B%202" data-a="(x + 3)^2 - 7">complete the square x^2 + 6x + 2</a> <span class="a">(x + 3)² − 7</span></li>
+          <li><a href="#q=balance%20Fe%20%2B%20O2%20-%3E%20Fe2O3" data-a="4 Fe + 3 O2 -&gt; 2 Fe2O3">balance Fe + O2 -&gt; Fe2O3</a> <span class="a">4 Fe + 3 O₂ → 2 Fe₂O₃</span></li>
+        </ul>
+      </section>
+      <section>
+        <h2>Study</h2>
+        <ul>
+          <li><a href="#q=integrate%20x%20e%5Ex" data-a="(x - 1)*E^x">integrate x e^x</a> <span class="a">(x − 1) eˣ</span></li>
+          <li><a href="#q=limit%20of%20(1%20%2B%201%2Fn)%5En%20as%20n%20-%3E%20infinity" data-a="E">limit of (1 + 1/n)^n as n -&gt; infinity</a> <span class="a">e</span></li>
+          <li><a href="#q=sum%20of%201%2Fn%5E2%20from%20n%20%3D%201%20to%20infinity" data-a="Pi^2/6">sum of 1/n^2 from n = 1 to infinity</a> <span class="a">π²/6</span></li>
+          <li><a href="#q=solve%20y'%20%2B%202y%20%3D%200%20with%20y(0)%20%3D%205" data-a="y[x] = 5*E^(-2*x)">solve y' + 2y = 0 with y(0) = 5</a> <span class="a">y = 5 e<sup>−2x</sup></span></li>
+          <li><a href="#q=eigenvalues%20of%20%5B%5B2%2C1%5D%2C%5B1%2C2%5D%5D" data-a="{3, 1}">eigenvalues of [[2,1],[1,2]]</a> <span class="a">3 and 1</span></li>
+          <li><a href="#q=truth%20table%20for%20p%20and%20not%20q">truth table for p and not q</a> <span class="a">true in 1 of 4 cases</span></li>
+          <li><a href="#q=does%20the%20series%201%2Fn%20converge">does the series 1/n converge</a> <span class="a">No: it diverges</span></li>
+        </ul>
+      </section>
+      <section>
+        <h2>Work</h2>
+        <ul>
+          <li><a href="#q=monthly%20payment%20on%20a%20200000%20loan%20at%206%25%20for%2030%20years">monthly payment on a 200000 loan at 6% for 30 years</a> <span class="a">1,199.10 a month</span></li>
+          <li><a href="#q=20%25%20off%2089.99">20% off 89.99</a> <span class="a">71.99</span></li>
+          <li><a href="#q=30%20mpg%20in%20l%2F100km" data-a="7.840486111">30 mpg in l/100km</a> <span class="a">7.84</span></li>
+          <li><a href="#q=standard%20deviation%20of%202%2C%204%2C%204%2C%206" data-a="1.632993162">standard deviation of 2, 4, 4, 6</a> <span class="a">1.633</span></li>
+          <li><a href="#q=P(X%20%3E%20110)%20for%20a%20normal%20with%20mean%20100%20and%20sd%2015" data-a="0.2524925375">P(X &gt; 110) for a normal with mean 100 and sd 15</a> <span class="a">0.2525</span></li>
+          <li><a href="#q=force%20with%20mass%205%20kg%20and%20acceleration%203%20m%2Fs%5E2">force with mass 5 kg and acceleration 3 m/s^2</a> <span class="a">15 N</span></li>
+          <li><a href="#q=molar%20mass%20of%20H2O">molar mass of H2O</a> <span class="a">18.015 g/mol</span></li>
+        </ul>
+      </section>
+      <section>
+        <h2>Every day</h2>
+        <ul>
+          <li><a href="#q=20%25%20tip%20on%2045.50">20% tip on 45.50</a> <span class="a">9.10</span></li>
+          <li><a href="#q=days%20until%20Christmas">days until Christmas</a></li>
+          <li><a href="#q=72%20fahrenheit%20in%20celsius" data-a="72 fahrenheit ≈ 22.2222222222 celsius">72 fahrenheit in celsius</a> <span class="a">22.2 °C</span></li>
+          <li><a href="#q=what%20day%20of%20the%20week%20is%202000-01-01">what day of the week is <span class="nb">2000-01-01</span></a> <span class="a">Saturday</span></li>
+          <li><a href="#q=if%203%20apples%20cost%202.40%20how%20much%20do%205%20cost">if 3 apples cost 2.40 how much do 5 cost</a> <span class="a">4.00</span></li>
+          <li><a href="#q=distance%20from%20Paris%20to%20Tokyo">distance from Paris to Tokyo</a> <span class="a">about 9710 km</span></li>
+          <li><a href="#q=population%20of%20France">population of France</a> <span class="a">68,997,455 people</span></li>
+        </ul>
+      </section>
+    </div>
+    <section class="more">
+      <h2>Check your own working</h2>
+      <p>Paste it line by line, as in <a href="#q=2x%20%2B%203%20%3D%207%0A2x%20%3D%204%0Ax%20%3D%203">2x + 3 = 7, then 2x = 4, then x = 3</a>. The first line that is wrong is found and explained.</p>
+    </section>
+    <section class="more">
+      <h2>What the marks mean</h2>
+      <ul class="marks">
+      <li><i class="mark proved" aria-hidden="true"></i><b>Proved</b> a second method, the checker, confirmed the result exactly</li>
+      <li><i class="mark exact" aria-hidden="true"></i><b>Exact</b> worked out exactly, by one method</li>
+      <li><i class="mark enclosed" aria-hidden="true"></i><b>Proven bounds</b> every digit shown is guaranteed</li>
+      <li><i class="mark checked" aria-hidden="true"></i><b>Checked</b> numbers agree, but there is no proof</li>
+      <li><i class="mark sourced" aria-hidden="true"></i><b>Sourced</b> read from a named source, or worked out from one</li>
+      <li><i class="mark estimate" aria-hidden="true"></i><b>Estimate</b> a good guess without a guarantee</li>
+      </ul>
+    </section>
+  </article>
+  <aside id="earlier" hidden>
+    <h2>Earlier questions</h2>
+    <ul></ul>
+    <button id="forget" type="button">Clear the list</button>
+  </aside>
 </main>
-<script src="app.js"></script>
+<footer>
+  <p>Everything is computed on this device. Nothing you type is sent anywhere.</p>
+  <p><a href="notebook.html">Notebook</a> <a href="credits.html">Sources and credits</a> <label>Colours <select id="theme"><option value="">As the system</option><option value="light">Light</option><option value="dark">Dark</option></select></label></p>
+</footer>
+<div id="say" class="sr" role="status"></div>
+<noscript><p class="lede">Quod needs JavaScript and WebAssembly to compute.</p></noscript>
 </body>
 </html>

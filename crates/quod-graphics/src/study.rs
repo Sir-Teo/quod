@@ -210,9 +210,12 @@ impl Func {
             }
             // right beside a removable gap f' can't be told from 0; the gap itself is reported instead
             if order == 1 && q - p < w * 1e-3 && soft.iter().any(|c| (c - p).abs().min((c - q).abs()) < w * 2e-3 || (*c > p && *c < q)) { continue }
-            if q - p < wmin.max(8.0 * f64::EPSILON * p.abs().max(q.abs())) {
+            // a slope lost in rounding at both ends and between stays lost in smaller pieces
+            let lost = order == 1 && q - p < w * 1e-6 && [p, 0.5 * (p + q), q].iter().all(|x| sgn(look(*x, *x).0).is_none());
+            if lost || q - p < wmin.max(8.0 * f64::EPSILON * p.abs().max(q.abs())) {
                 match doubt.last_mut() {
-                    Some(l) if l.1 == p => l.1 = q,
+                    // Where a slope is lost in rounding, some pieces settle by luck; what is left between them is one spot, not many
+                    Some(l) if l.1 == p || order == 1 && p - l.1 < w * 1e-5 => l.1 = q,
                     _ => doubt.push((p, q)),
                 }
                 continue;

@@ -1,0 +1,179 @@
+// Asks the Ask page some questions in a real browser and fails if anything is wrong with it:
+//   node scripts/check-web.js [folder for screenshots]
+// Needs playwright with its Chromium, and web/quod.wasm from scripts/build-web.sh. Nothing is fetched from elsewhere.
+'use strict';
+const { chromium } = require('playwright');
+const fs = require('fs'), http = require('http'), path = require('path');
+const WEB = path.join(__dirname, '..', 'web'), SHOTS = process.argv[2];
+const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm' };
+
+// A question, and what the result, the page or the kind of card has to contain
+const ASK = [
+  ['3/4 + 5/6', '19/12'], ['what is 15% of 80', '12'], ['is 97 prime', 'Yes'], ['100!', '9332621544394415'],
+  ['solve x^2 - 5x + 6 = 0', 'x = 2'], ['x^2 > 4', 'x < -2'], ['solve {x+y=3, x-y=1}', 'y = 1'],
+  ['integrate x^2 sin x', 'Cos[x]'], ['derivative of ln x', '1/x'], ['limit of (1 + 1/n)^n as n -> infinity', 'E'], ['sum of 1/n^2 from n = 1 to infinity', 'Pi^2/6'],
+  ["solve y'' + y = 0", 'y[x] = '], ['does the series 1/n converge', 'diverges'],
+  ['inverse of [[1,2],[3,4]]', '3/2'], ['eigenvalues of [[2,1],[1,2]]', '3'], ['truth table for p and not q', '1 of 4'],
+  ['area of a circle with radius 5', '25*Pi'], ['standard deviation of 2, 4, 4, 6', '1.63'], ['distribution of the sum of 2 dice', '', 'bars'],
+  ['plot sin(x)/x', '', 'plot'], ['plot z = x^2 - y^2', '', 'plot'], ['vector field (-y, x)', '', 'plot'], ['range of x^2 + 1', '', 'number-line'],
+  ['balance Fe + O2 -> Fe2O3', '4 Fe'], ['molar mass of glucose', '180.16', 'sources'], ['population of France', 'people', 'sources'], ['distance from Paris to Tokyo', 'km', 'sources'],
+  ['72 fahrenheit in celsius', '22.2'], ['monthly payment on a 200000 loan at 6% for 30 years', '1,199.10', 'table'], ['what day of the week is 2000-01-01', 'Saturday'],
+  ['12/3/2024', ''], ['slove 3x = 12', 'x = 4'], ['2x + 3 = 7\n2x = 4\nx = 3', 'Line 3', 'working'], ['asdfgh qwerty', null],
+];
+
+const wrong = [];
+const fault = (where, what) => { wrong.push(`${where}: ${what}`); console.log(`  wrong  ${where}: ${what}`); };
+
+/** Runs in the page: what a person with a small screen, weak eyes or a screen reader would stumble over. */
+function look() {
+  const out = [], root = document.documentElement;
+  const over = root.scrollWidth - root.clientWidth;
+  if (over > 0) out.push(`the page scrolls sideways by ${over} px`);
+  const seen = n => { const r = n.getBoundingClientRect(), s = getComputedStyle(n); return r.width > 1 && r.height > 1 && s.visibility !== 'hidden' && n.checkVisibility(); };
+  const name = n => (n.getAttribute('aria-label') || (n.getAttribute('aria-labelledby') || '').split(' ').map(i => document.getElementById(i)?.textContent || '').join(' ')
+    || [...n.labels || []].map(l => l.textContent).join(' ') || n.textContent || n.title || n.alt || '').trim();
+  for (const n of document.querySelectorAll('a, button, input, select, textarea, canvas, img, svg[role=img], [tabindex="0"], [role=group]')) if (seen(n) && !name(n)) out.push(`no label: ${n.outerHTML.slice(0, 90)}`);
+  const ids = [...document.querySelectorAll('[id]')].map(n => n.id);
+  for (const i of new Set(ids)) if (ids.filter(x => x === i).length > 1) out.push(`the id ${i} is used twice`);
+  // What sticks out of its box and cannot be scrolled to is lost
+  for (const n of document.querySelectorAll('.wide')) if (seen(n) && n.scrollWidth > n.clientWidth + 1 && n.tabIndex !== 0) out.push(`cannot be scrolled with the keyboard: ${n.dataset.name}`);
+  for (const n of document.querySelectorAll('.result > *')) { const a = n.getBoundingClientRect(), b = n.closest('.wide').getBoundingClientRect(); if (a.top < b.top - 1 || a.bottom > b.bottom + 1) out.push('the result is cut off'); }
+  // Contrast of every piece of text against the page: 4.5 to 1, or 3 to 1 for large text
+  const canvas = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  const rgba = c => { canvas.clearRect(0, 0, 1, 1); canvas.fillStyle = c; canvas.fillRect(0, 0, 1, 1); return [...canvas.getImageData(0, 0, 1, 1).data]; };
+  const light = c => { const [r, g, b] = c.slice(0, 3).map(v => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const back = n => { for (; n; n = n.parentElement) { const c = rgba(getComputedStyle(n).backgroundColor); if (c[3] > 250) return c; } return [255, 255, 255]; };
+  const poor = new Set(), walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (walk.nextNode()) {
+    const n = walk.currentNode.parentElement;
+    if (!walk.currentNode.data.trim() || !seen(n) || n.closest('.sr, :disabled, script, style')) continue;
+    const s = getComputedStyle(n), px = parseFloat(s.fontSize), a = light(rgba(n.closest('svg') ? s.fill : s.color)), b = light(back(n));
+    const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    if (ratio < (px >= 24 || px >= 18.66 && +s.fontWeight >= 700 ? 3 : 4.5)) poor.add(`contrast ${ratio.toFixed(2)}: ${walk.currentNode.data.trim().slice(0, 40)}`);
+  }
+  return [...out, ...poor];
+}
+
+(async () => {
+  const server = http.createServer((q, r) => {
+    const f = path.join(WEB, path.normalize(decodeURIComponent(q.url.split(/[?#]/)[0]).replace(/\/$/, '/index.html')));
+    if (!f.startsWith(WEB) || !fs.existsSync(f)) { r.writeHead(404); r.end(); return; }
+    r.writeHead(200, { 'Content-Type': TYPE[path.extname(f)] || 'application/octet-stream', 'Content-Length': fs.statSync(f).size });
+    fs.createReadStream(f).pipe(r);
+  });
+  await new Promise(ok => server.listen(0, '127.0.0.1', ok));
+  const home = `http://127.0.0.1:${server.address().port}/`;
+  const browser = await chromium.launch();
+  /** A page that reports every error, every refusal by the content policy, and every request to somewhere else. */
+  async function open(width, theme, more = {}, at = '') {
+    const c = await browser.newContext({ viewport: { width, height: 800 }, colorScheme: theme, hasTouch: width < 500, isMobile: width < 500, deviceScaleFactor: 2, locale: 'en-GB', ...more });
+    const p = await c.newPage(), where = `${width} px ${theme}`;
+    p.on('console', m => { if (m.type() === 'error' || /content security policy/i.test(m.text())) fault(where, m.text()); });
+    p.on('pageerror', e => fault(where, e.stack || e.message));
+    p.on('request', r => { if (!/^(data|blob):/.test(r.url()) && !r.url().startsWith(home)) fault(where, `asks another server for ${r.url()}`); });
+    await p.goto(home + at);
+    await p.waitForSelector('html[data-ready]', { timeout: 60000 });
+    return p;
+  }
+  const answered = (p, q) => p.waitForFunction(q => now && now.text === q && now.done, q, { timeout: 60000 });
+  const check = async (p, where) => { for (const w of await p.evaluate(look)) fault(where, w); };
+  const test = async (name, f) => { const n = wrong.length; try { await f(); } catch (e) { fault(name, e.message.split('\n')[0]); } console.log(`${wrong.length === n ? 'ok   ' : 'WRONG'}  ${name}`); };
+  const same = (name, a, b) => { if (a !== b) fault(name, `${JSON.stringify(a)} instead of ${JSON.stringify(b)}`); };
+
+  for (const [width, theme] of [[360, 'light'], [1280, 'dark']]) {
+    const p = await open(width, theme, { reducedMotion: width === 360 ? 'reduce' : 'no-preference' });
+    await test(`first page, ${width} px, ${theme}`, () => check(p, 'first page'));
+    let k = 0;
+    for (const [q, want, kind] of ASK) await test(`${q.replace(/\n/g, ' / ')}, ${width} px, ${theme}`, async () => {
+      await p.fill('#q', q);
+      await p.press('#q', 'Enter');
+      await answered(p, q);
+      const got = await p.evaluate(() => ({ text: now.page.answer ? now.page.answer.lines.map(l => l.text).join('\n') : null, kinds: [...now.page.cards, ...now.cards].map(c => c.kind), why: now.why, drawn: !document.querySelector('.pending') }));
+      if (got.why) fault(q, got.why);
+      if (want === null ? got.text !== null : !(got.text || '').includes(want) && got.text !== null || got.text === null) fault(q, `the result is ${got.text}`);
+      if (kind && !got.kinds.includes(kind)) fault(q, `no card of the kind ${kind} among ${got.kinds}`);
+      for (const b of await p.$$('.more-steps button:last-child')) await b.click();
+      await check(p, q);
+      if (SHOTS) await p.screenshot({ path: path.join(SHOTS, `${width}-${theme}-${String(k++).padStart(2, '0')}.png`), fullPage: true });
+    });
+    await p.context().close();
+  }
+
+  const p = await open(1280, 'light');
+  await test('the address holds the question', async () => {
+    for (const q of ['2 + 2', '2 + 3']) { await p.fill('#q', q); await p.press('#q', 'Enter'); await answered(p, q); }
+    same('address', await p.evaluate(() => location.hash), '#q=2%20%2B%203');
+    await p.goBack(); await answered(p, '2 + 2');
+    same('back', await p.evaluate(() => document.querySelector('.result').textContent), '4');
+    await p.goBack();
+    same('back to the first page', await p.isVisible('#start'), true);
+    await p.goForward(); await answered(p, '2 + 2');
+    await p.reload(); await p.waitForSelector('html[data-ready]'); await answered(p, '2 + 2');
+    same('reload', await p.inputValue('#q'), '2 + 2');
+  });
+  await test('keyboard only', async () => {
+    await p.click('h2');
+    await p.keyboard.press('/');
+    same('focus', await p.evaluate(() => document.activeElement.id), 'q');
+    await p.keyboard.type('integrate x^2 sin x');
+    await p.waitForFunction(() => /Read as/.test(document.querySelector('#reading').textContent) && document.querySelector('#reading math'));
+    same('nothing is computed while typing', await p.evaluate(() => now.text), '2 + 2');
+    await p.keyboard.press('Enter');
+    await answered(p, 'integrate x^2 sin x');
+    const reached = [];
+    for (let i = 0; i < 60; i++) { await p.keyboard.press('Tab'); reached.push(await p.evaluate(() => (document.activeElement.getAttribute('aria-label') || document.activeElement.textContent || document.activeElement.tagName).trim())); }
+    for (const w of ['Compute', 'Copy the result as text', 'Copy the result as LaTeX', 'Show the first step', 'Zoom in']) if (!reached.some(r => r.startsWith(w))) fault('keyboard only', `${w} is not reached with Tab`);
+    await p.focus('.more-steps button');
+    await p.keyboard.press('Enter');
+    same('first step', await p.locator('.steps li:visible').count(), 1);
+  });
+  await test('steps, pictures and saving', async () => {
+    const before = await p.evaluate(() => document.querySelector('.qp canvas').toDataURL());
+    await p.focus('.qp canvas');
+    await p.keyboard.press('+');
+    await p.waitForFunction(b => document.querySelector('.qp canvas').toDataURL() !== b, before);
+    const [svg] = await Promise.all([p.waitForEvent('download'), p.click('button[aria-label^="Save this picture as an SVG"]')]);
+    if (!fs.readFileSync(await svg.path(), 'utf8').startsWith('<svg')) fault('SVG', 'the file is not a drawing');
+    const [png] = await Promise.all([p.waitForEvent('download'), p.click('.qp-bar button:has-text("Save image")')]);
+    if (fs.readFileSync(await png.path()).subarray(1, 4).toString() !== 'PNG') fault('PNG', 'the file is not an image');
+  });
+  await test('stop', async () => {
+    const q = 'FactorInteger[2^389 - 21]'; // long enough to be stopped by hand
+    await p.fill('#q', q); await p.press('#q', 'Enter');
+    await p.waitForFunction(() => document.querySelector('#go').textContent === 'Stop', null, { timeout: 10000 });
+    await p.click('#go');
+    await p.waitForFunction(() => now.done && /Stopped/.test(document.querySelector('#page').textContent));
+    await p.fill('#q', '6 * 7'); await p.press('#q', 'Enter'); await answered(p, '6 * 7');
+    same('after a stop', await p.evaluate(() => document.querySelector('.result').textContent), '42');
+  });
+  await test('open in notebook', async () => {
+    await p.click('#part-result a:has-text("Open in notebook")');
+    await p.waitForSelector('html[data-ready]', { timeout: 60000 });
+    await p.waitForFunction(() => /42/.test(document.body.textContent));
+    await p.click('a.brand');
+    await p.waitForSelector('html[data-ready]');
+  });
+  for (const theme of ['light', 'dark']) await test(`marks, sources and credits, ${theme}`, async () => {
+    for (const width of [360, 1280]) {
+      const c = await browser.newContext({ viewport: { width, height: 800 }, colorScheme: theme }), s = await c.newPage();
+      s.on('console', m => { if (m.type() === 'error') fault('credits', m.text()); });
+      await s.goto(`${home}credits.html`);
+      await check(s, `credits ${width} px ${theme}`);
+      await c.close();
+    }
+  });
+  await test('without a connection', async () => {
+    await p.goto(home);
+    await p.evaluate(() => navigator.serviceWorker.ready);
+    await p.waitForFunction(async () => !!await caches.match('notebook.wasm') && !!navigator.serviceWorker.controller, null, { timeout: 60000 });
+    await p.context().setOffline(true);
+    await p.goto(`${home}#q=2%5E10`);
+    await p.reload();
+    await p.waitForSelector('html[data-ready]', { timeout: 60000 }); await answered(p, '2^10');
+    same('offline', await p.evaluate(() => document.querySelector('.result').textContent), '1024');
+  });
+  await browser.close();
+  server.close();
+  console.log(wrong.length ? `\n${wrong.length} faults` : '\nEverything is in order.');
+  process.exitCode = wrong.length ? 1 : 0;
+})();

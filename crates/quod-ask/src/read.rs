@@ -29,7 +29,7 @@ pub fn open(text: &str, cx: &Context, brain: &mut dyn Brain) -> (Page, VecDeque<
     match find(text, cx, brain) {
         Ok(mut f) => {
             let tasks = cards::plan(&mut f);
-            if let Some(c) = f.code.take().filter(|c| c.len() < 2000) {
+            if let Some(c) = f.code.take().filter(|c| c.len() < 2000 && known(c)) {
                 f.cards.push(Card::new("code", "For the notebook", Body::Code(c)));
             }
             // A decimal that only repeats the result says nothing
@@ -47,13 +47,18 @@ pub fn open(text: &str, cx: &Context, brain: &mut dyn Brain) -> (Page, VecDeque<
         }
     }
 }
+/// Can the evaluator behind the notebook run this? Pictures other than Plot and some transforms exist only here so far.
+fn known(code: &str) -> bool {
+    let missing = |e: &Expr| e.head_name().is_some_and(|h| h.starts_with(|c: char| c.is_ascii_uppercase()) && h != "List" && quod_engine::eval::builtin_info(h).is_none());
+    quod_expr::parse(code).is_ok_and(|e| !e.any(&mut |t| missing(t)))
+}
 /// Does this question have an answer with something in it?
 pub fn works(q: &str, cx: &Context, brain: &mut dyn Brain) -> bool {
     let mut b = brain.fresh();
     let (r, _) = quod_num::work::limited(400_000_000, || find(q, cx, b.as_mut()));
     r.is_ok_and(|f| f.answer.as_ref().is_some_and(|a| !a.lines.is_empty() && (a.grade.is_badge() || a.grade == Grade::ESTIMATE || a.grade == Grade::NO_CLAIM && a.value.is_some())) || f.cards.iter().any(|c| matches!(c.body, Body::Plot(_))))
 }
-fn find(text: &str, cx: &Context, brain: &mut dyn Brain) -> Result<Found, String> {
+pub fn find(text: &str, cx: &Context, brain: &mut dyn Brain) -> Result<Found, String> {
     let raw = text.trim();
     if raw.is_empty() {
         return Err("Type a question, a formula or a few lines of your working".into());

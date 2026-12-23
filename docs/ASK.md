@@ -20,7 +20,20 @@ The evaluator stands behind the trait `Brain` (`run`, `answer`, `answer_text`, `
 
 On the command line: `quod ask "..."`, with `--json`, `--today 2026-12-31`, `--day-first` or `--month-first`. Without a question it reads standard input, for working of several lines.
 
-In the browser, `quod-wasm` has two functions. `quod_ask` takes `2026-12-31 en-GB`, a new line and the question, and returns the page. `quod_ask_next(millions)` returns `{"card": ..., "more": true}` until `card` is null. `web/worker.js` wraps them: post `{id, kind: 'ask', text, today, locale}`; it replies with `{id, out, ms}`, then `{id, card, more}` for every card and `{id, done: true}` at the end. A new question stops the cards of the old one.
+In the browser, `quod-wasm` has these functions. The input of the first two is `2026-12-31 en-GB`, a new line and the question.
+
+| Function | Returns |
+|---|---|
+| `quod_ask()` | the page |
+| `quod_ask_reading()` | `{"reading": ...}`: how the text would be read, for showing it while somebody types; null where it is not understood or would take long to settle |
+| `quod_ask_next(millions)` | `{"card": ..., "more": true}` until `card` is null |
+| `quod_plot(svg)` | a picture drawn again: `{"scene": ...}`, or `{"svg": "..."}` if `svg` is 1, or `{"error": "..."}`. The input is the window `x0 x1 y0 y1` with the width and height in pixels, or only the size, then a new line and the `source` of the scene |
+
+`web/worker.js` wraps them. The page compiles the module and sends it with `{wasm: module}`, so that a stopped worker is replaced at once. Then it posts `{id, kind, ...}`:
+
+- `ask` with `text`, `today`, `locale`: replies `{id, out, ms}`, then `{id, card, more}` for every card and `{id, done: true}` at the end. If `out.more` is false, nothing follows. Definitions of earlier questions are forgotten, so the same address gives the same page. A new question stops the cards of the old one.
+- `reading` with the same fields: replies `{id, reading, formula}`.
+- `plot` with `source`, `box` (the numbers above) and `svg`: replies `{id, scene}`, `{id, svg}` or `{id, error}`.
 
 ## How a text is read
 
@@ -54,7 +67,7 @@ When the evaluator leaves an integral, sum, limit, equation or optimum unanswere
 
 A **piece** is `{"text"}`, or `{"text", "mathml", "tex"}` for a formula. A **link** is `{"text", "query"}`: ask `query` when it is chosen.
 
-**`reading`**: `area` ("geometry"), `text` (the question in other words), `math` (a piece or null), `corrected` (list of `{"from", "to"}`), `conventions` (sentences) and `others` (links to readings that were not taken).
+**`reading`**: `area` ("geometry"), `text` (the question in other words), `say` (the same as a list of strings and pieces, with its formulas typeset), `math` (the formula it is about, or null), `corrected` (list of `{"from", "to"}`), `conventions` (sentences) and `others` (links to readings that were not taken).
 
 **`answer`**: `title`, `lines` (pieces, one for each result), `value` (the unrounded result in the language, or null), `decimal`, `unit`, `grade`, `badge` (true if the page vouches for the result), `reason` (one sentence) and `conditions` (pieces; the result holds when all of them do).
 
@@ -76,14 +89,14 @@ A **piece** is `{"text"}`, or `{"text", "mathml", "tex"}` for a formula. A **lin
 |---|---|
 | `plot` | `scene`, the scene of `quod-graphics` |
 | `number-line` | `spans`: `from`, `to` (numbers, null at infinity), `fromText`, `toText`, `fromClosed`, `toClosed` |
-| `steps` | `steps`: `say` (list of strings and pieces), `math` (piece or null), `checked`, `steps` |
+| `steps` | `steps`: `say` (list of strings and pieces), `math` (piece or null), `from` (null, or the equation that `math` follows from), `checked`, `steps` |
 | `rows` | `rows`: `label`, `value` (piece), `grade`, `query` (or null). Ids: `properties`, `shape`, `calculus`, `forms`, `features`, `alternatives` |
 | `table` | `head`, `rows`: lists of strings |
 | `bars` | `bars`: `label`, `height`, `marked` |
 | `notes` | `notes`: sentences. Ids: `notes`, `assumptions` |
 | `links` | `links`. Id: `related`; each was tried and works |
 | `sources` | `sources`: `claim`, `value`, `valid`, `source`, `licence`, `url`, `retrieved`. Always show this card: the licences ask for it |
-| `code` | `code`: input for the notebook with the same result |
+| `code` | `code`: input for the notebook with the same result. Left out where the notebook cannot compute it yet |
 | `working` | `report`: the report of `quod-work` |
 
 ## Tests

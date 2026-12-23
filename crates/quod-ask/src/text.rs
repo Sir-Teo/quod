@@ -21,7 +21,8 @@ fn cells(head: &[String], rows: &[Vec<String>], out: &mut String) {
 fn steps(v: &[Step], depth: usize, out: &mut String) {
     for (k, s) in v.iter().enumerate() {
         let say = s.say.replace(['⟦', '⟧'], "");
-        let math = s.math.as_ref().map(|m| m.text.clone()).filter(|m| !m.is_empty());
+        let from = s.from.as_ref().map_or(String::new(), |f| format!("{}  =>  ", f.text));
+        let math = s.math.as_ref().map(|m| format!("{from}{}", m.text)).filter(|m| !m.is_empty());
         let gap = "   ".repeat(depth);
         match math {
             Some(m) if !say.is_empty() => out.push_str(&format!("  {gap}{}. {say}:  {m}\n", k + 1)),

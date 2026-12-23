@@ -39,7 +39,7 @@ When the exact check doesn't succeed, a numerical one is tried, and success earn
 
 ## The browser build
 
-`quod-wasm` exports six C functions: reserve an input buffer, answer, preview, reset, and two for [pages](ASK.md): ask, and compute the next card. `web/worker.js` calls them off the main thread, so Stop can end a runaway computation. Definitions made earlier in the session are then replayed.
+`quod-wasm` exports eight C functions: reserve an input buffer, answer, preview, reset, and four for [pages](ASK.md): ask, compute the next card, read a question while it is typed, and draw a picture again. `web/worker.js` calls them off the main thread, so Stop can end a runaway computation. Every question of Ask starts from a clean state. The notebook has a module of its own for its document and uses the same engine.
 
 ## Questions in everyday words
 
