@@ -341,6 +341,10 @@ fn parts(e: &Expr, o: &mut Vec<Job>, most: usize) -> u32 {
             o.push(text(" & "));
             return 90;
         }
+        ("MessageName", 2) if a[0].as_sym().is_some() && a[1].as_str().is_some_and(plain_name) => {
+            o.push(Job::Expr(a[0].clone(), 0));
+            o.push(text(format!("::{}", a[1].as_str().unwrap())));
+        }
         ("Part", 2..) => {
             o.push(Job::Expr(a[0].clone(), 700));
             o.push(text("[["));
