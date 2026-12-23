@@ -13,6 +13,7 @@ quod-num = { path = "crates/quod-num" }
 quod-expr = { path = "crates/quod-expr" }
 quod-poly = { path = "crates/quod-poly" }
 quod-check = { path = "crates/quod-check" }
+quod-numeric = { path = "crates/quod-numeric" }
 quod-engine = { path = "crates/quod-engine" }
 
 [profile.release]

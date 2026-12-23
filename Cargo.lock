@@ -41,6 +41,14 @@ name = "quod-num"
 version = "0.1.0"
 
 [[package]]
+name = "quod-numeric"
+version = "0.1.0"
+dependencies = [
+ "quod-expr",
+ "quod-num",
+]
+
+[[package]]
 name = "quod-poly"
 version = "0.1.0"
 dependencies = [
