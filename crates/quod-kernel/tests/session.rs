@@ -142,9 +142,12 @@ fn unknown_functions_are_named() {
     assert!(notes(&mut k, "Frobnicate[3]").contains("Frobnicate is not a function that is known here"));
     assert!(notes(&mut k, "1+Totl[{1,2}]").contains("Perhaps Total was meant"));
     assert!(value(&mut k, "Frobnicate[3][[2]]").contains("Frobnicate is not a function that is known here"));
+    for q in ["Frobnicate[3][[1]]", "First[Frobnicate[3]]", "Length[Frobnicate[3]]+1"] {
+        assert!(notes(&mut k, q).contains("Frobnicate is not a function that is known here"), "{q}");
+    }
     // Not for names in small letters, for the user's own functions, and for data.
     value(&mut k, "Tax[x_Integer]:=x/5");
-    for q in ["f[3]", "Tax[y]", "F[3]", "{1,2}", "a->b", "Hold[Mean[x]]", "Failure[\"x\",<||>]"] {
+    for q in ["f[3]", "Tax[y]", "F[3]", "{1,2}", "a->b", "Hold[Mean[x]]", "First[f[3]]", "First[Tax[y]]", "Failure[\"x\",<||>]"] {
         assert!(!notes(&mut k, q).contains("known here"), "{q}");
     }
 }

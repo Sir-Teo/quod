@@ -140,6 +140,18 @@ for n in [0, 1, 5, 9, 12]:
     case(f"IntegerPartitions[{n}]", v if n else [[]])
     case(f"IntegerPartitions[{n},{{3}}]", [p for p in v if len(p) == 3])
 
+# Roots and names in statistics: the formula written out.
+A, B, C = sp.symbols("a b c", real=True)
+for l in [[A, B], [A, B, C], [1, sp.pi], [sp.sqrt(2), sp.pi, 1], [A, 1, 2]]:
+    m = sum(l) / sp.Integer(len(l))
+    v = sum((x - m) ** 2 for x in l) / (len(l) - 1)
+    q = "{" + ",".join(sp.mathematica_code(x) for x in l) + "}"
+    case(f"Expand[Variance[{q}]]", sp.mathematica_code(sp.expand(v)))
+    case(f"Expand[StandardDeviation[{q}]^2]", sp.mathematica_code(sp.expand(v)))
+    u = [sp.Integer(k * k) for k in range(len(l))]
+    c = sum((x - m) * (y - sum(u) / len(u)) for x, y in zip(l, u)) / (len(l) - 1)
+    case(f"Expand[Covariance[{q},{w(u)}]]", sp.mathematica_code(sp.expand(c)))
+
 print("# Functions with the answers of SymPy, mpmath and Python: scripts/sympy-cases.py")
 for k, (q, v) in enumerate(out):
     print(f"sympy{k}\t\t{v}\t{q}")

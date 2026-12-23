@@ -36,7 +36,10 @@ fn ask(k: &mut Kernel, s: &str) -> String {
 /// The value of an input without variables, or `Indeterminate` if one of its conditions does not hold.
 fn claim(k: &mut Kernel, s: &str) -> String {
     let r = k.input(s).unwrap();
-    let v = r.value().map_or_else(|e| format!("refused: {}", e.text), |v| v.to_string());
+    let v = match r.value() {
+        Ok(v) => v.to_string(),
+        Err(e) => return format!("refused: {}", e.text),
+    };
     let holds = r.conditions().iter().all(|c| ask(&mut session(), &plain(&c.pred.to_string())) == "True");
     if holds { ask(&mut session(), &plain(&v)) } else { "Indeterminate".into() }
 }
@@ -135,7 +138,7 @@ fn from_list(r: &mut Rng) -> String {
     let l = list(r, 2);
     let e = |r: &mut Rng| expression(r, 1);
     let m = |r: &mut Rng| format!("{{{{{},{}}},{{{},{}}}}}", e(r), e(r), e(r), e(r));
-    match r.below(26) {
+    match r.below(38) {
         0 => format!("Total[{l}]"),
         1 => format!("First[{l}]"),
         2 => format!("Last[{l}]"),
@@ -161,7 +164,19 @@ fn from_list(r: &mut Rng) -> String {
         22 => format!("({}.{})[[1,1]]", m(r), m(r)),
         23 => format!("Length[TakeWhile[{l},#>0&]]"),
         24 => format!("Module[{{a=<||>}},Do[a[i]=({l})[[i]],{{i,2}}];a[1]+a[2]]"),
-        _ => format!("Total[Pick[{{{},{}}},{{1,2}},2]]", e(r), e(r)),
+        25 => format!("Total[Pick[{{{},{}}},{{1,2}},2]]", e(r), e(r)),
+        26 => format!("Covariance[{{{},{},{}}},{{1,2,4}}]", e(r), e(r), e(r)),
+        27 => format!("Variance[{l}]"),
+        28 => format!("Quantile[{l},1/2]"),
+        29 => format!("Quartiles[{l}][[2]]"),
+        30 => format!("ListConvolve[{{1,{}}},{l}][[1]]", e(r)),
+        31 => format!("ListCorrelate[{{{},2}},{l}][[1]]", e(r)),
+        32 => format!("Reap[Sow[{}];Sow[{}]][[2,1,2]]", e(r), e(r)),
+        33 => format!("Total[Reap[Map[Sow,{l}]][[2,1]]]"),
+        34 => format!("LegendreP[{},{}]", 1 + r.below(3), e(r)),
+        35 => format!("ChebyshevT[{},{}]", 1 + r.below(3), e(r)),
+        36 => format!("Activate[Inactivate[{}]]", e(r)),
+        _ => format!("Boole[Xor[{}>0,{}>0]]", e(r), e(r)),
     }
 }
 /// And for what comes out of lists, matrices and associations: the condition of an element goes where the element goes.
@@ -169,7 +184,7 @@ fn from_list(r: &mut Rng) -> String {
 fn elements_before_and_after() {
     let mut r = Rng(0xA076_1D64_78BD_642F);
     let (mut numbers, mut none, mut careful) = (0, 0, 0);
-    for _ in 0..3100 {
+    for _ in 0..4000 {
         let e = from_list(&mut r);
         let mut k = session();
         let whole = ask(&mut k, &format!("r={e}"));

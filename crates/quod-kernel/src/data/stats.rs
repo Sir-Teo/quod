@@ -144,14 +144,8 @@ fn together(cx: &mut Cx, a: &[Expr], scaled: bool) -> R {
             return if v.is_finite() { Ok(Out::Done(Expr::real(if scaled { v.clamp(-1.0, 1.0) } else { v }))) } else { cx.refuse(Kind::Undefined, format!("{name} has no value here: one of the lists does not vary, or its numbers are too large")) };
         }
     }
-    for v in x.iter().chain(&y) {
-        // What can be compared with 0 is a real number.
-        let real = !cx.is_open(v) && (cx.decide(&Expr::fn2(sym::ELEMENT, v.clone(), Expr::symbol(sym::REALS))) == Some(true) || cx.decide(&Expr::fn2(sym::LESS, v.clone(), 0.into())).is_some());
-        if !real {
-            // Nothing can be decided once the time is up.
-            cx.spend(1)?;
-            return if v.bloom() != 0 { Ok(Out::Same) } else { cx.refuse(Kind::Unsupported, format!("{name} needs real numbers here")) };
-        }
+    if !super::numbers::all_real(cx, &x)? || !super::numbers::all_real(cx, &y)? {
+        return if x.iter().chain(&y).any(|v| v.bloom() != 0) { Ok(Out::Same) } else { cx.refuse(Kind::Unsupported, format!("{name} needs real numbers here")) };
     }
     let product = |x: &[Expr], y: &[Expr]| {
         let sum = |v: &[Expr]| Expr::of(sym::PLUS, v.to_vec());

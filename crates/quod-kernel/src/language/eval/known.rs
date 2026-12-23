@@ -40,17 +40,27 @@ impl Kernel {
         t
     }
     /// Functions that the question names like built-in ones, with a capital letter, and that are still there in the value
-    /// because nobody has defined them: a sentence for each. `F` and `Tax` with a definition are the user's own business.
+    /// because nobody has defined them, or of which a part was taken: a sentence for each. `F` and `Tax` with a definition are the user's own business.
     pub(crate) fn strangers(&self, question: &Expr, v: &Expr) -> Vec<String> {
         let mut found: Vec<Sym> = vec![];
-        v.visit(&mut |t| {
+        let mut look = |t: &Expr| {
             if let Some(h) = t.head_sym().filter(|h| h.serial() == 0 && !t.is_atom() && found.len() < 3 && !found.contains(h)) {
                 let n = h.name();
                 if n.len() > 2 && n != "Sequence" && n.starts_with(|c: char| c.is_ascii_uppercase()) && !n.contains('`') && !self.knows(h) && !quod_expr::is_constant_sym(h) && question.contains_sym(h) {
                     found.push(h);
                 }
             }
+        };
+        v.visit(&mut |t| {
+            look(t);
             true
+        });
+        // A part of such a call, as in `Timng[f[x]][[1]]`, is a part of what was typed and not of a result.
+        question.visit(&mut |t| {
+            if matches!(t.head_name(), Some("Part" | "First" | "Last" | "Most" | "Rest" | "Take" | "Drop" | "Extract" | "Length")) {
+                t.args().first().into_iter().for_each(&mut look);
+            }
+            !matches!(t.head_name(), Some("Hold" | "HoldForm" | "HoldComplete" | "HoldPattern" | "Unevaluated"))
         });
         found.into_iter().map(|h| {
             let n = h.name();

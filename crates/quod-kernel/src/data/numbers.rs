@@ -53,7 +53,7 @@ pub(super) const FUNCTIONS: &[Function] = &[
     }).examples(&[("Median[{1,5,2}]", "2"), ("Median[{1,2}]", "3/2")]),
     f("Variance", "how far the numbers are from their average: the sum of the squares over n - 1").args(1, 1).run(Exact, |cx, a| variance(cx, &a[0])).examples(&[("Variance[{1,2,4}]", "7/3")]),
     f("StandardDeviation", "the square root of the variance").args(1, 1).run(Exact, |cx, a| Ok(match variance(cx, &a[0])? {
-        Out::Done(v) => Out::Eval(Expr::fn1(sym::SQRT, v)),
+        Out::Done(v) | Out::Eval(v) => Out::Eval(Expr::fn1(sym::SQRT, v)),
         o => o,
     })).examples(&[("StandardDeviation[{1,3}]", "Sqrt[2]")]),
     f("Accumulate", "Accumulate[l] is the list of the sums of the first 1, 2, ... elements").args(1, 1).parts(accumulate).examples(&[("Accumulate[{a,b,c}]", "{a,a+b,a+b+c}")]),
@@ -295,7 +295,7 @@ pub(super) fn sorted(cx: &mut Cx, l: &Expr, name: &str) -> Result<Option<Vec<Exp
                 match cx.decide(&Expr::fn2(sym::LESS, y.clone(), out[k].clone())) {
                     Some(true) => hi = k,
                     Some(false) => lo = k + 1,
-                    None => return cx.refuse(Kind::Unsupported, format!("{name} needs real numbers in order, and {} could not be compared", y.text(60).0)),
+                    None => return cx.refuse(Kind::Unsupported, format!("{name} needs real numbers in order, and {} could not be compared with {}", y.text(60).0, out[k].text(60).0)),
                 }
             }
             out.insert(lo, y);
@@ -308,6 +308,24 @@ pub(super) fn sorted(cx: &mut Cx, l: &Expr, name: &str) -> Result<Option<Vec<Exp
     x.sort_by(|a, b| by_size(a, b).expect("numbers"));
     cx.spend(0)?;
     Ok(Some(x))
+}
+/// Are these real numbers, as far as anyone can say? Names in a short list are taken for real numbers, and the answer says so.
+pub(super) fn all_real(cx: &mut Cx, x: &[Expr]) -> Result<bool, Stop> {
+    for x in x {
+        let p = Expr::fn2(sym::ELEMENT, x.clone(), Expr::symbol(sym::REALS));
+        // What can be compared with 0 is a real number.
+        if cx.decide(&p) != Some(true) && cx.decide(&Expr::fn2(sym::LESS, x.clone(), 0.into())).is_none() {
+            // Nothing can be decided once the time is up.
+            cx.spend(1)?;
+            if x.bloom() == 0 || x.is_list() || cx.decide(&p) == Some(false) {
+                return Ok(false);
+            }
+        }
+        if x.bloom() != 0 {
+            cx.need(p)?;
+        }
+    }
+    Ok(true)
 }
 fn variance(cx: &mut Cx, l: &Expr) -> R {
     let v = Val::plain(l.clone());
@@ -325,11 +343,8 @@ fn variance(cx: &mut Cx, l: &Expr) -> R {
         return if s.is_finite() { Ok(Out::Done(Expr::real(s))) } else { cx.refuse(Kind::Undefined, "The machine numbers here are too large") };
     }
     let Some(y) = x.iter().map(|x| x.as_rat()).collect::<Option<Vec<Rat>>>() else {
-        if l.bloom() != 0 {
-            return Ok(Out::Same);
-        }
-        if x.iter().any(|x| cx.decide(&Expr::fn2(sym::ELEMENT, x.clone(), Expr::symbol(sym::REALS))) != Some(true)) {
-            return cx.refuse(Kind::Unsupported, "The variance needs real numbers here");
+        if !all_real(cx, &x)? {
+            return if l.bloom() != 0 { Ok(Out::Same) } else { cx.refuse(Kind::Unsupported, "The variance needs real numbers here") };
         }
         let away = |x| Expr::fn2(sym::POWER, Expr::fn2(sym::PLUS, x, Expr::fn2(sym::TIMES, Expr::frac(-1, n), Expr::of(sym::PLUS, v.els().map(|x| x.expr().clone()).collect()))), 2.into());
         cx.spend(4 * n as u64 * n as u64)?;
