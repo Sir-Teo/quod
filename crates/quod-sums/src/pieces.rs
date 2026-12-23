@@ -162,7 +162,7 @@ fn freeze(e: &Expr, env: &[(Expr, C)], t: &Expr) -> Option<Expr> {
             }
             a.get(1).map_or(Some(int(0)), |d| freeze(d, env, t))?
         }
-        _ => match &**e {
+        _ => match e.node() {
             Node::Fn(h, _) => Expr::apply(h.clone(), a.iter().map(|x| freeze(x, env, t)).collect::<Option<_>>()?),
             _ => e.clone(),
         },

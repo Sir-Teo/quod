@@ -320,35 +320,48 @@ fn strong_lucas<R: Ring>(r: &R) -> bool {
     }
     false
 }
-fn probable<R: Ring>(r: &R, all: bool) -> bool {
-    SMALL.iter().all(|&b| strong_probable_prime(r, b)) && (!all || strong_lucas(r))
+/// `None` when the meter does not allow another round. Numbers of one word are always decided; that takes no time.
+fn probable<R: Ring>(r: &R, all: bool) -> Option<bool> {
+    let bits = r.n().bits() as u64;
+    let paid = |rounds: u64| bits <= 64 || work::spend(rounds * bits * r.cost());
+    for b in SMALL {
+        paid(1).then_some(())?;
+        if !strong_probable_prime(r, b) {
+            return Some(false);
+        }
+    }
+    if !all {
+        return Some(true);
+    }
+    paid(4).then(|| strong_lucas(r))
 }
 /// Below this bound the 13 bases 2..41 decide primality (Sorenson and Webster).
 pub fn is_provable_range(n: &Int) -> bool {
     *n < Int::parse("3317044064679887385961981").unwrap()
 }
-/// Deterministic below 3.3e24; Baillie-PSW above. A false result is always a proof.
-pub fn is_prime(n: &Int) -> bool {
+/// Deterministic below 3.3e24; Baillie-PSW above. `Some(false)` is always a proof. `None` when the meter ran out before it
+/// was known, which cannot happen below 2^64.
+pub fn is_prime(n: &Int) -> Option<bool> {
     if *n < Int::from(2) {
-        return false;
+        return Some(false);
     }
     for p in SMALL {
         let p = Int::from(p);
         if *n == p {
-            return true;
+            return Some(true);
         }
         if n.divrem(&p).1.is_zero() {
-            return false;
+            return Some(false);
         }
     }
     if *n < Int::from(41 * 41) {
-        return true;
+        return Some(true);
     }
     let big = !is_provable_range(n);
     if big {
         let r = n.root(2);
         if &r * &r == *n {
-            return false;
+            return Some(false);
         }
     }
     ring!(n, probable, big)
@@ -359,7 +372,7 @@ pub fn certify(n: &Int) -> Option<bool> {
     work::limited(EFFORT, || certify_at(n, 0)).0
 }
 fn certify_at(n: &Int, depth: u32) -> Option<bool> {
-    if !is_prime(n) {
+    if !is_prime(n)? {
         return Some(false);
     }
     if is_provable_range(n) {
@@ -742,7 +755,7 @@ pub fn factor_parts(n: &Int, units: u64) -> (Vec<(Int, u32)>, Vec<(Int, u32)>) {
             if m.is_one() {
                 continue;
             }
-            if is_prime(&m) {
+            if is_prime(&m) == Some(true) {
                 push(&mut out, m, k);
                 continue;
             }
@@ -786,17 +799,21 @@ pub fn factor_with(n: &Int, units: u64) -> (Vec<(Int, u32)>, bool) {
     out.sort();
     (out, done)
 }
-pub fn next_prime(n: &Int) -> Int {
+/// The first prime above `n`, or `None` when the meter runs out first.
+pub fn next_prime(n: &Int) -> Option<Int> {
     let mut m = n + &Int::ONE;
-    while !is_prime(&m) {
+    while !is_prime(&m)? {
         m = m + Int::ONE;
     }
-    m
+    Some(m)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    fn is_prime(n: &Int) -> bool {
+        super::is_prime(n).unwrap()
+    }
     fn int(s: &str) -> Int {
         Int::parse(s).unwrap()
     }
@@ -818,6 +835,16 @@ mod tests {
         for c in ["5459", "5777", "10877", "561", "41041", "825265", "321197185"] {
             assert!(!is_prime(&int(c)), "{c}");
         }
+    }
+    #[test]
+    fn a_small_budget_is_no_answer() {
+        let n = Int::from(10).pow(1000) + Int::from(453);
+        let t = std::time::Instant::now();
+        assert_eq!(work::limited(1000, || super::is_prime(&n)).0, None);
+        assert_eq!(work::limited(1000, || next_prime(&n)).0, None);
+        assert!(t.elapsed().as_millis() < 100);
+        assert_eq!(work::limited(1, || super::is_prime(&int("18446744073709551557"))).0, Some(true));
+        assert_eq!(next_prime(&Int::from(100)), Some(Int::from(101)));
     }
     #[test]
     fn certificates() {

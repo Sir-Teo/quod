@@ -73,7 +73,7 @@ pub fn expand(e: &Expr) -> Expr {
     sum(acc)
 }
 fn map(e: &Expr, f: &dyn Fn(&Expr) -> Expr) -> Expr {
-    match &**e {
+    match e.node() {
         Node::Fn(h, a) => tidy1(Expr::apply(h.clone(), a.iter().map(f).collect())),
         _ => e.clone(),
     }
@@ -117,7 +117,7 @@ fn scaled(r: Rat, t: &Expr) -> Expr {
     Expr::call("Times", v)
 }
 fn tidy1(e: Expr) -> Expr {
-    let Node::Fn(h, a) = &*e else { return e };
+    let Node::Fn(h, a) = e.node() else { return e };
     let Some(name) = h.as_sym().map(|s| s.name()) else { return e };
     match (name, &a[..]) {
         ("Plus", _) => {
@@ -247,7 +247,7 @@ fn odd_arg(x: &Expr) -> bool {
 /// Binomial[a, m] as (-1)^m Pochhammer[-a, m]/m! where a is a parameter or a fraction: right
 /// for every a and every whole m >= 0, and its growth in k can be read off.
 pub fn falling(e: &Expr, k: &Expr) -> Expr {
-    let quod_expr::Node::Fn(h, v) = &**e else { return e.clone() };
+    let quod_expr::Node::Fn(h, v) = e.node() else { return e.clone() };
     if let (Some("Binomial"), [a, m]) = (e.head_name(), &v[..]) {
         if !a.contains(k) && m.contains(k) && a.as_i64().is_none() {
             return product(vec![pow(&n(-1), m), call("Pochhammer", &[&neg(a), m]), powi(&call("Factorial", &[m]), -1)]);

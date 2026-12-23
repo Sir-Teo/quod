@@ -217,7 +217,7 @@ impl Walk {
         (reads, changes)
     }
     fn assign(&mut self, l: &Expr, r: Option<&Expr>, delayed: bool) {
-        if let Node::Sym(s) = &**l {
+        if let Node::Sym(s) = l.node() {
             let (later, ch) = match r {
                 Some(r) if delayed => self.later(vec![], &[r]),
                 _ => Default::default(),
@@ -233,7 +233,7 @@ impl Walk {
             _ => (l, None),
         };
         let mut base = target.clone();
-        while let Node::Fn(h, _) = &*base.clone() {
+        while let Node::Fn(h, _) = base.clone().node() {
             base = h.clone();
         }
         // m[[2]] = 5 changes m
@@ -262,7 +262,7 @@ impl Walk {
         self.def(Def { name: s.name(), clause: Some(guard::clause(l).0), later, changes: ch, vars });
     }
     fn eager(&mut self, e: &Expr) {
-        let (h, a) = match &**e {
+        let (h, a) = match e.node() {
             Node::Sym(s) => {
                 if as_ref(e).is_none() {
                     self.read(s.name());

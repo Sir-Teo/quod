@@ -717,7 +717,7 @@ pub fn replace_power(e: &Expr, u: &Expr, t: &Expr) -> Expr {
                 }
             }
         }
-        match &**e {
+        match e.node() {
             quod_expr::Node::Fn(h, a) => Expr::apply(h.clone(), a.iter().map(|x| go(x, u, ub, un, t)).collect()),
             _ => e.clone(),
         }

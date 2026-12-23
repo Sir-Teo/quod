@@ -106,7 +106,7 @@ pub fn sum(f: &Expr, k: &Expr, lo: &Expr, hi: &Expr) -> Outcome {
     if k.as_sym().is_none() {
         return Outcome::refused(format!("{k} is not a variable")).read(read);
     }
-    if f.any(&mut |x| matches!(&**x, quod_expr::Node::Real(_) | quod_expr::Node::Dec(..))) {
+    if f.any(&mut |x| matches!(x.node(), quod_expr::Node::Real(_) | quod_expr::Node::Dec(..))) {
         return Outcome::refused("the term contains rounded decimals; write them as fractions to get an exact answer").read(read);
     }
     if lo.contains(k) || hi.contains(k) {
@@ -466,7 +466,7 @@ fn map_harmonic(e: &Expr) -> Expr {
             }
         }
     }
-    match &**e {
+    match e.node() {
         quod_expr::Node::Fn(h, a) => Expr::apply(h.clone(), a.iter().map(map_harmonic).collect()),
         _ => e.clone(),
     }

@@ -479,7 +479,7 @@ fn by_steps(f: &Expr, k: &Expr, lo: &Expr, hi: &Expr, n: &Expr, claim: &Expr) ->
 /// HarmonicNumber[n + i], Fibonacci[n + i] and LucasL[n + i] in terms of the index n, whose values become
 /// plain unknowns.
 fn one_index(e: &Expr, n: &Expr) -> Expr {
-    let quod_expr::Node::Fn(h, a) = &**e else { return e.clone() };
+    let quod_expr::Node::Fn(h, a) = e.node() else { return e.clone() };
     let shift = |x: &Expr| util::sub(x, n).as_i64().filter(|i| i.abs() <= 40);
     match (e.head_name(), &a[..]) {
         (Some("HarmonicNumber"), [x, r @ ..]) if shift(x).is_some() => {

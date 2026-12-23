@@ -258,7 +258,7 @@ pub fn eval(e: &Expr, env: &[(Expr, C)]) -> Option<C> {
         return Some(v.1);
     }
     let one = C::re(1.0);
-    let r = match &**e {
+    let r = match e.node() {
         Node::Int(n) => C::re(n.to_f64()),
         Node::Rat(r) | Node::Dec(r, _) => C::re(r.to_f64()),
         Node::Real(x) => C::re(*x),

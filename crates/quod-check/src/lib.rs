@@ -121,7 +121,7 @@ fn minus(a: &Expr, b: &Expr) -> Expr {
 /// The same expression with sums and products flattened and sorted, and the different ways of
 /// writing differences, quotients, roots, signs and e^u made one. Nothing is calculated.
 fn tidy(e: &Expr) -> Expr {
-    let Node::Fn(h, a) = &**e else { return e.clone() };
+    let Node::Fn(h, a) = e.node() else { return e.clone() };
     let mut a: Vec<Expr> = a.iter().map(tidy).collect();
     let name = h.as_sym().map_or("", |s| s.name());
     let neg = |u: &Expr| tidy(&Expr::call("Times", vec![Expr::from(-1), u.clone()]));

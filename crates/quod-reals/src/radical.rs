@@ -318,7 +318,7 @@ fn quartic(cs: &[Rat]) -> Vec<(Expr, bool)> {
 
 /// Rigorous interval value of a closed form built from numbers, + * ^, Sqrt, Cos, ArcCos, Pi.
 pub fn ball(e: &Expr, p: usize) -> Option<Ball> {
-    match &**e {
+    match e.node() {
         Node::Int(n) => Some(Ball::int(n, p)),
         Node::Rat(r) => Some(Ball::rat(r, p)),
         Node::Sym(s) if s.name() == "Pi" => Some(Ball::pi(p)),

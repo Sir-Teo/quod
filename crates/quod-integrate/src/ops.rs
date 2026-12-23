@@ -264,7 +264,7 @@ pub fn pow(b: &Expr, e: &Expr) -> Expr {
 }
 /// Rebuild with the constructors above and one spelling per function.
 pub fn canon(e: &Expr) -> Expr {
-    let Node::Fn(h, a) = &**e else { return e.clone() };
+    let Node::Fn(h, a) = e.node() else { return e.clone() };
     let a: Vec<Expr> = a.iter().map(canon).collect();
     match (h.as_sym().map_or("", |s| s.name()), &a[..]) {
         ("Plus", _) => plus(a),
@@ -289,7 +289,7 @@ pub fn canon(e: &Expr) -> Expr {
 }
 /// Is e real for every real value of its letters? (Sufficient, not necessary.)
 fn surely_real(e: &Expr) -> bool {
-    match &**e {
+    match e.node() {
         Node::Int(_) | Node::Rat(_) => true,
         Node::Sym(y) => !matches!(y.name(), "I" | "Infinity" | "ComplexInfinity" | "Indeterminate" | "True" | "False" | "Null"),
         Node::Fn(_, a) => match (e.head_name(), &a[..]) {
@@ -318,7 +318,7 @@ pub fn subst(e: &Expr, from: &Expr, to: &Expr) -> Expr {
         if !e.contains(from) {
             return e.clone();
         }
-        match &**e {
+        match e.node() {
             Node::Fn(h, a) => rebuild(h, a.iter().map(|t| go(t, from, to)).collect()),
             _ => e.clone(),
         }
@@ -337,7 +337,7 @@ pub fn rebuild(h: &Expr, a: Vec<Expr>) -> Expr {
 }
 /// Bottom-up rewriting.
 pub fn map(e: &Expr, g: &dyn Fn(&Expr) -> Option<Expr>) -> Expr {
-    let r = match &**e {
+    let r = match e.node() {
         Node::Fn(h, a) => rebuild(h, a.iter().map(|t| map(t, g)).collect()),
         _ => e.clone(),
     };

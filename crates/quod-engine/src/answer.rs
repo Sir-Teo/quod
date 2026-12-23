@@ -156,7 +156,7 @@ fn held_args(en: &mut Engine, h: &str, a: &[Expr]) -> Vec<Expr> {
 }
 /// Rewrite parts of an expression without evaluating anything.
 fn replace(e: &Expr, g: &dyn Fn(&Expr) -> Option<Expr>) -> Expr {
-    match (g(e), &**e) {
+    match (g(e), e.node()) {
         (Some(v), _) => v,
         (None, Node::Fn(h, a)) => Expr::apply(replace(h, g), a.iter().map(|t| replace(t, g)).collect()),
         _ => e.clone(),
@@ -361,7 +361,7 @@ pub fn answer_expr(en: &mut Engine, e: &Expr, extras: bool) -> Result<Answer, St
         out.verdict = Verdict::unverified("Reported by the evaluator");
         return Ok(out);
     }
-    let floaty = r.any(&mut |t| matches!(&**t, Node::Real(_)));
+    let floaty = r.any(&mut |t| matches!(t.node(), Node::Real(_)));
     let args = held_args(en, h, e.args());
     // The checker reads the question as typed, unless it uses definitions or operations that only the engine knows
     let typed: Vec<Expr> = e.args().iter().zip(&args).map(|(t, v)| if statement(t) && !en.is_defined(t) { t.clone() } else { v.clone() }).collect();
@@ -411,7 +411,7 @@ pub fn answer_expr(en: &mut Engine, e: &Expr, extras: bool) -> Result<Answer, St
         out.result = Some(Expr::dec(q, n));
     }
     // Decimal companion for exact constants
-    if !floaty && places.is_none() && r.variables().is_empty() && !matches!(&*r, Node::Dec(..) | Node::Int(_)) {
+    if !floaty && places.is_none() && r.variables().is_empty() && !matches!(r.node(), Node::Dec(..) | Node::Int(_)) {
         out.decimal = numeric::digits(&r, 20).filter(|d| !d.is_int(0));
         // A terminating decimal needs no padding
         if let (Some(q), Some(d)) = (r.as_rat(), out.decimal.clone()) {
@@ -570,17 +570,17 @@ fn places(q: &Rat) -> Option<u32> {
 /// Mathematics the checker can read as typed: equations, lists, unknown functions and their
 /// derivatives, but no operation that only the engine can carry out.
 fn statement(e: &Expr) -> bool {
-    let Node::Fn(h, a) = &**e else { return !matches!(&**e, Node::Str(_)) };
+    let Node::Fn(h, a) = e.node() else { return !matches!(e.node(), Node::Str(_)) };
     let known = match h.as_sym().map(|h| h.name()) {
         Some("Equal" | "And" | "List" | "Less" | "LessEqual" | "Greater" | "GreaterEqual" | "Unequal" | "Rule") => true,
         Some(n) => eval::builtin_info(n).is_none() || readable(&Expr::call(n, vec![])),
-        None => matches!(&**h, Node::Fn(d, f0) if d.head_name() == Some("Derivative") && matches!(&f0[..], [f0] if f0.as_sym().is_some())),
+        None => matches!(h.node(), Node::Fn(d, f0) if d.head_name() == Some("Derivative") && matches!(&f0[..], [f0] if f0.as_sym().is_some())),
     };
     known && a.iter().all(statement)
 }
 /// Only arithmetic and named functions: the input denotes the same object as the output.
 fn readable(e: &Expr) -> bool {
-    match &**e {
+    match e.node() {
         Node::Str(_) => false,
         Node::Fn(h, a) => h.as_sym().is_some_and(|h| matches!(h.name(), "Plus" | "Times" | "Power" | "Factorial" | "Binomial" | "Sqrt" | "Exp" | "Subtract" | "Divide" | "Minus" | "Gamma" | "Mod") || numeric::supported(h.name())) && a.iter().all(readable),
         _ => true,

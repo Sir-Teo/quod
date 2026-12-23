@@ -71,8 +71,8 @@ fn items(e: &Expr) -> Vec<Expr> {
     }
 }
 fn word(e: &Expr) -> String {
-    match &**e {
-        Node::Str(s) => s.clone(),
+    match e.node() {
+        Node::Str(s) => s.to_string(),
         _ if e.args_of("Style").is_some() => word(&e.args()[0]),
         _ => pretty(e),
     }
@@ -91,7 +91,7 @@ fn options(rules: &[Expr], three: bool) -> Result<Opts, String> {
         match key.as_str() {
             "PlotLabel" | "ChartLabel" => if !v.is_sym("None") { o.title = word(v) },
             "AxesLabel" | "FrameLabel" => if !auto { o.labels = items(v).iter().map(|l| if l.is_sym("None") { String::new() } else { word(l) }).collect() },
-            "PlotLegends" | "ChartLegends" => match &**v { Node::Str(s) if s == "Expressions" => {} _ if auto => {} _ => o.names = items(v).iter().map(word).collect() },
+            "PlotLegends" | "ChartLegends" => match v.node() { Node::Str(s) if s == "Expressions" => {} _ if auto => {} _ => o.names = items(v).iter().map(word).collect() },
             "ChartLabels" => if !auto { o.chart_labels = items(v).iter().map(word).collect() },
             "PlotRange" => {
                 if auto { continue }
@@ -105,7 +105,7 @@ fn options(rules: &[Expr], three: bool) -> Result<Opts, String> {
                     },
                 }
             }
-            "Filling" => match &**v {
+            "Filling" => match v.node() {
                 Node::Sym(s) => match s.name() { "Axis" => o.fill = Some(0.0), "Bottom" => o.fill = Some(f64::NEG_INFINITY), "Top" => o.fill = Some(f64::INFINITY), "None" => {} n => return Err(format!("Filling can be Axis, Bottom, Top, a height, or {{1 -> {{2}}}} for the space between two curves, not {n}")) },
                 _ if v.args_of("List").is_some() => o.between = true,
                 _ => o.fill = Some(constant(v)?),
@@ -119,10 +119,10 @@ fn options(rules: &[Expr], three: bool) -> Result<Opts, String> {
             "BarOrigin" => o.horizontal = v.is_sym("Left"),
             "ImageSize" => if let Some(p) = pair(v) { o.size = Some(p?) } else if let Ok(w) = constant(v) { o.size = Some((w, w * 0.62)) },
             "ScalingFunctions" => {
-                let l = |e: &Expr| matches!(&**e, Node::Str(s) if s == "Log" || s == "Log10");
+                let l = |e: &Expr| matches!(e.node(), Node::Str(s) if s == "Log" || s == "Log10");
                 match v.args_of("List") { Some([a, b]) => o.log = (Some(l(a)), Some(l(b))), _ => o.log = (None, Some(l(v))) }
             }
-            "RevolutionAxis" => o.around_x = matches!(&**v, Node::Str(s) if s == "X"),
+            "RevolutionAxis" => o.around_x = matches!(v.node(), Node::Str(s) if s == "X"),
             "Capped" => o.solid = yes,
             "Frame" | "PlotTheme" | "PerformanceGoal" | "ColorFunction" | "PlotStyle" | "ChartStyle" | "Mesh" | "GridLines" | "Exclusions" | "Boxed" | "Ticks" | "Background" | "ViewPoint" | "Lighting" | "PlotMarkers" | "LabelStyle" | "BaseStyle" | "ContourStyle" | "BoundaryStyle" | "ImagePadding" | "StreamStyle" | "VectorStyle" | "FrameTicks" | "WorkingPrecision" | "PlotRangePadding" | "ContourShading" | "ContourLabels" | "ClippingStyle" | "RegionFunction" | "ColorFunctionScaling" | "StreamPoints" | "VectorPoints" | "MeshFunctions" | "MeshStyle" | "Epilog" | "Prolog" => o.ignored.push(key),
             _ => return Err(format!("There is no plot option called {k}")),
@@ -219,7 +219,7 @@ fn steps(lo: f64, hi: f64, st: f64) -> Result<Vec<f64>, String> {
     Ok((0..=n as i64).map(|k| lo + st * k as f64).collect())
 }
 fn num(e: &Expr) -> Option<f64> {
-    if let Node::Real(x) = &**e { Some(*x) } else { None }
+    if let Node::Real(x) = e.node() { Some(*x) } else { None }
 }
 fn point_sets(e: &Expr) -> Result<Vec<Vec<P2>>, String> {
     let v = values(e)?;

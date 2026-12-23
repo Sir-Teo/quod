@@ -40,3 +40,7 @@ When the exact check doesn't succeed, a numerical one is tried, and success earn
 ## The browser build
 
 `quod-wasm` exports four C functions: reserve an input buffer, answer, preview, reset. `web/worker.js` calls them off the main thread, so Stop can end a runaway computation. Definitions made earlier in the session are then replayed.
+
+## The next evaluator
+
+A new kernel (`quod-kernel`), in which every value carries its conditions, is being built beside the engine. No answer comes from it yet. [The foundation](FOUNDATION.md) describes it, the layers below it, and how the change is made in steps.

@@ -43,7 +43,7 @@ trait Head {
 }
 impl Head for Expr {
     fn clone_head(&self) -> Expr {
-        if let quod_expr::Node::Fn(h, _) = &**self { h.clone() } else { self.clone() }
+        if let quod_expr::Node::Fn(h, _) = self.node() { h.clone() } else { self.clone() }
     }
 }
 /// Integer sums and products, enough to tell results apart.

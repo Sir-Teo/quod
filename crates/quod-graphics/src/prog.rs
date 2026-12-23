@@ -472,9 +472,9 @@ impl Compiler<'_> {
         if let Some(i) = self.vars.iter().position(|v| v == e) {
             return Ok(self.op(Op::Var(i)));
         }
-        let (h, a) = match &**e {
+        let (h, a) = match e.node() {
             Node::Int(_) | Node::Rat(_) | Node::Dec(..) => {
-                let r = match &**e { Node::Dec(r, _) => r.clone(), _ => e.as_rat().unwrap() };
+                let r = match e.node() { Node::Dec(r, _) => r.clone(), _ => e.as_rat().unwrap() };
                 let v = r.to_f64();
                 if !v.is_finite() {
                     return Err("A number in this formula is too large to plot".into());
@@ -574,7 +574,7 @@ impl Compiler<'_> {
                     return Ok(self.op(Op::F(Fun::Exp, x)));
                 }
                 if b.is_int(0) && !n.is_number() { return self.go(&Expr::call("If", vec![Expr::call("Greater", vec![n.clone(), Expr::from(0)]), Expr::from(0)])) }
-                let rat = match &**n { Node::Real(x) => Rat::from_f64(*x), _ => exact(n, &Expr::str("?"), &Ex::int(0)).and_then(|v| v.0.as_rat().cloned()) };
+                let rat = match n.node() { Node::Real(x) => Rat::from_f64(*x), _ => exact(n, &Expr::str("?"), &Ex::int(0)).and_then(|v| v.0.as_rat().cloned()) };
                 let x = self.go(b)?;
                 let Some(r) = rat else {
                     let y = self.go(n)?;
@@ -586,7 +586,7 @@ impl Compiler<'_> {
                 if r == Rat::frac(1, 2) {
                     return Ok(self.op(Op::F(Fun::Sqrt, x)));
                 }
-                if !r.den().is_even() && !b.variables().is_empty() && !matches!(&**n, Node::Dec(..) | Node::Real(_)) {
+                if !r.den().is_even() && !b.variables().is_empty() && !matches!(n.node(), Node::Dec(..) | Node::Real(_)) {
                     if !self.p.notes.iter().any(|n| n == ROOT_NOTE) { self.p.notes.push(ROOT_NOTE.into()) }
                 }
                 let v = r.to_f64();
@@ -877,7 +877,7 @@ pub fn exact(e: &Expr, x: &Expr, v: &Ex) -> Option<(Ex, Option<Ex>)> {
 fn exact_value(e: &Expr, x: &Expr, v: &Ex) -> Option<(Ex, Option<Ex>)> {
     let zero = || Some(Ex::int(0));
     if e == x { return Some((v.clone(), Some(Ex::int(1)))) }
-    if let Node::Dec(r, _) = &**e { return Some((Ex::rat(r.clone()), zero())) }
+    if let Node::Dec(r, _) = e.node() { return Some((Ex::rat(r.clone()), zero())) }
     if let Some(r) = e.as_rat() { return Some((Ex::rat(r), zero())) }
     if e.is_sym("Pi") { return Some((Ex::pi(Rat::one()), zero())) }
     let g = |a: &Expr| exact(a, x, v);

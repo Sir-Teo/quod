@@ -462,7 +462,7 @@ impl Builder<'_> {
     }
     /// Is this a factor with a negative numeric coefficient? Returns its negation.
     fn negated(&self, e: &Expr) -> Option<Expr> {
-        let neg = |x: &Expr| match &**x {
+        let neg = |x: &Expr| match x.node() {
             Node::Int(_) | Node::Rat(_) => x.as_rat().filter(|r| r.is_neg()).map(|r| Expr::rat(-r)),
             Node::Real(v) if *v < 0.0 => Some(Expr::real(-v)),
             _ => None,
@@ -484,7 +484,7 @@ impl Builder<'_> {
         if let Some(i) = self.vars.iter().position(|v| v == e) {
             return Ok(i as u32);
         }
-        let (h, a) = match &**e {
+        let (h, a) = match e.node() {
             Node::Int(_) | Node::Rat(_) => return Ok(self.cst(Iv::rat(&e.as_rat().unwrap()))),
             Node::Dec(r, _) => return Ok(self.cst(Iv::rat(r))),
             Node::Real(x) if x.is_finite() => {
@@ -505,7 +505,7 @@ impl Builder<'_> {
                 };
             }
             Node::Fn(h, a) => match h.as_sym() {
-                Some(h) => (h.name(), a.as_slice()),
+                Some(h) => (h.name(), a),
                 None => return bad("The formula applies something that is not a named function."),
             },
             _ => return bad(format!("`{e}` is not a real number.")),
@@ -977,7 +977,7 @@ pub(crate) fn decimal(x: f64) -> Option<Rat> {
 fn fold(e: &Expr, depth: u32) -> Option<Rat> {
     let d = depth.checked_sub(1)?;
     let small = |r: Rat| if r.num().bits().max(r.den().bits()) <= 512 { Some(r) } else { None };
-    match &**e {
+    match e.node() {
         Node::Int(_) | Node::Rat(_) => return e.as_rat(),
         Node::Dec(r, _) => return Some(r.clone()),
         Node::Real(x) => return decimal(*x),

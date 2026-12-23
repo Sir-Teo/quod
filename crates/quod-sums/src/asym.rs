@@ -174,7 +174,7 @@ impl Reader<'_> {
         if !e.contains(self.k) {
             return Some(Ser::con(self.constant(e)?));
         }
-        let Node::Fn(h, a) = &**e else { return None };
+        let Node::Fn(h, a) = e.node() else { return None };
         let f = |i: i64| fact(i).recip();
         let alt = |i: i64| Rat::from(if (i / 2) % 2 == 0 { 1 } else { -1 });
         match (h.as_sym()?.name(), &a[..]) {

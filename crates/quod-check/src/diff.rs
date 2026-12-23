@@ -53,7 +53,7 @@ fn go(e: &Expr, x: &Expr) -> Option<Expr> {
     if !e.contains(x) {
         return if names::meaningful(e) { Some(Expr::from(0)) } else { None };
     }
-    let Node::Fn(h, a) = &**e else { return None };
+    let Node::Fn(h, a) = e.node() else { return None };
     let one = || Expr::from(1);
     let name = h.as_sym().map_or("", |s| s.name());
     let chain = |outer: Expr| Some(mul(outer, go(&a[0], x)?));

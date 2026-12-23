@@ -13,7 +13,7 @@ pub(crate) fn small(e: &Expr) -> bool {
         if n > 100_000 || depth > 200 {
             return false;
         }
-        if let Node::Fn(h, a) = &**e {
+        if let Node::Fn(h, a) = e.node() {
             stack.push((h, depth + 1));
             stack.extend(a.iter().map(|x| (x, depth + 1)));
         }

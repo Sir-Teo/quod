@@ -250,7 +250,7 @@ fn factor_z(f: &Z) -> Vec<Z> {
     let mut p = Int::from(1i64 << 30);
     let mut tries = 0;
     while tries < 4 {
-        p = prime::next_prime(&p);
+        p = prime::next_prime(&p).expect("primes of one word are always found");
         let q = p.to_u64().unwrap();
         let g = to_p(f, q);
         if g.len() != f.len() {

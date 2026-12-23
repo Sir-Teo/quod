@@ -899,7 +899,7 @@ pub fn bernoulli(n: usize) -> Rc<Vec<(Int, Int)>> {
         .map(|k| {
             let four = Int::ONE.shl(2 * k);
             let d = (1..=2 * k as u64)
-                .filter(|d| 2 * k as u64 % d == 0 && quod_num::prime::is_prime(&Int::from(d + 1)))
+                .filter(|d| 2 * k as u64 % d == 0 && quod_num::prime::is_prime(&Int::from(d + 1)).expect("always known below 2^64"))
                 .fold(Int::ONE, |a, d| a * Int::from(d + 1));
             let num = join(&t[k]) * Int::from(2 * k) * &d / (&four * &(&four - &Int::ONE));
             (if k % 2 == 0 { -num } else { num }, d)

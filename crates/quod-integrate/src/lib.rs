@@ -155,7 +155,7 @@ fn whole(f: &Expr, x: &Expr, budget: u64) -> Outcome {
     if deeper(f, 50) {
         return give("The integrand has functions nested too deeply for this method.");
     }
-    if f.any(&mut |t| matches!(&**t, quod_expr::Node::Real(_) | quod_expr::Node::Dec(..) | quod_expr::Node::Str(_))) {
+    if f.any(&mut |t| matches!(t.node(), quod_expr::Node::Real(_) | quod_expr::Node::Dec(..) | quod_expr::Node::Str(_))) {
         return give("The integrand contains rounded decimals; exact integration needs exact numbers such as 1/10.");
     }
     const BAD: &[&str] = &["Infinity", "ComplexInfinity", "Indeterminate", "Null", "True", "False"];

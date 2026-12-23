@@ -470,7 +470,7 @@ pub fn linear_form(e: &Expr, vars: &[Expr]) -> R<(Vec<Rat>, Rat)> {
         return Ok(((0..n).map(|k| Rat::from((k == i) as i64)).collect(), Rat::zero()));
     }
     let konst = |r: Rat| Ok((vec![Rat::zero(); n], r));
-    match &**e {
+    match e.node() {
         Node::Int(_) | Node::Rat(_) => return konst(e.as_rat().unwrap()),
         Node::Dec(r, _) => return konst(r.clone()),
         // A float written as 0.1 means one tenth.

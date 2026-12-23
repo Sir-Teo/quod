@@ -97,7 +97,7 @@ pub fn bounds(e: &Expr) -> Option<Bounds> {
         Some(Bounds { lo, hi, nz: nz || lo > 0.0 || hi < 0.0 })
     };
     let all = Bounds { lo: -INF, hi: INF, nz: false };
-    let (h, a) = match &**e {
+    let (h, a) = match e.node() {
         Node::Sym(_) if is_infinite(e) || matches!(e.to_string().as_str(), "Indeterminate" | "I" | "True" | "False") => return None,
         Node::Sym(_) if !e.variables().is_empty() => return Some(all),
         Node::Fn(h, a) => (h.as_sym()?.name(), a),
@@ -214,12 +214,12 @@ fn unary(h: &str, x: &Expr) -> Option<Expr> {
         return Some(x.clone());
     }
     // Machine numbers evaluate immediately.
-    if let Node::Real(v) = &**x {
+    if let Node::Real(v) = x.node() {
         if let Some(r) = numeric::unary_f64(h, *v) {
             return Some(r);
         }
     }
-    if let Node::Dec(_, d) = &**x {
+    if let Node::Dec(_, d) = x.node() {
         if numeric::supported(h) {
             if let Some(r) = numeric::digits(&Expr::call(h, vec![x.clone()]), *d as usize) {
                 return Some(r);
@@ -417,7 +417,7 @@ fn unary(h: &str, x: &Expr) -> Option<Expr> {
             if let Some(r) = r {
                 return Some(Expr::int(g(&r)));
             }
-            if let Node::Dec(r, _) = &**x {
+            if let Node::Dec(r, _) = x.node() {
                 return Some(Expr::int(g(r)));
             }
             if x.variables().is_empty() && !x.contains(&s("I")) {

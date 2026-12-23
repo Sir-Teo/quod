@@ -19,7 +19,7 @@ pub fn big_prime(i: usize) -> Fp {
         let mut v = c.borrow_mut();
         while v.len() <= i {
             let mut q = v.last().map_or((1u64 << 31) - 1, |x| x - 2);
-            while !prime::is_prime(&Int::from(q)) {
+            while !prime::is_prime(&Int::from(q)).expect("always known below 2^64") {
                 q -= 2;
             }
             v.push(q);

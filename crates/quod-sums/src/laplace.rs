@@ -25,7 +25,7 @@ fn slope(e: &Expr, t: &Expr) -> Option<(Rat, Expr)> {
 }
 /// Steps that go down or run at another speed, and scaled impulses, in the standard form.
 pub(crate) fn standard(e: &Expr, t: &Expr) -> Expr {
-    let Node::Fn(h, a) = &**e else { return e.clone() };
+    let Node::Fn(h, a) = e.node() else { return e.clone() };
     if let (Some(f @ ("HeavisideTheta" | "UnitStep" | "DiracDelta")), [x]) = (e.head_name(), &a[..]) {
         if let Some((a, c)) = slope(x, t).filter(|(a, _)| !a.is_one()) {
             let g = call(f, &[&sub(t, &c)]);
@@ -232,8 +232,8 @@ fn image(e: &Expr, t: &Expr, s: &Expr) -> Result<Image, String> {
 }
 /// Erfc'[x] = -2 E^(-x^2)/Sqrt[Pi]
 fn erfc_rule(e: &Expr) -> Expr {
-    let Node::Fn(h, a) = &**e else { return e.clone() };
-    if let (Node::Fn(_, f), [x]) = (&**h, &a[..]) {
+    let Node::Fn(h, a) = e.node() else { return e.clone() };
+    if let (Node::Fn(_, f), [x]) = (h.node(), &a[..]) {
         if f[..] == [sym("Erfc")] && h.any(&mut |d| d.args_of("Derivative").is_some_and(|v| v[0].is_int(1))) {
             return util::product(vec![int(-2), pow(&sym("Pi"), &Expr::frac(-1, 2)), exp(&neg(&powi(&erfc_rule(x), 2)))]);
         }
@@ -242,8 +242,8 @@ fn erfc_rule(e: &Expr) -> Expr {
 }
 /// f^(k)[t] for an unknown f and k > 0, as (k, f).
 fn unknown(e: &Expr, t: &Expr) -> Option<(i64, Expr)> {
-    let Node::Fn(h, a) = &**e else { return None };
-    let Node::Fn(d, f) = &**h else { return None };
+    let Node::Fn(h, a) = e.node() else { return None };
+    let Node::Fn(d, f) = h.node() else { return None };
     let k = d.args_of("Derivative")?.first()?.as_i64().filter(|k| (1..=12).contains(k))?;
     (a[..] == [t.clone()] && f.len() == 1 && f[0].as_sym().is_some()).then(|| (k, f[0].clone()))
 }
@@ -359,7 +359,7 @@ fn half_plane(above: &[Expr], s: &Expr) -> Option<Expr> {
     }
     // Re Log[a] = Log[Abs[a]], which matters unless a is a positive number
     fn size(e: &Expr) -> Expr {
-        match (&**e, e.args_of("Log")) {
+        match (e.node(), e.args_of("Log")) {
             (_, Some([x])) if number(x).is_none_or(|x| x <= 0.0) => call("Log", &[&call("Abs", &[x])]),
             (Node::Fn(h, a), _) => Expr::apply(h.clone(), a.iter().map(size).collect()),
             _ => e.clone(),
@@ -790,7 +790,7 @@ fn inverse(f: &Expr, s: &Expr, t: &Expr) -> Result<Outcome, String> {
     }
     // an impulse at 0 is part of the answer there
     let impulse = o.value.as_ref().is_some_and(|v| {
-        v.any(&mut |x| matches!(&**x, Node::Fn(h, a) if a[..] == [t.clone()] && (h.is_sym("DiracDelta") || h.args() == [sym("DiracDelta")])))
+        v.any(&mut |x| matches!(x.node(), Node::Fn(h, a) if a[..] == [t.clone()] && (h.is_sym("DiracDelta") || h.args() == [sym("DiracDelta")])))
     });
     o.conditions.extend(conds);
     Ok(o.when([call(if impulse { "GreaterEqual" } else { "Greater" }, &[t, &int(0)])]))
@@ -824,10 +824,10 @@ fn round_trip(g: &Expr, r: &RF, ctx: &Ctx, t: &Expr) -> Option<bool> {
 fn strip_deltas(g: &Expr, t: &Expr) -> (Expr, impl Fn(&Expr) -> Expr) {
     let (mut a, mut b) = (vec![], vec![]);
     for x in terms_keep(g) {
-        let hit = factors(&x).iter().find_map(|f| match &**f {
+        let hit = factors(&x).iter().find_map(|f| match f.node() {
             Node::Fn(h, v) if v[..] == [t.clone()] => {
                 if h.is_sym("DiracDelta") { Some((f.clone(), 0)) } else if h.args() == [sym("DiracDelta")] {
-                    match &**h {
+                    match h.node() {
                         Node::Fn(d, _) => d.args_of("Derivative").and_then(|v| v[0].as_i64()).map(|k| (f.clone(), k)),
                         _ => None,
                     }
@@ -847,12 +847,12 @@ fn strip_deltas(g: &Expr, t: &Expr) -> (Expr, impl Fn(&Expr) -> Expr) {
 
 /// Order of a derivative call: y[x] is 0, Derivative[k][y][x] is k. Returns (k, x).
 pub(crate) fn derivative_of(e: &Expr, y: &Expr) -> Option<(usize, Expr)> {
-    let Node::Fn(h, a) = &**e else { return None };
+    let Node::Fn(h, a) = e.node() else { return None };
     let [x] = &a[..] else { return None };
     if h == y {
         return Some((0, x.clone()));
     }
-    match &**h {
+    match h.node() {
         Node::Fn(d, f) if f[..] == [y.clone()] => Some((d.args_of("Derivative")?[0].as_i64()? as usize, x.clone())),
         _ => None,
     }
@@ -907,7 +907,7 @@ pub(crate) fn read_ode(eqs: &Expr, y: &Expr, t: &Expr) -> Result<LinearOde, Stri
 /// Solve a linear equation with constant coefficients and data at t = 0 by Laplace
 /// transform. Missing starting values stay as y[0], y'[0], ...
 pub fn laplace_solve(eqs: &Expr, y: &Expr, t: &Expr) -> Outcome {
-    let y = match &**y {
+    let y = match y.node() {
         Node::Fn(h, _) => h.clone(),
         _ => y.clone(),
     };

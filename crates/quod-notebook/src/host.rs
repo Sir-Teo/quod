@@ -298,7 +298,7 @@ fn plain_names(e: &Expr) -> Expr {
     if let Some([n, _]) = e.args_of("Pattern") {
         return n.clone();
     }
-    match &**e {
+    match e.node() {
         quod_expr::Node::Fn(h, a) => Expr::apply(plain_names(h), a.iter().map(plain_names).collect()),
         _ => e.clone(),
     }

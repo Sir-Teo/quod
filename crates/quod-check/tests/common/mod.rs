@@ -227,7 +227,7 @@ fn unknown(name: &str, k: i64, z: C) -> V {
     }
 }
 pub fn eval(e: &Expr, env: &[(&str, f64)]) -> V {
-    let (h, a) = match &**e {
+    let (h, a) = match e.node() {
         Node::Int(_) | Node::Rat(_) => {
             let r = e.as_rat()?;
             let x = r.to_f64();
@@ -248,7 +248,7 @@ pub fn eval(e: &Expr, env: &[(&str, f64)]) -> V {
     let v: Vec<C> = a.iter().map(|x| eval(x, env)).collect::<Option<_>>()?;
     let Some(h) = h.as_sym().map(|s| s.name()) else {
         // Derivative[k][f][u]
-        let Node::Fn(d, f) = &**h else { return None };
+        let Node::Fn(d, f) = h.node() else { return None };
         return unknown(f.first()?.as_sym()?.name(), d.args().first()?.as_i64()?, *v.first()?);
     };
     let one = real(1.0);

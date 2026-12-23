@@ -1,0 +1,276 @@
+//! The function table. One entry says everything Quod knows about a function; nothing else lists functions.
+//! Protection, argument counts, help, completion, derivatives, compiled numerics and the self-test all read it.
+//!
+//! A crate adds functions by exporting a `const` [`Package`]. All its fields are private to the entry and set by chained
+//! `const` methods, so a field added later breaks no crate written today.
+use crate::defs::{Defs, Serials};
+use crate::prov::Basis;
+use crate::{Cx, Kernel, Stop};
+use quod_check::Proof;
+use quod_expr::{sym, Expr, Sym};
+use std::sync::{Arc, OnceLock};
+
+/// How a function treats its arguments, with the names of the Wolfram Language.
+pub mod attr {
+    pub const HOLD_FIRST: u32 = 1;
+    pub const HOLD_REST: u32 = 2;
+    pub const HOLD_ALL: u32 = 3;
+    pub const COMPLETE: u32 = 4;
+    pub const HOLD_COMPLETE: u32 = 7;
+    pub const SEQ_HOLD: u32 = 8;
+    pub const FLAT: u32 = 16;
+    pub const ORDERLESS: u32 = 32;
+    pub const LISTABLE: u32 = 64;
+    pub const ONE_IDENTITY: u32 = 128;
+    pub const NUMERIC: u32 = 256;
+    pub const PROTECTED: u32 = 512;
+    pub const LOCKED: u32 = 1024;
+    /// Does more than give a value: assigns, or leaves a loop or a function. Whether such a call runs matters to what
+    /// comes after it, so the kernel has to know.
+    pub const ACTS: u32 = 4096;
+    /// Sorts, flattens and maps over lists itself.
+    pub const CANONICAL: u32 = 2048;
+    pub const NAMES: &[(&str, u32)] = &[
+        ("HoldAllComplete", HOLD_COMPLETE), ("HoldAll", HOLD_ALL), ("HoldFirst", HOLD_FIRST), ("HoldRest", HOLD_REST), ("SequenceHold", SEQ_HOLD), ("Flat", FLAT),
+        ("Orderless", ORDERLESS), ("Listable", LISTABLE), ("OneIdentity", ONE_IDENTITY), ("NumericFunction", NUMERIC), ("Protected", PROTECTED), ("Locked", LOCKED),
+    ];
+}
+
+/// What a built-in says about its call.
+#[non_exhaustive]
+pub enum Out {
+    /// The call stands for itself.
+    Same,
+    /// A value in normal form: evaluating it again would give itself.
+    Done(Expr),
+    /// Evaluate this instead.
+    Eval(Expr),
+    /// Evaluate this, then continue. It takes no room on the native stack, so it is the way for anything that may be
+    /// nested as deeply as the data; `Cx::value` is easier where the depth is small.
+    Then(Expr, Box<dyn Resume>),
+}
+/// The rest of a built-in that needed a value. What that value depended on is added to the result by the kernel.
+pub trait Resume: Send + Sync {
+    fn resume(self: Box<Self>, cx: &mut Cx, value: Expr) -> Result<Out, Stop>;
+}
+/// What a search for an answer found. There is no way to say "exact" without a proof.
+///
+/// The value may be any expression that means the answer: the kernel evaluates it. A search that finds its own question
+/// has found nothing.
+#[non_exhaustive]
+pub enum Found {
+    Nothing,
+    /// The kernel accepts it only if the entry's `answers` says that the proof is about this call and this value.
+    Proved(Expr, Proof),
+    /// `Basis::Exact` counts as `Unchecked` here.
+    Weak(Expr, Basis),
+}
+pub type Run = fn(&mut Cx, &[Expr]) -> Result<Out, Stop>;
+/// Gets the head, `F[data]`, and the arguments of `F[data][arguments]`.
+pub type OnHead = fn(&mut Cx, &Expr, &[Expr]) -> Result<Out, Stop>;
+pub type Search = fn(&mut Cx, &[Expr]) -> Result<Found, Stop>;
+/// Does this claim establish that the call with these arguments has this value? Small, and tested by the self-test.
+pub type Answers = fn(args: &[Expr], value: &Expr, claim: &Expr) -> bool;
+
+#[derive(Clone, Copy)]
+pub(crate) enum Imp {
+    /// Has meaning but no rule: `Rule`, `Blank`, a name from another field.
+    Inert,
+    /// Its rules are definitions: arithmetic, lists, strings.
+    Run(Basis, Run),
+    /// Anything that looks for an answer.
+    Search(Search, Answers),
+    /// Sees what each element depends on. Only this crate can make one.
+    Parts(fn(&mut Cx, &[crate::Val]) -> Result<Out, Stop>),
+    /// Control flow, scoping and definitions: part of the evaluator.
+    Core,
+}
+#[derive(Clone, Copy)]
+pub struct Function {
+    pub(crate) name: &'static str,
+    pub(crate) usage: &'static str,
+    pub(crate) examples: &'static [(&'static str, &'static str)],
+    pub(crate) attrs: u32,
+    pub(crate) arity: (usize, usize),
+    pub(crate) imp: Imp,
+    pub(crate) derivative: &'static [&'static str],
+    pub(crate) numeric: Option<&'static dyn quod_code::Numeric>,
+    pub(crate) on_head: Option<OnHead>,
+    pub(crate) binds: Option<fn(&[Expr]) -> Vec<Expr>>,
+    pub(crate) domain: &'static str,
+    pub(crate) revision: u32,
+}
+macro_rules! setters {
+    ($($(#[$d:meta])* $f:ident: $t:ty),* $(,)?) => {
+        $($(#[$d])* pub const fn $f(mut self, v: $t) -> Function { self.$f = v; self })*
+    };
+}
+impl Function {
+    pub const fn new(name: &'static str, usage: &'static str) -> Function {
+        Function { name, usage, examples: &[], attrs: attr::PROTECTED, arity: (0, usize::MAX), imp: Imp::Inert, derivative: &[], numeric: None, on_head: None, binds: None, domain: "", revision: 1 }
+    }
+    setters! {
+        /// Input and output; every one is a test.
+        examples: &'static [(&'static str, &'static str)],
+        /// Partial derivative in each argument, as pure functions: `["Cos[#]&"]`.
+        derivative: &'static [&'static str],
+        /// Where the value is defined, as a pure predicate in the arguments: `"# != 0 &"`. Empty means everywhere.
+        domain: &'static str,
+        /// Raise it whenever an answer may differ from what earlier versions gave.
+        revision: u32,
+    }
+    pub const fn attrs(mut self, a: u32) -> Function {
+        self.attrs |= a;
+        self
+    }
+    pub const fn args(mut self, min: usize, max: usize) -> Function {
+        self.arity = (min, max);
+        self
+    }
+    /// `by` is what its results rest on, if the function does not say something weaker during the call. `Basis::Exact`
+    /// claims that every result is a definition or exact arithmetic; it is written in the table so that it is reviewed.
+    pub const fn run(mut self, by: Basis, f: Run) -> Function {
+        self.imp = Imp::Run(by, f);
+        self
+    }
+    pub const fn search(mut self, f: Search, answers: Answers) -> Function {
+        self.imp = Imp::Search(f, answers);
+        self
+    }
+    /// Values in the kinds of number the function can be computed in, for as many arguments as `args` says. The
+    /// evaluator uses them for machine numbers where `run` or `search` had nothing to say, and so do compiled formulas,
+    /// plots and the self-test, which compares them with `derivative`.
+    pub const fn numeric(mut self, f: &'static dyn quod_code::Numeric) -> Function {
+        self.numeric = Some(f);
+        self.attrs |= attr::LISTABLE | attr::NUMERIC;
+        self
+    }
+    /// What `F[data][x]` does, where `F` is this function: values that are functions themselves.
+    pub const fn on_head(mut self, f: OnHead) -> Function {
+        self.on_head = Some(f);
+        self
+    }
+    /// Variables of the arguments that the answer does not speak about: `x` in an integral over `x` from 0 to 1.
+    /// Where the arguments are undefined then is not a condition on the answer if it mentions them.
+    pub const fn binds(mut self, f: fn(&[Expr]) -> Vec<Expr>) -> Function {
+        self.binds = Some(f);
+        self
+    }
+    pub(crate) const fn core(mut self) -> Function {
+        self.imp = Imp::Core;
+        self
+    }
+    pub(crate) const fn parts(mut self, f: fn(&mut Cx, &[crate::Val]) -> Result<Out, Stop>) -> Function {
+        self.imp = Imp::Parts(f);
+        self
+    }
+    pub fn name(&self) -> &'static str {
+        self.name
+    }
+    pub fn usage(&self) -> &'static str {
+        self.usage
+    }
+    pub fn shown(&self) -> &'static [(&'static str, &'static str)] {
+        self.examples
+    }
+    pub fn revised(&self) -> u32 {
+        self.revision
+    }
+    pub fn derivatives(&self) -> &'static [&'static str] {
+        self.derivative
+    }
+    pub(crate) fn takes(&self, n: usize) -> bool {
+        self.arity.0 <= n && n <= self.arity.1
+    }
+    pub fn arity(&self) -> (usize, usize) {
+        self.arity
+    }
+}
+#[derive(Clone, Copy)]
+pub struct Package {
+    pub name: &'static str,
+    pub version: &'static str,
+    pub functions: &'static [Function],
+    /// Definitions written in the language itself, also for functions of the table. Run once, when the table is made;
+    /// afterwards these functions are protected like any other.
+    pub prelude: &'static str,
+}
+
+struct Entry {
+    f: Function,
+    domain: Option<Expr>,
+}
+/// Built once and then shared read-only between kernels and threads.
+#[derive(Default)]
+pub struct Registry {
+    /// By number of the symbol, in groups of 64, because the numbers grow with every name the program ever sees.
+    by_id: Vec<Option<Box<Group>>>,
+    packages: Vec<(&'static str, &'static str)>,
+    /// The definitions of the preludes, from which every kernel starts.
+    pub(crate) start: OnceLock<(Defs, Serials)>,
+}
+type Group = [Option<Box<Entry>>; 64];
+impl Registry {
+    pub fn new(packages: &[Package]) -> Result<Arc<Registry>, String> {
+        let mut r = Registry::default();
+        for p in packages {
+            r.packages.push((p.name, p.version));
+            for f in p.functions {
+                let id = Sym::new(f.name).id();
+                if r.by_id.len() <= id / 64 {
+                    r.by_id.resize_with(id / 64 + 1, || None);
+                }
+                let read = |s: &str| quod_expr::parse(s).map_err(|e| format!("{}: {s}: {}", f.name, e.msg));
+                let domain = if f.domain.is_empty() { None } else { Some(read(f.domain)?) };
+                f.derivative.iter().try_for_each(|d| read(d).map(drop))?;
+                let place = &mut r.by_id[id / 64].get_or_insert_with(|| Box::new([const { None }; 64]))[id % 64];
+                if place.replace(Box::new(Entry { f: *f, domain })).is_some() {
+                    return Err(format!("{} is defined twice, the second time by {}", f.name, p.name));
+                }
+            }
+        }
+        let r = Arc::new(r);
+        let mut k = Kernel::new(r.clone());
+        for p in packages.iter().filter(|p| !p.prelude.is_empty()) {
+            k.prelude(p.prelude).map_err(|e| format!("the prelude of {}: {e}", p.name))?;
+        }
+        let _ = r.start.set(k.into_start());
+        Ok(r)
+    }
+    /// Names and versions of the packages.
+    pub fn packages(&self) -> &[(&'static str, &'static str)] {
+        &self.packages
+    }
+    #[inline]
+    fn entry(&self, s: Sym) -> Option<&Entry> {
+        if s.serial() != 0 { None } else { self.by_id.get(s.id() / 64)?.as_ref()?[s.id() % 64].as_deref() }
+    }
+    #[inline]
+    pub fn get(&self, s: Sym) -> Option<&Function> {
+        self.entry(s).map(|e| &e.f)
+    }
+    /// Where the call of `s` with these arguments is defined.
+    pub(crate) fn domain(&self, s: Sym, args: &[Expr]) -> Option<Expr> {
+        let e = self.entry(s)?;
+        let body = e.domain.as_ref()?.args().first()?;
+        if !e.f.takes(args.len()) {
+            return None;
+        }
+        let slot = |t: &Expr| t.args_if(sym::SLOT)?.first()?.as_i64().and_then(|k| args.get(usize::try_from(k - 1).ok()?)).cloned();
+        Some(body.rebuild_with(&slot, &mut |e| e))
+    }
+    /// What `quod_code::compile` asks for: the numeric function for a head and a number of arguments.
+    pub fn numeric(&self, head: &Expr, n: usize) -> Option<quod_code::Func> {
+        self.get(head.as_sym()?).filter(|f| f.takes(n))?.numeric.map(quod_code::Func::Known)
+    }
+    pub fn all(&self) -> impl Iterator<Item = &Function> {
+        self.by_id.iter().flatten().flat_map(|g| g.iter().flatten()).map(|e| &e.f)
+    }
+    /// Names for completion: those that start with the text, then those that contain it.
+    pub fn complete(&self, part: &str) -> Vec<&'static str> {
+        let low = part.to_lowercase();
+        let mut v: Vec<_> = self.all().map(|f| (f.name.to_lowercase(), f.name)).filter(|n| n.0.contains(&low)).map(|(l, n)| (!l.starts_with(&low), n)).collect();
+        v.sort();
+        v.into_iter().map(|x| x.1).collect()
+    }
+}

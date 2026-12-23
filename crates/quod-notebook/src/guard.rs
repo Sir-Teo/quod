@@ -42,7 +42,7 @@ pub fn variables(e: &Expr) -> Vec<Variable> {
     v
 }
 fn walk(e: &Expr, bound: &mut Vec<&'static str>, out: &mut Vec<Variable>) {
-    let Node::Fn(head, a) = &**e else { return };
+    let Node::Fn(head, a) = e.node() else { return };
     let h = head.as_sym().map_or("", |s| s.name());
     let n = bound.len();
     let name = |x: &Expr| x.as_sym().map(|s| s.name()).filter(|n| !quod_expr::is_constant(n));

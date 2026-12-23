@@ -539,7 +539,7 @@ pub fn settled(c: &Expr) -> Option<bool> {
 /// Whole-number functions and cases at known values: Mod, Floor, Boole, If, Piecewise, ...
 /// `None` if a case cannot be decided.
 pub fn evaluate(e: &Expr) -> Option<Expr> {
-    let Node::Fn(h, a) = &**e else { return Some(e.clone()) };
+    let Node::Fn(h, a) = e.node() else { return Some(e.clone()) };
     let name = h.as_sym().map_or("", |s| s.name());
     match (name, &a[..]) {
         ("Boole", [c]) => return Some(int(settled(&inside(c)?)? as i64)),

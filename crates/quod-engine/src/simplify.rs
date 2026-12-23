@@ -91,7 +91,7 @@ impl Conv {
         if let Some(r) = e.as_rat() {
             return Some((Poly::constant(r), Poly::one()));
         }
-        match &**e {
+        match e.node() {
             Node::Real(_) | Node::Dec(..) | Node::Str(_) | Node::Int(_) | Node::Rat(_) => return None,
             Node::Sym(y) => {
                 if matches!(y.name(), "Infinity" | "ComplexInfinity" | "Indeterminate") {
@@ -563,7 +563,7 @@ pub fn to_sincos(e: &Expr) -> Expr {
 }
 /// Bottom-up rewriting; `g` returns None to leave a node unchanged.
 pub fn map(e: &Expr, g: &dyn Fn(&Expr) -> Option<Expr>) -> Expr {
-    let e = match &**e {
+    let e = match e.node() {
         Node::Fn(h, a) => {
             let v: Vec<Expr> = a.iter().map(|t| map(t, g)).collect();
             match h.as_sym() {
@@ -693,7 +693,7 @@ fn pythagoras(e: &Expr) -> Vec<Expr> {
     out
 }
 fn cost(e: &Expr) -> usize {
-    match &**e {
+    match e.node() {
         Node::Int(n) => 1 + n.bits() / 12 + n.is_neg() as usize,
         Node::Rat(r) => 2 + (r.num().bits() + r.den().bits()) / 12,
         Node::Fn(_, a) => 1 + a.iter().map(cost).sum::<usize>(),
@@ -725,7 +725,7 @@ pub fn simplify(e: &Expr) -> Expr {
         return e.clone();
     }
     let args: Vec<Expr> = e.args().iter().map(simplify).collect();
-    let mut best = match &**e {
+    let mut best = match e.node() {
         Node::Fn(h, _) => match h.as_sym() {
             Some(n) => crate::funcs::apply(n.name(), args),
             None => Expr::apply(h.clone(), args),
@@ -850,7 +850,7 @@ pub fn is_zero(e: &Expr) -> bool {
         return r.is_zero();
     }
     if e.is_atom() {
-        return matches!(&**e, Node::Real(x) if *x == 0.0);
+        return matches!(e.node(), Node::Real(x) if *x == 0.0);
     }
     if e.variables().is_empty() {
         if let Some(v) = numeric::eval(e, &[]) {

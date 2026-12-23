@@ -505,7 +505,7 @@ fn check(f: &Expr, v: &Expr, t: &Expr, w: &Expr, conds: &[Expr], principal: bool
     seen.then_some(true)
 }
 fn strip(e: &Expr) -> Expr {
-    match &**e {
+    match e.node() {
         Node::Fn(h, _) if h.is_sym("DiracDelta") || h.args() == [sym("DiracDelta")] => int(0),
         Node::Fn(h, a) => Expr::apply(h.clone(), a.iter().map(strip).collect()),
         _ => e.clone(),
@@ -598,7 +598,7 @@ pub fn fourier_with(f: &Expr, t: &Expr, w: &Expr, a: &Expr, b: &Expr) -> Outcome
 /// DiracDelta[-w - a] = DiracDelta[w + a]; DiracDelta[c w] = DiracDelta[w]/|c|.
 fn even_impulses(e: &Expr) -> Expr {
     fn go(e: &Expr) -> Expr {
-        let Node::Fn(h, a) = &**e else { return e.clone() };
+        let Node::Fn(h, a) = e.node() else { return e.clone() };
         let order = if h.is_sym("DiracDelta") { Some(0) } else if h.args() == [sym("DiracDelta")] { h_order(h) } else { None };
         if let (Some(k), [x]) = (order, &a[..]) {
             let ts = terms(x);
@@ -617,7 +617,7 @@ fn even_impulses(e: &Expr) -> Expr {
     util::tidy(&go(e))
 }
 fn h_order(h: &Expr) -> Option<i64> {
-    let Node::Fn(d, _) = &**h else { return None };
+    let Node::Fn(d, _) = h.node() else { return None };
     d.args_of("Derivative")?.first()?.as_i64()
 }
 fn numeric_factor(e: &Expr) -> (Expr, Expr) {

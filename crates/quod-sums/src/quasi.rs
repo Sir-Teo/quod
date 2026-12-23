@@ -116,7 +116,7 @@ pub fn quasi(ctx: &mut Ctx, e: &Expr, t: &Expr) -> Option<Quasi> {
     if !e.contains(t) {
         return Some(vec![term(constant(ctx, e)?, Cx::int(0))]);
     }
-    let Node::Fn(h, a) = &**e else { return None };
+    let Node::Fn(h, a) = e.node() else { return None };
     match (h.as_sym()?.name(), &a[..]) {
         ("Plus", _) => {
             let mut out = vec![];

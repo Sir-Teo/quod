@@ -72,7 +72,7 @@ pub fn call(e: &Expr) -> Option<Outcome> {
     if let Some(why) = a.iter().enumerate().find_map(|(i, x)| defect(x, i > 0 || data || equations)) {
         return Some(Outcome::refused(why).read(e.to_string()));
     }
-    if !data && a.first().is_some_and(|f| f.any(&mut |x| matches!(&**x, Node::Real(_) | Node::Dec(..)))) {
+    if !data && a.first().is_some_and(|f| f.any(&mut |x| matches!(x.node(), Node::Real(_) | Node::Dec(..)))) {
         return Some(Outcome::refused("the formula contains rounded decimals; write them as fractions, 1/2 instead of 0.5, to get an exact answer").read(e.to_string()));
     }
     let mut o = answer(h, a, e);
@@ -101,7 +101,7 @@ pub fn call(e: &Expr) -> Option<Outcome> {
 /// Input that is not a formula: undefined values, stray truth values and lists, division by 0.
 /// `top` marks the places where lists, equations and infinite limits belong.
 fn defect(e: &Expr, top: bool) -> Option<String> {
-    let Node::Fn(h, a) = &**e else {
+    let Node::Fn(h, a) = e.node() else {
         return match e.as_sym().map(|s| s.name()) {
             Some(n @ ("Indeterminate" | "ComplexInfinity" | "Infinity" | "Undefined")) => Some(format!("{n} is not a number, so it cannot be part of the formula")),
             Some(n @ ("True" | "False")) => Some(format!("{n} is a truth value, not a number")),

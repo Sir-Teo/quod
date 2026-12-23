@@ -108,7 +108,7 @@ fn opaque(h: &str, a: &[C]) -> C {
 }
 /// Value of e; unknown symbols come from `env`.
 pub fn eval(e: &Expr, env: &[(Expr, f64)]) -> Option<C> {
-    let (h, a) = match &**e {
+    let (h, a) = match e.node() {
         Node::Int(n) => return Some(c(n.to_f64(), 0.0)),
         Node::Rat(r) | Node::Dec(r, _) => return Some(c(r.to_f64(), 0.0)),
         Node::Real(x) => return Some(c(*x, 0.0)),

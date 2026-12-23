@@ -250,7 +250,7 @@ fn as_list(e: &Expr) -> Vec<Expr> {
     }
 }
 fn is_call(e: &Expr, a: &Expr) -> bool {
-    matches!(&**e, quod_expr::Node::Fn(h, v) if h == a && v.len() == 1)
+    matches!(e.node(), quod_expr::Node::Fn(h, v) if h == a && v.len() == 1)
 }
 fn has_call(e: &Expr, a: &Expr) -> bool {
     e.any(&mut |x| is_call(x, a))
@@ -331,7 +331,7 @@ fn values_at(e: &Expr, n: &Expr, ctx: &mut Ctx, m: i64) -> Option<RF> {
 
 /// Solve a linear recurrence for a[n]. `a` may be given as `a` or `a[n]`.
 pub fn rsolve(eqs: &Expr, a: &Expr, n: &Expr) -> Outcome {
-    let a = match &**a {
+    let a = match a.node() {
         quod_expr::Node::Fn(h, _) => h.clone(),
         _ => a.clone(),
     };
@@ -504,8 +504,8 @@ fn constant_coefficients(r: &mut Recurrence, n: &Expr) -> Result<Option<Outcome>
     Ok(Some(out))
 }
 fn cos_to_sin(e: &Expr) -> Expr {
-    match &**e {
-        quod_expr::Node::Fn(h, a) if h.is_sym("Cos") => Expr::call("Sin", a.clone()),
+    match e.node() {
+        quod_expr::Node::Fn(h, a) if h.is_sym("Cos") => Expr::call("Sin", a.to_vec()),
         quod_expr::Node::Fn(h, a) if h.is_sym("Times") => Expr::apply(h.clone(), a.iter().map(cos_to_sin).collect()),
         _ => e.clone(),
     }
@@ -777,7 +777,7 @@ fn divide_and_conquer(eqs: &Expr, a: &Expr, n: &Expr) -> Option<Outcome> {
             if e == m {
                 return logn.clone();
             }
-            match &**e {
+            match e.node() {
                 quod_expr::Node::Fn(h, a) => util::tidy(&Expr::apply(h.clone(), a.iter().map(|x| back(x, m, n, q, logn)).collect())),
                 _ => e.clone(),
             }

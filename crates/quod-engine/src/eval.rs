@@ -2,9 +2,10 @@
 use crate::arith::*;
 use crate::pattern::{fill, first_match, head_of};
 use crate::{diff, discrete, funcs, integrate, numeric, ode, series, simplify as sp, solve};
-use quod_expr::{cmp, Expr, Node, Sym};
+use quod_expr::{cmp, sym, Expr, Node, Sym};
 use quod_num::{prime, work, Int, Rat};
 use std::collections::HashMap;
+use std::sync::Arc;
 
 pub enum Stop {
     Error(String),
@@ -20,7 +21,8 @@ fn err<T>(m: impl Into<String>) -> Result<T, Stop> {
 
 pub struct Engine {
     own: HashMap<Sym, Expr>,
-    down: HashMap<Sym, Vec<(Expr, Expr)>>,
+    /// Shared, so that a call can go through its rules while they are being redefined.
+    down: HashMap<Sym, Arc<Vec<(Expr, Expr)>>>,
     depth: usize,
     pub ops: u64,
     pub limit: u64,
@@ -89,7 +91,7 @@ impl Engine {
         if self.ops > self.limit || !work::spend(150) {
             return err("This computation was stopped because it ran too long");
         }
-        match &**e {
+        match e.node() {
             Node::Sym(s) => match self.own.get(s).cloned() {
                 Some(v) if v != *e => self.nested(&v),
                 _ => Ok(e.clone()),
@@ -103,7 +105,7 @@ impl Engine {
             return err("Recursion went too deep. Is a base case missing?");
         }
         self.depth += 1;
-        let r = match &**e {
+        let r = match e.node() {
             Node::Fn(h, a) => self.call(e, h, a),
             _ => self.eval(e),
         };
@@ -145,14 +147,14 @@ impl Engine {
         let now = Expr::apply(h.clone(), args.clone());
         // User definitions attach to the outermost symbol, so f[x_][y_] := ... works too.
         let mut base = h.clone();
-        while let Node::Fn(g, _) = &*base.clone() {
+        while let Node::Fn(g, _) = base.clone().node() {
             base = g.clone();
         }
         if let Some(sym) = base.as_sym() {
             if let Some(rules) = self.down.get(&sym).cloned() {
-                for (p, rhs) in rules {
-                    if let Some(b) = first_match(self, &p, &now) {
-                        return match self.eval(&fill(&rhs, &b)) {
+                for (p, rhs) in rules.iter() {
+                    if let Some(b) = first_match(self, p, &now) {
+                        return match self.eval(&fill(rhs, &b)) {
                             Err(Stop::Return(v)) => Ok(v),
                             r => r,
                         };
@@ -171,7 +173,7 @@ impl Engine {
     }
     fn apply_other(&mut self, h: &Expr, args: Vec<Expr>) -> R {
         // Derivative[n][f][x] for a defined f
-        if let (Node::Fn(d, g), [x]) = (&**h, &args[..]) {
+        if let (Node::Fn(d, g), [x]) = (h.node(), &args[..]) {
             if d.head_name() == Some("Derivative") && g.len() == 1 {
                 let n = d.args()[0].as_i64().unwrap_or(1);
                 let v = self.fresh("x");
@@ -195,7 +197,7 @@ impl Engine {
                     (Some("Slot"), [n]) => n.as_i64().and_then(|n| a.get(n as usize - 1).cloned()).unwrap_or_else(|| e.clone()),
                     (Some("SlotSequence"), [n]) => Expr::call("Sequence", a.get(n.as_i64().unwrap_or(1) as usize - 1..).unwrap_or(&[]).to_vec()),
                     (Some("Function"), [_]) => e.clone(),
-                    _ => match &**e {
+                    _ => match e.node() {
                         Node::Fn(h, v) => Expr::apply(slots(h, a), v.iter().map(|x| slots(x, a)).collect()),
                         _ => e.clone(),
                     },
@@ -218,7 +220,7 @@ impl Engine {
         Ok(if v.is_sym("True") { Some(true) } else if v.is_sym("False") { Some(false) } else { None })
     }
     fn assign(&mut self, l: &Expr, r: &Expr, delayed: bool) -> Result<(), Stop> {
-        match &**l {
+        match l.node() {
             Node::Sym(s) => {
                 if is_protected(s.name()) {
                     return err(protected_message(s.name()));
@@ -241,10 +243,10 @@ impl Engine {
                 let idx: Result<Vec<Expr>, Stop> = a[1..].iter().map(|x| self.eval(x)).collect();
                 fn put(e: &Expr, ix: &[Expr], v: &Expr) -> Option<Expr> {
                     let Some(i0) = ix.first() else { return Some(v.clone()) };
-                    let Node::Fn(h, a) = &**e else { return None };
+                    let Node::Fn(h, a) = e.node() else { return None };
                     let n = i0.as_i64()?;
                     let k = if n < 0 { a.len() as i64 + n } else { n - 1 };
-                    let mut a = a.clone();
+                    let mut a = a.to_vec();
                     let slot = a.get_mut(usize::try_from(k).ok()?)?;
                     *slot = put(slot, &ix[1..], v)?;
                     Some(Expr::apply(h.clone(), a))
@@ -259,7 +261,7 @@ impl Engine {
                     _ => (l.clone(), (l.clone(), r.clone())),
                 };
                 let mut base = rhs.0.clone();
-                while let Node::Fn(g, _) = &*base.clone() {
+                while let Node::Fn(g, _) = base.clone().node() {
                     base = g.clone();
                 }
                 let Some(y) = base.as_sym() else { return err("This can't be given a definition") };
@@ -269,20 +271,20 @@ impl Engine {
                 let general = |p: &Expr| {
                     let mut n = 0;
                     p.any(&mut |t| {
-                        n += match t.head_name() {
-                            Some("Blank") => if t.args().is_empty() { 10 } else { 5 },
-                            Some("BlankSequence" | "BlankNullSequence") => 100,
-                            Some("Condition") => -3,
+                        n += match t.head_sym() {
+                            Some(sym::BLANK) => if t.args().is_empty() { 10 } else { 5 },
+                            Some(sym::BLANK_SEQ | sym::BLANK_NULL_SEQ) => 100,
+                            Some(sym::CONDITION) => -3,
                             _ => 0,
                         };
                         false
                     });
                     n
                 };
-                let rules = self.down.entry(y).or_default();
+                let rules = Arc::make_mut(self.down.entry(y).or_default());
                 rules.retain(|(p, _)| *p != pat);
                 rules.push((pat, rhs.1));
-                rules.sort_by_key(|(p, _)| general(p)); // specific definitions first
+                rules.sort_by_cached_key(|(p, _)| general(p)); // specific definitions first
                 Ok(())
             }
             _ => err("The left side of an assignment must be a name or a pattern"),
@@ -295,7 +297,7 @@ impl Engine {
                 return self.eval(&fill(r, &b));
             }
         }
-        match &**e {
+        match e.node() {
             Node::Fn(h, a) => {
                 let h = self.replace(h, rules)?;
                 let v: Result<Vec<Expr>, Stop> = a.iter().map(|x| self.replace(x, rules)).collect();
@@ -363,7 +365,7 @@ impl Engine {
         match (h, a) {
             // ----- definitions and scoping -----
             ("Set", [l, r]) => {
-                let l2 = match &**l {
+                let l2 = match l.node() {
                     Node::Fn(h, v) if !h.is_sym("List") && !h.is_sym("Part") => {
                         let v: Result<Vec<Expr>, Stop> = v.iter().map(|x| self.eval(x)).collect();
                         Expr::apply(h.clone(), v?)
@@ -636,7 +638,7 @@ impl Engine {
             }
             // ----- functional programming -----
             ("Map", [g, l]) => {
-                let Node::Fn(k, v) = &**l else { return some(l.clone()) };
+                let Node::Fn(k, v) = l.node() else { return some(l.clone()) };
                 let v: Result<Vec<Expr>, Stop> = v.iter().map(|x| self.apply(g, vec![x.clone()])).collect();
                 return self.eval(&Expr::apply(k.clone(), v?)).map(Some);
             }
@@ -938,7 +940,7 @@ impl Engine {
                 some(Expr::list(vec![Expr::call("Rule", vec![x.clone(), Expr::real(t)])]))
             }
             ("DSolve", [e, y, x]) => {
-                let (y0, applied) = match &**y {
+                let (y0, applied) = match y.node() {
                     Node::Fn(h, _) => (h.clone(), y.clone()),
                     _ => (y.clone(), Expr::apply(y.clone(), vec![x.clone()])),
                 };
@@ -1015,7 +1017,7 @@ impl Engine {
                 Ok(ps.and_then(|p| quod_poly::groebner(&p, 5000)).map(|g| Expr::list(g.iter().rev().map(|p| c.expr(p)).collect())))
             }
             ("N", [e, rest @ ..]) => {
-                if let Node::Fn(k, v) = &**e {
+                if let Node::Fn(k, v) = e.node() {
                     if matches!(k.as_sym().map(|s| s.name()), Some("List" | "Rule" | "Equal" | "Plus")) && (!e.variables().is_empty() || k.is_sym("List")) {
                         let v: Result<Vec<Expr>, Stop> = v
                             .iter()
@@ -1053,7 +1055,7 @@ impl Engine {
                     if let Some(v) = numeric::eval(e, &[]).filter(|v| v.finite()) {
                         return numeric::complex_expr(v);
                     }
-                    match &**e {
+                    match e.node() {
                         Node::Fn(h, a) => {
                             let keep = h.is_sym("Power");
                             Expr::apply(h.clone(), a.iter().enumerate().map(|(k, x)| if keep && k == 1 && x.as_int().is_some() { x.clone() } else { go(x) }).collect())
@@ -1260,7 +1262,7 @@ fn arity_message(name: &str, n: usize) -> Option<String> {
 pub fn arity_error(e: &Expr) -> Option<String> {
     let mut out = None;
     e.any(&mut |t| {
-        if let Node::Fn(h, a) = &**t {
+        if let Node::Fn(h, a) = t.node() {
             if let Some(n) = h.as_sym() {
                 out = arity_message(n.name(), a.len());
             }
@@ -1274,12 +1276,12 @@ pub fn arity_error(e: &Expr) -> Option<String> {
 /// that Quod could not differentiate. Unevaluated mathematical functions (Sin[1], Zeta[3]) and
 /// unknown user functions are values, not undone work.
 pub fn is_unevaluated(e: &Expr) -> bool {
-    let Node::Fn(h, a) = &**e else { return false };
+    let Node::Fn(h, a) = e.node() else { return false };
     let undone = match h.as_sym().map(|s| s.name()) {
         Some("Hold" | "HoldForm") => return false, // held on purpose
         Some(n) => builtin_info(n).is_some_and(|b| b.2 == Operation) || NOT_YET.split(' ').any(|w| w == n),
         // Derivative[n][f] applied to arguments
-        None => match &**h {
+        None => match h.node() {
             Node::Fn(d, g) if d.head_name() == Some("Derivative") && !a.is_empty() => {
                 g.first().and_then(|f| f.as_sym()).is_some_and(|f| builtin_info(f.name()).is_some() || FOREIGN.split(' ').any(|w| w == f.name()))
             }
@@ -1293,7 +1295,7 @@ fn protected_message(n: &str) -> String {
     format!("{n} is {what} and can't be redefined. Choose another name, such as my{n}")
 }
 pub fn text(e: &Expr) -> String {
-    if let Node::Str(t) = &**e { t.clone() } else { e.to_string() }
+    if let Node::Str(t) = e.node() { t.to_string() } else { e.to_string() }
 }
 fn num_cmp(a: &Expr, b: &Expr) -> std::cmp::Ordering {
     match compare("Less", a, b) {
@@ -1315,7 +1317,7 @@ fn compare(h: &str, a: &Expr, b: &Expr) -> Option<bool> {
         let r = if x.len() != y.len() { Some(false) } else { x.iter().zip(y).try_fold(true, |r, (p, q)| Some(r && compare("Equal", p, q)?)) };
         return r.map(|v| v == (h == "Equal"));
     }
-    if matches!((&**a, &**b), (Node::Str(_), Node::Str(_))) {
+    if matches!((a.node(), b.node()), (Node::Str(_), Node::Str(_))) {
         return match h { "Equal" => Some(false), "Unequal" => Some(true), _ => None };
     }
     let inf = |e: &Expr| if e.is_sym("Infinity") { Some(1) } else if is_neg_infinity(e) { Some(-1) } else if numeric::real(e).is_some() { Some(0) } else { None };
@@ -1371,7 +1373,7 @@ fn part(e: &Expr, ix: &[Expr]) -> Option<Expr> {
 fn lists(h: &str, a: &[Expr]) -> Option<Expr> {
     let l0 = a.first().map(|x| x.args());
     let is_list = a.first().is_some_and(|x| x.args_of("List").is_some());
-    let same = |v: Vec<Expr>| match &*a[0] {
+    let same = |v: Vec<Expr>| match a[0].node() {
         Node::Fn(h, _) => Expr::apply(h.clone(), v),
         _ => Expr::list(v),
     };
@@ -1535,10 +1537,13 @@ fn numbers(h: &str, a: &[Expr]) -> Option<Expr> {
         ("NumericQ", [x]) => return yes(numeric::eval(x, &[]).is_some_and(|v| v.finite())),
         ("ListQ", [x]) => return yes(x.args_of("List").is_some()),
         ("AtomQ", [x]) => return yes(x.is_atom()),
-        ("StringQ", [x]) => return yes(matches!(&**x, Node::Str(_))),
+        ("StringQ", [x]) => return yes(matches!(x.node(), Node::Str(_))),
         ("EvenQ", [_]) => return yes(n.is_some_and(|n| n.is_even())),
         ("OddQ", [_]) => return yes(n.is_some_and(|n| !n.is_even())),
-        ("PrimeQ", [_]) => return yes(n.is_some_and(prime::is_prime)),
+        ("PrimeQ", [_]) => return yes(match n {
+            Some(n) => prime::is_prime(n)?,
+            None => false,
+        }),
         ("Positive" | "Negative", [x]) => return yes(numeric::sign_real(x)? == if h == "Positive" { 1 } else { -1 }),
         ("Prime", [x]) => {
             let k = usize::try_from(x.as_i64()?).ok().filter(|k| (1..=2_000_000).contains(k))?;
@@ -1546,7 +1551,7 @@ fn numbers(h: &str, a: &[Expr]) -> Option<Expr> {
             i(sieve(m).into_iter().nth(k - 1)? as i64)
         }
         ("PrimePi", [x]) => i(sieve(usize::try_from(f("Floor", x).as_i64()?).ok().filter(|n| *n <= 50_000_000)?).len() as i64),
-        ("NextPrime", [_]) => Expr::int(prime::next_prime(n?)),
+        ("NextPrime", [_]) => Expr::int(prime::next_prime(n?)?),
         ("IntegerDigits", [_, rest @ ..]) => {
             let b = rest.first().map_or(Some(10), |b| b.as_i64()).filter(|b| *b > 1)? as u64;
             // Divide and conquer, so that a million digits take a moment rather than an hour.
@@ -1579,7 +1584,7 @@ fn numbers(h: &str, a: &[Expr]) -> Option<Expr> {
             let b = rest.first().cloned().unwrap_or(i(10));
             x.args().iter().fold(i(0), |s, d| add(&mul(&s, &b), d))
         }
-        ("Rationalize", [x]) => match &**x {
+        ("Rationalize", [x]) => match x.node() {
             Node::Real(v) => {
                 // Simplest continued-fraction convergent that rounds to the same float
                 let (mut y, mut p0, mut q0, mut p1, mut q1) = (*v, Int::ZERO, Int::ONE, Int::ONE, Int::ZERO);
@@ -1643,7 +1648,7 @@ pub fn factorization_complete(n: &Expr, r: &Expr) -> bool {
     for t in v {
         let Some([p, k]) = t.args_of("List") else { return false };
         let (Some(p), Some(k)) = (p.as_int(), k.as_i64()) else { return false };
-        if !(p.is_one() || *p == Int::from(-1) || prime::is_prime(p)) {
+        if !(p.is_one() || *p == Int::from(-1) || prime::is_prime(p) == Some(true)) {
             return false;
         }
         prod = prod * Rat::from(p.clone()).pow(k);

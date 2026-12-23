@@ -1037,7 +1037,7 @@ impl Session {
         let Some([l, _]) = e.args_of("SetDelayed").or(e.args_of("Set")) else { return Ok(e.clone()) };
         let (c, names) = guard::clause(l);
         let mut f = l.clone();
-        while let quod_expr::Node::Fn(h, _) = &*f.clone() {
+        while let quod_expr::Node::Fn(h, _) = f.clone().node() {
             f = h.clone();
         }
         let Some(f) = f.as_sym().map(|s| s.name()).filter(|_| !names.is_empty()) else { return Ok(e.clone()) };
@@ -1095,7 +1095,7 @@ impl Session {
         if e.is_atom() {
             return Ok(e.clone());
         }
-        let quod_expr::Node::Fn(h, a) = &**e else { return Ok(e.clone()) };
+        let quod_expr::Node::Fn(h, a) = e.node() else { return Ok(e.clone()) };
         Ok(Expr::apply(self.fill(run, h)?, a.iter().map(|x| self.fill(run, x)).collect::<Result<_, _>>()?))
     }
     /// Write exact values of other cells into a computation. The engine can check an answer

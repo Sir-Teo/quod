@@ -7,7 +7,7 @@ fn main() {
             Err(e) => println!("  cannot read this: {e:?}"),
             Ok(e) => match {
                 let t = std::time::Instant::now();
-                let r = std::panic::catch_unwind(|| quod_sums::call(&e));
+                let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| quod_sums::call(&e)));
                 let s = t.elapsed().as_secs_f64();
                 if s > 0.5 {
                     eprintln!("SLOW {s:.1} s: {l}");

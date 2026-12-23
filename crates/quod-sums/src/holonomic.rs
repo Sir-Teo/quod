@@ -729,7 +729,7 @@ fn read_somewhere(e: &Expr, x: &Expr, suits: impl Fn(&Result<Span, String>) -> b
     if x.as_sym().is_none() {
         return Err("the variable must be a symbol".into());
     }
-    if e.any(&mut |y| matches!(&**y, quod_expr::Node::Real(_) | quod_expr::Node::Dec(..))) {
+    if e.any(&mut |y| matches!(y.node(), quod_expr::Node::Real(_) | quod_expr::Node::Dec(..))) {
         return Err("approximate numbers cannot be used in an exact proof; write them as fractions".into());
     }
     let mut err = String::new();

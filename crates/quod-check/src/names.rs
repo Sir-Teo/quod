@@ -107,7 +107,7 @@ pub(crate) fn formal_head(h: &Expr) -> Option<(Expr, i64)> {
     if let Some(s) = h.as_sym() {
         return formal(s.name()).then(|| (h.clone(), 0));
     }
-    let quod_expr::Node::Fn(d, f) = &**h else { return None };
+    let quod_expr::Node::Fn(d, f) = h.node() else { return None };
     match (d.args_of("Derivative")?, &f[..]) {
         ([k], [f]) if f.as_sym().is_some_and(|s| formal(s.name())) => Some((f.clone(), k.as_i64().filter(|k| (1..1000).contains(k))?)),
         _ => None,
@@ -121,7 +121,7 @@ pub(crate) fn opaque(h: &Expr, n: usize) -> bool {
 /// Is every part of `e` something with a definite meaning here: exact numbers, symbols that
 /// stand for numbers, and known functions with the right number of arguments?
 pub(crate) fn meaningful(e: &Expr) -> bool {
-    match &**e {
+    match e.node() {
         quod_expr::Node::Fn(h, a) => {
             let known = h.is_sym("List") || opaque(h, a.len()) || h.as_sym().is_some_and(|s| REWRITTEN.iter().any(|v| v.0 == s.name() && (v.1..=v.2).contains(&a.len())));
             known && a.iter().all(meaningful)

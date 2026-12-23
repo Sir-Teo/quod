@@ -1,4 +1,4 @@
-//! Asks one question per line of standard input: `cargo run -p quod-life --example ask -- 2026-12-23 < questions`
+//! Asks one question per line of standard input: `cargo run -p quod-life --example life -- 2026-12-23 < questions`
 use std::io::BufRead;
 
 fn main() {

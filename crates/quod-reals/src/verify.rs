@@ -130,7 +130,7 @@ pub fn eval_num(e: &Expr, env: &Env) -> Res<Option<RealAlg>> {
     if let Some(v) = lookup(env, e) {
         return Ok(Some(v));
     }
-    match &**e {
+    match e.node() {
         Node::Int(n) => return Ok(Some(RealAlg::rat(Rat::from(n.clone())))),
         Node::Rat(r) | Node::Dec(r, _) => return Ok(Some(RealAlg::rat(r.clone()))),
         Node::Real(x) => {
@@ -337,7 +337,7 @@ fn enclose(e: &Expr, env: &Env, bits: usize) -> Option<Iv> {
     if let Some(v) = lookup(env, e) {
         return Some(v.bounds(bits));
     }
-    match &**e {
+    match e.node() {
         Node::Int(n) => return Some((Rat::from(n.clone()), Rat::from(n.clone()))),
         Node::Rat(r) | Node::Dec(r, _) => return Some((r.clone(), r.clone())),
         _ => {}

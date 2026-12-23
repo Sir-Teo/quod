@@ -256,7 +256,7 @@ pub fn full(e: &Expr) -> String {
     o
 }
 fn put(e: &Expr, o: &mut String) {
-    match &**e {
+    match e.node() {
         Node::Fn(h, a) => {
             put(h, o);
             o.push('[');
@@ -453,7 +453,7 @@ pub fn manipulate(e: &Expr) -> Option<Result<(Expr, Vec<Control>), String>> {
 }
 /// Value of a number or a quotient of numbers.
 fn quod_num_value(e: &Expr) -> Option<f64> {
-    if let Node::Real(x) = &**e {
+    if let Node::Real(x) = e.node() {
         return Some(*x);
     }
     if let Some(n) = e.as_i64() {

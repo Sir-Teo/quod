@@ -227,7 +227,7 @@ pub fn defined(e: &Expr) -> Option<bool> {
         }
         ok
     };
-    match &**e {
+    match e.node() {
         Node::Int(_) | Node::Rat(_) | Node::Dec(..) => return Some(true),
         Node::Sym(s) => return if matches!(s.name(), "Pi" | "E" | "Degree" | "GoldenRatio") { Some(true) } else { None },
         Node::Fn(..) => {}
@@ -341,7 +341,7 @@ pub fn loosen(e: &Expr, decs: &[(Rat, Rat)], env: &mut Vec<(Expr, Ball)>, p: usi
         }
         return e.clone();
     }
-    match &**e {
+    match e.node() {
         Node::Fn(h, a) => Expr::apply(h.clone(), a.iter().map(|t| loosen(t, decs, env, p)).collect()),
         _ => e.clone(),
     }
@@ -474,7 +474,7 @@ pub fn subst(e: &Expr, env: &[(Expr, Expr)]) -> Expr {
     if let Some((_, v)) = env.iter().find(|(k, _)| k == e) {
         return v.clone();
     }
-    match &**e {
+    match e.node() {
         Node::Fn(h, a) => Expr::apply(h.clone(), a.iter().map(|t| subst(t, env)).collect()),
         _ => e.clone(),
     }

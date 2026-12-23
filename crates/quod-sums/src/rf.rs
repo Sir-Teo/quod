@@ -194,7 +194,7 @@ impl Ctx {
         if let Some(r) = e.as_rat() {
             return Some(r.into());
         }
-        match &**e {
+        match e.node() {
             Node::Sym(s) if matches!(s.name(), "Infinity" | "ComplexInfinity" | "Indeterminate" | "True" | "False" | "Null" | "I") => None,
             Node::Sym(_) => Some(RF::var(self.index(e))),
             Node::Fn(h, a) => {
@@ -210,7 +210,7 @@ impl Ctx {
                         if k.unsigned_abs() as usize * b.n.len().max(b.d.len()) > 3000 { None } else { b.powi(k) }
                     }
                     ("List" | "Equal" | "Rule" | "", _) => None,
-                    _ if !main.iter().any(|m| e.contains(m)) && !e.any(&mut |x| matches!(&**x, Node::Real(_) | Node::Dec(..)) || x.is_sym("I")) => {
+                    _ if !main.iter().any(|m| e.contains(m)) && !e.any(&mut |x| matches!(x.node(), Node::Real(_) | Node::Dec(..)) || x.is_sym("I")) => {
                         let t = util::tidy(e);
                         if &t == e || t.head_name() == e.head_name() { Some(RF::var(self.index(&t))) } else { self.read(&t, main) }
                     }
@@ -619,7 +619,7 @@ mod tests {
         let f = x.mul(&x).sub(&y.mul(&y)).div(&x.sub(&y)).unwrap();
         assert_eq!(f, x.add(&y));
         for p in PRIMES {
-            assert!(quod_num::prime::is_prime(&Int::from(p)), "{p}");
+            assert_eq!(quod_num::prime::is_prime(&Int::from(p)), Some(true), "{p}");
         }
         let v = |i| Poly::var(i);
         // rows vanish on (x+1, -x, 1) and on (x + y, -x, y)

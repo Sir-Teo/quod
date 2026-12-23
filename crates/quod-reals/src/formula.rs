@@ -816,7 +816,7 @@ impl Tr {
     fn term(&mut self, e: &Expr) -> Res<(Poly, Poly)> {
         spend(4)?;
         let one = Poly::one();
-        match &**e {
+        match e.node() {
             Node::Int(n) => return Ok((Poly::constant(Rat::from(n.clone())), one)),
             Node::Rat(r) => return Ok((Poly::constant(r.clone()), one)),
             Node::Dec(r, _) => return Ok((Poly::constant(r.clone()), one)),
