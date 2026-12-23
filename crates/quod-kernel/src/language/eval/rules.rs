@@ -314,14 +314,14 @@ impl Kernel {
                 return Ok(Err(a.t));
             }
             Ev::Ask(t) => {
-                self.fill(start, &a);
+                self.fill(start, &a, false);
                 a.t.prev = std::mem::replace(&mut self.at, start) as u32;
                 self.push(Frame::Ask(a))?;
                 return Ok(Ok(Act::Eval(t)));
             }
             Ev::Match => {}
         }
-        self.fill(start, &a);
+        self.fill(start, &a, true);
         let outside = a.m.outside.take();
         let mut t = a.t;
         for v in &a.m.apart {
@@ -337,15 +337,13 @@ impl Kernel {
         }
         self.chosen(start, t, &r, outside).map(Ok)
     }
-    pub(super) fn fill(&mut self, start: usize, a: &Ask) {
+    pub(super) fn fill(&mut self, start: usize, a: &Ask, end: bool) {
         let slots = a.t.rules[a.t.k - 1].slots as usize;
         self.env.resize(start + slots, Expr::null());
         self.eprov.resize(start + slots, Prov::NONE);
-        for (i, b) in a.m.binds.iter().enumerate() {
-            if let Some(b) = b {
-                self.env[start + i] = b.to_expr();
-                self.eprov[start + i] = a.own.clone();
-            }
+        for i in 0..a.m.binds.len() {
+            self.env[start + i] = a.m.bound(i, end);
+            self.eprov[start + i] = a.own.clone();
         }
     }
     pub(super) fn beta(&mut self, f: &Expr, base: usize) -> R<Act> {

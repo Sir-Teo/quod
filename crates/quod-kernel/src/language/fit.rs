@@ -43,17 +43,17 @@ impl Fit {
         Ok(match ev {
             Ev::Match => Now::Yes,
             Ev::Fail => Now::No,
-            Ev::Ask(t) => Now::Ask(self.put(&t, serials)?),
+            Ev::Ask(t) => Now::Ask(self.put(&t, false, serials)?),
         })
     }
-    fn put(&self, e: &Expr, serials: &Serials) -> Result<Expr, Stop> {
+    fn put(&self, e: &Expr, end: bool, serials: &Serials) -> Result<Expr, Stop> {
         work::spend(e.size());
-        let env: Vec<Expr> = self.m.binds.iter().map(|b| b.as_ref().map_or(Expr::null(), |b| b.to_expr())).collect();
+        let env: Vec<Expr> = (0..self.m.binds.len()).map(|i| self.m.bound(i, end)).collect();
         close(e, &env, serials).map_or_else(no_names, Ok)
     }
     /// The right side of the rule for the present match, with the arguments that a `Flat` function had besides.
     pub fn result(&mut self, r: &Rule, head: &Expr, serials: &Serials) -> Result<Expr, Stop> {
-        let v = self.put(&r.rhs, serials)?;
+        let v = self.put(&r.rhs, true, serials)?;
         Ok(match self.m.outside.take() {
             Some((mut a, b)) if !a.is_empty() || !b.is_empty() => {
                 a.push(v);

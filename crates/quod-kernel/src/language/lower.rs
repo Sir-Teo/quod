@@ -267,9 +267,21 @@ pub(crate) fn close(e: &Expr, env: &[Expr], serials: &Serials) -> Option<Expr> {
         for s in b.into_iter().filter(|s| used & symbol_bit(*s) != 0) {
             r = rename(&r, s, s.temporary(serials.take(1)?));
         }
-        return Some(Expr::apply(r.head().clone(), r.args().iter().map(|x| close(x, env, serials)).collect::<Option<_>>()?));
+        return Some(Expr::apply(r.head().clone(), all(r.args(), env, serials)?));
     }
-    Some(Expr::apply(close(h, env, serials)?, a.iter().map(|x| close(x, env, serials)).collect::<Option<_>>()?))
+    Some(Expr::apply(close(h, env, serials)?, all(a, env, serials)?))
+}
+/// A name that stands for several arguments puts all of them there, also where nothing is evaluated.
+fn all(a: &[Expr], env: &[Expr], serials: &Serials) -> Option<Vec<Expr>> {
+    let mut v = Vec::with_capacity(a.len());
+    for x in a {
+        let y = close(x, env, serials)?;
+        match y.args_if(sym::SEQUENCE) {
+            Some(s) if x.is_atom() => v.extend_from_slice(s),
+            _ => v.push(y),
+        }
+    }
+    Some(v)
 }
 /// The symbols of the values that `close` would put into `e`, leaving out the slots `own`.
 fn mentioned(e: &Expr, env: &[Expr], own: &[usize]) -> u64 {

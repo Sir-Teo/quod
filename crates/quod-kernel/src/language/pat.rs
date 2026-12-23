@@ -258,7 +258,7 @@ impl Prog {
             P::Blank(g) => g.as_ref().is_none_or(|g| g == h),
             P::Bind(_, q) | P::Cond(q, _) | P::Test(q, _) | P::Order(q, _) | P::Opt(q, _) | P::Except(_, q, _) => self.wraps(*q, h),
             P::Alt(v) => v.iter().any(|q| self.wraps(*q, h)),
-            P::Call { head, .. } => if let P::Lit(g) = &self.nodes[*head as usize] { g == h } else { true },
+            P::Call { head, args, how } => how.one && self.defaults(args) || if let P::Lit(g) = &self.nodes[*head as usize] { g == h } else { true },
             _ => false,
         }
     }
@@ -385,8 +385,8 @@ enum Goal {
     One(u32, Sub),
     /// Elements `i..` of `p` against a run of arguments, in order. `open`: some may be left over at the end.
     Args { p: u32, i: u32, holder: Expr, lo: u32, hi: u32, from: Option<u32> },
-    /// The same in any order.
-    Bag { p: u32, i: u32, rest: Arc<Vec<Expr>>, open: bool },
+    /// The same in any order. `open`: some of so many may be left over, but not all.
+    Bag { p: u32, i: u32, rest: Arc<Vec<Expr>>, open: Option<u32> },
     Bind(u32, Sub),
     /// The names in an optional element that is not there get its default value.
     Absent(u32, Expr),
@@ -404,7 +404,7 @@ enum Alt {
     Len { p: u32, i: u32, holder: Expr, lo: u32, hi: u32, from: Option<u32>, lens: Lens },
     Other { p: u32, k: u32, e: Sub },
     /// Give it the arguments with the numbers `set`.
-    Pick { p: u32, i: u32, rest: Arc<Vec<Expr>>, open: bool, lens: Lens, set: Vec<u32>, wrap: bool, more: bool },
+    Pick { p: u32, i: u32, rest: Arc<Vec<Expr>>, open: Option<u32>, lens: Lens, set: Vec<u32>, wrap: bool, more: bool },
     /// The next piece of a repeated pattern.
     Piece { p: u32, n: u32, holder: Expr, lo: u32, hi: u32, k: u32, max: u32 },
     /// It did not match, as wanted.
@@ -494,6 +494,15 @@ impl Matcher {
                 self.trail.push(s);
                 true
             }
+        }
+    }
+    /// What name number `i` stands for. While the search goes on, a name without a value is only itself; in the end, it
+    /// belongs to an alternative that was not taken, and stands for nothing.
+    pub fn bound(&self, i: usize, end: bool) -> Expr {
+        match &self.binds[i] {
+            Some(b) => b.to_expr(),
+            None if end => Expr::of(sym::SEQUENCE, vec![]),
+            None => Expr::symbol(self.prog.as_ref().unwrap().names[i]),
         }
     }
     pub fn answer(&mut self, ok: bool) -> Ev {
@@ -603,7 +612,7 @@ impl Matcher {
                     let (n, from) = (e.len() as u32, *s);
                     *s += 1;
                     if prog.elements(*p).1.orderless {
-                        ([Some(Goal::Bag { p: *p, i: 0, rest: Arc::new(e.args().to_vec()), open: true }), None], true)
+                        ([Some(Goal::Bag { p: *p, i: 0, rest: Arc::new(e.args().to_vec()), open: Some(e.len() as u32) }), None], true)
                     } else {
                         ([Some(Goal::Args { p: *p, i: 0, holder: e.clone(), lo: from, hi: n, from: Some(from) }), None], *s >= n)
                     }
@@ -703,12 +712,14 @@ impl Matcher {
                     }
                 }
                 Goal::Bag { p, i, rest, open } => match prog.elements(p).0.get(i as usize) {
-                    None if open => {
-                        self.outside = Some((vec![], rest.to_vec()));
-                        true
-                    }
-                    None => rest.is_empty(),
-                    Some(_) => match prog.room(p, i, rest.len() as u32, open) {
+                    None => match open {
+                        None => rest.is_empty(),
+                        Some(n) => {
+                            self.outside = Some((vec![], rest.to_vec()));
+                            n > rest.len() as u32
+                        }
+                    },
+                    Some(_) => match prog.room(p, i, rest.len() as u32, open.is_some()) {
                         None => false,
                         Some(lens) => self.choose(next, Alt::Pick { p, i, rest, open, lens, set: vec![], wrap: false, more: false }),
                     },
@@ -826,7 +837,7 @@ impl Matcher {
             P::Loose(_) => {
                 let rest = Arc::new(v.items().to_vec());
                 work::spend(rest.len() as u64);
-                self.top = self.goal(Goal::Bag { p, i: 0, rest, open: false }, next);
+                self.top = self.goal(Goal::Bag { p, i: 0, rest, open: None }, next);
                 true
             }
             P::Options => {
@@ -874,7 +885,7 @@ impl Matcher {
             e
         };
         let n = e.len() as u32;
-        let body = if how.orderless { Goal::Bag { p, i: 0, rest: Arc::new(e.args().to_vec()), open: false } } else { Goal::Args { p, i: 0, holder: e.clone(), lo: 0, hi: n, from: None } };
+        let body = if how.orderless { Goal::Bag { p, i: 0, rest: Arc::new(e.args().to_vec()), open: None } } else { Goal::Args { p, i: 0, holder: e.clone(), lo: 0, hi: n, from: None } };
         work::spend(n as u64);
         self.top = self.goal(body, next);
         if lit.is_none() {
