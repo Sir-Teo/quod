@@ -165,7 +165,7 @@ impl Kernel {
         k.cx.facts = self.cx.facts.clone();
         k.serials = self.serials.clone();
         k.depth = self.depth;
-        k.pends = self.pends;
+        (k.pends, k.doubts) = (self.pends, self.doubts.clone());
         k
     }
     /// Run the definitions that come with a package.
@@ -954,7 +954,7 @@ impl Kernel {
                 }
             }
             if let (Ok(Out::Same), Some(y)) = (&out, numeric.and_then(|f| machine(f, a))) {
-                self.cx.used = Prov::basis_of(Basis::Machine);
+                self.cx.used = self.cx.machine.clone();
                 out = Ok(Out::Done(Expr::real(y)));
             }
             if let Ok(Out::Same) = out {

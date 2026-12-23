@@ -53,10 +53,12 @@ pub(crate) struct State {
     pub level: u32,
     /// A value could not be had. If the built-in goes on regardless, its result is not used.
     pub failed: Option<Stop>,
+    /// What every result of machine arithmetic depends on: one object, so that joining it costs a look at an address.
+    pub machine: Prov,
 }
 impl State {
     pub fn new(reg: Option<Arc<Registry>>) -> State {
-        State { facts: Assumptions::new(), reg, used: Prov::NONE, todo: vec![], notes: vec![], steps: None, behind: Prov::NONE, base: 0, level: 0, failed: None }
+        State { facts: Assumptions::new(), reg, used: Prov::NONE, todo: vec![], notes: vec![], steps: None, behind: Prov::NONE, base: 0, level: 0, failed: None, machine: Prov::basis_of(Basis::Machine) }
     }
     pub fn refuse<T>(&self, kind: Kind, text: impl Into<String>) -> R<T> {
         Err(Stop::Refuse(Refusal { kind, text: text.into(), at: None }))
@@ -229,7 +231,9 @@ impl<'k> Cx<'k> {
     }
     /// The result is no better supported than this.
     pub fn rests_on(&mut self, b: Basis) {
-        self.st_mut().used.join(&Prov::basis_of(b));
+        let st = self.st_mut();
+        let p = if b == Basis::Machine { st.machine.clone() } else { Prov::basis_of(b) };
+        st.used.join(&p);
     }
     /// The result came out of machine arithmetic.
     pub fn machine(&mut self) {

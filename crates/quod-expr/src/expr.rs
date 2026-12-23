@@ -721,6 +721,7 @@ impl Expr {
             _ => 1,
         }
     }
+    /// Levels of nesting. After `set_at` it may be more than there are, never less.
     pub fn depth(&self) -> u32 {
         match &self.0 {
             Raw::Call(c) => c.depth,

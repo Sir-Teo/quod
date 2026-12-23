@@ -216,6 +216,11 @@ fn forks_are_independent() {
     let mut j = k.fork();
     let t = std::thread::spawn(move || run(&mut j, "a=10\nf[1]"));
     assert_eq!((t.join().unwrap().as_str(), run(&mut k, "f[1]").as_str()), ("11", "2"));
+    // What an undecided rule would have done is remembered with the value.
+    run(&mut k, "h[x_]:=(b=1)/;x>3\nv=g[h[u]]");
+    let mut j = k.fork();
+    let r = j.input("v;b").unwrap().show();
+    assert!(r.contains("u > 3") && r == k.input("v;b").unwrap().show(), "{r}");
 }
 #[test]
 fn records_are_kept_but_not_believed() {
