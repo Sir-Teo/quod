@@ -6,7 +6,7 @@
 //! from tangent numbers (Brent and Harvey, "Fast computation of Bernoulli, tangent and secant numbers").
 use crate::num::{fr, r};
 use quod_num::{Ball, Int, Rat};
-use std::cell::RefCell;
+use std::sync::OnceLock;
 
 const MAX_TERMS: usize = 400_000;
 const STIRLING_TERMS: usize = 150;
@@ -30,29 +30,25 @@ fn widen(b: &Ball, e: &Ball) -> Ball {
     Ball { mid: b.mid.clone(), rad: &b.rad + &e.mid.abs() + &e.rad, p: b.p }
 }
 /// Bernoulli numbers B_2, B_4, ... up to index 2 * STIRLING_TERMS.
-fn with_bernoulli<T>(f: impl FnOnce(&[Rat]) -> T) -> T {
-    thread_local!(static B: RefCell<Vec<Rat>> = const { RefCell::new(Vec::new()) });
-    B.with(|b| {
-        let mut b = b.borrow_mut();
-        if b.is_empty() {
-            let n = STIRLING_TERMS;
-            let mut t = vec![Int::ONE; n + 1];
-            for k in 2..=n {
-                t[k] = &t[k - 1] * &Int::from(k - 1);
-            }
-            for k in 2..=n {
-                for j in k..=n {
-                    t[j] = &t[j - 1] * &Int::from(j - k) + &t[j] * &Int::from(j - k + 2);
-                }
-            }
-            #[allow(clippy::needless_range_loop)]
-            for k in 1..=n {
-                let four = Int::ONE.shl(2 * k);
-                let v = Rat::new(&Int::from(2 * k) * &t[k], &four * &(&four - &Int::ONE));
-                b.push(if k % 2 == 1 { v } else { -v });
+fn bernoulli() -> &'static [Rat] {
+    static B: OnceLock<Vec<Rat>> = OnceLock::new();
+    B.get_or_init(|| {
+        let n = STIRLING_TERMS;
+        let mut t = vec![Int::ONE; n + 1];
+        for k in 2..=n {
+            t[k] = &t[k - 1] * &Int::from(k - 1);
+        }
+        for k in 2..=n {
+            for j in k..=n {
+                t[j] = &t[j - 1] * &Int::from(j - k) + &t[j] * &Int::from(j - k + 2);
             }
         }
-        f(&b)
+        let b = t.iter().enumerate().skip(1).map(|(k, t)| {
+            let four = Int::ONE.shl(2 * k);
+            let v = Rat::new(&Int::from(2 * k) * t, &four * &(&four - &Int::ONE));
+            if k % 2 == 1 { v } else { -v }
+        });
+        b.collect()
     })
 }
 /// ln Γ(x) for rational x > 0.
@@ -86,22 +82,20 @@ pub fn lngamma(x: &Rat, p: usize) -> Option<Ball> {
     let ln_z = Ball::rat(&z, wp).ln()?;
     let mut s = Ball::rat(&(&z - fr(1, 2)), wp).mul(&ln_z).sub(&Ball::rat(&z, wp));
     s = s.add(&scale(&Ball::pi(wp).add(&Ball::pi(wp)).ln()?, &Int::ONE, &Int::from(2)));
-    let done = with_bernoulli(|b| {
-        let mut pw = zi.clone();
-        for (k, bk) in b.iter().enumerate() {
-            let k = k as i64 + 1;
-            let c = bk / r(2 * k * (2 * k - 1));
-            let t = scale(&pw, c.num(), c.den());
-            if t.mid.bits() < 8 {
-                // The error is smaller than the first term left out
-                s = widen(&s, &t);
-                return true;
-            }
-            s = s.add(&t);
-            pw = pw.mul(&zi2);
+    let (mut pw, mut done) = (zi.clone(), false);
+    for (k, bk) in bernoulli().iter().enumerate() {
+        let k = k as i64 + 1;
+        let c = bk / r(2 * k * (2 * k - 1));
+        let t = scale(&pw, c.num(), c.den());
+        if t.mid.bits() < 8 {
+            // The error is smaller than the first term left out
+            s = widen(&s, &t);
+            done = true;
+            break;
         }
-        false
-    });
+        s = s.add(&t);
+        pw = pw.mul(&zi2);
+    }
     if !done {
         return None;
     }
