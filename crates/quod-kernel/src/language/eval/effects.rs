@@ -123,7 +123,13 @@ impl Kernel {
     /// stands, all that is done from now on.
     pub(super) fn waits(&mut self, e: &Expr, p: &Prov) {
         self.mark(e, p);
-        if self.jumps(e) {
+        // What it would have sown would be in the list of a `Reap`.
+        let sows = || {
+            let mut names = HashSet::new();
+            self.reads(e, &mut names);
+            names.iter().any(|s| s.name() == "Sow")
+        };
+        if self.jumps(e) || sows() {
             self.path.join(&p.whole());
         }
     }
@@ -247,6 +253,8 @@ fn assigned<'a>(h: Sym, a: &'a [Expr], out: &mut Vec<&'a Expr>) {
     let mut todo: Vec<&Expr> = match h {
         sym::THROW | sym::RETURN | sym::BREAK | sym::CONTINUE => return,
         sym::CLEAR | sym::CLEAR_ALL | sym::REMOVE | sym::PROTECT | sym::UNPROTECT => a.iter().collect(),
+        // These change the session and no name.
+        _ if matches!(h.name(), "Sow" | "SeedRandom") => return,
         // Every symbol on the first level.
         sym::UPSET | sym::UPSET_DELAYED => a.first().map_or(vec![], |l| l.args().iter().collect()),
         _ => a.first().into_iter().collect(),

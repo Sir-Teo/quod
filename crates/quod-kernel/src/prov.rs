@@ -309,6 +309,14 @@ impl Prov {
         let (out, conds): (Vec<Cond>, Vec<Cond>) = d.conds.iter().cloned().partition(|c| f(&c.pred));
         (out.into_iter().filter(|c| c.call.is_none()).map(|c| c.pred).collect(), Prov::of(Data { conds, ..(**d).clone() }))
     }
+    /// The same without the conditions for which `f` holds, also those of single elements.
+    pub(crate) fn without(&self, f: &dyn Fn(&Expr) -> bool) -> Prov {
+        self.charge();
+        let Some(d) = &self.0 else { return Prov::NONE };
+        let conds = d.conds.iter().filter(|c| !f(&c.pred)).cloned().collect();
+        let parts = d.parts.as_ref().map(|p| Arc::new(p.iter().map(|p| p.without(f)).collect()));
+        Prov::of(Data { conds, parts, ..(**d).clone() })
+    }
     /// The same without what the calls inside `e` were left open for: whenever `e` is evaluated or asked again, so are they.
     pub(crate) fn beside(self, e: &Expr) -> Prov {
         let Some(d) = self.0.as_ref().filter(|d| d.conds.iter().any(|c| c.call.is_some())) else { return self };

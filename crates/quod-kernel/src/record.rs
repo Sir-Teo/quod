@@ -73,6 +73,7 @@ pub struct Record {
     proved: bool,
     /// Part of the question is still there.
     open: bool,
+    seed: Option<u64>,
 }
 impl Record {
     /// The question as it was understood.
@@ -119,6 +120,10 @@ impl Record {
     }
     pub fn units(&self) -> u64 {
         self.units
+    }
+    /// Where its random numbers began, if it used any. A note says how to get the same ones again.
+    pub fn seed(&self) -> Option<u64> {
+        self.seed
     }
     pub fn complete(&self) -> bool {
         !self.prov.whole().is_partial()
@@ -222,7 +227,11 @@ impl Kernel {
     /// Evaluate an input within limits and say everything about the result.
     pub fn answer(&mut self, e: &Expr, lim: work::Limits) -> Record {
         let _ = self.take_notes();
-        let ran = work::within(lim, || self.eval(e));
+        self.cx.session.dice.next_input();
+        let ran = work::within(lim, || {
+            let e = self.in_context(e);
+            self.eval(&e)
+        });
         let (value, prov) = match (ran.value, ran.why) {
             // A value computed while the budget ran out may rest on half a computation.
             (Ok(_), Some((why, text))) => (Err(Refusal::stopped(why, text)), Prov::NONE),
@@ -233,7 +242,12 @@ impl Kernel {
             }
             (Err(r), _) => (Err(r), Prov::NONE),
         };
-        let notes = self.take_notes();
+        let mut notes = self.take_notes();
+        let prov = if prov.is_none() { prov } else { prov.without(&|c| self.about_nobody(c)) };
+        let seed = Some(self.cx.session.dice.seed).filter(|_| self.cx.session.dice.used && value.is_ok());
+        if let Some(n) = seed {
+            notes.push(format!("The random numbers follow from the seed {n}: after SeedRandom[{n}] the same question gives the same answer"));
+        }
         let steps = self.cx.steps.as_mut().map(std::mem::take).unwrap_or_default();
         let (mut proved, mut open) = (false, false);
         if let Ok(v) = &value {
@@ -241,6 +255,7 @@ impl Kernel {
             let plain = |e: &Expr| !e.any(&mut |t| t.as_sym().is_some_and(|s| self.defs.get(s).is_some_and(|d| d.has_value(s) || d.has_rules())));
             proved = prov.whole().proves(v, &|p| plain(p.claim()));
             open = self.unanswered(e, v);
+            notes.extend(self.strangers(e, v));
         }
         let mut made_with = vec![];
         e.visit(&mut |t| {
@@ -251,7 +266,27 @@ impl Kernel {
             }
             true
         });
-        Record { reading: e.clone(), value, prov, notes, steps, made_with, units: ran.units, proved, open }
+        Record { reading: e.clone(), value, prov, notes, steps, made_with, units: ran.units, proved, open, seed }
+    }
+    /// Is this a condition on something that no value can be given to? A rule that was tried on a pattern asks whether
+    /// `x_ > 3`, and a search through all parts of a list whether its head is positive.
+    fn about_nobody(&self, c: &Expr) -> bool {
+        const TAKE_PATTERNS: [&str; 18] = [
+            "MatchQ", "FreeQ", "MemberQ", "Cases", "Count", "Position", "FirstCase", "FirstPosition", "DeleteCases", "Switch", "Replace", "ReplaceAll", "ReplaceRepeated",
+            "ReplaceList", "StringMatchQ", "StringContainsQ", "StringFreeQ", "Function",
+        ];
+        const OF_NUMBERS: [&str; 9] = ["Less", "Greater", "LessEqual", "GreaterEqual", "Positive", "Negative", "NonNegative", "NonPositive", "Element"];
+        let mut found = false;
+        c.visit(&mut |t| {
+            let Some(h) = t.head_sym().map(|h| h.name()) else { return true };
+            // The name of a function, and not the value that it may have: `List`, but no domain and no constant.
+            let function = |x: &Expr| x.as_sym().and_then(|s| self.reg.get(s)).is_some_and(|f| !f.is_inert() || x.is(sym::LIST));
+            let of = if h == "Element" { t.len().min(1) } else { t.len() };
+            found |= t.flags() & flag::PATTERN != 0 && ["Pattern", "Blank", "BlankSequence", "BlankNullSequence"].contains(&h)
+                || OF_NUMBERS.contains(&h) && t.args().iter().take(of).any(function);
+            !found && !TAKE_PATTERNS.contains(&h)
+        });
+        found
     }
     /// Is part of the question still there: a search that found nothing, or a function that had nothing to say?
     fn unanswered(&self, question: &Expr, v: &Expr) -> bool {

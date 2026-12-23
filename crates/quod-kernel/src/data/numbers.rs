@@ -274,7 +274,7 @@ fn total(cx: &mut Cx, a: &[Val]) -> R {
     Ok(Out::Eval(sum(cx, v)?))
 }
 /// The numbers of a list from the smallest to the largest.
-fn sorted(cx: &mut Cx, l: &Expr, name: &str) -> Result<Option<Vec<Expr>>, Stop> {
+pub(super) fn sorted(cx: &mut Cx, l: &Expr, name: &str) -> Result<Option<Vec<Expr>>, Stop> {
     let v = Val::plain(l.clone());
     if some(cx, &v, name)?.is_none() {
         return Ok(None);
@@ -548,7 +548,7 @@ fn based(cx: &Cx, a: &[Expr]) -> Result<Option<(Int, Int)>, Stop> {
     }
 }
 /// The digits of `n`, which is not negative, from the highest on. Halving the number of digits keeps the divisions fast.
-fn digits(cx: &Cx, n: &Int, b: &Int) -> Result<Vec<Int>, Stop> {
+pub(crate) fn digits(cx: &Cx, n: &Int, b: &Int) -> Result<Vec<Int>, Stop> {
     let _room = cx.reserve(16 * (n.bits() as u64 / (b.bits() as u64 - 1).max(1) + 1))?;
     let mut powers = vec![b.clone()];
     while powers.last().unwrap() <= n {

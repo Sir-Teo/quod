@@ -26,6 +26,7 @@ mod call;
 mod control;
 mod define;
 mod effects;
+mod known;
 mod rules;
 mod sets;
 mod symbols;
@@ -276,6 +277,7 @@ impl Kernel {
         k.cx.facts = self.cx.facts.clone();
         k.serials = self.serials.clone();
         k.depth = self.depth;
+        k.cx.session = self.cx.session.fork();
         k
     }
     /// Run the definitions that come with a package.
@@ -286,6 +288,10 @@ impl Kernel {
         self.loading = false;
         let v = r.map_err(|r| r.text)?;
         if v.prov().is_none() && self.take_notes().is_empty() { Ok(()) } else { Err("it depends on conditions".into()) }
+    }
+    /// Is there a rule that may hold at one time and not at another?
+    pub(crate) fn conditional(&self) -> bool {
+        self.defs.impure != 0
     }
     /// What the preludes left behind.
     pub(crate) fn into_start(self) -> (Defs, Serials) {
@@ -459,9 +465,10 @@ impl Kernel {
         let s = x.as_sym()?;
         s.as_local().map_or(Some(s), |i| self.env[self.at + i].as_sym())
     }
-    /// Names that belong to the table or are constants, and cannot be variables.
+    /// Names that belong to the table or are constants, and cannot be variables. A prelude gives values to names of the
+    /// table, such as `$Context`.
     fn taken(&self, s: Sym) -> bool {
-        self.reg.get(s).is_some() || quod_expr::is_constant_sym(s)
+        self.reg.get(s).is_some() && !self.loading || quod_expr::is_constant_sym(s)
     }
     /// What the slots mentioned by `e` depend on. For expressions that leave the frame unevaluated.
     fn slot_prov(&self, e: &Expr) -> Prov {

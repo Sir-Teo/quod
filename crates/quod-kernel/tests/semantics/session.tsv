@@ -1,0 +1,123 @@
+# Functions for sessions, statements, digits and data, as the documentation of the Wolfram Language describes them (from
+# memory: no Mathematica was at hand). How to read this: ../semantics.rs
+reap1		{6,{{1,2,3}}}	Reap[Sow[1];Sow[2];Sow[3];6]
+reap_none		{7,{}}	Reap[7]
+reap_tags		{Null,{{1,3},{2}}}	Reap[Sow[1,a];Sow[2,b];Sow[3,a];]
+reap_two_tags		{0,{{1},{1}}}	Reap[Sow[1,{a,b}];0]
+reap_pattern		{0,{{2}}}	Reap[Sow[1,a];Sow[2,b];0,b]
+reap_patterns		{0,{{{1}},{}}}	Reap[Sow[1,a];0,{a,c}]
+reap_function		{0,{a->{1,3},b->{2}}}	Reap[Sow[1,a];Sow[2,b];Sow[3,a];0,_,Rule]
+reap_nested		{{1,{{2}}},{{3}}}	Reap[Sow[3];Reap[Sow[2];1]]
+reap_outer		{{1,{}},{{2}}}	Reap[Reap[Sow[2,b];1,a],b]
+reap_loop		{0,1,4,9,16}	Reap[Do[Sow[k^2],{k,0,4}]][[2,1]]
+reap_throw		{5,{{1}}}	Reap[Catch[Sow[1];Throw[5];Sow[2]]]
+sow_gives		{4,{{3}}}	Reap[1+Sow[3]]
+sow_alone		3	Sow[3]
+failed		$Failed	$Failed
+check_failed		{True,True,False}	{FailureQ[$Failed],FailureQ[Failure["a",<|"b"->1|>]],FailureQ[1]}
+inactive		Inactive[Plus][1,2]	Inactive[Plus][1,2]
+activate		3	Activate[Inactive[Plus][1,2]]
+inactivate		Inactive[Plus][1,2]	Inactivate[1+2]
+inactivate_one		Inactive[Plus][1,6]	Inactivate[1+2*3,Plus]
+activate_one		Inactive[Times][2,3]+1	Activate[Inactive[Plus][1,Inactive[Times][2,3]],Plus]
+compile1		10.	Compile[{x},x^2+1][3]
+compile_int		10	Compile[{{n,_Integer}},n^2+1][3]
+context1		"Global`"	Context[]
+context_plus		"System`"	Context[Plus]
+context_begin		{"a`","Global`"}	Begin["a`"];p=Context[]	End[]	{p,Context[]}
+context_private		{1,x}	Begin["a`"]	x=1	End[]	{a`x,x}
+package1		{3,h}	BeginPackage["b`"]	g::usage="g adds one"	Begin["`Private`"]	h=1	g[x_]:=x+h	End[]	EndPackage[]	{g[2],h}
+names1		{"Sinh"}	Names["Sin@"]
+reap_catch		{Null,{{1}}}	Reap[Catch[Reap[Sow[1,b];Throw[Null],a]],b]
+names_user		{"zzfirst","zzsecond"}	zzfirst=1;zzsecond=2;Names["zz*"]
+begin_bad		REFUSED	Begin["a"]
+end_bad		REFUSED	End[]
+get_refused		REFUSED	Get["file.m"]
+needs_refused		REFUSED	Needs["Fruit`"]
+timing_refused		REFUSED	Timing[1]
+timeout_none		REFUSED	TimeConstrained[1,2]
+seed_same		True	SeedRandom[7];a=RandomReal[1,5];SeedRandom[7];a==RandomReal[1,5]
+random_int		True	AllTrue[RandomInteger[{3,5},100],3<=#<=5&]
+random_bit		{0,1}	Union[RandomInteger[1,100]]
+random_real		True	AllTrue[RandomReal[{2,3},100],2<=#<3&]
+random_dims		{2,3}	Dimensions[RandomReal[1,{2,3}]]
+random_choice		{a,b,c}	Union[RandomChoice[{a,b,c},200]]
+random_weights		{b}	Union[RandomChoice[{0,1}->{a,b},50]]
+random_sample		{1,2,3,4,5}	Sort[RandomSample[Range[5]]]
+random_sample_n		{3,3}	s=RandomSample[Range[9],3];{Length[s],Length[Union[s]]}
+random_sample_many		REFUSED	RandomSample[{1,2},3]
+random_symbol		REFUSED	RandomChoice[{}]
+# Statements
+xor		{True,False,False,True}	{Xor[True,False],Xor[True,True],Xor[],Xor[True,True,True]}
+xor_open		{p,!p}	{Xor[p,False],Xor[p,True]}
+implies		{True,q,True,!p}	{Implies[False,q],Implies[True,q],Implies[p,True],Implies[p,False]}
+nand		{False,True,!p}	{Nand[True,True],Nand[False,p],Nand[p,True]}
+nor		{True,False,!p}	{Nor[False,False],Nor[True,p],Nor[p,False]}
+equivalent		{True,False,p,!p}	{Equivalent[True,True],Equivalent[True,False],Equivalent[p,True],Equivalent[p,False]}
+btable		{False,True,True,False}	BooleanTable[Xor[a,b],{a,b}]
+btable_list		{{True,True},{False,True},{False,True},{False,False}}	BooleanTable[{a&&b,a||b},{a,b}]
+btable_bad		REFUSED	BooleanTable[x>0&&x<0]
+taut		{True,False}	{TautologyQ[Implies[p&&Implies[p,q],q]],TautologyQ[Implies[p||q,p]]}
+sat		{True,False}	{SatisfiableQ[p&&!q],SatisfiableQ[p&&!p]}
+# Digits and precision
+precision		{Infinity,MachinePrecision}	{Precision[1/3],Precision[1.5]}
+precision_n		20	Round[Precision[N[Pi,20]]]
+accuracy_inf		Infinity	Accuracy[Pi]
+chop		{1,0,1.+2.*I}	{Chop[1],Chop[10.^-12],Chop[1.+2.*I]}
+chop_part		2.	Chop[2.+1.*^-14*I]
+chop_delta		{0,0.5}	{Chop[0.05,0.1],Chop[0.5,0.1]}
+rationalize		{1/4,1/3}	{Rationalize[0.25],Rationalize[0.3333333333333333,10^-10]}
+rationalize_pi		{22/7,201/64}	{Rationalize[Pi,0.01],Rationalize[Pi,0.001]}
+rationalize_leaves		3.14159265	Rationalize[3.14159265]
+realdigits		{{1,2,3,4,5},2}	RealDigits[12345/1000,10,5]
+realdigits_period		{{{1,4,2,8,5,7}},0}	RealDigits[1/7]
+realdigits_mixed		{{1,{6}},0}	RealDigits[1/6]
+realdigits_two		{{1,0,1},3}	RealDigits[5,2]
+realdigits_small		{{1},-2}	RealDigits[1/1000]
+cf_period		{1,{2}}	ContinuedFraction[Sqrt[2]]
+fromcf_symbol		a+1/(b+1/c)	FromContinuedFraction[{a,b,c}]
+convergents		{3,22/7,333/106,355/113}	Convergents[Pi,4]
+convergents_list		{1,3/2,7/5}	Convergents[{1,2,2}]
+log2		{10,3,-1}	{Log2[1024],Log10[1000],Log2[1/2]}
+bitshift		{16,2,-1}	{BitShiftLeft[1,4],BitShiftRight[8,2],BitShiftRight[-1,3]}
+bit_many		{8,15,6}	{BitAnd[12,10],BitOr[1,2,4,8],BitXor[1,2,5]}
+bit_list		{1,0,1}	BitAnd[{1,2,3},1]
+bit_symbol		REFUSED	BitAnd[1/2,3]
+xgcd		{1,{-9,47}}	ExtendedGCD[47,9]/.{1,{s_,t_}}:>{47 s+9 t,{-9,47}}
+crt		{23,None}	{ChineseRemainder[{2,3,2},{3,5,7}],None}
+crt_none		REFUSED	ChineseRemainder[{0,1},{2,4}]
+# Data
+quantile_docs		3	Quantile[{1,2,3,4,5,6,7},2/5]
+quartiles		{3/2,5/2,7/2}	Quartiles[{1,2,3,4}]
+quartiles7		{9/4,4,23/4}	Quartiles[{1,2,3,4,5,6,7}]
+covariance		{5/3,1}	{Covariance[{1,2,3,4},{1,2,3,4}],Correlation[{1,2,3},{2,4,6}]}
+covariance_matrix		{{1/2,1},{1,2}}	Covariance[{{1,2},{2,4}}]
+covariance_lengths		REFUSED	Covariance[{1,2},{1,2,3}]
+correlation_constant		REFUSED	Correlation[{1,1,1},{1,2,3}]
+convolve_docs		{b*x+a*y,b*y+a*z}	ListConvolve[{a,b},{x,y,z}]
+correlate_docs		{a*x+b*y,a*y+b*z}	ListCorrelate[{a,b},{x,y,z}]
+convolve_cyclic		{a*x+b*z,b*x+a*y,b*y+a*z}	ListConvolve[{a,b},{x,y,z},1]
+moments		{2/3,0,2/3}	{CentralMoment[{1,2,3},2],CentralMoment[{1,2,3},3],Moment[{1,2,3},2]-4}
+kurtosis		{0,3/2}	{Skewness[{1,2,3}],Kurtosis[{1,2,3}]}
+standardize		{-1,0,1}	Standardize[{1,2,3}]
+rms		Sqrt[14/3]	RootMeanSquare[{1,2,3}]
+# Counting and polynomials
+partitions4		{{4},{3,1},{2,2},{2,1,1},{1,1,1,1}}	IntegerPartitions[4]
+partitions_most		{{4},{3,1},{2,2}}	IntegerPartitions[4,2]
+partitions_coins		{{5,1},{1,1,1,1,1,1}}	IntegerPartitions[6,All,{1,5}]
+partitions_negative		{}	IntegerPartitions[-1]
+stirling_edge		{1,0,0}	{StirlingS1[0,0],StirlingS1[3,0],StirlingS2[2,5]}
+monomials		{x^2,2*x*y,y^2}	MonomialList[(x+y)^2]
+monomials_order		{3*x^2,x,1}	MonomialList[1+x+3x^2,x]
+coefficientrules		{{2,0}->1,{1,1}->2,{0,2}->1}	CoefficientRules[(x+y)^2,{x,y}]
+legendre_number		{-1/8,1}	{LegendreP[2,1/2],LegendreP[7,1]}
+hermite_open		HermiteH[n,x]	HermiteH[n,x]
+legendre_open		LegendreP[n,1/2]	LegendreP[n,1/2]
+strings_question		"zz is mine"	zz::usage="zz is mine";Information[zz]
+# On which side of 0
+positive		{True,False,False,True,False}	{Positive[2],Positive[-2.5],Positive[2+I],Positive[Sqrt[2]-1],Positive[0]}
+nonnegative		{True,False,True}	{NonNegative[0],NonNegative[Pi-4],NonPositive[0]}
+positive_open		{Positive[x],Negative[x]}	{Positive[x],Negative[x]}
+positive_list		{True,False}	Positive[{1,-1}]
+positive_assume		{True,False}	Assuming[x>0,{Positive[x],NonPositive[x]}]
+positive_select		{1,3}	Select[{1,-2,3},Positive]

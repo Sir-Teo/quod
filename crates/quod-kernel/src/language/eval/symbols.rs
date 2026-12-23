@@ -19,7 +19,7 @@ fn names(mut bits: u32) -> Vec<Expr> {
     v.into_iter().map(Expr::sym).collect()
 }
 /// Does `name` fit `pattern`, where `*` stands for any letters and `@` for some that are no capitals?
-fn fits(pattern: &str, name: &str) -> bool {
+pub(super) fn fits(pattern: &str, name: &str) -> bool {
     let (p, n): (Vec<char>, Vec<char>) = (pattern.chars().collect(), name.chars().collect());
     // Row `i` says which beginnings of the name the first `i` signs of the pattern fit.
     let mut row = vec![false; n.len() + 1];

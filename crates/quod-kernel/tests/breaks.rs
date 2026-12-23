@@ -161,7 +161,12 @@ fn any_call_answers_or_refuses() {
     };
     for _ in 0..20_000 {
         let src = call(&mut r, &names, 2);
-        let done = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(&mut k, &src)));
+        // Without a limit one `Do[x, 10^30]` takes minutes.
+        let done = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            if let Ok(e) = quod_expr::parse(&src) {
+                k.answer(&e, quod_num::work::Limits { units: Some(20_000_000), bytes: Some(1 << 30), ..Default::default() }).show();
+            }
+        }));
         assert!(done.is_ok(), "{src}");
     }
 }

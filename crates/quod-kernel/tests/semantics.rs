@@ -28,7 +28,7 @@ fn last(inputs: &[&str]) -> Result<Expr, String> {
     }
     out
 }
-const FILES: [&str; 7] = [
+const FILES: [&str; 9] = [
     include_str!("semantics/language.tsv"),
     include_str!("semantics/wolfram.tsv"),
     include_str!("semantics/data.tsv"),
@@ -36,6 +36,8 @@ const FILES: [&str; 7] = [
     include_str!("semantics/assume.tsv"),
     include_str!("semantics/random.tsv"),
     include_str!("semantics/values.tsv"),
+    include_str!("semantics/sympy.tsv"),
+    include_str!("semantics/session.tsv"),
 ];
 #[test]
 fn cases() {

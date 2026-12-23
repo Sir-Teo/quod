@@ -5,7 +5,9 @@ pub(crate) mod lower;
 pub(crate) mod fit;
 mod order;
 pub(crate) mod pat;
+mod random;
 mod search;
+pub(crate) mod session;
 
 use crate::prov::Basis::*;
 use crate::registry::{attr::*, f, Function, Out, Package, Resume};
@@ -16,7 +18,10 @@ use search::{scan, turned, Want::{self, Count, FirstCase, FirstPosition, Free, M
 type R = Result<Out, Stop>;
 const NAMES: u32 = HOLD_ALL;
 
-pub const PACKAGE: Package = Package { name: "language", version: env!("CARGO_PKG_VERSION"), functions: FUNCTIONS, prelude: "" };
+pub const PACKAGE: Package = Package { name: "language", version: env!("CARGO_PKG_VERSION"), functions: &ALL, prelude: "$Context=\"Global`\";$ContextPath={\"System`\",\"Global`\"}" };
+
+/// The tables of this folder in one.
+const ALL: [Function; FUNCTIONS.len() + session::FUNCTIONS.len() + random::FUNCTIONS.len()] = crate::registry::joined(&[FUNCTIONS, session::FUNCTIONS, random::FUNCTIONS]);
 
 const FUNCTIONS: &[Function] = &[
     f("Clear", "Clear[f] forgets the definitions of f, and Clear[\"tmp*\"] those of all names that begin with tmp").attrs(HOLD_ALL | ACTS).run(Exact, |cx, a| cx.kernel()?.clear(a, false)),
@@ -209,6 +214,9 @@ fn message(cx: &mut Cx, a: &[Expr]) -> R {
         Some(v) if v.len() == 2 => cx.kernel()?.text_of(v),
         _ => return cx.refuse(Kind::Input, "A message has a name such as f::bad"),
     };
+    if session::is_off(cx, &a[0]) {
+        return Ok(Out::Done(Expr::null()));
+    }
     let mut text = text.map_or_else(|| a[0].to_string(), |t| t.as_str().map_or_else(|| t.to_string(), str::to_string));
     for (k, x) in a[1..].iter().enumerate() {
         text = text.replace(&format!("`{}`", k + 1), &x.as_str().map_or_else(|| x.text(200).0, str::to_string));

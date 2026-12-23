@@ -9,6 +9,16 @@ const CLOCK: Duration = Duration::from_millis(150);
 /// How much later the end may be. It has to hold on a busy machine and without optimisation.
 const LATE: Duration = Duration::from_millis(1000);
 
+/// The clock for programs that ask for one.
+struct Clock(Instant);
+impl quod_kernel::Outside for Clock {
+    fn seconds(&self) -> Option<f64> {
+        Some(self.0.elapsed().as_secs_f64())
+    }
+    fn read(&self, _: &str) -> Result<String, String> {
+        Ok("(* a file *)\nBeginPackage[\"a`\"]\nx=1\ny=x+1\nEndPackage[]".into())
+    }
+}
 fn all(t: &[&str]) {
     after("0", t.iter());
 }
@@ -17,6 +27,7 @@ fn after<'a>(first: &str, t: impl Iterator<Item = &'a &'a str>) {
     let mut bad = vec![];
     for src in t {
         let mut k = quod_kernel::session();
+        k.lend_outside(Arc::new(Clock(Instant::now())));
         assert!(k.input(first).unwrap().value().is_ok());
         for l in src.split('\n') {
             let e = quod_expr::parse(l).unwrap_or_else(|e| panic!("{l}: {}", e.msg));
@@ -223,10 +234,85 @@ fn associations() {
 fn texts() {
     after("s=StringRepeat[\"ab\",200000]", TEXT.iter());
 }
+const COUNTS: &[&str] = &[
+    "n=1;While[True,n=2n;{Precision[N[Pi,n]],Accuracy[N[Pi,n]],SetPrecision[Pi,n],SetAccuracy[E,n],RealDigits[Pi,10,n]}]",
+    "RealDigits[1/(10^18+9)]",
+    "RealDigits[Pi,10,10^7]",
+    "l=Range[1000]/7.;While[True,Chop[l];Rationalize[l];Rationalize[l,10^-9]]",
+    "While[True,{Log2[3^50000],Log10[1000]}]",
+    "l=Range[-10^5,10^5];While[True,Positive[l];Negative[l];NonNegative[l];NonPositive[l]]",
+    "ContinuedFraction[Pi,10^6]",
+    "ContinuedFraction[Sqrt[10^40+1]]",
+    "l=Table[2,{100000}];While[True,FromContinuedFraction[l]]",
+    "Convergents[Table[k,{k,100000}]]",
+    "x=3^50001;y=2^70000+1;While[True,ExtendedGCD[x,y];ChineseRemainder[{1,2},{x,y}]]",
+    "IntegerPartitions[400]",
+    "IntegerPartitions[10^9]",
+    "IntegerPartitions[10^6,{10^3},{7,10^5}]",
+    "PartitionsP[10^6]",
+    "PartitionsQ[10^5]",
+    "n=1;While[True,n=2n;{CatalanNumber[n],LucasL[n]}]",
+    "LucasL[10^12]",
+    "Subfactorial[10^6]",
+    "BernoulliB[10^5]",
+    "BernoulliB[2000,x]",
+    "EulerE[10^5]",
+    "EulerE[2000,x]",
+    "HarmonicNumber[10^7]",
+    "HarmonicNumber[3000,3000]",
+    "StirlingS1[5000,2500]",
+    "StirlingS2[5000,2500]",
+    "BellB[5000]",
+    "LegendreP[5000,x]",
+    "LegendreP[5000,0.3]",
+    "ChebyshevT[10^5,x]",
+    "ChebyshevU[10^5,1/3]",
+    "HermiteH[10^5,x]",
+    "LaguerreL[5000,x]",
+    "LaguerreL[200,a,x]",
+    "GegenbauerC[200,a,x]",
+    "JacobiP[200,a,b,x]",
+    "JacobiP[3000,1/2,1/3,x]",
+    "p=Expand[(x+y+z+1)^20];While[True,MonomialList[p,{x,y,z}];CoefficientRules[p,{x,y,z}]]",
+    "l=Range[10^5];While[True,l=BitXor[l,BitAnd[l,7]];BitOr[l,3];BitNot[l];BitLength[l];BitShiftLeft[l,2];BitShiftRight[l,1]]",
+    "x=3^500000;While[True,x=BitXor[BitShiftLeft[x,1],x]]",
+];
+const MEASURES: &[&str] = &[
+    "l=RandomReal[1,100000];While[True,Quantile[l,1/3];Quartiles[l];InterquartileRange[l];Skewness[l];Kurtosis[l];Standardize[l]]",
+    "l=Range[3000];While[True,{GeometricMean[l],HarmonicMean[l],RootMeanSquare[l],MeanDeviation[l],MedianDeviation[l],Moment[l,3],CentralMoment[l,3]}]",
+    "l=Table[Sqrt[k],{k,3000}];Correlation[l,Reverse[l]]",
+    "m=Table[i^j,{i,200},{j,200}];Covariance[m]",
+    "l=Range[20000];ListConvolve[l,l,{1,-1},0]",
+    "l=Table[a[k],{k,3000}];ListCorrelate[l,l,1]",
+    "v=Table[p[k],{k,24}];BooleanTable[Xor[Apply[Xor,v],Nand[p[1],p[2]]]]",
+    "v=Table[p[k],{k,40}];{TautologyQ[Apply[Nand,v]],SatisfiableQ[Apply[And,v]]}",
+    "e=p;Do[e=Implies[Nor[e,q[k]],Equivalent[e,r[k]]],{k,15}];While[True,TautologyQ[e];BooleanVariables[e]]",
+];
+const SESSION: &[&str] = &[
+    "Reap[Do[Sow[k,Mod[k,1000]],{k,10^7}]]",
+    "Reap[While[True,Reap[Sow[1];Sow[2,x]]]]",
+    "While[True,Echo[1]]",
+    "While[True,Off[f::a];On[f::a]]",
+    "While[True,FailureQ[Failure[\"a\",<||>]];Activate[Inactivate[1+2+x]];Inactive[Plus][1,2]]",
+    "Timing[While[True]]",
+    "AbsoluteTiming[While[True]]",
+    "RepeatedTiming[While[True]]",
+    "TimeConstrained[While[True],100]",
+    "MemoryConstrained[While[True],10^9]",
+    "f=Compile[{x},x^2+1];While[True,f[2.]]",
+    "While[True,Begin[\"a`\"];Context[];End[];BeginPackage[\"b`\"];EndPackage[]]",
+    "While[True,Get[\"a\"];Needs[\"a`\"]]",
+    "While[True,Names[\"*a*b*\"]]",
+    "While[True,Information[Mean]]",
+    "SeedRandom[1];While[True,{RandomInteger[10^40],RandomReal[1,10],RandomChoice[{a,b}],RandomSample[Range[100]]}]",
+    "RandomInteger[1,10^9]",
+    "RandomSample[Range[10^6],10^6]",
+    "RandomReal[1,{1000,1000,1000}]",
+];
 #[test]
 fn every_function_is_tried() {
     let mut seen = std::collections::HashSet::new();
-    for l in [NUMBERS, ALGEBRA, LISTS, SEARCHES, PROGRAMS, DATA, TEXT].concat().iter().flat_map(|p| p.split('\n')) {
+    for l in [NUMBERS, ALGEBRA, LISTS, SEARCHES, PROGRAMS, DATA, TEXT, COUNTS, MEASURES, SESSION].concat().iter().flat_map(|p| p.split('\n')) {
         quod_expr::parse(l).unwrap().visit(&mut |t| {
             seen.extend(t.head_sym().map(|s| s.name().to_string()));
             true
@@ -237,4 +323,16 @@ fn every_function_is_tried() {
     let later = |n: &str| quod_kernel::session().input(&format!("{n}[x]")).unwrap().value().is_err_and(|r| r.kind == Kind::Unsupported);
     let missing: Vec<&str> = r.all().filter(|f| !f.is_inert() && !seen.contains(f.name()) && !later(f.name())).map(|f| f.name()).collect();
     assert!(missing.is_empty(), "nothing here uses {missing:?}");
+}
+#[test]
+fn counting() {
+    all(COUNTS);
+}
+#[test]
+fn measures_and_statements() {
+    all(MEASURES);
+}
+#[test]
+fn sessions() {
+    all(SESSION);
 }
