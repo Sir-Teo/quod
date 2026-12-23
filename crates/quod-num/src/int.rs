@@ -511,18 +511,27 @@ impl Int {
     }
     /// Returns (g, s, t) with g = gcd(a, b) = s*a + t*b.
     pub fn xgcd(&self, o: &Int) -> (Int, Int, Int) {
+        self.xgcd_while(o, |_| true).expect("nothing stops it")
+    }
+    /// `xgcd`, or `None` when the budget is gone.
+    pub fn try_xgcd(&self, o: &Int) -> Option<(Int, Int, Int)> {
+        self.xgcd_while(o, crate::work::spend)
+    }
+    fn xgcd_while(&self, o: &Int, go: fn(u64) -> bool) -> Option<(Int, Int, Int)> {
         let (mut r0, mut r1) = (self.clone(), o.clone());
         let (mut s0, mut s1) = (Int::ONE, Int::ZERO);
-        let (mut t0, mut t1) = (Int::ZERO, Int::ONE);
         while !r1.is_zero() {
+            if !go(8 + (r1.bits() + s1.bits()) as u64 / 64) {
+                return None;
+            }
             let (q, r) = r0.divrem(&r1);
             r0 = std::mem::replace(&mut r1, r);
             let s = &s0 - &(&q * &s1);
             s0 = std::mem::replace(&mut s1, s);
-            let t = &t0 - &(&q * &t1);
-            t0 = std::mem::replace(&mut t1, t);
         }
-        if r0.is_neg() { (-r0, -s0, -t0) } else { (r0, s0, t0) }
+        // The other factor follows from the first.
+        let t = if o.is_zero() { Int::ZERO } else { (&r0 - &(&s0 * self)) / o.clone() };
+        Some(if r0.is_neg() { (-r0, -s0, -t) } else { (r0, s0, t) })
     }
     /// Floor of the k-th root of a non-negative integer.
     pub fn root(&self, k: u64) -> Int {
