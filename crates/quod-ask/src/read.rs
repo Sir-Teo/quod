@@ -90,6 +90,7 @@ fn find(text: &str, cx: &Context, brain: &mut dyn Brain) -> Result<Found, String
         Err(m) => first = first.or(m),
     }
     for q in school::rephrase(&t) {
+        let q = school::word_order(&q).unwrap_or(q);
         if let Ok(f) = all(&q, cx, brain) {
             return Ok(notes.into_iter().fold(f, |f, n| f.as_usual(n)));
         }

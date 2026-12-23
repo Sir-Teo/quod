@@ -1,0 +1,42 @@
+# Units and measures.
+# Written by scripts/ask/corpus.py. Change it there.
+5 feet 7 inches in cm	near	170.18 cm
+10 miles in km	near	16.09344 km
+100 km to miles	near	62.137119223733396962 mi
+6 feet in meters	near	1.8288 m
+180 cm in feet	near	5.9055118110236220472
+70 kg in pounds	near	154.32358352941430651
+150 lbs to kg	near	68.0388555 kg
+1 ounce in grams	near	28.349523125 g
+72 F in C	near	22.222222222222222222
+100 celsius to fahrenheit	near	212.0
+0 kelvin in celsius	near	-273.15
+350 f to c	near	176.66666666666666667
+60 mph to km/h	near	96.56064 km/h
+100 km/h in m/s	near	27.777777777777777778 m/s
+2 liters in gallons	near	0.52834410471629683076
+1 gallon in litres	near	3.785411784
+3 cups in ml	near	709.7647095
+1 acre in square meters	near	4046.8564224
+5 hectares in m^2	near	50000.0
+1 light year in km	near	9460730472580.8 km
+1 nautical mile in km	near	1.852 km
+1 kwh in joules	near	3600000.0
+500 calories in kilojoules	near	2.092
+200 calories in joules	offers	
+500 kcal in kj	near	2092.0
+1 atm in pascal	near	101325.0
+32 psi in bar	near	2.20632233381387552
+100 hp in kw	?near	74.56998715822702
+1 TB in GB	near	1000.0
+1 GiB in MB	near	1073.741824
+30 mpg in l/100km	near	7.8404861111111111111 litres
+12 inches in feet	near	1.0
+5 m + 30 cm	?near	5.3 m
+how many feet in a mile	near	5280.0
+how many ounces in a pound	near	16.0
+how many teaspoons in a tablespoon	near	3.0
+speed of 100 m in 9.58 s	?near	10.438413361169102296 m/s
+45 degrees in radians	near	0.78539816339744830962
+5 kg in meters	declines	
+3 seconds to miles	declines	

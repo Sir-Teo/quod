@@ -1,0 +1,103 @@
+# Derivatives, integrals, limits, series and differential equations.
+# Written by scripts/ask/corpus.py. Change it there.
+# --- derivatives
+derivative of x^3	value	3*x^2
+derivative of x^2 sin x	value	x^2*Cos[x] + 2*x*Sin[x]
+d/dx ln(x^2+1)	value	2*x/(x^2 + 1)
+differentiate e^(2x)	value	2*Exp[2*x]
+derivative of 1/x	value	-1/x^2
+derivative of sqrt(x)	value	(1/2)/x^(1/2)
+derivative of tan x	value	Tan[x]^2 + 1
+derivative of x^x	value	x^x*(Log[x] + 1)
+derivative of (x^2+1)/(x-1)	value	2*x/(x - 1) - (x^2 + 1)/(x - 1)^2
+derivative of arctan(x)	value	(x^2 + 1)^(-1)
+derivative of sin(x)^2	value	2*Sin[x]*Cos[x]
+derivative of sin^2 x	value	2*Sin[x]*Cos[x]
+what is the derivative of 5x^4 - 2x	value	20*x^3 - 2
+derivitive of cos x	value	-Sin[x]
+derivative of x^2 at 3	value	6
+derivative of sin x at 0	value	1
+slope of x^3 at x = 2	?value	12
+second derivative of x^4	value	12*x^2
+third derivative of sin x	value	-Cos[x]
+f(x) = x^3, f'(x)	?value	3*x^2
+f'(2) for f(x) = x^3 - x	?value	11
+partial derivative of x^2 y with respect to x	value	2*x*y
+partial derivative of x^2 y^3 with respect to y	value	3*x^2*y^2
+gradient of x^2 + y^2	text	{2*x, 2*y}
+tangent line to x^2 at x = 1	has	2*x - 1
+tangent to y = x^3 at x = 2	has	12*x - 16
+normal to y = x^2 at x = 1	has	-x/2 + 3/2 || (3 - x)/2 || 3/2 - x/2
+critical points of x^3 - 3x	has	(1, -2)
+inflection points of x^3 - 3x^2	has	(1, -2)
+# --- integrals
+integral of x^2	value	(1/3)*x^3
+integrate x^2 dx	value	(1/3)*x^3
+integrate cos x	value	Sin[x]
+integral of 1/x	?value	Log[x]
+antiderivative of e^(3x)	value	(1/3)*Exp[3*x]
+integrate x e^x	value	(x - 1)*Exp[x]
+integral of x sin x	value	-x*Cos[x] + Sin[x]
+integral of ln x	value	x*Log[x] - x
+∫ 2x dx	value	x^2
+integral of 1/(1+x^2)	value	ArcTan[x]
+integrate sec(x)^2	value	Tan[x]
+integral of sin(x)^2	value	(1/2)*x - 1/4*Sin[2*x]
+integral of x^2 from 0 to 3	value	9
+integrate sin x from 0 to pi	value	2
+integral from 0 to 1 of x^3	value	1/4
+integral of e^(-x) from 0 to infinity	value	1
+integral of 1/x^2 from 1 to infinity	value	1
+integral of e^(-x^2) from -infinity to infinity	value	Pi^(1/2)
+integral of 1/x from 1 to e	value	1
+integral of sqrt(1-x^2) from -1 to 1	value	(1/2)*Pi
+integrate x^2 y from x = 0 to 2	?value	(8/3)*y
+integral of sin(x^2) from 0 to 1	near	0.31026830172338110181
+integral of e^(-x^2) from 0 to 1	near	0.7468241328124270254
+integral of sin(x)/x from 0 to infinity	value	(1/2)*Pi
+integral of 1/x from -1 to 1	declines	
+integrate 1/x^2 from -1 to 1	declines	
+area between y=x and y=x^2	value	1/6
+area under x^2 from 0 to 2	value	8/3
+area between x^2 and 2x	value	4/3
+volume of revolution of y = x from 0 to 1 about the x axis	value	(1/3)*Pi
+arc length of y = x^(3/2) from 0 to 4	value	-8/27 + (80/27)*10^(1/2)
+average value of x^2 from 0 to 3	value	3
+# --- limits
+limit of sin x / x as x goes to 0	value	1
+lim x->0 (1-cos x)/x^2	value	1/2
+limit of (1+1/n)^n as n -> infinity	value	E
+limit of (x^2-4)/(x-2) as x approaches 2	value	4
+limit of 1/x as x goes to infinity	value	0
+limit of (3x^2+1)/(2x^2-5) as x -> infinity	value	3/2
+limit as x approaches 0 of tan(x)/x	value	1
+limit of x ln x as x -> 0+	?value	0
+limit of sin(1/x) as x -> 0	declines	
+limit of |x|/x as x -> 0	declines	
+# --- sums and series
+sum of 1/k^2 from k=1 to infinity	value	(1/6)*Pi^2
+sum of 1/2^k for k from 0 to infinity	value	2
+sum of 1/k! from k=0 to infinity	value	E
+sum of k from 1 to n	value	(1/2)*n*(n + 1)
+sum of k^2 from k=1 to n	value	(1/6)*n*(n + 1)*(2*n + 1)
+sum of k^3 for k = 1 to 10	value	3025
+sum of (-1)^(k+1)/k from k=1 to infinity	value	Log[2]
+does the harmonic series converge	?has	iverge
+does the sum of 1/n^2 converge	?has	onverge
+sum of 1/n from n=1 to infinity	has	diverges
+product of k from 1 to 6	?value	720
+taylor series of e^x	has	x^2/2
+taylor series of sin x at 0 to order 5	has	x^5/120
+maclaurin series of cos x	has	x^2/2
+# --- differential equations and transforms
+y' = y	has	E^x
+solve dy/dx = 2x	has	x^2
+y'' + y = 0	has	Sin[x]
+solve y' = y, y(0) = 3	has	3*E^x
+y'' - 3y' + 2y = 0	has	E^(2*x)
+solve y' + 2y = 0 with y(0)=5	has	5
+laplace transform of t^2	value	2/s^3
+laplace transform of e^(-3t)	value	(s + 3)^(-1)
+inverse laplace transform of 1/(s^2+1)	value	Sin[t]
+solve the recurrence a(n) = 2a(n-1), a(0) = 1	has	2^n
+fourier series of x	has	Sin

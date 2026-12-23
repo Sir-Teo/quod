@@ -1,0 +1,28 @@
+# Questions whose answer is a picture.
+# Written by scripts/ask/corpus.py. Change it there.
+plot x^2	plot	
+plot sin x from -pi to pi	plot	
+graph y = 2x + 1	plot	
+plot sin x and cos x	plot	
+draw the graph of 1/x	plot	
+plot x^2 + y^2 = 1	plot	
+plot x^2 - y^2 in 3d	plot	
+plot r = 1 + cos theta	plot	
+parametric plot (cos t, sin t)	plot	
+polar plot of sin 3t	plot	
+plot |x|	plot	
+plot e^(-x^2)	plot	
+plot tan x	plot	
+sketch x^3 - 3x	plot	
+plot z = x*y	plot	
+plot x^2 < y	plot	
+vector field (y, -x)	plot	
+plot sin(x)/x from -20 to 20	plot	
+graph of ln x	plot	
+plot x^2, x^3, x^4	plot	
+contour plot of x^2 + y^2	plot	
+plot floor(x)	plot	
+histogram of 1, 2, 2, 3, 3, 3	plot	
+x^2 - 1	plot	
+solve x^2 = 2	plot	
+y = 3x - 2	plot	

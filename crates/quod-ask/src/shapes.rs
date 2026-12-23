@@ -692,7 +692,59 @@ fn pythagoras(t: &str) -> Option<Found> {
         Some(Found::exact("geometry", format!("hypotenuse of a right triangle with legs {} and {}", v[0], v[1]), "Hypotenuse", &c, "The theorem of Pythagoras, worked out exactly").unit(&u).steps(vec![Step::new("Use ⟦c^2 == a^2 + b^2⟧", format!("c^2 = {}^2 + {}^2 = {}", v[0], v[1], neat(&sq(&c)))), Step::new("Take the positive root", equals(&Expr::sym("c"), &c))]))
     })
 }
+fn is_right(t: &str) -> Option<Found> {
+    try_fit(t, &["is|are|do|does|can * (be|form|make|a) (a) (sides|side) (of) (a) right|right-angled triangle|triangles", "is (a|the) triangle with (sides|side) * (a) right|right-angled|right-angled (triangle)", "is * a pythagorean triple"], |c| {
+        let v: Vec<Expr> = parts(c[0].trim_start_matches("a triangle with sides ").trim_start_matches("triangle with sides ").trim_start_matches("sides ")).iter().map(|p| constant(p).map(|e| neat(&e))).collect::<Option<_>>()?;
+        let [a, b, c] = &v[..] else { return None };
+        if ![a, b, c].iter().all(|v| is_positive(v)) {
+            return None;
+        }
+        let mut s = [a.clone(), b.clone(), c.clone()];
+        let size = |e: &Expr| quod_engine::numeric::real(e).unwrap_or(0.0);
+        s.sort_by(|a, b| size(a).total_cmp(&size(b)));
+        let left = neat(&op("Plus", vec![sq(&s[0]), sq(&s[1])]));
+        let right = neat(&sq(&s[2]));
+        let gap = neat(&quod_engine::arith::sub(&left, &right));
+        let yes = gap.is_int(0);
+        if !yes && size(&gap).abs() < 1e-9 {
+            return None;
+        }
+        Some(Found::new("geometry", format!("is the triangle with sides {}, {}, {} right-angled?", s[0], s[1], s[2])).answer("Right triangle", vec![format!("{}", if yes { "Yes" } else { "No" }).into()], Grade::EXACT, "The theorem of Pythagoras and its converse: right-angled exactly when the squares of the short sides add up to the square of the long one").steps(vec![Step::new("Short sides", format!("{}^2 + {}^2 = {left}", s[0], s[1])), Step::new("Long side", format!("{}^2 = {right}", s[2]))]))
+    })
+}
 pub fn read(t: &str) -> Reply {
+    // Formulas by name
+    const NAMED: &[(&str, &str, &str, &str)] = &[
+        ("(the) quadratic|abc|pq formula", "Quadratic formula", "x = (-b + Sqrt[b^2 - 4*a*c])/(2*a) or x = (-b - Sqrt[b^2 - 4*a*c])/(2*a)", "The solutions of a x^2 + b x + c = 0, where a is not zero. Try: solve 2x^2 - 3x - 2 = 0"),
+        ("(the) pythagoras|pythagorean|pythagoras' (theorem)", "Theorem of Pythagoras", "c^2 = a^2 + b^2", "In a right triangle with short sides a and b and the long side c"),
+        ("(the) law of cosines|cosine|cosines (rule)", "Law of cosines", "c^2 = a^2 + b^2 - 2*a*b*Cos[γ]", "In any triangle, where γ is the angle between a and b"),
+        ("(the) cosine rule", "Law of cosines", "c^2 = a^2 + b^2 - 2*a*b*Cos[γ]", "In any triangle, where γ is the angle between a and b"),
+        ("(the) law of sines", "Law of sines", "a/Sin[α] = b/Sin[β] = c/Sin[γ]", "In any triangle, where each angle is opposite to its side"),
+        ("(the) sine rule", "Law of sines", "a/Sin[α] = b/Sin[β] = c/Sin[γ]", "In any triangle, where each angle is opposite to its side"),
+        ("area of (a|the) triangle", "Formula", "A = b*h/2", "Half of base times height"),
+        ("(the) heron's|herons|heron formula", "Heron's formula", "A = Sqrt[s*(s - a)*(s - b)*(s - c)]", "The area of a triangle with sides a, b, c, where s = (a + b + c)/2"),
+    ];
+    for (p, title, formula, about) in NAMED {
+        if !fits(t.trim_end_matches('?'), &format!("(what) (is) {p}")).is_empty() {
+            return Some(Ok(Found::new("geometry", title.to_lowercase()).answer(title, vec![(*formula).into()], Grade::EXACT, "A theorem of school mathematics").note(*about)));
+        }
+    }
+    if let Some(n) = fits(t, "how many degrees (are) (there) in (a|an|the) *").first().or(fits(t, "how many sides does (a|an) * have").first()).map(|c| c[0].to_lowercase()) {
+        let sides = SIDES.iter().find(|s| s.0 == n).map(|s| s.1);
+        if t.contains("sides") {
+            return sides.map(|k| Ok(Found::new("geometry", format!("the number of sides of a {n}")).answer("Sides", vec![k.to_string().into()], Grade::EXACT, "By definition")));
+        }
+        let (d, why) = match n.trim_end_matches('?') {
+            "circle" | "full circle" | "full turn" => ("360°".to_string(), "By definition of the degree"),
+            "straight line" | "half circle" | "semicircle" => ("180°".into(), "By definition of the degree"),
+            "right angle" => ("90°".into(), "By definition of the degree"),
+            _ => (format!("{}°", (sides? - 2) * 180), "The angles of a flat polygon add up to 180° for every side after the second"),
+        };
+        return Some(Ok(Found::new("geometry", format!("the degrees in a {n}")).answer("Degrees", vec![d.into()], Grade::EXACT, why)));
+    }
+    if let Some(f) = is_right(t) {
+        return Some(Ok(f));
+    }
     if let Some(f) = pythagoras(t) {
         return Some(Ok(f));
     }

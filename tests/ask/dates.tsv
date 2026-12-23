@@ -1,0 +1,30 @@
+# Dates and times. The day of the test is 23 December 2026.
+# Written by scripts/ask/corpus.py. Change it there.
+what day of the week was 20 July 1969	has	Sunday
+what day is July 4, 2026	has	Saturday
+day of the week 2000-01-01	has	Saturday
+what day was 9 November 1989	has	Thursday
+days between 1 January 2024 and 1 March 2024	near	60.0
+days between 2026-01-01 and 2026-12-31	near	364.0
+how many days until 31 December 2026	near	8.0
+days until christmas	near	2.0
+days since 1 January 2000	near	9853.0
+30 days after 15 January 2026	has	2026-02-14
+100 days from today	has	2027-04-02
+90 days before 1 June 2026	has	2026-03-03
+is 2024 a leap year	has	Yes
+is 1900 a leap year	has	No
+is 2000 a leap year	has	Yes
+when is easter 2025	has	20 April
+easter 2027	has	28 March
+age if born 15 May 1990	has	36
+how old is someone born on 1 January 2000	has	26
+what time is 3 hours after 10:30	has	13:30 || 1:30
+time between 9:15 and 17:45	has	8
+how many seconds in a day	has	86400 || 86,400
+how many minutes in a week	has	10080 || 10,080
+90 minutes in hours	near	1.5
+2 hours 45 minutes + 1 hour 30 minutes	has	4
+week number of 4 July 2026	has	27
+how many days in february 2028	has	29
+what is today's date	has	2026-12-23

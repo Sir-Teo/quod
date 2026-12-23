@@ -1,0 +1,43 @@
+# Statistics and chance.
+# Written by scripts/ask/corpus.py. Change it there.
+# --- statistics
+mean of 2, 4, 4, 4, 5, 5, 7, 9	value	5
+average of 10, 20, 30	value	20
+median of 3, 1, 4, 1, 5	value	3
+median of 1, 2, 3, 4	value	5/2
+mode of 1 2 2 3	value	2
+range of the data 3, 7, 1, 12	?value	11
+population standard deviation of 2, 4, 4, 4, 5, 5, 7, 9	value	2
+sample variance of 1, 2, 3, 4, 5	value	5/2
+sample standard deviation of 1, 2, 3, 4, 5	near	1.581138830084189666
+sum of 1.5, 2.5 and 4	value	8
+geometric mean of 4 and 9	?value	6
+harmonic mean of 2 and 6	?value	3
+weighted average of 80 and 90 with weights 1 and 3	?value	175/2
+z-score of 85 with mean 70 and standard deviation 10	value	3/2
+correlation of (1,2), (2,4), (3,5)	near	0.98198050606196563006
+linear regression of (1,2), (2,4), (3,6)	has	2*x
+quartiles of 1, 2, 3, 4, 5, 6, 7, 8	?has	4.5 || 9/2
+# --- counting
+10 choose 3	value	120
+5 choose 2	value	10
+C(52,5)	value	2598960
+8P3	value	336
+permutations of 5	?value	120
+how many ways to arrange MISSISSIPPI	value	34650
+how many ways to arrange the letters in LEVEL	value	30
+how many ways can 5 people sit in a row	?value	120
+how many ways to choose 3 books from 10	value	120
+# --- probability
+probability of rolling two sixes	value	1/36
+probability of rolling a 7 with two dice	value	1/6
+probability of getting 3 heads in 5 coin flips	value	5/16
+probability of at least one six in 4 rolls	value	671/1296
+chance of drawing an ace from a deck of cards	value	1/13
+probability of exactly 2 successes in 10 trials with p = 0.3	value	466948881/2000000000
+P(X < 1.96) for a standard normal	near	0.97500210485177956586
+P(X > 110) for a normal with mean 100 and sd 15	?near	0.25249253754692291306
+probability that 23 people share a birthday	near	0.50729723432398540723
+expected value of a die roll	value	7/2
+poisson probability of 3 with mean 2	?near	0.18044704431548358919
+bayes prior 0.01 sensitivity 0.9 false positive 0.05	?value	2/13

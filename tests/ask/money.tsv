@@ -1,0 +1,20 @@
+# Money.
+# Written by scripts/ask/corpus.py. Change it there.
+simple interest on 1000 at 5% for 3 years	near	150.0
+compound interest on 1000 at 5% for 10 years	near	1628.8946267774414062
+1000 dollars at 7% for 30 years	?near	7612.2550426620292066
+monthly payment on a 200000 loan at 6% for 30 years	near	1199.1010503055047892
+present value of 10000 in 5 years at 6%	near	7472.5817286605716719
+20% tip on 45	near	9.0
+15% tip on 60 split 4 ways	?near	17.25
+30% off 80	near	56.0
+$250 with 8% sales tax	near	270.0
+120 including 20% VAT, price without VAT	?near	100.0
+how long to double money at 7%	?has	10.2
+split 90 between 4 people	?near	22.5
+profit margin if cost is 60 and price is 80	?near	25.0
+markup from 50 to 80	?near	60.0
+unit price of 3 for 4.50	?has	1.5
+15% of $240	near	36.0
+euro to dollar today	declines	
+price of bitcoin	declines	

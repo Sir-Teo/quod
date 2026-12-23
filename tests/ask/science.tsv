@@ -1,0 +1,43 @@
+# Chemistry and physics.
+# Written by scripts/ask/corpus.py. Change it there.
+# --- elements and compounds
+atomic number of iron	has	26
+atomic number of gold	has	79
+symbol for sodium	has	Na
+element 6	has	arbon
+what element is Pb	has	ead
+atomic mass of carbon	near	12.011
+atomic weight of oxygen	near	15.999
+molar mass of H2O	near	18.015
+molar mass of NaCl	near	58.439769
+molar mass of glucose	near	180.156
+molar mass of CaCO3	near	100.086
+balance H2 + O2 -> H2O	has	2 H2 + O2 -> 2 H2O
+balance Fe + O2 -> Fe2O3	has	4 Fe + 3 O2 -> 2 Fe2O3
+balance CH4 + O2 -> CO2 + H2O	has	CH4 + 2 O2 -> CO2 + 2 H2O
+electron configuration of oxygen	has	2p4 || 2p^4
+formula of sulfuric acid	has	H2SO4
+boiling point of water	?has	100 || 99.97 || 373
+half life of carbon-14	?near	5700.0
+half life of iodine-131	?has	8.02
+# --- constants
+speed of light	near	299792458.0
+planck constant	near	0.000000000000000000000000000000000662607015
+avogadro number	near	602214076000000000000000.0
+boltzmann constant	near	0.00000000000000000000001380649
+elementary charge	near	0.0000000000000000001602176634
+gas constant	near	8.31446261815324
+gravitational constant	has	6.6743
+mass of an electron	has	9.109
+acceleration due to gravity	has	9.80665 || 9.81 || 9.8
+# --- formulas with units
+kinetic energy of 2 kg at 3 m/s	near	9.0 J
+force on 5 kg accelerating at 2 m/s^2	?near	10.0 N
+current through 4 ohm at 12 V	?near	3.0 A
+power of 12 V and 2 A	?near	24.0 W
+wavelength of 100 MHz	near	2.99792458 m
+energy of mass 1 kg	near	89875517873681764.0 J
+free fall for 3 s	?near	44.129925 m
+ph of 0.001 M HCl	?near	3.0
+bmi 70 kg 1.75 m	?near	22.857142857142857143
+density of 10 g in 4 cm^3	near	2500.0 kg/m^3

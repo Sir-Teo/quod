@@ -145,7 +145,11 @@ pub fn from_engine(a: en::Answer, area: &'static str, text: Option<&str>) -> Fou
     f.reading.math = a.input.clone();
     f.code = a.input.as_ref().map(|e| e.to_string());
     let line = match (&a.words, &a.result) {
-        (Some(w), _) => vec![Piece::from(powers(w))],
+        (Some(w), r) => {
+            // An equals sign only where the digits shown are all there are
+            let long = a.title == "Unit conversion" && r.as_ref().and_then(|r| r.as_rat()).is_some_and(|r| !crate::numbers::finite(&r) || crate::numbers::plain(&r).chars().filter(|c| c.is_ascii_digit()).collect::<String>().trim_matches('0').len() > 12);
+            vec![Piece::from(if long { powers(w).replacen(" = ", " ≈ ", 1) } else { powers(w) })]
+        }
         (None, Some(r)) if factors(&a.input, r).is_some() => vec![factors(&a.input, r).unwrap().into()],
         (None, Some(r)) if roots(&a.input, r).is_some() => roots(&a.input, r).unwrap(),
         (None, Some(r)) => vec![Piece::from(r)],
@@ -279,9 +283,13 @@ pub fn life(text: &str, cx: &Context) -> Reply {
             (_, Some(e)) => quod_expr::parse(e).ok(),
             _ => None,
         };
-        p.decimal = a.decimal.filter(|d| *d != p.lines[0].text);
+        // The headline may say it all: 1.5 hours needs neither 3/2 nor 1.5 below it
+        let shown = p.lines[0].text.replace(',', "");
+        let shown = shown.trim_start_matches(|c: char| !c.is_ascii_digit() && c != '-').split(|c: char| !matches!(c, '0'..='9' | '.' | '-')).next().and_then(quod_num::Rat::parse);
+        let said = matches!((&a.value, &shown), (Value::Rational(r), Some(s)) if r == s);
+        p.decimal = a.decimal.filter(|d| !said && *d != p.lines[0].text);
         // 56.00 needs no second line that says 56, and a price no fraction
-        let exact = a.exact.filter(|x| !matches!(&a.value, Value::Rational(r) if r.is_int() || p.lines[0].text.contains('%') || r.den().to_string().len() > 4) && *x != p.lines[0].text);
+        let exact = a.exact.filter(|x| !said && !matches!(&a.value, Value::Rational(r) if r.is_int() || p.lines[0].text.contains('%') || r.den().to_string().len() > 4) && *x != p.lines[0].text);
         p.lines.extend(exact.map(Piece::from));
     }
     f.code = a.expr;
@@ -308,6 +316,21 @@ pub fn credit(claim: &str, value: &str, valid: &str, s: &quod_facts::Source) -> 
     Credit { claim: t(claim), value: t(value), valid: t(valid), source: t(s.name), licence: t(s.licence), url: t(s.url), retrieved: t(s.retrieved) }
 }
 pub fn facts(text: &str) -> Reply {
+    // Paris is the capital of which country: the answer to the usual question, turned round
+    if let Some(c) = crate::words::fits(text, "country with capital *").first() {
+        let town = c[0].trim_end_matches('?').trim().to_lowercase();
+        let mut hits = quod_facts::all_countries().iter().filter(|c| c.capital.to_lowercase() == town);
+        let (land, more) = (hits.next()?, hits.count());
+        if more > 0 {
+            return None;
+        }
+        let mut f = from_facts(quod_facts::ask(&format!("capital of {}", land.names[0]))?.ok()?);
+        f.reading.text = format!("the country whose capital is {}", land.capital);
+        f = f.ask_next([format!("population of {}", land.names[0]), format!("neighbours of {}", land.names[0])]);
+        let a = f.answer.as_mut()?;
+        (a.title, a.lines) = ("Country".into(), vec![land.names[0].into()]);
+        return Some(Ok(f));
+    }
     let near = |v: &quod_num::Rat| short(&Expr::rat(v.clone()), 6);
     // population of France / population of Germany
     if let Some((a, b)) = text.split_once(" / ").or(text.split_once(" divided by ")) {

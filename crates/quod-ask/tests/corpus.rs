@@ -8,6 +8,7 @@
 //! | `text` | a line of the answer, with its unit, is exactly the truth (alternatives separated by ` || `) |
 //! | `has` | the answer contains the truth |
 //! | `value` | the value of the answer equals the truth, compared numerically (at sample points if it has variables) |
+//! | `near` | a line has a number that is the truth in every digit shown, at least four of them or all, before the unit given |
 //! | `roots` | the solutions of an equation in one variable are exactly the listed set, e.g. `{2, 3}` |
 //! | `proved` | like `text`, and the grade is "proved" |
 //! | `declines` | there is no answer, or one without a badge |
@@ -24,6 +25,7 @@
 use quod_ask::{open, Body, Context, Page};
 use quod_engine::{numeric, Engine};
 use quod_expr::{parse, Expr};
+use quod_num::Rat;
 use std::collections::HashMap;
 use std::sync::{mpsc, Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -64,6 +66,43 @@ fn roots(r: &Expr) -> Option<Vec<Expr>> {
         })
         .collect()
 }
+/// Does the text show this number, rounded correctly to the digits it has, followed by the unit?
+fn near(l: &str, want: &Rat, unit: &str) -> bool {
+    let c: Vec<char> = l.chars().collect();
+    let mut k = 0;
+    while k < c.len() {
+        if !c[k].is_ascii_digit() {
+            k += 1;
+            continue;
+        }
+        let neg = k > 0 && matches!(c[k - 1], '-' | '−');
+        let from = k;
+        while k < c.len() && (c[k].is_ascii_digit() || matches!(c[k], '.' | ',') && c.get(k + 1).is_some_and(|d| d.is_ascii_digit())) {
+            k += 1;
+        }
+        let t: String = c[from..k].iter().filter(|d| **d != ',').collect();
+        let rest: String = c[k..].iter().collect();
+        let (ten, rest) = match rest.trim_start().strip_prefix("× 10^") {
+            Some(r) => {
+                let e: String = r.chars().take_while(|d| d.is_ascii_digit() || *d == '-').collect();
+                (e.parse::<i64>().unwrap_or(0), r[e.len()..].to_string())
+            }
+            None => (0, rest),
+        };
+        let Some(v) = Rat::parse(&t) else { continue };
+        let places = t.split_once('.').map_or(0, |p| p.1.len() as i64);
+        let shown = t.trim_start_matches(['0', '.']).chars().filter(|d| d.is_ascii_digit()).count();
+        let scale = Rat::from(10).pow(ten);
+        let v = if neg { -(v * &scale) } else { v * &scale };
+        let off = (&v - want).abs();
+        // Half a unit in the last place, and a little for a truth that is itself rounded
+        let last = Rat::from(10).pow(-places) * &scale * Rat::frac(500_001, 1_000_000);
+        if (off.is_zero() || shown >= 4 && off <= last) && rest.contains(unit) {
+            return true;
+        }
+    }
+    false
+}
 /// Ok(true) for the right answer, Ok(false) where declining was accepted instead.
 fn judge(rule: &str, want: &str, p: &Page) -> Result<bool, String> {
     let (soft, rule) = rule.strip_prefix('?').map_or((false, rule), |r| (true, r));
@@ -87,7 +126,13 @@ fn judge(rule: &str, want: &str, p: &Page) -> Result<bool, String> {
         "text" => want.split(" || ").any(|w| lines.iter().any(|l| l == w)),
         "proved" => want.split(" || ").any(|w| lines.iter().any(|l| l == w)) && a.grade.name() == "proved",
         "has" => want.split(" || ").any(|w| lines.iter().any(|l| l.contains(w)) || a.decimal.as_ref().is_some_and(|d| d.contains(w))),
-        "offers" => p.reading.others.iter().any(|l| l.query == want),
+        "near" => {
+            let (n, u) = want.split_once(' ').unwrap_or((want, ""));
+            let n = Rat::parse(n).ok_or("bad number")?;
+            let more = a.decimal.as_ref().map(|d| format!("{d}{unit}"));
+            lines.iter().chain(&more).any(|l| near(l, &n, u))
+        }
+        "offers" => !p.reading.others.is_empty() && (want.is_empty() || p.reading.others.iter().any(|l| l.query == want)),
         "corrects" => p.reading.corrected.iter().any(|c| c.1 == want),
         "value" => {
             let t = truth(want)?;

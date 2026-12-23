@@ -248,6 +248,21 @@ fn from_roman(t: &str) -> Option<i64> {
     (rest.is_empty() && n > 0 && to_roman(n) == t.trim()).then_some(n)
 }
 fn roman(t: &str) -> Option<Result<Found, String>> {
+    // XIV + VI: at least one numeral has to be longer than a letter, which could be an unknown
+    let w: Vec<&str> = t.split(' ').collect();
+    if w.len() >= 3 && w.len() % 2 == 1 && w.iter().skip(1).step_by(2).all(|o| matches!(*o, "+" | "-" | "*" | "/" | "times" | "plus" | "minus")) && w.iter().any(|w| w.len() > 1 && from_roman(w).is_some()) {
+        let v: Option<Vec<i64>> = w.iter().step_by(2).map(|n| if n.chars().all(|c| c.is_ascii_uppercase()) { from_roman(n) } else { None }).collect();
+        if let Some(v) = v {
+            let mut s = v[0].to_string();
+            for (o, n) in w.iter().skip(1).step_by(2).zip(&v[1..]) {
+                s += &format!(" {} {n}", match *o { "times" => "*", "plus" => "+", "minus" => "-", o => o });
+            }
+            let r = neat(&constant(&s)?);
+            let numeral = r.as_i64().filter(|n| (1..4000).contains(n)).map(to_roman);
+            let f = number_answer(s, "Result", &r, "The Roman numerals were read as numbers");
+            return Some(Ok(match numeral { Some(n) => f.note(format!("In Roman numerals: {n}")), None => f }));
+        }
+    }
     let parts = |n: i64| {
         let mut rest = n;
         let mut out = vec![];
@@ -387,6 +402,24 @@ fn repeating_value(t: &str) -> Option<Rat> {
     let tail = Rat::from(Int::parse(&block)?) / (Rat::from(10).pow(block.len() as i64) - Rat::one()) / Rat::from(10).pow(places);
     let v = head + tail;
     Some(if neg { -v } else { v })
+}
+/// Numbers with a name of their own, and roots with a number: 4th root of 81
+fn named(t: &str) -> Option<Found> {
+    if !fits(t, "(what) (is) (the) (value) (of) (the) golden ratio|number|mean").is_empty() || !fits(t, "(what) (is) (the) (value) (of) (the) golden ratio").is_empty() {
+        let v = neat(&constant("(1+sqrt(5))/2")?);
+        return Some(Found::exact(AREA, "the golden ratio", "Golden ratio", &v, "The positive solution of x^2 = x + 1").note("A line is cut in this ratio when the whole is to the longer part as the longer part is to the shorter."));
+    }
+    try_fit(t, &["(what|find) (is) (the) * root of *"], |c| {
+        let n = position(c[0], 1000).filter(|n| *n > 1 && !c[0].chars().all(|c| c.is_ascii_digit()))?;
+        let v = rational(c[1])?;
+        // An odd root of a negative number is the negative real one
+        if v.is_neg() && n % 2 == 0 {
+            return None;
+        }
+        let root = neat(&Expr::call("Power", vec![Expr::rat(v.abs()), Expr::rat(Rat::frac(1, n as i64))]));
+        let root = if v.is_neg() { neat(&quod_engine::arith::neg(&root)) } else { root };
+        check::prove_equal(&Expr::call("Power", vec![root.clone(), i(n as i64)]), &Expr::rat(v.clone())).then(|| Found::exact(AREA, format!("{} root of {}", c[0], c[1]), "Root", &root, &format!("Its power with exponent {n} is {}", c[1])))
+    })
 }
 fn rounding(t: &str) -> Option<Found> {
     let say = |what: &str, r: Rat, how: &str, places: i64| {
@@ -699,6 +732,42 @@ fn factors(t: &str) -> Option<Found> {
     }) {
         return Some(f);
     }
+    if let Some(f) = try_fit(&t.replace("phi(", "phi (").replace("totient(", "totient ("), &["(what|find) (is) (the) (euler|euler's|eulers) phi|totient (function) (of) (for) *"], |c| {
+        let n = natural_number(c[0].trim_matches(['(', ')'])).filter(|n| !n.is_zero())?;
+        let (f, _) = factor_text(&n)?;
+        // n times (1 - 1/p) for every prime p in it
+        let v = f.iter().fold(Rat::from(n.clone()), |s, (p, _)| s * (Rat::one() - Rat::one() / Rat::from(p.clone())));
+        let how = f.iter().map(|(p, _)| format!("(1 - 1/{p})")).collect::<Vec<_>>().join("*");
+        Some(number_answer(format!("how many of 1 to {n} have no common factor with {n}"), "Euler's phi", &Expr::rat(v), "From the prime factors, exactly").steps(vec![Step::new("One factor for every prime", if how.is_empty() { "1".into() } else { format!("{n}*{how}") })]).as_usual("phi is read as Euler's function that counts numbers without a common factor"))
+    }) {
+        return Some(f);
+    }
+    if let Some(f) = try_fit(t, &["(what|find) (is) (the) sum of (the) (all) (positive) divisors|factors of *"], |c| {
+        let n = natural_number(c[0])?;
+        let v = divisors(&n)?;
+        let s = v.iter().fold(int(0), |s, d| s + d.clone());
+        Some(number_answer(format!("sum of the divisors of {n}"), "Sum of divisors", &Expr::from(s), "All divisors were listed and added").note(format!("The number itself is included; without it the sum is {}.", v.iter().fold(int(0), |s, d| s + d.clone()) - n.clone())))
+    }) {
+        return Some(f);
+    }
+    if let Some(f) = try_fit(t, &["(what|find) (is) (the) (modular|multiplicative) inverse of * mod|modulo *", "(what|find) (is) (the) (modular|multiplicative) (inverse) * inverse mod|modulo *"], |c| {
+        let (a, m) = (natural_number(c[0])?, natural_number(c[1]).filter(|m| *m > int(1))?);
+        let read = format!("inverse of {a} modulo {m}");
+        let (mut r, mut s) = ((m.clone(), a.divrem(&m).1), (int(0), int(1)));
+        while !r.1.is_zero() {
+            let (q, rest) = r.0.divrem(&r.1);
+            r = (r.1, rest);
+            s = (s.1.clone(), s.0 - &q * &s.1);
+        }
+        if r.0 != int(1) {
+            return Some(words_answer(read, "Inverse", format!("none: {a} and {m} share the factor {}", r.0), "Only numbers without a common factor with the modulus have an inverse"));
+        }
+        let v = if s.0.is_neg() { s.0 + m.clone() } else { s.0 };
+        let p = &a * &v;
+        Some(number_answer(read, "Inverse", &Expr::from(v.clone()), "Euclid's algorithm, checked by multiplying").steps(vec![Step::new("Check", format!("{a}*{v} = {p}, which leaves the remainder 1 after division by {m}"))]))
+    }) {
+        return Some(f);
+    }
     if let Some(f) = try_fit(t, &["how many factors|divisors does|do * have", "how many factors|divisors (are) (there) of|in *", "(the) number of factors|divisors of *"], |c| {
         let n = natural_number(c[0]).filter(|n| !n.is_zero())?;
         let (f, text) = factor_text(&n)?;
@@ -918,6 +987,21 @@ fn measures(t: &str) -> Option<Found> {
         }
         Some((s, name))
     };
+    // 30 mpg in l/100km: one is distance per fuel, the other fuel per distance
+    if let Some(f) = try_fit(t, &["(convert) * (us) mpg|miles-per-gallon in|to|into l/100km|l/100 (km)", "(convert) * (us) mpg|miles-per-gallon in|to|into litres|liters per 100 km|kilometers|kilometres", "(convert) * l/100km|l/100 (km) in|to|into (us) mpg"], |c| {
+        let v = rational(c[0]).filter(|v| *v > Rat::zero())?;
+        // litres in a gallon over hundreds of kilometres in a mile
+        let k = &Rat::parse("3.785411784")? / &Rat::parse("0.01609344")?;
+        let r = &k / &v;
+        let to = if t.to_lowercase().trim_end().ends_with("mpg") { "miles per gallon" } else { "litres per 100 km" };
+        let line = plain(&round_to(&r, 4));
+        let p = Found::new(AREA, format!("{} {} in {to}", plain(&v), if to.starts_with('m') { "litres per 100 km" } else { "miles per gallon" })).answer("Fuel use", vec![line.into()], Grade::EXACT, "Exact arithmetic with the legal definitions of the units, rounded to four decimals at the end");
+        let mut p = p.value(&Expr::rat(r)).as_usual("A gallon is the US gallon of 3.785411784 litres");
+        p.answer.as_mut()?.unit = Some(to.into());
+        Some(p.note("The two measures are reciprocals, so more miles per gallon means fewer litres per 100 km."))
+    }) {
+        return Some(f);
+    }
     let say = |v: &[(Rat, String)]| v.iter().map(|(n, u)| format!("{} {u}", if finite(n) { plain(n) } else { n.to_string() })).collect::<Vec<_>>().join(" ");
     // 170 cm in feet and inches
     const PAIRS: &[(&str, &str, &str, i64)] = &[("feet", "inches", "ft", 12), ("foot", "inches", "ft", 12), ("pounds", "ounces", "lb", 16), ("stone", "pounds", "stone", 14), ("hours", "minutes", "hours", 60), ("minutes", "seconds", "minutes", 60)];
@@ -1152,6 +1236,18 @@ fn series(t: &str) -> Option<Found> {
             }
         }
     }
+    // 1 + 1/2 + 1/4 + ... goes on for ever
+    if let Some(a) = flat.strip_suffix("+...").or(flat.strip_suffix("+...to infinity")) {
+        let a = ["sumofthegeometricseries", "sumofthegeometricprogression", "sumofthegeometricsequence", "sumoftheseries", "sumofgeometricseries", "sumof", "whatis"].iter().find_map(|p| a.to_lowercase().strip_prefix(p).map(str::to_string)).unwrap_or(a.to_string());
+        let v: Vec<Rat> = a.split('+').map(rational).collect::<Option<_>>()?;
+        if let (true, Some(Rule::Geometric(q))) = (v.len() >= 3, rule(&v)) {
+            if q.abs() < Rat::one() {
+                let s = &v[0] / &(&Rat::one() - &q);
+                return Some(number_answer(format!("{} + ... without end", v.iter().map(|r| r.to_string()).collect::<Vec<_>>().join(" + ")), "Sum", &Expr::rat(s), "The formula for a geometric series: first term divided by 1 minus the ratio").as_usual(format!("The dots go on with the ratio {q}")));
+            }
+        }
+        return None;
+    }
     try_fit(t, &["(what|find) (is) (the) sum of (the) first * natural|positive|counting|whole|even|odd|square (numbers|integers) (integers|numbers)", "(what|find) (is) (the) sum of (all) (the) numbers|integers from * to *", "add (all) (the) (numbers|integers) from * to *"], |c| {
         if let [a, b] = c {
             let (a, b) = (rational(a)?, rational(b)?);
@@ -1172,7 +1268,55 @@ fn series(t: &str) -> Option<Found> {
         sum(Rat::one(), Rat::one(), n.clone(), format!("1 + 2 + ... + {n}"))
     })
 }
+/// "two hundred and five plus three" with digits in place of the number words
+pub fn words_to_digits(t: &str) -> Option<String> {
+    const POWERS: &[(&str, i64)] = &[("thousand", 1000), ("million", 1_000_000), ("billion", 1_000_000_000)];
+    let value = |w: &str| SMALL.iter().position(|s| *s == w).map(|k| k as i64).or(TENS.iter().skip(2).position(|s| *s == w).map(|k| 10 * (k as i64 + 2)));
+    let spaced = t.to_lowercase().replace('-', " ");
+    let w: Vec<&str> = spaced.split_whitespace().collect();
+    let mut out: Vec<String> = vec![];
+    let mut found = false;
+    let mut k = 0;
+    while k < w.len() {
+        let number = |w: &str| value(w).is_some() || w == "hundred" || POWERS.iter().any(|p| p.0 == w);
+        if value(w[k]).is_none() {
+            out.push(w[k].into());
+            k += 1;
+            continue;
+        }
+        let (mut sum, mut part, mut last) = (0i64, 0i64, 0i64);
+        while k < w.len() {
+            if let Some(v) = value(w[k]) {
+                // "three four" is not one number, "sixty four" is
+                if last != 0 && !(last == 100 || last >= 1000 || (20..100).contains(&last) && v < 10) {
+                    break;
+                }
+                part += v;
+                last = v.max(1);
+            } else if w[k] == "hundred" && (1..10).contains(&part) {
+                part *= 100;
+                last = 100;
+            } else if let Some(p) = POWERS.iter().find(|p| p.0 == w[k]) {
+                sum += part * p.1;
+                part = 0;
+                last = p.1;
+            } else if w[k] == "and" && last >= 100 && w.get(k + 1).is_some_and(|n| number(n)) {
+            } else {
+                break;
+            }
+            k += 1;
+        }
+        found = true;
+        out.push((sum + part).to_string());
+    }
+    found.then(|| out.join(" "))
+}
 fn spelling(t: &str) -> Option<Found> {
+    // two hundred and five, on its own
+    if let Some(d) = words_to_digits(t.trim_start_matches("what is ")).filter(|d| d.chars().all(|c| c.is_ascii_digit())) {
+        let n = Rat::parse(&d)?;
+        return Some(number_answer(t.trim_start_matches("what is ").into(), "In digits", &Expr::rat(n), "Read as an English number word"));
+    }
     if let Some(f) = try_fit(t, &["(write|spell|what|how) (is|do) (you) (spell|write) (out) (the) (number) * in|as|using|with (english) words", "spell (out) (the) (number) *"], |c| {
         let n = natural_number(c[0])?.to_i64().filter(|n| *n < 1_000_000_000_000_000)?;
         Some(words_answer(format!("{n} in words"), "In words", spelled(n), "Built from the usual English number words"))
@@ -1211,7 +1355,7 @@ pub fn read(t: &str) -> Reply {
     if let Some(r) = digits(t) {
         return Some(r);
     }
-    let f = bases(t).or_else(|| rounding(t)).or_else(|| forms(t)).or_else(|| measures(t)).or_else(|| sharing(t)).or_else(|| factors(t)).or_else(|| primes(t)).or_else(|| long_division(t)).or_else(|| comparing(t)).or_else(|| arrangements(t)).or_else(|| spelling(t));
+    let f = bases(t).or_else(|| named(t)).or_else(|| rounding(t)).or_else(|| forms(t)).or_else(|| measures(t)).or_else(|| sharing(t)).or_else(|| factors(t)).or_else(|| primes(t)).or_else(|| long_division(t)).or_else(|| comparing(t)).or_else(|| arrangements(t)).or_else(|| spelling(t));
     match f {
         Some(f) => Some(Ok(f)),
         None => sequences(t),

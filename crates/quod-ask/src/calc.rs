@@ -276,7 +276,85 @@ fn features(t: &str, brain: &mut dyn Brain) -> Option<Result<Found, String>> {
     }) {
         return Some(r);
     }
-    try_fit(t, &["is * (an) even or odd (function)", "is * (an) odd or even (function)", "is * (an) even|odd function", "is (the) function * even|odd|even-or-odd|odd-or-even", "(what) (is) (the) symmetry of *", "is * even, odd or neither"], |c| {
+    if let Some(r) = try_fit(t, &["(what|find) (is) (the) degree of (the) (polynomial) *", "(what|find) (is) (the) leading coefficient of (the) (polynomial) *", "(what|find) (is) (the) coefficient of * in (the) (expansion) (of) *"], |c| {
+        let (p, power) = if let [m, p] = c { (*p, Some(*m)) } else { (c[0], None) };
+        let f = math(p).map(|e| undecimal(&e)).filter(|e| !e.variables().is_empty() && e.head_name() != Some("Equal"))?;
+        let x = match (&power, &f.variables()[..]) {
+            (Some(m), _) => math(m)?.variables().first()?.clone(),
+            (None, [x]) => x.clone(),
+            _ => return None,
+        };
+        let v = sp::coeffs(&f, &x)?;
+        let p = if let Some(m) = power {
+            let m = math(m)?;
+            let k = if m == x { 1 } else { m.args_of("Power").filter(|a| a[0] == x)?[1].as_i64()? };
+            let c = v.get(usize::try_from(k).ok()?).cloned().unwrap_or(i(0));
+            Found::exact(AREA, format!("coefficient of {m} in {f}"), "Coefficient", &neat(&c), "The product was multiplied out exactly")
+        } else if has_word(t, &["degree"]) {
+            Found::exact(AREA, format!("degree of {f}"), "Degree", &i(v.len() as i64 - 1), "The highest power whose coefficient is not zero, after multiplying out")
+        } else {
+            Found::exact(AREA, format!("leading coefficient of {f}"), "Leading coefficient", &neat(v.last()?), "The factor of the highest power, after multiplying out")
+        };
+        Some(Ok(graph(p, &f, &x)))
+    }) {
+        return Some(r);
+    }
+    // The tangent line comes from the evaluator; the normal is at right angles to it
+    if let Some(r) = try_fit(t, &["(what|find) (is) (the) (equation) (of) (the) normal line|to (to) (the) (curve|graph|function|parabola) (of) * at (the) (point) *"], |c| {
+        let (f, x) = single(c[0].trim_start_matches("to ").trim_start_matches("y = ").trim_start_matches("y="))?;
+        let p = c[1].trim_start_matches(&format!("{x} = ")).trim_start_matches(&format!("{x}=")).trim_start_matches("where ").to_string();
+        let a = lines::points(&p).and_then(|v| v.first().map(|p| p[0].clone())).or_else(|| constant(&p).map(|e| neat(&e)))?;
+        let d = brain.run(&Expr::call("D", vec![f.clone(), x.clone()])).ok()?;
+        let (y0, m) = (neat(&brain.run(&subst(&f, &x, &a)).ok()?), neat(&brain.run(&subst(&d, &x, &a)).ok()?));
+        if !numeric::real(&y0).zip(numeric::real(&m)).is_some_and(|v| v.0.is_finite() && v.1.is_finite()) {
+            return None;
+        }
+        let read = format!("normal line to y = {f} at {x} = {a}");
+        if m.is_int(0) {
+            return Some(Ok(Found::new(AREA, read).answer("Normal line", vec![format!("{x} = {a}").into()], Grade::EXACT, "The curve is level there, so the line at right angles is vertical")));
+        }
+        let l = neat(&add(&y0, &mul(&div(&i(-1), &m), &sub(&x, &a))));
+        let l = sp::expand(&l);
+        let steps = vec![Step::new("The derivative", &d), Step::new(format!("Slope of the curve at {x} = {a}"), &m), Step::new("Slope of the normal: minus one over that", &neat(&div(&i(-1), &m))), Step::new(format!("Through the point ({a}, {y0})"), equals(&s("y"), &l))];
+        Some(Ok(Found::new(AREA, read).answer("Normal line", vec![Piece::from(&equals(&s("y"), &l))], Grade::EXACT, "Through the point on the curve, with the slope -1 divided by the derivative there").value(&l).steps(steps).about(Subject::Picture(Expr::call("Pair", vec![f.clone(), l.clone(), x.clone()])))))
+    }) {
+        return Some(r);
+    }
+    // (x^3 - 1) divided by (x - 1)
+    if let Some(r) = try_fit(t, &["divide * by *", "* divided by *", "(polynomial) long division (of) * by *", "(what|find) (is) (the) quotient (and) (remainder) (of|when) * (is) divided by *"], |c| {
+        let (p, q) = (math(c[0]).map(|e| undecimal(&e))?, math(c[1]).map(|e| undecimal(&e))?);
+        let [x] = &q.variables()[..] else { return None };
+        if p.variables() != [x.clone()] {
+            return None;
+        }
+        sp::coeffs(&p, x).zip(sp::coeffs(&q, x))?;
+        let run = |h: &str, brain: &mut dyn Brain| brain.run(&Expr::call(h, vec![p.clone(), q.clone(), x.clone()])).ok().filter(|v| !eval::is_unevaluated(v));
+        let (a, b) = (run("PolynomialQuotient", brain)?, run("PolynomialRemainder", brain)?);
+        let (g, why) = proved_or(&p, &add(&mul(&a, &q), &b), "Quotient times divisor plus remainder gives the first polynomial back")?;
+        let mut lines = vec![Piece::from(&a)];
+        if !b.is_int(0) {
+            lines.push(format!("remainder {b}").into());
+        }
+        let f = Found::new(AREA, format!("({p}) divided by ({q})")).answer("Quotient", lines, g, why).steps(vec![Step::new("Check", format!("{p} = ({a})*({q}) + {b}"))]);
+        Some(Ok(if b.is_int(0) { f.value(&a) } else { f }))
+    }) {
+        return Some(r);
+    }
+    if let Some(r) = try_fit(t, &["(what|find) (is) (the) (complex) conjugate of *"], |c| {
+        let z = undecimal(&constant(c[0])?);
+        let i1 = s("I");
+        let parts = sp::coeffs(&sp::expand(&subst(&z, &i1, &s("ι"))), &s("ι"))?;
+        // z = a + b i with real a and b; higher powers of i would have been reduced
+        if parts.len() > 2 || parts.iter().any(|p| numeric::real(p).is_none()) {
+            return None;
+        }
+        let b = parts.get(1).cloned().unwrap_or(i(0));
+        let v = neat(&sub(&parts[0], &mul(&b, &i1)));
+        Some(Ok(Found::exact(AREA, format!("conjugate of {}", canon(&z)), "Conjugate", &v, "The imaginary part changes its sign")))
+    }) {
+        return Some(r);
+    }
+    try_fit(t, &["is * (an) even or odd (function)", "is * (an) odd or even (function)", "is * (an) even|odd (function)", "is (the) function * even|odd|even-or-odd|odd-or-even", "(what) (is) (the) symmetry of *", "is * even, odd or neither"], |c| {
         let (f, x) = single(c[0])?;
         let r = study::symmetry(&f, &x);
         let (line, g, why) = match r {
@@ -407,6 +485,26 @@ fn definitions(t: &str, brain: &mut dyn Brain) -> Option<Result<Found, String>> 
     if !t.contains("(x)") && !t.contains("(t)") && !t.contains("(n)") {
         return None;
     }
+    // f(x) = x^3, f'(x)
+    for (mark, n) in [("''", 2), ("'", 1)] {
+        for f in ["f", "g", "h"] {
+            let ask = format!("{f}{mark}(");
+            if let Some((defs, rest)) = t.split_once(&ask).filter(|(d, _)| d.contains('=')) {
+                let (arg, tail) = rest.split_once(')')?;
+                let (l, body) = defs.trim().trim_end_matches("find").trim_end_matches("what is").trim().trim_end_matches([',', ';']).split_once('=')?;
+                if !tail.trim_matches(['?', '.', ' ']).is_empty() || l.trim() != format!("{f}(x)") {
+                    return None;
+                }
+                let e = math(body)?;
+                let q = format!("{} derivative of {e}", ["", "second"][n - 1]);
+                let q = if arg.trim() == "x" { q } else { format!("{q} at x = {}", arg.trim()) };
+                return Some(crate::adapt::engine(q.trim(), brain));
+            }
+        }
+    }
+    if let Some(c) = fits(t, "(what|find) (is) (the) composition|composite of *").first() {
+        return compose(c[0], "f(g(x))", brain).map(|r| r.map(|f| f.as_usual("The composition of f and g is read as f(g(x)): first g, then f")));
+    }
     let mut hit = None;
     for p in ["(let|if|given|for|suppose) * (then) find|what|evaluate|calculate|compute (is) (the) (value) (of) *", "find|what|evaluate|calculate|compute (is) (the) (value) (of) * if|when|for|where|given *", "* find *"] {
         for c in fits(t, p) {
@@ -423,8 +521,15 @@ fn definitions(t: &str, brain: &mut dyn Brain) -> Option<Result<Found, String>> 
 }
 fn compose(defs: &str, ask: &str, brain: &mut dyn Brain) -> Option<Result<Found, String>> {
     let mut fs: Vec<(char, Expr, Expr)> = vec![];
-    for d in parts(defs) {
-        let (l, r) = d.split_once('=')?;
+    // f(x) = x^2 g(x) = x + 1 without anything between the two
+    let mut said = defs.to_string();
+    for f in ["f", "g", "h"] {
+        for sep in [" and ", " "] {
+            said = said.replace(&format!("{sep}{f}(x)"), &format!(", {f}(x)"));
+        }
+    }
+    for d in parts(&said).iter().filter(|d| !d.trim().is_empty()) {
+        let (l, r) = d.split_once('=').filter(|p| !p.1.contains('='))?;
         let l: Vec<char> = l.trim().chars().filter(|c| *c != ' ').collect();
         let [f, '(', x, ')'] = l[..] else { return None };
         fs.push((f, Expr::sym(&x.to_string()), math(r)?));

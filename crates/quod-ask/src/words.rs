@@ -114,6 +114,10 @@ pub fn tidy(src: &str) -> (String, Vec<String>) {
         notes.push(said);
         t = u;
     }
+    if let Some(u) = grouped(&t) {
+        notes.push("Commas between groups of three digits are read as thousands, so 1,234 is one number".into());
+        t = u;
+    }
     if let Some(u) = times_sign(&t) {
         notes.push("x between two numbers is read as a times sign".into());
         t = u;
@@ -141,6 +145,20 @@ fn repeating(t: &str) -> Option<(String, String)> {
     let r = |s: &str| quod_num::Rat::parse(s);
     let v = &r(&format!("{whole}.{lead}0"))? + &(&r(block)? / &r(&format!("{}{}", "9".repeat(p), "0".repeat(lead.len())))?);
     Some((format!("{}({v}){}", &t[..from], &t[at + 3..]), format!("{n}... is read as the repeating decimal {v}")))
+}
+/// 1,234 + 4,321 as numbers without commas: only in arithmetic, where a list of numbers would make no sense.
+fn grouped(t: &str) -> Option<String> {
+    if !t.contains(',') || t.contains(", ") || !t.contains(['+', '*', '/', '^', '×', '÷', '%']) && !t.contains(" - ") && !t.contains(" x ") {
+        return None;
+    }
+    let c: Vec<char> = t.chars().collect();
+    let digits = |k: usize| c[k..].iter().take_while(|c| c.is_ascii_digit()).count();
+    let fine = c.iter().enumerate().filter(|x| *x.1 == ',').all(|(k, _)| {
+        let before = c[..k].iter().rev().take_while(|c| c.is_ascii_digit()).count();
+        let lead = c[..k - before.min(k)].last().copied();
+        digits(k + 1) == 3 && ((1..=3).contains(&before) && !matches!(lead, Some('(' | '{' | '[' | '.' | ',')) || before == 3 && lead == Some(','))
+    });
+    fine.then(|| t.replace(',', ""))
 }
 /// 12.5 x 8, where x cannot be a letter: it stands between numbers every time it occurs.
 fn times_sign(t: &str) -> Option<String> {
@@ -191,8 +209,23 @@ fn mixed(t: &str) -> Option<String> {
 /// Homework pasted as LaTeX, in school notation. What it does not know stays, and is refused by name later.
 pub fn latex(t: &str) -> String {
     let mut t = t.replace("$$", " ").replace('$', " ").replace("\\[", " ").replace("\\]", " ").replace("\\(", " ").replace("\\)", " ");
-    for (a, b) in [("\\left", ""), ("\\right", ""), ("\\displaystyle", ""), ("\\limits", ""), ("\\,", " "), ("\\;", " "), ("\\:", " "), ("\\!", ""), ("\\quad", " "), ("\\qquad", " "), ("\\ ", " "), ("\\{", "{"), ("\\}", "}"), ("\\%", "%"), ("^\\circ", " degrees "), ("^{\\circ}", " degrees "), ("\\degree", " degrees "), ("\\dfrac", "\\frac"), ("\\tfrac", "\\frac"), ("\\bigl", ""), ("\\bigr", ""), ("\\big", "")] {
+    for (a, b) in [("\\left", ""), ("\\right", ""), ("\\displaystyle", ""), ("\\limits", ""), ("\\,", " "), ("\\;", " "), ("\\:", " "), ("\\!", ""), ("\\quad", " "), ("\\qquad", " "), ("\\ ", " "), ("\\{", "{"), ("\\}", "}"), ("\\%", "%"), ("^\\circ", " degrees "), ("^{\\circ}", " degrees "), ("\\degree", " degrees "), ("\\dfrac", "\\frac"), ("\\tfrac", "\\frac"), ("\\bigl", ""), ("\\bigr", ""), ("\\big", ""), ("\\partial ", "d"), ("\\partial", "d")] {
         t = t.replace(a, b);
+    }
+    // \frac{d}{dx} and \frac{dy}{dx} are not divisions
+    for part in ["d", "d^2", "d^{2}", "d^3", "d^{3}"] {
+        for v in ["x", "y", "z", "t", "u", "r", "s"] {
+            let n = part.trim_start_matches("d^").trim_matches(['{', '}']);
+            let below = if part == "d" { vec![format!("d{v}"), format!("d {v}")] } else { vec![format!("d{v}^{n}"), format!("d{v}^{{{n}}}")] };
+            let k = if part == "d" { String::new() } else { format!("^{n}") };
+            for b in below {
+                t = t.replace(&format!("\\frac{{{part}}}{{{b}}}"), &format!(" d{k}/d{v}{k} "));
+                for y in ["y", "x", "z", "u", "f"] {
+                    let top = if part == "d" { format!("d{y}") } else { format!("{part}{y}") };
+                    t = t.replace(&format!("\\frac{{{top}}}{{{b}}}"), &format!(" d{k}{y}/d{v}{k} "));
+                }
+            }
+        }
     }
     let c: Vec<char> = t.chars().collect();
     tex(&c).split_whitespace().collect::<Vec<_>>().join(" ")
@@ -238,6 +271,24 @@ fn tex(c: &[char]) -> String {
         let name: String = c[k + 1..].iter().take_while(|c| c.is_alphabetic()).collect();
         let j = k + 1 + name.chars().count();
         let one = || braces(c, j);
+        // \sum_{k=1}^{n} f takes everything after it, up to a sum or an equals sign
+        if matches!(name.as_str(), "sum" | "prod") {
+            let whole = || {
+                let (from, j) = (c.get(j) == Some(&'_')).then(|| braces(c, j + 1)).flatten()?;
+                let (to, j) = (c.get(j) == Some(&'^')).then(|| braces(c, j + 1)).flatten()?;
+                let mut d = 0;
+                let end = (j..c.len()).find(|k| {
+                    d += matches!(c[*k], '(' | '{' | '[') as i32 - matches!(c[*k], ')' | '}' | ']') as i32;
+                    d < 0 || d == 0 && matches!(c[*k], '=' | '+' | '-') && c[j..*k].iter().any(|c| *c != ' ')
+                }).unwrap_or(c.len());
+                Some((format!(" {} of {} from {} to {} ", if name == "sum" { "sum" } else { "product" }, tex(&c[j..end]).trim(), tex(from).trim(), tex(to).trim()), end))
+            };
+            if let Some((t, j)) = whole() {
+                o += &t;
+                k = j;
+                continue;
+            }
+        }
         let word = match name.as_str() {
             "frac" => one().and_then(|(a, j)| braces(c, j).map(|(b, j)| (format!("(({})/({}))", tex(a), tex(b)), j))),
             "binom" => one().and_then(|(a, j)| braces(c, j).map(|(b, j)| (format!("binomial({}, {})", tex(a), tex(b)), j))),
@@ -304,7 +355,11 @@ point points polar polygon polynomial population positive power powers prime pri
 radius raised range rank rate ratio rational rationalize real reciprocal rectangle rectangular recurrence reduce reflection regular remainder rhombus right roman root roots rotation round rounded rounding sample scalar scalene scientific secant seconds sector semicircle sequence
 series sides significant simplest simplified simplify simultaneous sketch slope smallest solution solutions solve solving sphere spherical square squared squares standard statistics subset subsets subtract sum supplementary surface symmetric symmetry system table tangent taylor temperature
 tenth term terms tetrahedron thickness third times torus total transform transpose trapezium trapezoid triangle triangles triangular trigonometric truth twice twelve union unit units value values variable variance vector vectors velocity vertex vertical vertices volume wavelength
-weight whole width years zero zeros";
+weight whole width years zero zeros
+about above across after also around atom away because before below bigger biggest both boys cake called cards come comes contain contains dates deck does doing done down drawing draw drawn dropped during each else ever every fall falls fast feet four five from game girls gives given
+gram grams have heavier help here high higher hour inch into just keep kinds know larger left legs letter letters like line lines long longer lose made make makes many meet mile minute more most much must name need nine object only other outcomes over pair part parts people person
+piece pieces play play playing price rise roll rolled rolling rolls rows same second shape side size smaller some speed spell stand starting step steps such take takes teams than that their them then there these they this three through throw thrown throws tosses toss tossed town turn turns
+type until upon wants week weeks well went were what when where which while will wins with within without word words work working write written year your";
 fn words() -> &'static std::collections::HashSet<String> {
     static W: std::sync::OnceLock<std::collections::HashSet<String>> = std::sync::OnceLock::new();
     W.get_or_init(|| {
@@ -335,10 +390,15 @@ fn slips(a: &[char], b: &[char]) -> usize {
     }
     d[a.len()][b.len()]
 }
+/// Slips that are as close to another word as to the one that was meant.
+const USUAL: &[(&str, &str)] = &[("slove", "solve"), ("sovle", "solve"), ("teh", "the"), ("aera", "area"), ("raduis", "radius"), ("lenght", "length"), ("widht", "width"), ("heigth", "height"), ("squre", "square"), ("sqaure", "square"), ("capitol", "capital")];
 /// The one word that was probably meant: a single nearest word, one slip away (two in words of eight letters or more),
 /// with the same first letter unless the first two are swapped.
 pub fn meant(w: &str) -> Option<&'static str> {
     let lo: Vec<char> = w.to_lowercase().chars().collect();
+    if let Some(u) = USUAL.iter().find(|u| u.0 == w.to_lowercase()) {
+        return Some(u.1);
+    }
     if lo.len() < 4 || !lo.iter().all(|c| c.is_ascii_lowercase()) || known(w) {
         return None;
     }

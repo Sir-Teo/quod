@@ -62,7 +62,9 @@ pub fn problem(text: &str, why: String, cx: &Context, brain: &mut dyn Brain) -> 
     // Refusals of the old reader about things that are answered elsewhere now would mislead
     let stale = why.is_empty() || why.starts_with("Quod ") || why.contains("Type the formula") || why.contains("I don't know what") || why.contains("Write the equations");
     let odd = stranger(&t);
-    let word = outside.as_ref().map(|o| o.0.clone()).or_else(|| if stale { odd.clone() } else { None });
+    // A name that the facts do not have: "I don't know a country called 'Narnia'"
+    let named = why.split_once(" called '").and_then(|(_, r)| r.split_once('\'')).map(|(n, _)| n.to_string());
+    let word = named.or_else(|| outside.as_ref().map(|o| o.0.clone()).or_else(|| if stale { odd.clone() } else { None }));
     let message = match (&outside, &word) {
         (Some((_, m)), _) => format!("{m}."),
         (None, _) if !stale => {

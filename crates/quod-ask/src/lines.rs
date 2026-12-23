@@ -442,7 +442,62 @@ fn picture(e: &Expr, c: &[Expr], r: &Expr) -> Subject {
     let range = |v: Expr, m: f64| Expr::list(vec![v, Expr::real(m - r), Expr::real(m + r)]);
     Subject::Picture(Expr::call("ContourPlot", vec![e.clone(), range(x(), cx), range(y(), cy)]))
 }
+/// 2x + 3y = 6 as a line, with everything there is to say about it
+pub fn whole_line(t: &str) -> Option<Found> {
+    let t = fits(t, "(properties|graph) (of) (the) line *").first().map_or(t, |c| c[0]);
+    let l = line(t)?;
+    let Some(Ok(mut f)) = straight(&format!("intercepts of {t}")) else { return None };
+    let e = slope_form(&l);
+    f.reading.text = format!("the line {t}");
+    let a = f.answer.as_mut()?;
+    (a.title, a.lines, a.value, a.reason) = ("Straight line".into(), vec![Piece::from(&e)], None, "The equation was solved for y, exactly".into());
+    Some(f)
+}
+/// Shoelace formula for the corners of a flat shape, in the order given
+fn corners(t: &str) -> Option<Found> {
+    try_fit(t, &["(what|find) (is) (the) area of (a|the) triangle|quadrilateral|polygon|pentagon|hexagon|rectangle|parallelogram|shape with|having (the) vertices|corners|points (at) *", "(what|find) (is) (the) area of (the) triangle|quadrilateral|polygon (through|joining) *"], |c| {
+        let v = points(c[0])?;
+        if v.len() < 3 || v.iter().any(|p| p.len() != 2) {
+            return None;
+        }
+        let mut sum = vec![];
+        for (k, p) in v.iter().enumerate() {
+            let q = &v[(k + 1) % v.len()];
+            sum.push(sub(&mul(&p[0], &q[1]), &mul(&q[0], &p[1])));
+        }
+        let twice = neat(&Expr::call("Plus", sum));
+        let area = neat(&mul(&if is_negative(&twice) { neg(&twice) } else { twice.clone() }, &half()));
+        let all = v.iter().map(|p| point(p)).collect::<Vec<_>>().join(", ");
+        let f = Found::exact(AREA, format!("area of the shape with corners {all}"), "Area", &area, "The shoelace formula, worked out exactly").steps(vec![Step::new("Add x1*y2 - x2*y1 along the edges", &twice), Step::new("Half of its size", &area)]);
+        Some(if v.len() > 3 { f.as_usual("The corners are joined in the order given, by edges that do not cross") } else { f })
+    })
+}
+/// Are two lines parallel, perpendicular or neither?
+fn pair(t: &str) -> Option<Found> {
+    try_fit(t, &["are|is (the) (lines|line) * and * parallel|perpendicular|orthogonal", "are|is (the) (lines|line) * parallel|perpendicular|orthogonal to *", "are (the) (lines) * and * parallel or perpendicular", "are (the) (lines) * and * perpendicular or parallel"], |c| {
+        let (l, m) = (line(c[0])?, line(c[1])?);
+        let (a, b, d, e) = (&l[0], &l[1], &m[0], &m[1]);
+        let cross = neat(&sub(&mul(a, e), &mul(b, d)));
+        let dot = neat(&add(&mul(a, d), &mul(b, e)));
+        if !cross.variables().is_empty() || !dot.variables().is_empty() {
+            return None;
+        }
+        let lo = t.to_lowercase();
+        let (p, q) = (cross.is_int(0), dot.is_int(0));
+        let is = if p { "parallel" } else if q { "perpendicular" } else { "neither parallel nor perpendicular" };
+        let asked = if lo.contains("parallel") && !(lo.contains("perpendicular") || lo.contains("orthogonal")) { Some(p) } else if !lo.contains("parallel") { Some(q) } else { None };
+        let text = match asked {
+            Some(true) => format!("Yes, they are {is}"),
+            Some(false) => format!("No, they are {is}"),
+            None => format!("They are {is}"),
+        };
+        Some(Found::new(AREA, format!("the lines {} and {}", slope_form(&l), slope_form(&m))).answer("Two lines", vec![text.into()], Grade::EXACT, "Compared by their directions, exactly"))
+    })
+}
 pub fn read(t: &str) -> Reply {
+    if let Some(f) = pair(t).or_else(|| corners(t)).or_else(|| if has_word(t, &["line"]) && !has_word(t, &["through", "tangent", "normal", "point"]) { whole_line(t) } else { None }) {
+        return Some(Ok(f));
+    }
     if let Some(r) = straight(t) {
         return Some(r);
     }
@@ -479,7 +534,7 @@ mod tests {
     fn plane() {
         for (q, a) in [
             ("slope of the line through (1,2) and (3,8)", "3"),
-            ("equation of the line through (1,2) and (3,8)", "y == 3*x - 1"),
+            ("equation of the line through (1,2) and (3,8)", "y = 3*x - 1"),
             ("distance between (1,2) and (4,6)", "5"),
             ("midpoint of (1,2) and (4,6)", "(5/2, 4)"),
             ("line with slope 2 through (1,1)", "y == 2*x - 1"),

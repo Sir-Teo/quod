@@ -19,7 +19,7 @@ fn terms(t: &str) -> String {
     let mut out = String::new();
     let mut k = 0;
     while k < c.len() {
-        let lone = c[k].is_ascii_alphabetic() && !(k > 0 && c[k - 1].is_alphanumeric());
+        let lone = c[k].is_ascii_alphabetic() && !(k > 0 && c[k - 1].is_alphabetic());
         if lone && c.get(k + 1) == Some(&'_') {
             let (body, end) = match c.get(k + 2) {
                 Some('{' | '(') => {
@@ -115,24 +115,36 @@ fn transforms(t: &str) -> Option<Result<Found, String>> {
         }
     }
     try_fit(t, &["(what|find) (is) (the) fourier series (of|for) *"], |c| {
-        let e = f(c[0].split(" on ").next()?)?;
+        let lo = c[0].replace(" from ", " on ").replace(" over ", " on ");
+        let (g, range) = lo.split_once(" on ").map_or((lo.as_str(), None), |(g, r)| (g, Some(r.trim_start_matches("the interval ").to_string())));
+        let e = f(g)?;
         let x = var(&e, "x")?;
-        ask(Expr::call("FourierSeries", vec![e.clone(), x, i(4)]), format!("Fourier series of {e}")).map(|r| r.map(|f| f.as_usual("Terms up to order 4 on the interval from -π to π")))
+        let ends = match &range {
+            Some(r) => {
+                let v = r.split_once(" to ").map(|(a, b)| vec![a.to_string(), b.to_string()]).unwrap_or_else(|| parts(r.trim_matches(['(', ')', '[', ']'])));
+                let [a, b] = &v[..] else { return None };
+                (constant(a)?, constant(b)?)
+            }
+            None => (Expr::call("Times", vec![i(-1), pi()]), pi()),
+        };
+        let r = ask(Expr::call("FourierSeries", vec![e.clone(), Expr::list(vec![x, quod_engine::arith::canon(&ends.0), ends.1.clone()]), s(if e.contains(&s("n")) { "k" } else { "n" })]), format!("Fourier series of {e} on the interval from {} to {}", quod_engine::arith::canon(&ends.0), ends.1))?;
+        Some(r.map(|f| if range.is_none() { f.as_usual("Without an interval, the one from -π to π is taken") } else { f }))
     })
 }
 fn series(t: &str) -> Option<Result<Found, String>> {
     let body = |t: &str| -> Option<(Expr, Expr)> {
         let (f, r) = fits(t, "* from * to infinity").into_iter().next().map(|c| (c[0], c[1])).unwrap_or((t, "n = 1"));
         let (k, lo) = r.split_once('=').map_or(("", r), |(k, lo)| (k.trim(), lo.trim()));
-        let f = math(f.trim_start_matches("sum ").trim_start_matches("of "))?;
+        let f = f.trim_start_matches("sum ").trim_start_matches("of ");
+        let f = math(if f.eq_ignore_ascii_case("harmonic") { "1/n" } else { f })?;
         let n = if k.is_empty() { f.variables().into_iter().next()? } else { Expr::sym(k) };
         Some((undecimal(&f), Expr::list(vec![n, constant(lo)?, quod_engine::arith::infinity()])))
     };
-    try_fit(t, &["does (the) (series|sum) * converge|diverge", "does (the) (series|sum) * converge or diverge", "is (the) (series|sum) * convergent|divergent", "convergence of (the) (series|sum) *"], |c| {
-        let (f, r) = body(c[0])?;
+    try_fit(t, &["does (the) (series|sum) * converge|diverge", "does (the) (series|sum) * converge or diverge", "is (the) (series|sum) * convergent|divergent", "convergence of (the) (series|sum) *", "does (the) harmonic (series) converge|diverge"], |c| {
+        let (f, r) = body(c.first().copied().unwrap_or("harmonic"))?;
         let words = format!("does the sum of {f} from {} = {} to infinity converge?", r.args()[0], r.args()[1]);
         let asks = !has_word(t, &["diverge", "divergent"]) || has_word(t, &["converge"]);
-        ask(Expr::call("SumConvergence", vec![f, r]), words).map(|r| {
+        ask(Expr::call("SumConvergence", vec![f, r.args()[0].clone()]), words).map(|r| {
             r.map(|mut f| {
                 if let Some(a) = &mut f.answer {
                     let v = a.value.as_ref().map(|v| (v.is_sym("True"), v.is_sym("False")));

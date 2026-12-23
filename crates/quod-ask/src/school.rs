@@ -126,7 +126,17 @@ pub fn ambiguous(t: &str, cx: &Context, brain: &mut dyn Brain) -> Reply {
             }
         }
     }
-    if let Some(n) = lo.strip_prefix("times table").or(lo.strip_prefix("multiplication table")).or(if lo == "table" || lo == "tables" { Some("") } else { None }) {
+    // 2x + 3y = 6 is a line
+    if t.matches('=').count() == 1 && t.contains(['x', 'X']) && t.contains(['y', 'Y']) && !t.contains(['<', '>', '\'', ',', '^', '[']) {
+        if let Some([l, r]) = math(t).as_ref().and_then(|e| e.args_of("Equal")) {
+            if !l.is_sym("y") && !r.is_sym("y") && Expr::list(vec![l.clone(), r.clone()]).variables() == [Expr::sym("x"), Expr::sym("y")] {
+                if let Some(f) = crate::lines::whole_line(t) {
+                    return Some(Ok(f.as_usual("An equation of first degree in x and y is read as a line").or("solve for x", format!("solve {t} for x")).or("solve for y", format!("solve {t} for y"))));
+                }
+            }
+        }
+    }
+    if let Some(n) = lo.strip_prefix("times table").or(lo.strip_prefix("multiplication table")).or(if lo == "table" || lo == "tables" { Some("") } else { lo.strip_prefix("table of ").or(lo.strip_prefix("table for ")).filter(|n| whole(n).is_some()) }) {
         let n = n.trim().trim_start_matches("of ").trim_start_matches("for ").trim();
         let mut f = table(n)?;
         if lo.starts_with("table") {
@@ -159,7 +169,6 @@ fn table(n: &str) -> Option<Found> {
     let rows: Vec<Vec<String>> = (1..=12).map(|k| vec![format!("{k} × {n}"), (k * n).to_string()]).collect();
     Some(Found::new("numbers", format!("multiplication table of {n}")).answer("Multiplication table", vec![rows.iter().map(|r| r[1].clone()).collect::<Vec<_>>().join(", ").into()], crate::page::Grade::EXACT, "Exact whole-number arithmetic").table("Multiplication table", &["", "="], rows))
 }
-/// Conventions that a formula relies on, with the other way to read it.
 /// 50 + 10%: the two amounts and the sign
 pub fn percent_added(t: &str) -> Option<(String, char, String)> {
     let k = t.find(['+', '-']).filter(|k| *k > 0)?;
@@ -167,6 +176,7 @@ pub fn percent_added(t: &str) -> Option<(String, char, String)> {
     let number = |t: &str| crate::numbers::rational(t).is_some_and(|_| t.chars().all(|c| c.is_ascii_digit() || matches!(c, '.' | ',')));
     (number(a) && number(p)).then(|| (a.into(), t[k..].chars().next().unwrap_or('+'), p.into()))
 }
+/// Conventions that a formula relies on, with the other way to read it.
 pub fn conventions(t: &str) -> Vec<(String, Link)> {
     let c: Vec<char> = t.chars().filter(|c| *c != ' ').collect();
     let s: String = c.iter().collect();
@@ -187,6 +197,15 @@ pub fn conventions(t: &str) -> Vec<(String, Link)> {
                 out.push(("Angles are in radians unless degrees are named".into(), Link::new(format!("{} in degrees", &s[k..at + open as usize]), deg(&s))));
                 return out;
             }
+        }
+    }
+    if has_word(t, &["calories", "calorie", "cal"]) {
+        out.push(("A calorie here is the small one, 4.184 joules. The calories on food packets are kilocalories".into(), Link::new("the same in food calories", t.to_lowercase().replace("calories", "kcal").replace("calorie", "kcal").replace(" cal ", " kcal "))));
+    }
+    // sin^-1 x
+    for w in ["sin", "cos", "tan"] {
+        if let Some(p) = ["^-1", "^(-1)"].iter().find(|p| lo.contains(&format!("{w}{p}"))) {
+            out.push((format!("{w}^-1 is the inverse function arc{w}, not 1/{w}"), Link::new(format!("1 divided by {w}"), t.to_lowercase().replacen(&format!("{w}{p}"), &format!("1/{w}"), 1))));
         }
     }
     // -3^2
@@ -336,6 +355,28 @@ pub fn rephrase(t: &str) -> Vec<String> {
         ("how much is *", ""),
         ("what's *", ""),
         ("work out *", ""),
+        ("pls|plz|kindly *", ""),
+        ("* find|for|what-is x|y|z|t|n", "solve"),
+        ("(what|find) (is) (the) slope of (the) tangent (line) (to) (the) (curve|graph) (of) * at *", "slope at"),
+        ("sum * to * *", "sum"),
+        ("sum * * to *", "sum over"),
+        ("how to|do|can (i|you|we) (find|calculate|get|compute|work-out) *", ""),
+        ("how is * calculated|computed|found|defined", ""),
+        ("what do|would (you|i|we) get|have if|when (you|i|we) *", ""),
+        ("(collect|combine|group) like terms (in|of) *", "simplify"),
+        ("(collect|combine|gather) (the) like terms (in|of) *", "simplify"),
+        ("(what) (is) (the) (number) (of) permutations of * (things|objects|elements|items|people|letters)", "!"),
+        ("free fall for|during|of *", "fall for"),
+        ("markup|mark-up (percentage|percent) from * to *", "percent change from"),
+        ("(what) (is) (the) unit price of|for * for|at *", "each"),
+        ("(what) (is) (the) unit price if|when * cost|costs *", "each"),
+        ("(can|could|will) (you) (please) tell me (what) * is", ""),
+        ("(can|could|will) (you) (please) tell me *", ""),
+        ("(can|could|will) you (please) *", ""),
+        ("(i) (want|need|would) (like) (to) know *", ""),
+        ("(what|find|which) (value|values) of * satisfy|satisfies|solve|solves|make|makes *", "for"),
+        ("easter *", "when is easter"),
+        ("(the) normal (to) *", "normal line to"),
         ("add * and *", "+"),
         ("add * to *", "+"),
         ("multiply * by|and|with *", "*"),
@@ -372,6 +413,13 @@ pub fn rephrase(t: &str) -> Vec<String> {
         let w = t[..t.len() - n.len()].trim().trim_start_matches("the ").trim_end_matches(" of").trim_end_matches(" for");
         out.push(format!("{n} {} {w}", if matches!(w, "mixed number" | "percent" | "percentage" | "decimal" | "fraction") { "as a" } else { "in" }));
     }
+    // if 2x + 5 = 17 what is x
+    if let Some(c) = fits(t, "if|given|when|where * (then) (,) what|find (is) (the) (value) (of) *").first() {
+        let v = c[1].trim_end_matches(['?', '.']);
+        if c[0].matches('=').count() == 1 && v.len() == 1 && v.chars().all(|c| c.is_ascii_lowercase()) {
+            out.push(format!("solve {} for {v}", c[0].trim_end_matches([',', ' '])));
+        }
+    }
     // 350 f to c
     if let Some(c) = fits(t, "(convert) * f|c to|in|into f|c").first() {
         let n = c[0].trim_end_matches("degrees").trim_end_matches("degree").trim_end_matches('°').trim();
@@ -381,10 +429,47 @@ pub fn rephrase(t: &str) -> Vec<String> {
             out.push(format!("{n} {} to {}", up(w[w.len() - 3]), up(w[w.len() - 1])));
         }
     }
-    for w in ["missing ", "unknown ", "other "] {
-        if t.contains(w) {
-            out.push(t.replacen(w, "", 1));
+    // The missing side is among those that a solved triangle shows
+    if let Some(c) = fits(t, "(what|find) (is) (the) missing|unknown|other|third side|leg|angle|sides|angles of *").first() {
+        out.push(c[0].to_string());
+    }
+    if let Some(c) = fits(t, "wavelength of *").first() {
+        out.push(format!("wavelength of light with frequency {}", c[0]));
+    }
+    if let Some(c) = fits(t, "(what) (is) (the) arc length of|with|for radius * and angle *").first() {
+        out.push(format!("arc length of a sector with radius {} and angle {}", c[0], c[1]));
+    }
+    // 120 including 20% VAT
+    if let Some(c) = fits(t, "(what) (is) (the) (price) (of) * including|incl|inc|with * vat|tax|gst (tax) (price|what|how) (is|much) (the) (price) without|before|excluding (the) (vat|tax|gst) (tax)").first().filter(|c| c[1].ends_with('%')) {
+        out.push(format!("what increased by {} is {}", c[1], c[0]));
+    }
+    // 1000 at 7% for 30 years
+    if let Some(c) = fits(t, "* (dollars|euros|pounds) (invested) at * (interest) for * years").first().filter(|c| c[1].ends_with('%') && constant(c[0].trim_end_matches(" dollars").trim_start_matches(['$', '€', '£'])).is_some()) {
+        out.push(format!("compound interest on {} at {} for {} years", c[0], c[1], c[2]));
+    }
+    if let Some(c) = fits(t, "(what) (is) (the) probability|chance|odds of (getting) (exactly) * successes in|out-of * trials|tries|attempts with|if|when|for|and (probability) (of) (success) (p) (=|is) *").first() {
+        out.push(format!("binomial n={} p={} k={}", c[1], c[2].trim_start_matches("p ").trim_start_matches("= "), c[0]));
+    }
+    if t.contains("false positive") && !t.contains("false positive rate") {
+        out.push(t.replacen("false positive", "false positive rate", 1));
+    }
+    if let Some(c) = fits(t, "is * (the) larger|bigger|smaller than *").first() {
+        out.push(format!("compare area of {} and {}", c[0], c[1].trim_end_matches('?')));
+    }
+    if let Some(c) = fits(t, "* is (the) capital of which|what country").first() {
+        out.push(format!("country with capital {}", c[0]));
+    }
+    // a base of 6 by 6
+    if let Some(c) = fits(t, "* base * by * and|with *").first() {
+        if constant(c[1]).is_some() && constant(c[2]).is_some() {
+            out.push(format!("{} base area {} and {}", c[0], constant(&format!("({})*({})", c[1], c[2])).map_or(String::new(), |v| quod_engine::arith::canon(&v).to_string()), c[3]));
         }
+    }
+    if let Some(u) = crate::numbers::words_to_digits(t) {
+        out.push(u);
+    }
+    if has_word(t, &["exactly"]) {
+        out.push(t.replacen("exactly ", "", 1));
     }
     if let Some(c) = fits(t, "(use) (the) pythagoras|pythagorean (theorem) (to) (find) (with|for|when|if|where|given) *").first().filter(|c| c[0].contains('=')) {
         out.push(format!("right triangle with {}", c[0]));
@@ -394,6 +479,14 @@ pub fn rephrase(t: &str) -> Vec<String> {
             let b = |k: usize| format!("({})", c[k]);
             let q = match (*h, c.len()) {
                 ("solve", 2) => format!("solve {} for {}", c[0], c[1]),
+                ("percent change from", 2) => format!("{h} {} to {}", c[0], c[1]),
+                ("each", 2) if constant(c[0]).is_some() && constant(c[1].trim_start_matches(['$', '€', '£'])).is_some() => format!("{}/{}", c[1].trim_start_matches(['$', '€', '£']), c[0]),
+                ("slope at", 2) => format!("derivative of {} at {}", c[0].trim_start_matches("y = ").trim_start_matches("y="), c[1]),
+                // sum k=1 to 10 k^2
+                ("sum", 3) if c[0].contains('=') && !c[1].contains(' ') && math(c[2]).is_some() => format!("sum of {} from {} to {}", c[2], c[0].replace(' ', ""), c[1]),
+                // sum 1/k^2 k=1 to infinity
+                ("sum over", 3) if c[1].contains('=') && !c[1].contains(' ') && math(c[0]).is_some() => format!("sum of {} from {} to {}", c[0], c[1], c[2]),
+                ("for", 2) => format!("solve {} for {}", c[1].trim_end_matches(" true"), c[0]),
                 ("choose", 2) => format!("{} choose {}", c[0], c[1]),
                 ("+" | "*" | "/", 2) if constant(c[0]).is_some() && constant(c[1]).is_some() => format!("{} {h} {}", b(0), b(1)),
                 ("-", 2) if constant(c[0]).is_some() && constant(c[1]).is_some() => format!("{} - {}", b(1), b(0)),
