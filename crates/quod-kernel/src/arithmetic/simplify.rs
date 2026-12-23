@@ -29,7 +29,7 @@ fn quotient(e: &Expr, g: &mut Gens) -> Option<(Poly, Poly)> {
         _ => Some((to_poly(e, g)?, Poly::one())),
     }
 }
-pub(super) fn simplify(_: &mut Cx, a: &[Expr]) -> Result<Found, Stop> {
+pub(super) fn simplify(host: &mut Cx, a: &[Expr]) -> Result<Found, Stop> {
     let mut g = Gens::default();
     let Some((n, d)) = quotient(&a[0], &mut g).filter(|q| !q.1.is_zero()) else { return Ok(Found::Nothing) };
     let Some((n, d)) = n.try_gcd(&d).and_then(|c| Some((n.try_div(&c)?, d.try_div(&c)?))) else { return Ok(Found::Nothing) };
@@ -41,6 +41,8 @@ pub(super) fn simplify(_: &mut Cx, a: &[Expr]) -> Result<Found, Stop> {
     if v.leaves() >= a[0].leaves() {
         return Ok(Found::Nothing);
     }
+    // Lowest terms may not be the end of it: functions other than powers have rules of their own.
+    let v = if g.all().iter().all(|e| e.is_atom()) { v } else { host.value(&Expr::call("Simplify", vec![v.clone()])).map(|w| if w.head_name() == Some("Simplify") { v } else { w })? };
     Ok(match quod_check::equal(&a[0], &v) {
         Some(p) => Found::Proved(v, p),
         None => Found::Weak(v, Unchecked),
@@ -48,6 +50,10 @@ pub(super) fn simplify(_: &mut Cx, a: &[Expr]) -> Result<Found, Stop> {
 }
 pub(super) fn integrate(cx: &mut Cx, a: &[Expr]) -> Result<Found, Stop> {
     let (f, x) = (&a[0], &a[1]);
+    if x.is_list() {
+        // An integral from one place to another, which this does not know.
+        return Ok(Found::Nothing);
+    }
     if x.as_sym().is_none_or(quod_expr::is_constant_sym) {
         return cx.refuse(Kind::Input, format!("{x} is not a variable"));
     }

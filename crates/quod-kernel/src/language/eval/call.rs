@@ -97,6 +97,7 @@ impl Kernel {
                 let (v, basis) = match found {
                     Err(s) => (Err(s), Basis::Exact),
                     Ok(Found::Nothing) => (Ok(None), Basis::Exact),
+                    Ok(Found::Again(e)) => return Ok(if e.head().is(h) && e.args() == &self.vals[base..] { Out::Same } else { Out::Eval(e) }),
                     Ok(Found::Proved(v, p)) if !p.is_trivial() && answers(&self.vals[base..], &v, p.claim()) => {
                         *proof = Some(Arc::new(p));
                         (Ok(Some(v)), Basis::Exact)

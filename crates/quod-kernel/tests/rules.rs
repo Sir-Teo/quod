@@ -48,7 +48,6 @@ fn no_second_kernel_and_no_hidden_state() {
         ("quod-poly/src/factor.rs", "whether factoring gave up, read by its caller"),
         ("quod-engine", "the old evaluator"),
         ("quod-wasm/src/wire.rs", "the one session of a page"),
-        ("quod-special/src/real.rs", "its own precision and budget, until it uses those of quod-num, and tables of constants"),
         ("quod-reals/src/budget.rs", "the budget of one question, until it uses that of quod-num"),
         ("quod-reals/src/modp.rs", "a table of primes"),
         ("quod-sums/src/rf.rs", "the budget of one question, until it uses that of quod-num"),

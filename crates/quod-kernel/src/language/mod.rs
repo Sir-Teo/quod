@@ -63,12 +63,27 @@ const FUNCTIONS: &[Function] = &[
         Some(v) => Expr::of(sym::SEQUENCE, v.to_vec()),
         None => a[0].clone(),
     }))),
-    f("ReplaceAll", "e /. rules").args(2, 2).parts(replace).examples(&[("x^2/.x->3", "9")]),
+    f("ReplaceAll", "e /. rules").args(2, 2).parts(replace).examples(&[("x^2/.x->3", "9"), ("x^2/.{{x->3},{x->4}}", "{9,16}")]),
 ];
 
 /// Rules with literal left sides. Conditions are rewritten together with the value they belong to, element by element.
 fn replace(cx: &mut Cx, a: &[Val]) -> R {
-    let rules = a[1].expr().args_if(sym::LIST).unwrap_or(std::slice::from_ref(a[1].expr()));
+    let r = a[1].expr();
+    if !r.is_list() || r.is_empty() || r.args().iter().any(|x| !x.is_list()) {
+        return replace_by(cx, &a[0], &a[1]);
+    }
+    // A list of lists of rules, as an equation solver gives, asks for one result for each of them.
+    let mut out = Vec::with_capacity(r.len());
+    for (k, x) in r.args().iter().enumerate() {
+        match replace_by(cx, &a[0], &Val::new(x.clone(), a[1].prov().part(k)))? {
+            Out::Eval(v) => out.push(v),
+            _ => return Ok(Out::Same),
+        }
+    }
+    Ok(Out::Eval(guard(Expr::list(out), a[1].prov().level())))
+}
+fn replace_by(cx: &mut Cx, e: &Val, by: &Val) -> R {
+    let rules = by.expr().args_if(sym::LIST).unwrap_or(std::slice::from_ref(by.expr()));
     if rules.iter().any(|r| cx.is_open(r)) {
         // It may still become a rule.
         return Ok(Out::Same);
@@ -106,5 +121,5 @@ fn replace(cx: &mut Cx, a: &[Val]) -> R {
         });
         guard(go(e, rules), q.and(rp))
     }
-    Ok(Out::Eval(deep(a[0].expr(), a[0].prov(), &rules, &meaning, &a[1].prov().whole())))
+    Ok(Out::Eval(deep(e.expr(), e.prov(), &rules, &meaning, &by.prov().whole())))
 }

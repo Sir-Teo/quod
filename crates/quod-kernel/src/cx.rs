@@ -178,6 +178,10 @@ impl<'k> Cx<'k> {
     pub fn is_built_in(&self, s: Sym) -> bool {
         quod_expr::is_constant_sym(s) || self.st().reg.as_ref().is_some_and(|r| r.get(s).is_some())
     }
+    /// The partial derivatives of a function of the table in its `n` arguments, as pure functions.
+    pub fn slopes(&self, s: Sym, n: usize) -> Option<&'static [&'static str]> {
+        self.st().reg.as_ref()?.get(s).map(|f| f.derivatives()).filter(|d| d.len() == n && n > 0)
+    }
     /// A name that the user has given no value, or an `If` that could not be decided: nothing is known about it, not even
     /// that it has no parts. It may stand for a list, so a function that looks at the parts of its argument leaves such a
     /// call as it is.

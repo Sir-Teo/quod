@@ -1092,6 +1092,10 @@ impl Kernel {
     pub fn assumptions(&self) -> &Assumptions {
         &self.cx.facts
     }
+    /// Does this name mean anything here, from the table or from a definition?
+    pub fn knows(&self, s: Sym) -> bool {
+        self.reg.get(s).is_some() || self.defs.get(s).is_some()
+    }
     /// Variables of `Module` that are still in use.
     pub fn temporaries(&self) -> usize {
         self.defs.temporaries()
