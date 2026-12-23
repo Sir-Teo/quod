@@ -215,21 +215,25 @@ pub(super) fn lowest(cx: &mut Cx, e: &Expr) -> P<(Kernels, Poly, Poly)> {
     let (c, d) = d.primitive();
     Ok(Some((k, n.scale(&c.recip()), d)))
 }
-/// Says where `from` had no value and `to`, with the denominator `d`, does.
-fn cancelled(cx: &mut Cx, k: &mut Kernels, from: &Expr, to: &Expr, d: &Poly) -> Result<(), Stop> {
-    let k = std::cell::RefCell::new(k);
-    cx.needs_unless(from, std::slice::from_ref(to), &|c| {
-        // b != 0 is said by the denominator already if all factors of b are in it.
-        let Some([b, zero]) = c.args_if(sym::UNEQUAL) else { return false };
-        let Some((p, _)) = zero.is_int(0).then(|| k.borrow_mut().fraction(b)).flatten() else { return false };
-        let mut p = p;
+/// If none of `ds` is 0, is `b` certainly not 0? It is so if all its factors are in them.
+pub(crate) fn divides(b: &Expr, ds: &[&Expr]) -> bool {
+    if b.leaves() > 200 || ds.iter().any(|d| d.leaves() > 200) {
+        return false;
+    }
+    let (mut k, cx) = (Kernels::default(), Cx::bare());
+    if !ds.iter().chain([&b]).all(|e| k.see(&cx, e).unwrap_or(false)) {
+        return false;
+    }
+    let mut polys = ds.iter().chain([&b]).map(|e| k.fraction(e).and_then(|f| k.reduce(f.0))).collect::<Vec<_>>();
+    let Some(Some(mut p)) = polys.pop() else { return false };
+    for d in polys.into_iter().flatten() {
         while p.as_constant().is_none() {
-            let Some(g) = p.try_gcd(d).filter(|g| g.as_constant().is_none()) else { return false };
+            let Some(g) = p.try_gcd(&d).filter(|g| g.as_constant().is_none()) else { break };
             let Some(q) = p.try_div(&g) else { return false };
             p = q;
         }
-        true
-    })
+    }
+    p.as_constant().is_some_and(|c| !c.is_zero())
 }
 
 // ---------- expanding ----------
@@ -352,7 +356,7 @@ pub(super) fn together(cx: &mut Cx, e: &Expr) -> Result<Expr, Stop> {
     if e.flags() & flag::INEXACT != 0 {
         return Ok(e.clone());
     }
-    let Some((mut k, n, d)) = lowest(cx, e)? else { return Ok(e.clone()) };
+    let Some((k, n, d)) = lowest(cx, e)? else { return Ok(e.clone()) };
     let mut v = if d.as_constant().is_some() { vec![] } else { factored(cx, &k, &d)? };
     for x in &mut v {
         *x = raise(cx, x, &Expr::from(-1))?;
@@ -362,7 +366,7 @@ pub(super) fn together(cx: &mut Cx, e: &Expr) -> Result<Expr, Stop> {
     if v == *e {
         return Ok(v);
     }
-    cancelled(cx, &mut k, e, &v, &d)?;
+    cx.needs(e, std::slice::from_ref(&v))?;
     Ok(v)
 }
 /// Common factors go; sums of quotients stay sums.
@@ -371,7 +375,7 @@ pub(super) fn cancel(cx: &mut Cx, e: &Expr) -> Result<Expr, Stop> {
         let v = v.iter().map(|t| cancel(cx, t)).collect::<Result<Vec<_>, _>>()?;
         return plus(cx, &v);
     }
-    let Some((mut k, n, d)) = lowest(cx, e)? else { return Ok(e.clone()) };
+    let Some((k, n, d)) = lowest(cx, e)? else { return Ok(e.clone()) };
     if d.as_constant().is_some() && n.len() > 200 {
         return Ok(e.clone());
     }
@@ -379,20 +383,21 @@ pub(super) fn cancel(cx: &mut Cx, e: &Expr) -> Result<Expr, Stop> {
     let q = raise(cx, &q, &Expr::from(-1))?;
     let v = times(cx, &[p, q])?;
     // Without a common factor it stays as it was written.
+    let mut k = k;
     let (a, b) = (k.fraction(e), (&n, &d));
     if a.is_some_and(|a| a.1.primitive().1.len() == b.1.len() && a.1.primitive().1 == *b.1) {
         return Ok(e.clone());
     }
-    cancelled(cx, &mut k, e, &v, &d)?;
+    cx.needs(e, std::slice::from_ref(&v))?;
     Ok(v)
 }
 pub(super) fn factor(cx: &mut Cx, e: &Expr) -> Result<Expr, Stop> {
     if e.is_atom() || e.flags() & flag::INEXACT != 0 {
         return Ok(e.clone());
     }
-    let Some((mut k, n, d)) = lowest(cx, e)? else { return Ok(e.clone()) };
+    let Some((k, n, d)) = lowest(cx, e)? else { return Ok(e.clone()) };
     if n.is_zero() {
-        cancelled(cx, &mut k, e, &Expr::from(0), &d)?;
+        cx.needs(e, std::slice::from_ref(&Expr::from(0)))?;
         return Ok(Expr::from(0));
     }
     let mut v = factored(cx, &k, &n)?;
@@ -402,7 +407,7 @@ pub(super) fn factor(cx: &mut Cx, e: &Expr) -> Result<Expr, Stop> {
         }
     }
     let v = times(cx, &v)?;
-    cancelled(cx, &mut k, e, &v, &d)?;
+    cx.needs(e, std::slice::from_ref(&v))?;
     Ok(v)
 }
 /// The number in front: `FactorTerms[2 x + 4]` is `2 (2 + x)`.
@@ -448,7 +453,7 @@ pub(super) fn apart(cx: &mut Cx, e: &Expr, x: Option<&Expr>) -> Result<Expr, Sto
     if e.flags() & flag::INEXACT != 0 {
         return Ok(e.clone());
     }
-    let Some((mut k, n, d)) = lowest(cx, e)? else { return Ok(e.clone()) };
+    let Some((k, n, d)) = lowest(cx, e)? else { return Ok(e.clone()) };
     let x = match x {
         Some(x) => k.index(x),
         // The first name in the denominator.
@@ -517,7 +522,7 @@ pub(super) fn apart(cx: &mut Cx, e: &Expr, x: Option<&Expr>) -> Result<Expr, Sto
         out.push(times(cx, &f)?);
     }
     let v = plus(cx, &out)?;
-    cancelled(cx, &mut k, e, &v, &d)?;
+    cx.needs(e, std::slice::from_ref(&v))?;
     Ok(v)
 }
 /// Solutions of a square system in the last column, over the common denominator that comes with them.

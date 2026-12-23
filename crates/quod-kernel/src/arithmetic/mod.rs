@@ -7,6 +7,7 @@ mod elementary;
 mod integers;
 pub(crate) mod poly;
 mod simplify;
+mod transform;
 
 use crate::prov::Basis::*;
 use crate::registry::{attr::*, f, later, Function, Out, Package};
@@ -14,7 +15,7 @@ use crate::{Cx, Kind, Stop};
 use quod_expr::{sym, Expr, Sym};
 use std::collections::HashMap;
 use std::sync::OnceLock;
-use simplify::{integrate, simplify};
+use simplify::integrate;
 
 type R = Result<Out, Stop>;
 
@@ -119,12 +120,29 @@ const FUNCTIONS: &[Function] = &[
     f("PolynomialMod", "the coefficients modulo a number, or the remainder by a polynomial").args(2, 2).run(Exact, poly::reduce).examples(&[("PolynomialMod[5x+7,3]", "2*x+1")]),
     f("Resultant", "Resultant[p, q, x] is 0 where p and q have a common root").args(3, 3).run(Exact, |cx, a| Ok(poly::resultant(cx, &a[0], &a[1], &a[2])?.map_or(Out::Same, Out::Done))).examples(&[("Resultant[x^2-1,x-a,x]", "a^2-1")]),
     f("Discriminant", "Discriminant[p, x] is 0 where p has a double root").args(2, 2).run(Exact, |cx, a| Ok(poly::discriminant(cx, &a[0], &a[1])?.map_or(Out::Same, Out::Done))).examples(&[("Discriminant[a x^2+b x+c,x]", "b^2-4 a c")]),
-    f("Simplify", "writes a quotient in lowest terms").args(1, 1).search(simplify, |a, v, claim| *claim == Expr::fn2(sym::EQUAL, a[0].clone(), v.clone())),
+    // Other forms of the same thing.
+    f("TrigExpand", "takes sums and multiples of angles apart").args(1, 1).run(Exact, |cx, a| transform::run(cx, &a[0], transform::trig_expand)).examples(&[("TrigExpand[Sin[x+y]]", "Cos[y]Sin[x]+Cos[x]Sin[y]")]),
+    f("TrigReduce", "writes products of sines and cosines as sums").args(1, 1).run(Exact, |cx, a| transform::run(cx, &a[0], transform::trig_reduce)).examples(&[("TrigReduce[Sin[x]^2]", "1/2-Cos[2x]/2")]),
+    f("TrigFactor", "writes sums of sines and cosines as products").args(1, 1).run(Exact, |cx, a| transform::run(cx, &a[0], transform::trig_factor)).examples(&[("TrigFactor[1-Cos[x]]", "2Sin[x/2]^2")]),
+    f("TrigToExp", "writes trigonometric functions and their inverses with E^x and Log").args(1, 1).run(Exact, |cx, a| transform::run(cx, &a[0], transform::to_exp)).examples(&[("TrigToExp[Cosh[x]]", "E^x/2+E^(-x)/2")]),
+    f("ExpToTrig", "writes E^x with Cosh and Sinh, or Cos and Sin").args(1, 1).run(Exact, |cx, a| transform::run(cx, &a[0], transform::from_exp)).examples(&[("ExpToTrig[E^(I x)]", "Cos[x]+I Sin[x]")]),
+    f("PowerExpand", "takes powers and logarithms of products apart, for positive names").args(1, 2).run(Exact, |cx, a| under(a, "PowerExpand").map_or_else(|| transform::run(cx, &a[0], |cx, e| transform::power_expand(cx, e, false, false)), Ok)).examples(&[("PowerExpand[Log[x y]]", "Log[x]+Log[y]")]),
+    f("LogExpand", "takes logarithms of products and powers apart, for positive names").args(1, 2).run(Exact, |cx, a| under(a, "LogExpand").map_or_else(|| transform::run(cx, &a[0], |cx, e| transform::power_expand(cx, e, true, false)), Ok)).examples(&[("LogExpand[Log[x^2 y]]", "2Log[x]+Log[y]")]),
+    f("LogCombine", "writes sums of logarithms as one, for positive names").args(1, 2).run(Exact, |cx, a| under(a, "LogCombine").map_or_else(|| transform::run(cx, &a[0], |cx, e| transform::log_combine(cx, e, false)), Ok)).examples(&[("LogCombine[Log[x]+2Log[y]]", "Log[x y^2]")]),
+    f("FunctionExpand", "writes functions in simpler ones").args(1, 2).run(Exact, |cx, a| under(a, "FunctionExpand").map_or_else(|| transform::run(cx, &a[0], transform::function_expand), Ok)).examples(&[("FunctionExpand[Sin[Pi/8]]", "Sqrt[2-Sqrt[2]]/2"), ("FunctionExpand[Gamma[x+1]]", "x Gamma[x]")]),
+    f("Simplify", "Simplify[e, p] looks for the shortest form of e, where p holds; ComplexityFunction -> f measures with f").attrs(GENERIC).args(1, 4).search(|cx, a| simplify::simplify(cx, a, false), simplify::says),
+    f("FullSimplify", "like Simplify, with more ways and more time").attrs(GENERIC).args(1, 4).search(|cx, a| simplify::simplify(cx, a, true), simplify::says).examples(&[("FullSimplify[(E^x+E^(-x))/2]", "Cosh[x]")]),
+    f("LeafCount", "how many numbers and names a formula is made of").attrs(GENERIC).args(1, 1).run(Exact, |_, a| Ok(Out::Done(simplify::leaves(&a[0]).into()))).examples(&[("LeafCount[1+x^2]", "5")]),
     f("Integrate", "an antiderivative of a polynomial").args(2, 2).search(integrate, |a, v, claim| {
         *claim == Expr::fn2(sym::EQUAL, Expr::fn2(sym::D, v.clone(), a[1].clone()), a[0].clone())
     }).examples(&[("Integrate[x^2,x]", "x^3/3")]),
 ];
 
+/// `h[e, p]` is `h[e]` where `p` holds.
+fn under(a: &[Expr], h: &str) -> Option<Out> {
+    let [e, p] = a else { return None };
+    Some(Out::Eval(Expr::fn2(sym::ASSUMING, p.clone(), Expr::fn1(Sym::new(h), e.clone()))))
+}
 /// The elements of a list, or the one thing that stands for one.
 fn list(e: &Expr) -> &[Expr] {
     e.args_if(sym::LIST).unwrap_or(std::slice::from_ref(e))

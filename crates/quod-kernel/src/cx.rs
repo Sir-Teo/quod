@@ -1,4 +1,5 @@
 //! What a built-in function may do.
+use crate::arithmetic::poly;
 use crate::assume::facts::{Assumptions, Truth};
 use crate::prov::{given, Basis, Cond, Prov, Why};
 use crate::record::Step;
@@ -82,65 +83,73 @@ impl State {
         }
         Ok(())
     }
-    pub fn needs(&mut self, from: &Expr, kept: &[Expr], unless: &dyn Fn(&Expr) -> bool) -> R<()> {
+    /// What has to be so for `e` to have a value.
+    fn domain(&self, e: &Expr) -> Vec<Expr> {
         let reg = self.reg.clone();
         let zero = || Expr::from(0);
-        let dom = |e: &Expr| {
-            let mut v: Vec<Expr> = vec![];
-            let mut seen = HashSet::new();
-            // What has to be so, or else one of the second: the tests of the `If`s it stands in.
-            let mut todo = vec![(e.clone(), vec![])];
-            while let Some((e, or)) = todo.pop() {
-                e.visit(&mut |t| {
-                    // Numbers are looked at too: whether Sqrt[2]^2 - 2 is 0 may not be known here.
-                    let Node::Fn(h, a) = t.node() else { return true };
-                    let c = match (h.as_sym(), a) {
-                        (Some(sym::IF), [test, branches @ ..]) => {
-                            todo.push((test.clone(), or.clone()));
-                            for (x, other) in branches.iter().zip([Expr::fn1(sym::NOT, test.clone()), test.clone()]) {
-                                todo.push((x.clone(), or.iter().cloned().chain([other]).collect()));
-                            }
-                            return false;
+        let mut v: Vec<Expr> = vec![];
+        let mut seen = HashSet::new();
+        // What has to be so, or else one of the second: the tests of the `If`s it stands in.
+        let mut todo = vec![(e.clone(), vec![])];
+        while let Some((e, or)) = todo.pop() {
+            e.visit(&mut |t| {
+                // Numbers are looked at too: whether Sqrt[2]^2 - 2 is 0 may not be known here.
+                let Node::Fn(h, a) = t.node() else { return true };
+                let c = match (h.as_sym(), a) {
+                    (Some(sym::IF), [test, branches @ ..]) => {
+                        todo.push((test.clone(), or.clone()));
+                        for (x, other) in branches.iter().zip([Expr::fn1(sym::NOT, test.clone()), test.clone()]) {
+                            todo.push((x.clone(), or.iter().cloned().chain([other]).collect()));
                         }
-                        (Some(sym::PIECEWISE), [cases, rest @ ..]) => {
-                            let mut before: Vec<Expr> = or.clone();
-                            for c in cases.args() {
-                                let [v, test] = c.args() else { return true };
-                                todo.push((test.clone(), before.clone()));
-                                todo.push((v.clone(), before.iter().cloned().chain([Expr::fn1(sym::NOT, test.clone())]).collect()));
-                                before.push(test.clone());
-                            }
-                            todo.extend(rest.first().map(|d| (d.clone(), before)));
-                            return false;
+                        return false;
+                    }
+                    (Some(sym::PIECEWISE), [cases, rest @ ..]) => {
+                        let mut before: Vec<Expr> = or.clone();
+                        for c in cases.args() {
+                            let [v, test] = c.args() else { return true };
+                            todo.push((test.clone(), before.clone()));
+                            todo.push((v.clone(), before.iter().cloned().chain([Expr::fn1(sym::NOT, test.clone())]).collect()));
+                            before.push(test.clone());
                         }
-                        // Its variables are nobody's outside.
-                        (Some(sym::FUNCTION), _) => return false,
-                        (Some(sym::POWER), [b, x]) => match x.as_rat() {
-                            Some(r) => r.is_neg().then(|| Expr::fn2(sym::UNEQUAL, b.clone(), zero())),
-                            _ if b.as_rat().is_some_and(|b| !b.is_zero()) || b.as_sym().is_some_and(quod_expr::is_constant_sym) => None,
-                            // 0^x has a value only for some x.
-                            _ => Some(Expr::of(sym::OR, vec![Expr::fn2(sym::UNEQUAL, b.clone(), zero()), Expr::fn2(sym::GREATER, x.clone(), zero())])),
-                        },
-                        (Some(s), a) => reg.as_ref().and_then(|r| r.domain(s, a)),
-                        _ => None,
-                    };
-                    let c = c.map(|c| if or.is_empty() { c } else { Expr::of(sym::OR, or.iter().cloned().chain([c]).collect()) });
-                    v.extend(c.filter(|c| seen.insert(c.clone())));
-                    true
-                });
-            }
-            v
-        };
-        let need = dom(from);
+                        todo.extend(rest.first().map(|d| (d.clone(), before)));
+                        return false;
+                    }
+                    // Its variables are nobody's outside.
+                    (Some(sym::FUNCTION), _) => return false,
+                    (Some(sym::POWER), [b, x]) => match x.as_rat() {
+                        Some(r) => r.is_neg().then(|| Expr::fn2(sym::UNEQUAL, b.clone(), zero())),
+                        _ if b.as_rat().is_some_and(|b| !b.is_zero()) || b.as_sym().is_some_and(quod_expr::is_constant_sym) => None,
+                        // 0^x has a value only for some x.
+                        _ => Some(Expr::of(sym::OR, vec![Expr::fn2(sym::UNEQUAL, b.clone(), zero()), Expr::fn2(sym::GREATER, x.clone(), zero())])),
+                    },
+                    (Some(s), a) => reg.as_ref().and_then(|r| r.domain(s, a)),
+                    _ => None,
+                };
+                let c = c.map(|c| if or.is_empty() { c } else { Expr::of(sym::OR, or.iter().cloned().chain([c]).collect()) });
+                v.extend(c.filter(|c| seen.insert(c.clone())));
+                true
+            });
+        }
+        v
+    }
+    pub fn needs(&mut self, from: &Expr, kept: &[Expr], unless: &dyn Fn(&Expr) -> bool) -> R<()> {
+        let need = self.domain(from);
         if self.reg.is_some() {
             let names = self.numbers(from).unwrap_or_default();
             self.todo.extend(names.into_iter().filter(|c| !kept.iter().any(|k| k.contains(&c.pred.args()[0]))));
         }
+        self.owe(need.into_iter().filter(|c| !unless(c)).collect(), kept)
+    }
+    /// Need all of these that `kept` does not need itself.
+    fn owe(&mut self, need: Vec<Expr>, kept: &[Expr]) -> R<()> {
         if need.is_empty() {
             return Ok(());
         }
-        let kept: HashSet<Expr> = kept.iter().flat_map(&dom).collect();
-        need.into_iter().filter(|c| !kept.contains(c) && !unless(c)).try_for_each(|c| self.need(c))
+        let kept: HashSet<Expr> = kept.iter().flat_map(|e| self.domain(e)).collect();
+        // A denominator that is left says it for its factors too.
+        let left: Vec<&Expr> = kept.iter().filter_map(|c| c.args_if(sym::UNEQUAL).filter(|a| a[1].is_int(0)).map(|a| &a[0])).collect();
+        let implied = |c: &Expr| !left.is_empty() && c.args_if(sym::UNEQUAL).is_some_and(|a| a[1].is_int(0) && poly::divides(&a[0], &left));
+        need.into_iter().filter(|c| !kept.contains(c) && !implied(c)).try_for_each(|c| self.need(c))
     }
     /// The parts of a formula that nothing is known about, names and calls of functions that are not in the table, each as
     /// a condition that it is a number. `None` if a part is certainly none.
@@ -312,6 +321,58 @@ impl<'k> Cx<'k> {
             r => r.map(|_| e.clone()),
         }
     }
+    /// Try `f` within `units`, and say how many it used. What its value depends on is kept apart, to be taken on with
+    /// `take_on` if the value is used. `None`: it gave none, and the caller may go on.
+    pub(crate) fn trial<T>(&mut self, units: u64, f: impl FnOnce(&mut Self) -> R<T>) -> R<(Option<(T, Prov)>, u64)> {
+        let st = self.st_mut();
+        let (used, todo, notes) = (std::mem::take(&mut st.used), std::mem::take(&mut st.todo), st.notes.len());
+        let ran = work::within(work::Limits { units: Some(units), ..Default::default() }, || f(self));
+        let st = self.st_mut();
+        st.notes.truncate(notes);
+        let mut d = std::mem::replace(&mut st.used, used);
+        std::mem::replace(&mut st.todo, todo).into_iter().for_each(|c| d.join(&Prov::cond(c.pred, c.why)));
+        self.spend(0)?;
+        let r = match ran.value {
+            Ok(v) if ran.why.is_none() => Some((v, d)),
+            Err(s @ Stop::Throw(..)) if ran.why.is_none() => return Err(s),
+            _ => None,
+        };
+        if r.is_none() {
+            self.st_mut().failed = None;
+        }
+        Ok((r, ran.units))
+    }
+    /// The value depends on this, and on `new`, except for what `asked` needs itself.
+    pub(crate) fn take_on(&mut self, known: &[Cond], new: Vec<Expr>, asked: &Expr) -> R<()> {
+        let st = self.st_mut();
+        st.rely(known);
+        st.owe(new, std::slice::from_ref(asked))
+    }
+    /// What has to be so for `e` to have a value.
+    pub(crate) fn domain(&self, e: &Expr) -> Vec<Expr> {
+        self.st().domain(e)
+    }
+    /// `f` where `given` holds, too.
+    pub(crate) fn assuming<T>(&mut self, given: &Expr, f: impl FnOnce(&mut Self) -> R<T>) -> R<T> {
+        if given.is(sym::FALSE) {
+            return self.refuse(Kind::Input, "The assumption is never true, so nothing follows from it");
+        }
+        let Host::Of(k) = &mut self.0 else { return f(self) };
+        let old = k.suppose(k.cx.facts.with([given.clone()]));
+        let r = f(self);
+        if let Host::Of(k) = &mut self.0 {
+            k.suppose(old);
+        }
+        r
+    }
+    /// The assumptions in force.
+    pub(crate) fn facts(&self) -> &Assumptions {
+        &self.st().facts
+    }
+    /// The parts of `e` that nothing is known about but that they are numbers. `None` if one is certainly none.
+    pub(crate) fn unknowns(&self, e: &Expr) -> Option<Vec<Expr>> {
+        Some(self.st().numbers(e)?.into_iter().map(|c| c.pred.args()[0].clone()).collect())
+    }
     /// Is `pred` true or false whatever its names stand for? That a name is taken to be real does not count here.
     pub(crate) fn certain(&mut self, pred: &Expr) -> Option<bool> {
         let st = self.st_mut();
@@ -337,10 +398,6 @@ impl<'k> Cx<'k> {
     pub fn needs(&mut self, from: &Expr, kept: &[Expr]) -> R<()> {
         self.st_mut().needs(from, kept, &|_| false)
     }
-    /// `needs`, without the conditions of which `unless` knows that the result says them in another way.
-    pub(crate) fn needs_unless(&mut self, from: &Expr, kept: &[Expr], unless: &dyn Fn(&Expr) -> bool) -> R<()> {
-        self.st_mut().needs(from, kept, unless)
-    }
     /// `v`, on condition that all `preds` hold: for one element of a list of answers, where `need` would speak about
     /// all of them. It has to be evaluated, so return it inside `Out::Eval` or from a search.
     pub fn under(&self, v: Expr, preds: impl IntoIterator<Item = Expr>) -> Expr {
@@ -349,6 +406,21 @@ impl<'k> Cx<'k> {
     /// Decide a statement from the assumptions in force. Those it rests on become conditions of the result.
     pub fn decide(&mut self, pred: &Expr) -> Option<bool> {
         self.st_mut().decide(pred)
+    }
+    /// Is `x` an even whole number (`Some(true)`) or an odd one?
+    pub(crate) fn even(&mut self, x: &Expr) -> Option<bool> {
+        let half = |a: &Expr| Expr::fn2(sym::ELEMENT, Expr::fn2(sym::TIMES, Expr::frac(1, 2), a.clone()), Expr::symbol(sym::INTEGERS));
+        if self.decide(&half(x)) == Some(true) {
+            return Some(true);
+        }
+        (self.decide(&half(&Expr::fn2(sym::PLUS, x.clone(), 1.into()))) == Some(true)).then_some(false)
+    }
+    /// `Floor[e]` or, with `up`, `Ceiling[e]` if the assumptions leave only one value.
+    pub(crate) fn whole_part(&mut self, e: &Expr, up: bool) -> Option<quod_num::Int> {
+        let st = self.st_mut();
+        let (n, used) = st.facts.step(e, up)?;
+        st.rely(&used);
+        Some(n)
     }
     /// The result is no better supported than this.
     pub fn rests_on(&mut self, b: Basis) {

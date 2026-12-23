@@ -390,6 +390,17 @@ struct Look {
     used: Vec<Cond>,
     left: u32,
 }
+impl Look {
+    fn rely(&mut self, c: Cond) {
+        if !self.used.contains(&c) {
+            self.used.push(c);
+        }
+    }
+}
+/// What is taken for granted of a name.
+fn real(x: &Expr) -> Cond {
+    Cond::new(Expr::fn2(sym::ELEMENT, x.clone(), Expr::symbol(sym::REALS)), Why::Default)
+}
 impl Assumptions {
     pub fn new() -> Assumptions {
         Assumptions::default()
@@ -413,6 +424,9 @@ impl Assumptions {
             [c] => c.pred.clone(),
             v => Expr::of(sym::AND, v.iter().map(|c| c.pred.clone()).collect()),
         }
+    }
+    pub fn all(&self) -> &[Cond] {
+        &self.list
     }
     pub fn has(&self, c: &Cond) -> bool {
         self.list.contains(c)
@@ -440,8 +454,9 @@ impl Assumptions {
                     for w in v.windows(2) {
                         // Abs[x] < 3 says two things about x.
                         if let (Some([x]), Some(k), true) = (w[0].args_if(sym::ABS), w[1].as_rat(), matches!(op, sym::LESS | sym::LESS_EQUAL)) {
-                            if x == e && self.range(x, look, 41).real {
+                            if x == e && x.as_sym().is_some_and(|s| !self.is_complex(s)) {
                                 hit = true;
+                                look.rely(real(x));
                                 *r = r.meet(&Range { lo: At(-&k, op == sym::LESS_EQUAL), hi: At(k, op == sym::LESS_EQUAL), ..Range::real() });
                             }
                         }
@@ -484,10 +499,29 @@ impl Assumptions {
                 }
                 _ => hit = false,
             }
-            if hit && !look.used.contains(c) {
-                look.used.push(c.clone());
+            if hit {
+                look.rely(c.clone());
             }
         }
+        if !r.int {
+            if let Some((_, _, c)) = self.remainders(e) {
+                (r.real, r.int) = (true, true);
+                look.rely(c);
+            }
+        }
+    }
+    /// The one whole number that `Floor` or `Ceiling` of `e` can be, and the assumptions that say so.
+    pub fn step(&self, e: &Expr, up: bool) -> Option<(Int, Vec<Cond>)> {
+        let mut look = Look { used: vec![], left: MOST };
+        let r = self.range(e, &mut look, 0);
+        let (At(lo, a), At(hi, b), true) = (&r.lo, &r.hi, r.real) else { return None };
+        let above = |x: &Rat| -(-x).floor();
+        let (p, q) = if up {
+            (if *a || !lo.is_int() { above(lo) } else { &lo.floor() + &Int::ONE }, above(hi))
+        } else {
+            (lo.floor(), if *b || !hi.is_int() { hi.floor() } else { &hi.floor() - &Int::ONE })
+        };
+        (p == q).then_some((p, look.used))
     }
     fn range(&self, e: &Expr, look: &mut Look, d: u32) -> Range {
         let mut r = Range::any();
@@ -519,10 +553,7 @@ impl Assumptions {
                 self.told(e, &mut r, look);
                 if !r.real && !self.is_complex(*s) {
                     r.real = true;
-                    let c = Cond::new(Expr::fn2(sym::ELEMENT, e.clone(), Expr::symbol(sym::REALS)), Why::Default);
-                    if !look.used.contains(&c) {
-                        look.used.push(c);
-                    }
+                    look.rely(real(e));
                 }
                 return r.tidy();
             }
@@ -982,6 +1013,9 @@ impl Assumptions {
     }
     /// What is said about the remainders of `x`: `x = m t + k`.
     fn remainders(&self, x: &Expr) -> Option<(i64, i64, Cond)> {
+        if x.as_rat().is_some() {
+            return None;
+        }
         self.list.iter().find_map(|c| {
             let (m, k) = match (c.pred.head_sym(), c.pred.args()) {
                 (Some(sym::EQUAL), [a, b]) => {

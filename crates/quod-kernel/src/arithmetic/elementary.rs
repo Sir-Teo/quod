@@ -421,6 +421,20 @@ pub(super) fn circular(cx: &mut Cx, h: Sym, a: &[Expr], f: &dyn Numeric) -> R {
             return if neg { minus(cx, v) } else { Ok(Out::Eval(v)) };
         }
     }
+    // Whole multiples of Pi, where the factor is a name.
+    let v = x.args_if(sym::PLUS).unwrap_or(std::slice::from_ref(x));
+    for (k, t) in v.iter().enumerate() {
+        let Some(f) = t.args_if(sym::TIMES).filter(|f| f.iter().any(|x| x.is(sym::PI))) else { continue };
+        let n: Vec<Expr> = f.iter().filter(|x| !x.is(sym::PI)).cloned().collect();
+        let n = times(cx, &n)?;
+        if cx.decide(&Expr::fn2(sym::ELEMENT, n.clone(), Expr::symbol(sym::INTEGERS))) != Some(true) {
+            continue;
+        }
+        let u = v.iter().enumerate().filter(|x| x.0 != k).map(|x| x.1.clone()).collect::<Vec<_>>();
+        let u = plus(cx, &u)?;
+        let v = Expr::fn1(h, u);
+        return Ok(Out::Eval(if matches!(h.name(), "Tan" | "Cot") { v } else { Expr::fn2(sym::TIMES, Expr::fn2(sym::POWER, (-1).into(), n), v) }));
+    }
     if h.name() == "Cot" && x.head_sym().is_some_and(|s| s.name() == "ArcCot") || h.name() == "Tan" && x.args_if(sym::ARCTAN).is_some_and(|a| a.len() == 1) {
         cx.needs(x, &x.args()[..1])?;
         return Ok(Out::Done(x.args()[0].clone()));
@@ -491,6 +505,23 @@ pub(super) fn hyperbolic(cx: &mut Cx, h: Sym, a: &[Expr], f: &dyn Numeric) -> R 
             _ => ("Csc", -1),
         };
         return turned(cx, k, call(g, y));
+    }
+    // Sinh[n Log[b]] is (b^n - b^-n)/2.
+    let (n, l) = split(x);
+    if let (Some(b), Some(n)) = (l.args_if(sym::LOG).filter(|b| b.len() == 1), n.as_rat().filter(|n| n.is_int())) {
+        cx.needs(x, b)?;
+        let e = |n: Rat, k: i64| Expr::fn2(sym::TIMES, rat(k, 2), Expr::fn2(sym::POWER, b[0].clone(), Expr::rat(n)));
+        let minus = -n;
+        let (s, c) = (Expr::fn2(sym::PLUS, e(n.clone(), 1), e(minus.clone(), -1)), Expr::fn2(sym::PLUS, e(n.clone(), 1), e(minus, 1)));
+        let inv = |e: Expr| Expr::fn2(sym::POWER, e, Expr::from(-1));
+        return Ok(Out::Eval(match h.name() {
+            "Sinh" => s,
+            "Cosh" => c,
+            "Tanh" => Expr::fn2(sym::TIMES, s, inv(c)),
+            "Coth" => Expr::fn2(sym::TIMES, c, inv(s)),
+            "Sech" => inv(c),
+            _ => inv(s),
+        }));
     }
     let [u] = x.args() else { return Ok(Out::Same) };
     let v = match (h.name(), x.head_sym().map_or("", |s| s.name())) {

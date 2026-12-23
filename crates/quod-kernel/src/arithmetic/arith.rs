@@ -747,7 +747,9 @@ fn to_a_name(cx: &mut Cx, b: &Expr, m: &C, x: &Expr) -> Result<Option<Expr>, Sto
         }
         Some(p) if *p == Rat::from(-1) => {
             let (k, r) = split(x);
-            let Some(k) = k.as_rat().filter(|k| k.is_int() && !k.is_one()) else { return Ok(None) };
+            let Some(k) = k.as_rat().filter(|k| k.is_int() && !k.is_one()) else {
+                return Ok(cx.even(x).map(|even| if even { 1.into() } else { (-1).into() }));
+            };
             if cx.decide(&Expr::fn2(sym::ELEMENT, r.clone(), Expr::symbol(sym::INTEGERS))) != Some(true) {
                 return Ok(None);
             }

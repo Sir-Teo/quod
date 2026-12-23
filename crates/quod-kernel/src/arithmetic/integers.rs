@@ -174,6 +174,11 @@ pub(super) fn rounded(cx: &mut Cx, h: Sym, a: &[Expr]) -> R {
     if cx.decide(&Expr::fn2(sym::ELEMENT, x.clone(), Expr::symbol(sym::INTEGERS))) == Some(true) {
         return Ok(Out::Done(x.clone()));
     }
+    if matches!(h.name(), "Floor" | "Ceiling") {
+        if let Some(n) = cx.whole_part(x, h == sym::CEILING) {
+            return Ok(Out::Done(Expr::int(n)));
+        }
+    }
     // Whole terms go out of Floor, Ceiling and Round: Round[x + 1] is not 1 + Round[x] for x = 1/2, but the others are.
     if let Some(v) = x.args_if(sym::PLUS).filter(|_| matches!(h.name(), "Floor" | "Ceiling")) {
         let mut out = vec![];
@@ -245,6 +250,18 @@ pub(super) fn modulo(cx: &mut Cx, a: &[Expr]) -> R {
         let x = plus(cx, &out)?;
         if x != *m {
             return Ok(Out::Eval(Expr::fn2(sym::MOD, x, n.clone())));
+        }
+        // What is assumed may leave one remainder.
+        if q > Rat::zero() && cx.decide(&Expr::of(sym::AND, vec![Expr::fn2(sym::LESS_EQUAL, 0.into(), m.clone()), Expr::fn2(sym::LESS, m.clone(), n.clone())])) == Some(true) {
+            return Ok(Out::Done(m.clone()));
+        }
+        if let (Some(q @ 2..=50), Some(true)) = (n.as_i64(), cx.decide(&Expr::fn2(sym::ELEMENT, m.clone(), Expr::symbol(sym::INTEGERS)))) {
+            for k in 0..q {
+                let t = Expr::fn2(sym::TIMES, Expr::frac(1, q), plus(cx, &[m.clone(), (-k).into()])?);
+                if cx.decide(&Expr::fn2(sym::ELEMENT, t, Expr::symbol(sym::INTEGERS))) == Some(true) {
+                    return Ok(Out::Done(k.into()));
+                }
+            }
         }
     }
     Ok(Out::Same)

@@ -412,8 +412,8 @@ fn depth_and_sharing_are_no_danger() {
     let deep = "t=Nest[g[#,1]&,x,50000];s=Nest[g[#,1]&,y,50000];";
     let wide = "t=Nest[g[#,#]&,x,100];s=Nest[g[#,#]&,x,100];";
     for (start, s, want) in [
-        (deep, "Length[t/.x->1]", "2"), (deep, "Length[t+s]", "2"), (deep, "t-t", "0"), (deep, "t==t", "True"), (deep, "f[t]=1;f[t]", "1"), (deep, "Length[Simplify[t+1]]", "1"),
-        (wide, "Length[t/.x->1]", "2"), (wide, "t-s", "0"), (wide, "Length[Simplify[t+1]]", "1"), ("t=Nest[1/(1+Sin[#])&,x,20000];", "Length[t]", "2"),
+        (deep, "Length[t/.x->1]", "2"), (deep, "Length[t+s]", "2"), (deep, "t-t", "0"), (deep, "t==t", "True"), (deep, "f[t]=1;f[t]", "1"), (deep, "Length[Simplify[t+1]]", "2"),
+        (wide, "Length[t/.x->1]", "2"), (wide, "t-s", "0"), (wide, "Length[Simplify[t+1]]", "2"), ("t=Nest[1/(1+Sin[#])&,x,20000];", "Length[t]", "2"),
     ] {
         let mut k = session();
         let r = k.answer(&quod_expr::parse(&format!("{start}{s}")).unwrap(), small());
