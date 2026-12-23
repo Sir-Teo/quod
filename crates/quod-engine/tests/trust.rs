@@ -9,7 +9,7 @@
 //! | `value` | the result equals the truth, compared numerically (at sample points if it has variables) |
 //! | `roots` | the solutions of a one-variable equation are exactly the listed set, e.g. `{2, 3}` |
 //! | `declines` | an error is given, or an answer with no "proved" or "checked" badge |
-//! | `proved` | like `text`, and the grade must be "proved" |
+//! | `proved` | like `text`, and the grade must be "proved". The new kernel has more grades, and its gate (quod-bridge/tests/trust.rs) takes "exact" and "certified" as well: what the old engine calls proved is there often plain exact arithmetic |
 //!
 //! `?text`, `?value` and `?roots` also accept declining. What none of them ever accept is a
 //! wrong answer wearing a badge. Set `TRUST=name` to run only files whose name contains it, and
