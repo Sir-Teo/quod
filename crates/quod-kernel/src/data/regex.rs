@@ -160,6 +160,8 @@ impl Regex {
                 self.push(Op::At(*a))?;
             }
             Re::Seq(v) => v.iter().try_for_each(|r| self.add(r, deep + 1))?,
+            // No pattern at all matches nothing, not the empty text.
+            Re::Alt(v) if v.is_empty() => self.add(&Re::Set(Set::default()), deep + 1)?,
             Re::Alt(v) => {
                 let mut ends = vec![];
                 for (k, r) in v.iter().enumerate() {

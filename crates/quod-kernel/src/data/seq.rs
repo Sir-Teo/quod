@@ -204,11 +204,11 @@ pub(super) fn call(f: &Val, x: &[&Val]) -> Expr {
 pub(super) fn calls(cx: &Cx, f: &Val, v: &Val) -> Result<Vec<Expr>, Stop> {
     v.els().map(|x| cx.spend(8).map(|_| call(f, &[&x]))).collect()
 }
-/// The last arguments that are rules are options: `SameTest -> f`. Those not in `known` are refused.
-pub(super) fn options<'a>(cx: &Cx, a: &'a [Val], known: &[&str]) -> Result<(&'a [Val], Vec<(String, Expr)>), Stop> {
+/// The last arguments that are rules are options, after at least `least` others: `SameTest -> f`. Those not in `known` are refused.
+pub(super) fn options<'a>(cx: &Cx, a: &'a [Val], least: usize, known: &[&str]) -> Result<(&'a [Val], Vec<(String, Expr)>), Stop> {
     let mut n = a.len();
     let mut v = vec![];
-    while let Some([k, x]) = n.checked_sub(1).and_then(|k| a[k].expr().args_if(sym::RULE)) {
+    while let Some([k, x]) = n.checked_sub(1).filter(|k| *k >= least).and_then(|k| a[k].expr().args_if(sym::RULE)) {
         let Some(k) = k.as_sym().map(|s| s.name().to_string()).filter(|k| k.chars().next().is_some_and(char::is_uppercase)) else { break };
         if !known.contains(&&*k) {
             return cx.refuse(Kind::Unsupported, format!("The option {k} is not known here"));

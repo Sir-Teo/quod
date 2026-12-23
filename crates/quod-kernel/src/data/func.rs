@@ -437,7 +437,7 @@ fn nest_while(cx: &mut Cx, a: &[Val], all: bool) -> R {
     Box::new(Steps { f: a[0].clone(), test: a[2].clone(), going: true, m, max, extra, list: all, seen: vec![a[1].clone()], level, testing: false }).next(cx)
 }
 fn fixed(cx: &mut Cx, a: &[Val], all: bool) -> R {
-    let (a, o) = options(cx, a, &["SameTest"])?;
+    let (a, o) = options(cx, a, 2, &["SameTest"])?;
     let Some(max) = (if a.len() < 2 { cx.refuse(Kind::Input, "FixedPoint needs a function and a value") } else { most(cx, a.get(2), "FixedPoint") })? else { return Ok(Out::Same) };
     let test = o.into_iter().next().map_or(Expr::symbol(sym::SAMEQ), |o| o.1);
     let level = a[2..].iter().fold(Prov::NONE, |p, x| p.and(&x.firm()));

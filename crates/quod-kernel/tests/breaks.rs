@@ -137,3 +137,31 @@ fn equal_trees_that_share_are_compared_at_once() {
     run(&mut k, "x=Nest[Function[t,h[t,t]],1,26];1@@y=Nest[Function[t,h[t,t]],1,26];1@@x+y;1");
     assert!(t.elapsed().as_millis() < 500, "{:?}", t.elapsed());
 }
+/// Any function given anything, also what makes no sense to it, answers or refuses.
+#[test]
+fn any_call_answers_or_refuses() {
+    const ARGS: [&str; 52] = ["x", "0", "1", "2", "-1", "1/2", "1.5", "{}", "{1,2,3}", "{a,b,c}", "{3,1,2,1}", "{{1,2},{3,4}}", "{{a,b},{c,d}}", "{{1},{2,3}}", "{x/x,1/y,2}", "<||>",
+        "<|a->1,b->2|>", "{<|a->1|>,<|a->2,b->x/x|>}", "\"abc\"", "\"\"", "\"a b,c\"", "{\"ab\",\"c\"}", "\"1.5\"", "\"\u{e9}a\"", "EvenQ", "First", "f", "#&", "#1+#2&", "#>1&", "Less", "All", "None",
+        "Infinity", "-Infinity", "UpTo[2]", "{2}", "{1,2}", "{{1},{2}}", "1;;2", "1->x", "\"a\"->\"b\"", "_", "__", "\"a\"~~_", "RegularExpression[\"(a)|b\"]", "Missing[]", "a+b", "1/0", "10^30", "SameTest->Equal", "Sequence[1,2]"];
+    fn call(r: &mut dyn FnMut(usize) -> usize, names: &[String], deep: usize) -> String {
+        let n = [1, 1, 2, 2, 2, 3, 3, 4, 0][r(9)];
+        let a: Vec<String> = (0..n).map(|_| if deep > 0 && r(4) == 0 { call(r, names, deep - 1) } else { ARGS[r(ARGS.len())].into() }).collect();
+        format!("{}[{}]", names[r(names.len())], a.join(","))
+    }
+    let mut k = session();
+    // Time is the business of tests/limits.rs.
+    let mut names: Vec<String> = Registry::new(&[]).unwrap().all().map(|f| f.name().to_string()).filter(|n| !["While", "NestWhile", "NestWhileList", "FixedPoint", "FixedPointList"].contains(&n.as_str())).collect();
+    names.sort();
+    let mut s = 0x2545_F491_4F6C_DD1Du64;
+    let mut r = |n: usize| {
+        s ^= s << 13;
+        s ^= s >> 7;
+        s ^= s << 17;
+        (s >> 33) as usize % n
+    };
+    for _ in 0..20_000 {
+        let src = call(&mut r, &names, 2);
+        let done = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(&mut k, &src)));
+        assert!(done.is_ok(), "{src}");
+    }
+}

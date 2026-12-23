@@ -178,7 +178,7 @@ pub(super) const FUNCTIONS: &[Function] = &[
     f("StringStartsQ", "StringStartsQ[s, p]: does s begin with p?").attrs(OPERATOR_LAST).args(2, 3).run(Exact, |cx, a| test(cx, a, "StringStartsQ", |p| Re::Seq(vec![Re::At(At::Start), p]), false)).examples(&[("StringStartsQ[\"abc\",\"a\"]", "True")]),
     f("StringEndsQ", "StringEndsQ[s, p]: does s end with p?").attrs(OPERATOR_LAST).args(2, 3).run(Exact, |cx, a| test(cx, a, "StringEndsQ", |p| Re::Seq(vec![p, Re::At(At::End)]), false)).examples(&[("StringEndsQ[\"abc\",\"c\"]", "True")]),
     f("StringCount", "StringCount[s, p] is how often p occurs in s").args(2, 4).run(Exact, |cx, a| {
-        let (a, o) = settings(cx, a, false)?;
+        let (a, o) = settings(cx, a, 2, false)?;
         let Some(p) = Pattern::of(cx, &a[1], &o)? else { return Ok(Out::Same) };
         each(cx, a, "StringCount", &|cx, s| {
             let mut n = 0;
@@ -187,7 +187,7 @@ pub(super) const FUNCTIONS: &[Function] = &[
         })
     }).examples(&[("StringCount[\"abab\",\"ab\"]", "2")]),
     f("StringPosition", "StringPosition[s, p] is the list of {start, end} of what matches p").args(2, 5).run(Exact, |cx, a| {
-        let (a, o) = settings(cx, a, true)?;
+        let (a, o) = settings(cx, a, 2, true)?;
         let Some(p) = Pattern::of(cx, &a[1], &o)? else { return Ok(Out::Same) };
         let Some(n) = most(cx, a.get(2))? else { return Ok(Out::Same) };
         each(cx, a, "StringPosition", &|cx, s| {
@@ -204,7 +204,7 @@ pub(super) const FUNCTIONS: &[Function] = &[
         })
     }).examples(&[("StringPosition[\"abab\",\"ab\"]", "{{1,2},{3,4}}")]),
     f("StringCases", "StringCases[s, p] is the list of the parts of s that match p; p -> e gives e for each").args(2, 5).run(Exact, |cx, a| {
-        let (a, o) = settings(cx, a, false)?;
+        let (a, o) = settings(cx, a, 2, false)?;
         let Some(p) = Pattern::of(cx, &a[1], &o)? else { return Ok(Out::Same) };
         let Some(n) = most(cx, a.get(2))? else { return Ok(Out::Same) };
         let one = |cx: &mut Cx, s: &str| {
@@ -220,12 +220,12 @@ pub(super) const FUNCTIONS: &[Function] = &[
     }).examples(&[("StringCases[\"a1b22\",DigitCharacter..]", "{\"1\",\"22\"}"), ("StringCases[\"a1b2\",x_~~\"2\":>x]", "{\"b\"}")]),
     f("StringReplace", "StringReplace[s, p -> t] puts t in place of p").attrs(OPERATOR_LAST).args(2, 4).run(Exact, replace).examples(&[("StringReplace[\"abcb\",\"b\"->\"X\"]", "\"aXcX\"")]),
     f("StringDelete", "StringDelete[s, p] takes p out of s").attrs(OPERATOR_LAST).args(2, 3).run(Exact, |cx, a| {
-        let (a, o) = settings(cx, a, false)?;
+        let (a, o) = settings(cx, a, 2, false)?;
         let Some(p) = Pattern::of(cx, &a[1], &o)? else { return Ok(Out::Same) };
         each(cx, a, "StringDelete", &|cx, s| Ok(Some(Expr::str(p.split(cx, s, usize::MAX)?.concat()))))
     }).examples(&[("StringDelete[\"abcb\",\"b\"]", "\"ac\"")]),
     f("StringSplit", "StringSplit[s, p] cuts s at p, or at spaces").args(1, 4).run(Exact, |cx, a| {
-        let (a, o) = settings(cx, a, false)?;
+        let (a, o) = settings(cx, a, 1, false)?;
         let white = Expr::sym("Whitespace");
         let Some(p) = Pattern::of(cx, a.get(1).unwrap_or(&white), &o)? else { return Ok(Out::Same) };
         if p.rules.iter().any(|r| r.is_some()) {
@@ -561,10 +561,11 @@ struct Settings {
     fold: bool,
     overlaps: bool,
 }
-fn settings<'a>(cx: &Cx, a: &'a [Expr], overlaps: bool) -> Result<(&'a [Expr], Settings), Stop> {
+/// The options at the end, after at least `least` other arguments.
+fn settings<'a>(cx: &Cx, a: &'a [Expr], least: usize, overlaps: bool) -> Result<(&'a [Expr], Settings), Stop> {
     let mut o = Settings { fold: false, overlaps };
     let mut n = a.len();
-    while n > 1 {
+    while n > least {
         let Some([k, v]) = a[n - 1].args_if(sym::RULE) else { break };
         match (k.as_sym().map(|s| s.name()), v.is(sym::TRUE), v.is(sym::FALSE) || v.is(sym::ALL)) {
             (Some("IgnoreCase"), yes, no) if yes || no => o.fold = yes,
@@ -840,7 +841,7 @@ impl Pattern {
     }
 }
 fn test(cx: &mut Cx, a: &[Expr], name: &str, frame: fn(Re) -> Re, not: bool) -> R {
-    let (a, o) = settings(cx, a, false)?;
+    let (a, o) = settings(cx, a, 2, false)?;
     if a.len() != 2 {
         return cx.refuse(Kind::Input, format!("{name} takes a text and a pattern"));
     }
@@ -872,7 +873,7 @@ fn test(cx: &mut Cx, a: &[Expr], name: &str, frame: fn(Re) -> Re, not: bool) -> 
     })
 }
 fn replace(cx: &mut Cx, a: &[Expr]) -> R {
-    let (a, o) = settings(cx, a, false)?;
+    let (a, o) = settings(cx, a, 2, false)?;
     if a.len() < 2 {
         return cx.refuse(Kind::Input, "StringReplace needs a text and rules such as \"a\" -> \"b\"");
     }

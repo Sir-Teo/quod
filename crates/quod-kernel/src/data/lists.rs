@@ -515,7 +515,7 @@ type Done = fn(&mut Cx, Val, Vec<Vec<usize>>) -> R;
 /// The positions of the elements that are the same, in the order in which they first occur. With a second argument, those for
 /// which this is true of the first of them and the new one.
 fn classes(cx: &mut Cx, a: &[Val], name: &str, then: Done) -> R {
-    let (a, o) = options(cx, a, &["SameTest"])?;
+    let (a, o) = options(cx, a, 1, &["SameTest"])?;
     let v = a[0].clone();
     if !listy(cx, v.expr(), name)? {
         return Ok(Out::Same);
@@ -573,7 +573,7 @@ impl Resume for Classes {
 /// The sorted list of the different elements that `keep` wants. It is told whether the element is in the first list, in how
 /// many lists it is, and how many there are.
 fn sets(cx: &mut Cx, a: &[Val], name: &str, keep: fn(bool, usize, usize) -> bool) -> R {
-    let (a, o) = options(cx, a, &["SameTest"])?;
+    let (a, o) = options(cx, a, 1, &["SameTest"])?;
     if !o.is_empty() {
         return cx.refuse(Kind::Unsupported, format!("{name} compares elements by what they are here. Use DeleteDuplicates with a test"));
     }
@@ -788,12 +788,16 @@ fn transpose(cx: &mut Cx, a: &[Val]) -> R {
             None => return Ok(Out::Same),
         },
     };
+    if perm.is_empty() {
+        cx.owes(&a[1].firm());
+        return value(cx, v.clone());
+    }
     if shape.len() < perm.len() {
         return cx.refuse(Kind::Input, "Transpose needs rows of the same length");
     }
     let total: u64 = shape[..perm.len()].iter().fold(1, |t, n| t.saturating_mul(*n as u64));
-    cx.spend(8 * total)?;
-    let _room = cx.reserve(16 * total)?;
+    cx.spend(total.saturating_mul(8))?;
+    let _room = cx.reserve(total.saturating_mul(16))?;
     // Level `k` of the array becomes level `perm[k]` of the result.
     let mut from = vec![0; perm.len()];
     perm.iter().enumerate().for_each(|(k, p)| from[*p] = k);

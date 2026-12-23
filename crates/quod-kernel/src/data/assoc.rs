@@ -30,10 +30,9 @@ pub(super) const FUNCTIONS: &[Function] = &[
     f("KeyValueMap", "KeyValueMap[f, as] is the list of all f[k, v]").attrs(OPERATOR).args(2, 2).parts(key_value).examples(&[("KeyValueMap[f,<|a->1|>]", "{f[a,1]}")]),
     f("KeySort", "KeySort[as] sorts by keys").args(1, 1).parts(|cx, a| {
         let Some(p) = pairs_of(cx, &a[0], "KeySort")? else { return Ok(Out::Same) };
-        let keys: Vec<Expr> = p.into_iter().map(|p| p.0).collect();
+        let keys: Vec<Expr> = p.iter().map(|p| p.0.clone()).collect();
         let order = super::order::ordering(cx, &keys)?;
-        let r = pick(cx, &a[0], order.into_iter())?;
-        give(cx, r)
+        value(cx, association(order.into_iter().map(|k| p[k].clone()).collect(), a[0].prov().level()))
     }).examples(&[("KeySort[<|b->1,a->2|>]", "<|a->2,b->1|>")]),
     f("KeySortBy", "KeySortBy[as, f] sorts by f of the keys").attrs(OPERATOR_LAST).args(2, 2).parts(key_sort_by).examples(&[("KeySortBy[<|1->a,2->b|>,Minus]", "<|2->b,1->a|>")]),
     f("AssociationMap", "AssociationMap[f, {k, ...}] is <|k -> f[k], ...|>").attrs(OPERATOR).args(2, 2).parts(map).examples(&[("AssociationMap[f,{a,b}]", "<|a->f[a],b->f[b]|>")]),
@@ -159,6 +158,9 @@ fn new(cx: &mut Cx, a: &[Val]) -> R {
 fn pairs_of(cx: &Cx, v: &Val, name: &str) -> Result<Option<Vec<(Expr, Val)>>, Stop> {
     if cx.is_open(v.expr()) {
         return Ok(None);
+    }
+    if v.is_list() && v.els().any(|x| x.expr().as_assoc().is_some()) {
+        return cx.refuse(Kind::Input, format!("{name} works on one association here. Map it over a list of them"));
     }
     match pairs(cx, v)? {
         None => cx.refuse(Kind::Input, format!("{name} needs an association, and {} is not one", v.expr().text(60).0)),
@@ -324,13 +326,12 @@ fn key_value(cx: &mut Cx, a: &[Val]) -> R {
 fn key_sort_by(cx: &mut Cx, a: &[Val]) -> R {
     let Some(p) = pairs_of(cx, &a[0], "KeySortBy")? else { return Ok(Out::Same) };
     let c = p.iter().map(|p| call(&a[1], &[&Val::plain(p.0.clone())])).collect();
-    let v = a[0].clone();
+    let level = a[0].prov().level();
     batch(c, move |cx, t| {
-        let keys: Vec<Expr> = t.els().zip(p).map(|(t, p)| Expr::list(vec![t.expr().clone(), p.0])).collect();
+        let keys: Vec<Expr> = t.els().zip(&p).map(|(t, p)| Expr::list(vec![t.expr().clone(), p.0.clone()])).collect();
         let order = super::order::ordering(cx, &keys)?;
         cx.owes(&t.firm());
-        let r = pick(cx, &v, order.into_iter())?;
-        value(cx, r)
+        value(cx, association(order.into_iter().map(|k| p[k].clone()).collect(), level))
     })
 }
 fn map(cx: &mut Cx, a: &[Val]) -> R {

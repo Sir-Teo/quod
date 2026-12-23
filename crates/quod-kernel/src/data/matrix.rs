@@ -156,7 +156,7 @@ pub(super) const FUNCTIONS: &[Function] = &[
         let (Some(x), Some(y)) = (matrix(cx, &a[0], "KroneckerProduct")?, matrix(cx, &a[1], "KroneckerProduct")?) else { return Ok(Out::Same) };
         let cells = ((x.rows.len() * x.wide) as u64).saturating_mul((y.rows.len() * y.wide) as u64);
         let _room = cx.reserve(cells.saturating_mul(100))?;
-        cx.spend(16 * cells)?;
+        cx.spend(cells.saturating_mul(16))?;
         let row = |r: &[Expr], s: &[Expr]| Expr::list(r.iter().flat_map(|p| s.iter().map(move |q| Expr::fn2(sym::TIMES, p.clone(), q.clone()))).collect());
         Ok(Out::Eval(Expr::list(x.rows.iter().flat_map(|r| y.rows.iter().map(move |s| row(r, s))).collect())))
     }).examples(&[("KroneckerProduct[{{1,2}},{{1},{3}}]", "{{1,2},{3,6}}")]),
