@@ -1,110 +1,129 @@
 //! A deliberately plain differentiator, separate from the engine's.
+use crate::{names, prover};
 use quod_expr::{Expr, Node};
 
 fn c(h: &str, a: &[&Expr]) -> Expr {
     Expr::call(h, a.iter().map(|x| (*x).clone()).collect())
 }
 fn mul(a: Expr, b: Expr) -> Expr {
-    if a.is_int(0) || b.is_int(0) {
+    prod(vec![a, b])
+}
+// Sums and products stay flat, so a long sum does not become a deep tree.
+fn prod(v: Vec<Expr>) -> Expr {
+    if v.iter().any(|t| t.is_int(0)) {
         return Expr::from(0);
     }
-    if a.is_int(1) {
-        return b;
+    let mut v: Vec<Expr> = v.into_iter().filter(|t| !t.is_int(1)).collect();
+    match v.len() {
+        0 => Expr::from(1),
+        1 => v.pop().unwrap(),
+        _ => Expr::call("Times", v),
     }
-    if b.is_int(1) {
-        return a;
+}
+fn sum(v: Vec<Expr>) -> Expr {
+    let mut v: Vec<Expr> = v.into_iter().filter(|t| !t.is_int(0)).collect();
+    match v.len() {
+        0 => Expr::from(0),
+        1 => v.pop().unwrap(),
+        _ => Expr::call("Plus", v),
     }
-    Expr::call("Times", vec![a, b])
 }
 fn pow(a: &Expr, n: i64) -> Expr {
     Expr::call("Power", vec![a.clone(), Expr::from(n)])
 }
-fn add(a: Expr, b: Expr) -> Expr {
-    if a.is_int(0) {
-        return b;
-    }
-    if b.is_int(0) {
-        return a;
-    }
-    Expr::call("Plus", vec![a, b])
-}
 fn neg(a: Expr) -> Expr {
     mul(Expr::from(-1), a)
 }
-/// d e / d x as an unsimplified expression; None if a rule is missing.
+/// d e / d x as an unsimplified expression. `x` must be a symbol that can vary. The result
+/// equals the derivative wherever both exist, on branch cuts included.
+///
+/// None if a rule is missing: that covers every built-in function not in the table below, and
+/// `|u|` unless `u` is known to be real. Only functions the user has not defined get a formal
+/// derivative such as `f'[x]`.
 pub fn diff(e: &Expr, x: &Expr) -> Option<Expr> {
-    let (zero, one) = (Expr::from(0), Expr::from(1));
+    if !names::variable(x) || !prover::small(e) {
+        return None;
+    }
+    go(e, x)
+}
+fn go(e: &Expr, x: &Expr) -> Option<Expr> {
     if e == x {
-        return Some(one);
+        return Some(Expr::from(1));
     }
     if !e.contains(x) {
-        return Some(zero);
+        return if names::meaningful(e) { Some(Expr::from(0)) } else { None };
     }
-    let Node::Fn(h, a) = &**e else { return Some(zero) };
+    let Node::Fn(h, a) = &**e else { return None };
+    let one = || Expr::from(1);
     let name = h.as_sym().map_or("", |s| s.name());
-    let chain = |outer: Expr| Some(mul(outer, diff(&a[0], x)?));
+    let chain = |outer: Expr| Some(mul(outer, go(&a[0], x)?));
+    // u^2 + 1, 1 - u^2
+    let (sq1, sq2) = (|u: &Expr| sum(vec![one(), pow(u, 2)]), |u: &Expr| sum(vec![one(), neg(pow(u, 2))]));
+    let root = |u: Expr| pow(&c("Sqrt", &[&u]), -1);
     match (name, &a[..]) {
-        ("Plus", _) => a.iter().try_fold(zero, |s, t| Some(add(s, diff(t, x)?))),
+        ("List", _) => Some(Expr::list(a.iter().map(|t| go(t, x)).collect::<Option<_>>()?)),
+        ("Plus", _) => Some(sum(a.iter().map(|t| go(t, x)).collect::<Option<_>>()?)),
+        ("Subtract", [u, v]) => Some(sum(vec![go(u, x)?, neg(go(v, x)?)])),
+        ("Minus", [u]) => Some(neg(go(u, x)?)),
+        ("Divide", [u, v]) => go(&mul(u.clone(), pow(v, -1)), x),
         ("Times", _) => {
-            let mut s = zero;
+            let mut s = vec![];
             for i in 0..a.len() {
-                let d = diff(&a[i], x)?;
-                let t = a.iter().enumerate().filter(|(j, _)| *j != i).fold(d, |p, (_, f)| mul(p, f.clone()));
-                s = add(s, t);
+                let mut t = a.to_vec();
+                t[i] = go(&a[i], x)?;
+                s.push(prod(t));
             }
-            Some(s)
+            Some(sum(s))
         }
         ("Power", [b, n]) => {
             if !n.contains(x) {
-                let m = Expr::call("Plus", vec![n.clone(), Expr::from(-1)]);
+                let m = sum(vec![n.clone(), Expr::from(-1)]);
                 let m = n.as_rat().map_or(m, |r| Expr::rat(r - quod_num::Rat::one()));
-                return Some(mul(mul(n.clone(), c("Power", &[b, &m])), diff(b, x)?));
+                return Some(prod(vec![n.clone(), c("Power", &[b, &m]), go(b, x)?]));
             }
-            let lb = if b.is_sym("E") { one } else { c("Log", &[b]) };
+            let lb = if b.is_sym("E") { one() } else { c("Log", &[b]) };
             // (b^n)' = b^n (n' log b + n b'/b)
-            let t = add(mul(diff(n, x)?, lb), mul(mul(n.clone(), diff(b, x)?), pow(b, -1)));
+            let t = sum(vec![mul(go(n, x)?, lb), prod(vec![n.clone(), go(b, x)?, pow(b, -1)])]);
             Some(mul(e.clone(), t))
         }
-        ("Sqrt", [u]) => chain(mul(Expr::frac(1, 2), pow(&c("Sqrt", &[u]), -1))),
+        ("Sqrt", [u]) => chain(mul(Expr::frac(1, 2), root(u.clone()))),
         ("Exp", [_]) => chain(e.clone()),
         ("Log", [u]) => chain(pow(u, -1)),
-        ("Log", [b, u]) => {
-            diff(&mul(c("Log", &[u]), pow(&c("Log", &[b]), -1)), x)
-        }
+        ("Log", [b, u]) => go(&mul(c("Log", &[u]), pow(&c("Log", &[b]), -1)), x),
         ("Sin", [u]) => chain(c("Cos", &[u])),
         ("Cos", [u]) => chain(neg(c("Sin", &[u]))),
         ("Tan", [u]) => chain(pow(&c("Cos", &[u]), -2)),
         ("Cot", [u]) => chain(neg(pow(&c("Sin", &[u]), -2))),
         ("Sec", [u]) => chain(mul(c("Sec", &[u]), c("Tan", &[u]))),
         ("Csc", [u]) => chain(neg(mul(c("Csc", &[u]), c("Cot", &[u])))),
-        ("ArcTan", [u]) => chain(pow(&add(one, pow(u, 2)), -1)),
-        ("ArcSin", [u]) => chain(pow(&c("Sqrt", &[&add(one, neg(pow(u, 2)))]), -1)),
-        ("ArcCos", [u]) => chain(neg(pow(&c("Sqrt", &[&add(one, neg(pow(u, 2)))]), -1))),
+        ("ArcTan", [u]) => chain(pow(&sq1(u), -1)),
+        ("ArcCot", [u]) => chain(neg(pow(&sq1(u), -1))),
+        ("ArcSin", [u]) => chain(root(sq2(u))),
+        ("ArcCos", [u]) => chain(neg(root(sq2(u)))),
         ("Sinh", [u]) => chain(c("Cosh", &[u])),
         ("Cosh", [u]) => chain(c("Sinh", &[u])),
         ("Tanh", [u]) => chain(pow(&c("Cosh", &[u]), -2)),
-        ("ArcSinh", [u]) => chain(pow(&c("Sqrt", &[&add(one, pow(u, 2))]), -1)),
-        ("ArcTanh", [u]) => chain(pow(&add(one, neg(pow(u, 2))), -1)),
-        ("Erf", [u]) => {
-            let g = c("Exp", &[&neg(pow(u, 2))]);
-            chain(mul(mul(Expr::from(2), pow(&c("Sqrt", &[&Expr::sym("Pi")]), -1)), g))
+        ("Coth", [u]) => chain(neg(pow(&c("Sinh", &[u]), -2))),
+        ("Sech", [u]) => chain(neg(mul(c("Sech", &[u]), c("Tanh", &[u])))),
+        ("Csch", [u]) => chain(neg(mul(c("Csch", &[u]), c("Coth", &[u])))),
+        ("ArcSinh", [u]) => chain(root(sq1(u))),
+        // Two roots, not Sqrt[u^2 - 1]: the sign differs for u < -1
+        ("ArcCosh", [u]) => chain(mul(root(sum(vec![u.clone(), Expr::from(-1)])), root(sum(vec![u.clone(), one()])))),
+        ("ArcTanh" | "ArcCoth", [u]) => chain(pow(&sq2(u), -1)),
+        ("Erf" | "Erfc" | "Erfi", [u]) => {
+            let q = pow(u, 2);
+            let g = c("Exp", &[&if name == "Erfi" { q } else { neg(q) }]);
+            let k = Expr::from(if name == "Erfc" { -2 } else { 2 });
+            chain(prod(vec![k, root(Expr::sym("Pi")), g]))
         }
-        ("Abs", [u]) => chain(mul(u.clone(), pow(&c("Abs", &[u]), -1))),
+        // |u|' = u u'/|u| needs a real u
+        ("Abs", [u]) if prover::known_real(u) => chain(mul(u.clone(), pow(e, -1))),
         ("Integrate", [f, v]) if v == x => Some(f.clone()),
-        (n, [u]) if !KNOWN.contains(&n) => {
-            // Unknown function: f'(u) u'
-            let (k, f) = match &**h {
-                Node::Fn(d, f) if d.head_name() == Some("Derivative") && f.len() == 1 => (d.args()[0].as_i64()? + 1, f[0].clone()),
-                _ => (1, h.clone()),
-            };
-            let d = Expr::apply(Expr::apply(Expr::call("Derivative", vec![Expr::from(k)]), vec![f]), vec![u.clone()]);
-            chain(d)
+        (_, [u]) => {
+            // A function of the user's: f'(u) u'
+            let (f, k) = names::formal_head(h)?;
+            chain(Expr::apply(Expr::apply(Expr::call("Derivative", vec![Expr::from(k + 1)]), vec![f]), vec![u.clone()]))
         }
         _ => None,
     }
 }
-/// Built-in functions with no rule here: refuse rather than treat them as unknown.
-const KNOWN: &[&str] = &[
-    "List", "Equal", "Integrate", "Sum", "Limit", "D", "Floor", "Ceiling", "Round", "Sign", "Factorial", "Gamma", "Det",
-    "ArcCosh", "Function", "Rule", "Max", "Min", "Mod",
-];

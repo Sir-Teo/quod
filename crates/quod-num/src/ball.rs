@@ -1,6 +1,6 @@
 //! Rigorous real arithmetic: a ball is a midpoint and a radius, and every operation
 //! enlarges the radius enough that the true value is always inside.
-use crate::{Int, Rat};
+use crate::{work, Int, Rat};
 use std::cell::RefCell;
 use std::collections::HashMap;
 
@@ -75,8 +75,16 @@ impl Ball {
     pub fn sub(&self, o: &Ball) -> Ball {
         self.add(&o.neg())
     }
+    /// A ball so wide it says nothing; returned once the work budget is spent.
+    fn wide(p: usize) -> Ball {
+        Ball { mid: Int::ZERO, rad: Int::ONE.shl(p + 4096), p }
+    }
     pub fn mul(&self, o: &Ball) -> Ball {
         debug_assert_eq!(self.p, o.p);
+        let size = (self.mid.bits() / 64 + 1) as u64 * (o.mid.bits() / 64 + 1) as u64;
+        if size > 64 && !work::spend(size) {
+            return Ball::wide(self.p);
+        }
         let e = &self.mid.abs() * &o.rad + &o.mid.abs() * &self.rad + &self.rad * &o.rad;
         Ball { mid: (&self.mid * &o.mid).shr(self.p), rad: shr_ceil(&e, self.p) + Int::ONE, p: self.p }
     }
@@ -107,6 +115,10 @@ impl Ball {
         }
         if n == 0 {
             return Some(Ball::from_i64(1, self.p));
+        }
+        // The midpoint holds every integer bit, so refuse results of more than 8 million bits.
+        if (self.hi().bits().max(self.lo().bits()).saturating_sub(self.p) as u64 + 1).saturating_mul(n as u64) > 1 << 23 {
+            return None;
         }
         let pw = |x: Int| {
             let mut r = Ball::from_i64(1, self.p);
@@ -150,10 +162,37 @@ impl Ball {
         if let Some(b) = C.with(|c| c.borrow().get(&p).cloned()) {
             return b;
         }
-        let at = |k: i64| Ball::from_i64(1, p + 32).div_small(k).atan_series();
-        let r = at(5).mul_small(16).sub(&at(239).mul_small(4)).reprec(p);
+        let r = Ball::chudnovsky(p);
         C.with(|c| c.borrow_mut().insert(p, r.clone()));
         r
+    }
+    /// Pi by the Chudnovsky series, summed by binary splitting:
+    /// 1/pi = 12 sum (-1)^k (6k)! (13591409 + 545140134 k) / ((3k)! k!^3 640320^(3k + 3/2)).
+    fn chudnovsky(p: usize) -> Ball {
+        // (P, Q, T) for the terms a..b
+        fn split(a: u64, b: u64) -> (Int, Int, Int) {
+            if b == a + 1 {
+                let (p, q) = if a == 0 {
+                    (Int::ONE, Int::ONE)
+                } else {
+                    let p = Int::from((6 * a - 5) * (2 * a - 1)) * Int::from(6 * a - 1);
+                    (p, Int::from(a).pow(3) * Int::from(10939058860032000u64)) // 640320^3 / 24
+                };
+                let t = &p * &(Int::from(13591409) + Int::from(545140134u64) * Int::from(a));
+                return (p, q, if a % 2 == 1 { -t } else { t });
+            }
+            let m = (a + b) / 2;
+            let (p1, q1, t1) = split(a, m);
+            let (p2, q2, t2) = split(m, b);
+            (&p1 * &p2, &q1 * &q2, &t1 * &q2 + &p1 * &t2)
+        }
+        // Each term adds more than 47 bits; the tail after n terms is below 2^-(47 n).
+        let wp = p + 64;
+        let n = (wp / 47 + 2) as u64;
+        let (_, q, t) = split(0, n);
+        let s = Int::from(10005).shl(2 * wp).root(2); // within one unit of sqrt(10005) 2^wp
+        let mid = (Int::from(426880) * s * q) / t;
+        Ball { mid, rad: Int::from(4), p: wp }.reprec(p)
     }
     fn ln2(p: usize) -> Ball {
         thread_local!(static C: RefCell<HashMap<usize, Ball>> = RefCell::new(HashMap::new()));
@@ -161,7 +200,9 @@ impl Ball {
             return b;
         }
         let r = Ball::from_i64(1, p + 32).div_small(3).atanh_series().mul_small(2).reprec(p);
-        C.with(|c| c.borrow_mut().insert(p, r.clone()));
+        if !work::stopped() {
+            C.with(|c| c.borrow_mut().insert(p, r.clone())); // a value cut short by the budget is not kept
+        }
         r
     }
     /// Sum of s^k x^(2k+1)/(2k+1); needs |x| <= 1/2 so the tail is below the last term.
@@ -339,21 +380,34 @@ impl Ball {
         if self.contains_zero() {
             return None;
         }
-        let v = Rat::new(self.mid.abs(), Int::ONE.shl(self.p));
-        let ten = Rat::from(10);
-        let mut e = ((self.mid.bits() as f64 - self.p as f64) * std::f64::consts::LOG10_2).floor() as i64;
-        while v >= ten.pow(e + 1) {
+        // Integer arithmetic throughout: gcds of huge rationals are slow.
+        let (m, one) = (self.mid.abs(), Int::ONE.shl(self.p));
+        let ten = |k: i64| Int::from(10).pow(k as u64);
+        // e = floor(log10 |x|), from the bit length and then exactly
+        let mut e = ((m.bits() as f64 - self.p as f64) * std::f64::consts::LOG10_2).floor() as i64;
+        let below = |e: i64| if e >= 0 { m < &ten(e) * &one } else { &m * &ten(-e) < one };
+        while !below(e + 1) {
             e += 1;
         }
-        while v < ten.pow(e) {
+        while below(e) {
             e -= 1;
         }
-        let unit = ten.pow(e + 1 - digits as i64);
-        if Rat::new(self.rad.clone(), Int::ONE.shl(self.p)) * Rat::from(2) > unit {
-            return None;
-        }
-        let r = Rat::from((&v / &unit + Rat::frac(1, 2)).floor()) * unit;
-        Some(if self.mid.is_neg() { -r } else { r })
+        // Round to multiples of 10^k; the radius must be under half of one.
+        let k = e + 1 - digits as i64;
+        let r = if k >= 0 {
+            let u = &ten(k) * &one;
+            if self.rad.shl(1) > u {
+                return None;
+            }
+            (m.shl(1) + &u) / u.shl(1)
+        } else {
+            if (&self.rad * &ten(-k)).shl(1) > one {
+                return None;
+            }
+            (&m * &ten(-k) + one.shr(1)).shr(self.p)
+        };
+        let r = if self.mid.is_neg() { -r } else { r };
+        Some(if k >= 0 { Rat::from(r * ten(k)) } else { Rat::decimal(r, (-k) as u64) })
     }
 }
 
@@ -386,6 +440,14 @@ mod tests {
             let t = x.atan();
             assert!(t.sin().div(&t.cos()).unwrap().sub(&x).contains_zero(), "{i}");
         }
+    }
+    #[test]
+    fn pi_agrees_with_machin() {
+        let p = 20000;
+        let at = |k: i64| Ball::from_i64(1, p + 32).div_small(k).atan_series();
+        let machin = at(5).mul_small(16).sub(&at(239).mul_small(4)).reprec(p);
+        assert!(Ball::pi(p).sub(&machin).contains_zero());
+        assert!(Ball::pi(p).rad < Int::from(16));
     }
     #[test]
     fn wide_intervals() {

@@ -19,6 +19,27 @@ impl Rat {
         let (n, d) = if g.is_one() { (n, d) } else { (&n / &g, &d / &g) };
         if d.is_neg() { Rat { n: -n, d: -d } } else { Rat { n, d } }
     }
+    /// n / 10^k in lowest terms, without a general gcd.
+    pub fn decimal(mut n: Int, mut k: u64) -> Rat {
+        let mut d = Int::from(10).pow(k);
+        let five = Int::from(5);
+        let twos = (0..).find(|&i| n.is_zero() || n.bit(i)).unwrap().min(k as usize);
+        n = n.shr(twos);
+        d = d.shr(twos);
+        while k > 0 && !n.is_zero() {
+            let (q, r) = n.divrem(&five);
+            if !r.is_zero() {
+                break;
+            }
+            n = q;
+            d = &d / &five;
+            k -= 1;
+        }
+        if n.is_zero() {
+            return Rat::zero();
+        }
+        Rat { n, d }
+    }
     pub fn frac(a: i64, b: i64) -> Rat {
         Rat::new(Int::from(a), Int::from(b))
     }
@@ -180,6 +201,8 @@ mod tests {
         assert_eq!(Rat::from_f64(0.1).unwrap().to_f64(), 0.1);
         assert_eq!(Rat::parse("1.25").unwrap(), Rat::frac(5, 4));
         assert_eq!(Rat::frac(-7, 2).floor(), Int::from(-4));
+        assert_eq!(Rat::decimal(Int::from(-1250), 4), Rat::frac(-1, 8));
+        assert_eq!(Rat::decimal(Int::from(3), 1), Rat::frac(3, 10));
         assert_eq!(Rat::new(Int::from(10).pow(300), Int::from(10).pow(299) * Int::from(3)).to_f64(), 10.0 / 3.0);
     }
 }

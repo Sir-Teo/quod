@@ -78,6 +78,134 @@ pub fn looks_negative(e: &Expr) -> bool {
         }
     }
 }
+/// What is provable about e when every variable is real: it is real, lies in [lo, hi], and
+/// (if `nz`) is never zero. Holds wherever e is defined.
+#[derive(Clone, Copy, Debug)]
+pub struct Bounds {
+    pub lo: f64,
+    pub hi: f64,
+    pub nz: bool,
+}
+/// None when e may take complex values, or nothing is known.
+pub fn bounds(e: &Expr) -> Option<Bounds> {
+    const INF: f64 = f64::INFINITY;
+    // Rounded values are widened; integers are exact.
+    let down = |v: f64| if v == v.trunc() && v.abs() < 1e15 || v.is_infinite() { v } else { v - 4e-16 * v.abs() };
+    let up = |v: f64| -down(-v);
+    let mk = |lo: f64, hi: f64, nz: bool| {
+        let (lo, hi) = (down(lo), up(hi));
+        Some(Bounds { lo, hi, nz: nz || lo > 0.0 || hi < 0.0 })
+    };
+    let all = Bounds { lo: -INF, hi: INF, nz: false };
+    let (h, a) = match &**e {
+        Node::Sym(_) if is_infinite(e) || matches!(e.to_string().as_str(), "Indeterminate" | "I" | "True" | "False") => return None,
+        Node::Sym(_) if !e.variables().is_empty() => return Some(all),
+        Node::Fn(h, a) => (h.as_sym()?.name(), a),
+        Node::Str(_) => return None,
+        _ => {
+            let v = numeric::real(e)?;
+            return mk(v, v, false);
+        }
+    };
+    let b = |k: usize| bounds(&a[k]);
+    match (h, a.len()) {
+        ("Plus", _) => {
+            let v: Vec<Bounds> = a.iter().map(bounds).collect::<Option<_>>()?;
+            let same = v.iter().all(|t| t.lo >= 0.0) || v.iter().all(|t| t.hi <= 0.0);
+            mk(v.iter().map(|t| t.lo).sum(), v.iter().map(|t| t.hi).sum(), same && v.iter().any(|t| t.nz))
+        }
+        ("Times", _) => {
+            let mut r = Bounds { lo: 1.0, hi: 1.0, nz: true };
+            for t in a {
+                let y = bounds(t)?;
+                let p = |u: f64, v: f64| if u == 0.0 || v == 0.0 { 0.0 } else { u * v };
+                let c = [p(r.lo, y.lo), p(r.lo, y.hi), p(r.hi, y.lo), p(r.hi, y.hi)];
+                r = mk(c.iter().cloned().fold(INF, f64::min), c.iter().cloned().fold(-INF, f64::max), r.nz && y.nz)?;
+            }
+            Some(r)
+        }
+        ("Power", 2) => {
+            let (u, n) = (b(0)?, &a[1]);
+            if let Some(n) = n.as_int() {
+                let k = n.abs().to_i64().filter(|k| *k < 1000)? as i32;
+                let (x, y) = (u.lo.powi(k), u.hi.powi(k));
+                let (lo, hi) = if k % 2 == 1 { (x, y) } else if u.lo <= 0.0 && u.hi >= 0.0 { (0.0, x.max(y)) } else { (x.min(y), x.max(y)) };
+                if !n.is_neg() {
+                    return mk(lo, hi, u.nz);
+                }
+                return if lo >= 0.0 { mk(1.0 / hi, if lo == 0.0 { INF } else { 1.0 / lo }, true) } else if hi <= 0.0 { mk(if hi == 0.0 { -INF } else { 1.0 / hi }, 1.0 / lo, true) } else { Some(Bounds { nz: true, ..all }) };
+            }
+            let v = b(1)?;
+            if u.lo < 0.0 {
+                return None;
+            }
+            if a[0].is_sym("E") {
+                return mk(v.lo.exp(), v.hi.exp(), true);
+            }
+            let c = [u.lo.powf(v.lo), u.lo.powf(v.hi), u.hi.powf(v.lo), u.hi.powf(v.hi)];
+            let tame = v.lo == v.hi && c.iter().all(|t| !t.is_nan());
+            mk(if tame { c.iter().cloned().fold(INF, f64::min) } else { 0.0 }, if tame { c.iter().cloned().fold(0.0, f64::max) } else { INF }, u.nz)
+        }
+        ("Abs", 1) => match b(0) {
+            Some(u) if u.lo >= 0.0 => Some(u),
+            Some(u) if u.hi <= 0.0 => mk(-u.hi, -u.lo, u.nz),
+            Some(u) => mk(0.0, u.hi.max(-u.lo), u.nz),
+            None => mk(0.0, INF, false),
+        },
+        ("Sin" | "Cos", 1) => b(0).and(mk(-1.0, 1.0, false)),
+        ("Tan" | "Cot", 1) => b(0).map(|_| all),
+        ("Sec" | "Csc", 1) => b(0).map(|_| Bounds { nz: true, ..all }),
+        ("Cosh", 1) => b(0).and(mk(1.0, INF, true)),
+        ("Sinh" | "ArcSinh" | "Tanh" | "ArcTan" | "Erf", 1) => {
+            let u = b(0)?;
+            let g = |v: f64| match h { "Sinh" => v.sinh(), "ArcSinh" => v.asinh(), "Tanh" => v.tanh(), "ArcTan" => v.atan(), _ => numeric::erf(v) };
+            mk(g(u.lo), g(u.hi), u.nz)
+        }
+        ("Log", 1) => b(0).filter(|u| u.lo >= 0.0).and_then(|u| mk(u.lo.ln(), u.hi.ln(), false)),
+        ("ArcSin" | "ArcCos", 1) => b(0).filter(|u| u.lo >= -1.0 && u.hi <= 1.0).and_then(|_| if h == "ArcSin" { mk(-1.6, 1.6, false) } else { mk(0.0, 3.2, false) }),
+        ("ArcCosh", 1) => b(0).filter(|u| u.lo >= 1.0).and(mk(0.0, INF, false)),
+        ("Sign" | "Floor" | "Ceiling" | "Round" | "Max" | "Min" | "Mod", _) => a.iter().all(|t| bounds(t).is_some()).then_some(all),
+        ("Re" | "Im" | "Arg", 1) => Some(all),
+        _ => None,
+    }
+}
+pub fn is_positive(e: &Expr) -> bool {
+    bounds(e).is_some_and(|b| b.lo >= 0.0 && b.nz)
+}
+pub fn is_nonneg(e: &Expr) -> bool {
+    bounds(e).is_some_and(|b| b.lo >= 0.0)
+}
+/// Nearest integer to a real constant, if it can be told apart from its neighbours.
+fn nearest(e: &Expr) -> Option<Expr> {
+    if !e.variables().is_empty() || e.contains(&s("I")) {
+        return None;
+    }
+    Some(apply("Floor", vec![add(e, &q(1, 2))])).filter(|n| n.as_int().is_some())
+}
+/// ArcSin[Sin[c]] and the like for a real constant c: move c into the principal range.
+fn undo(h: &str, x: &Expr) -> Option<Expr> {
+    let c = x.args().first()?;
+    let pi = s("Pi");
+    let reduce = |period: &Expr| Some(sub(c, &mul(&nearest(&div(c, period))?, period)));
+    let half = || mul(&q(1, 2), &pi);
+    match (h, x.head_name()?) {
+        ("ArcSin", "Sin") => {
+            let k = nearest(&div(c, &pi))?;
+            let r = sub(c, &mul(&k, &pi));
+            Some(if k.as_int()?.is_even() { r } else { neg(&r) })
+        }
+        ("ArcCos", "Cos") => {
+            let r = reduce(&mul(&i(2), &pi))?;
+            Some(if numeric::sign_real(&r)? < 0 { neg(&r) } else { r })
+        }
+        ("ArcSin", "Cos") => Some(sub(&half(), &undo("ArcCos", x)?)),
+        ("ArcCos", "Sin") => Some(sub(&half(), &undo("ArcSin", x)?)),
+        ("ArcTan", "Tan") => reduce(&pi),
+        ("ArcSinh", "Sinh") | ("ArcTanh", "Tanh") => bounds(c).map(|_| c.clone()),
+        ("ArcCosh", "Cosh") => bounds(c).map(|_| f("Abs", c)),
+        _ => None,
+    }
+}
 const INV: &[(&str, &str)] = &[
     ("Sin", "ArcSin"), ("Cos", "ArcCos"), ("Tan", "ArcTan"), ("Sinh", "ArcSinh"), ("Cosh", "ArcCosh"), ("Tanh", "ArcTanh"),
 ];
@@ -157,6 +285,8 @@ fn unary(h: &str, x: &Expr) -> Option<Expr> {
                 _ => None,
             }
         }
+        "ArcSin" | "ArcCos" | "ArcSinh" | "ArcCosh" | "ArcTanh" if undo(h, x).is_some() => undo(h, x),
+        "ArcTan" if x.head_name() == Some("Tan") => undo(h, x),
         "ArcSin" | "ArcCos" => {
             let table = [
                 (i(0), Rat::zero()), (q(1, 2), Rat::frac(1, 6)), (mul(&q(1, 2), &sqrt(&i(2))), Rat::frac(1, 4)),
@@ -199,6 +329,12 @@ fn unary(h: &str, x: &Expr) -> Option<Expr> {
                 if b.is_sym("E") && !e.contains(&s("I")) {
                     return Some(e.clone());
                 }
+                if b.is_sym("E") {
+                    // log e^z = z - 2 pi i k, with the imaginary part brought into (-pi, pi]
+                    let (re, im) = numeric::complex_parts(e)?;
+                    let k = nearest(&neg(&div(&im, &mul(&i(2), &s("Pi")))))?;
+                    return Some(add(&re, &mul(&s("I"), &add(&im, &times(vec![i(2), k, s("Pi")])))));
+                }
                 if positive_const(b) && e.as_rat().is_some() {
                     return Some(mul(e, &log(b)));
                 }
@@ -228,29 +364,38 @@ fn unary(h: &str, x: &Expr) -> Option<Expr> {
             if x.is_sym("Infinity") || is_neg_infinity(x) || x.is_sym("ComplexInfinity") {
                 return Some(infinity());
             }
-            if x.args_of("Abs").is_some() {
-                return Some(x.clone());
-            }
-            if let Some((re, im)) = numeric::complex_parts(x) {
-                if !im.is_int(0) {
-                    return Some(sqrt(&add(&powi(&re, 2), &powi(&im, 2))));
+            if let Some(b) = bounds(x) {
+                if b.lo >= 0.0 {
+                    return Some(x.clone());
+                }
+                if b.hi <= 0.0 {
+                    return Some(neg(x));
                 }
             }
             let (c, rest) = split_coef(x);
             if !c.is_int(1) && !rest.is_int(1) {
                 return Some(mul(&f("Abs", &c), &f("Abs", &rest)));
             }
-            if let Some([b, e]) = x.args_of("Power") {
-                if e.as_int().is_some_and(|n| n.is_even()) {
-                    return Some(x.clone()); // real base
+            if x.contains(&s("I")) {
+                // |ab| = |a||b|, |b^r| = |b|^r for real r, |e^z| = e^Re(z)
+                if let Some(a) = x.args_of("Times") {
+                    return Some(times(a.iter().map(|t| f("Abs", t)).collect()));
                 }
-                if b.is_sym("E") {
-                    return Some(x.clone()); // real exponent
+                if let Some([b, e]) = x.args_of("Power") {
+                    if b.is_sym("E") {
+                        return numeric::complex_parts(e).map(|(re, _)| exp(&re));
+                    }
+                    return e.as_rat().map(|_| power(&f("Abs", b), e));
                 }
+                let (re, im) = numeric::complex_parts(x)?;
+                return Some(crate::simplify::simplify(&sqrt(&add(&powi(&re, 2), &powi(&im, 2)))));
             }
             None
         }
-        "Sign" => numeric::sign_real(x).map(|v| i(v as i64)),
+        "Sign" => numeric::sign_real(x).map(|v| i(v as i64)).or_else(|| {
+            let b = bounds(x).filter(|b| b.nz)?;
+            if b.lo >= 0.0 { Some(i(1)) } else if b.hi <= 0.0 { Some(i(-1)) } else { None }
+        }),
         "Floor" | "Ceiling" | "Round" | "IntegerPart" => {
             let g = |r: &Rat| -> Int {
                 match h {
@@ -327,13 +472,20 @@ fn unary(h: &str, x: &Expr) -> Option<Expr> {
             }
             Some(Expr::int(fib(n).0))
         }
-        "Re" | "Im" | "Conjugate" | "Arg" => {
+        // Re[x] and Conjugate[x] of a plain variable stay as typed, as in the Wolfram Language.
+        "Re" | "Im" | "Conjugate" | "Arg" if x.variables().is_empty() || x.contains(&s("I")) || h == "Arg" && is_positive(x) => {
             let (re, im) = numeric::complex_parts(x)?;
             Some(match h {
                 "Re" => re,
                 "Im" => im,
                 "Conjugate" => sub(&re, &mul(&s("I"), &im)),
                 _ => {
+                    if im.is_int(0) && is_positive(&re) {
+                        return Some(i(0));
+                    }
+                    if !x.variables().is_empty() {
+                        return None;
+                    }
                     let (a, b) = (numeric::sign(&re)?, numeric::sign(&im)?);
                     if a == 0 {
                         mul(&q(b as i64, 2), &s("Pi"))
@@ -458,5 +610,28 @@ fn nary(h: &str, a: &[Expr]) -> Option<Expr> {
             Some(Expr::int(b.modpow(e, m)))
         }
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn moduli_and_inverses() {
+        for (t, want) in [
+            ("Abs[E^(I x)]", "1"),
+            ("Abs[E^(a+I b)]", "E^a"),
+            ("Abs[1+x^2]", "x^2 + 1"),
+            ("Abs[x]", "Abs[x]"),
+            ("Sign[E^x]", "1"),
+            ("Sign[E^(I x)]", "Sign[E^(x*I)]"),
+            ("ArcSin[Sin[3]]", "Pi - 3"),
+            ("ArcCos[Cos[5]]", "2*Pi - 5"),
+            ("ArcTan[Tan[2]]", "2 - Pi"),
+            ("ArcSin[Sin[1]]", "1"),
+            ("ArcSin[Sin[x]]", "ArcSin[Sin[x]]"),
+        ] {
+            let r = crate::Engine::new().run(&quod_expr::parse(t).unwrap()).unwrap();
+            assert_eq!(r.to_string(), want, "{t}");
+        }
     }
 }
