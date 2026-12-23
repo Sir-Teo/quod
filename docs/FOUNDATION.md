@@ -14,7 +14,7 @@ Two marks are used throughout:
 | `quod-poly`: packed and dense polynomials, conversion | Built beside the old `Poly`, which the engine still uses. |
 | `quod-code`: compiled numerics | Built for machine numbers, intervals, balls, complex numbers and derivatives. Only the kernel and tests use it. |
 | `quod-kernel`: evaluation with conditions | Built: the language (definitions, patterns, scopes, control), lists and strings, matrices, arithmetic, algebra, simplification and assumptions, statistics, random numbers, contexts and packages, 583 names in all. **No user reaches it yet**: `quod-engine` still answers every question. |
-| `quod-bridge`: what the kernel does not have itself, from the old engine and the crates for special functions, integrals, sums, real algebra and machine numbers: 143 more names (calculus, equations, transforms, recurrences, least values, statements about all numbers, differential equations, matrix decompositions, plots, units) | Built. `quod --kernel` answers with it; the program as users have it does not yet. |
+| `quod-bridge`: what the kernel does not have itself, from the old engine and the crates for special functions, integrals, sums, real algebra and machine numbers: 142 more names (calculus, equations, transforms, recurrences, least values, statements about all numbers, differential equations, matrix decompositions, plots, units) | Built. `quod --kernel` answers with it; the program as users have it does not yet. |
 | Loop bytecode, the function library | Designed. See [work packages](#work-packages). |
 
 ## Crates
@@ -248,7 +248,7 @@ The folder `data/` holds 283 names. What to know before adding one:
 
 ### What the kernel does not do
 
-- There are 583 names: 146 of the language, 283 for data, 141 for arithmetic and algebra, 13 for assumptions. 71 of them have no rule and stand for themselves (`Rule`, `Blank`, ...). With the bridge there are 726; `Names[]` lists them, and `?name` says what one does. By themselves the packages of the kernel integrate polynomials only and cannot differentiate, take limits or solve equations; the [bridge](#the-bridge) does that.
+- There are 583 names: 146 of the language, 283 for data, 141 for arithmetic and algebra, 13 for assumptions. 71 of them have no rule and stand for themselves (`Rule`, `Blank`, ...). With the bridge there are 725; `Names[]` lists them, and `?name` says what one does. By themselves the packages of the kernel integrate polynomials only and cannot differentiate, take limits or solve equations; the [bridge](#the-bridge) does that.
 - `$Assumptions` can be set and cleared like a variable, but not inside `Block` and not with `AppendTo`; `Assuming` is there for that.
 - The attributes `NHoldAll`, `NHoldFirst`, `NHoldRest`, `Constant`, `ReadProtected`, `Temporary` and `Stub` are refused, because nothing would come of them yet. No built-in function sends a message: it refuses or adds a note.
 - Lists are never compiled, and matrices of machine numbers go up to 1000 rows. The determinant and inverse of a matrix with names in it are written out up to 5040 terms. Eigenvalues come from the bridge, exact ones from the old engine and those of machine numbers from `quod-numeric`. `MatrixExp` of an exact matrix needs different eigenvalues, or an infinite series that ends; otherwise it is refused. `Compile` makes a function on machine numbers that is not faster than others. `VectorAngle` and `Projection` are not written.
