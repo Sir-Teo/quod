@@ -37,6 +37,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "quod-life"
+version = "0.1.0"
+dependencies = [
+ "quod-num",
+]
+
+[[package]]
 name = "quod-num"
 version = "0.1.0"
 

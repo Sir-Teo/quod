@@ -1,0 +1,1114 @@
+//! Percentages, ratios, unit prices, speed and work.
+use crate::num::{count, eq, fixed, fr, group, money, near, pct, plural, r, show};
+use crate::text::{duration, Clock, Q};
+use crate::{Intent, LifeAnswer, Out, Value};
+use quod_num::Rat;
+
+pub(crate) const INTENTS: &[Intent] = &[chain, fuel, two_movers, average_speed, motion, pace, together, tip, off, tax, margin, change, percent_of, as_percent, ratio, bill, unit_price, same_rate];
+
+fn ans(title: &str, read: impl Into<String>) -> LifeAnswer {
+    LifeAnswer::new(title, read)
+}
+/// A number, with its currency when it has one.
+fn say(x: &Rat, cur: Option<char>) -> String {
+    match cur {
+        Some(_) => money(x, cur),
+        None => group(&show(x)),
+    }
+}
+fn give(a: LifeAnswer, x: &Rat, cur: Option<char>) -> LifeAnswer {
+    if cur.is_some() { a.cash(x, cur) } else { a.rat(x) }
+}
+fn percent_answer(a: LifeAnswer, x: &Rat) -> LifeAnswer {
+    let mut a = a.rat(x);
+    let v = x * r(100);
+    a.result = match crate::num::terminating(&v, 6) {
+        Some(t) => format!("{}%", group(&t)),
+        None => format!("{}%", crate::num::sig(&v, 8)),
+    };
+    if !v.is_int() && crate::num::terminating(&v, 6).is_none() {
+        a.notes.push(format!("Exactly {v} percent"));
+    }
+    a
+}
+
+// ---------- percentages ----------
+const THING: &[&str] = &["number", "price", "cost", "item", "bill", "meal", "dinner", "check", "restaurant", "total", "value", "amount", "answer", "result", "salary", "shirt", "jacket", "shoes", "product", "purchase", "order", "original", "sale", "pay", "costs", "priced", "ticket", "each", "someone", "exam", "test", "people", "students"];
+
+fn percent_of(q: &mut Q) -> Out {
+    let n = q.nums();
+    let cur = q.cur;
+    if n.len() < 2 {
+        // "15% of what is 12" has two numbers as well
+        return None;
+    }
+    let of = |q: &Q, i: usize| q.at(i, "of") + q.at(i, "of the") + q.at(i, "of a") > 0;
+    let whatpct = q.has(&["what percent", "what percentage", "what %", "which percent", "percentage", "percent", "as a percent", "as a percentage", "%"]) && !n.iter().any(|&i| q.t[i].pct);
+    if whatpct && n.len() == 2 {
+        let (a, b) = (n[0], n[1]);
+        // "what percent of 80 is 20" puts the whole first
+        let lead = q.at(a.saturating_sub(1), "of") > 0 && (q.raw(a + 1) == "is" || q.raw(a + 1) == "are") && !q.has(&["out of"]);
+        let good = lead || q.has(&["out of"]) || (a + 1..b).any(|i| q.raw(i) == "of");
+        if !good || q.has(&["from", "change", "increase", "decrease", "difference", "error", "tip", "tax"]) {
+            return None;
+        }
+        q.claim("what percentage one number is of another");
+        q.mark(a, 1);
+        q.mark(b, 1);
+        q.allow(&["percent", "percentage", "%", "out", "score", "scored", "marks", "correct", "right", "points", "questions", "grade", "express", "convert", "and"]);
+        q.allow(THING);
+        let (whole, part) = if lead { (q.val(a), q.val(b)) } else { (q.val(b), q.val(a)) };
+        if whole.is_zero() {
+            return Some(Err("Nothing can be a percentage of 0".into()));
+        }
+        let x = &part / &whole;
+        return Some(Ok(percent_answer(ans("Percentage", format!("{} as a percentage of {}", say(&part, cur), say(&whole, cur))), &x).step("Divide the part by the whole", format!("{} / {} {}", show(&part), show(&whole), eq(&x))).step("Multiply by 100", pct(&x))));
+    }
+    // 12 is 15% of what
+    if let Some(&p) = n.iter().find(|&&i| q.t[i].pct) {
+        if n.len() == 2 && of(q, p + 1) && q.has(&["of what", "of which", "of what number"]) {
+            let o = n.iter().copied().find(|&i| i != p)?;
+            q.claim("finding the whole from a percentage");
+            q.mark(p, 1);
+            q.mark(o, 1);
+            q.allow(THING);
+            let (f, v) = (q.frac(p), q.val(o));
+            if f.is_zero() {
+                return Some(Err("0% of every number is 0, so this has no single answer".into()));
+            }
+            let x = &v / &f;
+            return Some(Ok(give(ans("Finding the whole", format!("the number of which {} is {}", pct(&f), say(&v, cur))), &x, cur).step("Divide by the percentage as a decimal", format!("{} / {} {}", show(&v), show(&f), eq(&x))).step("Check", format!("{} of {} = {}", pct(&f), near(&x), say(&v, cur)))));
+        }
+        // 10% of 20% of 50
+        let mut chain = vec![p];
+        while of(q, chain[chain.len() - 1] + 1) {
+            let k = chain[chain.len() - 1] + 2;
+            let k = if q.is_num(k) { k } else { k + 1 };
+            if !q.is_num(k) {
+                break;
+            }
+            chain.push(k);
+            if !q.t[k].pct {
+                break;
+            }
+        }
+        if chain.len() < 2 || chain.len() != n.len() || q.t[chain[chain.len() - 1]].pct && chain.len() > 2 {
+            return None;
+        }
+        q.claim("a percentage of a number");
+        let v: Vec<Rat> = chain.iter().map(|&i| q.frac(i)).collect();
+        let read = chain.iter().map(|&i| if q.t[i].pct { pct(&q.frac(i)) } else { say(&q.val(i), cur) }).collect::<Vec<_>>().join(" of ");
+        chain.iter().for_each(|&i| q.mark(i, 1));
+        q.allow(THING);
+        let x = v.iter().fold(r(1), |a, b| a * b);
+        let last = &v[v.len() - 1];
+        let mut a = give(ans("Percentage of a number", read), &x, cur).step("Write each percentage as a decimal and multiply", format!("{} {}", v.iter().map(show).collect::<Vec<_>>().join(" × "), eq(&x)));
+        if v.len() == 2 {
+            a = a.note(format!("{} with it added is {}; with it taken off, {}", say(last, cur), say(&(last + &x), cur), say(&(last - &x), cur)));
+        }
+        return Some(Ok(a));
+    }
+    None
+}
+/// 200 increased by 10% then decreased by 10%
+fn chain(q: &mut Q) -> Out {
+    let n = q.nums();
+    let base = n.iter().copied().filter(|&i| !q.t[i].pct).collect::<Vec<_>>();
+    if n.len() < 3 || base.len() != 1 || q.has(&["tax", "off", "discount", "tip", "interest", "chance", "probability", "loan", "mortgage"]) {
+        return None;
+    }
+    let mut last = None;
+    let mut moves: Vec<(bool, Rat)> = vec![];
+    for i in 0..q.len() {
+        if q.is_num(i) && q.t[i].pct {
+            moves.push((last?, q.frac(i)));
+            q.mark(i, 1);
+        } else {
+            match q.raw(i) {
+                "increase" | "increased" | "up" | "raised" | "rises" | "rose" | "grows" | "grew" | "plus" | "+" | "increases" | "gains" => last = Some(true),
+                "decrease" | "decreased" | "down" | "reduced" | "falls" | "fell" | "drops" | "dropped" | "minus" | "-" | "decreases" | "loses" => last = Some(false),
+                _ => continue,
+            }
+            q.mark(i, 1);
+        }
+    }
+    let cur = q.cur;
+    let v = q.val(base[0]);
+    q.mark(base[0], 1);
+    q.claim("a chain of percentage changes");
+    q.allow(&["then", "and", "again", "first", "after", "price", "stock", "value", "followed", "goes", "go", "another", "result"]);
+    let k = moves.iter().fold(r(1), |k, (up, p)| k * if *up { r(1) + p } else { r(1) - p });
+    let x = &v * &k;
+    let said = moves.iter().map(|(up, p)| format!("{} {}", if *up { "up" } else { "down" }, pct(p))).collect::<Vec<_>>().join(", then ");
+    let mut a = give(ans("Percentage changes in a row", format!("{} {said}", say(&v, cur))), &x, cur);
+    let mut t = v.clone();
+    for (up, p) in &moves {
+        let f = if *up { r(1) + p } else { r(1) - p };
+        a = a.step(format!("{} {}", if *up { "Up" } else { "Down" }, pct(p)), format!("{} × {} {}", show(&t), show(&f), eq(&(&t * &f))));
+        t = &t * &f;
+    }
+    Some(Ok(a.note(format!("Altogether that is a change of {}, because each percentage is of the new amount", signed_pct(&(k - r(1)))))))
+}
+fn change(q: &mut Q) -> Out {
+    let n = q.nums();
+    let cur = q.cur;
+    let pcts = n.iter().filter(|&&i| q.t[i].pct).count();
+    const UP: &[&str] = &["increase", "increased", "raise", "raised", "more than", "add", "plus", "+", "up", "grow", "grown", "grew", "increases", "raising", "increasing", "higher than", "greater than", "added to", "rise", "rises", "rose"];
+    const DOWN: &[&str] = &["decrease", "decreased", "reduce", "reduced", "less than", "subtract", "minus", "-", "down", "fall", "fell", "fallen", "drop", "dropped", "drops", "decreases", "reducing", "decreasing", "lower than", "shrink", "cut", "loses", "lost"];
+    if n.len() == 2 && pcts == 0 {
+        let (a, b) = (q.val(n[0]), q.val(n[1]));
+        let ask = q.has(&["percent", "percentage", "%", "pct"]);
+        if ask && q.has(&["error"]) {
+            let actual = q.after_at(&["actual", "true", "expected", "theoretical", "real", "accepted", "exact"]);
+            let t = actual.unwrap_or(n[1]);
+            let m = if t == n[0] { n[1] } else { n[0] };
+            q.mark(n[0], 1);
+            q.mark(n[1], 1);
+            q.claim("a percentage error");
+            q.allow(&["percent", "percentage", "%", "error", "measured", "observed", "estimate", "estimated", "experimental", "and", "value", "actual", "guess", "approximate", "approximation", "between"]);
+            let (t, m) = (q.val(t), q.val(m));
+            if t.is_zero() {
+                return Some(Err("A percentage error compares with the true value, which cannot be 0".into()));
+            }
+            let x = (&m - &t).abs() / t.abs();
+            return Some(Ok(percent_answer(ans("Percentage error", format!("the error of {} against the true value {}", show(&m), show(&t))), &x).step("Size of the miss divided by the true value", format!("|{} - {}| / {} {}", show(&m), show(&t), show(&t.abs()), eq(&x)))));
+        }
+        if ask && q.takes(&["difference"]) {
+            q.mark(n[0], 1);
+            q.mark(n[1], 1);
+            q.claim("a percentage difference");
+            q.allow(&["percent", "percentage", "%", "between", "and"]);
+            let m = (&a + &b) / r(2);
+            if m.is_zero() {
+                return Some(Err("The average of the two numbers is 0, so a percentage difference has no meaning".into()));
+            }
+            let x = (&a - &b).abs() / m.abs();
+            let mut y = percent_answer(ans("Percentage difference", format!("the difference between {} and {}, compared with their average", show(&a), show(&b))), &x).step("Difference divided by the average", format!("{} / {} {}", show(&(&a - &b).abs()), show(&m), eq(&x)));
+            if !a.is_zero() {
+                y = y.alt(format!("Change from {} to {}", show(&a), show(&b)), signed_pct(&((&b - &a) / a.abs())));
+            }
+            if !b.is_zero() {
+                y = y.alt(format!("Change from {} to {}", show(&b), show(&a)), signed_pct(&((&a - &b) / b.abs())));
+            }
+            return Some(Ok(y));
+        }
+        let joined = (n[0]..n[1]).any(|i| q.raw(i) == "to" || q.raw(i) == "->");
+        if ask && joined && (q.has(&["change", "increase", "decrease", "growth", "from", "rise", "drop", "grow", "difference", "gain", "loss", "reduction", "fall", "raise", "went", "increased", "decreased", "dropped", "fell", "rose", "grew"])) {
+            q.mark(n[0], 1);
+            q.mark(n[1], 1);
+            q.claim("a percentage change");
+            q.allow(&["percent", "percentage", "%", "change", "increase", "decrease", "growth", "rise", "drop", "grow", "went", "gain", "loss", "reduction", "fall", "goes", "price", "and", "go", "up", "down", "raise", "salary", "rent", "stock", "value", "population", "wage", "pay", "score", "weight", "sales", "cost", "went from", "increased", "decreased", "dropped", "fell", "rose", "grew", "changed", "much"]);
+            if a.is_zero() {
+                return Some(Err("A percentage change from 0 has no meaning, because it compares with the starting value".into()));
+            }
+            let x = (&b - &a) / a.abs();
+            let mut y = percent_answer(ans("Percentage change", format!("the change from {} to {}", say(&a, cur), say(&b, cur))), &x);
+            y.result = signed_pct(&x);
+            y = y.step("Change", format!("{} - {} = {}", show(&b), show(&a), show(&(&b - &a)))).step("Divide by the starting value", format!("{} / {} {}", show(&(&b - &a)), show(&a.abs()), eq(&x)));
+            if !b.is_zero() && a != b {
+                y = y.note(format!("Going back from {} to {} is a change of {}", say(&b, cur), say(&a, cur), signed_pct(&((&a - &b) / b.abs()))));
+            }
+            return Some(Ok(y));
+        }
+        return None;
+    }
+    if n.len() != 2 || pcts != 1 {
+        return None;
+    }
+    let (p, v) = if q.t[n[0]].pct { (n[0], n[1]) } else { (n[1], n[0]) };
+    // "15% of 80 more" and the like are not this pattern
+    if q.has(&["tax", "tip", "vat", "gst", "discount", "years", "year", "month", "months", "interest", "inflation", "confidence", "of what"]) {
+        return None;
+    }
+    let (up, down) = (q.takes(UP), q.takes(DOWN));
+    if up == down {
+        return None;
+    }
+    q.claim("changing a number by a percentage");
+    q.mark(p, 1);
+    q.mark(v, 1);
+    q.takes(&["percent"]);
+    q.allow(&["and", "new", "than", "after", "goes", "increase", "if"]);
+    q.allow(THING);
+    let (f, v) = (q.frac(p), q.val(v));
+    let k = if up { r(1) + &f } else { r(1) - &f };
+    let x = &v * &k;
+    Some(Ok(give(ans(if up { "Percentage increase" } else { "Percentage decrease" }, format!("{} {} by {}", say(&v, cur), if up { "increased" } else { "decreased" }, pct(&f))), &x, cur)
+        .step(if up { "Keep 100% and add the rest" } else { "Take the percentage off 100%" }, format!("multiply by {}", show(&k))).step("Multiply", format!("{} × {} {}", show(&v), show(&k), eq(&x)))))
+}
+fn signed_pct(x: &Rat) -> String {
+    let p = pct(&x.abs());
+    if x.is_zero() { "no change".into() } else if x.is_neg() { format!("-{p} (a decrease)") } else { format!("+{p} (an increase)") }
+}
+fn as_percent(q: &mut Q) -> Out {
+    if q.nums().len() != 1 {
+        return None;
+    }
+    let i = q.nums()[0];
+    let f = q.frac(i);
+    let to = q.takes(&["as a percent", "as a percentage", "as percent", "as percentage", "to a percent", "to a percentage", "to percent", "to percentage", "into a percent", "into a percentage", "in percent", "in percentage", "as a %", "as %", "to %"]);
+    let from = q.t[i].pct && q.takes(&["as a fraction", "as fraction", "to a fraction", "to fraction", "as a decimal", "as decimal", "to a decimal", "to decimal", "into a fraction", "into a decimal"]);
+    if !(to || from) {
+        return None;
+    }
+    q.claim("rewriting a percentage");
+    q.mark(i, 1);
+    q.allow(&["convert", "write", "express", "change", "turn"]);
+    Some(Ok(if from { ans("Percentage as a number", format!("{} as a fraction and a decimal", pct(&f))).rat(&f).words(if f.is_int() { f.to_string() } else { format!("{f} = {}", show(&f)) }).step("Divide by 100", format!("{} / 100", show(&(&f * r(100))))) } else { percent_answer(ans("Percentage", format!("{f} as a percentage")), &f).step("Multiply by 100", pct(&f)) }))
+}
+/// How many people share, when that was said.
+fn split(q: &mut Q) -> Option<Rat> {
+    let n = q.before(&["ways", "people", "friends", "persons", "way", "of us", "guests", "diners"]).or_else(|| q.after(&["split between", "split among", "shared by", "divided by", "split by"]));
+    if n.is_some() {
+        q.allow(&["split", "between", "among", "shared", "divided", "each", "per", "person", "everyone", "and", "party"]);
+    }
+    n
+}
+fn tip(q: &mut Q) -> Out {
+    if !q.takes(&["tip", "gratuity", "tipping", "service charge"]) {
+        return None;
+    }
+    q.claim("a tip");
+    let cur = q.cur;
+    let people = split(q);
+    let tax = q.has(&["tax"]);
+    let p = q.percent();
+    let Some(bill) = q.amount() else { return Some(Err("I need the size of the bill, for example 15% tip on 45.60".into())) };
+    q.allow(&["and", "including", "split", "leave", "included", "add", "plus", "+", "should", "good", "?"]);
+    q.allow(THING);
+    if tax {
+        return None;
+    }
+    if people.as_ref().is_some_and(|n| !n.is_int() || n <= &r(0)) {
+        return Some(Err("A bill is shared by a whole number of people".into()));
+    }
+    let row = |p: &Rat| {
+        let t = crate::num::round_to(&(&bill * p), 2);
+        let all = &bill + &t;
+        let mut v = vec![pct(p), money(&t, cur), money(&all, cur)];
+        if let Some(n) = &people {
+            v.push(money(&(&all / n), cur));
+        }
+        v
+    };
+    let mut head = vec!["Tip", "Amount", "Total"];
+    if people.is_some() {
+        head.push("Each");
+    }
+    let Some(f) = p else {
+        let rows: Vec<_> = [15, 18, 20, 25].iter().map(|k| row(&fr(*k, 100))).collect();
+        let mut a = ans("Tip", format!("tips on a bill of {}", money(&bill, cur))).rows(&head, rows).words(format!("{} at 15%, {} at 18%, {} at 20%", money(&(&bill * fr(3, 20)), cur), money(&(&bill * fr(9, 50)), cur), money(&(&bill * fr(1, 5)), cur)));
+        a.value = Value::Table;
+        return Some(Ok(a.note("No percentage was given, so common ones are shown; customs differ from place to place")));
+    };
+    let t = &bill * &f;
+    let paid = &bill + &t;
+    let mut a = ans("Tip", format!("a tip of {} on a bill of {}{}", pct(&f), money(&bill, cur), people.as_ref().map_or(String::new(), |n| format!(", shared by {}", plural(n, "person").replace("persons", "people")))));
+    a = match &people {
+        None => a.cash(&t, cur),
+        Some(n) => {
+            let each = &paid / n;
+            let mut a = a.cash(&each, cur).unit("each");
+            let up = Rat::from(crate::num::ceil(&(&each * r(100)))) / r(100);
+            if up != each {
+                a = a.note(format!("If everyone pays {}, that covers the bill with {} to spare", money(&up, cur), money(&(&up * n - &paid), cur)));
+            }
+            a
+        }
+    };
+    a = a.step("Tip", format!("{} × {} {}", show(&bill), show(&f), eq(&t))).step("Total", money(&paid, cur));
+    Some(Ok(a.rows(&head, [fr(15, 100), fr(18, 100), fr(1, 5), f.clone()].iter().enumerate().filter(|(i, p)| *i == 3 || **p != f).map(|p| row(p.1)).collect())))
+}
+fn off(q: &mut Q) -> Out {
+    let cur = q.cur;
+    if !(q.has(&["off", "discount", "discounted", "sale", "reduction"]) && q.nums().iter().any(|&i| q.t[i].pct)) {
+        return None;
+    }
+    let tax = q.has(&["tax", "vat", "gst"]).then(|| q.before(&["sales tax", "tax", "vat", "gst"]).or_else(|| q.after(&["sales tax", "tax", "vat", "gst"]))).flatten();
+    q.claim("a discount");
+    let back = q.takes(&["original price", "original cost", "original", "before the discount", "before discount", "price before", "full price", "regular price"]);
+    let mut cuts = vec![];
+    while let Some(p) = q.percent() {
+        cuts.push(p);
+    }
+    let v = q.amount()?;
+    q.allow(&["off", "discount", "discounted", "sale", "reduction", "then", "additional", "extra", "another", "further", "and", "after", "plus", "+", "now", "sales", "tax", "paid", "before", "new", "final", "save", "less", "marked", "down", "off?"]);
+    q.allow(THING);
+    if cuts.iter().any(|p| p > &r(1) || p.is_neg()) {
+        return Some(Err("A discount must be between 0% and 100%".into()));
+    }
+    let keep = cuts.iter().fold(r(1), |a, p| a * (r(1) - p));
+    let list = cuts.iter().map(pct).collect::<Vec<_>>().join(", then ");
+    if back {
+        if keep.is_zero() {
+            return Some(Err("After 100% off every price is 0, so the original cannot be recovered".into()));
+        }
+        let x = &v / &keep;
+        return Some(Ok(ans("Original price", format!("the price before {list} off, if {} was paid", money(&v, cur))).cash(&x, cur).step("The part that is left", show(&keep)).step("Divide by it", format!("{} / {} {}", show(&v), show(&keep), eq(&x)))));
+    }
+    let mid = &v * &keep;
+    let x = tax.as_ref().map_or(mid.clone(), |t| &mid * &(r(1) + t));
+    let mut a = ans("Discount", format!("{} with {list} off{}", money(&v, cur), tax.as_ref().map_or(String::new(), |t| format!(", plus {} tax", pct(t))))).cash(&x, cur);
+    let mut at = v.clone();
+    for p in &cuts {
+        let to = &at * &(r(1) - p);
+        a = a.step(format!("Take off {}", pct(p)), format!("{} × {} {}", near(&at), show(&(r(1) - p)), eq(&to)));
+        at = to;
+    }
+    if let Some(t) = &tax {
+        a = a.step("Add the tax", format!("{} × {} {}", near(&mid), show(&(r(1) + t)), eq(&x)));
+    }
+    a = a.note(format!("You save {}", money(&(&v - &mid), cur)));
+    if tax.is_none() && !keep.is_zero() {
+        a = a.alt(format!("If {} is already the reduced price, the original", money(&v, cur)), money(&(&v / &keep), cur));
+    }
+    if cuts.len() > 1 {
+        a = a.note(format!("Together that is {} off, not {}, because each discount applies to the already reduced price", pct(&(r(1) - &keep)), pct(&cuts.iter().fold(r(0), |a, b| a + b))));
+    }
+    Some(Ok(a))
+}
+fn tax(q: &mut Q) -> Out {
+    let cur = q.cur;
+    if !q.has(&["tax", "vat", "gst"]) || q.has(&["income", "bracket", "brackets", "after tax salary"]) {
+        return None;
+    }
+    let included = q.takes(&["included in", "including", "inclusive", "included", "includes", "before tax", "before vat", "without tax", "without vat", "excluding", "pre tax", "net of"]);
+    q.takes(&["sales tax", "tax", "vat", "gst"]);
+    let f = q.percent()?;
+    let v = q.amount()?;
+    q.claim("a sales tax");
+    q.allow(&["sales", "tax", "vat", "gst", "plus", "+", "and", "after", "rate", "add", "total", "before", "of", "final", "was"]);
+    q.allow(THING);
+    if f.is_neg() {
+        return Some(Err("A tax rate cannot be negative".into()));
+    }
+    let k = r(1) + &f;
+    if included {
+        let x = &v / &k;
+        return Some(Ok(ans("Price before tax", format!("the price before {} tax, if the total is {}", pct(&f), money(&v, cur))).cash(&x, cur).step("Divide by 1 plus the rate", format!("{} / {} {}", show(&v), show(&k), eq(&x))).step("Tax part", money(&(&v - &x), cur)).note(format!("Taking {} off the total would be wrong, because the tax was worked out on the smaller price", pct(&f)))));
+    }
+    let x = &v * &k;
+    Some(Ok(ans("Sales tax", format!("{} plus {} tax", money(&v, cur), pct(&f))).cash(&x, cur).step("Tax", format!("{} × {} {}", show(&v), show(&f), eq(&(&v * &f)))).step("Total", money(&x, cur)).alt("The tax alone", money(&(&v * &f), cur)).alt(format!("If {} already includes the tax, the price before tax", money(&v, cur)), money(&(&v / &k), cur))))
+}
+fn margin(q: &mut Q) -> Out {
+    if !q.has(&["markup", "mark up", "margin", "profit"]) || q.has(&["error", "poll", "survey", "confidence"]) {
+        return None;
+    }
+    let cur = q.cur;
+    let on_price = q.takes(&["profit margin", "gross margin", "margin"]);
+    q.takes(&["markup", "mark up"]);
+    let p = q.percent();
+    let cost = q.after(&["cost", "costs", "cost price", "bought for", "buy for", "buying price", "costing", "bought at"]);
+    let price = q.after(&["selling price", "sell for", "sold for", "sale price", "revenue", "price", "selling for", "sells for", "sold at", "sell at"]);
+    q.allow(&["percentage", "percent", "%", "and", "profit", "item", "product", "gross", "selling", "price", "sell", "cost", "rate"]);
+    match (p, cost, price) {
+        (None, Some(c), Some(s)) if !c.is_zero() && !s.is_zero() => {
+            q.claim("profit");
+            let g = &s - &c;
+            let (m, u) = (&g / &s, &g / &c);
+            let a = percent_answer(ans(if on_price { "Profit margin" } else { "Markup" }, format!("cost {} and selling price {}", money(&c, cur), money(&s, cur))), if on_price { &m } else { &u });
+            Some(Ok(a.step("Profit", money(&g, cur)).step(if on_price { "Divide by the selling price" } else { "Divide by the cost" }, format!("{} / {}", show(&g), show(if on_price { &s } else { &c }))).note("Margin compares the profit with the selling price; markup compares it with the cost").alt(if on_price { "Markup, compared with the cost" } else { "Margin, compared with the selling price" }, pct(if on_price { &u } else { &m }))))
+        }
+        (Some(f), c, None) => {
+            let c = c.or_else(|| q.amount())?;
+            q.claim("a selling price");
+            if on_price && f >= r(1) {
+                return Some(Err("A margin is a share of the selling price, so it must be below 100%".into()));
+            }
+            let (as_margin, as_markup) = ((f < r(1)).then(|| &c / &(r(1) - &f)), &c * &(r(1) + &f));
+            let x = if on_price { as_margin.clone()? } else { as_markup.clone() };
+            let a = ans("Selling price", format!("cost {} with a {} of {}", money(&c, cur), if on_price { "margin" } else { "markup" }, pct(&f))).cash(&x, cur);
+            let a = if on_price { a.step("Divide by 1 minus the margin", format!("{} / {} {}", show(&c), show(&(r(1) - &f)), eq(&x))) } else { a.step("Multiply by 1 plus the markup", format!("{} × {} {}", show(&c), show(&(r(1) + &f)), eq(&x))) };
+            Some(Ok(if on_price { a.alt("If the percentage is a markup on the cost", money(&as_markup, cur)) } else { match as_margin { Some(m) => a.alt("If the percentage is a margin on the selling price", money(&m, cur)), None => a } }))
+        }
+        _ => None,
+    }
+}
+
+// ---------- ratios ----------
+/// "split $90 between 4 people"
+fn bill(q: &mut Q) -> Out {
+    if !q.has(&["split", "share", "divide"]) || q.nums().len() != 2 || q.nums().iter().any(|&i| q.t[i].pct) || !q.has(&["people", "friends", "ways", "persons", "kids", "children", "roommates"]) {
+        return None;
+    }
+    let cur = q.cur;
+    let people = split(q).or_else(|| q.before(&["people", "friends", "ways", "persons", "kids", "children", "roommates"]))?;
+    let x = q.amount()?;
+    q.claim("sharing equally");
+    q.allow(&["split", "share", "divide", "between", "among", "equally", "evenly", "bill", "people", "friends", "ways", "kids", "children", "roommates", "each", "pay", "does", "person", "and"]);
+    if people <= r(0) || !people.is_int() {
+        return Some(Err("I need a whole number of people".into()));
+    }
+    let v = &x / &people;
+    Some(Ok(give(ans("Equal shares", format!("{} shared equally by {}", say(&x, cur), show(&people))), &v, cur).unit("each").step("Divide", format!("{} / {} {}", show(&x), show(&people), eq(&v)))))
+}
+fn ratio(q: &mut Q) -> Out {
+    let cur = q.cur;
+    // 3 is to 4 as 9 is to what
+    if let (Some(_), Some(_)) = (q.find("is to"), q.find("as")) {
+        let n = q.nums();
+        if n.len() == 3 && q.raw(n[0] + 1) == "is" && q.raw(n[1] + 1) == "as" {
+            n.iter().for_each(|&i| q.mark(i, 1));
+            q.claim("a proportion");
+            q.allow(&["as", "x", "what"]);
+            let last = (n[2] + 1..q.len()).any(|i| q.at(i, "is to") > 0) || q.t.get(n[2] + 1).is_some_and(|t| t.raw == "is");
+            let v: Vec<Rat> = n.iter().map(|&i| q.val(i)).collect();
+            let slots = if last { [Some(&v[0]), Some(&v[1]), Some(&v[2]), None] } else { [Some(&v[0]), Some(&v[1]), None, Some(&v[2])] };
+            return Some(proportion(slots));
+        }
+    }
+    // a:b(:c), where a token may be a letter
+    let part = |q: &Q, i: usize| q.is_num(i) || matches!(q.raw(i), "x" | "?" | "y" | "n");
+    let chain = |q: &Q, i: usize| -> Vec<usize> {
+        let mut v = vec![];
+        let mut k = i;
+        while part(q, k) {
+            v.push(k);
+            if q.raw(k + 1) != ":" || !part(q, k + 2) {
+                break;
+            }
+            k += 2;
+        }
+        if v.len() > 1 { v } else { vec![] }
+    };
+    let mut found: Vec<Vec<usize>> = vec![];
+    let mut i = 0;
+    while i < q.len() {
+        let c = chain(q, i);
+        i = c.last().map_or(i + 1, |k| k + 1);
+        if !c.is_empty() {
+            found.push(c);
+        }
+    }
+    // "in the ratio 2 to 3"
+    if found.is_empty() && q.has(&["ratio"]) {
+        if let Some(&i) = q.nums().iter().find(|&&i| q.raw(i + 1) == "to" && q.is_num(i + 2)) {
+            found.push(vec![i, i + 2]);
+        }
+    }
+    let take = |q: &mut Q, c: &[usize]| q.mark(c[0], c[c.len() - 1] - c[0] + 1);
+    match found.as_slice() {
+        [a, b] if a.len() == 2 && b.len() == 2 && q.has(&["=", "as", "equals", "is", "::", ":"]) => {
+            let vals: Vec<Option<Rat>> = a.iter().chain(b).map(|&i| q.is_num(i).then(|| q.val(i))).collect();
+            take(q, a);
+            take(q, b);
+            q.claim("a proportion");
+            q.allow(&["=", "as", "equals", "solve", "x", "proportion", ":", "ratio", "missing", "same"]);
+            let s: Vec<Option<&Rat>> = vals.iter().map(|v| v.as_ref()).collect();
+            Some(proportion([s[0], s[1], s[2], s[3]]))
+        }
+        [c] => {
+            if c.iter().any(|&i| !q.is_num(i)) {
+                return None;
+            }
+            let v: Vec<Rat> = c.iter().map(|&i| q.val(i)).collect();
+            let share = q.has(&["split", "divide", "share", "shared", "divided", "distribute"]) || q.has(&["ratio"]) && q.nums().len() == c.len() + 1;
+            if !share && !q.has(&["ratio", "simplify"]) {
+                return None;
+            }
+            take(q, c);
+            q.claim("a ratio");
+            if v.iter().any(|x| x <= &r(0)) {
+                return Some(Err("The parts of a ratio must be greater than 0".into()));
+            }
+            let total = v.iter().fold(r(0), |a, b| a + b);
+            let read = v.iter().map(show).collect::<Vec<_>>().join(":");
+            if share {
+                let x = q.amount()?;
+                let _ = split(q);
+                q.allow(&["split", "divide", "share", "shared", "divided", "distribute", "ratio", "parts", "between", "people", "into", "among", "and", "mix", "mixed", "mixing", "total", "ml", "liters", "litres", "grams", "g", "kg", "cups", "make"]);
+                let parts: Vec<Rat> = v.iter().map(|p| &x * p / &total).collect();
+                let mut a = ans("Sharing in a ratio", format!("{} divided in the ratio {read}", say(&x, cur))).words(parts.iter().map(|p| match cur { Some(_) => money(p, cur), None => crate::num::terminating(p, 6).map_or_else(|| p.to_string(), |t| group(&t)) }).collect::<Vec<_>>().join(" : "));
+                a.value = Value::Table;
+                return Some(Ok(a.step("Total number of parts", show(&total)).step("Size of one part", format!("{} / {} {}", show(&x), show(&total), eq(&(&x / &total)))).rows(&["Parts", "Share", "Exact"], v.iter().zip(&parts).map(|(p, s)| vec![show(p), if cur.is_some() { money(s, cur) } else { near(s) }, s.to_string()]).collect())));
+            }
+            q.allow(&["ratio", "simplify", "simplified", "simplest", "reduced", "form", "lowest", "terms", "reduce", "and"]);
+            // Scale to whole numbers without a common factor
+            let l = v.iter().fold(quod_num::Int::ONE, |l, x| l.lcm(x.den()));
+            let w: Vec<quod_num::Int> = v.iter().map(|x| (x * Rat::from(l.clone())).num().clone()).collect();
+            let g = w.iter().fold(quod_num::Int::ZERO, |g, x| g.gcd(x));
+            let w: Vec<String> = w.iter().map(|x| (x / &g).to_string()).collect();
+            let mut a = ans("Ratio in lowest terms", format!("the ratio {read}"));
+            if let [x, y] = v.as_slice() {
+                a = a.rat(&(x / y)).note(format!("As a single number, {}", near(&(x / y)))).note(format!("Out of the total, the parts are {} and {}", pct(&(x / &total)), pct(&(y / &total))));
+            }
+            Some(Ok(a.words(w.join(":")).step("Divide every part by the same number", format!("{} each", eq(&(Rat::from(g) / Rat::from(l))).trim_start_matches("= ")))))
+        }
+        _ => None,
+    }
+}
+fn proportion(v: [Option<&Rat>; 4]) -> Result<LifeAnswer, String> {
+    let [a, b, c, d] = v;
+    let show_ = |x: Option<&Rat>| x.map_or("x".to_string(), show);
+    let read = format!("{} : {} = {} : {}", show_(a), show_(b), show_(c), show_(d));
+    // a d = b c
+    let (p, q, k) = match (a, b, c, d) {
+        (None, Some(b), Some(c), Some(d)) => (b, c, d),
+        (Some(a), None, Some(c), Some(d)) => (a, d, c),
+        (Some(a), Some(b), None, Some(d)) => (a, d, b),
+        (Some(a), Some(b), Some(c), None) => (b, c, a),
+        (Some(a), Some(b), Some(c), Some(d)) => return Ok(ans("Proportion", format!("whether {read}")).words(if a * d == b * c { "Yes, the ratios are equal" } else { "No, the ratios are different" }).step("Compare the cross products", format!("{} and {}", show(&(a * d)), show(&(b * c))))),
+        _ => return Err("A proportion can have only one unknown".into()),
+    };
+    if k.is_zero() {
+        return Err("This proportion divides by 0, so it has no solution".into());
+    }
+    let x = p * q / k;
+    Ok(ans("Proportion", read).rat(&x).step("Cross products are equal", format!("x × {} = {} × {}", show(k), show(p), show(q))).step("Divide", format!("x = {} / {} {}", show(&(p * q)), show(k), eq(&x))))
+}
+/// `amount unit for price` pairs.
+fn unit_price(q: &mut Q) -> Out {
+    let cur = q.cur;
+    if !q.has(&["cheaper", "better deal", "better value", "best deal", "unit price", "price per", "cost per", "best value"]) {
+        return None;
+    }
+    // Each offer is one marked price and one amount
+    let n = q.nums();
+    let (prices, sizes): (Vec<usize>, Vec<usize>) = n.iter().partition(|&&i| q.t[i].cur.is_some());
+    if prices.len() != sizes.len() || prices.is_empty() {
+        return None;
+    }
+    q.claim("comparing prices");
+    let unit = q.raw(sizes[0] + 1).to_string();
+    let named = !unit.is_empty() && unit.chars().all(|c| c.is_alphabetic()) && !["for", "at", "is", "or"].contains(&unit.as_str());
+    let same = |u: &str| u.trim_end_matches('s') == unit.trim_end_matches('s');
+    let mut offers = vec![];
+    for (&p, &s) in prices.iter().zip(&sizes) {
+        if named && !same(q.raw(s + 1)) && !q.raw(s + 1).is_empty() && q.raw(s + 1) != "for" {
+            return Some(Err(format!("The amounts use different units ({unit} and {}), so please give both in the same unit", q.raw(s + 1))));
+        }
+        let size = q.val(s);
+        if size <= r(0) {
+            return Some(Err("An amount must be greater than 0".into()));
+        }
+        offers.push((q.val(p), size));
+        q.mark(p, 1);
+        q.mark(s, 1);
+    }
+    if named {
+        let u: Vec<String> = [unit.trim_end_matches('s').to_string(), format!("{}s", unit.trim_end_matches('s')), unit.clone()].into();
+        q.allow(&u.iter().map(|s| s.as_str()).collect::<Vec<_>>());
+    }
+    q.allow(&["cheaper", "better", "best", "deal", "value", "unit", "price", "per", "cost", "or", "and", "pack", "costs", "vs", "one", "buy", "than", "versus"]);
+    let each: Vec<Rat> = offers.iter().map(|(p, s)| p / s).collect();
+    let u = if named { unit.trim_end_matches('s').to_string() } else { "unit".into() };
+    let tell = |x: &Rat| format!("{}{} per {u}", cur.map(String::from).unwrap_or_default(), crate::num::terminating(x, 4).filter(|t| t.len() > 3).unwrap_or_else(|| fixed(x, 4)));
+    let best = each.iter().min()?.clone();
+    let k = each.iter().position(|x| *x == best)?;
+    let read = offers.iter().map(|(p, s)| format!("{} {u} for {}", show(s), money(p, cur))).collect::<Vec<_>>().join(", or ");
+    let mut a = ans("Unit price", read).rat(&best);
+    a = if offers.len() == 1 { a.words(tell(&best)) } else if each.iter().all(|x| *x == best) { a.words(format!("The same: {}", tell(&best))) } else { a.words(format!("{} {u} for {} is cheaper, at {}", show(&offers[k].1), money(&offers[k].0, cur), tell(&best))) };
+    for ((p, s), x) in offers.iter().zip(&each) {
+        a = a.step(format!("{} / {}", show(p), show(s)), tell(x));
+    }
+    Some(Ok(a))
+}
+fn many(noun: &str, n: &Rat) -> String {
+    match noun {
+        _ if n.is_one() => noun.into(),
+        "person" => "people".into(),
+        "man" => "men".into(),
+        "woman" => "women".into(),
+        _ => match noun.strip_suffix('y') {
+            Some(s) if !s.ends_with(['a', 'e', 'o']) => format!("{s}ies"),
+            _ => format!("{noun}s"),
+        },
+    }
+}
+/// If 3 apples cost $2, how much do 12 apples cost?
+fn same_rate(q: &mut Q) -> Out {
+    let n = q.nums();
+    let cur = q.cur;
+    if n.len() != 3 || n.iter().any(|&i| q.t[i].pct || q.t[i].ord) {
+        return None;
+    }
+    let noun = |q: &Q, i: usize| -> Option<String> {
+        let w = q.raw(i + 1);
+        (q.t[i].cur.is_none() && w.len() > 1 && w.chars().all(|c| c.is_alphabetic()) && !["to", "is", "at", "for", "and", "or", "as", "of", "if", "then", "per", "in", "times", "plus", "heads", "tails", "how", "what", "do", "does", "will", "can", "would", "should", "it", "the", "total", "altogether"].contains(&w)).then(|| match w {
+            "people" => "person".into(),
+            "men" => "man".into(),
+            "women" => "woman".into(),
+            w => w.strip_suffix("ies").map(|s| format!("{s}y")).or_else(|| w.strip_suffix('s').map(String::from)).unwrap_or(w.to_string()),
+        })
+    };
+    let c = noun(q, n[2])?;
+    // Which of the first two shares its noun with the last
+    let (k, v) = if noun(q, n[0]).as_ref() == Some(&c) { (n[0], n[1]) } else if noun(q, n[1]).as_ref() == Some(&c) { (n[1], n[0]) } else { return None };
+    let asks = q.has(&["how much", "how many", "how long", "what", "cost", "?"]);
+    if !asks {
+        return None;
+    }
+    q.claim("a fixed rate");
+    let (a, b, val) = (q.val(k), q.val(n[2]), q.val(v));
+    let unit = noun(q, v);
+    let span = q.span_at(v).is_some();
+    const HANDS: &[&str] = &["worker", "man", "woman", "person", "painter", "machine", "pump", "tap", "builder", "farmer", "printer", "robot", "student", "volunteer", "gardener", "cleaner"];
+    let inverse = span && HANDS.contains(&c.as_str());
+    for &i in &n {
+        q.mark(i, 1);
+        if noun(&Q { used: vec![false; q.len()], ..q.clone() }, i).is_some() {
+            q.mark(i + 1, 1);
+        }
+    }
+    if let Some(u) = &unit {
+        q.allow(&[u.as_str(), &format!("{u}s"), "hours", "days", "minutes", "weeks"]);
+    }
+    q.allow(&["feed", "feeds", "need", "needed", "cost", "costs", "cost?", "price", "weigh", "weighs", "uses", "use", "needs", "requires", "require", "takes", "take", "makes", "make", "and", "buy", "same", "recipe", "then", "serves", "calls", "rate", "earn", "earns", "produce", "produces", "print", "prints", "job", "build", "paint", "finish", "house", "wall", "long", "same", "cups", "flour", "sugar", "people", "of", "sell", "sells", "contains", "contain", "hold", "holds", "worth", "will"]);
+    if a <= r(0) || b.is_neg() || (inverse && b.is_zero()) {
+        return Some(Err("The amounts must be greater than 0".into()));
+    }
+    let x = if inverse { &val * &a / &b } else { &val * &b / &a };
+    let label = |n: &Rat, u: &Option<String>| u.as_ref().map_or(String::new(), |u| format!(" {}", many(u, n)));
+    let mut y = ans(if inverse { "Sharing work" } else { "Fixed rate" }, format!("{} {} for {}{}, so how much for {} {}", show(&a), many(&c, &a), say(&val, q.t[v].cur), label(&val, &unit), show(&b), many(&c, &b)));
+    y = give(y, &x, q.t[v].cur.and(cur));
+    if let Some(u) = &unit {
+        y = y.unit(&many(u, &x));
+    }
+    Some(Ok(if inverse {
+        y.step("Total work", format!("{} × {} = {} {c}-{}s", show(&a), show(&val), show(&(&a * &val)), unit.unwrap_or_default())).step("Share it out", format!("{} / {} {}", show(&(&a * &val)), show(&b), eq(&x))).assume(format!("every {c} works at the same steady rate and they do not get in each other's way"))
+    } else {
+        y.step("For one", format!("{} / {} {}", show(&val), show(&a), eq(&(&val / &a)))).step(format!("For {}", show(&b)), format!("{} × {} / {} {}", show(&val), show(&b), show(&a), eq(&x))).assume("the rate stays the same for any amount")
+    }))
+}
+
+// ---------- movement ----------
+/// Names, plural for display, and length in metres.
+const LENGTHS: &[(&[&str], &str, (i64, i64))] = &[
+    (&["mile", "miles", "mi"], "miles", (1_609_344, 1000)),
+    (&["kilometer", "kilometers", "kilometre", "kilometres", "km", "kms", "k"], "km", (1000, 1)),
+    (&["meter", "meters", "metre", "metres", "m"], "m", (1, 1)),
+    (&["foot", "feet", "ft"], "feet", (3048, 10_000)),
+    (&["yard", "yards", "yd", "yds"], "yards", (9144, 10_000)),
+];
+#[derive(Clone)]
+struct Way {
+    n: Rat,
+    u: usize,
+}
+impl Way {
+    fn metres(&self) -> Rat {
+        &self.n * fr(LENGTHS[self.u].2 .0, LENGTHS[self.u].2 .1)
+    }
+    fn say(&self) -> String {
+        format!("{} {}", group(&show(&self.n)), LENGTHS[self.u].1)
+    }
+}
+#[derive(Clone)]
+struct Speed {
+    /// Metres per second
+    v: Rat,
+    /// Length unit and seconds in the time unit, for answers in the same style
+    u: usize,
+    per: i64,
+    said: String,
+}
+fn length_unit(w: &str) -> Option<usize> {
+    LENGTHS.iter().position(|l| l.0.contains(&w))
+}
+fn per_unit(w: &str) -> Option<(i64, &'static str)> {
+    Some(match w {
+        "hour" | "hr" | "h" => (3600, "hour"),
+        "minute" | "min" => (60, "minute"),
+        "second" | "sec" | "s" => (1, "second"),
+        "day" => (86400, "day"),
+        _ => return None,
+    })
+}
+fn speed_name(u: usize, per: i64) -> String {
+    match (u, per) {
+        (0, 3600) => "mph".into(),
+        (1, 3600) => "km/h".into(),
+        (2, 1) => "m/s".into(),
+        _ => format!("{} per {}", LENGTHS[u].1, match per { 3600 => "hour", 60 => "minute", 1 => "second", _ => "day" }),
+    }
+}
+fn metre(u: usize) -> Rat {
+    fr(LENGTHS[u].2 .0, LENGTHS[u].2 .1)
+}
+fn speed_at(q: &Q, i: usize) -> Option<(Speed, usize)> {
+    if !q.is_num(i) || q.t[i].pct || q.t[i].cur.is_some() {
+        return None;
+    }
+    let n = q.val(i);
+    let mk = |u: usize, per: i64, len: usize| Some((Speed { v: &n * metre(u) / r(per), u, per, said: format!("{} {}", show(&n), speed_name(u, per)) }, len));
+    match q.raw(i + 1) {
+        "mph" => return mk(0, 3600, 2),
+        "kph" | "kmh" | "kmph" => return mk(1, 3600, 2),
+        "mps" => return mk(2, 1, 2),
+        "fps" => return mk(3, 1, 2),
+        "knot" | "knots" => return Some((Speed { v: &n * fr(1852, 3600), u: 1, per: 3600, said: format!("{} knots", show(&n)) }, 2)),
+        _ => {}
+    }
+    let u = length_unit(q.raw(i + 1))?;
+    if !matches!(q.raw(i + 2), "per" | "an" | "a" | "/" | "each" | "every") {
+        return None;
+    }
+    let (per, _) = per_unit(q.raw(i + 3))?;
+    mk(u, per, 4)
+}
+fn way_at(q: &Q, i: usize) -> Option<(Way, usize)> {
+    if !q.is_num(i) || q.t[i].pct || q.t[i].cur.is_some() || speed_at(q, i).is_some() {
+        return None;
+    }
+    let u = length_unit(q.raw(i + 1))?;
+    // "5k run" but not "$5 k"
+    (q.raw(i + 1) != "k" || q.t[i + 1].tight).then(|| (Way { n: q.val(i), u }, 2))
+}
+struct Found {
+    speeds: Vec<Speed>,
+    ways: Vec<Way>,
+    spans: Vec<Rat>,
+    clocks: Vec<(i64, Clock)>,
+}
+/// Takes every speed, distance, length of time and time of day, leaving other numbers alone.
+fn quantities(q: &mut Q) -> Found {
+    let mut f = Found { speeds: vec![], ways: vec![], spans: vec![], clocks: vec![] };
+    let mut i = 0;
+    while i < q.len() {
+        let n = if let Some((s, n)) = speed_at(q, i) {
+            f.speeds.push(s);
+            n
+        } else if let Some((w, n)) = way_at(q, i) {
+            f.ways.push(w);
+            n
+        } else if let Some((s, n)) = q.span_at(i).and_then(|(s, n)| s.seconds().map(|s| (s, n))) {
+            f.spans.push(s);
+            n
+        } else if let Some((s, k, n)) = q.clock_at(i) {
+            f.clocks.push((s, k));
+            n
+        } else {
+            i += 1;
+            continue;
+        };
+        q.mark(i, n);
+        i += n;
+    }
+    f
+}
+const MOVERS: &[&str] = &[
+    "train", "trains", "car", "cars", "bus", "plane", "planes", "cyclist", "cyclists", "bike", "bicycle", "runner", "runners", "person", "man", "woman", "truck", "boat", "ship", "driver", "walker", "hiker", "jogger", "airplane", "flight", "one", "other", "another", "second", "first", "two", "both", "object", "ball", "snail", "horse", "dog", "leaves", "leave", "left", "departs", "depart", "departed", "travels",
+    "travel", "traveling", "travelling", "traveled", "travelled", "goes", "going", "go", "moving", "moves", "drive", "drives", "driving", "drove", "driven", "run", "runs", "running", "ran", "walk", "walks", "walking", "walked", "flies", "fly", "flying", "cycles", "ride", "rides", "riding", "sails", "speed", "constant", "steady", "average", "averaging", "distance", "far",
+    "long", "time", "take", "takes", "took", "cover", "covers", "covered", "traverse", "and", "station", "city", "home", "house", "trip", "journey", "race", "marathon?", "each", "after", "later", "until", "arrive", "arrives", "reach", "reaches", "starts", "start", "starting", "started", "heading", "heads", "sets", "off", "same", "rate", "am", "pm", "hour", "hours", "miles", "km", "kilometers", "minutes", "apart", "away", "or", "up", "down", "per", "mph", "along", "road", "direction", "towns", "cities", "between", "keep", "keeps", "went", "gone", "stop", "stopping", "nonstop", "straight", "?", "complete", "finish", "did", "made", "x", "its", "velocity", "bird", "rocket", "a", "town", "toward", "a:", "covering", "do",
+];
+fn nice(v: &Rat) -> String {
+    group(&crate::num::terminating(v, 4).unwrap_or_else(|| fixed(v, 2)))
+}
+fn clock_text(s: i64, k: Clock) -> String {
+    let t = s.rem_euclid(86400);
+    let (h, m) = (t / 3600, t / 60 % 60);
+    match k {
+        Clock::Said => format!("{}:{m:02} {}", (h + 11) % 12 + 1, if h < 12 { "am" } else { "pm" }),
+        Clock::Bare => format!("{}:{m:02}", (h + 11) % 12 + 1),
+        Clock::Day24 => format!("{h:02}:{m:02}"),
+    }
+}
+/// The end of a trip as a time of day, rounded to the nearest minute when it falls between.
+fn arrival(a: LifeAnswer, start: (i64, Clock), secs: &Rat) -> LifeAnswer {
+    let t = r(start.0) + secs;
+    let near = (&t / r(60) + fr(1, 2)).floor().to_i64().unwrap_or(0) * 60;
+    let day = near.div_euclid(86400);
+    let mut s = clock_text(near, start.1);
+    if day > 0 {
+        s += &format!(", {} later", count(day, "day"));
+    }
+    let exact = t == r(near);
+    let mut a = a.step("Add that to the starting time", format!("{} + {} = {s}", clock_text(start.0, start.1), duration(secs)));
+    a = a.words(if exact { s } else { format!("about {s}") });
+    a.value = Value::Clock { seconds: near.rem_euclid(86400), day };
+    a.exact = None;
+    a.expr = None;
+    a.decimal = None;
+    a
+}
+fn gap(a: (i64, Clock), b: (i64, Clock)) -> (Rat, bool) {
+    let m = if a.1 == Clock::Bare || b.1 == Clock::Bare { 43200 } else { 86400 };
+    let d = (b.0 - a.0).rem_euclid(m);
+    (r(if d == 0 { m } else { d }), b.0 < a.0)
+}
+fn in_hours(a: LifeAnswer, secs: &Rat) -> LifeAnswer {
+    let mut a = a.rat(&(secs / r(3600))).words(duration(secs));
+    a.value = Value::Duration(secs.clone());
+    let h = secs / r(3600);
+    a.exact = Some(format!("{h} hours"));
+    if crate::num::round_to(secs, 0) != *secs {
+        a.notes.push("Seconds are rounded; the exact value is in hours".into());
+    }
+    a.decimal = Some(crate::num::sig(&h, 10));
+    a
+}
+fn motion(q: &mut Q) -> Out {
+    let f = quantities(q);
+    let what = (f.speeds.len(), f.ways.len(), f.spans.len(), f.clocks.len());
+    let known = matches!(what, (1, 0, 1, 0) | (1, 0, 0, 2) | (1, 1, 0, 0 | 1) | (0, 1, 1, 0) | (0, 1, 0, 2) | (1, 0, 1, 1));
+    if !known {
+        return None;
+    }
+    let speedy = q.has(&["speed", "fast", "mph", "velocity", "how fast", "average", "pace", "km/h"]);
+    if f.speeds.is_empty() && !speedy {
+        return None;
+    }
+    if q.has(&["pace"]) || (f.speeds.len() == 1 && f.ways.is_empty() && f.spans.len() == 1 && q.has(&["accelerate", "acceleration"])) {
+        return None;
+    }
+    q.claim("speed, distance and time");
+    q.allow(MOVERS);
+    q.allow(&["fast", "from"]);
+    // Time spent: a length, or from one time of day to another
+    let time = match (f.spans.first(), f.clocks.as_slice()) {
+        (Some(s), _) => Some((s.clone(), false)),
+        (_, [a, b]) => Some(gap(*a, *b)),
+        _ => None,
+    };
+    Some((|| {
+        if let (Some(v), Some((t, over))) = (f.speeds.first(), &time) {
+            // Distance, in the unit of the speed
+            if v.v <= r(0) || t <= &r(0) {
+                return Err("Speed and time must be greater than 0".into());
+            }
+            let x = &v.v * t / metre(v.u);
+            let mut a = ans("Distance", format!("the distance covered at {} in {}", v.said, duration(t))).rat(&x).words(format!("{} {}", nice(&x), LENGTHS[v.u].1));
+            if f.clocks.len() == 2 {
+                a = a.step("Time on the way", format!("{} to {}: {}", clock_text(f.clocks[0].0, f.clocks[0].1), clock_text(f.clocks[1].0, f.clocks[1].1), duration(t)));
+            }
+            let shown = a.result.clone();
+            a = a.step("Distance = speed × time", format!("{} × {} = {}", v.said, if v.per == 3600 { format!("{} hours", near(&(t / r(3600)))) } else { duration(t) }, shown));
+            if *over {
+                a = a.note("The end time is on the next day");
+            }
+            let o = if v.u == 0 { 1 } else { 0 };
+            a = a.note(format!("That is {} {}", nice(&(&x * metre(v.u) / metre(o))), LENGTHS[o].1));
+            return Ok(a.assume("the speed stays the same the whole way"));
+        }
+        let d = f.ways.first().ok_or("I need a distance")?;
+        if d.n <= r(0) {
+            return Err("A distance must be greater than 0".into());
+        }
+        if let Some(v) = f.speeds.first() {
+            if v.v <= r(0) {
+                return Err("A speed must be greater than 0".into());
+            }
+            let t = d.metres() / &v.v;
+            let mut a = in_hours(ans("Travel time", format!("the time to cover {} at {}", d.say(), v.said)), &t);
+            a = a.step("Time = distance / speed", format!("{} / {} = {}", d.say(), v.said, duration(&t)));
+            if LENGTHS[d.u].1 != LENGTHS[v.u].1 {
+                a = a.note(format!("{} is {} {}", d.say(), nice(&(d.metres() / metre(v.u))), LENGTHS[v.u].1));
+            }
+            if let [start] = f.clocks.as_slice() {
+                a = arrival(a, *start, &t);
+            }
+            return Ok(a.assume("the speed stays the same the whole way"));
+        }
+        let (t, _) = time.ok_or("I need a time")?;
+        if t <= r(0) {
+            return Err("A time must be greater than 0".into());
+        }
+        let per = if d.u >= 2 && d.metres() < r(1000) { 1 } else { 3600 };
+        let ms = d.metres() / &t;
+        let x = &ms * r(per) / metre(d.u);
+        let name = speed_name(d.u, per);
+        let other = |u: usize, p: i64| format!("{} {}", nice(&(&ms * r(p) / metre(u))), speed_name(u, p));
+        let a = ans("Average speed", format!("{} in {}", d.say(), duration(&t))).rat(&x).words(format!("{} {name}", nice(&x)));
+        Ok(a.step("Speed = distance / time", format!("{} / {} = {} {name}", d.say(), if per == 3600 { format!("{} hours", near(&(&t / r(3600)))) } else { duration(&t) }, nice(&x))).note(format!("That is {}, or {}", if d.u == 0 { other(1, 3600) } else { other(0, 3600) }, other(2, 1))))
+    })())
+}
+fn average_speed(q: &mut Q) -> Out {
+    if !q.has(&["average", "overall", "mean speed"]) {
+        return None;
+    }
+    // "average of 60 mph and 40 mph" says nothing of a journey
+    let plain = q.has(&["average of", "mean of"]) && !q.has(&["average speed", "trip", "drive", "drove", "back", "return", "there", "distance", "way", "half", "travel", "travels"]);
+    let f = quantities(q);
+    if f.speeds.len() < 2 || !f.clocks.is_empty() {
+        return None;
+    }
+    q.claim("an average speed");
+    q.allow(MOVERS);
+    q.allow(&["there", "back", "return", "returns", "returning", "way", "round", "overall", "half", "halfway", "then", "for", "way?", "rest", "whole", "total", "mean", "mph", "of", "work", "hill"]);
+    let n = f.speeds.len();
+    if f.speeds.iter().any(|s| s.v <= r(0)) {
+        return Some(Err("Speeds must be greater than 0".into()));
+    }
+    let (u, per) = (f.speeds[0].u, f.speeds[0].per);
+    let to = |v: &Rat| v * r(per) / metre(u);
+    let name = speed_name(u, per);
+    let list = crate::num::join(&f.speeds.iter().map(|s| s.said.clone()).collect::<Vec<_>>());
+    let by_way = |w: &dyn Fn(usize) -> Rat| {
+        let d = (0..n).fold(r(0), |a, i| a + w(i));
+        let t = (0..n).fold(r(0), |a, i| a + w(i) / &f.speeds[i].v);
+        d / t
+    };
+    let by_time = |t: &dyn Fn(usize) -> Rat| {
+        let d = (0..n).fold(r(0), |a, i| a + t(i) * &f.speeds[i].v);
+        d / (0..n).fold(r(0), |a, i| a + t(i))
+    };
+    let same_way = by_way(&|_| r(1));
+    let same_time = by_time(&|_| r(1));
+    let (v, how, step) = if f.spans.len() == n && f.ways.is_empty() {
+        (by_time(&|i| f.spans[i].clone()), "each for the time given", "Total distance / total time")
+    } else if f.ways.len() == n && f.spans.is_empty() {
+        (by_way(&|i| f.ways[i].metres()), "each over the distance given", "Total distance / total time")
+    } else if plain && f.spans.is_empty() && f.ways.is_empty() {
+        (same_time.clone(), "as plain numbers", "Add the speeds and divide by how many there are")
+    } else if f.spans.is_empty() && f.ways.len() <= 1 {
+        (same_way.clone(), "over equal distances", "Average speed = total distance / total time, which for equal distances is the harmonic mean")
+    } else {
+        return Some(Err("I need a time or a distance for every speed, or none at all for equal distances".into()));
+    };
+    let x = to(&v);
+    let mut a = ans("Average speed", format!("{list}, {how}")).rat(&x).words(format!("{} {name}", nice(&x)));
+    a = a.step(step, format!("{} {name}", eq(&x)));
+    if how == "as plain numbers" {
+        a = a.note("This is also the average speed when each lasts for the same time").alt("If the same distance is covered at each speed", format!("{} {name}", nice(&to(&same_way))));
+    }
+    if how == "over equal distances" {
+        a = a.alt("If each speed lasts for the same time instead of the same distance", format!("{} {name}", nice(&to(&same_time)))).note("More time is spent at the slower speed, so the average is below the midpoint");
+    }
+    Some(Ok(a))
+}
+fn two_movers(q: &mut Q) -> Out {
+    let meet = q.takes(&["towards each other", "toward each other", "towards one another", "toward one another", "head towards", "towards", "toward", "approach each other"]) | q.takes(&["meet", "pass each other", "collide"]);
+    let chase = q.takes(&["catch up", "catches up", "catch", "catches", "overtake", "overtakes", "catch up to", "catch up with"]);
+    let part = q.takes(&["opposite directions", "away from each other", "opposite direction"]);
+    if !(meet || chase || part) {
+        return None;
+    }
+    let f = quantities(q);
+    let [a, b] = f.speeds.as_slice() else { return None };
+    q.claim("two moving objects");
+    q.allow(MOVERS);
+    q.allow(&["each", "other", "when", "where", "them", "it", "head", "start", "apart", "same", "opposite", "directions", "direction", "in", "point", "with", "before", "they", "at", "place", "how", "ahead", "approaching", "facing"]);
+    if a.v <= r(0) || b.v <= r(0) {
+        return Some(Err("Speeds must be greater than 0".into()));
+    }
+    let start = f.clocks.first().copied();
+    let u = a.u;
+    let dist = |m: &Rat| format!("{} {}", nice(&(m / metre(u))), LENGTHS[u].1);
+    if part && !meet && !chase {
+        let sum = &a.v + &b.v;
+        return Some(match (f.spans.as_slice(), f.ways.as_slice()) {
+            ([t], []) => {
+                let d = &sum * t;
+                let x = &d / metre(u);
+                Ok(ans("Moving apart", format!("{} and {} in opposite directions for {}", a.said, b.said, duration(t))).rat(&x).words(format!("{} apart", dist(&d))).step("The gap grows at the sum of the speeds", format!("{} {}", nice(&(&sum * r(a.per) / metre(u))), speed_name(u, a.per))).step("Multiply by the time", dist(&d)).assume("both start together and keep a steady speed"))
+            }
+            ([], [d]) => Ok(in_hours(ans("Moving apart", format!("{} and {} in opposite directions until {} apart", a.said, b.said, d.say())), &(d.metres() / &sum)).step("The gap grows at the sum of the speeds", format!("{} {}", nice(&(&sum * r(a.per) / metre(u))), speed_name(u, a.per))).assume("both start together and keep a steady speed")),
+            _ => Err("I need either how long they travel or how far apart they end up".into()),
+        });
+    }
+    if chase {
+        // Head start: a distance, a time, or two starting times
+        let lead_time = match (f.spans.as_slice(), f.clocks.as_slice()) { ([t], []) => Some(t.clone()), ([], [x, y]) => Some(gap(*x, *y).0), _ => None };
+        let (slow, fast) = if a.v < b.v { (a, b) } else { (b, a) };
+        let head = match (&lead_time, f.ways.as_slice()) { (Some(t), []) => &slow.v * t, (None, [d]) => d.metres(), _ => return Some(Err("I need the head start: a distance, a time, or both starting times".into())) };
+        if a.v == b.v || (lead_time.is_some() && a.v > b.v) {
+            return Some(Err("The one behind is not faster, so it never catches up".into()));
+        }
+        let t = &head / &(&fast.v - &slow.v);
+        let mut x = in_hours(ans("Catching up", format!("{} chasing {} that is {} ahead", fast.said, slow.said, dist(&head))), &t).words(format!("{} after the faster one starts", duration(&t)));
+        x = x.step("Head start", dist(&head)).step("The gap closes at the difference of the speeds", format!("{} {}", nice(&((&fast.v - &slow.v) * r(fast.per) / metre(fast.u))), speed_name(fast.u, fast.per))).step("Time = head start / closing speed", duration(&t));
+        x = x.note(format!("By then the faster one has covered {}", dist(&(&fast.v * &t))));
+        if let [_, second] = f.clocks.as_slice() {
+            x = arrival(x, *second, &t);
+        }
+        return Some(Ok(x.assume("both keep a steady speed along the same route")));
+    }
+    let [d] = f.ways.as_slice() else { return Some(Err("I need the distance between them at the start".into())) };
+    if f.clocks.len() > 1 || !f.spans.is_empty() {
+        return Some(Err("I can only do this when both start at the same time".into()));
+    }
+    let t = d.metres() / &(&a.v + &b.v);
+    let mut x = in_hours(ans("Meeting point", format!("{} apart, moving towards each other at {} and {}", d.say(), a.said, b.said)), &t);
+    x = x.step("The gap closes at the sum of the speeds", format!("{} {}", nice(&((&a.v + &b.v) * r(a.per) / metre(u))), speed_name(u, a.per))).step("Time = distance / closing speed", duration(&t));
+    x = x.note(format!("They meet {} from where the first one started", dist(&(&a.v * &t))));
+    if let Some(s) = start {
+        x = arrival(x, s, &t);
+    }
+    Some(Ok(x.assume("both start at the same moment and keep a steady speed")))
+}
+fn pace(q: &mut Q) -> Out {
+    if !q.has(&["pace"]) {
+        return None;
+    }
+    let f = quantities(q);
+    q.allow(&["pace", "race", "run", "running", "marathon", "minutes", "per", "km", "mile", "and", "my", "average"]);
+    let ([d], [t]) = (f.ways.as_slice(), f.spans.as_slice()) else { return None };
+    q.claim("a running pace");
+    if d.n <= r(0) || t <= &r(0) {
+        return Some(Err("Distance and time must be greater than 0".into()));
+    }
+    let per = |u: usize| t / &(d.metres() / metre(u));
+    let show_ = |u: usize| {
+        let s = crate::num::round_to(&per(u), 0);
+        let s = s.to_i64().unwrap_or(0);
+        format!("{}:{:02} per {}", s / 60, s % 60, if u == 0 { "mile" } else { "km" })
+    };
+    let u = if d.u == 0 { 0 } else { 1 };
+    let mut a = ans("Pace", format!("{} in {}", d.say(), duration(t))).words(show_(u));
+    a.value = Value::Duration(per(u));
+    Some(Ok(a.step("Divide the time by the distance", format!("{} / {}", duration(t), d.say())).alt(if u == 0 { "Per kilometre" } else { "Per mile" }, show_(1 - u)).note("Rounded to the nearest second").note(format!("That is {} km/h or {} mph", nice(&(d.metres() / t * fr(18, 5))), nice(&(d.metres() / t * r(3600) / metre(0)))))))
+}
+fn together(q: &mut Q) -> Out {
+    if !q.takes(&["together", "working together", "work together", "both", "jointly"]) {
+        return None;
+    }
+    let drains = q.find("drains").or_else(|| q.find("drain")).or_else(|| q.find("empties")).or_else(|| q.find("empty"));
+    let mut spans = vec![];
+    let mut i = 0;
+    while i < q.len() {
+        if let Some((s, n)) = q.span_at(i) {
+            spans.push((s.seconds()?, drains.is_some_and(|d| d < i && !spans.iter().any(|x: &(Rat, bool)| x.1))));
+            q.mark(i, n);
+            i += n;
+        } else {
+            i += 1;
+        }
+    }
+    q.allow(&["together", "both", "work", "working", "paint", "paints", "house", "room", "fence", "wall", "fill", "fills", "tank", "pool", "pipe", "pipes", "finish", "finishes", "complete", "completes", "job", "mow", "lawn", "mows", "alone", "task", "build", "another", "one", "take", "takes", "long", "and", "person", "worker", "hose", "tap", "drain", "drains", "empties", "empty", "bath", "bathtub", "clean", "cleans", "same", "other", "while", "b", "c", "x", "y", "tom", "bob", "alice", "john", "mary", "sam", "jane", "ann", "anna", "ben", "second", "first", "machine", "takes", "open", "opened", "are", "if", "time", "do", "does", "full"]);
+    if spans.len() < 2 || !q.nums().is_empty() {
+        return None;
+    }
+    q.claim("working together");
+    if spans.iter().any(|s| s.0 <= r(0)) {
+        return Some(Err("Each time must be greater than 0".into()));
+    }
+    let rate = spans.iter().fold(r(0), |a, (s, neg)| if *neg { a - s.recip() } else { a + s.recip() });
+    if rate <= r(0) {
+        return Some(Err("The drain is at least as fast as the filling, so the job is never finished".into()));
+    }
+    let t = rate.recip();
+    let x = in_hours(ans("Working together", format!("one job, done alone in {}", crate::num::join(&spans.iter().map(|(s, n)| format!("{}{}", duration(s), if *n { " (undoing it)" } else { "" })).collect::<Vec<_>>()))), &t);
+    Some(Ok(x.step("Add up the share of the job done per hour", format!("{} of the job per hour", (&rate * r(3600)))).step("Turn it over", duration(&t)).assume("everyone keeps their own steady rate when working together")))
+}
+fn fuel(q: &mut Q) -> Out {
+    let (l100, mpg);
+    if let Some(v) = q.before(&["mpg", "miles per gallon", "miles / gallon", "miles a gallon"]) {
+        (mpg, l100) = (Some(v), None);
+    } else {
+        (mpg, l100) = (None, q.before(&["l / 100 km", "l / 100km", "liters per 100 km", "litres per 100 km", "l per 100 km"]));
+    }
+    if mpg.is_none() && l100.is_none() {
+        return None;
+    }
+    let cur = q.cur;
+    let price = q.nums().into_iter().find(|&i| q.t[i].cur.is_some());
+    let price = price.map(|i| {
+        q.mark(i, 1);
+        q.val(i)
+    });
+    let f = quantities(q);
+    let [d] = f.ways.as_slice() else { return None };
+    q.claim("fuel for a trip");
+    q.allow(MOVERS);
+    q.allow(&["gas", "gasoline", "petrol", "fuel", "gallon", "gallons", "liter", "litre", "liters", "litres", "/", "per", "cost", "price", "l", "use", "used", "gets", "at", "costs", "mile", "trip"]);
+    let (used, unit) = match (&mpg, &l100) {
+        (Some(m), _) if m > &r(0) => (d.metres() / metre(0) / m, "gallons"),
+        (_, Some(l)) => (d.metres() / r(100_000) * l, "litres"),
+        _ => return Some(Err("The fuel economy must be greater than 0".into())),
+    };
+    let read = format!("{} at {}", d.say(), match (&mpg, &l100) { (Some(m), _) => format!("{} miles per gallon", show(m)), (_, Some(l)) => format!("{} litres per 100 km", show(l)), _ => String::new() });
+    Some(Ok(match price {
+        Some(p) => ans("Fuel cost", format!("{read}, at {} per {}", money(&p, cur), unit.trim_end_matches('s'))).cash(&(&used * &p), cur).step("Fuel used", format!("{} {unit}", near(&used))).step("Times the price", format!("{} × {} {}", near(&used), show(&p), eq(&(&used * &p)))),
+        None => ans("Fuel used", read).rat(&used).words(format!("{} {unit}", nice(&used))).step("Divide the distance by the economy", format!("{} {unit}", eq(&used))),
+    }))
+}
