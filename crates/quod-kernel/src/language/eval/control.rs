@@ -82,7 +82,7 @@ impl Kernel {
                 let start = self.env.len();
                 self.env.resize(start + l.slots as usize, Expr::null());
                 self.eprov.resize(start + l.slots as usize, Prov::NONE);
-                return self.enter(start, l.body.clone(), p, &Prov::NONE).map(Some);
+                return self.enter_scope(start, l.body.clone(), p).map(Some);
             }
             (sym::MODULE | sym::WITH, [_, _, _]) if lower::lowered(e) => self.with(e.clone(), 0, base as usize)?,
             (sym::WHILE, [_, ..]) if a.len() <= 2 => self.round(e.clone(), Round::Test, base)?,
@@ -423,8 +423,12 @@ impl Kernel {
             p.join(&q);
         }
         let e = Expr::of(h, rest);
-        for (x, c) in self.pending(&e) {
-            self.waits(&x, &c.and(&p));
+        let pending = self.pending(&e);
+        if !pending.is_empty() {
+            let p = p.whole().beside(&e.args()[0]);
+            for (x, c) in pending {
+                self.waits(&x, &c.and(&p));
+            }
         }
         let e = self.detached(e, &mut p);
         self.defs.stamp(&e);

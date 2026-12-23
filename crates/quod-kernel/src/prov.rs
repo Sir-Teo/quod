@@ -273,6 +273,13 @@ impl Prov {
         let (out, conds): (Vec<Cond>, Vec<Cond>) = d.conds.iter().cloned().partition(|c| f(&c.pred));
         (out.into_iter().filter(|c| c.call.is_none()).map(|c| c.pred).collect(), Prov::of(Data { conds, ..(**d).clone() }))
     }
+    /// The same without what the calls inside `e` were left open for: whenever `e` is evaluated or asked again, so are they.
+    pub(crate) fn beside(self, e: &Expr) -> Prov {
+        let Some(d) = self.0.as_ref().filter(|d| d.conds.iter().any(|c| c.call.is_some())) else { return self };
+        work::spend(d.conds.len() as u64 * e.size());
+        let conds = d.conds.iter().filter(|c| c.call.as_ref().is_none_or(|f| !e.contains(f))).cloned().collect();
+        Prov::of(Data { conds, ..(**d).clone() })
+    }
     /// The same without the conditions, which the evaluator is about to look at again.
     pub(crate) fn unconditional(&self) -> Prov {
         self.charge();

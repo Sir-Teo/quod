@@ -222,7 +222,18 @@ fn holes(e: &Expr, n: u32, f: &Expr) -> Expr {
         },
         (Some(sym::FUNCTION), _) if numbered(e) => e.clone(),
         _ => match e.node() {
-            Node::Fn(h, a) => Expr::apply(holes(h, n, f), a.iter().map(|x| holes(x, n, f)).collect()),
+            Node::Fn(h, a) => {
+                let mut v = Vec::with_capacity(a.len());
+                for x in a {
+                    let y = holes(x, n, f);
+                    match y.args_if(sym::SEQUENCE) {
+                        // Every argument keeps what it alone depends on.
+                        Some(s) if x.head().is(sym::SLOT_SEQ) => v.extend_from_slice(s),
+                        _ => v.push(y),
+                    }
+                }
+                Expr::apply(holes(h, n, f), v)
+            }
             _ => e.clone(),
         },
     }
@@ -269,17 +280,19 @@ pub(crate) fn close(e: &Expr, env: &[Expr], serials: &Serials) -> Option<Expr> {
         for s in b.into_iter().filter(|s| used & symbol_bit(*s) != 0) {
             r = rename(&r, s, s.temporary(serials.take(1)?));
         }
-        return Some(Expr::apply(r.head().clone(), all(r.args(), env, serials)?));
+        return Some(Expr::apply(r.head().clone(), all(e.head(), r.args(), env, serials)?));
     }
-    Some(Expr::apply(close(h, env, serials)?, all(a, env, serials)?))
+    Some(Expr::apply(close(h, env, serials)?, all(h, a, env, serials)?))
 }
-/// A name that stands for several arguments puts all of them there, also where nothing is evaluated.
-fn all(a: &[Expr], env: &[Expr], serials: &Serials) -> Option<Vec<Expr>> {
+/// A name that stands for several arguments puts all of them there, also where nothing is evaluated. In `a = x` and
+/// `a -> x` they stay together.
+fn all(h: &Expr, a: &[Expr], env: &[Expr], serials: &Serials) -> Option<Vec<Expr>> {
+    let whole = matches!(h.as_sym(), Some(sym::SET | sym::SET_DELAYED | sym::RULE | sym::RULE_DELAYED | sym::TAGSET | sym::TAGSET_DELAYED | sym::UPSET | sym::UPSET_DELAYED));
     let mut v = Vec::with_capacity(a.len());
     for x in a {
         let y = close(x, env, serials)?;
         match y.args_if(sym::SEQUENCE) {
-            Some(s) if x.is_atom() => v.extend_from_slice(s),
+            Some(s) if x.is_atom() && !whole => v.extend_from_slice(s),
             _ => v.push(y),
         }
     }

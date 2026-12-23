@@ -28,7 +28,8 @@ fn before(a: &Rule, b: &Rule) -> bool {
     let (n, m) = (repeated(&a.lhs), repeated(&b.lhs));
     let more = |a: &Rule| a.cond.is_some();
     match compare(&a.lhs, &b.lhs) {
-        Some(Less) => true,
+        // f[0, y_] is not a case of f[x_, x_].
+        Some(Less) => m <= n,
         // f[x_, x_] before f[x_, y_]; with a condition before without one.
         Some(Equal) => match (m.cmp(&n), more(b).cmp(&more(a))) {
             (Less, Less | Equal) | (Equal, Less) => true,
@@ -54,7 +55,7 @@ fn plain(mut p: &Expr) -> (&Expr, bool) {
     let mut tested = false;
     loop {
         p = match (p.head_sym(), p.args()) {
-            (Some(sym::PATTERN), [_, q]) | (Some(sym::HOLD_PATTERN), [q]) => q,
+            (Some(sym::PATTERN), [_, q]) | (Some(sym::HOLD_PATTERN | sym::LONGEST | sym::SHORTEST), [q]) => q,
             (Some(sym::CONDITION | sym::PATTERN_TEST), [q, _]) => {
                 tested = true;
                 q
@@ -63,13 +64,69 @@ fn plain(mut p: &Expr) -> (&Expr, bool) {
         };
     }
 }
-/// How many expressions a pattern takes at most, roughly: one, some, any number.
-fn width(p: &Expr) -> u8 {
-    match plain(p).0.head_sym() {
-        Some(sym::BLANK_SEQ | sym::REPEATED) => 1,
-        Some(sym::BLANK_NULL_SEQ) => 2,
-        _ => 0,
+/// How many arguments a pattern takes: at least none or one, whether it may be more than one, and what each of them is.
+struct Run<'a> {
+    none: bool,
+    many: bool,
+    /// `None`: anything.
+    each: Option<&'a Expr>,
+    head: Option<&'a Expr>,
+    tested: bool,
+}
+fn run(p: &Expr) -> Run<'_> {
+    let (q, tested) = plain(p);
+    let (none, many) = match q.head_sym() {
+        Some(sym::BLANK_SEQ | sym::REPEATED) => (false, true),
+        Some(sym::BLANK_NULL_SEQ | sym::REPEATED_NULL | sym::OPTIONS_PATTERN) => (true, true),
+        Some(sym::PATTERN_SEQ | sym::ORDERLESS_SEQ) => (true, true),
+        Some(sym::OPTIONAL) => (true, false),
+        _ => (false, false),
+    };
+    // So many times, or an order: more than can be compared here.
+    let tested = tested || q.head().is(sym::REPEATED) && q.len() > 1 || q.head().is(sym::REPEATED_NULL) && q.len() > 1;
+    let none = none || q.head().is(sym::REPEATED) && q.len() > 1;
+    match q.head_sym() {
+        Some(sym::BLANK_SEQ | sym::BLANK_NULL_SEQ) => Run { none, many, each: None, head: q.args().first(), tested },
+        Some(sym::REPEATED | sym::REPEATED_NULL | sym::OPTIONAL) if !q.args().is_empty() => Run { none, many, each: Some(&q.args()[0]), head: None, tested },
+        // What is tested is compared as a whole.
+        _ => Run { none, many, each: Some(p), head: None, tested: many },
     }
+}
+/// Can `a`, which may have taken something already, take what `b` takes?
+fn takes(a: &Run, b: &Run, used: bool) -> bool {
+    if a.tested || b.many && !a.many || b.none && !a.none && !used {
+        return false;
+    }
+    match (a.each, b.each) {
+        (None, _) if a.head.is_none() => true,
+        (None, Some(q)) => blank(plain(q).0).map_or_else(|| Some(plain(q).0.head()) == a.head, |h| h == a.head),
+        (None, None) => a.head == b.head,
+        (Some(p), Some(q)) => matches!(compare(q, p), Some(Less | Equal)),
+        (Some(p), None) => matches!(blank(p), Some(h) if h.is_none() || h == b.head),
+    }
+}
+/// Is every list of arguments that `b` matches one that `a` matches? `false`: not that one could see it.
+fn covers(a: &[Expr], b: &[Expr]) -> bool {
+    let (a, b): (Vec<Run>, Vec<Run>) = (a.iter().map(run).collect(), b.iter().map(run).collect());
+    let n = b.len();
+    // `rest[j]`: do the elements of `a` from number `i` on cover those of `b` from `j` on?
+    let mut rest = vec![false; n + 1];
+    rest[n] = true;
+    for x in a.iter().rev() {
+        if !work::spend(8 * n as u64 + 8) {
+            return false;
+        }
+        // The same when `x` has taken something already and may take more.
+        let mut more = rest.clone();
+        let mut now = vec![false; n + 1];
+        now[n] = x.none && rest[n];
+        for j in (0..n).rev() {
+            more[j] |= x.many && takes(x, &b[j], true) && more[j + 1];
+            now[j] = x.none && rest[j] || takes(x, &b[j], false) && if x.many { more[j + 1] } else { rest[j + 1] };
+        }
+        rest = now;
+    }
+    rest[0]
 }
 /// `Less`: whatever `a` matches, `b` matches too. `None`: neither is known to be more specific.
 fn compare(a: &Expr, b: &Expr) -> Option<Ordering> {
@@ -82,7 +139,8 @@ fn compare(a: &Expr, b: &Expr) -> Option<Ordering> {
         o => o,
     };
     match (o, s, t) {
-        (o, false, false) | (o, true, true) => Some(o),
+        (o, false, false) => Some(o),
+        (o, true, true) => (tests(a) == tests(b)).then_some(o),
         (Less | Equal, true, false) => Some(Less),
         (Greater | Equal, false, true) => Some(Greater),
         _ => None,
@@ -90,13 +148,13 @@ fn compare(a: &Expr, b: &Expr) -> Option<Ordering> {
 }
 fn tests(p: &Expr) -> Vec<Expr> {
     match (p.head_sym(), p.args()) {
-        (Some(sym::PATTERN), [_, q]) | (Some(sym::HOLD_PATTERN), [q]) => tests(q),
+        (Some(sym::PATTERN), [_, q]) | (Some(sym::HOLD_PATTERN | sym::LONGEST | sym::SHORTEST), [q]) => tests(q),
         (Some(sym::CONDITION | sym::PATTERN_TEST), [q, c]) => std::iter::once(c.clone()).chain(tests(q)).collect(),
         _ => vec![],
     }
 }
 fn blank(p: &Expr) -> Option<Option<&Expr>> {
-    matches!(p.head_sym(), Some(sym::BLANK | sym::BLANK_SEQ | sym::BLANK_NULL_SEQ)).then(|| p.args().first())
+    p.head().is(sym::BLANK).then(|| p.args().first())
 }
 fn inner(p: &Expr, q: &Expr) -> Option<Ordering> {
     work::spend(8);
@@ -107,15 +165,12 @@ fn inner(p: &Expr, q: &Expr) -> Option<Ordering> {
         return None;
     }
     match (blank(p), blank(q)) {
-        (Some(g), Some(h)) => {
-            let head = match (g, h) {
-                (None, None) => Equal,
-                (Some(_), None) => Less,
-                (None, Some(_)) => Greater,
-                (Some(g), Some(h)) => if g == h { Equal } else { return None },
-            };
-            both(head, width(p).cmp(&width(q)))
-        }
+        (Some(g), Some(h)) => match (g, h) {
+            (None, None) => Some(Equal),
+            (Some(_), None) => Some(Less),
+            (None, Some(_)) => Some(Greater),
+            (Some(g), Some(h)) => (g == h).then_some(Equal),
+        },
         (None, Some(h)) => h.is_none_or(|h| p.head() == h).then_some(Less),
         (Some(_), None) => inner(q, p).map(Ordering::reverse),
         (None, None) => {
@@ -124,10 +179,16 @@ fn inner(p: &Expr, q: &Expr) -> Option<Ordering> {
             }
             let head = compare(p.head(), q.head())?;
             let (a, b) = (p.args(), q.args());
-            if a.len() != b.len() || a.iter().chain(b).any(|x| width(x) > 0) && a.iter().zip(b).any(|(x, y)| width(x) != width(y)) {
-                // One of them takes any number of arguments.
-                let wide = |v: &[Expr]| v.iter().map(width).max().unwrap_or(0);
-                return if wide(a) == wide(b) { None } else { both(head, wide(a).cmp(&wide(b))) };
+            if a.iter().chain(b).any(|x| run(x).none || run(x).many) {
+                return match (covers(a, b), covers(b, a)) {
+                    (true, true) => Some(head),
+                    (true, false) => both(head, Greater),
+                    (false, true) => both(head, Less),
+                    _ => None,
+                };
+            }
+            if a.len() != b.len() {
+                return None;
             }
             a.iter().zip(b).try_fold(head, |o, (x, y)| both(o, compare(x, y)?))
         }
@@ -135,7 +196,9 @@ fn inner(p: &Expr, q: &Expr) -> Option<Ordering> {
 }
 /// Patterns whose arguments are not the arguments of what they match.
 fn special(p: &Expr) -> bool {
-    matches!(p.head_sym(), Some(sym::ALTERNATIVES | sym::EXCEPT | sym::OPTIONAL | sym::REPEATED | sym::VERBATIM))
+    matches!(p.head_sym(), Some(
+        sym::ALTERNATIVES | sym::EXCEPT | sym::OPTIONAL | sym::REPEATED | sym::REPEATED_NULL | sym::VERBATIM | sym::BLANK_SEQ | sym::BLANK_NULL_SEQ | sym::PATTERN_SEQ | sym::ORDERLESS_SEQ | sym::OPTIONS_PATTERN | sym::KEY_VALUE_PATTERN
+    ))
 }
 fn both(a: Ordering, b: Ordering) -> Option<Ordering> {
     match (a, b) {

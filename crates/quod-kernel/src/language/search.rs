@@ -571,6 +571,11 @@ impl Resume for Repeat {
         if v == self.last {
             return Ok(Out::Done(v));
         }
+        if let Some(a) = v.args_if(sym::SEQUENCE) {
+            // They would come apart in a call.
+            cx.spend(a.len() as u64)?;
+            return Ok(Out::Eval(Expr::of(sym::SEQUENCE, a.iter().map(|x| Expr::fn2(sym::REPLACE_REPEATED, x.clone(), self.rules.clone())).collect())));
+        }
         self.n += 1;
         if self.n >= 65536 {
             return cx.refuse(Kind::Budget, "These rules were used 65536 times, and there is still something left that they fit. Do they ever come to an end?");

@@ -278,17 +278,7 @@ impl Kernel {
     /// Run `body` in the slots from `start`. If the caller has nothing left to do, its slots are given up first, so a
     /// tail call uses no space.
     pub(super) fn enter(&mut self, start: usize, body: Expr, look: Prov, rule: &Prov) -> R<Act> {
-        if let Some(Frame::Env { add, .. }) = self.frames.last_mut() {
-            add.join(&look);
-            self.env.drain(self.at..start);
-            self.eprov.drain(self.at..start);
-            self.open.join(&look);
-        } else {
-            let (prev, vals, open) = (std::mem::replace(&mut self.at, start) as u32, self.vals.len() as u32, self.open.clone());
-            // The body may assign: that this definition was chosen is a decision like any other.
-            self.open.join(&look);
-            self.push(Frame::Env { prev, vals, add: look, open })?;
-        }
+        self.frame(start, look, true)?;
         if !rule.is_none() {
             // The right side was derived under conditions on the pattern variables: check them for these arguments.
             let rule = rule.whole();
@@ -300,6 +290,26 @@ impl Kernel {
             return self.next_check(Box::new(Check { value, keep, todo, now: 0, fresh: false }));
         }
         Ok(Act::Eval(body))
+    }
+    /// The body of a `Module` or `With`.
+    pub(super) fn enter_scope(&mut self, start: usize, body: Expr, look: Prov) -> R<Act> {
+        self.frame(start, look, false)?;
+        Ok(Act::Eval(body))
+    }
+    fn frame(&mut self, start: usize, look: Prov, ends: bool) -> R<()> {
+        if let Some(Frame::Env { add, ends: here, .. }) = self.frames.last_mut() {
+            *here |= ends;
+            add.join(&look);
+            self.env.drain(self.at..start);
+            self.eprov.drain(self.at..start);
+            self.open.join(&look);
+        } else {
+            let (prev, vals, open) = (std::mem::replace(&mut self.at, start) as u32, self.vals.len() as u32, self.open.clone());
+            // The body may assign: that this definition was chosen is a decision like any other.
+            self.open.join(&look);
+            self.push(Frame::Env { prev, vals, ends, add: look, open })?;
+        }
+        Ok(())
     }
     /// The matcher of a complicated pattern stopped. `Err`: it does not match.
     pub(super) fn matched(&mut self, mut a: Box<Ask>, ev: Ev) -> R<Result<Act, Trial>> {

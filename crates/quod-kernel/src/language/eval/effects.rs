@@ -181,14 +181,24 @@ impl Kernel {
     /// Does `e` mention, itself or in the definitions of the names in it, anything that does more than give a value?
     /// With `names` the search goes on to the end and collects what is assigned.
     pub(super) fn effects(&self, e: &Expr, mut names: Option<&mut Vec<Sym>>) -> bool {
-        // Slots belong to the frame that is running; those in definitions have no value now.
-        let mut todo = vec![(e.clone(), true)];
+        // Slots belong to the frame that is running; those in definitions have no value now. The third part are the
+        // variables of the `Module`s and `Block`s around: what is assigned to them is forgotten at the end of the scope.
+        let mut todo: Vec<(Expr, bool, Vec<Sym>)> = vec![(e.clone(), true, vec![])];
         let mut seen: HashSet<Sym> = HashSet::new();
         let mut found = false;
-        while let Some((e, here)) = todo.pop() {
+        while let Some((e, here, own)) = todo.pop() {
             let value = |s: Sym| s.as_local().map_or_else(|| Some(Expr::symbol(s)), |i| if here { self.env.get(self.at + i).cloned() } else { None });
             work::spend(8);
             e.visit(&mut |t| {
+                if let (Some(sym::MODULE | sym::BLOCK), [l, body @ ..]) = (t.head_sym(), t.args()) {
+                    if names.is_some() && l.is_list() {
+                        todo.extend(l.args().iter().filter_map(|x| x.args().get(1)).map(|x| (x.clone(), here, own.clone())));
+                        let mut own = own.clone();
+                        own.extend(l.args().iter().filter_map(|x| x.as_sym().or_else(|| x.args().first()?.as_sym())));
+                        todo.extend(body.iter().map(|x| (x.clone(), here, own.clone())));
+                        return false;
+                    }
+                }
                 if let Some(s) = t.head_sym().filter(|s| self.attrs(*s) & attr::ACTS != 0) {
                     found = true;
                     if let Some(v) = &mut names {
@@ -196,7 +206,7 @@ impl Kernel {
                         assigned(s, t.args(), &mut to);
                         for x in to {
                             match x.as_sym().and_then(value).map(|x| x.as_sym()) {
-                                Some(s) => v.extend(s),
+                                Some(s) => v.extend(s.filter(|s| !own.contains(s))),
                                 // `Clear["tmp*"]`
                                 None if x.as_str().is_some() => v.extend(self.meant(std::slice::from_ref(x), false).unwrap_or_default()),
                                 None => {}
@@ -208,13 +218,13 @@ impl Kernel {
                 match value(s) {
                     Some(v) if v.as_sym().is_none() => {
                         if s.as_local().is_some() && !v.is_atom() {
-                            todo.push((v, false));
+                            todo.push((v, false, vec![]));
                         }
                     }
                     Some(v) => {
                         let s = v.as_sym().unwrap();
                         if let Some(d) = self.defs.get(s).filter(|_| seen.insert(s)) {
-                            todo.extend(d.bodies().filter(|x| !x.is_atom() || x.as_sym().is_some()).map(|x| (x.clone(), false)));
+                            todo.extend(d.bodies().filter(|x| !x.is_atom() || x.as_sym().is_some()).map(|x| (x.clone(), false, vec![])));
                         }
                     }
                     None => {}

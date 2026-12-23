@@ -125,7 +125,8 @@ enum Frame {
     Args { e: Expr, i: u32, base: u32, ver: u64 },
     Head { e: Expr },
     /// A definition or function is running in the slots from `Kernel::at`. `open` here and below: the register before.
-    Env { prev: u32, vals: u32, add: Prov, open: Prov },
+    /// `ends`: `Return` ends here. It passes through a `Module`.
+    Env { prev: u32, vals: u32, ends: bool, add: Prov, open: Prov },
     /// The definition that is running may turn out not to apply: then the rules after it are tried. `None` once it is
     /// known that it does.
     Late { base: u32, t: Option<Box<Trial>> },
@@ -292,7 +293,12 @@ impl Kernel {
             Ok(v) | Err(Stop::Return(v, None)) => Ok(Val::new(v, prov)),
             Err(Stop::Return(_, Some(h))) => Err(Refusal { kind: Kind::Input, text: format!("Return was to leave {}, and there is none around it that it could leave", h.text(60).0), at: None }),
             Err(Stop::Fail(v)) => Err(Refusal { kind: Kind::Input, text: format!("The condition {} stands where there is no rule for it", v.text(60).0), at: None }),
-            Err(Stop::Throw(v, _)) => {
+            Err(Stop::Throw(v, Some(t))) => {
+                let (v, t) = (v.text(60).0, t.text(60).0);
+                let text = format!("Throw[{v}, {t}] was used, and no Catch around it takes the tag {t}. Write Catch[..., {t}] around the part that is to end there");
+                Err(Refusal { kind: Kind::Input, text, at: None })
+            }
+            Err(Stop::Throw(v, None)) => {
                 let text = format!("Throw[{}] was used, and there is no Catch around it. Write Catch[...] around the part that is to end there", v.text(60).0);
                 Err(Refusal { kind: Kind::Input, text, at: None })
             }
@@ -1161,12 +1167,13 @@ impl Kernel {
             match f {
                 Frame::Floor => return Err(s),
                 Frame::Under { open, .. } | Frame::AndOr { open, .. } => self.open = open,
-                Frame::Env { prev, vals, open, .. } => {
+                Frame::Env { prev, vals, ends, open, .. } => {
                     self.open = open;
                     self.env.truncate(self.at);
                     self.eprov.truncate(self.at);
                     self.at = prev as usize;
-                    if let Stop::Return(v, None) = s {
+                    if let (Stop::Return(v, None), true) = (&s, ends) {
+                        let v = v.clone();
                         self.cut(vals as usize);
                         return Ok(Act::Ret(v));
                     }

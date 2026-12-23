@@ -18,7 +18,7 @@ impl Kernel {
             // How often a function given as an argument runs may depend on the other arguments.
             let p = self.vprov[base..].iter().fold(Prov::NONE, |s, p| s.and(&p.whole()));
             for v in self.vals[base..].to_vec() {
-                self.mark(&v, &p);
+                self.mark(&v, &p.clone().beside(&v));
             }
         }
         let mut proof = None;
