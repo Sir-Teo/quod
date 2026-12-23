@@ -48,6 +48,16 @@ fn real(f: fn(&C) -> C, inside: bool, x: &B) -> B {
 fn within(x: &B, lo: Option<i64>, hi: Option<i64>) -> bool {
     x.bounds().is_some_and(|(a, b)| lo.is_none_or(|l| a >= Rat::from(l)) && hi.is_none_or(|h| b <= Rat::from(h)))
 }
+/// The real cube root.
+fn cbrt(x: &B) -> B {
+    let root = |x: &B| (&x.ln() * &B::rat(&Rat::frac(1, 3))).exp();
+    match x.bounds() {
+        Some((lo, hi)) if lo.is_zero() && hi.is_zero() => x.clone(),
+        Some((lo, _)) if !lo.is_neg() && !lo.is_zero() => root(x),
+        Some((_, hi)) if hi.is_neg() => -root(&-x.clone()),
+        _ => B::unknown(),
+    }
+}
 macro_rules! elementary {
     ($($id:ident $n:literal $real:expr, $iv:expr, $ball:expr, $cball:expr, $slope:literal;)*) => {
         $(pub static $id: Elementary = Elementary::new($n, $real).iv($iv).ball($ball).complex(|z| middle(&($cball as fn(&C) -> C)(&point(z))).unwrap_or(c64(f64::NAN, f64::NAN))).complex_ball($cball).slope($slope, known);)*
@@ -68,6 +78,7 @@ elementary! {
     ARCSINH "ArcSinh" f64::asinh, |x| x.asinh(), |x| (x + &x.sqr().add_i(1).sqrt()).ln(), |z| (z + &z.sqr().add_i(1).sqrt()).ln(), "1/Sqrt[1+x^2]";
     ARCCOSH "ArcCosh" f64::acosh, |x| x.acosh(), |x| real(acosh, within(x, Some(1), None), x), acosh, "1/Sqrt[x^2-1]";
     ARCTANH "ArcTanh" f64::atanh, |x| x.atanh(), |x| (&x.add_i(1) / &(-x.add_i(-1))).ln().mul_2k(-1), |z| (&ln1(z) - &ln1(&-z.clone())).mul_2k(-1), "1/(1-x^2)";
+    CBRT "Cbrt" f64::cbrt, |x| Iv::new(x.lo().cbrt().next_down().next_down(), x.hi().cbrt().next_up().next_up()), cbrt, |z| if z.is_real() { C::real(cbrt(&z.re)) } else { C::unknown() }, "1/(3 Cbrt[x]^2)";
 }
 /// Rounding, parts and comparison: exact where the argument leaves no choice.
 pub struct Pieces {

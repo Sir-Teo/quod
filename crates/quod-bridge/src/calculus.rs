@@ -1,6 +1,6 @@
 //! Derivatives, integrals, limits, sums, decimals and equations: functions with an algorithm of their own around the old one.
 use crate::claims;
-use crate::old::{ask, judge, search, R};
+use crate::old::{ask, function, judge, search, R};
 use quod_check as check;
 use quod_engine::verdict::Grade as Old;
 use quod_engine::{arith::canon, numeric, verify};
@@ -32,6 +32,29 @@ fn slope(cx: &Cx, h: Sym, a: &[Expr], k: usize) -> Option<Expr> {
     let d = quod_expr::parse(cx.slopes(h, a.len())?[k]).ok()?;
     (d.head_sym() == Some(sym::FUNCTION)).then(|| Expr::apply(d, a.to_vec()))
 }
+/// Has the old engine no formula for the derivative of `h`? It has them for elementary functions and for Erf.
+fn no_old_slope(h: Sym) -> bool {
+    quod_engine::eval::builtin_info(h.name()).is_none() || h.name() == "Gamma"
+}
+/// Step functions have the slope 0, and none where they jump.
+fn jumps(cx: &mut Cx, f: &Expr, x: &Expr) -> Result<(), Stop> {
+    let mut at = vec![];
+    f.visit(&mut |t| {
+        if let ([u], Some(h)) = (t.args(), t.head_name()) {
+            if u.contains(x) {
+                let whole = |u: Expr| Expr::fn1(sym::NOT, Expr::call("Element", vec![u, Expr::sym("Integers")]));
+                match h {
+                    "Sign" => at.push(Expr::fn2(sym::UNEQUAL, u.clone(), Expr::from(0))),
+                    "Floor" | "Ceiling" => at.push(whole(u.clone())),
+                    "Round" => at.push(whole(Expr::of(sym::PLUS, vec![u.clone(), Expr::rat(Rat::frac(1, 2))]))),
+                    _ => {}
+                }
+            }
+        }
+        true
+    });
+    at.into_iter().try_for_each(|c| cx.need(c))
+}
 fn derive(cx: &mut Cx, a: &[Expr]) -> F {
     let f = &a[0];
     if a.len() > 2 {
@@ -39,10 +62,15 @@ fn derive(cx: &mut Cx, a: &[Expr]) -> F {
         return Ok(Found::Again(Expr::call("D", [vec![inner], a[2..].to_vec()].concat())));
     }
     let Some((x, n)) = a.get(1).map(|s| range(s).map_or((s.clone(), Some(1)), |(x, r)| (x.clone(), if let [n] = r { n.as_i64() } else { None }))) else { return Ok(Found::Nothing) };
+    match n {
+        Some(0) => return Ok(Found::Again(f.clone())),
+        Some(1) if a[1].is_list() => return Ok(Found::Again(Expr::fn2(sym::D, f.clone(), x))),
+        _ => {}
+    }
     // Functions that only the table knows stand for themselves while the old rules are applied around them.
     let mut names: Vec<(Expr, Expr)> = vec![];
     f.visit(&mut |t| {
-        let ours = t.head_sym().is_some_and(|h| t.contains(&x) && quod_engine::eval::builtin_info(h.name()).is_none() && cx.slopes(h, t.len()).is_some());
+        let ours = t.head_sym().is_some_and(|h| t.contains(&x) && cx.slopes(h, t.len()).is_some() && no_old_slope(h));
         if ours && !names.iter().any(|n| n.0 == *t) {
             names.push((t.clone(), Expr::apply(Expr::sym(&format!("\u{1}f{}", names.len())), vec![x.clone()])));
         }
@@ -52,6 +80,7 @@ fn derive(cx: &mut Cx, a: &[Expr]) -> F {
         let once = Expr::fn2(sym::D, f.clone(), x.clone());
         return Ok(Found::Again(Expr::fn2(sym::D, once, Expr::list(vec![x, Expr::from(k - 1)]))));
     }
+    jumps(cx, f, &x)?;
     let hidden = f.rebuild_with(&|t| names.iter().find(|n| n.0 == *t).map(|n| n.1.clone()), &mut |t| t);
     let Some((v, said)) = ask(cx, "D", &[hidden, a[1].clone()])? else { return Ok(Found::Nothing) };
     if names.is_empty() {
@@ -264,6 +293,9 @@ fn by_ends(cx: &mut Cx, f: &Expr, x: &Expr, p: &Expr, q: &Expr) -> Result<Option
     Ok(Some(Found::Weak(v, Basis::Certified)))
 }
 fn quadrature(cx: &mut Cx, a: &[Expr]) -> F {
+    if a.len() > 2 {
+        return Ok(Found::Nothing);
+    }
     let Some((x, [lo, hi])) = range(&a[1]).map(|(x, r)| (x.clone(), r)) else { return cx.refuse(Kind::Input, "NIntegrate needs a range such as {x, 0, 1}") };
     let (y, f) = within(cx, &x, &a[0])?;
     let (lo, hi) = (cx.value(lo)?, cx.value(hi)?);
@@ -272,8 +304,15 @@ fn quadrature(cx: &mut Cx, a: &[Expr]) -> F {
 
 // ---------- limits, series, sums ----------
 fn limit(cx: &mut Cx, a: &[Expr]) -> F {
-    if a.iter().any(|x| matches!(x.head_name(), Some("List"))) {
+    if a.len() < 2 || a.iter().any(|x| x.is_list()) {
         return Ok(Found::Nothing);
+    }
+    if let Some(o) = a.get(2) {
+        match o.args_if(sym::RULE) {
+            Some([n, p]) if n.is_sym("Assumptions") => return Ok(Found::Again(Expr::call("Assuming", vec![p.clone(), Expr::call("Limit", a[..2].to_vec())]))),
+            Some([n, d]) if n.is_sym("Direction") && (matches!(d.as_str(), Some("FromAbove" | "FromBelow" | "TwoSided" | "Reals")) || d.is_sym("FromAbove") || d.is_sym("FromBelow") || d.is_int(1) || d.is_int(-1) || d.is(sym::REALS)) => {}
+            _ => return cx.refuse(Kind::Unsupported, format!("Limit does not know what to do with {}", o.text(60).0)),
+        }
     }
     search(cx, "Limit", a)
 }
@@ -499,7 +538,14 @@ fn element(_: &mut Cx, a: &[Expr]) -> R {
         _ => Out::Same,
     })
 }
+/// `Power[a, b, c]` is a^(b^c).
+fn power(cx: &mut Cx, a: &[Expr]) -> R {
+    if a.len() == 2 { function(cx, "Power", a) } else { Ok(Out::Eval(Expr::fn2(sym::POWER, a[0].clone(), Expr::of(sym::POWER, a[1..].to_vec())))) }
+}
 fn fold(cx: &mut Cx, a: &[Expr]) -> R {
+    if a.len() < 2 {
+        return Ok(Out::Same);
+    }
     let Some([first, rest @ ..]) = a[1].args_if(sym::LIST) else { return if cx.is_open(&a[1]) { Ok(Out::Same) } else { cx.refuse(Kind::Input, "Fold needs a list with at least one element") } };
     Ok(Out::Eval(Expr::call("Fold", vec![a[0].clone(), first.clone(), Expr::list(rest.to_vec())])))
 }
@@ -520,14 +566,15 @@ pub const FUNCTIONS: &[Function] = &[
     f("D", "D[f, x] is the derivative; D[f, {x, n}] the n-th").args(2, usize::MAX).search(derive, claims::derivative).examples(&[("D[Sin[x^2],x]", "2 x Cos[x^2]"), ("D[BesselJ[0,x],x]", "(BesselJ[-1,x]-BesselJ[1,x])/2")]),
     f("Derivative", "f'[x] is the derivative of f at x").on_head(primed).examples(&[("Sin'[x]", "Cos[x]")]),
     f("Integrate", "Integrate[f, x] is an antiderivative; Integrate[f, {x, a, b}] the integral from a to b").args(2, usize::MAX).binds(bound).search(integral, claims::antiderivative).examples(&[("Integrate[x Exp[x],x]", "(x-1) E^x"), ("Integrate[Sin[x],{x,0,Pi}]", "2")]),
-    f("NIntegrate", "NIntegrate[f, {x, a, b}] is the integral as a decimal").args(2, 2).attrs(HOLD_ALL).binds(bound).search(quadrature, claims::never),
-    f("Limit", "Limit[f, x -> a]; Limit[f, x -> a, Direction -> \"FromAbove\"] from the right").args(2, 3).binds(approaching).search(limit, claims::never).examples(&[("Limit[Sin[x]/x,x->0]", "1")]),
+    f("NIntegrate", "NIntegrate[f, {x, a, b}] is the integral as a decimal").args(2, usize::MAX).attrs(HOLD_ALL).binds(bound).search(quadrature, claims::never),
+    f("Limit", "Limit[f, x -> a]; Limit[f, x -> a, Direction -> \"FromAbove\"] from the right").args(1, 3).binds(approaching).search(limit, claims::never).examples(&[("Limit[Sin[x]/x,x->0]", "1")]),
     f("Sum", "Sum[f, {k, a, b}] adds f for k from a to b").args(2, usize::MAX).attrs(HOLD_ALL).binds(bound).search(|cx, a| add_up(cx, "Sum", a), claims::sum).examples(&[("Sum[k,{k,1,n}]", "n (n+1)/2")]),
     f("Product", "Product[f, {k, a, b}] multiplies f for k from a to b").args(2, usize::MAX).attrs(HOLD_ALL).binds(bound).search(|cx, a| add_up(cx, "Product", a), claims::never).examples(&[("Product[k,{k,1,5}]", "120")]),
     f("Table", "several ranges").args(3, usize::MAX).attrs(HOLD_ALL).run(Basis::Exact, |_, a| nested("Table", a)).examples(&[("Table[i j,{i,2},{j,2}]", "{{1,2},{2,4}}")]),
     f("Do", "several ranges").args(3, usize::MAX).attrs(HOLD_ALL).run(Basis::Exact, |_, a| nested("Do", a)),
     f("Element", "Element[x, domain]: does x belong to Integers, Rationals, Reals or Complexes?").args(2, 2).run(Basis::Exact, element).examples(&[("Element[1/2,Integers]", "False")]),
-    f("Fold", "Fold[f, l] starts with the first element").args(2, 2).attrs(GENERIC).run(Basis::Exact, fold).examples(&[("Fold[g,{a,b,c}]", "g[g[a,b],c]")]),
+    f("Power", "a^b").args(2, usize::MAX).attrs(LISTABLE | NUMERIC).run(Basis::Exact, power).examples(&[("Power[2,3,2]", "512")]),
+    f("Fold", "Fold[f, l] starts with the first element").args(1, 2).attrs(GENERIC).run(Basis::Exact, fold).examples(&[("Fold[g,{a,b,c}]", "g[g[a,b],c]")]),
     f("ExpandAll", "multiplies out everywhere").args(1, 1).search(expand_all, claims::same).examples(&[("ExpandAll[Sin[x (x+1)]]", "Sin[x+x^2]")]),
     f("N", "N[e] is a decimal value; N[e, n] has n digits").args(1, 2).search(decimals, claims::digits).examples(&[("Round[10^8 N[Pi,10]]", "314159265")]),
     f("Solve", "Solve[equation, x] looks for exact solutions").args(1, 3).attrs(HOLD_FIRST).binds(unknowns).search(|cx, a| solve(cx, "Solve", a), claims::solutions).examples(&[("Solve[x^2==4,x]", "{{x->-2},{x->2}}")]),

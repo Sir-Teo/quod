@@ -23,6 +23,9 @@ fn switch(cx: &mut Cx, a: &[Expr]) -> R {
     let e = Expr::fn1(Expr::sym("Unevaluated").as_sym().unwrap(), a[0].clone());
     Ok(Out::Eval(cases(&a[1..], &|p| Expr::call("MatchQ", vec![e.clone(), p.clone()]), Expr::call("HoldForm", vec![Expr::call("Switch", a.to_vec())]))))
 }
+fn random(cx: &mut Cx, _: &[Expr]) -> R {
+    cx.refuse(Kind::Unsupported, "Random numbers are not part of Quod yet")
+}
 /// How many points of a curve are worked out.
 const SAMPLES: usize = 801;
 /// A picture: one line for each stretch on which the function has real values.
@@ -118,6 +121,9 @@ pub const FUNCTIONS: &[Function] = &[
         cx.note(a.iter().map(quod_engine::eval::text).collect::<String>());
         Ok(Out::Done(Expr::null()))
     }).examples(&[("Print[1]", "Null")]),
+    // Left standing, two of them would look like the same number.
+    Function::new("RandomInteger", "a random whole number").args(0, 2).run(Basis::Exact, random),
+    Function::new("RandomReal", "a random number").args(0, 2).run(Basis::Exact, random),
     Function::new("Plot", "Plot[f, {x, a, b}] draws the graph").args(2, 2).attrs(HOLD_ALL).run(Basis::Machine, plot),
     Function::new("Graphics", "a picture"),
     Function::new("Line", "a line through points"),

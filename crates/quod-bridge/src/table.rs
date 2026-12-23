@@ -17,8 +17,8 @@ macro_rules! rows {
 rows! { LISTS list 0;
     "Range" 1 3 "Range[n] is {1, ..., n}; Range[a, b, step] starts at a" "Range[2,6,2]" => "{2,4,6}";
     "Length" 1 1 "the number of elements" "Length[{a,b}]" => "2";
-    "First" 1 1 "the first element" "First[{a,b}]" => "a";
-    "Last" 1 1 "the last element" "Last[{a,b}]" => "b";
+    "First" 1 2 "the first element" "First[{a,b}]" => "a";
+    "Last" 1 2 "the last element" "Last[{a,b}]" => "b";
     "Rest" 1 1 "all but the first element" "Rest[{a,b,c}]" => "{b,c}";
     "Most" 1 1 "all but the last element" "Most[{a,b,c}]" => "{a,b}";
     "Take" 2 2 "Take[l, n] is the first n elements, or the last ones for negative n" "Take[{a,b,c},2]" => "{a,b}";
@@ -33,43 +33,44 @@ rows! { LISTS list 0;
     "DeleteDuplicates" 1 1 "keeps the first of equal elements" "DeleteDuplicates[{b,a,b}]" => "{b,a}";
     "Intersection" 1 any "the elements that all lists have" "Intersection[{a,b,c},{b,c,d}]" => "{b,c}";
     "Complement" 1 any "the elements of the first list that no other has" "Complement[{a,b,c},{b}]" => "{a,c}";
-    "Tally" 1 1 "the different elements and how often they occur" "Tally[{a,b,a}]" => "{{a,2},{b,1}}";
-    "Total" 1 1 "the sum of the elements" "Total[{1,2,x}]" => "3+x";
+    "Tally" 1 2 "the different elements and how often they occur" "Tally[{a,b,a}]" => "{{a,2},{b,1}}";
+    "Total" 1 2 "the sum of the elements" "Total[{1,2,x}]" => "3+x";
     "Accumulate" 1 1 "the sums of the first elements" "Accumulate[{1,2,3}]" => "{1,3,6}";
-    "Differences" 1 1 "each element minus the one before" "Differences[{1,4,9}]" => "{3,5}";
-    "Mean" 1 1 "the average" "Mean[{1,2,6}]" => "3";
-    "Median" 1 1 "the middle value" "Median[{1,9,2,8}]" => "5";
-    "Variance" 1 1 "the variance of a sample, with n - 1 in the denominator" "Variance[{1,2,3}]" => "1";
-    "StandardDeviation" 1 1 "the square root of the variance" "StandardDeviation[{1,3,5}]" => "2";
-    "Partition" 2 2 "Partition[l, n] cuts a list into pieces of length n" "Partition[{a,b,c,d},2]" => "{{a,b},{c,d}}";
+    "Differences" 1 2 "each element minus the one before" "Differences[{1,4,9}]" => "{3,5}";
+    "Mean" 1 2 "the average" "Mean[{1,2,6}]" => "3";
+    "Median" 1 2 "the middle value" "Median[{1,9,2,8}]" => "5";
+    "Variance" 1 2 "the variance of a sample, with n - 1 in the denominator" "Variance[{1,2,3}]" => "1";
+    "StandardDeviation" 1 2 "the square root of the variance" "StandardDeviation[{1,3,5}]" => "2";
+    "Partition" 2 4 "Partition[l, n] cuts a list into pieces of length n" "Partition[{a,b,c,d},2]" => "{{a,b},{c,d}}";
     "Position" 2 2 "where an element occurs" "Position[{a,b,a},a]" => "{{1},{3}}";
-    "Permutations" 1 1 "all orders of the elements" "Permutations[{a,b}]" => "{{a,b},{b,a}}";
+    "Permutations" 1 2 "all orders of the elements" "Permutations[{a,b}]" => "{{a,b},{b,a}}";
     "Subsets" 1 2 "all ways to choose elements; Subsets[l, {k}] chooses k" "Subsets[{a,b}]" => "{{},{a},{b},{a,b}}", "Subsets[{a,b,c},{2}]" => "{{a,b},{a,c},{b,c}}";
-    "Tuples" 2 2 "Tuples[l, n] is every list of n elements of l" "Tuples[{0,1},2]" => "{{0,0},{0,1},{1,0},{1,1}}";
+    "Tuples" 1 2 "Tuples[l, n] is every list of n elements of l" "Tuples[{0,1},2]" => "{{0,0},{0,1},{1,0},{1,1}}";
     "Transpose" 1 1 "rows become columns" "Transpose[{{1,2},{3,4}}]" => "{{1,3},{2,4}}";
     "MemberQ" 2 2 "MemberQ[l, p]: does an element match p?" "MemberQ[{1,2},2]" => "True";
-    "Cases" 2 2 "Cases[l, p] is the elements that match p" "Cases[{1,a,2},_Integer]" => "{1,2}";
-    "Count" 2 2 "Count[l, p] is how many elements match p" "Count[{1,a,2},_Integer]" => "2";
-    "DeleteCases" 2 2 "DeleteCases[l, p] leaves out the elements that match p" "DeleteCases[{1,a,2},_Integer]" => "{a}";
-    "Select" 2 3 "Select[l, f] is the elements for which f gives True" "Select[{1,2,3,4},EvenQ]" => "{2,4}";
-    "SortBy" 2 2 "SortBy[l, f] sorts by the values of f" "SortBy[{3,-1,2},Abs]" => "{-1,2,3}";
-    "GroupBy" 2 2 "GroupBy[l, f] collects the elements with equal values of f" "GroupBy[{1,2,3},EvenQ]" => "{False->{1,3},True->{2}}";
-    "MaximalBy" 2 2 "the elements with the greatest value of a function" "MaximalBy[{1,-3,2},Abs]" => "{-3}";
-    "MinimalBy" 2 2 "the elements with the smallest value of a function" "MinimalBy[{1,-3,2},Abs]" => "{1}";
+    "Cases" 1 3 "Cases[l, p] is the elements that match p" "Cases[{1,a,2},_Integer]" => "{1,2}";
+    "Count" 1 3 "Count[l, p] is how many elements match p" "Count[{1,a,2},_Integer]" => "2";
+    "DeleteCases" 1 3 "DeleteCases[l, p] leaves out the elements that match p" "DeleteCases[{1,a,2},_Integer]" => "{a}";
+    "Select" 1 3 "Select[l, f] is the elements for which f gives True" "Select[{1,2,3,4},EvenQ]" => "{2,4}";
+    "SortBy" 1 2 "SortBy[l, f] sorts by the values of f" "SortBy[{3,-1,2},Abs]" => "{-1,2,3}";
+    "GroupBy" 2 3 "GroupBy[l, f] collects the elements with equal values of f" "GroupBy[{1,2,3},EvenQ]" => "{False->{1,3},True->{2}}";
+    "MaximalBy" 2 3 "the elements with the greatest value of a function" "MaximalBy[{1,-3,2},Abs]" => "{-3}";
+    "MinimalBy" 2 3 "the elements with the smallest value of a function" "MinimalBy[{1,-3,2},Abs]" => "{1}";
     "Counts" 1 1 "the different elements with how often they occur" "Counts[{a,b,a}]" => "{{a,2},{b,1}}";
 }
 rows! { MAPS over GENERIC;
-    "Apply" 2 2 "Apply[f, l] is f with the elements as arguments" "Apply[Plus,{1,2,3}]" => "6";
+    "Apply" 1 3 "Apply[f, l] is f with the elements as arguments" "Apply[Plus,{1,2,3}]" => "6";
+    "Map" 1 3 "Map[f, l] applies f to every element" "Map[Abs,{-1,2}]" => "{1,2}";
     "MapApply" 2 2 "MapApply[f, l] applies f to the elements of each element" "MapApply[g,{{1,2},{3,4}}]" => "{g[1,2],g[3,4]}";
     "MapIndexed" 2 2 "MapIndexed[f, l] gives f each element and its place" "MapIndexed[g,{a,b}]" => "{g[a,{1}],g[b,{2}]}";
-    "MapThread" 2 2 "MapThread[f, {l1, l2}] takes the arguments of f from several lists" "MapThread[g,{{a,b},{c,d}}]" => "{g[a,c],g[b,d]}";
-    "Array" 2 2 "Array[f, n] is {f[1], ..., f[n]}" "Array[g,2]" => "{g[1],g[2]}";
+    "MapThread" 2 3 "MapThread[f, {l1, l2}] takes the arguments of f from several lists" "MapThread[g,{{a,b},{c,d}}]" => "{g[a,c],g[b,d]}";
+    "Array" 2 3 "Array[f, n] is {f[1], ..., f[n]}" "Array[g,2]" => "{g[1],g[2]}";
 }
 rows! { REPEATED define GENERIC;
     "NestList" 3 3 "NestList[f, x, n] is {x, f[x], f[f[x]], ...}" "NestList[2 #&,1,3]" => "{1,2,4,8}";
-    "FoldList" 3 3 "FoldList[f, x, l] is the results on the way of Fold" "FoldList[Plus,0,{1,2,3}]" => "{0,1,3,6}";
-    "FixedPoint" 2 3 "FixedPoint[f, x] applies f until nothing changes" "FixedPoint[Floor[#/2]&,9]" => "0";
-    "NestWhile" 3 3 "NestWhile[f, x, t] applies f while t gives True" "NestWhile[#/2&,12,EvenQ]" => "3";
+    "FoldList" 1 3 "FoldList[f, x, l] is the results on the way of Fold" "FoldList[Plus,0,{1,2,3}]" => "{0,1,3,6}";
+    "FixedPoint" 1 3 "FixedPoint[f, x] applies f until nothing changes" "FixedPoint[Floor[#/2]&,9]" => "0";
+    "NestWhile" 3 6 "NestWhile[f, x, t] applies f while t gives True" "NestWhile[#/2&,12,EvenQ]" => "3";
 }
 rows! { STRUCTURE define 0;
     "ConstantArray" 2 2 "ConstantArray[x, n] is a list of n times x" "ConstantArray[a,3]" => "{a,a,a}";
@@ -78,12 +79,14 @@ rows! { STRUCTURE define 0;
     "FreeQ" 2 2 "FreeQ[e, p]: is there no part that matches p?" "FreeQ[x^2,y]" => "True";
     "ReplaceRepeated" 2 2 "e //. rules applies rules until nothing changes" "a//.{a->b,b->3}" => "3";
     "Identity" 1 1 "gives its argument" "Identity[x]" => "x";
-    "UnsameQ" 1 any "a =!= b" "a=!=b" => "True";
+    "UnsameQ" 0 any "a =!= b" "a=!=b" => "True";
     "IntegerQ" 1 1 "is it a whole number?" "IntegerQ[3]" => "True";
     "NumberQ" 1 1 "is it a number written out?" "NumberQ[Pi]" => "False";
     "NumericQ" 1 1 "does it have a numeric value?" "NumericQ[Pi]" => "True";
     "ListQ" 1 1 "is it a list?" "ListQ[{}]" => "True";
     "AtomQ" 1 1 "does it have no parts?" "AtomQ[x]" => "True";
+    "Positive" 1 1 "is it a positive number?" "Positive[3]" => "True";
+    "Negative" 1 1 "is it a negative number?" "Negative[3]" => "False";
     "StringQ" 1 1 "is it text?" "StringQ[\"a\"]" => "True";
     "EvenQ" 1 1 "is it an even number?" "EvenQ[4]" => "True";
     "OddQ" 1 1 "is it an odd number?" "OddQ[4]" => "False";
@@ -105,17 +108,17 @@ rows! { WHOLE define 0;
     "IntegerDigits" 1 3 "the digits of a whole number; IntegerDigits[n, b] in base b" "IntegerDigits[1203]" => "{1,2,0,3}", "IntegerDigits[5,2]" => "{1,0,1}";
     "FromDigits" 1 2 "the number with these digits" "FromDigits[{1,0,1},2]" => "5";
     "Rationalize" 1 2 "a fraction near a decimal number" "Rationalize[0.25]" => "1/4";
-    "Prime" 1 1 "Prime[n] is the n-th prime number" "Prime[10]" => "29";
-    "PrimePi" 1 1 "how many prime numbers there are up to x" "PrimePi[100]" => "25";
+    "Prime" 1 2 "Prime[n] is the n-th prime number" "Prime[10]" => "29";
+    "PrimePi" 1 2 "how many prime numbers there are up to x" "PrimePi[100]" => "25";
     "NextPrime" 1 2 "the next prime number" "NextPrime[13]" => "17";
     "Divisors" 1 1 "the numbers that divide n" "Divisors[12]" => "{1,2,3,4,6,12}";
     "DivisorSigma" 2 2 "DivisorSigma[k, n] is the sum of the k-th powers of the divisors" "DivisorSigma[1,6]" => "12";
     "EulerPhi" 1 1 "how many numbers up to n share no factor with n" "EulerPhi[12]" => "4";
     "MoebiusMu" 1 1 "0 if a square divides n, and otherwise 1 or -1 for an even or odd number of prime factors" "MoebiusMu[30]" => "-1";
     "PowerMod" 3 3 "PowerMod[a, b, m] is the remainder of a^b on division by m" "PowerMod[2,10,7]" => "2";
-    "Quotient" 2 2 "Quotient[a, b] is how often b fits into a" "Quotient[17,5]" => "3";
+    "Quotient" 2 3 "Quotient[a, b] is how often b fits into a" "Quotient[17,5]" => "3";
     "Binomial" 2 2 "Binomial[n, k] is the number of ways to choose k of n things" "Binomial[5,2]" => "10";
-    "Fibonacci" 1 1 "the Fibonacci numbers 1, 1, 2, 3, 5, ..." "Fibonacci[10]" => "55";
+    "Fibonacci" 1 2 "the Fibonacci numbers 1, 1, 2, 3, 5, ..." "Fibonacci[10]" => "55";
 }
 macro_rules! functions {
     ($($n:literal $lo:literal $hi:literal $f:ident [$($d:literal),*] $domain:literal $usage:literal $($q:literal => $a:literal),*;)*) => {
@@ -142,12 +145,11 @@ functions! {
     "ArcTanh" 1 1 ARCTANH ["1/(1-#^2)&"] "#^2 != 1 &" "the inverse of Tanh" "ArcTanh[0]" => "0";
     "Log" 1 2 L ["1/#&"] "# != 0 &" "Log[x] is the natural logarithm; Log[b, x] is the logarithm to base b" "Log[E^2]" => "2", "Log[2,8]" => "3";
     "Exp" 1 1 X ["Exp[#]&"] "" "Exp[x] is E^x" "Exp[Log[3]]" => "3";
+    "Cbrt" 1 1 CBRT ["1/(3 Cbrt[#]^2)&"] "Element[#, Reals] &" "the real cube root" "Cbrt[-8]" => "-2";
 }
 use quod_code::{COS as K, EXP as X, LOG as L, SIN as S};
 rows! { PLAIN function LISTABLE | NUMERIC;
     "Sqrt" 1 1 "the square root" "Sqrt[8]" => "2 Sqrt[2]";
-    "Power" 2 2 "a^b" "8^(1/3)" => "2";
-    "Cbrt" 1 1 "the real cube root" "Cbrt[-8]" => "-2";
     "Abs" 1 1 "the absolute value" "Abs[-3]" => "3";
     "Re" 1 1 "the real part" "Re[2+3 I]" => "2";
     "Im" 1 1 "the imaginary part" "Im[2+3 I]" => "3";
@@ -170,6 +172,11 @@ pieces! {
     "Sign" 1 1 SIGN "-1, 0 or 1" "Sign[-3]" => "-1";
     "Mod" 2 3 MOD "Mod[a, b] is the remainder of a on division by b, with the sign of b" "Mod[17,5]" => "2";
 }
+macro_rules! names {
+    ($($n:literal)*) => { &[$(Function::new($n, "a name that other functions understand")),*] };
+}
+/// They have no rule and are not free for other uses.
+pub const NAMES: &[Function] = names!["Integer" "Real" "Rational" "Complex" "String" "Symbol" "All" "Automatic" "None" "Direction" "FromAbove" "FromBelow" "HoldPattern" "Verbatim" "Except" "Optional" "Alternatives" "C" "O" "Out" "Slot" "SlotSequence" "Sequence"];
 const fn extreme(name: &'static str, usage: &'static str, f: &'static dyn quod_code::Numeric) -> Function {
     Function::new(name, usage).numeric(f).whole_lists().attrs(FLAT | ORDERLESS)
 }
@@ -188,17 +195,17 @@ macro_rules! searches {
     (@ $how:ident) => { $how };
 }
 searches! {
-    "Simplify" 1 2 LISTABLE, claims::same, form, "a simpler form" "Simplify[Sin[x]^2+Cos[x]^2]" => "1";
-    "FullSimplify" 1 2 0, claims::same, form, "a simpler form" "FullSimplify[Sin[x]^2+Cos[x]^2]" => "1";
-    "Expand" 1 1 LISTABLE, claims::same, form, "multiplies out" "Expand[(x+1)^2]" => "1+2 x+x^2";
-    "Factor" 1 1 LISTABLE, claims::same, form, "writes a polynomial as a product" "Factor[x^2-1]" => "(x-1) (x+1)";
+    "Simplify" 1 3 LISTABLE, claims::same, form, "a simpler form" "Simplify[Sin[x]^2+Cos[x]^2]" => "1";
+    "FullSimplify" 1 3 0, claims::same, form, "a simpler form" "FullSimplify[Sin[x]^2+Cos[x]^2]" => "1";
+    "Expand" 1 3 LISTABLE, claims::same, form, "multiplies out" "Expand[(x+1)^2]" => "1+2 x+x^2";
+    "Factor" 1 3 LISTABLE, claims::same, form, "writes a polynomial as a product" "Factor[x^2-1]" => "(x-1) (x+1)";
     "Together" 1 1 LISTABLE, claims::same, form, "puts everything over one denominator" "Together[1/x+1/y]" => "(x+y)/(x y)";
     "Cancel" 1 1 0, claims::same, form, "removes common factors" "Cancel[(x^2-1)/(x-1)]" => "x+1";
     "Apart" 1 2 LISTABLE, claims::same, form, "partial fractions" "Apart[1/(x (x+1))]" => "1/x-1/(x+1)";
     "TrigExpand" 1 1 0, claims::same, form, "sines and cosines of sums and multiples written out" "TrigExpand[Sin[2 x]]" => "2 Sin[x] Cos[x]";
     "TrigReduce" 1 1 0, claims::same, form, "products of sines and cosines written as sums" "TrigReduce[2 Sin[x] Cos[x]]" => "Sin[2 x]";
     "TrigFactor" 1 1 0, claims::same, form, "sines and cosines written as a product" "TrigFactor[Sin[2 x]]" => "2 Sin[x] Cos[x]";
-    "Collect" 2 2 0, claims::same, form, "Collect[p, x] sorts by powers of x" "Collect[a x+b x+c,x]" => "c+(a+b) x";
+    "Collect" 2 3 0, claims::same, form, "Collect[p, x] sorts by powers of x" "Collect[a x+b x+c,x]" => "c+(a+b) x";
     "Normal" 1 1 0, claims::never, "a series without its remainder" "Normal[Series[Exp[x],{x,0,2}]]" => "1+x+x^2/2";
     "Numerator" 1 1 0, claims::never, "what stands above the line" "Numerator[x/y]" => "x";
     "Denominator" 1 1 0, claims::never, "what stands below the line" "Denominator[x/y]" => "y";
@@ -207,9 +214,9 @@ searches! {
     "Exponent" 2 2 0, claims::never, "the highest power of x" "Exponent[1+3 x^2,x]" => "2";
     "PolynomialGCD" 2 any 0, claims::never, "the greatest common divisor of polynomials" "PolynomialGCD[x^2-1,x^2-2 x+1]" => "x-1";
     "PolynomialLCM" 2 any 0, claims::never, "the least common multiple of polynomials" "Expand[PolynomialLCM[x-1,x+1]]" => "x^2-1";
-    "PolynomialQuotient" 3 3 0, claims::never, "the quotient of a division of polynomials" "PolynomialQuotient[x^2+1,x+1,x]" => "x-1";
-    "PolynomialRemainder" 3 3 0, claims::never, "the remainder of a division of polynomials" "PolynomialRemainder[x^2+1,x+1,x]" => "2";
-    "GroebnerBasis" 2 2 0, claims::never, "a Groebner basis for the given order of the variables" "GroebnerBasis[{x+y-1,x-y},{x,y}]" => "{2 y-1,2 x-1}";
+    "PolynomialQuotient" 2 3 0, claims::never, "the quotient of a division of polynomials" "PolynomialQuotient[x^2+1,x+1,x]" => "x-1";
+    "PolynomialRemainder" 2 3 0, claims::never, "the remainder of a division of polynomials" "PolynomialRemainder[x^2+1,x+1,x]" => "2";
+    "GroebnerBasis" 2 3 0, claims::never, "a Groebner basis for the given order of the variables" "GroebnerBasis[{x+y-1,x-y},{x,y}]" => "{2 y-1,2 x-1}";
     "FindRoot" 2 2 0, claims::never, "FindRoot[f, {x, x0}] looks for a zero near x0";
     "TangentLine" 3 3 0, claims::tangent, "TangentLine[f, x, a] is the tangent of the graph of f at x = a" "TangentLine[x^2,x,1]" => "y==2 x-1";
     "Series" 2 2 0, claims::never, "Series[f, {x, a, n}] is the expansion of f about x = a up to order n";
@@ -225,7 +232,7 @@ searches! {
     "MatrixRank" 1 1 0, claims::never, "the rank" "MatrixRank[{{1,2},{2,4}}]" => "1";
     "NullSpace" 1 1 0, claims::never, "vectors that span the solutions of m.x == 0" "NullSpace[{{1,2},{2,4}}]" => "{{-2,1}}";
     "MatrixPower" 2 2 0, claims::never, "MatrixPower[m, n]" "MatrixPower[{{1,1},{0,1}},5]" => "{{1,5},{0,1}}";
-    "Norm" 1 1 0, claims::never, "the length of a vector" "Norm[{3,4}]" => "5";
+    "Norm" 1 2 0, claims::never, "the length of a vector" "Norm[{3,4}]" => "5";
     "FactorInteger" 1 1 LISTABLE, claims::factor_integer, "the prime factors and their exponents" "FactorInteger[12]" => "{{2,2},{3,1}}";
     "PrimeQ" 1 1 LISTABLE, claims::prime_q, "is it a prime number?" "PrimeQ[7]" => "True";
     "GCD" 0 any LISTABLE | FLAT | ORDERLESS, claims::gcd, "the greatest common divisor" "GCD[12,18]" => "6";

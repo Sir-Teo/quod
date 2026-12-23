@@ -36,6 +36,7 @@ pub const PACKAGES: &[Package] = &[
     package("functions of functions", table::MAPS),
     package("repetition", table::REPEATED),
     package("expressions", table::STRUCTURE),
+    package("names", table::NAMES),
     package("algebra", table::SEARCHES),
     package("calculus", calculus::FUNCTIONS),
     package("comparisons", calculus::COMPARISONS),

@@ -56,11 +56,15 @@ pub fn define(cx: &mut Cx, name: &str, a: &[Expr]) -> R {
 }
 /// The same for functions that take a list apart. A name that may still stand for a list is left alone.
 pub fn list(cx: &mut Cx, name: &str, a: &[Expr]) -> R {
-    if a.first().is_some_and(|x| cx.is_open(x)) { Ok(Out::Same) } else { define(cx, name, a) }
+    // `Flatten` counts levels.
+    let odd = name == "Flatten" && a.get(1).is_some_and(|n| n.as_i64().is_none() && !n.is(sym::INFINITY));
+    if odd || a.first().is_some_and(|x| cx.is_open(x)) { Ok(Out::Same) } else { define(cx, name, a) }
 }
 /// Functions that are given a function first and then a list.
 pub fn over(cx: &mut Cx, name: &str, a: &[Expr]) -> R {
-    if a.get(1).is_some_and(|x| cx.is_open(x)) { Ok(Out::Same) } else { define(cx, name, a) }
+    // `Array` counts, and takes no list of counts.
+    let odd = name == "Array" && a.get(1).is_some_and(|n| n.as_i64().is_none());
+    if odd || a.get(1).is_some_and(|x| cx.is_open(x)) { Ok(Out::Same) } else { define(cx, name, a) }
 }
 /// Mathematical functions: what they become is an identity, so it is shown to the checker, and the result is as good as
 /// what the checker says.
@@ -110,6 +114,7 @@ pub fn search(cx: &mut Cx, name: &str, a: &[Expr]) -> Result<Found, Stop> {
 /// Another way to write the first argument. If there is no better one, it is its own.
 pub fn form(cx: &mut Cx, name: &str, a: &[Expr]) -> Result<Found, Stop> {
     if let [e, p] = a {
+        // `name[e, x]` for other functions is a question about `x`.
         if name.ends_with("Simplify") {
             return Ok(Found::Again(Expr::call("Assuming", vec![p.clone(), Expr::call(name, vec![e.clone()])])));
         }

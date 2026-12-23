@@ -76,11 +76,52 @@ fn examples() {
 #[test]
 fn every_function_has_an_example_or_a_reason() {
     // Decimals and pictures are compared elsewhere; the others stand for themselves.
-    let without = ["NIntegrate", "NSolve", "FindRoot", "Series", "Eigenvectors", "Eigensystem", "Do", "Plot", "PhysicalConstant", "Equal", "Unequal", "Less", "LessEqual", "Greater", "GreaterEqual"];
+    let without = ["NIntegrate", "NSolve", "FindRoot", "Series", "Eigenvectors", "Eigensystem", "Do", "Plot", "RandomInteger", "RandomReal", "PhysicalConstant", "Equal", "Unequal", "Less", "LessEqual", "Greater", "GreaterEqual"];
     for f in quod_bridge::PACKAGES.iter().flat_map(|p| p.functions) {
         assert!(!f.shown().is_empty() || f.is_inert() || without.contains(&f.name()), "{} has no example", f.name());
         assert!(!f.usage().is_empty(), "{} has no usage", f.name());
     }
+}
+/// Nothing that the old engine has a function for is lost. Fewer numbers of arguments are taken only where the old
+/// engine did not look at the others, which is worse than saying so, or left the call as it was.
+#[test]
+fn the_old_functions_are_all_here() {
+    let all = entries();
+    let mut bad = vec![];
+    for name in quod_engine::eval::builtins() {
+        let (lo, hi, _) = quod_engine::eval::builtin_info(name).unwrap();
+        let ours: Vec<(usize, usize)> = all.iter().filter(|f| f.name() == name).map(|f| f.arity()).collect();
+        let lost: Vec<u8> = (lo..=hi.min(lo + 4)).filter(|n| !ours.iter().any(|a| a.0 <= *n as usize && *n as usize <= a.1)).collect();
+        let ignored = ["Eigenvalues", "Eigenvectors", "Eigensystem", "FactorInteger", "EulerPhi", "MoebiusMu", "Divisors", "DeleteDuplicates", "Transpose", "N", "Expand", "ExpandAll", "Factor", "Apart", "DSolve", "Series", "Plot", "Catch", "Throw"];
+        if !lost.is_empty() && !(ignored.contains(&name) && !ours.is_empty()) {
+            bad.push(format!("{name} with {lost:?} arguments"));
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+/// An argument that a function does not know must not be passed over in silence.
+#[test]
+fn no_argument_is_ignored() {
+    on_a_big_stack(|| {
+        let mut bad = vec![];
+        for f in quod_bridge::PACKAGES.iter().flat_map(|p| p.functions).filter(|f| f.arity().1 < usize::MAX) {
+            for (q, _) in f.shown() {
+                let e = parse(q).unwrap();
+                if e.head_name() != Some(f.name()) || e.len() == f.arity().1 || f.name().ends_with("Simplify") {
+                    continue;
+                }
+                let mut k = Kernel::new(TABLE.clone());
+                // `Simplify` takes assumptions there, and `odd` is a statement that may be true.
+                let odd = Expr::sym("odd");
+                let more = Expr::apply(e.head().clone(), [e.args().to_vec(), vec![odd.clone()]].concat());
+                let (x, y) = (k.answer(&e, Limits::default()), k.answer(&more, Limits::default()));
+                if y.value().is_ok_and(|y| x.value() == Ok(y)) {
+                    bad.push(format!("{more} is the same as {e}"));
+                }
+            }
+        }
+        assert!(bad.is_empty(), "{}", bad.join("\n"));
+    });
 }
 /// By the mean value theorem `f(x+h) - f(x-h)` is `2h` times a value of the derivative between the two points. Both sides
 /// are bounds that are certain, so a formula whose bounds miss the quotient is wrong.
