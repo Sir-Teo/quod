@@ -33,10 +33,11 @@ pub struct Verdict {
     /// What the proof needs beyond both sides being defined. Must be shown.
     pub conditions: Vec<Expr>,
     proof: Option<Proof>,
+    against: bool,
 }
 impl Verdict {
     fn new(grade: Grade, reason: impl Into<String>) -> Verdict {
-        Verdict { grade, reason: reason.into(), conditions: vec![], proof: None }
+        Verdict { grade, reason: reason.into(), conditions: vec![], proof: None, against: false }
     }
     pub fn grade(&self) -> Grade {
         self.grade
@@ -68,6 +69,16 @@ impl Verdict {
     }
     pub fn unverified(reason: impl Into<String>) -> Verdict {
         Verdict::new(Grade::Unverified, reason)
+    }
+    /// An independent test gives something else.
+    pub fn against(reason: impl Into<String>) -> Verdict {
+        Verdict::unverified(reason).contradicted()
+    }
+    pub fn contradicted(self) -> Verdict {
+        Verdict { against: true, ..self }
+    }
+    pub fn is_contradicted(&self) -> bool {
+        self.against
     }
     /// Nothing is claimed.
     pub fn none(reason: impl Into<String>) -> Verdict {

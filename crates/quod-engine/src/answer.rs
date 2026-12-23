@@ -63,7 +63,7 @@ fn eqn(a: &Expr, b: &Expr) -> Expr {
     Expr::call("Equal", vec![a.clone(), b.clone()])
 }
 
-fn title(h: &str) -> &str {
+pub fn title(h: &str) -> &str {
     match h {
         "D" => "Derivative",
         "Integrate" => "Integral",
@@ -127,7 +127,7 @@ fn window(e: &Expr, x: &Expr) -> (f64, f64) {
 }
 
 // ---------- the answer ----------
-fn no_answer(h: &str) -> String {
+pub fn no_answer(h: &str) -> String {
     match h {
         "Integrate" => "No closed form was found. That is not a proof that none exists.",
         "Limit" => "This limit could not be determined.",
@@ -228,7 +228,7 @@ pub fn answer(en: &mut Engine, src: &str) -> Result<Answer, String> {
         }
     }
 }
-fn short(v: &Rat) -> String {
+pub fn short(v: &Rat) -> String {
     let e = Expr::rat(v.clone());
     if v.is_int() && v.num().to_string().len() < 16 {
         return v.num().to_string();
@@ -562,7 +562,7 @@ fn spelled_out(e: &Expr) -> Expr {
     })
 }
 /// Significant digits needed to write q as a terminating decimal.
-fn places(q: &Rat) -> Option<u32> {
+pub fn places(q: &Rat) -> Option<u32> {
     let ten = Rat::from(10);
     let k = (1..=60).find(|k| (q * &ten.pow(*k)).is_int())?;
     Some((q * &ten.pow(k)).num().abs().to_string().len() as u32)
@@ -635,7 +635,7 @@ fn related(en: &mut Engine, e: &Expr) -> Vec<Related> {
 }
 
 // ---------- JSON ----------
-fn js(t: &str) -> String {
+pub fn js(t: &str) -> String {
     let mut o = String::with_capacity(t.len() + 2);
     o.push('"');
     for c in t.chars() {

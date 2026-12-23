@@ -77,6 +77,14 @@ impl<'h> Engine<'h> {
     pub fn hosted(host: Host<'h>) -> Engine<'h> {
         Engine { host: Some(host), ..Engine::new() }
     }
+    /// The value of a call whose arguments are values already, or `None` if it stands for itself. The arguments are
+    /// brought into this engine's own normal form first, so that the order of a sum does not count as a change.
+    pub fn lend(&mut self, name: &str, args: &[Expr]) -> Result<Option<Expr>, String> {
+        let held = hold(name) == 2;
+        let args = args.iter().map(|x| if held { Ok(x.clone()) } else { self.run(x) }).collect::<Result<_, _>>()?;
+        let now = Expr::call(name, args);
+        self.run(&now).map(|v| Some(v).filter(|v| *v != now))
+    }
     fn ask(&mut self, e: &Expr) -> Option<R> {
         let v = self.host.as_mut()?(e);
         Some(v.map_or_else(|| err("This computation was stopped"), Ok))
