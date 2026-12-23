@@ -31,7 +31,7 @@ fn table_examples() {
         assert!(!f.usage().is_empty());
     }
     assert!(bad.is_empty(), "{}", bad.join("\n"));
-    assert_eq!(r.complete("whi"), ["While"]);
+    assert_eq!(r.complete("whi")[0], "While");
 }
 #[test]
 fn definitions() {

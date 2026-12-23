@@ -248,14 +248,19 @@ fn over(cx: &mut Cx, a: &[Val], f: fn(&mut Cx, &Val, &[Expr]) -> Result<Val, Sto
         let rows: Result<Vec<Val>, Stop> = v.els().map(|x| f(cx, &x, &keys)).collect();
         return value(cx, list(rows?, v.prov().level()));
     }
-    let Some(p) = pairs_of(cx, v, "This function")? else { return Ok(Out::Same) };
-    let r = f(cx, &association(p, v.prov().level()), &keys)?;
+    let r = if v.expr().as_assoc().is_some() {
+        f(cx, v, &keys)?
+    } else {
+        let Some(p) = pairs_of(cx, v, "This function")? else { return Ok(Out::Same) };
+        f(cx, &association(p, v.prov().level()), &keys)?
+    };
     value(cx, r)
 }
 fn take(cx: &mut Cx, v: &Val, keys: &[Expr]) -> Result<Val, Stop> {
     let a = v.expr().as_assoc().expect("an association");
     let mut out = vec![];
     for k in keys {
+        cx.spend(16)?;
         match a.position(k) {
             Some(j) => out.push((k.clone(), v.el(j))),
             None => not_found(cx, v.expr(), k)?,
@@ -266,8 +271,12 @@ fn take(cx: &mut Cx, v: &Val, keys: &[Expr]) -> Result<Val, Stop> {
 /// The association without these keys.
 pub(super) fn without(cx: &mut Cx, v: &Val, keys: &[Expr]) -> Result<Val, Stop> {
     let a = v.expr().as_assoc().expect("an association");
-    let mut out: Vec<usize> = keys.iter().filter_map(|k| a.position(k)).collect();
-    cx.spend(8 * (keys.len() + v.len()) as u64)?;
+    let mut out = vec![];
+    for k in keys {
+        cx.spend(16)?;
+        out.extend(a.position(k));
+    }
+    cx.spend(8 * v.len() as u64)?;
     out.sort_unstable();
     let keep: Vec<usize> = (0..v.len()).filter(|k| out.binary_search(k).is_err()).collect();
     pick(cx, v, keep.into_iter())

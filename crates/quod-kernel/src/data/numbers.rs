@@ -400,15 +400,27 @@ fn extreme(cx: &mut Cx, a: &[Expr], big: bool) -> R {
     rest.retain(|x| *x != end(!big));
     let mut seen = std::collections::HashSet::new();
     rest.retain(|x| seen.insert(x.clone()));
-    // Numbers such as Pi, and names about which something is assumed.
-    cx.spend(16 * (rest.len() as u64 + 1).saturating_mul(rest.len() as u64 + 1))?;
-    let mut all: Vec<Expr> = best.into_iter().chain(rest).collect();
+    let op = if big { sym::LESS_EQUAL } else { sym::GREATER_EQUAL };
+    // Numbers such as Pi: the best so far against the next.
+    let (fixed, mut names): (Vec<Expr>, Vec<Expr>) = rest.into_iter().partition(|x| x.bloom() == 0);
+    let mut all: Vec<Expr> = best.into_iter().collect();
+    for x in fixed {
+        cx.spend(16 * (all.len() as u64 + 1))?;
+        let mut beats = |x: &Expr, y: &Expr| cx.decide(&Expr::fn2(op, y.clone(), x.clone())) == Some(true);
+        if !all.iter().any(|y| beats(y, &x)) {
+            all.retain(|y| !beats(&x, y));
+            all.push(x);
+        }
+    }
+    all.append(&mut names);
+    // Names about which something is assumed. Among very many nobody expects that.
     let mut i = 0;
-    while all.len() > 1 && i < all.len() {
-        let (x, op) = (all[i].clone(), if big { sym::LESS_EQUAL } else { sym::GREATER_EQUAL });
+    while all.len() > 1 && all.len() <= 200 && i < all.len() {
+        let x = all[i].clone();
         let mut beaten = false;
-        for (j, y) in all.iter().enumerate() {
-            if i != j && !(exact(&x).is_some() && exact(y).is_some()) && cx.decide(&Expr::fn2(op, x.clone(), y.clone())) == Some(true) {
+        for (_, y) in all.iter().enumerate().filter(|y| y.0 != i && (x.bloom() != 0 || y.1.bloom() != 0)) {
+            cx.spend(16)?;
+            if cx.decide(&Expr::fn2(op, x.clone(), y.clone())) == Some(true) {
                 beaten = true;
                 break;
             }
@@ -569,7 +581,7 @@ fn nearest(cx: &mut Cx, a: &[Expr]) -> R {
     at.sort_by(|i, j| far[*i].cmp(&far[*j]));
     cx.spend(0)?;
     match a.get(2).map(|n| n.as_i64()) {
-        None => at.retain(|k| far[*k] == *far.iter().min().unwrap()),
+        None => at.truncate(at.partition_point(|k| far[*k] == far[at[0]])),
         Some(Some(n)) if n >= 0 => at.truncate(n as usize),
         _ => return Ok(Out::Same),
     }

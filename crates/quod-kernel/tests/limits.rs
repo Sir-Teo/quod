@@ -10,17 +10,22 @@ const CLOCK: Duration = Duration::from_millis(150);
 const LATE: Duration = Duration::from_millis(1000);
 
 fn all(t: &[&str]) {
+    after("0", t.iter());
+}
+/// Every program of `t` after `first`, which may take its time.
+fn after<'a>(first: &str, t: impl Iterator<Item = &'a &'a str>) {
     let mut bad = vec![];
     for src in t {
         let mut k = quod_kernel::session();
+        assert!(k.input(first).unwrap().value().is_ok());
         for l in src.split('\n') {
             let e = quod_expr::parse(l).unwrap_or_else(|e| panic!("{l}: {}", e.msg));
-            let start = Instant::now();
+            eprintln!("> {l}"); let start = Instant::now();
             let lim = Limits { bytes: Some(1 << 30), late: Some(Arc::new(move || start.elapsed() > CLOCK)), ..Default::default() };
             let r = k.answer(&e, lim);
             // Writing the result down is not part of the evaluation, but a person waits for it too.
             r.show();
-            let t = start.elapsed();
+            let t = start.elapsed(); eprintln!("T {t:?} {l}");
             if t > CLOCK + LATE {
                 bad.push(format!("{l}: {t:?}"));
             }
@@ -76,6 +81,36 @@ const PROGRAMS: &[&str] = &[
     "While[True,Assuming[x>0,{Abs[x*y],x+y==1,x+y!=1,x<y,x<=y,x>=y,Element[x*y,Reals],ConditionalExpression[1,y>x]}]]",
     "p=True;Do[p=p&&a[i]>i,{i,3000}];While[True,Assuming[p,Sqrt[a[1]^2]]]",
 ];
+/// The data functions, each on something large: the first lines say on what.
+const FLAT: &str = "l=Range[200000];r=l+0.5;m=Partition[l,3];q=Table[mix[i],{i,30000}];b=Join[l,l];";
+const DATA: &[&str] = &[
+    "Apply[g,l]\nApply[Plus,l]\nMapApply[g,m]\nMapIndexed[g,l]\nMapThread[g,{l,l}]\nMap[g,m,{2}]\nScan[g,l]\nThread[g[l,l]]\nThrough[q[x]]",
+    "Select[l,#>5&]\nSelect[r,g]\nSelectFirst[l,#<0&]\nTakeWhile[l,#>0&]\nLengthWhile[l,#>0&]\nAllTrue[l,#>0&]\nAnyTrue[l,#<0&]\nNoneTrue[l,#<0&]\nPick[l,l,7]",
+    "Identity[l]\nComposeList[q,x]\nNest[g,x,300000]\nNestList[g,x,3000]\nNestWhile[#+1&,1,#>0&]\nNestWhileList[#+1&,1,#>0&]\nFixedPoint[#+1&,1]\nFixedPointList[#+1&,1]\nFoldList[Plus,l]\nFold[g,l]",
+    "Array[g,300000]\nArray[g,{1000,1000}]\nInner[Times,l,l,Plus]\nOuter[Times,l,l]\nOuter[g,l,l]\nTuples[l,3]\nTuples[{0,1},60]\nSubsets[l]\nSubsets[Range[24]]\nPermutations[Range[12]]\nPermutations[l,{2}]\nSubsequences[l]",
+    "First[l]\nLast[l]\nRest[l]\nMost[l]\nTake[l,-7]\nDrop[l,7]\nPrepend[l,x]\nAppend[q,x]\nInsert[l,x,7]\nDelete[l,7]\nReplacePart[l,7->x]\nReplacePart[l,Thread[l->0]]\nMapAt[g,l,7]\nExtract[m,Partition[Take[l,9999],1]]\nExtract[l,Partition[l,1]]",
+    "While[True,AppendTo[l,1];PrependTo[q,1];l[[3]]=x]\nas=<||>;Do[AssociateTo[as,i->i],{i,300000}]\nDo[KeyDropFrom[as,i],{i,300000}]\nDo[as[i]=l,{i,300000}]\nt=\"\";Do[t=t<>\"ab\",{i,300000}]",
+    "Join[l,q]\nCatenate[m]\nFlatten[m]\nFlatten[m,{{2,1}}]\nPartition[l,7,1]\nPartition[l,2000,1]\nTakeList[l,ConstantArray[1,200000]]\nTakeDrop[l,7]\nSplit[l]\nSplitBy[l,EvenQ]\nSplit[l,#1<#2&]",
+    "Gather[l]\nGatherBy[l,EvenQ]\nGather[l,#1==#2&]\nTally[b]\nTally[l,#1==#2&]\nDeleteDuplicates[b]\nDeleteDuplicates[l,#1==#2&]\nDeleteDuplicatesBy[l,EvenQ]\nDuplicateFreeQ[l]\nCountDistinct[b]",
+    "Union[b,q]\nIntersection[l,b]\nComplement[b,l]\nSymmetricDifference[l,q]\nSubsetQ[b,l]\nContainsAll[b,l]\nContainsAny[l,q]\nContainsNone[l,q]\nContainsOnly[l,b]\nContainsExactly[l,b]",
+    "Reverse[l]\nRotateLeft[l,7]\nRotateRight[l,7]\nRiffle[l,x]\nTranspose[m]\nPadLeft[l,10^6]\nPadRight[l,10^6,{1,2}]\nPadRight[l,10^12]\nArrayReshape[l,{1000,200}]\nBlockMap[g,l,3]",
+    "Dimensions[m]\nArrayDepth[m]\nListQ[m]\nVectorQ[l,EvenQ]\nMatrixQ[m]\nMatrixQ[m,EvenQ]\nArrayQ[m]\nDepth[m]\nLevel[m,{-1}]\nLevel[m,Infinity]\nPosition[m,7]\nPosition[m,{_,_,_}]\nFirstPosition[l,-1]",
+    "Sort[Reverse[l]]\nSort[q]\nSort[l,Greater]\nSort[l,#1>#2&]\nReverseSort[l]\nSortBy[l,-#&]\nReverseSortBy[q,h]\nOrdering[r]\nOrder[l,b]\nOrderedQ[l]\nTakeLargest[l,7]\nTakeSmallest[r,7]\nTakeLargestBy[l,-#&,7]\nTakeSmallestBy[l,-#&,7]\nMaximalBy[l,-#&]\nMinimalBy[l,-#&]",
+    "Total[l]\nTotal[q]\nTotal[m]\nTotal[m,2]\nMean[l]\nMedian[r]\nVariance[l]\nVariance[1/l]\nStandardDeviation[r]\nAccumulate[l]\nAccumulate[q]\nDifferences[l]\nDifferences[q,300]\nRatios[l]\nMovingAverage[l,3]\nMovingAverage[l,3000]",
+    "Max[l]\nMin[q]\nMax[Table[a[i]-a[i+1],{i,3000}]]\nMinMax[r]\nClip[l,{3,7}]\nRescale[l]\nBinCounts[l]\nBinCounts[l,{0,1,1/10^9}]\nBinLists[l,{0,200001,100}]\nCommonest[b]\nNearest[l,7]\nNearest[m,{1,2,3},5]",
+    "Range[10^12]\nRange[0,1,1/10^6]\nConstantArray[0,{1000,1000}]\nConstantArray[0,10^12]\nUnitVector[10^6,3]\nUnitVector[10^12,3]\nIntegerDigits[3^1000000]\nIntegerDigits[3^1000000,2]\nIntegerDigits[7,2,10^12]\nFromDigits[l]\nFromDigits[q,x]\nIntegerString[3^1000000,16]\nIntegerLength[3^1000000]\nDigitCount[3^1000000]\nIntegerReverse[3^1000000]\nRomanNumeral[Range[3999]]",
+    "Dot[m,Transpose[m]]\nh=Table[Table[1/(i+j),{j,120}],{i,120}]\nDet[h]\nInverse[h]\nLinearSolve[h,Range[120]]\nMatrixPower[h,1000]\nRowReduce[h]\nNullSpace[h]\nMatrixRank[h]\nTr[h]\nNorm[h,1]\nNorm[l]\nNormalize[l]\nCross[Rest[Range[4]]^100000,{1,2,3}]\nKroneckerProduct[h,h]\nDet[Array[a,{6,6}]]\nInverse[Array[a,{5,5}]]",
+    "h=ConstantArray[0.5,{900,900}]+IdentityMatrix[900]\nh.h\nDet[h]\nInverse[h]\nMatrixRank[h]\nNorm[h,2]\nDiagonal[h]\nDiagonalMatrix[Range[3000]]\nIdentityMatrix[10^5]\nUpperTriangularize[h]\nLowerTriangularize[h]\nSquareMatrixQ[h]\nSymmetricMatrixQ[h]\nSymmetricMatrixQ[Array[a,{300,300}]]",
+    "as=AssociationThread[l,l]\nKeys[as]\nValues[as]\nLookup[as,l]\nKeyExistsQ[as,7]\nKeyTake[as,l]\nKeyDrop[as,l]\nKeySelect[as,EvenQ]\nKeyMap[g,as]\nKeyValueMap[g,as]\nKeySort[as]\nKeySortBy[as,-#&]\nSort[as]\nNormal[as]\nDeleteMissing[as]\nMissingQ[as]\nAssociationQ[as]\nMap[g,as]",
+    "as=Association[Map[#->g[#]&,l]]\nAssociationMap[g,l]\nMerge[{as,as},Total]\nGroupBy[l,EvenQ]\nGroupBy[l,g]\nCounts[b]\nCountsBy[l,EvenQ]\nPositionIndex[b]\nKeyUnion[{as,as}]\nKeyIntersection[{as,as}]\nKeyComplement[{as,as}]\nJoinAcross[Map[<|k->#|>&,Take[l,30000]],Map[<|k->#|>&,Take[l,30000]],Key[k]]\nJoinAcross[Map[<|k->1,g->#|>&,Take[l,3000]],Map[<|k->1,h->#|>&,Take[l,3000]],Key[k]]",
+];
+const TEXT: &[&str] = &[
+    "StringLength[s]\nStringReverse[s]\nStringTake[s,7]\nStringTake[s,{1,-1,2}]\nStringDrop[s,7]\nStringPart[s,{1,2}]\nStringRepeat[s,3]\nStringRepeat[s,10^12]\nStringRotateLeft[s,7]\nStringRotateRight[s,7]\nStringPadLeft[\"a\",10^6]\nStringPadRight[\"a\",10^12]\nStringPartition[s,3]\nStringInsert[s,\"x\",7]\nStringReplacePart[s,\"x\",{3,4}]",
+    "Characters[s]\nCharacterRange[\"a\",\"一\"]\nc=ToCharacterCode[s]\nFromCharacterCode[c]\nToUpperCase[s]\nToLowerCase[s]\nCapitalize[s]\nDecapitalize[s]\nAlphabet[]\nStringQ[s]\nLetterQ[s]\nDigitQ[s]\nUpperCaseQ[s]\nLowerCaseQ[s]\nEditDistance[s,s]\nHammingDistance[s,s]",
+    "StringJoin[Characters[s]]\nStringExpression[s,x,s]\nStringRiffle[Characters[s]]\nStringRiffle[Range[300000],\",\"]\nToString[Range[300000]]\nToExpression[ToString[Range[30000]]]\nToExpression[StringRepeat[\"1+\",50000]<>\"1\"]\nSyntaxQ[StringRepeat[\"(\",100000]]\nTemplateApply[StringRepeat[\"``\",30000],Range[30000]]",
+    "StringMatchQ[s,___~~\"c\"]\nStringContainsQ[s,\"aab\"]\nStringFreeQ[s,x_~~x_]\nStringStartsQ[s,\"ab\"..]\nStringEndsQ[s,\"b\"]\nStringCount[s,\"a\"~~_]\nStringPosition[s,\"b\"]\nStringCases[s,LetterCharacter..]\nStringCases[s,x:\"ab\":>g[x]]\nStringReplace[s,{\"a\"->\"b\",\"b\"->\"a\"}]\nStringDelete[s,\"a\"]\nStringSplit[s,\"b\"]\nStringTrim[s,(\"a\"|\"b\")..]",
+    "StringMatchQ[s,RegularExpression[\"(a*)*(a|b)*(a?b?)*c\"]]\nStringCases[s,RegularExpression[\"(?:(?:ab){1,99}){1,40}c\"]]\nStringContainsQ[s,RegularExpression[\"(a|b)*\\\\1\\\\1c\"]]\nStringPosition[s,__~~\"c\"]\nStringPosition[s,__]",
+];
 #[test]
 fn numbers() {
     all(NUMBERS);
@@ -89,9 +124,29 @@ fn programs() {
     all(PROGRAMS);
 }
 #[test]
+fn data() {
+    after(FLAT, DATA[..5].iter());
+}
+#[test]
+fn more_data() {
+    after(FLAT, DATA[5..10].iter());
+}
+#[test]
+fn numbers_and_matrices() {
+    after(FLAT, DATA[10..17].iter());
+}
+#[test]
+fn associations() {
+    after(FLAT, DATA[17..].iter());
+}
+#[test]
+fn texts() {
+    after("s=StringRepeat[\"ab\",200000]", TEXT.iter());
+}
+#[test]
 fn every_function_is_tried() {
     let mut seen = std::collections::HashSet::new();
-    for l in [NUMBERS, LISTS, PROGRAMS].concat() {
+    for l in [NUMBERS, LISTS, PROGRAMS, DATA, TEXT].concat().iter().flat_map(|p| p.split('\n')) {
         quod_expr::parse(l).unwrap().visit(&mut |t| {
             seen.extend(t.head_sym().map(|s| s.name().to_string()));
             true

@@ -188,13 +188,12 @@ fn map_indexed(cx: &mut Cx, a: &[Val]) -> R {
     if v.expr().is_atom() {
         return value(cx, v.clone());
     }
-    cx.spend(16 * v.len() as u64)?;
     let at = |k: usize| match v.expr().as_assoc().and_then(|a| a.nth(k)) {
         Some((k, _)) => Expr::list(vec![Expr::fn1(sym::KEY, k.clone())]),
         None => Expr::ints(vec![k as i64 + 1]),
     };
-    let c = v.els().enumerate().map(|(k, x)| Expr::apply(f.guarded(), vec![x.guarded(), at(k)])).collect();
-    Ok(super::part::filled(v, c))
+    let c: Result<_, Stop> = v.els().enumerate().map(|(k, x)| cx.spend(16).map(|_| Expr::apply(f.guarded(), vec![x.guarded(), at(k)]))).collect();
+    Ok(super::part::filled(v, c?))
 }
 /// The lists in `v`, all of the same length. `None`: nobody knows yet.
 fn rows(cx: &Cx, v: Vec<Val>, name: &str) -> Result<Option<(Vec<Val>, usize)>, Stop> {

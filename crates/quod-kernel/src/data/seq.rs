@@ -191,7 +191,7 @@ pub(super) fn batch(calls: Vec<Expr>, f: impl FnOnce(&mut Cx, Val) -> R + Send +
 /// Language, and the result says so.
 pub(super) fn holds(v: &Val) -> (bool, Prov) {
     let (e, p) = (v.expr(), v.firm());
-    if e.is(sym::TRUE) || e.is(sym::FALSE) || e.bloom() == 0 {
+    if e.is(sym::TRUE) || e.is(sym::FALSE) || e.is_number() || e.as_str().is_some() || e.is_list() {
         return (e.is(sym::TRUE), p);
     }
     (false, p.and(&Prov::cond(Expr::fn1(sym::NOT, e.clone()), Why::Undecided)))
@@ -202,8 +202,7 @@ pub(super) fn call(f: &Val, x: &[&Val]) -> Expr {
 }
 /// `f` of each element.
 pub(super) fn calls(cx: &Cx, f: &Val, v: &Val) -> Result<Vec<Expr>, Stop> {
-    cx.spend(8 * v.len() as u64)?;
-    Ok(v.els().map(|x| call(f, &[&x])).collect())
+    v.els().map(|x| cx.spend(8).map(|_| call(f, &[&x]))).collect()
 }
 /// The last arguments that are rules are options: `SameTest -> f`. Those not in `known` are refused.
 pub(super) fn options<'a>(cx: &Cx, a: &'a [Val], known: &[&str]) -> Result<(&'a [Val], Vec<(String, Expr)>), Stop> {

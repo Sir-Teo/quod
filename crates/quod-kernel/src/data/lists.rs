@@ -9,7 +9,7 @@ use crate::prov::{guard, Basis::*, Prov, Val};
 use crate::registry::{attr::*, f, Function, Out, Resume};
 use crate::{Cx, Kind, Stop};
 use quod_expr::{cmp, flag, sym, Data, Expr, Sym};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 pub(super) const FUNCTIONS: &[Function] = &[
@@ -94,15 +94,15 @@ pub(super) const FUNCTIONS: &[Function] = &[
         cx.owes(&v.firm());
         Ok(Out::Done(Expr::from(g.len() as i64)))
     })).examples(&[("CountDistinct[{a,b,a}]", "2")]),
-    f("Union", "Union[a, b] is the sorted list of all different elements").parts(|cx, a| sets(cx, a, "Union", |_, _| true)).examples(&[("Union[{b,a},{c,a}]", "{a,b,c}")]),
-    f("Intersection", "Intersection[a, b] is the sorted list of the elements in all lists").parts(|cx, a| sets(cx, a, "Intersection", |x, s| s.iter().all(|s| s.contains(x)))).examples(&[("Intersection[{c,a,b},{b,c}]", "{b,c}")]),
+    f("Union", "Union[a, b] is the sorted list of all different elements").parts(|cx, a| sets(cx, a, "Union", |_, _, _| true)).examples(&[("Union[{b,a},{c,a}]", "{a,b,c}")]),
+    f("Intersection", "Intersection[a, b] is the sorted list of the elements in all lists").parts(|cx, a| sets(cx, a, "Intersection", |_, k, n| k == n)).examples(&[("Intersection[{c,a,b},{b,c}]", "{b,c}")]),
     f("Complement", "Complement[a, b] is the sorted list of the elements of a that are not in b").parts(|cx, a| {
         if a.is_empty() {
             return cx.refuse(Kind::Input, "Complement needs at least one list");
         }
-        sets(cx, a, "Complement", |x, s| s[0].contains(x) && !s[1..].iter().any(|s| s.contains(x)))
+        sets(cx, a, "Complement", |first, k, _| first && k == 1)
     }).examples(&[("Complement[{c,a,b},{b}]", "{a,c}")]),
-    f("SymmetricDifference", "SymmetricDifference[a, b] is the sorted list of the elements in an odd number of the lists").parts(|cx, a| sets(cx, a, "SymmetricDifference", |x, s| s.iter().filter(|s| s.contains(x)).count() % 2 == 1))
+    f("SymmetricDifference", "SymmetricDifference[a, b] is the sorted list of the elements in an odd number of the lists").parts(|cx, a| sets(cx, a, "SymmetricDifference", |_, k, _| k % 2 == 1))
         .examples(&[("SymmetricDifference[{a,b},{b,c}]", "{a,c}")]),
     f("SubsetQ", "SubsetQ[a, b]: is every element of b in a?").args(2, 2).run(Exact, |cx, a| contains(cx, a, |x, y| y.is_subset(x))).examples(&[("SubsetQ[{a,b},{b}]", "True")]),
     f("ContainsAll", "ContainsAll[a, b]: is every element of b in a?").attrs(OPERATOR_LAST).args(2, 2).run(Exact, |cx, a| contains(cx, a, |x, y| y.is_subset(x))).examples(&[("ContainsAll[{a,b},{b,c}]", "False")]),
@@ -570,7 +570,9 @@ impl Resume for Classes {
         false
     }
 }
-fn sets(cx: &mut Cx, a: &[Val], name: &str, keep: fn(&Expr, &[HashSet<Expr>]) -> bool) -> R {
+/// The sorted list of the different elements that `keep` wants. It is told whether the element is in the first list, in how
+/// many lists it is, and how many there are.
+fn sets(cx: &mut Cx, a: &[Val], name: &str, keep: fn(bool, usize, usize) -> bool) -> R {
     let (a, o) = options(cx, a, &["SameTest"])?;
     if !o.is_empty() {
         return cx.refuse(Kind::Unsupported, format!("{name} compares elements by what they are here. Use DeleteDuplicates with a test"));
@@ -585,25 +587,27 @@ fn sets(cx: &mut Cx, a: &[Val], name: &str, keep: fn(&Expr, &[HashSet<Expr>]) ->
     if a.iter().any(|x| x.expr().head() != h) || first.expr().as_assoc().is_some() {
         return cx.refuse(Kind::Input, format!("{name} needs lists"));
     }
-    cx.spend(16 * a.iter().map(|x| x.len() as u64).sum::<u64>())?;
     cx.owes(&a.iter().fold(Prov::NONE, |p, x| p.and(&x.firm())));
     // Numbers in flat storage are sorted as such.
     if let ([x], Some(Data::I64(d))) = (a, first.expr().as_packed().map(|p| p.data())) {
         if x.expr().as_packed().is_some_and(|p| p.shape().len() == 1) {
+            cx.spend(16 * d.len() as u64)?;
             let mut d = d.clone();
             d.sort_unstable();
             d.dedup();
             return Ok(Out::Done(Expr::ints(d)));
         }
     }
-    let s: Vec<HashSet<Expr>> = a.iter().map(|x| x.els().map(|x| x.expr().clone()).collect()).collect();
-    let mut seen = HashSet::new();
-    let mut out: Vec<Expr> = vec![];
-    for x in a.iter().flat_map(|x| x.els()) {
-        if keep(x.expr(), &s) && seen.insert(x.expr().clone()) {
-            out.push(x.expr().clone());
+    // For each element the first list it is in, the last one, and in how many it is.
+    let mut seen: HashMap<Expr, (usize, usize, usize)> = HashMap::new();
+    for (i, x) in a.iter().enumerate().flat_map(|(i, x)| x.els().map(move |x| (i, x))) {
+        cx.spend(16)?;
+        let e = seen.entry(x.expr().clone()).or_insert((i, i, 1));
+        if e.1 != i {
+            (e.1, e.2) = (i, e.2 + 1);
         }
     }
+    let mut out: Vec<Expr> = seen.into_iter().filter(|(_, (first, _, k))| keep(*first == 0, *k, a.len())).map(|x| x.0).collect();
     cx.spend(out.len() as u64 * (4 + 2 * out.len().max(2).ilog2() as u64))?;
     out.sort_by(cmp);
     cx.spend(0)?;
@@ -613,9 +617,13 @@ fn contains(cx: &mut Cx, a: &[Expr], test: fn(&HashSet<Expr>, &HashSet<Expr>) ->
     if !listy(cx, &a[0], "This function")? || !listy(cx, &a[1], "This function")? {
         return Ok(Out::Same);
     }
-    cx.spend(16 * (a[0].len() + a[1].len()) as u64)?;
-    let set = |e: &Expr| Val::plain(e.clone()).els().map(|x| x.expr().clone()).collect::<HashSet<_>>();
-    Ok(Out::Done(Expr::bool(test(&set(&a[0]), &set(&a[1])))))
+    let set = |e: &Expr| {
+        Val::plain(e.clone()).els().map(|x| {
+            cx.spend(16)?;
+            Ok(x.expr().clone())
+        }).collect::<Result<HashSet<_>, Stop>>()
+    };
+    Ok(Out::Done(Expr::bool(test(&set(&a[0])?, &set(&a[1])?))))
 }
 
 // ---------- order and shape ----------
@@ -863,7 +871,7 @@ fn pad(cx: &mut Cx, a: &[Val], left: bool) -> R {
         _ => return cx.refuse(Kind::Unsupported, "The margin is one whole number here"),
     };
     let total = n.iter().fold(1u64, |t, n| t.saturating_mul(n.unsigned_abs().max(1)));
-    cx.spend(total.saturating_mul(16).saturating_add(4 * v.len() as u64))?;
+    cx.spend(4 * v.len() as u64)?;
     let _room = cx.reserve(total.saturating_mul(32))?;
     let zero = Val::plain(Expr::from(0));
     let fill = a.get(2).unwrap_or(&zero);
@@ -875,6 +883,7 @@ fn pad(cx: &mut Cx, a: &[Val], left: bool) -> R {
         let (left, want) = (left != (n[0] < 0), n[0].unsigned_abs() as i64);
         let len = v.len() as i64;
         let out: Result<Vec<Val>, Stop> = (0..want).map(|i| {
+            cx.spend(16)?;
             // The place in the list, and in the row of fillings that runs through it.
             let k = if left { i - (want - len) + margin } else { i - margin };
             let x = (0..len).contains(&k).then(|| v.el(k as usize));

@@ -337,14 +337,16 @@ impl Regex {
     fn follow(&self, t: &str, k: usize, at: u32, s: Slots, out: &mut Vec<(u32, Slots)>, m: &mut Machine) {
         m.stack.push((at, s));
         while let Some((at, mut s)) = m.stack.pop() {
-            if std::mem::replace(&mut m.seen[at as usize], m.mark) == m.mark {
+            // The end of a round leads somewhere else when it is reached for the second time.
+            if std::mem::replace(&mut m.seen[at as usize], m.mark) == m.mark && !matches!(self.ops[at as usize], Op::Again(..)) {
                 continue;
             }
             work::spend(1);
             match &self.ops[at as usize] {
                 Op::Jump(a) => m.stack.push((*a, s)),
                 Op::Enter(_) => m.stack.push((at + 1, s)),
-                Op::Again(_, a) => m.stack.push((*a, s)),
+                // Back at the beginning of a round without a character in between: the loop ends.
+                Op::Again(_, a) => m.stack.push((if m.seen[*a as usize] == m.mark { at + 1 } else { *a }, s)),
                 Op::Split(a, b) => {
                     m.stack.push((*b, s.clone()));
                     m.stack.push((*a, s));
@@ -686,6 +688,8 @@ mod tests {
         assert_eq!(all(r"(a*)*\1b", "aab"), ["aab"]);
         assert_eq!(all("(a*)*", "b"), ["", ""]);
         assert_eq!(all(r"(a*?)*(b)\2", "aabb"), ["aabb"]);
+        // A round that takes nothing ends the loop, as in Perl and Python.
+        assert_eq!(all("(?:b|2*?)*", "b2")[0], "b");
         assert_eq!(all("$", "ab"), [""]);
         for bad in ["(", ")", "a**+", "*a", "[a", "a{2,1}", r"\q", "(?=a)"] {
             assert!(read(bad, 0).is_err(), "{bad}");

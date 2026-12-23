@@ -96,8 +96,7 @@ pub(super) const FUNCTIONS: &[Function] = &[
     f("StringReplacePart", "StringReplacePart[s, t, {m, n}] puts t in place of the characters from m to n").args(3, 3).run(Exact, replace_part).examples(&[("StringReplacePart[\"abcd\",\"x\",{2,3}]", "\"axd\"")]),
     f("Characters", "the list of the characters").attrs(LISTABLE).args(1, 1).run(Exact, |cx, a| on_text(cx, &a[0], "Characters", |cx, s| {
         let _room = cx.reserve(48 * s.len() as u64)?;
-        cx.spend(4 * s.len() as u64)?;
-        Ok(Expr::list(s.chars().map(|c| Expr::str(c.to_string())).collect()))
+        s.chars().map(|c| cx.spend(8).map(|_| Expr::str(c.to_string()))).collect::<Result<_, Stop>>().map(Expr::list)
     })).examples(&[("Characters[\"abc\"]", "{\"a\",\"b\",\"c\"}")]),
     f("CharacterRange", "CharacterRange[\"a\", \"d\"] is {\"a\", \"b\", \"c\", \"d\"}").args(2, 2).run(Exact, |cx, a| {
         let code = |e: &Expr| e.as_str().filter(|s| s.chars().count() == 1).map(|s| s.chars().next().unwrap() as u32).or_else(|| u32::try_from(e.as_i64()?).ok().filter(|c| char::from_u32(*c).is_some()));

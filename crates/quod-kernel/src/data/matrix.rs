@@ -154,7 +154,9 @@ pub(super) const FUNCTIONS: &[Function] = &[
     }).examples(&[("Cross[{1,0,0},{0,1,0}]", "{0,0,1}")]),
     f("KroneckerProduct", "the matrix of all products of elements of two matrices").args(2, 2).run(Exact, |cx, a| {
         let (Some(x), Some(y)) = (matrix(cx, &a[0], "KroneckerProduct")?, matrix(cx, &a[1], "KroneckerProduct")?) else { return Ok(Out::Same) };
-        cx.spend(16 * ((x.rows.len() * x.wide) as u64).saturating_mul((y.rows.len() * y.wide) as u64))?;
+        let cells = ((x.rows.len() * x.wide) as u64).saturating_mul((y.rows.len() * y.wide) as u64);
+        let _room = cx.reserve(cells.saturating_mul(100))?;
+        cx.spend(16 * cells)?;
         let row = |r: &[Expr], s: &[Expr]| Expr::list(r.iter().flat_map(|p| s.iter().map(move |q| Expr::fn2(sym::TIMES, p.clone(), q.clone()))).collect());
         Ok(Out::Eval(Expr::list(x.rows.iter().flat_map(|r| y.rows.iter().map(move |s| row(r, s))).collect())))
     }).examples(&[("KroneckerProduct[{{1,2}},{{1},{3}}]", "{{1,2},{3,6}}")]),
@@ -293,6 +295,12 @@ fn quotients(cx: &Cx, row: &[Int], by: &Expr) -> Result<Expr, Stop> {
     let r: Result<Vec<Expr>, Stop> = row.iter().map(|x| Ok(Expr::rat(cx.afford(Rat::try_new(x.clone(), by.clone()))?))).collect();
     Ok(pack(r?))
 }
+/// Products with 0 are left out below, so what the elements need to have a value has to be said once: `0*(1/x)` is 0 where
+/// `x` is not 0.
+fn defined(cx: &mut Cx, m: &Rows) -> Result<(), Stop> {
+    let all = m.rows.iter().flatten().filter(|x| x.bloom() != 0).cloned().collect();
+    cx.value(&Expr::fn2(sym::TIMES, Expr::from(0), Expr::of(sym::PLUS, all))).map(drop)
+}
 /// The terms of the determinant of the rows and columns given: products without a factor 0, with their signs.
 fn terms(cx: &Cx, m: &[Vec<Expr>], skip: Option<(usize, usize)>) -> Result<Expr, Stop> {
     let rows: Vec<&Vec<Expr>> = m.iter().enumerate().filter(|r| skip.is_none_or(|s| s.0 != r.0)).map(|r| r.1).collect();
@@ -336,7 +344,10 @@ fn det(cx: &mut Cx, a: &[Expr]) -> R {
         let x = answer(cx, d.det())?;
         return if x.is_finite() { Ok(Out::Done(Expr::real(x))) } else { cx.refuse(Kind::Undefined, "The determinant is too large for machine numbers") };
     }
-    let Some((rows, by)) = m.integers(cx)? else { return Ok(Out::Eval(terms(cx, &m.rows, None)?)) };
+    let Some((rows, by)) = m.integers(cx)? else {
+        defined(cx, &m)?;
+        return Ok(Out::Eval(terms(cx, &m.rows, None)?));
+    };
     let r = eliminate(cx, rows, m.wide)?;
     if r.pivots.len() < m.wide {
         return Ok(Out::Done(Expr::from(0)));
@@ -392,6 +403,7 @@ fn solve(cx: &mut Cx, m: &Rows, b: Option<(Rows, bool)>) -> R {
         return cx.refuse(Kind::Undefined, "A matrix with infinite elements cannot be solved");
     }
     square(cx, m, "Solving with names in the matrix")?;
+    defined(cx, &both)?;
     // Cramer's rule. The determinant is evaluated once, by itself.
     let d = cx.value(&terms(cx, &m.rows, None)?)?;
     if exact(&d).is_some_and(|d| d.is_zero()) {
@@ -583,9 +595,9 @@ fn power(cx: &mut Cx, a: &[Expr]) -> R {
 // ---------- shapes ----------
 fn table(cx: &mut Cx, n: i64, f: impl Fn(i64, i64) -> Expr) -> R {
     let cells = (n as u64).saturating_mul(n as u64);
-    cx.spend(cells.saturating_mul(2))?;
     let _room = cx.reserve(cells.saturating_mul(16))?;
-    Ok(Out::Done(Expr::list((0..n).map(|i| pack((0..n).map(|j| f(i, j)).collect())).collect())))
+    let rows: Result<Vec<Expr>, Stop> = (0..n).map(|i| cx.spend(2 * n as u64).map(|_| pack((0..n).map(|j| f(i, j)).collect()))).collect();
+    Ok(Out::Done(Expr::list(rows?)))
 }
 fn diagonal(cx: &Cx, m: &Val, k: i64) -> Result<Vec<Val>, Stop> {
     cx.spend(4 * m.len() as u64)?;

@@ -36,11 +36,12 @@ fn span(cx: &Cx, a: &[Expr], n: usize) -> Result<Option<Run>, Stop> {
     if s == 0 {
         return cx.refuse(Kind::Input, format!("The range {} never moves on, because its step is 0", shown()));
     }
-    // One place after the end, or before the beginning, is where nothing begins.
-    if from < 0 || from > n as i64 || to < -1 || to > last || (to - from) * s.signum() < -1 || from == n as i64 && to != last {
+    // Nothing at all if it ends right before it begins; that may also be at either end of the list.
+    let empty = (to - from) * s.signum() == -1;
+    if (to - from) * s.signum() < -1 || from.min(to) < -(empty as i64) || from.max(to) > last + empty as i64 {
         return cx.refuse(Kind::Input, format!("The parts {} do not exist: there are {n}", shown()));
     }
-    let len = if (to - from) * s.signum() < 0 { 0 } else { (to - from) / s + 1 };
+    let len = if empty { 0 } else { (to - from) / s + 1 };
     Ok(Some(Run { from, step: s, len: len as usize }))
 }
 /// What `Take` and its relatives are told: `n`, `-n`, `{m}`, `{m, n}`, `{m, n, s}`, `UpTo[n]`, `All`, `None`, `a;;b`.
@@ -557,7 +558,7 @@ fn paths(cx: &mut Cx, e: &Expr, s: &Expr, grow: bool) -> Result<Option<Vec<Vec<u
 /// `v` with each place in `at`, sorted and without its first `deep` numbers, given to `f`: what to put there instead.
 fn edit(cx: &mut Cx, v: &Val, at: &[(Vec<usize>, usize)], deep: usize, f: &mut dyn FnMut(Option<Val>, usize) -> Vec<Val>) -> Result<Val, Stop> {
     cx.spend(2 * v.len() as u64)?;
-    if deep > 1000 {
+    if deep > 256 {
         return cx.refuse(Kind::Budget, "This position is nested too deeply");
     }
     let mut out: Vec<Val> = Vec::with_capacity(v.len() + at.len());
@@ -642,14 +643,11 @@ pub(super) fn replace_part(cx: &mut Cx, a: &[Val]) -> R {
             return cx.refuse(Kind::Unsupported, "Patterns for positions are not supported here. Use MapIndexed or give the positions");
         }
         let Some(at) = paths(cx, a[0].expr(), s, false)? else { return Ok(Out::Same) };
-        for p in at {
-            // Of two rules for one place the first is used.
-            if !all.contains(&p) || rules.len() > 64 {
-                all.push(p);
-                new.push(Val::new(v.clone(), r.prov().clone()));
-            }
-        }
+        cx.spend(64)?;
+        new.extend(at.iter().map(|_| Val::new(v.clone(), r.prov().clone())));
+        all.extend(at);
     }
+    // Of two rules for one place the first is used.
     let mut at = sorted(all);
     at.dedup_by(|a, b| a.0 == b.0);
     let v = edit(cx, &a[0], &at, 0, &mut |x, n| match x.as_ref().and_then(|x| x.expr().args_if(sym::RULE)).filter(|r| r.len() == 2 && a[0].expr().as_assoc().is_some()) {
@@ -719,6 +717,7 @@ pub(super) fn extract(cx: &mut Cx, a: &[Val]) -> R {
     let many = s.is_list() && s.args().first().is_none_or(|p| p.is_list());
     let mut out = vec![];
     for p in v {
+        cx.spend(32)?;
         let p: Vec<Val> = p.into_iter().map(Val::plain).collect();
         let Some(x) = get(cx, Val::new(a[0].expr().clone(), a[0].prov().clone()), &p)? else { return Ok(Out::Same) };
         out.push(match a.get(2) {
