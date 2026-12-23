@@ -154,9 +154,9 @@ pub fn ci(z: &C) -> C {
     ci_series(z, -1)
 }
 pub fn shi(z: &C) -> C {
-    if z.is_real() && z.abs_up().log2() > 3.0 {
-        // (Ei(z) - Ei(-z)) / 2
-        return (&ei(z) - &ei(&-z)).mul_2k(-1);
+    if z.abs_up().log2() > 3.0 {
+        // (Ei(z) - Ei(-z)) / 2 on the axis, -i Si(i z) elsewhere
+        return if z.is_real() { (&ei(z) - &ei(&-z)).mul_2k(-1) } else { -si(&z.mul_im()).mul_im() };
     }
     let q = z.sqr().mul_2k(-2);
     z * &pfq(&[C::frac(1, 2)], &[C::frac(3, 2), C::frac(3, 2)], &q)
@@ -164,6 +164,14 @@ pub fn shi(z: &C) -> C {
 pub fn chi(z: &C) -> C {
     if z.is_real() && z.re.is_pos() && z.abs_up().log2() > 3.0 {
         return (&ei(z) + &ei(&-z)).mul_2k(-1);
+    }
+    if !z.is_real() && z.abs_up().log2() > 3.0 {
+        // Both sides are gamma + log plus the same entire function.
+        let w = z.mul_im();
+        let v = &ci(&w) + &(&z.ln() - &w.ln());
+        if v.is_finite() {
+            return v;
+        }
     }
     ci_series(z, 1)
 }

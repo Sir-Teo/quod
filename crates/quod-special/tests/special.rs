@@ -58,7 +58,7 @@ fn encloses_thousands_of_mpmath_references() {
         }
         n += 1;
     }
-    assert!(n > 3000, "{n}");
+    assert!(n > 6000, "{n}");
 }
 
 fn at(name: &str, args: &[Complex]) -> Complex {
@@ -378,4 +378,97 @@ fn machine_values_respect_their_error_estimate() {
         }
     }
     assert!(n > 1000, "{n}");
+}
+
+// ---------- found by an adversarial review ----------
+#[test]
+fn a_tiny_imaginary_part_still_picks_the_side_of_a_cut() {
+    let v = |s: &str| decimal_expr(&parse(s).unwrap(), 15).unwrap().to_string();
+    assert_eq!(v("Log[-1 - 10^-400 I]"), "0e-800 - 3.14159265358979 i");
+    assert_eq!(v("Log[-1 + 10^-400 I]"), "0e-800 + 3.14159265358979 i");
+    assert_eq!(v("(-1 - 10^-30000 I)^(1/3)"), "0.500000000000000 - 0.866025403784439 i");
+    assert_eq!(v("LogIntegral[-2 - 10^-400 I]"), "0.0355322759135605 - 3.73515048255125 i");
+}
+#[test]
+fn intervals_across_a_cut_or_zero_stay_honest() {
+    // theta_2(0, q) = 2 q^(1/4) + ... is complex for q < 0.
+    let v = eval("EllipticTheta", &[q(2, 1), q(0, 1), Arg::Interval(Rat::frac(-1, 100), Rat::frac(1, 100))], 10).unwrap();
+    for x in [q(-1, 100), q(-1, 300), q(1, 100)] {
+        let t = eval("EllipticTheta", &[q(2, 1), q(0, 1), x], 20).unwrap();
+        assert!(v.re.overlaps(&t.re) && v.im.overlaps(&t.im));
+    }
+    // Once an endless recursion.
+    for (s, a, b) in [(2, -3, 3), (3, -3, 1), (2, -1, 1)] {
+        assert_eq!(eval("PolyLog", &[q(s, 1), Arg::Interval(Rat::from(a), Rat::from(b))], 10).unwrap_err(), Why::TooWide);
+    }
+}
+#[test]
+fn a_series_may_end_before_its_lower_parameter_reaches_zero() {
+    for (a, b) in [(-5, -1), (-1, -5)] {
+        assert_eq!(eval("Hypergeometric2F1", &[q(a, 1), q(b, 1), q(-3, 1), q(1, 2)], 10).unwrap().exact, Some(Rat::frac(1, 6)));
+    }
+    // Small whole arguments: no panic.
+    for i in 0..9i64.pow(3) {
+        let a = [i % 9 - 6, i / 9 % 9 - 6, i / 81 - 6].map(Rat::from);
+        let x = [a[0].clone(), a[1].clone(), a[2].clone(), Rat::frac(1, 3)];
+        let _ = (exact("Hypergeometric2F1", &x), exact("Hypergeometric1F1", &a), exact("Beta", &a), exact("BetaRegularized", &a), exact("Gamma", &a));
+    }
+}
+#[test]
+fn conventions_and_missing_values() {
+    let v = |s: &str| decimal_expr(&parse(s).unwrap(), 12).map(|d| d.to_string());
+    assert!(matches!(v("0^0"), Err(Why::Undefined(_))));
+    assert!(matches!(v("0^I"), Err(Why::Undefined(_))));
+    assert!(v("0^Erf[0]").is_err());
+    for s in ["1/(1 - 1)", "Log[0]", "Log[1, 8]", "Cot[0]", "ArcTanh[1]", "ArcTan[I]", "HurwitzZeta[3, -2]", "BesselY[-1, 0]", "BetaRegularized[-2, -1/2, 1/2]"] {
+        assert!(matches!(v(s), Err(Why::Pole(_))), "{s}: {:?}", v(s));
+    }
+    // Q(a, 0) has no value when a is 0, -1, ...
+    assert!(v("GammaRegularized[0, 0]").is_err() && v("GammaRegularized[-1, 0]").is_err());
+    assert_eq!(v("GammaRegularized[-1, 2]").unwrap(), "0");
+    // The Hurwitz sum has no division by zero for s <= 0.
+    for (s, x) in [("HurwitzZeta[-2, -3]", "14.0000000000"), ("HurwitzZeta[0, 0]", "0.500000000000"), ("HurwitzZeta[3, -1/2]", "0.414398322117"), ("Zeta[2, -1/2]", "8.93480220054")] {
+        assert_eq!(v(s).unwrap(), x);
+    }
+    assert_eq!(v("HurwitzZeta[-3/2, -2]").unwrap(), "-0.0254852018898 - 3.82842712475 i");
+    // Mathematica's Zeta[3, a] uses |k + a|^-3.
+    assert!(matches!(v("Zeta[3, -1/2]"), Err(Why::Undefined(_))));
+    assert_eq!(v("BesselY[-3/2, 0]").unwrap(), "0");
+    assert_eq!(v("Gamma[1/3, 2, 2]").unwrap(), "0");
+    assert_eq!(v("ArithmeticGeometricMean[1, -2 + I]").unwrap(), "-0.178866979357 + 0.985872907298 i");
+    assert_eq!(v("CoshIntegral[3 - 38999 I]").unwrap(), "-0.000172374851034 - 1.57060510711 i");
+    assert_eq!(v("Coth[1] + ArcCot[0]").unwrap(), "2.88383161229");
+}
+#[test]
+fn rounded_inputs_give_no_more_digits_than_they_carry() {
+    let v = |e: &Expr| decimal_expr(e, 30).unwrap();
+    let e = v(&parse("Erf[0.5]").unwrap());
+    assert!(e.digits < 17 && "0.520499877813046537682746653892".starts_with(&e.re[..e.re.len() - 1]), "{e}");
+    let e = v(&Expr::call("Gamma", vec![Expr::dec(Rat::frac(314, 100), 3)]));
+    assert!((1..=4).contains(&e.digits), "{e}");
+    assert!(!eval_expr(&parse("0.1").unwrap(), 20).unwrap().is_exact());
+    assert_eq!(decimal_expr(&parse("0.5").unwrap(), 5).unwrap().re, "0.50000");
+}
+#[test]
+fn work_is_bounded() {
+    // Powers of powers are not multiplied out.
+    assert!(decimal_expr(&parse("((((9^64)^64)^64)^64)^64").unwrap(), 5).is_ok());
+    // Once a budget is spent everything stops at once, and the budget outside is untouched.
+    for (f, a) in [("Gamma", vec![q(1, 3)]), ("EllipticK", vec![q(1, 3)]), ("Pi", vec![]), ("Zeta", vec![q(3, 1)]), ("Catalan", vec![]), ("Erf", vec![q(1, 3)])] {
+        assert_eq!(eval_with_budget(f, &a, 1_000_000, 1_000_000).unwrap_err(), Why::Budget, "{f}");
+    }
+    assert!(eval_with_budget("PolyLog", &[q(-1999, 1), q(-7, 3)], 20, 1_000_000).is_err());
+    assert!(budget_left() > 1 << 60);
+    assert!(Real::one().exp().is_finite());
+    let used = with_budget(1_000_000, || { eval("Erf", &[q(1, 3)], 20).unwrap(); 1_000_000 - budget_left() });
+    assert!((1..1_000_000).contains(&used));
+    // The error of erf here is near 2^-60000000; its bounds are widened, not written out.
+    let e = eval("Erf", &[q(-6468, 1)], 20).unwrap();
+    assert!(e.contains(&Rat::from(-1), &Rat::zero()) && !e.contains(&(Rat::from(-1) + Rat::frac(1, 2).pow(2000)), &Rat::zero()));
+}
+#[test]
+fn underflow_is_not_reported_as_an_exact_zero() {
+    let v = fast("Erfc", &[30.0]).unwrap();
+    assert!(v.value == 0.0 && v.error > 0.0);
+    assert_eq!(fast("Erf", &[0.0]), Some(Fast { value: 0.0, error: 0.0 }));
 }

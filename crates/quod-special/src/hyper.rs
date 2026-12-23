@@ -86,8 +86,15 @@ pub fn u_star(a: &C, b: &C, z: &C) -> Option<C> {
         return None;
     }
     let g = if z.re.is_neg() || z.re.contains_zero() && !z.re.is_zero() {
+        // Floating-point logarithms this large are too coarse for the margin below.
+        let coarse = !(z.abs_up().log2().abs() < 1e9);
+        if coarse && z.im.contains_zero() && !z.im.is_zero() {
+            return None;
+        }
         // A ball across the negative axis may continue analytically past arg z = pi.
-        let s = if z.im.contains_zero() && !z.im.is_zero() {
+        let s = if coarse {
+            0.0
+        } else if z.im.contains_zero() && !z.im.is_zero() {
             -(z.im.abs_up().log2() - z.abs_low().log2()).exp2()
         } else {
             (z.im.abs_low().log2() - z.abs_up().log2()).exp2()

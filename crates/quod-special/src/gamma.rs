@@ -37,7 +37,7 @@ fn shift(z: &C) -> i64 {
     n as i64
 }
 /// log Gamma(z) - ((z - 1/2) log z - z + log(2 pi)/2) = sum B_2k / (2k (2k-1) z^(2k-1)).
-/// After n terms the error is at most the next term times sec(arg(z)/2)^(2n) (DLMF 5.11.11).
+/// After n terms the error is at most the next term times sec(arg(z)/2)^(2n) (DLMF 5.11(ii)).
 fn stirling(z: &C) -> C {
     let p = prec() as f64;
     let real = z.is_real();
@@ -71,6 +71,9 @@ fn lgamma_far(z: &C) -> C {
     &(&m + &C::real(l)) + &stirling(z)
 }
 fn gamma_right(z: &C, inverse: bool) -> C {
+    if !z.is_finite() {
+        return C::unknown();
+    }
     let n = shift(z);
     let zn = z.add_i(n);
     // The logarithm needs log2 |log Gamma| extra bits.
@@ -168,6 +171,9 @@ pub fn lgamma(z: &C) -> C {
 /// int |B_2n| / |z+t|^(2n+1) dt is at most (pi/2) |B_2n| |z|^(-2n) when Re z >= 0, that is
 /// pi n times the last term used.
 pub fn digamma(z: &C) -> C {
+    if !z.is_finite() {
+        return C::unknown();
+    }
     if z.re.to_f64() < 0.5 {
         // digamma(z) = digamma(1 - z) - pi cot(pi z)
         let (s, c) = z.sin_cos_pi();
@@ -232,7 +238,7 @@ pub fn powers(s: &C, n: usize, mut f: impl FnMut(usize, &C)) -> bool {
         return true;
     }
     let mut lp = vec![0usize; n + 1];
-    let mut v: Vec<C> = Vec::with_capacity(n + 1);
+    let mut v: Vec<C> = Vec::with_capacity(n / 2 + 1);
     v.push(C::zero());
     for k in 1..=n {
         let x = if k == 1 {
@@ -244,7 +250,10 @@ pub fn powers(s: &C, n: usize, mut f: impl FnMut(usize, &C)) -> bool {
             &v[lp[k]] * &v[k / lp[k]]
         };
         f(k, &x);
-        v.push(x);
+        // Cofactors never exceed n/2.
+        if k <= n / 2 {
+            v.push(x);
+        }
         if exhausted() {
             return false;
         }
@@ -385,6 +394,12 @@ pub fn dirichlet_beta(s: &C) -> C {
         Some(1) => return C::real(pi().mul_2k(-2)),
         Some(2) => return C::real(catalan()),
         _ => {}
+    }
+    if s.re.to_f64() < -4.0 {
+        // beta(1 - t) = (2/pi)^t sin(pi t/2) Gamma(t) beta(t)
+        let t = &C::one() - s;
+        let f = (&t * &C::real(&ln2() - &pi().ln())).exp();
+        return &(&f * &t.mul_2k(-1).sin_cos_pi().0) * &(&gamma(&t) * &dirichlet_beta(&t));
     }
     &C::from(4).pow(&-s) * &(&hurwitz(s, &C::frac(1, 4)) - &hurwitz(s, &C::frac(3, 4)))
 }

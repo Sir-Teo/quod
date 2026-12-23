@@ -104,6 +104,10 @@ fn polynomial(m: i64, a: &[&Rat], c: &Rat, z: &Rat) -> Rat {
     let (mut t, mut s) = (Rat::one(), Rat::one());
     for k in 0..m {
         let j = Rat::from(k);
+        // Another upper parameter may end the series first, before c + k reaches zero.
+        if a.iter().any(|x| (*x + &j).is_zero()) {
+            break;
+        }
         t = a.iter().fold(t, |t, x| t * (*x + &j)) * z / ((c + &j) * Rat::from(k + 1));
         s = s + &t;
     }
@@ -118,8 +122,10 @@ fn k_half() -> Expr {
 /// Values are proved identities; run the result through the evaluator to get canonical order.
 /// `None` means "no simpler form known here" or "no value".
 pub fn exact(name: &str, a: &[Rat]) -> Option<Expr> {
+    crate::with_budget(crate::DEFAULT_BUDGET, || exact_here(name, a))
+}
+fn exact_here(name: &str, a: &[Rat]) -> Option<Expr> {
     let name = crate::info(name)?.name;
-    crate::set_budget(crate::DEFAULT_BUDGET);
     let (zero, one, half) = (Rat::zero(), Rat::one(), Rat::frac(1, 2));
     let args: Vec<crate::Arg> = a.iter().map(|r| crate::Arg::Exact(r.clone())).collect();
     if let Some(r) = crate::check_call(crate::info(name)?, &args, 1).ok()? {

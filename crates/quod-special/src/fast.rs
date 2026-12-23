@@ -349,12 +349,15 @@ pub fn fast(name: &str, args: &[f64]) -> Option<Fast> {
         return None;
     }
     if let Some(v) = quick(f.name, args) {
-        if v.value.is_finite() && v.error <= 1e-12 * v.value.abs() {
+        // Below 1e-290 the formula may have underflowed.
+        if v.value.is_finite() && v.value.abs() > 1e-290 && v.error <= 1e-12 * v.value.abs() {
             return Some(v);
         }
     }
     let q: Vec<Arg> = args.iter().map(|x| Rat::from_f64(*x).map(Arg::Exact)).collect::<Option<_>>()?;
     let v = eval_with_budget(f.name, &q, 16, 40_000_000).ok()?;
     let x = v.re.to_f64();
-    if !v.is_real() || !x.is_finite() { None } else { Some(Fast { value: x, error: x.abs() * EPS }) }
+    // The smallest float is added because tiny values are rounded to a multiple of it.
+    let e = if v.re.is_zero() { 0.0 } else { x.abs() * EPS + 5e-324 };
+    if !v.is_real() || !x.is_finite() { None } else { Some(Fast { value: x, error: e }) }
 }

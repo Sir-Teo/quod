@@ -35,13 +35,19 @@ fn agm1(b: &C) -> (C, C) {
     }
     unreachable!()
 }
-/// Arithmetic-geometric mean of two numbers with b/a in the right half-plane or on its edge.
+/// Arithmetic-geometric mean a M(1, b/a), analytic in b/a off the negative axis.
 pub fn agm(a: &C, b: &C) -> C {
     if a.is_zero() || b.is_zero() {
         return C::zero();
     }
     let q = b / a;
-    if q.re.is_neg() || q.re.contains_zero() && !q.re.is_zero() { C::unknown() } else { a * &agm1(&q).0 }
+    if q.re.is_pos() || q.re.is_zero() {
+        return a * &agm1(&q).0;
+    }
+    // One step by hand: with s = sqrt q and Re s > 0, 2s/(1 + s^2) has real part
+    // 2 Re s (1 + |s|^2) / |1 + s^2|^2 > 0, so the next pair is in range.
+    let (s, m) = (q.sqrt(), q.add_i(1).mul_2k(-1));
+    if !s.re.is_pos() { C::unknown() } else { &(a * &m) * &agm1(&(&s / &m)).0 }
 }
 /// Complete elliptic integral K(m) = pi / (2 M(1, sqrt(1 - m))); on the cut m > 1 from below.
 pub fn elliptic_k(m: &C) -> C {
@@ -172,7 +178,7 @@ fn li_neg(n: i64, z: &C) -> C {
             st[j] = &st[j] * &Int::from(j) + &st[j - 1];
         }
         st[0] = Int::ZERO;
-        if exhausted() {
+        if spent(i as u64 * (400 + st[i / 2].bits() as u64 / 32)) {
             return C::unknown();
         }
     }
@@ -214,6 +220,9 @@ fn li_series(s: &C, z: &C) -> C {
     if gap < Mag::pow2(-10) { C::unknown() } else { sum.plus_error_like(first.div(gap), real) }
 }
 fn li_int(n: i64, z: &C) -> C {
+    if !z.is_finite() || exhausted() {
+        return C::unknown();
+    }
     if z.as_i64() == Some(1) {
         return zeta(&C::from(n));
     }
@@ -331,7 +340,8 @@ fn li_general(s: &C, z: &C) -> C {
 /// Consecutive terms from n on shrink at least by |q|^(2n+1) e^(2|Im z|).
 pub fn theta(a: i64, z: &C, q: &C) -> C {
     let p = prec() as f64;
-    let real = z.is_real() && q.is_real() && (a > 2 || !q.re.is_neg());
+    // q^(1/4) is real only when no part of q is negative.
+    let real = z.is_real() && q.is_real() && (a > 2 || q.is_zero() || q.re.is_pos());
     let qu = q.abs_up();
     if !(qu < Mag::pow2(0)) {
         return C::unknown();

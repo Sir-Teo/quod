@@ -2,7 +2,8 @@
 //!
 //! Every operation returns a ball that contains f(x) for every x in the input balls. Working
 //! precision, the operation budget and trouble flags are per-thread state, so formulas read as
-//! mathematics. A ball with infinite radius means "nothing known"; no operation panics.
+//! mathematics. A ball with infinite radius means "nothing known"; no operation panics. Once the
+//! budget is spent, every costly operation returns such a ball at once.
 use crate::mag::Mag;
 use quod_num::{forward_binops, Ball, Int, Rat};
 use std::cell::{Cell, RefCell};
@@ -32,10 +33,16 @@ pub fn with_prec<T>(p: usize, f: impl FnOnce() -> T) -> T {
     let _r = Restore(PREC.with(|c| c.replace(p.max(8))));
     f()
 }
-/// Start a computation with a work budget, in units of roughly one word multiplication.
-pub fn set_budget(n: u64) {
+/// Run `f` with a work budget, in units of roughly one word multiplication. Budgets nest: an inner
+/// one cannot exceed what is left outside, and the work done is charged to the outer one.
+pub fn with_budget<T>(n: u64, f: impl FnOnce() -> T) -> T {
+    let (old, big) = (budget_left(), BIG.with(|c| c.replace(false)));
+    let n = n.min(old);
     LEFT.with(|c| c.set(n));
-    BIG.with(|c| c.set(false));
+    let r = f();
+    LEFT.with(|c| c.set(old - (n - c.get())));
+    BIG.with(|c| c.set(big));
+    r
 }
 pub fn budget_left() -> u64 {
     LEFT.with(|c| c.get())
@@ -43,10 +50,19 @@ pub fn budget_left() -> u64 {
 fn charge(n: u64) {
     LEFT.with(|c| c.set(c.get().saturating_sub(n)));
 }
+/// Charge for work done; true when nothing is left, and the caller should give up.
+pub(crate) fn spent(n: u64) -> bool {
+    charge(n);
+    budget_left() == 0
+}
+/// Rough cost of multiplying numbers of a and b words: schoolbook when short, then Karatsuba.
+fn mul_cost(a: u64, b: u64) -> u64 {
+    let (a, b) = (a.max(b), a.min(b));
+    if b <= 40 { a * b } else { (a as f64 * 4.6 * (b as f64).powf(0.585)) as u64 }
+}
 /// Long loops call this once per round and give up when it returns true.
 pub fn exhausted() -> bool {
-    charge(20);
-    budget_left() == 0
+    spent(20)
 }
 pub fn too_big() -> bool {
     BIG.with(|c| c.get())
@@ -64,6 +80,8 @@ pub struct Real {
 }
 /// Exponents beyond this are reported as "too large to write down".
 const ELIM: i64 = 1 << 58;
+/// Exponents up to this size are converted to fractions.
+const RAT_LIM: i64 = 1 << 18;
 
 fn shl2(n: &Int, s: i64) -> Int {
     if s >= 0 { n.shl(s as usize) } else { n.shr(-s as usize) }
@@ -189,8 +207,9 @@ impl Real {
         let m = self.m.shr(s);
         if m.is_zero() { Real::zero() } else { Real { m, e: self.e + s as i64, r: Mag::ZERO } }
     }
+    /// The midpoint as a fraction, if its exponent is moderate.
     pub fn mid_rat(&self) -> Option<Rat> {
-        if self.r.is_inf() || self.e.abs() > 1 << 26 {
+        if self.r.is_inf() || self.e.abs() > RAT_LIM {
             return None;
         }
         Some(if self.e >= 0 { Rat::from(self.m.shl(self.e as usize)) } else { Rat::new(self.m.clone(), Int::ONE.shl(-self.e as usize)) })
@@ -207,15 +226,21 @@ impl Real {
         let q = self.m.shr(s.min(self.m.bits()));
         Some(if self.m.is_neg() && (s > self.m.bits() || q.shl(s) != self.m) { q - Int::ONE } else { q })
     }
-    /// The endpoints as exact rationals.
+    /// Rational endpoints. A radius very far below the midpoint is rounded up, to keep the
+    /// fractions short. None when the exponents are extreme.
     pub fn bounds(&self) -> Option<(Rat, Rat)> {
         let m = self.mid_rat()?;
-        let (n, e) = self.r.parts();
+        let low = if self.m.is_zero() { -RAT_LIM } else { self.e.min(0) - (1 << 14) };
+        let (n, e) = self.r.max(if self.r.is_zero() { Mag::ZERO } else { Mag::pow2(low) }).parts();
         let r = Real { m: n, e: if self.r.is_zero() { 0 } else { e }, r: Mag::ZERO }.mid_rat()?;
         Some((&m - &r, &m + &r))
     }
+    /// Can x lie in the ball? True also in rare cases too close to the edge to tell.
     pub fn contains(&self, x: &Rat) -> bool {
-        !self.is_finite() || self.bounds().is_none_or(|(a, b)| a <= *x && *x <= b)
+        match self.bounds() {
+            Some((a, b)) => a <= *x && *x <= b,
+            None => with_prec(self.m.bits() + 64, || (self - &Real::rat(x)).contains_zero()),
+        }
     }
     pub fn overlaps(&self, o: &Real) -> bool {
         (self - o).contains_zero()
@@ -352,7 +377,9 @@ impl Real {
         s = s.max(0);
         s += (self.e - s) & 1;
         let t = self.m.shl(s as usize);
-        charge(1000 + 30 * (t.bits() as u64 / 64).pow(2));
+        if spent(1000 + 30 * (t.bits() as u64 / 64).pow(2)) {
+            return Real::unknown();
+        }
         let q = t.root(2);
         let e = (self.e - s) / 2;
         let exact = &q * &q == t;
@@ -405,25 +432,31 @@ impl Real {
         let s = 4 + ((p as f64) * 0.6).sqrt() as usize;
         let wp = p + s + 24;
         let up = wp + 4 + top.max(0) as usize;
-        let l2 = with_prec(up + 8, || ln2().fixed(up));
+        let l2 = with_prec(up + 8, ln2);
+        if !l2.is_finite() {
+            return l2; // out of budget
+        }
+        let l2 = l2.fixed(up);
         let x = self.fixed(up);
         let k = with_prec(64, || near((self / &ln2()).to_f64()));
         // Error in r: one unit from x, |k| + 1 from log 2, all at 2^-up; below one unit at wp.
         let r = (x - l2 * Int::from(k)).shr(up - wp + s);
         let one = Int::ONE.shl(wp);
         let (mut t, mut sum, mut n) = (one.clone(), one, 1i64);
-        let w = (wp / 64 + 1) as u64;
+        let w = mul_cost(wp as u64 / 64 + 1, wp as u64 / 64 + 1);
         while !t.is_zero() {
             t = (&t * &r).shr(wp) / Int::from(n);
             sum = sum + &t;
             n += 1;
-            charge(w * w + 200);
+            if spent(w + wp as u64 / 32 + 200) {
+                return Real::unknown();
+            }
         }
         // Each term is off by at most 4 units (3 from its predecessor scaled by |r|/n < 1/4, plus
         // truncations and the error of r) and the tail is below one unit.
         for _ in 0..s {
             sum = (&sum * &sum).shr(wp);
-            charge(w * w + 200);
+            charge(w + 200);
         }
         // Squaring at most doubles the relative error; |e^r| stays below 1.5 throughout.
         let err = Mag::from_f64((4 * n + 8) as f64 * 4.0).shl(s as i64 - wp as i64);
@@ -464,27 +497,33 @@ impl Real {
         let s = 4 + ((p as f64) * 0.4).sqrt() as usize;
         let wp = p + s + 24 + (-top).max(0) as usize;
         let up = wp + 4 + top.max(0) as usize;
-        let h = with_prec(up + 8, || pi().mul_2k(-1).fixed(up));
+        let h = with_prec(up + 8, || pi().mul_2k(-1));
+        if !h.is_finite() {
+            return (h.clone(), h); // out of budget
+        }
+        let h = h.fixed(up);
         let x = self.fixed(up);
         let k = (x.shl(1) + &h).div_floor(&h.shl(1)).0;
         let r = (x - &h * &k).shr(up - wp + s);
         let r2 = (&r * &r).shr(wp);
         let one = Int::ONE.shl(wp);
         let (mut a, mut b, mut c, mut d) = (one.clone(), r.clone(), one, r);
-        let (mut n, w) = (1i64, (wp / 64 + 1) as u64);
+        let (mut n, w) = (1i64, mul_cost(wp as u64 / 64 + 1, wp as u64 / 64 + 1));
         while !b.is_zero() || !a.is_zero() {
             a = -((&a * &r2).shr(wp) / Int::from((2 * n - 1) * (2 * n)));
             b = -((&b * &r2).shr(wp) / Int::from((2 * n) * (2 * n + 1)));
             c = c + &a;
             d = d + &b;
             n += 1;
-            charge(2 * w * w + 400);
+            if spent(2 * w + wp as u64 / 16 + 400) {
+                return (Real::unknown(), Real::unknown());
+            }
         }
         for _ in 0..s {
             let t = (&c * &d).shr(wp - 1);
             c = (&c * &c).shr(wp) - (&d * &d).shr(wp);
             d = t;
-            charge(3 * w * w + 400);
+            charge(3 * w + 400);
         }
         // |z| = 1, so each complex squaring doubles the error and adds at most 4 units.
         let err = Mag::from_f64((8 * n + 16) as f64 * 2.0).shl(s as i64 - wp as i64);
@@ -572,7 +611,8 @@ impl Real {
         let p = prec();
         let a = if p <= 300 {
             let e = x.top().max(y.top());
-            let f = |v: &Real| if v.top() - e < -900 { 0.0 } else { v.mul_2k(-e).to_f64() };
+            // A tiny part keeps its sign, which decides between pi and -pi.
+            let f = |v: &Real| if v.top() - e < -900 { 1e-280 * v.m.signum() as f64 } else { v.mul_2k(-e).to_f64() };
             Real::f64(f(y).atan2(f(x)))
         } else {
             let q = p / 6 + 16;
@@ -600,7 +640,9 @@ fn quotient(a: &Int, ea: i64, b: &Int, eb: i64) -> Real {
     }
     let s = (prec() as i64 + 4 + b.bits() as i64 - a.bits() as i64).max(0);
     let (la, lb) = ((a.bits() as u64 + s as u64) / 64 + 1, b.bits() as u64 / 64 + 1);
-    charge(200 + 2 * lb * la.saturating_sub(lb).max(1));
+    if spent(200 + 2 * lb * la.saturating_sub(lb).max(1)) {
+        return Real::unknown();
+    }
     let (q, r) = a.shl(s as usize).divrem(b);
     let e = ea - eb - s;
     if r.is_zero() {
@@ -664,7 +706,9 @@ impl Mul<&Real> for &Real {
             return if self.is_finite() && o.is_finite() { Real::zero() } else { Real::unknown() };
         }
         let (la, lb) = (self.m.bits() as u64 / 64 + 1, o.m.bits() as u64 / 64 + 1);
-        charge(150 + la * lb);
+        if spent(150 + mul_cost(la, lb)) {
+            return Real::unknown();
+        }
         let r = if self.r.is_zero() && o.r.is_zero() {
             Mag::ZERO
         } else {
@@ -714,7 +758,9 @@ fn inverse_series(n: i64, alt: bool) -> Real {
         s = if alt && k % 2 == 1 { s - u } else { s + u };
         t = &t / &n2;
         k += 1;
-        charge(wp as u64 / 8 + 40);
+        if spent(t.bits() as u64 / 8 + 40) {
+            return Real::unknown();
+        }
     }
     // Two truncations per term, and a tail below two units.
     Real::from_fixed(s, wp, 2 * k + 4)
@@ -781,7 +827,9 @@ pub fn catalan() -> Real {
             // C(2k+2,k+1) = C(2k,k) * 2(2k+1)/(k+1)
             t = &t * &Int::from(k + 1) / Int::from(2 * (2 * k + 1));
             k += 1;
-            charge(wp as u64 / 8 + 60);
+            if spent(t.bits() as u64 / 4 + 60) {
+                return Real::unknown();
+            }
         }
         let l = Real::from(3).sqrt().add_i(2).ln();
         &Real::from_fixed(s, wp, 4 * k + 4).mul_i(3).mul_2k(-3) + &(&pi() * &l).mul_2k(-3)
@@ -797,7 +845,9 @@ pub fn zeta3() -> Real {
             s = if k % 2 == 1 { s + u } else { s - u };
             t = &t * &Int::from(k + 1) / Int::from(2 * (2 * k + 1));
             k += 1;
-            charge(wp as u64 / 8 + 60);
+            if spent(t.bits() as u64 / 4 + 60) {
+                return Real::unknown();
+            }
         }
         Real::from_fixed(s, wp, 4 * k + 4).mul_i(5).mul_2k(-1)
     })
@@ -830,10 +880,9 @@ pub fn bernoulli(n: usize) -> Rc<Vec<(Int, Int)>> {
         step(&p[k - 1], &mut q[0], k as u64 - 1, 0);
     }
     for k in 2..=n {
-        if exhausted() {
+        if spent((n - k) as u64 * (40 + 2 * t[n].len() as u64)) {
             return have;
         }
-        charge((n - k) as u64 * (16 + t[n].len() as u64 / 2));
         for j in k..=n {
             let (p, q) = t.split_at_mut(j);
             step(&p[j - 1], &mut q[0], (j - k) as u64, (j - k + 2) as u64);

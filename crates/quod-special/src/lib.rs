@@ -12,7 +12,10 @@
 //!   quadrature. Not a proof.
 //! * **refused** ([`Why`]): no value, with a one-sentence reason.
 //!
-//! Conventions follow Mathematica, including the side from which branch cuts are continuous.
+//! Conventions follow Mathematica, including the side from which branch cuts are continuous. Where
+//! they are disputed (`Zeta[s, a]` with a <= 0, 0^0) the answer is a refusal.
+// Constants such as 3.1416 are deliberate upper bounds.
+#![allow(clippy::approx_constant)]
 mod bessel;
 mod complex;
 mod decimal;
@@ -32,7 +35,7 @@ pub use exact::exact;
 pub use expr::eval_expr;
 pub use fast::{fast, Fast};
 pub use mag::Mag;
-pub use real::{bernoulli, budget_left, catalan, euler_gamma, exhausted, ln2, pi, prec, set_budget, with_prec, zeta3, Real};
+pub use real::{bernoulli, budget_left, catalan, euler_gamma, exhausted, ln2, pi, prec, with_budget, with_prec, zeta3, Real};
 
 use bessel::{airy, bessel, Airy, Kind};
 use quod_num::{Ball, Rat};
@@ -115,7 +118,7 @@ impl fmt::Display for Why {
         match self {
             Why::UnknownFunction(n) => write!(f, "I don't know a special function called {n}."),
             Why::BadArguments(s) | Why::Pole(s) | Why::Undefined(s) | Why::Undecided(s) => f.write_str(s),
-            Why::TooBig => f.write_str("This number is too large, or too close to zero, to write down."),
+            Why::TooBig => f.write_str("This number, or a step on the way to it, is too large or too close to zero to write down."),
             Why::Budget => f.write_str("This would take more work than the limit allows; ask for fewer digits or a smaller argument."),
             Why::TooWide => f.write_str("The input is only known to lie in an interval, and that interval is too wide here to say anything useful."),
         }
@@ -130,6 +133,7 @@ pub struct Enclosure {
     pub im: Real,
     /// Significant digits that are certain, for each nonzero part (or, if `small_part`, relative
     /// to the modulus of the value).
+    /// Fewer than asked for, possibly 0, when an input is an interval or a rounded decimal.
     pub digits: usize,
     /// One part could not be told apart from zero; it is still enclosed.
     pub small_part: bool,
@@ -173,7 +177,7 @@ pub struct Info {
     /// How the truncation error is bounded, with its source.
     pub method: &'static str,
 }
-const M_GAMMA: &str = "Stirling's series; the error is at most the first omitted term times sec(arg z/2)^(2n) (DLMF 5.11.11)";
+const M_GAMMA: &str = "Stirling's series; the error is at most the first omitted term times sec(arg z/2)^(2n) (DLMF 5.11(ii))";
 const M_EM: &str = "Euler-Maclaurin summation; the remainder integral is bounded term by term (Johansson 2014)";
 const M_SERIES: &str = "Convergent series with a geometric tail bound, or an asymptotic series with a remainder bound from Taylor's theorem (Johansson 2016; Olver)";
 const M_WALK: &str = "Hypergeometric series with a geometric tail bound, linear transformations (DLMF 15.8), or Taylor steps of the differential equation with a majorant bound";
@@ -245,6 +249,9 @@ pub fn eval(name: &str, args: &[Arg], digits: usize) -> Result<Enclosure, Why> {
     eval_with_budget(name, args, digits, DEFAULT_BUDGET)
 }
 pub fn eval_with_budget(name: &str, args: &[Arg], digits: usize, budget: u64) -> Result<Enclosure, Why> {
+    with_budget(budget, || eval_here(name, args, digits))
+}
+fn eval_here(name: &str, args: &[Arg], digits: usize) -> Result<Enclosure, Why> {
     let f = info(name).ok_or_else(|| Why::UnknownFunction(name.into()))?;
     // Refinable arguments that turn out to be exact get the same checks as exact ones.
     let args: Vec<Arg> = args
@@ -262,7 +269,7 @@ pub fn eval_with_budget(name: &str, args: &[Arg], digits: usize, budget: u64) ->
             return Ok(Enclosure::of_rational(v, digits));
         }
     }
-    let r = refine(digits, budget, args.iter().any(|a| a.fixed_width()), f.method, || {
+    let r = refine(digits, args.iter().any(|a| a.fixed_width()), f.method, || {
         if let ("Gamma", [Arg::Exact(r)], true) = (f.name, args, prec() > 600) {
             return gamma::gamma_rational(r);
         }
@@ -275,8 +282,7 @@ pub fn eval_with_budget(name: &str, args: &[Arg], digits: usize, budget: u64) ->
     })
 }
 /// Raise the precision until `f` delivers.
-pub(crate) fn refine(digits: usize, budget: u64, fixed: bool, method: &'static str, f: impl Fn() -> C) -> Result<Enclosure, Why> {
-    set_budget(budget);
+pub(crate) fn refine(digits: usize, fixed: bool, method: &'static str, f: impl Fn() -> C) -> Result<Enclosure, Why> {
     let want = digits as f64 * std::f64::consts::LOG2_10 + 3.0;
     let done = |v: C, digits: usize, small_part: bool| Enclosure { re: v.re, im: v.im, digits, small_part, exact: None, method };
     let mut p = want as usize + 40;
@@ -329,7 +335,7 @@ pub(crate) fn refine(digits: usize, budget: u64, fixed: bool, method: &'static s
                 return Err(Why::TooBig);
             }
             if p > 40 * (want as usize + 100) {
-                return Err(Why::Undecided("The value is extremely small and may be exactly zero; I could not decide.".into()));
+                return Err(Why::Undecided("I could not tell this value apart from zero, even with much more precision.".into()));
             }
             p = 2 * p + 20;
         } else {
@@ -371,7 +377,10 @@ fn check_call(f: &Info, args: &[Arg], digits: usize) -> Result<Option<Rat>, Why>
             return pole("This function is infinite at the negative integers.");
         }
         ("Gamma" | "GammaRegularized", n) if n >= 2 => {
-            if f.name == "GammaRegularized" && nonpos(&q[0]) {
+            if f.name == "GammaRegularized" && nonpos(&q[0]) && !is(1, &zero) {
+                return Ok(Some(zero));
+            }
+            if n == 3 && q[1].is_some() && q[1] == q[2] && !is(1, &zero) {
                 return Ok(Some(zero));
             }
             if (1..n).any(|i| is(i, &zero)) && above(0, &zero) == Some(false) {
@@ -398,6 +407,11 @@ fn check_call(f: &Info, args: &[Arg], digits: usize) -> Result<Option<Rat>, Why>
                     Some(false) => pole("The incomplete beta function is infinite at 0 unless its first parameter is positive."),
                     known => Ok(known.map(|_| zero)),
                 };
+            }
+            if let (Some(a), Some(b), "BetaRegularized") = (&q[1], &q[2], f.name) {
+                if nonpos(&Some(a + b)) {
+                    return pole("BetaRegularized is infinite when its parameters add up to zero or a negative integer, because it divides by Beta[a, b] = 0.");
+                }
             }
             if is(0, &one) && above(2, &zero) == Some(false) {
                 return pole("The incomplete beta function is infinite at 1 unless its second parameter is positive.");
@@ -426,12 +440,15 @@ fn check_call(f: &Info, args: &[Arg], digits: usize) -> Result<Option<Rat>, Why>
                     }
                 }
             } else {
-                if nonpos(&q[1]) {
-                    return pole("The Hurwitz zeta sum contains a division by zero when a is zero or a negative integer.");
-                }
-                let int_s = q[0].as_ref().is_some_and(|r| r.is_int());
-                if f.name == "Zeta" && !int_s && above(1, &zero) != Some(true) {
+                // Mathematica sums ((k + a)^2)^(-s/2) here, which for Re a <= 0 is the same only when s is even.
+                let even = q[0].as_ref().is_some_and(|r| (r / &Rat::from(2)).is_int()) && !nonpos(&q[1]);
+                if f.name == "Zeta" && !even && above(1, &zero) != Some(true) {
                     return Err(Why::Undefined("Conventions for Zeta[s, a] disagree unless a is positive; HurwitzZeta uses principal powers.".into()));
+                }
+                // The term 0^-s is harmless when s is negative (or 0, by continuity in a).
+                let whole = q[0].as_ref().is_some_and(|r| r.is_int() && r <= &zero);
+                if nonpos(&q[1]) && !whole && above(0, &zero) != Some(false) {
+                    return pole("The Hurwitz zeta sum contains a division by zero when a is zero or a negative integer.");
                 }
             }
         }
@@ -452,6 +469,8 @@ fn check_call(f: &Info, args: &[Arg], digits: usize) -> Result<Option<Rat>, Why>
                 None => {}
             },
         },
+        // Y of order -n - 1/2 is J of order n + 1/2 up to sign.
+        ("BesselY", 2) if is(1, &zero) && q[0].as_ref().is_some_and(|v| v.is_neg() && (v + &Rat::frac(1, 2)).is_int()) => return Ok(Some(zero)),
         ("BesselY" | "BesselK", 2) if is(1, &zero) => return pole("This Bessel function is infinite at 0."),
         ("Hypergeometric0F1", 2) if nonpos(&q[0]) => return Err(Why::Undefined("The series divides by zero when b is zero or a negative integer.".into())),
         ("Hypergeometric1F1", 3) if nonpos(&q[1]) => ends_first(&[&q[0]], &q[1])?,

@@ -10,11 +10,13 @@ pub struct Decimal {
     pub re: String,
     /// The coefficient of i, unless the value is exactly real.
     pub im: Option<String>,
-    /// Digits shown (one or two more than asked for when the value is a rounding tie).
+    /// Digits shown: one or two more than asked for when the value is a rounding tie, fewer when
+    /// the input does not determine them all. A part that cannot be told apart from zero is shown
+    /// as `0e-k`, meaning its size is at most 10^-k.
     pub digits: usize,
 }
 impl Decimal {
-    /// The rounded number as an expression with `Dec` atoms. None for exponents beyond 100000,
+    /// The rounded number as an expression with `Dec` atoms, and 0 for a part shown as `0e-k`. None for exponents beyond 100000,
     /// where only the text is practical.
     pub fn to_expr(&self) -> Option<Expr> {
         let atom = |s: &str| {
@@ -125,12 +127,12 @@ fn both(v: &Enclosure, n: usize) -> Option<Decimal> {
 fn shrink(v: &Enclosure, digits: usize) -> Option<Decimal> {
     if v.small_part {
         // Show the uncertain part as a bound.
-        let part = |x: &Real| match format(x, digits) {
-            Some(s) => Some(s),
-            None if x.contains_zero() => Some(format!("0e{}", (x.abs_up().log2() * std::f64::consts::LOG10_2).ceil() as i64)),
-            None => (1..digits).rev().find_map(|n| format(x, n)),
+        let part = |x: &Real| match x.contains_zero() {
+            true => Some((format!("0e{}", (x.abs_up().log2() * std::f64::consts::LOG10_2).ceil() as i64), digits)),
+            false => (1..=digits).rev().find_map(|n| Some((format(x, n)?, n))),
         };
-        return Some(Decimal { re: part(&v.re)?, im: Some(part(&v.im)?), digits });
+        let ((re, m), (im, n)) = (part(&v.re)?, part(&v.im)?);
+        return Some(Decimal { re, im: Some(im), digits: m.min(n) });
     }
     (1..=digits.min(v.digits + 2)).rev().find_map(|n| both(v, n))
 }
