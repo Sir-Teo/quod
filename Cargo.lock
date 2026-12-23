@@ -37,6 +37,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "quod-notebook"
+version = "0.1.0"
+dependencies = [
+ "quod-engine",
+ "quod-expr",
+]
+
+[[package]]
 name = "quod-num"
 version = "0.1.0"
 

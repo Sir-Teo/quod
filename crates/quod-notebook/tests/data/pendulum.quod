@@ -1,0 +1,39 @@
+quod notebook 1
+title: A first notebook
+mode: reactive
+
+--- heading h1 level=1
+A swinging pendulum
+
+--- text t1
+Everything on this page is live. Drag the slider, or change a formula and press **Shift+Enter**: every cell that depends on it follows, and no other.
+
+--- slider s1
+L = 1 from 0.2 to 3 step 0.1
+
+--- text t2
+A pendulum of length $L$ metres swings with the angular frequency $\omega = \sqrt{g/L}$.
+
+--- code c1
+g = 981/100
+
+--- code c2
+w = Sqrt[g/L]
+
+--- code c3
+Plot[Cos[w t], {t, 0, 10}]
+
+--- heading h2 level=2
+The time for one swing
+
+--- code c4 look=formula
+2 Pi/w
+
+--- code c5
+N[%, 12]
+
+--- heading h3 level=2
+Any question in words
+
+--- ask a1
+integrate 1/(x^4 + 1)

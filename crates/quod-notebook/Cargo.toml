@@ -1,0 +1,24 @@
+[package]
+name = "quod-notebook"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+quod-expr.workspace = true
+quod-engine = { workspace = true, optional = true }
+
+[features]
+default = ["engine"]
+# Read plain-English cells and run notebooks with quod-engine.
+engine = ["dep:quod-engine"]
+# Export the C interface used by web/notebook.js. Off by default so that a program
+# which links this crate does not export these names by accident.
+host = []
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[[bin]]
+name = "quod-nb"
+required-features = ["engine"]

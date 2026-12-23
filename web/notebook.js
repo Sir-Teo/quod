@@ -1,0 +1,1631 @@
+'use strict';
+// The notebook page. All decisions about the document (what depends on what, what is out of
+// date, undo, files) are made by the core in notebook.wasm; the engine in quod.wasm runs in
+// a worker so that it can be stopped. This file draws and listens.
+const $ = s => document.querySelector(s);
+const el = (tag, props = {}, ...kids) => {
+  const { data, ...p } = props;
+  const n = Object.assign(document.createElement(tag), p);
+  if (data) Object.assign(n.dataset, data);
+  n.append(...kids.filter(k => k != null && k !== false));
+  return n;
+};
+// Mathematics comes from our own typesetter, which escapes every name and string it prints.
+const math = (ml, cls) => { const n = el('span', { className: cls || 'm' }); n.innerHTML = ml; return n; };
+const show = (e, cls) => e.mathml ? math(e.mathml, cls) : el('code', { className: cls || '', textContent: e.text });
+const enc = new TextEncoder(), dec = new TextDecoder();
+const APP = document.currentScript.textContent;
+const MAC = /Mac|iPhone|iPad/.test(navigator.platform);
+const MOD = MAC ? '⌘' : 'Ctrl+';
+const TOUCH = matchMedia('(hover: none)').matches;
+const keep = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); return true; } catch { return false; } },
+  drop(k) { try { localStorage.removeItem(k); } catch { /* storage is off */ } },
+};
+
+// ---------- the parts of a single-file page ----------
+const part = id => document.getElementById(id);
+const ALONE = !!part('quod-core');
+const unhide = t => t.replace(/&lt;/g, '<').replace(/&amp;/g, '&');
+function unbase64(t) {
+  const s = atob(t.trim()), b = new Uint8Array(s.length);
+  for (let i = 0; i < b.length; i++) b[i] = s.charCodeAt(i);
+  return b;
+}
+// RFC 1951, the counterpart of pack.rs
+function inflate(src) {
+  let out = new Uint8Array(src.length * 5), n = 0, at = 0, hold = 0, have = 0;
+  const bits = k => {
+    while (have < k) { if (at >= src.length) throw new Error('The page is incomplete'); hold |= src[at++] << have; have += 8; }
+    const v = hold & (1 << k) - 1;
+    hold >>>= k; have -= k;
+    return v;
+  };
+  const room = k => { if (n + k > out.length) { const b = new Uint8Array(Math.max(out.length * 2, n + k)); b.set(out); out = b; } };
+  const table = ls => {
+    const count = new Uint16Array(16), next = new Uint16Array(16), sym = new Uint16Array(ls.length);
+    for (const l of ls) count[l]++;
+    count[0] = 0;
+    for (let l = 1; l < 16; l++) next[l] = next[l - 1] + count[l - 1];
+    ls.forEach((l, s) => { if (l) sym[next[l]++] = s; });
+    return { count, sym };
+  };
+  const read = t => {
+    let code = 0, first = 0, k = 0;
+    for (let l = 1; l < 16; l++) {
+      code |= bits(1);
+      const c = t.count[l];
+      if (code - first < c) return t.sym[k + code - first];
+      k += c; first = first + c << 1; code <<= 1;
+    }
+    throw new Error('The page is damaged');
+  };
+  const LEN = [], DIST = [];
+  for (let k = 0, b = 3; k < 28; k++) { const e = k < 8 ? 0 : (k >> 2) - 1; LEN.push([b, e]); b += 1 << e; }
+  LEN.push([258, 0]);
+  for (let k = 0, b = 1; k < 30; k++) { const e = k < 4 ? 0 : (k >> 1) - 1; DIST.push([b, e]); b += 1 << e; }
+  for (let last = 0; !last;) {
+    last = bits(1);
+    const kind = bits(2);
+    if (kind === 0) {
+      hold = have = 0;
+      const k = src[at] | src[at + 1] << 8;
+      at += 4;
+      room(k); out.set(src.subarray(at, at + k), n); n += k; at += k;
+      continue;
+    }
+    let ll, dd;
+    if (kind === 1) {
+      ll = table(Array.from({ length: 288 }, (_, k) => k < 144 ? 8 : k < 256 ? 9 : k < 280 ? 7 : 8));
+      dd = table(new Array(30).fill(5));
+    } else {
+      const a = bits(5) + 257, b = bits(5) + 1, c = bits(4) + 4, ls = new Array(19).fill(0);
+      for (let k = 0; k < c; k++) ls[[16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15][k]] = bits(3);
+      const t = table(ls), v = [];
+      while (v.length < a + b) {
+        const s = read(t);
+        if (s < 16) v.push(s);
+        else { const x = s === 16 ? v[v.length - 1] : 0; for (let r = s === 16 ? 3 + bits(2) : s === 17 ? 3 + bits(3) : 11 + bits(7); r--;) v.push(x); }
+      }
+      ll = table(v.slice(0, a)); dd = table(v.slice(a));
+    }
+    for (;;) {
+      const s = read(ll);
+      if (s === 256) break;
+      if (s < 256) { room(1); out[n++] = s; continue; }
+      const [lb, le] = LEN[s - 257], k = lb + bits(le), [db, de] = DIST[read(dd)], d = db + bits(de);
+      room(k);
+      for (let j = 0; j < k; j++, n++) out[n] = out[n - d];
+    }
+  }
+  return out.subarray(0, n);
+}
+async function load(name) {
+  if (ALONE) return inflate(unbase64(part(name === 'quod.wasm' ? 'quod-engine' : 'quod-core').textContent));
+  const r = await fetch(name);
+  if (!r.ok) throw new Error(`${name} is missing. Run crates/quod-notebook/build-web.sh.`);
+  return new Uint8Array(await r.arrayBuffer());
+}
+
+// ---------- the core ----------
+let nb;
+function send(bytes, f) {
+  const p = nb.nb_input(bytes.length);
+  new Uint8Array(nb.memory.buffer, p, bytes.length).set(bytes);
+  const r = nb[f](), n = new DataView(nb.memory.buffer).getUint32(r, true);
+  return dec.decode(new Uint8Array(nb.memory.buffer, r + 4, n));
+}
+// Most commands answer with the cells that changed; they are kept until the next drawing.
+const news = new Map();
+function core(cmd) {
+  const r = JSON.parse(send(enc.encode(JSON.stringify(cmd)), 'nb_call'));
+  if (r.order) for (const c of r.cells) news.set(c.id, c);
+  return r;
+}
+
+// ---------- the engine ----------
+const WORKER = `let w, ready;
+const enc = new TextEncoder(), dec = new TextDecoder();
+function call(f, t) {
+  const b = enc.encode(t), p = w.quod_input(b.length);
+  new Uint8Array(w.memory.buffer, p, b.length).set(b);
+  const r = w[f](), n = new DataView(w.memory.buffer).getUint32(r, true);
+  return JSON.parse(dec.decode(new Uint8Array(w.memory.buffer, r + 4, n)));
+}
+onmessage = async ({ data }) => {
+  try {
+    if (data.wasm) { ready = WebAssembly.instantiate(data.wasm, {}).then(m => { w = m.instance.exports; }); return; }
+    await ready;
+    if (data.reset) w.quod_reset();
+    postMessage({ id: data.id, out: data.reset ? null : call('quod_answer', data.text) });
+  } catch (e) { postMessage({ id: data.id, crash: String(e && e.message || e) }); }
+};`;
+const engine = {
+  wasm: null, worker: null, seq: 0, open: null,
+  boot() {
+    const url = URL.createObjectURL(new Blob([WORKER], { type: 'text/javascript' }));
+    const w = this.worker = new Worker(url);
+    w.onmessage = ({ data }) => { const f = this.open; if (f && f.id === data.id) { this.open = null; clearTimeout(f.timer); f.done(data); } };
+    w.onerror = e => this.fail(e.message || 'The engine could not start.');
+    w.postMessage({ wasm: this.wasm });
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  },
+  ask(msg) {
+    return new Promise(done => {
+      const id = ++this.seq, s = limit();
+      this.open = { id, done, timer: setTimeout(() => this.stop(`Stopped after ${s} seconds. A longer limit can be set under Options.`), s * 1000) };
+      this.worker.postMessage({ id, ...msg });
+    });
+  },
+  stop(why) { this.worker.terminate(); this.boot(); this.fail(why); },
+  fail(why) { const f = this.open; this.open = null; if (f) { clearTimeout(f.timer); f.done({ why }); } },
+};
+const limit = () => Number(keep.get('quod.limit')) || 20;
+
+// ---------- running ----------
+let pumping = false, tell = null;
+const slides = new Map(); // positions of inputs being dragged, waiting for the engine
+async function pump() {
+  if (pumping) return;
+  pumping = true;
+  let drawn = 0;
+  for (;;) {
+    for (const [k, v] of slides) {
+      slides.delete(k);
+      const s = core({ do: 'slide', id: v.id, name: v.name, value: v.value });
+      if (s.error) complain(v.id, s.error);
+      else core({ do: 'run', ids: [v.id], follow: true });
+    }
+    const a = core({ do: 'next' });
+    if (a.done) break;
+    if (performance.now() - drawn > 60) { draw(); drawn = performance.now(); }
+    const r = await engine.ask(a.reset ? { reset: true } : { text: a.ask });
+    if (r.why || r.crash) {
+      if (r.crash) engine.stop('');
+      core({ do: 'lost', reason: r.why || 'The engine ran out of room on this one and was restarted.' });
+    } else core({ do: 'reply', answer: r.out });
+  }
+  pumping = false;
+  draw();
+  store();
+  if (tell) {
+    const c = cells.get(tell), a = c && c.data.answers[c.data.answers.length - 1];
+    if (a) say(a.error || a.words || a.result && `${a.result.text}. ${a.grade !== 'none' ? GRADES[a.grade][0] : ''}` || 'Done');
+    tell = null;
+  }
+}
+const say = t => { $('#say').textContent = t; };
+function run(ids, follow = true) { seal(); core({ do: 'run', ids, follow }); tell = ids[ids.length - 1]; pump(); }
+function runAll(force) {
+  seal();
+  const ids = force && S.mode === 'reactive' ? S.order.filter(id => runs(cells.get(id).data)) : null;
+  if (ids) core({ do: 'run', ids, follow: true }); else core({ do: 'runall' });
+  pump();
+}
+const runs = c => ['code', 'ask', 'slider'].includes(c.kind);
+
+// ---------- editing ----------
+let S = { order: [], cells: [] }, sealing = 0;
+const cells = new Map(); // id → { data, node, ... }
+const seal = () => { clearTimeout(sealing); core({ do: 'seal' }); };
+function edit(e) {
+  const s = core({ do: 'edit', edit: e });
+  if (s.error) { say(s.error); return []; }
+  draw(s);
+  store();
+  clearTimeout(sealing);
+  sealing = setTimeout(seal, 1200);
+  return s.made;
+}
+const index = id => S.order.indexOf(id);
+function insert(at, kind, text = '', level, attrs) {
+  seal();
+  const [id] = edit({ op: 'insert', at, kind, level, text });
+  if (attrs) for (const k in attrs) edit({ op: 'attr', id, name: k, value: attrs[k] });
+  seal();
+  focusCell(id);
+  return id;
+}
+function remove(ids) {
+  const at = Math.min(...ids.map(index));
+  seal();
+  edit({ op: 'remove', ids });
+  seal();
+  focusGap(at);
+  settle();
+}
+// Results that lost or regained a definition are brought up to date, if that is wanted.
+function settle() { if (S.mode === 'reactive' && S.order.some(id => cells.get(id).data.status === 'stale')) { core({ do: 'run', ids: [], follow: true }); pump(); } }
+function history(what) {
+  const old = new Map([...cells].map(([id, c]) => [id, c.data.source]));
+  seal();
+  draw(core({ do: what }));
+  store();
+  const c = S.order.map(id => cells.get(id)).find(c => old.get(c.data.id) !== c.data.source);
+  if (c) {
+    // The caret goes where the text changed
+    const a = old.get(c.data.id) || '', b = c.data.source;
+    let k = 0;
+    while (k < Math.min(a.length, b.length) && a[a.length - 1 - k] === b[b.length - 1 - k]) k++;
+    focusCell(c.data.id, b.length - k);
+  }
+  settle();
+}
+
+// ---------- drawing ----------
+const GRADES = {
+  proved: ['Proved', 'An exact check succeeded'],
+  checked: ['Checked', 'Numerical evidence agrees'],
+  unverified: ['Unverified', 'No independent check succeeded'],
+};
+const mark = g => el('span', { className: `mark ${g}`, title: (GRADES[g] || [''])[0] });
+const doc = $('#doc');
+function draw(s = core({ do: 'state' })) {
+  S = { ...S, ...s };
+  const on = new Set(S.order), changed = [...news.values()].filter(c => on.has(c.id));
+  news.clear();
+  for (const c of changed) {
+    const old = cells.get(c.id);
+    if (old) { old.last = old.data; old.data = c; } else cells.set(c.id, { data: c, node: null });
+  }
+  for (const [id, c] of cells) if (!on.has(id)) { if (c.node) c.node.remove(); cells.delete(id); }
+  let next = doc.firstElementChild;
+  for (const id of S.order) {
+    const c = cells.get(id);
+    if (!c.node) make(c);
+    if (c.node !== next) doc.insertBefore(c.node, next); else next = next.nextElementSibling;
+  }
+  for (const c of changed) patch(cells.get(c.id));
+  group();
+  if (document.activeElement !== $('#title')) $('#title').value = S.title;
+  document.title = `${S.name} · Quod`;
+  $('#undo').disabled = !S.undo;
+  $('#redo').disabled = !S.redo;
+  dock();
+}
+const GAP = [['Code', 'code'], ['Text', 'text'], ['Heading', 'heading', 2], ['Ask in words', 'ask'], ['Slider', 'slider']];
+function gap(at) {
+  const g = el('div', { className: 'gap', tabIndex: -1, ariaLabel: 'Between two cells. Type to add a code cell, or choose a kind.' });
+  g.setAttribute('role', 'group');
+  g.append(...GAP.map(([t, k, l]) => el('button', { type: 'button', textContent: t, onclick: () => insert(at(), k, STARTS[k] || '', l) })));
+  g.addEventListener('focus', () => { mark1(g, true); });
+  g.addEventListener('focusout', e => { if (!g.contains(e.relatedTarget)) mark1(g, false); });
+  g.addEventListener('keydown', e => gapKey(e, at()));
+  g.addEventListener('paste', e => { e.preventDefault(); paste(e, at()); });
+  g.addEventListener('mousedown', e => { if (e.target === g) { e.preventDefault(); g.focus({ preventScroll: true }); } });
+  return g;
+}
+const STARTS = { slider: 'a = 1 from 0 to 10 step 1' };
+function mark1(g, on) { document.querySelectorAll('.gap.on').forEach(x => x.classList.remove('on')); g.classList.toggle('on', on); }
+function make(c) {
+  const id = c.data.id;
+  c.node = el('section', { className: 'cell', tabIndex: -1, data: { id } });
+  c.gap = gap(() => index(id));
+  c.body = el('div', { className: 'body' });
+  c.node.append(c.gap, c.body);
+}
+const cls = c => `cell ${c.kind === 'code' || c.kind === 'ask' || c.kind === 'slider' || c.kind === 'heading' ? c.kind : 'text'}${c.kind === 'heading' ? ` l${c.level}` : ''} ${c.status}${c.kind === 'code' && !c.answers.length ? ' plain' : ''}`;
+function patch(c) {
+  const d = c.data, look = d.kind === 'code' && d.attrs.look === 'formula';
+  const shape = `${d.kind} ${look}`;
+  if (c.shape !== shape) { c.shape = shape; build(c, look); }
+  const keepers = ['sel', 'active', 'closed-in'].filter(k => c.node.classList.contains(k));
+  c.node.className = [cls(d), ...keepers].join(' ');
+  if (d.kind === 'heading' || !runs(d)) {
+    if (c.show.innerHTML !== d.html) c.show.innerHTML = d.html;
+    for (const a of c.show.querySelectorAll('a')) { a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+  }
+  if (c.area && c.area.value !== d.source) { c.area.value = d.source; grow(c.area); }
+  if (c.fx && c.fx.text !== d.source) c.fx.set(d.source);
+  if (runs(d)) {
+    if (c.tag) c.tag.textContent = d.label ? `In[${d.label}]${d.kind === 'ask' ? '' : ':='}` : '';
+    paint(c);
+    const knobs = d.kind === 'slider' || d.controls.length ? d.controls : [];
+    drawKnobs(c, knobs);
+    // A mistake that has not been reported as a result yet
+    const p = d.problem && !d.answers.length && !typing(c) ? d.problem.text : c.complaint || '';
+    if (c.said.textContent !== p) c.said.textContent = p;
+    c.said.hidden = !p;
+    if (d.kind === 'slider') c.ed.hidden = !(c.open || d.problem);
+    const key = JSON.stringify([d.answers, d.label]);
+    if (c.key !== key) { c.key = key; drawAnswers(c); }
+  }
+}
+const typing = c => c.node.contains(document.activeElement) && document.activeElement !== c.node;
+function complain(id, t) { const c = cells.get(id); if (c) { c.complaint = t; patch(c); } }
+function build(c, look) {
+  const d = c.data;
+  c.body.replaceChildren();
+  c.area = c.fx = c.hl = c.tag = null;
+  c.key = '';
+  const bracket = title => el('span', { className: 'br', title, onmousedown: e => { e.preventDefault(); pick([d.id], e.shiftKey); } });
+  const area = holder => {
+    const names = { code: 'Code', ask: 'Question in words', slider: 'Slider', heading: 'Heading' };
+    const a = el('textarea', { rows: 1, spellcheck: !runs(d), autocapitalize: 'off', autocomplete: 'off', placeholder: holder || '', ariaLabel: names[d.kind] || 'Text' });
+    a.setAttribute('autocorrect', 'off');
+    a.addEventListener('input', () => typed(c, a));
+    a.addEventListener('keydown', e => areaKey(e, c, a));
+    a.addEventListener('focus', () => { later(() => { paint(c); hint(c); }); });
+    a.addEventListener('blur', () => { popdown(); hint(c); later(() => { if (cells.has(d.id)) { paint(c); patch(c); } }); });
+    a.addEventListener('scroll', () => { a.scrollTop = 0; });
+    return a;
+  };
+  if (!runs(d)) {
+    c.show = el('div', { className: 'show', tabIndex: 0, data: { empty: d.kind === 'heading' ? 'Heading' : 'Text' } });
+    c.show.addEventListener('click', e => { if (!e.target.closest('a') && getSelection().isCollapsed) focusCell(d.id); });
+    c.show.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target === c.show) { e.preventDefault(); e.stopPropagation(); focusCell(d.id); } });
+    c.area = area(d.kind === 'heading' ? 'Heading' : 'Text with **bold**, *italics*, lists, links and $formulas$');
+    c.ed = el('div', { className: 'ed', hidden: true }, c.area);
+    c.area.addEventListener('blur', () => { c.ed.hidden = true; c.show.hidden = false; });
+    c.fold = d.kind === 'heading' ? el('button', { className: 'fold', type: 'button', onclick: () => fold(d.id) }) : null;
+    c.body.append(c.fold || '', c.show, c.ed);
+    c.body.prepend(bracket('Select this cell'));
+    return;
+  }
+  c.said = el('p', { className: 'said', hidden: true });
+  c.said.setAttribute('role', 'alert');
+  c.knobs = el('div', { className: 'knobs', hidden: true });
+  c.out = el('div', { className: 'out' });
+  c.tag = el('div', { className: 'tag' });
+  if (look) {
+    c.fx = new Formula(c);
+    c.ed = c.fx.node;
+  } else {
+    c.area = area(d.kind === 'ask' ? 'Ask in words, such as: integrate x^2 from 0 to 1' : '');
+    c.hl = el('div', { className: 'hl', ariaHidden: 'true' });
+    c.ed = el('div', { className: 'ed' }, d.kind === 'code' ? c.hl : '', c.area);
+  }
+  if (d.kind === 'slider') {
+    c.body.append(c.tag, c.knobs, c.ed, c.said, bracket('Select this cell'));
+    return;
+  }
+  c.body.append(el('div', { className: 'part in' }, c.tag, c.ed, c.said, bracket('Select this cell')), c.knobs, c.out, bracket('Select this cell'));
+}
+const later = f => setTimeout(f, 0);
+function grow(a) { a.style.height = 'auto'; a.style.height = a.scrollHeight + 'px'; }
+addEventListener('resize', () => { for (const c of cells.values()) if (c.area && c.ed && !c.ed.hidden) grow(c.area); document.querySelectorAll('.result').forEach(fit); });
+
+// Section brackets, and cells hidden under closed headings
+function group() {
+  const open = [], spans = [];
+  S.order.forEach((id, k) => {
+    const d = cells.get(id).data;
+    if (d.kind === 'heading') while (open.length && open[open.length - 1].level >= d.level) open.pop();
+    if (d.kind === 'heading') { const g = { id, level: d.level, from: k, to: k, shut: d.attrs.closed === 'yes' }; open.push(g); spans.push(g); }
+    for (const g of open) g.to = k;
+  });
+  const depth = Math.max(0, ...spans.map(g => g.depth = spans.filter(h => h.from < g.from && h.to >= g.from).length + 1));
+  const key = JSON.stringify([S.order, spans]);
+  if (key === group.key) return;
+  group.key = key;
+  document.documentElement.style.setProperty('--groups', depth);
+  S.order.forEach((id, k) => {
+    const c = cells.get(id), mine = spans.filter(g => g.from <= k && k <= g.to);
+    c.node.classList.toggle('closed-in', mine.some(g => g.shut && g.from < k));
+    c.node.querySelectorAll('.grp').forEach(x => x.remove());
+    for (const g of mine) {
+      if (g.to === g.from) continue;
+      const end = g.shut ? k === g.from : k === g.to;
+      const b = el('span', { className: `grp${k === g.from ? ' first' : ''}${end ? ' last' : ''}${g.shut ? ' shut' : ''}`, title: 'Double-click to fold this section' });
+      b.style.right = `${(g.depth - 1) * 7}px`;
+      b.addEventListener('mousedown', e => { e.preventDefault(); if (e.detail > 1) fold(g.id); else pick(S.order.slice(g.from, g.to + 1)); });
+      c.node.append(b);
+    }
+    const own = mine.find(g => g.from === k);
+    if (c.fold) {
+      const n = own ? own.to - own.from : 0;
+      c.fold.hidden = !n;
+      c.fold.classList.toggle('shut', !!own && own.shut);
+      c.fold.ariaExpanded = String(!(own && own.shut));
+      c.fold.ariaLabel = own && own.shut ? `Show ${n} hidden cell${n > 1 ? 's' : ''}` : 'Fold this section';
+      c.fold.dataset.n = own && own.shut ? `${n} hidden` : '';
+    }
+  });
+}
+function fold(id) { const c = cells.get(id); seal(); edit({ op: 'attr', id, name: 'closed', value: c.data.attrs.closed === 'yes' ? null : 'yes' }); seal(); }
+function unfold(id) {
+  const k = index(id);
+  let level = 9;
+  for (let j = k; j >= 0; j--) {
+    const d = cells.get(S.order[j]).data;
+    if (d.kind !== 'heading' || d.level >= level && j < k) continue;
+    if (j < k && d.attrs.closed === 'yes') fold(d.id);
+    level = d.level;
+  }
+}
+
+// ---------- answers ----------
+function drawAnswers(c) {
+  const d = c.data, keepOpen = !!c.out.querySelector('details[open]');
+  c.out.replaceChildren(...d.answers.map(a => {
+    const p = el('div', { className: 'part' }, el('div', { className: 'tag', textContent: d.label && a.ok && (a.result || a.plot) ? `Out[${d.label}]=` : '' }), answer(c, a), el('span', { className: 'br', onmousedown: e => { e.preventDefault(); pick([d.id], e.shiftKey); } }));
+    return p;
+  }));
+  if (keepOpen) c.out.querySelectorAll('details').forEach(x => { x.open = true; });
+  c.out.querySelectorAll('.result').forEach(fit);
+}
+// "Solve [equation] for x": a request in words around its mathematics
+const reads = r => [r.verb && el('span', { textContent: r.verb }), r.mathml && math(r.mathml), r.tail && el('span', { textContent: r.tail })].filter(Boolean);
+function answer(c, a) {
+  const box = el('div', { className: 'ans' });
+  if (!a.ok) { box.append(el('p', { className: 'error', textContent: a.error })); return box; }
+  const add = n => box.append(n);
+  if (a.printed.length) add(el('div', { className: 'printed', textContent: a.printed.join('\n') }));
+  if (c.data.kind === 'ask' && a.reading) add(el('div', { className: 'read dim' }, ...reads(a.reading)));
+  if (a.words) add(el('p', { className: 'words', textContent: a.words }));
+  else if (a.result) {
+    const r = el('div', { className: 'result', tabIndex: -1 });
+    if (a.result.lines && a.result.lines.length) r.append(el('div', { className: 'lines' }, ...a.result.lines.map(l => math(l))));
+    else r.append(show(a.result));
+    add(r);
+  }
+  if (a.decimal) add(el('p', { className: 'decimal', textContent: (a.decimal.text.length < 18 ? '= ' : '≈ ') + a.decimal.text }));
+  if (GRADES[a.grade]) {
+    const [n] = GRADES[a.grade];
+    // An answer that came with the file is what the file says, not what this engine found
+    add(el('p', { className: `grade ${a.live ? a.grade : ''}` }, a.live ? mark(a.grade) : null, el('strong', { textContent: a.live ? n : `Saved as ${n.toLowerCase()}` }),
+      el('span', { textContent: a.live ? a.reason : `${a.reason ? a.reason.replace(/\.?$/, '. ') : ''}Run the cell to check it here.` })));
+  } else if (!a.live && a.result) add(el('p', { className: 'grade', textContent: 'Saved with the file, not computed here yet' }));
+  if (a.conditions.length) add(el('p', { className: 'when' }, el('span', { className: 'dim', textContent: 'Valid when' }), ...a.conditions.map(x => show(x))));
+  if (a.notes.length) add(el('ul', { className: 'notes' }, ...a.notes.map(n => el('li', { textContent: n }))));
+  if (a.plot) add(plot(a.plot, Math.min(640, Math.max(280, doc.clientWidth - (innerWidth > 720 ? 130 : 48))), a.plot.curves.length === 2 && NAMES[a.title]));
+  if (a.grade === 'none' && a.reason) add(el('p', { className: 'grade', textContent: a.reason }));
+  if (a.steps.length) add(el('details', { className: 'steps' }, el('summary', { textContent: 'Show the steps' }), el('ol', {}, ...a.steps.map(step))));
+  if (a.related.length) {
+    add(el('details', {}, el('summary', { textContent: 'More about this' }), el('dl', { className: 'related' }, ...a.related.flatMap(r => [
+      el('dt', {}, mark(r.grade), el('button', { type: 'button', textContent: r.title, title: 'Ask this in a new cell', onclick: () => run([insert(index(c.data.id) + 1, 'ask', r.query)]) })),
+      el('dd', {}, ...(r.result.lines.length ? r.result.lines.map(l => math(l)) : [r.result.text === '{}' ? 'None' : show(r.result)])),
+    ]))));
+  }
+  if (a.result) add(el('div', { className: 'tools' }, copy('Copy', a.result.text), a.result.tex ? copy('Copy TeX', a.result.tex) : null));
+  return box;
+}
+function copy(label, text) {
+  const b = el('button', { type: 'button', textContent: label });
+  b.onclick = async () => {
+    b.textContent = await clip(text) ? 'Copied' : 'Copying is blocked here';
+    setTimeout(() => { b.textContent = label; }, 1200);
+  };
+  return b;
+}
+async function clip(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch { /* not allowed on this page */ }
+  const t = el('textarea', { value: text });
+  document.body.append(t);
+  t.select();
+  const ok = document.execCommand('copy');
+  t.remove();
+  return ok;
+}
+// Shrink a wide formula before letting it scroll.
+function fit(n) {
+  n.style.fontSize = '';
+  let px = parseFloat(getComputedStyle(n).fontSize);
+  while (n.scrollWidth > n.clientWidth + 1 && px > 15) n.style.fontSize = `${--px}px`;
+  // What still does not fit fades out at the edge until it is scrolled there
+  const edge = () => n.classList.toggle('wide', n.scrollLeft + n.clientWidth < n.scrollWidth - 2);
+  n.onscroll = edge;
+  edge();
+}
+function step(s) {
+  return el('li', {},
+    el('p', { className: 'rule' }, ...s.rule.map(p => typeof p === 'string' ? p : math(p.mathml)), s.checked ? el('span', { className: 'mark proved', title: 'This line was checked on its own' }) : null),
+    el('div', { className: 'eq' }, math(s.lhs), el('span', { textContent: s.leads ? ' ⇒ ' : ' = ' }), math(s.rhs)),
+    s.steps.length ? el('ol', {}, ...s.steps.map(step)) : null);
+}
+
+// ---------- plots, as in app.js ----------
+const NS = 'http://www.w3.org/2000/svg';
+const svg = (tag, at = {}, ...kids) => { const n = document.createElementNS(NS, tag); for (const k in at) n.setAttribute(k, at[k]); n.append(...kids); return n; };
+function ticks(a, b, n) {
+  const raw = (b - a) / n, p = 10 ** Math.floor(Math.log10(raw));
+  const st = [1, 2, 5, 10].map(k => k * p).find(k => k >= raw * 0.99);
+  const out = [];
+  for (let k = Math.ceil(a / st - 1e-9); k * st <= b + st * 1e-9; k++) out.push(+(k * st).toPrecision(12));
+  return out;
+}
+const fmt = v => v === 0 ? '0' : Math.abs(v) >= 1e5 || Math.abs(v) < 1e-3 ? v.toExponential(1).replace('e+', 'e') : String(+v.toPrecision(4)).replace('-', '−');
+function range(p) {
+  const v = p.curves.flatMap(c => c.y.filter(y => y != null)).sort((a, b) => a - b);
+  if (!v.length) return [-1, 1];
+  let lo = v[0], hi = v[v.length - 1];
+  // Poles and steep growth would flatten everything else, so frame the bulk of the values.
+  const a = v[Math.floor(v.length * 0.08)], b = v[Math.ceil(v.length * 0.92) - 1], w = Math.max(b - a, 1e-9);
+  if (hi > b + 2.5 * w) hi = b + 0.8 * w;
+  if (lo < a - 2.5 * w) lo = a - 0.8 * w;
+  if (hi - lo < 1e-9) { lo -= 1; hi += 1; }
+  if (lo > 0 && lo < (hi - lo) * 0.5) lo = 0;
+  if (hi < 0 && -hi < (hi - lo) * 0.5) hi = 0;
+  const pad = (hi - lo) * 0.06;
+  return [lo - pad, hi + pad];
+}
+const NAMES = { Integral: ['Integrand', 'Antiderivative'], Derivative: ['Function', 'Derivative'], 'Series expansion': ['Function', 'Series'], 'Tangent line': ['Curve', 'Tangent'], Solutions: ['Left side', 'Right side'] };
+function plot(p, W, names) {
+  const H = Math.round(Math.min(300, W * 0.62)), L = 48, R = 12, T = 10, B = 26;
+  const [lo, hi] = range(p), n = p.curves[0].y.length - 1;
+  const X = x => L + (x - p.from) / (p.to - p.from) * (W - L - R);
+  const Y = y => T + (hi - y) / (hi - lo) * (H - T - B);
+  const s = svg('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `Graph of ${p.curves.map(c => c.label).join(' and ')} for ${p.x} from ${p.from} to ${p.to}` });
+  for (const t of ticks(p.from, p.to, W < 480 ? 5 : 8)) {
+    s.append(svg('line', { class: t === 0 ? 'axis' : 'grid', x1: X(t), x2: X(t), y1: T, y2: H - B }), svg('text', { x: X(t), y: H - 8, 'text-anchor': 'middle' }, fmt(t)));
+  }
+  for (const t of ticks(lo, hi, 5)) {
+    s.append(svg('line', { class: t === 0 ? 'axis' : 'grid', x1: L, x2: W - R, y1: Y(t), y2: Y(t) }), svg('text', { x: L - 7, y: Y(t) + 4, 'text-anchor': 'end' }, fmt(t)));
+  }
+  p.curves.forEach((c, j) => {
+    let d = '', pen = false, prev = null;
+    c.y.forEach((y, k) => {
+      const jump = prev != null && y != null && Math.abs(y - prev) > (hi - lo) * 0.9 && y * prev < 0; // a pole, not a line
+      if (y == null || jump) pen = false;
+      if (y != null) {
+        const cy = Math.max(-400, Math.min(700, Y(y)));
+        d += `${pen ? 'L' : 'M'}${X(p.from + (p.to - p.from) * k / n).toFixed(1)} ${cy.toFixed(1)}`;
+        pen = true;
+      }
+      prev = y;
+    });
+    s.append(svg('svg', { x: L, y: T, width: W - L - R, height: H - T - B, viewBox: `${L} ${T} ${W - L - R} ${H - T - B}` }, svg('path', { class: `curve s${j % 8 + 1}`, d })));
+  });
+  const cross = svg('line', { class: 'cross', y1: T, y2: H - B, visibility: 'hidden' });
+  const dots = p.curves.map((_, j) => svg('circle', { class: `dot s${j % 8 + 1}`, r: 4.5, visibility: 'hidden' }));
+  s.append(cross, ...dots);
+  const cell = p.curves.map(() => el('output')), at = el('output');
+  const legend = el('div', { className: 'legend' }, ...p.curves.map((c, j) => el('span', {}, el('i', { className: `key s${j % 8 + 1}` }), names ? names[j] : c.mathml ? math(c.mathml) : c.label, cell[j])), at);
+  const move = k => {
+    const x = p.from + (p.to - p.from) * k / n;
+    cross.setAttribute('x1', X(x)); cross.setAttribute('x2', X(x)); cross.setAttribute('visibility', 'visible');
+    at.textContent = `at ${p.x} = ${fmt(x)}`;
+    p.curves.forEach((c, j) => {
+      const y = c.y[k], on = y != null && y >= lo && y <= hi;
+      cell[j].textContent = y == null ? ' undefined' : ` = ${fmt(y)}`;
+      dots[j].setAttribute('visibility', on ? 'visible' : 'hidden');
+      if (on) { dots[j].setAttribute('cx', X(x)); dots[j].setAttribute('cy', Y(y)); }
+    });
+  };
+  const leave = () => { [cross, ...dots].forEach(d => d.setAttribute('visibility', 'hidden')); cell.forEach(c => { c.textContent = ''; }); at.textContent = ''; };
+  let k0 = Math.round(n / 2);
+  s.addEventListener('pointermove', e => {
+    const r = s.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W;
+    k0 = Math.max(0, Math.min(n, Math.round((x - L) / (W - L - R) * n)));
+    move(k0);
+  });
+  s.addEventListener('pointerleave', leave);
+  s.setAttribute('tabindex', '0');
+  s.addEventListener('focus', () => move(k0));
+  s.addEventListener('blur', leave);
+  s.addEventListener('keydown', e => {
+    const d = { ArrowLeft: -8, ArrowRight: 8 }[e.key];
+    if (d) { e.preventDefault(); e.stopPropagation(); k0 = Math.max(0, Math.min(n, k0 + d)); move(k0); }
+  });
+  return el('figure', {}, legend, s);
+}
+
+// ---------- movable inputs ----------
+// Positions are computed on whole numbers, so that 0.1 + 0.2 is 0.3 on a slider.
+function grid(k) {
+  const d = Math.max(...[k.from, k.to, k.step].map(t => (t.split('.')[1] || '').length));
+  const big = t => { const [a, b = ''] = t.replace('-', '').split('.'); const v = BigInt((a || '0') + b.padEnd(d, '0')); return t.startsWith('-') ? -v : v; };
+  const plain = [k.from, k.to, k.step].every(t => /^-?\d*\.?\d*$/.test(t));
+  if (!plain) {
+    const [a, b, s] = [k.from, k.to, k.step].map(Number);
+    return { n: Math.floor((b - a) / s + 1e-9), at: i => String(+(a + i * s).toPrecision(12)), near: v => Math.round((v - a) / s) };
+  }
+  const [a, b, s] = [big(k.from), big(k.to), big(k.step)];
+  const text = v => {
+    const m = (v < 0n ? -v : v).toString().padStart(d + 1, '0');
+    const t = d ? `${m.slice(0, -d)}.${m.slice(-d)}`.replace(/\.?0+$/, '') : m;
+    return v < 0n ? `-${t}` : t;
+  };
+  return { n: Number((b - a) / s), at: i => text(a + BigInt(i) * s), near: v => Math.round((v - Number(k.from)) / Number(k.step)) };
+}
+const ICON = {
+  play: '<path d="M7 4.5v11l8.5-5.5z"/>', pause: '<path d="M7 5v10M13 5v10"/>',
+  undo: '<path d="M7 5L3 9l4 4M3.5 9H12a4 4 0 010 8H9"/>', redo: '<path d="M13 5l4 4-4 4M16.5 9H8a4 4 0 000 8h3"/>',
+};
+const icon = n => { const s = svg('svg', { viewBox: '0 0 20 20', 'aria-hidden': 'true' }); s.innerHTML = ICON[n]; return s; };
+function drawKnobs(c, ks) {
+  const shape = JSON.stringify(ks.map(k => [k.name, k.from, k.to, k.step, k.choices]));
+  c.knobs.hidden = !ks.length;
+  if (c.knobShape !== shape || !c.knobs.childElementCount) {
+    c.knobShape = shape;
+    c.dials = ks.map(k => knob(c, k));
+    c.knobs.replaceChildren(...c.dials.map(d => d.node));
+  }
+  ks.forEach((k, j) => c.dials[j].set(k.value));
+}
+function knob(c, k) {
+  const id = c.data.id, put = value => { c.complaint = ''; slides.set(`${id} ${k.name}`, { id, name: k.name, value }); pump(); };
+  const name = el('label', { textContent: k.name });
+  if (k.choices) {
+    const bs = k.choices.map(v => el('button', { type: 'button', textContent: v, onclick: () => { seal(); put(v); } }));
+    return { node: el('div', { className: 'knob' }, name, el('div', { className: 'choices' }, ...bs)), set: v => bs.forEach((b, j) => { b.ariaPressed = String(k.choices[j] === v); }) };
+  }
+  const g = grid(k);
+  const r = el('input', { type: 'range', min: 0, max: g.n, step: 1, id: `k-${id}-${k.name}` });
+  name.htmlFor = r.id;
+  const num = el('input', { className: 'num', inputMode: 'decimal', ariaLabel: `Value of ${k.name}` });
+  const show = v => { if (!held) { r.value = g.near(Number(v)); r.setAttribute('aria-valuetext', v); } if (document.activeElement !== num) num.value = v; };
+  let held = false, timer = null, up = 1;
+  r.addEventListener('pointerdown', () => { held = true; });
+  for (const e of ['pointerup', 'pointercancel', 'blur']) r.addEventListener(e, () => { held = false; seal(); });
+  r.addEventListener('input', () => { const v = g.at(+r.value); num.value = v; r.setAttribute('aria-valuetext', v); put(v); });
+  num.addEventListener('change', () => { seal(); put(num.value.trim()); });
+  num.addEventListener('keydown', e => { if (e.key === 'Enter') num.blur(); });
+  const b = el('button', { className: 'icon', type: 'button', ariaLabel: `Play ${k.name}`, title: 'Play' }, icon('play'));
+  b.onclick = () => {
+    if (timer) { clearInterval(timer); timer = null; b.replaceChildren(icon('play')); b.ariaLabel = `Play ${k.name}`; seal(); return; }
+    b.replaceChildren(icon('pause'));
+    b.ariaLabel = `Pause ${k.name}`;
+    if (+r.value >= g.n) up = -1;
+    timer = setInterval(() => {
+      if (!b.isConnected) { clearInterval(timer); return; }
+      if (pumping) return; // the results set the pace
+      let i = +r.value + up * Math.max(1, Math.round(g.n / 100));
+      if (i >= g.n) { i = g.n; up = -1; } else if (i <= 0) { i = 0; up = 1; }
+      r.value = i;
+      const v = g.at(i);
+      num.value = v;
+      put(v);
+    }, 60);
+  };
+  const more = c.data.kind === 'slider' ? el('button', { className: 'edit', type: 'button', textContent: 'Edit', title: 'Change the name, range or step', onclick: () => { c.open = true; focusCell(id); } }) : null;
+  return { node: el('div', { className: 'knob' }, name, r, num, b, more), set: show };
+}
+
+// ---------- colouring the code ----------
+let KNOWN = new Map();
+const own = () => new Set(S.order.flatMap(id => cells.get(id).data.sets));
+function paint(c) {
+  if (!c.hl || !c.hl.isConnected) return;
+  const t = c.data.source, at = document.activeElement === c.area && c.area.selectionStart === c.area.selectionEnd ? c.area.selectionStart : -1;
+  const pair = at < 0 ? [] : partner(t, at);
+  const p = c.data.problem, bad = p && p.at != null && at < 0 ? [...t].slice(0, p.at).join('').length : -1;
+  const key = JSON.stringify([t, pair, bad]);
+  if (c.painted === key) return;
+  c.painted = key;
+  const out = [], re = /\(\*[^]*?(?:\*\)|$)|"(?:\\[^]|[^"\\])*"?|[\p{L}$][\p{L}\p{N}$]*(?:_[\p{L}\p{N}]*)*|\d[\d.]*|□|[^]/gu;
+  let plain = '';
+  const flush = () => { if (plain) out.push(plain); plain = ''; };
+  for (const m of t.matchAll(re)) {
+    const w = m[0], i = m.index;
+    let k = w.startsWith('(*') ? 'c' : w[0] === '"' ? 's' : w === '□' ? 'hole' : /^[\p{L}$]/u.test(w) ? (w.includes('_') ? 'p' : KNOWN.has(w) ? 'u' : '') : '';
+    if (pair.includes(i)) k = 'pair';
+    if (i <= bad && bad < i + w.length) k = 'bad';
+    if (k) { flush(); out.push(el('span', { className: k, textContent: w === '\n' ? ' \n' : w })); } else plain += w;
+  }
+  flush();
+  if (bad >= t.length) out.push(el('span', { className: 'bad', textContent: ' ' }));
+  c.hl.replaceChildren(...out, '\n');
+}
+// Positions of the bracket beside the caret and of its partner
+function partner(t, at) {
+  const O = '([{', C = ')]}';
+  for (const i of [at - 1, at]) {
+    const c = t[i], o = O.indexOf(c), k = C.indexOf(c);
+    if (c == null || o < 0 && k < 0) continue;
+    const d = o >= 0 ? 1 : -1;
+    let depth = 0;
+    for (let j = i; j >= 0 && j < t.length; j += d) {
+      if (O.includes(t[j])) depth += d;
+      if (C.includes(t[j])) depth -= d;
+      if (depth === 0) return [i, j];
+    }
+  }
+  return [];
+}
+
+// ---------- typing ----------
+function typed(c, a) {
+  grow(a);
+  c.complaint = '';
+  const d = c.data, t = a.value;
+  if (d.kind === 'code' && t === '=') { convert(d.id, 'ask', 0, ''); return; }
+  const h = d.kind === 'text' && /^(#{1,6}) $/.exec(t);
+  if (h) { convert(d.id, 'heading', h[1].length, ''); return; }
+  edit({ op: 'source', id: d.id, text: t });
+  if (/[\s;]$/.test(t.slice(0, a.selectionStart))) seal();
+  suggest(c, a);
+  hint(c);
+}
+function convert(id, kind, level, text) {
+  seal();
+  const list = [{ op: 'kind', id, kind, level }];
+  if (text != null) list.push({ op: 'source', id, text });
+  edit({ op: 'many', list });
+  seal();
+  focusCell(id);
+}
+let hinting = 0;
+function hint(c) {
+  clearTimeout(hinting);
+  hinting = setTimeout(() => {
+    const box = $('#reading'), a = c.area;
+    if (!cells.has(c.data.id) || !typing(c)) { if (!/^(TEXTAREA|INPUT)$/.test(document.activeElement.tagName)) box.replaceChildren(); return; }
+    const { kind, source } = c.data, out = [];
+    if (runs(c.data) && source.trim()) {
+      const r = core({ do: 'look', kind, text: source });
+      const call = a && kind === 'code' && inside(source, a.selectionStart);
+      if (kind === 'ask' && r.ok) out.push(el('span', { className: 'dim', textContent: 'Reads as' }), ...(r.reading ? reads(r.reading) : [r.text || '']));
+      if (r.reads && !c.fx) for (const f of r.reads.slice(-3)) out.push(el('span', { className: 'm' }, ...f.map(x => x.startsWith('<') ? math(x) : ` ${x} `)));
+      if (call) out.splice(0, r.wrong ? out.length : 0, el('code', { textContent: call[1] }), el('span', { className: 'dim', textContent: call[2] }));
+      else if (r.wrong) out.push(el('span', { className: 'bad', textContent: r.wrong }));
+    }
+    box.replaceChildren(...out);
+  }, 70);
+}
+// The built-in function whose brackets the caret is in
+function inside(t, at) {
+  let depth = 0;
+  for (let i = at - 1; i >= 0; i--) {
+    if (')]}'.includes(t[i])) depth++;
+    else if ('([{'.includes(t[i]) && depth-- === 0) {
+      const w = t[i] === '[' && /[\p{L}$][\p{L}\p{N}$]*$/u.exec(t.slice(0, i));
+      if (w && KNOWN.has(w[0])) return KNOWN.get(w[0]);
+      depth = 0;
+    }
+  }
+  return null;
+}
+
+// ---------- completing names ----------
+const list = $('#complete');
+let offer = null;
+function popdown() { offer = null; list.hidden = true; list.replaceChildren(); }
+function suggest(c, a, forced) {
+  popdown();
+  if (c.data.kind !== 'code' || a.selectionStart !== a.selectionEnd) return;
+  const at = a.selectionStart, w = /[\p{L}$][\p{L}\p{N}$]*$/u.exec(a.value.slice(0, at));
+  if (!w || w[0].length < (forced ? 1 : 2) || /[\p{L}\p{N}_]/u.test(a.value[at] || '')) return;
+  const mine = [...own()].filter(n => n.startsWith(w[0]) && n !== w[0]).map(n => [n, n, 'defined in this notebook']);
+  const items = [...mine, ...core({ do: 'complete', prefix: w[0] })].slice(0, 8);
+  if (!items.length || items.length === 1 && items[0][0] === w[0]) return;
+  offer = { c, a, from: at - w[0].length, at, items, pick: 0, moved: false };
+  list.replaceChildren(...items.map((it, k) => {
+    const li = el('li', { id: `opt-${k}` }, el('b', { textContent: it[1] }), el('span', { textContent: it[2] }));
+    li.setAttribute('role', 'option');
+    li.addEventListener('pointerdown', e => { e.preventDefault(); offer.pick = k; accept(); });
+    return li;
+  }));
+  list.hidden = false;
+  // The coloured copy under the text tells where the word stands
+  const r = place(c.hl, offer.from), bottom = innerHeight - $('#dock').offsetHeight;
+  const h = list.offsetHeight, below = r.bottom + 4 + h < bottom;
+  list.style.left = `${Math.max(8, Math.min(r.left + scrollX - 9, innerWidth - list.offsetWidth - 8))}px`;
+  list.style.top = `${scrollY + (below ? r.bottom + 4 : r.top - h - 4)}px`;
+  choose(0);
+}
+function place(node, at) {
+  const w = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+  for (let t; (t = w.nextNode());) {
+    if (at < t.length) { const r = document.createRange(); r.setStart(t, at); r.setEnd(t, at + 1); return r.getBoundingClientRect(); }
+    at -= t.length;
+  }
+  return node.getBoundingClientRect();
+}
+function choose(k) {
+  offer.pick = (k + offer.items.length) % offer.items.length;
+  [...list.children].forEach((li, j) => { li.ariaSelected = String(j === offer.pick); });
+  offer.a.setAttribute('aria-activedescendant', `opt-${offer.pick}`);
+  list.children[offer.pick].scrollIntoView({ block: 'nearest' });
+}
+function accept() {
+  const { c, a, from, at, items, pick } = offer, [name, usage] = items[pick];
+  const call = usage[name.length] === '[' && a.value[at] !== '[';
+  popdown();
+  a.setRangeText(name + (call ? '[]' : ''), from, at, 'end');
+  if (call) a.selectionStart = a.selectionEnd = a.selectionEnd - 1;
+  typed(c, a);
+  popdown();
+  a.focus();
+}
+
+// ---------- keys ----------
+const mod = e => MAC ? e.metaKey : e.ctrlKey;
+const KINDS = { Digit1: ['heading', 1], Digit2: ['heading', 2], Digit3: ['heading', 3], Digit7: ['text'], Digit8: ['slider'], Digit9: ['code'], Digit0: ['ask'] };
+function common(e, c) {
+  if (e.isComposing) return true;
+  const id = c.data.id;
+  if (e.key === 'Enter' && (e.shiftKey || mod(e))) {
+    e.preventDefault();
+    popdown();
+    if (runs(c.data)) run([id]);
+    if (e.shiftKey) onward(id);
+    return true;
+  }
+  if (e.altKey && KINDS[e.code]) { e.preventDefault(); const [k, l] = KINDS[e.code]; convert(id, k, l, k === 'slider' && !c.data.source.trim() ? STARTS.slider : null); return true; }
+  if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); shift(id, e.key === 'ArrowUp' ? -1 : 1); return true; }
+  if (mod(e) && e.key.toLowerCase() === 'm') { e.preventDefault(); formula(id); return true; }
+  return false;
+}
+// After running: into the next cell if it is waiting to be used, else to the place below
+function onward(id) {
+  const k = index(id) + 1, n = S.order[k] && cells.get(S.order[k]);
+  if (n && (n.data.kind === 'code' || n.data.kind === 'ask') && !n.node.classList.contains('closed-in')) focusCell(n.data.id, 'end');
+  else if (TOUCH) document.activeElement.blur();
+  else focusGap(k);
+}
+function shift(id, by) {
+  const to = index(id) + by;
+  if (to < 0 || to >= S.order.length) return;
+  seal();
+  edit({ op: 'move', id, to });
+  seal();
+  const c = cells.get(id);
+  c.node.scrollIntoView({ block: 'nearest' });
+  if (!c.node.contains(document.activeElement)) focusCell(id, 'end');
+  settle();
+}
+function areaKey(e, c, a) {
+  if (offer && !e.isComposing) {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); offer.moved = true; choose(offer.pick + (e.key === 'ArrowDown' ? 1 : -1)); return; }
+    if (e.key === 'Tab' || e.key === 'Enter' && offer.moved && !e.shiftKey) { e.preventDefault(); accept(); return; }
+    if (e.key === 'Escape') { e.preventDefault(); popdown(); return; }
+  }
+  if (common(e, c)) return;
+  const id = c.data.id, t = a.value, s = a.selectionStart, flat = s === a.selectionEnd;
+  const only = !e.shiftKey && !e.altKey && !mod(e) && flat;
+  if (e.key === 'Enter' && (c.data.kind === 'ask' || c.data.kind === 'slider')) { e.preventDefault(); run([id]); if (c.data.kind === 'slider') { c.open = false; a.blur(); patch(c); } onward(id); return; }
+  if (e.key === 'Enter' && c.data.kind === 'heading') { e.preventDefault(); focusGap(index(id) + 1); return; }
+  if (e.key === 'Enter' && c.data.kind === 'code') {
+    const line = t.slice(t.lastIndexOf('\n', s - 1) + 1, s), tab = /^ */.exec(line)[0] + (/[[{(]\s*$/.test(line) ? '  ' : '');
+    if (tab) { e.preventDefault(); a.setRangeText('\n' + tab, s, a.selectionEnd, 'end'); typed(c, a); }
+    return;
+  }
+  if (e.key === 'Escape') { e.preventDefault(); c.open = false; pick([id]); return; }
+  if (e.key === 'ArrowUp' && only && firstLine(a)) { e.preventDefault(); focusGap(index(id)); return; }
+  if (e.key === 'ArrowDown' && only && lastLine(a)) { e.preventDefault(); focusGap(index(id) + 1); return; }
+  if (e.key === 'Backspace' && !t && flat) { e.preventDefault(); remove([id]); return; }
+  if (e.key === ' ' && e.ctrlKey) { e.preventDefault(); suggest(c, a, true); return; }
+  if (e.key === 'Tab' && !e.shiftKey && t.includes('□')) {
+    const k = t.indexOf('□', a.selectionEnd) < 0 ? t.indexOf('□') : t.indexOf('□', a.selectionEnd);
+    e.preventDefault(); a.setSelectionRange(k, k + 1);
+  }
+  later(() => { paint(c); });
+}
+// Is the caret on the first or last visible line, wrapped lines included?
+function firstLine(a) { const t = a.value.slice(0, a.selectionStart); return !t.includes('\n') && height(a, t) <= height(a, 'x'); }
+function lastLine(a) { const t = a.value; return !t.slice(a.selectionStart).includes('\n') && height(a, t.slice(0, a.selectionStart)) >= height(a, t); }
+let ruler;
+function height(a, t) {
+  if (!ruler) { ruler = el('div', { ariaHidden: 'true' }); document.body.append(ruler); }
+  const s = getComputedStyle(a);
+  ruler.style.cssText = `position:absolute;visibility:hidden;left:0;top:0;white-space:pre-wrap;overflow-wrap:anywhere;font:${s.font};letter-spacing:${s.letterSpacing};width:${a.clientWidth}px`;
+  ruler.textContent = t + '​';
+  return ruler.offsetHeight;
+}
+function gapKey(e, at) {
+  if (e.target.tagName === 'BUTTON' && (e.key === 'Enter' || e.key === ' ')) return;
+  if (e.isComposing) return;
+  const plain = !e.ctrlKey && !e.metaKey && !e.altKey;
+  if (e.altKey && KINDS[e.code]) { e.preventDefault(); const [k, l] = KINDS[e.code]; insert(at, k, STARTS[k] || '', l); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); if (at > 0) focusCell(seen(at - 1, -1), 'end'); }
+  else if (e.key === 'ArrowDown') { e.preventDefault(); if (at < S.order.length) focusCell(S.order[at], 0); }
+  else if (e.key === 'Backspace' && at > 0) { e.preventDefault(); pick([seen(at - 1, -1)]); }
+  else if (e.key === 'Delete' && at < S.order.length) { e.preventDefault(); pick([S.order[at]]); }
+  else if (e.key === 'Enter' && plain) { e.preventDefault(); insert(at, 'code'); }
+  else if (e.key === '=' && plain) { e.preventDefault(); insert(at, 'ask'); }
+  else if (e.key.length === 1 && plain && e.key !== ' ') {
+    e.preventDefault();
+    const id = insert(at, 'code', e.key), c = cells.get(id);
+    focusCell(id, 'end');
+    if (c.area) suggest(c, c.area);
+  }
+}
+// The nearest cell not hidden in a closed section
+function seen(k, d) { while (k > 0 && k < S.order.length - 1 && cells.get(S.order[k]).node.classList.contains('closed-in')) k += d; return S.order[k]; }
+const tail = el('div', { className: 'cell tail' }, gap(() => S.order.length));
+function focusGap(k) {
+  const id = S.order[k], c = id && cells.get(id);
+  const g = !c ? tail.firstChild : c.node.classList.contains('closed-in') ? null : c.gap;
+  if (!g) { focusGap(k + 1); return; }
+  g.focus({ preventScroll: true });
+  g.scrollIntoView({ block: 'nearest' });
+}
+function focusCell(id, at) {
+  const c = cells.get(id);
+  if (!c) return;
+  if (c.node.classList.contains('closed-in')) unfold(id);
+  if (c.data.kind === 'slider' && !c.open && !c.data.problem && at != null) { pick([id]); return; }
+  if (c.fx) { c.fx.focus(at === 0 ? 'start' : 'end'); return; }
+  if (c.data.kind === 'slider') { c.open = true; c.ed.hidden = false; }
+  if (!runs(c.data)) { c.show.hidden = true; c.ed.hidden = false; }
+  grow(c.area);
+  c.area.focus({ preventScroll: true });
+  const k = at === 'end' || at == null ? c.area.value.length : at;
+  c.area.setSelectionRange(k, k);
+  c.node.scrollIntoView({ block: 'nearest' });
+}
+
+// ---------- whole cells ----------
+let picked = [];
+function pick(ids, more) {
+  picked = more ? [...new Set([...picked, ...ids])].sort((a, b) => index(a) - index(b)) : ids;
+  for (const [id, c] of cells) c.node.classList.toggle('sel', picked.includes(id));
+  const c = cells.get(ids[ids.length - 1]);
+  if (c) { c.node.focus({ preventScroll: true }); c.node.scrollIntoView({ block: 'nearest' }); }
+  say(`${picked.length} cell${picked.length > 1 ? 's' : ''} selected`);
+}
+function unpick() { if (picked.length) { picked = []; document.querySelectorAll('.cell.sel').forEach(n => n.classList.remove('sel')); } }
+doc.addEventListener('keydown', e => {
+  const n = e.target;
+  if (!n.classList.contains('cell') || !picked.length) return;
+  const c = cells.get(n.dataset.id), k = index(n.dataset.id);
+  if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); remove(picked); return; }
+  if (common(e, c)) return;
+  if (e.key === 'Enter') { e.preventDefault(); focusCell(c.data.id); }
+  if (e.key === 'Escape') { e.preventDefault(); focusGap(k + 1); }
+  if (e.key === 'ArrowUp') { e.preventDefault(); if (e.shiftKey && k > 0) pick([seen(k - 1, -1)], true); else focusGap(index(picked[0])); }
+  if (e.key === 'ArrowDown') { e.preventDefault(); if (e.shiftKey && k + 1 < S.order.length) pick([seen(k + 1, 1)], true); else focusGap(index(picked[picked.length - 1]) + 1); }
+  if (e.key === 'ArrowLeft' && c.data.kind === 'heading' && c.data.attrs.closed !== 'yes') fold(c.data.id);
+  if (e.key === 'ArrowRight' && c.data.kind === 'heading' && c.data.attrs.closed === 'yes') fold(c.data.id);
+});
+const CLIP = 'web application/x-quod';
+function clipCells(e, cut) {
+  if (!picked.length || !document.activeElement.classList.contains('cell')) return;
+  e.preventDefault();
+  const ds = picked.map(id => cells.get(id).data);
+  e.clipboardData.setData('text/plain', ds.map(d => d.source).join('\n\n'));
+  e.clipboardData.setData(CLIP, JSON.stringify(ds.map(d => ({ kind: d.kind, level: d.level, text: d.source }))));
+  if (cut) remove(picked);
+}
+document.addEventListener('copy', e => clipCells(e));
+document.addEventListener('cut', e => clipCells(e, true));
+function paste(e, at) {
+  const own = e.clipboardData.getData(CLIP), text = e.clipboardData.getData('text/plain');
+  if (!own && !text) return;
+  let l = [{ kind: 'code', text }];
+  try { if (own) l = JSON.parse(own); } catch { /* not ours after all */ }
+  seal();
+  const made = edit({ op: 'many', list: l.map((c, k) => ({ op: 'insert', at: at + k, kind: c.kind, level: c.level, text: c.text })) });
+  seal();
+  if (made.length) focusCell(made[made.length - 1], 'end');
+}
+doc.addEventListener('focusin', e => {
+  const n = e.target.closest('.cell');
+  document.querySelectorAll('.cell.active').forEach(x => { if (x !== n) x.classList.remove('active'); });
+  if (!e.target.classList.contains('cell')) unpick();
+  if (n && n !== tail && !e.target.closest('.gap')) { n.classList.add('active'); here = n.dataset.id; } else if (n) here = null;
+  dock();
+});
+let here = null; // the cell the reader is in
+const active = () => here && cells.has(here) ? cells.get(here) : null;
+
+// ---------- the formula editor ----------
+// A row is { it: [character or box], up: box }; a box is { t: kind, k: [rows], row }.
+const SLOTS = { frac: [0, 1], sup: [0], sqrt: [0], root: [1, 0], int: [0, 1], dint: [2, 3, 0, 1], sum: [1, 2, 3, 0], prod: [1, 2, 3, 0], lim: [1, 2, 0], der: [1, 0], abs: [0] };
+const PAIRS = { frac: [[0, 1]], dint: [[3, 2]], sum: [[3, 2], [3, 1]], prod: [[3, 2], [3, 1]] };
+const SIZE = { frac: 2, sup: 1, sqrt: 1, root: 2, int: 2, dint: 4, sum: 4, prod: 4, lim: 3, der: 2, abs: 1, mat: 4 };
+const slots = b => SLOTS[b.t] || b.k.map((_, k) => k);
+const newRow = (it, up) => { const r = { it, up }; for (const x of it) if (x.t) x.row = r; return r; };
+const newBox = (t, k = [], w) => { const b = { t, w, row: null, k: [] }; b.k = Array.from({ length: Math.max(k.length, k.length ? 0 : SIZE[t]) }, (_, j) => newRow(k[j] || [], b)); return b; };
+const thaw = l => l.flatMap(x => typeof x === 'string' ? [...x] : [newBox(x.t, x.k.map(thaw), x.w)]);
+const freeze = r => { const o = []; for (const x of r.it) if (x.t) o.push({ t: x.t, w: x.w, k: x.k.map(freeze) }); else if (typeof o[o.length - 1] === 'string') o[o.length - 1] += x; else o.push(x); return o; };
+const word = /[\p{L}\p{N}$.]/u;
+function spell(r) {
+  if (!r.it.some(x => x !== ' ')) return '□';
+  let o = '';
+  const wrap = t => /^[\p{L}\p{N}$.]+$|^□$/u.test(t) ? t : `(${t})`;
+  r.it.forEach((x, k) => {
+    if (!x.t) { if (k && r.it[k - 1].t && word.test(x)) o += ' '; o += x; return; }
+    const s = x.k.map(spell), raised = r.it[k + 1] && r.it[k + 1].t === 'sup';
+    let t;
+    switch (x.t) {
+      case 'sup': o += (o.trim() ? '' : '□') + '^' + wrap(s[0]); return;
+      case 'frac': t = s.map(t => /^[\p{L}\p{N}$.]+\^[\p{L}\p{N}$.]+$/u.test(t) ? t : wrap(t)).join('/'); if (raised || /[/^]\s*$/.test(o)) t = `(${t})`; break;
+      case 'sqrt': t = `Sqrt[${s[0]}]`; break;
+      case 'root': t = `(${s[0]})^(1/${wrap(s[1])})`; if (raised) t = `(${t})`; break;
+      case 'int': t = `Integrate[${s[0]}, ${s[1]}]`; break;
+      case 'dint': t = `Integrate[${s[0]}, {${s[1]}, ${s[2]}, ${s[3]}}]`; break;
+      case 'sum': t = `Sum[${s[0]}, {${s[1]}, ${s[2]}, ${s[3]}}]`; break;
+      case 'prod': t = `Product[${s[0]}, {${s[1]}, ${s[2]}, ${s[3]}}]`; break;
+      case 'lim': t = `Limit[${s[0]}, ${s[1]} -> ${s[2]}]`; break;
+      case 'der': t = `D[${s[0]}, ${s[1]}]`; break;
+      case 'abs': t = `Abs[${s[0]}]`; break;
+      default: { const rows = []; for (let j = 0; j < s.length; j += x.w) rows.push(`{${s.slice(j, j + x.w).join(', ')}}`); t = `{${rows.join(', ')}}`; }
+    }
+    // Side by side means multiplied
+    o += (o && (word.test(o[o.length - 1]) || r.it[k - 1].t) ? ' ' : '') + t;
+  });
+  return o;
+}
+const drafts = new Map(); // formulas with empty boxes cannot be read back from their text
+class Formula {
+  constructor(c) {
+    this.c = c;
+    this.trap = el('textarea', { className: 'trap', autocapitalize: 'off', autocomplete: 'off', spellcheck: false, value: ' ' });
+    this.view = el('span');
+    this.node = el('div', { className: 'fx' }, this.trap, this.view);
+    this.text = null;
+    this.set(c.data.source);
+    this.node.addEventListener('pointerdown', e => { e.preventDefault(); this.click(e); });
+    this.trap.addEventListener('focus', () => { this.node.classList.add('live'); this.draw(); hint(c); });
+    this.trap.addEventListener('blur', () => { this.node.classList.remove('live'); hint(c); later(() => { if (cells.has(c.data.id)) patch(c); }); });
+    this.trap.addEventListener('input', () => {
+      const v = this.trap.value;
+      this.trap.value = ' ';
+      this.trap.setSelectionRange(1, 1);
+      if (!v) this.back(); else for (const x of v.slice(1)) this.type(x === '\n' ? ' ' : x);
+      this.change();
+    });
+    this.trap.addEventListener('keydown', e => this.key(e));
+  }
+  set(text) {
+    this.text = text;
+    const d = drafts.get(text), r = d ? { row: d } : text.trim() ? core({ do: 'boxes', text }) : { row: [] };
+    if (r.error) { later(() => { if (cells.has(this.c.data.id)) edit({ op: 'attr', id: this.c.data.id, name: 'look', value: null }); }); this.root = newRow([...text], null); } else this.root = newRow(thaw(r.row), null);
+    this.row = this.root;
+    this.i = this.root.it.length;
+    this.draw();
+  }
+  change() {
+    this.text = this.root.it.length ? spell(this.root) : '';
+    if (drafts.size > 300) drafts.clear();
+    drafts.set(this.text, freeze(this.root));
+    this.draw();
+    edit({ op: 'source', id: this.c.data.id, text: this.text });
+    hint(this.c);
+  }
+  focus(at) {
+    if (at) { this.row = this.root; this.i = at === 'start' ? 0 : this.root.it.length; if (at === 'end') { const h = this.holes()[0]; if (h) { this.row = h; this.i = 0; } } }
+    this.trap.focus({ preventScroll: true });
+    this.trap.setSelectionRange(1, 1);
+    this.draw();
+    this.c.node.scrollIntoView({ block: 'nearest' });
+  }
+  holes() { const o = [], go = r => { if (!r.it.length && r.up) o.push(r); for (const x of r.it) if (x.t) slots(x).forEach(k => go(x.k[k])); }; go(this.root); return o; }
+  // ---- changes
+  put(x) { if (x.t) x.row = this.row; this.row.it.splice(this.i++, 0, x); }
+  // The factor to the left of the caret, taken out
+  grab() {
+    let j = this.i, depth = 0;
+    const it = this.row.it;
+    while (j > 0) {
+      const x = it[j - 1];
+      if (!x.t) {
+        if (')]}'.includes(x)) depth++;
+        else if ('([{'.includes(x)) { if (!depth) break; depth--; } else if (!depth && /[\s+\-−=<>≤≥≠,;*·→:|&!/]/.test(x)) break;
+      }
+      j--;
+    }
+    const got = it.splice(j, this.i - j);
+    this.i = j;
+    // (x + 1) loses the parentheses that the fraction bar replaces
+    if (got[0] === '(' && got[got.length - 1] === ')') { let d = 0; if (got.every((x, k) => { if (x === '(') d++; if (x === ')') d--; return d > 0 || k === got.length - 1; })) return got.slice(1, -1); }
+    return got;
+  }
+  box(t, w) {
+    const b = newBox(t, [], t === 'mat' ? w || 2 : undefined);
+    if (t === 'frac') b.k[0] = newRow(this.grab(), b);
+    this.put(b);
+    const s = slots(b).find(k => !b.k[k].it.length);
+    // Sums and integrals read best when written from the function outwards
+    const k = ['dint', 'sum', 'prod', 'int', 'lim', 'der'].includes(t) ? 0 : s;
+    this.row = b.k[k];
+    this.i = 0;
+  }
+  type(x) {
+    if (x === '/') { this.box('frac'); return; }
+    if (x === '^') {
+      const p = this.row.it[this.i - 1];
+      if (p && p.t === 'sup') this.left(); else if (p) this.box('sup');
+      return;
+    }
+    if (x === ' ' && this.row.up && ['sup', 'frac', 'sqrt', 'root'].includes(this.row.up.t) && this.i === this.row.it.length && this.i) { this.right(); return; }
+    if (x === '√') { this.box('sqrt'); return; }
+    this.put(x);
+    // Sqrt[ opens a root sign
+    const w = this.row.it.slice(Math.max(0, this.i - 5), this.i).join('');
+    if (w === 'Sqrt[' && this.i === this.row.it.length) { this.row.it.splice(this.i - 5, 5); this.i -= 5; this.box('sqrt'); }
+  }
+  back() {
+    if (this.i > 0) {
+      const x = this.row.it[this.i - 1];
+      if (!x.t) { this.row.it.splice(--this.i, 1); return; }
+      this.row = x.k[slots(x)[slots(x).length - 1]];
+      this.i = this.row.it.length;
+      if (x.k.every(r => !r.it.length)) this.unwrap(x);
+      return;
+    }
+    if (this.row.up) this.unwrap(this.row.up);
+  }
+  // Take a box away and keep what was in it
+  unwrap(b) {
+    const r = b.row, j = r.it.indexOf(b), all = slots(b).flatMap(k => b.k[k].it);
+    for (const x of all) if (x.t) x.row = r;
+    r.it.splice(j, 1, ...all);
+    this.row = r;
+    this.i = j;
+  }
+  // ---- moving
+  out(d) {
+    const b = this.row.up, s = slots(b), k = s.indexOf(b.k.indexOf(this.row)) + d;
+    if (k >= 0 && k < s.length) { this.row = b.k[s[k]]; this.i = d > 0 ? 0 : this.row.it.length; } else { this.row = b.row; this.i = b.row.it.indexOf(b) + (d > 0 ? 1 : 0); }
+    return true;
+  }
+  right() {
+    const x = this.row.it[this.i];
+    if (x === undefined) return this.row.up ? this.out(1) : false;
+    if (x.t) { this.row = x.k[slots(x)[0]]; this.i = 0; } else this.i++;
+    return true;
+  }
+  left() {
+    if (!this.i) return this.row.up ? this.out(-1) : false;
+    const x = this.row.it[this.i - 1];
+    if (x.t) { const s = slots(x); this.row = x.k[s[s.length - 1]]; this.i = this.row.it.length; } else this.i--;
+    return true;
+  }
+  vertical(d) {
+    for (let r = this.row; r.up; r = r.up.row) {
+      const b = r.up, k = b.k.indexOf(r);
+      let to = -1;
+      if (b.t === 'mat') { to = k + d * b.w; if (to < 0 || to >= b.k.length) to = -1; } else for (const [hi, lo] of PAIRS[b.t] || []) { if (d > 0 && k === hi) { to = lo; break; } if (d < 0 && k === lo) to = hi; }
+      if (to >= 0) {
+        const x = this.caret ? this.caret.getBoundingClientRect().left : 0;
+        this.row = b.k[to];
+        this.i = 0;
+        this.near(x);
+        return true;
+      }
+      if (b.t === 'sup' && d > 0) { this.row = b.row; this.i = b.row.it.indexOf(b); return true; }
+    }
+    const x = this.row.it[this.i - 1];
+    if (d < 0 && x && x.t === 'sup') { this.row = x.k[0]; this.i = this.row.it.length; return true; }
+    return false;
+  }
+  near(x) {
+    let best = 1e9;
+    for (const n of this.view.querySelectorAll('[data-i]')) {
+      if (n._row !== this.row) continue;
+      const b = n.getBoundingClientRect();
+      for (const [p, at] of [[b.left, 0], [b.right, 1]]) if (Math.abs(p - x) < best) { best = Math.abs(p - x); this.i = +n.dataset.i + at; }
+    }
+  }
+  click(e) {
+    // The innermost row under the pointer, then the nearest place in it
+    let r = e.target.closest ? e.target.closest('.row') : null;
+    this.row = r && r._row || this.root;
+    this.i = this.row.it.length;
+    this.near(e.clientX);
+    this.focus();
+  }
+  key(e) {
+    if (e.isComposing) return;
+    const id = this.c.data.id;
+    if (common(e, this.c)) return;
+    const go = (ok, gapAt) => { e.preventDefault(); if (ok) this.draw(); else focusGap(gapAt); };
+    if (e.ctrlKey && !e.altKey && ['2', '6', '/'].includes(e.key)) { e.preventDefault(); if (e.key === '2') this.box('sqrt'); else this.type(e.key === '6' ? '^' : '/'); this.change(); return; }
+    if (e.key === 'ArrowRight') go(this.right(), index(id) + 1);
+    else if (e.key === 'ArrowLeft') go(this.left(), index(id));
+    else if (e.key === 'ArrowUp') go(this.vertical(-1), index(id));
+    else if (e.key === 'ArrowDown') go(this.vertical(1), index(id) + 1);
+    else if (e.key === 'Home') { this.i = 0; go(true); }
+    else if (e.key === 'End') { this.i = this.row.it.length; go(true); }
+    else if (e.key === 'Tab' && !e.shiftKey && this.holes().length) {
+      const hs = this.holes(), k = hs.indexOf(this.row);
+      if (k === hs.length - 1 && k >= 0) { this.row = this.root; this.i = this.root.it.length; } else { this.row = hs[k + 1]; this.i = 0; }
+      go(true);
+    } else if (e.key === 'Escape') { e.preventDefault(); pick([id]); } else if (e.key === 'Enter') e.preventDefault();
+    else if (e.key === 'Backspace') { e.preventDefault(); if (!this.root.it.length) { remove([id]); return; } this.back(); this.change(); } else if (e.key === 'Delete') { e.preventDefault(); if (this.right()) { this.back(); this.change(); } }
+  }
+  // ---- drawing
+  draw() {
+    this.caret = el('span', { className: 'caret' });
+    this.view.replaceChildren(this.drawRow(this.root));
+    this.trap.setAttribute('aria-label', `Formula ${this.text || 'empty'}`);
+    if (this.node.classList.contains('live')) this.caret.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+  drawRow(r) {
+    const n = el('span', { className: 'row' });
+    n._row = r;
+    const at = k => { if (this.row === r && this.i === k) n.append(this.caret); };
+    if (!r.it.length && r.up) { at(0); n.append(el('span', { className: 'hole' })); return n; }
+    r.it.forEach((x, k) => {
+      at(k);
+      let m;
+      if (x.t) m = this.drawBox(x);
+      else {
+        // One letter is a variable; a word is a name
+        const letter = /\p{L}/u.test(x) && x !== 'π', near = [r.it[k - 1], r.it[k + 1]].some(y => y && !y.t && /[\p{L}\p{N}]/u.test(y) && !/^\d$/.test(y));
+        m = el('span', { className: `ch${letter && !near ? ' v' : ''}${/[+\-=<>≤≥≠→]/.test(x) ? ' op' : ''}`, textContent: { '*': '·', '-': '−' }[x] || x });
+      }
+      m.dataset.i = k;
+      m._row = r;
+      n.append(m);
+    });
+    at(r.it.length);
+    return n;
+  }
+  drawBox(b) {
+    const k = b.k.map(r => this.drawRow(r)), s = (c, ...x) => el('span', { className: c }, ...x);
+    const big = (sign, above, below) => s('sign', above || '', el('b', { textContent: sign }), s('row', ...below));
+    switch (b.t) {
+      case 'frac': return s('frac', ...k);
+      case 'sup': return s('sup', ...k);
+      case 'abs': return s('big', '|', k[0], '|');
+      case 'sqrt': case 'root': {
+        const g = svg('svg', { viewBox: '0 0 10 20', preserveAspectRatio: 'none' }, svg('path', { d: 'M0 12l2.4-1.4L6 19.4 10 .7', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.5, 'vector-effect': 'non-scaling-stroke' }));
+        if (k[1]) k[1].classList.add('deg');
+        return s('rad', k[1] || '', g, k[0]);
+      }
+      case 'int': return s('big int', s('sign', el('b', { textContent: '∫' })), k[0], el('span', { className: 'ch v', textContent: ' d' }), k[1]);
+      case 'dint': return s('big int', s('sign', el('b', { textContent: '∫' }), s('lims', k[3], k[2])), k[0], el('span', { className: 'ch v', textContent: ' d' }), k[1]);
+      case 'sum': return s('big', big('∑', k[3], [k[1], '=', k[2]]), k[0]);
+      case 'prod': return s('big', big('∏', k[3], [k[1], '=', k[2]]), k[0]);
+      case 'lim': return s('big', s('sign', el('span', { className: 'ch', textContent: 'lim' }), s('row', k[1], '→', k[2])), k[0]);
+      case 'der': return s('big', s('frac', el('span', { className: 'row' }, 'd'), s('row', 'd', k[1])), k[0]);
+      default: { const m = s('mat', ...k); m.style.gridTemplateColumns = `repeat(${b.w}, auto)`; return m; }
+    }
+  }
+}
+function formula(id) {
+  const c = cells.get(id);
+  if (!c || c.data.kind !== 'code') return;
+  const on = c.data.attrs.look !== 'formula';
+  if (on && c.data.source.trim()) {
+    const r = core({ do: 'boxes', text: c.data.source });
+    if (r.error) { complain(id, `This can't be shown as a formula. ${r.error}`); return; }
+  }
+  seal();
+  edit({ op: 'attr', id, name: 'look', value: on ? 'formula' : null });
+  seal();
+  focusCell(id, 'end');
+}
+
+// ---------- the palette ----------
+const m = s => `<math>${s}</math>`, O = '<mi class="o">□</mi>';
+const PALETTE = [
+  ['frac', 'Fraction', m(`<mfrac>${O}${O}</mfrac>`), '□/□'],
+  ['sup', 'Power', m(`<msup>${O}${O}</msup>`), '^□'],
+  ['sqrt', 'Square root', m(`<msqrt>${O}</msqrt>`), 'Sqrt[□]'],
+  ['root', 'Other root', m(`<mroot>${O}${O}</mroot>`), '□^(1/□)'],
+  ['int', 'Integral', m(`<mo>∫</mo>${O}`), 'Integrate[□, x]'],
+  ['dint', 'Integral with limits', m(`<msubsup><mo>∫</mo>${O}${O}</msubsup>`), 'Integrate[□, {x, □, □}]'],
+  ['sum', 'Sum', m(`<munderover><mo>∑</mo>${O}${O}</munderover>`), 'Sum[□, {k, □, □}]'],
+  ['prod', 'Product', m(`<munderover><mo>∏</mo>${O}${O}</munderover>`), 'Product[□, {k, □, □}]'],
+  ['der', 'Derivative', m('<mfrac><mi>d</mi><mrow><mi>d</mi><mi>x</mi></mrow></mfrac>'), 'D[□, x]'],
+  ['lim', 'Limit', m('<mi>lim</mi>'), 'Limit[□, x -> □]'],
+  ['mat', 'Matrix', m(`<mrow><mo>(</mo><mtable><mtr><mtd>${O}</mtd><mtd>${O}</mtd></mtr><mtr><mtd>${O}</mtd><mtd>${O}</mtd></mtr></mtable><mo>)</mo></mrow>`), '{{□, □}, {□, □}}'],
+  ['abs', 'Absolute value', m(`<mrow><mo>|</mo>${O}<mo>|</mo></mrow>`), 'Abs[□]'],
+];
+const SIGNS = [['π', 'Pi'], ['∞', 'Infinity'], ['E', 'E, the base of the natural logarithm'], ['I', 'I, the square root of −1'], ['≤', 'At most'], ['≥', 'At least'], ['≠', 'Not equal'], ['→', 'Goes to'], ['α', 'alpha'], ['β', 'beta'], ['θ', 'theta'], ['λ', 'lambda']];
+const pal = $('#palette');
+{
+  const b = (t, label, inner, f) => { const n = el('button', { type: 'button', title: label, ariaLabel: label }); if (inner.startsWith('<')) n.innerHTML = inner; else n.textContent = inner; n.addEventListener('pointerdown', e => e.preventDefault()); n.addEventListener('click', f); return n; };
+  pal.append(
+    el('div', {}, ...PALETTE.map(([t, l, i, s]) => b(t, l, i, () => stamp(t, s)))),
+    el('div', { className: 'wide' }, ...SIGNS.map(([c, l]) => b(c, l, c, () => stamp(null, c)))));
+}
+function stamp(t, text) {
+  let c = active();
+  // A formula needs a cell to live in; an empty code cell becomes one
+  if (!c || c.data.kind !== 'code') c = cells.get(insert(c ? index(here) + 1 : S.order.length, 'code', '', undefined, { look: 'formula' }));
+  else if (!c.fx && !c.data.source.trim()) { formula(c.data.id); c = cells.get(c.data.id); }
+  if (c.fx) {
+    if (t === 'sup') c.fx.type('^'); else if (t) c.fx.box(t); else c.fx.type(text);
+    c.fx.change();
+    c.fx.focus();
+    return;
+  }
+  const a = c.area, from = a.selectionStart;
+  a.setRangeText(text, from, a.selectionEnd, 'end');
+  typed(c, a);
+  popdown();
+  a.focus();
+  const k = text.indexOf('□');
+  if (k >= 0) a.setSelectionRange(from + k, from + k + 1);
+}
+function palette(on) {
+  pal.hidden = !on;
+  document.body.classList.toggle('pal', on);
+  $('#palette-toggle').ariaExpanded = String(on);
+}
+
+// ---------- the line at the bottom ----------
+function dock() {
+  const st = $('#state'), c = active(), all = S.order.map(id => cells.get(id).data);
+  const b = (t, f, title) => { const n = el('button', { type: 'button', textContent: t, title: title || '' }); n.addEventListener('pointerdown', e => e.preventDefault()); n.onclick = f; return n; };
+  const out = [];
+  const old = all.filter(d => d.status === 'stale').length;
+  if (S.busy) {
+    const k = all.filter(d => d.status === 'running' || d.status === 'queued').length;
+    out.push(el('span', { textContent: k > 1 ? `Running, ${k} cells left` : 'Running' }), b('Stop', stop, 'Stop the engine (Ctrl+.)'));
+  } else if (old) out.push(el('span', { textContent: `${old} cell${old > 1 ? 's' : ''} out of date` }), b('Run', () => runAll(false)));
+  else if (!stored) out.push(el('span', { textContent: 'Not saved in this browser' }));
+  if (c && !S.busy) {
+    if (runs(c.data)) out.push(b('Run cell', () => run([c.data.id]), 'Shift+Enter'));
+    const n = b('Cell', () => cellMenu(n, c));
+    n.setAttribute('aria-haspopup', 'menu');
+    out.push(n);
+  }
+  st.replaceChildren(...out);
+}
+function stop() { engine.stop('Stopped.'); }
+function cellMenu(at, c) {
+  const id = c.data.id, k = index(id), kinds = [['Code', 'code'], ['Question in words', 'ask'], ['Slider', 'slider'], ['Text', 'text'], ['Title', 'heading', 1], ['Section', 'heading', 2], ['Subsection', 'heading', 3]];
+  const keys = { code: '9', ask: '0', slider: '8', text: '7' };
+  menu(at, [
+    c.data.kind === 'code' && [c.fx ? 'Show as code' : 'Show as formula', `${MOD}M`, () => formula(id)],
+    c.data.kind === 'code' && null,
+    ...kinds.map(([t, kd, l]) => [t, `Alt+${l || keys[kd]}`, () => convert(id, kd, l, kd === 'slider' && !c.data.source.trim() ? STARTS.slider : null), kd === c.data.kind && (!l || l === c.data.level)]),
+    null,
+    k > 0 && ['Move up', 'Alt+↑', () => shift(id, -1)],
+    k < S.order.length - 1 && ['Move down', 'Alt+↓', () => shift(id, 1)],
+    ['Add a cell below', '', () => insert(k + 1, 'code')],
+    ['Delete', 'Esc, Del', () => remove([id])],
+  ]);
+}
+
+// ---------- menus ----------
+let popped = null;
+function menu(at, items) {
+  if (popped) { const same = popped.at === at; closeMenu(); if (same) return; }
+  const ul = el('ul', { className: 'pop' });
+  ul.setAttribute('role', 'menu');
+  const checks = items.some(i => i && i[3] !== undefined);
+  for (const i of items) {
+    if (i === false) continue;
+    if (!i) { ul.append(el('hr')); continue; }
+    const [t, k, f, on, small] = i;
+    const b = el('button', { type: 'button', className: `${checks ? 'opt' : ''}${on ? ' on' : ''}` }, el('span', { textContent: t }, small ? el('small', { textContent: small }) : null), k ? el('kbd', { textContent: k }) : null);
+    b.setAttribute('role', on !== undefined ? 'menuitemradio' : 'menuitem');
+    if (on !== undefined) b.ariaChecked = String(!!on);
+    b.addEventListener('pointerdown', e => e.preventDefault());
+    b.onclick = () => { closeMenu(); f(); };
+    ul.append(el('li', { role: 'none' }, b));
+  }
+  document.body.append(ul);
+  const r = at.getBoundingClientRect(), up = r.top > innerHeight / 2;
+  ul.style.left = `${Math.max(8, Math.min(r.right - ul.offsetWidth, innerWidth - ul.offsetWidth - 8))}px`;
+  ul.style.top = up ? `${Math.max(8, r.top - ul.offsetHeight - 6)}px` : `${r.bottom + 4}px`;
+  const back = document.activeElement;
+  popped = { ul, at, back };
+  at.ariaExpanded = 'true';
+  const bs = [...ul.querySelectorAll('button')];
+  ul.addEventListener('keydown', e => {
+    const j = bs.indexOf(document.activeElement), d = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+    if (d) { e.preventDefault(); bs[(j + d + bs.length) % bs.length].focus(); }
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeMenu(true); }
+    if (e.key === 'Tab') closeMenu(true);
+  });
+  bs[0].focus({ preventScroll: true });
+}
+function closeMenu(back) {
+  if (!popped) return;
+  const p = popped;
+  popped = null;
+  p.at.ariaExpanded = 'false';
+  if (p.back && p.back.isConnected && (back || p.ul.contains(document.activeElement))) p.back.focus({ preventScroll: true });
+  p.ul.remove();
+}
+document.addEventListener('pointerdown', e => { if (popped && !popped.ul.contains(e.target) && !popped.at.contains(e.target)) closeMenu(); });
+
+// ---------- files ----------
+let handle = null, stored = true, storing = 0, KEY = 'quod.notebook', changed = false;
+function store() {
+  changed = true;
+  clearTimeout(storing);
+  storing = setTimeout(storeNow, 500);
+}
+function storeNow() {
+  clearTimeout(storing);
+  if (!changed) return;
+  changed = false;
+  let ok = keep.set(KEY, core({ do: 'export', format: 'quod' }).text);
+  // Results can be computed again; the text cannot
+  if (!ok) ok = keep.set(KEY, core({ do: 'export', format: 'source' }).text);
+  if (ok !== stored) { stored = ok; dock(); }
+}
+addEventListener('pagehide', storeNow);
+document.addEventListener('visibilitychange', () => { if (document.hidden) storeNow(); });
+addEventListener('beforeunload', e => { storeNow(); if (!stored) e.preventDefault(); });
+async function save(name, mime, text, again) {
+  const ext = name.slice(name.lastIndexOf('.'));
+  if (window.showSaveFilePicker) {
+    try {
+      const h = again && handle || await showSaveFilePicker({ suggestedName: name, types: [{ accept: { [mime]: [ext] } }] });
+      const w = await h.createWritable();
+      await w.write(text);
+      await w.close();
+      if (again) handle = h;
+      banner(`Saved ${h.name}.`, [], 2500);
+      return;
+    } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  const url = URL.createObjectURL(new Blob([text], { type: mime }));
+  const a = el('a', { href: url, download: name });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+  banner(`Saved ${name} to your downloads.`, [], 4000);
+}
+async function savePage(again) {
+  seal();
+  banner('Packing the notebook and its engine into one page…');
+  await new Promise(r => setTimeout(r, 30));
+  try {
+    let parts;
+    if (ALONE) parts = { shell: unhide(part('quod-shell').textContent), style: part('quod-style').textContent, app: APP, core: part('quod-core').textContent, engine: part('quod-engine').textContent };
+    else {
+      const text = async f => { const r = await fetch(f); if (!r.ok) throw new Error(`${f} could not be read`); return r.text(); };
+      const [shell, style, app, c] = await Promise.all([text('notebook.html'), text('notebook.css'), text('notebook.js'), load('notebook.wasm')]);
+      parts = { shell, style, app, core: send(c, 'nb_squeeze'), engine: send(engine.wasm, 'nb_squeeze') };
+    }
+    const r = core({ do: 'pack', parts });
+    if (r.error) throw new Error(r.error);
+    await save(r.name, 'text/html', r.text, again);
+  } catch (e) { banner(`The page could not be made. ${e.message}`); }
+}
+function saveAs(format, again) { seal(); const r = core({ do: 'export', format }); save(r.name, r.mime, r.text, again); }
+const saveMain = () => ALONE ? savePage(true) : saveAs('quod', true);
+function openText(name, text) {
+  const s = core({ do: 'open', name, text });
+  if (s.error) { banner(`${name} could not be opened. ${s.error}`); return false; }
+  if (pumping) engine.stop('');
+  fresh(s);
+  handle = null;
+  const from = { MathematicaNotebook: 'Mathematica notebook', MathematicaPackage: 'Wolfram Language file', Jupyter: 'Jupyter notebook', Markdown: 'Markdown file' }[s.source];
+  if (s.notes.length || from) banner(from ? `Read from a ${from}.` : 'Opened with remarks.', s.notes);
+  return true;
+}
+function fresh(s) {
+  for (const c of cells.values()) if (c.node) c.node.remove();
+  cells.clear();
+  group.key = here = null;
+  engine.stop('');
+  core({ do: 'restart' });
+  draw(s);
+  scrollTo(0, 0);
+  // Cells without results compute themselves; saved results stay as they were saved
+  if (S.mode === 'reactive' && S.order.some(id => ['new', 'stale'].includes(cells.get(id).data.status))) runAll(false);
+}
+const picker = el('input', { type: 'file', accept: '.quod,.nb,.wl,.wls,.m,.ipynb,.md,.markdown,.html,.htm,.txt', hidden: true });
+document.body.append(picker);
+picker.addEventListener('change', async () => { const f = picker.files[0]; picker.value = ''; if (f && openText(f.name, await f.text())) store(); });
+addEventListener('dragover', e => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); });
+addEventListener('drop', async e => { const f = e.dataTransfer.files[0]; if (!f) return; e.preventDefault(); if (openText(f.name, await f.text())) store(); });
+let hiding = 0;
+function banner(text, more = [], ms) {
+  clearTimeout(hiding);
+  const b = $('#banner');
+  b.hidden = !text;
+  b.replaceChildren(el('span', { textContent: text }), ...(more.length && typeof more[0] === 'string' ? [el('ul', {}, ...more.map(t => el('li', { textContent: t })))] : more), el('button', { type: 'button', textContent: 'Close', onclick: () => { b.hidden = true; } }));
+  if (ms) hiding = setTimeout(() => { b.hidden = true; }, ms);
+}
+
+// ---------- the bar ----------
+$('#undo').append(icon('undo'));
+$('#redo').append(icon('redo'));
+$('#undo').onclick = () => history('undo');
+$('#redo').onclick = () => history('redo');
+$('#run-all').onclick = () => runAll(true);
+$('#palette-toggle').addEventListener('pointerdown', e => e.preventDefault());
+$('#palette-toggle').onclick = () => palette(pal.hidden);
+$('#title').addEventListener('input', e => { edit({ op: 'title', text: e.target.value }); });
+$('#title').addEventListener('change', seal);
+$('#title').addEventListener('keydown', e => { if (e.key === 'Enter') focusGap(0); });
+$('#menu').onclick = e => menu(e.currentTarget, [
+  ['New', '', () => { if (openText('new.quod', 'quod notebook 1\n')) { store(); focusGap(0); } }],
+  ['Open…', `${MOD}O`, () => picker.click()],
+  null,
+  ALONE ? ['Save this page', `${MOD}S`, () => savePage(true)] : ['Save', `${MOD}S`, () => saveAs('quod', true)],
+  ALONE ? ['Save as a .quod file', '', () => saveAs('quod')] : ['Save as one web page', '', () => savePage(false), undefined, 'Opens anywhere, offline, with the engine inside'],
+  ['Save without results', '', () => saveAs('source')],
+  null,
+  ['Export a page to read', '.html', () => saveAs('html')],
+  ['Export Markdown', '.md', () => saveAs('md')],
+  ['Export LaTeX', '.tex', () => saveAs('tex')],
+  ['Export Jupyter', '.ipynb', () => saveAs('ipynb')],
+  ['Export Wolfram Language', '.wl', () => saveAs('wl')],
+  ['Print…', `${MOD}P`, () => print()],
+]);
+const mode = m => { seal(); edit({ op: 'mode', mode: m }); seal(); core({ do: 'restart' }); draw(); };
+$('#settings').onclick = e => menu(e.currentTarget, [
+  ['Keep results up to date', '', () => { mode('reactive'); runAll(false); }, S.mode === 'reactive', 'A change runs every cell that depends on it'],
+  ['Mathematica order', '', () => mode('sequential'), S.mode === 'sequential', 'Cells run when you run them, one after another'],
+  null,
+  ...[['As the system', ''], ['Light', 'light'], ['Dark', 'dark']].map(([t, v]) => [t, '', () => { keep.set('quod.theme', v); theme(); }, (keep.get('quod.theme') || '') === v]),
+  null,
+  ...[20, 300].map(s => [s < 60 ? `Stop a step after ${s} seconds` : `Stop a step after ${s / 60} minutes`, '', () => keep.set('quod.limit', s), limit() === s]),
+  null,
+  ['Forget all results and restart', '', () => { engine.stop(''); core({ do: 'restart' }); runAll(true); }],
+  ['Keyboard', 'F1', help],
+]);
+const dark = matchMedia('(prefers-color-scheme: dark)');
+function theme() { document.documentElement.dataset.theme = keep.get('quod.theme') || (dark.matches ? 'dark' : 'light'); }
+dark.addEventListener('change', theme);
+theme();
+const KEYS = [
+  ['Shift+Enter', 'Run the cell and go on'], [`${MOD}Enter`, 'Run the cell and stay'], ['=', 'At the start of a cell: ask in words'], ['↑ ↓', 'Between cells; typing there adds a cell'],
+  ['Esc', 'Select the whole cell, then: Enter edits, Delete removes, Shift+↑ ↓ selects more'], ['Alt+↑ ↓', 'Move the cell'], ['Alt+1 2 3', 'Title, section, subsection'],
+  ['Alt+7 8 9 0', 'Text, slider, code, question'], [`${MOD}M`, 'Code as a formula, and back'], ['/ ^ Space', 'In a formula: fraction, power, step out'], ['Tab', 'Next empty box; accept a suggestion'],
+  ['Ctrl+Space', 'Suggest names'], ['Ctrl+.', 'Stop'], [`${MOD}Z`, 'Undo'], [`${MOD}S`, 'Save'],
+];
+function help() {
+  const d = $('#help');
+  d.replaceChildren(el('h2', { textContent: 'Keyboard' }), el('dl', {}, ...KEYS.flatMap(([k, t]) => [el('dt', {}, el('kbd', { textContent: k })), el('dd', { textContent: t })])),
+    el('p', { textContent: '% stands for the last result, %% for the one before it, %3 for Out[3].' }), el('button', { className: 'tool', type: 'button', textContent: 'Close', onclick: () => d.close() }));
+  d.showModal();
+}
+addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  if (e.key === 'F1') { e.preventDefault(); help(); }
+  if (e.ctrlKey && e.key === '.' || MAC && e.metaKey && e.key === '.') { e.preventDefault(); if (S.busy) stop(); }
+  if (!mod(e) || e.altKey) return;
+  if (k === 's') { e.preventDefault(); saveMain(); }
+  if (k === 'o') { e.preventDefault(); picker.click(); }
+  if (k === 'z' || k === 'y') { e.preventDefault(); history(k === 'y' || e.shiftKey ? 'redo' : 'undo'); }
+});
+
+// ---------- start ----------
+const STARTER = `quod notebook 1
+title: A first notebook
+mode: reactive
+
+--- heading h1 level=1
+A swinging pendulum
+
+--- text t1
+Everything on this page is live. Drag the slider, or change a formula and press **Shift+Enter**: every cell that depends on it follows, and no other.
+
+--- slider s1
+L = 1 from 0.2 to 3 step 0.1
+
+--- text t2
+A pendulum of length $L$ metres swings with the angular frequency $\\omega = \\sqrt{g/L}$.
+
+--- code c1
+g = 981/100
+
+--- code c2
+w = Sqrt[g/L]
+
+--- code c3
+Plot[Cos[w t], {t, 0, 10}]
+
+--- heading h2 level=2
+The time for one swing
+
+--- code c4 look=formula
+2 Pi/w
+
+--- code c5
+N[%, 12]
+
+--- heading h3 level=2
+Any question in words
+
+--- ask a1
+integrate 1/(x^4 + 1)
+`;
+(async () => {
+  try {
+    const [c, e] = await Promise.all([load('notebook.wasm'), load('quod.wasm')]);
+    nb = (await WebAssembly.instantiate(c, {})).instance.exports;
+    engine.wasm = e;
+    engine.boot();
+  } catch (e) {
+    banner(`The notebook could not start. ${e.message}`);
+    return;
+  }
+  KNOWN = new Map(core({ do: 'builtins' }).map(b => [b[0], b]));
+  doc.append(tail);
+  let text = STARTER, draft = null;
+  if (ALONE) {
+    text = unhide(part('quod-document').textContent.replace(/^\n/, ''));
+    // Changes made here earlier are kept in this browser under the name of this very page
+    let h = 2166136261;
+    for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+    KEY = `quod.page.${(h >>> 0).toString(16)}.${text.length}`;
+    draft = keep.get(KEY);
+  } else text = keep.get(KEY) || text;
+  if (!openText('notebook.quod', text)) openText('notebook.quod', 'quod notebook 1\n');
+  changed = false;
+  clearTimeout(storing);
+  if (draft && draft !== text) {
+    const act = (t, f) => el('button', { type: 'button', textContent: t, onclick: () => { $('#banner').hidden = true; f(); } });
+    banner('You changed this notebook here before without saving the page.', [act('Bring the changes back', () => openText('draft.quod', draft)), act('Forget them', () => keep.drop(KEY))]);
+  }
+  document.documentElement.dataset.ready = 'yes';
+})();
