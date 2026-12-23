@@ -3,6 +3,7 @@ name = "quod-cli"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
+license.workspace = true
 
 [dependencies]
 quod-expr.workspace = true

@@ -87,3 +87,7 @@ cargo build --release -p quod-cli && python3 tests/oracle/compare.py 1 50
 | `quod-wasm` | the engine as a WebAssembly module |
 
 Each crate can be used on its own. [How it works](docs/ARCHITECTURE.md) explains the design.
+
+## Licence
+
+[MIT](LICENSE). Use it, change it, ship it.
