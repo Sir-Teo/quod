@@ -21,7 +21,7 @@ mod rball;
 mod ring;
 pub mod work;
 pub use ball::Ball;
-pub use cball::ComplexBall;
+pub use cball::{sinh_cosh, ComplexBall};
 pub use cfloat::{c64, C64};
 pub use int::Int;
 pub use iv::Iv;

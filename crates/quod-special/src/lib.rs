@@ -17,8 +17,8 @@
 #![forbid(unsafe_code)]
 // Constants such as 3.1416 are deliberate upper bounds.
 #![allow(clippy::approx_constant)]
+mod ball;
 mod bessel;
-mod complex;
 mod decimal;
 mod exact;
 mod expint;
@@ -26,17 +26,13 @@ mod expr;
 mod fast;
 mod gamma;
 mod hyper;
-mod mag;
 mod misc;
-mod real;
 
-pub use complex::Complex;
+pub use ball::{bernoulli, budget_left, catalan, euler_gamma, exhausted, ln2, pi, prec, with_budget, with_prec, zeta3, Complex, Mag, Real};
 pub use decimal::{decimal, decimal_expr, format, Decimal};
 pub use exact::exact;
 pub use expr::eval_expr;
 pub use fast::{fast, Fast};
-pub use mag::Mag;
-pub use real::{bernoulli, budget_left, catalan, euler_gamma, exhausted, ln2, pi, prec, with_budget, with_prec, zeta3, Real};
 
 use bessel::{airy, bessel, Airy, Kind};
 use quod_num::{Ball, Rat};
@@ -277,7 +273,10 @@ fn eval_here(name: &str, args: &[Arg], digits: usize) -> Result<Enclosure, Why> 
         let v: Vec<C> = args.iter().map(|a| a.get()).collect();
         if v.iter().all(|x| x.is_finite()) { call(f.name, &v) } else { C::unknown() }
     });
+    // Numbers of more than 2^50 bits are unknown to the arithmetic, and arguments this large are what leads to them.
+    let huge = args.iter().any(|a| a.get().abs_up().log2() > 40.0);
     r.map_err(|e| match e {
+        Why::Undecided(_) if huge => Why::TooBig,
         Why::Undecided(_) => Why::Undecided(format!("I could not pin down this value of {}: the arguments may sit on a pole, a zero or a branch cut, or be too extreme for my methods.", f.name)),
         e => e,
     })
@@ -291,9 +290,6 @@ pub(crate) fn refine(digits: usize, fixed: bool, method: &'static str, f: impl F
     let mut best: Option<(f64, C)> = None;
     for round in 0..40 {
         let v = with_prec(p, &f);
-        if real::too_big() {
-            return Err(Why::TooBig);
-        }
         if exhausted() {
             // The value itself is still a proved enclosure if it is finite, but not to `digits`.
             return Err(Why::Budget);

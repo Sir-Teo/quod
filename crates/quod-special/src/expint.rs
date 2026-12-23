@@ -1,7 +1,7 @@
 //! Error functions and exponential, logarithmic, sine and cosine integrals.
 use crate::gamma::gamma_upper;
 use crate::hyper::{pfq, u_star};
-use crate::real::*;
+use crate::ball::*;
 use crate::{Complex, Real};
 
 type C = Complex;
