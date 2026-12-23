@@ -45,6 +45,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "quod-facts"
+version = "0.1.0"
+dependencies = [
+ "quod-num",
+]
+
+[[package]]
 name = "quod-kernel"
 version = "0.1.0"
 dependencies = [

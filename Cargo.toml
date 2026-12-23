@@ -19,6 +19,7 @@ quod-kernel = { path = "crates/quod-kernel" }
 quod-engine = { path = "crates/quod-engine" }
 quod-work = { path = "crates/quod-work" }
 quod-life = { path = "crates/quod-life" }
+quod-facts = { path = "crates/quod-facts" }
 
 [profile.release]
 opt-level = 3

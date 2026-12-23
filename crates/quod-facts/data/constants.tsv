@@ -1,0 +1,265 @@
+#name|other names	symbol	value	unit	source
+speed of light in vacuum|speed of light	c	299792458	m/s	codata
+vacuum magnetic permeability|permeability of free space|magnetic constant|vacuum permeability|mu0|mu_0	mu_0	1.25663706127(20)e-6	N/A^2	codata
+vacuum electric permittivity|permittivity of free space|electric constant|vacuum permittivity|epsilon0|epsilon_0	epsilon_0	8.8541878188(14)e-12	F/m	codata
+characteristic impedance of vacuum|impedance of free space|vacuum impedance	Z_0	376.730313412(59)	ohm	codata
+Newtonian constant of gravitation|gravitational constant|newton constant|newtons constant|newton's constant|universal gravitational constant|big g|constant of gravitation	G	6.67430(15)e-11	m^3/(kg*s^2)	codata
+Newtonian constant of gravitation over h-bar c	G/(hbar*c)	6.70883(15)e-39	1/GeV^2	codata
+Planck constant|plancks constant|planck's constant	h	6.62607015e-34	J/Hz	codata
+Planck constant in eV/Hz|planck constant in ev s|planck constant in ev	h	4.135667696...e-15	eV/Hz	codata
+reduced Planck constant|h bar|hbar|h-bar|dirac constant	hbar	1.054571817...e-34	J*s	codata
+reduced Planck constant in eV s|hbar in ev s	hbar	6.582119569...e-16	eV*s	codata
+reduced Planck constant times c|hbar c|hbar*c	hbar*c	197.3269804...	MeV*fm	codata
+Planck mass	m_P	2.176434(24)e-8	kg	codata
+Planck mass energy equivalent|planck energy	m_P*c^2	1.220890(14)e19	GeV	codata
+Planck temperature	T_P	1.416784(16)e32	K	codata
+Planck length	l_P	1.616255(18)e-35	m	codata
+Planck time	t_P	5.391247(60)e-44	s	codata
+elementary charge|electron charge magnitude|charge of an electron|charge of the electron|electron charge|charge of a proton|proton charge|electric charge of the electron	e	1.602176634e-19	C	codata
+elementary charge over h-bar	e/hbar	1.519267447...e15	A/J	codata
+magnetic flux quantum|flux quantum	Phi_0	2.067833848...e-15	Wb	codata
+conductance quantum|quantum of conductance	G_0	7.748091729...e-5	S	codata
+inverse of conductance quantum	1/G_0	12906.40372...	ohm	codata
+Josephson constant	K_J	483597.8484...e9	Hz/V	codata
+von Klitzing constant|klitzing constant	R_K	25812.80745...	ohm	codata
+Bohr magneton	mu_B	9.2740100657(29)e-24	J/T	codata
+Bohr magneton in eV/T		5.7883817982(18)e-5	eV/T	codata
+Bohr magneton over h	mu_B/h	1.39962449171(44)e10	Hz/T	codata
+Bohr magneton over hc	mu_B/(h*c)	46.686447719(15)	1/(m*T)	codata
+Bohr magneton over k	mu_B/k	0.67171381472(21)	K/T	codata
+nuclear magneton	mu_N	5.0507837393(16)e-27	J/T	codata
+nuclear magneton in eV/T		3.15245125417(98)e-8	eV/T	codata
+nuclear magneton over h	mu_N/h	7.6225932188(24)	MHz/T	codata
+nuclear magneton over hc	mu_N/(h*c)	2.54262341009(79)e-2	1/(m*T)	codata
+nuclear magneton over k	mu_N/k	3.6582677706(11)e-4	K/T	codata
+fine-structure constant|fine structure constant|sommerfeld constant|alpha constant	alpha	7.2973525643(11)e-3		codata
+inverse fine-structure constant|inverse fine structure constant	1/alpha	137.035999177(21)		codata
+Rydberg frequency	c*R_inf	3.2898419602500(36)e15	Hz	codata
+Rydberg energy|rydberg unit of energy	h*c*R_inf	2.1798723611030(24)e-18	J	codata
+Rydberg energy in eV	h*c*R_inf	13.605693122990(15)	eV	codata
+Rydberg constant	R_inf	10973731.568157(12)	1/m	codata
+Hartree energy|hartree	E_h	4.3597447222060(48)e-18	J	codata
+Hartree energy in eV|hartree in ev	E_h	27.211386245981(30)	eV	codata
+quantum of circulation	pi*hbar/m_e	3.6369475467(11)e-4	m^2/s	codata
+Fermi coupling constant|fermi constant	G_F	1.1663787(6)e-5	1/GeV^2	codata
+weak mixing angle|weinberg angle|sin^2 of the weak mixing angle	sin^2(theta_W)	0.22305(23)		codata
+electron mass|mass of an electron|mass of the electron|electron rest mass	m_e	9.1093837139(28)e-31	kg	codata
+electron mass in u		5.485799090441(97)e-4	u	codata
+electron mass energy equivalent|electron rest energy	m_e*c^2	8.1871057880(26)e-14	J	codata
+electron mass energy equivalent in MeV|electron mass in mev|electron rest energy in mev	m_e*c^2	0.51099895069(16)	MeV	codata
+electron-muon mass ratio		4.83633170(11)e-3		codata
+electron-tau mass ratio		2.87585(19)e-4		codata
+electron-proton mass ratio		5.446170214889(94)e-4		codata
+electron-neutron mass ratio		5.4386734416(22)e-4		codata
+electron-deuteron mass ratio		2.724437107629(47)e-4		codata
+electron-triton mass ratio		1.819200062327(68)e-4		codata
+electron-helion mass ratio		1.819543074649(53)e-4		codata
+electron to alpha particle mass ratio		1.370933554733(32)e-4		codata
+electron charge to mass quotient		-1.75882000838(55)e11	C/kg	codata
+electron molar mass		5.4857990962(17)e-7	kg/mol	codata
+reduced Compton wavelength	lambda_C	3.8615926744(12)e-13	m	codata
+Compton wavelength|electron compton wavelength	lambda_C	2.42631023538(76)e-12	m	codata
+classical electron radius|electron radius	r_e	2.8179403205(13)e-15	m	codata
+Thomson cross section	sigma_e	6.6524587051(62)e-29	m^2	codata
+electron magnetic moment		-9.2847646917(29)e-24	J/T	codata
+electron magnetic moment to Bohr magneton ratio		-1.00115965218046(18)		codata
+electron magnetic moment to nuclear magneton ratio		-1838.281971877(32)		codata
+electron magnetic moment anomaly|electron anomalous magnetic moment	a_e	1.15965218046(18)e-3		codata
+electron g-factor|electron g factor	g_e	-2.00231930436092(36)		codata
+electron-muon magnetic-moment ratio		206.7669881(46)		codata
+electron-proton magnetic-moment ratio		-658.21068789(19)		codata
+electron to shielded proton magnetic moment ratio	mu_e/mu_p'	-658.2275856(27)		codata
+electron-neutron magnetic-moment ratio		960.92048(23)		codata
+electron-deuteron magnetic-moment ratio		-2143.9234921(56)		codata
+electron to bound helion magnetic moment ratio	mu_e/mu_h	864.05823986(70)		codata
+electron gyromagnetic ratio	gamma_e	1.76085962784(55)e11	1/(s*T)	codata
+electron gyromagnetic ratio in MHz/T	gamma_e	28024.9513861(87)	MHz/T	codata
+muon mass|mass of a muon	m_mu	1.883531627(42)e-28	kg	codata
+muon mass in u		0.1134289257(25)	u	codata
+muon mass energy equivalent		1.692833804(38)e-11	J	codata
+muon mass energy equivalent in MeV		105.6583755(23)	MeV	codata
+muon-electron mass ratio		206.7682827(46)		codata
+muon-tau mass ratio		5.94635(40)e-2		codata
+muon-proton mass ratio		0.1126095262(25)		codata
+muon-neutron mass ratio		0.1124545168(25)		codata
+muon molar mass		1.134289258(25)e-4	kg/mol	codata
+reduced muon Compton wavelength		1.867594306(42)e-15	m	codata
+muon Compton wavelength		1.173444110(26)e-14	m	codata
+muon magnetic moment		-4.49044830(10)e-26	J/T	codata
+muon magnetic moment to Bohr magneton ratio		-4.84197048(11)e-3		codata
+muon magnetic moment to nuclear magneton ratio		-8.89059704(20)		codata
+muon magnetic moment anomaly|muon anomalous magnetic moment|muon g-2	a_mu	1.16592062(41)e-3		codata
+muon g-factor		-2.00233184123(82)		codata
+muon-proton magnetic-moment ratio		-3.183345146(71)		codata
+tau mass|mass of a tau	m_tau	3.16754(21)e-27	kg	codata
+tau mass in u		1.90754(13)	u	codata
+tau mass energy equivalent		2.84684(19)e-10	J	codata
+tau mass energy equivalent in MeV		1776.86(12)	MeV	codata
+tau-electron mass ratio		3477.23(23)		codata
+tau-muon mass ratio		16.8170(11)		codata
+tau-proton mass ratio		1.89376(13)		codata
+tau-neutron mass ratio		1.89115(13)		codata
+tau molar mass		1.90754(13)e-3	kg/mol	codata
+reduced tau Compton wavelength		1.110538(75)e-16	m	codata
+tau Compton wavelength		6.97771(47)e-16	m	codata
+proton mass|mass of a proton|mass of the proton	m_p	1.67262192595(52)e-27	kg	codata
+proton mass in u		1.0072764665789(83)	u	codata
+proton mass energy equivalent		1.50327761802(47)e-10	J	codata
+proton mass energy equivalent in MeV		938.27208943(29)	MeV	codata
+proton-electron mass ratio		1836.152673426(32)		codata
+proton-muon mass ratio		8.88024338(20)		codata
+proton-tau mass ratio		0.528051(36)		codata
+proton-neutron mass ratio		0.99862347797(40)		codata
+proton charge to mass quotient		9.5788331430(30)e7	C/kg	codata
+proton molar mass		1.00727646764(31)e-3	kg/mol	codata
+reduced proton Compton wavelength		2.10308910051(66)e-16	m	codata
+proton Compton wavelength		1.32140985360(41)e-15	m	codata
+proton rms charge radius|proton radius|radius of a proton|proton charge radius	r_p	8.4075(64)e-16	m	codata
+proton magnetic moment		1.41060679545(60)e-26	J/T	codata
+proton magnetic moment to Bohr magneton ratio		1.52103220230(45)e-3		codata
+proton magnetic moment to nuclear magneton ratio		2.79284734463(82)		codata
+proton g-factor		5.5856946893(16)		codata
+proton-neutron magnetic-moment ratio		-1.45989802(34)		codata
+shielded proton magnetic moment	mu_p'	1.4105705830(58)e-26	J/T	codata
+shielded proton magnetic moment to Bohr magneton ratio		1.5209931551(62)e-3		codata
+shielded proton magnetic moment to nuclear magneton ratio		2.792775648(11)		codata
+proton magnetic shielding correction	sigma_p'	2.56715(41)e-5		codata
+proton gyromagnetic ratio	gamma_p	2.6752218708(11)e8	1/(s*T)	codata
+proton gyromagnetic ratio in MHz/T	gamma_p	42.577478461(18)	MHz/T	codata
+shielded proton gyromagnetic ratio	gamma_p'	2.675153194(11)e8	1/(s*T)	codata
+shielded proton gyromagnetic ratio in MHz/T	gamma_p'	42.57638543(17)	MHz/T	codata
+neutron mass|mass of a neutron|mass of the neutron	m_n	1.67492750056(85)e-27	kg	codata
+neutron mass in u		1.00866491606(40)	u	codata
+neutron mass energy equivalent		1.50534976514(76)e-10	J	codata
+neutron mass energy equivalent in MeV		939.56542194(48)	MeV	codata
+neutron-electron mass ratio		1838.68366200(74)		codata
+neutron-muon mass ratio		8.89248408(20)		codata
+neutron-tau mass ratio		0.528779(36)		codata
+neutron-proton mass ratio		1.00137841946(40)		codata
+neutron-proton mass difference		2.30557461(67)e-30	kg	codata
+neutron-proton mass difference in u	m_n-m_p	1.38844948(40)e-3	u	codata
+neutron-proton mass difference energy equivalent	(m_n-m_p)*c^2	2.07214712(60)e-13	J	codata
+neutron-proton mass difference energy equivalent in MeV	(m_n-m_p)*c^2	1.29333251(38)	MeV	codata
+neutron molar mass		1.00866491712(51)e-3	kg/mol	codata
+reduced neutron Compton wavelength		2.1001941520(11)e-16	m	codata
+neutron Compton wavelength		1.31959090382(67)e-15	m	codata
+neutron magnetic moment		-9.6623653(23)e-27	J/T	codata
+neutron magnetic moment to Bohr magneton ratio		-1.04187565(25)e-3		codata
+neutron magnetic moment to nuclear magneton ratio		-1.91304276(45)		codata
+neutron g-factor		-3.82608552(90)		codata
+neutron-electron magnetic-moment ratio		1.04066884(24)e-3		codata
+neutron-proton magnetic-moment ratio		-0.68497935(16)		codata
+neutron to shielded proton magnetic moment ratio	mu_n/mu_p'	-0.68499694(16)		codata
+neutron gyromagnetic ratio		1.83247174(43)e8	1/(s*T)	codata
+neutron gyromagnetic ratio in MHz/T		29.1646935(69)	MHz/T	codata
+deuteron mass		3.3435837768(10)e-27	kg	codata
+deuteron mass in u		2.013553212544(15)	u	codata
+deuteron mass energy equivalent		3.00506323491(94)e-10	J	codata
+deuteron mass energy equivalent in MeV		1875.61294500(58)	MeV	codata
+deuteron-electron mass ratio		3670.482967655(63)		codata
+deuteron-proton mass ratio		1.9990075012699(84)		codata
+deuteron molar mass		2.01355321466(63)e-3	kg/mol	codata
+deuteron rms charge radius		2.12778(27)e-15	m	codata
+deuteron magnetic moment		4.330735087(11)e-27	J/T	codata
+deuteron magnetic moment to Bohr magneton ratio		4.669754568(12)e-4		codata
+deuteron magnetic moment to nuclear magneton ratio		0.8574382335(22)		codata
+deuteron-electron magnetic-moment ratio		-4.664345550(12)e-4		codata
+deuteron-proton magnetic-moment ratio		0.30701220930(79)		codata
+deuteron-neutron magnetic-moment ratio		-0.44820652(11)		codata
+triton mass		5.0073567512(16)e-27	kg	codata
+triton mass in u		3.01550071597(10)	u	codata
+triton mass energy equivalent		4.5003878119(14)e-10	J	codata
+triton mass energy equivalent in MeV		2808.92113668(88)	MeV	codata
+triton-electron mass ratio		5496.92153551(21)		codata
+triton-proton mass ratio		2.99371703403(10)		codata
+triton molar mass		3.01550071913(94)e-3	kg/mol	codata
+triton magnetic moment		1.5046095178(30)e-26	J/T	codata
+triton magnetic moment to Bohr magneton ratio		1.6223936648(32)e-3		codata
+triton magnetic moment to nuclear magneton ratio		2.9789624650(59)		codata
+triton g-factor		5.957924930(12)		codata
+helion mass		5.0064127862(16)e-27	kg	codata
+helion mass in u		3.014932246932(74)	u	codata
+helion mass energy equivalent		4.4995394185(14)e-10	J	codata
+helion mass energy equivalent in MeV		2808.39161112(88)	MeV	codata
+helion-electron mass ratio		5495.88527984(16)		codata
+helion-proton mass ratio		2.993152671552(70)		codata
+helion molar mass		3.01493225010(94)e-3	kg/mol	codata
+helion magnetic moment		-1.07461755198(93)e-26	J/T	codata
+helion magnetic moment to Bohr magneton ratio		-1.15874098083(94)e-3		codata
+helion magnetic moment to nuclear magneton ratio		-2.1276253498(17)		codata
+helion g-factor		-4.2552506995(34)		codata
+bound helion magnetic moment		-1.07455311035(93)e-26	J/T	codata
+bound helion magnetic moment to Bohr magneton ratio		-1.15867149457(94)e-3		codata
+bound helion magnetic moment to nuclear magneton ratio		-2.1274977624(17)		codata
+bound helion to proton magnetic moment ratio		-0.76176657721(66)		codata
+bound helion to shielded proton magnetic moment ratio		-0.7617861334(31)		codata
+bound helion gyromagnetic ratio	gamma_h	2.0378946078(18)e8	1/(s*T)	codata
+bound helion gyromagnetic ratio in MHz/T	gamma_h	32.434100033(28)	MHz/T	codata
+alpha particle mass|mass of an alpha particle	m_alpha	6.6446573450(21)e-27	kg	codata
+alpha particle mass in u		4.001506179129(62)	u	codata
+alpha particle mass energy equivalent		5.9719201997(19)e-10	J	codata
+alpha particle mass energy equivalent in MeV		3727.3794118(12)	MeV	codata
+alpha particle to electron mass ratio		7294.29954171(17)		codata
+alpha particle to proton mass ratio		3.972599690252(70)		codata
+alpha particle molar mass		4.0015061833(12)e-3	kg/mol	codata
+alpha particle rms charge radius		1.6785(21)e-15	m	codata
+Avogadro constant|avogadro number|avogadros number|avogadro's number|avogadros constant|avogadro's constant	N_A	6.02214076e23	1/mol	codata
+Boltzmann constant|boltzmanns constant|boltzmann's constant	k	1.380649e-23	J/K	codata
+Boltzmann constant in eV/K|boltzmann constant in ev	k	8.617333262...e-5	eV/K	codata
+Boltzmann constant in Hz/K	k/h	2.083661912...e10	Hz/K	codata
+Boltzmann constant in inverse meter per kelvin	k/(h*c)	69.50348004...	1/(m*K)	codata
+atomic mass constant|atomic mass unit|unified atomic mass unit|dalton|amu|mass of a dalton	m_u	1.66053906892(52)e-27	kg	codata
+atomic mass constant energy equivalent	m_u*c^2	1.49241808768(46)e-10	J	codata
+atomic mass constant energy equivalent in MeV|atomic mass unit in mev|amu in mev|dalton in mev	m_u*c^2	931.49410372(29)	MeV	codata
+molar mass constant	M_u	1.00000000105(31)e-3	kg/mol	codata
+molar Planck constant	N_A*h	3.990312712...e-10	J/(Hz*mol)	codata
+molar gas constant|gas constant|ideal gas constant|universal gas constant|rydberg gas constant	R	8.314462618...	J/(mol*K)	codata
+Faraday constant|faradays constant|faraday's constant	F	96485.33212...	C/mol	codata
+standard-state pressure|standard pressure	p_0	100000	Pa	codata
+standard atmosphere|atmospheric pressure|standard atmospheric pressure	atm	101325	Pa	codata
+molar volume of ideal gas (273.15 K, 100 kPa)|molar volume at stp|molar volume of an ideal gas at stp|molar volume of an ideal gas	V_m	22.71095464...e-3	m^3/mol	codata
+Loschmidt constant (273.15 K, 100 kPa)|loschmidt constant	n_0	2.651645804...e25	1/m^3	codata
+molar volume of ideal gas (273.15 K, 101.325 kPa)|molar volume at 1 atm	V_m	22.41396954...e-3	m^3/mol	codata
+Loschmidt constant (273.15 K, 101.325 kPa)	n_0	2.686780111...e25	1/m^3	codata
+Sackur-Tetrode constant (1 K, 100 kPa)|sackur tetrode constant	S_0/R	-1.15170753496(47)		codata
+Sackur-Tetrode constant (1 K, 101.325 kPa)	S_0/R	-1.16487052149(47)		codata
+Stefan-Boltzmann constant|stefan boltzmann constant|stefans constant|stefan's constant	sigma	5.670374419...e-8	W/(m^2*K^4)	codata
+first radiation constant for spectral radiance	c_1L	1.191042972...e-16	W*m^2/sr	codata
+first radiation constant	c_1	3.741771852...e-16	W*m^2	codata
+second radiation constant	c_2	1.438776877...e-2	m*K	codata
+Wien wavelength displacement law constant|wien displacement constant|wiens constant|wien's displacement constant|wien constant|wien displacement law constant	b	2.897771955...e-3	m*K	codata
+Wien frequency displacement law constant	b'	5.878925757...e10	Hz/K	codata
+copper x unit|cu x unit	xu(CuKalpha_1)	1.00207697(28)e-13	m	codata
+molybdenum x unit|mo x unit	xu(MoKalpha_1)	1.00209952(53)e-13	m	codata
+angstrom star	A*	1.00001495(90)e-10	m	codata
+lattice parameter of silicon|silicon lattice constant|lattice constant of silicon	a	5.431020511(89)e-10	m	codata
+lattice spacing of ideal Si (220)	d_220	1.920155716(32)e-10	m	codata
+molar volume of silicon	V_m(Si)	1.205883199(60)e-5	m^3/mol	codata
+natural unit of momentum	m_e*c	2.73092453446(85)e-22	kg*m/s	codata
+natural unit of time	hbar/(m_e*c^2)	1.28808866644(40)e-21	s	codata
+atomic unit of force	E_h/a_0	8.2387235038(13)e-8	N	codata
+atomic unit of current	e*E_h/hbar	6.6236182375082(72)e-3	A	codata
+atomic unit of charge density	e/a_0^3	1.08120238677(51)e12	C/m^3	codata
+atomic unit of electric field gradient	E_h/(e*a_0^2)	9.7173624424(30)e21	V/m^2	codata
+atomic unit of electric polarizability	e^2*a_0^2/E_h	1.64877727212(51)e-41	C^2*m^2/J	codata
+atomic unit of 1st hyperpolarizability	e^3*a_0^3/E_h^2	3.2063612996(15)e-53	C^3*m^3/J^2	codata
+atomic unit of magnetic dipole moment	hbar*e/m_e	1.85480201315(58)e-23	J/T	codata
+atomic unit of magnetizability	e^2*a_0^2/m_e	7.8910365794(49)e-29	J/T^2	codata
+Bohr radius|radius of hydrogen atom in the bohr model|atomic unit of length	a_0	5.29177210544(82)e-11	m	codata
+quantum of circulation times two	h/m_e	7.2738950934(23)e-4	m^2/s	codata
+molar mass of carbon-12	M(12C)	12.0000000126(37)e-3	kg/mol	codata
+atomic unit of time	hbar/E_h	2.4188843265864(26)e-17	s	codata
+atomic unit of velocity	alpha*c	2.18769126216(34)e6	m/s	codata
+atomic unit of momentum	hbar/a_0	1.99285191545(31)e-24	kg*m/s	codata
+atomic unit of electric field	E_h/(e*a_0)	5.14220675112(80)e11	V/m	codata
+atomic unit of electric dipole moment	e*a_0	8.4783536198(13)e-30	C*m	codata
+atomic unit of electric quadrupole moment	e*a_0^2	4.4865515185(14)e-40	C*m^2	codata
+atomic unit of 2nd hyperpolarizability	e^4*a_0^4/E_h^3	6.2353799735(39)e-65	C^4*m^4/J^3	codata
+atomic unit of magnetic flux density	hbar/(e*a_0^2)	2.35051757077(73)e5	T	codata
+atomic unit of permittivity	e^2/(a_0*E_h)	1.11265005620(17)e-10	F/m	codata
+caesium hyperfine frequency|cesium hyperfine frequency|hyperfine transition frequency of cs-133|definition of the second	Delta nu_Cs	9192631770	Hz	si
+luminous efficacy|luminous efficacy of 540 THz radiation	K_cd	683	lm/W	si
+standard acceleration of gravity|standard gravity|acceleration due to gravity|acceleration of gravity|gravitational acceleration|gravity of earth standard|little g	g_n	9.80665	m/s^2	si
+astronomical unit|astronomical unit of length	au	149597870700	m	iau
+light-year|light year|lightyear	ly	9460730472580800	m	iau
+parsec	pc	3.08567758149136...e16	m	iau

@@ -1,0 +1,388 @@
+#body	property	source	value	unit
+Mercury	equatorial radius	jpl	2440.53+-0.04	km
+Mercury	mean radius	jpl	2439.4+-0.1	km
+Mercury	mass	jpl	0.330103+-0.000021e24	kg
+Mercury	density	jpl	5.4289+-0.0007	g/cm^3
+Mercury	rotation period	jpl	58.6462	d
+Mercury	orbital period	jpl	0.2408467	yr
+Mercury	albedo	jpl	0.106	
+Mercury	gravity	jpl	3.70	m/s^2
+Mercury	escape velocity	jpl	4.25	km/s
+Venus	equatorial radius	jpl	6051.8+-1.0	km
+Venus	mean radius	jpl	6051.8+-1.0	km
+Venus	mass	jpl	4.86731+-0.00023e24	kg
+Venus	density	jpl	5.243+-0.003	g/cm^3
+Venus	rotation period	jpl	-243.018	d
+Venus	orbital period	jpl	0.61519726	yr
+Venus	albedo	jpl	0.65	
+Venus	gravity	jpl	8.87	m/s^2
+Venus	escape velocity	jpl	10.36	km/s
+Earth	equatorial radius	jpl	6378.1366+-0.0001	km
+Earth	mean radius	jpl	6371.0084+-0.0001	km
+Earth	mass	jpl	5.97217+-0.00028e24	kg
+Earth	density	jpl	5.5134+-0.0003	g/cm^3
+Earth	rotation period	jpl	0.99726968	d
+Earth	orbital period	jpl	1.0000174	yr
+Earth	albedo	jpl	0.367	
+Earth	gravity	jpl	9.80	m/s^2
+Earth	escape velocity	jpl	11.19	km/s
+Mars	equatorial radius	jpl	3396.19+-0.1	km
+Mars	mean radius	jpl	3389.50+-0.2	km
+Mars	mass	jpl	0.641691+-0.000030e24	kg
+Mars	density	jpl	3.9340+-0.0007	g/cm^3
+Mars	rotation period	jpl	1.02595676	d
+Mars	orbital period	jpl	1.8808476	yr
+Mars	albedo	jpl	0.150	
+Mars	gravity	jpl	3.71	m/s^2
+Mars	escape velocity	jpl	5.03	km/s
+Jupiter	equatorial radius	jpl	71492+-4	km
+Jupiter	mean radius	jpl	69911+-6	km
+Jupiter	mass	jpl	1898.125+-0.088e24	kg
+Jupiter	density	jpl	1.3262+-0.0003	g/cm^3
+Jupiter	rotation period	jpl	0.41354	d
+Jupiter	orbital period	jpl	11.862615	yr
+Jupiter	albedo	jpl	0.52	
+Jupiter	gravity	jpl	24.79	m/s^2
+Jupiter	escape velocity	jpl	60.20	km/s
+Saturn	equatorial radius	jpl	60268+-4	km
+Saturn	mean radius	jpl	58232+-6	km
+Saturn	mass	jpl	568.317+-0.026e24	kg
+Saturn	density	jpl	0.6871+-0.0002	g/cm^3
+Saturn	rotation period	jpl	0.44401	d
+Saturn	orbital period	jpl	29.447498	yr
+Saturn	albedo	jpl	0.47	
+Saturn	gravity	jpl	10.44	m/s^2
+Saturn	escape velocity	jpl	36.09	km/s
+Uranus	equatorial radius	jpl	25559+-4	km
+Uranus	mean radius	jpl	25362+-7	km
+Uranus	mass	jpl	86.8099+-0.0040e24	kg
+Uranus	density	jpl	1.270+-0.001	g/cm^3
+Uranus	rotation period	jpl	-0.71833	d
+Uranus	orbital period	jpl	84.016846	yr
+Uranus	albedo	jpl	0.51	
+Uranus	gravity	jpl	8.87	m/s^2
+Uranus	escape velocity	jpl	21.38	km/s
+Neptune	equatorial radius	jpl	24764+-15	km
+Neptune	mean radius	jpl	24622+-19	km
+Neptune	mass	jpl	102.4092+-0.0048e24	kg
+Neptune	density	jpl	1.638+-0.004	g/cm^3
+Neptune	rotation period	jpl	0.67125	d
+Neptune	orbital period	jpl	164.79132	yr
+Neptune	albedo	jpl	0.41	
+Neptune	gravity	jpl	11.15	m/s^2
+Neptune	escape velocity	jpl	23.56	km/s
+Ceres	equatorial radius	jpl	482.1	km
+Ceres	mean radius	jpl	469.7	km
+Ceres	mass	jpl	938.416+-0.013e18	kg
+Ceres	density	jpl	2.162+-0.008	g/cm^3
+Ceres	rotation period	jpl	0.37809042	d
+Ceres	orbital period	jpl	4.61	yr
+Ceres	albedo	jpl	0.090+-0.003	
+Ceres	gravity	jpl	0.27	m/s^2
+Ceres	escape velocity	jpl	0.51	km/s
+Pluto	equatorial radius	jpl	1188.3+-1.6	km
+Pluto	mean radius	jpl	1188.3+-1.6	km
+Pluto	mass	jpl	13024.6+-6.0e18	kg
+Pluto	density	jpl	1.853+-0.004	g/cm^3
+Pluto	rotation period	jpl	-6.3872	d
+Pluto	orbital period	jpl	247.92065	yr
+Pluto	albedo	jpl	0.3	
+Pluto	gravity	jpl	0.62	m/s^2
+Pluto	escape velocity	jpl	1.21	km/s
+Eris	equatorial radius	jpl	1200+-50	km
+Eris	mean radius	jpl	1200+-50	km
+Eris	mass	jpl	16600+-200e18	kg
+Eris	density	jpl	2.3+-0.3	g/cm^3
+Eris	rotation period	jpl	1.079	d
+Eris	orbital period	jpl	557.56	yr
+Eris	albedo	jpl	0.84	
+Eris	gravity	jpl	0.77	m/s^2
+Eris	escape velocity	jpl	1.36	km/s
+Makemake	equatorial radius	jpl	717+-7	km
+Makemake	mean radius	jpl	714+-7	km
+Makemake	mass	jpl	3100e18	kg
+Makemake	density	jpl	2.1	g/cm^3
+Makemake	rotation period	jpl	0.937	d
+Makemake	orbital period	jpl	307.54	yr
+Makemake	albedo	jpl	0.81+-0.02	
+Makemake	gravity	jpl	0.40	m/s^2
+Makemake	escape velocity	jpl	0.76	km/s
+Haumea	equatorial radius	jpl	870	km
+Haumea	mean radius	jpl	715	km
+Haumea	mass	jpl	4006+-40e18	kg
+Haumea	density	jpl	2.6	g/cm^3
+Haumea	rotation period	jpl	0.1631	d
+Haumea	orbital period	jpl	284.81	yr
+Haumea	albedo	jpl	0.72	
+Haumea	gravity	jpl	0.35	m/s^2
+Haumea	escape velocity	jpl	0.78	km/s
+Moon	gm	jplsat	4902.800+-0.001	km^3/s^2
+Moon	mean radius	jplsat	1737.4+-0.1	km
+Moon	density	jplsat	3.344+-0.001	g/cm^3
+Moon	parent	jplsat	Earth	
+Phobos	gm	jplsat	0.0007087+-0.0000006	km^3/s^2
+Phobos	mean radius	jplsat	11.08+-0.04	km
+Phobos	density	jplsat	1.872+-0.076	g/cm^3
+Phobos	parent	jplsat	Mars	
+Deimos	gm	jplsat	0.0000962+-0.0000028	km^3/s^2
+Deimos	mean radius	jplsat	6.2+-0.24	km
+Deimos	density	jplsat	1.471+-0.166	g/cm^3
+Deimos	parent	jplsat	Mars	
+Io	gm	jplsat	5959.91547+-0.00135	km^3/s^2
+Io	mean radius	jplsat	1821.49+-0.50	km
+Io	density	jplsat	3.5276+-0.0029	g/cm^3
+Io	parent	jplsat	Jupiter	
+Europa	gm	jplsat	3202.71210+-0.00181	km^3/s^2
+Europa	mean radius	jplsat	1560.80+-0.30	km
+Europa	density	jplsat	3.0130+-0.0017	g/cm^3
+Europa	parent	jplsat	Jupiter	
+Ganymede	gm	jplsat	9887.83275+-0.00247	km^3/s^2
+Ganymede	mean radius	jplsat	2631.20+-1.70	km
+Ganymede	density	jplsat	1.9416+-0.0038	g/cm^3
+Ganymede	parent	jplsat	Jupiter	
+Callisto	gm	jplsat	7179.28340+-0.00324	km^3/s^2
+Callisto	mean radius	jplsat	2410.30+-1.50	km
+Callisto	density	jplsat	1.8340+-0.0034	g/cm^3
+Callisto	parent	jplsat	Jupiter	
+Mimas	gm	jplsat	2.50349+-0.00014	km^3/s^2
+Mimas	mean radius	jplsat	198.20+-0.40	km
+Mimas	density	jplsat	1.1501+-0.0070	g/cm^3
+Mimas	parent	jplsat	Saturn	
+Enceladus	gm	jplsat	7.21037+-0.00009	km^3/s^2
+Enceladus	mean radius	jplsat	252.10+-0.20	km
+Enceladus	density	jplsat	1.6097+-0.0038	g/cm^3
+Enceladus	parent	jplsat	Saturn	
+Tethys	gm	jplsat	41.21353+-0.00031	km^3/s^2
+Tethys	mean radius	jplsat	531.10+-0.60	km
+Tethys	density	jplsat	0.9840+-0.0033	g/cm^3
+Tethys	parent	jplsat	Saturn	
+Dione	gm	jplsat	73.11607+-0.00005	km^3/s^2
+Dione	mean radius	jplsat	561.40+-0.40	km
+Dione	density	jplsat	1.4781+-0.0032	g/cm^3
+Dione	parent	jplsat	Saturn	
+Rhea	gm	jplsat	153.94175+-0.00041	km^3/s^2
+Rhea	mean radius	jplsat	763.50+-0.60	km
+Rhea	density	jplsat	1.2372+-0.0029	g/cm^3
+Rhea	parent	jplsat	Saturn	
+Titan	gm	jplsat	8978.13710+-0.00025	km^3/s^2
+Titan	mean radius	jplsat	2574.76+-0.02	km
+Titan	density	jplsat	1.8814+-0.0001	g/cm^3
+Titan	parent	jplsat	Saturn	
+Iapetus	gm	jplsat	120.51511+-0.00242	km^3/s^2
+Iapetus	mean radius	jplsat	734.30+-2.80	km
+Iapetus	density	jplsat	1.0887+-0.0125	g/cm^3
+Iapetus	parent	jplsat	Saturn	
+Ariel	gm	jplsat	83.5+-1.4	km^3/s^2
+Ariel	mean radius	jplsat	578.9+-0.6	km
+Ariel	density	jplsat	1.539+-0.026	g/cm^3
+Ariel	parent	jplsat	Uranus	
+Umbriel	gm	jplsat	85.1+-1.9	km^3/s^2
+Umbriel	mean radius	jplsat	584.7+-2.8	km
+Umbriel	density	jplsat	1.523+-0.041	g/cm^3
+Umbriel	parent	jplsat	Uranus	
+Titania	gm	jplsat	226.9+-4.1	km^3/s^2
+Titania	mean radius	jplsat	788.9+-1.8	km
+Titania	density	jplsat	1.653+-0.032	g/cm^3
+Titania	parent	jplsat	Uranus	
+Oberon	gm	jplsat	205.3+-5.8	km^3/s^2
+Oberon	mean radius	jplsat	761.4+-2.6	km
+Oberon	density	jplsat	1.664+-0.050	g/cm^3
+Oberon	parent	jplsat	Uranus	
+Miranda	gm	jplsat	4.3+-0.2	km^3/s^2
+Miranda	mean radius	jplsat	235.8+-0.7	km
+Miranda	density	jplsat	1.178+-0.053	g/cm^3
+Miranda	parent	jplsat	Uranus	
+Triton	gm	jplsat	1428.49546+-0.61603	km^3/s^2
+Triton	mean radius	jplsat	1352.60+-2.40	km
+Triton	density	jplsat	2.0649+-0.0110	g/cm^3
+Triton	parent	jplsat	Neptune	
+Charon	gm	jplsat	106.1+-0.3	km^3/s^2
+Charon	mean radius	jplsat	606.0+-0.5	km
+Charon	density	jplsat	1.853+-0.004	g/cm^3
+Charon	parent	jplsat	Pluto	
+Mercury	mass	nssdc	0.330e24	kg
+Venus	mass	nssdc	4.87e24	kg
+Earth	mass	nssdc	5.97e24	kg
+Moon	mass	nssdc	0.07346e24	kg
+Mars	mass	nssdc	0.642e24	kg
+Jupiter	mass	nssdc	1898e24	kg
+Saturn	mass	nssdc	568e24	kg
+Uranus	mass	nssdc	86.8e24	kg
+Neptune	mass	nssdc	102e24	kg
+Pluto	mass	nssdc	0.0130e24	kg
+Mercury	diameter	nssdc	4879	km
+Venus	diameter	nssdc	12104	km
+Earth	diameter	nssdc	12756	km
+Moon	diameter	nssdc	3475	km
+Mars	diameter	nssdc	6792	km
+Jupiter	diameter	nssdc	142984	km
+Saturn	diameter	nssdc	120536	km
+Uranus	diameter	nssdc	51118	km
+Neptune	diameter	nssdc	49528	km
+Pluto	diameter	nssdc	2376	km
+Mercury	density	nssdc	5.429	g/cm^3
+Venus	density	nssdc	5.243	g/cm^3
+Earth	density	nssdc	5.514	g/cm^3
+Moon	density	nssdc	3.34	g/cm^3
+Mars	density	nssdc	3.934	g/cm^3
+Jupiter	density	nssdc	1.326	g/cm^3
+Saturn	density	nssdc	0.687	g/cm^3
+Uranus	density	nssdc	1.27	g/cm^3
+Neptune	density	nssdc	1.638	g/cm^3
+Pluto	density	nssdc	1.85	g/cm^3
+Mercury	gravity	nssdc	3.7	m/s^2
+Venus	gravity	nssdc	8.9	m/s^2
+Earth	gravity	nssdc	9.8	m/s^2
+Moon	gravity	nssdc	1.6	m/s^2
+Mars	gravity	nssdc	3.7	m/s^2
+Jupiter	gravity	nssdc	23.1	m/s^2
+Saturn	gravity	nssdc	9.0	m/s^2
+Uranus	gravity	nssdc	8.7	m/s^2
+Neptune	gravity	nssdc	11.0	m/s^2
+Pluto	gravity	nssdc	0.6	m/s^2
+Mercury	escape velocity	nssdc	4.3	km/s
+Venus	escape velocity	nssdc	10.4	km/s
+Earth	escape velocity	nssdc	11.2	km/s
+Moon	escape velocity	nssdc	2.4	km/s
+Mars	escape velocity	nssdc	5.0	km/s
+Jupiter	escape velocity	nssdc	59.5	km/s
+Saturn	escape velocity	nssdc	35.5	km/s
+Uranus	escape velocity	nssdc	21.3	km/s
+Neptune	escape velocity	nssdc	23.5	km/s
+Pluto	escape velocity	nssdc	1.2	km/s
+Mercury	rotation period	nssdc	1407.6	h
+Venus	rotation period	nssdc	-5832.5	h
+Earth	rotation period	nssdc	23.9	h
+Moon	rotation period	nssdc	655.7	h
+Mars	rotation period	nssdc	24.6	h
+Jupiter	rotation period	nssdc	9.9	h
+Saturn	rotation period	nssdc	10.7	h
+Uranus	rotation period	nssdc	-17.2	h
+Neptune	rotation period	nssdc	16.1	h
+Pluto	rotation period	nssdc	-153.3	h
+Mercury	length of day	nssdc	4222.6	h
+Venus	length of day	nssdc	2802.0	h
+Earth	length of day	nssdc	24.0	h
+Moon	length of day	nssdc	708.7	h
+Mars	length of day	nssdc	24.7	h
+Jupiter	length of day	nssdc	9.9	h
+Saturn	length of day	nssdc	10.7	h
+Uranus	length of day	nssdc	17.2	h
+Neptune	length of day	nssdc	16.1	h
+Pluto	length of day	nssdc	153.3	h
+Mercury	distance from the sun	nssdc	57.9e6	km
+Venus	distance from the sun	nssdc	108.2e6	km
+Earth	distance from the sun	nssdc	149.6e6	km
+Moon	distance from the earth	nssdc	0.3844e6	km
+Mars	distance from the sun	nssdc	228.0e6	km
+Jupiter	distance from the sun	nssdc	778.5e6	km
+Saturn	distance from the sun	nssdc	1432.0e6	km
+Uranus	distance from the sun	nssdc	2867.0e6	km
+Neptune	distance from the sun	nssdc	4515.0e6	km
+Pluto	distance from the sun	nssdc	5906.4e6	km
+Mercury	perihelion	nssdc	46.0e6	km
+Venus	perihelion	nssdc	107.5e6	km
+Earth	perihelion	nssdc	147.1e6	km
+Moon	perigee	nssdc	0.3633e6	km
+Mars	perihelion	nssdc	206.7e6	km
+Jupiter	perihelion	nssdc	740.6e6	km
+Saturn	perihelion	nssdc	1357.6e6	km
+Uranus	perihelion	nssdc	2732.7e6	km
+Neptune	perihelion	nssdc	4471.1e6	km
+Pluto	perihelion	nssdc	4436.8e6	km
+Mercury	aphelion	nssdc	69.8e6	km
+Venus	aphelion	nssdc	108.9e6	km
+Earth	aphelion	nssdc	152.1e6	km
+Moon	apogee	nssdc	0.4055e6	km
+Mars	aphelion	nssdc	249.3e6	km
+Jupiter	aphelion	nssdc	816.4e6	km
+Saturn	aphelion	nssdc	1506.5e6	km
+Uranus	aphelion	nssdc	3001.4e6	km
+Neptune	aphelion	nssdc	4558.9e6	km
+Pluto	aphelion	nssdc	7375.9e6	km
+Mercury	orbital period	nssdc	88.0	d
+Venus	orbital period	nssdc	224.7	d
+Earth	orbital period	nssdc	365.2	d
+Moon	orbital period	nssdc	27.3	d
+Mars	orbital period	nssdc	687.0	d
+Jupiter	orbital period	nssdc	4331	d
+Saturn	orbital period	nssdc	10747	d
+Uranus	orbital period	nssdc	30589	d
+Neptune	orbital period	nssdc	59800	d
+Pluto	orbital period	nssdc	90560	d
+Mercury	orbital velocity	nssdc	47.4	km/s
+Venus	orbital velocity	nssdc	35.0	km/s
+Earth	orbital velocity	nssdc	29.8	km/s
+Moon	orbital velocity	nssdc	1.0	km/s
+Mars	orbital velocity	nssdc	24.1	km/s
+Jupiter	orbital velocity	nssdc	13.1	km/s
+Saturn	orbital velocity	nssdc	9.7	km/s
+Uranus	orbital velocity	nssdc	6.8	km/s
+Neptune	orbital velocity	nssdc	5.4	km/s
+Pluto	orbital velocity	nssdc	4.7	km/s
+Mercury	orbital inclination	nssdc	7.0	deg
+Venus	orbital inclination	nssdc	3.4	deg
+Earth	orbital inclination	nssdc	0.0	deg
+Moon	orbital inclination	nssdc	5.1	deg
+Mars	orbital inclination	nssdc	1.8	deg
+Jupiter	orbital inclination	nssdc	1.3	deg
+Saturn	orbital inclination	nssdc	2.5	deg
+Uranus	orbital inclination	nssdc	0.8	deg
+Neptune	orbital inclination	nssdc	1.8	deg
+Pluto	orbital inclination	nssdc	17.2	deg
+Mercury	orbital eccentricity	nssdc	0.206	
+Venus	orbital eccentricity	nssdc	0.007	
+Earth	orbital eccentricity	nssdc	0.017	
+Moon	orbital eccentricity	nssdc	0.055	
+Mars	orbital eccentricity	nssdc	0.094	
+Jupiter	orbital eccentricity	nssdc	0.049	
+Saturn	orbital eccentricity	nssdc	0.052	
+Uranus	orbital eccentricity	nssdc	0.047	
+Neptune	orbital eccentricity	nssdc	0.010	
+Pluto	orbital eccentricity	nssdc	0.244	
+Mercury	axial tilt	nssdc	0.034	deg
+Venus	axial tilt	nssdc	177.4	deg
+Earth	axial tilt	nssdc	23.4	deg
+Moon	axial tilt	nssdc	6.7	deg
+Mars	axial tilt	nssdc	25.2	deg
+Jupiter	axial tilt	nssdc	3.1	deg
+Saturn	axial tilt	nssdc	26.7	deg
+Uranus	axial tilt	nssdc	97.8	deg
+Neptune	axial tilt	nssdc	28.3	deg
+Pluto	axial tilt	nssdc	119.5	deg
+Mercury	mean temperature	nssdc	167	degC
+Venus	mean temperature	nssdc	464	degC
+Earth	mean temperature	nssdc	15	degC
+Moon	mean temperature	nssdc	-20	degC
+Mars	mean temperature	nssdc	-65	degC
+Jupiter	mean temperature	nssdc	-110	degC
+Saturn	mean temperature	nssdc	-140	degC
+Uranus	mean temperature	nssdc	-195	degC
+Neptune	mean temperature	nssdc	-200	degC
+Pluto	mean temperature	nssdc	-225	degC
+Mercury	surface pressure	nssdc	0	bar
+Venus	surface pressure	nssdc	92	bar
+Earth	surface pressure	nssdc	1	bar
+Moon	surface pressure	nssdc	0	bar
+Mars	surface pressure	nssdc	0.01	bar
+Pluto	surface pressure	nssdc	0.00001	bar
+Mercury	number of moons	nssdc	0	
+Venus	number of moons	nssdc	0	
+Earth	number of moons	nssdc	1	
+Moon	number of moons	nssdc	0	
+Mars	number of moons	nssdc	2	
+Jupiter	number of moons	nssdc	95	
+Saturn	number of moons	nssdc	274	
+Uranus	number of moons	nssdc	28	
+Neptune	number of moons	nssdc	16	
+Pluto	number of moons	nssdc	5	
+Sun	mass	nssdc	1988400e24	kg
+Sun	mean radius	nssdc	695700	km
+Sun	density	nssdc	1.408	g/cm^3
+Sun	gravity	nssdc	274.0	m/s^2
+Sun	escape velocity	nssdc	617.6	km/s
+Sun	luminosity	nssdc	382.8e24	W
+Sun	effective temperature	nssdc	5772	K
+Sun	rotation period	nssdc	609.12	h
+Sun	distance from the earth	nssdc	149.6e6	km
+Sun	gm	jplastro	1.32712440041279419e11	km^3/s^2
