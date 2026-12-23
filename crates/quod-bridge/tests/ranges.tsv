@@ -118,3 +118,10 @@ f[x_]:=x/;x>0;f[x_]:=0;Solve[f[x]==2,x]	{{x->2}}
 
 CharacteristicPolynomial[Table[Mod[i j,13],{i,14},{j,14}],x]/.x->13	-22109882781234469
 CharacteristicPolynomial[Table[Mod[i j,13],{i,7},{j,7}],x]+x^7-49x^6-26x^5+10647x^4-10985x^3-571220x^2+4826809	0
+
+# Where a formula does not hold there may still be a value.
+Sum[x^k,{k,0,n}]/.x->1	!does not cover this case
+g[y_]=Integrate[Cos[y x],x];g[0]	!does not cover this case
+Sum[x^k,{k,0,n}]/.{x->2,n->5}	63
+Integrate[Cos[a x],x]/.x->0	0	a != 0
+Sum[k,{k,1,n}]/.n->m	m (m+1)/2	m >= 0; Element[m, Integers]

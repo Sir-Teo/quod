@@ -452,7 +452,7 @@ fn add_up(cx: &mut Cx, name: &str, a: &[Expr]) -> F {
         }
         sure = true;
         let at = v.subst_raw(&n, below.as_ref().unwrap());
-        empty = cx.attempt(&at, 100_000)?.is_ok_and(|w| w == none);
+        empty = cx.attempt_formula(&at, 100_000)?.is_ok_and(|w| w == none);
     }
     if count.is_none() {
         // The formula counts the terms, and stands for something else between two whole numbers: k from 1 to 5/2 stops at 2.
@@ -486,7 +486,7 @@ fn agrees(cx: &mut Cx, name: &str, f: &Expr, k: &Expr, low: i64, n: &Expr, v: &E
     let h = if name == "Sum" { sym::PLUS } else { sym::TIMES };
     for hi in low..low + TRIES {
         let terms: Vec<Expr> = (low..=hi).map(|j| f.subst_raw(k, &Expr::from(j)).subst_raw(n, &Expr::from(hi))).collect();
-        let (Ok(a), Ok(b)) = (cx.attempt(&Expr::of(h, terms), 2_000_000)?, cx.attempt(&v.subst_raw(n, &Expr::from(hi)), 2_000_000)?) else { return Ok(false) };
+        let (Ok(a), Ok(b)) = (cx.attempt(&Expr::of(h, terms), 2_000_000)?, cx.attempt_formula(&v.subst_raw(n, &Expr::from(hi)), 2_000_000)?) else { return Ok(false) };
         if a != b && check::equal(&a, &b).is_none() && numeric::agree(&a, &b).is_none() {
             return Ok(false);
         }

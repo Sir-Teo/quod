@@ -87,3 +87,6 @@ Series[If[x>0,x,x+x^3],{x,0,3}]	declines
 Series[If[x>0,x,x+x^3],{x,0,2}]	?value	x
 f[x_]:=x/;x>0;f[x_]:=0;Solve[f[x]==2,x]	?value	{{x->2}}
 CharacteristicPolynomial[Table[Mod[i j,13],{i,14},{j,14}],x]/.x->13	?value	-22109882781234469
+Sum[k,{k,3,n}]/.n->1	?value	0
+Integrate[Cos[a x],x]/.a->0	?value	x
+Sum[x^k,{k,0,n}]/.{x->1,n->5}	?value	6

@@ -611,6 +611,10 @@ impl Kernel {
         found
     }
     fn next_check(&mut self, mut c: Box<Check>) -> R<Act> {
+        if c.now == 0 {
+            // Outside of what a formula covers, it says nothing about where there is no value.
+            c.todo.sort_by_key(|t| t.why != Why::Formula);
+        }
         while let Some(t) = c.todo.get(c.now) {
             // Of a name that was taken for a number only the name matters.
             let e = if t.why == Why::Number { t.pred.args()[0].clone() } else { t.pred.clone() };

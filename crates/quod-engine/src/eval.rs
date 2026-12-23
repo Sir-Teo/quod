@@ -143,6 +143,11 @@ impl<'h> Engine<'h> {
         let h = self.eval(h)?;
         let name = h.as_sym().map_or("", |s| s.name());
         let held = hold(name);
+        if let ("ReplaceAll", [f, r]) = (name, a) {
+            if let Some(v) = self.numbers_first(f, r)? {
+                return Ok(v);
+            }
+        }
         let ready = self.prepared(name, a)?;
         let mut args = ready.unwrap_or_else(|| Vec::with_capacity(a.len()));
         for (k, x) in a.iter().enumerate().skip(args.len()) {
@@ -453,6 +458,25 @@ impl<'h> Engine<'h> {
         let first = self.open(&a[0], &vars, false)?;
         out.insert(0, first);
         Ok(Some(out))
+    }
+    /// `Sum[k, {k, 3, n}] /. n -> 1`: a formula for all n may not hold for this one, so the number is put into the question.
+    fn numbers_first(&mut self, f: &Expr, r: &Expr) -> Result<Option<Expr>, Stop> {
+        if self.host.is_some() || !matches!(f.head_name(), Some("Sum" | "Product" | "Integrate" | "NIntegrate")) {
+            return Ok(None);
+        }
+        let r = self.eval(r)?;
+        let rules = r.args_of("List").unwrap_or(std::slice::from_ref(&r));
+        let own: Vec<&Expr> = f.args()[1..].iter().filter_map(|s| s.args_of("List").map_or(Some(s), |v| v.first())).collect();
+        let mut g = f.clone();
+        for t in rules {
+            let Some([p, v]) = t.args_of("Rule") else { return Ok(None) };
+            if p.as_sym().is_none() || !v.is_number() || own.contains(&p) || self.has_value(p) {
+                return Ok(None);
+            }
+            g = g.subst_raw(p, v);
+        }
+        let v = self.eval(&g)?;
+        Ok(Some(v).filter(|v| !is_unevaluated(v)))
     }
     fn no_value(&mut self, x: &Expr) -> Result<(), Stop> {
         if !self.has_value(x) {

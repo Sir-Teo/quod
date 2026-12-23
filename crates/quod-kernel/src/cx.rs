@@ -497,6 +497,19 @@ impl<'k> Cx<'k> {
         }
         Ok(())
     }
+    /// `attempt` for a formula: where it has no value, there may be one that it does not give.
+    pub fn attempt_formula(&mut self, e: &Expr, units: u64) -> R<Result<Expr, Refusal>> {
+        let used = std::mem::take(&mut self.st_mut().used);
+        let r = self.attempt(e, units);
+        let st = self.st_mut();
+        let p = std::mem::replace(&mut st.used, used);
+        st.used.join(&p.unconditional());
+        let r = r?;
+        for c in p.whole().conds() {
+            if c.why == Why::Rewrite { self.covers(c.pred.clone())? } else { self.st_mut().used.join(&Prov::cond(c.pred.clone(), c.why)) }
+        }
+        Ok(r)
+    }
     /// `from` is about to vanish from the result: it must have been defined there. Conditions already implied by one of
     /// `kept`, which stay visible, are not repeated.
     pub fn needs(&mut self, from: &Expr, kept: &[Expr]) -> R<()> {

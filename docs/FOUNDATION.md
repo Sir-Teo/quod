@@ -293,7 +293,7 @@ A change that breaks one of these is wrong even if every answer looks right. Tes
 | 23 | Lists, strings and dictionaries behave as plain ones do | - | `tests/semantics/random.tsv`: 1500 random calls with the answers of Python; `scripts/random-data.py` makes as many more as wanted |
 | 24 | A call with senseless arguments is answered or refused | arguments are checked before use | `any_call_answers_or_refuses`: 20,000 random calls of every function |
 | 25 | `decide` says `True` or `False` only where that holds at every point its assumptions allow, and names all of these | `Look::rely` in `assume/facts.rs` | `tests/decide.rs`: 20,000 random questions, up to 50 points each |
-| 26 | A condition on a name that runs over a range is settled over the whole range, or there is no answer | `Cx::over`, `.covers()`, `Registry::backed` | `tests/ranges.tsv` in `quod-bridge`: 98 questions with numbers from Python, SymPy and mpmath |
+| 26 | A condition on a name that runs over a range is settled over the whole range, or there is no answer | `Cx::over`, `.covers()`, `Registry::backed` | `tests/ranges.tsv` in `quod-bridge`: 103 questions with numbers from Python, SymPy and mpmath |
 
 The weak point, stated plainly: a function added with `.run` is trusted to state its conditions. The types cannot check that. `tests/points.rs` and `tests/programs.rs` find common mistakes; they do not find a branch cut that nobody samples. **Add your function to the generator of one of them.**
 
