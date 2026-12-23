@@ -31,6 +31,9 @@ pub struct Certificate {
     pub identities: Vec<(Expr, Expr)>,
     /// Points where an expression must take a stated value (minimizers, witnesses).
     pub values: Vec<(Expr, Assignment, RealAlg)>,
+    /// Closed forms (cosines of angles, nested roots) with their exact values; the checker
+    /// confirms each to 60 digits with rigorous interval arithmetic and then uses the value.
+    pub known: Vec<(Expr, RealAlg)>,
     /// A short description of the method.
     pub method: String,
 }

@@ -495,7 +495,6 @@ pub(crate) fn identify(r: &ZPoly, approx: &mut dyn FnMut(usize) -> Iv) -> Res<Re
             }
         }
         if hit.is_empty() {
-            if std::env::var("QR_DEBUG").is_ok() { panic!("lost track {:?} {:?}", r, (&a, &b)); }
             return unsupported("Internal error: lost track of an algebraic number.");
         }
         if hit.len() == 1 && hit[0].1 == 1 {
@@ -552,7 +551,6 @@ fn round_sig(r: &Rat, n: usize) -> Option<String> {
     let unit = ten.pow(e + 1 - n as i64);
     let q = (&v / &unit + Rat::frac(1, 2)).floor();
     let mut s = q.to_string();
-    let mut e = e;
     if s.len() > n {
         s.pop();
         e += 1;

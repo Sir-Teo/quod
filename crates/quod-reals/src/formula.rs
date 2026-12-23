@@ -612,7 +612,18 @@ impl Tr {
     }
     fn domain(&mut self, f: F) {
         let vs = fvars(&f);
-        if f != F::T && !self.dom.iter().any(|(g, _)| g == &f) {
+        if f == F::T {
+            return;
+        }
+        // a condition on a helper variable belongs inside that helper's scope: attach it to
+        // the definition of the newest helper it mentions (helpers are unique, so this is
+        // the same as requiring it outside)
+        if let Some(k) = self.aux.iter().rposition(|(r, _, _)| vs.contains(r)) {
+            let def = std::mem::replace(&mut self.aux[k].1, F::T);
+            self.aux[k].1 = F::and(vec![def, f]);
+            return;
+        }
+        if !self.dom.iter().any(|(g, _)| g == &f) {
             self.dom.push((f, vs));
         }
     }
@@ -725,6 +736,9 @@ impl Tr {
                 let def = if odd_real { def } else { F::and(vec![def, F::atom(rv.clone(), Rel::Ge)]) };
                 let mut deps = poly_vars(&n);
                 deps.extend(poly_vars(&d));
+                // through helpers to the user variables they depend on
+                let more: Vec<usize> = self.aux.iter().filter(|(a, _, _)| deps.contains(a)).flat_map(|(_, _, d)| d.clone()).collect();
+                deps.extend(more);
                 deps.sort();
                 deps.dedup();
                 if !odd_real {
@@ -779,7 +793,7 @@ fn reduce(n: Poly, d: Poly) -> (Poly, Poly) {
 
 /// Coefficients (lowest degree first) of a polynomial expression in one variable x.
 pub fn univariate_coeffs(e: &Expr, x: &Expr) -> Res<Vec<Rat>> {
-    let t = translate(&ex::call("Equal", vec![e.clone(), ex::int(0)]), &[x.clone()])?;
+    let t = translate(&ex::call("Equal", vec![e.clone(), ex::int(0)]), std::slice::from_ref(x))?;
     if t.names.len() > 1 {
         return bad(format!("{e} is not a polynomial in {x} alone."));
     }

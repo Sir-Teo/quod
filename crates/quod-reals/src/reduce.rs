@@ -101,9 +101,13 @@ fn describe(p: &Prepared, out: &cad::Outcome) -> String {
 }
 fn reduce_inner(e: &Expr, vars: &[Expr]) -> Res<Answer> {
     let (p, out) = run(e, vars)?;
-    let mut cert = Certificate { statement: Some(e.clone()), method: "cylindrical algebraic decomposition".into(), ..Default::default() };
+    let mut cert = Certificate { statement: Some(e.clone()), method: "cylindrical algebraic decomposition".into(), known: cad::known_values(), ..Default::default() };
     for l in &out.leaves {
-        cert.cells.push((assignment(&p.problem.names, l.point.reals()?), l.truth));
+        let mut r = l.point.reals()?;
+        while r.len() < p.problem.free {
+            r.push(RealAlg::int(0));
+        }
+        cert.cells.push((assignment(&p.problem.names, r), l.truth));
     }
     if p.problem.n >= 1 {
         for f in &out.projection[0] {

@@ -10,7 +10,7 @@ use crate::budget::{spend, unsupported, Res};
 use crate::ralg::RealAlg;
 use crate::zpoly::ZPoly;
 use quod_expr::Expr;
-use quod_num::{Int, Rat};
+use quod_num::Rat;
 
 type Q = Vec<Rat>;
 fn trim(mut a: Q) -> Q {

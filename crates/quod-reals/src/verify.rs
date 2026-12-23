@@ -63,7 +63,7 @@ pub fn eval_num(e: &Expr, env: &Env) -> Res<Option<RealAlg>> {
         }
         ("Power", [b, x]) => {
             let b = val!(b);
-            let Some(r) = x.as_rat() else { return unsupported(format!("{e} is not algebraic.")) };
+            let Some(r) = crate::formula::numeric(x) else { return unsupported(format!("{e} is not algebraic.")) };
             if r.is_int() {
                 if b.sign() == 0 && r.is_neg() {
                     return Ok(None);
@@ -274,4 +274,133 @@ pub fn eval_bool_mode(e: &Expr, env: &Env, lazy: bool) -> Res<Option<bool>> {
         }
         _ => return unsupported(format!("{e} cannot be checked by evaluation.")),
     })
+}
+
+/// Re-check an answer's certificate by exact evaluation, independently of how it was found.
+/// Returns the number of facts checked, or what failed.
+pub fn check(a: &crate::answer::Answer) -> Result<usize, String> {
+    use crate::answer::Status;
+    if a.status == Status::Refused {
+        return Ok(0);
+    }
+    let c = &a.certificate;
+    let mut n = 0;
+    let quantified = c.statement.as_ref().is_some_and(|s| {
+        let mut q = false;
+        s.any(&mut |t| {
+            if matches!(t.head_name(), Some("ForAll" | "Exists")) {
+                q = true;
+            }
+            false
+        });
+        q
+    });
+    for (e, v) in &c.known {
+        if !agrees_60(e, v) {
+            return Err(format!("{e} does not match its stated exact value."));
+        }
+        n += 1;
+    }
+    let with_known = |asg: &Env| -> Vec<(Expr, RealAlg)> {
+        let mut env = c.known.clone();
+        env.extend(asg.iter().cloned());
+        env
+    };
+    let truthy = |e: &Expr, env: &Env| -> Result<bool, String> { eval_bool_mode(e, &with_known(env), true).map(|b| b == Some(true)).map_err(|r| r.reason) };
+    for (asg, truth) in &c.cells {
+        // the statement itself at the sample point (quantifier-free statements only)
+        if let (Some(s), false) = (&c.statement, quantified) {
+            let got = truthy(s, asg)?;
+            if got != *truth {
+                return Err(format!("The statement is {got} at {} but the cell says {truth}.", crate::answer::rules(asg)));
+            }
+            n += 1;
+        }
+        // the answer at the same point (Reduce-style answers whose result is a condition)
+        if a.result.head_name() != Some("List") && c.method.starts_with("cylindrical") && !c.method.contains("objective") {
+            let got = truthy(&a.result, asg)?;
+            if got != *truth {
+                return Err(format!("The answer is {got} at {} but the statement is {truth} there.", crate::answer::rules(asg)));
+            }
+            n += 1;
+        }
+    }
+    for (cs, k) in &c.root_counts {
+        let p = crate::univ::zpoly_signed(cs);
+        let sq = p.squarefree_part().map_err(|r| r.reason)?;
+        let got = crate::zpoly::sturm_count(&crate::zpoly::sturm(&sq), None, None);
+        if got != *k {
+            return Err(format!("A polynomial has {got} real roots by Sturm's theorem, not {k}."));
+        }
+        n += 1;
+    }
+    for (l, r) in &c.identities {
+        if !identity(l, r)? {
+            return Err(format!("{l} == {r} does not hold."));
+        }
+        n += 1;
+    }
+    for (e, asg, v) in &c.values {
+        match eval_num(e, &with_known(asg)).map_err(|r| r.reason)? {
+            Some(w) if &w == v => n += 1,
+            _ => return Err(format!("{e} does not take the stated value at {}.", crate::answer::rules(asg))),
+        }
+    }
+    for asg in a.witness.iter() {
+        if let (Some(s), false) = (&c.statement, quantified) {
+            if c.method.starts_with("cylindrical") && !c.method.contains("objective") && !truthy(s, asg)? {
+                return Err(format!("The statement is false at the stated witness {}.", crate::answer::rules(asg)));
+            }
+        }
+    }
+    for asg in a.counterexample.iter() {
+        if let (Some(s), false) = (&c.statement, quantified) {
+            if truthy(s, asg)? {
+                return Err(format!("The statement is true at the stated counterexample {}.", crate::answer::rules(asg)));
+            }
+            n += 1;
+        }
+    }
+    Ok(n)
+}
+/// A closed form agrees with an exact value to 60 digits (rigorous interval arithmetic).
+pub fn agrees_60(e: &Expr, v: &RealAlg) -> bool {
+    if let Ok(Some(w)) = eval_num(e, &[]) {
+        return &w == v;
+    }
+    let Some(b) = crate::radical::ball(e, 400) else { return false };
+    let Some(x) = b.round_digits(70) else { return false };
+    let (lo, hi) = v.bounds(260);
+    let tol = Rat::new(quod_num::Int::from(1u64), quod_num::Int::from(10u64).pow(60));
+    &lo - &tol <= x && x <= &hi + &tol
+}
+/// l == r exactly: by evaluation when both are closed, else as polynomials in their symbols.
+pub fn identity(l: &Expr, r: &Expr) -> Result<bool, String> {
+    let mut d = crate::ex::sub(l, r);
+    // replace C[k] parameters by fresh symbols
+    let mut params = vec![];
+    d.any(&mut |t| {
+        if t.head_name() == Some("C") && !params.contains(t) {
+            params.push(t.clone());
+        }
+        false
+    });
+    for (k, p) in params.into_iter().enumerate() {
+        d = d.subst_raw(&p, &Expr::sym(&format!("\u{1}c{k}")));
+    }
+    let vars = d.variables();
+    if vars.is_empty() {
+        return match eval_num(&d, &[]).map_err(|x| x.reason)? {
+            Some(v) => Ok(v.sign() == 0),
+            None => Err(format!("{d} is undefined.")),
+        };
+    }
+    let e = d;
+    let syms = e.variables();
+    let t = crate::formula::translate(&Expr::call("Equal", vec![e, Expr::from(0)]), &syms).map_err(|x| x.reason)?;
+    match &t.f {
+        crate::formula::F::T => Ok(true),
+        crate::formula::F::A(p, crate::formula::Rel::Eq) => Ok(p.is_zero()),
+        _ => Ok(false),
+    }
 }

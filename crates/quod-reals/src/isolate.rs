@@ -56,12 +56,14 @@ fn side_sign(p: &ZPoly, r: &Rat, right: bool) -> i32 {
     if right { s } else { -s }
 }
 /// Make both ends of an isolating interval non-roots, keeping exactly one root inside.
-fn fix_ends(p: &ZPoly, iv: Iso) -> Res<Iso> {
+/// With `zero`, 0 is a root of the original polynomial (p has had the factor x removed), so
+/// it may not be an end either.
+fn fix_ends(p: &ZPoly, iv: Iso, zero: bool) -> Res<Iso> {
     let Iso::Open(mut lo, mut hi) = iv else { return Ok(iv) };
     loop {
         spend(p.0.len() as u64 * 2)?;
         let (sl, sh) = (p.sign_at(&lo), p.sign_at(&hi));
-        if sl != 0 && sh != 0 {
+        if sl != 0 && sh != 0 && !(zero && (lo.is_zero() || hi.is_zero())) {
             return Ok(Iso::Open(lo, hi));
         }
         let m = (&lo + &hi) * Rat::frac(1, 2);
@@ -112,7 +114,7 @@ pub fn real_roots_sqf(p: &ZPoly) -> Res<Vec<Iso>> {
     }
     all.extend(pos.iter().map(|i| map(i, false)));
     for iv in all {
-        out.push(fix_ends(&p, iv)?);
+        out.push(fix_ends(&p, iv, zero)?);
     }
     out.sort_by(|a, b| a.lo().cmp(b.lo()));
     Ok(out)

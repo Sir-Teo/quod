@@ -55,11 +55,11 @@ pub fn with_budget<T>(work: u64, f: impl FnOnce() -> T) -> T {
     f()
 }
 /// Units left.
-pub(crate) fn left() -> u64 {
+pub fn left() -> u64 {
     FUEL.with(|c| c.get())
 }
 /// Try something optional with at most `share` units; the units used are charged to the caller.
-pub(crate) fn attempt<T>(share: u64, f: impl FnOnce() -> Res<T>) -> Res<T> {
+pub fn attempt<T>(share: u64, f: impl FnOnce() -> Res<T>) -> Res<T> {
     let have = left();
     let give = share.min(have);
     FUEL.with(|c| c.set(give));

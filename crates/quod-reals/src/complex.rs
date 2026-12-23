@@ -53,7 +53,7 @@ fn horner(p: &ZPoly, z: &Cq) -> Cq {
 /// Round a rational to about `bits` bits after the point (keeps numbers small).
 fn round(x: &Rat, bits: usize) -> Rat {
     let s = Int::from(1u64).shl(bits);
-    let n = (&(x * &Rat::from(s.clone()))).floor();
+    let n = (x * &Rat::from(s.clone())).floor();
     &Rat::from(n) / &Rat::from(s)
 }
 /// Approximations of all roots of a squarefree polynomial, in f64.
@@ -162,15 +162,19 @@ fn roots_irreducible(p: &ZPoly, bits: usize) -> Res<Vec<ComplexRoot>> {
         spend((n * n * prec) as u64)?;
         if let Some(r2) = disks(p, &z) {
             if r2.iter().all(|r| *r < target) {
-                let mut out = vec![];
-                for (c, r) in z.into_iter().zip(r2) {
-                    // a real root: the disk meets the real line and the conjugate is itself
-                    let real = if c.1.abs() * c.1.abs() <= r { reals.iter().map(|(v, _)| v.clone()).find(|v| { let (lo, hi) = v.bounds(bits); let x = &(&lo + &hi) / &Rat::from(2); (&x - &c.0).abs() * (&x - &c.0).abs() <= &r * &Rat::from(4) }) } else { None };
-                    out.push(ComplexRoot { minpoly: p.clone(), center: if real.is_some() { Cq(c.0, Rat::zero()) } else { c }, r2: r, real });
+                // disks meeting the real line: as many as real roots means each holds one real
+                // root (every real root lies in a disk that meets the line); match them in order
+                let mut out: Vec<ComplexRoot> = z.into_iter().zip(r2).map(|(c, r)| ComplexRoot { minpoly: p.clone(), center: c, r2: r, real: None }).collect();
+                let mut on: Vec<usize> = (0..out.len()).filter(|&i| &out[i].center.1 * &out[i].center.1 <= out[i].r2).collect();
+                if on.len() != reals.len() {
+                    prec = (prec * 2).min(bits * 2 + 64);
+                    z = out.iter().map(|w| newton(p, &w.center, prec)).collect();
+                    continue;
                 }
-                // the number of disks on the real line must match the exact real root count
-                if out.iter().filter(|r| r.real.is_some()).count() != reals.len() {
-                    return unsupported("Internal error: real roots and disks disagree.");
+                on.sort_by(|&i, &j| out[i].center.0.cmp(&out[j].center.0));
+                for (k, &i) in on.iter().enumerate() {
+                    out[i].real = Some(reals[k].0.clone());
+                    out[i].center.1 = Rat::zero();
                 }
                 return Ok(out);
             }
@@ -274,13 +278,10 @@ fn inner(e: &Expr, vars: &[Expr]) -> Res<Answer> {
     let p = crate::univ::zpoly_signed(&cs);
     let rs = complex_roots(&cs, 40)?;
     let mut alts = vec![];
-    let mut seen = 0usize;
-    let mut cert = Certificate { method: "factoring, exact real roots, and proven disks for the others".into(), ..Default::default() };
+    let cert = Certificate { method: "factoring, exact real roots, and proven disks for the others".into(), ..Default::default() };
     let pf = p.squarefree_part()?;
-    for (k, (r, _)) in rs.iter().enumerate() {
-        let _ = k;
+    for (seen, (r, _)) in rs.iter().enumerate() {
         let ex_ = r.to_expr(seen, &pf);
-        seen += 1;
         alts.push(Expr::call("Equal", vec![x.clone(), ex_]));
     }
     let mut a = Answer::refused("");
