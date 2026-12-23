@@ -1379,7 +1379,95 @@ fn run(src: &str, math: bool, loose: bool) -> R<Expr> {
 }
 /// Parse Wolfram-style input such as `Integrate[x^2 Sin[x], x]`.
 pub fn parse(src: &str) -> R<Expr> {
+    // `?name` asks what a name means.
+    if let Some(n) = src.trim().strip_prefix('?').map(|n| n.trim_start_matches('?').trim()) {
+        if !n.is_empty() && n.chars().all(|c| c.is_alphanumeric() || matches!(c, '$' | '`' | '*' | '@')) {
+            let n = if n.contains(['*', '@', '`']) { Expr::str(n) } else { Expr::sym(n) };
+            return Ok(Expr::call("Information", vec![n]));
+        }
+    }
+    // `<<file` reads a file. Its name goes on to the end, or to a semicolon there.
+    if let Some(n) = src.trim().strip_prefix("<<").map(|n| n.trim_end_matches(';').trim().trim_matches('"')) {
+        if !n.is_empty() && n.chars().all(|c| c.is_alphanumeric() || "$`./\\-_~:".contains(c)) {
+            return Ok(Expr::call("Get", vec![Expr::str(n)]));
+        }
+    }
     run(src, false, false)
+}
+/// Most lines that are tried as the beginning of one expression. It keeps the reading of a file with a mistake short.
+const LINES: usize = 2000;
+/// Parse a program, in which every line that ends an expression ends one: the contents of a file.
+pub fn parse_all(src: &str) -> R<Vec<Expr>> {
+    let mut out = vec![];
+    let (mut from, mut lines, mut start) = (0, 0, 0);
+    // Brackets that are open, comments that are open, and whether a text is.
+    let (mut open, mut notes, mut text) = (0i32, 0i32, false);
+    let mut failed: Option<ParseError> = None;
+    for line in src.split_inclusive('\n') {
+        let mut it = line.chars().peekable();
+        while let Some(c) = it.next() {
+            match (c, it.peek()) {
+                ('\\', _) if text => drop(it.next()),
+                ('"', _) if notes == 0 => text = !text,
+                _ if text => {}
+                ('(', Some('*')) => {
+                    notes += 1;
+                    it.next();
+                }
+                ('*', Some(')')) if notes > 0 => {
+                    notes -= 1;
+                    it.next();
+                }
+                _ if notes > 0 => {}
+                ('(' | '[' | '{', _) => open += 1,
+                (')' | ']' | '}', _) => open -= 1,
+                _ => {}
+            }
+        }
+        lines += 1;
+        start += line.len();
+        let part = &src[from..start];
+        if open > 0 || notes > 0 || text {
+            continue;
+        }
+        if blank(part) {
+            (from, lines) = (start, 0);
+            continue;
+        }
+        match parse(part) {
+            Ok(e) => {
+                out.push(e);
+                (from, lines, failed) = (start, 0, None);
+            }
+            // The next line may go on with it.
+            Err(e) if lines < LINES && open == 0 => failed = Some(failed.unwrap_or(ParseError { pos: from + e.pos, ..e })),
+            Err(e) => return Err(ParseError { pos: from + e.pos, ..e }),
+        }
+    }
+    match failed {
+        Some(e) => Err(e),
+        None if !blank(&src[from..]) => Err(ParseError { msg: "Something that was opened is never closed".into(), pos: from }),
+        None => Ok(out),
+    }
+}
+/// Nothing but space and comments?
+fn blank(s: &str) -> bool {
+    let (mut notes, mut it) = (0, s.chars().peekable());
+    while let Some(c) = it.next() {
+        match (c, it.peek()) {
+            ('(', Some('*')) => {
+                notes += 1;
+                it.next();
+            }
+            ('*', Some(')')) if notes > 0 => {
+                notes -= 1;
+                it.next();
+            }
+            _ if notes > 0 || c.is_whitespace() => {}
+            _ => return false,
+        }
+    }
+    true
 }
 /// Parse everyday notation such as `sin^2 x + 2xy`.
 pub fn parse_math(src: &str) -> R<Expr> {
