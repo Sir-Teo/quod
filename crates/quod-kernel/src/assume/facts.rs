@@ -475,7 +475,6 @@ impl Assumptions {
                             continue;
                         };
                         let Some(k) = k else { continue };
-                        hit = true;
                         let up = |lo: &End| match lo {
                             At(x, c) => *x < k || (*x == k && *c),
                             _ => true,
@@ -486,6 +485,8 @@ impl Assumptions {
                         };
                         // An order relation only makes sense between real numbers.
                         r.real |= op != sym::UNEQUAL;
+                        // Another comparison of the same chain may have said something already.
+                        let mut new = true;
                         match op {
                             sym::GREATER if up(&r.lo) => r.lo = At(k, false),
                             sym::GREATER_EQUAL if up(&r.lo) => r.lo = At(k, true),
@@ -493,8 +494,9 @@ impl Assumptions {
                             sym::LESS_EQUAL if dn(&r.hi) => r.hi = At(k, true),
                             sym::EQUAL => *r = Range::point(k),
                             sym::UNEQUAL if k.is_zero() => r.nonzero = true,
-                            _ => hit = false,
+                            _ => new = false,
                         }
+                        hit |= new;
                     }
                 }
                 _ => hit = false,
@@ -859,17 +861,15 @@ impl Assumptions {
         }
         // Each product of names is an unknown, and what is known about it alone is a line or two.
         let n = monos.len();
-        let mark = look.used.len();
-        let mut whole = vec![];
+        // For each whether it is whole, and the assumptions that say so and give its bounds.
+        let mut whole: Vec<(bool, Vec<Cond>)> = vec![];
         let mut own: Vec<(Line, Vec<Cond>)> = vec![];
         for (k, m) in monos.iter().enumerate() {
             let e = convert::from_poly(&Poly::term(m.clone(), Rat::one()), g);
-            let before = look.used.len();
+            let before = std::mem::take(&mut look.used);
             let r = self.range(&e, look, 1);
-            let used = look.used[before..].to_vec();
-            whole.push(r.int);
+            let used = std::mem::replace(&mut look.used, before);
             if !r.real {
-                look.used.truncate(mark);
                 return Signs(7);
             }
             for (e, s) in [(&r.lo, 1), (&r.hi, -1)] {
@@ -879,9 +879,10 @@ impl Assumptions {
                     own.push((Line { of, strict: !c, from: 0 }, used.clone()));
                 }
             }
+            whole.push((r.int, used));
         }
-        look.used.truncate(mark);
-        if self.list.len() + own.len() > 63 {
+        let first = self.list.len() + own.len();
+        if first + n > 63 {
             return Signs(7);
         }
         let line = |q: &Poly, strict: bool, from: u64| {
@@ -891,8 +892,9 @@ impl Assumptions {
             }
             // Between whole numbers a > b means a >= b + 1.
             let l = of[..n].iter().filter(|c| !c.is_zero()).fold(Int::ONE, |l, c| l.lcm(c.den()));
-            if strict && of[..n].iter().zip(&whole).all(|(c, w)| c.is_zero() || *w) && of[n].den().is_one() && l.is_one() {
+            if strict && of[..n].iter().zip(&whole).all(|(c, w)| c.is_zero() || w.0) && of[n].den().is_one() && l.is_one() {
                 of[n] = &of[n] - &Rat::one();
+                let from = of[..n].iter().enumerate().filter(|c| !c.1.is_zero()).fold(from, |f, (k, _)| f | 1 << (first + k));
                 return Line { of, strict: false, from };
             }
             Line { of, strict, from }
@@ -909,11 +911,8 @@ impl Assumptions {
             s &= !bit;
             let named = self.list.iter().enumerate().filter(|(i, _)| from >> i & 1 == 1).map(|(_, c)| c.clone());
             let known = own.iter().enumerate().filter(|(i, _)| from >> (self.list.len() + i) & 1 == 1).flat_map(|(_, o)| o.1.clone());
-            for c in named.chain(known).collect::<Vec<_>>() {
-                if !look.used.contains(&c) {
-                    look.used.push(c);
-                }
-            }
+            let counted = whole.iter().enumerate().filter(|(k, _)| from >> (first + k) & 1 == 1).flat_map(|(_, w)| w.1.clone());
+            named.chain(known).chain(counted).for_each(|c| look.rely(c));
         }
         Signs(s)
     }
