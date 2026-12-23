@@ -1,0 +1,132 @@
+//! Multivariate helpers over quod-poly: resultants and discriminants by fraction-free
+//! elimination of the Sylvester matrix (Bareiss 1968), and the polynomials a projection needs.
+use crate::budget::{spend, Res};
+use quod_num::Rat;
+use quod_poly::Poly;
+
+pub fn deg(p: &Poly, v: usize) -> usize {
+    p.degree(v) as usize
+}
+/// Highest variable index occurring, if any.
+pub fn level(p: &Poly) -> Option<usize> {
+    (0..p.nvars()).rev().find(|&v| p.has_var(v))
+}
+fn cost(p: &Poly) -> u64 {
+    p.len() as u64 + 1
+}
+/// Determinant by Bareiss elimination; every division is exact.
+pub fn det(mut m: Vec<Vec<Poly>>) -> Res<Poly> {
+    let n = m.len();
+    if n == 0 {
+        return Ok(Poly::one());
+    }
+    let mut neg = false;
+    let mut prev = Poly::one();
+    for k in 0..n - 1 {
+        if m[k][k].is_zero() {
+            match (k + 1..n).find(|&i| !m[i][k].is_zero()) {
+                Some(i) => {
+                    m.swap(i, k);
+                    neg = !neg;
+                }
+                None => return Ok(Poly::zero()),
+            }
+        }
+        for i in k + 1..n {
+            for j in k + 1..n {
+                spend(cost(&m[k][k]) * cost(&m[i][j]) + cost(&m[i][k]) * cost(&m[k][j]))?;
+                let t = m[k][k].mul(&m[i][j]).sub(&m[i][k].mul(&m[k][j]));
+                m[i][j] = t.div_exact(&prev).expect("Bareiss division is exact");
+            }
+        }
+        prev = m[k][k].clone();
+    }
+    let d = m[n - 1][n - 1].clone();
+    Ok(if neg { d.neg() } else { d })
+}
+/// Resultant with respect to variable v.
+pub fn resultant(f: &Poly, g: &Poly, v: usize) -> Res<Poly> {
+    let (m, n) = (deg(f, v), deg(g, v));
+    if f.is_zero() || g.is_zero() {
+        return Ok(Poly::zero());
+    }
+    if m == 0 {
+        return Ok(f.pow(n as u32));
+    }
+    if n == 0 {
+        return Ok(g.pow(m as u32));
+    }
+    let (fc, gc) = (f.coeffs(v), g.coeffs(v));
+    let size = m + n;
+    let mut s = vec![vec![Poly::zero(); size]; size];
+    for i in 0..n {
+        for (j, c) in fc.iter().rev().enumerate() {
+            s[i][i + j] = c.clone();
+        }
+    }
+    for i in 0..m {
+        for (j, c) in gc.iter().rev().enumerate() {
+            s[n + i][i + j] = c.clone();
+        }
+    }
+    det(s)
+}
+pub fn discriminant(f: &Poly, v: usize) -> Res<Poly> {
+    let n = deg(f, v);
+    if n < 2 {
+        return Ok(Poly::one());
+    }
+    let r = resultant(f, &f.derivative(v), v)?;
+    let r = r.div_exact(&f.lc(v)).expect("the leading coefficient divides");
+    Ok(if (n * (n - 1) / 2) % 2 == 1 { r.neg() } else { r })
+}
+/// Lowest nonzero coefficient in v.
+pub fn tcoeff(f: &Poly, v: usize) -> Poly {
+    f.coeffs(v).into_iter().find(|c| !c.is_zero()).unwrap_or_else(Poly::zero)
+}
+/// Normalize: primitive integer coefficients, positive leading coefficient.
+pub fn norm(p: &Poly) -> Poly {
+    p.primitive().1
+}
+/// Irreducible factors of p of positive degree, normalized.
+pub fn factors(p: &Poly) -> Res<Vec<Poly>> {
+    spend(cost(p) * 16)?;
+    if p.as_constant().is_some() {
+        return Ok(vec![]);
+    }
+    let (_, fs) = quod_poly::factor(p);
+    Ok(fs.into_iter().map(|(f, _)| norm(&f)).filter(|f| f.as_constant().is_none()).collect())
+}
+/// Substitute rationals for some variables.
+pub fn eval_at(p: &Poly, vals: &[(usize, Rat)]) -> Poly {
+    let mut q = p.clone();
+    for (v, r) in vals {
+        q = q.subst(*v, &Poly::constant(r.clone()));
+    }
+    q
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn x() -> Poly {
+        Poly::var(0)
+    }
+    fn y() -> Poly {
+        Poly::var(1)
+    }
+    fn k(n: i64) -> Poly {
+        Poly::constant(Rat::from(n))
+    }
+    #[test]
+    fn resultants() {
+        // res_y(x^2 + y^2 - 1, y - x) = 2x^2 - 1
+        let r = resultant(&x().pow(2).add(&y().pow(2)).sub(&k(1)), &y().sub(&x()), 1).unwrap();
+        assert_eq!(norm(&r), x().pow(2).scale(&Rat::from(2)).sub(&k(1)));
+        // disc_y(y^2 + x) = -4x
+        assert_eq!(discriminant(&y().pow(2).add(&x()), 1).unwrap(), x().scale(&Rat::from(-4)));
+        // disc of a cubic y^3 + x y + 1: -4x^3 - 27
+        let d = discriminant(&y().pow(3).add(&x().mul(&y())).add(&k(1)), 1).unwrap();
+        assert_eq!(d, x().pow(3).scale(&Rat::from(-4)).sub(&k(27)));
+    }
+}
