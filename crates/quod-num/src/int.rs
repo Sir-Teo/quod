@@ -505,6 +505,81 @@ impl Int {
             x = y;
         }
     }
+    /// The product, charged to the meter as it goes. `None` when the budget is gone. Use the `try_` functions wherever a
+    /// person decides how large the numbers are: the others cannot be interrupted.
+    pub fn try_mul(&self, o: &Int) -> Option<Int> {
+        if let (Small(_), Small(_)) = (&self.0, &o.0) {
+            return Some(self * o);
+        }
+        /// About a tenth of a second.
+        const LONG: u64 = 1 << 26;
+        let (n, m) = (self.bits(), o.bits());
+        let cost = Int::mul_cost(n as u64, m as u64);
+        if cost < LONG {
+            return crate::work::spend(cost).then(|| self * o);
+        }
+        if n < m {
+            return o.try_mul(self);
+        }
+        // In halves, so that the clock is looked at in between.
+        let k = n / 128 * 64;
+        let half = |x: &Int| {
+            let hi = x.abs().shr(k);
+            let lo = x.abs() - hi.shl(k);
+            (hi, lo)
+        };
+        let ((a, b), (c, d)) = (half(self), half(o));
+        let r = if c.is_zero() {
+            a.try_mul(&d)?.shl(k) + b.try_mul(&d)?
+        } else {
+            let (hi, lo) = (a.try_mul(&c)?, b.try_mul(&d)?);
+            let mid = (a + b).try_mul(&(c + d))? - &hi - &lo;
+            (hi.shl(k) + mid).shl(k) + lo
+        };
+        Some(if self.is_neg() != o.is_neg() { -r } else { r })
+    }
+    /// `pow`, or `None` when the budget does not allow it.
+    pub fn try_pow(&self, mut e: u64) -> Option<Int> {
+        let (mut b, mut r) = (self.clone(), Int::ONE);
+        while e > 0 {
+            if e & 1 == 1 {
+                r = r.try_mul(&b)?;
+            }
+            e >>= 1;
+            if e > 0 {
+                b = b.try_mul(&b)?;
+            }
+        }
+        Some(r)
+    }
+    /// `gcd`, or `None` when the budget does not allow it.
+    pub fn try_gcd(&self, o: &Int) -> Option<Int> {
+        let (mut a, mut b) = (self.abs(), o.abs());
+        while b.to_u64().is_none() {
+            if !crate::work::spend(16 + b.bits() as u64 / 64) {
+                return None;
+            }
+            let r = a.divrem(&b).1;
+            a = std::mem::replace(&mut b, r);
+        }
+        Some(a.gcd(&b))
+    }
+    /// The quotient by a divisor.
+    pub(crate) fn over(&self, g: &Int) -> Int {
+        if g.is_one() { self.clone() } else { self / g }
+    }
+    /// `root`, or `None` when the budget does not allow it.
+    pub fn try_root(&self, k: u64) -> Option<Int> {
+        let bits = self.bits() as u64;
+        if bits > 64 {
+            // As many rounds of a power, a product and a division as the number of bits has bits.
+            let round = 4 * Int::mul_cost(bits, bits) + (bits / 64).pow(2);
+            if !crate::work::spend(round.saturating_mul(64 - bits.leading_zeros() as u64)) {
+                return None;
+            }
+        }
+        Some(self.root(k))
+    }
     pub fn modpow(&self, e: &Int, m: &Int) -> Int {
         let mut b = self.div_floor(m).1;
         let mut r = Int::ONE.div_floor(m).1;
@@ -751,6 +826,26 @@ mod tests {
             assert_eq!(&(&q * &b) + &r, a);
             assert!(r.abs() < b.abs());
         }
+    }
+    #[test]
+    fn metered_forms_agree() {
+        let mut s = 12345678987;
+        for (la, lb) in [(1, 1), (3, 1), (7, 5), (40, 90), (300, 2)] {
+            let (a, b) = (random(&mut s, la), random(&mut s, lb));
+            assert_eq!(a.try_mul(&b).unwrap(), &a * &b);
+            assert_eq!(a.try_gcd(&b).unwrap(), a.gcd(&b));
+            assert_eq!(a.try_pow(5).unwrap(), a.pow(5));
+            assert_eq!(a.abs().try_root(3).unwrap(), a.abs().root(3));
+        }
+        // Long enough to be cut in pieces, both ways.
+        let a = Int::from(3).pow(1_600_000);
+        let b = Int::from(-7).pow(700_001);
+        assert_eq!(a.try_mul(&b).unwrap(), &a * &b);
+        assert!(Int::mul_cost(a.bits() as u64, b.bits() as u64) > 1 << 26);
+        let c = b.shr(1_100_000);
+        assert_eq!(a.try_mul(&c).unwrap(), &a * &c);
+        let few = |f: &dyn Fn() -> bool| crate::work::limited(1000, f);
+        assert!(few(&|| a.try_mul(&b).is_none()).0 && few(&|| a.try_gcd(&b).is_none()).0 && few(&|| a.try_root(2).is_none()).0);
     }
     /// The boundaries between the inline, short, stack and long forms.
     #[test]

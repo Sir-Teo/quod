@@ -8,7 +8,7 @@ pub mod sparse;
 pub use factor::{factor, factor_full, squarefree};
 pub use groebner::groebner;
 
-use quod_num::{Int, Rat};
+use quod_num::{work, Int, Rat};
 use std::collections::BTreeMap;
 
 /// Exponents of variables 0, 1, 2, ... with trailing zeros removed, so polynomials in
@@ -43,6 +43,13 @@ fn trim(m: &mut Mono) {
     while m.last() == Some(&0) {
         m.pop();
     }
+}
+/// What one product of a term of `a` and one of `b`, and adding it, costs at most.
+fn pair(a: &Poly, b: &Poly) -> u64 {
+    let words = |p: &Poly, f: fn(&Rat) -> &Int| p.terms().map(|(_, c)| f(c).bits()).max().unwrap_or(0) as u64 / 64;
+    let (n, m, d, e) = (words(a, Rat::num), words(b, Rat::num), words(a, Rat::den), words(b, Rat::den));
+    // Lowest terms cost a gcd, quadratic in the size, when there is a denominator.
+    32 + n * m + d * e + if d + e > 0 { 40 * (n + m + d + e).pow(2) } else { 0 }
 }
 impl Poly {
     pub fn zero() -> Poly {
@@ -123,6 +130,14 @@ impl Poly {
             }
         }
     }
+    /// `add` that uses the larger one again, for sums of many.
+    pub fn plus(self, o: Poly) -> Poly {
+        let (mut r, small) = if self.len() >= o.len() { (self, o) } else { (o, self) };
+        for (m, c) in small.t {
+            r.add_term(m, c);
+        }
+        r
+    }
     pub fn add(&self, o: &Poly) -> Poly {
         let (big, small) = if self.len() >= o.len() { (self, o) } else { (o, self) };
         let mut r = big.clone();
@@ -151,20 +166,31 @@ impl Poly {
         Poly { t: self.t.iter().map(|(n, c)| (mono_mul(n, m), c * k)).collect() }
     }
     pub fn mul(&self, o: &Poly) -> Poly {
+        self.product(o, false).expect("nothing stops it")
+    }
+    /// The product, or `None` when the budget is gone. Use the `try_` functions wherever a person decides how large the
+    /// polynomials are: the others cannot be interrupted.
+    pub fn try_mul(&self, o: &Poly) -> Option<Poly> {
+        self.product(o, true)
+    }
+    fn product(&self, o: &Poly, stop: bool) -> Option<Poly> {
         if let Some(c) = o.as_constant() {
-            return self.scale(&c);
+            return Some(self.scale(&c));
         }
         if let Some(c) = self.as_constant() {
-            return o.scale(&c);
+            return Some(o.scale(&c));
         }
-        quod_num::work::spend((self.len() * o.len()) as u64 * 8);
+        let one = pair(self, o);
         let mut r = Poly::zero();
         for (m, c) in &self.t {
             for (n, d) in &o.t {
+                if !work::spend(one) && stop {
+                    return None;
+                }
                 r.add_term(mono_mul(m, n), c * d);
             }
         }
-        r
+        Some(r)
     }
     pub fn pow(&self, mut e: u32) -> Poly {
         let (mut b, mut r) = (self.clone(), Poly::one());
@@ -219,15 +245,25 @@ impl Poly {
     }
     /// Exact quotient, or None if `o` does not divide `self`.
     pub fn div_exact(&self, o: &Poly) -> Option<Poly> {
+        self.quotient(o, false)
+    }
+    /// `div_exact`; also `None` when the budget is gone.
+    pub fn try_div(&self, o: &Poly) -> Option<Poly> {
+        self.quotient(o, true)
+    }
+    fn quotient(&self, o: &Poly, stop: bool) -> Option<Poly> {
         if let Some(c) = o.as_constant() {
             return if c.is_zero() { None } else { Some(self.scale(&c.recip())) };
         }
         let (lm, lc) = o.lead()?;
+        let one = pair(self, o);
         let (mut r, mut q) = (self.clone(), Poly::zero());
         while let Some((m, c)) = r.lead() {
             let (m, c) = (mono_div(m, lm)?, c / lc);
-            quod_num::work::spend(o.len() as u64 * 8);
             for (n, d) in &o.t {
+                if !work::spend(one) && stop {
+                    return None;
+                }
                 r.add_term(mono_mul(n, &m), -(d * &c));
             }
             q.t.insert(m, c);
@@ -264,72 +300,89 @@ impl Poly {
         trim(&mut g);
         g
     }
-    fn content_in(&self, v: usize) -> Poly {
+    /// The second of `primitive`, or `None` when the budget is gone.
+    fn try_primitive(&self) -> Option<Poly> {
+        let (mut g, mut l) = (Int::ZERO, Int::ONE);
+        for c in self.t.values() {
+            g = g.try_gcd(c.num())?;
+            l = (&l / &l.try_gcd(c.den())?).try_mul(c.den())?;
+        }
+        let Some((_, lead)) = self.lead() else { return Some(Poly::zero()) };
+        let c = Rat::try_new(if lead.is_neg() { -l } else { l }, g)?;
+        let t = self.t.iter().map(|(m, k)| Some((m.clone(), k.try_mul(&c)?)));
+        Some(Poly { t: t.collect::<Option<_>>()? })
+    }
+    fn content_in(&self, v: usize) -> Option<Poly> {
         let mut g = Poly::zero();
         for c in self.coeffs(v).iter().rev() {
-            g = g.gcd(c);
+            g = g.try_gcd(c)?;
             if g.is_one() {
                 break;
             }
         }
-        g
+        Some(g)
     }
     /// Pseudo-remainder with respect to variable `v`.
-    fn prem(&self, o: &Poly, v: usize) -> Poly {
+    fn prem(&self, o: &Poly, v: usize) -> Option<Poly> {
         let d = o.degree(v);
         let lc = o.lc(v);
         let mut r = self.clone();
         while !r.is_zero() && r.degree(v) >= d {
             let k = r.degree(v) - d;
             let rl = r.lc(v);
-            r = r.mul(&lc).sub(&o.mul(&rl).mul(&Poly::var_pow(v, k)));
+            r = r.try_mul(&lc)?.sub(&o.try_mul(&rl)?.try_mul(&Poly::var_pow(v, k))?);
         }
-        r
+        Some(r)
     }
-    /// Greatest common divisor, integer-primitive with positive leading coefficient.
+    /// Greatest common divisor, integer-primitive with positive leading coefficient. When the budget runs out it is 1,
+    /// which is a common divisor too.
     pub fn gcd(&self, o: &Poly) -> Poly {
-        if self.is_zero() {
-            return o.primitive().1;
+        self.try_gcd(o).unwrap_or_else(Poly::one)
+    }
+    /// `gcd`, or `None` when the budget is gone.
+    pub fn try_gcd(&self, o: &Poly) -> Option<Poly> {
+        if !work::spend(8 * (self.len() + o.len()) as u64) {
+            return None;
         }
-        if o.is_zero() {
-            return self.primitive().1;
+        if self.is_zero() {
+            return o.try_primitive();
+        }
+        if o.is_zero() || self == o {
+            return self.try_primitive();
         }
         if self.as_constant().is_some() || o.as_constant().is_some() {
-            return Poly::one();
-        }
-        if self == o {
-            return self.primitive().1;
+            return Some(Poly::one());
         }
         let n = self.nvars().max(o.nvars());
         // A variable in only one operand cannot occur in the gcd.
         for v in 0..n {
             match (self.has_var(v), o.has_var(v)) {
-                (true, false) => return self.content_in(v).gcd(o),
-                (false, true) => return self.gcd(&o.content_in(v)),
+                (true, false) => return self.content_in(v)?.try_gcd(o),
+                (false, true) => return self.try_gcd(&o.content_in(v)?),
                 _ => {}
             }
         }
         let v = (0..n).filter(|&v| self.has_var(v)).min_by_key(|&v| self.degree(v).min(o.degree(v))).unwrap();
-        let (ca, cb) = (self.content_in(v), o.content_in(v));
-        let mut a = self.div_exact(&ca).unwrap().primitive().1;
-        let mut b = o.div_exact(&cb).unwrap().primitive().1;
-        let c = ca.gcd(&cb);
+        let (ca, cb) = (self.content_in(v)?, o.content_in(v)?);
+        let mut a = self.try_div(&ca)?.try_primitive()?;
+        let mut b = o.try_div(&cb)?.try_primitive()?;
+        let c = ca.try_gcd(&cb)?;
         // A modular image usually shows immediately that the primitive parts are coprime.
         if modp::coprime_image(&a, &b, v) {
-            return c;
+            return Some(c);
         }
         if a.degree(v) < b.degree(v) {
             std::mem::swap(&mut a, &mut b);
         }
         while !b.is_zero() {
             if b.degree(v) == 0 {
-                return c;
+                return Some(c);
             }
-            let r = a.prem(&b, v);
+            let r = a.prem(&b, v)?;
             a = b;
-            b = if r.is_zero() { r } else { r.div_exact(&r.content_in(v)).unwrap().primitive().1 };
+            b = if r.is_zero() { r } else { r.try_div(&r.content_in(v)?)?.try_primitive()? };
         }
-        a.mul(&c).primitive().1
+        a.try_mul(&c)?.try_primitive()
     }
     /// Dense univariate coefficients, if only variable `v` occurs.
     pub fn univariate(&self, v: usize) -> Option<Vec<Rat>> {
@@ -402,6 +455,9 @@ mod tests {
         let a = g.mul(&x().sub(&y())).mul(&g);
         let b = g.mul(&x().add(&y().pow(2)));
         assert_eq!(a.gcd(&b), g);
+        assert_eq!(work::limited(100, || a.try_gcd(&b)).0, None);
+        assert!(work::limited(100, || a.gcd(&b)).0.is_one());
+        assert_eq!((a.try_mul(&b), a.try_div(&g)), (Some(a.mul(&b)), a.div_exact(&g)));
         assert!(x().add(&k(1)).gcd(&y()).is_one());
     }
     #[test]

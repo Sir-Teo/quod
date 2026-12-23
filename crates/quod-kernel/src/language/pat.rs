@@ -184,6 +184,7 @@ impl Sub {
         }
     }
     pub fn to_expr(&self) -> Expr {
+        work::spend(self.items().len() as u64);
         match self.items() {
             [e] => e.clone(),
             v => Expr::of(sym::SEQUENCE, v.to_vec()),
@@ -228,7 +229,6 @@ pub struct Matcher {
     goals: Vec<(Goal, u32)>,
     choices: Vec<Choice>,
     top: u32,
-    steps: u32,
 }
 impl Matcher {
     pub fn start(&mut self, prog: &Arc<Prog>, e: &Expr) {
@@ -247,7 +247,10 @@ impl Matcher {
     }
     fn bind(&mut self, s: u32, v: Sub) -> bool {
         match &self.binds[s as usize] {
-            Some(w) => w.items() == v.items(),
+            Some(w) => {
+                work::spend(v.items().len() as u64);
+                w.items() == v.items()
+            }
             None => {
                 self.binds[s as usize] = Some(v);
                 self.trail.push(s);
@@ -301,6 +304,7 @@ impl Matcher {
                     let j = *k as usize;
                     *k += 1;
                     if j < rest.len() {
+                        work::spend(rest.len() as u64);
                         let mut r = (**rest).clone();
                         let x = r.remove(j);
                         let q = if let P::Opt(q, _) = &prog.nodes[q as usize] { *q } else { q };
@@ -345,8 +349,7 @@ impl Matcher {
             if self.top == NIL {
                 return Ev::Match;
             }
-            self.steps += 1;
-            if self.steps % 64 == 0 && !work::spend(64 * 8) {
+            if !work::spend(8) {
                 // The evaluator notices that the budget is gone before it does anything else.
                 return Ev::Fail;
             }
@@ -382,7 +385,11 @@ impl Matcher {
                     P::Seq(lo, h) => {
                         self.top = next;
                         let v = v.items();
-                        v.len() >= *lo as usize && h.as_ref().is_none_or(|h| v.iter().all(|x| x.head() == h))
+                        v.len() >= *lo as usize
+                            && h.as_ref().is_none_or(|h| {
+                                work::spend(v.len() as u64);
+                                v.iter().all(|x| x.head() == h)
+                            })
                     }
                     P::Bind(s, q) => {
                         // Most often the inside is a plain blank: decide it here.
@@ -486,6 +493,7 @@ impl Matcher {
                             // The last element takes everything left: as a sequence, or wrapped when the head is Flat.
                             let (_, hi) = prog.arity[q as usize];
                             let h = if let P::Lit(h) = &prog.nodes[*head as usize] { h.clone() } else { Expr::null() };
+                            work::spend(rest.len() as u64);
                             let all = Expr::apply(h, rest.to_vec());
                             let v = if hi > 1 {
                                 Sub::Span(all, 0, rest.len() as u32)

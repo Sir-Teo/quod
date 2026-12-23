@@ -6,6 +6,7 @@ use crate::registry::Registry;
 use crate::{Kernel, Kind, Refusal};
 use quod_expr::{sym, Expr, Node, Source, Sym};
 use quod_num::work;
+use std::collections::HashSet;
 use std::sync::Arc;
 
 /// Why evaluation left the ordinary path.
@@ -86,7 +87,7 @@ impl State {
         let zero = || Expr::from(0);
         let dom = |e: &Expr| {
             let mut v: Vec<Expr> = vec![];
-            let mut seen = std::collections::HashSet::new();
+            let mut seen = HashSet::new();
             // What has to be so, or else one of the second: the tests of the `If`s it stands in.
             let mut todo = vec![(e.clone(), vec![])];
             while let Some((e, or)) = todo.pop() {
@@ -123,7 +124,7 @@ impl State {
         if need.is_empty() {
             return Ok(());
         }
-        let kept: Vec<Expr> = kept.iter().flat_map(&dom).collect();
+        let kept: HashSet<Expr> = kept.iter().flat_map(&dom).collect();
         need.into_iter().filter(|c| !kept.contains(c) && !unless(c)).try_for_each(|c| self.need(c))
     }
     fn rely(&mut self, used: &[Cond]) {
@@ -177,6 +178,11 @@ impl<'k> Cx<'k> {
     pub fn is_built_in(&self, s: Sym) -> bool {
         quod_expr::is_constant_sym(s) || self.st().reg.as_ref().is_some_and(|r| r.get(s).is_some())
     }
+    /// A name that the user has given no value: nothing is known about it, not even that it has no parts. It may stand for
+    /// a list, so a function that looks at the parts of its argument leaves such a call as it is.
+    pub fn is_open(&self, e: &Expr) -> bool {
+        e.as_sym().is_some_and(|s| !self.is_built_in(s))
+    }
     /// Charge work. One unit is about one 64-bit multiplication.
     pub fn spend(&self, n: u64) -> R<()> {
         self.st().spend(n)
@@ -184,6 +190,11 @@ impl<'k> Cx<'k> {
     /// Ask before allocating a megabyte or more; keep the result as long as the memory.
     pub fn reserve(&self, bytes: u64) -> R<work::Reserved> {
         self.st().reserve(bytes)
+    }
+
+    /// The result of a `try_` function of `quod_num`, which gives `None` when the budget is gone.
+    pub fn afford<T>(&self, v: Option<T>) -> R<T> {
+        v.map_or_else(|| self.st().over(), Ok)
     }
 
     // ---------- values ----------

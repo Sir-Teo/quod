@@ -2,7 +2,7 @@
 //! every rewrite that is not true everywhere says so through `Cx::need`.
 use crate::{Cond, Cx, Kind, Stop};
 use quod_expr::{cmp, flag, sym, Expr, Node};
-use quod_num::Rat;
+use quod_num::{work, Int, Rat};
 use std::cmp::Ordering;
 
 /// The difference, and where it is defined. `None` if there is none.
@@ -25,13 +25,17 @@ fn num(e: &Expr) -> Option<Num> {
 }
 /// As a machine number, if it fits. A number that is not 0 does not become 0.
 fn float(cx: &Cx, n: &Num) -> Result<f64, Stop> {
-    let (x, zero) = match n {
-        Num::Exact(r) => (r.to_f64(), r.is_zero()),
-        Num::Real(r) => (*r, true),
-    };
-    if x == 0.0 && !zero { small(cx) } else { Ok(x) }
+    match n {
+        Num::Exact(r) if r.is_zero() => Ok(0.0),
+        Num::Exact(r) => normal(cx, r.to_f64()),
+        Num::Real(r) => Ok(*r),
+    }
 }
-fn small<T>(cx: &Cx) -> Result<T, Stop> {
+/// `x`, for a value that is not 0. What is below the normal machine numbers has lost digits, or all of them.
+fn normal(cx: &Cx, x: f64) -> Result<f64, Stop> {
+    if x.abs() < f64::MIN_POSITIVE { small(cx) } else { Ok(x) }
+}
+pub(crate) fn small<T>(cx: &Cx) -> Result<T, Stop> {
     cx.refuse(Kind::Undefined, "The machine numbers here are too close to 0. Use N[expr, digits] for numbers without this limit")
 }
 /// An infinity or `Indeterminate`, or something that contains one: terms like it may not cancel.
@@ -73,34 +77,47 @@ fn size(e: &Expr) -> Size {
     }
 }
 /// The numbers of a sum or product as one, and the rest.
-fn fold(v: &[Expr], unit: i64, exact: fn(&Rat, &Rat) -> Rat, real: fn(f64, f64) -> f64) -> (Expr, Vec<&Expr>) {
-    let (mut x, mut y, mut rest) = (Rat::from(unit), None::<f64>, vec![]);
+fn fold<'a>(cx: &mut Cx, v: &'a [Expr], sum: bool) -> Result<(Expr, Vec<&'a Expr>), Stop> {
+    let real = |cx: &Cx, a: f64, b: f64| if sum { Ok(a + b) } else if a == 0.0 || b == 0.0 { Ok(a * b) } else { normal(cx, a * b) };
+    let (mut x, mut y, mut rest) = (Rat::from(if sum { 0 } else { 1 }), None::<f64>, vec![]);
     for e in v {
         match num(e) {
-            Some(Num::Exact(r)) => x = exact(&x, &r),
-            Some(Num::Real(r)) => y = Some(y.map_or(r, |y| real(y, r))),
+            Some(Num::Exact(r)) => x = cx.afford(if sum { x.try_add(&r) } else { x.try_mul(&r) })?,
+            Some(Num::Real(r)) => y = Some(y.map_or(Ok(r), |y| real(cx, y, r))?),
             None => rest.push(e),
         }
     }
-    (y.map_or_else(|| Expr::rat(x.clone()), |y| Expr::real(real(y, x.to_f64()))), rest)
+    let c = match y {
+        None => Expr::rat(x),
+        // Beside a number of ordinary size something tiny does not matter.
+        Some(y) if sum && y.abs() >= f64::MIN_POSITIVE => Expr::real(y + x.to_f64()),
+        Some(y) => {
+            let x = float(cx, &Num::Exact(x))?;
+            Expr::real(real(cx, y, x)?)
+        }
+    };
+    if let Some(x) = c.as_real() {
+        cx.machine();
+        if !x.is_finite() {
+            return large(cx);
+        }
+    }
+    Ok((c, rest))
+}
+/// What looking at, copying and sorting `n` terms costs.
+fn charge(cx: &Cx, n: usize) -> Result<(), Stop> {
+    if n > 4 { cx.spend(n as u64 * (8 + 2 * n.ilog2() as u64)) } else { Ok(()) }
 }
 fn flat(h: quod_expr::Sym, v: &[Expr]) -> Vec<Expr> {
     v.iter().flat_map(|e| e.args_if(h).map_or(std::slice::from_ref(e), |a| a)).cloned().collect()
 }
-fn finite(cx: &mut Cx, e: &Expr) -> Result<(), Stop> {
-    if let Some(x) = e.as_real() {
-        cx.machine();
-        if !x.is_finite() {
-            return cx.refuse(Kind::Undefined, "The machine numbers here are too large. Use N[expr, digits] for numbers without this limit");
-        }
-    }
-    Ok(())
+fn large<T>(cx: &Cx) -> Result<T, Stop> {
+    cx.refuse(Kind::Undefined, "The machine numbers here are too large. Use N[expr, digits] for numbers without this limit")
 }
 pub fn plus(cx: &mut Cx, v: &[Expr]) -> Result<Expr, Stop> {
     let v = flat(sym::PLUS, v);
-    let (c, rest) = fold(&v, 0, |a, b| a + b, |a, b| a + b);
-    finite(cx, &c)?;
-    let (mut c, mut rest) = (c, rest);
+    charge(cx, v.len())?;
+    let (mut c, mut rest) = fold(cx, &v, true)?;
     if rest.iter().any(|e| infinite(e)) {
         let n = |s: Size| rest.iter().filter(|e| size(e) == s).count();
         let (up, down, around) = (n(Size::Up), n(Size::Down), n(Size::Around));
@@ -127,7 +144,7 @@ pub fn plus(cx: &mut Cx, v: &[Expr]) -> Result<Expr, Stop> {
         match out.last_mut() {
             // What may be infinite does not cancel.
             Some(l) if l.0 == e && !infinite(&e) => {
-                l.1 = &l.1 + &k;
+                l.1 = cx.afford(l.1.try_add(&k))?;
                 if l.1.is_zero() {
                     cx.needs(&e, &[])?;
                     out.pop();
@@ -156,18 +173,8 @@ fn one_or(h: quod_expr::Sym, mut r: Vec<Expr>, unit: i64) -> Expr {
 }
 pub fn times(cx: &mut Cx, v: &[Expr]) -> Result<Expr, Stop> {
     let v = flat(sym::TIMES, v);
-    let mut bits = 0;
-    for e in &v {
-        if let Some(k) = e.as_int().map(|k| k.bits() as u64).filter(|k| *k > 64) {
-            cx.spend(quod_num::Int::mul_cost(bits, k))?;
-            bits += k;
-        }
-    }
-    let (c, rest) = fold(&v, 1, |a, b| a * b, |a, b| a * b);
-    finite(cx, &c)?;
-    if c.as_real() == Some(0.0) && !v.iter().any(|e| e.is_int(0) || e.as_real() == Some(0.0)) {
-        return small(cx);
-    }
+    charge(cx, v.len())?;
+    let (c, rest) = fold(cx, &v, false)?;
     if c.is_int(0) {
         if rest.iter().any(|e| is_infinite(e)) {
             return Ok(Expr::symbol(sym::INDETERMINATE));
@@ -225,6 +232,7 @@ pub fn times(cx: &mut Cx, v: &[Expr]) -> Result<Expr, Stop> {
         }
     }
     for (at, x) in &added {
+        cx.spend(added.len() as u64)?;
         // One that is negative says all there is to say.
         if !neg(x) && added.iter().any(|a| a.0 == *at && neg(&a.1)) {
             continue;
@@ -235,30 +243,87 @@ pub fn times(cx: &mut Cx, v: &[Expr]) -> Result<Expr, Stop> {
             cx.needs(&Expr::fn2(sym::POWER, b.clone(), x.clone()), &[Expr::fn2(sym::POWER, b.clone(), s.clone())])?;
         }
     }
+    // Powers of a number may have come together to a number: 2^(1/2) 2^(3/2).
+    let mut more = false;
+    for (at, _) in &added {
+        let (b, s) = &mut out[*at];
+        if b.as_rat().is_some() && s.as_rat().is_some_and(|s| !s.is_zero()) {
+            if let Some(v) = power(cx, b, s)? {
+                (*b, *s, more) = (v, Expr::from(1), true);
+            }
+        }
+    }
     out.retain(|t| !t.1.is_int(0) || infinite(&t.0));
     for p in lost {
         cx.need(p)?;
     }
     let mut r: Vec<Expr> = if c.is_int(1) { vec![] } else { vec![c] };
     r.extend(out.into_iter().map(|(b, x)| if x.is_int(1) { b } else { Expr::fn2(sym::POWER, b, x) }));
-    Ok(one_or(sym::TIMES, r, 1))
+    if more { times(cx, &r) } else { Ok(one_or(sym::TIMES, r, 1)) }
 }
+/// `p^n` for a number that may be too large to write down.
+fn exact_power(cx: &mut Cx, p: &Rat, n: &Int) -> Result<Rat, Stop> {
+    let bits = p.num().bits().max(p.den().bits()) as u64;
+    // -1, 0 and 1 have powers of any size.
+    let n = if bits <= 1 && p.is_int() { Some(if n.is_even() { 2 * n.signum() as i64 } else { n.signum() as i64 }) } else { n.to_i64() };
+    let Some(n) = n else { return cx.refuse(Kind::Budget, "This power is too large to write down") };
+    // Ask for the room before starting, not when memory is gone. The last squaring is known beforehand too.
+    let last = bits.saturating_mul(n.unsigned_abs());
+    let _room = cx.reserve(last / 8)?;
+    let cost = Int::mul_cost(last / 2, last / 2);
+    if cost > work::left() {
+        cx.spend(cost)?;
+    }
+    cx.afford(p.try_pow(n))
+}
+/// The positive number whose power with exponent `k` is `p` > 0, if there is one among the fractions.
+fn exact_root(cx: &mut Cx, p: &Rat, k: &Int) -> Result<Option<Rat>, Stop> {
+    let mut r = vec![];
+    for n in [p.num(), p.den()] {
+        if n.is_one() {
+            r.push(Int::ONE);
+            continue;
+        }
+        let Some(k) = k.to_u64().filter(|k| *k < n.bits() as u64) else { return Ok(None) };
+        let x = cx.afford(n.try_root(k))?;
+        if cx.afford(x.try_pow(k))? != *n {
+            return Ok(None);
+        }
+        r.push(x);
+    }
+    let d = r.pop().unwrap();
+    Ok(Some(Rat::new(r.pop().unwrap(), d)))
+}
+/// `Abs[e]` in normal form.
+pub fn abs(cx: &mut Cx, e: &Expr) -> Result<Expr, Stop> {
+    if let Some(r) = e.as_rat() {
+        return Ok(Expr::rat(r.abs()));
+    }
+    if cx.decide(&Expr::fn2(sym::GREATER_EQUAL, e.clone(), Expr::from(0))) == Some(true) {
+        return Ok(e.clone());
+    }
+    if cx.decide(&Expr::fn2(sym::LESS, e.clone(), Expr::from(0))) == Some(true) {
+        return times(cx, &[Expr::from(-1), e.clone()]);
+    }
+    Ok(Expr::fn1(sym::ABS, e.clone()))
+}
+/// Everything that is known about powers and roots is here, so that `Sqrt[4]`, `4^(1/2)` and what a rewrite makes of them
+/// are the same. `None`: the power stands for itself.
 pub fn power(cx: &mut Cx, b: &Expr, x: &Expr) -> Result<Option<Expr>, Stop> {
     match (num(b), num(x)) {
+        (Some(Num::Exact(p)), Some(Num::Exact(q))) if p.is_zero() && !(q > Rat::zero()) => {
+            return Ok(Some(Expr::symbol(if q.is_zero() { sym::INDETERMINATE } else { sym::COMPLEX_INFINITY })));
+        }
+        (Some(Num::Exact(p)), Some(Num::Exact(_))) if p.is_zero() => return Ok(Some(Expr::from(0))),
         (Some(Num::Exact(p)), Some(Num::Exact(q))) if q.is_int() => {
-            if p.is_zero() && !(q > Rat::zero()) {
-                let v = if q.is_zero() { sym::INDETERMINATE } else { sym::COMPLEX_INFINITY };
-                return Ok(Some(Expr::symbol(v)));
-            }
-            let Some(n) = q.to_i64() else { return cx.refuse(Kind::Budget, "This power is too large to write down") };
-            let bits = p.num().bits().max(p.den().bits()) as u64;
-            // Ask for the room before starting, not when memory is gone.
-            let _room = cx.reserve(bits.saturating_mul(n.unsigned_abs()) / 8)?;
-            // Squarings up to half the size of the result, each half as large as the next: twice the last one.
-            let last = bits.saturating_mul(n.unsigned_abs()) / 2;
-            cx.spend(quod_num::Int::mul_cost(last, last).saturating_mul(4))?;
-            let r = Rat::new(p.num().pow(n.unsigned_abs()), p.den().pow(n.unsigned_abs()));
-            return Ok(Some(Expr::rat(if n < 0 { r.recip() } else { r })));
+            return Ok(Some(Expr::rat(exact_power(cx, &p, q.num())?)));
+        }
+        // The principal root of a negative number is not real.
+        (Some(Num::Exact(p)), Some(Num::Exact(q))) if !p.is_neg() => {
+            return Ok(match exact_root(cx, &p, q.den())? {
+                Some(r) => Some(Expr::rat(exact_power(cx, &r, q.num())?)),
+                None => None,
+            });
         }
         (Some(p), Some(q)) if !matches!((&p, &q), (Num::Exact(_), Num::Exact(_))) => {
             let (p, q) = (float(cx, &p)?, float(cx, &q)?);
@@ -269,12 +334,11 @@ pub fn power(cx: &mut Cx, b: &Expr, x: &Expr) -> Result<Option<Expr>, Stop> {
             if r.is_nan() {
                 return Ok(None);
             }
-            if r == 0.0 && p != 0.0 {
-                return small(cx);
+            cx.machine();
+            if !r.is_finite() {
+                return large(cx);
             }
-            let r = Expr::real(r);
-            finite(cx, &r)?;
-            return Ok(Some(r));
+            return Ok(Some(Expr::real(if p == 0.0 { r } else { normal(cx, r)? })));
         }
         _ => {}
     }
@@ -288,6 +352,12 @@ pub fn power(cx: &mut Cx, b: &Expr, x: &Expr) -> Result<Option<Expr>, Stop> {
         cx.needs(b, &[])?;
         cx.need(Expr::fn2(sym::UNEQUAL, b.clone(), Expr::from(0)))?;
         return Ok(Some(Expr::from(1)));
+    }
+    if let Some([c, two]) = b.args_if(sym::POWER) {
+        // True for real c, which the result then depends on.
+        if two.is_int(2) && *x == Expr::frac(1, 2) && cx.decide(&Expr::fn2(sym::ELEMENT, c.clone(), Expr::symbol(sym::REALS))) == Some(true) {
+            return abs(cx, c).map(Some);
+        }
     }
     let n = x.as_rat().filter(|r| r.is_int());
     match (b.args_if(sym::POWER), b.args_if(sym::TIMES), n) {
@@ -308,7 +378,10 @@ pub fn power(cx: &mut Cx, b: &Expr, x: &Expr) -> Result<Option<Expr>, Stop> {
 /// How two numbers compare. Machine numbers that differ only in their last bits count as equal, as in Wolfram.
 pub fn compare(cx: &mut Cx, a: &Expr, b: &Expr) -> Option<Ordering> {
     match (num(a)?, num(b)?) {
-        (Num::Exact(x), Num::Exact(y)) => Some(x.cmp(&y)),
+        (Num::Exact(x), Num::Exact(y)) => {
+            cx.spend(Int::mul_cost(x.num().bits().max(y.num().bits()) as u64, x.den().bits().max(y.den().bits()) as u64)).ok()?;
+            Some(x.cmp(&y))
+        }
         (x, y) => {
             cx.machine();
             let (Ok(a), Ok(b)) = (float(cx, &x), float(cx, &y)) else { return exactly(&x, &y) };

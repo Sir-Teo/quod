@@ -41,8 +41,8 @@ const FUNCTIONS: &[Function] = &[
     f("CompoundExpression", "a; b does a, then gives b").attrs(NAMES).core(),
     f("Set", "x = v gives x the value v").attrs(HOLD_FIRST | ACTS).args(2, 2).core(),
     f("SetDelayed", "x := v evaluates v each time x is used").attrs(HOLD_ALL | ACTS).args(2, 2).core(),
-    f("Module", "Module[{x = v}, body] has variables of its own").attrs(HOLD_ALL).args(2, 3).core(),
-    f("With", "With[{x = v}, body] puts v in place of x").attrs(HOLD_ALL).args(2, 3).core(),
+    f("Module", "Module[{x = v}, body] has variables of its own").attrs(HOLD_ALL).args(2, 2).core(),
+    f("With", "With[{x = v}, body] puts v in place of x").attrs(HOLD_ALL).args(2, 2).core(),
     f("Block", "Block[{x = v}, body] gives x another value for a while").attrs(HOLD_ALL).args(2, 2).core(),
     f("While", "While[c, body] repeats body while c is True").attrs(HOLD_ALL).args(1, 2).core(),
     f("Do", "Do[body, {i, a, b}] repeats body").attrs(HOLD_ALL).args(2, 2).core(),
@@ -57,14 +57,26 @@ const FUNCTIONS: &[Function] = &[
     f("SameQ", "a === b").run(Exact, |_, a| Ok(Out::Done(Expr::bool(a.windows(2).all(|w| w[0] == w[1]))))),
     f("Throw", "Throw[v] gives v to the nearest Catch").attrs(ACTS).args(1, 1).run(Exact, |_, a| Err(Stop::Throw(a[0].clone()))),
     f("Return", "Return[v] leaves a definition").attrs(ACTS).args(0, 1).run(Exact, |_, a| Err(Stop::Return(a.first().cloned().unwrap_or_default()))),
-    f("ReleaseHold", "evaluates what is held").args(1, 1).run(Exact, |_, a| Ok(Out::Eval(a[0].args_if(sym::HOLD).map_or(a[0].clone(), |v| v[0].clone())))),
+    f("ReleaseHold", "evaluates what is held").args(1, 1).run(Exact, |_, a| Ok(Out::Eval(match a[0].args_if(sym::HOLD) {
+        Some([x]) => x.clone(),
+        Some(v) => Expr::of(sym::SEQUENCE, v.to_vec()),
+        None => a[0].clone(),
+    }))),
     f("ReplaceAll", "e /. rules").args(2, 2).parts(replace).examples(&[("x^2/.x->3", "9")]),
 ];
 
 /// Rules with literal left sides. Conditions are rewritten together with the value they belong to, element by element.
 fn replace(cx: &mut Cx, a: &[Val]) -> R {
     let rules = a[1].expr().args_if(sym::LIST).unwrap_or(std::slice::from_ref(a[1].expr()));
-    if rules.iter().any(|r| !matches!(r.head_sym(), Some(sym::RULE | sym::RULE_DELAYED)) || r.args()[0].flags() & flag::PATTERN != 0) {
+    if rules.iter().any(|r| cx.is_open(r)) {
+        // It may still become a rule.
+        return Ok(Out::Same);
+    }
+    if let Some(r) = rules.iter().find(|r| !matches!((r.head_sym(), r.len()), (Some(sym::RULE | sym::RULE_DELAYED), 2))) {
+        return cx.refuse(Kind::Input, format!("{} is not a rule such as x -> 2", r.text(60).0));
+    }
+    cx.spend(rules.len() as u64)?;
+    if rules.iter().any(|r| r.args()[0].flags() & flag::PATTERN != 0) {
         return cx.refuse(Kind::Unsupported, "Rules with patterns are not part of the new kernel yet");
     }
     fn go(e: &Expr, rules: &[&Expr]) -> Expr {

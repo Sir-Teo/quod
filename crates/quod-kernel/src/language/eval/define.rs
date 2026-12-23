@@ -77,19 +77,23 @@ impl Kernel {
         };
         let impure = prog.impure || cond.is_some();
         let rule = Arc::new(Rule { simple: prog.simple(), age: self.defs.version(), prog: Arc::new(prog), lhs, rhs, cond, slots, prov });
-        let d = self.defs.edit(s);
-        d.impure |= impure;
         // The same pattern up to the names of its variables replaces the old definition.
         let shape = |r: &Rule| {
             let n: Vec<_> = r.prog.names.iter().enumerate().map(|(i, s)| (*s, i as u32)).collect();
             (n.iter().fold(r.lhs.clone(), |e, (s, i)| e.subst_raw(&Expr::symbol(*s), &Expr::local(*i))), r.cond.clone())
         };
         let new = shape(&rule);
-        let down = Arc::make_mut(&mut d.down);
+        let mut down = self.defs.get(s).map_or(vec![], |d| d.down.to_vec());
+        self.cx.spend(32 * down.len() as u64)?;
         match down.iter().position(|r| shape(r) == new) {
             Some(k) => down[k] = Arc::new(Rule { age: down[k].age, ..Arc::into_inner(rule).expect("not shared yet") }),
-            None => order::insert(down, rule),
+            None => order::insert(&mut down, rule),
         }
+        // If the budget ran out, the order may not be the right one, and the definition is not made.
+        self.cx.spend(0)?;
+        let d = self.defs.edit(s);
+        d.impure |= impure;
+        d.down = Arc::new(down);
         if impure {
             self.defs.impure |= quod_expr::symbol_bit(s);
         }

@@ -15,11 +15,11 @@ fn quotient(e: &Expr, g: &mut Gens) -> Option<(Poly, Poly)> {
     match (e.head_sym(), e.args()) {
         (Some(sym::TIMES), a) => a.iter().try_fold((Poly::one(), Poly::one()), |(n, d), x| {
             let (p, q) = quotient(x, g)?;
-            Some((convert::mul(&n, &p)?, convert::mul(&d, &q)?))
+            Some((n.try_mul(&p)?, d.try_mul(&q)?))
         }),
         (Some(sym::PLUS), a) => a.iter().try_fold((Poly::zero(), Poly::one()), |(n, d), x| {
             let (p, q) = quotient(x, g)?;
-            Some((convert::mul(&n, &q)?.add(&convert::mul(&p, &d)?), convert::mul(&d, &q)?))
+            Some((n.try_mul(&q)?.plus(p.try_mul(&d)?), d.try_mul(&q)?))
         }),
         (Some(sym::POWER), [b, k]) if k.as_i64().is_some_and(|k| (-50..0).contains(&k)) => {
             let (p, q) = quotient(b, g)?;
@@ -32,8 +32,7 @@ fn quotient(e: &Expr, g: &mut Gens) -> Option<(Poly, Poly)> {
 pub(super) fn simplify(_: &mut Cx, a: &[Expr]) -> Result<Found, Stop> {
     let mut g = Gens::default();
     let Some((n, d)) = quotient(&a[0], &mut g).filter(|q| !q.1.is_zero()) else { return Ok(Found::Nothing) };
-    let c = n.gcd(&d);
-    let (Some(n), Some(d)) = (n.div_exact(&c), d.div_exact(&c)) else { return Ok(Found::Nothing) };
+    let Some((n, d)) = n.try_gcd(&d).and_then(|c| Some((n.try_div(&c)?, d.try_div(&c)?))) else { return Ok(Found::Nothing) };
     let mut cx = Cx::bare();
     let tidy = |cx: &mut Cx, e: Expr| -> Result<Expr, Stop> { if let Some(v) = e.args_if(sym::PLUS) { arith::plus(cx, v) } else { Ok(e) } };
     let (n, d) = (tidy(&mut cx, from_poly(&n, &g))?, tidy(&mut cx, from_poly(&d, &g))?);
@@ -63,7 +62,7 @@ pub(super) fn integrate(cx: &mut Cx, a: &[Expr]) -> Result<Found, Stop> {
         let mut m = m.clone();
         m.resize(m.len().max(i + 1), 0);
         m[i] = k;
-        s.add(&Poly::term(m, c / &Rat::from(k as i64)))
+        s.plus(Poly::term(m, c / &Rat::from(k as i64)))
     });
     let v = from_poly(&up, &g);
     let v = if let Some(t) = v.args_if(sym::PLUS) { arith::plus(cx, t)? } else { v };

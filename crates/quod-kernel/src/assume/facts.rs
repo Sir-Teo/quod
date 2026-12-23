@@ -5,7 +5,7 @@
 use crate::prov::{Cond, Why};
 use crate::arithmetic::arith;
 use quod_expr::{sym, Expr, Node, Sym};
-use quod_num::Rat;
+use quod_num::{work, Rat};
 
 /// A decided statement. It can only be made here, so holding one means it was decided.
 ///
@@ -84,12 +84,12 @@ impl Range {
         self.real && self.lo == At(Rat::zero(), true) && self.hi == At(Rat::zero(), true)
     }
     fn add(&self, o: &Range) -> Range {
-        let e = |a: &End, b: &End| match (a, b) {
-            (At(x, c), At(y, d)) => At(x + y, *c && *d),
-            (NegInf, _) | (_, NegInf) => NegInf,
-            _ => PosInf,
+        // Without the budget for large numbers there is no bound, which is right as well.
+        let e = |a: &End, b: &End, none: End| match (a, b) {
+            (At(x, c), At(y, d)) => x.try_add(y).map_or(none, |s| At(s, *c && *d)),
+            _ => none,
         };
-        Range { lo: e(&self.lo, &o.lo), hi: e(&self.hi, &o.hi), real: self.real && o.real, int: self.int && o.int, nonzero: false }.tidy()
+        Range { lo: e(&self.lo, &o.lo, NegInf), hi: e(&self.hi, &o.hi, PosInf), real: self.real && o.real, int: self.int && o.int, nonzero: false }.tidy()
     }
     fn tidy(mut self) -> Range {
         self.nonzero |= (matches!(&self.lo, At(r, c) if r > &Rat::zero() || (r.is_zero() && !c))) || (matches!(&self.hi, At(r, c) if r.is_neg() || (r.is_zero() && !c)));
@@ -106,12 +106,12 @@ impl Range {
             At(r, _) => r.num().signum(),
         };
         let p = |a: &End, b: &End| match (a, b) {
-            (At(x, c), At(y, d)) => At(x * y, (*c && *d) || (x.is_zero() && *c) || (y.is_zero() && *d)),
-            _ => match sg(a) * sg(b) {
+            (At(x, c), At(y, d)) => x.try_mul(y).map(|r| At(r, (*c && *d) || (x.is_zero() && *c) || (y.is_zero() && *d))),
+            _ => Some(match sg(a) * sg(b) {
                 0 => At(Rat::zero(), true),
                 1 => PosInf,
                 _ => NegInf,
-            },
+            }),
         };
         let less = |a: &End, b: &End| match (a, b) {
             (NegInf, NegInf) | (PosInf, PosInf) => false,
@@ -119,7 +119,10 @@ impl Range {
             (_, NegInf) | (PosInf, _) => false,
             (At(x, _), At(y, _)) => x < y,
         };
-        let c = [p(&self.lo, &o.lo), p(&self.lo, &o.hi), p(&self.hi, &o.lo), p(&self.hi, &o.hi)];
+        let [Some(a), Some(b), Some(c), Some(d)] = [p(&self.lo, &o.lo), p(&self.lo, &o.hi), p(&self.hi, &o.lo), p(&self.hi, &o.hi)] else {
+            return Range { nonzero: self.nonzero && o.nonzero, ..Range::real() };
+        };
+        let c = [a, b, c, d];
         let (mut lo, mut hi) = (c[0].clone(), c[0].clone());
         for e in &c[1..] {
             let same = |a: &End| matches!((a, e), (At(x, _), At(y, _)) if x == y);
@@ -135,6 +138,13 @@ impl Range {
 }
 fn zero() -> Expr {
     Expr::from(0)
+}
+/// Most parts of a statement that are looked at. What is not looked at is not known, which is always a safe answer.
+const MOST: u32 = 200_000;
+/// A decision in progress: the assumptions used so far, and how many more parts may be looked at.
+struct Look {
+    used: Vec<Cond>,
+    left: u32,
 }
 impl Assumptions {
     pub fn new() -> Assumptions {
@@ -158,7 +168,7 @@ impl Assumptions {
         self.list.iter().any(|c| matches!(c.pred.args_if(sym::ELEMENT), Some([x, d]) if x.is(s) && d.is(sym::COMPLEXES)))
     }
     /// What the assumptions say about `e` itself.
-    fn told(&self, e: &Expr, r: &mut Range, used: &mut Vec<Cond>) {
+    fn told(&self, e: &Expr, r: &mut Range, look: &mut Look) {
         for c in &self.list {
             let mut hit = true;
             match (c.pred.head_sym(), c.pred.args()) {
@@ -209,18 +219,24 @@ impl Assumptions {
                 }
                 _ => hit = false,
             }
-            if hit && !used.contains(c) {
-                used.push(c.clone());
+            if hit && !look.used.contains(c) {
+                look.used.push(c.clone());
             }
         }
     }
-    fn range(&self, e: &Expr, used: &mut Vec<Cond>, d: u32) -> Range {
+    fn range(&self, e: &Expr, look: &mut Look, d: u32) -> Range {
         let mut r = Range::any();
-        if d > 40 {
+        // The same part may occur in many places, so the depth alone is no limit.
+        look.left = look.left.saturating_sub(1);
+        if d > 40 || look.left == 0 || !work::spend(8 + self.list.len() as u64 + look.used.len() as u64) {
             return r;
         }
         match e.node() {
-            Node::Int(_) | Node::Rat(_) => return Range::point(e.as_rat().unwrap()),
+            Node::Int(_) | Node::Rat(_) => {
+                let x = e.as_rat().unwrap();
+                work::spend((x.num().bits() + x.den().bits()) as u64 / 64);
+                return Range::point(x);
+            }
             Node::Real(x) => return Rat::from_f64(*x).map_or(r, Range::point),
             Node::Sym(s) => {
                 if let Some((a, b)) = match *s {
@@ -235,12 +251,12 @@ impl Assumptions {
                 if quod_expr::is_constant_sym(*s) {
                     return Range { nonzero: *s == sym::I, ..r };
                 }
-                self.told(e, &mut r, used);
+                self.told(e, &mut r, look);
                 if !r.real && !self.is_complex(*s) {
                     r.real = true;
                     let c = Cond { pred: Expr::fn2(sym::ELEMENT, e.clone(), Expr::symbol(sym::REALS)), why: Why::Default };
-                    if !used.contains(&c) {
-                        used.push(c);
+                    if !look.used.contains(&c) {
+                        look.used.push(c);
                     }
                 }
                 return r.tidy();
@@ -248,10 +264,10 @@ impl Assumptions {
             Node::Fn(h, a) => {
                 let Some(h) = h.as_sym() else { return r };
                 match (h, a) {
-                    (sym::PLUS, _) => r = a.iter().fold(Range::point(Rat::zero()), |s, x| s.add(&self.range(x, used, d + 1))),
-                    (sym::TIMES, _) => r = a.iter().fold(Range::point(Rat::from(1)), |s, x| s.mul(&self.range(x, used, d + 1))),
+                    (sym::PLUS, _) => r = a.iter().fold(Range::point(Rat::zero()), |s, x| s.add(&self.range(x, look, d + 1))),
+                    (sym::TIMES, _) => r = a.iter().fold(Range::point(Rat::from(1)), |s, x| s.mul(&self.range(x, look, d + 1))),
                     (sym::POWER, [b, x]) => {
-                        let q = self.range(b, used, d + 1);
+                        let q = self.range(b, look, d + 1);
                         match x.as_rat() {
                             Some(k) if k.is_int() => {
                                 let n = k.to_i64().unwrap_or(0);
@@ -276,7 +292,7 @@ impl Assumptions {
                                 }
                             }
                             _ => {
-                                let y = self.range(x, used, d + 1);
+                                let y = self.range(x, look, d + 1);
                                 if y.real && q.pos() {
                                     r = Range { lo: At(Rat::zero(), false), nonzero: true, ..Range::real() };
                                 } else if y.pos() && q.nonneg() {
@@ -286,17 +302,17 @@ impl Assumptions {
                         }
                     }
                     (sym::ABS, [u]) => {
-                        let q = self.range(u, used, d + 1);
+                        let q = self.range(u, look, d + 1);
                         r = Range { lo: At(Rat::zero(), true), nonzero: q.nonzero, int: q.int, ..Range::real() };
                     }
-                    (sym::SIN | sym::COS | sym::TANH, [u]) if self.range(u, used, d + 1).real => r = Range::between(-1, 1),
-                    (sym::COSH, [u]) if self.range(u, used, d + 1).real => r = Range::above(At(Rat::from(1), true)),
-                    (sym::EXP, [u]) if self.range(u, used, d + 1).real => r = Range::above(At(Rat::zero(), false)),
-                    (sym::LOG, [u]) if self.range(u, used, d + 1).pos() => r = Range::real(),
-                    (sym::ARCTAN, [u]) if self.range(u, used, d + 1).real => r = Range::between(-2, 2),
+                    (sym::SIN | sym::COS | sym::TANH, [u]) if self.range(u, look, d + 1).real => r = Range::between(-1, 1),
+                    (sym::COSH, [u]) if self.range(u, look, d + 1).real => r = Range::above(At(Rat::from(1), true)),
+                    (sym::EXP, [u]) if self.range(u, look, d + 1).real => r = Range::above(At(Rat::zero(), false)),
+                    (sym::LOG, [u]) if self.range(u, look, d + 1).pos() => r = Range::real(),
+                    (sym::ARCTAN, [u]) if self.range(u, look, d + 1).real => r = Range::between(-2, 2),
                     _ => {}
                 }
-                self.told(e, &mut r, used);
+                self.told(e, &mut r, look);
                 return r.tidy();
             }
             _ => {}
@@ -304,16 +320,16 @@ impl Assumptions {
         r
     }
     pub fn decide(&self, p: &Expr) -> Truth {
-        let mut used = vec![];
-        let v = self.kleene(p, &mut used);
-        let f = |pred: Expr| Fact { pred, used };
+        let mut look = Look { used: vec![], left: MOST };
+        let v = self.kleene(p, &mut look);
+        let f = |pred: Expr| Fact { pred, used: look.used };
         match v {
             Some(true) => Truth::Yes(f(p.clone())),
             Some(false) => Truth::No(f(Expr::fn1(sym::NOT, p.clone()))),
             None => Truth::Unknown,
         }
     }
-    fn kleene(&self, p: &Expr, used: &mut Vec<Cond>) -> Option<bool> {
+    fn kleene(&self, p: &Expr, look: &mut Look) -> Option<bool> {
         // Only connectives lead deeper from here, and nobody writes that many.
         if matches!(p.head_sym(), Some(sym::NOT | sym::AND | sym::OR)) && p.depth() > 1000 {
             return None;
@@ -322,22 +338,22 @@ impl Assumptions {
             return Some(p.is(sym::TRUE));
         }
         if let Some(c) = self.list.iter().find(|c| c.pred == *p) {
-            used.push(c.clone());
+            look.used.push(c.clone());
             return Some(true);
         }
-        let mark = used.len();
+        let mark = look.used.len();
         let r = match (p.head_sym()?, p.args()) {
-            (sym::NOT, [x]) => self.kleene(x, used).map(|b| !b),
+            (sym::NOT, [x]) => self.kleene(x, look).map(|b| !b),
             (sym::AND, v) => {
-                let r: Vec<_> = v.iter().map(|x| self.kleene(x, used)).collect();
+                let r: Vec<_> = v.iter().map(|x| self.kleene(x, look)).collect();
                 if r.contains(&Some(false)) { Some(false) } else if r.contains(&None) { None } else { Some(true) }
             }
             (sym::OR, v) => {
-                let r: Vec<_> = v.iter().map(|x| self.kleene(x, used)).collect();
+                let r: Vec<_> = v.iter().map(|x| self.kleene(x, look)).collect();
                 if r.contains(&Some(true)) { Some(true) } else if r.contains(&None) { None } else { Some(false) }
             }
             (sym::ELEMENT, [x, d]) => {
-                let r = self.range(x, used, 0);
+                let r = self.range(x, look, 0);
                 match d.as_sym()? {
                     sym::REALS if r.real => Some(true),
                     sym::INTEGERS if r.int => Some(true),
@@ -357,22 +373,22 @@ impl Assumptions {
                     // What cancelled in the difference has to be defined for the comparison to mean anything.
                     let (d, needs) = arith::sub(a, b)?;
                     for c in needs {
-                        match self.kleene(&c.pred, used) {
+                        match self.kleene(&c.pred, look) {
                             Some(true) => {}
                             Some(false) => {
-                                used.truncate(mark);
+                                look.used.truncate(mark);
                                 return None;
                             }
-                            None if used.contains(&c) => {}
-                            None => used.push(c),
+                            None if look.used.contains(&c) => {}
+                            None => look.used.push(c),
                         }
                     }
                     d
                 };
                 // For x > 1 decide x != 1 from what is said about x, and otherwise from the difference.
-                let mut r = self.range(&d, used, 0);
+                let mut r = self.range(&d, look, 0);
                 if r.real && !r.nonzero {
-                    let (x, y) = (self.range(a, used, 0), self.range(b, used, 0));
+                    let (x, y) = (self.range(a, look, 0), self.range(b, look, 0));
                     r.nonzero |= x.real && y.real && self.list.iter().any(|c| c.pred == Expr::fn2(sym::UNEQUAL, a.clone(), b.clone()));
                 }
                 match op {
@@ -395,7 +411,7 @@ impl Assumptions {
         };
         if r.is_none() {
             // Nothing was decided, so nothing was used.
-            used.truncate(mark);
+            look.used.truncate(mark);
         }
         r
     }

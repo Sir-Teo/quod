@@ -6,7 +6,7 @@ impl Kernel {
     pub(super) fn reads(&self, e: &Expr, names: &mut HashSet<Sym>) {
         let mut todo = vec![e.clone()];
         while let Some(e) = todo.pop() {
-            work::spend(e.size().min(1 << 20));
+            work::spend(8);
             e.visit(&mut |t| {
                 let Some(s) = t.as_sym().filter(|s| s.as_local().is_none() && names.insert(*s)) else { return true };
                 if let Some(d) = self.defs.get(s) {
@@ -132,7 +132,7 @@ impl Kernel {
         let mut seen: HashSet<(Expr, u8)> = HashSet::new();
         let mut found = false;
         while let Some((e, ends, here)) = todo.pop() {
-            work::spend(e.size().min(1 << 20));
+            work::spend(8);
             e.visit(&mut |t| {
                 let (jump, end) = match t.head_sym() {
                     Some(sym::THROW) => (THROW, 0),
@@ -176,11 +176,11 @@ impl Kernel {
     pub(super) fn effects(&self, e: &Expr, mut names: Option<&mut Vec<Sym>>) -> bool {
         // Slots belong to the frame that is running; those in definitions have no value now.
         let mut todo = vec![(e.clone(), true)];
-        let mut seen: Vec<Sym> = vec![];
+        let mut seen: HashSet<Sym> = HashSet::new();
         let mut found = false;
         while let Some((e, here)) = todo.pop() {
             let value = |s: Sym| s.as_local().map_or_else(|| Some(Expr::symbol(s)), |i| if here { self.env.get(self.at + i).cloned() } else { None });
-            work::spend(e.size().min(1 << 20));
+            work::spend(8);
             e.visit(&mut |t| {
                 if let Some(s) = t.head_sym().filter(|s| self.attrs(*s) & attr::ACTS != 0) {
                     found = true;
@@ -201,8 +201,7 @@ impl Kernel {
                     }
                     Some(v) => {
                         let s = v.as_sym().unwrap();
-                        if let Some(d) = self.defs.get(s).filter(|_| !seen.contains(&s)) {
-                            seen.push(s);
+                        if let Some(d) = self.defs.get(s).filter(|_| seen.insert(s)) {
                             let rules = d.down.iter().flat_map(|r| std::iter::once(&r.rhs).chain(&r.cond));
                             let all = d.own.iter().map(|o| &o.0).chain(d.lit.values().flatten().map(|l| &l.1)).chain(rules);
                             todo.extend(all.filter(|x| !x.is_atom() || x.as_sym().is_some()).map(|x| (x.clone(), false)));

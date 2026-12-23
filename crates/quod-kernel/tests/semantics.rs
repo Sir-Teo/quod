@@ -58,8 +58,8 @@ fn cases() {
             }
         }
     }
-    // Cases are added, never dropped.
-    assert!(done + waiting >= 237, "only {} cases are left", done + waiting);
     println!("{done} cases pass, {waiting} wait for later work");
     assert!(wrong.is_empty() && early.is_empty(), "\n{}", [wrong, early].concat().join("\n"));
+    // Cases are added, never dropped.
+    assert!(done + waiting >= 237, "only {} cases are left", done + waiting);
 }

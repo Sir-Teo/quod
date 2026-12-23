@@ -19,6 +19,39 @@ impl Rat {
         let (n, d) = if g.is_one() { (n, d) } else { (&n / &g, &d / &g) };
         if d.is_neg() { Rat { n: -n, d: -d } } else { Rat { n, d } }
     }
+    /// `new`, charged to the meter as it goes. `None` when the budget is gone: see `Int::try_mul`.
+    pub fn try_new(n: Int, d: Int) -> Option<Rat> {
+        if n.to_i64().is_some() && d.to_i64().is_some() {
+            return Some(Rat::new(n, d));
+        }
+        let g = n.try_gcd(&d)?;
+        let (n, d) = (n.over(&g), d.over(&g));
+        Some(if d.is_neg() { Rat { n: -n, d: -d } } else { Rat { n, d } })
+    }
+    pub fn try_add(&self, o: &Rat) -> Option<Rat> {
+        if self.is_int() && o.is_int() {
+            return crate::work::spend(self.n.bits().max(o.n.bits()) as u64 / 64).then(|| self + o);
+        }
+        // Both are in lowest terms, so only a common factor of the denominators can cancel. It is often small.
+        let g = self.d.try_gcd(&o.d)?;
+        let (a, b) = (self.d.over(&g), o.d.over(&g));
+        let n = self.n.try_mul(&b)? + o.n.try_mul(&a)?;
+        let h = n.try_gcd(&g)?;
+        Some(Rat { n: n.over(&h), d: a.try_mul(&o.d.over(&h))? })
+    }
+    pub fn try_mul(&self, o: &Rat) -> Option<Rat> {
+        let (g, h) = (self.n.try_gcd(&o.d)?, o.n.try_gcd(&self.d)?);
+        Some(Rat { n: self.n.over(&g).try_mul(&o.n.over(&h))?, d: self.d.over(&h).try_mul(&o.d.over(&g))? })
+    }
+    /// Not for a negative power of 0.
+    pub fn try_pow(&self, e: i64) -> Option<Rat> {
+        let (n, d) = (self.n.try_pow(e.unsigned_abs())?, self.d.try_pow(e.unsigned_abs())?);
+        if e >= 0 {
+            return Some(Rat { n, d });
+        }
+        assert!(!n.is_zero(), "zero denominator");
+        Some(if n.is_neg() { Rat { n: -d, d: -n } } else { Rat { n: d, d: n } })
+    }
     /// n / 10^k in lowest terms, without a general gcd.
     pub fn decimal(mut n: Int, mut k: u64) -> Rat {
         let mut d = Int::from(10).pow(k);
@@ -219,6 +252,18 @@ mod tests {
         assert_eq!(Rat::decimal(Int::from(-1250), 4), Rat::frac(-1, 8));
         assert_eq!(Rat::decimal(Int::from(3), 1), Rat::frac(3, 10));
         assert_eq!(Rat::new(Int::from(10).pow(300), Int::from(10).pow(299) * Int::from(3)).to_f64(), 10.0 / 3.0);
+    }
+    #[test]
+    fn metered_forms_agree() {
+        let v: Vec<Rat> = [(1, 1), (-3, 7), (5, 6), (-8, 1)].map(|(a, b)| Rat::frac(a, b).pow(13)).into_iter().chain([Rat::zero(), Rat::frac(-3, 4).pow(300), Rat::frac(9, 2).pow(-200)]).collect();
+        for a in &v {
+            for b in &v {
+                assert_eq!((a.try_add(b).unwrap(), a.try_mul(b).unwrap()), (a + b, a * b));
+            }
+            for e in [-3, -2, 0, 1, 5].into_iter().filter(|e| *e >= 0 || !a.is_zero()) {
+                assert_eq!(a.try_pow(e).unwrap(), a.pow(e));
+            }
+        }
     }
     /// Correct rounding, also beside a tie and among the smallest numbers.
     #[test]

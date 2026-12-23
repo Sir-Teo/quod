@@ -42,30 +42,12 @@ const FUNCTIONS: &[Function] = &[
 
 fn sqrt(cx: &mut Cx, a: &[Expr]) -> R {
     let half = Expr::frac(1, 2);
-    if let Some(r) = a[0].as_int().filter(|n| !n.is_neg()).map(|n| n.root(2)) {
-        if &r * &r == *a[0].as_int().unwrap() {
-            return Ok(Out::Done(Expr::int(r)));
-        }
-    }
-    if let Some([b, n]) = a[0].args_if(sym::POWER) {
-        // True for real b, which the result then depends on.
-        if n.is_int(2) && cx.decide(&Expr::fn2(sym::ELEMENT, b.clone(), Expr::symbol(sym::REALS))) == Some(true) {
-            return Ok(Out::Eval(Expr::fn1(sym::ABS, b.clone())));
-        }
-    }
-    Ok(arith::power(cx, &a[0], &half)?.map_or(Out::Eval(Expr::fn2(sym::POWER, a[0].clone(), half)), Out::Done))
+    Ok(arith::power(cx, &a[0], &half)?.map_or_else(|| Out::Eval(Expr::fn2(sym::POWER, a[0].clone(), half)), Out::Done))
 }
 fn abs(cx: &mut Cx, a: &[Expr]) -> R {
-    if let Some(r) = a[0].as_rat() {
-        return Ok(Out::Done(Expr::rat(r.abs())));
-    }
-    if cx.decide(&Expr::fn2(sym::GREATER_EQUAL, a[0].clone(), Expr::from(0))) == Some(true) {
-        return Ok(Out::Done(a[0].clone()));
-    }
-    if cx.decide(&Expr::fn2(sym::LESS, a[0].clone(), Expr::from(0))) == Some(true) {
-        return Ok(Out::Eval(Expr::fn2(sym::TIMES, Expr::from(-1), a[0].clone())));
-    }
-    Ok(Out::Same)
+    let v = arith::abs(cx, &a[0])?;
+    // Beside itself it says nothing new, and what was looked at does not matter.
+    Ok(if v.args_if(sym::ABS).is_some_and(|x| x == a) { Out::Same } else { Out::Done(v) })
 }
 fn exp(cx: &mut Cx, a: &[Expr]) -> R {
     match a[0].args_if(sym::LOG) {

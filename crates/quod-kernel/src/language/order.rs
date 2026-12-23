@@ -1,10 +1,11 @@
 //! Which definition is tried first: the more specific one, and of two that cannot be compared the older one.
 use crate::language::defs::Rule;
 use quod_expr::{flag, sym, Expr, Sym};
+use quod_num::work;
 use std::cmp::Ordering::{self, *};
 use std::sync::Arc;
 
-/// Put a rule where it belongs.
+/// Put a rule where it belongs. When the budget runs out on the way the result is worthless, and the caller has to look.
 pub(crate) fn insert(down: &mut Vec<Arc<Rule>>, r: Arc<Rule>) {
     let first = down.iter().position(|o| before(&r, o)).unwrap_or(down.len());
     let last = down.iter().rposition(|o| before(o, &r)).map_or(0, |k| k + 1);
@@ -15,6 +16,9 @@ pub(crate) fn insert(down: &mut Vec<Arc<Rule>>, r: Arc<Rule>) {
         let mut old = std::mem::take(down);
         old.sort_by_key(|r| r.age);
         while !old.is_empty() {
+            if !work::spend(old.len() as u64) {
+                return;
+            }
             let k = (0..old.len()).find(|k| !old.iter().any(|o| before(o, &old[*k]))).unwrap_or(0);
             down.push(old.remove(k));
         }
@@ -95,6 +99,7 @@ fn blank(p: &Expr) -> Option<Option<&Expr>> {
     matches!(p.head_sym(), Some(sym::BLANK | sym::BLANK_SEQ | sym::BLANK_NULL_SEQ)).then(|| p.args().first())
 }
 fn inner(p: &Expr, q: &Expr) -> Option<Ordering> {
+    work::spend(8);
     if p == q {
         return Some(Equal);
     }

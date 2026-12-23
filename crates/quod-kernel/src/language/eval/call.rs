@@ -1,5 +1,7 @@
 //! Calls of the functions of the table: arity, domain, numeric form, and what the result depends on.
 use super::*;
+use crate::arithmetic::arith;
+use quod_num::RealBall;
 
 impl Kernel {
     pub(super) fn builtin(&mut self, e: Expr, h: Sym, base: usize) -> R<Act> {
@@ -82,9 +84,15 @@ impl Kernel {
                     }
                 }
             }
-            if let (Ok(Out::Same), Some(y)) = (&out, numeric.and_then(|f| machine(f, a))) {
-                self.cx.used = self.cx.machine.clone();
-                out = Ok(Out::Done(Expr::real(y)));
+            if let (Ok(Out::Same), Some(f)) = (&out, numeric) {
+                match machine(f, a) {
+                    Machine::Value(y) => {
+                        self.cx.used = self.cx.machine.clone();
+                        out = Ok(Out::Done(Expr::real(y)));
+                    }
+                    Machine::Small => out = arith::small(&Cx::bare()),
+                    Machine::Nothing => {}
+                }
             }
             if let Ok(Out::Same) = out {
                 return Ok(self.rebuild(Expr::symbol(h), Some(&e), base));
@@ -154,11 +162,41 @@ impl Kernel {
         Ok(Act::Eval(v))
     }
 }
+enum Machine {
+    Value(f64),
+    /// There is a value, or there may be one, and it is too close to 0 for a machine number.
+    Small,
+    Nothing,
+}
 /// A numeric function of numbers, at least one of them a machine number.
-fn machine(f: &dyn quod_code::Numeric, a: &[Expr]) -> Option<f64> {
+fn machine(f: &dyn quod_code::Numeric, a: &[Expr]) -> Machine {
     if !a.iter().any(|x| x.as_real().is_some()) {
-        return None;
+        return Machine::Nothing;
     }
-    let x = a.iter().map(|x| x.as_real().or_else(|| x.as_rat().map(|r| r.to_f64()))).collect::<Option<Vec<f64>>>()?;
-    Some(f.real(&x)).filter(|y| y.is_finite() && x.iter().all(|x| x.is_finite()))
+    let mut x = vec![];
+    for e in a {
+        let exact = e.as_rat();
+        let Some(y) = e.as_real().or_else(|| exact.as_ref().map(|r| r.to_f64())) else { return Machine::Nothing };
+        if y.abs() < f64::MIN_POSITIVE && exact.is_some_and(|r| !r.is_zero()) {
+            return Machine::Small;
+        }
+        x.push(y);
+    }
+    if x.iter().any(|x| !x.is_finite()) {
+        return Machine::Nothing;
+    }
+    let y = f.real(&x);
+    if y.abs() >= f64::MIN_POSITIVE && y.is_finite() {
+        return Machine::Value(y);
+    }
+    // The author promised that 0 means 0. It is believed only with a second opinion, because what follows from it (that a
+    // quotient is infinite, that a branch is taken) is wrong in kind and not in the last digit.
+    let ball = f.ball(&x.iter().map(|x| RealBall::f64(*x)).collect::<Vec<_>>());
+    match ball {
+        Some(b) if y == 0.0 && b.is_zero() => Machine::Value(0.0),
+        Some(b) if y.is_nan() && b.bounds().is_none_or(|(lo, hi)| lo.to_f64().abs().max(hi.to_f64().abs()) >= f64::MIN_POSITIVE) => Machine::Nothing,
+        None if y.is_nan() => Machine::Nothing,
+        _ if y.is_infinite() => Machine::Nothing,
+        _ => Machine::Small,
+    }
 }

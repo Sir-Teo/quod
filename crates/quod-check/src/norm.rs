@@ -366,7 +366,7 @@ impl Norm {
     /// Polynomial product within the work limit.
     fn pm(&self, a: &Poly, b: &Poly) -> R<Poly> {
         self.spend(a.len() * b.len() * Norm::weight(a, b))?;
-        self.fits(a.mul(b))
+        self.fits(a.try_mul(b).ok_or(Stop::Unknown)?)
     }
     /// Cost of one coefficient product, in units of a product of short ones.
     fn weight(a: &Poly, b: &Poly) -> usize {
@@ -380,7 +380,7 @@ impl Norm {
     }
     fn spend(&self, n: usize) -> R<()> {
         self.work.set(self.work.get().saturating_add(n + 1));
-        if self.work.get() > MAX_WORK { Err(Stop::Unknown) } else { Ok(()) }
+        if self.work.get() > MAX_WORK || !quod_num::work::spend(32 * (n as u64 + 1)) { Err(Stop::Unknown) } else { Ok(()) }
     }
     fn fits(&self, p: Poly) -> R<Poly> {
         let big = |r: &Rat| r.num().bits() > MAX_BITS || r.den().bits() > MAX_BITS;
@@ -453,7 +453,7 @@ impl Norm {
         }
         if d.as_constant().is_none() {
             self.spend(n.len() * d.len() * Norm::weight(&n, &d))?;
-            if let Some(q) = n.div_exact(&d) {
+            if let Some(q) = n.try_div(&d) {
                 return Ok(Frac { n: q, d: Poly::one() });
             }
         }
@@ -465,10 +465,10 @@ impl Norm {
             return self.make(a.n.add(&b.n), a.d.clone());
         }
         self.spend(a.d.len() * b.d.len() * Norm::weight(&a.d, &b.d))?;
-        if let Some(q) = a.d.div_exact(&b.d) {
+        if let Some(q) = a.d.try_div(&b.d) {
             return self.make(a.n.add(&self.pm(&b.n, &q)?), a.d.clone());
         }
-        if let Some(q) = b.d.div_exact(&a.d) {
+        if let Some(q) = b.d.try_div(&a.d) {
             return self.make(self.pm(&a.n, &q)?.add(&b.n), b.d.clone());
         }
         self.make(self.pm(&a.n, &b.d)?.add(&self.pm(&b.n, &a.d)?), self.pm(&a.d, &b.d)?)

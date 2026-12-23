@@ -29,7 +29,7 @@ pub struct Limits {
     /// reports are held to it.
     pub bytes: Option<u64>,
     pub cancel: Option<Arc<AtomicBool>>,
-    /// Asked every few million units: true when time is up. The host supplies the clock, so a browser can use its own.
+    /// Asked every few million units, and every 65,536 charges however small: true when time is up. The host supplies the clock, so a browser can use its own.
     pub late: Option<Arc<dyn Fn() -> bool + Send + Sync>>,
     /// Asked at the same time and at the start: how many bytes the process uses. It catches memory taken in pieces too
     /// small to reserve. Neither question may be answered by a computation that is itself limited; they run outside.
@@ -43,13 +43,13 @@ struct Pool {
     held: Arc<AtomicU64>,
 }
 impl Pool {
-    fn interrupted(&self) -> Option<(Why, String)> {
+    fn interrupted(&self, memory: bool) -> Option<(Why, String)> {
         let l = &self.lim;
         if l.cancel.as_ref().is_some_and(|c| c.load(Relaxed)) {
             Some((Why::Cancelled, "Stopped".into()))
         } else if l.late.as_ref().is_some_and(|f| f()) {
             Some((Why::Time, "This computation was stopped because it took too long".into()))
-        } else if l.used.as_ref().zip(self.most).is_some_and(|(f, b)| f() > b) {
+        } else if memory && l.used.as_ref().zip(self.most).is_some_and(|(f, b)| f() > b) {
             Some((Why::Memory, TOO_MUCH.into()))
         } else {
             None
@@ -109,9 +109,14 @@ impl Scope {
 }
 const ENDLESS: u64 = 1 << 62;
 const LOOK_EVERY: u64 = 1 << 22;
+/// Also look at the clock and the stop button after this many charges, however small: what a charge stands for may take
+/// longer than it says. Memory is asked for less often, because the answer takes longer.
+const LOOK_CALLS: u32 = 1 << 16;
 thread_local! {
     /// Units until the slow path has to look at anything else. Zero after a stop.
     static SLICE: Cell<u64> = const { Cell::new(u64::MAX) };
+    /// Charges until the next look, and looks until memory is asked for.
+    static CALLS: Cell<(u32, u32)> = const { Cell::new((LOOK_CALLS, 0)) };
     static SCOPE: RefCell<Scope> = const { RefCell::new(FREE) };
     static PREC: Cell<u32> = const { Cell::new(64) };
 }
@@ -134,15 +139,19 @@ fn aside<T>(f: impl FnOnce() -> T) -> T {
 /// Charge `n` units; false once the computation should stop. Cheap enough for inner loops.
 #[inline]
 pub fn spend(n: u64) -> bool {
-    let k = SLICE.get();
-    if k > n {
+    let (k, (calls, looks)) = (SLICE.get(), CALLS.get());
+    if k > n && calls > 0 {
         SLICE.set(k - n);
+        CALLS.set((calls - 1, looks));
         return true;
     }
     slow(n)
 }
 #[cold]
 fn slow(n: u64) -> bool {
+    // With the slice used up everything is looked at, otherwise memory every sixteenth time.
+    let looks = if SLICE.get() > n { CALLS.get().1 } else { 0 };
+    CALLS.set((LOOK_CALLS, looks.checked_sub(1).unwrap_or(16)));
     let pool = SCOPE.with(|s| {
         let s = s.borrow();
         if s.why.is_some() { None } else { Some(s.pool.clone()) }
@@ -152,7 +161,7 @@ fn slow(n: u64) -> bool {
         SLICE.set(u64::MAX);
         return true;
     };
-    let stop = aside(|| pool.interrupted());
+    let stop = aside(|| pool.interrupted(looks == 0));
     SCOPE.with(|s| {
         let s = &mut *s.borrow_mut();
         // Pay out of the slice first, then slice by slice.
@@ -240,7 +249,7 @@ pub fn within<T>(lim: Limits, f: impl FnOnce() -> T) -> Ran<T> {
                 old.rest = old.rest.saturating_sub(self.1 - inner.rest.min(self.1));
                 // If the inner computation was stopped by our own button or clock, so are we.
                 if old.why.is_none() && matches!(inner.why, Some((Why::Cancelled | Why::Time | Why::Memory, _))) {
-                    old.why = aside(|| p.interrupted());
+                    old.why = aside(|| p.interrupted(true));
                 }
                 SLICE.set(0);
                 if old.why.is_none() {
@@ -432,6 +441,10 @@ mod tests {
         });
         assert!(r.value < 10 && r.why.unwrap().0 == Why::Cancelled);
         let r = within(Limits { late: Some(Arc::new(|| true)), ..Limits::default() }, || while spend(1 << 20) {});
+        assert_eq!(r.why.unwrap().0, Why::Time);
+        // Work that is charged too little is stopped as well, and the number of units stays what was charged.
+        let r = within(Limits { late: Some(Arc::new(|| true)), ..Limits::default() }, || (0..1 << 21).take_while(|_| spend(1)).count() as u64);
+        assert!(r.value <= LOOK_CALLS as u64 + 1 && r.units.abs_diff(r.value) <= 1, "{} {}", r.value, r.units);
         assert_eq!(r.why.unwrap().0, Why::Time);
         // 50 bytes more at every look.
         let grows = AtomicU64::new(1000);

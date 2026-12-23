@@ -67,12 +67,31 @@ struct Data {
     partial: bool,
     /// What element `k` of a list needs on top of all this.
     parts: Option<Arc<[Prov]>>,
+    /// How many `parts` there are inside each other. Never more than `DEEPEST`.
+    deep: u32,
 }
-const PLAIN: Data = Data { conds: vec![], basis: Basis::Exact, sources: vec![], proofs: vec![], partial: false, parts: None };
+const PLAIN: Data = Data { conds: vec![], basis: Basis::Exact, sources: vec![], proofs: vec![], partial: false, parts: None, deep: 0 };
+/// In lists nested deeper than this nobody is told which element needs what: everything here is done by recursion, and
+/// lists may be nested without limit.
+const DEEPEST: u32 = 16;
 /// `None` is "nothing to declare", so the common case costs one null check.
 #[derive(Clone, Default, Debug, PartialEq)]
 pub struct Prov(Option<Arc<Data>>);
 
+impl Data {
+    /// How many things there are to look at when it is copied or joined.
+    fn size(&self) -> u64 {
+        (1 + self.conds.len() + self.proofs.len() + self.sources.len() + self.parts.as_ref().map_or(0, |p| p.len())) as u64
+    }
+    /// The same without `parts`.
+    fn flat(&self) -> Data {
+        Data { parts: None, deep: 0, ..self.clone() }
+    }
+}
+/// What `Data::deep` is above these parts.
+fn depth(parts: &[Prov]) -> u32 {
+    1 + parts.iter().map(|p| p.0.as_ref().map_or(0, |d| d.deep)).max().unwrap_or(0)
+}
 impl Prov {
     pub const NONE: Prov = Prov(None);
     fn of(d: Data) -> Prov {
@@ -100,12 +119,22 @@ impl Prov {
     }
     /// For a list whose elements depend on different things.
     pub fn list(parts: Vec<Prov>) -> Prov {
-        if parts.iter().all(Prov::is_none) { Prov::NONE } else { Prov(Some(Arc::new(Data { parts: Some(parts.into()), ..PLAIN }))) }
+        if parts.iter().all(Prov::is_none) {
+            return Prov::NONE;
+        }
+        let parts: Arc<[Prov]> = if depth(&parts) > DEEPEST { parts.iter().map(Prov::whole).collect() } else { parts.into() };
+        Prov(Some(Arc::new(Data { deep: depth(&parts), parts: Some(parts), ..PLAIN })))
+    }
+    fn charge(&self) {
+        if let Some(d) = &self.0 {
+            work::spend(4 * d.size());
+        }
     }
     /// Everything any element depends on, without saying which. What a function gets that does not look at elements.
     pub fn whole(&self) -> Prov {
         let Some(parts) = self.0.as_ref().and_then(|d| d.parts.as_ref()) else { return self.clone() };
-        let mut r = Prov::of(Data { parts: None, ..(**self.0.as_ref().unwrap()).clone() });
+        self.charge();
+        let mut r = Prov::of(self.0.as_ref().unwrap().flat());
         parts.iter().for_each(|p| r.join(&p.whole()));
         r
     }
@@ -113,13 +142,15 @@ impl Prov {
     pub fn part(&self, k: usize) -> Prov {
         let Some(d) = &self.0 else { return Prov::NONE };
         let Some(parts) = &d.parts else { return self.clone() };
+        // Not for `parts`, which is shared and not copied.
+        work::spend(1 + d.conds.len() as u64);
         let mut r = parts.get(k).cloned().unwrap_or_default();
-        r.join(&Prov::of(Data { parts: None, ..(**d).clone() }));
+        r.join(&Prov::of(d.flat()));
         r
     }
     /// What the list depends on as a list, its length for instance, and not because of one of its elements.
     pub(crate) fn level(&self) -> Prov {
-        if self.has_parts() { Prov::of(Data { parts: None, ..(**self.0.as_ref().unwrap()).clone() }) } else { self.clone() }
+        self.0.as_ref().filter(|d| d.parts.is_some()).map_or_else(|| self.clone(), |d| Prov::of(d.flat()))
     }
     pub fn has_parts(&self) -> bool {
         self.0.as_ref().is_some_and(|d| d.parts.is_some())
@@ -135,6 +166,7 @@ impl Prov {
         if Arc::ptr_eq(a, b) {
             return;
         }
+        work::spend(4 * (a.size() + b.size()));
         let parts = match (&a.parts, &b.parts) {
             (Some(p), Some(q)) if p.len() == q.len() => Some(p.iter().zip(q.iter()).map(|(x, y)| x.clone().and(y)).collect::<Arc<[Prov]>>()),
             // Different shapes: this is not one list any more.
@@ -149,6 +181,7 @@ impl Prov {
             return;
         }
         let a = Arc::make_mut(a);
+        a.deep = parts.as_ref().map_or(0, |p| depth(p));
         a.parts = parts;
         a.basis = a.basis.min(b.basis);
         a.partial |= b.partial;
@@ -201,16 +234,19 @@ impl Prov {
     }
     /// Take out the conditions for which `f` holds.
     pub(crate) fn split(self, f: &dyn Fn(&Expr) -> bool) -> (Vec<Expr>, Prov) {
+        self.charge();
         let Some(d) = self.0.as_ref().filter(|d| d.conds.iter().any(|c| f(&c.pred))) else { return (vec![], self) };
         let (out, conds): (Vec<Cond>, Vec<Cond>) = d.conds.iter().cloned().partition(|c| f(&c.pred));
         (out.into_iter().map(|c| c.pred).collect(), Prov::of(Data { conds, ..(**d).clone() }))
     }
     /// The same without the conditions, which the evaluator is about to look at again.
     pub(crate) fn unconditional(&self) -> Prov {
+        self.charge();
         self.0.as_ref().map_or(Prov::NONE, |d| Prov::of(Data { conds: vec![], ..(**d).clone() }))
     }
     /// The same, for a value that the checker vouched for: how it was found no longer matters, what it needs does.
     pub(crate) fn vouched(&self) -> Prov {
+        self.charge();
         self.0.as_ref().map_or(Prov::NONE, |d| Prov::of(Data { basis: Basis::Exact, ..(**d).clone() }))
     }
 }
@@ -219,7 +255,6 @@ fn missing(a: &[Cond], b: &[Cond]) -> Vec<Cond> {
     if a.len() * b.len() < 256 {
         return b.iter().filter(|c| !a.contains(c)).cloned().collect();
     }
-    work::spend(4 * (a.len() + b.len()) as u64);
     let have: HashSet<&Cond> = a.iter().collect();
     b.iter().filter(|c| !have.contains(c)).cloned().collect()
 }
@@ -324,5 +359,8 @@ mod tests {
         assert_eq!((p.part(0).basis(), p.part(1).basis()), (Basis::Machine, Basis::Machine));
         assert!(p.part(1).whole().conds().is_empty() && p.whole().conds().len() == 1);
         assert_eq!(std::mem::size_of::<Prov>(), 8);
+        // However deep the lists are nested, this is not.
+        let deep = (0..100_000).fold(c("a"), |p, _| Prov::list(vec![p, c("b")]));
+        assert_eq!((deep.whole().conds().len(), deep.part(1).conds().len()), (2, 1));
     }
 }

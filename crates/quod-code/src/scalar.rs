@@ -43,9 +43,33 @@ pub trait Scalar: Clone {
         if n < 0 { r?.recip() } else { r }
     }
 }
+/// `y`, for a value that is not 0. Machine numbers below 2^-1022 have fewer digits, and then none: nothing may be computed
+/// from such a number as if it were the value, so it becomes "no value".
+///
+/// ```
+/// assert!(quod_code::nonzero((-1000f64).exp()).is_nan() && quod_code::nonzero(0.5) == 0.5);
+/// ```
+#[inline]
+pub fn nonzero(y: f64) -> f64 {
+    if y.abs() < f64::MIN_POSITIVE { f64::NAN } else { y }
+}
+#[inline]
+fn product(a: f64, b: f64) -> f64 {
+    let y = a * b;
+    if y.abs() < f64::MIN_POSITIVE && a != 0.0 && b != 0.0 { f64::NAN } else { y }
+}
+/// `a b + c d`. That the products cancel is no loss.
+fn products(a: f64, b: f64, c: f64, d: f64) -> f64 {
+    let y = a * b + c * d;
+    if y.abs() < f64::MIN_POSITIVE && (product(a, b).is_nan() || product(c, d).is_nan()) { f64::NAN } else { y }
+}
+/// `r E^(I t)` for `r` > 0.
+pub(crate) fn polar(r: f64, t: f64) -> C64 {
+    c64(product(nonzero(r), t.cos()), product(nonzero(r), t.sin()))
+}
 impl Scalar for f64 {
     fn rat(r: &Rat) -> Option<f64> {
-        Some(r.to_f64())
+        Some(if r.is_zero() { 0.0 } else { nonzero(r.to_f64()) })
     }
     fn real(x: f64) -> Option<f64> {
         Some(x)
@@ -54,13 +78,16 @@ impl Scalar for f64 {
         self + o
     }
     fn mul(&self, o: &f64) -> f64 {
-        self * o
+        product(*self, *o)
     }
     fn recip(&self) -> Option<f64> {
-        (*self != 0.0).then(|| 1.0 / self)
+        (*self != 0.0).then(|| nonzero(1.0 / self))
     }
     fn pow(&self, o: &f64) -> Option<f64> {
-        (*self != 0.0 || *o != 0.0).then(|| if *o == 0.5 && *self >= 0.0 { self.sqrt() } else { self.powf(*o) })
+        if *self == 0.0 {
+            return (*o > 0.0).then_some(0.0);
+        }
+        Some(nonzero(if *o == 0.5 && *self > 0.0 { self.sqrt() } else { self.powf(*o) }))
     }
     fn call(f: &dyn Numeric, x: &[f64]) -> Option<f64> {
         Some(f.real(x))
@@ -115,7 +142,7 @@ impl Scalar for Iv {
 }
 impl Scalar for C64 {
     fn rat(r: &Rat) -> Option<C64> {
-        Some(r.to_f64().into())
+        Some(<f64 as Scalar>::rat(r)?.into())
     }
     fn real(x: f64) -> Option<C64> {
         Some(x.into())
@@ -124,20 +151,22 @@ impl Scalar for C64 {
         *self + *o
     }
     fn mul(&self, o: &C64) -> C64 {
-        *self * *o
+        c64(products(self.re, o.re, -self.im, o.im), products(self.re, o.im, self.im, o.re))
     }
     fn recip(&self) -> Option<C64> {
-        (!self.is_zero()).then(|| c64(1.0, 0.0) / *self)
+        let r = c64(1.0, 0.0) / *self;
+        let part = |y: f64, x: f64| if x == 0.0 { 0.0 } else { nonzero(y) };
+        (!self.is_zero()).then(|| c64(part(r.re, self.re), part(r.im, self.im)))
     }
     fn pow(&self, o: &C64) -> Option<C64> {
         if self.is_zero() {
             return (o.re > 0.0).then(|| c64(0.0, 0.0));
         }
         if self.im == 0.0 && o.im == 0.0 && (self.re > 0.0 || o.re.fract() == 0.0) {
-            return Some(self.re.powf(o.re).into());
+            return Some(nonzero(self.re.powf(o.re)).into());
         }
         let w = *o * ln(*self);
-        Some(C64::cis(w.im).scale(w.re.exp()))
+        Some(polar(w.re.exp(), w.im))
     }
     fn call(f: &dyn Numeric, x: &[C64]) -> Option<C64> {
         f.complex(x)

@@ -21,7 +21,10 @@ impl Kernel {
         self.ver = t.ver;
         while let Some(r) = t.rules.get(t.k).cloned() {
             t.k += 1;
+            let n = (self.vals.len() - base) as u64;
+            self.cx.spend(4 + n + r.slots as u64)?;
             let Some(tests) = &r.simple else {
+                self.cx.spend(8 * n)?;
                 let call = Expr::apply(t.e.head().clone(), self.vals[base..].to_vec());
                 let mut m = Matcher::default();
                 m.start(&r.prog, &call);
@@ -176,6 +179,7 @@ impl Kernel {
         if n < l.params as usize {
             return self.cx.refuse(Kind::Input, format!("This function needs {} arguments but got {n}", l.params));
         }
+        self.cx.spend(l.slots as u64)?;
         let start = self.env.len();
         self.vals.truncate(base + l.params as usize);
         self.vprov.truncate(base + l.params as usize);

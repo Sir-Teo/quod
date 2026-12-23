@@ -117,6 +117,11 @@ pub(crate) fn scopes(e: &Expr, names: &[(Sym, u32)], next: &mut u32) -> Expr {
         _ => bind(e, names),
     }
 }
+/// Was this `Module` or `With` made by `scopes`? The same with three arguments may also have been typed.
+pub(crate) fn lowered(e: &Expr) -> bool {
+    let slot = |x: &Expr| x.as_sym().or_else(|| x.args_if(sym::SET)?.first()?.as_sym()).is_some_and(|s| s.as_local().is_some());
+    matches!(e.args(), [l, _, n] if l.is_list() && n.is_list() && l.len() == n.len() && l.args().iter().all(slot))
+}
 /// The parameters and body of `Function`, ready to run in a frame of `slots`.
 pub(crate) struct Lambda {
     pub params: u32,

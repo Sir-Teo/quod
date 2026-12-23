@@ -54,19 +54,27 @@ impl Kernel {
                 self.eprov.resize(start + l.slots as usize, Prov::NONE);
                 return self.enter(start, l.body.clone(), p, &Prov::NONE).map(Some);
             }
-            (sym::MODULE | sym::WITH, [_, _, _]) => self.with(e.clone(), 0, base as usize)?,
+            (sym::MODULE | sym::WITH, [_, _, _]) if lower::lowered(e) => self.with(e.clone(), 0, base as usize)?,
             (sym::WHILE, [t, ..]) if a.len() <= 2 => {
                 self.push(Frame::While { e: e.clone(), body: false, base })?;
                 Act::Eval(t.clone())
             }
-            (sym::DO | sym::TABLE | sym::SUM, [_, it]) if it.is_list() && !it.is_empty() => {
-                let v = it.args();
+            (sym::DO | sym::TABLE | sym::SUM, [_, it]) => {
+                let v = iterator(it);
+                if v.is_empty() {
+                    return self.cx.refuse(Kind::Input, "An iterator needs at least the number of rounds");
+                }
                 let bounds = if v.len() == 1 { v } else { &v[1..] };
                 let r = Expr::of(sym::SLOTS, bounds.to_vec());
                 self.push(Frame::Range { e: e.clone(), base })?;
                 Act::Eval(r)
             }
-            (sym::BLOCK, [l, body]) if l.is_list() => {
+            (sym::AND | sym::OR, []) => self.ret(Expr::bool(h == sym::AND), Prov::NONE),
+            (sym::BLOCK, [l, _]) => {
+                if !l.is_list() {
+                    return self.cx.refuse(Kind::Input, "Block needs a list of names");
+                }
+                self.cx.spend(32 * l.len() as u64)?;
                 let mut inits = vec![];
                 for x in l.args() {
                     let (s, init) = match x.args_if(sym::SET) {
@@ -79,7 +87,6 @@ impl Kernel {
                     }
                     inits.extend(init.cloned());
                 }
-                let _ = body;
                 self.push(Frame::Inits { e: e.clone() })?;
                 Act::Eval(Expr::of(sym::SLOTS, inits))
             }
@@ -111,6 +118,7 @@ impl Kernel {
             self.push(Frame::With { e, i: k as u32, base: base as u32 })?;
             return Ok(Act::Eval(r));
         }
+        self.cx.spend(16 * decl.len() as u64)?;
         let module = e.head().is(sym::MODULE);
         let n = decl.len() as u32;
         let first = if module { self.serials.take(n).map_or_else(|| self.no_names(), Ok)? } else { 0 };
@@ -214,18 +222,19 @@ impl Kernel {
         }
     }
     pub(super) fn range(&mut self, e: &Expr, r: &Expr, base: usize, add: Prov) -> R<Act> {
-        let it = e.args()[1].args();
+        let it = iterator(&e.args()[1]);
         let var = if it.len() > 1 { self.name(&it[0]) } else { None };
         if it.len() > 1 && var.is_none_or(|v| self.taken(v)) {
             return self.cx.refuse(Kind::Input, "The variable of an iterator must be a name that is not built in");
         }
         let int = |k: usize| r.args().get(k).and_then(|x| x.as_i64()).filter(|n| *n != i64::MIN);
-        if !(r.len() == 1 && r.args()[0].is_list()) && (r.len() > 3 || (0..r.len()).any(|k| int(k).is_none())) {
+        let items = var.is_some() && r.len() == 1 && r.args()[0].is_list();
+        if !items && (r.len() > 3 || (0..r.len()).any(|k| int(k).is_none())) {
             let shown = self.closed(&e.args()[1])?.0;
             return self.cx.refuse(Kind::Unsupported, format!("The range {shown} is not made of whole numbers"));
         }
         let it = match r.len() {
-            1 if r.args()[0].is_list() => Iter::Items { list: r.args()[0].clone(), k: 0 },
+            1 if items => Iter::Items { list: r.args()[0].clone(), k: 0 },
             1 => Iter::Int { next: 1, end: int(0).unwrap(), step: 1 },
             2 => Iter::Int { next: int(0).unwrap(), end: int(1).unwrap(), step: 1 },
             _ => Iter::Int { next: int(0).unwrap(), end: int(1).unwrap(), step: int(2).unwrap() },
@@ -252,4 +261,8 @@ impl Kernel {
         self.bound.extend(var);
         self.next_round(Box::new(Loop { what, var, saved, it, body, base: base as u32, top: base as u32, add, _room }))
     }
+}
+/// `{i, a, b}` without the braces; `n` alone is `{n}`.
+fn iterator(it: &Expr) -> &[Expr] {
+    if it.is_list() { it.args() } else { std::slice::from_ref(it) }
 }

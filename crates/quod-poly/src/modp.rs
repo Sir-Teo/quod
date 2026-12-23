@@ -194,8 +194,14 @@ pub fn coprime_image(a: &Poly, b: &Poly, v: usize) -> bool {
         // The leading coefficient must survive for the degree bound to hold.
         if *out.last().unwrap() == 0 { None } else { Some(out) }
     };
-    match (image(a), image(b)) {
-        (Some(x), Some(y)) => gcd(&x, &y, Q).len() == 1,
-        _ => false,
+    let (Some(mut x), Some(mut y)) = (image(a), image(b)) else { return false };
+    while !y.is_empty() {
+        // One step takes time with the product of the two lengths.
+        if !quod_num::work::spend(4 * (x.len().saturating_sub(y.len()) + 1) as u64 * y.len() as u64) {
+            return false;
+        }
+        let r = divrem(&x, &y, Q).1;
+        (x, y) = (y, r);
     }
+    x.len() == 1
 }

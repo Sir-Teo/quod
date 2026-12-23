@@ -3,9 +3,13 @@
 //! An `Expr` is 16 bytes. Machine-sized integers, machine reals and symbols live inside it. Everything else is one
 //! shared pointer. A compound node caches facts about itself that every algorithm asks for: its hash, its size and
 //! depth, which symbols it may contain, and whether it has already been evaluated.
+//!
+//! Walking, comparing and hashing charge the meter themselves, about one unit for each part they look at, because no
+//! caller can know how many parts that will be. They always finish and are right; the caller finds out at its own next
+//! charge that the budget is gone.
 use crate::symbol::{sym, Sym};
 use crate::{hash_int, mix};
-use quod_num::{Int, Rat};
+use quod_num::{work, Int, Rat};
 use std::cmp::Ordering;
 use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
@@ -242,6 +246,7 @@ impl Packed {
             return self.data.get(k);
         }
         let w: usize = self.shape[1..].iter().product();
+        work::spend(w as u64);
         Expr::packed(self.shape[1..].to_vec(), self.data.slice(k * w, (k + 1) * w))
     }
     fn tree(&self) -> &Expr {
@@ -888,7 +893,12 @@ impl Expr {
 impl Expr {
     fn hash_now(&self) -> Option<u64> {
         Some(match &self.0 {
-            Raw::Int(n) => hash_int(n),
+            Raw::Int(n) => {
+                if n.to_i64().is_none() {
+                    work::spend(n.bits() as u64 / 64);
+                }
+                hash_int(n)
+            }
             Raw::Real(x) => mix(2, x.to_bits()),
             Raw::Sym(s) => s.stable_hash(),
             Raw::Rat(r) => mix(mix(3, hash_int(r.num())), hash_int(r.den())),
@@ -905,6 +915,7 @@ impl Expr {
                 if h != 0 {
                     return Some(h);
                 }
+                work::spend(p.shape[0] as u64);
                 let mut h = mix(sym::LIST.stable_hash(), p.shape[0] as u64);
                 for k in 0..p.shape[0] {
                     h = mix(h, p.at(k).stable_hash());
@@ -931,6 +942,7 @@ impl Expr {
         loop {
             let (c, k, h) = st.last_mut().unwrap();
             if *k == 0 {
+                work::spend(1 + c.args.get().len() as u64);
                 match c.head.hash_now() {
                     Some(x) => {
                         *h = mix(x, c.args.get().len() as u64);
@@ -1013,6 +1025,7 @@ fn eq_top(x: &Expr, y: &Expr) -> Option<bool> {
             if a.shape != b.shape {
                 return Some(false);
             }
+            work::spend(a.data.len() as u64);
             match (&a.data, &b.data) {
                 (Data::F64(p), Data::F64(q)) => p.iter().zip(q).all(|(u, v)| u.to_bits() == v.to_bits()),
                 (Data::I64(p), Data::I64(q)) => p == q,
@@ -1032,7 +1045,14 @@ impl PartialEq for Expr {
         }
         let (Raw::Call(a), Raw::Call(b)) = (&self.plain().0, &o.plain().0) else { return false };
         if a.depth < DEEP && a.size < BIG {
-            return a.head == b.head && a.args.get().iter().zip(b.args.get()).all(|(x, y)| x == y);
+            fn small(x: &Expr, y: &Expr) -> bool {
+                eq_top(x, y).unwrap_or_else(|| matches!((&x.plain().0, &y.plain().0), (Raw::Call(a), Raw::Call(b)) if calls(a, b)))
+            }
+            fn calls(a: &Call, b: &Call) -> bool {
+                small(&a.head, &b.head) && a.args.get().iter().zip(b.args.get()).all(|(x, y)| small(x, y))
+            }
+            work::spend(a.size);
+            return calls(a, b);
         }
         // Large or deep: hash both once, then compare with an explicit stack, visiting each shared pair once.
         if self.stable_hash() != o.stable_hash() {
@@ -1044,6 +1064,7 @@ impl PartialEq for Expr {
             if (Arc::strong_count(a) > 1 || Arc::strong_count(b) > 1) && !seen.insert((Arc::as_ptr(a) as usize, Arc::as_ptr(b) as usize)) {
                 continue;
             }
+            work::spend(1 + a.args.get().len() as u64);
             for (x, y) in std::iter::once((&a.head, &b.head)).chain(a.args.get().iter().zip(b.args.get())) {
                 match eq_top(x, y) {
                     Some(true) => {}
@@ -1095,11 +1116,13 @@ impl Expr {
             }
         }
         if self.size() <= SMALL {
+            work::spend(self.size());
             return small(self, f);
         }
         let mut seen: std::collections::HashSet<usize> = Default::default();
         let mut todo = vec![self];
         while let Some(e) = todo.pop() {
+            work::spend(4 + e.size().min(SMALL));
             if e.size() <= SMALL {
                 small(e, f);
                 continue;
@@ -1157,6 +1180,7 @@ impl Expr {
             if d > DEEP {
                 return deep(e, memo, keep, f);
             }
+            work::spend(2 + a.len() as u64);
             let nh = go(h, d + 1, memo, keep, f);
             let mut changed = !same(&nh, h);
             let na: Vec<Expr> = a
@@ -1189,6 +1213,7 @@ impl Expr {
             loop {
                 let (e, done) = st.last_mut().unwrap();
                 let Node::Fn(h, a) = e.node() else { unreachable!() };
+                work::spend(2);
                 let v = if done.len() <= a.len() {
                     let x = if done.is_empty() { h } else { &a[done.len() - 1] };
                     if let Some(r) = keep(x) {
@@ -1251,6 +1276,7 @@ impl Expr {
         let mut seen: std::collections::HashSet<usize> = Default::default();
         let mut todo = vec![self];
         while let Some(e) = todo.pop() {
+            work::spend(4);
             match e.node() {
                 Node::Sym(s) if !crate::is_constant_sym(*s) && names.insert(*s) => v.push(e.clone()),
                 Node::Fn(_, a) => {
@@ -1329,6 +1355,7 @@ pub fn cmp(a: &Expr, b: &Expr) -> Ordering {
         if a.depth() > DEEP_ORDER || b.depth() > DEEP_ORDER {
             return cmp_deep(a, b);
         }
+        work::spend(4);
         // Equal parts may occur many times in a large expression; the order below would visit every occurrence.
         if a.size() > 64 && a.size() == b.size() && a == b {
             return Ordering::Equal;

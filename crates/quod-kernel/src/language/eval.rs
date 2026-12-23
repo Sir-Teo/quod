@@ -294,6 +294,8 @@ impl Kernel {
     }
     fn push_val(&mut self, v: Expr, p: Prov) {
         if v.head_sym() == Some(sym::SEQUENCE) {
+            // Too late to stop here; the next step sees it.
+            work::spend(4 * v.len() as u64);
             let p = p.whole();
             for x in v.args() {
                 self.vals.push(x.clone());
@@ -373,7 +375,11 @@ impl Kernel {
     }
     /// Has nothing changed that these conditions mention?
     fn settled(&self, p: &Prov) -> bool {
-        p.is_none() || p.whole().conds().iter().all(|c| self.defs.fresh(&c.pred))
+        p.is_none() || {
+            let p = p.whole();
+            work::spend(2 * p.conds().len() as u64);
+            p.conds().iter().all(|c| self.defs.fresh(&c.pred))
+        }
     }
     fn step(&mut self, e: Expr) -> R<Act> {
         self.cx.spend(16)?;
@@ -441,6 +447,7 @@ impl Kernel {
     /// `v` with conditions `p`, to be evaluated so that they are looked at again. Element by element where possible.
     fn again(&self, v: Expr, p: Prov) -> Expr {
         if p.has_parts() && v.is_list() {
+            work::spend(8 * v.len() as u64);
             return Expr::list((0..v.len()).map(|k| guard(v.at(k).unwrap(), p.part(k))).collect());
         }
         guard(v, p)
@@ -536,6 +543,11 @@ impl Kernel {
     }
     /// The arguments are in `vals[base..]`.
     fn apply(&mut self, e: Expr, base: usize, at: u32) -> R<Act> {
+        // Whatever happens to the arguments below, they are looked at and copied a few times.
+        let n = self.vals.len() - base;
+        if n > 2 {
+            self.cx.spend(16 * n as u64)?;
+        }
         let Some(h) = e.head().as_sym() else {
             if e.head().head_sym() == Some(sym::FUNCTION) {
                 let f = e.head().clone();
@@ -595,6 +607,8 @@ impl Kernel {
             }
         }
         if at & attr::ORDERLESS != 0 && !self.vals[base..].is_sorted_by(|a, b| quod_expr::cmp(a, b).is_le()) {
+            let n = self.vals.len() - base;
+            self.cx.spend(2 * n as u64 * n.ilog2() as u64)?;
             let mut v: Vec<(Expr, Prov)> = self.vals.drain(base..).zip(self.vprov.drain(base..)).collect();
             v.sort_by(|a, b| quod_expr::cmp(&a.0, &b.0));
             v.into_iter().for_each(|(v, p)| self.push_val(v, p));
@@ -613,6 +627,7 @@ impl Kernel {
             return Ok(self.ret(Expr::list(vec![]), p));
         }
         let ps = &self.vprov[base..];
+        self.cx.spend(8 * n as u64 * a.len() as u64)?;
         let row = |k: usize| a.iter().zip(ps).map(|(x, p)| if x.is_list() { guard(x.at(k).unwrap(), p.part(k)) } else { guard(x.clone(), p.clone()) }).collect();
         let r = Expr::list((0..n).map(|k| Expr::of(h, row(k))).collect());
         self.cut(base);
