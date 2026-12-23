@@ -732,13 +732,12 @@ impl Engine {
             ("NIntegrate", [b, sp]) => {
                 let Some([x, lo, hi]) = sp.args_of("List") else { return Ok(None) };
                 let (b, lo, hi) = (self.eval(b)?, self.eval(lo)?, self.eval(hi)?);
-                let lim = |e: &Expr| if is_neg_infinity(e) { Some(f64::NEG_INFINITY) } else { numeric::eval(e, &[]).map(|v| v.re) };
-                if let (Some(p), Some(r)) = (lim(&lo), lim(&hi)) {
-                    if let Some((v, _)) = numeric::quad(&b, x, p, r) {
-                        return some(Expr::real(v));
-                    }
-                }
-                return err("The numeric integral did not converge");
+                let lim = |e: &Expr| if is_neg_infinity(e) { Some(f64::NEG_INFINITY) } else { numeric::eval(e, &[]).filter(|v| v.im == 0.0).map(|v| v.re) };
+                let (Some(p), Some(r)) = (lim(&lo), lim(&hi)) else { return err("NIntegrate needs real numbers as limits") };
+                return match numeric::integral(&b, x, p, r) {
+                    Ok(q) => some(numeric::complex_expr(q.val)),
+                    Err(n) => err(n.reason(x)),
+                };
             }
             _ => {}
         }
@@ -773,7 +772,18 @@ impl Engine {
         let body = self.eval(b)?;
         let inert = Expr::call(h, vec![body.clone(), Expr::list(vec![k.clone(), lo.clone(), hi.clone()])]);
         if h == "Sum" {
-            return Ok(discrete::sum(&body, &k, &lo, &hi).unwrap_or(inert));
+            let v = discrete::sum(&body, &k, &lo, &hi);
+            // A closed form that the terms themselves contradict is no answer.
+            let fits = |v: &Expr| match lo.as_i64().filter(|_| hi.is_sym("Infinity") && body.variables().iter().all(|x| *x == k)) {
+                Some(lo) => match numeric::sum_infinite(&body, &k, lo) {
+                    Ok(q) => numeric::eval(v, &[]).is_none_or(|w| w.add(q.val.scale(-1.0)).abs() <= 10.0 * q.err + 1e-8 * q.mass) && !is_infinite(v),
+                    Err(numeric::NoQuad::Undefined(_)) => false,
+                    Err(numeric::NoQuad::Diverges(_)) => is_infinite(v) || v.is_sym("Indeterminate"),
+                    Err(_) => true,
+                },
+                None => true,
+            };
+            return Ok(v.filter(fits).unwrap_or(inert));
         }
         if body == k && lo.is_int(1) {
             return Ok(f("Factorial", &hi));
@@ -810,7 +820,7 @@ impl Engine {
             ("Integrate", [e, x]) => match x.args_of("List") {
                 Some([x, p, r]) => match integrate::definite(e, x, p, r) {
                     integrate::Definite::Value(v, ..) => some(v),
-                    integrate::Definite::Numeric(v) => some(Expr::real(v)),
+                    integrate::Definite::Numeric(q) => some(numeric::complex_expr(q.val)),
                     integrate::Definite::Diverges(m) => err(format!("This integral diverges: {m}")),
                     integrate::Definite::Unknown => Ok(None),
                 },
@@ -818,6 +828,11 @@ impl Engine {
             },
             ("Integrate", [e, rest @ .., last]) => {
                 // Innermost variable is the last one, as in the Wolfram Language.
+                if let Some([x, p, r]) = last.args_of("List") {
+                    if !integrate::holds_across(&integrate::definite_report(e, x, p, r).conditions, rest) {
+                        return Ok(None);
+                    }
+                }
                 let inner = self.eval(&Expr::call("Integrate", vec![e.clone(), last.clone()]))?;
                 let mut v = vec![inner];
                 v.extend_from_slice(rest);
@@ -836,6 +851,8 @@ impl Engine {
                     _ => series::Side::Both,
                 };
                 Ok(match series::limit(e, x, p, side) {
+                    // Values that persistently stay away from the claim refute it.
+                    Some(Ok(v)) if series::refuted(e, x, p, side, &v) => None,
                     Some(Ok(v)) => Some(v),
                     Some(Err(_)) => Some(s("Indeterminate")),
                     None => None,

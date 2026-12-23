@@ -4,6 +4,13 @@ use quod_expr::{Expr, Node};
 use quod_num::{Ball, Rat};
 use std::f64::consts::PI;
 
+mod enclose;
+mod quad;
+mod sums;
+pub use enclose::{cover, enclose_integral};
+pub use sums::sum_infinite;
+pub use quad::{integral, quad, NoQuad, Quad};
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct C {
     pub re: f64,
@@ -13,23 +20,23 @@ pub fn c(re: f64, im: f64) -> C {
     C { re, im }
 }
 impl C {
-    fn add(self, o: C) -> C {
+    pub fn add(self, o: C) -> C {
         c(self.re + o.re, self.im + o.im)
     }
-    fn mul(self, o: C) -> C {
+    pub fn mul(self, o: C) -> C {
         if self.im == 0.0 && o.im == 0.0 {
             return c(self.re * o.re, 0.0);
         }
         c(self.re * o.re - self.im * o.im, self.re * o.im + self.im * o.re)
     }
-    fn inv(self) -> C {
+    pub fn inv(self) -> C {
         if self.im == 0.0 {
             return c(1.0 / self.re, 0.0);
         }
         let d = self.re * self.re + self.im * self.im;
         c(self.re / d, -self.im / d)
     }
-    fn scale(self, k: f64) -> C {
+    pub fn scale(self, k: f64) -> C {
         c(self.re * k, self.im * k)
     }
     pub fn abs(self) -> f64 {
@@ -155,17 +162,20 @@ pub fn eval(e: &Expr, env: &[(Expr, C)]) -> Option<C> {
             return Some(b.pow(eval(&a[1], env)?));
         }
         ("Log", 2) => return Some(eval(&a[1], env)?.ln().mul(eval(&a[0], env)?.ln().inv())),
+        ("If", 2 | 3) => {
+            return eval(if truth(&a[0], env)? { &a[1] } else { a.get(2)? }, env);
+        }
         ("Max" | "Min", _) => {
-            let mut it = a.iter().map(|x| eval(x, env).map(|v| v.re));
+            let mut it = a.iter().map(|x| real_at(x, env));
             let first = it.next()??;
             return it.try_fold(first, |m, x| Some(if h == "Max" { m.max(x?) } else { m.min(x?) })).map(|v| c(v, 0.0));
         }
         ("Mod", 2) => {
-            let (x, y) = (eval(&a[0], env)?.re, eval(&a[1], env)?.re);
+            let (x, y) = (real_at(&a[0], env)?, real_at(&a[1], env)?);
             return Some(c(x - (x / y).floor() * y, 0.0));
         }
         ("Binomial", 2) => {
-            let (n, k) = (eval(&a[0], env)?.re, eval(&a[1], env)?.re);
+            let (n, k) = (real_at(&a[0], env)?, real_at(&a[1], env)?);
             return Some(c(gamma(n + 1.0) / gamma(k + 1.0) / gamma(n - k + 1.0), 0.0));
         }
         (_, 1) => {}
@@ -217,6 +227,76 @@ pub fn eval(e: &Expr, env: &[(Expr, C)]) -> Option<C> {
         _ => return None,
     })
 }
+fn real_at(e: &Expr, env: &[(Expr, C)]) -> Option<f64> {
+    eval(e, env).filter(|v| v.im == 0.0).map(|v| v.re)
+}
+/// A comparison of real numbers, or a combination of them.
+pub fn truth(e: &Expr, env: &[(Expr, C)]) -> Option<bool> {
+    let a = e.args();
+    let chain = |f: &dyn Fn(f64, f64) -> bool| {
+        let v: Vec<f64> = a.iter().map(|t| real_at(t, env)).collect::<Option<_>>()?;
+        Some(v.windows(2).all(|w| f(w[0], w[1])))
+    };
+    match e.head_name() {
+        Some("Less") => chain(&|a, b| a < b),
+        Some("LessEqual") => chain(&|a, b| a <= b),
+        Some("Greater") => chain(&|a, b| a > b),
+        Some("GreaterEqual") => chain(&|a, b| a >= b),
+        Some("And") => a.iter().try_fold(true, |s, t| Some(s & truth(t, env)?)),
+        Some("Or") => a.iter().try_fold(false, |s, t| Some(s | truth(t, env)?)),
+        Some("Not") => Some(!truth(a.first()?, env)?),
+        None if e.is_sym("True") => Some(true),
+        None if e.is_sym("False") => Some(false),
+        _ => None,
+    }
+}
+/// Real value as m 2^k, for quotients such as e^x/(1 + e^x)^2 whose parts overflow.
+pub(crate) fn scaled(e: &Expr, x: &Expr, t: f64) -> Option<(f64, f64)> {
+    let norm = |m: f64, k: f64| -> Option<(f64, f64)> {
+        if m == 0.0 {
+            return Some((0.0, 0.0));
+        }
+        if !m.is_finite() || !k.is_finite() {
+            return None;
+        }
+        let d = m.abs().log2().floor();
+        Some((m / 2f64.powf(d), k + d))
+    };
+    let expo = |u: f64| { let k = (u / std::f64::consts::LN_2).floor(); norm((u - k * std::f64::consts::LN_2).clamp(0.0, 1.0).exp(), k) };
+    let plus = |a: (f64, f64), b: (f64, f64)| {
+        let (a, b) = if b.0 == 0.0 || a.0 != 0.0 && a.1 >= b.1 { (a, b) } else { (b, a) };
+        norm(a.0 + if b.0 == 0.0 { 0.0 } else { b.0 * 2f64.powf((b.1 - a.1).max(-1100.0)) }, a.1)
+    };
+    let small = |v: (f64, f64)| if v.1 < 1000.0 { Some(v.0 * 2f64.powf(v.1)) } else { None };
+    let a = e.args();
+    let sub = |t0: &Expr| scaled(t0, x, t);
+    if let Some(v) = real_at(e, &[(x.clone(), c(t, 0.0))]).filter(|v| v.is_finite() && *v != 0.0) {
+        return norm(v, 0.0);
+    }
+    if e == x {
+        return Some((0.0, 0.0));
+    }
+    match (e.head_name()?, a.len()) {
+        ("Plus", _) => a[1..].iter().try_fold(sub(&a[0])?, |s, u| plus(s, sub(u)?)),
+        ("Times", _) => a[1..].iter().try_fold(sub(&a[0])?, |s, u| sub(u).and_then(|v| norm(s.0 * v.0, s.1 + v.1))),
+        ("Power", 2) if a[0].is_sym("E") => expo(small(sub(&a[1])?)?),
+        ("Power", 2) => {
+            let ((m, k), n) = (sub(&a[0])?, small(sub(&a[1])?)?);
+            let whole = n == n.trunc() && n.abs() < 1e15;
+            if m == 0.0 || (m < 0.0 && !whole) {
+                return if m == 0.0 && n > 0.0 { Some((0.0, 0.0)) } else { None };
+            }
+            let (r, k) = expo(n * (m.abs().ln() + k * std::f64::consts::LN_2))?;
+            Some((if m < 0.0 && n % 2.0 != 0.0 { -r } else { r }, k))
+        }
+        ("Cosh" | "Sinh", 1) => {
+            let u = small(sub(&a[0])?)?;
+            let (m, k) = expo(u.abs())?;
+            Some((if e.head_name() == Some("Sinh") { m * u.signum() } else { m }, k - 1.0))
+        }
+        _ => norm(real_at(e, &[(x.clone(), c(t, 0.0))])?, 0.0),
+    }
+}
 pub fn at(e: &Expr, x: &Expr, v: f64) -> Option<f64> {
     let r = eval(e, &[(x.clone(), c(v, 0.0))])?;
     if r.re.is_finite() && r.im.abs() <= 1e-9 * (1.0 + r.re.abs()) { Some(r.re) } else { None }
@@ -242,6 +322,15 @@ pub fn unary_f64(h: &str, x: f64) -> Option<Expr> {
 }
 pub fn complex_expr(v: C) -> Expr {
     if v.im == 0.0 { Expr::real(v.re) } else { plus(vec![Expr::real(v.re), times(vec![Expr::real(v.im), s("I")])]) }
+}
+/// Is every function in e one that `eval` knows?
+pub fn supported_at_all(e: &Expr) -> bool {
+    !e.any(&mut |t| {
+        t.head_name().is_some_and(|h| {
+            !supported(h) && !matches!(h, "Plus" | "Times" | "Power" | "If" | "Max" | "Min" | "Mod" | "Binomial" | "Gamma" | "Factorial" | "Sign" | "Floor" | "Ceiling"
+                | "Round" | "Re" | "Im" | "Conjugate" | "Less" | "LessEqual" | "Greater" | "GreaterEqual" | "And" | "Or" | "Not")
+        })
+    })
 }
 pub fn supported(h: &str) -> bool {
     matches!(h, "Sin" | "Cos" | "Tan" | "Cot" | "Sec" | "Csc" | "ArcSin" | "ArcCos" | "ArcTan" | "Sinh" | "Cosh" | "Tanh"
@@ -269,6 +358,8 @@ pub fn ball(e: &Expr, env: &[(Expr, Ball)], p: usize) -> Option<Ball> {
         Node::Fn(h, a) => (h.as_sym()?.name(), a),
     };
     let b = |k: usize| ball(&a[k], env, p);
+    // Sampling a function has no use for values beyond e^1000, and they are slow.
+    let grow = |u: Ball| if !env.is_empty() && u.hi().shr(p) > quod_num::Int::from(1000) { None } else { u.exp() };
     let one = Ball::from_i64(1, p);
     let half = Ball::rat(&Rat::frac(1, 2), p);
     match (h, a.len()) {
@@ -276,7 +367,7 @@ pub fn ball(e: &Expr, env: &[(Expr, Ball)], p: usize) -> Option<Ball> {
         ("Times", _) => a.iter().try_fold(one, |s, x| Some(s.mul(&ball(x, env, p)?))),
         ("Power", 2) => {
             if a[0].is_sym("E") {
-                return b(1)?.exp();
+                return grow(b(1)?);
             }
             let x = b(0)?;
             if let Some(r) = a[1].as_rat() {
@@ -285,12 +376,12 @@ pub fn ball(e: &Expr, env: &[(Expr, Ball)], p: usize) -> Option<Ball> {
                     return x.powi(n);
                 }
                 let d = r.den().to_u64()?;
-                return if d <= 64 { x.root(d)?.powi(n) } else { x.ln()?.mul(&b(1)?).exp() };
+                return if d <= 64 { x.root(d)?.powi(n) } else { grow(x.ln()?.mul(&b(1)?)) };
             }
-            x.ln()?.mul(&b(1)?).exp()
+            grow(x.ln()?.mul(&b(1)?))
         }
         ("Sqrt", 1) => b(0)?.sqrt(),
-        ("Exp", 1) => b(0)?.exp(),
+        ("Exp", 1) => grow(b(0)?),
         ("Log", 1) => b(0)?.ln(),
         ("Sin", 1) => Some(b(0)?.sin()),
         ("Cos", 1) => Some(b(0)?.cos()),
@@ -303,7 +394,7 @@ pub fn ball(e: &Expr, env: &[(Expr, Ball)], p: usize) -> Option<Ball> {
         ("ArcCos", 1) => b(0)?.acos(),
         ("Sinh" | "Cosh" | "Tanh", 1) => {
             let x = b(0)?;
-            let (u, v) = (x.exp()?, x.neg().exp()?);
+            let (u, v) = (grow(x.clone())?, grow(x.neg())?);
             match h {
                 "Sinh" => Some(u.sub(&v).mul(&half)),
                 "Cosh" => Some(u.add(&v).mul(&half)),
@@ -380,10 +471,12 @@ pub fn digits(e: &Expr, n: usize) -> Option<Expr> {
     }
     None
 }
-/// (real part, imaginary part) for constants built from field operations and i.
+/// (real part, imaginary part) of an expression built by field operations and exponentials
+/// from i and parts that are provably real. Variables are real.
 pub fn complex_parts(e: &Expr) -> Option<(Expr, Expr)> {
     if !e.contains(&s("I")) {
-        return if e.variables().is_empty() && (e.is_number() || real(e).is_some()) { Some((e.clone(), i(0))) } else { None };
+        let constant = e.variables().is_empty() && (e.is_number() || real(e).is_some());
+        return if constant || crate::funcs::bounds(e).is_some() { Some((e.clone(), i(0))) } else { None };
     }
     if e.is_sym("I") {
         return Some((i(0), i(1)));
@@ -462,44 +555,4 @@ pub fn agree(a: &Expr, b: &Expr) -> Option<usize> {
         }
     }
     if n >= 8 { Some(n) } else { None }
-}
-/// Adaptive tanh-sinh quadrature; returns (value, error estimate).
-pub fn quad(e: &Expr, x: &Expr, lo: f64, hi: f64) -> Option<(f64, f64)> {
-    let g = |t: f64| -> f64 {
-        // Map infinite ranges onto (-1, 1)
-        let r = match (lo.is_finite(), hi.is_finite()) {
-            (true, true) => {
-                let (m, h) = ((lo + hi) / 2.0, (hi - lo) / 2.0);
-                at(e, x, m + h * t).map(|v| v * h)
-            }
-            (true, false) => at(e, x, lo + (1.0 + t) / (1.0 - t)).map(|v| v * 2.0 / (1.0 - t).powi(2)),
-            (false, true) => at(e, x, hi - (1.0 + t) / (1.0 - t)).map(|v| v * 2.0 / (1.0 - t).powi(2)),
-            _ => at(e, x, t / (1.0 - t * t)).map(|v| v * (1.0 + t * t) / (1.0 - t * t).powi(2)),
-        };
-        r.unwrap_or(f64::NAN)
-    };
-    let mut prev = f64::NAN;
-    for level in 3..11 {
-        let h = 1.0 / (1 << level) as f64 * 2.0;
-        let mut sum = 0.0;
-        let n = (3.6 / h) as i64;
-        for k in -n..=n {
-            let u = k as f64 * h;
-            let w = PI / 2.0 * u.sinh();
-            let t = w.tanh();
-            if t.abs() >= 1.0 {
-                continue;
-            }
-            let v = g(t) * PI / 2.0 * u.cosh() / w.cosh().powi(2);
-            if v.is_finite() {
-                sum += v;
-            }
-        }
-        let val = sum * h;
-        if (val - prev).abs() <= 1e-10 * (1.0 + val.abs()) {
-            return Some((val, (val - prev).abs()));
-        }
-        prev = val;
-    }
-    None
 }
