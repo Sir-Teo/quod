@@ -273,7 +273,7 @@ impl Gate<'_> {
             let (mut held, rounds) = (0, sets.iter().map(Vec::len).product::<usize>().min(24));
             for r in 0..rounds {
                 let mut c = r;
-                let args: Vec<Expr> = sets.iter().map(|s| { let e = s[c % s.len()].1.clone(); c = c / s.len() + r; e }).collect();
+                let args: Vec<Expr> = sets.iter().map(|s| { let k = c % s.len(); c = c / s.len() + r; origin(&s[k].1, k) }).collect();
                 // Outside the domain there is nothing to compare.
                 if !self.answer(&f.call(args.clone())).value().is_ok_and(|v| !v.is_sym("Indeterminate")) {
                     continue;
@@ -285,7 +285,9 @@ impl Gate<'_> {
                     continue;
                 }
                 held += 1;
-                self.check(got.value().is_ok_and(|v| v.is_sym("True")), || format!("{}, {}: {} gives {}", f.area, f.name, put(&law, &names, &args), say(&got)));
+                let sides = |l: &Expr| l.args_of("Equal").filter(|a| a.len() == 2 && l.any(&mut |t| t.head_name() == Some("Around"))).map(|a| (self.answer(&a[0]), self.answer(&a[1])));
+                let ok = got.value().is_ok_and(|v| v.is_sym("True")) || sides(&put(&law, &names, &args)).is_some_and(|(a, b)| a.value().ok().zip(b.value().ok()).is_some_and(|(a, b)| same(a, b)));
+                self.check(ok, || format!("{}, {}: {} gives {}", f.area, f.name, put(&law, &names, &args), say(&got)));
             }
             self.check(held > 0, || format!("{}, {}: the law {l} was never tried", f.area, f.name));
         }
@@ -464,10 +466,23 @@ impl Gate<'_> {
 }
 /// Machine numbers agree to nine digits, everything else exactly; also inside quantities and lists.
 fn same(a: &Expr, b: &Expr) -> bool {
+    // Of measurements, the value and the error. Where the error comes from has a name of its own in every session.
+    if let (Some([v, s, ..]), Some([w, t, ..])) = (a.args_of("Around"), b.args_of("Around")) {
+        let n = |e: &Expr| quod_area::draw::num(e).unwrap_or(f64::NAN);
+        let size = n(v).abs().max(n(w).abs()) + n(s).abs().max(n(t).abs());
+        return (n(v) - n(w)).abs() <= 1e-9 * size && (n(s) - n(t)).abs() <= 1e-9 * size || size == 0.0;
+    }
     match (a.as_real(), b.as_real().or(b.as_rat().map(|r| r.to_f64()))) {
         (Some(x), Some(y)) => (x - y).abs() <= 1e-9 * x.abs().max(y.abs()),
         _ => a == b || !a.is_atom() && a.head() == b.head() && a.len() == b.len() && a.args().iter().zip(b.args()).all(|(a, b)| same(a, b)),
     }
+}
+/// A measurement that a law mentions twice is one measurement: it gets a name.
+fn origin(e: &Expr, k: usize) -> Expr {
+    e.rebuild_with(&|_| None, &mut |t| match t.args_of("Around") {
+        Some([v, s]) => Expr::call("Around", vec![v.clone(), s.clone(), Expr::str(format!("sample {k}"))]),
+        _ => t,
+    })
 }
 /// The dimension of a formula; `None` if it adds different things.
 fn dims(e: &Expr, of: &dyn Fn(&str) -> Option<unit::Dim>) -> Option<unit::Dim> {

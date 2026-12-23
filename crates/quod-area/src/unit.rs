@@ -6,6 +6,7 @@ use std::collections::HashMap;
 use std::sync::OnceLock;
 
 pub mod math;
+pub mod sum;
 pub mod table;
 use table::{COINS, PREFIXES, UNITS};
 
@@ -226,9 +227,15 @@ pub fn typed(t: &str) -> Option<Expr> {
     }
     exact(t)
 }
-/// `Around[3.2, 0.1]`: a number and its standard deviation.
+/// `Around[3.2, 0.1, {{"4", 0.1}}]`: a number, its standard error, and how much of the error each measurement brings in,
+/// with the sign of its slope. As it is typed, `Around[3.2, 0.1]` is a question that makes a new measurement.
 pub fn is_around(e: &Expr) -> bool {
-    matches!(e.args_of("Around"), Some([v, s]) if v.is_number() && (s.as_rat().is_some_and(|s| !s.is_neg()) || s.as_real().is_some_and(|s| s >= 0.0)))
+    let size = |s: &Expr| s.as_rat().is_some_and(|s| !s.is_neg()) || s.as_real().is_some_and(|s| s >= 0.0);
+    match e.args_of("Around") {
+        Some([v, s]) => v.is_number() && size(s),
+        Some([v, s, from]) => v.is_number() && size(s) && from.args_of("List").is_some_and(|l| l.iter().all(|x| matches!(x.args_of("List"), Some([n, k]) if n.as_str().is_some() && k.is_number()))),
+        _ => false,
+    }
 }
 pub fn quantity(v: Expr, unit: &str) -> Expr {
     if unit.is_empty() { v } else { Expr::call("Quantity", vec![v, Expr::str(unit)]) }

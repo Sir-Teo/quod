@@ -169,66 +169,127 @@ pub fn median(cx: &mut Cx, a: &[Expr]) -> R {
 }
 
 // ---------- numbers with an error ----------
-// `Around[v, s]` is a value and its standard error. The rules are those of the propagation of errors to the first order
-// (JCGM 100:2008, 5.1.2). Every mention counts as a measurement of its own: `a - a` is 0 with an error, and not 0.
-/// A formula in `a`, `b` for the values and `s`, `t` for the errors.
-fn spread(cx: &mut Cx, value: &str, error: &str, with: [&Expr; 4]) -> R {
-    let read = |f: &str| {
-        let f = quod_expr::parse(f).expect("a formula of this file");
-        f.rebuild_with(&|x| x.as_sym().and_then(|n| ["a", "b", "s", "t"].iter().position(|k| *k == n.name())).map(|k| with[k].clone()), &mut |x| x)
+// The rules are those of the propagation of errors to the first order (JCGM 100:2008, 5.1.2 and 5.2.2). An error is kept as
+// the shares of the measurements it comes from, each a slope times a standard error. Shares of one measurement add up with
+// their signs; the shares of different ones, which are taken as independent, by their squares.
+type Shares = Vec<(Expr, Expr)>;
+fn number(cx: &mut Cx, e: Expr) -> R<Expr> {
+    let v = cx.value(&e)?;
+    if v.is_number() { Ok(v) } else { cx.value(&Expr::call("N", vec![v])) }
+}
+/// The value and the shares. One that nobody has evaluated is a measurement of its own.
+fn shares(cx: &mut Cx, e: &Expr) -> R<(Expr, Shares)> {
+    let (v, s) = (e.args()[0].clone(), e.args()[1].clone());
+    let from = match e.args().get(2) {
+        None => vec![(cx.fresh()?, s)],
+        Some(x) if x.as_str().is_some() => vec![(x.clone(), s)],
+        Some(l) => l.args().iter().map(|x| (x.args()[0].clone(), x.args()[1].clone())).collect(),
     };
-    let (v, s) = (cx.value(&read(value))?, cx.value(&read(error))?);
-    // An error like Sqrt[5]/10 says less than 0.22
-    let s = if s.is_number() { s } else { cx.value(&Expr::call("N", vec![s]))? };
-    let e = Expr::call("Around", vec![v, s]);
+    Ok((v, from))
+}
+/// `Around` of the value and what the measurements contribute: every share times the slope it is met with.
+fn result(cx: &mut Cx, v: Expr, parts: Vec<(Expr, Shares)>) -> R {
+    let v = number(cx, v)?;
+    let mut all: std::collections::BTreeMap<String, Vec<Expr>> = Default::default();
+    for (slope, from) in parts {
+        let slope = number(cx, slope)?;
+        for (n, s) in from {
+            cx.spend(10)?;
+            all.entry(n.as_str().unwrap_or("").into()).or_default().push(Expr::call("Times", vec![slope.clone(), s]));
+        }
+    }
+    let mut from = vec![];
+    for (n, s) in all {
+        let s = number(cx, Expr::call("Plus", s))?;
+        if !s.as_rat().is_some_and(|s| s.is_zero()) && s.as_real() != Some(0.0) {
+            from.push(Expr::list(vec![Expr::str(n), s]));
+        }
+    }
+    let square = |x: &Expr| Expr::call("Power", vec![x.args()[1].clone(), Expr::from(2)]);
+    let s = match &from[..] {
+        [] => Expr::from(0),
+        [x] => number(cx, Expr::call("Abs", vec![x.args()[1].clone()]))?,
+        v => number(cx, Expr::call("Sqrt", vec![Expr::call("Plus", v.iter().map(square).collect())]))?,
+    };
+    let e = Expr::call("Around", vec![v, s, Expr::list(from)]);
     if is_around(&e) { Ok(Out::Done(e)) } else { cx.refuse(No::Undefined, "The error has no size at this place") }
 }
 fn float(e: &Expr) -> Option<f64> {
     e.as_real().or_else(|| e.as_rat().map(|r| r.to_f64()))
 }
-fn both_of(e: &Expr) -> (&Expr, &Expr) {
-    (&e.args()[0], &e.args()[1])
-}
 pub fn around(cx: &mut Cx, a: &[Expr]) -> R {
     let e = Expr::call("Around", a.to_vec());
-    if is_around(&e) { Ok(Out::Done(e)) } else { cx.refuse(No::Input, "Around takes a number and its error, which cannot be less than 0") }
+    if !is_around(&e) && !(a.get(2).is_some_and(|n| n.as_str().is_some()) && is_around(&Expr::call("Around", a[..2].to_vec()))) {
+        return cx.refuse(No::Input, "Around takes a number and its error, which cannot be less than 0, and perhaps a name for the measurement");
+    }
+    let (v, from) = shares(cx, &e)?;
+    let r = result(cx, v, vec![(Expr::from(1), from)])?;
+    if let (Out::Done(r), Some(l)) = (&r, a.get(2)) {
+        let (x, y) = (float(&r.args()[1]).unwrap_or(f64::NAN), float(&a[1]).unwrap_or(f64::NAN));
+        if l.is_list() && (x - y).abs() > 1e-9 * x.abs().max(y.abs()) {
+            return cx.refuse(No::Input, "These shares do not make this error: it is the root of the sum of their squares");
+        }
+    }
+    Ok(r)
 }
-macro_rules! two {
-    ($($f:ident $v:literal $s:literal),*) => { $(pub fn $f(cx: &mut Cx, x: &[Expr]) -> R {
-        let ((a, s), (b, t)) = (both_of(&x[0]), both_of(&x[1]));
-        spread(cx, $v, $s, [a, b, s, t])
-    })* };
+pub fn around_plus(cx: &mut Cx, x: &[Expr]) -> R {
+    let ((a, s), (b, t)) = (shares(cx, &x[0])?, shares(cx, &x[1])?);
+    result(cx, Expr::call("Plus", vec![a, b]), vec![(Expr::from(1), s), (Expr::from(1), t)])
 }
-two!(around_plus "a + b" "Sqrt[s^2 + t^2]", around_times "a b" "Sqrt[(b s)^2 + (a t)^2]");
+pub fn around_times(cx: &mut Cx, x: &[Expr]) -> R {
+    let ((a, s), (b, t)) = (shares(cx, &x[0])?, shares(cx, &x[1])?);
+    result(cx, Expr::call("Times", vec![a.clone(), b.clone()]), vec![(b, s), (a, t)])
+}
 pub fn around_shift(cx: &mut Cx, x: &[Expr]) -> R {
-    let (a, s) = both_of(&x[1]);
-    spread(cx, "a + b", "s", [a, &x[0], s, s])
+    let (a, s) = shares(cx, &x[1])?;
+    result(cx, Expr::call("Plus", vec![x[0].clone(), a]), vec![(Expr::from(1), s)])
 }
 pub fn around_scale(cx: &mut Cx, x: &[Expr]) -> R {
-    let (a, s) = both_of(&x[1]);
-    spread(cx, "a b", "Abs[b] s", [a, &x[0], s, s])
+    let (a, s) = shares(cx, &x[1])?;
+    result(cx, Expr::call("Times", vec![x[0].clone(), a]), vec![(x[0].clone(), s)])
 }
 pub fn around_power(cx: &mut Cx, x: &[Expr]) -> R {
-    let (a, s) = both_of(&x[0]);
+    let (a, s) = shares(cx, &x[0])?;
     if a.as_rat().is_some_and(|a| a.is_zero()) && x[1].as_rat().is_none_or(|n| n < Rat::from(1)) {
-        return cx.refuse(No::Undefined, format!("{} to the power {} has no error of the first order, because the value is 0", x[0], x[1]));
+        return cx.refuse(No::Undefined, format!("{} to the power {} has no error of the first order, because the value is 0", around_text(&x[0]), x[1]));
     }
-    if x[1].as_int().is_none() && float(a).is_some_and(|a| a < 0.0) {
-        return cx.refuse(No::Undefined, format!("{} to the power {} is no real number", x[0], x[1]));
+    if x[1].as_int().is_none() && float(&a).is_some_and(|a| a < 0.0) {
+        return cx.refuse(No::Undefined, format!("{} to the power {} is no real number", around_text(&x[0]), x[1]));
     }
-    spread(cx, "a^b", "Abs[b a^(b - 1)] s", [a, &x[1], s, s])
+    let power = |n: Expr| Expr::call("Power", vec![a.clone(), n]);
+    let slope = Expr::call("Times", vec![x[1].clone(), power(Expr::call("Plus", vec![x[1].clone(), Expr::from(-1)]))]);
+    result(cx, power(x[1].clone()), vec![(slope, s)])
+}
+/// A function of one measurement, and its slope, both as formulas in `a`.
+fn along(cx: &mut Cx, x: &Expr, value: &str, slope: &str) -> R {
+    let (a, s) = shares(cx, x)?;
+    let read = |f: &str| quod_expr::parse(f).expect("a formula of this file").subst_raw(&Expr::sym("a"), &a);
+    result(cx, read(value), vec![(read(slope), s)])
 }
 macro_rules! one {
     ($($f:ident $v:literal $s:literal),*) => { $(pub fn $f(cx: &mut Cx, x: &[Expr]) -> R {
-        let (a, s) = both_of(&x[0]);
-        spread(cx, $v, $s, [a, a, s, s])
+        along(cx, &x[0], $v, $s)
     })* };
 }
-one!(around_sin "N[Sin[a]]" "Abs[Cos[a]] s", around_cos "N[Cos[a]]" "Abs[Sin[a]] s", around_exp "N[Exp[a]]" "Exp[a] s");
+one!(around_sin "Sin[a]" "Cos[a]", around_cos "Cos[a]" "-Sin[a]", around_tan "Tan[a]" "Sec[a]^2", around_arctan "ArcTan[a]" "1/(1 + a^2)", around_exp "Exp[a]" "Exp[a]");
 pub fn around_log(cx: &mut Cx, x: &[Expr]) -> R {
-    let (a, s) = both_of(&x[0]);
-    if float(a).is_none_or(|a| a <= 0.0) {
-        return cx.refuse(No::Undefined, format!("Log needs a value above 0, and {} is not", x[0]));
+    if float(&x[0].args()[0]).is_none_or(|a| a <= 0.0) {
+        return cx.refuse(No::Undefined, format!("Log needs a value above 0, and {} is not", around_text(&x[0])));
     }
-    spread(cx, "N[Log[a]]", "s/a", [a, a, s, s])
+    along(cx, &x[0], "Log[a]", "1/a")
+}
+/// `9.43 ± 0.31`: two digits of the error, as many places of the value.
+pub fn around_text(e: &Expr) -> String {
+    let (Some(v), Some(s)) = (e.args().first().and_then(float), e.args().get(1).and_then(float)) else { return e.to_string() };
+    if s == 0.0 || !s.is_finite() || !v.is_finite() {
+        return format!("{} ± 0", e.args()[0]);
+    }
+    let places = 1 - format!("{s:.1e}").split_once('e').and_then(|x| x.1.parse::<i32>().ok()).unwrap_or(0);
+    let round = |x: f64| if places >= 0 { format!("{x:.*}", places as usize) } else { let u = 10f64.powi(-places); format!("{:.0}", (x / u).round() * u) };
+    let (mut v, mut s) = (round(v), round(s));
+    while s.contains('.') && s.ends_with('0') && v.ends_with('0') || s.ends_with('.') {
+        s.pop();
+        v.pop();
+    }
+    format!("{v} ± {s}")
 }

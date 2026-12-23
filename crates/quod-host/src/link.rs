@@ -71,6 +71,10 @@ impl Host for Of<'_, '_> {
     fn note(&mut self, s: String) {
         self.cx.note(s)
     }
+    fn fresh(&mut self) -> area::R<Expr> {
+        let r = self.cx.fresh();
+        self.keep(r).map(|k| Expr::str(k.to_string()))
+    }
     fn spend(&self, units: u64) -> area::R<()> {
         self.keep(self.cx.spend(units))
     }

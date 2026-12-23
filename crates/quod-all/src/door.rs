@@ -21,8 +21,10 @@ pub fn open(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Ask
     let mine = if named || text.contains('\n') || text.len() > 400 { None } else { Some(s.ask(text)).filter(|p| !p.answers.is_empty()) };
     let Some(p) = mine else { return (quod_ask::open(text, cx, brain), By::Before) };
     let leads = p.answers.first().map_or("", |a| owner(s, &a.reading));
-    let older = crate::OLDER.lines().any(|l| l.split('\t').next() == Some(leads));
-    if !older && p.answers.iter().any(|a| a.line.record.value().is_ok()) {
+    // Nobody else knows numbers with an error: "2.30 +- 0.05" was a sum there
+    let errors = p.answers.iter().any(|a| a.reading.expr.any(&mut |t| t.head_name() == Some("Around")));
+    let older = !errors && crate::OLDER.lines().any(|l| l.split('\t').next() == Some(leads));
+    if errors || !older && p.answers.iter().any(|a| a.line.record.value().is_ok()) {
         return (Asked::done(show(s, &p)), By::Areas);
     }
     // Understood and not answered, or not as well: perhaps the older readers can.

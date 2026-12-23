@@ -273,6 +273,9 @@ impl Reader {
                 }
             }
         }
+        if let Some(e) = unit::sum::read(&t.raw[t.tok[0].1..t.tok[n - 1].2]) {
+            v.push(Reading::value(self.table.kind("Any").unwrap_or(0), e, 0));
+        }
         if v.is_empty() {
             // A value by itself, if there is something to say about it.
             v.extend((0..self.table.kinds.len()).filter(|k| !self.table.kinds[*k].entry.cards.is_empty()).filter_map(|k| Some(Reading::value(k, self.typed(k, t.slice(0, n))?, 0))));
@@ -587,7 +590,15 @@ impl Reader {
             let given: Vec<_> = e.args().iter().zip(&l.letters).map(|(a, x)| format!("{} {}", x.key, self.echo(a))).collect();
             return format!("{} where {}", f.entry.ask.first().map_or(f.name, |a| a.split('|').next().unwrap_or(a)), given.join(" and "));
         }
-        let Some((f, p)) = form.and_then(|f| f.phrases.first().filter(|_| !matches!(f.does, Does::Relation(_) | Does::System(_))).map(|p| (f, &p.1))) else { return self.table.say(e) };
+        let Some((f, p)) = form.and_then(|f| f.phrases.first().filter(|_| !matches!(f.does, Does::Relation(_) | Does::System(_))).map(|p| (f, &p.1))) else {
+            // Sums and products of quantities as they were typed
+            let measured = |t: &Expr| matches!(t.head_name(), Some("Quantity" | "Around"));
+            if matches!(e.head_name(), Some("Plus" | "Times" | "Power")) && e.any(&mut |t| measured(t)) {
+                let name = |t: &Expr| { let s = self.table.say(t); if s.contains(" ± ") { format!("({s})") } else { s } };
+                return e.rebuild_with(&|t| measured(t).then(|| Expr::sym(&name(t))), &mut |t| t).to_string();
+            }
+            return self.table.say(e);
+        };
         // The optional part stays: it names what was assumed
         wording(p, &f.params, &|k| self.echo(&e.args()[f.prefix.len() + k]))
     }

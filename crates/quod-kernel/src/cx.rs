@@ -527,6 +527,14 @@ impl<'k> Cx<'k> {
     pub fn note(&mut self, s: impl Into<String>) {
         self.st_mut().note(s);
     }
+    /// A number that nothing else in this session has or gets, for things that have to be told apart though they look the
+    /// same: two measurements with the same value and error.
+    pub fn fresh(&mut self) -> R<u32> {
+        match self.kernel()?.serials().take(1) {
+            Some(k) => Ok(k),
+            None => self.refuse(Kind::Budget, "This session has no names left. Start a new one"),
+        }
+    }
 
     // ---------- explaining ----------
     /// Does anyone want to read how it was done? If not, do not build steps.

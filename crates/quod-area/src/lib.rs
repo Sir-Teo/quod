@@ -71,6 +71,7 @@ pub trait Host {
     fn rests_on(&mut self, b: Basis);
     fn source(&mut self, s: Arc<Source>);
     fn note(&mut self, s: String);
+    fn fresh(&mut self) -> R<Expr>;
     fn spend(&self, units: u64) -> R<()>;
     fn room(&self, bytes: u64) -> R<quod_num::work::Reserved>;
     fn refuse(&self, why: No, text: String) -> Stop;
@@ -160,6 +161,10 @@ impl<'a> Cx<'a> {
     /// A remark for the person: which convention was taken, which root.
     pub fn note(&mut self, s: impl Into<String>) {
         self.0.note(s.into())
+    }
+    /// A name that no other value of this session has: where a measurement comes from. Never a way to make an answer differ.
+    pub fn fresh(&mut self) -> R<Expr> {
+        self.0.fresh()
     }
     /// Charge work before doing it; one unit is about one multiplication of 64 bits.
     pub fn spend(&self, units: u64) -> R<()> {
@@ -535,19 +540,24 @@ pub const BASICS: Area = Area::new("basics", "Numbers, words, units and lists", 
     Entry::run("Sort[l: Quantities] -> Quantities", "quantities from the least to the most", Basis::Exact, unit::math::sort).cite("SI brochure, 9th edition").laws(&["Sort[Sort[l]] == Sort[l]"])
         .examples(&[("Sort[{Quantity[5, \"kg\"], Quantity[4000, \"g\"]}]", "{Quantity[4000, \"g\"], Quantity[5, \"kg\"]}"), ("Sort[{Quantity[Sqrt[2], \"m\"], Quantity[1, \"m\"]}]", "{Quantity[1, \"m\"], Quantity[Sqrt[2], \"m\"]}"), ("Sort[{Quantity[5, \"kg\"], Quantity[4, \"m\"]}]", "refused different things")]),
     Entry::run("Median[l: Quantities] -> Quantity", "the middle one of quantities in order", Basis::Exact, unit::math::median).cite("SI brochure, 9th edition").examples(&[("Median[{Quantity[5, \"kg\"], Quantity[4000, \"g\"], Quantity[1, \"g\"]}]", "Quantity[4000, \"g\"]")]),
-    Entry::value("Around", "a number with its standard error").read(|t| unit::typed(t).filter(unit::is_around)).formed(unit::is_around).samples(&[("3.2 ± 0.1", "Around[16/5, 1/10]"), ("5 ± 0.5", "Around[5, 1/2]")]),
-    Entry::run("Around[value: Number, error: Number] -> Around", "a number that is known up to a standard error; each one counts as a measurement of its own", Basis::Exact, unit::math::around).cite(GUM)
+    Entry::value("Around", "a number with its standard error, and what the error comes from").read(|t| unit::typed(t).filter(unit::is_around)).formed(unit::is_around).short(unit::math::around_text).samples(&[("3.2 ± 0.1", "Around[16/5, 1/10]"), ("5 ± 0.5", "Around[5, 1/2]")]),
+    Entry::run("Around[value: Number, error: Number] -> Around", "a new measurement: a number that is known up to a standard error", Basis::Exact, unit::math::around).cite(GUM)
         .examples(&[("Around[3, 1/10]", "Around[3, 1/10]"), ("Around[3, -1]", "refused less than 0")]),
-    Entry::run("Plus[a: Around, b: Around] -> Around", "the sum, with the root of the sum of the squared errors", Basis::Machine, unit::math::around_plus).cite(GUM).laws(&["Plus[a, b] == Plus[b, a]"]).examples(&[("Around[10, 3] + Around[5, 4]", "Around[15, 5]"), ("Around[1, 3] - Around[1, 4]", "Around[0, 5]"), ("Around[1, 1] + Around[1, 1]", "Around[2, 1.4142135623730951]")]),
+    // Shares of the same origin add up with their signs, so x - x is 0 and x + x^2 knows that both terms move together
+    Entry::run("Around[value: Number, error: Number, origin: Any] -> Around", "a measurement with a name, or a result with the share of each measurement in its error", Basis::Exact, unit::math::around).cite(GUM)
+        .examples(&[("Around[3, 1/10, \"b3\"] - Around[3, 1/10, \"b3\"]", "Around[0, 0]"), ("Around[3, 5, {{\"a\", 3}, {\"b\", 4}}] - Around[1, 3, \"a\"]", "Around[2, 4]"), ("Around[3, 9, {{\"a\", 3}, {\"b\", 4}}]", "refused do not make this error")]),
+    Entry::run("Plus[a: Around, b: Around] -> Around", "the sum; errors with a common origin add up or cancel, others count by their squares", Basis::Machine, unit::math::around_plus).cite(GUM).laws(&["Plus[a, b] == Plus[b, a]", "Plus[Plus[a, b], Times[-1, b]] == Plus[a, Around[0, 0]]"]).examples(&[("Around[10, 3] + Around[5, 4]", "Around[15, 5]"), ("Around[1, 3] - Around[1, 4]", "Around[0, 5]"), ("Around[1, 1] + Around[1, 1]", "Around[2, 1.4142135623730951]")]),
     Entry::run("Plus[n: Number, a: Around] -> Around", "a number more, with the same error", Basis::Exact, unit::math::around_shift).cite(GUM).examples(&[("2 + Around[10, 3]", "Around[12, 3]")]),
-    Entry::run("Times[a: Around, b: Around] -> Around", "the product, with the error of the first order", Basis::Machine, unit::math::around_times).cite(GUM).laws(&["Times[a, b] == Times[b, a]"]).examples(&[("Around[3, 1] Around[4, 1]", "Around[12, 5]"), ("Around[1, 1] Around[2, 1]", "Around[2, 2.23606797749979]")]),
+    Entry::run("Times[a: Around, b: Around] -> Around", "the product, with the error of the first order", Basis::Machine, unit::math::around_times).cite(GUM).laws(&["Times[a, b] == Times[b, a]", "Times[a, 1 + a] == Plus[a, Power[a, 2]]", "Times[Times[a, b], Power[b, -1]] == Plus[a, Around[0, 0]]"]).examples(&[("Around[3, 1] Around[4, 1]", "Around[12, 5]"), ("Around[1, 1] Around[2, 1]", "Around[2, 2.23606797749979]")]),
     Entry::run("Times[n: Number, a: Around] -> Around", "a multiple, with the same multiple of the error", Basis::Exact, unit::math::around_scale).cite(GUM).examples(&[("-2 Around[10, 3]", "Around[-20, 6]")]),
     Entry::run("Times[a: Around, q: Quantity] -> Quantity", "a quantity times a number with an error", Basis::Exact, unit::math::times).cite(GUM).examples(&[("Around[10, 3] Quantity[2, \"m\"]", "Quantity[Around[20, 6], \"m\"]")]),
     Entry::run("Power[a: Around, n: Number] -> Around", "a power, with the error of the first order", Basis::Machine, unit::math::around_power).cite(GUM).examples(&[("Around[3, 1/10]^2", "Around[9, 3/5]"), ("1/Around[2, 1/2]", "Around[1/2, 1/8]"), ("Around[0, 1]^(1/2)", "refused value is 0"), ("Around[-2, 1]^(1/2)", "refused no real number")]),
     Entry::run("Sin[a: Around] -> Around", "the sine, with the error of the first order", Basis::Machine, unit::math::around_sin).cite(GUM).examples(&[("Sin[Around[0, 1/10]]", "Around[0, 1/10]")]),
-    Entry::run("Cos[a: Around] -> Around", "the cosine, with the error of the first order", Basis::Machine, unit::math::around_cos).cite(GUM).examples(&[("Cos[Around[0, 1/10]]", "Around[1, 0]")]),
+    Entry::run("Cos[a: Around] -> Around", "the cosine, with the error of the first order", Basis::Machine, unit::math::around_cos).cite(GUM).laws(&["Plus[Power[Sin[a], 2], Power[Cos[a], 2]] == Around[1, 0]"]).examples(&[("Cos[Around[0, 1/10]]", "Around[1, 0]")]),
+    Entry::run("Tan[a: Around] -> Around", "the tangent, with the error of the first order", Basis::Machine, unit::math::around_tan).cite(GUM).laws(&["Times[Tan[a], Cos[a]] == Sin[a]"]).examples(&[("Tan[Around[0, 1/10]]", "Around[0, 1/10]")]),
+    Entry::run("ArcTan[a: Around] -> Around", "the angle of a slope, with the error of the first order", Basis::Machine, unit::math::around_arctan).cite(GUM).examples(&[("ArcTan[Around[0, 1/10]]", "Around[0, 1/10]"), ("ArcTan[Around[1, 1/10]]", "Around[0.7853981633974483, 0.05]")]),
     Entry::run("Exp[a: Around] -> Around", "the exponential, with the error of the first order", Basis::Machine, unit::math::around_exp).cite(GUM).examples(&[("Exp[Around[0, 1/10]]", "Around[1, 1/10]")]),
-    Entry::run("Log[a: Around] -> Around", "the natural logarithm, with the error of the first order", Basis::Machine, unit::math::around_log).cite(GUM).examples(&[("Log[Around[1, 1/10]]", "Around[0, 1/10]"), ("Log[Around[0, 1/10]]", "refused above 0")]),
+    Entry::run("Log[a: Around] -> Around", "the natural logarithm, with the error of the first order", Basis::Machine, unit::math::around_log).cite(GUM).laws(&["Exp[Log[a]] == Plus[a, Around[0, 0]]"]).examples(&[("Log[Around[1, 1/10]]", "Around[0, 1/10]"), ("Log[Around[0, 1/10]]", "refused above 0")]),
     Entry::run("ConvertTo[q: Quantity, unit: Text] -> Quantity", "the same quantity in another unit", Basis::Exact, unit::math::convert).cite("SI brochure, 9th edition")
         .examples(&[("ConvertTo[Quantity[36, \"km/h\"], \"m/s\"]", "Quantity[10, \"m/s\"]"), ("ConvertTo[Quantity[77, \"degF\"], \"degC\"]", "Quantity[25, \"degC\"]"), ("ConvertTo[Quantity[1, \"kg\"], \"m\"]", "refused different things")]),
     Entry::means("QuantityMagnitude[q: Quantity] -> Any", "the number of a quantity", "Part[q, 1]").examples(&[("QuantityMagnitude[Quantity[3, \"m\"]]", "3")]),
