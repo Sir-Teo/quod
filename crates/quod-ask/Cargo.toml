@@ -1,0 +1,21 @@
+[package]
+name = "quod-ask"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+quod-num.workspace = true
+quod-expr.workspace = true
+quod-check.workspace = true
+quod-engine.workspace = true
+quod-work.workspace = true
+quod-life.workspace = true
+quod-facts.workspace = true
+quod-special.workspace = true
+quod-integrate.workspace = true
+quod-numeric.workspace = true
+quod-reals.workspace = true
+quod-sums.workspace = true
+quod-graphics.workspace = true

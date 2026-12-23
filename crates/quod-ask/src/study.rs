@@ -1,0 +1,351 @@
+//! What can be said about a function of one variable, each statement with its own grade.
+use crate::adapt::in_words;
+use crate::found::*;
+use crate::page::*;
+use crate::Brain;
+use quod_check as check;
+use quod_engine::arith::{add, canon, div, i, infinity, mul, neg, s, sub, subst};
+use quod_engine::{conditions, eval, numeric, simplify as sp, solve};
+use quod_expr::Expr;
+
+// ---------- parts of the line ----------
+fn holds(e: &Expr, x: &Expr, v: f64) -> Option<bool> {
+    let at = |t: &Expr| if quod_engine::arith::is_infinite(t) { Some(f64::INFINITY) } else if quod_engine::arith::is_neg_infinity(t) { Some(f64::NEG_INFINITY) } else { numeric::at(t, x, v) };
+    let a = e.args();
+    match e.head_name() {
+        Some("And") => a.iter().try_fold(true, |s, t| Some(s & holds(t, x, v)?)),
+        Some("Or") => a.iter().try_fold(false, |s, t| Some(s | holds(t, x, v)?)),
+        Some("Not") => holds(a.first()?, x, v).map(|b| !b),
+        Some("Inequality") => a.windows(3).step_by(2).try_fold(true, |s, w| Some(s & compare(w[1].as_sym()?.name(), at(&w[0])?, at(&w[2])?)?)),
+        Some(h) => a.windows(2).try_fold(true, |s, w| Some(s & compare(h, at(&w[0])?, at(&w[1])?)?)),
+        None if e.is_sym("True") => Some(true),
+        None if e.is_sym("False") => Some(false),
+        None => None,
+    }
+}
+fn compare(h: &str, a: f64, b: f64) -> Option<bool> {
+    Some(match h {
+        "Less" => a < b,
+        "LessEqual" => a <= b,
+        "Greater" => a > b,
+        "GreaterEqual" => a >= b,
+        "Equal" => a == b,
+        "Unequal" => a != b,
+        _ => return None,
+    })
+}
+/// The part of the line that a condition such as x < -2 || x > 2 describes. None when it is not that simple.
+pub fn number_line(e: &Expr) -> Option<Body> {
+    let x = match &e.variables()[..] {
+        [x] => x.clone(),
+        _ => return None,
+    };
+    let mut ends: Vec<(f64, Expr)> = vec![];
+    let mut plain = true;
+    // The ends are the constants that x is compared with
+    e.any(&mut |t| {
+        if matches!(t.head_name(), Some("Less" | "LessEqual" | "Greater" | "GreaterEqual" | "Equal" | "Unequal" | "Inequality")) {
+            for a in t.args() {
+                match numeric::real(a) {
+                    Some(v) if v.is_finite() => ends.push((v, a.clone())),
+                    Some(_) => {}
+                    None => plain &= *a == x || a.as_sym().is_some() || quod_engine::arith::is_infinite(a) || quod_engine::arith::is_neg_infinity(a),
+                }
+            }
+        }
+        false
+    });
+    if !plain || ends.is_empty() || ends.len() > 60 {
+        return None;
+    }
+    ends.sort_by(|a, b| a.0.total_cmp(&b.0));
+    ends.dedup_by(|a, b| a.0 == b.0);
+    let n = ends.len();
+    let gap = |k: usize| match k {
+        0 => ends[0].0 - 1.0,
+        k if k == n => ends[n - 1].0 + 1.0,
+        k => (ends[k - 1].0 + ends[k].0) / 2.0,
+    };
+    let mut out: Vec<Span> = vec![];
+    let mut open: Option<Span> = None;
+    let begin = |k: Option<usize>, closed| Span { from: k.map(|k| ends[k].0), from_text: k.map_or("-infinity".into(), |k| ends[k].1.to_string()), to: None, to_text: "infinity".into(), from_closed: closed, to_closed: false };
+    for k in 0..=n {
+        // the piece before the k-th end, then the end itself
+        if holds(e, &x, gap(k))? {
+            open.get_or_insert_with(|| begin(k.checked_sub(1), false));
+        } else if let Some(mut s) = open.take() {
+            // it stopped at the end before
+            (s.to, s.to_text, s.to_closed) = (Some(ends[k - 1].0), ends[k - 1].1.to_string(), true);
+            out.push(s);
+        }
+        if k < n {
+            let here = holds(e, &x, ends[k].0)?;
+            if let (false, Some(mut s)) = (here, open.take_if(|_| !here)) {
+                (s.to, s.to_text, s.to_closed) = (Some(ends[k].0), ends[k].1.to_string(), false);
+                out.push(s);
+            }
+            if here {
+                open.get_or_insert_with(|| begin(Some(k), true));
+            }
+        }
+    }
+    out.extend(open);
+    Some(Body::NumberLine(out))
+}
+
+// ---------- properties ----------
+/// All real zeros of e, exactly, in order; None if it is not certain that these are all.
+pub fn zeros(e: &Expr, x: &Expr) -> Option<Vec<Expr>> {
+    if !e.contains(x) {
+        return None;
+    }
+    let r = solve::solve(&equals(e, &i(0)), x)?;
+    if !r.complete || r.approx || r.everywhere {
+        return None;
+    }
+    let mut v: Vec<(f64, Expr)> = vec![];
+    for t in &r.roots {
+        if !t.variables().is_empty() {
+            return None;
+        }
+        let (re, im) = numeric::eval(t, &[]).map(|c| (c.re, c.im))?;
+        if im.abs() < 1e-12 && numeric::at(e, x, re).is_none_or(|v| v.abs() < 1e-6 * (1.0 + re.abs()).powi(4)) {
+            v.push((re, t.clone()));
+        }
+    }
+    v.sort_by(|a, b| a.0.total_cmp(&b.0));
+    v.dedup_by(|a, b| (a.0 - b.0).abs() < 1e-12);
+    Some(v.into_iter().map(|t| t.1).collect())
+}
+fn list(v: &[Expr], x: &Expr) -> Piece {
+    v.iter().map(|r| format!("{x} = {r}")).collect::<Vec<_>>().join(", ").into()
+}
+/// Where the formula has a real value.
+pub fn domain(f: &Expr, x: &Expr) -> Piece {
+    let c = conditions::conditions(&[f]);
+    match &c[..] {
+        [] => "all real numbers".into(),
+        [c] => c.into(),
+        _ => {
+            let e = Expr::call("And", c);
+            // One range is easier to read than its parts
+            let r = quod_num::work::limited(20_000_000, || quod_reals::reduce::reduce(&e, std::slice::from_ref(x))).0;
+            if r.status == quod_reals::answer::Status::Exact { (&r.result).into() } else { e.into() }
+        }
+    }
+}
+/// The values that f takes, for formulas that the decision method covers.
+pub fn range(f: &Expr, x: &Expr) -> Option<(Piece, String, Expr)> {
+    let y = if x.is_sym("y") { s("z") } else { s("y") };
+    if f.any(&mut |t| t.head_name().is_some_and(|h| !matches!(h, "Plus" | "Times" | "Power" | "Abs"))) || f.any(&mut |t| t.args_of("Power").is_some_and(|a| a[1].as_rat().is_none())) {
+        return None;
+    }
+    let e = Expr::call("Exists", vec![Expr::list(vec![x.clone()]), equals(f, &y)]);
+    let r = quod_reals::reduce::reduce(&e, std::slice::from_ref(&y));
+    (r.status == quod_reals::answer::Status::Exact).then(|| (if r.result.is_sym("True") { "all real numbers".into() } else { (&r.result).into() }, r.reason, r.result))
+}
+pub fn properties(f: &Expr, x: &Expr, brain: &mut dyn Brain) -> Vec<Row> {
+    let mut out = vec![Row::new("Domain", domain(f, x), Grade::UNVERIFIED).ask(format!("domain of {f}"))];
+    if let Some((r, _, _)) = range(f, x) {
+        out.push(Row::new("Range", r, Grade::EXACT).ask(format!("range of {f}")));
+    }
+    if let Some(z) = zeros(f, x) {
+        out.push(Row::new("Real zeros", if z.is_empty() { "none".into() } else { list(&z, x) }, Grade::EXACT).ask(format!("solve {f} = 0")));
+    } else if let Ok(a) = brain.answer(&call("Solve", &[&equals(f, &i(0)), x])) {
+        if let Some(r) = a.result.as_ref().filter(|r| !eval::is_unevaluated(r)) {
+            out.push(Row::new("Zeros", a.words.clone().map_or(r.into(), Piece::from), Grade::of(&a.verdict)).ask(format!("solve {f} = 0")));
+        }
+    }
+    let at0 = brain.run(&subst(f, x, &i(0))).ok().filter(|v| numeric::real(v).is_some_and(f64::is_finite));
+    if let Some(v) = at0 {
+        out.push(Row::new("Crosses the vertical axis at", &v, Grade::EXACT));
+    }
+    if let Some((word, g)) = symmetry(f, x) {
+        out.push(Row::new("Symmetry", word, g));
+    }
+    if let Some((t, g)) = period(f, x) {
+        out.push(Row::new("Repeats every", &t, g));
+    }
+    out
+}
+pub fn symmetry(f: &Expr, x: &Expr) -> Option<(&'static str, Grade)> {
+    let m = subst(f, x, &neg(x));
+    if let Some(p) = check::equal(&m, f) {
+        return Some(("even: f(-x) = f(x), a mirror image in the vertical axis", if p.is_trivial() { Grade::EXACT } else { Grade::proved(&p) }));
+    }
+    let p = check::equal(&m, &neg(f))?;
+    Some(("odd: f(-x) = -f(x), unchanged by half a turn about the origin", if p.is_trivial() { Grade::EXACT } else { Grade::proved(&p) }))
+}
+/// A period from the trigonometric parts, proved to be one. It need not be the shortest.
+pub fn period(f: &Expr, x: &Expr) -> Option<(Expr, Grade)> {
+    let mut rates: Vec<quod_num::Rat> = vec![];
+    let mut fits = true;
+    f.any(&mut |t| {
+        if let (Some(h), [u]) = (t.head_name(), t.args()) {
+            if matches!(h, "Sin" | "Cos" | "Tan" | "Cot" | "Sec" | "Csc") && u.contains(x) {
+                match sp::linear(u, x).and_then(|(a, _)| a.as_rat()) {
+                    Some(a) if !a.is_zero() => rates.push(a.abs()),
+                    _ => fits = false,
+                }
+            }
+        }
+        false
+    });
+    if !fits || rates.is_empty() {
+        return None;
+    }
+    // 2π over the greatest common divisor of the rates; half of it may do as well
+    let g = rates.iter().skip(1).fold(rates[0].clone(), |g, r| {
+        let d = g.den() * r.den();
+        quod_num::Rat::new(quod_num::Int::gcd(&(g.num() * r.den()), &(r.num() * g.den())), d)
+    });
+    let whole = canon(&div(&mul(&i(2), &pi()), &Expr::rat(g)));
+    let half = canon(&mul(&whole, &Expr::frac(1, 2)));
+    [half, whole].into_iter().find_map(|t| {
+        let moved = quod_engine::simplify::simplify(&sp::trig_expand(&subst(f, x, &add(x, &t))));
+        let p = check::equal(&moved, f).or_else(|| check::equal(&subst(f, x, &add(x, &t)), f))?;
+        Some((t, if p.is_trivial() { Grade::EXACT } else { Grade::proved(&p) }))
+    })
+}
+/// Low, high and flat points: every zero of the derivative, told apart by the sign of the derivative on both sides.
+pub struct Turn {
+    pub x: Expr,
+    pub y: Expr,
+    pub kind: &'static str,
+}
+pub fn turns(f: &Expr, x: &Expr, brain: &mut dyn Brain) -> Option<Vec<Turn>> {
+    let d = brain.run(&call("D", &[f, x])).ok()?;
+    if !d.contains(x) {
+        return Some(vec![]);
+    }
+    let z = zeros(&d, x)?;
+    let (_, den) = sp::numden(&d);
+    // The sign is tested halfway to the nearest place where it could change
+    let mut stops: Vec<f64> = z.iter().filter_map(numeric::real).collect();
+    if den.contains(x) {
+        stops.extend(zeros(&den, x)?.iter().filter_map(numeric::real));
+    }
+    if d.any(&mut |t| matches!(t.head_name(), Some("Abs" | "Sign" | "Floor" | "Ceiling" | "Round"))) {
+        return None;
+    }
+    let mut out = vec![];
+    for r in z {
+        let v = numeric::real(&r)?;
+        let y = brain.run(&subst(f, x, &r)).ok()?;
+        numeric::real(&y).filter(|y| y.is_finite())?;
+        let near = stops.iter().map(|t| (t - v).abs()).filter(|d| *d > 1e-9).fold(1.0, f64::min) / 2.0;
+        let sign = |t: f64| numeric::at(&d, x, t).filter(|v| *v != 0.0).map(|v| v > 0.0);
+        let kind = match (sign(v - near), sign(v + near)) {
+            (Some(true), Some(false)) => "local maximum",
+            (Some(false), Some(true)) => "local minimum",
+            (Some(a), Some(b)) if a == b => "level point, neither high nor low",
+            _ => return None,
+        };
+        out.push(Turn { x: r, y: neat(&y), kind });
+    }
+    Some(out)
+}
+pub fn inflections(f: &Expr, x: &Expr, brain: &mut dyn Brain) -> Option<Vec<(Expr, Expr)>> {
+    let d = brain.run(&call("D", &[f, x])).ok()?;
+    let t = turns(&d, x, brain)?;
+    t.into_iter().filter(|t| t.kind.starts_with("local")).map(|t| Some((t.x.clone(), neat(&brain.run(&subst(f, x, &t.x)).ok()?)))).collect()
+}
+pub fn asymptotes(f: &Expr, x: &Expr, brain: &mut dyn Brain) -> Vec<Row> {
+    let mut out = vec![];
+    let g = sp::together(f);
+    let (n, d) = sp::numden(&g);
+    let rational = !g.any(&mut |t| t.head_name().is_some_and(|h| !matches!(h, "Plus" | "Times" | "Power")) || t.args_of("Power").is_some_and(|a| a[1].as_i64().is_none()));
+    if rational && d.contains(x) {
+        if let Some(z) = zeros(&d, x) {
+            let z: Vec<Expr> = z.into_iter().filter(|r| numeric::real(&subst(&n, x, r)).is_some_and(|v| v.abs() > 1e-12)).collect();
+            if !z.is_empty() {
+                out.push(Row::new("Vertical asymptotes", list(&z, x), Grade::EXACT));
+            }
+        }
+    }
+    let mut limit = |f: &Expr, to: &Expr| {
+        let a = brain.answer(&call("Limit", &[f, &call("Rule", &[x, to])])).ok()?;
+        a.result.clone().filter(|r| numeric::real(r).is_some_and(f64::is_finite)).map(|r| (r, Grade::of(&a.verdict)))
+    };
+    let up = limit(f, &infinity());
+    let down = limit(f, &neg(&infinity()));
+    match (&up, &down) {
+        (Some((a, g)), Some((b, h))) if a == b => out.push(Row::new("Horizontal asymptote", format!("y = {a}"), if g == h { *g } else { Grade::CHECKED })),
+        _ => {
+            for (l, side) in [(&up, "to the right"), (&down, "to the left")] {
+                if let Some((a, g)) = l {
+                    out.push(Row::new(format!("Horizontal asymptote {side}"), format!("y = {a}"), *g));
+                }
+            }
+        }
+    }
+    // A slanted line: the quotient of the division, when it is linear
+    if rational && d.contains(x) && up.is_none() {
+        if let (Some(p), Some(q)) = (sp::coeffs(&n, x), sp::coeffs(&d, x)) {
+            if p.len() == q.len() + 1 && q.len() > 1 {
+                let m = div(&p[p.len() - 1], &q[q.len() - 1]);
+                let c = div(&sub(&p[p.len() - 2], &mul(&m, &q[q.len() - 2])), &q[q.len() - 1]);
+                out.push(Row::new("Slanted asymptote", equals(&s("y"), &neat(&add(&mul(&m, x), &c))), Grade::EXACT));
+            }
+        }
+    }
+    out
+}
+pub fn shape(f: &Expr, x: &Expr, brain: &mut dyn Brain) -> Vec<Row> {
+    let mut out = vec![];
+    if let Some(t) = turns(f, x, brain) {
+        for t in t.iter().take(12) {
+            let mut k = t.kind.to_string();
+            k[..1].make_ascii_uppercase();
+            out.push(Row::new(k, point(&[t.x.clone(), t.y.clone()]), Grade::EXACT));
+        }
+    }
+    if let Some(v) = inflections(f, x, brain) {
+        out.extend(v.iter().take(12).map(|(a, b)| Row::new("Inflection point", point(&[a.clone(), b.clone()]), Grade::EXACT)));
+    }
+    out.extend(asymptotes(f, x, brain));
+    out
+}
+pub fn calculus(f: &Expr, x: &Expr, brain: &mut dyn Brain) -> Vec<Row> {
+    let mut out = vec![];
+    let d = call("D", &[f, x]);
+    if let Ok(a) = brain.answer(&d) {
+        if let Some(r) = a.result.as_ref().filter(|r| !eval::is_unevaluated(r)) {
+            out.push(Row::new("Derivative", r, Grade::of(&a.verdict)).ask(in_words(&d)));
+        }
+    }
+    let n = call("Integrate", &[f, x]);
+    let found = brain.answer(&n).ok().and_then(|a| Some((a.result.clone().filter(|r| !eval::is_unevaluated(r))?, Grade::of(&a.verdict))));
+    let found = found.or_else(|| {
+        let p = crate::depth::rescue(&n, brain)?.answer?;
+        Some((p.value?, p.grade))
+    });
+    if let Some((r, g)) = found {
+        out.push(Row::new("Integral, plus any constant", &r, g).ask(in_words(&n)));
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn line(t: &str) -> String {
+        match number_line(&quod_expr::parse(t).unwrap()) {
+            Some(Body::NumberLine(v)) => v.iter().map(|s| format!("{}{}, {}{}", if s.from_closed { '[' } else { '(' }, s.from_text, s.to_text, if s.to_closed { ']' } else { ')' })).collect::<Vec<_>>().join(" "),
+            _ => "none".into(),
+        }
+    }
+    #[test]
+    fn spans() {
+        for (e, want) in [
+            ("x < -2 || x >= 2", "(-infinity, -2) [2, infinity)"),
+            ("1 < x <= 3", "(1, 3]"),
+            ("x == 2 || x > 5", "[2, 2] (5, infinity)"),
+            ("x != 1", "(-infinity, 1) (1, infinity)"),
+            ("x <= Sqrt[2] && x > 0", "(0, Sqrt[2]]"),
+            ("x^2 < 2", "none"),
+        ] {
+            assert_eq!(line(e), want, "{e}");
+        }
+    }
+}

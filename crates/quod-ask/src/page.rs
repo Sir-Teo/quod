@@ -1,0 +1,325 @@
+//! What an answer looks like: a [`Page`], as data. `docs/ASK.md` describes the JSON.
+use quod_check::Proof;
+use quod_engine::verdict::{self, Verdict};
+use quod_expr::{to_mathml, to_tex, Expr};
+use quod_graphics::scene::{esc, list};
+use quod_graphics::Scene;
+
+/// The version of the JSON. It changes when a reader of the old one would misread the new one.
+pub const VERSION: u32 = 1;
+
+/// How far a result was verified. "Proved" can only be made from a [`Proof`], which only the checker hands out, or be
+/// taken over from the engine's verdict, which follows the same rule.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Grade(Level);
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Level {
+    Proved,
+    Exact,
+    Enclosed,
+    Checked,
+    Sourced,
+    Derived,
+    Estimate,
+    Unverified,
+    NoClaim,
+}
+impl Grade {
+    /// Worked out exactly by one method, without a second one to confirm it.
+    pub const EXACT: Grade = Grade(Level::Exact);
+    /// Every digit shown is guaranteed by error bounds.
+    pub const ENCLOSED: Grade = Grade(Level::Enclosed);
+    /// Numerical evidence agrees; not a proof.
+    pub const CHECKED: Grade = Grade(Level::Checked);
+    /// Read from a named source.
+    pub const SOURCED: Grade = Grade(Level::Sourced);
+    /// Exact arithmetic on sourced figures.
+    pub const DERIVED: Grade = Grade(Level::Derived);
+    pub const ESTIMATE: Grade = Grade(Level::Estimate);
+    pub const UNVERIFIED: Grade = Grade(Level::Unverified);
+    /// Nothing is claimed, as for a picture.
+    pub const NO_CLAIM: Grade = Grade(Level::NoClaim);
+
+    /// A proof that something equals itself says nothing, so it earns nothing.
+    pub fn proved(p: &Proof) -> Grade {
+        if p.is_trivial() { Grade::NO_CLAIM } else { Grade(Level::Proved) }
+    }
+    pub fn of(v: &Verdict) -> Grade {
+        Grade(match v.grade() {
+            verdict::Grade::Proved => Level::Proved,
+            verdict::Grade::Checked => Level::Checked,
+            verdict::Grade::Unverified => Level::Unverified,
+            verdict::Grade::NoClaim => Level::NoClaim,
+        })
+    }
+    pub fn name(self) -> &'static str {
+        match self.0 {
+            Level::Proved => "proved",
+            Level::Exact => "exact",
+            Level::Enclosed => "enclosed",
+            Level::Checked => "checked",
+            Level::Sourced => "sourced",
+            Level::Derived => "derived",
+            Level::Estimate => "estimate",
+            Level::Unverified => "unverified",
+            Level::NoClaim => "none",
+        }
+    }
+    /// Does the page vouch for the result? Estimates and unverified results are shown without that.
+    pub fn is_badge(self) -> bool {
+        !matches!(self.0, Level::Estimate | Level::Unverified | Level::NoClaim)
+    }
+}
+
+/// Something to show: words, or mathematics that is typeset.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Piece {
+    pub text: String,
+    pub math: Option<Expr>,
+}
+impl From<&Expr> for Piece {
+    fn from(e: &Expr) -> Piece {
+        Piece { text: e.to_string(), math: Some(e.clone()) }
+    }
+}
+impl From<Expr> for Piece {
+    fn from(e: Expr) -> Piece {
+        Piece::from(&e)
+    }
+}
+impl From<&str> for Piece {
+    fn from(t: &str) -> Piece {
+        Piece { text: t.into(), math: None }
+    }
+}
+impl From<String> for Piece {
+    fn from(text: String) -> Piece {
+        Piece { text, math: None }
+    }
+}
+/// Another question, ready to be asked.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Link {
+    pub text: String,
+    pub query: String,
+}
+impl Link {
+    pub fn new(text: impl Into<String>, query: impl Into<String>) -> Link {
+        Link { text: text.into(), query: query.into() }
+    }
+}
+#[derive(Clone, Debug, PartialEq)]
+pub struct Step {
+    /// What was done. Formulas inside are marked ⟦like this⟧.
+    pub say: String,
+    pub math: Option<Piece>,
+    /// Confirmed on its own by the checker
+    pub checked: bool,
+    pub steps: Vec<Step>,
+}
+impl Step {
+    pub fn new(say: impl Into<String>, math: impl Into<Piece>) -> Step {
+        Step { say: say.into(), math: Some(math.into()), checked: false, steps: vec![] }
+    }
+    pub fn words(say: impl Into<String>) -> Step {
+        Step { say: say.into(), math: None, checked: false, steps: vec![] }
+    }
+}
+/// How the question was understood.
+#[derive(Clone, Debug, Default)]
+pub struct Reading {
+    /// The area that answered, such as "geometry"
+    pub area: &'static str,
+    /// The whole question in other words
+    pub text: String,
+    pub math: Option<Expr>,
+    /// Words that were read as other words: as typed, as read
+    pub corrected: Vec<(String, String)>,
+    /// Conventions used where the text could mean something else
+    pub conventions: Vec<String>,
+    /// Readings that were possible but not taken
+    pub others: Vec<Link>,
+}
+#[derive(Clone, Debug)]
+pub struct Answer {
+    pub title: String,
+    /// The headline, one line for each result
+    pub lines: Vec<Piece>,
+    /// The result as a value for a program, unrounded
+    pub value: Option<Expr>,
+    pub decimal: Option<String>,
+    pub unit: Option<String>,
+    pub grade: Grade,
+    /// One sentence that says what the grade rests on
+    pub reason: String,
+    /// The result holds when all of these do.
+    pub conditions: Vec<Piece>,
+}
+/// Why there is no answer, and what does work.
+#[derive(Clone, Debug)]
+pub struct Problem {
+    pub message: String,
+    /// The word or character that was not understood
+    pub word: Option<String>,
+    pub nearest: Vec<Link>,
+}
+/// One row of a card that lists facts.
+#[derive(Clone, Debug)]
+pub struct Row {
+    pub label: String,
+    pub value: Piece,
+    pub grade: Grade,
+    pub query: Option<String>,
+}
+/// Where a figure comes from. Many licences ask for this to be visible.
+#[derive(Clone, Debug)]
+pub struct Credit {
+    pub claim: String,
+    pub value: String,
+    /// The year or edition the figure is for
+    pub valid: String,
+    pub source: String,
+    pub licence: String,
+    pub url: String,
+    pub retrieved: String,
+}
+#[derive(Clone, Debug)]
+pub struct Span {
+    /// Machine numbers for drawing; None is an end at infinity
+    pub from: Option<f64>,
+    pub to: Option<f64>,
+    pub from_text: String,
+    pub to_text: String,
+    pub from_closed: bool,
+    pub to_closed: bool,
+}
+pub enum Body {
+    Plot(Box<Scene>),
+    /// Parts of the real line, single points included
+    NumberLine(Vec<Span>),
+    Steps(Vec<Step>),
+    Rows(Vec<Row>),
+    Table { head: Vec<String>, rows: Vec<Vec<String>> },
+    /// label, height, part of what was asked about
+    Bars(Vec<(String, f64, bool)>),
+    Notes(Vec<String>),
+    Links(Vec<Link>),
+    Sources(Vec<Credit>),
+    /// Input for the notebook that gives the same result
+    Code(String),
+    /// The report of quod-work on pasted working, as its own JSON and as text
+    Working { json: String, text: String },
+}
+pub struct Card {
+    pub id: &'static str,
+    pub title: String,
+    pub body: Body,
+}
+impl Card {
+    pub fn new(id: &'static str, title: impl Into<String>, body: Body) -> Card {
+        Card { id, title: title.into(), body }
+    }
+}
+/// A question and what is known about it.
+pub struct Page {
+    pub query: String,
+    pub reading: Reading,
+    pub answer: Option<Answer>,
+    pub problem: Option<Problem>,
+    pub cards: Vec<Card>,
+    /// More cards can be computed.
+    pub more: bool,
+}
+
+// ---------- JSON ----------
+/// Formulas longer than this are sent as text only: nobody can read them typeset.
+const LONGEST: usize = 1500;
+fn cut(t: &str) -> String {
+    match t.char_indices().nth(100_000) {
+        Some((k, _)) => esc(&format!("{}…", &t[..k])),
+        None => esc(t),
+    }
+}
+fn some(t: &Option<String>) -> String {
+    t.as_ref().map_or("null".into(), |t| esc(t))
+}
+fn strings(v: &[String]) -> String {
+    list(v, |t| esc(t))
+}
+impl Piece {
+    fn json(&self) -> String {
+        match &self.math {
+            Some(e) if e.leaves() < LONGEST => format!("{{\"text\":{},\"mathml\":{},\"tex\":{}}}", cut(&self.text), esc(&to_mathml(e)), esc(&to_tex(e))),
+            _ => format!("{{\"text\":{}}}", cut(&self.text)),
+        }
+    }
+}
+impl Link {
+    fn json(&self) -> String {
+        format!("{{\"text\":{},\"query\":{}}}", esc(&self.text), esc(&self.query))
+    }
+}
+impl Step {
+    fn json(&self) -> String {
+        let parts = self.say.split(['⟦', '⟧']).enumerate().filter(|(_, p)| !p.is_empty()).map(|(k, p)| match quod_expr::parse(p) {
+            Ok(e) if k % 2 == 1 => Piece::from(e).json(),
+            _ => esc(p),
+        });
+        format!("{{\"say\":[{}],\"math\":{},\"checked\":{},\"steps\":{}}}", parts.collect::<Vec<_>>().join(","), self.math.as_ref().map_or("null".into(), Piece::json), self.checked, list(&self.steps, Step::json))
+    }
+}
+impl Card {
+    pub fn json(&self) -> String {
+        let end = |v: Option<f64>| v.map_or("null".into(), quod_graphics::scene::full);
+        let (kind, body) = match &self.body {
+            Body::Plot(s) => ("plot", format!("\"scene\":{}", s.json())),
+            Body::NumberLine(v) => (
+                "number-line",
+                format!("\"spans\":{}", list(v, |s| format!("{{\"from\":{},\"to\":{},\"fromText\":{},\"toText\":{},\"fromClosed\":{},\"toClosed\":{}}}", end(s.from), end(s.to), esc(&s.from_text), esc(&s.to_text), s.from_closed, s.to_closed))),
+            ),
+            Body::Steps(v) => ("steps", format!("\"steps\":{}", list(v, Step::json))),
+            Body::Rows(v) => ("rows", format!("\"rows\":{}", list(v, |r| format!("{{\"label\":{},\"value\":{},\"grade\":\"{}\",\"query\":{}}}", esc(&r.label), r.value.json(), r.grade.name(), some(&r.query))))),
+            Body::Table { head, rows } => ("table", format!("\"head\":{},\"rows\":{}", strings(head), list(rows, |r| strings(r)))),
+            Body::Bars(v) => ("bars", format!("\"bars\":{}", list(v, |b| format!("{{\"label\":{},\"height\":{},\"marked\":{}}}", esc(&b.0), end(Some(b.1)), b.2)))),
+            Body::Notes(v) => ("notes", format!("\"notes\":{}", strings(v))),
+            Body::Links(v) => ("links", format!("\"links\":{}", list(v, Link::json))),
+            Body::Sources(v) => (
+                "sources",
+                format!("\"sources\":{}", list(v, |c| format!("{{\"claim\":{},\"value\":{},\"valid\":{},\"source\":{},\"licence\":{},\"url\":{},\"retrieved\":{}}}", esc(&c.claim), esc(&c.value), esc(&c.valid), esc(&c.source), esc(&c.licence), esc(&c.url), esc(&c.retrieved)))),
+            ),
+            Body::Code(t) => ("code", format!("\"code\":{}", cut(t))),
+            Body::Working { json, .. } => ("working", format!("\"report\":{json}")),
+        };
+        format!("{{\"id\":\"{}\",\"kind\":\"{kind}\",\"title\":{},{body}}}", self.id, esc(&self.title))
+    }
+}
+impl Page {
+    pub fn json(&self) -> String {
+        let r = &self.reading;
+        let reading = format!(
+            "{{\"area\":{},\"text\":{},\"math\":{},\"corrected\":{},\"conventions\":{},\"others\":{}}}",
+            esc(r.area),
+            cut(&r.text),
+            r.math.as_ref().map_or("null".into(), |e| Piece::from(e).json()),
+            list(&r.corrected, |(a, b)| format!("{{\"from\":{},\"to\":{}}}", esc(a), esc(b))),
+            strings(&r.conventions),
+            list(&r.others, Link::json)
+        );
+        let answer = self.answer.as_ref().map_or("null".into(), |a| {
+            format!(
+                "{{\"title\":{},\"lines\":{},\"value\":{},\"decimal\":{},\"unit\":{},\"grade\":\"{}\",\"badge\":{},\"reason\":{},\"conditions\":{}}}",
+                esc(&a.title),
+                list(&a.lines, Piece::json),
+                a.value.as_ref().map_or("null".into(), |v| cut(&v.to_string())),
+                some(&a.decimal),
+                some(&a.unit),
+                a.grade.name(),
+                a.grade.is_badge(),
+                esc(&a.reason),
+                list(&a.conditions, Piece::json)
+            )
+        });
+        let problem = self.problem.as_ref().map_or("null".into(), |p| format!("{{\"message\":{},\"word\":{},\"nearest\":{}}}", esc(&p.message), some(&p.word), list(&p.nearest, Link::json)));
+        format!("{{\"version\":{VERSION},\"query\":{},\"reading\":{reading},\"answer\":{answer},\"problem\":{problem},\"cards\":{},\"more\":{}}}", esc(&self.query), list(&self.cards, Card::json), self.more)
+    }
+}

@@ -180,10 +180,14 @@ fn recall(past: &[Expr], e: &Expr) -> Result<Expr, String> {
     Ok(e)
 }
 pub fn answer(en: &mut Engine, src: &str) -> Result<Answer, String> {
+    answer_with(en, src, true)
+}
+/// The same, with or without the related results, which take longer than the answer itself.
+pub fn answer_with(en: &mut Engine, src: &str, extras: bool) -> Result<Answer, String> {
     match interpret(src)? {
         Request::Math(e) => {
             let e = recall(&en.history, &e)?;
-            let mut a = answer_expr(en, &e, true)?;
+            let mut a = answer_expr(en, &e, extras)?;
             for n in natural::remarks(src) {
                 if !a.notes.contains(&n) {
                     a.notes.push(n);

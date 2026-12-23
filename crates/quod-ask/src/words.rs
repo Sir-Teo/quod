@@ -1,0 +1,405 @@
+//! Text: tidying what was typed, matching phrases, and spelling.
+use quod_engine::natural;
+use quod_expr::Expr;
+
+// ---------- phrases ----------
+/// Every way in which the whole of `t` fits the pattern, as the pieces under its stars. Words match whatever their case
+/// and the punctuation after them. In a pattern `a|b` is either word, `(the)` may be missing, `a-b` stands for "a b" and `*`
+/// takes one or more words. The whole text has to fit, so no word can be skipped.
+pub fn fits<'a>(t: &'a str, pattern: &str) -> Vec<Vec<&'a str>> {
+    let words: Vec<(usize, usize, String)> = spans(t).into_iter().map(|(a, b)| (a, b, plain(&t[a..b]))).collect();
+    let items: Vec<&str> = pattern.split(' ').collect();
+    let mut out = vec![];
+    go(t, &words, &items, &mut vec![], &mut out);
+    out
+}
+fn spans(t: &str) -> Vec<(usize, usize)> {
+    let mut v = vec![];
+    let mut from = None;
+    for (k, c) in t.char_indices().chain([(t.len(), ' ')]) {
+        match (c.is_whitespace(), from) {
+            (false, None) => from = Some(k),
+            (true, Some(a)) => {
+                v.push((a, k));
+                from = None;
+            }
+            _ => {}
+        }
+    }
+    v
+}
+fn plain(w: &str) -> String {
+    w.trim_end_matches([',', '?', ':', ';', '.']).to_lowercase()
+}
+fn go<'a>(t: &'a str, w: &[(usize, usize, String)], p: &[&str], got: &mut Vec<&'a str>, out: &mut Vec<Vec<&'a str>>) {
+    if out.len() >= 40 {
+        return;
+    }
+    let Some((first, rest)) = p.split_first() else {
+        if w.is_empty() {
+            out.push(got.clone());
+        }
+        return;
+    };
+    if *first == "*" {
+        for n in 1..=w.len() {
+            got.push(t[w[0].0..w[n - 1].1].trim_end_matches([',', ';', ':']).trim());
+            go(t, &w[n..], rest, got, out);
+            got.pop();
+        }
+        return;
+    }
+    let (alts, optional) = match first.strip_prefix('(').and_then(|f| f.strip_suffix(')')) {
+        Some(f) => (f, true),
+        None => (*first, false),
+    };
+    for a in alts.split('|') {
+        let n = a.split('-').count();
+        if w.len() >= n && a.split('-').zip(w).all(|(a, w)| a == w.2) {
+            go(t, &w[n..], rest, got, out);
+        }
+    }
+    if optional {
+        go(t, w, rest, got, out);
+    }
+}
+/// The first fit of any of the patterns that `f` can make sense of.
+pub fn try_fit<'a, T>(t: &'a str, patterns: &[&str], mut f: impl FnMut(&[&'a str]) -> Option<T>) -> Option<T> {
+    patterns.iter().find_map(|p| fits(t, p).iter().find_map(|c| f(c)))
+}
+pub fn has_word(t: &str, words: &[&str]) -> bool {
+    let u = format!(" {} ", t.to_lowercase().split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" "));
+    words.iter().any(|w| u.contains(&format!(" {w} ")))
+}
+
+// ---------- values inside phrases ----------
+/// A formula in school notation.
+pub fn math(t: &str) -> Option<Expr> {
+    natural::m(t).ok()
+}
+/// A formula, also when written as y = ... or f(x) = ...
+pub fn function(t: &str) -> Option<Expr> {
+    let t = t.trim();
+    let e = natural::formula(t).ok()?;
+    (!e.any(&mut |t| matches!(t.head_name(), Some("Equal" | "Less" | "Greater" | "LessEqual" | "GreaterEqual" | "List")))).then_some(e)
+}
+/// A constant: no letters in it.
+pub fn constant(t: &str) -> Option<Expr> {
+    math(t).filter(|e| e.variables().is_empty() && !e.any(&mut |t| t.is_list() || t.head_name() == Some("Equal")))
+}
+pub fn whole(t: &str) -> Option<i64> {
+    constant(t).and_then(|e| quod_engine::arith::canon(&e).as_i64())
+}
+/// Split at commas, semicolons and "and" outside brackets.
+pub fn parts(t: &str) -> Vec<String> {
+    natural::split_top(t, true)
+}
+
+// ---------- tidying ----------
+/// What was typed in a form that the readers share, and the conventions this took.
+pub fn tidy(src: &str) -> (String, Vec<String>) {
+    let mut notes = vec![];
+    let mut t = src.trim().replace(['\u{a0}', '\u{202f}', '\u{2009}'], " ").replace(['“', '”'], "\"");
+    if t.contains('\\') || t.contains('$') && t.matches('$').count() % 2 == 0 && !t.contains("$ ") && !t.trim_matches('$').starts_with(|c: char| c.is_ascii_digit()) {
+        t = latex(&t);
+    }
+    for (a, b) in [("½", "1/2"), ("⅓", "1/3"), ("⅔", "2/3"), ("¼", "1/4"), ("¾", "3/4"), ("⅕", "1/5"), ("⅛", "1/8"), ("⅜", "3/8"), ("⅝", "5/8"), ("⅞", "7/8"), ("∛", "cbrt"), ("∩", " intersect "), ("∪", " union ")] {
+        t = t.replace(a, &if a.len() > 2 && b.contains('/') { format!(" {b}") } else { b.into() });
+    }
+    // 144 / 12 = ?
+    let u = t.trim_end_matches(['?', ' ']);
+    let u = u.strip_suffix("equals").or(u.strip_suffix('=')).filter(|u| !u.ends_with(['=', '<', '>', '!', ':'])).unwrap_or(&t);
+    t = u.split_whitespace().collect::<Vec<_>>().join(" ");
+    if let Some(u) = times_sign(&t) {
+        notes.push("x between two numbers is read as a times sign".into());
+        t = u;
+    }
+    if let Some(u) = mixed(&t) {
+        notes.push("A whole number beside a fraction is read as a mixed number, so 3 1/2 is three and a half".into());
+        t = u;
+    }
+    (t, notes)
+}
+/// 12.5 x 8, where x cannot be a letter: it stands between numbers every time it occurs.
+fn times_sign(t: &str) -> Option<String> {
+    let c: Vec<char> = t.chars().collect();
+    let digit = |k: Option<&char>| k.is_some_and(|c| c.is_ascii_digit());
+    let mut out = String::new();
+    let mut found = false;
+    for (k, x) in c.iter().enumerate() {
+        if !matches!(x, 'x' | 'X') || k > 0 && c[k - 1].is_alphabetic() || c.get(k + 1).is_some_and(|n| n.is_alphabetic()) {
+            out.push(*x);
+            continue;
+        }
+        let before = c[..k].iter().rev().find(|c| **c != ' ');
+        let after = c[k + 1..].iter().find(|c| **c != ' ');
+        if !(digit(before) || before == Some(&')')) || !(digit(after) || after == Some(&'.')) {
+            return None;
+        }
+        found = true;
+        out += if c[k - 1] == ' ' { "* " } else { "*" };
+    }
+    (found && !has_word(t, &["matrix", "box", "rectangle", "prism", "cuboid"])).then(|| out.replace("*  ", "* "))
+}
+/// 3 1/2 is a number on its own, unless it is one of a row of numbers.
+fn mixed(t: &str) -> Option<String> {
+    let w: Vec<&str> = t.split(' ').collect();
+    let digits = |t: &str| !t.is_empty() && t.chars().all(|c| c.is_ascii_digit());
+    let share = |t: &str| t.trim_end_matches([',', ')', '?']).split_once('/').is_some_and(|(a, b)| digits(a) && digits(b) && a.len() <= b.len() && a != b);
+    let lone = |k: usize| k == 0 || !w[k - 1].ends_with(|c: char| c.is_ascii_digit());
+    let mut out: Vec<String> = vec![];
+    let mut found = false;
+    let mut k = 0;
+    while k < w.len() {
+        let open = w[k].len() - w[k].trim_start_matches(['(', '-']).len();
+        if digits(&w[k][open..]) && k + 1 < w.len() && share(w[k + 1]) && lone(k) && !w.get(k + 2).is_some_and(|n| n.starts_with(|c: char| c.is_ascii_digit())) {
+            let end = w[k + 1].trim_end_matches([',', ')', '?']).len();
+            out.push(format!("{}({} + {}){}", &w[k][..open], &w[k][open..], &w[k + 1][..end], &w[k + 1][end..]));
+            found = true;
+            k += 2;
+        } else {
+            out.push(w[k].into());
+            k += 1;
+        }
+    }
+    found.then(|| out.join(" "))
+}
+
+// ---------- LaTeX ----------
+/// Homework pasted as LaTeX, in school notation. What it does not know stays, and is refused by name later.
+pub fn latex(t: &str) -> String {
+    let mut t = t.replace("$$", " ").replace('$', " ").replace("\\[", " ").replace("\\]", " ").replace("\\(", " ").replace("\\)", " ");
+    for (a, b) in [("\\left", ""), ("\\right", ""), ("\\displaystyle", ""), ("\\limits", ""), ("\\,", " "), ("\\;", " "), ("\\:", " "), ("\\!", ""), ("\\quad", " "), ("\\qquad", " "), ("\\ ", " "), ("\\{", "{"), ("\\}", "}"), ("\\%", "%"), ("^\\circ", " degrees "), ("^{\\circ}", " degrees "), ("\\degree", " degrees "), ("\\dfrac", "\\frac"), ("\\tfrac", "\\frac"), ("\\bigl", ""), ("\\bigr", ""), ("\\big", "")] {
+        t = t.replace(a, b);
+    }
+    let c: Vec<char> = t.chars().collect();
+    tex(&c).split_whitespace().collect::<Vec<_>>().join(" ")
+}
+/// The braces that start at k, without them, and the place after them. A single character counts as a group.
+fn braces(c: &[char], mut k: usize) -> Option<(&[char], usize)> {
+    while c.get(k) == Some(&' ') {
+        k += 1;
+    }
+    if c.get(k)? != &'{' {
+        if c[k] == '\\' {
+            let n = c[k + 1..].iter().take_while(|c| c.is_alphabetic()).count();
+            return Some((&c[k..k + 1 + n], k + 1 + n));
+        }
+        return Some((&c[k..k + 1], k + 1));
+    }
+    let mut d = 0;
+    for (j, x) in c.iter().enumerate().skip(k) {
+        d += (*x == '{') as i32 - (*x == '}') as i32;
+        if d == 0 {
+            return Some((&c[k + 1..j], j + 1));
+        }
+    }
+    None
+}
+fn tex(c: &[char]) -> String {
+    let mut o = String::new();
+    let mut k = 0;
+    while k < c.len() {
+        // x^{2n} and a_{1}
+        if matches!(c[k], '^' | '_') && c.get(k + 1) == Some(&'{') {
+            if let Some((g, j)) = braces(c, k + 1) {
+                o += &format!("{}({})", c[k], tex(g));
+                k = j;
+                continue;
+            }
+        }
+        if c[k] != '\\' {
+            o.push(c[k]);
+            k += 1;
+            continue;
+        }
+        let name: String = c[k + 1..].iter().take_while(|c| c.is_alphabetic()).collect();
+        let j = k + 1 + name.chars().count();
+        let one = || braces(c, j);
+        let word = match name.as_str() {
+            "frac" => one().and_then(|(a, j)| braces(c, j).map(|(b, j)| (format!("(({})/({}))", tex(a), tex(b)), j))),
+            "binom" => one().and_then(|(a, j)| braces(c, j).map(|(b, j)| (format!("binomial({}, {})", tex(a), tex(b)), j))),
+            "sqrt" if c.get(j) == Some(&'[') => c[j..].iter().position(|c| *c == ']').and_then(|n| braces(c, j + n + 1).map(|(a, q)| (format!("({})^(1/({}))", tex(a), tex(&c[j + 1..j + n])), q))),
+            "sqrt" => one().map(|(a, j)| (format!("sqrt({})", tex(a)), j)),
+            "text" | "mathrm" | "operatorname" | "mathbf" | "textbf" => one().map(|(a, j)| (format!("{} ", tex(a)), j)),
+            "begin" => one().and_then(|(kind, j)| {
+                let kind: String = kind.iter().collect();
+                let end: Vec<char> = format!("\\end{{{kind}}}").chars().collect();
+                let n = c[j..].windows(end.len()).position(|w| w == end)?;
+                let body: String = c[j..j + n].iter().collect();
+                let rows: Vec<String> = body.split("\\\\").filter(|r| !r.trim().is_empty()).map(|r| format!("{{{}}}", r.split('&').map(|x| tex(&x.chars().collect::<Vec<_>>()).trim().to_string()).collect::<Vec<_>>().join(", "))).collect();
+                let q = j + n + end.len();
+                match kind.as_str() {
+                    "pmatrix" | "bmatrix" | "matrix" => Some((format!("{{{}}}", rows.join(", ")), q)),
+                    "vmatrix" => Some((format!("det({{{}}})", rows.join(", ")), q)),
+                    "cases" | "aligned" | "align" => Some((body.split("\\\\").map(|r| tex(&r.replace('&', "").chars().collect::<Vec<_>>())).collect::<Vec<_>>().join(", "), q)),
+                    _ => None,
+                }
+            }),
+            _ => None,
+        };
+        if let Some((t, j)) = word {
+            o += &t;
+            k = j;
+            continue;
+        }
+        const SAME: &[(&str, &str)] = &[
+            ("cdot", "*"), ("times", "*"), ("div", "/"), ("le", "<="), ("leq", "<="), ("ge", ">="), ("geq", ">="), ("ne", "!="), ("neq", "!="), ("lt", "<"), ("gt", ">"), ("infty", " infinity "), ("to", "->"), ("rightarrow", "->"),
+            ("int", " ∫"), ("sum", " sum"), ("prod", " product"), ("lim", " lim"), ("pi", " pi "), ("cup", " union "), ("cap", " intersect "), ("land", " and "), ("lor", " or "), ("neg", " not "), ("wedge", " and "), ("vee", " or "),
+            ("implies", " implies "), ("Rightarrow", " implies "), ("iff", " iff "), ("mid", " | "), ("dots", "..."), ("ldots", "..."), ("cdots", "..."), ("lvert", "|"), ("rvert", "|"), ("vert", "|"),
+        ];
+        match SAME.iter().find(|s| s.0 == name) {
+            Some((_, s)) => o += s,
+            None if name.is_empty() => o.push('\\'),
+            // sin, ln, alpha: the same word without the backslash
+            None => o += &format!(" {name} "),
+        }
+        k = j;
+        // ∫ and lim take their limits without a space
+        if matches!(name.as_str(), "int" | "sum" | "prod" | "lim") {
+            while c.get(k) == Some(&' ') {
+                k += 1;
+            }
+        }
+    }
+    o
+}
+
+// ---------- spelling ----------
+/// Words the readers know. A word that is not here and is one slip away from one that is, is read as that one, and the
+/// page says so. Names of countries and elements count too.
+const KNOWN: &str = "absolute acceleration add addition altitude amplitude angle angles annual answer antiderivative apothem approximate arccos arcsin arctan area arithmetic arrange arrangements ascending asymptote asymptotes atomic average axis balance base between binary binomial birthday
+bisector boiling calculate calories capital center centimeters centre chance change chord circle circles circumference classify coefficient coefficients coin coins column combinations common compare complement complete completing composite compound compute concave concavity condition
+conductivity cone conic conjugate conjunction constant continuous converge convergence converges conversion convert convex coordinates coprime correlation cosine countries country cross cube cubed cuboid curl currency curve cylinder date days decagon decimal decimals decompose decompress
+decrease decreasing definite degree degrees denominator density derivative derivatives descending determinant deviation diagonal diameter dice difference differential differentiate digit digits dimensions directrix discount discriminant distance distribution diverge divergence diverges
+divide divided dividend divisible division divisor divisors domain dot double eccentricity eigenvalue eigenvalues eigenvector eigenvectors electron element elimination ellipse ellipsoid empty energy equal equals equation equations equilateral equivalent estimate euler evaluate even
+exact expand expanded expected explain exponent exponential exponents express expression exterior extrema extremum factor factorial factorials factorisation factorise factorization factorize factors fahrenheit feet fibonacci find first focus foci force formula fourier fraction fractions
+frequency frustum function functions gallons gamma geometric gradient graph gravity greater greatest half harmonic heads height hemisphere heptagon heron hexadecimal hexagon highest horizontal hours hyperbola hypotenuse identity imaginary implicit implicitly improper inches increase increasing
+inequality infinity inflection inradius integer integers integral integrate integration intercept intercepts interest interior intersect intersection interval inverse irrational isosceles jacobian kilograms kilometers laplace laplacian largest least length less light limit limits linear
+liters local logarithm logarithmic logarithms longest lowest magnitude matrices matrix maximise maximize maximum mean median melting meters midpoint miles minimise minimize minimum minutes mixed mode modulus molar moment momentum monthly mortgage multiple multiplied multiply natural negative
+next normal number numbers numerator oblique octagon octal odd operation opposite orbital order ordinary origin orthocenter parabola parallel parallelogram parametric partial pentagon percent percentage percentile perfect perimeter period periodic permutations perpendicular plot
+point points polar polygon polynomial population positive power powers prime primes principal prism probability product projection proof properties proportion pyramid pythagoras pythagorean quadratic quadrilateral quarter quartic quartiles quintic quotient radian radians radical
+radius raised range rank rate ratio rational rationalize real reciprocal rectangle rectangular recurrence reduce reflection regular remainder rhombus right roman root roots rotation round rounded rounding sample scalar scalene scientific secant seconds sector semicircle sequence
+series sides significant simplest simplified simplify simultaneous sketch slope smallest solution solutions solve solving sphere spherical square squared squares standard statistics subset subsets subtract sum supplementary surface symmetric symmetry system table tangent taylor temperature
+tenth term terms tetrahedron thickness third times torus total transform transpose trapezium trapezoid triangle triangles triangular trigonometric truth twice twelve union unit units value values variable variance vector vectors velocity vertex vertical vertices volume wavelength
+weight whole width years zero zeros";
+fn words() -> &'static std::collections::HashSet<String> {
+    static W: std::sync::OnceLock<std::collections::HashSet<String>> = std::sync::OnceLock::new();
+    W.get_or_init(|| {
+        let names = quod_facts::all_countries().iter().map(|c| c.names[0].to_lowercase()).chain(quod_facts::all_elements().iter().map(|e| e.name.to_lowercase()));
+        KNOWN.split_whitespace().map(str::to_string).chain(names.filter(|n| n.len() > 3 && n.chars().all(char::is_alphabetic))).collect()
+    })
+}
+pub fn known(w: &str) -> bool {
+    words().contains(&w.to_lowercase())
+}
+/// Slips between two words: a letter changed, missing, extra, or two neighbours swapped.
+fn slips(a: &[char], b: &[char]) -> usize {
+    let mut d = vec![vec![0; b.len() + 1]; a.len() + 1];
+    for (i, row) in d.iter_mut().enumerate() {
+        row[0] = i;
+    }
+    for j in 0..=b.len() {
+        d[0][j] = j;
+    }
+    for i in 1..=a.len() {
+        for j in 1..=b.len() {
+            let mut v = (d[i - 1][j] + 1).min(d[i][j - 1] + 1).min(d[i - 1][j - 1] + (a[i - 1] != b[j - 1]) as usize);
+            if i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1] {
+                v = v.min(d[i - 2][j - 2] + 1);
+            }
+            d[i][j] = v;
+        }
+    }
+    d[a.len()][b.len()]
+}
+/// The one word that was probably meant: a single nearest word, one slip away (two in words of eight letters or more),
+/// with the same first letter unless the first two are swapped.
+pub fn meant(w: &str) -> Option<&'static str> {
+    let lo: Vec<char> = w.to_lowercase().chars().collect();
+    if lo.len() < 4 || !lo.iter().all(|c| c.is_ascii_lowercase()) || known(w) {
+        return None;
+    }
+    let most = if lo.len() < 8 { 1 } else { 2 };
+    let mut best: Option<(usize, &'static str, bool)> = None;
+    for k in words() {
+        let c: Vec<char> = k.chars().collect();
+        if c.len().abs_diff(lo.len()) > most || c[0] != lo[0] && c[..2] != [lo[1], lo[0]] {
+            continue;
+        }
+        let d = slips(&lo, &c);
+        if d > most {
+            continue;
+        }
+        // A tie between a word and its plural is not a doubt about the meaning
+        let kin = |a: &str, b: &str| a.trim_end_matches('s') == b.trim_end_matches('s');
+        best = Some(match best {
+            Some((e, b, alone)) if e < d => (e, b, alone),
+            Some((e, b, alone)) if e == d => {
+                let pick = if k.len().abs_diff(lo.len()) < b.len().abs_diff(lo.len()) || k.len() == b.len() && k.as_str() < b { k } else { b };
+                (e, pick, alone && kin(b, k))
+            }
+            _ => (d, k, true),
+        });
+    }
+    best.filter(|b| b.2).map(|b| b.1)
+}
+/// The text with every misspelt word replaced, and the replacements. None if nothing was misspelt.
+pub fn respell(t: &str) -> Option<(String, Vec<(String, String)>)> {
+    let mut fixed = vec![];
+    let mut out = String::new();
+    let mut word = String::new();
+    for c in t.chars().chain(['\0']) {
+        if c.is_alphabetic() {
+            word.push(c);
+            continue;
+        }
+        match meant(&word) {
+            Some(m) => {
+                fixed.push((word.clone(), m.to_string()));
+                out += m;
+            }
+            None => out += &word,
+        }
+        word.clear();
+        if c != '\0' {
+            out.push(c);
+        }
+    }
+    (!fixed.is_empty()).then_some((out, fixed))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn phrases_take_every_word() {
+        assert_eq!(fits("The slope of the line through (1, 2) and (3, 8)?", "(the) slope|gradient of (the) line through *"), vec![vec!["(1, 2) and (3, 8)?"]]);
+        assert!(fits("area of a blue circle", "area of (a) circle").is_empty());
+        assert_eq!(fits("a and b and c", "* and *").len(), 2);
+        assert_eq!(fits("y intercept of x + 1", "y-intercept of *").len(), 1);
+    }
+    #[test]
+    fn typed_by_hand() {
+        let t = |s: &str| tidy(s).0;
+        assert_eq!(t("12.5 x 8"), "12.5 * 8");
+        assert_eq!(t("3x4 = ?"), "3*4");
+        assert_eq!(t("5 x + 3"), "5 x + 3");
+        assert_eq!(t("x^2 = ?"), "x^2");
+        assert_eq!(t("3 1/2 + 1 3/4"), "(3 + 1/2) + (1 + 3/4)");
+        assert_eq!(t("1 2 3/4"), "1 2 3/4");
+        assert_eq!(t("$\\frac{x^{2}-1}{\\sqrt[3]{x}}$"), "((x^(2)-1)/((x)^(1/(3))))");
+        assert_eq!(t("\\int_{0}^{\\pi} \\sin x \\, dx"), "∫_(0)^( pi ) sin x dx");
+        assert_eq!(t("\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}"), "{{1, 2}, {3, 4}}");
+        assert_eq!(t("$5 + $3"), "$5 + $3");
+    }
+    #[test]
+    fn spelling() {
+        for (a, b) in [("derivitive", "derivative"), ("intergrate", "integrate"), ("pythagorus", "pythagoras"), ("triangel", "triangle"), ("populaton", "population"), ("probabilty", "probability"), ("frnace", "france")] {
+            assert_eq!(meant(a), Some(b), "{a}");
+        }
+        for a in ["integrate", "xyzzy", "sin", "colour", "blorb"] {
+            assert_eq!(meant(a), None, "{a}");
+        }
+    }
+}

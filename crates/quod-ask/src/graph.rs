@@ -1,0 +1,284 @@
+//! Pictures: which one to draw, and the phrases that ask for one.
+use crate::found::*;
+use crate::page::*;
+use crate::words::*;
+use quod_engine::arith::{i, s};
+use quod_engine::natural;
+use quod_expr::Expr;
+use quod_graphics::{draw, overview, Request, Scene, View};
+
+pub fn of_function(f: &Expr, x: &Expr) -> Option<Scene> {
+    overview(f, x, &Request::default()).ok()?.into_iter().next()
+}
+/// A picture that quod-graphics draws, or two of our own: `Pair[f, g, x]` shows two functions in a window that suits
+/// where they meet, `Curves[{equations}, x, y]` the curves of a system.
+pub fn scene(e: &Expr) -> Result<Scene, String> {
+    match (e.head_name(), e.args()) {
+        (Some("Pair"), [f, g, x]) => {
+            let both = Expr::list(vec![f.clone(), g.clone()]);
+            let flat = |e: &Expr| e.variables().is_empty();
+            let look = if flat(g) { f.clone() } else if flat(f) { g.clone() } else { quod_engine::arith::sub(f, g) };
+            let w = of_function(&look, x).or_else(|| of_function(f, x)).ok_or("There is nothing to draw")?;
+            let View::Flat(v) = &w.view else { return Err("There is nothing to draw".into()) };
+            draw(&Expr::call("Plot", vec![both, Expr::list(vec![x.clone(), Expr::real(v.x.lo), Expr::real(v.x.hi)])]), &Request::default())
+        }
+        (Some("Curves"), [eqs, x, y]) => {
+            let r = |v: &Expr| Expr::list(vec![v.clone(), i(-10), i(10)]);
+            draw(&Expr::call("ContourPlot", vec![eqs.clone(), r(x), r(y)]), &Request::default())
+        }
+        _ => draw(e, &Request::default()),
+    }
+}
+/// A page that is a picture.
+pub fn picture(e: &Expr, read_as: String) -> Result<Found, String> {
+    let sc = scene(e)?;
+    let grade = match sc.status.grade {
+        quod_graphics::Grade::Exact => Grade::EXACT,
+        quod_graphics::Grade::Rigorous => Grade::ENCLOSED,
+        quod_graphics::Grade::Estimate => Grade::NO_CLAIM,
+    };
+    let features: Vec<Row> = match &sc.view {
+        View::Flat(v) => v.features.iter().take(16).map(|f| Row::new(f.kind.name(), f.text.clone(), if f.grade == quod_graphics::Grade::Estimate { Grade::ESTIMATE } else if f.grade == quod_graphics::Grade::Exact { Grade::EXACT } else { Grade::ENCLOSED })).collect(),
+        View::Solid(_) => vec![],
+    };
+    let mut p = Found::new("plots", read_as).answer("Plot", vec![], grade, sc.status.reason.clone()).code(sc.source.clone());
+    p.reading.math = Some(e.clone());
+    p.cards.push(Card::new("plot", "Plot", Body::Plot(Box::new(sc))));
+    Ok(p.rows("features", "Points of interest", features))
+}
+fn span(v: &Expr, r: &Option<(Expr, Expr)>, w: i64) -> Expr {
+    let (a, b) = r.clone().unwrap_or((i(-w), i(w)));
+    Expr::list(vec![v.clone(), a, b])
+}
+/// "... from x = 0 to 5 and y = -1 to 1": the ranges by variable, and what stands before them.
+fn ranges(t: &str) -> (String, Vec<(Option<String>, Expr, Expr)>) {
+    for w in ["from *", "for *", "over *", "between *", "on *"] {
+        for f in fits(t, &format!("* {w}")) {
+            let mut out = vec![];
+            let ok = parts(f[1]).iter().all(|p| {
+                let r = one_range(p);
+                out.extend(r.clone());
+                r.is_some()
+            });
+            let whole = one_range(f[1]);
+            if ok && !out.is_empty() {
+                return (f[0].into(), out);
+            }
+            if let Some(r) = whole {
+                return (f[0].into(), vec![r]);
+            }
+        }
+    }
+    (t.into(), vec![])
+}
+fn one_range(t: &str) -> Option<(Option<String>, Expr, Expr)> {
+    let t = t.trim().trim_start_matches("from ").trim();
+    let (var, r) = match t.split_once('=').filter(|(v, _)| v.trim().chars().count() <= 5 && v.trim().chars().all(char::is_alphabetic)) {
+        Some((v, r)) => (Some(v.trim().to_string()), r.trim()),
+        None => match fits(t, "* from * to *").into_iter().chain(fits(t, "* in * to *")).find(|f| f[0].chars().all(char::is_alphabetic)) {
+            Some(f) => return Some((Some(f[0].into()), constant(f[1])?, constant(f[2])?)),
+            None => (None, t),
+        },
+    };
+    if let Some(r) = r.strip_prefix('[').or(r.strip_prefix('(')).and_then(|r| r.strip_suffix([']', ')'])) {
+        let (a, b) = r.split_once(',')?;
+        return Some((var, constant(a)?, constant(b)?));
+    }
+    // -2 < x < 3
+    let c: Vec<&str> = r.split(['<', '≤']).map(|p| p.trim_start_matches('=').trim()).collect();
+    if let [a, v, b] = c[..] {
+        if v.chars().all(char::is_alphabetic) {
+            return Some((Some(v.into()), constant(a)?, constant(b)?));
+        }
+    }
+    fits(r, "* to|and *").iter().find_map(|f| Some((var.clone(), constant(f[0])?, constant(f[1])?)))
+}
+/// plot ..., graph ..., draw ..., in two and three dimensions.
+pub fn read(t: &str) -> Reply {
+    let kinds: &[(&str, &str)] = &[
+        ("polar", "polar (plot|graph|curve) (of) *"),
+        ("polar", "plot|graph|draw|sketch|show (the) polar (curve|plot|graph|function) (of) *"),
+        ("parametric", "parametric (plot|graph|curve) (of) *"),
+        ("parametric", "plot|graph|draw|sketch|show (the) parametric (curve|curves|equations|plot|graph) (of) *"),
+        ("contour", "contour|level (plot|lines|curves|map) (of) *"),
+        ("contour", "plot|draw|show (the) contour|level lines|curves|plot|map of *"),
+        ("vector", "vector (field|plot|field-plot) (of) *"),
+        ("vector", "plot|graph|draw|sketch|show (the) vector field (of) *"),
+        ("stream", "streamlines|stream (plot|lines) (of) *"),
+        ("slope", "slope|direction field (of|for) *"),
+        ("slope", "plot|draw|sketch|show (the) slope|direction field (of|for) *"),
+        ("revolution", "surface of revolution of *"),
+        ("revolution", "revolve|rotate * about|around (the) x-axis"),
+        ("bars", "bar chart|graph|plot (of|for) *"),
+        ("histogram", "histogram (of|for) *"),
+        ("list", "scatter plot|graph|diagram (of|for) *"),
+        ("list", "plot|graph|draw (the) points *"),
+        ("solid", "3d (plot|graph) (of) *"),
+        ("solid", "plot|graph|draw|show (the) surface (of) *"),
+        ("solid", "plot|graph|draw * in 3d"),
+        ("any", "(please) plot|graph|draw|sketch|visualise|visualize|show (me) (the|a) (graph|plot|curve|curves|region|inequality|function|equation|line|parabola|circle|ellipse|hyperbola) (of) *"),
+        ("any", "graph|plot|sketch|picture of *"),
+        ("any", "* graph|plot"),
+    ];
+    let mut why = None;
+    for (kind, p) in kinds {
+        for f in fits(t, p) {
+            match by_kind(kind, f[0]) {
+                Some(Ok(f)) => return Some(Ok(f)),
+                Some(Err(m)) => why = why.or(Some(m)),
+                None => {}
+            }
+        }
+    }
+    why.map(Err)
+}
+fn by_kind(kind: &str, t: &str) -> Reply {
+    let (body, given) = ranges(t);
+    let of = |v: &str| given.iter().find(|r| r.0.as_deref().is_some_and(|n| n == v || n == "theta" && v == "t")).map(|r| (r.1.clone(), r.2.clone()));
+    let free = given.iter().filter(|r| r.0.is_none()).map(|r| (r.1.clone(), r.2.clone())).next();
+    let range = |v: &Expr, w: i64| span(v, &of(&v.to_string()).or(if given.len() == 1 { free.clone() } else { None }), w);
+    let turn = |v: &Expr| {
+        let r = of(&v.to_string()).or(free.clone()).unwrap_or((i(0), Expr::call("Times", vec![i(2), pi()])));
+        Expr::list(vec![v.clone(), r.0, r.1])
+    };
+    let b = body.trim();
+    let done = |e: Expr, words: String| Some(picture(&e, words));
+    let numbers = |t: &str| -> Option<Vec<Expr>> { parts(t.trim_matches(['{', '}', '[', ']'])).iter().map(|p| constant(p)).collect() };
+    match kind {
+        "bars" | "histogram" => {
+            let v = numbers(b)?;
+            let (h, w) = if kind == "bars" { ("BarChart", "bar chart") } else { ("Histogram", "histogram") };
+            done(Expr::call(h, vec![Expr::list(v)]), format!("{w} of {b}"))
+        }
+        "list" => {
+            let v: Vec<Expr> = crate::lines::points(b)?.into_iter().map(|p| Expr::list(p.to_vec())).collect();
+            done(Expr::call("ListPlot", vec![Expr::list(v)]), format!("the points {b}"))
+        }
+        "polar" => {
+            let f = function(b.strip_prefix("r =").or(b.strip_prefix("r=")).unwrap_or(b))?;
+            let v = f.variables();
+            let v = match &v[..] {
+                [] => s("t"),
+                [v] => v.clone(),
+                _ => return None,
+            };
+            done(Expr::call("PolarPlot", vec![f.clone(), turn(&v)]), format!("polar curve r = {f}"))
+        }
+        "parametric" => {
+            let b = b.trim();
+            let inner = if b.starts_with('(') && natural::group(b) == Some(b.len()) { &b[1..b.len() - 1] } else { b.trim_matches(['{', '}']) };
+            let v: Vec<Expr> = parts(inner).iter().map(|p| function(p.split_once('=').map_or(p.as_str(), |p| p.1))).collect::<Option<_>>()?;
+            let all = Expr::list(v.clone());
+            let [u] = &all.variables()[..] else { return None };
+            let h = match v.len() {
+                2 => "ParametricPlot",
+                3 => "ParametricPlot3D",
+                _ => return None,
+            };
+            done(Expr::call(h, vec![all.clone(), turn(u)]), format!("parametric curve {}", point(&v)))
+        }
+        "vector" | "stream" => {
+            let b = b.trim_matches(['(', ')', '{', '}', '<', '>', '[', ']']);
+            let v: Vec<Expr> = parts(b).iter().map(|p| function(p)).collect::<Option<_>>()?;
+            if v.len() != 2 || v.iter().any(|f| f.variables().iter().any(|v| !v.is_sym("x") && !v.is_sym("y"))) {
+                return None;
+            }
+            done(Expr::call(if kind == "vector" { "VectorPlot" } else { "StreamPlot" }, vec![Expr::list(v.clone()), range(&s("x"), 3), range(&s("y"), 3)]), format!("vector field {}", point(&v)))
+        }
+        "slope" => {
+            let f = function(b.split_once('=').map_or(b, |p| p.1))?;
+            if f.variables().iter().any(|v| !v.is_sym("x") && !v.is_sym("y")) {
+                return None;
+            }
+            done(Expr::call("VectorPlot", vec![Expr::list(vec![i(1), f.clone()]), range(&s("x"), 3), range(&s("y"), 3)]), format!("direction field of y' = {f}"))
+        }
+        "revolution" => {
+            let f = function(b)?;
+            let [x] = &f.variables()[..] else { return None };
+            // Around the horizontal axis: a tube of radius |f|
+            let r = range(x, 2);
+            let t = s("theta");
+            let part = |h: &str| Expr::call("Times", vec![f.clone(), Expr::call(h, vec![t.clone()])]);
+            done(Expr::call("ParametricPlot3D", vec![Expr::list(vec![x.clone(), part("Cos"), part("Sin")]), r, Expr::list(vec![t.clone(), i(0), Expr::call("Times", vec![i(2), pi()])])]), format!("{f} turned about the {x}-axis"))
+        }
+        _ => {
+            // Several curves, an equation, an inequality, or a formula in one or two variables
+            let e = math(b).or_else(|| {
+                let v: Vec<Expr> = parts(b).iter().map(|p| math(p)).collect::<Option<_>>()?;
+                (v.len() > 1).then(|| Expr::list(v))
+            })?;
+            let items = e.args_of("List").map_or(vec![e.clone()], |v| v.to_vec());
+            // y = f(x) and z = f(x, y) are graphs
+            let explicit = |t: &Expr| match t.args_of("Equal") {
+                Some([l, r]) if (l.is_sym("y") || l.is_sym("z")) && !r.contains(l) => Some(r.clone()),
+                Some([l, r]) if matches!(l.args(), [v] if v.as_sym().is_some()) && l.head_name().is_some_and(|h| h.len() == 1) => Some(r.clone()),
+                _ => (!t.any(&mut |t| matches!(t.head_name(), Some("Equal" | "Less" | "Greater" | "LessEqual" | "GreaterEqual")))).then(|| t.clone()),
+            };
+            let fs: Option<Vec<Expr>> = items.iter().map(explicit).collect();
+            let vars = |v: &[Expr]| Expr::list(v.to_vec()).variables();
+            if let Some(fs) = fs.filter(|fs| vars(fs).len() <= 2) {
+                let v = vars(&fs);
+                let depth = items.iter().any(|t| t.args_of("Equal").is_some_and(|a| a[0].is_sym("z")));
+                let body = if let [f] = &fs[..] { f.clone() } else { Expr::list(fs.clone()) };
+                match (&v[..], kind) {
+                    ([] | [_], "any") if !depth => {
+                        let x = v.first().cloned().unwrap_or(s("x"));
+                        let words = format!("graph of {}", fs.iter().map(|f| f.to_string()).collect::<Vec<_>>().join(" and "));
+                        let r = of(&x.to_string()).or(free.clone());
+                        let e = match (&r, &fs[..]) {
+                            (None, [f]) => {
+                                let sc = of_function(f, &x)?;
+                                return Some(quod_expr::parse(&sc.source).map_err(|e| e.msg).and_then(|e| picture(&e, words)).map(|p| p.about(Subject::Function(f.clone(), x))));
+                            }
+                            (None, [f, g]) => Expr::call("Pair", vec![f.clone(), g.clone(), x.clone()]),
+                            _ => Expr::call("Plot", vec![body.clone(), span(&x, &r, 10)]),
+                        };
+                        done(e, words)
+                    }
+                    (_, "contour") if v.len() == 2 => done(Expr::call("ContourPlot", vec![body.clone(), range(&v[0], 3), range(&v[1], 3)]), format!("contour lines of {body}")),
+                    _ if kind != "contour" => {
+                        let (x, y) = match &v[..] {
+                            [x, y] => (x.clone(), y.clone()),
+                            [x] if x.is_sym("y") => (s("x"), x.clone()),
+                            [x] => (x.clone(), s("y")),
+                            _ => (s("x"), s("y")),
+                        };
+                        done(Expr::call("Plot3D", vec![body.clone(), range(&x, 3), range(&y, 3)]), format!("surface z = {body}"))
+                    }
+                    _ => None,
+                }
+            } else {
+                let v = vars(&items);
+                let body = if let [f] = &items[..] { f.clone() } else { Expr::list(items.clone()) };
+                let equations = items.iter().all(|t| t.head_name() == Some("Equal"));
+                let (x, y) = match &v[..] {
+                    [x] if x.is_sym("y") => (s("x"), x.clone()),
+                    [x] => (x.clone(), s("y")),
+                    [x, y] => (x.clone(), y.clone()),
+                    [x, y, z] if equations => {
+                        return done(Expr::call("ContourPlot3D", vec![body.clone(), range(x, 3), range(y, 3), range(z, 3)]), format!("surface {body}"));
+                    }
+                    _ => return None,
+                };
+                let w = reach(&items, &x, &y);
+                let h = if equations { "ContourPlot" } else { "RegionPlot" };
+                let body = if equations || items.len() == 1 { body } else { Expr::call("And", items.clone()) };
+                done(Expr::call(h, vec![body.clone(), range(&x, w), range(&y, w)]), format!("{} {}", if equations { "curve" } else { "region" }, items.iter().map(|e| e.to_string()).collect::<Vec<_>>().join(" and ")))
+            }
+        }
+    }
+}
+/// A window that holds a circle or an ellipse whole: a little more than where the curve meets the axes.
+fn reach(items: &[Expr], x: &Expr, y: &Expr) -> i64 {
+    let mut far = 0.0f64;
+    for t in items {
+        let [l, r] = t.args() else { continue };
+        let d = quod_engine::arith::sub(l, r);
+        for (a, b) in [(x, y), (y, x)] {
+            for z in crate::study::zeros(&quod_engine::arith::subst(&d, b, &i(0)), a).unwrap_or_default() {
+                far = far.max(quod_engine::numeric::real(&z).unwrap_or(0.0).abs());
+            }
+        }
+    }
+    if far > 0.0 && far < 1e6 { (far * 1.4).ceil() as i64 } else { 5 }
+}

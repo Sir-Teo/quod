@@ -27,6 +27,7 @@ quod-graphics = { path = "crates/quod-graphics" }
 quod-notebook = { path = "crates/quod-notebook" }
 quod-reals = { path = "crates/quod-reals" }
 quod-sums = { path = "crates/quod-sums" }
+quod-ask = { path = "crates/quod-ask" }
 
 [profile.release]
 opt-level = 3

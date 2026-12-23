@@ -13,8 +13,8 @@ pub enum Request {
     /// Arithmetic with units, already worked out exactly
     Quantity(crate::units::Calculated),
 }
-type Res = Result<Request, String>;
-type E = Result<Expr, String>;
+pub type Res = Result<Request, String>;
+pub type E = Result<Expr, String>;
 
 // ---------- text ----------
 fn word_at(t: &str, p: &str, k: usize) -> bool {
@@ -54,7 +54,7 @@ fn cut_first<'a>(t: &'a str, seps: &[&str]) -> Option<(&'a str, &'a str)> {
     seps.iter().filter_map(|p| lo.find(p).map(|k| (k, p.len()))).min_by_key(|m| (m.0, std::cmp::Reverse(m.1))).map(|(k, n)| (t[..k].trim(), t[k + n..].trim()))
 }
 /// Split at commas, semicolons and "and" that are outside brackets.
-fn split_top(t: &str, and: bool) -> Vec<String> {
+pub fn split_top(t: &str, and: bool) -> Vec<String> {
     let t = if and { swap(&swap(t, ", and ", ", "), " and ", ", ") } else { t.into() };
     let (mut out, mut depth) = (vec![String::new()], 0);
     for c in t.chars() {
@@ -68,7 +68,7 @@ fn split_top(t: &str, and: bool) -> Vec<String> {
     out.into_iter().map(|p| p.trim().to_string()).filter(|p| !p.is_empty()).collect()
 }
 /// Length of the bracketed group that starts t.
-fn group(t: &str) -> Option<usize> {
+pub fn group(t: &str) -> Option<usize> {
     let mut d = 0;
     t.char_indices().find_map(|(k, c)| {
         d += match c {
@@ -150,7 +150,7 @@ fn method(t: &str, from_start: bool) -> Option<&str> {
     }
     best
 }
-fn courtesy(src: &str) -> &str {
+pub fn courtesy(src: &str) -> &str {
     let mut t = src.trim();
     loop {
         let u = t.trim_start_matches([',', ' ']).trim_end_matches(['?', '.', ' ', ',']);
@@ -334,7 +334,7 @@ fn letters(t: &str) -> impl Iterator<Item = &str> {
     t.split(|c: char| !c.is_alphanumeric()).filter(|w| w.starts_with(|c: char| c.is_alphabetic()))
 }
 /// Read one mathematical phrase.
-fn m(t: &str) -> E {
+pub fn m(t: &str) -> E {
     let t = t.trim().trim_end_matches(['?', '.', ',', ':']).trim();
     if t.is_empty() {
         return Err("Something is missing here. Try, for example, integrate x^2 from 0 to 1".into());
@@ -413,7 +413,7 @@ fn list_of(t: &str) -> E {
     Ok(Expr::list(split_top(&u, true).iter().map(|x| m(x)).collect::<Result<_, _>>()?))
 }
 /// The formula in "y = x^2" or "f(x) = x^2".
-fn formula(t: &str) -> E {
+pub fn formula(t: &str) -> E {
     let e = m(t)?;
     match e.args_of("Equal") {
         Some([l, r]) if l.is_sym("y") && !r.contains(l) => Ok(r.clone()),
@@ -642,7 +642,7 @@ fn recall(src: &str) -> bool {
     src.char_indices().any(|(k, c)| c == '%' && !src[..k].trim_end().ends_with(|c: char| c.is_ascii_digit()))
 }
 /// Input written as code rather than in words or school notation.
-fn coded(src: &str) -> bool {
+pub fn coded(src: &str) -> bool {
     src.contains('[') && !src.contains(' ') && !src.starts_with('[') || src.char_indices().any(|(k, c)| c == '[' && src[..k].ends_with(|p: char| p.is_alphanumeric() || p == ']' || p == '\''))
         // total$ and Out$3 are names, $5 is money
         || src.char_indices().any(|(k, c)| c == '$' && src[..k].ends_with(char::is_alphanumeric) && !src[..k].ends_with(|c: char| c.is_ascii_digit()))
@@ -755,8 +755,8 @@ fn given(t: &str) -> Option<Res> {
     Some(Ok(Request::Math(e)))
 }
 /// A range such as "from 0 to 1", "between x = 0 and x = 2", "over [0, 1]": the rest, a, b and the variable if named.
-type Range = (String, Option<(Expr, Expr)>, Option<Expr>);
-fn range(t: &str) -> Result<Range, String> {
+pub type Range = (String, Option<(Expr, Expr)>, Option<Expr>);
+pub fn range(t: &str) -> Result<Range, String> {
     let ends = |a: &str, b: &str, rest: &str| -> Result<Range, String> {
         let mut v = None;
         let mut end = |t: &str| match t.split_once('=') {

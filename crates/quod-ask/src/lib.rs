@@ -1,0 +1,91 @@
+//! One line of text in, one page out: how it was read, the result with its grade, and cards that belong to it.
+//!
+//! ```
+//! use quod_ask::{open, Context};
+//! let mut brain = quod_engine::Engine::new();
+//! let mut asked = open("what is 15% of 80", &Context::default(), &mut brain);
+//! assert_eq!(asked.page.answer.as_ref().unwrap().lines[0].text, "12");
+//! // The rest of the page, one card at a time
+//! while let Some(card) = asked.next(&mut brain, 100_000_000) {
+//!     println!("{}", card.title);
+//! }
+//! ```
+//!
+//! Reading has a fixed order, written down in `read`. No reader may skip a word: a phrase has to fit the whole text.
+//! Where two readings make sense the page says which one was taken and links to the other.
+mod adapt;
+mod brain;
+mod calc;
+mod cards;
+mod depth;
+mod found;
+mod graph;
+mod laws;
+mod lines;
+mod matrix;
+mod numbers;
+mod page;
+mod read;
+mod school;
+mod sets;
+mod shapes;
+mod study;
+mod suggest;
+mod sums;
+mod text;
+mod words;
+
+pub use brain::Brain;
+pub use page::*;
+pub use suggest::EXAMPLES;
+
+use cards::Task;
+use std::collections::VecDeque;
+
+/// What the text itself cannot say. The caller knows the date and the customs of the person asking.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Context {
+    /// year, month, day; without it "days until Christmas" is refused
+    pub today: Option<(i32, u8, u8)>,
+    /// 12/3/2024 is the 12th of March, not December 3rd
+    pub day_first: bool,
+}
+impl Context {
+    /// From a language tag such as en-GB. Only the date order depends on it.
+    pub fn of_locale(tag: &str, today: Option<(i32, u8, u8)>) -> Context {
+        let tag = tag.to_ascii_lowercase().replace('_', "-");
+        let tag = tag.split('.').next().unwrap_or("");
+        Context { today, day_first: !matches!(tag, "" | "c" | "posix" | "en") && !tag.ends_with("-us") && !tag.ends_with("-ph") }
+    }
+}
+/// A page whose first answer is there, and the cards still to come.
+pub struct Asked {
+    pub page: Page,
+    tasks: VecDeque<Task>,
+    cx: Context,
+}
+/// Read and answer the text. Cards that take longer are left for [`Asked::next`].
+pub fn open(text: &str, cx: &Context, brain: &mut dyn Brain) -> Asked {
+    let (page, tasks) = read::open(text, cx, brain);
+    Asked { page, tasks, cx: *cx }
+}
+impl Asked {
+    /// The next card, computed with at most `units` of work (100 million are about a tenth of a second to a second), also
+    /// added to the page. None when the page is complete. A card that cannot be made in that is left out.
+    pub fn next(&mut self, brain: &mut dyn Brain, units: u64) -> Option<&Card> {
+        while let Some(t) = self.tasks.pop_front() {
+            self.page.more = !self.tasks.is_empty();
+            let (card, _) = quod_num::work::limited(units, || t.run(&self.cx, brain));
+            if let Some(c) = card {
+                self.page.cards.push(c);
+                return self.page.cards.last();
+            }
+        }
+        None
+    }
+    /// Compute everything that is left.
+    pub fn finish(mut self, brain: &mut dyn Brain) -> Page {
+        while self.next(brain, 300_000_000).is_some() {}
+        self.page
+    }
+}

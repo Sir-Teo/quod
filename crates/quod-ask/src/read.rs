@@ -1,0 +1,187 @@
+//! The order in which the text is offered to the readers.
+//!
+//! 1. Several lines are somebody's working, if quod-work can follow them.
+//! 2. A word and a colon in front ("maths:", "facts:", "dates:") names the reader.
+//! 3. Input in the language goes to the evaluator.
+//! 4. Texts that mean two things are settled by the list in `school`, one rule each.
+//! 5. Phrases of this crate, then everyday questions, then facts, then school notation. All but the last account for
+//!    every word of the text; the last refuses words that it does not know. The first one that understands the text
+//!    answers. If the evaluator also reads it and gets another number, the page links to that reading.
+//! 6. The same with the words in another order, then with misspelt words corrected, which the page shows.
+//! 7. Otherwise the page names what was not understood and offers questions that work.
+use crate::adapt;
+use crate::cards::{self, Task};
+use crate::found::*;
+use crate::page::*;
+use crate::words::{self, respell, tidy};
+use crate::{calc, graph, laws, lines, matrix, numbers, school, sets, shapes, suggest, sums, Brain, Context};
+use quod_engine::{natural, numeric};
+use quod_expr::Expr;
+use std::collections::VecDeque;
+
+/// Longer texts than this are not questions.
+const LONGEST: usize = 20_000;
+/// Phrases are matched against texts of so many words.
+const WORDS: usize = 60;
+
+pub fn open(text: &str, cx: &Context, brain: &mut dyn Brain) -> (Page, VecDeque<Task>) {
+    let mut page = Page { query: text.trim().into(), reading: Reading::default(), answer: None, problem: None, cards: vec![], more: false };
+    match find(text, cx, brain) {
+        Ok(mut f) => {
+            let tasks = cards::plan(&mut f);
+            if let Some(c) = f.code.take().filter(|c| c.len() < 2000) {
+                f.cards.push(Card::new("code", "For the notebook", Body::Code(c)));
+            }
+            (page.reading, page.answer, page.cards) = (f.reading, f.answer, f.cards);
+            page.more = !tasks.is_empty();
+            (page, tasks)
+        }
+        Err(m) => {
+            page.problem = Some(suggest::problem(text, m, cx, brain));
+            (page, VecDeque::new())
+        }
+    }
+}
+/// Does this question have an answer with something in it?
+pub fn works(q: &str, cx: &Context, brain: &mut dyn Brain) -> bool {
+    let mut b = brain.fresh();
+    let (r, _) = quod_num::work::limited(400_000_000, || find(q, cx, b.as_mut()));
+    r.is_ok_and(|f| f.answer.as_ref().is_some_and(|a| !a.lines.is_empty() && (a.grade.is_badge() || a.grade == Grade::ESTIMATE || a.grade == Grade::NO_CLAIM && a.value.is_some())) || f.cards.iter().any(|c| matches!(c.body, Body::Plot(_))))
+}
+fn find(text: &str, cx: &Context, brain: &mut dyn Brain) -> Result<Found, String> {
+    let raw = text.trim();
+    if raw.is_empty() {
+        return Err("Type a question, a formula or a few lines of your working".into());
+    }
+    if raw.len() > LONGEST {
+        return Err("This text is too long for one question".into());
+    }
+    if let Some(r) = adapt::working(raw) {
+        return r;
+    }
+    for (names, k) in [(&["maths:", "math:"][..], 0), (&["facts:", "fact:"], 1), (&["dates:", "everyday:"], 2)] {
+        if let Some(r) = names.iter().find_map(|n| raw.to_lowercase().starts_with(n).then(|| raw[n.len()..].trim())) {
+            let (t, _) = tidy(r);
+            return match k {
+                0 => adapt::engine(&t, brain),
+                1 => adapt::facts(&t).unwrap_or_else(|| Err("There is no such fact here".into())),
+                _ => adapt::life(&t, cx).unwrap_or_else(|| Err("This is not an everyday question that can be answered here".into())),
+            };
+        }
+    }
+    if natural::coded(raw) && !raw.contains('\\') && !raw.starts_with("[[") {
+        return adapt::engine(raw, brain);
+    }
+    let (t, notes) = tidy(raw);
+    let mut first = None;
+    match all(&t, cx, brain) {
+        Ok(f) => return Ok(notes.into_iter().fold(f, |f, n| f.as_usual(n))),
+        Err(m) => first = first.or(m),
+    }
+    for q in school::rephrase(&t) {
+        if let Ok(f) = all(&q, cx, brain) {
+            return Ok(notes.into_iter().fold(f, |f, n| f.as_usual(n)));
+        }
+    }
+    if let Some((u, fixed)) = respell(&t) {
+        let again = std::iter::once(u.clone()).chain(school::rephrase(&u));
+        for q in again {
+            if let Ok(mut f) = all(&q, cx, brain) {
+                f.reading.corrected = fixed;
+                return Ok(f);
+            }
+        }
+    }
+    Err(first.unwrap_or_default())
+}
+/// Every reader in turn. The error is the first reason given by a reader that knew the words, if one did.
+fn all(t: &str, cx: &Context, brain: &mut dyn Brain) -> Result<Found, Option<String>> {
+    if t.is_empty() {
+        return Err(None);
+    }
+    let mut why = None;
+    let mut take = |r: Reply| match r {
+        Some(Ok(f)) => Some(f),
+        Some(Err(m)) => {
+            why.get_or_insert(m);
+            None
+        }
+        None => None,
+    };
+    if let Some(f) = take(school::ambiguous(t, cx, brain)) {
+        return Ok(f);
+    }
+    let polite = natural::courtesy(t).to_string();
+    let texts = if polite == t || polite.is_empty() { vec![t.to_string()] } else { vec![t.to_string(), polite] };
+    if t.split(' ').count() <= WORDS {
+        for t in &texts {
+            let f = take(graph::read(t))
+                .or_else(|| take(numbers::read(t)))
+                .or_else(|| take(sets::read(t)))
+                .or_else(|| take(lines::read(t)))
+                .or_else(|| take(shapes::read(t)))
+                .or_else(|| take(matrix::read(t, brain)))
+                .or_else(|| take(laws::read(t)))
+                .or_else(|| take(sums::read(t, brain)))
+                .or_else(|| take(calc::read(t, brain)));
+            if let Some(f) = f {
+                return Ok(f);
+            }
+        }
+    }
+    // Everyday questions. Dates get an order that cannot be misread first.
+    let dated = school::dates(t, cx.day_first);
+    let (day, said, links) = dated.unwrap_or((t.to_string(), vec![], vec![]));
+    if let Some(mut f) = take(adapt::life(&day, cx)) {
+        said.into_iter().for_each(|n| f.reading.conventions.push(n));
+        f.reading.others.extend(links);
+        return Ok(second(f, t, brain));
+    }
+    if let Some(f) = take(adapt::facts(t)) {
+        return Ok(f);
+    }
+    // A reader that knew the words but had to refuse is not overruled by a formula made of the same letters
+    if let Some(m) = why {
+        return Err(Some(m));
+    }
+    let u = school::functions(t);
+    let u = u.as_deref().unwrap_or(t);
+    match adapt::engine(u, brain) {
+        Ok(mut f) => {
+            for (n, l) in school::conventions(t) {
+                if !n.is_empty() {
+                    f.reading.conventions.push(n);
+                }
+                f.reading.others.push(l);
+            }
+            Ok(f)
+        }
+        Err(m) => Err(Some(m)),
+    }
+}
+/// The evaluator's opinion on a question that another reader answered: a proof if it agrees, a link if it does not.
+fn second(mut f: Found, t: &str, brain: &mut dyn Brain) -> Found {
+    if natural::interpret(t).is_err() {
+        return f;
+    }
+    let number = |a: &Answer| a.value.as_ref().filter(|v| school::is_number(v)).cloned();
+    let Some(mine) = f.answer.as_ref().and_then(number) else { return f };
+    let Ok(g) = adapt::engine(t, brain) else { return f };
+    let Some(b) = g.answer.as_ref().filter(|a| a.grade.is_badge()) else { return f };
+    let Some(theirs) = number(b) else { return f };
+    let near = |a: &Expr, b: &Expr| numeric::real(a).zip(numeric::real(b)).is_some_and(|(a, b)| (a - b).abs() <= 1e-9 * a.abs().max(b.abs()));
+    if near(&mine, &theirs) {
+        if let (Some(a), "proved") = (&mut f.answer, b.grade.name()) {
+            if a.grade == Grade::EXACT {
+                (a.grade, a.reason) = (b.grade, b.reason.clone());
+            }
+        }
+        f.code = f.code.or(g.code);
+    } else if words::has_word(t, &["p", "z"]) {
+        // P(X > 1.96) is a probability and never a product
+    } else {
+        let line = b.lines.first().map_or(String::new(), |l| l.text.clone());
+        f.reading.others.push(Link::new(format!("{} = {line}", g.reading.text), format!("maths: {t}")));
+    }
+    f
+}

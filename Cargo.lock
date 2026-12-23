@@ -3,6 +3,25 @@
 version = 4
 
 [[package]]
+name = "quod-ask"
+version = "0.1.0"
+dependencies = [
+ "quod-check",
+ "quod-engine",
+ "quod-expr",
+ "quod-facts",
+ "quod-graphics",
+ "quod-integrate",
+ "quod-life",
+ "quod-num",
+ "quod-numeric",
+ "quod-reals",
+ "quod-special",
+ "quod-sums",
+ "quod-work",
+]
+
+[[package]]
 name = "quod-check"
 version = "0.1.0"
 dependencies = [
