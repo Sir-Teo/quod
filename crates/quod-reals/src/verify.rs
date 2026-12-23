@@ -127,8 +127,9 @@ pub fn eval_num(e: &Expr, env: &Env) -> Res<Option<RealAlg>> {
 /// The k-th real root (with multiplicity) of a polynomial in Slot[1] whose coefficients are
 /// evaluated in the environment.
 fn root_of(body: &Expr, k: i64, env: &Env) -> Res<Option<RealAlg>> {
-    let slot = Expr::call("Slot", vec![Expr::from(1)]);
-    let t = crate::formula::translate(&Expr::call("Equal", vec![body.clone(), Expr::from(0)]), std::slice::from_ref(&slot))?;
+    let slot = Expr::sym("\u{1}root");
+    let body = body.subst_raw(&Expr::call("Slot", vec![Expr::from(1)]), &slot);
+    let t = crate::formula::translate(&Expr::call("Equal", vec![body, Expr::from(0)]), std::slice::from_ref(&slot))?;
     let mut atoms = vec![];
     t.f.atoms(&mut atoms);
     let Some(p) = atoms.first().cloned().cloned() else { return Ok(None) };

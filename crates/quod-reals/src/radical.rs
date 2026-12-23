@@ -363,7 +363,8 @@ pub fn eval_real(e: &Expr) -> Res<RealAlg> {
         (Some("Surd"), [b, k]) => eval_real(b)?.nth_root(k.as_i64().filter(|k| (1..=64).contains(k)).unwrap_or(0) as u32),
         (Some("Root"), [f, k]) => {
             let (Some([body]), Some(k)) = (f.args_of("Function"), k.as_i64()) else { return unsupported("Not a Root object.") };
-            let cs = crate::formula::univariate_coeffs(body, &call("Slot", vec![int(1)]))?;
+            let y = sym("\u{1}root");
+            let cs = crate::formula::univariate_coeffs(&body.subst_raw(&call("Slot", vec![int(1)]), &y), &y)?;
             let rs = RealAlg::roots_of(&cs)?;
             let mut distinct: Vec<RealAlg> = rs.into_iter().map(|r| r.0).collect();
             distinct.dedup();

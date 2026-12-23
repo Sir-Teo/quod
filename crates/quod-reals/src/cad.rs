@@ -42,6 +42,8 @@ pub struct Leaf {
     pub truth: bool,
     /// Number of free coordinates fixed; deeper free variables are unconstrained here.
     pub depth: usize,
+    /// For each fixed coordinate, whether its cell is a single point (a section).
+    pub sections: Vec<bool>,
 }
 pub struct Outcome {
     /// Exact condition on the free variables (True/False when there are none).
@@ -214,7 +216,7 @@ fn solve_with(p: &Problem, use_ec: bool) -> Res<Outcome> {
         if let Err(e) = check_cells(&nodes) {
             return unsupported(format!("Internal error: {e}."));
         }
-        collect(&nodes, &mut leaves, 1);
+        collect(&nodes, &mut leaves, &mut vec![]);
         let f = build(&nodes, true);
         if verify_formula(&f, &leaves, &p.names).is_ok() {
             f
@@ -254,13 +256,15 @@ fn check_cells(nodes: &[Node]) -> Result<(), String> {
     }
     Ok(())
 }
-fn collect(nodes: &[Node], out: &mut Vec<Leaf>, depth: usize) {
+fn collect(nodes: &[Node], out: &mut Vec<Leaf>, path: &mut Vec<bool>) {
     for n in nodes {
+        path.push(matches!(n.desc, Desc::Section(_)));
         if n.children.is_empty() {
-            out.push(Leaf { point: n.point.clone(), truth: n.truth.unwrap_or(false), depth });
+            out.push(Leaf { point: n.point.clone(), truth: n.truth.unwrap_or(false), depth: path.len(), sections: path.clone() });
         } else {
-            collect(&n.children, out, depth + 1);
+            collect(&n.children, out, path);
         }
+        path.pop();
     }
 }
 
@@ -491,27 +495,72 @@ fn map_el(l: &Field, e: &El, theta: &El) -> El {
 /// The k-th real root (with multiplicity) of f in variable j over the cell, as a closed form
 /// when f has degree 1 or 2 there, otherwise as a Root object.
 fn bound_expr(f: &Poly, k: usize, field: &Field, coords: &[El], names: &[Expr], j: usize) -> Expr {
-    let cs = f.coeffs(j);
+    let mut cs = f.coeffs(j);
+    // the degree at this point (leading coefficients may vanish here)
+    while cs.len() > 1 && field.sign(&eval_coeff(cs.last().unwrap(), field, coords)) == 0 {
+        cs.pop();
+    }
     let d = cs.len() - 1;
-    let lcv = eval_coeff(&cs[d], field, coords);
-    let lcs = field.sign(&lcv);
+    let lcs = field.sign(&eval_coeff(&cs[d], field, coords));
     let e = |p: &Poly| poly_expr(p, names);
-    if d == 1 && lcs != 0 {
+    if d == 1 {
         return ex::div(&ex::neg(&e(&cs[0])), &e(&cs[1]));
     }
-    if d == 2 && lcs != 0 {
+    if d == 2 {
         let (a, b, c) = (&cs[2], &cs[1], &cs[0]);
         let disc = b.mul(b).sub(&a.mul(c).scale(&Rat::from(4)));
         let cont = disc.content();
         let dprim = disc.scale(&cont.recip());
-        let sq = ex::mul(vec![ex::sqrt_rat(&cont), ex::sqrt(&e(&dprim))]);
+        // pull the square part of the content out of the root
+        let (out, inside) = square_split(&cont);
+        // cancel a common rational factor of -b, the root and 2a
+        let g = rat_gcd(&rat_gcd(&b.content(), &out), &(&a.content() * &Rat::from(2)));
+        let g = if g.is_zero() { Rat::one() } else { g };
+        let (b2, a2, out2) = (b.scale(&g.recip()), a.scale(&(&Rat::from(2) / &g)), &out / &g);
+        let sq = ex::mul(vec![ex::num(out2), ex::sqrt(&e(&dprim.scale(&inside)))]);
         let minus = (k == 1) == (lcs > 0);
-        let num = ex::add(vec![ex::neg(&e(b)), if minus { ex::neg(&sq) } else { sq }]);
-        return ex::div(&num, &ex::mul(vec![ex::int(2), e(a)]));
+        let num = ex::add(vec![ex::neg(&e(&b2)), if minus { ex::neg(&sq) } else { sq }]);
+        return ex::div(&num, &e(&a2));
     }
     let mut nm = names.to_vec();
     nm[j] = ex::call("Slot", vec![ex::int(1)]);
     ex::call("Root", vec![ex::call("Function", vec![poly_expr(f, &nm)]), ex::int(k as i64)])
+}
+/// c = out^2 * inside with inside a squarefree integer (for a rational c >= 0, up to small factors).
+fn square_split(c: &Rat) -> (Rat, Rat) {
+    let small = |n: &quod_num::Int| -> (quod_num::Int, quod_num::Int) {
+        let (mut o, mut i, mut m) = (quod_num::Int::from(1), quod_num::Int::from(1), n.clone());
+        let mut p = 2u64;
+        while p < 1000 && m > quod_num::Int::from(1) {
+            let pp = quod_num::Int::from(p * p);
+            while (&m % &pp).is_zero() {
+                m = &m / &pp;
+                o = &o * &quod_num::Int::from(p);
+            }
+            if (&m % &quod_num::Int::from(p)).is_zero() {
+                m = &m / &quod_num::Int::from(p);
+                i = &i * &quod_num::Int::from(p);
+            }
+            p += 1;
+        }
+        let r = m.root(2);
+        if &r * &r == m { (&o * &r, i) } else { (o, &i * &m) }
+    };
+    let (on, inn) = small(&c.num().abs());
+    let (od, ind) = small(c.den());
+    // sqrt(n/d) = on/od * sqrt(inn/ind) = on/(od*ind) * sqrt(inn*ind)
+    (&Rat::from(on) / &Rat::from(&od * &ind), Rat::from(&inn * &ind))
+}
+fn rat_gcd(a: &Rat, b: &Rat) -> Rat {
+    if a.is_zero() {
+        return b.abs();
+    }
+    if b.is_zero() {
+        return a.abs();
+    }
+    let n = a.num().abs().gcd(&b.num().abs());
+    let d = a.den() / &a.den().gcd(b.den()) * b.den();
+    &Rat::from(n) / &Rat::from(d)
 }
 fn eval_coeff(p: &Poly, field: &Field, coords: &[El]) -> El {
     let v = coords.len();
@@ -596,10 +645,13 @@ fn build(nodes: &[Node], merge: bool) -> Expr {
                 return ex::call("Unequal", vec![x.clone(), b.expr.clone()]);
             }
         }
-        if mids_ok && runs.len() == 3 && holes == 0 {
-            if let Desc::Section(b) = &nodes[runs[1].0].desc {
-                return ex::or(vec![ex::call("Unequal", vec![x.clone(), b.expr.clone()]), ex::and(vec![ex::call("Equal", vec![x.clone(), b.expr.clone()]), runs[1].2.clone()])]);
-            }
+    }
+    if runs.len() == 3 && runs[0].0 == 0 && runs[2].1 == nodes.len() - 1 && runs[0].2 == runs[2].2 && runs[1].0 == runs[1].1 && runs[0].1 + 1 == runs[1].0 && runs[1].1 + 1 == runs[2].0 {
+        if let Desc::Section(b) = &nodes[runs[1].0].desc {
+            return ex::or(vec![
+                ex::and(vec![ex::call("Unequal", vec![x.clone(), b.expr.clone()]), runs[0].2.clone()]),
+                ex::and(vec![ex::call("Equal", vec![x.clone(), b.expr.clone()]), runs[1].2.clone()]),
+            ]);
         }
     }
     let pieces: Vec<Expr> = runs.into_iter().map(|(i, j, s)| ex::and(vec![range(&x, &nodes[i].desc, &nodes[j].desc), s])).collect();
@@ -620,7 +672,7 @@ fn agrees(s: &Expr, n: &Node) -> bool {
     if n.children.is_empty() || n.children.iter().any(|c| !c.children.is_empty()) {
         return false;
     }
-    collect(&n.children, &mut leaves, 0);
+    collect(&n.children, &mut leaves, &mut vec![]);
     let names = VARNAMES.with(|v| v.borrow().clone());
     // every finite bound of s at this point must be one of the section values of the stack
     let Ok(pt) = n.point.reals() else { return false };

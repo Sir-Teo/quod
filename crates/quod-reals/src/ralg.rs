@@ -495,6 +495,7 @@ pub(crate) fn identify(r: &ZPoly, approx: &mut dyn FnMut(usize) -> Iv) -> Res<Re
             }
         }
         if hit.is_empty() {
+            if std::env::var("QR_DEBUG").is_ok() { panic!("lost track {:?} {:?}", r, (&a, &b)); }
             return unsupported("Internal error: lost track of an algebraic number.");
         }
         if hit.len() == 1 && hit[0].1 == 1 {

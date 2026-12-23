@@ -223,14 +223,20 @@ impl ZPoly {
     pub fn prem(&self, d: &ZPoly) -> ZPoly {
         let mut r = self.clone();
         let l = d.lc();
+        if self.is_zero() || self.deg() < d.deg() {
+            return r;
+        }
+        let mut e = self.deg() - d.deg() + 1;
         while !r.is_zero() && r.deg() >= d.deg() {
             let k = r.deg() - d.deg();
             let c = r.lc();
             let mut t = vec![Int::ZERO; k];
             t.extend(d.0.iter().map(|x| x * &c));
             r = r.scale(&l).sub(&ZPoly::new(t));
+            e -= 1;
         }
-        r
+        // exactly lc(d)^(deg a - deg d + 1) times the remainder
+        r.scale(&l.pow(e as u64))
     }
     pub fn modp(&self, f: &Fp) -> P {
         f.poly(&self.0)
