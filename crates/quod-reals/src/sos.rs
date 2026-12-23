@@ -212,9 +212,9 @@ pub fn nonneg(p: &[Rat]) -> Res<Nonneg> {
         }
     }
     // p = g^2 q with q free of real roots
-    let (c, fs) = crate::zpoly::factor(&zp)?;
+    let (_, fs) = crate::zpoly::factor(&zp)?;
     let mut g: Q = vec![Rat::one()];
-    let mut q: Q = vec![&Rat::from(c) * &scale];
+    let mut q: Q = vec![Rat::one()];
     for (f, m) in fs {
         let fr = f.to_rats();
         for _ in 0..m / 2 {
@@ -224,7 +224,10 @@ pub fn nonneg(p: &[Rat]) -> Res<Nonneg> {
             q = qmul(&q, &fr);
         }
     }
-    if q.last().is_some_and(|c| c.is_neg()) {
+    // the constant that makes p = g^2 q exact
+    let k = p.last().unwrap() / qmul(&qmul(&g, &g), &q).last().unwrap();
+    q = qscale(&q, &k);
+    if k.is_neg() {
         return unsupported("Internal error: sign analysis disagrees.");
     }
     let Some(s) = positive(&q)? else { return unsupported("The polynomial is nonnegative (proved by its real roots), but no rational sum of squares was found within the limits.") };

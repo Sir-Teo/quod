@@ -1,7 +1,6 @@
 //! Multivariate helpers over quod-poly: resultants and discriminants by fraction-free
 //! elimination of the Sylvester matrix (Bareiss 1968), and the polynomials a projection needs.
 use crate::budget::{spend, Res};
-use quod_num::Rat;
 use quod_poly::Poly;
 
 pub fn deg(p: &Poly, v: usize) -> usize {
@@ -88,27 +87,39 @@ pub fn tcoeff(f: &Poly, v: usize) -> Poly {
 pub fn norm(p: &Poly) -> Poly {
     p.primitive().1
 }
-/// Irreducible factors of p of positive degree, normalized.
-pub fn factors(p: &Poly) -> Res<Vec<Poly>> {
-    spend(cost(p) * 16)?;
-    if p.as_constant().is_some() {
-        return Ok(vec![]);
-    }
-    let (_, fs) = quod_poly::factor(p);
-    Ok(fs.into_iter().map(|(f, _)| norm(&f)).filter(|f| f.as_constant().is_none()).collect())
+/// The sign of the constant and the normalized factors of a nonzero p, with multiplicities.
+pub fn factor(p: &Poly) -> Res<(i32, Vec<(Poly, u32)>)> {
+    let sign = p.lead().map_or(0, |(_, c)| c.num().signum());
+    let vars: Vec<usize> = (0..p.nvars()).filter(|&v| p.has_var(v)).collect();
+    let fs = match vars[..] {
+        [] => vec![],
+        // the budgeted integer routine
+        [v] => {
+            let z = crate::zpoly::ZPoly::from_rats(&p.univariate(v).unwrap());
+            crate::zpoly::factor(&z)?.1.into_iter().map(|(f, k)| (norm(&Poly::from_univariate(&f.to_rats(), v)), k)).collect()
+        }
+        _ => {
+            check_size(p)?;
+            quod_poly::factor(p).1.into_iter().map(|(f, k)| (norm(&f), k)).collect()
+        }
+    };
+    // normalized factors lead with positive coefficients, so the constant has p's sign
+    Ok((sign, fs))
 }
-/// Substitute rationals for some variables.
-pub fn eval_at(p: &Poly, vals: &[(usize, Rat)]) -> Poly {
-    let mut q = p.clone();
-    for (v, r) in vals {
-        q = q.subst(*v, &Poly::constant(r.clone()));
+/// Refuse polynomials whose factorization (which has no budget of its own) could take long.
+fn check_size(p: &Poly) -> Res<()> {
+    let vars = (0..p.nvars()).filter(|&v| p.has_var(v)).count();
+    let total: u64 = (0..p.nvars()).map(|v| p.degree(v).max(1) as u64).product::<u64>();
+    if vars > 1 && (p.len() > 4000 || total > 100_000) {
+        return crate::budget::unsupported("The polynomials involved are too large to factor within the limits.");
     }
-    q
+    spend(cost(p) * 16)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use quod_num::Rat;
     fn x() -> Poly {
         Poly::var(0)
     }

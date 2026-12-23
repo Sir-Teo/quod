@@ -174,18 +174,6 @@ impl Fp {
         let k = self.inv(r0[0]);
         (self.scale(&s0, k), self.scale(&t0, k))
     }
-    /// Inverse of a modulo m, unless they share a factor.
-    pub fn inv_mod(&self, a: &P, m: &P) -> Option<P> {
-        let (mut r0, mut r1) = (m.clone(), self.rem(a, m));
-        let (mut t0, mut t1): (P, P) = (vec![], vec![1]);
-        while !r1.is_empty() {
-            let (q, r) = self.divrem(&r0, &r1);
-            (r0, r1) = (r1, r);
-            let t = self.psub(&t0, &self.pmul(&q, &t1));
-            (t0, t1) = (t1, t);
-        }
-        if r0.len() != 1 { None } else { Some(self.rem(&self.scale(&t0, self.inv(r0[0])), m)) }
-    }
     pub fn eval(&self, a: &[u64], x: u64) -> u64 {
         a.iter().rev().fold(0, |r, &c| self.red(r * x + c))
     }

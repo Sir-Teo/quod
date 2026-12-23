@@ -26,9 +26,10 @@ fn exact(a: &Answer, what: &str) {
 fn truth(e: &Expr, env: &[(Expr, RealAlg)]) -> bool {
     eval_bool(e, env).unwrap_or_else(|r| panic!("eval {e}: {r}")) == Some(true)
 }
-/// Answers are read with guards: in `A && B`, B is only looked at where A holds.
+/// Answers are read like inputs: a comparison that is undefined is neither true nor false,
+/// and `A && B` is false wherever A is.
 fn holds(e: &Expr, env: &[(Expr, RealAlg)]) -> bool {
-    quod_reals::verify::eval_bool_mode(e, env, true).unwrap_or_else(|r| panic!("eval {e}: {r}")) == Some(true)
+    truth(e, env)
 }
 fn referee() -> Vec<Vec<String>> {
     include_str!("data/referee.txt").lines().map(|l| l.split('|').map(String::from).collect()).collect()
@@ -85,6 +86,14 @@ fn reduce_answers_agree_with_input_on_dense_samples() {
         ("Exists[y, x^2 + y^2 == 1 && y > x]", "x"),
         ("ForAll[x, x^2 + b x + 1 > 0]", "b"),
         ("Exists[x, x^4 + p x^2 + q x + 1 == 0]", "p q"),
+        // the bound -x - 2/x equals -3 at both x = 1 and x = 2: a description must not be
+        // carried from one cell to another because it agrees at a sample point
+        ("x < 1 || 2/(-x) <= y + x", "x y"),
+        ("Sqrt[Abs[x] - 1] < 1 && Max[x, y] > Min[x^2, 1]", "x y"),
+        ("Sqrt[x] < 2 || x < -5", "x"),
+        ("Abs[x - y] + Sign[x] <= 1", "x y"),
+        ("If[x > 0, y > x^2, y < -1] || Clip[x, {-1, 1}] == y", "x y"),
+        ("1 <= x <= y < 2", "x y"),
     ];
     let mut g = Lcg(12345);
     for (s, v) in cases {
@@ -304,4 +313,148 @@ fn honest_refusals() {
     // integers: an equation of an unsupported shape
     let a = reduce_in(&p("x^3 + y^3 == z^3 + 1"), &syms("x y z"), Domain::Integers);
     assert_eq!(a.status, Status::Refused);
+}
+
+/// Regressions found by hostile inputs; truths from SymPy/mpmath or brute force, noted inline.
+#[test]
+fn hostile_regressions() {
+    use quod_reals::minimize::minimize;
+    // undefined points do not count for or against a quantifier (AM-GM holds)
+    let a = reduce(&p("ForAll[{a, b}, Implies[a > 0 && b > 0, Sqrt[a b] <= (a + b)/2]]"), &[]);
+    exact(&a, "am-gm");
+    assert_eq!(a.result, Expr::bool(true));
+    // the same name free and bound
+    let a = reduce(&p("x > 0 && Exists[x, x^2 == 2]"), &syms("x"));
+    exact(&a, "shadowed");
+    assert_eq!(a.result.to_string(), "x > 0");
+    // closed numbers: 2^(1/200) reads back, and x^200 == 2 is fast
+    let a = reduce(&p("x^200 - 2 == 0"), &syms("x"));
+    exact(&a, "x^200");
+    assert_eq!(a.result.to_string(), "x == -2^(1/200) || x == 2^(1/200)");
+    // a check at a point with three different radicals (Liouville bound, no field tower)
+    let a = reduce(&p("Sqrt[CubeRoot[2]] + x - 1/2 >= 2/x - 1"), &syms("x"));
+    exact(&a, "radicals");
+    assert!(a.certificate.checked.is_some());
+    // a field tower that is too large is refused quickly, not after a long wait
+    let a = reduce(&p("(5 - x)(Sqrt[3] - Sqrt[x]) >= CubeRoot[2 x]"), &syms("x"));
+    assert_eq!(a.status, Status::Refused);
+    // minima (mpmath): 3 Sqrt[2] at x = 1; 3; 1/2; x/x is 1 wherever defined
+    for (f, want) in [("Sqrt[x^2 + 1] + Sqrt[(x - 3)^2 + 4]", "3*Sqrt[2]"), ("Abs[x - 1] + Abs[x + 2]", "3"), ("Max[x, 1 - x]", "1/2"), ("x/x", "1"), ("5", "5")] {
+        let a = minimize(&p(f), &Expr::bool(true), &syms("x"));
+        exact(&a, f);
+        assert_eq!(a.result.args()[0].to_string(), want, "{f}");
+    }
+    let a = minimize(&p("x^2"), &p("Element[x, Integers] && x > 1/2"), &syms("x"));
+    assert_eq!(a.status, Status::Refused);
+    // complexes: the hole at x = 1 stays a hole; Abs is refused rather than misread
+    let a = reduce_in(&p("(x^2 - 1)/(x - 1) == 0"), &syms("x"), Domain::Complexes);
+    exact(&a, "hole");
+    assert_eq!(a.result.to_string(), "x == -1");
+    assert_eq!(reduce_in(&p("Abs[x] == 1"), &syms("x"), Domain::Complexes).status, Status::Refused);
+    let a = reduce_in(&p("x^30 - x + 1 == 0"), &syms("x"), Domain::Complexes);
+    exact(&a, "degree 30");
+    assert_eq!(a.result.args_of("Or").map(|v| v.len()), Some(30));
+    // FindInstance gives Mathematica's shape
+    let a = quod_reals::reduce::find_instance(&p("x^2 == 2 && x > 0"), &syms("x"));
+    exact(&a, "find");
+    assert_eq!(a.result.to_string(), "{{x -> Sqrt[2]}}");
+}
+
+#[test]
+fn sums_of_squares_edges() {
+    use quod_reals::sos::prove_nonneg;
+    for (s, want) in [("x^20 - 20 x + 19", true), ("x^4 - 2 x^2 + 1 + 1/10^12", true), ("x^4 - 2 x^2 + 1 - 1/10^12", false), ("5", true), ("-5", false), ("(x^3 - 3 x + 1)^2 (x^2 + x + 1)", true)] {
+        let a = prove_nonneg(&p(s), &Expr::sym("x"));
+        exact(&a, s);
+        assert_eq!(a.result, Expr::bool(want), "{s}");
+        if want && !a.extra.is_empty() {
+            assert!(quod_reals::verify::identity(&p(s), &a.extra[0].1).unwrap(), "{s} = {}", a.extra[0].1);
+        }
+    }
+    assert_eq!(prove_nonneg(&p("Abs[x]"), &Expr::sym("x")).status, Status::Refused);
+}
+
+fn flat(e: &Expr, h: &str) -> Vec<Expr> {
+    e.args_of(h).map_or(vec![e.clone()], |v| v.iter().flat_map(|x| flat(x, h)).collect())
+}
+/// Integer answers against brute force over a box, with the families evaluated at many values
+/// of C[1].
+#[test]
+fn integer_curves_match_brute_force() {
+    let z = |s: &str| with_budget(400_000_000, || reduce_in(&p(s), &syms("x y"), Domain::Integers));
+    let cases = [
+        "x y == 12",
+        "x y + x + y == 5",
+        "x^2 - y^2 == 15",
+        "1/x + 1/y == 1/2",
+        "x^2 - x == y^2 + y",
+        "x^2 - 3 y == 1",
+        "x^2 + 4 x y + 4 y^2 == 9",
+        "x^2 - 4 x y + 4 y^2 + x - 3 y == 1",
+        "x^2 - 2 y^2 == 1 && x > 0 && y > 0",
+        "x^2 - 2 y^2 == 1 && x > 10 && y != 12",
+        "x^2 - 7 y^2 == 2",
+        "x^2 - 5 y^2 == -4",
+        "3 x^2 - 5 y^2 == 7",
+        "x^2 - x y - y^2 == 1",
+        "x^2 + 3 x y + y^2 == 5",
+        "2 x y + 3 x - 5 y == 4",
+        "(x^2 - 4) y == (x - 2)(x + 5)",
+        "x y == 0",
+        "x^2 + x y + y^2 == 7",
+        "x^4 + y^4 == 17",
+    ];
+    let c = p("C[1]");
+    for s in cases {
+        let a = z(s);
+        exact(&a, s);
+        let e = p(s);
+        let b = 40i64;
+        let mut want = std::collections::BTreeSet::new();
+        for x in -b..=b {
+            for y in -b..=b {
+                if truth(&e, &[(Expr::sym("x"), RealAlg::int(x)), (Expr::sym("y"), RealAlg::int(y))]) {
+                    want.insert((x, y));
+                }
+            }
+        }
+        // the answer's points in the box: listed points, or each family at the values of C[1]
+        // that can reach the box
+        let mut got = std::collections::BTreeSet::new();
+        let r = a.result.args_of("And").filter(|v| v[0].head_name() == Some("Element")).map_or(a.result.clone(), |v| v[1..].iter().cloned().reduce(|x, y| Expr::call("And", vec![x, y])).unwrap());
+        let alts = flat(&r, "Or");
+        for alt in alts {
+            let parts = flat(&alt, "And");
+            let ks: Vec<i64> = if !alt.contains(&c) { vec![0] } else if alt.to_string().contains("Sqrt") { (-8..=8).collect() } else { (-45..=45).collect() };
+            for k in ks {
+                let at: Vec<Expr> = parts.iter().map(|q| q.subst_raw(&c, &Expr::from(k))).collect();
+                let val = |v: &str| at.iter().find_map(|q| q.args_of("Equal").filter(|w| w[0] == Expr::sym(v)).map(|w| w[1].clone()));
+                let (Some(xe), Some(ye)) = (val("x"), val("y")) else { panic!("{s}: no values in {alt}") };
+                if !at.iter().filter(|q| !q.contains(&Expr::sym("x")) && !q.contains(&Expr::sym("y"))).all(|q| truth(q, &[])) {
+                    continue;
+                }
+                let xv = eval_num(&xe, &[]).unwrap().unwrap();
+                let yv = eval_num(&ye.subst_raw(&Expr::sym("x"), &xe), &[]).unwrap().unwrap();
+                let (Some(xr), Some(yr)) = (xv.as_rat(), yv.as_rat()) else { panic!("{s}: not rational at C[1] = {k}") };
+                assert!(xr.is_int() && yr.is_int(), "{s}: not whole at C[1] = {k}");
+                let (xi, yi) = (xr.num().to_i64().unwrap(), yr.num().to_i64().unwrap());
+                if xi.abs() <= b && yi.abs() <= b {
+                    got.insert((xi, yi));
+                }
+            }
+        }
+        assert_eq!(got, want, "{s}: {}", a.result);
+    }
+    // Pell: the fundamental unit for D = 61 (SymPy diop_DN)
+    let a = z("x^2 - 61 y^2 == 1");
+    exact(&a, "pell 61");
+    assert!(a.result.to_string().contains("1766319049 + 226153980*Sqrt[61]"));
+    // large but finite: x^2 + y^2 == 10^6 + 9 has 16 solutions (brute force)
+    let a = z("x^2 + y^2 == 10^6 + 9");
+    exact(&a, "big circle");
+    assert_eq!(a.result.args_of("Or").map(|v| v.len()), Some(16));
+    // chains of comparisons: 1 <= x <= y < z <= 5 has 20 integer points
+    let a = reduce_in(&p("1 <= x <= y < z <= 5"), &syms("x y z"), Domain::Integers);
+    exact(&a, "chain");
+    assert_eq!(a.result.args_of("Or").map(|v| v.len()), Some(20));
 }

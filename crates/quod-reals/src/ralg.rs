@@ -4,7 +4,7 @@
 //! interval by interval arithmetic on refined operands.
 use crate::budget::{spend, unsupported, Res};
 use crate::isolate::{bisect, real_roots_sqf, Iso};
-use crate::zpoly::{factor, resultant_xz, sturm, sturm_count, ZPoly};
+use crate::zpoly::{factor, resultant_xz, ZPoly};
 use quod_num::{Int, Rat};
 use std::cell::RefCell;
 use std::cmp::Ordering;
@@ -25,7 +25,6 @@ pub(crate) struct Root {
     pub iv: RefCell<(Rat, Rat)>,
     /// Sign of p at the lower end (never zero: p has no rational roots).
     pub slo: i32,
-    sturm: RefCell<Option<Vec<ZPoly>>>,
 }
 
 /// Closed rational interval arithmetic used to steer exact computations.
@@ -45,10 +44,10 @@ pub(crate) fn iv_poly(f: &[Rat], x: &Iv) -> Iv {
     }
     acc
 }
-fn dyadic_floor(r: &Rat, bits: usize) -> Rat {
+pub(crate) fn dyadic_floor(r: &Rat, bits: usize) -> Rat {
     Rat::new((r.num().shl(bits)).div_floor(r.den()).0, Int::ONE.shl(bits))
 }
-fn dyadic_ceil(r: &Rat, bits: usize) -> Rat {
+pub(crate) fn dyadic_ceil(r: &Rat, bits: usize) -> Rat {
     -dyadic_floor(&-r, bits)
 }
 
@@ -56,7 +55,7 @@ impl Root {
     fn new(p: ZPoly, lo: Rat, hi: Rat) -> Root {
         let slo = p.sign_at(&lo);
         debug_assert!(slo != 0 && p.sign_at(&hi) == -slo);
-        Root { p, iv: RefCell::new((lo, hi)), slo, sturm: RefCell::new(None) }
+        Root { p, iv: RefCell::new((lo, hi)), slo }
     }
     fn width(&self) -> Rat {
         let iv = self.iv.borrow();
@@ -75,14 +74,15 @@ impl Root {
         let (lo, hi) = self.iv.borrow().clone();
         let w = &hi - &lo;
         let m = (&lo + &hi) * Rat::frac(1, 2);
-        let d = self.p.deriv().eval(&m);
-        if d.is_zero() {
+        // p(n/d) / p'(n/d) = P / (D d) with the homogeneous values P and D
+        let (pv, dv) = (self.p.eval_hom(m.num(), m.den()), self.p.deriv().eval_hom(m.num(), m.den()));
+        if dv.is_zero() {
             return false;
         }
-        let x = &m - &(self.p.eval(&m) / d);
         // New width about w^2: round x to that grid, then test a small interval around it.
         let bits = (2 * (w.den().bits() as i64 - w.num().bits() as i64)).clamp(8, 1 << 20) as usize;
-        let x = dyadic_floor(&x, bits + 2);
+        let step = pv.shl(bits + 2).div_floor(&(&dv * m.den())).0;
+        let x = &dyadic_floor(&m, bits + 2) - &Rat::new(step, Int::ONE.shl(bits + 2));
         let e = Rat::new(Int::ONE, Int::ONE.shl(bits));
         let (a, b) = (&x - &e, &x + &e);
         if a <= lo || b >= hi {
@@ -113,9 +113,6 @@ impl Root {
             fails = (fails + 1) % 6;
             self.halve();
         }
-    }
-    fn sturm(&self) -> Vec<ZPoly> {
-        self.sturm.borrow_mut().get_or_insert_with(|| sturm(&self.p)).clone()
     }
 }
 
@@ -152,10 +149,7 @@ impl RealAlg {
     pub fn index(&self) -> usize {
         match &self.0 {
             Repr::Q(_) => 1,
-            Repr::R(t) => {
-                let lo = t.iv.borrow().0.clone();
-                sturm_count(&t.sturm(), None, Some(&lo)) + 1
-            }
+            Repr::R(_) => self.conjugates().ok().and_then(|v| v.iter().position(|r| r == self)).expect("a number is among the roots of its minimal polynomial") + 1,
         }
     }
     /// The real roots of the minimal polynomial, increasing.
@@ -284,8 +278,11 @@ impl RealAlg {
             Repr::Q(r) if r.is_zero() => crate::budget::bad("Division by zero."),
             Repr::Q(r) => Ok(RealAlg::rat(r.recip())),
             Repr::R(t) => {
-                // Make sure the interval excludes zero before inverting it.
+                // Make sure the interval excludes zero, ends included, before inverting it.
                 self.sign();
+                while t.iv.borrow().0.is_zero() || t.iv.borrow().1.is_zero() {
+                    t.halve();
+                }
                 let (lo, hi) = t.iv.borrow().clone();
                 Ok(RealAlg::root(t.p.reverse().prim(), hi.recip(), lo.recip()))
             }
@@ -299,31 +296,7 @@ impl RealAlg {
                 Ok(RealAlg::root(t.p.translate_roots(c)?, &lo + c, &hi + c))
             }
             (Repr::R(a), Repr::R(b)) => {
-                let (m, n) = (a.p.deg(), b.p.deg());
-                // B(x, z) = q(z - x): coefficient of z^j is sum_k q_k C(k, j) (-x)^(k - j)
-                let mut bz = vec![ZPoly::default(); n + 1];
-                let mut binom = vec![Int::ONE];
-                for (k, qk) in b.p.0.iter().enumerate() {
-                    if k > 0 {
-                        let mut nb = vec![Int::ONE; k + 1];
-                        for j in 1..k {
-                            nb[j] = &binom[j - 1] + &binom[j];
-                        }
-                        binom = nb;
-                    }
-                    for j in 0..=k {
-                        let mut c = qk * &binom[j];
-                        if (k - j) % 2 == 1 {
-                            c = -c;
-                        }
-                        let mut v = vec![Int::ZERO; k - j + 1];
-                        v[k - j] = c;
-                        bz[j] = bz[j].add(&ZPoly::new(v));
-                    }
-                }
-                let ka = a.p.root_bound_log2().max(b.p.root_bound_log2()) + 1;
-                let bound = bound(&a.p, &b.p, ka, m * n);
-                let r = resultant_xz(&a.p, &bz, m * n, &bound)?;
+                let r = sums(&a.p, &b.p)?;
                 identify(&r, &mut |bits| iv_add(&self.bounds(bits + 1), &o.bounds(bits + 1)))
             }
         }
@@ -344,18 +317,7 @@ impl RealAlg {
                 Ok(RealAlg::root(t.p.scale_roots(c), a, b))
             }
             (Repr::R(a), Repr::R(b)) => {
-                let (m, n) = (a.p.deg(), b.p.deg());
-                // B(x, z) = x^n q(z / x)
-                let bz: Vec<ZPoly> = (0..=n)
-                    .map(|k| {
-                        let mut v = vec![Int::ZERO; n - k + 1];
-                        v[n - k] = b.p.coef(k);
-                        ZPoly::new(v)
-                    })
-                    .collect();
-                let ka = a.p.root_bound_log2() + b.p.root_bound_log2();
-                let bound = bound(&a.p, &b.p, ka, m * n);
-                let r = resultant_xz(&a.p, &bz, m * n, &bound)?;
+                let r = products(&a.p, &b.p)?;
                 identify(&r, &mut |bits| {
                     let s = 4 + a.p.root_bound_log2() + b.p.root_bound_log2();
                     iv_mul(&self.bounds(bits + s), &o.bounds(bits + s))
@@ -450,11 +412,52 @@ impl RealAlg {
         Ok(acc)
     }
 }
+/// The polynomial whose roots are all sums of a root of p and a root of q.
+pub(crate) fn sums(p: &ZPoly, q: &ZPoly) -> Res<ZPoly> {
+    let (m, n) = (p.deg(), q.deg());
+    // B(x, z) = q(z - x): coefficient of z^j is sum_k q_k C(k, j) (-x)^(k - j)
+    let mut bz = vec![ZPoly::default(); n + 1];
+    let mut binom = vec![Int::ONE];
+    for (k, qk) in q.0.iter().enumerate() {
+        if k > 0 {
+            let mut nb = vec![Int::ONE; k + 1];
+            for j in 1..k {
+                nb[j] = &binom[j - 1] + &binom[j];
+            }
+            binom = nb;
+        }
+        for j in 0..=k {
+            let mut c = qk * &binom[j];
+            if (k - j) % 2 == 1 {
+                c = -c;
+            }
+            let mut v = vec![Int::ZERO; k - j + 1];
+            v[k - j] = c;
+            bz[j] = bz[j].add(&ZPoly::new(v));
+        }
+    }
+    let ka = p.root_bound_log2().max(q.root_bound_log2()) + 1;
+    resultant_xz(p, &bz, m * n, &bound(p, q, ka, m * n))
+}
+/// The polynomial whose roots are all products of a root of p and a root of q (q(0) != 0).
+pub(crate) fn products(p: &ZPoly, q: &ZPoly) -> Res<ZPoly> {
+    let (m, n) = (p.deg(), q.deg());
+    // B(x, z) = x^n q(z / x)
+    let bz: Vec<ZPoly> = (0..=n)
+        .map(|k| {
+            let mut v = vec![Int::ZERO; n - k + 1];
+            v[n - k] = q.coef(k);
+            ZPoly::new(v)
+        })
+        .collect();
+    let ka = p.root_bound_log2() + q.root_bound_log2();
+    resultant_xz(p, &bz, m * n, &bound(p, q, ka, m * n))
+}
 /// |coefficients| of the resultant polynomial are at most |lc_a|^n |lc_b|^m (1 + 2^k)^N.
 fn bound(a: &ZPoly, b: &ZPoly, k: usize, nn: usize) -> Int {
     a.lc().abs().pow(b.deg() as u64) * b.lc().abs().pow(a.deg() as u64) * (Int::ONE.shl(k) + Int::ONE).pow(nn as u64)
 }
-fn root_floor(a: &Rat, k: u32, bits: usize) -> Rat {
+pub(crate) fn root_floor(a: &Rat, k: u32, bits: usize) -> Rat {
     if !a.num().is_neg() && !a.is_zero() {
         let s = dyadic_floor(a, bits * k as usize + 4);
         let n = s.num().shl(bits * k as usize).div_floor(s.den()).0;
@@ -463,50 +466,27 @@ fn root_floor(a: &Rat, k: u32, bits: usize) -> Rat {
         Rat::zero()
     }
 }
-fn root_ceil(a: &Rat, k: u32, bits: usize) -> Rat {
+pub(crate) fn root_ceil(a: &Rat, k: u32, bits: usize) -> Rat {
     let s = dyadic_ceil(a, bits * k as usize + 4);
     let n = s.num().shl(bits * k as usize).div_floor(s.den()).0 + Int::ONE;
     Rat::new(n.root(k as u64) + Int::ONE, Int::ONE.shl(bits))
 }
-/// Find the root of r inside the shrinking intervals `approx(bits)` and return it exactly.
+/// The real root of r that lies in every one of the shrinking intervals `approx(bits)`.
 pub(crate) fn identify(r: &ZPoly, approx: &mut dyn FnMut(usize) -> Iv) -> Res<RealAlg> {
-    let (_, fs) = factor(r)?;
-    let mut seqs: Vec<Option<Vec<ZPoly>>> = vec![None; fs.len()];
+    let mut left: Vec<RealAlg> = RealAlg::roots(r)?.into_iter().map(|x| x.0).collect();
     let mut bits = 16;
     loop {
-        spend(64 * fs.len() as u64)?;
+        spend(64 * (left.len() + 1) as u64)?;
         let (a, b) = approx(bits);
-        let mut hit = vec![];
-        for (i, (f, _)) in fs.iter().enumerate() {
-            if f.deg() == 1 {
-                let x = Rat::new(-f.0[0].clone(), f.0[1].clone());
-                if a <= x && x <= b {
-                    hit.push((i, 1));
-                }
-            } else {
-                if f.sign_at(&a) == f.sign_at(&b) && f.deg() > 0 && bits < 24 {
-                    // cheap test first; Sturm only when it matters
-                }
-                let s = seqs[i].get_or_insert_with(|| sturm(f));
-                let c = sturm_count(s, Some(&a), Some(&b));
-                if c > 0 {
-                    hit.push((i, c));
-                }
-            }
+        left.retain(|x| {
+            let (lo, hi) = x.bounds(bits);
+            lo <= b && a <= hi
+        });
+        match left.len() {
+            0 => return unsupported("Internal error: lost track of an algebraic number."),
+            1 => return Ok(left.pop().unwrap()),
+            _ => bits += bits / 2,
         }
-        if hit.is_empty() {
-            return unsupported("Internal error: lost track of an algebraic number.");
-        }
-        if hit.len() == 1 && hit[0].1 == 1 {
-            let f = &fs[hit[0].0].0;
-            if f.deg() == 1 {
-                return Ok(RealAlg::rat(Rat::new(-f.0[0].clone(), f.0[1].clone())));
-            }
-            if a < b {
-                return Ok(RealAlg::root(f.clone(), a, b));
-            }
-        }
-        bits += bits / 2;
         if bits > 1 << 22 {
             return unsupported("Numbers this close together cannot be told apart within the limits.");
         }

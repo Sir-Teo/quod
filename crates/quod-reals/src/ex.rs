@@ -63,8 +63,12 @@ pub fn mul(v: Vec<Expr>) -> Expr {
     if c.is_one() && out.len() == 1 {
         return out.pop().unwrap();
     }
+    if out.len() == 1 && (-&c).is_one() {
+        if let Some(a) = out[0].args_of("Plus") {
+            return add(a.iter().map(neg).collect());
+        }
+    }
     if !c.is_one() {
-        // distribute a number over a sum only when the sum is short and flat
         out.insert(0, num(c));
     }
     call("Times", out)
@@ -157,6 +161,27 @@ pub fn poly(cs: &[Rat], x: &Expr) -> Expr {
         }
     }
     add(t)
+}
+/// Read a chain such as 0 < x <= y < z, which arrives as (0 < x && x <= y) < z, as the
+/// comparisons it stands for: a statement has no size, so nothing else can be meant.
+pub fn unchain(e: &Expr) -> Expr {
+    if e.is_atom() {
+        return e.clone();
+    }
+    let a: Vec<Expr> = e.args().iter().map(unchain).collect();
+    let order = |e: &Expr| matches!(e.head_name(), Some("Less" | "LessEqual" | "Greater" | "GreaterEqual"));
+    if let (true, Some(v)) = (order(e) && a.len() > 1, a.first().and_then(|f| f.args_of("And"))) {
+        if let Some(mid) = v.last().filter(|l| order(l)).and_then(|l| l.args().last()) {
+            let mut parts = v.to_vec();
+            let rest: Vec<Expr> = std::iter::once(mid.clone()).chain(a[1..].iter().cloned()).collect();
+            parts.push(Expr::call(e.head_name().unwrap(), rest));
+            return Expr::call("And", parts);
+        }
+    }
+    match e.head_name() {
+        Some(h) => Expr::call(h, a),
+        None => e.clone(),
+    }
 }
 pub fn and(v: Vec<Expr>) -> Expr {
     let mut out = vec![];

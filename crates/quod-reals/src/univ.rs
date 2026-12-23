@@ -1,14 +1,10 @@
 //! One variable: the real line cut at every real root of every polynomial in the statement.
 //! Between and at the roots every sign is constant, so one sample per cell decides the whole
-//! cell, and the answer is a finite union of points and intervals with exact endpoints.
+//! cell.
 use crate::budget::{spend, Res};
-use crate::ex;
-use crate::radical::to_expr as alg_expr;
 use crate::ralg::RealAlg;
 use crate::zpoly::ZPoly;
-use quod_expr::Expr;
 use quod_num::{Int, Rat};
-use quod_poly::Poly;
 
 /// Integer polynomial with the same sign as the rational one (scaled by a positive number).
 pub fn zpoly_signed(cs: &[Rat]) -> ZPoly {
@@ -16,9 +12,6 @@ pub fn zpoly_signed(cs: &[Rat]) -> ZPoly {
     let z = ZPoly::new(cs.iter().map(|c| &(c.num() * &l) / c.den()).collect());
     let g = z.content();
     if g.is_zero() || g.is_one() { z } else { ZPoly(z.0.iter().map(|c| c / &g).collect()) }
-}
-pub fn zpoly_of(p: &Poly, v: usize) -> Option<ZPoly> {
-    p.univariate(v).map(|cs| zpoly_signed(&cs))
 }
 /// The rational with the smallest denominator (then numerator) strictly between a < b.
 pub fn simplest_between(a: &Rat, b: &Rat) -> Rat {
@@ -66,9 +59,6 @@ pub fn sample_between(lo: Option<&RealAlg>, hi: Option<&RealAlg>) -> Rat {
                 let (_, ah) = a.bounds(bits);
                 let (bl, _) = b.bounds(bits);
                 if ah < bl {
-                    let (al, _) = a.interval();
-                    let (_, bh) = b.interval();
-                    let _ = (al, bh);
                     return simplest_between(&ah, &bl);
                 }
                 if let (Some(x), Some(y)) = (a.as_rat(), b.as_rat()) {
@@ -129,65 +119,6 @@ pub fn cells(ps: &[ZPoly]) -> Res<(Vec<RealAlg>, Vec<Cell1>)> {
         }
     }
     Ok((roots, out))
-}
-
-/// One piece of a solution set on the line.
-#[derive(Clone, Debug)]
-pub enum Piece {
-    Point(RealAlg),
-    /// Lower and upper ends, each with whether it is included; `None` is infinite.
-    Interval(Option<(RealAlg, bool)>, Option<(RealAlg, bool)>),
-}
-/// Merge consecutive true cells into points and intervals.
-pub fn pieces(cells: &[Cell1], truth: &[bool]) -> Vec<Piece> {
-    let mut out = vec![];
-    let mut i = 0;
-    while i < cells.len() {
-        if !truth[i] {
-            i += 1;
-            continue;
-        }
-        let mut j = i;
-        while j + 1 < cells.len() && truth[j + 1] {
-            j += 1;
-        }
-        if i == j && cells[i].point.is_some() {
-            out.push(Piece::Point(cells[i].point.clone().unwrap()));
-        } else {
-            let lo = match &cells[i].point {
-                Some(r) => Some((r.clone(), true)),
-                None => (i > 0).then(|| (cells[i - 1].point.clone().unwrap(), false)),
-            };
-            let hi = match &cells[j].point {
-                Some(r) => Some((r.clone(), true)),
-                None => (j + 1 < cells.len()).then(|| (cells[j + 1].point.clone().unwrap(), false)),
-            };
-            out.push(Piece::Interval(lo, hi));
-        }
-        i = j + 1;
-    }
-    out
-}
-/// The pieces as a Wolfram-style condition on x.
-pub fn pieces_expr(x: &Expr, ps: &[Piece]) -> Expr {
-    let lt = |closed: bool| if closed { "LessEqual" } else { "Less" };
-    let v: Vec<Expr> = ps
-        .iter()
-        .map(|p| match p {
-            Piece::Point(r) => ex::call("Equal", vec![x.clone(), alg_expr(r)]),
-            Piece::Interval(None, None) => Expr::bool(true),
-            Piece::Interval(Some((a, c)), None) => ex::call(if *c { "GreaterEqual" } else { "Greater" }, vec![x.clone(), alg_expr(a)]),
-            Piece::Interval(None, Some((b, c))) => ex::call(lt(*c), vec![x.clone(), alg_expr(b)]),
-            Piece::Interval(Some((a, ca)), Some((b, cb))) => {
-                if ca == cb {
-                    ex::call(lt(*ca), vec![alg_expr(a), x.clone(), alg_expr(b)])
-                } else {
-                    ex::call("Inequality", vec![alg_expr(a), Expr::sym(lt(*ca)), x.clone(), Expr::sym(lt(*cb)), alg_expr(b)])
-                }
-            }
-        })
-        .collect();
-    ex::or(v)
 }
 
 #[cfg(test)]

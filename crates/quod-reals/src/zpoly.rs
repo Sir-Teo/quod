@@ -241,9 +241,6 @@ impl ZPoly {
     pub fn modp(&self, f: &Fp) -> P {
         f.poly(&self.0)
     }
-    pub fn max_bits(&self) -> usize {
-        self.0.iter().map(|c| c.bits()).max().unwrap_or(0)
-    }
     /// Sum of squares of the coefficients, rounded up to its square root (the 2-norm).
     pub fn norm2(&self) -> Int {
         self.0.iter().fold(Int::ZERO, |a, c| a + c * c).root(2) + Int::ONE
@@ -345,11 +342,6 @@ impl ZPoly {
             best = best.max(t);
         }
         (best + 1) as usize
-    }
-    /// Lower bound on the modulus of nonzero roots, as 2^-k.
-    pub fn root_lower_log2(&self) -> usize {
-        let z = self.0.iter().take_while(|c| c.is_zero()).count();
-        ZPoly(self.0[z..].to_vec()).reverse().root_bound_log2()
     }
     pub fn to_rats(&self) -> Vec<Rat> {
         self.0.iter().map(|c| Rat::from(c.clone())).collect()

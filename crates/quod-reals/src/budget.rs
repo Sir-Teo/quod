@@ -91,6 +91,18 @@ pub fn attempt<T>(share: u64, f: impl FnOnce() -> Res<T>) -> Res<T> {
     FUEL.with(|c| c.set(have - used));
     r
 }
+/// Run something optional with at most `share` units of its own, charged to the caller;
+/// `None` when a routine inside had to stop early. The caller's allowance stays usable.
+pub fn trial<T>(share: u64, f: impl FnOnce() -> T) -> Option<T> {
+    let have = left();
+    let give = share.min(have);
+    let (r, used) = with_budget(give, || {
+        let r = f();
+        ((!poisoned()).then_some(r), give - left())
+    });
+    FUEL.with(|c| c.set(have - used));
+    r
+}
 #[inline]
 pub(crate) fn spend(n: u64) -> Res<()> {
     FUEL.with(|c| {

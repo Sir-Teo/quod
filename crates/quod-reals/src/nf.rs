@@ -1,13 +1,16 @@
 //! Real number fields Q(theta) with theta a real algebraic number, polynomials over them, and
 //! their real roots. A root of h in K[y] is located among the real roots of the norm
-//! N(y) = res_t(m(t), h(t, y)) and counted with a Sturm sequence over K, whose signs at
-//! rational points are exact (Loos 1982; Trager 1976 for the primitive element).
+//! N(y) = res_t(m(t), h(t, y)) by the exact signs of h at the ends of each isolating interval
+//! (Loos 1982; Trager 1976 for the primitive element). Coprimality is first tried modulo a
+//! prime where m has a root, which settles most cases without any gcd over K.
 use crate::budget::{spend, unsupported, Res};
+use crate::modp::{big_prime, Fp};
 use crate::isolate::{real_roots_sqf, Iso};
 use crate::ralg::{identify, iv_add, iv_mul, Iv, RealAlg};
 use crate::zpoly::{resultant_xz, ZPoly};
 use quod_num::{Int, Rat};
 use quod_poly::Poly;
+use std::cell::OnceCell;
 use std::rc::Rc;
 
 pub type El = Vec<Rat>;
@@ -30,15 +33,40 @@ pub struct Field {
     pub m: ZPoly,
     pub theta: RealAlg,
     mr: Vec<Rat>,
+    /// Primes p with a simple root of m modulo p (found on first use).
+    spots: OnceCell<Vec<(Fp, u64)>>,
 }
 impl Field {
     pub fn rationals() -> Rc<Field> {
-        Rc::new(Field { m: ZPoly::from_i64(&[0, 1]), theta: RealAlg::int(0), mr: vec![Rat::zero(), Rat::one()] })
+        Rc::new(Field { m: ZPoly::from_i64(&[0, 1]), theta: RealAlg::int(0), mr: vec![Rat::zero(), Rat::one()], spots: OnceCell::new() })
     }
     pub fn new(theta: RealAlg) -> Rc<Field> {
         let m = theta.minpoly();
         let mr = m.to_rats();
-        Rc::new(Field { m, theta, mr })
+        Rc::new(Field { m, theta, mr, spots: OnceCell::new() })
+    }
+    fn spots(&self) -> &[(Fp, u64)] {
+        self.spots.get_or_init(|| {
+            let mut out = vec![];
+            for i in 0..24 {
+                let f = big_prime(i);
+                let mp = self.m.modp(&f);
+                if mp.len() != self.m.0.len() || f.gcd(&mp, &f.deriv(&mp)).len() > 1 {
+                    continue;
+                }
+                let Some((g, _)) = f.distinct_degree(&f.monic(&mp)).into_iter().find(|(g, d)| *d == 1 && g.len() > 1) else { continue };
+                let mut lin = vec![];
+                f.equal_degree(&g, 1, &mut lin);
+                if let Some(l) = lin.first().filter(|l| l.len() == 2) {
+                    let l = f.monic(l);
+                    out.push((f, f.sub(0, l[0])));
+                }
+                if out.len() == 2 {
+                    break;
+                }
+            }
+            out
+        })
     }
     pub fn deg(&self) -> usize {
         self.m.deg()
@@ -162,9 +190,6 @@ impl Field {
         let me = a.clone();
         identify(&r, &mut |bits| self.iv(&me, bits + 8))
     }
-    pub fn from_real(&self, x: &RealAlg) -> Option<El> {
-        x.as_rat().map(|r| self.c(r.clone()))
-    }
 }
 /// Integer polynomial and positive denominator with a = poly / den.
 fn clear(a: &[Rat]) -> (ZPoly, Int) {
@@ -278,7 +303,38 @@ pub fn kp_monic(k: &Field, a: &KPoly) -> KPoly {
         None => vec![],
     }
 }
+/// Image modulo the prime of K given by (p, root of m), if the leading coefficient survives.
+fn image(f: &Fp, t: u64, a: &KPoly) -> Option<Vec<u64>> {
+    let mut out = vec![];
+    for c in a {
+        let mut acc = 0;
+        for x in c.iter().rev() {
+            let d = f.int(x.den());
+            if d == 0 {
+                return None;
+            }
+            acc = f.add(f.mul(acc, t), f.mul(f.int(x.num()), f.inv(d)));
+        }
+        out.push(acc);
+    }
+    (out.last() != Some(&0)).then_some(out)
+}
+/// True only when a and b are proven coprime: their images modulo a prime of K are coprime
+/// and keep their degrees.
+fn kp_coprime(k: &Field, a: &KPoly, b: &KPoly) -> bool {
+    k.spots().iter().any(|(f, t)| match (image(f, *t, a), image(f, *t, b)) {
+        (Some(x), Some(y)) => f.gcd(&x, &y).len() == 1,
+        _ => false,
+    })
+}
 pub fn kp_gcd(k: &Field, a: &KPoly, b: &KPoly) -> Res<KPoly> {
+    if a.is_empty() || b.is_empty() {
+        return Ok(kp_monic(k, if a.is_empty() { b } else { a }));
+    }
+    spend((a.len() * b.len() + a.len() + b.len()) as u64 * k.deg() as u64)?;
+    if a.len() == 1 || b.len() == 1 || kp_coprime(k, a, b) {
+        return Ok(vec![k.c(Rat::one())]);
+    }
     let (mut a, mut b) = (a.clone(), b.clone());
     while !b.is_empty() {
         let r = kp_divrem(k, &a, &b)?.1;
@@ -290,13 +346,6 @@ pub fn kp_eval(k: &Field, a: &KPoly, x: &Rat) -> El {
     let mut acc: El = vec![];
     for c in a.iter().rev() {
         acc = k.add(&k.scale(&acc, x), c);
-    }
-    acc
-}
-pub fn kp_eval_el(k: &Field, a: &KPoly, x: &El) -> El {
-    let mut acc: El = vec![];
-    for c in a.iter().rev() {
-        acc = k.add(&k.mul(&acc, x), c);
     }
     acc
 }
@@ -332,24 +381,21 @@ pub fn kp_sqf(k: &Field, f: &KPoly) -> Res<Vec<(KPoly, u32)>> {
     }
     Ok(out)
 }
-pub fn kp_sturm(k: &Field, h: &KPoly) -> Res<Vec<KPoly>> {
-    let mut s = vec![h.clone(), kp_deriv(k, h)];
-    while s.last().is_some_and(|p| p.len() > 1) {
-        let n = s.len();
-        let r = kp_divrem(k, &s[n - 2], &s[n - 1])?.1;
-        if r.is_empty() {
-            break;
+/// Whether the squarefree h has a root in the open interval, which must hold at most one
+/// root of h, a simple one: exactly then its signs at the two ends differ. An end that is
+/// itself a root of h is moved inward by `shrink`.
+fn has_root(k: &Field, h: &KPoly, r: &mut KRoot) -> bool {
+    loop {
+        let (a, b) = r.iv();
+        let (sa, sb) = (k.sign(&kp_eval(k, h, &a)), k.sign(&kp_eval(k, h, &b)));
+        if a == b {
+            return sa == 0;
         }
-        s.push(r.iter().map(|c| k.neg(c)).collect());
+        if sa != 0 && sb != 0 {
+            return sa != sb;
+        }
+        r.refine();
     }
-    Ok(s)
-}
-pub fn kp_sturm_count(k: &Field, s: &[KPoly], a: &Rat, b: &Rat) -> usize {
-    let var = |x: &Rat| {
-        let v: Vec<i32> = s.iter().map(|p| k.sign(&kp_eval(k, p, x))).filter(|&v| v != 0).collect();
-        v.windows(2).filter(|w| w[0] != w[1]).count()
-    };
-    var(a).saturating_sub(var(b))
 }
 /// Enclosure of h(y) for y in an interval, theta refined to 2^-bits.
 pub fn kp_iv(k: &Field, h: &KPoly, y: &Iv, bits: usize) -> Iv {
@@ -405,52 +451,20 @@ pub fn kp_roots(k: &Field, f: &KPoly) -> Res<Vec<KRoot>> {
             continue;
         }
         let hr = Rc::new(h.clone());
-        if k.deg() == 1 {
-            let cs: Vec<Rat> = h.iter().map(|c| c.first().cloned().unwrap_or_else(Rat::zero)).collect();
-            let z = ZPoly::from_rats(&cs);
-            let n = Rc::new(z.clone());
-            for iv in real_roots_sqf(&z)? {
-                let val = match &iv {
-                    Iso::Exact(r) => RealAlg::rat(r.clone()),
-                    Iso::Open(..) => {
-                        let mut it = iv.clone();
-                        identify(&z, &mut |_| {
-                            if let Iso::Open(a, b) = &it {
-                                let sa = z.sign_at(a);
-                                it = crate::isolate::bisect(&z, a, b, sa);
-                            }
-                            (it.lo().clone(), it.hi().clone())
-                        })?
-                    }
-                };
-                out.push(KRoot { n: n.clone(), iso: iv, val, mult, h: hr.clone() });
-            }
-            continue;
-        }
-        let nrm = norm_of(&k.m, &lift(&h))?.squarefree_part()?;
+        // over the rationals h is its own norm
+        let nrm = if k.deg() == 1 {
+            ZPoly::from_rats(&h.iter().map(|c| c.first().cloned().unwrap_or_else(Rat::zero)).collect::<Vec<_>>())
+        } else {
+            norm_of(&k.m, &lift(&h))?.squarefree_part()?
+        };
         let n = Rc::new(nrm.clone());
-        let st = kp_sturm(k, &h)?;
-        for iv in real_roots_sqf(&nrm)? {
-            spend(16)?;
-            let here = match &iv {
-                Iso::Exact(r) => kp_eval(k, &h, r).is_empty(),
-                Iso::Open(a, b) => kp_sturm_count(k, &st, a, b) == 1,
-            };
-            if !here {
-                continue;
+        // isolating intervals and exact values of the same roots, both in increasing order
+        for (iso, (val, _)) in real_roots_sqf(&nrm)?.into_iter().zip(RealAlg::roots(&nrm)?) {
+            spend(16 * h.len() as u64)?;
+            let mut kr = KRoot { n: n.clone(), iso, val, mult, h: hr.clone() };
+            if k.deg() == 1 || has_root(k, &h, &mut kr) {
+                out.push(kr);
             }
-            let mut kr = KRoot { n: n.clone(), iso: iv.clone(), val: RealAlg::int(0), mult, h: hr.clone() };
-            kr.val = match &iv {
-                Iso::Exact(r) => RealAlg::rat(r.clone()),
-                Iso::Open(..) => {
-                    let mut it = kr.clone();
-                    identify(&nrm, &mut |_| {
-                        it.refine();
-                        it.iv()
-                    })?
-                }
-            };
-            out.push(kr);
         }
     }
     out.sort_by(|a, b| a.val.cmp(&b.val));
@@ -468,12 +482,9 @@ pub fn kp_sign_at(k: &Field, g: &KPoly, h: &KPoly, r: &mut KRoot) -> Res<i32> {
         return Ok(k.sign(&kp_eval(k, g, x)));
     }
     let d = kp_gcd(k, g, h)?;
-    if d.len() > 1 {
-        let st = kp_sturm(k, &d)?;
-        let (a, b) = r.iv();
-        if kp_sturm_count(k, &st, &a, &b) == 1 {
-            return Ok(0);
-        }
+    // d divides h, so its only possible root in the interval is this one
+    if d.len() > 1 && has_root(k, &d, r) {
+        return Ok(0);
     }
     let mut bits = 16;
     loop {
@@ -504,6 +515,11 @@ pub fn extend(k: &Rc<Field>, h: &KPoly, beta: &KRoot) -> Res<(Rc<Field>, El, El)
         let th = l.c(k.theta.as_rat().cloned().unwrap_or_else(Rat::zero));
         let b = l.gen();
         return Ok((l, th, b));
+    }
+    // arithmetic in fields of high degree grows faster than the work it is charged for
+    let deg = k.deg() * (h.len() - 1);
+    if deg > 24 {
+        return unsupported(format!("The exact numbers involved are too tangled to combine: they need a number system of degree {deg}, and the limit here is 24."));
     }
     let hz = lift(h);
     for c in [1i64, -1, 2, -2, 3, -3, 5, -5, 7, -7, 11] {
@@ -545,8 +561,6 @@ pub fn extend(k: &Rc<Field>, h: &KPoly, beta: &KRoot) -> Res<(Rc<Field>, El, El)
         let mt: KPoly = k.m.0.iter().map(|x| l.c(Rat::from(x.clone()))).collect();
         let g = l.gen();
         let mut hl: KPoly = vec![];
-        let eta_minus = |tc: &KPoly| tc.clone();
-        let _ = eta_minus;
         // y = eta - c t as a polynomial in t over L
         let ylin: KPoly = vec![g.clone(), l.c(Rat::from(-c))];
         let mut ypow: KPoly = vec![l.c(Rat::one())];
@@ -556,15 +570,64 @@ pub fn extend(k: &Rc<Field>, h: &KPoly, beta: &KRoot) -> Res<(Rc<Field>, El, El)
             hl = kp_add(&l, &hl, &kp_mul(&l, &hjt, &ypow));
             ypow = kp_mul(&l, &ypow, &ylin);
         }
-        let gcd = kp_gcd(&l, &mt, &hl)?;
-        if gcd.len() != 2 {
-            continue;
-        }
-        let theta = l.neg(&gcd[0]);
+        let Some(theta) = common_root(&l, &mt, &hl)? else { continue };
         let beta_l = l.sub(&g, &l.scale(&theta, &Rat::from(c)));
         return Ok((l, theta, beta_l));
     }
     unsupported("Could not find a primitive element within the limits.")
+}
+/// The common root of a and b over K when they have exactly one: their first subresultant
+/// s1 t + s0 is nonzero exactly when the gcd has degree at most 1, and is then a multiple of
+/// it (Collins, Subresultants and reduced polynomial remainder sequences, 1967). It is read
+/// off the Sylvester rows by elimination, which avoids the coefficient growth of a remainder
+/// sequence over K.
+fn common_root(k: &Field, a: &KPoly, b: &KPoly) -> Res<Option<El>> {
+    let (da, db) = (a.len().saturating_sub(1), b.len().saturating_sub(1));
+    let root = if da <= 1 || db <= 1 {
+        let g = kp_gcd(k, a, b)?;
+        if g.len() != 2 {
+            return Ok(None);
+        }
+        k.neg(&g[0])
+    } else {
+        let n = da + db - 2;
+        let cols = n + 1;
+        let mut rows: Vec<Vec<El>> = vec![];
+        for (p, shifts) in [(a, db - 1), (b, da - 1)] {
+            for s in 0..shifts {
+                let mut r = vec![vec![]; cols];
+                for (i, c) in p.iter().enumerate() {
+                    r[cols - 1 - (i + s)] = c.clone();
+                }
+                rows.push(r);
+            }
+        }
+        for col in 0..n - 1 {
+            spend((n * cols * k.deg() * k.deg()) as u64)?;
+            let Some(p) = (col..n).find(|&i| !rows[i][col].is_empty()) else { return Ok(None) };
+            rows.swap(col, p);
+            let inv = k.inv(&rows[col][col]);
+            for i in col + 1..n {
+                if rows[i][col].is_empty() {
+                    continue;
+                }
+                let f = k.mul(&rows[i][col], &inv);
+                for j in col..cols {
+                    spend((k.deg() * k.deg()) as u64 * size_cost(&f, &rows[col][j]))?;
+                    let t = k.mul(&f, &rows[col][j]);
+                    rows[i][j] = k.sub(&rows[i][j], &t);
+                }
+            }
+        }
+        let (s1, s0) = (&rows[n - 1][cols - 2], &rows[n - 1][cols - 1]);
+        if s1.is_empty() {
+            return Ok(None);
+        }
+        k.neg(&k.mul(s0, &k.inv(s1)))
+    };
+    // a common root, so the only one
+    let at = |p: &KPoly| p.iter().rev().fold(vec![], |acc: El, c| k.add(&k.mul(&acc, &root), c));
+    Ok((at(a).is_empty() && at(b).is_empty()).then_some(root))
 }
 /// The smallest field (up to a primitive element) containing the given real algebraic numbers,
 /// and each number in it.
@@ -621,6 +684,77 @@ pub fn subst(kf: &Field, p: &Poly, coords: &[El], v: usize) -> KPoly {
     }
     ktrim(&mut out);
     out
+}
+
+/// The value of p with every variable substituted.
+pub fn subst_all(kf: &Field, p: &Poly, coords: &[El]) -> El {
+    subst(kf, p, coords, coords.len()).first().cloned().unwrap_or_default()
+}
+/// Lazard's evaluation of p, a polynomial that vanishes identically over the point: the
+/// coordinates are substituted one at a time, and whenever x_i - a_i divides what is left it
+/// is divided out first, as often as it goes. The real roots of the result mark where the
+/// other polynomials' cells may change (McCallum, Parusinski & Paunescu 2019).
+pub fn lazard_subst(kf: &Field, p: &Poly, coords: &[El], v: usize) -> Res<KPoly> {
+    use std::collections::BTreeMap;
+    // terms keyed by the exponents of the variables not yet substituted
+    let mut terms: BTreeMap<Vec<u32>, El> = BTreeMap::new();
+    for (m, c) in p.terms() {
+        let mut key: Vec<u32> = (0..=v).map(|i| m.get(i).copied().unwrap_or(0)).collect();
+        key.reverse();
+        terms.insert(key, kf.c(c.clone()));
+    }
+    for a in coords {
+        // group by the remaining variables: each group is a polynomial in x_i
+        let mut groups: BTreeMap<Vec<u32>, KPoly> = BTreeMap::new();
+        for (mut key, c) in terms {
+            let e = key.pop().unwrap_or(0) as usize;
+            let g = groups.entry(key).or_default();
+            if g.len() <= e {
+                g.resize(e + 1, vec![]);
+            }
+            g[e] = kf.add(&g[e], &c);
+        }
+        // Taylor coefficients at a: repeatedly divide every group by x - a until some
+        // remainder is nonzero
+        loop {
+            spend(groups.len() as u64 * 16)?;
+            let mut rems: BTreeMap<Vec<u32>, El> = BTreeMap::new();
+            let mut quos: BTreeMap<Vec<u32>, KPoly> = BTreeMap::new();
+            for (key, g) in &groups {
+                let mut acc: El = vec![];
+                let mut q: KPoly = vec![];
+                for (i, c) in g.iter().enumerate().rev() {
+                    acc = kf.add(&kf.mul(&acc, a), c);
+                    if i > 0 {
+                        q.push(acc.clone());
+                    }
+                }
+                q.reverse();
+                ktrim(&mut q);
+                if !acc.is_empty() {
+                    rems.insert(key.clone(), acc);
+                }
+                if !q.is_empty() {
+                    quos.insert(key.clone(), q);
+                }
+            }
+            if !rems.is_empty() || quos.is_empty() {
+                terms = rems;
+                break;
+            }
+            groups = quos;
+        }
+    }
+    let mut out: KPoly = vec![];
+    for (key, c) in terms {
+        let e = key.first().copied().unwrap_or(0) as usize;
+        if out.len() <= e {
+            out.resize(e + 1, vec![]);
+        }
+        out[e] = c;
+    }
+    ktrim(&mut out);
+    Ok(out)
 }
 
 #[cfg(test)]

@@ -5,7 +5,7 @@
 //! polynomials in x^k. Quadratic, pure and biquadratic forms are proved equal with exact
 //! arithmetic; Cardano, Viete and Ferrari forms rest on the formula and are matched to the
 //! isolating interval with rigorous interval arithmetic.
-use crate::budget::{unsupported, Res};
+use crate::budget::Res;
 use crate::ex::*;
 use crate::ralg::RealAlg;
 use crate::zpoly::ZPoly;
@@ -24,6 +24,11 @@ pub enum FormProof {
 /// The number as a readable closed form: radicals when possible, otherwise `Root[f, k]`.
 pub fn to_expr(x: &RealAlg) -> Expr {
     closed_form(x).map_or_else(|| root_object(&x.minpoly(), x.index()), |c| c.0)
+}
+/// An expression whose exact value is proved to be the number (a formula found only by
+/// numerical matching is not used).
+pub fn exact_expr(x: &RealAlg) -> Expr {
+    closed_form(x).filter(|c| c.1 == FormProof::Exact).map_or_else(|| root_object(&x.minpoly(), x.index()), |c| c.0)
 }
 /// `Root[f, k]` in Wolfram's convention: real roots first, increasing.
 pub fn root_object(p: &ZPoly, k: usize) -> Expr {
@@ -84,10 +89,10 @@ fn pick(x: &RealAlg, cands: Vec<(Expr, bool)>) -> Option<(Expr, FormProof)> {
             continue;
         }
         if exact {
-            match eval_real(&e) {
-                Ok(v) if &v == x => return Some((e, FormProof::Exact)),
-                Ok(_) => continue,
-                Err(_) => {}
+            match crate::verify::eval_num(&e, &[]) {
+                Ok(Some(v)) if &v == x => return Some((e, FormProof::Exact)),
+                Ok(Some(_)) => continue,
+                _ => {}
             }
         }
         if bl > il && bh < ih {
@@ -123,9 +128,6 @@ impl Surd {
     }
     pub fn scale(&self, k: &Rat) -> Surd {
         Surd { u: &self.u * k, v: &self.v * k, t: self.t.clone() }
-    }
-    pub fn add_rat(&self, k: &Rat) -> Surd {
-        Surd { u: &self.u + k, v: self.v.clone(), t: self.t.clone() }
     }
     pub fn value(&self) -> Res<RealAlg> {
         let s = RealAlg::rat(Rat::from(self.t.clone())).sqrt()?;
@@ -341,39 +343,6 @@ pub fn ball(e: &Expr, p: usize) -> Option<Ball> {
         _ => None,
     }
 }
-/// Exact value of a real radical expression (numbers, + * ^ with rational exponents, Sqrt,
-/// CubeRoot, Surd, Root). Even roots of negative numbers are refused.
-pub fn eval_real(e: &Expr) -> Res<RealAlg> {
-    if let Some(r) = e.as_rat() {
-        return Ok(RealAlg::rat(r));
-    }
-    let a = e.args();
-    match (e.head_name(), a) {
-        (Some("Plus"), _) => a.iter().try_fold(RealAlg::int(0), |s, x| s.add(&eval_real(x)?)),
-        (Some("Times"), _) => a.iter().try_fold(RealAlg::int(1), |s, x| s.mul(&eval_real(x)?)),
-        (Some("Power"), [b, x]) => {
-            let Some(r) = x.as_rat() else { return unsupported("Only rational powers are algebraic.") };
-            let b = eval_real(b)?;
-            let k = r.den().to_u64().filter(|k| *k <= 64).ok_or_else(|| crate::budget::Refusal { kind: crate::budget::Kind::Unsupported, reason: "Root index too large.".into(), hint: None })?;
-            let base = if k == 1 { b } else { b.nth_root(k as u32)? };
-            base.powi(r.num().to_i64().unwrap_or(i64::MAX))
-        }
-        (Some("Sqrt"), [b]) => eval_real(b)?.sqrt(),
-        (Some("CubeRoot"), [b]) => eval_real(b)?.nth_root(3),
-        (Some("Surd"), [b, k]) => eval_real(b)?.nth_root(k.as_i64().filter(|k| (1..=64).contains(k)).unwrap_or(0) as u32),
-        (Some("Root"), [f, k]) => {
-            let (Some([body]), Some(k)) = (f.args_of("Function"), k.as_i64()) else { return unsupported("Not a Root object.") };
-            let y = sym("\u{1}root");
-            let cs = crate::formula::univariate_coeffs(&body.subst_raw(&call("Slot", vec![int(1)]), &y), &y)?;
-            let rs = RealAlg::roots_of(&cs)?;
-            let mut distinct: Vec<RealAlg> = rs.into_iter().map(|r| r.0).collect();
-            distinct.dedup();
-            distinct.get(k as usize - 1).cloned().ok_or_else(|| crate::budget::Refusal { kind: crate::budget::Kind::Unsupported, reason: "This Root object is not a real number.".into(), hint: None })
-        }
-        _ => unsupported(format!("{e} is not an exact real radical expression.")),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
