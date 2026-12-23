@@ -23,6 +23,7 @@ quod-special = { path = "crates/quod-special" }
 quod-integrate = { path = "crates/quod-integrate" }
 quod-graphics = { path = "crates/quod-graphics" }
 quod-notebook = { path = "crates/quod-notebook" }
+quod-reals = { path = "crates/quod-reals" }
 
 [profile.release]
 opt-level = 3
