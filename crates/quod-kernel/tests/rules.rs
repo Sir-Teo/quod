@@ -45,7 +45,6 @@ fn no_second_kernel_and_no_hidden_state() {
     let allowed = [
         ("quod-num", "budgets, and tables of constants and primes"),
         ("quod-expr/src/expr.rs", "expressions waiting to be dropped"),
-        ("quod-poly/src/factor.rs", "whether factoring gave up, read by its caller"),
         ("quod-engine", "the old evaluator"),
         ("quod-wasm/src/wire.rs", "the one session of a page"),
         ("quod-special/src/real.rs", "its own precision and budget, until it uses those of quod-num, and tables of constants"),

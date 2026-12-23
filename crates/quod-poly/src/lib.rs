@@ -9,7 +9,8 @@ pub mod sparse;
 pub use factor::{factor, factor_full, squarefree};
 pub use groebner::groebner;
 
-use quod_num::{work, Int, Rat};
+use quod_num::{work, Int, Integers, Rat, Ring, SmallInts};
+use sparse::{Key, Layout, Sparse};
 use std::collections::BTreeMap;
 
 /// Exponents of variables 0, 1, 2, ... with trailing zeros removed, so polynomials in
@@ -181,6 +182,11 @@ impl Poly {
         if let Some(c) = self.as_constant() {
             return Some(o.scale(&c));
         }
+        if self.len().min(o.len()) > 3 && self.len() * o.len() > 100 {
+            if let Some(r) = self.packed(o, stop) {
+                return r;
+            }
+        }
         let one = pair(self, o);
         let mut r = Poly::zero();
         for (m, c) in &self.t {
@@ -192,6 +198,34 @@ impl Poly {
             }
         }
         Some(r)
+    }
+    /// The product with packed monomials and whole coefficients. The outer `None`: the monomials do not fit into 128 bits.
+    fn packed(&self, o: &Poly, stop: bool) -> Option<Option<Poly>> {
+        type Whole = Vec<(Mono, Int)>;
+        fn go<K: Key, R: Ring<C = Int>>(ring: R, l: Layout, a: Whole, b: Whole, c: &Rat) -> Option<Poly> {
+            let r = Sparse::<K, R>::new(ring.clone(), l, a).mul(&Sparse::new(ring, l, b))?;
+            let term = |(k, x): &(K, Int)| {
+                let mut m = l.unpack(*k);
+                trim(&mut m);
+                (m, if c.is_one() { x.clone().into() } else { &Rat::from(x.clone()) * c })
+            };
+            Some(Poly { t: r.terms().iter().map(term).collect() })
+        }
+        let total = |p: &Poly| p.t.keys().map(|m| m.iter().map(|x| *x as u64).sum::<u64>()).max().unwrap_or(0);
+        let (n, d) = (self.nvars().max(o.nvars()), u32::try_from(total(self) + total(o)).ok()?);
+        let (ca, cb) = (self.content(), o.content());
+        let whole = |p: &Poly, c: &Rat| -> Whole { p.t.iter().map(|(m, k)| (m.clone(), if c.is_one() { k.num().clone() } else { (k / c).num().clone() })).collect() };
+        let (a, b, c) = (whole(self, &ca), whole(o, &cb), &ca * &cb);
+        let bits = |v: &Whole| v.iter().map(|t| SmallInts.bits(&t.1)).max().unwrap_or(0);
+        let small = SmallInts.fits(a.len().min(b.len()), bits(&a), bits(&b));
+        let r = match (Layout::new::<u64>(n, d), small) {
+            (Some(l), true) => go::<u64, _>(SmallInts, l, a, b, &c),
+            (Some(l), false) => go::<u64, _>(Integers, l, a, b, &c),
+            (None, true) => go::<u128, _>(SmallInts, Layout::new::<u128>(n, d)?, a, b, &c),
+            (None, false) => go::<u128, _>(Integers, Layout::new::<u128>(n, d)?, a, b, &c),
+        };
+        // Whoever cannot be stopped goes the slow way, which does not ask.
+        if r.is_none() && !stop { None } else { Some(r) }
     }
     pub fn pow(&self, mut e: u32) -> Poly {
         let (mut b, mut r) = (self.clone(), Poly::one());
@@ -372,6 +406,9 @@ impl Poly {
         if modp::coprime_image(&a, &b, v) {
             return Some(c);
         }
+        if let Some(g) = a.guess_gcd(&b) {
+            return g.try_mul(&c)?.try_primitive();
+        }
         if a.degree(v) < b.degree(v) {
             std::mem::swap(&mut a, &mut b);
         }
@@ -384,6 +421,70 @@ impl Poly {
             b = if r.is_zero() { r } else { r.try_div(&r.content_in(v)?)?.try_primitive()? };
         }
         a.try_mul(&c)?.try_primitive()
+    }
+    /// The value at `x` for the variable `v`. Whole coefficients stay whole.
+    fn at(&self, v: usize, x: &Int) -> Option<Poly> {
+        let mut powers = vec![Int::ONE];
+        let mut r = Poly::zero();
+        for (m, c) in &self.t {
+            let e = m.get(v).copied().unwrap_or(0) as usize;
+            while powers.len() <= e {
+                powers.push(powers.last()?.try_mul(x)?);
+            }
+            let mut n = m.clone();
+            if e > 0 {
+                n[v] = 0;
+                trim(&mut n);
+            }
+            r.add_term(n, Rat::from(c.num().try_mul(&powers[e])?));
+        }
+        Some(r)
+    }
+    /// The greatest common divisor of polynomials with whole coefficients, from that of their values at a large number
+    /// (Char, Geddes and Gonnet 1989). The number is so large that a candidate dividing both is the greatest one. `None`: no
+    /// luck, or the numbers would get too long.
+    fn guess_gcd(&self, o: &Poly) -> Option<Poly> {
+        let gcd = |a: &Int, b: &Int| a.try_gcd(b);
+        let (a, b) = (self.content(), o.content());
+        let c = gcd(a.num(), b.num())?;
+        let (a, b) = (self.scale(&a.recip()), o.scale(&b.recip()));
+        let Some(v) = (0..a.nvars().max(b.nvars())).rev().find(|v| a.has_var(*v) || b.has_var(*v)) else { return Some(Poly::constant(c.into())) };
+        let height = |p: &Poly| p.t.values().map(|c| c.num().abs()).max().unwrap_or(Int::ONE);
+        let mut x = height(&a).min(height(&b)).shl(1) + Int::from(29);
+        let d = a.degree(v).max(b.degree(v)) as usize;
+        for _ in 0..4 {
+            if x.bits() * (d + 1) > 30_000 {
+                return None;
+            }
+            let mut h = a.at(v, &x)?.guess_gcd(&b.at(v, &x)?)?;
+            // The digits of the value in base x, from -x/2 to x/2, are the coefficients.
+            let (half, mut g, mut k) = (x.shr(1), Poly::zero(), 0);
+            while !h.is_zero() {
+                let mut up = Poly::zero();
+                for (m, c) in &h.t {
+                    let (mut q, mut r) = c.num().div_floor(&x);
+                    if r > half {
+                        (q, r) = (q + Int::ONE, r - &x);
+                    }
+                    let mut n = m.clone();
+                    n.resize(n.len().max(v + 1), 0);
+                    n[v] = k;
+                    trim(&mut n);
+                    g.add_term(n, r.into());
+                    up.add_term(m.clone(), q.into());
+                }
+                if !work::spend(16 * h.len() as u64) || k as usize > d {
+                    return None;
+                }
+                (h, k) = (up, k + 1);
+            }
+            let g = g.try_primitive()?;
+            if a.try_div(&g).is_some() && b.try_div(&g).is_some() {
+                return Some(g.scale(&c.into()));
+            }
+            x = &(&x * &Int::from(73794)) / &Int::from(27011);
+        }
+        None
     }
     /// Dense univariate coefficients, if only variable `v` occurs.
     pub fn univariate(&self, v: usize) -> Option<Vec<Rat>> {

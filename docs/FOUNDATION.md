@@ -106,7 +106,6 @@ The meter is the only state outside values that can influence a computation, and
 | `quod-expr/src/expr.rs` | expressions waiting to be dropped | for good |
 | `quod-wasm/src/wire.rs`, `quod-notebook/src/wire.rs` | the one session of a page, and the buffers to talk to it | for good |
 | `quod-reals/src/modp.rs` | a table of primes | for good |
-| `quod-poly/src/factor.rs` | `GAVE_UP`: whether factoring gave up, read by its caller | package 7 |
 | `quod-engine` | `FACTOR_OK`, `MEMO` and the rest of the old evaluator | M10 |
 | `quod-special/src/real.rs` | its own precision and budget, tables of constants | M8 |
 | `quod-reals/src/budget.rs`, `quod-sums/src/rf.rs` | the budget of one question | M8 |
@@ -212,7 +211,7 @@ Found by attacking this code, and left for the package named. Most of them refus
 | `Block[{t}, ...]` where `t` is a parameter that received something other than a name is refused | 2 |
 | An undecided `If` in a `Block` that defines functions makes the whole result depend on its test | 6 |
 | Three kinds of expression do not read back as printed, all of them raw trees that evaluation never returns; machine infinities print as `Infinity` | 4 |
-| `GAVE_UP` in `quod-poly` and `FACTOR_OK` and `MEMO` in the engine belong to a thread instead of a value. `quod-special`, `quod-work`, `quod-reals` and `quod-sums` keep a budget of their own per thread. The full list is [above](#numbers-and-the-meter). | 7, M8, M10 |
+| `FACTOR_OK` and `MEMO` in the engine belong to a thread instead of a value. `quod-special`, `quod-work`, `quod-reals` and `quod-sums` keep a budget of their own per thread. The full list is [above](#numbers-and-the-meter). | M8, M10 |
 
 ## Invariants
 

@@ -3,7 +3,7 @@
 //! reduced to one by Kronecker substitution.
 use crate::modp::{self, P};
 use crate::Poly;
-use quod_num::{prime, Int, Rat};
+use quod_num::{prime, work, Int, Rat};
 
 /// Squarefree decomposition with respect to `v` of a polynomial primitive in `v`.
 pub fn squarefree(f: &Poly, v: usize) -> Vec<(Poly, u32)> {
@@ -24,24 +24,19 @@ pub fn squarefree(f: &Poly, v: usize) -> Vec<(Poly, u32)> {
     }
     out
 }
-thread_local!(static GAVE_UP: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
-fn gave_up() {
-    GAVE_UP.with(|g| g.set(true));
+/// A constant and irreducible integer-primitive factors with multiplicities. A factor the search could not finish with is
+/// kept whole; `factor_full` says so.
+pub fn factor(f: &Poly) -> (Rat, Vec<(Poly, u32)>) {
+    let (c, fs, _) = factor_full(f);
+    (c, fs)
 }
 /// Like `factor`, and also whether every factor is known to be irreducible: false when a search
 /// hit its limit and a factor that may still be reducible was kept whole.
 pub fn factor_full(f: &Poly) -> (Rat, Vec<(Poly, u32)>, bool) {
-    GAVE_UP.with(|g| g.set(false));
-    let (c, fs) = factor(f);
-    (c, fs, !GAVE_UP.with(|g| g.replace(false)))
-}
-/// Returns a constant and irreducible integer-primitive factors with multiplicities.
-/// A factor the search could not finish with is kept whole; `factor_full` reports that.
-pub fn factor(f: &Poly) -> (Rat, Vec<(Poly, u32)>) {
     if f.is_zero() {
-        return (Rat::zero(), vec![]);
+        return (Rat::zero(), vec![], true);
     }
-    let mut out: Vec<(Poly, u32)> = vec![];
+    let (mut out, mut full): (Vec<(Poly, u32)>, bool) = (vec![], true);
     // Pull out monomials first.
     let m = f.monomial_content();
     let mut g = f.div_exact(&Poly::term(m.clone(), Rat::one())).unwrap();
@@ -58,9 +53,9 @@ pub fn factor(f: &Poly) -> (Rat, Vec<(Poly, u32)>) {
         }
         let pp = g.div_exact(&c).unwrap();
         for (p, k) in squarefree(&pp, v) {
-            for q in irreducibles(&p) {
-                out.push((q, k));
-            }
+            let (parts, all) = irreducibles(&p);
+            full &= all;
+            out.extend(parts.into_iter().map(|q| (q, k)));
         }
         g = c;
     }
@@ -70,33 +65,29 @@ pub fn factor(f: &Poly) -> (Rat, Vec<(Poly, u32)>) {
     });
     // The remaining constant follows from comparing leading coefficients.
     let lead = out.iter().fold(Rat::one(), |a, (p, k)| a * p.lead().unwrap().1.pow(*k as i64));
-    (f.lead().unwrap().1 / &lead, out)
+    (f.lead().unwrap().1 / &lead, out, full)
 }
-fn irreducibles(f: &Poly) -> Vec<Poly> {
+/// The irreducible factors, and whether they are known to be so.
+fn irreducibles(f: &Poly) -> (Vec<Poly>, bool) {
     let vars: Vec<usize> = (0..f.nvars()).filter(|&v| f.has_var(v)).collect();
     if vars.len() == 1 {
         let v = vars[0];
         let cs: Vec<Int> = f.primitive().1.univariate(v).unwrap().iter().map(|c| c.num().clone()).collect();
-        return factor_z(&cs)
-            .iter()
-            .map(|g| Poly::from_univariate(&g.iter().cloned().map(Rat::from).collect::<Vec<_>>(), v))
-            .collect();
+        let (fs, full) = factor_z(&cs);
+        return (fs.iter().map(|g| Poly::from_univariate(&g.iter().cloned().map(Rat::from).collect::<Vec<_>>(), v)).collect(), full);
     }
     // Linear in some variable and primitive in it: already irreducible.
     for &v in &vars {
         if f.degree(v) == 1 {
             let c = f.coeffs(v);
             if c[0].gcd(&c[1]).is_one() {
-                return vec![f.clone()];
+                return (vec![f.clone()], true);
             }
         }
     }
-    kronecker(f, &vars).unwrap_or_else(|| {
-        gave_up();
-        vec![f.clone()]
-    })
+    kronecker(f, &vars).unwrap_or_else(|| (vec![f.clone()], false))
 }
-fn kronecker(f: &Poly, vars: &[usize]) -> Option<Vec<Poly>> {
+fn kronecker(f: &Poly, vars: &[usize]) -> Option<(Vec<Poly>, bool)> {
     let d = vars.iter().map(|&v| f.degree(v)).max()? as u64 + 1;
     let top: u64 = vars.iter().enumerate().map(|(i, &v)| f.degree(v) as u64 * d.pow(i as u32)).sum();
     if top > 400 {
@@ -124,7 +115,8 @@ fn kronecker(f: &Poly, vars: &[usize]) -> Option<Vec<Poly>> {
         r
     };
     let mut pieces = vec![];
-    for (p, k) in factor(&image(f)).1 {
+    let (_, fs, full) = factor_full(&image(f));
+    for (p, k) in fs {
         for _ in 0..k {
             pieces.push(p.clone());
         }
@@ -160,7 +152,7 @@ fn kronecker(f: &Poly, vars: &[usize]) -> Option<Vec<Poly>> {
     if rest.as_constant().is_none() {
         out.push(rest);
     }
-    Some(out)
+    Some((out, full))
 }
 fn subsets(n: usize, k: usize) -> impl Iterator<Item = Vec<usize>> {
     let mut idx: Option<Vec<usize>> = if k <= n { Some((0..k).collect()) } else { None };
@@ -240,10 +232,10 @@ fn to_p(a: &Z, p: u64) -> P {
     r
 }
 /// Factor a primitive squarefree integer polynomial with positive leading coefficient.
-fn factor_z(f: &Z) -> Vec<Z> {
+fn factor_z(f: &Z) -> (Vec<Z>, bool) {
     let n = f.len() - 1;
     if n <= 1 {
-        return vec![f.clone()];
+        return (vec![f.clone()], true);
     }
     let lc = f.last().unwrap().clone();
     let mut best: Option<(u64, Vec<P>)> = None;
@@ -267,7 +259,7 @@ fn factor_z(f: &Z) -> Vec<Z> {
         tries += 1;
         let fs = modp::factor(&modp::monic(&g, q), q);
         if fs.len() == 1 {
-            return vec![f.clone()];
+            return (vec![f.clone()], true);
         }
         if best.as_ref().is_none_or(|b| fs.len() < b.1.len()) {
             best = Some((q, fs));
@@ -285,13 +277,13 @@ fn factor_z(f: &Z) -> Vec<Z> {
     let mut lifted = lift(f, fs, p, k, &pk);
     // Recombine modular factors into true ones, smallest subsets first.
     let (mut rest, mut out, mut size) = (f.clone(), vec![], 1);
-    let mut budget = 400_000usize;
+    let (mut budget, mut full) = (400_000usize, true);
     while size * 2 <= lifted.len() {
         let mut found = None;
         for s in subsets(lifted.len(), size) {
             budget = budget.saturating_sub(1);
-            if budget == 0 {
-                gave_up();
+            if budget == 0 || !work::spend(8 + (size * pk.bits() / 32) as u64) {
+                full = false;
                 break;
             }
             let l = rest.last().unwrap().clone();
@@ -324,7 +316,7 @@ fn factor_z(f: &Z) -> Vec<Z> {
     if rest.len() > 1 {
         out.push(rest);
     }
-    out
+    (out, full)
 }
 /// Hensel-lift f = lc * prod(fs) from modulo p to modulo p^k; returns monic factors.
 fn lift(f: &Z, fs: Vec<P>, p: u64, k: u32, pk: &Int) -> Vec<Z> {
