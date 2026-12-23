@@ -49,7 +49,11 @@ fn joined(v: &[(String, i32)]) -> String {
     for (n, p) in v {
         match m.iter_mut().find(|x| x.0 == *n) { Some(x) => x.1 += p, None => m.push((n.clone(), *p)) }
     }
-    let show = |x: &(String, i32)| if x.1.abs() == 1 { x.0.clone() } else { format!("{}^{}", x.0, x.1.abs()) };
+    let show = |x: &(String, i32)| match x.1.abs() {
+        WHOLE => x.0.clone(),
+        p if p % WHOLE == 0 => format!("{}^{}", x.0, p / WHOLE),
+        p => format!("{}^({}/{})", x.0, p / gcd(p, WHOLE), WHOLE / gcd(p, WHOLE)),
+    };
     let up: Vec<_> = m.iter().filter(|x| x.1 > 0).map(show).collect();
     let down: String = m.iter().filter(|x| x.1 < 0).map(|x| format!("/{}", show(x))).collect();
     format!("{}{down}", if up.is_empty() && !down.is_empty() { "1".into() } else { up.join("*") })
@@ -78,7 +82,7 @@ pub fn power(cx: &mut Cx, a: &[Expr]) -> R {
     let Some((p, q)) = a[1].as_rat().and_then(|r| Some((i32::try_from(r.num().to_i64()?).ok()?, i32::try_from(r.den().to_i64()?).ok()?))) else {
         return cx.refuse(No::Input, format!("A quantity can only be raised to a number, and {} is none", a[1]));
     };
-    if p.abs() > 8 || f.iter().any(|x| x.1 * p % q != 0) {
+    if p.abs() > 99 || q > 99 || f.iter().any(|x| x.1 * p % q != 0 || (x.1 * p / q).abs() >= 9 * WHOLE) {
         return cx.refuse(No::Input, format!("{u} to the power {} is no unit", a[1]));
     }
     Ok(Out::Eval(product(Expr::call("Power", vec![v, a[1].clone()]), f.into_iter().map(|x| (x.0, x.1 * p / q)).collect())))

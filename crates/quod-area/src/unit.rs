@@ -10,8 +10,11 @@ pub mod sum;
 pub mod table;
 use table::{COINS, PREFIXES, UNITS};
 
-/// Powers of metre, kilogram, second, ampere, kelvin, mole, candela, radian, bit and money.
+/// Powers of metre, kilogram, second, ampere, kelvin, mole, candela, radian, bit and money, counted in twelfths, so that
+/// `MPa*m^(1/2)` for the toughness of a material and `nV/Hz^(1/2)` for noise are units like all others.
 pub type Dim = [i32; 10];
+/// The power 1.
+pub const WHOLE: i32 = 12;
 pub const NONE: Dim = [0; 10];
 const ANGLE: usize = 7;
 /// The same without the angle. Formulas count a radian as 1 (`arc = r angle`), and yet an angle is not taken for a number,
@@ -23,9 +26,10 @@ pub fn si(d: Dim) -> Dim {
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct Unit {
-    /// In base units: `factor * Pi^pi`.
+    /// In base units: the root of `factor * Pi^pi`, the square root for a `root` of 2. It is 1 for all but broken powers.
     pub factor: Rat,
     pub pi: i32,
+    pub root: i32,
     /// What 0 of this unit is in base units: 273.15 for degrees Celsius, which are places on a scale and not amounts.
     pub zero: Rat,
     pub dim: Dim,
@@ -39,7 +43,7 @@ pub fn made(of: &str) -> Dim {
     for p in of.split_whitespace() {
         let k = p.find(|c: char| c == '-' || c.is_ascii_digit()).unwrap_or(p.len());
         if let Some(b) = BASE.iter().position(|b| *b == &p[..k]) {
-            d[b] += p[k..].parse::<i32>().unwrap_or(1);
+            d[b] += WHOLE * p[k..].parse::<i32>().unwrap_or(1);
         }
     }
     d
@@ -69,7 +73,7 @@ fn all() -> &'static All {
         for (ss, ns, f, of, pre) in UNITS {
             let (factor, pi) = factor(f);
             let zero = match *ns { "celsius" => Rat::frac(27315, 100), "fahrenheit" => Rat::frac(45967, 180), _ => Rat::zero() };
-            let u = Unit { factor, pi, zero, dim: made(of), coin: ss.starts_with('$').then_some("$") };
+            let u = Unit { factor, pi, root: 1, zero, dim: made(of), coin: ss.starts_with('$').then_some("$") };
             let plural = |n: &str| !n.ends_with('s') && !n.ends_with("et") && !matches!(n, "hertz" | "lux" | "inch");
             let by: Vec<_> = PREFIXES.iter().filter(|p| pre.split(' ').any(|q| q == p.0)).map(|p| (p.0, p.1, Unit { factor: &u.factor * &prefix(p), ..u.clone() })).collect();
             for s in ss.split(' ').filter(|s| !s.is_empty()) {
@@ -85,7 +89,7 @@ fn all() -> &'static All {
             }
         }
         for c in COINS.split(' ') {
-            sym.insert(c.into(), Unit { factor: Rat::from(1), pi: 0, zero: Rat::from(0), dim: made("money"), coin: Some(c) });
+            sym.insert(c.into(), Unit { factor: Rat::from(1), pi: 0, root: 1, zero: Rat::from(0), dim: made("money"), coin: Some(c) });
         }
         for (s, c) in [("€", "EUR"), ("£", "GBP")] {
             let u = sym[c].clone();
@@ -120,14 +124,25 @@ pub fn spelled(t: &str) -> String {
     }
     s.replace("ukfloz", "ukfluidounce").trim().to_string()
 }
-/// `kg*m^2/s^2`, `J/(mol*K)`, `km per hour`, `m²`: the parts with their powers.
+/// A power as it is written: `2`, `-1`, `(1/2)`, `(-3/2)`, in twelfths.
+fn twelfths(t: &str) -> Option<i32> {
+    let t = t.trim();
+    let t = t.strip_prefix('(').map_or(Some(t), |t| t.strip_suffix(')'))?;
+    let (p, q) = t.split_once('/').unwrap_or((t, "1"));
+    let (p, q) = (p.trim().parse::<i32>().ok().filter(|p| p.abs() < 100)?, q.trim().parse::<i32>().ok().filter(|q| (1..=WHOLE).contains(q) && WHOLE % q == 0)?);
+    Some(p * WHOLE / q).filter(|p| p.abs() < 9 * WHOLE)
+}
+/// `kg*m^2/s^2`, `J/(mol*K)`, `km per hour`, `m²`, `MPa*m^(1/2)`: the parts with their powers in twelfths.
 fn factors(t: &str) -> Option<Vec<(String, i32)>> {
     let t = if t.contains([' ', '-', '.']) { spelled(t) } else { t.to_string() };
-    let t = t.replace("degrees ", "").replace("degree ", "").replace(" per ", "/").replace('²', "^2").replace('³', "^3").replace('·', "*").replace(" squared", "^2").replace(" cubed", "^3");
+    let t = t.replace("degrees ", "").replace("degree ", "").replace(" per ", "/").replace('²', "^2").replace('³', "^3").replace('·', "*").replace(" squared", "^2").replace(" cubed", "^3").replace("sqrt", "√").replace(" √", "√").replace('√', "*√").replace("**", "*").replace("/*", "/");
+    let t = t.trim_start_matches('*').to_string();
     let (mut v, mut sign, mut deep, mut word) = (vec![], vec![1i32], 1, String::new());
     let mut end = |w: &mut String, s: i32| -> Option<()> {
         let w = std::mem::take(w);
-        let (n, p) = w.trim().split_once('^').map_or(Some((w.trim(), 1)), |(n, p)| Some((n.trim(), p.trim().parse::<i32>().ok().filter(|p| p.abs() < 9)?)))?;
+        let (n, p) = w.trim().split_once('^').map_or(Some((w.trim(), WHOLE)), |(n, p)| Some((n.trim(), twelfths(p)?)))?;
+        // MPa √m
+        let (n, p) = n.strip_prefix('√').map_or((n, p), |n| (n.trim_start_matches('(').trim_end_matches(')').trim(), p / 2));
         if n != "1" {
             v.push((n.to_string(), s * p));
         }
@@ -136,6 +151,8 @@ fn factors(t: &str) -> Option<Vec<(String, i32)>> {
     let mut open = false;
     for c in t.chars() {
         match c {
+            c if word.contains("^(") && !word.ends_with(')') || word.starts_with("√(") && !word.ends_with(')') => word.push(c),
+            '(' if word.ends_with('^') || word == "√" => word.push(c),
             '*' | '/' => {
                 if !std::mem::take(&mut open) { end(&mut word, deep)? }
                 deep = if c == '/' { -*sign.last()? } else { *sign.last()? };
@@ -155,27 +172,37 @@ fn factors(t: &str) -> Option<Vec<(String, i32)>> {
 }
 /// `None` if a part is not known, or if a scale with its own 0 stands beside other units: write J/K, not J/degC.
 pub fn unit(t: &str) -> Option<Unit> {
-    let mut u = Unit { factor: Rat::from(1), pi: 0, zero: Rat::from(0), dim: NONE, coin: None };
+    let mut u = Unit { factor: Rat::from(1), pi: 0, root: 1, zero: Rat::from(0), dim: NONE, coin: None };
     if t.is_empty() {
         return Some(u);
     }
     let f = factors(t)?;
-    if let [(n, 1)] = &f[..] {
+    if let [(n, WHOLE)] = &f[..] {
         return one(n).cloned();
     }
+    u.root = f.iter().map(|x| WHOLE / gcd(x.1, WHOLE)).fold(1, |a, b| a / gcd(a, b) * b);
     for (n, p) in f {
         let v = one(&n).filter(|v| v.zero.is_zero())?;
-        u.factor = &u.factor * &v.factor.pow(p as i64);
-        u.pi += p * v.pi;
-        (0..10).for_each(|k| u.dim[k] += p * v.dim[k]);
+        let k = p * u.root / WHOLE;
+        u.factor = &u.factor * &v.factor.pow(k as i64);
+        u.pi += k * v.pi;
+        (0..10).for_each(|k| u.dim[k] += p * v.dim[k] / WHOLE);
         match (u.coin, v.coin) { (Some(a), Some(b)) if a != b => return None, (None, c) => u.coin = c, _ => {} }
     }
     Some(u)
 }
+fn gcd(a: i32, b: i32) -> i32 {
+    let (mut a, mut b) = (a.abs(), b.abs());
+    while b > 0 {
+        (a, b) = (b, a % b);
+    }
+    a.max(1)
+}
 impl Unit {
     fn scale(&self) -> Expr {
         let f = Expr::rat(self.factor.clone());
-        if self.pi == 0 { f } else { Expr::call("Times", vec![f, Expr::call("Power", vec![Expr::sym("Pi"), Expr::from(self.pi as i64)])]) }
+        let f = if self.pi == 0 { f } else { Expr::call("Times", vec![f, Expr::call("Power", vec![Expr::sym("Pi"), Expr::from(self.pi as i64)])]) };
+        if self.root == 1 { f } else { Expr::call("Power", vec![f, Expr::frac(1, self.root as i64)]) }
     }
     /// So many of this unit, in base units.
     pub fn base(&self, v: Expr) -> Expr {

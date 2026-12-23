@@ -66,7 +66,7 @@ impl Look {
             }
             let text = e.args_of("Quantity").and_then(|a| a[1].as_str()).unwrap_or("");
             let name = text.split('^').next().unwrap_or("");
-            if look.length.is_none() && u.dim[0] > 0 && u.dim[1..].iter().all(|d| *d == 0) && unit::unit(name).is_some_and(|n| n.dim[0] == 1) && !name.contains(['*', '/', ' ']) {
+            if look.length.is_none() && u.dim[0] > 0 && u.dim[1..].iter().all(|d| *d == 0) && unit::unit(name).is_some_and(|n| n.dim[0] == unit::WHOLE) && !name.contains(['*', '/', ' ']) {
                 look.length = Some(name.into());
             }
         }
@@ -78,12 +78,12 @@ impl Look {
     fn show(&self, cx: &mut Cx, t: &Table, l: &Laws, kind: usize, v: &Expr) -> R<Expr> {
         let mut u = t.kinds[kind].def.unit.to_string();
         let Some(k) = unit::unit(&u) else { return Ok(v.clone()) };
-        let flat = k.dim[0] > 0 && k.dim[1..].iter().all(|d| *d == 0);
+        let flat = k.dim[0] > 0 && k.dim[0] % unit::WHOLE == 0 && k.dim[1..].iter().all(|d| *d == 0);
         if self.bare && flat {
             return Ok(v.clone());
         }
         if let (Some(n), true) = (self.length.as_ref().filter(|_| l.bare), flat) {
-            u = if k.dim[0] == 1 { n.clone() } else { format!("{n}^{}", k.dim[0]) };
+            u = if k.dim[0] == unit::WHOLE { n.clone() } else { format!("{n}^{}", k.dim[0] / unit::WHOLE) };
         }
         u = u.replace("XXX", self.coin.unwrap_or("XXX"));
         let Some(k) = unit::unit(&u).filter(|_| !u.is_empty()) else { return Ok(v.clone()) };

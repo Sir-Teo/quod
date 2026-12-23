@@ -87,7 +87,7 @@ fn tables() -> &'static Tables {
             }
             // Data are counted in bytes here
             let f = if d[8] == 0 { f } else { &f / &Rat::from(8) };
-            let d: Dim = std::array::from_fn(|k| if k == 7 { d[8] } else { d[k] });
+            let d: Dim = std::array::from_fn(|k| d[if k == 7 { 8 } else { k }] / unit::WHOLE);
             let off = match ns {
                 "celsius" => rat("27315/100"),
                 "fahrenheit" => rat("45967/180"), // 459.67 * 5/9
