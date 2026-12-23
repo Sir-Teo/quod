@@ -131,7 +131,7 @@ pub const AREA: Area = Area::new("figures", "Geometric figures", &[
     Entry::planned("Ellipsoid[a: Size, b: Size, c: Size] -> Any", "an egg with three different axes").ask(&["volume of an ellipsoid with semi-axes {a}, {b} and {c}"]),
     Entry::planned("Capsule[r: Size, l: Size] -> Any", "a cylinder with half a ball at each end").ask(&["volume of a capsule with radius {r} and length {l}"]),
     Entry::planned("Tube[outer: Size, inner: Size, l: Size] -> Any", "a cylinder with a hole").ask(&["volume of a tube with outer radius {outer}, inner radius {inner} and length {l}"]),
-    Entry::planned("Net[solid: Text] -> Drawing", "the faces of a solid laid flat").ask(&["net of a {solid}"]),
+    Entry::planned("Net[solid: Words] -> Drawing", "the faces of a solid laid flat").ask(&["net of a {solid}"]),
     // ---------- circles and conics by their equations ----------
     Entry::planned("CircleThrough[p: List, q: List, r: List] -> Any", "the circle through three points").ask(&["circle through {p}, {q} and {r}"]),
     Entry::planned("CircleEquation[center: List, r: Number] -> Any", "the equation of a circle").ask(&["equation of the circle with center {center} and radius {r}"]),

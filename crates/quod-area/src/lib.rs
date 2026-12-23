@@ -626,6 +626,9 @@ pub const BASICS: Area = Area::new("basics", "Numbers, words, units and lists", 
     Entry::kind("Truth", "True or False", |e| e.is_sym("True") || e.is_sym("False")).samples(&[("True", "True")]),
     Entry::kind("List", "a list in braces", Expr::is_list).samples(&[("{2, 1}", "{2, 1}"), ("{}", "{}")]),
     Entry::kind("Text", "text in quotes", |e| e.as_str().is_some()).samples(&[("\"abc\"", "\"abc\""), ("\"\"", "\"\"")]),
+    // Names that no table knows yet, a city or a word of a language, are typed without quotes. They count as words that
+    // were not understood, so a reading that knows one of them goes first.
+    Entry::kind("Words", "a few words", |e| e.as_str().is_some_and(|t| !t.trim().is_empty())).read(words).samples(&[("Tokyo", "\"Tokyo\""), ("New York", "\"New York\"")]),
     // School notation, only if every word in it is one of mathematics.
     Entry::kind("Formula", "a formula", |e| e.as_str().is_none() && !e.is_list()).read(formula).samples(&[("x^2", "x^2"), ("2 sin x", "2 Sin[x]")]),
     Entry::kind("Variable", "a name", |e| e.as_sym().is_some_and(|s| !quod_expr::is_constant_sym(s))).read(|t| formula(t).filter(|e| e.as_sym().is_some())).samples(&[("x", "x")]),
@@ -713,6 +716,13 @@ pub fn fold(t: &str) -> String {
         s += plain;
     }
     s
+}
+/// At most four words, without quotes or with them.
+fn words(t: &str) -> Option<Expr> {
+    let t = t.trim();
+    let t = t.strip_prefix('"').and_then(|t| t.strip_suffix('"')).unwrap_or(t);
+    let ok = |w: &str| w.starts_with(char::is_alphabetic) && w.chars().all(|c| c.is_alphabetic() || matches!(c, '\'' | '-' | '.')) && w != "and";
+    (!t.is_empty() && t.split_whitespace().count() < 5 && t.split_whitespace().all(ok)).then(|| Expr::str(t))
 }
 fn formula(t: &str) -> Option<Expr> {
     let e = quod_expr::parse_math(t).ok()?;

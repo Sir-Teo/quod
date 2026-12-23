@@ -25,7 +25,7 @@ pub const AREA: Area = Area::new("numerals", "Numbers and how they are written",
     Entry::planned("OctalForm[n: Integer] -> Text", "with the digits 0 to 7").ask(&["{n} (in|to) octal"]),
     Entry::planned("HexadecimalForm[n: Integer] -> Text", "with the digits 0 to 9 and a to f").ask(&["{n} (in|to) (hexadecimal|hex)"]),
     Entry::planned("FromBase[digits: Text, base: Integer] -> Integer", "the number that these digits stand for in a base").ask(&["{digits} from base {base} [to decimal]"]),
-    Entry::planned("NumeralOf[n: Integer, system: Text] -> Text", "in the signs of another people: Greek, Egyptian, Maya, Chinese").ask(&["{n} in {system} numerals"]),
+    Entry::planned("NumeralOf[n: Integer, system: Words] -> Text", "in the signs of another people: Greek, Egyptian, Maya, Chinese").ask(&["{n} in {system} numerals"]),
     Entry::planned("OrdinalName[n: Integer] -> Text", "first, second, third").ask(&["{n} as an ordinal"]),
     // ---------- rounding; the name of the rule is always shown ----------
     Entry::planned("RoundTo[x: Number, places: Integer, Rule -> Text = \"HalfUp\"] -> Number", "to so many places after the point").ask(&["round {x} to {places} (decimal places|places|decimals)", "{x} to {places} (decimal places|places|decimals)"]),
