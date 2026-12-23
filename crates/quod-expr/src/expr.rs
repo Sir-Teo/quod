@@ -59,6 +59,8 @@ pub mod flag {
     pub const TEMP: u32 = 64;
     /// Mentions a slot of the evaluator's frame (`Sym::local`). Such an expression never leaves the evaluator.
     pub const LOCAL: u32 = 128;
+    /// Mentions `Infinity`, `ComplexInfinity` or `Indeterminate`: arithmetic must not cancel such a thing.
+    pub const INFINITE: u32 = 256;
 }
 
 pub struct Call {
@@ -310,8 +312,8 @@ fn bucket(s: Sym) -> u64 {
 pub fn symbol_bit(s: Sym) -> u64 {
     bucket(s)
 }
-fn temp(s: Sym) -> u32 {
-    if s.serial() == 0 { 0 } else if s.as_local().is_some() { flag::LOCAL } else { flag::TEMP }
+fn leaf_flags(s: Sym) -> u32 {
+    if s.serial() == 0 { if matches!(s, sym::INFINITY | sym::COMPLEX_INFINITY | sym::INDETERMINATE) { flag::INFINITE } else { 0 } } else if s.as_local().is_some() { flag::LOCAL } else { flag::TEMP }
 }
 fn head_flags(s: Sym) -> u32 {
     use sym::*;
@@ -355,7 +357,7 @@ impl Expr {
             }
             Raw::Sym(s) => {
                 bloom |= bucket(*s);
-                flags |= temp(*s);
+                flags |= leaf_flags(*s);
                 size = size.saturating_add(1);
             }
             Raw::Int(_) => size = size.saturating_add(1),
@@ -649,7 +651,7 @@ impl Expr {
             Raw::Real(_) | Raw::Dec(_) => flag::INEXACT,
             Raw::Obj(o) => flag::OBJ | o.tree().flags(),
             Raw::Arr(p) if !matches!(p.data, Data::I64(_) | Data::Exact(_)) => flag::INEXACT,
-            Raw::Sym(s) => temp(*s),
+            Raw::Sym(s) => leaf_flags(*s),
             Raw::Assoc(a) => a.flags,
             _ => 0,
         }
@@ -992,11 +994,11 @@ impl Expr {
     }
     /// Does `t` occur anywhere, including as a head?
     pub fn contains(&self, t: &Expr) -> bool {
-        let b = t.bloom();
+        let (b, k) = (t.bloom(), t.flags() & flag::INFINITE);
         let mut hit = false;
         self.visit(&mut |e| {
             hit = hit || e == t;
-            !hit && e.bloom() & b == b
+            !hit && e.bloom() & b == b && e.flags() & k == k
         });
         hit
     }
@@ -1009,7 +1011,7 @@ impl Expr {
         self.rebuild_with(&|e| keep(e).then(|| e.clone()), f)
     }
     /// As `rebuild`; where `keep` gives an answer, the subtree is replaced by it and not looked into.
-    fn rebuild_with(&self, keep: &dyn Fn(&Expr) -> Option<Expr>, f: &mut dyn FnMut(Expr) -> Expr) -> Expr {
+    pub fn rebuild_with(&self, keep: &dyn Fn(&Expr) -> Option<Expr>, f: &mut dyn FnMut(Expr) -> Expr) -> Expr {
         fn go(e: &Expr, d: u32, memo: &mut HashMap<usize, Expr>, keep: &dyn Fn(&Expr) -> Option<Expr>, f: &mut dyn FnMut(Expr) -> Expr) -> Expr {
             if let Some(r) = keep(e) {
                 return r;
@@ -1084,10 +1086,10 @@ impl Expr {
     /// Structural substitution with no simplification. The largest matching parts are replaced, and neither the
     /// replacement nor what forms around it is looked at again: `f[x] -> x` in `f[f[x]]` gives `f[x]`.
     pub fn subst_raw(&self, from: &Expr, to: &Expr) -> Expr {
-        let b = from.bloom();
+        let (b, k) = (from.bloom(), from.flags() & flag::INFINITE);
         self.rebuild_with(
             &|e| match () {
-                _ if e.bloom() & b != b => Some(e.clone()),
+                _ if e.bloom() & b != b || e.flags() & k != k => Some(e.clone()),
                 _ if e == from => Some(to.clone()),
                 _ => None,
             },
@@ -1141,6 +1143,25 @@ fn rank(e: &Expr) -> u8 {
         _ => 4,
     }
 }
+/// Deeper expressions than this come after all others and are ordered by depth, size and hash: the order below calls
+/// itself for every argument but the last.
+const DEEP_ORDER: u32 = 1500;
+fn cmp_deep<'a>(mut a: &'a Expr, mut b: &'a Expr) -> Ordering {
+    loop {
+        let o = a.depth().cmp(&b.depth()).then_with(|| a.size().cmp(&b.size())).then_with(|| a.stable_hash().cmp(&b.stable_hash()));
+        if o != Ordering::Equal || a == b {
+            return o;
+        }
+        // Two different expressions with one hash. Look for the first place where they differ.
+        let (x, y) = (a.args(), b.args());
+        let differ = std::iter::once((a.head(), b.head())).chain(x.iter().zip(y)).find(|(p, q)| p != q);
+        match differ {
+            Some((p, q)) if p.depth() > DEEP_ORDER || q.depth() > DEEP_ORDER => (a, b) = (p, q),
+            Some((p, q)) => return cmp(p, q),
+            None => return x.len().cmp(&y.len()),
+        }
+    }
+}
 /// Canonical order used for `Orderless` functions.
 pub fn cmp(a: &Expr, b: &Expr) -> Ordering {
     let (mut a, mut b) = (a, b);
@@ -1159,6 +1180,13 @@ pub fn cmp(a: &Expr, b: &Expr) -> Ordering {
         }
         if let Raw::Obj(o) = &b.0 {
             b = o.tree();
+        }
+        if a.depth() > DEEP_ORDER || b.depth() > DEEP_ORDER {
+            return cmp_deep(a, b);
+        }
+        // Equal parts may occur many times in a large expression; the order below would visit every occurrence.
+        if a.size() > 64 && a.size() == b.size() && a == b {
+            return Ordering::Equal;
         }
         if a.is_number() || b.is_number() {
             return match (a.is_number(), b.is_number()) {

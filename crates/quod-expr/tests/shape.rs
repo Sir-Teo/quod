@@ -1,5 +1,6 @@
 //! Promises of the expression type that other crates and old files rely on.
 use quod_expr::{cmp, parse, sym, wire, Data, Expr, Leaf, Node, Sym};
+use std::cmp::Ordering;
 use std::sync::Arc;
 
 struct Quantity {
@@ -240,4 +241,29 @@ fn printing_deep_expressions() {
         e = Expr::call("f", vec![e]);
     }
     assert!(e.to_string().starts_with("f[f[f["));
+}
+#[test]
+fn ordering_does_not_depend_on_the_native_stack() {
+    let nest = |s: &str, n: usize, both: bool| {
+        let mut e = Expr::sym(s);
+        for _ in 0..n {
+            e = Expr::call("g", vec![e.clone(), if both { e } else { Expr::from(1) }]);
+        }
+        e
+    };
+    let (x, y) = (nest("x", 100_000, false), nest("y", 100_000, false));
+    assert_eq!(quod_expr::cmp(&x, &nest("x", 100_000, false)), Ordering::Equal);
+    assert_eq!(quod_expr::cmp(&x, &y), quod_expr::cmp(&y, &x).reverse());
+    assert_ne!(quod_expr::cmp(&x, &y), Ordering::Equal);
+    assert_eq!(quod_expr::cmp(&Expr::sym("z"), &x), Ordering::Less);
+    // 2^100 leaves when written out.
+    assert_eq!(quod_expr::cmp(&nest("x", 100, true), &nest("x", 100, true)), Ordering::Equal);
+}
+#[test]
+fn infinities_are_seen_from_outside() {
+    use quod_expr::flag::INFINITE;
+    for (t, yes) in [("f[1, {Infinity}]", true), ("ComplexInfinity", true), ("Indeterminate + x", true), ("f[x, Pi]", false)] {
+        assert_eq!(parse(t).unwrap().flags() & INFINITE != 0, yes, "{t}");
+    }
+    assert!(parse("f[1, {Infinity}]").unwrap().contains(&Expr::sym("Infinity")));
 }

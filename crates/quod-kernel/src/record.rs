@@ -1,0 +1,210 @@
+//! The one kind of result every screen shows: command line, notebook, answer page, link.
+use crate::eval::Kernel;
+use crate::prov::{Basis, Cond, Prov, Val, Why};
+use crate::{Kind, Refusal};
+use quod_check::Proof;
+use quod_expr::{flag, wire, Expr};
+use quod_num::work;
+use std::sync::Arc;
+
+/// Worked out from the parts of the record; there is no way to set it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Grade {
+    /// Rests on claims that the independent checker accepted, and otherwise only on definitions and exact arithmetic.
+    Proved,
+    /// Nothing but definitions and exact arithmetic was used. True by evaluation; there was nothing to prove.
+    Exact,
+    /// Machine numbers, or agreement at sample points.
+    Checked,
+    /// A method gave this and nothing has confirmed it.
+    Unverified,
+    /// Not an answer: a refusal, or the question unchanged.
+    NoClaim,
+}
+/// One line of an explanation: a statement that follows from the one before.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Step {
+    pub rule: Arc<str>,
+    pub from: Expr,
+    pub to: Expr,
+}
+#[derive(Clone, Debug)]
+#[must_use]
+pub struct Record {
+    reading: Expr,
+    value: Result<Expr, Refusal>,
+    prov: Prov,
+    notes: Vec<String>,
+    steps: Vec<Step>,
+    /// Functions of the table that occur in the question, with their revisions.
+    made_with: Vec<(&'static str, u32)>,
+    units: u64,
+}
+impl Record {
+    /// The question as it was understood.
+    pub fn reading(&self) -> &Expr {
+        &self.reading
+    }
+    pub fn value(&self) -> Result<&Expr, &Refusal> {
+        self.value.as_ref()
+    }
+    pub fn conditions(&self) -> Vec<Cond> {
+        self.prov.whole().conds().to_vec()
+    }
+    /// What element `k` of a list needs.
+    pub fn conditions_of(&self, k: usize) -> Vec<Cond> {
+        self.prov.part(k).whole().conds().to_vec()
+    }
+    pub fn sources(&self) -> Vec<Arc<str>> {
+        let mut v = self.prov.whole().sources().to_vec();
+        if let Ok(e) = &self.value {
+            e.visit(&mut |t| {
+                if let Some(l) = t.leaf_dyn() {
+                    for s in l.sources() {
+                        if !v.contains(s) {
+                            v.push(s.clone());
+                        }
+                    }
+                }
+                t.flags() & flag::OBJ != 0
+            });
+        }
+        v
+    }
+    /// Claims accepted by the checker that the value rests on.
+    pub fn evidence(&self) -> Vec<Proof> {
+        self.prov.whole().proofs().cloned().collect()
+    }
+    pub fn notes(&self) -> &[String] {
+        &self.notes
+    }
+    pub fn steps(&self) -> &[Step] {
+        &self.steps
+    }
+    pub fn units(&self) -> u64 {
+        self.units
+    }
+    pub fn complete(&self) -> bool {
+        !self.prov.whole().is_partial()
+    }
+    pub fn grade(&self) -> Grade {
+        let Ok(v) = &self.value else { return Grade::NoClaim };
+        let p = self.prov.whole();
+        match p.basis() {
+            Basis::Unchecked => Grade::Unverified,
+            Basis::Machine | Basis::Sampled => Grade::Checked,
+            _ if v.flags() & flag::INEXACT != 0 => Grade::Checked,
+            // Conditions were lost count of, so the statement is no longer the one that was proved.
+            Basis::Exact if p.overflowed() => Grade::Unverified,
+            Basis::Exact if p.proofs().any(|e| !e.is_trivial()) => Grade::Proved,
+            Basis::Exact if *v == self.reading && !v.is_atom() => Grade::NoClaim,
+            Basis::Exact => Grade::Exact,
+        }
+    }
+    pub fn show(&self) -> String {
+        let mut s = match &self.value {
+            Err(r) => return r.text.clone(),
+            Ok(v) => v.to_string(),
+        };
+        let all = self.conditions();
+        let c = |w: &[Why]| -> Vec<String> { all.iter().filter(|c| w.contains(&c.why)).map(|c| c.pred.to_string()).collect() };
+        for (label, v) in [("valid when", c(&[Why::Rewrite, Why::Assumed])), ("taking", c(&[Why::Default]))] {
+            if !v.is_empty() {
+                s += &format!("\n  {label}  {}", v.join(",  "));
+            }
+        }
+        if !self.complete() {
+            s += "\n  there may be more solutions";
+        }
+        let src = self.sources();
+        if !src.is_empty() {
+            s += &format!("\n  sources  {}", src.join("; "));
+        }
+        self.notes.iter().for_each(|n| s += &format!("\n  note  {n}"));
+        s
+    }
+    /// Stable bytes for a notebook cell or a link: an ordinary expression in the wire format.
+    pub fn save(&self) -> Vec<u8> {
+        let text = |s: &str| Expr::str(s);
+        let value = match &self.value {
+            Ok(v) => v.clone(),
+            Err(r) => Expr::call("Refused", vec![text(&format!("{:?}", r.kind)), text(&r.text)]),
+        };
+        let conds = self.conditions().iter().map(|c| Expr::list(vec![c.pred.clone(), text(&format!("{:?}", c.why))])).collect();
+        let field = |k: &str, v: Expr| Expr::call("Rule", vec![Expr::str(k), v]);
+        wire::encode(&Expr::call(
+            "QuodResult",
+            vec![
+                field("reading", self.reading.clone()),
+                field("value", value),
+                field("conditions", Expr::list(conds)),
+                field("complete", Expr::bool(self.complete())),
+                field("said", text(&format!("{:?}", self.grade()))),
+                field("claims", Expr::list(self.evidence().iter().map(|p| Expr::call("HoldComplete", vec![p.claim().clone()])).collect())),
+                field("sources", Expr::list(self.sources().iter().map(|s| text(s)).collect())),
+                field("made with", Expr::list(self.made_with.iter().map(|(n, r)| Expr::list(vec![text(n), Expr::from(*r as i64)])).collect())),
+            ],
+        ))
+    }
+}
+/// A result read from a file. It says what was claimed then, never that it is so: a file is not evidence, so this type
+/// has no grade. Evaluate `reading` again for a `Record`. Fields that this version does not know are kept.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Saved(Expr);
+impl Saved {
+    pub fn load(b: &[u8]) -> Result<Saved, String> {
+        let e = wire::decode(b).map_err(|e| e.to_string())?;
+        if e.head().is_sym("QuodResult") { Ok(Saved(e)) } else { Err("This is not a saved result".into()) }
+    }
+    pub fn get(&self, field: &str) -> Option<&Expr> {
+        self.0.args().iter().find(|r| r.args().first().and_then(|k| k.as_str()) == Some(field))?.args().get(1)
+    }
+    pub fn reading(&self) -> Option<&Expr> {
+        self.get("reading")
+    }
+    /// Did a function used here get a new revision, or disappear?
+    pub fn stale(&self, k: &Kernel) -> bool {
+        self.get("made with").is_none_or(|v| {
+            v.args().iter().any(|p| match p.args() {
+                [n, r] => n.as_str().and_then(|n| k.reg.get(quod_expr::Sym::new(n))).map(|f| f.revision as i64) != r.as_i64(),
+                _ => true,
+            })
+        })
+    }
+}
+impl Kernel {
+    /// Evaluate an input within limits and say everything about the result.
+    pub fn answer(&mut self, e: &Expr, lim: work::Limits) -> Record {
+        let _ = self.take_notes();
+        let ran = work::within(lim, || self.eval(e));
+        let (value, prov) = match (ran.value, ran.why) {
+            // A value computed while the budget ran out may rest on half a computation.
+            (Ok(_), Some((why, text))) => (Err(Refusal { kind: if why == work::Why::Cancelled { Kind::Cancelled } else { Kind::Budget }, text, at: None }), Prov::NONE),
+            (Ok(v), None) => {
+                let r = (Ok(v.expr().clone()), v.prov().clone());
+                self.history.push(v);
+                r
+            }
+            (Err(r), _) => (Err(r), Prov::NONE),
+        };
+        let notes = self.take_notes();
+        let mut made_with = vec![];
+        e.visit(&mut |t| {
+            if let Some(f) = t.as_sym().or(t.head_sym()).and_then(|s| self.reg.get(s)) {
+                if !made_with.contains(&(f.name, f.revision)) {
+                    made_with.push((f.name, f.revision));
+                }
+            }
+            true
+        });
+        Record { reading: e.clone(), value, prov, notes, steps: vec![], made_with, units: ran.units }
+    }
+    pub fn input(&mut self, src: &str) -> Result<Record, String> {
+        let e = quod_expr::parse(src).map_err(|e| e.msg)?;
+        Ok(self.answer(&e, work::Limits { units: Some(3_000_000_000), bytes: Some(1 << 30), ..Default::default() }))
+    }
+    /// An earlier result, conditions included.
+    pub fn out(&self, k: usize) -> Option<&Val> {
+        self.history.get(k)
+    }
+}

@@ -20,6 +20,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "quod-code"
+version = "0.1.0"
+dependencies = [
+ "quod-expr",
+ "quod-num",
+]
+
+[[package]]
 name = "quod-engine"
 version = "0.1.0"
 dependencies = [
@@ -37,6 +45,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "quod-kernel"
+version = "0.1.0"
+dependencies = [
+ "quod-check",
+ "quod-code",
+ "quod-expr",
+ "quod-num",
+ "quod-poly",
+]
+
+[[package]]
 name = "quod-num"
 version = "0.1.0"
 
@@ -44,6 +63,7 @@ version = "0.1.0"
 name = "quod-poly"
 version = "0.1.0"
 dependencies = [
+ "quod-expr",
  "quod-num",
 ]
 

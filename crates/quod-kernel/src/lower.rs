@@ -1,0 +1,207 @@
+//! Names become slots once, when a definition or function is compiled; a call then copies nothing.
+//!
+//! * `bind` replaces names by slots, respecting inner scopes that use the same name.
+//! * `scopes` also gives slots to the variables of `With` and `Module` that are certain to be evaluated in this frame.
+//! * `close` puts the values back when an expression leaves the frame: into `Hold`, a closure, a definition. A name bound
+//!   inside is renamed if a value mentions it, so nothing is ever captured.
+use quod_expr::{symbol_bit, sym, Expr, Node, Sym};
+
+pub(crate) type Names = Vec<(Sym, u32)>;
+
+/// Names bound by `e` for its other arguments, if it is a scoping construct with literal names.
+pub(crate) fn binder(e: &Expr) -> Vec<Sym> {
+    let one = |x: &Expr| x.as_sym().or_else(|| x.args_if(sym::SET).and_then(|v| v.first()?.as_sym())).filter(|s| s.as_local().is_none());
+    match (e.head_sym(), e.args()) {
+        (Some(sym::FUNCTION | sym::MODULE | sym::WITH), [l, _, ..]) => match l.args_if(sym::LIST) {
+            Some(v) => v.iter().filter_map(one).collect(),
+            None => one(l).into_iter().collect(),
+        },
+        (Some(sym::SET_DELAYED | sym::RULE_DELAYED), [l, _]) if l.flags() & quod_expr::flag::PATTERN != 0 => {
+            let mut v = vec![];
+            l.visit(&mut |t| {
+                v.extend(t.args_if(sym::PATTERN).and_then(|p| p.first()?.as_sym()));
+                t.flags() & quod_expr::flag::PATTERN != 0
+            });
+            v
+        }
+        _ => vec![],
+    }
+}
+fn delayed(e: &Expr) -> bool {
+    matches!(e.head_sym(), Some(sym::SET_DELAYED | sym::RULE_DELAYED))
+}
+fn mask(n: &[(Sym, u32)]) -> u64 {
+    n.iter().fold(0, |m, s| m | symbol_bit(s.0))
+}
+/// The initial values in the declaration of `With` and `Module` belong to the outside.
+fn inits(e: &Expr, f: &mut dyn FnMut(&Expr) -> Expr) -> Expr {
+    let Some(v) = e.args()[0].args_if(sym::LIST) else { return e.args()[0].clone() };
+    Expr::list(v.iter().map(|x| match x.args_if(sym::SET) {
+        Some([l, r]) => Expr::fn2(sym::SET, l.clone(), f(r)),
+        _ => x.clone(),
+    }).collect())
+}
+pub(crate) fn bind(e: &Expr, names: &[(Sym, u32)]) -> Expr {
+    go(e, names, mask(names))
+}
+fn go(e: &Expr, names: &[(Sym, u32)], m: u64) -> Expr {
+    if e.bloom() & m == 0 {
+        return e.clone();
+    }
+    match e.node() {
+        Node::Sym(s) => names.iter().find(|n| n.0 == *s).map_or_else(|| e.clone(), |n| Expr::local(n.1)),
+        Node::Fn(h, a) => {
+            let b = binder(e);
+            if !b.is_empty() {
+                let inner: Names = names.iter().filter(|n| !b.contains(&n.0)).copied().collect();
+                let k = mask(&inner);
+                let first = match e.head_sym() {
+                    Some(sym::FUNCTION) => a[0].clone(),
+                    _ if delayed(e) => go(&a[0], &inner, k),
+                    _ => inits(e, &mut |x| go(x, names, m)),
+                };
+                return e.with_args(std::iter::once(first).chain(a[1..].iter().map(|x| go(x, &inner, k))).collect());
+            }
+            Expr::apply(go(h, names, m), a.iter().map(|x| go(x, names, m)).collect())
+        }
+        _ => e.clone(),
+    }
+}
+/// Heads whose arguments, if they are evaluated at all, are evaluated in the frame of the call.
+fn stays(s: Sym) -> bool {
+    use sym::*;
+    matches!(
+        s,
+        COMPOUND | IF | WHICH | WHILE | AND | OR | NOT | PLUS | TIMES | POWER | LIST | EQUAL | UNEQUAL | LESS | GREATER | LESS_EQUAL | GREATER_EQUAL | SAMEQ
+            | UNSAMEQ | DO | TABLE | SUM | BLOCK | SET | ADD_TO | INCREMENT
+    )
+}
+/// `bind`, and slots for the local variables of scopes in evaluated positions. `next` is the next free slot.
+/// A scope handled here becomes `Module[{slot = init, ...}, body, {names}]`.
+pub(crate) fn scopes(e: &Expr, names: &[(Sym, u32)], next: &mut u32) -> Expr {
+    let Node::Fn(h, a) = e.node() else { return bind(e, names) };
+    match h.as_sym() {
+        Some(s @ (sym::MODULE | sym::WITH)) if a.len() == 2 && a[0].is_list() => {
+            let ok = a[0].args().iter().all(|x| x.as_sym().is_some() && s == sym::MODULE || x.args_if(sym::SET).is_some_and(|v| v.len() == 2 && v[0].as_sym().is_some()));
+            if !ok {
+                return bind(e, names);
+            }
+            let vars = binder(e);
+            let mut inner: Names = names.iter().filter(|n| !vars.contains(&n.0)).copied().collect();
+            let decl = a[0].args().iter().zip(&vars).map(|(x, v)| {
+                let slot = Expr::local(*next);
+                inner.push((*v, *next));
+                *next += 1;
+                match x.args_if(sym::SET) {
+                    Some([_, r]) => Expr::fn2(sym::SET, slot, bind(r, names)),
+                    _ => slot,
+                }
+            });
+            let decl = Expr::list(decl.collect());
+            let body = scopes(&a[1], &inner, next);
+            Expr::apply(h.clone(), vec![decl, body, Expr::list(vars.into_iter().map(Expr::symbol).collect())])
+        }
+        Some(s) if stays(s) => Expr::apply(h.clone(), a.iter().map(|x| scopes(x, names, next)).collect()),
+        _ => bind(e, names),
+    }
+}
+/// The parameters and body of `Function`, ready to run in a frame of `slots`.
+pub(crate) struct Lambda {
+    pub params: u32,
+    pub slots: u32,
+    pub body: Expr,
+}
+pub(crate) fn lambda(f: &Expr, given: usize) -> Option<Lambda> {
+    match f.args() {
+        [body] => {
+            // #1, #2, ... ## stay as they are where an inner function owns them.
+            let n = given as u32;
+            let b = holes(body, n);
+            let mut next = n;
+            Some(Lambda { params: n, slots: 0, body: scopes(&b, &[], &mut next) }).map(|l| Lambda { slots: next, ..l })
+        }
+        [_, body, ..] => {
+            let mut names: Names = vec![];
+            let ps = f.args()[0].args_if(sym::LIST).unwrap_or(std::slice::from_ref(&f.args()[0]));
+            for (i, p) in ps.iter().enumerate() {
+                names.push((p.as_sym()?, i as u32));
+            }
+            let mut next = names.len() as u32;
+            let body = scopes(body, &names, &mut next);
+            Some(Lambda { params: names.len() as u32, slots: next, body })
+        }
+        _ => None,
+    }
+}
+fn holes(e: &Expr, n: u32) -> Expr {
+    if e.flags() & quod_expr::flag::SLOT == 0 {
+        return e.clone();
+    }
+    match (e.head_sym(), e.args()) {
+        (Some(sym::SLOT), [k]) => match k.as_i64() {
+            Some(k) if k >= 1 && k <= n as i64 => Expr::local(k as u32 - 1),
+            _ => e.clone(),
+        },
+        (Some(sym::SLOT_SEQ), [k]) => match k.as_i64() {
+            Some(k) if k >= 1 => Expr::of(sym::SEQUENCE, (k as u32 - 1..n).map(Expr::local).collect()),
+            _ => e.clone(),
+        },
+        (Some(sym::FUNCTION), [_]) => e.clone(),
+        _ => match e.node() {
+            Node::Fn(h, a) => Expr::apply(holes(h, n), a.iter().map(|x| holes(x, n)).collect()),
+            _ => e.clone(),
+        },
+    }
+}
+/// Put the values of the frame in place of its slots.
+pub(crate) fn close(e: &Expr, env: &[Expr], serial: &mut u32) -> Expr {
+    if !e.has_local() {
+        return e.clone();
+    }
+    match e.node() {
+        Node::Sym(s) => s.as_local().and_then(|i| env.get(i)).cloned().unwrap_or_else(|| e.clone()),
+        Node::Fn(h, a) => {
+            let b = binder(e);
+            if !b.is_empty() && (delayed(e) || e.args()[1..].iter().any(|x| x.has_local())) {
+                // Would a value put inside be captured by a name bound here?
+                let mut hit = vec![];
+                let mut used = 0u64;
+                e.visit(&mut |t| {
+                    used |= t.as_sym().and_then(|s| s.as_local()).and_then(|i| env.get(i)).map_or(0, |v| v.bloom());
+                    t.has_local()
+                });
+                for s in b {
+                    if used & symbol_bit(s) != 0 {
+                        *serial += 1;
+                        hit.push((s, s.temporary(*serial)));
+                    }
+                }
+                if !hit.is_empty() {
+                    let mut r = e.clone();
+                    for (s, t) in hit {
+                        r = rename(&r, s, t);
+                    }
+                    let Node::Fn(h, a) = r.node() else { return r };
+                    return Expr::apply(h.clone(), a.iter().map(|x| close(x, env, serial)).collect());
+                }
+            }
+            Expr::apply(close(h, env, serial), a.iter().map(|x| close(x, env, serial)).collect())
+        }
+        _ => e.clone(),
+    }
+}
+/// Rename a bound variable of the scope `e`; initial values in its declaration keep the outer meaning.
+fn rename(e: &Expr, s: Sym, t: Sym) -> Expr {
+    let (from, to) = (Expr::symbol(s), Expr::symbol(t));
+    if delayed(e) {
+        return e.subst_raw(&from, &to);
+    }
+    let decl = match e.args()[0].args_if(sym::LIST) {
+        Some(v) => Expr::list(v.iter().map(|x| match x.args_if(sym::SET) {
+            Some([l, r]) => Expr::fn2(sym::SET, if *l == from { to.clone() } else { l.clone() }, r.clone()),
+            _ => x.subst_raw(&from, &to),
+        }).collect()),
+        None => e.args()[0].subst_raw(&from, &to),
+    };
+    e.with_args(std::iter::once(decl).chain(e.args()[1..].iter().map(|x| x.subst_raw(&from, &to))).collect())
+}

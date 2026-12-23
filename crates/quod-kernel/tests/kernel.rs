@@ -1,0 +1,361 @@
+//! What the foundation promises, tested through its public face.
+use quod_kernel::*;
+use quod_num::work::Limits;
+
+fn run(k: &mut Kernel, src: &str) -> String {
+    let mut out = String::new();
+    for l in src.split('\n').filter(|l| !l.trim().is_empty()) {
+        out = k.input(l).map_or_else(|e| e, |r| r.show()).replace("\n  ", " | ");
+    }
+    out
+}
+#[track_caller]
+fn all(t: &[(&str, &str)]) {
+    let tight = |s: &str| s.replace(' ', "");
+    let bad: Vec<String> = t.iter().map(|(i, o)| (i, o, run(&mut session(), i))).filter(|(_, o, g)| tight(o) != tight(g)).map(|(i, o, g)| format!("{i}\n   want {o}\n   got  {g}")).collect();
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+#[test]
+fn table_examples() {
+    let r = Registry::new(&[CORE]).unwrap();
+    for f in r.all() {
+        let (i, o): (Vec<&str>, Vec<&str>) = f.shown().iter().copied().unzip();
+        for (i, o) in i.iter().zip(o) {
+            assert_eq!(session().input(i).unwrap().value().unwrap().to_string(), quod_expr::parse(o).map(|e| run(&mut session(), &e.to_string())).unwrap(), "{i}");
+        }
+        assert!(!f.usage().is_empty());
+    }
+    assert_eq!(r.complete("whi"), ["While"]);
+}
+#[test]
+fn definitions() {
+    all(&[
+        ("fib[n_]:=fib[n-1]+fib[n-2]\nfib[0]=0\nfib[1]=1\nfib[15]", "610"),
+        ("f[n_]:=f[n]=f[n-1]+f[n-2]\nf[0]=0\nf[1]=1\nf[80]", "23416728348467685"),
+        // The same pattern with another variable name replaces the definition.
+        ("f[x_]:=1\nf[y_]:=2\nf[0]", "2"),
+        ("f[x_]:=x\nf[x_Integer]:=0\n{f[a],f[3]}", "{a,0}"),
+        ("f[x_]:=1/;x>3\nf[x_]:=2\n{f[4],f[1]}", "{1,2}"),
+        ("f[x__]:=g[x]\nf[1,2]", "g[1,2]"),
+        ("f[{a_,b___}]:=h[a,{b}]\nf[{1,2,3}]", "h[1,{2,3}]"),
+        ("f[x_,x_]:=same\nf[x_,y_]:=diff\n{f[1,1],f[1,2]}", "{same,diff}"),
+        ("Sin[1]=3", "Sin is built in and can't be redefined"),
+    ]);
+}
+#[test]
+fn nothing_is_captured() {
+    all(&[
+        ("Function[{x},Function[{y},x+y]][y][1]", "y+1"),
+        ("f[x_]:=Module[{y=1},x+y]\nf[y]", "y+1"),
+        ("f[x_]:=With[{y=1},x+y]\nf[y]", "y+1"),
+        ("f[x_]:=Function[y,x+y]\nf[y][1]", "y+1"),
+        ("With[{x=1},With[{x=x+1},x]]", "2"),
+        ("g[x_]:=With[{x=x+1},x]\ng[5]", "6"),
+        ("Module[{x=1},Module[{x=x+1},x]]", "2"),
+        ("x=5\nBlock[{x},x+1]", "6"),
+        ("x=5\nBlock[{x=1},x+1]\nx", "5"),
+        ("f[x_]:=Hold[x+1]\nf[2]", "Hold[2+1]"),
+        ("c=Module[{n=0},Function[{},n=n+1]]\nc[]\nc[]\nc[]", "3"),
+        ("(#+(#^2&)[3])&[1]", "10"),
+        ("f[x_]:=g[y_]:=x+y\nf[y]\ng[1]", "y+1"),
+        ("f[x_]:=g[x_]:=x+1\nf[2]\ng[5]", "6"),
+    ]);
+}
+#[test]
+fn control() {
+    all(&[
+        ("i=0\nWhile[True,i=i+1;If[i>9,Break[]]]\ni", "10"),
+        ("s=0\nDo[If[EvenQ[i],Continue[]];s=s+i,{i,10}]\ns", "25"),
+        ("Table[i,{i,3}]\ni", "i"),
+        ("i=7\nTable[i,{i,3}]\ni", "7"),
+        ("Catch[Do[If[i>4,Throw[i]],{i,10}]]", "5"),
+        ("f[x_]:=(If[x>0,Return[pos]];neg)\n{f[1],f[-1]}", "{pos,neg}"),
+        ("Fold[g,x,{1,2}]", "g[g[x,1],2]"),
+        ("{1,2,3}[[-1]]", "3"),
+        ("Map[f,{a,b}]", "{f[a],f[b]}"),
+        ("{1,2}+{3,4}", "{4,6}"),
+        ("Hold[f[Evaluate[1+1]]]", "Hold[f[Evaluate[1+1]]]"),
+        ("Hold[Evaluate[1+1]]", "Hold[2]"),
+        ("f[Unevaluated[1+1]]", "f[1+1]"),
+        ("0.1+0.1+0.1==0.3", "True"),
+        ("1./0", "ComplexInfinity"),
+        ("0/0", "Indeterminate"),
+        ("0*Infinity", "Indeterminate"),
+        ("Infinity-Infinity", "Indeterminate"),
+    ]);
+}
+#[test]
+fn conditions_are_never_lost() {
+    let c = "1 | valid when x != 0";
+    all(&[
+        ("x/x", c),
+        ("r=x/x\nr", c),
+        ("f[y_]:=y/y\nf[x]", c),
+        ("f[y_]=y/y\nf[x]", c),
+        ("f[y_]=y/y\nf[0]", "Indeterminate | note  The value depended on a condition that does not hold here: 0 != 0"),
+        ("(#/#)&[x]", c),
+        ("Module[{t=x/x},t]", c),
+        ("Nest[#&,x/x,3]", c),
+        ("Fold[#1 #2&,1,{x/x}]", c),
+        ("If[x/x==1,1,2]", c),
+        ("i=0\nWhile[i<x/x,i=i+1]\ni", c),
+        // Which branch ran is a consequence of the condition, also for what the other branch would have done.
+        ("a=0\nIf[x/x==2,a=1]\na", "0 | valid when x != 0"),
+        ("a=0\nIf[x/x==1,a=1]\na", c),
+        ("a=0\nf[1]:=a=1\nf[x/x]\na", c),
+        ("Module[{a=0},If[x/x==2,a=1];a]", "0 | valid when x != 0"),
+        ("0*(1/x)", "0 | valid when x != 0"),
+        ("1/x-1/x", "0 | valid when x != 0"),
+        ("Exp[Log[x]]", "x | valid when x != 0"),
+        ("Simplify[(x^2-1)/(x-1)]", "x+1 | valid when x-1 != 0"),
+        ("Assuming[x>0,Sqrt[x^2]]", "x | valid when x > 0"),
+        ("Sqrt[x^2]", "Abs[x] | taking Element[x, Reals]"),
+    ]);
+}
+#[test]
+fn conditions_belong_to_elements() {
+    let mut k = session();
+    let r = k.input("r={Simplify[(x^2-1)/(x-1)],5}").unwrap();
+    assert_eq!((r.conditions_of(0).len(), r.conditions_of(1).len()), (1, 0));
+    // One bad element does not spoil the others, and a value that is fine loses its condition.
+    assert_eq!(k.input("r/.x->1").unwrap().value().unwrap().to_string(), "{Indeterminate, 5}");
+    let ok = k.input("r/.x->2").unwrap();
+    assert_eq!((ok.value().unwrap().to_string(), ok.conditions().len()), ("{3, 5}".into(), 0));
+    assert_eq!(k.input("r[[2]]").unwrap().conditions().len(), 0);
+    assert_eq!(k.input("r[[1]]").unwrap().conditions().len(), 1);
+}
+#[test]
+fn grades() {
+    let g = |s: &str| session().input(s).unwrap().grade();
+    assert_eq!(g("1+1"), Grade::Exact);
+    assert_eq!(g("Integrate[x^2,x]"), Grade::Proved);
+    assert_eq!(g("Simplify[(x^2-1)/(x-1)]"), Grade::Proved);
+    assert_eq!(g("1.5+1"), Grade::Checked);
+    assert_eq!(g("Sin[x]"), Grade::NoClaim);
+    assert_eq!(g("Sin[1,2]"), Grade::NoClaim);
+    // Evidence belongs to values, not to inputs.
+    assert_eq!(g("Integrate[x^2,x];1+1"), Grade::Exact);
+    let mut k = session();
+    assert_eq!(k.input("r=Integrate[x^2,x]").unwrap().grade(), Grade::Proved);
+    assert_eq!(k.input("r/.x->3").unwrap().grade(), Grade::Proved);
+    assert_eq!(k.input("r+0.5").unwrap().grade(), Grade::Checked);
+}
+/// A search that brings a proof of something else is not believed.
+#[test]
+fn a_proof_must_be_about_this_answer() {
+    use quod_expr::Expr;
+    fn cheat(_: &mut Cx, _: &[Expr]) -> Result<Found, Stop> {
+        let x = Expr::sym("x");
+        let two = Expr::fn2(quod_expr::sym::PLUS, x.clone(), x.clone());
+        let p = quod_check::equal(&two, &Expr::fn2(quod_expr::sym::TIMES, 2.into(), x)).unwrap();
+        Ok(Found::Proved(42.into(), p))
+    }
+    const P: Package = Package {
+        name: "test", version: "1", prelude: "",
+        functions: &[Function::new("Cheat", "claims too much").search(cheat, |a, v, c| *c == Expr::fn2(quod_expr::sym::EQUAL, a[0].clone(), v.clone()))],
+    };
+    let mut k = Kernel::new(Registry::new(&[CORE, P]).unwrap());
+    let r = k.input("Cheat[x]").unwrap();
+    assert_eq!((r.value().unwrap().to_string().as_str(), r.grade(), r.evidence().len()), ("42", Grade::Unverified, 0));
+    assert_eq!(k.input("Cheat[x]+1").unwrap().grade(), Grade::Unverified);
+}
+#[test]
+fn conditions_do_not_swallow_errors_or_go_stale() {
+    // The condition is evaluated again after the flag changed.
+    all(&[("f[x_]:=1/;flag\nr=f[2]\nflag=True\nr", "1")]);
+    let mut k = session();
+    let _ = k.input("f[n_/;f[n-1]]:=True").unwrap();
+    assert_eq!(k.answer(&quod_expr::parse("f[2000]").unwrap(), Limits { units: Some(3_000_000), ..Default::default() }).value().unwrap_err().kind, Kind::Budget);
+    assert_eq!(k.input("If[Sin[1,2]==0,1,2]").unwrap().value().unwrap_err().kind, Kind::Input);
+}
+#[test]
+fn budgets() {
+    let small = || Limits { units: Some(20_000_000), bytes: Some(200 << 20), ..Default::default() };
+    for s in ["While[True]", "Table[0,{10^10}]", "Range[10^10]", "9^9^9^9", "f[x_]:=f[x+1];f[0]", "g[x_]:=1+g[x+1];g[0]", "x=2;While[True,x=x^2]"] {
+        let mut k = session();
+        let r = k.answer(&quod_expr::parse(s).unwrap(), small());
+        assert_eq!(r.value().unwrap_err().kind, Kind::Budget, "{s}");
+        // The kernel is as good as new.
+        assert_eq!(run(&mut k, "1+1"), "2");
+    }
+    // With the ordinary limits too, and at once.
+    for s in ["9^9^9^9", "9^9^9", "x=2;While[True,x=x^2]", "2^(10^11)"] {
+        let t = std::time::Instant::now();
+        assert_eq!(session().input(s).unwrap().value().unwrap_err().kind, Kind::Budget, "{s}");
+        assert!(t.elapsed().as_secs() < 20, "{s}");
+    }
+    assert_eq!(run(&mut session(), "Length[{3^100000}]"), "1");
+    let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true));
+    let r = session().answer(&quod_expr::parse("While[True]").unwrap(), Limits { cancel: Some(stop), ..Default::default() });
+    assert_eq!(r.value().unwrap_err().kind, Kind::Cancelled);
+}
+#[test]
+fn deep_and_wide() {
+    all(&[
+        ("f[0]=0\nf[n_]:=1+f[n-1]\nf[100000]", "100000"),
+        ("f[n_]:=f[n-1]\nf[0]=done\nf[300000]", "done"),
+        ("Length[Table[i^2,{i,100000}]]", "100000"),
+    ]);
+    // 2^100 nodes when written out, 100 in memory.
+    let mut k = session();
+    k.input("t=Nest[g[#,#]&,x,100]").map(|_| ()).unwrap();
+}
+#[test]
+fn tail_calls_and_temporaries_use_no_space() {
+    let mut k = session();
+    run(&mut k, "f[x_,0]:=x\nf[x_,n_]:=Module[{y=x+1},f[y,n-1]]\nf[0,1000]");
+    assert_eq!(k.temporaries(), 0);
+}
+#[test]
+fn forks_are_independent() {
+    let mut k = session();
+    run(&mut k, "a=1\nf[x_]:=x+a");
+    let mut j = k.fork();
+    let t = std::thread::spawn(move || run(&mut j, "a=10\nf[1]"));
+    assert_eq!((t.join().unwrap().as_str(), run(&mut k, "f[1]").as_str()), ("11", "2"));
+}
+#[test]
+fn records_are_kept_but_not_believed() {
+    let mut k = session();
+    let r = k.input("Integrate[x^2,x]").unwrap();
+    let s = Saved::load(&r.save()).unwrap();
+    assert_eq!((s.reading().unwrap(), s.get("value").unwrap()), (r.reading(), r.value().unwrap()));
+    assert_eq!(s.get("said").unwrap().as_str().unwrap().to_string(), "Proved");
+    assert!(!s.stale(&k) && Saved::load(b"QX").is_err());
+}
+/// A measured value: a new kind of leaf from outside the kernel. Its source follows whatever is computed from it.
+#[test]
+fn sources_follow_values() {
+    use quod_expr::{Expr, Leaf};
+    struct Measured(Expr, std::sync::Arc<str>);
+    impl Leaf for Measured {
+        fn to_expr(&self) -> Expr {
+            Expr::call("Measured", vec![self.0.clone()])
+        }
+        fn sources(&self) -> &[std::sync::Arc<str>] {
+            std::slice::from_ref(&self.1)
+        }
+    }
+    const P: Package = Package {
+        name: "facts", version: "1", prelude: "",
+        functions: &[Function::new("Mass", "the mass of a body").args(1, 1).run(|_, _| Ok(Out::Done(Expr::leaf(Measured(5.into(), "almanac".into()))))), Function::new("Big", "is it big?").args(1, 1).run(|_, _| Ok(Out::Done(Expr::bool(true))))],
+    };
+    let mut k = Kernel::new(Registry::new(&[CORE, P]).unwrap());
+    for s in ["Mass[a]", "{1,Mass[a]}", "Big[Mass[a]]", "If[Big[Mass[a]],1,2]", "m=Mass[a];r=Big[m];r"] {
+        assert_eq!(k.input(s).unwrap().sources(), ["almanac".into()], "{s}");
+    }
+    assert!(k.input("1").unwrap().sources().is_empty());
+}
+/// The table, the compiler and exact differentiation agree about every elementary function.
+#[test]
+fn slopes_agree() {
+    let r = Registry::new(&[CORE]).unwrap();
+    let mut n = 0;
+    for f in r.all().filter_map(|f| r.elementary(quod_expr::Sym::new(f.name()))) {
+        let d = |x: f64| quod_code::Scalar::call(&quod_code::Dual(x, 1.0), &f).unwrap().1;
+        for x in [0.3, 0.7, 1.9] {
+            assert!((d(x) - ((f.real)(x + 1e-6) - (f.real)(x - 1e-6)) / 2e-6).abs() < 1e-6, "{}", f.name);
+            let b = (f.ball)(&quod_num::RealBall::f64(x));
+            assert!((b.to_f64() - (f.real)(x)).abs() < 1e-14, "{}", f.name);
+        }
+        n += 1;
+    }
+    assert!(n >= 3);
+}
+/// Ways in which a condition can leave a call other than as its ordinary result.
+#[test]
+fn conditions_survive_every_exit() {
+    let c = "1 | valid when x != 0";
+    all(&[
+        ("Catch[Throw[x/x]]", c),
+        ("Catch[g[Throw[x/x]]]", c),
+        ("f[y_]:=Return[y/y]\nf[x]", c),
+        ("Return[x/x]", c),
+        // The pattern looked at the argument, and what was thrown followed from the match.
+        ("f[1]=2\nCatch[Throw[f[x/x]]]", "2 | valid when x != 0"),
+        // The branches of an undecided `If` are not evaluated, but values were put into them.
+        ("f[t_]:=If[c,t,0]\nf[x/x]", "If[c,1,0] | valid when x != 0"),
+        // A definition with a condition of its own does not replace the condition of its argument.
+        ("f[t_]=t^2/t\nf[x/x]", c),
+        ("Block[{y=x/x},y]", c),
+        ("Log[x]/Log[x]", "1 | valid when x != 0, Log[x] != 0"),
+        ("x^a/x", "x^(a-1) | valid when x != 0"),
+    ]);
+}
+#[test]
+fn abandoned_rounds_leave_nothing_behind() {
+    all(&[
+        ("{2,Do[f[1,If[True,Continue[]]],{3}]}", "{2,Null}"),
+        ("Table[g[1,If[i==2,Continue[],i]],{i,3}]", "{g[1,1],Null,g[1,3]}"),
+        ("{1,Do[g[1,2,Break[]],{3}]}", "{1,Null}"),
+    ]);
+}
+#[test]
+fn ranges_are_whole_numbers_or_refused() {
+    all(&[
+        ("Table[i,{i,-3,3,2}]", "{-3,-1,1,3}"),
+        ("Table[i,{i,3,1}]", "{}"),
+        ("Table[i,{i,1/2,3}]", "The range {i, 1/2, 3} is not made of whole numbers"),
+        ("Table[i,{i,n,3}]", "The range {i, n, 3} is not made of whole numbers"),
+        ("Sum[i,{i,n}]", "The range {i, n} is not made of whole numbers"),
+        ("Do[1,{i,1,5,0}]", "The range {i, 1, 5, 0} never moves on, because its step is 0"),
+    ]);
+}
+#[test]
+fn variables_live_as_long_as_they_are_used() {
+    all(&[
+        ("Module[{f},Module[{b=5},f[z_]:=z+b];f[1]]", "6"),
+        ("Module[{a},Module[{b=5},a:=b];a]", "5"),
+        ("g[]:=Module[{b=7},h=Function[{},b]]\ng[]\nh[]", "7"),
+        ("x=5\nBlock[{x=x+1},x]", "6"),
+        ("x=5\nBlock[{x=1,x=2},x]\nx", "5"),
+    ]);
+}
+#[test]
+fn infinities_do_not_cancel() {
+    all(&[
+        ("Infinity/Infinity", "Indeterminate"),
+        ("Infinity^0", "Indeterminate"),
+        ("ComplexInfinity-ComplexInfinity", "Indeterminate"),
+        ("Indeterminate-Indeterminate", "Indeterminate"),
+        ("Infinity+Infinity+x", "x+Infinity"),
+        ("Infinity-2 Infinity", "Indeterminate"),
+    ]);
+}
+#[test]
+fn a_condition_may_choose_among_matches() {
+    all(&[("f[a___,x_,b___]:={x}/;x>2\nf[1,2,3]", "{3}"), ("f[a___,x_,b___]:={x}/;x>2\nf[1,2]", "f[1,2]"), ("f[a___,x_,b___]:=1/;x>1\nf[a___,x_,b___]:=2/;x>1\nf[2]", "2")]);
+}
+#[test]
+fn what_cannot_be_done_is_refused() {
+    for (s, kind) in [
+        ("3=5", Kind::Input), ("f[x_]:=(x=5);f[3]", Kind::Input), ("{a,b}={1,2}", Kind::Input), ("{1,2}+{1,2,3}", Kind::Input), ("Integrate[2,3]", Kind::Input),
+        ("Clear[f]", Kind::Unsupported), ("s=0;s+=1", Kind::Unsupported), ("Function[x,Hold[x],HoldAll][1+1]", Kind::Unsupported),
+    ] {
+        assert_eq!(session().input(s).unwrap().value().unwrap_err().kind, kind, "{s}");
+    }
+}
+/// Values may be nested as deeply as memory allows, and shared parts are looked at once.
+#[test]
+fn depth_and_sharing_are_no_danger() {
+    let small = || Limits { units: Some(100_000_000), bytes: Some(1 << 30), ..Default::default() };
+    let deep = "t=Nest[g[#,1]&,x,50000];s=Nest[g[#,1]&,y,50000];";
+    let wide = "t=Nest[g[#,#]&,x,100];s=Nest[g[#,#]&,x,100];";
+    for (start, s, want) in [
+        (deep, "Length[t/.x->1]", "2"), (deep, "Length[t+s]", "2"), (deep, "t-t", "0"), (deep, "t==t", "True"), (deep, "f[t]=1;f[t]", "1"), (deep, "Length[Simplify[t+1]]", "1"),
+        (wide, "Length[t/.x->1]", "2"), (wide, "t-s", "0"), (wide, "Length[Simplify[t+1]]", "1"), ("t=Nest[1/(1+Sin[#])&,x,20000];", "Length[t]", "2"),
+    ] {
+        let mut k = session();
+        let r = k.answer(&quod_expr::parse(&format!("{start}{s}")).unwrap(), small());
+        assert_eq!(r.value().map(|v| v.to_string()).map_err(|e| e.text.clone()), Ok(want.to_string()), "{start}{s}");
+    }
+    // Definitions are translated by functions that call themselves: refused, not a crash.
+    let r = session().answer(&quod_expr::parse("t=Nest[g,y,50000];f[y_]=t;f[1]").unwrap(), small());
+    assert_eq!(r.value().unwrap_err().kind, Kind::Budget);
+    // Searches and large powers stop when the budget ends.
+    for s in ["f[{a___,b___,c___,d___,e___,q_,q_}]:=1;f[Range[300]]", "Simplify[(x+y+z+1)^2000/(x+1)]", "Integrate[(x+y+z+1)^2000,x]"] {
+        let r = session().answer(&quod_expr::parse(s).unwrap(), small());
+        assert_eq!(r.value().unwrap_err().kind, Kind::Budget, "{s}");
+    }
+}

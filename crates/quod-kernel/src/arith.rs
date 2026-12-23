@@ -1,0 +1,241 @@
+//! Sums, products and powers in normal form. A stand-in for `quod_engine::arith`, which moves here unchanged except that
+//! every rewrite that is not true everywhere says so through `Cx::need`.
+use crate::{Cx, Stop};
+use quod_expr::{cmp, flag, sym, Expr, Node};
+use quod_num::Rat;
+use std::cmp::Ordering;
+
+pub fn sub(a: &Expr, b: &Expr) -> Expr {
+    let mut cx = Cx::bare();
+    let m = times(&mut cx, &[Expr::from(-1), b.clone()]).unwrap_or_else(|_| b.clone());
+    plus(&mut cx, &[a.clone(), m]).unwrap_or_else(|_| Expr::fn2(sym::PLUS, a.clone(), b.clone()))
+}
+enum Num {
+    Exact(Rat),
+    Real(f64),
+}
+fn num(e: &Expr) -> Option<Num> {
+    match e.node() {
+        Node::Int(_) | Node::Rat(_) => e.as_rat().map(Num::Exact),
+        Node::Real(x) => Some(Num::Real(*x)),
+        _ => None,
+    }
+}
+/// An infinity or `Indeterminate`, or something that contains one: terms like it may not cancel.
+fn infinite(e: &Expr) -> bool {
+    e.flags() & flag::INFINITE != 0
+}
+/// Certainly infinite or without a value, whatever its variables are.
+fn is_infinite(e: &Expr) -> bool {
+    let part = |e: &Expr| e.is(sym::INFINITY) || e.is(sym::COMPLEX_INFINITY) || e.is(sym::INDETERMINATE);
+    infinite(e) && (part(e) || matches!(e.head_sym(), Some(sym::PLUS | sym::TIMES)) && e.args().iter().any(part))
+}
+/// The numbers of a sum or product as one, and the rest.
+fn fold(v: &[Expr], unit: i64, exact: fn(&Rat, &Rat) -> Rat, real: fn(f64, f64) -> f64) -> (Expr, Vec<&Expr>) {
+    let (mut x, mut y, mut rest) = (Rat::from(unit), None::<f64>, vec![]);
+    for e in v {
+        match num(e) {
+            Some(Num::Exact(r)) => x = exact(&x, &r),
+            Some(Num::Real(r)) => y = Some(y.map_or(r, |y| real(y, r))),
+            None => rest.push(e),
+        }
+    }
+    (y.map_or_else(|| Expr::rat(x.clone()), |y| Expr::real(real(y, x.to_f64()))), rest)
+}
+fn flat(h: quod_expr::Sym, v: &[Expr]) -> Vec<Expr> {
+    v.iter().flat_map(|e| e.args_if(h).map_or(std::slice::from_ref(e), |a| a)).cloned().collect()
+}
+fn finite(cx: &mut Cx, e: &Expr) -> Result<(), Stop> {
+    if let Some(x) = e.as_real() {
+        cx.machine();
+        if !x.is_finite() {
+            return cx.refuse(crate::Kind::Undefined, "The machine numbers here are too large. Use N[expr, digits] for numbers without this limit");
+        }
+    }
+    Ok(())
+}
+pub fn plus(cx: &mut Cx, v: &[Expr]) -> Result<Expr, Stop> {
+    let v = flat(sym::PLUS, v);
+    let (c, rest) = fold(&v, 0, |a, b| a + b, |a, b| a + b);
+    finite(cx, &c)?;
+    let inf: Vec<&Expr> = rest.iter().copied().filter(|e| infinite(e)).collect();
+    if inf.iter().any(|e| e.is(sym::INDETERMINATE)) || (inf.len() > 1 && !inf.iter().all(|e| e.is(sym::INFINITY))) {
+        return Ok(Expr::symbol(sym::INDETERMINATE));
+    }
+    if inf.len() > 1 {
+        // Infinity + Infinity is Infinity.
+        let once = std::iter::once(inf[0]).chain(rest.iter().copied().filter(|e| !infinite(e)));
+        return plus(cx, &std::iter::once(&c).chain(once).cloned().collect::<Vec<_>>());
+    }
+    let mut t: Vec<(Expr, Rat)> = rest
+        .into_iter()
+        .map(|e| match e.args_if(sym::TIMES) {
+            Some([k, r @ ..]) if k.as_rat().is_some() => (if r.len() == 1 { r[0].clone() } else { Expr::of(sym::TIMES, r.to_vec()) }, k.as_rat().unwrap()),
+            _ => (e.clone(), Rat::from(1)),
+        })
+        .collect();
+    t.sort_by(|a, b| cmp(&a.0, &b.0));
+    let mut out: Vec<(Expr, Rat)> = vec![];
+    for (e, k) in t {
+        match out.last_mut() {
+            Some(l) if l.0 == e => {
+                l.1 = &l.1 + &k;
+                if l.1.is_zero() {
+                    cx.needs(&e, &[])?;
+                    out.pop();
+                }
+            }
+            _ => out.push((e, k)),
+        }
+    }
+    let mut r: Vec<Expr> = if c.is_int(0) { vec![] } else { vec![c] };
+    r.extend(out.into_iter().map(|(e, k)| {
+        if k == Rat::from(1) {
+            return e;
+        }
+        let mut f = vec![Expr::rat(k)];
+        f.extend_from_slice(e.args_if(sym::TIMES).unwrap_or(std::slice::from_ref(&e)));
+        Expr::of(sym::TIMES, f)
+    }));
+    Ok(one_or(sym::PLUS, r, 0))
+}
+fn one_or(h: quod_expr::Sym, mut r: Vec<Expr>, unit: i64) -> Expr {
+    match r.len() {
+        0 => Expr::from(unit),
+        1 => r.remove(0),
+        _ => Expr::of(h, r),
+    }
+}
+pub fn times(cx: &mut Cx, v: &[Expr]) -> Result<Expr, Stop> {
+    let v = flat(sym::TIMES, v);
+    let mut bits = 0;
+    for e in &v {
+        if let Some(k) = e.as_int().map(|k| k.bits() as u64).filter(|k| *k > 64) {
+            cx.spend(quod_num::Int::mul_cost(bits, k))?;
+            bits += k;
+        }
+    }
+    let (c, rest) = fold(&v, 1, |a, b| a * b, |a, b| a * b);
+    finite(cx, &c)?;
+    if c.is_int(0) {
+        if rest.iter().any(|e| infinite(e)) {
+            return Ok(Expr::symbol(sym::INDETERMINATE));
+        }
+        rest.iter().try_for_each(|e| cx.needs(e, &[]))?;
+        return Ok(c);
+    }
+    if rest.iter().any(|e| e.is(sym::INDETERMINATE)) {
+        return Ok(Expr::symbol(sym::INDETERMINATE));
+    }
+    if rest.iter().any(|e| e.is(sym::COMPLEX_INFINITY)) && rest.len() == 1 {
+        return Ok(rest[0].clone());
+    }
+    let mut t: Vec<(Expr, Expr)> = rest.into_iter().map(|e| e.base_exp()).collect();
+    t.sort_by(|a, b| cmp(&a.0, &b.0));
+    let mut out: Vec<(Expr, Expr)> = vec![];
+    let mut lost = vec![];
+    for (b, x) in t {
+        match out.last_mut() {
+            Some(l) if l.0 == b && !(infinite(&b) && [&l.1, &x].iter().any(|x| x.as_rat().is_none_or(|r| r.is_neg()))) => {
+                let s = plus(cx, &[l.1.clone(), x.clone()])?;
+                let neg = |x: &Expr| x.as_rat().is_some_and(|r| r.is_neg());
+                // Was the product undefined at b = 0 in a way that the result no longer shows?
+                let hidden = if s.as_rat().is_some() { [&l.1, &x].iter().any(|x| x.as_rat().is_none() || neg(x)) } else { neg(&l.1) || neg(&x) };
+                if hidden && !neg(&s) {
+                    lost.push(Expr::fn2(sym::UNEQUAL, b.clone(), Expr::from(0)));
+                }
+                if s.is_int(0) {
+                    cx.needs(&b, &[])?;
+                }
+                l.1 = s;
+            }
+            Some(l) if l.0 == b && is_infinite(&b) => return Ok(Expr::symbol(sym::INDETERMINATE)),
+            _ => out.push((b, x)),
+        }
+    }
+    out.retain(|t| !t.1.is_int(0) || infinite(&t.0));
+    for p in lost {
+        cx.need(p)?;
+    }
+    let mut r: Vec<Expr> = if c.is_int(1) { vec![] } else { vec![c] };
+    r.extend(out.into_iter().map(|(b, x)| if x.is_int(1) { b } else { Expr::fn2(sym::POWER, b, x) }));
+    Ok(one_or(sym::TIMES, r, 1))
+}
+pub fn power(cx: &mut Cx, b: &Expr, x: &Expr) -> Result<Option<Expr>, Stop> {
+    match (num(b), num(x)) {
+        (Some(Num::Exact(p)), Some(Num::Exact(q))) if q.is_int() => {
+            if p.is_zero() && !(q > Rat::zero()) {
+                let v = if q.is_zero() { sym::INDETERMINATE } else { sym::COMPLEX_INFINITY };
+                return Ok(Some(Expr::symbol(v)));
+            }
+            let Some(n) = q.to_i64() else { return cx.refuse(crate::Kind::Budget, "This power is too large to write down") };
+            let bits = p.num().bits().max(p.den().bits()) as u64;
+            // Ask for the room before starting, not when memory is gone.
+            let _room = cx.reserve(bits.saturating_mul(n.unsigned_abs()) / 8)?;
+            // Squarings up to half the size of the result, each half as large as the next: twice the last one.
+            let last = bits.saturating_mul(n.unsigned_abs()) / 2;
+            cx.spend(quod_num::Int::mul_cost(last, last).saturating_mul(4))?;
+            let r = Rat::new(p.num().pow(n.unsigned_abs()), p.den().pow(n.unsigned_abs()));
+            return Ok(Some(Expr::rat(if n < 0 { r.recip() } else { r })));
+        }
+        (Some(p), Some(q)) if !matches!((&p, &q), (Num::Exact(_), Num::Exact(_))) => {
+            let f = |n: Num| match n {
+                Num::Exact(r) => r.to_f64(),
+                Num::Real(r) => r,
+            };
+            let (p, q) = (f(p), f(q));
+            if p == 0.0 && q < 0.0 {
+                return Ok(Some(Expr::symbol(sym::COMPLEX_INFINITY)));
+            }
+            let r = p.powf(q);
+            if r.is_nan() {
+                return Ok(None);
+            }
+            let r = Expr::real(r);
+            finite(cx, &r)?;
+            return Ok(Some(r));
+        }
+        _ => {}
+    }
+    if x.is_int(1) {
+        return Ok(Some(b.clone()));
+    }
+    if x.is_int(0) && infinite(b) {
+        return Ok(is_infinite(b).then(|| Expr::symbol(sym::INDETERMINATE)));
+    }
+    if x.is_int(0) {
+        cx.needs(b, &[])?;
+        cx.need(Expr::fn2(sym::UNEQUAL, b.clone(), Expr::from(0)))?;
+        return Ok(Some(Expr::from(1)));
+    }
+    let n = x.as_rat().filter(|r| r.is_int());
+    match (b.args_if(sym::POWER), b.args_if(sym::TIMES), n) {
+        (Some([c, y]), _, Some(_)) => {
+            let e = times(cx, &[y.clone(), x.clone()])?;
+            if y.as_rat().is_some_and(|y| y.is_neg()) && e.as_rat().is_none_or(|e| !e.is_neg()) {
+                cx.needs(b, &[])?;
+            }
+            Ok(Some(if e.is_int(1) { c.clone() } else { Expr::fn2(sym::POWER, c.clone(), e) }))
+        }
+        (_, Some(f), Some(_)) => {
+            let v: Result<Vec<Expr>, Stop> = f.iter().map(|t| Ok(power(cx, t, x)?.unwrap_or_else(|| Expr::fn2(sym::POWER, t.clone(), x.clone())))).collect();
+            Ok(Some(times(cx, &v?)?))
+        }
+        _ => Ok(None),
+    }
+}
+/// How two numbers compare. Machine numbers that differ only in their last bits count as equal, as in Wolfram.
+pub fn compare(cx: &mut Cx, a: &Expr, b: &Expr) -> Option<Ordering> {
+    match (num(a)?, num(b)?) {
+        (Num::Exact(x), Num::Exact(y)) => Some(x.cmp(&y)),
+        (x, y) => {
+            cx.machine();
+            let f = |n: Num| match n {
+                Num::Exact(r) => r.to_f64(),
+                Num::Real(r) => r,
+            };
+            let (x, y) = (f(x), f(y));
+            if (x - y).abs() <= x.abs().max(y.abs()) * (0.5f64).powi(46) { Some(Ordering::Equal) } else { x.partial_cmp(&y) }
+        }
+    }
+}

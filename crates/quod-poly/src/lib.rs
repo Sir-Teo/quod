@@ -2,6 +2,9 @@
 mod factor;
 mod groebner;
 mod modp;
+pub mod convert;
+pub mod dense;
+pub mod sparse;
 pub use factor::{factor, factor_full, squarefree};
 pub use groebner::groebner;
 

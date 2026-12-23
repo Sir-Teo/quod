@@ -1,0 +1,269 @@
+//! What a value depends on: conditions, how well it is supported, where data came from.
+//!
+//! A `Prov` belongs to a value and may say more about single elements of a list (`parts`). Forgetting which element
+//! needs which condition is allowed (`whole`), forgetting a condition is not: nothing here makes a `Prov` say less.
+//! Joining is associative, commutative and idempotent, so results may be cached, reordered or computed in parallel.
+use quod_check::Proof;
+use quod_expr::Expr;
+use std::sync::Arc;
+
+/// Why a condition is there.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, PartialOrd, Ord, Hash)]
+pub enum Why {
+    /// A rewrite is only valid under it: cancelling `x/x` needs `x != 0`.
+    Rewrite,
+    /// The user assumed it and the computation used it.
+    Assumed,
+    /// Quod assumed it by default (variables are real) and the computation used it.
+    Default,
+}
+#[derive(Clone, PartialEq, Eq, Debug, Hash)]
+pub struct Cond {
+    pub pred: Expr,
+    pub why: Why,
+}
+/// How well supported a value is, weakest first. A combined value is as good as its weakest part.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+pub enum Basis {
+    /// An algorithm said so and nothing has checked it.
+    Unchecked,
+    /// Machine arithmetic, without an error bound.
+    Machine,
+    /// Agreed with independent numerical samples.
+    Sampled,
+    /// Follows from definitions and exact arithmetic, or carries a proof.
+    Exact,
+}
+/// A claim the checker accepted, on its way with the value that rests on it.
+#[derive(Clone, Debug)]
+struct Accepted(Arc<Proof>);
+impl PartialEq for Accepted {
+    fn eq(&self, o: &Accepted) -> bool {
+        Arc::ptr_eq(&self.0, &o.0) || self.0.claim() == o.0.claim() && self.0.conditions() == o.0.conditions()
+    }
+}
+#[derive(Clone, PartialEq, Debug)]
+struct Data {
+    conds: Vec<Cond>,
+    basis: Basis,
+    sources: Vec<Arc<str>>,
+    proofs: Vec<Accepted>,
+    /// More conditions arose than are worth keeping one by one. Such a value is never graded as proved.
+    overflow: bool,
+    /// Built from a list of solutions that is not known to be complete.
+    partial: bool,
+    /// What element `k` of a list needs on top of all this.
+    parts: Option<Arc<[Prov]>>,
+}
+const PLAIN: Data = Data { conds: vec![], basis: Basis::Exact, sources: vec![], proofs: vec![], overflow: false, partial: false, parts: None };
+/// `None` is "nothing to declare", so the common case costs one null check.
+#[derive(Clone, Default, Debug, PartialEq)]
+pub struct Prov(Option<Arc<Data>>);
+
+const MANY: usize = 64;
+
+impl Prov {
+    pub const NONE: Prov = Prov(None);
+    fn of(d: Data) -> Prov {
+        Prov((d != PLAIN).then(|| Arc::new(d)))
+    }
+    #[inline]
+    pub fn is_none(&self) -> bool {
+        self.0.is_none()
+    }
+    pub fn cond(pred: Expr, why: Why) -> Prov {
+        Prov::of(Data { conds: vec![Cond { pred, why }], ..PLAIN })
+    }
+    pub fn basis_of(basis: Basis) -> Prov {
+        Prov::of(Data { basis, ..PLAIN })
+    }
+    pub fn source(s: Arc<str>) -> Prov {
+        Prov::of(Data { sources: vec![s], ..PLAIN })
+    }
+    pub(crate) fn proof(p: Proof) -> Prov {
+        Prov::of(Data { proofs: vec![Accepted(Arc::new(p))], ..PLAIN })
+    }
+    pub fn incomplete() -> Prov {
+        Prov::of(Data { partial: true, ..PLAIN })
+    }
+    /// For a list whose elements depend on different things.
+    pub fn list(parts: Vec<Prov>) -> Prov {
+        if parts.iter().all(Prov::is_none) { Prov::NONE } else { Prov(Some(Arc::new(Data { parts: Some(parts.into()), ..PLAIN }))) }
+    }
+    /// Everything any element depends on, without saying which. What a function gets that does not look at elements.
+    pub fn whole(&self) -> Prov {
+        let Some(parts) = self.0.as_ref().and_then(|d| d.parts.as_ref()) else { return self.clone() };
+        let mut r = Prov::of(Data { parts: None, ..(**self.0.as_ref().unwrap()).clone() });
+        parts.iter().for_each(|p| r.join(&p.whole()));
+        r
+    }
+    /// What element `k` depends on.
+    pub fn part(&self, k: usize) -> Prov {
+        let Some(d) = &self.0 else { return Prov::NONE };
+        let Some(parts) = &d.parts else { return self.clone() };
+        let mut r = parts.get(k).cloned().unwrap_or_default();
+        r.join(&Prov::of(Data { parts: None, ..(**d).clone() }));
+        r
+    }
+    pub fn has_parts(&self) -> bool {
+        self.0.as_ref().is_some_and(|d| d.parts.is_some())
+    }
+    /// Afterwards `self` depends on everything either did. Elementwise when both speak about the same number of elements,
+    /// or when only one speaks about elements.
+    pub fn join(&mut self, o: &Prov) {
+        let Some(b) = &o.0 else { return };
+        let Some(a) = &mut self.0 else {
+            self.0 = Some(b.clone());
+            return;
+        };
+        if Arc::ptr_eq(a, b) {
+            return;
+        }
+        let parts = match (&a.parts, &b.parts) {
+            (Some(p), Some(q)) if p.len() == q.len() => Some(p.iter().zip(q.iter()).map(|(x, y)| x.clone().and(y)).collect::<Arc<[Prov]>>()),
+            // Different shapes: this is not one list any more.
+            (Some(_), Some(_)) => {
+                *self = self.whole().and(&o.whole());
+                return;
+            }
+            (p, q) => p.clone().or(q.clone()),
+        };
+        let fresh = b.conds.iter().any(|c| !a.conds.contains(c)) || b.sources.iter().any(|s| !a.sources.contains(s)) || b.proofs.iter().any(|s| !a.proofs.contains(s));
+        if !fresh && b.basis >= a.basis && b.overflow <= a.overflow && b.partial <= a.partial && b.parts.is_none() {
+            return;
+        }
+        let a = Arc::make_mut(a);
+        a.parts = parts;
+        a.basis = a.basis.min(b.basis);
+        a.overflow |= b.overflow;
+        a.partial |= b.partial;
+        for c in &b.conds {
+            if !a.conds.contains(c) {
+                if a.conds.len() >= MANY {
+                    a.overflow = true;
+                    break;
+                }
+                a.conds.push(c.clone());
+            }
+        }
+        for p in &b.proofs {
+            if a.proofs.len() < MANY && !a.proofs.contains(p) {
+                a.proofs.push(p.clone());
+            }
+        }
+        a.sources.extend(b.sources.iter().filter(|s| !a.sources.contains(s)).cloned().collect::<Vec<_>>());
+    }
+    pub fn and(mut self, o: &Prov) -> Prov {
+        self.join(o);
+        self
+    }
+    /// Conditions on the value as a whole. Use `whole().conds()` for all of them.
+    pub fn conds(&self) -> &[Cond] {
+        self.0.as_ref().map_or(&[], |d| &d.conds)
+    }
+    pub fn basis(&self) -> Basis {
+        self.0.as_ref().map_or(Basis::Exact, |d| d.basis)
+    }
+    pub fn sources(&self) -> &[Arc<str>] {
+        self.0.as_ref().map_or(&[], |d| &d.sources)
+    }
+    /// Claims accepted by the checker that the value rests on.
+    pub fn proofs(&self) -> impl Iterator<Item = &Proof> {
+        self.0.iter().flat_map(|d| d.proofs.iter().map(|p| &*p.0))
+    }
+    pub fn is_partial(&self) -> bool {
+        self.0.as_ref().is_some_and(|d| d.partial)
+    }
+    pub fn overflowed(&self) -> bool {
+        self.0.as_ref().is_some_and(|d| d.overflow)
+    }
+    /// The same without the conditions, which the evaluator is about to look at again.
+    pub(crate) fn unconditional(&self) -> Prov {
+        self.0.as_ref().map_or(Prov::NONE, |d| Prov::of(Data { conds: vec![], ..(**d).clone() }))
+    }
+}
+/// A value together with what it depends on. The parts can be looked at, but only the evaluator can take the expression
+/// out, and it joins the dependencies into the result being computed.
+///
+/// ```compile_fail
+/// fn drop_the_conditions(v: quod_kernel::Val) -> quod_expr::Expr { v.expr }
+/// ```
+/// ```compile_fail
+/// let v = quod_kernel::Val { expr: 1.into(), prov: quod_kernel::Prov::NONE };
+/// ```
+#[derive(Clone, Debug)]
+#[must_use]
+pub struct Val {
+    expr: Expr,
+    prov: Prov,
+}
+impl Val {
+    pub(crate) fn new(expr: Expr, prov: Prov) -> Val {
+        Val { expr, prov }
+    }
+    pub fn expr(&self) -> &Expr {
+        &self.expr
+    }
+    pub fn prov(&self) -> &Prov {
+        &self.prov
+    }
+}
+/// A value on its way back into the evaluator, which looks at its conditions again. Appears as
+/// `ConditionalExpression[value, conditions]` if anything else ever sees it.
+pub(crate) struct Guarded(pub Val);
+impl quod_expr::Leaf for Guarded {
+    fn to_expr(&self) -> Expr {
+        let c = self.0.prov.whole().conds().iter().map(|c| c.pred.clone()).collect();
+        Expr::call("ConditionalExpression", vec![self.0.expr.clone(), Expr::call("And", c)])
+    }
+}
+/// Wrap `v` unless it depends on nothing.
+pub(crate) fn guard(v: Expr, p: Prov) -> Expr {
+    if p.is_none() { v } else { Expr::leaf(Guarded(Val::new(v, p))) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn all() -> Vec<Prov> {
+        let c = |s: &str| Prov::cond(Expr::sym(s), Why::Rewrite);
+        let l = |v: Vec<Prov>| Prov::list(v);
+        vec![
+            Prov::NONE, c("a"), c("b"), Prov::basis_of(Basis::Machine), Prov::source("s".into()), Prov::incomplete(),
+            l(vec![c("a"), Prov::NONE]), l(vec![Prov::NONE, c("b")]), l(vec![c("b"), c("a"), Prov::NONE]), l(vec![l(vec![c("a")]), Prov::basis_of(Basis::Sampled)]),
+        ]
+    }
+    fn same(a: &Prov, b: &Prov) -> bool {
+        let set = |p: &Prov| {
+            let p = p.whole();
+            let mut v: Vec<String> = p.conds().iter().map(|c| c.pred.to_string()).chain(p.sources().iter().map(|s| s.to_string())).collect();
+            v.sort();
+            (v, p.basis(), p.is_partial(), p.overflowed())
+        };
+        set(a) == set(b)
+    }
+    #[test]
+    fn semilattice() {
+        let v = all();
+        for a in &v {
+            assert_eq!(a.clone().and(a), *a);
+            for b in &v {
+                assert!(same(&a.clone().and(b), &b.clone().and(a)));
+                // Taking the whole before or after joining makes no difference.
+                assert!(same(&a.clone().and(b), &a.whole().and(&b.whole())));
+                for c in &v {
+                    assert!(same(&a.clone().and(b).and(c), &a.clone().and(&b.clone().and(c))));
+                }
+            }
+        }
+    }
+    #[test]
+    fn elements_keep_their_own() {
+        let c = |s: &str| Prov::cond(Expr::sym(s), Why::Rewrite);
+        let p = Prov::list(vec![c("a"), Prov::NONE]).and(&Prov::basis_of(Basis::Machine));
+        assert_eq!((p.part(0).conds().len(), p.part(1).conds().len()), (1, 0));
+        assert_eq!((p.part(0).basis(), p.part(1).basis()), (Basis::Machine, Basis::Machine));
+        assert!(p.part(1).whole().conds().is_empty() && p.whole().conds().len() == 1);
+        assert_eq!(std::mem::size_of::<Prov>(), 8);
+    }
+}

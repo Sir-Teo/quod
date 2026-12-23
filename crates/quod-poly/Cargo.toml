@@ -7,3 +7,4 @@ license.workspace = true
 
 [dependencies]
 quod-num.workspace = true
+quod-expr.workspace = true
