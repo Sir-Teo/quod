@@ -34,7 +34,7 @@ pub mod util;
 pub mod ztransform;
 
 pub use outcome::{Outcome, Status};
-use quod_expr::Expr;
+use quod_expr::{Expr, Node};
 
 /// The heads understood by [`call`].
 pub const HEADS: [&str; 20] = [
@@ -59,9 +59,54 @@ fn range(e: &Expr) -> Option<(Expr, Expr, Expr)> {
 pub fn call(e: &Expr) -> Option<Outcome> {
     let h = e.head_name().filter(|h| HEADS.contains(h))?;
     let a = e.args();
+    if let Some(why) = a.iter().find_map(|x| defect(x, true)) {
+        return Some(Outcome::refused(why).read(e.to_string()));
+    }
+    let mut o = answer(h, a, e);
+    if o.read.is_empty() {
+        o.read = e.to_string();
+    }
+    let broken = |x: &Expr| x.is_sym("Indeterminate") || x.is_sym("ComplexInfinity");
+    Some(match &o.value {
+        Some(v) if !broken(v) && v.any(&mut |x| broken(x)) => Outcome::refused("the calculation ran into an undefined value").read(o.read),
+        _ => o,
+    })
+}
+/// Input that is not a formula: undefined values, stray truth values and lists, division by 0.
+/// `top` marks the places where lists, equations and infinite limits belong.
+fn defect(e: &Expr, top: bool) -> Option<String> {
+    let Node::Fn(h, a) = &**e else {
+        return match e.as_sym().map(|s| s.name()) {
+            Some(n @ ("Indeterminate" | "ComplexInfinity" | "Infinity" | "Undefined")) => Some(format!("{n} is not a number, so it cannot be part of the formula")),
+            Some(n @ ("True" | "False")) => Some(format!("{n} is a truth value, not a number")),
+            _ => None,
+        };
+    };
+    let name = h.as_sym().map_or("", |s| s.name());
+    if top {
+        let limit = |x: &Expr| x.is_sym("Infinity") || util::neg(x).is_sym("Infinity");
+        if name == "List" {
+            return a.iter().filter(|x| !limit(x)).find_map(|x| defect(x, true));
+        }
+        if matches!(name, "Equal" | "And" | "Rule") {
+            return a.iter().find_map(|x| defect(x, true));
+        }
+    }
+    match (name, &a[..]) {
+        ("List", _) => Some(format!("a list stands where a number is needed: {e}")),
+        ("Equal" | "Unequal" | "Less" | "LessEqual" | "Greater" | "GreaterEqual" | "And" | "Or" | "Not" | "Rule", _) => Some(format!("{e} stands where a number is needed")),
+        ("Sum" | "Product", [f, r @ ..]) => defect(f, false).or_else(|| r.iter().find_map(|r| defect(r, true))),
+        ("Piecewise" | "If" | "Boole", _) => None,
+        ("HypergeometricPFQ", [p, q, x]) => defect(p, true).or_else(|| defect(q, true)).or_else(|| defect(x, false)),
+        ("Divide", [_, y]) if util::tidy(y).is_int(0) => Some(format!("{e} divides by 0")),
+        ("Power", [b, x]) if util::tidy(b).is_int(0) && util::tidy(x).as_rat().is_some_and(|x| x.is_neg()) => Some("the input divides by 0".into()),
+        _ => a.iter().find_map(|x| defect(x, false)),
+    }
+}
+fn answer(h: &str, a: &[Expr], e: &Expr) -> Outcome {
     let usage = |s: &str| Outcome::refused(format!("expected {s}")).read(e.to_string());
     let sym = |e: &Expr| e.as_sym().is_some();
-    Some(match (h, a) {
+    match (h, a) {
         ("Sum", [f, r @ ..]) if !r.is_empty() && r.iter().all(|r| range(r).is_some_and(|r| sym(&r.0))) => {
             // the last range is the innermost sum
             let mut f = f.clone();
@@ -69,7 +114,7 @@ pub fn call(e: &Expr) -> Option<Outcome> {
             for r in r.iter().rev() {
                 let (k, lo, hi) = range(r).unwrap();
                 let o = sums::sum(&f, &k, &lo, &hi);
-                let Some(v) = o.value.clone().filter(|_| r == &a[1] || o.status == Status::Exact) else { return Some(o.read(e.to_string())) };
+                let Some(v) = o.value.clone().filter(|_| r == &a[1] || o.status == Status::Exact) else { return o.read(e.to_string()) };
                 f = v;
                 out = Some(match out {
                     Some(p) => {
@@ -189,5 +234,5 @@ pub fn call(e: &Expr) -> Option<Outcome> {
             _ => usage("HolonomicN[f, x -> value, digits]"),
         },
         _ => usage("HolonomicN[f, x -> value, digits]"),
-    })
+    }
 }

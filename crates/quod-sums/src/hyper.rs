@@ -275,9 +275,19 @@ impl Term {
                     t = t.mul(&Term::read(ctx, x)?);
                 }
             }
-            ("Divide", [x, y]) => t = Term::read(ctx, x)?.mul(&Term::read(ctx, y)?.powi(-1)),
+            ("Divide", [x, y]) => {
+                let y = Term::read(ctx, y)?;
+                if y.is_zero() {
+                    return Err(format!("{e} divides by 0"));
+                }
+                t = Term::read(ctx, x)?.mul(&y.powi(-1));
+            }
             ("Plus", _) => {
-                let ts = a.iter().map(|x| Term::read(ctx, x)).collect::<Result<Vec<_>, _>>()?;
+                let mut ts = a.iter().map(|x| Term::read(ctx, x)).collect::<Result<Vec<_>, _>>()?;
+                ts.retain(|t| !t.is_zero());
+                if ts.is_empty() {
+                    return Ok(Term::rational(&RF::from(0)));
+                }
                 let mut s = RF::from(1);
                 for x in &ts[1..] {
                     s = s.add(&x.over(&ts[0]).ok_or("the terms of the sum are not similar, so split it first")?);
@@ -286,7 +296,11 @@ impl Term {
             }
             ("Power", [b, x]) => {
                 if let Some(k) = x.as_i64() {
-                    return Ok(Term::read(ctx, b)?.powi(k));
+                    let b = Term::read(ctx, b)?;
+                    if b.is_zero() && k < 0 {
+                        return Err(format!("{e} divides by 0"));
+                    }
+                    return Ok(b.powi(k));
                 }
                 if m.iter().any(|v| b.contains(v)) {
                     return Err(format!("{e} is not hypergeometric: its base and its exponent both vary, or the exponent is not a whole number"));

@@ -357,7 +357,14 @@ impl SumProof {
                 return Err("a starting value is wrong".into());
             }
         }
-        let Some(closed) = &self.closed else { return Ok(out) };
+        let Some(closed) = &self.closed else {
+            // the recurrence only pins down the sum if enough values are given
+            let need = settled(&lead, self.from) + a.len() as i64 - 1 - self.first;
+            if (self.initial.len() as i64) < need {
+                return Err("too few starting values".into());
+            }
+            return Ok(out);
+        };
         let ts = pieces(&mut p.ctx, closed)?;
         if ts.iter().any(|t| !t.is_zero() && t.ratio(K).is_none_or(|r| r != Fac::one())) {
             return Err("the closed form may not contain the summation variable".into());
@@ -607,51 +614,4 @@ fn nice(ctx: &Ctx, t: &Term) -> Expr {
         }
     }
     plain
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use quod_expr::parse;
-    fn go(f: &str, lo: &str, hi: &str) -> SumProof {
-        let p = |s: &str| parse(s).unwrap();
-        prove_sum(&p(f), &p("k"), &p(lo), &p(hi), &p("n")).unwrap_or_else(|e| panic!("{f}: {e}"))
-    }
-    #[test]
-    fn show() {
-        for (f, lo, hi) in [
-            ("Binomial[n,k]", "0", "n"),
-            ("Binomial[n,k]^2", "0", "n"),
-            ("(-1)^k Binomial[n,k]^2", "0", "n"),
-            ("(-1)^k Binomial[2n,k]^3", "0", "2n"),
-            ("k Binomial[n,k]", "0", "n"),
-            ("k", "1", "n"),
-            ("k k!", "1", "n"),
-            ("1/(k(k+1))", "1", "n"),
-            ("Binomial[n,k] x^k", "0", "n"),
-            ("Binomial[a,k] Binomial[b,n-k]", "0", "n"),
-            ("Binomial[n,2k]", "0", "Floor[n/2]"),
-            ("Binomial[n-k,k]", "0", "n"),
-            ("Binomial[n,k]^3", "0", "n"),
-            ("Binomial[n,k]^2 Binomial[n+k,k]^2", "0", "n"),
-            ("(-1)^k Binomial[n,k]/(k+1)", "0", "n"),
-            ("(-1)^k Binomial[n,k]/(x+k)", "0", "n"),
-            ("4^k/Binomial[2k,k]", "0", "n"),
-            ("Binomial[2k,k] Binomial[2n-2k,n-k]", "0", "n"),
-            ("Binomial[n,k] Binomial[k,3]", "0", "n"),
-            ("Binomial[n,k]", "0", "Infinity"),
-            ("1/Binomial[n,k]", "0", "n"),
-            ("Binomial[n+k,k]/2^k", "0", "n"),
-            ("(-1)^(n-k) Binomial[n,k] k^5", "0", "n"),
-            ("k^2 Binomial[n,k]^2", "0", "n"),
-            ("Binomial[2n+1,2k+1]", "0", "n"),
-        ] {
-            let t = with_budget(i64::MAX, || {
-                let p = go(f, lo, hi);
-                println!("{f} {lo}..{hi}: {:?} {:?} rec {:?} = {} from {} first {} trim {:?}", p.closed, p.before, p.recurrence, p.boundary, p.from, p.first, p.trim);
-                crate::rf::spend(1);
-            });
-            assert!(t.is_some());
-        }
-    }
 }

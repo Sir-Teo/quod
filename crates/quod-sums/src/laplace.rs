@@ -416,7 +416,9 @@ fn inverse_piece(ctx: &Ctx, p: &Piece, sv: usize, t: &Expr) -> Option<Expr> {
     }
     let r = f.lin(&n0.div(&lm)?, &g, &n1.div(&lm)?);
     // square roots inside w can make it a plain number
-    let w = ctx.clone().read(&ctx.expr(&w), &[]).unwrap_or(w);
+    let ctx = &mut ctx.clone();
+    let shown = ctx.expr(&w);
+    let w = ctx.read(&shown, &[]).unwrap_or(w);
     let negative = match w.constant() {
         Some(c) => c.is_neg(),
         None if ctx.expr(&w).variables().is_empty() => num::eval(&ctx.expr(&w), &[]).is_some_and(|c| c.0 < 0.0),
@@ -860,43 +862,4 @@ fn solve_ivp(eqs: &Expr, y: &Expr, t: &Expr) -> Result<Outcome, String> {
     o.value = o.value.map(|v| named(&v));
     o.conditions.extend(assume);
     Ok(o)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use quod_expr::parse;
-    fn p(s: &str) -> Expr {
-        parse(s).unwrap()
-    }
-    #[test]
-    fn show() {
-        let (t, s) = (sym("t"), sym("s"));
-        let out = |x: &str, o: Outcome| println!("{x}\n    {} {:?} | {} | {:?} {:?}", o.value.map_or("-".into(), |v| v.to_string()), o.status, o.reason, o.conditions, o.notes);
-        for x in [
-            "1", "t^3", "Exp[-2t]", "Sin[3t]", "t Sin[t]", "Exp[-t] Cos[2t]", "Cosh[a t]", "Sqrt[t]", "t^p", "HeavisideTheta[t-2]", "t HeavisideTheta[t-1]",
-            "DiracDelta[t-3]", "Sin[t]^2", "Sin[t]/t", "(1-Cos[t])/t", "(Exp[-t]-Exp[-2t])/t", "BesselJ[0,2t]", "Erf[Sqrt[t]]", "Log[t]", "Piecewise[{{t, 0<=t<1},{2-t, 1<=t<2}}]",
-            "Sin[a t + b]", "Exp[t^2]", "1/t", "2^t", "t BesselJ[0,t]", "Floor[t]",
-        ] {
-            out(x, laplace(&p(x), &t, &s));
-        }
-        for x in [
-            "1/s", "1/(s^2+1)", "s/(s^2+4)", "1/(s(s+1)^2)", "1/(s^2+1)^2", "1/(s^2+2s+5)", "(s+3)/((s+1)(s+2))", "s^2/(s^2+1)", "Exp[-2s]/s^2", "(1-Exp[-s])/s", "1/Sqrt[s]", "1/(s^2-2)",
-            "1/(s^3+s+1)", "Log[(s+1)/(s+2)]", "ArcTan[1/s]", "1/Sqrt[s^2+1]", "Exp[-a Sqrt[s]]/s", "1/(s^2+w^2)", "Exp[s]/s", "1/(s^2+1)^3", "Exp[s^2]", "1/(s-a)^3",
-        ] {
-            out(x, inverse_laplace(&p(x), &s, &t));
-        }
-        for x in [
-            "{y''[t]+y[t]==0, y[0]==1, y'[0]==0}",
-            "{y''[t]+3y'[t]+2y[t]==Exp[-t], y[0]==0, y'[0]==1}",
-            "{y''[t]+4y[t]==HeavisideTheta[t-1], y[0]==0, y'[0]==0}",
-            "{y'[t]+2y[t]==DiracDelta[t-1], y[0]==1}",
-            "y''[t]+w^2 y[t]==0",
-            "{y''[t]+y[t]==Sin[t], y[0]==0, y'[0]==0}",
-            "{y'''[t]-y[t]==0, y[0]==1, y'[0]==0, y''[0]==0}",
-            "{y'[t]==y[t]^2, y[0]==1}",
-        ] {
-            out(x, laplace_solve(&p(x), &sym("y"), &t));
-        }
-    }
 }

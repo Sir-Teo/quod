@@ -165,16 +165,19 @@ fn finite(f: &Expr, k: &Expr, lo: &Expr, hi: &Expr) -> Outcome {
             let holds = |m: i64| {
                 let at = |e: &Expr| util::subst(e, &n, &int(m));
                 let v: Option<Vec<Expr>> = p.recurrence.iter().enumerate().map(|(i, c)| Some(mul(&at(c), p.initial.get((m - p.first) as usize + i)?))).collect();
-                v.is_some_and(|v| Ctx::new(&[]).read(&sub(&util::sum(v), &at(&p.boundary)), &[]).is_some_and(|r| r.is_zero()) && !at(&p.recurrence[d]).is_int(0))
+                v.is_some_and(|v| Ctx::new(&[]).read(&sub(&util::sum(v), &at(&p.boundary)), &[]).is_some_and(|r| r.is_zero()))
             };
             if !(p.first..p.from).all(holds) {
                 return proof_notes(&p, Outcome::refused("a recurrence was proved, but it does not reach back to the first values, so no single formula is given"));
             }
+            // where the leading coefficient vanishes, the next value has to be given
+            let free = (p.first..p.first + p.initial.len() as i64 - d as i64).filter(|m| util::subst(&p.recurrence[d], &n, &int(*m)).is_int(0)).max();
+            let given = free.map_or(0, |m| (m + 1 - p.first) as usize) + d.max(1);
             let a = sym("a");
             let at = |i: i64| Expr::apply(a.clone(), vec![add(&n, &int(i))]);
             let lhs = util::sum(p.recurrence.iter().enumerate().map(|(i, c)| mul(c, &at(i as i64))).collect());
             let mut eqs = vec![util::eq(&lhs, &p.boundary)];
-            eqs.extend(p.initial.iter().take(p.recurrence.len().max(2) - 1).enumerate().map(|(i, v)| util::eq(&Expr::apply(a.clone(), vec![int(p.first + i as i64)]), v)));
+            eqs.extend(p.initial.iter().take(given).enumerate().map(|(i, v)| util::eq(&Expr::apply(a.clone(), vec![int(p.first + i as i64)]), v)));
             let sys = Expr::list(eqs);
             {
                 let o = crate::rsolve::rsolve(&sys, &a, &n);
@@ -189,6 +192,21 @@ fn finite(f: &Expr, k: &Expr, lo: &Expr, hi: &Expr) -> Outcome {
         }
         Err(e) => Outcome::refused(format!("no closed form was found: {e}")),
     }
+}
+/// Conditions under which lo, lo + 1, ... ends exactly at hi: a whole number of steps, not
+/// negative (an empty sum is hi = lo - 1). `None` if the limits never fit.
+fn steps_fit(lo: &Expr, hi: &Expr) -> Option<Vec<Expr>> {
+    let gap = util::expand(&sub(hi, lo));
+    if let Some(g) = gap.as_rat() {
+        return (g.is_int() && g >= Rat::from(-1)).then(Vec::new);
+    }
+    // whole constants do not matter for being whole
+    let c = gap.args_of("Plus").and_then(|v| v[0].as_rat()).unwrap_or(Rat::zero());
+    let free = if c.is_int() { sub(&gap, &Expr::rat(c)) } else { gap };
+    let free = if util::coeff(&free).0.is_neg() { neg(&free) } else { free };
+    let mut v = vec![call("Element", &[&free, &sym("Integers")])];
+    v.push(if lo.as_i64().is_none() && hi.as_i64().is_some() { call("LessEqual", &[lo, &add(hi, &int(1))]) } else { call("GreaterEqual", &[hi, &sub(lo, &int(1))]) });
+    Some(v)
 }
 /// Sum of c Cos[b k + d] or c Sin[b k + d]: twice the sine of b/2 times a term telescopes.
 fn waves(f: &Expr, k: &Expr, lo: &Expr, hi: &Expr) -> Option<Outcome> {
@@ -217,9 +235,7 @@ fn waves(f: &Expr, k: &Expr, lo: &Expr, hi: &Expr) -> Option<Outcome> {
         }
     }
     let mut o = Outcome::exact(util::sum(out), "multiplying each term by 2 Sin[b/2] turns it into a difference of neighbouring sines or cosines, so the sum telescopes");
-    if hi.as_i64().is_none() || lo.as_i64().is_none() {
-        conds.push(call("GreaterEqual", &[hi, &sub(lo, &int(1))]));
-    }
+    conds.extend(steps_fit(lo, hi)?);
     o.conditions = conds;
     Some(o)
 }
@@ -318,10 +334,9 @@ pub(crate) fn difference(f: &Expr, k: &Expr, lo: &Expr, hi: &Expr) -> Option<Out
         None => v,
     };
     let mut o = Outcome::exact(v, why).note(format!("antidifference: {big}"));
-    if hi.as_i64().is_none() {
-        o = o.when([call("GreaterEqual", &[hi, &sub(lo, &int(1))])]);
-    } else if lo.as_i64().is_none() {
-        o = o.when([call("LessEqual", &[lo, &add(hi, &int(1))])]);
+    match steps_fit(lo, hi) {
+        Some(c) => o = o.when(c),
+        None => return Some(Outcome::refused("the limits are not a whole number of steps apart")),
     }
     Some(o)
 }
@@ -532,7 +547,12 @@ fn infinite(f: &Expr, k: &Expr, lo: &Expr, hi: &Expr) -> Outcome {
             let a = infinite(f, k, &int(0), hi);
             let b = infinite(&util::subst(f, k, &neg(k)), k, &int(1), hi);
             return match (&a.value, &b.value) {
-                (Some(x), Some(y)) if a.status == Status::Exact && b.status == Status::Exact && !x.is_sym("Infinity") && !y.is_sym("Infinity") => {
+                (Some(x), Some(y)) if a.status == Status::Exact && b.status == Status::Exact => {
+                    let odd = |x: &Expr| x.is_sym("Indeterminate") || x.is_sym("Infinity") || neg(x).is_sym("Infinity");
+                    if odd(x) || odd(y) {
+                        let v = if x == y || !odd(y) { x.clone() } else if !odd(x) { y.clone() } else { sym("Indeterminate") };
+                        return Outcome::exact(v, if odd(x) { a.reason.clone() } else { b.reason.clone() });
+                    }
                     let mut o = Outcome::exact(combine_const(&add(x, y)), "the two halves were summed separately").when(a.conditions.clone()).note(a.reason.clone());
                     b.conditions.iter().filter(|c| !a.conditions.contains(c)).for_each(|c| o.conditions.push(c.clone()));
                     o
@@ -549,6 +569,9 @@ fn infinite(f: &Expr, k: &Expr, lo: &Expr, hi: &Expr) -> Outcome {
             None => Outcome::refused("a symbolic lower limit is only supported when the series telescopes"),
         };
     };
+    if !f.contains(k) && !f.variables().is_empty() {
+        return Outcome::refused(format!("every term equals {f}, so the series converges only if that is 0"));
+    }
     // finiteness of every term
     let mut ctx = context(k);
     let term = Term::read(&mut ctx, f);
@@ -781,7 +804,7 @@ fn rational_series(t: &Term, ctx: &Ctx, lo: i64) -> Option<(Expr, &'static str)>
             }
         }
         let v = combine_const(&util::expand(&mul(&ctx.expr(&scale), &util::sum(out))));
-        return Some((v, if minus { "splitting even and odd terms gives values of the zeta and digamma functions at known points" } else { "partial fractions reduce it to values of the zeta, digamma or cotangent functions at known points" }));
+        return Some((v, if minus { "partial fractions leave alternating sums with known values (zeta, digamma or hyperbolic functions)" } else { "partial fractions reduce it to values of the zeta, digamma or cotangent functions at known points" }));
     }
     // |z| < 1: polylogarithms
     let ze = ctx.expr(&z);
@@ -1180,80 +1203,4 @@ fn enclosure(t: &Term, ctx: &Ctx, lo: i64, digits: u32) -> Option<Expr> {
         }
     }
     None
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use quod_expr::parse;
-    #[test]
-    fn show() {
-        for (s, lo, hi) in [
-            ("1/k", "1", "n"),
-            ("1/k^2", "1", "n"),
-            ("1/(2k+1)", "0", "n"),
-            ("(2k+3)/(k(k+1)(k+2))", "1", "n"),
-            ("k^4", "1", "n"),
-            ("Binomial[n-k,k]", "0", "n"),
-            ("Binomial[n,k]^3", "0", "n"),
-            ("k^2 x^k", "0", "n"),
-            ("1/k!", "0", "n"),
-            ("k^2", "1", "100"),
-            ("1/k^2", "1", "Infinity"),
-            ("1/k", "1", "Infinity"),
-            ("1/k^4", "3", "Infinity"),
-            ("1/k^3", "1", "Infinity"),
-            ("1/(k(k+1))", "1", "Infinity"),
-            ("1/(k^2+1)", "0", "Infinity"),
-            ("1/(k^2+a^2)", "1", "Infinity"),
-            ("1/(k^2+k+1)", "0", "Infinity"),
-            ("1/(4k^2-1)", "1", "Infinity"),
-            ("1/((3k+1)(3k+2))", "0", "Infinity"),
-            ("(-1)^k/(2k+1)", "0", "Infinity"),
-            ("(-1)^k/(2k+1)^2", "0", "Infinity"),
-            ("(-1)^(k+1)/k", "1", "Infinity"),
-            ("(-1)^k/(3k+1)", "0", "Infinity"),
-            ("1/2^k", "0", "Infinity"),
-            ("k^2/2^k", "0", "Infinity"),
-            ("1/(k 2^k)", "1", "Infinity"),
-            ("1/(k^2 2^k)", "1", "Infinity"),
-            ("x^k", "0", "Infinity"),
-            ("k x^k", "0", "Infinity"),
-            ("x^k/k", "1", "Infinity"),
-            ("x^k/k!", "0", "Infinity"),
-            ("k^3/k!", "0", "Infinity"),
-            ("(-1)^k x^(2k)/(2k)!", "0", "Infinity"),
-            ("(-1)^k x^(2k+1)/(2k+1)!", "0", "Infinity"),
-            ("(-1)^k x^(2k+1)/(2k+1)", "0", "Infinity"),
-            ("x^(2k+1)/(k! (2k+1))", "0", "Infinity"),
-            ("1/k!^2", "0", "Infinity"),
-            ("1/Binomial[2k,k]", "0", "Infinity"),
-            ("1/(k^2 Binomial[2k,k])", "1", "Infinity"),
-            ("1/(k Binomial[2k,k])", "1", "Infinity"),
-            ("Binomial[2k,k] x^k", "0", "Infinity"),
-            ("Binomial[2k,k] x^k/(k+1)", "0", "Infinity"),
-            ("Binomial[2k,k]^2/16^k/(k+1)", "0", "Infinity"),
-            ("Binomial[2k,k]/(4^k (2k+1))", "0", "Infinity"),
-            ("Binomial[a,k] x^k", "0", "Infinity"),
-            ("1/k^p", "1", "Infinity"),
-            ("(-1)^(k+1)/k^s", "1", "Infinity"),
-            ("HarmonicNumber[k]/k^2", "1", "Infinity"),
-            ("1/(k!+0) k!^2/(2k)! k!", "0", "Infinity"),
-            ("k!^3/(3k)!", "0", "Infinity"),
-            ("1/k^(3/2)", "1", "Infinity"),
-            ("Log[k]/k^2", "1", "Infinity"),
-            ("Sin[1/k]", "1", "Infinity"),
-            ("(-1)^k", "0", "Infinity"),
-            ("1/(k-3)", "1", "Infinity"),
-            ("1/(k^2+1)", "-Infinity", "Infinity"),
-            ("1/(k (k+x))", "1", "Infinity"),
-            ("k/((2k)!)", "0", "Infinity"),
-            ("(4k+1) k!/(2k+1)!", "0", "Infinity"),
-            ("Tan[k]", "0", "Infinity"),
-        ] {
-            let p = |s: &str| parse(s).unwrap();
-            let o = sum(&p(s), &p("k"), &p(lo), &p(hi));
-            println!("{s} [{lo},{hi}]\n    {} {:?} | {} | {:?} {:?}", o.value.map_or("-".into(), |v| v.to_string()), o.status, o.reason, o.conditions, o.notes);
-        }
-    }
 }

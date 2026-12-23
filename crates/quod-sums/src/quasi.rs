@@ -1,11 +1,10 @@
 //! Sums of c t^p e^(l t) with complex c and l: the functions on which Laplace transforms,
 //! Fourier transforms and Fourier series act by simple rules. Sines, cosines and hyperbolic
 //! functions are pairs of these.
-use crate::rf::{con, Ctx, RF};
+use crate::rf::{Ctx, RF};
 use crate::util;
 use quod_expr::{Expr, Node};
 use quod_num::Rat;
-use quod_poly::Poly;
 
 /// re + i im with real rational functions of the parameters.
 #[derive(Clone, Debug, PartialEq)]
@@ -202,7 +201,4 @@ pub fn expr(ctx: &Ctx, q: &Quasi, t: &Expr) -> Expr {
 /// Polynomial (v - z0) helper: v as a complex rational function.
 pub fn var(v: usize) -> Cx {
     Cx::real(RF::var(v))
-}
-pub fn zero_poly() -> Poly {
-    con(0)
 }

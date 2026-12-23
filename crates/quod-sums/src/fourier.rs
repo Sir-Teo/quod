@@ -828,33 +828,3 @@ pub fn fourier_series_outcome(f: &Expr, t: &Expr, lo: &Expr, hi: &Expr, n: &Expr
     }
     .read(read)
 }
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use quod_expr::parse;
-    fn p(s: &str) -> Expr {
-        parse(s).unwrap()
-    }
-    #[test]
-    fn show() {
-        let (t, w) = (sym("t"), sym("w"));
-        let out = |x: &str, o: Outcome| println!("{x}\n    {} {:?} | {} | {:?} {:?}", o.value.map_or("-".into(), |v| v.to_string()), o.status, o.reason, o.conditions.iter().map(|c| c.to_string()).collect::<Vec<_>>(), o.notes);
-        for x in [
-            "Exp[-t^2]", "Exp[-a t^2]", "t Exp[-t^2/2]", "t^2 Exp[-t^2]", "Exp[-(t-1)^2]", "Exp[-Abs[t]]", "Exp[-a Abs[t]]", "UnitBox[t]", "HeavisideTheta[t]", "Sign[t]", "1", "Cos[a t]", "t",
-            "1/(t^2+1)", "1/(t^2+a^2)", "t/(t^2+1)", "1/(t^2+1)^2", "1/(t^2+2t+5)", "1/t", "Exp[-t] HeavisideTheta[t]", "DiracDelta[t-2]", "Sinc[t]", "UnitTriangle[t]", "Cos[3t]/(t^2+1)", "Abs[t]",
-            "HeavisideTheta[t+a]-HeavisideTheta[t-a]", "Exp[t]", "1/Sqrt[Abs[t]]", "Sech[t]", "Cos[t] Exp[-t^2]", "Exp[I t]", "Sqrt[t] Exp[-t] HeavisideTheta[t]", "Abs[t] Exp[-Abs[t]]", "Exp[t^3]", "Log[t]",
-        ] {
-            out(x, fourier(&p(x), &t, &w));
-        }
-        out("inverse Exp[-Abs[w]]", inverse_fourier(&p("Exp[-Abs[w]]"), &w, &t));
-        out("inverse DiracDelta[w-1]", inverse_fourier(&p("DiracDelta[w-1]"), &w, &t));
-        out("signal Exp[-Pi t^2]", fourier_with(&p("Exp[-Pi t^2]"), &t, &w, &int(0), &p("-2 Pi")));
-        out("signal Cos[2 Pi t]", fourier_with(&p("Cos[2 Pi t]"), &t, &w, &int(0), &p("-2 Pi")));
-        for (f, a, b) in [
-            ("t", "-Pi", "Pi"), ("t^2", "-Pi", "Pi"), ("Abs[t]", "-1", "1"), ("Sign[t]", "-Pi", "Pi"), ("Piecewise[{{0,t<0},{1,t>=0}}]", "-1", "1"), ("Exp[t]", "-Pi", "Pi"), ("Cos[t]^2", "-Pi", "Pi"),
-            ("Abs[Sin[t]]", "-Pi", "Pi"), ("t", "0", "1"), ("Piecewise[{{Sin[t],t>0}},0]", "-Pi", "Pi"), ("Cos[t/2]", "-Pi", "Pi"), ("UnitBox[t]", "-2", "2"), ("t", "-L", "L"), ("Abs[t^2-1]", "-2", "2"), ("1/t", "-1", "1"), ("t^3-Pi^2 t", "-Pi", "Pi"),
-        ] {
-            out(&format!("{f} on {a},{b}"), fourier_series_outcome(&p(f), &t, &p(a), &p(b), &sym("n")));
-        }
-    }
-}

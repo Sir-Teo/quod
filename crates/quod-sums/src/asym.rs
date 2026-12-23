@@ -403,6 +403,11 @@ fn decide(f: &Expr, k: &Expr) -> Option<Convergence> {
     if f.is_int(0) {
         return Some(verdict(Kind::Absolute, "zero terms", "every term is zero"));
     }
+    if !f.contains(k) && !f.variables().is_empty() {
+        let mut c = verdict(Kind::Depends, "term test", format!("every term equals {f}, so the series converges only if that is 0"));
+        c.condition = Some(util::eq(f, &util::n(0)));
+        return Some(c);
+    }
     let mut r = Reader::new(k);
     let Some(s) = r.shape(f) else {
         // a bounded wobble times something summable

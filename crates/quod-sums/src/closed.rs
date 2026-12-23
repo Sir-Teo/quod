@@ -16,7 +16,32 @@ pub fn from_ratio(ctx: &Ctx, ratio: &Fac, n1: i64, start: &Value) -> Option<Expr
     // Gamma(n + f)^e, f in (0, 1] when numeric
     let mut num: Vec<(Rat, i64)> = vec![];
     let mut par: Vec<(Poly, i64)> = vec![];
-    for (p, e) in &ratio.f {
+    let mut parts = ratio.f.clone();
+    // q(n + j)/q(n) with q not linear telescopes into a polynomial
+    for i in 0..parts.len() {
+        for k in 0..parts.len() {
+            let ((p, a), (q, b)) = (parts[i].clone(), parts[k].clone());
+            let d = p.degree(N);
+            if d < 2 || q.degree(N) != d || a <= 0 || b >= 0 {
+                continue;
+            }
+            let (pc, qc) = (p.coeffs(N), q.coeffs(N));
+            let Some(l) = pc[d as usize].as_constant() else { continue };
+            let Some(j) = pc[d as usize - 1].sub(&qc[d as usize - 1]).scale(&(Rat::from(d as i64) * l).recip()).as_constant().and_then(|j| j.to_i64()) else { continue };
+            let at = |u: &Poly, by: i64| Fac { c: Rat::one(), f: vec![(u.clone(), 1)] }.shift(N, by);
+            if j.abs() > 60 || at(&q, j) != at(&p, 0) {
+                continue;
+            }
+            let m = a.min(-b);
+            for t in 0..j.abs() {
+                rat = rat.mul(&if j > 0 { at(&q, t) } else { at(&p, t) }.powi(m * j.signum()));
+            }
+            parts[i].1 -= m;
+            parts[k].1 += m;
+        }
+    }
+    parts.retain(|x| x.1 != 0);
+    for (p, e) in &parts {
         match p.degree(N) {
             0 => {
                 t.power_rf(&p.clone().into(), &n.scale(&Rat::from(*e)));

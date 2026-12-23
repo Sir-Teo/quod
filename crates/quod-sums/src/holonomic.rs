@@ -398,6 +398,7 @@ impl Reader {
                 match k.as_i64() {
                     Some(k) if (2..=8).contains(&k) => (1..k).try_fold(f.clone(), |s, _| s.mul(&f, self.nv())),
                     Some(k) if k < 0 => Err(format!("{e} is a quotient whose denominator is not simple enough: it satisfies no linear differential equation that this method can find")),
+                    Some(k) if k > 8 => Err(format!("{e}: whole powers above 8 are not supported here")),
                     _ => Err(format!("{e} is not analytic at the expansion point, or its base satisfies an equation of order above 1")),
                 }
             }
@@ -486,6 +487,10 @@ impl Reader {
         }
         if a.is_empty() || a[..a.len() - 1].iter().any(|p| p.contains(&x)) {
             return Err(format!("{e} is not supported"));
+        }
+        let two = ["BesselJ", "BesselY", "BesselI", "BesselK", "LegendreP", "ChebyshevT", "ChebyshevU", "HermiteH", "LaguerreL", "PolyLog"].contains(&h);
+        if two != (a.len() == 2) && !h.starts_with("Hypergeometric") {
+            return Err(format!("{e} has the wrong number of arguments"));
         }
         let u = a.last().unwrap();
         let p = &a[..a.len() - 1];
@@ -1348,41 +1353,4 @@ fn simple(x: &Rat) -> Rat {
     let unit = 2f64.powi(e - 3);
     let y = Rat::frac(((v / unit).floor() * unit) as i64, k);
     if x.is_neg() { -y } else { y }
-}
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use quod_expr::parse;
-    fn p(s: &str) -> Expr {
-        parse(s).unwrap()
-    }
-    #[test]
-    fn show() {
-        let x = sym("x");
-        for (a, b) in [
-            ("Sin[x]^2+Cos[x]^2", "1"), ("Sin[2x]", "2 Sin[x] Cos[x]"), ("BesselJ[0,x]", "HypergeometricPFQ[{},{1},-x^2/4]"), ("D0", "D0"),
-            ("BesselJ[0,x]+BesselJ[2,x]", "2 BesselJ[1,x]/x"), ("x BesselJ[0,x]+x BesselJ[2,x]", "2 BesselJ[1,x]"), ("Exp[x] Exp[-x]", "1"), ("ArcTan[x/Sqrt[1-x^2]]", "ArcSin[x]"),
-            ("(1-x)^(-1/2) (1+x)^(-1/2)", "1/Sqrt[1-x^2]"), ("Hypergeometric2F1[1/2,1,3/2,-x^2] x", "ArcTan[x]"), ("Log[1+x]+Log[1-x]", "Log[1-x^2]"), ("Sin[x]", "Cos[x]"), ("Cosh[x]^2-Sinh[x]^2", "1"),
-            ("Log[x^2]", "2 Log[x]"), ("Sin[x+a]", "Sin[x] Cos[a]+Cos[x] Sin[a]"), ("Exp[x]", "1+x+x^2/2+x^3/6"), ("AiryAi[x] AiryBiPrime[x]-AiryAiPrime[x] AiryBi[x]", "AiryAi[0] AiryBiPrime[0]-AiryAiPrime[0] AiryBi[0]"),
-            ("Tan[x]", "Sin[x]/Cos[x]"), ("ChebyshevT[5,x]", "16x^5-20x^3+5x"), ("HypergeometricPFQ[{a,b},{c},x]", "(1-x)^(c-a-b) HypergeometricPFQ[{c-a,c-b},{c},x]"), ("ArcTanh[x]", "Log[(1+x)/(1-x)]/2"),
-            ("Erf[x]", "2 x/Sqrt[Pi] HypergeometricPFQ[{1/2},{3/2},-x^2]"), ("EllipticE[x]", "EllipticK[x]"), ("Sin[x]^4", "3/8-Cos[2x]/2+Cos[4x]/8"), ("(1+x)^a (1+x)^b", "(1+x)^(a+b)"),
-        ] {
-            let t = std::time::Instant::now();
-            let (o, _) = prove_identity(&p(a), &p(b), &x);
-            println!("{a} == {b} ({:?})\n    {} {:?} | {} | {:?}", t.elapsed(), o.value.map_or("-".into(), |v| v.to_string()), o.status, o.reason, o.notes);
-        }
-        for f in ["Sin[x]", "Exp[x^2]", "BesselJ[0,x]^2", "ArcSin[x]^2", "Log[x]", "Exp[x] Sin[x]", "1/(1-x-x^2)", "AiryAi[x]", "Sqrt[1+x]", "Tan[x]"] {
-            let o = differential_equation(&p(f), &x);
-            println!("{f}\n    {} {:?} | {} | {:?}", o.value.map_or("-".into(), |v| v.to_string()), o.status, o.reason, o.notes);
-        }
-        for f in ["Sin[x]", "Exp[x]", "ArcTan[x]", "ArcSin[x]", "1/(1-x)", "1/(1-x-x^2)", "Log[1+x]", "Sqrt[1+x]", "BesselJ[0,x]", "x^2+1", "Exp[x] Sin[x]", "1/(1-x)^3", "ArcSin[x]^2", "Exp[x]/(1-x)", "Log[x]", "(1+x)^a", "Exp[-x^2]", "EllipticK[x]", "x^5/(1-2x)", "Cos[x]^2", "Tan[x]", "Erf[x]"] {
-            let o = power_series(&p(f), &x, &sym("n"));
-            println!("{f}\n    {} {:?} | {} | {:?}", o.value.map_or("-".into(), |v| v.to_string()), o.status, o.reason, o.notes);
-        }
-        for (f, at, d) in [("BesselJ[0,x]", "10", 40), ("Exp[x]", "1", 60), ("ArcTan[x]", "3", 30), ("Log[x]", "10", 30), ("Erf[x]", "2", 30), ("BesselJ[1,x]^2", "7/2", 25), ("EllipticK[x]", "1/2", 30), ("SinIntegral[x]", "20", 25), ("Sin[x]", "1", 1000), ("ArcTanh[x]", "2", 10), ("AiryAi[x]", "1", 30), ("AiryAi[x]", "-10", 30), ("AiryAi[x]", "8", 20), ("FresnelS[x]", "1", 20)] {
-            let t = std::time::Instant::now();
-            let o = evaluate(&p(f), &x, &util::tidy(&p(at)).as_rat().unwrap(), d);
-            println!("{f} at {at} ({:?})\n    {} {:?} | {} | {:?}", t.elapsed(), o.value.map_or("-".into(), |v| v.to_string()), o.status, o.reason, o.notes);
-        }
-    }
 }

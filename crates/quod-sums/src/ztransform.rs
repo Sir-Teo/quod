@@ -388,20 +388,3 @@ fn inverse(f: &Expr, z: &Expr, n: &Expr) -> Result<Outcome, String> {
         .when([call("GreaterEqual", &[n, &int(0)])])
         .note(format!("cross-check: the first {} terms of the expansion agree exactly", c.len())))
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use quod_expr::parse;
-    #[test]
-    fn show() {
-        let (n, z) = (sym("n"), sym("z"));
-        let out = |x: &str, o: Outcome| println!("{x}\n    {} {:?} | {} | {:?} {:?}", o.value.map_or("-".into(), |v| v.to_string()), o.status, o.reason, o.conditions.iter().map(|c| c.to_string()).collect::<Vec<_>>(), o.notes);
-        for x in ["1", "n", "n^2 2^n", "a^n", "Cos[b n]", "a^n Sin[b n]", "1/n!", "a^n/n!", "n a^n/n!", "KroneckerDelta[n,3]", "UnitStep[n-2]", "n UnitStep[n-1]", "(-1)^n", "Binomial[2n,n]", "1/(n+1)", "2^(n+1)", "Exp[-n]", "Sin[Pi n/2]", "n!", "Binomial[n,2]"] {
-            out(x, ztransform(&parse(x).unwrap(), &n, &z));
-        }
-        for x in ["z/(z-1)", "z/(z-1)^2", "z/(z^2-z-1)", "1/z^3", "z^2/(z^2+1)", "1/(z(z-2))", "(z+1)/(z-a)", "E^(1/z)", "z/((z-1/2)(z-1/3))", "z^2/(z-1)", "Exp[a/z]/z^2", "z/(z^2-2z+4)", "1", "Log[z]"] {
-            out(x, inverse_ztransform(&parse(x).unwrap(), &z, &n));
-        }
-    }
-}

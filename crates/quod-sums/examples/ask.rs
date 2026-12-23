@@ -5,7 +5,18 @@ fn main() {
         println!("{l}");
         match quod_expr::parse(&l) {
             Err(e) => println!("  cannot read this: {e:?}"),
-            Ok(e) => match quod_sums::call(&e) {
+            Ok(e) => match {
+                let t = std::time::Instant::now();
+                let r = std::panic::catch_unwind(|| quod_sums::call(&e));
+                let s = t.elapsed().as_secs_f64();
+                if s > 0.5 {
+                    eprintln!("SLOW {s:.1} s: {l}");
+                }
+                r.unwrap_or_else(|_| {
+                    println!("  PANIC");
+                    None
+                })
+            } {
                 None => println!("  unknown call; known: {}", quod_sums::HEADS.join(", ")),
                 Some(o) => {
                     println!("  {} [{:?}]", o.value.map_or("no value".into(), |v| v.to_string()), o.status);

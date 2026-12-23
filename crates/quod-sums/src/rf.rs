@@ -34,7 +34,11 @@ pub struct RF {
 }
 pub fn gcd(a: &Poly, b: &Poly) -> Poly {
     // An uncancelled fraction is still correct, so giving up here is safe.
-    if !spend(a.len() * b.len() + 1) || a.len() * b.len() > 250_000 {
+    // remainder sequences grow with the degree in every further shared variable
+    let size = a.len() * b.len();
+    let shared: Vec<u32> = (0..a.nvars().min(b.nvars())).map(|v| a.degree(v).min(b.degree(v))).filter(|d| *d > 0).collect();
+    let cost = if size < 4 { size } else { shared.iter().skip(1).fold(size, |c, d| c.saturating_mul(1 + *d as usize)) };
+    if !spend(cost + 1) || size > 250_000 {
         return Poly::one();
     }
     a.gcd(b)

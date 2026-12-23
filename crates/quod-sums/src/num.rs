@@ -231,14 +231,15 @@ pub fn eval(e: &Expr, env: &[(Expr, C)]) -> Option<C> {
                 return root_sum(a, env);
             }
             if name == "Piecewise" {
-                for c in a[0].args() {
-                    if truth(&c.args()[1], env)? {
-                        return eval(&c.args()[0], env);
+                for c in a.first()?.args() {
+                    let [v, c] = c.args() else { return None };
+                    if truth(c, env)? {
+                        return eval(v, env);
                     }
                 }
                 return a.get(1).map_or(Some(C::re(0.0)), |d| eval(d, env));
             }
-            if name == "HypergeometricPFQ" {
+            if name == "HypergeometricPFQ" && a.len() == 3 {
                 let v = |l: &Expr| l.args().iter().map(|x| eval(x, env)).collect::<Option<Vec<_>>>();
                 return pfq(&v(&a[0])?, &v(&a[1])?, eval(&a[2], env)?);
             }

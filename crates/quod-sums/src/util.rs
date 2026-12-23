@@ -159,9 +159,9 @@ fn tidy1(e: Expr) -> Expr {
         ("ArcCos", [x]) if x.is_int(0) || inverse_trig("ArcSin", x).is_some() => sub(&mul(&Expr::frac(1, 2), &sym("Pi")), &tidy(&call("ArcSin", &[x]))),
         ("Sin" | "Sinh" | "ArcTan" | "ArcSin" | "Tan" | "Erf" | "Tanh" | "ArcTanh" | "ArcSinh", [x]) if x.is_int(0) => n(0),
         ("Cos" | "Cosh" | "BesselJ0", [x]) if x.is_int(0) => n(1),
-        ("Sin", [x]) if odd_arg(x) => neg(&call("Sin", &[&neg(x)])),
-        ("Sinh" | "ArcTan" | "ArcSin" | "Erf" | "Erfi" | "Tanh" | "Tan" | "Cot" | "Coth", [x]) if odd_arg(x) => neg(&call(name, &[&neg(x)])),
-        ("Cos" | "Cosh", [x]) if odd_arg(x) => Expr::call(name, vec![neg(x)]),
+        ("Sin", [x]) if odd_arg(x) => neg(&call("Sin", &[&flip(x)])),
+        ("Sinh" | "ArcTan" | "ArcSin" | "Erf" | "Erfi" | "Tanh" | "Tan" | "Cot" | "Coth", [x]) if odd_arg(x) => neg(&call(name, &[&flip(x)])),
+        ("Cos" | "Cosh", [x]) if odd_arg(x) => call(name, &[&flip(x)]),
         ("Sin" | "Cos", [x]) if coeff(x).1.is_sym("Pi") && (coeff(x).0 * Rat::from(2)).is_int() => {
             let q = (coeff(x).0 * Rat::from(2)).num().div_floor(&Int::from(4)).1.to_i64().unwrap();
             let q = if name == "Sin" { q } else { q + 1 };
@@ -232,6 +232,10 @@ fn inverse_trig(name: &str, x: &Expr) -> Option<Expr> {
     } else {
         None
     }
+}
+/// -x with the sign pushed into a sum, so that flipping always ends.
+fn flip(x: &Expr) -> Expr {
+    x.args_of("Plus").map_or_else(|| neg(x), |a| sum(a.iter().map(neg).collect()))
 }
 fn odd_arg(x: &Expr) -> bool {
     match x.args_of("Plus") {
