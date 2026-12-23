@@ -14,6 +14,7 @@ name = "area-figures"
 version = "0.1.0"
 dependencies = [
  "quod-area",
+ "quod-expr",
 ]
 
 [[package]]
@@ -124,6 +125,7 @@ dependencies = [
 name = "quod-cli"
 version = "0.1.0"
 dependencies = [
+ "quod-all",
  "quod-ask",
  "quod-bridge",
  "quod-engine",
@@ -281,10 +283,12 @@ dependencies = [
 name = "quod-wasm"
 version = "0.1.0"
 dependencies = [
+ "quod-all",
  "quod-ask",
  "quod-engine",
  "quod-expr",
  "quod-graphics",
+ "quod-host",
 ]
 
 [[package]]

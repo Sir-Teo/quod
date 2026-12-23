@@ -39,6 +39,10 @@ const KINDS = {
     const p = reading ? null : call('quod_preview', text);
     postMessage({ id, reading, formula: p && p.ok ? p.reading : null });
   },
+  /** A handle of a drawing was dragged to a place in its markup. */
+  pull({ id, source, handle, at }) {
+    postMessage({ id, ...call('quod_pull', `${handle} ${at.join(' ')}\n${source}`) });
+  },
   /** A picture drawn again, for another window or as SVG. */
   plot({ id, source, box, svg }) {
     postMessage({ id, ...call('quod_plot', `${box.join(' ')}\n${source}`, svg ? 1 : 0) });

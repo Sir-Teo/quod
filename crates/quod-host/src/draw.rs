@@ -8,11 +8,11 @@ use std::fmt::Write;
 fn escaped(t: &str) -> String {
     t.chars().filter(|c| !c.is_control()).map(|c| match c { '&' => "&amp;".into(), '<' => "&lt;".into(), '>' => "&gt;".into(), '"' => "&quot;".into(), '\'' => "&#39;".into(), c => c.to_string() }).collect()
 }
-fn told(e: &Expr) -> Option<String> {
-    Say::of(e).map(|s| s.text(&|e| e.to_string()))
+fn told(e: &Expr, words: &dyn Fn(&Expr) -> String) -> Option<String> {
+    Say::of(e).map(|s| s.text(words))
 }
-/// `None` if it is not a picture. The colours are CSS variables, `--ink` and so on, so that light and dark pages work.
-pub fn svg(e: &Expr, width: f64) -> Option<String> {
+/// `None` if it is not a picture. `words` puts a value of a sentence into words. The colours are CSS variables, `--ink` and so on, so that light and dark pages work.
+pub fn svg(e: &Expr, width: f64, words: &dyn Fn(&Expr) -> String) -> Option<String> {
     if !quod_area::draw::is(e) {
         return None;
     }
@@ -29,7 +29,7 @@ pub fn svg(e: &Expr, width: f64) -> Option<String> {
         Some(s)
     };
     let mut s = format!("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {:.2} {:.2}\" role=\"img\">", width + 16.0, height + 16.0);
-    if let Some(t) = setting(e, "say").or(setting(e, "title")).and_then(told) {
+    if let Some(t) = setting(e, "say").or(setting(e, "title")).and_then(|e| told(e, words)) {
         _ = write!(s, "<title>{}</title>", escaped(&t));
     }
     if setting(e, "axes").is_some_and(|v| v.is_sym("True")) {
@@ -38,7 +38,7 @@ pub fn svg(e: &Expr, width: f64) -> Option<String> {
     }
     for g in e.args()[0].args() {
         let a = g.args();
-        let about = mark(g, "say").and_then(told);
+        let about = mark(g, "say").and_then(|e| told(e, words));
         if let Some(t) = &about {
             _ = write!(s, "<g data-id=\"{}\"><title>{}</title>", escaped(mark(g, "id").and_then(Expr::as_str).unwrap_or("")), escaped(t));
         }
@@ -106,10 +106,26 @@ fn part(p: &[[f64; 2]], to: [f64; 2]) -> f64 {
     }
     if gone > 0.0 { best.1 / gone } else { 0.0 }
 }
-/// The call that draws the picture again after a change: `"#"` is its first argument.
+/// The question whose page tells everything about what the picture shows now, if the area names one: `"about" -> Hold[...]`.
+pub fn about(rules: &Expr) -> Option<&Expr> {
+    rules.args().iter().filter_map(|r| r.args_of("Rule")).find(|r| r[0].as_str() == Some("about"))?[1].args_of("Hold")?.first()
+}
+/// The call that draws the picture again after a change: `"#"` is its first argument, `"#2"` the second and so on, and a
+/// name is one of its options. `"about"` is no part of it: see [`about`].
 pub fn redraw(call: &Expr, rules: &Expr) -> Option<Expr> {
-    let new = rules.args().iter().filter_map(|r| r.args_of("Rule")).find(|r| r[0].as_str() == Some("#"))?;
-    let mut a = call.args().to_vec();
-    *a.first_mut()? = new[1].clone();
-    Some(Expr::apply(call.head().clone(), a))
+    let (mut a, mut changed) = (call.args().to_vec(), false);
+    for r in rules.args().iter().filter_map(|r| r.args_of("Rule")) {
+        match r[0].as_str()?.strip_prefix('#') {
+            Some(k) => {
+                *a.get_mut(if k.is_empty() { 0 } else { k.parse::<usize>().ok()?.checked_sub(1)? })? = r[1].clone();
+                changed = true;
+            }
+            None if r[0].as_str() == Some("about") => {}
+            None => {
+                let option = Expr::call("Rule", vec![Expr::sym(r[0].as_str()?), r[1].clone()]);
+                match a.iter_mut().find(|x| x.args_of("Rule").is_some_and(|x| x[0] == option.args()[0])) { Some(x) => *x = option, None => a.push(option) }
+            }
+        }
+    }
+    changed.then(|| Expr::apply(call.head().clone(), a))
 }

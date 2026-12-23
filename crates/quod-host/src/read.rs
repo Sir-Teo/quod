@@ -73,6 +73,8 @@ const SMALL: &[&str] = &["the", "a", "an", "der", "die", "das"];
 const LINKS: &[&str] = &["of", "with", "at", "is", "and", "for", "has", "having", "that", "=", ",", "in", "to", "by", "when", "if", "its", "from"];
 /// Shown as not used.
 const THINGS: &[&str] = &["ball", "car", "object", "body", "stone", "block", "moving", "travelling", "lifted", "falling", "weight"];
+/// The language of a reading that was typed as a call.
+pub const CODE: &str = "code";
 const DEEPEST: usize = 3;
 const LONGEST: usize = 60;
 /// So many meanings of a list of things are kept.
@@ -290,6 +292,9 @@ impl Reader {
     pub fn read(&self, raw: &str) -> Heard {
         let t = self.text(raw);
         let mut v = self.all(&t);
+        if v.is_empty() {
+            v.extend(self.code(raw));
+        }
         v.sort_by_cached_key(|r| (std::cmp::Reverse(r.words.count_ones()), r.expr.to_string()));
         let mut seen = HashSet::new();
         v.retain(|r| seen.insert(r.expr.clone()));
@@ -304,6 +309,18 @@ impl Reader {
             }
         }
         Heard { readings: v, settled }
+    }
+    /// A call typed as the language has it, if one of the names in it belongs to an area.
+    fn code(&self, raw: &str) -> Option<Reading> {
+        let e = if raw.contains('[') { quod_expr::parse(raw).ok()? } else { return None };
+        let own = |e: &Expr| {
+            let (h, a) = (e.head_name()?, e.args());
+            let k = if h == "SolveFor" { self.table.form(a.first()?.as_str()?).map(|f| f.name)? } else { h };
+            self.table.by_name.get(k)?.iter().copied().find(|k| !matches!(self.table.forms[*k].does, Does::Known) && self.table.forms[*k].area != quod_area::BASICS.name)
+        };
+        let mut found = own(&e).map(|k| (Some(k), self.table.forms[k].gives));
+        e.visit(&mut |t| { if found.is_none() && own(t).is_some() { found = Some((None, self.table.kind("Any").unwrap_or(0))) } found.is_none() });
+        found.map(|(form, gives)| Reading { form, lang: CODE, ..Reading::value(gives, e, 0) })
     }
     /// The areas a reading speaks of: of its functions, and of the tables its things are in.
     fn areas(&self, r: &Reading) -> Vec<&'static str> {
@@ -485,6 +502,7 @@ impl Reader {
     fn law(&self, t: &Text, (k, names, labels): &(usize, Vec<Vec<String>>, Vec<(Vec<String>, Vec<usize>)>)) -> Option<Reading> {
         let form = &self.table.forms[*k];
         let (Does::Relation(l) | Does::System(l)) = &form.does else { return None };
+        let system = matches!(form.does, Does::System(_));
         let kind = |k: usize| &self.table.kinds[l.letters[k].kind];
         let at = |i: usize, w: &[String]| w.iter().enumerate().all(|(d, x)| t.tok.get(i + d).is_some_and(|y| y.0 == *x || d + 1 == w.len() && y.0.strip_suffix('s') == Some(x)));
         let bare = |i: usize| t.tok.get(i).and_then(|w| unit::exact(&t.raw[w.1..w.2]));
@@ -503,11 +521,14 @@ impl Reader {
             let label = labels.iter().filter(|(w, _)| at(i, w)).max_by_key(|(w, _)| w.len()).filter(|(w, _)| letter.is_none() && w.len() >= name);
             if letter.is_some() || label.is_some() || name > 0 {
                 let n = if letter.is_some() { 1 } else { label.map_or(name, |x| x.0.len()) };
-                there |= name == n;
+                there |= name == n || name > 0 && system;
                 words |= bits(i, i + n);
                 if let Some(v) = letter.map(|k| vec![k]).or(label.map(|x| x.1.clone())) {
                     asked.extend(last.take().filter(|x| !x.1).map(|x| x.0));
                     last = Some((v, false));
+                } else if system {
+                    // In "area of a rectangle 5 by 8" the 5 is not the area
+                    asked.extend(last.take().filter(|x| !x.1).map(|x| x.0));
                 }
                 i += n;
                 continue;
@@ -534,6 +555,23 @@ impl Reader {
         if !there || given.is_empty() {
             return None;
         }
+        // "5 by 8": what has no name goes to the letters of the case, in their order. The page names them.
+        let mut assumed = vec![];
+        if system {
+            // "5 by 8 cm"
+            let unit = given.last().and_then(|g| g.1.args_of("Quantity")).and_then(|q| q[1].as_str()).unwrap_or("").to_string();
+            let n = given.len() - 1;
+            if !unit.is_empty() && given.iter().all(|g| g.0.is_none()) && given[..n].iter().all(|g| g.1.is_number()) {
+                for g in &mut given[..n] {
+                    assumed.push(format!("{} is taken as {} {unit}", self.table.say(&g.1), self.table.say(&g.1)));
+                    g.1 = unit::quantity(g.1.clone(), &unit);
+                }
+            }
+            let case: Vec<usize> = form.entry.case.iter().filter_map(|c| l.find(c.0)).collect();
+            if given.iter().all(|g| g.0.is_none()) && given.len() <= case.len() {
+                given.iter_mut().zip(case).for_each(|(g, k)| if g.1.is_number() || self.table.fit(&g.1, l.letters[k].kind) == Fit::Yes { g.0 = Some(k) });
+            }
+        }
         // A number without a name goes to the only letter that can take it, or to the first of several that are called alike.
         for g in 0..given.len() {
             if given[g].0.is_none() {
@@ -546,7 +584,6 @@ impl Reader {
             }
         }
         // What is missing from a number that was typed without a unit, if there is no doubt about it
-        let mut assumed = vec![];
         let mut plain = false;
         for (k, q) in given.iter_mut() {
             let u = kind((*k)?).def.unit;
@@ -564,12 +601,11 @@ impl Reader {
         let want: Vec<usize> = match &asked[..] { [v] => v.iter().copied().filter(|k| !given.iter().any(|g| g.0 == Some(*k))).collect(), _ => vec![] };
         let val = |k: usize| given.iter().find(|g| g.0 == Some(k)).map(|g| g.1.clone());
         let rules = Expr::list((0..l.letters.len()).filter_map(|k| Some(Expr::call("Rule", vec![Expr::str(l.letters[k].name), val(k)?]))).collect());
-        let is_system = matches!(form.does, Does::System(_));
-        if !is_system && (given.len() + 1 != l.letters.len() || want.len() != 1) {
+        if !system && (given.len() + 1 != l.letters.len() || want.len() != 1) {
             return None;
         }
         let expr = match want[..] {
-            [k] if !is_system && !plain && k + 1 == l.letters.len() => form.call((0..k).filter_map(val).collect()),
+            [k] if !system && !plain && k + 1 == l.letters.len() => form.call((0..k).filter_map(val).collect()),
             [k] => Expr::call("SolveFor", vec![Expr::str(form.name), Expr::str(l.letters[k].name), rules]),
             _ => Expr::call("SolveFor", vec![Expr::str(form.name), rules]),
         };
@@ -584,7 +620,11 @@ impl Reader {
         if e.is_list() {
             return e.args().iter().map(|x| self.echo(x)).collect::<Vec<_>>().join("; ");
         }
-        let fits = |f: &&Form| f.prefix.len() + f.params.len() == e.args().len() && f.prefix[..] == e.args()[..f.prefix.len()] && e.args()[f.prefix.len()..].iter().zip(&f.params).all(|(a, p)| self.table.fit(a, p.kind) != Fit::No);
+        let fits = |f: &&Form| f.prefix.len() + f.params.iter().filter(|p| !p.option).count() == e.args().len() && f.prefix[..] == e.args()[..f.prefix.len()] && e.args()[f.prefix.len()..].iter().zip(&f.params).all(|(a, p)| self.table.fit(a, p.kind) != Fit::No);
+        let options = e.args().iter().filter(|a| a.args_of("Rule").is_some_and(|r| r[0].as_sym().is_some())).count();
+        if options > 0 {
+            return self.echo(&Expr::apply(e.head().clone(), e.args()[..e.args().len() - options].to_vec()));
+        }
         let form = e.head_name().and_then(|h| self.table.by_name.get(h)).and_then(|v| v.iter().map(|k| &self.table.forms[*k]).find(fits));
         if let Some((f, Does::Relation(l))) = form.map(|f| (f, &f.does)) {
             let given: Vec<_> = e.args().iter().zip(&l.letters).map(|(a, x)| format!("{} {}", x.key, self.echo(a))).collect();
@@ -600,7 +640,7 @@ impl Reader {
             return self.table.say(e);
         };
         // The optional part stays: it names what was assumed
-        wording(p, &f.params, &|k| self.echo(&e.args()[f.prefix.len() + k]))
+        wording(p, &f.params, &|k| e.args().get(f.prefix.len() + k).map_or(String::new(), |a| self.echo(a)))
     }
     /// The one place of a phrase that did not get what it needs, as a sentence.
     pub fn misfit(&self, raw: &str) -> Option<String> {

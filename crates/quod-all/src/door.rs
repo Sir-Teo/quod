@@ -20,11 +20,12 @@ pub fn open(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Ask
     let named = ["maths:", "math:", "facts:", "everyday:"].iter().any(|n| text.trim_start().to_lowercase().starts_with(n));
     let mine = if named || text.contains('\n') || text.len() > 400 { None } else { Some(s.ask(text)).filter(|p| !p.answers.is_empty()) };
     let Some(p) = mine else { return (quod_ask::open(text, cx, brain), By::Before) };
-    let leads = p.answers.first().map_or("", |a| owner(s, &a.reading));
+    let leads = p.answers.first().map_or(["", ""], |a| [owner(s, &a.reading), a.reading.form.map_or("", |k| s.reader.table.forms[k].name)]);
     // Nobody else knows numbers with an error: "2.30 +- 0.05" was a sum there
     let errors = p.answers.iter().any(|a| a.reading.expr.any(&mut |t| t.head_name() == Some("Around")));
-    let older = !errors && crate::OLDER.lines().any(|l| l.split('\t').next() == Some(leads));
-    if errors || !older && p.answers.iter().any(|a| a.line.record.value().is_ok()) {
+    let code = p.answers.iter().any(|a| a.reading.lang == quod_host::read::CODE);
+    let older = !errors && !code && crate::OLDER.lines().filter_map(|l| l.split('\t').next()).any(|o| leads.contains(&o));
+    if errors || code || !older && p.answers.iter().any(|a| a.line.record.value().is_ok()) {
         return (Asked::done(show(s, &p)), By::Areas);
     }
     // Understood and not answered, or not as well: perhaps the older readers can.
@@ -39,17 +40,24 @@ pub fn reading(s: &System, text: &str, cx: &Context, brain: &dyn Brain, units: u
         _ => quod_ask::reading(text, cx, brain, units),
     }
 }
-/// The picture after handle `k` was dragged to a place in its markup, and the thing it shows now, as a question.
-pub fn pull(s: &System, source: &str, k: usize, to: [f64; 2]) -> Result<(String, Card), String> {
+/// A picture after one of its handles was dragged.
+pub struct Pulled {
+    pub card: Card,
+    /// What it shows now, in words, and the call that gives the whole page about it.
+    pub says: String,
+    pub query: String,
+}
+/// Handle `k` was dragged to a place in the markup.
+pub fn pull(s: &System, source: &str, k: usize, to: [f64; 2]) -> Result<Pulled, String> {
     let e = quod_expr::parse(source).map_err(|e| e.msg)?;
     let Some([call, e]) = e.args_of("List") else { return Err("This is no picture".into()) };
     let change = quod_host::draw::pulled(e, k, quod_host::draw::place(e, WIDTH, to).ok_or("This is no picture")?).ok_or("There is nothing to drag here")?;
     let r = s.kernel().answer(&change, page::limits(10_000_000));
-    let call = quod_host::draw::redraw(call, r.value().map_err(|e| e.text.clone())?).ok_or("This picture stands for nothing that can change")?;
+    let rules = r.value().map_err(|e| e.text.clone())?;
+    let call = quod_host::draw::redraw(call, rules).ok_or("This picture stands for nothing that can change")?;
     let r = s.kernel().answer(&call, page::limits(100_000_000));
     let v = r.value().map_err(|e| e.text.clone())?;
-    let thing = call.args().first().map_or(String::new(), |t| t.to_string());
-    Ok((thing, picture("Picture", &call, v).ok_or("This gives no picture")?))
+    Ok(Pulled { card: picture(s, "Picture", &call, v).ok_or("This gives no picture")?, says: s.reader.echo(&call), query: quod_host::draw::about(rules).unwrap_or(&call).to_string() })
 }
 fn owner(s: &System, r: &quod_host::read::Reading) -> &'static str {
     let t = &s.reader.table;
@@ -59,19 +67,20 @@ fn area(s: &System, r: &quod_host::read::Reading) -> &'static str {
     let name = owner(s, r);
     s.reader.table.areas.iter().find(|a| a.name == name).map_or("", |a| a.title)
 }
-fn picture(title: &str, call: &Expr, v: &Expr) -> Option<Card> {
-    let svg = quod_host::draw::svg(v, WIDTH)?;
+fn picture(s: &System, title: &str, call: &Expr, v: &Expr) -> Option<Card> {
+    let svg = quod_host::draw::svg(v, WIDTH, &|e| s.reader.table.say(e))?;
     let handles = v.args()[2].len();
     // The shapes are in the markup already. What dragging needs is the rest, and the call that drew it.
     let source = Expr::list(vec![call.clone(), Expr::call("Drawing", vec![Expr::list(vec![]), v.args()[1].clone(), v.args()[2].clone()])]);
     Some(Card::new("picture", title, Body::Drawing { svg, source: if handles > 0 { source.to_string() } else { String::new() }, handles }))
 }
 /// Rules that are entries say what they are; the kernel's own have their sentences elsewhere.
-fn working(t: &quod_host::table::Table, v: &[quod_kernel::Step]) -> Vec<Step> {
+fn working(s: &System, v: &[quod_kernel::Step]) -> Vec<Step> {
+    let t = &s.reader.table;
     let mut out = vec![];
     for x in v {
-        let (say, from) = if x.rule == "solve-for" { (format!("In SI units, use ⟦{}⟧", x.from), None) } else if let Some(r) = t.rules.get(x.rule) { (capital(r.usage), Some(Piece::from(&x.from))) } else { continue };
-        out.push(Step { say, from, math: Some(Piece::from(&x.to)), checked: false, steps: working(t, &x.inner) });
+        let (say, from) = if x.rule == "solve-for" { (format!("Use ⟦{}⟧", x.from), None) } else if let Some(r) = t.rules.get(x.rule) { (capital(r.usage), Some(Piece::from(&x.from))) } else { continue };
+        out.push(Step { say, from, math: Some(match x.to.args_of("Equal").filter(|_| x.rule == "solve-for") { Some([a, b]) if b.any(&mut |t| t.head_name() == Some("Quantity")) => format!("{a} = {}", t.say(b)).into(), _ => Piece::from(&x.to) }), checked: false, steps: working(s, &x.inner) });
     }
     out
 }
@@ -156,7 +165,7 @@ fn show(s: &System, p: &page::Page) -> Page {
             return out;
         }
     };
-    match picture(&a.says, &a.line.code, v) {
+    match picture(s, &a.says, &a.line.code, v) {
         Some(c) => out.cards.push(c),
         None => {
             let decimal = a.cards.iter().find(|c| c.title == "As a decimal").and_then(|c| c.record.value().ok()).map(|d| t.say(&rounded(d, 9)));
@@ -169,7 +178,7 @@ fn show(s: &System, p: &page::Page) -> Page {
             out.answer = Some(Answer { title, lines, value: Some(v.clone()), decimal, unit: None, grade: Grade::recorded(rec), reason: reason(rec).into(), conditions });
         }
     }
-    let steps = working(t, rec.steps());
+    let steps = working(s, rec.steps());
     if !steps.is_empty() {
         out.cards.push(Card::new("steps", "Working", Body::Steps(steps)));
     }
@@ -179,7 +188,7 @@ fn show(s: &System, p: &page::Page) -> Page {
     let (mut rows, mut notes) = (vec![], rec.notes().to_vec());
     for c in a.cards.iter().filter(|c| c.title != "As a decimal") {
         let Ok(v) = c.record.value() else { continue };
-        match picture(&c.title, &c.code, v) {
+        match picture(s, &c.title, &c.code, v) {
             Some(c) => out.cards.push(c),
             None => rows.push(Row { label: c.title.clone(), value: piece(s, v), grade: Grade::recorded(&c.record), query: c.next.clone() }),
         }

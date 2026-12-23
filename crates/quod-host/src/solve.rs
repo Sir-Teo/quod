@@ -147,7 +147,20 @@ pub fn solve(cx: &mut Cx, t: &Table, f: &Form, l: &Laws, given: Vec<(usize, Expr
     }
     let end = ends.swap_remove(0);
     end.notes.into_iter().for_each(|n| cx.note(n));
-    end.steps.into_iter().for_each(|s| cx.step(s));
+    // Only the steps that lead to what was asked for: from the last one back
+    let mut needed = want.map(|k| vec![Expr::sym(names[k])]);
+    let mut steps: Vec<Step> = end.steps.into_iter().rev().filter(|s| needed.as_mut().is_none_or(|n| { let on = n.contains(&s.to.args()[0]); if on { n.extend(s.from.variables()) } on })).collect();
+    while let Some(mut s) = steps.pop() {
+        // The formula as its author wrote it, and the value in the units of the question
+        if let Some(j) = l.equations.iter().position(|q| s.from.args() == [q.0.clone(), q.1.clone()]) {
+            let raw = &l.raw[j];
+            s.from = if raw.args_of("Equal").is_some() { raw.clone() } else { call("Equal", vec![l.equations[j].0.clone(), raw.clone()]) };
+        }
+        if let Some(k) = names.iter().position(|n| s.to.args()[0].is_sym(n)) {
+            s.to = call("Equal", vec![s.to.args()[0].clone(), look.show(cx, t, l, l.letters[k].kind, &s.to.args()[1])?]);
+        }
+        cx.step(s);
+    }
     for p in end.needs {
         cx.need(p)?;
     }

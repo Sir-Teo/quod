@@ -145,6 +145,11 @@ pre { margin: 0; font: 15px/1.55 var(--code); white-space: pre-wrap; overflow-wr
 .line .set { stroke: var(--s1); stroke-width: 4; }
 .line circle { fill: var(--s1); stroke: var(--s1); stroke-width: 2; }
 .line circle.open { fill: var(--page); }
+.drawing { --faint: var(--wash); --ground: var(--page); --good: var(--proved); --bad: var(--error); --series1: var(--s1); --series2: var(--s2); --series3: var(--s3); --series4: var(--s4); --series5: var(--s5); --series6: var(--s6); --series7: var(--s7); --series8: var(--s8); max-width: 416px; }
+.drawing svg { display: block; width: 100%; height: auto; }
+.drawing text { font: 15px var(--book); }
+.drawing .handle { cursor: grab; touch-action: none; }
+.drawing .handle.held { cursor: grabbing; fill: var(--s1); }
 .line text { fill: var(--ink); font: 15px var(--book); text-anchor: middle; }
 .pending { grid-column: 2; min-height: 40px; padding: 14px 0; color: var(--dim); font-size: 15px; }
 #page > .pending { margin-left: var(--margin); }

@@ -56,7 +56,7 @@ fn main() {
         Some("draw") => {
             let p = s.ask(one);
             let all = p.answers.iter().flat_map(|a| std::iter::once(&a.line).chain(&a.cards));
-            match all.filter_map(|l| quod_host::draw::svg(l.record.value().ok()?, 400.0)).next() { Some(x) => println!("{x}"), None => println!("There is no picture") }
+            match all.filter_map(|l| quod_host::draw::svg(l.record.value().ok()?, 400.0, &|e| t.say(e))).next() { Some(x) => println!("{x}"), None => println!("There is no picture") }
         }
         _ => println!("ask, page, eval, help, complete, about, gate, teeth, review, lock, draw, credits or score"),
     }

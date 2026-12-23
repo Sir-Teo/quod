@@ -540,6 +540,7 @@ impl Entry {
 /// here. Rare ones, used by one area, are its own.
 pub const MEASURES: Area = Area::new("measures", "Kinds of quantity", &[
     Entry::measure("Length", "m", "length|distance", &[("3 m", "Quantity[3, \"m\"]")]).least("0"),
+    Entry::kind("Size", "a length, or a plain number where no units are used", is_size).read(read_size).samples(&[("3 m", "Quantity[3, \"m\"]"), ("3", "3")]),
     Entry::measure("Surface", "m^2", "area|surface", &[("6 m^2", "Quantity[6, \"m^2\"]")]).least("0"),
     Entry::measure("Volume", "m^3", "volume", &[("2 L", "Quantity[2, \"L\"]")]).least("0"),
     Entry::measure("Angle", "deg", "angle", &[("30 deg", "Quantity[30, \"deg\"]")]),
@@ -599,6 +600,13 @@ pub const MEASURES: Area = Area::new("measures", "Kinds of quantity", &[
     Entry::measure("MolarMass", "g/mol", "molar mass", &[("18 g/mol", "Quantity[18, \"g/mol\"]")]).least("0"),
     Entry::measure("Illuminance", "lx", "illuminance", &[("500 lx", "Quantity[500, \"lx\"]")]).least("0"),
 ]);
+fn read_size(t: &str) -> Option<Expr> {
+    unit::read(t).or_else(|| unit::exact(t))
+}
+/// In geometry a side may be 3 without anybody saying of what.
+fn is_size(e: &Expr) -> bool {
+    unit::of(e).is_some_and(|u| u.dim == unit::NONE && e.args_of("Quantity").is_none() || Some(u.dim) == unit::unit("m").map(|m| m.dim))
+}
 /// `Quantity[20, "degC"]` is a place on a scale. A difference is an amount of kelvin.
 fn no_scale(e: &Expr) -> bool {
     unit::of(e).is_some_and(|u| u.zero.is_zero())

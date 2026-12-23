@@ -1,7 +1,7 @@
 //! A page is a list of titles and expressions, each worked out by the kernel. So every line has its own grade, conditions
 //! and sources, an author of cards cannot claim anything, and the same lines are the cells of a notebook.
 use crate::read::{Reader, Reading};
-use crate::table::{slot, Fit};
+use crate::table::{slot, Does, Fit};
 use quod_expr::Expr;
 use quod_kernel::{Kernel, Record};
 use quod_num::work::Limits;
@@ -95,7 +95,8 @@ fn answer(r: &Reader, k: &Kernel, f: &Reading) -> Answer {
         // 25 Pi is exact, and 78.5398 is what somebody wants who measures
         let exact = |t: &Expr| (t.is_sym("Pi") || t.is_sym("E")) || t.head_name().is_some_and(|h| matches!(h, "Power" | "Sqrt" | "Log" | "ArcCos"));
         let number = (v.variables().is_empty() && !v.any(&mut |t| t.as_real().is_some()) && !v.head_name().is_some_and(|h| r.table.kind(h).is_ok() && h != "Quantity") && v.any(&mut |t| exact(t))).then(|| ("As a decimal".to_string(), Expr::call("N", vec![Expr::call("Slot", vec![Expr::from(1)])]), None));
-        for (title, card, next) in number.into_iter().chain(cards(r, f.form, v)) {
+        let law = f.form.map(|k| &r.table.forms[k]).filter(|f| matches!(f.does, Does::Relation(_) | Does::System(_)));
+        for (title, card, next) in number.into_iter().chain(cards(r, f.form.filter(|_| law.is_none()), v)) {
             let record = inner.answer(&slot(&card, &Expr::sym(NAME)), limits(100_000_000));
             // A card is there to help. What it cannot say is left out, not shown as an error.
             if record.value().is_ok() {
@@ -103,15 +104,26 @@ fn answer(r: &Reader, k: &Kernel, f: &Reading) -> Answer {
             }
         }
     }
-    // Beside the letter that was asked for, the others
-    let rest = match f.expr.args_of("SolveFor") {
-        Some([name, want, given]) if record.value().is_ok() => {
-            let all = inner.answer(&Expr::call("SolveFor", vec![name.clone(), given.clone()]), limits(100_000_000));
-            let rules: Vec<_> = all.value().map_or(&[][..], Expr::args).iter().filter_map(|x| x.args_of("Rule")).map(|x| (x[0].as_str().unwrap_or("").to_string(), x[1].clone())).collect();
-            rules.into_iter().filter(|x| want.as_str() != Some(&x.0) && Some(&x.1) != record.value().ok()).collect()
+    // Beside the letter that was asked for, the others. The cards of a system stand on all of its letters
+    let mut rest = vec![];
+    if let (Ok(_), Some([name, .., given]), Some(k)) = (record.value(), f.expr.args_of("SolveFor"), f.form) {
+        let all = inner.answer(&Expr::call("SolveFor", vec![name.clone(), given.clone()]), limits(100_000_000));
+        let found = |e: &Expr| -> Vec<(String, Expr)> { e.args().iter().filter_map(|x| x.args_of("Rule")).filter_map(|x| Some((x[0].as_str()?.to_string(), x[1].clone()))).collect() };
+        let mut known = all.value().map_or(vec![], found);
+        rest = if f.expr.args().len() == 3 { known.iter().filter(|x| f.expr.args()[1].as_str() != Some(&x.0) && Some(&x.1) != record.value().ok()).cloned().collect() } else { vec![] };
+        known.extend(found(given));
+        let form = &r.table.forms[k];
+        if let Does::Relation(l) | Does::System(l) = &form.does {
+            for (title, card) in form.entry.cards {
+                let put = |e: Expr| known.iter().filter_map(|(n, v)| Some((l.letters[l.find(n)?].name, v))).fold(e, |e, (n, v)| e.subst_raw(&Expr::sym(n), v));
+                let Some(code) = quod_expr::parse(card).ok().map(put) else { continue };
+                let record = inner.answer(&code, limits(100_000_000));
+                if record.value().is_ok_and(|v| *v != code) {
+                    lines.push(Line { title: title.to_string(), code, record, next: None });
+                }
+            }
         }
-        _ => vec![],
-    };
+    }
     Answer { rest, says: r.echo(&f.expr), label: label(r, f), line: Line { title: "Answer".into(), code: f.expr.clone(), record, next: None }, reading: f.clone(), cards: lines, also: vec![] }
 }
 /// What there is to say about a value, from the entry that made it, its kind, and kinds that it can stand in for.

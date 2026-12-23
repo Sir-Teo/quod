@@ -9,6 +9,7 @@ license.workspace = true
 quod-expr.workspace = true
 quod-engine.workspace = true
 quod-ask.workspace = true
+quod-all.workspace = true
 quod-kernel.workspace = true
 quod-bridge.workspace = true
 
