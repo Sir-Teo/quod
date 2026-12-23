@@ -90,3 +90,9 @@ CharacteristicPolynomial[Table[Mod[i j,13],{i,14},{j,14}],x]/.x->13	?value	-2210
 Sum[k,{k,3,n}]/.n->1	?value	0
 Integrate[Cos[a x],x]/.a->0	?value	x
 Sum[x^k,{k,0,n}]/.{x->1,n->5}	?value	6
+Limit[Floor[x^2-1]+2x^2,x->1,Direction->"FromBelow"]	?value	1
+Limit[Sign[-2/x+1/x^2],x->Infinity]	?value	-1
+Limit[Max[Abs[x^2-1],Floor[x^2]],x->1,Direction->"FromBelow"]	?value	0
+Assuming[a==0,Integrate[Cos[a x],x]]	?value	x
+Assuming[a==0&&n==2,Integrate[x^n+a,x]]	?value	x^3/3
+Integrate[x Sum[a,{a,1,3}],x]/.a->2	?value	3x^2

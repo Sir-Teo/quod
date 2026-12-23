@@ -52,7 +52,12 @@ impl Ser {
             };
             if v.is_int(0) { t.remove(k); } else { t.insert(k.clone(), v); }
         }
-        Ser { t, order: min_o(self.order.clone(), o.order.clone()) }
+        let order = min_o(self.order.clone(), o.order.clone());
+        if let Some(n) = &order {
+            // A term beyond the order of the sum would look like the first one: x + x^2 + O(x) is not x^2.
+            t.retain(|k, _| k < n);
+        }
+        Ser { t, order }
     }
     fn scale(&self, c: &Expr) -> Ser {
         if c.is_int(0) {

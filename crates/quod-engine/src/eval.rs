@@ -148,6 +148,11 @@ impl<'h> Engine<'h> {
                 return Ok(v);
             }
         }
+        if let ("Assuming", [c, body]) = (name, a) {
+            if let Some(v) = self.numbers_assumed(c, body)? {
+                return Ok(v);
+            }
+        }
         let ready = self.prepared(name, a)?;
         let mut args = ready.unwrap_or_else(|| Vec::with_capacity(a.len()));
         for (k, x) in a.iter().enumerate().skip(args.len()) {
@@ -466,17 +471,31 @@ impl<'h> Engine<'h> {
         }
         let r = self.eval(r)?;
         let rules = r.args_of("List").unwrap_or(std::slice::from_ref(&r));
-        let own: Vec<&Expr> = f.args()[1..].iter().filter_map(|s| s.args_of("List").map_or(Some(s), |v| v.first())).collect();
         let mut g = f.clone();
         for t in rules {
             let Some([p, v]) = t.args_of("Rule") else { return Ok(None) };
-            if p.as_sym().is_none() || !v.is_number() || own.contains(&p) || self.has_value(p) {
+            if p.as_sym().is_none() || !v.is_number() || own_name(f, p) || self.has_value(p) {
                 return Ok(None);
             }
             g = g.subst_raw(p, v);
         }
         let v = self.eval(&g)?;
         Ok(Some(v).filter(|v| !is_unevaluated(v)))
+    }
+    /// `Assuming[a == 0, ...]`: a name that is said to be a number is that number, before a formula for every `a` is found.
+    fn numbers_assumed(&mut self, c: &Expr, body: &Expr) -> Result<Option<Expr>, Stop> {
+        if self.host.is_some() {
+            return self.ask(&Expr::call("Assuming", vec![c.clone(), body.clone()])).transpose();
+        }
+        let c = self.eval(c)?;
+        let mut g = body.clone();
+        for t in c.args_of("And").or(c.args_of("List")).unwrap_or(std::slice::from_ref(&c)) {
+            match t.args_of("Equal") {
+                Some([p, v]) if p.as_sym().is_some() && v.is_number() && !own_name(body, p) && !self.has_value(p) => g = g.subst_raw(p, v),
+                _ => return Ok(None),
+            }
+        }
+        self.eval(&g).map(Some)
     }
     fn no_value(&mut self, x: &Expr) -> Result<(), Stop> {
         if !self.has_value(x) {
@@ -1635,6 +1654,7 @@ const BUILTINS: &[(&str, u8, u8, Kind)] = &[
     ("Sin Cos Tan Cot Sec Csc ArcSin ArcCos Sinh Cosh Tanh ArcSinh ArcCosh ArcTanh Exp Sqrt Cbrt Abs Sign IntegerPart FractionalPart Factorial Re Im Conjugate Arg Minus", 1, 1, Function),
     ("ArcTan Log Floor Ceiling Round Gamma Fibonacci Erf", 1, 2, Function),
     ("Binomial Subtract Divide Divisible", 2, 2, Function),
+    ("Assuming", 2, 2, Operation),
     ("Mod Quotient", 2, 3, Function),
     ("PowerMod", 3, 3, Function),
     ("Plus Times GCD LCM Max Min", 0, ANY, Function),
@@ -1676,8 +1696,17 @@ const BUILTINS: &[(&str, u8, u8, Kind)] = &[
     ("Break Continue", 0, 0, Structure),
     ("RandomInteger RandomReal", 0, 2, Structure),
 ];
+/// Does some call in `e` have `x` as a variable of its own: `D[f, x]`, `Sum[f, {x, a, b}]`, `Limit[f, x -> a]`?
+fn own_name(e: &Expr, x: &Expr) -> bool {
+    let first = |t: &Expr| t == x || t.args_of("List").or(t.args_of("Rule")).and_then(|v| v.first()) == Some(x);
+    e.any(&mut |t| match t.head_name() {
+        None | Some("List" | "Rule" | "Plus" | "Times" | "Power") => false,
+        Some("Function" | "Module" | "Block" | "With") => t.contains(x),
+        Some(_) => t.args().iter().skip(1).any(first),
+    })
+}
 /// Operations that Quod does not have yet. Left in a result, they mean nothing was computed.
-const NOT_YET: &str = "Minimize Maximize NMinimize NMaximize MinValue MaxValue ArgMin ArgMax FindMinimum FindMaximum NDSolve NDSolveValue DSolveValue RSolve RecurrenceTable Assuming Refine FunctionExpand ComplexExpand PowerExpand LaplaceTransform InverseLaplaceTransform FourierTransform InverseFourierTransform ZTransform Residue FindInstance Resolve Eliminate SolveAlways NSum NProduct NLimit Fit FindFit Interpolation Expectation Probability Plot3D ContourPlot ParametricPlot ListPlot Manipulate";
+const NOT_YET: &str = "Minimize Maximize NMinimize NMaximize MinValue MaxValue ArgMin ArgMax FindMinimum FindMaximum NDSolve NDSolveValue DSolveValue RSolve RecurrenceTable Refine FunctionExpand ComplexExpand PowerExpand LaplaceTransform InverseLaplaceTransform FourierTransform InverseFourierTransform ZTransform Residue FindInstance Resolve Eliminate SolveAlways NSum NProduct NLimit Fit FindFit Interpolation Expectation Probability Plot3D ContourPlot ParametricPlot ListPlot Manipulate";
 /// Mathematical functions Quod has no rules for; a derivative of one is not a result.
 const FOREIGN: &str = "Zeta BesselJ BesselY BesselI BesselK Erfc Erfi PolyLog LogGamma Beta Hypergeometric2F1 Hypergeometric1F1 LegendreP ChebyshevT ChebyshevU HermiteH LaguerreL AiryAi AiryBi ExpIntegralEi ExpIntegralE SinIntegral CosIntegral EllipticK EllipticE EllipticF ProductLog PolyGamma Digamma StruveH FresnelS FresnelC LerchPhi DirichletEta HarmonicNumber";
 fn table() -> &'static HashMap<&'static str, (u8, u8, Kind)> {
