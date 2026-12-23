@@ -2,6 +2,7 @@
 //!
 //! As in the Wolfram Language, everything is either an atom or `head[args...]`.
 #![forbid(unsafe_code)]
+mod assoc;
 mod expr;
 mod layout;
 mod parse;
@@ -9,7 +10,8 @@ mod print;
 #[path = "sym.rs"]
 mod symbol;
 pub mod wire;
-pub use expr::{call_hash, cmp, flag, into_args, symbol_bit, Assoc, Data, Expr, Leaf, Node, Packed, Source, MOST_DIGITS, MOST_DIMENSIONS};
+pub use assoc::Assoc;
+pub use expr::{call_hash, cmp, flag, into_args, symbol_bit, Data, Expr, Leaf, Node, Packed, Source, MOST_DIGITS, MOST_DIMENSIONS};
 pub use layout::{layout, to_mathml, to_tex, MBox};
 pub use parse::{parse, parse_math, parse_words, ParseError};
 pub use print::LONGEST_TEXT;

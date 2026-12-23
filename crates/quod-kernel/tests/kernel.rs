@@ -19,14 +19,19 @@ fn all(t: &[(&str, &str)]) {
 #[test]
 fn table_examples() {
     let r = Registry::new(&[]).unwrap();
+    let mut bad = vec![];
     for f in r.all() {
-        let (i, o): (Vec<&str>, Vec<&str>) = f.shown().iter().copied().unzip();
-        for (i, o) in i.iter().zip(o) {
-            assert_eq!(session().input(i).unwrap().value().unwrap().to_string(), quod_expr::parse(o).map(|e| run(&mut session(), &e.to_string())).unwrap(), "{i}");
+        for (i, o) in f.shown() {
+            let got = session().input(i).and_then(|r| r.value().map(|v| v.to_string()).map_err(|r| r.text.clone())).unwrap_or_else(|e| e);
+            let want = quod_expr::parse(o).map(|e| run(&mut session(), &e.to_string())).unwrap();
+            if got != want {
+                bad.push(format!("{i}\n   want {want}\n   got  {got}"));
+            }
         }
         assert!(!f.usage().is_empty());
     }
-    assert_eq!(r.complete("whi"), ["Which", "While"]);
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+    assert_eq!(r.complete("whi")[..2], ["Which", "While"]);
 }
 #[test]
 fn definitions() {

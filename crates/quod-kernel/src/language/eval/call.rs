@@ -10,6 +10,9 @@ impl Kernel {
         let (has_domain, binds) = (!f.domain.is_empty(), f.binds);
         // Rules by which numbers are computed, and searches, take what they do not know for an unknown number.
         let looks = matches!(imp, Imp::Run(..)) && f.attrs & (attr::NUMERIC | attr::GENERIC) == 0;
+        if n == 1 && lo > 1 && f.attrs & (attr::OPERATOR | attr::OPERATOR_LAST) != 0 {
+            return Ok(self.rebuild(Expr::symbol(h), Some(&e), base));
+        }
         if n < lo || n > hi {
             let want = if lo == hi { format!("{lo}") } else if hi == usize::MAX { format!("at least {lo}") } else { format!("{lo} to {hi}") };
             return self.cx.refuse(Kind::Input, format!("{h} takes {want} argument{} but was given {n}", if want == "1" || want == "at least 1" { "" } else { "s" }));

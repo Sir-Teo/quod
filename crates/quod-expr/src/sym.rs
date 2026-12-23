@@ -167,4 +167,6 @@ symbols! {
     CLEAR_ATTRIBUTES "ClearAttributes", PROTECT "Protect", UNPROTECT "Unprotect", MESSAGE_NAME "MessageName", PRE_INCREMENT "PreIncrement", PRE_DECREMENT "PreDecrement",
     PRODUCT "Product", CHECK "Check", QUIET "Quiet", REPLACE "Replace", LATE "Late$", FIT "Fit$", FAIL "Fail$", NESTED "Nested$",
     COMPOSITION "Composition", RIGHT_COMPOSITION "RightComposition", IDENTITY "Identity",
+    APPEND_TO "AppendTo", PREPEND_TO "PrependTo", ASSOCIATE_TO "AssociateTo", KEY_DROP_FROM "KeyDropFrom", PREPEND "Prepend", STRING_JOIN "StringJoin", KEY "Key",
+    MISSING "Missing", UP_TO "UpTo", NONE "None",
 }

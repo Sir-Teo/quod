@@ -60,12 +60,15 @@ pub(crate) struct State {
     pub level: u32,
     /// A value could not be had. If the built-in goes on regardless, its result is not used.
     pub failed: Option<Stop>,
+    /// What the value that a `Resume` was waiting for depends on, element by element. What it does not take is joined into
+    /// its result.
+    pub came: Prov,
     /// What every result of machine arithmetic depends on: one object, so that joining it costs a look at an address.
     pub machine: Prov,
 }
 impl State {
     pub fn new(reg: Option<Arc<Registry>>) -> State {
-        State { facts: Assumptions::new(), reg, used: Prov::NONE, todo: vec![], notes: vec![], noted: 0, steps: None, behind: Prov::NONE, base: 0, level: 0, failed: None, machine: Prov::basis_of(Basis::Machine) }
+        State { facts: Assumptions::new(), reg, used: Prov::NONE, todo: vec![], notes: vec![], noted: 0, steps: None, behind: Prov::NONE, base: 0, level: 0, failed: None, came: Prov::NONE, machine: Prov::basis_of(Basis::Machine) }
     }
     pub fn refuse<T>(&self, kind: Kind, text: impl Into<String>) -> R<T> {
         Err(Stop::Refuse(Refusal { kind, text: text.into(), at: None }))
@@ -215,11 +218,11 @@ impl<'k> Cx<'k> {
         quod_expr::is_constant_sym(s) || self.st().reg.as_ref().is_some_and(|r| r.get(s).is_some())
     }
     /// A name that the user has given no value, an `If`, `Which` or `Switch` that could not be decided, or a call such as
-    /// `Cases[x, _]`: nothing is known about it, not even that it has no parts. It may stand for a list, so a function that
-    /// looks at the parts of its argument leaves such a call as it is.
+    /// `Range[n]` or `Cases[x, _]`: nothing is known about it, not even that it has no parts. It may stand for a list, so a
+    /// function that looks at the parts of its argument leaves such a call as it is.
     pub fn is_open(&self, e: &Expr) -> bool {
         let stands = |s| is_branch(s) || self.st().reg.as_ref().and_then(|r| r.get(s)).is_some_and(|f| f.attrs & attr::STANDS != 0);
-        e.as_sym().is_some_and(|s| !self.is_built_in(s)) || e.head_sym().is_some_and(stands)
+        e.as_sym().is_some_and(|s| !self.is_built_in(s)) || e.as_assoc().is_none() && e.head_sym().is_some_and(stands)
     }
     /// Charge work. One unit is about one 64-bit multiplication.
     pub fn spend(&self, n: u64) -> R<()> {
@@ -297,6 +300,14 @@ impl<'k> Cx<'k> {
         let st = self.st_mut();
         let p = if b == Basis::Machine { st.machine.clone() } else { Prov::basis_of(b) };
         st.used.join(&p);
+    }
+    /// The result depends on `p`, element by element where `p` says so and the result is a list of that length.
+    pub(crate) fn owes(&mut self, p: &Prov) {
+        self.st_mut().used.join(p);
+    }
+    /// In a `Resume`: what the value depends on. The caller now has to see to it that the result says so.
+    pub(crate) fn came(&mut self) -> Prov {
+        std::mem::take(&mut self.st_mut().came)
     }
     /// The result came out of machine arithmetic.
     pub fn machine(&mut self) {

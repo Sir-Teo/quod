@@ -421,7 +421,7 @@ impl World {
     }
     fn built_in(&self, h: &str, a: &[Expr], e: &Expr) -> V {
         let null = || Ok(Expr::null());
-        let free = |x: &Expr| x.as_sym().map_or(matches!(name(x), "Cases" | "Count" | "DeleteCases" | "MemberQ"), |s| ![sym::NULL, sym::TRUE, sym::FALSE].contains(&s));
+        let free = |x: &Expr| x.as_sym().map_or(matches!(name(x), "Map" | "Cases" | "Count" | "DeleteCases" | "MemberQ"), |s| ![sym::NULL, sym::TRUE, sym::FALSE].contains(&s));
         let branch = |x: &Expr| matches!(name(x), "If" | "Which" | "Switch");
         match (h, a) {
             ("Sequence", [x]) => Ok(x.clone()),

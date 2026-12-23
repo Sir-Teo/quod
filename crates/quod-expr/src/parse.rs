@@ -280,9 +280,11 @@ impl Lexer<'_> {
                 self.i += n;
                 return Ok(());
             }
-            c => (1, Some(c)),
+            // `\"` and `\\`. A letter would lose its backslash, and "\d" in a regular expression would mean a d.
+            c if !c.is_alphanumeric() => (1, Some(c)),
+            _ => (1, None),
         };
-        let Some(x) = x else { return self.err("This is not a character. Write \\\\ for a backslash") };
+        let Some(x) = x else { return self.err(format!("\\{c} is not a character. Write \\\\ for a backslash")) };
         out.push(x);
         self.i += n;
         Ok(())
@@ -1603,6 +1605,10 @@ mod tests {
     }
     #[test]
     fn errors_are_reported_not_panicked() {
+        for s in [r#""\d""#, r#""\w+""#, r#""\:12""#] {
+            assert!(parse(s).unwrap_err().msg.contains("Write \\\\ for a backslash"), "{s}");
+        }
+        assert_eq!(parse(r#""\\d\"""#).unwrap().as_str(), Some(r#"\d""#));
         for s in ["", "(", "1+", ")", "f[", "\"abc", "x y z ]", "²", "sin", "{1,", "@", "1..2", "|x"] {
             let _ = parse(s);
             assert!(parse_math(s).is_err() || s == "1..2", "{s}");

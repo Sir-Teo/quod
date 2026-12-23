@@ -32,7 +32,7 @@ v12		147573952589676412928	x=1;While[x<10^20,x=2x];x
 v14		ComplexInfinity	Table[1./(i-5),{i,20}][[5]]
 v15		0.	Table[Log[i-3.],{i,20}][[4]]
 v16		True	t=0.;Do[t=t+0.1,{i,10}];t==1.
-v21	5	3	Table[Max[i,3],{i,20}][[1]]
+v21		3	Table[Max[i,3],{i,20}][[1]]
 v22		500000500000	Sum[i,{i,10^6}]
 v24		ComplexInfinity	Table[i/0.,{i,20}][[3]]
 v25	5	True	Table[0.*i,{i,20}]==Table[0,{i,20}]

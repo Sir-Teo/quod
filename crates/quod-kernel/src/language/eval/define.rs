@@ -67,6 +67,17 @@ impl Kernel {
         let (l, q) = self.closed(left(e))?;
         self.prov.join(&q);
         let h = e.head_sym().unwrap();
+        let grows = matches!(h, sym::APPEND_TO | sym::PREPEND_TO | sym::ASSOCIATE_TO | sym::KEY_DROP_FROM | sym::STRING_JOIN);
+        if let Some((s, specs)) = self.place(&l).filter(|_| grows || matches!(h, sym::SET | sym::SET_DELAYED | sym::UNSET)) {
+            let p = std::mem::take(&mut self.prov);
+            self.vals.push(r);
+            self.vprov.push(p);
+            self.push(Frame::Change { e: e.clone(), s })?;
+            return Ok(Act::Eval(Expr::of(sym::SLOTS, specs)));
+        }
+        if grows {
+            return self.change_elsewhere(e, l, r);
+        }
         let tag = match h {
             sym::TAGSET | sym::TAGSET_DELAYED | sym::TAG_UNSET => match self.name(&e.args()[0]) {
                 None => return self.cx.refuse(Kind::Input, format!("{} is not a name that could keep a definition", e.args()[0])),

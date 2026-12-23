@@ -9,6 +9,9 @@
 //!
 //! `waits` is empty for cases that must pass. A number is the work package of docs/FOUNDATION.md that will make the case
 //! pass; until then it has to fail, and the test complains when it does not. Then empty the field.
+//!
+//! `QUOD_CASES=file cargo test --test semantics` tries the cases in another file instead, for example many random ones from
+//! scripts/random-data.py.
 use quod_expr::Expr;
 use quod_kernel::session;
 use quod_num::work::Limits;
@@ -25,17 +28,20 @@ fn last(inputs: &[&str]) -> Result<Expr, String> {
     }
     out
 }
-const FILES: [&str; 5] = [
+const FILES: [&str; 6] = [
     include_str!("semantics/language.tsv"),
     include_str!("semantics/wolfram.tsv"),
     include_str!("semantics/data.tsv"),
     include_str!("semantics/arithmetic.tsv"),
     include_str!("semantics/assume.tsv"),
+    include_str!("semantics/random.tsv"),
 ];
 #[test]
 fn cases() {
     let (mut wrong, mut early, mut done, mut waiting) = (vec![], vec![], 0, 0);
-    for line in FILES.iter().flat_map(|f| f.lines()).filter(|l| !l.starts_with('#')) {
+    let other = std::env::var("QUOD_CASES").ok().map(|f| std::fs::read_to_string(f).expect("a readable file"));
+    let files = other.as_deref().map_or(FILES.to_vec(), |f| vec![f]);
+    for line in files.iter().flat_map(|f| f.lines()).filter(|l| !l.starts_with('#')) {
         let f: Vec<&str> = line.split('\t').collect();
         let [name, waits, want, inputs @ ..] = &f[..] else { panic!("this line has too few fields: {line}") };
         assert!(!inputs.is_empty() && (waits.is_empty() || waits.parse::<u32>().is_ok()), "{line}");
@@ -62,5 +68,5 @@ fn cases() {
     println!("{done} cases pass, {waiting} wait for later work");
     assert!(wrong.is_empty() && early.is_empty(), "\n{}", [wrong, early].concat().join("\n"));
     // Cases are added, never dropped.
-    assert!(done + waiting >= 540, "only {} cases are left", done + waiting);
+    assert!(other.is_some() || done + waiting >= 2646, "only {} cases are left", done + waiting);
 }

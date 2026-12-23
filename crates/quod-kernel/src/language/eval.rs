@@ -5,6 +5,7 @@
 //! no value shows: `path`, what decided which part of this input runs at all, and `open`, what the evaluation in progress
 //! depends on and its value will be told when it is there. Whatever is assigned depends on both.
 use crate::cx::{State, Stop, R};
+use crate::data::seq::pack;
 use crate::language::defs::{Defs, Rule, Serials, Simple, Spread, SymDef};
 use crate::assume::facts::{Assumptions, Truth};
 use crate::language::fit::{Fit, Now};
@@ -15,7 +16,7 @@ use crate::prov::{given, guard, Basis, Cond, Guarded, Prov, Val, Why};
 use crate::registry::{attr, Found, Imp, Out, Registry, Resume};
 use crate::{Cx, Kind, Refusal};
 use quod_check::Proof;
-use quod_expr::{call_hash, flag, sym, Data, Expr, Sym};
+use quod_expr::{call_hash, flag, sym, Expr, Sym};
 use quod_num::work;
 use std::collections::{HashMap, HashSet};
 use std::hash::BuildHasherDefault;
@@ -28,6 +29,7 @@ mod effects;
 mod rules;
 mod sets;
 mod symbols;
+mod update;
 pub(crate) use sets::Set;
 
 type Rules = Arc<Vec<Arc<Rule>>>;
@@ -144,6 +146,8 @@ enum Frame {
     AndOr { e: Expr, i: u32, base: u32, open: Prov, ver: u64 },
     Set { e: Expr },
     SetTo { e: Expr },
+    /// Where in the value of `s` the assignment `e` changes something is being evaluated.
+    Change { e: Expr, s: Sym },
     Each(Box<Each>),
     /// The left side was `Evaluate[...]`; the value `r` is there.
     Left(Box<(Expr, Expr, Prov)>),
@@ -555,11 +559,11 @@ impl Kernel {
     }
     /// `v` with conditions `p`, to be evaluated so that they are looked at again. Element by element where possible.
     fn again(&self, v: Expr, p: Prov) -> Expr {
-        if p.has_parts() && v.is_list() {
+        if p.has_parts() && (v.is_list() || v.as_assoc().is_some()) {
             work::spend(8 * v.len() as u64);
             let l = p.level();
             // What the list itself depends on, how many elements it has for instance, is no matter of the elements.
-            let list = Expr::list((0..v.len()).map(|k| guard(v.at(k).unwrap(), p.own(k))).collect());
+            let list = v.with_args((0..v.len()).map(|k| guard(v.at(k).unwrap(), p.own(k))).collect());
             return guard(list, l);
         }
         guard(v, p)
@@ -726,6 +730,12 @@ impl Kernel {
                 }
                 return self.beta(&f, base);
             }
+            if e.head().as_assoc().is_some() {
+                return self.key(base);
+            }
+            if let Some(r) = self.operator(e.head(), base) {
+                return Ok(r);
+            }
             if let Some(f) = e.head().head_sym().and_then(|s| self.reg.get(s)?.on_head) {
                 let h = e.head().clone();
                 let out = self.lend(base, |cx, a| f(cx, &h, a));
@@ -833,6 +843,9 @@ impl Kernel {
                 self.args(e, i as usize + 1, base as usize)
             }
             Frame::Head { e } => {
+                if v.as_assoc().is_some() {
+                    return self.keys(v, &e);
+                }
                 // Which function is called depends on this.
                 let p = std::mem::take(&mut self.prov).whole();
                 self.under(p)?;
@@ -965,6 +978,12 @@ impl Kernel {
             }
             Frame::Set { e } => self.assign(&e, v),
             Frame::SetTo { e } => self.set_to(&e, &v),
+            Frame::Change { e, s } => {
+                // `v` says where; the new value waits on the stack.
+                let new = Val::new(self.vals.pop().unwrap(), self.vprov.pop().unwrap());
+                let look = std::mem::take(&mut self.prov).whole();
+                self.change(&e, s, v.args(), new, look)
+            }
             Frame::Each(a) => {
                 self.prov = Prov::NONE;
                 self.each(a)
@@ -1061,11 +1080,17 @@ impl Kernel {
             }
             Frame::Native { r, mut acc, open } => {
                 self.open = open;
-                acc.join(&std::mem::take(&mut self.prov).whole());
-                self.cx.behind = acc.clone();
+                self.cx.came = std::mem::take(&mut self.prov);
+                let whole = acc.clone().and(&self.cx.came.whole());
+                self.cx.behind = whole.clone();
                 let looks = r.looks();
+                let some = !self.cx.came.is_none();
                 let out = self.lend(self.vals.len(), |cx, _| r.resume(cx, v));
                 self.cx.behind = Prov::NONE;
+                // Taken: then it says itself what depends on this.
+                if some && !std::mem::take(&mut self.cx.came).is_none() || out.is_err() {
+                    acc = whole;
+                }
                 self.finish(out, acc, looks)
             }
             Frame::Check(mut c) => {
@@ -1288,16 +1313,6 @@ impl Kernel {
         self.env.truncate(self.at);
         self.eprov.truncate(self.at);
         self.at = prev as usize;
-    }
-}
-/// A list, stored flat when all elements are machine integers, or all are machine reals.
-fn pack(v: Vec<Expr>) -> Expr {
-    if let Some(x) = v.iter().map(|e| e.as_i64()).collect::<Option<Vec<_>>>() {
-        return Expr::ints(x);
-    }
-    match v.iter().map(|e| e.as_real()).collect::<Option<Vec<_>>>() {
-        Some(x) => Expr::packed(vec![x.len()], Data::F64(x)),
-        None => Expr::list(v),
     }
 }
 /// How functions outside the evaluator use it.

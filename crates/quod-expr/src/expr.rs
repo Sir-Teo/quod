@@ -7,6 +7,7 @@
 //! Walking, comparing and hashing charge the meter themselves, about one unit for each part they look at, because no
 //! caller can know how many parts that will be. They always finish and are right; the caller finds out at its own next
 //! charge that the budget is gone.
+use crate::assoc::Assoc;
 use crate::symbol::{sym, Sym};
 use crate::{hash_int, mix};
 use quod_num::{work, Int, Rat};
@@ -124,7 +125,7 @@ impl Args {
     }
 }
 /// Beyond this depth, work on a node uses an explicit stack instead of recursion.
-const DEEP: u32 = 200;
+pub(crate) const DEEP: u32 = 200;
 /// Beyond this size, comparison remembers which shared pairs it has already seen.
 const BIG: u64 = 10_000;
 
@@ -135,16 +136,8 @@ impl Call {
         self.depth = 0;
     }
 }
-impl Assoc {
-    fn unlink(&mut self, todo: &mut Vec<Expr>) {
-        todo.extend(std::mem::take(&mut self.items).into_iter().flat_map(|(k, v)| [k, v]));
-        todo.extend(std::mem::take(&mut self.index).into_keys());
-        todo.extend(self.tree.take());
-        self.depth = 0;
-    }
-}
 /// Take deep values apart with a stack of our own, so that dropping one never overflows the native stack.
-fn take_apart(mut todo: Vec<Expr>) {
+pub(crate) fn take_apart(mut todo: Vec<Expr>) {
     while let Some(e) = todo.pop() {
         match e.0 {
             Raw::Call(c) if c.depth >= DEEP => {
@@ -162,15 +155,6 @@ fn take_apart(mut todo: Vec<Expr>) {
     }
 }
 impl Drop for Call {
-    fn drop(&mut self) {
-        if self.depth >= DEEP {
-            let mut todo = vec![];
-            self.unlink(&mut todo);
-            take_apart(todo);
-        }
-    }
-}
-impl Drop for Assoc {
     fn drop(&mut self) {
         if self.depth >= DEEP {
             let mut todo = vec![];
@@ -241,6 +225,16 @@ impl Packed {
         let extra = if let Data::Exact(v) = &self.data { v.iter().filter(|r| !r.is_int()).count() as u64 } else { 0 };
         1 + lists.sum::<u64>() + self.data.len() as u64 * one + extra
     }
+    /// To be changed: a copy, if it is used elsewhere too.
+    fn own(p: &mut Arc<Packed>) -> &mut Packed {
+        if Arc::get_mut(p).is_none() {
+            work::spend(p.data.len() as u64);
+            *p = Arc::new(Packed { shape: p.shape.clone(), data: p.data.clone(), tree: OnceLock::new(), hash: AtomicU64::new(0) });
+        }
+        let q = Arc::get_mut(p).expect("nobody else has it");
+        (q.tree, q.hash) = (OnceLock::new(), AtomicU64::new(0));
+        q
+    }
     fn at(&self, k: usize) -> Expr {
         if self.shape.len() == 1 {
             return self.data.get(k);
@@ -251,31 +245,6 @@ impl Packed {
     }
     fn tree(&self) -> &Expr {
         self.tree.get_or_init(|| Expr::call_node(Expr::symbol(sym::LIST), Args::new((0..self.shape[0]).map(|k| self.at(k)).collect())))
-    }
-}
-
-// ---------- associations ----------
-pub struct Assoc {
-    items: Vec<(Expr, Expr)>,
-    index: HashMap<Expr, u32>,
-    tree: OnceLock<Expr>,
-    bloom: u64,
-    size: u64,
-    depth: u32,
-    flags: u32,
-}
-impl Assoc {
-    pub fn get(&self, k: &Expr) -> Option<&Expr> {
-        self.index.get(k).map(|&i| &self.items[i as usize].1)
-    }
-    pub fn items(&self) -> &[(Expr, Expr)] {
-        &self.items
-    }
-    fn tree(&self) -> &Expr {
-        self.tree.get_or_init(|| {
-            let r = self.items.iter().map(|(k, v)| Expr::fn2(sym::RULE, k.clone(), v.clone())).collect();
-            Expr::call_node(Expr::symbol(sym::ASSOCIATION), Args::new(r))
-        })
     }
 }
 
@@ -536,25 +505,7 @@ impl Expr {
     }
     /// Later values replace earlier ones for the same key.
     pub fn association(it: impl IntoIterator<Item = (Expr, Expr)>) -> Expr {
-        let (mut items, mut index): (Vec<(Expr, Expr)>, HashMap<Expr, u32>) = (vec![], HashMap::new());
-        for (k, v) in it {
-            match index.get(&k) {
-                Some(&i) => items[i as usize].1 = v,
-                None => {
-                    index.insert(k.clone(), items.len() as u32);
-                    items.push((k, v));
-                }
-            }
-        }
-        // The same facts as those of `Association[k -> v, ...]`.
-        let (mut bloom, mut size, mut depth, mut flags) = (0, 1u64, 0, 0);
-        for (k, v) in &items {
-            bloom |= k.bloom() | v.bloom();
-            size = size.saturating_add(1).saturating_add(k.size()).saturating_add(v.size());
-            depth = depth.max(k.depth().max(v.depth()).saturating_add(1));
-            flags |= k.flags() | v.flags();
-        }
-        Expr(Raw::Assoc(Arc::new(Assoc { items, index, tree: OnceLock::new(), bloom, size, depth: depth.saturating_add(1), flags })))
+        Expr(Raw::Assoc(Arc::new(Assoc::new(it))))
     }
     /// Slot `i` of the evaluator's frame.
     pub fn local(i: u32) -> Expr {
@@ -653,7 +604,7 @@ impl Expr {
         match &self.0 {
             Raw::Call(c) => c.args.get().len(),
             Raw::Arr(p) => p.shape[0],
-            Raw::Assoc(a) => a.items.len(),
+            Raw::Assoc(a) => a.len(),
             Raw::Obj(o) => o.tree().len(),
             _ => 0,
         }
@@ -665,6 +616,7 @@ impl Expr {
     pub fn at(&self, k: usize) -> Option<Expr> {
         match &self.0 {
             Raw::Arr(p) => if k < p.shape[0] { Some(p.at(k)) } else { None },
+            Raw::Assoc(a) => a.nth(k).map(|(k, v)| Expr::fn2(sym::RULE, k.clone(), v.clone())),
             _ => self.args().get(k).cloned(),
         }
     }
@@ -760,12 +712,15 @@ impl Expr {
     pub fn stamp(&self) -> u64 {
         match &self.0 {
             Raw::Call(c) => c.stamp.load(Relaxed),
+            Raw::Assoc(a) => a.stamped(),
             _ => 0,
         }
     }
     pub fn set_stamp(&self, v: u64) {
-        if let Raw::Call(c) = &self.0 {
-            c.stamp.store(v, Relaxed)
+        match &self.0 {
+            Raw::Call(c) => c.stamp.store(v, Relaxed),
+            Raw::Assoc(a) => a.stamp.store(v, Relaxed),
+            _ => {}
         }
     }
     /// Same object in memory: equality in constant time, but `false` says nothing.
@@ -794,21 +749,20 @@ impl Expr {
     /// up step by step takes time in proportion to its length. An atom is left alone and `false` comes back.
     pub fn push(&mut self, v: Expr) -> bool {
         if let Raw::Arr(p) = &mut self.0 {
-            if let (true, Some(q)) = (p.shape.len() == 1, Arc::get_mut(p)) {
-                let fits = match (&mut q.data, &v.0) {
-                    (Data::I64(d), Raw::Int(n)) => n.to_i64().map(|n| d.push(n)).is_some(),
-                    (Data::F64(d), Raw::Real(x)) => {
-                        d.push(*x);
-                        true
-                    }
-                    _ => false,
-                };
-                if fits {
-                    q.shape[0] += 1;
-                    q.tree = OnceLock::new();
-                    q.hash = AtomicU64::new(0);
-                    return true;
+            let fits = p.shape.len() == 1 && match (&p.data, &v.0) {
+                (Data::I64(_), Raw::Int(n)) => n.to_i64().is_some(),
+                (Data::F64(_), Raw::Real(_)) => true,
+                _ => false,
+            };
+            if fits {
+                let q = Packed::own(p);
+                match (&mut q.data, &v.0) {
+                    (Data::I64(d), Raw::Int(n)) => d.extend(n.to_i64()),
+                    (Data::F64(d), Raw::Real(x)) => d.push(*x),
+                    _ => unreachable!("it fits"),
                 }
+                q.shape[0] += 1;
+                return true;
             }
         }
         if let Raw::Call(c) = &mut self.0 {
@@ -843,24 +797,18 @@ impl Expr {
             return false;
         }
         if let Raw::Arr(p) = &mut self.0 {
-            if p.shape.len() == 1 {
-                if Arc::get_mut(p).is_none() {
-                    *p = Arc::new(Packed { shape: p.shape.clone(), data: p.data.clone(), tree: OnceLock::new(), hash: AtomicU64::new(0) });
+            let fits = p.shape.len() == 1 && match (&p.data, &v.0) {
+                (Data::I64(_), Raw::Int(n)) => n.to_i64().is_some(),
+                (Data::F64(_), Raw::Real(_)) => true,
+                _ => false,
+            };
+            if fits {
+                match (&mut Packed::own(p).data, &v.0) {
+                    (Data::I64(d), Raw::Int(n)) => d[k] = n.to_i64().expect("it fits"),
+                    (Data::F64(d), Raw::Real(x)) => d[k] = *x,
+                    _ => unreachable!("it fits"),
                 }
-                let q = Arc::get_mut(p).unwrap();
-                let fits = match (&mut q.data, &v.0) {
-                    (Data::I64(d), Raw::Int(n)) => n.to_i64().map(|n| d[k] = n).is_some(),
-                    (Data::F64(d), Raw::Real(x)) => {
-                        d[k] = tidy(*x);
-                        true
-                    }
-                    _ => false,
-                };
-                if fits {
-                    q.tree = OnceLock::new();
-                    q.hash = AtomicU64::new(0);
-                    return true;
-                }
+                return true;
             }
         }
         if !matches!(self.0, Raw::Call(_)) {
@@ -869,6 +817,7 @@ impl Expr {
         }
         let Raw::Call(c) = &mut self.0 else { return false };
         if Arc::get_mut(c).is_none() {
+            work::spend(4 * c.args.get().len() as u64);
             let Raw::Call(n) = Expr::call_node(c.head.clone(), Args::new(c.args.get().to_vec())).0 else { unreachable!() };
             *c = n;
         }
@@ -887,6 +836,29 @@ impl Expr {
         *c.stamp.get_mut() = 0;
         true
     }
+    /// In an association: give the key `k` the value `v`, in its place if it is there and at the end otherwise. For
+    /// anything else, `false`.
+    pub fn set_key(&mut self, k: Expr, v: Expr) -> bool {
+        let Raw::Assoc(a) = &mut self.0 else { return false };
+        Arc::make_mut(a).set(k, v);
+        true
+    }
+    /// Take the key `k` out of an association, and give back what it stood for.
+    pub fn take_key(&mut self, k: &Expr) -> Option<Expr> {
+        let Raw::Assoc(a) = &mut self.0 else { return None };
+        a.get(k)?;
+        Arc::make_mut(a).remove(k)
+    }
+    /// Add text to the end of a string. As with `push`, no copy is made if this is the only reference.
+    pub fn push_str(&mut self, t: &str) -> bool {
+        let Raw::Str(s) = &mut self.0 else { return false };
+        Arc::make_mut(s).push_str(t);
+        true
+    }
+}
+/// `h[args...]`, for the other files of this crate.
+pub(crate) fn call_node(h: Sym, args: Vec<Expr>) -> Expr {
+    Expr::of(h, args)
 }
 
 // ---------- equality and hashing ----------
@@ -1333,6 +1305,15 @@ fn cmp_deep<'a>(mut a: &'a Expr, mut b: &'a Expr) -> Ordering {
         }
     }
 }
+/// As in a dictionary: capitals matter only between words that are otherwise the same, and then small letters are first.
+fn text_order(a: &str, b: &str) -> Ordering {
+    work::spend(a.len().min(b.len()) as u64);
+    if a.is_ascii() && b.is_ascii() {
+        let low = |c: u8| c.to_ascii_lowercase();
+        return a.bytes().map(low).cmp(b.bytes().map(low)).then_with(|| b.cmp(a));
+    }
+    a.chars().flat_map(char::to_lowercase).cmp(b.chars().flat_map(char::to_lowercase)).then_with(|| b.cmp(a))
+}
 /// Canonical order used for `Orderless` functions.
 pub fn cmp(a: &Expr, b: &Expr) -> Ordering {
     let (mut a, mut b) = (a, b);
@@ -1399,9 +1380,10 @@ pub fn cmp(a: &Expr, b: &Expr) -> Ordering {
             return if o == Ordering::Equal { cmp(ae, be) } else { o };
         }
         match (a.node(), b.node()) {
-            (Node::Str(x), Node::Str(y)) => return x.cmp(y),
+            (Node::Str(x), Node::Str(y)) => return text_order(x, y),
             (Node::Fn(h, x), Node::Fn(k, y)) => {
-                let o = cmp(h, k);
+                // Of two lists the shorter one is first.
+                let o = cmp(h, k).then_with(|| if h.is(sym::LIST) { x.len().cmp(&y.len()) } else { Ordering::Equal });
                 if o != Ordering::Equal {
                     return o;
                 }

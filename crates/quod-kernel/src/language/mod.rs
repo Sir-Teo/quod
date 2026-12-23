@@ -179,8 +179,10 @@ impl Resume for Valued {
     }
 }
 /// The pattern of `FirstCase` is evaluated, and the default only if it is needed.
-fn first(_: &mut Cx, a: &[Expr], want: Want) -> R {
+fn first(cx: &mut Cx, a: &[Expr], want: Want) -> R {
     match a {
+        // Said here, because a question that waits for the pattern can't be handed back any more.
+        [e, ..] if cx.is_open(e) => Ok(Out::Same),
         [e, p, rest @ ..] => Ok(Out::Then(Expr::list(vec![p.clone()]), Box::new(First(e.clone(), rest.to_vec(), want)))),
         _ => Ok(Out::Same),
     }

@@ -7,6 +7,7 @@
 //! Every function here is a loop with a stack of its own, which stops with `Out::Then` where a test has to be evaluated. So
 //! neither the depth of an expression nor what the tests do takes room on the native stack.
 use super::R;
+use crate::data::seq::pack;
 use crate::language::defs::Rule;
 use crate::language::eval::{Kernel, Set};
 use crate::language::fit::{Fit, Now};
@@ -80,6 +81,10 @@ fn is_rule(e: &Expr) -> bool {
 /// Part `k` counted from 1, or the head for 0.
 fn child(e: &Expr, k: usize) -> Expr {
     if k == 0 { e.head().clone() } else { e.at(k - 1).unwrap() }
+}
+/// The same where the parts of an association are its values, as they are for functions that take levels.
+fn valued(e: &Expr, k: usize) -> Expr {
+    k.checked_sub(1).and_then(|k| Some(e.as_assoc()?.nth(k)?.1.clone())).unwrap_or_else(|| child(e, k))
 }
 /// The value of a test: neither true nor false counts as false, on that condition.
 fn yes(cx: &mut Cx, v: &Expr) -> bool {
@@ -165,12 +170,13 @@ impl Scan {
             let (e, k) = self.stack.last_mut().unwrap();
             if !e.is_atom() && self.lev.below(level) && *k <= e.len() {
                 // Children first, so what lies deeper is found before what it lies in.
-                let c = child(e, *k);
+                // `FreeQ` looks at the keys as well: what depends on a name is not free of it.
+                let c = if self.want == Want::Free { child(e, *k) } else { valued(e, *k) };
                 *k += 1;
                 // Do not go where nothing can be found.
                 if !c.is_atom() || self.lev.has(level + 1, &c) {
-                    let first = !self.lev.heads as usize;
-                    self.stack.push((c, first));
+                    let first = !self.lev.heads || self.want != Want::Free && c.as_assoc().is_some();
+                    self.stack.push((c, first as usize));
                 }
                 continue;
             }
@@ -198,7 +204,8 @@ impl Scan {
             Want::Position | Want::FirstPosition => {
                 cx.spend(self.stack.len() as u64)?;
                 let n = self.stack.len();
-                self.found.push(Expr::ints(self.stack[..n - 1].iter().map(|s| s.1 as i64 - 1).collect()));
+                let place = |(e, k): &(Expr, usize)| e.as_assoc().and_then(|a| a.nth(k - 2)).map_or_else(|| Expr::from(*k as i64 - 1), |p| Expr::fn1(sym::KEY, p.0.clone()));
+                self.found.push(pack(self.stack[..n - 1].iter().map(place).collect()));
             }
         }
         if self.count < self.most {
@@ -251,7 +258,7 @@ pub(super) fn scan(cx: &mut Cx, a: &[Expr], want: Want) -> R {
         Some(r) => r.prog.clone(),
         None => cx.kernel()?.pattern(p)?,
     };
-    let s = Scan { want, prog, rule, lev, stack: vec![(e.clone(), !heads as usize)], fit: Fit::default(), found: vec![], count: 0, most, or, late: false };
+    let s = Scan { want, prog, rule, lev, stack: vec![(e.clone(), (!heads || want != Want::Free && e.as_assoc().is_some()) as usize)], fit: Fit::default(), found: vec![], count: 0, most, or, late: false };
     Box::new(s).run(cx, None)
 }
 
@@ -368,10 +375,12 @@ impl Rewrite {
                         let v = v.unwrap_or_else(|| Expr::of(sym::SEQUENCE, vec![]));
                         return Ok(Out::Eval(guard(v, rewritten(&self.under, &self.made))));
                     };
+                    let key = if self.lev.is_some() { o.e.as_assoc().and_then(|a| a.nth(o.at.checked_sub(2)?)).map(|p| p.0.clone()) } else { None };
                     match v {
                         Some(v) => {
-                            o.changed = o.changed || !same(&child(&o.e, o.at - 1), &v);
-                            o.done.push(v);
+                            let old = if key.is_some() { valued(&o.e, o.at - 1) } else { child(&o.e, o.at - 1) };
+                            o.changed = o.changed || !same(&old, &v);
+                            o.done.push(key.map_or(v.clone(), |k| Expr::fn2(sym::RULE, k, v)));
                         }
                         None => o.changed = true,
                     }
@@ -382,7 +391,7 @@ impl Rewrite {
     }
     fn open(&mut self, e: Expr) -> Todo {
         // Heads count as parts for `ReplaceAll`, and otherwise only if somebody asks for them.
-        let with = self.lev.is_none_or(|l| l.heads);
+        let with = self.lev.is_none_or(|l| l.heads && e.as_assoc().is_none());
         work::spend(e.len() as u64);
         let (done, at) = if with { (vec![], 0) } else { (vec![e.head().clone()], 1) };
         self.stack.push(Open { e, done, at, changed: false });
@@ -395,7 +404,7 @@ impl Rewrite {
             return self.close();
         }
         o.at += 1;
-        Todo::Enter(child(&o.e, o.at - 1))
+        Todo::Enter(if self.lev.is_some() { valued(&o.e, o.at - 1) } else { child(&o.e, o.at - 1) })
     }
     fn close(&mut self) -> Todo {
         let o = self.stack.pop().unwrap();
