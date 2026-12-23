@@ -1113,7 +1113,7 @@ fn with_polynomial(base: &Term, p: &Poly, ctx: &Ctx, lo: i64) -> Option<Expr> {
     if first.r.is_zero() {
         return None;
     }
-    let y = sym("$z");
+    let y = sym("z$");
     let (v, _) = closed_pfq(&h, &y, ctx)?;
     // sum b_k (z/z0)^k from lo: z^lo C(z) with C evaluated through theta = z d/dz
     let g = mul(&powi(&y, lo), &v);
