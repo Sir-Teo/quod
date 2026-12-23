@@ -66,6 +66,27 @@ fn picture(title: &str, call: &Expr, v: &Expr) -> Option<Card> {
     let source = Expr::list(vec![call.clone(), Expr::call("Drawing", vec![Expr::list(vec![]), v.args()[1].clone(), v.args()[2].clone()])]);
     Some(Card::new("picture", title, Body::Drawing { svg, source: if handles > 0 { source.to_string() } else { String::new() }, handles }))
 }
+/// Rules that are entries say what they are; the kernel's own have their sentences elsewhere.
+fn working(t: &quod_host::table::Table, v: &[quod_kernel::Step]) -> Vec<Step> {
+    let mut out = vec![];
+    for x in v {
+        let (say, from) = if x.rule == "solve-for" { (format!("In SI units, use ⟦{}⟧", x.from), None) } else if let Some(r) = t.rules.get(x.rule) { (capital(r.usage), Some(Piece::from(&x.from))) } else { continue };
+        out.push(Step { say, from, math: Some(Piece::from(&x.to)), checked: false, steps: working(t, &x.inner) });
+    }
+    out
+}
+fn capital(t: &str) -> String {
+    let mut c = t.chars();
+    c.next().map_or(String::new(), |f| f.to_uppercase().chain(c).collect())
+}
+/// `x > 0`, or what is supposed, in words.
+fn condition(p: &Expr) -> Piece {
+    let supposed = p.args_of("Supposed").and_then(|a| quod_area::SUPPOSED.iter().find(|s| a.first().and_then(Expr::as_str) == Some(s.0)));
+    match supposed {
+        Some(s) => s.1.into(),
+        None => Piece::from(p),
+    }
+}
 /// Words where the areas have some, mathematics otherwise.
 fn piece(s: &System, v: &Expr) -> Piece {
     let text = s.reader.table.say(v);
@@ -143,14 +164,14 @@ fn show(s: &System, p: &page::Page) -> Page {
             // Everything that follows from a formula, one line each
             let rules = v.is_list() && !v.is_empty() && v.args().iter().all(|x| x.args_of("Rule").is_some_and(|r| r[0].as_str().is_some()));
             let lines = if rules { v.args().iter().map(|x| Piece::from(format!("{} = {}", x.args()[0].as_str().unwrap_or(""), beside(s, &x.args()[1]).text))).collect() } else { lines };
-            let conditions = rec.conditions().iter().map(|c| Piece::from(&c.pred)).collect();
+            let conditions = rec.conditions().iter().map(|c| condition(&c.pred)).collect();
             let title = if p.answers.len() > 1 && !a.label.is_empty() { a.label.clone() } else { "Result".into() };
             out.answer = Some(Answer { title, lines, value: Some(v.clone()), decimal, unit: None, grade: Grade::recorded(rec), reason: reason(rec).into(), conditions });
         }
     }
-    if rec.steps().iter().any(|x| x.rule == "solve-for") {
-        let steps = rec.steps().iter().filter(|x| x.rule == "solve-for").map(|x| Step { say: format!("Use ⟦{}⟧", x.from), from: None, math: Some(Piece::from(&x.to)), checked: false, steps: vec![] }).collect();
-        out.cards.push(Card::new("steps", "Working, in SI units", Body::Steps(steps)));
+    let steps = working(t, rec.steps());
+    if !steps.is_empty() {
+        out.cards.push(Card::new("steps", "Working", Body::Steps(steps)));
     }
     if !a.rest.is_empty() {
         out.cards.push(Card::new("shape", "What else follows", Body::Rows(a.rest.iter().map(|(n, v)| Row { label: n.clone(), value: beside(s, v), grade: Grade::recorded(rec), query: None }).collect())));
@@ -163,7 +184,7 @@ fn show(s: &System, p: &page::Page) -> Page {
             None => rows.push(Row { label: c.title.clone(), value: piece(s, v), grade: Grade::recorded(&c.record), query: c.next.clone() }),
         }
         notes.extend(c.record.notes().iter().filter(|n| !rec.notes().contains(n)).map(|n| format!("{}: {n}", c.title)));
-        notes.extend(c.record.conditions().iter().filter(|k| !rec.conditions().iter().any(|r| r.pred == k.pred)).map(|k| format!("{} holds when {}", c.title, quod_ask::plain(&k.pred.to_string()))));
+        notes.extend(c.record.conditions().iter().filter(|k| !rec.conditions().iter().any(|r| r.pred == k.pred)).map(|k| format!("{} holds when {}", c.title, condition(&k.pred).text)));
     }
     if !rows.is_empty() {
         out.cards.push(Card::new("properties", "Properties", Body::Rows(rows)));

@@ -1,6 +1,6 @@
 //! From the lists of the areas to the one table that the kernel, the reader, the page, the help and the gate use.
 use crate::solve::{Laws, Letter};
-use quod_area::{fold, unit, Area, Body, Claim, Entry, KindDef, Run, Search, BASICS, KIND, MEASURES};
+use quod_area::{fold, unit, Area, Body, Claim, Entry, KindDef, Run, Search, BASICS, FORMS, KIND, MEASURES};
 use quod_expr::{Expr, Source};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -76,6 +76,8 @@ pub struct Table {
     kind_ix: HashMap<&'static str, usize>,
     /// Heads whose calls are values of some kind.
     heads: HashSet<&'static str>,
+    /// Rules that a working can name.
+    pub rules: HashMap<&'static str, &'static Entry>,
 }
 /// What is wrong, and whose fault it is: that area is left out, and the others work.
 #[derive(Debug)]
@@ -130,8 +132,8 @@ pub fn slot(card: &Expr, x: &Expr) -> Expr {
 impl Table {
     /// `reviewed`: who has read which entry, `area <tab> signature <tab> reader`, only for texts and code as they are now.
     pub fn new(areas: &[&'static Area], reviewed: &str) -> Result<Table, Bad> {
-        let areas: Vec<&'static Area> = [&BASICS, &MEASURES].into_iter().chain(areas.iter().copied()).collect();
-        let mut t = Table { areas: areas.clone(), kinds: vec![], forms: vec![], by_name: HashMap::new(), kind_ix: HashMap::new(), heads: ["Rule", "List", "Quantity"].into() };
+        let areas: Vec<&'static Area> = [&BASICS, &MEASURES, &FORMS].into_iter().chain(areas.iter().copied()).collect();
+        let mut t = Table { areas: areas.clone(), kinds: vec![], forms: vec![], by_name: HashMap::new(), kind_ix: HashMap::new(), heads: ["Rule", "List", "Quantity"].into(), rules: HashMap::new() };
         for a in &areas {
             for e in a.entries {
                 let at = |text: String| Bad { area: a.name, text: format!("{}: {text}", e.sig) };
@@ -269,6 +271,12 @@ impl Table {
         if let Body::Kind(_) = e.body {
             return Ok(());
         }
+        if let Body::Rule(a, b) = e.body {
+            for s in [a, b] {
+                quod_expr::parse(s).map_err(|m| format!("{s}: {}", m.msg))?;
+            }
+            return if self.rules.insert(e.sig, e).is_some() { Err("there is a rule with this name already".into()) } else { Ok(()) };
+        }
         let read = |s: &str| quod_expr::parse(s).map_err(|m| format!("{s}: {}", m.msg));
         if let Body::System(letters, equations) = e.body {
             let v = letters.iter().map(|(n, w, k)| Ok((*n, *w, self.kind(k)?))).collect::<Result<Vec<_>, String>>()?;
@@ -297,7 +305,7 @@ impl Table {
                 v.push((s.name, e.ask.first().copied().unwrap_or(s.name), self.kind(s.gives)?));
                 Does::Relation(self.laws(e, v, vec![Expr::call("Equal", vec![Expr::sym(s.name), unit::plain(&read(text)?)])])?)
             }
-            Body::Kind(_) | Body::Facts(_) | Body::System(..) => return Ok(()),
+            Body::Kind(_) | Body::Facts(_) | Body::System(..) | Body::Rule(..) => return Ok(()),
         };
         if !e.binds.is_empty() && !params.iter().any(|p| p.name == e.binds) {
             return Err(format!("binds: there is no parameter {}", e.binds));

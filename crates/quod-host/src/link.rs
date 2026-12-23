@@ -113,9 +113,25 @@ impl Host for Of<'_, '_> {
     fn explains(&self) -> bool {
         self.cx.explains()
     }
-    fn step(&mut self, rule: &'static str, from: Expr, to: Expr) {
-        self.cx.step(Step::new(rule, from, to))
+    fn line(&mut self, l: area::Line) {
+        self.cx.step(line(l))
     }
+    fn solve(&mut self, m: &Expr, units: u64) -> area::R<area::Solved> {
+        let r = crate::model::solve(self.cx, self.table, m, units);
+        self.keep(r)
+    }
+    fn seed(&mut self) -> area::R<(u64, u64)> {
+        let seed = self.world.seed();
+        self.cx.note(format!("The random numbers are those of the seed {seed}"));
+        let r = self.cx.fresh();
+        self.keep(r).map(|k| (seed, k as u64))
+    }
+}
+/// What falls away and what has to hold are gaps of the sentence: first the ones, then the others.
+fn line(l: area::Line) -> Step {
+    let mut s = l.drops.into_iter().chain(l.needs).fold(Step::new(l.rule, l.from, l.to), Step::with);
+    s.inner = l.inside.into_iter().map(line).collect();
+    s
 }
 struct Choice {
     name: &'static str,

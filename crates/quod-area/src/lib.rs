@@ -11,8 +11,12 @@ use std::sync::Arc;
 
 pub use quod_code::{Numeric, Program};
 pub mod draw;
+pub mod forms;
+mod random;
 mod say;
 pub mod unit;
+pub use forms::FORMS;
+pub use random::Random;
 pub use say::{Fill, Say};
 
 // ---------- what a function may do ----------
@@ -65,6 +69,45 @@ pub enum Found {
     /// Another question with the same answer by definition.
     Again(Expr),
 }
+/// What is known about the letters of a `Model`. Solutions are lists of rules, `{"x" -> Quantity[6, "m"]}`.
+#[non_exhaustive]
+pub enum Solved {
+    /// Every solution inside the given ranges.
+    All(Vec<Expr>),
+    /// These are solutions; there may be others.
+    Some(Vec<Expr>),
+    /// Too few relations: a solution in terms of these letters.
+    Free(Expr, Vec<Expr>),
+    /// No values make these relations true together; their places in the list.
+    Contradiction(Vec<usize>),
+}
+/// One line of a working. `rule` is the name of an [`Entry::rule`].
+pub struct Line {
+    pub rule: &'static str,
+    pub from: Expr,
+    pub to: Expr,
+    /// What has to hold for this line, and what falls away with it: the solution x = 1 that only the squaring brought in.
+    pub needs: Vec<Expr>,
+    pub drops: Vec<Expr>,
+    /// The lines that show why.
+    pub inside: Vec<Line>,
+}
+impl Line {
+    pub fn new(rule: &'static str, from: Expr, to: Expr) -> Line {
+        Line { rule, from, to, needs: vec![], drops: vec![], inside: vec![] }
+    }
+}
+/// What a result can rest on though nobody can decide it, by name, with the sentence for people. An area that needs another
+/// one asks for it here, so that all of them say the same thing in the same words.
+pub const SUPPOSED: &[(&str, &str)] = &[
+    ("independent", "the values are independent of each other"),
+    ("normal", "the values are normally distributed"),
+    ("equal-variances", "the groups scatter equally much"),
+    ("random-sample", "the values are a random sample of what they stand for"),
+    ("small-deflection", "the deflection is small compared with the length"),
+    ("ideal-gas", "the gas behaves as an ideal one"),
+    ("riemann", "the Riemann hypothesis for number fields holds"),
+];
 /// The host's side of [`Cx`]. Methods can be added with a default; areas never see this.
 pub trait Host {
     fn value(&mut self, e: &Expr) -> R<Expr>;
@@ -94,7 +137,10 @@ pub trait Host {
     fn explains(&self) -> bool {
         false
     }
-    fn step(&mut self, _: &'static str, _: Expr, _: Expr) {}
+    fn line(&mut self, _: Line) {}
+    fn solve(&mut self, m: &Expr, units: u64) -> R<Solved>;
+    /// The seed of this session, and a number that no other call in it has.
+    fn seed(&mut self) -> R<(u64, u64)>;
 }
 impl Stop {
     /// For hosts. An area that makes one without a reason gets its call refused.
@@ -151,9 +197,28 @@ impl<'a> Cx<'a> {
     }
     /// One line of the way: `to` follows from `from` by `rule`, the name of a sentence.
     pub fn step(&mut self, rule: &'static str, from: Expr, to: Expr) {
-        self.0.step(rule, from, to)
+        self.0.line(Line::new(rule, from, to))
     }
     /// This result is no better supported than `b`.
+    pub fn line(&mut self, l: Line) {
+        self.0.line(l)
+    }
+    /// The letters of a `Model`, from its relations. An area never writes a solver of its own.
+    pub fn solve(&mut self, model: &Expr, units: u64) -> R<Solved> {
+        self.0.solve(model, units)
+    }
+    /// Random numbers for this call. What is made of them is at most [`Basis::Sampled`]. The same question gives the same
+    /// numbers in a session with the same seed, and the page says which seed it was.
+    pub fn random(&mut self, stream: &str) -> R<Random> {
+        let (seed, call) = self.0.seed()?;
+        Ok(Random::new(seed, &format!("{stream} {call}")))
+    }
+    /// The result holds if this does, which nobody can decide here. `name` is one of [`SUPPOSED`]; `about` what it is said
+    /// of. It goes with the value like every other condition.
+    pub fn supposes(&mut self, name: &'static str, about: Vec<Expr>) -> R<()> {
+        assert!(SUPPOSED.iter().any(|s| s.0 == name), "{name} is not in the list of what can be supposed");
+        self.0.need(Expr::call("Supposed", [Expr::str(name)].into_iter().chain(about).collect()))
+    }
     pub fn rests_on(&mut self, b: Basis) {
         self.0.rests_on(b)
     }
@@ -250,6 +315,7 @@ pub enum Body {
     System(&'static [(&'static str, &'static str, &'static str)], &'static [&'static str]),
     Kind(KindDef),
     Facts(&'static str),
+    Rule(&'static str, &'static str),
 }
 #[doc(hidden)]
 #[derive(Clone, Copy)]
@@ -310,6 +376,8 @@ pub struct Entry {
     pub case: &'static [(&'static str, &'static str)],
     #[doc(hidden)]
     pub binds: &'static str,
+    #[doc(hidden)]
+    pub hint: &'static str,
 }
 /// Finds slips in signatures while the area compiles.
 const fn check(s: &str) {
@@ -347,7 +415,7 @@ impl Entry {
     const fn new(sig: &'static str, usage: &'static str, body: Body) -> Entry {
         check(sig);
         assert!(!usage.is_empty(), "say what it is");
-        Entry { sig, usage, body, ask: &[], examples: &[], laws: &[], cite: "", cards: &[], taken: "", maths: None, revision: 1, valid: &[], letters: &[], case: &[], binds: "" }
+        Entry { sig, usage, body, ask: &[], examples: &[], laws: &[], cite: "", cards: &[], taken: "", maths: None, revision: 1, valid: &[], letters: &[], case: &[], binds: "", hint: "" }
     }
     // ----- things that are computed: `Name[a: Kind, b: Kind = default, Option -> Kind = default] -> Kind` -----
 
@@ -374,6 +442,11 @@ impl Entry {
         Entry::new(name, usage, Body::System(letters, equations))
     }
     /// The name is taken and explained; computing it is refused with a sentence.
+    /// A rule that a working can name: `Entry::rule("ProductRule", "the derivative of a product", "D[f g, x]",
+    /// "f D[g, x] + g D[f, x]")`. The one line serves the working, the hint and the check of what a pupil wrote.
+    pub const fn rule(name: &'static str, usage: &'static str, left: &'static str, right: &'static str) -> Entry {
+        Entry::new(name, usage, Body::Rule(left, right))
+    }
     pub const fn planned(sig: &'static str, usage: &'static str) -> Entry {
         Entry::new(sig, usage, Body::Planned)
     }
@@ -423,6 +496,8 @@ impl Entry {
         valid: &'static [&'static str],
         /// On a relation: words for a letter if those of its kind do not fit, `("h", "height|altitude")`.
         letters: &'static [(&'static str, &'static str)],
+        /// On a rule: what helps without giving it away.
+        hint: &'static str,
         /// On a system: one example with as many letters as settle it. The gate works out the others and goes back from there.
         case: &'static [(&'static str, &'static str)],
         /// The parameter that holds the variable of a search (`x`, or the first of `{x, 0, 1}`). The answer does not speak

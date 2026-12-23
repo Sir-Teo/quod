@@ -320,7 +320,17 @@ impl Gate<'_> {
             self.check(!matches!(f.does, Does::Column(..) | Does::Top(..) | Does::Where(..)) || r.grade() == Grade::Sourced, || at("has lost its source".into()));
             self.check(r.grade() != Grade::Sourced || !r.sources().is_empty(), || at("says that it was looked up, and not where".into()));
         }
-        let again = self.answer(call);
+        // The second time with its working. Rules of areas begin with a capital, unlike those of the kernel, and are entries
+        let mut k = crate::session(&self.registry);
+        k.explain(true);
+        let again = k.answer(call, limits(100_000_000));
+        fn unknown<'s>(t: &Table, v: &'s [quod_kernel::Step]) -> Option<&'s str> {
+            v.iter().find_map(|s| if !s.rule.starts_with(char::is_uppercase) || t.rules.contains_key(s.rule) { unknown(t, &s.inner) } else { Some(s.rule) })
+        }
+        if matches!(f.does, Does::Code(..)) {
+            let bad = unknown(t, again.steps());
+            self.check(bad.is_none(), || at(format!("names the rule {}, which is no entry", bad.unwrap_or(""))));
+        }
         self.check(r.value().map_err(|e| &e.text) == again.value().map_err(|e| &e.text) && r.grade() == again.grade(), || at("differs the second time".into()));
         if !f.params.is_empty() && !matches!(f.does, Does::Means(_)) {
             let mut a = call.args().to_vec();
@@ -490,7 +500,7 @@ fn origin(e: &Expr, k: usize) -> Expr {
     })
 }
 /// The dimension of a formula; `None` if it adds different things.
-fn dims(e: &Expr, of: &dyn Fn(&str) -> Option<unit::Dim>) -> Option<unit::Dim> {
+pub(crate) fn dims(e: &Expr, of: &dyn Fn(&str) -> Option<unit::Dim>) -> Option<unit::Dim> {
     if e.is_number() {
         return Some(unit::NONE);
     }

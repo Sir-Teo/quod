@@ -5,6 +5,7 @@ pub mod draw;
 pub mod gate;
 pub mod help;
 pub mod link;
+mod model;
 pub mod page;
 pub mod read;
 pub mod solve;
@@ -18,6 +19,10 @@ use std::sync::Arc;
 pub trait World: Send + Sync {
     /// The bytes, or a sentence why not.
     fn pack(&self, name: &str) -> Result<Arc<[u8]>, String>;
+    /// Where random numbers start. The page says it, so that the same ones can be had again.
+    fn seed(&self) -> u64 {
+        1
+    }
 }
 pub struct Nowhere;
 impl World for Nowhere {

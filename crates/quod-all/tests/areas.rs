@@ -313,6 +313,45 @@ fn a_search_has_its_variable_to_itself() {
     assert!(r.grade() != Grade::Proved, "its claim was about another name");
     assert_eq!(r.show(), "75/2", "the answer speaks about x, which is 5 now");
 }
+/// What the contract offers beside values: random numbers, what is only supposed, rules in a working, models.
+#[test]
+fn chance_suppositions_rules_and_models() {
+    use quod_area::{Line, Solved};
+    fn dice(cx: &mut Cx, _: &[Expr]) -> R {
+        cx.rests_on(Basis::Sampled);
+        Ok(Out::Done(Expr::from(cx.random("dice")?.below(1 << 40) as i64)))
+    }
+    fn spread(cx: &mut Cx, a: &[Expr]) -> R {
+        cx.supposes("independent", vec![a[0].clone()])?;
+        cx.line(Line { drops: vec![Expr::from(1)], inside: vec![Line::new("OwnInner", a[0].clone(), a[0].clone())], ..Line::new("OwnRule", a[0].clone(), Expr::from(2)) });
+        cx.step("NoRule", a[0].clone(), Expr::from(2));
+        Ok(Out::Done(Expr::from(2)))
+    }
+    fn both(cx: &mut Cx, a: &[Expr]) -> R {
+        Ok(Out::Done(Expr::str(match cx.solve(&a[0], 1_000_000)? { Solved::All(v) => format!("all {}", v.len()), Solved::Free(_, v) => format!("free {v:?}"), Solved::Contradiction(v) => format!("against {v:?}"), _ => "some".into() })))
+    }
+    static A: Area = Area::new("own", "Own", &[
+        Entry::run("OwnDice[] -> Integer", "a number", Basis::Sampled, dice).examples(&[("OwnDice[] < 2^40", "True")]),
+        Entry::run("OwnSpread[x: Number] -> Any", "a spread", Basis::Exact, spread).cite("-").ask(&["own spread of {x}"]).examples(&[("OwnSpread[3]", "2")]),
+        Entry::run("OwnModel[m: Model] -> Text", "how many", Basis::Exact, both).cite("-").examples(&[("OwnModel[Model[{}, {}, {}]]", "\"all 1\"")]),
+        Entry::rule("OwnRule", "because it is so", "a_ + b_", "b + a"),
+        Entry::rule("OwnInner", "seen more closely", "a_", "a"),
+    ]);
+    let s = with(&[&A], "own\tOwnSpread[x: Number] -> Any\tsomebody\t2026\n");
+    let two = show(&s, "{OwnDice[], OwnDice[]}");
+    let v: Vec<&str> = two.trim_matches(['{', '}']).split(", ").collect();
+    assert!(v[0] != v[1] && two == show(&s, "{OwnDice[], OwnDice[]}"), "two throws differ, and a second session has the same two: {two}");
+    let asked = s.ask("own spread of 3");
+    let page = &asked.answers.first().unwrap_or_else(|| panic!("{:?} {:?} {:?}", asked.unknown, asked.near, asked.misfit)).line.record;
+    assert_eq!(page.conditions().iter().map(|c| c.pred.to_string()).collect::<Vec<_>>(), ["Supposed[\"independent\", 3]"]);
+    assert_eq!((page.steps()[0].rule, page.steps()[0].inner[0].rule), ("OwnRule", "OwnInner"));
+    let f = gate::check(&s, "own").faults;
+    assert!(f.iter().all(|m| m.contains("the rule NoRule")) && !f.is_empty(), "{f:?}");
+    let free = "Model[{{\"x\", {-Infinity, Infinity}, {}}, {\"y\", {-Infinity, Infinity}, {}}}, {x + y == 3}, {}]";
+    assert!(show(&s, &format!("OwnModel[{free}]")).contains("free"));
+    assert!(show(&s, &format!("OwnModel[{}]", free.replace("{x + y == 3}", "{x == 3, y == 1, x == y}"))).contains("against"));
+    assert!(show(&s, &format!("OwnModel[{}]", free.replace("{x + y == 3}", "{Connect[x, y]}"))).contains("cannot be worked out yet"));
+}
 #[test]
 fn a_review_ends_with_a_change() {
     let dir = std::env::temp_dir().join(format!("quod-review-{}", std::process::id()));

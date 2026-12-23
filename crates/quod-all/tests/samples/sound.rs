@@ -10,7 +10,7 @@ pub const AREA: Area = Area::new("sound", "Sound", &[
     Entry::run("Tone[f: Frequency, t: Time = Quantity[1, \"s\"]] -> Sound", "a pure tone", Machine, tone).ask(&["[play] tone of {f} [for {t}]", "play {f} [for {t}]"]).examples(&[("Tone[Quantity[1, \"kHz\"], Quantity[1/4000, \"s\"]]", "Sound[{0., 0.3535533905932738}, 8000]"), ("SoundLength[Tone[Quantity[440, \"Hz\"]]]", "Quantity[1, \"s\"]"), ("Tone[Quantity[9, \"kHz\"]]", "refused half the sampling rate")]),
     Entry::means("SoundLength[s: Sound] -> Quantity", "how long a sound lasts", "Quantity[Length[Part[s, 1]]/Part[s, 2], \"s\"]").ask(&["length of {s}"]).examples(&[("length of a tone of 440 Hz for 2 s", "Quantity[2, \"s\"]")]),
     Entry::run("MainPitch[s: Sound] -> Quantity", "the strongest frequency, to the nearest hertz below 1000", Machine, pitch).ask(&["(loudest|main) pitch of {s}"]).examples(&[("main pitch of a tone of 300 Hz", "Quantity[300, \"Hz\"]")]),
-    Entry::run("SoundPlot[s: Sound] -> Drawing", "the first hundredth of a second as a curve", Machine, plot).ask(&["wave of {s}"]).examples(&[("SoundPlot[Sound[{0., 0.5}, 8000]]", "Drawing[{{\"line\", {{0., 0.}, {0.000125, 0.5}}, \"series1\", 1.5}}, {\"range\" -> {{0., 0.01}, {-1., 1.}}, \"stretch\" -> True, \"axes\" -> True}, {}]")]),
+    Entry::run("SoundPlot[s: Sound] -> Drawing", "the first hundredth of a second as a curve", Machine, plot).ask(&["wave of {s}"]).examples(&[("SoundPlot[Sound[{0., 0.5}, 8000]]", "Drawing[{{\"line\", {{0., 0.}, {0.000125, 0.5}}, \"series1\", 1.5}}, {\"range\" -> {{0., 0.01}, {-1., 1.}}, \"say\" -> \"The first hundredth of a second of the sound as a curve\", \"stretch\" -> True, \"axes\" -> True}, {}]")]),
 ]);
 fn samples(e: &Expr) -> &[f64] {
     match e.args().first().and_then(Expr::as_packed).map(|p| p.data()) {
@@ -67,5 +67,5 @@ fn plot(cx: &mut Cx, a: &[Expr]) -> R {
     let n = ((rate / 100.0) as usize).clamp(2, 2000);
     cx.spend(100 * n as u64)?;
     let line = v.iter().take(n).enumerate().map(|(k, y)| [k as f64 / rate, *y]);
-    Ok(Out::Done(Picture::new([0.0, 0.01], [-1.0, 1.0]).option("stretch", Expr::bool(true)).option("axes", Expr::bool(true)).line(line, "series1", 1.5).done()))
+    Ok(Out::Done(Picture::new([0.0, 0.01], [-1.0, 1.0]).say("The first hundredth of a second of the sound as a curve").option("stretch", Expr::bool(true)).option("axes", Expr::bool(true)).line(line, "series1", 1.5).done()))
 }

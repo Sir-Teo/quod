@@ -1,7 +1,7 @@
 //! A page is a list of titles and expressions, each worked out by the kernel. So every line has its own grade, conditions
 //! and sources, an author of cards cannot claim anything, and the same lines are the cells of a notebook.
 use crate::read::{Reader, Reading};
-use crate::table::{slot, Does, Fit};
+use crate::table::{slot, Fit};
 use quod_expr::Expr;
 use quod_kernel::{Kernel, Record};
 use quod_num::work::Limits;
@@ -88,8 +88,7 @@ fn answer(r: &Reader, k: &Kernel, f: &Reading) -> Answer {
     // The answer gets a name, and the cards ask about the name: what the answer depends on goes into every card. Pasted
     // into them as a value it would have lost that, and the length of a sound of machine numbers would be called exact.
     let mut inner = k.fork();
-    let laws = f.form.is_some_and(|k| matches!(r.table.forms[k].does, Does::Relation(_) | Does::System(_)));
-    inner.explain(laws);
+    inner.explain(f.form.is_some());
     let record = inner.answer(&Expr::call("Set", vec![Expr::sym(NAME), f.expr.clone()]), limits(300_000_000));
     let mut lines = vec![];
     if let Ok(v) = record.value() {
