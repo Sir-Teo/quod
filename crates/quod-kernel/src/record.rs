@@ -131,6 +131,7 @@ impl Record {
         }
         let basis = if self.sources().is_empty() { self.prov.whole().basis() } else { self.prov.whole().basis().min(Basis::Sourced) };
         match basis {
+            Basis::Nothing => Grade::NoClaim,
             Basis::Unchecked => Grade::Unverified,
             Basis::Machine | Basis::Sampled => Grade::Checked,
             Basis::Sourced => Grade::Sourced,

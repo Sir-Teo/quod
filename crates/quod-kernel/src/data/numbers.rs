@@ -52,10 +52,7 @@ pub(super) const FUNCTIONS: &[Function] = &[
         Ok(Out::Eval(Expr::fn2(sym::TIMES, Expr::frac(1, 2), Expr::fn2(sym::PLUS, x[n / 2 - 1].clone(), x[n / 2].clone()))))
     }).examples(&[("Median[{1,5,2}]", "2"), ("Median[{1,2}]", "3/2")]),
     f("Variance", "how far the numbers are from their average: the sum of the squares over n - 1").args(1, 1).run(Exact, |cx, a| variance(cx, &a[0])).examples(&[("Variance[{1,2,4}]", "7/3")]),
-    f("StandardDeviation", "the square root of the variance").args(1, 1).run(Exact, |cx, a| Ok(match variance(cx, &a[0])? {
-        Out::Done(v) => Out::Eval(Expr::fn1(sym::SQRT, v)),
-        o => o,
-    })).examples(&[("StandardDeviation[{1,3}]", "Sqrt[2]")]),
+    f("StandardDeviation", "the square root of the variance").args(1, 1).run(Exact, |cx, a| deviation(cx, &a[0])).examples(&[("StandardDeviation[{1,3}]", "Sqrt[2]")]),
     f("Accumulate", "Accumulate[l] is the list of the sums of the first 1, 2, ... elements").args(1, 1).parts(accumulate).examples(&[("Accumulate[{a,b,c}]", "{a,a+b,a+b+c}")]),
     f("Differences", "the differences of neighbours").args(1, 2).parts(|cx, a| neighbours(cx, a, "Differences", |x, y| Expr::fn2(sym::PLUS, y, Expr::fn2(sym::TIMES, Expr::from(-1), x)))).examples(&[("Differences[{1,4,9}]", "{3,5}"), ("Differences[{1,4,9},2]", "{2}")]),
     f("Ratios", "the quotients of neighbours").args(1, 2).parts(|cx, a| neighbours(cx, a, "Ratios", |x, y| Expr::fn2(sym::TIMES, y, Expr::fn2(sym::POWER, x, Expr::from(-1))))).examples(&[("Ratios[{1,2,6}]", "{2,3}")]),
@@ -232,16 +229,39 @@ fn some(cx: &Cx, v: &Val, name: &str) -> Result<Option<i64>, Stop> {
 /// The sum of the elements, for the evaluator.
 fn sum(cx: &mut Cx, v: &Val) -> Result<Expr, Stop> {
     cx.spend(4 * v.len() as u64)?;
-    let level = v.prov().level().firm();
-    let flat = v.expr().as_packed().filter(|p| p.shape().len() == 1 && !v.prov().has_parts());
-    let r = match flat.map(|p| p.data()) {
-        Some(Data::I64(d)) => {
-            let s: i128 = d.iter().map(|x| *x as i128).sum();
-            i64::try_from(s).map_or_else(|_| Expr::of(sym::PLUS, v.els().map(|x| x.expr().clone()).collect()), Expr::from)
+    if v.prov().even() || v.prov().free() {
+        if let Some(r) = added(cx, v.expr())? {
+            return Ok(guard(r, v.prov().whole().firm()));
         }
-        _ => Expr::of(sym::PLUS, v.els().map(|x| x.guarded()).collect()),
+    }
+    let level = v.prov().level().firm();
+    Ok(guard(Expr::of(sym::PLUS, v.els().map(|x| x.guarded()).collect()), level))
+}
+/// The sum of a block of numbers, or of the rows of one, unless it is too large for that.
+fn added(cx: &mut Cx, e: &Expr) -> Result<Option<Expr>, Stop> {
+    fn flat(e: &Expr) -> Option<&Data> {
+        e.as_packed().filter(|p| p.shape().len() == 1).map(|p| p.data())
+    }
+    let r = match flat(e) {
+        Some(Data::I64(d)) => return Ok(i64::try_from(d.iter().map(|x| *x as i128).sum::<i128>()).ok().map(Expr::from)),
+        Some(Data::F64(d)) => vec![d.iter().sum::<f64>()],
+        Some(_) => return Ok(None),
+        None => {
+            let Some(Data::F64(mut s)) = e.at(0).and_then(|r| flat(&r).cloned()) else { return Ok(None) };
+            cx.spend(e.len() as u64 * s.len() as u64 / 4)?;
+            for k in 1..e.len() {
+                let r = e.at(k).expect("within the list");
+                let Some(Data::F64(r)) = flat(&r).filter(|r| r.len() == s.len()) else { return Ok(None) };
+                s.iter_mut().zip(r).for_each(|(s, x)| *s += x);
+            }
+            s
+        }
     };
-    Ok(guard(r, level))
+    if r.iter().any(|x| !x.is_finite()) {
+        return Ok(None);
+    }
+    cx.machine();
+    Ok(Some(if flat(e).is_some() { Expr::real(r[0]) } else { Expr::reals(r) }))
 }
 fn total(cx: &mut Cx, a: &[Val]) -> R {
     let v = &a[0];
@@ -309,6 +329,48 @@ fn sorted(cx: &mut Cx, l: &Expr, name: &str) -> Result<Option<Vec<Expr>>, Stop> 
     cx.spend(0)?;
     Ok(Some(x))
 }
+fn beyond<T>(cx: &Cx, x: f64) -> Result<T, Stop> {
+    if x.is_finite() { crate::arithmetic::arith::small(cx) } else { cx.refuse(Kind::Undefined, "The machine numbers here are too large") }
+}
+/// The variance of machine numbers in a unit that suits them, and this unit.
+fn spread(cx: &mut Cx, x: &[Expr]) -> Result<Option<(f64, f64)>, Stop> {
+    if !x.iter().any(machine) {
+        return Ok(None);
+    }
+    let Some(e) = x.iter().map(exact).collect::<Option<Vec<Rat>>>() else { return Ok(None) };
+    cx.machine();
+    let y: Vec<f64> = e.iter().map(|r| r.to_f64()).collect();
+    if let Some((_, y)) = e.iter().zip(&y).find(|(e, y)| !y.is_finite() || !e.is_zero() && !y.is_normal()) {
+        return beyond(cx, *y);
+    }
+    // Seen from the first number, equal ones are exactly equal.
+    let d: Vec<f64> = y.iter().map(|x| x - y[0]).collect();
+    let most = d.iter().fold(0.0f64, |m, x| m.max(x.abs()));
+    if most == 0.0 {
+        return Ok(Some((0.0, 1.0)));
+    }
+    if !most.is_finite() {
+        return beyond(cx, most);
+    }
+    let unit = 2f64.powi(most.log2().floor().clamp(-1000.0, 1000.0) as i32);
+    let n = d.len() as f64;
+    let m = d.iter().map(|x| x / unit).sum::<f64>() / n;
+    Ok(Some((d.iter().map(|x| (x / unit - m) * (x / unit - m)).sum::<f64>() / (n - 1.0), unit)))
+}
+fn deviation(cx: &mut Cx, l: &Expr) -> R {
+    if listed(cx, l, "StandardDeviation")? && l.len() > 1 {
+        cx.spend(16 * l.len() as u64)?;
+        let x: Vec<Expr> = Val::plain(l.clone()).els().map(|x| x.expr().clone()).collect();
+        if let Some((v, unit)) = spread(cx, &x)? {
+            let r = v.sqrt() * unit;
+            return if v != 0.0 && !r.is_normal() { beyond(cx, r) } else { Ok(Out::Done(Expr::real(r))) };
+        }
+    }
+    Ok(match variance(cx, l)? {
+        Out::Done(v) => Out::Eval(Expr::fn1(sym::SQRT, v)),
+        o => o,
+    })
+}
 fn variance(cx: &mut Cx, l: &Expr) -> R {
     let v = Val::plain(l.clone());
     let Some(n) = some(cx, &v, "Variance")? else { return Ok(Out::Same) };
@@ -317,12 +379,10 @@ fn variance(cx: &mut Cx, l: &Expr) -> R {
     }
     cx.spend(16 * n as u64)?;
     let x: Vec<Expr> = v.els().map(|x| x.expr().clone()).collect();
-    if x.iter().all(|x| exact(x).is_some()) && x.iter().any(machine) {
-        cx.machine();
-        let y: Vec<f64> = x.iter().map(|x| exact(x).unwrap().to_f64()).collect();
-        let m = y.iter().sum::<f64>() / n as f64;
-        let s = y.iter().map(|y| (y - m) * (y - m)).sum::<f64>() / (n - 1) as f64;
-        return if s.is_finite() { Ok(Out::Done(Expr::real(s))) } else { cx.refuse(Kind::Undefined, "The machine numbers here are too large") };
+    if let Some((v, unit)) = spread(cx, &x)? {
+        // The unit is a power of 2, so nothing is lost but what is too small for any machine number.
+        let r = v * unit * unit;
+        return if v != 0.0 && !r.is_normal() { beyond(cx, r) } else { Ok(Out::Done(Expr::real(r))) };
     }
     let Some(y) = x.iter().map(|x| x.as_rat()).collect::<Option<Vec<Rat>>>() else {
         if l.bloom() != 0 {
@@ -355,6 +415,14 @@ fn accumulate(cx: &mut Cx, a: &[Val]) -> R {
         let mut s = 0i64;
         if let Some(r) = d.iter().map(|x| { s = s.checked_add(*x)?; Some(s) }).collect::<Option<Vec<i64>>>() {
             return value(cx, Val::new(Expr::ints(r), v.prov().clone()));
+        }
+    }
+    if let Some(Data::F64(d)) = v.expr().as_packed().filter(|p| p.shape().len() == 1 && (v.prov().even() || v.prov().free())).map(|p| p.data()) {
+        let r: Vec<f64> = d.iter().scan(0.0, |s, x| { *s += x; Some(*s) }).collect();
+        if r.iter().all(|x| x.is_finite()) {
+            cx.machine();
+            cx.owes(&v.prov().whole());
+            return Ok(Out::Done(Expr::reals(r)));
         }
     }
     Ok(Out::Eval(Expr::call("FoldList", vec![Expr::symbol(sym::PLUS), v.again()])))

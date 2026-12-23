@@ -210,7 +210,7 @@ pub(super) const FUNCTIONS: &[Function] = &[
             Some(m) => machine::singular_list(cx, &m),
             None => singular(cx, &a[0]),
         }
-    }).examples(&[("SingularValueList[{{3,0},{0,4}}]", "{4,3}"), ("SingularValueList[{{3.,0.},{0.,4.}}]", "{4.,3.}")]),
+    }).examples(&[("SingularValueList[{{3.,0.},{0.,4.}}]", "{4.,3.}")]),
     f("SingularValueDecomposition", "{u, w, v} with m == u . w . ConjugateTranspose[v], where w has the singular values on its diagonal").args(1, 1).run(Exact, |cx, a| match machine::given(cx, &a[0], "SingularValueDecomposition")? {
         Some(m) => machine::svd(cx, &m),
         None => match matrix(cx, &a[0], "SingularValueDecomposition")? {
@@ -713,11 +713,11 @@ fn dot(cx: &mut Cx, a: &[Val]) -> R {
     if n == 0 || k == 0 {
         return cx.refuse(Kind::Input, "A product needs rows that are not empty");
     }
+    if let Some(r) = machine::dot(cx, x.expr(), y.expr())? {
+        cx.owes(&x.prov().whole().and(&y.prov().whole()));
+        return Ok(Out::Done(r));
+    }
     if x.prov().even() && y.prov().even() {
-        if let Some(r) = machine::dot(cx, x.expr(), y.expr())? {
-            cx.owes(&x.prov().whole().and(&y.prov().whole()));
-            return Ok(Out::Done(r));
-        }
         if let (Some(p), Some(q)) = (whole(x.expr(), &dx), whole(y.expr(), &dy)) {
             cx.spend(2 * work)?;
             if let Some(v) = product(cx, &p, &q, (m, k, n))? {

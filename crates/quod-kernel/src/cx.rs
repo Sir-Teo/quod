@@ -4,9 +4,9 @@ use crate::arithmetic::poly;
 use crate::assume::facts::{Assumptions, Truth};
 use crate::prov::{given, Basis, Cond, Prov, Why};
 use crate::record::Step;
-use crate::registry::{attr, Registry};
+use crate::registry::Registry;
 use crate::{Kernel, Kind, Refusal};
-use quod_expr::{sym, Expr, Node, Source, Sym};
+use quod_expr::{flag, sym, Expr, Node, Source, Sym};
 use quod_num::work;
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -242,6 +242,9 @@ impl State {
             Truth::Unknown => return None,
         };
         self.rely(f.used());
+        if pred.flags() & flag::INEXACT != 0 {
+            self.used.join(&self.machine);
+        }
         Some(yes)
     }
     pub fn note(&mut self, s: impl Into<String>) {
@@ -314,10 +317,10 @@ impl<'k> Cx<'k> {
         self.st().reg.as_ref()?.get(s).map(|f| f.derivatives()).filter(|d| d.len() == n && n > 0)
     }
     /// A name that the user has given no value, an `If`, `Which` or `Switch` that could not be decided, or a call such as
-    /// `Range[n]` or `Cases[x, _]`: nothing is known about it, not even that it has no parts. It may stand for a list, so a
+    /// `Range[n]`, `Cases[x, _]` or an equation that `Solve` found nothing for: nothing is known about it, not even that it has no parts. It may stand for a list, so a
     /// function that looks at the parts of its argument leaves such a call as it is.
     pub fn is_open(&self, e: &Expr) -> bool {
-        let stands = |s| is_branch(s) || self.st().reg.as_ref().and_then(|r| r.get(s)).is_some_and(|f| f.attrs & attr::STANDS != 0);
+        let stands = |s| is_branch(s) || self.st().reg.as_ref().is_some_and(|r| r.stands(s));
         e.as_sym().is_some_and(|s| !self.is_built_in(s)) || e.as_assoc().is_none() && e.head_sym().is_some_and(stands)
     }
     /// Charge work. One unit is about one 64-bit multiplication.
@@ -453,13 +456,20 @@ impl<'k> Cx<'k> {
     }
     /// Is `pred` true or false whatever its names stand for? That a name is taken to be real does not count here.
     pub(crate) fn certain(&mut self, pred: &Expr) -> Option<bool> {
+        self.without(pred, &[Why::Default, Why::Number])
+    }
+    /// As `decide`, but not because names are taken to be real.
+    pub(crate) fn settled(&mut self, pred: &Expr) -> Option<bool> {
+        self.without(pred, &[Why::Default])
+    }
+    fn without(&mut self, pred: &Expr, not: &[Why]) -> Option<bool> {
         let st = self.st_mut();
         let (f, yes) = match st.facts.decide(pred) {
             Truth::Yes(f) => (f, true),
             Truth::No(f) => (f, false),
             Truth::Unknown => return None,
         };
-        if f.used().iter().any(|c| matches!(c.why, Why::Default | Why::Number)) {
+        if f.used().iter().any(|c| not.contains(&c.why)) {
             return None;
         }
         st.rely(f.used());

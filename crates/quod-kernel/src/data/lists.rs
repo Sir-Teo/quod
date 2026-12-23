@@ -294,6 +294,11 @@ fn flatten(cx: &mut Cx, a: &[Val]) -> R {
     if v.expr().as_assoc().is_some() {
         return cx.refuse(Kind::Unsupported, "Flatten works on lists here. Use Values, or Merge for associations");
     }
+    if let ([_], Some(rows)) = (a, blocks(v.expr()).filter(|_| v.prov().even() || v.prov().free())) {
+        cx.spend(rows.iter().map(|r| r.len() as u64 / 4 + 4).sum())?;
+        cx.owes(&v.prov().whole());
+        return Ok(Out::Done(Expr::reals(rows.iter().filter_map(reals).flatten().copied().collect())));
+    }
     let r = flat(cx, v, a.get(2).map_or(v.expr().head(), |h| h.expr()), deep)?;
     cx.owes(&a[1..].iter().fold(Prov::NONE, |p, x| p.and(&x.firm())));
     give(cx, r)
@@ -764,10 +769,34 @@ fn array_q(cx: &mut Cx, a: &[Val], d: usize) -> R {
         }
     }
 }
+/// The rows of machine numbers in `e`, if it consists of such rows, all of the same length.
+fn blocks(e: &Expr) -> Option<Vec<Expr>> {
+    let rows: Vec<Expr> = (0..e.len()).map(|k| e.at(k).filter(|r| reals(r).is_some())).collect::<Option<_>>()?;
+    (e.is_list() && rows.windows(2).all(|w| w[0].len() == w[1].len())).then_some(rows)
+}
+fn reals(r: &Expr) -> Option<&[f64]> {
+    if let (1, Data::F64(v)) = r.as_packed().map(|p| (p.shape().len(), p.data()))? { Some(v) } else { None }
+}
+fn turned(cx: &mut Cx, a: &[Val]) -> Result<Option<Out>, Stop> {
+    let [v] = a else { return Ok(None) };
+    let Some(rows) = blocks(v.expr()).filter(|r| !r.is_empty() && r[0].len() > 0 && (v.prov().even() || v.prov().free())) else { return Ok(None) };
+    let cells = rows.len() as u64 * rows[0].len() as u64;
+    cx.spend(cells / 2)?;
+    let _room = cx.reserve(cells * 8)?;
+    let mut out: Vec<Vec<f64>> = vec![Vec::with_capacity(rows.len()); rows[0].len()];
+    for r in rows.iter().filter_map(reals) {
+        out.iter_mut().zip(r).for_each(|(c, x)| c.push(*x));
+    }
+    cx.owes(&v.prov().whole());
+    Ok(Some(Out::Done(Expr::list(out.into_iter().map(Expr::reals).collect()))))
+}
 fn transpose(cx: &mut Cx, a: &[Val]) -> R {
     let v = &a[0];
     if !listed(cx, v.expr(), "Transpose")? {
         return Ok(Out::Same);
+    }
+    if let Some(r) = turned(cx, a)? {
+        return Ok(r);
     }
     let shape = dimensions(cx, v.expr())?;
     let perm: Vec<usize> = match a.get(1) {

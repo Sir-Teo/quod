@@ -298,7 +298,15 @@ fn quadrature(cx: &mut Cx, a: &[Expr]) -> F {
     let Some((x, [lo, hi])) = range(&a[1]).map(|(x, r)| (x.clone(), r)) else { return cx.refuse(Kind::Input, "NIntegrate needs a range such as {x, 0, 1}") };
     let (y, f) = within(cx, &x, &a[0])?;
     let (lo, hi) = (cx.value(lo)?, cx.value(hi)?);
-    search(cx, "NIntegrate", &[f, Expr::list(vec![y, lo, hi])])
+    let over = Expr::list(vec![y, lo, hi]);
+    let r = search(cx, "NIntegrate", &[f.clone(), over.clone()])?;
+    // What is above and below the axis may cancel. But a function that only looks like 0 because its values are too small
+    // for machine numbers, or because it is not 0 between two of the points alone, has no integral that is 0.
+    let zero = |r: &Found| matches!(r, Found::Weak(v, _) if v.as_real() == Some(0.0) || v.is_int(0));
+    if zero(&r) && !f.is_int(0) && f.as_real() != Some(0.0) && zero(&search(cx, "NIntegrate", &[Expr::call("Abs", vec![f]), over])?) {
+        return cx.refuse(Kind::Undefined, "All values of this function that were tried are too close to 0 for machine numbers, so its integral cannot be told from 0");
+    }
+    Ok(r)
 }
 
 // ---------- limits, series, sums ----------

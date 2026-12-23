@@ -2,6 +2,7 @@
 use super::*;
 use crate::arithmetic::{arith, digits};
 use quod_check::Proof;
+use quod_expr::Data;
 use quod_num::RealBall;
 
 impl Kernel {
@@ -12,6 +13,7 @@ impl Kernel {
         let mut inner = binds.map(|b| (b, f.nearly));
         let behind = self.reg.behind(h, n).map(|f| (f.imp, f.binds, f.nearly));
         // Rules by which numbers are computed, and searches, take what they do not know for an unknown number.
+        let at_parts = f.attrs & attr::STANDS != 0;
         let looks = matches!(imp, Imp::Run(..)) && f.attrs & (attr::NUMERIC | attr::GENERIC) == 0;
         if n == 1 && lo > 1 && f.attrs & (attr::OPERATOR | attr::OPERATOR_LAST) != 0 {
             return Ok(self.rebuild(Expr::symbol(h), Some(&e), base));
@@ -65,6 +67,20 @@ impl Kernel {
                 return Ok(self.rebuild(Expr::symbol(h), Some(&e), base));
             }
         }
+        // What it says about the parts of `Quartiles[...]`, a function that does not exist, is said about these words only.
+        if at_parts {
+            let nobody = |v: &Expr| v.head_sym().filter(|s| !v.is_atom() && self.nobody_knows(*s));
+            if let Some(s) = self.vals[base..].iter().find_map(nobody) {
+                match &mut out {
+                    Ok(Out::Done(v) | Out::Eval(v)) if !v.contains(&Expr::symbol(s)) => {
+                        self.cx.used.join(&Prov::basis_of(Basis::Nothing));
+                        self.cx.note(format!("There is no function {s} here, so this is about the expression {s}[...] and not about a value of it"));
+                    }
+                    Err(Stop::Refuse(r)) => r.text += &format!(". There is no function {s} here"),
+                    _ => {}
+                }
+            }
+        }
         // Measured and looked-up values are used up here: what follows from them has their sources, whether or not the
         // built-in thought of it.
         for v in self.vals[base..].to_vec() {
@@ -93,6 +109,11 @@ impl Kernel {
             self.push(Frame::Proof(p))?;
         }
         self.finish(out, p, looks)
+    }
+    /// Is this written like the name of a function of the system, without being one or having a definition?
+    fn nobody_knows(&self, s: Sym) -> bool {
+        let n = s.name();
+        n.len() > 1 && n.starts_with(|c: char| c.is_ascii_uppercase()) && s.serial() == 0 && !self.knows(s)
     }
     /// Ask one implementation about the arguments from `base` on.
     fn ask_one(&mut self, h: Sym, imp: Imp, binds: Option<fn(&[Expr]) -> Vec<Expr>>, looks: bool, base: usize, proof: &mut Option<Arc<Proof>>) -> R<Out> {
@@ -151,6 +172,74 @@ impl Kernel {
             }
         }
     }
+    /// A `Listable` function of blocks of machine numbers, without a call for each element. `None`: some element needs more
+    /// than arithmetic, and then all of them go the ordinary way, which also knows what to say about it.
+    pub(super) fn blocks(&mut self, h: Sym, base: usize) -> R<Option<Act>> {
+        let a = &self.vals[base..];
+        if !a.iter().any(|x| x.is_list() && x.flags() & flag::INEXACT != 0) || !a.iter().all(|x| x.is_list() && x.bloom() == 0 || x.is_number() || x.is(sym::E)) || !self.vprov[base..].iter().all(|p| p.even() || p.free()) {
+            return Ok(None);
+        }
+        let Some(f) = self.reg.get(h).filter(|f| f.arity.0 <= a.len() && a.len() <= f.arity.1 && f.binds.is_none()) else { return Ok(None) };
+        let Imp::Run(by, run) = f.imp else { return Ok(None) };
+        if self.defs.get(h).is_some_and(SymDef::has_rules) || self.reg.behind(h, a.len()).is_some() {
+            return Ok(None);
+        }
+        let (a, numeric) = (a.to_vec(), f.numeric);
+        let (notes, noted) = (self.cx.notes.len(), self.cx.noted);
+        let one = |k: &mut Kernel, v: Vec<Expr>| {
+            let depth = k.vals.len();
+            k.vals.extend(v);
+            let r = k.lend(depth, run);
+            let r = match r {
+                Ok(Out::Done(v)) => (v.is_number() || v.is(sym::TRUE) || v.is(sym::FALSE)).then_some(v),
+                Ok(Out::Same) => numeric.and_then(|f| if let Machine::Value(y) = machine(f, &k.vals[depth..]) { k.cx.used.join(&k.cx.machine); Some(Expr::real(y)) } else { None }),
+                _ => None,
+            };
+            k.vals.truncate(depth);
+            r.filter(|_| k.cx.todo.is_empty() && k.cx.used.conds().is_empty())
+        };
+        let r = self.rows(h, &a, 0, &one)?;
+        let used = std::mem::take(&mut self.cx.used);
+        let Some(v) = r else {
+            self.cx.todo.clear();
+            self.cx.notes.truncate(notes);
+            self.cx.noted = noted;
+            return Ok(None);
+        };
+        let p = self.drop_args(base).whole().and(&used).and(&Prov::basis_of(by));
+        Ok(Some(self.ret(v, p)))
+    }
+    fn rows(&mut self, h: Sym, a: &[Expr], deep: u32, one: &dyn Fn(&mut Kernel, Vec<Expr>) -> Option<Expr>) -> R<Option<Expr>> {
+        let Some(n) = a.iter().find(|x| x.is_list()).map(|x| x.len()) else { return Ok(None) };
+        if n == 0 || deep > 8 || a.iter().any(|x| x.is_list() && x.len() != n) {
+            return Ok(None);
+        }
+        let row = |k: usize| a.iter().map(|x| if x.is_list() { x.at(k).expect("within the list") } else { x.clone() }).collect::<Vec<_>>();
+        let mut out = Vec::with_capacity(n);
+        if row(0).iter().any(|x| x.is_list()) {
+            for k in 0..n {
+                let Some(v) = self.rows(h, &row(k), deep + 1, one)? else { return Ok(None) };
+                out.push(v);
+            }
+            return Ok(Some(Expr::list(out)));
+        }
+        if let Some(v) = whole_row(h, a, n) {
+            self.cx.spend(2 + n as u64 / 2)?;
+            self.cx.used.join(&self.cx.machine);
+            return Ok(Some(Expr::reals(v)));
+        }
+        self.cx.spend(16 * n as u64)?;
+        for k in 0..n {
+            let v = row(k);
+            // Exact numbers alone may have an answer that is more than a number.
+            if !v.iter().any(|x| x.as_real().is_some()) {
+                return Ok(None);
+            }
+            let Some(v) = one(self, v) else { return Ok(None) };
+            out.push(v);
+        }
+        Ok(Some(pack(out)))
+    }
     pub(super) fn sources_of(&mut self, v: &Expr) {
         if v.flags() & flag::OBJ != 0 {
             v.visit(&mut |t| {
@@ -202,6 +291,48 @@ impl Kernel {
         }
         self.under(p)?;
         Ok(Act::Eval(v))
+    }
+}
+/// Sums, products and powers of two rows of machine numbers, or of such a row and a number, if all results are ordinary
+/// machine numbers.
+fn whole_row(h: Sym, a: &[Expr], n: usize) -> Option<Vec<f64>> {
+    enum Side<'a> {
+        Row(&'a [f64]),
+        One(f64),
+    }
+    fn side(e: &Expr) -> Option<Side<'_>> {
+        match e.as_packed().map(|p| (p.shape().len(), p.data())) {
+            Some((1, Data::F64(v))) => Some(Side::Row(v)),
+            Some(_) => None,
+            None if e.is(sym::E) => Some(Side::One(std::f64::consts::E)),
+            None => e.as_real().or_else(|| e.as_rat().map(|r| (r.is_zero(), r.to_f64())).filter(|r| r.0 || r.1.is_normal()).map(|r| r.1)).map(Side::One),
+        }
+    }
+    fn all(a: Side, b: Side, n: usize, f: impl Fn(f64, f64) -> f64, good: impl Fn(f64, f64, f64) -> bool) -> Option<Vec<f64>> {
+        let mut fine = true;
+        let mut g = |x: f64, y: f64| {
+            let r = f(x, y);
+            fine &= good(x, y, r);
+            r
+        };
+        let v = match (a, b) {
+            (Side::Row(a), Side::Row(b)) => a.iter().zip(b).map(|(x, y)| g(*x, *y)).collect(),
+            (Side::Row(a), Side::One(y)) => a.iter().map(|x| g(*x, y)).collect(),
+            (Side::One(x), Side::Row(b)) => b.iter().map(|y| g(x, *y)).collect(),
+            (Side::One(x), Side::One(y)) => vec![g(x, y); n],
+        };
+        fine.then_some(v)
+    }
+    let [a, b] = a else { return None };
+    let exp = a.is(sym::E);
+    let (a, b) = (side(a)?, side(b)?);
+    match h {
+        sym::POWER if exp => all(a, b, n, |_, y| y.exp(), |_, _, r| r.is_normal()),
+        _ if exp => None,
+        sym::PLUS => all(a, b, n, |x, y| x + y, |_, _, r| r.is_finite()),
+        sym::TIMES => all(a, b, n, |x, y| x * y, |x, y, r| r.is_normal() || r == 0.0 && (x == 0.0 || y == 0.0)),
+        sym::POWER => all(a, b, n, f64::powf, |x, y, r| r.is_normal() || x == 0.0 && y > 0.0),
+        _ => None,
     }
 }
 enum Machine {

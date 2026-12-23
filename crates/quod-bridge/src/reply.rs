@@ -59,7 +59,7 @@ pub fn name(g: Grade) -> &'static str {
 pub fn reply(k: &mut Kernel, src: &str) -> Result<Reply, String> {
     match interpret(src)? {
         Request::Math(e) => {
-            let mut r = question(k, &recall(k, &e)?)?;
+            let mut r = question(k, &measured(src, &recall(k, &e)?))?;
             for n in remarks(src) {
                 if !r.notes.contains(&n) {
                     r.notes.push(n);
@@ -148,6 +148,16 @@ fn recall(k: &Kernel, e: &Expr) -> Result<Expr, String> {
     });
     if bad { Err("There is no such earlier result".into()) } else { Ok(r) }
 }
+/// In a formula 0.5 is one half. But who asks whether Pi == 3.141592653589793 asks about the digits, so in a comparison of
+/// numbers a decimal is what it is in the language: a number of which so many digits are known.
+fn measured(src: &str, e: &Expr) -> Expr {
+    if !matches!(e.head_name(), Some("Equal" | "Unequal" | "Less" | "Greater" | "LessEqual" | "GreaterEqual")) || !e.variables().is_empty() {
+        return e.clone();
+    }
+    let typed = src.split(|c: char| !c.is_ascii_digit() && c != '.').filter(|w| w.contains('.') && w.len() > 1);
+    let typed: Vec<(Expr, Expr)> = typed.filter_map(|w| Some((Expr::rat(Rat::parse(w)?), quod_expr::parse(w).ok()?))).collect();
+    e.rebuild_with(&|t| typed.iter().find(|(r, _)| t == r).map(|(_, d)| d.clone()), &mut |t| t)
+}
 /// Sentences that are the answer and not a remark about it.
 fn headline(s: &str) -> bool {
     ["There are no solutions", "There are no real solutions", "No real solutions were found", "True wherever", "The limit does not exist", "This sum diverges", "No solution of the equation"].iter().any(|p| s.starts_with(p))
@@ -206,7 +216,7 @@ fn question(k: &mut Kernel, e: &Expr) -> Result<Reply, String> {
     } else if (rec.grade() == Grade::NoClaim || unknown(k, e)) && v.any(&mut |t| t.head_name() == Some(h)) && operation(h) {
         r.words = Some(no_answer(h));
         r.grade = Grade::NoClaim;
-    } else if unknown(k, e) || restated(h, e, &v) {
+    } else if unknown(k, e) || unknown(k, &v) || restated(h, e, &v) {
         r.grade = Grade::NoClaim;
         present(&mut r, h, e, v);
     } else if (v.is_sym("ComplexInfinity") || v.is_sym("Indeterminate")) && h != "Limit" {

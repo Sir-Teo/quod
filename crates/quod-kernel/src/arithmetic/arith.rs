@@ -658,6 +658,10 @@ fn power_of(cx: &mut Cx, b: &Expr, x: &Expr) -> Result<Option<Expr>, Stop> {
             }
         }
     }
+    if let Some(y) = x.as_real().filter(|_| b.is(sym::E)).map(f64::exp).filter(|y| y.is_normal()) {
+        cx.machine();
+        return Ok(Some(Expr::real(y)));
+    }
     if (b.flags() | x.flags()) & flag::INEXACT != 0 {
         if let Some(v) = digits::inexact(cx, &Expr::fn2(sym::POWER, b.clone(), x.clone()))? {
             return Ok(Some(v.expr()));

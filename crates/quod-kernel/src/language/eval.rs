@@ -627,10 +627,21 @@ impl Kernel {
         self.under(c.keep)?;
         Ok(Act::Eval(c.value))
     }
+    /// Is something infinite a term or factor of this?
+    fn endless(&self, e: &Expr) -> bool {
+        let mut found = false;
+        if e.flags() & flag::INFINITE != 0 {
+            e.visit(&mut |t| {
+                found |= matches!(t.as_sym(), Some(sym::INFINITY | sym::COMPLEX_INFINITY | sym::INDETERMINATE));
+                !found && t.head_sym().is_some_and(|h| self.attrs(h) & attr::NUMERIC != 0)
+            });
+        }
+        found
+    }
     /// A condition has been evaluated to `now`. False if it does not hold.
     fn settle(&mut self, now: &Expr, why: Why, was: &Expr, keep: &mut Prov) -> bool {
         if why == Why::Number {
-            let Some(names) = self.cx.numbers(now) else {
+            let Some(names) = self.cx.numbers(now).filter(|_| !self.endless(now)) else {
                 self.cx.note(format!("{} was taken for a number when this was computed, and it is something else now. Enter the question again", was.args()[0].text(60).0));
                 return false;
             };
@@ -836,7 +847,12 @@ impl Kernel {
             let p = self.drop_args(base);
             return Ok(self.ret(Expr::list(vec![]), p));
         }
-        let ps = &self.vprov[base..];
+        if let Some(s) = h.as_sym() {
+            if let Some(r) = self.blocks(s, base)? {
+                return Ok(r);
+            }
+        }
+        let (a, ps) = (&self.vals[base..], &self.vprov[base..]);
         self.cx.spend(8 * n as u64 * a.len() as u64)?;
         let row = |k: usize| a.iter().zip(ps).map(|(x, p)| if x.is_list() { guard(x.at(k).unwrap(), p.part(k)) } else { guard(x.clone(), p.clone()) }).collect();
         let r = Expr::list((0..n).map(|k| Expr::apply(h.clone(), row(k))).collect());

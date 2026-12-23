@@ -16,14 +16,14 @@ pub const PACKAGE: Package = Package { name: "assume", version: env!("CARGO_PKG_
 const FUNCTIONS: &[Function] = &[
     f("Assuming", "Assuming[p, e] evaluates e where p holds").attrs(HOLD_REST).args(2, 2).core(),
     f("ConditionalExpression", "ConditionalExpression[v, c] is v where c holds").attrs(HOLD_ALL).args(2, 2).core(),
-    f("Equal", "a == b").run(Exact, |cx, a| relation(cx, a, sym::EQUAL)),
-    f("Unequal", "a != b").run(Exact, |cx, a| relation(cx, a, sym::UNEQUAL)),
-    f("Less", "a < b").run(Exact, |cx, a| relation(cx, a, sym::LESS)),
-    f("Greater", "a > b").run(Exact, |cx, a| relation(cx, a, sym::GREATER)),
-    f("LessEqual", "a <= b").run(Exact, |cx, a| relation(cx, a, sym::LESS_EQUAL)),
-    f("GreaterEqual", "a >= b").run(Exact, |cx, a| relation(cx, a, sym::GREATER_EQUAL)),
-    f("Not", "!a").args(1, 1).run(Exact, |_, a| Ok(not(&a[0]))),
-    f("Element", "Element[x, dom] says that x is in Integers, Rationals, Reals, Complexes or Primes").args(2, 2).run(Exact, element).examples(&[("Element[Pi,Rationals]", "False"), ("Element[7,Primes]", "True")]),
+    f("Equal", "a == b").attrs(FORM).run(Exact, |cx, a| relation(cx, a, sym::EQUAL)),
+    f("Unequal", "a != b").attrs(FORM).run(Exact, |cx, a| relation(cx, a, sym::UNEQUAL)),
+    f("Less", "a < b").attrs(FORM).run(Exact, |cx, a| relation(cx, a, sym::LESS)),
+    f("Greater", "a > b").attrs(FORM).run(Exact, |cx, a| relation(cx, a, sym::GREATER)),
+    f("LessEqual", "a <= b").attrs(FORM).run(Exact, |cx, a| relation(cx, a, sym::LESS_EQUAL)),
+    f("GreaterEqual", "a >= b").attrs(FORM).run(Exact, |cx, a| relation(cx, a, sym::GREATER_EQUAL)),
+    f("Not", "!a").attrs(FORM).args(1, 1).run(Exact, |_, a| Ok(not(&a[0]))),
+    f("Element", "Element[x, dom] says that x is in Integers, Rationals, Reals, Complexes or Primes").attrs(FORM).args(2, 2).run(Exact, element).examples(&[("Element[Pi,Rationals]", "False"), ("Element[7,Primes]", "True")]),
     f("Refine", "Refine[e, p] is e where p holds").attrs(GENERIC).args(1, 2).run(Exact, |_, a| Ok(Out::Eval(if let [e, p] = a { Expr::fn2(sym::ASSUMING, p.clone(), e.clone()) } else { a[0].clone() }))).examples(&[("Refine[Sqrt[x^2],x<0]", "-x")]),
     f("Piecewise", "Piecewise[{{v1, c1}, {v2, c2}}, d] is v1 where c1 holds, otherwise v2 where c2 holds, and otherwise d").attrs(HOLD_ALL).args(1, 2).run(Exact, cases::piecewise).examples(&[("Piecewise[{{1,2<1},{x,1<2}}]", "x")]),
     f("PiecewiseExpand", "writes Abs, Sign, Max, Min, If and the like as cases").attrs(CASES).args(1, 2).run(Exact, cases::expand).examples(&[("PiecewiseExpand[If[x>0,1,2]]", "Piecewise[{{1,x>0}},2]")]),
@@ -103,13 +103,21 @@ fn relation(cx: &mut Cx, a: &[Expr], op: Sym) -> R {
     Ok(if all { Out::Done(Expr::bool(true)) } else { Out::Same })
 }
 fn pair(cx: &mut Cx, x: &Expr, y: &Expr, op: Sym) -> Result<Option<bool>, Stop> {
+    let yes = compared(cx, x, y, op)?;
+    if yes.is_some() && (x.flags() | y.flags()) & flag::INEXACT != 0 {
+        // A number with a limited number of digits, typed or computed: these were compared, and nobody knows the others.
+        cx.machine();
+    }
+    Ok(yes)
+}
+fn compared(cx: &mut Cx, x: &Expr, y: &Expr, op: Sym) -> Result<Option<bool>, Stop> {
     // A constant next to a number with d digits counts as far as those go: N[Pi, 30] == Pi.
     let typed = |e: &Expr| if let Node::Dec(_, d) = e.node() { Some(*d) } else { None };
     if let (Some(d), false) = (typed(x).or(typed(y)), x.is_number() && y.is_number()) {
         let of = |cx: &mut Cx, e: &Expr| if typed(e).is_none() && digits::is_constant(cx, e) { digits::numbers(cx, e, Some(d.saturating_add(5))) } else { Ok(e.clone()) };
         let (p, q) = (of(cx, x)?, of(cx, y)?);
         if p.is_number() && q.is_number() {
-            return pair(cx, &p, &q, op);
+            return compared(cx, &p, &q, op);
         }
     }
     if let Some(o) = arith::compare(cx, x, y) {
@@ -130,7 +138,9 @@ fn pair(cx: &mut Cx, x: &Expr, y: &Expr, op: Sym) -> Result<Option<bool>, Stop> 
     if let (Some(a), Some(b), true) = (x.as_str(), y.as_str(), matches!(op, sym::EQUAL | sym::UNEQUAL)) {
         return Ok(Some((a == b) == (op == sym::EQUAL)));
     }
-    let yes = cx.decide(&Expr::fn2(op, x.clone(), y.clone()));
+    let p = Expr::fn2(op, x.clone(), y.clone());
+    // x^2 + 1 == 0 has solutions, and to say that it has none because names stand for real numbers would hide them.
+    let yes = if matches!(op, sym::EQUAL | sym::UNEQUAL) { cx.settled(&p) } else { cx.decide(&p) };
     if yes.is_some() {
         // `x/x - 1 == 0` says something only where x/x has a value.
         [x, y].into_iter().try_for_each(|e| cx.needs(e, &[]))?;

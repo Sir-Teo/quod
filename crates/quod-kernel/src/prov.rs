@@ -45,6 +45,8 @@ impl Cond {
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 #[non_exhaustive]
 pub enum Basis {
+    /// It describes the call of a function that nobody has defined, and not what that function would give.
+    Nothing,
     /// An algorithm said so and nothing has checked it.
     Unchecked,
     /// Machine arithmetic, without an error bound.
@@ -295,6 +297,10 @@ impl Prov {
     }
     pub fn has_parts(&self) -> bool {
         self.0.as_ref().is_some_and(|d| d.parts.is_some())
+    }
+    /// Does neither the value nor any element depend on a condition? Then a block of numbers can be taken as one thing.
+    pub(crate) fn free(&self) -> bool {
+        self.whole().0.is_none_or(|d| d.conds.is_empty())
     }
     /// Do all elements depend on the same, and theirs too? Then nothing is lost by looking at the list as a whole.
     pub(crate) fn even(&self) -> bool {
