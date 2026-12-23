@@ -1,4 +1,4 @@
-//! `cargo run -p quod-facts --example ask -- "population of France"`, or one question per line on stdin.
+//! `cargo run -p quod-facts --example facts -- "population of France"`, or one question per line on stdin.
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
     let qs: Vec<String> = if a.is_empty() { std::io::stdin().lines().map_while(Result::ok).collect() } else { vec![a.join(" ")] };
