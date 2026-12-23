@@ -64,6 +64,64 @@ pub enum Outcome {
 
 /// Integrate f with respect to the symbol x. `budget` counts elementary operations.
 pub fn integrate(f: &Expr, x: &Expr, budget: u64) -> Outcome {
+    let r = whole(f, x, budget);
+    let open = match &r {
+        Outcome::Found(_) => false,
+        Outcome::NotElementary { special_form, .. } => special_form.is_none(),
+        Outcome::GaveUp { .. } => true,
+    };
+    if !open || f.leaves() > 400 || x.as_sym().is_none() {
+        return r;
+    }
+    match pretty::expand_consts(&ops::canon(f)).args_of("Plus") {
+        Some(ts) if ts.len() <= 12 => by_terms(f, ts, x, budget, r),
+        _ => r,
+    }
+}
+/// Term by term, when the sum as a whole was not settled.
+fn by_terms(f: &Expr, ts: &[Expr], x: &Expr, budget: u64, r: Outcome) -> Outcome {
+    let (mut sum, mut cond, mut hard, mut open, mut why) = (vec![], vec![], 0, false, String::new());
+    let mut complete = true;
+    for t in ts {
+        match whole(t, x, budget / ts.len() as u64) {
+            Outcome::Found(a) => {
+                open |= !a.elementary;
+                sum.push(a.antiderivative);
+                cond.extend(a.conditions);
+            }
+            Outcome::NotElementary { reason, special_form } => {
+                hard += 1;
+                why = format!("The part {t} has no elementary antiderivative and all the rest has one. {reason}");
+                match special_form {
+                    Some(a) => {
+                        sum.push(a.antiderivative);
+                        cond.extend(a.conditions);
+                    }
+                    None => complete = false,
+                }
+            }
+            Outcome::GaveUp { .. } => return r,
+        }
+    }
+    let total = if complete { Some(ops::plus(sum)) } else { None };
+    let special = total.and_then(|e| {
+        let g = ops::canon(f);
+        let pts = verify::samples(&g, x);
+        let (proof, region) = verify::check(&e, x, &g, f, &pts)?;
+        cond.retain(|c| c.head_name() == Some("Unequal"));
+        cond.extend(region);
+        cond.dedup();
+        let jumps = if g.variables().len() == 1 { verify::jumps(&e, x, &g, &pts[0]) } else { vec![] };
+        Some(Antiderivative { elementary: !ops::has(&e, SPECIAL), antiderivative: e, method: "term by term".into(), conditions: cond, proof, jumps })
+    });
+    match (r, special) {
+        (Outcome::NotElementary { reason, .. }, sp) => Outcome::NotElementary { reason, special_form: sp },
+        (_, sp) if hard == 1 && !open => Outcome::NotElementary { reason: why, special_form: sp },
+        (_, Some(a)) => Outcome::Found(a),
+        (r, None) => r,
+    }
+}
+fn whole(f: &Expr, x: &Expr, budget: u64) -> Outcome {
     let give = |r: &str| Outcome::GaveUp { reason: r.to_string() };
     if x.as_sym().is_none() || quod_expr::is_constant(x.as_sym().unwrap().name()) {
         return give("The variable of integration must be a plain letter.");
@@ -115,8 +173,11 @@ pub fn integrate(f: &Expr, x: &Expr, budget: u64) -> Outcome {
                 if let Some((proof, region)) = ck {
                     let mut conditions: Vec<Expr> = h.conditions.iter().filter(|c| !c.variables().is_empty()).cloned().collect();
                     conditions.extend(region);
-                    let method = if h.how.is_empty() { "parallel Risch method".to_string() } else { format!("{}; then the parallel Risch method", h.how.join("; ")) };
+                    let mut method = if h.how.is_empty() { "parallel Risch method".to_string() } else { format!("{}; then the parallel Risch method", h.how.join("; ")) };
                     let jumps = if g.variables().len() == 1 { verify::jumps(&e, x, &g, &pts[0]) } else { vec![] };
+                    if ops::has(&e, SPECIAL) {
+                        method += ", with special functions";
+                    }
                     let a = Antiderivative { elementary: !ops::has(&e, SPECIAL), antiderivative: e, method, conditions, proof, jumps };
                     if best.as_ref().is_none_or(|b| rank(&a) < rank(b)) {
                         best = Some(a);
@@ -153,7 +214,7 @@ pub fn integrate(f: &Expr, x: &Expr, budget: u64) -> Outcome {
 const EXTRA: i64 = 6_000_000;
 
 /// Size, counting nested radicals as extra.
-fn clutter(e: &Expr) -> usize {
+pub(crate) fn clutter(e: &Expr) -> usize {
     let mut n = e.leaves();
     e.any(&mut |t| {
         if let Some([b, k]) = t.args_of("Power") {

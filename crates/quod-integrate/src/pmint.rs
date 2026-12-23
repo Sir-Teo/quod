@@ -29,8 +29,8 @@ pub fn at(t: &Tower, p: &Poly, v: usize, w: &Elem) -> R<Elem> {
 fn at_expr(t: &Tower, p: &Poly, v: usize, we: &Expr) -> Expr {
     plus(p.coeffs(v).iter().enumerate().map(|(k, c)| mul(&t.poly_expr(c), &powi(we, k as i64))).collect())
 }
-fn fac(p: &Poly) -> Vec<(Poly, u32)> {
-    if p.is_zero() || p.as_constant().is_some() { vec![] } else { quod_poly::factor(p).1 }
+fn fac(t: &Tower, p: &Poly) -> Vec<(Poly, u32)> {
+    if p.is_zero() { vec![] } else { t.factor(p).1 }
 }
 /// Numeric value of a constant element at the first sample point.
 fn cval(t: &Tower, e: &Elem) -> Option<f64> {
@@ -42,6 +42,20 @@ fn sqrt_of(t: &mut Tower, k: &Elem) -> R<(Elem, Vec<usize>)> {
     let r = t.pow_rat(k, &Rat::frac(1, 2))?;
     let own = (0..t.g.len()).filter(|&i| t.g[i].cst && t.is_alg(i) && r.has(i)).collect();
     Ok((r, own))
+}
+/// Sign of the function that a square root generator stands for, relative to the positive
+/// root of its polynomial, at the first sample point.
+pub fn root_sign(t: &Tower, y: usize) -> i64 {
+    let mut sg = 0;
+    for p in t.samples.iter() {
+        if let Some(v) = num::real(&t.g[y].expr, p).filter(|v| *v != 0.0) {
+            let w = if v > 0.0 { 1 } else { -1 };
+            if sg == 0 {
+                sg = w; // the check decides on which side this holds
+            }
+        }
+    }
+    if sg == 0 { 1 } else { sg }
 }
 struct Gather {
     c: Vec<Cand>,
@@ -84,7 +98,7 @@ impl Gather {
             if disc.is_zero() || disc.len() > 60 {
                 return Ok(());
             }
-            let (c, fs) = quod_poly::factor(&disc);
+            let (c, fs) = t.factor(&disc);
             let (mut k, mut h) = (Poly::constant(c), Poly::one());
             for (p, e) in fs {
                 if e % 2 == 1 {
@@ -141,7 +155,7 @@ impl Gather {
         } else {
             // resolvent z^3 + 2p z^2 + (p^2 - 4r) z - q^2
             let res = Poly::from_univariate(&[-(&qq * &qq), &pp * &pp - &r * &four, &pp * &Rat::from(2), Rat::one()], 0);
-            let root = fac(&res).into_iter().filter(|f| f.0.degree(0) == 1).find_map(|(g, _)| {
+            let root = fac(t, &res).into_iter().filter(|f| f.0.degree(0) == 1).find_map(|(g, _)| {
                 let u = g.univariate(0)?;
                 let z = -(&u[0] / &u[1]);
                 if z.is_neg() || z.is_zero() { None } else { Some(z) }
@@ -210,16 +224,17 @@ fn conic_units(t: &mut Tower, g: &mut Gather, k: &Conic, facs: &[Poly]) -> R<()>
     let dv = t.g[k.v].d.clone();
     let disc = t.sub(&t.mul(&k.b, &k.b)?, &t.mul(&k.a, &k.c)?.scale(&Rat::from(4)))?;
     let (sa, sd) = (cval(t, &k.a).unwrap_or(1.0), cval(t, &disc).unwrap_or(-1.0));
+    let sy = root_sign(t, k.y);
     let lin = add(&times(vec![i(2), a.clone(), ve.clone()]), &b);
     let u = if sa < 0.0 {
         let r = sqrt(&neg(&a));
         let arg = if k.b.is_zero() { mul(&sqrt(&div(&neg(&a), &c)), &ve) } else { div(&neg(&lin), &sqrt(&t.expr(&disc))) };
-        mul(&powi(&r, -1), &f("ArcSin", &arg))
+        times(vec![i(sy), powi(&r, -1), f("ArcSin", &arg)])
     } else {
         let r = sqrt(&a);
         let inner = if sd < 0.0 {
             let arg = if k.b.is_zero() { mul(&sqrt(&div(&a, &c)), &ve) } else { div(&lin, &sqrt(&neg(&t.expr(&disc)))) };
-            f("ArcSinh", &arg)
+            mul(&i(sy), &f("ArcSinh", &arg))
         } else {
             // (2 a v + b)/(2 sqrt a) + y, scaled to look simple
             let l = if k.b.is_zero() { mul(&r, &ve) } else { div(&lin, &mul(&i(2), &r)) };
@@ -378,7 +393,7 @@ fn conic_lift(t: &mut Tower, g: &mut Gather, k: &Conic, facs: &[Poly]) -> R<()> 
     }
     for p in todo {
         t.fuel.spend(200 + 50 * p.len())?;
-        for (q, _) in fac(&p) {
+        for (q, _) in fac(t, &p) {
             if q.has_var(tmp) {
                 let _ = g.split(t, &q, tmp, &el, &we);
             }
@@ -408,7 +423,7 @@ fn pair_lift(t: &mut Tower, g: &mut Gather, sn: usize, facs: &[Poly]) -> R<()> {
     }
     for p in todo {
         t.fuel.spend(200 + 50 * p.len())?;
-        for (q, _) in fac(&p) {
+        for (q, _) in fac(t, &p) {
             if q.has_var(tmp) {
                 let _ = g.split(t, &q, tmp, &el, &we);
             }
@@ -685,13 +700,13 @@ pub struct Options {
 /// The ansatz pieces for f: denominator, monomials.
 pub fn ansatz(t: &Tower, f: &Elem, on: &[bool], o: &Options) -> R<(Poly, Vec<Mono>, Vec<Poly>)> {
     let n = t.g.len();
-    let qf: Vec<(Poly, u32)> = fac(&f.d).into_iter().filter(|p| !t.is_const_poly(&p.0)).collect();
+    let qf: Vec<(Poly, u32)> = fac(t, &f.d).into_iter().filter(|p| !t.is_const_poly(&p.0)).collect();
     let mut ram: Vec<Poly> = vec![];
     for i in 0..n {
         if on[i] && !t.g[i].cst && matches!(t.g[i].kind, Kind::Root(..) | Kind::Cos | Kind::Cosh) {
             let r = t.relation(i).unwrap().1;
-            ram.extend(fac(&r.n).into_iter().map(|p| p.0));
-            ram.extend(fac(&r.d).into_iter().map(|p| p.0));
+            ram.extend(fac(t, &r.n).into_iter().map(|p| p.0));
+            ram.extend(fac(t, &r.d).into_iter().map(|p| p.0));
         }
     }
     let mut den = Poly::one();
@@ -711,10 +726,10 @@ pub fn ansatz(t: &Tower, f: &Elem, on: &[bool], o: &Options) -> R<(Poly, Vec<Mon
     let mut facs: Vec<Poly> = qf.into_iter().map(|p| p.0).collect();
     for i in 0..n {
         if on[i] && !t.g[i].cst {
-            let mut src = fac(&t.g[i].d.d);
+            let mut src = fac(t, &t.g[i].d.d);
             if let Kind::Log(a) = &t.g[i].kind {
-                src.extend(fac(&a.n));
-                src.extend(fac(&a.d));
+                src.extend(fac(t, &a.n));
+                src.extend(fac(t, &a.d));
             }
             for (p, _) in src {
                 if !facs.contains(&p) && !t.is_const_poly(&p) {
@@ -748,7 +763,7 @@ pub fn ansatz(t: &Tower, f: &Elem, on: &[bool], o: &Options) -> R<(Poly, Vec<Mon
     let mut exc = vec![0u32];
     // exponent patterns of exponentials that occur, when they only occur as monomials
     let exps: Vec<usize> = (0..n).filter(|&i| on[i] && !t.g[i].cst && matches!(t.g[i].kind, Kind::Exp(..))).collect();
-    let clean = exps.iter().all(|&i| fac(&f.d).iter().all(|(p, _)| !p.has_var(i) || *p == Poly::var(i)));
+    let clean = exps.iter().all(|&i| fac(t, &f.d).iter().all(|(p, _)| !p.has_var(i) || *p == Poly::var(i)));
     for i in 0..n {
         if !on[i] || t.g[i].cst {
             continue;
@@ -880,7 +895,14 @@ pub fn solve_with(t: &Tower, f: &Elem, den: &Poly, monos: &[Mono], k0: &[usize],
         }
         keep.push(c);
     }
-    let kb = alg_basis(t, k0);
+    // Special functions written with i need i in the rational part as well.
+    let mut km = k0.to_vec();
+    if let Some(j) = t.imag_at() {
+        if !km.contains(&j) && keep.iter().any(|c| c.special && c.own.contains(&j)) {
+            km.push(j);
+        }
+    }
+    let kb = alg_basis(t, &km);
     if kb.len() * monos.len() > 1100 {
         return Err(Stop::Budget);
     }
@@ -928,7 +950,7 @@ pub fn solve_with(t: &Tower, f: &Elem, den: &Poly, monos: &[Mono], k0: &[usize],
     }
     let mut cs: Vec<Expr> = vec![];
     for d in conditions {
-        for (p, _) in fac(&d) {
+        for (p, _) in fac(t, &d) {
             let e = Expr::call("Unequal", vec![t.poly_expr(&p), i(0)]);
             if !cs.contains(&e) {
                 cs.push(e);

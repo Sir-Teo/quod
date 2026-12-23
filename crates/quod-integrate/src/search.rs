@@ -97,6 +97,7 @@ impl<'a> Search<'a> {
         open.push((1, st));
         let mut done: Vec<(Tower, Elem, State)> = vec![];
         let mut steps = 0;
+        let mut hyper = None;
         while !open.is_empty() && steps < 26 && self.fuel.left() > 0 {
             let k = (0..open.len()).min_by_key(|&k| open[k].0).unwrap();
             let (_, st) = open.swap_remove(k);
@@ -115,9 +116,10 @@ impl<'a> Search<'a> {
                 if let Ok(Some(r)) = liouville::prove(&t, &fe) {
                     self.impossible = Some(r);
                 }
-                if let (None, Some(r)) = (&self.impossible, liouville::chebyshev(&st.g, &st.var)) {
-                    self.impossible = Some(r);
-                }
+            }
+            if let (true, Some(r)) = (hyper.is_none(), liouville::chebyshev(&st.g, &st.var)) {
+                self.impossible.get_or_insert(r);
+                hyper = crate::special::binomial(&st.g, &st.var).map(|f| (f, st.clone()));
             }
             if self.impossible.is_none() {
                 let r = attempt(&mut t, &fe, &Options { excess: 1, extra_den: 0, specials: false }, &mut false);
@@ -174,6 +176,9 @@ impl<'a> Search<'a> {
                 }
             }
         }
+        if let Some((f, st)) = hyper {
+            return self.emit(&st, Found { f, conditions: vec![] });
+        }
         false
     }
     /// Record an integrand, whatever its variable is called; false if it was there already.
@@ -225,6 +230,8 @@ impl<'a> Search<'a> {
             return out;
         }
         let x = st.var.clone();
+        // do not undo the last substitution
+        let was = |hs: &[&str]| st.how.last().is_some_and(|h| h.starts_with("subst")) && st.back.head_name().is_some_and(|h| hs.contains(&h));
         let g = t.expr(fe);
         let on = t.support(&[fe]);
         let live: Vec<usize> = (1..on.len()).filter(|&i| on[i] && !t.g[i].cst).collect();
@@ -303,6 +310,9 @@ impl<'a> Search<'a> {
             };
             let hyp = matches!(t.g[i0].kind, Kind::Sinh(_));
             let Some((a, b)) = linear(&ang, &x) else { continue };
+            if was(&["ArcSin", "ArcCos", "ArcTan", "ArcSinh", "ArcTanh"]) {
+                continue;
+            }
             if live.iter().any(|&j| j != i0 && matches!(t.g[j].kind, Kind::Sin(_) | Kind::Sinh(_))) {
                 continue;
             }
@@ -386,7 +396,7 @@ impl<'a> Search<'a> {
                     let ng = mul(&subst(&subst(&g, &e, &u), &x, &phi), &div(&exp(&u), &a));
                     out.extend(self.finish(st, ng, &phi, &u, &e, "substitute"));
                 }
-                Kind::Prim(h @ ("ArcSin" | "ArcCos" | "ArcTan" | "ArcSinh" | "ArcTanh"), a) if *a == Elem::var(0) => {
+                Kind::Prim(h @ ("ArcSin" | "ArcCos" | "ArcTan" | "ArcSinh" | "ArcTanh"), a) if *a == Elem::var(0) && !was(&["Sin", "Cos", "Tan", "Sinh", "Tanh"]) => {
                     let u = self.var();
                     let inv = match *h {
                         "ArcSin" => "Sin",

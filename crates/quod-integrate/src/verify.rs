@@ -131,8 +131,8 @@ pub fn check(big: &Expr, x: &Expr, f: &Expr, f_checker: &Expr, pts: &[Env]) -> O
         // A disagreement anywhere rules out a proof, so do not spend time on one.
         return numeric.map(|(points, r)| (Proof::Checked { points }, r));
     }
-    let size = big.leaves() + f.leaves();
-    if size < 300 {
+    // The checker has no budget of its own; nested radicals are what makes it slow.
+    if crate::clutter(big) + f.leaves() < 420 {
         let special = has(big, SPECIAL) || has(big, &["RootSum"]);
         if !special && quod_check::prove_derivative(big, x, f_checker) {
             return Some((Proof::Proved, None));

@@ -71,7 +71,6 @@ fn quadratics(t: &Tower, u: &Elem, on: &[bool]) -> Vec<(Elem, Expr, Elem, Elem, 
             out.push((Elem::var(v), t.g[v].expr.clone(), cs[2].clone(), cs[1].clone(), cs[0].clone()));
         }
     }
-    // Laurent form a x^2 + c + b/x^2: (sqrt a x +- sqrt b/x)^2
     out
 }
 pub fn candidates(t: &mut Tower, fe: &Elem, on: &[bool], facs: &[Poly], out: Out) -> R<()> {
@@ -152,6 +151,18 @@ fn exponentials(t: &mut Tower, fe: &Elem, on: &[bool], facs: &[Poly], out: Out) 
             let e = times(vec![q(1, 2), sqrt(&s("Pi")), powi(&r, -1), exp(&t.expr(&k)), f(if neg_a { "Erf" } else { "Erfi" }, &arg)]);
             put(out, e, t.mul(&t.d(&v)?, &th)?);
         }
+        // x^m e^(a x^n) for n >= 3: -x^(m+1)/n (-a x^n)^(-s) Gamma[s, -a x^n], s = (m+1)/n
+        if let (Some(c), None) = (u.n.univariate(0).filter(|_| u.d.as_constant().is_some()), u.as_rat()) {
+            let n = c.len() - 1;
+            if (3..=8).contains(&n) && c[..n].iter().all(|k| k.is_zero()) {
+                let z = neg(&ue);
+                for m in 0..n - 1 {
+                    let sh = Expr::frac(m as i64 + 1, n as i64);
+                    let e = times(vec![q(-1, n as i64), powi(&t.x, m as i64 + 1), pow(&z, &neg(&sh)), Expr::call("Gamma", vec![sh, z.clone()])]);
+                    put(out, e, t.mul(&Elem::poly(Poly::var_pow(0, m as u32)), &th)?);
+                }
+            }
+        }
         // a x^2 + b/x^2 and the like: u - c a perfect square for c = +-2 sqrt(ab)
         if let Some((a, b)) = laurent_pair(&u) {
             let sg = if a.is_neg() { -1 } else { 1 };
@@ -183,6 +194,9 @@ fn laurent_pair(u: &Elem) -> Option<(Rat, Rat)> {
     Some((&n[4] / &d[2], &n[0] / &d[2]))
 }
 fn trig(t: &mut Tower, fe: &Elem, on: &[bool], facs: &[Poly], out: Out) -> R<()> {
+    // (angle, its sine, its cosine) for harmonics and for sums of two angles
+    let mut angles: Vec<(Elem, Elem, Elem)> = vec![];
+    let mut first: Vec<(Elem, Elem, Elem)> = vec![];
     for i in 0..on.len() {
         let Kind::Sin(key) = t.g[i].kind.clone() else { continue };
         if !on[i] || t.g[i].cst {
@@ -190,59 +204,76 @@ fn trig(t: &mut Tower, fe: &Elem, on: &[bool], facs: &[Poly], out: Out) -> R<()>
         }
         let base = key.scale(&Rat::frac(1, t.g[i].l));
         let top = fe.n.terms().map(|(m, _)| m.get(i).unwrap_or(&0) + m.get(i + 1).unwrap_or(&0)).max().unwrap_or(0).min(6);
+        let (s1, c1) = (Elem::var(i), Elem::var(i + 1));
         let mut sc = (Elem::int(0), Elem::int(1));
         for k in 1..=top as i64 {
-            // sin and cos of k * base
-            let (s1, c1) = (Elem::var(i), Elem::var(i + 1));
             sc = (
                 t.add(&t.mul(&sc.0, &c1)?, &t.mul(&sc.1, &s1)?)?,
                 t.sub(&t.mul(&sc.1, &c1)?, &t.mul(&sc.0, &s1)?)?,
             );
-            let u = base.scale(&Rat::from(k));
-            let ue = t.expr(&u);
-            let du = t.d(&u)?;
-            let mut cs = vec![];
-            for g in facs.iter().take(8) {
-                if let Some(c) = residue_const(t, &u, g) {
-                    if !cs.contains(&c) {
-                        cs.push(c);
-                    }
+            angles.push((base.scale(&Rat::from(k)), sc.0.clone(), sc.1.clone()));
+            if k == 1 {
+                first.push(angles.last().unwrap().clone());
+            }
+        }
+    }
+    for j in 0..first.len().min(3) {
+        for k in 0..j {
+            for sg in [1i64, -1] {
+                let ((u, s1, c1), (v, s2, c2)) = (first[j].clone(), first[k].clone());
+                let s2 = s2.scale(&Rat::from(sg));
+                let w = t.add(&u, &v.scale(&Rat::from(sg)))?;
+                let sn = t.add(&t.mul(&s1, &c2)?, &t.mul(&c1, &s2)?)?;
+                angles.push((w, sn, t.sub(&t.mul(&c1, &c2)?, &t.mul(&s1, &s2)?)?));
+            }
+        }
+    }
+    for (u, sn, cn) in angles {
+        let sc = (sn, cn);
+        let ue = t.expr(&u);
+        let du = t.d(&u)?;
+        let mut cs = vec![];
+        for g in facs.iter().take(8) {
+            if let Some(c) = residue_const(t, &u, g) {
+                if !cs.contains(&c) {
+                    cs.push(c);
                 }
             }
-            if u.d.as_constant().is_none() && !cs.iter().any(|c: &Elem| c.is_zero()) {
-                cs.push(Elem::int(0));
-            }
-            for c in cs {
-                let v = t.sub(&u, &c)?;
-                let ce = t.expr(&c);
-                let ve = expr_sub(t, &v, &ue, &ce);
-                let (si, ci) = (f("SinIntegral", &ve), f("CosIntegral", &ve));
-                let l = t.div(&du, &v)?;
-                let (s0, c0) = if c.is_zero() { (i_(0), i_(1)) } else { (f("Sin", &ce), f("Cos", &ce)) };
-                put(out, add(&mul(&c0, &si), &mul(&s0, &ci)), t.mul(&l, &sc.0)?);
-                put(out, sub(&mul(&c0, &ci), &mul(&s0, &si)), t.mul(&l, &sc.1)?);
-            }
-            for (v, ve, a, b, c) in quadratics(t, &u, on) {
-                // u = a w^2 + k0, w = v + b/2a; Fresnel argument w sqrt(2|a|/Pi)
-                let h = t.div(&b, &a)?.scale(&Rat::frac(1, 2));
-                let k0 = t.sub(&c, &t.mul(&t.mul(&h, &h)?, &a)?)?;
-                let neg_a = neg_val(t, &a);
-                let am = t.expr(&if neg_a { a.neg() } else { a.clone() });
-                let r = mul(&sqrt(&mul(&i_(2), &am)), &pow(&s("Pi"), &q(-1, 2)));
-                let arg = mul(&r, &add(&ve, &t.expr(&h)));
-                let (fs, fc) = (f("FresnelS", &arg), f("FresnelC", &arg));
-                let fs = if neg_a { neg(&fs) } else { fs };
-                let ke = t.expr(&k0);
-                let (s0, c0) = if k0.is_zero() { (i_(0), i_(1)) } else { (f("Sin", &ke), f("Cos", &ke)) };
-                let dv = t.d(&v)?;
-                let ri = powi(&r, -1);
-                put(out, mul(&ri, &add(&mul(&c0, &fs), &mul(&s0, &fc))), t.mul(&dv, &sc.0)?);
-                put(out, mul(&ri, &sub(&mul(&c0, &fc), &mul(&s0, &fs))), t.mul(&dv, &sc.1)?);
-            }
+        }
+        if u.d.as_constant().is_none() && !cs.iter().any(|c: &Elem| c.is_zero()) {
+            cs.push(Elem::int(0));
+        }
+        for c in cs {
+            let v = t.sub(&u, &c)?;
+            let ce = t.expr(&c);
+            let ve = expr_sub(t, &v, &ue, &ce);
+            let (si, ci) = (f("SinIntegral", &ve), f("CosIntegral", &ve));
+            let l = t.div(&du, &v)?;
+            let (s0, c0) = if c.is_zero() { (i_(0), i_(1)) } else { (f("Sin", &ce), f("Cos", &ce)) };
+            put(out, add(&mul(&c0, &si), &mul(&s0, &ci)), t.mul(&l, &sc.0)?);
+            put(out, sub(&mul(&c0, &ci), &mul(&s0, &si)), t.mul(&l, &sc.1)?);
+        }
+        for (v, ve, a, b, c) in quadratics(t, &u, on) {
+            // u = a w^2 + k0, w = v + b/2a; Fresnel argument w sqrt(2|a|/Pi)
+            let h = t.div(&b, &a)?.scale(&Rat::frac(1, 2));
+            let k0 = t.sub(&c, &t.mul(&t.mul(&h, &h)?, &a)?)?;
+            let neg_a = neg_val(t, &a);
+            let am = t.expr(&if neg_a { a.neg() } else { a.clone() });
+            let r = mul(&sqrt(&mul(&i_(2), &am)), &pow(&s("Pi"), &q(-1, 2)));
+            let arg = mul(&r, &add(&ve, &t.expr(&h)));
+            let (fs, fc) = (f("FresnelS", &arg), f("FresnelC", &arg));
+            let fs = if neg_a { neg(&fs) } else { fs };
+            let ke = t.expr(&k0);
+            let (s0, c0) = if k0.is_zero() { (i_(0), i_(1)) } else { (f("Sin", &ke), f("Cos", &ke)) };
+            let dv = t.d(&v)?;
+            let ri = powi(&r, -1);
+            put(out, mul(&ri, &add(&mul(&c0, &fs), &mul(&s0, &fc))), t.mul(&dv, &sc.0)?);
+            put(out, mul(&ri, &sub(&mul(&c0, &fc), &mul(&s0, &fs))), t.mul(&dv, &sc.1)?);
         }
     }
     Ok(())
 }
+
 fn i_(n: i64) -> Expr {
     i(n)
 }
@@ -367,15 +398,15 @@ fn polylogs(t: &mut Tower, fe: &Elem, on: &[bool], facs: &[Poly], out: Out) -> R
                 let l = t.mul(&ie, &base)?;
                 let le = t.expr(&l);
                 let ee = exp(&le);
-                // 1 +- sin, 1 +- cos, sin, cos vanish where E is a fourth root of 1
-                for c in [Elem::int(1), Elem::int(-1), ie.clone(), ie.neg()] {
-                    emit(t, out, &li, &l, &le, &e, &ee, &c, top, &[j])?;
-                }
                 let e2 = t.mul(&e, &e)?;
                 let l2 = l.scale(&Rat::from(2));
                 let le2 = t.expr(&l2);
                 for c in [Elem::int(1), Elem::int(-1)] {
                     emit(t, out, &li, &l2, &le2, &e2, &exp(&le2), &c, top, &[j])?;
+                }
+                // 1 +- sin, 1 +- cos, sin, cos vanish where E is a fourth root of 1
+                for c in [Elem::int(1), Elem::int(-1), ie.clone(), ie.neg()] {
+                    emit(t, out, &li, &l, &le, &e, &ee, &c, top, &[j])?;
                 }
             }
             Kind::Prim(h @ ("ArcTan" | "ArcTanh"), u) if fe.n.degree(i) == 1 => {
@@ -446,6 +477,8 @@ fn elliptic(t: &mut Tower, fe: &Elem, on: &[bool], out: Out) -> R<()> {
         let Kind::Root(2, r) = t.g[y].kind.clone() else { continue };
         let ye = Elem::var(y);
         let yi = t.inv(&ye)?;
+        let sy = crate::pmint::root_sign(t, y);
+        let out: Out = &mut |c: Cand| out(Cand { expr: mul(&i(sy), &c.expr), ..c });
         let vs: Vec<usize> = (0..t.g.len()).filter(|&i| !t.g[i].cst && r.n.has_var(i)).collect();
         let cs = |v: usize| -> R<Vec<Elem>> { r.n.coeffs(v).iter().map(|c| t.make(c.clone(), r.d.clone())).collect() };
         if let [v] = vs[..] {
@@ -533,4 +566,21 @@ fn legendre(t: &Tower, out: Out, c: &[Elem], du: &Elem, ang: &Expr, y: &Elem, yi
     put(out, mul(&powi(&rk, -1), &Expr::call("EllipticF", vec![phi.clone(), me.clone()])), t.mul(&d, yi)?);
     put(out, mul(&rk, &Expr::call("EllipticE", vec![phi, me])), t.mul(&d, y)?);
     Ok(())
+}
+/// C x^m (a + b x^n)^p as a hypergeometric function:
+/// C a^p x^(m+1)/(m+1) 2F1(-p, k; k+1; -b x^n/a), k = (m+1)/n.
+pub fn binomial(f: &Expr, x: &Expr) -> Option<Expr> {
+    let (c, m, p, t1, t2) = crate::liouville::binomial_form(f, x)?;
+    // expand about the end where the constant term is positive
+    let (t1, t2) = if t1.0.is_neg() && !t2.0.is_neg() { (t2, t1) } else { (t1, t2) };
+    let m = m + &t1.1 * &p;
+    let n = &t2.1 - &t1.1;
+    let m1 = m + Rat::one();
+    if m1.is_zero() {
+        return None;
+    }
+    let k = &m1 / &n;
+    let z = mul(&Expr::rat(-(&t2.0 / &t1.0)), &pow(x, &Expr::rat(n)));
+    let h = Expr::call("Hypergeometric2F1", vec![Expr::rat(-&p), Expr::rat(k.clone()), Expr::rat(k + Rat::one()), z]);
+    Some(times(vec![c, pow(&Expr::rat(t1.0), &Expr::rat(p)), Expr::rat(m1.recip()), pow(x, &Expr::rat(m1)), h]))
 }

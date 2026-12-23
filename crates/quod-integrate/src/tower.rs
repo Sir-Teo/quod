@@ -2,20 +2,22 @@
 //! (x, logarithms, exponentials, sine/cosine pairs, radicals, inverse functions, constants),
 //! each of which knows its own derivative. See Bronstein, "Symbolic Integration I", ch. 3
 //! and 9, and Blake, arXiv 2609.25616, for towers with radicals.
+use crate::fp::{Fp, Rng};
 use crate::num;
 use crate::ops::*;
 use quod_expr::{Expr, Node};
 use quod_num::{prime, Rat};
 use quod_poly::{Mono, Poly};
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 /// Shared operation counter: every expensive step pays from it, so nothing runs forever.
 #[derive(Clone)]
-pub struct Fuel(Rc<Cell<i64>>);
+pub struct Fuel(Rc<Cell<i64>>, Rc<RefCell<Vec<(Poly, Factors)>>>);
+type Factors = (Rat, Vec<(Poly, u32)>);
 impl Fuel {
     pub fn new(n: u64) -> Fuel {
-        Fuel(Rc::new(Cell::new(n.min(i64::MAX as u64) as i64)))
+        Fuel(Rc::new(Cell::new(n.min(i64::MAX as u64) as i64)), Rc::default())
     }
     /// Leave at most n units.
     pub fn cap(&self, n: i64) {
@@ -125,6 +127,8 @@ pub struct Tower {
     used: [usize; 4],
     hyper: bool,
 }
+/// 2^61 - 1.
+const P0: u64 = (1 << 61) - 1;
 const MAX_TERMS: usize = 3000;
 
 impl Tower {
@@ -240,6 +244,98 @@ impl Tower {
             }
         }
     }
+    /// Constant and irreducible factors, remembered for the whole computation. Beyond a size
+    /// where factoring gets slow a polynomial is returned whole, which only loses candidates.
+    pub fn factor(&self, p: &Poly) -> Factors {
+        if let Some(c) = p.as_constant() {
+            return (c, vec![]);
+        }
+        if let Some(h) = self.fuel.1.borrow().iter().find(|h| h.0 == *p) {
+            return h.1.clone();
+        }
+        let ds: Vec<u64> = (0..p.nvars()).map(|v| p.degree(v) as u64).filter(|d| *d > 0).collect();
+        let size: u64 = ds.iter().map(|d| d + 1).product();
+        let r = if ds.len() > 1 && size > 150 || size > 100 && ds.len() == 1 {
+            let (c, q) = p.primitive();
+            (c, vec![(q, 1)])
+        } else {
+            let _ = self.fuel.spend((size * size) as usize * 5 + 200);
+            quod_poly::factor(p)
+        };
+        self.fuel.1.borrow_mut().push((p.clone(), r.clone()));
+        r
+    }
+    /// gcd, after a cheap look modulo a prime: an image of degree 0 in every variable (with
+    /// the leading coefficient surviving) proves that there is no common factor.
+    fn gcd(&self, a: &Poly, b: &Poly) -> R<Poly> {
+        if a.as_constant().is_some() || b.as_constant().is_some() {
+            return Ok(Poly::one());
+        }
+        let nv = a.nvars().max(b.nvars());
+        let f = Fp::new(P0);
+        let mut rng = Rng(0x9e37_79b9_7f4a_7c15 ^ (a.len() * 31 + b.len()) as u64);
+        let pt: Vec<u64> = (0..nv).map(|_| rng.elem(&f)).collect();
+        self.fuel.spend((a.len() + b.len()) / 2)?;
+        // values of the terms with every variable but v set
+        let image = |p: &Poly, v: usize| -> Option<Vec<u64>> {
+            let mut out = vec![0; p.degree(v) as usize + 1];
+            for (m, c) in p.terms() {
+                let mut t = f.rat(c)?;
+                for (j, &e) in m.iter().enumerate() {
+                    if e > 0 && j != v {
+                        t = f.mul(t, f.pow(pt[j], e as u64));
+                    }
+                }
+                let k = m.get(v).copied().unwrap_or(0) as usize;
+                out[k] = f.add(out[k], t);
+            }
+            Some(out)
+        };
+        let (mut coprime, mut divides) = (true, true);
+        for v in 0..nv {
+            if !a.has_var(v) || !b.has_var(v) {
+                divides &= !b.has_var(v);
+                continue;
+            }
+            let (Some(mut x), Some(mut y)) = (image(a, v), image(b, v)) else { return Ok(a.gcd(b)) };
+            if *x.last().unwrap() == 0 || *y.last().unwrap() == 0 {
+                (coprime, divides) = (false, false);
+                break;
+            }
+            while y.last() == Some(&0) {
+                y.pop();
+            }
+            let want = y.len();
+            while !y.is_empty() {
+                let li = f.inv(*y.last().unwrap());
+                while x.len() >= y.len() {
+                    let c = f.mul(x.pop().unwrap(), li);
+                    let k = x.len() + 1 - y.len();
+                    for j in 0..y.len() - 1 {
+                        x[k + j] = f.sub(x[k + j], f.mul(c, y[j]));
+                    }
+                    while x.last() == Some(&0) {
+                        x.pop();
+                    }
+                }
+                std::mem::swap(&mut x, &mut y);
+            }
+            coprime &= x.len() == 1;
+            divides &= x.len() == want;
+        }
+        if coprime {
+            return Ok(Poly::one());
+        }
+        if divides && a.div_exact(b).is_some() {
+            return Ok(b.clone());
+        }
+        let work = a.len() * b.len();
+        if work > 30_000 {
+            return Err(Stop::Budget);
+        }
+        self.fuel.spend(work * 40)?;
+        Ok(a.gcd(b))
+    }
     pub fn make(&self, n: Poly, d: Poly) -> R<Elem> {
         self.fuel.spend(4 + n.len() + d.len())?;
         let (a, x) = self.reduce(&n)?;
@@ -287,7 +383,7 @@ impl Tower {
         }
         if d.as_constant().is_none() {
             self.fuel.spend(n.len() * d.len())?;
-            let g = n.gcd(&d);
+            let g = self.gcd(&n, &d)?;
             if !g.is_one() {
                 n = n.div_exact(&g).ok_or(Stop::Unsupported)?;
                 d = d.div_exact(&g).ok_or(Stop::Unsupported)?;
@@ -356,7 +452,7 @@ impl Tower {
         if a.d == b.d {
             return self.make(a.n.add(&b.n), a.d.clone());
         }
-        let g = a.d.gcd(&b.d);
+        let g = self.gcd(&a.d, &b.d)?;
         let (p, q) = (a.d.div_exact(&g).unwrap(), b.d.div_exact(&g).unwrap());
         self.make(self.pmul(&a.n, &q)?.add(&self.pmul(&b.n, &p)?), self.pmul(&a.d, &q)?)
     }
@@ -448,7 +544,7 @@ impl Tower {
             if p.len() > 40 {
                 return self.poly_expr(p);
             }
-            let (c, fs) = quod_poly::factor(p);
+            let (c, fs) = self.factor(p);
             let mut v = vec![Expr::rat(c)];
             v.extend(fs.iter().map(|(p, k)| powi(&self.poly_expr(p), *k as i64)));
             times(v)
@@ -838,7 +934,7 @@ impl Tower {
             if (0..r.nvars()).any(|j| r.has_var(j) && self.is_alg(j)) {
                 continue;
             }
-            let (c, fs) = quod_poly::factor(&r);
+            let (c, fs) = self.factor(&r);
             if fs.iter().all(|f| f.1 == 1) && c.abs().is_one() {
                 out.push((i, c.is_neg(), fs.into_iter().map(|f| f.0).collect()));
             }
@@ -859,9 +955,9 @@ impl Tower {
         if m > 2 && !cst && !has_alg && nq.len() <= 60 {
             // p^(m a + b) comes out as p^a when that is right at every sample point
             self.fuel.spend(200 + nq.len() * 20)?;
-            let (mut fs, neg) = (vec![], quod_poly::factor(&v.n).0.is_neg() != quod_poly::factor(&v.d).0.is_neg());
+            let (mut fs, neg) = (vec![], self.factor(&v.n).0.is_neg() != self.factor(&v.d).0.is_neg());
             for (p, sg) in [(&v.n, 1i64), (&v.d, -1)] {
-                fs.extend(quod_poly::factor(p).1.into_iter().map(|(p, k)| (p, k as i64 * sg)));
+                fs.extend(self.factor(p).1.into_iter().map(|(p, k)| (p, k as i64 * sg)));
             }
             let mi = m as i64;
             let g = fs.iter().fold(mi, |g, f| quod_num::Int::from(g).gcd(&quod_num::Int::from(f.1)).to_i64().unwrap_or(1));
@@ -897,7 +993,7 @@ impl Tower {
             return self.mul(&y, &self.make(Poly::one(), v.d.clone())?);
         }
         self.fuel.spend(200 + nq.len() * 20)?;
-        let (c, fs) = quod_poly::factor(&nq);
+        let (c, fs) = self.factor(&nq);
         let mut neg_q = c.is_neg();
         let mut h = Poly::one();
         let mut odd = vec![];

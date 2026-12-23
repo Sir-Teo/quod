@@ -322,7 +322,7 @@ pub fn has(e: &Expr, hs: &[&str]) -> bool {
 /// so `diff` below supplies the defining ones (Abramowitz & Stegun conventions).
 pub const SPECIAL: &[&str] = &[
     "Erf", "Erfi", "ExpIntegralEi", "LogIntegral", "SinIntegral", "CosIntegral", "PolyLog", "FresnelS", "FresnelC",
-    "EllipticF", "EllipticE", "Gamma", "SinhIntegral", "CoshIntegral",
+    "EllipticF", "EllipticE", "Gamma", "SinhIntegral", "CoshIntegral", "Hypergeometric2F1",
 ];
 /// Outer derivative of a one-argument function.
 fn outer(h: &str, u: &Expr) -> Option<Expr> {
@@ -402,6 +402,11 @@ pub fn diff(e: &Expr, x: &Expr) -> Option<Expr> {
         }
         ("EllipticE", [p, m]) if !m.contains(x) => {
             Some(mul(&diff(p, x)?, &sqrt(&sub(&i(1), &mul(m, &powi(&f("Sin", p), 2))))))
+        }
+        // z F' = b ((1 - z)^(-a) - F) when c = b + 1
+        ("Hypergeometric2F1", [a, b, c, z]) if sub(c, b).is_int(1) && !a.contains(x) && !b.contains(x) => {
+            let g = sub(&pow(&sub(&i(1), z), &neg(a)), e);
+            Some(times(vec![b.clone(), g, diff(z, x)?, powi(z, -1)]))
         }
         ("RootSum", _) => crate::rational::root_sum_derivative(e, x),
         (h, [u]) => Some(mul(&outer(h, u)?, &diff(u, x)?)),

@@ -363,13 +363,14 @@ fn curve(t: &Tower, f: &Elem, y: usize, on: &[bool]) -> R<Option<String>> {
         t.poly_expr(&r.n)
     )))
 }
-/// Chebyshev: int x^m (a + b x^n)^p dx with rational m, n, p is elementary iff p, (m+1)/n or
-/// (m+1)/n + p is an integer.
-pub fn chebyshev(f: &Expr, x: &Expr) -> Option<String> {
+/// f = c x^m (a1 x^n1 + a2 x^n2)^p as (c, m, p, (a1, n1), (a2, n2)), all but c rational.
+#[allow(clippy::type_complexity)]
+pub fn binomial_form(f: &Expr, x: &Expr) -> Option<(Expr, Rat, Rat, (Rat, Rat), (Rat, Rat))> {
     let fs = f.args_of("Times").map_or(vec![f.clone()], |v| v.to_vec());
-    let (mut m, mut bin) = (Rat::zero(), None);
+    let (mut m, mut bin, mut c) = (Rat::zero(), None, vec![]);
     for u in &fs {
         if !u.contains(x) {
+            c.push(u.clone());
             continue;
         }
         let (b, e) = u.base_exp();
@@ -384,22 +385,25 @@ pub fn chebyshev(f: &Expr, x: &Expr) -> Option<String> {
     }
     let (b, p) = bin?;
     let [u, v] = b.args_of("Plus")? else { return None };
-    let term = |t: &Expr| -> Option<Rat> {
-        let mut e = Rat::zero();
+    let term = |t: &Expr| -> Option<(Rat, Rat)> {
+        let (mut e, mut k) = (Rat::zero(), Rat::one());
         for w in t.args_of("Times").map_or(vec![t.clone()], |v| v.to_vec()) {
             let (b, n) = w.base_exp();
             if b == *x {
                 e = e + n.as_rat()?;
-            } else if w.as_rat().is_none() {
-                return None;
+            } else {
+                k = k * w.as_rat()?;
             }
         }
-        Some(e)
+        Some((k, e))
     };
-    let (n1, n2) = (term(u)?, term(v)?);
-    if n1 == n2 {
-        return None;
-    }
+    let (t1, t2) = (term(u)?, term(v)?);
+    if t1.1 == t2.1 { None } else { Some((times(c), m, p, t1, t2)) }
+}
+/// Chebyshev: int x^m (a + b x^n)^p dx with rational m, n, p is elementary iff p, (m+1)/n or
+/// (m+1)/n + p is an integer.
+pub fn chebyshev(f: &Expr, x: &Expr) -> Option<String> {
+    let (_, m, p, (_, n1), (_, n2)) = binomial_form(f, x)?;
     // pull x^(n1 p) out: x^(m + n1 p) (a + b x^(n2-n1))^p
     let m = m + &n1 * &p;
     let k = (m + Rat::one()) / (n2 - n1);

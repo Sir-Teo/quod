@@ -158,12 +158,13 @@ pub fn uni(e: &Expr, v: &Expr) -> Option<Poly> {
         _ => None,
     }
 }
-/// When all residues of n/p are u +- i v with rational u, v: real logarithms and Rioboo's
-/// arctangents, which have no spurious jumps.
+/// When the residues of n/p are two conjugates: logarithms over a real quadratic field, or,
+/// for u +- i v with rational u and v, a real logarithm and Rioboo's arctangents, which have
+/// no spurious jumps.
 fn rioboo(n: &Poly, p: &Poly, x: &Expr) -> Option<Expr> {
     let dp = p.derivative(0);
     let dg = p.degree(0);
-    if dg % 2 == 1 || dg > 12 {
+    if dg % 2 == 1 || dg > 24 {
         return None;
     }
     // Residues are the roots of res_x(p, n - z p'), here a power of one quadratic. Its trace
@@ -183,32 +184,32 @@ fn rioboo(n: &Poly, p: &Poly, x: &Expr) -> Option<Expr> {
     let u = tr(&h)? / &d;
     let m2 = tr(&h2)? / &d; // u^2 - v^2
     let v2 = &u * &u - m2;
-    if v2.is_neg() || v2.is_zero() {
+    if v2.is_zero() {
         return None;
     }
-    let v = Rat::new(v2.num().root(2), v2.den().root(2));
-    if &v * &v != v2 {
-        return None;
-    }
+    let v = if v2.is_neg() { Rat::zero() } else { Rat::new(v2.num().root(2), v2.den().root(2)) };
+    // residues u +- theta with theta^2 = delta; theta = i v when that is rational
+    let square = &v * &v == v2;
+    let (theta, delta) = if square { (v.clone(), Rat::from(-1)) } else { (Rat::one(), -&v2) };
     // (h - u)^2 = -v^2 must hold in the field, otherwise there are more residues
     let hu = h.sub(&Poly::constant(u.clone()));
     if !rem(&hu.mul(&hu).add(&Poly::constant(v2)), p).is_zero() {
         return None;
     }
-    // gcd(p, n - (u + i v) p') = A + i B over Q(i)
+    // gcd(p, n - (u + theta) p') = A + e B over Q(e), e^2 = delta
     type G = (Poly, Poly);
-    let mulg = |a: &G, b: &G| -> G { (a.0.mul(&b.0).sub(&a.1.mul(&b.1)), a.0.mul(&b.1).add(&a.1.mul(&b.0))) };
+    let mulg = |a: &G, b: &G| -> G { (a.0.mul(&b.0).add(&a.1.mul(&b.1).scale(&delta)), a.0.mul(&b.1).add(&a.1.mul(&b.0))) };
     let deg = |a: &G| a.0.degree(0).max(a.1.degree(0));
     let zero = |a: &G| a.0.is_zero() && a.1.is_zero();
     let monic = |a: &G| -> Option<G> {
         let k = deg(a) as usize;
         let c = |q: &Poly| q.univariate(0).and_then(|v| v.get(k).cloned()).unwrap_or(Rat::zero());
         let (r, i) = (c(&a.0), c(&a.1));
-        let nn = (&r * &r + &i * &i).recip();
+        let nn = (&r * &r - &(&i * &i) * &delta).recip();
         Some(mulg(a, &(Poly::constant(r * &nn), Poly::constant(-(i * &nn)))))
     };
     let mut a: G = monic(&(p.clone(), Poly::zero()))?;
-    let mut b: G = (n.sub(&dp.scale(&u)), dp.scale(&-&v));
+    let mut b: G = (n.sub(&dp.scale(&u)), dp.scale(&-&theta));
     while !zero(&b) {
         let bm = monic(&b)?;
         let mut r = a.clone();
@@ -221,10 +222,20 @@ fn rioboo(n: &Poly, p: &Poly, x: &Expr) -> Option<Expr> {
         }
         (a, b) = (bm, r);
     }
-    let mut out = vec![mul(&Expr::rat(u), &log(&pe(p, x)))];
     if a.1.is_zero() {
         return None;
     }
+    let ue = Expr::rat(u.clone());
+    if !square {
+        let w = sqrt(&Expr::rat(delta.abs()));
+        let (ae, be) = (pe(&a.0, x), mul(&w, &pe(&a.1, x)));
+        return Some(if delta.is_neg() {
+            add(&mul(&ue, &log(&pe(p, x))), &times(vec![i(2), w, f("ArcTan", &div(&ae, &be))]))
+        } else {
+            add(&mul(&add(&ue, &w), &log(&add(&ae, &be))), &mul(&sub(&ue, &w), &log(&sub(&ae, &be))))
+        });
+    }
+    let mut out = vec![mul(&ue, &log(&pe(p, x)))];
     // LogToAtan(A, B): d/dx of the sum equals d/dx i log((A + i B)/(A - i B))
     let (mut aa, mut bb) = (a.0, a.1);
     for _ in 0..40 {
