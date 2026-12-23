@@ -1,9 +1,9 @@
 //! Factorization over the rationals: Yun squarefree decomposition, then Zassenhaus
-//! (modular factorization, Hensel lifting, recombination). Several variables are
-//! reduced to one by Kronecker substitution.
+//! (modular factorization, Hensel lifting, recombination). With several variables, one of
+//! them is set to a large number, and the factors are read off the digits of theirs.
 use crate::modp::{self, P};
 use crate::Poly;
-use quod_num::{prime, Int, Rat};
+use quod_num::{prime, work, Int, Rat};
 
 /// Squarefree decomposition with respect to `v` of a polynomial primitive in `v`.
 pub fn squarefree(f: &Poly, v: usize) -> Vec<(Poly, u32)> {
@@ -24,24 +24,19 @@ pub fn squarefree(f: &Poly, v: usize) -> Vec<(Poly, u32)> {
     }
     out
 }
-thread_local!(static GAVE_UP: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
-fn gave_up() {
-    GAVE_UP.with(|g| g.set(true));
+/// A constant and irreducible integer-primitive factors with multiplicities. A factor the search could not finish with is
+/// kept whole; `factor_full` says so.
+pub fn factor(f: &Poly) -> (Rat, Vec<(Poly, u32)>) {
+    let (c, fs, _) = factor_full(f);
+    (c, fs)
 }
 /// Like `factor`, and also whether every factor is known to be irreducible: false when a search
 /// hit its limit and a factor that may still be reducible was kept whole.
 pub fn factor_full(f: &Poly) -> (Rat, Vec<(Poly, u32)>, bool) {
-    GAVE_UP.with(|g| g.set(false));
-    let (c, fs) = factor(f);
-    (c, fs, !GAVE_UP.with(|g| g.replace(false)))
-}
-/// Returns a constant and irreducible integer-primitive factors with multiplicities.
-/// A factor the search could not finish with is kept whole; `factor_full` reports that.
-pub fn factor(f: &Poly) -> (Rat, Vec<(Poly, u32)>) {
     if f.is_zero() {
-        return (Rat::zero(), vec![]);
+        return (Rat::zero(), vec![], true);
     }
-    let mut out: Vec<(Poly, u32)> = vec![];
+    let (mut out, mut full): (Vec<(Poly, u32)>, bool) = (vec![], true);
     // Pull out monomials first.
     let m = f.monomial_content();
     let mut g = f.div_exact(&Poly::term(m.clone(), Rat::one())).unwrap();
@@ -58,9 +53,9 @@ pub fn factor(f: &Poly) -> (Rat, Vec<(Poly, u32)>) {
         }
         let pp = g.div_exact(&c).unwrap();
         for (p, k) in squarefree(&pp, v) {
-            for q in irreducibles(&p) {
-                out.push((q, k));
-            }
+            let (parts, all) = irreducibles(&p);
+            full &= all;
+            out.extend(parts.into_iter().map(|q| (q, k)));
         }
         g = c;
     }
@@ -70,33 +65,117 @@ pub fn factor(f: &Poly) -> (Rat, Vec<(Poly, u32)>) {
     });
     // The remaining constant follows from comparing leading coefficients.
     let lead = out.iter().fold(Rat::one(), |a, (p, k)| a * p.lead().unwrap().1.pow(*k as i64));
-    (f.lead().unwrap().1 / &lead, out)
+    (f.lead().unwrap().1 / &lead, out, full)
 }
-fn irreducibles(f: &Poly) -> Vec<Poly> {
+/// The irreducible factors, and whether they are known to be so.
+fn irreducibles(f: &Poly) -> (Vec<Poly>, bool) {
     let vars: Vec<usize> = (0..f.nvars()).filter(|&v| f.has_var(v)).collect();
     if vars.len() == 1 {
         let v = vars[0];
         let cs: Vec<Int> = f.primitive().1.univariate(v).unwrap().iter().map(|c| c.num().clone()).collect();
-        return factor_z(&cs)
-            .iter()
-            .map(|g| Poly::from_univariate(&g.iter().cloned().map(Rat::from).collect::<Vec<_>>(), v))
-            .collect();
+        let (fs, full) = factor_z(&cs);
+        return (fs.iter().map(|g| Poly::from_univariate(&g.iter().cloned().map(Rat::from).collect::<Vec<_>>(), v)).collect(), full);
     }
     // Linear in some variable and primitive in it: already irreducible.
     for &v in &vars {
         if f.degree(v) == 1 {
             let c = f.coeffs(v);
             if c[0].gcd(&c[1]).is_one() {
-                return vec![f.clone()];
+                return (vec![f.clone()], true);
             }
         }
     }
-    kronecker(f, &vars).unwrap_or_else(|| {
-        gave_up();
-        vec![f.clone()]
-    })
+    by_value(f, &vars).or_else(|| kronecker(f, &vars)).unwrap_or_else(|| (vec![f.clone()], false))
 }
-fn kronecker(f: &Poly, vars: &[usize]) -> Option<Vec<Poly>> {
+/// The factors of `f`, primitive in the first variable, from those of its value at a large number for the last one. The value
+/// has more factors than `f` for few numbers only.
+fn by_value(f: &Poly, vars: &[usize]) -> Option<(Vec<Poly>, bool)> {
+    let f = f.primitive().1;
+    let lc = f.lc(vars[0]);
+    let height = |p: &Poly| p.terms().map(|(_, c)| c.num().abs()).max().unwrap_or(Int::ONE);
+    // The coefficients of all factors together are below E^degrees times those of `f` (Gelfond), and `lc` comes on top.
+    let degrees: u32 = vars.iter().map(|&v| f.degree(v)).sum();
+    let bound = &(&height(&f) * &height(&lc)) * &Int::from(lc.len() as i64);
+    let safe = (&bound * &Int::from(3).pow(degrees as u64)).shl(1) + Int::from(29);
+    // Smaller numbers mostly do.
+    let small = height(&f).shl(3) + Int::from(29);
+    let next = |x: &Int| &(x * &Int::from(73794)) / &Int::from(27011);
+    let tries = [small.clone(), next(&small), next(&next(&small))].into_iter().filter(|x| *x < safe).map(|x| (x, false));
+    let mut best: Option<(Vec<Poly>, bool)> = None;
+    for (x, sure) in tries.chain([(safe.clone(), true), (next(&safe), true)]) {
+        if let Some((fs, full, matched)) = at_value(&f, &lc, vars, &x) {
+            // As many factors as the value has: each of them is irreducible.
+            if matched {
+                return Some((fs, full));
+            }
+            if sure && best.as_ref().is_none_or(|b| fs.len() < b.0.len()) {
+                best = Some((fs, full));
+            }
+        }
+        if !work::spend(1) {
+            return None;
+        }
+    }
+    best
+}
+/// The factors, whether those of the value were known to be irreducible, and whether there were as many.
+fn at_value(f: &Poly, lc: &Poly, vars: &[usize], x: &Int) -> Option<(Vec<Poly>, bool, bool)> {
+    let (v, w) = (vars[0], *vars.last()?);
+    let digits = (f.degree(w) + lc.degree(w)) as usize;
+    if x.bits() * (digits + 1) > 60_000 || !work::spend(1000) {
+        return None;
+    }
+    let g = f.at(w, x)?;
+    if g.degree(v) != f.degree(v) {
+        return None;
+    }
+    let (_, fs, full) = factor_full(&g);
+    let fs: Vec<(Poly, u32)> = fs.into_iter().filter(|p| p.0.has_var(v)).collect();
+    if fs.len() > 16 || fs.iter().any(|p| p.1 != 1) {
+        return None;
+    }
+    let mut pieces: Vec<Poly> = fs.into_iter().map(|p| p.0).collect();
+    let (top, many) = (lc.at(w, x)?, pieces.len());
+    let (mut rest, mut out, mut size) = (f.clone(), vec![], 1);
+    while size * 2 <= pieces.len() {
+        let mut found = None;
+        for s in subsets(pieces.len(), size) {
+            let mut h = s[1..].iter().try_fold(pieces[s[0]].clone(), |a, &i| a.try_mul(&pieces[i]))?;
+            // The factor times the rest of the leading coefficient.
+            let Some(k) = top.try_div(&h.lc(v)) else { continue };
+            h = h.try_mul(&k)?;
+            if h.terms().any(|(_, c)| !c.is_int()) {
+                continue;
+            }
+            let Some(g) = h.unfold(w, x, digits) else { continue };
+            let c = g.content_in(v)?;
+            let g = g.try_div(&c)?.primitive().1;
+            if let Some(q) = rest.try_div(&g) {
+                found = Some((s, g, q));
+                break;
+            }
+        }
+        if !work::spend(1) {
+            return None;
+        }
+        match found {
+            Some((s, g, q)) => {
+                out.push(g);
+                rest = q.primitive().1;
+                let mut i = 0;
+                pieces.retain(|_| {
+                    i += 1;
+                    !s.contains(&(i - 1))
+                });
+            }
+            None => size += 1,
+        }
+    }
+    out.push(rest);
+    let matched = out.len() == many;
+    Some((out, full, matched))
+}
+fn kronecker(f: &Poly, vars: &[usize]) -> Option<(Vec<Poly>, bool)> {
     let d = vars.iter().map(|&v| f.degree(v)).max()? as u64 + 1;
     let top: u64 = vars.iter().enumerate().map(|(i, &v)| f.degree(v) as u64 * d.pow(i as u32)).sum();
     if top > 400 {
@@ -124,7 +203,8 @@ fn kronecker(f: &Poly, vars: &[usize]) -> Option<Vec<Poly>> {
         r
     };
     let mut pieces = vec![];
-    for (p, k) in factor(&image(f)).1 {
+    let (_, fs, full) = factor_full(&image(f));
+    for (p, k) in fs {
         for _ in 0..k {
             pieces.push(p.clone());
         }
@@ -160,7 +240,7 @@ fn kronecker(f: &Poly, vars: &[usize]) -> Option<Vec<Poly>> {
     if rest.as_constant().is_none() {
         out.push(rest);
     }
-    Some(out)
+    Some((out, full))
 }
 fn subsets(n: usize, k: usize) -> impl Iterator<Item = Vec<usize>> {
     let mut idx: Option<Vec<usize>> = if k <= n { Some((0..k).collect()) } else { None };
@@ -239,11 +319,58 @@ fn to_p(a: &Z, p: u64) -> P {
     modp::trim(&mut r);
     r
 }
+/// The factors of x^n - 1 and x^n + 1: cyclotomic polynomials.
+fn roots_of_unity(f: &Z) -> Option<Vec<Z>> {
+    let n = f.len() - 1;
+    if !f[n].is_one() || !f[0].abs().is_one() || f[1..n].iter().any(|c| !c.is_zero()) {
+        return None;
+    }
+    let m = if f[0].is_neg() { n } else { 2 * n };
+    // The product of x^d - 1 over divisors, each up or down, one prime after the other.
+    let one = |d: usize| {
+        let mut parts = vec![(d, true)];
+        let (mut rest, mut p) = (d, 2);
+        while rest > 1 {
+            if rest % p == 0 {
+                while rest % p == 0 {
+                    rest /= p;
+                }
+                parts.extend(parts.clone().into_iter().map(|(k, up)| (k / p, !up)));
+            }
+            p += 1;
+        }
+        parts.sort_by_key(|x| (!x.1, x.0));
+        let mut a = vec![Int::ONE];
+        for (k, up) in parts {
+            if !work::spend(4 * (a.len() + k) as u64) {
+                return None;
+            }
+            if up {
+                let mut b = vec![Int::ZERO; a.len() + k];
+                for (i, c) in a.iter().enumerate() {
+                    b[i] = &b[i] - c;
+                    b[i + k] = &b[i + k] + c;
+                }
+                a = b;
+            } else {
+                for i in 0..a.len() - k {
+                    a[i] = if i < k { -&a[i] } else { &a[i - k] - &a[i] };
+                }
+                a.truncate(a.len() - k);
+            }
+        }
+        Some(a)
+    };
+    (1..=m).filter(|d| m % d == 0 && (m == n || n % d != 0)).map(one).collect()
+}
 /// Factor a primitive squarefree integer polynomial with positive leading coefficient.
-fn factor_z(f: &Z) -> Vec<Z> {
+fn factor_z(f: &Z) -> (Vec<Z>, bool) {
     let n = f.len() - 1;
     if n <= 1 {
-        return vec![f.clone()];
+        return (vec![f.clone()], true);
+    }
+    if let Some(fs) = roots_of_unity(f) {
+        return (fs, true);
     }
     let lc = f.last().unwrap().clone();
     let mut best: Option<(u64, Vec<P>)> = None;
@@ -265,9 +392,9 @@ fn factor_z(f: &Z) -> Vec<Z> {
             continue;
         }
         tries += 1;
-        let fs = modp::factor(&modp::monic(&g, q), q);
+        let Some(fs) = modp::factor(&modp::monic(&g, q), q) else { return (vec![f.clone()], false) };
         if fs.len() == 1 {
-            return vec![f.clone()];
+            return (vec![f.clone()], true);
         }
         if best.as_ref().is_none_or(|b| fs.len() < b.1.len()) {
             best = Some((q, fs));
@@ -282,16 +409,16 @@ fn factor_z(f: &Z) -> Vec<Z> {
         pk = pk * Int::from(p);
         k += 1;
     }
-    let mut lifted = lift(f, fs, p, k, &pk);
+    let Some(mut lifted) = lift(f, fs, p, k, &pk) else { return (vec![f.clone()], false) };
     // Recombine modular factors into true ones, smallest subsets first.
     let (mut rest, mut out, mut size) = (f.clone(), vec![], 1);
-    let mut budget = 400_000usize;
+    let (mut budget, mut full) = (400_000usize, true);
     while size * 2 <= lifted.len() {
         let mut found = None;
         for s in subsets(lifted.len(), size) {
             budget = budget.saturating_sub(1);
-            if budget == 0 {
-                gave_up();
+            if budget == 0 || !work::spend(8 + (size * pk.bits() / 32) as u64) {
+                full = false;
                 break;
             }
             let l = rest.last().unwrap().clone();
@@ -300,6 +427,12 @@ fn factor_z(f: &Z) -> Vec<Z> {
             let c0 = zmod(&vec![c0], &pk).pop().unwrap_or(Int::ZERO);
             if c0.is_zero() || !(&l * &rest[0]).divrem(&c0).1.is_zero() {
                 continue;
+            }
+            // Schoolbook products of numbers as long as `pk`.
+            let words = pk.bits() as u64 / 64 + 1;
+            if !work::spend((rest.len() * lifted.len()) as u64 * size as u64 * words * (words + 8)) {
+                full = false;
+                break;
             }
             let g = s.iter().fold(vec![l], |a, &i| zmod(&zmul(&a, &lifted[i]), &pk));
             let g = zprim(&g);
@@ -324,10 +457,10 @@ fn factor_z(f: &Z) -> Vec<Z> {
     if rest.len() > 1 {
         out.push(rest);
     }
-    out
+    (out, full)
 }
-/// Hensel-lift f = lc * prod(fs) from modulo p to modulo p^k; returns monic factors.
-fn lift(f: &Z, fs: Vec<P>, p: u64, k: u32, pk: &Int) -> Vec<Z> {
+/// Hensel-lift f = lc * prod(fs) from modulo p to modulo p^k; returns monic factors, or `None` when the budget is gone.
+fn lift(f: &Z, fs: Vec<P>, p: u64, k: u32, pk: &Int) -> Option<Vec<Z>> {
     let mut out = vec![];
     let mut target = zmod(f, pk);
     let pi = Int::from(p);
@@ -341,6 +474,9 @@ fn lift(f: &Z, fs: Vec<P>, p: u64, k: u32, pk: &Int) -> Vec<Z> {
         *h.last_mut().unwrap() = target.last().unwrap().clone();
         let mut q = pi.clone();
         for _ in 1..k {
+            if !work::spend((g.len() * h.len()) as u64 * (4 + q.bits() as u64 / 32)) {
+                return None;
+            }
             let gh = zmul(&g, &h);
             let e: Z = (0..target.len().max(gh.len()))
                 .map(|j| {
@@ -368,5 +504,5 @@ fn lift(f: &Z, fs: Vec<P>, p: u64, k: u32, pk: &Int) -> Vec<Z> {
     // The last factor still carries the leading coefficient; make it monic modulo p^k.
     let inv = target.last().unwrap().xgcd(pk).1;
     out.push(zmod(&target.iter().map(|c| c * &inv).collect(), pk));
-    out
+    Some(out)
 }

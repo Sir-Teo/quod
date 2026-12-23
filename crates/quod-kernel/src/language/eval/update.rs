@@ -57,6 +57,9 @@ impl Kernel {
     /// Carry out the change that `e` asks for at `at` in the value of `s`, with `new`. `look`: what `at` depends on.
     pub(super) fn change(&mut self, e: &Expr, s: Sym, mut at: &[Expr], mut new: Val, look: Prov) -> R<Act> {
         self.changeable(s)?;
+        if s == sym::ASSUMPTIONS {
+            return self.cx.refuse(Kind::Unsupported, "Assumptions are changed as a whole, as in $Assumptions = $Assumptions && x > 0");
+        }
         if e.head_sym() == Some(sym::UNSET) {
             // `as[k] =.` takes the key out.
             let Some((k, rest)) = at.split_last().and_then(|(k, rest)| Some((k.args_if(sym::KEY)?.first()?, rest))) else {

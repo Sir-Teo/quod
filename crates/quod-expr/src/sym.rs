@@ -169,4 +169,5 @@ symbols! {
     COMPOSITION "Composition", RIGHT_COMPOSITION "RightComposition", IDENTITY "Identity",
     APPEND_TO "AppendTo", PREPEND_TO "PrependTo", ASSOCIATE_TO "AssociateTo", KEY_DROP_FROM "KeyDropFrom", PREPEND "Prepend", STRING_JOIN "StringJoin", KEY "Key",
     MISSING "Missing", UP_TO "UpTo", NONE "None",
+    PRIMES "Primes", PIECEWISE "Piecewise", ASSUMPTIONS "$Assumptions",
 }

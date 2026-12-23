@@ -94,6 +94,11 @@ impl Kernel {
             }
             self.changeable(s)?;
             let p = std::mem::take(&mut self.prov);
+            if s == sym::ASSUMPTIONS {
+                let none = Assumptions::new();
+                self.suppose(if h == sym::UNSET { none } else { none.with([r.clone()]) });
+                return Ok(self.assigned(h, r, p));
+            }
             if h == sym::UNSET || h == sym::TAG_UNSET {
                 self.forgotten(s, p);
                 return Ok(self.ret(Expr::null(), Prov::NONE));

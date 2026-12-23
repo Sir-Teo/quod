@@ -7,7 +7,6 @@ use crate::registry::{attr::*, f, Function, Out};
 use crate::{Cx, Kind, Stop};
 use quod_expr::{sym, Data, Expr, Node};
 use quod_num::{Int, Rat};
-use std::cmp::Ordering;
 
 pub(super) const FUNCTIONS: &[Function] = &[
     f("Range", "Range[n] is {1, ..., n}; Range[a, b, d] goes from a to b in steps of d").attrs(LISTABLE).args(1, 3).run(Exact, range).examples(&[("Range[3]", "{1,2,3}"), ("Range[1,2,1/2]", "{1,3/2,2}")]),
@@ -60,8 +59,6 @@ pub(super) const FUNCTIONS: &[Function] = &[
     f("Accumulate", "Accumulate[l] is the list of the sums of the first 1, 2, ... elements").args(1, 1).parts(accumulate).examples(&[("Accumulate[{a,b,c}]", "{a,a+b,a+b+c}")]),
     f("Differences", "the differences of neighbours").args(1, 2).parts(|cx, a| neighbours(cx, a, "Differences", |x, y| Expr::fn2(sym::PLUS, y, Expr::fn2(sym::TIMES, Expr::from(-1), x)))).examples(&[("Differences[{1,4,9}]", "{3,5}"), ("Differences[{1,4,9},2]", "{2}")]),
     f("Ratios", "the quotients of neighbours").args(1, 2).parts(|cx, a| neighbours(cx, a, "Ratios", |x, y| Expr::fn2(sym::TIMES, y, Expr::fn2(sym::POWER, x, Expr::from(-1))))).examples(&[("Ratios[{1,2,6}]", "{2,3}")]),
-    f("Max", "the largest number").attrs(NUMERIC).run(Exact, |cx, a| extreme(cx, a, true)).examples(&[("Max[1,3,2]", "3"), ("Max[{1,{5}},2]", "5")]),
-    f("Min", "the smallest number").attrs(NUMERIC).run(Exact, |cx, a| extreme(cx, a, false)).examples(&[("Min[1,3,2]", "1")]),
     f("MinMax", "MinMax[l] is {Min[l], Max[l]}").args(1, 2).run(Exact, |cx, a| {
         if !listy(cx, &a[0], "MinMax")? {
             return Ok(Out::Same);
@@ -284,8 +281,26 @@ fn sorted(cx: &mut Cx, l: &Expr, name: &str) -> Result<Option<Vec<Expr>>, Stop> 
     }
     let mut x: Vec<Expr> = v.els().map(|x| x.expr().clone()).collect();
     cx.spend(x.len() as u64 * (8 + 2 * x.len().max(2).ilog2() as u64))?;
-    if let Some(y) = x.iter().find(|x| exact(x).is_none()) {
-        return if y.bloom() != 0 { Ok(None) } else { cx.refuse(Kind::Unsupported, format!("{name} needs numbers here, and {} is not one", y.text(60).0)) };
+    if x.iter().any(|x| exact(x).is_none()) {
+        if x.iter().any(|x| x.bloom() != 0) {
+            return Ok(None);
+        }
+        // Numbers such as Pi, one after the other into their places.
+        let mut out: Vec<Expr> = vec![];
+        for y in x {
+            let (mut lo, mut hi) = (0, out.len());
+            while lo < hi {
+                let k = (lo + hi) / 2;
+                cx.spend(16)?;
+                match cx.decide(&Expr::fn2(sym::LESS, y.clone(), out[k].clone())) {
+                    Some(true) => hi = k,
+                    Some(false) => lo = k + 1,
+                    None => return cx.refuse(Kind::Unsupported, format!("{name} needs real numbers in order, and {} could not be compared", y.text(60).0)),
+                }
+            }
+            out.insert(lo, y);
+        }
+        return Ok(Some(out));
     }
     if x.iter().any(machine) {
         cx.machine();
@@ -310,7 +325,16 @@ fn variance(cx: &mut Cx, l: &Expr) -> R {
         return if s.is_finite() { Ok(Out::Done(Expr::real(s))) } else { cx.refuse(Kind::Undefined, "The machine numbers here are too large") };
     }
     let Some(y) = x.iter().map(|x| x.as_rat()).collect::<Option<Vec<Rat>>>() else {
-        return if l.bloom() != 0 { Ok(Out::Same) } else { cx.refuse(Kind::Unsupported, "The variance needs numbers here") };
+        if l.bloom() != 0 {
+            return Ok(Out::Same);
+        }
+        if x.iter().any(|x| cx.decide(&Expr::fn2(sym::ELEMENT, x.clone(), Expr::symbol(sym::REALS))) != Some(true)) {
+            return cx.refuse(Kind::Unsupported, "The variance needs real numbers here");
+        }
+        let away = |x| Expr::fn2(sym::POWER, Expr::fn2(sym::PLUS, x, Expr::fn2(sym::TIMES, Expr::frac(-1, n), Expr::of(sym::PLUS, v.els().map(|x| x.expr().clone()).collect()))), 2.into());
+        cx.spend(4 * n as u64 * n as u64)?;
+        let sum = Expr::of(sym::PLUS, x.into_iter().map(away).collect());
+        return Ok(Out::Eval(Expr::fn1(sym::EXPAND, Expr::fn2(sym::TIMES, Expr::frac(1, n - 1), sum))));
     };
     // Sum of squares minus the square of the sum over n.
     let (mut s, mut q) = (Rat::zero(), Rat::zero());
@@ -354,88 +378,6 @@ fn neighbours(cx: &mut Cx, a: &[Val], name: &str, f: fn(Expr, Expr) -> Expr) -> 
     let r = guard(Expr::list(x.windows(2).map(|w| f(w[0].clone(), w[1].clone())).collect()), v.prov().level());
     let again = n > 1 && v.len() > 1;
     Ok(Out::Eval(if again { Expr::call(name, vec![r, Expr::from(n - 1)]) } else { r }))
-}
-/// The largest or the smallest of numbers, also of those in lists. What cannot be compared stays.
-fn extreme(cx: &mut Cx, a: &[Expr], big: bool) -> R {
-    let h = if big { sym::MAX } else { sym::MIN };
-    let mut todo: Vec<(Expr, usize)> = vec![(Expr::list(a.to_vec()), 0)];
-    let mut best: Option<Expr> = None;
-    let mut rest: Vec<Expr> = vec![];
-    let end = |up: bool| if up { Expr::symbol(sym::INFINITY) } else { Expr::fn2(sym::TIMES, Expr::from(-1), Expr::symbol(sym::INFINITY)) };
-    while let Some((l, k)) = todo.pop() {
-        for i in k..l.len() {
-            cx.spend(4)?;
-            let x = l.at(i).unwrap();
-            if x.is_list() || x.head_sym() == Some(h) {
-                todo.push((l, i + 1));
-                todo.push((x, 0));
-                break;
-            }
-            if let Some(v) = x.as_assoc() {
-                todo.push((l, i + 1));
-                todo.push((Expr::list(v.iter().map(|p| p.1.clone()).collect()), 0));
-                break;
-            }
-            if x.as_str().is_some() || x.is(sym::TRUE) || x.is(sym::FALSE) || x.is(sym::NULL) {
-                return cx.refuse(Kind::Input, format!("{} cannot be compared by size", x.text(60).0));
-            }
-            if exact(&x).is_none() {
-                rest.push(x);
-                continue;
-            }
-            // Which one it is depends on machine numbers if there are any.
-            if machine(&x) {
-                cx.machine();
-            }
-            let better = best.as_ref().is_none_or(|b| by_size(&x, b) == Some(if big { Ordering::Greater } else { Ordering::Less }));
-            if better {
-                best = Some(x);
-            }
-        }
-    }
-    if rest.iter().any(|x| *x == end(big)) {
-        // Whatever the others are, if they are real.
-        return if rest.iter().any(|x| x.is(sym::INDETERMINATE)) { Ok(Out::Same) } else { Ok(Out::Done(end(big))) };
-    }
-    rest.retain(|x| *x != end(!big));
-    let mut seen = std::collections::HashSet::new();
-    rest.retain(|x| seen.insert(x.clone()));
-    let op = if big { sym::LESS_EQUAL } else { sym::GREATER_EQUAL };
-    // Numbers such as Pi: the best so far against the next.
-    let (fixed, mut names): (Vec<Expr>, Vec<Expr>) = rest.into_iter().partition(|x| x.bloom() == 0);
-    let mut all: Vec<Expr> = best.into_iter().collect();
-    for x in fixed {
-        cx.spend(16 * (all.len() as u64 + 1))?;
-        let mut beats = |x: &Expr, y: &Expr| cx.decide(&Expr::fn2(op, y.clone(), x.clone())) == Some(true);
-        if !all.iter().any(|y| beats(y, &x)) {
-            all.retain(|y| !beats(&x, y));
-            all.push(x);
-        }
-    }
-    all.append(&mut names);
-    // Names about which something is assumed. Among very many nobody expects that.
-    let mut i = 0;
-    while all.len() > 1 && all.len() <= 200 && i < all.len() {
-        let x = all[i].clone();
-        let mut beaten = false;
-        for (_, y) in all.iter().enumerate().filter(|y| y.0 != i && (x.bloom() != 0 || y.1.bloom() != 0)) {
-            cx.spend(16)?;
-            if cx.decide(&Expr::fn2(op, x.clone(), y.clone())) == Some(true) {
-                beaten = true;
-                break;
-            }
-        }
-        if beaten { drop(all.remove(i)) } else { i += 1 }
-    }
-    match all.len() {
-        0 => Ok(Out::Done(end(!big))),
-        1 if exact(&all[0]).is_some() || a.len() > 1 || a[0].is_list() => Ok(Out::Done(all.pop().unwrap())),
-        1 if !cx.is_open(&all[0]) => Ok(Out::Done(all.pop().unwrap())),
-        _ => {
-            all.sort_by(quod_expr::cmp);
-            if all == a { Ok(Out::Same) } else { Ok(Out::Eval(Expr::of(h, all))) }
-        }
-    }
 }
 fn clip(cx: &mut Cx, a: &[Expr]) -> R {
     if a[0].is_list() {

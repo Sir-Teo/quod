@@ -160,7 +160,7 @@ fn heads_and_numbers() {
         ("Half[Hypot[3,8 x]]", "5. [Checked]"),
         ("Half[g[x]]", "g[x] has no numbers [NoClaim]"),
         ("Log[2.5]", "0.9162907318741551 [Checked]"),
-        ("Log[0]", "Indeterminate | note  The value depended on a condition that does not hold here: 0 != 0 [Exact]"),
+        ("Log[0]", "-Infinity [Exact]"),
     ]);
 }
 #[test]

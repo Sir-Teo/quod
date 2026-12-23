@@ -395,7 +395,13 @@ impl Lexer<'_> {
             return Ok(Tok::Num(Expr::dec(r, n)));
         }
         // Typed decimals such as 0.1 are exact in math mode: a student means one tenth.
-        Ok(Tok::Num(if real && !self.math { Expr::real(r.to_f64()) } else { Expr::rat(r) }))
+        if !real || self.math {
+            return Ok(Tok::Num(Expr::rat(r)));
+        }
+        let x = r.to_f64();
+        // More digits than a machine number holds are kept. 1.5*^400 fits into none, but it is a number with as many digits.
+        let digits = t.trim_start_matches(['0', '.']).bytes().filter(|b| *b != b'.').count();
+        Ok(Tok::Num(if r.is_zero() || x.is_normal() && digits <= 17 { Expr::real(x) } else { Expr::dec(r, digits.clamp(15, 1 << 20) as u32) }))
     }
     /// 16^^ff
     fn based(&mut self, st: usize) -> R<Tok> {

@@ -22,6 +22,9 @@ pub enum Why {
     /// Could not be decided, and the computation went on as if it were so: `f[x_] := 1 /; x > 3` was passed over
     /// for `f[a]`, which is right only where `a > 3` is not true.
     Undecided,
+    /// `y - y` became 0, and `y` might be given a list later. Nobody wants to read that about every name, so screens do
+    /// not show it; it is looked at when the name gets a value, and only a value that breaks it is spoken about.
+    Number,
 }
 #[derive(Clone, PartialEq, Eq, Debug, Hash)]
 pub struct Cond {
@@ -288,6 +291,15 @@ impl Prov {
         let conds = d.conds.iter().map(|c| Cond::new(c.pred.clone(), c.why)).filter(|c| seen.insert(c.clone())).collect();
         let parts = d.parts.as_ref().map(|v| Arc::new(v.iter().map(Prov::firm).collect()));
         Prov::of(Data { conds, parts, ..(**d).clone() })
+    }
+    /// For a result that covers all cases of the calls that are no longer in it: which case holds does not matter.
+    pub(crate) fn covered(&self, v: &Expr) -> Prov {
+        let p = self.whole();
+        let gone = |c: &Cond| c.call.as_ref().is_some_and(|f| !v.contains(f));
+        match p.0.as_ref().filter(|d| d.conds.iter().any(gone)) {
+            Some(d) => Prov::of(Data { conds: d.conds.iter().filter(|c| !gone(c)).cloned().collect(), ..(**d).clone() }),
+            None => p,
+        }
     }
     /// Take out the conditions for which `f` holds. Those of open calls are not needed inside a function: the calls are
     /// evaluated again there.

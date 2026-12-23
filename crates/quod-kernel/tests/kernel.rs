@@ -268,12 +268,20 @@ fn sources_follow_values() {
 fn slopes_agree() {
     let r = Registry::new(&[]).unwrap();
     let mut n = 0;
+    // Steps, and functions of the two parts of a complex number, which have no complex slope; the slope of n! is no formula here yet.
+    let none = ["Arg", "Ceiling", "Conjugate", "Factorial", "Floor", "Gamma", "Im", "IntegerPart", "Re", "Round", "Sign"];
     let known = |h: &quod_expr::Expr, n: usize| r.numeric(h, n);
     let arg = |x: &str| vec![quod_expr::parse(x).unwrap()];
     for (f, g) in r.all().filter_map(|f| Some((f, r.numeric(&quod_expr::Expr::sym(f.name()), 1)?))) {
+        if none.contains(&f.name()) {
+            assert!(f.derivatives().is_empty());
+            continue;
+        }
         let slope = quod_expr::parse(&format!("({})[x]", f.derivatives()[0])).unwrap();
         let slope = quod_code::compile(&[session().input(&slope.to_string()).unwrap().value().unwrap().clone()], &arg("x"), &known).unwrap();
-        for x in [0.3, 0.7, 1.9] {
+        let points: Vec<f64> = [0.3, 0.7, 1.9].into_iter().filter(|x| g.real(&[*x]).is_finite()).collect();
+        assert!(!points.is_empty(), "{}", f.name());
+        for x in points {
             let d = quod_code::Scalar::call(&*g, &[quod_code::Dual(x, 1.0)]).unwrap().1;
             assert!((d - (g.real(&[x + 1e-6]) - g.real(&[x - 1e-6])) / 2e-6).abs() < 1e-6, "{}", f.name());
             assert!((d - slope.run(&[x]).unwrap()[0]).abs() < 1e-12, "{}", f.name());
@@ -282,7 +290,7 @@ fn slopes_agree() {
         }
         n += 1;
     }
-    assert!(n >= 4);
+    assert!(n >= 25);
 }
 /// A machine 0 means that the value is 0. A function of the table that rounds something else to 0, or that cannot be checked
 /// because it has no `ball`, breaks everything that divides or compares.
@@ -315,7 +323,7 @@ fn a_question_is_no_answer() {
         s.split('\n').fold(Grade::NoClaim, |_, s| k.input(s).unwrap().grade())
     };
     for s in [
-        "Sqrt[8]", "Range[x]", "Fold[f,0,x]", "Nest[f,x,n]", "1/x==0", "Assuming[x>=0,x>0]", "Assuming[x>=0,Sqrt[8]]", "a=1;Range[x]", "Module[{t=1},Range[x]]",
+        "Sqrt[7]", "Range[x]", "Fold[f,0,x]", "Nest[f,x,n]", "1/x==0", "Assuming[x>=0,x>0]", "Assuming[x>=0,Sqrt[7]]", "a=1;Range[x]", "Module[{t=1},Range[x]]",
         "y=Range[x]", "Block[{t},Length[x]]", "With[{t=n},Range[t]]", "If[u>3,2,1]", "EvenQ[If[u>3,2,1]]", "f[u]", "Map[f,x]", "x[[1]]", "Integrate[Sin[x],x]", "Throw[5]",
     ] {
         assert_eq!(g(s), Grade::NoClaim, "{s}");
@@ -419,8 +427,8 @@ fn depth_and_sharing_are_no_danger() {
     let deep = "t=Nest[g[#,1]&,x,50000];s=Nest[g[#,1]&,y,50000];";
     let wide = "t=Nest[g[#,#]&,x,100];s=Nest[g[#,#]&,x,100];";
     for (start, s, want) in [
-        (deep, "Length[t/.x->1]", "2"), (deep, "Length[t+s]", "2"), (deep, "t-t", "0"), (deep, "t==t", "True"), (deep, "f[t]=1;f[t]", "1"), (deep, "Length[Simplify[t+1]]", "1"),
-        (wide, "Length[t/.x->1]", "2"), (wide, "t-s", "0"), (wide, "Length[Simplify[t+1]]", "1"), ("t=Nest[1/(1+Sin[#])&,x,20000];", "Length[t]", "2"),
+        (deep, "Length[t/.x->1]", "2"), (deep, "Length[t+s]", "2"), (deep, "t-t", "0"), (deep, "t==t", "True"), (deep, "f[t]=1;f[t]", "1"), (deep, "Length[Simplify[t+1]]", "2"),
+        (wide, "Length[t/.x->1]", "2"), (wide, "t-s", "0"), (wide, "Length[Simplify[t+1]]", "2"), ("t=Nest[1/(1+Sin[#])&,x,20000];", "Length[t]", "2"),
     ] {
         let mut k = session();
         let r = k.answer(&quod_expr::parse(&format!("{start}{s}")).unwrap(), small());
@@ -443,7 +451,7 @@ fn undecided_conditions_are_said() {
         ("f[x_]:=1/;x>3\nf[x_]:=2\nr=f[a]\na=1\nr", "2"),
         ("f[x_]:=1/;x>3\nf[x_]:=2\nr=f[a]\na=5\nr", "Indeterminate | note The value depended on a condition that does not hold here: !a > 3"),
         ("f[x_]:=1/;x>3\nf[a]", "f[a]"),
-        ("i=0\nWhile[i<n,i=i+1]\ni", "0 | taking !0 < n"),
+        ("i=0\nWhile[i<n,i=i+1]\ni", "0 | taking 0 >= n"),
         ("a>0&&(b=1;True)\nb", "1 | taking a > 0"),
         ("(If[u>3,Return[7]];5)", "5 | taking !u > 3"),
         ("If[u>3,b=1,c=2]\n{b,c}", "{b,c} | taking !u > 3, u > 3"),
@@ -458,8 +466,8 @@ fn undecided_conditions_are_said() {
         ("f[x_]:=2/;x>3\nLength[{f[u]}]", "1"),
         ("f[x_]:=2/;x>3\n{f[u],EvenQ[f[u]]}", "{f[u],False} | taking !u > 3"),
         ("f[x_]:=2/;x>3\ng[x_Integer]:=1\ng[x_]:=h[x]\ng[f[u]]", "h[f[u]] | taking !u > 3"),
-        ("f[x_]:=2/;x>3\nDo[r=EvenQ[f[u]],{2}]\nr", "False | taking !u > 3"),
-        ("f[x_]:=2/;x>3\nf[u]/.f[u]->7", "7 | taking !u > 3"),
+        ("f[x_]:=2/;x>3\nDo[r=EvenQ[f[u]],{2}]\nr", "False | taking u <= 3"),
+        ("f[x_]:=2/;x>3\nf[u]/.f[u]->7", "7 | taking u <= 3"),
         ("f[x_]:=2/;x>3\nf[u]/.u->5", "2"),
         ("f[x_]:=2/;x>3\ng[y_]=f[y]\n{g[u],EvenQ[g[u]]}", "{f[u],False} | taking !u > 3"),
         ("{If[u>3,2,1]}==={2}", "False | taking !u > 3, u > 3"),
@@ -545,7 +553,7 @@ fn choices_that_could_not_be_made() {
         ("w=Which[c<1,2,True,3]\nc=0\nw", "2"), ("w=Which[c<1,2,True,3]\nc=1\nw", "3"), ("Switch[c,1,a,_,b]", "b | taking c != 1"),
         ("w=Switch[c,1,a,_,b]\nc=1\nw", &gone("c != 1")), ("w=Switch[c,1,a,_,b]\nc=2\nw", "b"),
         // An assignment that waits for `k` does not depend on what the test looked at on the way.
-        ("a=1\nIf[k<=If[1<c,2,7],a=3]\nc=2\na", "1 | taking !k <= 2"),
+        ("a=1\nIf[k<=If[1<c,2,7],a=3]\nc=2\na", "1 | taking k > 2"),
         // The variable of a `Block` has its old value again afterwards, whichever branch it was.
         ("b=2\nIf[c<1,Block[{b=3},b]]\nc=0\nb", "2"), ("b=2\nIf[c<1,b=3]\nc=0\nb", &gone("!c < 1")),
         ("r={##}&[If[c<1,1,3],5]\nc=0\nr", "{1,5}"),
@@ -606,7 +614,7 @@ fn loops_take_variables_of_scopes() {
 #[test]
 fn numbers_at_the_limits() {
     all(&[
-        ("10^400==1.", "False"), ("10.^400", "The machine numbers here are too large. Use N[expr, digits] for numbers without this limit"),
+        ("10^400==1.", "False"), ("10.^400", "1.00000000000000*^400"),
         ("10.^-400", "The machine numbers here are too close to 0. Use N[expr, digits] for numbers without this limit"),
         ("0.^0", "Indeterminate"), ("0*Infinity", "Indeterminate"), ("f[Infinity]-f[Infinity]", "f[Infinity]-f[Infinity]"), ("-2*Infinity", "-Infinity"), ("Infinity==Infinity", "True"),
     ]);
@@ -617,4 +625,24 @@ fn conditions_take_no_room() {
     let mut k = session();
     k.depth = 1000;
     assert_eq!(run(&mut k, "f[n_,s_]:=If[n==0,s,f[n-1,s]]\nf[5000,x/x]"), "1 | valid when  x != 0");
+}
+/// `y - y` is 0 for numbers. Nobody is told so for every name, but a name that turns out to be a list is spoken about.
+#[test]
+fn names_taken_for_numbers() {
+    let mut k = session();
+    let mut ask = |s: &str| {
+        let r = k.input(s).unwrap();
+        (r.show().lines().next().unwrap_or("").to_string(), r.notes().iter().any(|n| n.contains("was taken for a number")))
+    };
+    for (s, want, told) in [
+        ("a=y-y", "0", false), ("b=y-y+3 y+z-z", "3*y", false), ("c=t/t", "1", false), ("d=g[1]-g[1]", "0", false),
+        ("z=5", "5", false), ("b", "3*y", false), ("y={1,2}", "{1, 2}", false),
+        ("a", "Indeterminate", true), ("b", "{3, 6}", false),
+        ("y=7", "7", false), ("a", "0", false),
+        ("t=0", "0", false), ("c", "Indeterminate", false), ("t=w+1", "w + 1", false), ("c", "1", false),
+        ("w=\"text\"", "\"text\"", false), ("c", "Indeterminate", true),
+        ("g[1]={5}", "{5}", false), ("d", "Indeterminate", true),
+    ] {
+        assert_eq!(ask(s), (want.to_string(), told), "{s}");
+    }
 }

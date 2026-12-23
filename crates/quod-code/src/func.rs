@@ -33,6 +33,10 @@ pub trait Numeric: Send + Sync {
     fn partial(&self, _k: usize) -> Option<Shared> {
         None
     }
+    /// The same for a call with `n` arguments, where a function takes more or fewer.
+    fn partial_of(&self, k: usize, _n: usize) -> Option<Shared> {
+        self.partial(k)
+    }
 }
 /// A function in a program.
 #[derive(Clone)]

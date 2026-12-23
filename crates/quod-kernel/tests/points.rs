@@ -169,7 +169,7 @@ fn from_list(r: &mut Rng) -> String {
 fn elements_before_and_after() {
     let mut r = Rng(0xA076_1D64_78BD_642F);
     let (mut numbers, mut none, mut careful) = (0, 0, 0);
-    for _ in 0..2500 {
+    for _ in 0..3100 {
         let e = from_list(&mut r);
         let mut k = session();
         let whole = ask(&mut k, &format!("r={e}"));
@@ -189,4 +189,100 @@ fn elements_before_and_after() {
     }
     println!("{numbers} points with a value, {none} without, {careful} times too careful");
     assert!(numbers > 5000 && none > 1000);
+}
+/// Every function that rewrites, on formulas with all elementary functions, at real and complex points: what it gives has
+/// the value of what it was given, wherever the conditions it states hold.
+const FORMS: [&str; 22] = [
+    "#", "Expand[#]", "ExpandAll[#]", "Factor[#]", "FactorTerms[#]", "Together[#]", "Cancel[#]", "Apart[#]", "Collect[#,u]", "TrigExpand[#]", "TrigReduce[#]", "TrigFactor[#]",
+    "TrigToExp[#]", "ExpToTrig[#]", "PowerExpand[#]", "LogExpand[#]", "LogCombine[#]", "FunctionExpand[#]", "ComplexExpand[#]", "PiecewiseExpand[#]", "Simplify[#]", "FullSimplify[#]",
+];
+const POINTS: [&str; 12] = ["0", "1", "-1", "2", "-2", "1/2", "-3/2", "Pi/2", "I", "1+I", "-2-I", "-1/3+2*I"];
+const ONE: [&str; 31] = [
+    "Sin", "Cos", "Tan", "Cot", "Sec", "Csc", "Sinh", "Cosh", "Tanh", "Coth", "Sech", "Csch", "ArcSin", "ArcCos", "ArcTan", "ArcCot", "ArcSec", "ArcCsc", "ArcSinh", "ArcCosh", "ArcTanh", "ArcCoth",
+    "ArcSech", "ArcCsch", "Log", "Exp", "Sqrt", "Abs", "Re", "Conjugate", "Sign",
+];
+fn formula(r: &mut Rng, d: u32) -> String {
+    if d == 0 || r.below(6) == 0 {
+        return ["u", "v", "u", "v", "2*u", "(u+v)", "(-1)", "2", "(1/2)", "Sqrt[2]", "Pi", "I"][r.below(12) as usize].into();
+    }
+    let a = formula(r, d - 1);
+    match r.below(12) {
+        0 | 1 => format!("({a}+{})", formula(r, d - 1)),
+        2 => format!("({a}-{})", formula(r, d - 1)),
+        3 | 4 => format!("({a}*{})", formula(r, d - 1)),
+        5 => format!("({a}/{})", formula(r, d - 1)),
+        6 => format!("({a})^{}", ["2", "3", "(-1)", "(1/2)", "(1/3)", "(-1/2)", "u", "(2*v)"][r.below(8) as usize]),
+        _ => format!("{}[{a}]", ONE[r.below(ONE.len() as u64) as usize]),
+    }
+}
+/// `Some(value)` with 20 digits, or `None` if there is none.
+fn digits(s: &str) -> Option<String> {
+    let e = quod_expr::parse(&format!("N[{s},20]")).unwrap();
+    let r = session().answer(&e, quod_num::work::Limits { units: Some(30_000_000), ..Default::default() });
+    let v = r.value().ok()?.to_string();
+    let number = quod_expr::parse(&v).unwrap().variables().is_empty() && !v.contains('[') && !v.contains("Indeterminate") && !v.contains("Infinity");
+    number.then_some(v)
+}
+/// To about 12 digits. A difference of which no digit is certain is refused, so something that small is added first.
+fn close(a: &str, b: &str) -> bool {
+    let steps = ["1+I", "1-I", "-1+I", "-1-I"].map(|z| format!("t={a}+s*({z});Abs[t-b]<2*s"));
+    let mut k = session();
+    steps.iter().all(|t| ask(&mut k, &format!("b={b};s=(1+Abs[b])*10^-12;{t}")) == "True")
+}
+fn forms(seed: u64, formulas: u32) {
+    let mut r = Rng(seed);
+    let (mut same, mut excluded, mut none, mut lost, mut changed) = (0, 0, 0, 0, 0);
+    let mut bad = vec![];
+    for _ in 0..formulas {
+        let e = formula(&mut r, 3);
+        let at: Vec<[&str; 2]> = (0..4).map(|_| [0, 1].map(|_| POINTS[r.below(POINTS.len() as u64) as usize])).collect();
+        let put = |s: &str, p: &[&str; 2]| {
+            let e = quod_expr::parse(s).unwrap();
+            let [a, b] = p.map(|x| quod_expr::parse(x).unwrap());
+            e.rebuild_with(&|t| if t.to_string() == "u" { Some(a.clone()) } else if t.to_string() == "v" { Some(b.clone()) } else { None }, &mut |t| t).to_string()
+        };
+        let first: Vec<Option<String>> = at.iter().map(|p| digits(&put(&e, p))).collect();
+        let picks = [0, 1 + r.below(21) as usize, 1 + r.below(21) as usize];
+        for f in picks.map(|k| FORMS[k]) {
+            let mut k = session();
+            let q = quod_expr::parse(&f.replace('#', &format!("({e})"))).unwrap();
+            let rec = k.answer(&q, quod_num::work::Limits { units: Some(100_000_000), ..Default::default() });
+            let Ok(v) = rec.value().map(|v| v.to_string()) else { continue };
+            changed += (v != quod_expr::parse(&e).unwrap().to_string()) as u32;
+            for (p, first) in at.iter().zip(&first) {
+                let Some(first) = first else {
+                    none += 1;
+                    continue;
+                };
+                let holds = rec.conditions().iter().all(|c| {
+                    let c = put(&c.pred.to_string(), p);
+                    ask(&mut session(), &c) == "True"
+                });
+                if !holds {
+                    excluded += 1;
+                    continue;
+                }
+                let after = digits(&put(&v, p));
+                // The same poles at other places: 0/Coth[0] is 0, but Coth[0]/Coth[0] is nothing.
+                lost += after.is_none() as u32;
+                let near = after.as_ref().is_none_or(|a| a == first || close(a, first));
+                if near { same += 1 } else { bad.push(format!("{q} at {p:?}\n   gives {}\n   first {first}\n   after {after:?}", rec.show())) }
+            }
+        }
+    }
+    eprintln!("{same} points agree, {excluded} are excluded by conditions, {none} have no value, {lost} lost it; {changed} formulas changed");
+    assert!(bad.is_empty(), "{} of {same} points\n{}", bad.len(), bad[..bad.len().min(12)].join("\n"));
+    assert!(same > 3 * formulas && changed > formulas && lost * 200 < same);
+}
+#[test]
+fn every_form() {
+    forms(0xA076_1D64_78BD_642F, 700);
+}
+/// More of the same, for `cargo test --release -- --ignored`.
+#[test]
+#[ignore]
+fn every_form_longer() {
+    for k in 1..=10u64 {
+        forms(0x9E37_79B9_7F4A_7C15u64.wrapping_mul(2 * k + 1), 1500);
+    }
 }

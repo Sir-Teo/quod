@@ -100,6 +100,10 @@ impl Kernel {
         let p = self.asked();
         for s in self.meant(a, false)? {
             self.changeable(s)?;
+            if s == sym::ASSUMPTIONS {
+                self.suppose(Assumptions::new());
+                continue;
+            }
             let Some(old) = self.defs.get(s) else { continue };
             let was = old.attrs.unwrap_or(0);
             if was & attr::LOCKED != 0 && all {

@@ -142,6 +142,9 @@ impl Kernel {
                         _ => (self.name(x), None),
                     };
                     let Some(s) = s else { return self.cx.refuse(Kind::Input, "Block needs a list of names") };
+                    if s == sym::ASSUMPTIONS {
+                        return self.cx.refuse(Kind::Unsupported, "Use Assuming[..., ...] to assume something for a while");
+                    }
                     if self.taken(s) {
                         return self.cx.refuse(Kind::Input, format!("{s} is built in and can't be reassigned"));
                     }
@@ -150,14 +153,9 @@ impl Kernel {
                 self.push(Frame::Inits { e: e.clone() })?;
                 Act::Eval(Expr::of(sym::SLOTS, inits))
             }
-            (sym::ASSUMING, [p, x]) => {
-                let (p, q) = self.closed(p)?;
-                self.under(q)?;
-                let new = self.cx.facts.with([p]);
-                self.defs.touch_buckets(new.bloom());
-                let old = std::mem::replace(&mut self.cx.facts, new);
-                self.push(Frame::Assume(Box::new(old)))?;
-                Act::Eval(x.clone())
+            (sym::ASSUMING, [p, _]) => {
+                self.push(Frame::Suppose { e: e.clone() })?;
+                Act::Eval(p.clone())
             }
             (sym::CATCH, [x]) => {
                 self.push(Frame::Catch { base, tag: None })?;
@@ -174,6 +172,12 @@ impl Kernel {
             }
             _ => return Ok(None),
         }))
+    }
+    /// From now on `new` is assumed. What was assumed before is returned.
+    pub(crate) fn suppose(&mut self, new: Assumptions) -> Assumptions {
+        self.defs.touch_buckets(self.cx.facts.bloom() | new.bloom());
+        self.defs.edit(sym::ASSUMPTIONS).own = Some((new.statement(), Prov::NONE));
+        std::mem::replace(&mut self.cx.facts, new)
     }
     /// Initial values of a lowered `Module` or `With`, from number `i` on; then the body.
     pub(super) fn with(&mut self, e: Expr, i: usize, base: usize) -> R<Act> {

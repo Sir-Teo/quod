@@ -166,6 +166,8 @@ enum Frame {
     /// Waiting for the initial values of a `Block`, which are computed before its names lose their old values.
     Inits { e: Expr },
     Block(Box<Vec<(Sym, Option<Arc<SymDef>>)>>, u32),
+    /// Waiting for the assumption of `Assuming`.
+    Suppose { e: Expr },
     Assume(Box<Assumptions>),
     Native { r: Box<dyn Resume>, acc: Prov, open: Prov },
     Check(Box<Check>),
@@ -254,6 +256,10 @@ pub struct Kernel {
     pub depth: usize,
 }
 
+/// Does a `Listable` function go through the parts of this?
+pub(crate) fn threads(v: &Expr) -> bool {
+    v.is_list() || v.as_assoc().is_some()
+}
 impl Kernel {
     pub fn new(reg: Arc<Registry>) -> Kernel {
         let (defs, serials) = reg.start.get().map_or_else(|| (Defs::new(), Serials::default()), |s| (s.0.fork(), s.1.copy()));
@@ -505,6 +511,10 @@ impl Kernel {
                 Some(i) => (self.env[self.at + i].clone(), self.eprov[self.at + i].clone()),
                 None => {
                     let d = self.defs.get(s).unwrap();
+                    if s == sym::ASSUMPTIONS {
+                        // Evaluated under themselves they are all true.
+                        return Ok(Act::Ret(d.own.clone().unwrap().0));
+                    }
                     self.path.join(&d.stays);
                     d.own.clone().unwrap()
                 }
@@ -579,6 +589,8 @@ impl Kernel {
         let mut todo = vec![];
         for c in conds {
             match &c.call {
+                // Arithmetic with a list goes through its elements, so what still has the name in it is right for a list too.
+                None if c.why == Why::Number && !self.defs.ready(&c.pred) && c.pred.args().first().is_some_and(|x| self.carries(v, x)) => {}
                 None => todo.push(c),
                 // Somebody took the call apart.
                 Some(f) if !v.contains(f) => todo.push(Cond::new(c.pred, c.why)),
@@ -588,17 +600,27 @@ impl Kernel {
         }
         (todo, keep)
     }
+    /// Is `v` a formula with `x` in it, and not only something that holds one?
+    fn carries(&self, v: &Expr, x: &Expr) -> bool {
+        let mut found = false;
+        v.visit(&mut |t| {
+            found |= t == x;
+            !found && t.head_sym().is_some_and(|h| self.attrs(h) & attr::NUMERIC != 0)
+        });
+        found
+    }
     fn next_check(&mut self, mut c: Box<Check>) -> R<Act> {
         while let Some(t) = c.todo.get(c.now) {
+            // Of a name that was taken for a number only the name matters.
+            let e = if t.why == Why::Number { t.pred.args()[0].clone() } else { t.pred.clone() };
             // A condition that would do more than give a value is left as it is: its author meant it to run once.
-            if self.defs.ready(&t.pred) || !c.fresh && self.acts(&t.pred) {
+            if self.defs.ready(&e) || !c.fresh && self.acts(&e) {
                 c.now += 1;
-                if !self.settle(&t.pred.clone(), t.why, &t.pred.clone(), &mut c.keep) {
+                if !self.settle(&e, t.why, &t.pred.clone(), &mut c.keep) {
                     return Ok(self.ret(Expr::symbol(sym::INDETERMINATE), c.keep));
                 }
                 continue;
             }
-            let e = t.pred.clone();
             self.push(Frame::Check(c))?;
             return Ok(Act::Eval(e));
         }
@@ -610,8 +632,24 @@ impl Kernel {
     }
     /// A condition has been evaluated to `now`. False if it does not hold.
     fn settle(&mut self, now: &Expr, why: Why, was: &Expr, keep: &mut Prov) -> bool {
+        if why == Why::Number {
+            let Some(names) = self.cx.numbers(now) else {
+                self.cx.note(format!("{} was taken for a number when this was computed, and it is something else now. Enter the question again", was.args()[0].text(60).0));
+                return false;
+            };
+            names.into_iter().for_each(|c| keep.join(&Prov::cond(c.pred, c.why)));
+            return true;
+        }
         if let Some(v) = now.args_if(sym::AND) {
             return v.iter().all(|c| self.settle(c, why, was, keep));
+        }
+        // What was said about a name holds for every element of the list it stands for now.
+        if let (Some(op), [a, b]) = (now.head_sym().filter(|h| why == Why::Rewrite && *h != sym::ELEMENT), now.args()) {
+            if a.is_list() != b.is_list() {
+                let (l, f): (&Expr, &dyn Fn(Expr) -> Expr) = if a.is_list() { (a, &|x| Expr::fn2(op, x, b.clone())) } else { (b, &|x| Expr::fn2(op, a.clone(), x)) };
+                work::spend(16 * l.len() as u64);
+                return (0..l.len()).all(|k| self.settle(&f(l.at(k).unwrap()), why, was, keep));
+            }
         }
         let (f, yes) = match self.cx.facts.decide(now) {
             Truth::Yes(f) => (f, true),
@@ -707,7 +745,7 @@ impl Kernel {
                     if let Some(a) = self.shape(h, base, at)? {
                         return Ok(a);
                     }
-                } else if at & attr::LISTABLE != 0 && self.vals[base..].iter().any(|v| v.is_list()) {
+                } else if at & attr::LISTABLE != 0 && self.vals[base..].iter().any(threads) {
                     return self.thread(e.head(), base);
                 }
                 self.defs.get(h).is_some_and(SymDef::has_rules)
@@ -725,7 +763,7 @@ impl Kernel {
         let Some(h) = e.head().as_sym() else {
             if e.head().head_sym() == Some(sym::FUNCTION) {
                 let f = e.head().clone();
-                if f.len() == 3 && self.vals[base..].iter().any(|v| v.is_list()) && self.holds(&f)? & attr::LISTABLE != 0 {
+                if f.len() == 3 && self.vals[base..].iter().any(threads) && self.holds(&f)? & attr::LISTABLE != 0 {
                     return self.thread(&f, base);
                 }
                 return self.beta(&f, base);
@@ -752,7 +790,7 @@ impl Kernel {
     }
     /// Flatten, sort and map over lists for functions that do not do it themselves.
     fn shape(&mut self, h: Sym, base: usize, at: u32) -> R<Option<Act>> {
-        if at & attr::LISTABLE != 0 && self.vals[base..].iter().any(|v| v.is_list()) {
+        if at & attr::LISTABLE != 0 && self.vals[base..].iter().any(threads) {
             return self.thread(&Expr::symbol(h), base).map(Some);
         }
         if at & attr::FLAT != 0 && self.vals[base..].iter().any(|v| v.head_sym() == Some(h)) {
@@ -774,8 +812,24 @@ impl Kernel {
         }
         Ok(None)
     }
+    /// `Listable`: `h` of every element of lists, or of every value of associations with the same keys.
     fn thread(&mut self, h: &Expr, base: usize) -> R<Act> {
         let a = &self.vals[base..];
+        if let Some(first) = a.iter().find_map(|x| x.as_assoc()) {
+            let n = first.len();
+            self.cx.spend(32 * n as u64 * a.len() as u64)?;
+            if a.iter().any(|x| x.is_list() || x.as_assoc().is_some_and(|y| y.len() != n || (0..n).any(|k| y.nth(k).unwrap().0 != first.nth(k).unwrap().0))) {
+                return self.cx.refuse(Kind::Input, format!("{} was given an association together with a list, or associations with different keys", h.text(60).0));
+            }
+            let ps = &self.vprov[base..];
+            let row = |k: usize| a.iter().zip(ps).map(|(x, p)| x.as_assoc().map_or_else(|| guard(x.clone(), p.clone()), |x| guard(x.nth(k).unwrap().1.clone(), p.part(k)))).collect();
+            let values = Expr::list((0..n).map(|k| Expr::apply(h.clone(), row(k))).collect());
+            let keys = Expr::list((0..n).map(|k| first.nth(k).unwrap().0.clone()).collect());
+            // Which keys there are is a matter of the associations and not of their values.
+            let level = a.iter().zip(ps).filter(|x| x.0.as_assoc().is_some()).fold(Prov::NONE, |s, x| s.and(&x.1.level()));
+            self.cut(base);
+            return Ok(Act::Eval(guard(Expr::call("AssociationThread", vec![keys, values]), level)));
+        }
         let n = a.iter().find(|x| x.is_list()).map_or(0, |x| x.len());
         if a.iter().any(|x| x.is_list() && x.len() != n) {
             return self.cx.refuse(Kind::Input, format!("{} was given lists of different lengths", h.text(60).0));
@@ -1073,9 +1127,19 @@ impl Kernel {
                 // Outside, the names in the result have their old values again.
                 Ok(Act::Eval(self.again(v, p)))
             }
+            Frame::Suppose { e } => {
+                if v.is(sym::FALSE) {
+                    let p = self.closed(&e.args()[0])?.0;
+                    return self.cx.refuse(Kind::Input, format!("{p} is never true, so nothing follows from it"));
+                }
+                let p = std::mem::take(&mut self.prov).whole();
+                self.under(p)?;
+                let old = self.suppose(self.cx.facts.with([v]));
+                self.push(Frame::Assume(Box::new(old)))?;
+                Ok(Act::Eval(e.args()[1].clone()))
+            }
             Frame::Assume(old) => {
-                self.defs.touch_buckets(self.cx.facts.bloom() | old.bloom());
-                self.cx.facts = *old;
+                self.suppose(*old);
                 Ok(Act::Ret(v))
             }
             Frame::Native { r, mut acc, open } => {
@@ -1169,7 +1233,7 @@ impl Kernel {
                 }
                 // What would have come next does not come.
                 let rest = match &f {
-                    Frame::Seq { e, .. } | Frame::Args { e, .. } | Frame::AndOr { e, .. } | Frame::While { e, .. } | Frame::Set { e } | Frame::With { e, .. } | Frame::Inits { e } | Frame::If { e } | Frame::Range { e, .. } | Frame::Which { e, .. } | Frame::Tag { e } | Frame::Step { e } => Some(e),
+                    Frame::Seq { e, .. } | Frame::Args { e, .. } | Frame::AndOr { e, .. } | Frame::While { e, .. } | Frame::Set { e } | Frame::With { e, .. } | Frame::Inits { e } | Frame::Suppose { e } | Frame::If { e } | Frame::Range { e, .. } | Frame::Which { e, .. } | Frame::Tag { e } | Frame::Step { e } => Some(e),
                     Frame::Switch(s) => Some(&s.e),
                     Frame::Steps(s) => Some(&s.e),
                     Frame::Watch { other, .. } => Some(other),
@@ -1239,10 +1303,7 @@ impl Kernel {
                     }
                 },
                 Frame::Block(saved, _) => saved.into_iter().for_each(|(s, d)| self.release(s, d)),
-                Frame::Assume(old) => {
-                    self.defs.touch_buckets(self.cx.facts.bloom() | old.bloom());
-                    self.cx.facts = *old;
-                }
+                Frame::Assume(old) => drop(self.suppose(*old)),
                 Frame::Temps { first, n, prev, .. } => {
                     self.inner = prev;
                     let v = if let Stop::Return(v, _) | Stop::Throw(v, _) = &s { Some(v.clone()) } else { None };

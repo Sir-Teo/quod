@@ -34,6 +34,8 @@ pub mod attr {
     pub const OPERATOR: u32 = 1 << 22;
     /// `F[a]` is a function: `F[a][x]` is `F[x, a]`, as in `Select[EvenQ][list]`.
     pub const OPERATOR_LAST: u32 = 1 << 23;
+    /// `GENERIC`, and every case of an `If` or `Piecewise` that it changes is in the result.
+    pub const CASES: u32 = GENERIC | 1 << 24;
     pub const PROTECTED: u32 = 512;
     pub const LOCKED: u32 = 1024;
     /// Does more than give a value: assigns, or leaves a loop or a function. Whether such a call runs matters to what

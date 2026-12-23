@@ -1,5 +1,5 @@
 # Conditions, assumptions and decisions. How to read this: ../semantics.rs
-compare_chain	5	True	1<2<3
+compare_chain		True	1<2<3
 c1		Indeterminate	r=Simplify[(x^2-1)/(x-1)]	r/.x->1
 c2		Indeterminate	r=Simplify[(x^2-1)/(x-1)]	x=1	r
 c3		{1, Indeterminate, 3}	g[x_]=Simplify[(x^2-1)/(x-1)]	Table[g[k],{k,0,2}]

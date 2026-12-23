@@ -1,0 +1,297 @@
+# Values of elementary functions, branch cuts, rewriting, assumptions. How to read this: ../semantics.rs
+pw_neg_half		I Sqrt[2]	(-2)^(1/2)
+pw_neg_third		(-1)^(1/3)	(-1)^(1/3)
+pw_neg_8_third		2 (-1)^(1/3)	(-8)^(1/3)
+pw_neg_8_two_thirds		4 (-1)^(2/3)	(-8)^(2/3)
+pw_neg_16_quarter		2 (-1)^(1/4)	(-16)^(1/4)
+pw_neg_4_three_half		-8 I	(-4)^(3/2)
+pw_neg_quarter_neg_half		-2 I	(-1/4)^(-1/2)
+pw_neg_one_five_half		I	(-1)^(5/2)
+pw_neg_one_minus_half		-I	(-1)^(-1/2)
+pw_i_i		I^I	I^I
+pw_i_two		-1	I^2
+pw_i_minus_three		I	I^(-3)
+pw_i_half		(-1)^(1/4)	Sqrt[I]
+pw_minus_i_half		-(-1)^(3/4)	Sqrt[-I]
+pw_i_sqrt_square		I	Sqrt[I]^2
+pw_two_i		2 I	(1+I)^2
+pw_gauss_minus_two		-I/2	(1+I)^(-2)
+pw_gauss_ten		32 I	(1+I)^10
+pw_two_plus_i		3+4 I	(2+I)^2
+pw_cube_i		-I	I^3
+pw_sqrt_minus_three_product		-3	Sqrt[-3] Sqrt[-3]
+pw_sqrt_neg_pair		-Sqrt[6]	Sqrt[-2] Sqrt[-3]
+pw_sqrt_neg_quotient		Sqrt[6]/3	Sqrt[-2]/Sqrt[-3]
+pw_sqrt_quotient_sign		-I Sqrt[6]/3	Sqrt[2]/Sqrt[-3]
+pw_sqrt_72		6 Sqrt[2]	Sqrt[72]
+pw_sqrt_fraction		Sqrt[6]/3	Sqrt[2/3]
+pw_cube_root_54		3 2^(1/3)	54^(1/3)
+pw_product_roots		6	Sqrt[12] Sqrt[3]
+pw_eight_two_thirds		4	8^(2/3)
+pw_mixed_roots		2^(5/6)	2^(1/2) 2^(1/3)
+pw_inverse_sqrt		Sqrt[2]/2	1/Sqrt[2]
+pw_zero_pi		0	0^Pi
+pw_zero_imaginary		Indeterminate	0^I
+pw_zero_right		0	0^(1+I)
+pw_zero_left		ComplexInfinity	0^(-1+I)
+pw_minus_one_pi		(-1)^Pi	(-1)^Pi
+pw_minus_one_minus_third		-(-1)^(2/3)	(-1)^(-1/3)
+pw_two_half_x		2 2^x	2^(x+1)
+pw_nested_sqrt_kept		True	Sqrt[(-3)^2]==3
+pw_not_combined		False	Sqrt[-1]Sqrt[-1]==Sqrt[1]
+surd_neg		-2	Surd[-8,3]
+cuberoot_neg		-3	CubeRoot[-27]
+surd_even		2	Surd[16,4]
+ex_i_pi		-1	E^(I Pi)
+ex_half_pi		I	E^(I Pi/2)
+ex_third		(-1)^(1/3)	E^(I Pi/3)
+ex_seven_pi		-1	E^(7 I Pi)
+ex_two_plus		-E^2	E^(2+I Pi)
+ex_log		5	E^Log[5]
+ex_two_log		9	E^(2 Log[3])
+ex_minus_log		1/7	E^(-Log[7])
+ex_log_neg		-3	E^Log[-3]
+ex_half_log		Sqrt[5]	E^(Log[5]/2)
+lg_minus_one		I Pi	Log[-1]
+lg_minus_e		1+I Pi	Log[-E]
+lg_i		I Pi/2	Log[I]
+lg_minus_i		-I Pi/2	Log[-I]
+lg_two_i		I Pi/2+Log[2]	Log[2 I]
+lg_e_power		3	Log[E^3]
+lg_e_i		I	Log[E^I]
+lg_e_4i		4 I-2 I Pi	Log[E^(4 I)]
+lg_e_minus_4i		2 I Pi-4 I	Log[E^(-4 I)]
+lg_one_plus_i		(346573590280+785398163397 I)/10^12	Round[10^12 N[Log[1+I],30]]/10^12
+lg_half		-Log[2]	Log[1/2]
+lg_base_two		3	Log[2,8]
+lg_base_half		-3	Log[1/2,8]
+lg_base_neg		I Pi/Log[2]	Log[2,-1]
+lg_zero		-Infinity	Log[0]
+lg_infinity		Infinity	Log[Infinity]
+lg_product_neg		2 I Pi	Log[-1]+Log[-1]
+lg_square_neg		0	Log[(-1)^2]
+tr_sin_pi_6		1/2	Sin[Pi/6]
+tr_cos_5pi_6		-Sqrt[3]/2	Cos[5 Pi/6]
+tr_tan_pi_4		1	Tan[Pi/4]
+tr_tan_pole		ComplexInfinity	Tan[Pi/2]
+tr_cot_zero		ComplexInfinity	Cot[0]
+tr_sec_pi		-1	Sec[Pi]
+tr_csc_pi_6		2	Csc[Pi/6]
+tr_sin_pi_12		Sqrt[6]/4-Sqrt[2]/4	Sin[Pi/12]
+tr_cos_pi_5		1/4+Sqrt[5]/4	Cos[Pi/5]
+tr_tan_pi_12		2-Sqrt[3]	Tan[Pi/12]
+tr_sin_big		Sin[Pi/7]	Sin[15 Pi/7]
+tr_sin_neg		-Sin[2]	Sin[-2]
+tr_cos_neg		Cos[2]	Cos[-2]
+tr_sin_i		I Sinh[1]	Sin[I]
+tr_cos_i		Cosh[2]	Cos[2 I]
+tr_tan_i		I Tanh[1]	Tan[I]
+tr_sinh_i_pi		0	Sinh[I Pi]
+tr_cosh_i_pi_3		1/2	Cosh[I Pi/3]
+tr_sin_shift		-Sin[x]	Sin[x+Pi]
+tr_cos_quarter		Sin[x]	Cos[Pi/2-x]
+tr_sin_odd		-Sin[x-y]	Sin[y-x]
+tr_sinh_log		3/4	Sinh[Log[2]]
+tr_cosh_log		5/3	Cosh[Log[3]]
+tr_tanh_infinity		1	Tanh[Infinity]
+tr_coth_zero		ComplexInfinity	Coth[0]
+in_asin_1		Pi/2	ArcSin[1]
+in_asin_neg_half		-Pi/6	ArcSin[-1/2]
+in_acos_neg_1		Pi	ArcCos[-1]
+in_acos_neg_half		2 Pi/3	ArcCos[-1/2]
+in_atan_sqrt3		Pi/3	ArcTan[Sqrt[3]]
+in_atan_minus_1		-Pi/4	ArcTan[-1]
+in_atan_i		I Infinity	ArcTan[I]
+in_atan_inf		Pi/2	ArcTan[Infinity]
+in_atan_two		3 Pi/4	ArcTan[-1,1]
+in_atan_two_down		-3 Pi/4	ArcTan[-1,-1]
+in_atan_two_axis		Pi	ArcTan[-1,0]
+in_atan_two_below		-Pi/2	ArcTan[0,-3]
+in_acot_zero		Pi/2	ArcCot[0]
+in_acot_neg		-Pi/4	ArcCot[-1]
+in_asec_two		Pi/3	ArcSec[2]
+in_acsc_neg_two		-Pi/6	ArcCsc[-2]
+in_asin_of_sin		Pi-3	ArcSin[Sin[3]]
+in_acos_of_cos		2 Pi-5	ArcCos[Cos[5]]
+in_atan_of_tan		2-Pi	ArcTan[Tan[2]]
+in_sin_acos		Sqrt[1-x^2]	Sin[ArcCos[x]]
+in_cos_atan		1/Sqrt[1+x^2]	Cos[ArcTan[x]]
+in_tan_asin		3/4	Tan[ArcSin[3/5]]
+in_acosh_1		0	ArcCosh[1]
+in_acosh_neg_1		I Pi	ArcCosh[-1]
+in_acosh_0		I Pi/2	ArcCosh[0]
+in_atanh_1		Infinity	ArcTanh[1]
+in_atanh_i		I Pi/4	ArcTanh[I]
+in_asinh_i		I Pi/2	ArcSinh[I]
+in_asinh_0		0	ArcSinh[0]
+in_asin_two		(1570796326795+-1316957896925 I)/10^12	Round[10^12 N[ArcSin[2],30]]/10^12
+in_acos_two		(0+1316957896925 I)/10^12	Round[10^12 N[ArcCos[2],30]]/10^12
+in_atanh_two		(549306144334+-1570796326795 I)/10^12	Round[10^12 N[ArcTanh[2],30]]/10^12
+in_atanh_minus_two		(-549306144334+1570796326795 I)/10^12	Round[10^12 N[ArcTanh[-2],30]]/10^12
+in_acoth_half		(549306144334+-1570796326795 I)/10^12	Round[10^12 N[ArcCoth[1/2],30]]/10^12
+in_acosh_minus_two		(1316957896925+3141592653590 I)/10^12	Round[10^12 N[ArcCosh[-2],30]]/10^12
+in_asech_two		(0+1047197551197 I)/10^12	Round[10^12 N[ArcSech[2],30]]/10^12
+in_acsch_half_i		(0+-523598775598 I)/10^12	Round[10^12 N[ArcCsch[2 I],30]]/10^12
+in_atan_2i		(1570796326795+549306144334 I)/10^12	Round[10^12 N[ArcTan[2 I],30]]/10^12
+in_atan_minus_2i		(-1570796326795+-549306144334 I)/10^12	Round[10^12 N[ArcTan[-2 I],30]]/10^12
+cx_abs		5	Abs[3+4 I]
+cx_abs_sqrt		Sqrt[2]	Abs[1-I]
+cx_abs_power		8	Abs[(2 I)^3]
+cx_abs_exp		1	Abs[E^(5 I)]
+cx_arg		3 Pi/4	Arg[-1+I]
+cx_arg_neg		Pi	Arg[-2]
+cx_arg_zero		REFUSED	Arg[0]
+cx_arg_minus_i		-Pi/2	Arg[-I]
+cx_re		3	Re[3-2 I]
+cx_im		-2	Im[3-2 I]
+cx_conj		3+2 I	Conjugate[3-2 I]
+cx_conj_sqrt		-I Sqrt[2]	Conjugate[Sqrt[-2]]
+cx_sign		3/5+4 I/5	Sign[3+4 I]
+cx_sign_neg		-1	Sign[-Pi]
+cx_quotient		1/5+2 I/5	I/(2+I)
+cx_divide		11/25+2 I/25	(1+2 I)/(3+4 I)
+cx_re_product		x	Re[x+I y]
+cx_im_product		y	Im[x+I y]
+cx_abs_real		x^2	Conjugate[x] x
+cx_expand_square		x^2-y^2+2 I x y	ComplexExpand[(x+I y)^2]
+cx_expand_exp		E^x Cos[y]+I E^x Sin[y]	ComplexExpand[E^(x+I y)]
+cx_expand_sin		Cosh[y] Sin[x]+I Cos[x] Sinh[y]	ComplexExpand[Sin[x+I y]]
+cx_expand_re		x/(x^2+y^2)	ComplexExpand[Re[1/(x+I y)]]
+cx_root_of_unity		0	Simplify[1+(-1)^(2/3)-(-1)^(1/3)]
+inf_sum		Indeterminate	Infinity-Infinity
+inf_plus		Infinity	Infinity+5
+inf_neg		-Infinity	-3 Infinity
+inf_times_zero		Indeterminate	0 Infinity
+inf_quotient		Indeterminate	Infinity/Infinity
+inf_reciprocal		0	1/Infinity
+inf_power_zero		Indeterminate	Infinity^0
+inf_one_power		Indeterminate	1^Infinity
+inf_half_power		0	(1/2)^Infinity
+inf_two_power		Infinity	2^Infinity
+inf_complex_sum		Indeterminate	ComplexInfinity+ComplexInfinity
+inf_one_over_zero		ComplexInfinity	1/0
+inf_zero_over_zero		Indeterminate	0/0
+inf_zero_zero		Indeterminate	0^0
+inf_exp		0	E^(-Infinity)
+inf_compare		True	10^100<Infinity
+inf_max		Infinity	Max[3,Infinity]
+num_n_digits		271828182845904523536028747135266249775724709369996	Round[10^50 N[E,60]]
+num_typed_digits		True	2.7182818284590452353602874713527==E
+num_typed_digits_wrong		False	2.7182818284590452353602874713537==E
+num_large		True	2*1.5*^400>1.5*^400
+num_round_complex		2+4 I	Round[2.5+3.5 I]
+num_floor_complex		3-3 I	Floor[Pi-E I]
+num_mixed		3.5	3+0.5
+num_mixed_symbol		1.5+x	x+1.5
+num_exact_zero		0.	0*2.5
+num_round_even		2	Round[5/2]
+num_round_odd		4	Round[7/2]
+num_round_neg		-2	Round[-5/2]
+num_floor_neg		-4	Floor[-7/2]
+num_floor_const		314159	Floor[100000 Pi]
+num_mod_neg		2	Mod[-7,3]
+num_mod_neg_divisor		-2	Mod[7,-3]
+num_mod_real		Pi-3	Mod[Pi,1]
+num_mod_offset		-1	Mod[5,3,-1]
+num_quotient		-3	Quotient[-7,3]
+num_frac_neg		-1/2	FractionalPart[-7/2]
+num_int_neg		-3	IntegerPart[-7/2]
+num_gamma_half		Sqrt[Pi]	Gamma[1/2]
+num_gamma_neg_half		-2 Sqrt[Pi]	Gamma[-1/2]
+num_gamma_pole		ComplexInfinity	Gamma[-3]
+num_fact_half		Sqrt[Pi]/2	(1/2)!
+num_binomial_neg		6	Binomial[-3,2]
+num_binomial_out		0	Binomial[3,5]
+num_double_fact		105	7!!
+pl_expand		x^3+3 x^2 y+3 x y^2+y^3	Expand[(x+y)^3]
+pl_factor		(x-1)(x+1)(x^2+1)	Factor[x^4-1]
+pl_factor_two		(x-y)(x^2+x y+y^2)	Factor[x^3-y^3]
+pl_factor_sophie		(x^2-2 x y+2 y^2)(x^2+2 x y+2 y^2)	Factor[x^4+4 y^4]
+pl_factor_content		6 (x+1)^2	Factor[6 x^2+12 x+6]
+pl_together		(x+y)/(x y)	Together[1/x+1/y]
+pl_cancel		x+y	Cancel[(x^2-y^2)/(x-y)]
+pl_apart		1/(x-1)/2-1/(x+1)/2	Apart[1/(x^2-1)]
+pl_apart_square		1/x-1/(x+1)-1/(x+1)^2	Apart[1/(x (x+1)^2)]
+pl_apart_whole		x+1/x	Apart[(x^2+1)/x]
+pl_numerator		x	Numerator[x/y]
+pl_denominator		y^2	Denominator[x y^(-2)]
+pl_collect		x (a+b)+c	Collect[a x+b x+c,x]
+pl_coefficient		6	Coefficient[(x+y)^4,x^2 y^2]
+pl_coefficient_zero		y^4	Coefficient[(x+y)^4,x,0]
+pl_list		{1,0,3}	CoefficientList[1+3 x^2,x]
+pl_exponent		7	Exponent[x^7+x y^9,x]
+pl_quotient		x-1	PolynomialQuotient[x^2+1,x+1,x]
+pl_remainder		2	PolynomialRemainder[x^2+1,x+1,x]
+pl_gcd		x+1	PolynomialGCD[x^2-1,x^2+2 x+1]
+pl_lcm		(x-1)(x+1)^2	Factor[PolynomialLCM[x^2-1,x^2+2 x+1]]
+pl_resultant		5	Resultant[x^2+1,x-2,x]
+pl_discriminant		b^2-4 a c	Discriminant[a x^2+b x+c,x]
+pl_mod		x^2+2	PolynomialMod[4 x^2+5,3]
+tf_expand		Cos[x]^2-Sin[x]^2	TrigExpand[Cos[2 x]]
+tf_expand_sinh		2 Cosh[x] Sinh[x]	TrigExpand[Sinh[2 x]]
+tf_reduce		3 Sin[x]/4-Sin[3 x]/4	TrigReduce[Sin[x]^3]
+tf_reduce_product		Cos[x-y]/2-Cos[x+y]/2	TrigReduce[Sin[x] Sin[y]]
+tf_to_exp		E^(I x)/2+E^(-I x)/2	TrigToExp[Cos[x]]
+tf_from_exp		Cosh[x]-Sinh[x]	ExpToTrig[E^(-x)]
+tf_power_expand		x Sqrt[y]	PowerExpand[Sqrt[x^2 y]]
+tf_power_expand_log		a Log[x]+Log[y]	PowerExpand[Log[x^a y]]
+tf_no_expand		Sqrt[x^2 y]	Sqrt[x^2 y]
+tf_sqrt_square		Abs[x]	Sqrt[x^2]
+tf_function_expand		n (n+1)	FunctionExpand[(n+1)!/(n-1)!]
+tf_function_expand_cos		Sqrt[2+Sqrt[2]]/2	FunctionExpand[Cos[Pi/8]]
+sm_pythagoras		1	Simplify[Sin[x]^2+Cos[x]^2]
+sm_denest		1+Sqrt[2]	Simplify[Sqrt[3+2 Sqrt[2]]]
+sm_denest_minus		2-Sqrt[3]	Simplify[Sqrt[7-4 Sqrt[3]]]
+sm_double		Sin[2 x]	Simplify[2 Sin[x] Cos[x]]
+sm_positive		x	Simplify[Sqrt[x^2],x>0]
+sm_negative		-x	Simplify[Sqrt[x^2],x<0]
+sm_logs		Log[x y]	Simplify[Log[x]+Log[y],x>0&&y>0]
+sm_logs_open		Log[x]+Log[y]	Simplify[Log[x]+Log[y]]
+sm_integer		1	Simplify[Cos[2 Pi n],Element[n,Integers]]
+sm_parity		(-1)^n	Simplify[Cos[Pi n],Element[n,Integers]]
+sm_relation		True	Simplify[x^2>=0,Element[x,Reals]]
+sm_list		{1,2 x}	Simplify[{Cosh[x]^2-Sinh[x]^2,x+x}]
+sm_gamma		x	FullSimplify[Gamma[x+1]/Gamma[x]]
+sm_same_as_question		x+1	Simplify[x+1]
+sm_leaf_count		3	LeafCount[x+y]
+rf_abs		-x	Refine[Abs[x],x<0]
+rf_abs_product		x y	Refine[Abs[x y],x<0&&y<0]
+rf_log_power		3 Log[x]	Refine[Log[x^3],x>0]
+rf_sign		-1	Refine[Sign[x-1],x<1]
+rf_transitive		True	Refine[a<c,a<b&&b<c]
+rf_linear		True	Refine[x+2 y>3,x>1&&y>1]
+rf_linear_no		False	Refine[x+y<1,x>1&&y>0]
+rf_quadratic		True	Refine[x^2+x+1>0,Element[x,Reals]]
+rf_square_bound		True	Refine[x<2,x^2<4]
+rf_open		x>1	Refine[x>1,x>0]
+rf_integer_gap		True	Refine[n>=1,Element[n,Integers]&&n>0]
+rf_integer_sum		True	Refine[Element[n^2+n,Integers],Element[n,Integers]]
+rf_even_product		True	Refine[Element[n (n+1)/2,Integers],Element[n,Integers]]
+rf_odd		-1	Refine[(-1)^n,Mod[n,2]==1]
+rf_floor		0	Refine[Floor[x],0<x<1]
+rf_prime		True	Refine[p>1,Element[p,Primes]]
+rf_max		x	Refine[Max[x,y],x>y]
+rf_exp_positive		True	Refine[E^x>0,Element[x,Reals]]
+rf_bounded		True	Refine[Sin[x]+2>0,Element[x,Reals]]
+rf_contradiction		REFUSED	Assuming[False,x]
+rf_assumptions		x	$Assumptions=x>0	Refine[Sqrt[x^2]]
+rf_assuming_nested		True	Assuming[x>0,Assuming[y>0,x y>0]]
+pc_piecewise		Piecewise[{{-x,x<0}},x]	PiecewiseExpand[Abs[x]]
+pc_value		4	Piecewise[{{x^2,x<0},{x,x>0}},0]/.x->4
+pc_default		0	Piecewise[{{x^2,x<0},{x,x>0}},0]/.x->0
+pc_conditional		3	ConditionalExpression[x,x>2]/.x->3
+pc_conditional_no		Indeterminate	ConditionalExpression[x,x>2]/.x->1
+thread_assoc		<|a->2,b->x+1|>	<|a->1,b->x|>+1
+thread_assoc2		<|a->3|>	<|a->1|>+<|a->2|>
+thread_assoc3		<|a->0|>	<|a->1|>-<|a->1|>
+thread_assoc4		<|a->1,b->2|>	Sqrt[<|a->1,b->4|>]
+simplify_assoc		{1,<|a->1|>}	Simplify[{2/2,<|a->Sin[x]^2+Cos[x]^2|>}]
+simplify_which		Which[x>0,1,True,x]	Simplify[Which[x>0,Sin[x]^2+Cos[x]^2,True,x+x-x]]
+median_exact		Pi	Median[{4,Pi,E}]
+median_exact2		(E+3)/2	Median[{4,3,E,Sqrt[2]}]
+variance_exact		1/2	Variance[{Sqrt[2],1+Sqrt[2]}]
+max_assoc		4	Max[{1,{Pi,3}},<|a->4|>]
+total_roots		0	Total[<|a->Sqrt[8],b->-2*Sqrt[2]|>]
+sort_exact		{E,3,Pi,4}	Sort[{Pi,3,4,E},Less]
+select_exact		{Pi,4}	Select[{Pi,3,4,E},#>3&]
+if_minus_if		0	If[x>0,1,2]-If[x>0,1,2]

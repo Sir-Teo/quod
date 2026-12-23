@@ -106,7 +106,6 @@ The meter is the only state outside values that can influence a computation, and
 | `quod-expr/src/expr.rs` | expressions waiting to be dropped | for good |
 | `quod-wasm/src/wire.rs`, `quod-notebook/src/wire.rs` | the one session of a page, and the buffers to talk to it | for good |
 | `quod-reals/src/modp.rs` | a table of primes | for good |
-| `quod-poly/src/factor.rs` | `GAVE_UP`: whether factoring gave up, read by its caller | package 7 |
 | `quod-engine` | `FACTOR_OK`, `MEMO` and the rest of the old evaluator | M10 |
 | `quod-special/src/real.rs` | its own precision and budget, tables of constants | M8 |
 | `quod-reals/src/budget.rs`, `quod-sums/src/rf.rs` | the budget of one question | M8 |
@@ -184,7 +183,7 @@ Values that do not depend on such a decision do not mention it: `If[u>3, b=1]; 5
 | `Sourced` | Follows exactly from figures that a named source states. |
 | `Checked` | Machine numbers, or agreement at sample points. |
 | `Unverified` | A method said so. |
-| `NoClaim` | A refusal, or the question handed back, whatever kind of function it asks for: `Range[x]`, `1/x == 0`, `Assuming[x >= 0, x > 0]`, `Sqrt[8]`. |
+| `NoClaim` | A refusal, or the question handed back, whatever kind of function it asks for: `Range[x]`, `1/x == 0`, `Assuming[x >= 0, x > 0]`, `Sqrt[7]`. |
 
 **Steps** are only made after `Kernel::explain(true)`; `cx.explains()` tells a function whether anyone will read them.
 
@@ -198,6 +197,16 @@ The folder `data/` holds 259 functions. What to know before adding one:
 - **A test that is neither true nor false counts as not true, and the answer says so**: `Select[{1, x, 3}, # > 2 &]` is `{3}`, taking `!x > 2`. An order that cannot be found (`Sort[{x, 1}, Greater]`) is refused, because leaving the elements where they are would look sorted.
 - **What is not a list yet stays a question**: `Reverse[x]`, `Join[{1}, x]`, `Max[x, 1]`.
 - **Patterns for text** become a regular expression of our own (`data/regex.rs`). It follows all possibilities at once and never goes back, so a pattern takes time in proportion to text times pattern, unless it refers back to a group (`x_ ~~ x_`). It chooses the match that Perl would choose.
+
+### Forms and assumptions
+
+**One normal form.** Sums, products and powers are brought into one form as they are made (`arithmetic/arith.rs`): roots of numbers without square factors, `Log` of numbers without powers, sines and cosines at multiples of Pi/12, Pi/10 and Pi/8 where they have short values, whole turns taken off. What two parts have in common is only put together where it is true for all complex values, or the condition is stated.
+
+**Rewriting on request.** `Expand`, `Factor`, `Together`, `Apart` and the rest work on `quod-poly`; `TrigExpand`, `TrigToExp`, `PowerExpand` and their like are in `arithmetic/transform.rs`. `Simplify` and `FullSimplify` (`arithmetic/simplify.rs`) are a search: each entry of `WAYS` proposes a form, the shortest are tried again, and `ComplexityFunction` or `cost` measures. A result has to be proved equal by `quod-check`, or agree to many digits at random points where the assumptions hold (*checked*); otherwise the formula stays as it is. To teach it something, add a line to `WAYS`.
+
+**Assumptions.** `cx.decide(p)` asks `assume/facts.rs`: what was stated, the range of every part of a formula, whole and even numbers, remainders, sums of squares, and linear combinations of the inequalities that were stated. It answers `Some(true)`, `Some(false)` or `None`, and what it used becomes a condition of the result. An answer that depends on names is built as a `Piecewise` and returned with `Out::Eval`: its cases are decided then, or when the names get values (`SolveLinear` in `tests/package.rs`). `cx.case(e, given)` computes one case under its own condition. Mark a function with `CASES` if the cases of its result cover those of its argument.
+
+`cx.trial(units, f)` tries something that may be given up: what was looked at on the way counts only if the result is taken.
 
 ### What the kernel does not do
 
@@ -217,7 +226,6 @@ Found by attacking this code, and left for the package named. Most of them refus
 | Whether a call is looked at once more when a later argument changed what an earlier one means is not settled: `c + (c := 5)` uses the new value, `If[c > (c := 2), 5] + 2` keeps `c` as it was written | 2 |
 | `If[u > 0, Throw[1], Throw[2]]; 5` in a `Catch` is `5`, taking both `u > 0` and `!u > 0`. That can never hold, so it says too much, not too little. | 6 |
 | Powers with an enormous result, such as `10^(10^9)`, are refused. | 5 |
-| Names are taken as numbers: with `f[x_] := x - x`, `f[y]` is `0` even if `y` later becomes a list | 6 |
 | Repeated and typed patterns ask how an expression is written, as in Mathematica (known from its documentation). `d[x_, x_]` does not match `d[u, v]`, and `x_Integer` does not match `u`, without a condition, although `u` and `v` may become equal or whole numbers later. The same goes for `===`. | 3, 6 |
 | Numbers in patterns are compared with names only. With `f[0] = 1; f[x_] := 2 x`, `f[u + 1]` is `2 (u + 1)` without a condition, and so is a symbol, text or call in a pattern against a name (`f[a] = 1; f[u]`). | 3, 6 |
 | A function that looks at an open `If` inside a list states the conditions of both branches: `{If[u>3,2,1]} === {2}` is `False`, `taking !u > 3, u > 3`. That can never hold, so it says too much, not too little. | 6 |
@@ -227,7 +235,7 @@ Found by attacking this code, and left for the package named. Most of them refus
 | `Block[{t}, ...]` where `t` is a parameter that received something other than a name is refused | 2 |
 | An undecided `If` in a `Block` that defines functions makes the whole result depend on its test | 6 |
 | Three kinds of expression do not read back as printed, all of them raw trees that evaluation never returns; machine infinities print as `Infinity` | 4 |
-| `GAVE_UP` in `quod-poly` and `FACTOR_OK` and `MEMO` in the engine belong to a thread instead of a value. `quod-special`, `quod-work`, `quod-reals` and `quod-sums` keep a budget of their own per thread. The full list is [above](#numbers-and-the-meter). | 7, M8, M10 |
+| `FACTOR_OK` and `MEMO` in the engine belong to a thread instead of a value. `quod-special`, `quod-work`, `quod-reals` and `quod-sums` keep a budget of their own per thread. The full list is [above](#numbers-and-the-meter). | M8, M10 |
 | Elements are compared as they are written: `DeleteDuplicates[{x, 1}]` and `Counts[{x, 1}]` treat `x` and `1` as different without a condition, as `===` does. The same goes for keys: `<\|a -> 1\|>[b]` is `Missing["KeyAbsent", b]`. | 6 |
 
 ## Invariants
@@ -261,6 +269,8 @@ A change that breaks one of these is wrong even if every answer looks right. Tes
 | 23 | Lists, strings and dictionaries behave as plain ones do | - | `tests/semantics/random.tsv`: 1500 random calls with the answers of Python; `scripts/random-data.py` makes as many more as wanted |
 | 24 | A call with senseless arguments is answered or refused | arguments are checked before use | `any_call_answers_or_refuses`: 20,000 random calls of every function |
 
+| 21 | `decide` says `True` or `False` only where that holds at every point its assumptions allow, and names all of these | `Look::rely` in `assume/facts.rs` | `tests/decide.rs`: 20,000 random questions, up to 50 points each |
+
 The weak point, stated plainly: a function added with `.run` is trusted to state its conditions. The types cannot check that. `tests/points.rs` and `tests/programs.rs` find common mistakes; they do not find a branch cut that nobody samples. **Add your function to the generator of one of them.**
 
 ### The semantic cases
@@ -280,7 +290,7 @@ What Mathematica does is taken from its documentation, or worked out from it by 
 |---|---|---|---|
 | `x/x` | `1` | `1`, valid when `x != 0` | never claim too much |
 | `x^a x^b` | `x^(a+b)` | the same, valid when `x != 0` or both exponents are positive | `0^2 0^(-1)` has no value and `0^1` has |
-| `f[x_] := 1 /; x > 3; EvenQ[f[u]]` | `False` | `False`, taking `!u > 3`; `f[u]` alone is `f[u]` in both | true only as long as nothing is known about `u` |
+| `f[x_] := 1 /; x > 3; EvenQ[f[u]]` | `False` | `False`, taking `u <= 3`; `f[u]` alone is `f[u]` in both | true only as long as nothing is known about `u` |
 | `f[0] = 1; f[x_] := 2 x; f[u]` | `2 u` | `2 u`, taking `u != 0` | `f[0]` is 1 and not 0 |
 | `Exp[-1000.] == 0` | a message that the number is too small, and an answer (reasoned; versions may differ) | a refusal that suggests exact digits | a machine number cannot hold it, and 0 would be wrong |
 | `Throw[5]` without `Catch` | a message, and `Hold[Throw[5]]` | a refusal that says where `Catch` belongs | the program did not end as meant |
@@ -293,12 +303,19 @@ What Mathematica does is taken from its documentation, or worked out from it by 
 | `Check[1/0, r]` | `r`, and a message | `r` | `1/0` is `ComplexInfinity` without a message, and `Check` hears of it |
 | `Return[v]` | leaves the nearest construct; which one that is depends on details (documented for `Do`, `Module` and others with a second argument) | leaves the definition or function | one rule that can be remembered |
 | `Table[i, {i, n}]` | a message, and the call | a refusal | the number of steps is not known |
+| `f[x_] := x - x; a = f[y]; y = {1, 2}; a` | `{0, 0}` or `0`, depending on when `a` was computed | `Indeterminate`, with a note that `y` was taken for a number | what was said about a number need not hold for a list |
+| `Log[10000]`, `Log[1/3]` | as typed (reasoned) | `4 Log[10]`, `-Log[3]` | one normal form, so that equal logarithms cancel |
+| `Arg[0]` | `0` | a refusal | 0 has no angle |
+| `Conjugate[x]` | `Conjugate[x]` | `x`, taking `x` real | as for `Sqrt[x^2]` |
+| `Simplify` finds a shorter form that cannot be checked | the shorter form | the form as typed, with a note | an answer may be refused, never wrong |
+| `Simplify[Log[x] + Log[y]]` and other steps that hold for some numbers only | as typed | as typed; with `x > 0 && y > 0` it is `Log[x y]` in both | |
+| `PowerExpand[Sqrt[x^2]]` | `x`, without a word | `x`, valid when `x >= 0` | the conditions are what `PowerExpand` assumes |
 | `Sqrt[x^2]` | `Sqrt[x^2]` | `Abs[x]`, taking `x` real | variables are real unless said otherwise, and the answer says so |
-| `1.0*10^400`, too large for a machine number | a big number | a refusal that suggests exact digits | a machine number cannot hold it |
 | `{1, 2}[[5]]`, `First[{}]`, `Take[{1, 2}, 5]`, `StringTake["abc", 5]` | a message, and the call | a refusal that says how many there are | the program did not get what it asked for |
 | `ToString[1/3 + 0.1]` | a text with 6 digits | all digits, as they are shown elsewhere | nothing is lost on the way to a text and back |
 | `Inverse[{{a, b}, {c, d}}]`, `LinearSolve[{{a}}, {b}]` | the general answer | the same, valid when the determinant is not 0 | there is no inverse otherwise |
 | `Sort[{x, 1}, Greater]` | some order (reasoned) | a refusal | it is not known which is greater |
+| `10.^-400`, too small for a machine number | a big number | a refusal that suggests exact digits | nothing small may be taken for 0 |
 | messages | beside the output | notes and refusals in the record | nothing important in passing |
 
 ## Where things are in the kernel
@@ -377,9 +394,9 @@ The numbers are those in the second field of the semantic cases.
 | 2 | Evaluator | attributes, up values, clearing; its cases pass; random programs agree with a small reference evaluator that remembers nothing. **Built** |
 | 3 | Patterns | flat, orderless, optional and repeated patterns agree with brute force on 5,000 random patterns; every search spends. **Built** |
 | 4 | Core language | lists, strings, control and associations, with conditions per element; assignment to parts in place. **Built** |
-| 5 | Arithmetic and simplification | every rewrite is in `before_and_after` |
-| 6 | Assumptions, bound variables, answers by cases | `decide` never contradicts random samples; `Solve[a x == b, x]` gives cases |
-| 7 | Polynomials | gcd and factoring on `Sparse`; `Poly` becomes a wrapper |
+| 5 | Arithmetic and simplification (built) | every rewrite is in `every_form` or its neighbours in `tests/points.rs` |
+| 6 | Assumptions, bound variables, answers by cases (built, but for the gaps above) | `tests/decide.rs`; `SolveLinear[a x == b, x]` in `tests/package.rs` gives cases |
+| 7 | Polynomials (large products, gcd and factoring work on packed exponents; `Poly` itself is still a map) | gcd and factoring on `Sparse`; `Poly` becomes a wrapper |
 | 8 | Compiled loops | same results as interpreted, conditions and refusals included |
 | 9 | Table, bridge, self-test | step M5; every table entry checks its examples, derivative and domain |
 | 10 | Records and screens | steps M6 and M9; damaged files give errors only |
@@ -404,7 +421,7 @@ Processor time of the whole process, release build, best of 4 runs (kernel: best
 | `Table` of 1,000,000 machine numbers | 1,120 ms, 110 MB | 677 ms, 35 MB | 479 ms, 72 MB |
 | sort 100,000 calls `h[n]` | 5,490 ms, 81 MB | 3,310 ms, 44 MB | 36 ms |
 | replace in 50,000 calls | 160 ms | 106 ms | see below |
-| `Expand[(a+b+c+d)^20]` | 32 ms | 21 ms | no `Expand` yet |
+| `Expand[(a+b+c+d)^20]` | 32 ms | 21 ms | 8 ms |
 | recursion 50,000 deep | refused | refused | 24 ms |
 
 The browser module grew from 3.40 to 3.47 MB. With compiled loops (work package 8) `Do` and `Table` above are meant to take about 10 ms each; that is a target, not a measurement. The second repair (charging copies, looking at the clock more often, undecided calls) changed no line by more than 8 %, compared with the build before it in alternating runs; that is within the noise. 
@@ -434,6 +451,8 @@ Lists, texts and associations in the kernel, wall time in seconds without the st
 | `StringSplit`, 10 n characters | 0.03 | 0.09 | 0.30 |
 | `StringCases` with a regular expression, 10 n characters | 0.07 | 0.20 | 0.65 |
 | `Total[Select[Map[#^2 &, l], EvenQ]]` | 0.10 | 0.30 | 0.97 |
+
+The arithmetic with a full normal form was compared with the build before it in the same way: programs of the language and machine arithmetic are as fast or faster, and symbolic sums and products such as `Table[x^k + k x, {k, 50000}]` take about 20 % longer (80 against 97 ms), because roots, complex numbers and exact numbers with digits now go through one place. 300 formulas through `Simplify` take about 6 s in one process with little optimisation, the slowest half a second.
 
 A change that makes one of these 20 % slower needs a reason.
 
