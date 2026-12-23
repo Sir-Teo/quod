@@ -53,11 +53,20 @@ fn main() {
                 std::fs::write(f, text).expect("the folder can be written");
             }
         }),
+        Some("freeze") => quod_all::frozen::calls(&s).iter().for_each(|(a, text)| {
+            let f = quod_all::frozen::file(a);
+            let old = std::fs::read_to_string(&f).unwrap_or_default();
+            let new: String = text.split_inclusive('\n').filter(|l| !old.contains(*l)).collect();
+            if !new.is_empty() {
+                println!("{}: {} new", f.display(), new.lines().count());
+                std::fs::create_dir_all(f.parent().expect("a folder")).and_then(|_| std::fs::write(&f, old + &new)).expect("the folder can be written");
+            }
+        }),
         Some("draw") => {
             let p = s.ask(one);
             let all = p.answers.iter().flat_map(|a| std::iter::once(&a.line).chain(&a.cards));
             match all.filter_map(|l| quod_host::draw::svg(l.record.value().ok()?, 400.0, &|e| t.say(e))).next() { Some(x) => println!("{x}"), None => println!("There is no picture") }
         }
-        _ => println!("ask, page, eval, help, complete, about, gate, teeth, review, lock, draw, credits or score"),
+        _ => println!("ask, page, eval, help, complete, about, gate, teeth, review, lock, freeze, draw, credits or score"),
     }
 }

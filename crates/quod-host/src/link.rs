@@ -383,8 +383,10 @@ pub fn registry(table: &Arc<Table>, world: Arc<dyn World>, tamper: Option<Arc<Ta
     let mut names: Vec<_> = table.by_name.iter().collect();
     names.sort();
     for (name, v) in names {
-        let forms = || v.iter().map(|k| &table.forms[*k]).filter(|f| !matches!(f.does, Does::Known | Does::System(_)));
         let old = own.get(Sym::new(name)).is_some();
+        // What is planned and has come into the kernel in the meantime is computed there; an option needs no function
+        let idle = |f: &Form| matches!(f.does, Does::Known | Does::System(_)) || matches!(f.does, Does::Planned) && (old || f.constant);
+        let forms = || v.iter().map(|k| &table.forms[*k]).filter(|f| !idle(f));
         if !old && v.iter().any(|k| matches!(table.forms[*k].does, Does::Known)) {
             return Err(Bad { area: table.forms[v[0]].area, text: format!("{name}: the kernel has no function of this name") });
         }
@@ -393,7 +395,8 @@ pub fn registry(table: &Arc<Table>, world: Arc<dyn World>, tamper: Option<Arc<Ta
         let (lo, hi) = forms().map(n).fold((usize::MAX, 0), |a, b| (a.0.min(b.0), a.1.max(b.1)));
         let binding = forms().any(|f| !f.entry.binds.is_empty());
         let choice = Choice { name, table: table.clone(), world: world.clone(), tamper: tamper.clone(), searches: forms().any(|f| matches!(f.does, Does::Search(..))), binding };
-        let shown: &'static str = if old { String::leak(format!("{name}Of")) } else { name };
+        let constant = first.constant;
+        let shown: &'static str = if old || constant { String::leak(format!("{name}Of")) } else { name };
         let mut f = Function::new(shown, first.entry.usage).args(lo, hi).revision(forms().map(|f| f.entry.revision).max().unwrap_or(1)).body(Box::leak(Box::new(choice)));
         // A call that could not be computed is an unknown value, not a thing with parts: `Length[PrimeFactors[n]]` is not 1.
         // The calls of a kind's own name are values.
@@ -413,7 +416,9 @@ pub fn registry(table: &Arc<Table>, world: Arc<dyn World>, tamper: Option<Arc<Ta
                 f = f.numeric(n);
             }
         }
-        if old {
+        if constant {
+            kept += &format!("{name} := {shown}[];\n");
+        } else if old {
             for g in forms() {
                 let at = |m: String| Bad { area: g.area, text: format!("{name}: {m}") };
                 let v = g.params.iter().map(|p| blank(table, p.name, p.kind)).collect::<Result<Vec<_>, _>>().map_err(at)?;

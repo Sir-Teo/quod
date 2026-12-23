@@ -63,6 +63,8 @@ pub struct Form {
     pub params: Vec<Param>,
     pub gives: usize,
     pub usage: String,
+    /// Written without brackets: a constant, or the name of an option.
+    pub constant: bool,
     pub does: Does,
     pub phrases: Vec<(&'static str, String)>,
     /// Has somebody else than the author read it as it is now?
@@ -90,11 +92,14 @@ struct Sig {
     /// Name, kind, default, option?
     params: Vec<(&'static str, &'static str, &'static str, bool)>,
     gives: &'static str,
+    /// `$MachineEpsilon`, without brackets
+    constant: bool,
 }
 fn signature(s: &'static str) -> Result<Sig, String> {
     let bad = || format!("this signature cannot be read: {s}");
     let (call, gives) = s.rsplit_once("->").ok_or_else(bad)?;
-    let (name, rest) = call.trim().split_once('[').ok_or_else(bad)?;
+    // A constant has no brackets
+    let Some((name, rest)) = call.trim().split_once('[') else { return Ok(Sig { name: call.trim(), params: vec![], gives: gives.trim(), constant: true }) };
     let inner = rest.strip_suffix(']').ok_or_else(bad)?;
     let mut v = vec![];
     // Defaults may contain commas inside brackets
@@ -120,7 +125,7 @@ fn signature(s: &'static str) -> Result<Sig, String> {
             v.push((n.trim(), k.trim(), d.trim(), option));
         }
     }
-    Ok(Sig { name, params: v, gives: gives.trim() })
+    Ok(Sig { name, params: v, gives: gives.trim(), constant: false })
 }
 pub fn put(e: &Expr, names: &[&str], args: &[Expr]) -> Expr {
     e.rebuild_with(&|t| t.as_sym().and_then(|s| names.iter().position(|p| *p == s.name())).and_then(|k| args.get(k)).cloned(), &mut |t| t)
@@ -227,7 +232,7 @@ impl Table {
         Ok(Laws { letters: list, equations: equations.iter().map(|q| (q.args()[0].clone(), q.args()[1].clone())).collect(), raw, valid, bare })
     }
     fn enter(&mut self, a: &'static Area, e: &'static Entry) -> Result<(), String> {
-        let form = |name, prefix, params, gives, usage: String, does, phrases: Vec<String>| Form { area: a.name, name, entry: e, prefix, params, gives, usage, does, phrases: phrases.into_iter().map(|p| ("en", p)).collect(), reviewed: false };
+        let form = |name, prefix, params, gives, usage: String, does, phrases: Vec<String>| Form { area: a.name, name, entry: e, prefix, params, gives, usage, constant: false, does, phrases: phrases.into_iter().map(|p| ("en", p)).collect(), reviewed: false };
         if let Body::Facts(_) = e.body {
             let k = self.kind(e.sig)?;
             let (one, many) = e.usage.split_once('|').ok_or("the usage of a table is one and many: \"a planet|planets\"")?;
@@ -311,7 +316,7 @@ impl Table {
             return Err(format!("binds: there is no parameter {}", e.binds));
         }
         let gives = self.kind(s.gives)?;
-        self.push(form(s.name, vec![], params, gives, e.usage.into(), does, e.ask.iter().map(|p| p.to_string()).collect()));
+        self.push(Form { constant: s.constant, ..form(s.name, vec![], params, gives, e.usage.into(), does, e.ask.iter().map(|p| p.to_string()).collect()) });
         Ok(())
     }
     fn push(&mut self, f: Form) {
@@ -412,6 +417,9 @@ impl Form {
         plain.next().is_none().then_some(out)
     }
     pub fn call(&self, args: Vec<Expr>) -> Expr {
+        if self.constant {
+            return Expr::sym(self.name);
+        }
         let args = args.into_iter().zip(&self.params).filter(|(a, p)| !p.option || p.default.as_ref() != Some(a));
         let args = args.map(|(a, p)| if p.option { Expr::call("Rule", vec![Expr::sym(p.name), a]) } else { a });
         Expr::call(self.name, self.prefix.iter().cloned().chain(args).collect())

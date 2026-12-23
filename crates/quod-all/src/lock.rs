@@ -32,8 +32,12 @@ pub fn readings(s: &System) -> BTreeMap<&'static str, String> {
     out.insert("shared", names.into_iter().filter(|n| n.1.len() > 1).map(|(n, v)| format!("{n}\t{}\n", joined(v.into_iter()))).collect());
     out
 }
-/// Where the file of an area is; `shared` stands beside the settled words.
-pub fn file(area: &str) -> std::path::PathBuf {
+/// The folder of an area. What the contract itself brings is in quod-area.
+pub fn folder(area: &str) -> std::path::PathBuf {
     let here = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-    match area { "shared" => here.join("shared.tsv"), "basics" | "measures" => here.join("../quod-area/readings.tsv"), a => here.join("../../areas").join(a).join("readings.tsv") }
+    if crate::AREAS.iter().any(|a| a.name == area) { here.join("../../areas").join(area) } else { here.join("../quod-area/kept").join(area) }
+}
+/// `shared` stands beside the settled words.
+pub fn file(area: &str) -> std::path::PathBuf {
+    if area == "shared" { std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("shared.tsv") } else { folder(area).join("readings.tsv") }
 }

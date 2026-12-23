@@ -137,8 +137,12 @@ pub fn wording(p: &str, params: &[Param], fill: &dyn Fn(usize) -> String) -> Str
     }
     params.iter().enumerate().fold(s, |s, (k, p)| s.replace(&format!("{{{}}}", p.name), &fill(k)))
 }
-/// Every way to take or leave the parts in brackets.
+/// Every way to take or leave the parts in brackets; "(the|)" is another way to write "[(the)]".
 fn variants(p: &str) -> Vec<String> {
+    if let Some(b) = p.find("|)") {
+        let a = p[..b].rfind('(').unwrap_or(0);
+        return variants(&format!("{}[{})]{}", &p[..a], &p[a..b], &p[b + 2..]));
+    }
     let Some(a) = p.find('[') else { return vec![p.into()] };
     let mut depth = 0;
     let b = p[a..].char_indices().find(|(_, c)| { depth += (*c == '[') as i32 - (*c == ']') as i32; depth == 0 }).map_or(p.len() - 1, |x| a + x.0);
@@ -230,7 +234,9 @@ impl Reader {
                 rest = rest[k..].trim_start();
             }
         }
-        if let Some(p) = f.params.iter().enumerate().find(|(k, p)| p.default.is_none() && !out.iter().any(|x| matches!(x, Part::Hole(j) if j == k))) {
+        // The letter of a formula need not be named: "period of sin(3 t)"
+        let letter = |k: usize| self.table.kinds[k].name == "Variable" && f.params.iter().any(|p| self.table.kinds[p.kind].name == "Formula");
+        if let Some(p) = f.params.iter().enumerate().find(|(k, p)| p.default.is_none() && !letter(p.kind) && !out.iter().any(|x| matches!(x, Part::Hole(j) if j == k))) {
             return Err(format!("{} is not mentioned and has no default", p.1.name));
         }
         Ok(out)
@@ -374,7 +380,7 @@ impl Reader {
                     match (x, &q.default) {
                         (Some(r), _) => a.push(r.expr.clone()),
                         (None, Some(d)) => a.push(d.clone()),
-                        _ => return,
+                        _ => match self.letter(form, args) { Some(x) => a.push(x), None => return },
                     }
                 }
                 let inner = || args.iter().flatten();
@@ -412,6 +418,14 @@ impl Reader {
         if SMALL.contains(&t.tok[i].0.as_str()) {
             self.fit(t, p, k, i + 1, j, depth, args, words, out);
         }
+    }
+    /// The letter that a formula is about: the only one, or x or t of several.
+    fn letter(&self, form: &Form, args: &[Option<Reading>]) -> Option<Expr> {
+        let mut v: Vec<Expr> = vec![];
+        for r in args.iter().zip(&form.params).filter(|(_, p)| self.table.kinds[p.kind].name == "Formula").filter_map(|(r, _)| r.as_ref()) {
+            v.extend(r.expr.variables().into_iter().filter(|x| !v.contains(x)).collect::<Vec<_>>());
+        }
+        match &v[..] { [] => Some(Expr::sym("x")), [x] => Some(x.clone()), v => ["x", "t"].iter().find_map(|n| v.iter().find(|x| x.is_sym(n))).cloned() }
     }
     /// Values of a kind that the words from `i` to `j` name, write out or ask for.
     fn hole(&self, t: &Text, kind: usize, i: usize, j: usize, depth: usize) -> Vec<Reading> {

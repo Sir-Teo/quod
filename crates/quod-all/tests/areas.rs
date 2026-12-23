@@ -11,20 +11,30 @@ const SAMPLES: &[&Area] = &[&samples::factors::AREA, &samples::sound::AREA, &sam
 fn signed(a: &Area) -> String {
     a.entries.iter().map(|e| format!("{}\t{}\tthis test\t2026\n", a.name, e.signature())).collect()
 }
-/// The areas of the program and the samples, all of them read.
-fn everything() -> System {
-    let all = [quod_all::AREAS, SAMPLES].concat();
+/// The areas of the program and the samples. The sample about triangles has names that figures has as well.
+fn with_samples() -> Vec<&'static Area> {
+    quod_all::AREAS.iter().filter(|a| a.name != "figures").chain(SAMPLES).copied().collect()
+}
+fn read(all: Vec<&'static Area>) -> System {
     System::new(&all, quod_all::SETTLED, &all.iter().filter(|a| a.name != "molecules").map(|a| signed(a)).chain([signed(&quod_area::BASICS)]).collect::<String>(), Arc::new(Nowhere)).unwrap()
+}
+/// As if somebody had read all of it.
+fn everything() -> System {
+    read(with_samples())
+}
+fn sound(s: &System) {
+    assert_eq!(s.left_out, vec![]);
+    let r = gate::check(s, "");
+    assert_eq!(r.faults, Vec::<String>::new());
+    assert!(r.checks > 2500, "{}", r.checks);
 }
 #[test]
 fn every_area_is_sound() {
-    let s = quod_all::system();
-    assert_eq!(s.left_out, vec![]);
-    for s in [s, everything()] {
-        let r = gate::check(&s, "");
-        assert_eq!(r.faults, Vec::<String>::new());
-        assert!(r.checks > 2500, "{}", r.checks);
-    }
+    sound(&quod_all::system());
+}
+#[test]
+fn the_samples_are_sound() {
+    sound(&everything());
 }
 #[test]
 fn a_wrong_answer_would_be_noticed() {
@@ -32,6 +42,10 @@ fn a_wrong_answer_would_be_noticed() {
     for a in &s.reader.table.areas {
         assert_eq!(gate::teeth(&s, a.name).0, Vec::<String>::new());
     }
+}
+#[test]
+fn a_wrong_figure_would_be_noticed() {
+    assert_eq!(gate::teeth(&read(quod_all::AREAS.to_vec()), "figures").0, Vec::<String>::new());
 }
 #[test]
 fn no_folder_is_forgotten() {
@@ -55,9 +69,9 @@ fn questions_are_read_as_they_were() {
     }
 }
 
-fn slow(_: &mut Cx, _: &[Expr]) -> R {
+fn slow(_: &mut Cx, a: &[Expr]) -> R {
     let t = std::time::Instant::now();
-    while t.elapsed().as_millis() < 1600 {}
+    while a[0] == (-3).into() && t.elapsed().as_millis() < 1600 {}
     Ok(Out::Done(Expr::from(1)))
 }
 fn odd(_: &mut Cx, a: &[Expr]) -> R {
@@ -89,7 +103,7 @@ fn read_all() -> String {
     BAD.entries.iter().map(|e| format!("bad\t{}\tsomebody\t2026\n", e.signature())).collect()
 }
 fn with(more: &[&'static Area], reviewed: &str) -> System {
-    let all: Vec<_> = quod_all::AREAS.iter().chain(SAMPLES).chain(more).copied().collect();
+    let all: Vec<_> = with_samples().into_iter().chain(more.iter().copied()).collect();
     System::new(&all, quod_all::SETTLED, &all.iter().filter(|a| !more.iter().any(|m| m.name == a.name) && a.name != "molecules").map(|a| signed(a)).chain([signed(&quod_area::BASICS), reviewed.into()]).collect::<String>(), Arc::new(Nowhere)).unwrap()
 }
 #[test]
@@ -128,7 +142,7 @@ fn only_the_checker_proves_and_only_a_reviewed_entry_is_exact() {
     assert_eq!(k.grade(), Grade::Checked);
     assert!(k.notes()[0].contains("Proved about this answer"));
     assert_eq!(g(&s, "MolecularFormula[Molecule[\"CCO\"]]"), Grade::Checked, "nobody has read it");
-    let none = System::new(&[quod_all::AREAS, SAMPLES].concat(), "", "", Arc::new(Nowhere)).unwrap();
+    let none = System::new(&with_samples(), "", "", Arc::new(Nowhere)).unwrap();
     assert!(g(&none, "PrimeFactors[360]") != Grade::Proved);
     assert_eq!(g(&none, "VertexCount[Graph[{{1,2}}]]"), Grade::Checked);
 }
@@ -158,7 +172,7 @@ fn a_page_says_what_it_did() {
     let p = s.ask("density of mercury");
     assert_eq!(p.answers.len(), 2, "two things have that name");
     assert!(answers(&p).iter().all(|a| a.1 == Grade::Sourced));
-    let t = System::new(&[quod_all::AREAS, SAMPLES].concat(), "mercury\tplanets\telements\tmercury alone is the planet\n", "", Arc::new(Nowhere)).unwrap();
+    let t = System::new(&with_samples(), "mercury\tplanets\telements\tmercury alone is the planet\n", "", Arc::new(Nowhere)).unwrap();
     let p = t.ask("density of mercury");
     assert_eq!((p.answers.len(), p.settled.len()), (1, 1));
     // A card inherits what the answer rests on, although its function is exact.
@@ -262,7 +276,7 @@ fn a_bad_area_does_not_stop_the_others() {
 }
 #[test]
 fn quantities_keep_their_meaning() {
-    let s = everything();
+    let s = read(quod_all::AREAS.to_vec());
     assert!(show(&s, "KineticEnergy[Quantity[1,\"kg\"], Quantity[1,\"m\"]]").contains("needs a speed"));
     for q in ["LinearMomentum[Quantity[-1,\"kg\"], Quantity[1,\"m/s\"]]", "KineticEnergy[Quantity[1,\"kg\"], Quantity[3*10^8,\"m/s\"]]", "SolveFor[\"Circle\",\"radius\",{\"area\"->Quantity[-1,\"m^2\"]}]"] {
         assert!(s.kernel().input(q).unwrap().value().is_err(), "{q}: {}", show(&s, q));

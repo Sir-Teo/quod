@@ -25,7 +25,8 @@ pub fn open(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Ask
     let errors = p.answers.iter().any(|a| a.reading.expr.any(&mut |t| t.head_name() == Some("Around")));
     let code = p.answers.iter().any(|a| a.reading.lang == quod_host::read::CODE);
     let older = !errors && !code && crate::OLDER.lines().filter_map(|l| l.split('\t').next()).any(|o| leads.contains(&o));
-    if errors || code || !older && p.answers.iter().any(|a| a.line.record.value().is_ok()) {
+    // A call that comes back as it was is no answer
+    if errors || code || !older && p.answers.iter().any(|a| a.line.record.value().is_ok_and(|v| *v != a.reading.expr)) {
         return (Asked::done(show(s, &p)), By::Areas);
     }
     // Understood and not answered, or not as well: perhaps the older readers can.

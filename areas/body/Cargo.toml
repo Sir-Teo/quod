@@ -1,5 +1,5 @@
 [package]
-name = "area-motion"
+name = "area-body"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true

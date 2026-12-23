@@ -3,6 +3,21 @@
 version = 4
 
 [[package]]
+name = "area-body"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+]
+
+[[package]]
+name = "area-clock"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+]
+
+[[package]]
 name = "area-elements"
 version = "0.1.0"
 dependencies = [
@@ -26,6 +41,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "area-lists"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+]
+
+[[package]]
+name = "area-mechanics"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+]
+
+[[package]]
 name = "area-molecules"
 version = "0.1.0"
 dependencies = [
@@ -34,7 +63,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "area-motion"
+name = "area-numerals"
 version = "0.1.0"
 dependencies = [
  "quod-area",
@@ -48,15 +77,35 @@ dependencies = [
 ]
 
 [[package]]
+name = "area-school"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+]
+
+[[package]]
+name = "area-strings"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+]
+
+[[package]]
 name = "quod-all"
 version = "0.1.0"
 dependencies = [
+ "area-body",
+ "area-clock",
  "area-elements",
  "area-figures",
  "area-graphs",
+ "area-lists",
+ "area-mechanics",
  "area-molecules",
- "area-motion",
+ "area-numerals",
  "area-planets",
+ "area-school",
+ "area-strings",
  "quod-area",
  "quod-ask",
  "quod-engine",

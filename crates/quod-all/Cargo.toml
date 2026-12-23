@@ -13,12 +13,18 @@ quod-kernel.workspace = true
 quod-ask.workspace = true
 quod-engine.workspace = true
 # One line per area. The person who begins a wave adds all its lines at once, so authors never touch this file.
+area-body = { path = "../../areas/body" }
+area-clock = { path = "../../areas/clock" }
 area-elements = { path = "../../areas/elements" }
 area-figures = { path = "../../areas/figures" }
 area-graphs = { path = "../../areas/graphs" }
+area-lists = { path = "../../areas/lists" }
+area-mechanics = { path = "../../areas/mechanics" }
 area-molecules = { path = "../../areas/molecules" }
-area-motion = { path = "../../areas/motion" }
+area-numerals = { path = "../../areas/numerals" }
 area-planets = { path = "../../areas/planets" }
+area-school = { path = "../../areas/school" }
+area-strings = { path = "../../areas/strings" }
 
 [dev-dependencies]
 quod-graphics.workspace = true

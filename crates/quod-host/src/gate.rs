@@ -202,6 +202,9 @@ impl Gate<'_> {
     fn form(&mut self, t: &Table, f: &Form) {
         let at = |m: &str| format!("{}, {}: {m}", f.area, f.name);
         if let Does::Planned = f.does {
+            if !f.constant && self.registry.get(quod_expr::Sym::new(f.name)).is_some_and(|k| k.usage() != f.entry.usage) {
+                self.report.gaps.push(at("the kernel has it by now: write known, with an example"));
+            }
             return;
         }
         let table = matches!(f.does, Does::Column(..) | Does::Rows(_) | Does::Top(..) | Does::Where(..));

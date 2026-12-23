@@ -100,9 +100,48 @@ pub const AREA: Area = Area::new("figures", "Geometric figures", &[
         ]),
     // ---------- pictures. A handle that is pulled gives the figure with its new measures. Frame is how far the picture reaches; 0 leaves that to the picture ----------
     Entry::run("CirclePlot[radius: Size, Frame -> Number = 0] -> Drawing", "a circle with this radius", Basis::Machine, plot::circle).ask(&["draw a circle with radius {radius}"])
-        .examples(&[("Part[CirclePlot[3], 3, 1, 3]", "Function[v, {\"#\" -> v, \"Frame\" -> 5, \"about\" -> Hold[SolveFor[\"Circle\", {\"r\" -> v}]]}]"), ("CirclePlot[Quantity[-1, \"m\"]]", "refused above 0")]),
+        .examples(&[("Part[CirclePlot[3], 3, 1, 3]", "Function[v, {\"#\" -> v, \"Frame\" -> 5, \"about\" -> Hold[SolveFor[\"Circle\", {\"r\" -> v}]]}]"), ("Part[CirclePlot[3], 1]", "{{\"disc\", {0., 0.}, 3., \"faint\"}, {\"circle\", {0., 0.}, 3., \"series1\", 2.}, {\"line\", {{0., 0.}, {3., 0.}}, \"ink\", 1.}, {\"text\", {1.5, 0.2}, \"3\", \"ink\", 0}}"),
+            ("Part[CirclePlot[3], 2]", "{\"range\" -> {{-5., 5.}, {-5., 5.}}, \"say\" -> Say[\"A circle with the radius {r}\", {\"r\" -> 3}]}"),
+            ("CirclePlot[Quantity[-1, \"m\"]]", "refused above 0")]),
     Entry::run("RectanglePlot[length: Size, width: Size, Frame -> Number = 0] -> Drawing", "a rectangle with these sides", Basis::Machine, plot::rectangle).ask(&["draw a rectangle {length} by {width}"])
-        .examples(&[("Part[RectanglePlot[3, 4], 3, 1, 1]", "{3., 4.}"), ("RectanglePlot[3, 0]", "refused above 0")]),
+        .examples(&[("Part[RectanglePlot[3, 4], 3, 1, 1]", "{3., 4.}"), ("Part[RectanglePlot[3, 4], 1]", "{{\"area\", {{0., 0.}, {3., 0.}, {3., 4.}, {0., 4.}}, \"faint\"}, {\"line\", {{0., 0.}, {3., 0.}, {3., 4.}, {0., 4.}, {0., 0.}}, \"series1\", 2.}, {\"text\", {1.5, -0.3}, \"3\", \"ink\", 0}, {\"text\", {3.1, 2.}, \"4\", \"ink\", 1}}"),
+            ("Part[RectanglePlot[3, 4], 2]", "{\"range\" -> {{-0.5, 5.}, {-0.5, 5.}}, \"say\" -> Say[\"A rectangle with the sides {a} and {b}\", {\"a\" -> 3, \"b\" -> 4}]}"),
+            ("RectanglePlot[3, 0]", "refused above 0")]),
     Entry::run("TrianglePlot[a: Size, b: Size, c: Size, Frame -> Number = 0] -> Drawing", "a triangle with these sides", Basis::Machine, plot::triangle).ask(&["draw a triangle with sides {a}, {b} and {c}"])
-        .examples(&[("Part[TrianglePlot[3, 4, 5], 3, 1, 1]", "{3.2, 2.4}"), ("TrianglePlot[1, 2, 4]", "refused longer together")]),
+        .examples(&[("Part[TrianglePlot[3, 4, 5], 3, 1, 1]", "{3.2, 2.4}"), ("Part[TrianglePlot[3, 4, 5], 1]", "{{\"area\", {{0., 0.}, {5., 0.}, {3.2, 2.4}}, \"faint\"}, {\"line\", {{0., 0.}, {5., 0.}, {3.2, 2.4}, {0., 0.}}, \"series1\", 2.}, {\"text\", {4.5, 1.2}, \"3\", \"ink\", 1}, {\"text\", {1.2, 1.2}, \"4\", \"ink\", -1}, {\"text\", {2.5, -0.8}, \"5\", \"ink\", 0}}"),
+            ("Part[TrianglePlot[3, 4, 5], 2]", "{\"range\" -> {{-11., 16.}, {-1., 11.}}, \"say\" -> Say[\"A triangle with the sides {a}, {b} and {c}\", {\"a\" -> 3, \"b\" -> 4, \"c\" -> 5}]}"),
+            ("TrianglePlot[1, 2, 4]", "refused longer together")]),
+    // What follows is not built yet
+    // ---------- polygons and arcs ----------
+    Entry::planned("RegularPolygon[sides: Integer, side: Size] -> Any", "perimeter, area, angles and radii of a figure with equal sides").ask(&["regular polygon with {sides} sides of (length|) {side}"]),
+    Entry::planned("InteriorAngle[sides: Integer] -> Angle", "the angle at a corner of a regular polygon").ask(&["interior angle of a regular polygon with {sides} sides"]),
+    Entry::planned("CircularSegment[r: Size, angle: Angle] -> Any", "what a chord cuts off a circle").ask(&["area of a circular segment with radius {r} and angle {angle}"]),
+    Entry::planned("StarPolygon[points: Integer, step: Integer = 2] -> Drawing", "a star of straight lines").ask(&["draw a star with {points} points"]),
+    Entry::planned("PolygonArea[corners: List] -> Number", "the area inside a line around these corners").ask(&["area of the polygon with (corners|vertices) {corners}"]),
+    // ---------- triangles ----------
+    Entry::planned("TriangleCenters[corners: List] -> Any", "centroid, circumcentre, incentre, orthocentre").ask(&["centers of the triangle {corners}"]),
+    Entry::planned("TriangleKind[a: Size, b: Size, c: Size] -> Text", "acute, right or obtuse, and which sides are equal").ask(&["(kind|type) of triangle with sides {a}, {b} and {c}"]),
+    Entry::planned("InscribedRadius[a: Size, b: Size, c: Size] -> Any", "the radius of the largest circle in a triangle").ask(&["inradius of a triangle with sides {a}, {b} and {c}"]),
+    Entry::planned("CircumscribedRadius[a: Size, b: Size, c: Size] -> Any", "the radius of the circle through the corners").ask(&["circumradius of a triangle with sides {a}, {b} and {c}"]),
+    // ---------- solids ----------
+    Entry::planned("Tetrahedra[a: Size] -> Any", "the five regular solids side by side, for one edge").ask(&["platonic solids with edge {a}"]),
+    Entry::planned("Dodecahedron[a: Size] -> Any", "a solid of twelve regular pentagons").ask(&["volume of a dodecahedron with edge {a}"]),
+    Entry::planned("Icosahedron[a: Size] -> Any", "a solid of twenty equal triangles").ask(&["volume of an icosahedron with edge {a}"]),
+    Entry::planned("SphericalCap[r: Size, h: Size] -> Any", "what a plane cuts off a sphere").ask(&["volume of a spherical cap with radius {r} and height {h}"]),
+    Entry::planned("Ellipsoid[a: Size, b: Size, c: Size] -> Any", "an egg with three different axes").ask(&["volume of an ellipsoid with semi-axes {a}, {b} and {c}"]),
+    Entry::planned("Capsule[r: Size, l: Size] -> Any", "a cylinder with half a ball at each end").ask(&["volume of a capsule with radius {r} and length {l}"]),
+    Entry::planned("Tube[outer: Size, inner: Size, l: Size] -> Any", "a cylinder with a hole").ask(&["volume of a tube with outer radius {outer}, inner radius {inner} and length {l}"]),
+    Entry::planned("Net[solid: Text] -> Drawing", "the faces of a solid laid flat").ask(&["net of a {solid}"]),
+    // ---------- circles and conics by their equations ----------
+    Entry::planned("CircleThrough[p: List, q: List, r: List] -> Any", "the circle through three points").ask(&["circle through {p}, {q} and {r}"]),
+    Entry::planned("CircleEquation[center: List, r: Number] -> Any", "the equation of a circle").ask(&["equation of the circle with center {center} and radius {r}"]),
+    Entry::planned("InsideCircleQ[p: List, center: List, r: Number] -> Truth", "does a point lie in a circle?").ask(&["is {p} inside the circle with center {center} and radius {r}"]),
+    Entry::planned("ConicSection[equation: Any] -> Any", "kind, centre, axes, foci of a curve of second degree").ask(&["what (conic|conic section) is {equation}"]),
+    Entry::planned("ConicFoci[equation: Any] -> List", "the foci of a conic section").ask(&["(foci|focus) of {equation}"]),
+    Entry::planned("CircleIntersection[c1: List, r1: Number, c2: List, r2: Number] -> List", "where two circles meet"),
+    // ---------- moving figures ----------
+    Entry::planned("RotatePoints[points: List, angle: Any, about: List] -> List", "turned about a point").ask(&["rotate {points} by {angle} about {about}"]),
+    Entry::planned("ReflectPoints[points: List, line: Any] -> List", "mirrored in a line").ask(&["reflect {points} in {line}"]),
+    Entry::planned("ScalePoints[points: List, factor: Number, about: List] -> List", "made larger from a point").ask(&["scale {points} by {factor} from {about}"]),
+    Entry::planned("TranslatePoints[points: List, by: List] -> List", "moved by a vector").ask(&["translate {points} by {by}"]),
 ]);
