@@ -1,0 +1,136 @@
+//! Calls into the old engine: its built-in functions with arguments that the kernel has evaluated.
+use quod_check as check;
+use quod_engine::answer::{Answer, Grade};
+use quod_engine::verdict::Verdict;
+use quod_engine::{arith::canon, diff, verify, Engine};
+use quod_expr::{sym, Expr, Node, Sym};
+use quod_kernel::{Basis, Cx, Found, Kind, Out, Step, Stop};
+
+pub type R = Result<Out, Stop>;
+
+/// The old engine's value of the call, with its caveats, or `None` if it leaves the call as it is.
+pub fn ask(cx: &mut Cx, name: &str, a: &[Expr]) -> Result<Option<(Expr, Vec<String>)>, Stop> {
+    let mut failed = None;
+    let (r, said) = {
+        // Names and functions of the user are none of its business: their values come from here.
+        let mut host = |e: &Expr| cx.value(e).map_err(|s| failed = Some(s)).ok();
+        let mut en = Engine::hosted(&mut host);
+        (en.lend(name, a), std::mem::take(&mut en.warnings))
+    };
+    if let Some(s) = failed {
+        return Err(s);
+    }
+    // The meter of the kernel may have run out, or somebody pressed stop.
+    cx.spend(200)?;
+    match r {
+        Ok(v) => Ok(v.map(|v| (cases_again(a, v), said))),
+        Err(text) => {
+            let kind = if text.starts_with("This integral diverges") { Kind::Undefined } else if text.contains("stopped") || text.contains("too long") { Kind::Budget } else { Kind::Input };
+            cx.refuse(kind, text)
+        }
+    }
+}
+/// The old engine writes a `Which` that it cannot decide as `If`s. It is given back as it came, for the cases are all still
+/// there.
+fn cases_again(a: &[Expr], v: Expr) -> Expr {
+    let has = |e: &Expr, s: Sym| e.any(&mut |t| t.head_sym() == Some(s));
+    if !a.iter().any(|x| has(x, sym::WHICH)) || a.iter().any(|x| has(x, sym::IF)) {
+        return v;
+    }
+    v.rebuild_with(&|_| None, &mut |t| match t.args_if(sym::IF) {
+        Some([c, x]) => Expr::of(sym::WHICH, vec![c.clone(), x.clone()]),
+        Some([c, x, y]) => {
+            let rest = y.args_if(sym::WHICH).map_or_else(|| vec![Expr::symbol(sym::TRUE), y.clone()], |r| r.to_vec());
+            Expr::of(sym::WHICH, [vec![c.clone(), x.clone()], rest].concat())
+        }
+        _ => t,
+    })
+}
+fn has_real(e: &Expr) -> bool {
+    e.any(&mut |t| matches!(t.node(), Node::Real(_)))
+}
+/// The value was computed here with machine numbers, and not just moved.
+fn machine_made(v: &Expr, a: &[Expr]) -> bool {
+    v.any(&mut |t| matches!(t.node(), Node::Real(_)) && !a.iter().any(|x| x.contains(t)))
+}
+fn done(cx: &mut Cx, v: Expr, a: &[Expr]) -> R {
+    if machine_made(&v, a) {
+        cx.machine();
+    }
+    Ok(Out::Eval(v))
+}
+/// Tests and whole numbers: the rule is the definition.
+pub fn define(cx: &mut Cx, name: &str, a: &[Expr]) -> R {
+    match ask(cx, name, a)? {
+        Some((v, said)) => {
+            said.iter().for_each(|s| cx.note(format!("{s}.")));
+            done(cx, v, a)
+        }
+        None => Ok(Out::Same),
+    }
+}
+/// Mathematical functions: what they become is an identity, so it is shown to the checker, and the result is as good as
+/// what the checker says.
+pub fn function(cx: &mut Cx, name: &str, a: &[Expr]) -> R {
+    if a.iter().any(has_real) {
+        // The numeric form of the entry has better manners: it never says 0 for a number that is only small.
+        return Ok(Out::Same);
+    }
+    let Some((v, _)) = ask(cx, name, a)? else { return Ok(Out::Same) };
+    if machine_made(&v, a) {
+        return done(cx, v, a);
+    }
+    let call = Expr::call(name, a.to_vec());
+    if let Some(p) = check::equal(&call, &v) {
+        p.conditions().iter().try_for_each(|c| cx.need(c.clone()))?;
+    } else {
+        let verdict = verify::equal(&call, &v, "");
+        if verdict.is_contradicted() {
+            return cx.refuse(Kind::Unsupported, "Two ways of computing this value disagree, so it is not shown");
+        }
+        cx.rests_on(if verdict.grade() == Grade::Checked { Basis::Sampled } else { Basis::Unchecked });
+    }
+    Ok(Out::Eval(v))
+}
+/// Anything that looks for an answer: the value, what an independent test says about it, and the conditions.
+pub fn search(cx: &mut Cx, name: &str, a: &[Expr]) -> Result<Found, Stop> {
+    let Some((v, said)) = ask(cx, name, a)? else { return Ok(Found::Nothing) };
+    judge(cx, name, a, v, &said)
+}
+pub fn judge(cx: &mut Cx, name: &str, a: &[Expr], v: Expr, said: &[String]) -> Result<Found, Stop> {
+    let args: Vec<Expr> = a.iter().map(canon).collect();
+    let mut out = Answer::new("");
+    let verdict = verify::verify(&verify::Question { head: name, typed: a, args: &args, warned: !said.is_empty() }, &v, &mut out);
+    // An outer limit may have ended the test in the middle.
+    cx.spend(200)?;
+    said.iter().filter(|s| out.words.as_ref() != Some(s)).for_each(|s| cx.note(format!("{s}.")));
+    grade(cx, a, v, verdict, out)
+}
+pub fn grade(cx: &mut Cx, a: &[Expr], v: Expr, verdict: Verdict, out: Answer) -> Result<Found, Stop> {
+    if verdict.is_contradicted() {
+        return cx.refuse(Kind::Unsupported, out.words.unwrap_or("A value was found, but an independent test disagrees with it, so it is not shown".into()));
+    }
+    for c in out.conditions.iter().chain(&verdict.conditions) {
+        cx.need(c.clone())?;
+    }
+    out.words.iter().chain(&out.notes).for_each(|n| cx.note(n.clone()));
+    if cx.explains() {
+        out.steps.iter().for_each(|s| cx.step(step(s)));
+    }
+    // The test may have cut a decimal down to the digits it can vouch for.
+    let v = out.result.filter(|r| v.as_real().is_some() && r.as_real().is_some()).unwrap_or(v);
+    let sampled = verdict.grade() == Grade::Checked;
+    Ok(match verdict.into_proof() {
+        Some(p) => Found::Proved(v, p),
+        None => {
+            let b = if !sampled { Basis::Unchecked } else if machine_made(&v, a) { Basis::Machine } else { Basis::Sampled };
+            Found::Weak(v, b)
+        }
+    })
+}
+/// The old derivations carry finished sentences.
+pub fn step(s: &diff::Step) -> Step {
+    let mut t = Step::new("text", s.lhs.clone(), s.rhs.clone()).with(Expr::str(s.rule.clone()));
+    t.inner = s.kids.iter().map(step).collect();
+    t
+}

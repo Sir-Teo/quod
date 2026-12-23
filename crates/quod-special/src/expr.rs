@@ -1,6 +1,6 @@
 //! Rigorous evaluation of constant expressions that mix elementary and special functions.
-use crate::complex::sinh_cosh;
-use crate::real::*;
+use crate::ball::sinh_cosh;
+use crate::ball::*;
 use crate::{call, check_call, exact_arg, info, refine, Arg, Complex, Enclosure, Real, Why, DEFAULT_BUDGET};
 use quod_expr::{Expr, Node};
 use quod_num::Rat;

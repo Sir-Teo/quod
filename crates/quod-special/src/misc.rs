@@ -1,10 +1,10 @@
 //! Elliptic integrals, polylogarithms, Lambert W and theta functions.
 use crate::gamma::{gamma, hurwitz, zeta};
 use crate::hyper::touches_int;
-use crate::mag::Mag;
-use crate::real::*;
+use crate::Mag;
+use crate::ball::*;
 use crate::{exhausted, prec, Complex, Real};
-use quod_num::Int;
+use quod_num::{work, Int};
 
 type C = Complex;
 
@@ -178,7 +178,7 @@ fn li_neg(n: i64, z: &C) -> C {
             st[j] = &st[j] * &Int::from(j) + &st[j - 1];
         }
         st[0] = Int::ZERO;
-        if spent(i as u64 * (400 + st[i / 2].bits() as u64 / 32)) {
+        if !work::spend(i as u64 * (400 + st[i / 2].bits() as u64 / 32)) {
             return C::unknown();
         }
     }
@@ -261,7 +261,7 @@ fn li_int(n: i64, z: &C) -> C {
     li_log(n, z)
 }
 fn bernoulli_poly(n: i64, x: &C) -> C {
-    let b = bernoulli((n as usize / 2).max(1));
+    let Some(b) = bernoulli((n as usize / 2).max(1)) else { return C::unknown() };
     // sum C(n,k) B_k x^(n-k), Horner in x
     let (mut s, mut c) = (C::zero(), Int::ONE);
     for k in 0..=n {

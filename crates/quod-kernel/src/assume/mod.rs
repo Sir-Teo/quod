@@ -106,7 +106,7 @@ fn pair(cx: &mut Cx, x: &Expr, y: &Expr, op: Sym) -> Result<Option<bool>, Stop> 
     // A constant next to a number with d digits counts as far as those go: N[Pi, 30] == Pi.
     let typed = |e: &Expr| if let Node::Dec(_, d) = e.node() { Some(*d) } else { None };
     if let (Some(d), false) = (typed(x).or(typed(y)), x.is_number() && y.is_number()) {
-        let of = |cx: &mut Cx, e: &Expr| if typed(e).is_none() && digits::is_constant(e) { digits::numbers(cx, e, Some(d.saturating_add(5))) } else { Ok(e.clone()) };
+        let of = |cx: &mut Cx, e: &Expr| if typed(e).is_none() && digits::is_constant(cx, e) { digits::numbers(cx, e, Some(d.saturating_add(5))) } else { Ok(e.clone()) };
         let (p, q) = (of(cx, x)?, of(cx, y)?);
         if p.is_number() && q.is_number() {
             return pair(cx, &p, &q, op);

@@ -263,11 +263,11 @@ impl Kernel {
         let half = |e: &Expr| matches!(e.args_if(sym::POWER), Some([_, x]) if *x == Expr::frac(1, 2));
         let same = q.head_sym().filter(|s| v.head_sym() == Some(*s)).is_some_and(|s| match self.reg.get(s) {
             None => true,
-            // Sums, products and powers are values, and may have become simpler.
-            Some(f) => crate::cx::is_branch(s) || s != sym::POWER && f.attrs & attr::CANONICAL == 0 && matches!(f.imp, Imp::Run(..) | Imp::Parts(_)),
+            // Sums, products and powers are values, and may have become simpler. So may the angle of a sine.
+            Some(f) => crate::cx::is_branch(s) || s != sym::POWER && f.attrs & attr::CANONICAL == 0 && matches!(f.imp, Imp::Run(..) | Imp::Parts(_)) && (f.attrs & attr::NUMERIC == 0 || v.leaves() >= q.leaves()),
         });
         same || !v.is_atom() && q == v || q.head_sym() == Some(sym::SQRT) && half(v)
-            || v.any(&mut |t| t.head_sym().and_then(|s| self.reg.get(s)).is_some_and(|f| matches!(f.imp, Imp::Search(..))))
+            || v.any(&mut |t| t.head_sym().is_some_and(|s| self.reg.searches(s)))
     }
     /// Collect the lines of explanations from now on, or stop doing so.
     pub fn explain(&mut self, on: bool) {

@@ -10,7 +10,7 @@ use crate::verify::{self, verify, Question};
 use crate::{integrate, numeric, simplify as sp, solve, units};
 use quod_check::{self as check, Proof};
 use quod_expr::{to_mathml, to_tex, Expr, Node};
-use quod_num::Rat;
+use quod_num::{work, Rat};
 
 pub use crate::verdict::Grade;
 pub struct Plot {
@@ -52,7 +52,7 @@ impl Answer {
     pub fn reason(&self) -> &str {
         &self.verdict.reason
     }
-    fn new(title: &str) -> Answer {
+    pub fn new(title: &str) -> Answer {
         Answer {
             title: title.into(), input: None, result: None, value: None, words: None, verdict: Verdict::unverified(""), decimal: None,
             conditions: vec![], notes: vec![], steps: vec![], related: vec![], plot: None, printed: vec![], show_steps: false,
@@ -63,7 +63,7 @@ fn eqn(a: &Expr, b: &Expr) -> Expr {
     Expr::call("Equal", vec![a.clone(), b.clone()])
 }
 
-fn title(h: &str) -> &str {
+pub fn title(h: &str) -> &str {
     match h {
         "D" => "Derivative",
         "Integrate" => "Integral",
@@ -115,7 +115,9 @@ fn window(e: &Expr, x: &Expr) -> (f64, f64) {
     if e.any(&mut |t| matches!(t.head_name(), Some("Sin" | "Cos" | "Tan" | "Sec" | "Csc" | "Cot"))) {
         return (-7.0, 7.0);
     }
-    let mut r: Vec<f64> = solve::solve(e, x).map(|v| v.roots.iter().filter_map(numeric::real).filter(|v| v.abs() < 1e4).collect()).unwrap_or_default();
+    // Only for a good view: a tenth of a second is enough, and roots of a search that was cut short are not used.
+    let (found, stopped) = work::limited(100_000_000, || solve::solve(e, x));
+    let mut r: Vec<f64> = found.filter(|_| stopped.is_none()).map(|v| v.roots.iter().filter_map(numeric::real).filter(|v| v.abs() < 1e4).collect()).unwrap_or_default();
     r.sort_by(f64::total_cmp);
     match (r.first(), r.last()) {
         (Some(a), Some(b)) => {
@@ -127,7 +129,7 @@ fn window(e: &Expr, x: &Expr) -> (f64, f64) {
 }
 
 // ---------- the answer ----------
-fn no_answer(h: &str) -> String {
+pub fn no_answer(h: &str) -> String {
     match h {
         "Integrate" => "No closed form was found. That is not a proof that none exists.",
         "Limit" => "This limit could not be determined.",
@@ -228,7 +230,7 @@ pub fn answer(en: &mut Engine, src: &str) -> Result<Answer, String> {
         }
     }
 }
-fn short(v: &Rat) -> String {
+pub fn short(v: &Rat) -> String {
     let e = Expr::rat(v.clone());
     if v.is_int() && v.num().to_string().len() < 16 {
         return v.num().to_string();
@@ -562,7 +564,7 @@ fn spelled_out(e: &Expr) -> Expr {
     })
 }
 /// Significant digits needed to write q as a terminating decimal.
-fn places(q: &Rat) -> Option<u32> {
+pub fn places(q: &Rat) -> Option<u32> {
     let ten = Rat::from(10);
     let k = (1..=60).find(|k| (q * &ten.pow(*k)).is_int())?;
     Some((q * &ten.pow(k)).num().abs().to_string().len() as u32)
@@ -635,7 +637,7 @@ fn related(en: &mut Engine, e: &Expr) -> Vec<Related> {
 }
 
 // ---------- JSON ----------
-fn js(t: &str) -> String {
+pub fn js(t: &str) -> String {
     let mut o = String::with_capacity(t.len() + 2);
     o.push('"');
     for c in t.chars() {

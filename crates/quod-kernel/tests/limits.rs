@@ -54,7 +54,7 @@ const NUMBERS: &[&str] = &[
     "t=x+y;While[True,t=(t+x)*(t+z);Simplify[(t-1)/(t+1)]]",
     "t=0;Do[t=t+a[i],{i,1000}];While[True,Simplify[t/x]]",
     "x=3^20001;While[True,{Mod[x^2,x+7],Quotient[x^3,x-1],GCD[x+1,x^2-1],LCM[x,x+2],Floor[x/7],Ceiling[x/7],Round[x/7],IntegerPart[x/7],FractionalPart[x/7]}]",
-    "n=10^30;While[True,n=n+1;{PrimeQ[n^3+2],OddQ[n],IntegerQ[n/3],NumberQ[n],NumericQ[Sqrt[n]]}]",
+    "n=10^30;While[True,n=n+1;{PrimeQ[n^3+2],OddQ[n],Boole[EvenQ[n]],IntegerQ[n/3],NumberQ[n],NumericQ[Sqrt[n]]}]",
     "n=1;While[True,n=2*n;{N[Pi,n],N[Sin[1]+ArcTan[2]+Gamma[1/3],n]}]",
     "t=1;While[True,t=t+Sqrt[2+t];{N[t,30],Floor[t],Sign[t-3],Max[t,3,Pi],Min[t,E]}]",
     "z=1;While[True,z=(z+I)^2/3;{Re[z],Im[z],Conjugate[z],Arg[z],Abs[z],Surd[-27,3],CubeRoot[z]}]",

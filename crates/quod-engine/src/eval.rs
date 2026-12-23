@@ -19,7 +19,9 @@ fn err<T>(m: impl Into<String>) -> Result<T, Stop> {
     Err(Stop::Error(m.into()))
 }
 
-pub struct Engine {
+/// Gives the value of a call or a name that belongs to the host; `None` if there is none and the computation must end.
+pub type Host<'h> = &'h mut dyn FnMut(&Expr) -> Option<Expr>;
+pub struct Engine<'h> {
     own: HashMap<Sym, Expr>,
     /// Shared, so that a call can go through its rules while they are being redefined.
     down: HashMap<Sym, Arc<Vec<(Expr, Expr)>>>,
@@ -32,8 +34,10 @@ pub struct Engine {
     /// Caveats about the last result that the user must see, such as a factorization that may
     /// not be complete. Cleared by each `run`.
     pub warnings: Vec<String>,
+    /// Where the engine works for another evaluator: who knows the names and functions that it does not.
+    host: Option<Host<'h>>,
 }
-impl Default for Engine {
+impl Default for Engine<'_> {
     fn default() -> Self {
         Engine::new()
     }
@@ -64,9 +68,26 @@ pub const FACTOR_WORK: u64 = 250_000_000;
 /// Browsers give WebAssembly far less stack than a native thread has.
 const MAX_DEPTH: usize = if cfg!(target_arch = "wasm32") { 1000 } else { 20_000 };
 
-impl Engine {
-    pub fn new() -> Engine {
-        Engine { own: HashMap::new(), down: HashMap::new(), depth: 0, ops: 0, limit: 50_000_000, uniq: 0, printed: vec![], history: vec![], warnings: vec![] }
+impl<'h> Engine<'h> {
+    pub fn new() -> Engine<'h> {
+        Engine { own: HashMap::new(), down: HashMap::new(), depth: 0, ops: 0, limit: 50_000_000, uniq: 0, printed: vec![], history: vec![], warnings: vec![], host: None }
+    }
+    /// An engine that lends its built-in functions to another evaluator. The arguments are evaluated already; names,
+    /// functions given as arguments and everything that is not built in are the host's.
+    pub fn hosted(host: Host<'h>) -> Engine<'h> {
+        Engine { host: Some(host), ..Engine::new() }
+    }
+    /// The value of a call whose arguments are values already, or `None` if it stands for itself. The arguments are
+    /// brought into this engine's own normal form first, so that the order of a sum does not count as a change.
+    pub fn lend(&mut self, name: &str, args: &[Expr]) -> Result<Option<Expr>, String> {
+        let held = hold(name) == 2;
+        let args = args.iter().map(|x| if held { Ok(x.clone()) } else { self.run(x) }).collect::<Result<_, _>>()?;
+        let now = Expr::call(name, args);
+        self.run(&now).map(|v| Some(v).filter(|v| *v != now))
+    }
+    fn ask(&mut self, e: &Expr) -> Option<R> {
+        let v = self.host.as_mut()?(e);
+        Some(v.map_or_else(|| err("This computation was stopped"), Ok))
     }
     pub fn is_defined(&self, e: &Expr) -> bool {
         e.any(&mut |t| t.as_sym().is_some_and(|s| self.own.contains_key(&s) || self.down.contains_key(&s)))
@@ -94,6 +115,7 @@ impl Engine {
         match e.node() {
             Node::Sym(s) => match self.own.get(s).cloned() {
                 Some(v) if v != *e => self.nested(&v),
+                None if self.host.is_some() && !is_protected(s.name()) => self.ask(e).unwrap(),
                 _ => Ok(e.clone()),
             },
             Node::Fn(..) => self.nested(e),
@@ -127,6 +149,9 @@ impl Engine {
         }
         if let Some(m) = arity_message(name, args.len()) {
             return err(m);
+        }
+        if self.host.is_some() && builtin_info(name).is_none() {
+            return self.ask(&Expr::apply(h, args)).unwrap();
         }
         if let Some([params @ .., body]) = h.args_of("Function") {
             return self.apply_function(params, body, &args);
@@ -213,7 +238,8 @@ impl Engine {
         self.eval(&fill(body, &b))
     }
     pub fn apply(&mut self, g: &Expr, a: Vec<Expr>) -> R {
-        self.eval(&Expr::apply(g.clone(), a))
+        let e = Expr::apply(g.clone(), a);
+        self.ask(&e).unwrap_or_else(|| self.eval(&e))
     }
     fn truth(&mut self, e: &Expr) -> Result<Option<bool>, Stop> {
         let v = self.eval(e)?;
@@ -460,12 +486,21 @@ impl Engine {
                 };
             }
             ("Which", _) => {
-                for p in a.chunks(2) {
-                    if let [c, v] = p {
-                        if self.truth(c)? == Some(true) {
-                            return self.eval(v).map(Some);
-                        }
+                let mut left = a;
+                while let [c, v, rest @ ..] = left {
+                    let c = self.eval(c)?;
+                    if c.is_sym("True") {
+                        return self.eval(v).map(Some);
                     }
+                    if !c.is_sym("False") {
+                        // Not decided: the cases that are left, as `If`s, which everything else here understands.
+                        let none = |r: &[Expr]| if let [t, v] = r { t.is_sym("True").then(|| v.clone()) } else { None };
+                        let end = none(&left[left.len().saturating_sub(2)..]);
+                        let cases = &left[2..if end.is_some() { left.len() - 2 } else { left.len() }];
+                        let nest = |rest: Option<Expr>, p: &[Expr]| Some(Expr::call("If", p.iter().cloned().chain(rest).collect()));
+                        return Ok(nest(cases.rchunks_exact(2).fold(end, nest), &[c, v.clone()]));
+                    }
+                    left = rest;
                 }
                 return null();
             }
@@ -1237,6 +1272,10 @@ const FOREIGN: &str = "Zeta BesselJ BesselY BesselI BesselK Erfc Erfi PolyLog Lo
 fn table() -> &'static HashMap<&'static str, (u8, u8, Kind)> {
     static T: std::sync::OnceLock<HashMap<&'static str, (u8, u8, Kind)>> = std::sync::OnceLock::new();
     T.get_or_init(|| BUILTINS.iter().flat_map(|&(ns, lo, hi, k)| ns.split(' ').map(move |n| (n, (lo, hi, k)))).collect())
+}
+/// The names in the table.
+pub fn builtins() -> impl Iterator<Item = &'static str> {
+    BUILTINS.iter().flat_map(|b| b.0.split(' '))
 }
 /// The table entry of a built-in name: (fewest arguments, most arguments, kind).
 pub fn builtin_info(name: &str) -> Option<(u8, u8, Kind)> {

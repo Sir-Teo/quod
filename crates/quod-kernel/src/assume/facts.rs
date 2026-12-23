@@ -3,13 +3,14 @@
 //! The answer is `Yes`, `No` or `Unknown`, never a bare guess, and a decision names the assumptions it used. The
 //! evaluator turns used assumptions into conditions on the result, so `Assuming` cannot leak and defaults are visible.
 use crate::prov::{Cond, Why};
-use crate::Cx;
+use crate::{Cx, Registry};
 use crate::arithmetic::{arith, digits};
 use quod_expr::{sym, Expr, Node, Sym};
 use quod_num::work::{self, with_prec};
 use quod_num::{Int, Rat, RealBall};
 use quod_poly::convert::{self, Gens};
 use quod_poly::Poly;
+use std::sync::Arc;
 
 /// A decided statement. It can only be made here, so holding one means it was decided.
 ///
@@ -37,9 +38,11 @@ pub enum Truth {
     No(Fact),
     Unknown,
 }
-#[derive(Clone, Default, Debug)]
+#[derive(Clone, Default)]
 pub struct Assumptions {
     list: Vec<Cond>,
+    /// The functions that have values, for formulas without names.
+    table: Option<Arc<Registry>>,
 }
 #[derive(Clone, Debug, PartialEq)]
 enum End {
@@ -266,11 +269,11 @@ fn one_argument(h: &str, u: Range) -> Range {
     }
 }
 /// A formula without names has a value, and bounds for it can be had as close as is needed.
-fn constant(e: &Expr) -> Option<Range> {
+fn constant(table: Option<&Registry>, e: &Expr) -> Option<Range> {
     if e.leaves() > 400 {
         return None;
     }
-    let c = digits::Constant::new(e)?;
+    let c = digits::Constant::with(table, e)?;
     let z = c.enclose(80)?;
     if !z.is_real() {
         if !z.im.contains_zero() {
@@ -407,8 +410,12 @@ fn real(x: &Expr) -> Cond {
     Cond::new(Expr::fn2(sym::ELEMENT, x.clone(), Expr::symbol(sym::REALS)), Why::Default)
 }
 impl Assumptions {
-    pub fn new() -> Assumptions {
-        Assumptions::default()
+    pub fn new(table: Option<Arc<Registry>>) -> Assumptions {
+        Assumptions { list: vec![], table }
+    }
+    /// The state in which nothing is assumed.
+    pub fn none(&self) -> Assumptions {
+        Assumptions::new(self.table.clone())
     }
     pub fn with(&self, preds: impl IntoIterator<Item = Expr>) -> Assumptions {
         let mut a = self.clone();
@@ -570,7 +577,7 @@ impl Assumptions {
             }
             Node::Fn(h, a) => {
                 let Some(h) = h.as_sym() else { return r };
-                if let Some(r) = constant(e) {
+                if let Some(r) = constant(self.table.as_deref(), e) {
                     return r;
                 }
                 let mut at = |x: &Expr| self.range(x, look, d + 1);
@@ -936,9 +943,9 @@ impl Assumptions {
                     return Some(true);
                 }
                 if d == sym::COMPLEXES {
-                    return digits::is_constant(x).then_some(true);
+                    return digits::Constant::with(self.table.as_deref(), x).map(|_| true);
                 }
-                if x.is(sym::I) { Some(false) } else { digits::Constant::new(x).filter(|_| x.leaves() < 400).and_then(|c| digits::real(&c)).filter(|r| !r) }
+                if x.is(sym::I) { Some(false) } else { digits::Constant::with(self.table.as_deref(), x).filter(|_| x.leaves() < 400).and_then(|c| digits::real(&c)).filter(|r| !r) }
             }
             sym::INTEGERS => self.whole(x, look),
             sym::RATIONALS => self.rational(x, look, 0),

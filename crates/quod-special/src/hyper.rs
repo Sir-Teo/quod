@@ -6,7 +6,7 @@
 //! * 2F1 anywhere: linear transformations (DLMF 15.8), or, when those degenerate, analytic
 //!   continuation by rigorously bounded Taylor steps of the differential equation.
 use crate::gamma::{gamma, rgamma};
-use crate::mag::Mag;
+use crate::Mag;
 use crate::{exhausted, prec, Complex, Real};
 
 type C = Complex;

@@ -3,7 +3,7 @@
 use crate::funcs;
 use crate::numeric;
 use quod_expr::{cmp, Expr, Node};
-use quod_num::{prime, Int, Rat};
+use quod_num::{prime, work, Int, Rat};
 use std::collections::HashMap;
 
 pub fn i(n: i64) -> Expr {
@@ -172,7 +172,10 @@ fn const_real(e: &Expr) -> Option<f64> {
     if e.variables().is_empty() { numeric::real(e) } else { None }
 }
 
+/// What one part of a sum or product costs, in units of the meter.
+const PART: u64 = 15;
 pub fn plus(args: Vec<Expr>) -> Expr {
+    work::spend(PART * (args.len() as u64 + 1));
     let mut num = i(0);
     let mut terms: Vec<(Expr, Expr)> = vec![];
     let mut idx: HashMap<Expr, usize> = HashMap::new();
@@ -240,6 +243,7 @@ pub fn plus(args: Vec<Expr>) -> Expr {
 }
 
 pub fn times(args: Vec<Expr>) -> Expr {
+    work::spend(PART * (args.len() as u64 + 1));
     let mut c = i(1);
     let mut groups: Vec<(Expr, Vec<Expr>)> = vec![];
     let mut idx: HashMap<Expr, usize> = HashMap::new();

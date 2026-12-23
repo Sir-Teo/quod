@@ -316,6 +316,14 @@ impl Prov {
         let conds = d.conds.iter().filter(|c| c.call.as_ref().is_none_or(|f| !e.contains(f))).cloned().collect();
         Prov::of(Data { conds, ..(**d).clone() })
     }
+    /// Without what is no matter of an answer that does not speak about the variables `bound`: why a call with one of
+    /// them stands for itself, since the call as it is was the question. `nearly`: nor single points.
+    pub(crate) fn outside(self, bound: &[Expr], nearly: bool) -> Prov {
+        self.charge();
+        let dull = |c: &Cond| bound.iter().any(|x| c.call.as_ref().is_some_and(|f| f.contains(x)) || nearly && points(&c.pred, x));
+        let Some(d) = self.0.as_ref().filter(|d| d.conds.iter().any(dull)) else { return self };
+        Prov::of(Data { conds: d.conds.iter().filter(|c| !dull(c)).cloned().collect(), ..(**d).clone() })
+    }
     /// The same without the conditions, which the evaluator is about to look at again.
     pub(crate) fn unconditional(&self) -> Prov {
         self.charge();
@@ -326,6 +334,23 @@ impl Prov {
         self.charge();
         self.0.as_ref().map_or(Prov::NONE, |d| Prov::of(Data { basis: Basis::Exact, ..(**d).clone() }))
     }
+}
+/// Does `pred` leave out finitely many values of `x`, and nothing else? Yes for `p != q` where `p - q` is a sum of
+/// different powers of `x`.
+fn points(pred: &Expr, x: &Expr) -> bool {
+    let Some([a, b]) = pred.args_if(sym::UNEQUAL) else { return false };
+    let power = |t: &Expr| if t == x { Some(1) } else { t.args_if(sym::POWER).filter(|p| p[0] == *x).and_then(|p| p[1].as_i64()).filter(|n| *n > 1) };
+    let mut seen = vec![];
+    let terms = a.args_if(sym::PLUS).unwrap_or(std::slice::from_ref(a));
+    b.as_rat().is_some() && a.contains(x) && terms.iter().all(|t| {
+        let n = match t.args_if(sym::TIMES) {
+            Some([c, t]) if c.as_rat().is_some_and(|c| !c.is_zero()) => power(t),
+            Some(_) => None,
+            None if t.as_rat().is_some() => Some(0),
+            None => power(t),
+        };
+        n.is_some_and(|n| !seen.contains(&n) && { seen.push(n); true })
+    })
 }
 /// Those of `b` that `a` does not have. Long lists are charged for: nothing is ever left out to save time.
 fn missing(a: &[Cond], b: &[Cond]) -> Vec<Cond> {

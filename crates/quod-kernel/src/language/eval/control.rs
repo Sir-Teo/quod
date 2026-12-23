@@ -374,10 +374,17 @@ impl Kernel {
             _ => None,
         };
         let Some(n) = n else {
+            if self.formula(&s) {
+                return self.args(s.e, 0, s.base as usize);
+            }
             let shown = self.closed(&s.e.args()[1])?.0;
             return self.cx.refuse(Kind::Unsupported, format!("The number of steps in the range {shown} is not known"));
         };
         self.run_loop(s, Iter::Line { from, step, k: 0, n }, n as u64)
+    }
+    /// Is there somebody else to ask about this call as it is written?
+    fn formula(&self, s: &Steps) -> bool {
+        s.e.head_sym().is_some_and(|h| self.reg.behind(h, s.e.len()).is_some())
     }
     /// `n`: the number of rounds.
     fn run_loop(&mut self, s: Steps, it: Iter, n: u64) -> R<Act> {
@@ -387,6 +394,10 @@ impl Kernel {
             Some(sym::PRODUCT) => What::Product,
             _ => What::Do,
         };
+        // A formula for the sum beats adding this many terms.
+        if n > 5000 && what == What::Sum && self.formula(&s) {
+            return self.args(s.e, 0, s.base as usize);
+        }
         // 24 bytes per element; ask for them before starting, not when they are gone.
         let _room = if what != What::Do && n > 0 { Some(self.cx.reserve(n.saturating_mul(24))?) } else { None };
         let [body, first, rest @ ..] = s.e.args() else { unreachable!("it has a range") };

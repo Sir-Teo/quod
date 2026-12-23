@@ -6,7 +6,7 @@ use crate::registry::Out;
 use crate::{Cx, Kind, Stop};
 use quod_code::{Elementary, Numeric};
 use quod_expr::{flag, sym, Expr, Sym};
-use quod_num::{work, ComplexBall, Int, Iv, Rat, RealBall};
+use quod_num::{ComplexBall, Int, Iv, Rat, RealBall};
 
 type R = Result<Out, Stop>;
 
@@ -74,50 +74,10 @@ impl Numeric for Remainder {
 }
 pub(super) static MOD: Remainder = Remainder;
 /// The factorial: `Gamma[x + 1]`.
-pub(super) static FACTORIAL: Elementary = Elementary::new("Factorial", |x| quod_num::iv::gamma(x + 1.0)).iv(|x| x.add(1.0.into()).gamma()).ball(|x| gamma(&x.add_i(1)));
-pub(super) static GAMMA: Elementary = Elementary::new("Gamma", quod_num::iv::gamma).iv(|x| x.gamma()).ball(gamma);
-/// By Stirling's series, moved up until the remainder is small.
-fn gamma(x: &RealBall) -> RealBall {
-    let p = work::prec() as i64;
-    if let Some(n) = x.as_i64().filter(|n| *n < 4 * p) {
-        return if n <= 0 { RealBall::unknown() } else { work::with_prec(p as u32 + 16, || RealBall::int(&Int::factorial(n as u64 - 1))) };
-    }
-    let Some((lo, hi)) = x.bounds() else { return RealBall::unknown() };
-    // Next to a pole, or with one inside, nothing is said.
-    if !(lo > Rat::zero()) && hi.floor() != lo.floor() || lo.is_int() && !(lo > Rat::zero()) || hi > Rat::from(1 << 40) || lo < Rat::from(-1 << 20) {
-        return RealBall::unknown();
-    }
-    let want = p / 4 + 8;
-    let up = (want - lo.floor().to_i64().unwrap_or(0)).max(0);
-    if !work::spend(up as u64 * 16) {
-        return RealBall::unknown();
-    }
-    work::with_prec(p as u32 + 24 + (64 - (up as u64 + hi.floor().to_i64().unwrap_or(1).unsigned_abs()).leading_zeros()) * 2, || {
-        let mut below = RealBall::one();
-        for k in 0..up {
-            below = &below * &x.add_i(k);
-        }
-        let z = x.add_i(up);
-        // ln Gamma(z) = (z - 1/2) ln z - z + ln(2 pi)/2 + sum of B(2k)/(2k (2k-1) z^(2k-1)); the error is below the first
-        // term left out, for z > 0.
-        let mut s = &(&(&z - &RealBall::frac(1, 2)) * &z.ln()) - &z;
-        s = &s + &quod_num::constant::pi().mul_2k(1).ln().mul_2k(-1);
-        let z2 = z.sqr();
-        let mut pow = z.clone();
-        let most = (p / 6 + 4) as usize;
-        let Some(b) = quod_num::constant::bernoulli(2 * most + 2) else { return RealBall::unknown() };
-        for k in 1..=most {
-            let (n, d) = &b[k];
-            let t = &RealBall::ratio(n, d) / &(&pow * &RealBall::from((2 * k * (2 * k - 1)) as i64));
-            if k == most || t.abs_up().log2() < -(p as f64) - 16.0 {
-                s = s.plus_error(t.abs_up());
-                break;
-            }
-            s = &s + &t;
-            pow = &pow * &z2;
-        }
-        &s.exp() / &below
-    })
+pub(super) static FACTORIAL: Elementary = Elementary::new("Factorial", |x| quod_num::iv::gamma(x + 1.0)).iv(|x| x.add(1.0.into()).gamma()).ball(|x| gamma(&x.add_i(1).into()).re).complex_ball(|z| gamma(&z.add_i(1)));
+pub(super) static GAMMA: Elementary = Elementary::new("Gamma", quod_num::iv::gamma).iv(|x| x.gamma()).ball(|x| gamma(&x.clone().into()).re).complex_ball(gamma);
+fn gamma(z: &ComplexBall) -> ComplexBall {
+    quod_special::enclose("Gamma", std::slice::from_ref(z)).unwrap_or(ComplexBall::unknown())
 }
 
 // ---------- values ----------
@@ -155,7 +115,7 @@ pub(super) fn rounded(cx: &mut Cx, h: Sym, a: &[Expr]) -> R {
     if x.is(sym::INFINITY) || split(x).1.is(sym::INFINITY) && split(x).0.is(-1) {
         return Ok(Out::Done(x.clone()));
     }
-    if let Some(c) = Constant::new(x) {
+    if let Some(c) = Constant::new(cx, x) {
         // Floor[Pi 10^20]: with enough digits the bounds agree, unless it is a whole number itself.
         for bits in [80, 200, 600, 2000] {
             cx.spend(1)?;
@@ -231,7 +191,7 @@ pub(super) fn modulo(cx: &mut Cx, a: &[Expr]) -> R {
         cx.need(Expr::fn2(sym::UNEQUAL, n.clone(), Expr::from(0)))?;
         return Ok(Out::Done(Expr::from(0)));
     }
-    if digits::is_constant(m) && digits::is_constant(n) {
+    if digits::is_constant(cx, m) && digits::is_constant(cx, n) {
         let q = Expr::fn2(sym::TIMES, m.clone(), Expr::fn2(sym::POWER, n.clone(), Expr::from(-1)));
         let k = cx.value(&Expr::fn1(sym::FLOOR, q))?;
         if k.as_int().is_some() {
@@ -274,16 +234,66 @@ pub(super) fn modulo(cx: &mut Cx, a: &[Expr]) -> R {
     }
     Ok(Out::Same)
 }
-pub(super) fn quotient(_: &mut Cx, a: &[Expr]) -> R {
+pub(super) fn quotient(cx: &mut Cx, a: &[Expr]) -> R {
     if a[1].is_int(0) {
         return Ok(Out::Done(Expr::symbol(if a[0].is_int(0) { sym::INDETERMINATE } else { sym::COMPLEX_INFINITY })));
     }
     let x = if a.len() == 3 { Expr::fn2(sym::PLUS, a[0].clone(), Expr::fn2(sym::TIMES, Expr::from(-1), a[2].clone())) } else { a[0].clone() };
-    if !a.iter().all(digits::is_constant) {
+    if !a.iter().all(|x| digits::is_constant(cx, x)) {
         return Ok(Out::Same);
     }
     Ok(Out::Eval(Expr::fn1(sym::FLOOR, Expr::fn2(sym::TIMES, x, Expr::fn2(sym::POWER, a[1].clone(), Expr::from(-1))))))
 }
+/// The greatest and the least of numbers, and a number without its whole part.
+pub(super) struct Exactly {
+    pub name: &'static str,
+    real: fn(&[f64]) -> f64,
+    ball: fn(&[RealBall]) -> Option<RealBall>,
+    iv: fn(&[Iv]) -> Option<Iv>,
+}
+impl Numeric for Exactly {
+    fn name(&self) -> &str {
+        self.name
+    }
+    fn real(&self, x: &[f64]) -> f64 {
+        if x.is_empty() || x.iter().any(|x| x.is_nan()) {
+            return f64::NAN;
+        }
+        // Below that a machine number has fewer digits.
+        Some((self.real)(x)).filter(|y| !y.is_subnormal()).unwrap_or(f64::NAN)
+    }
+    fn ball(&self, x: &[RealBall]) -> Option<RealBall> {
+        (self.ball)(x)
+    }
+    fn iv(&self, x: &[Iv]) -> Option<Iv> {
+        (self.iv)(x)
+    }
+    fn complex_ball(&self, x: &[ComplexBall]) -> Option<ComplexBall> {
+        let x: Vec<RealBall> = x.iter().map(|z| z.is_real().then(|| z.re.clone())).collect::<Option<_>>()?;
+        self.ball(&x).map(ComplexBall::from)
+    }
+}
+fn fraction(x: &[RealBall]) -> Option<RealBall> {
+    let (a, b) = x[0].bounds()?;
+    let t = truncate(&a);
+    if a == b { Some(RealBall::rat(&(&a - &Rat::from(t)))) } else { (t == truncate(&b)).then(|| &x[0] - &RealBall::int(&t)) }
+}
+/// The interval between the greatest of the lower ends and the greatest of the upper ones.
+fn greatest(x: &[RealBall]) -> Option<RealBall> {
+    let ends: Vec<(Rat, Rat)> = x.iter().map(|b| b.bounds()).collect::<Option<_>>()?;
+    let (lo, hi) = (ends.iter().map(|e| &e.0).max()?, ends.iter().map(|e| &e.1).max()?);
+    // One that lies above all others is the value itself, with all its digits.
+    let alone = |k: usize| ends.iter().enumerate().all(|(j, e)| j == k || e.1 <= ends[k].0);
+    Some((0..x.len()).find(|k| alone(*k)).map_or_else(|| RealBall::interval(lo, hi), |k| x[k].clone()))
+}
+pub(super) static MAX: Exactly = Exactly { name: "Max", real: |x| x.iter().copied().fold(f64::NEG_INFINITY, f64::max), ball: greatest, iv: |x| x.iter().copied().reduce(|a, b| a.max(b)) };
+pub(super) static MIN: Exactly = Exactly {
+    name: "Min",
+    real: |x| x.iter().copied().fold(f64::INFINITY, f64::min),
+    ball: |x| greatest(&x.iter().map(|b| -b.clone()).collect::<Vec<_>>()).map(|b| -b),
+    iv: |x| x.iter().copied().reduce(|a, b| a.min(b)),
+};
+pub(super) static FRACTION: Exactly = Exactly { name: "FractionalPart", real: |x| x[0].fract() + 0.0, ball: fraction, iv: |_| None };
 /// Max and Min, over numbers, lists and names.
 pub(super) fn extreme(cx: &mut Cx, a: &[Expr], max: bool) -> R {
     let h = if max { sym::MAX } else { sym::MIN };
@@ -471,7 +481,7 @@ pub(super) fn binomial(cx: &mut Cx, a: &[Expr]) -> R {
         cx.needs(n, &[])?;
         return Ok(Out::Done(Expr::from(1)));
     }
-    if n.as_rat().is_none() && j > 1 && !digits::is_constant(n) {
+    if n.as_rat().is_none() && j > 1 && !digits::is_constant(cx, n) {
         return Ok(Out::Same);
     }
     let mut v = vec![Expr::rat(Rat::new(Int::ONE, Int::factorial(j as u64)))];
@@ -497,13 +507,13 @@ pub(super) fn is_prime(cx: &mut Cx, a: &[Expr]) -> R {
     }
 }
 /// Is it a number of this kind, as it stands? Names are none.
-pub(super) fn is_number(a: &[Expr], h: &str) -> bool {
+pub(super) fn is_number(cx: &Cx, a: &[Expr], h: &str) -> bool {
     let x = &a[0];
     match h {
         "EvenQ" => x.as_int().is_some_and(|n| n.is_even()),
         "OddQ" => x.as_int().is_some_and(|n| !n.is_even()),
         "IntegerQ" => x.as_int().is_some(),
         "NumberQ" => C::of(x).is_some(),
-        _ => C::of(x).is_some() || x.flags() & flag::INFINITE == 0 && digits::is_constant(x),
+        _ => C::of(x).is_some() || x.flags() & flag::INFINITE == 0 && digits::is_constant(cx, x),
     }
 }

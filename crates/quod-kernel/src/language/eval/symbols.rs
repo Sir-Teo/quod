@@ -101,7 +101,7 @@ impl Kernel {
         for s in self.meant(a, false)? {
             self.changeable(s)?;
             if s == sym::ASSUMPTIONS {
-                self.suppose(Assumptions::new());
+                self.suppose(self.cx.facts.none());
                 continue;
             }
             let Some(old) = self.defs.get(s) else { continue };

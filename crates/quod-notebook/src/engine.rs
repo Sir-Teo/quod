@@ -5,7 +5,7 @@ use quod_engine::natural::{interpret, Request};
 use quod_engine::{answer, Engine};
 use quod_expr::Expr;
 
-pub struct QuodEngine(pub Engine);
+pub struct QuodEngine(pub Engine<'static>);
 impl Default for QuodEngine {
     fn default() -> QuodEngine {
         QuodEngine(Engine::new())

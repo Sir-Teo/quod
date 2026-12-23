@@ -1,6 +1,7 @@
 //! Calls of the functions of the table: arity, domain, numeric form, and what the result depends on.
 use super::*;
-use crate::arithmetic::arith;
+use crate::arithmetic::{arith, digits};
+use quod_check::Proof;
 use quod_num::RealBall;
 
 impl Kernel {
@@ -8,12 +9,15 @@ impl Kernel {
         let Some(f) = self.reg.get(h) else { return Ok(self.rebuild(Expr::symbol(h), Some(&e), base)) };
         let (imp, (lo, hi), numeric, n) = (f.imp, f.arity, f.numeric, self.vals.len() - base);
         let (has_domain, binds, cases) = (!f.domain.is_empty(), f.binds, f.attrs & attr::CASES == attr::CASES || f.attrs & attr::NUMERIC != 0);
+        let mut inner = binds.map(|b| (b, f.nearly));
+        let behind = self.reg.behind(h, n).map(|f| (f.imp, f.binds, f.nearly));
         // Rules by which numbers are computed, and searches, take what they do not know for an unknown number.
         let looks = matches!(imp, Imp::Run(..)) && f.attrs & (attr::NUMERIC | attr::GENERIC) == 0;
         if n == 1 && lo > 1 && f.attrs & (attr::OPERATOR | attr::OPERATOR_LAST) != 0 {
             return Ok(self.rebuild(Expr::symbol(h), Some(&e), base));
         }
-        if n < lo || n > hi {
+        let takes = lo <= n && n <= hi;
+        if !takes && behind.is_none() {
             let want = if lo == hi { format!("{lo}") } else if hi == usize::MAX { format!("at least {lo}") } else { format!("{lo} to {hi}") };
             return self.cx.refuse(Kind::Input, format!("{h} takes {want} argument{} but was given {n}", if want == "1" || want == "at least 1" { "" } else { "s" }));
         }
@@ -25,9 +29,75 @@ impl Kernel {
             }
         }
         let mut proof = None;
-        let mut out = match imp {
-            Imp::Core => return Ok(self.rebuild(Expr::symbol(h), Some(&e), base)),
-            Imp::Inert => Ok(Out::Same),
+        let mut out = if takes { self.ask_one(h, imp, binds, looks, base, &mut proof) } else { Ok(Out::Same) };
+        if let (Ok(Out::Same), Some((imp, binds, nearly))) = (&out, behind) {
+            inner = binds.map(|b| (b, nearly));
+            (self.cx.used, self.cx.todo) = (Prov::NONE, vec![]);
+            out = self.ask_one(h, imp, binds, looks, base, &mut proof);
+        }
+        if let Ok(Out::Same) = out {
+            // Nothing was done, so nothing that was looked at matters.
+            (self.cx.used, self.cx.todo) = (Prov::NONE, vec![]);
+            let a = &self.vals[base..];
+            if has_domain && a.iter().all(|x| x.bloom() == 0) {
+                // A number for which there is no value must not stand in a formula as if there were one.
+                if let Some(d) = self.reg.domain(h, a) {
+                    if let Truth::No(_) = self.cx.facts.decide(&d) {
+                        out = Err(Stop::Invalid(d));
+                    }
+                }
+            }
+            if let (Ok(Out::Same), Some(f)) = (&out, numeric) {
+                match machine(f, a) {
+                    Machine::Value(y) => {
+                        self.cx.used = self.cx.machine.clone();
+                        out = Ok(Out::Done(Expr::real(y)));
+                    }
+                    Machine::Small => out = arith::small(&Cx::bare()),
+                    // Numbers with as many digits as were typed, and complex ones.
+                    Machine::Nothing if a.iter().any(|x| x.flags() & flag::INEXACT != 0) && a.iter().all(|x| x.bloom() == 0 && !x.is_list()) => {
+                        out = self.lend(base, |cx, a| Ok(digits::inexact(cx, &Expr::of(h, a.to_vec()))?.map_or(Out::Same, |c| Out::Done(c.expr()))));
+                    }
+                    Machine::Nothing => {}
+                }
+            }
+            if let Ok(Out::Same) = out {
+                return Ok(self.rebuild(Expr::symbol(h), Some(&e), base));
+            }
+        }
+        // Measured and looked-up values are used up here: what follows from them has their sources, whether or not the
+        // built-in thought of it.
+        for v in self.vals[base..].to_vec() {
+            self.sources_of(&v);
+        }
+        if self.overtaken(base) {
+            out = out.map(|o| if let Out::Done(v) = o { Out::Eval(v) } else { o });
+        }
+        if let Ok(Out::Done(v)) = &out {
+            let lost = |v: &Expr| v.is(sym::COMPLEX_INFINITY) || v.is(sym::INDETERMINATE);
+            if lost(v) && !self.vals[base..].iter().any(lost) {
+                // `Check` hears of 1/0, though it has a value.
+                self.cx.noted = self.cx.noted.wrapping_add(1);
+            }
+        }
+        let bound = inner.map(|(b, nearly)| (b(&self.vals[base..]), nearly));
+        let mut p = self.drop_args(base);
+        if let (true, Ok(Out::Done(v) | Out::Eval(v))) = (cases, &out) {
+            p = p.covered(v);
+        }
+        if let Some((bound, nearly)) = bound {
+            p.join(&std::mem::take(&mut self.cx.used));
+            p = p.outside(&bound, nearly);
+        }
+        if let Some(p) = proof.filter(|_| out.is_ok()) {
+            self.push(Frame::Proof(p))?;
+        }
+        self.finish(out, p, looks)
+    }
+    /// Ask one implementation about the arguments from `base` on.
+    fn ask_one(&mut self, h: Sym, imp: Imp, binds: Option<fn(&[Expr]) -> Vec<Expr>>, looks: bool, base: usize, proof: &mut Option<Arc<Proof>>) -> R<Out> {
+        match imp {
+            Imp::Core | Imp::Inert => Ok(Out::Same),
             // Whatever it said about the `If`, it might be another thing about the branch.
             Imp::Run(..) if looks && self.vals[base..].iter().any(|v| v.head_sym().is_some_and(crate::cx::is_branch)) => Ok(Out::Same),
             Imp::Run(by, f) => {
@@ -51,8 +121,9 @@ impl Kernel {
                 let (v, basis) = match found {
                     Err(s) => (Err(s), Basis::Exact),
                     Ok(Found::Nothing) => (Ok(None), Basis::Exact),
+                    Ok(Found::Again(e)) => return Ok(if e.head().is(h) && e.args() == &self.vals[base..] { Out::Same } else { Out::Eval(e) }),
                     Ok(Found::Proved(v, p)) if !p.is_trivial() && answers(&self.vals[base..], &v, p.claim()) => {
-                        proof = Some(Arc::new(p));
+                        *proof = Some(Arc::new(p));
                         (Ok(Some(v)), Basis::Exact)
                     }
                     // A proof of something else, or of nothing, is not evidence for this answer.
@@ -65,7 +136,7 @@ impl Kernel {
                     Ok(Some(v)) if v.head().is(h) && v.args() == &self.vals[base..] => Ok(Out::Same),
                     Ok(None) => Ok(Out::Same),
                     Ok(Some(v)) => {
-                        if let Some(p) = &proof {
+                        if let Some(p) = proof {
                             self.cx.used = std::mem::take(&mut self.cx.used).vouched();
                             self.cx.todo.extend(p.conditions().iter().map(|c| Cond::new(c.clone(), Why::Rewrite)));
                         }
@@ -78,56 +149,7 @@ impl Kernel {
                     }
                 }
             }
-        };
-        if let Ok(Out::Same) = out {
-            // Nothing was done, so nothing that was looked at matters.
-            (self.cx.used, self.cx.todo) = (Prov::NONE, vec![]);
-            let a = &self.vals[base..];
-            if has_domain && a.iter().all(|x| x.bloom() == 0) {
-                // A number for which there is no value must not stand in a formula as if there were one.
-                if let Some(d) = self.reg.domain(h, a) {
-                    if let Truth::No(_) = self.cx.facts.decide(&d) {
-                        out = Err(Stop::Invalid(d));
-                    }
-                }
-            }
-            if let (Ok(Out::Same), Some(f)) = (&out, numeric) {
-                match machine(f, a) {
-                    Machine::Value(y) => {
-                        self.cx.used = self.cx.machine.clone();
-                        out = Ok(Out::Done(Expr::real(y)));
-                    }
-                    Machine::Small => out = arith::small(&Cx::bare()),
-                    Machine::Nothing => {}
-                }
-            }
-            if let Ok(Out::Same) = out {
-                return Ok(self.rebuild(Expr::symbol(h), Some(&e), base));
-            }
         }
-        // Measured and looked-up values are used up here: what follows from them has their sources, whether or not the
-        // built-in thought of it.
-        for v in self.vals[base..].to_vec() {
-            self.sources_of(&v);
-        }
-        if self.overtaken(base) {
-            out = out.map(|o| if let Out::Done(v) = o { Out::Eval(v) } else { o });
-        }
-        if let Ok(Out::Done(v)) = &out {
-            let lost = |v: &Expr| v.is(sym::COMPLEX_INFINITY) || v.is(sym::INDETERMINATE);
-            if lost(v) && !self.vals[base..].iter().any(lost) {
-                // `Check` hears of 1/0, though it has a value.
-                self.cx.noted = self.cx.noted.wrapping_add(1);
-            }
-        }
-        let mut p = self.drop_args(base);
-        if let (true, Ok(Out::Done(v) | Out::Eval(v))) = (cases, &out) {
-            p = p.covered(v);
-        }
-        if let Some(p) = proof.filter(|_| out.is_ok()) {
-            self.push(Frame::Proof(p))?;
-        }
-        self.finish(out, p, looks)
     }
     pub(super) fn sources_of(&mut self, v: &Expr) {
         if v.flags() & flag::OBJ != 0 {

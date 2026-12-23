@@ -72,7 +72,7 @@ pub(crate) struct State {
 }
 impl State {
     pub fn new(reg: Option<Arc<Registry>>) -> State {
-        State { facts: Assumptions::new(), reg, used: Prov::NONE, todo: vec![], notes: vec![], noted: 0, steps: None, behind: Prov::NONE, base: 0, level: 0, failed: None, came: Prov::NONE, machine: Prov::basis_of(Basis::Machine), factored: vec![] }
+        State { facts: Assumptions::new(reg.clone()), reg, used: Prov::NONE, todo: vec![], notes: vec![], noted: 0, steps: None, behind: Prov::NONE, base: 0, level: 0, failed: None, came: Prov::NONE, machine: Prov::basis_of(Basis::Machine), factored: vec![] }
     }
     pub fn refuse<T>(&self, kind: Kind, text: impl Into<String>) -> R<T> {
         Err(Stop::Refuse(Refusal { kind, text: text.into(), at: None }))
@@ -284,6 +284,9 @@ impl<'k> Cx<'k> {
         let s = self.st();
         s.used.whole().conds().iter().chain(&s.todo).cloned().collect()
     }
+    pub(crate) fn table(&self) -> Option<&Registry> {
+        self.st().reg.as_deref()
+    }
     fn st(&self) -> &State {
         match &self.0 {
             Host::Bare(s) => s,
@@ -303,6 +306,10 @@ impl<'k> Cx<'k> {
     /// Is this name in the table, or a constant? Everything else is a name that the user may give a meaning.
     pub fn is_built_in(&self, s: Sym) -> bool {
         quod_expr::is_constant_sym(s) || self.st().reg.as_ref().is_some_and(|r| r.get(s).is_some())
+    }
+    /// The partial derivatives of a function of the table in its `n` arguments, as pure functions.
+    pub fn slopes(&self, s: Sym, n: usize) -> Option<&'static [&'static str]> {
+        self.st().reg.as_ref()?.get(s).map(|f| f.derivatives()).filter(|d| d.len() == n && n > 0)
     }
     /// A name that the user has given no value, an `If`, `Which` or `Switch` that could not be decided, or a call such as
     /// `Range[n]` or `Cases[x, _]`: nothing is known about it, not even that it has no parts. It may stand for a list, so a

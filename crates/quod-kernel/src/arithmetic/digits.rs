@@ -1,6 +1,6 @@
 //! Numbers for formulas without names, from enclosures: every digit given out is certain. Precision is raised until it is.
 use super::number::{log10, round_to, C, MACHINE, N};
-use crate::{Cx, Kind, Stop};
+use crate::{Cx, Kind, Registry, Stop};
 use quod_code::Program;
 use quod_expr::{flag, sym, Expr, Node};
 use quod_num::work::with_prec;
@@ -12,7 +12,11 @@ pub(crate) struct Constant {
     at: Vec<(Rat, u32)>,
 }
 impl Constant {
-    pub fn new(e: &Expr) -> Option<Constant> {
+    pub fn new(cx: &Cx, e: &Expr) -> Option<Constant> {
+        Constant::with(cx.table(), e)
+    }
+    /// With the numeric functions of a table: those of the packages count as well.
+    pub fn with(table: Option<&Registry>, e: &Expr) -> Option<Constant> {
         if e.flags() & (flag::INFINITE | flag::OBJ | flag::LOCAL) != 0 || e.is_list() {
             return None;
         }
@@ -25,7 +29,7 @@ impl Constant {
                 t.flags() & flag::INEXACT != 0
             });
         }
-        let prog = quod_code::compile(std::slice::from_ref(e), &decs, &super::numeric).ok()?;
+        let prog = quod_code::compile(std::slice::from_ref(e), &decs, &|h, n| table.map_or_else(|| super::numeric(h, n), |t| t.numeric(h, n))).ok()?;
         let at = decs.iter().map(|d| if let Node::Dec(r, k) = d.node() { (r.clone(), *k) } else { unreachable!() }).collect();
         Some(Constant { prog, at })
     }
@@ -142,7 +146,7 @@ pub(crate) fn inexact(cx: &mut Cx, e: &Expr) -> Result<Option<C>, Stop> {
     if e.flags() & flag::INEXACT == 0 {
         return Ok(None);
     }
-    let Some(c) = Constant::new(e) else { return Ok(None) };
+    let Some(c) = Constant::new(cx, e) else { return Ok(None) };
     if e.any(&mut |t| t.as_real().is_some()) {
         let v = machine(cx, &c)?;
         if v.is_some() {
@@ -163,8 +167,8 @@ pub(crate) fn inexact(cx: &mut Cx, e: &Expr) -> Result<Option<C>, Stop> {
     })
 }
 /// Is there anything in the formula but numbers and functions of them?
-pub(crate) fn is_constant(e: &Expr) -> bool {
-    e.as_rat().is_some() || !matches!(e.node(), Node::Sym(s) if !quod_expr::is_constant_sym(*s)) && Constant::new(e).is_some()
+pub(crate) fn is_constant(cx: &Cx, e: &Expr) -> bool {
+    e.as_rat().is_some() || !matches!(e.node(), Node::Sym(s) if !quod_expr::is_constant_sym(*s)) && Constant::new(cx, e).is_some()
 }
 
 /// `N[e]` and `N[e, d]`: every part that is a number becomes one with `d` digits, or a machine number.
@@ -220,7 +224,7 @@ fn number(cx: &mut Cx, e: &Expr, d: Option<u32>) -> Result<Option<Expr>, Stop> {
     if e.is_atom() && !e.as_sym().is_some_and(quod_expr::is_constant_sym) {
         return Ok(None);
     }
-    let Some(c) = Constant::new(e) else { return Ok(None) };
+    let Some(c) = Constant::new(cx, e) else { return Ok(None) };
     if e.flags() & flag::INEXACT != 0 {
         return Ok(inexact(cx, e)?.map(|c| c.expr()));
     }

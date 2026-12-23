@@ -603,8 +603,8 @@ pub(super) fn inverse(cx: &mut Cx, h: Sym, a: &[Expr], f: &dyn Numeric) -> R {
         let y = times(cx, &[Expr::from(-1), x.clone()])?;
         match name {
             "ArcSin" | "ArcTan" | "ArcCsc" | "ArcSinh" | "ArcTanh" | "ArcCsch" | "ArcCoth" => return minus(cx, Expr::fn1(h, y)),
-            "ArcCot" if digits::is_constant(x) => return minus(cx, Expr::fn1(h, y)),
-            "ArcCos" | "ArcSec" if digits::is_constant(x) => {
+            "ArcCot" if digits::is_constant(cx, x) => return minus(cx, Expr::fn1(h, y)),
+            "ArcCos" | "ArcSec" if digits::is_constant(cx, x) => {
                 let v = times(cx, &[Expr::from(-1), Expr::fn1(h, y)])?;
                 return Ok(Out::Eval(Expr::fn2(sym::PLUS, Expr::symbol(sym::PI), v)));
             }
@@ -643,7 +643,7 @@ fn back(cx: &mut Cx, name: &str, u: &Expr) -> Result<Option<Expr>, Stop> {
     let from_zero = matches!(name, "ArcCos" | "ArcSec");
     // A constant is brought there first.
     let mut v = u.clone();
-    if let Some(z) = Constant::new(u).and_then(|c| c.enclose(80)).filter(|z| z.is_real()) {
+    if let Some(z) = Constant::new(cx, u).and_then(|c| c.enclose(80)).filter(|z| z.is_real()) {
         let t = z.re.to_f64() / std::f64::consts::PI;
         if t.abs() > 1e9 {
             return Ok(None);
@@ -670,7 +670,7 @@ fn angle(cx: &mut Cx, h: Sym, x: &Expr) -> Result<Option<Rat>, Stop> {
     if !matches!(x.head_sym(), None | Some(sym::PLUS | sym::TIMES | sym::POWER)) || x.leaves() > 30 {
         return Ok(None);
     }
-    let Some(c) = Constant::new(&Expr::fn1(h, x.clone())) else { return Ok(None) };
+    let Some(c) = Constant::new(cx, &Expr::fn1(h, x.clone())) else { return Ok(None) };
     let Some(z) = c.enclose(80).filter(|z| z.is_real()) else { return Ok(None) };
     let t = z.re.to_f64() / std::f64::consts::PI * 60.0;
     let k = t.round();
@@ -743,17 +743,17 @@ pub(super) fn log(cx: &mut Cx, a: &[Expr]) -> R {
         if (b.is(sym::E) || k.as_rat().is_some()) && cx.decide(&c) == Some(true) {
             return Ok(Out::Eval(Expr::fn2(sym::TIMES, k.clone(), l(b.clone()))));
         }
-        if b.is(sym::E) && digits::is_constant(k) {
+        if b.is(sym::E) && digits::is_constant(cx, k) {
             return complex_exponent(cx, k);
         }
         return Ok(Out::Same);
     }
     let (k, rest) = split(x);
-    if k.re.is(0) && !k.is_real() && (rest.is_int(1) || Constant::new(&rest).and_then(|c| digits::sign(&c)) == Some(1)) {
+    if k.re.is(0) && !k.is_real() && (rest.is_int(1) || Constant::new(cx, &rest).and_then(|c| digits::sign(&c)) == Some(1)) {
         let m = times(cx, &[if k.im.is_neg() { k.im.neg().expr() } else { k.im.expr() }, rest])?;
         return Ok(Out::Eval(Expr::fn2(sym::PLUS, turn(Rat::frac(if k.im.is_neg() { -1 } else { 1 }, 2)), l(m))));
     }
-    if k.re.is_neg() && k.is_real() && Constant::new(x).and_then(|c| digits::sign(&c)) == Some(-1) {
+    if k.re.is_neg() && k.is_real() && Constant::new(cx, x).and_then(|c| digits::sign(&c)) == Some(-1) {
         let m = times(cx, &[Expr::from(-1), x.clone()])?;
         return Ok(Out::Eval(Expr::fn2(sym::PLUS, turn(Rat::from(1)), l(m))));
     }
@@ -762,7 +762,7 @@ pub(super) fn log(cx: &mut Cx, a: &[Expr]) -> R {
 /// `Log[E^z]` for a number `z = a + I b` in formulas: the angle is brought between -Pi and Pi.
 fn complex_exponent(cx: &mut Cx, z: &Expr) -> R {
     let Some((_, im)) = super::complex::parts(cx, z)? else { return Ok(Out::Same) };
-    let Some(b) = Constant::new(&im).and_then(|c| c.enclose(80)).filter(|z| z.is_real()) else { return Ok(Out::Same) };
+    let Some(b) = Constant::new(cx, &im).and_then(|c| c.enclose(80)).filter(|z| z.is_real()) else { return Ok(Out::Same) };
     let k = (b.re.to_f64() / std::f64::consts::TAU).round();
     if k.abs() > 1e9 {
         return Ok(Out::Same);

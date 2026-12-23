@@ -14,7 +14,8 @@ Two marks are used throughout:
 | `quod-poly`: packed and dense polynomials, conversion | Built beside the old `Poly`, which the engine still uses. |
 | `quod-code`: compiled numerics | Built for machine numbers, intervals, balls, complex numbers and derivatives. Only the kernel and tests use it. |
 | `quod-kernel`: evaluation with conditions | Built with the whole language (definitions, patterns, scopes, control) and a small set of other functions. **No user reaches it yet**: `quod-engine` still answers every question. |
-| Loop bytecode, the function library, the bridge from the old engine | Designed. See [work packages](#work-packages). |
+| `quod-bridge`: every function of the old engine as packages of the kernel, with the special functions and the new integrator | Built. `quod --kernel` answers with it; the program as users have it does not yet. |
+| Loop bytecode, the function library | Designed. See [work packages](#work-packages). |
 
 ## Crates
 
@@ -26,6 +27,7 @@ quod-code    Program Scalar Numeric Func Elementary: compiled numerics          
 quod-check   Proof, and the checkers that alone can make one                    uses num expr poly
 quod-kernel  Kernel Cx Prov Val Fact Registry Record Step                       uses all of the above
 quod-engine  today's evaluator, solvers and answers                             uses num expr poly check
+quod-bridge  the old functions, quod-special and quod-integrate for the kernel  uses kernel engine special integrate
 ```
 
 Dependencies only point upwards in this list. `quod-check` must never depend on `quod-kernel` or `quod-engine`, or the checker would trust what it checks. There is no third-party code anywhere, and `#![forbid(unsafe_code)]` stands in every crate but three. Each of those denies it and has one file that is allowed to use it; `unsafe_code_is_in_three_files` in `quod-kernel/tests/rules.rs` lists the files and fails for any other.
@@ -107,7 +109,6 @@ The meter is the only state outside values that can influence a computation, and
 | `quod-wasm/src/wire.rs`, `quod-notebook/src/wire.rs` | the one session of a page, and the buffers to talk to it | for good |
 | `quod-reals/src/modp.rs` | a table of primes | for good |
 | `quod-engine` | `FACTOR_OK`, `MEMO` and the rest of the old evaluator | M10 |
-| `quod-special/src/real.rs` | its own precision and budget, tables of constants | M8 |
 | `quod-reals/src/budget.rs`, `quod-sums/src/rf.rs` | the budget of one question | M8 |
 | `quod-work/src/real.rs` | the budget of one report and signs already found; both are reset when a report starts | M8 |
 
@@ -235,7 +236,7 @@ Found by attacking this code, and left for the package named. Most of them refus
 | `Block[{t}, ...]` where `t` is a parameter that received something other than a name is refused | 2 |
 | An undecided `If` in a `Block` that defines functions makes the whole result depend on its test | 6 |
 | Three kinds of expression do not read back as printed, all of them raw trees that evaluation never returns; machine infinities print as `Infinity` | 4 |
-| `FACTOR_OK` and `MEMO` in the engine belong to a thread instead of a value. `quod-special`, `quod-work`, `quod-reals` and `quod-sums` keep a budget of their own per thread. The full list is [above](#numbers-and-the-meter). | M8, M10 |
+| `FACTOR_OK` and `MEMO` in the engine belong to a thread instead of a value. `quod-work`, `quod-reals` and `quod-sums` keep a budget of their own per thread. The full list is [above](#numbers-and-the-meter). | M8, M10 |
 | Elements are compared as they are written: `DeleteDuplicates[{x, 1}]` and `Counts[{x, 1}]` treat `x` and `1` as different without a condition, as `===` does. The same goes for keys: `<\|a -> 1\|>[b]` is `Missing["KeyAbsent", b]`. | 6 |
 
 ## Invariants
@@ -330,6 +331,19 @@ What Mathematica does is taken from its documentation, or worked out from it by 
 
 Each folder has one `Package` constant with its functions, and `PACKAGES` in `lib.rs` is the only list of them. Work on one folder should not need a change in another. A change to the four shared files is a change to the interface: make it alone, and first.
 
+## The bridge
+
+`quod_bridge::registry(more)` makes the table for the whole program: the kernel's packages, then `more`, and *behind* them the functions of the old engine (`Registry::backed`). A function behind another of the same name is asked only when the one in front has nothing to say or does not take that number of arguments. So a function that is added to the kernel replaces the old one without a change here, and it may start with the cases it knows.
+
+- The old engine gets arguments that are values already. It cannot see or change definitions: what it does not know itself, such as a function of the user, it asks of `cx.value`.
+- A proof becomes `Found::Proved`, and only for the claim that `claims.rs` lists for that function. Anything else keeps its basis: `Sampled` for a numerical test, `Unchecked` without one. A contradicted answer is refused. Conditions are expressions.
+- The old engine works on the kernel's meter, so budgets and the stop button reach it. `tests/bridge.rs` presses the button in the middle of hard questions.
+- `quod-integrate` is asked first for integrals and `quod-check` differentiates what it finds. A definite integral from an antiderivative is `Certified`: that it is continuous in between comes from interval arithmetic, not from the checker.
+- `quod-special` gives values in every kind of number, special values and derivatives.
+- `reply.rs` turns a record into the lines that the command line and the trust gate show. Questions in words are read by the old engine's reader; the kernel evaluates the expression.
+
+`tests/table.rs` checks the table against itself: examples, derivatives against certain slopes, domains against where there are values, bounds against values, that nothing of the old engine is missing, and that no argument is ignored in silence. `tests/trust.rs` asks the trust gate of the kernel. `tests/oracle/compare.py --kernel` compares with SymPy.
+
 ## Adding a function to the kernel
 
 `crates/quod-kernel/tests/package.rs` is a complete package that adds two functions from outside; the test runs it. In short:
@@ -345,11 +359,11 @@ let kernel = Kernel::new(Registry::new(&[PACKAGE])?);
 ```
 
 1. **Choose the kind.** `.run` is for definitions: what it returns is true because that is what the function means. Its first argument says what the results rest on; `Basis::Exact` is a claim that a reviewer has to agree with, and rigorous bounds are `Basis::Certified`. `.search` is for everything that looks for an answer. If you hesitate, it is a search.
-2. **A search shows its find to the checker.** Return `Found::Proved(value, proof)` with a proof from `quod-check`, or `Found::Weak(value, basis)`. The second argument of `.search` says which claim would establish the answer; without a match, the proof is ignored and the answer is unverified. The kernel evaluates what was found, so it need not be in normal form. Where the arguments are undefined is added as a condition by the kernel; `.binds` names the variables that the answer does not speak about, such as the one of a definite integral.
+2. **A search shows its find to the checker.** Return `Found::Proved(value, proof)` with a proof from `quod-check`, or `Found::Weak(value, basis)`. The second argument of `.search` says which claim would establish the answer; without a match, the proof is ignored and the answer is unverified. The kernel evaluates what was found, so it need not be in normal form. `Found::Again(question)` passes on another question that has the same answer by definition, such as `Assuming[p, Simplify[e]]` for `Simplify[e, p]`; it adds no doubt of its own. Where the arguments are undefined is added as a condition by the kernel; `.binds` names the variables that the answer does not speak about, such as the one of a definite integral. `.nearly` adds that finitely many values of them make no difference.
 3. **State conditions.** `cx.need(p)` when the result holds only where `p` does. `cx.needs(from, kept)` when `from` disappears from the result: it collects where `from` was defined. `cx.under(v, conditions)` when they concern one element of a list only. `cx.machine()` when machine arithmetic was used, `cx.rests_on(basis)` for anything else that is weaker than the table says, `cx.source(..)` for data. `cx.incomplete()` when solutions may be missing.
 4. **Return `Out::Same`** when you have nothing to say, and `cx.refuse(kind, sentence)` when the question cannot be answered. The sentence says what is wrong and what to do, without internal names. Never panic. Pass errors of `cx` on with `?`; to try something that may fail, use `cx.attempt`.
 5. **Spend** in every loop, before the work, and for every argument list that is copied (`cx.spend(n)`; n log n if it is sorted). Numbers of any size need the `try_` functions. Ask whether an argument is an atom before you take its arguments: `5` has none, and is not an empty list.
-6. **Set the table entry**: number of arguments, attributes, an example (each one is a test), `.domain` if the function is undefined somewhere, `.derivative` with one entry per argument, and `.numeric(&F)` with a `Numeric` for a function with numeric values, of any number of arguments. `.on_head` says what `F[data][x]` does when values of the function are functions. `attr::GENERIC` says that the function only moves its arguments and never looks at them; when in doubt leave it out, which at worst states a condition too many. `attr::ACTS` marks a function that changes definitions, prints or jumps: the kernel then knows that not running it is a decision. Raise `.revision` when an answer may change.
+6. **Set the table entry**: number of arguments, attributes, an example (each one is a test), `.domain` if the function is undefined somewhere, `.derivative` with one entry per argument, and `.numeric(&F)` with a `Numeric` for a function with numeric values, of any number of arguments. `.on_head` says what `F[data][x]` does when values of the function are functions. Slots `#`, `#2` stand for the arguments in both; a rule for another number of arguments is not used. `.whole_lists()` keeps a numeric function such as `Max` from being applied to the elements of a list one by one. `attr::GENERIC` says that the function only moves its arguments and never looks at them; when in doubt leave it out, which at worst states a condition too many. `attr::ACTS` marks a function that changes definitions, prints or jumps: the kernel then knows that not running it is a decision. Raise `.revision` when an answer may change.
 7. **Test**: an example, a refusal, a line in your file of `tests/semantics/`, the function in the generator of `tests/points.rs`, and a program in `tests/limits.rs` that gives it too much to do (the test names functions that have none).
 
 Rules that are easier to write in the language go into the package's `prelude`. It runs once when the table is made, and its names are then protected.
@@ -377,7 +391,7 @@ The program ships after every step, and the trust gate (`tests/trust`) passes at
 | M2 | `quod-expr` rebuilt, everything that uses it moved | Built |
 | M3 | Open feature branches merge M2 and run the script | Built |
 | M4 | `quod-code` and `quod-kernel` beside the engine, unused | Built |
-| M5 | A bridge package offers every function of the old engine to the kernel. A verdict with a proof becomes `Found::Proved`, anything else is unchecked. The trust gate runs with both, and every difference is judged. | Designed |
+| M5 | A bridge package offers every function of the old engine to the kernel. A verdict with a proof becomes `Found::Proved`, anything else is unchecked. The trust gate runs with both, and every difference is judged. | Built |
 | M6 | The command line, then the web page, use `Kernel` and show `Record` | Designed |
 | M7 | Functions move from the engine into packages, one group at a time; each move deletes its branch in `eval.rs` | Designed |
 | M8 | Duplicates go: one interval type, one polynomial type, one compiler of numerics | Designed |
@@ -398,7 +412,7 @@ The numbers are those in the second field of the semantic cases.
 | 6 | Assumptions, bound variables, answers by cases (built, but for the gaps above) | `tests/decide.rs`; `SolveLinear[a x == b, x]` in `tests/package.rs` gives cases |
 | 7 | Polynomials (large products, gcd and factoring work on packed exponents; `Poly` itself is still a map) | gcd and factoring on `Sparse`; `Poly` becomes a wrapper |
 | 8 | Compiled loops | same results as interpreted, conditions and refusals included |
-| 9 | Table, bridge, self-test | step M5; every table entry checks its examples, derivative and domain |
+| 9 | Table, bridge, self-test (built) | step M5; every table entry checks its examples, derivative and domain |
 | 10 | Records and screens | steps M6 and M9; damaged files give errors only |
 | 11 | Leaves | quantities, measured values, algebraic numbers |
 | 12-14 | Attaching the feature crates | their own tests pass and their duplicates are gone |
@@ -411,7 +425,7 @@ Processor time of the whole process, release build, best of 4 runs (kernel: best
 | Program | Before | Now | Kernel |
 |---|---|---|---|
 | start and answer `1` | 3 ms | 3 ms | 2 ms |
-| the single-line questions of the trust gate, one process each | 22.7 s | 20.8 s | - |
+| the single-line questions of the trust gate, one process each | 22.7 s | 20.8 s | 21.8 s with the bridge (20.1 s for the old engine in the same run) |
 | recursive `fib[25]` | 343 ms | 277 ms | 83 ms |
 | 300 memoised values | 10 ms | 11 ms | 3 ms |
 | 1000 stored values, 20,000 look-ups | 730 ms | 429 ms | 15 ms |

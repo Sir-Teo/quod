@@ -5,7 +5,7 @@ use crate::diff::{d, Step};
 use crate::numeric;
 use crate::simplify::*;
 use quod_expr::Expr;
-use quod_num::Rat;
+use quod_num::{work, Rat};
 use quod_poly::Poly;
 
 type Ans = Option<(Expr, Step)>;
@@ -903,7 +903,11 @@ fn work_out(f0: &Expr, x: &Expr, a: &Expr, b: &Expr) -> Report {
         return plain(if known(f0) { Definite::Value(i(0), vec![], true) } else { Definite::Unknown });
     }
     let symbolic = !a.variables().is_empty() || !b.variables().is_empty() || !f0.variables().iter().all(|v| v == x);
-    let anti = || integrate(f0, x);
+    // A third of what is left; the numerical value needs the rest.
+    let anti = || {
+        let (r, stopped) = work::limited(work::left().min(crate::eval::WORK) / 3, || integrate(f0, x));
+        r.filter(|_| stopped.is_none())
+    };
     if symbolic {
         return anti().map_or(plain(Definite::Unknown), |(big, st)| with_parameters(f0, x, a, b, &big, st));
     }

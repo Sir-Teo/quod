@@ -43,4 +43,4 @@ When the exact check doesn't succeed, a numerical one is tried, and success earn
 
 ## The next evaluator
 
-A new kernel (`quod-kernel`), in which every value carries its conditions, is being built beside the engine. No answer comes from it yet. [The foundation](FOUNDATION.md) describes it, the layers below it, and how the change is made in steps.
+A new kernel (`quod-kernel`), in which every value carries its conditions, is being built beside the engine. `quod --kernel` answers with it, for testing; nothing else does yet. [The foundation](FOUNDATION.md) describes it, the layers below it, and how the change is made in steps.

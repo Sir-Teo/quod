@@ -1,7 +1,7 @@
 //! The gamma function and its relatives, and the zeta functions.
 use crate::hyper::{pfq, touches_int, u_star};
-use crate::mag::Mag;
-use crate::real::*;
+use crate::Mag;
+use crate::ball::*;
 use crate::{exhausted, prec, Complex};
 use quod_num::{Int, Rat};
 
@@ -9,8 +9,7 @@ type C = Complex;
 
 /// B_2k as a ball.
 fn bern(k: usize) -> Real {
-    let b = bernoulli(k);
-    b.get(k - 1).map_or(Real::unknown(), |(n, d)| Real::ratio(n, d))
+    bernoulli(k).as_ref().and_then(|b| b.get(k - 1)).map_or(Real::unknown(), |(n, d)| Real::ratio(n, d))
 }
 /// z (z+1) ... (z+n-1)
 fn rising(z: &C, n: i64) -> C {

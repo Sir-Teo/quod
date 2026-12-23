@@ -95,7 +95,7 @@ impl Kernel {
             self.changeable(s)?;
             let p = std::mem::take(&mut self.prov);
             if s == sym::ASSUMPTIONS {
-                let none = Assumptions::new();
+                let none = self.cx.facts.none();
                 self.suppose(if h == sym::UNSET { none } else { none.with([r.clone()]) });
                 return Ok(self.assigned(h, r, p));
             }

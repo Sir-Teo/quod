@@ -76,7 +76,8 @@ pub(super) const FUNCTIONS: &[Function] = &[
             let r = list((0..a[0].len()).map(|k| a[0].item(k)).collect(), a[0].prov().level());
             value(cx, r)
         }
-        None if cx.is_open(a[0].expr()) => Ok(Out::Same),
+        // A series ends in O[...], which whoever knows about series takes away.
+        None if cx.is_open(a[0].expr()) || a[0].expr().any(&mut |t| t.head_name() == Some("O")) => Ok(Out::Same),
         None => value(cx, a[0].clone()),
     }).examples(&[("Normal[<|a->1|>]", "{a->1}")]),
     f("DeleteMissing", "DeleteMissing[l] leaves out what is Missing[...]").args(1, 1).parts(|cx, a| {

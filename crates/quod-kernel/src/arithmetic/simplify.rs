@@ -148,7 +148,7 @@ const WAYS: &[Way] = &[
     way(For::Factorials, false, false, tr::function_expand),
     way(For::Constant, false, false, recognized),
 ];
-fn fits(w: &Way, e: &Expr, trig: bool) -> bool {
+fn fits(cx: &Cx, w: &Way, e: &Expr, trig: bool) -> bool {
     let has = |f: &dyn Fn(&Expr) -> bool| e.any(&mut |t| f(t));
     match w.of {
         For::Any => !e.is_atom(),
@@ -157,7 +157,7 @@ fn fits(w: &Way, e: &Expr, trig: bool) -> bool {
         For::Logs => has(&|t| t.head_sym() == Some(sym::LOG)),
         For::Roots => has(&|t| t.args_if(sym::POWER).is_some_and(|a| a[1].as_int().is_none() && !a[0].is(sym::E))),
         For::Factorials => has(&|t| t.head_sym().is_some_and(|h| matches!(h.name(), "Factorial" | "Gamma" | "Binomial"))),
-        For::Constant => e.bloom() == 0 && !e.is_atom() || digits::is_constant(e) && C::of(e).is_none(),
+        For::Constant => e.bloom() == 0 && !e.is_atom() || digits::is_constant(cx, e) && C::of(e).is_none(),
     }
 }
 /// A quotient with both sides multiplied out.
@@ -397,7 +397,7 @@ fn recognized(cx: &mut Cx, e: &Expr) -> E {
     if quod_check::zero(e).is_some() {
         return Ok(0.into());
     }
-    let Some(z) = Constant::new(e).and_then(|c| c.enclose(300)).filter(|z| z.is_real()) else { return Ok(e.clone()) };
+    let Some(z) = Constant::new(cx, e).and_then(|c| c.enclose(300)).filter(|z| z.is_real()) else { return Ok(e.clone()) };
     let Some(x) = z.re.mid_rat() else { return Ok(e.clone()) };
     if let Some(r) = near(&x, 200) {
         let r = Expr::rat(r);
@@ -422,7 +422,7 @@ fn recognized(cx: &mut Cx, e: &Expr) -> E {
         }
         let r = |cx: &mut Cx, r: Rat| poly::raise(cx, &Expr::rat(r), &Expr::frac(1, 2));
         let (m, n) = (r(cx, m)?, r(cx, n)?);
-        let minus = Constant::new(s).and_then(|c| digits::sign(&c)) == Some(-1);
+        let minus = Constant::new(cx, s).and_then(|c| digits::sign(&c)) == Some(-1);
         let n = arith::times(cx, &[if minus { -1 } else { 1 }.into(), n])?;
         let v = arith::plus(cx, &[m, n])?;
         let v = poly::raise(cx, &v, &Expr::rat(&x * &Rat::from(2)))?;
@@ -470,7 +470,7 @@ impl Search<'_> {
         // Shared parts count each time, so this can be any number. Below a limit the sums made with it are safe.
         let Some(f) = self.measure else { return Ok(cost(e).min(1 << 60)) };
         let v = cx.value(&Expr::apply(f.clone(), vec![e.clone()]))?;
-        match Constant::new(&v).and_then(|c| c.enclose(64)).and_then(|z| z.re.mid_rat()) {
+        match Constant::new(cx, &v).and_then(|c| c.enclose(64)).and_then(|z| z.re.mid_rat()) {
             // Fractions of a point count.
             Some(r) => Ok((r * Rat::from(1000)).floor().to_i64().unwrap_or(i64::MAX).clamp(-1 << 60, 1 << 60)),
             None => cx.refuse(Kind::Input, format!("ComplexityFunction has to give a number, and gave {}", v.text(60).0)),
@@ -497,7 +497,8 @@ impl Search<'_> {
             }
             let (e, needs) = (forms[i].e.clone(), forms[i].needs.clone());
             let trig = tr::has_trig(&e);
-            for w in WAYS.iter().filter(|w| (self.full || !w.full) && (exact || w.of != For::Constant) && fits(w, &e, trig)) {
+            let ways: Vec<&Way> = WAYS.iter().filter(|w| (self.full || !w.full) && (exact || w.of != For::Constant) && fits(cx, w, &e, trig)).collect();
+            for w in ways {
                 let (r, units) = cx.trial(self.left.min(if self.full { 30_000_000 } else { 5_000_000 }), |cx| (w.run)(cx, &e))?;
                 self.left -= units.min(self.left);
                 let Some((v, d)) = r else { continue };
@@ -762,7 +763,7 @@ fn agree(cx: &mut Cx, e: &Expr, v: &Expr) -> Result<Option<bool>, Stop> {
     }
     let Ok(p) = cx.compile(&[both.at(0).unwrap(), both.at(1).unwrap()], &names) else { return Ok(None) };
     let complex: Vec<bool> = names.iter().map(|n| facts.iter().any(|f| matches!(f.args_if(sym::ELEMENT), Some([x, d]) if x == n && d.is(sym::COMPLEXES)))).collect();
-    let bare = crate::assume::facts::Assumptions::new();
+    let bare = cx.facts().none();
     let (mut good, mut s) = (0, 0x9E37_79B9_7F4A_7C15u64);
     let mut below = |n: u64| {
         s ^= s << 13;
@@ -822,6 +823,10 @@ fn agree(cx: &mut Cx, e: &Expr, v: &Expr) -> Result<Option<bool>, Stop> {
 }
 pub(super) fn integrate(cx: &mut Cx, a: &[Expr]) -> Result<Found, Stop> {
     let (f, x) = (&a[0], &a[1]);
+    if x.is_list() {
+        // An integral from one place to another, which this does not know.
+        return Ok(Found::Nothing);
+    }
     if x.as_sym().is_none_or(quod_expr::is_constant_sym) {
         return cx.refuse(Kind::Input, format!("{x} is not a variable"));
     }

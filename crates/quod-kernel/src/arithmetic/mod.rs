@@ -24,7 +24,11 @@ pub const PACKAGE: Package = Package { name: "arithmetic", version: env!("CARGO_
 const FUNCTIONS: &[Function] = &[
     f("Plus", "a + b").attrs(LISTABLE | NUMERIC | FLAT | ORDERLESS | CANONICAL | ONE_IDENTITY).run(Exact, |cx, a| arith::plus(cx, a).map(Out::Done)).examples(&[("x+1+x", "1+2*x")]),
     f("Times", "a b").attrs(LISTABLE | NUMERIC | FLAT | ORDERLESS | CANONICAL | ONE_IDENTITY).run(Exact, |cx, a| arith::times(cx, a).map(Out::Done)).examples(&[("x*3*x", "3*x^2")]),
-    f("Power", "a^b").attrs(LISTABLE | NUMERIC | ONE_IDENTITY).args(2, 2).run(Exact, |cx, a| Ok(arith::power(cx, &a[0], &a[1])?.map_or(Out::Same, Out::Done))),
+    f("Power", "a^b").attrs(LISTABLE | NUMERIC | ONE_IDENTITY).args(2, usize::MAX).run(Exact, |cx, a| match a {
+        [b, x] => Ok(arith::power(cx, b, x)?.map_or(Out::Same, Out::Done)),
+        // a^b^c is a^(b^c).
+        _ => Ok(Out::Eval(Expr::fn2(sym::POWER, a[0].clone(), Expr::of(sym::POWER, a[1..].to_vec())))),
+    }).examples(&[("Power[2,3,2]", "512")]),
     f("Subtract", "a - b").attrs(LISTABLE).args(2, 2).run(Exact, |_, a| Ok(Out::Eval(Expr::fn2(sym::PLUS, a[0].clone(), Expr::fn2(sym::TIMES, Expr::from(-1), a[1].clone()))))),
     f("Minus", "-a").attrs(LISTABLE).args(1, 1).run(Exact, |_, a| Ok(Out::Eval(Expr::fn2(sym::TIMES, Expr::from(-1), a[0].clone())))),
     f("Divide", "a / b").attrs(LISTABLE).args(2, 2).run(Exact, |_, a| Ok(Out::Eval(Expr::fn2(sym::TIMES, a[0].clone(), Expr::fn2(sym::POWER, a[1].clone(), Expr::from(-1)))))),
@@ -67,11 +71,16 @@ const FUNCTIONS: &[Function] = &[
     f("ComplexExpand", "real and imaginary part, for real names").attrs(LISTABLE).args(1, 1).run(Exact, complex::expand).examples(&[("ComplexExpand[(x+I y)^2]", "x^2-y^2+2 I x y")]),
     f("N", "N[e] in machine numbers, N[e, d] with d digits, all of them certain").args(1, 2).run(Certified, numbers).examples(&[("N[1/4]", "0.25"), ("N[Pi]", "3.141592653589793")]),
     // Whole numbers.
-    f("EvenQ", "is it an even number?").attrs(LISTABLE).args(1, 1).run(Exact, |_, a| is(a, "EvenQ")),
-    f("OddQ", "is it an odd number?").attrs(LISTABLE).args(1, 1).run(Exact, |_, a| is(a, "OddQ")),
-    f("IntegerQ", "is it a whole number?").args(1, 1).run(Exact, |_, a| is(a, "IntegerQ")),
-    f("NumberQ", "is it a number written out?").args(1, 1).run(Exact, |_, a| is(a, "NumberQ")),
-    f("NumericQ", "is it a number, as Sin[1] is?").args(1, 1).run(Exact, |_, a| is(a, "NumericQ")).examples(&[("NumericQ[Sin[1]]", "True")]),
+    f("EvenQ", "is it an even number?").attrs(LISTABLE).args(1, 1).run(Exact, |cx, a| is(cx, a, "EvenQ")),
+    f("OddQ", "is it an odd number?").attrs(LISTABLE).args(1, 1).run(Exact, |cx, a| is(cx, a, "OddQ")),
+    f("IntegerQ", "is it a whole number?").args(1, 1).run(Exact, |cx, a| is(cx, a, "IntegerQ")),
+    f("Boole", "1 for True and 0 for False").attrs(LISTABLE).args(1, 1).run(Exact, |_, a| Ok(match a[0].as_sym() {
+        Some(sym::TRUE) => Out::Done(1.into()),
+        Some(sym::FALSE) => Out::Done(0.into()),
+        _ => Out::Same,
+    })).examples(&[("Boole[{2>1,1>2}]", "{1,0}")]),
+    f("NumberQ", "is it a number written out?").args(1, 1).run(Exact, |cx, a| is(cx, a, "NumberQ")),
+    f("NumericQ", "is it a number, as Sin[1] is?").args(1, 1).run(Exact, |cx, a| is(cx, a, "NumericQ")).examples(&[("NumericQ[Sin[1]]", "True")]),
     f("PrimeQ", "is it a prime number?").attrs(LISTABLE).args(1, 1).run(Exact, integers::is_prime).examples(&[("PrimeQ[97]", "True")]),
     f("Mod", "Mod[m, n] is the remainder of m divided by n, with the sign of n").args(2, 3).numeric(&integers::MOD).domain("#2 != 0 &").run(Exact, integers::modulo).examples(&[("Mod[-1,3]", "2")]),
     f("Quotient", "the whole part of m/n").attrs(LISTABLE | NUMERIC).args(2, 3).domain("#2 != 0 &").run(Exact, integers::quotient).examples(&[("Quotient[-7,2]", "-4")]),
@@ -79,9 +88,9 @@ const FUNCTIONS: &[Function] = &[
     f("Ceiling", "the least whole number from x on").args(1, 2).numeric(&integers::CEILING).run(Exact, |cx, a| integers::rounded(cx, sym::CEILING, a)).examples(&[("Ceiling[Pi]", "4")]),
     f("Round", "the nearest whole number; halves go to the even one").args(1, 2).numeric(&integers::ROUND).run(Exact, |cx, a| integers::rounded(cx, Sym::new("Round"), a)).examples(&[("Round[5/2]", "2")]),
     f("IntegerPart", "x without the digits after the point").args(1, 1).numeric(&integers::TRUNCATE).run(Exact, |cx, a| integers::rounded(cx, Sym::new("IntegerPart"), a)).examples(&[("IntegerPart[-5/2]", "-2")]),
-    f("FractionalPart", "x - IntegerPart[x]").attrs(LISTABLE | NUMERIC).args(1, 1).run(Exact, |_, a| Ok(Out::Eval(Expr::fn2(sym::PLUS, a[0].clone(), Expr::fn2(sym::TIMES, Expr::from(-1), Expr::call("IntegerPart", a.to_vec())))))).examples(&[("FractionalPart[-5/2]", "-1/2")]),
-    f("Max", "the greatest of the arguments").attrs(NUMERIC).run(Exact, |cx, a| integers::extreme(cx, a, true)).examples(&[("Max[1,Pi,3]", "Pi"), ("Max[{1,{5}},2]", "5")]),
-    f("Min", "the least of the arguments").attrs(NUMERIC).run(Exact, |cx, a| integers::extreme(cx, a, false)).examples(&[("Min[{1,Pi},3]", "1")]),
+    f("FractionalPart", "x - IntegerPart[x]").args(1, 1).numeric(&integers::FRACTION).run(Exact, |_, a| Ok(Out::Eval(Expr::fn2(sym::PLUS, a[0].clone(), Expr::fn2(sym::TIMES, Expr::from(-1), Expr::call("IntegerPart", a.to_vec())))))).examples(&[("FractionalPart[-5/2]", "-1/2")]),
+    f("Max", "the greatest of the arguments").numeric(&integers::MAX).whole_lists().run(Exact, |cx, a| integers::extreme(cx, a, true)).examples(&[("Max[1,Pi,3]", "Pi"), ("Max[{1,{5}},2]", "5")]),
+    f("Min", "the least of the arguments").numeric(&integers::MIN).whole_lists().run(Exact, |cx, a| integers::extreme(cx, a, false)).examples(&[("Min[{1,Pi},3]", "1")]),
     f("GCD", "the greatest common divisor").attrs(LISTABLE | NUMERIC).run(Exact, |cx, a| integers::divisors(cx, a, true)).examples(&[("GCD[12,18]", "6")]),
     f("LCM", "the least common multiple").attrs(LISTABLE | NUMERIC).run(Exact, |cx, a| integers::divisors(cx, a, false)).examples(&[("LCM[4,6]", "12")]),
     f("Factorial", "n!").args(1, 1).numeric(&integers::FACTORIAL).run(Exact, |cx, a| integers::factorial(cx, a, 0)).examples(&[("5!", "120")]),
@@ -141,8 +150,8 @@ fn list(e: &Expr) -> &[Expr] {
 fn map(cx: &mut Cx, a: &[Expr], f: &dyn Fn(&mut Cx, &Expr) -> Result<Expr, Stop>) -> R {
     Ok(Out::Done(poly::each(cx, &a[0], f)?))
 }
-fn is(a: &[Expr], h: &str) -> R {
-    Ok(Out::Done(Expr::bool(integers::is_number(a, h))))
+fn is(cx: &Cx, a: &[Expr], h: &str) -> R {
+    Ok(Out::Done(Expr::bool(integers::is_number(cx, a, h))))
 }
 /// Whoever asks for 10 digits gets 10 that are right.
 fn numbers(cx: &mut Cx, a: &[Expr]) -> R {
@@ -186,7 +195,7 @@ fn abs(cx: &mut Cx, a: &[Expr]) -> R {
     })
 }
 /// The numeric function for a head and a number of arguments, among those of this package.
-pub(crate) fn numeric(h: &Expr, n: usize) -> Option<quod_code::Func> {
+pub fn numeric(h: &Expr, n: usize) -> Option<quod_code::Func> {
     static ALL: OnceLock<HashMap<Sym, &'static Function>> = OnceLock::new();
     let all = ALL.get_or_init(|| FUNCTIONS.iter().filter(|f| f.numeric.is_some()).map(|f| (Sym::new(f.name), f)).collect());
     all.get(&h.as_sym()?).filter(|f| f.takes(n))?.numeric.map(quod_code::Func::Known)

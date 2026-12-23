@@ -88,7 +88,7 @@ fn beside(cx: &mut Cx, e: &Expr) -> Result<Option<C>, Stop> {
     if e.flags() & (flag::INFINITE | flag::OBJ) != 0 || e.as_sym().is_some_and(|s| !quod_expr::is_constant_sym(s)) {
         return Ok(None);
     }
-    let Some(c) = Constant::new(e) else { return Ok(None) };
+    let Some(c) = Constant::new(cx, e) else { return Ok(None) };
     digits::machine(cx, &c)
 }
 /// The digits a constant is needed with beside `c`, if `c` is not exact.
@@ -103,7 +103,7 @@ fn decimals(c: &C) -> Option<Option<u32>> {
 fn known(cx: &mut Cx, e: &Expr, d: Option<u32>) -> Result<Option<C>, Stop> {
     match d {
         None => beside(cx, e),
-        Some(d) => match Constant::new(e) {
+        Some(d) => match Constant::new(cx, e) {
             Some(c) => digits::decimals(cx, &c, d.saturating_add(3)),
             None => Ok(None),
         },
@@ -152,7 +152,7 @@ pub fn plus(cx: &mut Cx, v: &[Expr]) -> Result<Expr, Stop> {
             c = C::int(0);
             let mut seen = false;
             wild.retain(|e| size(e) == Size::Unknown || !std::mem::replace(&mut seen, true));
-            t.retain(|(k, e)| !digits::is_constant(&Expr::of(sym::TIMES, vec![k.expr(), e.clone()])));
+            t.retain(|(k, e)| !digits::is_constant(cx, &Expr::of(sym::TIMES, vec![k.expr(), e.clone()])));
         }
     }
     if t.len() > 1 {
@@ -197,7 +197,7 @@ pub fn plus(cx: &mut Cx, v: &[Expr]) -> Result<Expr, Stop> {
     Ok(one_or(sym::PLUS, r, 0))
 }
 /// `k e`, for an `e` that is no number and has none in front.
-fn times_number(k: C, e: Expr) -> Expr {
+pub(super) fn times_number(k: C, e: Expr) -> Expr {
     if k.is(1) {
         return e;
     }
@@ -442,7 +442,7 @@ fn unbounded(cx: &mut Cx, c: &C, roots: &[Expr], rest: &[Expr]) -> Result<Option
     let (big, small): (Vec<&Expr>, Vec<&Expr>) = rest.iter().partition(|e| e.is(sym::INFINITY) || e.is(sym::COMPLEX_INFINITY));
     let mut minus = c.re.is_neg();
     for e in &small {
-        let Some(k) = (if infinite(e) { None } else { Constant::new(e) }) else { return Ok(None) };
+        let Some(k) = (if infinite(e) { None } else { Constant::new(cx, e) }) else { return Ok(None) };
         match digits::sign(&k) {
             Some(s) => minus ^= s < 0,
             None => return Ok(None),
@@ -613,7 +613,7 @@ fn power_of(cx: &mut Cx, b: &Expr, x: &Expr) -> Result<Option<Expr>, Stop> {
     }
     // 0^x is 0 to the right of the imaginary axis, infinite to the left, and nothing on it.
     if b.is_int(0) && x.bloom() == 0 {
-        if let Some(z) = Constant::new(x).and_then(|c| c.enclose(200)) {
+        if let Some(z) = Constant::new(cx, x).and_then(|c| c.enclose(200)) {
             match z.re.sign() {
                 Some(s) if s > 0 => return Ok(Some(b.clone())),
                 Some(s) if s < 0 => return named(sym::COMPLEX_INFINITY),
@@ -693,7 +693,7 @@ fn power_of(cx: &mut Cx, b: &Expr, x: &Expr) -> Result<Option<Expr>, Stop> {
                 stay.push(Expr::from(-1));
             }
             Some(_) => stay.push(t.clone()),
-            None => match Constant::new(t).and_then(|c| digits::sign(&c)) {
+            None => match Constant::new(cx, t).and_then(|c| digits::sign(&c)) {
                 Some(1) => out.push(t.clone()),
                 _ => stay.push(t.clone()),
             },
@@ -713,9 +713,9 @@ fn power_of(cx: &mut Cx, b: &Expr, x: &Expr) -> Result<Option<Expr>, Stop> {
 fn endless(cx: &mut Cx, b: &Expr, x: &Expr) -> Result<Option<Expr>, Stop> {
     let named = |s| Ok(Some(Expr::symbol(s)));
     let zero = || Ok(Some(Expr::from(0)));
-    let sign = |e: &Expr| N::of(e).map(|n| if n.is_zero() { 0 } else if n.is_neg() { -1 } else { 1 }).or_else(|| digits::sign(&Constant::new(e)?));
+    let sign = |cx: &Cx, e: &Expr| N::of(e).map(|n| if n.is_zero() { 0 } else if n.is_neg() { -1 } else { 1 }).or_else(|| digits::sign(&Constant::new(cx, e)?));
     match (size(b), size(x)) {
-        (Size::Up | Size::Around, Size::Finite) => match sign(x) {
+        (Size::Up | Size::Around, Size::Finite) => match sign(cx, x) {
             Some(1) => Ok(Some(b.clone())),
             Some(-1) => zero(),
             _ => Ok(None),
@@ -727,12 +727,13 @@ fn endless(cx: &mut Cx, b: &Expr, x: &Expr) -> Result<Option<Expr>, Stop> {
             _ => Ok(None),
         },
         (Size::Finite, s @ (Size::Up | Size::Down)) => {
-            let Some(p) = sign(b) else { return Ok(None) };
+            let Some(p) = sign(cx, b) else { return Ok(None) };
             if p == 0 {
                 return if s == Size::Up { zero() } else { named(sym::COMPLEX_INFINITY) };
             }
             let m = if p > 0 { b.clone() } else { times(cx, &[Expr::from(-1), b.clone()])? };
-            let grows = match sign(&plus(cx, &[m, Expr::from(-1)])?) {
+            let less = plus(cx, &[m, Expr::from(-1)])?;
+            let grows = match sign(cx, &less) {
                 Some(0) => return named(sym::INDETERMINATE),
                 Some(k) => (k > 0) == (s == Size::Up),
                 None => return Ok(None),

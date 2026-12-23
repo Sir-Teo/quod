@@ -231,7 +231,7 @@ let n = if v[1].is(sym::I) { 2 } else { 1 };
             let r = abs(cx, &r)?.unwrap_or_else(|| Expr::fn1(sym::ABS, r));
             return times(cx, &[m, r]).map(Some);
         }
-        let known: Vec<bool> = v.iter().map(|t| is_constant_root(t) || Constant::new(t).and_then(|c| digits::sign(&c)).is_some() || t.args_if(sym::POWER).is_some_and(|a| a[0].is(sym::E))).collect();
+        let known: Vec<bool> = v.iter().map(|t| is_constant_root(t) || Constant::new(cx, t).and_then(|c| digits::sign(&c)).is_some() || t.args_if(sym::POWER).is_some_and(|a| a[0].is(sym::E))).collect();
         if known.contains(&true) {
             let (mut out, mut stay) = (vec![], vec![]);
             for (t, k) in v.iter().zip(known) {
@@ -244,7 +244,7 @@ let n = if v[1].is(sym::I) { 2 } else { 1 };
             return times(cx, &out).map(Some);
         }
     }
-    if digits::is_constant(e) {
+    if digits::is_constant(cx, e) {
         if let Some((x, y)) = parts(cx, e)? {
             if !y.is_int(0) {
                 let (u, v) = (raise(cx, &x, &2.into())?, raise(cx, &y, &2.into())?);
@@ -306,7 +306,7 @@ pub(super) fn part(cx: &mut Cx, h: &str, a: &[Expr]) -> R {
         return match &c {
             Some(c) if c.is_zero() => cx.refuse(Kind::Undefined, "0 has no angle"),
             Some(c) if !c.is_exact() && !c.is_real() => Ok(digits::inexact(cx, &call(h, x.clone()))?.map_or(Out::Same, |c| Out::Done(c.expr()))),
-            _ if c.is_none() && !digits::is_constant(x) && !plain(x) => Ok(Out::Same),
+            _ if c.is_none() && !digits::is_constant(cx, x) && !plain(x) => Ok(Out::Same),
             _ => Ok(match angle(cx, x)? {
                 Some(v) if v.args() != a => {
                     cx.needs(x, &[])?;
@@ -340,7 +340,7 @@ pub(super) fn part(cx: &mut Cx, h: &str, a: &[Expr]) -> R {
             _ => Out::Same,
         });
     }
-    if plain(x) || digits::is_constant(x) {
+    if plain(x) || digits::is_constant(cx, x) {
         if let Some((u, v)) = parts(cx, x)? {
             let v = if h == "Re" { u } else { v };
             cx.needs(x, std::slice::from_ref(&v))?;

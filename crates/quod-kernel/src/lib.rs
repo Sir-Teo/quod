@@ -14,7 +14,7 @@ mod language;
 mod prov;
 mod record;
 pub mod registry;
-pub use arithmetic::arith;
+pub use arithmetic::{arith, numeric};
 pub use assume::facts::{Assumptions, Fact, Truth};
 pub use cx::{Cx, Stop};
 pub use language::eval::Kernel;

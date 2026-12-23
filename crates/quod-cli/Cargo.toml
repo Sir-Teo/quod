@@ -8,6 +8,8 @@ license.workspace = true
 [dependencies]
 quod-expr.workspace = true
 quod-engine.workspace = true
+quod-kernel.workspace = true
+quod-bridge.workspace = true
 
 [[bin]]
 name = "quod"

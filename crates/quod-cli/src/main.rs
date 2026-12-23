@@ -1,5 +1,6 @@
 //! quod: ask one question, run a script, or start an interactive session.
 #![forbid(unsafe_code)]
+mod kernel;
 use quod_engine::answer::{answer, to_json, Answer, Grade};
 use quod_engine::diff::Step;
 use quod_engine::Engine;
@@ -17,7 +18,7 @@ const HELP: &str = "quod: exact mathematics with checked answers
 Grades: [proved] an exact check succeeded, [checked] numerical evidence agrees,
 [unverified] no independent check was made.";
 
-struct Style(bool);
+pub(crate) struct Style(bool);
 impl Style {
     fn paint(&self, code: &str, t: &str) -> String {
         if self.0 { format!("\x1b[{code}m{t}\x1b[0m") } else { t.to_string() }
@@ -108,7 +109,11 @@ fn run() -> i32 {
         return 0;
     }
     let (json, batch, file, with_steps) = (take("--json"), take("--batch"), take("--file"), take("--steps"));
+    let (new, timing) = (take("--kernel"), take("--timing"));
     let st = Style(std::io::stdout().is_terminal() && std::env::var_os("NO_COLOR").is_none());
+    if new {
+        return kernel::run(&st, &args, json, batch, file, timing);
+    }
     let mut en = Engine::new();
     if batch {
         for l in std::io::stdin().lock().lines().map_while(Result::ok) {

@@ -268,8 +268,8 @@ fn sources_follow_values() {
 fn slopes_agree() {
     let r = Registry::new(&[]).unwrap();
     let mut n = 0;
-    // Steps, and functions of the two parts of a complex number, which have no complex slope; the slope of n! is no formula here yet.
-    let none = ["Arg", "Ceiling", "Conjugate", "Factorial", "Floor", "Gamma", "Im", "IntegerPart", "Re", "Round", "Sign"];
+    // Steps, the greatest of several numbers, and functions of the two parts of a complex number, which have no complex slope; the slope of n! is no formula here yet.
+    let none = ["Arg", "Ceiling", "Conjugate", "Factorial", "Floor", "FractionalPart", "Gamma", "Im", "IntegerPart", "Max", "Min", "Re", "Round", "Sign"];
     let known = |h: &quod_expr::Expr, n: usize| r.numeric(h, n);
     let arg = |x: &str| vec![quod_expr::parse(x).unwrap()];
     for (f, g) in r.all().filter_map(|f| Some((f, r.numeric(&quod_expr::Expr::sym(f.name()), 1)?))) {

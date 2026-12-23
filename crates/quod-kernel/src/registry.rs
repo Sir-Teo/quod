@@ -81,6 +81,9 @@ pub enum Found {
     Proved(Expr, Proof),
     /// `Basis::Exact` counts as `Unchecked` here.
     Weak(Expr, Basis),
+    /// Another question that has the same answer by definition: this one with its arguments worked out, or
+    /// `D[D[f, x], y]` for `D[f, x, y]`. It is evaluated, and what it rests on is what the answer rests on.
+    Again(Expr),
 }
 pub type Run = fn(&mut Cx, &[Expr]) -> Result<Out, Stop>;
 /// Gets the head, `F[data]`, and the arguments of `F[data][arguments]`.
@@ -114,6 +117,7 @@ pub struct Function {
     pub(crate) numeric: Option<&'static dyn quod_code::Numeric>,
     pub(crate) on_head: Option<OnHead>,
     pub(crate) binds: Option<fn(&[Expr]) -> Vec<Expr>>,
+    pub(crate) nearly: bool,
     pub(crate) domain: &'static str,
     pub(crate) revision: u32,
 }
@@ -124,14 +128,16 @@ macro_rules! setters {
 }
 impl Function {
     pub const fn new(name: &'static str, usage: &'static str) -> Function {
-        Function { name, usage, examples: &[], attrs: attr::PROTECTED, arity: (0, usize::MAX), imp: Imp::Inert, derivative: &[], numeric: None, on_head: None, binds: None, domain: "", revision: 1 }
+        Function { name, usage, examples: &[], attrs: attr::PROTECTED, arity: (0, usize::MAX), imp: Imp::Inert, derivative: &[], numeric: None, on_head: None, binds: None, nearly: false, domain: "", revision: 1 }
     }
     setters! {
         /// Input and output; every one is a test.
         examples: &'static [(&'static str, &'static str)],
-        /// Partial derivative in each argument, as pure functions: `["Cos[#]&"]`.
+        /// Partial derivative in each argument, as pure functions: `["Cos[#]&"]`, and `"None"` where there is no formula.
+        /// They speak about calls with as many arguments as there are entries.
         derivative: &'static [&'static str],
         /// Where the value is defined, as a pure predicate in the arguments: `"# != 0 &"`. Empty means everywhere.
+        /// It speaks about calls with as many arguments as its last slot says.
         domain: &'static str,
         /// Raise it whenever an answer may differ from what earlier versions gave.
         revision: u32,
@@ -162,6 +168,11 @@ impl Function {
         self.attrs |= attr::LISTABLE | attr::NUMERIC;
         self
     }
+    /// It takes lists as they are, not element by element, although it has a numeric form: `Max`.
+    pub const fn whole_lists(mut self) -> Function {
+        self.attrs &= !attr::LISTABLE;
+        self
+    }
     /// What `F[data][x]` does, where `F` is this function: values that are functions themselves.
     pub const fn on_head(mut self, f: OnHead) -> Function {
         self.on_head = Some(f);
@@ -171,6 +182,12 @@ impl Function {
     /// Where the arguments are undefined then is not a condition on the answer if it mentions them.
     pub const fn binds(mut self, f: fn(&[Expr]) -> Vec<Expr>) -> Function {
         self.binds = Some(f);
+        self
+    }
+    /// The answer is the same if the arguments have no value for finitely many values of the variables that `binds` names:
+    /// an integral, or a limit.
+    pub const fn nearly(mut self) -> Function {
+        self.nearly = true;
         self
     }
     pub(crate) const fn core(mut self) -> Function {
@@ -195,6 +212,12 @@ impl Function {
     }
     pub fn derivatives(&self) -> &'static [&'static str] {
         self.derivative
+    }
+    pub fn domain_text(&self) -> &'static str {
+        self.domain
+    }
+    pub fn numbers(&self) -> Option<&'static dyn quod_code::Numeric> {
+        self.numeric
     }
     pub(crate) fn takes(&self, n: usize) -> bool {
         self.arity.0 <= n && n <= self.arity.1
@@ -223,7 +246,10 @@ pub struct Package {
 
 struct Entry {
     f: Function,
-    domain: Option<Expr>,
+    /// With the number of arguments it is about.
+    domain: Option<(Expr, usize)>,
+    /// Asked where `f` leaves the call as it is or does not take that many arguments.
+    behind: Option<Function>,
 }
 /// Built once and then shared read-only between kernels and threads.
 #[derive(Default)]
@@ -238,9 +264,17 @@ type Group = [Option<Box<Entry>>; 64];
 impl Registry {
     /// The packages of this crate, and `more`.
     pub fn new(more: &[Package]) -> Result<Arc<Registry>, String> {
-        let packages = [crate::PACKAGES, more].concat();
+        Registry::backed(more, &[])
+    }
+    /// As `new`. The functions of `backing` step behind those of the same name: they are asked where the others have
+    /// nothing to say, and lend them the numeric form, derivative and domain that they lack. So an older implementation
+    /// stays in use exactly as far as nothing has replaced it.
+    pub fn backed(more: &[Package], backing: &[Package]) -> Result<Arc<Registry>, String> {
+        let packages = [crate::PACKAGES, more, backing].concat();
+        let first = packages.len() - backing.len();
         let mut r = Registry::default();
-        for p in &packages {
+        let mut lent = std::collections::HashSet::new();
+        for (k, p) in packages.iter().enumerate() {
             r.packages.push((p.name, p.version));
             for f in p.functions {
                 let id = Sym::new(f.name).id();
@@ -249,10 +283,34 @@ impl Registry {
                 }
                 let read = |s: &str| quod_expr::parse(s).map_err(|e| format!("{}: {s}: {}", f.name, e.msg));
                 let domain = if f.domain.is_empty() { None } else { Some(read(f.domain)?) };
+                let last = |d: &Expr| {
+                    let mut n = 0;
+                    d.visit(&mut |t| {
+                        n = n.max(t.args_if(sym::SLOT).and_then(|s| s.first()?.as_i64()).unwrap_or(0));
+                        true
+                    });
+                    n as usize
+                };
+                let domain = domain.map(|d| (last(&d), d)).map(|(n, d)| (d, n));
                 f.derivative.iter().try_for_each(|d| read(d).map(drop))?;
                 let place = &mut r.by_id[id / 64].get_or_insert_with(|| Box::new([const { None }; 64]))[id % 64];
-                if place.replace(Box::new(Entry { f: *f, domain })).is_some() {
-                    return Err(format!("{} is defined twice, the second time by {}", f.name, p.name));
+                let again = k >= first && !lent.insert(f.name);
+                match place {
+                    None => *place = Some(Box::new(Entry { f: *f, domain, behind: None })),
+                    Some(e) if k >= first && !again => {
+                        e.behind = Some(*f);
+                        if let (None, Some(n)) = (e.f.numeric, f.numeric) {
+                            // The number form alone: that `Max` takes lists whole is for the function in front to say.
+                            e.f.numeric = Some(n);
+                        }
+                        if e.f.derivative.is_empty() {
+                            e.f.derivative = f.derivative;
+                        }
+                        if e.domain.is_none() {
+                            (e.f.domain, e.domain) = (f.domain, domain);
+                        }
+                    }
+                    _ => return Err(format!("{} is defined twice, the second time by {}", f.name, p.name)),
                 }
             }
         }
@@ -276,13 +334,20 @@ impl Registry {
     pub fn get(&self, s: Sym) -> Option<&Function> {
         self.entry(s).map(|e| &e.f)
     }
+    /// What to ask where the function has nothing to say to `n` arguments.
+    #[inline]
+    pub(crate) fn behind(&self, s: Sym, n: usize) -> Option<&Function> {
+        self.entry(s)?.behind.as_ref().filter(|f| f.takes(n))
+    }
+    /// Does it look for an answer, so that a call left standing means that none was found?
+    pub(crate) fn searches(&self, s: Sym) -> bool {
+        self.entry(s).is_some_and(|e| [Some(&e.f), e.behind.as_ref()].into_iter().flatten().any(|f| matches!(f.imp, Imp::Search(..))))
+    }
     /// Where the call of `s` with these arguments is defined.
     pub(crate) fn domain(&self, s: Sym, args: &[Expr]) -> Option<Expr> {
         let e = self.entry(s)?;
-        let body = e.domain.as_ref()?.args().first()?;
-        if !e.f.takes(args.len()) {
-            return None;
-        }
+        let (d, n) = e.domain.as_ref()?;
+        let body = d.args().first().filter(|_| *n == args.len())?;
         let slot = |t: &Expr| t.args_if(sym::SLOT)?.first()?.as_i64().and_then(|k| args.get(usize::try_from(k - 1).ok()?)).cloned();
         Some(body.rebuild_with(&slot, &mut |e| e))
     }

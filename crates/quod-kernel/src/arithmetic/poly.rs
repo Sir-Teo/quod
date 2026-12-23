@@ -2,8 +2,8 @@
 //!
 //! Everything that is no sum, product or whole power counts as a variable. Fractional powers do too, but the finest one is
 //! taken, so that `x` is the square of `Sqrt[x]` here, `E^(2 x)` that of `E^x`, and `I` a root of -1.
-use super::arith::{plus, power, split, times};
-use super::number::C;
+use super::arith::{self, plus, power, split, times};
+use super::number::{C, N};
 use crate::registry::Out;
 use crate::{Cx, Kind, Stop};
 use quod_expr::{flag, sym, Expr, Sym};
@@ -260,6 +260,9 @@ pub(crate) fn expand(cx: &mut Cx, e: &Expr) -> Result<Expr, Stop> {
         cx.spend(0)?;
         if let Some(p) = p {
             let _room = cx.reserve(200 * p.len() as u64)?;
+            if g.all().iter().all(|x| x.as_sym().is_some_and(|s| !quod_expr::is_constant_sym(s))) {
+                return monomials(cx, &p, g.all());
+            }
             let mut out = Vec::with_capacity(p.len());
             for (m, c) in p.terms() {
                 cx.spend(16)?;
@@ -276,6 +279,41 @@ pub(crate) fn expand(cx: &mut Cx, e: &Expr) -> Result<Expr, Stop> {
     }
     let v = spread(cx, e)?;
     plus(cx, &v)
+}
+/// A polynomial in names, written down. No two of its terms are alike and none has a rule, so nothing is left to work out.
+fn monomials(cx: &mut Cx, p: &Poly, names: &[Expr]) -> Result<Expr, Stop> {
+    let mut order: Vec<usize> = (0..names.len()).collect();
+    order.sort_by(|i, j| quod_expr::cmp(&names[*i], &names[*j]));
+    // The powers of each name, which the terms share.
+    let mut powers: Vec<Vec<Expr>> = names.iter().map(|x| vec![x.clone()]).collect();
+    let (mut number, mut out) = (None, Vec::with_capacity(p.len()));
+    for (m, c) in p.terms() {
+        cx.spend(400 + 100 * names.len() as u64)?;
+        let mut f = vec![];
+        for &k in &order {
+            let n = m.get(k).copied().unwrap_or(0) as usize;
+            if n == 0 {
+                continue;
+            }
+            let known = &mut powers[k];
+            for j in known.len()..n.min(1000) {
+                known.push(Expr::fn2(sym::POWER, names[k].clone(), Expr::from(j as i64 + 1)));
+            }
+            f.push(known.get(n - 1).cloned().unwrap_or_else(|| Expr::fn2(sym::POWER, names[k].clone(), Expr::from(n as i64))));
+        }
+        match f.len() {
+            0 => number = Some(Expr::rat(c.clone())),
+            1 => out.push((c, f.remove(0))),
+            _ => out.push((c, Expr::of(sym::TIMES, f))),
+        }
+    }
+    out.sort_by(|a, b| quod_expr::cmp(&a.1, &b.1));
+    let mut v: Vec<Expr> = number.into_iter().chain(out.into_iter().map(|(c, e)| arith::times_number(C::real(N::Exact(c.clone())), e))).collect();
+    Ok(match v.len() {
+        0 => Expr::from(0),
+        1 => v.remove(0),
+        _ => Expr::of(sym::PLUS, v),
+    })
 }
 /// The terms of the product, one by one, for numbers that are not exact.
 fn spread(cx: &mut Cx, e: &Expr) -> Result<Vec<Expr>, Stop> {
@@ -534,6 +572,10 @@ fn solve(mut m: Vec<Vec<Poly>>) -> Option<(Vec<Poly>, Poly)> {
         m.swap(k, r);
         let row = m[k].clone();
         for (i, line) in m.iter_mut().enumerate().filter(|x| x.0 != k) {
+            // Most of the numbers are short, and then this is the greater part of the work.
+            if !work::spend(200 * n as u64) {
+                return None;
+            }
             let f = line[k].clone();
             for j in 0..=n {
                 if j == k || j < k && j != i {

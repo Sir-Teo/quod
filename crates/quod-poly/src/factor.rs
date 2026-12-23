@@ -376,7 +376,15 @@ fn factor_z(f: &Z) -> (Vec<Z>, bool) {
     let mut best: Option<(u64, Vec<P>)> = None;
     let mut p = Int::from(1i64 << 30);
     let mut tries = 0;
-    while tries < 4 {
+    loop {
+        // A stopped computation knows nothing about the factors it has, nor that `f` is squarefree. If it is not, no
+        // prime will do.
+        if work::stopped() {
+            return (vec![f.clone()], false);
+        }
+        if tries == 4 {
+            break;
+        }
         p = prime::next_prime(&p).expect("primes of one word are always found");
         let q = p.to_u64().unwrap();
         let g = to_p(f, q);

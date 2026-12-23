@@ -435,7 +435,7 @@ pub(super) fn power_expand(cx: &mut Cx, e: &Expr, logs_only: bool, sure: bool) -
         let (mut out, mut open, mut number) = (vec![], vec![], vec![]);
         for t in b.args_if(sym::TIMES).unwrap_or(std::slice::from_ref(&b)) {
             let (x, k) = match t.args_if(sym::POWER) {
-                _ if super::digits::is_constant(t) => {
+                _ if super::digits::is_constant(cx, t) => {
                     number.push(t.clone());
                     continue;
                 }
@@ -481,7 +481,7 @@ pub(super) fn power_expand(cx: &mut Cx, e: &Expr, logs_only: bool, sure: bool) -
     // Is there something to take apart?
     let apart = |b: &Expr| b.args_if(sym::TIMES).is_some() || b.args_if(sym::POWER).is_some();
     walk(cx, e, &mut |cx, t| match (t.head_sym(), t.args()) {
-        (Some(sym::POWER), [b, x]) if !logs_only && x.as_int().is_none() && !super::digits::is_constant(b) && apart(b) => {
+        (Some(sym::POWER), [b, x]) if !logs_only && x.as_int().is_none() && !super::digits::is_constant(cx, b) && apart(b) => {
             let f = factors(cx, b, sure)?;
             if f.len() == 1 && f[0].0 == *b {
                 return Ok(None);
@@ -497,7 +497,7 @@ pub(super) fn power_expand(cx: &mut Cx, e: &Expr, logs_only: bool, sure: bool) -
             cx.need(Expr::fn2(sym::GREATER_EQUAL, x.clone(), 0.into()))?;
             Ok(Some(x.clone()))
         }
-        (Some(sym::LOG), [b]) if !super::digits::is_constant(b) && apart(b) => {
+        (Some(sym::LOG), [b]) if !super::digits::is_constant(cx, b) && apart(b) => {
             let f = factors(cx, b, sure)?;
             if f.len() == 1 && f[0].0 == *b {
                 return Ok(None);

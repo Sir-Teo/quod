@@ -29,7 +29,7 @@ pub fn equal(a: &Expr, r: &Expr, how: &str) -> Verdict {
             return if v.contains_zero() {
                 Verdict::checked("Agrees with a separate evaluation of the input to more than 80 digits")
             } else {
-                Verdict::unverified("A separate evaluation disagrees with this result, so do not rely on it")
+                Verdict::against("A separate evaluation disagrees with this result, so do not rely on it")
             };
         }
     }
@@ -60,14 +60,14 @@ fn same_atoms(a: &Expr, b: &Expr) -> bool {
     };
     list(a) == list(b)
 }
-fn conj(e: &Expr) -> Vec<Expr> {
+pub fn conj(e: &Expr) -> Vec<Expr> {
     e.args_of("List").or(e.args_of("And")).map_or(vec![e.clone()], |v| v.to_vec())
 }
 /// lhs - rhs, left for the checker to work out.
-fn difference(q: &Expr) -> Expr {
+pub fn difference(q: &Expr) -> Expr {
     q.args_of("Equal").filter(|a| a.len() == 2).map_or(q.clone(), |a| Expr::call("Subtract", a.to_vec()))
 }
-fn put_raw(e: &Expr, rules: &[Expr]) -> Expr {
+pub fn put_raw(e: &Expr, rules: &[Expr]) -> Expr {
     rules.iter().fold(e.clone(), |g, t| g.subst_raw(&t.args()[0], &t.args()[1]))
 }
 fn put(e: &Expr, rules: &[Expr]) -> Expr {
@@ -217,7 +217,7 @@ pub fn verify(q: &Question, r: &Expr, out: &mut Answer) -> Verdict {
                 Some((b, p)) if r.is_sym(if b { "True" } else { "False" }) => {
                     Verdict::proved(p, if b { "Decided by a deterministic primality test" } else { "A witness shows that the number is composite" })
                 }
-                Some(_) => Verdict::unverified("The checker's own test disagrees with this result, so do not rely on it"),
+                Some(_) => Verdict::against("The checker's own test disagrees with this result, so do not rely on it"),
                 None if !r.is_sym("True") => no_luck(),
                 None if prime::certify(n) == Some(true) => Verdict::checked("A primality certificate was found; the checker cannot read those yet"),
                 None => Verdict::checked("Passes the Baillie-PSW primality test, which is not a proof at this size"),
@@ -273,7 +273,7 @@ fn definite(h: &str, typed: &Expr, f0: &Expr, x: &Expr, p: &Expr, t: &Expr, r: &
     let Some(v) = numeric::eval(r, &[]) else { return no_luck() };
     let gap = v.add(q.val.scale(-1.0)).abs();
     if gap > 1e-9 * q.mass + 4.0 * q.err {
-        return Verdict::unverified("A separate numerical integration gives a different value, so do not rely on this");
+        return Verdict::against("A separate numerical integration gives a different value, so do not rely on this");
     }
     if exact {
         return Verdict::checked("Numerical integration by a separate method gives the same value");
@@ -318,7 +318,7 @@ fn limit_verdict(f0: &Expr, x: &Expr, p: &Expr, side: Side, r: &Expr, out: &mut 
         Evidence::Against(_) => {
             out.words = Some("This limit could not be determined".into());
             out.result = None;
-            Verdict::none("A value was found, but numbers close to the point contradict it")
+            Verdict::none("A value was found, but numbers close to the point contradict it").contradicted()
         }
         Evidence::Unclear => Verdict::unverified("Found by comparing growth rates (Gruntz's algorithm); the numerical test was inconclusive"),
     }
@@ -399,7 +399,7 @@ fn solutions(h: &str, typed: &Expr, e: &Expr, rest: &[Expr], r: &Expr, out: &mut
     let mut proofs = vec![];
     for t in r.args() {
         for q in &eqs {
-            let one = if relation(q) { holds(&put_raw(q, t.args())) } else { satisfies(q, t.args(), &c1, out) };
+            let one = if relation(q) { holds(&put_raw(q, t.args())) } else { satisfies(q, t.args(), out) };
             match one {
                 Some(p) => proofs.push(p),
                 None => {
@@ -436,35 +436,36 @@ fn holds(q: &Expr) -> Option<Proof> {
     }).collect();
     Proof::all(ps?)
 }
-/// Does the solution, a list of rules, make the residual zero?
-fn satisfies(q: &Expr, rules: &[Expr], c1: &Expr, out: &mut Answer) -> Option<Proof> {
-    let res = &solve::residual(q);
-    if let Some(p) = check::zero(&put_raw(&difference(q), rules)).or_else(|| check::zero(&put(res, rules))) {
-        return Some(p);
-    }
+/// What a list of rules has to satisfy to be a solution of `q`: any one of these lists of equations is enough.
+pub fn goals(q: &Expr, rules: &[Expr]) -> Vec<Vec<(Expr, Expr)>> {
+    let (res, zero, c1) = (&solve::residual(q), i(0), Expr::call("C", vec![i(1)]));
+    let mut out = vec![vec![(put_raw(&difference(q), rules), zero.clone())], vec![(put(res, rules), zero.clone())]];
     // Families r + C[1] p: the base value works, and shifting x by p changes nothing.
-    let [rule] = rules else { return None };
-    let (x, t) = (&rule.args()[0], &rule.args()[1]);
-    if !t.contains(c1) {
-        return None;
+    if let [rule] = rules {
+        let (x, t) = (&rule.args()[0], &rule.args()[1]);
+        if t.contains(&c1) {
+            let base = subst(t, &c1, &zero);
+            let p = sp::expand(&sub(&subst(t, &c1, &i(1)), &base));
+            // Members of a family can hit a zero of the denominator, so the numerator is tested and a condition says so
+            let (top, den) = sp::numden(res);
+            let g = if den.contains(x) { top } else { res.clone() };
+            out.push(vec![(t.clone(), add(&base, &mul(&c1, &p))), (subst(&g, x, &base), zero), (g.subst_raw(x, &add(x, &p)), g)]);
+        }
     }
-    let base = subst(t, c1, &i(0));
-    let p = sp::expand(&sub(&subst(t, c1, &i(1)), &base));
-    let linear = check::equal(t, &add(&base, &mul(c1, &p)))?;
-    let shift = add(x, &p);
-    // Members of a family can hit a zero of the denominator, so test the numerator and say so
-    let (top, den) = sp::numden(res);
-    let g = if den.contains(x) {
+    out
+}
+fn satisfies(q: &Expr, rules: &[Expr], out: &mut Answer) -> Option<Proof> {
+    let prove = |g: &Vec<(Expr, Expr)>| Proof::all(g.iter().map(|(a, b)| if b.is_int(0) { check::zero(a) } else { check::equal(a, b) }).collect::<Option<_>>()?);
+    let (k, p) = goals(q, rules).iter().enumerate().find_map(|(k, g)| Some((k, prove(g)?)))?;
+    let den = sp::numden(&solve::residual(q)).1;
+    if k == 2 && den.contains(&rules[0].args()[0]) {
         for c in tidy_condition(&Expr::call("Unequal", vec![den, i(0)])) {
             if !out.conditions.contains(&c) {
                 out.conditions.push(c);
             }
         }
-        top
-    } else {
-        res.clone()
-    };
-    Proof::all(vec![linear, check::zero(&subst(&g, x, &base))?, check::equal(&g.subst_raw(x, &shift), &g)?])
+    }
+    Some(p)
 }
 /// Shows that these are all the roots of a polynomial equation by multiplying out the factors.
 fn every_root(res: &Expr, x: &Expr, roots: &[Expr]) -> Option<Proof> {
@@ -519,7 +520,7 @@ fn sum(f0: &Expr, k: &Expr, lo: &Expr, hi: &Expr, r: &Expr, out: &mut Answer) ->
     }
     match (numeric::sum_infinite(f0, k, l), numeric::real(r)) {
         (Ok(q), Some(v)) if (v - q.val.re).abs() <= 10.0 * q.err + 1e-8 * q.mass => Verdict::checked("Adding the terms numerically, with an estimate of the tail, gives the same value"),
-        (Ok(_), Some(_)) => Verdict::unverified("Adding the terms numerically gives a different value, so do not rely on this"),
+        (Ok(_), Some(_)) => Verdict::against("Adding the terms numerically gives a different value, so do not rely on this"),
         (Err(e), _) => {
             out.notes.push(e.reason(k));
             no_luck()
@@ -528,6 +529,24 @@ fn sum(f0: &Expr, k: &Expr, lo: &Expr, hi: &Expr, r: &Expr, out: &mut Answer) ->
     }
 }
 
+/// What has to be 0 if the solution {y[x] -> f} satisfies `q`, which mentions `y` as a function.
+pub fn ode_goal(q: &Expr, y: &Expr, x: &Expr, solution: &Expr) -> Option<Expr> {
+    plug(&difference(q), y, x, solution.args().first()?.args().get(1)?)
+}
+/// y[p] and y^(n)[p], for any p, from the formula for y[x] and the checker's differentiator
+fn plug(e: &Expr, y: &Expr, x: &Expr, sol: &Expr) -> Option<Expr> {
+    let Node::Fn(h, a) = e.node() else { return Some(e.clone()) };
+    if h == y {
+        return Some(sol.subst_raw(x, a.first()?));
+    }
+    if let Node::Fn(d, g) = h.node() {
+        if d.head_name() == Some("Derivative") && g.first() == Some(y) {
+            let n = d.args().first()?.as_i64()?;
+            return Some((0..n).try_fold(sol.clone(), |t, _| check::diff(&t, x))?.subst_raw(x, a.first()?));
+        }
+    }
+    Some(Expr::apply(h.clone(), a.iter().map(|t| plug(t, y, x, sol)).collect::<Option<_>>()?))
+}
 fn differential(typed: &Expr, e: &Expr, y: &Expr, x: &Expr, r: &Expr, out: &mut Answer) -> Verdict {
     let y0 = if let Node::Fn(h, _) = y.node() { h.clone() } else { y.clone() };
     let Some(sol) = ode::with_conditions(&conj(e), &y0, x) else { return no_check() };
@@ -541,24 +560,9 @@ fn differential(typed: &Expr, e: &Expr, y: &Expr, x: &Expr, r: &Expr, out: &mut 
     if !sol.complete {
         out.notes.push("There may be other solutions.".into());
     }
-    // y[p] and y^(n)[p], for any p, from the formula for y[x] and the checker's differentiator
-    fn plug(e: &Expr, y: &Expr, x: &Expr, sol: &Expr) -> Option<Expr> {
-        let Node::Fn(h, a) = e.node() else { return Some(e.clone()) };
-        if h == y {
-            return Some(sol.subst_raw(x, a.first()?));
-        }
-        if let Node::Fn(d, g) = h.node() {
-            if d.head_name() == Some("Derivative") && g.first() == Some(y) {
-                let n = d.args().first()?.as_i64()?;
-                return Some((0..n).try_fold(sol.clone(), |t, _| check::diff(&t, x))?.subst_raw(x, a.first()?));
-            }
-        }
-        Some(Expr::apply(h.clone(), a.iter().map(|t| plug(t, y, x, sol)).collect::<Option<_>>()?))
-    }
     let eqs = if conj(typed).len() == conj(e).len() { conj(typed) } else { conj(e) };
     let ps: Option<Vec<Proof>> = r.args().iter().flat_map(|s| eqs.iter().map(move |q| (s, q))).map(|(s, q)| {
-        let f0 = s.args().first()?.args().get(1)?;
-        let g = plug(&difference(q), &y0, x, f0)?;
+        let g = ode_goal(q, &y0, x, s)?;
         check::zero(&g).or_else(|| check::zero(&canon(&g)))
     }).collect();
     match ps.and_then(Proof::all) {
