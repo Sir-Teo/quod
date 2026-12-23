@@ -1,5 +1,5 @@
 //! What a built-in function may do.
-use crate::facts::{Assumptions, Truth};
+use crate::assume::facts::{Assumptions, Truth};
 use crate::prov::{given, Basis, Cond, Prov, Why};
 use crate::record::Step;
 use crate::registry::Registry;

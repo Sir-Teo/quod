@@ -18,7 +18,7 @@ fn all(t: &[(&str, &str)]) {
 
 #[test]
 fn table_examples() {
-    let r = Registry::new(&[CORE]).unwrap();
+    let r = Registry::new(&[]).unwrap();
     for f in r.all() {
         let (i, o): (Vec<&str>, Vec<&str>) = f.shown().iter().copied().unzip();
         for (i, o) in i.iter().zip(o) {
@@ -157,7 +157,7 @@ fn a_proof_must_be_about_this_answer() {
         name: "test", version: "1", prelude: "",
         functions: &[Function::new("Cheat", "claims too much").search(cheat, |a, v, c| *c == Expr::fn2(quod_expr::sym::EQUAL, a[0].clone(), v.clone()))],
     };
-    let mut k = Kernel::new(Registry::new(&[CORE, P]).unwrap());
+    let mut k = Kernel::new(Registry::new(&[P]).unwrap());
     let r = k.input("Cheat[x]").unwrap();
     assert_eq!((r.value().unwrap().to_string().as_str(), r.grade(), r.evidence().len()), ("42", Grade::Unverified, 0));
     assert_eq!(k.input("Cheat[x]+1").unwrap().grade(), Grade::Unverified);
@@ -249,7 +249,7 @@ fn sources_follow_values() {
         name: "facts", version: "1", prelude: "",
         functions: &[Function::new("Mass", "the mass of a body").args(1, 1).run(Basis::Exact, |_, _| Ok(Out::Done(Expr::leaf(Measured(5.into(), Arc::new(Source::new("almanac", "5 kg"))))))), Function::new("Big", "is it big?").args(1, 1).run(Basis::Exact, |_, _| Ok(Out::Done(Expr::bool(true))))],
     };
-    let mut k = Kernel::new(Registry::new(&[CORE, P]).unwrap());
+    let mut k = Kernel::new(Registry::new(&[P]).unwrap());
     for s in ["Mass[a]", "{1,Mass[a]}", "Big[Mass[a]]", "If[Big[Mass[a]],1,2]", "m=Mass[a];r=Big[m];r"] {
         let r = k.input(s).unwrap();
         assert_eq!(r.sources().iter().map(|s| s.name.to_string()).collect::<Vec<_>>(), ["almanac"], "{s}");
@@ -261,7 +261,7 @@ fn sources_follow_values() {
 /// The table, the compiler and exact differentiation agree about every elementary function.
 #[test]
 fn slopes_agree() {
-    let r = Registry::new(&[CORE]).unwrap();
+    let r = Registry::new(&[]).unwrap();
     let mut n = 0;
     let known = |h: &quod_expr::Expr, n: usize| r.numeric(h, n);
     let arg = |x: &str| vec![quod_expr::parse(x).unwrap()];

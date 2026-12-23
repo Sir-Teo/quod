@@ -1,0 +1,43 @@
+# Lists, strings, associations and functions that are given functions. How to read this: ../semantics.rs
+table_restore		7	i=7	Table[i,{i,3}];i
+swap	2	{2, 1}	a=1	b=2	{a,b}={b,a}	{a,b}
+mix_table	4	{18, x, x}	Table[If[i>18,x,i],{i,20}][[18;;20]]
+listadd		{4, 6}	{1,2}+{3,4}
+listscalar		{2, 2*x}	2{1,x}
+part_neg		3	{1,2,3}[[-1]]
+part_head	4	f	f[a,b][[0]]
+part_expr		b*c	(a+b c)[[2]]
+part_all	4	{1, 3}	{{1,2},{3,4}}[[All,1]]
+setpart2	4	{{{1, x}, {3, 4}}, {{1, 2}, {3, 4}}}	m={{1,2},{3,4}}	n=m	m[[1,2]]=x	{m,n}
+setpart_real	4	6.5	v=Range[20]	v[[3]]=2.5	v[[3]]+v[[4]]
+setpart_neg	4	{1, 2, 9}	v={1,2,3}	v[[-1]]=9	v
+list_stale		{1, b}	l={a,b}	a=1	l
+list_stale2	2	{a, b}	l={a,b}	l	a=1	l	Clear[a]	l
+setpart_stale	4	{{1}, 4, {3}}	l=Table[{i},{i,3}]	l[[2]]=zz	zz=4	l
+map		{f[a], f[b]}	Map[f,{a,b}]
+mapexpr		f[a] + f[b]	f/@(a+b)
+applyexpr	4	a*b	Times@@(a+b)
+fold		f[f[x, a], b]	Fold[f,x,{a,b}]
+nestlist	4	{x, f[x], f[f[x]]}	NestList[f,x,2]
+foldlist_big		15511210043330985984000000	Fold[#1*#2&,1,Range[25]]
+map_partial		x	Map[If[#>18,x,#]&,Range[20]][[19]]
+select	4	{2, 4, 6, 8, 10}	Select[Range[10],EvenQ]
+assoc	4	2	as=<|"a"->1,"b"->2|>	as["b"]
+assoc_set	4	Association[a -> 1, b -> 2]	as=<|a->1|>	as[b]=2	as
+assoc_missing	4	Missing["KeyAbsent", z]	as=<|a->1|>	as[z]
+string	4	5	StringLength["abc"<>"de"]
+span	4	{2, 3, 4}	Range[10][[2;;4]]
+thread	4	{f[a, c], f[b, c]}	Thread[f[{a,b},c]]
+sortmix	4	{1.5, 2, "s", a, b}	Sort[{b,2,a,1.5,"s"}]
+c18	4	1	r=x/x	ToString[r]
+s2		49	q[x_]:=w[x]	l=Table[u[i],{i,100}]	u[x_]:=x^2	l[[7]]
+s3	4	3	l=Table[u[i],{i,100}]	Do[l[[k]]=uu,{k,3}]	uu=1	Total[Take[l,3]]
+v7	4	{1/2, 1, 3/2}	a=Range[50]	Do[a[[i]]=a[[i]]/2,{i,50}];Take[a,3]
+v8	4	1275	a=Range[50]	Do[a[[i+1]]=a[[i]]+a[[i+1]],{i,49}];a[[50]]
+v17	4	{2, 1.5}	Table[If[i>10,1.5,2],{i,20}][[10;;11]]
+v18		{2, 1.5}	l=Table[If[i>10,1.5,2],{i,20}]	{l[[10]],l[[11]]}
+u22	4	1	l={3,1,2}	l=Sort[l];First[l]
+p1	4	{{1}, {3}}	Position[{a,b,a},a]
+p2		1000000	Range[10^6][[-1]]
+big1		10000000	Length[Range[10^7]]
+mem4		REFUSED	l={1};While[True,l=Join[l,l]]

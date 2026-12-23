@@ -1,6 +1,6 @@
 //! How another crate adds functions. docs/FOUNDATION.md walks through this file.
 use quod_expr::{sym, Expr};
-use quod_kernel::{session, Basis, Cx, Found, Function, Grade, Kernel, Kind, Out, Package, Registry, Stop, CORE};
+use quod_kernel::{session, Basis, Cx, Found, Function, Grade, Kernel, Kind, Out, Package, Registry, Stop};
 use quod_num::Rat;
 
 pub const PACKAGE: Package = Package {
@@ -41,7 +41,7 @@ fn power_rule(_: &mut Cx, a: &[Expr]) -> Result<Found, Stop> {
 
 #[test]
 fn a_package_from_outside() {
-    let reg = Registry::new(&[CORE, PACKAGE]).unwrap();
+    let reg = Registry::new(&[PACKAGE]).unwrap();
     let mut k = Kernel::new(reg.clone());
     for f in PACKAGE.functions {
         for (question, answer) in f.shown() {
@@ -56,5 +56,5 @@ fn a_package_from_outside() {
     // The condition comes from the argument, and Harmonic did not have to know about it.
     assert_eq!(k.input("Harmonic[2 x/x]").unwrap().show(), "3/2\n  valid when  x != 0");
     // Two packages may not define the same name.
-    assert!(Registry::new(&[CORE, PACKAGE, PACKAGE]).is_err());
+    assert!(Registry::new(&[PACKAGE, PACKAGE]).is_err());
 }

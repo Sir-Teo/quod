@@ -3,7 +3,7 @@
 //! The matcher holds its own state and never calls the evaluator. When a `Condition` or `PatternTest` must be
 //! evaluated it stops with `Ev::Ask` and is resumed with the answer. So matching cannot overflow the stack, cannot
 //! change definitions behind the evaluator's back, and conditions may themselves use any amount of matching.
-use crate::defs::Simple;
+use crate::language::defs::Simple;
 use quod_expr::{flag, sym, Expr, Node, Sym};
 use quod_num::work;
 use std::sync::Arc;
@@ -56,7 +56,7 @@ impl Prog {
         let names: Vec<(Sym, u32)> = g.names.iter().enumerate().map(|(i, s)| (*s, i as u32)).collect();
         for n in &mut g.nodes {
             if let P::Cond(_, t) = n {
-                *t = crate::lower::bind(t, &names);
+                *t = crate::language::lower::bind(t, &names);
             }
         }
         g

@@ -110,7 +110,7 @@ fn a_proof_with_two_arguments_says_where_it_holds() {
         Function::new("Cancel1", "").args(1, 1).search(cancel, |a, v, c| *c == Expr::fn2(sym::EQUAL, a[0].clone(), v.clone())),
         Function::new("Cancel2", "").args(2, 2).search(cancel, |a, v, c| *c == Expr::fn2(sym::EQUAL, a[0].clone(), v.clone())),
     ] };
-    let mut k = Kernel::new(Registry::new(&[CORE, P]).unwrap());
+    let mut k = Kernel::new(Registry::new(&[P]).unwrap());
     let one = k.input("Cancel1[(x^2-1)/(x-1)]").unwrap();
     let two = k.input("Cancel2[(x^2-1)/(x-1),x]").unwrap();
     assert_eq!((one.conditions().len(), one.grade()), (1, Grade::Proved));
@@ -126,7 +126,7 @@ fn proofs_are_not_reused() {
         Ok(Found::Proved(q("x+1"), P.get_or_init(|| quod_check::equal(&q("(x^2-1)/(x-1)"), &q("x+1")).unwrap()).clone()))
     }
     const P: Package = Package { name: "t", version: "1", prelude: "", functions: &[Function::new("Lazy", "").args(1, 1).search(lazy, |a, v, c| *c == Expr::fn2(sym::EQUAL, a[0].clone(), v.clone()))] };
-    let mut k = Kernel::new(Registry::new(&[CORE, P]).unwrap());
+    let mut k = Kernel::new(Registry::new(&[P]).unwrap());
     assert_ne!(k.input("Lazy[(y^2-1)/(y-1)]").unwrap().grade(), Grade::Proved);
     assert_ne!(k.input("Lazy[5]").unwrap().grade(), Grade::Proved);
 }

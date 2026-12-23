@@ -3,7 +3,7 @@
 //!
 //! A crate adds functions by exporting a `const` [`Package`]. All its fields are private to the entry and set by chained
 //! `const` methods, so a field added later breaks no crate written today.
-use crate::defs::{Defs, Serials};
+use crate::language::defs::{Defs, Serials};
 use crate::prov::Basis;
 use crate::{Cx, Kernel, Stop};
 use quod_check::Proof;
@@ -186,6 +186,15 @@ impl Function {
         self.arity
     }
 }
+/// An entry of the tables in this crate.
+pub(crate) const fn f(name: &'static str, usage: &'static str) -> Function {
+    Function::new(name, usage)
+}
+/// Changes something, and is not written yet. Left unknown it would do nothing without a word, and what follows would be
+/// wrong; so it is refused.
+pub(crate) const fn later(name: &'static str, usage: &'static str) -> Function {
+    f(name, usage).attrs(attr::HOLD_ALL | attr::ACTS).run(Basis::Exact, |cx, _| cx.refuse(crate::Kind::Unsupported, "This way of changing a definition is not part of the new kernel yet"))
+}
 #[derive(Clone, Copy)]
 pub struct Package {
     pub name: &'static str,
@@ -211,9 +220,11 @@ pub struct Registry {
 }
 type Group = [Option<Box<Entry>>; 64];
 impl Registry {
-    pub fn new(packages: &[Package]) -> Result<Arc<Registry>, String> {
+    /// The packages of this crate, and `more`.
+    pub fn new(more: &[Package]) -> Result<Arc<Registry>, String> {
+        let packages = [crate::PACKAGES, more].concat();
         let mut r = Registry::default();
-        for p in packages {
+        for p in &packages {
             r.packages.push((p.name, p.version));
             for f in p.functions {
                 let id = Sym::new(f.name).id();

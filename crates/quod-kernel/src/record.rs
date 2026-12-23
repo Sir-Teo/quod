@@ -1,5 +1,5 @@
 //! The one kind of result every screen shows: command line, notebook, answer page, link.
-use crate::eval::Kernel;
+use crate::language::eval::Kernel;
 use crate::prov::{Basis, Cond, Prov, Val, Why};
 use crate::registry::Imp;
 use crate::Refusal;

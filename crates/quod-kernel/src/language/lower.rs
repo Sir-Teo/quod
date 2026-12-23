@@ -4,7 +4,7 @@
 //! * `scopes` also gives slots to the variables of `With` and `Module` that are certain to be evaluated in this frame.
 //! * `close` puts the values back when an expression leaves the frame: into `Hold`, a closure, a definition. A name bound
 //!   inside is renamed if a value mentions it, so nothing is ever captured.
-use crate::defs::Serials;
+use crate::language::defs::Serials;
 use quod_expr::{symbol_bit, sym, Expr, Node, Sym};
 
 pub(crate) type Names = Vec<(Sym, u32)>;

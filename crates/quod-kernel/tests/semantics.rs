@@ -1,4 +1,14 @@
-//! The cases of `semantics.tsv`, which says how to read it.
+//! What evaluation has to give: the cases in the folder `semantics`, one file for each part of the kernel, one case per
+//! line, the fields separated by tabs.
+//!
+//!   name    waits    answer    first input    second input ...
+//!
+//! All inputs of a case are given to one new kernel. `answer` is what the last one gives, as the Wolfram Language has it
+//! where docs/FOUNDATION.md does not decide otherwise. It is compared after evaluating it in a new kernel, so the order
+//! in which a sum is written does not matter. REFUSED means that no value may be given.
+//!
+//! `waits` is empty for cases that must pass. A number is the work package of docs/FOUNDATION.md that will make the case
+//! pass; until then it has to fail, and the test complains when it does not. Then empty the field.
 use quod_expr::Expr;
 use quod_kernel::session;
 use quod_num::work::Limits;
@@ -15,10 +25,16 @@ fn last(inputs: &[&str]) -> Result<Expr, String> {
     }
     out
 }
+const FILES: [&str; 4] = [
+    include_str!("semantics/language.tsv"),
+    include_str!("semantics/data.tsv"),
+    include_str!("semantics/arithmetic.tsv"),
+    include_str!("semantics/assume.tsv"),
+];
 #[test]
 fn cases() {
     let (mut wrong, mut early, mut done, mut waiting) = (vec![], vec![], 0, 0);
-    for line in include_str!("semantics.tsv").lines().filter(|l| !l.starts_with('#')) {
+    for line in FILES.iter().flat_map(|f| f.lines()).filter(|l| !l.starts_with('#')) {
         let f: Vec<&str> = line.split('\t').collect();
         let [name, waits, want, inputs @ ..] = &f[..] else { panic!("this line has too few fields: {line}") };
         assert!(!inputs.is_empty() && (waits.is_empty() || waits.parse::<u32>().is_ok()), "{line}");
@@ -42,6 +58,8 @@ fn cases() {
             }
         }
     }
+    // Cases are added, never dropped.
+    assert!(done + waiting >= 237, "only {} cases are left", done + waiting);
     println!("{done} cases pass, {waiting} wait for later work");
     assert!(wrong.is_empty() && early.is_empty(), "\n{}", [wrong, early].concat().join("\n"));
 }

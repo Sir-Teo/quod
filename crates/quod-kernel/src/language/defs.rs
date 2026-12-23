@@ -4,7 +4,7 @@
 //! remembers the version at which it was a fixed point. It still is one if no bucket it mentions changed since.
 //! The table is a tree of chunks, copied where it is written. A snapshot costs one pointer per 1024 symbols that any
 //! session of the program ever used.
-use crate::pat::Prog;
+use crate::language::pat::Prog;
 use crate::prov::Prov;
 use quod_expr::{symbol_bit, Expr, Sym};
 use std::collections::HashMap;

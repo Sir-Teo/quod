@@ -3,7 +3,7 @@
 //! The answer is `Yes`, `No` or `Unknown`, never a bare guess, and a decision names the assumptions it used. The
 //! evaluator turns used assumptions into conditions on the result, so `Assuming` cannot leak and defaults are visible.
 use crate::prov::{Cond, Why};
-use crate::arith;
+use crate::arithmetic::arith;
 use quod_expr::{sym, Expr, Node, Sym};
 use quod_num::Rat;
 

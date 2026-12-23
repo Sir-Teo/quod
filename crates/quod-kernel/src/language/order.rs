@@ -1,5 +1,5 @@
 //! Which definition is tried first: the more specific one, and of two that cannot be compared the older one.
-use crate::defs::Rule;
+use crate::language::defs::Rule;
 use quod_expr::{flag, sym, Expr, Sym};
 use std::cmp::Ordering::{self, *};
 use std::sync::Arc;
