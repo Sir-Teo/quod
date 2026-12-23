@@ -1,0 +1,85 @@
+(* Content-type: application/vnd.wolfram.mathematica *)
+
+(*** Wolfram Notebook File ***)
+(* http://www.wolfram.com/nb *)
+
+(* Beginning of Notebook Content *)
+Notebook[{
+
+Cell[CellGroupData[{
+Cell["Projectile motion", "Title",
+ CellChangeTimes->{{3.7*^9, 
+  3.8*^9}},ExpressionUUID->"5b1f2f6e-0000-4000-8000-000000000001"],
+
+Cell[TextData[{
+ "The height is ",
+ Cell[BoxData[
+  FormBox[
+   RowBox[{"h", "\[Equal]", 
+    RowBox[{
+     RowBox[{"v", " ", "t"}], "-", 
+     FractionBox[
+      RowBox[{"g", " ", 
+       SuperscriptBox["t", "2"]}], "2"]}]}], TraditionalForm]],
+  FormatType->"TraditionalForm"],
+ ", with ",
+ StyleBox["no drag",
+  FontWeight->"Bold"],
+ ". See \[Alpha]."
+}], "Text"],
+
+Cell[CellGroupData[{
+
+Cell["Setting up", "Section"],
+
+Cell[CellGroupData[{
+
+Cell[BoxData[
+ RowBox[{
+  RowBox[{"h", "[", "t_", "]"}], ":=", 
+  RowBox[{
+   RowBox[{"v", " ", "t"}], "-", 
+   FractionBox[
+    RowBox[{"g", " ", 
+     SuperscriptBox["t", "2"]}], "2"]}]}]], "Input",
+ CellLabel->"In[1]:="],
+
+Cell[BoxData[
+ RowBox[{
+  RowBox[{"t", " ", "v"}], "-", 
+  FractionBox[
+   RowBox[{"g", " ", 
+    SuperscriptBox["t", "2"]}], "2"]}]], "Output",
+ CellLabel->"Out[1]="]
+}, Open  ]],
+
+Cell[CellGroupData[{
+
+Cell["Plot[Sin[x], {x, 0, 1}]", "Input",
+ CellLabel->"In[2]:="],
+
+Cell[BoxData[
+ GraphicsBox[{{{}, {}, 
+    TagBox[
+     {RGBColor[0.368417, 0.506779, 0.709798], AbsoluteThickness[1.6], 
+      Opacity[1.], LineBox[CompressedData["
+1:eJwBAQH+/iFib1JlAgAAAA8AAAACAAAA
+"]]},
+     Annotation[#, "Charting`Private`Tag$1"]& ]}, {}},
+  AspectRatio->NCache[GoldenRatio^(-1), 0.6180339887498948],
+  Method->{"DefaultBoundaryStyle" -> Automatic},
+  PlotRange->{{0, 1}, {0., 0.84}}]], "Output"]
+}, Open  ]],
+
+Cell["one", "Item"],
+
+Cell["two", "Item"]
+}, Open  ]]
+}, Open  ]]
+},
+WindowSize->{808, 755},
+WindowMargins->{{Automatic, 196}, {Automatic, 0}},
+FrontEndVersion->"13.0 for Linux x86 (64-bit) (December 2, 2021)",
+StyleDefinitions->"Default.nb"
+]
+(* End of Notebook Content *)
