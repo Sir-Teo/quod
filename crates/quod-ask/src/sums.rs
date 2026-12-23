@@ -200,7 +200,7 @@ fn initial_value(t: &str, brain: &mut dyn Brain) -> Option<Result<Found, String>
     let read = format!("solution of {}", p.join(", "));
     let q = Expr::call("DSolve", vec![Expr::list(eqs), derivative(&y, 0, &time), time.clone()]);
     let mut f = match brain.answer(&q) {
-        Ok(a) if a.result.is_some() => crate::adapt::from_engine(a, "differential equations", None),
+        Ok(a) if a.result.is_some() => crate::adapt::from_kernel(a, "differential equations", None),
         r => match depth::rescue(&q, brain) {
             Some(f) => f,
             None => return Some(Err(r.err().unwrap_or_else(|| "No method here solves this differential equation".into()))),

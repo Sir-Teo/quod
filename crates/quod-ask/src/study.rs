@@ -199,7 +199,7 @@ pub fn range(f: &Expr, x: &Expr) -> Option<(Piece, String, Expr)> {
     (r.status == quod_reals::answer::Status::Exact).then(|| (if r.result.is_sym("True") { "all real numbers".into() } else { (&r.result).into() }, r.reason, r.result))
 }
 /// What a row is about, with the conditions its value holds under.
-fn under(what: &str, v: &quod_engine::answer::Answer) -> String {
+fn under(what: &str, v: &quod_bridge::reply::Reply) -> String {
     let c: Vec<String> = v.conditions.iter().map(|c| Piece::from(c).text).collect();
     let c: Vec<String> = c.iter().map(|t| if v.conditions.len() > 1 && t.contains(" or ") { format!("({t})") } else { t.clone() }).collect();
     if c.is_empty() { what.into() } else { format!("{what}, where {}", c.join(" and ")) }
@@ -216,7 +216,7 @@ pub fn properties(f: &Expr, x: &Expr, brain: &mut dyn Brain) -> Vec<Row> {
         out.push(Row::new("Real zeros", if z.is_empty() { "none".into() } else { list(&z, x) }, Grade::EXACT).ask(format!("solve {f} = 0")));
     } else if let Ok(a) = if lost(f, x).is_empty() { brain.answer(&call("Solve", &[&equals(f, &i(0)), x])) } else { Err(String::new()) } {
         if let Some(r) = a.result.as_ref().filter(|r| !eval::is_unevaluated(r)) {
-            out.push(Row::new(under("Zeros", &a), a.words.clone().map(Piece::from).or_else(|| crate::adapt::roots(&a.input, r).map(|v| v.iter().map(|p| p.text.clone()).collect::<Vec<_>>().join(", ").into())).unwrap_or(r.into()), Grade::of(&a.verdict)).ask(format!("solve {f} = 0")));
+            out.push(Row::new(under("Zeros", &a), a.words.clone().map(Piece::from).or_else(|| crate::adapt::roots(&Some(a.question.clone()), r).map(|v| v.iter().map(|p| p.text.clone()).collect::<Vec<_>>().join(", ").into())).unwrap_or(r.into()), Grade::of(a.grade)).ask(format!("solve {f} = 0")));
         }
     }
     // x^2 sin(1/x) becomes 0 when 0 is put in, but it has no value there
@@ -341,7 +341,7 @@ pub fn asymptotes(f: &Expr, x: &Expr, brain: &mut dyn Brain) -> Vec<Row> {
     }
     let mut limit = |f: &Expr, to: &Expr| {
         let a = brain.answer(&call("Limit", &[f, &call("Rule", &[x, to])])).ok()?;
-        a.result.clone().filter(|r| numeric::real(r).is_some_and(f64::is_finite)).map(|r| (r, Grade::of(&a.verdict)))
+        a.result.clone().filter(|r| numeric::real(r).is_some_and(f64::is_finite)).map(|r| (r, Grade::of(a.grade)))
     };
     let up = limit(f, &infinity());
     let down = limit(f, &neg(&infinity()));
@@ -387,11 +387,11 @@ pub fn calculus(f: &Expr, x: &Expr, brain: &mut dyn Brain) -> Vec<Row> {
     let d = call("D", &[f, x]);
     if let Ok(a) = brain.answer(&d) {
         if let Some(r) = a.result.as_ref().filter(|r| !eval::is_unevaluated(r)) {
-            out.push(Row::new(under("Derivative", &a), r, Grade::of(&a.verdict)).ask(in_words(&d)));
+            out.push(Row::new(under("Derivative", &a), r, Grade::of(a.grade)).ask(in_words(&d)));
         }
     }
     let n = call("Integrate", &[f, x]);
-    let found = brain.answer(&n).ok().and_then(|a| Some((under("Integral, plus any constant", &a), a.result.clone().filter(|r| !eval::is_unevaluated(r))?, Grade::of(&a.verdict))));
+    let found = brain.answer(&n).ok().and_then(|a| Some((under("Integral, plus any constant", &a), a.result.clone().filter(|r| !eval::is_unevaluated(r))?, Grade::of(a.grade))));
     let found = found.or_else(|| {
         let p = crate::depth::rescue(&n, brain)?.answer.filter(|p| p.conditions.is_empty())?;
         Some(("Integral, plus any constant".into(), p.value?, p.grade))

@@ -247,6 +247,9 @@ fn periodic(cx: &mut Cx, a: &[Expr]) -> F {
 pub fn sum(cx: &mut Cx, f: &Expr, r: &Expr) -> Result<Option<Found>, Stop> {
     let Some(o) = ask(cx, "Sum", &[f.clone(), r.clone()])? else { return Ok(None) };
     let v = o.value.clone().unwrap();
+    if v.flags() & quod_expr::flag::INFINITE != 0 || v.is_sym("Indeterminate") {
+        cx.because(sym::SUM, quod_kernel::Grade::Unverified, sentence(&o.reason).trim_end_matches('.').to_string());
+    }
     if v.any(&mut |t| t.head_sym() == Some(sym::SUM)) {
         return Ok(None);
     }

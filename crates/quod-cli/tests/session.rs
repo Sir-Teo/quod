@@ -1,4 +1,4 @@
-//! `quod --kernel` from the outside: what a script prints, and where.
+//! `quod` from the outside: what a script prints, and where.
 use std::io::Write;
 use std::process::{Command, Stdio};
 
@@ -8,7 +8,7 @@ fn script(name: &str, src: &str) -> (i32, String, String) {
     std::fs::create_dir_all(&folder).unwrap();
     std::fs::write(folder.join("a.m"), src).unwrap();
     std::fs::write(folder.join("Fruit.wl"), "BeginPackage[\"Fruit`\"]\npeel::usage=\"peels\"\nBegin[\"`Private`\"]\nknife=3\npeel[x_]:=\n  {x,knife}\nEnd[]\nEndPackage[]\n").unwrap();
-    let o = Command::new(env!("CARGO_BIN_EXE_quod")).args(["--kernel", "--file"]).arg(folder.join("a.m")).output().unwrap();
+    let o = Command::new(env!("CARGO_BIN_EXE_quod")).args(["--file"]).arg(folder.join("a.m")).output().unwrap();
     std::fs::remove_dir_all(&folder).unwrap();
     (o.status.code().unwrap(), String::from_utf8(o.stdout).unwrap(), String::from_utf8(o.stderr).unwrap())
 }
@@ -35,7 +35,7 @@ fn a_script_reads_packages_beside_it() {
 #[test]
 fn lines_from_others_get_nothing_from_outside() {
     let ask = |input: &str| {
-        let mut c = Command::new(env!("CARGO_BIN_EXE_quod")).args(["--kernel", "--batch"]).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
+        let mut c = Command::new(env!("CARGO_BIN_EXE_quod")).args(["--batch"]).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
         c.stdin.take().unwrap().write_all(input.as_bytes()).unwrap();
         String::from_utf8(c.wait_with_output().unwrap().stdout).unwrap()
     };

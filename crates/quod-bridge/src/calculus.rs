@@ -1,11 +1,11 @@
 //! Derivatives, integrals, limits, sums, decimals and equations: functions with an algorithm of their own around the old one.
 use crate::claims;
-use crate::old::{ask, judge, search, R};
+use crate::old::{ask, judge, search, step, R};
 use quod_check as check;
 use quod_engine::{arith::{canon, is_infinite}, numeric};
 use quod_expr::{sym, Expr, Sym};
 use quod_integrate::{continuous_on, integrate, Antiderivative, Continuity, Outcome, Proof as Sure};
-use quod_kernel::{attr::*, Basis, Case, Cx, Found, Function, Kind, Out, Span, Stop};
+use quod_kernel::{attr::*, Basis, Case, Grade, Cx, Found, Function, Kind, Out, Span, Stop};
 use quod_num::{work, Rat};
 
 type F = Result<Found, Stop>;
@@ -123,6 +123,9 @@ fn derive(cx: &mut Cx, a: &[Expr]) -> F {
         if v.any(&mut |t| t.head().args_of("Derivative").is_some() && matches!(t.args(), [f] if f.as_sym().is_some_and(|s| cx.is_built_in(s)))) {
             return Ok(Found::Nothing);
         }
+        if cx.explains() && n == Some(1) {
+            cx.step(step(&quod_engine::diff::steps(f, &x)));
+        }
         return judge(cx, "D", a, v, &said);
     }
     // The chain rule for each of them.
@@ -206,7 +209,11 @@ fn found(cx: &mut Cx, f: &Expr, x: &Expr, a: Antiderivative) -> F {
     }
     let v = a.antiderivative;
     Ok(match check::derivative(&v, x, f) {
-        Some(p) => Found::Proved(v, p),
+        Some(p) => {
+            cx.because(sym::INTEGRATE, Grade::Proved, "Differentiating the answer gives back the integrand, confirmed exactly by the checker");
+            working(cx, f, x, &v);
+            Found::Proved(v, p)
+        }
         None => {
             if a.proof == Sure::ProvedWithDefinitions {
                 cx.note("The derivative of this answer is the integrand, by the known derivatives of the special functions in it.");
@@ -214,6 +221,19 @@ fn found(cx: &mut Cx, f: &Expr, x: &Expr, a: Antiderivative) -> F {
             Found::Weak(v, Basis::Sampled)
         }
     })
+}
+/// The rules that a person would use, where they lead to the same formula as the method that found it.
+fn working(cx: &mut Cx, f: &Expr, x: &Expr, v: &Expr) {
+    if !cx.explains() {
+        return;
+    }
+    let (Some((w, s)), None) = work::limited(100_000_000, || quod_engine::integrate::integrate(f, x)) else { return };
+    if canon(&w) == canon(v) {
+        cx.step(step(&s));
+    } else if check::equal(&w, v).is_some() {
+        cx.step(step(&s));
+        cx.step(step(&quod_engine::diff::Step::new("Write it in another way", w, v.clone(), vec![])));
+    }
 }
 /// quod-integrate first. The budget is what is left of the meter, at most its own default. The integrand arrives as it was
 /// typed: only here it is known that `x` runs over a range.
@@ -281,6 +301,9 @@ fn integral(cx: &mut Cx, a: &[Expr]) -> F {
     // The old rules know no theorem. An elementary answer against one would be an error somewhere, and is not shown.
     if let (true, Found::Weak(..)) = (none, &r) {
         return Ok(Found::Nothing);
+    }
+    if let Found::Proved(v, _) | Found::Weak(v, _) = &r {
+        working(cx, f, x, v);
     }
     Ok(r)
 }
@@ -350,6 +373,7 @@ fn by_ends(cx: &mut Cx, f: &Expr, x: &Expr, p: &Expr, q: &Expr) -> Result<Option
     }
     // A shorter form, if it is certain to be the same number.
     let v = ask(cx, "Simplify", std::slice::from_ref(&v))?.map(|s| s.0).filter(|s| s.leaves() < v.leaves() && check::equal(&v, s).is_some()).unwrap_or(v);
+    cx.because(sym::INTEGRATE, Grade::Certified, format!("The antiderivative {} was proved, and it has no jump between the ends", big.antiderivative.text(200).0));
     Ok(Some(Found::Weak(v, Basis::Certified)))
 }
 fn quadrature(cx: &mut Cx, a: &[Expr]) -> F {

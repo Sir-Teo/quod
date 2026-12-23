@@ -253,7 +253,7 @@ fn numeric_integral(e: &Expr, f: &Expr, r: &Expr) -> Option<Result<Found, String
     let p = page(e, "Integral");
     let digits = v.bounds.as_ref().and_then(|b| shared(b.lo(), b.hi()));
     let (line, grade) = match (digits, v.status.grade) {
-        (Some(d), quod_numeric::Grade::Exact | quod_numeric::Grade::Enclosed) => (d, Grade::ENCLOSED),
+        (Some(d), quod_numeric::Grade::Exact | quod_numeric::Grade::Enclosed) => (d, Grade::CERTIFIED),
         _ => {
             // Only the digits that the estimated error leaves
             let n = if v.error > 0.0 && v.value != 0.0 { ((v.value.abs() / v.error).log10().floor() as i32).clamp(1, 12) } else { 10 };
@@ -276,7 +276,7 @@ pub fn from_sums(e: &Expr, o: quod_sums::Outcome) -> Result<Found, String> {
     let Some(v) = &o.value else { return Err(o.reason) };
     let grade = match o.status {
         Status::Exact => Grade::EXACT,
-        Status::Enclosed => Grade::ENCLOSED,
+        Status::Enclosed => Grade::CERTIFIED,
         Status::Estimate => Grade::ESTIMATE,
         Status::Refused => return Err(o.reason),
     };
@@ -312,7 +312,7 @@ fn reals_grade(s: quod_reals::answer::Status) -> Option<Grade> {
     use quod_reals::answer::Status;
     match s {
         Status::Exact => Some(Grade::EXACT),
-        Status::Enclosure => Some(Grade::ENCLOSED),
+        Status::Enclosure => Some(Grade::CERTIFIED),
         Status::Estimate => Some(Grade::ESTIMATE),
         Status::Refused => None,
     }
@@ -415,7 +415,7 @@ fn solutions(e: &Expr, q: &Expr, vars: &[Expr]) -> Option<Found> {
     let range = format!("between -{w} and {w}");
     let lines = if lines.is_empty() { vec![Piece::from(format!("No real solution {range}"))] } else { lines };
     let why = if r.complete { format!("Interval arithmetic proved that these are all the real solutions {range}, and that every digit shown is right") } else { "Interval arithmetic proved that each of these is a solution and every digit shown is right; there may be others".to_string() };
-    let mut p = finish(page(e, "Solutions"), lines, None, Grade::ENCLOSED, why, &[]);
+    let mut p = finish(page(e, "Solutions"), lines, None, Grade::CERTIFIED, why, &[]);
     p.answer.as_mut().unwrap().value = Some(Expr::list(r.roots.iter().map(|x| Expr::list(vars.iter().zip(x).filter_map(|(v, b)| Some(call("Rule", &[v, &Expr::dec(quod_num::Rat::from_f64(b.mid())?, 12)]))).collect())).collect()));
     p = p.note(format!("No exact form was found. The search covered values {range}."));
     if let ([x], [z]) = (vars, &eqs[..]) {
@@ -433,7 +433,7 @@ fn special_number(e: &Expr, v: &Expr) -> Option<Found> {
     let d = quod_special::decimal_expr(v, 20).ok()?;
     let exact = exact_value(v);
     let line = exact.as_ref().map_or(Piece::from(d.to_string()), Piece::from);
-    let mut p = finish(page(e, "Value"), vec![line], None, Grade::ENCLOSED, "Computed with a guaranteed error bound, so every digit shown is right", &[]);
+    let mut p = finish(page(e, "Value"), vec![line], None, Grade::CERTIFIED, "Computed with a guaranteed error bound, so every digit shown is right", &[]);
     let a = p.answer.as_mut().unwrap();
     a.value = Some(v.clone());
     a.decimal = exact.is_some().then(|| d.to_string());
@@ -458,7 +458,7 @@ pub fn digits(f: &mut Found) {
     if let Ok(d) = quod_special::decimal_expr(&v, 20) {
         a.decimal = Some(d.to_string());
         if !a.grade.is_badge() {
-            a.grade = Grade::ENCLOSED;
+            a.grade = Grade::CERTIFIED;
             a.reason = "The digits carry a guaranteed error bound, so every one shown is right".into();
         }
     }

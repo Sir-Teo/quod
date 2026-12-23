@@ -2,7 +2,7 @@
 //!
 //! ```
 //! use quod_ask::{open, Context};
-//! let mut brain = quod_engine::Engine::new();
+//! let mut brain = quod_bridge::session();
 //! let mut asked = open("what is 15% of 80", &Context::default(), &mut brain);
 //! assert_eq!(asked.page.answer.as_ref().unwrap().lines[0].text, "12");
 //! // The rest of the page, one card at a time

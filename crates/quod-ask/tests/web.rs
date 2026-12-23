@@ -1,6 +1,6 @@
 //! What the pages in web/ promise: every example on the first page is answered as shown there, and every source is credited.
 use quod_ask::{open, Body, Context, Reading};
-use quod_engine::Engine;
+use quod_bridge::session;
 
 const FIRST: &str = include_str!("../../../web/index.html");
 const CREDITS: &str = include_str!("../../../web/credits.html");
@@ -54,7 +54,7 @@ fn examples_are_answered_as_shown() {
         assert!(all.len() > 30, "only {} examples were found", all.len());
         for (q, text, promised) in all {
             assert!(text == q || q.contains('\n'), "the link says {text} and asks {q}");
-            let page = open(&q, &cx(), &mut Engine::new()).page;
+            let page = open(&q, &cx(), &mut session()).page;
             assert!(page.problem.is_none(), "{q}: {:?}", page.problem.map(|p| p.message));
             let a = page.answer.as_ref().unwrap();
             assert!(!a.lines.is_empty() || page.cards.iter().any(|c| matches!(c.body, Body::Plot(_))), "{q} has neither a result nor a picture");
@@ -74,7 +74,7 @@ fn every_source_is_credited() {
         assert!(CREDITS.contains(&format!("href=\"{}\"", s.url)), "credits.html does not link to {}", s.url);
     }
     // The half-lives are kept in this crate
-    let page = open("half-life of carbon-14", &cx(), &mut Engine::new()).page;
+    let page = open("half-life of carbon-14", &cx(), &mut session()).page;
     let c = page.cards.iter().find_map(|c| if let Body::Sources(v) = &c.body { v.first() } else { None }).unwrap();
     assert!(CREDITS.contains(&c.url) && text.contains(&c.licence) && text.contains("NUBASE2020"), "{} {}", c.source, c.licence);
 }
@@ -84,11 +84,11 @@ fn readings_while_typing() {
     deep(|| {
         let same = |a: &Reading, b: &Reading| a.json() == b.json();
         for q in ["area of a circle with radius 5", "solve x^2 - 5x + 6 = 0", "population of France", "slove 3x = 12", "12/3/2024"] {
-            let r = quod_ask::reading(q, &cx(), &Engine::new(), 50_000_000).unwrap_or_else(|| panic!("{q} is not read"));
-            assert!(same(&r, &open(q, &cx(), &mut Engine::new()).page.reading), "{q}: {r:?}");
+            let r = quod_ask::reading(q, &cx(), &session(), 50_000_000).unwrap_or_else(|| panic!("{q} is not read"));
+            assert!(same(&r, &open(q, &cx(), &mut session()).page.reading), "{q}: {r:?}");
         }
-        assert!(quod_ask::reading("flag of Jap", &cx(), &Engine::new(), 50_000_000).is_none());
+        assert!(quod_ask::reading("flag of Jap", &cx(), &session(), 50_000_000).is_none());
         // Cut short, nothing is claimed
-        assert!(quod_ask::reading("integrate sqrt(1 - x^2) from -1 to 1", &cx(), &Engine::new(), 10).is_none());
+        assert!(quod_ask::reading("integrate sqrt(1 - x^2) from -1 to 1", &cx(), &session(), 10).is_none());
     });
 }

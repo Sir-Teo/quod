@@ -109,6 +109,10 @@ pub fn find(text: &str, cx: &Context, brain: &mut dyn Brain) -> Result<Found, St
         Ok(f) => return Ok(wording::school_rows(notes.into_iter().fold(f, |f, n| f.as_usual(n)), &t)),
         Err(m) => first = first.or(m),
     }
+    // 0.45... goes on in a way that nobody can see, and no other wording may cut that off
+    if t.split("...").any(|p| t.contains("...") && p.trim_end_matches(|c: char| c.is_ascii_digit()).ends_with('.') && p.ends_with(|c: char| c.is_ascii_digit())) {
+        return Err(first.unwrap_or_default());
+    }
     for q in others(&t) {
         let q = school::word_order(&q).unwrap_or(q);
         if let Ok(f) = all(&q, cx, brain) {
@@ -158,7 +162,7 @@ fn all(t: &str, cx: &Context, brain: &mut dyn Brain) -> Result<Found, Option<Str
             let f = take(claims::read(t, cx, brain))
                 .or_else(|| take(wording::read(t, brain)))
                 .or_else(|| take(graph::read(t)))
-                .or_else(|| take(numbers::read(t)))
+                .or_else(|| take(numbers::read(t, brain)))
                 .or_else(|| take(sets::read(t)))
                 .or_else(|| take(lines::read(t)))
                 .or_else(|| take(shapes::read(t)))

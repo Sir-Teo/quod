@@ -1,6 +1,5 @@
 //! What an answer looks like: a [`Page`], as data. `docs/ASK.md` describes the JSON.
 use quod_check::Proof;
-use quod_engine::verdict::{self, Verdict};
 use quod_expr::{to_mathml, to_tex, Expr};
 use quod_graphics::scene::{esc, list};
 use quod_graphics::Scene;
@@ -16,7 +15,7 @@ pub struct Grade(Level);
 enum Level {
     Proved,
     Exact,
-    Enclosed,
+    Certified,
     Checked,
     Sourced,
     Derived,
@@ -28,7 +27,7 @@ impl Grade {
     /// Worked out exactly by one method, without a second one to confirm it.
     pub const EXACT: Grade = Grade(Level::Exact);
     /// Every digit shown is guaranteed by error bounds.
-    pub const ENCLOSED: Grade = Grade(Level::Enclosed);
+    pub const CERTIFIED: Grade = Grade(Level::Certified);
     /// Numerical evidence agrees; not a proof.
     pub const CHECKED: Grade = Grade(Level::Checked);
     /// Read from a named source.
@@ -48,21 +47,13 @@ impl Grade {
     pub fn exact_or_proved(p: &Proof) -> Grade {
         if p.is_trivial() { Grade::EXACT } else { Grade(Level::Proved) }
     }
-    pub fn of(v: &Verdict) -> Grade {
-        Grade(match v.grade() {
-            verdict::Grade::Proved => Level::Proved,
-            verdict::Grade::Checked => Level::Checked,
-            verdict::Grade::Unverified => Level::Unverified,
-            verdict::Grade::NoClaim => Level::NoClaim,
-        })
-    }
     /// What the kernel says about its own answer. It calls something proved only with a proof of the checker.
-    pub fn recorded(r: &quod_kernel::Record) -> Grade {
+    pub fn of(g: quod_kernel::Grade) -> Grade {
         use quod_kernel::Grade as G;
-        Grade(match r.grade() {
+        Grade(match g {
             G::Proved => Level::Proved,
             G::Exact => Level::Exact,
-            G::Certified => Level::Enclosed,
+            G::Certified => Level::Certified,
             G::Sourced => Level::Sourced,
             G::Checked => Level::Checked,
             G::Unverified => Level::Unverified,
@@ -73,7 +64,7 @@ impl Grade {
         match self.0 {
             Level::Proved => "proved",
             Level::Exact => "exact",
-            Level::Enclosed => "enclosed",
+            Level::Certified => "certified",
             Level::Checked => "checked",
             Level::Sourced => "sourced",
             Level::Derived => "derived",

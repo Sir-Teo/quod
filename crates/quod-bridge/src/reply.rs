@@ -2,10 +2,11 @@
 //! what is said in words beside a value.
 use quod_check as check;
 use quod_engine::arith::canon;
-use quod_engine::answer::{js, no_answer, places, short, title};
+use quod_engine::answer::{no_answer, places, short, title};
 use quod_engine::conditions::conditions;
 use quod_engine::natural::{interpret, main_var, remarks, Request};
-use quod_expr::{Expr, Node};
+pub use quod_engine::natural::wants_steps;
+use quod_expr::{sym, Expr, Node, Sym};
 use quod_kernel::{Grade, Kernel, Kind, Record};
 use quod_num::work::Limits;
 use quod_num::Rat;
@@ -30,16 +31,22 @@ pub struct Reply {
     /// Read best as words, where there are any.
     pub words: Option<String>,
     pub result: Option<Expr>,
+    /// The value itself, where what is shown is rounded or put in words.
+    pub value: Option<Expr>,
     pub decimal: Option<Expr>,
     pub grade: Grade,
+    /// What the grade rests on, in a sentence.
+    pub reason: String,
     pub conditions: Vec<Expr>,
     pub notes: Vec<String>,
+    /// What `Print` was given.
+    pub printed: Vec<String>,
     /// What the kernel said, unless the question was answered without it.
     pub record: Option<Record>,
 }
 impl Reply {
     fn new(title: &str, question: &Expr, grade: Grade) -> Reply {
-        Reply { title: title.into(), question: question.clone(), words: None, result: None, decimal: None, grade, conditions: vec![], notes: vec![], record: None }
+        Reply { title: title.into(), question: question.clone(), words: None, result: None, value: None, decimal: None, grade, reason: String::new(), conditions: vec![], notes: vec![], printed: vec![], record: None }
     }
     pub fn shown(&self) -> String {
         self.words.clone().or(self.result.as_ref().map(|r| r.to_string())).unwrap_or_default()
@@ -74,7 +81,7 @@ pub fn reply(k: &mut Kernel, src: &str) -> Result<Reply, String> {
     };
     match request {
         Request::Math(e) => {
-            let mut r = question(k, &measured(src, &recall(k, &e)?))?;
+            let mut r = expression(k, &measured(src, &recall(k, &e)?))?;
             for n in remarks(src) {
                 if !r.notes.contains(&n) {
                     r.notes.push(n);
@@ -89,8 +96,9 @@ pub fn reply(k: &mut Kernel, src: &str) -> Result<Reply, String> {
             r.words = Some(format!("{} {}", short(&c.value), c.unit).trim().into());
             r.result = Some(Expr::rat(c.value.clone()));
             let numbers = src.split(|c: char| !c.is_ascii_digit() && !matches!(c, '.' | ',')).filter(|w| !w.is_empty()).count();
+            r.reason = BY_LAW.into();
             if numbers < 2 && ![" in ", " to ", " into ", " as "].iter().any(|w| src.contains(w)) {
-                r.grade = Grade::NoClaim;
+                (r.grade, r.reason) = (Grade::NoClaim, String::new());
             }
             if c.si.1 != c.unit && !c.si.1.is_empty() {
                 r.notes.push(format!("In SI base units: {} {}.", short(&c.si.0), c.si.1));
@@ -110,6 +118,7 @@ pub fn reply(k: &mut Kernel, src: &str) -> Result<Reply, String> {
                     let mut r = Reply::new("Physical constant", &c, rec.grade());
                     r.result = Some(Expr::rat(q.clone()));
                     r.words = Some(format!("{} {u}", short(&q)));
+                    r.reason = BY_LAW.into();
                     r
                 }
             };
@@ -133,6 +142,7 @@ fn convert(k: &mut Kernel, v: &Rat, a: &str, b: &str) -> Result<Reply, String> {
     let from = quod_engine::units::convert(v, a, b).and_then(|c| c.ok()).map_or(a.to_string(), |c| c.from.to_string());
     r.words = Some(format!("{} {from} = {} {}", short(v), short(&w), to.as_str().unwrap_or(b)));
     r.result = Some(Expr::rat(w));
+    r.reason = BY_LAW.into();
     r.notes = rec.notes().to_vec();
     r.record = Some(rec);
     Ok(r)
@@ -199,34 +209,66 @@ fn restated(h: &str, e: &Expr, v: &Expr) -> bool {
     };
     !v.is_atom() && letters(e) == letters(v) && canon(e) == canon(v)
 }
-fn question(k: &mut Kernel, e: &Expr) -> Result<Reply, String> {
+/// What a grade rests on, where the test of the answer has not said it itself.
+pub fn reason(r: &Record) -> String {
+    let machine = || r.value().is_ok_and(|v| v.flags() & quod_expr::flag::INEXACT != 0);
+    r.because().map_or_else(|| match r.grade() {
+        Grade::Proved => "The checker proved it, whatever way it was found",
+        Grade::Exact => "Worked out exactly, by rules that always hold or hold under the conditions named here",
+        Grade::Certified if machine() => "Rigorous bounds guarantee every digit",
+        Grade::Certified => "It follows from exact steps and rigorous bounds",
+        Grade::Sourced => "It follows from the source named below",
+        Grade::Checked if machine() => "Worked out with machine numbers, which have about 15 digits",
+        Grade::Checked => "An independent test with numbers agrees; that is not a proof",
+        Grade::Unverified => "One method gave this and nothing has confirmed it",
+        _ => "",
+    }, |s| s).into()
+}
+const NO_VALUE: &str = "There is no value that could be tested";
+const BY_LAW: &str = "Exact arithmetic with the legal definitions of the units";
+/// An expression that is already understood.
+pub fn expression(k: &mut Kernel, e: &Expr) -> Result<Reply, String> {
     let h = e.head_name().unwrap_or("");
     if matches!(h, "Equal" | "Less" | "Greater" | "LessEqual" | "GreaterEqual") && e.len() == 2 && !e.variables().is_empty() {
-        let user = e.variables().iter().any(|v| k.answer(v, limits()).value().is_ok_and(|w| w != v));
-        if !user {
+        let mut side = k.fork();
+        if !e.variables().iter().any(|v| side.answer(v, limits()).value().is_ok_and(|w| w != v)) {
             return equation(k, h, e);
         }
     }
     let rec = k.answer(e, limits());
     let mut r = Reply::new(title(h), e, rec.grade());
-    r.notes = rec.notes().to_vec();
+    (r.notes, r.printed, r.reason) = (rec.notes().to_vec(), rec.printed().to_vec(), reason(&rec));
     let v = match rec.value() {
         Ok(v) => v.clone(),
         Err(why) if why.kind == Kind::Undefined => {
             r.words = Some(why.text.clone());
-            r.grade = Grade::Unverified;
+            (r.grade, r.reason) = (Grade::Unverified, NO_VALUE.into());
             r.record = Some(rec);
             return Ok(r);
         }
         Err(why) => return Err(why.text.clone()),
     };
     r.conditions = rec.conditions().iter().map(|c| c.pred.clone()).collect();
+    if matches!(r.grade, Grade::Exact | Grade::Certified) && !h.is_empty() && v.leaves() < 2000 {
+        let args = crate::beside::arguments(k, e);
+        let own = args.iter().zip(e.args()).any(|(a, b)| canon(b) != *a);
+        let asked = if own { e.with_args(args.clone()) } else { e.clone() };
+        if let Some((why, when)) = crate::old::confirm(&asked, &args, &v)? {
+            (r.grade, r.reason) = (Grade::Proved, why);
+            r.conditions.extend(when.into_iter().filter(|c| !r.conditions.contains(c)).collect::<Vec<_>>());
+        }
+    }
     if let Some(k) = r.notes.iter().position(|n| headline(n)).filter(|_| SEARCHES.contains(&h)) {
         r.words = Some(r.notes.remove(k));
         r.notes.retain(|n| !headline(n));
     }
+    r.value = Some(v.clone());
     if v == Expr::null() {
-        r.words = Some(if r.notes.is_empty() { "Done".into() } else { std::mem::take(&mut r.notes).join("\n") });
+        r.words = Some(if r.printed.is_empty() { "Done".into() } else { r.printed.join("\n") });
+        r.grade = Grade::NoClaim;
+    } else if h == "Plot" && v.head_name() == Some("Graphics") {
+        // The picture is shown beside the words, and its points are nothing to read.
+        r.reason = if r.notes.is_empty() { String::new() } else { r.notes.remove(0) };
         r.grade = Grade::NoClaim;
     } else if (rec.grade() == Grade::NoClaim || unknown(k, e)) && v.any(&mut |t| t.head_name() == Some(h)) && operation(h) {
         // A note says which function is not known, if that is why.
@@ -239,9 +281,16 @@ fn question(k: &mut Kernel, e: &Expr) -> Result<Reply, String> {
     } else if unknown(k, e) || unknown(k, &v) || restated(h, e, &v) {
         r.grade = Grade::NoClaim;
         present(&mut r, h, e, v);
+    } else if h == "Sum" && (endless(&v) || v.is_sym("Indeterminate")) {
+        r.words.get_or_insert(if endless(&v) { "The series diverges to infinity" } else { "The series diverges, so it has no sum" }.into());
+        r.result = Some(v);
+    } else if endless(&v) && !operation(h) && !e.any(&mut |t| t.is(sym::INFINITY)) {
+        r.words = Some(format!("Undefined: there is no such number. Close to it, the values go to {v}"));
+        (r.grade, r.reason) = (Grade::Unverified, NO_VALUE.into());
+        r.result = Some(v);
     } else if (v.is_sym("ComplexInfinity") || v.is_sym("Indeterminate")) && h != "Limit" {
         r.words = Some("Undefined: this divides by zero or has no single value".into());
-        r.grade = Grade::Unverified;
+        (r.grade, r.reason) = (Grade::Unverified, NO_VALUE.into());
         r.result = Some(v);
     } else {
         present(&mut r, h, e, v);
@@ -249,8 +298,15 @@ fn question(k: &mut Kernel, e: &Expr) -> Result<Reply, String> {
     if !rec.complete() {
         r.notes.push("There may be other solutions.".into());
     }
+    if r.grade == Grade::NoClaim && h != "Plot" {
+        r.reason.clear();
+    }
     r.record = Some(rec);
     Ok(r)
+}
+/// Plus or minus infinity.
+fn endless(v: &Expr) -> bool {
+    v.is(sym::INFINITY) || quod_engine::arith::is_neg_infinity(v)
 }
 /// Is a call of this left standing no answer at all?
 fn operation(h: &str) -> bool {
@@ -259,6 +315,9 @@ fn operation(h: &str) -> bool {
 fn present(r: &mut Reply, h: &str, e: &Expr, v: Expr) {
     if h == "FunctionDomain" && v.is_sym("True") {
         r.words = Some("All real numbers".into());
+    }
+    if h == "Reduce" && (v.is_sym("True") || v.is_sym("False")) {
+        r.words = Some(if v.is_sym("True") { "True for all real numbers" } else { "No real numbers satisfy it" }.into());
     }
     if h == "Integrate" && e.args().get(1).is_some_and(|x| x.as_sym().is_some()) {
         r.notes.push("Add any constant to get every antiderivative.".into());
@@ -288,7 +347,8 @@ fn equation(k: &mut Kernel, h: &str, e: &Expr) -> Result<Reply, String> {
         r.words = Some("True wherever both sides are defined".into());
         r.result = Some(Expr::bool(true));
         r.conditions = conditions(&[a, b]);
-        r.conditions.extend(p.conditions().iter().cloned());
+        r.conditions.extend(p.conditions().iter().filter(|c| !r.conditions.contains(c)).cloned().collect::<Vec<_>>());
+        r.reason = if p.is_trivial() { "Both sides are the same expression" } else { "The checker proved that both sides are equal" }.into();
         return Ok(r);
     }
     if h == "Equal" && a.is_sym("y") && !b.contains(a) && b.variables().len() == 1 {
@@ -297,25 +357,64 @@ fn equation(k: &mut Kernel, h: &str, e: &Expr) -> Result<Reply, String> {
         return Ok(r);
     }
     let x = main_var(e).ok_or("This has no unknown to solve for")?;
-    question(k, &Expr::call(if h == "Equal" { "Solve" } else { "Reduce" }, vec![e.clone(), x]))
+    expression(k, &Expr::call(if h == "Equal" { "Solve" } else { "Reduce" }, vec![e.clone(), x]))
 }
-pub fn to_json(src: &str, r: &Result<Reply, String>) -> String {
-    let r = match r {
-        Err(m) => return format!("{{\"ok\":false,\"query\":{},\"error\":{}}}", js(src), js(m)),
-        Ok(r) => r,
+/// The conditions as a reader wants them: what is said about one thing stands together, two bounds are one statement, and
+/// what follows from another condition is not said. Nothing else is left out.
+pub fn grouped(all: &[Expr]) -> Vec<Expr> {
+    /// The thing, the relation as if the thing stood on its left, and the number on the other side.
+    fn bound(c: &Expr) -> Option<(Expr, Sym, Rat)> {
+        let ([a, b], h) = (c.args(), c.head_sym()?) else { return None };
+        let turned = match h {
+            sym::LESS => sym::GREATER,
+            sym::LESS_EQUAL => sym::GREATER_EQUAL,
+            sym::GREATER => sym::LESS,
+            sym::GREATER_EQUAL => sym::LESS_EQUAL,
+            sym::UNEQUAL => h,
+            _ => return None,
+        };
+        if let Some(q) = b.as_rat().filter(|_| !a.is_number()) { Some((a.clone(), h, q)) } else { Some((b.clone(), turned, a.as_rat()?)) }
+    }
+    let known: Vec<Option<(Expr, Sym, Rat)>> = all.iter().map(bound).collect();
+    let above = |h: Sym| h == sym::GREATER || h == sym::GREATER_EQUAL;
+    let below = |h: Sym| h == sym::LESS || h == sym::LESS_EQUAL;
+    // Does `p` say all that `q` says about the same thing?
+    let implies = |p: &(Expr, Sym, Rat), q: &(Expr, Sym, Rat)| {
+        let ((x, g, a), (y, h, b)) = (p, q);
+        x == y && match () {
+            _ if above(*g) && above(*h) => a > b || a == b && (g == h || *g == sym::GREATER),
+            _ if below(*g) && below(*h) => a < b || a == b && (g == h || *g == sym::LESS),
+            _ if *h == sym::UNEQUAL => above(*g) && (a > b || a == b && *g == sym::GREATER) || below(*g) && (a < b || a == b && *g == sym::LESS) || g == h && a == b,
+            _ => false,
+        }
     };
-    let expr = |e: &Expr| format!("{{\"text\":{}}}", js(&e.to_string()));
-    let list = |v: Vec<String>| format!("[{}]", v.join(","));
-    let opt = |s: Option<String>| s.unwrap_or("null".into());
-    format!(
-        "{{\"ok\":true,\"query\":{},\"title\":{},\"result\":{},\"words\":{},\"grade\":{},\"decimal\":{},\"conditions\":{},\"notes\":{}}}",
-        js(src),
-        js(&r.title),
-        opt(r.result.as_ref().map(expr)),
-        opt(r.words.as_ref().map(|w| js(w))),
-        js(name(r.grade)),
-        opt(r.decimal.as_ref().map(expr)),
-        list(r.conditions.iter().map(expr).collect()),
-        list(r.notes.iter().map(|n| js(n)).collect()),
-    )
+    let needed = |k: usize| known[k].as_ref().is_none_or(|q| !known.iter().enumerate().any(|(j, p)| j != k && p.as_ref().is_some_and(|p| implies(p, q) && !(implies(q, p) && j > k))));
+    let keep: Vec<usize> = (0..all.len()).filter(|k| needed(*k) && !all[..*k].contains(&all[*k])).collect();
+    let (mut out, mut done) = (vec![], vec![]);
+    for &k in &keep {
+        if done.contains(&k) {
+            continue;
+        }
+        let Some((x, _, _)) = &known[k] else {
+            out.push(all[k].clone());
+            continue;
+        };
+        let same: Vec<usize> = keep.iter().copied().filter(|j| known[*j].as_ref().is_some_and(|q| q.0 == *x)).collect();
+        let find = |f: &dyn Fn(Sym) -> bool| same.iter().copied().find(|j| known[*j].as_ref().is_some_and(|q| f(q.1)));
+        // `0 < x < 5` where both ends are of one kind
+        if let (Some(a), Some(b)) = (find(&above), find(&below)) {
+            let ((_, g, lo), (_, h, hi)) = (known[a].as_ref().unwrap(), known[b].as_ref().unwrap());
+            if lo < hi && (*g == sym::GREATER) == (*h == sym::LESS) {
+                out.push(Expr::of(*h, vec![Expr::rat(lo.clone()), x.clone(), Expr::rat(hi.clone())]));
+                done.extend([a, b]);
+            }
+        }
+        for j in same {
+            if !done.contains(&j) {
+                out.push(all[j].clone());
+                done.push(j);
+            }
+        }
+    }
+    out
 }

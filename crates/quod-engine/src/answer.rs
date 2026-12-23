@@ -97,7 +97,7 @@ const SAMPLES: usize = 801;
 fn sample(e: &Expr, x: &Expr, a: f64, b: f64) -> Vec<Option<f64>> {
     (0..SAMPLES).map(|k| numeric::at(e, x, a + (b - a) * k as f64 / (SAMPLES - 1) as f64).filter(|v| v.is_finite())).collect()
 }
-fn plot_of(es: &[Expr], x: &Expr, a: f64, b: f64) -> Option<Plot> {
+pub fn plot_of(es: &[Expr], x: &Expr, a: f64, b: f64) -> Option<Plot> {
     let mut curves = vec![];
     for e in es {
         if e.variables().iter().any(|v| v != x) {
@@ -111,7 +111,7 @@ fn plot_of(es: &[Expr], x: &Expr, a: f64, b: f64) -> Option<Plot> {
     if curves.is_empty() { None } else { Some(Plot { x: x.clone(), from: a, to: b, curves }) }
 }
 /// A window that shows the interesting part: roots if there are any, one or two periods for trig.
-fn window(e: &Expr, x: &Expr) -> (f64, f64) {
+pub fn window(e: &Expr, x: &Expr) -> (f64, f64) {
     if e.any(&mut |t| matches!(t.head_name(), Some("Sin" | "Cos" | "Tan" | "Sec" | "Csc" | "Cot"))) {
         return (-7.0, 7.0);
     }
@@ -141,7 +141,7 @@ pub fn no_answer(h: &str) -> String {
     }
     .into()
 }
-fn unevaluated(h: &str, r: &Expr) -> bool {
+pub fn unevaluated(h: &str, r: &Expr) -> bool {
     r.any(&mut |t| t.head_name() == Some(h)) && matches!(h, "Integrate" | "Limit" | "Solve" | "DSolve" | "Sum" | "Reduce" | "Series" | "Det" | "Inverse" | "Eigenvalues")
 }
 /// Rewrite parts of an expression without evaluating anything.
@@ -589,7 +589,7 @@ fn statement(e: &Expr) -> bool {
     known && a.iter().all(statement)
 }
 /// Only arithmetic and named functions: the input denotes the same object as the output.
-fn readable(e: &Expr) -> bool {
+pub fn readable(e: &Expr) -> bool {
     match e.node() {
         Node::Str(_) => false,
         Node::Fn(h, a) => h.as_sym().is_some_and(|h| matches!(h.name(), "Plus" | "Times" | "Power" | "Factorial" | "Binomial" | "Sqrt" | "Exp" | "Subtract" | "Divide" | "Minus" | "Gamma" | "Mod") || numeric::supported(h.name())) && a.iter().all(readable),
@@ -660,10 +660,10 @@ pub fn js(t: &str) -> String {
     o.push('"');
     o
 }
-fn arr(v: impl Iterator<Item = String>) -> String {
+pub fn arr(v: impl Iterator<Item = String>) -> String {
     format!("[{}]", v.collect::<Vec<_>>().join(","))
 }
-fn ex(e: &Expr) -> String {
+pub fn ex(e: &Expr) -> String {
     let mut t = e.to_string();
     if t.len() > 200_000 {
         t = format!("{}…", t.chars().take(200_000).collect::<String>());
@@ -672,7 +672,7 @@ fn ex(e: &Expr) -> String {
     format!("{{\"text\":{},\"mathml\":{},\"tex\":{}}}", js(&t), if big { "null".into() } else { js(&to_mathml(e)) }, if big { "null".into() } else { js(&to_tex(e)) })
 }
 /// A request as a person would say it: a verb, and the mathematics it applies to.
-fn reading(e: &Expr) -> String {
+pub fn reading(e: &Expr) -> String {
     let h = e.head_name().unwrap_or("");
     let verb = match h {
         "Solve" | "NSolve" | "Reduce" => "Solve",
@@ -738,7 +738,7 @@ fn lines(h: &str, r: &Expr) -> Vec<Expr> {
         _ => vec![],
     }
 }
-fn result_js(h: &str, r: &Expr) -> String {
+pub fn result_js(h: &str, r: &Expr) -> String {
     let l = lines(h, r);
     let body = ex(r);
     format!("{},\"lines\":{}}}", &body[..body.len() - 1], arr(l.iter().take(40).map(|e| js(&to_mathml(e)))))
@@ -763,7 +763,7 @@ fn rule_js(r: &str) -> String {
     }
     arr(out.into_iter())
 }
-fn step_js(s: &Step, depth: u32, left: &mut u32) -> String {
+pub fn step_js(s: &Step, depth: u32, left: &mut u32) -> String {
     *left = left.saturating_sub(1);
     let ok = *left > 0 && step_ok(s);
     let kids = if depth < 12 && *left > 0 { arr(s.kids.iter().map(|k| step_js(k, depth + 1, left)).collect::<Vec<_>>().into_iter()) } else { "[]".into() };

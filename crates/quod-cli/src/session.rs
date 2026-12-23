@@ -1,0 +1,234 @@
+//! Questions, scripts and the interactive session.
+use crate::Style;
+use quod_bridge::beside::{picture, related, to_json, working, Plot, Working};
+use quod_bridge::reply::{grouped, limits, name, reply, wants_steps, Reply};
+use quod_kernel::{Grade, Kernel, Outside, Record};
+use std::hash::{BuildHasher, Hasher};
+use std::io::{BufRead, IsTerminal, Write};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::Instant;
+
+/// What a program at the terminal may use: the clock, files that it can read anyway, and chance.
+struct Terminal {
+    start: Instant,
+    /// Of the script, where its packages are looked for as well.
+    folder: Option<PathBuf>,
+}
+impl Outside for Terminal {
+    fn seconds(&self) -> Option<f64> {
+        Some(self.start.elapsed().as_secs_f64())
+    }
+    fn read(&self, name: &str) -> Result<String, String> {
+        // The package "Fruit`Apple`" is the file Fruit/Apple.wl or Fruit/Apple.m.
+        let names = match name.strip_suffix('`') {
+            Some(c) => [".wl", ".m"].map(|e| c.replace('`', "/") + e).to_vec(),
+            None => vec![name.to_string()],
+        };
+        let folders = [Some(Path::new("")), self.folder.as_deref()];
+        let found = folders.iter().flatten().flat_map(|f| names.iter().map(|n| f.join(n))).find(|p| p.is_file());
+        let Some(path) = found else { return Err(format!("There is no file {}", names.join(" or "))) };
+        std::fs::read_to_string(&path).map_err(|e| format!("{} cannot be read: {e}", path.display()))
+    }
+    fn seed(&self) -> Option<u64> {
+        // The standard library asks the system for random numbers for every new hasher.
+        Some(std::hash::RandomState::new().build_hasher().finish())
+    }
+}
+/// What a script has to know about a value that is not simply true. It goes to the error stream, so that the values
+/// alone are the output.
+fn beside(r: &Record) {
+    if !r.conditions().is_empty() {
+        eprintln!("  valid when  {}", conditions(&r.conditions().into_iter().map(|c| c.pred).collect::<Vec<_>>()));
+    }
+    match r.grade() {
+        Grade::Proved | Grade::Exact => {}
+        Grade::NoClaim => eprintln!("  [not worked out, or only in part]"),
+        g => eprintln!("  [{}]", name(g)),
+    }
+}
+
+/// Each condition once, and those about one thing together.
+fn conditions(c: &[quod_expr::Expr]) -> String {
+    grouped(c).iter().map(|c| c.to_string()).collect::<Vec<_>>().join(",  ")
+}
+fn steps(st: &Style, s: &Working, d: usize) {
+    println!("{}{}", "  ".repeat(d + 1), st.paint("2", &s.rule.replace(['⟦', '⟧'], "")));
+    println!("{}{} = {}", "  ".repeat(d + 1), s.lhs, s.rhs);
+    s.kids.iter().for_each(|k| steps(st, k, d + 1));
+}
+fn show(st: &Style, k: &Kernel, r: &Reply, with_steps: bool) {
+    if r.value.as_ref().is_some_and(|v| !v.is_sym("Null")) {
+        r.printed.iter().for_each(|p| println!("{p}"));
+    }
+    println!("{}  {}", st.paint("2", "read as"), r.question);
+    let beside = related(k, r);
+    let drawn = picture(k, r).filter(|_| r.result.is_none() && r.words.is_none());
+    match (&r.words, &r.result) {
+        (Some(w), _) => println!("\n  {}", st.paint("1", w)),
+        (None, Some(v)) => println!("\n  {}", st.paint("1", &v.text(4000).0)),
+        (None, None) => drawn.iter().for_each(plot),
+    }
+    if let Some(d) = &r.decimal {
+        println!("  ≈ {d}");
+    }
+    println!();
+    if r.grade != Grade::NoClaim {
+        let color = match r.grade {
+            Grade::Checked => "36",
+            Grade::Unverified => "33",
+            _ => "32",
+        };
+        println!("{} {}", st.paint(color, &format!("[{}]", name(r.grade))), r.reason);
+    } else if !r.reason.is_empty() {
+        println!("{}", r.reason);
+    }
+    if !r.conditions.is_empty() {
+        println!("valid when  {}", conditions(&r.conditions));
+    }
+    r.notes.iter().for_each(|n| println!("note  {n}"));
+    r.record.iter().flat_map(|r| r.sources()).for_each(|s| println!("source  {s}"));
+    let lines = if with_steps { working(r) } else { vec![] };
+    if !lines.is_empty() {
+        println!("\nsteps");
+        lines.iter().for_each(|s| steps(st, s, 0));
+    } else if with_steps {
+        println!("note  Quod has no step-by-step working for this kind of question yet.");
+    }
+    if !beside.is_empty() {
+        println!();
+        for r in &beside {
+            let when = if r.conditions.is_empty() { String::new() } else { format!("  where {}", conditions(&r.conditions)) };
+            println!("  {:<22}{}  {}{when}", r.title, r.result, st.paint("2", &format!("[{}]", name(r.grade))));
+        }
+    }
+}
+/// A braille plot, two by four dots per character.
+fn plot(p: &Plot) {
+    let (w, h) = (72usize, 18usize);
+    let mut ys: Vec<f64> = p.curves.iter().flat_map(|c| c.1.iter().flatten().copied()).collect();
+    ys.sort_by(f64::total_cmp);
+    // Ignore the extreme 2% so that poles do not flatten everything else
+    let (lo, hi) = (ys[ys.len() / 50], ys[ys.len() - 1 - ys.len() / 50]);
+    let (lo, hi) = if hi - lo < 1e-12 { (lo - 1.0, hi + 1.0) } else { (lo, hi) };
+    let mut g = vec![vec![0u8; w]; h];
+    for (_, c) in &p.curves {
+        let n = c.len() - 1;
+        for (k, y) in c.iter().enumerate() {
+            if let Some(y) = y.filter(|y| *y >= lo && *y <= hi) {
+                let (px, py) = (k * (2 * w - 1) / n, ((hi - y) / (hi - lo) * (4 * h - 1) as f64).round() as usize);
+                g[py / 4][px / 2] |= [[1, 2, 4, 64], [8, 16, 32, 128]][px % 2][py % 4];
+            }
+        }
+    }
+    println!();
+    for (k, r) in g.iter().enumerate() {
+        let label = if k == 0 { format!("{hi:>9.3}") } else if k == h - 1 { format!("{lo:>9.3}") } else { " ".repeat(9) };
+        println!("{label} │{}", r.iter().map(|b| char::from_u32(0x2800 + *b as u32).unwrap()).collect::<String>());
+    }
+    println!("{:>11}{:<w$}{}", p.from, "", p.to, w = w - 2);
+}
+pub struct How {
+    pub json: bool,
+    pub batch: bool,
+    pub file: bool,
+    pub steps: bool,
+    pub timing: bool,
+}
+pub fn run(st: &Style, args: &[String], how: How) -> i32 {
+    let How { json, batch, file, steps, timing } = how;
+    let started = Instant::now();
+    let table = quod_all::system().registry;
+    let mut k = Kernel::new(table.clone());
+    if timing {
+        println!("the kernel was ready after {:.1} ms", started.elapsed().as_secs_f64() * 1e3);
+    }
+    if batch {
+        for l in std::io::stdin().lock().lines().map_while(Result::ok) {
+            let mut k = Kernel::new(table.clone());
+            k.explain(true);
+            let r = reply(&mut k, &l);
+            println!("{}", to_json(&l, &k, &r));
+        }
+        return 0;
+    }
+    let folder = args.first().filter(|_| file).and_then(|p| Path::new(p).parent()).map(Path::to_path_buf);
+    k.lend_outside(Arc::new(Terminal { start: started, folder }));
+    if file {
+        let src = match args.first().map(std::fs::read_to_string) {
+            Some(Ok(s)) => s,
+            Some(Err(e)) => {
+                eprintln!("Can't read the script: {e}");
+                return 2;
+            }
+            None => std::io::stdin().lock().lines().map_while(Result::ok).collect::<Vec<_>>().join("\n"),
+        };
+        // Statements may span lines; a blank line ends one.
+        for block in src.split("\n\n").map(str::trim).filter(|b| !b.is_empty()) {
+            let r = quod_expr::parse(block).map_err(|e| e.msg).and_then(|e| {
+                let r = k.answer(&e, limits());
+                r.printed().iter().for_each(|n| println!("{n}"));
+                r.notes().iter().for_each(|n| eprintln!("  note  {n}"));
+                r.value().cloned().map(|v| (v, r.clone())).map_err(|r| r.text.clone())
+            });
+            match r {
+                // A definition has no value, but whether it was made can depend on something.
+                Ok((v, r)) if v.is_sym("Null") => {
+                    if !r.conditions().is_empty() {
+                        beside(&r);
+                    }
+                }
+                Ok((v, r)) => {
+                    println!("{v}");
+                    beside(&r);
+                }
+                Err(m) => {
+                    eprintln!("{m}\n  in: {block}");
+                    return 1;
+                }
+            }
+        }
+        return 0;
+    }
+    let one = |k: &mut Kernel, q: &str| {
+        let with_steps = steps || wants_steps(q);
+        k.explain(with_steps || json);
+        let r = reply(k, q);
+        if json {
+            println!("{}", to_json(q, k, &r));
+            return r.is_err() as i32;
+        }
+        match r {
+            Ok(r) => {
+                show(st, k, &r, with_steps);
+                0
+            }
+            Err(m) => {
+                eprintln!("{m}");
+                1
+            }
+        }
+    };
+    if !args.is_empty() {
+        return one(&mut k, &args.join(" "));
+    }
+    let tty = std::io::stdin().is_terminal();
+    if tty {
+        println!("quod {}. Type a question, or \"exit\" to leave. % is the last result.", env!("CARGO_PKG_VERSION"));
+    }
+    let mut n = 1;
+    loop {
+        if tty {
+            print!("\n{} ", st.paint("2", &format!("{n}>")));
+            let _ = std::io::stdout().flush();
+        }
+        let mut l = String::new();
+        if std::io::stdin().read_line(&mut l).unwrap_or(0) == 0 || matches!(l.trim(), "exit" | "quit") {
+            return 0;
+        }
+        if !l.trim().is_empty() {
+            n += 1;
+            one(&mut k, l.trim());
+        }
+    }
+}

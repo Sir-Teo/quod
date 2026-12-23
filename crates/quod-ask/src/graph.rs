@@ -36,11 +36,11 @@ pub fn picture(e: &Expr, read_as: String) -> Result<Found, String> {
     let sc = scene(e)?;
     let grade = match sc.status.grade {
         quod_graphics::Grade::Exact => Grade::EXACT,
-        quod_graphics::Grade::Rigorous => Grade::ENCLOSED,
+        quod_graphics::Grade::Rigorous => Grade::CERTIFIED,
         quod_graphics::Grade::Estimate => Grade::NO_CLAIM,
     };
     let features: Vec<Row> = match &sc.view {
-        View::Flat(v) => v.features.iter().take(16).map(|f| Row::new(f.kind.name(), f.text.clone(), if f.grade == quod_graphics::Grade::Estimate { Grade::ESTIMATE } else if f.grade == quod_graphics::Grade::Exact { Grade::EXACT } else { Grade::ENCLOSED })).collect(),
+        View::Flat(v) => v.features.iter().take(16).map(|f| Row::new(f.kind.name(), f.text.clone(), if f.grade == quod_graphics::Grade::Estimate { Grade::ESTIMATE } else if f.grade == quod_graphics::Grade::Exact { Grade::EXACT } else { Grade::CERTIFIED })).collect(),
         View::Solid(_) => vec![],
     };
     let mut p = Found::new("plots", read_as).answer("Plot", vec![], grade, sc.status.reason.clone()).code(sc.source.clone());

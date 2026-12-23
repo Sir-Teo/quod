@@ -1,6 +1,6 @@
 //! The page itself: its JSON, its cards one after another, and what happens when nothing can answer.
 use quod_ask::{open, Context, EXAMPLES};
-use quod_engine::Engine;
+use quod_bridge::session;
 
 fn deep(f: impl FnOnce() + Send + 'static) {
     std::thread::Builder::new().stack_size(1 << 28).spawn(f).unwrap().join().unwrap();
@@ -50,7 +50,7 @@ fn value(t: &str) -> &str {
 fn every_example_works() {
     deep(|| {
         for q in EXAMPLES {
-            let mut en = Engine::new();
+            let mut en = session();
             let a = open(q, &cx(), &mut en);
             assert!(a.page.problem.is_none(), "{q}: {:?}", a.page.problem.map(|p| p.message));
             assert!(a.page.answer.as_ref().is_some_and(|a| a.grade.is_badge() || !a.lines.is_empty()) || !a.page.cards.is_empty(), "{q}");
@@ -61,7 +61,7 @@ fn every_example_works() {
 #[test]
 fn cards_follow_the_answer() {
     deep(|| {
-        let mut en = Engine::new();
+        let mut en = session();
         let mut a = open("x^3 - 3x", &cx(), &mut en);
         assert!(a.page.answer.is_some() && a.page.more);
         let before = a.page.cards.len();
@@ -76,7 +76,7 @@ fn cards_follow_the_answer() {
         }
         assert_eq!(value(&a.page.json()), "");
         // The same text gives the same page
-        let mut en = Engine::new();
+        let mut en = session();
         let again = open("x^3 - 3x", &cx(), &mut en).finish(&mut en);
         assert_eq!(again.json(), a.page.json());
     });
@@ -85,7 +85,7 @@ fn cards_follow_the_answer() {
 #[test]
 fn small_budgets() {
     deep(|| {
-        let mut en = Engine::new();
+        let mut en = session();
         let mut a = open("sin(x)/(x^2 + 1)", &cx(), &mut en);
         while a.next(&mut en, 1000).is_some() {}
         assert!(!a.page.more);
@@ -96,19 +96,19 @@ fn small_budgets() {
 fn never_a_dead_end() {
     deep(|| {
         for (q, word) in [("blorp of 7", Some("blorp")), ("flag of Japan", Some("flag")), ("", None), ("weather in Paris", Some("weather")), ("\"\\ <b>", None), ("((((", None)] {
-            let mut en = Engine::new();
+            let mut en = session();
             let p = open(q, &cx(), &mut en).page;
             assert!(p.answer.is_none(), "{q}");
             let b = p.problem.as_ref().unwrap();
             assert_eq!(b.word.as_deref(), word, "{q}");
             assert!((1..=3).contains(&b.nearest.len()) && b.message.ends_with(['.', '?', '!']), "{q}: {}", b.message);
             for l in &b.nearest {
-                assert!(open(&l.query, &cx(), &mut Engine::new()).page.problem.is_none(), "{q} offers {}", l.query);
+                assert!(open(&l.query, &cx(), &mut session()).page.problem.is_none(), "{q} offers {}", l.query);
             }
             assert_eq!(value(&p.json()), "");
         }
         // Without a date nobody can count the days
-        let mut en = Engine::new();
+        let mut en = session();
         assert!(open("days until Christmas", &Context::of_locale("", None), &mut en).page.problem.is_some());
     });
 }

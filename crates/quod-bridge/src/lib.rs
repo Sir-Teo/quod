@@ -11,8 +11,10 @@
 //! * `sums`, `reals`, `decimals`, `matrices`: transforms and recurrences, exact statements about real numbers, searches for
 //!   decimals, and the Fourier transform of lists, by the crates quod-sums, quod-reals and quod-numeric.
 //! * `numeric`, `special`: values in every kind of number, for decimals, plots and bounds.
-//! * `reply`: questions as people type them, and what is said beside an answer.
+//! * `reply`: questions as people type them, and what is said about an answer. `beside`: the working, a picture, and what
+//!   else one may want to know.
 #![forbid(unsafe_code)]
+pub mod beside;
 mod calculus;
 pub mod claims;
 mod decimals;
@@ -27,8 +29,8 @@ mod sums;
 mod table;
 mod things;
 
-use quod_kernel::{Function, Package, Registry};
-use std::sync::Arc;
+use quod_kernel::{Function, Kernel, Package, Registry};
+use std::sync::{Arc, LazyLock};
 
 const fn package(name: &'static str, functions: &'static [Function]) -> Package {
     Package { name, version: env!("CARGO_PKG_VERSION"), functions, prelude: "" }
@@ -50,4 +52,9 @@ pub const PACKAGES: &[Package] = &[
 /// The kernel's table with the old functions behind it.
 pub fn registry(more: &[Package]) -> Result<Arc<Registry>, String> {
     Registry::backed(more, PACKAGES)
+}
+/// A session with these functions and no areas, for tests and examples. The program itself has all areas: see quod-all.
+pub fn session() -> Kernel {
+    static TABLE: LazyLock<Arc<Registry>> = LazyLock::new(|| registry(&[]).expect("the packages of this crate fit together"));
+    Kernel::new(TABLE.clone())
 }

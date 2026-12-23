@@ -176,7 +176,7 @@ mod tests {
     #[test]
     fn right_or_wrong() {
         let cx = Context::default();
-        let mut en = quod_engine::Engine::new();
+        let mut en = quod_bridge::session();
         for (q, a) in [
             ("is 3/4 + 1/2 = 4/6 right", "No, 3/4 + 1/2 = 5/4 ≈ 1.25"),
             ("i got (x+2)^2 = x^2 + 4 is that right", "No, (x+2)^2 = x^2 + 4*x + 4"),

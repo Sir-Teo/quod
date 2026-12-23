@@ -249,10 +249,44 @@ fn has_products(e: &Expr) -> bool {
         _ => false,
     }
 }
+/// The most terms that are written down.
+const MOST_TERMS: f64 = 200_000.0;
+fn whole(n: &Expr) -> f64 {
+    n.as_i64().filter(|n| *n > 1).map_or(1.0, |n| n as f64)
+}
+/// At most so many terms come out when the products are multiplied out: a sum of t terms to the power n has no more than
+/// Binomial[n + t - 1, t - 1].
+fn size(e: &Expr) -> f64 {
+    match (e.head_sym(), e.args()) {
+        (Some(sym::PLUS), a) => a.iter().map(size).sum(),
+        (Some(sym::TIMES), a) => a.iter().map(size).product(),
+        (Some(sym::POWER), [b, n]) if whole(n) > 1.0 => {
+            let (t, n) = (size(b), whole(n));
+            let (all, m) = (n + t - 1.0, n.min(t - 1.0).min(1e4));
+            (1..=m as i64).fold(1.0, |c, k| c * (all - m + k as f64) / k as f64)
+        }
+        _ => 1.0,
+    }
+}
+/// No power of x above this one comes out. What is no polynomial in x counts as endless.
+fn degree(e: &Expr, x: &Expr) -> f64 {
+    match (e.head_sym(), e.args()) {
+        _ if !e.contains(x) => 0.0,
+        _ if e == x => 1.0,
+        (Some(sym::PLUS), a) => a.iter().map(|t| degree(t, x)).fold(0.0, f64::max),
+        (Some(sym::TIMES), a) => a.iter().map(|t| degree(t, x)).sum(),
+        (Some(sym::POWER), [b, n]) if n.as_i64().is_some_and(|n| n > 0) => degree(b, x) * whole(n),
+        _ => f64::INFINITY,
+    }
+}
 /// All products of sums multiplied out. Arguments of functions stay as they are.
 pub(crate) fn expand(cx: &mut Cx, e: &Expr) -> Result<Expr, Stop> {
     if e.depth() > DEEPEST || !has_products(e) {
         return Ok(e.clone());
+    }
+    let many = e.variables().iter().fold(1.0, |n, x| n * (degree(e, x) + 1.0)).min(size(e));
+    if many > MOST_TERMS {
+        return cx.refuse(Kind::Budget, format!("Multiplied out, this would have up to about {many:.1e} terms, more than the {MOST_TERMS} that are written down here"));
     }
     let mut g = Gens::default();
     if e.flags() & (flag::INEXACT | flag::INFINITE) == 0 {

@@ -20,7 +20,7 @@ fn single(t: &str) -> Option<(Expr, Expr)> {
 fn done(e: &Expr, brain: &mut dyn Brain) -> Option<(Expr, bool)> {
     if let Ok(a) = brain.answer(e) {
         if let Some(r) = a.result.filter(|r| !eval::is_unevaluated(r)) {
-            return Some((r, Grade::of(&a.verdict).is_badge()));
+            return Some((r, Grade::of(a.grade).is_badge()));
         }
     }
     let a = depth::rescue(e, brain)?.answer?;
@@ -290,7 +290,7 @@ fn far(t: &str, brain: &mut dyn Brain) -> Reply {
         for (to, side) in [(infinity(), "to the right"), (neg(&infinity()), "to the left")] {
             let q = call("Limit", &[&f, &call("Rule", &[&x, &to])]);
             let a = brain.answer(&q).ok()?;
-            if !Grade::of(&a.verdict).is_badge() {
+            if !Grade::of(a.grade).is_badge() {
                 return Some(Err(format!("What {f} does far {side} could not be settled")));
             }
             let v = a.result?;
@@ -325,7 +325,7 @@ mod tests {
             ("interval of convergence of x^n/n", "1 | converges for -1 <= x < 1"),
             
         ] {
-            let got = match read(q, &mut quod_engine::Engine::new()) {
+            let got = match read(q, &mut quod_bridge::session()) {
                 Some(Ok(f)) => f.answer.unwrap().lines.iter().map(|l| l.text.clone()).collect::<Vec<_>>().join(" | "),
                 Some(Err(m)) => format!("! {m}"),
                 None => "-".into(),

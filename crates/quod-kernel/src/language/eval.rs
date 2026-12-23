@@ -271,6 +271,10 @@ impl Kernel {
             at: 0, frames: vec![], lambdas: HashMap::default(), sets: (0, HashMap::new()), ver: 0, serials, loading: false, inner: 0, bound: vec![], escaped: false, history: vec![], depth: 1_000_000,
         }
     }
+    /// A kernel with the same functions and nothing defined.
+    pub fn fresh(&self) -> Kernel {
+        Kernel::new(self.reg.clone())
+    }
     /// An independent kernel, for another thread, that starts from the same definitions and assumptions. Values of both
     /// may be combined afterwards.
     pub fn fork(&self) -> Kernel {

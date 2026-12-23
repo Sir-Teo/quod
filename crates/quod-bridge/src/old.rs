@@ -121,6 +121,8 @@ fn grade(cx: &mut Cx, name: &str, a: &[Expr], v: Expr, verdict: Verdict, out: An
     // The test may have cut a decimal down to the digits it can vouch for.
     let v = out.result.filter(|r| v.as_real().is_some() && r.as_real().is_some()).unwrap_or(v);
     let sampled = verdict.grade() == Grade::Checked;
+    let says = match verdict.grade() { Grade::Proved => quod_kernel::Grade::Proved, Grade::Checked => quod_kernel::Grade::Checked, _ => quod_kernel::Grade::Unverified };
+    cx.because(Sym::new(name), says, verdict.reason.clone());
     Ok(match verdict.into_proof() {
         Some(p) => Found::Proved(v, p),
         None => {
@@ -134,4 +136,28 @@ pub fn step(s: &diff::Step) -> Step {
     let mut t = Step::new("text", s.lhs.clone(), s.rhs.clone()).with(Expr::str(s.rule.clone()));
     t.inner = s.kids.iter().map(step).collect();
     t
+}
+/// What the checker says about a value that the kernel worked out by rules: the reason and the conditions of a proof,
+/// nothing, or that the value is wrong. `args` are the arguments with their values.
+pub fn confirm(e: &Expr, args: &[Expr], v: &Expr) -> Result<Option<(String, Vec<Expr>)>, String> {
+    let name = e.head_name().unwrap_or("");
+    let mut out = Answer::new("");
+    let (verdict, stopped) = quod_num::work::limited(60_000_000, || match (name, args) {
+        ("Less" | "Greater" | "LessEqual" | "GreaterEqual" | "Equal" | "Unequal", _) => verify::comparison(e, v),
+        ("Integrate" | "NIntegrate", [_, s]) if s.args_of("List").is_some_and(|s| s.len() == 3) && verify::undefined_piece(&e.args()[0], &s.args()[0], &s.args()[1], &s.args()[2]) != Some(false) => None,
+        _ if quod_engine::answer::readable(e) => {
+            let sum = if e.variables().is_empty() { check::arithmetic(e, v) } else { None };
+            let p = sum.or_else(|| check::equal(e, v)).filter(|p| !p.is_trivial())?;
+            Some(Verdict::proved(p, "The checker worked it out again and agrees"))
+        }
+        _ => Some(verify::verify(&verify::Question { head: name, typed: e.args(), args, warned: false }, v, &mut out)),
+    });
+    let Some(verdict) = verdict.filter(|_| stopped.is_none()) else { return Ok(None) };
+    if verdict.is_contradicted() {
+        return Err("A value was found, but an independent test disagrees with it, so it is not shown".into());
+    }
+    if verdict.grade() != Grade::Proved {
+        return Ok(None);
+    }
+    Ok(Some((verdict.reason.clone(), out.conditions.iter().chain(&verdict.conditions).cloned().collect())))
 }

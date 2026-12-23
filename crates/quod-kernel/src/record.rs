@@ -4,7 +4,7 @@ use crate::prov::{Basis, Cond, Prov, Val, Why};
 use crate::registry::{attr, Imp};
 use crate::Refusal;
 use quod_check::Proof;
-use quod_expr::{flag, sym, wire, Expr, Source};
+use quod_expr::{flag, sym, wire, Expr, Source, Sym};
 use quod_num::work;
 use std::sync::Arc;
 
@@ -87,6 +87,8 @@ pub struct Record {
     value: Result<Expr, Refusal>,
     prov: Prov,
     notes: Vec<String>,
+    printed: Vec<String>,
+    because: Option<(Sym, Grade, String)>,
     steps: Vec<Step>,
     /// Functions of the table that occur in the question, with their revisions.
     made_with: Vec<(&'static str, u32)>,
@@ -136,6 +138,15 @@ impl Record {
     }
     pub fn notes(&self) -> &[String] {
         &self.notes
+    }
+    /// How the answer was tested, if the test was about the whole of it and gave it this grade.
+    pub fn because(&self) -> Option<&str> {
+        let (h, g, why) = self.because.as_ref()?;
+        (self.reading.head_sym() == Some(*h) && *g == self.grade()).then_some(why)
+    }
+    /// The lines that `Print` wrote.
+    pub fn printed(&self) -> &[String] {
+        &self.printed
     }
     pub fn steps(&self) -> &[Step] {
         &self.steps
@@ -190,6 +201,7 @@ impl Record {
             s += &format!("\n  sources  {}", src.iter().map(|s| s.to_string()).collect::<Vec<_>>().join("; "));
         }
         self.notes.iter().for_each(|n| s += &format!("\n  note  {n}"));
+        self.printed.iter().for_each(|n| s += &format!("\n  printed  {n}"));
         s
     }
     /// Stable bytes for a notebook cell or a link: an ordinary expression in the wire format.
@@ -249,7 +261,7 @@ impl Saved {
 impl Kernel {
     /// Evaluate an input within limits and say everything about the result.
     pub fn answer(&mut self, e: &Expr, lim: work::Limits) -> Record {
-        let _ = self.take_notes();
+        let _ = (self.take_notes(), std::mem::take(&mut self.cx.printed), self.cx.because.take());
         self.cx.session.dice.next_input();
         let ran = work::within(lim, || {
             let e = self.in_context(e);
@@ -265,7 +277,7 @@ impl Kernel {
             }
             (Err(r), _) => (Err(r), Prov::NONE),
         };
-        let mut notes = self.take_notes();
+        let (mut notes, printed) = (self.take_notes(), std::mem::take(&mut self.cx.printed));
         let prov = if prov.is_none() { prov } else { prov.without(&|c| self.about_nobody(c)) };
         let seed = Some(self.cx.session.dice.seed).filter(|_| self.cx.session.dice.used && value.is_ok());
         if let Some(n) = seed {
@@ -290,7 +302,7 @@ impl Kernel {
             }
             true
         });
-        Record { reading: e.clone(), value, prov, notes, steps, made_with, units: ran.units, proved, open, seed }
+        Record { reading: e.clone(), value, prov, notes, printed, because: self.cx.because.take(), steps, made_with, units: ran.units, proved, open, seed }
     }
     /// Is this a condition on something that no value can be given to? A rule that was tried on a pattern asks whether
     /// `x_ > 3`, and a search through all parts of a list whether its head is positive.

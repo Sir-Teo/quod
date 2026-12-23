@@ -319,6 +319,8 @@ struct Steps {
     /// How the last values are tested, and which answer means going on.
     test: Val,
     going: bool,
+    /// Nobody said how many steps there may be, so running out of them is no result.
+    free: bool,
     m: usize,
     /// How many more times at most, and how many times when the test has failed.
     max: usize,
@@ -332,6 +334,9 @@ impl Steps {
     fn next(mut self: Box<Self>, cx: &mut Cx) -> R {
         cx.spend(8)?;
         if self.max == 0 {
+            if self.free {
+                return cx.refuse(Kind::Budget, format!("Nothing stayed the same in {MOST_STEPS} steps. FixedPoint[f, x, n] stops after n steps and shows how far it came"));
+            }
             return self.end(cx, true);
         }
         if self.seen.len() >= self.m {
@@ -426,14 +431,17 @@ fn nest_while(cx: &mut Cx, a: &[Val], all: bool) -> R {
         b[5] = Expr::from(extra);
         return Ok(Out::Eval(Expr::fn1(sym::LAST, Expr::call("NestWhileList", b))));
     }
-    Box::new(Steps { f: a[0].clone(), test: a[2].clone(), going: true, m, max, extra, list: all, seen: vec![a[1].clone()], level, testing: false }).next(cx)
+    Box::new(Steps { f: a[0].clone(), test: a[2].clone(), going: true, free: false, m, max, extra, list: all, seen: vec![a[1].clone()], level, testing: false }).next(cx)
 }
+/// Whoever wants more steps than this says how many.
+const MOST_STEPS: usize = 100_000;
 fn fixed(cx: &mut Cx, a: &[Val], all: bool) -> R {
     let (a, o) = options(cx, a, 2, &["SameTest"])?;
     let Some(max) = (if a.len() < 2 { cx.refuse(Kind::Input, "FixedPoint needs a function and a value") } else { most(cx, a.get(2), "FixedPoint") })? else { return Ok(Out::Same) };
+    let (max, free) = if max == usize::MAX { (MOST_STEPS, true) } else { (max, false) };
     let test = o.into_iter().next().map_or(Expr::symbol(sym::SAMEQ), |o| o.1);
     let level = a[2..].iter().fold(Prov::NONE, |p, x| p.and(&x.firm()));
-    Box::new(Steps { f: a[0].clone(), test: Val::plain(test), going: false, m: 2, max, extra: 0, list: all, seen: vec![a[1].clone()], level, testing: false }).next(cx)
+    Box::new(Steps { f: a[0].clone(), test: Val::plain(test), going: false, free, m: 2, max, extra: 0, list: all, seen: vec![a[1].clone()], level, testing: false }).next(cx)
 }
 
 // ---------- tests of elements ----------

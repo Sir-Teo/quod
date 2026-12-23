@@ -386,7 +386,7 @@ fn ranged(t: &str, brain: &mut dyn Brain) -> Reply {
     }
     let (lo, hi) = (numeric::real(&a)?, numeric::real(&b)?);
     let r = brain.answer(&Expr::call("Solve", vec![q.clone(), x.clone()])).ok()?;
-    let badge = Grade::of(&r.verdict);
+    let badge = Grade::of(r.grade);
     let mut out: Vec<Expr> = vec![];
     let none = || Some(vec![]);
     for s0 in r.result.as_ref().and_then(|r| r.args_of("List").map(<[Expr]>::to_vec)).or_else(none)? {
@@ -447,7 +447,7 @@ fn beside(t: &str, brain: &mut dyn Brain) -> Reply {
     let [x] = &q.variables()[..] else { return None };
     let c = undecimal(&constant(&c)?);
     let r = brain.answer(&Expr::call("Solve", vec![q.clone(), x.clone()])).ok()?;
-    let badge = Grade::of(&r.verdict).is_badge();
+    let badge = Grade::of(r.grade).is_badge();
     let mut keep = vec![];
     for s0 in r.result.as_ref()?.args_of("List")? {
         let v = s0.args_of("List")?.first()?.args_of("Rule")?[1].clone();
@@ -499,7 +499,7 @@ fn bare_angle(t: &str) -> Reply {
         let s = if n.is_one() { "" } else { "s" };
         let n = crate::numbers::plain(&n);
         let dt = if dt.contains("Pi") { format!("≈ {}", short(&d, 10)) } else { dt };
-        let f = Found::new("trigonometry", format!("{w} of {n}, with the angle in degrees or in radians")).answer(&h.replace("Sin", "Sine").replace("Cos", "Cosine").replace("Tan", "Tangent"), vec![format!("{dt} if {n} means {n} degree{s}").into(), format!("≈ {} if {n} means {n} radian{s}", short(&r, 10)).into()], Grade::ENCLOSED, "Exact where a short form exists; every digit shown is guaranteed");
+        let f = Found::new("trigonometry", format!("{w} of {n}, with the angle in degrees or in radians")).answer(&h.replace("Sin", "Sine").replace("Cos", "Cosine").replace("Tan", "Tangent"), vec![format!("{dt} if {n} means {n} degree{s}").into(), format!("≈ {} if {n} means {n} radian{s}", short(&r, 10)).into()], Grade::CERTIFIED, "Exact where a short form exists; every digit shown is guaranteed");
         Some(Ok(f.as_usual("The question names no unit for the angle, so both are shown").or("only degrees", format!("{w}({n} degrees)")).or("only radians", format!("{w}({n} radians)"))))
     })
 }
@@ -568,7 +568,7 @@ fn far_digit(t: &str, brain: &mut dyn Brain) -> Reply {
         let k = n as usize;
         let d = &after[k - 1..k];
         let around = format!("...{}[{d}]{}...", &after[k.saturating_sub(6)..k - 1], &after[k..k + 5]);
-        Some(Ok(Found::new("numbers", format!("digit {n} after the point of {e}")).answer("Digit", vec![d.into()], Grade::ENCLOSED, "The number was worked out with 20 more digits than needed").as_usual("Digits are counted after the decimal point").steps(vec![Step::new("The digits around it", around)])))
+        Some(Ok(Found::new("numbers", format!("digit {n} after the point of {e}")).answer("Digit", vec![d.into()], Grade::CERTIFIED, "The number was worked out with 20 more digits than needed").as_usual("Digits are counted after the decimal point").steps(vec![Step::new("The digits around it", around)])))
     })
 }
 /// How many protons, neutrons and electrons
@@ -793,7 +793,7 @@ pub fn school_rows(mut f: Found, t: &str) -> Found {
 mod tests {
     use super::*;
     fn say(t: &str) -> String {
-        match read(t, &mut quod_engine::Engine::new()) {
+        match read(t, &mut quod_bridge::session()) {
             Some(Ok(f)) => f.answer.unwrap().lines.iter().map(|l| l.text.clone()).collect::<Vec<_>>().join(" | "),
             Some(Err(m)) => format!("! {m}"),
             None => "-".into(),

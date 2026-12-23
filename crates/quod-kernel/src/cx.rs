@@ -4,7 +4,7 @@ use crate::language::session::Session;
 use crate::arithmetic::poly;
 use crate::assume::facts::{Assumptions, Truth};
 use crate::prov::{given, Basis, Cond, Prov, Why};
-use crate::record::Step;
+use crate::record::{Grade, Step};
 use crate::registry::Registry;
 use crate::{Kernel, Kind, Refusal};
 use quod_expr::{flag, sym, Expr, Node, Source, Sym};
@@ -54,6 +54,10 @@ pub(crate) struct State {
     pub notes: Vec<String>,
     /// How often something was noted, also what stood there already, or came out as `ComplexInfinity` or `Indeterminate`.
     pub noted: u32,
+    /// What `Print` was given, line by line.
+    pub printed: Vec<String>,
+    /// How the last answer of a search was tested, in words: for calls of what, and which grade the words explain.
+    pub because: Option<(Sym, Grade, String)>,
     /// The lines so far, if somebody wants to read them.
     pub steps: Option<Vec<Step>>,
     /// What the call in progress depended on before it began. For its arguments that is `Kernel::vprov` from `base` on.
@@ -77,7 +81,7 @@ pub(crate) struct State {
 }
 impl State {
     pub fn new(reg: Option<Arc<Registry>>) -> State {
-        State { facts: Assumptions::new(reg.clone()), reg, used: Prov::NONE, todo: vec![], notes: vec![], noted: 0, steps: None, behind: Prov::NONE, base: 0, level: 0, failed: None, came: Prov::NONE, machine: Prov::basis_of(Basis::Machine), factored: vec![], sums: vec![], session: Session::default() }
+        State { facts: Assumptions::new(reg.clone()), reg, used: Prov::NONE, todo: vec![], notes: vec![], noted: 0, printed: vec![], because: None, steps: None, behind: Prov::NONE, base: 0, level: 0, failed: None, came: Prov::NONE, machine: Prov::basis_of(Basis::Machine), factored: vec![], sums: vec![], session: Session::default() }
     }
     pub fn refuse<T>(&self, kind: Kind, text: impl Into<String>) -> R<T> {
         Err(Stop::Refuse(Refusal { kind, text: text.into(), at: None }))
@@ -261,6 +265,11 @@ impl State {
             self.notes.push(s);
         }
     }
+    /// Give back what was noted and printed since `(notes, lines)`: that way was not taken.
+    fn unsay(&mut self, (notes, lines): (usize, usize)) {
+        self.notes.truncate(notes);
+        self.printed.truncate(lines);
+    }
 }
 /// Functions of which only one argument counts in the end.
 pub(crate) fn is_branch(s: Sym) -> bool {
@@ -389,7 +398,7 @@ impl<'k> Cx<'k> {
         if e.is_atom() && e.as_sym().is_none() || k.cx.level >= NESTED {
             return Ok(e.clone());
         }
-        let (used, notes) = (std::mem::take(&mut k.cx.used), k.cx.notes.len());
+        let (used, said) = (std::mem::take(&mut k.cx.used), (k.cx.notes.len(), k.cx.printed.len()));
         let old = k.suppose(k.cx.facts.with(given.iter().cloned()));
         let r = k.nested(e);
         let new = k.suppose(old);
@@ -397,7 +406,7 @@ impl<'k> Cx<'k> {
         match r {
             Err(Stop::Refuse(r)) if !matches!(r.kind, Kind::Budget | Kind::Cancelled) => {
                 k.cx.failed = None;
-                k.cx.notes.truncate(notes);
+                k.cx.unsay(said);
                 Ok(e.clone())
             }
             // What is assumed for the whole anyway, or is taken for granted about a name, may be said about the whole.
@@ -413,10 +422,10 @@ impl<'k> Cx<'k> {
     /// `take_on` if the value is used. `None`: it gave none, and the caller may go on.
     pub(crate) fn trial<T>(&mut self, units: u64, f: impl FnOnce(&mut Self) -> R<T>) -> R<(Option<(T, Prov)>, u64)> {
         let st = self.st_mut();
-        let (used, todo, notes) = (std::mem::take(&mut st.used), std::mem::take(&mut st.todo), st.notes.len());
+        let (used, todo, said) = (std::mem::take(&mut st.used), std::mem::take(&mut st.todo), (st.notes.len(), st.printed.len()));
         let ran = work::within(work::Limits { units: Some(units), ..Default::default() }, || f(self));
         let st = self.st_mut();
-        st.notes.truncate(notes);
+        st.unsay(said);
         let mut d = std::mem::replace(&mut st.used, used);
         std::mem::replace(&mut st.todo, todo).into_iter().for_each(|c| d.join(&Prov::cond(c.pred, c.why)));
         self.spend(0)?;
@@ -586,6 +595,16 @@ impl<'k> Cx<'k> {
     }
     pub fn note(&mut self, s: impl Into<String>) {
         self.st_mut().note(s);
+    }
+    /// In words, how the answer to a call of `h` was tested, if that earned it `grade`.
+    pub fn because(&mut self, h: Sym, grade: Grade, why: impl Into<String>) {
+        self.st_mut().because = Some((h, grade, why.into()));
+    }
+    /// Show a line while the program runs, as often as it is asked for.
+    pub fn print(&mut self, line: impl Into<String>) {
+        let st = self.st_mut();
+        st.noted = st.noted.wrapping_add(1);
+        st.printed.push(line.into());
     }
     /// A number that nothing else in this session has or gets, for things that have to be told apart though they look the
     /// same: two measurements with the same value and error.

@@ -1,29 +1,31 @@
-//! The one place where the evaluator is called, so that another one can take over.
-use quod_engine::answer::{self, Answer};
-use quod_engine::Engine;
+//! What a page needs from an evaluator. The readers see no more of the kernel than this.
+use quod_bridge::reply::{expression, limits, reply, Reply};
 use quod_expr::Expr;
+use quod_kernel::Kernel;
 
 pub trait Brain {
     /// Evaluate. Nothing is claimed about the result.
     fn run(&mut self, e: &Expr) -> Result<Expr, String>;
-    /// Evaluate and have the result tested.
-    fn answer(&mut self, e: &Expr) -> Result<Answer, String>;
+    /// Evaluate, and say everything that is known about the result.
+    fn answer(&mut self, e: &Expr) -> Result<Reply, String>;
     /// Answer a line of the language or a question in school notation. Definitions stay for the next one.
-    fn answer_text(&mut self, text: &str) -> Result<Answer, String>;
+    fn answer_text(&mut self, text: &str) -> Result<Reply, String>;
     /// A new evaluator without definitions or history, to try questions out with.
     fn fresh(&self) -> Box<dyn Brain>;
 }
-impl Brain for Engine<'_> {
+impl Brain for Kernel {
     fn run(&mut self, e: &Expr) -> Result<Expr, String> {
-        Engine::run(self, e)
+        Kernel::answer(self, e, limits()).value().cloned().map_err(|r| r.text.clone())
     }
-    fn answer(&mut self, e: &Expr) -> Result<Answer, String> {
-        answer::answer_expr(self, e, false)
+    fn answer(&mut self, e: &Expr) -> Result<Reply, String> {
+        self.explain(true);
+        expression(self, e)
     }
-    fn answer_text(&mut self, text: &str) -> Result<Answer, String> {
-        answer::answer_with(self, text, false)
+    fn answer_text(&mut self, text: &str) -> Result<Reply, String> {
+        self.explain(true);
+        reply(self, text)
     }
     fn fresh(&self) -> Box<dyn Brain> {
-        Box::new(Engine::new())
+        Box::new(Kernel::fresh(self))
     }
 }

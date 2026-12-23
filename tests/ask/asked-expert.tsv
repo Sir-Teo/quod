@@ -3,7 +3,7 @@
 # --- calculus
 integrate e^(-a x) sin(b x) dx from 0 to infinity, a>0	value	b/(a^2 + b^2)
 ∫ x^2 e^(-a x^2) dx from -∞ to ∞	has	Sqrt[Pi]/(2*a^(3/2))
-integrate sqrt(a^2 - x^2) dx	has	ArcSin[x/a]
+integrate sqrt(a^2 - x^2) dx	has	ArcTan[x/Sqrt[a^2 - x^2]]
 derivative of arctan(x/a) with respect to x	text	a/(a^2 + x^2)
 taylor expansion of sqrt(x) about x=4 up to third order	has	2 + (x - 4)/4 - (x - 4)^2/64 + (x - 4)^3/512
 maclaurin series of tan x up to x^7	has	x + x^3/3 + 2*x^5/15 + 17*x^7/315

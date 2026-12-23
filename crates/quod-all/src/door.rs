@@ -176,7 +176,7 @@ fn show(s: &System, p: &page::Page) -> Page {
             let lines = if rules { v.args().iter().map(|x| Piece::from(format!("{} = {}", x.args()[0].as_str().unwrap_or(""), beside(s, &x.args()[1]).text))).collect() } else { lines };
             let conditions = rec.conditions().iter().map(|c| condition(&c.pred)).collect();
             let title = if p.answers.len() > 1 && !a.label.is_empty() { a.label.clone() } else { "Result".into() };
-            out.answer = Some(Answer { title, lines, value: Some(v.clone()), decimal, unit: None, grade: Grade::recorded(rec), reason: reason(rec).into(), conditions });
+            out.answer = Some(Answer { title, lines, value: Some(v.clone()), decimal, unit: None, grade: Grade::of(rec.grade()), reason: reason(rec).into(), conditions });
         }
     }
     let steps = working(s, rec.steps());
@@ -184,14 +184,14 @@ fn show(s: &System, p: &page::Page) -> Page {
         out.cards.push(Card::new("steps", "Working", Body::Steps(steps)));
     }
     if !a.rest.is_empty() {
-        out.cards.push(Card::new("shape", "What else follows", Body::Rows(a.rest.iter().map(|(n, v)| Row { label: n.clone(), value: beside(s, v), grade: Grade::recorded(rec), query: None }).collect())));
+        out.cards.push(Card::new("shape", "What else follows", Body::Rows(a.rest.iter().map(|(n, v)| Row { label: n.clone(), value: beside(s, v), grade: Grade::of(rec.grade()), query: None }).collect())));
     }
     let (mut rows, mut notes) = (vec![], rec.notes().to_vec());
     for c in a.cards.iter().filter(|c| c.title != "As a decimal") {
         let Ok(v) = c.record.value() else { continue };
         match picture(s, &c.title, &c.code, v) {
             Some(c) => out.cards.push(c),
-            None => rows.push(Row { label: c.title.clone(), value: piece(s, v), grade: Grade::recorded(&c.record), query: c.next.clone() }),
+            None => rows.push(Row { label: c.title.clone(), value: piece(s, v), grade: Grade::of(c.record.grade()), query: c.next.clone() }),
         }
         notes.extend(c.record.notes().iter().filter(|n| !rec.notes().contains(n)).map(|n| format!("{}: {n}", c.title)));
         notes.extend(c.record.conditions().iter().filter(|k| !rec.conditions().iter().any(|r| r.pred == k.pred)).map(|k| format!("{} holds when {}", c.title, condition(&k.pred).text)));
@@ -202,7 +202,7 @@ fn show(s: &System, p: &page::Page) -> Page {
     let more = p.answers.iter().enumerate().filter(|(j, _)| *j != k).map(|(_, b)| Row {
         label: if b.label.is_empty() || b.label == a.label { b.says.clone() } else { format!("{}: {}", b.label, b.says) },
         value: b.line.record.value().map_or_else(|e| Piece::from(e.text.clone()), |v| if draw::is(v) { Piece::from("a picture") } else { piece(s, v) }),
-        grade: Grade::recorded(&b.line.record),
+        grade: Grade::of(b.line.record.grade()),
         query: None,
     });
     let more: Vec<Row> = more.chain(p.more.iter().map(|(text, _)| Row { label: "Also".into(), value: Piece::from(text.clone()), grade: Grade::NO_CLAIM, query: None })).collect();

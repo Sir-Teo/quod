@@ -85,7 +85,7 @@ fn number_forms(e: &Expr) -> Vec<Row> {
     let Some(r) = e.as_rat() else {
         let d = short(e, 30);
         if !d.is_empty() {
-            out.push(Row::new("Decimal", d, Grade::ENCLOSED));
+            out.push(Row::new("Decimal", d, Grade::CERTIFIED));
         }
         let s = sp::radsimp(e);
         if s != *e && check::prove_equal(e, &s) {
@@ -106,7 +106,7 @@ fn number_forms(e: &Expr) -> Vec<Row> {
         }
         if len > 12 {
             out.push(Row::new("Digits", len.to_string(), Grade::EXACT));
-            out.push(Row::new("Scientific notation", crate::numbers::scientific(&r, 6), if n.to_string().trim_end_matches('0').len() <= 6 { Grade::EXACT } else { Grade::ENCLOSED }));
+            out.push(Row::new("Scientific notation", crate::numbers::scientific(&r, 6), if n.to_string().trim_end_matches('0').len() <= 6 { Grade::EXACT } else { Grade::CERTIFIED }));
         }
         return out;
     }

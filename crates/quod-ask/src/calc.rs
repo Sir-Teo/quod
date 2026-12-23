@@ -438,7 +438,7 @@ fn values(t: &str, brain: &mut dyn Brain) -> Option<Result<Found, String>> {
             Ok(a) => a,
             Err(m) => return Some(Err(m)),
         };
-        let mut p = crate::adapt::from_engine(a, AREA, None);
+        let mut p = crate::adapt::from_kernel(a, AREA, None);
         p.reading.text = format!("{whole} where {shown}");
         p.reading.math = Some(whole.clone());
         let v = p.answer.as_ref().and_then(|a| a.lines.first().cloned())?;
@@ -586,7 +586,7 @@ fn compose(defs: &str, ask: &str, brain: &mut dyn Brain) -> Option<Result<Found,
         Ok(r) => r,
         Err(m) => return Some(Err(m)),
     };
-    let mut p = crate::adapt::from_engine(r, AREA, None);
+    let mut p = crate::adapt::from_kernel(r, AREA, None);
     p.reading.text = format!("{ask} where {defs}");
     p.answer.as_mut()?.title = "Value".into();
     Some(Ok(p))
@@ -637,7 +637,7 @@ fn areas(t: &str, brain: &mut dyn Brain) -> Option<Result<Found, String>> {
             let h = if above { d.clone() } else { neat(&sp::expand(&neg(&d))) };
             let q = Expr::call("Integrate", vec![h.clone(), Expr::list(vec![x.clone(), w[0].clone(), w[1].clone()])]);
             let v = brain.answer(&q).ok().filter(|v| v.result.as_ref().is_some_and(|r| !eval::is_unevaluated(r)))?;
-            sure &= Grade::of(&v.verdict).is_badge();
+            sure &= Grade::of(v.grade).is_badge();
             let r = v.result?;
             steps.push(Step::new(format!("From {} to {} the {} curve is on top. Integrate the difference ⟦{h}⟧", w[0], w[1], if above { "first" } else { "second" }), &r));
             total.push(r);
@@ -651,7 +651,7 @@ fn areas(t: &str, brain: &mut dyn Brain) -> Option<Result<Found, String>> {
     // Questions that are one integral
     let mut one = |read: String, title: &str, q: Expr, factor: Option<Expr>, how: String, pic: (Expr, Expr, Expr, Expr)| -> Option<Result<Found, String>> {
         let mut p = match brain.answer(&q) {
-            Ok(a) if a.result.as_ref().is_some_and(|r| !eval::is_unevaluated(r)) => crate::adapt::from_engine(a, "calculus", None),
+            Ok(a) if a.result.as_ref().is_some_and(|r| !eval::is_unevaluated(r)) => crate::adapt::from_kernel(a, "calculus", None),
             _ => match depth::rescue(&q, brain) {
                 Some(p) => p,
                 None => return Some(Err(format!("The integral ⟦{q}⟧ for this could not be worked out").replace(['⟦', '⟧'], ""))),
@@ -860,7 +860,7 @@ pub fn read(t: &str, brain: &mut dyn Brain) -> Reply {
         let q = Expr::call("Solve", vec![Expr::list(eqs.clone()), v.clone()]);
         let done = brain.answer(&q).ok().filter(|a| a.result.as_ref().is_some_and(|r| !eval::is_unevaluated(r)));
         let mut p = match done {
-            Some(a) => crate::adapt::from_engine(a, "geometry", None),
+            Some(a) => crate::adapt::from_kernel(a, "geometry", None),
             None => depth::rescue(&q, brain)?,
         };
         p.reading.text = format!("where {} and {} meet", Piece::from(&eqs[0]).text, Piece::from(&eqs[1]).text);

@@ -1,4 +1,5 @@
 //! Numbers written in other ways, digits, bases, divisors, comparisons and sequences.
+use crate::Brain;
 use crate::found::*;
 use crate::page::*;
 use crate::words::*;
@@ -524,11 +525,10 @@ fn spelled(n: i64) -> String {
 }
 
 // ---------- digits ----------
-fn digits(t: &str) -> Option<Result<Found, String>> {
-    let value = |t: &str| -> Option<Result<Int, String>> {
+fn digits(t: &str, brain: &mut dyn Brain) -> Option<Result<Found, String>> {
+    let mut value = |t: &str| -> Option<Result<Int, String>> {
         let e = constant(t)?;
-        let mut en = quod_engine::Engine::new();
-        Some(match en.run(&e) {
+        Some(match brain.run(&e) {
             Ok(v) => match v.as_int() {
                 Some(n) if !n.is_neg() => Ok(n.clone()),
                 _ => return None,
@@ -1505,11 +1505,11 @@ pub fn inverse(a: &Int, m: &Int) -> Option<Found> {
     let p = a * &v;
     Some(number_answer(read, "Inverse", &Expr::from(v.clone()), "Euclid's algorithm, checked by multiplying").steps(vec![Step::new("Check", format!("{a}*{v} = {p}, which leaves the remainder 1 after division by {m}"))]))
 }
-pub fn read(t: &str) -> Reply {
+pub fn read(t: &str, brain: &mut dyn Brain) -> Reply {
     if let Some(r) = roman(t) {
         return Some(r);
     }
-    if let Some(r) = digits(t) {
+    if let Some(r) = digits(t, brain) {
         return Some(r);
     }
     if let Some(r) = progression(t) {
@@ -1529,7 +1529,7 @@ pub fn read(t: &str) -> Reply {
 mod tests {
     use super::*;
     fn say(t: &str) -> String {
-        match read(t) {
+        match read(t, &mut quod_bridge::session()) {
             Some(Ok(f)) => f.answer.unwrap().lines[0].text.clone(),
             Some(Err(m)) => format!("! {m}"),
             None => "-".into(),

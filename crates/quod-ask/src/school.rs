@@ -109,7 +109,7 @@ pub fn ambiguous(t: &str, cx: &Context, brain: &mut dyn Brain) -> Reply {
     let row: Vec<String> = parts(&lo);
     if row.len() >= 3 && row.iter().all(|v| constant(v).is_some_and(|e| is_number(&e))) {
         let mean = |n: &str| (format!("{n} of these numbers"), format!("{n} of {lo}"));
-        if let Some(Ok(f)) = crate::numbers::read(&format!("next term of {lo}")) {
+        if let Some(Ok(f)) = crate::numbers::read(&format!("next term of {lo}"), brain) {
             let ((a, b), (c, d)) = (mean("mean"), mean("median"));
             return Some(Ok(f.as_usual("Numbers with a pattern are read as a sequence").or(a, b).or(c, d)));
         }

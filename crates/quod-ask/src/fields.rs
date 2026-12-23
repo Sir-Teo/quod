@@ -550,7 +550,7 @@ pub fn read(t: &str, brain: &mut dyn Brain) -> Reply {
 mod tests {
     use super::*;
     fn say(t: &str) -> String {
-        match read(t, &mut quod_engine::Engine::new()) {
+        match read(t, &mut quod_bridge::session()) {
             Some(Ok(f)) => f.answer.unwrap().lines.iter().map(|l| l.text.clone()).collect::<Vec<_>>().join(" | "),
             Some(Err(m)) => format!("! {m}"),
             None => "-".into(),

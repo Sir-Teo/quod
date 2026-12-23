@@ -100,7 +100,7 @@ fn physical(cx: &mut Cx, a: &[Expr]) -> R {
 }
 pub const FUNCTIONS: &[Function] = &[
     Function::new("Print", "Print[e] shows e").attrs(GENERIC).run(Basis::Exact, |cx, a| {
-        cx.note(a.iter().map(quod_engine::eval::text).collect::<String>());
+        cx.print(a.iter().map(quod_engine::eval::text).collect::<String>());
         Ok(Out::Done(Expr::null()))
     }).examples(&[("Print[1]", "Null")]),
     Function::new("Plot", "Plot[f, {x, a, b}] draws the graph").args(2, 2).attrs(HOLD_ALL | GENERIC).binds(|a| crate::calculus::bound(a).iter().map(|_| Expr::sym("\u{1}x")).collect()).run(Basis::Machine, plot),

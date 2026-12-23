@@ -132,6 +132,7 @@ name = "quod-ask"
 version = "0.1.0"
 dependencies = [
  "quod-area",
+ "quod-bridge",
  "quod-check",
  "quod-engine",
  "quod-expr",
@@ -181,7 +182,6 @@ dependencies = [
  "quod-all",
  "quod-ask",
  "quod-bridge",
- "quod-engine",
  "quod-expr",
  "quod-kernel",
 ]

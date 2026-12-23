@@ -2,7 +2,8 @@
 use crate::found::*;
 use crate::page::*;
 use crate::{depth, Brain, Context};
-use quod_engine::answer as en;
+use quod_bridge::beside;
+use quod_bridge::reply::{self, grouped};
 use quod_engine::natural::{self, Request};
 use quod_engine::{diff, eval};
 use quod_expr::Expr;
@@ -242,50 +243,48 @@ fn rounded(e: &Expr) -> Expr {
     quod_engine::simplify::map(e, &|t| if matches!(t.node(), quod_expr::Node::Real(_)) { t.to_string().parse::<f64>().ok().and_then(|v| format!("{v:.9e}").parse().ok()).map(Expr::real) } else { None })
 }
 /// A finished answer of the evaluator as a page. Its grade and conditions are taken over as they are.
-pub fn from_engine(a: en::Answer, area: &'static str, text: Option<&str>) -> Found {
-    let mut f = Found::new(area, a.input.as_ref().map_or(text.unwrap_or("").into(), in_words));
-    f.reading.math = a.input.clone();
-    f.code = a.input.as_ref().map(|e| e.to_string());
+pub fn from_kernel(a: reply::Reply, area: &'static str, text: Option<&str>) -> Found {
+    // Units are read as they were typed; the call that stands for them is for the notebook
+    let input = Some(a.question.clone()).filter(|e| text.is_none() || !matches!(e.head_name(), Some("UnitConvert" | "Quantity" | "PhysicalConstant")));
+    let working = beside::working(&a);
+    let mut f = Found::new(area, input.as_ref().map_or(text.unwrap_or("").into(), in_words));
+    f.reading.math = input.clone();
+    f.code = Some(a.question.to_string());
     let line = match (&a.words, &a.result) {
         (Some(w), r) => {
             // An equals sign only where the digits shown are all there are
             let long = a.title == "Unit conversion" && r.as_ref().and_then(|r| r.as_rat()).is_some_and(|r| !crate::numbers::finite(&r) || crate::numbers::plain(&r).chars().filter(|c| c.is_ascii_digit()).collect::<String>().trim_matches('0').len() > 12);
             vec![Piece::from(if long { powers(w).replacen(" = ", " ≈ ", 1) } else { powers(w) })]
         }
-        (None, Some(r)) if factors(&a.input, r).is_some() => vec![factors(&a.input, r).unwrap().into()],
-        (None, Some(r)) if roots(&a.input, r).is_some() => roots(&a.input, r).unwrap(),
+        (None, Some(r)) if factors(&input, r).is_some() => vec![factors(&input, r).unwrap().into()],
+        (None, Some(r)) if roots(&input, r).is_some() => roots(&input, r).unwrap(),
         (None, Some(r)) => vec![Piece::from(r)],
         _ => vec![],
     };
     // True to "is 97 prime" is a yes
-    let line = match (a.input.as_ref().and_then(|e| e.head_name()), &a.result) {
+    let line = match (input.as_ref().and_then(|e| e.head_name()), &a.result) {
         (Some("PrimeQ" | "EvenQ" | "OddQ" | "Divisible" | "CoprimeQ" | "PerfectNumberQ"), Some(r)) if r.is_sym("True") || r.is_sym("False") => vec![if r.is_sym("True") { "Yes" } else { "No" }.into()],
         _ => line,
     };
     // The question came back unchanged: the number is too large to write out
-    let open = matches!((a.input.as_ref().and_then(|e| e.head_name()), a.result.as_ref().and_then(|e| e.head_name())), (Some(p), Some(q)) if p == q && matches!(p, "PrimeQ" | "EvenQ" | "OddQ" | "IntegerQ"));
+    let open = matches!((input.as_ref().and_then(|e| e.head_name()), a.result.as_ref().and_then(|e| e.head_name())), (Some(p), Some(q)) if p == q && matches!(p, "PrimeQ" | "EvenQ" | "OddQ" | "IntegerQ"));
     if open {
         return f.answer(&a.title, vec!["This number is too large to decide it here".into()], Grade::NO_CLAIM, "It was not written out, and nothing is claimed about it");
     }
-    if let Some(e) = &a.input {
+    if let Some(e) = &input {
         f.subjects = subjects(e, a.result.as_ref());
     }
-    let mut conditions: Vec<Piece> = vec![];
-    for c in a.conditions.iter().chain(&a.verdict.conditions).map(Piece::from) {
-        if !conditions.contains(&c) {
-            conditions.push(c);
-        }
-    }
-    f = f.answer(&a.title, line, Grade::of(&a.verdict), a.verdict.reason.clone());
+    let conditions = grouped(&a.conditions).iter().map(Piece::from).collect();
+    f = f.answer(&a.title, line, Grade::of(a.grade), a.reason.clone());
     let v = a.value.or(a.result);
     if let Some(p) = &mut f.answer {
         p.decimal = a.decimal.map(|d| short(&d, 10)).filter(|d| !d.is_empty()).or_else(|| v.as_ref().filter(|_| a.words.is_none()).and_then(|v| decimal(v, 10)));
         p.value = v;
         p.conditions = conditions;
     }
-    f = f.steps(match (a.input.as_ref().map(|e| (e.head_name(), e.args())), &a.steps[..]) {
-        (Some((Some("Solve"), [q, x])), [_, ..]) if q.args_of("Equal").is_some_and(|s| s.len() == 2) && x.as_sym().is_some() => equation_steps(q, x, steps(&a.steps)),
-        _ => steps(&a.steps),
+    f = f.steps(match (input.as_ref().map(|e| (e.head_name(), e.args())), &working[..]) {
+        (Some((Some("Solve"), [q, x])), [_, ..]) if q.args_of("Equal").is_some_and(|s| s.len() == 2) && x.as_sym().is_some() => equation_steps(q, x, steps(&working)),
+        _ => steps(&working),
     });
     for n in a.notes {
         // How the text was read goes to the top, the rest below
@@ -311,7 +310,7 @@ pub fn expression(e: &Expr, brain: &mut dyn Brain) -> Result<Found, String> {
             return Ok(f);
         }
     }
-    let mut f = from_engine(a?, "mathematics", None);
+    let mut f = from_kernel(a?, "mathematics", None);
     settle(&mut f, brain);
     Ok(f)
 }
@@ -341,8 +340,8 @@ fn settle(f: &mut Found, brain: &mut dyn Brain) {
         // A formula on its own: shown in its shortest form, if there is a shorter one
         let Ok(s) = brain.answer(&Expr::call("Simplify", vec![e.clone()])) else { return };
         let shorter = s.result.as_ref().is_some_and(|r| r.leaves() < e.leaves() && r != &v && !eval::is_unevaluated(r));
-        if shorter && Grade::of(&s.verdict).is_badge() {
-            let mut g = from_engine(s, "mathematics", None);
+        if shorter && Grade::of(s.grade).is_badge() {
+            let mut g = from_kernel(s, "mathematics", None);
             g.reading = std::mem::take(&mut f.reading);
             g.code = g.code.map(|_| format!("Simplify[{e}]"));
             *f = g.as_usual("A formula on its own is simplified");
@@ -449,12 +448,12 @@ pub fn engine(text: &str, brain: &mut dyn Brain) -> Result<Found, String> {
     let done = matches!(&a, Ok(a) if a.result.is_some() || a.words.is_some() && a.value.is_none());
     if !done {
         // The input as the evaluator resolved it, if it came that far
-        let e = a.as_ref().ok().and_then(|a| a.input.clone()).or(asked);
+        let e = a.as_ref().ok().map(|a| a.question.clone()).or(asked);
         if let Some(f) = e.and_then(|e| depth::rescue(&e, brain)) {
             return Ok(f);
         }
     }
-    let mut f = from_engine(a?, "mathematics", Some(text));
+    let mut f = from_kernel(a?, "mathematics", Some(text));
     settle(&mut f, brain);
     // The pint of the page is the US one; people in Britain mean another
     if f.answer.as_ref().is_some_and(|a| a.title == "Unit conversion") && !crate::words::has_word(text, &["us", "uk", "imperial", "british", "american", "metric"]) {
@@ -494,7 +493,7 @@ pub fn life(text: &str, cx: &Context) -> Reply {
     };
     let grade = match a.status {
         Status::Exact => Grade::EXACT,
-        Status::Enclosed => Grade::ENCLOSED,
+        Status::Enclosed => Grade::CERTIFIED,
         Status::Estimate => Grade::ESTIMATE,
     };
     let mut f = Found::new("everyday", a.read_as).answer(&a.title, vec![Piece::from(a.result)], grade, a.reason);

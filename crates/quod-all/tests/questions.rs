@@ -2,12 +2,15 @@
 //! the areas leave alone are answered as before, and `quod-ask` tests them.
 use quod_all::door::{open, By};
 use quod_ask::{Asked, Context};
-use quod_engine::Engine;
+use quod_kernel::Kernel;
 use std::sync::LazyLock;
 #[path = "../../quod-ask/tests/judge/mod.rs"]
 mod judge;
 static SYSTEM: LazyLock<quod_host::System> = LazyLock::new(quod_all::system);
-fn ask(q: &str, cx: &Context, en: &mut Engine) -> Option<Asked> {
+fn brain() -> Kernel {
+    SYSTEM.kernel()
+}
+fn ask(q: &str, cx: &Context, en: &mut Kernel) -> Option<Asked> {
     if SYSTEM.ask(q).answers.is_empty() {
         return None;
     }
@@ -21,7 +24,7 @@ fn ask(q: &str, cx: &Context, en: &mut Engine) -> Option<Asked> {
 #[test]
 fn a_picture_can_be_pulled() {
     use quod_ask::{Body, Card};
-    let (cx, mut en) = (Context::of_locale("en-GB", Some((2026, 12, 31))), Engine::new());
+    let (cx, mut en) = (Context::of_locale("en-GB", Some((2026, 12, 31))), brain());
     let mut page = |q: &str| open(&SYSTEM, q, &cx, &mut en).0.page;
     let of = |c: &Card| match &c.body { Body::Drawing { svg, source, handles } => (svg.clone(), source.clone(), *handles), _ => panic!("{} is no picture", c.title) };
     let drawn = |p: &quod_ask::Page| of(p.cards.iter().find(|c| matches!(c.body, Body::Drawing { .. })).unwrap());

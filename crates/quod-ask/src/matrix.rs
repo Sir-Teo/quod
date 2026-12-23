@@ -137,7 +137,7 @@ fn matrices(t: &str, brain: &mut dyn Brain) -> Option<Result<Found, String>> {
             return Some(Ok(f.steps(vec![Step::new("A matrix has no inverse when its determinant is zero", format!("det = {d}"))])));
         }
         let f = brain.answer(&Expr::call("Solve", vec![equals(&d, &i(0)), k.clone()])).ok()?;
-        let mut f = crate::adapt::from_engine(f, AREA, None);
+        let mut f = crate::adapt::from_kernel(f, AREA, None);
         f.answer.as_ref()?;
         f.reading.text = format!("the {k} for which {} has no inverse", show(&m));
         f.reading.math = None;
@@ -272,7 +272,7 @@ fn matrices(t: &str, brain: &mut dyn Brain) -> Option<Result<Found, String>> {
         };
         let v = a.result.clone()?;
         let list = v.args_of("List")?.to_vec();
-        let mut f = crate::adapt::from_engine(a, AREA, None);
+        let mut f = crate::adapt::from_kernel(a, AREA, None);
         f.reading.text = format!("eigenvalues of {name}");
         f.subjects.clear();
         let mut seen: Vec<Expr> = vec![];
@@ -601,7 +601,7 @@ fn decompose(t: &str, brain: &mut dyn Brain) -> Reply {
             return Some(Err("This matrix has no inverse, so its condition number is infinite".into()));
         }
         let k = div(&l[0], l.last()?);
-        let mut f = Found::new(AREA, format!("condition number of {}", show(&m))).answer("Condition number", vec![format!("≈ {}", short(&k, 8)).into()], Grade::ENCLOSED, "The largest singular value divided by the smallest; the digits are guaranteed");
+        let mut f = Found::new(AREA, format!("condition number of {}", show(&m))).answer("Condition number", vec![format!("≈ {}", short(&k, 8)).into()], Grade::CERTIFIED, "The largest singular value divided by the smallest; the digits are guaranteed");
         f.answer.as_mut()?.value = Some(k);
         Some(Ok(f.as_usual("For the usual length of vectors (the 2-norm)").steps(vec![given, Step::new("Singular values", list.collect::<Vec<_>>().join(", "))])))
     })
@@ -820,7 +820,7 @@ pub fn read(t: &str, brain: &mut dyn Brain) -> Reply {
 mod tests {
     use super::*;
     fn say(t: &str) -> String {
-        match read(t, &mut quod_engine::Engine::new()) {
+        match read(t, &mut quod_bridge::session()) {
             Some(Ok(f)) => f.answer.unwrap().lines.iter().map(|l| l.text.clone()).collect::<Vec<_>>().join(" | "),
             Some(Err(m)) => format!("! {m}"),
             None => "-".into(),

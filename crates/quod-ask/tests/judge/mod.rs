@@ -27,7 +27,7 @@
 //! evaluator, or says the same in other words, `tests/ask/trust-differences.tsv` has the rule that holds here, each
 //! difference with its reason. `crates/quod-all` asks the same questions where the areas read first; each of the two tests
 //! says in `ask` how a question gets its page. `ASK=name` picks files, `ASK_DECLINED=1` with `--nocapture` lists what was declined.
-use super::ask;
+use super::{ask, brain};
 use quod_ask::{Body, Context, Page};
 use quod_engine::{numeric, Engine};
 use quod_expr::{parse, Expr};
@@ -205,7 +205,7 @@ fn run(c: &Case) -> Result<bool, String> {
     let question = c.question.clone();
     let start = Instant::now();
     let thread = std::thread::Builder::new().stack_size(1 << 29).spawn(move || {
-        let mut en = Engine::new();
+        let mut en = brain();
         let cx = Context { today: Some((2026, 12, 23)), day_first: false };
         let mut last = None;
         for q in question.split(" ;;; ") {

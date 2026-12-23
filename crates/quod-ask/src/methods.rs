@@ -23,7 +23,7 @@ fn variable(e: &Expr) -> Option<Expr> {
 fn rough(read: String, title: &str, v: &Expr, why: &str) -> Option<Found> {
     let d = short(v, 10);
     let whole = v.as_rat().is_some_and(|r| all_digits(&r, 10));
-    let mut f = Found::new("numerical methods", read).answer(title, vec![format!("{}{d}", if whole { "" } else { "≈ " }).into()], Grade::ENCLOSED, why);
+    let mut f = Found::new("numerical methods", read).answer(title, vec![format!("{}{d}", if whole { "" } else { "≈ " }).into()], Grade::CERTIFIED, why);
     f.answer.as_mut()?.value = Some(v.clone());
     Some(f)
 }
@@ -62,7 +62,7 @@ fn quadrature(t: &str, brain: &mut dyn Brain) -> Reply {
         p = p.table("Values", &["x", "f(x)", "counted"], ys.iter().enumerate().map(|(k, y)| vec![short(&canon(&add(&a, &mul(&if kind == 'm' { q(2 * k as i64 + 1, 2) } else { i(k as i64) }, &h))), 8), short(y, 8), weight(k).to_string()]).collect());
     }
     if let Some(e) = brain.run(&Expr::call("Integrate", vec![f.clone(), Expr::list(vec![x.clone(), a.clone(), b.clone()])])).ok().filter(|e| crate::school::is_number(e)) {
-        p = p.rows("properties", "Compared with the integral", vec![Row::new("Integral", &e, Grade::CHECKED), Row::new("Difference", short(&canon(&sub(&v, &e)), 4), Grade::ENCLOSED)]);
+        p = p.rows("properties", "Compared with the integral", vec![Row::new("Integral", &e, Grade::CHECKED), Row::new("Difference", short(&canon(&sub(&v, &e)), 4), Grade::CERTIFIED)]);
     }
     Some(Ok(p.about(Subject::Function(f, x))))
 }
@@ -361,9 +361,9 @@ fn special(t: &str) -> Reply {
         let show = |m: &Expr| Some(short(&digits_of(h, std::slice::from_ref(m))?, 10));
         let w = if by_m { "parameter m" } else { "modulus k" };
         let u = if by_m { "modulus k" } else { "parameter m" };
-        let mut f = Found::new("special functions", format!("complete elliptic integral of the {} kind with {w} = {v}", if e { "second" } else { "first" })).answer("Elliptic integral", vec![format!("≈ {}", show(&m)?).into()], Grade::ENCLOSED, "Every digit shown is guaranteed by error bounds");
+        let mut f = Found::new("special functions", format!("complete elliptic integral of the {} kind with {w} = {v}", if e { "second" } else { "first" })).answer("Elliptic integral", vec![format!("≈ {}", show(&m)?).into()], Grade::CERTIFIED, "Every digit shown is guaranteed by error bounds");
         f = f.as_usual(format!("The number is the {w}; the parameter m is the square of the modulus k"));
-        Some(Ok(f.rows("forms", "The other way to write it", vec![Row::new(format!("With {u} = {v}"), format!("≈ {}", show(&canon(&other))?), Grade::ENCLOSED)]).code(format!("{h}[{m}]"))))
+        Some(Ok(f.rows("forms", "The other way to write it", vec![Row::new(format!("With {u} = {v}"), format!("≈ {}", show(&canon(&other))?), Grade::CERTIFIED)]).code(format!("{h}[{m}]"))))
     })
 }
 fn values(t: &str) -> Reply {
@@ -377,7 +377,7 @@ fn values(t: &str) -> Reply {
             return None;
         }
         let v = digits_of("BesselJ", &[i(n), x.clone()])?;
-        let mut f = Found::new("special functions", format!("Bessel function J_{n} at {x}")).answer("Value", vec![format!("≈ {}", short(&v, 10)).into()], Grade::ENCLOSED, "Every digit shown is guaranteed by error bounds").value(&v);
+        let mut f = Found::new("special functions", format!("Bessel function J_{n} at {x}")).answer("Value", vec![format!("≈ {}", short(&v, 10)).into()], Grade::CERTIFIED, "Every digit shown is guaranteed by error bounds").value(&v);
         f.answer.as_mut()?.decimal = None;
         return Some(Ok(f.code(format!("BesselJ[{n}, {x}]"))));
     }
@@ -403,7 +403,7 @@ fn values(t: &str) -> Reply {
     }
     let v = digits_of(h, &a)?;
     numeric::real(&v)?;
-    let mut f = Found::new("special functions", read).answer("Value", vec![format!("≈ {}", short(&v, 10)).into()], Grade::ENCLOSED, "Every digit shown is guaranteed by error bounds").value(&v);
+    let mut f = Found::new("special functions", read).answer("Value", vec![format!("≈ {}", short(&v, 10)).into()], Grade::CERTIFIED, "Every digit shown is guaranteed by error bounds").value(&v);
     f.answer.as_mut()?.decimal = None;
     Some(Ok(f.code(format!("{h}[{}]", a.iter().map(|a| a.to_string()).collect::<Vec<_>>().join(", ")))))
 }
@@ -886,7 +886,7 @@ fn anova(t: &str) -> Reply {
         let x = &d2 / &(&d2 + &(&d1 * &f));
         let p = digits_of("BetaRegularized", &[Expr::rat(x), Expr::rat(&d2 / &Rat::from(2)), Expr::rat(&d1 / &Rat::from(2))])?;
         let (fe, pt) = (Expr::rat(f.clone()), short(&p, 4));
-        let mut r = Found::new("statistics", format!("one-way analysis of variance of {k} groups")).answer("Analysis of variance", vec![format!("F = {}, p ≈ {pt}", short(&fe, 6)).into()], Grade::ENCLOSED, "The sums are exact and the digits of p are guaranteed");
+        let mut r = Found::new("statistics", format!("one-way analysis of variance of {k} groups")).answer("Analysis of variance", vec![format!("F = {}, p ≈ {pt}", short(&fe, 6)).into()], Grade::CERTIFIED, "The sums are exact and the digits of p are guaranteed");
         r.answer.as_mut()?.value = Some(fe);
         let d = |r: &Rat| short(&Expr::rat(r.clone()), 6);
         r = r.table("Table", &["", "sum of squares", "degrees of freedom", "mean square"], vec![vec!["between groups".into(), d(&between), (k - 1).to_string(), d(&(&between / &d1))], vec!["within groups".into(), d(&within), (n - k).to_string(), d(&(&within / &d2))]]);
@@ -985,7 +985,7 @@ fn parameter(t: &str, brain: &mut dyn Brain) -> Reply {
         let cond = Expr::call(h, vec![disc.clone(), i(0)]);
         let r = if h == "Equal" { brain.answer(&Expr::call("Solve", vec![cond.clone(), k.clone()])).ok()? } else { brain.answer(&Expr::call("Reduce", vec![cond.clone(), k.clone()])).ok()? };
         let v = r.result.clone()?;
-        let mut f = crate::adapt::from_engine(r, AREA, None);
+        let mut f = crate::adapt::from_kernel(r, AREA, None);
         f.reading.text = format!("the {k} for which {} = 0 has {w}", d);
         f.reading.math = None;
         f.subjects.clear();
@@ -1129,7 +1129,7 @@ pub fn read(t: &str, brain: &mut dyn Brain) -> Reply {
 mod tests {
     use super::*;
     fn say(t: &str) -> String {
-        match read(t, &mut quod_engine::Engine::new()) {
+        match read(t, &mut quod_bridge::session()) {
             Some(Ok(f)) => f.answer.unwrap().lines.iter().map(|l| l.text.clone()).collect::<Vec<_>>().join(" | "),
             Some(Err(m)) => format!("! {m}"),
             None => "-".into(),
