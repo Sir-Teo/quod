@@ -746,6 +746,9 @@ pub fn decline(t: &str) -> Option<String> {
     if let Some(p) = lo.split(['=', ' ', ',']).filter(|w| !w.is_empty()).collect::<Vec<_>>().windows(2).find(|w| w[0] == "p").and_then(|w| w[1].trim_end_matches('%').parse::<f64>().ok()).filter(|p| has("binomial") && !(0.0..=1.0).contains(p)) {
         return Some(format!("A probability lies between 0 and 1, so p = {p} is not possible"));
     }
+    if has_word(&lo, &["calories", "calorie", "kcal", "protein", "proteins", "carbs", "carbohydrates", "fat", "fibre", "fiber", "sugar", "sodium", "salt", "vitamin", "vitamins"]) && !fits(&lo, "* in|does|has|have|contain|contains *").is_empty() {
+        return Some("Quod has no table of foods yet, so it cannot say what is in something to eat or drink. Calories are known as a unit of energy, for example: 200 kcal in kJ".into());
+    }
     if !digits && has("how many") && (has("fit") || has("fits")) {
         return Some("This needs sizes: how large the container is, how large one piece is, and how tightly they pack".into());
     }

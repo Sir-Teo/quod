@@ -24,7 +24,8 @@ pub fn plan(f: &mut Found) -> VecDeque<Task> {
     for s in std::mem::take(&mut f.subjects) {
         match s {
             Subject::Function(g, x) => {
-                let g = quod_engine::arith::canon(&g);
+                // Tidied, unless that would add points where the formula as typed has no value
+                let g = if study::lost(&g, &x).is_empty() { quod_engine::arith::canon(&g) } else { g };
                 // The answer to "plot x^2" is the picture itself
                 if !f.cards.iter().any(|c| c.id == "plot") {
                     out.push_back(Task::Graph(g.clone(), x.clone()));

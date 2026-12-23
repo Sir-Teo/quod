@@ -16,6 +16,10 @@
 //! | `corrects` | there is an answer, and the page shows that a word was read as this one |
 //! | `word` | there is no answer, and the page names this word as the one that was not understood |
 //! | `plot` | the page has a picture |
+//! | `row:Name` | the row of this name in one of the cards is exactly the truth |
+//! | `norow` | no card has a row of this name |
+//! | `hole` | the picture leaves a point out here |
+//! | `says` | there is no answer, and the reason contains the truth |
 //!
 //! `?text`, `?has`, `?value` and `?roots` also accept declining, but never a wrong answer with a badge.
 //!
@@ -118,6 +122,21 @@ fn judge(rule: &str, want: &str, p: &Page) -> Result<bool, String> {
     }
     if rule == "plot" {
         return if p.cards.iter().any(|c| matches!(c.body, Body::Plot(_))) { Ok(true) } else { Err("no picture".into()) };
+    }
+    let rows = || p.cards.iter().filter_map(|c| if let Body::Rows(r) = &c.body { Some(r) } else { None }).flatten();
+    if let Some(name) = rule.strip_prefix("row:") {
+        let r: Vec<&str> = rows().filter(|r| r.label == name).map(|r| r.value.text.as_str()).collect();
+        return if r == [want] { Ok(true) } else { Err(format!("the row says {r:?}")) };
+    }
+    if rule == "norow" {
+        return if rows().any(|r| r.label == want) { Err("there is such a row".into()) } else { Ok(true) };
+    }
+    if rule == "hole" {
+        let at = format!("Hole at x = {want}:");
+        return if p.cards.iter().any(|c| matches!(&c.body, Body::Plot(s) if matches!(&s.view, quod_graphics::View::Flat(v) if v.features.iter().any(|f| f.text.starts_with(&at))))) { Ok(true) } else { Err("no hole".into()) };
+    }
+    if rule == "says" {
+        return if p.answer.is_none() && p.problem.as_ref().is_some_and(|p| p.message.contains(want)) { Ok(true) } else { Err("other words".into()) };
     }
     let Some(a) = &p.answer else { return if soft { Ok(false) } else { Err("no answer".into()) } };
     let unit = a.unit.as_ref().map_or(String::new(), |u| format!(" {u}"));
