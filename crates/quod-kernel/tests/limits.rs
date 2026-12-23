@@ -20,12 +20,12 @@ fn after<'a>(first: &str, t: impl Iterator<Item = &'a &'a str>) {
         assert!(k.input(first).unwrap().value().is_ok());
         for l in src.split('\n') {
             let e = quod_expr::parse(l).unwrap_or_else(|e| panic!("{l}: {}", e.msg));
-            eprintln!("> {l}"); let start = Instant::now();
+            let start = Instant::now();
             let lim = Limits { bytes: Some(1 << 30), late: Some(Arc::new(move || start.elapsed() > CLOCK)), ..Default::default() };
             let r = k.answer(&e, lim);
             // Writing the result down is not part of the evaluation, but a person waits for it too.
             r.show();
-            let t = start.elapsed(); eprintln!("T {t:?} {l}");
+            let t = start.elapsed();
             if t > CLOCK + LATE {
                 bad.push(format!("{l}: {t:?}"));
             }
