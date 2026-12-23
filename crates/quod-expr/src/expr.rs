@@ -399,7 +399,7 @@ fn head_flags(s: Sym) -> u32 {
     use sym::*;
     match s {
         PATTERN | BLANK | BLANK_SEQ | BLANK_NULL_SEQ | ALTERNATIVES | EXCEPT | OPTIONAL | PATTERN_TEST | CONDITION | VERBATIM | HOLD_PATTERN
-        | REPEATED => flag::PATTERN,
+        | REPEATED | REPEATED_NULL | LONGEST | SHORTEST | PATTERN_SEQ | ORDERLESS_SEQ | OPTIONS_PATTERN | KEY_VALUE_PATTERN => flag::PATTERN,
         SLOT | SLOT_SEQ => flag::SLOT,
         SEQUENCE => flag::SEQUENCE,
         _ => 0,
