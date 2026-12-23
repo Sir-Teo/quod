@@ -110,6 +110,24 @@ fn frozen_v1() {
     assert_eq!(now, hex);
     assert_eq!(wire::decode(&b).unwrap(), want);
 }
+#[test]
+fn frozen_v2() {
+    let want = Expr::call("Image", vec![Expr::packed(vec![2, 3], Data::U8(vec![0, 1, 2, 127, 128, 255])), Expr::packed(vec![3], Data::F32(vec![0.5, -1.25, 0.1]))]);
+    let hex = include_str!("wire_v2.hex").trim();
+    let b: Vec<u8> = (0..hex.len() / 2).map(|i| u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).unwrap()).collect();
+    let now: String = wire::encode(&want).iter().map(|b| format!("{b:02x}")).collect();
+    assert_eq!(now, hex);
+    assert_eq!(wire::decode(&b).unwrap(), want);
+    // Short numbers are the same values as long ones, and say so in every comparison.
+    let long = Expr::call("Image", vec![quod_expr::parse("{{0,1,2},{127,128,255}}").unwrap(), Expr::reals(vec![0.5, -1.25, 0.1f32 as f64])]);
+    assert_eq!((want.clone(), want.stable_hash()), (long.clone(), long.stable_hash()));
+    // A file that says it is of version 1 has no such arrays.
+    let mut old = b.clone();
+    old[2] = 1;
+    assert!(wire::decode(&old).is_err());
+    assert_eq!(wire::encode(&long)[2], 1, "what version 1 can say is still written so that it can be read there");
+    assert!(wire::decode(&b[..b.len() - 9]).is_err());
+}
 /// The same value in every storage form is one value, also deep inside other expressions, where size and hash are cached.
 #[test]
 fn storage_does_not_show_inside() {
@@ -121,6 +139,8 @@ fn storage_does_not_show_inside() {
         (Expr::packed(vec![0, 3], Data::I64(vec![])), "{}"),
         (Expr::packed(vec![2, 0], Data::F64(vec![])), "{{},{}}"),
         (Expr::packed(vec![1], Data::C64(vec![[1.5, 2.5]])), "{Complex[1.5, 2.5]}"),
+        (Expr::packed(vec![2, 2], Data::U8(vec![1, 2, 3, 255])), "{{1,2},{3,255}}"),
+        (Expr::packed(vec![2], Data::F32(vec![0.5, -0.0])), "{0.5, 0.}"),
         (Expr::association([(Expr::from(1), Expr::frac(1, 2)), (Expr::from(2), Expr::list(vec![]))]), "Association[1 -> 1/2, 2 -> {}]"),
         (Expr::association([]), "Association[]"),
     ];

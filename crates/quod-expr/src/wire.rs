@@ -7,12 +7,16 @@
 //! What makes it last: names are stored as text, never as numbers from some table in the program;
 //! only the seven shapes of `Node` and packed arrays exist, so values added by other crates are
 //! saved as the ordinary expressions they stand for; and the version byte is only ever raised, with
-//! every old reader kept. `tests/wire_v1.hex` was written by version 1 and must read forever.
+//! every old reader kept. `tests/wire_v1.hex` and `wire_v2.hex` were written by these versions and must read forever.
+//!
+//! Version 2 adds arrays of bytes and of short machine numbers (objects 11 and 12). The writer says 2 only where the
+//! value has one, so everything else can still be opened by a program that knows version 1.
 //!
 //! ```text
 //! file  := "QX" version:u8 names:n (len utf8)* objects:n object* crc32:u32le
 //! object:= 0 zigzag | 1 sign:u8 bytes | 2 num den | 3 f64le | 4 num den digits | 5 utf8
 //!        | 6 name serial | 7 head n arg* | 8 dims i64* | 9 dims f64le* | 10 dims (f64le f64le)*
+//!        | 11 dims u8* | 12 dims f32le*
 //! ```
 //! Numbers are LEB128 varints; `head` and `arg` are indices of earlier objects; the last object is the value.
 use crate::expr::{MOST_DIGITS, MOST_DIMENSIONS};
@@ -20,7 +24,7 @@ use crate::{Data, Expr, Node, Packed, Sym};
 use std::collections::HashMap;
 use quod_num::{Int, Rat};
 
-pub const VERSION: u8 = 1;
+pub const VERSION: u8 = 2;
 
 fn uint(mut x: u64, out: &mut Vec<u8>) {
     while x >= 128 {
@@ -79,6 +83,8 @@ struct Writer {
     text: Vec<&'static str>,
     objs: Vec<u8>,
     n: u64,
+    /// Has it something that version 1 did not know?
+    second: bool,
     by_address: HashMap<usize, u64>,
     atoms: HashMap<Expr, u64>,
     /// Everything whose address is in `by_address`, so that no address is used twice.
@@ -139,12 +145,15 @@ impl Writer {
         self.n - 1
     }
     fn packed(&mut self, p: &Packed) -> u64 {
+        self.second |= matches!(p.data(), Data::U8(_) | Data::F32(_));
         let o = &mut self.objs;
         o.push(match p.data() {
             Data::I64(_) => 8,
             Data::F64(_) => 9,
             Data::C64(_) => 10,
             Data::Exact(_) => unreachable!("saved as a list"),
+            Data::U8(_) => 11,
+            Data::F32(_) => 12,
         });
         uint(p.shape().len() as u64, o);
         p.shape().iter().for_each(|&d| uint(d as u64, o));
@@ -153,6 +162,8 @@ impl Writer {
             Data::F64(v) => v.iter().for_each(|x| o.extend(x.to_le_bytes())),
             Data::C64(v) => v.iter().flatten().for_each(|x| o.extend(x.to_le_bytes())),
             Data::Exact(_) => {}
+            Data::U8(v) => o.extend(v),
+            Data::F32(v) => v.iter().for_each(|x| o.extend(x.to_le_bytes())),
         }
         self.n += 1;
         self.n - 1
@@ -206,7 +217,7 @@ pub fn encode(e: &Expr) -> Vec<u8> {
         w.alive.push(e);
         w.n += 1;
     }
-    let mut out = vec![b'Q', b'X', VERSION];
+    let mut out = vec![b'Q', b'X', if w.second { VERSION } else { 1 }];
     uint(w.text.len() as u64, &mut out);
     for t in &w.text {
         uint(t.len() as u64, &mut out);
@@ -272,7 +283,7 @@ pub fn decode(b: &[u8]) -> R<Expr> {
     if b.len() < 8 || &b[..2] != b"QX" {
         return Err("This is not a saved Quod expression".into());
     }
-    if b[2] != VERSION {
+    if !(1..=VERSION).contains(&b[2]) {
         return Err(format!("This was saved by a newer Quod (format {}); this one reads up to {VERSION}", b[2]));
     }
     let (body, sum) = b.split_at(b.len() - 4);
@@ -329,14 +340,16 @@ pub fn decode(b: &[u8]) -> R<Expr> {
                     Expr::apply(h, args)
                 }
             }
-            8..=10 => {
+            8..=12 if tag < 11 || b[2] > 1 => {
                 let k = r.count(1)?;
                 let dims = (0..k).map(|_| r.uint().map(|d| d as usize)).collect::<R<Vec<_>>>()?;
                 let len = dims.iter().try_fold(1usize, |a, &d| a.checked_mul(d)).filter(|&l| l <= r.b.len()).ok_or("The saved array has an impossible size")?;
                 let data = match tag {
                     8 => Data::I64((0..len).map(|_| r.zig()).collect::<R<_>>()?),
                     9 => Data::F64((0..len).map(|_| r.f64()).collect::<R<_>>()?),
-                    _ => Data::C64((0..len).map(|_| Ok([r.f64()?, r.f64()?])).collect::<R<_>>()?),
+                    10 => Data::C64((0..len).map(|_| Ok([r.f64()?, r.f64()?])).collect::<R<_>>()?),
+                    11 => Data::U8(r.take(len)?.to_vec()),
+                    _ => Data::F32(r.take(len.checked_mul(4).ok_or("The saved array has an impossible size")?)?.as_chunks::<4>().0.iter().map(|b| f32::from_le_bytes(*b)).collect()),
                 };
                 if !(1..=MOST_DIMENSIONS).contains(&dims.len()) || len == 0 && dims != [0] {
                     return Err("The saved array has an impossible size".into());

@@ -172,6 +172,10 @@ pub enum Data {
     F64(Vec<f64>),
     C64(Vec<[f64; 2]>),
     Exact(Vec<Rat>),
+    /// Whole numbers from 0 to 255, as in pictures and files.
+    U8(Vec<u8>),
+    /// Machine numbers in half the space, as in sounds and models. Each is the `f64` with the same value.
+    F32(Vec<f32>),
 }
 impl Data {
     pub fn len(&self) -> usize {
@@ -180,6 +184,8 @@ impl Data {
             Data::F64(v) => v.len(),
             Data::C64(v) => v.len(),
             Data::Exact(v) => v.len(),
+            Data::U8(v) => v.len(),
+            Data::F32(v) => v.len(),
         }
     }
     pub fn is_empty(&self) -> bool {
@@ -191,6 +197,8 @@ impl Data {
             Data::F64(v) => Expr::real(v[k]),
             Data::C64(v) => Expr::complex(v[k][0], v[k][1]),
             Data::Exact(v) => Expr::rat(v[k].clone()),
+            Data::U8(v) => Expr::from(v[k] as i64),
+            Data::F32(v) => Expr::real(v[k] as f64),
         }
     }
     fn slice(&self, a: usize, b: usize) -> Data {
@@ -199,6 +207,8 @@ impl Data {
             Data::F64(v) => Data::F64(v[a..b].to_vec()),
             Data::C64(v) => Data::C64(v[a..b].to_vec()),
             Data::Exact(v) => Data::Exact(v[a..b].to_vec()),
+            Data::U8(v) => Data::U8(v[a..b].to_vec()),
+            Data::F32(v) => Data::F32(v[a..b].to_vec()),
         }
     }
 }
@@ -491,6 +501,7 @@ impl Expr {
         match &mut data {
             Data::F64(v) => v.iter_mut().for_each(|x| *x = tidy(*x)),
             Data::C64(v) => v.iter_mut().flatten().for_each(|x| *x = tidy(*x)),
+            Data::F32(v) => v.iter_mut().for_each(|x| *x = tidy(*x as f64) as f32),
             _ => {}
         }
         if data.is_empty() && shape.len() > 1 {
@@ -504,6 +515,9 @@ impl Expr {
     }
     pub fn reals(v: Vec<f64>) -> Expr {
         Expr::packed(vec![v.len()], Data::F64(v))
+    }
+    pub fn bytes(v: Vec<u8>) -> Expr {
+        Expr::packed(vec![v.len()], Data::U8(v))
     }
     /// Later values replace earlier ones for the same key.
     pub fn association(it: impl IntoIterator<Item = (Expr, Expr)>) -> Expr {
@@ -695,7 +709,7 @@ impl Expr {
             Raw::Call(c) => c.flags,
             Raw::Real(_) | Raw::Dec(_) => flag::INEXACT,
             Raw::Obj(o) => flag::OBJ | o.tree().flags(),
-            Raw::Arr(p) if !matches!(p.data, Data::I64(_) | Data::Exact(_)) => flag::INEXACT,
+            Raw::Arr(p) if !matches!(p.data, Data::I64(_) | Data::Exact(_) | Data::U8(_)) => flag::INEXACT,
             Raw::Sym(s) => leaf_flags(*s),
             Raw::Assoc(a) => a.flags,
             _ => 0,
@@ -1003,6 +1017,8 @@ fn eq_top(x: &Expr, y: &Expr) -> Option<bool> {
             match (&a.data, &b.data) {
                 (Data::F64(p), Data::F64(q)) => p.iter().zip(q).all(|(u, v)| u.to_bits() == v.to_bits()),
                 (Data::I64(p), Data::I64(q)) => p == q,
+                (Data::U8(p), Data::U8(q)) => p == q,
+                (Data::F32(p), Data::F32(q)) => p.iter().zip(q).all(|(u, v)| u.to_bits() == v.to_bits()),
                 _ => (0..a.shape[0]).all(|k| a.at(k) == b.at(k)),
             }
         }
