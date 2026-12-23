@@ -120,7 +120,8 @@ pub fn form(cx: &mut Cx, name: &str, a: &[Expr]) -> Result<Found, Stop> {
         }
     }
     let Some((v, said)) = ask(cx, name, a)? else { return Ok(Found::Nothing) };
-    if v == a[0] { Ok(Found::Again(v)) } else { judge(cx, name, a, v, &said) }
+    // Unchanged after a search that gave up is not the same as finished.
+    if v == a[0] && said.is_empty() { Ok(Found::Again(v)) } else { judge(cx, name, a, v, &said) }
 }
 pub fn judge(cx: &mut Cx, name: &str, a: &[Expr], v: Expr, said: &[String]) -> Result<Found, Stop> {
     let args: Vec<Expr> = a.iter().map(canon).collect();

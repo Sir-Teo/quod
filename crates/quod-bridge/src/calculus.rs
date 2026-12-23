@@ -203,7 +203,7 @@ fn integral(cx: &mut Cx, a: &[Expr]) -> F {
         let [lo, hi] = r else { return cx.refuse(Kind::Input, "A definite integral needs a range such as {x, 0, 1}") };
         return definite(cx, a, f, x, lo, hi);
     }
-    let x = &a[1];
+    let x = a[1].args_if(sym::LIST).and_then(|r| r.first()).unwrap_or(&a[1]);
     if x.as_sym().is_none() {
         return cx.refuse(Kind::Input, format!("{} is not a variable", x.text(60).0));
     }
