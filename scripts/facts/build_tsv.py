@@ -66,7 +66,20 @@ def group_period(z):
 
 
 # Entries that are plainly a slip in the source, dropped by hand.
-REJECT = {("bp", 47, "961.78"): "that is silver's melting point"}
+REJECT = {("bp", 47, "961.78"): "that is silver's melting point",
+          ("en", 2, "4.5"): "helium forms no bonds Pauling's scale could be measured from; this is from another scale"}
+# Old money: the rate is in a currency since replaced, so it can't be labelled with today's.
+OLD_MONEY = {("PA.NUS.FCRF", "TM"): "the old manat, 5000 of today's"}
+
+# GeoNames entries that are out of date or count a border twice, corrected by hand.
+# Wikidata and the European Central Bank date the euro in Bulgaria to 2026-01-01.
+MONEY = {"BG": ("EUR", "Euro")}
+NEIGHBOURS = {  # -: not a border of the two as listed here, +: one GeoNames leaves out
+    "AL": "-RS", "RS": "-AL",           # that border is Kosovo's, which has its own entry
+    "CU": "-US", "US": "-CU",           # only the fence of the Guantanamo Bay naval base, on Cuban land
+    "BW": "+ZM", "ZM": "+BW",           # about 150 m at Kazungula
+    "CN": "+HK +MO", "HK": "+CN", "MO": "+CN",
+}
 
 
 def wikidata_quantity(name):
@@ -238,6 +251,14 @@ def rounded(v, sig, emin):
     return v.quantize(D(1).scaleb(e))
 
 
+def neighbours(iso, s):
+    v = [x for x in s.split(",") if x]
+    for e in NEIGHBOURS.get(iso, "").split():
+        assert (e[1:] in v) == (e[0] == "-"), (iso, e)
+        v.remove(e[1:]) if e[0] == "-" else v.append(e[1:])
+    return "|".join(v)
+
+
 def countries():
     geo = [l.rstrip("\n").split("\t") for l in open(f"{raw}/countryInfo.txt", encoding="utf-8") if l[0] != "#" and l.strip()]
     geo = [g for g in geo if g[0] not in ("CS", "AN")]
@@ -270,7 +291,7 @@ def countries():
         p = pop.get(iso)
         rows.append([iso, g[1], RENAME.get(iso, g[4].strip()), ALIAS.get(iso, ""), CONT[g[8]], g[5], wc,
                      plain(g[6]) if g[6] and D(g[6]) else "", plain(round(a, 2)) if a else "", f"{p[1]}@{p[0]}" if p else "",
-                     g[10], g[11], g[12].replace("+", ""), g[9], "|".join(langs), g[17].replace(",", "|")])
+                     *MONEY.get(iso, g[10:12]), g[12].replace("+", ""), g[9], "|".join(langs), neighbours(iso, g[17])])
     rows.append(["1W", "WLD", "World", "the world|earth population|globe", "", "", "", "", "", "", "", "", "", "", "", ""])
     rows.append(["EU", "EUU", "European Union", "the eu|e.u.", "Europe", "", "", "", "", "", "", "", "", "", "", ""])
     write("countries.tsv", "iso2 iso3 name aliases continent capital_geonames capital_wikidata area_geonames area_wikidata "
@@ -285,7 +306,7 @@ def countries():
             if iso in known: s[iso][int(r["date"])] = r["value"]
             else: unknown.add(r["country"]["value"])
         for iso in known:
-            if iso not in s: continue
+            if iso not in s or (code, iso) in OLD_MONEY: continue
             y = max(s[iso])
             v = s[iso][y]
             v = rounded(v, 12 if v == int(v) else 7, -12)

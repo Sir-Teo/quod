@@ -1,6 +1,6 @@
 #z	symbol	name	group	period	block	category	state	weight	abridged	mass_number	config	en_wikidata	en_pubchem	mp_wikidata	mp_pubchem	bp_wikidata	bp_pubchem	density_wikidata	density_pubchem	discovered
 1	H	hydrogen	1	1	s	nonmetal	gas	[1.00784,1.00811]	1.0080+-0.0002		1s1	2.2	2.2	14.01	13.81	20.28	20.28	0.00008987@gas	0.00008988	1766
-2	He	helium	18	1	s	noble gas	gas	4.002602(2)	4.0026+-0.0001		1s2	4.5		1.1	0.95	4.25	4.22		0.0001785	1868
+2	He	helium	18	1	s	noble gas	gas	4.002602(2)	4.0026+-0.0001		1s2			1.1	0.95	4.25	4.22		0.0001785	1868
 3	Li	lithium	1	2	s	alkali metal	solid	[6.938,6.997]	6.94+-0.06		[He] 2s1	1	0.98	453.65	453.65	1590.15	1615	0.534	0.534	1817
 4	Be	beryllium	2	2	s	alkaline earth metal	solid	9.0121831(5)	9.0122+-0.0001		[He] 2s2	1.57	1.57	1551.15	1560	3243.15	2744	1.85@solid	1.85	1798
 5	B	boron	13	2	p	metalloid	solid	[10.806,10.821]	10.81+-0.02		[He] 2s2 2p1	2	2.04	2350.15	2348	4273.15	4273	2.46	2.37	1808

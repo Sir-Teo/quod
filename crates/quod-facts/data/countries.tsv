@@ -4,7 +4,7 @@ AE	ARE	United Arab Emirates	uae|emirates	Asia	Abu Dhabi	Abu Dhabi	82880	83600	98
 AF	AFG	Afghanistan		Asia	Kabul	Kabul	647500	652230	41454761@2023	AFN	Afghani	93	.af	Persian|Pashto|Uzbek|Turkmen	TM|CN|IR|TJ|PK|UZ
 AG	ATG	Antigua and Barbuda	antigua	North America	St. John's	St. John's	443	440.29	101489@2023	XCD	Dollar	1-268	.ag	English	
 AI	AIA	Anguilla		North America	The Valley	The Valley	102	97.55	16293@2025	XCD	Dollar	1-264	.ai	English	
-AL	ALB	Albania		Europe	Tirana	Tirana	28748	28748	2811655@2023	ALL	Lek	355	.al	Albanian|Greek	MK|GR|ME|RS|XK
+AL	ALB	Albania		Europe	Tirana	Tirana	28748	28748	2811655@2023	ALL	Lek	355	.al	Albanian|Greek	MK|GR|ME|XK
 AM	ARM	Armenia		Asia	Yerevan	Yerevan	29800	29743.42	2930450@2017	AMD	Dram	374	.am	Armenian	GE|IR|AZ|TR
 AO	AGO	Angola		Africa	Luanda	Luanda	1246700	1246700	36749906@2023	AOA	Kwanza	244	.ao	Portuguese	CD|NA|ZM|CG
 AQ	ATA	Antarctica		Antarctica			14000000	14106900					.aq		
@@ -20,7 +20,7 @@ BB	BRB	Barbados		North America	Bridgetown	Bridgetown	431	439	303431@2023	BBD	Dol
 BD	BGD	Bangladesh		Asia	Dhaka	Dhaka	144000	147570	171466990@2023	BDT	Taka	880	.bd	Bengali|English	MM|IN
 BE	BEL	Belgium		Europe	Brussels	Brussels	30510	30688	11825551@2025	EUR	Euro	32	.be	Dutch|French|German	DE|NL|LU|FR
 BF	BFA	Burkina Faso	upper volta	Africa	Ouagadougou	Ouagadougou	274200	274200	23025776@2023	XOF	Franc	226	.bf	French|+1	NE|BJ|GH|CI|TG|ML
-BG	BGR	Bulgaria		Europe	Sofia	Sofia	110910	110993.6	6423207@2025	BGN	Lev	359	.bg	Bulgarian|Turkish|+1	MK|GR|RO|TR|RS
+BG	BGR	Bulgaria		Europe	Sofia	Sofia	110910	110993.6	6423207@2025	EUR	Euro	359	.bg	Bulgarian|Turkish|+1	MK|GR|RO|TR|RS
 BH	BHR	Bahrain		Asia	Manama	Manama	800	786.5	1569666@2023	BHD	Dinar	973	.bh	Arabic|English|Persian|Urdu	
 BI	BDI	Burundi		Africa	Gitega	Gitega	27830	27834	13689450@2023	BIF	Franc	257	.bi	French|Kirundi	TZ|CD|RW
 BJ	BEN	Benin		Africa	Porto-Novo	Porto-Novo	112620	114763	14111034@2023	XOF	Franc	229	.bj	French	NE|TG|BF|NG
@@ -33,7 +33,7 @@ BR	BRA	Brazil		South America	Brasilia	Brasília	8511965	8509360.85	214211951@202
 BS	BHS	Bahamas	the bahamas	North America	Nassau	Nassau	13940	13878	399440@2023	BSD	Dollar	1-242	.bs	English	
 BT	BTN	Bhutan		Asia	Thimphu	Thimphu	38390	38394	787424@2023	BTN	Ngultrum	975	.bt	Dzongkha	CN|IN
 BV	BVT	Bouvet Island		Antarctica			49	49		NOK	Krone		.bv		
-BW	BWA	Botswana		Africa	Gaborone	Gaborone	600370	581737	2480244@2023	BWP	Pula	267	.bw	English|Tswana	ZW|ZA|NA
+BW	BWA	Botswana		Africa	Gaborone	Gaborone	600370	581737	2480244@2023	BWP	Pula	267	.bw	English|Tswana	ZW|ZA|NA|ZM
 BY	BLR	Belarus	byelorussia	Europe	Minsk	Minsk	207600	207596.76	9056080@2026	BYN	Belarusian ruble	375	.by	Belarusian|Russian	PL|LT|UA|RU|LV
 BZ	BLZ	Belize		North America	Belmopan	Belmopan	22966	22966	411106@2023	BZD	Dollar	501	.bz	English|Spanish	GT|MX
 CA	CAN	Canada		North America	Ottawa	Ottawa	9984670	9984670	36991981@2021	CAD	Dollar	1	.ca	English|French|+1	US
@@ -46,10 +46,10 @@ CI	CIV	Ivory Coast	cote d'ivoire|côte d'ivoire	Africa	Yamoussoukro	Yamoussoukro
 CK	COK	Cook Islands		Oceania	Avarua	Avarua	240	240	14222@2023	NZD	Dollar	682	.ck	English|Maori	
 CL	CHL	Chile		South America	Santiago	Santiago	756950	756102	19458000@2021	CLP	Peso	56	.cl	Spanish	PE|BO|AR
 CM	CMR	Cameroon		Africa	Yaounde	Yaoundé	475440	475442	28372687@2023	XAF	Franc	237	.cm	English|French	TD|CF|GA|GQ|CG|NG
-CN	CHN	China	prc|people's republic of china|mainland china	Asia	Beijing	Beijing	9596960	9562910	1404890000@2025	CNY	Yuan Renminbi	86	.cn	Chinese|+5	LA|BT|TJ|KZ|MN|AF|NP|MM|KG|PK|KP|RU|VN|IN
+CN	CHN	China	prc|people's republic of china|mainland china	Asia	Beijing	Beijing	9596960	9562910	1404890000@2025	CNY	Yuan Renminbi	86	.cn	Chinese|+5	LA|BT|TJ|KZ|MN|AF|NP|MM|KG|PK|KP|RU|VN|IN|HK|MO
 CO	COL	Colombia		South America	Bogota	Bogotá	1138910	1141748	52321152@2023	COP	Peso	57	.co	Spanish	EC|PE|PA|BR|VE
 CR	CRI	Costa Rica		North America	San Jose	San José	51100	51179.92	5265575@2024	CRC	Colon	506	.cr	Spanish|English	PA|NI
-CU	CUB	Cuba		North America	Havana	Havana	110860	109884	10985974@2023	CUP	Peso	53	.cu	Spanish|Papiamento	US
+CU	CUB	Cuba		North America	Havana	Havana	110860	109884	10985974@2023	CUP	Peso	53	.cu	Spanish|Papiamento	
 CV	CPV	Cabo Verde	cape verde	Africa	Praia	Praia	4033	4033	555988@2020	CVE	Escudo	238	.cv	Portuguese	
 CW	CUW	Curaçao	curaçao	North America	 Willemstad	Willemstad	444	444	152849@2023	XCG	Guilder	599	.cw	Dutch|Papiamento	
 CX	CXR	Christmas Island		Oceania	Flying Fish Cove	Flying Fish Cove	135	135	1692@2021	AUD	Dollar	61	.cx	English|Chinese|Malay	
@@ -93,7 +93,7 @@ GT	GTM	Guatemala		North America	Guatemala City	Guatemala City	108890	108889	1726
 GU	GUM	Guam		Oceania	Hagatna	Hagåtña	549	544	153836@2020	USD	Dollar	1-671	.gu	English|Chamorro	
 GW	GNB	Guinea-Bissau		Africa	Bissau	Bissau	36120	36125	1861283@2017	XOF	Franc	245	.gw	Portuguese|+1	SN|GN
 GY	GUY	Guyana		South America	Georgetown	Georgetown	214970	214970	878674@2022	GYD	Dollar	592	.gy	English	SR|BR|VE
-HK	HKG	Hong Kong	hong kong sar	Asia	Hong Kong		1092		7413070@2021	HKD	Dollar	852	.hk	Chinese|English|+1	
+HK	HKG	Hong Kong	hong kong sar	Asia	Hong Kong		1092		7413070@2021	HKD	Dollar	852	.hk	Chinese|English|+1	CN
 HM	HMD	Heard Island and McDonald Islands		Antarctica			412	368		AUD	Dollar	 	.hm		
 HN	HND	Honduras		North America	Tegucigalpa	Tegucigalpa	112090	112492	8303771@2013	HNL	Lempira	504	.hn	Spanish|+2	GT|NI|SV
 HR	HRV	Croatia		Europe	Zagreb	Zagreb	56542	56594	3871833@2021	EUR	Euro	385	.hr	Croatian|Serbian	HU|SI|BA|ME|RS
@@ -147,7 +147,7 @@ MK	MKD	North Macedonia	macedonia	Europe	Skopje	Skopje	25333	25713	1836713@2021	M
 ML	MLI	Mali		Africa	Bamako	Bamako	1240000	1241231	22395489@2022	XOF	Franc	223	.ml	French|+1	SN|NE|DZ|CI|GN|MR|BF
 MM	MMR	Myanmar	burma	Asia	Nay Pyi Taw	Naypyidaw	678500	676577.2	53370609@2017	MMK	Kyat	95	.mm	Burmese	CN|LA|TH|BD|IN
 MN	MNG	Mongolia		Asia	Ulaanbaatar	Ulaanbaatar	1565000	1564116	3409939@2021	MNT	Tugrik	976	.mn	Mongolian|Russian	CN|RU
-MO	MAC	Macao	macau	Asia	Macao		33	118.4	682100@2021	MOP	Pataca	853	.mo	Chinese|Portuguese	
+MO	MAC	Macao	macau	Asia	Macao		33	118.4	682100@2021	MOP	Pataca	853	.mo	Chinese|Portuguese	CN
 MP	MNP	Northern Mariana Islands	northern marianas	Oceania	Saipan	Saipan	477	464	47329@2020	USD	Dollar	1-670	.mp	Filipino|Tagalog|Chinese|Chamorro|English	
 MQ	MTQ	Martinique		North America	Fort-de-France	Fort-de-France	1100	1128	359413@2025	EUR	Euro	596	.mq	French	
 MR	MRT	Mauritania		Africa	Nouakchott	Nouakchott	1030700	1030700	4736139@2022	MRU	Ouguiya	222	.mr	Arabic|French|+4	SN|DZ|EH|ML
@@ -189,7 +189,7 @@ PY	PRY	Paraguay		South America	Asuncion	Asunción	406750	406756	6811297@2017	PYG
 QA	QAT	Qatar		Asia	Doha	Doha	11437	11437	2639211@2017	QAR	Rial	974	.qa	Arabic|Spanish	SA
 RE	REU	Réunion	réunion	Africa	Saint-Denis	Saint-Denis	2517	2512	901673@2025	EUR	Euro	262	.re	French	
 RO	ROU	Romania		Europe	Bucharest	Bucharest	237500	238397	19053815@2022	RON	Leu	40	.ro	Romanian|Hungarian|+1	MD|HU|UA|BG|RS
-RS	SRB	Serbia		Europe	Belgrade	Belgrade	88361	88499	6605168@2024	RSD	Dinar	381	.rs	Serbian|Hungarian|Bosnian|+1	AL|HU|MK|RO|HR|BA|BG|ME|XK
+RS	SRB	Serbia		Europe	Belgrade	Belgrade	88361	88499	6605168@2024	RSD	Dinar	381	.rs	Serbian|Hungarian|Bosnian|+1	HU|MK|RO|HR|BA|BG|ME|XK
 RU	RUS	Russia	russian federation	Europe	Moscow	Moscow	17100000	17098246	146119928@2025	RUB	Ruble	7	.ru	Russian|+22	GE|CN|BY|UA|KZ|LV|PL|EE|LT|FI|MN|NO|AZ|KP
 RW	RWA	Rwanda		Africa	Kigali	Kigali	26338	26338	14569341@2025	RWF	Franc	250	.rw	Kinyarwanda|English|French|Swahili	TZ|CD|BI|UG
 SA	SAU	Saudi Arabia	saudi	Asia	Riyadh	Riyadh	1960582	2250000	33000000@2018	SAR	Rial	966	.sa	Arabic	QA|OM|IQ|YE|JO|AE|KW
@@ -232,7 +232,7 @@ TZ	TZA	Tanzania	united republic of tanzania	Africa	Dodoma	Dodoma	945087	947303	5
 UA	UKR	Ukraine		Europe	Kyiv	Kyiv	603700		41167335@2022	UAH	Hryvnia	380	.ua	Ukrainian|Russian|Polish|Hungarian|+1	PL|MD|HU|SK|BY|RO|RU
 UG	UGA	Uganda		Africa	Kampala	Kampala	236040	241038	47123531@2021	UGX	Shilling	256	.ug	English|Swahili|Arabic|+1	TZ|KE|SS|CD|RW
 UM	UMI	United States Minor Outlying Islands		Oceania					190@2010	USD	Dollar	1	.um	English	
-US	USA	United States	usa|us|u.s.|u.s.a.|america|united states of america|the states	North America	Washington	Washington, D.C.	9629091	9833517	340110988@2024	USD	Dollar	1	.us	English|Spanish|French|+1	CA|MX|CU
+US	USA	United States	usa|us|u.s.|u.s.a.|america|united states of america|the states	North America	Washington	Washington, D.C.	9629091	9833517	340110988@2024	USD	Dollar	1	.us	English|Spanish|French|+1	CA|MX
 UY	URY	Uruguay		South America	Montevideo	Montevideo	176220	176215	3444263@2023	UYU	Peso	598	.uy	Spanish	BR|AR
 UZ	UZB	Uzbekistan		Asia	Tashkent	Tashkent	447400	448978	34915100@2021	UZS	Som	998	.uz	Uzbek|Russian|Tajik	TM|AF|KG|TJ|KZ
 VA	VAT	Vatican City	vatican|vatican city|holy see|vatican city state	Europe	Vatican City	Vatican City	0.44	0.44	949@2024	EUR	Euro	379	.va	Latin|Italian|French	IT
@@ -247,7 +247,7 @@ WS	WSM	Samoa	western samoa	Oceania	Apia	Apia	2944	2842	200010@2021	WST	Tala	685	
 YE	YEM	Yemen	republic of yemen	Asia	Sanaa	Sanaa=de jure|Aden=de facto	527970	455503	28250420@2017	YER	Rial	967	.ye	Arabic	SA|OM
 YT	MYT	Mayotte		Africa	Mamoudzou	Mamoudzou	374	374	320901@2024	EUR	Euro	262	.yt	French	
 ZA	ZAF	South Africa	rsa	Africa	Pretoria	Pretoria=executive branch|Bloemfontein=judiciary|Cape Town=legislature	1219912	1220813	62027503@2022	ZAR	Rand	27	.za	Zulu|Xhosa|Afrikaans|Northern Sotho|English|Tswana|Sotho|Tsonga|Swati|Venda|Southern Ndebele	ZW|SZ|MZ|BW|NA|LS
-ZM	ZMB	Zambia		Africa	Lusaka	Lusaka	752614	752618	19610769@2022	ZMW	Kwacha	260	.zm	English|Chichewa|+5	ZW|TZ|MZ|CD|NA|MW|AO
+ZM	ZMB	Zambia		Africa	Lusaka	Lusaka	752614	752618	19610769@2022	ZMW	Kwacha	260	.zm	English|Chichewa|+5	ZW|TZ|MZ|CD|NA|MW|AO|BW
 ZW	ZWE	Zimbabwe	rhodesia	Africa	Harare	Harare	390580	390757	15178979@2022	ZWG	Zimbabwe Gold	263	.zw	English|Shona|Southern Ndebele|+1	ZA|MZ|BW|ZM
 1W	WLD	World	the world|earth population|globe												
 EU	EUU	European Union	the eu|e.u.	Europe											

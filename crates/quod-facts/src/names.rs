@@ -64,13 +64,19 @@ pub(crate) fn norm(s: &str) -> String {
             skip = true;
             continue;
         }
+        let digit = |i: Option<usize>| i.and_then(|i| own.get(i)).is_some_and(char::is_ascii_digit);
+        let start = i == 0 || own[i - 1].is_whitespace();
         match c {
+            // "7.9" is not 79, and "-5" is not 5
+            '.' if digit(i.checked_sub(1)) && digit(Some(i + 1)) => o.push('.'),
+            '-' | '\u{2212}' if start && digit(Some(i + 1)) => o.push('-'),
             '\'' | '.' | 'ʻ' | '\u{0300}'..='\u{036f}' => {}
             '&' => o.push_str(" and "),
             '-' | '–' | ',' | '/' | '(' | ')' => o.push(' '),
             c if c.is_ascii() => o.push(c.to_ascii_lowercase()),
             c => {
-                for l in c.to_lowercase() {
+                // "İ" becomes "i" and a loose dot
+                for l in c.to_lowercase().filter(|l| !('\u{0300}'..='\u{036f}').contains(l)) {
                     o.push_str(fold(l).unwrap_or(""));
                     if fold(l).is_none() {
                         o.push(l);
@@ -181,6 +187,17 @@ const TWO: [(&str, &str); 5] = [
     ("guiana", "French Guiana or Guyana"),
 ];
 
+/// Entries of the country table that aren't states: neither one of the 193 members of the
+/// United Nations, nor its observers (Vatican City, Palestine), nor Kosovo or Taiwan.
+const TERRITORIES: [&str; 53] = [
+    "AI", "AQ", "AS", "AW", "AX", "BL", "BM", "BQ", "BV", "CC", "CK", "CW", "CX", "EH", "FK", "FO", "GF", "GG", "GI", "GL", "GP", "GS", "GU", "HK", "HM", "IM", "IO", "JE", "KY", "MF", "MO", "MP",
+    "MQ", "MS", "NC", "NF", "NU", "PF", "PM", "PN", "PR", "RE", "SH", "SJ", "SX", "TC", "TF", "TK", "UM", "VG", "VI", "WF", "YT",
+];
+
+pub(crate) fn is_state_of_its_own(c: &Country) -> bool {
+    !c.is_group() && !TERRITORIES.contains(&c.iso2)
+}
+
 const STATES: [&str; 49] = [
     "alabama", "alaska", "arizona", "arkansas", "california", "colorado", "connecticut", "delaware", "florida", "hawaii", "idaho", "illinois", "indiana", "iowa", "kansas", "kentucky", "louisiana",
     "maine", "maryland", "massachusetts", "michigan", "minnesota", "mississippi", "missouri", "montana", "nebraska", "nevada", "new hampshire", "new jersey", "new mexico", "new york", "north carolina",
@@ -197,6 +214,9 @@ pub(crate) fn part_of(s: &str) -> Option<String> {
     let n = norm(s);
     if is_state(&n) {
         return Some("a US state; the tables here have countries and cities, not states".into());
+    }
+    if matches!(n.as_str(), "africa" | "asia" | "europe" | "north america" | "south america" | "latin america" | "oceania" | "antarctica" | "middle east") {
+        return Some("a region, not one country; the tables here have single countries, the European Union and the world".into());
     }
     matches!(n.as_str(), "england" | "scotland" | "wales" | "northern ireland").then(|| "part of the United Kingdom; the tables here have it only as a whole".into())
 }
@@ -221,6 +241,15 @@ pub(crate) fn country(s: &str) -> Result<Option<&'static Country>, String> {
     Ok(None)
 }
 
+/// Older, English and short names of cities, and how the table spells them.
+const CITY_ALIASES: [(&str, &str); 38] = [
+    ("nyc", "new york city"), ("la", "los angeles"), ("sf", "san francisco"), ("washington dc", "washington"), ("philly", "philadelphia"), ("kiev", "kyiv"), ("odessa", "odesa"), ("kharkov", "kharkiv"),
+    ("lvov", "lviv"), ("bombay", "mumbai"), ("calcutta", "kolkata"), ("madras", "chennai"), ("bangalore", "bengaluru"), ("poona", "pune"), ("benares", "varanasi"), ("baroda", "vadodara"),
+    ("peking", "beijing"), ("canton", "guangzhou"), ("saigon", "ho chi minh city"), ("rangoon", "yangon"), ("constantinople", "istanbul"), ("smyrna", "izmir"), ("leningrad", "saint petersburg"),
+    ("stalingrad", "volgograd"), ("cologne", "koln"), ("hanover", "hannover"), ("frankfurt", "frankfurt am main"), ("danzig", "gdansk"), ("cracow", "krakow"), ("seville", "sevilla"), ("saragossa", "zaragoza"),
+    ("torino", "turin"), ("firenze", "florence"), ("napoli", "naples"), ("milano", "milan"), ("roma", "rome"), ("marrakech", "marrakesh"), ("nur sultan", "astana"),
+];
+
 /// "Valencia", "Valencia, Spain", "New York". Errors when two sizeable cities share the name.
 pub(crate) fn city(s: &str) -> Result<Option<&'static City>, String> {
     let n = norm(s);
@@ -229,7 +258,12 @@ pub(crate) fn city(s: &str) -> Result<Option<&'static City>, String> {
     }
     let find = |n: &str| {
         let i = city_index();
-        i.get(n).or_else(|| i.get(n.strip_suffix(" city")?)).cloned().unwrap_or_default()
+        let mut v = i.get(n).or_else(|| i.get(n.strip_suffix(" city")?)).cloned().unwrap_or_default();
+        // "Odessa" is in Texas too, so an alias only adds a candidate
+        if let Some(c) = CITY_ALIASES.iter().find(|a| a.0 == n).and_then(|a| i.get(a.1)) {
+            v.extend(c);
+        }
+        v
     };
     let mut hits: Vec<&City> = find(&n);
     if hits.is_empty() {
@@ -273,7 +307,9 @@ pub(crate) fn element(s: &str, original: &str, symbols: bool) -> Option<&'static
         return elements().iter().find(|e| e.z == z).filter(|_| s.to_lowercase().contains("element"));
     }
     let o = original.trim();
-    elements().iter().find(|e| chem::is_element_name(e, n) || (symbols && (e.symbol == o || (o.len() > 1 && e.symbol.eq_ignore_ascii_case(o)))))
+    // "CO", "HF" and "NO" are compounds, not badly typed cobalt, hafnium and nobelium
+    let slip = o.len() > 1 && !(o.chars().all(|c| c.is_ascii_uppercase()) && chem::parse_formula(o).is_ok());
+    elements().iter().find(|e| chem::is_element_name(e, n) || (symbols && (e.symbol == o || (slip && e.symbol.eq_ignore_ascii_case(o)))))
 }
 
 pub(crate) fn body(s: &str) -> Option<&'static str> {
@@ -298,6 +334,13 @@ mod tests {
         assert_eq!(distance("abc", "xyz", 2), None);
         assert_eq!(norm("Côte d'Ivoire"), "cote divoire");
         assert_eq!(norm("  The  St. Lucia "), "saint lucia");
+    }
+
+    #[test]
+    fn every_city_alias_leads_somewhere() {
+        for (a, b) in CITY_ALIASES {
+            assert!(city_index().contains_key(b), "{a} -> {b}");
+        }
     }
 
     #[test]

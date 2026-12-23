@@ -121,6 +121,13 @@ fn split_charge(s: &str) -> Result<(String, i64), String> {
     if let Some(i) = s.rfind(['+', '-']) {
         let d = &s[i + 1..];
         if i > 0 && !d.is_empty() && d.chars().all(|c| c.is_ascii_digit()) {
+            // "U-235", but "O-2" and "Cl-1" can only be charges: a mass number is never below the atomic number
+            let heavy = |z: &u8| d.parse::<u32>().map_or(true, |a| a >= *z as u32);
+            if let Some(z) = lookup(&s[..i]).filter(|_| s[i..].starts_with('-')).filter(heavy) {
+                let e = &s[..i];
+                let n = elements().get(z as usize - 1).map_or(e, |e| e.name);
+                return Err(format!("'{s}' looks like the isotope {n}-{d}. The tables here have the normal mixture of isotopes only: write {e} for that, or {e}^{d}- for the charge."));
+            }
             return Ok((s[..i].into(), if s[i..].starts_with('+') { num(d)? } else { -num(d)? }));
         }
     }
@@ -329,6 +336,18 @@ pub fn parse_formula(input: &str) -> Result<Formula, String> {
         }
         shown.push(p);
     }
+    if let [p] = shown.as_slice() {
+        let f = p.trim_start_matches(|c: char| c.is_ascii_digit() || c == '.');
+        let k = &p[..p.len() - f.len()];
+        if !k.is_empty() {
+            return Err(format!("A formula can't start with a number: '{p}'. Leave the {k} out if it counts how many {f}; if it marks an isotope, the tables here have the normal mixture only."));
+        }
+    }
+    let total = atoms.iter().fold(Rat::zero(), |a, (z, n)| &a + &(n * &Rat::from(if *z > 118 { 1 } else { *z as i64 })));
+    let count = atoms.values().fold(Rat::zero(), |a, n| &a + n);
+    if Rat::from(charge) > total || Rat::from(-charge) > &count * &Rat::from(5) {
+        return Err(if charge > 0 { format!("'{}' would need to lose {charge} electrons, but it has only {}.", input.trim(), plain(&total, 6)) } else { format!("The charge in '{}' is too large to be real.", input.trim()) });
+    }
     let mut text = shown.join("·");
     if charge != 0 {
         let n = if charge.abs() == 1 { String::new() } else { charge.abs().to_string() };
@@ -465,7 +484,8 @@ pub type Coefficients = Vec<Int>;
 pub struct Balance {
     pub left: Vec<Formula>,
     pub right: Vec<Formula>,
-    /// The independent balances. One: it is the only one (up to multiples). Several: any mixture balances.
+    /// The basic balances: every balance is a mixture of these with no negative share. One: it is
+    /// the only one, up to multiples. There can be more of them than `dimension()`.
     pub independent: Vec<Coefficients>,
     /// Coefficients typed with the equation: None if there were none, otherwise whether they balance.
     pub given: Option<bool>,
@@ -476,6 +496,25 @@ pub struct Balance {
 impl Balance {
     pub fn is_unique(&self) -> bool {
         self.independent.len() == 1
+    }
+
+    /// How many of the basic balances are linearly independent: the size of the null space.
+    pub fn dimension(&self) -> usize {
+        let mut m: Vec<Vec<Rat>> = self.independent.iter().map(|r| r.iter().map(|x| Rat::from(x.clone())).collect()).collect();
+        let mut rank = 0;
+        for c in 0..self.left.len() + self.right.len() {
+            let Some(p) = (rank..m.len()).find(|&i| !m[i][c].is_zero()) else { continue };
+            m.swap(rank, p);
+            let row = m[rank].clone();
+            for r in m.iter_mut().skip(rank + 1).filter(|r| !r[c].is_zero()) {
+                let k = &r[c] / &row[c];
+                for (x, y) in r.iter_mut().zip(&row) {
+                    *x = &*x - &(&k * y);
+                }
+            }
+            rank += 1;
+        }
+        rank
     }
 
     /// The unique balance, or for several one that uses every substance.
@@ -617,6 +656,11 @@ pub fn balance(eq: &str) -> Result<Balance, String> {
             if p.is_empty() {
                 return Err(format!("There is nothing on the {which} side, or a '+' with nothing next to it."));
             }
+            let l = p.to_lowercase();
+            if matches!(l.as_str(), "energy" | "heat" | "light" | "electricity") || l.ends_with(" kj") || l.ends_with(" kj/mol") {
+                notes.push(format!("'{p}' isn't a substance and is left out."));
+                continue;
+            }
             let (k, f) = split_coefficient(&p);
             let (f, note) = resolve(&f)?;
             if out.iter().any(|g| g.atoms == f.atoms && g.charge == f.charge && g.text == f.text) {
@@ -625,6 +669,9 @@ pub fn balance(eq: &str) -> Result<Balance, String> {
             given.push(k);
             notes.extend(note);
             out.push(f);
+        }
+        if out.is_empty() {
+            return Err(format!("There are no substances on the {which} side."));
         }
         Ok(out)
     };

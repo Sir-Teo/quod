@@ -36,7 +36,12 @@ CC BY asks for changes to be stated.
   Regional and income groups are left out, except the world and the European Union.
 * GeoNames: a selection of columns; cities of 100,000 people or more and capitals; coordinates rounded to 0.01 degree.
 * NASA: units changed to km, kg, K, °C and g/cm^3; no figure recomputed.
-* A boiling point of silver that repeated its melting point was dropped from Wikidata's figures.
+* Dropped from Wikidata's figures: a boiling point of silver that repeated its melting point, and an
+  electronegativity of helium that isn't on Pauling's scale. Dropped from the World Bank's: Turkmenistan's
+  exchange rate, which is in a manat replaced in 2009.
+* Changed in GeoNames: Bulgaria's currency (the euro since 2026-01-01, as Wikidata and the European Central Bank say),
+  and five borders. Taken out: Albania-Serbia (that border is Kosovo's, listed on its own) and Cuba-United States
+  (the Guantanamo Bay base). Added: Botswana-Zambia, and China's with Hong Kong and Macao.
 
 ## Deliberately not used
 

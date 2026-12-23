@@ -283,12 +283,19 @@ fn everyday_materials_are_not_called_pure() {
 #[test]
 fn units_asked_for_are_not_quietly_ignored() {
     let note = |q: &str| ok(q).notes.join(" ");
-    assert!(note("speed of light in km/s").contains("isn't converted"));
-    assert!(note("mass of the earth in pounds").contains("isn't converted"));
-    assert!(note("area of canada in square miles").contains("isn't converted"));
+    // exact factors: 1 mile = 1.609344 km, 1 pound = 0.45359237 kg
+    assert!(note("speed of light in km/s").contains("That is 299,792.458 km/s"));
+    assert!(note("speed of light in mph").contains("about 670,616,630 mph"));
+    assert!(note("mass of the earth in pounds").contains("1.3166 × 10^25 pounds"));
+    assert!(note("area of canada in square miles").contains("about 3,860,000 square miles"));
+    assert!(note("distance from london to paris in miles").contains("about 213 miles") || note("distance from london to paris in miles").contains("about 214 miles"));
+    assert!(note("density of iron in kg/m^3").contains("7874 kg/m^3"));
+    assert!(note("temperature of venus in fahrenheit").contains("867.2 °F"));
+    assert!(note("population of france in millions").contains("million people"));
+    assert!(note("electron mass in ev").contains("isn't converted"));
     assert!(!note("mass of the earth in kg").contains("converted"));
-    // 1811.15 K = 1538 C = 2800.4 F
-    assert!(note("melting point of iron in fahrenheit").contains("2800.4 °F"));
+    // 1811 K = 1537.85 C = 2800.13 F
+    assert!(note("melting point of iron in fahrenheit").contains("2800.13 °F"));
     text("mass of 3 mol O2 in kg", "0.095994 kg");
 }
 
@@ -356,4 +363,180 @@ fn credits_name_every_source() {
         assert!(s.id == "quod" || l.contains(s.url), "{}", s.id);
     }
     assert!(packed_size() < 400_000);
+}
+
+// ---------------------------------------------------------------- found by an adversarial pass
+
+fn none(q: &str) {
+    assert!(ask(q).is_none(), "{q}: {:?}", ask(q).map(|r| r.map(|a| a.text)));
+}
+fn starts(q: &str, t: &str) {
+    assert!(ok(q).text.starts_with(t), "{q}: {}", ok(q).text);
+}
+
+/// CO is not cobalt, HF not hafnium, NO not nobelium, and so on.
+#[test]
+fn compounds_that_look_like_symbols() {
+    text("molar mass of CO", "28.010 g/mol");
+    text("molar mass of NO", "30.006 g/mol");
+    text("molar mass of HF", "20.0064 g/mol");
+    text("molar mass of CN", "26.018 g/mol");
+    text("molar mass of Co", "58.933194 g/mol");
+    text("molar mass of Hf", "178.49 g/mol");
+    assert!(err("molar mass of co").contains("CO or Co"));
+    assert!(err("molar mass of hf").contains("HF or Hf"));
+    assert!(err("mass of 3 mol of co").contains("CO or Co"));
+    text("mass of 3 mol of CO", "84.030 g");
+    text("atomic number of co", "27");
+    assert!(err("atomic number of CO").contains("don't know"));
+    for (q, z) in [("In", "49"), ("At", "85"), ("Be", "4"), ("As", "33"), ("I", "53")] {
+        text(&format!("atomic number of {q}"), z);
+    }
+}
+
+#[test]
+fn isotopes_are_not_counts_or_charges() {
+    for q in ["molar mass of 235U", "molar mass of 13C", "molar mass of 13CO2", "molar mass of 2H2O"] {
+        assert!(err(q).contains("can't start with a number"), "{q}");
+    }
+    for q in ["molar mass of C-14", "molar mass of U-235", "molar mass of H-1", "atomic mass of iron-56", "atomic weight of carbon-12"] {
+        assert!(err(q).contains("isotope"), "{q}");
+    }
+    assert!(parse_formula("C-14").unwrap_err().contains("carbon-14"));
+    assert_eq!(parse_formula("O-2").unwrap().charge, -2);
+    assert_eq!(parse_formula("SO4-2").unwrap().charge, -2);
+    assert!(parse_formula("H^2+").unwrap_err().contains("only 1"));
+    assert!(parse_formula("C^40-").is_err());
+    // double salts and cements do start with a number
+    text("molar mass of 2CaSO4·H2O", "290.28 g/mol");
+}
+
+/// Every word of a ranking question counts: these used to answer a simpler question.
+#[test]
+fn rankings_drop_no_words() {
+    // World Bank figures for those years
+    text("top 5 countries by gdp in 2000", "United States, Japan, Germany, ...");
+    starts("largest country by population in 1960", "China: 667,070,000");
+    starts("second largest country", "Canada");
+    starts("2nd largest city in france", "Marseille");
+    starts("third most populous country", "United States");
+    text("top 3 european countries by population", "Russia, Germany, United Kingdom");
+    starts("largest city in africa", "Kinshasa");
+    starts("least populated country", "Vatican City");
+    assert_eq!(ok("top 3 countries by population in 2020").valid, "2020");
+    for (q, w) in [("top 5 countries in the eu by gdp", "eu"), ("largest dwarf planet", "dwarf"), ("top 5 latin american countries by gdp", "latin"), ("largest city in texas", "texas")] {
+        assert!(err(q).contains(&format!("'{w}'")), "{q}");
+    }
+    for q in ["top 0 countries by gdp", "top -5 countries by gdp", "top 2.5 countries by gdp", "top 9999999 countries by gdp"] {
+        err(q);
+    }
+    assert!(err("most populous country in 1800").contains("no figures"));
+    assert!(err("largest country in 1960").contains("year-by-year"));
+    assert!(err("tenth largest planet").contains("Only 8"));
+    // not sorted by a figure the data doesn't have
+    err("country with the highest co2 emissions");
+    // helium has no electronegativity on Pauling's scale
+    text("top 3 elements by electronegativity", "fluorine, oxygen, chlorine");
+    // territories only when asked for
+    assert!(ok("smallest countries and territories by population").text.contains("Pitcairn"));
+}
+
+#[test]
+fn the_figure_that_leads_is_the_better_one() {
+    starts("boiling point of aluminium", "2792 K");
+    starts("boiling point of silicon", "3538 K");
+    starts("melting point of tungsten", "3695 K");
+    starts("electronegativity of sodium", "0.93");
+    assert!(err("electronegativity of helium").contains("no figure"));
+    // the other source is still shown
+    assert!(ok("boiling point of aluminium").text.contains("2600.15 K"));
+    text("atomic weight of lead", "207.2");
+    text("atomic weight of hydrogen", "1.0080");
+}
+
+#[test]
+fn facts_that_changed_or_are_disputed() {
+    text("currency of bulgaria", "Euro (EUR)");
+    assert!(ok("exchange rate of bulgaria").text.ends_with("BGN per US$"));
+    assert!(err("exchange rate of turkmenistan").contains("no exchange rate"));
+    assert!(err("official language of brazil").contains("which are official"));
+    assert!(ok("capital of israel").notes[0].contains("Disputed"));
+    assert!(!ok("neighbours of albania").text.contains("Serbia"));
+    assert!(ok("neighbours of cuba").text.starts_with("none"));
+    assert!(ok("neighbours of botswana").text.contains("Zambia"));
+    // borders go both ways
+    for c in all_countries() {
+        for n in &c.neighbours {
+            assert!(all_countries().iter().find(|x| x.iso2 == *n).unwrap().neighbours.contains(&c.iso2), "{} {n}", c.iso2);
+        }
+    }
+}
+
+#[test]
+fn comparisons_say_what_they_can() {
+    assert_eq!(ok("compare population of paris and london").status, Status::Estimate);
+    // 464 °C is not "31 times" 15 °C
+    assert!(!ok("compare temperature of venus and earth").text.contains("times"));
+    starts("compare moons of mars and earth", "Mars has 2 times the number of moons");
+}
+
+#[test]
+fn balances_are_counted_as_the_null_space_has_them() {
+    // 7 substances, 3 elements: 4 dimensions, but the solution cone can have more edges
+    let b = balance("C + O2 + H2 -> CO + CO2 + H2O + CH4").unwrap();
+    assert_eq!(b.dimension(), 4);
+    // 9 substances, 3 elements: dimension 6 and more than 6 edges (dimension checked with SymPy)
+    let b = balance("CO + O2 + H2 + CH4 -> CO2 + H2O + C2H6 + CH3OH + C2H5OH").unwrap();
+    assert_eq!(b.dimension(), 6);
+    assert!(b.independent.len() > 6);
+    assert!(ok("balance CO + O2 + H2 + CH4 -> CO2 + H2O + C2H6 + CH3OH + C2H5OH").text.starts_with("not unique: 6 independent"));
+    text("balance CH4 + 2O2 -> CO2 + 2H2O + 890 kJ", "CH4 + 2 O2 -> CO2 + 2 H2O");
+    for q in ["balance the equation x^2 = 4", "balance x + y -> z", "balance 2x = 4"] {
+        none(q);
+    }
+}
+
+#[test]
+fn the_amount_asked_for_is_the_one_given() {
+    // 5 mol O2 per mol C3H8: 10/44.097*5*31.998 = 36.28
+    text("how many grams of O2 are needed for 10 g of C3H8 in C3H8 + O2 -> CO2 + H2O", "36.281 g O2");
+    text("how many moles of H2O from 2 mol H2 in 2 H2 + O2 -> 2 H2O", "2 mol H2O");
+    text("10 g NaCl -> moles", "0.17112 mol");
+    text("limiting reagent of 10 g H2 and 10 g O2 -> H2O", "11.260 g H2O");
+    let a = ok("percent of carbon in C60");
+    assert!(a.status == Status::Exact && a.text.starts_with("100%"), "{}", a.text);
+}
+
+#[test]
+fn numbers_and_names_are_read_whole() {
+    for q in ["element 7.9", "element -5", "population of france in 19.90"] {
+        assert!(!matches!(ask(q), Some(Ok(_))), "{q}");
+    }
+    starts("population of odessa", "907,000");
+    starts("population of nyc", "8,804,190");
+    starts("population of izmir", "2,938,292");
+    text("gdp of france per capita", &ok("gdp per capita of france").text);
+    assert!(err("population of africa").contains("region"));
+    assert!(err("capital of germany in 1980").contains("year-by-year"));
+    assert!(err("molar mass of steel").contains("don't know a formula or substance"));
+    ok("could you tell me the population of france");
+    ok("sun");
+    ok("distance from Kinshasa, Democratic Republic of the Congo to Kyiv, Ukraine");
+}
+
+#[test]
+fn parts_and_sums_are_not_quietly_dropped() {
+    assert!(err("total population of france and germany").contains("not work out a total"));
+    assert!(err("average population of france and germany").contains("average"));
+    assert!(err("smallest city in france").contains("100,000"));
+    assert!(err("population of france excluding paris").contains("don't know"));
+    // 1.0080 u in kg, 1.0080 * 1.66053906892e-27
+    let v = ok("mass of a hydrogen atom").value.unwrap();
+    assert_eq!(v.unit, "kg");
+    assert!((v.mid.to_f64() / 1.673823381e-27 - 1.0).abs() < 1e-8);
+    text("orbital period of the earth around the sun", &ok("orbital period of the earth").text);
+    text("density of oxygen gas", &ok("density of oxygen").text);
+    for q in ["half the mass of the earth", "mass of 2 earths", "speed of light in glass", "radius of the earth's core", "core temperature of the sun", "boiling point of iron at 2 atm", "largest moon of jupiter"] {
+        assert!(!matches!(ask(q), Some(Ok(_))), "{q}");
+    }
 }

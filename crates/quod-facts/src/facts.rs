@@ -69,7 +69,9 @@ pub(crate) fn show_indicator(i: &Indicator, v: &Value) -> String {
 }
 
 fn unit_of(i: &Indicator, c: &Country) -> String {
-    if i.key == "exchange" { format!("{} per US$", c.currency) } else { i.unit.into() }
+    // Bulgaria's latest rate, for 2025, is in the money it used until the end of that year.
+    let money = if c.iso2 == "BG" { "BGN" } else { c.currency };
+    if i.key == "exchange" { format!("{money} per US$") } else { i.unit.into() }
 }
 
 const LOOKED_UP: &str = "Read from the source named below; Quod can't check it against the world.";
@@ -212,7 +214,11 @@ fn country_fact(key: &str, c: &'static Country, year: Option<i32>) -> Result<Fac
             };
             if said.len() > 1 {
                 a.notes.push(format!("{name} has no single capital: the roles are divided."));
-            } else if !c.capital.is_empty() && !said.is_empty() && !same(said[0].0, c.capital) {
+            }
+            if c.iso2 == "IL" {
+                a.notes.push("Disputed: it is the seat of Israel's government, but most countries don't recognise it as the capital and keep their embassies elsewhere.".into());
+            }
+            if said.len() == 1 && !c.capital.is_empty() && !same(said[0].0, c.capital) {
                 a.reason = "The two sources name different places; both are shown.".into();
                 a.notes.push(format!("GeoNames gives {}, Wikidata {}. It may be another spelling, a renamed city or a recent move.", c.capital, said[0].0));
             }
@@ -235,20 +241,40 @@ fn country_fact(key: &str, c: &'static Country, year: Option<i32>) -> Result<Fac
             if matches!(text.as_str(), "" | "+" | " ()") || c.is_group() {
                 return if key == "neighbours" && !c.is_group() {
                     let r = format!("neighbours of {name}");
-                    Ok(text_fact("country", r.clone(), "none: no land border with another country".into(), "current", vec![receipt(&r, "empty list".into(), None, "", "current entry", "geonames")]))
+                    let mut a = text_fact("country", r.clone(), "none: no land border with another country".into(), "current", vec![receipt(&r, "empty list".into(), None, "", "current entry", "geonames")]);
+                    a.notes.extend(border_note(c.iso2).map(String::from));
+                    Ok(a)
                 } else {
                     none(what)
                 };
             }
             let r = format!("{what} of {name}");
-            let rs = vec![receipt(&r, text.clone(), None, "", "current entry", "geonames")];
+            let euro = key == "currency" && c.iso2 == "BG";
+            let rs = vec![receipt(&r, text.clone(), None, "", "current entry", if euro { "wikidata" } else { "geonames" })];
             let mut a = text_fact("country", r, text, "current", rs);
+            if euro {
+                a.notes.push("Since 1 January 2026; before that the lev (BGN).".into());
+            }
+            if key == "neighbours" {
+                a.notes.extend(border_note(c.iso2).map(String::from));
+            }
             if key == "languages" {
                 a.notes.push("Languages in use as GeoNames lists them, most used first; not all are official.".into());
             }
             Ok(a)
         }
     }
+}
+
+/// What was changed by hand in GeoNames' list of borders (see data/DATA-LICENSES.md).
+fn border_note(iso2: &str) -> Option<&'static str> {
+    Some(match iso2 {
+        "AL" | "RS" => "GeoNames also lists the border between Albania and Serbia, which is Kosovo's; Kosovo has its own entry here.",
+        "CU" | "US" => "GeoNames also lists the fence of the United States naval base at Guantanamo Bay, which is on Cuban land; it is left out here.",
+        "BW" | "ZM" => "The border between Botswana and Zambia, about 150 m long at Kazungula, isn't in GeoNames and was added by hand.",
+        "CN" | "HK" | "MO" => "Hong Kong and Macao are parts of China with entries of their own; their borders with the mainland were added by hand.",
+        _ => return None,
+    })
 }
 
 /// Figure for a country and the year it is for.
@@ -310,7 +336,11 @@ fn indicator_fact(i: &'static Indicator, c: &'static Country, year: Option<i32>)
     let mut a = finish("country", r, rs, |v| show_indicator(i, v))?;
     a.valid = y.to_string();
     a.notes.push(format!("{} means {}.", i.name, i.what));
-    if year.is_none() && y < 2020 {
+    let years: Vec<&str> = a.receipts.iter().map(|r| r.valid.as_str()).collect();
+    if years.windows(2).any(|p| p[0] != p[1]) {
+        a.notes.push(format!("The sources' figures are for different years: {}.", years.join(" and ")));
+    }
+    if year.is_none() && y < 2023 {
         a.notes.push(format!("This is the latest figure there is, and it is from {y}."));
     }
     if year.is_none() && !c.is_group() && !matches!(i.key, "exchange") && from_wb {
@@ -427,8 +457,9 @@ fn celsius(v: &Value) -> String {
 
 fn element_fact(key: &str, e: &'static Element) -> Result<FactAnswer, String> {
     let who = format!("{} ({})", e.name, e.symbol);
+    // PubChem's table is curated and leads; Wikidata has a few stray figures, such as aluminium boiling at 2327 °C
     let pair = |r: &str, v: [&str; 2], unit: &str| -> Vec<Receipt> {
-        v.iter().zip(["wikidata", "pubchem"]).filter(|(v, _)| !v.is_empty()).filter_map(|(v, s)| printed(r, v, unit, "undated", s)).collect()
+        v.iter().zip(["wikidata", "pubchem"]).rev().filter(|(v, _)| !v.is_empty()).filter_map(|(v, s)| printed(r, v, unit, "undated", s)).collect()
     };
     let simple = |what: &str, text: String, src: &str| {
         let r = format!("{what} of {who}");
@@ -461,6 +492,7 @@ fn element_fact(key: &str, e: &'static Element) -> Result<FactAnswer, String> {
             }
             let mut a = finish("element", r, rs, |v| v.show())?;
             if e.weight.starts_with('[') {
+                a.text = e.abridged.split("+-").next().unwrap_or_default().into();
                 a.reason = "IUPAC gives a range because the mixture of isotopes differs from sample to sample.".into();
                 a.notes.push(format!("The figure shown is IUPAC's conventional value for everyday use, {}.", e.abridged.replace("+-", " ± ")));
             }
@@ -502,15 +534,14 @@ fn element_fact(key: &str, e: &'static Element) -> Result<FactAnswer, String> {
         }
         "density" => {
             let r = format!("density of {who}");
-            let mut rs = Vec::new();
+            let mut rs: Vec<Receipt> = printed(&r, e.density[1], "g/cm^3", "undated", "pubchem").into_iter().collect();
             for p in e.density[0].split('|').filter(|x| !x.is_empty()) {
                 let (v, phase) = p.split_once('@').unwrap_or((p, ""));
-                if !phase.is_empty() && phase != e.state && rs.len() + e.density[1].len() > 0 {
+                if !phase.is_empty() && phase != e.state && !rs.is_empty() {
                     continue; // the liquid's density says nothing about the solid's
                 }
                 rs.extend(printed(&r, v, "g/cm^3", "undated", "wikidata"));
             }
-            rs.extend(printed(&r, e.density[1], "g/cm^3", "undated", "pubchem").filter(|_| !e.density[1].is_empty()));
             let mut a = finish("element", r, rs, |v| with_unit(&plain(&v.mid, 6), "g/cm^3"))?;
             a.notes.push(match (e.z, e.state) {
                 (6, _) => "Graphite is about 2.26, diamond about 3.51.".into(),
@@ -530,6 +561,19 @@ fn element_fact(key: &str, e: &'static Element) -> Result<FactAnswer, String> {
         "composition" => Err(format!("{} is an element, so it is 100% {}.", e.name, e.name)),
         _ => Err(format!("The tables here don't have that for {}.", e.name)),
     }
+}
+
+/// Average mass of one atom: the atomic weight times the atomic mass constant.
+pub(crate) fn atom_mass(e: &'static Element) -> Result<FactAnswer, String> {
+    let mu = constants().iter().find(|c| c.names[0] == "atomic mass constant").ok_or("missing constant")?;
+    let v = chem::atomic_weight(e.z)?.mul(&mu.value(), "kg");
+    let mut a = FactAnswer::new("element", format!("average mass of one atom of {} ({})", e.name, e.symbol), v.show(), Status::Derived, "The atomic weight times the atomic mass constant.");
+    a.value = Some(v);
+    a.range_means = NORMAL.into();
+    a.notes.push("An average over the normal mixture of isotopes; no single atom need weigh exactly this.".into());
+    a.receipts.extend(printed(&format!("standard atomic weight of {}", e.name), e.weight, "", "2024", "ciaaw"));
+    a.receipts.extend(constant_fact(mu).receipts);
+    Ok(a)
 }
 
 // ---------------------------------------------------------------- compounds
@@ -710,6 +754,11 @@ pub(crate) fn body_fact(key: &str, b: &'static str) -> Result<FactAnswer, String
         _ => {}
     }
     Ok(a)
+}
+
+/// The planet a moon goes round.
+pub(crate) fn moon_of(b: &str) -> Option<&'static str> {
+    planets().iter().find(|p| p.body == b && p.prop == "parent").map(|p| p.printed)
 }
 
 pub(crate) fn article(b: &str) -> String {

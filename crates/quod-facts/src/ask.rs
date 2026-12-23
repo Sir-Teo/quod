@@ -5,7 +5,7 @@ use crate::chem::{self, Unit};
 use crate::data::*;
 use crate::facts::*;
 use crate::names::{self, norm, Thing};
-use crate::value::{decimal, plain, with_unit, Value};
+use crate::value::{decimal, magnitude, number, plain, pow10, with_unit, Value};
 use quod_num::{Int, Rat};
 
 /// phrase, key, and whether the phrase alone marks the question as ours
@@ -97,8 +97,9 @@ const PHRASES: &[(&str, &str, bool)] = &[
     ("dialling code", "phone", false),
     ("country code", "phone", false),
     ("phone code", "phone", false),
-    ("official languages", "languages", false),
-    ("official language", "languages", false),
+    ("official languages", "official", false),
+    ("official language", "official", false),
+    ("national language", "official", false),
     ("languages spoken", "languages", false),
     ("language spoken", "languages", false),
     ("languages", "languages", false),
@@ -219,6 +220,7 @@ const MATHS: &[&str] = &[
     "parabola", "hyperbola", "model", "bacteria", "rabbits", "growth", "object", "body", "particle", "string", "rod", "x", "y", "n", "f", "p",
 ];
 
+#[derive(Clone)]
 struct Words {
     /// normalised word, and which piece of the original it came from
     w: Vec<(String, usize)>,
@@ -246,6 +248,10 @@ impl Words {
         at.iter().map(|&i| self.raw[i].as_str()).collect::<Vec<_>>().join(" ")
     }
     fn trim(&self, mut a: usize, mut b: usize) -> (usize, usize) {
+        // "atomic number of In": an element, not a filler word
+        if b > a && b == self.w.len() && b > 1 && matches!(self.raw[self.w[b - 1].1].as_str(), "In" | "At" | "Be" | "As") {
+            return (b - 1, b);
+        }
         while a < b && LEAD.contains(&self.w[a].0.as_str()) {
             a += 1;
         }
@@ -267,12 +273,22 @@ impl Words {
 /// cities. `None`: not a question for this crate. `Some(Err)`: ours, but it can't be answered,
 /// with the reason and near misses. Never panics; the work is bounded for any input.
 pub fn ask(text: &str) -> Option<Result<FactAnswer, String>> {
-    let t = text.trim();
+    let mut t = text.trim();
     if t.is_empty() || t.len() > 2000 {
         return None;
     }
+    const POLITE: [&str; 14] = [
+        "hey", "hi", "hello", "please", "can you tell me", "could you tell me", "can you show me", "do you know", "i want to know", "i would like to know", "i'd like to know", "i need to know", "i need", "search for",
+    ];
+    while let Some(r) = strip_word(t, &POLITE).or(t.get(..3).filter(|h| h.eq_ignore_ascii_case("hi,")).map(|_| &t[3..])) {
+        t = r.trim_start();
+    }
     let tidy = chem::tidy(t);
-    if chem::find_arrow(&tidy).is_some() {
+    if let Some((a, b)) = chem::find_arrow(&tidy) {
+        // "10 g NaCl -> moles" is a conversion
+        if matches!(tidy[b..].trim(), "mol" | "moles" | "g" | "grams" | "kg" | "atoms" | "molecules") {
+            return amount(&format!("{} to {}", &tidy[..a], &tidy[b..]));
+        }
         return equation(&tidy);
     }
     if t.len() > 300 {
@@ -296,7 +312,7 @@ pub fn ask(text: &str) -> Option<Result<FactAnswer, String>> {
     if let Some(r) = constant_question(&w) {
         return Some(r);
     }
-    let mut short = Words { w: w.w.clone(), raw: w.raw.clone(), comma: w.comma.clone() };
+    let mut short = w.clone();
     if let Some(u) = trailing_unit(&mut short) {
         if let Some(r) = constant_question(&short) {
             return Some(r.map(|mut a| {
@@ -383,6 +399,13 @@ fn rewrite(w: &mut Words) {
         ("how populous is", "", "population"),
         ("how populated is", "", "population"),
     ];
+    if let (Some((a, _)), Some((k, end))) = (w.find("gdp").or(w.find("gni")).or(w.find("co2 emissions")), w.find("per capita").or(w.find("per person"))) {
+        if end == w.w.len() && k > a + 2 {
+            let tail: Vec<_> = w.w.drain(k..).collect();
+            let at = a + if w.w[a].0 == "co2" { 2 } else { 1 };
+            w.w.splice(at..at, tail);
+        }
+    }
     let hit = R.iter().filter(|r| w.find(r.0).is_some_and(|x| x.0 == 0) && (r.1.is_empty() || w.w.last().is_some_and(|x| x.0 == r.1))).max_by_key(|r| r.0.len() + 100 * !r.1.is_empty() as usize);
     let Some((head, tail, to)) = hit else { return };
     if !tail.is_empty() {
@@ -411,7 +434,17 @@ fn things(key: &str, words: &str, original: &str) -> Result<Vec<Thing>, String> 
         v.extend(names::body(words).map(Thing::Body));
     }
     if supports(key, 'e') && !only("planet") {
-        v.extend(names::element(words, original, true).map(Thing::Element));
+        let gas = if matches!(key, "density" | "mp" | "bp" | "state") { n.strip_suffix(" gas") } else { None };
+        let e = names::element(gas.unwrap_or(words), original, true);
+        // "co" and "hf" may be cobalt and hafnium or carbon monoxide and hydrogen fluoride
+        if let Some(e) = e.filter(|e| supports(key, 'x') && e.symbol != original && !chem::is_element_name(e, original) && e.symbol.eq_ignore_ascii_case(original)) {
+            let (f, _) = chem::resolve(original)?;
+            if f.atoms.len() == 1 {
+                v.push(Thing::Element(e));
+            }
+        } else {
+            v.extend(e.map(Thing::Element));
+        }
     }
     if supports(key, 'c') {
         v.extend(names::country(words)?.map(Thing::Country));
@@ -420,7 +453,10 @@ fn things(key: &str, words: &str, original: &str) -> Result<Vec<Thing>, String> 
         v.extend(names::city(original)?.map(Thing::City));
     }
     if supports(key, 'x') && v.is_empty() {
-        if let Ok((f, note)) = chem::resolve(original) {
+        if let Ok((f, mut note)) = chem::resolve(original) {
+            if let Some(e) = elements().iter().find(|e| f.atoms.len() > 1 && e.symbol != original && e.symbol.eq_ignore_ascii_case(original)) {
+                note = Some(format!("Capital letters matter: {original} is a compound, {} is {}", e.symbol, e.name));
+            }
             v.push(Thing::Compound(f, note));
         }
     }
@@ -476,7 +512,18 @@ fn suggestions(key: &str, words: &str) -> Vec<String> {
     near.into_iter().map(String::from).collect()
 }
 
+/// "carbon-14", "iron-56": an isotope, when the first part is an element.
+fn isotope(s: &str) -> Option<String> {
+    let (n, a) = s.rsplit_once(['-', ' '])?;
+    let e = elements().iter().find(|e| chem::is_element_name(e, n) || e.symbol == n)?;
+    let ok = a.len() < 4 && a.parse::<u32>().is_ok_and(|a| a >= e.z as u32);
+    ok.then(|| format!("{}-{a} is an isotope. The tables here have elements as they are found, the normal mixture of isotopes: ask for {} alone.", e.name, e.name))
+}
+
 fn unknown(key: &str, original: &str, near: &[String]) -> String {
+    if let Some(s) = isotope(original).filter(|_| supports(key, 'e')) {
+        return s;
+    }
     if supports(key, 'c') {
         if let Some(p) = names::part_of(original) {
             return format!("{original} is {p}.");
@@ -497,6 +544,9 @@ fn unknown(key: &str, original: &str, near: &[String]) -> String {
         "planet or large moon"
     };
     let mut s = format!("I don't know a {kind} called '{original}'.");
+    if supports(key, 'x') && near.is_empty() && original.len() < 6 && original.chars().all(|c| c.is_ascii_lowercase()) {
+        s += " If it is a formula, capital letters matter: NaCl, not nacl.";
+    }
     if kind.starts_with('e') {
         s = s.replacen(" a e", " an e", 1);
     }
@@ -512,7 +562,7 @@ fn years(w: &mut Words) -> (Vec<i32>, bool) {
     let mut i = 0;
     while i < w.w.len() {
         let t = w.w[i].0.clone();
-        let y = t.parse::<i32>().ok().filter(|y| t.len() == 4 && (1000..=2999).contains(y));
+        let y = t.parse::<i32>().ok().filter(|y| t.len() == 4 && *y >= 1000);
         if let Some(y) = y {
             ys.push(y);
             let mut a = i;
@@ -537,7 +587,8 @@ fn years(w: &mut Words) -> (Vec<i32>, bool) {
 
 /// Takes "in celsius" off the end.
 fn trailing_unit(w: &mut Words) -> Option<String> {
-    const UNITS: [&str; 45] = [
+    const UNITS: [&str; 48] = [
+        "thousands", "millions", "billions",
         "m/s", "km/s", "mph", "km/h", "m/s2", "g/cm3", "kg/m3", "kg/mol", "ev", "mev", "joules", "celsius", "kelvin", "fahrenheit", "c", "f", "k", "kg", "kilograms", "grams", "g", "pounds", "lbs", "tons", "tonnes", "km", "kilometers", "kilometres", "miles", "meters", "metres", "feet",
         "hours", "days", "years", "months", "dollars", "usd", "euros", "euro", "percent", "km2", "acres", "hectares", "g/mol",
     ];
@@ -563,12 +614,37 @@ fn trailing_unit(w: &mut Words) -> Option<String> {
     None
 }
 
-/// What to say when an answer isn't in the unit asked for.
+/// From a unit of ours to one asked for: the exact factor.
+fn factor(own: &str, u: &str) -> Option<Rat> {
+    let r = |s: &str| decimal(s).map(|x| x.0);
+    let mile = || r("1.609344");
+    let pound = || r("0.45359237");
+    Some(match (own, u) {
+        ("km", "miles") => mile()?.recip(),
+        ("km", "m" | "meters" | "metres") | ("g/cm3", "kg/m3") => Rat::from(1000),
+        ("km", "feet") => r("0.0003048")?.recip(),
+        ("km2", "square miles") => (&mile()? * &mile()?).recip(),
+        ("km2", "hectares") => Rat::from(100),
+        ("km2", "acres") => r("0.0040468564224")?.recip(),
+        ("m/s", "km/s") | ("kg", "tons" | "tonnes") | ("m", "km" | "kilometers" | "kilometres") | ("g/mol", "kg/mol") => Rat::frac(1, 1000),
+        ("km/s", "m/s") | ("kg", "g" | "grams") => Rat::from(1000),
+        ("m/s", "km/h") => Rat::frac(18, 5),
+        ("km/s", "km/h") => Rat::from(3600),
+        ("m/s", "mph") => &Rat::frac(18, 5) / &mile()?,
+        ("km/s", "mph") => &Rat::from(3600) / &mile()?,
+        ("kg", "pounds" | "lbs") => pound()?.recip(),
+        ("m", "miles") => &Rat::frac(1, 1000) / &mile()?,
+        _ => return None,
+    })
+}
+
+/// The answer in the unit asked for, or that it isn't converted.
 fn asked_unit(u: &str, v: Option<&Value>) -> Option<String> {
     let v = v.filter(|v| !v.unit.is_empty())?;
     let own = v.unit.to_lowercase().replace('^', "");
     let same = match u {
-        "celsius" | "c" | "kelvin" | "k" => own == "k",
+        "celsius" | "c" => own == "k" || own == "°c",
+        "kelvin" | "k" => own == "k",
         "kilograms" => own == "kg",
         "grams" => own == "g",
         "kilometers" | "kilometres" => own == "km",
@@ -579,10 +655,37 @@ fn asked_unit(u: &str, v: Option<&Value>) -> Option<String> {
         "years" | "days" | "hours" => own.starts_with(&u[..1]),
         u => own == u,
     };
-    if matches!(u, "fahrenheit" | "f") && v.unit == "K" {
-        return Some(format!("That is {} °F.", plain(&(&(&v.mid * &Rat::frac(9, 5)) - &Rat::frac(45967, 100)), 6)));
+    if same {
+        return None;
     }
-    (!same).then(|| format!("You asked for {u}. The figure is given in {}, and isn't converted here.", v.unit))
+    if let Some(k) = factor(&own, u) {
+        let x = v.scale(&k, &u.replace("km2", "km^2").replace("m3", "m^3"));
+        if !x.is_exact() {
+            // sources far apart would leave one digit; the figure itself has more
+            let digits = (magnitude(&x.mid) + x.places() + 1).clamp(3, 30) as usize;
+            return Some(format!("That is about {}.", with_unit(&number(&x.mid, digits), &x.unit)));
+        }
+        // an exact figure may still need more digits than anyone wants
+        let whole = (&x.mid * &pow10(14 - magnitude(&x.mid))).is_int();
+        return Some(format!("That is {}{}.", if whole { "" } else { "about " }, with_unit(&plain(&x.mid, if whole { 15 } else { 8 }), &x.unit)));
+    }
+    if let Some(k) = match u {
+        "thousands" => Some(3),
+        "millions" => Some(6),
+        "billions" => Some(9),
+        _ => None,
+    } {
+        return Some(format!("That is {} {} {}.", plain(&(&v.mid * &pow10(-k)), 4), u.trim_end_matches('s'), v.unit));
+    }
+    let zero = Rat::frac(27315, 100);
+    if matches!(u, "fahrenheit" | "f") && matches!(own.as_str(), "k" | "°c") {
+        let c = if own == "k" { &v.mid - &zero } else { v.mid.clone() };
+        return Some(format!("That is {} °F.", plain(&(&(&c * &Rat::frac(9, 5)) + &Rat::from(32)), 6)));
+    }
+    if matches!(u, "kelvin" | "k") && own == "°c" {
+        return Some(format!("That is {} K.", plain(&(&v.mid + &zero), 6)));
+    }
+    Some(format!("You asked for {u}. The figure is given in {}, and isn't converted here.", v.unit))
 }
 
 fn property(w: &Words, p: &(&str, &str, bool), at: (usize, usize)) -> Option<Result<FactAnswer, String>> {
@@ -592,7 +695,7 @@ fn property(w: &Words, p: &(&str, &str, bool), at: (usize, usize)) -> Option<Res
         "life" if ["men", "man", "males", "male", "boys"].iter().any(|x| w.find(x).is_some()) => "lifem",
         k => k,
     };
-    let mut w = Words { w: w.w.clone(), raw: w.raw.clone(), comma: w.comma.clone() };
+    let mut w = w.clone();
     // "capital of", "population in": someone is naming a thing
     let named = w.w.get(at.1).is_some_and(|x| matches!(x.0.as_str(), "of" | "in" | "for" | "on"));
     let compare = w.find("compare").is_some() || w.find("comparison").is_some();
@@ -601,11 +704,14 @@ fn property(w: &Words, p: &(&str, &str, bool), at: (usize, usize)) -> Option<Res
     while let Some((a, b)) = w.find(p.0) {
         w.cut(a, b);
     }
+    if let (Some((a, b)), true) = (w.find("around sun"), matches!(key, "orbit" | "orbvel")) {
+        w.cut(a, b);
+    }
     if key.len() > 4 && key.starts_with("life") {
         w.w.retain(|x| !["women", "woman", "females", "female", "girls", "men", "man", "males", "male", "boys"].contains(&x.0.as_str()));
     }
     let unit = trailing_unit(&mut w);
-    let (ys, span) = if indicator(key).is_some() { years(&mut w) } else { (vec![], false) };
+    let (ys, span) = if supports(key, 'c') { years(&mut w) } else { (vec![], false) };
     let k = w.w.iter().position(|x| x.0 == "\u{1}")?;
     let (l, r) = (w.trim(0, k), w.trim(k + 1, w.w.len()));
     let (a, b) = match (l.0 < l.1, r.0 < r.1) {
@@ -622,6 +728,10 @@ fn property(w: &Words, p: &(&str, &str, bool), at: (usize, usize)) -> Option<Res
         "infant" => {
             let c = names::country(&words).ok()??;
             return Some(Err(format!("The data here has deaths under the age of five, not under one. Ask for 'child mortality of {}'.", c.names[0])));
+        }
+        "official" => {
+            let c = names::country(&words).ok()??;
+            return Some(Err(format!("The data here lists the languages in use, without saying which are official. Ask for 'languages of {}'.", c.names[0])));
         }
         "co2total" => ("co2", Some("Per person; the country's total isn't in the data here.")),
         k => (k, None),
@@ -645,6 +755,9 @@ fn property(w: &Words, p: &(&str, &str, bool), at: (usize, usize)) -> Option<Res
                 }
                 return done(fact(key, &t, if single { Some(ys[0]) } else { None }));
             }
+            if let (Thing::Element(e), "mass", true) = (&t, key, words.ends_with(" atom")) {
+                return done(atom_mass(e));
+            }
             if !ys.is_empty() || span {
                 return Some(Err("The figures here for that have no year-by-year record.".into()));
             }
@@ -654,6 +767,10 @@ fn property(w: &Words, p: &(&str, &str, bool), at: (usize, usize)) -> Option<Res
     }
     // several things?
     if let Some(list) = split_list(&w, a, b) {
+        if let Some(x) = ["total", "average", "combined", "sum"].iter().find(|x| w.find(x).is_some()) {
+            let known = list.iter().any(|(n, o)| one_thing(key, n, &clean_original(o)).is_ok_and(|t| t.is_some()));
+            return known.then(|| Err(format!("I can compare these, but not work out a {x}. Leave out '{x}' to see the figures side by side.")));
+        }
         let found: Vec<Option<Thing>> = list.iter().map(|(n, o)| one_thing(key, n, &clean_original(o)).ok().flatten()).collect();
         if found.iter().all(Option::is_some) {
             if ys.len() > 1 || span {
@@ -670,6 +787,9 @@ fn property(w: &Words, p: &(&str, &str, bool), at: (usize, usize)) -> Option<Res
     if ws.iter().any(|x| MATHS.contains(x)) || original.contains(['(', '[', '{', '^', '+', '*', '/']) && !supports(key, 'x') {
         return None;
     }
+    if let Some(e) = isotope(&original).filter(|_| strong && supports(key, 'e')) {
+        return Some(Err(e));
+    }
     let near = if words.len() >= 4 { suggestions(key, &words) } else { vec![] };
     let plain_words = ws.len() <= 4 && ws.iter().all(|x| x.chars().all(char::is_alphabetic));
     if key == "mass" || key == "density" || key == "mp" || key == "bp" || key == "state" {
@@ -683,7 +803,7 @@ fn property(w: &Words, p: &(&str, &str, bool), at: (usize, usize)) -> Option<Res
     }
     if supports(key, 'x') && strong && (named || !near.is_empty() || !plain_words) {
         let e = match chem::resolve(&original) {
-            Err(e) if !plain_words || original.chars().any(|c| c.is_ascii_digit()) || original.len() < 6 => e,
+            Err(e) if isotope(&original).is_none() && (!plain_words || original.chars().any(|c| c.is_ascii_digit()) || (original.len() < 6 && original.chars().any(|c| c.is_ascii_uppercase()))) => e,
             _ => unknown(key, &original, &[]),
         };
         return Some(Err(if near.is_empty() { e } else { format!("{e} Did you mean {}?", near.join(" or ")) }));
@@ -735,7 +855,8 @@ fn comparison(key: &str, ts: &[Thing], year: Option<i32>) -> Result<FactAnswer, 
         Thing::Body(b) => article(b),
         Thing::Compound(f, _) => f.text.clone(),
     };
-    let what = facts[0].reading.split(" of ").next().unwrap_or("").to_string();
+    let r = &facts[0].reading;
+    let what = r.strip_suffix(&format!(" of {}", name(&ts[0]))).or(r.split(" of ").next()).unwrap_or("").to_string();
     let reading = format!("{what}: {}", ts.iter().map(name).collect::<Vec<_>>().join(", "));
     let mut a = FactAnswer::new("comparison", reading, String::new(), Status::Derived, "The figures are sourced; the comparison is worked out from their ranges.");
     a.table = Some(Table {
@@ -748,7 +869,8 @@ fn comparison(key: &str, ts: &[Thing], year: Option<i32>) -> Result<FactAnswer, 
         order.sort_by(|&i, &j| v(j).mid.cmp(&v(i).mid));
         let (hi, lo) = (order[0], order[order.len() - 1]);
         let settled = v(hi).lo > v(lo).hi;
-        a.text = match v(hi).div(v(lo), "") {
+        // 30 °C isn't twice as hot as 15 °C
+        a.text = match v(hi).div(v(lo), "").filter(|_| v(lo).unit != "°C") {
             Some(r) if v(lo).lo > Rat::zero() && settled => {
                 let t = format!("{} has {} times the {what} of {}", name(&ts[hi]), times(&r), name(&ts[lo]));
                 a.value = Some(r);
@@ -765,6 +887,15 @@ fn comparison(key: &str, ts: &[Thing], year: Option<i32>) -> Result<FactAnswer, 
         a.text = ts.iter().zip(&facts).map(|(t, f)| format!("{}: {}", name(t), f.text)).collect::<Vec<_>>().join("; ");
         a.status = Status::Sourced;
         a.reason = "Read from the sources named below; Quod can't check them against the world.".into();
+    }
+    if facts.iter().any(|f| f.status == Status::Estimate) {
+        a.status = Status::Estimate;
+        a.reason = "One of the figures is itself an estimate: see its notes.".into();
+        for n in facts.iter().filter(|f| f.status == Status::Estimate).map(|f| &f.reason) {
+            if !a.notes.contains(n) {
+                a.notes.push(n.clone());
+            }
+        }
     }
     let mut dates: Vec<&str> = facts.iter().map(|f| f.valid.as_str()).collect();
     dates.sort_unstable();
@@ -834,7 +965,7 @@ fn bare(w: &Words) -> Option<Result<FactAnswer, String>> {
     }
     let letters = original.chars().all(|c| c.is_alphabetic() || " '-.,\u{2019}".contains(c));
     let capitals = original.chars().filter(|c| c.is_ascii_uppercase()).count();
-    if !letters || (words.len() < 4 && words != "tin") || (capitals > 1 && substances().iter().any(|s| s.formula == original)) {
+    if !letters || (words.len() < 4 && !matches!(words.as_str(), "tin" | "sun")) || (capitals > 1 && substances().iter().any(|s| s.formula == original)) {
         // "H2O", "C6H12O6", "NaCl", "UK": only what is in the tables, typed the usual way
         if original.len() < 2 || original.contains(' ') {
             return None;
@@ -984,6 +1115,17 @@ fn element_by_number(w: &Words) -> Option<Result<FactAnswer, String>> {
 // ---------------------------------------------------------------- distances
 
 fn distance(w: &Words) -> Option<Option<Result<FactAnswer, String>>> {
+    let mut w = w.clone();
+    if let Some(u) = trailing_unit(&mut w) {
+        return distance(&w).map(|o| {
+            o.map(|r| {
+                r.map(|mut a| {
+                    a.notes.extend(asked_unit(&u, a.value.as_ref()));
+                    a
+                })
+            })
+        });
+    }
     let t = w.text();
     let start = if let Some((_, b)) = w.find("distance") {
         b
@@ -999,7 +1141,8 @@ fn distance(w: &Words) -> Option<Option<Result<FactAnswer, String>>> {
     let mut parts: Vec<(usize, usize)> = Vec::new();
     let mut s = start;
     for &i in &rest {
-        if matches!(w.w[i].0.as_str(), "to" | "from" | "between" | "and" | "of") {
+        // "Kinshasa, Democratic Republic of the Congo" is one place
+        if matches!(w.w[i].0.as_str(), "to" | "from" | "between" | "and") || (i == s && w.w[i].0 == "of") {
             parts.push((s, i));
             s = i + 1;
         }
@@ -1023,6 +1166,8 @@ fn distance(w: &Words) -> Option<Option<Result<FactAnswer, String>>> {
             Err("The Moon travels with the Earth, so its distance from the Sun is the Earth's to within 0.3%. Ask for the distance from the Earth to the Sun.".into())
         } else if has("Sun") {
             body_fact("sundistance", other("Sun"))
+        } else if moon_of(a) == Some(b) || moon_of(b) == Some(a) {
+            Err(format!("The planet tables here don't have the distance between {} and {}.", article(a), article(b)))
         } else {
             Err(format!("The distance between {} and {} changes all the time as they move. Ask how far each is from the Sun.", article(a), article(b)))
         }));
@@ -1071,6 +1216,9 @@ fn share(w: &Words) -> Option<Result<FactAnswer, String>> {
     let Some((_, _, _, c)) = m.parts.iter().find(|p| p.0 == e.symbol) else {
         return Some(Ok(FactAnswer::new("compound", reading, format!("none: {} contains no {}", f.text, e.name), Status::Exact, "Counted from the formula.")));
     };
+    if m.parts.len() == 1 {
+        return Some(Ok(FactAnswer::new("compound", reading, format!("100%: {} is made of {} only", f.text, e.name), Status::Exact, "Counted from the formula.")));
+    }
     // x/(x+y) with x and y in ranges: the ends are at opposite corners
     let hundred = Rat::from(100);
     let rest = (&m.value.lo - &c.lo, &m.value.hi - &c.hi);
@@ -1088,6 +1236,21 @@ fn share(w: &Words) -> Option<Result<FactAnswer, String>> {
 
 // ---------------------------------------------------------------- rankings
 
+/// Words that add nothing to a ranking question.
+const FILLER: [&str; 34] = [
+    "by", "with", "that", "all", "ranked", "ranking", "list", "sorted", "order", "world", "worlds", "earth", "people", "populous", "populated", "moons", "sun", "to", "and", "territories", "territory",
+    "countries", "country", "nations", "nation", "cities", "planet", "planets", "elements", "element", "solar", "system", "one", "capita",
+];
+const PLACES: [(&str, &str); 16] = [
+    ("north america", "North America"), ("north american", "North America"), ("south america", "South America"), ("south american", "South America"), ("africa", "Africa"), ("african", "Africa"),
+    ("asia", "Asia"), ("asian", "Asia"), ("europe", "Europe"), ("european", "Europe"), ("oceania", "Oceania"), ("oceanian", "Oceania"), ("antarctica", "Antarctica"), ("americas", "America"),
+    ("america", "America"), ("american", "America"),
+];
+const ORDINALS: [(&str, &str); 9] =
+    [("second", "2nd"), ("third", "3rd"), ("fourth", "4th"), ("fifth", "5th"), ("sixth", "6th"), ("seventh", "7th"), ("eighth", "8th"), ("ninth", "9th"), ("tenth", "10th")];
+const NUMBERS: [&str; 11] = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+
+/// Every word has to be understood: a dropped one ("European", "in 2000") would change the answer.
 fn ranking(w: &Words) -> Option<Result<FactAnswer, String>> {
     let has = |x: &str| w.w.iter().any(|y| y.0 == x);
     let kind = if has("cities") || (has("city") && !has("capital")) {
@@ -1101,44 +1264,113 @@ fn ranking(w: &Words) -> Option<Result<FactAnswer, String>> {
     } else {
         return None;
     };
-    const UP: [&str; 13] = ["largest", "biggest", "highest", "most", "top", "greatest", "richest", "heaviest", "densest", "hottest", "farthest", "longest", "happiest"];
+    const UP: [&str; 12] = ["largest", "biggest", "highest", "most", "top", "greatest", "richest", "heaviest", "densest", "hottest", "farthest", "longest"];
     const DOWN: [&str; 11] = ["smallest", "lowest", "least", "poorest", "bottom", "lightest", "coldest", "closest", "nearest", "shortest", "fewest"];
-    let mut found = w.w.iter().filter(|x| UP.contains(&x.0.as_str()) || DOWN.contains(&x.0.as_str()));
+    let sort = |x: &str| UP.contains(&x) || DOWN.contains(&x);
+    let mut found = w.w.iter().filter(|x| sort(&x.0));
     let first = found.next()?.0.clone();
-    let word = if first == "top" { found.next().map_or(first, |x| x.0.clone()) } else { first }; // "top 10 smallest"
+    let word = if matches!(first.as_str(), "top" | "bottom") { found.next().map_or(first, |x| x.0.clone()) } else { first }; // "top 10 smallest"
     let up = UP.contains(&word.as_str());
     let hit = PHRASES.iter().filter_map(|p| Some((p, w.find(p.0)?))).max_by_key(|(p, (a, b))| (b - a, p.0.len()));
     let key = match (hit, word.as_str(), kind) {
         (Some((p, _)), _, 't') if p.1 != "population" => return None,
-        (_, "largest" | "biggest" | "most" | "smallest" | "top" | "highest" | "greatest", 't') => "population",
+        (_, "largest" | "biggest" | "most" | "smallest" | "top" | "bottom" | "highest" | "greatest", 't') => "population",
         (Some((p, _)), _, _) => p.1,
         (None, "richest" | "poorest", 'c') => "gdppc",
-        (None, "most" | "least", 'c') if has("populous") || has("populated") || has("people") => "population",
+        (None, "most" | "least" | "fewest", 'c') if has("populous") || has("populated") || has("people") => "population",
         (None, "largest" | "biggest" | "smallest", 'c') => "area",
         (None, "largest" | "biggest" | "smallest", 'b') => "radius",
         (None, "heaviest" | "lightest", 'b') => "mass",
         (None, "heaviest" | "lightest", 'e') => "weight",
-        (None, "densest", _) => "density",
+        (None, "densest", 'b' | 'e') => "density",
+        (None, "densest", 'c') => "popdensity",
         (None, "hottest" | "coldest", 'b') => "temperature",
         (None, "closest" | "nearest" | "farthest", 'b') if has("sun") => "sundistance",
         (None, "most" | "fewest", 'b') if has("moons") => "moons",
         _ => return None,
     };
-    let key = if key == "co2total" { "co2" } else { key };
-    let n = w.w.iter().filter_map(|x| x.0.parse::<usize>().ok()).find(|n| (1..=50).contains(n)).unwrap_or(if matches!(kind, 'c' | 't') { 10 } else { 5 });
-    let within = if kind == 't' {
-        let k = w.w.iter().rposition(|x| x.0 == "in" || x.0 == "of")?;
-        let (a, b) = w.trim(k + 1, w.w.len());
-        match (w.join(a, b).as_str(), names::country(&w.join(a, b))) {
-            ("world" | "earth", _) => None,
-            (_, Err(e)) => return Some(Err(e)),
-            (_, Ok(Some(c))) if !c.is_group() => Some(c),
-            _ => return None,
-        }
-    } else {
-        None
+    let key = match key {
+        "co2total" => return Some(Err("The data here has CO2 per person only, not each country's total. Ask for 'co2 emissions per person'.".into())),
+        "life" if has("women") || has("woman") => "lifef",
+        "life" if has("men") || has("man") => "lifem",
+        k => k,
     };
-    let place = countries().iter().filter(|_| kind == 'c').map(|c| c.continent).chain(["America"]).find(|c| !c.is_empty() && w.find(&c.to_lowercase()).is_some());
+
+    // take out everything understood; what stays is a condition we'd be ignoring
+    let mut left = w.clone();
+    if let Some((p, _)) = hit {
+        let (a, b) = left.find(p.0)?;
+        left.cut(a, b);
+    }
+    if left.raw.iter().any(|r| r.trim_start_matches('-').starts_with(|c: char| c.is_ascii_digit()) && (r.starts_with('-') || r.contains('.'))) {
+        return Some(Err("How many? Give a whole number, such as top 5.".into()));
+    }
+    let (ys, span) = years(&mut left);
+    if span || ys.len() > 1 {
+        return Some(Err("A ranking is for one year. Ask for one, such as 'in 2000'.".into()));
+    }
+    let year = ys.first().copied();
+    let place = PLACES.iter().find_map(|p| {
+        let (a, b) = left.find(p.0)?;
+        left.cut(a, b);
+        Some(p.1)
+    });
+    let mut nth = 0;
+    let mut count = None;
+    let mut rest: Vec<String> = Vec::new();
+    for (x, _) in &left.w {
+        let x = x.as_str();
+        if let Some(k) = ORDINALS.iter().position(|o| o.0 == x || o.1 == x) {
+            nth = k + 1;
+        } else if let Some(n) = x.parse::<usize>().ok().or(NUMBERS.iter().position(|n| *n == x).filter(|n| *n > 1)) {
+            if count.is_some() {
+                rest.push(x.into());
+            }
+            count = Some(n);
+        } else if !(sort(x) || FILLER.contains(&x) || LEAD.contains(&x) || TAIL.contains(&x) || (key.starts_with("life") && matches!(x, "women" | "woman" | "men" | "man"))) {
+            rest.push(x.into());
+        }
+    }
+    let within = if rest.is_empty() || kind != 't' {
+        None
+    } else {
+        match names::country(&rest.join(" ")) {
+            Err(e) => return Some(Err(e)),
+            Ok(Some(c)) if !c.is_group() => {
+                rest.clear();
+                Some(c)
+            }
+            _ => None,
+        }
+    };
+    if kind == 't' && !up {
+        return Some(Err("The table here has only capitals and cities of 100,000 people or more, so it can't tell which city is smallest.".into()));
+    }
+    if !rest.is_empty() {
+        let maths = rest.iter().any(|x| MATHS.contains(&x.as_str()) || matches!(x.as_str(), "array" | "vector" | "sequence" | "tuple"));
+        let what = match kind {
+            'c' => "countries",
+            't' => "cities",
+            'b' => "planets",
+            _ => "elements",
+        };
+        return (!maths).then(|| Err(format!("I can rank {what} by {}, but I don't know what to do with '{}'. Leaving it out would change the question.", label(key), rest.join(" "))));
+    }
+    let n = match count {
+        Some(n) if !(1..=300).contains(&n) => return Some(Err("Ask for between 1 and 300.".into())),
+        Some(n) => n,
+        None if matches!(kind, 'c' | 't') => 10,
+        None => 5,
+    };
+    if year.is_some() && (kind != 'c' || key == "area") {
+        return Some(Err("The figures here for that have no year-by-year record.".into()));
+    }
+    let here = |continent: &str| place.is_none_or(|p| continent == p || (p == "America" && continent.ends_with(p)));
+    if place.is_some() && matches!(kind, 'b' | 'e') {
+        return None;
+    }
+    // "country" means a state unless territories are asked for
+    let all = has("territories") || has("territory");
     let mut skipped = 0;
     let mut rows: Vec<(String, Value, String, String)> = Vec::new();
     let (what, src);
@@ -1153,11 +1385,11 @@ fn ranking(w: &Words) -> Option<Result<FactAnswer, String>> {
             if key == "exchange" {
                 return Some(Err("Exchange rates don't rank countries: a rate depends on how the currency unit was chosen.".into()));
             }
-            for c in countries().iter().filter(|c| !c.is_group() && c.iso2 != "AQ" && place.is_none_or(|p| c.continent == p || (p == "America" && c.continent.ends_with(p)))) {
+            for c in countries().iter().filter(|c| (names::is_state_of_its_own(c) || (all && !c.is_group() && c.iso2 != "AQ")) && here(c.continent)) {
                 let v = if key == "area" {
                     areas(c, "area").into_iter().find_map(|r| r.number).map(|v| (0, v)).ok_or(String::new())
                 } else {
-                    indicator_value(i, c, None)
+                    indicator_value(i, c, year)
                 };
                 match v {
                     Ok((_, v)) if key == "area" => rows.push((c.names[0].into(), v.clone(), with_unit(&plain(&v.mid, 12), "km^2"), "undated".into())),
@@ -1169,7 +1401,8 @@ fn ranking(w: &Words) -> Option<Result<FactAnswer, String>> {
         }
         't' => {
             what = "population".into();
-            for c in cities().iter().filter(|c| within.is_none_or(|w| w.iso2 == c.country)) {
+            let there = |iso2: &str| place.is_none() || countries().iter().any(|c| c.iso2 == iso2 && here(c.continent));
+            for c in cities().iter().filter(|c| within.is_none_or(|w| w.iso2 == c.country) && there(c.country)) {
                 let v = Value::exact(figure(c.population), "people");
                 if !v.mid.is_zero() {
                     rows.push((if within.is_some() { c.name.into() } else { names::place(c) }, v.clone(), v.show(), "undated".into()));
@@ -1202,26 +1435,33 @@ fn ranking(w: &Words) -> Option<Result<FactAnswer, String>> {
             src = if key == "weight" { "ciaaw" } else { "wikidata" };
         }
     }
-    if rows.is_empty() {
-        return None;
+    if nth >= rows.len() {
+        let when = year.map_or(String::new(), |y| format!(" for {y}"));
+        return Some(Err(if rows.is_empty() { format!("There are no figures for that here{when}.") } else { format!("Only {} have a figure here{when}.", rows.len()) }));
     }
     rows.sort_by(|a, b| if up { b.1.mid.cmp(&a.1.mid) } else { a.1.mid.cmp(&b.1.mid) });
     let total = rows.len();
     let many = has("countries") || has("nations") || has("planets") || has("elements") || has("top") || has("cities");
     let group = match kind {
-        'c' => "countries and territories",
+        'c' if all => "countries and territories",
+        'c' => "countries",
         't' => "cities",
         'b' => "planets",
         _ => "elements",
     };
+    let many = many && nth == 0;
+    let n = n.max(nth + 1);
     let shown: Vec<_> = rows.iter().take(n).collect();
-    let reading = format!("{group} by {what}, {} first{}", if up { "highest" } else { "lowest" }, place.or(within.map(|c| c.names[0])).map_or(String::new(), |p| format!(", {p}")));
-    let text = if many { shown.iter().take(3).map(|r| r.0.as_str()).collect::<Vec<_>>().join(", ") + if shown.len() > 3 { ", ..." } else { "" } } else { format!("{}: {}", rows[0].0, rows[0].2) };
+    let when = year.map_or(String::new(), |y| format!(" in {y}"));
+    let from = format!("{}{} first", if nth > 0 { format!("{} from the ", ORDINALS[nth - 1].0) } else { String::new() }, if up { "highest" } else { "lowest" });
+    let from = if nth > 0 { from.replace(" first", "") } else { from };
+    let reading = format!("{group} by {what}{when}, {from}{}", place.or(within.map(|c| c.names[0])).map_or(String::new(), |p| format!(", {p}")));
+    let text = if many { shown.iter().take(3).map(|r| r.0.as_str()).collect::<Vec<_>>().join(", ") + if shown.len() > 3 { ", ..." } else { "" } } else { format!("{}: {}", rows[nth].0, rows[nth].2) };
     let mut a = FactAnswer::new("ranking", reading.clone(), text, Status::Derived, "The figures are sourced; only the sorting is Quod's.");
     if !many {
-        a.value = Some(rows[0].1.clone());
-        a.range_means = "of the first in the list".into();
-        a.valid = rows[0].3.clone();
+        a.value = Some(rows[nth].1.clone());
+        a.range_means = "of the one named".into();
+        a.valid = rows[nth].3.clone();
     }
     let mut ys: Vec<&str> = shown.iter().map(|r| r.3.as_str()).collect();
     ys.sort_unstable();
@@ -1238,6 +1478,12 @@ fn ranking(w: &Words) -> Option<Result<FactAnswer, String>> {
     if skipped > 0 {
         a.notes.push(format!("{total} were compared; {skipped} without a figure are left out."));
     }
+    if kind == 'c' && !all {
+        a.notes.push("Counted: the 193 members of the United Nations, its observers Vatican City and Palestine, Kosovo and Taiwan. Say 'countries and territories' to include places such as Greenland.".into());
+    }
+    if place.is_some() {
+        a.notes.push("Each country counts for one continent, as GeoNames assigns them: Russia is in Europe, Turkey in Asia, Timor-Leste in Oceania.".into());
+    }
     if key == "weight" {
         a.text += &format!(" (of the {total} elements with a standard atomic weight)");
         a.notes.push("Elements without one, such as every element after uranium, are radioactive and made or found only as particular isotopes. The highest atomic number is 118, oganesson.".into());
@@ -1251,8 +1497,8 @@ fn ranking(w: &Words) -> Option<Result<FactAnswer, String>> {
         a.notes.push("Read as size by area. For people, ask for the largest population.".into());
     }
     a.table = Some(Table { columns: vec!["".into(), "name".into(), what, "valid".into()], rows: shown.iter().enumerate().map(|(i, r)| vec![(i + 1).to_string(), r.0.clone(), r.2.clone(), r.3.clone()]).collect() });
-    a.receipts.push(receipt(&reading, format!("{total} figures"), None, "", "latest for each", src));
-    if kind == 'c' && matches!(key, "area" | "population") {
+    a.receipts.push(receipt(&reading, format!("{total} figures"), None, "", &year.map_or("latest for each".into(), |y| y.to_string()), src));
+    if kind == 'c' && year.is_none() && matches!(key, "area" | "population") {
         a.receipts.push(receipt(&reading, "where the World Bank has none".into(), None, "", "latest for each", "wikidata"));
     }
     if key == "area" {
@@ -1336,7 +1582,7 @@ fn amount(t: &str) -> Option<Result<FactAnswer, String>> {
             let near = suggestions("molar", &name);
             return if !near.is_empty() {
                 Some(Err(format!("I don't know '{name}'. Did you mean {}?", near.join(" or "))))
-            } else if of && name.chars().any(|c| c.is_ascii_uppercase()) {
+            } else if e.contains(" could be ") || of && name.chars().any(|c| c.is_ascii_uppercase()) {
                 Some(Err(e))
             } else {
                 None
@@ -1430,6 +1676,16 @@ fn equation(t: &str) -> Option<Result<FactAnswer, String>> {
             return None;
         }
     }
+    if named.is_some() {
+        // "balance the equation x^2 = 4" is algebra
+        let pieces = [&body[..a], &body[b..]].map(chem::split_side).concat();
+        if pieces.iter().all(|p| p.len() == 1 && p.starts_with(|c: char| c.is_ascii_lowercase())) {
+            return None;
+        }
+        if pieces.iter().any(|p| !p.is_empty()) && pieces.iter().all(|p| chem::resolve(&chem::split_coefficient(p).1).is_err() && !p.starts_with(|c: char| c.is_ascii_uppercase() || "([".contains(c))) {
+            return None;
+        }
+    }
     Some(chem::balance(body).map(|b| balance_answer(&b)))
 }
 
@@ -1440,11 +1696,10 @@ fn balance_answer(b: &chem::Balance) -> FactAnswer {
     let n = b.independent.len();
     let mut a = FactAnswer::new("equation", reading, b.write(&c), Status::Exact, "Counted again: every element and the charge come out equal on both sides, and no other set of whole numbers works except multiples of this one.");
     let rows = b.recount(&c);
-    debug_assert!(rows.iter().all(|r| r.1 == r.2));
     a.table = Some(Table { columns: ["", "left", "right"].map(String::from).to_vec(), rows: rows.iter().map(|(n, l, r)| vec![n.clone(), plain(l, 15), plain(r, 15)]).collect() });
     if n > 1 {
-        a.text = format!("not unique: {n} independent balances, for example {}", b.write(&c));
-        a.reason = format!("Every balance was counted again, but atoms alone don't settle the numbers: any mixture of the {n} reactions below works too.");
+        a.text = format!("not unique: {} independent balances, for example {}", b.dimension(), b.write(&c));
+        a.reason = format!("Every balance was counted again, but atoms alone don't settle the numbers: any mixture of the {n} reactions below works too, and nothing else does.");
         a.steps = b.independent.iter().map(|r| b.write(r)).collect();
         a.notes.push("Which mixture really happens is a question for experiment, not arithmetic.".into());
     }
@@ -1479,7 +1734,8 @@ fn stoich(t: &str) -> Option<Result<FactAnswer, String>> {
     let (a, b) = chem::find_arrow(eq)?;
     let mut given: Vec<(String, Rat, Unit)> = Vec::new();
     let mut left = Vec::new();
-    for p in chem::split_side(&eq[..a]) {
+    let side = if quantities(&eq[..a]) { eq[..a].replace(" and ", " + ") } else { eq[..a].to_string() };
+    for p in chem::split_side(&side) {
         let w = unglue(&p);
         match (w.len() >= 3).then(|| quantity(&w[0], &w[1].to_lowercase())).flatten() {
             Some((q, u)) => {
@@ -1519,15 +1775,19 @@ fn stoich(t: &str) -> Option<Result<FactAnswer, String>> {
     let c = &bal.independent[0];
     let all: Vec<&chem::Formula> = bal.left.iter().chain(&bal.right).collect();
     let k = bal.left.len();
-    // which product is asked about: the first one named before the amounts
-    let asked = w.iter().find_map(|x| (k..all.len()).find(|&i| same(x, all[i]))).filter(|_| !ask.is_empty());
-    let grams = |i: usize| format!("{} {}", y.grams[i].show(), all[i].text);
+    // which substance is asked about: the first one named in the question whose amount isn't given
+    let asked = w.iter().find_map(|x| (0..all.len()).find(|&i| have.get(i).is_none_or(Option::is_none) && same(x, all[i]))).filter(|_| !ask.is_empty());
+    let first = w.iter().map(|x| x.to_lowercase()).find(|x| matches!(x.as_str(), "g" | "gram" | "grams" | "mass" | "kg" | "mol" | "mole" | "moles"));
+    let in_moles = first.is_some_and(|x| x.starts_with("mol"));
+    let pick = |i: usize| if in_moles { &y.moles[i] } else { &y.grams[i] };
+    let grams = |i: usize| format!("{} {}", pick(i).show(), all[i].text);
     let text = match asked {
         Some(i) => grams(i),
         None => (k..all.len()).map(grams).collect::<Vec<_>>().join(" + "),
     };
     let amounts = bal.left.iter().zip(&have).filter_map(|(f, h)| h.as_ref().map(|(q, u)| format!("{} {} {}", plain(q, 12), if *u == Unit::Gram { "g" } else { "mol" }, f.text))).collect::<Vec<_>>().join(" and ");
-    let mut out = FactAnswer::new("amount", format!("what {amounts} give in {}", bal.write(c)), text, Status::Derived, "The equation is exact and the masses follow from IUPAC atomic weights, if the reaction runs to completion.");
+    let verb = if asked.is_some_and(|i| i < k) { "need" } else { "give" };
+    let mut out = FactAnswer::new("amount", format!("what {amounts} {verb} in {}", bal.write(c)), text, Status::Derived, "The equation is exact and the masses follow from IUPAC atomic weights, if the reaction runs to completion.");
     if given.len() > 1 {
         out.notes.push(format!("{} runs out first (the limiting reagent).", all[y.limiting].text));
         for (i, l) in y.left_over.iter().enumerate() {
@@ -1545,7 +1805,7 @@ fn stoich(t: &str) -> Option<Result<FactAnswer, String>> {
     });
     out.steps = vec![format!("balanced: {}", bal.write(c)), format!("{}: {}", all[y.limiting].text, y.moles[y.limiting].show())];
     let i = asked.or(if all.len() == k + 1 { Some(k) } else { None });
-    out.value = i.map(|i| y.grams[i].clone());
+    out.value = i.map(|i| pick(i).clone());
     out.range_means = if out.value.is_some() { NORMAL.into() } else { String::new() };
     out.valid = "2024 atomic weights".into();
     out.notes.extend(bal.notes.iter().cloned());
