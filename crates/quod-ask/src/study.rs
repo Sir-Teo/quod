@@ -96,7 +96,8 @@ pub fn number_line(e: &Expr) -> Option<Body> {
 // ---------- properties ----------
 /// All real zeros of e, exactly, in order; None if it is not certain that these are all.
 pub fn zeros(e: &Expr, x: &Expr) -> Option<Vec<Expr>> {
-    if !e.contains(x) {
+    // Powers like cos(x)^(1/x^2) lead to equations that take very long and have no exact solutions
+    if !e.contains(x) || e.any(&mut |t| t.args_of("Power").is_some_and(|a| a[0].contains(x) && a[1].contains(x))) {
         return None;
     }
     let r = solve::solve(&equals(e, &i(0)), x)?;
@@ -121,13 +122,36 @@ fn list(v: &[Expr], x: &Expr) -> Piece {
     v.iter().map(|r| format!("{x} = {r}")).collect::<Vec<_>>().join(", ").into()
 }
 /// Where the formula has a real value.
-pub fn domain(f: &Expr, x: &Expr) -> Piece {
+pub fn domain(f: &Expr, x: &Expr) -> Option<(Piece, usize)> {
     let c = conditions::conditions(&[f]);
-    match &c[..] {
+    let n = tried(f, x, &if c.is_empty() { s("True") } else { Expr::call("And", c.clone()) })?;
+    Some((spelled(&c, x), n))
+}
+/// Compare a condition with where the formula has a real value, on a grid. The number of points, or None after a mismatch.
+pub fn tried(f: &Expr, x: &Expr, cond: &Expr) -> Option<usize> {
+    let mut n = 0;
+    for k in -240..=240 {
+        let v = k as f64 / 12.0;
+        // The conditions of a formula are met or not at simple fractions, where both can be told apart
+        let t = Expr::frac(k, 12);
+        let said = cond.args_of("And").map_or(std::slice::from_ref(cond), |a| a).iter().try_fold(true, |s, c| {
+            let c = subst(c, x, &t);
+            let here = if c.is_sym("True") { true } else if c.is_sym("False") { false } else if let Some([a, b]) = c.args_of("Unequal") { numeric::real(&canon(&sub(a, b)))?.abs() > 1e-12 } else { numeric::truth(&c, &[])? };
+            Some(s && here)
+        })?;
+        if said != numeric::at(f, x, v).is_some_and(f64::is_finite) {
+            return None;
+        }
+        n += 1;
+    }
+    Some(n)
+}
+fn spelled(c: &[Expr], x: &Expr) -> Piece {
+    match c {
         [] => "all real numbers".into(),
         [c] => c.into(),
         _ => {
-            let e = Expr::call("And", c);
+            let e = Expr::call("And", c.to_vec());
             // One range is easier to read than its parts
             let r = quod_num::work::limited(20_000_000, || quod_reals::reduce::reduce(&e, std::slice::from_ref(x))).0;
             if r.status == quod_reals::answer::Status::Exact { (&r.result).into() } else { e.into() }
@@ -145,7 +169,10 @@ pub fn range(f: &Expr, x: &Expr) -> Option<(Piece, String, Expr)> {
     (r.status == quod_reals::answer::Status::Exact).then(|| (if r.result.is_sym("True") { "all real numbers".into() } else { (&r.result).into() }, r.reason, r.result))
 }
 pub fn properties(f: &Expr, x: &Expr, brain: &mut dyn Brain) -> Vec<Row> {
-    let mut out = vec![Row::new("Domain", domain(f, x), Grade::UNVERIFIED).ask(format!("domain of {f}"))];
+    let mut out = vec![];
+    if let Some((d, _)) = domain(f, x) {
+        out.push(Row::new("Domain", d, Grade::CHECKED).ask(format!("domain of {f}")));
+    }
     if let Some((r, _, _)) = range(f, x) {
         out.push(Row::new("Range", r, Grade::EXACT).ask(format!("range of {f}")));
     }
@@ -153,7 +180,7 @@ pub fn properties(f: &Expr, x: &Expr, brain: &mut dyn Brain) -> Vec<Row> {
         out.push(Row::new("Real zeros", if z.is_empty() { "none".into() } else { list(&z, x) }, Grade::EXACT).ask(format!("solve {f} = 0")));
     } else if let Ok(a) = brain.answer(&call("Solve", &[&equals(f, &i(0)), x])) {
         if let Some(r) = a.result.as_ref().filter(|r| !eval::is_unevaluated(r)) {
-            out.push(Row::new("Zeros", a.words.clone().map_or(r.into(), Piece::from), Grade::of(&a.verdict)).ask(format!("solve {f} = 0")));
+            out.push(Row::new("Zeros", a.words.clone().map(Piece::from).or_else(|| crate::adapt::roots(&a.input, r).map(|v| v.iter().map(|p| p.text.clone()).collect::<Vec<_>>().join(", ").into())).unwrap_or(r.into()), Grade::of(&a.verdict)).ask(format!("solve {f} = 0")));
         }
     }
     let at0 = brain.run(&subst(f, x, &i(0))).ok().filter(|v| numeric::real(v).is_some_and(f64::is_finite));
@@ -171,10 +198,10 @@ pub fn properties(f: &Expr, x: &Expr, brain: &mut dyn Brain) -> Vec<Row> {
 pub fn symmetry(f: &Expr, x: &Expr) -> Option<(&'static str, Grade)> {
     let m = subst(f, x, &neg(x));
     if let Some(p) = check::equal(&m, f) {
-        return Some(("even: f(-x) = f(x), a mirror image in the vertical axis", if p.is_trivial() { Grade::EXACT } else { Grade::proved(&p) }));
+        return Some(("even: f(-x) = f(x), a mirror image in the vertical axis", Grade::exact_or_proved(&p)));
     }
     let p = check::equal(&m, &neg(f))?;
-    Some(("odd: f(-x) = -f(x), unchanged by half a turn about the origin", if p.is_trivial() { Grade::EXACT } else { Grade::proved(&p) }))
+    Some(("odd: f(-x) = -f(x), unchanged by half a turn about the origin", Grade::exact_or_proved(&p)))
 }
 /// A period from the trigonometric parts, proved to be one. It need not be the shortest.
 pub fn period(f: &Expr, x: &Expr) -> Option<(Expr, Grade)> {
@@ -204,7 +231,7 @@ pub fn period(f: &Expr, x: &Expr) -> Option<(Expr, Grade)> {
     [half, whole].into_iter().find_map(|t| {
         let moved = quod_engine::simplify::simplify(&sp::trig_expand(&subst(f, x, &add(x, &t))));
         let p = check::equal(&moved, f).or_else(|| check::equal(&subst(f, x, &add(x, &t)), f))?;
-        Some((t, if p.is_trivial() { Grade::EXACT } else { Grade::proved(&p) }))
+        Some((t, Grade::exact_or_proved(&p)))
     })
 }
 /// Low, high and flat points: every zero of the derivative, told apart by the sign of the derivative on both sides.

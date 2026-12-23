@@ -1,8 +1,9 @@
 use quod_ask::*;
 fn main() {
     std::thread::Builder::new().stack_size(1 << 30).spawn(|| {
-        let full = std::env::args().any(|a| a == "--full");
-        let cards = full || std::env::args().any(|a| a == "--cards");
+        let has = |f: &str| std::env::args().any(|a| a == f);
+        let (full, time) = (has("--full"), has("--time"));
+        let cards = full || time || has("--cards");
         for l in std::io::stdin().lines() {
             let l = l.unwrap().replace("\\n", "\n");
             if l.trim().is_empty() { continue }
@@ -11,7 +12,12 @@ fn main() {
             let t = std::time::Instant::now();
             let mut a = open(&l, &cx, &mut b);
             let first = t.elapsed().as_millis();
-            let p = if cards { a.finish(&mut b) } else { std::mem::replace(&mut a, open("1", &cx, &mut b)).page };
+            if time {
+                print!("{l}: first {first}");
+                loop { let t = std::time::Instant::now(); let Some(c) = a.next(&mut b, 300_000_000) else { println!(" end {}", t.elapsed().as_millis()); break }; print!(" {} {}", c.id, t.elapsed().as_millis()); }
+                continue
+            }
+            let p = if cards { a.finish(&mut b) } else { a.page };
             let all = t.elapsed().as_millis();
             if full { println!("=== {l}\n{}({first} ms, {all} ms)", p.text()); continue }
             let r = &p.reading;

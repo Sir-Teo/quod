@@ -389,7 +389,7 @@ fn repeating_value(t: &str) -> Option<Rat> {
     Some(if neg { -v } else { v })
 }
 fn rounding(t: &str) -> Option<Found> {
-    let say = |v: &Rat, r: Rat, how: &str, places: i64| {
+    let say = |what: &str, r: Rat, how: &str, places: i64| {
         let mut line = plain(&r);
         // 2.50 to two places keeps its zero
         if places > 0 {
@@ -400,20 +400,23 @@ fn rounding(t: &str) -> Option<Found> {
                 line.push('0');
             }
         }
-        words_answer(format!("{} rounded to {how}", if finite(v) { plain(v) } else { v.to_string() }), "Rounded", line, "Exact rounding; a half is rounded away from zero").value(&Expr::rat(r))
+        words_answer(format!("{what} rounded to {how}"), "Rounded", line, "Exact rounding; a half is rounded away from zero").value(&Expr::rat(r))
     };
     let number = |t: &str| -> Option<Rat> {
+        // "round pi" on its own would be 3, which is not the number that was meant
+        if has_word(t, &["round", "rounded", "write", "give"]) {
+            return None;
+        }
         rational(t).or_else(|| {
             // pi to 3 places: enough digits to be sure of the rounding
             let e = constant(t)?;
-            let d = numeric::digits(&e, 30)?;
-            d.as_rat()
+            undecimal(&numeric::digits(&e, 30)?).as_rat()
         })
     };
     let count = |t: &str| small(t, 200).or_else(|| ["one", "two", "three", "four", "five", "six"].iter().position(|n| *n == t.trim()).map(|k| k as u64 + 1)).map(|n| n as i64);
     if let Some(f) = try_fit(t, &["(round|write|give) * (rounded) (off) to|correct-to * decimal|d.p|dp (places|place|points)", "(round|write|give) * (rounded) (off) to * decimals|dp"], |c| {
         let (v, n) = (number(c[0])?, count(c[1])?);
-        Some(say(&v, round_to(&v, n), &format!("{n} decimal place{}", if n == 1 { "" } else { "s" }), n))
+        Some(say(c[0], round_to(&v, n), &format!("{n} decimal place{}", if n == 1 { "" } else { "s" }), n))
     }) {
         return Some(f);
     }
@@ -430,7 +433,7 @@ fn rounding(t: &str) -> Option<Found> {
             k += 1;
         }
         // v 10^k is now in [1, 10)
-        Some(say(&v, round_to(&v, n - 1 + k), &format!("{n} significant figure{}", if n == 1 { "" } else { "s" }), n - 1 + k))
+        Some(say(c[0], round_to(&v, n - 1 + k), &format!("{n} significant figure{}", if n == 1 { "" } else { "s" }), n - 1 + k))
     }) {
         return Some(f);
     }
@@ -450,7 +453,7 @@ fn rounding(t: &str) -> Option<Found> {
             "thousandth" | "0.001" => ("thousandth", 3),
             _ => return None,
         };
-        Some(say(&v, round_to(&v, places), &format!("the nearest {w}"), places))
+        Some(say(c[0], round_to(&v, places), &format!("the nearest {w}"), places))
     })
 }
 const SMALL: [&str; 20] = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"];
@@ -546,7 +549,7 @@ fn order(a: &Expr, b: &Expr) -> Option<(i32, Grade, &'static str)> {
         return Some((o as i32, Grade::proved(&p), "The checker proved the order with exact error bounds"));
     }
     let p = check::equal(a, b)?;
-    Some((0, if p.is_trivial() { Grade::EXACT } else { Grade::proved(&p) }, "The checker proved that they are equal"))
+    Some((0, Grade::exact_or_proved(&p), "The checker proved that they are equal"))
 }
 fn value_of(t: &str) -> Option<Expr> {
     let t = t.trim();
@@ -791,6 +794,10 @@ fn primes(t: &str) -> Option<Found> {
     };
     const TOP: u64 = 5_000_000;
     if let Some(f) = try_fit(t, &["(what|find) (is) (the) * prime (number)"], |c| {
+        // "is 97 prime" asks something else
+        if t.to_lowercase().starts_with("is ") {
+            return None;
+        }
         let n = position(c[0], 300_000).filter(|n| *n > 0)?;
         // The n-th prime is below n (ln n + ln ln n) for n > 5
         let x = n as f64;
@@ -855,7 +862,8 @@ fn long_division(t: &str) -> Option<Found> {
     try_fit(t, &["long division (of) * by|/ *", "divide * by * (with|and) (find|show|give) (the) remainder|(long)-division", "* divided by * with|and (a) (the) remainder", "(what|find) (is) (the) remainder (when|of) * (is) divided by *", "(what|find) (is) (the) remainder of * / *", "(what|find) (is) (the) quotient and remainder of|when * (is) divided|/ (by) *"], |c| {
         let (a, b) = (natural_number(c[0])?, natural_number(c[1]).filter(|b| !b.is_zero())?);
         let (q, r) = a.divrem(&b);
-        let line = if t.to_lowercase().contains("remainder of") || has_word(t, &["when"]) && !has_word(t, &["quotient"]) { r.to_string() } else { format!("{q} remainder {r}") };
+        let only = t.to_lowercase().contains("remainder of") || has_word(t, &["when"]) && !has_word(t, &["quotient"]);
+        let line = if only { r.to_string() } else { format!("{q} remainder {r}") };
         let mut rows = vec![];
         let mut rest = int(0);
         for d in a.to_string().bytes().take(60) {
@@ -868,6 +876,7 @@ fn long_division(t: &str) -> Option<Found> {
         }
         let p = words_answer(format!("{a} divided by {b}, with remainder"), "Division with remainder", line, "Exact division; quotient times divisor plus remainder gives the number back");
         let p = p.steps(vec![Step::new("Check", format!("{a} = {b}*{q} + {r}"))]);
+        let p = if only { p.value(&Expr::from(r.clone())) } else { p };
         Some(if rows.len() > 1 { p.table("Digit by digit", &["bring down", "goes in", "take away", "left"], rows) } else { p })
     })
 }

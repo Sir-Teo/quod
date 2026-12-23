@@ -44,6 +44,10 @@ impl Grade {
     pub fn proved(p: &Proof) -> Grade {
         if p.is_trivial() { Grade::NO_CLAIM } else { Grade(Level::Proved) }
     }
+    /// The same for a result that exact rewriting gave: where the proof is trivial, it is that rewriting that vouches.
+    pub fn exact_or_proved(p: &Proof) -> Grade {
+        if p.is_trivial() { Grade::EXACT } else { Grade(Level::Proved) }
+    }
     pub fn of(v: &Verdict) -> Grade {
         Grade(match v.grade() {
             verdict::Grade::Proved => Level::Proved,
@@ -77,9 +81,13 @@ pub struct Piece {
     pub text: String,
     pub math: Option<Expr>,
 }
+/// The language writes == and ||; a sentence does not.
+pub fn plain(t: &str) -> String {
+    if t.contains('"') { t.into() } else { t.replace(" == ", " = ").replace(" || ", " or ").replace(" && ", " and ") }
+}
 impl From<&Expr> for Piece {
     fn from(e: &Expr) -> Piece {
-        Piece { text: e.to_string(), math: Some(e.clone()) }
+        Piece { text: plain(&e.to_string()), math: Some(e.clone()) }
     }
 }
 impl From<Expr> for Piece {

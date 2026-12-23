@@ -762,7 +762,16 @@ fn converging(f: &Expr, k: &Expr, lo: &Expr, l: i64, params: &[Expr]) -> Outcome
     match c.kind {
         Kind::Diverges => {
             let far = |i: i64| num::eval(f, &[(k.clone(), C::re(i as f64))]).map(|c| c.0);
-            let sg = far(150).zip(far(151)).zip(far(152)).map(|((a, b), c)| (a.signum() + b.signum() + c.signum()) as i64);
+            let mut sg = far(150).zip(far(151)).zip(far(152)).map(|((a, b), c)| (a.signum() + b.signum() + c.signum()) as i64);
+            // A wave such as Cos[k] keeps one sign for a few terms, which says nothing about the rest
+            let wave = f.any(&mut |t| matches!(t.head_name(), Some("Sin" | "Cos" | "Tan")) && num::eval(&t.args()[0], &[(k.clone(), C::re(1e6))]).is_none_or(|c| c.0.abs() > 10.0));
+            if wave {
+                let signs: Vec<f64> = (150..400).filter_map(far).map(f64::signum).collect();
+                if signs.windows(2).all(|w| w[0] == w[1]) {
+                    return Outcome::refused(format!("the series diverges ({}): {}", c.test, c.reason));
+                }
+                sg = None;
+            }
             let same = c.test != "term test" || sg.is_some_and(|s| s.abs() == 3);
             let v = match sg {
                 Some(3) if same => sym("Infinity"),

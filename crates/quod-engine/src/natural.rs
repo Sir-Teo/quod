@@ -290,7 +290,7 @@ fn operand(mut u: String, phrase: &str, shape: (&str, &str)) -> String {
 fn spoken(t: &str) -> Result<String, String> {
     let mut u = t.to_string();
     for (w, o) in [("the ", ""), (" squared", "^2"), (" cubed", "^3"), (" factorial", "!"), ("is greater than or equal to", ">="), ("is less than or equal to", "<="), ("is at least", ">="), ("is at most", "<="), ("is greater than", ">"),
-        ("is less than", "<"), ("is equal to", "="), ("equals", "="), ("plus", "+"), ("minus", "-"), ("negative", "-"), ("times", "*"), ("multiplied by", "*"), ("divided by", "/"), ("over", "/"), ("raised to power of", "^"),
+        ("is less than", "<"), ("is equal to", "="), ("equals", "="), ("plus", "+"), ("minus", "-"), ("negative", "-"), ("times", "*"), ("multiplied by", "*"), ("raised to power of", "^"),
         ("raised to power", "^"), ("to power of", "^"), ("to power", "^"), ("raised to", "^"), ("natural logarithm", "ln"), ("natural log", "ln"), ("logarithm", "log"), ("inverse sine", "arcsin"), ("inverse cosine", "arccos"),
         ("inverse tangent", "arctan"), ("inverse sin", "arcsin"), ("inverse cos", "arccos"), ("inverse tan", "arctan"), ("arcsine", "arcsin"), ("arctangent", "arctan"), ("sine", "sin"), ("cosine", "cos"), ("tangent", "tan")] {
         u = swap(&u, w, o);
@@ -313,6 +313,15 @@ fn spoken(t: &str) -> Result<String, String> {
     for (p, a, b) in [("square root of", "sqrt(", ")"), ("cube root of", "cbrt(", ")"), ("absolute value of", "abs(", ")"), ("square of", "(", ")^2"), ("cube of", "(", ")^3"), ("reciprocal of", "(1/(", "))"), ("half of", "(1/2)*(", ")"),
         ("twice", "2*(", ")"), ("double", "2*(", ")"), ("triple", "3*(", ")")] {
         u = operand(u, p, (a, b));
+    }
+    // 2/3 divided by 4/5 divides by the whole fraction
+    for w in ["divided by", "over"] {
+        while let Some(k) = find(&u, w) {
+            let r = u[k + w.len()..].trim_start();
+            let n = r.find([' ', ')', ',']).unwrap_or(r.len());
+            let part = if r[..n].contains('/') && !r.starts_with('(') { format!("({})", &r[..n]) } else { r[..n].into() };
+            u = format!("{}/{part}{}", &u[..k], &r[n..]);
+        }
     }
     Ok(u)
 }

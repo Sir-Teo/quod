@@ -32,6 +32,10 @@ pub fn open(text: &str, cx: &Context, brain: &mut dyn Brain) -> (Page, VecDeque<
             if let Some(c) = f.code.take().filter(|c| c.len() < 2000) {
                 f.cards.push(Card::new("code", "For the notebook", Body::Code(c)));
             }
+            // A decimal that only repeats the result says nothing
+            if let Some(a) = f.answer.as_mut().filter(|a| a.lines.first().is_some_and(|l| a.decimal.as_ref() == Some(&l.text) || l.text.ends_with('°'))) {
+                a.decimal = None;
+            }
             (page.reading, page.answer, page.cards) = (f.reading, f.answer, f.cards);
             page.more = !tasks.is_empty();
             (page, tasks)
@@ -69,10 +73,17 @@ fn find(text: &str, cx: &Context, brain: &mut dyn Brain) -> Result<Found, String
             };
         }
     }
+    // A chemical equation has an arrow, as a rule of the language has
+    if raw.contains("->") {
+        if let Some(Ok(f)) = adapt::facts(raw) {
+            return Ok(f);
+        }
+    }
     if natural::coded(raw) && !raw.contains('\\') && !raw.starts_with("[[") {
         return adapt::engine(raw, brain);
     }
     let (t, notes) = tidy(raw);
+    let t = school::word_order(&t).unwrap_or(t);
     let mut first = None;
     match all(&t, cx, brain) {
         Ok(f) => return Ok(notes.into_iter().fold(f, |f, n| f.as_usual(n))),
@@ -134,19 +145,26 @@ fn all(t: &str, cx: &Context, brain: &mut dyn Brain) -> Result<Found, Option<Str
     let (day, said, links) = dated.unwrap_or((t.to_string(), vec![], vec![]));
     if let Some(mut f) = take(adapt::life(&day, cx)) {
         said.into_iter().for_each(|n| f.reading.conventions.push(n));
+        if let Some((a, sign, p)) = school::percent_added(t) {
+            f.reading.conventions.push(format!("{p}% means {p}% of {a}"));
+            f.reading.others.push(Link::new(format!("{a} {sign} {p}/100"), format!("maths: {a} {sign} {p}/100")));
+        }
         f.reading.others.extend(links);
         return Ok(second(f, t, brain));
     }
     if let Some(f) = take(adapt::facts(t)) {
         return Ok(f);
     }
-    // A reader that knew the words but had to refuse is not overruled by a formula made of the same letters
-    if let Some(m) = why {
+    // A reader that knew the words but had to refuse is not overruled by a formula made of the same letters. An equation is
+    // a formula all the same: PV = nRT is not a present value.
+    if let Some(m) = why.filter(|_| !t.contains('=')) {
         return Err(Some(m));
     }
-    let u = school::functions(t);
-    let u = u.as_deref().unwrap_or(t);
-    match adapt::engine(u, brain) {
+    let r = match school::functions(t) {
+        Some(e) => adapt::expression(&e, brain),
+        None => adapt::engine(t, brain),
+    };
+    match r {
         Ok(mut f) => {
             for (n, l) in school::conventions(t) {
                 if !n.is_empty() {
@@ -177,8 +195,8 @@ fn second(mut f: Found, t: &str, brain: &mut dyn Brain) -> Found {
             }
         }
         f.code = f.code.or(g.code);
-    } else if words::has_word(t, &["p", "z"]) {
-        // P(X > 1.96) is a probability and never a product
+    } else if words::has_word(t, &["p", "z"]) || near(&mine, &quod_engine::arith::div(&theirs, &Expr::from(100i64))) {
+        // P(X > 1.96) is a probability and never a product, and 50% is the 1/2 that is already there
     } else {
         let line = b.lines.first().map_or(String::new(), |l| l.text.clone());
         f.reading.others.push(Link::new(format!("{} = {line}", g.reading.text), format!("maths: {t}")));

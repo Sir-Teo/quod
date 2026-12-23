@@ -3,6 +3,7 @@ use crate::found::*;
 use crate::page::Link;
 use crate::words::*;
 use crate::{adapt, Brain, Context};
+use quod_engine::natural;
 use quod_expr::Expr;
 
 /// 12/3/2024 or 2024-12-03: year, month, day, the other order if that is a date too
@@ -87,6 +88,44 @@ pub fn ambiguous(t: &str, cx: &Context, brain: &mut dyn Brain) -> Reply {
     if lo == "mercury" {
         return Some(adapt::facts("planet mercury")?.map(|f| f.as_usual("Mercury is read as the planet").or("the chemical element mercury", "element mercury")));
     }
+    if matches!(lo.as_str(), "planets" | "the planets" | "list of planets" | "all planets" | "solar system" | "the solar system") {
+        return Some(adapt::facts("largest planets")?.map(|mut f| {
+            f.reading.text = "the planets of the Sun, largest first".into();
+            f
+        }));
+    }
+    // A town or a letter on its own
+    if lo.len() > 3 && lo.chars().all(|c| c.is_alphabetic() || c == ' ') && !known(&lo) {
+        if let Some(Ok(f)) = adapt::facts(&format!("population of {t}")).filter(|_| !matches!(adapt::facts(t), Some(Ok(_)))) {
+            if f.reading.text.contains("city") {
+                return Some(Ok(f.as_usual("A town on its own is read as the question for its population").ask_next([format!("distance from {t} to Tokyo")])));
+            }
+        }
+    }
+    if lo == "g" {
+        return Some(adapt::engine(t, brain).map(|f| f.or("standard gravity", "standard gravity").or("the constant of gravitation", "gravitational constant")));
+    }
+    // 2, 5, 8, 11
+    let row: Vec<String> = parts(&lo);
+    if row.len() >= 3 && row.iter().all(|v| constant(v).is_some_and(|e| is_number(&e))) {
+        let mean = |n: &str| (format!("{n} of these numbers"), format!("{n} of {lo}"));
+        if let Some(Ok(f)) = crate::numbers::read(&format!("next term of {lo}")) {
+            let ((a, b), (c, d)) = (mean("mean"), mean("median"));
+            return Some(Ok(f.as_usual("Numbers with a pattern are read as a sequence").or(a, b).or(c, d)));
+        }
+        let (a, b) = mean("median");
+        return Some(adapt::life(&format!("mean of {lo}"), cx)?.map(|f| f.as_usual("Numbers without a simple pattern are read as data").or(a, b).or("their standard deviation", format!("standard deviation of {lo}"))));
+    }
+    // x^2 + y^2 = 25 is a curve before it is something to solve
+    if t.matches('=').count() == 1 && t.contains('^') && !t.contains(['<', '>', '\'', ',']) {
+        if let Some([l, r]) = math(t).as_ref().and_then(|e| e.args_of("Equal")) {
+            if !(l.as_sym().is_some() || r.as_sym().is_some()) && Expr::list(vec![l.clone(), r.clone()]).variables() == [Expr::sym("x"), Expr::sym("y")] {
+                if let Some(Ok(f)) = crate::lines::read(&format!("classify conic {t}")) {
+                    return Some(Ok(f.as_usual("An equation of second degree in x and y is read as a curve").or("solve for y", format!("solve {t} for y")).or("solve for x", format!("solve {t} for x"))));
+                }
+            }
+        }
+    }
     if let Some(n) = lo.strip_prefix("times table").or(lo.strip_prefix("multiplication table")).or(if lo == "table" || lo == "tables" { Some("") } else { None }) {
         let n = n.trim().trim_start_matches("of ").trim_start_matches("for ").trim();
         let mut f = table(n)?;
@@ -121,11 +160,35 @@ fn table(n: &str) -> Option<Found> {
     Some(Found::new("numbers", format!("multiplication table of {n}")).answer("Multiplication table", vec![rows.iter().map(|r| r[1].clone()).collect::<Vec<_>>().join(", ").into()], crate::page::Grade::EXACT, "Exact whole-number arithmetic").table("Multiplication table", &["", "="], rows))
 }
 /// Conventions that a formula relies on, with the other way to read it.
+/// 50 + 10%: the two amounts and the sign
+pub fn percent_added(t: &str) -> Option<(String, char, String)> {
+    let k = t.find(['+', '-']).filter(|k| *k > 0)?;
+    let (a, p) = (t[..k].trim(), t[k + 1..].trim().strip_suffix('%')?.trim());
+    let number = |t: &str| crate::numbers::rational(t).is_some_and(|_| t.chars().all(|c| c.is_ascii_digit() || matches!(c, '.' | ',')));
+    (number(a) && number(p)).then(|| (a.into(), t[k..].chars().next().unwrap_or('+'), p.into()))
+}
 pub fn conventions(t: &str) -> Vec<(String, Link)> {
     let c: Vec<char> = t.chars().filter(|c| *c != ' ').collect();
     let s: String = c.iter().collect();
     let mut out = vec![];
     let digits = |k: usize| c[k..].iter().take_while(|c| c.is_ascii_digit()).count();
+    // sin 30
+    let lo = s.to_lowercase();
+    for w in ["sin", "cos", "tan", "cot", "sec", "csc"] {
+        for (k, _) in lo.match_indices(w) {
+            let r = &lo[k + 3..];
+            let (r, open) = r.strip_prefix('(').map_or((r, false), |r| (r, true));
+            let n = r.chars().take_while(|c| c.is_ascii_digit() || *c == '.').count();
+            let rest = &r[n..];
+            let ends = if open { rest.starts_with(')') } else { rest.is_empty() || rest.starts_with(['+', '-', '*', '/', ')', '=']) };
+            if n > 0 && ends && r[..n].parse::<f64>().is_ok_and(|v| v != 0.0) && !(k > 0 && lo[..k].ends_with(|c: char| c.is_alphabetic())) {
+                let at = k + 3 + open as usize + n;
+                let deg = |t: &str| format!("{}({} degrees){}", &t[..k + 3], &t[k + 3 + open as usize..at], &t[at + open as usize..]);
+                out.push(("Angles are in radians unless degrees are named".into(), Link::new(format!("{} in degrees", &s[k..at + open as usize]), deg(&s))));
+                return out;
+            }
+        }
+    }
     // -3^2
     if c.first() == Some(&'-') {
         let n = digits(1);
@@ -169,38 +232,84 @@ pub fn conventions(t: &str) -> Vec<(String, Link)> {
     }
     out
 }
-/// Named functions in school notation, such as zeta(3) and besselj(0, 1), in the spelling of the language
-pub fn functions(t: &str) -> Option<String> {
+/// Named functions in school notation, such as zeta(3) and besselj(0, x), which the evaluator's reader does not know.
+/// Each one is read as arctanh of its arguments, which no question uses, and put back into what was understood.
+pub fn functions(t: &str) -> Option<Expr> {
     let lo = t.to_lowercase();
+    let names = || quod_special::FUNCTIONS.iter().filter(|f| f.arity != [0]).flat_map(|f| std::iter::once((f.name, f.name)).chain(f.aliases.iter().map(move |a| (*a, f.name)))).filter(|(n, _)| n.len() > 3 && !matches!(*n, "Gamma" | "Beta" | "Erfc" | "Factorial"));
+    // zeta of 3
+    let bare = lo.strip_prefix("riemann zeta of ").or(lo.strip_prefix("riemann zeta ")).or(lo.strip_prefix("zeta of ")).or(lo.strip_prefix("zeta "));
+    if let Some(r) = bare.filter(|r| constant(r).is_some()) {
+        return Some(Expr::call("Zeta", vec![constant(r)?]));
+    }
+    if lo.contains("arctanh") || lo.contains("atanh") || !lo.is_ascii() {
+        return None;
+    }
     let mut out = t.to_string();
-    let mut any = false;
-    let c: Vec<(&str, &str)> = quod_special::FUNCTIONS.iter().filter(|f| f.arity != [0]).flat_map(|f| std::iter::once((f.name, f.name)).chain(f.aliases.iter().map(move |a| (*a, f.name)))).filter(|(n, _)| n.len() > 3 && !matches!(*n, "Gamma" | "Beta" | "Erfc" | "Factorial")).collect();
-    for (n, name) in c {
+    let mut found: Vec<(Expr, Expr)> = vec![];
+    for (n, name) in names() {
         let key = format!("{}(", n.to_lowercase());
         let mut from = 0;
         while let Some(k) = out.to_lowercase()[from..].find(&key).map(|k| k + from) {
-            if k > 0 && out[..k].ends_with(|c: char| c.is_alphanumeric()) {
-                from = k + 1;
+            from = k + 1;
+            if out[..k].ends_with(|c: char| c.is_alphanumeric()) {
                 continue;
             }
-            let g = quod_engine::natural::group(&out[k + n.len()..])?;
-            let inner = out[k + n.len() + 1..k + n.len() + g - 1].to_string();
-            out = format!("{}{name}[{inner}]{}", &out[..k], &out[k + n.len() + g..]);
-            from = k + name.len();
-            any = true;
+            let end = k + n.len() + natural::group(&out[k + n.len()..])?;
+            let inner = &out[k + n.len() + 1..end - 1];
+            let args: Vec<Expr> = natural::split_top(inner, false).iter().map(|a| math(a)).collect::<Option<_>>()?;
+            if !quod_special::info(name)?.arity.contains(&args.len()) {
+                return None;
+            }
+            let stand = format!("arctanh({})", natural::split_top(inner, false).iter().map(|a| format!("({a})")).collect::<Vec<_>>().join("+"));
+            found.push((math(&stand)?, Expr::call(name, args)));
+            out = format!("{}{stand}{}", &out[..k], &out[end..]);
         }
     }
-    // Names without brackets: zeta 3
-    if !any {
-        if let Some(r) = lo.strip_prefix("zeta of ").or(lo.strip_prefix("zeta ")).or(lo.strip_prefix("riemann zeta of ")) {
-            constant(r)?;
-            return Some(format!("Zeta[{r}]"));
+    if found.is_empty() {
+        return None;
+    }
+    let natural::Request::Math(e) = natural::interpret(&out).ok()? else { return None };
+    let e = found.iter().fold(e, |e, (a, b)| e.subst_raw(a, b));
+    (!e.any(&mut |t| t.head_name() == Some("ArcTanh"))).then_some(e)
+}
+/// Everyday ways to say a calculation, whose words have an order of their own: "5 less than 12", "3/4 of 200".
+pub fn word_order(t: &str) -> Option<String> {
+    const SAID: &[(&str, &str)] = &[
+        ("(what) (is) * less than *", "2 - 1"), ("(what) (is) * more than *", "2 + 1"), ("(what) (is) (the) sum of * and *", "1 + 2"), ("(what) (is) (the) product of * and *", "1 * 2"), ("(what) (is) (the) product of * times|by *", "1 * 2"),
+        ("(what) (is) (the) quotient of * and|by *", "1 / 2"), ("(what) (is) (the) difference between|of * and *", "1 - 2"), ("(what) (is) * subtracted from *", "2 - 1"), ("(what) (is) * added to *", "2 + 1"), ("(what) (is) * divided into *", "2 / 1"), ("(what) (is) * divided by *", "1 / 2"),
+        ("multiply * by|and|with *", "1 * 2"), ("subtract * from *", "2 - 1"), ("take * from *", "2 - 1"), ("divide * by *", "1 / 2"), ("add * and|to|plus *", "1 + 2"),
+    ];
+    let t = t.trim_end_matches(['?', '.']);
+    for (p, shape) in SAID {
+        for c in fits(t, p) {
+            if c.iter().all(|c| constant(c).is_some_and(|e| is_number(&e))) {
+                let b = |k: usize| if c[k].chars().all(|c| c.is_ascii_digit()) { c[k].to_string() } else { format!("({})", c[k]) };
+                return Some(shape.chars().map(|x| match x { '1' => b(0), '2' => b(1), x => x.to_string() }).collect());
+            }
         }
     }
-    any.then_some(out)
+    // three quarters of 200
+    try_fit(t, &["(what|how) (is|much) (is) * of *"], |c| {
+        let share = match c[0].to_lowercase().as_str() {
+            "half" | "one half" | "a half" => "1/2".to_string(),
+            "a third" | "one third" => "1/3".into(),
+            "two thirds" => "2/3".into(),
+            "a quarter" | "one quarter" | "a fourth" | "one fourth" => "1/4".into(),
+            "three quarters" | "three fourths" => "3/4".into(),
+            "a fifth" | "one fifth" => "1/5".into(),
+            "a tenth" | "one tenth" => "1/10".into(),
+            n if n.split_once('/').is_some_and(|(a, b)| [a, b].iter().all(|p| !p.is_empty() && p.trim().chars().all(|c| c.is_ascii_digit()))) => n.into(),
+            n if n.starts_with('(') && whole(n).is_none() && constant(n).is_some_and(|e| e.as_rat().is_some()) => n.into(),
+            _ => return None,
+        };
+        constant(c[1]).filter(is_number)?;
+        Some(format!("({share}) * ({})", c[1]))
+    })
 }
 /// The same question in the order "do this to that".
 pub fn rephrase(t: &str) -> Vec<String> {
+    const FORMS: &str = "(the) (a) binary|hex|hexadecimal|octal|mixed-number|scientific-notation|percent|percentage|decimal|fraction|words|roman-numerals (form) (of|for) *";
     const TURN: &[(&str, &str)] = &[
         ("* factor|factored|factorise|factorize|factorised|factorized|factorisation|factorization", "factor"),
         ("* simplify|simplified|simplification", "simplify"),
@@ -211,6 +320,9 @@ pub fn rephrase(t: &str) -> Vec<String> {
         ("* derivative|differentiate|differentiated", "derivative of"),
         ("* integral|integrate|integrated|antiderivative", "integrate"),
         ("* solve|solved", "solve"),
+        ("estimate|approximate|evaluate *", ""),
+        ("* to|as|in (a) decimal (form)", ""),
+        ("(what) (is) (the) decimal value|approximation of *", ""),
         ("* solve for *", "solve"),
         ("* roots|zeros|solutions", "roots of"),
         ("(what|find) (is|are) (the) roots|zeros|zeroes|solutions of (the) (equation) *", "roots of"),
@@ -248,6 +360,35 @@ pub fn rephrase(t: &str) -> Vec<String> {
         ("(what) (is) (the) remainder of * divided by *", "mod"),
     ];
     let mut out: Vec<String> = vec![];
+    // 3:4 as a fraction
+    if let Some((r, form)) = fits(t, "* as|to|into (a) fraction|decimal|percent|percentage").first().and_then(|c| c[0].split_once(':')).and_then(|(a, b)| Some((format!("{}/{}", whole(a)?, whole(b)?), t.rsplit(' ').next()?))) {
+        out.push(format!("{r} as a {form}"));
+        if form == "fraction" {
+            out.push(format!("simplify {r}"));
+        }
+    }
+    // binary of 25
+    if let Some(n) = fits(t, FORMS).first().and_then(|c| constant(c[0]).map(|_| c[0])) {
+        let w = t[..t.len() - n.len()].trim().trim_start_matches("the ").trim_end_matches(" of").trim_end_matches(" for");
+        out.push(format!("{n} {} {w}", if matches!(w, "mixed number" | "percent" | "percentage" | "decimal" | "fraction") { "as a" } else { "in" }));
+    }
+    // 350 f to c
+    if let Some(c) = fits(t, "(convert) * f|c to|in|into f|c").first() {
+        let n = c[0].trim_end_matches("degrees").trim_end_matches("degree").trim_end_matches('°').trim();
+        if constant(n).is_some() {
+            let up = |t: &str| t.trim_end_matches(['?', '.']).to_uppercase();
+            let w: Vec<&str> = t.split(' ').collect();
+            out.push(format!("{n} {} to {}", up(w[w.len() - 3]), up(w[w.len() - 1])));
+        }
+    }
+    for w in ["missing ", "unknown ", "other "] {
+        if t.contains(w) {
+            out.push(t.replacen(w, "", 1));
+        }
+    }
+    if let Some(c) = fits(t, "(use) (the) pythagoras|pythagorean (theorem) (to) (find) (with|for|when|if|where|given) *").first().filter(|c| c[0].contains('=')) {
+        out.push(format!("right triangle with {}", c[0]));
+    }
     for (p, h) in TURN {
         for c in fits(t, p) {
             let b = |k: usize| format!("({})", c[k]);
@@ -264,7 +405,7 @@ pub fn rephrase(t: &str) -> Vec<String> {
                 ("1/", 1) => format!("1/{}", b(0)),
                 ("1/2 *" | "1/3 *" | "1/4 *" | "2 *" | "3 *" | "-1 *", 1) if constant(c[0]).is_some() => format!("{h} {}", b(0)),
                 ("", 1) => c[0].into(),
-                (h, 1) if h.len() > 5 && h.starts_with(|c: char| c.is_ascii_lowercase()) || h == "expand" || h == "factor" => format!("{h} {}", c[0]),
+                (h, 1) if h.len() > 4 && h.starts_with(|c: char| c.is_ascii_lowercase()) && !matches!(h, "square" | "cube" | "choose") => format!("{h} {}", c[0]),
                 _ => continue,
             };
             if q != t && !out.contains(&q) {
@@ -294,10 +435,14 @@ mod tests {
     fn other_ways_to_read_a_formula() {
         let l = |t: &str| conventions(t).into_iter().map(|c| c.1.query).collect::<Vec<_>>();
         assert_eq!(l("-3^2"), ["(-3)^2"]);
+        assert_eq!(l("sin 30"), ["sin(30 degrees)"]);
+        assert_eq!(l("2 cos(60) + 1"), ["2cos(60 degrees)+1"]);
+        assert!(l("sin 30 degrees").is_empty() && l("sin 2x").is_empty() && l("sin(30 pi)").is_empty() && l("arcsin 1").is_empty());
         assert_eq!(l("2^3^2"), ["(2^3)^2"]);
         assert_eq!(l("6/2(1+2)"), ["6/(2(1+2))"]);
         assert_eq!(l("1/2x"), ["1/(2x)"]);
         assert!(l("x^2 - 3").is_empty() && l("1/2").is_empty());
-        assert_eq!(functions("besselj(0, x) + zeta(3)").unwrap(), "BesselJ[0, x] + Zeta[3]");
+        assert_eq!(functions("besselj(0, x) + zeta(3)").unwrap().to_string(), "BesselJ[0, x] + Zeta[3]");
+        assert_eq!(functions("integral of besselj(0, x)").unwrap().to_string(), "Integrate[BesselJ[0, x], x]");
     }
 }

@@ -38,13 +38,14 @@ pub fn rescue(e: &Expr, brain: &mut dyn Brain) -> Option<Found> {
     let a = e.args();
     match (e.head_name()?, a) {
         ("Integrate", [f, x]) if x.as_sym().is_some() => antiderivative(e, f, x),
-        ("Integrate", [f, r]) if r.args().len() == 3 => definite(e, f, r).or_else(|| numeric_integral(e, f, r)?.ok()),
+        ("Integrate", [f, r]) if r.args().len() == 3 => definite(e, f, r).or_else(|| improper(e, f, r, brain)).or_else(|| numeric_integral(e, f, r)?.ok()),
         ("Sum", _) => quod_sums::call(e).and_then(|o| from_sums(e, o).ok()),
         ("DSolve", [q, y, t]) if t.as_sym().is_some() => {
             // y[t] or y; the transform wants the first
             let y = if y.as_sym().is_some() { Expr::apply(y.clone(), vec![t.clone()]) } else { y.clone() };
             quod_sums::call(&Expr::call("LaplaceSolve", vec![q.clone(), y, t.clone()])).and_then(|o| from_sums(e, o).ok())
         }
+        ("D", [f, x]) if x.as_sym().is_some() => derivative(e, f, x),
         ("Limit", [f, r]) => limit_table(e, f, r.args_of("Rule")?),
         ("Reduce", [q, v]) => from_reals(e, quod_reals::reduce::reduce(q, &names(v))).ok(),
         ("Solve" | "NSolve", [q, v]) => solutions(e, q, &names(v)),
@@ -73,9 +74,17 @@ fn finish(mut f: Found, lines: Vec<Piece>, v: Option<Expr>, grade: Grade, reason
 }
 
 // ---------- integrals ----------
+/// Work for the search for an antiderivative: about a second, because somebody is waiting.
+const LOOK: u64 = 8_000_000;
+/// Functions that only the checker knows how to differentiate
+fn derivative(e: &Expr, f: &Expr, x: &Expr) -> Option<Found> {
+    let v = quod_engine::simplify::simplify(&canon(&check::diff(f, x)?));
+    let p = check::derivative(f, x, &v)?;
+    Some(finish(page(e, "Derivative"), vec![Piece::from(&v)], Some(v), Grade::proved(&p), "The checker proved it with the definitions of these functions", &[]))
+}
 fn antiderivative(e: &Expr, f: &Expr, x: &Expr) -> Option<Found> {
     use quod_integrate::Outcome;
-    let (big, note) = match quod_integrate::integrate(f, x, quod_integrate::DEFAULT_BUDGET) {
+    let (big, note) = match quod_integrate::integrate(f, x, LOOK) {
         Outcome::Found(a) => (a, None),
         Outcome::NotElementary { reason, special_form: Some(a) } => (a, Some(reason)),
         Outcome::NotElementary { reason, special_form: None } => {
@@ -105,7 +114,7 @@ fn definite(e: &Expr, f: &Expr, r: &Expr) -> Option<Found> {
     use quod_integrate::{continuous_on, Continuity, Outcome};
     let [x, a, b] = r.args() else { return None };
     let (p, q) = (a.as_rat()?, b.as_rat()?);
-    let big = match quod_integrate::integrate(f, x, quod_integrate::DEFAULT_BUDGET) {
+    let big = match quod_integrate::integrate(f, x, LOOK) {
         Outcome::Found(a) | Outcome::NotElementary { special_form: Some(a), .. } => a,
         _ => return None,
     };
@@ -125,6 +134,88 @@ fn definite(e: &Expr, f: &Expr, r: &Expr) -> Option<Found> {
     let steps = vec![Step::new("An antiderivative", v), Step::new(format!("Its value at {b} minus its value at {a}"), &value)];
     let p = finish(page(e, "Integral"), vec![Piece::from(&value)], Some(value), Grade::proved(&token), "The checker proved the antiderivative, which has no break between the limits; a numerical integral agrees", &[]);
     Some(p.steps(steps).about(Subject::Picture(Expr::call("Plot", vec![f.clone(), r.clone()]))))
+}
+/// One or both ends at infinity: a proved antiderivative, whose parts have known limits there.
+fn improper(e: &Expr, f: &Expr, r: &Expr, brain: &mut dyn Brain) -> Option<Found> {
+    use quod_integrate::{continuous_on, Continuity, Outcome};
+    let [x, a, b] = r.args() else { return None };
+    let (up, down) = (is_infinite_at(b, 1), is_infinite_at(a, -1));
+    if !up && !down || !up && b.as_rat().is_none() || !down && a.as_rat().is_none() {
+        return None;
+    }
+    let big = match quod_integrate::integrate(f, x, LOOK) {
+        Outcome::Found(a) | Outcome::NotElementary { special_form: Some(a), .. } => a,
+        _ => return None,
+    };
+    let v = &big.antiderivative;
+    if check::derivative(v, x, f).is_none() && !big.proof.is_proof() {
+        return None;
+    }
+    // An entire function has no break. Anything else is asked about a long stretch that holds every place where it could.
+    let far = quod_num::Rat::from(1_000_000i64);
+    let (p, q) = (if down { -&far } else { a.as_rat()? }, if up { far } else { b.as_rat()? });
+    let breaks = v.any(&mut |t| t.args_of("Power").is_some_and(|a| a[0].contains(x) && !a[1].as_i64().is_some_and(|n| n >= 0))) || v.any(&mut |t| matches!(t.head_name(), Some("Log" | "Tan" | "Cot" | "Sec" | "Csc")));
+    if breaks && !matches!(continuous_on(v, x, &p, &q), Continuity::Proved) {
+        // sin(x)^2/x has no value at 0 but a limit
+        let removable = [&p, &q].iter().any(|t| t.is_zero()) && !v.any(&mut |t| matches!(t.head_name(), Some("Log" | "Tan" | "Cot" | "Sec" | "Csc")));
+        if !removable {
+            return None;
+        }
+    }
+    let mut end = |t: &Expr, side: i64| -> Option<Expr> {
+        let parts = v.args_of("Plus").map_or(vec![v.clone()], |v| v.to_vec());
+        let one = |p: &Expr, brain: &mut dyn Brain| -> Option<Expr> {
+            if side != 0 {
+                if let Some(l) = known_limit(p, x, side) {
+                    return Some(l);
+                }
+            }
+            let there = quod_engine::simplify::map(&p.subst_raw(x, t), &|e| exact_value(e));
+            if side == 0 && numeric::real(&there).is_some_and(f64::is_finite) {
+                return Some(there);
+            }
+            let l = brain.run(&Expr::call("Limit", vec![p.clone(), Expr::call("Rule", vec![x.clone(), t.clone()])])).ok()?;
+            (l.variables().is_empty() && numeric::real(&l).is_some_and(f64::is_finite)).then_some(l)
+        };
+        Some(neat(&Expr::call("Plus", parts.iter().map(|p| one(p, brain)).collect::<Option<_>>()?)))
+    };
+    let (top, bottom) = (end(b, up as i64)?, end(a, -(down as i64))?);
+    let value = neat(&quod_engine::arith::sub(&top, &bottom));
+    let steps = vec![Step::new("An antiderivative", v), Step::new(format!("Its limit as {x} goes to {b}"), &top), Step::new(if down { format!("Its limit as {x} goes to {a}") } else { format!("Its value at {a}") }, &bottom), Step::new("The difference", &value)];
+    Some(finish(page(e, "Integral"), vec![Piece::from(&value)], Some(value), Grade::CHECKED, "The antiderivative was proved by differentiating it; the limits of its parts at infinity are known values", &[]).steps(steps))
+}
+fn is_infinite_at(e: &Expr, side: i64) -> bool {
+    if side > 0 { quod_engine::arith::is_infinite(e) && !quod_engine::arith::is_neg_infinity(e) } else { quod_engine::arith::is_neg_infinity(e) }
+}
+/// c F(k x) for functions that settle down at infinity, and bounded waves over powers of x.
+fn known_limit(p: &Expr, x: &Expr, side: i64) -> Option<Expr> {
+    let factors = p.args_of("Times").map_or(vec![p.clone()], |v| v.to_vec());
+    let (moving, still): (Vec<Expr>, Vec<Expr>) = factors.into_iter().partition(|t| t.contains(x));
+    let c = Expr::call("Times", still);
+    if let [m] = &moving[..] {
+        let at = match (m.head_name()?, m.args()) {
+            ("SinIntegral", [u]) => (u.clone(), quod_engine::arith::mul(&half(), &pi())),
+            ("FresnelS" | "FresnelC", [u]) => (u.clone(), half()),
+            ("CosIntegral", [u]) => (u.clone(), i(0)),
+            _ => return None,
+        };
+        let (k, rest) = quod_engine::simplify::linear(&at.0, x)?;
+        if !k.variables().is_empty() || !rest.is_int(0) {
+            return None;
+        }
+        let sign = if is_positive(&k) { side } else if is_negative(&k) { -side } else { return None };
+        if m.head_name() == Some("CosIntegral") && sign < 0 {
+            return None;
+        }
+        return Some(neat(&Expr::call("Times", vec![c, i(sign), at.1])));
+    }
+    // Sin and Cos stay between -1 and 1 while the power goes to zero
+    let falls = moving.iter().any(|t| t.args_of("Power").is_some_and(|a| a[0] == *x && a[1].as_rat().is_some_and(|r| r.is_neg())));
+    let tame = moving.iter().all(|t| {
+        let b = t.args_of("Power").map_or(t, |a| if a[1].as_i64().is_some_and(|n| n > 0) { &a[0] } else { t });
+        matches!(b.head_name(), Some("Sin" | "Cos")) || t.args_of("Power").is_some_and(|a| a[0] == *x && a[1].as_rat().is_some_and(|r| r.is_neg()))
+    });
+    (falls && tame).then(|| i(0))
 }
 /// The digits that both ends of an enclosure share.
 pub fn shared(lo: f64, hi: f64) -> Option<String> {
@@ -189,7 +280,12 @@ pub fn from_sums(e: &Expr, o: quod_sums::Outcome) -> Result<Found, String> {
         Some(h) if h.contains("Transform") => "Transform",
         _ => "Result",
     };
-    let mut p = finish(page(e, title), vec![Piece::from(v)], Some(v.clone()), grade, o.reason, &o.conditions);
+    let line = match () {
+        _ if title == "Sum" && v.is_sym("Indeterminate") => "The series diverges, so it has no sum".into(),
+        _ if title == "Sum" && *v == infinity() => "The series diverges to infinity".into(),
+        _ => Piece::from(v),
+    };
+    let mut p = finish(page(e, title), vec![line], Some(v.clone()), grade, o.reason, &o.conditions);
     for n in o.notes {
         p = p.note(n);
     }
@@ -294,7 +390,11 @@ fn solutions(e: &Expr, q: &Expr, vars: &[Expr]) -> Option<Found> {
         return None;
     }
     let w = if vars.len() == 1 { 100.0 } else { 20.0 };
-    let r = num::all_roots(&zero, vars, &vec![(-w, w); vars.len()]).ok()?;
+    let mut r = num::all_roots(&zero, vars, &vec![(-w, w); vars.len()]).ok()?;
+    // Where a part of the equation is not real, both sides can still be equal, and intervals do not see that
+    if !names(q).iter().all(|q| quod_engine::conditions::conditions(&[&canon(q)]).is_empty()) {
+        r.complete = false;
+    }
     if r.roots.is_empty() && !r.complete || r.roots.len() > 40 {
         return None;
     }

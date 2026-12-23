@@ -49,7 +49,11 @@ fn vector(t: &str) -> Option<Vec<Expr>> {
         if !neat(&flat).is_int(0) || e.any(&mut |t| t.head_name() == Some("Power")) {
             return None;
         }
-        return Some(vec![part(0), part(1), part(2)]);
+        let mut v = vec![part(0), part(1), part(2)];
+        if !t.contains('k') {
+            v.pop();
+        }
+        return Some(v);
     }
     let v: Vec<Expr> = parts(t.trim_matches(['(', ')', '{', '}', '[', ']', '<', '>', '⟨', '⟩'])).iter().map(|c| math(c).map(|c| neat(&c))).collect::<Option<_>>()?;
     (v.len() >= 2 && v.iter().all(|e| !e.is_list())).then_some(v)

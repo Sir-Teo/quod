@@ -67,7 +67,7 @@ pub fn problem(text: &str, why: String, cx: &Context, brain: &mut dyn Brain) -> 
         (Some((_, m)), _) => format!("{m}."),
         (None, _) if !stale => {
             let m = why.trim_end_matches('.');
-            format!("{m}.")
+            if m.ends_with(['?', '!']) { m.to_string() } else { format!("{m}.") }
         }
         (None, Some(w)) => format!("The word \"{w}\" was not understood in this question."),
         (None, None) => "This was not understood as a question that can be worked out.".into(),

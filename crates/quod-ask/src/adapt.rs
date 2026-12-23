@@ -101,15 +101,60 @@ fn subjects(e: &Expr, r: Option<&Expr>) -> Vec<Subject> {
         },
     }
 }
+/// 9.46*^12 km as 9.46 × 10^12 km
+fn powers(t: &str) -> String {
+    let mut p = t.split("*^");
+    let mut out = p.next().unwrap_or("").to_string();
+    p.for_each(|r| out += &format!(" × 10^{r}"));
+    out
+}
+/// {{2, 3}, {5, 1}} as 2^3 * 5
+fn factors(e: &Option<Expr>, r: &Expr) -> Option<String> {
+    if e.as_ref()?.head_name() != Some("FactorInteger") {
+        return None;
+    }
+    let v = r.args_of("List")?.iter().map(|p| match p.args_of("List")? {
+        [p, k] => Some(if k.is_int(1) { p.to_string() } else { format!("{p}^{k}") }),
+        _ => None,
+    });
+    v.collect::<Option<Vec<_>>>().map(|v| v.join(" * "))
+}
+/// {{x -> 2}, {x -> 3}} as x = 2 and x = 3 on two lines
+pub fn roots(e: &Option<Expr>, r: &Expr) -> Option<Vec<Piece>> {
+    if !matches!(e.as_ref()?.head_name(), Some("Solve" | "NSolve" | "FindRoot")) {
+        return None;
+    }
+    let all = r.args_of("List")?;
+    let sets: Vec<&[Expr]> = if all.iter().all(|t| t.is_list()) { all.iter().map(|t| t.args()).collect() } else { vec![all] };
+    if sets.iter().any(|s| s.is_empty()) || sets.is_empty() {
+        return None;
+    }
+    sets.iter().map(|s| {
+        let v: Vec<Expr> = s.iter().map(|t| t.args_of("Rule").map(|a| equals(&a[0], &rounded(&a[1])))).collect::<Option<_>>()?;
+        let text = s.iter().zip(&v).map(|(t, e)| format!("{} = {}", t.args()[0], e.args()[1])).collect::<Vec<_>>().join(", ");
+        Some(Piece { text, math: Some(if v.len() == 1 { v[0].clone() } else { Expr::list(v) }) })
+    }).collect()
+}
+/// Machine numbers with ten digits: the rest is noise to a reader.
+fn rounded(e: &Expr) -> Expr {
+    quod_engine::simplify::map(e, &|t| if matches!(t.node(), quod_expr::Node::Real(_)) { t.to_string().parse::<f64>().ok().and_then(|v| format!("{v:.9e}").parse().ok()).map(Expr::real) } else { None })
+}
 /// A finished answer of the evaluator as a page. Its grade and conditions are taken over as they are.
 pub fn from_engine(a: en::Answer, area: &'static str, text: Option<&str>) -> Found {
     let mut f = Found::new(area, a.input.as_ref().map_or(text.unwrap_or("").into(), in_words));
     f.reading.math = a.input.clone();
     f.code = a.input.as_ref().map(|e| e.to_string());
     let line = match (&a.words, &a.result) {
-        (Some(w), _) => vec![Piece::from(w.clone())],
+        (Some(w), _) => vec![Piece::from(powers(w))],
+        (None, Some(r)) if factors(&a.input, r).is_some() => vec![factors(&a.input, r).unwrap().into()],
+        (None, Some(r)) if roots(&a.input, r).is_some() => roots(&a.input, r).unwrap(),
         (None, Some(r)) => vec![Piece::from(r)],
         _ => vec![],
+    };
+    // True to "is 97 prime" is a yes
+    let line = match (a.input.as_ref().and_then(|e| e.head_name()), &a.result) {
+        (Some("PrimeQ" | "EvenQ" | "OddQ" | "Divisible" | "CoprimeQ" | "PerfectNumberQ"), Some(r)) if r.is_sym("True") || r.is_sym("False") => vec![if r.is_sym("True") { "Yes" } else { "No" }.into()],
+        _ => line,
     };
     if let Some(e) = &a.input {
         f.subjects = subjects(e, a.result.as_ref());
@@ -141,6 +186,53 @@ pub fn from_engine(a: en::Answer, area: &'static str, text: Option<&str>) -> Fou
     }
     f
 }
+/// An expression that is already understood.
+pub fn expression(e: &Expr, brain: &mut dyn Brain) -> Result<Found, String> {
+    if let Some(f) = depth::first(e) {
+        return f;
+    }
+    let a = brain.answer(e);
+    if !matches!(&a, Ok(a) if a.result.as_ref().is_some_and(|r| !eval::is_unevaluated(r) && r != e)) {
+        if let Some(f) = depth::rescue(e, brain) {
+            return Ok(f);
+        }
+    }
+    let mut f = from_engine(a?, "mathematics", None);
+    settle(&mut f, brain);
+    Ok(f)
+}
+/// What the evaluator left without a grade although more can be said.
+fn settle(f: &mut Found, brain: &mut dyn Brain) {
+    use quod_check as check;
+    depth::digits(f);
+    let Some(e) = f.reading.math.clone() else { return };
+    let Some(a) = f.answer.as_mut() else { return };
+    if a.grade.is_badge() || a.lines.is_empty() {
+        return;
+    }
+    let Some(v) = a.value.clone() else { return };
+    if let Some(p) = check::arithmetic(&e, &v) {
+        (a.grade, a.reason) = (Grade::proved(&p), "The checker worked it out again in exact arithmetic".into());
+    } else if let (Some([n]), Some(r)) = (e.args_of("Cbrt"), v.as_rat()) {
+        if n.as_rat().is_some_and(|n| &(&r * &r) * &r == n) {
+            (a.grade, a.reason) = (Grade::EXACT, format!("The third power of {v} is {n}"));
+        }
+    } else if let (Some("FunctionDomain"), g, [x]) = (e.head_name(), e.args().first().unwrap_or(&e), &e.args().first().map_or(vec![], |a| a.variables())[..]) {
+        if let Some(n) = crate::study::tried(g, x, &v) {
+            (a.grade, a.reason) = (Grade::CHECKED, format!("Tested at {n} points: the formula has a real value exactly where this says"));
+        }
+    } else if a.title == "Expression" && !v.variables().is_empty() && !v.is_list() {
+        // A formula on its own: shown in its shortest form, if there is a shorter one
+        let Ok(s) = brain.answer(&Expr::call("Simplify", vec![e.clone()])) else { return };
+        let shorter = s.result.as_ref().is_some_and(|r| r.leaves() < e.leaves() && r != &v && !eval::is_unevaluated(r));
+        if shorter && Grade::of(&s.verdict).is_badge() {
+            let mut g = from_engine(s, "mathematics", None);
+            g.reading = std::mem::take(&mut f.reading);
+            g.code = g.code.map(|_| format!("Simplify[{e}]"));
+            *f = g.as_usual("A formula on its own is simplified");
+        }
+    }
+}
 /// A question in school notation or in the language.
 pub fn engine(text: &str, brain: &mut dyn Brain) -> Result<Found, String> {
     let read = natural::interpret(text)?;
@@ -158,7 +250,7 @@ pub fn engine(text: &str, brain: &mut dyn Brain) -> Result<Found, String> {
         }
     }
     let mut f = from_engine(a?, "mathematics", Some(text));
-    depth::digits(&mut f);
+    settle(&mut f, brain);
     if f.reading.conventions.iter().any(|c| c.starts_with("log is read as")) {
         if let Some(k) = text.to_lowercase().find("log") {
             f = f.or("logarithm to base 10", format!("{}log10{}", &text[..k], &text[k + 3..]));
@@ -188,7 +280,9 @@ pub fn life(text: &str, cx: &Context) -> Reply {
             _ => None,
         };
         p.decimal = a.decimal.filter(|d| *d != p.lines[0].text);
-        p.lines.extend(a.exact.filter(|x| *x != p.lines[0].text).map(Piece::from));
+        // 56.00 needs no second line that says 56, and a price no fraction
+        let exact = a.exact.filter(|x| !matches!(&a.value, Value::Rational(r) if r.is_int() || p.lines[0].text.contains('%') || r.den().to_string().len() > 4) && *x != p.lines[0].text);
+        p.lines.extend(exact.map(Piece::from));
     }
     f.code = a.expr;
     f = f.steps(a.steps.into_iter().map(|s| Step { say: s.what, math: (!s.math.is_empty()).then(|| s.math.into()), checked: false, steps: vec![] }).collect());
@@ -214,6 +308,54 @@ pub fn credit(claim: &str, value: &str, valid: &str, s: &quod_facts::Source) -> 
     Credit { claim: t(claim), value: t(value), valid: t(valid), source: t(s.name), licence: t(s.licence), url: t(s.url), retrieved: t(s.retrieved) }
 }
 pub fn facts(text: &str) -> Reply {
+    let near = |v: &quod_num::Rat| short(&Expr::rat(v.clone()), 6);
+    // population of France / population of Germany
+    if let Some((a, b)) = text.split_once(" / ").or(text.split_once(" divided by ")) {
+        if let (Some(Ok(p)), Some(Ok(q))) = (quod_facts::ask(a), quod_facts::ask(b)) {
+            let (u, v) = (p.value.clone()?, q.value.clone()?);
+            if u.unit != v.unit || v.mid.is_zero() || p.valid != q.valid {
+                return Some(Err("Only two figures of the same kind and year can be divided".into()));
+            }
+            let r = &u.mid / &v.mid;
+            let read = format!("{} divided by {}", p.reading, q.reading);
+            let rows = vec![vec![p.reading.clone(), p.text.clone()], vec![q.reading.clone(), q.text.clone()]];
+            let mut f = from_facts(p).answer("Ratio", vec![format!("about {}", short(&Expr::rat(r.clone()), 4)).into()], Grade::DERIVED, "Worked out from the two figures below");
+            f.reading.text = read;
+            f.answer.as_mut()?.value = Some(Expr::rat(r));
+            f.cards.retain(|c| c.id == "sources");
+            let more = from_facts(q);
+            f.cards.extend(more.cards.into_iter().filter(|c| c.id == "sources"));
+            return Some(Ok(f.table("The two figures", &["", ""], rows)));
+        }
+    }
+    // speed of light in mph
+    if let Some((a, u)) = text.rsplit_once(" in ").or(text.rsplit_once(" to ")) {
+        if quod_engine::units::calculate(&format!("1 {u}")).is_some() {
+            if let Some(Ok(p)) = quod_facts::ask(a) {
+                if let Some(v) = p.value.clone().filter(|v| !v.unit.is_empty()) {
+                    let c = match quod_engine::units::convert(&v.mid, &v.unit, u) {
+                        Some(Ok(c)) => c,
+                        Some(Err(m)) => return Some(Err(m)),
+                        None => return Some(Err(format!("{} is given in {}, which cannot be converted to {u}", p.reading, v.unit))),
+                    };
+                    let point = v.lo == v.hi;
+                    let read = format!("{} in {u}", p.reading);
+                    let was = p.text.clone();
+                    let mut f = from_facts(p);
+                    f.reading.text = read;
+                    let g = f.answer.as_ref()?.grade;
+                    let line = format!("{}{} {u}", if point { "" } else { "about " }, near(&c.value));
+                    let a = f.answer.as_mut()?;
+                    a.lines = vec![line.into()];
+                    a.value = Some(Expr::rat(c.value));
+                    if !point && g == Grade::EXACT {
+                        a.grade = Grade::DERIVED;
+                    }
+                    return Some(Ok(f.steps(vec![Step::new("The figure before it was converted", was)])));
+                }
+            }
+        }
+    }
     Some(quod_facts::ask(text)?.map(from_facts))
 }
 pub fn from_facts(a: quod_facts::FactAnswer) -> Found {
@@ -242,7 +384,13 @@ pub fn from_facts(a: quod_facts::FactAnswer) -> Found {
         "ranking" => "Ranking",
         _ => "Comparison",
     };
-    let mut f = Found::new(area, a.reading.clone()).answer(title, vec![Piece::from(a.text)], grade, a.reason);
+    // "population of France" is about a population, "France" about a country
+    let asked = a.reading.split(" of ").next().unwrap_or("").split(" between ").next().unwrap_or("").trim_start_matches("the ");
+    let title = if a.reading.len() > asked.len() + 4 && asked.len() < 40 && !matches!(a.kind, "constant" | "ranking" | "equation" | "comparison" | "compound") && !asked.contains(':') { crate::shapes::capital(asked) } else { title.to_string() };
+    let mut f = Found::new(area, a.reading.clone()).answer(&title, vec![Piece::from(a.text)], grade, a.reason);
+    if let (Some(p), Some(v)) = (&mut f.answer, &a.value) {
+        p.value = Some(Expr::rat(v.mid.clone()));
+    }
     f = f.steps(a.steps.into_iter().map(Step::words).collect());
     if let Some(t) = a.table {
         f = f.card("table", "Table", Body::Table { head: t.columns, rows: t.rows });

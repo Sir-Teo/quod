@@ -110,6 +110,10 @@ pub fn tidy(src: &str) -> (String, Vec<String>) {
     let u = t.trim_end_matches(['?', ' ']);
     let u = u.strip_suffix("equals").or(u.strip_suffix('=')).filter(|u| !u.ends_with(['=', '<', '>', '!', ':'])).unwrap_or(&t);
     t = u.split_whitespace().collect::<Vec<_>>().join(" ");
+    if let Some((u, said)) = repeating(&t) {
+        notes.push(said);
+        t = u;
+    }
     if let Some(u) = times_sign(&t) {
         notes.push("x between two numbers is read as a times sign".into());
         t = u;
@@ -119,6 +123,24 @@ pub fn tidy(src: &str) -> (String, Vec<String>) {
         t = u;
     }
     (t, notes)
+}
+/// 0.333... and 0.1666... go on as they end. The last digits have to repeat at least once more to say how.
+fn repeating(t: &str) -> Option<(String, String)> {
+    let t = &t.replace('…', "...");
+    let at = t.find("...")?;
+    let from = t[..at].rfind(|c: char| !c.is_ascii_digit() && c != '.').map_or(0, |k| k + 1);
+    let n = &t[from..at];
+    let (whole, tail) = n.split_once('.').filter(|(a, b)| !a.is_empty() && b.len() > 1 && b.len() < 60 && !b.contains('.'))?;
+    let p = (1..=tail.len() / 2).find(|p| tail.ends_with(&tail[tail.len() - p..].repeat(2)))?;
+    let block = &tail[tail.len() - p..];
+    // As many copies of the block as there are belong to it
+    let mut lead = tail;
+    while let Some(l) = lead.strip_suffix(block) {
+        lead = l;
+    }
+    let r = |s: &str| quod_num::Rat::parse(s);
+    let v = &r(&format!("{whole}.{lead}0"))? + &(&r(block)? / &r(&format!("{}{}", "9".repeat(p), "0".repeat(lead.len())))?);
+    Some((format!("{}({v}){}", &t[..from], &t[at + 3..]), format!("{n}... is read as the repeating decimal {v}")))
 }
 /// 12.5 x 8, where x cannot be a letter: it stands between numbers every time it occurs.
 fn times_sign(t: &str) -> Option<String> {

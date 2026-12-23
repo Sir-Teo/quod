@@ -386,7 +386,10 @@ struct Triangle {
     angle: [Expr; 3],
 }
 fn op(h: &str, a: Vec<Expr>) -> Expr {
-    Expr::call(h, a)
+    match (h, &a[..]) {
+        ("Subtract", [a, b]) => quod_engine::arith::sub(a, b),
+        _ => Expr::call(h, a),
+    }
 }
 fn sq(e: &Expr) -> Expr {
     op("Power", vec![e.clone(), i(2)])
@@ -645,7 +648,11 @@ fn triangle(t: &str) -> Option<Result<Found, String>> {
             _ => None,
         }).collect::<Option<_>>().unwrap_or_else(|| {
             list.iter().map(|t| {
-                let sides = SYMBOLS.iter().zip(&t.side).zip(&s).filter(|(_, known)| known.is_none()).map(|((n, v), _)| format!("{} = {}", n.0, decimal(v, 6).map_or(v.to_string(), |d| if v.leaves() < 8 { format!("{v} ≈ {d}") } else { format!("≈ {d}") })));
+                let sides = SYMBOLS.iter().zip(&t.side).zip(&s).filter(|(_, known)| known.is_none()).map(|((n, v), _)| match decimal(v, 6) {
+                    None => format!("{} = {v}", n.0),
+                    Some(d) if v.leaves() < 8 => format!("{} = {v} ≈ {d}", n.0),
+                    Some(d) => format!("{} ≈ {d}", n.0),
+                });
                 let angles = SYMBOLS.iter().zip(&t.angle).zip(&g).filter(|(_, known)| known.is_none()).map(|((n, v), _)| format!("{} = {}", n.1, degrees(v)));
                 Piece::from(if want == "side" { sides.collect::<Vec<_>>() } else if want == "angles" { angles.collect() } else { sides.chain(angles).collect() }.join(", "))
             }).collect()

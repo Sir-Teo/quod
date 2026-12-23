@@ -23,7 +23,14 @@ pub fn plan(f: &mut Found) -> VecDeque<Task> {
     let mut out = VecDeque::new();
     for s in std::mem::take(&mut f.subjects) {
         match s {
-            Subject::Function(f, x) => out.extend([Task::Graph(f.clone(), x.clone()), Task::Properties(f.clone(), x.clone()), Task::Shape(f.clone(), x.clone()), Task::Calculus(f, x)]),
+            Subject::Function(g, x) => {
+                let g = quod_engine::arith::canon(&g);
+                // The answer to "plot x^2" is the picture itself
+                if !f.cards.iter().any(|c| c.id == "plot") {
+                    out.push_back(Task::Graph(g.clone(), x.clone()));
+                }
+                out.extend([Task::Properties(g.clone(), x.clone()), Task::Shape(g.clone(), x.clone()), Task::Calculus(g, x)]);
+            }
             Subject::Picture(e) => out.push_back(Task::Picture(e)),
             Subject::Number(e) => out.push_back(Task::Number(e)),
             Subject::Formula(e) => out.push_back(Task::Forms(e)),
@@ -67,7 +74,7 @@ fn forms(e: &Expr, brain: &mut dyn Brain) -> Vec<Row> {
         }
         if let Some(p) = check::equal(e, &v) {
             seen.push(v.clone());
-            out.push(Row::new(label, &v, if p.is_trivial() { Grade::EXACT } else { Grade::proved(&p) }));
+            out.push(Row::new(label, &v, Grade::exact_or_proved(&p)));
         }
     }
     out

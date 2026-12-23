@@ -22,7 +22,7 @@ fn graph(f: Found, e: &Expr, x: &Expr) -> Found {
 }
 fn proved_or(a: &Expr, b: &Expr, reason: &str) -> Option<(Grade, String)> {
     let p = check::equal(a, b)?;
-    Some((if p.is_trivial() { Grade::EXACT } else { Grade::proved(&p) }, reason.into()))
+    Some((Grade::exact_or_proved(&p), reason.into()))
 }
 
 // ---------- quadratics ----------
@@ -59,7 +59,12 @@ fn quadratics(t: &str) -> Option<Found> {
             steps.push(Step::new("Set it to zero and take the root", equals(&powi(&inside, 2), &r)));
             let z = neat(&sqrt(&r));
             let (u, w) = (neat(&sub(&h, &z)), neat(&add(&h, &z)));
-            rows.push(Row::new("Solutions", if u == w { format!("{x} = {u}") } else { format!("{x} = {u} or {x} = {w}") }, Grade::EXACT));
+            // Asked for the solutions, they come first
+            let v = if u == w { vec![u] } else { vec![u, w] };
+            rows.push(Row::new("Completed square", &p.answer.as_ref()?.value.clone()?, p.answer.as_ref()?.grade));
+            p.reading.text = format!("solutions of {f} = 0 by completing the square");
+            p = p.answer("Solutions", v.iter().map(|v| Piece::from(equals(&x, v))).collect(), Grade::EXACT, "The roots of the completed square, worked out exactly");
+            p.answer.as_mut()?.value = Some(Expr::list(v.iter().map(|v| Expr::list(vec![call("Rule", &[&x, v])])).collect()));
         }
         Some(graph(p.steps(steps).rows("properties", "What it shows", rows), &f, &x))
     }) {
@@ -336,8 +341,13 @@ fn values(t: &str, brain: &mut dyn Brain) -> Option<Result<Found, String>> {
         };
         let mut p = crate::adapt::from_engine(a, AREA, None);
         p.reading.text = format!("{whole} where {shown}");
-        p.reading.math = Some(whole);
+        p.reading.math = Some(whole.clone());
         let v = p.answer.as_ref().and_then(|a| a.lines.first().cloned())?;
+        if let Some(a) = p.answer.as_mut().filter(|a| !a.grade.is_badge()) {
+            if let Some(q) = a.value.as_ref().and_then(|v| check::arithmetic(&rules.iter().fold(whole.clone(), |e, (a, b)| e.subst_raw(a, b)), v)) {
+                (a.grade, a.reason, a.title) = (Grade::exact_or_proved(&q), "The checker worked it out again in exact arithmetic".into(), "Value".into());
+            }
+        }
         p.cards.retain(|c| c.id != "steps");
         Some(Ok(p.steps(vec![Step::new("Put the numbers in", Piece::from(raw(body, &rules))), Step::new("Work it out", v)])))
     };
@@ -369,7 +379,7 @@ fn values(t: &str, brain: &mut dyn Brain) -> Option<Result<Found, String>> {
         }
         // f(inverse(x)) = x confirms every branch
         let token = v.iter().map(|g| check::equal(&subst(&f, &x, g), &x)).collect::<Option<Vec<_>>>().and_then(check::Proof::all);
-        let (g, why) = token.map_or((Grade::CHECKED, "Found by solving y = f(x) for x"), |p| (Grade::proved(&p), "The checker proved that the function undoes its inverse"));
+        let (g, why) = token.map_or((Grade::CHECKED, "Found by solving y = f(x) for x"), |p| (Grade::exact_or_proved(&p), "The checker proved that the function undoes its inverse"));
         let mut p = Found::new(AREA, format!("inverse function of {f}")).answer("Inverse function", v.iter().map(Piece::from).collect(), g, why);
         p.answer.as_mut().unwrap().value = v.first().cloned();
         if v.len() > 1 {
@@ -608,7 +618,7 @@ fn vector_calculus(t: &str, brain: &mut dyn Brain) -> Option<Result<Found, Strin
         let g: Vec<Expr> = v.iter().map(|x| d(&f, x)).collect::<Option<_>>()?;
         let steps = v.iter().zip(&g).map(|(x, g)| Step::new(format!("Derivative by {x}, with the others held fixed"), g)).collect();
         let token = v.iter().zip(&g).map(|(x, g)| check::diff(&f, x).and_then(|d| check::equal(&d, g))).collect::<Option<Vec<_>>>().and_then(check::Proof::all);
-        let (grade, why) = token.map_or((Grade::CHECKED, "The partial derivatives, one for each variable"), |p| (Grade::proved(&p), "The checker proved every partial derivative"));
+        let (grade, why) = token.map_or((Grade::CHECKED, "The partial derivatives, one for each variable"), |p| (Grade::exact_or_proved(&p), "The checker proved every partial derivative"));
         let mut r = Found::new("calculus", format!("gradient of {f}"));
         let out = match c.get(1) {
             Some(p) => {

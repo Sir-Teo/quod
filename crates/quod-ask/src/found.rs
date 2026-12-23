@@ -29,7 +29,7 @@ pub type Reply = Option<Result<Found, String>>;
 
 impl Found {
     pub fn new(area: &'static str, read_as: impl Into<String>) -> Found {
-        Found { reading: Reading { area, text: read_as.into(), ..Default::default() }, answer: None, cards: vec![], subjects: vec![], related: vec![], code: None }
+        Found { reading: Reading { area, text: crate::page::plain(&read_as.into()), ..Default::default() }, answer: None, cards: vec![], subjects: vec![], related: vec![], code: None }
     }
     /// An answer worked out exactly with a standard formula or definition.
     pub fn exact(area: &'static str, read_as: impl Into<String>, title: &str, v: &Expr, reason: &str) -> Found {
@@ -126,7 +126,7 @@ pub fn neat(e: &Expr) -> Expr {
 }
 /// 2.5 as the exact 5/2
 pub fn undecimal(e: &Expr) -> Expr {
-    sp::map(e, &|t| if matches!(t.node(), quod_expr::Node::Dec(..)) { t.as_rat().map(Expr::rat) } else { None })
+    sp::map(e, &|t| if let quod_expr::Node::Dec(r, _) = t.node() { Some(Expr::rat(r.clone())) } else { None })
 }
 /// Short decimal digits, only where they add something to the exact form.
 pub fn decimal(v: &Expr, digits: usize) -> Option<String> {

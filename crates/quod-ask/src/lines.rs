@@ -211,7 +211,8 @@ fn straight(t: &str) -> Option<Result<Found, String>> {
             let (wx, wy) = (head.contains("x intercept") || head.contains("x and"), head.contains("y intercept"));
             let keep = |r: &&Row| if wx && !wy { r.label.contains("x-axis") } else if wy && !wx && !slope { r.label.contains("y-axis") } else { true };
             let v: Vec<Piece> = rows.iter().filter(keep).filter(|r| slope || r.label != "Slope").map(|r| Piece::from(format!("{}: {}", r.label, r.value.text))).collect();
-            Found::new(AREA, read("intercepts")).answer("Intercepts", v, Grade::EXACT, "Put zero for the other coordinate and solve")
+            let p = Found::new(AREA, read("intercepts")).answer("Intercepts", v, Grade::EXACT, "Put zero for the other coordinate and solve");
+            if wy && !wx && !slope && !l[1].is_int(0) { p.value(&neat(&neg(&div(&l[2], &l[1])))) } else { p }
         };
         let e = slope_form(&l);
         let p = p.rows("properties", "About this line", rows);
@@ -449,7 +450,7 @@ pub fn read(t: &str) -> Reply {
 }
 /// "intersection of y = 2x + 1 and y = 4 - x" as a system, for the evaluator
 pub fn meeting(t: &str) -> Option<Vec<Expr>> {
-    try_fit(t, &["(what|find|where) (is|are|do) (the) (point|points) (of) intersection|intersections (of|between) (the) (lines|curves|graphs|line) * and *", "where do|does (the) (lines|curves|graphs|line) * and * intersect|meet|cross", "where does (the) (line|curve) * intersect|meet|cross *"], |c| {
+    try_fit(t, &["(what|find|where) (is|are|do) (the) (point|points) (of) intersection|intersections (of|between) (the) (lines|curves|graphs|line) * and *", "(where) do|does (the) (lines|curves|graphs|line) * and * intersect|meet|cross", "where does (the) (line|curve) * intersect|meet|cross *"], |c| {
         let e = |t: &str| -> Option<Expr> {
             let e = math(t)?;
             match e.head_name() {

@@ -357,6 +357,10 @@ pub fn ball(e: &Expr, env: &[(Expr, Ball)], p: usize) -> Option<Ball> {
         }
         Node::Fn(h, a) => (h.as_sym()?.name(), a),
     };
+    // Searches call this very often, and they have to stop when the work they were given is done
+    if !quod_num::work::spend(20 * p as u64) {
+        return None;
+    }
     let b = |k: usize| ball(&a[k], env, p);
     // Sampling a function has no use for values beyond e^1000, and they are slow.
     let grow = |u: Ball| if !env.is_empty() && u.hi().shr(p) > quod_num::Int::from(1000) { None } else { u.exp() };

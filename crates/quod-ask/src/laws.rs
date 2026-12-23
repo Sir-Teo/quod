@@ -12,19 +12,19 @@ use quod_num::Rat;
 const Q: &[(&str, &str, &str)] = &[
     ("F", "force|net force", "N"), ("m", "mass", "kg"), ("a", "acceleration", "m/s^2"), ("G", "weight", "N"), ("Ek", "kinetic energy", "J"), ("Ep", "potential energy|gravitational potential energy", "J"),
     ("h", "height", "m"), ("p", "momentum", "kg*m/s"), ("W", "work|work done", "J"), ("d", "distance|displacement", "m"), ("t", "time", "s"), ("P", "power|electrical power|electric power", "W"), ("U", "voltage|potential difference", "V"),
-    ("I", "current|electric current", "A"), ("R", "resistance", "ohm"), ("rho", "density", "kg/m^3"), ("V", "volume", "m^3"), ("pr", "pressure", "Pa"), ("A", "area", "m^2"), ("v", "velocity|speed|final velocity|final speed", "m/s"),
-    ("u", "initial velocity|initial speed", "m/s"), ("E", "energy|rest energy", "J"), ("f", "frequency", "Hz"), ("l", "wavelength", "m"), ("T", "period", "s"), ("k", "spring constant", "N/m"), ("x", "extension|stretch|compression", "m"), ("Es", "elastic potential energy|spring energy", "J"),
+    ("i", "current|electric current", "A"), ("R", "resistance", "ohm"), ("rho", "density", "kg/m^3"), ("V", "volume", "m^3"), ("pr", "pressure", "Pa"), ("A", "area", "m^2"), ("v", "velocity|speed|final velocity|final speed", "m/s"),
+    ("u", "initial velocity|initial speed", "m/s"), ("En", "energy|rest energy", "J"), ("f", "frequency", "Hz"), ("l", "wavelength", "m"), ("T", "period", "s"), ("k", "spring constant", "N/m"), ("x", "extension|stretch|compression", "m"), ("Es", "elastic potential energy|spring energy", "J"),
     ("r", "radius", "m"), ("L", "length", "m"), ("Fc", "centripetal force", "N"), ("ac", "centripetal acceleration", "m/s^2"), ("n", "amount of substance|moles|amount", "mol"), ("Te", "temperature", "K"), ("C", "charge", "C"),
     ("Qh", "heat|heat energy", "J"), ("cs", "specific heat|specific heat capacity|heat capacity", "J/(kg*K)"), ("dT", "temperature change|change in temperature|temperature difference", "K"),
-    ("m1", "first mass", "kg"), ("m2", "second mass", "kg"), ("Fg", "gravitational force|gravitational attraction", "N"), ("ve", "escape velocity", "m/s"),
+    ("B", "body mass index|bmi", "kg/m^2"), ("m1", "first mass", "kg"), ("m2", "second mass", "kg"), ("Fg", "gravitational force|gravitational attraction", "N"), ("ve", "escape velocity", "m/s"),
 ];
 /// Name, equation, and the phrases that single the law out when the wanted quantity has several
 const LAWS: &[(&str, &str, &str, &str)] = &[
     ("Newton's second law", "F", "m a", ""), ("Weight", "G", "m g", ""), ("Kinetic energy", "Ek", "m v^2/2", ""), ("Potential energy near the ground", "Ep", "m g h", ""), ("Momentum", "p", "m v", ""), ("Work", "W", "F d", ""),
-    ("Power", "P", "W/t", ""), ("Electrical power", "P", "U I", ""), ("Ohm's law", "U", "I R", "ohm's law|ohms law"), ("Power in a resistor", "P", "I^2 R", ""), ("Power in a resistor", "P", "U^2/R", ""), ("Density", "rho", "m/V", ""), ("Pressure", "pr", "F/A", ""), ("Speed", "v", "d/t", ""),
-    ("Steady acceleration", "v", "u + a t", ""), ("Steady acceleration", "d", "u t + a t^2/2", ""), ("Steady acceleration", "v^2", "u^2 + 2 a d", ""), ("Steady acceleration from rest", "d", "a t^2/2", ""), ("Mass and energy", "E", "m c^2", ""), ("Energy of a photon", "E", "hP f", "photon"), ("Energy of a photon", "E", "hP c/l", "photon"),
+    ("Power", "P", "W/t", ""), ("Electrical power", "P", "U i", ""), ("Ohm's law", "U", "i R", "ohm's law|ohms law"), ("Power in a resistor", "P", "i^2 R", ""), ("Power in a resistor", "P", "U^2/R", ""), ("Density", "rho", "m/V", ""), ("Pressure", "pr", "F/A", ""), ("Speed", "v", "d/t", ""),
+    ("Steady acceleration", "v", "u + a t", ""), ("Steady acceleration", "d", "u t + a t^2/2", ""), ("Steady acceleration", "v^2", "u^2 + 2 a d", ""), ("Steady acceleration from rest", "d", "a t^2/2", ""), ("Mass and energy", "En", "m c^2", ""), ("Energy of a photon", "En", "hP f", "photon"), ("Energy of a photon", "En", "hP c/l", "photon"),
     ("Frequency and period", "f", "1/T", ""), ("Waves", "v", "f l", ""), ("Light waves", "c", "f l", "light"), ("Hooke's law", "F", "k x", "hooke's law|spring"), ("Energy of a spring", "Es", "k x^2/2", ""), ("Motion in a circle", "ac", "v^2/r", ""), ("Motion in a circle", "Fc", "m v^2/r", ""),
-    ("Period of a pendulum", "T", "2 Pi Sqrt[L/g]", "pendulum"), ("Ideal gas law", "pr V", "n Rg Te", "ideal gas"), ("Charge", "C", "I t", ""), ("Heating", "Qh", "m cs dT", ""), ("Law of gravitation", "Fg", "Gn m1 m2/d^2", ""), ("Escape velocity", "ve", "Sqrt[2 Gn m/r]", ""), ("Free fall from rest", "d", "g t^2/2", "fall|falls|falling|drop|dropped"), ("Free fall from rest", "v", "Sqrt[2 g h]", "fall|falls|falling|drop|dropped"),
+    ("Period of a pendulum", "T", "2 Pi Sqrt[L/g]", "pendulum"), ("Ideal gas law", "pr V", "n Rg Te", "ideal gas"), ("Charge", "C", "i t", ""), ("Heating", "Qh", "m cs dT", ""), ("Law of gravitation", "Fg", "Gn m1 m2/d^2", ""), ("Body mass index", "B", "m/h^2", "bmi|body mass index"), ("Escape velocity", "ve", "Sqrt[2 Gn m/r]", ""), ("Free fall from rest", "d", "g t^2/2", "fall|falls|falling|drop|dropped"), ("Free fall from rest", "v", "Sqrt[2 g h]", "fall|falls|falling|drop|dropped"),
 ];
 /// Constants that a law brings with it: symbol, SI value, how it is shown
 const FIXED: &[(&str, &str, &str)] = &[
@@ -117,11 +117,11 @@ fn law(t: &str) -> Option<Result<Found, String>> {
         None => (body, None),
     };
     let lo = t.to_lowercase();
-    let mut wants: Vec<(&(&str, &str, &str), String)> = vec![];
+    let mut wants: Vec<(&(&str, &str, &str), String, Option<&(&str, &str, &str, &str)>)> = vec![];
     for (p, n) in [("* of|with|for|if|when|given|on|needed|required|done|at|stored *", 0), ("how much * (does|is|has) *", 0), ("* *", 0)] {
         for c in fits(body, p) {
             if let Some(q) = quantity(c[n]) {
-                wants.push((q, c[1].into()));
+                wants.push((q, c[1].into(), None));
             }
         }
     }
@@ -131,23 +131,35 @@ fn law(t: &str) -> Option<Result<Found, String>> {
             if let Some(r) = lo.strip_prefix(p) {
                 let k = body.len().saturating_sub(r.len());
                 if let Some(q) = Q.iter().find(|q| q.0 == l.1.split(['^', ' ']).next().unwrap_or("")) {
-                    wants.push((q, body.get(k..).unwrap_or("").to_string()));
+                    wants.push((q, body.get(k..).unwrap_or("").to_string(), Some(l)));
                 }
             }
         }
     }
-    for (q, rest) in wants {
+    // F = m a, m = 5 kg, a = 3 m/s^2: the formula is given too
+    let first = body.char_indices().find(|(k, c)| c.is_ascii_digit() && body[..*k].trim_end().ends_with('='));
+    if let Some(k) = first.map(|f| body[..f.0].trim_end().trim_end_matches('=').trim_end()).and_then(|b| b.rfind([' ', ',']).map(|k| (k, b))) {
+        let (head, rest) = (body[..k.0].trim_end_matches([',', ' ']), &body[k.0..]);
+        let head = head.strip_suffix(" with").or(head.strip_suffix(" where")).or(head.strip_suffix(" if")).or(head.strip_suffix(" for")).unwrap_or(head);
+        let bare = |t: &str| t.chars().filter(|c| !matches!(c, ' ' | '*' | '·' | ',')).collect::<String>();
+        for l in LAWS.iter().filter(|l| bare(&format!("{}={}", l.1, l.2)) == bare(head)) {
+            if let Some(q) = Q.iter().find(|q| q.0 == l.1) {
+                wants.push((q, rest.trim_start_matches([',', ' ']).to_string(), Some(l)));
+            }
+        }
+    }
+    for (q, rest, force) in wants {
         let Some(g) = givens(&rest) else { continue };
         // The law whose other letters are exactly what is given
         let mut best: Option<(&(&str, &str, &str, &str), Vec<(String, Rat, String)>, &str)> = None;
-        for l in LAWS {
+        for l in LAWS.iter().filter(|l| force.is_none_or(|f| *f == **l)) {
             let e = equals(&formula(l.1), &formula(l.2));
             let vars: Vec<String> = e.variables().iter().map(|v| v.to_string()).filter(|v| !FIXED.iter().any(|f| f.0 == v)).collect();
-            if vars.len() != g.len() + 1 && !(l.0 == "Ohm's law" && vars.len() == g.len() + 1) {
+            if vars.len() != g.len() + 1 {
                 continue;
             }
             // Asked by a law's own name, the unknown is whatever is missing
-            let named = l.3.split('|').any(|p| !p.is_empty() && lo.contains(p));
+            let named = force.is_some() || l.3.split('|').any(|p| !p.is_empty() && lo.contains(p));
             let mut free: Vec<&String> = vars.iter().collect();
             let mut put = vec![];
             let fits = g.iter().all(|(n, v, d, s)| {
@@ -155,7 +167,7 @@ fn law(t: &str) -> Option<Result<Found, String>> {
                 hit.map(|k| put.push((free.remove(k).clone(), v.clone(), s.clone()))).is_some()
             });
             let [left] = &free[..] else { continue };
-            if !fits || !(left.as_str() == q.0 || same_kind(q.0, left) || named && lo.starts_with(l.3.split('|').next().unwrap_or("\0"))) {
+            if !fits || !(left.as_str() == q.0 || same_kind(q.0, left) || force.is_some()) {
                 continue;
             }
             // A law picked out by a phrase wins; one that needs a phrase does not come without it
@@ -187,7 +199,7 @@ fn law(t: &str) -> Option<Result<Found, String>> {
                 let c = units::convert(&Rat::one(), target.2, u)?.ok()?;
                 (neat(&quod_engine::arith::mul(&v, &Expr::rat(c.value))), c.to)
             }
-            None => (v.clone(), target.2.replace("ohm", "Ω")),
+            None => travel(&put, want).and_then(|u| Some((neat(&quod_engine::arith::mul(&v, &Expr::rat(units::convert(&Rat::one(), target.2, &u)?.ok()?.value))), u))).unwrap_or((v.clone(), target.2.replace("ohm", "Ω"))),
         };
         let measured = said.iter().any(|s| s.contains("measured"));
         let line = short(&shown, if measured { 5 } else { 10 });
@@ -212,11 +224,36 @@ fn law(t: &str) -> Option<Result<Found, String>> {
     }
     None
 }
+/// 120 km in 2 hours is a speed in km/h, 60 mph for 3 hours a distance in miles
+fn travel(put: &[(String, Rat, String)], want: &str) -> Option<String> {
+    let [a, b] = put else { return None };
+    let unit = |n: &str| [a, b].into_iter().find(|p| p.0 == n).map(|p| p.2.trim_start_matches(|c: char| c.is_ascii_digit() || matches!(c, '.' | ' ' | ',' | '-')));
+    let short = |u: &str| match u {
+        "hours" | "hour" | "hr" | "hrs" => "h".to_string(),
+        "seconds" | "second" | "sec" => "s".into(),
+        "minutes" | "minute" | "mins" => "min".into(),
+        "miles" | "mile" => "mi".into(),
+        "meters" | "metres" | "meter" | "metre" => "m".into(),
+        "kilometers" | "kilometres" => "km".into(),
+        u => u.into(),
+    };
+    let speed = |u: &str| match u {
+        "mph" => Some(("mi".to_string(), "h".to_string())),
+        "kph" => Some(("km".into(), "h".into())),
+        u => u.split_once('/').map(|(d, t)| (short(d), short(t))),
+    };
+    match want {
+        "v" => Some(format!("{}/{}", short(unit("d")?), short(unit("t")?))).map(|u| if u == "mi/h" { "mph".into() } else { u }),
+        "d" => speed(unit("v")?).map(|s| s.0).filter(|_| unit("t").is_some()),
+        "t" => speed(unit("v")?).map(|s| s.1).filter(|_| unit("d").is_some()),
+        _ => None,
+    }
+}
 /// Words that mean the same measure in different laws
 fn same_kind(a: &str, b: &str) -> bool {
-    const SAME: &[&[&str]] = &[&["d", "h", "x", "L", "l", "r"], &["F", "G", "Fc"], &["E", "Ek", "Ep", "Es", "W", "Qh"], &["m", "m1", "m2"], &["a", "ac"], &["v", "u"], &["T", "t"]];
+    const SAME: &[&[&str]] = &[&["d", "h", "x", "L", "l", "r"], &["F", "G", "Fc"], &["En", "Ek", "Ep", "Es", "W", "Qh"], &["m", "m1", "m2"], &["a", "ac"], &["v", "u"], &["T", "t"]];
     // Only lengths and masses may stand in for one another as given values
-    SAME[0].contains(&a) && SAME[0].contains(&b) && matches!((a, b), ("d", "h") | ("h", "d") | ("d", "x") | ("L", "l") | ("d", "r") | ("L", "r")) || SAME[3].contains(&a) && SAME[3].contains(&b) || SAME[5].contains(&a) && SAME[5].contains(&b) && a == "v" && b == "u"
+    (a, b) == ("G", "m") || SAME[0].contains(&a) && SAME[0].contains(&b) && matches!((a, b), ("d", "h") | ("h", "d") | ("d", "x") | ("L", "l") | ("d", "r") | ("L", "r")) || SAME[3].contains(&a) && SAME[3].contains(&b) || SAME[5].contains(&a) && SAME[5].contains(&b) && a == "v" && b == "u"
 }
 
 // ---------- half-lives ----------
@@ -306,7 +343,33 @@ fn decay(t: &str) -> Option<Result<Found, String>> {
         Some(Ok(p))
     })
 }
+/// What a scale would show elsewhere, from the table of the planets.
+fn elsewhere(t: &str) -> Option<Result<Found, String>> {
+    try_fit(t, &["(what|find) (is|would) (be) (the|my) weight (of) * on (the) (planet) *", "(what|find) (is) (the) weight on (the) (planet) * of (a|an) *", "(how) (much) (would|does|will) (a|an) * (person|object) weigh on (the) (planet) *", "(what) (would|does|will) (a|an) * (person|object) weigh on (the) (planet) *"], |c| {
+        let (what, body) = if measure(c[0].trim_end_matches(" person").trim_end_matches(" object")).is_some() { (c[0], c[1]) } else { (c[1], c[0]) };
+        let what = what.trim_end_matches(" person").trim_end_matches(" object");
+        let (m, d) = measure(what)?;
+        if d != "kg" {
+            return None;
+        }
+        let a = quod_facts::ask(&format!("surface gravity of {body}"))?.ok()?;
+        let g = a.value.as_ref().filter(|v| v.unit == "m/s^2")?.mid.clone();
+        let f = &m * &g;
+        let feels = &f / &Rat::parse("9.80665")?;
+        let n = |r: &Rat| short(&Expr::rat(r.clone()), 4);
+        let place = a.reading.trim_start_matches("surface gravity of ").to_string();
+        let mut p = crate::adapt::from_facts(a);
+        p.reading.text = format!("weight of {what} on {place}");
+        p = p.answer("Weight", vec![format!("{} N, what {} kg weigh on Earth", n(&f), n(&feels)).into()], Grade::DERIVED, "Worked out from the measured gravity at the surface");
+        p.answer.as_mut().unwrap().value = Some(Expr::rat(f));
+        p.reading.conventions.push("Weight is mass times gravity; Earth stands for the standard gravity, 9.80665 m/s^2".into());
+        Some(Ok(p.steps(vec![Step::new(format!("Mass times the gravity of {place}"), format!("{} * {} = {}", n(&m), n(&g), n(&(&m * &g))))])))
+    })
+}
 pub fn read(t: &str) -> Reply {
+    if let Some(r) = elsewhere(t) {
+        return Some(r);
+    }
     if t.to_lowercase().contains("half") || t.contains("left after") || t.contains("remain") {
         if let Some(r) = decay(t) {
             return Some(r);
@@ -335,6 +398,10 @@ mod tests {
             ("weight of 10 kg", "98.0665 N"),
             ("momentum of 3 kg at 4 m/s", "12 kg m/s"),
             ("ohm's law 12 V 4 ohm", "3 A"),
+            ("F = ma m=5 kg a=3 m/s^2", "15 N"),
+            ("body mass index 70 kg 1.75 m", "22.85714286 kg/m^2"),
+            ("speed if 120 km in 2 hours", "60 km/h"),
+            ("weight of 70 kg on Mars", "259.7 N, what 26.48 kg weigh on Earth"),
             ("current with voltage 12 V and resistance 4 ohm", "3 A"),
             ("pressure of 100 N on 2 m^2", "50 Pa"),
             ("density of 10 kg with volume 2 m^3", "5 kg/m^3"),
