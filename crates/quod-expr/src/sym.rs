@@ -78,6 +78,11 @@ impl Sym {
     pub fn id(self) -> usize {
         self.id as usize
     }
+    /// The symbol with this number, if there is one.
+    pub fn by_id(id: usize) -> Option<Sym> {
+        let n = index().read().unwrap_or_else(|e| e.into_inner()).1;
+        (id < n as usize).then_some(Sym { id: id as u32, serial: 0 })
+    }
     pub fn serial(self) -> u32 {
         self.serial
     }
@@ -156,4 +161,13 @@ symbols! {
     N "N", PRINT "Print", OUT "Out", HEAD "Head", TO_STRING "ToString", STRING_LENGTH "StringLength", LEAF_COUNT "LeafCount",
     EVENQ "EvenQ", ODDQ "OddQ", INTEGERQ "IntegerQ", NUMBERQ "NumberQ", QUANTITY "Quantity", AROUND "Around", SOURCED "Sourced",
     CONDITIONAL "ConditionalExpression", UNDEFINED "Undefined", FAILED "$Failed", HOLDPARTIAL "HoldFirst", LOCAL "Local$", LIMITS "Limit", SLOTS "Slots$",
+    REPEATED_NULL "RepeatedNull", LONGEST "Longest", SHORTEST "Shortest", PATTERN_SEQ "PatternSequence", ORDERLESS_SEQ "OrderlessPatternSequence",
+    OPTIONS_PATTERN "OptionsPattern", KEY_VALUE_PATTERN "KeyValuePattern", OPTION_VALUE "OptionValue", OPTIONS "Options", SET_OPTIONS "SetOptions", DEFAULT "Default",
+    UPSET_DELAYED "UpSetDelayed", TAGSET_DELAYED "TagSetDelayed", TAG_UNSET "TagUnset", UNSET "Unset", CLEAR_ALL "ClearAll", REMOVE "Remove",
+    CLEAR_ATTRIBUTES "ClearAttributes", PROTECT "Protect", UNPROTECT "Unprotect", MESSAGE_NAME "MessageName", PRE_INCREMENT "PreIncrement", PRE_DECREMENT "PreDecrement",
+    PRODUCT "Product", CHECK "Check", QUIET "Quiet", REPLACE "Replace", LATE "Late$", FIT "Fit$", FAIL "Fail$", NESTED "Nested$",
+    COMPOSITION "Composition", RIGHT_COMPOSITION "RightComposition", IDENTITY "Identity",
+    APPEND_TO "AppendTo", PREPEND_TO "PrependTo", ASSOCIATE_TO "AssociateTo", KEY_DROP_FROM "KeyDropFrom", PREPEND "Prepend", STRING_JOIN "StringJoin", KEY "Key",
+    MISSING "Missing", UP_TO "UpTo", NONE "None",
+    PRIMES "Primes", PIECEWISE "Piecewise", ASSUMPTIONS "$Assumptions",
 }

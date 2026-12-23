@@ -2,7 +2,7 @@
 use crate::arith::*;
 use crate::numeric;
 use quod_expr::{Expr, Node};
-use quod_num::{Int, Rat};
+use quod_num::{work, Int, Rat};
 use quod_poly::{factor as poly_factor, Poly};
 use std::collections::HashMap;
 
@@ -226,7 +226,7 @@ pub fn expand_size(e: &Expr) -> f64 {
 }
 pub fn expand(e: &Expr) -> Expr {
     // Too big to expand: leave it as it is, which is still equal.
-    if expand_size(e) > EXPAND_TERMS as f64 {
+    if work::stopped() || expand_size(e) > EXPAND_TERMS as f64 {
         return e.clone();
     }
     match e.head_name() {
@@ -303,6 +303,9 @@ fn search(p: &Poly) -> u64 {
 }
 thread_local!(static FACTOR_OK: std::cell::Cell<bool> = const { std::cell::Cell::new(true) });
 pub fn factor(e: &Expr) -> Expr {
+    if work::stopped() {
+        return e.clone();
+    }
     if e.args_of("List").is_some() || e.args_of("Equal").is_some() {
         return Expr::apply(s(e.head_name().unwrap()), e.args().iter().map(factor).collect());
     }
@@ -466,7 +469,7 @@ pub fn bareiss(mut m: Vec<Vec<Poly>>) -> Option<Poly> {
         for i in k + 1..n {
             for j in k + 1..n {
                 let t = m[i][j].mul(&m[k][k]).sub(&m[i][k].mul(&m[k][j]));
-                if !quod_num::work::spend(t.len() as u64 * 4 + 1) {
+                if !work::spend(t.len() as u64 * 4 + 1) {
                     return None;
                 }
                 m[i][j] = t.div_exact(&prev)?;
@@ -495,7 +498,7 @@ fn minors(m: &[Vec<Poly>]) -> Option<Poly> {
                 let e = &mut cur[(s | 1 << j) as usize];
                 *e = if (s >> (j + 1)).count_ones() % 2 == 1 { e.sub(&t) } else { e.add(&t) };
             }
-            if quod_num::work::stopped() {
+            if work::stopped() {
                 return None;
             }
         }
@@ -517,7 +520,7 @@ pub fn det_rational(m: &[Vec<Expr>]) -> Option<Expr> {
     }
     let d = if rows.len() <= 12 { minors(&rows)? } else { bareiss(rows)? };
     if d.len() > RESULT_TERMS {
-        quod_num::work::stop(&format!("The determinant has {} terms, more than the {RESULT_TERMS} Quod writes out", d.len()));
+        work::stop(&format!("The determinant has {} terms, more than the {RESULT_TERMS} Quod writes out", d.len()));
         return None;
     }
     let q = reduce(&(d, den));
@@ -577,6 +580,10 @@ pub fn to_sincos(e: &Expr) -> Expr {
 }
 /// Bottom-up rewriting; `g` returns None to leave a node unchanged.
 pub fn map(e: &Expr, g: &dyn Fn(&Expr) -> Option<Expr>) -> Expr {
+    // Everything here gives an equal expression, so a stopped computation may leave any part as it is.
+    if !work::spend(20) {
+        return e.clone();
+    }
     let e = match e.node() {
         Node::Fn(h, a) => {
             let v: Vec<Expr> = a.iter().map(|t| map(t, g)).collect();
@@ -735,7 +742,7 @@ fn double_angle(e: &Expr) -> Expr {
     })
 }
 pub fn simplify(e: &Expr) -> Expr {
-    if e.is_atom() {
+    if e.is_atom() || work::stopped() {
         return e.clone();
     }
     let args: Vec<Expr> = e.args().iter().map(simplify).collect();
@@ -890,7 +897,7 @@ mod tests {
         assert!(full && r.args().len() == 2, "{r}");
         let (r, full) = f("(x+y)^16 + x y + 1", 1_000_000_000);
         assert!(!full && r.args().len() == 19, "{r}");
-        // One variable is quick at any size that is met here
-        assert!(f("x^40 - 1", 1_000).1);
+        // One variable pays as it goes, and is quick at any size that is met here
+        assert!(f("x^40 - 1", 10_000).1);
     }
 }

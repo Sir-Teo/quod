@@ -160,6 +160,12 @@ fn prec(h: &str) -> Option<(&'static str, u32)> {
         "CompoundExpression" => ("; ", 10),
         "Set" => (" = ", 40),
         "SetDelayed" => (" := ", 40),
+        "UpSet" => (" ^= ", 40),
+        "UpSetDelayed" => (" ^:= ", 40),
+        "AddTo" => (" += ", 100),
+        "SubtractFrom" => (" -= ", 100),
+        "TimesBy" => (" *= ", 100),
+        "DivideBy" => (" /= ", 100),
         "ReplaceAll" => (" /. ", 110),
         "ReplaceRepeated" => (" //. ", 110),
         "Rule" => (" -> ", 120),
@@ -200,7 +206,7 @@ fn write(e: &Expr, min: u32, out: &mut String, most: usize) {
         match j {
             Job::Text(t) => out.push_str(&t),
             Job::Expr(e, min) => {
-                let p = parts(&e, &mut now);
+                let p = parts(&e, &mut now, most);
                 if p < min {
                     out.push('(');
                     todo.push(text(")"));
@@ -210,8 +216,8 @@ fn write(e: &Expr, min: u32, out: &mut String, most: usize) {
         }
     }
 }
-/// Split one level of `e` into jobs. The result is its precedence: below what its place needs, it goes in brackets.
-fn parts(e: &Expr, o: &mut Vec<Job>) -> u32 {
+/// Split one level of `e` into jobs; of numbers longer than `most` only the beginning. The result is its precedence: below what its place needs, it goes in brackets.
+fn parts(e: &Expr, o: &mut Vec<Job>, most: usize) -> u32 {
     const ATOM: u32 = 1000;
     let seq = |a: &[Expr], o: &mut Vec<Job>| {
         for (i, x) in a.iter().enumerate() {
@@ -223,11 +229,11 @@ fn parts(e: &Expr, o: &mut Vec<Job>) -> u32 {
     };
     let (h, a) = match e.node() {
         Node::Int(n) => {
-            o.push(text(n.to_string()));
+            o.push(text(n.leading_text(most + 1)));
             return if n.is_neg() { 310 } else { ATOM };
         }
         Node::Rat(r) => {
-            o.push(text(r.to_string()));
+            o.push(text(if r.is_int() { r.num().leading_text(most + 1) } else { format!("{}/{}", r.num().leading_text(most + 1), r.den().leading_text(most + 1)) }));
             return if r.is_neg() { 310 } else { 400 };
         }
         Node::Real(x) => {
@@ -323,6 +329,7 @@ fn parts(e: &Expr, o: &mut Vec<Job>) -> u32 {
             o.push(Job::Expr(a[0].clone(), 230));
             return 230;
         }
+        ("Slot", 1) if a[0].as_str().is_some_and(plain_name) => o.push(text(format!("#{}", a[0].as_str().unwrap()))),
         ("Slot" | "SlotSequence", 1) if a[0].as_int().is_some_and(|n| !n.is_neg()) => {
             o.push(text(if name == "Slot" { "#" } else { "##" }));
             if !a[0].is_int(1) {
@@ -333,6 +340,10 @@ fn parts(e: &Expr, o: &mut Vec<Job>) -> u32 {
             o.push(Job::Expr(a[0].clone(), 91));
             o.push(text(" & "));
             return 90;
+        }
+        ("MessageName", 2) if a[0].as_sym().is_some() && a[1].as_str().is_some_and(plain_name) => {
+            o.push(Job::Expr(a[0].clone(), 0));
+            o.push(text(format!("::{}", a[1].as_str().unwrap())));
         }
         ("Part", 2..) => {
             o.push(Job::Expr(a[0].clone(), 700));
@@ -345,7 +356,77 @@ fn parts(e: &Expr, o: &mut Vec<Job>) -> u32 {
             o.push(text(&"___"[..n + 1]));
             seq(a, o);
         }
-        ("Pattern", 2) if matches!(a[1].head_name(), Some("Blank" | "BlankSequence" | "BlankNullSequence")) => {
+        ("Association", _) => {
+            o.push(text("<|"));
+            seq(a, o);
+            o.push(text("|>"));
+        }
+        ("Span", 2 | 3) => {
+            for (i, x) in a.iter().enumerate() {
+                if i > 0 {
+                    o.push(text(" ;; "));
+                }
+                o.push(Job::Expr(x.clone(), 306));
+            }
+            return 305;
+        }
+        ("Repeated" | "RepeatedNull", 1) => {
+            o.push(Job::Expr(a[0].clone(), 171));
+            // The space keeps `1 ..` and `x_. ..` apart from the numbers and patterns they would otherwise become.
+            o.push(text(if name == "Repeated" { " .." } else { " ..." }));
+            return 170;
+        }
+        ("Optional", 1) if bare(&a[0]) => {
+            o.push(Job::Expr(a[0].clone(), 0));
+            o.push(text("."));
+        }
+        ("Optional", 2) if a[0].as_sym().is_none() => {
+            o.push(Job::Expr(a[0].clone(), 151));
+            o.push(text(":"));
+            o.push(Job::Expr(a[1].clone(), 151));
+            return 150;
+        }
+        ("PatternTest", 2) => {
+            o.push(Job::Expr(a[0].clone(), 681));
+            // A call needs brackets here: x_?f[y] is something else.
+            let own = a[1].as_sym().is_some();
+            o.push(text(if own { "?" } else { "?(" }));
+            o.push(Job::Expr(a[1].clone(), 0));
+            if !own {
+                o.push(text(")"));
+            }
+            return 680;
+        }
+        ("Unset", 1) => {
+            o.push(Job::Expr(a[0].clone(), 41));
+            o.push(text(" =. "));
+            return 40;
+        }
+        ("Increment" | "Decrement", 1) => {
+            o.push(Job::Expr(a[0].clone(), 661));
+            o.push(text(if name == "Increment" { "++" } else { "--" }));
+            return 660;
+        }
+        ("PreIncrement" | "PreDecrement", 1) => {
+            o.push(text(if name == "PreIncrement" { "++" } else { "--" }));
+            o.push(Job::Expr(a[0].clone(), 661));
+            return 659;
+        }
+        ("TagSet" | "TagSetDelayed", 3) if a[0].as_sym().is_some() => {
+            o.push(Job::Expr(a[0].clone(), 1000));
+            o.push(text(" /: "));
+            o.push(Job::Expr(a[1].clone(), 41));
+            o.push(text(if name == "TagSet" { " = " } else { " := " }));
+            o.push(Job::Expr(a[2].clone(), 40));
+            return 40;
+        }
+        ("Pattern", 2) if a[0].as_sym().is_some() && !matches!(a[1].head_name(), Some("Blank" | "BlankSequence" | "BlankNullSequence")) => {
+            o.push(Job::Expr(a[0].clone(), 1000));
+            o.push(text(":"));
+            o.push(Job::Expr(a[1].clone(), 151));
+            return 150;
+        }
+        ("Pattern", 2) if a[0].as_sym().is_some() && matches!(a[1].head_name(), Some("Blank" | "BlankSequence" | "BlankNullSequence")) => {
             o.push(Job::Expr(a[0].clone(), 0));
             o.push(Job::Expr(a[1].clone(), 0));
         }
@@ -366,6 +447,15 @@ fn parts(e: &Expr, o: &mut Vec<Job>) -> u32 {
         }
     }
     ATOM
+}
+/// Can this be written after `#`?
+fn plain_name(s: &str) -> bool {
+    s.starts_with(char::is_alphabetic) && s.chars().all(|c| c.is_ascii_alphanumeric())
+}
+/// `_` or `x_`, after which a dot says that it may be left out.
+fn bare(p: &Expr) -> bool {
+    let blank = |p: &Expr| p.args_of("Blank").is_some_and(|a| a.is_empty());
+    blank(p) || p.args_of("Pattern").is_some_and(|a| a.len() == 2 && a[0].as_sym().is_some() && blank(&a[1]))
 }
 /// Plain `head[args]` text for expressions so deep that finding the nicest order of their terms at every level would
 /// take too long.

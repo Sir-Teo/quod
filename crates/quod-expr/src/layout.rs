@@ -1,7 +1,7 @@
 //! Two-dimensional math layout, rendered to MathML (browsers) or TeX (papers).
 use crate::print::{abs_term, dec_text, display_terms, fraction_parts, is_negative, real_text};
 use crate::{Expr, Node};
-use quod_num::Rat;
+use quod_num::{Int, Rat};
 
 /// A small box language for typeset math.
 #[derive(Clone, Debug)]
@@ -74,16 +74,25 @@ fn range(e: &Expr) -> (MBox, Option<(MBox, MBox)>) {
         _ => (lay(e, 500), None),
     }
 }
+/// A number that is not negative, cut like a formula that is too large.
+fn num(n: &Int) -> MBox {
+    let mut t = n.leading_text(LONGEST + 1);
+    if t.len() > LONGEST {
+        t.truncate(LONGEST);
+        t.push('…');
+    }
+    Num(t)
+}
 /// Precedences: 0 anything, 310 sum, 400 product, 500 tight, 590 power base.
 fn lay(e: &Expr, min: u32) -> MBox {
     let wrap = |p: u32, b: MBox| if p < min { paren(b) } else { b };
     let (h, a) = match e.node() {
         Node::Int(n) => {
-            let b = Num(n.abs().to_string());
+            let b = num(&n.abs());
             return if n.is_neg() { wrap(310, Row(vec![op("−"), b])) } else { b };
         }
         Node::Rat(r) => {
-            let f = Frac(Box::new(Num(r.num().abs().to_string())), Box::new(Num(r.den().to_string())));
+            let f = Frac(Box::new(num(&r.num().abs())), Box::new(num(r.den())));
             return if r.is_neg() { wrap(310, Row(vec![op("−"), f])) } else { wrap(450, f) };
         }
         Node::Real(_) | Node::Dec(..) => {
@@ -161,7 +170,7 @@ fn lay(e: &Expr, min: u32) -> MBox {
                     return Sqrt(Box::new(lay(b, 0)));
                 }
                 if r.num().is_one() && !r.is_int() {
-                    return Root(Box::new(lay(b, 0)), Box::new(Num(r.den().to_string())));
+                    return Root(Box::new(lay(b, 0)), Box::new(num(r.den())));
                 }
                 if let (Some(f), true, [arg]) = (b.head_name().and_then(fname), r.is_int(), b.args()) {
                     if f != "Γ" {
@@ -277,8 +286,9 @@ fn lay(e: &Expr, min: u32) -> MBox {
 /// stack or take forever, and nobody could read the result.
 const DEEPEST: u32 = 250;
 const LARGEST: u64 = 200_000;
+const LONGEST: usize = 1 << 18;
 pub fn layout(e: &Expr) -> MBox {
-    if e.depth() > DEEPEST || e.size() > LARGEST { Text(e.text(1 << 20).0) } else { lay(e, 0) }
+    if e.depth() > DEEPEST || e.size() > LARGEST { Text(e.text(LONGEST).0) } else { lay(e, 0) }
 }
 
 fn esc(s: &str) -> String {

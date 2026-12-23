@@ -14,10 +14,11 @@
 //!
 //! Conventions follow Mathematica, including the side from which branch cuts are continuous. Where
 //! they are disputed (`Zeta[s, a]` with a <= 0, 0^0) the answer is a refusal.
+#![forbid(unsafe_code)]
 // Constants such as 3.1416 are deliberate upper bounds.
 #![allow(clippy::approx_constant)]
+mod ball;
 mod bessel;
-mod complex;
 mod decimal;
 mod exact;
 mod expint;
@@ -25,20 +26,16 @@ mod expr;
 mod fast;
 mod gamma;
 mod hyper;
-mod mag;
 mod misc;
-mod real;
 
-pub use complex::Complex;
+pub use ball::{bernoulli, budget_left, catalan, euler_gamma, exhausted, ln2, pi, prec, with_budget, with_prec, zeta3, Complex, Mag, Real};
 pub use decimal::{decimal, decimal_expr, format, Decimal};
 pub use exact::exact;
 pub use expr::eval_expr;
 pub use fast::{fast, Fast};
-pub use mag::Mag;
-pub use real::{bernoulli, budget_left, catalan, euler_gamma, exhausted, ln2, pi, prec, with_budget, with_prec, zeta3, Real};
 
 use bessel::{airy, bessel, Airy, Kind};
-use quod_num::{Ball, Rat};
+use quod_num::{work, Ball, Rat};
 use std::fmt;
 
 type C = Complex;
@@ -248,6 +245,22 @@ pub const DEFAULT_BUDGET: u64 = 5_000_000_000;
 pub fn eval(name: &str, args: &[Arg], digits: usize) -> Result<Enclosure, Why> {
     eval_with_budget(name, args, digits, DEFAULT_BUDGET)
 }
+/// The function on boxes of complex numbers, to the working precision of the meter: a box with every value it takes there,
+/// or `None` where nothing is known, as beside a pole.
+pub fn enclose(name: &str, args: &[Complex]) -> Option<Complex> {
+    let f = info(name).filter(|f| f.arity.contains(&args.len()))?;
+    if !args.iter().all(|x| x.is_finite()) {
+        return None;
+    }
+    // Poles, and arguments that must be whole, are known by the same rules as for a single value.
+    let boxes: Vec<_> = args.iter().map(|x| move |_| Some(x.clone())).collect();
+    let points: Vec<Arg> = args.iter().zip(&boxes).map(|(x, b)| exact_arg(x).unwrap_or(Arg::Refine(b))).collect();
+    if let Some(r) = check_call(f, &points, 1).ok()? {
+        return Some(Complex::real(Real::rat(&r)));
+    }
+    let v = call(f.name, args);
+    (v.is_finite() && !work::stopped()).then_some(v)
+}
 pub fn eval_with_budget(name: &str, args: &[Arg], digits: usize, budget: u64) -> Result<Enclosure, Why> {
     with_budget(budget, || eval_here(name, args, digits))
 }
@@ -276,7 +289,10 @@ fn eval_here(name: &str, args: &[Arg], digits: usize) -> Result<Enclosure, Why> 
         let v: Vec<C> = args.iter().map(|a| a.get()).collect();
         if v.iter().all(|x| x.is_finite()) { call(f.name, &v) } else { C::unknown() }
     });
+    // Numbers of more than 2^50 bits are unknown to the arithmetic, and arguments this large are what leads to them.
+    let huge = args.iter().any(|a| a.get().abs_up().log2() > 40.0);
     r.map_err(|e| match e {
+        Why::Undecided(_) if huge => Why::TooBig,
         Why::Undecided(_) => Why::Undecided(format!("I could not pin down this value of {}: the arguments may sit on a pole, a zero or a branch cut, or be too extreme for my methods.", f.name)),
         e => e,
     })
@@ -290,9 +306,6 @@ pub(crate) fn refine(digits: usize, fixed: bool, method: &'static str, f: impl F
     let mut best: Option<(f64, C)> = None;
     for round in 0..40 {
         let v = with_prec(p, &f);
-        if real::too_big() {
-            return Err(Why::TooBig);
-        }
         if exhausted() {
             // The value itself is still a proved enclosure if it is finite, but not to `digits`.
             return Err(Why::Budget);

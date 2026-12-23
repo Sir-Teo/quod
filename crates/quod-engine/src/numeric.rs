@@ -165,6 +165,10 @@ pub fn eval(e: &Expr, env: &[(Expr, C)]) -> Option<C> {
         ("If", 2 | 3) => {
             return eval(if truth(&a[0], env)? { &a[1] } else { a.get(2)? }, env);
         }
+        ("Which", _) => {
+            let k = a.chunks_exact(2).map(|p| truth(&p[0], env)).position(|t| t != Some(false))?;
+            return truth(&a[2 * k], env).and_then(|_| eval(&a[2 * k + 1], env));
+        }
         ("Max" | "Min", _) => {
             let mut it = a.iter().map(|x| real_at(x, env));
             let first = it.next()??;
@@ -203,6 +207,9 @@ pub fn eval(e: &Expr, env: &[(Expr, C)]) -> Option<C> {
         "Sinh" => if real { c(x.re.sinh(), 0.0) } else { sinh(x) },
         "Cosh" => if real { c(x.re.cosh(), 0.0) } else { cosh(x) },
         "Tanh" => if real { c(x.re.tanh(), 0.0) } else { sinh(x).mul(cosh(x).inv()) },
+        "Sech" => cosh(x).inv(),
+        "Csch" => sinh(x).inv(),
+        "Coth" => cosh(x).mul(sinh(x).inv()),
         "ArcSin" => if real && x.re.abs() <= 1.0 { c(x.re.asin(), 0.0) } else { asinh(x.mul(i)).mul(c(0.0, -1.0)) },
         "ArcCos" => if real && x.re.abs() <= 1.0 { c(x.re.acos(), 0.0) } else {
             c(PI / 2.0, 0.0).add(asinh(x.mul(i)).mul(i))
@@ -217,6 +224,7 @@ pub fn eval(e: &Expr, env: &[(Expr, C)]) -> Option<C> {
         "Erf" if real => c(erf(x.re), 0.0),
         "Gamma" if real => c(gamma(x.re), 0.0),
         "Factorial" if real => c(gamma(x.re + 1.0), 0.0),
+        "Cbrt" if real => c(x.re.cbrt(), 0.0),
         "Sign" if real => c(if x.re == 0.0 { 0.0 } else { x.re.signum() }, 0.0),
         "Floor" if real => c(x.re.floor(), 0.0),
         "Ceiling" if real => c(x.re.ceil(), 0.0),
@@ -327,13 +335,13 @@ pub fn complex_expr(v: C) -> Expr {
 pub fn supported_at_all(e: &Expr) -> bool {
     !e.any(&mut |t| {
         t.head_name().is_some_and(|h| {
-            !supported(h) && !matches!(h, "Plus" | "Times" | "Power" | "If" | "Max" | "Min" | "Mod" | "Binomial" | "Gamma" | "Factorial" | "Sign" | "Floor" | "Ceiling"
+            !supported(h) && !matches!(h, "Plus" | "Times" | "Power" | "If" | "Max" | "Min" | "Mod" | "Binomial" | "Gamma" | "Factorial" | "Sign" | "Cbrt" | "Floor" | "Ceiling"
                 | "Round" | "Re" | "Im" | "Conjugate" | "Less" | "LessEqual" | "Greater" | "GreaterEqual" | "And" | "Or" | "Not")
         })
     })
 }
 pub fn supported(h: &str) -> bool {
-    matches!(h, "Sin" | "Cos" | "Tan" | "Cot" | "Sec" | "Csc" | "ArcSin" | "ArcCos" | "ArcTan" | "Sinh" | "Cosh" | "Tanh"
+    matches!(h, "Sin" | "Cos" | "Tan" | "Cot" | "Sec" | "Csc" | "ArcSin" | "ArcCos" | "ArcTan" | "Sinh" | "Cosh" | "Tanh" | "Sech" | "Csch" | "Coth"
         | "ArcSinh" | "ArcCosh" | "ArcTanh" | "Log" | "Exp" | "Sqrt" | "Erf" | "Abs")
 }
 
@@ -396,12 +404,15 @@ pub fn ball(e: &Expr, env: &[(Expr, Ball)], p: usize) -> Option<Ball> {
         ("ArcTan", 1) => Some(b(0)?.atan()),
         ("ArcSin", 1) => b(0)?.asin(),
         ("ArcCos", 1) => b(0)?.acos(),
-        ("Sinh" | "Cosh" | "Tanh", 1) => {
+        ("Sinh" | "Cosh" | "Tanh" | "Sech" | "Csch" | "Coth", 1) => {
             let x = b(0)?;
             let (u, v) = (grow(x.clone())?, grow(x.neg())?);
             match h {
                 "Sinh" => Some(u.sub(&v).mul(&half)),
                 "Cosh" => Some(u.add(&v).mul(&half)),
+                "Sech" => u.add(&v).mul(&half).inv(),
+                "Csch" => u.sub(&v).mul(&half).inv(),
+                "Coth" => u.add(&v).div(&u.sub(&v)),
                 _ => u.sub(&v).div(&u.add(&v)),
             }
         }

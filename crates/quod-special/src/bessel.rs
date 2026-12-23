@@ -5,8 +5,8 @@
 //! reached with the continuation formulas DLMF 10.11 and 10.34.
 use crate::gamma::{gamma, harmonic, rgamma};
 use crate::hyper::{pfq, touches_int, u_star};
-use crate::mag::Mag;
-use crate::real::*;
+use crate::Mag;
+use crate::ball::*;
 use crate::{exhausted, prec, Complex, Real};
 
 type C = Complex;

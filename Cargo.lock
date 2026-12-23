@@ -22,6 +22,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "quod-bridge"
+version = "0.1.0"
+dependencies = [
+ "quod-check",
+ "quod-code",
+ "quod-engine",
+ "quod-expr",
+ "quod-integrate",
+ "quod-kernel",
+ "quod-num",
+ "quod-special",
+]
+
+[[package]]
 name = "quod-check"
 version = "0.1.0"
 dependencies = [
@@ -35,8 +49,10 @@ name = "quod-cli"
 version = "0.1.0"
 dependencies = [
  "quod-ask",
+ "quod-bridge",
  "quod-engine",
  "quod-expr",
+ "quod-kernel",
 ]
 
 [[package]]
@@ -98,7 +114,9 @@ dependencies = [
  "quod-code",
  "quod-expr",
  "quod-num",
+ "quod-numeric",
  "quod-poly",
+ "quod-special",
 ]
 
 [[package]]

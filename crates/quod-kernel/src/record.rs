@@ -1,10 +1,10 @@
 //! The one kind of result every screen shows: command line, notebook, answer page, link.
-use crate::eval::Kernel;
+use crate::language::eval::Kernel;
 use crate::prov::{Basis, Cond, Prov, Val, Why};
-use crate::registry::Imp;
+use crate::registry::{attr, Imp};
 use crate::Refusal;
 use quod_check::Proof;
-use quod_expr::{flag, wire, Expr, Source};
+use quod_expr::{flag, sym, wire, Expr, Source};
 use quod_num::work;
 use std::sync::Arc;
 
@@ -50,8 +50,14 @@ impl Step {
         self
     }
 }
+fn shown(p: &Prov, v: &Expr) -> Vec<Cond> {
+    let mut seen = std::collections::HashSet::new();
+    let p = p.whole();
+    let open = |c: &Cond| c.call.as_ref().is_some_and(|f| v.contains(f));
+    p.conds().iter().filter(|c| c.why != Why::Number && !open(c)).map(|c| Cond::new(c.pred.clone(), c.why)).filter(|c| seen.insert(c.clone())).collect()
+}
 /// `Record::show` cuts values that are longer than this many bytes, and says so.
-const SHOWN: usize = 1 << 20;
+const SHOWN: usize = 1 << 18;
 #[derive(Clone, Debug)]
 #[must_use]
 pub struct Record {
@@ -76,12 +82,14 @@ impl Record {
     pub fn value(&self) -> Result<&Expr, &Refusal> {
         self.value.as_ref()
     }
+    /// What the value needs. A call that stands for itself because a test could not be decided needs nothing: evaluated
+    /// later, it is decided then.
     pub fn conditions(&self) -> Vec<Cond> {
-        self.prov.whole().conds().to_vec()
+        self.value.as_ref().map_or(vec![], |v| shown(&self.prov, v))
     }
     /// What element `k` of a list needs.
     pub fn conditions_of(&self, k: usize) -> Vec<Cond> {
-        self.prov.part(k).whole().conds().to_vec()
+        self.value.as_ref().ok().and_then(|v| v.at(k)).map_or(vec![], |v| shown(&self.prov.part(k), &v))
     }
     pub fn sources(&self) -> Vec<Arc<Source>> {
         let mut v = self.prov.whole().sources().to_vec();
@@ -128,7 +136,6 @@ impl Record {
             Basis::Certified => Grade::Certified,
             _ if v.flags() & flag::INEXACT != 0 => Grade::Checked,
             Basis::Exact if self.proved => Grade::Proved,
-            Basis::Exact if *v == self.reading && !v.is_atom() => Grade::NoClaim,
             Basis::Exact => Grade::Exact,
         }
     }
@@ -141,7 +148,7 @@ impl Record {
             }
         };
         let all = self.conditions();
-        let c = |w: &[Why]| -> Vec<String> { all.iter().filter(|c| w.contains(&c.why)).map(|c| c.pred.to_string()).collect() };
+        let c = |w: &[Why]| -> Vec<String> { all.iter().filter(|c| w.contains(&c.why)).map(|c| c.pred.text(SHOWN).0).collect() };
         for (label, v) in [("valid when", c(&[Why::Rewrite, Why::Assumed])), ("taking", c(&[Why::Default, Why::Undecided]))] {
             if !v.is_empty() {
                 s += &format!("\n  {label}  {}", v.join(",  "));
@@ -248,9 +255,19 @@ impl Kernel {
     }
     /// Is part of the question still there: a search that found nothing, or a function that had nothing to say?
     fn unanswered(&self, question: &Expr, v: &Expr) -> bool {
-        let head = question.head_sym().filter(|s| v.head_sym() == Some(*s) && !v.is_list());
-        head.is_some_and(|s| self.reg.get(s).is_none_or(|f| f.numeric.is_some()))
-            || v.any(&mut |t| t.head_sym().and_then(|s| self.reg.get(s)).is_some_and(|f| matches!(f.imp, Imp::Search(..))))
+        // What is asked for, without what is done before.
+        let mut q = question;
+        while let (Some(sym::ASSUMING | sym::COMPOUND | sym::MODULE | sym::WITH | sym::BLOCK | sym::SET), [.., last]) | (Some(sym::CATCH | sym::EVALUATE), [last]) = (q.head_sym(), q.args()) {
+            q = last;
+        }
+        let half = |e: &Expr| matches!(e.args_if(sym::POWER), Some([_, x]) if *x == Expr::frac(1, 2));
+        let same = q.head_sym().filter(|s| v.head_sym() == Some(*s)).is_some_and(|s| match self.reg.get(s) {
+            None => true,
+            // Sums, products and powers are values, and may have become simpler. So may the angle of a sine.
+            Some(f) => crate::cx::is_branch(s) || s != sym::POWER && f.attrs & attr::CANONICAL == 0 && matches!(f.imp, Imp::Run(..) | Imp::Parts(_)) && (f.attrs & attr::NUMERIC == 0 || v.leaves() >= q.leaves()),
+        });
+        same || !v.is_atom() && q == v || q.head_sym() == Some(sym::SQRT) && half(v)
+            || v.any(&mut |t| t.head_sym().is_some_and(|s| self.reg.searches(s)))
     }
     /// Collect the lines of explanations from now on, or stop doing so.
     pub fn explain(&mut self, on: bool) {

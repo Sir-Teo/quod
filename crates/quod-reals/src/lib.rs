@@ -12,6 +12,7 @@
 //!
 //! Work is limited by [`budget::with_budget`]; running out gives a refusal, never a hang.
 //! No threads, clocks or files: the library builds for wasm32-unknown-unknown.
+#![forbid(unsafe_code)]
 #![allow(clippy::should_implement_trait, clippy::type_complexity, clippy::manual_is_multiple_of, clippy::needless_range_loop)]
 pub mod budget;
 pub mod modp;

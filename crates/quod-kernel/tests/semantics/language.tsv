@@ -1,0 +1,147 @@
+# Evaluation, definitions, scoping, control and patterns. How to read this: ../semantics.rs
+hold1		Hold[x + 1]	x=2	Hold[x+1]
+holdeval		Hold[3, x]	x=2	Hold[Evaluate[x+1],x]
+releasehold		3	x=2	ReleaseHold[Hold[x+1]]
+seqsplice		g[a, b, c, d]	g[a,Sequence[b,c],d]
+seqset		{1, 2, 3}	s=Sequence[1,2]	{s,3}
+listable		{q[1, a], q[2, b]}	SetAttributes[q,Listable]	q[{1,2},{a,b}]
+orderless		o[a, b, c]	SetAttributes[o,Orderless]	o[c,a,b]
+flatorderless		p[a, b, c]	SetAttributes[p,{Flat,Orderless}]	p[c,p[a,b]]
+oneident		k[a, p[b, c]]	SetAttributes[p,{Flat,OneIdentity}]	p[a,b,c]/.p[x_,y_]:>k[x,y]
+holdfirst		hf[y, 4]	SetAttributes[hf,HoldFirst]	y=3	z=4	hf[y,z]
+holdallcomplete		hc[Evaluate[y], Sequence[1, 2]]	SetAttributes[hc,HoldAllComplete]	y=3	hc[Evaluate[y],Sequence[1,2]]
+unevaluated		3	Length[Unevaluated[1+2+3]]
+evalhead		g[1]	f=g	f[1]
+delayed_vs_set		{6, 3}	a=1	f[x_]:=a x	h[x_]=a x	a=2	{f[3],h[3]}
+specificity		{zero, int, gen}	f[x_]:=gen	f[0]:=zero	f[x_Integer]:=int	{f[0],f[2],f[a]}
+nested_def		4	mk[n_]:=(g[x_]:=x+n)	mk[3]	g[1]
+cond_flag		1	f[x_]:=1/;flag	r=f[2]	flag=True	r
+cond_unflag		f[2]	flag=True	f[x_]:=1/;flag	r:=f[2]	r	flag=False	r
+upvalue		9	area[sq[s_]]^:=s^2	area[sq[3]]
+tagset		7	c1/:c1+c2=7	c1+c2
+tagset_plus		z + m[3]	m/:m[a_]+m[b_]:=m[a+b]	m[1]+m[2]+z
+subvalue		{1, 2}	f[a_][b_]:={a,b}	f[1][2]
+redefine		2	f[x_]:=1	f[x_]:=2	f[0]
+renamed_pat		2	f[x_]:=1	f[y_]:=2	f[0]
+optional		{{1, 5}, {1, 2}}	f[x_,n_:5]:={x,n}	{f[1],f[1,2]}
+default		{a, 0}	f[x_+y_.]:={x,y}	f[a]
+seqpat		{{1, 2}, 3}	f[x__,y_]:={{x},y}	f[1,2,3]
+nullseq		{0, 2}	f[x___]:=Length[{x}]	{f[],f[a,b]}
+alternatives		True	MatchQ[2.5,_Integer|_Real]
+except		{a, b}	Cases[{1,a,2,b},Except[_Integer]]
+pattest		{2, 3, 5, 7}	Cases[Range[10],_?PrimeQ]
+repeatname		True	MatchQ[{a,b,a},{x_,_,x_}]
+condrule		{1, 2, big, big}	{1,2,3,4}/.x_Integer/;x>2:>big
+orderpat		b + d	a+b+c/.a+c->d
+orderless_pat		{a, 1}	SetAttributes[o,Orderless]	o[1,a]/.o[x_Symbol,y_Integer]:>{x,y}
+flat_seq		w[a, e, d]	SetAttributes[w,Flat]	w[a,b,c,d]/.w[b,c]->e
+flatord_two		True	SetAttributes[fo,{Flat,Orderless,OneIdentity}]	MatchQ[fo[1,a,2,b],fo[x_,y_]/;And[FreeQ[{x},Symbol],Length[x]==2,Length[y]==2]]
+repeated		True	MatchQ[{1,1,1},{1..}]
+ruleorder		{b, a}	{a,b}/.{a->b,b->a}
+replall_once		f[a]	a/.a->f[a]
+reprep		x	f[f[f[x]]]//.f[y_]:>y
+rule_whole		{{3, 4}, {1, 2}}	{{1,2},{3,4}}/.{a_,b_}:>{b,a}
+module		7	x=5	Module[{x=1},x=x+1;x]+x
+module_distinct		False	u[]:=Module[{t},t]	u[]===u[]
+module_hold		True	f[]:=Module[{t=3},Hold[t]]	MatchQ[f[],Hold[_Symbol]]
+module_recur		5	f[n_]:=Module[{t=n},If[n>0,f[n-1]];t]	f[5]
+module_escape		{3, 2}	mk[]:=Module[{c=0},Function[c=c+1;c]]	p=mk[]	q=mk[]	p[];p[];q[];{p[],q[]}
+module_rule		11	f[a_]:=Module[{t},g[t_]:=t+a;g[1]]	f[10]
+block		9	x=1	f:=x	Block[{x=9},f]
+block_ret		Hold[x]	x=1	Block[{x=9},Hold[x]]
+block_unset		2	x=1	Block[{x},x+1]
+with		Hold[2 + 1]	With[{x=2},Hold[x+1]]
+with_inner		5	With[{x=2},Function[y,x+y]][3]
+capture		1 + y	Function[{x},Function[{y},x+y]][y][1]
+capture_module		1 + y	f[x_]:=Module[{y=1},x+y]	f[y]
+capture_table		{1, 2}	f[x_]:=Table[x,{i,2}]	f[i]
+capture_with		1 + b	f[a_]:=With[{b=1},a+b]	f[b]
+dyn_table		{1, 4, 9}	g:=i^2	Table[g,{i,3}]
+do_sum		55	s=0	Do[s+=i,{i,10}];s
+table_dep		{{{1, 1}}, {{2, 1}, {2, 2}}}	Table[{i,j},{i,2},{j,i}]
+slot_nested		10	(#+(#^2&[3]))&[1]
+slotseq		f[a, b, a]	f[##,#1]&[a,b]
+pure_hold		Hold[2]	Hold[#]&[1+1]
+return_f		{pos, neg}	f[x_]:=(If[x>0,Return[pos]];neg)	{f[1],f[-1]}
+return_loop		4	f[n_]:=Do[If[i^2>n,Return[i]],{i,100}]	f[10]
+throw		4	Catch[Do[If[i>3,Throw[i]],{i,10}]]
+break		5	k=0	While[True,k++;If[k==5,Break[]]];k
+continue		{1, 3, 5}	l={}	Do[If[EvenQ[i],Continue[]];l=Append[l,i],{i,6}];l
+which		b	Which[1>2,a,2>1,b]
+ifundecided		If[q > 1, a, b]	If[q>1,a,b]
+if4		c	If[q>1,a,b,c]
+whichnull		Null	Which[False,1]
+incr		{5, 7, 7}	i=5	{i++,++i,i}
+chain		6	a=b=3	a+b
+self		1	x=x+1	1
+fn_stale		{6, 2}	f[x_]:=x+k	v={f[1],2}	k=5	v
+freeq		False	FreeQ[a+b x,x]
+and_short		z	False&&(z=1;True)	z
+infrecur		REFUSED	f[x_]:=f[x]+1	f[1]
+infloop		REFUSED	While[True]
+deep_cond		5000	f[0]=0	f[n_/;n>0]:=f[n-1]+1	f[5000]
+deep_condcall		True	f[0]=True	f[n_/;f[n-1]]:=True	f[2000]
+mutual		False	ev[0]=True	od[0]=False	ev[n_]:=od[n-1]	od[n_]:=ev[n-1]	ev[30001]
+mem		20000	f[n_]:=f[n]=f[n-1]+1	f[0]=0	f[20000]
+clear		f[2]	f[x_]:=1	Clear[f]	f[2]
+unset		x	x=4	x=.	x
+switch		b	Switch[3,_Symbol,a,_Integer,b]
+for		4	For[i=0,i<4,i++,0];i
+matchq_hold		True	MatchQ[Hold[1+1],Hold[_Plus]]
+sameqmany		False	SameQ[a,a,b]
+s1		{1, 2}	f[x_]:=x/;TrueQ[on]	v={f[1],f[2]}	on=True	v
+s4		g[b, a]	SetAttributes[g,Orderless]	v=g[b,a]	ClearAll[g]	g[b,a]
+s5		{g[1], g[2]}	v=g[{1,2}]	SetAttributes[g,Listable]	v
+s6		2	y=z;z=1	y	z=2	y
+s7		2	y:=z	z=1	y	z=2	y
+s8		4	v=Hold[x]	x=4	ReleaseHold[v]
+s9		f[3]	t=Block[{x},f[x]]	x=3	t
+s10		{5, 6}	l={a,a+1}	Block[{a=5},l]
+s11		{a, a + 1}	l={a,a+1}	Block[{a=5},l];l
+s12		a^2	f[a]	f[x_]:=x^2	f[a]
+s13		2	e=If[c>1,2,3]	c=5	e
+v13		0	f[n_]:=n^2;f[7]=0	Table[f[i],{i,20}][[7]]
+v19		100	i=100;Table[i,{i,20}];i
+v20		210	k=0;Table[k=k+i,{i,20}][[20]]
+u1		1	x=1	Catch[Block[{x=2},Throw[x]]];x
+u2		9	i=9	Catch[Do[Throw[i],{i,3}]];i
+u3		1	f[]:=Module[{t=1},Return[t];2]	f[]
+u4		1	x=1	Block[{x=2},1/0;Foo[]];x
+u5		3	Catch[Map[If[#>2,Throw[#],#]&,{1,2,3,4}]]
+u6		4	f[x_]:=Module[{r=0},Do[If[k==x,r=k;Break[]],{k,10}];r]	f[4]
+u7		5	f[x_]:=Catch[g[x]]	g[x_]:=Throw[x+1]	f[1]+f[2]
+u8		a	Module[{a=1,b=a},b]
+u9		2	With[{x=1},With[{x=x+1},x]]
+u10		REFUSED	f[x_]:=(x=5)	f[3]
+u11		3628800	Module[{f},f[0]=1;f[n_]:=n f[n-1];f[10]]
+u12		{1, 2}	f[n_]:=Module[{g},g[k_]:=If[k==0,n,g[k-1]];g[3]]	{f[1],f[2]}
+u13		{2, 4, 6}	f[n_]:=Table[i n,{i,3}]	f[2]
+u14		y^2	f[n_]:=n/.x->y	f[x^2]
+u15		1	f[x_]:=x/.{x->1}	f[a]
+u16		{1, 9, 3}	f[x_]:={1,2,3}/.x:>9	f[2]
+u17		9	g[f_,x_]:=f[x]	g[#^2&,3]
+u18		Sin[Cos[x]]	comp[f_,g_]:=f[g[#]]&	comp[Sin,Cos][x]
+u19		3	Function[{x,y},x+y][1,2]
+u20		{11, 12, 13}	Table[Function[x,x+i][10],{i,3}]
+u21		12	fs=Table[With[{i=i},(#+i)&],{i,3}]	fs[[2]][10]
+u23		6	f[{a_,b_},c_]:=a+b+c	f[{1,2},3]
+u24		{1, 1, 2}	f[x_List]:=1;f[_]:=2	{f[{1}],f[Range[100]],f[a]}
+u25		True	MatchQ[Range[100],{__Integer}]
+u26		1	Range[100]/.{x_,y___}:>x
+u27		{2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21}	Range[20]/.x_Integer:>x+1
+u28		{same, diff, same}	f[x_,x_]:=same;f[_,_]:=diff	{f[1,1],f[1,2],f[Range[3],{1,2,3}]}
+mem1		REFUSED	Table[0,{10^10}];1
+throw1		REFUSED	1+Throw[5]
+throw2		5	1+Catch[Throw[4]]
+open1		{f[u],False}	f[x_]:=2/;x>3	r=f[u]	{r,EvenQ[r]}
+open2		{Indeterminate,True,2}	f[x_]:=2/;x>3	r=EvenQ[f[u]]	s=f[u]	u=5	{r,EvenQ[f[u]],s}
+open3		{True,False}	r=EvenQ[If[u>3,2,1]]	u=5	s=r	u=1	{s,EvenQ[If[u>3,2,1]]}
+open4		True	r=If[u>3,2,1]===2	u=5	r
+lit1		{Indeterminate,1}	f[0]=1	f[x_]:=2*x	r=f[u]	u=0	{r,f[u]}
+lit2		{6,6}	f[0]=1	f[x_]:=2*x	r=f[u]	u=3	{r,f[u]}
+lit3		{Indeterminate,1}	f[{0,x_}]:=1	f[x_]:=2	r=f[{u,1}]	u=0	{r,f[{u,1}]}
+lit4		{Indeterminate,2}	f[Except[0]]:=1	f[x_]:=2	r=f[u]	u=0	{r,f[u]}
+lit5		Indeterminate	g[5]=1	g[x_]:=2	h[x_]:=5/;x>3	h[x_]:=7	r=g[h[u]]	u=4	r
+do1		3	s=0;Do[s=s+1,3];s
+and0		{True,False}	{And[],Or[]}
+relh		g[1,2]	g[ReleaseHold[Hold[1,2]]]

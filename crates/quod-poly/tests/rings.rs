@@ -75,3 +75,37 @@ fn a_stopped_ring_operation_is_never_an_answer() {
     }
     assert!(stopped > 10 && finished > 10, "{stopped} {finished}");
 }
+/// The packed product, and gcds from values at a large number, against what they have to be.
+#[test]
+fn products_and_gcds() {
+    use quod_num::Rat;
+    use quod_poly::Poly;
+    let mut s = 7u64;
+    let mut next = |n: u64| {
+        s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        (s >> 33) % n
+    };
+    let mut poly = |terms: usize, vars: u64, deg: u64, size: i64| {
+        (0..terms).fold(Poly::zero(), |p, _| {
+            let m = (0..vars).map(|_| next(deg + 1) as u32).collect();
+            p.plus(Poly::term(m, Rat::frac(next(2 * size as u64) as i64 - size, 1 + next(4) as i64)))
+        })
+    };
+    for k in 0..60 {
+        let (vars, deg, size) = (1 + k % 5, [2, 3, 40, 100_000][k as usize % 4], [5, 1 << 20, 1 << 61][k as usize % 3]);
+        let (a, b, c) = (poly(14, vars, deg, size), poly(12, vars, deg, size), poly(13, vars, deg, size));
+        // Small enough to go term by term, and too long for that.
+        let slow = a.terms().fold(Poly::zero(), |s, (m, x)| s.plus(b.mul_term(m, x)));
+        assert_eq!(a.mul(&b), slow);
+        assert_eq!(a.add(&c).mul(&b), slow.add(&c.mul(&b)));
+        if deg <= 3 {
+            let (a, b, g) = (poly(4, vars, 2, 9), poly(4, vars, 2, 9), poly(3, vars, 2, 9));
+            if a.is_zero() || b.is_zero() || g.is_zero() {
+                continue;
+            }
+            let h = a.mul(&g).gcd(&b.mul(&g));
+            assert!(h.div_exact(&g).is_some() && a.mul(&g).div_exact(&h).is_some() && b.mul(&g).div_exact(&h).is_some());
+            assert!(a.mul(&g).div_exact(&h).unwrap().gcd(&b.mul(&g).div_exact(&h).unwrap()).is_one());
+        }
+    }
+}

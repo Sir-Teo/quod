@@ -1,0 +1,111 @@
+//! What the kernel and the old engine owe each other: the stop button, values of names, conditions as expressions.
+use quod_expr::parse;
+use quod_kernel::Kernel;
+use quod_num::work::Limits;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+fn on_a_big_stack(f: fn()) {
+    std::thread::Builder::new().stack_size(256 << 20).spawn(f).unwrap().join().unwrap();
+}
+fn kernel() -> Kernel {
+    Kernel::new(quod_bridge::registry(&[]).unwrap())
+}
+#[test]
+fn the_stop_button_works_inside_the_old_engine() {
+    on_a_big_stack(|| {
+        let mut k = kernel();
+        let mut slow = vec![];
+        for q in [
+            "FactorInteger[(10^45+9)(10^47+63)(10^51+121)]",
+            "Factor[Expand[(x^40+3x^7+1)(x^41-5x^3+7)(x^43+x+1)]]",
+            "Integrate[Sin[x^3+1]^5 Exp[x^2]/(x^7+x+1)^3,x]",
+            "Integrate[Sqrt[x^5+x+1]/(x^3+Log[x+7]),{x,1,300}]",
+            "Det[Table[a^(i j)+b^i-c^j+d i j,{i,9},{j,9}]]",
+            "GroebnerBasis[{x^5+y^4+z^3-1,x^3+y^3+z^2-1,x^4+y z^3-x},{x,y,z}]",
+            "Solve[{x^5+y^4==3,x^3 y^3+y^2==x+1},{x,y}]",
+            "Sum[Sin[k]/k^2,{k,1,10000000}]",
+            "PrimePi[10^12]",
+            "Expand[(a+b+c+d+f+g)^40]",
+            "Simplify[Expand[(Sin[x]+Cos[y]+Tan[z]+x y)^14]]",
+            "Series[Exp[Sin[x+x^2]]/(1+x+x^5)^3,{x,0,90}]",
+            "Limit[(Sin[x]^3-Tan[x]^3+Exp[x^2]-1)/(x Log[1+x]-ArcTan[x^2]),x->0]",
+            "Inverse[Table[1/(a+i b+j^2 c),{i,7},{j,7}]]",
+            "Eigenvalues[Table[1/(i+j)+i^j,{i,14},{j,14}]]",
+            "LinearSolve[Table[x^(i j)+i,{i,9},{j,9}],Range[9]]",
+            "NSolve[x^140+3 x^7+x-1==0,x]",
+            "Solve[x^12+a x^5+b x+1==0,x]",
+            "DSolve[y''[x]+x^3 y'[x]+Sin[x] y[x]==Exp[x],y[x],x]",
+            "NIntegrate[Sin[1000 x^2]/Sqrt[x],{x,0,40}]",
+            "Sum[(k^9+3k+1)/(k^12+k^5+7),{k,1,n}]",
+            "D[Sin[Cos[Tan[Exp[x^2]+x]]],{x,9}]",
+            "Factor[Expand[(x^6+y^5+z^3+1)(x^7-y^4 z+2)(x y z+x^5+3)]]",
+            "Reduce[x^9-x^5+x^2>1/3,x]",
+            "Table[Integrate[x^k Exp[x]/(x^2+k),x],{k,1,60}]",
+            "Plot[Sum[Sin[k x]/k,{k,1,300}],{x,0,7}]",
+        ] {
+            let stop = Arc::new(AtomicBool::new(false));
+            let (press, e) = (stop.clone(), parse(q).unwrap());
+            let watch = std::thread::spawn(move || {
+                std::thread::sleep(Duration::from_millis(150));
+                press.store(true, Ordering::Relaxed);
+                Instant::now()
+            });
+            let _ = k.answer(&e, Limits { cancel: Some(stop), ..Default::default() });
+            let done = Instant::now();
+            let late = done.saturating_duration_since(watch.join().unwrap());
+            // Many tests share the machine; what counts is that nothing runs to its end.
+            if late > Duration::from_secs(1) {
+                slow.push(format!("{q} went on for {late:?}"));
+            }
+        }
+        assert!(slow.is_empty(), "{}", slow.join("\n"));
+    });
+}
+#[test]
+fn values_and_conditions_cross_the_bridge() {
+    on_a_big_stack(|| {
+        // These evaluate their arguments, so nothing is left to integrate over. Better no answer than one for 5.
+        for q in ["x = 5; Integrate[x^2, {x, 0, 1}]", "x = 5; Solve[x^2 == 4, x]", "x = 5; D[x^2, x]", "x = 5; Limit[x^2, x -> 3]", "x = 5; Series[Sin[x], {x, 0, 3}]",
+            "x = 5; TangentLine[x^2, x, 1]", "x = 5; GroebnerBasis[{x + 1}, {x}]", "x = 5; CharacteristicPolynomial[{{1, 2}, {3, 4}}, x]"] {
+            assert_eq!(kernel().answer(&parse(q).unwrap(), Limits::default()).value().unwrap_err().text, "5 is not a variable", "{q}");
+        }
+        // These take them as they were typed, and the answer speaks about the name.
+        for q in ["x = 5; FindRoot[Cos[x] == x, {x, 1}]", "x = 5; FunctionDomain[Sqrt[x], x]"] {
+            assert!(kernel().answer(&parse(q).unwrap(), Limits::default()).value().unwrap_err().text.starts_with("x has the value 5 already"), "{q}");
+        }
+        for (q, value, conditions) in [
+            // A function of the user is evaluated by the kernel, also deep inside.
+            ("f[t_] := t^3; D[f[x], x]", "3 x^2", vec![]),
+            ("f[t_] := t^3; Integrate[f[x], {x, 0, 2}]", "4", vec![]),
+            ("f[t_] := Sqrt[t]; FunctionDomain[f[x], x]", "x >= 0", vec![]),
+            ("a = 3; Solve[x^2 == a^2, x]", "{{x -> -3}, {x -> 3}}", vec![]),
+            // The variable is a name of its own, whatever it is outside.
+            ("x = 5; Sum[x^2, {x, 1, 3}]", "14", vec![]),
+            ("x = 5; Table[x^2, {x, 3}]; x", "5", vec![]),
+            // Conditions are expressions.
+            ("Product[k, {k, 1, n}]", "n!", vec!["n >= 1", "Element[n, Integers]"]),
+            ("Sum[k, {k, a, b}] /. {a -> 1, b -> 5/2}", "Indeterminate", vec![]),
+            ("Sum[k, {k, 1, n}] /. n -> 10", "55", vec![]),
+            ("Solve[a x == b, x]", "{{x -> b/a}}", vec!["a != 0"]),
+            ("D[Floor[x], x]", "0", vec!["!Element[x, Integers]"]),
+            // An integral does not depend on single points, or on what was not known about its variable. It does depend on a
+            // whole interval, and an antiderivative speaks about each point.
+            ("Integrate[x/x, {x, -1, 1}]", "2", vec![]),
+            ("Integrate[x/x, x]", "x", vec!["x != 0"]),
+            ("Integrate[a/a, {x, 0, 1}]", "1", vec!["a != 0"]),
+            ("Integrate[Floor[x]/Floor[x], {x, 0, 2}]", "2", vec!["Floor[x] != 0"]),
+            ("NIntegrate[If[x > 0, 1, 0], {x, -1, 1}]", "1.", vec![]),
+            ("Product[Sin[x/k]/(x/k), {k, 1, 3, 2}]", "3 Sin[x] Sin[x/3]/x^2", vec![]),
+        ] {
+            let mut k = kernel();
+            let r = k.answer(&parse(q).unwrap(), Limits::default());
+            let want = parse(value).unwrap();
+            let want = k.answer(&want, Limits::default());
+            assert_eq!(r.value().ok(), want.value().ok(), "{q}");
+            let given: Vec<String> = r.conditions().iter().map(|c| c.pred.to_string()).collect();
+            assert_eq!(given, conditions, "{q}");
+        }
+    });
+}

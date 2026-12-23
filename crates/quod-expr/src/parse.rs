@@ -29,6 +29,8 @@ const OPS: &[&str] = &[
     "++", "--", "+=", "-=", "*=", "/=", "<>", "[[", "[", "]", "{", "}", "(", ")", "+", "-", "*", "/", "^", "=", "<",
     ">", "!", "&", "|", ",", ";", "@", "?", "'", ".", ":", "_",
 ];
+/// Operators that only programs have, tried before `OPS`. Longer ones first.
+const CODE: &[&str] = &["^:=", "//@", "<->", "|->", "...", "..", "=.", "^=", "/:", "<|", "|>", ";;", "@*", "/*", "**", "~~", "~", "::"];
 
 struct Lexer<'a> {
     s: &'a [char],
@@ -61,7 +63,7 @@ impl Lexer<'_> {
             self.i += 1;
         }
         let head = if self.peek(0).is_alphabetic() { self.ident() } else { String::new() };
-        let opt = n == 1 && head.is_empty() && self.peek(0) == '.' && !self.peek(1).is_ascii_digit();
+        let opt = n == 1 && head.is_empty() && self.peek(0) == '.' && self.peek(1) != '.' && !self.peek(1).is_ascii_digit();
         if opt {
             self.i += 1;
         }
@@ -116,15 +118,11 @@ impl Lexer<'_> {
                 }
                 if self.peek(0) == '\\' {
                     self.i += 1;
-                    out.push(match self.peek(0) {
-                        'n' => '\n',
-                        't' => '\t',
-                        x => x,
-                    });
+                    self.escape(&mut out)?;
                 } else {
                     out.push(self.peek(0));
+                    self.i += 1;
                 }
-                self.i += 1;
             }
             self.i += 1;
             return Ok(Tok::Str(out));
@@ -154,6 +152,9 @@ impl Lexer<'_> {
             let seq = self.peek(0) == '#';
             if seq {
                 self.i += 1;
+            } else if !self.math && self.peek(0).is_alphabetic() {
+                // #name is the value of the key "name"
+                return Ok(Tok::Slot(Expr::call("Slot", vec![Expr::str(self.ident())])));
             }
             let mut n = 0i64;
             let mut any = false;
@@ -179,6 +180,19 @@ impl Lexer<'_> {
             '≥' => Some(Tok::Op(">=")),
             '≠' => Some(Tok::Op("!=")),
             '→' => Some(Tok::Op("->")),
+            _ if self.math => None,
+            'ⅇ' => Some(Tok::Id("E".into())),
+            'ⅈ' => Some(Tok::Id("I".into())),
+            '°' => Some(Tok::Id("Degree".into())),
+            '⧴' => Some(Tok::Op(":>")),
+            '↦' => Some(Tok::Op("|->")),
+            '⩵' => Some(Tok::Op("==")),
+            '∧' => Some(Tok::Op("&&")),
+            '∨' => Some(Tok::Op("||")),
+            '¬' => Some(Tok::Op("!")),
+            '∈' => Some(Tok::Op("∈")),
+            '⟨' => Some(Tok::Op("<|")),
+            '⟩' => Some(Tok::Op("|>")),
             _ => None,
         };
         if let Some(t) = uni {
@@ -206,6 +220,9 @@ impl Lexer<'_> {
         if c == '_' && !self.math {
             return Ok(self.blanks(String::new()));
         }
+        if c == '\\' && self.peek(1) == '[' && !self.math {
+            return self.named();
+        }
         if c.is_alphabetic() || c == '$' && !self.math {
             let id = self.ident();
             if self.peek(0) == '_' && !self.math {
@@ -213,14 +230,15 @@ impl Lexer<'_> {
             }
             return Ok(Tok::Id(id));
         }
-        for op in OPS {
+        let code = if self.math { &[] } else { CODE };
+        for op in code.iter().chain(OPS) {
             let o: Vec<char> = op.chars().collect();
             if self.s[self.i..].starts_with(&o) {
                 if self.math && matches!(*op, "[[" | "." | ":" | "//" | "++" | "--" | "&" | "||") {
                     continue;
                 }
                 // x/.5 is a division, not a replacement
-                if *op == "/." && self.peek(2).is_ascii_digit() {
+                if matches!(*op, "/." | "=.") && self.peek(2).is_ascii_digit() {
                     continue;
                 }
                 self.i += o.len();
@@ -234,10 +252,76 @@ impl Lexer<'_> {
         }
         self.err(format!("I don't recognize the character “{c}”"))
     }
+    /// What follows a backslash in a string.
+    fn escape(&mut self, out: &mut String) -> R<()> {
+        let c = self.peek(0);
+        let digits = |k: usize, n: usize, base: u32| {
+            let t: String = (k..k + n).map(|j| self.peek(j)).collect();
+            u32::from_str_radix(&t, base).ok().filter(|_| t.chars().all(|c| c.is_digit(base))).and_then(char::from_u32)
+        };
+        let (n, x) = match c {
+            'n' => (1, Some('\n')),
+            't' => (1, Some('\t')),
+            'r' => (1, Some('\r')),
+            'b' => (1, Some('\u{8}')),
+            'f' => (1, Some('\u{c}')),
+            // The line goes on after a break.
+            '\n' => {
+                self.i += 1;
+                return Ok(());
+            }
+            ':' => (5, digits(1, 4, 16)),
+            '.' => (3, digits(1, 2, 16)),
+            '|' => (7, digits(1, 6, 16)),
+            '0'..='7' if digits(0, 3, 8).is_some() => (3, digits(0, 3, 8)),
+            '[' => {
+                let (c, n) = self.character()?;
+                out.push(c);
+                self.i += n;
+                return Ok(());
+            }
+            // `\"` and `\\`. A letter would lose its backslash, and "\d" in a regular expression would mean a d.
+            c if !c.is_alphanumeric() => (1, Some(c)),
+            _ => (1, None),
+        };
+        let Some(x) = x else { return self.err(format!("\\{c} is not a character. Write \\\\ for a backslash")) };
+        out.push(x);
+        self.i += n;
+        Ok(())
+    }
+    /// `[Alpha]` of `\[Alpha]`: the character, and how much was read.
+    fn character(&self) -> R<(char, usize)> {
+        let name: String = self.s[self.i + 1..].iter().take_while(|c| c.is_ascii_alphanumeric()).collect();
+        let n = name.len() + 2;
+        match CHARACTERS.iter().find(|c| c.0 == name) {
+            Some((_, c)) if self.peek(n - 1) == ']' => Ok((*c, n)),
+            _ => self.err(format!("I don't know the character “\\[{name}]”")),
+        }
+    }
+    /// `\[Name]` outside a string: read as the character it stands for.
+    fn named(&mut self) -> R<Tok> {
+        self.i += 1;
+        let (c, n) = self.character()?;
+        self.i -= 1;
+        // One character in place of the name, so that it can be part of a longer one such as \[Alpha]1.
+        let rest: Vec<char> = std::iter::once(c).chain(self.s[self.i + 1 + n..].iter().take_while(|c| c.is_alphanumeric() || **c == '$').copied()).collect();
+        let mut inner = Lexer { s: &rest, i: 0, math: false, open: 0 };
+        let t = inner.token()?;
+        self.i += n + inner.i;
+        if let Tok::Id(name) = &t {
+            if self.peek(0) == '_' {
+                return Ok(self.blanks(name.clone()));
+            }
+        }
+        Ok(t)
+    }
     fn number(&mut self) -> R<Tok> {
         let st = self.i;
         while self.peek(0).is_ascii_digit() {
             self.i += 1;
+        }
+        if !self.math && self.peek(0) == '^' && self.peek(1) == '^' {
+            return self.based(st);
         }
         let mut t: String = self.s[st..self.i].iter().collect();
         if self.math && t.len() > 1 && t.starts_with('0') {
@@ -262,6 +346,23 @@ impl Lexer<'_> {
             }
         }
         t.extend(&self.s[whole..self.i]);
+        // 1.5` is a machine number, 1.5`20 one with 20 digits
+        let mut digits = None;
+        if !self.math && self.peek(0) == '`' {
+            self.i += 1;
+            if self.peek(0) == '`' {
+                return self.err("Write 1.5`20 for a number with 20 digits. The form with two marks is not supported");
+            }
+            let n: String = self.s[self.i..].iter().take_while(|c| c.is_ascii_digit()).collect();
+            self.i += n.len();
+            if !n.is_empty() {
+                digits = n.parse::<u32>().ok().filter(|n| (1..=1_000_000).contains(n));
+                if digits.is_none() {
+                    return self.err("A number can have 1 to 1000000 digits");
+                }
+            }
+            real = true;
+        }
         let mut exp = 0i64;
         let sci = if self.peek(0) == '*' && self.peek(1) == '^' {
             2
@@ -290,10 +391,45 @@ impl Lexer<'_> {
         }
         let r = Rat::parse(t.trim_end_matches('.')).ok_or(ParseError { msg: "Unreadable number".into(), pos: st })?;
         let r = r * Rat::from(10).pow(exp);
+        if let Some(n) = digits {
+            return Ok(Tok::Num(Expr::dec(r, n)));
+        }
         // Typed decimals such as 0.1 are exact in math mode: a student means one tenth.
-        Ok(Tok::Num(if real && !self.math { Expr::real(r.to_f64()) } else { Expr::rat(r) }))
+        if !real || self.math {
+            return Ok(Tok::Num(Expr::rat(r)));
+        }
+        let x = r.to_f64();
+        // More digits than a machine number holds are kept. 1.5*^400 fits into none, but it is a number with as many digits.
+        let digits = t.trim_start_matches(['0', '.']).bytes().filter(|b| *b != b'.').count();
+        Ok(Tok::Num(if r.is_zero() || x.is_normal() && digits <= 17 { Expr::real(x) } else { Expr::dec(r, digits.clamp(15, 1 << 20) as u32) }))
+    }
+    /// 16^^ff
+    fn based(&mut self, st: usize) -> R<Tok> {
+        let base: String = self.s[st..self.i].iter().collect();
+        let Some(b) = base.parse::<u32>().ok().filter(|b| (2..=36).contains(b)) else { return self.err("The base of a number has to be from 2 to 36") };
+        self.i += 2;
+        let from = self.i;
+        while self.peek(0).is_ascii_alphanumeric() {
+            self.i += 1;
+        }
+        let digits: Option<Vec<u32>> = self.s[from..self.i].iter().map(|c| c.to_digit(b)).collect();
+        match digits {
+            // Horner's rule takes time in the square of the length; nobody types this many digits.
+            Some(v) if !v.is_empty() && v.len() <= 100_000 => Ok(Tok::Num(Expr::int(v.iter().fold(Int::from(0), |n, d| n * Int::from(b as i64) + Int::from(*d as i64))))),
+            _ => self.err(format!("This is not a number in base {b}")),
+        }
     }
 }
+/// Characters with a name, as in `\[Alpha]`.
+const CHARACTERS: &[(&str, char)] = &[
+    ("Alpha", 'α'), ("Beta", 'β'), ("Gamma", 'γ'), ("Delta", 'δ'), ("Epsilon", 'ϵ'), ("CurlyEpsilon", 'ε'), ("Zeta", 'ζ'), ("Eta", 'η'), ("Theta", 'θ'), ("Iota", 'ι'),
+    ("Kappa", 'κ'), ("Lambda", 'λ'), ("Mu", 'μ'), ("Nu", 'ν'), ("Xi", 'ξ'), ("Omicron", 'ο'), ("Pi", 'π'), ("Rho", 'ρ'), ("Sigma", 'σ'), ("Tau", 'τ'), ("Upsilon", 'υ'),
+    ("Phi", 'ϕ'), ("CurlyPhi", 'φ'), ("Chi", 'χ'), ("Psi", 'ψ'), ("Omega", 'ω'), ("CapitalGamma", 'Γ'), ("CapitalDelta", 'Δ'), ("CapitalTheta", 'Θ'), ("CapitalLambda", 'Λ'),
+    ("CapitalXi", 'Ξ'), ("CapitalPi", 'Π'), ("CapitalSigma", 'Σ'), ("CapitalPhi", 'Φ'), ("CapitalPsi", 'Ψ'), ("CapitalOmega", 'Ω'), ("Infinity", '∞'), ("Degree", '°'),
+    ("ExponentialE", 'ⅇ'), ("ImaginaryI", 'ⅈ'), ("Rule", '→'), ("RuleDelayed", '⧴'), ("Function", '↦'), ("Equal", '⩵'), ("NotEqual", '≠'), ("LessEqual", '≤'), ("GreaterEqual", '≥'),
+    ("And", '∧'), ("Or", '∨'), ("Not", '¬'), ("Element", '∈'), ("Times", '×'), ("Divide", '÷'), ("Minus", '−'), ("CenterDot", '·'), ("LeftAssociation", '⟨'), ("RightAssociation", '⟩'),
+    ("Dash", '–'), ("LongDash", '—'), ("Ellipsis", '…'), ("Euro", '€'), ("Sterling", '£'), ("Copyright", '©'), ("Section", '§'), ("NewLine", '\n'), ("Tab", '\t'), ("Null", '\u{0}'),
+];
 fn superscript(c: char) -> Option<char> {
     Some(match c {
         '⁰' => '0',
@@ -500,9 +636,22 @@ impl Parser {
         match self.tok() {
             Tok::Num(_) | Tok::Str(_) | Tok::Id(_) | Tok::Slot(_) => true,
             Tok::Pat(_, n, _, _) => *n > 0,
-            Tok::Op(o) => matches!(*o, "(" | "{"),
+            Tok::Op(o) => matches!(*o, "(" | "{" | "<|"),
             Tok::Sub(_) | Tok::Eof => false,
         }
+    }
+    /// Could an expression begin here, also one with an operator in front?
+    fn starts_expr(&self) -> bool {
+        self.starts_operand() || matches!(self.tok(), Tok::Op("-" | "+" | "!" | "!!" | "++" | "--"))
+    }
+    /// The rest of `l ;; r ;; step`, after the first `;;`.
+    fn span(&mut self, l: Expr) -> R<Expr> {
+        let mut a = vec![l, if self.starts_expr() { self.expr(306)? } else { Expr::sym("All") }];
+        if self.is(";;") {
+            self.adv();
+            a.push(self.expr(306)?);
+        }
+        Ok(Expr::call("Span", a))
     }
     /// Is this token written against the one before it?
     fn glued(&self) -> bool {
@@ -564,7 +713,7 @@ impl Parser {
                 _ => break,
             };
             match op {
-                "(" | "{" => {
+                "(" | "{" | "<|" => {
                     if min > TIMES {
                         break;
                     }
@@ -624,12 +773,80 @@ impl Parser {
                     self.adv();
                     l = c(if op == "++" { "Increment" } else { "Decrement" }, vec![l]);
                 }
+                ".." | "..." => {
+                    if min > 170 {
+                        break;
+                    }
+                    self.adv();
+                    l = c(if op == ".." { "Repeated" } else { "RepeatedNull" }, vec![l]);
+                }
+                "=." => {
+                    if min > 40 {
+                        break;
+                    }
+                    self.adv();
+                    l = c("Unset", vec![l]);
+                }
+                ";;" => {
+                    if min > 305 {
+                        break;
+                    }
+                    self.adv();
+                    l = self.span(l)?;
+                }
+                "/:" => {
+                    if min > 40 {
+                        break;
+                    }
+                    self.adv();
+                    let k = self.i;
+                    let r = self.expr(40)?;
+                    l = match (r.head_name(), r.args()) {
+                        (Some("Set"), [a, b]) => c("TagSet", vec![l, a.clone(), b.clone()]),
+                        (Some("SetDelayed"), [a, b]) => c("TagSetDelayed", vec![l, a.clone(), b.clone()]),
+                        (Some("Unset"), [a]) => c("TagUnset", vec![l, a.clone()]),
+                        _ => {
+                            self.i = k;
+                            return self.err("After “/:” comes a definition, as in g /: f[g[x_]] := x");
+                        }
+                    };
+                }
+                "~" => {
+                    if min > 630 {
+                        break;
+                    }
+                    self.adv();
+                    let f = self.expr(631)?;
+                    self.expect("~")?;
+                    let r = self.expr(631)?;
+                    l = Expr::apply(f, vec![l, r]);
+                }
+                "::" => {
+                    self.adv();
+                    let t = match self.adv() {
+                        Tok::Id(s) | Tok::Str(s) => s,
+                        _ => {
+                            self.i -= 1;
+                            return self.err("After “::” comes the name of a message");
+                        }
+                    };
+                    l = c("MessageName", vec![l, Expr::str(t)]);
+                }
+                "?" if !self.math => {
+                    if min > 680 {
+                        break;
+                    }
+                    self.adv();
+                    // x_?f[y] is (x_?f)[y]: the test ends before a bracket.
+                    let f = self.prefix()?;
+                    l = c("PatternTest", vec![l, f]);
+                }
                 ";" => {
                     if min > 10 {
                         break;
                     }
                     self.adv();
-                    let ends = matches!(self.tok(), Tok::Eof) || self.is(")") || self.is("]") || self.is("}") || self.is(",");
+                    let ends = matches!(self.tok(), Tok::Eof) || [")", "]", "}", ",", "|>", ";"].iter().any(|t| self.is(t));
                     l = chain("CompoundExpression", l, if ends { Expr::sym("Null") } else { self.expr(11)? });
                 }
                 "+" | "-" => {
@@ -700,6 +917,16 @@ impl Parser {
                     let (lp, rp, h) = match op {
                         "=" => (40, 40, "Set"),
                         ":=" => (40, 40, "SetDelayed"),
+                        "^=" => (40, 40, "UpSet"),
+                        "^:=" => (40, 40, "UpSetDelayed"),
+                        "|->" => (90, 90, "Function"),
+                        "<->" => (125, 126, "TwoWayRule"),
+                        "~~" => (135, 136, "StringExpression"),
+                        "∈" => (250, 251, "Element"),
+                        "**" => (510, 511, "NonCommutativeMultiply"),
+                        "//@" => (620, 620, "MapAll"),
+                        "/*" => (642, 643, "RightComposition"),
+                        "@*" => (645, 646, "Composition"),
                         "+=" => (100, 100, "AddTo"),
                         "-=" => (100, 100, "SubtractFrom"),
                         "*=" => (100, 100, "TimesBy"),
@@ -729,6 +956,9 @@ impl Parser {
                     self.adv();
                     let r = self.expr(rp)?;
                     l = match h {
+                        // x_:5 is a default value, x:p a name for p
+                        "Pattern" if l.as_sym().is_none() => c("Optional", vec![l, r]),
+                        "StringExpression" | "NonCommutativeMultiply" | "RightComposition" | "Composition" => chain(h, l, r),
                         "//" => Expr::apply(r, vec![l]),
                         "@" => Expr::apply(l, vec![r]),
                         "Or" | "And" | "Alternatives" | "Dot" | "StringJoin" => chain(h, l, r),
@@ -803,6 +1033,9 @@ impl Parser {
                 e
             }
             Tok::Op("{") => Expr::list(self.args("}")?),
+            Tok::Op("<|") => Expr::call("Association", self.args("|>")?),
+            Tok::Op(";;") => self.span(Expr::from(1))?,
+            Tok::Op(o @ ("++" | "--")) => Expr::call(if o == "++" { "PreIncrement" } else { "PreDecrement" }, vec![self.expr(660)?]),
             Tok::Op("[") if self.math => Expr::list(self.args("]")?),
             Tok::Op("|") if self.math => {
                 let e = self.expr(0)?;
@@ -1274,6 +1507,98 @@ mod tests {
         assert_eq!(m("0 < x <= 3 = y"), "And[Less[0,x],LessEqual[x,3],Equal[3,y]]");
         assert!(parse("#99999999999999999999").is_err());
     }
+    /// The forms that only programs have, and the traps between them.
+    #[test]
+    fn program_syntax() {
+        for (q, want) in [
+            ("x_:5", "Optional[Pattern[x,Blank[]],5]"),
+            ("x_Integer:5", "Optional[Pattern[x,Blank[Integer]],5]"),
+            ("x:_:5", "Optional[Pattern[x,Blank[]],5]"),
+            ("x:a|b", "Pattern[x,Alternatives[a,b]]"),
+            ("x_.+y_.", "Plus[Optional[Pattern[x,Blank[]]],Optional[Pattern[y,Blank[]]]]"),
+            ("{x..,x_..,_...}", "List[Repeated[x],Repeated[Pattern[x,Blank[]]],RepeatedNull[Blank[]]]"),
+            ("{1..,1.5..,2...}", "List[Repeated[1],Repeated[1.5],RepeatedNull[2]]"),
+            ("a|b..", "Alternatives[a,Repeated[b]]"),
+            ("x_/;x>1", "Condition[Pattern[x,Blank[]],Greater[x,1]]"),
+            ("x=.", "Unset[x]"),
+            ("f[1]=.;2", "CompoundExpression[Unset[f[1]],2]"),
+            ("x=.5", "Set[x,0.5]"),
+            ("x==.5", "Equal[x,0.5]"),
+            ("f[g[x_]]^=x", "UpSet[f[g[Pattern[x,Blank[]]]],x]"),
+            ("f[g[x_]]^:=x", "UpSetDelayed[f[g[Pattern[x,Blank[]]]],x]"),
+            ("g/:f[g[x]]=1;2", "CompoundExpression[TagSet[g,f[g[x]],1],2]"),
+            ("g/:a+g:=b=c", "TagSetDelayed[g,Plus[a,g],Set[b,c]]"),
+            ("g/:f[g]=.", "TagUnset[g,f[g]]"),
+            ("<|a->1,b:>2|>", "Association[Rule[a,1],RuleDelayed[b,2]]"),
+            ("<||>", "Association[]"),
+            ("<|a->b||c|>", "Association[Rule[a,Or[b,c]]]"),
+            ("{<|1->2|>,3}", "List[Association[Rule[1,2]],3]"),
+            ("x[[1;;3]]", "Part[x,Span[1,3]]"),
+            ("x[[;;]]", "Part[x,Span[1,All]]"),
+            ("x[[;;3]]", "Part[x,Span[1,3]]"),
+            ("x[[2;;]]", "Part[x,Span[2,All]]"),
+            ("x[[2;;-1;;2]]", "Part[x,Span[2,-1,2]]"),
+            ("x[[;;;;2,1]]", "Part[x,Span[1,All,2],1]"),
+            ("1;;n+1", "Span[1,Plus[n,1]]"),
+            ("f@@@x", "MapApply[f,x]"),
+            ("f/@g/@x", "Map[f,Map[g,x]]"),
+            ("f//@x", "MapAll[f,x]"),
+            ("a//.b->c", "ReplaceRepeated[a,Rule[b,c]]"),
+            ("a//f//g", "g[f[a]]"),
+            ("x//#+1&", "Function[Plus[Slot[1],1]][x]"),
+            ("a=!=b", "UnsameQ[a,b]"),
+            ("a=!b", "Set[a,Not[b]]"),
+            ("i++ + ++i", "Plus[Increment[i],PreIncrement[i]]"),
+            ("a--b", "Times[Decrement[a],b]"),
+            ("--a[[1]]", "PreDecrement[Part[a,1]]"),
+            ("f@x++", "f[Increment[x]]"),
+            ("x+=y+2", "AddTo[x,Plus[y,2]]"),
+            ("#name+#2+##+##3", "Plus[Slot[\"name\"],Slot[2],SlotSequence[1],SlotSequence[3]]"),
+            ("a~f~b~g~c", "g[f[a,b],c]"),
+            ("{1,2}~Join~{3}", "Join[List[1,2],List[3]]"),
+            ("a~~b~~c", "StringExpression[a,b,c]"),
+            ("f@*g@*h@x", "Composition[f,g,h][x]"),
+            ("f/*g", "RightComposition[f,g]"),
+            ("x|->x^2", "Function[x,Power[x,2]]"),
+            ("{x,y}|->x+y", "Function[List[x,y],Plus[x,y]]"),
+            ("f::usage", "MessageName[f,\"usage\"]"),
+            ("_?EvenQ", "PatternTest[Blank[],EvenQ]"),
+            ("x_?(#>2&)", "PatternTest[Pattern[x,Blank[]],Function[Greater[Slot[1],2]]]"),
+            ("x_?f[y]", "PatternTest[Pattern[x,Blank[]],f][y]"),
+            ("x_h?q", "PatternTest[Pattern[x,Blank[h]],q]"),
+            ("a;;b;c", "CompoundExpression[Span[a,b],c]"),
+            ("a; ;b", "CompoundExpression[a,Null,b]"),
+            ("16^^ff+2^^101", "Plus[255,5]"),
+            ("1.5`+1", "Plus[1.5,1]"),
+            ("a (* (* nested *) \"x *) b", "Times[a,b]"),
+            ("\\[Alpha]1+\\[Pi]", "Plus[α1,Pi]"),
+            ("\\[Alpha]_", "Pattern[α,Blank[]]"),
+            ("a\\[Rule]b", "Rule[a,b]"),
+            ("x\\[Element]Reals", "Element[x,Reals]"),
+            ("a<-b", "Less[a,Times[-1,b]]"),
+            ("a<->b", "TwoWayRule[a,b]"),
+            ("a**b**c", "NonCommutativeMultiply[a,b,c]"),
+        ] {
+            assert_eq!(w(q), want, "{q}");
+        }
+        assert_eq!(parse("\"a\\\"b\\\\n\\tc\\:03b1\\.41\\[Beta]\"").unwrap().as_str(), Some("a\"b\\n\tcαAβ"));
+        assert!(matches!(parse("1.5`20").unwrap().node(), crate::Node::Dec(_, 20)));
+        for s in ["x_:", "1;;2;;", "<|1", "g/:x", "a~f", "\\[Nonsense]", "\"\\:zz\"", "1^^2", "2^^12", "f::", "++", "1.5``3", "|>", ".."] {
+            assert!(parse(s).is_err(), "{s}");
+        }
+    }
+    /// What is printed can be read again.
+    #[test]
+    fn program_syntax_prints() {
+        for q in [
+            "f[x_:5,y_.,z:{a_,b_}:3,w:_Integer|_Real]", "{x..,(a|b)..,x_...,1..}", "x_?EvenQ/;x>2", "x_?(#>2&)", "(a+b)?q", "a=(b=.)", "f[g[x_]]^:=(a;b)", "g/:f[g]=h=2", "x+=y*=2", "a-=1;b/=2",
+            "<|a->1,\"b\":><||>|>", "x[[1;;-1;;2]]", "i++ + ++i", "(++i)++", "(-i)++", "#name[#]+##2&", "(a:>b)->c", "x_.^n_.", "(x_:1)..", "a=b:_", "(a;;b).c", "Optional[x_Integer]", "Optional[a,2]", "Pattern[x+1,_]", "(x=2)=.",
+            "TagSet[a+b,c,d]", "2^-x_.", "PatternTest[_,f[x]]", "Slot[\"a b\"]", "Slot[\"a_b\"]", "Repeated[x_,3]", "Repeated[Optional[x_]]", "a:>(b:=c)", "(f&)?g",
+        ] {
+            let e = parse(q).unwrap();
+            assert_eq!(parse(&e.to_string()).map(|e| full(&e)), Ok(full(&e)), "{q} is printed as {e}");
+        }
+    }
     /// Long input takes time in proportion to its length.
     #[test]
     fn long_input() {
@@ -1286,6 +1611,10 @@ mod tests {
     }
     #[test]
     fn errors_are_reported_not_panicked() {
+        for s in [r#""\d""#, r#""\w+""#, r#""\:12""#] {
+            assert!(parse(s).unwrap_err().msg.contains("Write \\\\ for a backslash"), "{s}");
+        }
+        assert_eq!(parse(r#""\\d\"""#).unwrap().as_str(), Some(r#"\d""#));
         for s in ["", "(", "1+", ")", "f[", "\"abc", "x y z ]", "²", "sin", "{1,", "@", "1..2", "|x"] {
             let _ = parse(s);
             assert!(parse_math(s).is_err() || s == "1..2", "{s}");

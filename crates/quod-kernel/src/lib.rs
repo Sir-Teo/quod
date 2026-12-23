@@ -6,26 +6,25 @@
 //! assert_eq!(r.show(), "1\n  valid when  x != 0");
 //! ```
 #![forbid(unsafe_code)]
-pub mod arith;
-mod builtins;
+mod arithmetic;
+mod assume;
 mod cx;
-mod defs;
-mod eval;
-mod facts;
-mod lower;
-mod order;
-mod pat;
+mod data;
+mod language;
 mod prov;
 mod record;
 pub mod registry;
-pub use builtins::CORE;
+pub use arithmetic::{arith, numeric};
+pub use assume::facts::{Assumptions, Fact, Truth};
 pub use cx::{Cx, Stop};
-pub use eval::Kernel;
-pub use facts::{Assumptions, Fact, Truth};
+pub use language::eval::Kernel;
 pub use prov::{Basis, Cond, Prov, Val, Why};
 pub use record::{Grade, Record, Saved, Step};
 pub use quod_expr::Source;
 pub use registry::{attr, Found, Function, Out, Package, Registry, Resume};
+
+/// The functions every kernel has, by who looks after them. Each folder has one table, and this is the only list of them.
+pub const PACKAGES: &[Package] = &[language::PACKAGE, data::PACKAGE, arithmetic::PACKAGE, assume::PACKAGE];
 
 /// What kind of "no" an answer is. Screens choose their words and colours from this, never from the text.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -57,7 +56,9 @@ impl std::fmt::Display for Refusal {
 }
 impl std::error::Error for Refusal {}
 
-/// A kernel with the core functions.
+/// A kernel with the functions of this crate.
 pub fn session() -> Kernel {
-    Kernel::new(Registry::new(&[CORE]).expect("a sound table"))
+    // The table never changes, and reading all its entries takes longer than most questions.
+    static TABLE: std::sync::OnceLock<std::sync::Arc<Registry>> = std::sync::OnceLock::new();
+    Kernel::new(TABLE.get_or_init(|| Registry::new(&[]).expect("a sound table")).clone())
 }

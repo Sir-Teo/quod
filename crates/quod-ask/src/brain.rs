@@ -13,7 +13,7 @@ pub trait Brain {
     /// A new evaluator without definitions or history, to try questions out with.
     fn fresh(&self) -> Box<dyn Brain>;
 }
-impl Brain for Engine {
+impl Brain for Engine<'_> {
     fn run(&mut self, e: &Expr) -> Result<Expr, String> {
         Engine::run(self, e)
     }

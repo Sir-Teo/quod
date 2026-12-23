@@ -14,7 +14,7 @@ impl Numeric for Two {
         "Two"
     }
     fn real(&self, x: &[f64]) -> f64 {
-        x[1].powf(x[0])
+        if x[1] == 0.0 && x[0] > 0.0 { 0.0 } else { quod_code::nonzero(x[1].powf(x[0])) }
     }
     fn partial(&self, k: usize) -> Option<Shared> {
         static P: OnceLock<Shared> = OnceLock::new();
@@ -90,6 +90,18 @@ fn holes_stay_holes() {
     for s in ["Abs[x]", "Max[x,0]", "If[x>0,1/x,0]"] {
         assert_eq!(program(s).run(&[Dual(0.0f64, 1.0)]), None, "{s}");
         assert!(program(s).run(&[Dual(0.5f64, 1.0)]).is_some(), "{s}");
+    }
+    // What is too small for a machine number is not 0. Bounds can tell.
+    for (s, x) in [("Exp[x]", -1000.0), ("Exp[x]", -745.0), ("1/Exp[x]", -1000.0), ("E^(-x^2)", 40.0), ("x*x", 1e-200), ("x^2", 1e-200), ("x^-2", 1e200), ("x^3.5", 1e-100), ("x/10^400", 1.0), ("1/x", 1.7e308), ("Exp[-x]*Exp[x-1]", 750.0)] {
+        assert_eq!(program(s).run(&[x]), None, "{s} at {x}");
+        assert_eq!(program(s).run(&[C64::from(x)]), None, "{s} at {x}");
+        assert!(program(s).run(&[RealBall::f64(x)]).is_some_and(|b| b[0].sign() == Some(1)), "{s} at {x}");
+    }
+    assert_eq!(program("x*x").run(&[c64(1e-200, 1e-200)]), None);
+    // The same results where they are 0 or not small.
+    for s in ["Sin[x]", "x*x", "x^3.5", "0*Exp[x]", "Exp[x]-1", "Log[1+x]", "Cos[x]-1", "x/10^300"] {
+        assert_eq!(program(s).run(&[0.0]), Some(vec![0.0]), "{s}");
+        assert_eq!(program(s).run(&[c64(0.0, 0.0)]), Some(vec![c64(0.0, 0.0)]), "{s}");
     }
     // A hole in the branch that is not taken does no harm.
     assert_eq!(program("If[x>0,1/x,0]").run(&[0.0f64]).unwrap()[0], 0.0);

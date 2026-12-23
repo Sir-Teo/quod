@@ -28,6 +28,7 @@
 //! let r = integrate(&parse("Exp[x^2]").unwrap(), &x, 1_000_000);
 //! assert!(matches!(r, Outcome::NotElementary { special_form: Some(_), .. }));
 //! ```
+#![forbid(unsafe_code)]
 mod fp;
 mod liouville;
 mod linear;

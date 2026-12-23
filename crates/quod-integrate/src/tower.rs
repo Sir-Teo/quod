@@ -26,9 +26,10 @@ impl Fuel {
     pub fn left(&self) -> i64 {
         self.0.get()
     }
+    /// Charged to the meter of the whole program as well, so that a stop button and an outer budget end a search.
     pub fn spend(&self, n: usize) -> R<()> {
         self.0.set(self.0.get().saturating_sub(n as i64));
-        if self.0.get() < 0 { Err(Stop::Budget) } else { Ok(()) }
+        if !quod_num::work::spend(n as u64) || self.0.get() < 0 { Err(Stop::Budget) } else { Ok(()) }
     }
 }
 #[derive(Debug, Clone, PartialEq)]

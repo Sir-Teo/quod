@@ -223,44 +223,6 @@ fn gemm_body<const MR: usize, const NR: usize>(
         }
     }
 }
-/// The tile loop with wide registers. Multiply and add stay separate operations, so the
-/// results are bit-for-bit those of the portable version.
-#[cfg(target_arch = "x86_64")]
-mod x86 {
-    use std::arch::x86_64::*;
-    macro_rules! kernel {
-        ($name:ident, $feature:literal, $mr:literal, $nr:literal, $w:literal, $zero:ident, $set:ident, $load:ident, $store:ident, $add:ident, $mul:ident) => {
-            #[target_feature(enable = $feature)]
-            pub fn $name(k: usize, a: &[f64], b: &[f64]) -> [[f64; $nr]; $mr] {
-                assert!(a.len() >= k * $mr && b.len() >= k * $nr);
-                let mut t = [[$zero(); $nr / $w]; $mr];
-                for l in 0..k {
-                    // SAFETY: the assertion above bounds every index.
-                    unsafe {
-                        let p = b.as_ptr().add(l * $nr);
-                        let v = [$load(p), $load(p.add($w)), $load(p.add(2 * $w))];
-                        for i in 0..$mr {
-                            let x = $set(*a.get_unchecked(l * $mr + i));
-                            for j in 0..$nr / $w {
-                                t[i][j] = $add(t[i][j], $mul(x, v[j]));
-                            }
-                        }
-                    }
-                }
-                let mut o = [[0.0; $nr]; $mr];
-                for i in 0..$mr {
-                    for j in 0..$nr / $w {
-                        // SAFETY: j * w + w <= nr
-                        unsafe { $store(o[i].as_mut_ptr().add(j * $w), t[i][j]) };
-                    }
-                }
-                o
-            }
-        };
-    }
-    kernel!(avx2, "avx2", 4, 12, 4, _mm256_setzero_pd, _mm256_set1_pd, _mm256_loadu_pd, _mm256_storeu_pd, _mm256_add_pd, _mm256_mul_pd);
-    kernel!(avx512, "avx512f", 8, 24, 8, _mm512_setzero_pd, _mm512_set1_pd, _mm512_loadu_pd, _mm512_storeu_pd, _mm512_add_pd, _mm512_mul_pd);
-}
 #[allow(clippy::too_many_arguments)]
 fn gemm_f64(d: (usize, usize, usize), alpha: f64, a: &[f64], sa: usize, b: &[f64], sb: usize, c: &mut [f64], sc: usize) {
     let (m, k, n) = d;
@@ -280,12 +242,11 @@ fn gemm_f64(d: (usize, usize, usize), alpha: f64, a: &[f64], sa: usize, b: &[f64
     }
     #[cfg(target_arch = "x86_64")]
     {
-        // SAFETY: each version runs only when the processor reports the feature.
-        if is_x86_feature_detected!("avx512f") {
-            return gemm_body::<8, 24>(|k, a, b| unsafe { x86::avx512(k, a, b) }, d, alpha, a, sa, b, sb, c, sc);
+        if let Some(w) = crate::x86::Avx512::new() {
+            return gemm_body::<8, 24>(|k, a, b| w.tile(k, a, b), d, alpha, a, sa, b, sb, c, sc);
         }
-        if is_x86_feature_detected!("avx2") {
-            return gemm_body::<4, 12>(|k, a, b| unsafe { x86::avx2(k, a, b) }, d, alpha, a, sa, b, sb, c, sc);
+        if let Some(w) = crate::x86::Avx2::new() {
+            return gemm_body::<4, 12>(|k, a, b| w.tile(k, a, b), d, alpha, a, sa, b, sb, c, sc);
         }
     }
     gemm_body::<4, 4>(tile::<4, 4>, d, alpha, a, sa, b, sb, c, sc)

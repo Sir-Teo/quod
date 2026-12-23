@@ -6,11 +6,11 @@ Abs[x]^2 == x^2	text	True wherever both sides are defined
 simplify |e^(ix)|	?value	1
 D[Abs[E^(I x)],x]	?value	0
 ArcSin[Sin[3]]	?value	Pi-3
-Cos[2Pi/7]+Cos[4Pi/7]+Cos[6Pi/7]	?text	-1/2
+Cos[2Pi/7]+Cos[4Pi/7]+Cos[6Pi/7]	?value	-1/2
 Sin[1,2]	declines
 Power[]	declines
 D[Zeta[x],x]	declines
-D[Conjugate[x],x]	declines
+D[Conjugate[x],x]	?value	1
 Minimize[x^2+y^2-x,{x,y}]	declines
 NDSolve[{y'[x]==y[x]^2-x,y[0]==0},y,{x,0,1}]	declines
 

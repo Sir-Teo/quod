@@ -9,7 +9,7 @@ fn show(k: &mut Kernel, s: &str) -> String {
 }
 #[track_caller]
 fn all(package: Package, t: &[(&str, &str)]) {
-    let reg = Registry::new(&[CORE, package]).unwrap();
+    let reg = Registry::new(&[package]).unwrap();
     let bad: Vec<String> = t.iter().filter_map(|(i, want)| {
         let mut k = Kernel::new(reg.clone());
         let got = i.split(" ;; ").fold(String::new(), |_, s| show(&mut k, s));
@@ -78,7 +78,7 @@ fn attempts() {
         ("Catch[Try[Throw[3],7,1000000]]", "3 [Exact]"),
     ]);
     // What the caller allowed is not the function's to catch.
-    let mut k = Kernel::new(Registry::new(&[CORE, P]).unwrap());
+    let mut k = Kernel::new(Registry::new(&[P]).unwrap());
     let q = quod_expr::parse("Try[While[True],7,1000000000000000]").unwrap();
     let r = k.answer(&q, Limits { units: Some(1_000_000), ..Default::default() });
     assert_eq!(r.value().unwrap_err().kind, Kind::Budget);
@@ -109,7 +109,7 @@ fn searches() {
             cx.machine();
             Ok(quod_check::equal(&a[0], &a[0]).map_or(Found::Nothing, |p| Found::Proved(a[0].clone(), p)))
         }, |a, v, c| *c == Expr::fn2(sym::EQUAL, a[0].clone(), v.clone())),
-        Function::new("Total", "").args(3, 3).attrs(attr::HOLD_ALL).binds(|a| vec![a[1].clone()]).search(|_, _| Ok(Found::Weak(1.into(), Basis::Certified)), |_, _, _| false),
+        Function::new("Whole", "").args(3, 3).attrs(attr::HOLD_ALL).binds(|a| vec![a[1].clone()]).search(|_, _| Ok(Found::Weak(1.into(), Basis::Certified)), |_, _, _| false),
     ]);
     all(P, &[
         ("Raw[3]", "5 [Certified]"),
@@ -117,9 +117,9 @@ fn searches() {
         ("Asks[3]+1", "1 + Asks[3] [NoClaim]"),
         ("Roots[4]", "{2, -2} [Certified]"),
         ("Roots[0]", "{0, Indeterminate} | note  The value depended on a condition that does not hold here: 0 != 0 [Certified]"),
-        ("Total[1/x,x,1/y]", "1 | valid when  y != 0 [Certified]"),
+        ("Whole[1/x,x,1/y]", "1 | valid when  y != 0 [Certified]"),
     ]);
-    let mut k = Kernel::new(Registry::new(&[CORE, P]).unwrap());
+    let mut k = Kernel::new(Registry::new(&[P]).unwrap());
     let r = k.input("r=Roots[a]").unwrap();
     assert_eq!([r.conditions_of(0).len(), r.conditions_of(1).len()], [0, 1]);
     // A proof that both sides are the same thing proves nothing.
@@ -160,7 +160,7 @@ fn heads_and_numbers() {
         ("Half[Hypot[3,8 x]]", "5. [Checked]"),
         ("Half[g[x]]", "g[x] has no numbers [NoClaim]"),
         ("Log[2.5]", "0.9162907318741551 [Checked]"),
-        ("Log[0]", "Indeterminate | note  The value depended on a condition that does not hold here: 0 != 0 [Exact]"),
+        ("Log[0]", "-Infinity [Exact]"),
     ]);
 }
 #[test]
@@ -182,7 +182,7 @@ fn sources_and_steps() {
         }),
     ]);
     all(P, &[("Height[x]/2", "8849/2 | sources  atlas: a height [Sourced]"), ("If[Height[x]>1,1,2]", "1 | sources  atlas: a height [Sourced]"), ("Height[x]+0.5", "8849.5 | sources  atlas: a height [Checked]")]);
-    let mut k = Kernel::new(Registry::new(&[CORE, P]).unwrap());
+    let mut k = Kernel::new(Registry::new(&[P]).unwrap());
     assert!(k.input("Slowly[2]").unwrap().steps().is_empty());
     k.explain(true);
     let r = k.input("Slowly[2]").unwrap();
@@ -196,14 +196,14 @@ fn preludes() {
     const fn with(prelude: &'static str) -> Package {
         Package { name: "p", version: "1", functions: F, prelude }
     }
-    let reg = Registry::new(&[CORE, with("Double[x_]:=2 x;Zero[0]=0")]).unwrap();
+    let reg = Registry::new(&[with("Double[x_]:=2 x;Zero[0]=0")]).unwrap();
     for mut k in [Kernel::new(reg.clone()), Kernel::new(reg.clone()).fork()] {
         assert_eq!(show(&mut k, "{Double[a],Zero[0],Zero[1]}"), "{2*a, 0, Zero[1]} [Exact]");
         // The same protection as for everything else in the table, once the package has been read.
         assert_eq!(show(&mut k, "Double[x_]:=3 x"), "Double is built in and can't be redefined [NoClaim]");
     }
     for bad in ["Double[x_]:=", "Sin[1,2]", "Double[x_]=y/y"] {
-        assert!(Registry::new(&[CORE, with(bad)]).is_err(), "{bad}");
+        assert!(Registry::new(&[with(bad)]).is_err(), "{bad}");
     }
 }
 /// `t$1` in two sessions are two variables.

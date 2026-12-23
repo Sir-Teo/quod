@@ -1,0 +1,240 @@
+//! A program ends soon after its time is up, whatever it is doing. Units cannot promise that: only the clock can, and it is
+//! asked only by what charges the meter. So every function of the table is run here on something large.
+use quod_kernel::{Kind, Registry};
+use quod_num::work::Limits;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+const CLOCK: Duration = Duration::from_millis(150);
+/// How much later the end may be. It has to hold on a busy machine and without optimisation.
+const LATE: Duration = Duration::from_millis(1000);
+
+fn all(t: &[&str]) {
+    after("0", t.iter());
+}
+/// Every program of `t` after `first`, which may take its time.
+fn after<'a>(first: &str, t: impl Iterator<Item = &'a &'a str>) {
+    let mut bad = vec![];
+    for src in t {
+        let mut k = quod_kernel::session();
+        assert!(k.input(first).unwrap().value().is_ok());
+        for l in src.split('\n') {
+            let e = quod_expr::parse(l).unwrap_or_else(|e| panic!("{l}: {}", e.msg));
+            let start = Instant::now();
+            let lim = Limits { bytes: Some(1 << 30), late: Some(Arc::new(move || start.elapsed() > CLOCK)), ..Default::default() };
+            let r = k.answer(&e, lim);
+            // Writing the result down is not part of the evaluation, but a person waits for it too.
+            r.show();
+            let t = start.elapsed();
+            if t > CLOCK + LATE {
+                bad.push(format!("{l}: {t:?}"));
+            }
+            if let Err(r) = r.value() {
+                assert_eq!(r.kind, Kind::Budget, "{l}: {}", r.text);
+            }
+        }
+    }
+    assert!(bad.is_empty(), "\n{}", bad.join("\n"));
+}
+const NUMBERS: &[&str] = &[
+    "s=0;Do[s=s+a[i],{i,30000}]",
+    "s=1;Do[s=s*a[i],{i,30000}]",
+    "f[x_]:=f[x+x*a];f[1]",
+    "s=0;Do[s=s+1/i^30,{i,300000}]",
+    "x=3;While[True,x=x*x-1]",
+    "x=3^200001;While[True,{Sqrt[x^2+1],x>x+1,Abs[-x],EvenQ[x]}]",
+    "x=2^300000;While[True,x=(x+1)/(x-1)]",
+    "3^3000000",
+    "1/3^3000000+x",
+    "x=3^1000000;y=2^900000+1;While[True,{x/y,Sqrt[x],x/y>1/3}]",
+    "x=1.5;While[True,x=Sin[x]+Cos[x]+Exp[-x^2]+Log[2+x^2]-Subtract[x,1]/Divide[x,3]+Minus[x]]",
+    "l=Table[i+0.5,{i,30000}];While[True,Sqrt[l*l]]",
+    "p=1;Do[p=p*(x+i),{i,30000}];While[True,p/.x->1]",
+    "t=x;While[True,t=(t+1)^2;Integrate[t,x]]",
+    "t=x+y;While[True,t=(t+x)*(t+z);Simplify[(t-1)/(t+1)]]",
+    "t=0;Do[t=t+a[i],{i,1000}];While[True,Simplify[t/x]]",
+    "x=3^20001;While[True,{Mod[x^2,x+7],Quotient[x^3,x-1],GCD[x+1,x^2-1],LCM[x,x+2],Floor[x/7],Ceiling[x/7],Round[x/7],IntegerPart[x/7],FractionalPart[x/7]}]",
+    "n=10^30;While[True,n=n+1;{PrimeQ[n^3+2],OddQ[n],Boole[EvenQ[n]],IntegerQ[n/3],NumberQ[n],NumericQ[Sqrt[n]]}]",
+    "n=1;While[True,n=2*n;{N[Pi,n],N[Sin[1]+ArcTan[2]+Gamma[1/3],n]}]",
+    "t=1;While[True,t=t+Sqrt[2+t];{N[t,30],Floor[t],Sign[t-3],Max[t,3,Pi],Min[t,E]}]",
+    "z=1;While[True,z=(z+I)^2/3;{Re[z],Im[z],Conjugate[z],Arg[z],Abs[z],Surd[-27,3],CubeRoot[z]}]",
+    "t=x;While[True,t=t+Pi*n+ArcSin[x]/2;{Sin[t],Cos[t],Tan[t],Cot[t],Sec[t],Csc[t]}]",
+    "t=x;While[True,t=t+I*n;{Sinh[t],Cosh[t],Tanh[t],Coth[t],Sech[t],Csch[t]}]",
+    "t=x;While[True,t=t^2/2+Sqrt[3];{ArcSin[t],ArcCos[t],ArcTan[t],ArcCot[t],ArcSec[t],ArcCsc[t],ArcTan[t,x]}]",
+    "t=x;While[True,t=t^2/2+Sqrt[3];{ArcSinh[t],ArcCosh[t],ArcTanh[t],ArcCoth[t],ArcSech[t],ArcCsch[t]}]",
+    "l=Table[i/7,{i,100000}];While[True,{Total[l],Max[l],Min[l]}]",
+];
+const ALGEBRA: &[&str] = &[
+    "n=1;While[True,n=n*2;{Factorial[n],Factorial2[n],Gamma[n/2],Binomial[3*n,n]}]",
+    "t=x;While[True,t=t+1/(t+1);{Sign[t],Re[t],Im[t],Conjugate[t],Arg[t],ComplexExpand[Re[(x+I*y)^5*t]],Max[t,x,3],Min[t,x]}]",
+    "Expand[(a+b+c+d+e+f)^60]",
+    "ExpandAll[Sin[(a+b+c+d)^40]*(a-b)^50]",
+    "t=x;While[True,t=1/(t+y)+z/(t-y);{Together[t],Cancel[t],Numerator[t],Denominator[t],Exponent[t,x],PolynomialQ[t,x],Variables[t]}]",
+    "p=Expand[(x+y+z+1)^20];While[True,{Collect[p,x],Coefficient[p,x,3],CoefficientList[p,{x,y}],Exponent[p,z],FactorTerms[2*p],Variables[p]}]",
+    "n=1;While[True,n=n+1;{p=Expand[(x+y+2)^n],q=Expand[(x-y^2+1)^n]};{PolynomialGCD[p*(x+z),q*(x+z)],PolynomialLCM[p,q],Resultant[p,q,x],Discriminant[p+q,x]}]",
+    "n=1;While[True,n=2*n;{p=x^n+3*x+1,q=x^3+7*x+2};{PolynomialQuotient[p,q,x],PolynomialRemainder[p,q,x],PolynomialMod[p,7]}]",
+    "n=1;While[True,n=n+1;{TrigExpand[Sin[n*x+y]*Cos[n*y]],TrigReduce[(Sin[x]+Cos[y])^n]}]",
+    "t=x;While[True,t=t^2*y^z*(x+1);{PowerExpand[Log[t]+Sqrt[t]],LogExpand[Log[t]],LogCombine[Log[t]+Log[x]+y]}]",
+    "Simplify[Expand[(Sin[x]+Cos[x]+a+b)^12]]",
+    "FullSimplify[Expand[(Sin[x]+Cos[y]+E^x+Log[z])^6]/(1+Tan[x])]",
+    "t=Sin[x];While[True,t=t^2+Cos[2*x]*Log[x+t];{Simplify[t],FullSimplify[t,x>0],LeafCount[t]}]",
+    "FullSimplify[Sum[Sqrt[i]*Sin[i*x],{i,60}]]",
+    "t=x;While[True,t=Abs[t-1]+Max[t,y];PiecewiseExpand[t]]",
+    "t=0;Do[t=Piecewise[{{t+i,a[i]>0}},i],{i,3000}];PiecewiseExpand[t]",
+    "While[True,Refine[{Element[(n^2+n)/2,Integers],Mod[n^3,7],(-1)^(n*(n+1))},Element[n,Integers]&&n>3]]",
+    "Factor[x^900-1]",
+    "Factor[x^300+x^2+1]",
+    "Factor[Expand[(x^40+y+1)*(x^30+y^30+z)*(z^10-x+3)]]",
+    "p=1;Do[p=p/(x+i^2*y),{i,40}];Apart[p,x]",
+    "n=1;While[True,n=n+1;Apart[1/(x^n-1)]]",
+    "t=Sin[x];While[True,t=t*Cos[x+y]+Sin[y]^2;{TrigFactor[t],TrigToExp[t],ExpToTrig[E^t],FunctionExpand[Sin[Pi/64]*t+Gamma[x+3]]}]",
+    "p=True;Do[p=p&&a[i]+a[i+1]>i,{i,300}];While[True,Refine[Abs[a[1]+a[7]]+Floor[a[3]/2],p]]",
+];
+const LISTS: &[&str] = &[
+    "l=Range[300000];While[True,Length[Map[g,l]]]",
+    "l=Range[300000];While[True,Fold[Plus,0,l]]",
+    "l=Table[g[i],{i,30000}];While[True,{l===Table[g[i],{i,30000}],l[[1]],l/.x->1,h[l]}]",
+    "While[True,Catch[Throw[Range[100000]]]]",
+    "Nest[{#,#,1}&,x,10^9]",
+    "Table[Table[i,{i,1000}],{j,1000000}]",
+    "While[True,Sum[g[i],{i,30000}]]",
+    "s={};Do[s={s,x/x},{i,100000}];While[True,s=s/.x->x+1]",
+    "s=0;Do[s=s+c[i]/c[i],{i,100000}]",
+    "l=Table[a[i]->i,{i,3000}];While[True,Table[a[i],{i,3000}]/.l]",
+];
+/// Searches for patterns, and functions that look through large expressions.
+const SEARCHES: &[&str] = &[
+    "While[True,MatchQ[Range[30],{a___,b___,c___,d___,e___,q_,q_}]]",
+    "SetAttributes[f,Orderless];f[a___,b___,c___,x_,x_]:=1;f@@Range[200]",
+    "SetAttributes[f,{Flat,Orderless}];f[x_,y_,z_,x_]:=1;f@@Range[200]",
+    "SetAttributes[f,Flat];f[x_,y_,z_,x_]:=1;f@@Range[300]",
+    "MatchQ[Range[60],{OrderlessPatternSequence[a__,b__,c__],x_,x_}]",
+    "MatchQ[Range[3000],{(x_|y_)..,1}]",
+    "MatchQ[Range[300],{Longest[a___],Shortest[b___],c:Repeated[_,{2,5}],a___}]",
+    "l=Range[300000];While[True,{Cases[l,_?EvenQ],Count[l,x_/;x>3],Position[l,_Symbol],DeleteCases[l,_Integer],FreeQ[l,q],MemberQ[l,q],FirstCase[l,q],FirstPosition[l,q]}]",
+    "l=Table[a[i]->i,{i,30000}];While[True,{Table[a[i],{i,3000}]/.Dispatch[l],Replace[Table[a[i],{i,3000}],l,{1}]}]",
+    "l=Table[a[i,x_]->x,{i,3000}];While[True,Table[a[i,i],{i,3000}]/.l]",
+    "Range[300000]//.n_Integer:>n+1",
+    "x//.x->g[x]",
+    "Range[100000]//.{a___,b_,c___,d_,e___}/;b>d:>{a,d,c,b,e}",
+    "ReplaceList[Range[3000],{a___,b___,c___}->{b}]",
+    "MatchQ[Table[i->i,{i,3000}],KeyValuePattern[{0->_,_->_}]]",
+    "Attributes[h]={Flat,Orderless,OneIdentity};h[a_.,b_.,c_.,a_]:=1;h@@Range[100]",
+    "t=Nest[g[#,#]&,x,40];While[True,Cases[t,_g,Infinity]]",
+    "t=Nest[g[#,1]&,x,100000];While[True,{Position[t,x],Replace[t,x->y,Infinity]}]",
+];
+const PROGRAMS: &[&str] = &[
+    "Do[f[i,x_]=i,{i,100000}]",
+    "f[{a___,b_,c___,d_,e___}]:=1/;b+d==0;f[Range[30000]]",
+    "f[x_]:=1/;x>i;s=0;Do[s=s+f[a[i]],{i,30000}]",
+    "f[x_,y_]:=f[{x,y},{y,x}];f[1,2]",
+    "Do[f[i]=i,{i,3000}];While[True,f[u]]",
+    "f[x_]:=2/;x>3;While[True,g[Table[f[u+i],{i,1000}]]]",
+    "While[True,With[{y=x},Function[z,z+y]][1];Module[{y=x},y];Block[{y=x},y]]",
+    "s=1;While[True,s=If[u>s,s+1,s]]",
+    "r=Hold[1];While[True,r=Hold[Evaluate[r]];ReleaseHold[r]]",
+    "f[x_]:=Return[g[x]];While[True,f[1]&&f[2]||Not[f[3]]]",
+    "While[True,Do[If[i>3,Break[],Continue[]],{i,10}]]",
+    "While[True,Assuming[x>0,{Abs[x*y],x+y==1,x+y!=1,x<y,x<=y,x>=y,Element[x*y,Reals],ConditionalExpression[1,y>x]}]]",
+    "f[g[x_]]^=x;f[g[x_]]^:=x+1;g/:h[g[x_]]:=x;g/:h[g[x_]]=x+1;While[True,h[g[f[g[1]]]]]",
+    "Do[f[i][x_]=i,{i,100000}]",
+    "i=0;While[True,i++;++i;i--;--i;i+=2;i-=1;i*=2;i/=2]",
+    "For[i=0,i>-1,i++,Which[i<0,1,i>=0,2];Switch[i,-1,a,_Symbol,b,_,c]]",
+    "While[True,Product[i,{i,1000},{j,3}]]",
+    "Table[i+j+k,{i,1000},{j,i},{k,j}]",
+    "While[True,{Check[1/0,2],Quiet[1/0],Identity[3],Composition[Identity,Head][x],RightComposition[Head,AtomQ][x],UnsameQ[a,b],TrueQ[a],Head[a],AtomQ[a]}]",
+    "While[True,x=1;Clear[x];x=2;ClearAll[x];x=3;Remove[x];x=4;x=.;f[1]=2;f[1]=.;g/:f[g]=2;g/:f[g]=.]",
+    "While[True,SetAttributes[f,Flat];Attributes[f];ClearAttributes[f,Flat];Protect[f];Unprotect[f]]",
+    "Do[f[i]=i;f[i][1]=i;g/:f[g[i]]=i,{i,3000}];v=1;While[True,{OwnValues[v],DownValues[f],SubValues[f],UpValues[g],ValueQ[f[2]]}]",
+    "Options[f]=Table[a[i]->i,{i,3000}];f[OptionsPattern[]]:=OptionValue[a[7]];While[True,f[];Options[f];SetOptions[f,a[1]->2];FilterRules[{a[1]->2},Options[f]]]",
+    "Default[f]=3;f[x_.]:=x;f::a=\"no\";While[True,{f[],Default[f],f::a,MessageName[f,\"b\"],Message[f::a,1]}]",
+    "While[True,Catch[Throw[1,a],a];Do[Return[1,Do],{i,3}]]",
+    "While[True,PrimeQ[2^607-1]]",
+    "While[True,Clear[\"zz*\"]]",
+    "p=True;Do[p=p&&a[i]>i,{i,3000}];While[True,Assuming[p,Sqrt[a[1]^2]]]",
+];
+/// The data functions, each on something large: the first lines say on what.
+const FLAT: &str = "l=Range[200000];r=l+0.5;m=Partition[l,3];q=Table[mix[i],{i,30000}];b=Join[l,l];";
+const DATA: &[&str] = &[
+    "Apply[g,l]\nApply[Plus,l]\nMapApply[g,m]\nMapIndexed[g,l]\nMapThread[g,{l,l}]\nMap[g,m,{2}]\nScan[g,l]\nThread[g[l,l]]\nThrough[q[x]]",
+    "Select[l,#>5&]\nSelect[r,g]\nSelectFirst[l,#<0&]\nTakeWhile[l,#>0&]\nLengthWhile[l,#>0&]\nAllTrue[l,#>0&]\nAnyTrue[l,#<0&]\nNoneTrue[l,#<0&]\nPick[l,l,7]",
+    "Identity[l]\nComposeList[q,x]\nNest[g,x,300000]\nNestList[g,x,3000]\nNestWhile[#+1&,1,#>0&]\nNestWhileList[#+1&,1,#>0&]\nFixedPoint[#+1&,1]\nFixedPointList[#+1&,1]\nFoldList[Plus,l]\nFold[g,l]",
+    "Array[g,300000]\nArray[g,{1000,1000}]\nInner[Times,l,l,Plus]\nOuter[Times,l,l]\nOuter[g,l,l]\nTuples[l,3]\nTuples[{0,1},60]\nSubsets[l]\nSubsets[Range[24]]\nPermutations[Range[12]]\nPermutations[l,{2}]\nSubsequences[l]",
+    "First[l]\nLast[l]\nRest[l]\nMost[l]\nTake[l,-7]\nDrop[l,7]\nPrepend[l,x]\nAppend[q,x]\nInsert[l,x,7]\nDelete[l,7]\nReplacePart[l,7->x]\nReplacePart[l,Thread[l->0]]\nMapAt[g,l,7]\nExtract[m,Partition[Take[l,9999],1]]\nExtract[l,Partition[l,1]]",
+    "While[True,AppendTo[l,1];PrependTo[q,1];l[[3]]=x]\nas=<||>;Do[AssociateTo[as,i->i],{i,300000}]\nDo[KeyDropFrom[as,i],{i,300000}]\nDo[as[i]=l,{i,300000}]\nt=\"\";Do[t=t<>\"ab\",{i,300000}]",
+    "Join[l,q]\nCatenate[m]\nFlatten[m]\nFlatten[m,{{2,1}}]\nPartition[l,7,1]\nPartition[l,2000,1]\nTakeList[l,ConstantArray[1,200000]]\nTakeDrop[l,7]\nSplit[l]\nSplitBy[l,EvenQ]\nSplit[l,#1<#2&]",
+    "Gather[l]\nGatherBy[l,EvenQ]\nGather[l,#1==#2&]\nTally[b]\nTally[l,#1==#2&]\nDeleteDuplicates[b]\nDeleteDuplicates[l,#1==#2&]\nDeleteDuplicatesBy[l,EvenQ]\nDuplicateFreeQ[l]\nCountDistinct[b]",
+    "Union[b,q]\nIntersection[l,b]\nComplement[b,l]\nSymmetricDifference[l,q]\nSubsetQ[b,l]\nContainsAll[b,l]\nContainsAny[l,q]\nContainsNone[l,q]\nContainsOnly[l,b]\nContainsExactly[l,b]",
+    "Reverse[l]\nRotateLeft[l,7]\nRotateRight[l,7]\nRiffle[l,x]\nTranspose[m]\nPadLeft[l,10^6]\nPadRight[l,10^6,{1,2}]\nPadRight[l,10^12]\nArrayReshape[l,{1000,200}]\nBlockMap[g,l,3]",
+    "Dimensions[m]\nArrayDepth[m]\nListQ[m]\nVectorQ[l,EvenQ]\nMatrixQ[m]\nMatrixQ[m,EvenQ]\nArrayQ[m]\nDepth[m]\nLevel[m,{-1}]\nLevel[m,Infinity]\nPosition[m,7]\nPosition[m,{_,_,_}]\nFirstPosition[l,-1]",
+    "Sort[Reverse[l]]\nSort[q]\nSort[l,Greater]\nSort[l,#1>#2&]\nReverseSort[l]\nSortBy[l,-#&]\nReverseSortBy[q,h]\nOrdering[r]\nOrder[l,b]\nOrderedQ[l]\nTakeLargest[l,7]\nTakeSmallest[r,7]\nTakeLargestBy[l,-#&,7]\nTakeSmallestBy[l,-#&,7]\nMaximalBy[l,-#&]\nMinimalBy[l,-#&]",
+    "Total[l]\nTotal[q]\nTotal[m]\nTotal[m,2]\nMean[l]\nMedian[r]\nVariance[l]\nVariance[1/l]\nStandardDeviation[r]\nAccumulate[l]\nAccumulate[q]\nDifferences[l]\nDifferences[q,300]\nRatios[l]\nMovingAverage[l,3]\nMovingAverage[l,3000]",
+    "Max[l]\nMin[q]\nMax[Table[a[i]-a[i+1],{i,3000}]]\nMinMax[r]\nClip[l,{3,7}]\nRescale[l]\nBinCounts[l]\nBinCounts[l,{0,1,1/10^9}]\nBinLists[l,{0,200001,100}]\nCommonest[b]\nNearest[l,7]\nNearest[m,{1,2,3},5]",
+    "Range[10^12]\nRange[0,1,1/10^6]\nConstantArray[0,{1000,1000}]\nConstantArray[0,10^12]\nUnitVector[10^6,3]\nUnitVector[10^12,3]\nIntegerDigits[3^1000000]\nIntegerDigits[3^1000000,2]\nIntegerDigits[7,2,10^12]\nFromDigits[l]\nFromDigits[q,x]\nIntegerString[3^1000000,16]\nIntegerLength[3^1000000]\nDigitCount[3^1000000]\nIntegerReverse[3^1000000]\nRomanNumeral[Range[3999]]",
+    "Dot[m,Transpose[m]]\nh=Table[Table[1/(i+j),{j,120}],{i,120}]\nDet[h]\nInverse[h]\nLinearSolve[h,Range[120]]\nMatrixPower[h,1000]\nRowReduce[h]\nNullSpace[h]\nMatrixRank[h]\nTr[h]\nNorm[h,1]\nNorm[l]\nNormalize[l]\nCross[Rest[Range[4]]^100000,{1,2,3}]\nKroneckerProduct[h,h]\nDet[Array[a,{6,6}]]\nInverse[Array[a,{5,5}]]",
+    "h=ConstantArray[0.5,{900,900}]+IdentityMatrix[900]\nh.h\nDet[h]\nInverse[h]\nMatrixRank[h]\nNorm[h,2]\nDiagonal[h]\nDiagonalMatrix[Range[3000]]\nIdentityMatrix[10^5]\nUpperTriangularize[h]\nLowerTriangularize[h]\nSquareMatrixQ[h]\nSymmetricMatrixQ[h]\nSymmetricMatrixQ[Array[a,{300,300}]]",
+    "as=AssociationThread[l,l]\nKeys[as]\nValues[as]\nLookup[as,l]\nKeyExistsQ[as,7]\nKeyTake[as,l]\nKeyDrop[as,l]\nKeySelect[as,EvenQ]\nKeyMap[g,as]\nKeyValueMap[g,as]\nKeySort[as]\nKeySortBy[as,-#&]\nSort[as]\nNormal[as]\nDeleteMissing[as]\nMissingQ[as]\nAssociationQ[as]\nMap[g,as]",
+    "as=Association[Map[#->g[#]&,l]]\nAssociationMap[g,l]\nMerge[{as,as},Total]\nGroupBy[l,EvenQ]\nGroupBy[l,g]\nCounts[b]\nCountsBy[l,EvenQ]\nPositionIndex[b]\nKeyUnion[{as,as}]\nKeyIntersection[{as,as}]\nKeyComplement[{as,as}]\nJoinAcross[Map[<|k->#|>&,Take[l,30000]],Map[<|k->#|>&,Take[l,30000]],Key[k]]\nJoinAcross[Map[<|k->1,g->#|>&,Take[l,3000]],Map[<|k->1,h->#|>&,Take[l,3000]],Key[k]]",
+];
+const TEXT: &[&str] = &[
+    "StringLength[s]\nStringReverse[s]\nStringTake[s,7]\nStringTake[s,{1,-1,2}]\nStringDrop[s,7]\nStringPart[s,{1,2}]\nStringRepeat[s,3]\nStringRepeat[s,10^12]\nStringRotateLeft[s,7]\nStringRotateRight[s,7]\nStringPadLeft[\"a\",10^6]\nStringPadRight[\"a\",10^12]\nStringPartition[s,3]\nStringInsert[s,\"x\",7]\nStringReplacePart[s,\"x\",{3,4}]",
+    "Characters[s]\nCharacterRange[\"a\",\"一\"]\nc=ToCharacterCode[s]\nFromCharacterCode[c]\nToUpperCase[s]\nToLowerCase[s]\nCapitalize[s]\nDecapitalize[s]\nAlphabet[]\nStringQ[s]\nLetterQ[s]\nDigitQ[s]\nUpperCaseQ[s]\nLowerCaseQ[s]\nEditDistance[s,s]\nHammingDistance[s,s]",
+    "StringJoin[Characters[s]]\nStringExpression[s,x,s]\nStringRiffle[Characters[s]]\nStringRiffle[Range[300000],\",\"]\nToString[Range[300000]]\nToExpression[ToString[Range[30000]]]\nToExpression[StringRepeat[\"1+\",50000]<>\"1\"]\nSyntaxQ[StringRepeat[\"(\",100000]]\nTemplateApply[StringRepeat[\"``\",30000],Range[30000]]",
+    "StringMatchQ[s,___~~\"c\"]\nStringContainsQ[s,\"aab\"]\nStringFreeQ[s,x_~~x_]\nStringStartsQ[s,\"ab\"..]\nStringEndsQ[s,\"b\"]\nStringCount[s,\"a\"~~_]\nStringPosition[s,\"b\"]\nStringCases[s,LetterCharacter..]\nStringCases[s,x:\"ab\":>g[x]]\nStringReplace[s,{\"a\"->\"b\",\"b\"->\"a\"}]\nStringDelete[s,\"a\"]\nStringSplit[s,\"b\"]\nStringTrim[s,(\"a\"|\"b\")..]",
+    "StringMatchQ[s,RegularExpression[\"(a*)*(a|b)*(a?b?)*c\"]]\nStringCases[s,RegularExpression[\"(?:(?:ab){1,99}){1,40}c\"]]\nStringContainsQ[s,RegularExpression[\"(a|b)*\\\\1\\\\1c\"]]\nStringPosition[s,__~~\"c\"]\nStringPosition[s,__]",
+];
+#[test]
+fn numbers() {
+    all(NUMBERS);
+}
+#[test]
+fn algebra() {
+    all(ALGEBRA);
+}
+#[test]
+fn lists() {
+    all(LISTS);
+}
+#[test]
+fn searches() {
+    all(SEARCHES);
+}
+#[test]
+fn programs() {
+    all(PROGRAMS);
+}
+#[test]
+fn data() {
+    after(FLAT, DATA[..5].iter());
+}
+#[test]
+fn more_data() {
+    after(FLAT, DATA[5..10].iter());
+}
+#[test]
+fn numbers_and_matrices() {
+    after(FLAT, DATA[10..17].iter());
+}
+#[test]
+fn associations() {
+    after(FLAT, DATA[17..].iter());
+}
+#[test]
+fn texts() {
+    after("s=StringRepeat[\"ab\",200000]", TEXT.iter());
+}
+#[test]
+fn every_function_is_tried() {
+    let mut seen = std::collections::HashSet::new();
+    for l in [NUMBERS, ALGEBRA, LISTS, SEARCHES, PROGRAMS, DATA, TEXT].concat().iter().flat_map(|p| p.split('\n')) {
+        quod_expr::parse(l).unwrap().visit(&mut |t| {
+            seen.extend(t.head_sym().map(|s| s.name().to_string()));
+            true
+        });
+    }
+    let r = Registry::new(&[]).unwrap();
+    // Those that are not written yet refuse everything.
+    let later = |n: &str| quod_kernel::session().input(&format!("{n}[x]")).unwrap().value().is_err_and(|r| r.kind == Kind::Unsupported);
+    let missing: Vec<&str> = r.all().filter(|f| !f.is_inert() && !seen.contains(f.name()) && !later(f.name())).map(|f| f.name()).collect();
+    assert!(missing.is_empty(), "nothing here uses {missing:?}");
+}

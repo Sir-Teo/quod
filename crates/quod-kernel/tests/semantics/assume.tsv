@@ -1,0 +1,24 @@
+# Conditions, assumptions and decisions. How to read this: ../semantics.rs
+compare_chain		True	1<2<3
+c1		Indeterminate	r=Simplify[(x^2-1)/(x-1)]	r/.x->1
+c2		Indeterminate	r=Simplify[(x^2-1)/(x-1)]	x=1	r
+c3		{1, Indeterminate, 3}	g[x_]=Simplify[(x^2-1)/(x-1)]	Table[g[k],{k,0,2}]
+c4		{1, Indeterminate, 3}	g[x_]=Simplify[(x^2-1)/(x-1)]	Map[g,{0,1,2}]
+c5		5	r={Simplify[(x^2-1)/(x-1)],5}	(r/.x->1)[[2]]
+c6		Indeterminate	r=x/x	r/.x->0
+c7		Indeterminate	r=0*Log[x]	r/.x->0
+c8		Indeterminate	r=x/x	Block[{x=0},r]
+c9		1	r=x/x	Function[x,r][0]
+c10		Indeterminate	h[r_,v_]:=r/.x->v	h[x/x,0]
+c11		Indeterminate	r=x/x	With[{q=r},q/.x->0]
+c12		Indeterminate	r=x/x	s={r,r}	t=s[[1]]	t/.x->0
+c13		Indeterminate	r=x/x	p[1]=r	p[1]/.x->0
+c14		2	r=x/x	If[r==1,y=2]	y
+c15		1	r=(x-1)/(x-1)	Do[x=k,{k,3}];r
+c16		Indeterminate	r=x/x+y/y	r/.{x->1,y->0}
+c17		Indeterminate	r=x/x	Fold[Plus,r,{1,2}]/.x->0
+a1		x	Assuming[x>0,Sqrt[x^2]]
+a2		Indeterminate	r=Assuming[x>0,Sqrt[x^2]]	r/.x->-3
+a3		Abs[x]	Assuming[x>0,1];Sqrt[x^2]
+a4		-x	f[t_]:=Sqrt[t^2]	r=f[x]	Assuming[x<0,f[x]]
+v23		False	Table[i<3,{i,20}][[3]]

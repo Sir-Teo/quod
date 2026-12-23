@@ -13,6 +13,7 @@
 //!
 //! Reading has a fixed order, written down in `read`. No reader may skip a word: a phrase has to fit the whole text.
 //! Where two readings make sense the page says which one was taken and links to the other.
+#![forbid(unsafe_code)]
 mod adapt;
 mod brain;
 mod calc;

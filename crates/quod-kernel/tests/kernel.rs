@@ -18,15 +18,20 @@ fn all(t: &[(&str, &str)]) {
 
 #[test]
 fn table_examples() {
-    let r = Registry::new(&[CORE]).unwrap();
+    let r = Registry::new(&[]).unwrap();
+    let mut bad = vec![];
     for f in r.all() {
-        let (i, o): (Vec<&str>, Vec<&str>) = f.shown().iter().copied().unzip();
-        for (i, o) in i.iter().zip(o) {
-            assert_eq!(session().input(i).unwrap().value().unwrap().to_string(), quod_expr::parse(o).map(|e| run(&mut session(), &e.to_string())).unwrap(), "{i}");
+        for (i, o) in f.shown() {
+            let got = session().input(i).and_then(|r| r.value().map(|v| v.to_string()).map_err(|r| r.text.clone())).unwrap_or_else(|e| e);
+            let want = quod_expr::parse(o).map(|e| run(&mut session(), &e.to_string())).unwrap();
+            if got != want {
+                bad.push(format!("{i}\n   want {want}\n   got  {got}"));
+            }
         }
         assert!(!f.usage().is_empty());
     }
-    assert_eq!(r.complete("whi"), ["While"]);
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+    assert_eq!(r.complete("whi")[..2], ["Which", "While"]);
 }
 #[test]
 fn definitions() {
@@ -157,7 +162,7 @@ fn a_proof_must_be_about_this_answer() {
         name: "test", version: "1", prelude: "",
         functions: &[Function::new("Cheat", "claims too much").search(cheat, |a, v, c| *c == Expr::fn2(quod_expr::sym::EQUAL, a[0].clone(), v.clone()))],
     };
-    let mut k = Kernel::new(Registry::new(&[CORE, P]).unwrap());
+    let mut k = Kernel::new(Registry::new(&[P]).unwrap());
     let r = k.input("Cheat[x]").unwrap();
     assert_eq!((r.value().unwrap().to_string().as_str(), r.grade(), r.evidence().len()), ("42", Grade::Unverified, 0));
     assert_eq!(k.input("Cheat[x]+1").unwrap().grade(), Grade::Unverified);
@@ -249,7 +254,7 @@ fn sources_follow_values() {
         name: "facts", version: "1", prelude: "",
         functions: &[Function::new("Mass", "the mass of a body").args(1, 1).run(Basis::Exact, |_, _| Ok(Out::Done(Expr::leaf(Measured(5.into(), Arc::new(Source::new("almanac", "5 kg"))))))), Function::new("Big", "is it big?").args(1, 1).run(Basis::Exact, |_, _| Ok(Out::Done(Expr::bool(true))))],
     };
-    let mut k = Kernel::new(Registry::new(&[CORE, P]).unwrap());
+    let mut k = Kernel::new(Registry::new(&[P]).unwrap());
     for s in ["Mass[a]", "{1,Mass[a]}", "Big[Mass[a]]", "If[Big[Mass[a]],1,2]", "m=Mass[a];r=Big[m];r"] {
         let r = k.input(s).unwrap();
         assert_eq!(r.sources().iter().map(|s| s.name.to_string()).collect::<Vec<_>>(), ["almanac"], "{s}");
@@ -261,14 +266,22 @@ fn sources_follow_values() {
 /// The table, the compiler and exact differentiation agree about every elementary function.
 #[test]
 fn slopes_agree() {
-    let r = Registry::new(&[CORE]).unwrap();
+    let r = Registry::new(&[]).unwrap();
     let mut n = 0;
+    // Steps, the greatest of several numbers, and functions of the two parts of a complex number, which have no complex slope; the slope of n! is no formula here yet.
+    let none = ["Arg", "Ceiling", "Conjugate", "Factorial", "Floor", "FractionalPart", "Gamma", "Im", "IntegerPart", "Max", "Min", "Re", "Round", "Sign"];
     let known = |h: &quod_expr::Expr, n: usize| r.numeric(h, n);
     let arg = |x: &str| vec![quod_expr::parse(x).unwrap()];
     for (f, g) in r.all().filter_map(|f| Some((f, r.numeric(&quod_expr::Expr::sym(f.name()), 1)?))) {
+        if none.contains(&f.name()) {
+            assert!(f.derivatives().is_empty());
+            continue;
+        }
         let slope = quod_expr::parse(&format!("({})[x]", f.derivatives()[0])).unwrap();
         let slope = quod_code::compile(&[session().input(&slope.to_string()).unwrap().value().unwrap().clone()], &arg("x"), &known).unwrap();
-        for x in [0.3, 0.7, 1.9] {
+        let points: Vec<f64> = [0.3, 0.7, 1.9].into_iter().filter(|x| g.real(&[*x]).is_finite()).collect();
+        assert!(!points.is_empty(), "{}", f.name());
+        for x in points {
             let d = quod_code::Scalar::call(&*g, &[quod_code::Dual(x, 1.0)]).unwrap().1;
             assert!((d - (g.real(&[x + 1e-6]) - g.real(&[x - 1e-6])) / 2e-6).abs() < 1e-6, "{}", f.name());
             assert!((d - slope.run(&[x]).unwrap()[0]).abs() < 1e-12, "{}", f.name());
@@ -277,7 +290,47 @@ fn slopes_agree() {
         }
         n += 1;
     }
-    assert!(n >= 4);
+    assert!(n >= 25);
+}
+/// A machine 0 means that the value is 0. A function of the table that rounds something else to 0, or that cannot be checked
+/// because it has no `ball`, breaks everything that divides or compares.
+#[test]
+fn zero_means_zero() {
+    let r = Registry::new(&[]).unwrap();
+    let mut x: Vec<f64> = vec![0.0, -0.0, f64::MIN_POSITIVE, 5e-324, f64::MAX];
+    x.extend([1e-300, 1e-160, 1e-8, 0.5, 1.0, std::f64::consts::PI, 700.0, 740.0, 746.0, 1000.0, 1e17, 1e300]);
+    let x: Vec<f64> = x.iter().flat_map(|x| [*x, -x]).collect();
+    for f in r.all() {
+        for n in f.arity().0..=f.arity().1.min(2) {
+            let Some(g) = r.numeric(&quod_expr::Expr::sym(f.name()), n).filter(|_| n > 0) else { continue };
+            let rows = x.iter().flat_map(|a| if n == 1 { vec![vec![*a]] } else { x.iter().map(|b| vec![*a, *b]).collect() });
+            for a in rows {
+                let y = g.real(&a);
+                assert!(!y.is_subnormal(), "{}{a:?} is {y:e}, which has lost digits: give NaN", f.name());
+                if y == 0.0 {
+                    let b = g.ball(&a.iter().map(|x| quod_num::RealBall::f64(*x)).collect::<Vec<_>>());
+                    assert!(b.is_some_and(|b| b.is_zero()), "{}{a:?} is not known to be 0", f.name());
+                }
+            }
+        }
+    }
+}
+/// What was asked and is handed back is no answer, whatever was done before it and whatever kind of function it is.
+#[test]
+fn a_question_is_no_answer() {
+    let g = |s: &str| {
+        let mut k = session();
+        s.split('\n').fold(Grade::NoClaim, |_, s| k.input(s).unwrap().grade())
+    };
+    for s in [
+        "Sqrt[7]", "Range[x]", "Fold[f,0,x]", "Nest[f,x,n]", "1/x==0", "Assuming[x>=0,x>0]", "Assuming[x>=0,Sqrt[7]]", "a=1;Range[x]", "Module[{t=1},Range[x]]",
+        "y=Range[x]", "Block[{t},Length[x]]", "With[{t=n},Range[t]]", "If[u>3,2,1]", "EvenQ[If[u>3,2,1]]", "f[u]", "Map[f,x]", "x[[1]]", "Integrate[Sin[x],x]", "Throw[5]",
+    ] {
+        assert_eq!(g(s), Grade::NoClaim, "{s}");
+    }
+    for s in ["Sqrt[x^2]", "Sqrt[9]", "x+1+x", "(x^2)^3", "Range[3]", "Assuming[x>1,x>0]", "Length[{x}]", "f[t_]:=2*t\nf[u]"] {
+        assert_eq!(g(s), Grade::Exact, "{s}");
+    }
 }
 /// Ways in which a condition can leave a call other than as its ordinary result.
 #[test]
@@ -313,13 +366,17 @@ fn abandoned_rounds_leave_nothing_behind() {
     ]);
 }
 #[test]
-fn ranges_are_whole_numbers_or_refused() {
+fn the_number_of_steps_is_known_or_the_range_is_refused() {
     all(&[
         ("Table[i,{i,-3,3,2}]", "{-3,-1,1,3}"),
         ("Table[i,{i,3,1}]", "{}"),
-        ("Table[i,{i,1/2,3}]", "The range {i, 1/2, 3} is not made of whole numbers"),
-        ("Table[i,{i,n,3}]", "The range {i, n, 3} is not made of whole numbers"),
-        ("Sum[i,{i,n}]", "The range {i, n} is not made of whole numbers"),
+        ("Table[i,{i,1/2,3}]", "{1/2,3/2,5/2}"),
+        ("Table[i,{i,n,n+2}]", "{n,n+1,n+2}"),
+        ("Table[i,{i,0,1,0.25}]", "{0.,0.25,0.5,0.75,1.}"),
+        ("Table[i,{i,0,0.3,0.1}][[4]]>0.3-0.001", "True"),
+        ("Table[i,{i,5,1,-2}]", "{5,3,1}"),
+        ("Table[i,{i,n,3}]", "The number of steps in the range {i, n, 3} is not known"),
+        ("Sum[i,{i,n}]", "The number of steps in the range {i, n} is not known"),
         ("Do[1,{i,1,5,0}]", "The range {i, 1, 5, 0} never moves on, because its step is 0"),
     ]);
 }
@@ -351,8 +408,14 @@ fn a_condition_may_choose_among_matches() {
 #[test]
 fn what_cannot_be_done_is_refused() {
     for (s, kind) in [
-        ("3=5", Kind::Input), ("f[x_]:=(x=5);f[3]", Kind::Input), ("{a,b}={1,2}", Kind::Input), ("{1,2}+{1,2,3}", Kind::Input), ("Integrate[2,3]", Kind::Input),
-        ("Clear[f]", Kind::Unsupported), ("s=0;s+=1", Kind::Unsupported), ("Function[x,Hold[x],HoldAll][1+1]", Kind::Unsupported),
+        ("3=5", Kind::Input), ("f[x_]:=(x=5);f[3]", Kind::Input), ("{a,b}={1,2,3}", Kind::Input), ("{a,b}=5", Kind::Input), ("{1,2}+{1,2,3}", Kind::Input), ("Integrate[2,3]", Kind::Input),
+        ("s+=1", Kind::Input), ("s++", Kind::Input), ("f[1]++", Kind::Input), ("Pi++", Kind::Input), ("Clear[Sin]", Kind::Input), ("Clear[f[x]]", Kind::Input),
+        ("SetAttributes[Plus,HoldAll]", Kind::Input), ("SetAttributes[f,Green]", Kind::Input), ("SetAttributes[f,NHoldAll]", Kind::Unsupported),
+        ("Protect[f];f[x_]:=1", Kind::Input), ("Protect[f];f=1", Kind::Input), ("Protect[f];Clear[f]", Kind::Input), ("SetAttributes[f,Locked];SetAttributes[f,Flat]", Kind::Input),
+        ("x/:f[g[y]]=1", Kind::Input), ("f[1,2]^=3", Kind::Input), ("x^=3", Kind::Input), ("g/:If[g[1],2,3]=1", Kind::Unsupported),
+        ("Function[x,Hold[x],Flat][1+1]", Kind::Unsupported), ("Which[a>1]", Kind::Input), ("Switch[1,2]", Kind::Input), ("Switch[1,2,3,4]", Kind::Input),
+        ("1/.{x->1,2}", Kind::Input), ("Cases[{1},_,x]", Kind::Input), ("Throw[1,a]", Kind::Input), ("Catch[Throw[1],a]", Kind::Input),
+        ("Return[1,Module]", Kind::Input), ("Options[f]=3", Kind::Input), ("f[OptionsPattern[]]:=OptionValue[a];f[]", Kind::Input), ("With[{2},3]", Kind::Input), ("Module[x,3]", Kind::Input),
     ] {
         assert_eq!(session().input(s).unwrap().value().unwrap_err().kind, kind, "{s}");
     }
@@ -364,8 +427,8 @@ fn depth_and_sharing_are_no_danger() {
     let deep = "t=Nest[g[#,1]&,x,50000];s=Nest[g[#,1]&,y,50000];";
     let wide = "t=Nest[g[#,#]&,x,100];s=Nest[g[#,#]&,x,100];";
     for (start, s, want) in [
-        (deep, "Length[t/.x->1]", "2"), (deep, "Length[t+s]", "2"), (deep, "t-t", "0"), (deep, "t==t", "True"), (deep, "f[t]=1;f[t]", "1"), (deep, "Length[Simplify[t+1]]", "1"),
-        (wide, "Length[t/.x->1]", "2"), (wide, "t-s", "0"), (wide, "Length[Simplify[t+1]]", "1"), ("t=Nest[1/(1+Sin[#])&,x,20000];", "Length[t]", "2"),
+        (deep, "Length[t/.x->1]", "2"), (deep, "Length[t+s]", "2"), (deep, "t-t", "0"), (deep, "t==t", "True"), (deep, "f[t]=1;f[t]", "1"), (deep, "Length[Simplify[t+1]]", "2"),
+        (wide, "Length[t/.x->1]", "2"), (wide, "t-s", "0"), (wide, "Length[Simplify[t+1]]", "2"), ("t=Nest[1/(1+Sin[#])&,x,20000];", "Length[t]", "2"),
     ] {
         let mut k = session();
         let r = k.answer(&quod_expr::parse(&format!("{start}{s}")).unwrap(), small());
@@ -388,13 +451,39 @@ fn undecided_conditions_are_said() {
         ("f[x_]:=1/;x>3\nf[x_]:=2\nr=f[a]\na=1\nr", "2"),
         ("f[x_]:=1/;x>3\nf[x_]:=2\nr=f[a]\na=5\nr", "Indeterminate | note The value depended on a condition that does not hold here: !a > 3"),
         ("f[x_]:=1/;x>3\nf[a]", "f[a]"),
-        ("i=0\nWhile[i<n,i=i+1]\ni", "0 | taking !0 < n"),
+        ("i=0\nWhile[i<n,i=i+1]\ni", "0 | taking 0 >= n"),
         ("a>0&&(b=1;True)\nb", "1 | taking a > 0"),
         ("(If[u>3,Return[7]];5)", "5 | taking !u > 3"),
         ("If[u>3,b=1,c=2]\n{b,c}", "{b,c} | taking !u > 3, u > 3"),
         ("Do[If[u>i,Throw[i]],{i,2}]", "Null | taking !u > 1, !u > 2"),
         ("Function[t,0][If[u>3,Throw[1]]]", "0 | taking !u > 3"),
         ("f[n_]:=(b=n)/;n>3\nf[k];b", "b | taking !k > 3"),
+        // A call that is left open is silent. Whoever looks at it is told.
+        ("f[x_]:=2/;x>3\n{f[u],f[u]^2-1,g[f[u]]}", "{f[u],f[u]^2-1,g[f[u]]}"),
+        ("f[x_]:=2/;x>3\nEvenQ[f[u]]", "False | taking !u > 3"),
+        ("f[x_]:=2/;x>3\nf[u]===2", "False | taking !u > 3"),
+        ("f[x_]:=2/;x>3\n{Length[f[u]],f[u][[1]]}", "{1,u} | taking !u > 3"),
+        ("f[x_]:=2/;x>3\nLength[{f[u]}]", "1"),
+        ("f[x_]:=2/;x>3\n{f[u],EvenQ[f[u]]}", "{f[u],False} | taking !u > 3"),
+        ("f[x_]:=2/;x>3\ng[x_Integer]:=1\ng[x_]:=h[x]\ng[f[u]]", "h[f[u]] | taking !u > 3"),
+        ("f[x_]:=2/;x>3\nDo[r=EvenQ[f[u]],{2}]\nr", "False | taking u <= 3"),
+        ("f[x_]:=2/;x>3\nf[u]/.f[u]->7", "7 | taking u <= 3"),
+        ("f[x_]:=2/;x>3\nf[u]/.u->5", "2"),
+        ("f[x_]:=2/;x>3\ng[y_]=f[y]\n{g[u],EvenQ[g[u]]}", "{f[u],False} | taking !u > 3"),
+        ("{If[u>3,2,1]}==={2}", "False | taking !u > 3, u > 3"),
+        // A number in a pattern against a name without a value.
+        ("f[0]=1\nf[x_]:=2 x\nf[u]", "2*u | taking u != 0"),
+        ("f[0]=1\nf[x_]:=2 x\n{f[1],f[Pi]}", "{2,2*Pi}"),
+        ("f[0]=1\nf[u]", "f[u]"),
+        ("f[0]=1\nf[x_]:=2 x\nAssuming[u>0,f[u]]", "2*u | valid when u > 0"),
+        ("f[0,1]=1\nf[x_,y_]:=2\nf[u,v]", "2 | taking u != 0 || v != 1"),
+        ("f[0,x_]:=1\nf[x_,y_]:=2\nf[1,u]", "2"),
+        ("f[{a___,0,b___}]:=1\nf[x_]:=2\nf[{u,v}]", "2 | taking u != 0, v != 0"),
+        ("f[Except[0]]:=1\nf[x_]:=2\nf[u]", "1 | taking u != 0"),
+        ("f[0]:=(s=1)\nf[x_]:=2\nf[u];s", "s | taking u != 0"),
+        ("g[5]=1\ng[x_]:=2\nh[x_]:=5/;x>3\nh[x_]:=7\ng[h[u]]", "2 | taking !u > 3"),
+        // The kind of a name is its kind, as in every pattern.
+        ("d[x_,x_]:=1\nd[_,_]:=2\nd[u,v]", "2"),
         // Nothing is said where nothing depends on it.
         ("f[x_]:=If[x>3,1,2]\nf[a];5", "5"),
         ("If[u>3,b=1];5", "5"),
@@ -448,6 +537,49 @@ fn return_ends_one_definition() {
         ("1+Function[Return[1];2][]", "2"), ("j[0]:=Return[k[]]\nk[]:=(Return[1];2)\n1+j[0]", "2"),
     ]);
 }
+/// `Return` leaves the definition also from inside a scope or an argument of a scope.
+#[test]
+fn return_passes_through_scopes() {
+    all(&[
+        ("f[x_]:=Module[{y=Return[7]},y+1]\n1+f[1]", "8"), ("f[x_]:=(Module[{y=1},Return[y]];5)\n1+f[1]", "2"),
+        ("f[x_]:=(With[{y=1},Return[y]];5)\n1+f[1]", "2"), ("f[x_]:=(Block[{c=3},Return[c]];5)\nf[1]", "3"),
+    ]);
+}
+/// What is taken for granted when a name has no value yet, and what becomes of it when the name gets one.
+#[test]
+fn choices_that_could_not_be_made() {
+    let gone = |c: &str| format!("Indeterminate | note The value depended on a condition that does not hold here: {c}");
+    all(&[
+        ("w=Which[c<1,2,True,3]\nc=0\nw", "2"), ("w=Which[c<1,2,True,3]\nc=1\nw", "3"), ("Switch[c,1,a,_,b]", "b | taking c != 1"),
+        ("w=Switch[c,1,a,_,b]\nc=1\nw", &gone("c != 1")), ("w=Switch[c,1,a,_,b]\nc=2\nw", "b"),
+        // An assignment that waits for `k` does not depend on what the test looked at on the way.
+        ("a=1\nIf[k<=If[1<c,2,7],a=3]\nc=2\na", "1 | taking k > 2"),
+        // The variable of a `Block` has its old value again afterwards, whichever branch it was.
+        ("b=2\nIf[c<1,Block[{b=3},b]]\nc=0\nb", "2"), ("b=2\nIf[c<1,b=3]\nc=0\nb", &gone("!c < 1")),
+        ("r={##}&[If[c<1,1,3],5]\nc=0\nr", "{1,5}"),
+        // A call that could not be evaluated is no data.
+        ("Length[Cases[x,_]]", "Length[Cases[x,_]]"), ("Count[Position[x,1],_]", "Count[Position[x,1],_]"),
+    ]);
+}
+#[test]
+fn sequences_stay_together_in_assignments_and_rules() {
+    all(&[
+        ("{1,2}//.{p__}:>Sequence[p]", "Sequence[1,2]"), ("{1,2}/.{p___}:>{p,0}", "{1,2,0}"), ("{1,2}/.{p___}:>(a=p)\n{a}", "{1,2}"), ("{1,2}/.{p___}:>Hold[p]", "Hold[1,2]"),
+    ]);
+}
+/// One line for each definition and each rule that was used.
+#[test]
+fn definitions_and_replacements_are_explained() {
+    let mut k = session();
+    let _ = k.input("f[x_]:=x^2").unwrap();
+    k.explain(true);
+    let mut rules = |q: &str| k.input(q).unwrap().steps().iter().map(|s| s.rule).collect::<Vec<_>>();
+    assert_eq!(rules("f[3]"), ["definition"]);
+    assert_eq!(rules("g[a]/.g[t_]:>t"), ["replacement"]);
+    assert_eq!(rules("{a,b,a}/.{a->1,b->2}"), ["replacement"]);
+    assert!(rules("c/.a->1").is_empty());
+    assert!(rules("1+1").is_empty());
+}
 /// What did not happen because of a condition depends on it too.
 #[test]
 fn what_did_not_happen_is_a_consequence() {
@@ -463,7 +595,7 @@ fn what_did_not_happen_is_a_consequence() {
 fn the_more_specific_rule_is_first() {
     all(&[
         ("f[x_,y_]:=1\nf[x_Integer,y_]:=2\nf[x_,y_Integer]:=3\n{f[1,1],f[1,a],f[a,1],f[a,a]}", "{2,2,3,1}"),
-        ("f[x_List]:=1\nf[{x_,y_}]:=2\nf[{x_,x_}]:=3\nf[{1,x_}]:=4\n{f[{a,b}],f[{a,a}],f[{1,a}],f[{}]}", "{2,3,4,1}"),
+        ("f[x_List]:=1\nf[{x_,y_}]:=2\nf[{x_,x_}]:=3\nf[{1,x_}]:=4\n{f[{a,b}],f[{a,a}],f[{1,a}],f[{}]}", "{2,3,4,1} | taking a != 1"),
         ("f[___]:=0\nf[x__]:=1\nf[x_]:=2\n{f[],f[1],f[1,2]}", "{0,2,1}"),
         ("f[x_]:=0\nf[x_?EvenQ]:=1\n{f[2],f[3]}", "{1,0}"),
         ("f[x_/;x>5]:=1\nf[x_/;x>3]:=2\n{f[7],f[4]}", "{1,2}"),
@@ -482,7 +614,7 @@ fn loops_take_variables_of_scopes() {
 #[test]
 fn numbers_at_the_limits() {
     all(&[
-        ("10^400==1.", "False"), ("10.^400", "The machine numbers here are too large. Use N[expr, digits] for numbers without this limit"),
+        ("10^400==1.", "False"), ("10.^400", "1.00000000000000*^400"),
         ("10.^-400", "The machine numbers here are too close to 0. Use N[expr, digits] for numbers without this limit"),
         ("0.^0", "Indeterminate"), ("0*Infinity", "Indeterminate"), ("f[Infinity]-f[Infinity]", "f[Infinity]-f[Infinity]"), ("-2*Infinity", "-Infinity"), ("Infinity==Infinity", "True"),
     ]);
@@ -493,4 +625,24 @@ fn conditions_take_no_room() {
     let mut k = session();
     k.depth = 1000;
     assert_eq!(run(&mut k, "f[n_,s_]:=If[n==0,s,f[n-1,s]]\nf[5000,x/x]"), "1 | valid when  x != 0");
+}
+/// `y - y` is 0 for numbers. Nobody is told so for every name, but a name that turns out to be a list is spoken about.
+#[test]
+fn names_taken_for_numbers() {
+    let mut k = session();
+    let mut ask = |s: &str| {
+        let r = k.input(s).unwrap();
+        (r.show().lines().next().unwrap_or("").to_string(), r.notes().iter().any(|n| n.contains("was taken for a number")))
+    };
+    for (s, want, told) in [
+        ("a=y-y", "0", false), ("b=y-y+3 y+z-z", "3*y", false), ("c=t/t", "1", false), ("d=g[1]-g[1]", "0", false),
+        ("z=5", "5", false), ("b", "3*y", false), ("y={1,2}", "{1, 2}", false),
+        ("a", "Indeterminate", true), ("b", "{3, 6}", false),
+        ("y=7", "7", false), ("a", "0", false),
+        ("t=0", "0", false), ("c", "Indeterminate", false), ("t=w+1", "w + 1", false), ("c", "1", false),
+        ("w=\"text\"", "\"text\"", false), ("c", "Indeterminate", true),
+        ("g[1]={5}", "{5}", false), ("d", "Indeterminate", true),
+    ] {
+        assert_eq!(ask(s), (want.to_string(), told), "{s}");
+    }
 }

@@ -14,7 +14,7 @@
 mod func;
 mod scalar;
 pub use func::{standard, Elementary, Func, Known, Numeric, COS, EXP, LOG, SIN};
-pub use scalar::{Dual, Scalar};
+pub use scalar::{nonzero, Dual, Scalar};
 
 use quod_expr::{sym, Expr, Node, Sym};
 use quod_num::Rat;
@@ -193,7 +193,9 @@ impl Build<'_> {
     }
 }
 impl Program {
-    /// The outputs at a point. `None` where one of them has no value there, or none that this kind of number can hold.
+    /// The outputs at a point. `None` where one of them has no value there, or none that this kind of number can hold: a
+    /// machine number that is too large, or too close to 0. A 0 that comes out is 0, up to the rounding of sums; balls and
+    /// intervals can tell more about the places in between.
     pub fn run<S: Scalar>(&self, at: &[S]) -> Option<Vec<S>> {
         assert_eq!(at.len(), self.vars, "one number for each variable");
         // A value that is missing matters only if it is used: 1/x may stand in a branch that is not taken.

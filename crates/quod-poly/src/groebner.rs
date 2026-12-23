@@ -1,5 +1,6 @@
 //! Buchberger's algorithm in lexicographic order, with the product criterion.
 use crate::{mono_div, Mono, Poly};
+use quod_num::work;
 
 fn lcm(a: &Mono, b: &Mono) -> Mono {
     (0..a.len().max(b.len())).map(|i| *a.get(i).unwrap_or(&0).max(b.get(i).unwrap_or(&0))).collect()
@@ -11,7 +12,13 @@ fn reduce(f: &Poly, g: &[Poly], budget: &mut usize) -> Option<Poly> {
         for p in g {
             let (pm, pc) = p.lead().unwrap();
             if let Some(q) = mono_div(&m, pm) {
-                f = f.sub(&p.mul_term(&q, &(&c / pc)));
+                let k = &c / pc;
+                // Products and reduced sums of fractions as long as the leading ones.
+                let words = (k.num().bits() + k.den().bits() + c.num().bits() + c.den().bits()) as u64 / 64 + 1;
+                if !work::spend((f.len() + p.len()) as u64 * (20 + words * words)) {
+                    return None;
+                }
+                f = f.sub(&p.mul_term(&q, &k));
                 continue 'outer;
             }
         }
@@ -29,7 +36,7 @@ pub fn groebner(fs: &[Poly], limit: usize) -> Option<Vec<Poly>> {
     let mut steps = 0;
     while !pairs.is_empty() {
         steps += 1;
-        if steps > limit {
+        if steps > limit || !work::spend(pairs.len() as u64) {
             return None;
         }
         // Smallest lcm first keeps intermediate polynomials small.

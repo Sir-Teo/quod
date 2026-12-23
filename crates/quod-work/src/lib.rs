@@ -25,6 +25,7 @@
 //! assert_eq!(r.first_break, Some(2));
 //! assert_eq!(r.lines[2].status, quod_work::Status::Follows); // from the line before it
 //! ```
+#![forbid(unsafe_code)]
 mod calc;
 mod decide;
 mod flow;

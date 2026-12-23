@@ -38,6 +38,7 @@ pub fn outer(name: &str, u: &Expr) -> Option<Expr> {
         "ArcTanh" => powi(&sub(&one, &sq), -1),
         "Log" => powi(u, -1),
         "Erf" => times(vec![i(2), power(&s("Pi"), &q(-1, 2)), exp(&neg(&sq))]),
+        "Cbrt" => div(&q(1, 3), &powi(&f("Cbrt", u), 2)),
         "Abs" => div(u, &f("Abs", u)),
         "Sign" | "Floor" | "Ceiling" | "Round" => i(0),
         _ => return None,

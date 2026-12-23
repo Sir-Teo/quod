@@ -55,14 +55,14 @@ fn zeta(k: i64) -> Option<Expr> {
         0 => Some(f(-1, 2)),
         1 => None,
         _ if k > 0 && k % 2 == 0 && k <= 200 => {
-            let (a, b) = bernoulli(k as usize / 2).get(k as usize / 2 - 1)?.clone();
+            let (a, b) = bernoulli(k as usize / 2)?.get(k as usize / 2 - 1)?.clone();
             let c = Rat::new(a.abs() * Int::ONE.shl(k as usize - 1), b * Int::factorial(k as u64));
             Some(prod(vec![q(c), pow(pi(), n(k))]))
         }
         _ if k > 0 => if k <= 1 << 20 { Some(call("Zeta", n(k))) } else { None },
         _ if k % 2 == 0 => Some(n(0)),
         _ if k > -400 => {
-            let (a, b) = bernoulli((1 - k) as usize / 2).get((1 - k) as usize / 2 - 1)?.clone();
+            let (a, b) = bernoulli((1 - k) as usize / 2)?.get((1 - k) as usize / 2 - 1)?.clone();
             Some(q(Rat::new(a, b * Int::from(k - 1))))
         }
         _ => None,
@@ -214,7 +214,7 @@ fn exact_here(name: &str, a: &[Rat]) -> Option<Expr> {
             }
             // -B_{n+1}(a)/(n+1) for s = -n (DLMF 25.11.14)
             let m = 1 - k;
-            let b = bernoulli((m as usize / 2).max(1));
+            let b = bernoulli((m as usize / 2).max(1))?;
             let (mut v, mut c) = (Rat::zero(), Rat::one());
             for i in 0..=m {
                 v = v * a;

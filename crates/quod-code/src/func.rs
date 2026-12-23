@@ -1,5 +1,6 @@
 //! Numeric functions: what they are, and the few that programs cannot do without.
-use crate::{compile, Shared};
+use crate::scalar::polar;
+use crate::{compile, nonzero, Shared};
 use quod_expr::{sym, Expr};
 use quod_num::{c64, constant, ComplexBall, Iv, Rat, RealBall, C64};
 use std::sync::{Arc, OnceLock};
@@ -10,7 +11,9 @@ use std::sync::{Arc, OnceLock};
 /// that a function made while Quod runs (an interpolation, the solution of a differential equation) can be one too.
 pub trait Numeric: Send + Sync {
     fn name(&self) -> &str;
-    /// Anything that is not finite means: no real value here.
+    /// Anything that is not finite means: no real value here. 0.0 means that the true value for exactly these arguments is
+    /// 0; a value too small for a machine number is NaN ([`crate::nonzero`] does that). Whoever computes with the result
+    /// has no other way to know: `1/f[x]` would become infinite and `f[x] == 0` true.
     fn real(&self, x: &[f64]) -> f64;
     /// Bounds that contain the value. `None`: cannot do it. Never an estimate.
     fn ball(&self, _: &[RealBall]) -> Option<RealBall> {
@@ -19,7 +22,7 @@ pub trait Numeric: Send + Sync {
     fn iv(&self, _: &[Iv]) -> Option<Iv> {
         None
     }
-    /// The principal value. No bounds.
+    /// The principal value. No bounds. For 0 the same holds as in `real`.
     fn complex(&self, _: &[C64]) -> Option<C64> {
         None
     }
@@ -29,6 +32,10 @@ pub trait Numeric: Send + Sync {
     /// The derivative in argument `k`, as a program in all the arguments.
     fn partial(&self, _k: usize) -> Option<Shared> {
         None
+    }
+    /// The same for a call with `n` arguments, where a function takes more or fewer.
+    fn partial_of(&self, k: usize, _n: usize) -> Option<Shared> {
+        self.partial(k)
     }
 }
 /// A function in a program.
@@ -54,11 +61,12 @@ impl std::fmt::Debug for Func {
 /// Finds the function for a head and a number of arguments.
 pub type Known<'a> = &'a dyn Fn(&Expr, usize) -> Option<Func>;
 
-/// A function of one variable put together from plain functions.
+/// A function of one variable put together from plain functions. Where `real` underflows it has no value, and where `real`
+/// is 0 only if `ball` says so too.
 ///
 /// ```
 /// use quod_code::{standard, Elementary};
-/// static TAN: Elementary = Elementary::new("Tan", f64::tan).iv(|x| x.tan()).slope("1/Cos[x]^2", standard);
+/// static ARCTAN: Elementary = Elementary::new("ArcTan", f64::atan).iv(|x| x.atan()).ball(|x| x.atan()).slope("1/(1+x^2)", standard);
 /// ```
 pub struct Elementary {
     name: &'static str,
@@ -103,7 +111,9 @@ impl Numeric for Elementary {
         self.name
     }
     fn real(&self, x: &[f64]) -> f64 {
-        (self.real)(x[0])
+        let y = (self.real)(x[0]);
+        // The function was made for all numbers and may not think of the small ones, so 0 is confirmed.
+        if y != 0.0 { nonzero(y) } else if self.ball(&[RealBall::f64(x[0])]).is_some_and(|b| b.is_zero()) { 0.0 } else { f64::NAN }
     }
     fn ball(&self, x: &[RealBall]) -> Option<RealBall> {
         self.ball.map(|f| f(&x[0]))
@@ -166,7 +176,7 @@ static GAMMA: Constant = Constant("EulerGamma", 0.577_215_664_901_532_9, constan
 static CATALAN: Constant = Constant("Catalan", 0.915_965_594_177_219, constant::catalan);
 static GOLDEN: Constant = Constant("GoldenRatio", 1.618_033_988_749_895, || RealBall::from(5).sqrt().add_i(1).mul_2k(-1));
 static DEGREE: Constant = Constant("Degree", std::f64::consts::PI / 180.0, || constant::pi().div_i(180));
-pub static EXP: Elementary = Elementary::new("Exp", f64::exp).iv(|x| x.exp()).ball(|x| x.exp()).complex(|z| C64::cis(z.im).scale(z.re.exp())).complex_ball(|z| z.exp()).slope("Exp[x]", standard);
+pub static EXP: Elementary = Elementary::new("Exp", f64::exp).iv(|x| x.exp()).ball(|x| x.exp()).complex(|z| polar(z.re.exp(), z.im)).complex_ball(|z| z.exp()).slope("Exp[x]", standard);
 /// The principal logarithm.
 pub static LOG: Elementary = Elementary::new("Log", f64::ln).iv(|x| x.ln()).ball(|x| x.ln()).complex(ln).complex_ball(|z| z.ln()).slope("1/x", standard);
 pub static SIN: Elementary = Elementary::new("Sin", f64::sin).iv(|x| x.sin()).ball(|x| x.sin()).complex(|z| c64(z.re.sin() * z.im.cosh(), z.re.cos() * z.im.sinh())).complex_ball(|z| z.sin()).slope("Cos[x]", standard);

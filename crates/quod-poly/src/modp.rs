@@ -1,6 +1,6 @@
 //! Dense univariate polynomials modulo a word-sized prime.
 use crate::Poly;
-use quod_num::Int;
+use quod_num::{work, Int};
 
 pub type P = Vec<u64>;
 
@@ -109,28 +109,31 @@ pub fn bezout(a: &P, b: &P, p: u64) -> (P, P) {
     let k = vec![invm(r0[0], p)];
     (mul(&s0, &k, p), mul(&t0, &k, p))
 }
-fn powmod(a: &P, e: &Int, f: &P, p: u64) -> P {
+fn powmod(a: &P, e: &Int, f: &P, p: u64) -> Option<P> {
     let mut r = vec![1];
     for i in (0..e.bits()).rev() {
+        if !work::spend(8 * (r.len() * f.len()) as u64) {
+            return None;
+        }
         r = divrem(&mul(&r, &r, p), f, p).1;
         if e.bit(i) {
             r = divrem(&mul(&r, a, p), f, p).1;
         }
     }
-    r
+    Some(r)
 }
-/// Irreducible monic factors of a monic squarefree polynomial (Cantor-Zassenhaus).
-pub fn factor(f: &P, p: u64) -> Vec<P> {
+/// Irreducible monic factors of a monic squarefree polynomial (Cantor-Zassenhaus). `None`: the budget is gone.
+pub fn factor(f: &P, p: u64) -> Option<Vec<P>> {
     let mut out = vec![];
     let mut f = f.clone();
     let x: P = vec![0, 1];
     let mut h = divrem(&x, &f, p).1;
     let mut d = 1;
     while f.len() > 2 * d {
-        h = powmod(&h, &Int::from(p), &f, p);
+        h = powmod(&h, &Int::from(p), &f, p)?;
         let g = gcd(&f, &sub(&h, &x, p), p);
         if g.len() > 1 {
-            split(&g, d, p, &mut out);
+            split(&g, d, p, &mut out)?;
             f = divrem(&f, &g, p).0;
             h = divrem(&h, &f, p).1;
         }
@@ -139,12 +142,12 @@ pub fn factor(f: &P, p: u64) -> Vec<P> {
     if f.len() > 1 {
         out.push(monic(&f, p));
     }
-    out
+    Some(out)
 }
-fn split(g: &P, d: usize, p: u64, out: &mut Vec<P>) {
+fn split(g: &P, d: usize, p: u64, out: &mut Vec<P>) -> Option<()> {
     if g.len() - 1 == d {
         out.push(g.clone());
-        return;
+        return Some(());
     }
     let e = (Int::from(p).pow(d as u64) - Int::ONE).shr(1);
     let mut seed = 0x9E3779B97F4A7C15u64 ^ (g.len() as u64);
@@ -162,12 +165,11 @@ fn split(g: &P, d: usize, p: u64, out: &mut Vec<P>) {
         if r.len() < 2 {
             continue;
         }
-        let t = powmod(&r, &e, g, p);
+        let t = powmod(&r, &e, g, p)?;
         let h = gcd(g, &sub(&t, &vec![1], p), p);
         if h.len() > 1 && h.len() < g.len() {
-            split(&h, d, p, out);
-            split(&divrem(g, &h, p).0, d, p, out);
-            return;
+            split(&h, d, p, out)?;
+            return split(&divrem(g, &h, p).0, d, p, out);
         }
     }
 }
@@ -194,8 +196,14 @@ pub fn coprime_image(a: &Poly, b: &Poly, v: usize) -> bool {
         // The leading coefficient must survive for the degree bound to hold.
         if *out.last().unwrap() == 0 { None } else { Some(out) }
     };
-    match (image(a), image(b)) {
-        (Some(x), Some(y)) => gcd(&x, &y, Q).len() == 1,
-        _ => false,
+    let (Some(mut x), Some(mut y)) = (image(a), image(b)) else { return false };
+    while !y.is_empty() {
+        // One step takes time with the product of the two lengths.
+        if !quod_num::work::spend(4 * (x.len().saturating_sub(y.len()) + 1) as u64 * y.len() as u64) {
+            return false;
+        }
+        let r = divrem(&x, &y, Q).1;
+        (x, y) = (y, r);
     }
+    x.len() == 1
 }

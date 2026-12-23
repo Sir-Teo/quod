@@ -17,6 +17,7 @@
 //! Every answer is an [`Outcome`]: a value with a status (exact, enclosed, estimate or
 //! refused), one sentence saying why, conditions, and notes. [`call`] accepts the usual
 //! Wolfram Language calls. All work runs under operation budgets.
+#![forbid(unsafe_code)]
 pub mod apart;
 pub mod asym;
 pub mod branch;

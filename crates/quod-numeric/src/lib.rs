@@ -18,6 +18,7 @@
 //! Rounding model: IEEE 754 binary64, round to nearest, which Rust guarantees on every
 //! target Quod supports. No fused multiply-add is used, so the matrix kernels return the same
 //! bits in a browser and on a server.
+#![deny(unsafe_code)]
 pub mod ask;
 mod audit;
 pub mod cert;
@@ -36,6 +37,8 @@ pub mod roots;
 pub mod sparse;
 pub mod taylor;
 pub mod vode;
+#[cfg(target_arch = "x86_64")]
+mod x86;
 
 pub use dense::{CMat, Dense, Mat, C64};
 pub use iv::Iv;

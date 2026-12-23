@@ -20,6 +20,7 @@
 //! "not proved". A `Proof` cannot be made outside this crate. It carries the exact statement
 //! that was proved and the conditions that statement still needs; whoever shows it to a person
 //! must show those too, and must not call a trivial one (`a = a`) an answer.
+#![forbid(unsafe_code)]
 mod diff;
 mod names;
 mod norm;
