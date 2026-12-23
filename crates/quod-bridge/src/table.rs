@@ -17,12 +17,9 @@ macro_rules! rows {
     (@ $n:literal) => { $n };
 }
 rows! { TESTS
-    "Positive" 1 1 "is it a positive number?" "Positive[3]" => "True";
-    "Negative" 1 1 "is it a negative number?" "Negative[3]" => "False";
     "Divisible" 2 2 "Divisible[n, m]: is n a multiple of m?" "Divisible[12,4]" => "True";
 }
 rows! { WHOLE
-    "Rationalize" 1 2 "a fraction near a decimal number" "Rationalize[0.25]" => "1/4";
     "Prime" 1 2 "Prime[n] is the n-th prime number" "Prime[10]" => "29";
     "PrimePi" 1 2 "how many prime numbers there are up to x" "PrimePi[100]" => "25";
     "NextPrime" 1 2 "the next prime number" "NextPrime[13]" => "17";
@@ -58,9 +55,22 @@ searches! {
     "GroebnerBasis" 2 3 0, |a| a[1].args_if(sym::LIST).unwrap_or(&a[1..2]), claims::never, "a Groebner basis for the given order of the variables" "GroebnerBasis[{x+y-1,x-y},{x,y}]" => "{2 y-1,2 x-1}";
     "TangentLine" 3 3 0, |a| &a[1..2], claims::tangent, "TangentLine[f, x, a] is the tangent of the graph of f at x = a" "TangentLine[x^2,x,1]" => "y==2 x-1";
     "Series" 2 2 0, |a| a[1].args_if(sym::LIST).and_then(|r| r.get(..1)).unwrap_or(&[]), claims::never, "Series[f, {x, a, n}] is the expansion of f about x = a up to order n";
-    "Eigenvalues" 1 1 0, |_| &[], claims::eigenvalues, "the eigenvalues" "Sort[Eigenvalues[{{2,0},{0,3}}]]" => "{2,3}";
-    "Eigenvectors" 1 1 0, |_| &[], claims::never, "the eigenvectors";
-    "Eigensystem" 1 1 0, |_| &[], claims::never, "the eigenvalues and eigenvectors";
     "CharacteristicPolynomial" 2 2 0, |a| &a[1..2], claims::never, "CharacteristicPolynomial[m, x] is Det[m - x I]" "Expand[CharacteristicPolynomial[{{1,2},{3,4}},x]]" => "x^2-5 x-2";
     "FactorInteger" 1 1 LISTABLE, |_| &[], claims::factor_integer, "the prime factors and their exponents" "FactorInteger[12]" => "{{2,2},{3,1}}";
+}
+/// With decimals in the matrix there is another method than with exact numbers.
+macro_rules! eigen {
+    ($($n:literal, $proof:expr, $usage:literal $($q:literal => $a:literal),*;)*) => {
+        pub const EIGEN: &[Function] = &[$(
+            Function::new($n, $usage).args(1, 1).search(|cx, a| match crate::matrices::eigen(cx, a, $n)? {
+                Some(r) => Ok(r),
+                None => search(cx, $n, a),
+            }, $proof).examples(&[$(($q, $a)),*])
+        ),*];
+    };
+}
+eigen! {
+    "Eigenvalues", claims::eigenvalues, "the eigenvalues" "Sort[Eigenvalues[{{2,0},{0,3}}]]" => "{2,3}";
+    "Eigenvectors", claims::never, "the eigenvectors";
+    "Eigensystem", claims::never, "the eigenvalues and eigenvectors";
 }

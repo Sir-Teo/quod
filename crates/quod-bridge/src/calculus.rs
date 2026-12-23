@@ -60,6 +60,22 @@ fn derive(cx: &mut Cx, a: &[Expr]) -> F {
         let inner = Expr::call("D", a[..2].to_vec());
         return Ok(Found::Again(Expr::call("D", [vec![inner], a[2..].to_vec()].concat())));
     }
+    // D[f, {{x, y}}] is the list of the derivatives, and D[f, {{x, y}, 2}] the list of those of them.
+    if let Some([v, n @ ..]) = a[1].args_if(sym::LIST).filter(|v| v[0].is_list() && v.len() < 3) {
+        let xs = v.args().to_vec();
+        let Some(n) = n.first().map_or(Some(1), |n| n.as_i64()).filter(|n| (0..=20).contains(n)) else { return Ok(Found::Nothing) };
+        if n == 0 {
+            return Ok(Found::Again(f.clone()));
+        }
+        fn each(f: &Expr, xs: &[Expr]) -> Expr {
+            match f.args_if(sym::LIST) {
+                Some(v) => Expr::list(v.iter().map(|f| each(f, xs)).collect()),
+                None => Expr::list(xs.iter().map(|x| Expr::fn2(sym::D, f.clone(), x.clone())).collect()),
+            }
+        }
+        let once = each(f, &xs);
+        return Ok(Found::Again(if n == 1 { once } else { Expr::fn2(sym::D, once, Expr::list(vec![Expr::list(xs), Expr::from(n - 1)])) }));
+    }
     let Some((x, n)) = a.get(1).map(|s| range(s).map_or((s.clone(), Some(1)), |(x, r)| (x.clone(), if let [n] = r { n.as_i64() } else { None }))) else { return Ok(Found::Nothing) };
     match n {
         Some(0) => return Ok(Found::Again(f.clone())),
@@ -143,23 +159,25 @@ fn slopes_agree(cx: &Cx, f: &Expr, x: &Expr, d: &Expr) -> bool {
 }
 /// `f'` as a function, where there is a formula for it.
 fn primed(cx: &mut Cx, head: &Expr, a: &[Expr]) -> R {
-    let (Some([n]), [f]) = (head.args_of("Derivative"), a) else { return Ok(Out::Same) };
-    let Some(n) = n.as_i64().filter(|n| (0..=50).contains(n)) else { return Ok(Out::Same) };
-    if n == 0 {
+    let (Some(n), [f]) = (head.args_of("Derivative"), a) else { return Ok(Out::Same) };
+    let Some(n) = n.iter().map(|n| n.as_i64().filter(|n| (0..=50).contains(n))).collect::<Option<Vec<_>>>().filter(|n| !n.is_empty()) else { return Ok(Out::Same) };
+    if n.iter().all(|n| *n == 0) {
         return Ok(Out::Eval(f.clone()));
     }
-    let x = Expr::sym("\u{1}x");
-    let call = Expr::apply(f.clone(), vec![x.clone()]);
+    let xs: Vec<Expr> = (0..n.len()).map(|k| Expr::sym(&if k == 0 { "\u{1}x".to_string() } else { format!("\u{1}x{k}") })).collect();
+    let call = Expr::apply(f.clone(), xs.clone());
     let v = cx.value(&call)?;
     let known = f.as_sym().is_some_and(|s| cx.is_built_in(s));
     if v == call && !known {
         return Ok(Out::Same);
     }
-    let d = cx.value(&Expr::fn2(sym::D, v, Expr::list(vec![x.clone(), Expr::from(n)])))?;
+    let by = xs.iter().zip(&n).filter(|x| *x.1 > 0).map(|(x, n)| Expr::list(vec![x.clone(), Expr::from(*n)]));
+    let d = cx.value(&Expr::of(sym::D, std::iter::once(v).chain(by).collect()))?;
     if d.any(&mut |t| matches!(t.head_name(), Some("D" | "Derivative")) || t.head().head_name() == Some("Derivative")) {
         return Ok(Out::Same);
     }
-    Ok(Out::Eval(Expr::fn1(sym::FUNCTION, d.subst_raw(&x, &Expr::fn1(sym::SLOT, Expr::from(1))))))
+    let d = xs.iter().enumerate().fold(d, |d, (k, x)| d.subst_raw(x, &Expr::fn1(sym::SLOT, Expr::from(k as i64 + 1))));
+    Ok(Out::Eval(Expr::fn1(sym::FUNCTION, d)))
 }
 
 // ---------- integrals ----------
@@ -232,6 +250,9 @@ fn definite(cx: &mut Cx, a: &[Expr], f: &Expr, x: &Expr, lo: &Expr, hi: &Expr) -
             return Ok(v);
         }
     }
+    if let Some(v) = crate::improper::improper(cx, f, x, lo, hi)? {
+        return Ok(v);
+    }
     Ok(match search(cx, "Integrate", a)? {
         // What was proved is that an antiderivative was differentiated back and has these values at the ends. That it is
         // continuous between them comes from interval arithmetic, not from the checker.
@@ -298,6 +319,9 @@ fn quadrature(cx: &mut Cx, a: &[Expr]) -> F {
     let Some((x, [lo, hi])) = range(&a[1]).map(|(x, r)| (x.clone(), r)) else { return cx.refuse(Kind::Input, "NIntegrate needs a range such as {x, 0, 1}") };
     let (y, f) = within(cx, &x, &a[0])?;
     let (lo, hi) = (cx.value(lo)?, cx.value(hi)?);
+    if let Some(v) = crate::decimals::quadrature(cx, &f, &y, &lo, &hi)? {
+        return Ok(v);
+    }
     search(cx, "NIntegrate", &[f, Expr::list(vec![y, lo, hi])])
 }
 
@@ -357,6 +381,11 @@ fn add_up(cx: &mut Cx, name: &str, a: &[Expr]) -> F {
     let spec = Expr::list(vec![j.clone(), lo.clone(), hi.clone()]);
     let args = [f.clone(), spec];
     let Some((v, said)) = ask(cx, name, &args)? else {
+        if name == "Sum" {
+            if let Some(v) = crate::sums::sum(cx, &f, &args[1])? {
+                return Ok(v);
+            }
+        }
         if whole(&lo).is_some() && whole(&hi).is_some() {
             return cx.refuse(Kind::Budget, format!("{} terms are too many to work out one by one, and no formula was found", hi.as_i64().unwrap() as i128 - lo.as_i64().unwrap() as i128 + 1));
         }
@@ -385,8 +414,6 @@ fn add_up(cx: &mut Cx, name: &str, a: &[Expr]) -> F {
         r => r,
     })
 }
-
-// ---------- decimals ----------
 
 // ---------- equations ----------
 const EVERYWHERE: &str = "True wherever both sides are defined";
@@ -420,6 +447,11 @@ fn solve(cx: &mut Cx, name: &str, a: &[Expr]) -> F {
     if name != "Reduce" && (a[0].is(sym::TRUE) || a[0].is(sym::FALSE)) {
         cx.note(if a[0].is(sym::TRUE) { EVERYWHERE } else { "There are no solutions" });
         return Ok(Found::Again(Expr::list(if a[0].is(sym::TRUE) { vec![Expr::list(vec![])] } else { vec![] })));
+    }
+    if name == "Reduce" && crate::reals::is_statement(a) {
+        if let r @ (Found::Weak(..) | Found::Proved(..)) = crate::reals::reduce(cx, a)? {
+            return Ok(r);
+        }
     }
     let Some((v, said)) = ask(cx, name, a)? else { return Ok(Found::Nothing) };
     if name == "Reduce" {
@@ -465,6 +497,9 @@ fn domain_of(cx: &mut Cx, a: &[Expr]) -> F {
     }, Basis::Unchecked))
 }
 fn find_root(cx: &mut Cx, a: &[Expr]) -> F {
+    if a[1].args_if(sym::LIST).is_some_and(|v| v.first().is_some_and(|x| x.is_list())) {
+        return crate::decimals::roots(cx, a);
+    }
     let Some((x, [start])) = range(&a[1]).map(|(x, r)| (x.clone(), r)) else { return cx.refuse(Kind::Input, "FindRoot needs a starting point such as {x, 1}") };
     free(cx, &x)?;
     let f = cx.value(&a[0])?;
@@ -483,7 +518,7 @@ fn find_root(cx: &mut Cx, a: &[Expr]) -> F {
     Ok(Found::Weak(v, if near { Basis::Machine } else { Basis::Unchecked }))
 }
 /// Variables of the ranges, which an answer does not speak about.
-fn bound(a: &[Expr]) -> Vec<Expr> {
+pub fn bound(a: &[Expr]) -> Vec<Expr> {
     a.iter().skip(1).filter_map(|s| range(s).filter(|r| !r.1.is_empty()).map(|r| r.0.clone())).collect()
 }
 /// The variable of `x -> a`.
@@ -497,8 +532,8 @@ const fn f(name: &'static str, usage: &'static str) -> Function {
     Function::new(name, usage)
 }
 pub const FUNCTIONS: &[Function] = &[
-    f("D", "D[f, x] is the derivative; D[f, {x, n}] the n-th").args(2, usize::MAX).search(derive, claims::derivative).examples(&[("D[Sin[x^2],x]", "2 x Cos[x^2]"), ("D[BesselJ[0,x],x]", "(BesselJ[-1,x]-BesselJ[1,x])/2")]),
-    f("Derivative", "f'[x] is the derivative of f at x").on_head(primed).examples(&[("Sin'[x]", "Cos[x]")]),
+    f("D", "D[f, x] is the derivative; D[f, {x, n}] the n-th, and D[f, {{x, y}}] the list for several variables").args(2, usize::MAX).search(derive, claims::derivative).examples(&[("D[Sin[x^2],x]", "2 x Cos[x^2]"), ("D[BesselJ[0,x],x]", "(BesselJ[-1,x]-BesselJ[1,x])/2")]),
+    f("Derivative", "f'[x] is the derivative of f at x").on_head(primed).examples(&[("Sin'[x]", "Cos[x]"), ("Derivative[1,2][#1^2 #2^3&][x,y]", "12 x y")]),
     f("Integrate", "Integrate[f, x] is an antiderivative; Integrate[f, {x, a, b}] the integral from a to b").args(2, usize::MAX).nearly().binds(bound).search(integral, claims::antiderivative).examples(&[("Integrate[x Exp[x],x]", "(x-1) E^x"), ("Integrate[Sin[x],{x,0,Pi}]", "2")]),
     f("NIntegrate", "NIntegrate[f, {x, a, b}] is the integral as a decimal").args(2, usize::MAX).attrs(HOLD_ALL).nearly().binds(bound).search(quadrature, claims::never),
     f("Limit", "Limit[f, x -> a]; Limit[f, x -> a, Direction -> \"FromAbove\"] from the right").args(1, 3).nearly().binds(approaching).search(limit, claims::never).examples(&[("Limit[Sin[x]/x,x->0]", "1")]),

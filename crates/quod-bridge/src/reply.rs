@@ -204,7 +204,12 @@ fn question(k: &mut Kernel, e: &Expr) -> Result<Reply, String> {
         r.words = Some(if r.notes.is_empty() { "Done".into() } else { std::mem::take(&mut r.notes).join("\n") });
         r.grade = Grade::NoClaim;
     } else if (rec.grade() == Grade::NoClaim || unknown(k, e)) && v.any(&mut |t| t.head_name() == Some(h)) && operation(h) {
-        r.words = Some(no_answer(h));
+        // A note says which function is not known, if that is why.
+        r.words = Some(match no_answer(h) {
+            w if !w.starts_with("This stayed") => w,
+            _ if unknown(k, e) => "This stays as it is written.".into(),
+            _ => format!("{h} found no answer to this question."),
+        });
         r.grade = Grade::NoClaim;
     } else if unknown(k, e) || restated(h, e, &v) {
         r.grade = Grade::NoClaim;

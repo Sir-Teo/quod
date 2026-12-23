@@ -32,7 +32,10 @@ dependencies = [
  "quod-integrate",
  "quod-kernel",
  "quod-num",
+ "quod-numeric",
+ "quod-reals",
  "quod-special",
+ "quod-sums",
 ]
 
 [[package]]

@@ -108,4 +108,4 @@ Reduce[x^2+1>0,x]	?text	True
 # x = 1 has to be left out, so there are two pieces
 Length[Reduce[(x^2-1)/(x-1)>0,x]]	value	2
 Reduce[Sqrt[x-1]<2,x]	?text	1 <= x < 5 || 1 <= x && x < 5
-Reduce[x^2>4,x,Integers]	declines
+Reduce[x^2>4,x,Integers]	?value	Element[x, Integers] && (x <= -3 || x >= 3)

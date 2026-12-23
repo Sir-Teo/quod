@@ -97,7 +97,7 @@ FixedPoint[Floor[#/2]&,100,3]	value	12
 Length[IntegerDigits[3^100000]]	value	47713
 IntegerDigits[2^100]	value	{1,2,6,7,6,5,0,6,0,0,2,2,8,2,2,9,4,0,1,4,9,6,7,0,3,2,0,5,3,7,6}
 D[Zeta[x],x]	declines
-Minimize[x^2,x]	declines
+Minimize[x^2,x]	?text	{0, {x -> 0}}
 # Algebra
 Apart[1/((x-a)(x-b)), x]	value	1/((a-b)(x-a)) - 1/((a-b)(x-b))
 Det[Table[Subscript[a,i,j],{i,1,7},{j,1,7}]] // Length	?value	5040
