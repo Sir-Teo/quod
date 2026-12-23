@@ -152,7 +152,7 @@ pub fn expr(s: &str, rd: Reading) -> Result<Expr, String> {
     // x_1 and x_2 name solutions of the same unknown
     let e = parse_words(&t).map_err(|e| format!("I can't read “{}”: {}", s.trim(), e.msg))?;
     let e = names(&e, rd)?;
-    if e.any(&mut |t| matches!(&**t, Node::Str(_) | Node::Real(_))) {
+    if e.any(&mut |t| matches!(t.node(), Node::Str(_) | Node::Real(_))) {
         return Err(format!("I can't read “{s}”"));
     }
     if heavy(&e) {
