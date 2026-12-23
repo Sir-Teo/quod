@@ -306,6 +306,8 @@ const SESSION: &[&str] = &[
     "While[True,Information[Mean]]",
     "SeedRandom[1];While[True,{RandomInteger[10^40],RandomReal[1,10],RandomChoice[{a,b}],RandomSample[Range[100]]}]",
     "RandomInteger[1,10^9]",
+    "RandomComplex[1+I,10^9]",
+    "RandomPrime[10^3000,10^6]",
     "RandomSample[Range[10^6],10^6]",
     "RandomReal[1,{1000,1000,1000}]",
 ];

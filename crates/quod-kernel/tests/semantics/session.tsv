@@ -46,6 +46,11 @@ random_weights		{b}	Union[RandomChoice[{0,1}->{a,b},50]]
 random_sample		{1,2,3,4,5}	Sort[RandomSample[Range[5]]]
 random_sample_n		{3,3}	s=RandomSample[Range[9],3];{Length[s],Length[Union[s]]}
 random_sample_many		REFUSED	RandomSample[{1,2},3]
+random_prime		{2,3,5,7}	Union[RandomPrime[10,200]]
+random_primes		{{2,3},True}	p=RandomPrime[{10^12,10^12+10^6},{2,3}];{Dimensions[p],AllTrue[Flatten[p],PrimeQ[#]&&10^12<=#<=10^12+10^6&]}
+random_no_prime		REFUSED	RandomPrime[{24,28}]
+random_no_prime_far		REFUSED	RandomPrime[{20831324,20831532}]
+random_complex		True	AllTrue[RandomComplex[{1-I,2+3I},100],1<=Re[#]<2&&-1<=Im[#]<3&]
 random_symbol		REFUSED	RandomChoice[{}]
 # Statements
 xor		{True,False,False,True}	{Xor[True,False],Xor[True,True],Xor[],Xor[True,True,True]}

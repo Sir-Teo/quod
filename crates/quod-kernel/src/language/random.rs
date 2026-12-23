@@ -44,6 +44,64 @@ pub(super) const FUNCTIONS: &[Function] = &[
             Expr::real(lo * (1.0 - u) + hi * u)
         })
     }).examples(&[("0<=RandomReal[]<1", "True"), ("Dimensions[RandomReal[{-1,1},{2,3}]]", "{2,3}")]),
+    f("RandomComplex", "RandomComplex[{a, b}, n] is a list of n random complex numbers in the rectangle with the corners a and b; RandomComplex[] is one between 0 and 1 + I").args(0, 2).run(Basis::Exact, |cx, a| {
+        let ends = match a.first() {
+            None => Some((0.into(), Expr::fn2(sym::PLUS, 1.into(), Expr::sym("I")))),
+            Some(r) => range(r),
+        };
+        let mut c = [None; 4];
+        if let Some((x, y)) = ends {
+            for (k, (part, e)) in [("Re", &x), ("Im", &x), ("Re", &y), ("Im", &y)].into_iter().enumerate() {
+                c[k] = number(cx, &Expr::call(part, vec![e.clone()]))?;
+            }
+        }
+        let [Some(p), Some(q), Some(r), Some(s)] = c else { return cx.refuse(Kind::Input, "RandomComplex needs two numbers as corners") };
+        if !(r - p).is_finite() || !(s - q).is_finite() {
+            return cx.refuse(Kind::Input, "These corners are too far apart for machine numbers");
+        }
+        let Out::Done(v) = many(cx, a.get(1), 6, move |d| {
+            let (u, v) = (d.unit(), d.unit());
+            Expr::fn2(sym::PLUS, Expr::real(p * (1.0 - u) + r * u), Expr::fn2(sym::TIMES, Expr::real(q * (1.0 - v) + s * v), Expr::sym("I")))
+        })? else { unreachable!() };
+        Ok(Out::Eval(v))
+    }).examples(&[("0<=Im[RandomComplex[]]<1", "True"), ("Length[RandomComplex[{-1-I,1+I},5]]", "5")]),
+    f("RandomPrime", "RandomPrime[{a, b}, n] is a list of n random prime numbers from a to b; RandomPrime[b] is one up to b").args(1, 2).run(Basis::Exact, |cx, a| {
+        if let Some(n) = a.get(1) {
+            let one = Expr::call("RandomPrime", vec![a[0].clone()]);
+            let turns: Vec<Expr> = if n.is_list() { n.args().to_vec() } else { vec![n.clone()] };
+            return Ok(Out::Eval(Expr::call("Table", [vec![one], turns.into_iter().map(|n| Expr::list(vec![n])).collect()].concat())));
+        }
+        let Some((lo, hi)) = range(&a[0]).and_then(|(x, y)| Some((x.as_int()?.clone(), y.as_int()?.clone()))) else {
+            return cx.refuse(Kind::Input, format!("RandomPrime needs whole numbers as limits, not {}", a[0].text(60).0));
+        };
+        let lo = lo.max(2.into());
+        if lo > hi {
+            return cx.refuse(Kind::Undefined, "There is no prime number in this range");
+        }
+        let n = &(&hi - &lo) + &Int::from(1);
+        let short = n.to_u64().filter(|n| *n <= 2000);
+        // One of `b` numbers with b bits is prime on average, so missing all of these has a chance of 1 in 10^40 if there are any
+        // as usual. A short range is looked through instead.
+        let mut found = vec![];
+        for k in 0..short.unwrap_or(150 * hi.bits() as u64) {
+            let x = if short.is_some() { &lo + &Int::from(k) } else { &lo + &below(dice(cx), &n) };
+            cx.spend(16)?;
+            match quod_num::prime::is_prime(&x) {
+                Some(true) if short.is_none() => return drawn(cx, Expr::int(x)),
+                Some(true) => found.push(x),
+                Some(false) => {}
+                None => {
+                    cx.spend(1)?;
+                    return cx.refuse(Kind::Budget, "Whether these large numbers are prime takes too long to find out");
+                }
+            }
+        }
+        if found.is_empty() {
+            return cx.refuse(Kind::Undefined, if short.is_some() { "There is no prime number in this range" } else { "No prime number was found in this range" });
+        }
+        let k = dice(cx).below(found.len() as u64) as usize;
+        drawn(cx, Expr::int(found.swap_remove(k)))
+    }).examples(&[("RandomPrime[{8,12}]", "11"), ("PrimeQ[RandomPrime[10^30]]", "True")]),
     f("RandomChoice", "RandomChoice[list, n] chooses n times from the list; RandomChoice[weights -> list] prefers those with more weight").args(1, 2).run(Basis::Exact, |cx, a| {
         let Some((w, l)) = weighted(cx, &a[0], "RandomChoice")? else { return Ok(Out::Same) };
         if l.is_empty() {
