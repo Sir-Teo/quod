@@ -3,7 +3,7 @@
 //! Symmetric: Householder tridiagonalisation and implicit QL. General: Hessenberg reduction and
 //! the shifted QR iteration (double shifts for real input, so conjugate pairs come out exactly
 //! conjugate). Singular values: QR followed by one-sided Jacobi (Drmac & Veselic 2008), which
-//! keeps small singular values accurate. See Golub & Van Loan, chapters 7 and 8.
+//! keeps small singular values accurate, and implicit QR steps for large matrices. See Golub & Van Loan, chapters 7 and 8.
 use crate::dense::*;
 use crate::{no, Kind, Status, R};
 
@@ -45,8 +45,7 @@ fn sym(a: &Mat, vecs: bool) -> R<(Vec<f64>, Mat)> {
     a.check_symmetric()?;
     let n = a.rows();
     // Scale by a power of two so squares cannot overflow or vanish.
-    let m = a.max_abs();
-    let k = if m > 0.0 { 2f64.powi(-(m.log2() as i32).clamp(-1000, 1000)) } else { 1.0 };
+    let k = even(a);
     let mut a = a.scale(k);
     let (mut d, mut e) = (vec![0.0; n], vec![0.0; n]);
     let mut hs = vec![];
@@ -83,6 +82,27 @@ fn sym(a: &Mat, vecs: bool) -> R<(Vec<f64>, Mat)> {
         }
         z = q.transpose();
     }
+    ql(&mut d, &mut e, &mut z)?;
+    let mut ix: Vec<usize> = (0..n).collect();
+    ix.sort_by(|i, j| d[*i].total_cmp(&d[*j]));
+    let values = ix.iter().map(|i| d[*i] / k).collect();
+    if vecs {
+        z = Mat::from_fn(n, n, |i, j| z[(ix[i], j)]);
+        // Fixed sign: the largest component is positive.
+        for i in 0..n {
+            let r = z.row_mut(i);
+            let big = r.iter().fold(0.0f64, |m, x| if x.abs() > m.abs() * (1.0 + 1e-9) { *x } else { m });
+            if big < 0.0 {
+                r.iter_mut().for_each(|x| *x = -*x);
+            }
+        }
+    }
+    Ok((values, z))
+}
+/// Implicit QL for the symmetric matrix with `d` on the diagonal and `e` beside it. The rows of `z`, if there are any, turn
+/// along. `d` becomes the eigenvalues, in no order.
+fn ql(d: &mut [f64], e: &mut [f64], z: &mut Mat) -> R<()> {
+    let (n, vecs) = (d.len(), z.rows() > 0);
     for l in 0..n {
         let mut it = 0;
         loop {
@@ -127,28 +147,18 @@ fn sym(a: &Mat, vecs: bool) -> R<(Vec<f64>, Mat)> {
             }
         }
     }
-    let mut ix: Vec<usize> = (0..n).collect();
-    ix.sort_by(|i, j| d[*i].total_cmp(&d[*j]));
-    let values = ix.iter().map(|i| d[*i] / k).collect();
-    if vecs {
-        z = Mat::from_fn(n, n, |i, j| z[(ix[i], j)]);
-        // Fixed sign: the largest component is positive.
-        for i in 0..n {
-            let r = z.row_mut(i);
-            let big = r.iter().fold(0.0f64, |m, x| if x.abs() > m.abs() * (1.0 + 1e-9) { *x } else { m });
-            if big < 0.0 {
-                r.iter_mut().for_each(|x| *x = -*x);
-            }
-        }
-    }
-    Ok((values, z))
+    Ok(())
 }
 
 /// A = Q H Q^H with H upper Hessenberg.
 pub fn hessenberg<T: Field>(a: &Dense<T>) -> R<(Dense<T>, Dense<T>)> {
+    reduce(a, true)
+}
+/// Without `all` the second part is empty, which saves half the time.
+fn reduce<T: Field>(a: &Dense<T>, all: bool) -> R<(Dense<T>, Dense<T>)> {
     a.check_square()?;
     let n = a.rows();
-    let (mut h, mut q) = (a.clone(), Dense::<T>::eye(n));
+    let (mut h, mut q) = (a.clone(), Dense::<T>::eye(if all { n } else { 0 }));
     for k in 0..n.saturating_sub(2) {
         let (v, t, beta) = house((k + 1..n).map(|i| h[(i, k)]).collect());
         if t == T::default() {
@@ -163,7 +173,7 @@ pub fn hessenberg<T: Field>(a: &Dense<T>) -> R<(Dense<T>, Dense<T>)> {
             h.row_mut(k + 1 + i)[k..].iter_mut().zip(&w).for_each(|(y, w)| *y -= x * *w);
         }
         for m in [&mut h, &mut q] {
-            for i in 0..n {
+            for i in 0..m.rows() {
                 let r = &mut m.row_mut(i)[k + 1..];
                 let s = r.iter().zip(&v).fold(T::default(), |s, (a, b)| s + *a * *b) * t;
                 r.iter_mut().zip(&v).for_each(|(a, b)| *a -= s * b.conj());
@@ -189,24 +199,30 @@ fn deflate<T: Field>(h: &mut Dense<T>, hi: usize, scale: f64) -> usize {
 /// Real Schur form A = Z T Z^T: T is upper triangular except for 2x2 blocks carrying
 /// complex pairs. Returns (T, Z).
 pub fn schur_real(a: &Mat) -> R<(Mat, Mat)> {
-    let (mut h, mut z) = hessenberg(a)?;
+    iterate(a, true)
+}
+/// Without `all` only the blocks on the diagonal of T are right, and Z is empty: that is enough for the eigenvalues, and
+/// each step then stays inside the block that has not split yet.
+fn iterate(a: &Mat, all: bool) -> R<(Mat, Mat)> {
+    let (mut h, mut z) = reduce(a, all)?;
     let n = h.rows();
     let scale = h.max_abs();
     let (mut hi, mut it) = (n as isize - 1, 0);
     // Reflect rows k.. and columns k.. by I - t v v^T.
-    let reflect = |h: &mut Mat, z: &mut Mat, k: usize, v: &[f64], t: f64, from: usize, to: usize| {
+    let reflect = |h: &mut Mat, z: &mut Mat, k: usize, v: &[f64], t: f64, (from, end): (usize, usize), (top, to): (usize, usize)| {
         let w = v.len();
+        let zn = z.rows();
         if let [v0, v1, v2] = *v {
             let (a, rest) = h.data_mut()[k * n..(k + 3) * n].split_at_mut(n);
             let (b, c) = rest.split_at_mut(n);
-            for ((a, b), c) in a[from..].iter_mut().zip(&mut b[from..]).zip(&mut c[from..]) {
+            for ((a, b), c) in a[from..end].iter_mut().zip(&mut b[from..end]).zip(&mut c[from..end]) {
                 let s = t * (v0 * *a + v1 * *b + v2 * *c);
                 *a -= s * v0;
                 *b -= s * v1;
                 *c -= s * v2;
             }
-            for (m, end) in [(h, to), (z, n)] {
-                for r in m.data_mut().chunks_exact_mut(n).take(end) {
+            for (m, top, end) in [(h, top, to), (z, 0, zn)] {
+                for r in m.data_mut().chunks_exact_mut(n).take(end).skip(top) {
                     let r = &mut r[k..k + 3];
                     let s = t * (v0 * r[0] + v1 * r[1] + v2 * r[2]);
                     r[0] -= s * v0;
@@ -216,12 +232,12 @@ pub fn schur_real(a: &Mat) -> R<(Mat, Mat)> {
             }
             return;
         }
-        for j in from..n {
+        for j in from..end {
             let s = t * (0..w).map(|i| v[i] * h[(k + i, j)]).sum::<f64>();
             (0..w).for_each(|i| h[(k + i, j)] -= s * v[i]);
         }
-        for (m, end) in [(h, to), (z, n)] {
-            for i in 0..end {
+        for (m, top, end) in [(h, top, to), (z, 0, zn)] {
+            for i in top..end {
                 let r = &mut m.row_mut(i)[k..k + w];
                 let s = t * dot(r, v);
                 r.iter_mut().zip(v).for_each(|(x, v)| *x -= s * v);
@@ -250,7 +266,8 @@ pub fn schur_real(a: &Mat) -> R<(Mat, Mat)> {
                     h[(l, j)] = cs * x + sn * y;
                     h[(e, j)] = cs * y - sn * x;
                 }
-                for (m, end) in [(&mut h, e + 1), (&mut z, n)] {
+                let zn = z.rows();
+                for (m, end) in [(&mut h, e + 1), (&mut z, zn)] {
                     for i in 0..end {
                         let (x, y) = (m[(i, l)], m[(i, e)]);
                         m[(i, l)] = cs * x + sn * y;
@@ -278,7 +295,7 @@ pub fn schur_real(a: &Mat) -> R<(Mat, Mat)> {
         for k in l..e {
             let w = if k + 1 < e { 3 } else { 2 };
             let (v, t, _) = house([p, q, r][..w].to_vec());
-            reflect(&mut h, &mut z, k, &v, t, if k > l { k - 1 } else { l }, (k + 4).min(e + 1));
+            reflect(&mut h, &mut z, k, &v, t, (if k > l { k - 1 } else { l }, if all { n } else { e + 1 }), (if all { 0 } else { l }, (k + 4).min(e + 1)));
             if k > l {
                 (1..w).for_each(|i| h[(k + i, k - 1)] = 0.0);
             }
@@ -401,9 +418,8 @@ pub fn eig(a: &Mat) -> R<Eig> {
     let mut i = 0;
     while i < n {
         if i + 1 < n && t[(i + 1, i)] != 0.0 {
-            let (p, q, r, s) = (t[(i, i)], t[(i, i + 1)], t[(i + 1, i)], t[(i + 1, i + 1)]);
-            let h = 0.5 * (p - s);
-            let l = c64(0.5 * (p + s), (-(h * h + q * r)).max(0.0).sqrt());
+            let l = pair(&t, i);
+            let (r, s) = (t[(i + 1, i)], t[(i + 1, i + 1)]);
             (vals[i], vals[i + 1]) = (l, l.conj());
             unitary2(&mut ct, &mut cz, i, (l - c64(s, 0.0), c64(r, 0.0)), i, i + 2);
             ct[(i + 1, i)] = C64::default();
@@ -415,6 +431,36 @@ pub fn eig(a: &Mat) -> R<Eig> {
         }
     }
     finish(ct, cz, vals, d, true)
+}
+/// The eigenvalues of a real matrix alone, in the order of `eig` and in a third of its time.
+pub fn eigvals(a: &Mat) -> R<Vec<C64>> {
+    a.check_square()?;
+    let mut b = a.clone();
+    balance(&mut b);
+    let (t, _) = iterate(&b, false)?;
+    let (n, mut i, mut v) = (a.rows(), 0, vec![]);
+    while i < n {
+        if i + 1 < n && t[(i + 1, i)] != 0.0 {
+            let l = pair(&t, i);
+            v.extend([l, l.conj()]);
+            i += 2;
+        } else {
+            v.push(c64(t[(i, i)], 0.0));
+            i += 1;
+        }
+    }
+    v.sort_by(order);
+    Ok(v)
+}
+/// The upper one of the two conjugate eigenvalues of the block at `i`.
+fn pair(t: &Mat, i: usize) -> C64 {
+    let (p, q, r, s) = (t[(i, i)], t[(i, i + 1)], t[(i + 1, i)], t[(i + 1, i + 1)]);
+    let h = 0.5 * (p - s);
+    c64(0.5 * (p + s), (-(h * h + q * r)).max(0.0).sqrt())
+}
+/// By decreasing size, and conjugate ones with the positive imaginary part first.
+fn order(p: &C64, q: &C64) -> std::cmp::Ordering {
+    q.abs().total_cmp(&p.abs()).then(q.re.total_cmp(&p.re)).then(q.im.total_cmp(&p.im))
 }
 /// Eigenvalues of a complex matrix.
 pub fn eig_complex(a: &CMat) -> R<Eig> {
@@ -449,11 +495,7 @@ fn finish(t: CMat, z: CMat, vals: Vec<C64>, d: Vec<f64>, real: bool) -> R<Eig> {
     }
     let v = z.mul(&x);
     let mut ix: Vec<usize> = (0..n).collect();
-    let size = |z: C64| z.abs();
-    ix.sort_by(|i, j| {
-        let (p, q) = (vals[*i], vals[*j]);
-        size(q).total_cmp(&size(p)).then(q.re.total_cmp(&p.re)).then(q.im.total_cmp(&p.im))
-    });
+    ix.sort_by(|i, j| order(&vals[*i], &vals[*j]));
     let mut cols: Vec<Vec<C64>> = vec![];
     for k in 0..n {
         let mut c: Vec<C64> = (0..n).map(|i| v[(i, k)].scale(d[i])).collect();
@@ -520,9 +562,11 @@ pub fn svd(a: &Mat) -> R<Svd> {
         let s = svd(&a.transpose())?;
         return Ok(Svd { u: s.v, v: s.u, ..s });
     }
-    let n = a.cols();
-    let m = a.max_abs();
-    let sc = if m > 0.0 { 2f64.powi(-(m.log2() as i32).clamp(-1000, 1000)) } else { 1.0 };
+    // Jacobi rotations are more accurate, and slow for large matrices.
+    if a.cols() > 100 {
+        return svd_large(a);
+    }
+    let (n, sc) = (a.cols(), even(a));
     let qr = a.scale(sc).qr(true)?;
     let (mut r, mut j) = (qr.r(), Mat::eye(n));
     let tol = EPS * (n as f64).sqrt().max(4.0);
@@ -590,6 +634,187 @@ pub fn svd(a: &Mat) -> R<Svd> {
     let s: Vec<f64> = ix.iter().map(|i| len[*i] / sc).collect();
     let e = s[0] * EPS * (n as f64).sqrt();
     Ok(Svd { u, v, s, status: Status::estimate(format!("One-sided Jacobi rotations in ordinary decimals; singular values should be right to about {e:.0e}.")) })
+}
+/// A square matrix as U B V^T, where B has two diagonals: `d` and beside it `e`. The reflections that make U and V are given
+/// as their vectors and factors.
+struct Two {
+    d: Vec<f64>,
+    e: Vec<f64>,
+    left: Vec<(Vec<f64>, f64)>,
+    right: Vec<(Vec<f64>, f64)>,
+}
+fn two_diagonals(mut r: Mat) -> Two {
+    let n = r.rows();
+    let mut b = Two { d: vec![], e: vec![], left: vec![], right: vec![] };
+    for k in 0..n {
+        let (v, t, beta) = house((k..n).map(|i| r[(i, k)]).collect());
+        b.d.push(beta);
+        let mut w = vec![0.0; n - k - 1];
+        for (i, x) in v.iter().enumerate() {
+            w.iter_mut().zip(&r.row(k + i)[k + 1..]).for_each(|(w, y)| *w += x * y);
+        }
+        for (i, x) in v.iter().enumerate() {
+            let x = x * t;
+            r.row_mut(k + i)[k + 1..].iter_mut().zip(&w).for_each(|(y, w)| *y -= x * w);
+        }
+        b.left.push((v, t));
+        if k + 1 == n {
+            break;
+        }
+        let (v, t, beta) = house(r.row(k)[k + 1..].to_vec());
+        b.e.push(beta);
+        for i in k + 1..n {
+            let y = &mut r.row_mut(i)[k + 1..];
+            let s = t * dot(y, &v);
+            y.iter_mut().zip(&v).for_each(|(y, v)| *y -= s * v);
+        }
+        b.right.push((v, t));
+    }
+    b
+}
+/// The product of these reflections, the first of which begins at row `from`, transposed.
+fn reflections(n: usize, from: usize, hs: &[(Vec<f64>, f64)]) -> Mat {
+    let mut q = Mat::eye(n);
+    for (k, (v, t)) in hs.iter().enumerate().rev().filter(|(_, h)| h.1 != 0.0) {
+        let k = k + from;
+        let mut w = vec![0.0; n - k];
+        for (i, x) in v.iter().enumerate() {
+            w.iter_mut().zip(&q.row(k + i)[k..]).for_each(|(w, y)| *w += x * y);
+        }
+        for (i, x) in v.iter().enumerate() {
+            let x = x * t;
+            q.row_mut(k + i)[k..].iter_mut().zip(&w).for_each(|(y, w)| *y -= x * w);
+        }
+    }
+    q.transpose()
+}
+/// The power of two that brings the largest element near 1, so that squares neither overflow nor vanish.
+fn even(a: &Mat) -> f64 {
+    let m = a.max_abs();
+    if m > 0.0 { 2f64.powi(-(m.log2() as i32).clamp(-1000, 1000)) } else { 1.0 }
+}
+/// Implicit QR steps (Golub & Reinsch 1970) for the matrix with `s` on the diagonal and `e` beside it. `s` becomes the
+/// singular values, in no order. The rows of `u` and `v`, if there are any, turn along.
+fn diagonal(s: &mut [f64], e: &mut Vec<f64>, u: &mut Mat, v: &mut Mat) -> R<()> {
+    e.push(0.0);
+    let turn = |m: &mut Mat, i: usize, j: usize, c: f64, s: f64| {
+        if m.rows() == 0 {
+            return;
+        }
+        let (x, y) = m.two_rows(i.min(j), i.max(j));
+        if i < j { rot(x, y, c, -s) } else { rot(y, x, c, -s) }
+    };
+    let unit = |f: f64, g: f64| {
+        let t = f.hypot(g);
+        if t == 0.0 { (0.0, 1.0, 0.0) } else { (t, f / t, g / t) }
+    };
+    let (mut p, mut it) = (s.len(), 0);
+    while p > 0 {
+        // The block from `k` to before `p` does not split.
+        let mut k = p - 1;
+        while k > 0 && e[k - 1].abs() > EPS * (s[k - 1].abs() + s[k].abs()) {
+            k -= 1;
+        }
+        if k > 0 {
+            e[k - 1] = 0.0;
+        }
+        if k + 1 == p {
+            if s[k] < 0.0 {
+                s[k] = -s[k];
+                if v.rows() > 0 {
+                    v.row_mut(k).iter_mut().for_each(|x| *x = -*x);
+                }
+            }
+            (p, it) = (p - 1, 0);
+            continue;
+        }
+        it += 1;
+        if it > 80 {
+            return stuck();
+        }
+        let size = (k..p).fold(0.0f64, |m, i| m.max(s[i].abs()).max(e[i].abs()));
+        if let Some(z) = (k..p).rev().find(|i| s[*i].abs() <= EPS * size * 1e-3) {
+            // One of them is 0: what stands beside it can be turned away.
+            s[z] = 0.0;
+            if z + 1 == p {
+                let mut f = std::mem::take(&mut e[p - 2]);
+                for j in (k..p - 1).rev() {
+                    let (t, c, sn) = unit(s[j], f);
+                    s[j] = t;
+                    if j != k {
+                        f = -sn * e[j - 1];
+                        e[j - 1] *= c;
+                    }
+                    turn(v, j, p - 1, c, sn);
+                }
+            } else {
+                let mut f = std::mem::take(&mut e[z]);
+                for j in z + 1..p {
+                    let (t, c, sn) = unit(s[j], f);
+                    s[j] = t;
+                    f = -sn * e[j];
+                    e[j] *= c;
+                    turn(u, j, z, c, sn);
+                }
+            }
+            continue;
+        }
+        let (sp, sm, em, sk, ek) = (s[p - 1] / size, s[p - 2] / size, e[p - 2] / size, s[k] / size, e[k] / size);
+        let b = ((sm + sp) * (sm - sp) + em * em) / 2.0;
+        let c = (sp * em) * (sp * em);
+        let shift = if b != 0.0 || c != 0.0 { c / (b + (b * b + c).sqrt().copysign(b)) } else { 0.0 };
+        let (mut f, mut g) = ((sk + sp) * (sk - sp) + shift, sk * ek);
+        for j in k..p - 1 {
+            let (t, c, sn) = unit(f, g);
+            if j != k {
+                e[j - 1] = t;
+            }
+            f = c * s[j] + sn * e[j];
+            e[j] = c * e[j] - sn * s[j];
+            g = sn * s[j + 1];
+            s[j + 1] *= c;
+            turn(v, j, j + 1, c, sn);
+            let (t, c, sn) = unit(f, g);
+            s[j] = t;
+            f = c * e[j] + sn * s[j + 1];
+            s[j + 1] = c * s[j + 1] - sn * e[j];
+            g = sn * e[j + 1];
+            e[j + 1] *= c;
+            turn(u, j, j + 1, c, sn);
+        }
+        e[p - 2] = f;
+    }
+    Ok(())
+}
+/// The singular values alone, the largest first, in a small part of the time of `svd`. Right to about the rounding error of
+/// the largest.
+pub fn singular_values(a: &Mat) -> R<Vec<f64>> {
+    a.check("The matrix")?;
+    if a.rows() < a.cols() {
+        return singular_values(&a.transpose());
+    }
+    let sc = even(a);
+    let Two { d: mut s, mut e, .. } = two_diagonals(a.scale(sc).qr(false)?.r());
+    let none = || Mat::zeros(0, 0);
+    diagonal(&mut s, &mut e, &mut none(), &mut none())?;
+    s.sort_by(|x, y| y.total_cmp(x));
+    Ok(s.into_iter().map(|x| x / sc).collect())
+}
+/// `svd` for a matrix that is not small and not wide.
+fn svd_large(a: &Mat) -> R<Svd> {
+    let (n, sc) = (a.cols(), even(a));
+    let qr = a.scale(sc).qr(false)?;
+    let Two { d: mut s, mut e, left, right } = two_diagonals(qr.r());
+    // Singular vectors stand in the rows of both.
+    let (mut u, mut v) = (reflections(n, 0, &left), reflections(n, 1, &right));
+    diagonal(&mut s, &mut e, &mut u, &mut v)?;
+    let mut ix: Vec<usize> = (0..n).collect();
+    ix.sort_by(|a, b| s[*b].total_cmp(&s[*a]));
+    let mut w = Mat::from_fn(a.rows(), n, |i, k| if i < n { u[(ix[k], i)] } else { 0.0 });
+    qr.apply(&mut w, false);
+    let s: Vec<f64> = ix.iter().map(|i| s[*i] / sc).collect();
+    let e = s[0] * EPS * (n as f64).sqrt();
+    Ok(Svd { u: w, v: Mat::from_fn(n, n, |i, k| v[(ix[k], i)]), s, status: Status::estimate(format!("Implicit QR steps in ordinary decimals; singular values should be right to about {e:.0e}.")) })
 }
 /// Moore-Penrose inverse.
 pub fn pinv(a: &Mat) -> R<Mat> {

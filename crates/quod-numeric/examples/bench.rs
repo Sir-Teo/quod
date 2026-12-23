@@ -33,6 +33,15 @@ fn main() {
     let (a, b) = (rnd(1000, 1000, 7), rnd(1000, 1000, 9));
     time("1000x1000 multiply", || a.mul(&b));
     time("1000x1000 LU", || a.lu().unwrap());
+    let (a, b) = (rnd(500, 500, 7), rnd(500, 1, 9));
+    let s = a.add(&a.transpose());
+    time("500x500 multiply", || a.mul(&a));
+    time("500x500 solve", || a.solve(&b).unwrap());
+    time("500x500 inverse", || a.inverse().unwrap());
+    time("500x500 eigenvalues", || eig::eigvals(&a).unwrap());
+    time("500x500 symmetric eigenvalues", || eig::eigvals_sym(&s).unwrap());
+    time("500x500 singular values", || eig::singular_values(&a).unwrap());
+    time("500x500 SVD", || eig::svd(&a).unwrap());
     let c = rnd(200, 200, 11);
     let ci = time("200x200 inverse", || c.inverse().unwrap());
     println!("   |AB - I| = {:.1e}", c.mul(&ci).sub(&Mat::eye(200)).max_abs());

@@ -150,6 +150,32 @@ fn least_squares_and_rank() {
     assert_eq!(Mat::zeros(3, 2).least_squares(&[1.0, 2.0, 3.0]).unwrap().x, [0.0, 0.0]);
 }
 #[test]
+fn values_alone_and_large_singular_vectors() {
+    // Full rank, dependent columns, a diagonal with zeros in it, and nothing but zeros.
+    let low = rnd(150, 20, 3).mul(&rnd(20, 130, 4));
+    let gaps = Mat::from_fn(120, 120, |i, j| if i == j && i % 3 > 0 { i as f64 } else if j == i + 1 { 1.0 } else { 0.0 });
+    let big = rnd(110, 110, 6).map(|x| x * 1e200);
+    for (k, a) in [rnd(130, 130, 1), rnd(170, 110, 2), rnd(110, 150, 5), low, gaps, Mat::zeros(110, 105), big].iter().enumerate() {
+        let (s, n) = (eig::svd(a).unwrap(), a.rows().min(a.cols()));
+        let size = a.norm_fro().max(1.0);
+        assert!(s.s.windows(2).all(|w| w[0] >= w[1]) && s.s[n - 1] >= 0.0);
+        assert!(s.u.mul(&diag(&s.s)).mul(&s.v.transpose()).sub(a).max_abs() < 1e-14 * size, "case {k}");
+        for q in [&s.u, &s.v] {
+            assert!(q.transpose().mul(q).sub(&Mat::eye(n)).max_abs() < 1e-13, "case {k}");
+        }
+        let v = eig::singular_values(a).unwrap();
+        assert!(v.iter().zip(&s.s).all(|(x, y)| (x - y).abs() < 1e-14 * size), "case {k}");
+    }
+    for n in [1, 2, 3, 10, 60, 130] {
+        let a = rnd(n, n, 40 + n as u64);
+        let (v, e) = (eig::eigvals(&a).unwrap(), eig::eig(&a).unwrap());
+        for x in &e.values {
+            assert!(v.iter().any(|y| quod_numeric::dense::Field::abs(*x - *y) < 1e-11), "{n}: {x:?}");
+        }
+        assert_eq!(v.len(), n);
+    }
+}
+#[test]
 fn small_singular_values_keep_their_digits() {
     // D * orthogonal: one-sided Jacobi must recover 1e-150 to full relative accuracy.
     let q = rnd(4, 4, 8).qr(false).unwrap().q();
