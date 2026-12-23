@@ -1,5 +1,13 @@
 //! Plane figures and solids: whatever is given, everything that follows. A figure is its letters and the equations between
 //! them, so there is code only for the pictures.
+//!
+//! Typical questions: area of a circle with radius 5 | triangle with sides 3, 4, 5 | volume of a cone r=3 h=7 | radius of
+//! a sphere with volume 100 | is (1,2) inside the circle ...
+//! Truth: The formulas proved by the checker from an integral where possible; two routes for each figure (Heron against
+//! base times height); published tables of polyhedra
+//! Traps: Two triangles for two sides and an angle; impossible figures refused with the inequality that fails; which
+//! letter is which; radius against diameter
+//! Later: Constructions, regions, proofs of theorems
 #![forbid(unsafe_code)]
 use quod_area::{Area, Basis, Entry};
 mod plot;

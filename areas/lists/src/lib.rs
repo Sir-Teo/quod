@@ -1,4 +1,10 @@
 //! Functions on lists, on associations, and functions of functions, as far as they need nothing but their arguments.
+//!
+//! Typical questions: sort 5, 3, 9 | remove duplicates from 1, 2, 2, 3 | which items are in both lists
+//! Truth: Python (list, itertools, collections), hand-made tables; laws such as `Sort[ReverseSort[x]] == Sort[x]`
+//! Traps: Negative and `UpTo` positions; empty lists; functions that hold their arguments (`Held` kind); `Counts` and
+//! `GroupBy` must give associations, not lists as today; order of ties
+//! Later: Query, sparse arrays, trees; speed on packed arrays
 #![forbid(unsafe_code)]
 use quod_area::{Area, Entry};
 

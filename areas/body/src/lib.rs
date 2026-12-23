@@ -1,5 +1,12 @@
 //! The body in numbers. Every answer names its formula, gives a range where people differ, and is no diagnosis. Nothing
 //! here says how much of a medicine to take.
+//!
+//! Typical questions: bmi 180 cm 75 kg | calories burned running 30 minutes 70 kg | due date for last period 3 march |
+//! glucose 100 mg/dl in mmol/l
+//! Truth: Worked examples from the papers; a second formula for the same quantity shows the spread
+//! Traps: Always a range and the name of the formula, no diagnosis and no dose; adults and children differ; every entry
+//! read by a second person before it counts
+//! Later: Growth curves (CDC tables, public domain), more languages of laboratories
 #![forbid(unsafe_code)]
 use quod_area::{Area, Entry};
 

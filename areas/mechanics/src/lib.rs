@@ -1,6 +1,14 @@
 //! Mechanics and quantities. Most of it is formulas: when one of the lines below is built, it becomes an `Entry::relation`,
 //! or an `Entry::system` where several formulas share their letters, and then answers for every letter. The kinds, `Mass`
 //! or `Speed`, are in quod-area.
+//!
+//! Typical questions: how far does a ball fall in 3 s | force to accelerate 10 kg at 2 m/s^2 | escape velocity of mars |
+//! what unit is kg m^2/s^3 | 80 dB
+//! Truth: Checker solves the relation and puts the answer back; units checked by machine; textbook examples typed in by
+//! hand with their page
+//! Traps: `Mass`, `Speed`, `Force` and the other common kinds come from the contract and are not defined here; `g` as
+//! gram or gravity; degrees Celsius as a point and as a difference; torque and energy have the same unit
+//! Later: Rigid bodies, vectors in 3D, air resistance with differential equations
 #![forbid(unsafe_code)]
 use quod_area::{Area, Entry};
 

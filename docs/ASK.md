@@ -1,5 +1,7 @@
 # Ask: a line of text in, a page out
 
+The web page and `quod ask` call `quod_all::door::open`. It asks the [areas](AREAS.md) first and then the readers described here, and both give the same kind of page. A text that begins with `maths:`, `facts:` or `everyday:` goes straight to these readers.
+
 `quod-ask` reads a question in everyday words, school notation, LaTeX or the language, and answers it with a page: how it was read, the result with its grade, and cards that belong to this kind of question. It is a program of fixed rules. The same text always gives the same page.
 
 ## Calling it
@@ -28,11 +30,13 @@ In the browser, `quod-wasm` has these functions. The input of the first two is `
 | `quod_ask_reading()` | `{"reading": ...}`: how the text would be read, for showing it while somebody types; null where it is not understood or would take long to settle |
 | `quod_ask_next(millions)` | `{"card": ..., "more": true}` until `card` is null |
 | `quod_plot(svg)` | a picture drawn again: `{"scene": ...}`, or `{"svg": "..."}` if `svg` is 1, or `{"error": "..."}`. The input is the window `x0 x1 y0 y1` with the width and height in pixels, or only the size, then a new line and the `source` of the scene |
+| `quod_pull()` | the call behind a drawing computed again after one of its handles was moved: `{"card": ..., "reading": "...", "query": "..."}` or `{"error": "..."}`. The input is `number x y` with the place in the units of the picture, a new line and the `source` of the card |
 
 `web/worker.js` wraps them. The page compiles the module and sends it with `{wasm: module}`, so that a stopped worker is replaced at once. Then it posts `{id, kind, ...}`:
 
 - `ask` with `text`, `today`, `locale`: replies `{id, out, ms}`, then `{id, card, more}` for every card and `{id, done: true}` at the end. If `out.more` is false, nothing follows. Definitions of earlier questions are forgotten, so the same address gives the same page. A new question stops the cards of the old one.
 - `reading` with the same fields: replies `{id, reading, formula}`.
+- `pull` with `source`, `handle` and `at`: replies `{id, card, reading, query}` or `{id, error}`.
 - `plot` with `source`, `box` (the numbers above) and `svg`: replies `{id, scene}`, `{id, svg}` or `{id, error}`.
 
 ## How a text is read
@@ -102,6 +106,7 @@ A **piece** is `{"text"}`, or `{"text", "mathml", "tex"}` for a formula. A **lin
 | `kind` | Fields |
 |---|---|
 | `plot` | `scene`, the scene of `quod-graphics` |
+| `drawing` | `svg`: the picture, with colours from the page's own style; `source`: what `quod_pull` needs, empty if nothing can be moved; `handles`: how many places can be pulled |
 | `number-line` | `spans`: `from`, `to` (numbers, null at infinity), `fromText`, `toText`, `fromClosed`, `toClosed` |
 | `steps` | `steps`: `say` (list of strings and pieces), `math` (piece or null), `from` (null, or the equation that `math` follows from), `checked`, `steps` |
 | `rows` | `rows`: `label`, `value` (piece), `grade`, `query` (or null). Ids: `properties`, `shape`, `calculus`, `forms`, `features`, `alternatives` |

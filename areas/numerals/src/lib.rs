@@ -1,4 +1,13 @@
 //! How numbers are written: digits, bases, words, rounding, memory of computers. And whole numbers: remainders, partitions.
+//!
+//! Typical questions: 2024 in roman numerals | 255 in hexadecimal | how do you write 1,234,567 in words | 3.14159 to 3
+//! places | best fraction for pi below 1000
+//! Truth: Python `format`, `int(x, base)`, `struct`, `fractions`, `decimal` for every rounding rule; SymPy for number
+//! theory
+//! Traps: "round" has at least five rules, the page names the one used; long and short scale of "billion"; digits of an
+//! inexact number end where its precision ends
+//! Later: Cunningham chains, sieves over ranges, proofs of primality for thousands of digits; lattices and curves are in
+//! `numberfields`
 #![forbid(unsafe_code)]
 use quod_area::{Area, Entry};
 

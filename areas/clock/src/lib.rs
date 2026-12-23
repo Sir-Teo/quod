@@ -1,5 +1,12 @@
 //! Days, times of day, time zones, calendars and holidays. What "now" is comes from the program around this one and is
 //! written into the answer. The rules of zones carry their edition; for the future they are a forecast.
+//!
+//! Typical questions: 3 pm in New York in Berlin | days until christmas | when is easter 2030 | what time is it in tokyo
+//! | meeting time for London and Sydney | 23 december 2026 in the hebrew calendar
+//! Truth: Python `zoneinfo`, `datetime`, `calendar`; published tables of Easter and of the Hebrew and Islamic calendars
+//! Traps: Hours that exist twice or never; zones of the future depend on governments, show the edition; "now" comes from
+//! the door and is written into the record; 03/04/2026 has two readings
+//! Later: Working hours, recurring events, historical calendars by country
 #![forbid(unsafe_code)]
 use quod_area::{Area, Entry};
 mod day;

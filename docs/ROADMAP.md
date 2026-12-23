@@ -1,6 +1,6 @@
 # Roadmap
 
-**The goal: everything people use Mathematica and Wolfram|Alpha for, in one free system that is better than both.** They are the starting subset, not the finish line.
+**The goal: everything people use Mathematica and Wolfram|Alpha for, and what MATLAB, Desmos, GeoGebra, Excel, R and Mathcad add to it, in one free system.** They are the starting subset, not the finish line.
 
 Quod is not a chatbot and contains no AI. It computes. Everything in it is our own Rust, with no third-party crates.
 
@@ -37,10 +37,11 @@ They share one engine and one kind of result. Any answer of Ask opens as a noteb
 | Chemistry, constants, planets, countries | very broad | a core with sources, answered in Ask |
 | 2D and 3D graphics | excellent | live in Ask; the notebook draws in 2D |
 | Notebook | excellent, paid | works in the browser and saves as one file; uses the basic engine so far |
-| Kernel: packed arrays, compiled functions, parallelism | good | being designed; comes before features are joined |
+| Kernel: packed arrays, compiled functions, parallelism | good | built; the [areas](AREAS.md) run on it, the notebook and most of Ask do not yet |
 | Transforms, recurrences, hypergeometric sums | deep | basics answered in Ask |
 | Partial differential equations | good | next |
-| Graphs, geometry, strings, sets, data import | broad | next |
+| Graphs, geometry | broad | first versions as areas: figures solved from any parts that settle them, shortest paths |
+| Strings, sets, data import | broad | the kernel's part works in the language; names and wordings of the rest are laid out |
 | Assumptions and proof export (Lean) | partial | next |
 | Images, sound, signals, control, maps | broad | later |
 | Live feeds: weather, markets, sport | licensed data | not planned; needs paid sources and a server |
@@ -55,6 +56,7 @@ The number library, the plotter, the checker, the fact packs and the notebook fo
 2. **The foundation.** One kernel that every engine is written against, before any of them is joined to it: fast exact numbers, compact expressions, packed arrays, a real evaluator, assumptions, and results that carry their conditions and evidence.
 3. **Ask**: the new engines joined behind one box. The page is there: live graphs, steps, sources, links, use without a connection. Next: more questions understood, and answers that are maps.
 4. **Notebook** with live 2D and 3D graphics, and single-file documents.
-5. **Depth**, area by area, with a published score: solved, refused, wrong.
+5. **Breadth**, in eleven waves of areas: [the plan](PLAN.md) lists all 85, what each covers first and what stays out.
+6. **Depth**, area by area after that, with a published score: solved, refused, wrong.
 
 "Better than Mathematica" is a claim to be earned with that score, so it is not made anywhere yet.

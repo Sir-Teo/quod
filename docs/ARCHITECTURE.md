@@ -39,12 +39,14 @@ When the exact check doesn't succeed, a numerical one is tried, and success earn
 
 ## The browser build
 
-`quod-wasm` exports eight C functions: reserve an input buffer, answer, preview, reset, and four for [pages](ASK.md): ask, compute the next card, read a question while it is typed, and draw a picture again. `web/worker.js` calls them off the main thread, so Stop can end a runaway computation. Every question of Ask starts from a clean state. The notebook has a module of its own for its document and uses the same engine.
+`quod-wasm` exports nine C functions: reserve an input buffer, answer, preview, reset, and five for [pages](ASK.md): ask, compute the next card, read a question while it is typed, draw a picture again, and compute the call behind a drawing that was pulled. `web/worker.js` calls them off the main thread, so Stop can end a runaway computation. Every question of Ask starts from a clean state. The notebook has a module of its own for its document and uses the same engine.
 
 ## Questions in everyday words
 
-`quod-ask` sits above the evaluator and the specialised crates. It reads a line of text, asks whichever of them understands it, and returns a page. [Ask](ASK.md) describes the order of the readers and the form of the page.
+A question goes to the [areas](AREAS.md) first: subjects such as figures, graphs or planets, each one list of entries on top of the new kernel. `quod-all` holds the list, `quod-host` reads the question against the wordings of all areas at once, so that no area wins because it was asked first; if two fit equally well, the page shows both. `quod_all::door::open` is the one function that the web page and the command line call.
+
+What the areas do not understand goes to the older readers. `quod-ask` sits above the evaluator and the specialised crates. It reads a line of text, asks whichever of them understands it, and returns a page. [Ask](ASK.md) describes the order of the readers and the form of the page.
 
 ## The next evaluator
 
-A new kernel (`quod-kernel`), in which every value carries its conditions, is being built beside the engine. `quod --kernel` answers with it, for testing; nothing else does yet. [The foundation](FOUNDATION.md) describes it, the layers below it, and how the change is made in steps.
+A new kernel (`quod-kernel`), in which every value carries its conditions, is being built beside the engine. `quod --kernel` answers with it, for testing, and the areas run on it; the engine and the notebook do not yet. [The foundation](FOUNDATION.md) describes it, the layers below it, and how the change is made in steps.

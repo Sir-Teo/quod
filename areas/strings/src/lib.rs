@@ -1,4 +1,10 @@
 //! Texts: searching, cutting, padding, comparing, counting. Patterns are those of the kernel; there is no second matcher here.
+//!
+//! Typical questions: how many words are in "..." | is "level" a palindrome | edit distance between kitten and sitting
+//! Truth: Python `str`, `re`, `textwrap`, `string.Template`; published readability examples
+//! Traps: Letters of more than one code point; patterns of strings belong to the kernel's matcher, not to a second one;
+//! text given by a person must not be read as a formula
+//! Later: Full regular expressions, text search, grammar, interpretation of free text
 #![forbid(unsafe_code)]
 use quod_area::{Area, Entry};
 

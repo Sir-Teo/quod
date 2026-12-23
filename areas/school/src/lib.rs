@@ -1,5 +1,13 @@
 //! School mathematics: names, wordings and cards for what the kernel can do, and small functions around it. Nothing here
 //! integrates or solves on its own.
+//!
+//! Typical questions: area between x^2 and x | range of sqrt(4-x^2) | tangent to x^3 at 2 | complete the square x^2+6x+1
+//! | sum of 1/n^2
+//! Truth: The checker itself (derivative of the integral, substitution); SymPy for the rest; the corpora of the present
+//! Ask chain as a lock
+//! Traps: `a(n)` read as a product; letters that are units; conditions lost between card and answer; claims for `search`
+//! entries must mention all arguments
+//! Later: Integral equations, implicit regions, better search for closed forms
 #![forbid(unsafe_code)]
 use quod_area::{Area, Entry};
 
