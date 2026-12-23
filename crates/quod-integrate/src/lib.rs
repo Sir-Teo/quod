@@ -1,0 +1,154 @@
+//! Indefinite integration whose every answer is checked by differentiation.
+//!
+//! The engine is the parallel Risch method (Risch-Norman; Bronstein's "Poor man's
+//! integrator"; Blake, arXiv 2609.25616, for radicals) over towers of logarithms,
+//! exponentials, trigonometric pairs, inverse functions and square or higher roots, driven by
+//! a budgeted search over changes of variable. Where no elementary antiderivative exists the
+//! crate says so only when it has a proof (see [`liouville`]).
+//!
+//! ```
+//! use quod_expr::{parse, Expr};
+//! use quod_integrate::{integrate, Outcome};
+//! let x = Expr::sym("x");
+//! let Outcome::Found(a) = integrate(&parse("x Exp[x]").unwrap(), &x, 1_000_000) else { panic!() };
+//! assert_eq!(a.antiderivative, parse("-E^x + E^x*x").map(|e| quod_integrate::canon(&e)).unwrap());
+//! assert!(a.proof.is_proof());
+//! let r = integrate(&parse("Exp[x^2]").unwrap(), &x, 1_000_000);
+//! assert!(matches!(r, Outcome::NotElementary { special_form: Some(_), .. }));
+//! ```
+mod fp;
+pub mod liouville;
+mod linear;
+mod num;
+mod ops;
+mod pmint;
+mod pretty;
+mod rational;
+mod search;
+mod special;
+mod tower;
+mod verify;
+
+pub use ops::{canon, diff, SPECIAL};
+pub use verify::Proof;
+
+use quod_expr::Expr;
+use std::rc::Rc;
+
+/// A generous default for interactive use: about a second on a current laptop.
+pub const DEFAULT_BUDGET: u64 = 60_000_000;
+
+/// An antiderivative that has passed at least one check.
+#[derive(Clone, Debug)]
+pub struct Antiderivative {
+    pub antiderivative: Expr,
+    /// One line in plain words.
+    pub method: String,
+    /// Where F' = f was established: `Unequal[a, 0]`, `Greater[x, 0]`, ...
+    pub conditions: Vec<Expr>,
+    pub proof: Proof,
+    /// False if special functions such as Erf occur.
+    pub elementary: bool,
+    /// Points where this formula jumps although the integrand is continuous there (found by
+    /// sampling). Do not subtract endpoint values across one of these.
+    pub jumps: Vec<f64>,
+}
+#[derive(Clone, Debug)]
+pub enum Outcome {
+    Found(Antiderivative),
+    /// Proved: no elementary antiderivative exists. A special-function form may still.
+    NotElementary { reason: String, special_form: Option<Antiderivative> },
+    /// Nothing found and nothing proved. The text says which limit was reached.
+    GaveUp { reason: String },
+}
+
+/// Integrate f with respect to the symbol x. `budget` counts elementary operations.
+pub fn integrate(f: &Expr, x: &Expr, budget: u64) -> Outcome {
+    let give = |r: &str| Outcome::GaveUp { reason: r.to_string() };
+    if x.as_sym().is_none() || quod_expr::is_constant(x.as_sym().unwrap().name()) {
+        return give("The variable of integration must be a plain letter.");
+    }
+    if f.leaves() > 2000 {
+        return give("The integrand is too long for this method.");
+    }
+    if f.any(&mut |t| matches!(&**t, quod_expr::Node::Real(_) | quod_expr::Node::Dec(..) | quod_expr::Node::Str(_))) {
+        return give("The integrand contains rounded decimals; exact integration needs exact numbers such as 1/10.");
+    }
+    const BAD: &[&str] = &["Infinity", "ComplexInfinity", "Indeterminate", "Null", "True", "False"];
+    if f.any(&mut |t| BAD.iter().any(|b| t.is_sym(b)) || matches!(t.head_name(), Some("List" | "Equal" | "Rule" | "Less" | "Greater"))) {
+        return give("The integrand is not a single formula with finite values.");
+    }
+    let g = ops::canon(f);
+    if !g.contains(x) {
+        if g.any(&mut |t| BAD.iter().any(|b| t.is_sym(b))) {
+            return give("The integrand is undefined.");
+        }
+        return Outcome::Found(Antiderivative {
+            antiderivative: ops::mul(&g, x),
+            method: "constant".into(),
+            conditions: vec![],
+            proof: Proof::Proved,
+            elementary: true,
+            jumps: vec![],
+        });
+    }
+    let fuel = tower::Fuel::new(budget);
+    let pts = Rc::new(verify::samples(&g, x));
+    if pts.len() < 4 {
+        return give("The integrand could not be evaluated at enough points to check an answer.");
+    }
+    let mut best: Option<Antiderivative> = None;
+    let mut impossible = None;
+    let rank = |a: &Antiderivative| {
+        let dom = a.conditions.iter().filter(|c| c.head_name() != Some("Unequal")).count();
+        (!a.elementary as usize, dom, !a.proof.is_proof() as usize, !a.jumps.is_empty() as usize, a.antiderivative.leaves())
+    };
+    let mut tries = 0;
+    {
+        let mut accept = |h: search::Hit| -> bool {
+            tries += 1;
+            for tidy in [true, false] {
+                let e = if tidy { tidy_tan(&h.f, x, &pts) } else { h.f.clone() };
+                if !tidy && e == tidy_tan(&h.f, x, &pts) {
+                    break;
+                }
+                if let Some((proof, region)) = verify::check(&e, x, &g, f, &pts) {
+                    let mut conditions = h.conditions.clone();
+                    conditions.extend(region);
+                    let method = if h.how.is_empty() { "parallel Risch method".to_string() } else { format!("{}; then the parallel Risch method", h.how.join("; ")) };
+                    let jumps = if f.variables().len() == 1 { verify::jumps(&e, x, &g, &pts[0]) } else { vec![] };
+                    let a = Antiderivative { elementary: !ops::has(&e, SPECIAL), antiderivative: e, method, conditions, proof, jumps };
+                    if best.as_ref().is_none_or(|b| rank(&a) < rank(b)) {
+                        best = Some(a);
+                    }
+                    break;
+                }
+            }
+            match &best {
+                Some(b) => {
+                    let r = rank(b);
+                    (r.1 == 0 && r.2 == 0 && r.3 == 0) || tries >= 4
+                }
+                None => false,
+            }
+        };
+        let mut s = search::Search::new(x, fuel.clone(), &mut accept);
+        s.run(&g, pts.clone());
+        impossible = s.impossible.take().or(impossible);
+    }
+    match (best, impossible) {
+        (Some(a), None) => Outcome::Found(a),
+        (Some(a), Some(reason)) if !a.elementary => Outcome::NotElementary { reason, special_form: Some(a) },
+        // Both cannot be right; only a proof of the answer outranks a proof of impossibility.
+        (Some(a), Some(_)) if a.proof.is_proof() => Outcome::Found(a),
+        (Some(_), Some(reason)) => Outcome::NotElementary { reason, special_form: None },
+        (None, Some(reason)) => Outcome::NotElementary { reason, special_form: None },
+        (None, None) if fuel.left() < 0 => give("The work limit was reached before an antiderivative was found."),
+        (None, None) => give("No antiderivative was found, and no proof that none exists."),
+    }
+}
+fn tidy_tan(e: &Expr, x: &Expr, pts: &[verify::Env]) -> Expr {
+    let sign = |a: &Expr| pts.iter().find_map(|p| num::real(a, p));
+    let r = pretty::continuous_tan(e, x, &sign);
+    pretty::finish(&r, x)
+}

@@ -37,6 +37,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "quod-integrate"
+version = "0.1.0"
+dependencies = [
+ "quod-check",
+ "quod-engine",
+ "quod-expr",
+ "quod-num",
+ "quod-poly",
+]
+
+[[package]]
 name = "quod-num"
 version = "0.1.0"
 
