@@ -389,6 +389,11 @@ fn here(cx: &mut Cx, e: &mut Expr, p: &mut Prov, new: &Val, how: Change) -> Resu
             p.set_part(n, n, new.prov().clone());
         }
         Change::Prepend => {
+            // Moving numbers along costs next to nothing, taking a list apart does not.
+            cx.spend(1 + n as u64 / 8)?;
+            if n > 0 && p.even() && p.own(0) == *new.prov() && e.insert_flat(0, new.expr()) {
+                return Ok(true);
+            }
             cx.spend(4 * n as u64)?;
             let v = prepended(&Val::new(e.clone(), p.clone()), new);
             (*e, *p) = (v.expr().clone(), v.prov().clone());

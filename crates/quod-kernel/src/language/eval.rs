@@ -494,11 +494,7 @@ impl Kernel {
     }
     /// Has nothing changed that these conditions mention?
     fn settled(&self, p: &Prov) -> bool {
-        p.is_none() || {
-            let p = p.whole();
-            work::spend(2 * p.conds().len() as u64);
-            p.conds().iter().all(|c| c.call.as_ref().map_or_else(|| self.defs.fresh(&c.pred), |f| self.defs.ready(f)))
-        }
+        p.settled(&self.defs)
     }
     fn step(&mut self, e: Expr) -> R<Act> {
         self.cx.spend(16)?;
@@ -580,7 +576,7 @@ impl Kernel {
     }
     fn check(&mut self, value: Expr, p: Prov) -> R<Act> {
         let p = p.whole();
-        let (todo, keep) = self.still(&value, p.conds().to_vec(), p.unconditional());
+        let (todo, keep) = self.still(&value, p.conds().into_iter().cloned().collect(), p.unconditional());
         self.next_check(Box::new(Check { value, keep, todo, now: 0, fresh: false }))
     }
     /// The conditions to look at again before `v`, which depends on them, is used. An open call in it is evaluated again if
@@ -874,7 +870,7 @@ impl Kernel {
         } else {
             // A condition on a parameter of a function is checked when the function is used, so it belongs inside.
             let p = self.drop_args(base);
-            let (inside, p) = p.split(&|c| lower::binds(&r, c));
+            let (inside, p) = if lower::may_bind(&r) { p.split(&|c| lower::binds(&r, c)) } else { (vec![], p) };
             match (inside.is_empty(), r.args()) {
                 (true, _) => (r, p),
                 (_, [body]) => (r.with_args(vec![given(body.clone(), inside)]), p),

@@ -123,7 +123,10 @@ pub(crate) fn pack(v: Vec<Expr>) -> Expr {
 pub(super) fn pick(cx: &Cx, v: &Val, at: impl ExactSizeIterator<Item = usize> + Clone) -> Result<Val, Stop> {
     cx.spend(1 + 2 * at.len() as u64)?;
     let (e, p) = (v.expr(), v.prov());
-    let p = if p.has_parts() { with_parts(p.level(), at.clone().map(|k| p.own(k)).collect()) } else { p.clone() };
+    let p = match p.even() && at.len() > 0 {
+        true => p.clone(),
+        false => with_parts(p.level(), at.clone().map(|k| p.own(k)).collect()),
+    };
     let flat = e.as_packed().filter(|a| a.shape().len() == 1).map(|a| a.data());
     let e = match (flat, e.as_assoc()) {
         (Some(Data::I64(d)), _) => Expr::ints(at.map(|k| d[k]).collect()),

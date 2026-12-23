@@ -504,7 +504,7 @@ impl Search<'_> {
                 let Some((v, d)) = r else { continue };
                 // Whoever asks for a simpler form does not ask for less than there was.
                 let known = |c: &crate::Cond| c.why != Why::Rewrite;
-                if w.sure && !d.whole().conds().iter().all(known) || !seen.insert(v.clone()) {
+                if w.sure && !d.whole().conds().into_iter().all(known) || !seen.insert(v.clone()) {
                     continue;
                 }
                 let mut n = needs.clone();
@@ -657,7 +657,7 @@ fn simple(cx: &mut Cx, s: &mut Search, asked: &Expr, e: &Expr, depth: u32) -> Re
             return Ok(same(e));
         }
     };
-    let (new, known): (Vec<Cond>, Vec<Cond>) = used.whole().conds().iter().cloned().partition(|c| c.why == Why::Rewrite);
+    let (new, known): (Vec<Cond>, Vec<Cond>) = used.whole().conds().into_iter().cloned().partition(|c| c.why == Why::Rewrite);
     // The answer has to have a value wherever the question had one.
     let new = new.into_iter().map(|c| c.pred).chain(cx.domain(&v)).collect();
     let new = missing(cx, new, asked)?;

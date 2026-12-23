@@ -267,7 +267,8 @@ fn join(cx: &mut Cx, a: &[Val]) -> R {
     let packed: Option<Vec<&Data>> = a.iter().map(|x| x.expr().as_packed().filter(|p| p.shape().len() == 1).map(|p| p.data())).collect();
     let ints = packed.as_ref().and_then(|v| v.iter().map(|d| if let Data::I64(d) = d { Some(&d[..]) } else { None }).collect::<Option<Vec<_>>>());
     let reals = packed.as_ref().and_then(|v| v.iter().map(|d| if let Data::F64(d) = d { Some(&d[..]) } else { None }).collect::<Option<Vec<_>>>());
-    let clean = a.iter().all(|x| !x.prov().has_parts());
+    let clean = a.iter().all(|x| x.prov().even() && x.len() > 0);
+    let level = if clean { level.and(&Prov::all(a.iter().fold(Prov::NONE, |p, x| p.and(&x.prov().own(0))))) } else { level };
     match (ints, reals) {
         (Some(v), _) if clean => return value(cx, Val::new(Expr::ints(v.concat()), level)),
         (_, Some(v)) if clean => return value(cx, Val::new(Expr::reals(v.concat()), level)),

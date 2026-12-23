@@ -282,7 +282,7 @@ impl<'k> Cx<'k> {
     /// All conditions that were stated.
     pub(crate) fn conditions(self) -> Vec<Cond> {
         let s = self.st();
-        s.used.whole().conds().iter().chain(&s.todo).cloned().collect()
+        s.used.whole().conds().into_iter().chain(&s.todo).cloned().collect()
     }
     pub(crate) fn table(&self) -> Option<&Registry> {
         self.st().reg.as_deref()

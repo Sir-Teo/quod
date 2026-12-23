@@ -29,6 +29,10 @@ pub(crate) fn binder(e: &Expr) -> Vec<Sym> {
         _ => vec![],
     }
 }
+/// Without this `binds` is false for every condition.
+pub(crate) fn may_bind(e: &Expr) -> bool {
+    matches!(e.head_sym(), Some(sym::FUNCTION | sym::RULE | sym::RULE_DELAYED))
+}
 /// Does the condition speak about a name that the function or rule `e` binds? Then it belongs inside.
 pub(crate) fn binds(e: &Expr, pred: &Expr) -> bool {
     match (e.head_sym(), e.args()) {
