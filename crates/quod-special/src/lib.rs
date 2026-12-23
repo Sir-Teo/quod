@@ -35,7 +35,7 @@ pub use expr::eval_expr;
 pub use fast::{fast, Fast};
 
 use bessel::{airy, bessel, Airy, Kind};
-use quod_num::{Ball, Rat};
+use quod_num::{work, Ball, Rat};
 use std::fmt;
 
 type C = Complex;
@@ -244,6 +244,22 @@ pub const DEFAULT_BUDGET: u64 = 5_000_000_000;
 /// Evaluate a special function so that `digits` significant digits are certain.
 pub fn eval(name: &str, args: &[Arg], digits: usize) -> Result<Enclosure, Why> {
     eval_with_budget(name, args, digits, DEFAULT_BUDGET)
+}
+/// The function on boxes of complex numbers, to the working precision of the meter: a box with every value it takes there,
+/// or `None` where nothing is known, as beside a pole.
+pub fn enclose(name: &str, args: &[Complex]) -> Option<Complex> {
+    let f = info(name).filter(|f| f.arity.contains(&args.len()))?;
+    if !args.iter().all(|x| x.is_finite()) {
+        return None;
+    }
+    // Poles, and arguments that must be whole, are known by the same rules as for a single value.
+    let boxes: Vec<_> = args.iter().map(|x| move |_| Some(x.clone())).collect();
+    let points: Vec<Arg> = args.iter().zip(&boxes).map(|(x, b)| exact_arg(x).unwrap_or(Arg::Refine(b))).collect();
+    if let Some(r) = check_call(f, &points, 1).ok()? {
+        return Some(Complex::real(Real::rat(&r)));
+    }
+    let v = call(f.name, args);
+    (v.is_finite() && !work::stopped()).then_some(v)
 }
 pub fn eval_with_budget(name: &str, args: &[Arg], digits: usize, budget: u64) -> Result<Enclosure, Why> {
     with_budget(budget, || eval_here(name, args, digits))
