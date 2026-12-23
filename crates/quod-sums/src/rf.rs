@@ -591,3 +591,7 @@ mod tests {
         assert!(with_budget(3, || f.mul(&f).mul(&f)).is_none());
     }
 }
+/// Value of a polynomial in variable 0 alone; other variables count as 0.
+pub fn horner(p: &Poly, x: &Rat) -> Rat {
+    p.coeffs(0).iter().rev().fold(Rat::zero(), |s, c| s * x.clone() + c.as_constant().unwrap_or(Rat::zero()))
+}

@@ -312,6 +312,8 @@ pub fn eval(e: &Expr, env: &[(Expr, C)]) -> Option<C> {
                 ("PolyLog", 2) if x.1 == 0.0 => polylog(x.0, v[1])?,
                 ("Erf", 1) => erf(x)?,
                 ("Erfc", 1) => one - erf(x)?,
+                ("Sech", 1) => one / cos(C(0.0, 1.0) * x),
+                ("Csch", 1) => C(0.0, 1.0) / sin(C(0.0, 1.0) * x),
                 ("Erfi", 1) => erf(C(0.0, 1.0) * x)? * C(0.0, -1.0),
                 ("BesselJ", 2) if x.1 == 0.0 => bessel(x.0, v[1], -1.0)?,
                 ("BesselI", 2) if x.1 == 0.0 => bessel(x.0, v[1], 1.0)?,

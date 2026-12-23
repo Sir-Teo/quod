@@ -3,7 +3,8 @@
 use crate::apart::{apart, Piece};
 use crate::num::{self, C};
 use crate::outcome::Outcome;
-use crate::quasi::{constant, factorial, quasi, Cx, Quasi};
+use crate::pieces::{self, samples};
+use crate::quasi::{factorial, quasi, Cx, Quasi};
 use crate::rf::{with_budget, Ctx, RF};
 use crate::util::{self, add, call, div, exp, mul, n as int, neg, pow, powi, sqrt, sub, sym};
 use quod_expr::{Expr, Node};
@@ -21,6 +22,8 @@ fn is_step(e: &Expr) -> bool {
 /// A transform with the abscissas that bound its half-plane of convergence.
 struct Image {
     f: Expr,
+    /// Assumptions on parameters.
+    conds: Vec<Expr>,
     /// Convergence for Re s above each of these.
     above: Vec<Expr>,
 }
@@ -31,61 +34,18 @@ fn terms(e: &Expr) -> Vec<Expr> {
 fn factors(e: &Expr) -> Vec<Expr> {
     e.args_of("Times").map_or(vec![e.clone()], |v| v.to_vec())
 }
-/// Rewrite UnitBox, Abs-free pieces and Piecewise conditions on t as steps.
-fn steps(e: &Expr, t: &Expr) -> Option<Expr> {
-    if let Some(a) = e.args_of("Piecewise") {
-        // sum of pieces, each on an interval of t
-        let mut out = vec![];
-        let mut bounds: Vec<(Expr, Option<Expr>)> = vec![];
-        for p in a[0].args() {
-            let (lo, hi) = interval(&p.args()[1], t)?;
-            let lo = lo.unwrap_or(int(0));
-            let mut s = call("HeavisideTheta", &[&sub(t, &lo)]);
-            if let Some(h) = &hi {
-                s = sub(&s, &call("HeavisideTheta", &[&sub(t, h)]));
-            }
-            bounds.push((lo, hi));
-            out.push(mul(&steps(&p.args()[0], t)?, &s));
-        }
-        // pieces must not overlap, and a default is only supported when it is 0
-        let num = |e: &Expr| num::eval(e, &[]).map(|c| c.0);
-        let mut b: Vec<(f64, f64)> = bounds.iter().map(|(l, h)| Some((num(l)?, h.as_ref().map_or(Some(f64::INFINITY), num)?))).collect::<Option<_>>()?;
-        b.sort_by(|x, y| x.0.total_cmp(&y.0));
-        if b.windows(2).any(|w| w[0].1 > w[1].0) || a.get(1).is_some_and(|d| !d.is_int(0)) {
-            return None;
-        }
-        return Some(util::sum(out));
+/// Rewrite functions given by cases as steps on t > 0, with assumptions on parameters.
+fn steps(e: &Expr, t: &Expr) -> Result<(Expr, Vec<Expr>), String> {
+    if !e.any(&mut |x| matches!(x.head_name(), Some("Piecewise" | "Abs" | "Sign" | "UnitBox" | "UnitTriangle" | "Boole" | "If")) && x.contains(t)) {
+        return Ok((e.clone(), vec![]));
     }
-    match &**e {
-        Node::Fn(h, a) if e.contains(t) => Some(Expr::apply(h.clone(), a.iter().map(|x| steps(x, t)).collect::<Option<_>>()?)),
-        _ => Some(e.clone()),
-    }
-}
-/// lo < t < hi from a comparison; ends at single points do not matter for integrals.
-pub(crate) fn interval(c: &Expr, t: &Expr) -> Option<(Option<Expr>, Option<Expr>)> {
-    if c.is_sym("True") {
-        return Some((None, None));
-    }
-    let a = c.args();
-    let up = |h: &str| matches!(h, "Less" | "LessEqual");
-    match (c.head_name()?, a) {
-        (h @ ("Less" | "LessEqual" | "Greater" | "GreaterEqual"), [x, y]) => {
-            let (x, y) = if up(h) { (x, y) } else { (y, x) };
-            if x == t { Some((None, Some(y.clone()))) } else if y == t { Some((Some(x.clone()), None)) } else { None }
-        }
-        (h @ ("Less" | "LessEqual" | "Greater" | "GreaterEqual"), [x, y, z]) if y == t => {
-            Some(if up(h) { (Some(x.clone()), Some(z.clone())) } else { (Some(z.clone()), Some(x.clone())) })
-        }
-        ("Inequality", [x, _, y, op, z]) if y == t => {
-            let less = op.as_sym().is_some_and(|s| up(s.name()));
-            Some(if less { (Some(x.clone()), Some(z.clone())) } else { (Some(z.clone()), Some(x.clone())) })
-        }
-        ("And", _) => a.iter().try_fold((None, None), |s, x| {
-            let (l, h) = interval(x, t)?;
-            if s.0.is_some() && l.is_some() || s.1.is_some() && h.is_some() { None } else { Some((s.0.or(l), s.1.or(h))) }
-        }),
-        _ => None,
-    }
+    let c = pieces::cut(e, t, Some(&int(0)), None)?;
+    let step = |x: &Expr| if x.is_int(0) { int(1) } else { call("HeavisideTheta", &[&sub(t, x)]) };
+    let v = c.parts.iter().filter(|p| !p.f.is_int(0)).map(|p| {
+        let a = step(p.lo.as_ref().unwrap());
+        mul(&p.f, &p.hi.as_ref().map_or(a.clone(), |h| sub(&a, &step(h))))
+    });
+    Ok((util::sum(v.collect()), c.conditions))
 }
 fn number(e: &Expr) -> Option<f64> {
     num::eval(e, &[]).filter(|c| c.1 == 0.0).map(|c| c.0)
@@ -94,7 +54,7 @@ fn number(e: &Expr) -> Option<f64> {
 fn image_quasi(ctx: &Ctx, q: &Quasi, s: &Expr, sv: usize) -> Option<Image> {
     let mut r = Cx::int(0);
     let mut other = vec![];
-    let mut above: Vec<Expr> = vec![];
+    let (mut above, mut conds): (Vec<Expr>, Vec<Expr>) = (vec![], vec![]);
     for x in q {
         let a = ctx.expr(&x.l.re);
         if !above.contains(&a) {
@@ -112,19 +72,23 @@ fn image_quasi(ctx: &Ctx, q: &Quasi, s: &Expr, sv: usize) -> Option<Image> {
                     return None;
                 }
                 let p1 = add(&ctx.expr(&x.p), &int(1));
+                if x.p.constant().is_none() {
+                    conds.push(call("Greater", &[&ctx.expr(&x.p), &int(-1)]));
+                }
                 other.push(util::product(vec![crate::quasi::cx_expr(ctx, &x.c), call("Gamma", &[&p1]), pow(&sub(s, &a), &neg(&p1))]));
             }
         }
     }
     other.push(crate::quasi::cx_expr(ctx, &r));
-    Some(Image { f: util::sum(other), above })
+    Some(Image { f: util::sum(other), above, conds })
 }
 fn image(e: &Expr, t: &Expr, s: &Expr) -> Result<Image, String> {
     let mut ctx = Ctx::new(&[s]);
     let mut out: Vec<Expr> = vec![];
-    let mut above: Vec<Expr> = vec![];
+    let (mut above, mut conds): (Vec<Expr>, Vec<Expr>) = (vec![], vec![]);
     let mut push = |i: Image| {
         out.push(i.f);
+        conds.extend(i.conds);
         i.above.into_iter().for_each(|a| if !above.contains(&a) { above.push(a) });
     };
     let mut plain: Vec<Expr> = vec![];
@@ -143,7 +107,7 @@ fn image(e: &Expr, t: &Expr, s: &Expr) -> Result<Image, String> {
                 continue;
             }
             let i = image(&util::subst(&g, t, &add(t, &c)), t, s)?;
-            push(Image { f: mul(&exp(&neg(&mul(&c, s))), &i.f), above: i.above });
+            push(Image { f: mul(&exp(&neg(&mul(&c, s))), &i.f), above: i.above, conds: i.conds });
             continue;
         }
         if let Some(i) = fs.iter().position(|f| f.head_name() == Some("DiracDelta")) {
@@ -154,7 +118,7 @@ fn image(e: &Expr, t: &Expr, s: &Expr) -> Result<Image, String> {
             let mut g = fs.clone();
             g.remove(i);
             let v = util::subst(&util::product(g), t, &c);
-            push(Image { f: mul(&v, &exp(&neg(&mul(&c, s)))), above: vec![] });
+            push(Image { f: mul(&v, &exp(&neg(&mul(&c, s)))), above: vec![], conds: vec![] });
             continue;
         }
         if let Some(i) = fs.iter().position(|f| f.base_exp() == (t.clone(), int(-1))) {
@@ -179,7 +143,7 @@ fn image(e: &Expr, t: &Expr, s: &Expr) -> Result<Image, String> {
                     f = neg(&util::tidy(&quod_check::diff(&f, s).ok_or("a derivative rule is missing")?));
                 }
                 let a = ctx.expr(&y.l.re);
-                push(Image { f: mul(&crate::quasi::cx_expr(&ctx, &y.c), &util::subst(&f, s, &sub(s, &a))), above: vec![add(&ab, &a)] });
+                push(Image { f: mul(&crate::quasi::cx_expr(&ctx, &y.c), &util::subst(&f, s, &sub(s, &a))), above: vec![add(&ab, &a)], conds: vec![] });
             }
             continue;
         }
@@ -209,14 +173,14 @@ fn image(e: &Expr, t: &Expr, s: &Expr) -> Result<Image, String> {
                 f.push(util::product(vec![Expr::frac(-1, 2), cr, call("Log", &[&add(&powi(&a, 2), &powi(&b, 2))])]));
                 f.push(neg(&mul(&ci, &call("ArcTan", &[&div(&b, &a)]))));
             }
-            push(Image { f: int(0), above: vec![ctx.expr(&y.l.re)] });
+            push(Image { f: int(0), above: vec![ctx.expr(&y.l.re)], conds: vec![] });
         }
         if !at0.is_zero() {
             return Err("the integral diverges at t = 0".into());
         }
-        push(Image { f: util::sum(f), above: vec![] });
+        push(Image { f: util::sum(f), above: vec![], conds: vec![] });
     }
-    Ok(Image { f: util::sum(out), above })
+    Ok(Image { f: util::sum(out), above, conds })
 }
 /// Known transforms of special functions: (F(s), abscissa).
 fn special(f: &Expr, t: &Expr, s: &Expr) -> Option<(Expr, Expr)> {
@@ -279,8 +243,11 @@ pub fn laplace(f: &Expr, t: &Expr, s: &Expr) -> Outcome {
         return Outcome::refused("the two variables must be different symbols, and the function may not contain the new one").read(read);
     }
     let r = with_budget(20_000_000, || {
-        let g = steps(&util::tidy(f), t).ok_or("the pieces of this function could not be read")?;
-        image(&g, t, s).map(|i| (g, i))
+        let (g, c) = steps(&util::tidy(f), t)?;
+        image(&g, t, s).map(|mut i| {
+            i.conds.extend(c);
+            (g, i)
+        })
     });
     match r {
         None => Outcome::refused("this transform needs more work than the budget allows"),
@@ -294,6 +261,7 @@ pub fn laplace(f: &Expr, t: &Expr, s: &Expr) -> Outcome {
                 Some(false) => return Outcome::refused("internal check failed: numerical integration disagrees with the rule-based result").read(read),
                 None => {}
             }
+            let o = o.when(i.conds);
             match roc {
                 Some(c) => o.when([c]),
                 None => o.note(format!("the integral converges for every {s}")),
@@ -327,10 +295,6 @@ fn terms_keep(e: &Expr) -> Vec<Expr> {
 }
 fn is_rational(e: &Expr, s: &Expr) -> bool {
     Ctx::new(&[s]).read(e, &[s]).is_some()
-}
-fn samples(e: &Expr, skip: &[&Expr]) -> Vec<(Expr, C)> {
-    let vals = [0.7, 1.3, 0.4, 1.9, 0.9];
-    e.variables().into_iter().filter(|v| !skip.contains(&v)).zip(vals).map(|(v, x)| (v, C::re(x))).collect()
 }
 fn jumps(f: &Expr, t: &Expr, env: &[(Expr, C)]) -> Vec<f64> {
     let mut v = vec![];
@@ -611,17 +575,10 @@ fn inverse(f: &Expr, s: &Expr, t: &Expr) -> Result<Outcome, String> {
         }
         let g = inverse_rational(r, &ctx, 0, t).ok_or("a repeated factor of degree above 2 cannot be inverted in closed form")?;
         // round trip
-        let sm = ctx.vars[0].clone();
-        let back = g.any(&mut |x| x.head_name() == Some("RootSum")) || {
-            let clean = strip_deltas(&g, t);
-            image(&clean.0, t, &sm).ok().and_then(|i| {
-                let mut c2 = ctx.clone();
-                let v = c2.read(&i.f, &[&sm])?;
-                let d = c2.read(&clean.1(&sm), &[&sm])?;
-                Some(v.add(&d) == *r)
-            }).unwrap_or(false)
-        };
-        exact &= back;
+        match round_trip(&g, r, &ctx, t) {
+            Some(e) => exact &= e,
+            None => return Err("internal check failed: transforming the result forward does not give back the input".into()),
+        }
         out.push(delayed(&g, c, t));
     }
     let table_used = !rest.is_empty();
@@ -647,22 +604,46 @@ fn inverse(f: &Expr, s: &Expr, t: &Expr) -> Result<Outcome, String> {
         out.push(delayed(&v, &c, t));
     }
     let v = util::sum(out);
-    if !exact {
-        return Err("internal check failed: transforming the result forward does not give back the input".into());
-    }
     let mut o = if table_used {
         match check_integral(&v, f, t, s, &[int(1)]) {
             Some(true) => Outcome::exact(v, "a known transform pair was used").note("cross-check: integrating numerically gives back the input"),
             Some(false) => return Err("internal check failed: numerical integration disagrees with the table".into()),
             None => Outcome::exact(v, "a known transform pair was used"),
         }
-    } else {
+    } else if exact {
         Outcome::exact(v, "partial fractions were inverted one by one, and transforming the result forward gives back the input exactly")
+    } else {
+        Outcome::exact(v, "partial fractions were inverted one by one by exact rules").note("cross-check: the forward transform agrees with the input numerically")
     };
     for (c, _) in rat.iter().filter(|x| number(&x.0).is_none()) {
         o.conditions.push(call("GreaterEqual", &[c, &int(0)]));
     }
     Ok(o.when([call("Greater", &[t, &int(0)])]))
+}
+/// Transform g forward and compare with r: Some(true) if equal by algebra, Some(false) if
+/// only confirmed numerically, None on disagreement.
+fn round_trip(g: &Expr, r: &RF, ctx: &Ctx, t: &Expr) -> Option<bool> {
+    let s = ctx.vars[0].clone();
+    let want = ctx.expr(r);
+    let (clean, impulses) = strip_deltas(g, t);
+    if !g.any(&mut |x| x.head_name() == Some("RootSum")) {
+        let back = add(&image(&clean, t, &s).ok()?.f, &impulses(&s));
+        let mut c2 = ctx.clone();
+        if c2.read(&back, &[&s]).is_some_and(|v| v == *r) || quod_check::prove_equal(&back, &want) {
+            return Some(true);
+        }
+        let mut env = samples(&want, &[&s]);
+        return [2.9, 4.3].iter().all(|x| {
+            env.push((s.clone(), C::re(*x)));
+            let ok = num::eval(&back, &env).zip(num::eval(&want, &env)).is_some_and(|(a, b)| num::close(a, b, 1e-9));
+            env.pop();
+            ok
+        }).then_some(false);
+    }
+    let rest = sub(&want, &impulses(&s));
+    let p: Vec<f64> = r.d.coeffs(0).iter().map(|c| num::eval(&ctx.poly_expr(c), &samples(&want, &[&s])).map(|c| c.0)).collect::<Option<_>>()?;
+    let top = num::roots(&p).iter().fold(0.0, |a, z| z.0.max(a));
+    check_integral(&clean, &rest, t, &s, &[Expr::real(top)]).filter(|x| *x).map(|_| false)
 }
 /// Separate impulses at 0 from the rest; the closure gives their transform.
 fn strip_deltas(g: &Expr, t: &Expr) -> (Expr, impl Fn(&Expr) -> Expr) {
@@ -783,13 +764,14 @@ fn solve_ivp(eqs: &Expr, y: &Expr, t: &Expr) -> Result<Outcome, String> {
         }
         start[*k] = Some(v.clone());
     }
+    let hold = |k: usize| sym(&format!("{y}${k}"));
     let free = |k: usize| {
         let h = if k == 0 { y.clone() } else { Expr::apply(Expr::call("Derivative", vec![int(k as i64)]), vec![y.clone()]) };
         Expr::apply(h, vec![int(0)])
     };
-    let start: Vec<Expr> = start.into_iter().enumerate().map(|(k, v)| v.unwrap_or_else(|| free(k))).collect();
+    let start: Vec<Expr> = start.into_iter().enumerate().map(|(k, v)| v.unwrap_or_else(|| hold(k))).collect();
     let s = sym("s$");
-    let g = steps(&ode.g, t).ok_or("the pieces of the forcing term could not be read")?;
+    let (g, assume) = steps(&ode.g, t)?;
     let gs = if g.is_int(0) { int(0) } else { image(&g, t, &s)?.f };
     let mut ctx = Ctx::new(&[&s]);
     let coef: Vec<RF> = ode.coef.iter().map(|c| ctx.read(c, &[&s])).collect::<Option<_>>().ok_or("a coefficient is not supported")?;
@@ -808,7 +790,7 @@ fn solve_ivp(eqs: &Expr, y: &Expr, t: &Expr) -> Result<Outcome, String> {
         Some(x) => x.1 = x.1.add(&q),
         None => parts.insert(0, (int(0), q)),
     }
-    let (mut out, mut pieces) = (vec![], vec![]);
+    let mut out = vec![];
     let mut image_y = vec![];
     for (c, r) in &parts {
         let yr = r.div(&p).ok_or("the equation is degenerate")?;
@@ -817,7 +799,6 @@ fn solve_ivp(eqs: &Expr, y: &Expr, t: &Expr) -> Result<Outcome, String> {
             continue;
         }
         let f = inverse_rational(&yr, &ctx, 0, t).ok_or("the characteristic polynomial has a repeated factor of degree above 2")?;
-        pieces.push((c.clone(), f.clone()));
         out.push(delayed(&f, c, t));
     }
     let sol = util::sum(out);
@@ -854,14 +835,17 @@ fn solve_ivp(eqs: &Expr, y: &Expr, t: &Expr) -> Result<Outcome, String> {
     } else {
         "the transformed equation was solved exactly and inverted by partial fractions; a function on t >= 0 is determined by its Laplace transform"
     };
-    let mut o = Outcome::exact(sol, why).when([call("GreaterEqual", &[t, &int(0)])]).note(format!("transform of the solution: {shown}"));
+    let mut o = Outcome::exact(sol, why).when([call("GreaterEqual", &[t, &int(0)])]).note(format!("transform of the solution: {}", (0..ord).fold(shown, |e, k| e.subst_raw(&hold(k), &free(k)))));
     if delta {
         o = o.note("starting values are those just before t = 0, the usual convention when an impulse acts at 0");
     }
     for (c, _) in parts.iter().filter(|x| number(&x.0).is_none()) {
         o.conditions.push(call("GreaterEqual", &[c, &int(0)]));
     }
-    let _ = (pieces, constant);
+    // unknown starting values were held as plain symbols
+    let named = |e: &Expr| (0..ord).fold(e.clone(), |e, k| e.subst_raw(&hold(k), &free(k)));
+    o.value = o.value.map(|v| named(&v));
+    o.conditions.extend(assume);
     Ok(o)
 }
 

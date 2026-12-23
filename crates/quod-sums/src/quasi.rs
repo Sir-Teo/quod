@@ -164,7 +164,14 @@ pub fn quasi(ctx: &mut Ctx, e: &Expr, t: &Expr) -> Option<Quasi> {
 }
 /// Read a rational function whose coefficients may involve I.
 pub fn cx_expr(ctx: &Ctx, c: &Cx) -> Expr {
-    util::add(&ctx.expr(&c.re), &util::mul(&util::sym("I"), &ctx.expr(&c.im)))
+    let join = |c: &Cx| util::add(&ctx.expr(&c.re), &util::mul(&util::sym("I"), &ctx.expr(&c.im)));
+    if !c.re.is_zero() && !c.im.is_zero() && !c.re.d.as_constant().is_some() {
+        // 1/(1 - I w) reads better than its real and imaginary parts
+        if let Some(i) = c.inv().filter(|i| i.re.d.as_constant().is_some() && i.im.d.as_constant().is_some()) {
+            return util::powi(&join(&i), -1);
+        }
+    }
+    join(c)
 }
 /// p!  for a whole power, as a rational function constant
 pub fn factorial(p: &RF) -> Option<i64> {

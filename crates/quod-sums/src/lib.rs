@@ -12,3 +12,8 @@ pub mod asym;
 pub mod apart;
 pub mod quasi;
 pub mod laplace;
+pub mod pieces;
+pub mod fourier;
+pub mod ztransform;
+pub mod guess;
+pub mod holonomic;

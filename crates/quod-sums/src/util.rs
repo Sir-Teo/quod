@@ -157,12 +157,24 @@ fn tidy1(e: Expr) -> Expr {
         ("Sin" | "Sinh" | "ArcTan" | "ArcSin" | "Tan" | "Erf" | "Tanh" | "ArcTanh" | "ArcSinh", [x]) if x.is_int(0) => n(0),
         ("Cos" | "Cosh" | "BesselJ0", [x]) if x.is_int(0) => n(1),
         ("Sin", [x]) if odd_arg(x) => neg(&call("Sin", &[&neg(x)])),
-        ("Sinh", [x]) if odd_arg(x) => neg(&call("Sinh", &[&neg(x)])),
+        ("Sinh" | "ArcTan" | "ArcSin" | "Erf" | "Erfi" | "Tanh" | "Tan" | "Cot" | "Coth", [x]) if odd_arg(x) => neg(&call(name, &[&neg(x)])),
         ("Cos" | "Cosh", [x]) if odd_arg(x) => Expr::call(name, vec![neg(x)]),
         ("Sin" | "Cos", [x]) if coeff(x).1.is_sym("Pi") && (coeff(x).0 * Rat::from(2)).is_int() => {
             let q = (coeff(x).0 * Rat::from(2)).num().div_floor(&Int::from(4)).1.to_i64().unwrap();
             let q = if name == "Sin" { q } else { q + 1 };
             n([0, 1, 0, -1][q.rem_euclid(4) as usize])
+        }
+        ("Sin" | "Cos", [x]) if coeff(x).1.is_sym("Pi") && [3, 4, 6].iter().any(|d| coeff(x).0.den() == &Int::from(*d)) => {
+            // sine at k Pi/12
+            let k = (coeff(x).0 * Rat::from(12)).to_i64().unwrap_or(0) + if name == "Cos" { 6 } else { 0 };
+            let (k, s) = if k.rem_euclid(24) >= 12 { (k.rem_euclid(12), -1) } else { (k.rem_euclid(12), 1) };
+            let root = |r: i64| mul(&Expr::frac(s, 2), &sqrt(&n(r)));
+            match k.min(12 - k) {
+                2 => Expr::frac(s, 2),
+                3 => root(2),
+                4 => root(3),
+                _ => e,
+            }
         }
         ("Factorial", [x]) if x.as_i64().is_some_and(|k| (0..=200).contains(&k)) => {
             Expr::int(Int::factorial(x.as_i64().unwrap() as u64))
