@@ -1,0 +1,139 @@
+//! Ways that were found to get a wrong answer, a wrong grade or a crash out of an earlier version of this kernel.
+use quod_kernel::*;
+fn run(k: &mut Kernel, src: &str) -> String {
+    let mut out = String::new();
+    for l in src.split("@@") { out = k.input(l).map_or_else(|e| e, |r| format!("{} [{:?}]", r.show(), r.grade())).replace("\n  ", " | "); }
+    out
+}
+#[track_caller]
+fn all(t: &[(&str, &str)]) {
+    let bad: Vec<String> = t.iter().filter_map(|(i, o)| {
+        let i2 = i.to_string();
+        let g = std::panic::catch_unwind(move || run(&mut session(), &i2)).unwrap_or("PANIC".into());
+        (*o != g).then(|| format!("{i}\n   want {o}\n   got  {g}"))
+    }).collect();
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+/// Exact arithmetic on the way to a jump, a definition, a branch: the condition must come along.
+#[test]
+fn a_thrown_or_returned_value_keeps_its_conditions() {
+    all(&[("Catch[Throw[x/x]]", "1 | valid when  x != 0 [Exact]"), ("f[y_]:=(Return[y/y];2)@@f[x]", "1 | valid when  x != 0 [Exact]"), ("Catch[Throw[Integrate[x^2,x]]]", "x^3/3 [Proved]")]);
+}
+#[test]
+fn an_assumption_does_not_leak_through_a_rechecked_condition() {
+    all(&[("r=x/x@@s=Assuming[x>0,r]@@s", "1 | valid when  x > 0 [Exact]"), ("r=x/x@@z:=y/y@@x:=z@@r", "1 | valid when  y != 0 [Exact]")]);
+}
+#[test]
+fn an_undecided_if_keeps_what_its_branches_depend_on() {
+    all(&[("f[y_]:=If[c,y,2]@@r=f[x/x]@@c=True@@r", "1 | valid when  x != 0 [Exact]")]);
+}
+#[test]
+fn and_or_are_decisions() {
+    all(&[("a=0@@x/x==1&&(a=1;True)@@a", "1 | valid when  x != 0 [Exact]")]);
+}
+#[test]
+fn definitions_made_inside_definitions_keep_conditions() {
+    all(&[("f[x_]:=(g[y_]:=x+y)@@f[z/z]@@g[1]", "2 | valid when  z != 0 [Exact]"), ("f[x_]:=g[With[{t=1},x+t]]@@f[y/y]", "g[2] | valid when  y != 0 [Exact]")]);
+}
+#[test]
+fn side_effects_of_functions_given_to_built_ins_are_decisions() {
+    all(&[("n=0@@Map[(n=n+1)&,Range[x/x+1]]@@n", "2 | valid when  x != 0 [Exact]"), ("n=0@@Nest[(n=n+1;#)&,0,x/x+1]@@n", "2 | valid when  x != 0 [Exact]")]);
+}
+#[test]
+fn an_empty_list_can_depend_on_something() {
+    all(&[("Range[x/x-1]+1", "{} | valid when  x != 0 [Exact]")]);
+}
+#[test]
+fn a_scope_in_an_undecided_branch() {
+    all(&[("f[x_]:=If[x>a,Module[{y=x},y+1],0]@@r=f[1]@@a=0@@r", "2 [Exact]")]);
+}
+#[test]
+fn a_rule_condition_that_defines_something() {
+    all(&[("f[x_]:=x+100/;(f[y_Integer]:=Module[{p=1,q=2,s=3},p+q+s+y];True)@@f[3]", "103 [Exact]")]);
+}
+#[test]
+fn continue_leaves_nothing_behind() {
+    all(&[("{Do[g[1,Continue[]],{i,2}],5}", "{Null, 5} [Exact]"), ("{Do[1+If[i>1,Continue[],i],{i,3}],5}", "{Null, 5} [Exact]")]);
+}
+#[test]
+fn an_argument_overtaken_by_a_later_one_is_not_remembered() {
+    all(&[("r={b,b=5}@@r", "{5, 5} [Exact]")]);
+}
+#[test]
+fn a_temporary_used_by_another_temporary_lives_on() {
+    all(&[("Module[{a},Module[{b=5},a:=b];a]", "5 [Exact]")]);
+}
+#[test]
+fn replacing_something_else_does_not_rewrite_the_condition() {
+    all(&[("r=x/x@@r /. 0->3", "1 | valid when  x != 0 [Exact]"), ("{x/x,5} /. {1,5}->7", "7 | valid when  x != 0 [Exact]")]);
+}
+#[test]
+fn a_condition_on_a_parameter_is_checked_when_the_function_is_used() {
+    let r = run(&mut session(), "g=Function[y,Evaluate[y/y]]@@g[0]");
+    assert!(r.starts_with("Indeterminate"), "{r}");
+}
+#[test]
+fn numbers() {
+    all(&[("10^400==1.", "False [Checked]"), ("Infinity/Infinity", "Indeterminate [Exact]"), ("ComplexInfinity/ComplexInfinity", "Indeterminate [Exact]")]);
+}
+#[test]
+fn a_lost_condition_is_said() {
+    let sum = (0..70).map(|i| format!("y{i}/y{i}")).collect::<Vec<_>>().join("+");
+    let mut k = session();
+    let s = run(&mut k, &format!("r={sum}@@r /. y69->0"));
+    assert!(!s.starts_with("70") || s.contains("more"), "says 70 and never mentions y69: {}", &s[s.len() - 60..]);
+    // The attacker expected that the list of conditions overflows and is marked as cut. It is never cut now.
+    let r = k.input("r+0.5").unwrap();
+    assert_eq!((r.grade(), r.conditions().len()), (Grade::Checked, 70));
+}
+#[test]
+fn a_proof_is_about_the_value_shown() {
+    let mut k = session();
+    // D[x y, x] == y was proved for a y that did not contain x.
+    let r = k.input("r=Integrate[y,x]").and_then(|_| k.input("y=x")).and_then(|_| k.input("r")).unwrap();
+    assert!(r.grade() != Grade::Proved, "{} claims {:?}", r.show(), r.evidence().iter().map(|p| p.claim().to_string()).collect::<Vec<_>>());
+}
+#[test]
+fn a_rule_changes_what_was_proved() {
+    let r = session().input("Integrate[x^2,x] /. x^3->42").unwrap();
+    assert!(r.grade() != Grade::Proved, "{} claims {:?}", r.show(), r.evidence().iter().map(|p| p.claim().to_string()).collect::<Vec<_>>());
+}
+/// "Both sides are defined" is part of every claim of the checker; only calls with one argument get the condition.
+#[test]
+fn a_proof_with_two_arguments_says_where_it_holds() {
+    use quod_expr::{sym, Expr};
+    fn cancel(_: &mut Cx, a: &[Expr]) -> Result<Found, Stop> {
+        let v = quod_expr::parse("x+1").unwrap();
+        Ok(match quod_check::equal(&a[0], &v) { Some(p) => Found::Proved(v, p), None => Found::Nothing })
+    }
+    const P: Package = Package { name: "t", version: "1", prelude: "", functions: &[
+        Function::new("Cancel1", "").args(1, 1).search(cancel, |a, v, c| *c == Expr::fn2(sym::EQUAL, a[0].clone(), v.clone())),
+        Function::new("Cancel2", "").args(2, 2).search(cancel, |a, v, c| *c == Expr::fn2(sym::EQUAL, a[0].clone(), v.clone())),
+    ] };
+    let mut k = Kernel::new(Registry::new(&[CORE, P]).unwrap());
+    let one = k.input("Cancel1[(x^2-1)/(x-1)]").unwrap();
+    let two = k.input("Cancel2[(x^2-1)/(x-1),x]").unwrap();
+    assert_eq!((one.conditions().len(), one.grade()), (1, Grade::Proved));
+    assert_eq!((two.conditions().len(), two.grade()), (1, Grade::Proved), "{}", two.show());
+}
+/// The proofs of one call do not serve another: this one holds.
+#[test]
+fn proofs_are_not_reused() {
+    use quod_expr::{sym, Expr};
+    fn lazy(_: &mut Cx, _: &[Expr]) -> Result<Found, Stop> {
+        static P: std::sync::OnceLock<quod_check::Proof> = std::sync::OnceLock::new();
+        let q = |s| quod_expr::parse(s).unwrap();
+        Ok(Found::Proved(q("x+1"), P.get_or_init(|| quod_check::equal(&q("(x^2-1)/(x-1)"), &q("x+1")).unwrap()).clone()))
+    }
+    const P: Package = Package { name: "t", version: "1", prelude: "", functions: &[Function::new("Lazy", "").args(1, 1).search(lazy, |a, v, c| *c == Expr::fn2(sym::EQUAL, a[0].clone(), v.clone()))] };
+    let mut k = Kernel::new(Registry::new(&[CORE, P]).unwrap());
+    assert_ne!(k.input("Lazy[(y^2-1)/(y-1)]").unwrap().grade(), Grade::Proved);
+    assert_ne!(k.input("Lazy[5]").unwrap().grade(), Grade::Proved);
+}
+#[test]
+fn equal_trees_that_share_are_compared_at_once() {
+    let mut k = session();
+    let t = std::time::Instant::now();
+    run(&mut k, "x=Nest[Function[t,h[t,t]],1,26];1@@y=Nest[Function[t,h[t,t]],1,26];1@@x+y;1");
+    assert!(t.elapsed().as_millis() < 500, "{:?}", t.elapsed());
+}

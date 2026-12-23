@@ -4,11 +4,14 @@
 //! needs which condition is allowed (`whole`), forgetting a condition is not: nothing here makes a `Prov` say less.
 //! Joining is associative, commutative and idempotent, so results may be cached, reordered or computed in parallel.
 use quod_check::Proof;
-use quod_expr::Expr;
+use quod_expr::{sym, Expr, Source};
+use quod_num::work;
+use std::collections::HashSet;
 use std::sync::Arc;
 
 /// Why a condition is there.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, PartialOrd, Ord, Hash)]
+#[non_exhaustive]
 pub enum Why {
     /// A rewrite is only valid under it: cancelling `x/x` needs `x != 0`.
     Rewrite,
@@ -16,6 +19,9 @@ pub enum Why {
     Assumed,
     /// Quod assumed it by default (variables are real) and the computation used it.
     Default,
+    /// Could not be decided, and the computation went on as if it were so: `f[x_] := 1 /; x > 3` was passed over
+    /// for `f[a]`, which is right only where `a > 3` is not true.
+    Undecided,
 }
 #[derive(Clone, PartialEq, Eq, Debug, Hash)]
 pub struct Cond {
@@ -24,6 +30,7 @@ pub struct Cond {
 }
 /// How well supported a value is, weakest first. A combined value is as good as its weakest part.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+#[non_exhaustive]
 pub enum Basis {
     /// An algorithm said so and nothing has checked it.
     Unchecked,
@@ -31,36 +38,40 @@ pub enum Basis {
     Machine,
     /// Agreed with independent numerical samples.
     Sampled,
+    /// Read from a named source, which no program can check.
+    Sourced,
+    /// Certain by a method that is not the independent checker: rigorous bounds, or a certificate that the package's
+    /// own checker went through.
+    Certified,
     /// Follows from definitions and exact arithmetic, or carries a proof.
     Exact,
 }
-/// A claim the checker accepted, on its way with the value that rests on it.
+/// A claim the checker accepted, on its way with the values computed from it, and the one value it is about.
 #[derive(Clone, Debug)]
-struct Accepted(Arc<Proof>);
+struct Accepted {
+    proof: Arc<Proof>,
+    about: Expr,
+}
 impl PartialEq for Accepted {
     fn eq(&self, o: &Accepted) -> bool {
-        Arc::ptr_eq(&self.0, &o.0) || self.0.claim() == o.0.claim() && self.0.conditions() == o.0.conditions()
+        self.about == o.about && (Arc::ptr_eq(&self.proof, &o.proof) || self.proof.claim() == o.proof.claim() && self.proof.conditions() == o.proof.conditions())
     }
 }
 #[derive(Clone, PartialEq, Debug)]
 struct Data {
     conds: Vec<Cond>,
     basis: Basis,
-    sources: Vec<Arc<str>>,
+    sources: Vec<Arc<Source>>,
     proofs: Vec<Accepted>,
-    /// More conditions arose than are worth keeping one by one. Such a value is never graded as proved.
-    overflow: bool,
     /// Built from a list of solutions that is not known to be complete.
     partial: bool,
     /// What element `k` of a list needs on top of all this.
     parts: Option<Arc<[Prov]>>,
 }
-const PLAIN: Data = Data { conds: vec![], basis: Basis::Exact, sources: vec![], proofs: vec![], overflow: false, partial: false, parts: None };
+const PLAIN: Data = Data { conds: vec![], basis: Basis::Exact, sources: vec![], proofs: vec![], partial: false, parts: None };
 /// `None` is "nothing to declare", so the common case costs one null check.
 #[derive(Clone, Default, Debug, PartialEq)]
 pub struct Prov(Option<Arc<Data>>);
-
-const MANY: usize = 64;
 
 impl Prov {
     pub const NONE: Prov = Prov(None);
@@ -77,11 +88,12 @@ impl Prov {
     pub fn basis_of(basis: Basis) -> Prov {
         Prov::of(Data { basis, ..PLAIN })
     }
-    pub fn source(s: Arc<str>) -> Prov {
+    pub fn source(s: Arc<Source>) -> Prov {
         Prov::of(Data { sources: vec![s], ..PLAIN })
     }
-    pub(crate) fn proof(p: Proof) -> Prov {
-        Prov::of(Data { proofs: vec![Accepted(Arc::new(p))], ..PLAIN })
+    /// `about` is the value in the form the evaluator gave it.
+    pub(crate) fn proof(p: Arc<Proof>, about: Expr) -> Prov {
+        Prov::of(Data { proofs: vec![Accepted { proof: p, about }], ..PLAIN })
     }
     pub fn incomplete() -> Prov {
         Prov::of(Data { partial: true, ..PLAIN })
@@ -104,6 +116,10 @@ impl Prov {
         let mut r = parts.get(k).cloned().unwrap_or_default();
         r.join(&Prov::of(Data { parts: None, ..(**d).clone() }));
         r
+    }
+    /// What the list depends on as a list, its length for instance, and not because of one of its elements.
+    pub(crate) fn level(&self) -> Prov {
+        if self.has_parts() { Prov::of(Data { parts: None, ..(**self.0.as_ref().unwrap()).clone() }) } else { self.clone() }
     }
     pub fn has_parts(&self) -> bool {
         self.0.as_ref().is_some_and(|d| d.parts.is_some())
@@ -128,26 +144,17 @@ impl Prov {
             }
             (p, q) => p.clone().or(q.clone()),
         };
-        let fresh = b.conds.iter().any(|c| !a.conds.contains(c)) || b.sources.iter().any(|s| !a.sources.contains(s)) || b.proofs.iter().any(|s| !a.proofs.contains(s));
-        if !fresh && b.basis >= a.basis && b.overflow <= a.overflow && b.partial <= a.partial && b.parts.is_none() {
+        let fresh = missing(&a.conds, &b.conds);
+        if fresh.is_empty() && b.basis >= a.basis && b.partial <= a.partial && b.parts.is_none() && b.sources.iter().all(|s| a.sources.contains(s)) && b.proofs.iter().all(|s| a.proofs.contains(s)) {
             return;
         }
         let a = Arc::make_mut(a);
         a.parts = parts;
         a.basis = a.basis.min(b.basis);
-        a.overflow |= b.overflow;
         a.partial |= b.partial;
-        for c in &b.conds {
-            if !a.conds.contains(c) {
-                if a.conds.len() >= MANY {
-                    a.overflow = true;
-                    break;
-                }
-                a.conds.push(c.clone());
-            }
-        }
+        a.conds.extend(fresh);
         for p in &b.proofs {
-            if a.proofs.len() < MANY && !a.proofs.contains(p) {
+            if !a.proofs.contains(p) {
                 a.proofs.push(p.clone());
             }
         }
@@ -164,23 +171,57 @@ impl Prov {
     pub fn basis(&self) -> Basis {
         self.0.as_ref().map_or(Basis::Exact, |d| d.basis)
     }
-    pub fn sources(&self) -> &[Arc<str>] {
+    pub fn sources(&self) -> &[Arc<Source>] {
         self.0.as_ref().map_or(&[], |d| &d.sources)
     }
     /// Claims accepted by the checker that the value rests on.
     pub fn proofs(&self) -> impl Iterator<Item = &Proof> {
-        self.0.iter().flat_map(|d| d.proofs.iter().map(|p| &*p.0))
+        self.0.iter().flat_map(|d| d.proofs.iter().map(|p| &*p.proof))
+    }
+    /// Did the checker accept a claim about exactly this value? A list is as good as its elements; numbers and strings
+    /// in it need nothing.
+    pub(crate) fn proves(&self, v: &Expr, valid: &dyn Fn(&Proof) -> bool) -> bool {
+        let all: Vec<&Accepted> = self.0.iter().flat_map(|d| &d.proofs).filter(|p| !p.proof.is_trivial() && valid(&p.proof)).collect();
+        fn ok(v: &Expr, all: &[&Accepted], deep: u32) -> Option<bool> {
+            if all.iter().any(|p| p.about == *v) {
+                return Some(true);
+            }
+            if v.is_number() || v.as_str().is_some() {
+                return Some(false);
+            }
+            if deep == 0 || !v.is_list() {
+                return None;
+            }
+            (0..v.len()).try_fold(false, |any, k| Some(ok(&v.at(k)?, all, deep - 1)? | any))
+        }
+        !all.is_empty() && ok(v, &all, 50) == Some(true)
     }
     pub fn is_partial(&self) -> bool {
         self.0.as_ref().is_some_and(|d| d.partial)
     }
-    pub fn overflowed(&self) -> bool {
-        self.0.as_ref().is_some_and(|d| d.overflow)
+    /// Take out the conditions for which `f` holds.
+    pub(crate) fn split(self, f: &dyn Fn(&Expr) -> bool) -> (Vec<Expr>, Prov) {
+        let Some(d) = self.0.as_ref().filter(|d| d.conds.iter().any(|c| f(&c.pred))) else { return (vec![], self) };
+        let (out, conds): (Vec<Cond>, Vec<Cond>) = d.conds.iter().cloned().partition(|c| f(&c.pred));
+        (out.into_iter().map(|c| c.pred).collect(), Prov::of(Data { conds, ..(**d).clone() }))
     }
     /// The same without the conditions, which the evaluator is about to look at again.
     pub(crate) fn unconditional(&self) -> Prov {
         self.0.as_ref().map_or(Prov::NONE, |d| Prov::of(Data { conds: vec![], ..(**d).clone() }))
     }
+    /// The same, for a value that the checker vouched for: how it was found no longer matters, what it needs does.
+    pub(crate) fn vouched(&self) -> Prov {
+        self.0.as_ref().map_or(Prov::NONE, |d| Prov::of(Data { basis: Basis::Exact, ..(**d).clone() }))
+    }
+}
+/// Those of `b` that `a` does not have. Long lists are charged for: nothing is ever left out to save time.
+fn missing(a: &[Cond], b: &[Cond]) -> Vec<Cond> {
+    if a.len() * b.len() < 256 {
+        return b.iter().filter(|c| !a.contains(c)).cloned().collect();
+    }
+    work::spend(4 * (a.len() + b.len()) as u64);
+    let have: HashSet<&Cond> = a.iter().collect();
+    b.iter().filter(|c| !have.contains(c)).cloned().collect()
 }
 /// A value together with what it depends on. The parts can be looked at, but only the evaluator can take the expression
 /// out, and it joins the dependencies into the result being computed.
@@ -213,8 +254,19 @@ impl Val {
 pub(crate) struct Guarded(pub Val);
 impl quod_expr::Leaf for Guarded {
     fn to_expr(&self) -> Expr {
-        let c = self.0.prov.whole().conds().iter().map(|c| c.pred.clone()).collect();
-        Expr::call("ConditionalExpression", vec![self.0.expr.clone(), Expr::call("And", c)])
+        match self.0.prov.whole().conds() {
+            // The value has other dependencies only.
+            [] => given(self.0.expr.clone(), vec![Expr::bool(true)]),
+            v => given(self.0.expr.clone(), v.iter().map(|c| c.pred.clone()).collect()),
+        }
+    }
+}
+/// `ConditionalExpression[v, p && ...]`, or `v` if there is no condition.
+pub(crate) fn given(v: Expr, mut preds: Vec<Expr>) -> Expr {
+    match preds.len() {
+        0 => v,
+        1 => Expr::fn2(sym::CONDITIONAL, v, preds.remove(0)),
+        _ => Expr::fn2(sym::CONDITIONAL, v, Expr::of(sym::AND, preds)),
     }
 }
 /// Wrap `v` unless it depends on nothing.
@@ -229,7 +281,7 @@ mod tests {
         let c = |s: &str| Prov::cond(Expr::sym(s), Why::Rewrite);
         let l = |v: Vec<Prov>| Prov::list(v);
         vec![
-            Prov::NONE, c("a"), c("b"), Prov::basis_of(Basis::Machine), Prov::source("s".into()), Prov::incomplete(),
+            Prov::NONE, c("a"), c("b"), Prov::basis_of(Basis::Machine), Prov::source(Arc::new(Source::new("s", ""))), Prov::incomplete(),
             l(vec![c("a"), Prov::NONE]), l(vec![Prov::NONE, c("b")]), l(vec![c("b"), c("a"), Prov::NONE]), l(vec![l(vec![c("a")]), Prov::basis_of(Basis::Sampled)]),
         ]
     }
@@ -238,7 +290,7 @@ mod tests {
             let p = p.whole();
             let mut v: Vec<String> = p.conds().iter().map(|c| c.pred.to_string()).chain(p.sources().iter().map(|s| s.to_string())).collect();
             v.sort();
-            (v, p.basis(), p.is_partial(), p.overflowed())
+            (v, p.basis(), p.is_partial())
         };
         set(a) == set(b)
     }
@@ -256,6 +308,13 @@ mod tests {
                 }
             }
         }
+    }
+    #[test]
+    fn no_condition_is_left_out() {
+        let c = |k: usize| Prov::cond(Expr::call("c", vec![Expr::from(k as i64)]), Why::Rewrite);
+        let half = |r: std::ops::Range<usize>| r.fold(Prov::NONE, |p, k| p.and(&c(k)));
+        let p = half(0..3000).and(&half(1500..4000));
+        assert_eq!(p.conds().len(), 4000);
     }
     #[test]
     fn elements_keep_their_own() {

@@ -351,7 +351,24 @@ impl Assumptions {
                 if a.flags() & quod_expr::flag::OBJ != 0 || b.flags() & quod_expr::flag::OBJ != 0 {
                     return None;
                 }
-                let d = if *b == zero() { a.clone() } else { arith::sub(a, b) };
+                let d = if *b == zero() {
+                    a.clone()
+                } else {
+                    // What cancelled in the difference has to be defined for the comparison to mean anything.
+                    let (d, needs) = arith::sub(a, b)?;
+                    for c in needs {
+                        match self.kleene(&c.pred, used) {
+                            Some(true) => {}
+                            Some(false) => {
+                                used.truncate(mark);
+                                return None;
+                            }
+                            None if used.contains(&c) => {}
+                            None => used.push(c),
+                        }
+                    }
+                    d
+                };
                 // For x > 1 decide x != 1 from what is said about x, and otherwise from the difference.
                 let mut r = self.range(&d, used, 0);
                 if r.real && !r.nonzero {
@@ -377,6 +394,7 @@ impl Assumptions {
             _ => None,
         };
         if r.is_none() {
+            // Nothing was decided, so nothing was used.
             used.truncate(mark);
         }
         r

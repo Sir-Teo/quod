@@ -4,6 +4,7 @@
 //! * `scopes` also gives slots to the variables of `With` and `Module` that are certain to be evaluated in this frame.
 //! * `close` puts the values back when an expression leaves the frame: into `Hold`, a closure, a definition. A name bound
 //!   inside is renamed if a value mentions it, so nothing is ever captured.
+use crate::defs::Serials;
 use quod_expr::{symbol_bit, sym, Expr, Node, Sym};
 
 pub(crate) type Names = Vec<(Sym, u32)>;
@@ -25,6 +26,17 @@ pub(crate) fn binder(e: &Expr) -> Vec<Sym> {
             v
         }
         _ => vec![],
+    }
+}
+/// Does the condition speak about a name that the function or rule `e` binds? Then it belongs inside.
+pub(crate) fn binds(e: &Expr, pred: &Expr) -> bool {
+    match (e.head_sym(), e.args()) {
+        (Some(sym::FUNCTION), [_]) => pred.flags() & quod_expr::flag::SLOT != 0,
+        (Some(sym::FUNCTION), _) => binder(e).iter().any(|s| pred.contains_sym(*s)),
+        (Some(sym::RULE | sym::RULE_DELAYED), [l, _]) if l.flags() & quod_expr::flag::PATTERN != 0 => {
+            binder(&Expr::fn2(sym::RULE_DELAYED, l.clone(), Expr::null())).iter().any(|s| pred.contains_sym(*s))
+        }
+        _ => false,
     }
 }
 fn delayed(e: &Expr) -> bool {
@@ -153,42 +165,57 @@ fn holes(e: &Expr, n: u32) -> Expr {
         },
     }
 }
-/// Put the values of the frame in place of its slots.
-pub(crate) fn close(e: &Expr, env: &[Expr], serial: &mut u32) -> Expr {
+/// Put the values of the frame in place of its slots. `None` when there are no fresh names left.
+pub(crate) fn close(e: &Expr, env: &[Expr], serials: &Serials) -> Option<Expr> {
     if !e.has_local() {
-        return e.clone();
+        return Some(e.clone());
     }
-    match e.node() {
-        Node::Sym(s) => s.as_local().and_then(|i| env.get(i)).cloned().unwrap_or_else(|| e.clone()),
-        Node::Fn(h, a) => {
-            let b = binder(e);
-            if !b.is_empty() && (delayed(e) || e.args()[1..].iter().any(|x| x.has_local())) {
-                // Would a value put inside be captured by a name bound here?
-                let mut hit = vec![];
-                let mut used = 0u64;
-                e.visit(&mut |t| {
-                    used |= t.as_sym().and_then(|s| s.as_local()).and_then(|i| env.get(i)).map_or(0, |v| v.bloom());
-                    t.has_local()
-                });
-                for s in b {
-                    if used & symbol_bit(s) != 0 {
-                        *serial += 1;
-                        hit.push((s, s.temporary(*serial)));
-                    }
-                }
-                if !hit.is_empty() {
-                    let mut r = e.clone();
-                    for (s, t) in hit {
-                        r = rename(&r, s, t);
-                    }
-                    let Node::Fn(h, a) = r.node() else { return r };
-                    return Expr::apply(h.clone(), a.iter().map(|x| close(x, env, serial)).collect());
-                }
+    let Node::Fn(h, a) = e.node() else {
+        return Some(e.as_sym().and_then(|s| s.as_local()).and_then(|i| env.get(i)).cloned().unwrap_or_else(|| e.clone()));
+    };
+    if let (Some(sym::MODULE | sym::WITH), [decl, body, names]) = (h.as_sym(), a) {
+        // A scope that `scopes` gave slots to becomes an ordinary scope again. Its variables get their names back, unless
+        // a value that is put inside mentions the same name.
+        let slot = |d: &Expr| d.as_sym().or_else(|| d.args().first()?.as_sym()).and_then(|s| s.as_local());
+        let own: Vec<usize> = decl.args().iter().filter_map(slot).collect();
+        let used = mentioned(body, env, &own);
+        let mut inner = env.to_vec();
+        let mut new = vec![];
+        for (d, n) in decl.args().iter().zip(names.args()) {
+            let s = n.as_sym()?;
+            let t = Expr::symbol(if used & symbol_bit(s) == 0 { s } else { s.temporary(serials.take(1)?) });
+            let k = slot(d)?;
+            if inner.len() <= k {
+                inner.resize(k + 1, Expr::null());
             }
-            Expr::apply(close(h, env, serial), a.iter().map(|x| close(x, env, serial)).collect())
+            inner[k] = t.clone();
+            new.push(match d.args() {
+                [_, r] => Expr::fn2(sym::SET, t, close(r, env, serials)?),
+                _ => t,
+            });
         }
-        _ => e.clone(),
+        return Some(Expr::fn2(h.as_sym()?, Expr::list(new), close(body, &inner, serials)?));
     }
+    let b = binder(e);
+    if !b.is_empty() && (delayed(e) || a[1..].iter().any(|x| x.has_local())) {
+        // Would a value put inside be captured by a name bound here?
+        let used = mentioned(e, env, &[]);
+        let mut r = e.clone();
+        for s in b.into_iter().filter(|s| used & symbol_bit(*s) != 0) {
+            r = rename(&r, s, s.temporary(serials.take(1)?));
+        }
+        return Some(Expr::apply(r.head().clone(), r.args().iter().map(|x| close(x, env, serials)).collect::<Option<_>>()?));
+    }
+    Some(Expr::apply(close(h, env, serials)?, a.iter().map(|x| close(x, env, serials)).collect::<Option<_>>()?))
+}
+/// The symbols of the values that `close` would put into `e`, leaving out the slots `own`.
+fn mentioned(e: &Expr, env: &[Expr], own: &[usize]) -> u64 {
+    let mut used = 0;
+    e.visit(&mut |t| {
+        used |= t.as_sym().and_then(|s| s.as_local()).filter(|i| !own.contains(i)).and_then(|i| env.get(i)).map_or(0, |v| v.bloom());
+        t.has_local()
+    });
+    used
 }
 /// Rename a bound variable of the scope `e`; initial values in its declaration keep the outer meaning.
 fn rename(e: &Expr, s: Sym, t: Sym) -> Expr {

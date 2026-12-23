@@ -8,7 +8,7 @@ pub const PACKAGE: Package = Package {
     version: "1",
     prelude: "",
     functions: &[
-        Function::new("Harmonic", "Harmonic[n] is 1 + 1/2 + ... + 1/n").args(1, 1).run(harmonic).examples(&[("Harmonic[4]", "25/12")]),
+        Function::new("Harmonic", "Harmonic[n] is 1 + 1/2 + ... + 1/n").args(1, 1).run(Basis::Exact, harmonic).examples(&[("Harmonic[4]", "25/12")]),
         Function::new("PowerRule", "PowerRule[x^n, x] is an antiderivative")
             .args(2, 2)
             .search(power_rule, |a, v, claim| *claim == Expr::fn2(sym::EQUAL, Expr::fn2(sym::D, v.clone(), a[1].clone()), a[0].clone()))

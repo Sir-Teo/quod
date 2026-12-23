@@ -1,19 +1,27 @@
 //! The one kind of result every screen shows: command line, notebook, answer page, link.
 use crate::eval::Kernel;
 use crate::prov::{Basis, Cond, Prov, Val, Why};
-use crate::{Kind, Refusal};
+use crate::registry::Imp;
+use crate::Refusal;
 use quod_check::Proof;
-use quod_expr::{flag, wire, Expr};
+use quod_expr::{flag, wire, Expr, Source};
 use quod_num::work;
 use std::sync::Arc;
 
 /// Worked out from the parts of the record; there is no way to set it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[non_exhaustive]
 pub enum Grade {
-    /// Rests on claims that the independent checker accepted, and otherwise only on definitions and exact arithmetic.
+    /// The independent checker accepted a claim about exactly this value, or about each element of this list, and the
+    /// rest is definitions and exact arithmetic.
     Proved,
-    /// Nothing but definitions and exact arithmetic was used. True by evaluation; there was nothing to prove.
+    /// Follows by definitions and exact arithmetic, perhaps from claims the checker accepted (`Record::evidence`), but
+    /// none of them is about this value itself.
     Exact,
+    /// Certain by rigorous bounds or by a certificate checked again, though not by the independent checker.
+    Certified,
+    /// Follows exactly from figures that a named source states.
+    Sourced,
     /// Machine numbers, or agreement at sample points.
     Checked,
     /// A method gave this and nothing has confirmed it.
@@ -21,13 +29,29 @@ pub enum Grade {
     /// Not an answer: a refusal, or the question unchanged.
     NoClaim,
 }
-/// One line of an explanation: a statement that follows from the one before.
+/// One line of an explanation: `to` follows from `from`, for the reason `rule`, with the lines that show why under it.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct Step {
-    pub rule: Arc<str>,
+    /// The name of a sentence, `power-rule`. Screens have the sentences in every language; `with` fills their gaps.
+    pub rule: &'static str,
+    pub with: Vec<Expr>,
     pub from: Expr,
     pub to: Expr,
+    pub inner: Vec<Step>,
 }
+impl Step {
+    pub fn new(rule: &'static str, from: Expr, to: Expr) -> Step {
+        Step { rule, with: vec![], from, to, inner: vec![] }
+    }
+    /// An expression for the next gap in the sentence.
+    pub fn with(mut self, e: Expr) -> Step {
+        self.with.push(e);
+        self
+    }
+}
+/// `Record::show` cuts values that are longer than this many bytes, and says so.
+const SHOWN: usize = 1 << 20;
 #[derive(Clone, Debug)]
 #[must_use]
 pub struct Record {
@@ -39,6 +63,10 @@ pub struct Record {
     /// Functions of the table that occur in the question, with their revisions.
     made_with: Vec<(&'static str, u32)>,
     units: u64,
+    /// The checker accepted a claim about this very value.
+    proved: bool,
+    /// Part of the question is still there.
+    open: bool,
 }
 impl Record {
     /// The question as it was understood.
@@ -55,7 +83,7 @@ impl Record {
     pub fn conditions_of(&self, k: usize) -> Vec<Cond> {
         self.prov.part(k).whole().conds().to_vec()
     }
-    pub fn sources(&self) -> Vec<Arc<str>> {
+    pub fn sources(&self) -> Vec<Arc<Source>> {
         let mut v = self.prov.whole().sources().to_vec();
         if let Ok(e) = &self.value {
             e.visit(&mut |t| {
@@ -89,14 +117,17 @@ impl Record {
     }
     pub fn grade(&self) -> Grade {
         let Ok(v) = &self.value else { return Grade::NoClaim };
-        let p = self.prov.whole();
-        match p.basis() {
+        if self.open {
+            return Grade::NoClaim;
+        }
+        let basis = if self.sources().is_empty() { self.prov.whole().basis() } else { self.prov.whole().basis().min(Basis::Sourced) };
+        match basis {
             Basis::Unchecked => Grade::Unverified,
             Basis::Machine | Basis::Sampled => Grade::Checked,
+            Basis::Sourced => Grade::Sourced,
+            Basis::Certified => Grade::Certified,
             _ if v.flags() & flag::INEXACT != 0 => Grade::Checked,
-            // Conditions were lost count of, so the statement is no longer the one that was proved.
-            Basis::Exact if p.overflowed() => Grade::Unverified,
-            Basis::Exact if p.proofs().any(|e| !e.is_trivial()) => Grade::Proved,
+            Basis::Exact if self.proved => Grade::Proved,
             Basis::Exact if *v == self.reading && !v.is_atom() => Grade::NoClaim,
             Basis::Exact => Grade::Exact,
         }
@@ -104,11 +135,14 @@ impl Record {
     pub fn show(&self) -> String {
         let mut s = match &self.value {
             Err(r) => return r.text.clone(),
-            Ok(v) => v.to_string(),
+            Ok(v) => {
+                let (t, cut) = v.text(SHOWN);
+                if cut { format!("{t}\n  note  this is only the beginning of the result") } else { t }
+            }
         };
         let all = self.conditions();
         let c = |w: &[Why]| -> Vec<String> { all.iter().filter(|c| w.contains(&c.why)).map(|c| c.pred.to_string()).collect() };
-        for (label, v) in [("valid when", c(&[Why::Rewrite, Why::Assumed])), ("taking", c(&[Why::Default]))] {
+        for (label, v) in [("valid when", c(&[Why::Rewrite, Why::Assumed])), ("taking", c(&[Why::Default, Why::Undecided]))] {
             if !v.is_empty() {
                 s += &format!("\n  {label}  {}", v.join(",  "));
             }
@@ -118,7 +152,7 @@ impl Record {
         }
         let src = self.sources();
         if !src.is_empty() {
-            s += &format!("\n  sources  {}", src.join("; "));
+            s += &format!("\n  sources  {}", src.iter().map(|s| s.to_string()).collect::<Vec<_>>().join("; "));
         }
         self.notes.iter().for_each(|n| s += &format!("\n  note  {n}"));
         s
@@ -141,7 +175,7 @@ impl Record {
                 field("complete", Expr::bool(self.complete())),
                 field("said", text(&format!("{:?}", self.grade()))),
                 field("claims", Expr::list(self.evidence().iter().map(|p| Expr::call("HoldComplete", vec![p.claim().clone()])).collect())),
-                field("sources", Expr::list(self.sources().iter().map(|s| text(s)).collect())),
+                field("sources", Expr::list(self.sources().iter().map(|s| text(&s.to_string())).collect())),
                 field("made with", Expr::list(self.made_with.iter().map(|(n, r)| Expr::list(vec![text(n), Expr::from(*r as i64)])).collect())),
             ],
         ))
@@ -152,9 +186,14 @@ impl Record {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Saved(Expr);
 impl Saved {
-    pub fn load(b: &[u8]) -> Result<Saved, String> {
+    /// `k` is the kernel that will evaluate what is in it. The variables of a `Module` that a result still mentions had
+    /// numbers in the session that wrote it; they get new ones here, so that they are nobody else's.
+    pub fn load(b: &[u8], k: &Kernel) -> Result<Saved, String> {
         let e = wire::decode(b).map_err(|e| e.to_string())?;
-        if e.head().is_sym("QuodResult") { Ok(Saved(e)) } else { Err("This is not a saved result".into()) }
+        if !e.head().is_sym("QuodResult") {
+            return Err("This is not a saved result".into());
+        }
+        Ok(Saved(k.adopt(&e).ok_or("This session has used up its local variables")?))
     }
     pub fn get(&self, field: &str) -> Option<&Expr> {
         self.0.args().iter().find(|r| r.args().first().and_then(|k| k.as_str()) == Some(field))?.args().get(1)
@@ -179,7 +218,7 @@ impl Kernel {
         let ran = work::within(lim, || self.eval(e));
         let (value, prov) = match (ran.value, ran.why) {
             // A value computed while the budget ran out may rest on half a computation.
-            (Ok(_), Some((why, text))) => (Err(Refusal { kind: if why == work::Why::Cancelled { Kind::Cancelled } else { Kind::Budget }, text, at: None }), Prov::NONE),
+            (Ok(_), Some((why, text))) => (Err(Refusal::stopped(why, text)), Prov::NONE),
             (Ok(v), None) => {
                 let r = (Ok(v.expr().clone()), v.prov().clone());
                 self.history.push(v);
@@ -188,6 +227,14 @@ impl Kernel {
             (Err(r), _) => (Err(r), Prov::NONE),
         };
         let notes = self.take_notes();
+        let steps = self.cx.steps.as_mut().map(std::mem::take).unwrap_or_default();
+        let (mut proved, mut open) = (false, false);
+        if let Ok(v) = &value {
+            // A name of the claim that has a value now stands for something else.
+            let plain = |e: &Expr| !e.any(&mut |t| t.as_sym().is_some_and(|s| self.defs.get(s).is_some_and(|d| d.own.is_some() || d.has_rules())));
+            proved = prov.whole().proves(v, &|p| plain(p.claim()));
+            open = self.unanswered(e, v);
+        }
         let mut made_with = vec![];
         e.visit(&mut |t| {
             if let Some(f) = t.as_sym().or(t.head_sym()).and_then(|s| self.reg.get(s)) {
@@ -197,10 +244,49 @@ impl Kernel {
             }
             true
         });
-        Record { reading: e.clone(), value, prov, notes, steps: vec![], made_with, units: ran.units }
+        Record { reading: e.clone(), value, prov, notes, steps, made_with, units: ran.units, proved, open }
+    }
+    /// Is part of the question still there: a search that found nothing, or a function that had nothing to say?
+    fn unanswered(&self, question: &Expr, v: &Expr) -> bool {
+        let head = question.head_sym().filter(|s| v.head_sym() == Some(*s) && !v.is_list());
+        head.is_some_and(|s| self.reg.get(s).is_none_or(|f| f.numeric.is_some()))
+            || v.any(&mut |t| t.head_sym().and_then(|s| self.reg.get(s)).is_some_and(|f| matches!(f.imp, Imp::Search(..))))
+    }
+    /// Collect the lines of explanations from now on, or stop doing so.
+    pub fn explain(&mut self, on: bool) {
+        self.cx.steps = on.then(Vec::new);
+    }
+    /// An expression from outside the session, with fresh numbers for the variables of `Module` in it.
+    fn adopt(&self, e: &Expr) -> Option<Expr> {
+        if e.flags() & flag::TEMP == 0 {
+            return Some(e.clone());
+        }
+        let mut new = std::collections::HashMap::new();
+        let mut enough = true;
+        e.visit(&mut |t| {
+            if let Some(s) = t.as_sym().filter(|s| s.serial() != 0) {
+                new.entry(s).or_insert_with(|| self.serials().take(1).map(|k| s.temporary(k)).unwrap_or_else(|| {
+                    enough = false;
+                    s
+                }));
+            }
+            t.flags() & flag::TEMP != 0
+        });
+        enough.then(|| e.rebuild_with(&|t| if t.flags() & flag::TEMP == 0 { Some(t.clone()) } else { t.as_sym().and_then(|s| new.get(&s)).map(|s| Expr::symbol(*s)) }, &mut |t| t))
     }
     pub fn input(&mut self, src: &str) -> Result<Record, String> {
         let e = quod_expr::parse(src).map_err(|e| e.msg)?;
+        // `t$1` is how a variable of a `Module` is printed. Typed, it would be another symbol that looks the same.
+        let mut bad = None;
+        e.visit(&mut |t| {
+            if let Some((_, k)) = t.as_sym().and_then(|s| s.name().rsplit_once('$')) {
+                bad = bad.take().or((!k.is_empty() && k.bytes().all(|c| c.is_ascii_digit())).then(|| t.to_string()));
+            }
+            bad.is_none()
+        });
+        if let Some(s) = bad {
+            return Err(format!("{s} is the name of a local variable of an earlier computation and cannot be typed. Use its value instead"));
+        }
         Ok(self.answer(&e, work::Limits { units: Some(3_000_000_000), bytes: Some(1 << 30), ..Default::default() }))
     }
     /// An earlier result, conditions included.

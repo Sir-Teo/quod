@@ -1,131 +1,25 @@
-//! The evaluator: one loop over an explicit stack. No step evaluates anything by calling itself, and built-ins cannot
-//! call the evaluator, so how deep a program recurses is a budget and never a crash.
+//! The evaluator: one loop over an explicit stack. No step evaluates anything by calling itself, so how deep a program
+//! recurses is a budget and never a crash. Built-ins may ask for values (`Cx::value`), a few inside each other.
 //!
-//! Three things travel beside every value: `prov`, what the value just returned depends on; the same for each argument
-//! and slot in the stacks `vals` and `env`; and `path`, what the decisions taken so far in this input depended on (which
-//! branch ran, which rule matched). Whatever is assigned or returned later depends on `path` as well.
-use crate::defs::{Defs, Rule, Simple, SymDef};
+//! Beside every value travels what it depends on (`prov`), also in the stacks `vals` and `env`. Two registers hold what
+//! no value shows: `path`, what decided which part of this input runs at all, and `open`, what the evaluation in progress
+//! depends on and its value will be told when it is there. Whatever is assigned depends on both.
+use crate::cx::{State, Stop, R};
+use crate::defs::{Defs, Rule, Serials, Simple, SymDef};
 use crate::facts::{Assumptions, Truth};
 use crate::lower::{self, close, Lambda};
+use crate::order;
 use crate::pat::{Ev, Matcher, Prog};
-use crate::prov::{guard, Basis, Cond, Guarded, Prov, Val, Why};
+use crate::prov::{given, guard, Basis, Cond, Guarded, Prov, Val, Why};
 use crate::registry::{attr, Found, Imp, Out, Registry, Resume};
-use crate::{Kind, Refusal};
-use quod_expr::{call_hash, flag, sym, Data, Expr, Node, Sym};
+use crate::{Cx, Kind, Refusal};
+use quod_check::Proof;
+use quod_expr::{call_hash, flag, sym, Data, Expr, Sym};
 use quod_num::work;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-/// Why evaluation left the ordinary path.
-#[derive(Clone, Debug)]
-pub enum Stop {
-    Refuse(Refusal),
-    /// A condition turned out false. The call that needed it becomes `Indeterminate`.
-    Invalid(Expr),
-    Break,
-    Continue,
-    Return(Expr),
-    Throw(Expr),
-}
-type R<T> = Result<T, Stop>;
-
-/// What a built-in may do: state conditions, ask about assumptions, spend, refuse. It sees evaluated arguments and this,
-/// not the kernel, so it cannot drop a condition, change a definition or run without a budget.
-pub struct Cx {
-    facts: Assumptions,
-    reg: Option<Arc<Registry>>,
-    /// Joined into the result of the call in progress.
-    used: Prov,
-    /// Conditions to be evaluated before the call is finished.
-    todo: Vec<Cond>,
-    notes: Vec<String>,
-}
-impl Cx {
-    pub(crate) fn bare() -> Cx {
-        Cx { facts: Assumptions::new(), reg: None, used: Prov::NONE, todo: vec![], notes: vec![] }
-    }
-    pub fn refuse<T>(&self, kind: Kind, text: impl Into<String>) -> R<T> {
-        Err(Stop::Refuse(Refusal { kind, text: text.into(), at: None }))
-    }
-    /// Charge work. One unit is about one 64-bit multiplication.
-    pub fn spend(&self, n: u64) -> R<()> {
-        if work::spend(n) { Ok(()) } else { self.over() }
-    }
-    fn over<T>(&self) -> R<T> {
-        let (why, text) = work::reason().unwrap_or((work::Why::Steps, "This computation was stopped".into()));
-        self.refuse(if why == work::Why::Cancelled { Kind::Cancelled } else { Kind::Budget }, text)
-    }
-    /// Ask before allocating a megabyte or more; keep the result as long as the memory.
-    pub fn reserve(&self, bytes: u64) -> R<work::Reserved> {
-        work::reserve(bytes).map_or_else(|| self.over(), Ok)
-    }
-    /// The result holds only where `pred` does.
-    pub fn need(&mut self, pred: Expr) -> R<()> {
-        match self.facts.decide(&pred) {
-            Truth::Yes(f) => self.rely(f.used()),
-            Truth::No(_) => return Err(Stop::Invalid(pred)),
-            Truth::Unknown => self.todo.push(Cond { pred, why: Why::Rewrite }),
-        }
-        Ok(())
-    }
-    /// `from` is about to vanish from the result: it must have been defined there. Conditions already implied by one of
-    /// `kept`, which stay visible, are not repeated.
-    pub fn needs(&mut self, from: &Expr, kept: &[Expr]) -> R<()> {
-        let reg = self.reg.clone();
-        let dom = |e: &Expr| {
-            let mut v: Vec<Expr> = vec![];
-            e.visit(&mut |t| {
-                // Numbers are looked at too: whether Sqrt[2]^2 - 2 is 0 may not be known here.
-                let Node::Fn(h, a) = t.node() else { return true };
-                let c = match (h.as_sym(), a) {
-                    (Some(sym::POWER), [b, x]) if x.as_rat().is_some_and(|r| r.is_neg()) => Some(Expr::fn2(sym::UNEQUAL, b.clone(), Expr::from(0))),
-                    (Some(s), [x]) => reg.as_ref().and_then(|r| r.domain(s, x)),
-                    _ => None,
-                };
-                v.extend(c.filter(|c| !v.contains(c)));
-                true
-            });
-            v
-        };
-        let kept: Vec<Expr> = kept.iter().flat_map(&dom).collect();
-        dom(from).into_iter().filter(|c| !kept.contains(c)).try_for_each(|c| self.need(c))
-    }
-    /// Decide a statement from the assumptions in force. Those it rests on become conditions of the result.
-    pub fn decide(&mut self, pred: &Expr) -> Option<bool> {
-        match self.facts.decide(pred) {
-            Truth::Yes(f) => {
-                self.rely(f.used());
-                Some(true)
-            }
-            Truth::No(f) => {
-                self.rely(f.used());
-                Some(false)
-            }
-            Truth::Unknown => None,
-        }
-    }
-    fn rely(&mut self, used: &[Cond]) {
-        used.iter().for_each(|c| self.used.join(&Prov::cond(c.pred.clone(), c.why)));
-    }
-    /// The result came out of machine arithmetic.
-    pub fn machine(&mut self) {
-        self.used.join(&Prov::basis_of(Basis::Machine));
-    }
-    pub fn source(&mut self, s: Arc<str>) {
-        self.used.join(&Prov::source(s));
-    }
-    /// The list of solutions may not be complete.
-    pub fn incomplete(&mut self) {
-        self.used.join(&Prov::incomplete());
-    }
-    pub fn note(&mut self, s: impl Into<String>) {
-        let s = s.into();
-        if !self.notes.contains(&s) {
-            self.notes.push(s);
-        }
-    }
-}
-
+type Rules = Arc<Vec<Arc<Rule>>>;
 enum Act {
     Eval(Expr),
     /// A value. What it depends on is in `Kernel::prov`.
@@ -150,16 +44,27 @@ struct Loop {
     base: u32,
     /// Height of `vals` when the present round began.
     top: u32,
+    /// What the range depended on, and so the number of rounds.
+    add: Prov,
     _room: Option<work::Reserved>,
 }
-struct Ask {
+/// A call whose rules are being tried, while a condition of number `k - 1` is evaluated in slots from `Kernel::at`.
+struct Trial {
     e: Expr,
-    k: u32,
-    rule: Arc<Rule>,
-    m: Matcher,
-    look: Prov,
+    rules: Rules,
+    k: usize,
     prev: u32,
     base: u32,
+    /// `Kernel::ver` of this call.
+    ver: u64,
+    /// What earlier refusals to match depended on.
+    look: Prov,
+    /// Conditions that were neither true nor false. They matter if a later rule applies.
+    doubt: Prov,
+}
+struct Ask {
+    t: Trial,
+    m: Matcher,
     own: Prov,
 }
 /// A value whose conditions are being looked at again.
@@ -170,16 +75,16 @@ struct Check {
     now: usize,
 }
 enum Frame {
-    Args { e: Expr, i: u32, base: u32 },
+    /// `ver`: version of the definitions when the first argument was begun.
+    Args { e: Expr, i: u32, base: u32, ver: u64 },
     Head { e: Expr },
-    /// A definition or function is running in the slots from `Kernel::at`.
-    Env { prev: u32, vals: u32, add: Prov },
-    /// Waiting for the condition of rule `k` of the call `e`, with the slots already filled.
-    Cond { e: Expr, k: u32, prev: u32, base: u32, look: Prov },
+    /// A definition or function is running in the slots from `Kernel::at`. `open` here and below: the register before.
+    Env { prev: u32, vals: u32, add: Prov, open: Prov },
+    Cond(Box<Trial>),
     Ask(Box<Ask>),
     If { e: Expr },
     Seq { e: Expr, i: u32 },
-    AndOr { e: Expr, i: u32, base: u32 },
+    AndOr { e: Expr, i: u32, base: u32, open: Prov, ver: u64 },
     Set { e: Expr },
     SetTo { e: Expr },
     With { e: Expr, i: u32, base: u32 },
@@ -192,19 +97,25 @@ enum Frame {
     Inits { e: Expr },
     Block(Box<Vec<(Sym, Option<Arc<SymDef>>)>>),
     Assume(Box<Assumptions>),
-    Native { r: Box<dyn Resume>, acc: Prov },
+    Native { r: Box<dyn Resume>, acc: Prov, open: Prov },
     Check(Box<Check>),
-    Add(Prov),
+    /// What is evaluated above depends on `add`.
+    Under { add: Prov, open: Prov },
+    /// The answer of a search is being evaluated, and the checker accepted it.
+    Proof(Arc<Proof>),
     Catch { base: u32 },
+    /// A built-in waits for the value: the loop that was started for it ends here.
+    Floor,
 }
 const _: () = assert!(std::mem::size_of::<Frame>() <= 40);
 
 pub struct Kernel {
     pub(crate) reg: Arc<Registry>,
     pub(crate) defs: Defs,
-    pub(crate) cx: Cx,
+    pub(crate) cx: State,
     prov: Prov,
     path: Prov,
+    open: Prov,
     /// Finished arguments of the calls in progress, and what each depends on.
     vals: Vec<Expr>,
     vprov: Vec<Prov>,
@@ -215,7 +126,11 @@ pub struct Kernel {
     frames: Vec<Frame>,
     /// Compiled functions and scopes, by address. The expression is kept so that the address stays taken.
     lambdas: HashMap<(usize, usize), (Expr, Arc<Lambda>)>,
-    serial: u32,
+    /// Version of the definitions when the first argument of the call in hand was begun.
+    ver: u64,
+    serials: Serials,
+    /// The preludes are running: table functions may be given definitions.
+    loading: bool,
     /// Serial number of the first variable of the innermost `Module` that is running.
     inner: u32,
     /// A variable of a `Module` was put where it may outlive it.
@@ -227,31 +142,44 @@ pub struct Kernel {
 
 impl Kernel {
     pub fn new(reg: Arc<Registry>) -> Kernel {
-        let cx = Cx { reg: Some(reg.clone()), ..Cx::bare() };
-        let mut k = Kernel {
-            reg: reg.clone(), defs: Defs::new(), cx, prov: Prov::NONE, path: Prov::NONE, vals: vec![], vprov: vec![], env: vec![], eprov: vec![], at: 0, frames: vec![],
-            lambdas: HashMap::new(), serial: 0, inner: 0, escaped: false, history: vec![], depth: 1_000_000,
-        };
-        for p in &reg.preludes {
-            let e = quod_expr::parse(p).expect("a prelude that parses");
-            let _ = k.eval(&e).expect("a prelude that runs");
+        let (defs, serials) = reg.start.get().map_or_else(|| (Defs::new(), Serials::default()), |s| (s.0.fork(), s.1.copy()));
+        Kernel {
+            reg: reg.clone(), defs, cx: State::new(Some(reg)), prov: Prov::NONE, path: Prov::NONE, open: Prov::NONE, vals: vec![], vprov: vec![], env: vec![], eprov: vec![],
+            at: 0, frames: vec![], lambdas: HashMap::new(), ver: 0, serials, loading: false, inner: 0, escaped: false, history: vec![], depth: 1_000_000,
         }
-        k
     }
-    /// An independent kernel, for another thread, that starts from the same definitions and assumptions.
+    /// An independent kernel, for another thread, that starts from the same definitions and assumptions. Values of both
+    /// may be combined afterwards.
     pub fn fork(&self) -> Kernel {
         let mut k = Kernel::new(self.reg.clone());
         k.defs = self.defs.fork();
         k.cx.facts = self.cx.facts.clone();
-        k.serial = self.serial;
+        k.serials = self.serials.clone();
         k.depth = self.depth;
         k
+    }
+    /// Run the definitions that come with a package.
+    pub(crate) fn prelude(&mut self, src: &str) -> Result<(), String> {
+        let e = quod_expr::parse(src).map_err(|e| e.msg)?;
+        self.loading = true;
+        let r = self.eval(&e);
+        self.loading = false;
+        let v = r.map_err(|r| r.text)?;
+        if v.prov().is_none() && self.take_notes().is_empty() { Ok(()) } else { Err("it depends on conditions".into()) }
+    }
+    /// What the preludes left behind.
+    pub(crate) fn into_start(self) -> (Defs, Serials) {
+        (self.defs, self.serials)
+    }
+    pub(crate) fn serials(&self) -> &Serials {
+        &self.serials
     }
     /// Evaluate one input. The value carries everything it depends on. Limits are those of `work::within`.
     pub fn eval(&mut self, e: &Expr) -> Result<Val, Refusal> {
         let r = self.drive(Act::Eval(e.clone()));
         let mut prov = std::mem::take(&mut self.prov);
         prov.join(&std::mem::take(&mut self.path));
+        self.open = Prov::NONE;
         let r = match r {
             Ok(v) | Err(Stop::Return(v) | Stop::Throw(v)) => Ok(Val::new(v, prov)),
             Err(Stop::Refuse(r)) => Err(r),
@@ -262,8 +190,52 @@ impl Kernel {
             Err(Stop::Break | Stop::Continue) => Err(Refusal { kind: Kind::Input, text: "Break or Continue was used outside a loop".into(), at: None }),
         };
         (self.vals, self.vprov, self.env, self.eprov, self.frames, self.at, self.inner, self.escaped) = (vec![], vec![], vec![], vec![], vec![], 0, 0, false);
-        (self.cx.used, self.cx.todo) = (Prov::NONE, vec![]);
+        (self.cx.used, self.cx.todo, self.cx.behind, self.cx.level, self.cx.failed) = (Prov::NONE, vec![], Prov::NONE, 0, None);
         r
+    }
+    /// The value of `e` for a built-in that waits, on top of the calls in progress. The arguments of the built-in are not
+    /// in `vals` now.
+    pub(crate) fn nested(&mut self, e: &Expr) -> R<Expr> {
+        let (used, todo, base) = (std::mem::take(&mut self.cx.used), std::mem::take(&mut self.cx.todo), self.cx.base);
+        let (behind, vprov) = (std::mem::take(&mut self.cx.behind), std::mem::take(&mut self.vprov));
+        // Assignments made on the way depend on all that led here.
+        let (open, ver, at) = (self.open.clone(), self.ver, self.at);
+        for p in vprov[base..].iter().chain([&used, &behind]) {
+            self.open.join(&p.whole());
+        }
+        todo.iter().for_each(|c| self.open.join(&Prov::cond(c.pred.clone(), c.why)));
+        self.at = self.env.len();
+        self.cx.level += 1;
+        let r = self.push(Frame::Floor).and_then(|_| self.drive(Act::Eval(e.clone())));
+        self.cx.level -= 1;
+        self.env.truncate(self.at);
+        self.eprov.truncate(self.at);
+        self.vals.clear();
+        (self.open, self.ver, self.at, self.vprov) = (open, ver, at, vprov);
+        (self.cx.todo, self.cx.base, self.cx.behind) = (todo, base, behind);
+        self.cx.used = used.and(&std::mem::take(&mut self.prov).whole());
+        match r {
+            Err(Stop::Invalid(c)) => {
+                self.invalid(&c);
+                Ok(Expr::symbol(sym::INDETERMINATE))
+            }
+            Err(s) => {
+                self.cx.failed = Some(s.clone());
+                Err(s)
+            }
+            v => v,
+        }
+    }
+    /// Run a built-in on the arguments in `vals[base..]`.
+    fn lend<T>(&mut self, base: usize, f: impl FnOnce(&mut Cx, &[Expr]) -> R<T>) -> R<T> {
+        let vals = std::mem::take(&mut self.vals);
+        self.cx.base = base;
+        let r = f(&mut Cx::of(self), &vals[base..]);
+        self.vals = vals;
+        match self.cx.failed.take() {
+            Some(s) if r.is_ok() => Err(s),
+            _ => r,
+        }
     }
     fn invalid(&mut self, c: &Expr) {
         self.cx.note(format!("The value depended on a condition that does not hold here: {c}"));
@@ -273,7 +245,7 @@ impl Kernel {
             let r = match act {
                 Act::Eval(e) => self.step(e),
                 Act::Ret(v) => match self.frames.pop() {
-                    None => return Ok(v),
+                    None | Some(Frame::Floor) => return Ok(v),
                     Some(f) => self.resume(f, v),
                 },
             };
@@ -289,6 +261,24 @@ impl Kernel {
         }
         self.frames.push(f);
         Ok(())
+    }
+    /// What is evaluated next depends on `p`: its value will, and so does all that it assigns.
+    fn under(&mut self, p: Prov) -> R<()> {
+        if p.is_none() {
+            return Ok(());
+        }
+        let open = self.open.clone();
+        self.open.join(&p);
+        // Nothing happens between the end of what is evaluated now and the end of the frame below, if it is one of these.
+        if let Some(Frame::Under { add, .. } | Frame::Env { add, .. }) = self.frames.last_mut() {
+            add.join(&p);
+            return Ok(());
+        }
+        self.push(Frame::Under { add: p, open })
+    }
+    /// What an assignment made now depends on, apart from its right side.
+    fn standing(&self) -> Prov {
+        self.path.clone().and(&self.open).whole()
     }
     fn push_val(&mut self, v: Expr, p: Prov) {
         if v.head_sym() == Some(sym::SEQUENCE) {
@@ -317,8 +307,28 @@ impl Kernel {
         self.vals.truncate(base);
         p
     }
-    fn closed(&mut self, e: &Expr) -> Expr {
-        if e.has_local() { close(e, &self.env[self.at..], &mut self.serial) } else { e.clone() }
+    /// `e` with the values of its slots, as something that leaves the frame, and what these values depend on.
+    fn closed(&mut self, e: &Expr) -> R<(Expr, Prov)> {
+        if !e.has_local() {
+            return Ok((e.clone(), Prov::NONE));
+        }
+        self.cx.spend(e.size())?;
+        match close(e, &self.env[self.at..], &self.serials) {
+            Some(r) => Ok((r, self.slot_prov(e))),
+            None => self.no_names(),
+        }
+    }
+    fn no_names<T>(&self) -> R<T> {
+        self.cx.refuse(Kind::Budget, "This session has used up its local variables")
+    }
+    /// The name that stands here, also where it is a variable of a `Module`.
+    fn name(&self, x: &Expr) -> Option<Sym> {
+        let s = x.as_sym()?;
+        s.as_local().map_or(Some(s), |i| self.env[self.at + i].as_sym())
+    }
+    /// Names that belong to the table or are constants, and cannot be variables.
+    fn taken(&self, s: Sym) -> bool {
+        self.reg.get(s).is_some() || quod_expr::is_constant_sym(s)
     }
     /// What the slots mentioned by `e` depend on. For expressions that leave the frame unevaluated.
     fn slot_prov(&self, e: &Expr) -> Prov {
@@ -326,7 +336,7 @@ impl Kernel {
         if e.has_local() && self.eprov[self.at..].iter().any(|q| !q.is_none()) {
             e.visit(&mut |t| {
                 if let Some(i) = t.as_sym().and_then(|s| s.as_local()) {
-                    p.join(&self.eprov[self.at + i].whole());
+                    p.join(&self.eprov.get(self.at + i).map_or(Prov::NONE, |q| q.whole()));
                 }
                 t.has_local()
             });
@@ -376,14 +386,12 @@ impl Kernel {
         let h = e.head();
         if h.is(sym::FUNCTION) && e.has_local() {
             // A closure takes the values with it. Closed as a whole, so that its parameters capture nothing.
-            let p = self.slot_prov(&e);
-            let f = self.closed(&e);
+            let (f, p) = self.closed(&e)?;
             return Ok(self.ret(f, p));
         }
-        if (h.is(sym::SET_DELAYED) || h.is(sym::RULE_DELAYED)) && e.has_local() {
-            let p = self.slot_prov(&e);
-            let e = self.closed(&e);
-            self.push(Frame::Add(p))?;
+        if h.is(sym::RULE_DELAYED) && e.has_local() {
+            let (e, p) = self.closed(&e)?;
+            self.under(p)?;
             return Ok(Act::Eval(e));
         }
         let Some(s) = h.as_sym().filter(|s| s.as_local().is_none()) else {
@@ -433,21 +441,27 @@ impl Kernel {
         if self.defs.ready(&c.value) {
             return Ok(self.ret(c.value, c.keep));
         }
-        self.push(Frame::Add(c.keep))?;
+        self.under(c.keep)?;
         Ok(Act::Eval(c.value))
     }
     /// A condition has been evaluated to `now`. False if it does not hold.
     fn settle(&mut self, now: &Expr, why: Why, was: &Expr, keep: &mut Prov) -> bool {
-        match self.cx.facts.decide(now) {
-            Truth::Yes(f) => f.used().iter().for_each(|c| keep.join(&Prov::cond(c.pred.clone(), c.why))),
-            Truth::No(f) => {
-                f.used().iter().for_each(|c| keep.join(&Prov::cond(c.pred.clone(), c.why)));
-                self.invalid(was);
-                return false;
-            }
-            Truth::Unknown => keep.join(&Prov::cond(now.clone(), why)),
+        if let Some(v) = now.args_if(sym::AND) {
+            return v.iter().all(|c| self.settle(c, why, was, keep));
         }
-        true
+        let (f, yes) = match self.cx.facts.decide(now) {
+            Truth::Yes(f) => (f, true),
+            Truth::No(f) => (f, false),
+            Truth::Unknown => {
+                keep.join(&Prov::cond(now.clone(), why));
+                return true;
+            }
+        };
+        f.used().iter().for_each(|c| keep.join(&Prov::cond(c.pred.clone(), c.why)));
+        if !yes {
+            self.invalid(was);
+        }
+        yes
     }
     #[inline]
     fn ret(&mut self, v: Expr, p: Prov) -> Act {
@@ -459,13 +473,16 @@ impl Kernel {
     }
     fn args(&mut self, e: Expr, from: usize, base: usize) -> R<Act> {
         let at = e.head().as_sym().map_or(0, |s| self.attrs(s));
+        if from == 0 {
+            self.ver = self.defs.version();
+        }
         for i in from..e.len() {
             let x = &e.args()[i];
             let held = at & if i == 0 { attr::HOLD_FIRST } else { attr::HOLD_REST } != 0;
             let todo = match x.args_if(sym::EVALUATE) {
                 Some([y]) if held && at & attr::COMPLETE == 0 => y.clone(),
                 _ if held => {
-                    let (v, p) = (self.closed(x), self.slot_prov(x));
+                    let (v, p) = self.closed(x)?;
                     if at & (attr::SEQ_HOLD | attr::COMPLETE) != 0 {
                         self.vals.push(v);
                         self.vprov.push(p);
@@ -476,7 +493,7 @@ impl Kernel {
                 }
                 _ => match (x.args_if(sym::UNEVALUATED), self.quick(x)) {
                     (Some([y]), _) => {
-                        let (v, p) = (self.closed(y), self.slot_prov(y));
+                        let (v, p) = self.closed(y)?;
                         self.push_val(v, p);
                         continue;
                     }
@@ -487,7 +504,7 @@ impl Kernel {
                     _ => x.clone(),
                 },
             };
-            self.push(Frame::Args { e, i: i as u32, base: base as u32 })?;
+            self.push(Frame::Args { e, i: i as u32, base: base as u32, ver: self.ver })?;
             return Ok(Act::Eval(todo));
         }
         self.apply(e, base, at)
@@ -498,6 +515,16 @@ impl Kernel {
             if e.head().head_sym() == Some(sym::FUNCTION) {
                 let f = e.head().clone();
                 return self.beta(&f, base);
+            }
+            if let Some(f) = e.head().head_sym().and_then(|s| self.reg.get(s)?.on_head) {
+                let h = e.head().clone();
+                let out = self.lend(base, |cx, a| f(cx, &h, a));
+                if !matches!(out, Ok(Out::Same)) {
+                    self.sources_of(&h);
+                    let p = self.drop_args(base);
+                    return self.finish(out, p);
+                }
+                (self.cx.used, self.cx.todo) = (Prov::NONE, vec![]);
             }
             return Ok(self.rebuild(e.head().clone(), Some(&e), base));
         };
@@ -519,10 +546,11 @@ impl Kernel {
             return self.thread(h, base);
         }
         if self.defs.get(h).is_some_and(SymDef::has_rules) {
-            if let Some(r) = self.literal(h, base) {
+            if let Some(r) = self.literal(h, base)? {
                 return Ok(r);
             }
-            return self.rules(e, h, base, 0, Prov::NONE);
+            let rules = self.defs.get(h).unwrap().down.clone();
+            return self.rules(Trial { e, rules, k: 0, prev: 0, base: base as u32, ver: self.ver, look: Prov::NONE, doubt: Prov::NONE });
         }
         self.builtin(e, h, base)
     }
@@ -554,14 +582,24 @@ impl Kernel {
         if a.iter().any(|x| x.is_list() && x.len() != n) {
             return self.cx.refuse(Kind::Input, format!("{h} was given lists of different lengths"));
         }
+        if n == 0 {
+            // Nothing carries what the length depended on but the list itself.
+            let p = self.drop_args(base);
+            return Ok(self.ret(Expr::list(vec![]), p));
+        }
         let ps = &self.vprov[base..];
         let row = |k: usize| a.iter().zip(ps).map(|(x, p)| if x.is_list() { guard(x.at(k).unwrap(), p.part(k)) } else { guard(x.clone(), p.clone()) }).collect();
         let r = Expr::list((0..n).map(|k| Expr::of(h, row(k))).collect());
         self.cut(base);
         Ok(Act::Eval(r))
     }
+    /// Did a later argument change what an earlier one means, as in `{b, b = 5}`?
+    fn overtaken(&self, base: usize) -> bool {
+        self.ver != self.defs.version() && self.vals[base..].iter().any(|v| self.defs.changed_since(v.bloom(), self.ver))
+    }
     /// The call stands for itself.
     fn rebuild(&mut self, h: Expr, e: Option<&Expr>, base: usize) -> Act {
+        let settled = !self.overtaken(base);
         let a = &self.vals[base..];
         let same = |x: &Expr, y: &Expr| x.ptr_eq(y) || x.is_atom() && x.as_sym().is_none() && x == y;
         let kept = e.filter(|e| !e.has_local() && e.len() == a.len() && e.as_packed().is_none() && same(e.head(), &h) && e.args().iter().zip(a).all(|(x, y)| same(x, y)));
@@ -575,51 +613,61 @@ impl Kernel {
             None if list && a.first().is_some_and(|x| x.as_i64().is_some() || x.as_real().is_some() || x.as_packed().is_some()) => pack(self.vals.drain(base..).collect()),
             None => Expr::apply(h, self.vals.drain(base..).collect()),
         };
-        self.defs.stamp(&r);
-        let p = if self.vprov[base..].iter().all(Prov::is_none) {
+        let (r, p) = if self.vprov[base..].iter().all(Prov::is_none) {
             self.vprov.truncate(base);
-            Prov::NONE
+            (r, Prov::NONE)
         } else if list {
-            Prov::list(self.vprov.split_off(base))
+            (r, Prov::list(self.vprov.split_off(base)))
         } else {
-            self.drop_args(base)
+            // A condition on a parameter of a function is checked when the function is used, so it belongs inside.
+            let p = self.drop_args(base);
+            let (inside, p) = p.split(&|c| lower::binds(&r, c));
+            match (inside.is_empty(), r.args()) {
+                (true, _) => (r, p),
+                (_, [body]) => (r.with_args(vec![given(body.clone(), inside)]), p),
+                (_, [x, body, rest @ ..]) => (r.with_args([x.clone(), given(body.clone(), inside)].into_iter().chain(rest.iter().cloned()).collect()), p),
+                _ => (r, p),
+            }
         };
+        if settled {
+            self.defs.stamp(&r);
+        }
         self.ret(r, p)
     }
 
     // ---------- definitions ----------
-    fn literal(&mut self, h: Sym, base: usize) -> Option<Act> {
-        let d = self.defs.get(h)?;
-        if d.lit.is_empty() {
-            return None;
-        }
+    fn literal(&mut self, h: Sym, base: usize) -> R<Option<Act>> {
+        let Some(d) = self.defs.get(h).filter(|d| !d.lit.is_empty()) else { return Ok(None) };
         let a = &self.vals[base..];
-        let (_, v, p) = d.lit.get(&call_hash(&Expr::symbol(h), a))?.iter().find(|x| x.0.args() == a)?;
+        let Some((_, v, p)) = d.lit.get(&call_hash(&Expr::symbol(h), a)).and_then(|v| v.iter().find(|x| x.0.args() == a)) else { return Ok(None) };
         let (v, p) = (v.clone(), p.clone());
         // That this rule applies depended on what the arguments are.
         let look = self.drop_args(base);
-        if look.is_none() {
-            return Some(if p.is_none() && self.defs.ready(&v) { self.ret(v, p) } else { Act::Eval(self.again(v, p)) });
+        if look.is_none() && p.is_none() && self.defs.ready(&v) {
+            return Ok(Some(self.ret(v, p)));
         }
-        self.path.join(&look);
-        self.frames.push(Frame::Add(look));
-        Some(Act::Eval(self.again(v, p)))
+        self.under(look)?;
+        Ok(Some(Act::Eval(self.again(v, p))))
     }
-    /// Try the rules of `h` from number `k` on. `look`: what earlier refusals to match depended on.
-    fn rules(&mut self, e: Expr, h: Sym, base: usize, mut k: usize, mut look: Prov) -> R<Act> {
-        while let Some(r) = self.defs.get(h).and_then(|d| d.down.get(k)).cloned() {
-            k += 1;
+    /// Try the rules from number `t.k` on.
+    fn rules(&mut self, mut t: Trial) -> R<Act> {
+        let base = t.base as usize;
+        self.ver = t.ver;
+        while let Some(r) = t.rules.get(t.k).cloned() {
+            t.k += 1;
             let Some(tests) = &r.simple else {
-                let call = Expr::of(h, self.vals[base..].to_vec());
+                let call = Expr::apply(t.e.head().clone(), self.vals[base..].to_vec());
                 let mut m = Matcher::default();
                 m.start(&r.prog, &call);
                 let ev = m.run();
                 // The pattern may have looked anywhere.
                 let own = self.vprov[base..].iter().fold(Prov::NONE, |s, p| s.and(&p.whole()));
-                look.join(&own);
-                if let Some(a) = self.matched(Box::new(Ask { e: e.clone(), k: k as u32, rule: r, m, look: look.clone(), prev: 0, base: base as u32, own }), ev, base)? {
-                    return Ok(a);
+                t.look.join(&own);
+                match self.matched(Box::new(Ask { t, m, own }), ev)? {
+                    Ok(a) => return Ok(a),
+                    Err(b) => t = b,
                 }
+                self.passed(&r, &t);
                 continue;
             };
             let a = &self.vals[base..];
@@ -629,12 +677,13 @@ impl Kernel {
                     Simple::Head(h) => x.head() == h,
                     Simple::Lit(l) => x == l,
                 });
-            for ((t, _), p) in tests.iter().zip(&self.vprov[base..]) {
-                if !p.is_none() && !matches!(t, Simple::Any) {
-                    look.join(&p.whole());
+            for ((s, _), p) in tests.iter().zip(&self.vprov[base..]) {
+                if !p.is_none() && !matches!(s, Simple::Any) {
+                    t.look.join(&p.whole());
                 }
             }
             if !ok {
+                self.passed(&r, &t);
                 continue;
             }
             let start = self.env.len();
@@ -647,8 +696,8 @@ impl Kernel {
                         self.eprov[start + *s as usize] = self.vprov[base + i].clone();
                     }
                 }
-                let prev = std::mem::replace(&mut self.at, start) as u32;
-                self.push(Frame::Cond { e, k: k as u32, prev, base: base as u32, look })?;
+                t.prev = std::mem::replace(&mut self.at, start) as u32;
+                self.push(Frame::Cond(Box::new(t)))?;
                 return Ok(Act::Eval(c.clone()));
             }
             for (i, (_, s)) in tests.iter().enumerate() {
@@ -658,67 +707,80 @@ impl Kernel {
                 }
             }
             self.cut(base);
-            return self.enter(start, r.rhs.clone(), look, &r.prov);
+            return self.enter(start, r.rhs.clone(), t.look.and(&t.doubt), &r.prov);
         }
-        if !look.is_none() {
-            self.push(Frame::Add(look))?;
+        let h = t.e.head().as_sym().unwrap();
+        if !matches!(self.reg.get(h).map(|f| &f.imp), None | Some(Imp::Inert)) {
+            t.look.join(&t.doubt);
         }
-        self.builtin(e, h, base)
+        self.under(t.look)?;
+        self.builtin(t.e, h, base)
+    }
+    /// A rule was not used. What it would have done has not happened, and that may depend on something.
+    fn passed(&mut self, r: &Rule, t: &Trial) {
+        let p = t.look.clone().and(&t.doubt);
+        self.decided(&r.rhs, &p);
+    }
+    /// `v` was wanted as `True` or `False` and is neither. If it may become one of them, what follows is right only as
+    /// long as it is not `not`.
+    fn undecided(v: &Expr, not: bool) -> Prov {
+        if v.is(sym::TRUE) || v.is(sym::FALSE) || v.bloom() == 0 {
+            return Prov::NONE;
+        }
+        Prov::cond(if not { Expr::fn1(sym::NOT, v.clone()) } else { v.clone() }, Why::Undecided)
     }
     /// Run `body` in the slots from `start`. If the caller has nothing left to do, its slots are given up first, so a
     /// tail call uses no space.
     fn enter(&mut self, start: usize, body: Expr, look: Prov, rule: &Prov) -> R<Act> {
-        if !look.is_none() {
-            // The body may assign: that this definition was chosen is a decision like any other.
-            self.path.join(&look.whole());
-        }
         if let Some(Frame::Env { add, .. }) = self.frames.last_mut() {
             add.join(&look);
             self.env.drain(self.at..start);
             self.eprov.drain(self.at..start);
+            self.open.join(&look);
         } else {
-            let prev = std::mem::replace(&mut self.at, start) as u32;
-            let vals = self.vals.len() as u32;
-            self.push(Frame::Env { prev, vals, add: look })?;
+            let (prev, vals, open) = (std::mem::replace(&mut self.at, start) as u32, self.vals.len() as u32, self.open.clone());
+            // The body may assign: that this definition was chosen is a decision like any other.
+            self.open.join(&look);
+            self.push(Frame::Env { prev, vals, add: look, open })?;
         }
         if !rule.is_none() {
             // The right side was derived under conditions on the pattern variables: check them for these arguments.
             let rule = rule.whole();
             let keep = rule.conds().iter().fold(rule.unconditional().and(&self.slot_prov(&body)), |p, c| p.and(&self.slot_prov(&c.pred)));
-            let conds = rule.conds().iter().map(|c| Cond { pred: self.closed(&c.pred), why: c.why }).collect();
-            let value = self.closed(&body);
+            let conds = rule.conds().iter().map(|c| Ok(Cond { pred: self.closed(&c.pred)?.0, why: c.why })).collect::<R<_>>()?;
+            let value = self.closed(&body)?.0;
             return self.next_check(Box::new(Check { value, keep, todo: conds, now: 0 }));
         }
         Ok(Act::Eval(body))
     }
-    /// The matcher of a complicated pattern stopped. `None`: it does not match.
-    fn matched(&mut self, mut a: Box<Ask>, ev: Ev, base: usize) -> R<Option<Act>> {
+    /// The matcher of a complicated pattern stopped. `Err`: it does not match.
+    fn matched(&mut self, mut a: Box<Ask>, ev: Ev) -> R<Result<Act, Trial>> {
+        let start = self.env.len();
         match ev {
-            Ev::Fail => Ok(None),
+            Ev::Fail => return Ok(Err(a.t)),
             Ev::Ask(t) => {
-                let start = self.env.len();
                 self.fill(start, &a);
-                a.prev = std::mem::replace(&mut self.at, start) as u32;
+                a.t.prev = std::mem::replace(&mut self.at, start) as u32;
                 self.push(Frame::Ask(a))?;
-                Ok(Some(Act::Eval(t)))
+                return Ok(Ok(Act::Eval(t)));
             }
-            Ev::Match => {
-                let start = self.env.len();
-                self.fill(start, &a);
-                if let Some(c) = &a.rule.cond {
-                    let c = c.clone();
-                    let prev = std::mem::replace(&mut self.at, start) as u32;
-                    self.push(Frame::Cond { e: a.e, k: a.k, prev, base: a.base, look: a.look })?;
-                    return Ok(Some(Act::Eval(c)));
-                }
-                self.cut(base);
-                self.enter(start, a.rule.rhs.clone(), a.look, &a.rule.prov).map(Some)
-            }
+            Ev::Match => {}
         }
+        self.fill(start, &a);
+        let mut t = a.t;
+        let r = t.rules[t.k - 1].clone();
+        if let Some(c) = &r.cond {
+            t.prev = std::mem::replace(&mut self.at, start) as u32;
+            self.push(Frame::Cond(Box::new(t)))?;
+            return Ok(Ok(Act::Eval(c.clone())));
+        }
+        self.cut(t.base as usize);
+        self.enter(start, r.rhs.clone(), t.look.and(&t.doubt), &r.prov).map(Ok)
     }
     fn fill(&mut self, start: usize, a: &Ask) {
-        self.env.resize(start + a.rule.slots as usize, Expr::null());
-        self.eprov.resize(start + a.rule.slots as usize, Prov::NONE);
+        let slots = a.t.rules[a.t.k - 1].slots as usize;
+        self.env.resize(start + slots, Expr::null());
+        self.eprov.resize(start + slots, Prov::NONE);
         for (i, b) in a.m.binds.iter().enumerate() {
             if let Some(b) = b {
                 self.env[start + i] = b.to_expr();
@@ -758,79 +820,132 @@ impl Kernel {
         Ok(l)
     }
 
-    /// Names are turned into slots by functions that call themselves, so the text of a program may not be nested without
-    /// limit. Values may.
+    /// Names are turned into slots by functions that call themselves and look at shared parts again and again, so the
+    /// text of a program may be neither nested nor long without limit. Values may.
     fn shallow<'a>(&self, v: impl IntoIterator<Item = &'a Expr>) -> R<()> {
-        if v.into_iter().any(|e| e.depth() > 2000) {
-            return self.cx.refuse(Kind::Budget, "This definition is nested too deeply");
+        let mut n = 0u64;
+        for e in v {
+            n = n.saturating_add(e.size());
+            if e.depth() > 2000 {
+                return self.cx.refuse(Kind::Budget, "This definition is nested too deeply");
+            }
         }
-        Ok(())
+        if n > 20_000_000 {
+            return self.cx.refuse(Kind::Budget, "This definition is too long");
+        }
+        self.cx.spend(n)
     }
 
     // ---------- built-in functions ----------
     fn builtin(&mut self, e: Expr, h: Sym, base: usize) -> R<Act> {
         let Some(f) = self.reg.get(h) else { return Ok(self.rebuild(Expr::symbol(h), Some(&e), base)) };
-        let (imp, (lo, hi), n) = (f.imp, f.arity, self.vals.len() - base);
+        let (imp, (lo, hi), numeric, n) = (f.imp, f.arity, f.numeric, self.vals.len() - base);
+        let (has_domain, binds) = (!f.domain.is_empty(), f.binds);
         if n < lo || n > hi {
             let want = if lo == hi { format!("{lo}") } else if hi == usize::MAX { format!("at least {lo}") } else { format!("{lo} to {hi}") };
             return self.cx.refuse(Kind::Input, format!("{h} takes {want} argument{} but was given {n}", if want == "1" { "" } else { "s" }));
         }
-        let out = match imp {
-            Imp::Inert | Imp::Core => return Ok(self.rebuild(Expr::symbol(h), Some(&e), base)),
-            Imp::Run(f) => f(&mut self.cx, &self.vals[base..]),
+        if self.vprov[base..].iter().any(|p| !p.is_none()) {
+            // How often a function given as an argument runs may depend on the other arguments.
+            let p = self.vprov[base..].iter().fold(Prov::NONE, |s, p| s.and(&p.whole()));
+            for v in self.vals[base..].to_vec() {
+                self.mark(&v, &p);
+            }
+        }
+        let mut proof = None;
+        let mut out = match imp {
+            Imp::Core => return Ok(self.rebuild(Expr::symbol(h), Some(&e), base)),
+            Imp::Inert => Ok(Out::Same),
+            Imp::Run(by, f) => {
+                let r = self.lend(base, f);
+                if !matches!(r, Ok(Out::Same)) {
+                    self.cx.used.join(&Prov::basis_of(by));
+                }
+                r
+            }
             Imp::Parts(f) => {
                 let v: Vec<Val> = self.vals[base..].iter().zip(&self.vprov[base..]).map(|(v, p)| Val::new(v.clone(), p.clone())).collect();
-                let r = f(&mut self.cx, &v);
+                let r = self.lend(base, |cx, _| f(cx, &v));
                 if !matches!(r, Ok(Out::Same)) {
                     // Such a function says itself what the result depends on, by passing on guarded elements.
                     self.vprov[base..].fill(Prov::NONE);
                 }
                 r
             }
-            Imp::Search(f, answers) => match f(&mut self.cx, &self.vals[base..]) {
-                Err(s) => Err(s),
-                Ok(Found::Nothing) => Ok(Out::Same),
-                Ok(Found::Proved(v, p)) if !p.is_trivial() && answers(&self.vals[base..], &v, p.claim()) => {
-                    p.conditions().iter().for_each(|c| self.cx.todo.push(Cond { pred: c.clone(), why: Why::Rewrite }));
-                    self.cx.used.join(&Prov::proof(p));
-                    Ok(Out::Done(v))
-                }
-                // A proof of something else, or of nothing, is not evidence for this answer.
-                Ok(Found::Proved(v, _) | Found::Weak(v, Basis::Exact)) => {
-                    self.cx.used.join(&Prov::basis_of(Basis::Unchecked));
-                    Ok(Out::Done(v))
-                }
-                Ok(Found::Weak(v, b)) => {
-                    self.cx.used.join(&Prov::basis_of(b));
-                    Ok(Out::Done(v))
-                }
-            }
-            .and_then(|o| {
-                if let (Out::Done(v), Some(from)) = (&o, self.vals.get(base)) {
-                    if n == 1 {
-                        self.cx.needs(from, std::slice::from_ref(v))?;
+            Imp::Search(f, answers) => {
+                let found = self.lend(base, f);
+                let (v, basis) = match found {
+                    Err(s) => (Err(s), Basis::Exact),
+                    Ok(Found::Nothing) => (Ok(None), Basis::Exact),
+                    Ok(Found::Proved(v, p)) if !p.is_trivial() && answers(&self.vals[base..], &v, p.claim()) => {
+                        proof = Some(Arc::new(p));
+                        (Ok(Some(v)), Basis::Exact)
+                    }
+                    // A proof of something else, or of nothing, is not evidence for this answer.
+                    Ok(Found::Proved(v, _) | Found::Weak(v, Basis::Exact)) => (Ok(Some(v)), Basis::Unchecked),
+                    Ok(Found::Weak(v, b)) => (Ok(Some(v)), b),
+                };
+                match v {
+                    Err(s) => Err(s),
+                    // The question again: nothing was found.
+                    Ok(Some(v)) if v.head().is(h) && v.args() == &self.vals[base..] => Ok(Out::Same),
+                    Ok(None) => Ok(Out::Same),
+                    Ok(Some(v)) => {
+                        if let Some(p) = &proof {
+                            self.cx.used = std::mem::take(&mut self.cx.used).vouched();
+                            self.cx.todo.extend(p.conditions().iter().map(|c| Cond { pred: c.clone(), why: Why::Rewrite }));
+                        }
+                        self.cx.used.join(&Prov::basis_of(basis));
+                        // The checker compares where both sides are defined. A variable that only the question has, as in
+                        // an integral from 0 to 1, is no matter of the answer.
+                        let bound = binds.map_or(vec![], |f| f(&self.vals[base..]));
+                        let args = self.vals[base..].to_vec();
+                        args.iter().try_for_each(|a| self.cx.needs(a, std::slice::from_ref(&v), &|c| bound.iter().any(|x| c.contains(x)))).map(|_| Out::Eval(v))
                     }
                 }
-                Ok(o)
-            }),
+            }
         };
         if let Ok(Out::Same) = out {
             // Nothing was done, so nothing that was looked at matters.
             (self.cx.used, self.cx.todo) = (Prov::NONE, vec![]);
-            return Ok(self.rebuild(Expr::symbol(h), Some(&e), base));
+            let a = &self.vals[base..];
+            if has_domain && a.iter().all(|x| x.bloom() == 0) {
+                // A number for which there is no value must not stand in a formula as if there were one.
+                if let Some(d) = self.reg.domain(h, a) {
+                    if let Truth::No(_) = self.cx.facts.decide(&d) {
+                        out = Err(Stop::Invalid(d));
+                    }
+                }
+            }
+            if let (Ok(Out::Same), Some(y)) = (&out, numeric.and_then(|f| machine(f, a))) {
+                self.cx.used = Prov::basis_of(Basis::Machine);
+                out = Ok(Out::Done(Expr::real(y)));
+            }
+            if let Ok(Out::Same) = out {
+                return Ok(self.rebuild(Expr::symbol(h), Some(&e), base));
+            }
         }
         // Measured and looked-up values are used up here: what follows from them has their sources, whether or not the
         // built-in thought of it.
-        if self.vals[base..].iter().any(|v| v.flags() & flag::OBJ != 0) {
-            for v in &self.vals[base..] {
-                v.visit(&mut |t| {
-                    t.leaf_dyn().iter().flat_map(|l| l.sources()).for_each(|s| self.cx.used.join(&Prov::source(s.clone())));
-                    t.flags() & flag::OBJ != 0
-                });
-            }
+        for v in self.vals[base..].to_vec() {
+            self.sources_of(&v);
+        }
+        if self.overtaken(base) {
+            out = out.map(|o| if let Out::Done(v) = o { Out::Eval(v) } else { o });
         }
         let p = self.drop_args(base);
+        if let Some(p) = proof.filter(|_| out.is_ok()) {
+            self.push(Frame::Proof(p))?;
+        }
         self.finish(out, p)
+    }
+    fn sources_of(&mut self, v: &Expr) {
+        if v.flags() & flag::OBJ != 0 {
+            v.visit(&mut |t| {
+                t.leaf_dyn().iter().flat_map(|l| l.sources()).for_each(|s| self.cx.used.join(&Prov::source(s.clone())));
+                t.flags() & flag::OBJ != 0
+            });
+        }
     }
     /// Take what a built-in said, whose arguments depended on `p`.
     fn finish(&mut self, out: R<Out>, mut p: Prov) -> R<Act> {
@@ -855,7 +970,9 @@ impl Kernel {
             Out::Eval(v) => (v, false),
             Out::Then(e, r) => {
                 todo.iter().for_each(|c| p.join(&Prov::cond(c.pred.clone(), c.why)));
-                self.push(Frame::Native { r, acc: p })?;
+                let open = self.open.clone();
+                self.open.join(&p);
+                self.push(Frame::Native { r, acc: p, open })?;
                 return Ok(Act::Eval(e));
             }
         };
@@ -868,9 +985,7 @@ impl Kernel {
         if done {
             return Ok(self.ret(v, p));
         }
-        if !p.is_none() {
-            self.push(Frame::Add(p))?;
-        }
+        self.under(p)?;
         Ok(Act::Eval(v))
     }
 
@@ -891,21 +1006,32 @@ impl Kernel {
                 Act::Eval(x.clone())
             }
             (sym::AND | sym::OR, [x, ..]) => {
-                self.push(Frame::AndOr { e: e.clone(), i: 0, base })?;
+                self.push(Frame::AndOr { e: e.clone(), i: 0, base, open: self.open.clone(), ver: self.defs.version() })?;
                 Act::Eval(x.clone())
             }
             (sym::SET, [_, r]) => {
                 self.push(Frame::Set { e: e.clone() })?;
                 Act::Eval(r.clone())
             }
-            (sym::SET_DELAYED, [_, r]) => {
-                let (r, p) = (self.closed(r), self.slot_prov(r));
+            (sym::SET_DELAYED, [_, _]) => {
+                let (e, p) = self.closed(e)?;
+                if let Some([x]) = e.args()[1].args_if(sym::EVALUATE) {
+                    let x = x.clone();
+                    self.under(p)?;
+                    self.push(Frame::Set { e })?;
+                    return Ok(Some(Act::Eval(x)));
+                }
                 self.prov = p;
-                self.assign(e, r)?
+                self.assign(&e, e.args()[1].clone())?
+            }
+            (sym::EVALUATE, [x]) => Act::Eval(x.clone()),
+            (sym::CONDITIONAL, [v, c]) => {
+                let (c, p) = self.closed(c)?;
+                self.next_check(Box::new(Check { value: v.clone(), keep: p, todo: vec![Cond { pred: c, why: Why::Rewrite }], now: 0 }))?
             }
             (sym::MODULE | sym::WITH, [_, _]) => {
                 // Not part of a definition: give it slots of its own.
-                let c = self.closed(e);
+                let (c, p) = self.closed(e)?;
                 let l = self.compiled(&c, usize::MAX, |c| {
                     let mut n = 0;
                     let body = lower::scopes(c, &[], &mut n);
@@ -914,7 +1040,7 @@ impl Kernel {
                 let start = self.env.len();
                 self.env.resize(start + l.slots as usize, Expr::null());
                 self.eprov.resize(start + l.slots as usize, Prov::NONE);
-                return self.enter(start, l.body.clone(), Prov::NONE, &Prov::NONE).map(Some);
+                return self.enter(start, l.body.clone(), p, &Prov::NONE).map(Some);
             }
             (sym::MODULE | sym::WITH, [_, _, _]) => self.with(e.clone(), 0, base as usize)?,
             (sym::WHILE, [t, ..]) if a.len() <= 2 => {
@@ -932,11 +1058,11 @@ impl Kernel {
                 let mut inits = vec![];
                 for x in l.args() {
                     let (s, init) = match x.args_if(sym::SET) {
-                        Some([s, r]) => (s.as_sym(), Some(r)),
-                        _ => (x.as_sym(), None),
+                        Some([s, r]) => (self.name(s), Some(r)),
+                        _ => (self.name(x), None),
                     };
-                    let Some(s) = s.filter(|s| s.as_local().is_none()) else { return self.cx.refuse(Kind::Input, "Block needs a list of names") };
-                    if self.reg.get(s).is_some() || quod_expr::is_constant_sym(s) {
+                    let Some(s) = s else { return self.cx.refuse(Kind::Input, "Block needs a list of names") };
+                    if self.taken(s) {
                         return self.cx.refuse(Kind::Input, format!("{s} is built in and can't be reassigned"));
                     }
                     inits.extend(init.cloned());
@@ -946,7 +1072,8 @@ impl Kernel {
                 Act::Eval(Expr::of(sym::SLOTS, inits))
             }
             (sym::ASSUMING, [p, x]) => {
-                let p = self.closed(p);
+                let (p, q) = self.closed(p)?;
+                self.under(q)?;
                 let new = self.cx.facts.with([p]);
                 self.defs.touch_buckets(new.bloom());
                 let old = std::mem::replace(&mut self.cx.facts, new);
@@ -957,8 +1084,10 @@ impl Kernel {
                 self.push(Frame::Catch { base })?;
                 Act::Eval(x.clone())
             }
-            (sym::BREAK, []) => return Err(Stop::Break),
-            (sym::CONTINUE, []) => return Err(Stop::Continue),
+            (sym::BREAK | sym::CONTINUE, []) => {
+                self.prov = Prov::NONE;
+                return Err(if h == sym::BREAK { Stop::Break } else { Stop::Continue });
+            }
             _ => return Ok(None),
         }))
     }
@@ -971,19 +1100,20 @@ impl Kernel {
             return Ok(Act::Eval(r));
         }
         let module = e.head().is(sym::MODULE);
-        let first = self.serial + 1;
+        let n = decl.len() as u32;
+        let first = if module { self.serials.take(n).map_or_else(|| self.no_names(), Ok)? } else { 0 };
+        let standing = if module { self.standing() } else { Prov::NONE };
         let mut k = base;
-        for (d, name) in decl.iter().zip(e.args()[2].args()) {
+        for (j, (d, name)) in decl.iter().zip(e.args()[2].args()).enumerate() {
             let slot = d.as_sym().or_else(|| d.args()[0].as_sym()).and_then(|s| s.as_local()).unwrap() + self.at;
             let init = (!d.args().is_empty()).then(|| {
                 k += 1;
                 (std::mem::take(&mut self.vals[k - 1]), std::mem::take(&mut self.vprov[k - 1]))
             });
             if module {
-                self.serial += 1;
-                let t = name.as_sym().unwrap().temporary(self.serial);
+                let t = name.as_sym().unwrap().temporary(first + j as u32);
                 if let Some((v, p)) = init {
-                    self.defs.edit(t).own = Some((v, p.and(&self.path)));
+                    self.defs.edit(t).own = Some((v, p.and(&standing)));
                 }
                 (self.env[slot], self.eprov[slot]) = (Expr::symbol(t), Prov::NONE);
             } else if let Some((v, p)) = init {
@@ -993,7 +1123,7 @@ impl Kernel {
         self.cut(base);
         if module {
             let prev = std::mem::replace(&mut self.inner, first);
-            self.push(Frame::Temps { first, n: self.serial + 1 - first, prev })?;
+            self.push(Frame::Temps { first, n, prev })?;
         }
         Ok(Act::Eval(e.args()[1].clone()))
     }
@@ -1046,31 +1176,36 @@ impl Kernel {
         }
         let base = l.base as usize;
         match l.what {
-            What::Do => Ok(self.ret(Expr::null(), Prov::NONE)),
+            What::Do => Ok(self.ret(Expr::null(), l.add)),
             What::Table => {
                 // Elements that mention the variable must be looked at again now that it has its old meaning.
                 let again = l.var.map_or(0, quod_expr::symbol_bit);
                 if again != 0 && self.vals[base..].iter().any(|v| v.bloom() & again != 0) {
                     let v = self.vals.drain(base..).zip(self.vprov.drain(base..)).map(|(v, p)| guard(v, p)).collect();
+                    self.under(l.add)?;
                     return Ok(Act::Eval(Expr::list(v)));
                 }
-                Ok(self.rebuild(Expr::symbol(sym::LIST), None, base))
+                let r = self.rebuild(Expr::symbol(sym::LIST), None, base);
+                self.prov.join(&l.add);
+                Ok(r)
             }
             What::Sum => {
                 let v = self.vals.split_off(base).into_iter().zip(self.vprov.split_off(base)).map(|(v, p)| guard(v, p)).collect();
+                self.under(l.add)?;
                 Ok(Act::Eval(Expr::of(sym::PLUS, v)))
             }
         }
     }
-    fn range(&mut self, e: &Expr, r: &Expr, base: usize) -> R<Act> {
+    fn range(&mut self, e: &Expr, r: &Expr, base: usize, add: Prov) -> R<Act> {
         let it = e.args()[1].args();
-        let var = if it.len() > 1 { it[0].as_sym() } else { None };
-        if it.len() > 1 && var.is_none_or(|v| v.as_local().is_some()) {
-            return self.cx.refuse(Kind::Input, "The variable of an iterator must be a name");
+        let var = if it.len() > 1 { self.name(&it[0]) } else { None };
+        if it.len() > 1 && var.is_none_or(|v| self.taken(v)) {
+            return self.cx.refuse(Kind::Input, "The variable of an iterator must be a name that is not built in");
         }
         let int = |k: usize| r.args().get(k).and_then(|x| x.as_i64()).filter(|n| *n != i64::MIN);
         if !(r.len() == 1 && r.args()[0].is_list()) && (r.len() > 3 || (0..r.len()).any(|k| int(k).is_none())) {
-            return self.cx.refuse(Kind::Unsupported, format!("The range {} is not made of whole numbers", e.args()[1]));
+            let shown = self.closed(&e.args()[1])?.0;
+            return self.cx.refuse(Kind::Unsupported, format!("The range {shown} is not made of whole numbers"));
         }
         let it = match r.len() {
             1 if r.args()[0].is_list() => Iter::Items { list: r.args()[0].clone(), k: 0 },
@@ -1086,7 +1221,8 @@ impl Kernel {
         let mut _room = None;
         if let Iter::Int { next, end, step } = it {
             if step == 0 {
-                return self.cx.refuse(Kind::Input, format!("The range {} never moves on, because its step is 0", e.args()[1]));
+                let shown = self.closed(&e.args()[1])?.0;
+                return self.cx.refuse(Kind::Input, format!("The range {shown} never moves on, because its step is 0"));
             }
             let n = ((end as i128 - next as i128) / step as i128 + 1).max(0) as u64;
             if what != What::Do {
@@ -1096,102 +1232,161 @@ impl Kernel {
         }
         let body = e.args()[0].clone();
         let saved = var.and_then(|s| self.defs.take(s));
-        self.next_round(Box::new(Loop { what, var, saved, it, body, base: base as u32, top: base as u32, _room }))
+        self.next_round(Box::new(Loop { what, var, saved, it, body, base: base as u32, top: base as u32, add, _room }))
     }
-    /// A decision was taken in `e`. Everything computed or assigned from now on depends on what decided it, and so does
-    /// every variable that another decision would have assigned: that it was left alone is a consequence too.
-    fn decided(&mut self, e: &Expr) {
-        let p = std::mem::take(&mut self.prov).whole();
+    /// A decision about which parts of `e` run was taken, and it depended on `p`. If they can do more than give a value,
+    /// everything from now on depends on it, and so does every variable that they might have assigned: that it was left
+    /// alone is a consequence too. False: only the value of `e` depends on it, which is left to the caller.
+    fn decided(&mut self, e: &Expr, p: &Prov) -> bool {
         if p.is_none() {
-            return;
+            return true;
         }
-        self.path.join(&p);
+        if !self.acts(e) {
+            return false;
+        }
+        self.path.join(&p.whole());
+        self.mark(e, p);
+        true
+    }
+    /// Can evaluating this do more than give a value: assign, or leave a loop or a function?
+    fn acts(&self, e: &Expr) -> bool {
+        self.effects(e, None)
+    }
+    /// Variables that `e` assigns, if it runs, depend on `p` from now on.
+    fn mark(&mut self, e: &Expr, p: &Prov) {
         let mut names = vec![];
-        e.visit(&mut |t| {
-            if matches!(t.head_sym(), Some(sym::SET | sym::SET_DELAYED | sym::ADD_TO | sym::INCREMENT)) {
-                let mut l = t.args().first();
-                while let Some(x) = l.filter(|x| x.as_sym().is_none()) {
-                    l = Some(x.head());
-                }
-                names.extend(l.and_then(|x| x.as_sym()));
-            }
-            true
-        });
+        self.effects(e, Some(&mut names));
         for s in names {
-            let s = match s.as_local() {
-                Some(i) => self.env.get(self.at + i).and_then(|v| v.as_sym()),
-                None => Some(s),
-            };
-            if let Some(s) = s.filter(|s| s.as_local().is_none() && self.defs.get(*s).is_some_and(|d| d.own.is_some())) {
+            if self.defs.get(s).is_some_and(|d| d.own.is_some()) {
                 if let Some(o) = &mut self.defs.edit(s).own {
-                    o.1.join(&p);
+                    o.1.join(&p.whole());
                 }
             }
         }
+    }
+    /// Does `e` mention, itself or in the definitions of the names in it, anything that does more than give a value?
+    /// With `names` the search goes on to the end and collects what is assigned.
+    fn effects(&self, e: &Expr, mut names: Option<&mut Vec<Sym>>) -> bool {
+        // Slots belong to the frame that is running; those in definitions have no value now.
+        let mut todo = vec![(e.clone(), true)];
+        let mut seen: Vec<Sym> = vec![];
+        let mut found = false;
+        while let Some((e, here)) = todo.pop() {
+            let value = |s: Sym| s.as_local().map_or_else(|| Some(Expr::symbol(s)), |i| if here { self.env.get(self.at + i).cloned() } else { None });
+            work::spend(e.size().min(1 << 20));
+            e.visit(&mut |t| {
+                if let Some(s) = t.head_sym().filter(|s| self.attrs(*s) & attr::ACTS != 0) {
+                    found = true;
+                    let mut l = t.args().first();
+                    while let Some(x) = l.filter(|x| x.as_sym().is_none() && !x.is_atom()) {
+                        l = Some(x.head());
+                    }
+                    if let (Some(v), Some(s)) = (&mut names, l.and_then(|x| value(x.as_sym()?)?.as_sym()).filter(|_| s != sym::THROW && s != sym::RETURN)) {
+                        v.push(s);
+                    }
+                }
+                let Some(s) = t.as_sym() else { return !found || names.is_some() };
+                match value(s) {
+                    Some(v) if v.as_sym().is_none() => {
+                        if s.as_local().is_some() && !v.is_atom() {
+                            todo.push((v, false));
+                        }
+                    }
+                    Some(v) => {
+                        let s = v.as_sym().unwrap();
+                        if let Some(d) = self.defs.get(s).filter(|_| !seen.contains(&s)) {
+                            seen.push(s);
+                            let rules = d.down.iter().flat_map(|r| std::iter::once(&r.rhs).chain(&r.cond));
+                            let all = d.own.iter().map(|o| &o.0).chain(d.lit.values().flatten().map(|l| &l.1)).chain(rules);
+                            todo.extend(all.filter(|x| !x.is_atom() || x.as_sym().is_some()).map(|x| (x.clone(), false)));
+                        }
+                    }
+                    None => {}
+                }
+                !found || names.is_some()
+            });
+            if found && names.is_none() {
+                return true;
+            }
+        }
+        found
     }
     fn resume(&mut self, f: Frame, v: Expr) -> R<Act> {
         match f {
-            Frame::Args { e, i, base } => {
+            Frame::Args { e, i, base, ver } => {
+                self.ver = ver;
                 let p = std::mem::take(&mut self.prov);
                 self.push_val(v, p);
                 self.args(e, i as usize + 1, base as usize)
             }
             Frame::Head { e } => {
-                self.path.join(&std::mem::take(&mut self.prov).whole());
+                // Which function is called depends on this.
+                let p = std::mem::take(&mut self.prov).whole();
+                self.under(p)?;
                 if v == *e.head() {
                     return self.args(e, 0, self.vals.len());
                 }
                 Ok(Act::Eval(Expr::apply(v, e.args().to_vec())))
             }
-            Frame::Env { prev, add, .. } => {
+            Frame::Env { prev, add, open, .. } => {
+                self.open = open;
                 self.env.truncate(self.at);
                 self.eprov.truncate(self.at);
                 self.at = prev as usize;
                 self.prov.join(&add);
                 Ok(Act::Ret(v))
             }
-            Frame::Cond { e, k, prev, base, mut look } => {
-                look.join(&std::mem::take(&mut self.prov).whole());
-                let (start, h) = (self.at, e.head().as_sym().unwrap());
-                self.at = prev as usize;
-                let r = self.defs.get(h).and_then(|d| d.down.get(k as usize - 1)).cloned();
-                let base = base as usize;
-                if let Some(r) = r.filter(|_| v.is(sym::TRUE)) {
-                    self.cut(base);
-                    return self.enter(start, r.rhs.clone(), look, &r.prov);
+            Frame::Cond(mut t) => {
+                t.look.join(&std::mem::take(&mut self.prov).whole());
+                let start = self.at;
+                self.at = t.prev as usize;
+                let r = t.rules[t.k - 1].clone();
+                if v.is(sym::TRUE) {
+                    self.cut(t.base as usize);
+                    return self.enter(start, r.rhs.clone(), t.look.and(&t.doubt), &r.prov);
                 }
                 self.env.truncate(start);
                 self.eprov.truncate(start);
-                self.rules(e, h, base, k as usize, look)
+                t.doubt.join(&Kernel::undecided(&v, true));
+                self.passed(&r, &t);
+                self.rules(*t)
             }
             Frame::Ask(mut a) => {
-                a.look.join(&std::mem::take(&mut self.prov).whole());
-                self.env.truncate(self.at);
-                self.eprov.truncate(self.at);
-                self.at = a.prev as usize;
+                a.t.look.join(&std::mem::take(&mut self.prov).whole());
+                a.t.doubt.join(&Kernel::undecided(&v, true));
+                self.leave(a.t.prev);
                 let ev = a.m.answer(v.is(sym::TRUE));
-                let base = a.base as usize;
-                let (e, k, look) = (a.e.clone(), a.k as usize, a.look.clone());
-                if let Some(r) = self.matched(a, ev, base)? {
-                    return Ok(r);
+                match self.matched(a, ev)? {
+                    Ok(r) => Ok(r),
+                    Err(t) => {
+                        let r = t.rules[t.k - 1].clone();
+                        self.passed(&r, &t);
+                        self.rules(t)
+                    }
                 }
-                let h = e.head().as_sym().unwrap();
-                self.rules(e, h, base, k, look)
             }
             Frame::If { e } => {
-                self.decided(&e);
+                let p = std::mem::take(&mut self.prov).whole();
                 let a = e.args();
-                Ok(match (v.is(sym::TRUE), v.is(sym::FALSE), a.get(2), a.get(3)) {
-                    (true, ..) => Act::Eval(a[1].clone()),
-                    (_, true, Some(x), _) | (false, false, _, Some(x)) => Act::Eval(x.clone()),
-                    (_, true, None, _) => self.ret(Expr::null(), Prov::NONE),
+                let x = match (v.is(sym::TRUE), v.is(sym::FALSE)) {
+                    (true, _) => a.get(1),
+                    (_, true) => a.get(2),
+                    _ if a.len() == 4 => a.get(3),
                     _ => {
-                        let p = a[1..].iter().fold(Prov::NONE, |p, x| p.and(&self.slot_prov(x)));
-                        let rest: Vec<Expr> = a[1..].iter().map(|x| self.closed(x)).collect();
-                        let r = Expr::of(sym::IF, std::iter::once(v).chain(rest).collect());
-                        self.ret(r, p)
+                        let mut p = p;
+                        let mut rest = vec![v];
+                        for x in &a[1..] {
+                            let (x, q) = self.closed(x)?;
+                            rest.push(x);
+                            p.join(&q);
+                        }
+                        return Ok(self.ret(Expr::of(sym::IF, rest), p));
                     }
-                })
+                };
+                let p = if self.decided(&e, &p) { Prov::NONE } else { p };
+                let Some(x) = x.cloned() else { return Ok(self.ret(Expr::null(), p)) };
+                self.under(p)?;
+                Ok(Act::Eval(x))
             }
             Frame::Seq { e, i } => {
                 self.prov = Prov::NONE;
@@ -1201,20 +1396,33 @@ impl Kernel {
                 }
                 Ok(Act::Eval(x))
             }
-            Frame::AndOr { e, i, base } => {
+            Frame::AndOr { e, i, base, open, ver } => {
                 let or = e.head().is(sym::OR);
                 let p = std::mem::take(&mut self.prov);
+                let more = (i as usize) + 1 < e.len();
                 if v.is(if or { sym::TRUE } else { sym::FALSE }) {
                     // Only this one mattered.
+                    self.open = open;
+                    let p = p.whole();
+                    if more {
+                        let rest = e.with_args(e.args()[i as usize + 1..].to_vec());
+                        self.decided(&rest, &p);
+                    }
                     self.cut(base as usize);
-                    return Ok(self.ret(v, p.whole()));
+                    return Ok(self.ret(v, p));
                 }
-                self.push_val(v.clone(), p);
-                if (i as usize) + 1 < e.len() {
+                if more {
+                    // That the next one is evaluated depends on this one, and on its not being decided the other way.
+                    self.open.join(&p.whole());
+                    self.open.join(&Kernel::undecided(&v, or));
+                }
+                self.push_val(v, p);
+                if more {
                     let x = e.args()[i as usize + 1].clone();
-                    self.push(Frame::AndOr { e, i: i + 1, base })?;
+                    self.push(Frame::AndOr { e, i: i + 1, base, open, ver })?;
                     return Ok(Act::Eval(x));
                 }
+                self.open = open;
                 let unit = Expr::bool(!or);
                 let rest: Vec<Expr> = self.vals[base as usize..].iter().filter(|x| **x != unit).cloned().collect();
                 let p = self.drop_args(base as usize);
@@ -1223,7 +1431,9 @@ impl Kernel {
                     1 => rest[0].clone(),
                     _ => Expr::apply(e.head().clone(), rest),
                 };
-                self.defs.stamp(&r);
+                if !self.defs.changed_since(r.bloom(), ver) {
+                    self.defs.stamp(&r);
+                }
                 Ok(self.ret(r, p))
             }
             Frame::Set { e } => self.assign(&e, v),
@@ -1231,7 +1441,7 @@ impl Kernel {
                 // `v` holds the evaluated arguments of the left side; the value waits on the stack.
                 let (r, p) = (self.vals.pop().unwrap(), self.vprov.pop().unwrap());
                 let look = std::mem::take(&mut self.prov).whole();
-                let lhs = self.closed(&e.args()[0]);
+                let lhs = e.args()[0].clone();
                 let mut l = &lhs;
                 let mut conds = vec![];
                 while let Some([x, c]) = l.args_if(sym::CONDITION) {
@@ -1255,8 +1465,11 @@ impl Kernel {
             }
             Frame::While { e, body, base } => {
                 if !body {
-                    self.decided(&e);
+                    let p = std::mem::take(&mut self.prov).whole();
+                    self.path.join(&p);
+                    self.mark(&e, &p);
                     if !v.is(sym::TRUE) {
+                        self.path.join(&Kernel::undecided(&v, true));
                         return Ok(self.ret(Expr::null(), Prov::NONE));
                     }
                     if let Some(b) = e.args().get(1).cloned() {
@@ -1269,8 +1482,9 @@ impl Kernel {
                 Ok(Act::Eval(t))
             }
             Frame::Range { e, base } => {
-                self.decided(&e);
-                self.range(&e, &v, base as usize)
+                let p = std::mem::take(&mut self.prov).whole();
+                let add = if self.decided(&e, &p) { Prov::NONE } else { p };
+                self.range(&e, &v, base as usize, add)
             }
             Frame::Loop(l) => {
                 let p = std::mem::take(&mut self.prov);
@@ -1280,18 +1494,16 @@ impl Kernel {
                 self.next_round(l)
             }
             Frame::Inits { e } => {
-                let p = std::mem::take(&mut self.prov).whole().and(&self.path);
+                let p = std::mem::take(&mut self.prov).whole().and(&self.standing());
                 let decl = e.args()[0].args();
-                if v.len() != decl.iter().filter(|x| x.as_sym().is_none()).count() {
+                if v.len() != decl.iter().filter(|x| !x.args().is_empty()).count() {
                     return self.cx.refuse(Kind::Input, "Each name in Block takes one value");
                 }
                 let mut init = v.args().iter();
                 let mut saved = vec![];
                 for x in decl {
-                    let (s, r) = match x.as_sym() {
-                        Some(s) => (s, None),
-                        None => (x.args()[0].as_sym().unwrap(), init.next()),
-                    };
+                    let (s, r) = if x.args().is_empty() { (self.name(x), None) } else { (self.name(&x.args()[0]), init.next()) };
+                    let s = s.unwrap();
                     saved.push((s, self.defs.take(s)));
                     if let Some(r) = r {
                         self.escape(s, r);
@@ -1315,14 +1527,17 @@ impl Kernel {
                 self.cx.facts = *old;
                 Ok(Act::Ret(v))
             }
-            Frame::Native { r, mut acc } => {
+            Frame::Native { r, mut acc, open } => {
+                self.open = open;
                 acc.join(&std::mem::take(&mut self.prov).whole());
-                let out = r.resume(&mut self.cx, v);
+                self.cx.behind = acc.clone();
+                let out = self.lend(self.vals.len(), |cx, _| r.resume(cx, v));
+                self.cx.behind = Prov::NONE;
                 self.finish(out, acc)
             }
             Frame::Check(mut c) => {
-                let own = std::mem::take(&mut self.prov).unconditional();
-                c.keep.join(&own);
+                // Also what the condition was evaluated under.
+                c.keep.join(&std::mem::take(&mut self.prov).whole());
                 let t = c.todo[c.now].clone();
                 c.now += 1;
                 if !self.settle(&v, t.why, &t.pred, &mut c.keep) {
@@ -1330,26 +1545,40 @@ impl Kernel {
                 }
                 self.next_check(c)
             }
-            Frame::Add(p) => {
-                self.prov.join(&p);
+            Frame::Under { add, open } => {
+                self.open = open;
+                self.prov.join(&add);
                 Ok(Act::Ret(v))
             }
+            Frame::Proof(p) => {
+                if !v.is(sym::INDETERMINATE) {
+                    self.prov.join(&Prov::proof(p, v.clone()));
+                }
+                Ok(Act::Ret(v))
+            }
+            Frame::Floor => unreachable!("the loop ends there"),
             Frame::Catch { .. } => Ok(Act::Ret(v)),
         }
     }
     fn unwind(&mut self, mut s: Stop) -> R<Act> {
         while let Some(f) = self.frames.pop() {
-            if let Stop::Return(_) | Stop::Throw(_) = s {
+            if !matches!(s, Stop::Refuse(_)) {
+                // Where this ends up depends on all that it passes.
                 match &f {
-                    Frame::Add(p) | Frame::Native { acc: p, .. } | Frame::Cond { look: p, .. } => self.prov.join(p),
+                    Frame::Under { add: p, .. } | Frame::Native { acc: p, .. } | Frame::Env { add: p, .. } => self.prov.join(p),
+                    Frame::Cond(t) => self.prov.join(&t.look),
                     Frame::Check(c) => self.prov.join(&c.keep),
-                    Frame::Ask(a) => self.prov.join(&a.look),
-                    Frame::Env { add, .. } => self.prov.join(add),
+                    Frame::Ask(a) => self.prov.join(&a.t.look),
+                    Frame::AndOr { .. } => self.prov.join(&self.open),
+                    Frame::Loop(l) => self.prov.join(&l.add),
                     _ => {}
                 }
             }
             match f {
-                Frame::Env { prev, vals, .. } => {
+                Frame::Floor => return Err(s),
+                Frame::Under { open, .. } | Frame::AndOr { open, .. } => self.open = open,
+                Frame::Env { prev, vals, open, .. } => {
+                    self.open = open;
                     self.env.truncate(self.at);
                     self.eprov.truncate(self.at);
                     self.at = prev as usize;
@@ -1358,14 +1587,16 @@ impl Kernel {
                         return Ok(Act::Ret(v));
                     }
                 }
-                Frame::Cond { prev, .. } => self.leave(prev),
-                Frame::Ask(a) => self.leave(a.prev),
+                Frame::Cond(t) => self.leave(t.prev),
+                Frame::Ask(a) => self.leave(a.t.prev),
                 Frame::While { e, base, .. } => match s {
                     Stop::Break => {
+                        self.left();
                         self.cut(base as usize);
                         return Ok(self.ret(Expr::null(), Prov::NONE));
                     }
                     Stop::Continue => {
+                        self.left();
                         self.cut(base as usize);
                         let t = e.args()[0].clone();
                         self.push(Frame::While { e, body: false, base })?;
@@ -1375,6 +1606,7 @@ impl Kernel {
                 },
                 Frame::Loop(l) => match s {
                     Stop::Continue => {
+                        self.left();
                         self.cut(l.top as usize);
                         if l.what != What::Do {
                             self.push_val(Expr::null(), Prov::NONE);
@@ -1382,6 +1614,7 @@ impl Kernel {
                         return self.next_round(l);
                     }
                     Stop::Break if l.what == What::Do => {
+                        self.left();
                         self.cut(l.base as usize);
                         return self.finish_loop(l);
                     }
@@ -1407,12 +1640,7 @@ impl Kernel {
                         return Ok(Act::Ret(v));
                     }
                 }
-                Frame::Check(_) | Frame::Native { .. } => {
-                    if let Stop::Invalid(c) = s {
-                        self.invalid(&c);
-                        return Ok(self.ret(Expr::symbol(sym::INDETERMINATE), Prov::NONE));
-                    }
-                }
+                Frame::Native { open, .. } => self.open = open,
                 _ => {}
             }
             if let Stop::Refuse(r) = &mut s {
@@ -1425,6 +1653,11 @@ impl Kernel {
         }
         Err(s)
     }
+    /// `Break` or `Continue` came here: what follows depends on what led to it.
+    fn left(&mut self) {
+        let p = std::mem::take(&mut self.prov).whole();
+        self.path.join(&p);
+    }
     fn leave(&mut self, prev: u32) {
         self.env.truncate(self.at);
         self.eprov.truncate(self.at);
@@ -1434,14 +1667,15 @@ impl Kernel {
     // ---------- assignment ----------
     /// `e` is the assignment, `r` its right side, and `self.prov` what that depends on.
     fn assign(&mut self, e: &Expr, r: Expr) -> R<Act> {
-        let l = self.closed(&e.args()[0]);
+        let (l, q) = self.closed(&e.args()[0])?;
+        self.prov.join(&q);
         if let Some(s) = l.as_sym() {
-            if self.reg.get(s).is_some() || quod_expr::is_constant_sym(s) {
+            if self.taken(s) {
                 return self.cx.refuse(Kind::Input, format!("{s} is built in and can't be reassigned"));
             }
             let p = std::mem::take(&mut self.prov);
             self.escape(s, &r);
-            let q = p.clone().and(&self.path);
+            let q = p.clone().and(&self.standing());
             self.defs.edit(s).own = Some((r.clone(), q));
             return Ok(if e.head().is(sym::SET) { self.ret(r, p) } else { self.ret(Expr::null(), Prov::NONE) });
         }
@@ -1461,10 +1695,10 @@ impl Kernel {
     }
     fn define(&mut self, lhs: Expr, mut conds: Vec<Expr>, rhs: Expr, prov: Prov) -> R<()> {
         let s = lhs.head().as_sym().unwrap();
-        if self.attrs(s) & attr::PROTECTED != 0 {
+        if self.attrs(s) & attr::PROTECTED != 0 && !self.loading {
             return self.cx.refuse(Kind::Input, format!("{s} is built in and can't be redefined"));
         }
-        let prov = prov.and(&self.path);
+        let prov = prov.and(&self.standing());
         self.escape(s, &rhs);
         self.escape(s, &lhs);
         conds.iter().for_each(|c| self.escape(s, c));
@@ -1504,7 +1738,7 @@ impl Kernel {
             false => prov.whole().conds().iter().fold(prov.whole().unconditional(), |p, c| p.and(&Prov::cond(lower::bind(&c.pred, &names), c.why))),
         };
         let impure = prog.impure || cond.is_some();
-        let rule = Arc::new(Rule { simple: prog.simple(), rank: rank(&lhs) - 3 * cond.is_some() as i32, prog: Arc::new(prog), lhs, rhs, cond, slots, prov });
+        let rule = Arc::new(Rule { simple: prog.simple(), age: self.defs.version(), prog: Arc::new(prog), lhs, rhs, cond, slots, prov });
         let d = self.defs.edit(s);
         d.impure |= impure;
         // The same pattern up to the names of its variables replaces the old definition.
@@ -1513,12 +1747,10 @@ impl Kernel {
             (n.iter().fold(r.lhs.clone(), |e, (s, i)| e.subst_raw(&Expr::symbol(*s), &Expr::local(*i))), r.cond.clone())
         };
         let new = shape(&rule);
-        match d.down.iter().position(|r| shape(r) == new) {
-            Some(k) => d.down[k] = rule,
-            None => {
-                let k = d.down.partition_point(|r| r.rank <= rule.rank);
-                d.down.insert(k, rule);
-            }
+        let down = Arc::make_mut(&mut d.down);
+        match down.iter().position(|r| shape(r) == new) {
+            Some(k) => down[k] = Arc::new(Rule { age: down[k].age, ..Arc::into_inner(rule).expect("not shared yet") }),
+            None => order::insert(down, rule),
         }
         if impure {
             self.defs.impure |= quod_expr::symbol_bit(s);
@@ -1526,21 +1758,13 @@ impl Kernel {
         Ok(())
     }
 }
-/// Smaller is more specific; ties keep the order of definition.
-fn rank(p: &Expr) -> i32 {
-    let mut n = 0;
-    p.visit(&mut |t| {
-        n += match t.head_sym() {
-            Some(sym::BLANK) if t.is_empty() => 10,
-            Some(sym::BLANK) => 5,
-            Some(sym::BLANK_SEQ) => 100,
-            Some(sym::BLANK_NULL_SEQ) => 120,
-            Some(sym::PATTERN_TEST | sym::CONDITION) => -3,
-            _ => 0,
-        };
-        true
-    });
-    n
+/// A numeric function of numbers, at least one of them a machine number.
+fn machine(f: &dyn quod_code::Numeric, a: &[Expr]) -> Option<f64> {
+    if !a.iter().any(|x| x.as_real().is_some()) {
+        return None;
+    }
+    let x = a.iter().map(|x| x.as_real().or_else(|| x.as_rat().map(|r| r.to_f64()))).collect::<Option<Vec<f64>>>()?;
+    Some(f.real(&x)).filter(|y| y.is_finite() && x.iter().all(|x| x.is_finite()))
 }
 /// A list, stored flat when all elements are machine integers, or all are machine reals.
 fn pack(v: Vec<Expr>) -> Expr {

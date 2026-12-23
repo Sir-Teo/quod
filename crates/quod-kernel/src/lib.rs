@@ -8,19 +8,23 @@
 #![forbid(unsafe_code)]
 pub mod arith;
 mod builtins;
+mod cx;
 mod defs;
 mod eval;
 mod facts;
 mod lower;
+mod order;
 mod pat;
 mod prov;
 mod record;
 pub mod registry;
 pub use builtins::CORE;
-pub use eval::{Cx, Kernel, Stop};
+pub use cx::{Cx, Stop};
+pub use eval::Kernel;
 pub use facts::{Assumptions, Fact, Truth};
 pub use prov::{Basis, Cond, Prov, Val, Why};
 pub use record::{Grade, Record, Saved, Step};
+pub use quod_expr::Source;
 pub use registry::{attr, Found, Function, Out, Package, Registry, Resume};
 
 /// What kind of "no" an answer is. Screens choose their words and colours from this, never from the text.
@@ -38,6 +42,7 @@ pub enum Kind {
     Cancelled,
 }
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct Refusal {
     pub kind: Kind,
     /// One sentence for a person, without internal names.

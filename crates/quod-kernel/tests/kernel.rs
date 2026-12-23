@@ -138,7 +138,9 @@ fn grades() {
     assert_eq!(g("Integrate[x^2,x];1+1"), Grade::Exact);
     let mut k = session();
     assert_eq!(k.input("r=Integrate[x^2,x]").unwrap().grade(), Grade::Proved);
-    assert_eq!(k.input("r/.x->3").unwrap().grade(), Grade::Proved);
+    // Computed from what was proved, and still certain, but nobody proved anything about 9.
+    let nine = k.input("r/.x->3").unwrap();
+    assert_eq!((nine.grade(), nine.evidence().len()), (Grade::Exact, 1));
     assert_eq!(k.input("r+0.5").unwrap().grade(), Grade::Checked);
 }
 /// A search that brings a proof of something else is not believed.
@@ -219,31 +221,35 @@ fn forks_are_independent() {
 fn records_are_kept_but_not_believed() {
     let mut k = session();
     let r = k.input("Integrate[x^2,x]").unwrap();
-    let s = Saved::load(&r.save()).unwrap();
+    let s = Saved::load(&r.save(), &k).unwrap();
     assert_eq!((s.reading().unwrap(), s.get("value").unwrap()), (r.reading(), r.value().unwrap()));
     assert_eq!(s.get("said").unwrap().as_str().unwrap().to_string(), "Proved");
-    assert!(!s.stale(&k) && Saved::load(b"QX").is_err());
+    assert!(!s.stale(&k) && Saved::load(b"QX", &k).is_err());
 }
 /// A measured value: a new kind of leaf from outside the kernel. Its source follows whatever is computed from it.
 #[test]
 fn sources_follow_values() {
-    use quod_expr::{Expr, Leaf};
-    struct Measured(Expr, std::sync::Arc<str>);
+    use quod_expr::{Expr, Leaf, Source};
+    use std::sync::Arc;
+    struct Measured(Expr, Arc<Source>);
     impl Leaf for Measured {
         fn to_expr(&self) -> Expr {
             Expr::call("Measured", vec![self.0.clone()])
         }
-        fn sources(&self) -> &[std::sync::Arc<str>] {
+        fn sources(&self) -> &[Arc<Source>] {
             std::slice::from_ref(&self.1)
         }
     }
     const P: Package = Package {
         name: "facts", version: "1", prelude: "",
-        functions: &[Function::new("Mass", "the mass of a body").args(1, 1).run(|_, _| Ok(Out::Done(Expr::leaf(Measured(5.into(), "almanac".into()))))), Function::new("Big", "is it big?").args(1, 1).run(|_, _| Ok(Out::Done(Expr::bool(true))))],
+        functions: &[Function::new("Mass", "the mass of a body").args(1, 1).run(Basis::Exact, |_, _| Ok(Out::Done(Expr::leaf(Measured(5.into(), Arc::new(Source::new("almanac", "5 kg"))))))), Function::new("Big", "is it big?").args(1, 1).run(Basis::Exact, |_, _| Ok(Out::Done(Expr::bool(true))))],
     };
     let mut k = Kernel::new(Registry::new(&[CORE, P]).unwrap());
     for s in ["Mass[a]", "{1,Mass[a]}", "Big[Mass[a]]", "If[Big[Mass[a]],1,2]", "m=Mass[a];r=Big[m];r"] {
-        assert_eq!(k.input(s).unwrap().sources(), ["almanac".into()], "{s}");
+        let r = k.input(s).unwrap();
+        assert_eq!(r.sources().iter().map(|s| s.name.to_string()).collect::<Vec<_>>(), ["almanac"], "{s}");
+        // An almanac is not a proof.
+        assert_eq!(r.grade(), Grade::Sourced, "{s}");
     }
     assert!(k.input("1").unwrap().sources().is_empty());
 }
@@ -252,16 +258,21 @@ fn sources_follow_values() {
 fn slopes_agree() {
     let r = Registry::new(&[CORE]).unwrap();
     let mut n = 0;
-    for f in r.all().filter_map(|f| r.elementary(quod_expr::Sym::new(f.name()))) {
-        let d = |x: f64| quod_code::Scalar::call(&quod_code::Dual(x, 1.0), &f).unwrap().1;
+    let known = |h: &quod_expr::Expr, n: usize| r.numeric(h, n);
+    let arg = |x: &str| vec![quod_expr::parse(x).unwrap()];
+    for (f, g) in r.all().filter_map(|f| Some((f, r.numeric(&quod_expr::Expr::sym(f.name()), 1)?))) {
+        let slope = quod_expr::parse(&format!("({})[x]", f.derivatives()[0])).unwrap();
+        let slope = quod_code::compile(&[session().input(&slope.to_string()).unwrap().value().unwrap().clone()], &arg("x"), &known).unwrap();
         for x in [0.3, 0.7, 1.9] {
-            assert!((d(x) - ((f.real)(x + 1e-6) - (f.real)(x - 1e-6)) / 2e-6).abs() < 1e-6, "{}", f.name);
-            let b = (f.ball)(&quod_num::RealBall::f64(x));
-            assert!((b.to_f64() - (f.real)(x)).abs() < 1e-14, "{}", f.name);
+            let d = quod_code::Scalar::call(&*g, &[quod_code::Dual(x, 1.0)]).unwrap().1;
+            assert!((d - (g.real(&[x + 1e-6]) - g.real(&[x - 1e-6])) / 2e-6).abs() < 1e-6, "{}", f.name());
+            assert!((d - slope.run(&[x]).unwrap()[0]).abs() < 1e-12, "{}", f.name());
+            let b = g.ball(&[quod_num::RealBall::f64(x)]).unwrap();
+            assert!((b.to_f64() - g.real(&[x])).abs() < 1e-14, "{}", f.name());
         }
         n += 1;
     }
-    assert!(n >= 3);
+    assert!(n >= 4);
 }
 /// Ways in which a condition can leave a call other than as its ordinary result.
 #[test]
