@@ -60,8 +60,8 @@ at	declines
 x for 2	declines
 mean x^2	declines
 2 cats + 3 cats	declines
-3 cm + 2 cm	declines
-5 min + 30 sec	declines
+3 cm + 2 cm	text	5 cm
+5 min + 30 sec	text	5.5 min
 2025-01-01	declines
 12:30 + 1:15	declines
 $5 + $3	declines

@@ -43,22 +43,22 @@ fn show(st: &Style, a: &Answer, with_steps: bool) {
     if let Some(d) = &a.decimal {
         println!("  ≈ {d}");
     }
-    let color = match a.grade {
+    let color = match a.grade() {
         Grade::Proved => "32",
         Grade::Checked => "36",
         _ => "33",
     };
     println!();
-    if a.grade != Grade::NoClaim {
-        println!("{} {}", st.paint(color, &format!("[{}]", a.grade.name())), a.reason);
-    } else if !a.reason.is_empty() {
-        println!("{}", a.reason);
+    if a.grade() != Grade::NoClaim {
+        println!("{} {}", st.paint(color, &format!("[{}]", a.grade().name())), a.reason());
+    } else if !a.reason().is_empty() {
+        println!("{}", a.reason());
     }
     if !a.conditions.is_empty() {
         println!("valid when  {}", a.conditions.iter().map(|c| c.to_string()).collect::<Vec<_>>().join(",  "));
     }
     a.notes.iter().for_each(|n| println!("note  {n}"));
-    if with_steps && !a.steps.is_empty() {
+    if (with_steps || a.show_steps) && !a.steps.is_empty() {
         println!("\nsteps");
         a.steps.iter().for_each(|s| steps(st, s, 0));
     }

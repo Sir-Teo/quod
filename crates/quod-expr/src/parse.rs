@@ -129,6 +129,26 @@ impl Lexer<'_> {
             self.i += 1;
             return Ok(Tok::Str(out));
         }
+        // % is the last result, %% the one before it, %3 the third
+        if c == '%' && !self.math {
+            let before = self.s[..self.i].iter().rev().find(|c| !c.is_whitespace());
+            if before.is_some_and(|c| c.is_alphanumeric() || matches!(c, ')' | ']' | '}' | '%' | '\'' | '"')) {
+                return self.err("% stands for the last result, so it can't follow a value. Write 5 mod 3 for a remainder, or 5% of 3 for a percentage");
+            }
+            let n = (0..).take_while(|k| self.peek(*k) == '%').count();
+            self.i += n;
+            let from = self.i;
+            while self.peek(0).is_ascii_digit() {
+                self.i += 1;
+            }
+            let digits: String = self.s[from..self.i].iter().collect();
+            let k = match digits.parse::<i64>() {
+                Ok(k) if n == 1 && k > 0 => Some(k),
+                Err(_) if digits.is_empty() => (n > 1).then_some(-(n as i64)),
+                _ => return self.err("Write % for the last result, %% for the one before it, or %3 for the third"),
+            };
+            return Ok(Tok::Slot(Expr::call("Out", k.into_iter().map(Expr::from).collect())));
+        }
         if c == '#' {
             self.i += 1;
             let seq = self.peek(0) == '#';

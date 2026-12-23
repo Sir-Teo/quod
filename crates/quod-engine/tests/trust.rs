@@ -65,13 +65,13 @@ fn judge(rule: &str, want: &str, got: &Result<Answer, String>) -> Result<(), Str
         Ok(a) => a,
         Err(e) => return if soft || rule == "declines" { Ok(()) } else { Err(format!("error: {e}")) },
     };
-    let badge = matches!(a.grade, Grade::Proved | Grade::Checked);
+    let badge = matches!(a.grade(), Grade::Proved | Grade::Checked);
     if rule == "declines" {
         return if badge { Err("a badge was given".into()) } else { Ok(()) };
     }
     let right = match rule {
         "text" => want.split(" || ").any(|w| w == shown(a)),
-        "proved" => want.split(" || ").any(|w| w == shown(a)) && a.grade == Grade::Proved,
+        "proved" => want.split(" || ").any(|w| w == shown(a)) && a.grade() == Grade::Proved,
         "value" => {
             let t = truth(want)?;
             a.result.as_ref().is_some_and(|r| same(r, &t))
@@ -126,7 +126,7 @@ fn run(c: &Case) -> Result<(), String> {
                 got = answer(&mut en, q);
             }
             let line = match &got {
-                Ok(a) => format!("{} [{}] {}", shown(a), a.grade.name(), a.reason),
+                Ok(a) => format!("{} [{}] {}", shown(a), a.grade().name(), a.reason()),
                 Err(e) => format!("error: {e}"),
             };
             let _ = tx.send((judge(&rule, &want, &got), line));

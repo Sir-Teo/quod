@@ -234,7 +234,7 @@ fn real_at(e: &Expr, env: &[(Expr, C)]) -> Option<f64> {
 pub fn truth(e: &Expr, env: &[(Expr, C)]) -> Option<bool> {
     let a = e.args();
     let chain = |f: &dyn Fn(f64, f64) -> bool| {
-        let v: Vec<f64> = a.iter().map(|t| real_at(t, env)).collect::<Option<_>>()?;
+        let v: Vec<f64> = a.iter().map(|t| real_at(t, env).filter(|v| v.is_finite() || is_infinite(t))).collect::<Option<_>>()?;
         Some(v.windows(2).all(|w| f(w[0], w[1])))
     };
     match e.head_name() {

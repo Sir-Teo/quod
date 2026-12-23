@@ -10,6 +10,8 @@ pub enum Request {
     Math(Expr),
     Convert(Rat, String, String),
     Constant(String, Option<String>),
+    /// Arithmetic with units, already worked out exactly
+    Quantity(crate::units::Calculated),
 }
 type Res = Result<Request, String>;
 type E = Result<Expr, String>;
@@ -604,9 +606,22 @@ fn rounded(x: &Expr, p: Places, round: bool) -> E {
 
 // ---------- entry ----------
 /// Arithmetic with units, such as 5 kg * 3 m/s^2 in N. This is the only place to connect it:
-/// it runs before anything else looks at the words. Until then such input is refused by the parser.
-fn quantity(_t: &str) -> Option<Res> {
-    None
+/// it runs before anything else looks at the words.
+fn quantity(t: &str) -> Option<Res> {
+    // C(5, 2) and gcd(12, 180) are functions, whatever the letters could stand for
+    let c: Vec<char> = t.chars().collect();
+    let call = c.windows(2).any(|w| w[0].is_alphabetic() && w[1] == '(');
+    let list = (0..c.len()).any(|k| c[k] == ',' && !(c[k + 1..].iter().take_while(|d| d.is_ascii_digit()).count() == 3 && k > 0 && c[k - 1].is_ascii_digit()));
+    // A single conversion has its own answer, with the factor
+    if call || list || matches!(english(t), Some(Ok(Request::Convert(..)))) {
+        return None;
+    }
+    // With one-letter units only, 3m + 2s is as likely to be algebra, and means the same
+    let target = [" in ", " to ", " into ", " as "].iter().any(|w| t.contains(w));
+    if !target && !letters(t).any(|w| w.chars().count() > 1) {
+        return None;
+    }
+    Some(crate::units::calculate(t)?.map(Request::Quantity))
 }
 /// 5% is a percentage; % on its own is the last result.
 fn recall(src: &str) -> bool {
@@ -621,10 +636,6 @@ pub fn interpret(src: &str) -> Res {
     let src = src.trim().replace(['’', '′'], "'").replace('″', "''").replace("**", "^").replace('\u{a0}', " ");
     if src.contains("...") || src.contains('…') {
         return Err("Dots stand for something I can't see. Write 1/3 for 0.333..., and a sum as in sum of 1/2^k for k = 0 to infinity".into());
-    }
-    // Out[] also counts the evaluations behind the related results, so % would recall the wrong one
-    if recall(&src) && !src.contains('"') {
-        return Err("Quod can't recall the last result with % yet. Name it instead, as in a := 2 + 3 and then a + 1. For a remainder, write 5 mod 3".into());
     }
     if coded(&src) {
         // Code without brackets never puts a word beside another operand: balance H2 + O2 -> H2O
@@ -1366,6 +1377,7 @@ mod tests {
             Ok(Request::Math(e)) => e.to_string(),
             Ok(Request::Convert(v, a, b)) => format!("{} {a} -> {b}", Expr::rat(v)),
             Ok(Request::Constant(a, _)) => a,
+            Ok(Request::Quantity(c)) => format!("{} {}", Expr::rat(c.value), c.unit),
             Err(e) => format!("refused: {e}"),
         }
     }

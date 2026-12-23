@@ -8,7 +8,7 @@ solve x = x + 1	text	There are no solutions || {}
 Solve[x^2==-1,x,Reals]	?text	There are no solutions || {}
 Solve[2x==1,x,Integers]	?text	There are no solutions || {}
 Solve[x^2==4,x,Integers]	?roots	{2,-2}
-Solve[Tanh[x]==1,x]	declines
+Solve[Tanh[x]==1,x]	?text	There are no real solutions
 Solve[Cos[x]==1-x^2/2,x]	?roots	{0}
 solve sin x = x	?roots	{0}
 Solve[Sqrt[x]==a,x]	declines
@@ -43,7 +43,7 @@ Solve[E^x==60/(1-1/E),x]	?roots	{Log[60/(1-1/E)]}
 # Values outside a function's range, and poles
 Solve[ArcSin[x]==2,x]	?text	There are no solutions || {} || No real solutions were found
 Solve[Sqrt[x]==-2,x]	?text	There are no solutions || {} || No real solutions were found
-Solve[Sin[x]==2,x]	declines
+Solve[Sin[x]==2,x]	?text	There are no real solutions
 Solve[E^x==-1,x,Complexes]	declines
 Solve[Sin[x]/x==1,x]	declines
 Solve[Sin[1/x]==0,x]	declines
