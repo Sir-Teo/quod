@@ -49,7 +49,7 @@ pub(crate) struct State {
     /// Conditions to be evaluated before the call is finished.
     pub todo: Vec<Cond>,
     pub notes: Vec<String>,
-    /// How often something was noted, also what stood there already.
+    /// How often something was noted, also what stood there already, or came out as `ComplexInfinity` or `Indeterminate`.
     pub noted: u32,
     /// The lines so far, if somebody wants to read them.
     pub steps: Option<Vec<Step>>,

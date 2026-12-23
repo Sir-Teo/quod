@@ -1,0 +1,285 @@
+# What the documentation of the Wolfram Language says about definitions, patterns and control, or what follows from its
+# description of evaluation. No Mathematica was at hand to run them. How to read this: ../semantics.rs
+# Attributes
+at_plus		{Flat, Listable, NumericFunction, OneIdentity, Orderless, Protected}	Attributes[Plus]
+at_set		{Flat, Orderless}	SetAttributes[f,{Orderless,Flat}]	Attributes[f]
+at_assign		{Listable}	Attributes[f]={Listable}	Attributes[f]
+at_one		{HoldAll}	Attributes[f]=HoldAll	Attributes[f]
+at_clear		{Flat}	SetAttributes[f,{Flat,Orderless}]	ClearAttributes[f,Orderless]	Attributes[f]
+at_clear_keeps		{{Flat}, f[1]}	SetAttributes[f,Flat]	f[x_]:=x	Clear[f]	{Attributes[f],f[1]}
+at_clearall		{}	SetAttributes[f,Flat]	ClearAll[f]	Attributes[f]
+at_several		{{HoldFirst}, {HoldFirst}}	SetAttributes[{f,g},HoldFirst]	{Attributes[f],Attributes[g]}
+at_string		{Listable}	SetAttributes["f",Listable]	Attributes["f"]
+at_holdrest		f[2, 1 + 1]	SetAttributes[f,HoldRest]	f[1+1,1+1]
+at_evaluate		f[2, 1 + 1]	SetAttributes[f,HoldAll]	f[Evaluate[1+1],1+1]
+at_seqhold		f[Sequence[a, b]]	SetAttributes[f,SequenceHold]	f[Sequence[a,b]]
+at_flat		f[a, b, c, d]	SetAttributes[f,Flat]	f[f[a,b],f[f[c],d]]
+at_orderless_num		f[1, 2, a, b]	SetAttributes[f,Orderless]	f[b,2,a,1]
+at_listable_nest		{{f[1], f[2]}, f[3]}	SetAttributes[f,Listable]	f[{{1,2},3}]
+at_listable_def		{1, 4, 9}	SetAttributes[f,Listable]	f[x_]:=x^2	f[{1,2,3}]
+at_protect		{Protected}	Protect[f]	Attributes[f]
+at_protected_set		REFUSED	Protect[f]	f[1]=2
+at_unprotect		2	Protect[f]	Unprotect[f]	f[1]=2	f[1]
+at_builtin		REFUSED	Sin[x]=2
+at_old_listable		{f[1], f[2]}	f[{1,2}]	SetAttributes[f,Listable]	f[{1,2}]
+# Definitions
+def_rules		{HoldPattern[f[x_]] :> x^2}	f[x_]:=x^2	DownValues[f]
+def_order		{HoldPattern[f[1]] :> a, HoldPattern[f[x_]] :> b}	f[x_]:=b	f[1]=a	DownValues[f]
+def_own		{HoldPattern[x] :> 5}	x=5	OwnValues[x]
+def_sub		{HoldPattern[f[a_][b_]] :> a + b}	f[a_][b_]:=a+b	SubValues[f]
+def_up		{HoldPattern[h[g[x_]]] :> x}	g/:h[g[x_]]:=x	UpValues[g]
+def_up_none		{}	g/:h[g[x_]]:=x	DownValues[h]
+def_unset_one		{f[1], 3}	f[1]=2	f[2]=3	f[1]=.	{f[1],f[2]}
+def_unset_pat		f[7]	f[x_]:=x	f[x_]=.	f[7]
+def_clear_up		area[sq[2]]	area[sq[s_]]^:=s^2	Clear[sq]	area[sq[2]]
+def_clear_many		{f[1], g[1], 3}	f[1]=1;g[1]=2;h[1]=3	Clear[f,g]	{f[1],g[1],h[1]}
+def_clear_string		{ab1, ab2, 3}	ab1=1;ab2=2;b3=3	Clear["ab*"]	{ab1,ab2,b3}
+def_tagunset		f[g[1]]	g/:f[g[x_]]:=x	g/:f[g[x_]]=.	f[g[1]]
+def_upset_all		{1, 2}	f[a,b]^=1	g[b]^=2	{f[a,b],g[b]}
+def_up_first		up	f[_]:=down	g/:f[g[x_]]:=up	f[g[1]]
+def_up_number		{gauss[0, 5], 3}	gauss/:gauss[m1_,s1_]+gauss[m2_,s2_]:=gauss[m1+m2,Sqrt[s1^2+s2^2]]	{gauss[0,3]+gauss[0,4],1+2}
+def_up_group		e	g/:g[x_]**g[y_]:=g[x+y];g[0]:=e	g[2]**g[-2]
+def_down_and_up		{1, 2}	f[x_]:=1	f/:h[f]=2	{f[0],h[f]}
+def_set_returns		5	f[1]=5
+def_chain_set		{3, 3}	a=b=3	{a,b}
+def_list_set		{1, 2, {3, 4}}	{a,b,c}={1,2,{3,4}}	{a,b,c}
+def_nested_list_set		{1, 2, 3}	{a,{b,c}}={1,{2,3}}	{a,b,c}
+def_swap		{2, 1}	a=1;b=2	{a,b}={b,a}	{a,b}
+def_list_length		REFUSED	{a,b}={1,2,3}
+def_set_evaluates		4	i=2	f[i]=4	i=3	f[2]
+def_delayed_args		{1, 2}	n=0	r:=(n=n+1)	{r,r}
+def_general_last		{a, b}	f[_]:=b	f[_Integer]:=a	{f[1],f[x]}
+def_condition_order		{big, small}	f[x_]:=small	f[x_/;x>10]:=big	{f[11],f[1]}
+def_cond_right		{neg, 0, pos}	s[x_]:=neg/;x<0	s[x_]:=pos/;x>0	s[0]=0	{s[-1],s[0],s[1]}
+def_cond_three		{1, 2, f[1]}	f[x_]:=1/;x>3	f[x_]:=2/;x<0	{f[5],f[-5],f[1]}
+def_module_cond		{9, f[1]}	f[x_]:=Module[{u=x^2},u/;u>4]	{f[3],f[1]}
+def_with_cond		{9, f[1]}	f[x_]:=With[{u=x^2},u/;u>4]	{f[3],f[1]}
+def_evaluate_left		7	n=x_	f[n]:=7	f[3]
+def_memo		{8, 7}	fib[n_]:=fib[n]=fib[n-1]+fib[n-2]	fib[0]=0;fib[1]=1	{fib[6],Length[DownValues[fib]]-1}
+def_curry		6	add[a_][b_][c_]:=a+b+c	add[1][2][3]
+def_valueq		{True, False, True, False}	x=1	f[1]=2	{ValueQ[x],ValueQ[y],ValueQ[f[1]],ValueQ[f[2]]}
+def_message_name		"wrong"	f::bad="wrong"	f::bad
+def_remove		f[1]	f[x_]:=2	Remove[f]	f[1]
+def_own_delayed		{x + 1, 3}	r:=x+1	{r,Block[{x=2},r]}
+def_same_twice		1	f[x_,y_]:=1	f[a_,b_]:=1	Length[DownValues[f]]
+def_literal_head		3	f[g[x_]]:=x	f[g[3]]
+def_zero_args		{0, f[1]}	f[]:=0	{f[],f[1]}
+# Increment and the like
+in_post		{3, 4}	x=3	{x++,x}
+in_pre		{4, 4}	x=3	{++x,x}
+in_dec		{3, 2, 1, 1}	x=3	{x--,x,--x,x}
+in_ops		{7, 5, 15, 5}	x=4	{x+=3,x-=2,x*=3,x/=3}
+in_indexed		2	c[a]=1	c[a]++	c[a]
+in_unset		REFUSED	y++
+in_list		{{1, 2}, {2, 3}}	v={1,2}	{v++,v}
+in_symbolic		3 + a	x=a	x+=3	x
+# Functions
+fn_slots		{3, 1}	{#1+#2,#1}&[1,2]
+fn_seq		{{1, 2, 3}, {2, 3}}	{{##},{##2}}&[1,2,3]
+fn_self		120	If[#1==1,1,#1 #0[#1-1]]&[5]
+fn_slot0		5040	Function[If[#==0,1,# #0[#-1]]][7]
+fn_nested		{3, 3}	Map[Function[{x},x+1],{2,2}]
+fn_extra_args		1	(#&)[1,2,3]
+fn_hold		Hold[1 + 1]	Function[x,Hold[x],HoldAll][1+1]
+fn_hold_slots		Hold[1 + 1]	Function[Null,Hold[#],HoldAll][1+1]
+fn_listable		{1, 4}	Function[x,x^2,Listable][{1,2}]
+fn_hold_set		5	Function[{v},v=5,HoldAll][q]	q
+fn_two		x + y	Function[{a,b},a+b][x,y]
+fn_rename		True	MatchQ[Function[{x},Function[{y},x+y]][y],Function[{_},y+_]]
+fn_inner_amp		{{1, 2}, {1, 2}}	{#,Function[{y},{#,y}][2]}&[1]/.{1,{a_,b_}}->{{1,2},{a,b}}
+fn_composition		f[g[x, y]]	(f@*g)[x,y]
+fn_right		g[f[x]]	(f/*g)[x]
+fn_identity		f	f@*Identity
+fn_operator		{1, 3}	Cases[_Integer][{1,a,3}]
+# Scoping
+sc_with_multi		3	With[{x=1},{y=x+1},x+y]
+sc_with_held		Hold[1 + 1]	With[{x:=1+1},Hold[x]]
+sc_with_unevaluated		Hold[f[4]]	With[{x=2+2},Hold[f[x]]]
+sc_with_inner_name		Hold[With[{x = 5}, x]]	With[{x=2},Hold[With[{x=5},x]]]
+sc_block_many		{1, 2, y}	x=1	f:={x,y}	{Block[{y=2},f],x}/.{{a_,b_},c_}:>{a,b,y}
+sc_block_restore		{5, 1}	x=1	{Block[{x=5},x],x}
+sc_block_throw		1	x=1	Catch[Block[{x=5},Throw[0]]]	x
+sc_block_function		{2, 1}	f[x_]:=1	{Block[{f},f[x_]:=2;f[0]],f[0]}
+sc_module_init_outer		6	x=5	Module[{x=x+1},x]
+sc_module_with_def		24	Module[{f},f[0]=1;f[n_]:=n f[n-1];f[4]]
+sc_module_static		{1, 2, 3}	Module[{n=0},next[]:=++n]	{next[],next[],next[]}
+sc_module_attr		{b, a}	Module[{f},SetAttributes[f,HoldAll];f[x_]:=Hold[x];f[1+1]]/.Hold[1+1]->{b,a}
+sc_table_outer		{{1, 2}, 7}	i=7	{Table[i,{i,2}],i}
+sc_rule_scope		Hold[2 + 1]	x=5	Hold[2]/.x_Integer:>x+1
+sc_delayed_rule_name		{a, b}	x=5	{a,b}/.x_Symbol:>x
+# Loops and jumps
+lo_do_two		{{{{{}, {1, 1}}, {1, 2}}, {2, 1}}, {2, 2}}	l={}	Do[l={l,{i,j}},{i,2},{j,2}];l
+lo_do_dep		6	n=0	Do[n++,{i,3},{j,i}];n
+lo_do_list		6	s=0	Do[s+=k,{k,{1,2,3}}];s
+lo_do_count		5	n=0	Do[n++,5];n
+lo_do_null		Null	Do[i,{i,3}]
+lo_table_two		{{11, 12, 13}, {21, 22, 23}}	Table[10i+j,{i,2},{j,3}]
+lo_table_dep		{{1}, {2, 3}, {3, 4, 5}}	Table[i+j-1,{i,3},{j,i}]
+lo_table_list		{a^2, b^2}	Table[x^2,{x,{a,b}}]
+lo_table_n		{0, 0, 0}	Table[0,3]
+lo_table_step		{1, 3, 5}	Table[i,{i,1,6,2}]
+lo_table_down		{3, 2, 1}	Table[i,{i,3,1,-1}]
+lo_table_half		{0, 1/2, 1}	Table[i,{i,0,1,1/2}]
+lo_table_sym		{a, 1 + a, 2 + a}	Table[i,{i,a,a+2}]
+lo_table_empty		{}	Table[i,{i,0}]
+lo_table_const		{x, x}	Table[x,{2}]
+lo_sum_two		18	Sum[i j,{i,2},{j,3}]
+lo_sum_dep		10	Sum[1,{i,4},{j,i}]
+lo_sum_sym		f[1] + f[2] + f[3]	Sum[f[i],{i,3}]
+lo_sum_list		a + b	Sum[x,{x,{a,b}}]
+lo_sum_empty		0	Sum[i,{i,0}]
+lo_product		720	Product[i,{i,6}]
+lo_product_empty		1	Product[i,{i,0}]
+lo_product_sym		x (1 + x) (2 + x)	Product[x+k,{k,0,2}]
+lo_while		32	n=1	While[n<20,n=2n];n
+lo_while_break		5	n=0	While[True,If[n>=5,Break[]];n++];n
+lo_for		10	For[s=0;i=1,i<=4,i++,s+=i];s
+lo_for_nobody		3	For[i=0,i<3,i++];i
+lo_for_continue		9	s=0	For[i=1,i<=5,i++,If[EvenQ[i],Continue[]];s+=i];s
+lo_table_continue		{1, Null, 3}	Table[If[i==2,Continue[]];i,{i,3}]
+lo_do_return		3	Do[If[i==3,Return[i]],{i,10}]
+lo_fn_return		2	f[x_]:=(Return[x];5)	f[2]
+lo_catch		3	Catch[Do[If[i>2,Throw[i]],{i,10}]]
+lo_catch_tag		{1, 2}	Catch[{1,Catch[Throw[{1,2},a],b]},a]
+lo_catch_fun		f[1, a]	Catch[Throw[1,a],a,f]
+lo_catch_pat		7	Catch[Throw[7,tag[2]],tag[_]]
+lo_catch_none		6	Catch[1+2+3]
+lo_throw_alone		REFUSED	Throw[1]
+lo_which_none		Null	Which[False,1]
+lo_which_open		Which[a > 1, 1, True, 2]	Which[1>2,0,a>1,1,True,2]
+lo_switch_pat		{int, list, other}	f[x_]:=Switch[x,_Integer,int,_List,list,_,other]	{f[1],f[{1}],f[a]}
+lo_switch_none		Switch[1, 2, 3]	Switch[1,2,3]
+lo_if_open		If[a > 1, b, c]	If[a>1,b,c]
+lo_if_fourth		d	If[a,b,c,d]
+lo_check		2	Check[1/0,2]
+lo_check_ok		3	Check[1+2,0]
+lo_nestwhile_like		1	n=27	While[n!=1,n=If[EvenQ[n],n/2,3n+1]];n
+# Patterns
+pa_head		{True, False}	{MatchQ[1,_Integer],MatchQ[x,_Integer]}
+pa_same_name		{True, False}	{MatchQ[f[a,a],f[x_,x_]],MatchQ[f[a,b],f[x_,x_]]}
+pa_seq		{{a}, {b, c}}	f[a,b,c]/.f[x__,y__]:>{{x},{y}}
+pa_nullseq		{{}, {a, b}}	f[a,b]/.f[x___,y___]:>{{x},{y}}
+pa_longest		{{a, b}, {c}}	f[a,b,c]/.f[Longest[x__],y__]:>{{x},{y}}
+pa_shortest		{{a}, {b, c}}	f[a,b,c]/.f[Shortest[x__],y__]:>{{x},{y}}
+pa_alternatives		{x, x, c}	{a,b,c}/.a|b->x
+pa_alt_named		{f[a], f[b], c}	{a,b,c}/.x:(a|b):>f[x]
+pa_alt_unbound		{{1}, {2}}	{g[1],h[2]}/.g[x_]|h[y_]:>{x,y}
+pa_except		{b, c}	Cases[{a,b,c},Except[a]]
+pa_except2		{a, b}	Cases[{a,1,b,x_},Except[_Pattern,_Symbol]]
+pa_repeated		{{}, {a, a}}	Cases[{{},{a,a},{a,b}},{a...}]
+pa_repeated_n		{{1, 1}, {1, 1, 1}}	Cases[{{1},{1,1},{1,1,1},{1,1,1,1}},{Repeated[1,{2,3}]}]
+pa_repeated_exact		{{x, x}}	Cases[{{x},{x,x},{x,x,x}},{Repeated[_,{2}]}]
+pa_repeated_pairs		True	MatchQ[{{a,1},{b,2}},{{_Symbol,_Integer}..}]
+pa_repeated_same		{True, False}	{MatchQ[{a,a},{x_..}],MatchQ[{a,b},{x_..}]}
+pa_optional_plus		{{x, 0}, {x, 2}}	{f[x],f[x+2]}/.f[x+b_.]:>{x,b}
+pa_optional_times		{{1, x}, {3, x}}	{f[x],f[3x]}/.f[a_. x]:>{a,x}
+pa_optional_power		{{x, 1}, {x, 3}}	{f[x],f[x^3]}/.f[x^n_.]:>{x,n}
+pa_optional_linear		{{1, 0}, {1, 3}, {2, 0}, {2, 3}}	Map[Function[e,Replace[e,a_. x+b_.:>{a,b}]],{x,x+3,2x,2x+3}]
+pa_default_arg		{{a, b}, {a, 0}}	{f[a,b],f[a]}/.f[x_,y_:0]:>{x,y}
+pa_two_defaults		{1, 2, 9}	f[x_,y_:8,z_:9]:={x,y,z}	f[1,2]
+pa_default_fun		{f[1], 7}	Default[g]=7	g[x_.]:=x	{f[1],g[]}
+pa_test		{4, 6}	Cases[{4,5,6},_?EvenQ]
+pa_test_pure		{4, 5}	Cases[{1,4,5},_?(#>2&)]
+pa_test_seq		True	MatchQ[f[2,4],f[__?EvenQ]]
+pa_condition		{{3, 1}}	Cases[{{1,2},{3,1}},{x_,y_}/;x>y]
+pa_verbatim		{x_, y}	{x_,1}/.Verbatim[1]->y
+pa_verbatim2		{z, a}	{x_,a}/.Verbatim[x_]->z
+pa_holdpattern		{b}	Cases[{Hold[1+1],b},_Symbol]
+pa_holdpattern2		Hold[2 + 3]	Hold[1+3]/.HoldPattern[1+x_]:>2+x
+pa_orderless		{b, a}	SetAttributes[f,Orderless]	f[a,1,b]/.f[1,x_,y_]:>{y,x}
+pa_orderless_seq		{True, True}	{MatchQ[{a,1},{OrderlessPatternSequence[_Integer,_Symbol]}],MatchQ[{1,a},{OrderlessPatternSequence[_Integer,_Symbol]}]}
+pa_pattern_seq		{{a, b}, {c}}	f[a,b,c]/.f[x:PatternSequence[_,_],y_]:>{{x},{y}}
+pa_flat		f[z, c]	SetAttributes[f,Flat]	f[a,b,c]/.f[a,b]->z
+pa_flat_plus		a + d	a+b+c/.b+c->d
+pa_flat_times		a d	a b c/.b c->d
+pa_flat_def		r + z	p/:p+q=r	p+q+z
+pa_names_nested		{1, h[2, 3]}	g[1,h[2,3]]/.g[x_,y:h[__]]:>{x,y}
+pa_kvp		{True, False}	{MatchQ[{a->1,b->2},KeyValuePattern[{b->_}]],MatchQ[{a->1},KeyValuePattern[{b->_}]]}
+pa_kvp_bind		{2, 1}	{a->1,b->2}/.KeyValuePattern[{b->x_,a->y_}]:>{x,y}
+pa_blank_head		{f[1], f[2, 3]}	Cases[{f[1],g[2],f[2,3]},_f]
+pa_head_pattern		{f, g}	Cases[{f[1],g[2],3},h_[_]:>h]
+pa_blankseq_head		{True, False}	{MatchQ[f[1,2],f[__Integer]],MatchQ[f[1,a],f[__Integer]]}
+pa_literal_power		{x^2, x^3}	Cases[{1,x^2,x^3,y^2},x^_]
+pa_rational_no		False	MatchQ[1/2,_Integer/_]
+pa_condition_nested		{{1, 2}, f[2, 1]}	{f[1,2],f[2,1]}/.f[x_,y_]/;x<y:>{x,y}
+pa_options		{1, 5, 7}	Options[f]={a->1,b->2}	f[x_,OptionsPattern[]]:={OptionValue[a],OptionValue[b],x}	f[7,b->5]
+pa_options_list		{3, 2}	Options[f]={a->1,b->2}	f[OptionsPattern[]]:=OptionValue[{a,b}]	f[{a->3}]
+pa_options_set		9	Options[f]={a->1}	SetOptions[f,a->9]	f[OptionsPattern[]]:=OptionValue[a]	f[]
+pa_options_inline		{4, 2}	f[OptionsPattern[{a->1,b->2}]]:={OptionValue[a],OptionValue[b]}	f[a->4]
+pa_options_first		1	Options[f]={a->0}	f[OptionsPattern[]]:=OptionValue[a]	f[a->1,a->2]
+pa_optionvalue_direct		{5, 2}	Options[f]={a->1,b->2}	{OptionValue[f,{a->5},a],OptionValue[f,{a->5},b]}
+pa_filterrules		{a -> 1}	FilterRules[{a->1,c->3},{a->0,b->0}]
+# Functions that use patterns
+fp_cases_rule		{1, 4}	Cases[{f[1],g[3],f[2]},f[x_]:>x^2]
+fp_cases_level		{1, 2, 3}	Cases[{1,{2,{3}}},_Integer,Infinity]
+fp_cases_level2		{2}	Cases[{1,{2,{3}}},_Integer,{2}]
+fp_cases_upto		{2, 1}	Cases[{{2},1,{{3}}},_Integer,2]
+fp_cases_n		{1, 2}	Cases[{1,a,2,3},_Integer,{1},2]
+fp_cases_post		{x, x^2, f[x^2]}	Cases[{f[x^2]},x|x^2|_f,Infinity]
+fp_cases_heads		{f}	Cases[f[1],f,{1},Heads->True]
+fp_cases_neg		{a, b, 2}	Cases[{a,b^2},_Symbol|_Integer,{-1}]
+fp_cases_expr		{x^2, x^3}	Cases[1+x^2+x^3+y,x^_]
+fp_count		3	Count[{a,b,a,a},a]
+fp_count_level		2	Count[{{1},{2}},_Integer,{2}]
+fp_position		{{1}, {3, 1}}	Position[{a,b,{a}},a]
+fp_position_head		{{0}}	Position[f[x],f]
+fp_position_level		{{1}}	Position[{a,{a}},a,{1}]
+fp_position_power		{{1, 1}, {3, 1}}	Position[{x^2,y,x^3},x]
+fp_position_n		{{1}}	Position[{a,a,a},a,{1},1]
+fp_position_root		{{}}	Position[f[1],f[1]]
+fp_delete		{a, b}	DeleteCases[{1,a,2,b},_Integer]
+fp_delete_level		{{a}, b}	DeleteCases[{{1,a},b,2},_Integer,2]
+fp_delete_n		{a, 2}	DeleteCases[{1,a,2},_Integer,{1},1]
+fp_delete_expr		f[b]	DeleteCases[f[a,b,a],a]
+fp_freeq		{True, False, False}	{FreeQ[x^2,y],FreeQ[x^2,x],FreeQ[x^2,Power]}
+fp_freeq_level		True	FreeQ[{{a}},a,{1}]
+fp_member		{True, False, True}	{MemberQ[{1,2},2],MemberQ[{{1},2},1],MemberQ[{{1},2},1,2]}
+fp_member_pat		True	MemberQ[{x^2,y},x^_]
+fp_first		{2, "none"}	{FirstCase[{a,2,3},_Integer],FirstCase[{a},_Integer,"none"]}
+fp_first_missing		Missing["NotFound"]	FirstCase[{a},_Integer]
+fp_firstpos		{2, 1}	FirstPosition[{a,{b}},b]
+fp_select_op		{1, 2}	DeleteCases[_Symbol][{1,a,2}]
+fp_replaceall_first		{b, b}	{a,a}/.{a->b,a->c}
+fp_replaceall_lists		{{1, 2}, {3, 4}}	{x,y}/.{{x->1,y->2},{x->3,y->4}}
+fp_replaceall_heads		g[g[1]]	f[f[1]]/.f->g
+fp_replaceall_outer		{z}	{f[f[a]]}/.f[_]->z
+fp_replaceall_noinner		g[f[a]]	f[f[a]]/.f[x_]:>g[x]
+fp_replaceall_cond		{1, 2, x}	{1,2,-3}/.n_/;n<0->x
+fp_replaceall_delayed		{2, 3}	{1,2}/.n_Integer:>n+1
+fp_repeated		7	f[f[7]]//.f[x_]:>x
+fp_repeated_sort		{1, 2, 3}	{3,1,2}//.{a___,b_,c_,d___}/;b>c:>{a,c,b,d}
+fp_repeated_log		log[a] + log[b] + log[c]	log[a b c]//.log[x_ y_]:>log[x]+log[y]
+fp_replace_whole		{x, {1, y}}	{Replace[1,1->x],Replace[{1,y},1->x]}
+fp_replace_level		{x, {1}}	Replace[{1,{1}},1->x,{1}]
+fp_replace_all_levels		{x, {x}}	Replace[{1,{1}},1->x,Infinity]
+fp_replace_inner_first		g[f[a]]	Replace[f[f[a]],f[x_]:>g[x]]
+fp_replace_inside		g[g[a]]	Replace[f[f[a]],f[x_]:>g[x],All]
+fp_replacelist		{{{a}, {b, c}}, {{a, b}, {c}}}	ReplaceList[{a,b,c},{x__,y__}:>{{x},{y}}]
+fp_replacelist_n		{{a, b}}	ReplaceList[{a,b,c},{___,x_,y_,___}:>{x,y},1]
+fp_replacelist_orderless		{{a, b, c}, {b, a, c}, {c, a, b}}	SetAttributes[f,Orderless]	ReplaceList[f[a,b,c],f[x_,y__]:>{x,y}]
+fp_replacelist_none		{}	ReplaceList[a,b->c]
+fp_replacelist_rules		{b, c}	ReplaceList[a,{a->b,a->c,d->e}]
+fp_dispatch		{1, 2}	{a,b}/.Dispatch[{a->1,b->2}]
+fp_matchq_op		{True, False}	{MatchQ[_Integer][1],MatchQ[_Integer][a]}
+fp_rule_module		{3, 3}	{f[1],f[1]}/.f[x_]:>Module[{y=2},x+y]
+fp_rule_module_cond		{9, f[1]}	{f[3],f[1]}/.f[x_]:>Module[{u=x^2},u/;u>4]
+# Held expressions
+he_hold		Hold[1 + 1, 2 + 2]	Hold[1+1,2+2]
+he_complete		HoldComplete[Sequence[1, 2]]	HoldComplete[Sequence[1,2]]
+he_holdseq		Hold[1, 2]	Hold[Sequence[1,2]]
+he_release		{2, Hold[3 + 3]}	{ReleaseHold[Hold[1+1]],ReleaseHold[Hold[Hold[3+3]]]}
+he_release_many		{1, 2}	{ReleaseHold[Hold[1,2]]}
+he_uneval		{3, 6}	f[x_]:=Length[Unevaluated[x]]	{Length[Unevaluated[1+2+3]],1+2+3}
+he_replace_held		Hold[2 + 2]	Hold[1+1]/.HoldPattern[1]->2
+he_replace_in_hold		Hold[x + 2]	Hold[x+1]/.n_Integer:>2
+he_holdform		HoldForm[1 + 1]	HoldForm[1+1]
+he_matchq_hold		True	MatchQ[Hold[1+1],Hold[_Plus]]
+he_extract		Hold[a, b]	a=1;b=2	Hold[a,b]
+he_evaluate_deep		Hold[f[Evaluate[1 + 1]]]	Hold[f[Evaluate[1+1]]]
+he_attr_uneval		f[Unevaluated[1 + 1]]	f[Unevaluated[1+1]]
+he_seq_def		{1, 2, 3}	f[x__]:={x}	f[Sequence[1,2],3]
+he_nothing_in_seq		f[]	f[Sequence[]]
+he_unsame		{True, False}	{a=!=b,a=!=a}
+he_trueq		{False, True, False}	{TrueQ[a],TrueQ[1<2],TrueQ[1>2]}
+he_head		{Plus, Integer, Symbol, f, f[1]}	{Head[a+b],Head[1],Head[a],Head[f[x]],Head[f[1][2]]}
+he_atomq		{True, True, False}	{AtomQ[a],AtomQ[1/2],AtomQ[f[1]]}

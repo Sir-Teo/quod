@@ -25,8 +25,9 @@ fn last(inputs: &[&str]) -> Result<Expr, String> {
     }
     out
 }
-const FILES: [&str; 4] = [
+const FILES: [&str; 5] = [
     include_str!("semantics/language.tsv"),
+    include_str!("semantics/wolfram.tsv"),
     include_str!("semantics/data.tsv"),
     include_str!("semantics/arithmetic.tsv"),
     include_str!("semantics/assume.tsv"),
@@ -61,5 +62,5 @@ fn cases() {
     println!("{done} cases pass, {waiting} wait for later work");
     assert!(wrong.is_empty() && early.is_empty(), "\n{}", [wrong, early].concat().join("\n"));
     // Cases are added, never dropped.
-    assert!(done + waiting >= 270, "only {} cases are left", done + waiting);
+    assert!(done + waiting >= 540, "only {} cases are left", done + waiting);
 }

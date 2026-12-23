@@ -188,7 +188,7 @@ pub(crate) fn lambda(f: &Expr, given: usize) -> Option<Lambda> {
         [body] | [_, body, _] if numbered(f) => {
             // #1, #2, ... ## stay as they are where an inner function owns them.
             let n = given as u32;
-            let b = holes(body, n);
+            let b = holes(body, n, f);
             let mut next = n;
             Some(Lambda { params: n, slots: 0, body: scopes(&b, &[], &mut next) }).map(|l| Lambda { slots: next, ..l })
         }
@@ -205,13 +205,15 @@ pub(crate) fn lambda(f: &Expr, given: usize) -> Option<Lambda> {
         _ => None,
     }
 }
-fn holes(e: &Expr, n: u32) -> Expr {
+/// Slots for `#1` and `##`; `#0` is the function `f` itself.
+fn holes(e: &Expr, n: u32, f: &Expr) -> Expr {
     if e.flags() & quod_expr::flag::SLOT == 0 {
         return e.clone();
     }
     match (e.head_sym(), e.args()) {
         (Some(sym::SLOT), [k]) => match k.as_i64() {
             Some(k) if k >= 1 && k <= n as i64 => Expr::local(k as u32 - 1),
+            Some(0) => f.clone(),
             _ => e.clone(),
         },
         (Some(sym::SLOT_SEQ), [k]) => match k.as_i64() {
@@ -220,7 +222,7 @@ fn holes(e: &Expr, n: u32) -> Expr {
         },
         (Some(sym::FUNCTION), _) if numbered(e) => e.clone(),
         _ => match e.node() {
-            Node::Fn(h, a) => Expr::apply(holes(h, n), a.iter().map(|x| holes(x, n)).collect()),
+            Node::Fn(h, a) => Expr::apply(holes(h, n, f), a.iter().map(|x| holes(x, n, f)).collect()),
             _ => e.clone(),
         },
     }

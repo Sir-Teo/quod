@@ -110,6 +110,13 @@ impl Kernel {
         if self.overtaken(base) {
             out = out.map(|o| if let Out::Done(v) = o { Out::Eval(v) } else { o });
         }
+        if let Ok(Out::Done(v)) = &out {
+            let lost = |v: &Expr| v.is(sym::COMPLEX_INFINITY) || v.is(sym::INDETERMINATE);
+            if lost(v) && !self.vals[base..].iter().any(lost) {
+                // `Check` hears of 1/0, though it has a value.
+                self.cx.noted = self.cx.noted.wrapping_add(1);
+            }
+        }
         let p = self.drop_args(base);
         if let Some(p) = proof.filter(|_| out.is_ok()) {
             self.push(Frame::Proof(p))?;

@@ -57,7 +57,10 @@ impl Kernel {
                 k.cx.spend(64)?;
                 let [l, r] = x.args() else { return k.cx.refuse(Kind::Input, format!("{} is not a rule such as x -> 2", x.text(60).0)) };
                 if k.is_literal(l) && r.head_sym() != Some(sym::CONDITION) && lower::late(r).is_none() {
-                    s.lits.entry(l.clone()).or_insert(i);
+                    // A second rule for the same thing matters only to `ReplaceList`.
+                    if *s.lits.entry(l.clone()).or_insert(i) != i {
+                        s.any.push(i);
+                    }
                     s.rules.push(Arc::new(Rule {
                         lhs: l.clone(), prog: Arc::new(k.program(&Expr::fn1(sym::VERBATIM, l.clone()))), simple: None, rhs: r.clone(), cond: None, slots: 0, prov: Prov::NONE, age: 0, late: false, shown: (l.clone(), r.clone()),
                     }));
