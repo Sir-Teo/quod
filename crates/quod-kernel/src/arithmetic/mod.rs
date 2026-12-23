@@ -25,6 +25,15 @@ const FUNCTIONS: &[Function] = &[
     f("Cos", "the cosine").args(1, 1).derivative(&["-Sin[#]&"]).numeric(&quod_code::COS).run(Exact, |_, a| Ok(if a[0].is_int(0) { Out::Done(Expr::from(1)) } else { Out::Same })),
     f("Log", "the natural logarithm").args(1, 1).derivative(&["1/#&"]).numeric(&quod_code::LOG).domain("# != 0 &").run(Exact, |_, a| Ok(if a[0].is_int(1) { Out::Done(Expr::from(0)) } else { Out::Same })),
     f("Exp", "Exp[x] is E^x").args(1, 1).derivative(&["Exp[#]&"]).numeric(&quod_code::EXP).run(Exact, exp).examples(&[("Exp[0]", "1")]),
+    f("PrimeQ", "is it a prime number?").args(1, 1).run(Exact, |cx, a| {
+        let Some(n) = a[0].as_int().map(|n| n.abs()) else { return Ok(Out::Done(Expr::bool(false))) };
+        let p = quod_num::prime::is_prime(&n);
+        cx.spend(1)?;
+        if p == Some(true) && !quod_num::prime::is_provable_range(&n) {
+            cx.rests_on(crate::Basis::Sampled);
+        }
+        p.map_or_else(|| cx.refuse(crate::Kind::Budget, "Whether this number is prime could not be found out"), |p| Ok(Out::Done(Expr::bool(p))))
+    }),
     f("EvenQ", "is it an even number?").args(1, 1).run(Exact, |_, a| Ok(Out::Done(Expr::bool(a[0].as_int().is_some_and(|n| n.is_even()))))),
     f("Simplify", "writes a quotient in lowest terms").args(1, 1).search(simplify, |a, v, claim| *claim == Expr::fn2(sym::EQUAL, a[0].clone(), v.clone())),
     f("Integrate", "an antiderivative of a polynomial").args(2, 2).search(integrate, |a, v, claim| {
