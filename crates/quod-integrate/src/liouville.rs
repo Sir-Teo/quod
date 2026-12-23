@@ -279,7 +279,7 @@ fn curve(t: &Tower, f: &Elem, y: usize, on: &[bool]) -> R<Option<String>> {
     if r.n.gcd(&r.n.derivative(0)).as_constant().is_none() {
         return Ok(None);
     }
-    if n < 3 || n > 12 || (0..on.len()).any(|i| on[i] && t.g[i].cst && !t.is_alg(i)) {
+    if !(3..=12).contains(&n) || (0..on.len()).any(|i| on[i] && t.g[i].cst && !t.is_alg(i)) {
         return Ok(None);
     }
     let cs = f.n.coeffs(y);

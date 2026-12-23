@@ -134,7 +134,13 @@ fn drop_consts(e: &Expr, x: &Expr) -> Expr {
 /// Tidy an antiderivative. `sign` tells the sign of a real quantity when it is the same at
 /// every sample point. Terms may change by (locally) constant amounts.
 pub fn finish(e: &Expr, x: &Expr, sign: &dyn Fn(&Expr) -> Option<f64>) -> Expr {
-    let e = tidy(&drop_consts(e, x));
+    let joined = map(e, &|t| {
+        let [_, k] = t.args_of("Power")? else { return None };
+        let whole = k.args_of("Plus").filter(|a| a.iter().any(|u| u.any(&mut |w| w.args_of("Power").is_some_and(|p| p[1].as_rat().is_some_and(|r| r.is_neg())))))?;
+        let r = crate::search::proper(k, x).filter(|r| whole.len() > 1 && r.leaves() < k.leaves())?;
+        Some(pow(&t.args()[0], &r))
+    });
+    let e = tidy(&drop_consts(&joined, x));
     drop_consts(&logs(&e, x, sign), x)
 }
 /// Rational content of a sum, with the sign of its first term.

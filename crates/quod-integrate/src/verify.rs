@@ -175,7 +175,13 @@ pub fn jumps(big: &Expr, x: &Expr, f: &Expr, env: &Env) -> Vec<f64> {
                         let Some(w) = at(big, mid) else { ok = false; break };
                         if w.sub(a2).abs() > b2.sub(w).abs() { (r2, b2) = (mid, w) } else { (l, a2) = (mid, w) }
                     }
-                    if ok && b2.sub(a2).abs() > 0.1 && at(f, (l + r2) / 2.0).is_some_and(|w| w.abs() < 1e4) {
+                    // rounding noise shows on each side of the step as well
+                    let wobble = |s: f64| match (at(big, l + s), at(big, l + 2.0 * s)) {
+                        (Some(p), Some(q)) => p.sub(q).abs(),
+                        _ => 0.0,
+                    };
+                    let noise = wobble(1e-5).max(wobble(-1e-5));
+                    if ok && b2.sub(a2).abs() > 20.0 * noise && b2.sub(a2).abs() > 0.1 && at(f, (l + r2) / 2.0).is_some_and(|w| w.abs() < 1e4) {
                         out.push((l + r2) / 2.0);
                     }
                 }

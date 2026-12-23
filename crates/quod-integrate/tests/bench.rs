@@ -81,6 +81,9 @@ fn table() {
                 non += 1;
                 let mut note = String::new();
                 if kind == 'E' { bad += 1; note += "WRONG: denies elementary " }
+                if let Some(a) = &special_form {
+                    if !a.conditions.is_empty() { note += &format!("cond {} ", a.conditions.iter().map(|c| c.to_string()).collect::<Vec<_>>().join(" && ")) }
+                }
                 ("non-elem", special_form.map_or("(no special form)".into(), |a| a.antiderivative.to_string()), note)
             }
             Ok(Outcome::GaveUp { reason }) => { gave += 1; ("gave-up", reason, String::new()) }

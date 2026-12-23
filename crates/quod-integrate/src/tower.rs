@@ -333,7 +333,9 @@ impl Tower {
         if work > 30_000 {
             return Err(Stop::Budget);
         }
-        self.fuel.spend(work * 40)?;
+        // long coefficients make every step dearer, and they grow on the way
+        let words = |p: &Poly| p.terms().map(|(_, c)| c.num().bits() + c.den().bits()).max().unwrap_or(0) as usize / 64 + 1;
+        self.fuel.spend(work * 40 * words(a).max(words(b)))?;
         Ok(a.gcd(b))
     }
     pub fn make(&self, n: Poly, d: Poly) -> R<Elem> {

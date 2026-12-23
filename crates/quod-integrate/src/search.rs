@@ -13,6 +13,9 @@ use quod_num::Rat;
 use quod_poly::Poly;
 use std::rc::Rc;
 
+pub const TABLE: &str = "the table of basic integrals";
+const RISCH: &str = "the parallel Risch method";
+
 #[derive(Clone)]
 pub struct State {
     pub g: Expr,
@@ -23,11 +26,13 @@ pub struct State {
     pub acc: Expr,
     pub samples: Rc<Vec<Env>>,
     pub how: Vec<String>,
+    names: Rc<Vec<Expr>>,
 }
 pub struct Hit {
     pub f: Expr,
     pub conditions: Vec<Expr>,
     pub how: Vec<String>,
+    pub by: &'static str,
 }
 pub struct Search<'a> {
     pub x: Expr,
@@ -67,15 +72,14 @@ impl<'a> Search<'a> {
         self.fresh += 1;
         s(&format!("u\u{1}{}", self.fresh))
     }
-    fn emit(&mut self, st: &State, f: Found) -> bool {
+    fn emit(&mut self, st: &State, f: Found, by: &'static str) -> bool {
         let g = add(&st.acc, &subst(&f.f, &st.var, &st.back));
-        if std::env::var("DBG").is_ok() { println!("#   hit {g}"); }
-        (self.accept)(Hit { f: g, conditions: f.conditions, how: st.how.clone() })
+        (self.accept)(Hit { f: g, conditions: f.conditions, how: st.how.clone(), by })
     }
     /// Work outwards from f, easiest field first. Returns true if an answer was accepted.
     pub fn run(&mut self, f: &Expr, samples: Rc<Vec<Env>>) -> bool {
         let x = self.x.clone();
-        let st = State { g: f.clone(), var: x.clone(), back: x.clone(), acc: i(0), samples, how: vec![] };
+        let st = State { g: f.clone(), var: x.clone(), back: x.clone(), acc: i(0), samples, how: vec![], names: letters(f) };
         // sin(a x + b): make the angle itself the variable
         let mut shift = None;
         f.any(&mut |t| {
@@ -94,6 +98,7 @@ impl<'a> Search<'a> {
             let phi = div(&sub(&u, &b), &a);
             open.extend(self.change(&st, f, &phi, &u, &w, "substitute").map(|s| (0, s)));
         }
+        open.extend(self.inner(&st).into_iter().map(|s| (0, s)));
         open.push((1, st));
         let mut done: Vec<(Tower, Elem, State)> = vec![];
         let mut steps = 0;
@@ -102,35 +107,38 @@ impl<'a> Search<'a> {
             let k = (0..open.len()).min_by_key(|&k| open[k].0).unwrap();
             let (_, st) = open.swap_remove(k);
             steps += 1;
+            if let Some(r) = direct(&st.g, &st.var) {
+                if self.emit(&st, Found { f: r, conditions: vec![] }, TABLE) {
+                    return true;
+                }
+            }
             let Ok((mut t, es)) = Tower::build(&[st.g.clone()], &st.var, st.samples.clone(), self.fuel.clone()) else { continue };
             t.note_logands(&st.g);
             let fe = es[0].clone();
-            if std::env::var("DBG").is_ok() { println!("# {} ms state {} = {} var {} back {} fuel {} [{}]", T0.with(|t| t.elapsed().as_millis()), st.g, t.expr(&fe), st.var, st.back, self.fuel.left(), st.how.join("; ")); }
             if fe.is_zero() {
-                if self.emit(&st, Found { f: i(0), conditions: vec![] }) {
+                if self.emit(&st, Found { f: i(0), conditions: vec![] }, "nothing left to integrate") {
                     return true;
                 }
                 continue;
             }
             if self.impossible.is_none() {
                 if let Ok(Some(r)) = liouville::prove(&t, &fe) {
-                    self.impossible = Some(r);
+                    self.impossible = Some(told(&st, &x, r));
                 }
             }
             if let (true, Some(r)) = (hyper.is_none(), liouville::chebyshev(&st.g, &st.var)) {
-                self.impossible.get_or_insert(r);
+                self.impossible.get_or_insert(told(&st, &x, r));
                 hyper = crate::special::binomial(&st.g, &st.var).map(|f| (f, st.clone()));
             }
             if self.impossible.is_none() {
                 let r = attempt(&mut t, &fe, &Options { excess: 1, extra_den: 0, specials: false }, &mut false);
-                if std::env::var("DBG").is_ok() { println!("#   attempt {}", match &r { Ok(Some(_)) => "ok", Ok(None) => "none", Err(Stop::Budget) => "budget", _ => "err" }); }
                 if let Ok(Some(r)) = r {
-                    if self.emit(&st, r) {
+                    if self.emit(&st, r, RISCH) {
                         return true;
                     }
                 }
                 if let Ok(Some(r)) = crate::rational::integrate(&mut t, &fe) {
-                    if self.emit(&st, Found { f: r, conditions: vec![] }) {
+                    if self.emit(&st, Found { f: r, conditions: vec![] }, "partial fractions and logarithms of the roots") {
                         return true;
                     }
                 }
@@ -148,7 +156,6 @@ impl<'a> Search<'a> {
                     // what is left after parts is usually the point of doing them
                     let bonus = if next.how.last().is_some_and(|h| h.starts_with("integrate by parts")) { 12 } else { 0 };
                     let c = (cost(&t2, &e2[0]) + 2 * next.how.len()).saturating_sub(bonus);
-                    if std::env::var("DBG").is_ok() { println!("#  move {c} {} {g}", next.how.last().unwrap()); }
                     if c < 90 {
                         open.push((c, State { g, ..next }));
                     }
@@ -161,7 +168,7 @@ impl<'a> Search<'a> {
         if self.impossible.is_none() {
             for (t, fe, st) in done.iter_mut().take(6) {
                 if let Ok(Some(r)) = attempt(t, fe, &Options { excess: 2, extra_den: 1, specials: false }, &mut false) {
-                    if self.emit(st, r) {
+                    if self.emit(st, r, RISCH) {
                         return true;
                     }
                 }
@@ -170,16 +177,67 @@ impl<'a> Search<'a> {
         for o in [Options { excess: 1, extra_den: 0, specials: true }, Options { excess: 2, extra_den: 0, specials: true }] {
             for (t, fe, st) in done.iter_mut().take(12) {
                 if let Ok(Some(r)) = attempt(t, fe, &o, &mut false) {
-                    if self.emit(st, r) {
+                    if self.emit(st, r, RISCH) {
                         return true;
                     }
                 }
             }
         }
         if let Some((f, st)) = hyper {
-            return self.emit(&st, Found { f, conditions: vec![] });
+            return self.emit(&st, Found { f, conditions: vec![] }, "the hypergeometric series");
         }
         false
+    }
+    /// Substitutions u = g(x) read off the integrand: g is the argument of a function or the
+    /// base of a power, and f/g' depends on x only through g.
+    fn inner(&mut self, st: &State) -> Vec<State> {
+        let x = st.var.clone();
+        let mut gs: Vec<Expr> = vec![];
+        st.g.any(&mut |t| {
+            for a in t.args() {
+                if t.head_name() != Some("Plus") && t.head_name() != Some("Times") && a.contains(&x) && (a.args_of("Plus").is_some() || a.args_of("Times").is_some()) && !gs.contains(a) && linear(a, &x).is_none() {
+                    gs.push(a.clone());
+                }
+            }
+            false
+        });
+        gs.sort_by_key(|g| std::cmp::Reverse(g.leaves()));
+        let mut out = vec![];
+        for g in gs.iter().take(8) {
+            let u = self.var();
+            let Some(dg) = diff(g, &x) else { continue };
+            let pts: Vec<Env> = st.samples.iter().filter_map(|p| num::real(g, p).map(|v| p.iter().cloned().chain([(u.clone(), v)]).collect())).collect();
+            if pts.len() < 2 {
+                continue;
+            }
+            // most candidates fail, and three points show it
+            let h = div(&subst(&st.g, g, &u), &dg);
+            let moved = |p: &Env, k: f64| -> Env { p.iter().map(|q| if q.0 == x { (q.0.clone(), q.1 + k) } else { q.clone() }).collect() };
+            let same = |p: &Env| match (num::eval(&h, p), num::eval(&h, &moved(p, 0.0137))) {
+                (Some(a), Some(b)) if a.finite() && b.finite() => a.sub(b).abs() <= 1e-6 * (a.abs() + b.abs()),
+                _ => true,
+            };
+            if !pts.iter().take(5).all(same) {
+                continue;
+            }
+            let Ok((t, es)) = Tower::build(&[h], &x, Rc::new(pts.clone()), self.fuel.clone()) else { continue };
+            let on = t.support(&[&es[0]]);
+            if on[0] || (1..on.len()).any(|i| on[i] && !t.g[i].cst) {
+                continue;
+            }
+            let mut how = st.how.clone();
+            how.push(format!("substitute {}", named(st, &self.x, g)));
+            out.push(State {
+                g: t.expr(&es[0]),
+                var: u,
+                back: subst(g, &st.var, &st.back),
+                acc: st.acc.clone(),
+                samples: Rc::new(pts.into_iter().map(|p| p.into_iter().filter(|q| q.0 != x).collect()).collect()),
+                how,
+                names: st.names.clone(),
+            });
+        }
+        out
     }
     /// Record an integrand, whatever its variable is called; false if it was there already.
     fn new_state(&mut self, g: &Expr, var: &Expr) -> bool {
@@ -222,6 +280,7 @@ impl<'a> Search<'a> {
             acc: st.acc.clone(),
             samples: Rc::new(pts),
             how,
+            names: st.names.clone(),
         })
     }
     fn moves(&mut self, t: &Tower, fe: &Elem, st: &State) -> Vec<State> {
@@ -302,6 +361,28 @@ impl<'a> Search<'a> {
                 }
             }
         }
+        // --- x^m (a + b x^n)^p with (m+1)/n + p an integer: u^s = b + a x^-n
+        if let Some((c, m, p, (a, n1), (b, n2))) = liouville::binomial_form(&st.g, &x) {
+            let m = m + &n1 * &p;
+            let n = n2 - n1;
+            let k = (m + Rat::one()) / &n + &p;
+            if let (false, true, Some(sd)) = (p.is_int(), k.is_int(), p.den().to_i64().filter(|s| *s <= 8)) {
+                let u = self.var();
+                let (ae, be) = (Expr::rat(a), Expr::rat(b));
+                let w = sub(&powi(&u, sd), &be);
+                let xn = div(&ae, &w);
+                let ng = times(vec![
+                    c,
+                    Expr::rat(-n.recip()),
+                    pow(&xn, &Expr::rat(k - Rat::one())),
+                    pow(&u, &Expr::rat(&p * &Rat::from(sd) + Rat::from(sd - 1))),
+                    times(vec![ae.clone(), i(sd), powi(&w, -2)]),
+                ]);
+                let phi = pow(&xn, &Expr::rat(n.recip()));
+                let back = pow(&add(&be, &mul(&ae, &pow(&x, &Expr::rat(-&n)))), &q(1, sd));
+                out.extend(self.finish(st, ng, &phi, &u, &back, "substitute"));
+            }
+        }
         // --- one angle: tangent, sine, cosine, half-angle tangent
         for &i0 in &live {
             let ang = match &t.g[i0].kind {
@@ -368,6 +449,7 @@ impl<'a> Search<'a> {
                     acc: st.acc.clone(),
                     samples: Rc::new(pts),
                     how,
+                    names: st.names.clone(),
                 });
             }
         }
@@ -487,7 +569,6 @@ impl<'a> Search<'a> {
             let Ok(h) = t.make(cs[0].clone(), fe.d.clone()) else { continue };
             let Ok((mut t2, e2)) = Tower::build(&[t.expr(&a)], &st.var, st.samples.clone(), self.fuel.clone()) else { continue };
             let r = attempt(&mut t2, &e2[0], &Options { excess: 1, extra_den: 0, specials: false }, &mut false);
-            if std::env::var("DBG").is_ok() { println!("#  parts {} : {:?}", t.expr(&a), r.as_ref().ok().map(|r| r.as_ref().map(|r| r.f.to_string()))); }
             let Ok(Some(r)) = r else { continue };
             if has(&r.f, &["Log", "ArcTan"]) && live.len() > 3 {
                 continue;
@@ -532,11 +613,25 @@ fn merged_roots(t: &Tower, f: &Elem, samples: &[Env]) -> Option<Expr> {
     if e.any(&mut |u| *u == t.g[a].expr) { None } else { Some(e) }
 }
 /// "substitute v = u^2" at depth 1, and so on.
-const NAMES: [&str; 8] = ["", "u", "v", "w", "p", "q", "r", "s"];
+/// Letters for the substitutions, skipping those the integrand uses itself.
+fn letters(f: &Expr) -> Rc<Vec<Expr>> {
+    let used = f.variables();
+    let all = ["u", "v", "w", "p", "q", "r", "s", "t", "y", "z"].map(s).into_iter().filter(|l| !used.contains(l));
+    let more = (1..=8).map(|k| s(&format!("u{k}")));
+    Rc::new(std::iter::once(i(0)).chain(all.chain(more).take(8)).collect())
+}
 fn named(st: &State, orig: &Expr, e: &Expr) -> String {
     let d = st.how.iter().filter(|h| h.contains('=')).count().min(6);
-    let old = if d == 0 { orig.clone() } else { s(NAMES[d]) };
-    format!("{} = {}", NAMES[d + 1], subst(e, &st.var, &old))
+    let old = if d == 0 { orig.clone() } else { st.names[d].clone() };
+    format!("{} = {}", st.names[d + 1], subst(e, &st.var, &old))
+}
+/// A reason in the letters shown to the reader.
+fn told(st: &State, orig: &Expr, r: String) -> String {
+    if st.var == *orig {
+        return r;
+    }
+    let d = st.how.iter().filter(|h| h.contains('=')).count().min(6);
+    format!("With {}: {}", st.how.join("; "), r.replace(&st.var.to_string(), &st.names[d].to_string()))
 }
 /// (a, b) with e = a x + b.
 pub fn linear(e: &Expr, x: &Expr) -> Option<(Expr, Expr)> {
@@ -546,6 +641,45 @@ pub fn linear(e: &Expr, x: &Expr) -> Option<(Expr, Expr)> {
     }
     let b = subst(e, x, &i(0));
     Some((a, b))
+}
+/// A rational function of x with rational coefficients as polynomial plus proper fraction.
+pub fn proper(e: &Expr, x: &Expr) -> Option<Expr> {
+    let (t, es) = Tower::build(&[e.clone()], x, Rc::new(vec![]), Fuel::new(200_000)).ok()?;
+    let (n, d) = (&es[0].n, &es[0].d);
+    if d.is_one() || (1..n.nvars().max(d.nvars())).any(|i| es[0].has(i)) {
+        return None;
+    }
+    let (q, r) = n.divrem_uni(d, 0);
+    Some(add(&t.poly_expr(&q), &div(&t.poly_expr(&r), &t.poly_expr(d))))
+}
+/// c (a x + b)^r and c E^(a x + b), with numbers for r, a, b and c, and sums of these.
+fn direct(e: &Expr, x: &Expr) -> Option<Expr> {
+    if let Some(ts) = e.args_of("Plus") {
+        return ts.iter().map(|t| direct(t, x)).collect::<Option<Vec<_>>>().map(plus);
+    }
+    if !e.contains(x) {
+        return Some(mul(e, x));
+    }
+    let mut hot = None;
+    for t in e.args_of("Times").map_or(vec![e.clone()], |a| a.to_vec()) {
+        if t.contains(x) && hot.replace(t).is_some() {
+            return None;
+        }
+    }
+    let (b, k) = hot?.base_exp();
+    if let Some(r) = k.as_rat() {
+        let (a, _) = linear(&b, x)?;
+        let r1 = r + Rat::one();
+        if a.as_rat().is_none() {
+            return None;
+        }
+        if r1.is_zero() {
+            return Some(times(vec![e.clone(), b.clone(), powi(&a, -1), log(&b)]));
+        }
+        return Some(times(vec![e.clone(), b, powi(&a, -1), Expr::rat(r1.recip())]));
+    }
+    let (a, _) = linear(&k, x).filter(|l| b.is_sym("E") && l.0.as_rat().is_some())?;
+    Some(div(e, &a))
 }
 struct Cf(Vec<Expr>);
 impl Cf {
@@ -564,8 +698,5 @@ fn numden(e: &Expr, x: &Expr) -> Option<(Cf, Cf)> {
         return None;
     }
     let f = |p: &Poly| Cf(p.coeffs(0).iter().map(|c| t.poly_expr(c)).collect());
-    let _ = Rat::one();
     Some((f(&es[0].n), f(&es[0].d)))
 }
-
-thread_local!(static T0: std::time::Instant = std::time::Instant::now());

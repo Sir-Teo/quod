@@ -443,7 +443,7 @@ fn pell_units(t: &mut Tower, g: &mut Gather, on: &[bool], facs: &[Poly]) -> R<()
         let [v] = vs[..] else { continue };
         let Some(p) = r.n.univariate(v).filter(|_| r.d.is_one()) else { continue };
         let n = p.len() - 1;
-        if n < 3 || n > 12 {
+        if !(3..=12).contains(&n) {
             continue;
         }
         let ve = Elem::var(v);
@@ -531,18 +531,22 @@ fn place_units(t: &mut Tower, g: &mut Gather, on: &[bool], facs: &[Poly]) -> R<(
                     qs.push(lin[a].mul(lin[b]));
                 }
             }
+            // a single rational point, when its class has finite order
+            qs.extend(lin.iter().map(|l| (**l).clone()));
         }
-        for q in qs.iter().take(6) {
+        for q in qs.iter().take(8) {
+            let dq = q.degree(v) as usize;
             t.fuel.spend(2000)?;
             let rem = |a: &Poly, q: &Poly| a.divrem_uni(q, v).1;
-            let c = q.univariate(v).unwrap();
+            let mut c = q.univariate(v).unwrap();
+            c.resize(3, Rat::zero());
             let half = Rat::frac(1, 2);
             // sd = 2 c2 v + c1 is a square root of the discriminant modulo q
             let d = &c[1] * &c[1] - &(&c[0] * &c[2]) * &Rat::from(4);
             let sd = Poly::from_univariate(&[c[1].clone(), &c[2] * &Rat::from(2)], v);
             let pq = rem(p, q).univariate(v).unwrap_or_default();
             let get = |k: usize| pq.get(k).cloned().unwrap_or(Rat::zero());
-            let be = get(1) / (&c[2] * &Rat::from(2));
+            let be = if dq == 1 { Rat::zero() } else { get(1) / (&c[2] * &Rat::from(2)) };
             let al = get(0) - &be * &c[1];
             let nn = &al * &al - &d * &(&be * &be);
             // candidates (sigma, rho) with sigma p = rho^2 mod q
@@ -550,7 +554,9 @@ fn place_units(t: &mut Tower, g: &mut Gather, on: &[bool], facs: &[Poly]) -> R<(
             let mut own = vec![];
             if be.is_zero() {
                 sr.push((Elem::rat(al.clone()), Elem::rat(al.clone())));
-                sr.push((Elem::rat(&al * &d), Elem::poly(sd.scale(&al))));
+                if dq == 2 {
+                    sr.push((Elem::rat(&al * &d), Elem::poly(sd.scale(&al))));
+                }
             } else {
                 let (s, o) = sqrt_of(t, &Elem::rat(nn))?;
                 own = o;
@@ -573,13 +579,16 @@ fn place_units(t: &mut Tower, g: &mut Gather, on: &[bool], facs: &[Poly]) -> R<(
                     let (Some(s0), Some(_)) = (si.as_rat(), rho.d.as_constant()) else { continue };
                     let sp = p.scale(&s0);
                     let mut found = None;
-                    for n in m..=(6 + m / 2) {
+                    let dp = p.degree(v) as usize;
+                    let range = if dq == 2 { m..=(6 + m / 2) } else { dp..=(10 + m) };
+                    for n in range {
                         t.fuel.spend(300 * n * n)?;
+                        let (all, top) = (dq * n, (dq * n - dp) / 2);
                         let qn = q.pow(n as u32);
                         // Hensel: rho^2 = s0 p mod q^n
                         let mut r = rho.n.scale(&rho.d.as_constant().unwrap().recip());
                         let mut ok = true;
-                        for _ in 0..4 {
+                        for _ in 0..5 {
                             let e = rem(&r.mul(&r).sub(&sp), &qn);
                             if e.is_zero() {
                                 break;
@@ -590,16 +599,16 @@ fn place_units(t: &mut Tower, g: &mut Gather, on: &[bool], facs: &[Poly]) -> R<(
                         if !ok || !rem(&r.mul(&r).sub(&sp), &qn).is_zero() {
                             break;
                         }
-                        // B of degree <= n - m with deg(B rho mod q^n) <= n
-                        let cols: Vec<Vec<Rat>> = (0..=n - m)
+                        // 2 deg B + deg p <= deg q^n with deg(B rho mod q^n) <= half of that
+                        let cols: Vec<Vec<Rat>> = (0..=top)
                             .map(|k| {
                                 let mut c = rem(&Poly::var_pow(v, k as u32).mul(&r), &qn).univariate(v).unwrap_or_default();
-                                c.resize(2 * n, Rat::zero());
+                                c.resize(all, Rat::zero());
                                 c
                             })
                             .collect();
-                        let rows: Vec<Vec<Rat>> = (n + 1..2 * n).map(|i| cols.iter().map(|c| c[i].clone()).collect()).collect();
-                        if let Some(b) = kernel(rows, n - m + 1) {
+                        let rows: Vec<Vec<Rat>> = (all / 2 + 1..all).map(|i| cols.iter().map(|c| c[i].clone()).collect()).collect();
+                        if let Some(b) = kernel(rows, top + 1) {
                             let b = Poly::from_univariate(&b, v);
                             let a = rem(&b.mul(&r), &qn).neg();
                             found = Some((Elem::poly(a), Elem::poly(b)));

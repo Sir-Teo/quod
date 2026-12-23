@@ -145,7 +145,7 @@ impl<'a> Modular<'a> {
         let rel: Vec<Option<CElem>> =
             (0..n).map(|i| match t.relation(i).filter(|_| on[i]) { Some((_, r)) => celem(&f, &r).map(Some), None => Some(None) }).collect::<Option<_>>()?;
         let mut m = Modular { f, t, d, rel, emb: vec![vec![0; n]], on };
-        let mut rng = Rng(0x51_7c_c1b7 ^ f.p);
+        let mut rng = Rng(0x517c_c1b7 ^ f.p);
         for i in 0..n {
             if !m.on[i] || !t.g[i].cst {
                 continue;

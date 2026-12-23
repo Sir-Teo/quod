@@ -136,11 +136,26 @@ fn whole(f: &Expr, x: &Expr, budget: u64) -> Outcome {
     if f.any(&mut |t| BAD.iter().any(|b| t.is_sym(b)) || matches!(t.head_name(), Some("List" | "Equal" | "Rule" | "Less" | "Greater"))) {
         return give("The integrand is not a single formula with finite values.");
     }
-    let g = ops::canon(f);
-    if !g.contains(x) {
-        if g.any(&mut |t| BAD.iter().any(|b| t.is_sym(b))) {
-            return give("The integrand is undefined.");
+    const ONE: &[&str] = &[
+        "Exp", "Sqrt", "Sin", "Cos", "Tan", "Cot", "Sec", "Csc", "ArcSin", "ArcCos", "ArcTan", "ArcCot", "ArcSec", "ArcCsc", "Sinh", "Cosh", "Tanh", "Coth",
+        "Sech", "Csch", "ArcSinh", "ArcCosh", "ArcTanh", "ArcCoth", "Abs", "Erf",
+    ];
+    let mut odd = None;
+    f.any(&mut |t| {
+        if let Some(h) = t.head_name().filter(|h| ONE.contains(h) && t.args().len() != 1 && !(*h == "ArcTan" && t.args().len() == 2)) {
+            odd = Some(h.to_string());
         }
+        odd.is_some()
+    });
+    if let Some(h) = odd {
+        return give(&format!("{h} takes exactly one input."));
+    }
+    let g = ops::canon(f);
+    let zero_div = |t: &Expr| t.args_of("Power").is_some_and(|a| a[0].is_int(0) && !a[1].as_rat().is_some_and(|r| !r.is_neg() && !r.is_zero()));
+    if g.any(&mut |t| BAD.iter().any(|b| t.is_sym(b)) || zero_div(t) || t.args_of("Log").is_some_and(|a| a.first().is_some_and(|b| b.is_int(0)))) {
+        return give("The integrand divides by zero or takes the logarithm of zero, so it is undefined.");
+    }
+    if !g.contains(x) {
         return Outcome::Found(Antiderivative {
             antiderivative: ops::mul(&g, x),
             method: "constant".into(),
@@ -156,10 +171,10 @@ fn whole(f: &Expr, x: &Expr, budget: u64) -> Outcome {
         return give("The integrand could not be evaluated at enough points to check an answer.");
     }
     let mut best: Option<Antiderivative> = None;
-    let mut impossible = None;
+    let mut impossible;
     let rank = |a: &Antiderivative| {
         let dom = a.conditions.iter().filter(|c| c.head_name() != Some("Unequal")).count();
-        (!a.elementary as usize, dom, !a.proof.is_proof() as usize, !a.jumps.is_empty() as usize, clutter(&a.antiderivative))
+        (!a.elementary as usize + ops::has(&a.antiderivative, &["Hypergeometric2F1"]) as usize, dom, !a.proof.is_proof() as usize, !a.jumps.is_empty() as usize, clutter(&a.antiderivative))
     };
     let mut tries = 0;
     {
@@ -167,13 +182,10 @@ fn whole(f: &Expr, x: &Expr, budget: u64) -> Outcome {
             tries += 1;
             for tidy in [true, false] {
                 let e = if tidy { tidy_tan(&h.f, x, &pts) } else { h.f.clone() };
-                let t0 = std::time::Instant::now();
-                let ck = verify::check(&e, x, &g, f, &pts);
-                if std::env::var("DBG").is_ok() { println!("#   check {:?} {} ms leaves {}", ck, t0.elapsed().as_millis(), e.leaves()); }
-                if let Some((proof, region)) = ck {
+                if let Some((proof, region)) = verify::check(&e, x, &g, f, &pts) {
                     let mut conditions: Vec<Expr> = h.conditions.iter().filter(|c| !c.variables().is_empty()).cloned().collect();
                     conditions.extend(region);
-                    let mut method = if h.how.is_empty() { "parallel Risch method".to_string() } else { format!("{}; then the parallel Risch method", h.how.join("; ")) };
+                    let mut method = h.how.iter().map(|s| s.as_str()).chain([h.by]).collect::<Vec<_>>().join("; then ");
                     let jumps = if g.variables().len() == 1 { verify::jumps(&e, x, &g, &pts[0]) } else { vec![] };
                     if ops::has(&e, SPECIAL) {
                         method += ", with special functions";
@@ -190,25 +202,36 @@ fn whole(f: &Expr, x: &Expr, budget: u64) -> Outcome {
                     // Good and short enough, or else look a little longer for something nicer.
                     fuel.cap(EXTRA);
                     let r = rank(b);
-                    (r.1 == 0 && r.2 == 0 && r.3 == 0 && r.4 <= 25 + 2 * f.leaves()) || tries >= 6
+                    (r.1 == 0 && r.2 == 0 && r.3 == 0 && r.4 <= 25 + 2 * f.leaves()) || tries >= 6 || h.by == search::TABLE
                 }
                 None => false,
             }
         };
         let mut s = search::Search::new(x, fuel.clone(), &mut accept);
         s.run(&g, pts.clone());
-        impossible = s.impossible.take().or(impossible);
+        impossible = s.impossible.take();
+    }
+    if g.variables().len() > 1 {
+        impossible = impossible.map(|r: String| r + " (This is for general values of the parameters; particular values can be exceptions.)");
     }
     match (best, impossible) {
         (Some(a), None) => Outcome::Found(a),
         (Some(a), Some(reason)) if !a.elementary => Outcome::NotElementary { reason, special_form: Some(a) },
         // Both cannot be right; only a proof of the answer outranks a proof of impossibility.
         (Some(a), Some(_)) if a.proof.is_proof() => Outcome::Found(a),
-        (Some(_), Some(reason)) => Outcome::NotElementary { reason, special_form: None },
+        (Some(_), Some(_)) => give("Two of our methods contradict each other here, so neither result is shown."),
         (None, Some(reason)) => Outcome::NotElementary { reason, special_form: None },
         (None, None) if fuel.left() < 0 => give("The work limit was reached before an antiderivative was found."),
         (None, None) => give("No antiderivative was found, and no proof that none exists."),
     }
+}
+/// Real value of an elementary formula at a point, None where it is complex, undefined or has
+/// a special function. Machine precision, for plots and endpoint tests.
+pub fn value(e: &Expr, at: &[(Expr, f64)]) -> Option<f64> {
+    if ops::has(e, SPECIAL) || ops::has(e, &["RootSum"]) {
+        return None;
+    }
+    num::real(e, at).filter(|v| v.is_finite())
 }
 /// Work allowed for finding a nicer form once an answer is known.
 const EXTRA: i64 = 6_000_000;

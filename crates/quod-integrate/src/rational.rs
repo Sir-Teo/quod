@@ -13,15 +13,15 @@ fn rem(a: &Poly, p: &Poly) -> Poly {
     a.divrem_uni(p, 0).1
 }
 /// f in Q(x) as polynomial part and (numerator, prime, power) parts.
-fn split(f: &Elem) -> Option<(Poly, Vec<(Poly, Poly, u32)>)> {
+fn split(t: &Tower, f: &Elem) -> Option<(Poly, Vec<(Poly, Poly, u32)>)> {
     let (q, r) = f.n.divrem_uni(&f.d, 0);
-    let fs = quod_poly::factor(&f.d).1;
+    let fs = t.factor(&f.d).1;
     let mut out = vec![];
     for (p, e) in fs {
         let pe = p.pow(e);
         let other = f.d.div_exact(&pe)?;
-        let (_, t) = if other.as_constant().is_some() { (Poly::zero(), Poly::constant(other.as_constant()?.recip())) } else { pe.bezout_uni(&other, 0)? };
-        out.push((rem(&r.mul(&t), &pe), p, e));
+        let (_, inv) = if other.as_constant().is_some() { (Poly::zero(), Poly::constant(other.as_constant()?.recip())) } else { pe.bezout_uni(&other, 0)? };
+        out.push((rem(&r.mul(&inv), &pe), p, e));
     }
     Some((q, out))
 }
@@ -33,7 +33,7 @@ pub fn integrate(t: &mut Tower, f: &Elem) -> R<Option<Expr>> {
     if (1..f.n.nvars().max(f.d.nvars())).any(|i| f.has(i)) {
         return Ok(None);
     }
-    let Some((q, parts)) = split(f) else { return Ok(None) };
+    let Some((q, parts)) = split(t, f) else { return Ok(None) };
     let anti = |p: &Poly| plus(p.terms().map(|(m, c)| { let k = m.first().copied().unwrap_or(0) as i64 + 1; mul(&Expr::rat(c / &Rat::from(k)), &powi(&x, k)) }).collect());
     let mut out = vec![anti(&q)];
     for (mut n, p, mut e) in parts {
@@ -71,6 +71,9 @@ pub fn integrate(t: &mut Tower, f: &Elem) -> R<Option<Expr>> {
         if let Some(s) = rioboo(&r, &p, &x) {
             out.push(s);
             continue;
+        }
+        if p.degree(0) > 60 {
+            return Ok(None); // the exact check of so long a root sum would take too long
         }
         out.push(root_sum(&r, &p, &x));
     }
