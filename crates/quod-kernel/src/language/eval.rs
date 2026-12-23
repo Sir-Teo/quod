@@ -470,6 +470,8 @@ impl Kernel {
         let mut todo = vec![];
         for c in conds {
             match &c.call {
+                // Arithmetic with a list goes through its elements, so what still has the name in it is right for a list too.
+                None if c.why == Why::Number && !self.defs.ready(&c.pred) && c.pred.args().first().is_some_and(|x| self.carries(v, x)) => {}
                 None => todo.push(c),
                 // Somebody took the call apart.
                 Some(f) if !v.contains(f) => todo.push(Cond::new(c.pred, c.why)),
@@ -479,17 +481,27 @@ impl Kernel {
         }
         (todo, keep)
     }
+    /// Is `v` a formula with `x` in it, and not only something that holds one?
+    fn carries(&self, v: &Expr, x: &Expr) -> bool {
+        let mut found = false;
+        v.visit(&mut |t| {
+            found |= t == x;
+            !found && t.head_sym().is_some_and(|h| self.attrs(h) & attr::NUMERIC != 0)
+        });
+        found
+    }
     fn next_check(&mut self, mut c: Box<Check>) -> R<Act> {
         while let Some(t) = c.todo.get(c.now) {
+            // Of a name that was taken for a number only the name matters.
+            let e = if t.why == Why::Number { t.pred.args()[0].clone() } else { t.pred.clone() };
             // A condition that would do more than give a value is left as it is: its author meant it to run once.
-            if self.defs.ready(&t.pred) || !c.fresh && self.acts(&t.pred) {
+            if self.defs.ready(&e) || !c.fresh && self.acts(&e) {
                 c.now += 1;
-                if !self.settle(&t.pred.clone(), t.why, &t.pred.clone(), &mut c.keep) {
+                if !self.settle(&e, t.why, &t.pred.clone(), &mut c.keep) {
                     return Ok(self.ret(Expr::symbol(sym::INDETERMINATE), c.keep));
                 }
                 continue;
             }
-            let e = t.pred.clone();
             self.push(Frame::Check(c))?;
             return Ok(Act::Eval(e));
         }
@@ -501,8 +513,24 @@ impl Kernel {
     }
     /// A condition has been evaluated to `now`. False if it does not hold.
     fn settle(&mut self, now: &Expr, why: Why, was: &Expr, keep: &mut Prov) -> bool {
+        if why == Why::Number {
+            let Some(names) = self.cx.numbers(now) else {
+                self.cx.note(format!("{} was taken for a number when this was computed, and it is something else now. Enter the question again", was.args()[0].text(60).0));
+                return false;
+            };
+            names.into_iter().for_each(|c| keep.join(&Prov::cond(c.pred, c.why)));
+            return true;
+        }
         if let Some(v) = now.args_if(sym::AND) {
             return v.iter().all(|c| self.settle(c, why, was, keep));
+        }
+        // What was said about a name holds for every element of the list it stands for now.
+        if let (Some(op), [a, b]) = (now.head_sym().filter(|h| why == Why::Rewrite && *h != sym::ELEMENT), now.args()) {
+            if a.is_list() != b.is_list() {
+                let (l, f): (&Expr, &dyn Fn(Expr) -> Expr) = if a.is_list() { (a, &|x| Expr::fn2(op, x, b.clone())) } else { (b, &|x| Expr::fn2(op, a.clone(), x)) };
+                work::spend(16 * l.len() as u64);
+                return (0..l.len()).all(|k| self.settle(&f(l.at(k).unwrap()), why, was, keep));
+            }
         }
         let (f, yes) = match self.cx.facts.decide(now) {
             Truth::Yes(f) => (f, true),

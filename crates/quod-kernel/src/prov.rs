@@ -22,6 +22,9 @@ pub enum Why {
     /// Could not be decided, and the computation went on as if it were so: `f[x_] := 1 /; x > 3` was passed over
     /// for `f[a]`, which is right only where `a > 3` is not true.
     Undecided,
+    /// `y - y` became 0, and `y` might be given a list later. Nobody wants to read that about every name, so screens do
+    /// not show it; it is looked at when the name gets a value, and only a value that breaks it is spoken about.
+    Number,
 }
 #[derive(Clone, PartialEq, Eq, Debug, Hash)]
 pub struct Cond {

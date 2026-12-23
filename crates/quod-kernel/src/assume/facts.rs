@@ -373,6 +373,10 @@ impl Assumptions {
                     // What cancelled in the difference has to be defined for the comparison to mean anything.
                     let (d, needs) = arith::sub(a, b)?;
                     for c in needs {
+                        if c.why == Why::Number {
+                            look.used.push(c);
+                            continue;
+                        }
                         match self.kleene(&c.pred, look) {
                             Some(true) => {}
                             Some(false) => {

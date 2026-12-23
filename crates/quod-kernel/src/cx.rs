@@ -121,11 +121,49 @@ impl State {
             v
         };
         let need = dom(from);
+        if self.reg.is_some() {
+            let names = self.numbers(from).unwrap_or_default();
+            self.todo.extend(names.into_iter().filter(|c| !kept.iter().any(|k| k.contains(&c.pred.args()[0]))));
+        }
         if need.is_empty() {
             return Ok(());
         }
         let kept: HashSet<Expr> = kept.iter().flat_map(&dom).collect();
         need.into_iter().filter(|c| !kept.contains(c) && !unless(c)).try_for_each(|c| self.need(c))
+    }
+    /// The parts of a formula that nothing is known about, names and calls of functions that are not in the table, each as
+    /// a condition that it is a number. `None` if a part is certainly none.
+    pub fn numbers(&self, e: &Expr) -> Option<Vec<Cond>> {
+        let (mut v, mut seen, mut fine) = (vec![], HashSet::new(), true);
+        e.visit(&mut |t| {
+            let entry = |s: Sym| self.reg.as_ref().and_then(|r| r.get(s));
+            let open = match (t.as_sym(), t.head_sym()) {
+                (Some(s), _) => {
+                    fine &= !(t.is(sym::TRUE) || t.is(sym::FALSE) || t.is(sym::NULL));
+                    !quod_expr::is_constant_sym(s) && entry(s).is_none()
+                }
+                (_, Some(h)) => match entry(h) {
+                    Some(f) if f.attrs & crate::attr::NUMERIC != 0 => return true,
+                    Some(f) => {
+                        fine &= !f.is_inert() && !t.is_list();
+                        false
+                    }
+                    None => {
+                        fine &= !t.is_list() && !matches!(t.node(), Node::Str(_));
+                        !t.is_atom()
+                    }
+                },
+                _ => {
+                    fine &= !matches!(t.node(), Node::Str(_)) && !t.is_list();
+                    false
+                }
+            };
+            if open && seen.insert(t.clone()) {
+                v.push(Cond::new(Expr::fn2(sym::ELEMENT, t.clone(), Expr::symbol(sym::COMPLEXES)), Why::Number));
+            }
+            false
+        });
+        fine.then_some(v)
     }
     fn rely(&mut self, used: &[Cond]) {
         used.iter().for_each(|c| self.used.join(&Prov::cond(c.pred.clone(), c.why)));

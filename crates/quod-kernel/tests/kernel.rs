@@ -560,3 +560,23 @@ fn conditions_take_no_room() {
     k.depth = 1000;
     assert_eq!(run(&mut k, "f[n_,s_]:=If[n==0,s,f[n-1,s]]\nf[5000,x/x]"), "1 | valid when  x != 0");
 }
+/// `y - y` is 0 for numbers. Nobody is told so for every name, but a name that turns out to be a list is spoken about.
+#[test]
+fn names_taken_for_numbers() {
+    let mut k = session();
+    let mut ask = |s: &str| {
+        let r = k.input(s).unwrap();
+        (r.show().lines().next().unwrap_or("").to_string(), r.notes().iter().any(|n| n.contains("was taken for a number")))
+    };
+    for (s, want, told) in [
+        ("a=y-y", "0", false), ("b=y-y+3 y+z-z", "3*y", false), ("c=t/t", "1", false), ("d=g[1]-g[1]", "0", false),
+        ("z=5", "5", false), ("b", "3*y", false), ("y={1,2}", "{1, 2}", false),
+        ("a", "Indeterminate", true), ("b", "{3, 6}", false),
+        ("y=7", "7", false), ("a", "0", false),
+        ("t=0", "0", false), ("c", "Indeterminate", false), ("t=w+1", "w + 1", false), ("c", "1", false),
+        ("w=\"text\"", "\"text\"", false), ("c", "Indeterminate", true),
+        ("g[1]={5}", "{5}", false), ("d", "Indeterminate", true),
+    ] {
+        assert_eq!(ask(s), (want.to_string(), told), "{s}");
+    }
+}
