@@ -74,7 +74,7 @@ struct Data {
     /// Built from a list of solutions that is not known to be complete.
     partial: bool,
     /// What element `k` of a list needs on top of all this.
-    parts: Option<Arc<[Prov]>>,
+    parts: Option<Arc<Vec<Prov>>>,
     /// How many `parts` there are inside each other. Never more than `DEEPEST`.
     deep: u32,
 }
@@ -130,8 +130,8 @@ impl Prov {
         if parts.iter().all(Prov::is_none) {
             return Prov::NONE;
         }
-        let parts: Arc<[Prov]> = if depth(&parts) > DEEPEST { parts.iter().map(Prov::whole).collect() } else { parts.into() };
-        Prov(Some(Arc::new(Data { deep: depth(&parts), parts: Some(parts), ..PLAIN })))
+        let parts = if depth(&parts) > DEEPEST { parts.iter().map(Prov::whole).collect() } else { parts };
+        Prov(Some(Arc::new(Data { deep: depth(&parts), parts: Some(Arc::new(parts)), ..PLAIN })))
     }
     fn charge(&self) {
         if let Some(d) = &self.0 {
@@ -164,6 +164,30 @@ impl Prov {
     pub(crate) fn level(&self) -> Prov {
         self.0.as_ref().filter(|d| d.parts.is_some()).map_or_else(|| self.clone(), |d| Prov::of(d.flat()))
     }
+    /// Element `k` of the `n` of a list was replaced by something that depends on `p`. Of the others and of the list as a
+    /// whole everything stays true.
+    pub(crate) fn set_part(&mut self, k: usize, n: usize, p: Prov) {
+        if p.is_none() && !self.has_parts() {
+            return;
+        }
+        let deep = |p: &Prov| p.0.as_ref().map_or(0, |d| d.deep);
+        let p = if deep(&p) >= DEEPEST { p.whole() } else { p };
+        if self.0.as_ref().and_then(|d| d.parts.as_ref()).is_some_and(|v| v.len() != n) {
+            *self = self.whole();
+        }
+        let d = Arc::make_mut(self.0.get_or_insert_with(|| Arc::new(PLAIN)));
+        d.deep = d.deep.max(1 + deep(&p));
+        let v = d.parts.get_or_insert_with(|| {
+            work::spend(n as u64);
+            Arc::new(vec![Prov::NONE; n])
+        });
+        if Arc::get_mut(v).is_none() {
+            work::spend(v.len() as u64);
+        }
+        let v = Arc::make_mut(v);
+        // One past the end: the list has grown.
+        if k < v.len() { v[k] = p } else { v.push(p) }
+    }
     pub fn has_parts(&self) -> bool {
         self.0.as_ref().is_some_and(|d| d.parts.is_some())
     }
@@ -180,7 +204,7 @@ impl Prov {
         }
         work::spend(4 * (a.size() + b.size()));
         let parts = match (&a.parts, &b.parts) {
-            (Some(p), Some(q)) if p.len() == q.len() => Some(p.iter().zip(q.iter()).map(|(x, y)| x.clone().and(y)).collect::<Arc<[Prov]>>()),
+            (Some(p), Some(q)) if p.len() == q.len() => Some(Arc::new(p.iter().zip(q.iter()).map(|(x, y)| x.clone().and(y)).collect::<Vec<_>>())),
             // Different shapes: this is not one list any more.
             (Some(_), Some(_)) => {
                 *self = self.whole().and(&o.whole());
@@ -262,7 +286,7 @@ impl Prov {
         let d = self.0.as_ref().unwrap();
         let mut seen = HashSet::new();
         let conds = d.conds.iter().map(|c| Cond::new(c.pred.clone(), c.why)).filter(|c| seen.insert(c.clone())).collect();
-        let parts = d.parts.as_ref().map(|v| v.iter().map(Prov::firm).collect());
+        let parts = d.parts.as_ref().map(|v| Arc::new(v.iter().map(Prov::firm).collect()));
         Prov::of(Data { conds, parts, ..(**d).clone() })
     }
     /// Take out the conditions for which `f` holds. Those of open calls are not needed inside a function: the calls are
