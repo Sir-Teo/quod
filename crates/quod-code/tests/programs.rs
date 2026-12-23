@@ -14,7 +14,7 @@ impl Numeric for Two {
         "Two"
     }
     fn real(&self, x: &[f64]) -> f64 {
-        x[1].powf(x[0])
+        if x[1] == 0.0 && x[0] > 0.0 { 0.0 } else { quod_code::nonzero(x[1].powf(x[0])) }
     }
     fn partial(&self, k: usize) -> Option<Shared> {
         static P: OnceLock<Shared> = OnceLock::new();

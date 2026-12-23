@@ -28,7 +28,12 @@ quod-kernel  Kernel Cx Prov Val Fact Registry Record Step                       
 quod-engine  today's evaluator, solvers and answers                             uses num expr poly check
 ```
 
-Dependencies only point upwards in this list. `quod-check` must never depend on `quod-kernel` or `quod-engine`, or the checker would trust what it checks. There is no `unsafe` in these crates and no third-party code anywhere.
+Dependencies only point upwards in this list. `quod-check` must never depend on `quod-kernel` or `quod-engine`, or the checker would trust what it checks. There is no third-party code anywhere, and `#![forbid(unsafe_code)]` stands in every crate but three. Each of those denies it and has one file that is allowed to use it; `unsafe_code_is_in_three_files` in `quod-kernel/tests/rules.rs` lists the files and fails for any other.
+
+| File | What it needs | Why it stays |
+|---|---|---|
+| `quod-numeric/src/x86.rs` | processor instructions for the innermost loop of the matrix product, behind two safe types that only exist where the processor has them | the compiler does not use wide registers for this loop by itself, and all of dense linear algebra waits for it; the results have the same bits as those of the portable version beside it |
+| `quod-wasm/src/wire.rs`, `quod-notebook/src/wire.rs` | functions with fixed names (`#[no_mangle]`), so that a web page can find them | the only way in; there is no `unsafe` block in them |
 
 ## Expressions
 
@@ -88,15 +93,34 @@ pub fn share(units: u64) -> Shared;                               // for other t
 - `Limits.bytes` counts from the start of the computation, not from the start of the process.
 - Threads that work on one question draw on one budget. `enter` carries the limits and the precision, on the calling thread too; `settle` charges the caller and says why a worker stopped.
 - What cannot be finished says so: `is_prime`, `next_prime` and `bernoulli` return an `Option`. A ball that grows too large to store becomes one that knows nothing; it does not stop the computation around it.
-- Arithmetic on `Int` never looks at the meter and is always right, because proofs rest on it. Whoever multiplies numbers of unknown size charges `Int::mul_cost` first.
+- The clock, the stop button and the memory are looked at after every 65,536 units, and also after a number of calls, so that many small charges cannot delay it. **What is not charged cannot be stopped**: a program has to end within about a second of its time, whatever it does. Copying a list, sorting it (n log n) and building it are work.
+- Walking, comparing, hashing and rebuilding an expression charge themselves. What a function does with the pieces it has to charge.
+- Arithmetic on `Int` and `Rat` with `+ * /` never fails and is always right, because proofs rest on it. Wherever a person decides how large the numbers are, use `try_mul`, `try_divrem`, `try_pow`, `try_root`, `try_gcd` and `try_add`: they charge as they go and return `None` when the budget is gone.
+- Showing a result happens after the meter. `Expr::text(most)` works out only the digits that are shown.
 
-The meter is the only state outside values that can influence a computation, and it can only stop it or widen a bound. Other per-thread state must be a cache of a pure function. `GAVE_UP` in `quod-poly`, and `FACTOR_OK` and `MEMO` in the engine, are older than this rule and have to go.
+The meter is the only state outside values that can influence a computation, and it can only stop it or widen a bound. Other per-thread state must be a cache of a pure function. These places have per-thread state today, and `no_second_kernel_and_no_hidden_state` fails for any other:
+
+| Place | What it keeps | Until |
+|---|---|---|
+| `quod-num` | the meter, the precision, tables of constants and primes | for good |
+| `quod-expr/src/expr.rs` | expressions waiting to be dropped | for good |
+| `quod-wasm/src/wire.rs`, `quod-notebook/src/wire.rs` | the one session of a page, and the buffers to talk to it | for good |
+| `quod-reals/src/modp.rs` | a table of primes | for good |
+| `quod-poly/src/factor.rs` | `GAVE_UP`: whether factoring gave up, read by its caller | package 7 |
+| `quod-engine` | `FACTOR_OK`, `MEMO` and the rest of the old evaluator | M10 |
+| `quod-special/src/real.rs` | its own precision and budget, tables of constants | M8 |
+| `quod-reals/src/budget.rs`, `quod-sums/src/rf.rs` | the budget of one question | M8 |
+| `quod-work/src/real.rs` | the budget of one report and signs already found; both are reset when a report starts | M8 |
 
 ### Compiled numerics
 
 `quod_code::compile` turns formulas into a `Program`, and `Program::run` computes them in any `Scalar`: `f64`, `Iv`, `C64`, `RealBall`, `ComplexBall`, or `Dual<S>` for a derivative along a direction. `run` returns `None` where there is no finite value or where a function cannot be done in that kind of number. Where intervals or balls leave a comparison undecided, the result covers both branches.
 
-A function is a `Numeric`: `real` over a slice of machine numbers, and `iv`, `ball`, `complex`, `complex_ball` and `partial` for what its author can do. The bounds must contain the value; an estimate is not allowed there. `Elementary` builds one of a single variable from plain functions. `Func::Made` holds a function made while Quod runs, such as an interpolation. In a package, `cx.compile` knows all functions of the table.
+A function is a `Numeric`: `real` over a slice of machine numbers, and `iv`, `ball`, `complex`, `complex_ball` and `partial` for what its author can do. The bounds must contain the value; an estimate is not allowed there.
+
+**A machine 0 means that the value is 0.** `real` returns `0.0` only if the true value for exactly these inputs is zero, and NaN where the value is too small for a machine number or has lost digits for that reason; `quod_code::nonzero` does the second half. Otherwise `Exp[-1000.] == 0` would be `True`. The kernel does not rely on it alone: a `0.0` is confirmed with `ball` where the function has one, and refused ("too close to 0") where it cannot be. Compiled programs follow the same rule in every operation, products and powers included. `zero_means_zero` tries every entry of the table.
+
+ `Elementary` builds one of a single variable from plain functions. `Func::Made` holds a function made while Quod runs, such as an interpolation. In a package, `cx.compile` knows all functions of the table.
 
 ## The kernel
 
@@ -130,7 +154,13 @@ A built-in has two ways to get a value:
 
 **Conditions.** When a built-in calls `cx.need(p)`: if the assumptions decide `p`, the assumptions used become the condition; if `p` is false, the call is `Indeterminate`; otherwise `p` travels with the value. Whatever is *decided* on the way (a branch, a matching rule, the end of a loop) makes everything after it depend on what decided it. `r /. x -> 1` substitutes in the conditions as well.
 
-A condition also says why it is there (`Why`): a rewrite needed it, the user assumed it, it is a default (variables are real), or it is **undecided**. The last kind belongs to what did *not* happen. After `f[x_] := 1 /; x > 3`, the call `f[u]` stays as it is, and that is right only where `u > 3` is not true. The answer says `taking !u > 3`. The same holds for an `If` that stays open:
+A condition also says why it is there (`Why`): a rewrite needed it, the user assumed it, it is a default (variables are real), or it is **undecided**. The last kind belongs to what did *not* happen. After `f[x_] := 1 /; x > 3`, the call `f[u]` stays as it is, and that is right only where `u > 3` is not true. The condition `!u > 3` belongs to the call itself:
+
+- As long as that very call is still in the result, nothing is shown. `f[u]` still says all of it, and is decided when `u` gets a value.
+- Whoever looks at the call receives the condition. `EvenQ[f[u]]` is `False`, `taking !u > 3`, and so are `f[u] === 1`, `f[u][[1]]`, `Length[f[u]]` and a pattern or rule that was compared with it. A built-in looks at its arguments unless its entry has `NUMERIC` or `GENERIC` (moves or passes on what it gets), and a `Resume` looks unless `looks()` says otherwise.
+- **A number in a pattern against a name without a value is undecided too.** After `f[0] = 1; f[x_] := 2 x`, `f[u]` is `2 u`, `taking u != 0`: the first definition did not apply, and that is right only where `u` is not 0. It is the same as `f[x_] := 1 /; x == 0`.
+
+The same holds for an `If` that stays open:
 
 - Names that its branches would have assigned depend on its test, also when a function called there would have assigned them. `If[u>3, b=1]; b` is `b`, `taking !u > 3`.
 - If a branch would have left the place where it stands (`Throw`, `Return`, `Break`, `Continue`), everything up to the `Catch`, loop or definition that would have caught it depends on the test.
@@ -150,13 +180,13 @@ Values that do not depend on such a decision do not mention it: `If[u>3, b=1]; 5
 | `Sourced` | Follows exactly from figures that a named source states. |
 | `Checked` | Machine numbers, or agreement at sample points. |
 | `Unverified` | A method said so. |
-| `NoClaim` | A refusal, or the question unchanged. |
+| `NoClaim` | A refusal, or the question handed back, whatever kind of function it asks for: `Range[x]`, `1/x == 0`, `Assuming[x >= 0, x > 0]`, `Sqrt[8]`. |
 
 **Steps** are only made after `Kernel::explain(true)`; `cx.explains()` tells a function whether anyone will read them.
 
 ### What the kernel does not do
 
-- `arith.rs` and `builtins.rs` hold 65 functions, enough to try every kind of entry, and 20 commands that only refuse. `Simplify` only cancels common factors, `Integrate` knows polynomials, `ReplaceAll` takes literal rules.
+- There are 52 functions with rules, enough to try every kind of entry, 13 names that stand for themselves (`Rule`, `Blank`, ...), and 20 commands that only refuse. `Simplify` only cancels common factors, `Integrate` knows polynomials, `ReplaceAll` takes literal rules.
 - There is no loop bytecode, no assignment to parts, no up values, no assignment of attributes, no `Clear`, no `Cases` or `MatchQ`. The 20 commands are those that would change something (`Clear`, `AppendTo`, `For`, ...): refusing them means they cannot be ignored silently.
 - Patterns: `Flat` functions are not matched by grouping, a sequence pattern that is not the last element of an `Orderless` function only takes one element, and tests inside `Except` are not looked at when definitions are ordered. Such a rule may fail to apply; it does not apply wrongly.
 - Definitions, compiled numerics and conversion to polynomials are written with functions that call themselves. They refuse input nested deeper than 2000 levels. Values may be nested much deeper.
@@ -164,23 +194,25 @@ Values that do not depend on such a decision do not mention it: `If[u>3, b=1]; 5
 
 ### Known gaps
 
-Found by attacking this code, and left for the package named. Most of them refuse, leave a question as it is, or say too much. Three can mislead: names that later become lists, the fourth argument of `If`, and the thread state in the last row.
+Found by attacking this code, and left for the package named. Most of them refuse, leave a question as it is, or say too much. **These can mislead**, because an answer is right for the question as typed and nothing says that it may change when a name gets a value: names that later become lists, repeated and typed patterns, `===` between names, the fourth argument of `If`. The thread state in the last row can mislead as well.
 
 | Gap | For |
 |---|---|
 | `add[a_][b_] := ...` is refused | 2 |
 | `Table`, `Sum` and `Do` take one iterator; more are refused | 4 |
 | The parser reads `n_:5` as a pattern named `n_`, so optional arguments need `Optional[n_, 5]`. It has no `x..`, `f[1] =.` and `<|a -> b|>`. The old engine shares this. | 3, 4 |
-| `Sqrt[x^2]` gives `Abs[x]`, but `(x^2)^(1/2)` stays `Sqrt[x^2]`. Both are right, and `===` calls them different. | 5 |
 | Powers with an enormous result, such as `10^(10^9)`, are refused. | 5 |
 | Names are taken as numbers: with `f[x_] := x - x`, `f[y]` is `0` even if `y` later becomes a list | 6 |
+| Repeated and typed patterns ask how an expression is written, as in Mathematica (known from its documentation). `d[x_, x_]` does not match `d[u, v]`, and `x_Integer` does not match `u`, without a condition, although `u` and `v` may become equal or whole numbers later. The same goes for `===`. | 3, 6 |
+| Numbers in patterns are compared with names only. With `f[0] = 1; f[x_] := 2 x`, `f[u + 1]` is `2 (u + 1)` without a condition, and so is a symbol, text or call in a pattern against a name (`f[a] = 1; f[u]`). | 3, 6 |
+| A function that looks at an open `If` inside a list states the conditions of both branches: `{If[u>3,2,1]} === {2}` is `False`, `taking !u > 3, u > 3`. That can never hold, so it says too much, not too little. | 6 |
 | A condition is read again with the values that names have when it is needed. If a name got a value in between, the answer may be `Indeterminate` where a value was right. | 6 |
 | A `/;` test that assigns something is evaluated again when the answer is used later. `x > a && Module[...]` with an assignment inside states a condition that was not needed. | 6 |
 | `If[test, a, b, c]` gives `c` when the test is undecided, as in Mathematica. That is a statement about the question as typed, like `===`. It does not stay true when a number is put in, and no condition says so. | 6 |
 | `Block[{t}, ...]` where `t` is a parameter that received something other than a name is refused | 2 |
 | An undecided `If` in a `Block` that defines functions makes the whole result depend on its test | 6 |
 | Three kinds of expression do not read back as printed, all of them raw trees that evaluation never returns; machine infinities print as `Infinity` | 4 |
-| `GAVE_UP` in `quod-poly` and `FACTOR_OK` and `MEMO` in the engine belong to a thread instead of a value. `quod-special`, `quod-work`, `quod-reals` and `quod-sums` keep a budget of their own per thread. | 7, M8, M10 |
+| `GAVE_UP` in `quod-poly` and `FACTOR_OK` and `MEMO` in the engine belong to a thread instead of a value. `quod-special`, `quod-work`, `quod-reals` and `quod-sums` keep a budget of their own per thread. The full list is [above](#numbers-and-the-meter). | 7, M8, M10 |
 
 ## Invariants
 
@@ -195,7 +227,7 @@ A change that breaks one of these is wrong even if every answer looks right. Tes
 | 5 | "Proved" needs a proof about this very question and value | `Proof` can only be made in `quod-check`; the `answers` function of the table entry; `Prov` keeps with a proof the value it is about | `a_proof_must_be_about_this_answer`, `a_proof_is_about_the_value_shown`, `a_rule_changes_what_was_proved` |
 | 6 | Sources follow values | read from leaves before each built-in | `sources_follow_values`, `sources_and_steps` |
 | 7 | A condition that failed to evaluate is a failure, never `False` | the kernel raises an error again that a built-in dropped | `conditions_do_not_swallow_errors_or_go_stale` |
-| 8 | Nothing remembered is out of date | change counters, never remembering conditional rules | same test, and the staleness cases of `semantics.tsv` |
+| 8 | Nothing remembered is out of date | change counters, never remembering conditional rules | same test, and the staleness cases in `tests/semantics` |
 | 9 | No name is captured, no local variable dies while it is used | slots, renaming in `lower::close`, `Kernel::escape`, serial numbers that no two kernels share | `nothing_is_captured`, `variables_live_as_long_as_they_are_used`, `variables_of_other_sessions` |
 | 10 | Depth and sharing are a budget, never a crash | explicit stacks, stated limits | `deep_and_wide`, `depth_and_sharing_are_no_danger`; `deep_values_of_every_kind_can_be_dropped_and_compared`, `ordering_does_not_depend_on_the_native_stack` in `quod-expr` |
 | 11 | After a refusal the kernel is as good as before, and an abandoned loop leaves nothing behind | `Kernel::unwind` | `budgets`, `abandoned_rounds_leave_nothing_behind` |
@@ -205,26 +237,46 @@ A change that breaks one of these is wrong even if every answer looks right. Tes
 | 15 | How a value is stored never shows | facts are those of the ordinary expression | `storage_does_not_show_inside`, `order_is_an_order` in `quod-expr` |
 | 16 | A ball or interval contains the true value | outward rounding | `tests/enclosures.rs` in `quod-num` |
 | 17 | Sessions are independent, and nothing depends on what a thread did before | no global state but the table of names | `forks_are_independent`, `no_second_kernel_and_no_hidden_state` |
-| 18 | Compiled and interpreted evaluation agree exactly | **Designed**, with the bytecode | - |
+| 18 | A program ends within about a second of its time | every loop, copy and long number charges the meter; the meter looks at the clock | `tests/limits.rs`, which runs every function of the table on something large |
+| 19 | A machine 0 is a true 0 | `Numeric::real`, `quod_code::nonzero`, confirmation with `ball` | `zero_means_zero` |
+| 20 | Compiled and interpreted evaluation agree exactly | **Designed**, with the bytecode | - |
 
 The weak point, stated plainly: a function added with `.run` is trusted to state its conditions. The types cannot check that. `tests/points.rs` and `tests/programs.rs` find common mistakes; they do not find a branch cut that nobody samples. **Add your function to the generator of one of them.**
 
 ### The semantic cases
 
-`crates/quod-kernel/tests/semantics.tsv` holds 237 small programs with the answers the Wolfram Language gives. 158 pass today; the other 79 name the work package they wait for. The test fails when a passing case breaks, *and* when a waiting case starts to pass and is still marked as waiting, so the list cannot go stale. When your work makes one pass, empty its second field. Add a line for every wrong answer you find.
+The files in `crates/quod-kernel/tests/semantics/`, one for each folder of the kernel, hold 270 small programs with the answers the Wolfram Language gives. 191 pass today; the other 79 name the work package they wait for. The test fails when a passing case breaks, *and* when a waiting case starts to pass and is still marked as waiting, so the list cannot go stale. When your work makes one pass, empty its second field. Add a line for every wrong answer you find.
 
 ### Where Quod differs from Mathematica on purpose
+
+What Mathematica does is taken from its documentation, or worked out from it by reasoning; none was at hand to try.
 
 | Input | Mathematica | Quod's kernel | Why |
 |---|---|---|---|
 | `x/x` | `1` | `1`, valid when `x != 0` | never claim too much |
 | `x^a x^b` | `x^(a+b)` | the same, valid when `x != 0` or both exponents are positive | `0^2 0^(-1)` has no value and `0^1` has |
-| `f[x_] := 1 /; x > 3; f[u]` | `f[u]` | `f[u]`, taking `!u > 3` | true only as long as nothing is known about `u` |
+| `f[x_] := 1 /; x > 3; EvenQ[f[u]]` | `False` | `False`, taking `!u > 3`; `f[u]` alone is `f[u]` in both | true only as long as nothing is known about `u` |
+| `f[0] = 1; f[x_] := 2 x; f[u]` | `2 u` | `2 u`, taking `u != 0` | `f[0]` is 1 and not 0 |
+| `Exp[-1000.] == 0` | a message that the number is too small, and an answer (reasoned; versions may differ) | a refusal that suggests exact digits | a machine number cannot hold it, and 0 would be wrong |
+| `Throw[5]` without `Catch` | a message, and `Hold[Throw[5]]` | a refusal that says where `Catch` belongs | the program did not end as meant |
+| `Fold[f, 0, 5]`, `Nest[f, x, -1]` | a message, and the call | a refusal | 5 is not an empty list |
 | `Table[If[u > 1, j, 0], {j, 2}]` | `{If[u > 1, j, 0], If[u > 1, j, 0]}` | `{If[u > 1, 1, 0], If[u > 1, 2, 0]}` | `j` means nothing outside the loop |
 | `f[y_] = y/y; f[0]` | `1` | `Indeterminate`, with a note | `0/0` has no value |
 | `Sqrt[x^2]` | `Sqrt[x^2]` | `Abs[x]`, taking `x` real | variables are real unless said otherwise, and the answer says so |
 | `1.0*10^400`, too large for a machine number | a big number | a refusal that suggests exact digits | a machine number cannot hold it |
 | messages | beside the output | notes and refusals in the record | nothing important in passing |
+
+## Where things are in the kernel
+
+| Folder of `quod-kernel/src` | Holds | Cases |
+|---|---|---|
+| `language/` | the evaluator (`eval.rs`, `eval/`), definitions (`defs`, `order`, `lower`), patterns (`pat`), scoping, control | `tests/semantics/language.tsv` |
+| `data/` | lists, strings, associations, functional programming | `data.tsv` |
+| `arithmetic/` | numbers, powers, simplification, polynomials | `arithmetic.tsv` |
+| `assume/` | assumptions, `decide` | `assume.tsv` |
+| beside them | what all four use: `prov`, `cx`, `registry`, `record` | |
+
+Each folder has one `Package` constant with its functions, and `PACKAGES` in `lib.rs` is the only list of them. Work on one folder should not need a change in another. A change to the four shared files is a change to the interface: make it alone, and first.
 
 ## Adding a function to the kernel
 
@@ -237,16 +289,16 @@ pub const PACKAGE: Package = Package { name: "samples", version: "1", prelude: "
         .search(power_rule, |a, v, claim| *claim == Expr::fn2(sym::EQUAL, Expr::fn2(sym::D, v.clone(), a[1].clone()), a[0].clone()))
         .examples(&[("PowerRule[x^2, x]", "x^3/3")]),
 ]};
-let kernel = Kernel::new(Registry::new(&[CORE, PACKAGE])?);
+let kernel = Kernel::new(Registry::new(&[PACKAGE])?);
 ```
 
 1. **Choose the kind.** `.run` is for definitions: what it returns is true because that is what the function means. Its first argument says what the results rest on; `Basis::Exact` is a claim that a reviewer has to agree with, and rigorous bounds are `Basis::Certified`. `.search` is for everything that looks for an answer. If you hesitate, it is a search.
 2. **A search shows its find to the checker.** Return `Found::Proved(value, proof)` with a proof from `quod-check`, or `Found::Weak(value, basis)`. The second argument of `.search` says which claim would establish the answer; without a match, the proof is ignored and the answer is unverified. The kernel evaluates what was found, so it need not be in normal form. Where the arguments are undefined is added as a condition by the kernel; `.binds` names the variables that the answer does not speak about, such as the one of a definite integral.
 3. **State conditions.** `cx.need(p)` when the result holds only where `p` does. `cx.needs(from, kept)` when `from` disappears from the result: it collects where `from` was defined. `cx.under(v, conditions)` when they concern one element of a list only. `cx.machine()` when machine arithmetic was used, `cx.rests_on(basis)` for anything else that is weaker than the table says, `cx.source(..)` for data. `cx.incomplete()` when solutions may be missing.
 4. **Return `Out::Same`** when you have nothing to say, and `cx.refuse(kind, sentence)` when the question cannot be answered. The sentence says what is wrong and what to do, without internal names. Never panic. Pass errors of `cx` on with `?`; to try something that may fail, use `cx.attempt`.
-5. **Spend** in every loop, before the work.
-6. **Set the table entry**: number of arguments, attributes, an example (each one is a test), `.domain` if the function is undefined somewhere, `.derivative` with one entry per argument, and `.numeric(&F)` with a `Numeric` for a function with numeric values, of any number of arguments. `.on_head` says what `F[data][x]` does when values of the function are functions. `attr::ACTS` marks a function that changes definitions, prints or jumps: the kernel then knows that not running it is a decision. Raise `.revision` when an answer may change.
-7. **Test**: an example, a refusal, a line in `semantics.tsv`, and the function in the generator of `tests/points.rs`.
+5. **Spend** in every loop, before the work, and for every argument list that is copied (`cx.spend(n)`; n log n if it is sorted). Numbers of any size need the `try_` functions. Ask whether an argument is an atom before you take its arguments: `5` has none, and is not an empty list.
+6. **Set the table entry**: number of arguments, attributes, an example (each one is a test), `.domain` if the function is undefined somewhere, `.derivative` with one entry per argument, and `.numeric(&F)` with a `Numeric` for a function with numeric values, of any number of arguments. `.on_head` says what `F[data][x]` does when values of the function are functions. `attr::GENERIC` says that the function only moves its arguments and never looks at them; when in doubt leave it out, which at worst states a condition too many. `attr::ACTS` marks a function that changes definitions, prints or jumps: the kernel then knows that not running it is a decision. Raise `.revision` when an answer may change.
+7. **Test**: an example, a refusal, a line in your file of `tests/semantics/`, the function in the generator of `tests/points.rs`, and a program in `tests/limits.rs` that gives it too much to do (the test names functions that have none).
 
 Rules that are easier to write in the language go into the package's `prelude`. It runs once when the table is made, and its names are then protected.
 
@@ -282,7 +334,7 @@ The program ships after every step, and the trust gate (`tests/trust`) passes at
 
 ### Work packages
 
-The numbers are those in `semantics.tsv`.
+The numbers are those in the second field of the semantic cases.
 
 | # | Package | Done when |
 |---|---|---|
@@ -302,25 +354,25 @@ The numbers are those in `semantics.tsv`.
 
 ## Speed
 
-Processor time of the whole process, release build, best of 4 runs (kernel: best of 5), on a shared four-core machine that was doing other work. Ratios are good to about 15 %, absolute numbers are not. "Before" and "now" are the program users have, before and after steps M1 and M2; "kernel" is the new evaluator, which they do not have yet, measured again after its repair (best of 6, quiet machine).
+Processor time of the whole process, release build, best of 4 runs (kernel: best of 5), on a shared four-core machine that was doing other work. Ratios are good to about 15 %, absolute numbers are not. "Before" and "now" are the program users have, before and after steps M1 and M2; "kernel" is the new evaluator, which they do not have yet, measured again after its second repair (best of 8; the machine was busy).
 
 | Program | Before | Now | Kernel |
 |---|---|---|---|
 | start and answer `1` | 3 ms | 3 ms | 2 ms |
 | the single-line questions of the trust gate, one process each | 22.7 s | 20.8 s | - |
-| recursive `fib[25]` | 343 ms | 277 ms | 89 ms |
+| recursive `fib[25]` | 343 ms | 277 ms | 83 ms |
 | 300 memoised values | 10 ms | 11 ms | 3 ms |
-| 1000 stored values, 20,000 look-ups | 730 ms | 429 ms | 13 ms |
-| Ackermann (2, 150) | 68 ms | 60 ms | 20 ms |
-| 50,000 calls with `Module` | 339 ms | 280 ms | 80 ms |
-| `Do` with 1,000,000 additions | 1,490 ms, 103 MB | 1,020 ms, 20 MB | 311 ms |
-| `Table` of 1,000,000 machine numbers | 1,120 ms, 110 MB | 677 ms, 35 MB | 523 ms, 72 MB |
+| 1000 stored values, 20,000 look-ups | 730 ms | 429 ms | 15 ms |
+| Ackermann (2, 150) | 68 ms | 60 ms | 25 ms |
+| 50,000 calls with `Module` | 339 ms | 280 ms | 76 ms |
+| `Do` with 1,000,000 additions | 1,490 ms, 103 MB | 1,020 ms, 20 MB | 296 ms |
+| `Table` of 1,000,000 machine numbers | 1,120 ms, 110 MB | 677 ms, 35 MB | 479 ms, 72 MB |
 | sort 100,000 calls `h[n]` | 5,490 ms, 81 MB | 3,310 ms, 44 MB | cannot sort yet |
 | replace in 50,000 calls | 160 ms | 106 ms | no patterns in rules yet |
 | `Expand[(a+b+c+d)^20]` | 32 ms | 21 ms | no `Expand` yet |
-| recursion 50,000 deep | refused | refused | 27 ms |
+| recursion 50,000 deep | refused | refused | 24 ms |
 
-The browser module grew from 3.40 to 3.47 MB. With compiled loops (work package 8) `Do` and `Table` above are meant to take about 10 ms each; that is a target, not a measurement. Carrying undecided conditions made the `Do` loop 14 % slower than it was before the repair, on the same day and machine; the other lines did not change by more than the noise. Mathematica was not available for comparison.
+The browser module grew from 3.40 to 3.47 MB. With compiled loops (work package 8) `Do` and `Table` above are meant to take about 10 ms each; that is a target, not a measurement. The second repair (charging copies, looking at the clock more often, undecided calls) changed no line by more than 8 %, compared with the build before it in alternating runs; that is within the noise. Mathematica was not available for comparison.
 
 A change that makes one of these 20 % slower needs a reason.
 

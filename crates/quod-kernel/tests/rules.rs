@@ -32,6 +32,8 @@ fn unsafe_code_is_in_three_files() {
             bad.extend(text.lines().enumerate().filter(|(_, l)| !l.trim_start().starts_with("//") && !l.contains('"') && word(l)).map(|(n, l)| format!("{name}:{}: {}", n + 1, l.trim())));
         }
     }
+    let text = std::fs::read_to_string(crates.join("../docs/FOUNDATION.md")).unwrap();
+    bad.extend(allowed.iter().filter(|a| !text.contains(&format!("`{a}`"))).map(|a| format!("docs/FOUNDATION.md does not say why {a} may")));
     assert!(bad.is_empty(), "\n{}", bad.join("\n"));
 }
 /// A new kernel inside a function has none of the user's definitions, assumptions or limits, and forgets every
@@ -45,7 +47,7 @@ fn no_second_kernel_and_no_hidden_state() {
         ("quod-expr/src/expr.rs", "expressions waiting to be dropped"),
         ("quod-poly/src/factor.rs", "whether factoring gave up, read by its caller"),
         ("quod-engine", "the old evaluator"),
-        ("quod-wasm", "the one session of a page"),
+        ("quod-wasm/src/wire.rs", "the one session of a page"),
         ("quod-special/src/real.rs", "its own precision and budget, until it uses those of quod-num, and tables of constants"),
         ("quod-reals/src/budget.rs", "the budget of one question, until it uses that of quod-num"),
         ("quod-reals/src/modp.rs", "a table of primes"),
@@ -53,6 +55,9 @@ fn no_second_kernel_and_no_hidden_state() {
         ("quod-notebook/src/wire.rs", "the one session of a page"),
         ("quod-work/src/real.rs", "the budget of one report and signs already found, both reset when a report starts"),
     ];
+    let text = std::fs::read_to_string(crates.join("../docs/FOUNDATION.md")).unwrap();
+    let silent: Vec<&str> = allowed.iter().map(|a| a.0).filter(|a| !text.contains(&format!("`{a}"))).collect();
+    assert!(silent.is_empty(), "docs/FOUNDATION.md does not name {silent:?}");
     let mut files = vec![];
     for c in std::fs::read_dir(crates).unwrap().map(|e| e.unwrap().path().join("src")).filter(|p| p.is_dir()) {
         sources(&c, &mut files);
