@@ -8,7 +8,7 @@ use quod_kernel::{attr::LISTABLE, Basis::Exact, Function};
 macro_rules! rows {
     ($id:ident $($n:literal $lo:literal $hi:tt $usage:literal $($q:literal => $a:literal),*;)*) => {
         pub const $id: &[Function] = &[$(
-            Function::new($n, $usage).args($lo, rows!(@ $hi)).run(Exact, |cx, a| define(cx, $n, a)).examples(&[$(($q, $a)),*])
+            Function::new($n, $usage).args($lo, rows!(@ $hi)).attrs(LISTABLE).run(Exact, |cx, a| define(cx, $n, a)).examples(&[$(($q, $a)),*])
         ),*];
     };
     (@ any) => { usize::MAX };
