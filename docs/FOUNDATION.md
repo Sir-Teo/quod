@@ -184,11 +184,24 @@ Values that do not depend on such a decision do not mention it: `If[u>3, b=1]; 5
 
 **Steps** are only made after `Kernel::explain(true)`; `cx.explains()` tells a function whether anyone will read them.
 
+### Lists, strings, associations and matrices
+
+The folder `data/` holds 259 functions. What to know before adding one:
+
+- **An assignment to a part changes the list where it is**, if nobody else holds it: `l[[i]] = v`, `as[k] = v`, `AppendTo`, and also `l = Append[l, x]` and `s = s <> t` (`language/eval/update.rs`). The variable gives its value up for the moment of the change, so a loop over n elements takes time in proportion to n. If something else still holds the list, it is copied first, and `m = l; l[[1]] = 5` leaves `m` alone.
+- **Associations are persistent trees** beside the order of insertion (`quod-expr/src/assoc.rs`). An assignment copies one path, also when the old value is still held.
+- **Each element keeps its own conditions.** `{x/x, 2}[[2]]` is `2` without a condition; `Total[{x/x, 1}]` is `2`, valid when `x != 0`. A function that moves elements uses `pick`, `list` or `rebuilt`, which move their conditions with them. One that decides something from the elements (`Sort`, `Union`, `Select`) states what the decision rests on, for the result as a whole.
+- **A test that is neither true nor false counts as not true, and the answer says so**: `Select[{1, x, 3}, # > 2 &]` is `{3}`, taking `!x > 2`. An order that cannot be found (`Sort[{x, 1}, Greater]`) is refused, because leaving the elements where they are would look sorted.
+- **What is not a list yet stays a question**: `Reverse[x]`, `Join[{1}, x]`, `Max[x, 1]`.
+- **Patterns for text** become a regular expression of our own (`data/regex.rs`). It follows all possibilities at once and never goes back, so a pattern takes time in proportion to text times pattern, unless it refers back to a group (`x_ ~~ x_`). It chooses the match that Perl would choose.
+
 ### What the kernel does not do
 
 - There are 52 functions with rules, enough to try every kind of entry, 13 names that stand for themselves (`Rule`, `Blank`, ...), and 20 commands that only refuse. `Simplify` only cancels common factors, `Integrate` knows polynomials, `ReplaceAll` takes literal rules.
 - There is no loop bytecode, no assignment to parts, no up values, no assignment of attributes, no `Clear`, no `Cases` or `MatchQ`. The 20 commands are those that would change something (`Clear`, `AppendTo`, `For`, ...): refusing them means they cannot be ignored silently.
 - Patterns: `Flat` functions are not matched by grouping, a sequence pattern that is not the last element of an `Orderless` function only takes one element, and tests inside `Except` are not looked at when definitions are ordered. Such a rule may fail to apply; it does not apply wrongly.
+- Lists are never compiled, and matrices of machine numbers go up to 1000 rows. The determinant and inverse of a matrix with names in it are written out up to 5040 terms. `Eigenvalues` and other decompositions belong to package 12.
+- Patterns for text test with `LetterQ`, `DigitQ`, `UpperCaseQ` and `LowerCaseQ`; other tests and conditions are refused. Regular expressions have no `(?=a)`, `(?!a)`, `(?<=a)` and `a++`. `StringTemplate` fills places and does not run programs in the text.
 - Definitions, compiled numerics and conversion to polynomials are written with functions that call themselves. They refuse input nested deeper than 2000 levels. Values may be nested much deeper.
 - A built-in cannot show progress or a preview, cannot ask for random numbers, and asks for its values one after the other. Each can be added to `Cx` later without changing a function that exists.
 
@@ -213,6 +226,7 @@ Found by attacking this code, and left for the package named. Most of them refus
 | An undecided `If` in a `Block` that defines functions makes the whole result depend on its test | 6 |
 | Three kinds of expression do not read back as printed, all of them raw trees that evaluation never returns; machine infinities print as `Infinity` | 4 |
 | `GAVE_UP` in `quod-poly` and `FACTOR_OK` and `MEMO` in the engine belong to a thread instead of a value. `quod-special`, `quod-work`, `quod-reals` and `quod-sums` keep a budget of their own per thread. The full list is [above](#numbers-and-the-meter). | 7, M8, M10 |
+| Elements are compared as they are written: `DeleteDuplicates[{x, 1}]` and `Counts[{x, 1}]` treat `x` and `1` as different without a condition, as `===` does. The same goes for keys: `<\|a -> 1\|>[b]` is `Missing["KeyAbsent", b]`. | 6 |
 
 ## Invariants
 
@@ -240,12 +254,19 @@ A change that breaks one of these is wrong even if every answer looks right. Tes
 | 18 | A program ends within about a second of its time | every loop, copy and long number charges the meter; the meter looks at the clock | `tests/limits.rs`, which runs every function of the table on something large |
 | 19 | A machine 0 is a true 0 | `Numeric::real`, `quod_code::nonzero`, confirmation with `ball` | `zero_means_zero` |
 | 20 | Compiled and interpreted evaluation agree exactly | **Designed**, with the bytecode | - |
+| 23 | Lists, strings and dictionaries behave as plain ones do | - | `tests/semantics/random.tsv`: 1500 random calls with the answers of Python; `scripts/random-data.py` makes as many more as wanted |
+| 24 | A call with senseless arguments is answered or refused | arguments are checked before use | `any_call_answers_or_refuses`: 20,000 random calls of every function |
 
 The weak point, stated plainly: a function added with `.run` is trusted to state its conditions. The types cannot check that. `tests/points.rs` and `tests/programs.rs` find common mistakes; they do not find a branch cut that nobody samples. **Add your function to the generator of one of them.**
 
 ### The semantic cases
 
-The files in `crates/quod-kernel/tests/semantics/`, one for each folder of the kernel, hold 270 small programs with the answers the Wolfram Language gives. 191 pass today; the other 79 name the work package they wait for. The test fails when a passing case breaks, *and* when a waiting case starts to pass and is still marked as waiting, so the list cannot go stale. When your work makes one pass, empty its second field. Add a line for every wrong answer you find.
+The files in `crates/quod-kernel/tests/semantics/`, one for each folder of the kernel, hold 2366 small programs with the answers the Wolfram Language gives, 1500 of them random calls whose answers Python worked out. 2314 pass today; the other 52 name the work package they wait for. The test fails when a passing case breaks, *and* when a waiting case starts to pass and is still marked as waiting, so the list cannot go stale. When your work makes one pass, empty its second field. Add a line for every wrong answer you find. `QUOD_CASES=file` runs the cases of another file instead:
+
+```
+python3 scripts/random-data.py 100000 7 > /tmp/cases.tsv
+QUOD_CASES=/tmp/cases.tsv cargo test -p quod-kernel --test semantics
+```
 
 ### Where Quod differs from Mathematica on purpose
 
@@ -264,6 +285,10 @@ What Mathematica does is taken from its documentation, or worked out from it by 
 | `f[y_] = y/y; f[0]` | `1` | `Indeterminate`, with a note | `0/0` has no value |
 | `Sqrt[x^2]` | `Sqrt[x^2]` | `Abs[x]`, taking `x` real | variables are real unless said otherwise, and the answer says so |
 | `1.0*10^400`, too large for a machine number | a big number | a refusal that suggests exact digits | a machine number cannot hold it |
+| `{1, 2}[[5]]`, `First[{}]`, `Take[{1, 2}, 5]`, `StringTake["abc", 5]` | a message, and the call | a refusal that says how many there are | the program did not get what it asked for |
+| `ToString[1/3 + 0.1]` | a text with 6 digits | all digits, as they are shown elsewhere | nothing is lost on the way to a text and back |
+| `Inverse[{{a, b}, {c, d}}]`, `LinearSolve[{{a}}, {b}]` | the general answer | the same, valid when the determinant is not 0 | there is no inverse otherwise |
+| `Sort[{x, 1}, Greater]` | some order (reasoned) | a refusal | it is not known which is greater |
 | messages | beside the output | notes and refusals in the record | nothing important in passing |
 
 ## Where things are in the kernel
@@ -271,7 +296,7 @@ What Mathematica does is taken from its documentation, or worked out from it by 
 | Folder of `quod-kernel/src` | Holds | Cases |
 |---|---|---|
 | `language/` | the evaluator (`eval.rs`, `eval/`), definitions (`defs`, `order`, `lower`), patterns (`pat`), scoping, control | `tests/semantics/language.tsv` |
-| `data/` | lists, strings, associations, functional programming | `data.tsv` |
+| `data/` | parts (`part`), lists, order, associations, functional programming (`func`), sums and statistics (`numbers`), matrices, strings and their patterns (`regex`) | `data.tsv`, `random.tsv` |
 | `arithmetic/` | numbers, powers, simplification, polynomials | `arithmetic.tsv` |
 | `assume/` | assumptions, `decide` | `assume.tsv` |
 | beside them | what all four use: `prov`, `cx`, `registry`, `record` | |
@@ -341,7 +366,7 @@ The numbers are those in the second field of the semantic cases.
 | 1 | Numbers | every ball function encloses the value at 100,000 random points; `N[e, digits]` prints only digits that are certain |
 | 2 | Evaluator | attributes, up values, clearing; its cases pass; random programs agree with a small reference evaluator that remembers nothing |
 | 3 | Patterns | flat, orderless, optional and repeated patterns agree with brute force on 5,000 random patterns; every search spends |
-| 4 | Core language | lists, strings, control and associations, with conditions per element; assignment to parts in place |
+| 4 | Core language | lists, strings, control and associations, with conditions per element; assignment to parts in place. **Built** |
 | 5 | Arithmetic and simplification | every rewrite is in `before_and_after` |
 | 6 | Assumptions, bound variables, answers by cases | `decide` never contradicts random samples; `Solve[a x == b, x]` gives cases |
 | 7 | Polynomials | gcd and factoring on `Sparse`; `Poly` becomes a wrapper |
@@ -367,12 +392,34 @@ Processor time of the whole process, release build, best of 4 runs (kernel: best
 | 50,000 calls with `Module` | 339 ms | 280 ms | 76 ms |
 | `Do` with 1,000,000 additions | 1,490 ms, 103 MB | 1,020 ms, 20 MB | 296 ms |
 | `Table` of 1,000,000 machine numbers | 1,120 ms, 110 MB | 677 ms, 35 MB | 479 ms, 72 MB |
-| sort 100,000 calls `h[n]` | 5,490 ms, 81 MB | 3,310 ms, 44 MB | cannot sort yet |
+| sort 100,000 calls `h[n]` | 5,490 ms, 81 MB | 3,310 ms, 44 MB | 36 ms |
 | replace in 50,000 calls | 160 ms | 106 ms | no patterns in rules yet |
 | `Expand[(a+b+c+d)^20]` | 32 ms | 21 ms | no `Expand` yet |
 | recursion 50,000 deep | refused | refused | 24 ms |
 
 The browser module grew from 3.40 to 3.47 MB. With compiled loops (work package 8) `Do` and `Table` above are meant to take about 10 ms each; that is a target, not a measurement. The second repair (charging copies, looking at the clock more often, undecided calls) changed no line by more than 8 %, compared with the build before it in alternating runs; that is within the noise. Mathematica was not available for comparison.
+
+Lists, texts and associations in the kernel, wall time in seconds without the start and the making of the data, one run each on a busy machine. Every line grows in proportion to n, or to n log n.
+
+| n = | 100,000 | 300,000 | 1,000,000 |
+|---|---|---|---|
+| sort numbers in mixed order | 0.01 | 0.01 | 0.12 |
+| sort texts | 0.08 | 0.32 | 1.05 |
+| `SortBy[l, -# &]` | 0.05 | 0.17 | 0.53 |
+| `GroupBy[l, EvenQ]` | 0.04 | 0.14 | 0.42 |
+| `Counts`, all different | 0.04 | 0.20 | 1.00 |
+| `Tally` of texts | 0.03 | 0.18 | 0.72 |
+| `DeleteDuplicates` | 0.02 | 0.11 | 0.45 |
+| `AppendTo[a, i]` in a loop | 0.03 | 0.10 | 0.31 |
+| `a = Append[a, i]` in a loop | 0.05 | 0.13 | 0.45 |
+| `a[[i]] = v` in a loop | 0.07 | 0.22 | 0.71 |
+| `m[[i, 1]] = v` in a loop, n/2 rounds | 0.06 | 0.18 | 0.60 |
+| `as[i] = v` in a loop | 0.13 | 0.41 | 1.69 |
+| `s = s <> "ab"` in a loop | 0.04 | 0.13 | 0.42 |
+| `StringReplace`, 10 n characters | 0.00 | 0.02 | 0.06 |
+| `StringSplit`, 10 n characters | 0.03 | 0.09 | 0.30 |
+| `StringCases` with a regular expression, 10 n characters | 0.07 | 0.20 | 0.65 |
+| `Total[Select[Map[#^2 &, l], EvenQ]]` | 0.10 | 0.30 | 0.97 |
 
 A change that makes one of these 20 % slower needs a reason.
 
