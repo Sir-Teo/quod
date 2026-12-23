@@ -126,7 +126,7 @@ function render(box, a, ms) {
       el('dd', {}, ...(r.result.lines.length ? r.result.lines.map(l => math(l)) : [r.result.text === '{}' ? 'None' : show(r.result)])),
     ])));
   }
-  if (a.steps.length) kids.push(el('details', { className: 'steps' }, el('summary', { textContent: 'Show the steps' }), el('ol', {}, ...a.steps.map(step))));
+  if (a.steps.length) kids.push(el('details', { className: 'steps', open: a.show_steps }, el('summary', { textContent: 'Show the steps' }), el('ol', {}, ...a.steps.map(step))));
   const tools = el('div', { className: 'tools' });
   const copy = (label, text) => {
     const b = el('button', { className: 'plain', type: 'button', textContent: label });

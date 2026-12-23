@@ -318,9 +318,11 @@ fn mrv(e: &Expr, x: &Expr, dp: u32) -> Option<Set> {
     }
     let a = e.args();
     match (e.head_name()?, a.len()) {
-        ("Power", 2) if a[0].is_sym("E") => {
-            let l = lim_inf(&a[1], x, dp + 1)?;
-            let inner = mrv(&a[1], x, dp)?;
+        // Canonical form writes e^(p log b) as b^p, so any base may hide an exponential.
+        ("Power", 2) if a[0].is_sym("E") || a[1].contains(x) => {
+            let u = open_logs(&ln_of(e), x);
+            let l = lim_inf(&u, x, dp + 1)?;
+            let inner = mrv(&u, x, dp)?;
             if is_infinite(&l) { max_set(vec![e.clone()], inner, x, dp) } else { Some(inner) }
         }
         _ => a.iter().try_fold(vec![], |s, t| max_set(s, mrv(t, x, dp)?, x, dp)),
@@ -329,6 +331,7 @@ fn mrv(e: &Expr, x: &Expr, dp: u32) -> Option<Set> {
 fn ln_of(e: &Expr) -> Expr {
     match e.args_of("Power") {
         Some([b, p]) if b.is_sym("E") => p.clone(),
+        Some([b, p]) => mul(p, &log(b)),
         _ => log(e),
     }
 }
@@ -354,10 +357,12 @@ fn max_set(a: Set, b: Set, x: &Expr, dp: u32) -> Option<Set> {
     if a.contains(x) && b.contains(x) {
         return Some(union(a, b));
     }
-    if a.contains(x) {
+    // An exponential beats x itself, unless its exponent is only logarithmic.
+    let only_log = |t: &Set| ln_of(&t[0]).any(&mut |u| u.head_name() == Some("Log") && u.contains(x));
+    if a.contains(x) && !only_log(&b) {
         return Some(b);
     }
-    if b.contains(x) {
+    if b.contains(x) && !only_log(&a) {
         return Some(a);
     }
     let c = lim_inf(&div(&ln_of(&a[0]), &ln_of(&b[0])), x, dp + 1)?;
@@ -409,23 +414,42 @@ fn lead(e: &Expr, x: &Expr, dp: u32) -> Option<(Expr, Rat)> {
     let w = s(&format!("\u{1}w{dp}"));
     // w = g^-+1 -> 0+, log w = -|log g|
     let lw = if sg > 0 { neg(&lg) } else { lg.clone() };
+    let mut held = vec![]; // slower factors e^rest
     for t in &om {
-        let c = lim_inf(&div(&ln_of(t), &lw), x, dp + 1)?;
+        let ln = open_logs(&ln_of(t), x);
+        let c = lim_inf(&div(&ln, &lw), x, dp + 1)?;
         let c = c.as_rat()?;
-        let rest = simplify(&sub(&ln_of(t), &mul(&Expr::rat(c.clone()), &lw)));
-        let r = mul(&power(&w, &Expr::rat(c)), &exp(&rest));
+        let rest = simplify(&sub(&ln, &mul(&Expr::rat(c.clone()), &lw)));
+        let mut er = exp(&rest);
+        if rest.contains(x) && om.iter().all(|m| crate::integrate::replace_power(&rest, m, &w) == rest) {
+            // Canonical form would merge e^rest with the fast pieces that cancelled in it.
+            let r = s(&format!("\u{1}r{dp}_{}", held.len()));
+            held.push((r.clone(), rest));
+            er = r;
+        }
+        let r = mul(&power(&w, &Expr::rat(c)), &er);
         e = crate::integrate::replace_power(&e, t, &r);
     }
     let mut n = Rat::one();
     for _ in 0..6 {
         let v = series(&e, &w, &n, 0)?;
         for (k, c) in &v.t {
-            let c = subst(c, &log(&w), &lw);
+            // e^(a log w) comes back as w^a
+            let c = crate::simplify::map(c, &|t| t.args_of("Power").filter(|a| a[0] == w && a[1].contains(x)).map(|a| exp(&mul(&a[1], &lw))));
+            let c = subst(&c, &log(&w), &lw);
             if c.contains(&w) {
                 return None;
             }
             let c = open_logs(&c, x);
             if !is_zero(&c) {
+                let mut c = c;
+                for (r, rest) in &held {
+                    // As a factor, e^rest may be replaced by its limit; in a sum that could cancel.
+                    let fs = c.args_of("Times").map_or(vec![c.clone()], |v| v.to_vec());
+                    let apart = fs.iter().all(|t| !t.contains(r) || t == r || t.args_of("Power").is_some_and(|a| a[0] == *r && a[1].is_number()));
+                    let l = if c.contains(r) && apart { lim_inf(rest, x, dp + 1).filter(|l| !is_infinite(l)) } else { None };
+                    c = subst(&c, r, &exp(&l.unwrap_or_else(|| rest.clone())));
+                }
                 return Some((c, k.clone()));
             }
         }
@@ -446,6 +470,20 @@ fn lim_inf(e: &Expr, x: &Expr, dp: u32) -> Option<Expr> {
     if e == x {
         return Some(infinity());
     }
+    // A product of exponentials and constants: the limit of its logarithm decides.
+    let fs = e.args_of("Times").map_or(vec![e.clone()], |v| v.to_vec());
+    let (moving, fixed): (Vec<Expr>, Vec<Expr>) = fs.into_iter().partition(|t| t.contains(x));
+    if moving.iter().all(|t| t.args_of("Power").is_some_and(|a| a[1].contains(x))) {
+        let l = lim_inf(&open_logs(&crate::simplify::expand(&plus(moving.iter().map(ln_of).collect())), x), x, dp + 1)?;
+        let k = times(fixed);
+        return Some(match numeric::sign(&k) {
+            _ if is_neg_infinity(&l) => i(0),
+            _ if !is_infinite(&l) => mul(&k, &exp(&l)),
+            Some(1) => l,
+            Some(-1) => neg(&l),
+            _ => return None,
+        });
+    }
     let (c, k) = lead(&to_exp(&together(e), x), x, dp)?;
     if k.is_zero() {
         return if c == *e { None } else { lim_inf(&c, x, dp + 1) };
@@ -459,9 +497,126 @@ fn lim_inf(e: &Expr, x: &Expr, dp: u32) -> Option<Expr> {
         _ => return None,
     })
 }
+/// Functions whose behaviour this module knows; about any other f, nothing can be said.
+fn familiar(e: &Expr, x: &Expr) -> bool {
+    !e.any(&mut |t| {
+        let plain = |h| numeric::supported(h) || matches!(h, "Plus" | "Times" | "Power" | "Gamma" | "Factorial" | "Binomial" | "Sign" | "Floor" | "Ceiling" | "Round" | "Mod" | "Quotient");
+        matches!(&**t, quod_expr::Node::Fn(..)) && t.contains(x) && !t.head_name().is_some_and(plain)
+    })
+}
+/// With i present, substitution may land on the wrong side of a branch cut: look at values.
+fn approached(e: &Expr, x: &Expr, v: &Expr) -> bool {
+    if !e.contains(&s("I")) || is_infinite(v) {
+        return true;
+    }
+    let at = |t: f64| numeric::eval(e, &[(x.clone(), numeric::c(t, 0.0))]);
+    match (numeric::eval(v, &[]), at(1e9), at(3.7e9)) {
+        (Some(v), Some(a), Some(b)) => [a, b].iter().all(|w| w.add(v.scale(-1.0)).abs() <= 1e-3 * (1.0 + v.abs())),
+        _ => e.variables().len() > 1,
+    }
+}
+/// The sines and cosines in e whose argument has no finite limit.
+fn oscillating(e: &Expr, x: &Expr) -> Vec<Expr> {
+    let mut v = vec![];
+    e.any(&mut |t| {
+        if matches!(t.head_name(), Some("Sin" | "Cos" | "Tan" | "Cot" | "Sec" | "Csc")) && t.contains(x) {
+            let l = at_infinity(&t.args()[0], x);
+            if l.is_none_or(|l| is_infinite(&l) || l.is_sym("Indeterminate")) {
+                let u = &t.args()[0];
+                for h in match t.head_name() { Some("Sin") => &["Sin"][..], Some("Cos") => &["Cos"], _ => &["Sin", "Cos"] } {
+                    if !v.contains(&f(h, u)) {
+                        v.push(f(h, u));
+                    }
+                }
+            }
+        }
+        false
+    });
+    v
+}
+/// Limit of an expression containing terms z known only to lie in [-1, 1]. As polynomials in
+/// the z, the denominator must stay away from zero and the numerator must settle.
+fn bounded(e: &Expr, x: &Expr, osc: Vec<Expr>) -> Option<Expr> {
+    // The bound needs real arguments; x itself is positive by now.
+    let positive = Expr::call("Power", vec![s("E"), s("\u{1}y")]);
+    if osc.iter().any(|t| crate::funcs::bounds(&subst(&t.args()[0], x, &positive)).is_none()) {
+        return None;
+    }
+    let has = |t: &Expr| osc.iter().any(|o| t.contains(o));
+    let e = crate::simplify::map(e, &|t| match t.head_name() {
+        Some("Tan" | "Cot" | "Sec" | "Csc") if has(&crate::simplify::to_sincos(t)) => Some(crate::simplify::to_sincos(t)),
+        _ => None,
+    });
+    let zs: Vec<Expr> = (0..osc.len()).map(|k| s(&format!("\u{1}osc{k}"))).collect();
+    let g = osc.iter().zip(&zs).fold(e, |g, (t, z)| g.subst_raw(t, z));
+    if oscillating(&g, x).len() + osc.iter().filter(|t| g.contains(t)).count() > 0 {
+        return None;
+    }
+    // Coefficients of the monomials in z; the first is the constant one.
+    let split = |g: &Expr| -> Option<Vec<Expr>> {
+        let mut v = vec![canon(g)];
+        for z in &zs {
+            let mut rest = vec![];
+            for (k, c) in v.iter().map(|c| crate::simplify::coeffs(c, z)).enumerate() {
+                let mut c = c?.into_iter();
+                let first = c.next().unwrap_or(i(0));
+                if k == 0 { rest.insert(0, first) } else { rest.push(first) }
+                rest.extend(c.filter(|t| !t.is_int(0)));
+            }
+            v = rest;
+        }
+        Some(v)
+    };
+    let lim = |c: &Expr| at_infinity(c, x);
+    let abs1 = |l: &Expr| numeric::real(l).map(f64::abs);
+    let (n, d) = if split(&g).is_none() { crate::simplify::numden(&g) } else { (g.clone(), i(1)) };
+    let d = split(&d)?;
+    // Denominator = d0 (1 + r) with |r| <= shake < 1 eventually
+    let shake: f64 = d[1..].iter().map(|c| abs1(&lim(&div(c, &d[0]))?)).sum::<Option<f64>>()?;
+    if d[0].is_int(0) || shake > 0.999 {
+        return None;
+    }
+    let n: Vec<Expr> = split(&n)?.iter().map(|c| div(c, &d[0])).collect();
+    let moving: Vec<&Expr> = n[1..].iter().filter(|c| !c.is_int(0)).collect();
+    let ls: Vec<Expr> = moving.iter().map(|c| lim(c)).collect::<Option<_>>()?;
+    let l0 = lim(&n[0])?;
+    if ls.iter().all(|l| l.is_int(0)) {
+        return if shake == 0.0 || l0.is_int(0) || is_infinite(&l0) { Some(l0) } else { None };
+    }
+    // The steady part outgrows the rest: x (2 + sin x)
+    if is_infinite(&l0) {
+        let part = moving.iter().map(|c| abs1(&lim(&div(c, &n[0]))?)).sum::<Option<f64>>();
+        if part.is_some_and(|p| p < 0.999) {
+            return Some(l0);
+        }
+    }
+    // One sine sweeping [-1, 1] again and again through a polynomial that is not constant
+    let single = osc.len() == 1 && shake == 0.0 && lim(&osc[0].args()[0]).is_some_and(|l| is_infinite(&l));
+    let finite = |l: &Expr| abs1(l).is_some_and(f64::is_finite);
+    if single && finite(&l0) && ls.iter().all(finite) {
+        return Some(s("Indeterminate"));
+    }
+    if single && moving.len() == 1 && is_infinite(&ls[0]) && abs1(&lim(&div(&n[0], moving[0]))?)? < 0.999 {
+        return Some(s("Indeterminate"));
+    }
+    let gone = spread(&osc.iter().zip(&zs).fold(g, |g, (t, z)| subst(&g, z, t)), x);
+    if gone { Some(s("Indeterminate")) } else { None }
+}
+/// Do sampled values keep spreading over a range that does not shrink, however far out?
+fn spread(e: &Expr, x: &Expr) -> bool {
+    let width = |k: i32| {
+        let v: Option<Vec<f64>> = (0..64).map(|j| numeric::at(e, x, 2f64.powi(k) * (1.0 + (j as f64 * 0.618_033_988_749_894_9).fract()))).collect();
+        v.map(|v| v.iter().cloned().fold(f64::MIN, f64::max) - v.iter().cloned().fold(f64::MAX, f64::min))
+    };
+    let w: Option<Vec<f64>> = [8, 12, 16, 20].into_iter().map(width).collect();
+    w.is_some_and(|w| w[0] > 1e-3 && w.windows(2).all(|p| p[1] > 0.7 * p[0]))
+}
 /// Limit as x -> +infinity.
 pub fn at_infinity(e: &Expr, x: &Expr) -> Option<Expr> {
     let e = canon(e);
+    if !familiar(&e, x) {
+        return None;
+    }
     // Step functions: decide which side of the jump the argument approaches from.
     let mut step = None;
     e.any(&mut |t| {
@@ -495,30 +650,24 @@ pub fn at_infinity(e: &Expr, x: &Expr) -> Option<Expr> {
         };
         return at_infinity(&e.subst_raw(&t, &v), x);
     }
+    // Sine and cosine of a growing argument never settle; only bounds are usable.
+    let osc = oscillating(&e, x);
+    if !osc.is_empty() {
+        let short = simplify(&e);
+        if short.leaves() < e.leaves() && oscillating(&short, x).is_empty() {
+            return at_infinity(&short, x);
+        }
+        return bounded(&e, x, osc);
+    }
     // Extended-real arithmetic settles easy cases; it answers Indeterminate when unsure.
+    // It takes every function to be continuous, which a sign is not.
     let v = subst(&e, x, &infinity());
     let clean = !["Infinity", "ComplexInfinity", "Indeterminate"].iter().any(|n| v.contains(&s(n)));
-    if clean || v.is_sym("Infinity") || is_neg_infinity(&v) {
-        return Some(simplify(&v));
-    }
-    // Bounded oscillation: sin and cos lie in [-1, 1], so a vanishing envelope forces 0.
-    let mut osc = None;
-    e.any(&mut |t| {
-        if osc.is_none() && matches!(t.head_name(), Some("Sin" | "Cos")) && t.contains(x) {
-            if let Some(l) = at_infinity(&t.args()[0], x) {
-                if is_infinite(&l) {
-                    osc = Some(t.clone());
-                }
-            }
-        }
-        osc.is_some()
-    });
-    if let Some(t) = osc {
-        let z = s("\u{1}osc");
-        let g = e.subst_raw(&t, &z);
-        let c = crate::simplify::coeffs(&canon(&g), &z)?;
-        let tail: Option<Vec<Expr>> = c[1..].iter().map(|k| at_infinity(k, x)).collect();
-        return if tail?.iter().all(|l| l.is_int(0)) { at_infinity(&c[0], x) } else { Some(s("Indeterminate")) };
+    let jumps = e.any(&mut |t| t.head_name() == Some("Sign") && t.contains(x));
+    // 0^a is 0 only for a > 0, which nobody promised.
+    let open = v.any(&mut |t| t.args_of("Power").is_some_and(|a| a[0].is_int(0)));
+    if (clean || v.is_sym("Infinity") || is_neg_infinity(&v)) && !jumps {
+        return if open || !approached(&e, x, &v) { None } else { Some(simplify(&v)) };
     }
     // |u| and sign(u) settle to one branch for large x.
     let abs = |t: &Expr| t.args_of("Abs").or(t.args_of("Sign")).filter(|a| a[0].contains(x)).map(|a| a[0].clone());
@@ -533,6 +682,7 @@ pub fn at_infinity(e: &Expr, x: &Expr) -> Option<Expr> {
     let r = lim_inf(&open_logs(&to_exp(&e, x), x), x, 0)?;
     Some(simplify(&r))
 }
+#[derive(Clone, Copy, PartialEq)]
 pub enum Side {
     Both,
     Left,
@@ -557,5 +707,235 @@ pub fn limit(e: &Expr, x: &Expr, a: &Expr, side: Side) -> Option<Result<Expr, (E
             let (r, l) = (go(1)?, go(-1)?);
             if l == r || is_zero(&sub(&l, &r)) { Some(Ok(r)) } else { Some(Err((l, r))) }
         }
+    }
+}
+
+// ---------- numerical evidence ----------
+/// What the values of a function near a point say about a claimed limit.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Evidence {
+    /// On `shells` nested shells around the point, interval arithmetic encloses every value,
+    /// not only sampled ones, and the enclosures close in on the claim. `within` is the
+    /// distance on the innermost shell. Strong, but not a proof: the gaps are not covered.
+    Enclosed { shells: usize, within: f64 },
+    /// Samples, including the worst point a local search could find on each shell, close in.
+    Sampled { points: usize, within: f64 },
+    /// Values at about this distance (infinite next to poles) persist on every shell.
+    Against(f64),
+    Unclear,
+}
+/// Compare f near x = p with a claimed limit, which may be infinite. For an infinite limit,
+/// distance means 1/|f| on the right side of zero.
+pub fn limit_evidence(f0: &Expr, x: &Expr, p: &Expr, side: Side, claim: &Expr) -> Evidence {
+    use Evidence::*;
+    if f0.variables().iter().any(|v| v != x) || !claim.variables().is_empty() || !p.variables().is_empty() || claim.is_sym("Indeterminate") || claim.is_sym("ComplexInfinity") {
+        return Unclear;
+    }
+    let one = |sg: i32| shells(f0, x, p, sg, claim, false);
+    if is_infinite(p) {
+        return one(1);
+    }
+    match side {
+        Side::Right => one(1),
+        Side::Left => one(-1),
+        Side::Both => match (one(1), one(-1)) {
+            (Against(d), Against(e)) => Against(d.max(e)),
+            (Against(d), _) | (_, Against(d)) => Against(d),
+            (Unclear, _) | (_, Unclear) => Unclear,
+            (Enclosed { shells, within }, Enclosed { shells: s, within: w }) => Enclosed { shells: shells.min(s), within: within.max(w) },
+            (Enclosed { within, .. }, Sampled { points, within: w }) | (Sampled { points, within: w }, Enclosed { within, .. }) => Sampled { points, within: within.max(w) },
+            (Sampled { points, within }, Sampled { points: q, within: w }) => Sampled { points: points + q, within: within.max(w) },
+        },
+    }
+}
+/// A quick look: do values stay away from the claim on some side? Finds no evidence in favour.
+pub fn refuted(f0: &Expr, x: &Expr, p: &Expr, side: Side, claim: &Expr) -> bool {
+    let fixed = f0.variables().iter().all(|v| v == x) && claim.variables().is_empty() && p.variables().is_empty();
+    let sides: &[i32] = if is_infinite(p) || side == Side::Right { &[1] } else if side == Side::Left { &[-1] } else { &[1, -1] };
+    fixed && !claim.is_sym("Indeterminate") && !claim.is_sym("ComplexInfinity") && sides.iter().any(|sg| matches!(shells(f0, x, p, *sg, claim, true), Evidence::Against(_)))
+}
+fn shells(f0: &Expr, x: &Expr, p: &Expr, sg: i32, claim: &Expr, quick: bool) -> Evidence {
+    use quod_num::Ball;
+    use Evidence::*;
+    let far = is_infinite(p);
+    let sg = if is_neg_infinity(p) { -1 } else { sg };
+    let target = if claim.is_sym("Infinity") { 1.0 } else if is_neg_infinity(claim) { -1.0 } else { 0.0 };
+    let goal = numeric::eval(claim, &[]);
+    // The point at distance h = u/2^j from p (or at 2^j u), with u in [1, 2]
+    let place = |j: usize, u: &Ball, bits: usize| -> Option<Ball> {
+        let two = |k: usize| Rat::from(quod_num::Int::ONE.shl(k));
+        let h = u.mul(&Ball::rat(&if far { two(j) } else { two(j).recip() }, bits));
+        let h = if sg < 0 { h.neg() } else { h };
+        if far { Some(h) } else { Some(numeric::ball_const(p, bits)?.add(&h)) }
+    };
+    // Enough to survive cancellation of a few powers of the distance
+    let bits = |j: usize| 192 + 6 * j.min(200) + 3 * j;
+    let gap = |v: Ball| -> Option<f64> {
+        // Largest distance from the claim over the ball
+        let q = v.p;
+        let top = |b: &Ball| Rat::new(b.mid.abs() + &b.rad, quod_num::Int::ONE.shl(q)).to_f64();
+        if target == 0.0 {
+            return Some(top(&v.sub(&numeric::ball_const(claim, q)?)));
+        }
+        if v.sign() == Some(target as i32) { Some(top(&v.inv()?)) } else { None }
+    };
+    let whole = |j: usize| -> Option<f64> {
+        let b = bits(j);
+        (0..16).try_fold(0f64, |m, k| {
+            let u = Ball::interval(&Rat::frac(16 + k, 16), &Rat::frac(17 + k, 16), b);
+            Some(m.max(gap(numeric::cover(f0, x, &place(j, &u, b)?)?)?))
+        })
+    };
+    let dist = |j: usize, u: &Rat| -> Option<f64> {
+        let b = bits(j);
+        let at = place(j, &Ball::rat(u, b), b)?;
+        if let Some(v) = numeric::ball(f0, &[(x.clone(), at.clone())], b) {
+            if v.rad.bits() + 20 < v.mid.bits().max(b / 2) {
+                return Some(gap(v).unwrap_or(f64::INFINITY));
+            }
+        }
+        if j > 20 {
+            return None; // machine arithmetic would show only rounding noise
+        }
+        let t = at.to_f64();
+        let w = numeric::eval(f0, &[(x.clone(), numeric::c(t, 0.0))])?;
+        if w.finite() {
+            return Some(if target == 0.0 { w.add(goal?.scale(-1.0)).abs() } else if w.re * target > 0.0 { 1.0 / w.abs() } else { f64::INFINITY });
+        }
+        let (m, k) = numeric::scaled(f0, x, t)?;
+        let size = |k: f64| m.abs() * 2f64.powf(k);
+        Some(if target == 0.0 { size(k) } else if m * target > 0.0 { 1.0 / size(k) } else { f64::INFINITY })
+    };
+    let js: &[usize] = if quick { &[12, 27, 40] } else if far { &[3, 5, 8, 12, 18, 27, 40, 60, 90, 140] } else { &[3, 5, 8, 12, 18, 27, 40, 60, 90] };
+    // Do the distances vanish? Either fast, or at least like 1/log.
+    let vanish = |d: &[(usize, f64)]| {
+        let [.., a, b, c] = d else { return false };
+        let tiny = c.1 <= 1e-9 && b.1 <= 1e-6 && c.1 <= b.1.max(1e-300);
+        let slow = |p: &(usize, f64), q: &(usize, f64)| q.1 * q.0 as f64 <= 1.02 * p.1 * p.0 as f64;
+        tiny || c.1 < 0.3 && slow(a, b) && slow(b, c)
+    };
+    // Innermost shell first: if that cannot be enclosed, the rest is not worth the time.
+    let last = js.last().copied().filter(|_| !quick).and_then(|j| whole(j));
+    if let Some(l) = last.filter(|l| *l < 0.3) {
+        let mut closed: Vec<(usize, f64)> = js[..js.len() - 1].iter().filter_map(|j| Some((*j, whole(*j)?))).collect();
+        closed.push((js[js.len() - 1], l));
+        if closed.len() + 3 >= js.len() && vanish(&closed) {
+            return Enclosed { shells: closed.len(), within: l };
+        }
+    }
+    // Elementary functions without a growing sine or cosine end up monotone, with no more poles.
+    let g = if far { mul(&i(sg as i64), x) } else { add(p, &mul(&i(sg as i64), &powi(x, -1))) };
+    let g = subst(f0, x, &g);
+    let wild = !oscillating(&g, x).is_empty() || g.any(&mut |t| t.contains(x) && matches!(t.head_name(), Some("Gamma" | "Factorial" | "Binomial" | "Floor" | "Ceiling" | "Round" | "Mod" | "Quotient" | "If")));
+    let us = |k: usize| 1.0 + (0.37 + k as f64 * 0.618_033_988_749_894_9).fract();
+    // Largest distance among n samples on a shell, after a climb from the worst of them
+    let shell = |j: usize, n: usize, climb: bool| -> Option<f64> {
+        let vs: Vec<f64> = (0..n).map(|k| dist(j, &Rat::from_f64(us(k))?)).collect::<Option<_>>()?;
+        let (k, first) = vs.iter().enumerate().fold((0, -1.0), |m, t| if *t.1 > m.1 { (t.0, *t.1) } else { m });
+        if !climb || !wild {
+            return Some(first);
+        }
+        // Oscillations here can be as short as 2^-j of the shell, and poles thinner still.
+        let (mut u, mut top, mut step) = (Rat::from_f64(us(k))?, first, Rat::frac(1, 2 * n as i64));
+        let (small, mut stale) = (Rat::new(quod_num::Int::ONE, quod_num::Int::ONE.shl(j + 8)), 0);
+        for _ in 0..4 * j + 80 {
+            let tries = [&u - &step, &u + &step].into_iter().filter(|t| *t >= Rat::one() && *t <= Rat::from(2));
+            let best = tries.filter_map(|t| Some((dist(j, &t)?, t))).fold((top, None), |m, t| if t.0 > m.0 { (t.0, Some(t.1)) } else { m });
+            // Near a pole every halving of the step pays; near a mere peak nothing does.
+            stale = if best.0 > 1.01 * top { 0 } else { stale + 1 };
+            if stale > 25 && step < small {
+                break;
+            }
+            match best {
+                (v, Some(t)) => (top, u) = (v, t),
+                _ => step = &step * &Rat::frac(1, 2),
+            }
+            if top > 1e3 && top > 1e6 * first {
+                return Some(f64::INFINITY);
+            }
+        }
+        Some(top)
+    };
+    let (mut worst, mut points) = (vec![], 0);
+    for &j in js {
+        let (n, climb) = if quick { (6, false) } else if wild && j < 50 { (40, true) } else { (12, true) };
+        if let Some(top) = shell(j, n, climb) {
+            worst.push((j, top));
+            points += n;
+        }
+    }
+    if worst.len() >= 5 && vanish(&worst) {
+        return Sampled { points, within: worst.last().unwrap().1 };
+    }
+    // Machine arithmetic only: stop at the noise.
+    if (4..=6).contains(&worst.len()) && worst.last().unwrap().1 < 1e-4 && worst.windows(2).all(|w| w[1].1 <= 0.5 * w[0].1 || w[1].1 < 1e-7) {
+        return Sampled { points, within: worst.last().unwrap().1 };
+    }
+    if let [.., a, b, c] = &worst[..] {
+        if c.1 > 1e-6 && c.1 >= 0.999 * b.1 && b.1 >= 0.999 * a.1 {
+            // Log[x]^100/x grows up to 10^43 and falls only after 10^280: look much further in.
+            let deep = || Some((shell(1200, 6, false)?, shell(2200, 6, false)?));
+            let poles = target == 0.0 && c.1.is_infinite();
+            if poles || deep().is_some_and(|(d, e)| d.min(e) >= 0.3 * c.1) {
+                return Against(c.1);
+            }
+        }
+    }
+    Unclear
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use quod_expr::parse;
+
+    fn read(t: &str) -> Expr {
+        canon(&parse(t).unwrap_or_else(|e| panic!("{t}: {}", e.msg)))
+    }
+    fn far(t: &str) -> Option<String> {
+        at_infinity(&read(t), &s("x")).map(|v| v.to_string())
+    }
+    #[test]
+    fn growth() {
+        for (t, want) in [
+            ("(1+1/x)^(x^2)/E^x", "1/Sqrt[E]"),
+            ("x(x^(1/x)-1)/Log[x]", "1"),
+            ("2^x/3^x", "0"),
+            ("(E^x+x)^(1/x)", "E"),
+            ("x((1+1/x)^x-E)", "-E/2"),
+            ("Log[x]^Log[x]/x", "Infinity"),
+            ("E^(x+E^(-x))-E^x", "1"),
+            ("Log[x]^100/x", "0"),
+        ] {
+            assert_eq!(far(t).as_deref(), Some(want), "{t}");
+        }
+    }
+    #[test]
+    fn oscillation() {
+        for t in ["Tan[x]/x", "1/(x Sin[x])", "E^(-x)/Sin[x]", "Sin[x]/(x Cos[x])", "x/(1+Sin[x])", "f[x]/x", "Sin[x]^2+Cos[x]"] {
+            assert!(far(t).is_none_or(|v| v == "Indeterminate"), "{t}: {:?}", far(t));
+        }
+        for (t, want) in [
+            ("Sin[x]^2+Cos[x]^2", "1"),
+            ("x(2+Sin[x])", "Infinity"),
+            ("1/(x(2+Sin[x]))", "0"),
+            ("(x+Sin[x])/(x+Cos[x])", "1"),
+            ("Sin[x]", "Indeterminate"),
+            ("x Sin[x]", "Indeterminate"),
+            ("Sin[1/x]", "0"),
+        ] {
+            assert_eq!(far(t).as_deref(), Some(want), "{t}");
+        }
+    }
+    #[test]
+    fn evidence() {
+        let look = |t: &str, p: &str, v: &str| limit_evidence(&read(t), &s("x"), &read(p), Side::Both, &read(v));
+        assert!(matches!(look("Sin[x]/x", "0", "1"), Evidence::Enclosed { .. } | Evidence::Sampled { .. }));
+        assert!(matches!(look("x^2", "3", "9"), Evidence::Enclosed { .. }));
+        assert!(matches!(look("Log[x]/x", "Infinity", "0"), Evidence::Enclosed { .. } | Evidence::Sampled { .. }));
+        assert!(matches!(look("1/x^2", "0", "Infinity"), Evidence::Enclosed { .. } | Evidence::Sampled { .. }));
+        for (t, p, v) in [("Tan[x]/x", "Infinity", "0"), ("x/Sin[1/x]", "0", "0"), ("Sin[x]", "Infinity", "0"), ("x^2", "3", "8"), ("1/x", "0", "Infinity")] {
+            assert!(matches!(look(t, p, v), Evidence::Against(_)), "{t}: {:?}", look(t, p, v));
+        }
+        assert!(!refuted(&read("Log[x]^100/x"), &s("x"), &s("Infinity"), Side::Both, &i(0)));
     }
 }

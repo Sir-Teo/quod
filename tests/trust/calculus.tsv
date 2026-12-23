@@ -1,0 +1,149 @@
+# Integrals and limits where a careless method returns 0 or loses a condition.
+Integrate[If[x>0,1,0],{x,-1,1}]	?value	1
+Integrate[BesselJ[0,x],{x,0,1}]	declines
+Integrate[Zeta[x],{x,2,3}]	declines
+Integrate[f[x],{x,0,1}]	declines
+Integrate[Exp[I x],{x,0,Pi}]	?value	2 I
+integrate 1/(x+i) from -1 to 1	?value	-I Pi/2
+Integrate[Sqrt[x],{x,-1,0}]	?value	2 I/3
+integrate e^(-(x-50)^2) from 0 to 1000	?value	Sqrt[Pi]
+Integrate[Exp[-1000000(x-1/3)^2],{x,0,1}]	?value	Sqrt[Pi]/1000
+integrate sin x from -infinity to infinity	declines
+Integrate[Cos[x]/x,{x,-1,1}]	declines
+Integrate[Exp[-x^2]/x,{x,-Infinity,Infinity}]	declines
+Integrate[1/x^2,{x,-a,a}]	declines
+Limit[Tan[x]/x,x->Infinity]	declines
+Limit[1/(x Sin[x]),x->Infinity]	declines
+Limit[E^(-x)/Sin[x],x->Infinity]	declines
+Limit[x/Sin[1/x],x->0]	declines
+Limit[x Tan[1/x],x->0]	declines
+Limit[x^2/Cos[1/x],x->0]	declines
+Limit[Sin[x]/x,x->Infinity]	value	0
+integrate x^2 from 0 to 1	value	1/3
+
+# Numerical integrals: values the sampler must find, or refuse.
+Integrate[Exp[-(x-30)^4],{x,0,1000}]	?value	1.8128049541109541
+Integrate[Exp[-(100x-37)^4],{x,0,1000}]	?value	0.018128049541109541
+Integrate[Exp[-10^6 (Sin[x]-1/2)^2],{x,0,10}]	?value	0.0081866191213374
+Integrate[1/((x-1/3)^2+10^-14),{x,0,1}]	?value	10^7 (ArcTan[2 10^7/3]+ArcTan[10^7/3])
+Integrate[1/((x-1/3)^2+10^-30),{x,0,1}]	?value	10^15 (ArcTan[2 10^15/3]+ArcTan[10^15/3])
+Integrate[x^3/(E^x-1),{x,0,Infinity}]	?value	Pi^4/15
+Integrate[E^x/(E^x+1)^2,{x,0,Infinity}]	?value	1/2
+Integrate[1/Sqrt[1-x^4],{x,0,1}]	?value	1.3110287771460599
+Integrate[Log[Sin[x]],{x,0,Pi}]	?value	-Pi Log[2]
+Integrate[Cos[x]^20 Sin[x^2],{x,0,10}]	?value	-0.061212688961212
+Integrate[x^x,{x,0,1}]	?value	0.78343051071213441
+Integrate[Gamma[x],{x,1,2}]	?value	0.92274595068063060
+Integrate[Floor[x],{x,0,3}]	?value	3
+Integrate[Max[x,1-x],{x,0,1}]	?value	3/4
+Integrate[If[x>1,x^2,0],{x,0,2}]	?value	7/3
+Integrate[Abs[Log[x]],{x,0,2}]	?value	2 Log[2]
+Integrate[Abs[Abs[x]-1],{x,-2,2}]	?value	2
+Integrate[Sin[x]/x,{x,1,10}]	?value	0.71226452385169103
+NIntegrate[Exp[-(x-2000)^2],{x,0,Infinity}]	?value	Sqrt[Pi]
+NIntegrate[Exp[-x^2],{x,-Infinity,Infinity}]	?value	Sqrt[Pi]
+NIntegrate[BesselJ[0,x],{x,0,1}]	declines
+NIntegrate[f[x],{x,0,1}]	declines
+NIntegrate[1/x,{x,-1,1}]	declines
+NIntegrate[Sin[x],{x,0,Infinity}]	declines
+Integrate[Erfc[x],{x,0,1}]	?value	0.51393504188774407
+Integrate[DiracDelta[x],{x,-1,1}]	?value	1
+Integrate[UnitStep[x],{x,-1,1}]	?value	1
+
+# Complex values over real ranges.
+Integrate[1/Sqrt[1-x^4],{x,0,2}]	?value	1.3110287771460599-0.80781933396872902 I
+Integrate[1/Sqrt[x],{x,-1,1}]	?value	2-2 I
+Integrate[Log[x],{x,-1,1}]	?value	Pi I-2
+Integrate[1/(x^2+I),{x,-1,1}]	?value	0.48749549439936105-1.7339459746798221 I
+Integrate[Abs[E^(I x)],{x,0,1}]	?value	1
+Integrate[x,{x,0,I}]	?value	-1/2
+
+# Divergent, or convergent only by cancellation that was not asked for.
+Integrate[1/x^3,{x,-1,1}]	declines
+Integrate[1/(x-2000)^2,{x,0,3000}]	declines
+Integrate[1/(x^5-x-1),{x,0,3}]	declines
+Integrate[1/x,{x,-1,2}]	declines
+Integrate[E^x/x^2,{x,-6,4}]	declines
+NIntegrate[1/x,{x,1,Infinity}]	declines
+Integrate[Tan[x],{x,0,2}]	declines
+Integrate[Exp[x],{x,0,Infinity}]	declines
+Integrate[1/x,{x,1,Infinity}]	declines
+Integrate[Sin[1/x]/x^2,{x,0,1}]	declines
+Integrate[Abs[Tan[x]],{x,0,2}]	declines
+Integrate[x Exp[x^2],{x,-Infinity,Infinity}]	declines
+Integrate[1/(x Log[x]),{x,2,Infinity}]	declines
+
+# Formulas with parameters: only with the conditions under which they hold.
+Integrate[1/(x-a)^2,{x,-1,1}]	?value	2/(a^2-1)
+Integrate[1/x,{x,0,a}]	declines
+Integrate[a/x^2,{x,-1,1}]	declines
+Integrate[1/x^2,{x,1,a}]	?value	1-1/a
+Integrate[x^2,{x,a,b}]	value	(b^3-a^3)/3
+Integrate[Sin[a x],{x,0,Pi}]	value	(1-Cos[a Pi])/a
+Integrate[1/y^2,{x,-1,1},{y,x,2}]	declines
+Integrate[x y,{x,0,1},{y,0,x}]	?value	1/8
+
+# Everyday definite integrals that must keep working.
+integrate 1/x from 1 to e	value	1
+Integrate[1/Sqrt[x],{x,0,1}]	value	2
+Integrate[Exp[-x^2],{x,-Infinity,Infinity}]	value	Sqrt[Pi]
+Integrate[1/(1+x^2),{x,0,Infinity}]	value	Pi/2
+Integrate[1/(2+Cos[x]),{x,0,2Pi}]	value	2 Pi/Sqrt[3]
+Integrate[Log[x],{x,0,1}]	value	-1
+Integrate[x Exp[-x],{x,0,Infinity}]	value	1
+integrate |x| from -1 to 2	value	5/2
+Integrate[Sin[x]^2,{x,Pi,0}]	value	-Pi/2
+
+# Limits.
+Limit[(2+Sin[x])/(x Sin[x]),x->Infinity]	declines
+Limit[1/(x(1+Sin[x])),x->Infinity]	declines
+Limit[Sin[x]/(x Cos[x]),x->Infinity]	declines
+Limit[E^(-x) Tan[x],x->Infinity]	declines
+Limit[f[x]/x,x->Infinity]	declines
+Limit[Sign[x],x->0]	declines
+Limit[x^a,x->0]	declines
+Limit[Cos[x]^2+Sin[x]^2,x->Infinity]	?value	1
+Limit[x(2+Sin[x]),x->Infinity]	?text	Infinity
+Limit[1/(x(2+Sin[x])),x->Infinity]	?value	0
+Limit[1/(1/x+Sin[1/x]),x->0]	?value	0
+Limit[(x+Sin[x])/x,x->Infinity]	value	1
+Limit[(x+Sin[x])/(x+Cos[x]),x->Infinity]	?value	1
+Limit[E^(-x) Sin[E^x],x->Infinity]	?value	0
+Limit[Log[x]^100/x,x->Infinity]	?value	0
+Limit[(1+1/x)^x,x->Infinity]	value	E
+Limit[(1-Cos[x])/x^2,x->0]	value	1/2
+Limit[x Sin[1/x],x->0]	value	0
+Limit[(Sin[Tan[x]]-Tan[Sin[x]])/x^7,x->0]	value	-1/30
+Limit[Sqrt[x^2+x]-x,x->Infinity]	value	1/2
+lim x->0+ 1/x	text	Infinity
+
+# Absolute value, argument and inverse functions.
+Abs[E^(a+I b)]	?value	E^a
+Abs[x+2I]	?value	Sqrt[x^2+4]
+Arg[E^(2I)]	?value	2
+Sign[1+x^2]	?value	1
+Conjugate[E^(I x)]	?value	E^(-I x)
+ArcCos[Cos[5]]	value	2 Pi-5
+ArcTan[Tan[2]]	value	2-Pi
+Log[E^(5 I)]	value	5 I-2 Pi I
+
+# Infinite sums.
+Sum[1/k^2,{k,1,Infinity}]	value	Pi^2/6
+Sum[1/2^k,{k,0,Infinity}]	value	2
+Sum[1/k,{k,1,Infinity}]	declines
+Sum[(-1)^k,{k,0,Infinity}]	declines
+Sum[f[k],{k,1,Infinity}]	declines
+Sum[x^k,{k,0,Infinity}]	declines
+Sum[1/k^2,{k,0,Infinity}]	declines
+Sum[1/((k-3)(k-4)),{k,1,Infinity}]	declines
+Sum[2^k,{k,0,Infinity}]	declines
+Sum[k^2/2^k,{k,0,Infinity}]	value	6
+Sum[(-1)^k/(2k+1),{k,0,Infinity}]	value	Pi/4
+
+# Comparing rates of growth.
+Limit[(1+1/x)^(x^2)/E^x,x->Infinity]	?value	E^(-1/2)
+Limit[x(x^(1/x)-1)/Log[x],x->Infinity]	?value	1
+Limit[2^x/3^x,x->Infinity]	?value	0
+Limit[(E^x+x)^(1/x),x->Infinity]	?value	E
+Limit[x((1+1/x)^x-E),x->Infinity]	?value	-E/2
+Limit[(3^x+5^x)^(1/x),x->Infinity]	?value	5

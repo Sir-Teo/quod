@@ -821,49 +821,207 @@ fn quartic(n: &[Rat], p: &[Rat], x: &Expr) -> Option<Expr> {
     Some(add(&quadratic(&r(&ca), &r(&cb), &i(1), &a, &b, 1, x)?, &quadratic(&r(&cc), &r(&cdd), &i(1), &neg(&a), &b, 1, x)?))
 }
 
+#[derive(Clone)]
 pub enum Definite {
-    /// value, derivation, true when continuity on the interval was proved
+    /// Value, derivation, and whether the antiderivative was proved continuous on the closed
+    /// range, which makes the endpoint formula exact (also for an endpoint where f blows up).
+    /// A value with parameters may need the conditions given by `definite_report`.
     Value(Expr, Vec<Step>, bool),
     Diverges(String),
-    Numeric(f64),
+    /// From quadrature, with its estimated error. May be complex.
+    Numeric(numeric::Quad),
     Unknown,
+}
+/// Everything known about a definite integral.
+#[derive(Clone)]
+pub struct Report {
+    pub value: Definite,
+    /// Where a value with parameters was shown to hold. Empty means no restriction was found.
+    pub conditions: Vec<Expr>,
+    /// How often quadrature gave the same number as the closed form: once without parameters,
+    /// otherwise at this many random parameter values that meet the conditions.
+    pub tested: usize,
+}
+fn plain(value: Definite) -> Report {
+    Report { value, conditions: vec![], tested: 0 }
 }
 /// Is F provably finite and continuous on [a, b]? Interval arithmetic over a subdivision:
 /// a finite enclosure on every piece rules out poles and branch points.
 pub fn continuous_on(e: &Expr, x: &Expr, a: &Expr, b: &Expr) -> bool {
     use quod_num::Ball;
-    let (Some(lo), Some(hi)) = (numeric::ball_const(a, 60), numeric::ball_const(b, 60)) else { return false };
-    let one = quod_num::Int::ONE.shl(60);
-    let (lo, hi) = (Rat::new(lo.lo(), one.clone()), Rat::new(hi.hi(), one));
-    fn go(e: &Expr, x: &Expr, lo: &Rat, hi: &Rat, depth: u32) -> bool {
-        if numeric::ball(e, &[(x.clone(), Ball::interval(lo, hi, 60))], 60).is_some() {
+    fn go(e: &Expr, x: &Expr, lo: &Rat, hi: &Rat, p: usize, depth: u32) -> bool {
+        if numeric::ball(e, &[(x.clone(), Ball::interval(lo, hi, p))], p).is_some() {
             return true;
         }
         if depth == 0 {
             return false;
         }
         let m = (lo + hi) * Rat::frac(1, 2);
-        go(e, x, lo, &m, depth - 1) && go(e, x, &m, hi, depth - 1)
+        go(e, x, lo, &m, p, depth - 1) && go(e, x, &m, hi, p, depth - 1)
     }
-    go(e, x, &lo, &hi, 7)
+    [60, 200].into_iter().any(|p| {
+        let (Some(lo), Some(hi)) = (numeric::ball_const(a, p), numeric::ball_const(b, p)) else { return false };
+        let one = quod_num::Int::ONE.shl(p);
+        go(e, x, &Rat::new(lo.lo(), one.clone()), &Rat::new(hi.hi(), one), p, 9)
+    })
+}
+/// Value of an endpoint: finite or infinite, but real.
+fn endpoint(e: &Expr) -> Option<f64> {
+    if is_neg_infinity(e) {
+        return Some(f64::NEG_INFINITY);
+    }
+    numeric::eval(e, &[]).filter(|v| v.im == 0.0 && !v.re.is_nan()).map(|v| v.re)
 }
 pub fn definite(f0: &Expr, x: &Expr, a: &Expr, b: &Expr) -> Definite {
-    if a == b {
-        return Definite::Value(i(0), vec![], true);
+    definite_report(f0, x, a, b).value
+}
+/// The integral of f0 over a..b with the conditions under which its value holds.
+pub fn definite_report(f0: &Expr, x: &Expr, a: &Expr, b: &Expr) -> Report {
+    // The evaluator and the answer page ask the same question in turn.
+    type Memo = Vec<(Expr, Report)>;
+    thread_local!(static MEMO: std::cell::RefCell<Memo> = const { std::cell::RefCell::new(vec![]) });
+    let key = Expr::list(vec![f0.clone(), x.clone(), a.clone(), b.clone()]);
+    if let Some(r) = MEMO.with(|m| m.borrow().iter().find(|t| t.0 == key).map(|t| t.1.clone())) {
+        return r;
     }
-    // Symbolic endpoints: the formula holds wherever the integrand is continuous between them.
+    let r = work_out(f0, x, a, b);
+    MEMO.with(|m| {
+        let mut m = m.borrow_mut();
+        if m.len() >= 8 {
+            m.remove(0);
+        }
+        m.push((key, r.clone()));
+    });
+    r
+}
+fn work_out(f0: &Expr, x: &Expr, a: &Expr, b: &Expr) -> Report {
+    if x.as_sym().is_none() || a.contains(x) || b.contains(x) {
+        return plain(Definite::Unknown);
+    }
+    let known = |v: &Expr| numeric::supported_at_all(v);
+    if a == b {
+        return plain(if known(f0) { Definite::Value(i(0), vec![], true) } else { Definite::Unknown });
+    }
     let symbolic = !a.variables().is_empty() || !b.variables().is_empty() || !f0.variables().iter().all(|v| v == x);
-    let (fa, fb) = (numeric::eval(a, &[]).map(|v| v.re), numeric::eval(b, &[]).map(|v| v.re));
-    if let (Some(p), Some(r)) = (fa, fb) {
-        if p > r {
-            return match definite(f0, x, b, a) {
-                Definite::Value(v, st, ok) => Definite::Value(simplify(&neg(&v)), st, ok),
-                Definite::Numeric(v) => Definite::Numeric(-v),
-                o => o,
-            };
+    let anti = || integrate(f0, x);
+    if symbolic {
+        return anti().map_or(plain(Definite::Unknown), |(big, st)| with_parameters(f0, x, a, b, &big, st));
+    }
+    // A complex endpoint would need a path.
+    let (Some(p), Some(r)) = (endpoint(a), endpoint(b)) else { return plain(Definite::Unknown) };
+    if p > r {
+        let mut o = definite_report(f0, x, b, a);
+        o.value = match o.value {
+            Definite::Value(v, st, ok) => Definite::Value(simplify(&neg(&v)), st, ok),
+            Definite::Numeric(q) => Definite::Numeric(numeric::Quad { val: q.val.scale(-1.0), ..q }),
+            o => o,
+        };
+        return o;
+    }
+    let numeric_value = || match numeric::integral(f0, x, p, r) {
+        Ok(q) => Definite::Numeric(q),
+        Err(n @ numeric::NoQuad::Diverges(_)) => Definite::Diverges(n.reason(x).trim_start_matches("This integral diverges: ").into()),
+        Err(_) => Definite::Unknown,
+    };
+    if let Some(o) = split_abs(f0, x, a, b, p, r) {
+        // The pieces must add up to the numerical value of the whole.
+        return match numeric_value() {
+            Definite::Numeric(n) => match o {
+                Definite::Value(v, ..) if !close(&v, &n) => plain(Definite::Numeric(n)),
+                Definite::Value(..) => Report { tested: 1, ..plain(o) },
+                _ => plain(Definite::Numeric(n)),
+            },
+            o => plain(o),
+        };
+    }
+    let Some((big, st)) = anti() else { return plain(numeric_value()) };
+    let finite = p.is_finite() && r.is_finite();
+    // F continuous on [a, b] with F' = f inside: the integral is F(b) - F(a), even when f
+    // itself is unbounded at isolated points.
+    if finite && continuous_on(&big, x, a, b) && quod_check::prove_derivative(&big, x, f0) {
+        let v = simplify(&sub(&subst(&big, x, b), &subst(&big, x, a)));
+        return plain(finish(f0, x, a, b, v, st, true));
+    }
+    let n = numeric_value();
+    if let Definite::Diverges(_) = n {
+        return plain(n);
+    }
+    let (Some(u), Some(l)) = (value_at(&big, x, b, true), value_at(&big, x, a, false)) else { return plain(n) };
+    let v = simplify(&sub(&u, &l));
+    if matches!(n, Definite::Unknown) {
+        // Between infinite ends and with F finite inside, F alone decides.
+        let clean = |t: &Expr| finite_inside(&big, x, a, b) && t.variables().is_empty();
+        if u.is_sym("Indeterminate") || l.is_sym("Indeterminate") {
+            return plain(if clean(&v) { Definite::Diverges("the antiderivative keeps oscillating and settles on no value".into()) } else { n });
+        }
+        if (is_infinite(&u) != is_infinite(&l) || is_infinite(&v)) && clean(&v) {
+            return plain(Definite::Diverges("the area grows without bound".into()));
+        }
+        // Convergence too slow for quadrature: the value rests on the limits of F alone.
+        let ok = !is_infinite(&u) && !is_infinite(&l) && clean(&v);
+        return plain(if ok { finish(f0, x, a, b, v, st, false) } else { n });
+    }
+    let Definite::Numeric(q) = n else { return plain(n) };
+    if close(&v, &q) {
+        return Report { tested: 1, ..plain(finish(f0, x, a, b, v, st, false)) };
+    }
+    // The antiderivative jumped between branches: integrate piecewise across the jump.
+    match piecewise(&big, x, a, b, &q) {
+        Some(v) => Report { tested: 1, ..plain(finish(f0, x, a, b, v, st, false)) },
+        None => plain(Definite::Numeric(q)),
+    }
+}
+fn finish(f0: &Expr, x: &Expr, a: &Expr, b: &Expr, v: Expr, mut st: Step, proved: bool) -> Definite {
+    st.rule = format!("Find an antiderivative: {}", st.rule);
+    let ends = Step::new(
+        "Fundamental theorem of calculus: evaluate at the endpoints and subtract",
+        Expr::call("Integrate", vec![f0.clone(), Expr::list(vec![x.clone(), a.clone(), b.clone()])]),
+        v.clone(),
+        vec![],
+    );
+    Definite::Value(v, vec![st, ends], proved)
+}
+/// Does the closed form match the quadrature, on the scale of the area involved?
+fn close(v: &Expr, q: &numeric::Quad) -> bool {
+    numeric::eval(v, &[]).is_some_and(|w| w.add(q.val.scale(-1.0)).abs() <= 1e-9 * q.mass + 4.0 * q.err)
+}
+/// F at an endpoint, as a one-sided limit where substitution fails.
+fn value_at(big: &Expr, x: &Expr, p: &Expr, right: bool) -> Option<Expr> {
+    if !is_infinite(p) {
+        let v = subst(big, x, p);
+        if !["ComplexInfinity", "Indeterminate", "Infinity"].iter().any(|n| v.contains(&s(n))) {
+            return Some(v);
         }
     }
-    // |u| changes formula where u crosses zero: integrate each side separately.
+    crate::series::limit(big, x, p, if right { crate::series::Side::Left } else { crate::series::Side::Right })?.ok()
+}
+/// No singularity of F strictly between the ends, judged by intervals on 40 octaves.
+fn finite_inside(big: &Expr, x: &Expr, a: &Expr, b: &Expr) -> bool {
+    let (Some(p), Some(r)) = (endpoint(a), endpoint(b)) else { return false };
+    let rat = |v: f64| Rat::from_f64(v).map_or(i(0), Expr::rat);
+    let half = |from: f64, sg: f64, end: f64| {
+        // Halve towards a finite end, double towards an infinite one
+        (0..40).all(|k| {
+            let (s, t) = if end.is_infinite() {
+                (if k == 0 { 0.0 } else { 2f64.powi(k - 1) }, 2f64.powi(k))
+            } else {
+                let w = (end - from).abs();
+                (w * (1.0 - 2f64.powi(-k)), w * (1.0 - 2f64.powi(-k - 1)))
+            };
+            let (u, v) = (from + sg * s, from + sg * t);
+            u == v || continuous_on(big, x, &rat(u.min(v)), &rat(u.max(v)))
+        })
+    };
+    let m = match (p.is_finite(), r.is_finite()) {
+        (true, true) => (p + r) / 2.0,
+        (true, false) => p + 1.0,
+        (false, true) => r - 1.0,
+        _ => 0.0,
+    };
+    half(m, 1.0, r) && half(m, -1.0, p)
+}
+/// |u| changes formula where u crosses zero: integrate each side separately.
+fn split_abs(f0: &Expr, x: &Expr, a: &Expr, b: &Expr, p: f64, r: f64) -> Option<Definite> {
     let mut inner = None;
     f0.any(&mut |t| {
         if inner.is_none() && t.head_name() == Some("Abs") && t.contains(x) {
@@ -871,90 +1029,319 @@ pub fn definite(f0: &Expr, x: &Expr, a: &Expr, b: &Expr) -> Definite {
         }
         inner.is_some()
     });
-    if let (Some(u), false, Some(p), Some(r)) = (inner, symbolic, fa, fb) {
-        let Some(z) = crate::solve::solve(&u, x).filter(|z| z.complete && !z.approx) else { return Definite::Unknown };
-        let mut cuts: Vec<Expr> = z.roots.into_iter().filter(|c| numeric::real(c).is_some_and(|c| c > p && c < r)).collect();
-        cuts.sort_by(|a, b| numeric::real(a).unwrap().total_cmp(&numeric::real(b).unwrap()));
-        cuts.insert(0, a.clone());
-        cuts.push(b.clone());
-        let (mut parts, mut kids) = (vec![], vec![]);
-        for w in cuts.windows(2) {
-            let (l, h) = (numeric::real(&w[0]).unwrap_or(f64::NEG_INFINITY), numeric::real(&w[1]).unwrap_or(f64::INFINITY));
-            let m = if l.is_finite() && h.is_finite() { (l + h) / 2.0 } else if l.is_finite() { l + 1.0 } else if h.is_finite() { h - 1.0 } else { 0.0 };
-            let sg = if numeric::at(&u, x, m).unwrap_or(1.0) < 0.0 { neg(&u) } else { u.clone() };
-            match definite(&canon(&f0.subst_raw(&f("Abs", &u), &sg)), x, &w[0], &w[1]) {
-                Definite::Value(v, ..) => {
-                    let piece = Expr::call("Integrate", vec![f0.clone(), Expr::list(vec![x.clone(), w[0].clone(), w[1].clone()])]);
-                    kids.push(Step::new("On this piece the absolute value has a fixed sign", piece, v.clone(), vec![]));
-                    parts.push(v);
-                }
-                o => return o,
+    let u = inner?;
+    let Some(z) = crate::solve::solve(&u, x).filter(|z| z.complete && !z.approx) else { return Some(Definite::Unknown) };
+    let mut cuts: Vec<Expr> = z.roots.into_iter().filter(|c| numeric::real(c).is_some_and(|c| c > p && c < r)).collect();
+    cuts.sort_by(|a, b| numeric::real(a).unwrap().total_cmp(&numeric::real(b).unwrap()));
+    cuts.insert(0, a.clone());
+    cuts.push(b.clone());
+    let (mut parts, mut kids) = (vec![], vec![]);
+    for w in cuts.windows(2) {
+        let (l, h) = (endpoint(&w[0])?, endpoint(&w[1])?);
+        let m = if l.is_finite() && h.is_finite() { (l + h) / 2.0 } else if l.is_finite() { l + 1.0 } else if h.is_finite() { h - 1.0 } else { 0.0 };
+        let Some(um) = numeric::at(&u, x, m) else { return Some(Definite::Unknown) };
+        let sg = if um < 0.0 { neg(&u) } else { u.clone() };
+        match definite(&canon(&f0.subst_raw(&f("Abs", &u), &sg)), x, &w[0], &w[1]) {
+            Definite::Value(v, ..) => {
+                let piece = Expr::call("Integrate", vec![f0.clone(), Expr::list(vec![x.clone(), w[0].clone(), w[1].clone()])]);
+                kids.push(Step::new("On this piece the absolute value has a fixed sign", piece, v.clone(), vec![]));
+                parts.push(v);
+            }
+            _ => return Some(Definite::Unknown),
+        }
+    }
+    Some(Definite::Value(simplify(&plus(parts)), kids, false))
+}
+
+// ---------- integrals with parameters ----------
+/// Real points where F or f may break, in terms of the parameters.
+#[derive(Default)]
+struct Breaks {
+    at: Vec<Expr>,
+    /// Points belonging to a power of (x - point) in f, with the exponent
+    powers: Vec<(Expr, Expr)>,
+}
+/// Zeros of b in x: (point, multiplicity). None when they cannot all be found.
+fn zeros(b: &Expr, x: &Expr) -> Option<Vec<(Expr, i64)>> {
+    if !b.contains(x) || crate::funcs::is_positive(b) {
+        return Some(vec![]);
+    }
+    if let Some([u, n]) = b.args_of("Power") {
+        if u.is_sym("E") {
+            return Some(vec![]);
+        }
+        let n = n.as_i64().unwrap_or(1).max(1);
+        return Some(zeros(u, x)?.into_iter().map(|(r, m)| (r, m * n)).collect());
+    }
+    if let (Some("Sin" | "Cos"), [u]) = (b.head_name(), b.args()) {
+        // The members of the family near the origin
+        let (k, c) = linear(u, x).filter(|(k, c)| k.variables().is_empty() && c.variables().is_empty())?;
+        let first = if b.head_name() == Some("Cos") { q(1, 2) } else { i(0) };
+        return Some((-12..=12).map(|n| (simplify(&div(&sub(&mul(&add(&first, &i(n)), &s("Pi")), &c), &k)), 1)).collect());
+    }
+    if let Some(ts) = b.args_of("Times") {
+        return ts.iter().map(|t| zeros(t, x)).collect::<Option<Vec<_>>>().map(|v| v.concat());
+    }
+    let g = factor(b);
+    if g != *b && g.args_of("Times").or(g.args_of("Power")).is_some() {
+        return zeros(&g, x);
+    }
+    if let Some((k, c)) = linear(b, x) {
+        return Some(vec![(simplify(&neg(&div(&c, &k))), 1)]);
+    }
+    if let Some(c) = coeffs(b, x).filter(|c| c.len() == 3 && !b.variables().iter().all(|v| v == x)) {
+        let disc = simplify(&sub(&powi(&c[1], 2), &times(vec![i(4), c[0].clone(), c[2].clone()])));
+        // x^2 + a^2 with a != 0: the checkable restriction a != 0 shows in the value itself
+        if crate::funcs::is_nonneg(&neg(&disc)) {
+            return Some(vec![]);
+        }
+        return None;
+    }
+    if !b.variables().iter().all(|v| v == x) {
+        return None;
+    }
+    let z = crate::solve::solve(b, x).filter(|z| z.complete && !z.approx)?;
+    let mut out = vec![];
+    for r in z.roots {
+        // A family indexed by an integer: take the members near the origin.
+        let n = Expr::call("C", vec![i(1)]);
+        let ks = if r.contains(&n) { -12..=12 } else { 0..=0 };
+        for k in ks {
+            let r = subst(&r, &n, &i(k));
+            if numeric::eval(&r, &[])?.im.abs() < 1e-12 {
+                out.push((r, 1));
             }
         }
-        return Definite::Value(simplify(&plus(parts)), kids, false);
     }
-    let anti = integrate(f0, x);
-    let numeric_value = || -> Option<f64> {
-        if symbolic { None } else { numeric::quad(f0, x, fa?, fb?).map(|v| v.0) }
+    Some(out)
+}
+fn breaks(e: &Expr, x: &Expr, of_f: bool, out: &mut Breaks) -> Option<()> {
+    if !e.contains(x) || e == x {
+        return Some(());
+    }
+    let a = e.args();
+    let mut add_zeros = |b: &Expr, p: Option<&Expr>| -> Option<()> {
+        for (r, m) in zeros(b, x)? {
+            if let (Some(p), true) = (p, of_f) {
+                out.powers.push((r.clone(), mul(&i(m), p)));
+            }
+            out.at.push(r);
+        }
+        Some(())
     };
-    let Some((big, st)) = anti else {
-        return numeric_value().map_or(Definite::Unknown, Definite::Numeric);
-    };
-    let value_at = |p: &Expr, right: bool| -> Option<Expr> {
-        if !is_infinite(p) {
-            let v = subst(&big, x, p);
-            let bad = ["ComplexInfinity", "Indeterminate", "Infinity"].iter().any(|n| v.contains(&s(n)));
-            if !bad {
-                return Some(v);
+    let (one, u) = (i(1), a.first()?);
+    match e.head_name()? {
+        "Plus" | "Times" | "Sin" | "Cos" | "Sinh" | "Cosh" | "Tanh" | "ArcTan" | "ArcSinh" | "Erf" | "Abs" | "Exp" => {}
+        "Power" if a[0].is_sym("E") => {}
+        "Power" => {
+            if a[1].as_i64().is_none_or(|n| n < 0) {
+                add_zeros(u, Some(&a[1]).filter(|p| !p.contains(x)))?;
             }
         }
-        match crate::series::limit(&big, x, p, if right { crate::series::Side::Left } else { crate::series::Side::Right })? {
-            Ok(v) if !v.is_sym("Indeterminate") => Some(v),
-            _ => None,
+        "Sqrt" | "Log" => add_zeros(u, None)?,
+        "Tan" | "Sec" => add_zeros(&f("Cos", u), Some(&i(-1)))?,
+        "Cot" | "Csc" => add_zeros(&f("Sin", u), Some(&i(-1)))?,
+        "ArcSin" | "ArcCos" | "ArcTanh" | "ArcCosh" => {
+            add_zeros(&sub(u, &one), None)?;
+            add_zeros(&add(u, &one), None)?;
         }
-    };
-    let finish = |v: Expr, mut st: Step, proved: bool| {
-        st.rule = format!("Find an antiderivative: {}", st.rule);
-        let ends = Step::new(
-            "Fundamental theorem of calculus: evaluate at the endpoints and subtract",
-            Expr::call("Integrate", vec![f0.clone(), Expr::list(vec![x.clone(), a.clone(), b.clone()])]),
-            v.clone(),
-            vec![],
-        );
-        Definite::Value(v, vec![st, ends], proved)
-    };
-    if symbolic {
-        return match (value_at(b, true), value_at(a, false)) {
-            (Some(p), Some(r)) => finish(simplify(&sub(&p, &r)), st, false),
-            _ => Definite::Unknown,
-        };
+        _ => return None,
     }
-    let finite = !is_infinite(a) && !is_infinite(b);
-    let proved = finite && continuous_on(&big, x, a, b) && continuous_on(f0, x, a, b);
-    let v = match (value_at(b, true), value_at(a, false)) {
-        (Some(p), Some(r)) => simplify(&sub(&p, &r)),
-        _ => return numeric_value().map_or(Definite::Unknown, Definite::Numeric),
-    };
-    if proved {
-        return finish(v, st, true);
+    a.iter().try_for_each(|t| breaks(t, x, of_f, out))
+}
+/// Solve a one-parameter inequality for the parameter; otherwise state it as it is.
+fn tidy_condition(c: Expr) -> Expr {
+    let vs = c.variables();
+    if let [v] = &vs[..] {
+        if let Some(r) = crate::solve::inequality(&c, v) {
+            return r;
+        }
     }
-    // Improper or uncertain: look for interior poles before trusting the endpoints.
-    if let Some(p) = interior_pole(f0, x, fa.unwrap(), fb.unwrap()) {
-        return Definite::Diverges(format!("the integrand blows up near {x} = {}", (p * 1e6).round() / 1e6 + 0.0));
-    }
-    if is_infinite(&v) || v.is_sym("Indeterminate") {
-        return Definite::Diverges("the area grows without bound".into());
-    }
-    let nv = numeric_value();
-    match (nv, numeric::eval(&v, &[])) {
-        (Some(n), Some(w)) if w.im.abs() < 1e-8 && (n - w.re).abs() <= 1e-5 * (1.0 + n.abs()) => finish(v, st, false),
-        // The antiderivative jumped between branches: integrate piecewise across the jump.
-        (Some(n), _) => piecewise(&big, x, a, b, n).map_or(Definite::Numeric(n), |v| finish(v, st, false)),
-        (None, _) => Definite::Unknown,
+    let a = c.args();
+    match (vs.is_empty(), numeric::sign_real(&sub(&a[0], &a[1]))) {
+        (true, Some(sg)) => Expr::bool(sg > 0),
+        _ => c,
     }
 }
+/// The endpoint formula holds where no break lies between the endpoints. Find those
+/// parameter values, then test the formula against quadrature at random ones.
+fn with_parameters(f0: &Expr, x: &Expr, a: &Expr, b: &Expr, big: &Expr, st: Step) -> Report {
+    let unknown = || plain(Definite::Unknown);
+    let mut br = Breaks::default();
+    if breaks(f0, x, true, &mut br).is_none() {
+        return unknown();
+    }
+    if breaks(big, x, false, &mut br).is_none() {
+        return unknown();
+    }
+    let mut conds: Vec<Expr> = vec![];
+    let mut need = |c: Expr| if !c.is_sym("True") && !conds.contains(&c) { conds.push(c) };
+    let gt = |l: &Expr, r: Expr| Expr::call("Greater", vec![l.clone(), r]);
+    let zero = i(0);
+    let fixed = |e: &Expr| e.variables().is_empty();
+    // Fixed points next to one fixed endpoint: only the two neighbours matter.
+    let (mut below, mut above): (Option<Expr>, Option<Expr>) = (None, None);
+    for r in &br.at {
+        let (da, db) = (simplify(&sub(r, a)), simplify(&sub(r, b)));
+        if is_infinite(a) || is_infinite(b) {
+            let c = match (is_neg_infinity(a), b.is_sym("Infinity")) {
+                (true, true) => Expr::bool(false),
+                (false, true) if da.is_int(0) => continue,
+                (false, true) => tidy_condition(gt(a, r.clone())),
+                (true, false) if db.is_int(0) => continue,
+                (true, false) => tidy_condition(gt(r, b.clone())),
+                _ => return unknown(),
+            };
+            need(c);
+            continue;
+        }
+        if da.is_int(0) || db.is_int(0) {
+            continue; // an endpoint: decided by the exponent below and by the tests
+        }
+        if fixed(r) && fixed(a) && fixed(b) {
+            let (Some(d), Some(e)) = (numeric::sign_real(&da), numeric::sign_real(&db)) else { return unknown() };
+            need(Expr::bool(d == e));
+            continue;
+        }
+        let moving = if fixed(r) && fixed(a) { Some(a) } else if fixed(r) && fixed(b) { Some(b) } else { None };
+        if let Some(fix) = moving {
+            let (Some(rv), Some(fv)) = (numeric::real(r), numeric::real(fix)) else { return unknown() };
+            let slot = if rv < fv { &mut below } else { &mut above };
+            let old = slot.as_ref().and_then(numeric::real);
+            if old.is_none_or(|o| if rv < fv { rv > o } else { rv < o }) {
+                *slot = Some(r.clone());
+            }
+            continue;
+        }
+        // Outside [a, b] in either order: both differences have the same sign.
+        let c = tidy_condition(gt(&factor(&mul(&da, &db)), zero.clone()));
+        need(c);
+    }
+    let end = if fixed(a) { b } else { a };
+    match (below, above) {
+        (Some(l), Some(h)) if end.as_sym().is_some() => need(Expr::call("Less", vec![l, end.clone(), h])),
+        (l, h) => {
+            if let Some(l) = l {
+                need(tidy_condition(gt(end, l)));
+            }
+            if let Some(h) = h {
+                need(tidy_condition(gt(&h, end.clone())));
+            }
+        }
+    }
+    // (x - r)^p at an endpoint r is integrable only for p > -1.
+    for (r, p) in &br.powers {
+        let ends = simplify(&sub(r, a)).is_int(0) || simplify(&sub(r, b)).is_int(0);
+        if ends && !fixed(p) {
+            let total = plus(br.powers.iter().filter(|(o, _)| simplify(&sub(o, r)).is_int(0)).map(|t| t.1.clone()).collect());
+            need(tidy_condition(gt(&total, i(-1))));
+        }
+    }
+    let mut vars: Vec<Expr> = f0.variables().into_iter().chain(a.variables()).chain(b.variables()).filter(|y| y != x).collect();
+    vars.sort_by_key(|v| v.to_string());
+    vars.dedup();
+    // No usable formula. If f diverges at every parameter value tried, say so.
+    let no_formula = || {
+        let t = referee(f0, x, a, b, &vars, &[], None);
+        let all = t.diverged >= 5 && t.agreed + t.differed + t.unclear == 0;
+        plain(if all { Definite::Diverges("the integrand blows up between the limits".into()) } else { Definite::Unknown })
+    };
+    if conds.iter().any(|c| c.is_sym("False")) {
+        return no_formula();
+    }
+    let conds = tightest(conds);
+    if conds.len() > 4 {
+        return unknown();
+    }
+    let (Some(u), Some(l)) = (value_at(big, x, b, true), value_at(big, x, a, false)) else { return no_formula() };
+    let v = simplify(&sub(&u, &l));
+    if ["ComplexInfinity", "Indeterminate", "Infinity"].iter().any(|n| v.contains(&s(n))) {
+        return no_formula();
+    }
+    let t = referee(f0, x, a, b, &vars, &conds, Some(&v));
+    if t.diverged >= 5 && t.agreed + t.differed + t.unclear == 0 && conds.is_empty() {
+        return plain(Definite::Diverges("the integrand blows up between the limits".into()));
+    }
+    if t.differed + t.diverged > 0 || t.agreed < 4 {
+        return unknown();
+    }
+    Report { value: finish(f0, x, a, b, v, st, false), conditions: conds, tested: t.agreed }
+}
+/// Of several ranges l < p < h with constant ends, keep only those not implied by another.
+fn tightest(conds: Vec<Expr>) -> Vec<Expr> {
+    let ends = |c: &Expr| match c.args_of("Less") {
+        Some([l, p, h]) => Some((p.clone(), numeric::real(l)?, numeric::real(h)?)),
+        _ => None,
+    };
+    let implied = |c: &Expr| {
+        let Some((p, l, h)) = ends(c) else { return false };
+        conds.iter().filter_map(ends).any(|(q, m, n)| q == p && m >= l && n <= h && (m, n) != (l, h))
+    };
+    conds.iter().filter(|c| !implied(c)).cloned().collect()
+}
+/// The value of an inner integral must hold for all values the outer variables take:
+/// are its conditions met at sample points across the outer ranges {x, a, b}?
+pub fn holds_across(conds: &[Expr], ranges: &[Expr]) -> bool {
+    let outer = |v: &Expr| ranges.iter().filter_map(|r| r.args_of("List")).find(|r| r[0] == *v);
+    conds.iter().filter(|c| ranges.iter().any(|r| c.contains(r.args_of("List").map_or(r, |v| &v[0])))).all(|c| {
+        let vars = c.variables();
+        let ends: Option<Vec<(f64, f64)>> = vars.iter().map(|v| outer(v).and_then(|r| Some((numeric::real(r.get(1)?)?, numeric::real(r.get(2)?)?)))).collect();
+        let Some(ends) = ends else { return false };
+        (1..200).all(|k| {
+            let at = |(j, (v, (a, b))): (usize, (&Expr, &(f64, f64)))| {
+                let t = (k as f64 * [0.005, 0.618_033_988_749_894_9, 0.754_877_666_246_692_8][j % 3]).fract();
+                (v.clone(), numeric::c(a + (b - a) * t, 0.0))
+            };
+            let env: Vec<_> = vars.iter().zip(&ends).enumerate().map(at).collect();
+            numeric::truth(c, &env) == Some(true)
+        })
+    })
+}
+#[derive(Default)]
+struct Tally {
+    agreed: usize,
+    differed: usize,
+    diverged: usize,
+    unclear: usize,
+}
+/// Quadrature at up to eight random parameter values that meet the conditions, compared with v.
+fn referee(f0: &Expr, x: &Expr, a: &Expr, b: &Expr, vars: &[Expr], conds: &[Expr], v: Option<&Expr>) -> Tally {
+    let mut seed = 0x9E3779B97F4A7C15u64;
+    let (mut t, mut drawn) = (Tally::default(), 0);
+    for k in 0..400 {
+        if drawn >= 8 {
+            break;
+        }
+        let vals: Vec<Rat> = vars.iter().map(|_| {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            let span = if k % 3 == 0 { 400 } else { 160 };
+            Rat::frac((seed >> 11) as i64 % (2 * span) - span, 64) + Rat::frac(1, 131)
+        }).collect();
+        let env: Vec<_> = vars.iter().cloned().zip(vals.iter().map(|r| numeric::c(r.to_f64(), 0.0))).collect();
+        if !conds.iter().all(|c| numeric::truth(c, &env) == Some(true)) {
+            continue;
+        }
+        drawn += 1;
+        let put = |e: &Expr| vars.iter().zip(&vals).fold(e.clone(), |e, (y, r)| subst(&e, y, &Expr::rat(r.clone())));
+        let (Some(p), Some(r)) = (endpoint(&put(a)), endpoint(&put(b))) else {
+            t.unclear += 1;
+            continue;
+        };
+        match numeric::integral(&put(f0), x, p, r) {
+            Ok(q) => {
+                let same = v.and_then(|v| numeric::eval(v, &env)).is_some_and(|w| w.add(q.val.scale(-1.0)).abs() <= 1e-8 * q.mass + 4.0 * q.err);
+                *if same { &mut t.agreed } else { &mut t.differed } += 1;
+            }
+            Err(numeric::NoQuad::Diverges(_)) => t.diverged += 1,
+            Err(_) => t.unclear += 1,
+        }
+    }
+    t
+}
 /// Repair a jump of the antiderivative at one interior point using one-sided limits.
-fn piecewise(big: &Expr, x: &Expr, a: &Expr, b: &Expr, target: f64) -> Option<Expr> {
+fn piecewise(big: &Expr, x: &Expr, a: &Expr, b: &Expr, target: &numeric::Quad) -> Option<Expr> {
     let (lo, hi) = (numeric::real(a)?, numeric::real(b)?);
     let at = |p: &Expr, sd| crate::series::limit(big, x, p, sd)?.ok();
     use crate::series::Side::*;
@@ -976,42 +1363,36 @@ fn piecewise(big: &Expr, x: &Expr, a: &Expr, b: &Expr, target: f64) -> Option<Ex
         }
     }
     let v = simplify(&total);
-    if (numeric::real(&v)? - target).abs() <= 1e-6 * (1.0 + target.abs()) { Some(v) } else { None }
+    if close(&v, target) { Some(v) } else { None }
 }
-/// A point strictly inside (a, b) where |f| diverges like a non-integrable pole.
-fn interior_pole(f0: &Expr, x: &Expr, a: f64, b: f64) -> Option<f64> {
-    let (lo, hi) = (a.max(-1e3), b.min(1e3));
-    let g = powi(f0, -1);
-    let n = 4000;
-    let h = (hi - lo) / n as f64;
-    let val = |t: f64| numeric::at(&g, x, t);
-    let mut best = vec![];
-    for k in 1..n {
-        let t = lo + h * k as f64;
-        let (l, m, r) = (val(t - h), val(t), val(t + h));
-        if let (Some(l), Some(r)) = (l, r) {
-            let m = m.unwrap_or(0.0);
-            if (l.signum() != r.signum() && l != 0.0 && r != 0.0) || (m.abs() <= l.abs() && m.abs() <= r.abs()) {
-                best.push(t);
-            }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn go(f: &str, a: &str, b: &str) -> Report {
+        let r = |t: &str| crate::Engine::new().run(&quod_expr::parse(t).unwrap_or_else(|e| panic!("{t}: {}", e.msg))).unwrap();
+        definite_report(&r(f), &s("x"), &r(a), &r(b))
+    }
+    #[test]
+    fn conditions() {
+        for (f, a, b, want) in [
+            ("x^n", "0", "1", "n > -1"),
+            ("1/(x-a)^2", "0", "1", "a < 0 || a > 1"),
+            ("1/(2+Cos[x])", "0", "a", "a < Pi"),
+            ("x^2", "a", "b", ""),
+            ("1/x^2", "1", "a", "a > 0"),
+        ] {
+            let r = go(f, a, b);
+            let c = r.conditions.iter().map(|c| c.to_string()).collect::<Vec<_>>().join("; ");
+            assert!(matches!(r.value, Definite::Value(..)) && c.contains(want) && c.is_empty() == want.is_empty(), "{f}: {c}");
         }
     }
-    for t in best {
-        // Home in on the minimum of |1/f|, then test the growth rate of f there.
-        let (mut u, mut w) = (t - h, t + h);
-        for _ in 0..200 {
-            let (p, r) = (u + (w - u) * 0.382, u + (w - u) * 0.618);
-            if val(p).map_or(0.0, f64::abs) < val(r).map_or(0.0, f64::abs) { w = r } else { u = p }
-        }
-        let c = (u + w) / 2.0;
-        if c <= a + 1e-9 || c >= b - 1e-9 {
-            continue;
-        }
-        let big = |e: f64| numeric::at(f0, x, c + e).map_or(0.0, f64::abs);
-        let (p, r) = (big(1e-3), big(1e-5));
-        if r > 1e3 && r / p > 50.0 {
-            return Some(c);
+    #[test]
+    fn no_value_across_a_pole() {
+        for (f, a, b) in [("1/x^2", "-a", "a"), ("1/x", "-1", "1"), ("a/x^2", "-1", "1"), ("1/(x^2 - 2)", "0", "2")] {
+            let v = go(f, a, b).value;
+            assert!(matches!(v, Definite::Diverges(_) | Definite::Unknown | Definite::Numeric(_)), "{f}");
         }
     }
-    None
 }
