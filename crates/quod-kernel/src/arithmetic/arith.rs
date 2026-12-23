@@ -571,6 +571,17 @@ fn power_of(cx: &mut Cx, b: &Expr, x: &Expr) -> Result<Option<Expr>, Stop> {
     if x.is_int(1) {
         return Ok(Some(b.clone()));
     }
+    // 0^x is 0 to the right of the imaginary axis, infinite to the left, and nothing on it.
+    if b.is_int(0) && x.bloom() == 0 {
+        if let Some(z) = Constant::new(x).and_then(|c| c.enclose(200)) {
+            match z.re.sign() {
+                Some(s) if s > 0 => return Ok(Some(b.clone())),
+                Some(s) if s < 0 => return named(sym::COMPLEX_INFINITY),
+                Some(_) => return named(sym::INDETERMINATE),
+                None => {}
+            }
+        }
+    }
     if (b.flags() | x.flags()) & flag::INFINITE != 0 {
         if let Some(v) = endless(cx, b, x)? {
             return Ok(Some(v));

@@ -102,6 +102,9 @@ impl N {
             N::Dec(r, d) => N::Dec(-r, *d),
         }
     }
+    fn widened(&self, cx: &mut Cx) -> Result<N, Stop> {
+        if matches!(self, N::Real(x) if !x.is_finite()) { cx.refuse(crate::Kind::Undefined, "This is no number with a known value") } else { Ok(self.wide()) }
+    }
     /// With as many digits as a machine number has, for a value that is too large for one.
     pub fn wide(&self) -> N {
         match self {
@@ -121,7 +124,7 @@ impl N {
                     N::Exact(r) | N::Dec(r, _) if x.abs() >= f64::MIN_POSITIVE => r.to_f64(),
                     o => o.float(cx)?,
                 };
-                if (x + y).is_finite() { N::Real(x + y) } else { N::Real(*x).wide().add(cx, &o.wide())? }
+                if (x + y).is_finite() { N::Real(x + y) } else { let (p, q) = (N::Real(*x).widened(cx)?, o.widened(cx)?); p.add(cx, &q)? }
             }
             (N::Exact(a) | N::Dec(a, _), N::Exact(b) | N::Dec(b, _)) => {
                 let (p, q) = (self.error(), o.error());
@@ -138,7 +141,8 @@ impl N {
                 let (a, b) = (self.float(cx)?, o.float(cx)?);
                 let v = if a == 0.0 || b == 0.0 { 0.0 } else { a * b };
                 if !v.is_finite() {
-                    self.wide().mul(cx, &o.wide())?
+                    let (p, q) = (self.widened(cx)?, o.widened(cx)?);
+                    p.mul(cx, &q)?
                 } else {
                     N::Real(if v == 0.0 && (a == 0.0 || b == 0.0) { 0.0 } else { normal(cx, v)? })
                 }

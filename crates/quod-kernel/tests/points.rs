@@ -167,7 +167,7 @@ fn forms(seed: u64, formulas: u32) {
                 let after = digits(&put(&v, p));
                 // The same poles at other places: 0/Coth[0] is 0, but Coth[0]/Coth[0] is nothing.
                 lost += after.is_none() as u32;
-                let near = after.as_ref().is_none_or(|a| ask(&mut session(), &format!("Abs[({a})-({first})]<=10^-12*(1+Abs[{first}])")) == "True");
+                let near = after.as_ref().is_none_or(|a| a == first || ask(&mut session(), &format!("Abs[({a})-({first})]<=10^-12*(1+Abs[{first}])")) == "True");
                 if near { same += 1 } else { bad.push(format!("{q} at {p:?}\n   gives {}\n   first {first}\n   after {after:?}", rec.show())) }
             }
         }
