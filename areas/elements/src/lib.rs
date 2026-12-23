@@ -9,5 +9,7 @@ pub const AREA: Area = Area::new("elements", "Chemical elements", &[
         ("square root of the atomic number of iron", "Sqrt[26]"),
         ("atomic number of iron, copper and gold", "{26, 29, 79}"),
         ("chemical element with the largest density", "Entity[\"ChemicalElement\", \"osmium\"]"),
+        ("boiling point of iron", "Quantity[313415/100, \"K\"]"),
+        ("electronegativity of fluorine", "398/100"),
     ]),
 ]);

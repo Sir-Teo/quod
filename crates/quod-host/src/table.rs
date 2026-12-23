@@ -35,7 +35,11 @@ pub struct KindRow {
 pub struct Facts {
     pub columns: Vec<(&'static str, &'static str, &'static str)>,
     pub rows: Vec<Vec<&'static str>>,
-    pub source: Arc<Source>,
+    pub sources: Vec<Arc<Source>>,
+    /// Which source each column has.
+    pub from: Vec<usize>,
+    /// Row and column to the time for which a figure is true.
+    pub times: HashMap<(usize, usize), &'static str>,
 }
 pub enum Does {
     Planned,
@@ -145,6 +149,7 @@ impl Table {
                 let (def, rows) = match e.body {
                     Body::Kind(d) => (d, None),
                     Body::Facts(text) => (KindDef { also: &["Entity"], ..KIND }, Some(facts(text).map_err(at)?)),
+                    Body::Packed(b) => (KindDef { also: &["Entity"], ..KIND }, Some(unpacked(b).and_then(facts).map_err(at)?)),
                     _ => continue,
                 };
                 if !def.unit.is_empty() && unit::unit(def.unit).is_none() {
@@ -233,7 +238,7 @@ impl Table {
     }
     fn enter(&mut self, a: &'static Area, e: &'static Entry) -> Result<(), String> {
         let form = |name, prefix, params, gives, usage: String, does, phrases: Vec<String>| Form { area: a.name, name, entry: e, prefix, params, gives, usage, constant: false, does, phrases: phrases.into_iter().map(|p| ("en", p)).collect(), reviewed: false };
-        if let Body::Facts(_) = e.body {
+        if let Body::Facts(_) | Body::Packed(_) = e.body {
             let k = self.kind(e.sig)?;
             let (one, many) = e.usage.split_once('|').ok_or("the usage of a table is one and many: \"a planet|planets\"")?;
             let bare = one.split_once(' ').map_or(one, |x| x.1);
@@ -310,7 +315,7 @@ impl Table {
                 v.push((s.name, e.ask.first().copied().unwrap_or(s.name), self.kind(s.gives)?));
                 Does::Relation(self.laws(e, v, vec![Expr::call("Equal", vec![Expr::sym(s.name), unit::plain(&read(text)?)])])?)
             }
-            Body::Kind(_) | Body::Facts(_) | Body::System(..) | Body::Rule(..) => return Ok(()),
+            Body::Kind(_) | Body::Facts(_) | Body::Packed(_) | Body::System(..) | Body::Rule(..) => return Ok(()),
         };
         if !e.binds.is_empty() && !params.iter().any(|p| p.name == e.binds) {
             return Err(format!("binds: there is no parameter {}", e.binds));
@@ -359,7 +364,8 @@ impl Table {
             None => match (e.args_of("Quantity"), e.args_of("Entity")) {
                 (Some([v, u]), _) => {
                     let long = v.as_rat().filter(|r| v.as_int().is_none() && decimal(r).is_none());
-                    format!("{} {}", long.map_or_else(|| self.say(v), |r| format!("about {}", short(r.to_f64()))), u.as_str().unwrap_or(""))
+                    let number = v.as_int().and_then(|n| power(&n.to_string())).or(long.map(|r| format!("about {}", short(r.to_f64())))).unwrap_or_else(|| self.say(v));
+                    format!("{number} {}", u.as_str().unwrap_or(""))
                 }
                 (_, Some([_, n])) => n.as_str().unwrap_or("").into(),
                 _ if e.is_list() && e.len() < 40 => format!("{{{}}}", e.args().iter().map(|x| self.say(x)).collect::<Vec<_>>().join(", ")),
@@ -430,24 +436,35 @@ impl Form {
     }
 }
 fn facts(text: &'static str) -> Result<Facts, String> {
-    let mut l = text.lines();
-    let src: Vec<&str> = l.next().and_then(|s| s.strip_prefix("#source\t")).ok_or("the first line names the source")?.split('\t').collect();
-    let [name, licence, retrieved] = src[..] else { return Err("the source needs name, licence and date".into()) };
-    if name.is_empty() || licence.is_empty() || retrieved.is_empty() {
-        return Err("the source needs name, licence and date".into());
+    let s = quod_data::parse(text)?;
+    let sources = s.sources.iter().map(|o| {
+        let name = if s.edition.is_empty() { o.name.to_string() } else { format!("{}, edition {} of the table", o.name, s.edition) };
+        let mut x = Source::new(name, "");
+        (x.licence, x.retrieved) = (o.licence.into(), o.retrieved.into());
+        Arc::new(x)
+    }).collect();
+    Ok(Facts { columns: s.columns, rows: s.rows, sources, from: s.from, times: s.times })
+}
+/// A packed table as text. A program has few of them and keeps them while it runs, however often it is set up.
+fn unpacked(b: &'static [u8]) -> Result<&'static str, String> {
+    static ALL: std::sync::Mutex<Vec<(usize, &'static str)>> = std::sync::Mutex::new(vec![]);
+    let mut all = ALL.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(t) = all.iter().find(|t| t.0 == b.as_ptr() as usize) {
+        return Ok(t.1);
     }
-    let mut source = Source::new(name, "");
-    (source.licence, source.retrieved) = (licence.into(), retrieved.into());
-    let head: Vec<&str> = l.next().unwrap_or("").split('\t').collect();
-    let columns = head.iter().skip(2).map(|c| {
-        let p: Vec<&str> = c.split(':').collect();
-        if let [n, u, w] = p[..] { Ok((n, u, w)) } else { Err(format!("the column {c} is not Name:unit or kind:words")) }
-    }).collect::<Result<Vec<_>, _>>()?;
-    let rows: Vec<Vec<&str>> = l.filter(|l| !l.is_empty()).map(|l| l.split('\t').collect()).collect();
-    if let Some(r) = rows.iter().find(|r| r.len() != head.len()) {
-        return Err(format!("the row {} has {} fields instead of {}", r[0], r.len(), head.len()));
+    let t: &'static str = String::leak(quod_data::unpack(b)?);
+    all.push((b.as_ptr() as usize, t));
+    Ok(t)
+}
+/// 330103000000000000000000 as 3.30103*10^23, if that is all of it.
+fn power(n: &str) -> Option<String> {
+    let (sign, n) = n.strip_prefix('-').map_or(("", n), |n| ("-", n));
+    let digits = n.trim_end_matches('0');
+    if n.len() < 13 || digits.is_empty() || n.len() - digits.len() < 7 {
+        return None;
     }
-    Ok(Facts { columns, rows, source: Arc::new(source) })
+    let rest = if digits.len() > 1 { format!(".{}", &digits[1..]) } else { String::new() };
+    Some(format!("{sign}{}{rest}*10^{}", &digits[..1], n.len() - 1))
 }
 /// Six digits.
 fn short(x: f64) -> String {

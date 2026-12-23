@@ -1,0 +1,15 @@
+edition	2026-12
+source	NASA/JPL Solar System Dynamics	NASA data, free to use with credit	2026-12-23
+source	NASA Planetary Fact Sheet (D. R. Williams, NSSDCA)	US government work, public domain	2026-12-23	SolarDistance,OrbitalSpeed,MeanTemperature
+rows	Mercury,Venus,Earth,Mars,Jupiter,Saturn,Uranus,Neptune
+names	=key
+long	crates/quod-facts/data/planets.tsv	3	0,1,2
+column	MeanRadius:km:mean radius,radius	mean radius/jpl
+column	Density:g/cm^3:density	density/jpl
+column	PlanetMass:kg:mass	mass/jpl
+column	PlanetGravity:m/s^2:gravity,surface gravity	gravity/jpl
+column	RotationPeriod:d:rotation period	rotation period/jpl
+column	OrbitalPeriod:yr:orbital period	orbital period/jpl
+column	SolarDistance:km:distance from the sun	distance from the sun/nssdc
+column	OrbitalSpeed:km/s:orbital speed,orbital velocity	orbital velocity/nssdc
+column	MeanTemperature:degC:mean temperature,temperature	mean temperature/nssdc

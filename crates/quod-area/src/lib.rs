@@ -315,6 +315,7 @@ pub enum Body {
     System(&'static [(&'static str, &'static str, &'static str)], &'static [&'static str]),
     Kind(KindDef),
     Facts(&'static str),
+    Packed(&'static [u8]),
     Rule(&'static str, &'static str),
 }
 #[doc(hidden)]
@@ -456,10 +457,14 @@ impl Entry {
     }
     // ----- things that are given: a bare name -----
 
-    /// A table of facts. First line: `#source <tab> name <tab> licence <tab> date`. Second line: the name, other names, and
-    /// per column `Function:unit or kind:words,words`. Every column becomes a function with phrases, card and help.
+    /// A table of facts in the form that the crate quod-data describes: sources, then a line of columns, per column
+    /// `Function:unit or kind:words,words`. Every column becomes a function with phrases, card and help.
     pub const fn facts(name: &'static str, usage: &'static str, rows: &'static str) -> Entry {
         Entry::new(name, usage, Body::Facts(rows))
+    }
+    /// The same from a packed table, for more than 50,000 bytes: `include_bytes!("cities.pack")`, made by `quod-data pack`.
+    pub const fn packed(name: &'static str, usage: &'static str, table: &'static [u8]) -> Entry {
+        Entry::new(name, usage, Body::Packed(table))
     }
     /// A kind whose values are the calls of its own name, `Graph[...]`.
     pub const fn value(name: &'static str, usage: &'static str) -> Entry {

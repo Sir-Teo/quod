@@ -277,7 +277,7 @@ impl Choice {
                 if v.is_empty() {
                     return cx.refuse(Kind::Undefined, format!("The source has no {first} for {}", facts.rows[*row][0]));
                 }
-                source(cx, facts, format!("{first} of {}", facts.rows[*row][0]));
+                source(cx, facts, *c, std::iter::once(*row), format!("{first} of {}", facts.rows[*row][0]));
                 out(Out::Done(match t.kind(unit) {
                     Ok(j) if t.is_table(j) => entity(t, j, v),
                     Ok(j) if t.kinds[j].name == "Text" => Expr::str(v),
@@ -290,14 +290,14 @@ impl Choice {
             }
             Does::Rows(k) => {
                 let Some(facts) = &t.kinds[*k].facts else { return out(Out::Same) };
-                source(cx, facts, format!("the list of {}", many(t, *k)));
+                source(cx, facts, usize::MAX, std::iter::empty(), format!("the list of {}", many(t, *k)));
                 out(Out::Done(Expr::list(facts.rows.iter().map(|r| entity(t, *k, r[0])).collect())))
             }
             Does::Top(k, c, more) => {
                 let (facts, v) = column(t, cx, *k, *c)?;
                 let best = if *more { v.iter().map(|x| &x.1).max() } else { v.iter().map(|x| &x.1).min() };
                 let hit: Vec<Expr> = v.iter().filter(|x| Some(&x.1) == best).map(|x| entity(t, *k, x.0)).collect();
-                source(cx, facts, format!("{} of all {}", facts.columns[*c].2.split(',').next().unwrap_or(""), many(t, *k)));
+                source(cx, facts, *c, 0..facts.rows.len(), format!("{} of all {}", facts.columns[*c].2.split(',').next().unwrap_or(""), many(t, *k)));
                 out(Out::Done(if hit.len() == 1 { hit[0].clone() } else { Expr::list(hit) }))
             }
             Does::Where(k, c, more) => {
@@ -307,7 +307,7 @@ impl Choice {
                 let Some(q) = u.and_then(|u| Some(u.show(unit::base(&args[0])?.0))).map(|q| cx.value(&q)).transpose()?.and_then(|q| q.as_rat()) else {
                     return cx.refuse(Kind::Input, format!("{} cannot be compared with {}", t.say(&args[0]), if unit.is_empty() { "a number" } else { unit }));
                 };
-                source(cx, facts, format!("{} of all {}", facts.columns[*c].2.split(',').next().unwrap_or(""), many(t, *k)));
+                source(cx, facts, *c, 0..facts.rows.len(), format!("{} of all {}", facts.columns[*c].2.split(',').next().unwrap_or(""), many(t, *k)));
                 out(Out::Done(Expr::list(v.iter().filter(|x| if *more { x.1 > q } else { x.1 < q }).map(|x| entity(t, *k, x.0)).collect())))
             }
         }
@@ -328,8 +328,11 @@ fn one_of(t: &Table, k: usize, name: &str, v: &[usize]) -> String {
 fn entity(t: &Table, k: usize, name: &str) -> Expr {
     Expr::call("Entity", vec![Expr::str(t.kinds[k].name), Expr::str(name)])
 }
-fn source(cx: &mut Cx, f: &crate::table::Facts, claim: String) {
-    let mut s = (*f.source).clone();
+/// Where a column has its figures from, and for which times those are true that were used.
+fn source(cx: &mut Cx, f: &crate::table::Facts, c: usize, rows: impl Iterator<Item = usize>, claim: String) {
+    let mut s = (*f.sources[f.from.get(c).copied().unwrap_or(0)]).clone();
+    let times: std::collections::BTreeSet<&str> = rows.filter_map(|r| f.times.get(&(r, c)).copied()).collect();
+    s.valid = match (times.first(), times.last()) { (Some(a), Some(b)) if a != b => Some(format!("{a} to {b}")), (a, _) => a.map(|a| a.to_string()) };
     s.claim = claim;
     cx.source(Arc::new(s));
 }

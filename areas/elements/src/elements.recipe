@@ -1,0 +1,13 @@
+edition	2026-12
+source	IUPAC standard atomic weights 2024 (CIAAW)	individual figures quoted as facts	2026-12-23
+source	Wikidata, and PubChem where Wikidata has none	CC0 1.0; US government data	2026-12-23	Density,MeltingPoint,BoilingPoint,Electronegativity
+key	name
+names	symbol
+without	he,be,as,in,i,at,no
+wide	crates/quod-facts/data/elements.tsv
+column	AtomicNumber:Integer:atomic number,proton number	z
+column	AtomicMass:g/mol:atomic mass,atomic weight,molar mass	abridged
+column	Density:g/cm^3:density	density_wikidata|density_pubchem
+column	MeltingPoint:K:melting point	mp_wikidata|mp_pubchem
+column	BoilingPoint:K:boiling point	bp_wikidata|bp_pubchem
+column	Electronegativity:Number:electronegativity	en_wikidata|en_pubchem

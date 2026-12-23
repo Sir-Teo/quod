@@ -27,6 +27,7 @@ area-school = { path = "../../areas/school" }
 area-strings = { path = "../../areas/strings" }
 
 [dev-dependencies]
+quod-data.workspace = true
 quod-graphics.workspace = true
 quod-special.workspace = true
 quod-num.workspace = true

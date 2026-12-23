@@ -13,3 +13,4 @@ quod-check.workspace = true
 quod-bridge.workspace = true
 quod-kernel.workspace = true
 quod-area.workspace = true
+quod-data.workspace = true

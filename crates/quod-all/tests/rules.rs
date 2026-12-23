@@ -74,3 +74,23 @@ fn a_call_that_changed_is_noticed() {
     assert_eq!(quod_all::frozen::faults(&s, &save("VertexCount[Quantity[2, \"kg\"]]")).len(), 1);
     assert_eq!(quod_all::frozen::faults(&s, &save("Graph[{{1, 2}}]").replace("Graph[{{1, 2}}]", "Graph[{{1, 3}}]")).len(), 1);
 }
+/// Nobody changes figures by hand where a recipe makes them, and a packed table is the one that stands beside it.
+#[test]
+fn tables_are_what_their_recipes_make() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let read = |p: &str| std::fs::read_to_string(root.join(p)).map_err(|e| format!("{p}: {e}"));
+    let mut seen = 0;
+    for a in quod_all::AREAS {
+        for f in std::fs::read_dir(root.join("areas").join(a.name).join("src")).unwrap().map(|f| f.unwrap().path()) {
+            let table = || std::fs::read_to_string(f.with_extension("tsv")).unwrap_or_default();
+            match f.extension().and_then(|e| e.to_str()) {
+                Some("recipe") => assert_eq!(quod_data::make::make(&std::fs::read_to_string(&f).unwrap(), &read).unwrap(), table(), "run quod-data make {}", f.display()),
+                Some("pack") => assert_eq!(quod_data::unpack(&std::fs::read(&f).unwrap()).unwrap(), table(), "run quod-data pack {}", f.display()),
+                Some("tsv") => assert!(table().len() <= quod_data::PLAIN || f.with_extension("pack").exists(), "{} is large: run quod-data pack", f.display()),
+                _ => continue,
+            }
+            seen += 1;
+        }
+    }
+    assert!(seen >= 4);
+}

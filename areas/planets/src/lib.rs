@@ -9,5 +9,8 @@ pub const AREA: Area = Area::new("planets", "Planets", &[
         ("density of mercury", "Quantity[54289/10000, \"g/cm^3\"]"),
         ("which planet has the largest radius", "Entity[\"Planet\", \"Jupiter\"]"),
         ("planets with a radius below 5000 km", "{Entity[\"Planet\", \"Mercury\"], Entity[\"Planet\", \"Mars\"]}"),
+        ("gravity of mars", "Quantity[371/100, \"m/s^2\"]"),
+        ("distance from the sun of jupiter", "Quantity[778500000, \"km\"]"),
+        ("mean temperature of venus", "Quantity[464, \"degC\"]"),
     ]),
 ]);

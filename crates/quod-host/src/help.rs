@@ -11,7 +11,7 @@ pub fn help(t: &Table, name: &str) -> Option<String> {
         f.phrases.iter().take(3).for_each(|(_, p)| _ = writeln!(s, "    ask: {}", wording(p, &f.params, &|k| sample(t, f.params[k].kind))));
         if matches!(f.does, Does::Column(..) | Does::Rows(_) | Does::Top(..) | Does::Where(..)) {
             if let Some(k) = f.params.first().and_then(|p| t.kinds[p.kind].facts.as_ref()) {
-                _ = writeln!(s, "    from: {}", k.source.name);
+                _ = writeln!(s, "    from: {}", k.sources.iter().map(|s| s.name.as_str()).collect::<Vec<_>>().join("; "));
             }
             continue;
         }
@@ -32,7 +32,7 @@ fn sample(t: &Table, k: usize) -> String {
 }
 /// Every pack of facts with source, licence and date: the page of credits.
 pub fn credits(t: &Table) -> Vec<String> {
-    t.kinds.iter().filter_map(|k| k.facts.as_ref().map(|f| format!("{}: {}, {}, {} ({} rows)", k.name, f.source.name, f.source.licence, f.source.retrieved, f.rows.len()))).collect()
+    t.kinds.iter().filter_map(|k| Some((k, k.facts.as_ref()?))).flat_map(|(k, f)| f.sources.iter().map(move |s| format!("{}: {}, {}, {} ({} rows)", k.name, s.name, s.licence, s.retrieved, f.rows.len()))).collect()
 }
 /// Per area: names, planned names, wordings, laws, questions with an answer, how many are reviewed.
 pub fn score(t: &Table) -> Vec<(&'static str, [usize; 6])> {

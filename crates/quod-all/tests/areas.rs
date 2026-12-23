@@ -70,8 +70,11 @@ fn questions_are_read_as_they_were() {
 }
 
 fn slow(_: &mut Cx, a: &[Expr]) -> R {
+    // Once is enough to be noticed
+    static ONCE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+    let wait = a[0] == (-3).into() && ONCE.swap(false, std::sync::atomic::Ordering::Relaxed);
     let t = std::time::Instant::now();
-    while a[0] == (-3).into() && t.elapsed().as_millis() < 1600 {}
+    while wait && t.elapsed().as_millis() < 1600 {}
     Ok(Out::Done(Expr::from(1)))
 }
 fn odd(_: &mut Cx, a: &[Expr]) -> R {
@@ -273,6 +276,26 @@ fn a_bad_area_does_not_stop_the_others() {
     // The second of two areas with the same name of a kind
     static TWICE: Area = Area::new("twice", "", &[Entry::measure("Mass", "kg", "mass", &[])]);
     assert_eq!(System::new(&[&TWICE], "", "", Arc::new(Nowhere)).unwrap().left_out[0].0, "twice");
+}
+/// Several sources, figures of different years, and the packed form of the same table.
+#[test]
+fn figures_say_where_and_when() {
+    let rows = "#edition\t7\n#source\tOffice A\tCC0\t2026\n#source\tOffice B\tfree\t2025\tPeople\nkey\tnames\tWidth:km:width\tPeople:Integer:people\nNorth\t\t120\t500@2019\nSouth\t\t80\t700@2024\nWest\t\t10\t\n";
+    let plain = Entry::facts("Shire", "a shire|shires", String::leak(rows.to_string()));
+    let packed = Entry::packed("Shire", "a shire|shires", Vec::leak(quod_data::pack(rows)));
+    for e in [plain, packed] {
+        let a: &'static Area = Box::leak(Box::new(Area::new("shires", "", Vec::leak(vec![e]))));
+        let s = with(&[a], "");
+        let of = |q: &str| {
+            let r = s.kernel().input(q).unwrap();
+            let x = r.sources()[0].clone();
+            (r.show().lines().next().unwrap_or("").to_string(), x.name.clone(), x.valid.clone().unwrap_or_default())
+        };
+        assert_eq!(of("People[Entity[\"Shire\", \"North\"]]"), ("500".into(), "Office B, edition 7 of the table".into(), "2019".into()));
+        assert_eq!(of("Width[Entity[\"Shire\", \"North\"]]").1, "Office A, edition 7 of the table");
+        let most = of("EntityMax[\"Shire\", \"People\"]");
+        assert!(most.0.contains("South") && most.2 == "2019 to 2024", "{most:?}");
+    }
 }
 #[test]
 fn quantities_keep_their_meaning() {

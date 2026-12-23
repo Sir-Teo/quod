@@ -1,120 +1,122 @@
-#source	IUPAC (atomic weights), Wikidata and PubChem (other columns)	quoted figures, CC0, public domain	2026-12
-key	names	AtomicNumber:Integer:atomic number,proton number	AtomicMass:g/mol:atomic mass,atomic weight,molar mass	Density:g/cm^3:density	MeltingPoint:K:melting point
-hydrogen	h	1	1.0080	0.00008987	14.01
-helium		2	4.0026	0.0001785	1.1
-lithium	li	3	6.94	0.534	453.65
-beryllium		4	9.0122	1.85	1551.15
-boron	b	5	10.81	2.46	2350.15
-carbon	c	6	12.011		3823
-nitrogen	n	7	14.007	0.0012506	63.05
-oxygen	o	8	15.999	0.001429	54.8
-fluorine	f	9	18.998	0.001696	53.7
-neon	ne	10	20.180	1.204	24.55
-sodium	na	11	22.990	0.97	370.93
-magnesium	mg	12	24.305	1.74	922.15
-aluminium	al	13	26.982	2.7	933.15
-silicon	si	14	28.085	2.329	1683.2
-phosphorus	p	15	30.974	1.82	317.3
-sulfur	s	16	32.06	2.07	388.36
-chlorine	cl	17	35.45	0.003214	171.6
-argon	ar	18	39.95	0.0017837	83.81
-potassium	k	19	39.098	0.856	336.4
-calcium	ca	20	40.078	1.54	1112
-scandium	sc	21	44.956	2.99	1814
-titanium	ti	22	47.867	4.5	1941
-vanadium	v	23	50.942	6	2160.15
-chromium	cr	24	51.996	7.14	2180.15
-manganese	mn	25	54.938	7.2	1516.15
-iron	fe	26	55.845	7.874	1811.15
-cobalt	co	27	58.933	8.92	1768
-nickel	ni	28	58.693	8.9	1728.15
-copper	cu	29	63.546	8.94	1358.15
-zinc	zn	30	65.38	7.134	692.15
-gallium	ga	31	69.723	6.095	302.91
-germanium	ge	32	72.630	5.323	1211.4
-arsenic		33	74.922	5.73	885.9
-selenium	se	34	78.971	4.28	473.2
-bromine	br	35	79.904	3.11	265.8
-krypton	kr	36	83.798	0.003733	115.79
-rubidium	rb	37	85.468	1.53	312.46
-strontium	sr	38	87.62	2.64	1050
-yttrium	y	39	88.906	4.47	1773.2
-zirconium	zr	40	91.222	6.51	2130.4
-niobium	nb	41	92.906	8.57	2750
-molybdenum	mo	42	95.95	10.28	2895.4
-technetium	tc	43		11	2443.15
-ruthenium	ru	44	101.07	12.1	2607
-rhodium	rh	45	102.91	12.41	2239.3
-palladium	pd	46	106.42	12	1828.05
-silver	ag	47	107.87	10.49	1233.7
-cadmium	cd	48	112.41	8.65	594.22
-indium		49	114.82	7.31	429.8
-tin	sn	50	118.71	7.28	505.05
-antimony	sb	51	121.76	6.69	903.2
-tellurium	te	52	127.60	6.24	723.2
-iodine		53	126.90	4.93	386.85
-xenon	xe	54	131.29	0.005887	161.4
-caesium	cs	55	132.91	1.93	301.66
-barium	ba	56	137.33	3.338	1000.15
-lanthanum	la	57	138.91	6.15	1192
-cerium	ce	58	140.12	6.77	1070
-praseodymium	pr	59	140.91	6.773	1208
-neodymium	nd	60	144.24	7.01	1298
-promethium	pm	61		7.26	1353
-samarium	sm	62	150.36	7.52	1346
-europium	eu	63	151.96	5.24	1095
-gadolinium	gd	64	157.25	7.9	1591
-terbium	tb	65	158.93	8.23	1624
-dysprosium	dy	66	162.50	8.55	1683
-holmium	ho	67	164.93	8.8	1734
-erbium	er	68	167.26	9.07	1795
-thulium	tm	69	168.93	9.32	1822
-ytterbium	yb	70	173.05	6.9	1091
-lutetium	lu	71	174.97	9.84	1950
-hafnium	hf	72	178.49	13	2500.4
-tantalum	ta	73	180.95	16.65	3269.3
-tungsten	w	74	183.84	19.3	3683.15
-rhenium	re	75	186.21	20.8	3459
-osmium	os	76	190.23	22.57	3400
-iridium	ir	77	192.22	22.42	2739
-platinum	pt	78	195.08	21.46	2041.4
-gold	au	79	196.97	19.32	1337.33
-mercury	hg	80	200.59	13.6	234.32
-thallium	tl	81	204.38	11.8	577
-lead	pb	82	207.2	11.34	601.15
-bismuth	bi	83	208.98	9.807	544.4
-polonium	po	84		9.32	527
-astatine		85		7	575
-radon	rn	86		0.00973	202
-francium	fr	87			300
-radium	ra	88		5	973
-actinium	ac	89		10.07	1500
-thorium	th	90	232.04	11.72	2020
-protactinium	pa	91	231.04	15.37	1843
-uranium	u	92	238.03	19.05	1407
-neptunium	np	93		20.25	913
-plutonium	pu	94		19.84	913
-americium	am	95		13.69	1449
-curium	cm	96		13.51	1619
-berkelium	bk	97		14	1323
-californium	cf	98		15.1	1173
-einsteinium	es	99			1133
-fermium	fm	100			1125
-mendelevium	md	101			1100
-nobelium		102			1100
-lawrencium	lr	103			1900
-rutherfordium	rf	104			2400
-dubnium	db	105			
-seaborgium	sg	106			
-bohrium	bh	107			
-hassium	hs	108			
-meitnerium	mt	109			
-darmstadtium	ds	110			
-roentgenium	rg	111			
-copernicium	cn	112			
-nihonium	nh	113			700
-flerovium	fl	114			284
-moscovium	mc	115			670
-livermorium	lv	116			
-tennessine	ts	117		7.2	
-oganesson	og	118		4.9	
+#edition	2026-12
+#source	IUPAC standard atomic weights 2024 (CIAAW)	individual figures quoted as facts	2026-12-23
+#source	Wikidata, and PubChem where Wikidata has none	CC0 1.0; US government data	2026-12-23	Density,MeltingPoint,BoilingPoint,Electronegativity
+key	names	AtomicNumber:Integer:atomic number,proton number	AtomicMass:g/mol:atomic mass,atomic weight,molar mass	Density:g/cm^3:density	MeltingPoint:K:melting point	BoilingPoint:K:boiling point	Electronegativity:Number:electronegativity
+hydrogen	h	1	1.0080	0.00008987	14.01	20.28	2.2
+helium		2	4.0026	0.0001785	1.1	4.25	
+lithium	li	3	6.94	0.534	453.65	1590.15	1
+beryllium		4	9.0122	1.85	1551.15	3243.15	1.57
+boron	b	5	10.81	2.46	2350.15	4273.15	2
+carbon	c	6	12.011	2.267	3823	4098	2.55
+nitrogen	n	7	14.007	0.0012506	63.05	77.15	3
+oxygen	o	8	15.999	0.001429	54.8	90.15	3.44
+fluorine	f	9	18.998	0.001696	53.7	84.8	3.98
+neon	ne	10	20.180	0.0008999	24.55	27.15	
+sodium	na	11	22.990	0.97	370.93	1156.09	1
+magnesium	mg	12	24.305	1.74	922.15	1373.15	1
+aluminium	al	13	26.982	2.7	933.15	2600.15	1.61
+silicon	si	14	28.085	2.329	1683.2	2628.2	1.9
+phosphorus	p	15	30.974	1.82	317.3	553.65	2.19
+sulfur	s	16	32.06	2.07	388.36	718.2	2.58
+chlorine	cl	17	35.45	0.003214	171.6	238.5	3
+argon	ar	18	39.95	0.0017837	83.81	87.3	
+potassium	k	19	39.098	0.89	336.4	1038.7	0.82
+calcium	ca	20	40.078	1.54	1112	1757	1
+scandium	sc	21	44.956	2.99	1814	3110	1.36
+titanium	ti	22	47.867	4.5	1941	3560	1.54
+vanadium	v	23	50.942	6	2160.15	3650.15	1.63
+chromium	cr	24	51.996	7.14	2180.15	2945	1.66
+manganese	mn	25	54.938	7.2	1516.15	2234.15	1.55
+iron	fe	26	55.845	7.874	1811.15	3134.15	1.83
+cobalt	co	27	58.933	8.92	1768	3200	1.88
+nickel	ni	28	58.693	8.9	1728.15	3186.15	1.91
+copper	cu	29	63.546	8.94	1358.15	2868.15	1.9
+zinc	zn	30	65.38	7.134	692.15	1180.15	1.65
+gallium	ga	31	69.723	5.91	302.91	2673	1.81
+germanium	ge	32	72.630	5.323	1211.4	3106	2.01
+arsenic		33	74.922	5.73	885.9	887	2.18
+selenium	se	34	78.971	4.28	473.2	958.2	2.55
+bromine	br	35	79.904	3.11	265.8	331.7	3
+krypton	kr	36	83.798	0.003733	115.79	121.2	3
+rubidium	rb	37	85.468	1.53	312.46	960	0.82
+strontium	sr	38	87.62	2.64	1050	1653	0.95
+yttrium	y	39	88.906	4.47	1773.2	3200.4	1.22
+zirconium	zr	40	91.222	6.51	2130.4	3850.4	1.33
+niobium	nb	41	92.906	8.57	2750	5017	1.6
+molybdenum	mo	42	95.95	10.28	2895.4	5098.2	2.16
+technetium	tc	43		11	2443.15	4538	1.9
+ruthenium	ru	44	101.07	12.1	2607	4423	2.2
+rhodium	rh	45	102.91	12.41	2239.3	4000.4	2.28
+palladium	pd	46	106.42	12	1828.05	3233	2.2
+silver	ag	47	107.87	10.49	1233.7	2273.2	2
+cadmium	cd	48	112.41	8.65	594.22	1038	1.69
+indium		49	114.82	7.31	429.8	2348.2	1.78
+tin	sn	50	118.71	7.28	505.05	2780.15	1.96
+antimony	sb	51	121.76	6.69	903.2	1908.2	2.05
+tellurium	te	52	127.60	6.24	723.2	1263.2	2.1
+iodine		53	126.90	4.93	386.85	457.55	2.66
+xenon	xe	54	131.29	0.005887	161.4	165.2	2.6
+caesium	cs	55	132.91	1.93	301.66	941.4	0.79
+barium	ba	56	137.33	3.338	1000.15	2170.15	0.89
+lanthanum	la	57	138.91	6.15	1192	3743	1.1
+cerium	ce	58	140.12	6.77	1070	3743	1.12
+praseodymium	pr	59	140.91	6.773	1208	3403	1.13
+neodymium	nd	60	144.24	7.01	1298	3303	1.14
+promethium	pm	61		7.26	1353	3273	1.13
+samarium	sm	62	150.36	7.52	1346	2173	1.17
+europium	eu	63	151.96	5.24	1095	1713	1.2
+gadolinium	gd	64	157.25	7.9	1591	3273	1.2
+terbium	tb	65	158.93	8.23	1624	3396	1.2
+dysprosium	dy	66	162.50	8.55	1683	2873	1.22
+holmium	ho	67	164.93	8.8	1734	2873	1.23
+erbium	er	68	167.26	9.07	1795	3173	1.24
+thulium	tm	69	168.93	9.32	1822	2223	1.25
+ytterbium	yb	70	173.05	6.9	1091	1703	1.1
+lutetium	lu	71	174.97	9.84	1950	3603	1.27
+hafnium	hf	72	178.49	13	2500.4	4875.4	1.3
+tantalum	ta	73	180.95	16.65	3269.3	5698.2	1.5
+tungsten	w	74	183.84	19.3	3683.15	6203.15	2.36
+rhenium	re	75	186.21	20.8	3459	5903	1.9
+osmium	os	76	190.23	22.57	3400	5273	2.2
+iridium	ir	77	192.22	22.42	2739	4403	2.2
+platinum	pt	78	195.08	21.46	2041.4	4100	2.28
+gold	au	79	196.97	19.32	1337.33	3213.15	2.54
+mercury	hg	80	200.59	13.6	234.32	629.9	2
+thallium	tl	81	204.38	11.8	577	1733	1.62
+lead	pb	82	207.2	11.34	601.15	2013.15	2
+bismuth	bi	83	208.98	9.807	544.4	1833	2.02
+polonium	po	84		9.32	527	1235	2
+astatine		85		7	575	503	2.2
+radon	rn	86		0.00973	202	211.3	2.2
+francium	fr	87			300		0.7
+radium	ra	88		5	973	2010	0.9
+actinium	ac	89		10.07	1500	3573	1.1
+thorium	th	90	232.04	11.72	2020	5061	1.3
+protactinium	pa	91	231.04	15.37	1843	4300	1.5
+uranium	u	92	238.03	19.05	1407	4203	1.38
+neptunium	np	93		20.25	913	4175	1.36
+plutonium	pu	94		19.84	913	3509	1.28
+americium	am	95		13.69	1449	2880	1.3
+curium	cm	96		13.51	1619	3383	1.3
+berkelium	bk	97		14	1323		1.3
+californium	cf	98		15.1	1173	1743	1.3
+einsteinium	es	99			1133	1269	1.3
+fermium	fm	100			1125		1.3
+mendelevium	md	101			1100		1.3
+nobelium		102			1100		1.3
+lawrencium	lr	103			1900		1.3
+rutherfordium	rf	104			2400	5800	
+dubnium	db	105					
+seaborgium	sg	106					
+bohrium	bh	107					
+hassium	hs	108					
+meitnerium	mt	109					
+darmstadtium	ds	110					
+roentgenium	rg	111					
+copernicium	cn	112					
+nihonium	nh	113			700	1403.15	
+flerovium	fl	114			284		
+moscovium	mc	115			670		
+livermorium	lv	116					
+tennessine	ts	117		7.2		883	
+oganesson	og	118		4.9		353.15	
