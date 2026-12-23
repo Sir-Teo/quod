@@ -1,0 +1,196 @@
+## t-1 ok
+Q1. Solve for x: 5(x + 2) - 3 = 22
+5x + 10 - 3 = 22
+5x + 7 = 22
+5x = 15
+∴ x = 3
+#sol 5*(x+2)-3-22 ; 3
+## t-2 break 3
+Q1. Solve for x: 5(x + 2) - 3 = 22
+5x + 10 - 3 = 22
+5x + 13 = 22
+5x = 9
+x = 9/5
+#sol 5*(x+2)-3-22 ; 3
+## t-3 ok
+Let's factor 6x² + x − 2.
+We need two numbers that multiply to −12 and add to 1: 4 and −3.
+6x² + 4x − 3x − 2
+= 2x(3x + 2) − 1(3x + 2)
+= (3x + 2)(2x − 1)
+#eq 6*x**2+x-2 ; (3*x+2)*(2*x-1)
+## t-4 break 3
+6x² + x − 2
+= 6x² + 4x − 3x − 2
+= 2x(3x + 2) + 1(3x + 2)
+= (3x + 2)(2x + 1)
+#ne 6*x**2+x-2 ; (3*x+2)*(2*x+1)
+## t-5 ok
+The price rose by 20% to 90: 1.2p = 90, p = 75.
+#sol Rational(12,10)*x-90 ; 75
+## t-6 ok
+f(x) = ln(x² + 1), so f′(x) = 1/(x² + 1) · 2x = 2x/(x² + 1). At x = 1 the slope is 1.
+#eq diff(log(x**2+1),x) ; 2*x/(x**2+1)
+## t-7 break 2
+f(x) = ln(x² + 1)
+f′(x) = 1/(x² + 1)
+#ne diff(log(x**2+1),x) ; 1/(x**2+1)
+## t-8 ok
+Mass of the sample after t days: m = 80(1/2)^(t/5). When t = 10, m = 80/4 = 20.
+#eq 80*Rational(1,2)**2 ; 20
+## t-9 ok
+Work rate: 1/3 + 1/6 = 1/t → 3/6 = 1/t → t = 2
+#sol 1/x-Rational(1,2) ; 2
+## t-10 ok
+7/8 − 1/6 = 21/24 − 4/24 = 17/24
+#eq Rational(7,8)-Rational(1,6) ; Rational(17,24)
+## t-11 break 1
+7/8 − 1/6 = 21/24 − 4/24 = 16/24
+#ne Rational(7,8)-Rational(1,6) ; Rational(16,24)
+## t-12 ok
+cos θ = −1/2 for 0 ≤ θ < 2π
+reference angle π/3
+θ = 2π/3 or θ = 4π/3
+#eq cos(2*pi/3) ; cos(4*pi/3)
+## t-13 break 2
+cos θ = −1/2 for 0 ≤ θ < 2π
+θ = 2π/3 or θ = 5π/3
+#ne cos(2*pi/3) ; cos(5*pi/3)
+## t-14 ok
+x² + y² = 25 and y = x + 1
+x² + (x + 1)² = 25
+2x² + 2x − 24 = 0
+x² + x − 12 = 0
+x = 3 or x = −4
+y = 4 or y = −3
+#sol x**2+(x+1)**2-25 ; -4, 3
+## t-15 ok
+Circle: x² − 6x + y² + 4y = 12
+(x − 3)² − 9 + (y + 2)² − 4 = 12
+(x − 3)² + (y + 2)² = 25
+centre (3, −2), radius 5
+#eq (x-3)**2-9+(y+2)**2-4 ; x**2-6*x+y**2+4*y
+## t-16 ok
+S = a/(1 − r) with a = 6, r = 1/3
+S = 6/(2/3) = 9
+#eq 6/Rational(2,3) ; 9
+## t-17 ok
+∫₁^e ln x dx = [x ln x − x]₁^e = (e − e) − (0 − 1) = 1
+#eq integrate(log(x),(x,1,E)) ; 1
+## t-18 break 1
+∫₁^e ln x dx = [x ln x]₁^e = e
+#ne integrate(log(x),(x,1,E)) ; E
+## t-19 ok
+0.05x + 0.10(20 − x) = 1.60
+5x + 10(20 − x) = 160
+5x + 200 − 10x = 160
+−5x = −40
+x = 8
+#sol Rational(5,100)*x+Rational(1,10)*(20-x)-Rational(16,10) ; 8
+## t-20 ok
+(2a³b)² · 3ab² = 4a⁶b² · 3ab² = 12a⁷b⁴
+#eq (2*a**3*b)**2*3*a*b**2 ; 12*a**7*b**4
+## t-21 break 1
+(2a³b)² · 3ab² = 2a⁶b² · 3ab² = 6a⁷b⁴
+#ne (2*a**3*b)**2*3*a*b**2 ; 6*a**7*b**4
+## t-22 ok
+Suppose √2 = p/q in lowest terms. Then 2q² = p², so p is even.
+#true True
+## t-23 ok
+1 + 3 + 5 = 9 = 3²
+#eq 1+3+5 ; 9
+## t-24 ok
+g = 9.8, h = 20: t = √(2h/g) = √(40/9.8) ≈ 2.02 s
+#true abs(sqrt(40/Rational(98,10))-Rational(202,100)) < Rational(5,1000)
+## t-25 ok
+F = 9C/5 + 32
+F − 32 = 9C/5
+C = 5(F − 32)/9
+#eq 9*(5*(x-32)/9)/5+32 ; x
+## t-26 break 3
+F = 9C/5 + 32
+F − 32 = 9C/5
+C = 9(F − 32)/5
+#ne 9*(9*(x-32)/5)/5+32 ; x
+## t-27 ok
+F = 9C/5 + 32. For C = 100, F = 180 + 32 = 212.
+#eq 9*100/5+32 ; 212
+## t-28 ok
+x² + 4x + 1 = 0
+(x + 2)² = 3
+x = −2 ± √3
+So x ≈ −0.27 or x ≈ −3.73
+#sol x**2+4*x+1 ; -2-sqrt(3), -2+sqrt(3)
+## t-29 break 2
+x² + 4x + 1 = 0
+(x + 2)² = −3
+no real solutions
+#sol x**2+4*x+1 ; -2-sqrt(3), -2+sqrt(3)
+## t-30 ok
+Student A wrote x = 3; student B wrote x = 4. Check 2x + 1 = 7: 2(3) + 1 = 7, 2(4) + 1 = 9, so A is right.
+#sol 2*x+1-7 ; 3
+## t-31 ok
+|x − 2| ≥ 5
+x − 2 ≥ 5 or x − 2 ≤ −5
+x ≥ 7 or x ≤ −3
+#true abs(7-2) >= 5
+## t-32 ok
+1/x > 2 with x > 0: 1 > 2x, x < 1/2, so 0 < x < 1/2
+#true 1/Rational(1,3) > 2
+## t-33 break 2
+1/x > 2
+x < 1/2
+#true Not(1/Rational(-1,1) > 2)
+## t-34 ok
+arctan(1) + arctan(2) + arctan(3) = π
+#eq atan(1)+atan(2)+atan(3) ; pi
+## t-35 ok
+y = x^x, ln y = x ln x, y'/y = ln x + 1, y' = x^x (ln x + 1)
+#eq diff(x**x,x) ; x**x*(log(x)+1)
+## t-36 ok
+d = √((5−1)² + (7−4)²) = √(16 + 9) = √25 = 5
+#eq sqrt((5-1)**2+(7-4)**2) ; 5
+## t-37 break 1
+d = √((5−1)² + (7−4)²) = √(16 + 9) = 4 + 3 = 7
+#ne sqrt((5-1)**2+(7-4)**2) ; 7
+## t-38 ok
+(x − 1)/(x + 2) = 0 when x = 1
+#sol (x-1)/(x+2) ; 1
+## t-39 ok
+Two dice: P(7) = 6/36 = 1/6
+#eq Rational(6,36) ; Rational(1,6)
+## t-40 ok
+2^10 = 1024 ≈ 10^3
+#eq 2**10 ; 1024
+## t-41 ok
+3x + 5 = 20 [given]
+3x = 15 [subtract 5]
+x = 5 [divide by 3]
+#sol 3*x+5-20 ; 5
+## t-42 ok
+u = 3x + 1 → du = 3dx → ∫ (3x + 1)⁴ dx = (1/3) ∫ u⁴ du = u⁵/15 + C = (3x + 1)⁵/15 + C
+#eq diff((3*x+1)**5/15,x) ; (3*x+1)**4
+## t-43 ok
+The discriminant is 9 − 16 = −7 < 0, so x² + 3x + 4 = 0 has no real roots.
+#true 9-16 < 0
+## t-44 ok
+Total: 3 × $4 + 2 × $5 = $22
+#eq 3*4+2*5 ; 22
+## t-45 ok
+Median of 3, 5, 8, 10 = (5 + 8)/2 = 6.5
+#eq Rational(13,2) ; Rational(65,10)
+## t-46 ok
+(1 + 1/n)^n → e as n → ∞
+#true True
+## t-47 ok
+sec²x − 1 = 1/cos²x − cos²x/cos²x = sin²x/cos²x = tan²x
+#eq sec(x)**2-1 ; tan(x)**2
+## t-48 ok
+Boyle: P₁V₁ = P₂V₂, 2 × 6 = P₂ × 4, P₂ = 3
+#eq 2*6 ; 3*4
+## t-49 ok
+Let x = 2y in x + y = 9: 3y = 9, y = 3, x = 6
+#sol 3*x-9 ; 3
+## t-50 ok
+ln a − 2 ln b = ln(a/b²)
+#eq log(a)-2*log(b) ; log(a/b**2)

@@ -124,7 +124,7 @@ pub fn run(lines: &[Line], rd: Reading) -> Vec<LineReport> {
 const HARMLESS: &[&str] = &[
     "able", "about", "above", "according", "actually", "add", "added", "adding", "after", "again", "algebra", "all", "also", "always", "and", "another", "answer", "answers", "antiderivative", "any", "apply",
     "applying", "are", "back", "because", "become", "becomes", "been", "before", "being", "below", "both", "bottom", "bracket", "brackets", "but", "calculate", "calculating", "can", "cancel", "canceling",
-    "cancelling", "cancels", "chain", "change", "check", "checking", "clear", "coefficient", "collect", "collecting", "combine", "combined", "combining", "common", "complete", "completing", "compute",
+    "cancelling", "cancels", "chain", "change", "check", "checking", "clear", "coefficient", "collect", "collecting", "combine", "combined", "combining", "common", "complete", "completing", "compute", "cross", "multiplication", "addition", "subtraction", "exam", "homework", "teacher", "says", "said",
     "computing", "constant", "constants", "correct", "denominator", "denominators", "derivative", "derivatives", "did", "difference", "differentiate", "differentiating", "distribute", "distributed",
     "distributing", "distributive", "divide", "divided", "dividing", "division", "does", "done", "each", "easy", "either", "eliminate", "equal", "equals", "equation", "equations", "equivalent", "evaluate",
     "evaluating", "even", "every", "exact", "exactly", "expand", "expanded", "expanding", "exponent", "exponents", "expression", "factor", "factored", "factoring", "factorise", "factorising", "factorize",
@@ -1505,6 +1505,14 @@ impl Flow<'_> {
                 decs.push((r.abs(), Rat::one()));
             }
         }
+        // 1024 ≈ 10^3: a rough size, not a rounded value
+        if approx && a.variables().is_empty() && b.variables().is_empty() && b.as_rat().is_none_or(|r| r.is_int()) {
+            let gap = numeric::ball(&call("Abs", &[&minus(&times(&Expr::from(20), b), &times(&Expr::from(20), a))]), &[], 80)?.to_f64();
+            let size = numeric::ball(a, &[], 80)?.to_f64().abs();
+            if gap <= size && gap > 0.0 && b.any(&mut |t| t.head_name() == Some("Power") || t.as_rat().is_some_and(|r| r.is_int() && r.to_string().ends_with('0'))) {
+                return Some(Check::new(Status::CannotTell, "This is close, but only as a rough size. I can't say whether that is good enough here."));
+            }
+        }
         if decs.is_empty() {
             return None;
         }
@@ -2483,7 +2491,9 @@ impl Flow<'_> {
         let t = truth(&sys);
         // values put into the equations
         let env: Vec<(Expr, Expr)> = s.atoms().iter().filter(|a| a.0.is_atom() && a.1 == Rel::Eq && a.2.variables().is_empty()).map(|a| (a.0.clone(), a.2.clone())).collect();
-        let refuted = matches!(s, Form::Atom(..) | Form::And(_)) && !env.is_empty() && sys.0.iter().any(|e| e.at(&env).truth() == Some(false));
+        // a = 2, b = 5, c = -3 are given outright, whatever else the system says
+        let fixed: Vec<(Expr, Expr)> = sys.0.iter().flat_map(|f| f.atoms()).filter(|a| a.0.is_atom() && a.2.variables().is_empty()).map(|a| (a.0.clone(), a.2.clone())).collect();
+        let refuted = s.at(&fixed).truth() == Some(false) || matches!(s, Form::Atom(..) | Form::And(_)) && !env.is_empty() && sys.0.iter().any(|e| e.at(&env).truth() == Some(false));
         // a one-line comparison names the slip without showing the solution
         let local = match &self.cur {
             Cur::Form(p) if p.vars().len() == 1 && p.vars() == s.vars() => {

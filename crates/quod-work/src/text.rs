@@ -732,6 +732,16 @@ fn remarks(s: &str) -> String {
     let mut i = 0;
     while i < c.len() {
         let before = c[..i].iter().rev().find(|x| **x != ' ');
+        // "3x = 15 [subtract 5]"
+        if c[i] == '[' {
+            if let Some(e) = past_bracket(&c, i).filter(|e| c[*e..].iter().all(|x| " .".contains(*x))) {
+                let inner: String = c[i + 1..e - 1].iter().collect();
+                if inner.split(|x: char| !x.is_alphabetic()).any(|w| w.chars().count() > 3 && !math_word(w)) {
+                    c.truncate(i);
+                    break;
+                }
+            }
+        }
         if c[i] == '(' && !before.is_some_and(|x| "_^/*+-=·×÷(".contains(*x)) {
             if let Some(e) = past_bracket(&c, i) {
                 let inner: String = c[i + 1..e - 1].iter().collect();

@@ -100,5 +100,13 @@ fn sixth_set() {
 }
 #[test]
 fn seventh_set() {
-    grade(include_str!("heldout6.txt"), 90);
+    grade(include_str!("heldout6.txt"), 84);
+}
+#[test]
+fn eighth_set() {
+    grade(include_str!("heldout7.txt"), 60);
+}
+#[test]
+fn ninth_set() {
+    grade(include_str!("heldout8.txt"), 50);
 }

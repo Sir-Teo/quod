@@ -43,6 +43,7 @@ slips! {
     ADD_FRACTIONS "add-fractions" "Adding tops and bottoms" "It looks as if the tops and the bottoms were added separately." "Would 1/2 + 1/2 work with that rule? Look for a common denominator first."
     EXPONENT_PRODUCT "exponents-multiplied" "Exponents combined the wrong way" "The exponents were combined with the wrong operation." "Write the powers out as repeated multiplication and count the factors."
     ADD_POWERS "adding-powers" "Unlike terms combined" "Terms that aren't alike were combined into one." "Only terms with exactly the same letters and exponents can be added together."
+    CROSS "cross-multiply" "Cross-multiplying" "The numerators and denominators were paired up the wrong way." "To clear a fraction, multiply both sides by its denominator. What is left on each side?"
     NEGATIVE_EXPONENT "negative-exponent" "Special exponent" "A negative, zero or fractional exponent was read as an ordinary multiplication or sign." "Follow the pattern 2^3, 2^2, 2^1, ... and see where it leads."
     PARTIAL_POWER "power-of-product" "Power missed a factor" "The power reached one factor in the bracket but not the others." "Write the bracket out as many times as the power says."
     SQUARED_NEGATIVE "squared-negative" "Square and minus sign" "The minus sign and the power were applied in the wrong order." "Is the minus sign inside the bracket that is being raised to the power?"
@@ -171,7 +172,7 @@ fn here(e: &Expr, out: &mut Out) {
                 p(EXPONENT_PRODUCT, power(c, &power(m, n)));
             }
             if let Some(r) = n.as_rat() {
-                if r.is_neg() && !r.is_int() || r.is_neg() && ts.len() == 1 {
+                if r.is_neg() && (!r.is_int() || ts.len() == 1) && !(b.is_number() && r == Rat::from(-1)) {
                     p(NEGATIVE_EXPONENT, neg(&pow(b, -r.clone())));
                 }
                 if r.is_zero() {
@@ -577,13 +578,27 @@ pub fn integral(f: &Expr, x: &Expr, big: &Expr) -> Option<Slip> {
     if k.variables().is_empty() && !k.is_int(1) {
         return Some(if trig && k.is_int(-1) { TRIG_SIGN } else { INTEGRAL_FACTOR });
     }
-    identity(f, &dg)
+    identity(f, &dg).filter(|s| *s != ADD_POWERS && *s != ORDER)
 }
 
+/// Numerator and denominator, also when the fraction was spread over a sum: x/4 + 3/4.
+fn over(e: &Expr) -> (Expr, Expr) {
+    let e = arith::canon(e);
+    let ds: Vec<Expr> = parts(&e, "Plus").iter().map(|t| {
+        let d = simplify::numden(t).1;
+        let k = parts(t, "Times").iter().find_map(|f| f.as_rat()).unwrap_or(Rat::from(1));
+        if d.is_int(1) { Expr::rat(Rat::from(k.den().clone())) } else { d }
+    }).collect();
+    if !ds[0].is_int(1) && ds.iter().all(|d| *d == ds[0]) { (simplify::expand(&times(&e, &ds[0])), ds[0].clone()) } else { simplify::numden(&e) }
+}
 /// The slip that turns the statement `p` into `s`, both about `x`.
 pub fn equation(p: &Form, s: &Form, x: &Expr, lost: &[Expr], gained: &[Expr]) -> Option<Slip> {
     let (Form::Atom(a, r, b), true) = (p, p.vars().len() == 1) else { return None };
     if a.leaves() + b.leaves() > 100 {
+        return None;
+    }
+    // without real solutions any wrong turn would seem to match
+    if s.vars() == [x.clone()] && compare(s, &Form::None, x).same() {
         return None;
     }
     let agrees = |c: &Form| compare(c, s, x).same();
@@ -640,6 +655,10 @@ pub fn equation(p: &Form, s: &Form, x: &Expr, lost: &[Expr], gained: &[Expr]) ->
         }
     }
     let rel = |l: &Expr, m: &Expr| Form::Atom(l.clone(), *r, m.clone());
+    let ((n1, d1), (n2, d2)) = (over(a), over(b));
+    if !(d1.is_int(1) && d2.is_int(1)) && *r == Rel::Eq && [rel(&times(&n1, &d1), &times(&n2, &d2)), rel(&times(&n1, &n2), &times(&d1, &d2))].iter().any(agrees) {
+        return Some(CROSS);
+    }
     for (u, v) in [(a, b), (b, a)] {
         let us = parts(u, "Plus");
         let vs = parts(v, "Plus");
@@ -647,7 +666,9 @@ pub fn equation(p: &Form, s: &Form, x: &Expr, lost: &[Expr], gained: &[Expr]) ->
             if us.len() > 1 {
                 let rest = sum(us.iter().enumerate().filter(|(j, _)| *j != k).map(|(_, t)| t.clone()).collect());
                 if agrees(&rel(&rest, &sum(vec![v.clone(), t.clone()]))) || agrees(&rel(&sum(vec![v.clone(), t.clone()]), &rest)) {
-                    return Some(MOVED_SIGN);
+                    // 5x + 10 - 3 = 22 turned into 5x + 13 = 22: nothing moved
+                    let stayed = matches!(s, Form::Atom(c, _, d) if (same(c, v) && c.leaves() == v.leaves()) || (same(d, v) && d.leaves() == v.leaves()));
+                    return Some(if stayed && us.len() > 2 { SIGN_SLIP } else { MOVED_SIGN });
                 }
             }
             // k x = c undone wrongly, possibly after moving the other terms

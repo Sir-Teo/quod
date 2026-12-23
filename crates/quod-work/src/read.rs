@@ -434,6 +434,11 @@ fn join(g: Vec<(Sep, Form)>) -> Form {
     if heads[0].is_some() && heads.iter().all(|h| *h == heads[0]) {
         return Form::or(fs);
     }
+    // x^2 = 1, x^2 = 4 lists values of the same thing
+    let left = |f: &Form| f.atoms().first().map(|a| a.0.clone());
+    if left(&fs[0]).is_some_and(|l| !l.variables().is_empty()) && fs.iter().all(|f| left(f) == left(&fs[0]) && f.atoms().iter().all(|a| a.1 == Rel::Eq && a.2.variables().is_empty())) {
+        return Form::or(fs);
+    }
     // x < -2, x > 2 cannot hold together: it lists two ranges
     let vars = Form::And(fs.clone()).vars();
     if let [x] = &vars[..] {

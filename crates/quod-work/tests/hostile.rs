@@ -26,6 +26,8 @@ fn garbage_is_survived() {
         "e^x + x^2 + sin x = 3\nx = ln(3 - x^2 - sin x)",
         "(a+b+c+d)^12 = a^12\n(a+b+c+d)^11 = a^11",
         "∫ sin(x^2) e^x / ln x dx = cos x + C",
+        "d/dx ((4x - 3)^5e^(x^2)) = 2x*(4x - 3)^5e^(x^2) - 2x + 20(4x - 3)^4e^(x^2)",
+        "y = e^(e^(x^2))\ny' = e^(e^(x^2)) * x^2\n9^(9^x) = 9^(9^9)\nx = 8",
         "sin(1/x) = 0\nx = 1/π", "x^(1/x) = 0", &deep, &long, &wide,
     ] {
         let clock = std::time::Instant::now();

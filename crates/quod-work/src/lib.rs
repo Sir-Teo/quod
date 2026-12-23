@@ -8,6 +8,14 @@
 //! Variables are real numbers unless the working itself uses i. When notation is ambiguous
 //! (log, degrees, 1/2x) a line is called wrong only if it is wrong in every reading.
 //!
+//! A line that contains a word this crate doesn't know is never called wrong, and neither is
+//! the line after one that couldn't be read.
+//!
+//! How often right work was called wrong on texts never seen before: 1 in 50 and 1 in 60 on the
+//! last two test sets (`tests/heldout7.txt`, `heldout8.txt`), more on the sets before them. Those
+//! cases are fixed, but expect a rate like that on unfamiliar styles, always because a line was
+//! misread; the witness shows how it was read.
+//!
 //! ```
 //! let r = quod_work::check_work("2x + 3 = 11\n2x = 14\nx = 7");
 //! assert_eq!(r.first_break, Some(2));

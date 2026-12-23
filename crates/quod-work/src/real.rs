@@ -174,8 +174,20 @@ pub fn sign(e: &Expr) -> Option<i32> {
         }
     }
 }
+/// Does it contain a power such as e^50000? Its digits would take seconds to work out.
+fn huge(e: &Expr) -> bool {
+    e.args().iter().any(huge)
+        || e.args_of("Power").is_some_and(|a| match a[1].as_rat() {
+            Some(r) => r.abs() > Rat::from(5000),
+            None => numeric::ball(&a[1], &[], 60).is_none_or(|b| b.to_f64().abs() > 2000.0),
+        })
+        || matches!(e.head_name(), Some("Exp" | "Sinh" | "Cosh" | "Tanh")) && numeric::ball(&e.args()[0], &[], 60).is_none_or(|b| b.to_f64().abs() > 2000.0)
+}
 /// The engine's own test climbs to 3000 bits, too slow for hundreds of candidates.
 fn hard_sign(e: &Expr) -> Option<i32> {
+    if huge(e) {
+        return None;
+    }
     let w = e.leaves() as u32;
     for p in [80, 300] {
         if !spend(w * p / 80) {
