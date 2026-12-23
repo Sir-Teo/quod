@@ -145,3 +145,11 @@ lit5		Indeterminate	g[5]=1	g[x_]:=2	h[x_]:=5/;x>3	h[x_]:=7	r=g[h[u]]	u=4	r
 do1		3	s=0;Do[s=s+1,3];s
 and0		{True,False}	{And[],Or[]}
 relh		g[1,2]	g[ReleaseHold[Hold[1,2]]]
+sum_long_test		15000	Sum[If[EvenQ[k],1,0],{k,1,30000}]
+sum_long_rules		30099	f[1]=100	f[_]:=1	Sum[f[i],{i,30000}]
+sum_long_integer		30000	f[i_Integer]:=1	f[_]:=0	Sum[f[i],{i,30000}]
+sum_long_effect		25000	c=0	Sum[c++;1,{i,25000}]	c
+sum_long_text		113894	Sum[StringLength[ToString[k]],{k,1,25000}]
+product_long_zero		0	Product[k-20001,{k,1,20001}]
+unit_step		{0, 1, 1}	UnitStep[{-1,0,Pi}]
+unit_step_many		{0, 1}	{UnitStep[1,-1],UnitStep[1,2]}
