@@ -18,7 +18,7 @@ fn check(cases: &'static [(&str, &str, Grade)]) {
             .filter_map(|(q, want, grade)| {
                 let a = ask(q);
                 let got = text(&a);
-                (got != *want || a.grade != *grade).then(|| format!("{q}\n  want {want} [{grade:?}]\n  got  {got} [{:?}]", a.grade))
+                (got != *want || a.grade() != *grade).then(|| format!("{q}\n  want {want} [{grade:?}]\n  got  {got} [{:?}]", a.grade()))
             })
             .collect();
         assert!(bad.is_empty(), "\n{}", bad.join("\n"));
@@ -83,7 +83,7 @@ fn never_overclaims() {
         ("integrate 1/x^2 from -1 to 1", "This integral diverges: the integrand blows up near x = 0", Unverified),
         ("limit of |x|/x as x -> 0", "The limit does not exist", Unverified),
         ("limit of floor(x) as x -> 2", "The limit does not exist", Unverified),
-        ("solve sin(x) = 2", "No real solutions were found", Unverified),
+        ("solve sin(x) = 2", "There are no real solutions", Proved),
         ("solve x = x + 1", "There are no solutions", Proved),
         ("simplify sqrt(x^2)", "Abs[x]", Checked),
         ("sum of 2^k for k = 0 to infinity", "This sum diverges: it grows without bound", Unverified),
@@ -91,9 +91,9 @@ fn never_overclaims() {
     on_big_stack(|| {
         for q in ["sqrt(x^2) = x", "arcsin(sin(x)) = x", "ln(x^2) = 2 ln(x)", "solve |x| = x", "integrate sin(x)/x"] {
             let a = ask(q);
-            assert!(a.result.is_none() && a.grade == NoClaim, "{q}: {}", text(&a));
+            assert!(a.result.is_none() && a.grade() == NoClaim, "{q}: {}", text(&a));
         }
-        assert_ne!(ask("series of |x|").grade, Checked);
+        assert_ne!(ask("series of |x|").grade(), Checked);
         let a = ask("(x^2-1)/(x-1)");
         assert_eq!(a.conditions.iter().map(|c| c.to_string()).collect::<Vec<_>>(), ["x != 1"]);
         for q in ["who is the president", "hello world", "5 kg to miles", "integrate"] {

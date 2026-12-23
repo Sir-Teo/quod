@@ -3,6 +3,7 @@ name = "quod-wasm"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
+license.workspace = true
 
 [dependencies]
 quod-engine.workspace = true

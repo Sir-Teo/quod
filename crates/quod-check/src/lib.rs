@@ -6,730 +6,401 @@
 //!
 //! * field arithmetic on rational functions,
 //! * `sin^2 + cos^2 = 1` and the angle-addition formulas,
-//! * `e^(a+b) = e^a e^b`, `e^(log u) = u`, `log(m n) = log m + log n` for positive integers,
+//! * `e^(a+b) = e^a e^b`, `e^(log u) = u`,
 //! * `(u^(1/n))^n = u`, `i^2 = -1`, `(n+1)! = (n+1) n!`,
-//! * `|u|^2 = u^2`, which holds for real `u` (variables are taken to be real here).
+//! * `log(v w) = log v + log w` and `(v w)^e = v^e w^e` when `v` is known not to be negative,
+//! * `|u|^2 = u^2` when `u` is known to be real, `|a + b i|^2 = a^2 + b^2` when `a` and `b` are.
 //!
-//! `true` means proved wherever both sides are defined. `false` means only "not proved".
+//! **What a claim means.** Variables stand for real numbers and functions for their principal
+//! values, which may be complex: `Sqrt[x - 2]` is a legitimate number at x = 0. A claim
+//! `a = b` says that the two agree at every real point where both are defined. A part with no
+//! value makes the whole undefined, so `x/x = 1` is a true claim, and says nothing at x = 0.
+//!
+//! **What comes back.** Each function returns a [`Proof`] or nothing, and nothing only means
+//! "not proved". A `Proof` cannot be made outside this crate. It carries the exact statement
+//! that was proved and the conditions that statement still needs; whoever shows it to a person
+//! must show those too, and must not call a trivial one (`a = a`) an answer.
 mod diff;
+mod names;
+mod norm;
+mod num;
+mod prover;
 pub use diff::diff;
 
+use names::meaningful;
+use prover::{small, vanishing, Zero};
 use quod_expr::{Expr, Node};
-use quod_num::{prime, Rat};
-use quod_poly::{Mono, Poly};
+use quod_num::{Int, Rat};
+use std::cmp::Ordering;
 
-/// Numerator and denominator.
+/// How a statement was proved.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Kind {
+    /// Both sides are the same expression, up to the order of terms. True, but it says nothing.
+    Trivial,
+    /// Reduced to 0 = 0 by the identities listed at the top of this crate.
+    Identity,
+    /// Differentiated by the checker, then compared by [`Kind::Identity`].
+    Derivative,
+    /// Induction on the upper limit of a sum.
+    Induction,
+    /// Multiplied the factors x - r back together.
+    Roots,
+    /// Evaluated again with exact rational numbers.
+    Arithmetic,
+    /// Multiplied back, and every factor is prime.
+    Factorization,
+    /// A deterministic primality test, or a witness that the number is composite.
+    Primality,
+    /// Multiplied matrices.
+    Matrix,
+    /// Computed the determinant again.
+    Determinant,
+    /// Bounded away from zero by exact signs or interval arithmetic.
+    Order,
+    /// Enclosed in an interval narrow enough to confirm the digits.
+    Enclosure,
+    /// Several statements of different kinds.
+    Several,
+}
+/// Evidence that [`Proof::claim`] is true whenever every one of [`Proof::conditions`] is.
+/// Only this crate can make one.
 #[derive(Clone, Debug)]
-struct Frac {
-    n: Poly,
-    d: Poly,
-}
-enum Stop {
-    /// A kernel needs a finer root; start over with the updated hints.
-    Restart,
-    /// Outside what the checker understands.
-    Unknown,
-}
-type R<T> = Result<T, Stop>;
-
-#[derive(Clone)]
-enum Kind {
-    Symbol(String),
-    Imag,
-    /// e^(key/l)
-    Exp(Frac),
-    /// sin(key/l); the next kernel is the matching cosine.
-    Sin(Frac),
-    Cos,
-    /// key^(1/l)
-    Root(Frac),
-    Fn(String, Vec<Frac>),
-    Abs(Frac),
-}
-struct Kernel {
+#[must_use]
+pub struct Proof {
     kind: Kind,
-    l: i64,
+    claim: Expr,
+    given: Vec<Expr>,
 }
-#[derive(Default)]
-struct Norm {
-    k: Vec<Kernel>,
-    hints: Vec<i64>,
-}
-const MAX_TERMS: usize = 6000;
-
-fn int(n: i64) -> Frac {
-    Frac { n: Poly::constant(Rat::from(n)), d: Poly::one() }
-}
-fn con(r: Rat) -> Frac {
-    Frac { n: Poly::constant(r), d: Poly::one() }
-}
-fn var(i: usize) -> Frac {
-    Frac { n: Poly::var(i), d: Poly::one() }
-}
-impl Frac {
-    fn constant(&self) -> Option<Rat> {
-        let (a, b) = (self.n.as_constant()?, self.d.as_constant()?);
-        if b.is_zero() { None } else { Some(a / b) }
+impl Proof {
+    fn new(kind: Kind, claim: Expr, given: Vec<Expr>) -> Proof {
+        Proof { kind, claim, given }
     }
-}
-
-impl Norm {
-    fn kernel(&mut self, kind: Kind) -> usize {
-        let l = self.hints.get(self.k.len()).copied().unwrap_or(1);
-        if self.hints.len() <= self.k.len() {
-            self.hints.push(1);
+    pub fn kind(&self) -> Kind {
+        self.kind
+    }
+    /// True if this only says that an expression equals itself.
+    pub fn is_trivial(&self) -> bool {
+        self.kind == Kind::Trivial
+    }
+    /// The statement that was proved. Compare it with what is about to be shown.
+    pub fn claim(&self) -> &Expr {
+        &self.claim
+    }
+    /// What the statement needs beyond both sides being defined.
+    pub fn conditions(&self) -> &[Expr] {
+        &self.given
+    }
+    /// All of the statements together. None for an empty list: that would prove nothing.
+    pub fn all(ps: Vec<Proof>) -> Option<Proof> {
+        if ps.len() < 2 {
+            return ps.into_iter().next();
         }
-        self.k.push(Kernel { kind, l });
-        self.k.len() - 1
-    }
-    /// Make sure kernel `i` is fine enough to express exponent `c`; returns c * l.
-    fn refine(&mut self, i: usize, c: &Rat) -> R<i64> {
-        let l = self.k[i].l;
-        let m = c * &Rat::from(l);
-        if let Some(n) = m.to_i64() {
-            return if n.abs() <= 400 { Ok(n) } else { Err(Stop::Unknown) };
-        }
-        let d = m.den().to_i64().filter(|d| *d <= 60).ok_or(Stop::Unknown)?;
-        self.hints[i] = l * d;
-        if l * d > 360 { Err(Stop::Unknown) } else { Err(Stop::Restart) }
-    }
-
-    // ----- field arithmetic, reducing by the defining relations -----
-    fn relation(&self, i: usize) -> Option<(u32, Poly, Poly)> {
-        let k = &self.k[i];
-        match &k.kind {
-            Kind::Imag => Some((2, Poly::constant(Rat::from(-1)), Poly::one())),
-            Kind::Sin(_) => Some((2, Poly::one().sub(&Poly::var_pow(i + 1, 2)), Poly::one())),
-            Kind::Root(u) => Some((k.l as u32, u.n.clone(), u.d.clone())),
-            Kind::Abs(u) => Some((2, u.n.mul(&u.n), u.d.mul(&u.d))),
-            _ => None,
-        }
-    }
-    fn reduce_poly(&self, p: &Poly) -> R<(Poly, Poly)> {
-        let (mut p, mut den) = (p.clone(), Poly::one());
-        for _ in 0..30 {
-            let mut changed = false;
-            for i in (0..p.nvars()).rev() {
-                let Some((d, n, q)) = self.relation(i) else { continue };
-                let deg = p.degree(i);
-                if deg < d {
-                    continue;
-                }
-                changed = true;
-                let m = deg / d;
-                let mut r = Poly::zero();
-                for (j, c) in p.coeffs(i).iter().enumerate() {
-                    if !c.is_zero() {
-                        let a = j as u32 / d;
-                        let t = c.mul(&Poly::var_pow(i, j as u32 % d)).mul(&n.pow(a)).mul(&q.pow(m - a));
-                        r = r.add(&t);
-                    }
-                }
-                p = r;
-                den = den.mul(&q.pow(m));
-                if p.len() > MAX_TERMS || den.len() > MAX_TERMS {
-                    return Err(Stop::Unknown);
-                }
-            }
-            if !changed {
-                return Ok((p, den));
-            }
-        }
-        Err(Stop::Unknown)
-    }
-    fn make(&self, n: Poly, d: Poly) -> R<Frac> {
-        if n.len() > MAX_TERMS || d.len() > MAX_TERMS {
-            return Err(Stop::Unknown);
-        }
-        let (a, x) = self.reduce_poly(&n)?;
-        let (b, y) = self.reduce_poly(&d)?;
-        let (mut n, mut d) = (a.mul(&y), b.mul(&x));
-        if d.is_zero() {
-            return Err(Stop::Unknown); // division by something that is identically zero
-        }
-        if n.is_zero() {
-            return Ok(Frac { n, d: Poly::one() });
-        }
-        // Cancel only what is obvious; correctness never depends on lowest terms.
-        let (mn, md) = (n.monomial_content(), d.monomial_content());
-        let g: Mono = mn.iter().zip(&md).map(|(a, b)| *a.min(b)).collect();
-        if g.iter().any(|e| *e > 0) {
-            let t = Poly::term(g, Rat::one());
-            n = n.div_exact(&t).unwrap();
-            d = d.div_exact(&t).unwrap();
-        }
-        if d.as_constant().is_none() {
-            if let Some(q) = n.div_exact(&d) {
-                return Ok(Frac { n: q, d: Poly::one() });
-            }
-        }
-        let (c, d) = d.primitive();
-        Ok(Frac { n: n.scale(&c.recip()), d })
-    }
-    fn add(&self, a: &Frac, b: &Frac) -> R<Frac> {
-        if a.d == b.d {
-            return self.make(a.n.add(&b.n), a.d.clone());
-        }
-        if let Some(q) = a.d.div_exact(&b.d) {
-            return self.make(a.n.add(&b.n.mul(&q)), a.d.clone());
-        }
-        if let Some(q) = b.d.div_exact(&a.d) {
-            return self.make(a.n.mul(&q).add(&b.n), b.d.clone());
-        }
-        self.make(a.n.mul(&b.d).add(&b.n.mul(&a.d)), a.d.mul(&b.d))
-    }
-    fn neg(&self, a: &Frac) -> Frac {
-        Frac { n: a.n.neg(), d: a.d.clone() }
-    }
-    fn sub(&self, a: &Frac, b: &Frac) -> R<Frac> {
-        self.add(a, &self.neg(b))
-    }
-    fn mul(&self, a: &Frac, b: &Frac) -> R<Frac> {
-        self.make(a.n.mul(&b.n), a.d.mul(&b.d))
-    }
-    fn inv(&self, a: &Frac) -> R<Frac> {
-        self.make(a.d.clone(), a.n.clone())
-    }
-    fn div(&self, a: &Frac, b: &Frac) -> R<Frac> {
-        self.mul(a, &self.inv(b)?)
-    }
-    fn powi(&self, a: &Frac, n: i64) -> R<Frac> {
-        if n.abs() > 400 {
-            return Err(Stop::Unknown);
-        }
-        let b = if n < 0 { self.inv(a)? } else { a.clone() };
-        let (mut b, mut r, mut e) = (b, int(1), n.unsigned_abs());
-        while e > 0 {
-            if e & 1 == 1 {
-                r = self.mul(&r, &b)?;
-            }
-            e >>= 1;
-            if e > 0 {
-                b = self.mul(&b, &b)?;
-            }
-        }
-        Ok(r)
-    }
-    fn is_zero(&self, a: &Frac) -> R<bool> {
-        let (n, _) = self.reduce_poly(&a.n)?;
-        Ok(n.is_zero())
-    }
-    fn same(&self, a: &Frac, b: &Frac) -> R<bool> {
-        let (x, y) = (a.n.mul(&b.d), b.n.mul(&a.d));
-        Ok(self.reduce_poly(&x.sub(&y))?.0.is_zero())
-    }
-    /// Rational q with a = q * b, if one is evident.
-    fn ratio(&self, a: &Frac, b: &Frac) -> R<Option<Rat>> {
-        let (x, _) = self.reduce_poly(&a.n.mul(&b.d))?;
-        let (y, _) = self.reduce_poly(&b.n.mul(&a.d))?;
-        Ok(match (x.lead(), y.lead()) {
-            (Some((m, c)), Some((n, d))) if m == n => {
-                let q = c / d;
-                if x == y.scale(&q) { Some(q) } else { None }
-            }
-            _ => None,
-        })
-    }
-    /// The n/d split into single-monomial numerators.
-    fn split(u: &Frac) -> Vec<(Rat, Frac)> {
-        let k = u.d.as_constant();
-        u.n.terms()
-            .map(|(m, c)| match &k {
-                Some(k) => (c / k, Frac { n: Poly::term(m.clone(), Rat::one()), d: Poly::one() }),
-                None => (c.clone(), Frac { n: Poly::term(m.clone(), Rat::one()), d: u.d.clone() }),
-            })
-            .collect()
-    }
-    /// If `key` is exactly one kernel to the first power, its index.
-    fn single(key: &Frac) -> Option<usize> {
-        if !key.d.is_one() || key.n.len() != 1 {
-            return None;
-        }
-        let (m, c) = key.n.lead()?;
-        if c.is_one() && m.iter().sum::<u32>() == 1 { m.iter().position(|e| *e == 1) } else { None }
-    }
-    /// Divide a monomial key by the imaginary unit if it contains it.
-    fn strip_i(&self, key: &Frac) -> Option<Frac> {
-        let i = self.k.iter().position(|k| matches!(k.kind, Kind::Imag))?;
-        let (m, c) = key.n.lead()?;
-        if *m.get(i)? != 1 {
-            return None;
-        }
-        let mut m = m.clone();
-        m[i] = 0;
-        Some(Frac { n: Poly::term(m, c.clone()), d: key.d.clone() })
-    }
-    fn imag(&mut self) -> Frac {
-        if let Some(i) = self.k.iter().position(|k| matches!(k.kind, Kind::Imag)) {
-            return var(i);
-        }
-        var(self.kernel(Kind::Imag))
-    }
-
-    // ----- transcendental functions -----
-    fn exp(&mut self, u: &Frac) -> R<Frac> {
-        let mut out = int(1);
-        for (c, key) in Norm::split(u) {
-            let f = if let Some(theta) = self.strip_i(&key) {
-                let t = self.mul(&theta, &con(c))?;
-                let (s, co) = self.sincos(&t)?;
-                let i = self.imag();
-                self.add(&co, &self.mul(&i, &s)?)?
-            } else if let Some(Kind::Fn(h, a)) = Norm::single(&key).map(|i| self.k[i].kind.clone()).filter(|k| matches!(k, Kind::Fn(h, _) if h == "Log")) {
-                debug_assert_eq!(h, "Log");
-                self.pow_rat(&a[0], &c)?
-            } else {
-                let mut hit = None;
-                for i in 0..self.k.len() {
-                    if let Kind::Exp(k) = self.k[i].kind.clone() {
-                        if let Some(q) = self.ratio(&key, &k)? {
-                            hit = Some((i, q));
-                            break;
-                        }
-                    }
-                }
-                let (i, q) = match hit {
-                    Some(h) => h,
-                    None => (self.kernel(Kind::Exp(key.clone())), Rat::one()),
-                };
-                let n = self.refine(i, &(&c * &q))?;
-                self.powi(&var(i), n)?
-            };
-            out = self.mul(&out, &f)?;
-        }
-        Ok(out)
-    }
-    fn compose(&self, a: &(Frac, Frac), b: &(Frac, Frac)) -> R<(Frac, Frac)> {
-        let s = self.add(&self.mul(&a.0, &b.1)?, &self.mul(&a.1, &b.0)?)?;
-        let c = self.sub(&self.mul(&a.1, &b.1)?, &self.mul(&a.0, &b.0)?)?;
-        Ok((s, c))
-    }
-    fn sincos(&mut self, u: &Frac) -> R<(Frac, Frac)> {
-        let mut out = (int(0), int(1));
-        for (c, key) in Norm::split(u) {
-            let sc = if let Some(y) = self.strip_i(&key) {
-                // sin(iy) = i sinh y, cos(iy) = cosh y
-                let y = self.mul(&y, &con(c))?;
-                let (p, m) = (self.exp(&y)?, self.exp(&self.neg(&y))?);
-                let i = self.imag();
-                let half = con(Rat::frac(1, 2));
-                (self.mul(&self.mul(&i, &half)?, &self.sub(&p, &m)?)?, self.mul(&half, &self.add(&p, &m)?)?)
-            } else if let Some(v) = self.special_angle(&key, &c)? {
-                v
-            } else {
-                let mut hit = None;
-                for i in 0..self.k.len() {
-                    if let Kind::Sin(k) = self.k[i].kind.clone() {
-                        if let Some(q) = self.ratio(&key, &k)? {
-                            hit = Some((i, q));
-                            break;
-                        }
-                    }
-                }
-                let (i, q) = match hit {
-                    Some(h) => h,
-                    None => {
-                        let i = self.kernel(Kind::Sin(key.clone()));
-                        self.kernel(Kind::Cos);
-                        (i, Rat::one())
-                    }
-                };
-                let n = self.refine(i, &(&c * &q))?;
-                if n.abs() > 40 {
-                    return Err(Stop::Unknown);
-                }
-                let base = (if n < 0 { self.neg(&var(i)) } else { var(i) }, var(i + 1));
-                let mut r = (int(0), int(1));
-                for _ in 0..n.abs() {
-                    r = self.compose(&r, &base)?;
-                }
-                r
-            };
-            out = self.compose(&out, &sc)?;
-        }
-        Ok(out)
-    }
-    /// Exact values at rational multiples of pi with denominator 1, 2, 3, 4 or 6.
-    fn special_angle(&mut self, key: &Frac, c: &Rat) -> R<Option<(Frac, Frac)>> {
-        let is_pi = Norm::single(key).is_some_and(|i| matches!(&self.k[i].kind, Kind::Symbol(s) if s == "Pi"));
-        let twelfths = c * &Rat::from(12);
-        if !is_pi || !twelfths.is_int() || (!(c * &Rat::from(6)).is_int() && !(c * &Rat::from(4)).is_int()) {
-            return Ok(None);
-        }
-        let n = twelfths.num().div_floor(&24i64.into()).1.to_i64().unwrap();
-        let half = con(Rat::frac(1, 2));
-        let mut quarter = |m: i64| -> R<Frac> {
-            // sin(m pi/12) for m in {0, 2, 3, 4, 6}
-            Ok(match m {
-                0 => int(0),
-                2 => half.clone(),
-                3 => {
-                    let r = self.pow_rat(&int(2), &Rat::frac(1, 2))?;
-                    self.mul(&half, &r)?
-                }
-                4 => {
-                    let r = self.pow_rat(&int(3), &Rat::frac(1, 2))?;
-                    self.mul(&half, &r)?
-                }
-                _ => int(1),
-            })
+        let kinds: Vec<Kind> = ps.iter().map(|p| p.kind).filter(|k| *k != Kind::Trivial).collect();
+        let kind = match kinds.first() {
+            None => Kind::Trivial,
+            Some(k) if kinds.iter().all(|j| j == k) => *k,
+            _ => Kind::Several,
         };
-        let mut sin = |n: i64| -> R<Frac> {
-            let n = n.rem_euclid(24);
-            let (neg, n) = if n >= 12 { (true, n - 12) } else { (false, n) };
-            let v = quarter(if n > 6 { 12 - n } else { n })?;
-            Ok(if neg { Frac { n: v.n.neg(), d: v.d } } else { v })
-        };
-        Ok(Some((sin(n)?, sin(n + 6)?)))
-    }
-    fn root_kernel(&mut self, base: Frac, e: &Rat) -> R<Frac> {
-        for i in 0..self.k.len() {
-            if let Kind::Root(b) = self.k[i].kind.clone() {
-                if self.same(&b, &base)? {
-                    let n = self.refine(i, e)?;
-                    return self.powi(&var(i), n);
-                }
+        let mut given: Vec<Expr> = vec![];
+        for c in ps.iter().flat_map(|p| &p.given) {
+            if !given.contains(c) {
+                given.push(c.clone());
             }
         }
-        let i = self.kernel(Kind::Root(base));
-        let n = self.refine(i, e)?;
-        self.powi(&var(i), n)
-    }
-    /// u^e for rational e, using the principal branch.
-    fn pow_rat(&mut self, u: &Frac, e: &Rat) -> R<Frac> {
-        if let Some(n) = e.to_i64() {
-            return self.powi(u, n);
-        }
-        if self.is_zero(u)? {
-            return if e.is_neg() { Err(Stop::Unknown) } else { Ok(int(0)) };
-        }
-        // Positive rational content splits off on every branch: (c v)^e = c^e v^e for c > 0.
-        let c = &u.n.content() / &u.d.content();
-        let rest = self.mul(u, &con(c.recip()))?;
-        let mut out = int(1);
-        for (part, sign) in [(c.num(), 1), (c.den(), -1)] {
-            let (fs, complete) = prime::factor(part);
-            if !complete {
-                return Err(Stop::Unknown);
-            }
-            for (p, k) in fs {
-                if !p.is_one() {
-                    let ex = e * &Rat::from(sign * k as i64);
-                    let whole = ex.floor().to_i64().ok_or(Stop::Unknown)?;
-                    let f = self.root_kernel(con(Rat::from(p.clone())), &(&ex - &Rat::from(whole)))?;
-                    let f = self.mul(&f, &self.powi(&con(Rat::from(p)), whole)?)?;
-                    out = self.mul(&out, &f)?;
-                }
-            }
-        }
-        if let Some(k) = rest.constant() {
-            if k.is_one() {
-                return Ok(out);
-            }
-            // k = -1: (-1)^e = cos(pi e) + i sin(pi e) on the principal branch
-            let pi = self.symbol("Pi");
-            let t = self.mul(&pi, &con(e.clone()))?;
-            let (s, co) = self.sincos(&t)?;
-            let i = self.imag();
-            let v = self.add(&co, &self.mul(&i, &s)?)?;
-            return self.mul(&out, &v);
-        }
-        let r = self.root_kernel(rest, e)?;
-        self.mul(&out, &r)
-    }
-    fn log(&mut self, u: &Frac) -> R<Frac> {
-        if self.is_zero(u)? {
-            return Err(Stop::Unknown);
-        }
-        let c = &u.n.content() / &u.d.content();
-        let rest = self.mul(u, &con(c.recip()))?;
-        let mut out = int(0);
-        for (part, sign) in [(c.num(), 1), (c.den(), -1)] {
-            let (fs, complete) = prime::factor(part);
-            if !complete {
-                return Err(Stop::Unknown);
-            }
-            for (p, k) in fs {
-                if !p.is_one() {
-                    let f = self.function("Log", vec![con(Rat::from(p))])?;
-                    out = self.add(&out, &self.mul(&f, &int(sign * k as i64))?)?;
-                }
-            }
-        }
-        if let Some(k) = rest.constant() {
-            if k.is_one() {
-                return Ok(out);
-            }
-            let (i, pi) = (self.imag(), self.symbol("Pi")); // log(-1) = i pi
-            return self.add(&out, &self.mul(&i, &pi)?);
-        }
-        // log(e^r) = r for a rational constant r
-        if rest.n.len() == 1 && rest.d.len() == 1 {
-            let idx = (0..self.k.len()).find(|&i| matches!(&self.k[i].kind, Kind::Exp(k) if k.constant().is_some_and(|c| c.is_one())));
-            if let Some(i) = idx {
-                let (a, b) = (rest.n.degree(i) as i64, rest.d.degree(i) as i64);
-                if a - b != 0 && self.same(&rest, &self.powi(&var(i), a - b)?)? {
-                    return self.add(&out, &con(Rat::frac(a - b, self.k[i].l)));
-                }
-            }
-        }
-        let f = self.function("Log", vec![rest])?;
-        self.add(&out, &f)
-    }
-    fn symbol(&mut self, s: &str) -> Frac {
-        if let Some(i) = self.k.iter().position(|k| matches!(&k.kind, Kind::Symbol(t) if t == s)) {
-            return var(i);
-        }
-        var(self.kernel(Kind::Symbol(s.to_string())))
-    }
-    /// An uninterpreted function: equal arguments give equal values, nothing more.
-    fn function(&mut self, h: &str, args: Vec<Frac>) -> R<Frac> {
-        for i in 0..self.k.len() {
-            if let Kind::Fn(k, b) = self.k[i].kind.clone() {
-                if k == h && b.len() == args.len() {
-                    let mut eq = true;
-                    for (x, y) in args.iter().zip(&b) {
-                        eq = eq && self.same(x, y)?;
-                    }
-                    if eq {
-                        return Ok(var(i));
-                    }
-                }
-            }
-        }
-        Ok(var(self.kernel(Kind::Fn(h.to_string(), args))))
-    }
-    fn factorial(&mut self, u: &Frac) -> R<Frac> {
-        // Split off the integer shift: (v + c)! = v! (v+1)...(v+c)
-        let c = if u.d.as_constant().is_some() {
-            u.n.terms().find(|(m, _)| m.is_empty()).map(|(_, c)| c / &u.d.as_constant().unwrap()).and_then(|c| c.to_i64())
-        } else {
-            None
-        };
-        let c = c.filter(|c| c.abs() <= 60).unwrap_or(0);
-        let v = self.sub(u, &int(c))?;
-        let mut out = if self.is_zero(&v)? {
-            if c < 0 {
-                return Err(Stop::Unknown);
-            }
-            int(1)
-        } else {
-            self.function("Factorial", vec![v.clone()])?
-        };
-        for i in 1..=c {
-            out = self.mul(&out, &self.add(&v, &int(i))?)?;
-        }
-        for i in c + 1..=0 {
-            out = self.div(&out, &self.add(&v, &int(i))?)?;
-        }
-        Ok(out)
-    }
-
-    fn norm(&mut self, e: &Expr) -> R<Frac> {
-        if let Some(r) = e.as_rat() {
-            return Ok(con(r));
-        }
-        let (h, a) = match &**e {
-            Node::Sym(s) => {
-                return match s.name() {
-                    "I" => Ok(self.imag()),
-                    "E" => self.exp(&int(1)),
-                    "Degree" => {
-                        let p = self.symbol("Pi");
-                        self.mul(&p, &con(Rat::frac(1, 180)))
-                    }
-                    "GoldenRatio" => {
-                        let r = self.pow_rat(&int(5), &Rat::frac(1, 2))?;
-                        self.mul(&con(Rat::frac(1, 2)), &self.add(&int(1), &r)?)
-                    }
-                    "Infinity" | "ComplexInfinity" | "Indeterminate" | "Null" | "True" | "False" => Err(Stop::Unknown),
-                    n => Ok(self.symbol(n)),
-                }
-            }
-            Node::Fn(h, a) => (h, a),
-            _ => return Err(Stop::Unknown), // inexact numbers and strings prove nothing
-        };
-        let name = h.as_sym().map_or("", |s| s.name());
-        match (name, &a[..]) {
-            ("Plus", _) => {
-                let mut r = int(0);
-                for x in a {
-                    let y = self.norm(x)?;
-                    r = self.add(&r, &y)?;
-                }
-                Ok(r)
-            }
-            ("Times", _) => {
-                let mut r = int(1);
-                for x in a {
-                    let y = self.norm(x)?;
-                    r = self.mul(&r, &y)?;
-                }
-                Ok(r)
-            }
-            ("Power", [b, x]) => {
-                if b.is_sym("E") {
-                    let u = self.norm(x)?;
-                    return self.exp(&u);
-                }
-                let u = self.norm(b)?;
-                if let Some(r) = x.as_rat() {
-                    return self.pow_rat(&u, &r);
-                }
-                let v = self.norm(x)?;
-                if let Some(r) = v.constant() {
-                    return self.pow_rat(&u, &r);
-                }
-                let l = self.log(&u)?;
-                let t = self.mul(&v, &l)?;
-                self.exp(&t)
-            }
-            ("Sqrt", [x]) => {
-                let u = self.norm(x)?;
-                self.pow_rat(&u, &Rat::frac(1, 2))
-            }
-            ("Exp", [x]) => {
-                let u = self.norm(x)?;
-                self.exp(&u)
-            }
-            ("Log", [x]) => {
-                let u = self.norm(x)?;
-                self.log(&u)
-            }
-            ("Log", [b, x]) => {
-                let (b, u) = (self.norm(b)?, self.norm(x)?);
-                let (p, q) = (self.log(&u)?, self.log(&b)?);
-                self.div(&p, &q)
-            }
-            ("Sin" | "Cos" | "Tan" | "Cot" | "Sec" | "Csc", [x]) => {
-                let u = self.norm(x)?;
-                let (s, c) = self.sincos(&u)?;
-                match name {
-                    "Sin" => Ok(s),
-                    "Cos" => Ok(c),
-                    "Tan" => self.div(&s, &c),
-                    "Cot" => self.div(&c, &s),
-                    "Sec" => self.inv(&c),
-                    _ => self.inv(&s),
-                }
-            }
-            ("Sinh" | "Cosh" | "Tanh", [x]) => {
-                let u = self.norm(x)?;
-                let (p, m) = (self.exp(&u)?, self.exp(&self.neg(&u))?);
-                let half = con(Rat::frac(1, 2));
-                match name {
-                    "Sinh" => self.mul(&half, &self.sub(&p, &m)?),
-                    "Cosh" => self.mul(&half, &self.add(&p, &m)?),
-                    _ => self.div(&self.sub(&p, &m)?, &self.add(&p, &m)?),
-                }
-            }
-            ("Abs", [x]) => {
-                let u = self.norm(x)?;
-                let c = &u.n.content() / &u.d.content();
-                let mut rest = self.mul(&u, &con(c.recip()))?;
-                if self.is_zero(&rest)? {
-                    return Ok(int(0));
-                }
-                if rest.constant().is_some() {
-                    return Ok(con(c));
-                }
-                if self.k.iter().any(|k| matches!(k.kind, Kind::Imag)) {
-                    return Err(Stop::Unknown); // |u|^2 = u^2 needs real u
-                }
-                if rest.n.lead().is_some_and(|(_, k)| k.is_neg()) {
-                    rest = self.neg(&rest);
-                }
-                for i in 0..self.k.len() {
-                    if let Kind::Abs(k) = self.k[i].kind.clone() {
-                        if self.same(&k, &rest)? {
-                            return self.mul(&con(c), &var(i));
-                        }
-                    }
-                }
-                let i = self.kernel(Kind::Abs(rest));
-                self.mul(&con(c), &var(i))
-            }
-            ("Factorial", [x]) => {
-                let u = self.norm(x)?;
-                self.factorial(&u)
-            }
-            ("Gamma", [x]) => {
-                let u = self.norm(x)?;
-                let v = self.sub(&u, &int(1))?;
-                self.factorial(&v)
-            }
-            ("Binomial", [n, k]) => {
-                let (n, k) = (self.norm(n)?, self.norm(k)?);
-                let m = self.sub(&n, &k)?;
-                let (a, b, c) = (self.factorial(&n)?, self.factorial(&k)?, self.factorial(&m)?);
-                self.div(&a, &self.mul(&b, &c)?)
-            }
-            ("ArcSin" | "ArcTan" | "ArcSinh" | "ArcTanh" | "Erf", [x]) => {
-                let u = self.norm(x)?;
-                if self.is_zero(&u)? {
-                    return Ok(int(0));
-                }
-                // Odd functions: pull the sign out.
-                if u.n.lead().is_some_and(|(_, k)| k.is_neg()) {
-                    let v = self.neg(&u);
-                    let f = self.function(name, vec![v])?;
-                    return Ok(self.neg(&f));
-                }
-                self.function(name, vec![u])
-            }
-            ("List" | "Rule" | "Equal" | "Less" | "Greater" | "And" | "Or", _) => Err(Stop::Unknown),
-            _ => {
-                let mut v = vec![];
-                for x in a {
-                    v.push(self.norm(x)?);
-                }
-                self.function(&h.to_string(), v)
-            }
-        }
+        Some(Proof::new(kind, Expr::call("And", ps.into_iter().map(|p| p.claim).collect()), given))
     }
 }
 
-/// Is `e` identically zero wherever it is defined?
-pub fn prove_zero(e: &Expr) -> bool {
-    let mut hints = vec![];
-    for _ in 0..12 {
-        let mut n = Norm { k: vec![], hints: std::mem::take(&mut hints) };
-        match n.norm(e).and_then(|f| n.is_zero(&f)) {
-            Ok(z) => return z,
-            Err(Stop::Unknown) => return false,
-            Err(Stop::Restart) => hints = n.hints,
-        }
-    }
-    false
+fn eqn(a: &Expr, b: &Expr) -> Expr {
+    Expr::call("Equal", vec![a.clone(), b.clone()])
 }
 fn minus(a: &Expr, b: &Expr) -> Expr {
     Expr::call("Plus", vec![a.clone(), Expr::call("Times", vec![Expr::from(-1), b.clone()])])
 }
-/// Is `a = b` wherever both sides are defined? Lists are compared entry by entry.
-pub fn prove_equal(a: &Expr, b: &Expr) -> bool {
-    if let (Some(x), Some(y)) = (a.args_of("List"), b.args_of("List")) {
-        return x.len() == y.len() && x.iter().zip(y).all(|(p, q)| prove_equal(p, q));
+/// The same expression with sums and products flattened and sorted, and the different ways of
+/// writing differences, quotients, roots, signs and e^u made one. Nothing is calculated.
+fn tidy(e: &Expr) -> Expr {
+    let Node::Fn(h, a) = &**e else { return e.clone() };
+    let mut a: Vec<Expr> = a.iter().map(tidy).collect();
+    let name = h.as_sym().map_or("", |s| s.name());
+    let neg = |u: &Expr| tidy(&Expr::call("Times", vec![Expr::from(-1), u.clone()]));
+    match (name, a.len()) {
+        ("Sqrt", 1) => return Expr::call("Power", vec![a[0].clone(), Expr::frac(1, 2)]),
+        ("Exp", 1) => return Expr::call("Power", vec![Expr::sym("E"), a[0].clone()]),
+        ("Minus", 1) => return neg(&a[0]),
+        ("Subtract", 2) => return tidy(&Expr::call("Plus", vec![a[0].clone(), neg(&a[1])])),
+        ("Divide", 2) => return tidy(&Expr::call("Times", vec![a[0].clone(), Expr::call("Power", vec![a[1].clone(), Expr::from(-1)])])),
+        ("Plus" | "Times", _) => {
+            a = a.iter().flat_map(|t| t.args_of(name).map_or(vec![t.clone()], |v| v.to_vec())).collect();
+            a.sort_by(quod_expr::cmp);
+            if name == "Times" {
+                a.retain(|t| !t.is_int(1));
+                // A fraction in lowest terms, or a sign, written as a product
+                if let (Some(x), Some(y)) = (a.first().and_then(|t| t.as_rat()), a.get(1).and_then(|t| t.as_rat())) {
+                    let unit = |r: &Rat| r.num().abs().is_one();
+                    let z = &x * &y;
+                    if x == Rat::from(-1) || y == Rat::from(-1) || (unit(&x) && y.is_int() || unit(&y) && x.is_int()) && *z.den() == (x.den() * y.den()) {
+                        a.splice(..2, [Expr::rat(z)]);
+                    }
+                }
+                if a.len() == 1 {
+                    return a.pop().unwrap();
+                }
+            }
+        }
+        ("Power", 2) if a[1].is_int(-1) => {
+            if let Some(n) = a[0].as_int().filter(|n| !n.is_zero()) {
+                return Expr::rat(Rat::new(Int::ONE, n.clone()));
+            }
+        }
+        _ => {}
     }
-    let exact = |e: &Expr| !e.any(&mut |x| matches!(&**x, Node::Real(_) | Node::Dec(..)));
-    (a == b && exact(a)) || prove_zero(&minus(a, b))
+    Expr::apply(h.clone(), a)
 }
-/// Is `f` the derivative of `big_f` with respect to `x`?
-pub fn prove_derivative(big_f: &Expr, x: &Expr, f: &Expr) -> bool {
-    diff(big_f, x).is_some_and(|d| prove_equal(&d, f))
+
+/// Proves `e = 0` wherever `e` is defined.
+pub fn zero(e: &Expr) -> Option<Proof> {
+    equal(e, &Expr::from(0))
 }
-/// Is `s(n)` equal to `f(lo) + ... + f(n)`? By induction: the base case and the step.
-pub fn prove_sum(s: &Expr, f: &Expr, k: &Expr, lo: &Expr, n: &Expr) -> bool {
+/// Proves `a = b` wherever both sides are defined. Lists are compared entry by entry.
+///
+/// Comparing an expression with itself gives a proof of kind [`Kind::Trivial`]. Use the
+/// question as it was typed for `a`, not after evaluation, or an evaluator bug goes unnoticed.
+pub fn equal(a: &Expr, b: &Expr) -> Option<Proof> {
+    if !small(a) || !small(b) {
+        return None;
+    }
+    if let (Some(x), Some(y)) = (a.args_of("List"), b.args_of("List")) {
+        if x.len() != y.len() {
+            return None;
+        }
+        if x.is_empty() {
+            return Some(Proof::new(Kind::Trivial, eqn(a, b), vec![]));
+        }
+        let all = Proof::all(x.iter().zip(y).map(|(p, q)| equal(p, q)).collect::<Option<_>>()?)?;
+        return Some(Proof { claim: eqn(a, b), ..all });
+    }
+    if tidy(a) == tidy(b) {
+        let sound = meaningful(a) && meaningful(b) && !prover::undefined(a);
+        return sound.then(|| Proof::new(Kind::Trivial, eqn(a, b), vec![]));
+    }
+    Some(Proof::new(Kind::Identity, eqn(a, b), prover::equal(a, b).ok()?))
+}
+/// Proves that `f` is the derivative of `big_f` with respect to the symbol `x`.
+pub fn derivative(big_f: &Expr, x: &Expr, f: &Expr) -> Option<Proof> {
+    nth_derivative(big_f, x, 1, f)
+}
+/// Proves that differentiating `big_f` `n` times by `x` gives `f`.
+pub fn nth_derivative(big_f: &Expr, x: &Expr, n: u32, f: &Expr) -> Option<Proof> {
+    if n == 0 || n > 50 {
+        return None;
+    }
+    let mut d = big_f.clone();
+    for _ in 0..n {
+        d = diff(&d, x)?;
+    }
+    let by = if n == 1 { x.clone() } else { Expr::list(vec![x.clone(), Expr::from(n as i64)]) };
+    let given = equal(&d, f)?.given;
+    Some(Proof::new(Kind::Derivative, eqn(&Expr::call("D", vec![big_f.clone(), by]), f), given))
+}
+/// Proves `f(lo) + f(lo+1) + ... + f(n) = s(n)` for every `n >= lo` that differs from it by a
+/// whole number, by induction: the base case, and `s(n) - s(n-1) = f(n)`.
+///
+/// `k` and `n` must be different symbols, and `f` may not depend on `n`, since the step would
+/// then have to account for a change in every earlier term.
+pub fn sum(s: &Expr, f: &Expr, k: &Expr, lo: &Expr, n: &Expr) -> Option<Proof> {
+    let ok = names::variable(k) && names::variable(n) && k != n && [s, f, lo].into_iter().all(small);
+    if !ok || s.contains(k) || f.contains(n) || lo.contains(n) || lo.contains(k) {
+        return None;
+    }
     let prev = s.subst_raw(n, &Expr::call("Plus", vec![n.clone(), Expr::from(-1)]));
-    prove_equal(&s.subst_raw(n, lo), &f.subst_raw(k, lo)) && prove_equal(&minus(s, &prev), &f.subst_raw(k, n))
+    let base = equal(&s.subst_raw(n, lo), &f.subst_raw(k, lo))?;
+    let step = equal(&minus(s, &prev), &f.subst_raw(k, n))?;
+    let mut given = Proof::all(vec![base, step])?.given;
+    given.push(Expr::call("GreaterEqual", vec![n.clone(), lo.clone()]));
+    let all = Expr::call("Sum", vec![f.clone(), Expr::list(vec![k.clone(), lo.clone(), n.clone()])]);
+    Some(Proof::new(Kind::Induction, eqn(&all, s), given))
 }
-/// Does `poly = lead * (x - r1)...(x - rn)`? If so these are all the roots, with multiplicity.
-pub fn prove_roots(poly: &Expr, lead: &Expr, x: &Expr, roots: &[Expr]) -> bool {
-    if lead.contains(x) || roots.iter().any(|r| r.contains(x)) {
-        return false;
+/// Proves `f(lo) + ... + f(hi) = s` for whole numbers `lo <= hi` by adding every term.
+pub fn finite_sum(s: &Expr, f: &Expr, k: &Expr, lo: i64, hi: i64) -> Option<Proof> {
+    if !names::variable(k) || !small(f) || !small(s) || s.contains(k) || lo > hi || hi.checked_sub(lo)? > 5000 {
+        return None;
+    }
+    let given = prover::adds_up(f, k, lo, hi, s).ok()?;
+    let all = Expr::call("Sum", vec![f.clone(), Expr::list(vec![k.clone(), Expr::from(lo), Expr::from(hi)])]);
+    Some(Proof::new(Kind::Arithmetic, eqn(&all, s), given))
+}
+/// Proves `poly = lead (x - r1)...(x - rn)`. Then these are all the roots, with multiplicity,
+/// provided `lead` is not zero, which is a condition of the proof unless it is evident.
+pub fn roots(poly: &Expr, lead: &Expr, x: &Expr, roots: &[Expr]) -> Option<Proof> {
+    let fine = names::variable(x) && small(poly) && small(lead) && roots.iter().all(small);
+    if !fine || lead.contains(x) || roots.iter().any(|r| r.contains(x)) || !prover::polynomial(poly, x) {
+        return None;
     }
     let mut f = vec![lead.clone()];
     f.extend(roots.iter().map(|r| minus(x, r)));
-    prove_equal(poly, &Expr::call("Times", f))
+    let all = Expr::call("Times", f);
+    let mut given = equal(poly, &all)?.given;
+    match vanishing(lead).0 {
+        Zero::Always => return None,
+        Zero::Never => {}
+        Zero::Unsure => given.push(Expr::call("Unequal", vec![lead.clone(), Expr::from(0)])),
+    }
+    Some(Proof::new(Kind::Roots, eqn(poly, &all), given))
+}
+/// Proves that `e` is never zero where it is defined, so that `e = 0` has no real solution.
+pub fn never_zero(e: &Expr) -> Option<Proof> {
+    if !small(e) {
+        return None;
+    }
+    match vanishing(e) {
+        (Zero::Never, given) => Some(Proof::new(Kind::Order, Expr::call("Unequal", vec![e.clone(), Expr::from(0)]), given)),
+        _ => None,
+    }
+}
+/// Decides how `a` and `b` compare at every real point where both are defined, if that is the
+/// same everywhere. Complex numbers have no order, so they give None unless they are equal.
+pub fn order(a: &Expr, b: &Expr) -> Option<(Ordering, Proof)> {
+    if !small(a) || !small(b) {
+        return None;
+    }
+    let (o, given) = match (num::value(a), num::value(b)) {
+        (Some(x), Some(y)) => (x.cmp(&y), vec![]),
+        _ => prover::compare(a, b)?,
+    };
+    let h = match o {
+        Ordering::Less => "Less",
+        Ordering::Equal => "Equal",
+        Ordering::Greater => "Greater",
+    };
+    Some((o, Proof::new(Kind::Order, Expr::call(h, vec![a.clone(), b.clone()]), given)))
+}
+/// Proves `|e - v| <= err` for a real constant `e`, by interval arithmetic. To confirm printed
+/// digits, pass the printed number and one unit of its last place.
+pub fn enclosure(e: &Expr, v: &Rat, err: &Rat) -> Option<Proof> {
+    if !small(e) || err.is_neg() || err.is_zero() || !prover::within(e, v, err) {
+        return None;
+    }
+    let d = Expr::call("Abs", vec![minus(e, &Expr::rat(v.clone()))]);
+    Some(Proof::new(Kind::Enclosure, Expr::call("LessEqual", vec![d, Expr::rat(err.clone())]), vec![]))
+}
+
+/// Proves `e = r` by computing `e` again with exact rational numbers. Covers `+ - * / ^`,
+/// factorials, binomials, `GCD`, `LCM`, `Mod`, `Quotient`, rounding, `Max`, `Min`, `Total`,
+/// `Mean`, `Fibonacci`, `PowerMod` and the like, and for `r` True or False comparisons, `PrimeQ`,
+/// `EvenQ`, `OddQ`, `IntegerQ`, `Divisible` and `CoprimeQ`. Lists are compared entry by entry.
+pub fn arithmetic(e: &Expr, r: &Expr) -> Option<Proof> {
+    fn same(e: &Expr, r: &Expr) -> bool {
+        if let (Some(x), Some(y)) = (e.args_of("List"), r.args_of("List")) {
+            return x.len() == y.len() && x.iter().zip(y).all(|(p, q)| same(p, q));
+        }
+        match num::truth(r) {
+            Some(t) if r.is_atom() => num::truth(e) == Some(t),
+            _ => num::value(r).is_some_and(|v| num::value(e) == Some(v)),
+        }
+    }
+    if !small(e) || !small(r) || !same(e, r) {
+        return None;
+    }
+    let kind = if tidy(e) == tidy(r) { Kind::Trivial } else { Kind::Arithmetic };
+    Some(Proof::new(kind, eqn(e, r), vec![]))
+}
+/// Decides whether `n` is prime, with a proof of the answer. "Composite" is settled at any size
+/// by a witness; "prime" only below 3317044064679887385961981, where the test is a theorem.
+pub fn primality(n: &Int) -> Option<(bool, Proof)> {
+    let yes = num::is_prime(n)?;
+    let q = Expr::call("PrimeQ", vec![Expr::int(n.clone())]);
+    Some((yes, Proof::new(Kind::Primality, eqn(&q, &Expr::bool(yes)), vec![])))
+}
+/// Proves that `factors` (prime, exponent) is the prime factorization of `n`: the product is
+/// `n` and each factor is prime. A factor -1 or 1 to the first power may stand for the sign.
+pub fn factorization(n: &Int, factors: &[(Int, u32)]) -> Option<Proof> {
+    let mut size = 0u64;
+    let (mut product, mut rest) = (Int::ONE, vec![]);
+    for (k, (p, e)) in factors.iter().enumerate() {
+        if *e == 0 || factors[..k].iter().any(|q| q.0 == *p) {
+            return None;
+        }
+        if p.abs().is_one() {
+            if *e != 1 || !p.is_neg() && factors.len() > 1 {
+                return None;
+            }
+            product = product * p.clone();
+            continue;
+        }
+        size = size.saturating_add((p.bits() as u64).saturating_sub(1).saturating_mul(*e as u64));
+        rest.push((p, *e));
+    }
+    if n.is_zero() || size > n.bits() as u64 || !rest.iter().all(|(p, _)| num::is_prime(p) == Some(true)) {
+        return None;
+    }
+    if rest.iter().fold(product, |a, (p, e)| a * p.pow(*e as u64)) != *n {
+        return None;
+    }
+    let l = Expr::list(factors.iter().map(|(p, e)| Expr::list(vec![Expr::int(p.clone()), Expr::from(*e as i64)])).collect());
+    Some(Proof::new(Kind::Factorization, eqn(&Expr::call("FactorInteger", vec![Expr::int(n.clone())]), &l), vec![]))
+}
+
+fn table(m: &[Vec<Expr>]) -> Expr {
+    Expr::list(m.iter().map(|r| Expr::list(r.clone())).collect())
+}
+/// Proves the matrix product `a . b = c`.
+pub fn product(a: &[Vec<Expr>], b: &[Vec<Expr>], c: &[Vec<Expr>]) -> Option<Proof> {
+    let given = prover::product(a, b, Some(c))?;
+    Some(Proof::new(Kind::Matrix, eqn(&Expr::call("Dot", vec![table(a), table(b)]), &table(c)), given))
+}
+/// Proves that `r` is the inverse of the square matrix `m`, by multiplying back.
+pub fn inverse(m: &[Vec<Expr>], r: &[Vec<Expr>]) -> Option<Proof> {
+    if m.len() != m.first()?.len() {
+        return None;
+    }
+    let given = prover::product(m, r, None)?;
+    Some(Proof::new(Kind::Matrix, eqn(&Expr::call("Inverse", vec![table(m)]), &table(r)), given))
+}
+/// Proves `m . x = b`. It does not say that there are no other solutions.
+pub fn linear_solution(m: &[Vec<Expr>], x: &[Expr], b: &[Expr]) -> Option<Proof> {
+    let col = |v: &[Expr]| v.iter().map(|e| vec![e.clone()]).collect::<Vec<_>>();
+    let given = prover::product(m, &col(x), Some(&col(b)))?;
+    let lhs = Expr::call("Dot", vec![table(m), Expr::list(x.to_vec())]);
+    Some(Proof::new(Kind::Matrix, eqn(&lhs, &Expr::list(b.to_vec())), given))
+}
+/// Proves that `d` is the determinant of `m`. Symbolic matrices up to 9 x 9, rational ones up
+/// to 60 x 60.
+pub fn determinant(m: &[Vec<Expr>], d: &Expr) -> Option<Proof> {
+    let given = prover::det_is(m, None, std::slice::from_ref(d))?;
+    Some(Proof::new(Kind::Determinant, eqn(&Expr::call("Det", vec![table(m)]), d), given))
+}
+/// Proves that `v` lists the eigenvalues of `m` with multiplicity: det(m - x) = (v1 - x)(v2 - x)...
+pub fn eigenvalues(m: &[Vec<Expr>], v: &[Expr]) -> Option<Proof> {
+    if v.len() != m.len() {
+        return None;
+    }
+    let given = prover::det_is(m, Some(&Expr::sym("\u{1}x")), v)?;
+    Some(Proof::new(Kind::Determinant, eqn(&Expr::call("Eigenvalues", vec![table(m)]), &Expr::list(v.to_vec())), given))
+}
+
+/// Is `e` identically zero wherever it is defined? Prefer [`zero`], which keeps the evidence.
+pub fn prove_zero(e: &Expr) -> bool {
+    zero(e).is_some()
+}
+/// Is `a = b` wherever both sides are defined? Prefer [`equal`]: this cannot tell a real result
+/// from an echo of the question, and drops the conditions.
+pub fn prove_equal(a: &Expr, b: &Expr) -> bool {
+    equal(a, b).is_some()
+}
+/// Is `f` the derivative of `big_f` with respect to `x`? Prefer [`derivative`].
+pub fn prove_derivative(big_f: &Expr, x: &Expr, f: &Expr) -> bool {
+    derivative(big_f, x, f).is_some()
+}
+/// Is `s(n)` equal to `f(lo) + ... + f(n)`? Prefer [`sum`].
+pub fn prove_sum(s: &Expr, f: &Expr, k: &Expr, lo: &Expr, n: &Expr) -> bool {
+    sum(s, f, k, lo, n).is_some()
+}
+/// Does `poly = lead * (x - r1)...(x - rn)`? Prefer [`roots`], which says when `lead` might
+/// be zero.
+pub fn prove_roots(poly: &Expr, lead: &Expr, x: &Expr, rs: &[Expr]) -> bool {
+    roots(poly, lead, x, rs).is_some()
 }
 
 #[cfg(test)]

@@ -24,7 +24,19 @@ pub fn squarefree(f: &Poly, v: usize) -> Vec<(Poly, u32)> {
     }
     out
 }
+thread_local!(static GAVE_UP: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
+fn gave_up() {
+    GAVE_UP.with(|g| g.set(true));
+}
+/// Like `factor`, and also whether every factor is known to be irreducible: false when a search
+/// hit its limit and a factor that may still be reducible was kept whole.
+pub fn factor_full(f: &Poly) -> (Rat, Vec<(Poly, u32)>, bool) {
+    GAVE_UP.with(|g| g.set(false));
+    let (c, fs) = factor(f);
+    (c, fs, !GAVE_UP.with(|g| g.replace(false)))
+}
 /// Returns a constant and irreducible integer-primitive factors with multiplicities.
+/// A factor the search could not finish with is kept whole; `factor_full` reports that.
 pub fn factor(f: &Poly) -> (Rat, Vec<(Poly, u32)>) {
     if f.is_zero() {
         return (Rat::zero(), vec![]);
@@ -79,7 +91,10 @@ fn irreducibles(f: &Poly) -> Vec<Poly> {
             }
         }
     }
-    kronecker(f, &vars).unwrap_or_else(|| vec![f.clone()])
+    kronecker(f, &vars).unwrap_or_else(|| {
+        gave_up();
+        vec![f.clone()]
+    })
 }
 fn kronecker(f: &Poly, vars: &[usize]) -> Option<Vec<Poly>> {
     let d = vars.iter().map(|&v| f.degree(v)).max()? as u64 + 1;
@@ -276,6 +291,7 @@ fn factor_z(f: &Z) -> Vec<Z> {
         for s in subsets(lifted.len(), size) {
             budget = budget.saturating_sub(1);
             if budget == 0 {
+                gave_up();
                 break;
             }
             let l = rest.last().unwrap().clone();

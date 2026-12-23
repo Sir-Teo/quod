@@ -1,0 +1,240 @@
+# School notation and plain words: the right reading or a refusal, never letters.
+solve ax^2+bx+c=0	roots	{(-b-Sqrt[b^2-4a c])/(2a),(-b+Sqrt[b^2-4a c])/(2a)}
+integrate xy^2 dx	value	x^2 y^2/2
+derivative of xe^x	value	(x+1)E^x
+sin 30 degrees	value	1/2
+derivative of sinx	value	Cos[x]
+dy/dx = y	text	{{y[x] -> C[1]*E^x}}
+log 8 base 2	value	3
+round 3.14159 to 2 decimal places	?value	314/100
+3!!	?value	3
+10 000 / 2	?value	5000
+solve for x in x^2 = 9	roots	{3,-3}
+solve 2x=6 show work	roots	{3}
+solve x^2-5x+6=2 step by step	roots	{1,4}
+5 kg * 3 m/s^2 in N	?text	15 N
+integrate x^2 from x = 0 to x = 2	value	8/3
+balance C3H8 + O2 -> CO2 + H2O	declines
+plot3d sin(x*y)	declines
+
+# ----- letters side by side -----
+2ab^2 at a=2, b=3	value	36
+(xy)^2 at x=2, y=3	value	36
+x y^2 at x=2, y=3	value	18
+expand (ax+b)^2	value	a^2 x^2 + 2 a b x + b^2
+derivative of xlnx	value	Log[x]+1
+derivative of sinxcosx	value	Cos[2x]
+derivative of cosx	value	-Sin[x]
+derivative of sqrtx	value	1/(2 Sqrt[x])
+derivative of sin2x	value	2 Cos[2x]
+integrate sin2xcos3x dx from 0 to pi	value	-4/5
+derivative of 1/xsinx	value	-(Sin[x]+x Cos[x])/(x^2 Sin[x]^2)
+derivative of 2pir with respect to r	value	2 Pi
+derivative of e^kt with respect to t	value	k E^(k t)
+solve ax + by = c for y	roots	{(c-a x)/b}
+solve PV = nRT for T	roots	{P V/(n R)}
+derivative of e^2x	?value	2 E^(2x)
+x^1/2 at x=16	?value	4
+sin pi/6	value	1/2
+arcsin 1/2	value	Pi/6
+sin x/2 at x=pi	?value	1
+sqrt 2/2	?value	Sqrt[2]/2
+√2/2	value	Sqrt[2]/2
+sin 2(x+1) at x=0	value	Sin[2]
+x2 + 3x + 2 = 0	declines
+E = mc^2	declines
+solve V = IR for R	declines
+C3H8	declines
+ten	value	10
+is	declines
+show work	declines
+area	declines
+cost	declines
+time	declines
+total mass	declines
+speed = distance/time	declines
+solve this for me	declines
+x is 2	declines
+the big x	declines
+at	declines
+x for 2	declines
+mean x^2	declines
+2 cats + 3 cats	declines
+3 cm + 2 cm	text	5 cm
+5 min + 30 sec	text	5.5 min
+2025-01-01	declines
+12:30 + 1:15	declines
+$5 + $3	declines
+MCMXCIV	declines
+0.333... as a fraction	?value	1/3
+5 x 3	?value	15
+255 in hex	declines
+
+# ----- numbers -----
+1,000,000 + 1	value	1000001
+1 000 000 * 2	value	2000000
+gcd(12,180)	value	12
+mean of 1,500, 2,500	value	2000
+mean of 100,200,300	value	200
+2 1/2 + 1/2	value	3
+5!!	?value	15
+round 2.71828 to 3 decimal places	?value	2718/1000
+round 2.345 to 2 decimal places	?value	235/100
+round -2.5 to the nearest integer	?value	-3
+round pi to 4 decimal places	?value	31416/10000
+round 123456 to 2 significant figures	?value	120000
+0.004567 rounded to 2 significant figures	?value	46/10000
+round 47 to the nearest ten	?value	50
+pi to 2 decimal places	?text	3.14
+15% of 200	value	30
+20% off 80	value	64
+100 - 25% of 80	value	80
+10 + 20% of 50	value	20
+20% of 50 + 10	value	20
+3 * 20% of 50	value	30
+20% of 50% of 80	value	8
+20% of (50 + 10)	value	12
+15% of x + 3	value	3*x/20 + 3
+derivative of 5	value	0
+increase 50 by 10%	value	55
+15 is what percent of 60	value	25
+what percent of 60 is 15	value	25
+percent increase from 50 to 75	value	50
+50 + 10%	declines
+x^2 percent	declines
+% + 1	declines
+x % 3	declines
+a := 2 + 3 ;;; a + 1	?value	6
+: V = l	declines
+factor 84'	declines
+5 % 3	declines
+half of 10	value	5
+three plus four times two	value	11
+2 to the power of 10	value	1024
+5 squared plus 2 cubed	value	33
+what is the square root of 144?	value	12
+the cube root of 27	value	3
+absolute value of -7	value	7
+remainder when 17 is divided by 5	value	2
+5 choose 2	value	10
+C(5,2)	value	10
+how many feet in a mile	text	1 mile = 5280 feet
+
+# ----- angles and logarithms -----
+sin 30°	value	1/2
+cos(60 deg)	value	1/2
+tan 45°	value	1
+sin^2 30 degrees	value	1/4
+sin 30 degrees cos 60 degrees	value	1/4
+cosine of 60 degrees	value	1/2
+arctan 1 in degrees	value	45
+180 degrees in radians	value	Pi
+pi/4 radians to degrees	value	45
+log base 2 of 8	value	3
+log_2 8	value	3
+log₂ 8	value	3
+log2(8)	value	3
+log10 1000	value	3
+log to the base 3 of 81	value	4
+log(100) base 10	value	2
+solve log base 2 of x = 3	roots	{8}
+natural log of e^2	value	2
+
+# ----- the commonest school requests -----
+find the derivative of x^3 + 2x	value	3x^2+2
+what is the derivative of tan x?	value	Sec[x]^2
+differentiate x^2 sinx with respect to x	value	2 x Sin[x] + x^2 Cos[x]
+derivative of y = x^2 at x = 3	value	6
+second derivative of x^4 at 2	value	48
+derivative of f(x) = x^3	value	3x^2
+find dy/dx if y = x^3	value	3x^2
+dy/dx of x sinx	value	Sin[x]+x Cos[x]
+d/dx (x^2 + 1)	value	2x
+d2/dx2 x^4	value	12x^2
+partial derivative of x^2 y with respect to y	value	x^2
+if f(x) = x^2 + 1 find f(3)	value	10
+f(x) = 2x + 1, find f(4)	value	9
+find f'(2) if f(x) = x^3	value	12
+if f(x) = x^2 and g(x) = x+1, find f(g(2))	value	9
+evaluate x^2 + 3x when x = 2	value	10
+implicit derivative of x^2 + y^2 = 1	declines
+derivative of x^2 + y^2 = 1	declines
+integral of 2x dx from 0 to 3	value	9
+integrate x^2 dx between 1 and 3	value	26/3
+the integral from 0 to 1 of x^2	value	1/3
+∫_0^1 x^2 dx	value	1/3
+integrate x^2 over [0, 3]	value	9
+integrate dx/x	value	Log[x]
+integrate x sin x using integration by parts	value	Sin[x]-x Cos[x]
+integrate xy dx dy	value	x^2 y^2/4
+area under the curve y = x^2 from x=0 to x=3	value	9
+area under sin x from 0 to 2pi	?value	4
+area between x and x^2 from 0 to 1	?value	1/6
+area between x^2 and x	declines
+limit as x approaches 0 of sin(x)/x	value	1
+limit x->2 of (x^2-4)/(x-2)	value	4
+lim x→0 (1-cosx)/x^2	value	1/2
+limit of 1/x as x approaches 0 from the right	?text	Infinity
+sum of k^2 for k from 1 to n	value	n(n+1)(2n+1)/6
+sum from k=1 to 10 of k^2	value	385
+sum_{k=1}^{10} k	value	55
+sum of the first 100 odd numbers	value	10000
+sum of the integers from 1 to 100	value	5050
+sum 1 to 100	value	5050
+sum k=1 to 10 k^2	?value	385
+sum x^2 + 1	declines
+find x if 2x + 3 = 11	roots	{4}
+what is x if 3x - 5 = 10	roots	{5}
+solve for x: x^2 - 5x + 6 = 0	roots	{2,3}
+solve 2x + 3 = 7 for x	roots	{2}
+solve x^2 + 5x + 6 = 0 by factoring	roots	{-2,-3}
+solve using the quadratic formula: x^2 - 2x - 3 = 0	roots	{-1,3}
+find the roots of x^2 - 4	roots	{2,-2}
+x intercepts of y = x^2 - 9	roots	{3,-3}
+y intercept of y = 2x + 3	value	3
+solve the system x + y = 3 and x - y = 1	text	{{x -> 2, y -> 1}}
+x + y = 3, x - y = 1	text	{{x -> 2, y -> 1}}
+solve 2x > 4	text	x > 2
+solve x = 1,000 + 1	roots	{1001}
+solve x^2 = -1 over the reals	declines
+solve sin x = 1/2 for 0 <= x <= 2pi	declines
+solve a + b = c	declines
+solve 2x + 3 = 7 for y	declines
+slope of y = 3x + 2	value	3
+slope of y = x^2	declines
+slope of x^2 at x = 3	value	6
+slope between (1,2) and (4,8)	value	2
+distance between (1,2) and (4,6)	value	5
+midpoint of (1,2) and (3,6)	value	{2,4}
+tangent line to y = x^2 at (3, 9)	text	y == 6*x - 9
+tangent line to y = x^2 at (3, 10)	declines
+factor x^2 - 5x + 6 completely	value	(x-2)(x-3)
+expand and simplify (x+1)(x-1)	value	x^2-1
+simplify 6/8	value	3/4
+prime factorization of 360	text	{{2, 3}, {3, 2}, {5, 1}}
+greatest common factor of 12 and 18	value	6
+is 91 prime?	text	False
+average of 3, 5 and 10	value	6
+mean of 2 4 6	value	4
+inverse of f(x) = 2x + 1	declines
+vertex of x^2 - 4x + 3	declines
+range of x^2	declines
+minimum of x^2 - 4x	declines
+complete the square x^2 + 6x + 5	declines
+asymptotes of 1/(x-1)	declines
+area of a circle with radius 5	declines
+probability of rolling two sixes	declines
+mode of 1 2 2 3	declines
+laplace transform of sin t	declines
+who is the president	declines
+
+# ----- differential equations -----
+dy/dx = 2x	text	{{y[x] -> x^2 + C[1]}} || {{y[x] -> C[1] + x^2}}
+y' = 2x, y(0) = 1	text	{{y[x] -> x^2 + 1}} || {{y[x] -> 1 + x^2}}
+y' = 2x, y(0)=1	text	{{y[x] -> x^2 + 1}} || {{y[x] -> 1 + x^2}}
+solve y' = y with y(0) = 2	text	{{y[x] -> 2*E^x}}
+dP/dt = 3P, P(0) = 100	text	{{P[t] -> 100*E^(3*t)}}
+d2y/dx2 = 6x, y(0) = 0, y'(0) = 1	text	{{y[x] -> x^3 + x}} || {{y[x] -> x + x^3}}
+d^2y/dx^2 + y = 0, y(0) = 1, y'(0) = 0	text	{{y[x] -> Cos[x]}}
+dy/dx	declines
+y(0) = 1	declines
