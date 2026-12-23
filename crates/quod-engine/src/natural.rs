@@ -1,8 +1,10 @@
 //! Plain-English requests, turned into the same expressions a programmer would type.
-//! Nothing is guessed silently: the interpretation is always shown with the answer.
+//! Nothing is guessed silently: the interpretation is always shown with the answer, and a
+//! request that isn't understood in full is refused, naming the part that wasn't.
 use crate::arith::*;
+use crate::{numeric, simplify as sp, units};
 use quod_expr::{parse, parse_math, Expr, Node};
-use quod_num::Rat;
+use quod_num::{Int, Rat};
 
 pub enum Request {
     Math(Expr),
@@ -10,14 +12,35 @@ pub enum Request {
     Constant(String, Option<String>),
 }
 type Res = Result<Request, String>;
+type E = Result<Expr, String>;
 
+// ---------- text ----------
+fn word_at(t: &str, p: &str, k: usize) -> bool {
+    let edge = |c: Option<char>| c.is_none_or(|c| !c.is_alphanumeric());
+    (!p.starts_with(char::is_alphanumeric) || edge(t[..k].chars().next_back())) && (!p.ends_with(char::is_alphanumeric) || edge(t[k + p.len()..].chars().next()))
+}
+/// Position of a phrase as whole words, ignoring ASCII case.
+fn find(t: &str, p: &str) -> Option<usize> {
+    let lo = t.to_ascii_lowercase();
+    let k = lo.match_indices(p).map(|m| m.0).find(|k| word_at(&lo, p, *k));
+    k
+}
+fn swap(t: &str, from: &str, to: &str) -> String {
+    let (mut out, mut t) = (String::new(), t);
+    while let Some(k) = find(t, from) {
+        out += &t[..k];
+        out += to;
+        t = &t[k + from.len()..];
+    }
+    out + t
+}
 fn strip<'a>(t: &'a str, ps: &[&str]) -> Option<&'a str> {
     let lo = t.to_ascii_lowercase();
-    ps.iter().filter(|p| lo.starts_with(**p)).max_by_key(|p| p.len()).and_then(|p| {
-        let r = &t[p.len()..];
-        let word = p.ends_with(|c: char| c.is_alphanumeric()) && r.starts_with(|c: char| c.is_alphanumeric());
-        if word { None } else { Some(r.trim()) }
-    })
+    ps.iter().filter(|p| lo.starts_with(**p) && word_at(&lo, p, 0)).map(|p| p.len()).max().map(|n| t[n..].trim())
+}
+fn strip_end<'a>(t: &'a str, ps: &[&str]) -> Option<&'a str> {
+    let lo = t.to_ascii_lowercase();
+    ps.iter().filter(|p| lo.ends_with(**p) && word_at(&lo, p, lo.len() - p.len())).map(|p| p.len()).max().map(|n| t[..t.len() - n].trim())
 }
 /// Split at the last occurrence of a separator phrase.
 fn cut<'a>(t: &'a str, seps: &[&str]) -> Option<(&'a str, &'a str)> {
@@ -28,63 +51,324 @@ fn cut_first<'a>(t: &'a str, seps: &[&str]) -> Option<(&'a str, &'a str)> {
     let lo = t.to_ascii_lowercase();
     seps.iter().filter_map(|p| lo.find(p).map(|k| (k, p.len()))).min_by_key(|m| (m.0, std::cmp::Reverse(m.1))).map(|(k, n)| (t[..k].trim(), t[k + n..].trim()))
 }
-fn m(t: &str) -> Result<Expr, String> {
-    let t = t.trim().trim_end_matches(['?', '.', ',']).trim();
+/// Split at commas, semicolons and "and" that are outside brackets.
+fn split_top(t: &str, and: bool) -> Vec<String> {
+    let t = if and { swap(&swap(t, ", and ", ", "), " and ", ", ") } else { t.into() };
+    let (mut out, mut depth) = (vec![String::new()], 0);
+    for c in t.chars() {
+        match c {
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => depth -= 1,
+            _ => {}
+        }
+        if depth == 0 && matches!(c, ',' | ';') { out.push(String::new()) } else { out.last_mut().unwrap().push(c) }
+    }
+    out.into_iter().map(|p| p.trim().to_string()).filter(|p| !p.is_empty()).collect()
+}
+/// Length of the bracketed group that starts t.
+fn group(t: &str) -> Option<usize> {
+    let mut d = 0;
+    t.char_indices().find_map(|(k, c)| {
+        d += match c {
+            '(' | '[' | '{' => 1,
+            ')' | ']' | '}' => -1,
+            _ => 0,
+        };
+        (d == 0).then_some(k + c.len_utf8())
+    })
+}
+/// Join the digit groups of 1,000,000 before commas are used to separate items.
+fn ungroup(t: &str) -> String {
+    let c: Vec<char> = t.chars().collect();
+    let digit = |k: usize| c.get(k).is_some_and(|x| x.is_ascii_digit());
+    let (mut out, mut depth) = (String::new(), 0);
+    for (k, x) in c.iter().enumerate() {
+        depth += if "([{".contains(*x) { 1 } else if ")]}".contains(*x) { -1 } else { 0 };
+        if !(*x == ',' && depth == 0 && k > 0 && digit(k - 1) && (1..4).all(|j| digit(k + j)) && !digit(k + 4)) {
+            out.push(*x);
+        }
+    }
+    out
+}
+
+// ---------- requests Quod doesn't handle ----------
+/// Words that name a task outside the engine, and what to say.
+const TOPICS: &[(&[&str], &str)] = &[
+    (&["balance", "molar mass", "half life", "half-life", "reaction", "chemical"], "Quod doesn't do chemistry yet"),
+    (&["plot3d", "3d plot", "3d graph", "3d", "contour plot", "polar plot", "parametric plot"], "Quod draws curves y = f(x) only; it has no 3D, contour or parametric plots yet"),
+    (&["probability", "odds", "chance", "dice", "coin", "coins"], "Quod doesn't read probability questions yet. If you know the formula, type it, for example C(5, 2)/2^5"),
+    (&["permutations", "arrangements", "combinations"], "Write combinations as C(5, 2) and arrangements with factorials, as in 5!/3!"),
+    (&["vertex", "axis of symmetry", "complete the square", "completing the square", "vertex form"], "Quod can't find a vertex or complete the square yet. The vertex of a x^2 + b x + c is at x = -b/(2a)"),
+    (&["maximum", "minimum", "maximize", "minimize", "maximise", "minimise", "extrema", "critical point", "critical points", "turning point", "turning points", "inflection", "inflection point", "inflection points", "stationary points", "increasing", "decreasing", "concavity", "optimize"],
+        "Quod can't search for extreme values yet. Take the derivative, then solve derivative = 0 for the candidates"),
+    (&["asymptote", "asymptotes"], "Quod can't list asymptotes yet. Limits work, as in limit of 1/(x-1) as x -> 1 from the right"),
+    (&["range"], "Quod can't find the range of a function yet. Its domain works, as in domain of sqrt(x-1)"),
+    (&["inverse"], "Quod inverts matrices, but not functions. Solve for the variable instead, as in solve y = 2x+1 for x"),
+    (&["implicit", "implicitly", "implicit differentiation"], "Quod can't differentiate an equation implicitly yet"),
+    (&["gradient", "divergence", "curl", "laplacian", "jacobian", "hessian"], "Quod has no vector calculus yet. Partial derivatives work, as in derivative of x^2 y with respect to y"),
+    (&["laplace", "fourier", "inverse laplace"], "Quod has no Laplace or Fourier transforms yet"),
+    (&["area", "volume", "perimeter", "circumference", "surface area", "hypotenuse", "triangle", "circle", "sphere", "cylinder", "cone", "rectangle"], "Quod doesn't know geometry formulas yet. Type the formula with your numbers, for example pi*5^2 or sqrt(3^2 + 4^2)"),
+    (&["average value", "rate of change", "arc length", "average"], "Quod has no command for that yet. Write it as an integral or a quotient, for example 1/2 * integral"),
+    (&["hex", "hexadecimal", "binary", "octal"], "Quod's reader doesn't convert number bases. IntegerDigits[255, 16] gives the digits"),
+    (&["scientific notation", "standard form", "slope intercept form", "point slope form"], "Quod can't rewrite an answer in that form yet"),
+    (&["mode", "quartile", "quartiles", "percentile", "z score", "z-score", "regression", "correlation"], "Quod knows mean, median, variance and standard deviation, but not that statistic yet"),
+    (&["word problem", "years old", "how old", "apples", "train", "how long"], "Quod can't read word problems. Write the equations, as in solve x + y = 10, x - y = 2"),
+    (&["interval notation", "between", "interval"], "Give a range as in: integrate x^2 from 0 to 1"),
+    (&["dollars", "euros", "price", "weather", "population", "president", "capital", "tomorrow", "today", "christmas", "distance to", "mass of", "gravitational constant", "speed of sound", "electron"], "Quod computes; it doesn't look up facts about the world"),
+];
+fn topic(t: &str) -> Option<String> {
+    TOPICS.iter().find(|(ws, _)| ws.iter().any(|w| find(t, w).is_some())).map(|x| x.1.into())
+}
+
+// ---------- polite wrapping ----------
+const OPENERS: &[&str] = &[
+    "what is", "what's", "whats", "what are", "what will be", "calculate", "compute", "evaluate", "find", "please", "show me", "show", "give me", "the", "determine", "work out", "tell me", "can you", "could you",
+    "i need to", "i want to", "i need", "help me", "how do i", "how do you", "how to", "get", "value of", "exact value of", "do", "hey", "hi", "hello", "question:", "problem:", "write", "express", "equation of the tangent",
+];
+const CLOSERS: &[&str] = &[
+    "and show work", "show work", "show your work", "show all work", "show my work", "show the work", "showing work", "with work", "with working", "show working", "show steps", "show the steps", "show all steps",
+    "and show steps", "showing steps", "with steps", "with all steps", "with full steps", "step by step", "step-by-step", "steps", "with solution", "with explanation", "and explain", "explain", "please", "pls", "plz", "thanks",
+    "thank you", "for me", "by hand", "exactly", "completely", "fully", "help", "in simplest form", "in simplest terms",
+];
+/// Naming a method doesn't change what the answer is.
+const METHODS: &[&str] = &[
+    "quadratic formula", "chain rule", "product rule", "quotient rule", "power rule", "substitution", "u substitution", "u-substitution", "u-sub", "integration by parts", "parts", "partial fractions", "elimination", "factoring",
+    "factorization", "completing the square", "l'hopital's rule", "l'hopital", "l'hôpital's rule", "lhopital's rule", "separation of variables", "first principles", "graphing", "trig substitution",
+];
+/// "using the quadratic formula" at the end (or, for from_start, after "solve").
+fn method(t: &str, from_start: bool) -> Option<&str> {
+    let mut best: Option<&str> = None;
+    for w in ["using the ", "by the ", "with the ", "using ", "by ", "via ", "with "] {
+        for m in METHODS {
+            let p = format!("{w}{m}");
+            if let Some(r) = if from_start { strip(t, &[&p]) } else { strip_end(t, &[&p]) } {
+                best = best.filter(|b| b.len() <= r.len()).or(Some(r));
+            }
+        }
+    }
+    best
+}
+fn courtesy(src: &str) -> &str {
+    let mut t = src.trim();
+    loop {
+        let u = t.trim_start_matches([',', ' ']).trim_end_matches(['?', '.', ' ', ',']);
+        // 5! keeps its factorial, "please!" loses the mark
+        let u = Some(u.trim_end_matches('!')).filter(|v| strip_end(v, CLOSERS).is_some()).unwrap_or(u);
+        let u = strip_end(u, CLOSERS).or_else(|| method(u, false)).filter(|r| !r.is_empty()).unwrap_or(u);
+        let u = if u.ends_with('(') { u.trim_end_matches(['(', ' ']) } else { u };
+        let u = strip(u, OPENERS).unwrap_or(u);
+        if u == t {
+            return t;
+        }
+        t = u;
+    }
+}
+/// Did the question ask for a derivation?
+pub fn wants_steps(src: &str) -> bool {
+    ["step by step", "step-by-step", "steps", "show work", "show your work", "show all work", "showing work", "with work", "with working", "show working", "explain", "with explanation"].iter().any(|p| find(src, p).is_some())
+}
+/// Readings that are conventional but could surprise, worth a note beside the answer.
+pub fn remarks(src: &str) -> Vec<String> {
+    let mut out = vec![];
+    let lo = src.to_lowercase();
+    let Ok(Request::Math(e)) = interpret(src) else { return out };
+    if coded(src) {
+        return out;
+    }
+    if (find(src, "log").is_some() || lo.contains("log(")) && e.any(&mut |t| t.args_of("Log").is_some_and(|a| a.len() == 1)) {
+        out.push("log is read as the natural logarithm. For base 10, write log10(x).".into());
+    }
+    let turned = |t: &Expr| matches!(t.head_name(), Some("Sin" | "Cos" | "Tan" | "Sec" | "Csc" | "Cot")) && t.args()[0].as_rat().is_some_and(|r| !r.is_zero());
+    if e.any(&mut |t| turned(t)) {
+        out.push("Angles are in radians. For degrees, write sin(30 degrees).".into());
+    }
+    let c: Vec<char> = src.chars().collect();
+    if c.windows(4).any(|w| w[0].is_ascii_digit() && w[1] == '/' && w[2].is_ascii_digit() && w[3].is_ascii_alphabetic()) {
+        out.push("1/2x is read as (1/2)*x. For one over 2x, write 1/(2x).".into());
+    }
+    if e.any(&mut |t| matches!(t.head_name(), Some("StandardDeviation" | "Variance"))) {
+        out.push("These numbers are treated as a sample, so the sum of squares is divided by n - 1.".into());
+    }
+    out
+}
+
+// ---------- expressions ----------
+const NUMBERS: &[&str] = &[
+    "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty",
+];
+const ORDINALS: &[&str] = &["zeroth", "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"];
+/// (30 degrees) binds to the number: sin 30 degrees is Sin[30*(Pi/180)].
+fn degrees(t: &str) -> Result<String, String> {
+    let mut u = t.replace('°', " degrees ");
+    while let Some((k, n)) = ["degrees", "degree", "deg"].iter().find_map(|w| {
+        let lo = u.to_ascii_lowercase();
+        let k = lo.match_indices(w).map(|m| m.0).find(|k| !lo[..*k].ends_with(|c: char| c.is_alphabetic()) && !lo[k + w.len()..].starts_with(|c: char| c.is_alphanumeric()));
+        k.map(|k| (k, w.len()))
+    }) {
+        let (a, b) = (u[..k].trim_end(), &u[k + n..]);
+        let mut st = if a.ends_with(')') {
+            a.char_indices().rev().map(|x| x.0).find(|j| a[*j..].starts_with('(') && group(&a[*j..]) == Some(a.len() - j)).unwrap_or(0)
+        } else {
+            a.char_indices().rev().take_while(|(_, c)| c.is_alphanumeric() || matches!(c, '.' | '/')).last().map_or(a.len(), |x| x.0)
+        };
+        if let Some(f) = ["sin", "cos", "tan", "sec", "csc", "cot"].iter().find(|f| a[st..].starts_with(**f)) {
+            st += f.len();
+        }
+        // "a polynomial of degree 3" is not an angle
+        if st >= a.len() || b.trim_start().starts_with(|c: char| c.is_ascii_digit()) || u[k..].starts_with("degree ") && !a[st..].contains(|c: char| c.is_ascii_digit()) {
+            return Err("Say how many degrees, as in sin 30 degrees".into());
+        }
+        u = format!("{} ({}*(pi/180)) {}", &a[..st], &a[st..], b.trim_start());
+    }
+    Ok(u)
+}
+fn percents(t: &str) -> Result<String, String> {
+    let mut u = t.replace(" percent", "%");
+    while let Some(k) = u.find('%') {
+        let (a, b) = (u[..k].trim_end(), u[k + 1..].trim_start());
+        let st = a.len() - a.chars().rev().take_while(|c| c.is_ascii_digit() || *c == '.').count();
+        if st == a.len() {
+            return Err("A percentage needs a number, as in 15% of 200".into());
+        }
+        if b.starts_with(|c: char| c.is_alphanumeric() || c == '(') {
+            return Err("Write 5 mod 3 for a remainder, or 5% of 3 for a percentage".into());
+        }
+        let head = a[..st].trim_end();
+        if head.ends_with(|c: char| c.is_alphanumeric() || matches!(c, '^' | '_' | ')')) {
+            return Err("A percentage needs a plain number, as in 15% of 200".into());
+        }
+        if head.len() > 1 && head.ends_with(['+', '-']) {
+            return Err(format!("“{}{}%” could mean a share of the amount before it or the plain number {}/100. Write, for example, 10% of 50, or 20% off 80", &head[head.len() - 1..], &a[st..], &a[st..]));
+        }
+        u = format!("{}({}/100) {b}", &a[..st], &a[st..]);
+    }
+    Ok(u)
+}
+/// log 8 base 2, log base 2 of 8, log to the base 2 of 8.
+fn log_base(t: &str) -> String {
+    let Some(b) = find(t, "base") else { return t.into() };
+    let lo = t.to_ascii_lowercase();
+    let Some(k) = lo[..b].match_indices("log").map(|m| m.0).filter(|k| !lo[..*k].ends_with(char::is_alphanumeric)).last() else { return t.into() };
+    let mut x = t[k + 3..b].trim();
+    for w in ["to the", "to", "with", "in", "with the"] {
+        x = strip_end(x, &[w]).unwrap_or(x);
+    }
+    let x = strip(x, &["of"]).unwrap_or(x);
+    let rest = t[b + 4..].trim_start();
+    let n = if rest.starts_with('(') { group(rest).unwrap_or(rest.len()) } else { rest.find([' ', ',', ')', '=']).unwrap_or(rest.len()) };
+    let (base, rest) = (&rest[..n], rest[n..].trim_start());
+    if x.is_empty() {
+        format!("{}log_({base}) {}", &t[..k], strip(rest, &["of"]).unwrap_or(rest))
+    } else {
+        format!("{}log_({base})({x}) {rest}", &t[..k])
+    }
+}
+/// Put the phrase's operand, a bracket or one unspaced term, into a template.
+fn operand(mut u: String, phrase: &str, shape: (&str, &str)) -> String {
+    while let Some(k) = find(&u, phrase) {
+        let r = u[k + phrase.len()..].trim_start();
+        let n = if r.starts_with('(') { group(r).unwrap_or(r.len()) } else { r.find([' ', ')', ',']).unwrap_or(r.len()) };
+        u = format!("{}{}{}{}{}", &u[..k], shape.0, &r[..n], shape.1, &r[n..]);
+    }
+    u
+}
+fn spoken(t: &str) -> Result<String, String> {
+    let mut u = t.to_string();
+    for (w, o) in [("the ", ""), (" squared", "^2"), (" cubed", "^3"), (" factorial", "!"), ("is greater than or equal to", ">="), ("is less than or equal to", "<="), ("is at least", ">="), ("is at most", "<="), ("is greater than", ">"),
+        ("is less than", "<"), ("is equal to", "="), ("equals", "="), ("plus", "+"), ("minus", "-"), ("negative", "-"), ("times", "*"), ("multiplied by", "*"), ("divided by", "/"), ("over", "/"), ("raised to power of", "^"),
+        ("raised to power", "^"), ("to power of", "^"), ("to power", "^"), ("raised to", "^"), ("natural logarithm", "ln"), ("natural log", "ln"), ("logarithm", "log"), ("inverse sine", "arcsin"), ("inverse cosine", "arccos"),
+        ("inverse tangent", "arctan"), ("inverse sin", "arcsin"), ("inverse cos", "arccos"), ("inverse tan", "arctan"), ("arcsine", "arcsin"), ("arctangent", "arctan"), ("sine", "sin"), ("cosine", "cos"), ("tangent", "tan")] {
+        u = swap(&u, w, o);
+    }
+    for (n, w) in NUMBERS.iter().enumerate() {
+        u = swap(&u, w, &n.to_string());
+    }
+    // x to the 5th power, e to the x
+    while let Some(k) = find(&u, " to ").filter(|k| find(t, "to the").is_some() && !u[k + 4..].starts_with("base")) {
+        let r = u[k + 4..].trim_start();
+        let n = r.find(' ').unwrap_or(r.len());
+        let p = ORDINALS.iter().position(|o| *o == &r[..n]).map(|n| n.to_string()).unwrap_or_else(|| ["st", "nd", "rd", "th"].iter().find_map(|e| r[..n].strip_suffix(e)).unwrap_or(&r[..n]).to_string());
+        let rest = strip(r[n..].trim_start(), &["power"]).unwrap_or(&r[n..]);
+        u = format!("{}^({p}) {rest}", u[..k].trim_end());
+    }
+    u = log_base(&u);
+    for f in ["sin", "cos", "tan", "sec", "csc", "cot", "arcsin", "arccos", "arctan", "ln", "log", "exp"] {
+        u = swap(&u, &format!("{f} of"), f);
+    }
+    for (p, a, b) in [("square root of", "sqrt(", ")"), ("cube root of", "cbrt(", ")"), ("absolute value of", "abs(", ")"), ("square of", "(", ")^2"), ("cube of", "(", ")^3"), ("reciprocal of", "(1/(", "))"), ("half of", "(1/2)*(", ")"),
+        ("twice", "2*(", ")"), ("double", "2*(", ")"), ("triple", "3*(", ")")] {
+        u = operand(u, p, (a, b));
+    }
+    Ok(u)
+}
+/// Double factorials and school rounding, which the engine has no names for.
+fn rewrite(e: &Expr, school: bool) -> E {
+    let Node::Fn(h, a) = &**e else { return Ok(e.clone()) };
+    let a = a.iter().map(|x| rewrite(x, school)).collect::<Result<Vec<_>, _>>()?;
+    match (h.as_sym().map(|s| s.name()), &a[..]) {
+        (Some("Factorial2"), [n]) => match n.as_i64() {
+            Some(n @ 0..=2000) => Ok(Expr::call("Apply", vec![s("Times"), Expr::call("Range", vec![i(n), i(1), i(-2)])])),
+            _ => Err("n!! is the double factorial n(n-2)(n-4)..., which I can only expand for a number up to 2000. For the factorial of a factorial, write (n!)!".into()),
+        },
+        // Halves round away from zero in school
+        (Some("Round"), [x]) if school && x.as_rat().is_some_and(|r| r.den() == &Int::from(2i64)) => Ok(half_up(x, &Rat::one())),
+        _ => Ok(Expr::apply(rewrite(h, school)?, a)),
+    }
+}
+fn letters(t: &str) -> impl Iterator<Item = &str> {
+    t.split(|c: char| !c.is_alphanumeric()).filter(|w| w.starts_with(|c: char| c.is_alphabetic()))
+}
+/// Read one mathematical phrase.
+fn m(t: &str) -> E {
+    let t = t.trim().trim_end_matches(['?', '.', ',', ':']).trim();
     if t.is_empty() {
         return Err("Something is missing here. Try, for example, integrate x^2 from 0 to 1".into());
     }
-    // Angles in degrees
-    let mut u = t.replace('°', " degrees ");
-    for w in [" degrees", " degree", " deg"] {
-        u = format!("{u} ").replace(&format!("{w} "), "*(pi/180) ").replace(&format!("{w})"), "*(pi/180))");
-    }
-    // Spoken arithmetic
-    for (w, o) in [(" plus ", " + "), (" minus ", " - "), (" times ", " * "), (" multiplied by ", " * "), (" divided by ", " / "), (" over ", " / "), (" to the power of ", " ^ "), (" equals ", " = "), (" squared ", "^2 "), (" cubed ", "^3 ")] {
-        u = u.replace(w, o);
-    }
-    for (w, h) in [("square root of ", "sqrt"), ("cube root of ", "cbrt")] {
-        while let Some(k) = u.find(w) {
-            let rest = u[k + w.len()..].trim_start().to_string();
-            let cutat = if rest.starts_with('(') { 0 } else { rest.find(' ').unwrap_or(rest.len()) };
-            let head = u[..k].trim_end_matches("the ").to_string();
-            u = if cutat == 0 { format!("{head}{h}{rest}") } else { format!("{head}{h}({}){}", &rest[..cutat], &rest[cutat..]) };
-        }
+    let say = |msg: String| topic(t).unwrap_or(msg);
+    let mut u = spoken(&degrees(&percents(t)?)?)?;
+    while let Some(r) = strip(u.trim(), &["function", "expression", "polynomial", "equation", "fraction", "number", "curve", "quadratic", "trinomial", "quantity", "integer", "line", "value of", "graph of"]) {
+        u = r.into();
     }
     let u = u.trim();
+    // 5 x 3
+    let ends = |c: char| c.is_ascii_digit() || c.is_whitespace() || c == '.';
+    if let Some((a, b)) = u.split_once('x').filter(|(a, b)| !a.trim().is_empty() && !b.trim().is_empty() && a.chars().chain(b.chars()).all(ends)) {
+        return Err(format!("If x is a times sign here, write {}*{}", a.trim(), b.trim()));
+    }
     if let Some((a, b)) = cut(u, &[" mod "]) {
         return Ok(Expr::call("Mod", vec![m(a)?, m(b)?]));
     }
-    if let Some((a, b)) = cut(u, &[" choose "]) {
+    let nck = u.split_once('C').filter(|(a, b)| [a, b].iter().all(|v| !v.trim().is_empty() && v.trim().chars().all(|c| c.is_ascii_digit())));
+    if let Some((a, b)) = cut(u, &[" choose ", " ncr "]).or(nck) {
         return Ok(Expr::call("Binomial", vec![m(a)?, m(b)?]));
     }
-    let e = parse_math(u).map_err(|e| e.msg)?;
-    if let Some(w) = unknown_word(&e, u) {
-        return Err(format!("I don't know what “{w}” means here. Try rephrasing, or use Wolfram-style input such as Integrate[x^2, x]"));
+    let e = parse_math(u).map_err(|e| say(e.msg))?;
+    // x2 beside x is a slip for x^2 more often than a second variable
+    let names: Vec<&str> = e.variables().iter().filter_map(|v| v.as_sym()).map(|v| v.name()).collect();
+    if let Some(v) = names.iter().find(|v| v.len() == 2 && v.ends_with(['2', '3']) && names.contains(&&v[..1]) && !names.contains(&format!("{}1", &v[..1]).as_str())) {
+        return Err(format!("I see both {} and {v}. If you mean a power, write {}^{}", &v[..1], &v[..1], &v[1..]));
     }
-    Ok(e)
-}
-/// Text that is prose rather than mathematics must not turn into a product of variables.
-fn unknown_word(e: &Expr, raw: &str) -> Option<String> {
-    const PROSE: &[&str] = &["the", "and", "what", "who", "how", "why", "when", "where", "with", "for", "from", "are", "was", "does", "can", "you", "that", "this", "have", "has", "will", "not", "but", "all", "any", "use", "give", "make", "tell", "is", "of", "to", "do", "me", "my", "if", "or"];
-    if let Some(w) = raw.split(|c: char| !c.is_alphabetic()).find(|w| PROSE.contains(&w.to_ascii_lowercase().as_str())) {
-        return Some(w.into());
+    // E = mc^2 and V = I R are about energy and current, not 2.718... and the imaginary unit
+    if u.contains('=') && !u.contains("==") {
+        if let Some(w) = letters(u).find(|w| matches!(*w, "E" | "I") && !u.contains(&format!("{w}^("))) {
+            return Err(format!("{w} is a constant here ({}). For a quantity, use another letter", if w == "E" { "2.718..." } else { "the imaginary unit" }));
+        }
     }
-    const GREEK: &[&str] = &["alpha", "gamma", "delta", "epsilon", "theta", "kappa", "lambda", "sigma", "omega", "omicron", "upsilon"];
-    e.variables().iter().filter_map(|v| v.as_sym()).map(|v| v.name()).find(|n| n.len() >= 5 && n.chars().all(|c| c.is_ascii_alphabetic()) && !GREEK.contains(&n.to_ascii_lowercase().as_str())).map(|n| n.to_string())
+    rewrite(&e, true)
 }
 /// The variable a problem is about: x if present, then t, then the first one found.
 pub fn main_var(e: &Expr) -> Option<Expr> {
     let v = e.variables();
     ["x", "t", "n", "y", "z", "u"].iter().map(|n| s(n)).find(|w| v.contains(w)).or_else(|| v.first().cloned())
 }
-fn var_or(e: &Expr, given: Option<&str>) -> Result<Expr, String> {
+fn var_or(e: &Expr, given: Option<&str>) -> E {
     match given {
-        Some(v) => m(v),
+        Some(v) => m(v).and_then(|v| if v.as_sym().is_some() { Ok(v) } else { Err(format!("{v} is not a variable")) }),
         None => main_var(e).ok_or_else(|| "I couldn't find a variable in that".into()),
     }
 }
 /// "f(x) with respect to x"
-fn respect<'a>(t: &'a str) -> (&'a str, Option<&'a str>) {
+fn respect(t: &str) -> (&str, Option<&str>) {
     match cut(t, &[" with respect to ", " wrt ", " w.r.t. "]) {
         Some((a, b)) => (a, Some(b)),
         None => (t, None),
@@ -93,82 +377,437 @@ fn respect<'a>(t: &'a str) -> (&'a str, Option<&'a str>) {
 fn call(h: &str, a: Vec<Expr>) -> Res {
     Ok(Request::Math(Expr::call(h, a)))
 }
-fn list_of(t: &str) -> Result<Expr, String> {
-    let t = t.trim();
-    if t.starts_with('{') || t.starts_with('[') {
-        let u = t.replace('[', "{").replace(']', "}");
-        return parse(&u).map_err(|e| e.msg);
-    }
-    let u = t.replace(" and ", ",");
-    Ok(Expr::list(u.split(',').filter(|x| !x.trim().is_empty()).map(m).collect::<Result<_, _>>()?))
+fn raw(h: &str, a: &Expr, b: Expr) -> Expr {
+    Expr::call(h, vec![a.clone(), b])
 }
-/// y' and y'' become functions of the variable.
-fn ode(e: &Expr) -> Option<Res> {
-    let mut y = None;
-    e.any(&mut |t| {
-        if let Node::Fn(h, a) = &**t {
-            if h.head_name() == Some("Derivative") && a.len() == 1 && y.is_none() {
-                y = Some(a[0].clone());
+fn list_of(t: &str) -> E {
+    let t = t.trim();
+    if t.starts_with('{') || t.starts_with("[") {
+        return m(t);
+    }
+    // 1,500 could be one number or two
+    let tight = ungroup(t) != t;
+    if tight && find(t, "and").is_some() {
+        return Err("Commas inside numbers are unclear in a list. Write 1500, not 1,500".into());
+    }
+    let u = if tight && t.contains(", ") { ungroup(t) } else { t.into() };
+    if u.split_whitespace().count() > 1 && u.chars().all(|c| c.is_ascii_digit() || matches!(c, '.' | ' ' | '-')) {
+        return Ok(Expr::list(u.split_whitespace().map(m).collect::<Result<_, _>>()?));
+    }
+    Ok(Expr::list(split_top(&u, true).iter().map(|x| m(x)).collect::<Result<_, _>>()?))
+}
+/// The formula in "y = x^2" or "f(x) = x^2".
+fn formula(t: &str) -> E {
+    let e = m(t)?;
+    match e.args_of("Equal") {
+        Some([l, r]) if l.is_sym("y") && !r.contains(l) => Ok(r.clone()),
+        Some([l, r]) if matches!(l.args(), [v] if v.as_sym().is_some()) && l.head_name().is_some_and(|h| h.len() == 1) => Ok(r.clone()),
+        Some(_) => Err("That is an equation. I need a formula here, such as x^2 or y = x^2".into()),
+        _ => Ok(e),
+    }
+}
+/// The place in "at x = 3", "at 3" or "at the point (3, 9)".
+fn place(t: &str, f0: &Expr, x: &Expr) -> E {
+    let t = strip(t, &["the point", "point"]).unwrap_or(t);
+    let p = m(match t.split_once('=') {
+        Some((v, p)) if m(v)? == *x => p,
+        Some(_) => return Err(format!("Give a value of {x}, as in at {x} = 3")),
+        None => t,
+    })?;
+    match p.args_of("List") {
+        Some([a, b]) => match (numeric::real(a).and_then(|a| numeric::at(f0, x, a)), numeric::real(b)) {
+            (Some(u), Some(v)) if (u - v).abs() <= 1e-9 * (1.0 + v.abs()) => Ok(a.clone()),
+            _ => Err(format!("The point ({a}, {b}) is not on the curve")),
+        },
+        Some(_) => Err("Write a point as (3, 9)".into()),
+        None => Ok(p),
+    }
+}
+
+// ---------- differential equations ----------
+/// Rewrite dy/dx, d^2y/dx^2 and d2y/dx2 with primes, and report the letters (y, x).
+fn leibniz(t: &str) -> (String, Option<(char, char)>) {
+    let c: Vec<char> = t.chars().collect();
+    let at = |k: usize| *c.get(k).unwrap_or(&' ');
+    let order = |mut k: usize| {
+        k += (at(k) == '^') as usize;
+        match at(k) {
+            '2' | '²' => (2, k + 1),
+            '3' | '³' => (3, k + 1),
+            _ => (1, k),
+        }
+    };
+    let skip = |mut k: usize| {
+        while at(k) == ' ' && k < c.len() {
+            k += 1;
+        }
+        k
+    };
+    let (mut out, mut found, mut k) = (String::new(), None, 0);
+    while k < c.len() {
+        let hit = || {
+            if at(k) != 'd' || k > 0 && c[k - 1].is_alphabetic() {
+                return None;
+            }
+            let (n, j) = order(k + 1);
+            let y = Some(at(j)).filter(|y| y.is_alphabetic())?;
+            let j = skip(j + 1);
+            if at(j) != '/' || at(skip(j + 1)) != 'd' {
+                return None;
+            }
+            let j = skip(j + 1) + 1;
+            let x = Some(at(j)).filter(|x| x.is_alphabetic())?;
+            let (p, j) = order(j + 1);
+            (n == p && !at(j).is_alphabetic()).then_some((y, x, n, j))
+        };
+        if let Some((y, x, n, j)) = hit() {
+            out.extend([y].into_iter().chain(std::iter::repeat_n('\'', n)));
+            (found, k) = (Some((y, x)), j);
+        } else {
+            out.push(c[k]);
+            k += 1;
+        }
+    }
+    (out, found)
+}
+/// The letter before the first prime that follows a variable or a function name.
+fn primed(t: &str) -> Option<char> {
+    let c: Vec<char> = t.chars().collect();
+    (1..c.len()).find(|k| c[*k] == '\'' && c[k - 1].is_alphabetic() && !c.get(k + 1).is_some_and(|n| n.is_alphabetic()) && c[..*k].iter().rev().take_while(|p| p.is_alphabetic()).count() <= 2).map(|k| c[k - 1])
+}
+fn ode(t: &str) -> Option<Res> {
+    let t = strip(t, &["solve", "solve the differential equation", "solve the ode", "solve the initial value problem", "solve the ivp", "solve ode", "solve differential equation", "differential equation", "general solution of", "general solution to", "solution of", "solution to"]).unwrap_or(t);
+    let t = strip(t, &["the differential equation", "the equation", "for y:", ":"]).unwrap_or(t);
+    let (u, names) = leibniz(t);
+    let y = names.map(|n| n.0).or_else(|| primed(&u))?;
+    if u.split(|c: char| !c.is_alphabetic()).any(|w| w.len() > 4) && !u.contains('=') {
+        return None;
+    }
+    Some(ode_parts(&u, y, names.map(|n| n.1)))
+}
+fn ode_parts(t: &str, y: char, x: Option<char>) -> Res {
+    let ys = s(&y.to_string());
+    let mut t = strip_end(t, &[&format!("for {y}"), &format!("for {y}(x)"), &format!("for {y}(t)")]).unwrap_or(t).to_string();
+    for w in ["with", "where", "given that", "given", "subject to", "if", "such that"] {
+        t = swap(&t, &format!(" {w} "), ", ");
+    }
+    let (mut eqs, mut conds) = (vec![], vec![]);
+    for p in split_top(&t, true) {
+        // y'(0) = 1
+        let start = p.strip_prefix(y).map(|r| (r.len() - r.trim_start_matches('\'').len(), r.trim_start_matches('\'').trim_start())).filter(|r| r.1.starts_with('('));
+        if let Some((n, r)) = start {
+            let k = group(r).unwrap_or(r.len());
+            if let Some(v) = r[k..].trim_start().strip_prefix('=') {
+                let a = m(&r[1..k - 1])?;
+                if a.variables().is_empty() {
+                    let h = if n == 0 { ys.clone() } else { Expr::apply(Expr::call("Derivative", vec![i(n as i64)]), vec![ys.clone()]) };
+                    conds.push(raw("Equal", &Expr::apply(h, vec![a]), m(v)?));
+                    continue;
+                }
             }
         }
-        y.is_some()
+        eqs.push(m(&p)?);
+    }
+    let [eq] = &eqs[..] else { return Err("Give one differential equation, with initial conditions as in y' = y, y(0) = 1".into()) };
+    let other = eq.any(&mut |t| t.args_of("Derivative").is_none() && matches!(&**t, Node::Fn(h, a) if h.args_of("Derivative").is_some() && a.first() != Some(&ys)));
+    if other {
+        return Err("Quod solves one differential equation for one function, not systems".into());
+    }
+    if !matches!(eq.args_of("Equal"), Some([_, _])) {
+        return Err(format!("Write the differential equation with an equals sign, as in {y}' = 2{}", x.unwrap_or('x')));
+    }
+    // The variable is the one named by dy/dx or y'(t), or else x or t
+    let mut named = x.map(|x| s(&x.to_string()));
+    eq.any(&mut |e| {
+        if let (Node::Fn(h, a), None) = (&**e, &named) {
+            if let (true, [v]) = (*h == ys || h.args().first() == Some(&ys), &a[..]) {
+                named = Some(v.clone()).filter(|v| v.as_sym().is_some());
+            }
+        }
+        false
     });
-    let y = y?;
-    let x = if e.variables().contains(&s("t")) && !e.variables().contains(&s("x")) { s("t") } else { s("x") };
+    let has = |v: &str| eq.variables().contains(&s(v));
+    let x = named.unwrap_or_else(|| s(if y == 'x' || has("t") && !has("x") { "t" } else { "x" }));
     fn go(e: &Expr, y: &Expr, x: &Expr) -> Expr {
         if e == y {
             return Expr::apply(y.clone(), vec![x.clone()]);
         }
         match &**e {
-            Node::Fn(h, a) => {
-                let applied = h == y || h.args().first() == Some(y);
-                if applied {
-                    return e.clone();
-                }
-                if h.head_name() == Some("Derivative") && a.first() == Some(y) {
-                    return Expr::apply(e.clone(), vec![x.clone()]);
-                }
-                Expr::apply(h.clone(), a.iter().map(|t| go(t, y, x)).collect())
-            }
+            Node::Fn(h, _) if h == y || h.args().first() == Some(y) => e.clone(),
+            Node::Fn(h, a) if h.head_name() == Some("Derivative") && a.first() == Some(y) => Expr::apply(e.clone(), vec![x.clone()]),
+            Node::Fn(h, a) => Expr::apply(h.clone(), a.iter().map(|t| go(t, y, x)).collect()),
             _ => e.clone(),
         }
     }
-    let g = go(e, &y, &x);
-    let g = if g.any(&mut |t| t.head_name() == Some("Equal")) { g } else { Expr::call("Equal", vec![g, i(0)]) };
-    Some(call("DSolve", vec![g, y, x]))
+    let g = go(eq, &ys, &x);
+    let g = if conds.is_empty() { g } else { Expr::list([vec![g], conds].concat()) };
+    call("DSolve", vec![g, ys, x])
 }
 
+// ---------- rounding ----------
+/// Round to a multiple of the step, halves away from zero, as an expression the engine evaluates exactly.
+fn half_up(x: &Expr, step: &Rat) -> Expr {
+    let y = if step == &Rat::one() { x.clone() } else { raw("Times", x, Expr::rat(Rat::one() / step.clone())) };
+    let tie = canon(&y).as_rat().filter(|r| r.den() == &Int::from(2i64));
+    let r = match tie {
+        Some(r) => Expr::call(if r.is_neg() { "Ceiling" } else { "Floor" }, vec![raw("Plus", &y, q(if r.is_neg() { -1 } else { 1 }, 2))]),
+        None => Expr::call("Round", vec![y]),
+    };
+    if step == &Rat::one() { r } else { raw("Times", &r, Expr::rat(step.clone())) }
+}
+enum Places {
+    After(i64),
+    Figures(i64),
+    Step(Rat),
+}
+fn places(t: &str) -> Option<Places> {
+    let t = strip(t, &["the", "a", "an"]).unwrap_or(t).to_ascii_lowercase();
+    let ten = |n: i64| Rat::from(10).pow(n);
+    if let Some(r) = strip(&t, &["nearest"]).or(Some(&t[..]).filter(|t| matches!(*t, "whole number" | "integer"))) {
+        let r = r.trim_end_matches('s');
+        let k = ["thousandth", "hundredth", "tenth", "whole number", "ten", "hundred", "thousand"].iter().position(|w| *w == r).map(|k| k as i64 - 3);
+        return Some(Places::Step(match (k, r) {
+            (Some(k), _) => ten(k),
+            (_, "integer" | "unit" | "one") => Rat::one(),
+            (_, "cent") => ten(-2),
+            (_, "million") => ten(6),
+            _ => Rat::parse(r).filter(|r| !r.is_zero() && !r.is_neg())?,
+        }));
+    }
+    let k = t.find(' ').or_else(|| t.find(|c: char| !c.is_ascii_digit()))?;
+    let (n, w) = (t[..k].trim(), t[k..].trim());
+    let n = n.parse::<i64>().ok().or_else(|| NUMBERS.iter().position(|w| *w == n).map(|n| n as i64)).filter(|n| (0..=100_000).contains(n))?;
+    match w {
+        "decimal places" | "decimal place" | "decimals" | "decimal" | "decimal points" | "decimal point" | "places" | "dp" | "d.p" | "d.p." | "dps" => Some(Places::After(n)),
+        "significant figures" | "significant figure" | "significant digits" | "significant digit" | "sig figs" | "sig fig" | "sigfigs" | "sf" | "s.f" | "s.f." | "digits" | "figures" if n > 0 => Some(Places::Figures(n)),
+        _ => None,
+    }
+}
+fn rounded(x: &Expr, p: Places, round: bool) -> E {
+    let v = numeric::real(x).filter(|v| v.is_finite()).ok_or("I can only round a number")?;
+    // Digits before the decimal point; not decided when the value sits at a power of ten
+    let exact = canon(x).as_rat();
+    let lead = || {
+        let k = v.abs().log10();
+        if exact.is_none() && (k - k.round()).abs() < 1e-9 { None } else { Some((v.abs() * (1.0 + 1e-14)).log10().floor() as i64 + 1) }
+    };
+    let digits = match p {
+        Places::Step(r) => return Ok(half_up(x, &r)),
+        _ if v == 0.0 => return Ok(x.clone()),
+        Places::After(n) if !round && exact.is_none() => n + lead().ok_or("That value is too close to a power of ten to round safely")?,
+        Places::Figures(n) if !round => n,
+        Places::After(n) => return Ok(half_up(x, &Rat::from(10).pow(-n))),
+        Places::Figures(n) => return Ok(half_up(x, &Rat::from(10).pow(lead().ok_or("That value is too close to a power of ten to round safely")? - n))),
+    };
+    Ok(if digits > 0 { Expr::call("N", vec![x.clone(), i(digits)]) } else { half_up(x, &Rat::one()) })
+}
+
+// ---------- entry ----------
+/// Arithmetic with units, such as 5 kg * 3 m/s^2 in N. This is the only place to connect it:
+/// it runs before anything else looks at the words. Until then such input is refused by the parser.
+fn quantity(_t: &str) -> Option<Res> {
+    None
+}
+/// 5% is a percentage; % on its own is the last result.
+fn recall(src: &str) -> bool {
+    src.char_indices().any(|(k, c)| c == '%' && !src[..k].trim_end().ends_with(|c: char| c.is_ascii_digit()))
+}
+/// Input written as code rather than in words or school notation.
+fn coded(src: &str) -> bool {
+    src.contains('[') && !src.contains(' ') && !src.starts_with('[') || src.char_indices().any(|(k, c)| c == '[' && src[..k].ends_with(|p: char| p.is_alphanumeric() || p == ']' || p == '\''))
+        || (recall(src) || [":=", "/.", "//", "->", "&&", "@", "&"].iter().any(|p| src.contains(p) && !(*p == "/." && src.contains("/.5")))) && !src.to_lowercase().contains("lim")
+}
 pub fn interpret(src: &str) -> Res {
-    let src = src.trim();
-    // Anything written with brackets is already Wolfram-style input.
-    let coded = src.contains('[') && !src.contains(' ') || src.char_indices().any(|(k, c)| c == '[' && src[..k].ends_with(|p: char| p.is_alphanumeric() || p == ']' || p == '\''))
-        || [":=", "/.", "//", "->", "&&", "%", "@", "&"].iter().any(|p| src.contains(p)) && !src.to_lowercase().contains("lim") && !src.contains("% of");
-    if coded {
-        return parse(src).map(Request::Math).map_err(|e| e.msg);
+    let src = src.trim().replace(['’', '′'], "'").replace('″', "''").replace("**", "^").replace('\u{a0}', " ");
+    if src.contains("...") || src.contains('…') {
+        return Err("Dots stand for something I can't see. Write 1/3 for 0.333..., and a sum as in sum of 1/2^k for k = 0 to infinity".into());
     }
-    let mut t = src.trim_end_matches(['?', '.', ' ']).trim();
-    while let Some(r) = strip(t, &["what is", "what's", "what are", "calculate", "compute", "evaluate", "find", "please", "show me", "show", "give me", "the", "determine"]) {
-        t = r;
+    // Out[] also counts the evaluations behind the related results, so % would recall the wrong one
+    if recall(&src) && !src.contains('"') {
+        return Err("Quod can't recall the last result with % yet. Name it instead, as in a := 2 + 3 and then a + 1. For a remainder, write 5 mod 3".into());
     }
+    if coded(&src) {
+        // Code without brackets never puts a word beside another operand: balance H2 + O2 -> H2O
+        let w: Vec<&str> = src.split_whitespace().collect();
+        let prose = w.windows(2).find(|w| w[0].len() > 2 && w[0].chars().all(|c| c.is_ascii_lowercase()) && w[1].starts_with(char::is_alphanumeric)).filter(|_| !src.contains(['[', '"']));
+        if let Some(p) = prose {
+            return Err(topic(&src).unwrap_or(format!("I don't know what “{}” means here", p[0])));
+        }
+        return parse(&src).map_err(|e| e.msg).and_then(|e| rewrite(&e, false)).map(Request::Math);
+    }
+    let t = courtesy(&src);
     if t.is_empty() {
         return Err("Type something to compute, such as integrate x^2 or 2+2".into());
     }
-    if let Some(r) = english(t) {
+    if let Some(r) = quantity(t).or_else(|| given(t)).or_else(|| ode(t)).or_else(|| english(t)) {
         return r;
     }
     let e = match m(t) {
         Ok(e) => e,
+        // Lists, strings and logic have no school notation
         Err(msg) => {
-            return match parse(t) {
-                Ok(e) if unknown_word(&e, t).is_none() => Ok(Request::Math(e)),
-                _ => Err(msg),
-            }
+            let known = letters(t).all(|w| w.chars().count() == 1 || w.starts_with(|c: char| c.is_uppercase()) && w.contains(|c: char| c.is_lowercase()));
+            let code = known && !t.contains([':', '%', '°', '$']) && (t.contains(['{', '"', '#', ';']) || t.contains("||"));
+            return if code { parse(t).map(Request::Math).map_err(|_| msg) } else { Err(msg) };
         }
     };
-    if let Some(r) = ode(&e) {
-        return r;
+    // f(x) = x^2 is the graph y = x^2
+    if let Some([l, r]) = e.args_of("Equal") {
+        if let ([x], Some(1)) = (l.args(), l.head_name().map(|h| h.len())) {
+            if r.variables() == [x.clone()] && !r.any(&mut |t| t.head_name() == l.head_name()) {
+                return Ok(Request::Math(raw("Equal", &s("y"), r.clone())));
+            }
+        }
     }
     Ok(Request::Math(e))
+}
+
+/// "if f(x) = x^2 + 1 find f(3)", "f'(2) if f(x) = x^3", "dy/dx if y = x sin x".
+fn given(t: &str) -> Option<Res> {
+    let lead = strip(t, &["if", "given", "given that", "let", "suppose", "for", "when"]);
+    let body = lead.unwrap_or(t);
+    let ask = [" find ", " what is ", " evaluate ", " compute ", " calculate ", " determine ", " then "];
+    let (defs, target) = match cut_first(body, &ask) {
+        Some((a, b)) => (a, courtesy(b)),
+        None => {
+            let (b, a) = cut_first(t, &[" if ", " given that ", " given ", " when ", " where ", " for ", " of "])?;
+            (a, b)
+        }
+    };
+    let defs = strip_end(defs.trim_end_matches([',', '.', ';', ' ']), &["and", "then"]).unwrap_or(defs);
+    let (tl, names) = leibniz(target);
+    let dy = tl.trim() == "y'" || tl.trim() == "y''";
+    let calls = |t: &str| t.len() > 1 && t.contains('(') && t.starts_with(['f', 'g', 'h']) && t[1..].trim_start_matches('\'').starts_with('(');
+    if !dy && !calls(target) {
+        return None;
+    }
+    if dy && !defs.contains('=') && names.is_some() {
+        // dy/dx of x^2
+        let (f0, x) = (match m(defs) { Ok(e) => e, Err(e) => return Some(Err(e)) }, s(&names?.1.to_string()));
+        return Some(call("D", vec![f0, if tl.trim() == "y'" { x } else { Expr::list(vec![x, i(2)]) }]));
+    }
+    // name, variable, formula
+    let mut fs: Vec<(Expr, Expr, Expr)> = vec![];
+    for d in split_top(defs, true) {
+        let e = match m(d.trim_end_matches('.')) {
+            Ok(e) => e,
+            Err(e) => return Some(Err(e)),
+        };
+        match e.args_of("Equal") {
+            Some([l, r]) if dy && l.is_sym("y") && !r.contains(l) => fs.push((l.clone(), names.map_or_else(|| main_var(r).unwrap_or(s("x")), |n| s(&n.1.to_string())), r.clone())),
+            Some([l, r]) if !dy && matches!(l.args(), [v] if v.as_sym().is_some()) => fs.push((s(l.head_name()?), l.args()[0].clone(), r.clone())),
+            _ if dy => return Some(Err("Quod can't differentiate an equation implicitly yet. Give y as a formula in x, as in dy/dx if y = x^2".into())),
+            _ => return None,
+        }
+    }
+    if dy {
+        let [(_, x, f0)] = &fs[..] else { return None };
+        return Some(call("D", vec![f0.clone(), if tl.trim() == "y'" { x.clone() } else { Expr::list(vec![x.clone(), i(2)]) }]));
+    }
+    fn put(e: &Expr, fs: &[(Expr, Expr, Expr)]) -> E {
+        let Node::Fn(h, a) = &**e else { return Ok(e.clone()) };
+        let a = a.iter().map(|x| put(x, fs)).collect::<Result<Vec<_>, _>>()?;
+        if let ([v], Some((_, x, f0))) = (&a[..], fs.iter().find(|f| f.0 == *h)) {
+            return Ok(f0.subst_raw(x, v));
+        }
+        // f'(3)
+        let order = match &**h { Node::Fn(d, _) => d.args_of("Derivative").and_then(|n| n.first()?.as_i64()), _ => None };
+        if let ([v], Some(n), Some((_, x, f0))) = (&a[..], order, fs.iter().find(|f| h.args().first() == Some(&f.0))) {
+            let d = Expr::call("D", vec![f0.clone(), if n == 1 { x.clone() } else { Expr::list(vec![x.clone(), i(n)]) }]);
+            return Ok(if v == x { d } else { Expr::call("ReplaceAll", vec![d, raw("Rule", x, v.clone())]) });
+        }
+        Ok(Expr::apply(h.clone(), a))
+    }
+    let e = match m(target).and_then(|e| put(&e, &fs)) {
+        Ok(e) => e,
+        Err(e) => return Some(Err(e)),
+    };
+    if let Some(l) = fs.iter().map(|f| &f.0).chain(&[s("f"), s("g"), s("h")]).find(|f| e.contains(f)) {
+        return Some(Err(format!("I don't know what {l} is. Define it, as in: if {l}(x) = x^2 + 1 find {l}(3)")));
+    }
+    Some(Ok(Request::Math(e)))
+}
+/// A range such as "from 0 to 1", "between x = 0 and x = 2", "over [0, 1]": the rest, a, b and the variable if named.
+type Range = (String, Option<(Expr, Expr)>, Option<Expr>);
+fn range(t: &str) -> Result<Range, String> {
+    let ends = |a: &str, b: &str, rest: &str| -> Result<Range, String> {
+        let mut v = None;
+        let mut end = |t: &str| match t.split_once('=') {
+            Some((x, p)) => {
+                let x = m(x)?;
+                if x.as_sym().is_none() || v.as_ref().is_some_and(|v| *v != x) {
+                    return Err("Give the limits as numbers, as in from x = 0 to x = 2".to_string());
+                }
+                v = Some(x);
+                m(p)
+            }
+            None => m(t),
+        };
+        let (a, b) = (end(a)?, end(b)?);
+        Ok((rest.trim().to_string(), Some((a, b)), v))
+    };
+    const MISSING: &str = "Give both limits, as in: integrate x^2 from 0 to 1";
+    if let Some(r) = t.strip_prefix('_') {
+        // ∫_0^1 x^2 dx
+        let atom = |r: &str| if r.starts_with(['{', '(']) { group(r) } else { r.char_indices().skip(1).find(|(_, c)| !c.is_alphanumeric() && *c != '.').map(|x| x.0).or(Some(r.len())) };
+        let k = atom(r).ok_or(MISSING)?;
+        let q = r[k..].strip_prefix('^').ok_or(MISSING)?;
+        let j = atom(q).ok_or(MISSING)?;
+        let bare = |t: &str| t.trim_matches(['{', '}', '(', ')']).to_string();
+        return ends(&bare(&r[..k]), &bare(&q[..j]), &q[j..]);
+    }
+    for w in [" on the interval ", " over the interval ", " on ", " over "] {
+        if let Some((a, b)) = cut(t, &[w]).filter(|(_, b)| b.starts_with(['[', '(']) && b.ends_with([']', ')'])) {
+            if let [p, q] = &split_top(&b[1..b.len() - 1], false)[..] {
+                return ends(p, q, a);
+            }
+        }
+    }
+    if let Some(r) = strip(t, &["from", "between"]) {
+        // from 0 to 1 of x^2
+        let (lims, body) = cut_first(r, &[" of "]).ok_or("Put the function first, as in: integrate x^2 from 0 to 1")?;
+        let (a, b) = cut_first(lims, &[" to ", " and "]).ok_or(MISSING)?;
+        return ends(a, b, body);
+    }
+    match cut(t, &[" from ", " between "]) {
+        Some((body, r)) => match cut_first(r, &[" to ", " and "]) {
+            Some((a, b)) => ends(a, b, body),
+            None => Err(MISSING.into()),
+        },
+        None => Ok((t.into(), None, None)),
+    }
+}
+/// Take trailing differentials off an integrand: "x^2 dx", "xdx", "xy dx dy", and dx/x.
+fn differentials(t: &str) -> (String, Vec<Expr>) {
+    let (mut t, mut vs) = (t.trim().to_string(), vec![]);
+    loop {
+        let n = t.len();
+        let run = n - t.chars().rev().take_while(|c| c.is_alphabetic()).map(|c| c.len_utf8()).sum::<usize>();
+        let mut c = t[run..].chars().rev();
+        let (v, d) = (c.next(), c.next());
+        let (Some(v), Some('d')) = (v, d) else { break };
+        // ad is a product; adx is a dx only for the usual variables
+        if c.next().is_some() && !"xytuzθ".contains(v) {
+            break;
+        }
+        vs.push(s(&v.to_string()));
+        t.truncate(n - v.len_utf8() - 1);
+        t.truncate(t.trim_end().len());
+    }
+    if vs.is_empty() {
+        for v in ["x", "t", "u", "y"] {
+            if let Some(k) = find(&t, &format!("d{v}")).filter(|k| t[k + 2..].trim_start().starts_with('/')) {
+                return (format!("{}(1){}", &t[..k], &t[k + 2..]), vec![s(v)]);
+            }
+        }
+    }
+    (t, vs)
+}
+/// Does f stay at or above zero on the range, as far as samples show?
+fn above(f0: &Expr, x: &Expr, a: &Expr, b: &Expr) -> bool {
+    let (Some(a), Some(b)) = (numeric::real(a), numeric::real(b)) else { return true };
+    let (a, b) = (a.clamp(-50.0, 50.0), b.clamp(-50.0, 50.0));
+    (0..=400).filter_map(|k| numeric::at(f0, x, a + (b - a) * k as f64 / 400.0)).all(|v| v > -1e-9)
 }
 
 fn english(t: &str) -> Option<Res> {
@@ -177,89 +816,112 @@ fn english(t: &str) -> Option<Res> {
         ($e:expr) => {
             match $e {
                 Ok(v) => v,
-                Err(e) => return Some(Err(e)),
+                Err(e) => return Some(Err(e.into())),
             }
         };
     }
     // ----- calculus -----
-    if let Some(r) = strip(t, &["integrate", "integral of", "integral", "antiderivative of", "indefinite integral of", "definite integral of", "∫", "area under", "area under the curve", "double integral of"]) {
+    if let Some(r) = strip(t, &["area between", "area enclosed by", "area bounded by"]) {
+        let (body, lims, v) = tri!(range(r));
+        let (Some((a, b)), [f0, g]) = (lims, &split_top(&body, true)[..]) else {
+            return Some(Err("Give two curves and both limits, as in: area between x and x^2 from 0 to 1. To find where they meet, solve x = x^2".into()));
+        };
+        let d = raw("Plus", &tri!(formula(f0)), raw("Times", &i(-1), tri!(formula(g))));
+        let x = v.or(main_var(&d)).unwrap_or(s("x"));
+        return Some(call("Integrate", vec![Expr::call("Abs", vec![d]), Expr::list(vec![x, a, b])]));
+    }
+    let area = strip(t, &["area under", "area under the curve", "area under the graph of", "area under curve"]);
+    if let Some(r) = area.or_else(|| strip(t, &["integrate", "integral of", "integral", "antiderivative of", "antiderivative", "anti derivative of", "anti-derivative of", "indefinite integral of", "definite integral of", "definite integral", "∫", "double integral of", "double integral"])) {
+        let r = strip(r, &["of"]).unwrap_or(r);
         if r.is_empty() {
             return Some(Err("Integrate what? Try, for example, integrate x^2 from 0 to 1".into()));
         }
         let (r, v) = respect(r);
-        let r = r.replace(" between ", " from ");
-        let (body, range) = match cut(&r, &[" from "]) {
-            Some((a, b)) => match cut_first(b, &[" to ", " and "]) {
-                Some((lo, hi)) => (a.to_string(), Some((tri!(m(lo.trim_start_matches(|c: char| c == 'x' || c == ' ').trim_start_matches('='))), tri!(m(hi))))),
-                None => return Some(Err("Give both limits, as in: integrate x^2 from 0 to 1".into())),
-            },
-            None => (r.clone(), None),
+        let (body, lims, named) = tri!(range(r));
+        let (body, dv) = differentials(&body);
+        let mut f0 = tri!(if body.is_empty() { Ok(i(1)) } else { formula(&body) });
+        if dv.len() > 1 || lo.starts_with("double") {
+            if lims.is_some() || dv.len() < 2 {
+                return Some(Err("Give each variable its own limits, as in Integrate[x y, {x, 0, 1}, {y, 0, 2}]".into()));
+            }
+            // The innermost differential comes first
+            let last = dv[0].clone();
+            for x in dv[1..].iter().rev() {
+                f0 = Expr::call("Integrate", vec![f0, x.clone()]);
+            }
+            return Some(call("Integrate", vec![f0, last]));
+        }
+        let x = match v.map(m) {
+            Some(v) => tri!(v),
+            None => dv.first().cloned().or(named).or_else(|| main_var(&f0)).unwrap_or(s("x")),
         };
-        // trailing dx names the variable
-        let words = body.trim_end();
-        let (body, dv) = match words.char_indices().rev().nth(1) {
-            Some((k, 'd')) if words.ends_with(|c: char| c.is_ascii_alphabetic()) && (k == 0 || !words[..k].ends_with(|c: char| c.is_ascii_alphabetic())) => (words[..k].trim().to_string(), Some(words[k + 1..].to_string())),
-            _ => (words.to_string(), None),
-        };
-        let f0 = tri!(m(if body.is_empty() { "1" } else { &body }));
-        let x = match v.map(|v| v.to_string()).or(dv) {
-            Some(v) => tri!(m(&v)),
-            None => main_var(&f0).unwrap_or(s("x")),
-        };
-        let spec = range.map_or(x.clone(), |(a, b)| Expr::list(vec![x, a, b]));
+        if x.as_sym().is_none() {
+            return Some(Err(format!("{x} is not a variable")));
+        }
+        if let (Some(_), Some((a, b))) = (area, &lims) {
+            if !above(&f0, &x, a, b) {
+                return Some(Err(format!("The curve dips below the axis there, so “area” could mean two things. Write integrate {f0} for the signed area or integrate |{f0}| for the total")));
+            }
+        }
+        let spec = lims.map_or(x.clone(), |(a, b)| Expr::list(vec![x, a, b]));
         return Some(call("Integrate", vec![f0, spec]));
     }
     let deriv = |r: &str, n: i64| -> Res {
         let (r, v) = respect(r);
-        let (r, at) = match cut(r, &[" at "]) {
+        let (r, at) = match cut(r, &[" at ", " when ", " for "]) {
             Some((a, b)) => (a, Some(b)),
             None => (r, None),
         };
-        let f0 = m(r)?;
-        // y = f(x): differentiate the right side
-        let f0 = match f0.args_of("Equal") {
-            Some([l, r]) if l.as_sym().is_some() => r.clone(),
-            _ => f0,
-        };
+        let f0 = formula(r)?;
         let x = var_or(&f0, v)?;
-        let d = Expr::call("D", vec![f0, if n == 1 { x.clone() } else { Expr::list(vec![x.clone(), i(n)]) }]);
+        let d = Expr::call("D", vec![f0.clone(), if n == 1 { x.clone() } else { Expr::list(vec![x.clone(), i(n)]) }]);
         match at {
             Some(p) => {
-                let p = m(p.rsplit('=').next().unwrap())?;
+                let p = place(p, &f0, &x)?;
                 call("ReplaceAll", vec![d, Expr::call("Rule", vec![x, p])])
             }
             None => Ok(Request::Math(d)),
         }
     };
-    for (p, n) in [("first ", 1), ("second ", 2), ("third ", 3), ("fourth ", 4), ("2nd ", 2), ("3rd ", 3), ("4th ", 4), ("5th ", 5), ("", 1)] {
+    for (p, n) in [("first ", 1), ("1st ", 1), ("second ", 2), ("third ", 3), ("fourth ", 4), ("2nd ", 2), ("3rd ", 3), ("4th ", 4), ("5th ", 5), ("partial ", 1), ("", 1)] {
         if let Some(r) = strip(t, &[&format!("{p}derivative of"), &format!("{p}derivative")]) {
+            if r.is_empty() {
+                return Some(Err("Differentiate what? Try, for example, derivative of x^2".into()));
+            }
             return Some(deriv(r, n));
         }
     }
-    if let Some(r) = strip(t, &["differentiate"]) {
+    if let Some(r) = strip(t, &["differentiate", "slope of the tangent line to", "slope of the tangent to", "slope of tangent line to"]) {
         return Some(deriv(r, 1));
     }
-    if lo.starts_with("d/d") && lo.len() > 4 {
-        let f0 = tri!(m(&t[4..]));
-        return Some(call("D", vec![f0, s(&t[3..4])]));
-    }
-    if let Some(r) = lo.strip_prefix("d^").filter(|r| r.len() > 5 && r[1..].starts_with("/d")) {
-        let n = r[..1].parse().unwrap_or(2);
-        let x = s(&r[3..4]);
-        let rest = t[2..].splitn(2, '^').nth(1).map(|z| &z[1..]).unwrap_or("");
-        return Some(call("D", vec![tri!(m(rest)), Expr::list(vec![x, i(n)])]));
-    }
-    if let Some(r) = strip(t, &["limit of", "limit", "lim"]) {
-        let norm = r.replace("->", " to ").replace('→', " to ").replace(" approaches ", " to ").replace(" goes to ", " to ").replace(" tends to ", " to ");
-        let (body, spec) = match cut(&norm, &[" as "]) {
-            Some((a, b)) => (a.to_string(), b.to_string()),
-            None => {
-                // lim x->0 sin(x)/x, or lim (x->0) f
-                let n = norm.trim().trim_start_matches('_').trim_start_matches(['(', '{']).to_string();
-                let Some((v, rest)) = cut_first(&n, &[" to "]) else { return Some(Err("Say where the limit is taken, as in: limit of sin(x)/x as x -> 0".into())) };
-                let k = rest.find([' ', ')', '}']).unwrap_or(rest.len());
-                (rest[k..].trim_start_matches([')', '}', ' ']).to_string(), format!("{v} to {}", &rest[..k]))
+    // d/dx f and d^2/dx^2 f
+    if let Some((op, r)) = lo.starts_with('d').then(|| t[1..].split_once("/d")).flatten() {
+        let n = if op.is_empty() { Some(1) } else { op.trim_start_matches('^').parse::<i64>().ok().filter(|n| (1..10).contains(n)) };
+        let mut c = r.chars();
+        if let (Some(n), Some(x)) = (n, c.next().filter(|c| c.is_alphabetic())) {
+            let r = c.as_str();
+            let r = if op.is_empty() { Some(r) } else { r.trim_start_matches('^').strip_prefix(&n.to_string()) };
+            if let Some(r) = r.filter(|r| !r.starts_with(|c: char| c.is_alphabetic() || c == '=') && !r.is_empty()) {
+                let x = s(&x.to_string());
+                return Some(call("D", vec![tri!(formula(r)), if n == 1 { x } else { Expr::list(vec![x, i(n)]) }]));
             }
+        }
+    }
+    if let Some(r) = strip(t, &["limit of", "limit", "lim", "lim_", "limit_"]) {
+        let norm = r.replace("->", " to ").replace('→', " to ").replace(" approaches ", " to ").replace(" goes to ", " to ").replace(" tends to ", " to ").replace(" approaching ", " to ").replace("  ", " ");
+        const WHERE: &str = "Say where the limit is taken, as in: limit of sin(x)/x as x -> 0";
+        let (body, spec) = if let Some(r) = strip(&norm, &["as"]) {
+            let Some((spec, body)) = cut_first(r, &[" of "]) else { return Some(Err(WHERE.into())) };
+            (body.to_string(), spec.to_string())
+        } else if let Some((a, b)) = cut(&norm, &[" as "]) {
+            (a.to_string(), b.to_string())
+        } else {
+            // lim x->0 sin(x)/x, or lim (x->0) f
+            let n = norm.trim().trim_start_matches('_').trim_start_matches(['(', '{']).to_string();
+            let Some((v, rest)) = cut_first(&n, &[" to "]) else { return Some(Err(WHERE.into())) };
+            let k = rest.find([' ', ')', '}']).unwrap_or(rest.len());
+            let body = rest[k..].trim_start_matches([')', '}', ' ']);
+            (strip(body, &["of"]).unwrap_or(body).to_string(), format!("{v} to {}", &rest[..k]))
         };
         let (spec, dir) = if let Some((a, _)) = cut(&spec, &[" from the right", " from above", "from the right"]) {
             (a.to_string(), Some("FromAbove"))
@@ -272,108 +934,118 @@ fn english(t: &str) -> Option<Res> {
         } else {
             (spec, None)
         };
-        let Some((v, p)) = cut_first(&spec, &[" to "]) else { return Some(Err("Say where the limit is taken, as in: limit of sin(x)/x as x -> 0".into())) };
-        let mut a = vec![tri!(m(&body)), Expr::call("Rule", vec![tri!(m(v)), tri!(m(p))])];
+        let Some((v, p)) = cut_first(&spec, &[" to "]) else { return Some(Err(WHERE.into())) };
+        let v = tri!(m(v));
+        if v.as_sym().is_none() {
+            return Some(Err(WHERE.into()));
+        }
+        let mut a = vec![tri!(m(&body)), Expr::call("Rule", vec![v, tri!(m(p))])];
         if let Some(d) = dir {
             a.push(Expr::call("Rule", vec![s("Direction"), Expr::str(d)]));
         }
         return Some(call("Limit", a));
     }
-    if let Some(r) = strip(t, &["taylor series of", "taylor series", "maclaurin series of", "power series of", "series of", "series expansion of", "series"]) {
+    if let Some(r) = strip(t, &["taylor series of", "taylor series for", "taylor series", "taylor expansion of", "maclaurin series of", "maclaurin series for", "maclaurin series", "power series of", "power series for", "series of", "series for", "series expansion of", "series"]) {
         let (r, n) = match cut(r, &[" to order ", " order ", " up to order "]) {
-            Some((a, b)) => (a, tri!(m(b)).as_i64().unwrap_or(5)),
+            Some((a, b)) => match tri!(m(b)).as_i64() {
+                Some(n @ 0..) => (a, n),
+                _ => return Some(Err("Give the order as a whole number".into())),
+            },
             None => (r, 6),
         };
-        let (r, p) = match cut(r, &[" at ", " around ", " about "]) {
-            Some((a, b)) => (a, tri!(m(b.rsplit('=').next().unwrap()))),
-            None => (r, i(0)),
+        let (r, p) = match cut(r, &[" at ", " around ", " about ", " centered at "]) {
+            Some((a, b)) => (a, Some(b)),
+            None => (r, None),
         };
-        let f0 = tri!(m(r));
+        let f0 = tri!(formula(r));
         let x = tri!(var_or(&f0, None));
-        return Some(call("Series", vec![f0, Expr::list(vec![x, p, i(n)])]));
+        let p = p.map_or(Ok(i(0)), |p| place(p, &f0, &x));
+        return Some(call("Series", vec![f0, Expr::list(vec![x, tri!(p), i(n)])]));
     }
-    if let Some(r) = strip(t, &["sum of", "sum", "product of", "product"]) {
-        let h = if lo.starts_with("sum") { "Sum" } else { "Product" };
-        if let Some((body, spec)) = cut(r, &[" for ", " from ", " as "]) {
-            let spec = spec.trim_start_matches("from ").replace(" from ", "=").replace(" to ", ",").replace("..", ",");
-            if let (Some((v, rng)), body) = (spec.split_once('='), tri!(m(body))) {
-                if let Some((a, b)) = rng.split_once(',') {
-                    return Some(call(h, vec![body, Expr::list(vec![tri!(m(v)), tri!(m(a)), tri!(m(b))])]));
-                }
-            }
-            return Some(Err("Write sums like: sum of 1/k^2 for k = 1 to infinity".into()));
-        }
-        return Some(call(if h == "Sum" { "Total" } else { "Apply" }, if h == "Sum" { vec![tri!(list_of(r))] } else { vec![s("Times"), tri!(list_of(r))] }));
+    if let Some(r) = strip(t, &["sum of", "sum", "sum_", "summation of", "∑", "product of", "product", "product_", "∏"]) {
+        let h = if lo.starts_with("sum") || lo.starts_with('∑') { "Sum" } else { "Product" };
+        return Some(total(h, r));
     }
-    if let Some(r) = strip(t, &["tangent line to", "tangent line of", "tangent to", "tangent line"]) {
+    if let Some(r) = strip(t, &["tangent line to", "tangent line of", "tangent to", "tangent line", "equation of the tangent line to", "equation of tangent line to", "equation of the tangent to", "line to"]) {
         let Some((a, b)) = cut(r, &[" at "]) else { return Some(Err("Say where, as in: tangent line to x^2 at x = 3".into())) };
-        let f0 = tri!(m(a.trim_start_matches("y =").trim_start_matches("y=")));
+        let f0 = tri!(formula(a));
         let x = tri!(var_or(&f0, None));
-        let p = tri!(m(b.rsplit('=').next().unwrap()));
+        let p = tri!(place(b, &f0, &x));
         return Some(call("TangentLine", vec![f0, x, p]));
     }
+    // ----- lines and points -----
+    for (p, h) in [("slope between", 0), ("slope of the line through", 0), ("slope of the line between", 0), ("slope through", 0), ("distance between", 1), ("distance from", 1), ("midpoint of", 2), ("midpoint between", 2)] {
+        let Some(r) = strip(t, &[p]).filter(|r| r.contains('(')) else { continue };
+        let ps: Vec<Expr> = tri!(split_top(&swap(&swap(r, "the points", ""), " to ", ", "), true).iter().map(|p| m(p)).collect::<Result<_, _>>());
+        let [Some([a, b]), Some([c, d])] = [0, 1].map(|k| ps.get(k).and_then(|p| p.args_of("List"))) else { return Some(Err("Give two points, as in distance between (1, 2) and (4, 6)".into())) };
+        let less = |a: &Expr, b: &Expr| raw("Plus", a, raw("Times", &i(-1), b.clone()));
+        let (dx, dy) = (less(c, a), less(d, b));
+        let half = |a: &Expr, b: &Expr| raw("Times", &q(1, 2), raw("Plus", a, b.clone()));
+        return Some(Ok(Request::Math(match h {
+            0 => raw("Times", &dy, raw("Power", &dx, i(-1))),
+            1 => Expr::call("Sqrt", vec![raw("Plus", &raw("Power", &dx, i(2)), raw("Power", &dy, i(2)))]),
+            _ => Expr::list(vec![half(a, c), half(b, d)]),
+        })));
+    }
+    if let Some(r) = strip(t, &["slope of", "slope of the line", "slope of the curve", "gradient of the line"]) {
+        if find(r, "at").is_some() {
+            return Some(deriv(r, 1));
+        }
+        let f0 = tri!(formula(r));
+        let x = tri!(var_or(&f0, None));
+        if sp::coeffs(&sp::expand(&f0), &x).is_none_or(|c| c.len() > 2) {
+            return Some(Err("The slope of a curve depends on the point. Say where, as in: slope of x^2 at x = 3".into()));
+        }
+        return Some(call("D", vec![f0, x]));
+    }
+    if let Some(r) = strip(t, &["y intercept of", "y-intercept of", "y intercept", "y-intercept"]) {
+        let f0 = tri!(formula(r));
+        return Some(Ok(Request::Math(f0.subst_raw(&tri!(var_or(&f0, None)), &i(0)))));
+    }
+    if let Some(r) = strip(t, &["x intercept of", "x-intercept of", "x intercepts of", "x-intercepts of", "x-intercepts", "x intercepts"]) {
+        let f0 = tri!(formula(r));
+        let x = tri!(var_or(&f0, None));
+        return Some(call("Solve", vec![raw("Equal", &f0, i(0)), x]));
+    }
     // ----- equations -----
-    if let Some(r) = strip(t, &["solve", "solve for", "solutions of", "solutions to", "roots of", "zeros of", "zeroes of", "solve the equation", "solve the system"]) {
-        // solve for x: ...
-        let (r, vars) = if lo.starts_with("solve for ") {
-            match r.split_once([':', ' ']) {
-                Some((v, rest)) => (rest.trim().to_string(), Some(v.to_string())),
-                None => (r.to_string(), None),
-            }
-        } else {
-            match cut(r, &[" for "]) {
-                Some((a, b)) => (a.to_string(), Some(b.to_string())),
-                None => (r.to_string(), None),
-            }
-        };
-        let parts: Vec<String> = r.trim_matches(['{', '}']).replace(" and ", ",").replace(';', ",").split(',').map(|p| p.trim().to_string()).filter(|p| !p.is_empty()).collect();
-        let eqs: Vec<Expr> = tri!(parts.iter().map(|p| m(p)).collect::<Result<Vec<_>, _>>());
-        let whole = if eqs.len() == 1 { eqs[0].clone() } else { Expr::list(eqs.clone()) };
-        if let Some(r) = ode(&whole) {
-            return Some(r);
-        }
-        let ineq = |e: &Expr| matches!(e.head_name(), Some("Less" | "Greater" | "LessEqual" | "GreaterEqual"));
-        let vs = match vars {
-            Some(v) => tri!(list_of(&v)),
-            None if eqs.len() == 1 => Expr::list(vec![tri!(var_or(&eqs[0], None))]),
-            None => Expr::list(whole.variables()),
-        };
-        let one = vs.args().len() == 1;
-        let vs = if one { vs.args()[0].clone() } else { vs };
-        if eqs.len() == 1 && ineq(&eqs[0]) {
-            return Some(call("Reduce", vec![whole, vs]));
-        }
-        let eq0 = |e: &Expr| if e.head_name() == Some("Equal") { e.clone() } else { Expr::call("Equal", vec![e.clone(), i(0)]) };
-        let whole = if eqs.len() == 1 { eq0(&whole) } else { whole };
-        return Some(call("Solve", vec![whole, vs]));
+    if let Some(r) = strip(t, &["solve", "solve for", "solutions of", "solutions to", "solution of", "solution to", "roots of", "zeros of", "zeroes of", "roots", "solve the equation", "solve equation", "solve the equations", "solve the system", "solve the system of equations", "solve system",
+        "solve the quadratic equation", "solve the quadratic", "solve the inequality", "solve the following", "solve simultaneously"]) {
+        return Some(solve(r, lo.starts_with("solve for "), !lo.starts_with("solve")));
+    }
+    // find x if 2x + 3 = 7
+    let seps = [" if ", " when ", " where ", " given that ", " given ", " such that ", " so that ", " in ", ": "];
+    if let Some((v, eq)) = cut_first(t, &seps).filter(|(v, eq)| split_top(v, true).iter().all(|v| v.chars().count() == 1 && v.starts_with(char::is_alphabetic)) && eq.contains(['=', '<', '>', '≤', '≥'])) {
+        return Some(solve(&format!("{eq} for {v}"), false, false));
     }
     // ----- plots -----
-    if let Some(r) = strip(t, &["plot", "graph", "graph of", "plot of", "draw", "sketch"]) {
-        let r = r.replace(" between ", " from ");
-        let (body, range) = match cut(&r, &[" from ", " for "]) {
-            Some((a, b)) => match cut_first(b, &[" to ", " and "]) {
-                Some((p, q)) => (a.to_string(), Some((tri!(m(p.rsplit('=').next().unwrap())), tri!(m(q))))),
-                None => (a.to_string(), None),
-            },
-            None => (r.clone(), None),
+    if let Some(r) = strip(t, &["plot", "graph", "graph of", "plot of", "draw", "sketch", "draw the graph of", "sketch the graph of"]) {
+        let (body, lims, named) = match cut(r, &[" for "]).filter(|(_, b)| !b.contains(['<', '>'])) {
+            Some((a, b)) => tri!(range(&format!("{a} from {}", strip(b, &["from"]).unwrap_or(&b.replacen(" from ", " = ", 1))))),
+            None => tri!(range(r)),
         };
-        let fs = tri!(list_of(&body));
-        let strip_y = |e: &Expr| match e.args_of("Equal") {
-            Some([l, r]) if l.is_sym("y") || l.head_name().is_some_and(|h| h.len() == 1) => r.clone(),
-            _ => e.clone(),
-        };
-        let fs: Vec<Expr> = fs.args().iter().map(strip_y).collect();
-        let x = fs.iter().find_map(main_var).unwrap_or(s("x"));
-        let (a, b) = range.unwrap_or((i(-10), i(10)));
+        let items = tri!(list_of(&body));
+        let mut fs = vec![];
+        for e in items.args() {
+            fs.push(match e.args_of("Equal") {
+                Some([l, r]) if l.is_sym("y") && !r.contains(l) || l.args().len() == 1 && l.head_name().is_some_and(|h| h.len() == 1) => r.clone(),
+                _ if e.any(&mut |t| matches!(t.head_name(), Some("Equal" | "Less" | "Greater" | "LessEqual" | "GreaterEqual"))) => return Some(Err("I can plot curves written as y = f(x). Solve for y first, as in solve x + 2y = 4 for y".into())),
+                _ => e.clone(),
+            });
+        }
+        let x = named.or_else(|| fs.iter().find_map(main_var)).unwrap_or(s("x"));
+        if let Some(v) = fs.iter().flat_map(|f| f.variables()).find(|v| *v != x) {
+            return Some(Err(format!("I can only plot functions of one variable, and this has both {x} and {v}")));
+        }
+        let (a, b) = lims.unwrap_or((i(-10), i(10)));
         let g = if fs.len() == 1 { fs[0].clone() } else { Expr::list(fs) };
         return Some(call("Plot", vec![g, Expr::list(vec![x, a, b])]));
     }
     // ----- algebra -----
     for (ps, h) in [
-        (&["prime factorization of", "prime factors of", "factorize", "factorise", "factor"][..], "Factor"),
-        (&["expand"], "Expand"),
-        (&["simplify", "reduce"], "Simplify"),
-        (&["partial fractions of", "partial fraction decomposition of", "partial fractions"], "Apart"),
+        (&["prime factorization of", "prime factorisation of", "prime factors of", "factorize", "factorise", "factor", "factor completely", "factor fully", "factorise fully", "factorize completely", "factorization of"][..], "Factor"),
+        (&["expand", "expand and simplify", "expand fully", "multiply out"], "Expand"),
+        (&["simplify", "reduce", "simplify fully", "simplify completely"], "Simplify"),
+        (&["partial fractions of", "partial fraction decomposition of", "partial fraction decomposition", "partial fractions"], "Apart"),
     ] {
         if let Some(r) = strip(t, ps) {
             let e = tri!(m(r));
@@ -381,12 +1053,12 @@ fn english(t: &str) -> Option<Res> {
             return Some(call(v, vec![e]));
         }
     }
-    if let Some(r) = strip(t, &["domain of"]) {
-        return Some(call("FunctionDomain", vec![tri!(m(r))]));
+    if let Some(r) = strip(t, &["domain of", "domain"]) {
+        return Some(call("FunctionDomain", vec![tri!(formula(r))]));
     }
     for (ps, h) in [
         (&["determinant of", "det of", "determinant"][..], "Det"),
-        (&["inverse of", "inverse", "invert"], "Inverse"),
+        (&["inverse of", "inverse", "invert", "inverse matrix of", "inverse of the matrix"], "Inverse"),
         (&["eigenvalues of", "eigenvalues"], "Eigenvalues"),
         (&["eigenvectors of", "eigenvectors"], "Eigenvectors"),
         (&["rank of"], "MatrixRank"),
@@ -394,65 +1066,334 @@ fn english(t: &str) -> Option<Res> {
         (&["transpose of", "transpose"], "Transpose"),
         (&["trace of"], "Tr"),
         (&["null space of", "kernel of"], "NullSpace"),
-        (&["mean of", "average of"], "Mean"),
-        (&["median of"], "Median"),
+    ] {
+        if let Some(r) = strip(t, ps).filter(|r| !r.starts_with("sin") && !r.starts_with("cos") && !r.starts_with("tan")) {
+            let l = tri!(m(strip(r, &["the matrix", "matrix"]).unwrap_or(r)).map_err(|e| topic(t).unwrap_or(e)));
+            if !l.args_of("List").is_some_and(|r| r.iter().all(|r| r.args_of("List").is_some())) {
+                return Some(Err(topic(t).unwrap_or("Write a matrix as {{1, 2}, {3, 4}}".into())));
+            }
+            return Some(call(h, vec![l]));
+        }
+    }
+    for (ps, h) in [
+        (&["mean of", "average of", "mean", "arithmetic mean of"][..], "Mean"),
+        (&["median of", "median"], "Median"),
         (&["variance of"], "Variance"),
-        (&["standard deviation of"], "StandardDeviation"),
-        (&["gcd of", "greatest common divisor of", "greatest common factor of"], "GCD"),
-        (&["lcm of", "least common multiple of"], "LCM"),
-        (&["divisors of", "factors of"], "Divisors"),
+        (&["standard deviation of", "std dev of", "standard deviation"], "StandardDeviation"),
+        (&["gcd of", "greatest common divisor of", "greatest common factor of", "gcf of", "hcf of", "highest common factor of"], "GCD"),
+        (&["lcm of", "least common multiple of", "lowest common multiple of", "lcd of"], "LCM"),
+        (&["divisors of", "factors of", "all factors of"], "Divisors"),
         (&["next prime after"], "NextPrime"),
+        (&["max of", "maximum of", "largest of"], "Max"),
+        (&["min of", "minimum of", "smallest of"], "Min"),
     ] {
         if let Some(r) = strip(t, ps) {
-            let l = tri!(list_of(r));
+            let l = tri!(list_of(r).map_err(|e| topic(t).filter(|_| matches!(h, "Max" | "Min")).unwrap_or(e)));
+            let free = !l.variables().is_empty();
+            if h.starts_with(['M', 'V', 'S']) && !h.starts_with("Mi") && !h.starts_with("Max") && free && l.args().len() < 2 {
+                return Some(Err("Give a list of numbers, as in mean of 1, 2, 6".into()));
+            }
             return Some(match h {
-                "GCD" | "LCM" => call(h, l.args().to_vec()),
-                "Divisors" | "NextPrime" => call(h, l.args().to_vec()),
+                "Max" | "Min" if free || l.args().len() < 2 => Err(topic("maximum").unwrap()),
+                "Divisors" if free && l.args().len() == 1 => call("Factor", l.args().to_vec()),
+                "GCD" | "LCM" | "Divisors" | "NextPrime" | "Max" | "Min" => call(h, l.args().to_vec()),
                 _ => call(h, vec![l]),
             });
         }
     }
     if let Some(r) = strip(t, &["is"]) {
-        if let Some((a, _)) = cut(r, &[" a prime number", " a prime", " prime"]) {
+        if let Some(a) = strip_end(r, &["a prime number", "a prime", "prime", "prime number"]) {
             return Some(call("PrimeQ", vec![tri!(m(a))]));
         }
     }
-    if let Some((a, _)) = cut(t, &["th prime", "st prime", "nd prime", "rd prime"]) {
+    if let Some(a) = strip_end(t, &["th prime", "st prime", "nd prime", "rd prime", "th prime number", "st prime number", "nd prime number", "rd prime number"]).or_else(|| t.find(|c: char| !c.is_ascii_digit()).filter(|k| ["th prime", "st prime", "nd prime", "rd prime", "th prime number"].contains(&&t[*k..])).map(|k| &t[..k])) {
         if let Ok(n) = a.parse::<i64>() {
             return Some(call("Prime", vec![i(n)]));
         }
     }
-    if let Some((a, b)) = cut_first(t, &[" digits of "]) {
-        if let Ok(n) = a.trim_start_matches("first ").parse::<i64>() {
+    if let Some(r) = strip(t, &["remainder of", "remainder when"]) {
+        if let Some((a, b)) = cut(r, &[" is divided by ", " divided by ", " / "]) {
+            return Some(call("Mod", vec![tri!(m(a)), tri!(m(b))]));
+        }
+    }
+    if let Some((a, b)) = strip(t, &["quotient of"]).and_then(|r| cut(r, &[" and "])) {
+        return Some(Ok(Request::Math(raw("Times", &tri!(m(a)), raw("Power", &tri!(m(b)), i(-1))))));
+    }
+    // ----- digits, rounding, percentages -----
+    if let Some((a, b)) = cut_first(t, &[" digits of ", " decimal digits of "]) {
+        if let Ok(n) = strip(a, &["first"]).unwrap_or(a).parse::<i64>() {
             return Some(call("N", vec![tri!(m(b)), i(n)]));
         }
     }
-    if let Some((a, b)) = cut(t, &[" to "]) {
-        if let Some(n) = b.strip_suffix(" digits").or(b.strip_suffix(" decimal places")).and_then(|n| n.parse::<i64>().ok()) {
-            return Some(call("N", vec![tri!(m(a)), i(n)]));
+    let round = strip(t, &["round", "round off"]).filter(|r| !r.starts_with('('));
+    if let Some((a, p)) = cut(round.unwrap_or(t), &[" to "]).and_then(|(a, b)| Some((a, places(b)?))) {
+        let b = strip_end(a, &["rounded", "round", "correct", "rounded off", "accurate"]);
+        return Some(rounded(&tri!(m(&ungroup(b.unwrap_or(a)))), p, round.or(b).is_some()).map(Request::Math));
+    }
+    if let Some(r) = round {
+        return Some(rounded(&tri!(m(r)), Places::Step(Rat::one()), true).map(Request::Math));
+    }
+    if let Some(a) = strip_end(t, &["as a fraction", "to a fraction", "into a fraction", "as fraction", "to fraction", "in fraction form"]) {
+        return Some(m(strip(a, &["convert", "change", "turn"]).unwrap_or(a)).map(Request::Math));
+    }
+    if let Some(a) = strip_end(t, &["as a decimal", "to a decimal", "into a decimal", "as decimal", "to decimal", "in decimal form"]) {
+        return Some(call("N", vec![tri!(m(strip(a, &["convert", "change", "turn"]).unwrap_or(a))), i(10)]));
+    }
+    let hundred = |a: Expr, b: Expr| Ok(Request::Math(Expr::call("Times", vec![i(100), a, raw("Power", &b, i(-1))])));
+    if let Some(a) = strip_end(t, &["as a percent", "as a percentage", "to a percent", "to a percentage", "to percent"]) {
+        return Some(hundred(tri!(m(strip(a, &["convert"]).unwrap_or(a))), i(1)));
+    }
+    let pc = t.replace(" percent", "%");
+    for w in [" is what% of ", " is what percentage of "] {
+        if let Some((a, b)) = cut_first(&pc, &[w]) {
+            return Some(hundred(tri!(m(a)), tri!(m(b))));
         }
     }
-    if let Some((a, b)) = cut_first(t, &["% of ", " percent of "]) {
-        return Some(Ok(Request::Math(times(vec![tri!(m(a)), q(1, 100), tri!(m(b))]))));
+    if let Some((b, a)) = strip(&pc, &["what% of", "what percentage of", "percentage of"]).and_then(|r| cut(r, &[" is "])) {
+        return Some(hundred(tri!(m(a)), tri!(m(b))));
+    }
+    if let Some((a, b)) = strip(&pc, &["% change from", "% increase from", "% decrease from", "percentage change from", "percentage increase from", "percentage decrease from"]).or_else(|| strip(t, &["percent change from", "percent increase from", "percent decrease from"])).and_then(|r| cut(r, &[" to "])) {
+        let (a, b) = (tri!(m(a)), tri!(m(b)));
+        return Some(hundred(if lo.contains("decrease") { raw("Plus", &a, raw("Times", &i(-1), b)) } else { raw("Plus", &b, raw("Times", &i(-1), a.clone())) }, a));
+    }
+    if let Some((a, b)) = strip_end(&pc, &["% of what", "% of what number"]).and_then(|r| cut(r, &[" is "])) {
+        return Some(hundred(tri!(m(a)), tri!(m(b))));
+    }
+    let share = |p: Expr| raw("Times", &p, q(1, 100));
+    if let Some((a, b)) = cut_first(&pc, &["% off of ", "% off ", "% of "]) {
+        let (p, b) = (share(tri!(m(a))), tri!(m(b)));
+        let p = if pc.contains("% off") { raw("Plus", &i(1), raw("Times", &i(-1), p)) } else { p };
+        return Some(Ok(Request::Math(raw("Times", &p, b))));
+    }
+    if let Some((a, b)) = pc.strip_suffix('%').and_then(|r| cut(r, &[" by "])) {
+        let up = [("increase", 1), ("decrease", -1)].iter().find_map(|(w, n)| strip(a, &[w]).or_else(|| strip_end(a, &[&format!("{w}d")])).map(|r| (r, *n)));
+        if let Some((a, n)) = up {
+            return Some(Ok(Request::Math(raw("Times", &tri!(m(a)), raw("Plus", &i(1), raw("Times", &i(n), share(tri!(m(b)))))))));
+        }
     }
     // ----- units and constants -----
-    let u = strip(t, &["convert"]).unwrap_or(t);
+    let u = strip(t, &["convert", "change"]).unwrap_or(t);
+    let turn = |e: Expr, h: &str| if h == "rad" { e } else { Expr::call("Times", vec![e, i(180), raw("Power", &s("Pi"), i(-1))]) };
+    if let Some(a) = strip_end(u, &["to radians", "in radians", "into radians", "to rad", "in rad"]) {
+        if strip_end(a, &["degrees", "degree", "deg"]).is_some() || a.ends_with('°') || a.ends_with("deg") {
+            return Some(m(a).map(|e| Request::Math(turn(e, "rad"))));
+        }
+    }
+    if let Some(a) = strip_end(u, &["to degrees", "in degrees", "into degrees"]) {
+        if let Some(a) = strip_end(a, &["radians", "radian", "rad"]) {
+            return Some(m(a).map(|e| Request::Math(turn(e, "deg"))));
+        }
+        let e = tri!(m(a));
+        if e.head_name().is_some_and(|h| h.starts_with("Arc")) {
+            return Some(Ok(Request::Math(turn(e, "deg"))));
+        }
+        return Some(Err("Put the degrees beside the angle, as in sin(30 degrees), or write 2 radians to degrees".into()));
+    }
+    // how many feet in 2 miles
+    if let Some((b, a)) = strip(t, &["how many"]).and_then(|r| cut_first(r, &[" are there in ", " are in ", " is in ", " in ", " are ", " is "])) {
+        let a = strip(a, &["a", "an", "one"]).unwrap_or(a);
+        let k = a.find(|c: char| !(c.is_ascii_digit() || ".,/ ".contains(c))).unwrap_or(a.len());
+        let v = if a[..k].trim().is_empty() { Some(Rat::one()) } else { Rat::parse(&a[..k].trim().replace(',', "")) };
+        return Some(match (v, units::convert(&Rat::one(), &a[k..], b)) {
+            (Some(v), Some(_)) => Ok(Request::Convert(v, a[k..].trim().into(), b.into())),
+            _ => Err(topic(t).unwrap_or(format!("I don't know how to convert {a} to {b}"))),
+        });
+    }
     if let Some((a, b)) = cut(u, &[" to ", " in ", " into ", " as "]) {
         let k = a.find(|c: char| !(c.is_ascii_digit() || ".,-/ ".contains(c))).unwrap_or(a.len());
         let (n, from) = (a[..k].trim().replace(',', ""), a[k..].trim());
         let v = if n.is_empty() { Some(Rat::one()) } else { Rat::parse(&n) };
-        if let (Some(v), Some(_)) = (v, crate::units::convert(&Rat::one(), from, b)) {
+        if let (Some(v), Some(_)) = (v, units::convert(&Rat::one(), from, b)) {
             return Some(Ok(Request::Convert(v, from.into(), b.into())));
         }
-        if crate::units::constant(a).is_some() {
+        if units::constant(a).is_some() {
             return Some(Ok(Request::Constant(a.into(), Some(b.into()))));
         }
         if lo.starts_with("convert") {
-            return Some(Err(format!("I don't know how to convert {a} to {b}")));
+            return Some(Err(topic(t).unwrap_or(format!("I don't know how to convert {a} to {b}"))));
         }
     }
-    if crate::units::constant(t).is_some() {
+    if units::constant(t).is_some() {
         return Some(Ok(Request::Constant(t.into(), None)));
     }
+    // ----- x^2 + 1 at x = 3 -----
+    if let Some((a, b)) = cut_first(t, &[" at ", " when ", " where ", " for ", " if "]) {
+        let mut e = tri!(formula(a));
+        for p in split_top(b, true) {
+            let (x, v) = match p.split_once('=') {
+                Some((x, v)) => (tri!(m(x)), tri!(m(v))),
+                None if e.variables().len() == 1 && find(t, "at").is_some() => (e.variables()[0].clone(), tri!(m(&p))),
+                None => return Some(Err("Say which variable takes that value, as in x^2 at x = 3".into())),
+            };
+            if x.as_sym().is_none() || !e.contains(&x) || !v.variables().is_empty() {
+                return Some(Err(format!("I can only substitute a number for a variable in {e}")));
+            }
+            e = e.subst_raw(&x, &v);
+        }
+        return Some(Ok(Request::Math(e)));
+    }
+    // ----- two equations without "solve" -----
+    let parts = split_top(&ungroup(t), true);
+    if parts.len() > 1 && parts.iter().all(|p| p.contains('=')) {
+        return Some(solve(t, false, false));
+    }
     None
+}
+
+/// Sums and products over a range or a list.
+fn total(h: &str, r: &str) -> Res {
+    let r = strip(r, &["of", "the"]).unwrap_or(r).trim();
+    let r = strip(r, &["the"]).unwrap_or(r);
+    const HOW: &str = "Write sums like: sum of 1/k^2 for k = 1 to infinity";
+    if r.is_empty() {
+        return Err(HOW.into());
+    }
+    let over = |body: &str, spec: &str| -> Res {
+        // k = 1 to 10, k from 1 to 10, 1 to 10
+        let spec = strip(spec, &["from", "for", "as"]).unwrap_or(spec).replacen(" from ", "=", 1).replace("..", " to ");
+        let (v, rng) = spec.split_once('=').map_or((None, &spec[..]), |(v, r)| (Some(v), r));
+        let (a, b) = cut_first(rng, &[" to "]).ok_or(HOW)?;
+        let (a, b) = (m(a)?, m(b)?);
+        let body = m(body)?;
+        let v = match (v, &body.variables()[..]) {
+            (Some(v), _) => m(v)?,
+            (None, [v]) if !a.contains(v) && !b.contains(v) => v.clone(),
+            _ => return Err(HOW.into()),
+        };
+        if v.as_sym().is_none() || [&a, &b].iter().any(|e| e.contains(&v)) {
+            return Err(HOW.into());
+        }
+        call(h, vec![body, Expr::list(vec![v, a, b])])
+    };
+    // sum_{k=1}^{10} k^2
+    if let Some(u) = r.strip_prefix('_').or(Some(r).filter(|r| r.starts_with('{') && r.contains("}^"))) {
+        let k = if u.starts_with(['{', '(']) { group(u) } else { u.find('^') }.ok_or(HOW)?;
+        let w = u[k..].strip_prefix('^').ok_or(HOW)?;
+        let j = if w.starts_with(['{', '(']) { group(w) } else { w.find(' ') }.ok_or(HOW)?;
+        let bare = |t: &str| t.trim_matches(['{', '}', '(', ')']).to_string();
+        return over(&w[j..], &format!("{} to {}", bare(&u[..k]), bare(&w[..j])));
+    }
+    if r.starts_with("from ") || r.starts_with("for ") {
+        let (spec, body) = cut_first(r, &[" of "]).ok_or(HOW)?;
+        return over(body, spec);
+    }
+    // the first 100 odd numbers, the integers from 1 to 100, 1 to 100
+    let shapes = [("positive integers", "k"), ("natural numbers", "k"), ("counting numbers", "k"), ("whole numbers", "k"), ("integers", "k"), ("numbers", "k"), ("odd numbers", "2k-1"), ("even numbers", "2k"), ("squares", "k^2"), ("square numbers", "k^2"), ("cubes", "k^3")];
+    if let Some(u) = strip(r, &["first"]) {
+        if let Some((n, body)) = shapes.iter().find_map(|(w, b)| strip_end(u, &[w]).filter(|n| !n.contains(' ')).map(|n| (n, b))) {
+            return over(body, &format!("k = 1 to {n}"));
+        }
+    }
+    if let Some(u) = strip(r, &["integers from", "numbers from", "whole numbers from", "natural numbers from", "all integers from", "all numbers from", "integers between"]) {
+        return over("k", &format!("k = {}", u.replacen(" and ", " to ", 1)));
+    }
+    if let Some((body, spec)) = cut(r, &[" for ", " from ", " as "]) {
+        let (body, spec) = match cut(body, &[" for "]) {
+            // k^2 for k from 1 to n
+            Some((b, v)) => (b, format!("{v} = {spec}")),
+            None => (body, spec.to_string()),
+        };
+        return over(body, &spec);
+    }
+    if let Some((a, b)) = cut(r, &[" to "]).filter(|_| !r.contains(',')) {
+        // k = 1 to 10 of k^2, or 1 to 100
+        return match cut_first(r, &[" of "]) {
+            Some((spec, body)) => over(body, spec),
+            None if a.contains('=') => Err(HOW.into()),
+            None => over("k", &format!("k = {a} to {b}")),
+        };
+    }
+    let l = list_of(r)?;
+    if l.args().len() < 2 && !l.variables().is_empty() {
+        return Err(HOW.into());
+    }
+    if h == "Sum" { call("Total", vec![l]) } else { call("Apply", vec![s("Times"), l]) }
+}
+/// "x^2 = 4", "x + y = 3, x - y = 1 for x and y", "for x: x^2 = 4".
+fn solve(r: &str, named: bool, roots: bool) -> Res {
+    let r = method(r, true).map_or(r, |r| r.trim_start_matches([':', ' ', ',']));
+    let r = strip(r, &["the equation", "the equations", "the system", "equation", ":"]).unwrap_or(r);
+    if r.is_empty() {
+        return Err("Solve what? Try, for example, solve x^2 = 4".into());
+    }
+    if ["over the reals", "over the real numbers", "over the integers", "in the reals", "in the interval", "on the interval"].iter().any(|w| find(r, w).is_some()) {
+        return Err("The reader can't restrict solutions to a set or an interval yet. Leave the restriction out and pick from the full list".into());
+    }
+    let r = ungroup(r);
+    let r = strip(&r, &["for"]).filter(|_| !named).map_or(&r[..], |t| t);
+    let (r, vars) = if named {
+        // for x: ..., for x in ..., for x and y in ...
+        let (v, rest) = r.split_once(':').or_else(|| cut_first(r, &[" in ", " if ", " when ", " given ", " where "])).or_else(|| r.split_once(' ')).ok_or("Solve what? Try, for example, solve x^2 = 4 for x")?;
+        (rest.trim(), Some(v.trim()))
+    } else {
+        cut(r, &[" for "]).map_or((r, None), |(a, b)| (a, Some(b)))
+    };
+    let eqs: Vec<Expr> = split_top(r.trim_matches(['{', '}']), true).iter().map(|p| if roots { formula(p).or_else(|_| m(p)) } else { m(p) }).collect::<Result<_, _>>()?;
+    if eqs.is_empty() {
+        return Err("Solve what? Try, for example, solve x^2 = 4".into());
+    }
+    let whole = if eqs.len() == 1 { eqs[0].clone() } else { Expr::list(eqs.clone()) };
+    let all = whole.variables();
+    let vs = match vars {
+        Some(v) => list_of(v)?,
+        None if eqs.len() > 1 => Expr::list(all.clone()),
+        None if all.len() > 1 && !all.contains(&s("x")) => return Err(format!("Say which variable to solve for, as in solve {r} for {}", all[0])),
+        None => Expr::list(vec![main_var(&whole).ok_or("There is no variable to solve for. To compare two numbers, leave out “solve”")?]),
+    };
+    if vs.args().is_empty() {
+        return Err("Solve for which variable? Try, for example, solve for x: x^2 = 4".into());
+    }
+    if let Some(v) = vs.args().iter().find(|v| v.as_sym().is_none()) {
+        return Err(format!("{v} is not a variable. Quod can't restrict solutions to a range yet; it lists them all"));
+    }
+    if let Some(v) = vs.args().iter().find(|v| !all.contains(v)) {
+        return Err(format!("{v} doesn't appear in what you want to solve"));
+    }
+    let vs = if vs.args().len() == 1 { vs.args()[0].clone() } else { vs };
+    let ineq = |e: &Expr| matches!(e.head_name(), Some("Less" | "Greater" | "LessEqual" | "GreaterEqual" | "And"));
+    if eqs.len() == 1 && ineq(&eqs[0]) {
+        return call("Reduce", vec![whole, vs]);
+    }
+    let whole = if eqs.len() == 1 && whole.args_of("Equal").is_none() { raw("Equal", &whole, i(0)) } else { whole };
+    call("Solve", vec![whole, vs])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn read(q: &str) -> String {
+        match interpret(q) {
+            Ok(Request::Math(e)) => e.to_string(),
+            Ok(Request::Convert(v, a, b)) => format!("{} {a} -> {b}", Expr::rat(v)),
+            Ok(Request::Constant(a, _)) => a,
+            Err(e) => format!("refused: {e}"),
+        }
+    }
+    #[test]
+    fn readings() {
+        for (q, want) in [
+            ("Please find the derivative of xe^x, show your work!", "D[x*E^x, x]"),
+            ("5!", "5!"),
+            ("d/dθ sin θ", "D[Sin[θ], θ]"),
+            ("dy/dx + 2y = 0, y(0) = 3", "DSolve[{Derivative[1][y][x] + 2*y[x] == 0, y[0] == 3}, y, x]"),
+            ("integrate x^2 from x = 0 to x = 2", "Integrate[x^2, {x, 0, 2}]"),
+            ("log base 2 of 8", "Log[2, 8]"),
+            ("tan 45° + 1", "Tan[45*(Pi/180)] + 1"),
+            ("round 2.345 to 2 decimal places", "Floor[469*100/200 + 1/2]/100"),
+            ("solve for x and y: x + y = 1,000, x - y = 2", "Solve[{x + y == 1000, x - y == 2}, {x, y}]"),
+            ("how many feet are in 2 miles", "2 miles -> feet"),
+        ] {
+            assert_eq!(read(q), want, "{q}");
+        }
+        for q in ["this is not maths", "integrate the show", "y' = z', y(0) = 1", ": V = l", "solve x^2 = 4 quickly", "x^2 % 3", "mean of 1,500 and 2"] {
+            assert!(read(q).starts_with("refused"), "{q} was read as {}", read(q));
+        }
+    }
+    #[test]
+    fn notes_for_the_answer() {
+        assert!(wants_steps("solve 2x = 6 step by step") && !wants_steps("solve 2x = 6"));
+        assert_eq!(remarks("log 100").len(), 1);
+        assert_eq!(remarks("sin 30").len(), 1);
+        assert!(remarks("sin 30 degrees").is_empty() && remarks("ln 100").is_empty());
+    }
 }
