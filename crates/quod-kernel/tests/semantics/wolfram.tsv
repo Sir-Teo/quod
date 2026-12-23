@@ -64,6 +64,12 @@ def_own_delayed		{x + 1, 3}	r:=x+1	{r,Block[{x=2},r]}
 def_same_twice		1	f[x_,y_]:=1	f[a_,b_]:=1	Length[DownValues[f]]
 def_literal_head		3	f[g[x_]]:=x	f[g[3]]
 def_zero_args		{0, f[1]}	f[]:=0	{f[],f[1]}
+def_spec_seq		{a, b, c}	f[x___]:=a	f[x_]:=b	f[x_,y__]:=c	{f[],f[1],f[1,2]}
+def_spec_unrelated		a	f[0,y__]:=a	f[x_,y_]:=b	f[0,1]
+def_spec_optional		{b, a}	f[x_,y_:5]:=a	f[x_]:=b	{f[1],f[1,2]}
+def_spec_options		{b, a}	f[x_,OptionsPattern[]]:=a	f[x_]:=b	{f[1],f[1,c->2]}
+def_spec_heads		{a, b}	f[x__]:=b	f[x__Integer]:=a	{f[1,2],f[1,c]}
+def_spec_repeat		{a, a}	f[x_,y_]:=b	f[x_,x_]:=a	{f[1,1],f[c,c]}
 # Increment and the like
 in_post		{3, 4}	x=3	{x++,x}
 in_pre		{4, 4}	x=3	{++x,x}
