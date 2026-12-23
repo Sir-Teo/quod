@@ -27,6 +27,9 @@ pub mod attr {
     /// Without this, or `NUMERIC`, a result says what it takes for granted about calls in the arguments that are only
     /// open because a test could not be decided.
     pub const GENERIC: u32 = 1 << 20;
+    /// A call that stayed as it is stands for a value that is not known yet, usually a list: `Range[n]`. Functions that look
+    /// at the parts of a value leave it alone; it is not a list with the one element `n`.
+    pub const STANDS: u32 = 1 << 21;
     pub const PROTECTED: u32 = 512;
     pub const LOCKED: u32 = 1024;
     /// Does more than give a value: assigns, or leaves a loop or a function. Whether such a call runs matters to what

@@ -2,7 +2,7 @@
 use crate::assume::facts::{Assumptions, Truth};
 use crate::prov::{given, Basis, Cond, Prov, Why};
 use crate::record::Step;
-use crate::registry::Registry;
+use crate::registry::{attr, Registry};
 use crate::{Kernel, Kind, Refusal};
 use quod_expr::{sym, Expr, Node, Source, Sym};
 use quod_num::work;
@@ -214,11 +214,12 @@ impl<'k> Cx<'k> {
     pub fn is_built_in(&self, s: Sym) -> bool {
         quod_expr::is_constant_sym(s) || self.st().reg.as_ref().is_some_and(|r| r.get(s).is_some())
     }
-    /// A name that the user has given no value, or an `If`, `Which` or `Switch` that could not be decided: nothing is known about it, not even
-    /// that it has no parts. It may stand for a list, so a function that looks at the parts of its argument leaves such a
-    /// call as it is.
+    /// A name that the user has given no value, an `If`, `Which` or `Switch` that could not be decided, or a call such as
+    /// `Cases[x, _]`: nothing is known about it, not even that it has no parts. It may stand for a list, so a function that
+    /// looks at the parts of its argument leaves such a call as it is.
     pub fn is_open(&self, e: &Expr) -> bool {
-        e.as_sym().is_some_and(|s| !self.is_built_in(s)) || e.head_sym().is_some_and(is_branch)
+        let stands = |s| is_branch(s) || self.st().reg.as_ref().and_then(|r| r.get(s)).is_some_and(|f| f.attrs & attr::STANDS != 0);
+        e.as_sym().is_some_and(|s| !self.is_built_in(s)) || e.head_sym().is_some_and(stands)
     }
     /// Charge work. One unit is about one 64-bit multiplication.
     pub fn spend(&self, n: u64) -> R<()> {
