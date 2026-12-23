@@ -154,6 +154,9 @@ fn tidy1(e: Expr) -> Expr {
         ("Log", [x]) if x.is_sym("E") => n(1),
         ("Log", [x]) if x.as_rat().is_some_and(|r| r.num().is_one()) => neg(&Expr::call("Log", vec![Expr::int(x.as_rat().unwrap().den().clone())])),
         ("ArcSin" | "ArcTan", [x]) if inverse_trig(name, x).is_some() => inverse_trig(name, x).unwrap(),
+        ("Erfc", [x]) if x.is_int(0) => n(1),
+        ("Abs", [x]) if x.as_rat().is_some() => Expr::rat(x.as_rat().unwrap().abs()),
+        ("ArcCos", [x]) if x.is_int(0) || inverse_trig("ArcSin", x).is_some() => sub(&mul(&Expr::frac(1, 2), &sym("Pi")), &tidy(&call("ArcSin", &[x]))),
         ("Sin" | "Sinh" | "ArcTan" | "ArcSin" | "Tan" | "Erf" | "Tanh" | "ArcTanh" | "ArcSinh", [x]) if x.is_int(0) => n(0),
         ("Cos" | "Cosh" | "BesselJ0", [x]) if x.is_int(0) => n(1),
         ("Sin", [x]) if odd_arg(x) => neg(&call("Sin", &[&neg(x)])),
@@ -195,6 +198,11 @@ fn tidy1(e: Expr) -> Expr {
             }
             mul(&Expr::rat(c), &sqrt(&sym("Pi")))
         }
+        ("HarmonicNumber", [x, r @ ..]) if r.len() < 2 && x.as_i64().is_some_and(|k| (0..=200).contains(&k)) && r.iter().all(|m| m.as_i64().is_some_and(|m| (1..=20).contains(&m))) => {
+            let m = r.first().map_or(1, |m| m.as_i64().unwrap());
+            Expr::rat((1..=x.as_i64().unwrap()).fold(Rat::zero(), |s, i| s + Rat::from(i).pow(-m)))
+        }
+        ("Pochhammer", [_, y]) if y.is_int(0) => n(1),
         ("Binomial", [_, y]) if y.is_int(0) => n(1),
         ("Binomial", [x, y]) if x.as_i64().is_some_and(|k| (0..=400).contains(&k)) && y.as_i64().is_some() => {
             Expr::int(binomial(x.as_i64().unwrap(), y.as_i64().unwrap()))

@@ -8,6 +8,7 @@ use crate::rf::{with_budget, Ctx, RF};
 use crate::rsolve::CFinite;
 use crate::util::{self, call, div, exp, mul, n as int, pow, powi, sub, sym};
 use quod_expr::Expr;
+use quod_num::Rat;
 
 fn factors(e: &Expr) -> Vec<Expr> {
     e.args_of("Times").map_or(vec![e.clone()], |v| v.to_vec())
@@ -70,6 +71,47 @@ fn image(ctx: &mut Ctx, x: &Expr, n: &Expr) -> Option<Image> {
             out.radii.extend(i.radii);
         }
         return Some(out);
+    }
+    // named sequences with known generating functions
+    if let Some(i) = fs.iter().position(|f| matches!(f.head_name(), Some("Fibonacci" | "LucasL" | "HarmonicNumber")) && f.args().len() == 1) {
+        let mut g = fs.clone();
+        let h = g.remove(i);
+        // powers lam^n rescale z
+        let (pw, g): (Vec<Expr>, Vec<Expr>) = g.into_iter().partition(|f| f.contains(n));
+        let (mut lam, mut c0) = (RF::from(1), RF::from(1));
+        for f in pw {
+            let [b, e] = f.args_of("Power")? else { return None };
+            let e = util::expand(e);
+            let k = util::subst(&e, n, &int(0));
+            let a = util::tidy(&div(&util::expand(&sub(&e, &k)), n)).as_i64()?;
+            if b.contains(n) {
+                return None;
+            }
+            let b = ctx.read(b, &[])?;
+            lam = lam.mul(&b.powi(a)?);
+            c0 = c0.mul(&b.powi(k.as_i64()?)?);
+        }
+        let zl = z.div(&lam)?;
+        let c = ctx.read(&util::product(g), &[n])?.mul(&c0);
+        let k = step_at(&util::neg(&h.args()[0]), &util::neg(n))?.as_i64().filter(|k| k.abs() <= 200)?;
+        if c.has_var(ctx.index(n)) {
+            return None;
+        }
+        if h.head_name() == Some("HarmonicNumber") {
+            if k != 0 {
+                return None;
+            }
+            let l = call("Log", &[&ctx.expr(&zl.div(&zl.sub(&RF::from(1)))?)]);
+            return Some(Image { parts: vec![(l, c.mul(&zl).div(&zl.sub(&RF::from(1)))?)], radii: vec![util::tidy(&call("Abs", &[&ctx.expr(&lam)]))] });
+        }
+        // f(k), f(k + 1) start the recurrence f(n+2) = f(n+1) + f(n)
+        let (mut a, mut b): (RF, RF) = if h.head_name() == Some("Fibonacci") { (0.into(), 1.into()) } else { (2.into(), 1.into()) };
+        for _ in 0..k.abs() {
+            (a, b) = if k > 0 { (b.clone(), a.add(&b)) } else { (b.sub(&a), a) };
+        }
+        let den = zl.mul(&zl).sub(&zl).sub(&RF::from(1));
+        let num = zl.mul(&a.mul(&zl).add(&b).sub(&a));
+        return Some(Image { parts: vec![(int(1), num.div(&den)?.mul(&c))], radii: vec![util::tidy(&mul(&call("Abs", &[&ctx.expr(&lam)]), &util::add(&Expr::frac(1, 2), &mul(&Expr::frac(1, 2), &util::sqrt(&int(5))))))] });
     }
     // powers lam^n, one 1/n!, the rest a quasi-polynomial
     let (mut lam, mut fact, mut rest) = (RF::from(1), false, vec![]);
@@ -179,6 +221,24 @@ fn coefficients(r: &RF, count: usize) -> Option<Vec<RF>> {
         out.push(v.mul(&inv));
     }
     Some(out)
+}
+/// sum of f(n) for n from 0 to infinity as the transform at z = 1, with the radii that
+/// must be below 1.
+pub(crate) fn value_at_one(f: &Expr, n: &Expr) -> Option<(Expr, Vec<Expr>)> {
+    let z = sym("z$");
+    let mut ctx = Ctx::new(&[&z]);
+    let (mut v, mut radii) = (RF::from(0), vec![]);
+    for x in terms(&util::tidy(f)) {
+        let i = image(&mut ctx, &x, n)?;
+        for (e, r) in i.parts {
+            if !e.is_int(1) {
+                return None;
+            }
+            v = v.add(&r);
+        }
+        radii.extend(i.radii);
+    }
+    Some((ctx.expr(&v.at(0, &Rat::one())?), radii))
 }
 /// ZTransform[f, n, z].
 pub fn ztransform(f: &Expr, n: &Expr, z: &Expr) -> Outcome {

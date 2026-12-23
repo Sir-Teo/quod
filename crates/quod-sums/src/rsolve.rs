@@ -549,6 +549,12 @@ fn first_order(r: &mut Recurrence, a: &Expr, n: &Expr) -> Result<Outcome, String
                 parts.push(util::expand(&mul(&y, &d)));
             }
             None => {
+                // harmonic numbers and other sums known in closed form
+                let o = crate::sums::difference(&util::tidy(&uk), &k, &int(s), &sub(n, &int(1)));
+                if let Some(v) = o.and_then(|o| Some((o.status, o.value?))).filter(|o| o.0 == crate::outcome::Status::Exact).map(|o| o.1).filter(|v| !v.contains(&k)) {
+                    parts.push(util::expand(&mul(&y, &v)));
+                    continue;
+                }
                 closed = false;
                 let i = Expr::call("K", vec![int(1)]);
                 let sum = Expr::call("Sum", vec![util::subst(&uk, &k, &i), Expr::list(vec![i, int(s), sub(n, &int(1))])]);
@@ -561,7 +567,12 @@ fn first_order(r: &mut Recurrence, a: &Expr, n: &Expr) -> Result<Outcome, String
     if let Some(x) = &st {
         let mut v = x.1[0].clone();
         for m in s..s + 6 {
-            if closed && values_at(&e, n, &mut r.ctx, m).is_some_and(|w| w != v) {
+            let close = |a: &RF, b: &RF, ctx: &Ctx| {
+                let e = Expr::list(vec![ctx.expr(a), ctx.expr(b)]);
+                let env = crate::pieces::samples(&e, &[]);
+                crate::num::eval(&e.args()[0], &env).zip(crate::num::eval(&e.args()[1], &env)).is_none_or(|(a, b)| crate::num::close(a, b, 1e-9))
+            };
+            if closed && values_at(&e, n, &mut r.ctx, m).is_some_and(|w| w != v && !close(&w, &v, &r.ctx)) {
                 return Err("internal check failed: the solution does not reproduce the sequence".into());
             }
             let g = r.rhs.clone().iter().try_fold(RF::from(0), |t, g| Some(t.add(&values_at(g, n, &mut r.ctx, m)?)));

@@ -13,6 +13,8 @@ use crate::closed::from_ratio;
 use crate::hyper::{gosper, petkovsek, slopes, zeilberger, Fac, Term, Value, K, N};
 use crate::rf::{con, linear_roots, with_budget, Ctx, RF};
 use crate::util::{self, n as int};
+use crate::num;
+use crate::outcome::Outcome;
 use quod_expr::Expr;
 use quod_num::Rat;
 use quod_poly::Poly;
@@ -399,6 +401,51 @@ pub fn prove_sum(f: &Expr, k: &Expr, lo: &Expr, hi: &Expr, n: &Expr) -> Result<S
 /// Wilf-Zeilberger method applied to the claim.
 pub fn prove_identity(f: &Expr, k: &Expr, lo: &Expr, hi: &Expr, n: &Expr, claim: &Expr) -> Result<SumProof, String> {
     with_budget(FUEL, || search(f, k, lo, hi, n, Some(claim))).unwrap_or(Err("this identity needs more work than the budget allows".into()))
+}
+/// Decide a claimed closed form: True with the proof in the notes, or False with a value of
+/// n where it fails.
+pub fn outcome(f: &Expr, k: &Expr, lo: &Expr, hi: &Expr, n: &Expr, claim: &Expr) -> Outcome {
+    let read = format!("whether the sum of {f} for {k} from {lo} to {hi} equals {claim} for every whole {n}");
+    if k.as_sym().is_none() || k == n || [lo, hi, claim].iter().any(|e| e.contains(k)) {
+        return Outcome::refused("the summation index must be a symbol that appears only in the summand").read(read);
+    }
+    match prove_identity(f, k, lo, hi, n, claim) {
+        Ok(p) => {
+            let mut o = Outcome::exact(Expr::bool(true), "both sides satisfy the same recurrence, certified by a telescoping identity that was checked by substitution, and they agree at the starting values")
+                .when([Expr::call("Element", vec![n.clone(), util::sym("Integers")]), Expr::call("GreaterEqual", vec![n.clone(), util::n(p.first)])])
+                .note(format!("certificate R({n}, {k}) = {}: with G = R times the summand, G({k} + 1) - G({k}) is the recurrence applied to the summand", p.certificate));
+            o.notes.extend(p.verify().unwrap_or_default());
+            o.read(read)
+        }
+        Err(e) => {
+            for m in 0..=8 {
+                if let Some((a, b)) = at_point(f, k, lo, hi, n, claim, m) {
+                    if !num::close(a, b, 1e-9) {
+                        return Outcome::exact(Expr::bool(false), format!("at {n} = {m} the sum is {} but the claimed form is {}", shown(a), shown(b))).read(read);
+                    }
+                }
+            }
+            Outcome::refused(format!("the identity was neither proved nor refuted: {e}")).read(read)
+        }
+    }
+}
+fn shown(c: num::C) -> String {
+    let r = (c.0 * 1e9).round() / 1e9;
+    if c.1.abs() < 1e-12 { format!("{r}") } else { format!("{r} + {} I", c.1) }
+}
+/// Both sides at n = m by plain addition.
+fn at_point(f: &Expr, k: &Expr, lo: &Expr, hi: &Expr, n: &Expr, claim: &Expr, m: i64) -> Option<(num::C, num::C)> {
+    let env = crate::pieces::samples(&Expr::list(vec![f.clone(), claim.clone()]), &[n, k]);
+    let at = |e: &Expr| util::subst(e, n, &util::n(m));
+    let whole = |e: &Expr| num::eval(&at(e), &env).filter(|c| c.1 == 0.0 && (c.0 - c.0.round()).abs() < 1e-12).map(|c| c.0 as i64);
+    let (a, b) = (whole(lo)?, whole(hi)?);
+    if b - a > 2000 {
+        return None;
+    }
+    let g = at(f);
+    let s = (a..=b).try_fold(num::C::re(0.0), |s, i| Some(s + num::eval(&util::subst(&g, k, &util::n(i)), &env)?))?;
+    let c = num::eval(&at(claim), &env)?;
+    (s.0.is_finite() && c.0.is_finite()).then_some((s, c))
 }
 fn search(f: &Expr, k: &Expr, lo: &Expr, hi: &Expr, n: &Expr, claim: Option<&Expr>) -> Result<SumProof, String> {
     let (f, lo, hi) = (util::tidy(f), util::tidy(lo), util::tidy(hi));

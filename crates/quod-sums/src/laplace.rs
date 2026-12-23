@@ -1,6 +1,6 @@
 //! Laplace transforms, F(s) = integral of f(t) e^(-s t) for t from 0 to infinity, their
 //! inverses, and linear initial value problems solved with them.
-use crate::apart::{apart, Piece};
+use crate::apart::{apart, split, Piece};
 use crate::num::{self, C};
 use crate::outcome::Outcome;
 use crate::pieces::{self, samples};
@@ -107,7 +107,11 @@ fn image(e: &Expr, t: &Expr, s: &Expr) -> Result<Image, String> {
                 continue;
             }
             let i = image(&util::subst(&g, t, &add(t, &c)), t, s)?;
-            push(Image { f: mul(&exp(&neg(&mul(&c, s))), &i.f), above: i.above, conds: i.conds });
+            let mut conds = i.conds;
+            if v.is_none() {
+                conds.push(call("GreaterEqual", &[&c, &int(0)]));
+            }
+            push(Image { f: mul(&exp(&neg(&mul(&c, s))), &i.f), above: i.above, conds });
             continue;
         }
         if let Some(i) = fs.iter().position(|f| f.head_name() == Some("DiracDelta")) {
@@ -118,7 +122,8 @@ fn image(e: &Expr, t: &Expr, s: &Expr) -> Result<Image, String> {
             let mut g = fs.clone();
             g.remove(i);
             let v = util::subst(&util::product(g), t, &c);
-            push(Image { f: mul(&v, &exp(&neg(&mul(&c, s)))), above: vec![], conds: vec![] });
+            let conds = if number(&c).is_none() { vec![call("GreaterEqual", &[&c, &int(0)])] } else { vec![] };
+            push(Image { f: mul(&v, &exp(&neg(&mul(&c, s)))), above: vec![], conds });
             continue;
         }
         if let Some(i) = fs.iter().position(|f| f.base_exp() == (t.clone(), int(-1))) {
@@ -410,8 +415,14 @@ fn inverse_piece(ctx: &Ctx, p: &Piece, sv: usize, t: &Expr) -> Option<Expr> {
         f = f.lin(&wi, &d, &k.mul(&wi).neg());
     }
     let r = f.lin(&n0.div(&lm)?, &g, &n1.div(&lm)?);
-    let negative = w.constant().map_or(w.n.lead().is_some_and(|x| x.1.is_neg()), |c| c.is_neg());
-    let om = crate::sums::root_of(&ctx.expr(&if negative { w.neg() } else { w.clone() })).0;
+    // square roots inside w can make it a plain number
+    let w = ctx.clone().read(&ctx.expr(&w), &[]).unwrap_or(w);
+    let negative = match w.constant() {
+        Some(c) => c.is_neg(),
+        None if ctx.expr(&w).variables().is_empty() => num::eval(&ctx.expr(&w), &[]).is_some_and(|c| c.0 < 0.0),
+        None => w.n.lead().is_some_and(|x| x.1.is_neg()),
+    };
+    let om = crate::sums::root_of(&util::tidy(&util::expand(&ctx.expr(&if negative { w.neg() } else { w.clone() })))).0;
     let ot = mul(&om, t);
     let (cs, sn) = if negative { ("Cosh", "Sinh") } else { ("Cos", "Sin") };
     let poly = |v: &[RF]| util::sum(v.iter().enumerate().map(|(i, c)| mul(&ctx.expr(c), &powi(t, i as i64))).collect());
@@ -472,6 +483,8 @@ fn expand_exps(f: &Expr, s: &Expr) -> Expr {
 }
 fn inverse_rational(r: &RF, ctx: &Ctx, sv: usize, t: &Expr) -> Option<Expr> {
     let (quo, ps) = apart(r, sv)?;
+    let ctx = &mut ctx.clone();
+    let ps: Vec<Piece> = ps.into_iter().flat_map(|p| split(ctx, p, sv)).collect();
     let mut v = vec![];
     for (i, c) in quo.iter().enumerate().filter(|x| !x.1.is_zero()) {
         let d = Expr::sym("DiracDelta");

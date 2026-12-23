@@ -4,7 +4,7 @@
 //! f(t) = 1/Sqrt[2 Pi] * integral of F(w) E^(-I w t). `fourier_with` gives the family
 //! Sqrt[|b|/(2 Pi)^(1-a)] * integral of f(t) E^(I b w t); (0, 1) is the default and
 //! (0, -2 Pi) is the one common in signal processing.
-use crate::apart::apart;
+use crate::apart::{apart, split, Piece};
 use crate::num::{self, C};
 use crate::outcome::Outcome;
 use crate::pieces::{cut, samples, Segment};
@@ -28,7 +28,8 @@ struct Work {
     /// Finished parts: impulses and table entries.
     extra: Vec<Expr>,
     conds: Vec<Expr>,
-    notes: Vec<String>,
+    /// Real poles of single terms.
+    poles: Vec<Expr>,
 }
 fn factors(e: &Expr) -> Vec<Expr> {
     e.args_of("Times").map_or(vec![e.clone()], |v| v.to_vec())
@@ -173,6 +174,7 @@ impl Work {
             return Err("no rule for this product".into());
         }
         let (quo, ps) = apart(r, tv).ok_or("partial fractions failed")?;
+        let ps: Vec<Piece> = ps.into_iter().flat_map(|p| split(&mut self.ctx, p, tv)).collect();
         let whole = Segment { lo: None, hi: None, f: int(0) };
         for (i, c) in quo.iter().enumerate().filter(|c| !c.1.is_zero()) {
             self.segment(&whole, &ExpTerm { c: x.c.mul(&Cx::real(c.clone())), p: RF::from(i as i64), l: x.l.clone() })?;
@@ -185,7 +187,7 @@ impl Work {
                 // principal value: integral of e^(i w t)/(t+a)^m = i Pi Sign[w] (i w)^(m-1)/(m-1)! e^(-i a w)
                 let k = Cx::i().powi(m).unwrap().mul(&Cx::real(w.powi(m - 1).unwrap().mul(&c).mul(&Rat::from(Int::factorial(m as u64 - 1)).recip().into())));
                 self.push(half_pi(), call("Sign", &[&we]), k.mul(&x.c), a.neg().mul(&w));
-                self.notes.push("the function has a pole on the real line; the integral is taken as a principal value there".into());
+                self.poles.push(self.ctx.expr(&a.neg()));
                 continue;
             }
             if q.q.degree(tv) != 2 {
@@ -195,7 +197,8 @@ impl Work {
             let l: RF = co[2].clone().into();
             let u = RF::from(co[1].clone()).div(&l).unwrap().mul(&Rat::frac(-1, 2).into());
             let v2 = RF::from(co[0].clone()).div(&l).unwrap().sub(&u.mul(&u));
-            let ve = self.ctx.expr(&v2);
+            // square roots inside can make it a plain number
+            let ve = util::tidy(&util::expand(&self.ctx.expr(&v2)));
             match sign(&ve) {
                 Some(1) => {}
                 _ => return Err("the denominator has irrational real zeros".into()),
@@ -421,14 +424,18 @@ fn has_impulse(e: &Expr) -> bool {
     e.any(&mut |x| x.is_sym("DiracDelta"))
 }
 /// Integral over the line by half-periods, with repeated averaging of the partial sums.
-fn numeric(f: &Expr, t: &Expr, w0: f64, env: &[(Expr, C)]) -> Option<C> {
+/// `off` moves the path off the real axis; the mean over +off and -off is the principal value.
+fn numeric(f: &Expr, t: &Expr, w0: f64, env: &[(Expr, C)], off: f64) -> Option<C> {
     let parts = cut(f, t, None, None).ok()?.parts;
     let cuts: Vec<f64> = parts.iter().filter_map(|p| p.hi.as_ref().and_then(|h| num::eval(h, env)).map(|c| c.0)).collect();
+    if off != 0.0 && !cuts.is_empty() {
+        return None;
+    }
     let g = |x: f64| {
         let mut e = env.to_vec();
-        e.push((t.clone(), C::re(x)));
+        e.push((t.clone(), C(x, off)));
         let i = cuts.iter().filter(|c| **c < x).count();
-        Some(num::eval(&parts[i].f, &e)? * C(0.0, w0 * x).exp())
+        Some(num::eval(&parts[i].f, &e)? * C(-w0 * off, w0 * x).exp())
     };
     let step = PI / w0.abs();
     let mut total = C::re(0.0);
@@ -459,7 +466,7 @@ fn numeric(f: &Expr, t: &Expr, w0: f64, env: &[(Expr, C)]) -> Option<C> {
     }
     Some(total.scale(1.0 / (2.0 * PI).sqrt()))
 }
-fn check(f: &Expr, v: &Expr, t: &Expr, w: &Expr, conds: &[Expr]) -> Option<bool> {
+fn check(f: &Expr, v: &Expr, t: &Expr, w: &Expr, conds: &[Expr], principal: bool) -> Option<bool> {
     if has_impulse(f) || f.variables().len() > 4 {
         return None;
     }
@@ -471,11 +478,16 @@ fn check(f: &Expr, v: &Expr, t: &Expr, w: &Expr, conds: &[Expr]) -> Option<bool>
     }
     let mut seen = false;
     for w0 in [1.17, -0.69] {
-        let Some(got) = numeric(f, t, w0, &env) else { continue };
+        // another complex pole closer than the shift would spoil one of the two paths
+        let shifts: &[f64] = if principal { &[0.3, 0.1] } else { &[0.0] };
+        let got: Vec<C> = shifts.iter().filter_map(|h| numeric(f, t, w0, &env, *h).zip(numeric(f, t, w0, &env, -h)).map(|(a, b)| (a + b).scale(0.5))).collect();
+        if got.is_empty() {
+            continue;
+        }
         env.push((w.clone(), C::re(w0)));
         let want = num::eval(&v, &env)?;
         env.pop();
-        if !num::close(got, want, 1e-5) {
+        if !got.iter().any(|g| num::close(*g, want, 1e-5)) {
             return Some(false);
         }
         seen = true;
@@ -502,13 +514,13 @@ pub fn fourier(f: &Expr, t: &Expr, w: &Expr) -> Outcome {
         return Outcome::refused(e).read(read);
     }
     let r = with_budget(20_000_000, || {
-        let mut k = Work { ctx: Ctx::new(&[w]), waves: vec![], extra: vec![], conds: vec![], notes: vec![] };
+        let mut k = Work { ctx: Ctx::new(&[w]), waves: vec![], extra: vec![], conds: vec![], poles: vec![] };
         k.run(f, t).map(|_| {
             let e = k.expr();
-            (e, k.conds, k.notes)
+            (e, k.conds, k.poles)
         })
     });
-    let (v, conds, notes) = match r {
+    let (v, conds, poles) = match r {
         None => return Outcome::refused("this transform needs more work than the budget allows").read(read),
         Some(Err(e)) => return Outcome::refused(e).read(read),
         Some(Ok(x)) => x,
@@ -517,16 +529,26 @@ pub fn fourier(f: &Expr, t: &Expr, w: &Expr) -> Outcome {
     if has_impulse(&v) {
         o.reason = "each piece was integrated by an exact rule, in the sense of distributions where the function does not decay".into();
     }
-    match check(f, &v, t, w, &conds) {
+    // poles of single terms may cancel in the whole function
+    let env = samples(f, &[t]);
+    let real = |p: &Expr| {
+        let at = |h: f64| {
+            let x = num::eval(p, &env)?.0 + h;
+            num::eval(f, &[&env[..], &[(t.clone(), C::re(x))]].concat()).map(|v| v.abs())
+        };
+        !at(1e-3).zip(at(1e-4)).is_some_and(|(a, b)| b < 2.0 * a + 1.0)
+    };
+    let principal = poles.iter().any(real);
+    match check(f, &v, t, w, &conds, principal) {
         Some(true) => o = o.note("cross-check: integrating numerically gives the same value"),
         Some(false) => return Outcome::refused("internal check failed: numerical integration disagrees with the rule-based result").read(read),
         None => {}
     }
     let mut seen: Vec<Expr> = vec![];
     conds.into_iter().for_each(|c| if !seen.contains(&c) { seen.push(c) });
-    let mut nn: Vec<String> = vec![];
-    notes.into_iter().for_each(|c| if !nn.contains(&c) { nn.push(c) });
-    o.notes.extend(nn);
+    if principal {
+        o = o.note("the function has a pole on the real line; the integral is taken as a principal value there");
+    }
     o.when(seen).read(read)
 }
 /// InverseFourierTransform[F, w, t]: the forward transform at -t.

@@ -1,5 +1,5 @@
 //! Finite and infinite sums, with the reason each answer can be trusted.
-use crate::apart::{apart, quadratic_tail, tail, zeta, Piece};
+use crate::apart::{apart, tail, zeta, Piece};
 use crate::asym::{convergence, power_series, Kind};
 use crate::hyper::{growth, gosper, slopes, Fac, Growth, Term, K};
 use crate::num::{self, C};
@@ -124,6 +124,12 @@ fn finite(f: &Expr, k: &Expr, lo: &Expr, hi: &Expr) -> Outcome {
         if b < a {
             return Outcome::exact(int(0), "the range is empty");
         }
+        // a short formula is better than a long list of sines
+        if b - a >= 8 {
+            if let Some(o) = waves(f, k, lo, hi) {
+                return o;
+            }
+        }
         if b - a <= 2000 {
             if let Some(e) = direct(f, k, a, b) {
                 return Outcome::exact(e, format!("all {} terms were added exactly", b - a + 1));
@@ -133,6 +139,9 @@ fn finite(f: &Expr, k: &Expr, lo: &Expr, hi: &Expr) -> Outcome {
             return o;
         }
         return Outcome::refused("these terms could not be added exactly");
+    }
+    if let Some(o) = waves(f, k, lo, hi).or_else(|| logarithms(f, k, lo, hi)) {
+        return o;
     }
     let vars = hi.variables();
     let Some(n) = vars.iter().find(|v| *v != k).or(lo.variables().iter().find(|v| *v != k)).cloned() else {
@@ -151,13 +160,23 @@ fn finite(f: &Expr, k: &Expr, lo: &Expr, hi: &Expr) -> Outcome {
     }
     match proof {
         Ok(p) => {
+            // the recurrence may be proved only from a later n on; check the first ones directly
+            let d = p.recurrence.len() - 1;
+            let holds = |m: i64| {
+                let at = |e: &Expr| util::subst(e, &n, &int(m));
+                let v: Option<Vec<Expr>> = p.recurrence.iter().enumerate().map(|(i, c)| Some(mul(&at(c), p.initial.get((m - p.first) as usize + i)?))).collect();
+                v.is_some_and(|v| Ctx::new(&[]).read(&sub(&util::sum(v), &at(&p.boundary)), &[]).is_some_and(|r| r.is_zero()) && !at(&p.recurrence[d]).is_int(0))
+            };
+            if !(p.first..p.from).all(holds) {
+                return proof_notes(&p, Outcome::refused("a recurrence was proved, but it does not reach back to the first values, so no single formula is given"));
+            }
             let a = sym("a");
             let at = |i: i64| Expr::apply(a.clone(), vec![add(&n, &int(i))]);
             let lhs = util::sum(p.recurrence.iter().enumerate().map(|(i, c)| mul(c, &at(i as i64))).collect());
             let mut eqs = vec![util::eq(&lhs, &p.boundary)];
             eqs.extend(p.initial.iter().take(p.recurrence.len().max(2) - 1).enumerate().map(|(i, v)| util::eq(&Expr::apply(a.clone(), vec![int(p.first + i as i64)]), v)));
             let sys = Expr::list(eqs);
-            if p.from <= p.first {
+            {
                 let o = crate::rsolve::rsolve(&sys, &a, &n);
                 if let (Status::Exact, Some(v)) = (o.status, &o.value) {
                     if !v.any(&mut |x| matches!(x.head_name(), Some("Sum" | "Product"))) {
@@ -171,8 +190,113 @@ fn finite(f: &Expr, k: &Expr, lo: &Expr, hi: &Expr) -> Outcome {
         Err(e) => Outcome::refused(format!("no closed form was found: {e}")),
     }
 }
+/// Sum of c Cos[b k + d] or c Sin[b k + d]: twice the sine of b/2 times a term telescopes.
+fn waves(f: &Expr, k: &Expr, lo: &Expr, hi: &Expr) -> Option<Outcome> {
+    let mut out = vec![];
+    let mut conds: Vec<Expr> = vec![];
+    for t in f.args_of("Plus").map_or(vec![f.clone()], |v| v.to_vec()) {
+        let (w, c): (Vec<Expr>, Vec<Expr>) = t.args_of("Times").map_or(vec![t.clone()], |v| v.to_vec()).into_iter().partition(|x| x.contains(k));
+        let [w] = &w[..] else { return None };
+        let (h @ ("Sin" | "Cos"), [x]) = (w.head_name()?, w.args()) else { return None };
+        let d = util::subst(x, k, &int(0));
+        let b = div(&util::expand(&sub(x, &d)), k);
+        if b.contains(k) || b.is_int(0) {
+            return None;
+        }
+        let half = |e: &Expr| util::expand(&mul(&Expr::frac(1, 2), e));
+        let s = call("Sin", &[&half(&b)]);
+        if s.is_int(0) {
+            return None;
+        }
+        let count = add(&sub(hi, lo), &int(1));
+        let mid = add(&half(&mul(&b, &add(lo, hi))), &d);
+        out.push(util::product(c.into_iter().chain([call("Sin", &[&half(&mul(&b, &count))]), call(h, &[&mid]), powi(&s, -1)]).collect()));
+        let ne = call("Unequal", &[&s, &int(0)]);
+        if !b.variables().is_empty() && !conds.contains(&ne) {
+            conds.push(ne);
+        }
+    }
+    let mut o = Outcome::exact(util::sum(out), "multiplying each term by 2 Sin[b/2] turns it into a difference of neighbouring sines or cosines, so the sum telescopes");
+    if hi.as_i64().is_none() || lo.as_i64().is_none() {
+        conds.push(call("GreaterEqual", &[hi, &sub(lo, &int(1))]));
+    }
+    o.conditions = conds;
+    Some(o)
+}
+/// Sum of c Log[r(k)] with a rational r > 0: the logarithm of a product.
+fn logarithms(f: &Expr, k: &Expr, lo: &Expr, hi: &Expr) -> Option<Outcome> {
+    let (w, c): (Vec<Expr>, Vec<Expr>) = f.args_of("Times").map_or(vec![f.clone()], |v| v.to_vec()).into_iter().partition(|x| x.contains(k));
+    let [w] = &w[..] else { return None };
+    let [x] = w.args_of("Log")? else { return None };
+    let l = lo.as_i64()?;
+    let n = hi.as_sym().map(|_| hi.clone())?;
+    let mut ctx = Ctx::new(&[&n]);
+    let r = ctx.read(&util::subst(x, k, &n), &[&n])?;
+    if r.nvars() > 1 {
+        return None;
+    }
+    // positive for whole k >= lo: no sign change after lo, and positive there
+    let roots: Vec<f64> = [&r.n, &r.d].iter().filter(|p| p.has_var(0)).flat_map(|p| num::roots(&p.coeffs(0).iter().map(|c| c.as_constant().unwrap().to_f64()).collect::<Vec<_>>())).filter(|z| z.1.abs() < 1e-9).map(|z| z.0).collect();
+    if roots.iter().any(|z| *z > l as f64 - 1e-9) || !(crate::rf::horner(&r.n, &l.into()) / crate::rf::horner(&r.d, &l.into()) > Rat::zero()) {
+        return None;
+    }
+    // P(n + 1)/P(n) = r(n + 1), P(l) = r(l)
+    let ratio = Fac::from_rf(&r).shift(0, 1);
+    let start = Term::one().times(&r.at(0, &l.into())?).eval(0, 0)?;
+    let p = util::tidy(&combine_terms(&crate::closed::from_ratio(&ctx, &ratio, l, &start)?, &n));
+    Some(Outcome::exact(util::product(c.into_iter().chain([call("Log", &[&p])]).collect()), "a sum of logarithms is the logarithm of the product, and the product was found from the ratio of its neighbours").when([call("Element", &[&n, &sym("Integers")]), call("GreaterEqual", &[&n, &int(l)])]))
+}
+/// Fourier series that sum to polynomials or a logarithm on 0 <= x <= 2 Pi.
+fn trigonometric(f: &Expr, k: &Expr, lo: i64) -> Option<Outcome> {
+    let (w, c): (Vec<Expr>, Vec<Expr>) = f.args_of("Times").map_or(vec![f.clone()], |v| v.to_vec()).into_iter().partition(|x| x.contains(k));
+    if lo != 1 {
+        return None;
+    }
+    let i = w.iter().position(|x| matches!(x.head_name(), Some("Sin" | "Cos")))?;
+    let sine = w[i].head_name() == Some("Sin");
+    let x = div(&util::expand(&w[i].args()[0]), k);
+    let rest = util::product(w.iter().enumerate().filter(|x| x.0 != i).map(|x| x.1.clone()).collect());
+    let m = Some(rest.base_exp()).filter(|b| b.0 == *k)?.1.as_i64().map(|m| -m).filter(|m| (1..=12).contains(m))?;
+    if x.contains(k) {
+        return None;
+    }
+    let two_pi = mul(&int(2), &sym("Pi"));
+    // bring a number into [0, 2 Pi]
+    let x = match num::eval(&x, &[]) {
+        Some(v) if x.variables().is_empty() => sub(&x, &mul(&two_pi, &int((v.0 / (2.0 * std::f64::consts::PI)).floor() as i64))),
+        _ => x,
+    };
+    let strict = m == 1;
+    let v = if sine == (m % 2 != 0) {
+        // Bernoulli polynomial of x/(2 Pi)
+        let mut b = vec![Rat::one()];
+        for i in 1..=m {
+            let s = (0..i).fold(Rat::zero(), |s, j| s + Rat::from(util::binomial(i + 1, j)) * &b[j as usize]);
+            b.push(-s / Rat::from(i + 1));
+        }
+        let y = div(&x, &two_pi);
+        let poly = util::sum((0..=m).map(|j| mul(&Expr::rat(Rat::from(util::binomial(m, j)) * &b[(m - j) as usize]), &powi(&y, j))).collect());
+        let sg = if (m / 2 + sine as i64) % 2 == 0 { -1 } else { 1 };
+        let sg = if sine { if (m / 2) % 2 == 0 { -1 } else { 1 } } else { sg };
+        let c = Expr::rat(Rat::from(sg) / (Rat::from(2) * Rat::from(Int::factorial(m as u64))));
+        util::expand(&util::product(vec![c, powi(&two_pi, m), poly]))
+    } else if m == 1 {
+        // -Log[2 - 2 Cos[x]]/2
+        mul(&Expr::frac(-1, 2), &call("Log", &[&sub(&int(2), &mul(&int(2), &call("Cos", &[&x])))]))
+    } else {
+        return None;
+    };
+    let mut o = Outcome::exact(util::product(c.into_iter().chain([v]).collect()), "it is the Fourier series of a Bernoulli polynomial or of the logarithm of a sine, known in closed form on one period");
+    if !x.variables().is_empty() {
+        let h = if strict { "Less" } else { "LessEqual" };
+        o = o.when([call(h, &[&int(0), &x, &two_pi])]);
+    } else if strict && x.is_int(0) {
+        return None;
+    }
+    Some(o)
+}
 /// F(hi + 1) - F(lo) for an antidifference that is finite on the whole range.
-fn difference(f: &Expr, k: &Expr, lo: &Expr, hi: &Expr) -> Option<Outcome> {
+pub(crate) fn difference(f: &Expr, k: &Expr, lo: &Expr, hi: &Expr) -> Option<Outcome> {
     // terms must be finite: only accept denominators nonzero for whole k >= lo
     let mut ctx = context(k);
     if let Some(r) = ctx.read(f, &[k]) {
@@ -196,6 +320,8 @@ fn difference(f: &Expr, k: &Expr, lo: &Expr, hi: &Expr) -> Option<Outcome> {
     let mut o = Outcome::exact(v, why).note(format!("antidifference: {big}"));
     if hi.as_i64().is_none() {
         o = o.when([call("GreaterEqual", &[hi, &sub(lo, &int(1))])]);
+    } else if lo.as_i64().is_none() {
+        o = o.when([call("LessEqual", &[lo, &add(hi, &int(1))])]);
     }
     Some(o)
 }
@@ -441,13 +567,46 @@ fn infinite(f: &Expr, k: &Expr, lo: &Expr, hi: &Expr) -> Outcome {
         for n in &params {
             if let Ok(p) = prove_sum(f, k, lo, hi, n) {
                 if let Some(c) = &p.closed {
+                    // a formula for every value of the parameter is better, as (1 + x)^a
+                    if params.len() > 1 {
+                        let o = converging(f, k, lo, l, &params);
+                        if o.status == Status::Exact && !o.value.as_ref().is_some_and(|v| v.any(&mut |x| x.head_name() == Some("HypergeometricPFQ"))) {
+                            return o;
+                        }
+                    }
                     let c = combine_terms(c, n);
                     return proof_notes(&p, Outcome::exact(c, "the terms vanish beyond a point, and the finite sum was proved by telescoping")).when([call("Element", &[n, &sym("Integers")]), call("GreaterEqual", &[n, &int(p.first)])]);
                 }
             }
         }
     }
-    // convergence first
+    if let Some(o) = trigonometric(f, k, l) {
+        return o;
+    }
+    if f.any(&mut |x| matches!(x.head_name(), Some("Sin" | "Cos" | "Fibonacci" | "LucasL"))) {
+        // sum of f(k + lo) from the Z-transform at 1
+        if let Some((v, radii)) = crate::ztransform::value_at_one(&util::subst(f, k, &add(k, lo)), k) {
+            let size: Vec<Option<f64>> = radii.iter().map(|r| if r.variables().is_empty() { num::eval(r, &[]).map(|c| c.0) } else { None }).collect();
+            if size.iter().all(|s| s.is_none_or(|s| s < 1.0 - 1e-12)) {
+                let c: Vec<Expr> = radii.iter().zip(&size).filter(|x| x.1.is_none()).map(|(r, _)| call("Less", &[r, &int(1)])).collect();
+                return Outcome::exact(v, "the generating function was found exactly and evaluated at 1, inside its region of convergence").when(c);
+            }
+            // a single Fibonacci term c r^k F(k) grows like (golden ratio r)^k
+            if let ([Some(s)], true) = (&size[..], f.args_of("Plus").is_none() && f.any(&mut |x| matches!(x.head_name(), Some("Fibonacci" | "LucasL")))) {
+                let far = |i: i64| num::eval(f, &[(k.clone(), C::re((l + i) as f64))]).map(|c| c.0.signum() as i64);
+                if let (Some(a), Some(b), true) = (far(50), far(51), *s > 1.0 + 1e-12) {
+                    let v = if a != b { sym("Indeterminate") } else if a > 0 { sym("Infinity") } else { neg(&sym("Infinity")) };
+                    return Outcome::exact(v, "the series diverges: its terms grow like a power of a number above 1");
+                }
+            }
+        }
+    }
+    converging(f, k, lo, l, &params)
+}
+/// The value of a series after its convergence has been settled.
+fn converging(f: &Expr, k: &Expr, lo: &Expr, l: i64, params: &[Expr]) -> Outcome {
+    let mut ctx = context(k);
+    let term = Term::read(&mut ctx, f);
     let mut conds: Vec<Expr> = vec![];
     let mut notes = vec![];
     let c = convergence(f, k);
@@ -597,9 +756,13 @@ fn rational_series(t: &Term, ctx: &Ctx, lo: i64) -> Option<(Expr, &'static str)>
         if !quo.is_empty() {
             return None;
         }
-        for p in &ps {
-            if p.q.degree(K) == 2 && !minus {
-                out.push(quadratic_tail(ctx, p, K, lo)?);
+        let (quad, ps): (Vec<_>, Vec<_>) = ps.iter().partition(|p| p.q.degree(K) == 2 && !minus);
+        if !quad.is_empty() {
+            out.push(crate::apart::quadratics(ctx, &quad, K, lo)?);
+        }
+        for p in ps {
+            if p.q.degree(K) == 2 {
+                out.push(crate::apart::alternating(ctx, p, K, lo)?);
                 continue;
             }
             let (a, c) = p.linear(K)?;

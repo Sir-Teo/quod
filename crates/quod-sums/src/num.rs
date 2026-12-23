@@ -302,6 +302,10 @@ pub fn eval(e: &Expr, env: &[(Expr, C)]) -> Option<C> {
                     let (p, q) = (g.powi(n as i32), s * g.powi(-n as i32));
                     C::re(if name == "LucasL" { p + q } else { (p - q) / 5f64.sqrt() })
                 }
+                ("AiryAi", 1) if x.abs() == 0.0 => C::re(0.355_028_053_887_817_24),
+                ("AiryAiPrime", 1) if x.abs() == 0.0 => C::re(-0.258_819_403_792_806_8),
+                ("AiryBi", 1) if x.abs() == 0.0 => C::re(0.614_926_627_446_000_7),
+                ("AiryBiPrime", 1) if x.abs() == 0.0 => C::re(0.448_288_357_353_826_36),
                 ("HarmonicNumber", 1) => digamma(x + one) + C::re(0.577_215_664_901_532_9),
                 ("HarmonicNumber", 2) => C::re(hurwitz(v[1].0, 1.0) - hurwitz(v[1].0, x.0 + 1.0)),
                 ("Zeta", 1) if x.1 == 0.0 && x.0 > 1.0 => C::re(hurwitz(x.0, 1.0)),

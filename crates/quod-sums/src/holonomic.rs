@@ -190,6 +190,17 @@ impl Holonomic {
             Ok([start.clone()].into_iter().chain(u.iter().enumerate().map(|(i, c)| c.mul(&Rat::frac(1, i as i64 + 1).into()))).take(k).collect())
         })
     }
+    /// y/x^k, if y vanishes to that order at 0.
+    pub fn lower(&self, k: usize, nvars: usize) -> Result<Holonomic, String> {
+        if self.series(k)?.iter().any(|c| !c.is_zero()) {
+            return Err("there is a pole at the expansion point".into());
+        }
+        let a = self.rule();
+        let mut v = vec![RF::from(0); a.len()];
+        v[0] = RF::var(0).powi(-(k as i64)).unwrap();
+        let ode = annihilate(v, nvars, |v| step(v, &a, None))?;
+        Holonomic::build(ode, |c| Ok(self.series(k + c)?.split_off(k)))
+    }
     /// y(g(x)) for rational g with g(0) = 0.
     pub fn compose(&self, g: &RF, nvars: usize) -> Result<Holonomic, String> {
         let a: Vec<RF> = self.rule().iter().map(|c| c.subst_rf(0, g)).collect::<Option<_>>().ok_or("this substitution is not possible")?;
@@ -296,8 +307,9 @@ pub struct Reader {
     x: Expr,
 }
 impl Reader {
+    /// Variable 1 is left unused: `Term` and `from_ratio` read it as a summation index.
     pub fn new(x: &Expr) -> Reader {
-        Reader { ctx: Ctx::new(&[x]), x: x.clone() }
+        Reader { ctx: Ctx::new(&[x, &sym("k$")]), x: x.clone() }
     }
     fn nv(&self) -> usize {
         self.ctx.vars.len()
@@ -348,17 +360,18 @@ impl Reader {
                     }
                 }
                 v.sort_by_key(|h| h.order());
-                if let Some(c) = (!r.has_var(0)).then_some(()) {
-                    let _ = c;
-                    if let Some(h) = v.first_mut() {
-                        *h = h.scale(&r);
-                    }
+                // a pole at 0 may cancel against zeros of the other factors
+                let k = r.d.coeffs(0).iter().take_while(|c| c.is_zero()).count();
+                let r = r.mul(&Poly::var_pow(0, k as u32).into());
+                if !r.has_var(0) {
+                    v[0] = v[0].scale(&r);
                 } else {
                     v.insert(0, self.rational(&r)?);
                 }
                 let mut it = v.into_iter();
                 let first = it.next().unwrap();
-                it.try_fold(first, |s, h| s.mul(&h, self.nv()))
+                let p = it.try_fold(first, |s, h| s.mul(&h, self.nv()))?;
+                if k == 0 { Ok(p) } else { p.lower(k, self.nv()) }
             }
             (Some("Power"), [b, k]) if b.is_sym("E") => {
                 let g = self.ctx.read(k, &[&x]).ok_or(format!("the exponent {k} must be a rational function"))?;
@@ -652,6 +665,7 @@ fn derivative_at(h: &str, d: &Expr, x: &Expr, i: usize) -> Result<Expr, String> 
         "AiryAiPrime" => Some(mul(x, &call("AiryAi", &[x]))),
         "AiryBiPrime" => Some(mul(x, &call("AiryBi", &[x]))),
         "DawsonF" => Some(sub(&int(1), &util::product(vec![int(2), x.clone(), call("DawsonF", &[x])]))),
+        "Erfc" => Some(util::product(vec![int(-2), pow(&sym("Pi"), &Expr::frac(-1, 2)), exp(&util::neg(&powi(x, 2)))])),
         "Erfi" => Some(util::product(vec![int(2), pow(&sym("Pi"), &Expr::frac(-1, 2)), exp(&powi(x, 2))])),
         "SinIntegral" => Some(div(&call("Sin", &[x]), x)),
         "SinhIntegral" => Some(div(&call("Sinh", &[x]), x)),
@@ -888,19 +902,55 @@ pub fn power_series(f: &Expr, x: &Expr, n: &Expr) -> Outcome {
     if n.as_sym().is_none() || n == x || f.contains(n) {
         return Outcome::refused("the index must be a new symbol").read(read);
     }
-    let r = with_budget(30_000_000, || {
+    let r = with_budget(30_000_000, || -> Result<(Expr, Holonomic, Rat), String> {
         let (r, h, c) = read_somewhere(f, x)?;
-        general_term(&r, &h, &c, x, n).map(|v| (v, r, h, c))
+        let v = general_term(f, &r, &h, &c, x, n)?;
+        if !v.contains(n) {
+            return Ok((v, h, c));
+        }
+        // the formula must give back the series it came from
+        let count = 14 + taylor_recurrence(&h.ode).need();
+        let u = h.series(count)?;
+        let env = crate::pieces::samples(&Expr::list(u.iter().map(|u| r.ctx.expr(u)).chain([v.clone()]).collect()), &[x, n]);
+        let mut got = vec![0.0; count];
+        for t in v.args_of("Plus").map_or(vec![v.clone()], |a| a.to_vec()) {
+            let (g, from) = match t.args_of("Sum") {
+                Some([g, l]) => (g.clone(), l.args()[1].as_i64()),
+                _ => (t, None),
+            };
+            for i in from.map_or(0..=0, |f| f..=count as i64) {
+                let g = if from.is_some() { util::subst(&g, n, &int(i)) } else { g.clone() };
+                // the exponent of x - c, from the logarithmic derivative
+                let at = |y: f64| num::eval(&g, &[&env[..], &[(x.clone(), num::C::re(c.to_f64() + y))]].concat()).map(|v| v.0);
+                let (a, b) = (at(1.0).ok_or("the formula could not be checked")?, at(2.0).ok_or("the formula could not be checked")?);
+                if a == 0.0 {
+                    continue;
+                }
+                let k = (b / a).log2().round() as usize;
+                if k < count {
+                    got[k] += a;
+                }
+            }
+        }
+        for (g, u) in got.iter().zip(&u) {
+            let w = num::eval(&r.ctx.expr(u), &env).ok_or("the formula could not be checked")?;
+            if !num::close(num::C::re(*g), w, 1e-8) {
+                return Err("internal check failed: the general term does not reproduce the series".into());
+            }
+        }
+        Ok((v, h, c))
     })
     .unwrap_or(Err("this needs more work than the budget allows".into()));
     match r {
         Err(e) => Outcome::refused(e),
-        Ok((v, _, h, c)) => {
-            let o = Outcome::exact(v, "the coefficients satisfy a recurrence derived from a differential equation for the function, and the recurrence was solved exactly");
+        Ok((v, h, c)) => {
+            let finite = !v.contains(n);
+            let o = Outcome::exact(v, "the coefficients satisfy a recurrence derived from a differential equation for the function, and the recurrence was solved exactly").note("cross-check: the formula gives back the first coefficients numerically");
             // the nearest other zero of the leading coefficient bounds the disk from below
             let lead: Option<Vec<f64>> = dense(&h.ode[h.order()]).map(|v| v.iter().map(|c| c.to_f64()).collect());
             let k = lead.as_ref().map_or(0, |v| v.iter().take_while(|c| **c == 0.0).count());
             match lead {
+                _ if finite => o.note("the series ends, so it equals the function for every value"),
                 Some(v) if v.len() == k + 1 => o.note(format!("the series converges for every {x}")),
                 Some(v) => {
                     let m = num::roots(&v[k..]).iter().map(|z| z.abs()).fold(f64::INFINITY, f64::min);
@@ -913,7 +963,7 @@ pub fn power_series(f: &Expr, x: &Expr, n: &Expr) -> Outcome {
     }
     .read(read)
 }
-fn general_term(r: &Reader, h: &Holonomic, c: &Rat, x: &Expr, n: &Expr) -> Result<Expr, String> {
+fn general_term(f: &Expr, r: &Reader, h: &Holonomic, c: &Rat, x: &Expr, n: &Expr) -> Result<Expr, String> {
     let rec = taylor_recurrence(&h.ode);
     let mut ctx = r.ctx.clone();
     ctx.vars[0] = n.clone();
@@ -923,6 +973,10 @@ fn general_term(r: &Reader, h: &Holonomic, c: &Rat, x: &Expr, n: &Expr) -> Resul
     let w = rec.q.len() - 1;
     let q = crate::rf::clear(rec.q.clone());
     let need = rec.need();
+    // a polynomial is its own series
+    if Ctx::new(&[x]).read(f, &[x]).is_some_and(|p| !p.d.has_var(0)) {
+        return Ok(util::expand(&util::tidy(f)));
+    }
     if w == 0 {
         // finitely many terms
         let u = h.series(need)?;
@@ -934,7 +988,7 @@ fn general_term(r: &Reader, h: &Holonomic, c: &Rat, x: &Expr, n: &Expr) -> Resul
     let mut out = vec![];
     if nonzero == [0, w] {
         let g = w as i64;
-        let u = h.series((safe + 2 * g + 2) as usize)?;
+        let u = h.series((safe + 4 * g + 4) as usize)?;
         for k in 0..safe {
             out.push(term(&r.ctx.expr(&u[k as usize]), &int(k)));
         }
@@ -948,6 +1002,23 @@ fn general_term(r: &Reader, h: &Holonomic, c: &Rat, x: &Expr, n: &Expr) -> Resul
             let k = Poly::var(0).scale(&Rat::from(g)).add(&con(e));
             let m = k.sub(&con(rec.s));
             let f = RF::new(q[0].subst(0, &m).neg(), q[w].subst(0, &m));
+            // a formula from i = 0 on is simpler when the ratio is regular there
+            let (fz, fp) = (f.n.coeffs(0), f.d.coeffs(0));
+            let regular = i0 > 0 && !u[e as usize].is_zero() && !fz[0].is_zero() && !fp[0].is_zero() && {
+                let mut y = Some(u[e as usize].clone());
+                (0..i0 + 2).all(|i| {
+                    y = y.as_ref().and_then(|y| Some(y.mul(&f.at(0, &Rat::from(i))?)));
+                    y.is_some() && y.as_ref() == u.get((g * (i + 1) + e) as usize)
+                })
+            };
+            if regular {
+                let start = crate::hyper::Term::one().times(&u[e as usize]).eval(0, 0).ok_or("the general term could not be written down")?;
+                if let Some(v) = crate::closed::from_ratio(&ctx, &crate::hyper::Fac::from_rf(&f), 0, &start) {
+                    (0..i0).for_each(|i| out[(g * i + e) as usize] = int(0));
+                    out.push(sum(term(&v, &add(&mul(&int(g), n), &int(e))), 0));
+                    continue;
+                }
+            }
             let start = crate::hyper::Term::one().times(&u[k0 as usize]).eval(0, 0).ok_or("the general term could not be written down")?;
             let v = crate::closed::from_ratio(&ctx, &crate::hyper::Fac::from_rf(&f), i0, &start).ok_or("the general term is not a product of powers and factorials")?;
             // leading explicit terms that already fit the formula are absorbed
@@ -965,9 +1036,20 @@ fn general_term(r: &Reader, h: &Holonomic, c: &Rat, x: &Expr, n: &Expr) -> Resul
         }
         return Ok(util::sum(out));
     }
-    let p: Option<Vec<RF>> = q.iter().map(|c| (!c.has_var(0)).then(|| c.clone().into())).collect();
+    let constant = |q: &[Poly]| -> Option<Vec<RF>> { q.iter().map(|c| (!c.has_var(0)).then(|| c.clone().into())).collect() };
+    let mut scaled = false;
+    let p = constant(&q).or_else(|| {
+        // k! u(k): coefficient j is multiplied by (k + w)!/(k + j)! with k = m + s
+        let z = clear(q.iter().enumerate().map(|(j, c)| (j + 1..=w).fold(c.clone(), |c, t| c.mul(&Poly::var(0).add(&con(rec.s + t as i64))))).collect());
+        scaled = true;
+        constant(&z)
+    });
     let p = p.ok_or("the coefficients satisfy a recurrence without a simple closed form; the differential equation gives it")?;
-    let u = h.series(safe as usize + 2 * w)?;
+    let mut u = h.series(safe as usize + 2 * w)?;
+    let raw = u.clone();
+    if scaled {
+        u.iter_mut().enumerate().for_each(|(k, u)| *u = u.mul(&Rat::from(Int::factorial(k as u64)).into()));
+    }
     // continue the recurrence back to index 0 so that the formula has no shift
     let inv = p[0].inv().ok_or("degenerate recurrence")?;
     let mut v: Vec<RF> = u[safe as usize..safe as usize + w].to_vec();
@@ -977,10 +1059,14 @@ fn general_term(r: &Reader, h: &Holonomic, c: &Rat, x: &Expr, n: &Expr) -> Resul
     }
     let first = (0..safe as usize).rev().take_while(|k| u[*k] == v[*k]).last().unwrap_or(safe as usize);
     let g = crate::rsolve::CFinite::new(&p, &v[..w], ctx.vars.len()).ok_or("the recurrence for the coefficients is too large")?;
-    for (k, u) in u.iter().enumerate().take(first) {
+    for (k, u) in raw.iter().enumerate().take(first) {
         out.push(term(&r.ctx.expr(u), &int(k as i64)));
     }
-    out.push(sum(term(&g.expr(&ctx, n), n), first as i64));
+    let mut a = g.expr(&ctx, n);
+    if scaled {
+        a = div(&a, &call("Factorial", &[n]));
+    }
+    out.push(sum(term(&a, n), first as i64));
     Ok(util::sum(out))
 }
 
@@ -1182,12 +1268,12 @@ pub fn evaluate(f: &Expr, x: &Expr, at: &Rat, digits: usize) -> Outcome {
     }
     let r = with_budget(100_000_000, || -> Result<(Ball, usize), String> {
         let (r, h, c) = read_somewhere(f, x)?;
-        if r.ctx.vars.len() > 1 && h.ode.iter().any(|q| (1..r.ctx.vars.len()).any(|v| q.has_var(v))) {
-            return Err(format!("the differential equation contains {}, and only rational coefficients are supported here", r.ctx.vars[1]));
+        if let Some(v) = (1..r.ctx.vars.len()).find(|v| h.ode.iter().any(|q| q.has_var(*v))) {
+            return Err(format!("the differential equation contains {}, and only rational coefficients are supported here", r.ctx.vars[v]));
         }
         let target = at - &c;
         let mut p = (digits as f64 * 3.3220) as usize + 64;
-        for _ in 0..4 {
+        loop {
             let init: Option<Vec<Ball>> = h.init.iter().map(|u| ball(&r.ctx.expr(u), p)).collect();
             let init = init.ok_or("a starting value of this function has no rigorous numerical method here")?;
             let (b, steps) = travel(&h, init, &target, p)?;
@@ -1195,16 +1281,20 @@ pub fn evaluate(f: &Expr, x: &Expr, at: &Rat, digits: usize) -> Outcome {
                 return Ok((b, steps));
             }
             // zero may be the true value; stop once the enclosure is tiny
-            if b.contains_zero() && p > 400 + 4 * digits {
-                return Ok((b, steps));
+            let size = p as i64 - (b.mid.abs() + &b.rad).bits() as i64;
+            if b.contains_zero() && size > 400 + 4 * digits as i64 {
+                return Err(format!("the value is 0 or smaller than 10^-{}, so it has no significant digits to give", size * 3 / 10));
+            }
+            if p > 60_000 {
+                return Err("the requested accuracy was not reached".into());
             }
             p = p * 2;
         }
-        Err("the requested accuracy was not reached".into())
     })
     .unwrap_or(Err("this evaluation needs more work than the budget allows".into()));
     match r {
         Err(e) => Outcome::refused(e),
+        Ok((b, _)) if b.mid.is_zero() && b.rad.is_zero() => Outcome::exact(int(0), "the value follows directly from the starting values"),
         Ok((b, steps)) => match b.round_digits(digits) {
             Some(v) => Outcome::new(Expr::dec(v, digits as u32), Status::Enclosed, format!("the differential equation was followed in {steps} Taylor steps with a proven bound for every remainder, so all {digits} digits are right up to one unit in the last place")),
             None => Outcome::refused("the value is too close to 0 to give correct significant digits"),

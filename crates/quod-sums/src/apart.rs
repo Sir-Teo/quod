@@ -188,3 +188,144 @@ pub fn quadratic_tail(ctx: &Ctx, p: &Piece, v: usize, lo: i64) -> Option<Expr> {
     let _ = con;
     Some(mul(&ctx.expr(&n0), &util::expand(&add(&full, &ctx.expr(&fix)))))
 }
+
+/// sum over k >= lo of (-1)^k times a quadratic piece: a constant over (k + h)^2 + w with
+/// whole h, or a multiple of k + h with h half of an odd number (Pi/Sinh, Pi/Cosh).
+pub fn alternating(ctx: &Ctx, p: &Piece, v: usize, lo: i64) -> Option<Expr> {
+    if p.power != 1 || p.q.degree(v) != 2 {
+        return None;
+    }
+    let c = p.q.coeffs(v);
+    let l: RF = c[2].clone().into();
+    let h = RF::from(c[1].clone()).div(&l)?.constant()? / Rat::from(2);
+    let hr: RF = h.clone().into();
+    let w = RF::from(c[0].clone()).div(&l)?.sub(&hr.mul(&hr));
+    let (n0, n1) = (p.num[0].div(&l)?, p.num.get(1).cloned().unwrap_or(RF::from(0)).div(&l)?);
+    let m0 = n0.sub(&n1.mul(&hr));
+    let half = !h.is_int();
+    if !(&h * &Rat::from(2)).is_int() || (half && !m0.is_zero()) || (!half && !n1.is_zero()) || w.is_zero() {
+        return None;
+    }
+    let neg = w.constant().map_or(w.n.lead().is_some_and(|x| x.1.is_neg()), |c| c.is_neg());
+    let a = crate::sums::root_of(&ctx.expr(&if neg { w.neg() } else { w.clone() })).0;
+    let pi = sym("Pi");
+    let pa = mul(&pi, &a);
+    // j = 0, 1, ... at x = j + 1/2, or j = 1, 2, ... at x = j
+    let (full, start) = if half {
+        (div(&pi, &mul(&int(2), &util::call(if neg { "Cos" } else { "Cosh" }, &[&pa]))), Rat::frac(1, 2))
+    } else {
+        let s = div(&pi, &util::product(vec![int(2), a, util::call(if neg { "Sin" } else { "Sinh" }, &[&pa])]));
+        let c = ctx.expr(&w.mul(&2.into()).inv()?);
+        (if neg { util::neg(&add(&s, &c)) } else { sub(&s, &c) }, Rat::one())
+    };
+    let x0 = &Rat::from(lo) + &h;
+    let d = (&x0 - &start).to_i64()?;
+    if d.abs() > 400 {
+        return None;
+    }
+    let odd = |x: &Rat| (x - &start).to_i64().unwrap().rem_euclid(2) != 0;
+    let mut fix = RF::from(0);
+    for i in 0..d.abs() {
+        let x = if d > 0 { &start + &Rat::from(i) } else { &x0 + &Rat::from(i) };
+        let xr: RF = x.clone().into();
+        let t = if half { xr.clone() } else { RF::from(1) }.div(&xr.mul(&xr).add(&w))?;
+        // the full sum has sign + at x = 1/2 and - at x = 1
+        let minus = odd(&x) != !half;
+        fix = if minus == (d > 0) { fix.add(&t) } else { fix.sub(&t) };
+    }
+    let flip = lo.rem_euclid(2) != 0;
+    let flip = flip != (odd(&x0) != !half);
+    let k = if half { n1 } else { m0 };
+    Some(mul(&ctx.expr(&if flip { k.neg() } else { k }), &util::expand(&add(&full, &ctx.expr(&fix)))))
+}
+/// Quadratic pieces with shared poles up to a whole-number shift: their odd parts must
+/// cancel, as in 1/(k^4 + 4).
+pub fn quadratics(ctx: &Ctx, ps: &[&Piece], v: usize, lo: i64) -> Option<Expr> {
+    // (centre h, w, n1, m0) for (n1 (k + h) + m0)/((k + h)^2 + w)
+    let mut left = vec![];
+    for p in ps {
+        if p.power != 1 {
+            return None;
+        }
+        let c = p.q.coeffs(v);
+        let l: RF = c[2].clone().into();
+        let h = RF::from(c[1].clone()).div(&l)?.constant()? / Rat::from(2);
+        let hr: RF = h.clone().into();
+        let w = RF::from(c[0].clone()).div(&l)?.sub(&hr.mul(&hr));
+        let (n0, n1) = (p.num[0].div(&l)?, p.num.get(1).cloned().unwrap_or(RF::from(0)).div(&l)?);
+        left.push((h, w, n1.clone(), n0.sub(&n1.mul(&hr))));
+    }
+    let mut out = vec![];
+    while let Some((h, w, _, _)) = left.first().cloned() {
+        let (group, rest): (Vec<_>, Vec<_>) = left.into_iter().partition(|x| x.1 == w && (&x.0 - &h).is_int());
+        left = rest;
+        if !group.iter().fold(RF::from(0), |s, g| s.add(&g.2)).is_zero() {
+            return None;
+        }
+        // x = k + h; all parts together from x = top on
+        let top = group.iter().map(|g| g.0.clone()).fold(h.clone(), |a, b| if b > a { b } else { a }) + Rat::from(lo);
+        let mut fix = RF::from(0);
+        for (g, w, n1, m0) in &group {
+            let mut x = g + &Rat::from(lo);
+            if (&top - &x).to_i64()? > 400 {
+                return None;
+            }
+            while x < top {
+                let xr: RF = x.clone().into();
+                fix = fix.add(&n1.mul(&xr).add(m0).div(&xr.mul(&xr).add(w))?);
+                x = x + Rat::one();
+            }
+        }
+        out.push(ctx.expr(&fix));
+        let m0 = group.iter().fold(RF::from(0), |s, g| s.add(&g.3));
+        if m0.is_zero() {
+            continue;
+        }
+        let hr: RF = h.clone().into();
+        let q = RF::var(v).add(&hr).powi(2)?.add(&w);
+        let p = Piece { q: q.n.clone(), power: 1, num: vec![m0.mul(&q.d.clone().into()), RF::from(0)] };
+        out.push(quadratic_tail(ctx, &p, v, (&top - &h).to_i64()?)?);
+    }
+    Some(util::sum(out))
+}
+/// Split c v^4 + b v^2 + a into two real quadratics by adjoining square roots, so that
+/// 1/(v^4 + 1) can be handled like other fractions. Other pieces are returned unchanged.
+pub fn split(ctx: &mut Ctx, p: Piece, v: usize) -> Vec<Piece> {
+    let whole = vec![p.clone()];
+    let c = p.q.coeffs(v);
+    if c.len() != 5 || p.power != 1 || !c[1].is_zero() || !c[3].is_zero() {
+        return whole;
+    }
+    let Some(k) = c.iter().map(|c| c.as_constant()).collect::<Option<Vec<Rat>>>() else { return whole };
+    // v^4 + b v^2 + a = (v^2 + s v + r)(v^2 - s v + r) with r^2 = a, s^2 = 2 r - b
+    let (a, b) = (&k[0] / &k[4], &k[2] / &k[4]);
+    let mut go = || -> Option<Vec<Piece>> {
+        if !(a > Rat::zero()) {
+            return None;
+        }
+        let re = sqrt(&Expr::rat(a.clone()));
+        let s2 = sub(&mul(&int(2), &re), &Expr::rat(b.clone()));
+        if crate::num::eval(&s2, &[])?.0 <= 1e-9 {
+            return None;
+        }
+        let se = sqrt(&s2);
+        let (r, s) = (ctx.read(&re, &[])?, ctx.read(&se, &[])?);
+        let l: RF = k[4].clone().into();
+        let n: Vec<RF> = (0..4).map(|i| p.num.get(i).cloned().unwrap_or(RF::from(0)).div(&l)).collect::<Option<_>>()?;
+        let half: RF = Rat::frac(1, 2).into();
+        // numerators A v + B over v^2 + s v + r and C v + D over v^2 - s v + r
+        let t = n[0].div(&r)?;
+        let d1 = n[2].sub(&t).div(&s)?;
+        let d2 = n[1].sub(&r.mul(&n[3])).div(&s)?;
+        let (ca, cc) = (n[3].sub(&d1).mul(&half), n[3].add(&d1).mul(&half));
+        let (cb, cd) = (t.sub(&d2).mul(&half), t.add(&d2).mul(&half));
+        let make = |s: &RF, n0: RF, n1: RF| {
+            let x = RF::var(v);
+            let q = x.mul(&x).add(&s.mul(&x)).add(&r);
+            let d: RF = q.d.clone().into();
+            Piece { q: q.n, power: 1, num: vec![n0.mul(&d), n1.mul(&d)] }
+        };
+        Some(vec![make(&s, cb, ca), make(&s.neg(), cd, cc)])
+    };
+    go().unwrap_or(whole)
+}

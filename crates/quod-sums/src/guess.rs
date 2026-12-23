@@ -108,6 +108,16 @@ fn rational(data: &[Rat], first: i64) -> Option<(RF, usize)> {
     }
     None
 }
+/// a(n+1)/a(n) as a quotient of polynomials.
+fn quotient(data: &[Rat], first: i64) -> Option<Recurrence> {
+    if data.iter().any(|x| x.is_zero()) {
+        return None;
+    }
+    let q: Vec<Rat> = data.windows(2).map(|w| &w[1] / &w[0]).collect();
+    let (f, used) = rational(&q, first)?;
+    let tested = q.len() - used;
+    Some(Recurrence { c: vec![f.n.neg(), f.d], fitted: used, tested })
+}
 /// Closed form of a recurrence solution from hypergeometric solutions.
 fn closed(rec: &Recurrence, data: &[Rat], first: i64, ctx: &Ctx, n: &Expr) -> Option<Expr> {
     let r = rec.order();
@@ -186,7 +196,23 @@ fn search(data: &[Rat], first: i64, n: &Expr) -> Outcome {
         let next: Vec<Rat> = (0..3).map_while(|i| f.at(0, &Rat::from(end + i)).and_then(|x| x.constant())).collect();
         return ahead(guess(ctx.expr(&f), used, data.len()), &next);
     }
-    let Some(rec) = find_recurrence(data, first) else {
+    // neighbouring differences given by a rational formula: a sum such as a harmonic number
+    let steps: Vec<Rat> = data.windows(2).map(|w| &w[1] - &w[0]).collect();
+    if let Some((f, used)) = rational(&steps, first) {
+        let k = util::sym("k$");
+        let g = util::subst(&ctx.expr(&f), n, &k);
+        let o = crate::sums::sum(&g, &k, &int(first), &sub(n, &int(1)));
+        if let Some(v) = o.value.filter(|v| o.status == crate::outcome::Status::Exact && !v.contains(&k)) {
+            let v = util::tidy(&util::expand(&add(&Expr::rat(data[0].clone()), &v)));
+            let mut x = data[data.len() - 1].clone();
+            let next: Vec<Rat> = (0..3).map_while(|i| {
+                x = &x + &f.at(0, &Rat::from(end - 1 + i))?.constant()?;
+                Some(x.clone())
+            }).collect();
+            return ahead(guess(v, used + 1, data.len()), &next);
+        }
+    }
+    let Some(rec) = quotient(data, first).or_else(|| find_recurrence(data, first)) else {
         return Outcome::refused("no polynomial, rational, exponential, factorial or recurrent pattern was found that passes the test on the spare terms");
     };
     let mut seq = data.to_vec();

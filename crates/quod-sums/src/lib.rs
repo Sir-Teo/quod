@@ -1,19 +1,193 @@
-//! Transforms, recurrences and closed-form sums.
-pub mod util;
-pub mod rf;
-pub mod hyper;
-pub mod outcome;
-pub mod closed;
-pub mod prove;
-pub mod rsolve;
-pub mod sums;
-pub mod num;
-pub mod asym;
+//! Sums, recurrences, transforms and holonomic functions.
+//!
+//! * [`sums::sum`]: finite and infinite sums; [`asym::convergence`] and
+//!   [`asym::power_series`]: convergence with the test that decides it.
+//! * [`prove::prove_sum`], [`prove::prove_identity`]: sum identities by creative telescoping,
+//!   with a certificate that [`prove::SumProof::verify`] checks by substitution.
+//! * [`rsolve::rsolve`]: recurrences, divide-and-conquer recurrences included.
+//! * [`guess`]: formulas and recurrences fitted to data, always labelled as guesses.
+//! * [`laplace`], [`fourier`], [`ztransform`]: transforms, inverses, Fourier series and
+//!   initial value problems.
+//! * [`holonomic`]: functions given by linear differential equations: proofs of identities,
+//!   explicit Taylor series, rigorous evaluation.
+//!
+//! Every answer is an [`Outcome`]: a value with a status (exact, enclosed, estimate or
+//! refused), one sentence saying why, conditions, and notes. [`call`] accepts the usual
+//! Wolfram Language calls. All work runs under operation budgets.
 pub mod apart;
-pub mod quasi;
-pub mod laplace;
-pub mod pieces;
+pub mod asym;
+pub mod closed;
 pub mod fourier;
-pub mod ztransform;
 pub mod guess;
 pub mod holonomic;
+pub mod hyper;
+pub mod laplace;
+pub mod num;
+pub mod outcome;
+pub mod pieces;
+pub mod prove;
+pub mod quasi;
+pub mod rf;
+pub mod rsolve;
+pub mod sums;
+pub mod util;
+pub mod ztransform;
+
+pub use outcome::{Outcome, Status};
+use quod_expr::Expr;
+
+/// The heads understood by [`call`].
+pub const HEADS: [&str; 20] = [
+    "Sum", "SumConvergence", "RSolve", "RSolveValue", "LaplaceTransform", "InverseLaplaceTransform", "FourierTransform", "InverseFourierTransform", "ZTransform", "InverseZTransform", "FourierSeries",
+    "LaplaceSolve", "FindSequenceFunction", "FindLinearRecurrence", "FindRecurrence", "ProveSum", "ProveHolonomic", "DifferentialEquationOf", "PowerSeries", "HolonomicN",
+];
+/// {k, lo, hi} or k
+fn range(e: &Expr) -> Option<(Expr, Expr, Expr)> {
+    match e.args_of("List")? {
+        [k, hi] => Some((k.clone(), Expr::frac(1, 1), hi.clone())),
+        [k, lo, hi] => Some((k.clone(), lo.clone(), hi.clone())),
+        _ => None,
+    }
+}
+/// Answer one call such as `Sum[1/k^2, {k, 1, Infinity}]`. None if the head is not one of
+/// [`HEADS`]; a wrong argument list is a refusal that shows the right one.
+///
+/// Heads that Wolfram Language does not have:
+/// `LaplaceSolve[eqs, y, t]`, `FindRecurrence[data]`, `ProveSum[lhs == rhs, n]` with lhs a
+/// Sum, `ProveHolonomic[lhs == rhs, x]`, `DifferentialEquationOf[f, x]`,
+/// `PowerSeries[f, x, n]` and `HolonomicN[f, x -> value, digits]`.
+pub fn call(e: &Expr) -> Option<Outcome> {
+    let h = e.head_name().filter(|h| HEADS.contains(h))?;
+    let a = e.args();
+    let usage = |s: &str| Outcome::refused(format!("expected {s}")).read(e.to_string());
+    let sym = |e: &Expr| e.as_sym().is_some();
+    Some(match (h, a) {
+        ("Sum", [f, r @ ..]) if !r.is_empty() && r.iter().all(|r| range(r).is_some_and(|r| sym(&r.0))) => {
+            // the last range is the innermost sum
+            let mut f = f.clone();
+            let mut out: Option<Outcome> = None;
+            for r in r.iter().rev() {
+                let (k, lo, hi) = range(r).unwrap();
+                let o = sums::sum(&f, &k, &lo, &hi);
+                let Some(v) = o.value.clone().filter(|_| r == &a[1] || o.status == Status::Exact) else { return Some(o.read(e.to_string())) };
+                f = v;
+                out = Some(match out {
+                    Some(p) => {
+                        let mut o = o;
+                        // the inner index runs over whole numbers from lo on
+                        let inner = p.conditions.into_iter().filter(|c| match (c.head_name(), c.args()) {
+                            (Some("Element"), [j, _]) => *j != k,
+                            (Some("GreaterEqual"), [j, m]) if *j == k => !m.as_i64().zip(lo.as_i64()).is_some_and(|(m, l)| l >= m),
+                            _ => true,
+                        });
+                        o.conditions = inner.chain(o.conditions).collect();
+                        o
+                    }
+                    None => o,
+                });
+            }
+            out.unwrap()
+        }
+        ("Sum", [f, k]) if sym(k) => match sums::indefinite(f, k) {
+            Some(v) => Outcome::exact(v, "stepping the index by one changes the result by exactly the summand"),
+            None => Outcome::refused("no closed form was found whose step is the summand"),
+        }
+        .read(format!("a function of {k} whose step is {f}")),
+        ("Sum", _) => usage("Sum[f, {k, lo, hi}]"),
+        ("SumConvergence", [f, k]) if sym(k) => {
+            let c = asym::convergence(f, k);
+            let r = format!("whether the sum of {f} over {k} up to Infinity converges");
+            let why = format!("{}: {}", c.test, c.reason);
+            match c.kind {
+                asym::Kind::Absolute => Outcome::exact(Expr::bool(true), why).note("the convergence is absolute"),
+                asym::Kind::Conditional => Outcome::exact(Expr::bool(true), why).note("the convergence is conditional: without the signs the series diverges"),
+                asym::Kind::Diverges => Outcome::exact(Expr::bool(false), why),
+                asym::Kind::Depends => match c.condition {
+                    Some(q) => Outcome::exact(q, why),
+                    None => Outcome::refused(why),
+                },
+                asym::Kind::Unknown => Outcome::refused(why),
+            }
+            .read(r)
+        }
+        ("SumConvergence", _) => usage("SumConvergence[f, k]"),
+        ("RSolve" | "RSolveValue", [q, f, n]) if sym(n) => rsolve::rsolve(q, f, n),
+        ("RSolve" | "RSolveValue", _) => usage("RSolve[{equation, starting values}, a[n], n]"),
+        ("LaplaceTransform", [f, t, s]) => laplace::laplace(f, t, s),
+        ("LaplaceTransform", _) => usage("LaplaceTransform[f, t, s]"),
+        ("InverseLaplaceTransform", [f, s, t]) => laplace::inverse_laplace(f, s, t),
+        ("InverseLaplaceTransform", _) => usage("InverseLaplaceTransform[F, s, t]"),
+        ("LaplaceSolve", [q, y, t]) if sym(t) => laplace::laplace_solve(q, y, t),
+        ("LaplaceSolve", _) => usage("LaplaceSolve[{equation, starting values}, y[t], t]"),
+        ("FourierTransform", [f, t, w]) => fourier::fourier(f, t, w),
+        ("FourierTransform", [f, t, w, r]) => match r.args_of("Rule").filter(|r| r[0].is_sym("FourierParameters")).and_then(|r| r[1].args_of("List")) {
+            Some([p, q]) => fourier::fourier_with(f, t, w, &util::tidy(p), &util::tidy(q)),
+            _ => usage("FourierTransform[f, t, w, FourierParameters -> {a, b}]"),
+        },
+        ("FourierTransform", _) => usage("FourierTransform[f, t, w]"),
+        ("InverseFourierTransform", [f, w, t]) => fourier::inverse_fourier(f, w, t),
+        ("InverseFourierTransform", _) => usage("InverseFourierTransform[F, w, t]"),
+        ("ZTransform", [f, n, z]) => ztransform::ztransform(f, n, z),
+        ("ZTransform", _) => usage("ZTransform[f, n, z]"),
+        ("InverseZTransform", [f, z, n]) => ztransform::inverse_ztransform(f, z, n),
+        ("InverseZTransform", _) => usage("InverseZTransform[F, z, n]"),
+        ("FourierSeries", [f, r, n]) if sym(n) && range(r).is_some() => {
+            let (t, lo, hi) = range(r).unwrap();
+            fourier::fourier_series_outcome(f, &t, &lo, &hi, n)
+        }
+        ("FourierSeries", _) => usage("FourierSeries[f, {t, lo, hi}, n], where the function has period hi - lo"),
+        ("FindSequenceFunction", [d, n]) => match guess::read_data(d) {
+            Ok(v) => guess::find_sequence_function(&v, 1, n),
+            Err(e) => Outcome::refused(e),
+        },
+        ("FindSequenceFunction", _) => usage("FindSequenceFunction[{a1, a2, ...}, n]"),
+        ("FindLinearRecurrence" | "FindRecurrence", [d]) => {
+            let linear = h == "FindLinearRecurrence";
+            match guess::read_data(d) {
+                Err(e) => Outcome::refused(e),
+                Ok(v) => match guess::find_recurrence(&v, 1).filter(|r| !linear || r.c.iter().all(|c| c.as_constant().is_some())) {
+                    None => Outcome::refused("no linear recurrence of small size fits all the data with terms left over as a test"),
+                    Some(r) => {
+                        let why = format!("this is a guess fitted to the data: {} equations fix the coefficients and {} more agree, but no finite list proves a recurrence", r.fitted, r.tested);
+                        let k = r.order();
+                        let v = if linear {
+                            // the kernel {c1, c2, ...} of a(n) = c1 a(n-1) + c2 a(n-2) + ...
+                            let l = r.c[k].as_constant().unwrap();
+                            Expr::list((1..=k).map(|j| Expr::rat(-(r.c[k - j].as_constant().unwrap() / l.clone()))).collect())
+                        } else {
+                            r.expr(&Expr::sym("a"), &Expr::sym("n"))
+                        };
+                        Outcome::estimate(v, why)
+                    }
+                },
+            }
+            .read(format!("a linear recurrence for {d}, with the first term at index 1"))
+        }
+        ("FindLinearRecurrence" | "FindRecurrence", _) => usage("a list of exact numbers"),
+        ("ProveSum", [q, n]) if sym(n) => match q.args_of("Equal").map(|q| (q[0].args_of("Sum"), q)) {
+            Some((Some([f, r]), [_, rhs])) if range(r).is_some() => {
+                let (k, lo, hi) = range(r).unwrap();
+                prove::outcome(f, &k, &lo, &hi, n, rhs)
+            }
+            _ => usage("ProveSum[Sum[f, {k, lo, hi}] == closed form, n]"),
+        },
+        ("ProveSum", _) => usage("ProveSum[Sum[f, {k, lo, hi}] == closed form, n]"),
+        ("ProveHolonomic", [q, x]) => match q.args_of("Equal") {
+            Some([l, r]) => holonomic::prove_identity(l, r, x).0,
+            _ => usage("ProveHolonomic[lhs == rhs, x]"),
+        },
+        ("ProveHolonomic", _) => usage("ProveHolonomic[lhs == rhs, x]"),
+        ("DifferentialEquationOf", [f, x]) => holonomic::differential_equation(f, x),
+        ("DifferentialEquationOf", _) => usage("DifferentialEquationOf[f, x]"),
+        ("PowerSeries", [f, x, n]) => holonomic::power_series(f, x, n),
+        ("PowerSeries", _) => usage("PowerSeries[f, x, n]"),
+        ("HolonomicN", [f, r, d]) => match (r.args_of("Rule"), d.as_i64()) {
+            (Some([x, v]), Some(d)) if d > 0 => match util::tidy(v).as_rat() {
+                Some(v) => holonomic::evaluate(f, x, &v, d as usize),
+                None => Outcome::refused("the point must be a whole number or a fraction"),
+            },
+            _ => usage("HolonomicN[f, x -> value, digits]"),
+        },
+        _ => usage("HolonomicN[f, x -> value, digits]"),
+    })
+}
