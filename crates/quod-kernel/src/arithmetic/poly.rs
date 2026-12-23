@@ -647,13 +647,52 @@ pub(super) fn coefficient(cx: &mut Cx, a: &[Expr]) -> R {
     }
     Ok(Out::Done(e))
 }
+/// Is one of these not 0? Where nobody knows, the answer that rests on it says so.
+fn stays(cx: &mut Cx, cs: &[&Expr]) -> Result<bool, Stop> {
+    let known = |c: &Expr| C::of(c).map(|c| !c.is_zero());
+    if cs.iter().any(|c| known(c) == Some(true)) {
+        return Ok(true);
+    }
+    let mut v: Vec<Expr> = cs.iter().filter(|c| known(c).is_none()).map(|c| Expr::fn2(sym::UNEQUAL, (*c).clone(), Expr::from(0))).collect();
+    let all = match v.len() {
+        0 => return Ok(false),
+        1 => v.remove(0),
+        _ => Expr::of(sym::OR, v),
+    };
+    match cx.decide(&all) {
+        Some(yes) => Ok(yes),
+        None => cx.need(all).map(|_| true),
+    }
+}
+/// `CoefficientList[e, {x, ...}]`. How long the lists are says what the degrees are.
 pub(super) fn coefficient_list(cx: &mut Cx, e: &Expr, xs: &[Expr]) -> Result<Expr, Stop> {
+    let v = coefficients(cx, e, xs)?;
+    // The coefficients at the end of the lists for each variable must not all be 0.
+    let mut ends: Vec<Vec<Expr>> = vec![vec![]; xs.len()];
+    let mut todo = vec![(v.clone(), vec![])];
+    while let Some((e, last)) = todo.pop() {
+        cx.spend(4)?;
+        if last.len() < xs.len() {
+            let n = e.len();
+            todo.extend((0..n).map(|k| (e.at(k).unwrap(), last.iter().copied().chain([k + 1 == n]).collect::<Vec<bool>>())));
+            continue;
+        }
+        ends.iter_mut().zip(last).filter(|x| x.1).for_each(|(v, _)| v.push(e.clone()));
+    }
+    for c in ends.iter().filter(|c| !c.is_empty()) {
+        if !stays(cx, &c.iter().collect::<Vec<_>>())? {
+            return cx.refuse(Kind::Unsupported, "A coefficient at the end is 0, though it is not written as 0. Simplify the polynomial first");
+        }
+    }
+    Ok(v)
+}
+fn coefficients(cx: &mut Cx, e: &Expr, xs: &[Expr]) -> Result<Expr, Stop> {
     let Some((x, more)) = xs.split_first() else { return Ok(e.clone()) };
     let by = polynomial(cx, e, x)?;
     // For several variables all lists are as long as the longest.
     let mut out = vec![];
     for c in by {
-        out.push(coefficient_list(cx, &c, more)?);
+        out.push(coefficients(cx, &c, more)?);
     }
     if !more.is_empty() {
         let depth = more.len();
@@ -688,13 +727,32 @@ pub(super) fn polynomial(cx: &mut Cx, e: &Expr, x: &Expr) -> Result<Vec<Expr>, S
 }
 pub(super) fn exponent(cx: &mut Cx, a: &[Expr]) -> R {
     let (e, x) = (&a[0], &a[1]);
-    let by = by_power(cx, e, x)?;
-    if by.iter().all(|p| p.1.is_int(0)) {
+    let mut by = by_power(cx, e, x)?;
+    let h = a.get(2).cloned().unwrap_or_else(|| Expr::symbol(sym::MAX));
+    // Of numbers only the greatest or the least matters, and with it that this power is there.
+    let up = h.is(sym::MAX);
+    if (up || h.is(sym::MIN)) && by.iter().all(|p| p.0.as_rat().is_some()) {
+        by.sort_by(|p, q| p.0.as_rat().cmp(&q.0.as_rat()));
+        if up {
+            by.reverse();
+        }
+        for (k, c) in &by {
+            if stays(cx, &[c])? {
+                return Ok(Out::Done(k.clone()));
+            }
+        }
+        by.clear();
+    }
+    let mut v = vec![];
+    for (k, c) in by {
+        if stays(cx, &[&c])? {
+            v.push(k);
+        }
+    }
+    if v.is_empty() {
         return Ok(Out::Done(Expr::fn2(sym::TIMES, Expr::from(-1), Expr::symbol(sym::INFINITY))));
     }
-    let k = by.into_iter().filter(|p| !p.1.is_int(0)).map(|p| p.0).collect();
-    let h = a.get(2).cloned().unwrap_or_else(|| Expr::symbol(sym::MAX));
-    Ok(Out::Eval(Expr::apply(h, k)))
+    Ok(Out::Eval(Expr::apply(h, v)))
 }
 pub(super) fn is_polynomial(cx: &mut Cx, e: &Expr, xs: &[Expr]) -> Result<bool, Stop> {
     cx.spend(4)?;
@@ -751,6 +809,29 @@ fn several(cx: &mut Cx, a: &[Expr]) -> P<(Kernels, Vec<Poly>)> {
     }
     Ok(Some((k, v)))
 }
+/// The greatest common divisor of polynomials in all their names is that of polynomials in `x` as long as no value of a
+/// name that only one of them has, a parameter, gives them another root in common.
+fn generic(cx: &mut Cx, k: &Kernels, p: &Poly, q: &Poly, g: &Poly) -> Result<(), Stop> {
+    if p.is_zero() || q.is_zero() {
+        return Ok(());
+    }
+    if (0..k.of.len()).all(|x| (p.degree(x) > 0) == (q.degree(x) > 0)) {
+        return Ok(());
+    }
+    let (p, q) = (cx.afford(p.try_div(g))?, cx.afford(q.try_div(g))?);
+    for x in (0..k.of.len()).filter(|x| p.degree(*x) > 0 && q.degree(*x) > 0) {
+        let name = k.of[x].0.clone();
+        if k.only(&name) != Some(x) {
+            continue;
+        }
+        let (a, b) = (k.write(cx, &p)?, k.write(cx, &q)?);
+        // A large one is only named.
+        let small = p.degree(x) + q.degree(x) <= 12 && p.len() * q.len() <= 64;
+        let r = if small { resultant(cx, &a, &b, &name)? } else { None };
+        cx.need(Expr::fn2(sym::UNEQUAL, r.unwrap_or_else(|| Expr::call("Resultant", vec![a, b, name])), Expr::from(0)))?;
+    }
+    Ok(())
+}
 pub(super) fn gcd(cx: &mut Cx, a: &[Expr], lcm: bool) -> R {
     let Some((k, v)) = several(cx, a)? else { return Ok(Out::Same) };
     let mut r: Option<Poly> = None;
@@ -761,6 +842,7 @@ pub(super) fn gcd(cx: &mut Cx, a: &[Expr], lcm: bool) -> R {
             None => p,
             Some(q) => {
                 let g = cx.afford(q.try_gcd(&p))?;
+                generic(cx, &k, &q, &p, &g)?;
                 let d = q.content();
                 let (n, m) = (Rat::new(c.num().gcd(d.num()), c.den().lcm(d.den())), Rat::new(c.num().lcm(d.num()), c.den().gcd(d.den())));
                 if !lcm {

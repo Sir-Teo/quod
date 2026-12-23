@@ -50,3 +50,13 @@ small3		REFUSED	10^-400+0.
 small4		{0.,0.,1.}	{Sin[0.],Log[1.],Exp[0.]}
 small5		REFUSED	10.^-200*10.^-200
 small6		1.5	1.5+10^-400
+# How a formula looks is right only where its coefficients are not 0.
+degree_lost		Indeterminate	r=Exponent[a x^2+x,x]	a=0	r
+degree_kept		2	r=Exponent[a x^2+x,x]	a=3	r
+degree_low		1	r=Exponent[a x^2+x,x,Min]	a=0	r
+degrees		Indeterminate	r=Exponent[a x^2+x,x,List]	a=0	r
+coefficients_lost		Indeterminate	r=Length[CoefficientList[a x^2+x,x]]	a=0	r
+coefficients_kept		{{0,1},{0,a},{1,0}}	CoefficientList[x^2+a x y+y,{x,y}]
+gcd_lost		Indeterminate	r=PolynomialGCD[x^2-a^2,x-1]	a=1	r
+gcd_kept		1	r=PolynomialGCD[x^2-a^2,x-1]	a=2	r
+gcd_all		x-1	PolynomialGCD[x^2-1,x-1]

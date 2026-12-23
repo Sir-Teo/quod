@@ -13,7 +13,7 @@ impl Kernel {
         let mut inner = binds.map(|b| (b, f.nearly));
         let behind = self.reg.behind(h, n).map(|f| (f.imp, f.binds, f.nearly));
         // Rules by which numbers are computed, and searches, take what they do not know for an unknown number.
-        let at_parts = f.attrs & attr::STANDS != 0;
+        let (at_parts, parts) = (f.attrs & attr::STANDS != 0, f.attrs & attr::PARTS != 0);
         let looks = matches!(imp, Imp::Run(..)) && f.attrs & (attr::NUMERIC | attr::GENERIC) == 0;
         if n == 1 && lo > 1 && f.attrs & (attr::OPERATOR | attr::OPERATOR_LAST) != 0 {
             return Ok(self.rebuild(Expr::symbol(h), Some(&e), base));
@@ -31,7 +31,11 @@ impl Kernel {
             }
         }
         let mut proof = None;
-        let mut out = if takes { self.ask_one(h, imp, binds, looks, base, &mut proof) } else { Ok(Out::Same) };
+        let mut out = match takes {
+            true if parts => self.ask_parts(h, imp, binds, looks, base, &mut proof),
+            true => self.ask_one(h, imp, binds, looks, base, &mut proof),
+            false => Ok(Out::Same),
+        };
         if let (Ok(Out::Same), Some((imp, binds, nearly))) = (&out, behind) {
             inner = binds.map(|b| (b, nearly));
             (self.cx.used, self.cx.todo) = (Prov::NONE, vec![]);
@@ -114,6 +118,20 @@ impl Kernel {
     fn nobody_knows(&self, s: Sym) -> bool {
         let n = s.name();
         n.len() > 1 && n.starts_with(|c: char| c.is_ascii_uppercase()) && s.serial() == 0 && !self.knows(s)
+    }
+    /// The same for a function that looks at parts, with the complex numbers in sums and products as one part each.
+    fn ask_parts(&mut self, h: Sym, imp: Imp, binds: Option<fn(&[Expr]) -> Vec<Expr>>, looks: bool, base: usize, proof: &mut Option<Arc<Proof>>) -> R<Out> {
+        let mut old = vec![];
+        for k in base..self.vals.len() {
+            if let Some(v) = view::regrouped(&self.vals[k]) {
+                old.push((k, std::mem::replace(&mut self.vals[k], v)));
+            }
+        }
+        let out = self.ask_one(h, imp, binds, looks, base, proof);
+        // Sums within the result are written out again.
+        let out = if old.is_empty() { out } else { out.map(|o| if let Out::Done(v) = o { Out::Eval(v) } else { o }) };
+        old.into_iter().for_each(|(k, v)| self.vals[k] = v);
+        out
     }
     /// Ask one implementation about the arguments from `base` on.
     fn ask_one(&mut self, h: Sym, imp: Imp, binds: Option<fn(&[Expr]) -> Vec<Expr>>, looks: bool, base: usize, proof: &mut Option<Arc<Proof>>) -> R<Out> {

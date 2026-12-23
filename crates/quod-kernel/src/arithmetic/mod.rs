@@ -15,6 +15,7 @@ use crate::{Cx, Kind, Stop};
 use quod_expr::{sym, Expr, Sym};
 use std::collections::HashMap;
 use std::sync::OnceLock;
+use number::{C, N};
 use simplify::integrate;
 
 type R = Result<Out, Stop>;
@@ -64,6 +65,15 @@ const FUNCTIONS: &[Function] = &[
     // Numbers in the complex plane.
     f("Abs", "the absolute value").args(1, 1).numeric(&complex::ABS).derivative(&["Sign[#]&"]).run(Exact, abs).examples(&[("Abs[3+4I]", "5")]),
     f("Sign", "-1, 0 or 1 for real numbers, x/Abs[x] for others").args(1, 1).numeric(&complex::SIGN).run(Exact, complex::sign).examples(&[("Sign[-Pi]", "-1")]),
+    // Any number of arguments, for patterns such as `Complex[__]`.
+    f("Complex", "Complex[a, b] is the number a + b I").attrs(NUMERIC).run(Exact, |cx, a| Ok(match a.iter().map(N::of).collect::<Option<Vec<N>>>().as_deref() {
+        Some([x, y]) => Out::Done(C::new(cx, x.clone(), y.clone())?.expr()),
+        _ => Out::Same,
+    })).examples(&[("Complex[1,2]", "1+2I"), ("2+3I/.Complex[a_,b_]:>Complex[a,-b]", "2-3I")]),
+    f("Rational", "Rational[p, q] is the fraction p/q of two integers").attrs(NUMERIC).run(Exact, |_, a| Ok(match a {
+        [p, q] if p.as_int().is_some() && q.as_int().is_some() => Out::Eval(Expr::fn2(sym::TIMES, p.clone(), Expr::fn2(sym::POWER, q.clone(), Expr::from(-1)))),
+        _ => Out::Same,
+    })).examples(&[("Rational[6,8]", "3/4"), ("3/4/.Rational[p_,q_]:>{p,q}", "{3,4}")]),
     f("Re", "the real part").args(1, 1).numeric(&complex::RE).run(Exact, |cx, a| complex::part(cx, "Re", a)).examples(&[("Re[2+3I]", "2")]),
     f("Im", "the imaginary part").args(1, 1).numeric(&complex::IM).run(Exact, |cx, a| complex::part(cx, "Im", a)).examples(&[("Im[2+3I]", "3")]),
     f("Conjugate", "a - b I for a + b I").args(1, 1).numeric(&complex::CONJUGATE).run(Exact, |cx, a| complex::part(cx, "Conjugate", a)).examples(&[("Conjugate[2+3I]", "2-3I")]),

@@ -137,6 +137,37 @@ fn equal_trees_that_share_are_compared_at_once() {
     run(&mut k, "x=Nest[Function[t,h[t,t]],1,26];1@@y=Nest[Function[t,h[t,t]],1,26];1@@x+y;1");
     assert!(t.elapsed().as_millis() < 500, "{:?}", t.elapsed());
 }
+/// What looks at numbers in patterns, at digits, at order or at degrees says what that rests on.
+#[test]
+fn what_an_answer_rests_on() {
+    all(&[
+        ("MemberQ[{u,v},0]", "False | taking  u != 0,  v != 0 [Exact]"),
+        ("MemberQ[{u,0},0]", "True [Exact]"),
+        ("Replace[u,{0->1,_->2}]", "2 | taking  u != 0 [Exact]"),
+        ("Assuming[u>0,Replace[u,{0->1,_->2}]]", "2 | valid when  u > 0 [Exact]"),
+        ("{u,1}/.{0->5}", "{u, 1} | taking  u != 0 [Exact]"),
+        ("Cases[{u},Except[0]]", "{u} | taking  u != 0 [Exact]"),
+        ("MatchQ[{u,1},{0,2}]", "False [Exact]"),
+        ("FreeQ[u+v,1]", "True | taking  u != 1,  v != 1 [Exact]"),
+        ("Exponent[a x^2+x,x]", "2 | valid when  a != 0 [Exact]"),
+        ("Length[CoefficientList[a x^2+x,x]]", "3 | valid when  a != 0 [Exact]"),
+        ("PolynomialGCD[x^2-a^2,x-1]", "1 | valid when  1 - a^2 != 0 [Exact]"),
+        ("x>x-1", "True | taking  Element[x, Reals] [Exact]"),
+        ("x+1==x", "False [Exact]"),
+        ("x^2+1==0", "x^2 + 1 == 0 [NoClaim]"),
+        ("Pi==3.141592653589793", "True [Checked]"),
+        ("If[Sqrt[2]==1.4142135623730951,yes,no]", "yes [Checked]"),
+        ("Sqrt[4]==2", "True [Exact]"),
+        ("Length[Quartiles[{1,2,3}]]", "1 | note  There is no function Quartiles here, so this is about the expression Quartiles[...] and not about a value of it [NoClaim]"),
+        ("f=Quartiles@@Length[f[{1,2,3}]]", "1 | note  There is no function Quartiles here, so this is about the expression Quartiles[...] and not about a value of it [NoClaim]"),
+        ("Length[Eigenvalues[{{1,2},{3,4}}]]", "Length[Eigenvalues[{{1, 2}, {3, 4}}]] [NoClaim]"),
+        ("Length[Range[n]]", "Length[Range[n]] [NoClaim]"),
+        ("{1.,2.}.{3.,4.}", "11. [Checked]"),
+        ("Total[{1.,2.}]", "3. [Checked]"),
+        ("Eigenvalues[{{2.,1.},{0.,2.}}]", "{2., 2.} [Checked]"),
+        ("Length[Eigenvalues[{{2.,1.},{-1.,0.}}]]", "2 | note  The eigenvalues of this matrix react strongly to rounding, so that only their first digits can be trusted [Checked]"),
+    ]);
+}
 /// Any function given anything, also what makes no sense to it, answers or refuses.
 #[test]
 fn any_call_answers_or_refuses() {
@@ -161,6 +192,10 @@ fn any_call_answers_or_refuses() {
     };
     for _ in 0..20_000 {
         let src = call(&mut r, &names, 2);
+        // Loops without an end, like the functions left out above.
+        if src.contains("Do[") && src.contains("Infinity") {
+            continue;
+        }
         let done = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(&mut k, &src)));
         assert!(done.is_ok(), "{src}");
     }

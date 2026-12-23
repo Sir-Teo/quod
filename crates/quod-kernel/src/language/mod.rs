@@ -6,6 +6,7 @@ pub(crate) mod fit;
 mod order;
 pub(crate) mod pat;
 mod search;
+pub(crate) mod view;
 
 use crate::prov::Basis::*;
 use crate::registry::{attr::*, f, Function, Out, Package, Resume};
@@ -118,11 +119,11 @@ const FUNCTIONS: &[Function] = &[
         Ok(Out::Done(Expr::bool(a[0].is(sym::TRUE))))
     }),
     f("Head", "Head[f[x]] is f").args(1, 2).run(Exact, |cx, a| Ok(match a {
-        [e, f] => Out::Eval(Expr::apply(f.clone(), vec![e.head().clone()])),
+        [e, f] => Out::Eval(Expr::apply(f.clone(), vec![view::head(e).clone()])),
         _ if a[0].as_sym().is_none() && cx.is_open(&a[0]) => Out::Same,
-        _ => Out::Eval(a[0].head().clone()),
+        _ => Out::Eval(view::head(&a[0]).clone()),
     })).examples(&[("Head[{1,2}]", "List")]),
-    f("AtomQ", "does it have no parts?").args(1, 1).run(Exact, |_, a| Ok(Out::Done(Expr::bool(a[0].is_atom())))),
+    f("AtomQ", "does it have no parts?").args(1, 1).run(Exact, |_, a| Ok(Out::Done(Expr::bool(view::is_atom(&a[0]))))),
     f("Identity", "Identity[e] is e").attrs(GENERIC).args(1, 1).run(Exact, |_, a| Ok(Out::Done(a[0].clone()))),
     f("Composition", "(f @* g)[x] is f[g[x]]").attrs(GENERIC | FORM | FLAT | ONE_IDENTITY).run(Exact, |_, a| Ok(composed(a, sym::COMPOSITION))).on_head(|_, f, a| {
         Ok(Out::Eval(f.args().iter().rev().fold(Expr::of(sym::SEQUENCE, a.to_vec()), |x, f| Expr::apply(f.clone(), vec![x]))))

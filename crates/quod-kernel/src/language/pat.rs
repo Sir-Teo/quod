@@ -12,6 +12,7 @@
 //!   alone is taken as `f[a]`, then as `a`; with `OneIdentity` only as `a`.
 //! `tests/patterns.rs` compares all of this with a matcher that tries every way there is.
 use crate::language::defs::Simple;
+use crate::language::view;
 use crate::registry::attr;
 use quod_expr::{flag, sym, Expr, Node, Sym};
 use quod_num::work;
@@ -94,7 +95,7 @@ impl Prog {
     }
     fn only_head(&self, k: u32) -> Option<Expr> {
         match &self.nodes[k as usize] {
-            P::Lit(e) if !e.is_atom() => Some(e.head().clone()),
+            P::Lit(e) if !view::is_atom(e) => Some(e.head().clone()),
             P::Blank(Some(h)) => Some(h.clone()),
             P::Bind(_, q) | P::Cond(q, _) | P::Test(q, _) | P::Order(q, _) => self.only_head(*q),
             P::Call { head, args, .. } => match &self.nodes[*head as usize] {
@@ -148,10 +149,11 @@ impl Prog {
     /// `outer`: the head this is an argument of, its number and how many there are. `top`: the pattern as a whole.
     fn add(&mut self, p: &Expr, outer: Option<(&Expr, usize, usize)>, about: &About, top: bool) -> u32 {
         // `a + c` alone can match a part of `a + b + c`.
-        let part = top && !p.is_atom() && about.how(p.head()).flat;
+        let part = top && !view::is_atom(p) && about.how(p.head()).flat;
         if p.flags() & flag::PATTERN == 0 && !part {
             return self.push(P::Lit(p.clone()), (1, 1));
         }
+        let p = &view::grouped(p);
         let Node::Fn(h, a) = p.node() else { return self.push(P::Lit(p.clone()), (1, 1)) };
         let own = |g: &Prog, k: u32| g.arity[k as usize];
         match (h.as_sym(), a) {
@@ -274,9 +276,9 @@ impl Prog {
         loop {
             k = match &self.nodes[k as usize] {
                 P::Bind(_, q) | P::Cond(q, _) | P::Test(q, _) | P::Order(q, _) | P::Opt(q, _) => *q,
-                P::Lit(e) => return x != e && !(e.is_number() && x.as_sym().is_some()),
-                P::Blank(Some(h)) => return x.head() != h,
-                P::Call { head, args, .. } => return matches!(&self.nodes[*head as usize], P::Lit(h) if x.is_atom() || x.head() != h) && !self.defaults(args),
+                P::Lit(e) => return x != e && !(view::is_number(e) && x.as_sym().is_some()),
+                P::Blank(Some(h)) => return view::head(x) != h,
+                P::Call { head, args, .. } => return matches!(&self.nodes[*head as usize], P::Lit(h) if !view::is_call(x, h)) && !self.defaults(args),
                 _ => return false,
             }
         }
@@ -756,7 +758,7 @@ impl Matcher {
         match &prog.nodes[p as usize] {
             P::Lit(e) => match v.items() {
                 [x] if x == e => true,
-                [x] if e.is_number() && x.as_sym().is_some() => {
+                [x] if view::is_number(e) && x.as_sym().is_some() => {
                     self.near = true;
                     if self.lenient {
                         self.same.push((e.clone(), x.clone()));
@@ -765,13 +767,13 @@ impl Matcher {
                 }
                 _ => false,
             },
-            P::Blank(h) => matches!(v.items(), [x] if h.as_ref().is_none_or(|h| x.head() == h)),
+            P::Blank(h) => matches!(v.items(), [x] if h.as_ref().is_none_or(|h| view::head(x) == h)),
             P::Seq(lo, h) => {
                 let v = v.items();
                 v.len() >= *lo as usize
                     && h.as_ref().is_none_or(|h| {
                         work::spend(v.len() as u64);
-                        v.iter().all(|x| x.head() == h)
+                        v.iter().all(|x| view::head(x) == h)
                     })
             }
             P::Bind(s, q) => {
@@ -872,17 +874,20 @@ impl Matcher {
     fn call(&mut self, prog: &Prog, p: u32, head: u32, args: &[u32], how: How, e: Expr, next: u32) -> bool {
         let lit = if let P::Lit(h) = &prog.nodes[head as usize] { Some(h) } else { None };
         let part = std::mem::take(&mut self.part);
-        let e = if e.is_atom() || lit.is_some_and(|h| h != e.head()) {
+        let seen = match lit {
+            Some(h) => view::call(&e, h),
+            None => (!view::is_atom(&e)).then(|| view::grouped(&e)),
+        };
+        let e = match (seen, lit) {
+            (Some(e), _) => {
+                if part && how.flat && e.len() > 1 && !args.is_empty() {
+                    self.later(next, Alt::Part { p, e: e.clone(), s: 0 });
+                }
+                e
+            }
             // x matches a_. x^n_. through the default values.
-            match lit {
-                Some(h) if how.one && prog.defaults(args) => Expr::apply(h.clone(), vec![e]),
-                _ => return false,
-            }
-        } else {
-            if part && how.flat && e.len() > 1 && !args.is_empty() {
-                self.later(next, Alt::Part { p, e: e.clone(), s: 0 });
-            }
-            e
+            (None, Some(h)) if how.one && prog.defaults(args) => Expr::apply(h.clone(), vec![e]),
+            _ => return false,
         };
         let n = e.len() as u32;
         let body = if how.orderless { Goal::Bag { p, i: 0, rest: Arc::new(e.args().to_vec()), open: None } } else { Goal::Args { p, i: 0, holder: e.clone(), lo: 0, hi: n, from: None } };
@@ -904,7 +909,7 @@ fn element(prog: &Prog, p: u32, q: u32, items: &[Expr], wrap: bool, span: impl F
     }
     Some(Goal::One(q, Sub::One(match items {
         [x] if !wrap => x.clone(),
-        v => Expr::apply(prog.head_of(p).clone(), v.to_vec()),
+        v => view::joined(prog.head_of(p), v),
     })))
 }
 /// What `prog` would need to match `e`: in each of these lists all pairs have to be the same.

@@ -145,3 +145,41 @@ lit5		Indeterminate	g[5]=1	g[x_]:=2	h[x_]:=5/;x>3	h[x_]:=7	r=g[h[u]]	u=4	r
 do1		3	s=0;Do[s=s+1,3];s
 and0		{True,False}	{And[],Or[]}
 relh		g[1,2]	g[ReleaseHold[Hold[1,2]]]
+# A complex number is one thing: it has the head Complex and no parts.
+z_head		{Complex, Complex, Complex, Rational, Symbol}	Head/@{I,2+3I,2.+I,3/4,Pi}
+z_atom		{True, True, False}	AtomQ/@{I,2+3I,I+x}
+z_match		{True, True, False, False}	{MatchQ[I,_Complex],MatchQ[2+3I,_Complex],MatchQ[I,_Symbol],MatchQ[2+3I,_Plus]}
+z_define		{c, c, c, c, r, r, r}	f[z_Complex]:=c	f[z_]:=r	{f[I],f[1+I],f[2I],f[2.+I],f[2],f[I+x],f[I x]}
+z_cases		{I, 2+I}	Cases[{1,I,2+I,x,I x},_Complex]
+z_cases_deep		{2+3I, I, I}	Cases[{2+3I,I,f[x I]},_Complex,Infinity]
+z_flip		2-3I	2+3I/.Complex[a_,b_]:>Complex[a,-b]
+z_flip_inside		{x+2-3I, 3-2I x}	{2+3I+x,3+2I x}/.Complex[a_,b_]:>Complex[a,-b]
+z_no_sum		{{1+I}, 1+I, 2+3I, 2+3I}	{{1+I}/.{a_+b_:>{a,b}},1+I/.I->x,2+3I/.{2->7},2+3I/.Plus->f}
+z_i		{7, 2I, 3}	{I,2I,3}/.I->7
+z_term		{2+3I, x}	2+3I+x/.a_+b_:>{a,b}
+z_literal		{x+7, y+7, x+2+3I}	{2+3I+x/.{2+3I->7},2+3I+x+y/.x+2+3I->7,2+3I+x/.{2->7}}
+z_terms		{{2+I, x}, {x, 2+I}}	ReplaceList[2+I+x,a_+b_:>{a,b}]
+z_apart		{5, 1, k[5]}	k[Complex[a_,b_]]:=a+b	{k[2+3I],k[I],k[5]}
+z_fraction		{{3,4}, {-1,2}, 3}	{3/4,-1/2,3}/.Rational[a_,b_]:>{a,b}
+z_fraction_match		{True, False, True}	{MatchQ[3/4,Rational[3,_]],MatchQ[3,Rational[_,_]],MatchQ[2+3I,Complex[2,_Integer]]}
+z_make		{1+2I, 1, 1.+2.I, 3/4, 3-I}	{Complex[1,2],Complex[1,0],Complex[1.,2],Rational[6,8],Complex[3,-1]}
+z_any_parts		{True, True, 6}	{MatchQ[3/4,Rational[__]],MatchQ[I,Complex[__]],2+4I/.Complex[a__]:>Plus[a]}
+z_make_wait		{Complex[a,2], Rational[a,2]}	{Complex[a,2],Rational[a,2]}
+z_free		{True, True, False, True}	{FreeQ[2+3I,2],FreeQ[2+3I,I],FreeQ[I x,I],FreeQ[{2+3I},Complex]}
+z_position		{{{1}, {2,1}}, {}}	{Position[{2+3I,x I},_Complex],Position[{2+3I},3]}
+z_levels		{{2+I}, {2+I,x}, {2+I+x}}	{Cases[{f[2+I]},_,{-1}],Level[{2+I+x},{-1}],Cases[{f[2+I+x]},_,{-2}]}
+z_switch		2	Switch[I,_Symbol,1,_Complex,2]
+z_squares		{-1, -1, -I, -4, 2I, -x^2, 1}	{I^2,I*I,I^3,(2I)^2,(1+I)^2,(I x)^2,I^4}
+z_squares_again		{True, True, 5}	{I^2==-1,I^2===-1,3+4I/.Complex[a_,b_]:>Sqrt[a^2+b^2]}
+z_own		{yes, s[2I]}	s[I]:=yes	{s[I],s[2I]}
+near_member		Indeterminate	r=MemberQ[{u},0]	u=0	r
+near_member_there		True	r=MemberQ[{u,0},0]	u=5	r
+near_replace		Indeterminate	r=Replace[u,{0->1,_->2}]	u=0	r
+near_replace_other		2	r=Replace[u,{0->1,_->2}]	u=3	r
+near_replace_all		Indeterminate	r={u,1}/.{0->5}	u=0	r
+near_cases		Indeterminate	r=Cases[{u,v,0},0]	v=0	r
+near_count		0	r=Count[{u,v},0]	v=7	u=8	r
+near_except		Indeterminate	r=Cases[{u},Except[0]]	u=0	r
+near_inside		{a, 1}	f[{u,1},x]/.{f[{0,_},_]->0,f[{_,b_},_]->{a,b}}
+near_no		False	r=MatchQ[{u,1},{0,2}]	u=0	r
+near_list		{1, 2, x, 4}	Range[4]/.{3->x,9->y}

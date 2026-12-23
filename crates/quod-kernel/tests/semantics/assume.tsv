@@ -22,3 +22,11 @@ a2		Indeterminate	r=Assuming[x>0,Sqrt[x^2]]	r/.x->-3
 a3		Abs[x]	Assuming[x>0,1];Sqrt[x^2]
 a4		-x	f[t_]:=Sqrt[t^2]	r=f[x]	Assuming[x<0,f[x]]
 v23		False	Table[i<3,{i,20}][[3]]
+# Order needs real numbers, and == decides nothing because names are taken for real ones.
+order_i		Indeterminate	r=x>x-1	x=I	r
+order_infinite		Indeterminate	r=x>x-1	x=Infinity	r
+order_kept		True	r=x>x-1	x=3	r
+order_known		True	r=Assuming[Element[x,Reals],x>x-1]	r
+equal_infinite		Indeterminate	r=x+1==x	x=Infinity	r
+no_real_root		x^2+1==0	x^2+1==0
+digits_equal		{True, False, False, True}	{Pi==3.141592653589793,Pi==3.14,0.1+0.2==0.4,0.5==1/2}

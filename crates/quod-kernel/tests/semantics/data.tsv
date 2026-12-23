@@ -672,3 +672,40 @@ part_unset		REFUSED	l={1,2,3}	l[[2]]=.
 join_sequence		"abc"	s="a"	s=s<>Sequence["b","c"]	s
 module_parts		{7, 2, 3}	Module[{l={1,2}},l[[1]]=7;AppendTo[l,3];l]
 switch_assoc		yes	Switch[<|a->1|>,_Association,yes,_,no]
+# A complex number has no parts, and is one part of a sum.
+z_length		{0, 0, 2, 2}	Length/@{I,2+3I,2+3I+x,I x}
+z_part		{2+3I, x, Complex}	{(2+3I+x)[[1]],(2+3I+x)[[2]],(2+3I)[[0]]}
+z_part_no		REFUSED	(2+3I)[[1]]
+z_rest		{2+3I, x+y, y}	{First[2+3I+x],Rest[2+3I+x+y],Last[2+3I+x+y]}
+z_map		{2+3I, f[x]+f[2+3I], {f[x]+f[2+3I]}}	{Map[f,2+3I],Map[f,2+3I+x],Map[f,{2+3I+x},{-1}]}
+z_apply		{2+3I, {2+3I, x}, 3/4}	{List@@(2+3I),List@@(2+3I+x),List@@(3/4)}
+z_level		{{2+3I, x}, {2+3I, x}}	{Level[2+3I+x,{1}],Level[{2+3I+x},{-1}]}
+z_depth		{1, 2, 2}	Depth/@{2+3I,{2+3I,x},2+3I+x}
+z_leaves		{3, 3, 5, 3}	LeafCount/@{I,2+3I,2+3I+a,3/4}
+z_set_part		x+7	q=2+3I+x	q[[1]]=7	q
+z_set_no		REFUSED	q=2+3I	q[[1]]=7
+z_change		{x+5, x+f[2+3I], x, 2+3I}	{ReplacePart[2+3I+x,1->5],MapAt[f,2+3I+x,1],Delete[2+3I+x,1],Extract[{2+3I+x},{1,1}]}
+z_append		{1, 2+3I+x}	Append[{1},2+3I+x]
+z_dimensions		{{}, {2}}	{Dimensions[2+3I],Dimensions[{I,2+I}]}
+z_select		{I, 2+I}	Select[{1,I,2+I},Head[#]===Complex&]
+small_dot		REFUSED	{1.*^-200}.{1.*^-200}
+small_det		REFUSED	Det[{{1.*^-200,0},{0,1.*^-200}}]
+small_power		REFUSED	MatrixPower[{{1.*^-200}},2]
+small_variance		REFUSED	Variance[{1.*^-200,2.*^-200}]
+zero_dot		{0., 0.}	{{1.,2.}.{0.,0.},Det[{{0.,1.},{0.,2.}}]}
+eigen_length		2	Length[Eigenvalues[{{1.,2.},{3.,4.}}]]
+eigen_first		True	Abs[Eigenvalues[{{1.,2.},{2.,4.}}][[1]]-5]<10^-10
+eigen_exact		{3, 2, 1}	Eigenvalues[N[{{1,5,6},{0,2,7},{0,0,3}}]]//Round
+eigen_vectors		True	m={{2.,1.},{1.,3.}};{l,v}=Eigensystem[m];Max[Abs[m.Transpose[v]-Transpose[v].DiagonalMatrix[l]]]<10^-10
+singular		{4, 3}	Round[SingularValueList[{{3.,0.},{0.,4.}}]]
+singular_back		True	m={{1.,2.},{3.,4.},{5.,6.}};{u,s,v}=SingularValueDecomposition[m];Max[Abs[u.s.ConjugateTranspose[v]-m]]<10^-10
+qr_back		True	m={{1.,2.},{3.,4.},{5.,6.}};{q,r}=QRDecomposition[m];Max[Abs[ConjugateTranspose[q].r-m]]<10^-10
+qr_exact		True	m={{1,2},{3,4}};{q,r}=QRDecomposition[m];Simplify[Transpose[q].r]==m
+cholesky		{{2, 1}, {0, 3}}	CholeskyDecomposition[{{4,2},{2,10}}]
+cholesky_no		REFUSED	CholeskyDecomposition[{{1,2},{2,1}}]
+least_exact		{1, 2}	LeastSquares[{{1,0},{0,1},{0,0}},{1,2,5}]
+pinv_exact		{{1/5, 2/5}}	PseudoInverse[{{1},{2}}]
+exp_nilpotent		{{1, a}, {0, 1}}	MatrixExp[{{0,a},{0,0}}]
+exp_diagonal		{{E, 0}, {0, E^2}}	MatrixExp[{{1,0},{0,2}}]
+conjugated		{{1, 3-I}, {2+I, 4}}	ConjugateTranspose[{{1,2-I},{3+I,4}}]
+orthogonal		{{1, 0}, {0, 1}}	Orthogonalize[{{2,0},{3,4}}]

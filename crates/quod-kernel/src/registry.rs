@@ -35,6 +35,8 @@ pub mod attr {
     /// relation has two sides, and a quantity a number and a unit. Not needed for `NUMERIC` functions, whose calls are
     /// formulas, and for names without rules.
     pub const FORM: u32 = 1 << 25;
+    /// Looks at the parts of its arguments, and `2 + 3 I` in a sum is to be one of them: see `language/view.rs`.
+    pub const PARTS: u32 = 1 << 26;
     /// `F[a]` is a function: `F[a][x]` is `F[a, x]`.
     pub const OPERATOR: u32 = 1 << 22;
     /// `F[a]` is a function: `F[a][x]` is `F[x, a]`, as in `Select[EvenQ][list]`.

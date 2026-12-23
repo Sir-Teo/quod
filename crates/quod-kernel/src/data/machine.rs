@@ -125,6 +125,8 @@ impl Block {
 }
 /// What a routine for machine numbers says.
 pub(super) fn says<T>(cx: &Cx, r: quod_numeric::R<T>) -> Res<T> {
+    // If it was stopped, that is what is to be said.
+    cx.spend(0)?;
     r.or_else(|e| cx.refuse(if matches!(e.kind, quod_numeric::Kind::NotConverged) { Kind::Unsupported } else { Kind::Undefined }, e.why.trim_end_matches('.')))
 }
 fn number(z: C64) -> Expr {
@@ -559,7 +561,7 @@ pub(super) fn spectrum(cx: &mut Cx, m: &M, vectors: bool) -> Res<Spectrum> {
         _ => {
             cost(cx, &near, 8.0 * cube(&near))?;
             let e = says(cx, match &near { Real(m) => eig::eig(m), Complex(m) => eig::eig_complex(m) })?;
-            unsure = if symmetric { 0.0 } else { e.errors.iter().fold(0.0, |m, x| m.max(*x)) };
+            unsure = if symmetric || plain { 0.0 } else { e.errors.iter().fold(0.0, |m, x| m.max(*x)) };
             if e.defective && !symmetric && vectors {
                 cx.note("This matrix has fewer independent eigenvectors than rows, or nearly so: some of these are the same up to rounding");
             }
@@ -569,7 +571,9 @@ pub(super) fn spectrum(cx: &mut Cx, m: &M, vectors: bool) -> Res<Spectrum> {
         }
     };
     if unsure > 1e-8 {
-        cx.note(if unsure.is_finite() { format!("The eigenvalues of this matrix react strongly to rounding: they may be wrong by about {unsure:.0e} of its largest element") } else { "The eigenvalues of this matrix react strongly to rounding, so that only about half of their digits can be trusted".into() });
+        // The estimate is about small changes. Where it is large, several eigenvalues are nearly one, and n of them that
+        // are move by the n-th root of a rounding.
+        cx.note(if unsure < 1e-3 { format!("The eigenvalues of this matrix react strongly to rounding: they may be wrong by about {unsure:.0e} of its largest element") } else { "The eigenvalues of this matrix react strongly to rounding, so that only their first digits can be trusted".into() });
     }
     let mut ix: Vec<usize> = (0..n).collect();
     ix.sort_by(|i, j| {

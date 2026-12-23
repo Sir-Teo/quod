@@ -4,6 +4,7 @@ use super::func::levels;
 use super::part::run;
 use super::seq::*;
 use super::R;
+use crate::language::view;
 use crate::prov::{guard, Basis::*, Prov, Val};
 use crate::registry::{attr::*, f, Function, Out, Resume};
 use crate::{Cx, Kind, Stop};
@@ -183,18 +184,7 @@ pub(super) const FUNCTIONS: &[Function] = &[
         if cx.is_open(&a[0]) {
             return Ok(Out::Same);
         }
-        let (mut most, mut todo) = (0, vec![(a[0].clone(), 1)]);
-        while let Some((e, d)) = todo.pop() {
-            cx.spend(4 + e.len() as u64)?;
-            most = most.max(d + !e.is_atom() as i64);
-            if e.as_packed().is_none_or(|p| p.shape().len() > 1) && !e.is_atom() {
-                todo.extend(match e.as_assoc() {
-                    Some(a) => a.iter().map(|p| (p.1.clone(), d + 1)).collect::<Vec<_>>(),
-                    None => e.args().iter().filter(|x| !x.is_atom()).map(|x| (x.clone(), d + 1)).collect(),
-                });
-            }
-        }
-        Ok(Out::Done(Expr::from(most)))
+        Ok(Out::Done(view::depth(&a[0]).into()))
     }).examples(&[("Depth[{a,{b}}]", "3")]),
     f("Level", "Level[e, {n}] is the list of the parts of e at level n").args(2, 2).run(Exact, |cx, a| {
         if cx.is_open(&a[0]) {
@@ -719,13 +709,13 @@ pub(super) fn dimensions(cx: &Cx, e: &Expr) -> Result<Vec<usize>, Stop> {
         return Ok(vec![a.len()]);
     }
     loop {
-        let Some(first) = row.first().filter(|x| !x.is_atom()) else { return Ok(out) };
+        let Some(first) = row.first().filter(|x| !view::is_atom(x)) else { return Ok(out) };
         if let Some(p) = first.as_packed().filter(|_| row.len() == 1) {
             out.extend(p.shape());
             return Ok(out);
         }
         let n = first.len();
-        if row.iter().any(|x| x.is_atom() || x.len() != n || *x.head() != h) {
+        if row.iter().any(|x| view::is_atom(x) || x.len() != n || *x.head() != h) {
             return Ok(out);
         }
         out.push(n);
@@ -1090,14 +1080,14 @@ fn permutations(cx: &mut Cx, a: &[Val]) -> R {
 /// `heads` are parts too, at place 0. `f` says whether to go on.
 fn parts(cx: &Cx, e: &Expr, lo: i64, hi: i64, heads: bool, f: &mut dyn FnMut(&[Expr], &Expr, &Cx) -> Result<bool, Stop>) -> Result<(), Stop> {
     let mut at: Vec<Expr> = vec![];
-    // Each expression with the number of its next part.
-    let mut todo: Vec<(Expr, usize)> = vec![(e.clone(), 0)];
+    // Each expression, the same as a program sees its parts, and the number of the next part.
+    let mut todo: Vec<(Expr, Expr, usize)> = vec![(e.clone(), view::grouped(e), 0)];
     let atoms = lo < 0;
-    while let Some((e, k)) = todo.last_mut() {
+    while let Some((e, seen, k)) = todo.last_mut() {
         cx.spend(8)?;
         let from = heads as usize;
         let level = at.len() as i64;
-        let inside = !e.is_atom() && (atoms || level < hi) && *k < e.len() + from;
+        let inside = !view::is_atom(e) && (atoms || level < hi) && *k < seen.len() + from;
         if inside {
             let i = *k;
             *k += 1;
@@ -1108,13 +1098,14 @@ fn parts(cx: &Cx, e: &Expr, lo: i64, hi: i64, heads: bool, f: &mut dyn FnMut(&[E
                     let p = a.nth(i - from).expect("a position");
                     (Expr::fn1(sym::KEY, p.0.clone()), p.1.clone())
                 }
-                _ => (Expr::from((i - from) as i64 + 1), e.at(i - from).unwrap()),
+                _ => (Expr::from((i - from) as i64 + 1), seen.at(i - from).unwrap()),
             };
             at.push(place);
-            todo.push((x, 0));
+            let seen = view::grouped(&x);
+            todo.push((x, seen, 0));
             continue;
         }
-        let here = if atoms { e.is_atom() } else { level >= lo };
+        let here = if atoms { view::is_atom(e) } else { level >= lo };
         if here {
             cx.spend(at.len() as u64)?;
             if !f(&at, e, cx)? {

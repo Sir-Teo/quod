@@ -11,6 +11,7 @@ use crate::assume::facts::{Assumptions, Truth};
 use crate::language::fit::{Fit, Now};
 use crate::language::lower::{self, close, Lambda};
 use crate::language::order;
+use crate::language::view;
 use crate::language::pat::{About, Ev, Matcher, Prog};
 use crate::prov::{calls_in, given, guard, Basis, Cond, Guarded, Prov, Val, Why};
 use crate::registry::{attr, Found, Imp, Out, Registry, Resume};

@@ -50,15 +50,13 @@ fn solve_linear(cx: &mut Cx, a: &[Expr]) -> Result<Out, Stop> {
     }
     let (Some([l, r]), x) = (a[0].args_if(sym::EQUAL), &a[1]) else { return Ok(Out::Same) };
     let d = Expr::fn2(sym::PLUS, l.clone(), Expr::fn2(sym::TIMES, (-1).into(), r.clone()));
-    let c = cx.value(&Expr::call("CoefficientList", vec![d, x.clone()]))?;
-    let c: Vec<Expr> = (0..c.len()).filter_map(|k| c.at(k)).collect();
-    // Without x there is still the question whether 0 == c.
-    let (b, m) = match &c[..] {
-        [] => (0.into(), 0.into()),
-        [b] => (b.clone(), 0.into()),
-        [b, m] => (b.clone(), m.clone()),
-        _ => return cx.refuse(Kind::Unsupported, "SolveLinear needs a linear equation"),
-    };
+    // Not from `CoefficientList`: that it gives two coefficients means that the second is not 0, which is a case here.
+    let mut coefficient = |k: i64| cx.value(&Expr::call("Coefficient", vec![d.clone(), x.clone(), k.into()]));
+    let (b, m) = (coefficient(0)?, coefficient(1)?);
+    let rest = Expr::of(sym::PLUS, vec![d.clone(), Expr::fn2(sym::TIMES, (-1).into(), b.clone()), Expr::of(sym::TIMES, vec![(-1).into(), m.clone(), x.clone()])]);
+    if !cx.value(&Expr::call("Expand", vec![rest]))?.is_int(0) {
+        return cx.refuse(Kind::Unsupported, "SolveLinear needs a linear equation");
+    }
     let b = cx.value(&Expr::fn2(sym::TIMES, (-1).into(), b))?;
     let root = Expr::fn2(sym::TIMES, b.clone(), Expr::fn2(sym::POWER, m.clone(), (-1).into()));
     let case = |v: Expr, e: Expr| Expr::list(vec![v, Expr::fn2(sym::UNEQUAL, e, 0.into())]);

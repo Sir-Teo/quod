@@ -1,6 +1,7 @@
 //! What the functions on lists have in common: lists whose elements depend on different things, taken apart and put
 //! together again.
 use super::R;
+use crate::language::view;
 use crate::prov::{guard, Prov, Val, Why};
 use crate::registry::{Out, Resume};
 use crate::{Cx, Kind, Stop};
@@ -139,7 +140,7 @@ pub(super) fn pick(cx: &Cx, v: &Val, at: impl ExactSizeIterator<Item = usize> + 
 }
 /// A result put together from values. A list of values is one itself; any other call has to be evaluated.
 pub(super) fn give(cx: &mut Cx, v: Val) -> R {
-    if v.expr().is_list() || v.expr().as_assoc().is_some() || v.expr().is_atom() {
+    if v.expr().is_list() || v.expr().as_assoc().is_some() || view::is_atom(v.expr()) {
         return value(cx, v);
     }
     Ok(Out::Eval(v.again()))
@@ -149,12 +150,16 @@ pub(super) fn value(cx: &mut Cx, v: Val) -> R {
     cx.owes(v.prov());
     Ok(Out::Done(v.expr().clone()))
 }
+/// `v` with the parts that a program sees: a complex number in a sum is one of its terms.
+pub(super) fn seen(v: &Val) -> Val {
+    view::regrouped(v.expr()).map_or_else(|| v.clone(), |e| Val::new(e, v.prov().whole()))
+}
 /// `name` needs a list, or something else with parts. `false`: nothing is known about it yet.
 pub(super) fn listy(cx: &Cx, e: &Expr, name: &str) -> Result<bool, Stop> {
     if cx.is_open(e) {
         return Ok(false);
     }
-    if e.is_atom() {
+    if view::is_atom(e) {
         return cx.refuse(Kind::Input, format!("{name} needs a list, and {} is not one", e.text(60).0));
     }
     Ok(true)

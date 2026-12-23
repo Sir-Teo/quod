@@ -78,7 +78,7 @@ impl Kernel {
     pub(super) fn apart<'a>(&self, pairs: impl Iterator<Item = (&'a Expr, &'a Expr)>) -> Option<Expr> {
         let mut v = vec![];
         for (l, x) in pairs.filter(|(l, x)| l != x) {
-            if !l.is_number() || !self.unknown(x) {
+            if !view::is_number(l) || !self.unknown(x) {
                 return None;
             }
             v.push(Expr::fn2(sym::UNEQUAL, x.clone(), l.clone()));
@@ -91,6 +91,20 @@ impl Kernel {
             Truth::Yes(f) => f.used().iter().for_each(|c| look.join(&Prov::cond(c.pred.clone(), c.why))),
             _ => doubt.join(&Prov::cond(p, Why::Undecided)),
         }
+    }
+    /// For functions that look for patterns: `m` has just matched `e`, or not. Where do names not matter for that?
+    pub(crate) fn compared(&mut self, m: &Matcher, prog: &Arc<Prog>, e: &Expr, part: bool, matches: bool) -> R<Prov> {
+        let (mut look, mut doubt) = (Prov::NONE, Prov::NONE);
+        if matches {
+            for v in &m.apart {
+                if let Some(p) = self.apart(v.iter().map(|(l, x)| (l, x))) {
+                    self.assume_apart(p, &mut look, &mut doubt);
+                }
+            }
+        } else if m.near {
+            self.nearly(prog, e, part, &mut look, &mut doubt)?;
+        }
+        Ok(look.and(&doubt))
     }
     /// A pattern did not match, and compared a number with a name on the way: say what would have made it match.
     pub(super) fn nearly(&mut self, prog: &Arc<Prog>, call: &Expr, part: bool, look: &mut Prov, doubt: &mut Prov) -> R<()> {
@@ -144,7 +158,7 @@ impl Kernel {
             let ok = tests.len() == a.len()
                 && tests.iter().zip(a).all(|((t, _), x)| match t {
                     Simple::Any => true,
-                    Simple::Head(h) => x.head() == h,
+                    Simple::Head(h) => view::head(x) == h,
                     Simple::Lit(l) => x == l,
                 });
             for ((s, _), p) in tests.iter().zip(&self.vprov[base..]) {
@@ -153,7 +167,7 @@ impl Kernel {
                 }
             }
             if !ok {
-                let fits = tests.len() == a.len() && tests.iter().zip(a).all(|((t, _), x)| if let Simple::Head(h) = t { x.head() == h } else { true });
+                let fits = tests.len() == a.len() && tests.iter().zip(a).all(|((t, _), x)| if let Simple::Head(h) = t { view::head(x) == h } else { true });
                 let lits = tests.iter().zip(a).filter_map(|((t, _), x)| if let Simple::Lit(l) = t { Some((l, x)) } else { None });
                 if let Some(p) = if fits { self.apart(lits) } else { None } {
                     self.assume_apart(p, &mut t.look, &mut t.doubt);

@@ -222,7 +222,7 @@ fn grown(cx: &mut Cx, v: &[Expr]) -> Result<Option<Expr>, Stop> {
         return Ok(None);
     }
     known.remove(k);
-    cx.spend(32 * more.len() as u64 + sum.len() as u64 / 4)?;
+    cx.spend(32 * more.len() as u64 + sum.len() as u64)?;
     let mut t = sum.args().to_vec();
     let lead = t.iter().take_while(|e| C::of(e).is_some()).count();
     let mut c = C::int(0);
