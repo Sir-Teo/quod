@@ -1,0 +1,280 @@
+//! Questions as people type them, put to a kernel: plain English through the old reader, bare equations, units, `%`, and
+//! what is said in words beside a value.
+use quod_check as check;
+use quod_engine::arith::canon;
+use quod_engine::answer::{js, no_answer, places, short, title};
+use quod_engine::conditions::conditions;
+use quod_engine::natural::{interpret, main_var, remarks, Request};
+use quod_expr::{Expr, Node};
+use quod_kernel::{Grade, Kernel, Kind, Record};
+use quod_num::work::Limits;
+use quod_num::Rat;
+
+/// What one question may cost: some seconds, and a gigabyte.
+pub const LIMITS: Limits = Limits { units: Some(3_000_000_000), bytes: Some(1 << 30), cancel: None, late: None, used: None };
+
+pub struct Reply {
+    pub title: String,
+    pub question: Expr,
+    /// Read best as words, where there are any.
+    pub words: Option<String>,
+    pub result: Option<Expr>,
+    pub decimal: Option<Expr>,
+    pub grade: Grade,
+    pub conditions: Vec<Expr>,
+    pub notes: Vec<String>,
+    /// What the kernel said, unless the question was answered without it.
+    pub record: Option<Record>,
+}
+impl Reply {
+    fn new(title: &str, question: &Expr, grade: Grade) -> Reply {
+        Reply { title: title.into(), question: question.clone(), words: None, result: None, decimal: None, grade, conditions: vec![], notes: vec![], record: None }
+    }
+    pub fn shown(&self) -> String {
+        self.words.clone().or(self.result.as_ref().map(|r| r.to_string())).unwrap_or_default()
+    }
+}
+pub fn name(g: Grade) -> &'static str {
+    match g {
+        Grade::Proved => "proved",
+        Grade::Exact => "exact",
+        Grade::Certified => "certified",
+        Grade::Sourced => "sourced",
+        Grade::Checked => "checked",
+        Grade::Unverified => "unverified",
+        _ => "none",
+    }
+}
+pub fn reply(k: &mut Kernel, src: &str) -> Result<Reply, String> {
+    match interpret(src)? {
+        Request::Math(e) => {
+            let mut r = question(k, &recall(k, &e)?)?;
+            for n in remarks(src) {
+                if !r.notes.contains(&n) {
+                    r.notes.push(n);
+                }
+            }
+            Ok(r)
+        }
+        Request::Convert(v, a, b) => convert(k, &v, &a, &b),
+        Request::Quantity(c) => {
+            let e = quantity(&c.value, &c.unit);
+            let mut r = Reply::new("Unit calculation", &e, Grade::Exact);
+            r.words = Some(format!("{} {}", short(&c.value), c.unit).trim().into());
+            r.result = Some(Expr::rat(c.value.clone()));
+            let numbers = src.split(|c: char| !c.is_ascii_digit() && !matches!(c, '.' | ',')).filter(|w| !w.is_empty()).count();
+            if numbers < 2 && ![" in ", " to ", " into ", " as "].iter().any(|w| src.contains(w)) {
+                r.grade = Grade::NoClaim;
+            }
+            if c.si.1 != c.unit && !c.si.1.is_empty() {
+                r.notes.push(format!("In SI base units: {} {}.", short(&c.si.0), c.si.1));
+            }
+            r.notes.extend(c.notes);
+            Ok(r)
+        }
+        Request::Constant(n, to) => {
+            let c = Expr::call("PhysicalConstant", vec![Expr::str(n)]);
+            let rec = k.answer(&c, LIMITS);
+            let v = rec.value().map_err(|r| r.text.clone())?.clone();
+            let [q, u] = v.args() else { return Err("I don't know that constant".into()) };
+            let (Some(q), Some(u)) = (q.as_rat(), u.as_str()) else { return Err("I don't know that constant".into()) };
+            let mut r = match to {
+                Some(to) => convert(k, &q, u, &to)?,
+                None => {
+                    let mut r = Reply::new("Physical constant", &c, rec.grade());
+                    r.result = Some(Expr::rat(q.clone()));
+                    r.words = Some(format!("{} {u}", short(&q)));
+                    r
+                }
+            };
+            r.notes.extend(rec.notes().iter().cloned());
+            r.record = Some(rec);
+            Ok(r)
+        }
+    }
+}
+fn quantity(v: &Rat, u: &str) -> Expr {
+    Expr::call("Quantity", vec![Expr::rat(v.clone()), Expr::str(u)])
+}
+fn convert(k: &mut Kernel, v: &Rat, a: &str, b: &str) -> Result<Reply, String> {
+    let e = Expr::call("UnitConvert", vec![quantity(v, a), Expr::str(b)]);
+    let rec = k.answer(&e, LIMITS);
+    let q = rec.value().map_err(|r| r.text.clone())?.clone();
+    let [w, to] = q.args() else { return Err("I don't know one of those units".into()) };
+    let w = w.as_rat().ok_or("I don't know one of those units")?;
+    let mut r = Reply::new("Unit conversion", &e, rec.grade());
+    // The names of units that were typed are shown in full.
+    let from = quod_engine::units::convert(v, a, b).and_then(|c| c.ok()).map_or(a.to_string(), |c| c.from.to_string());
+    r.words = Some(format!("{} {from} = {} {}", short(v), short(&w), to.as_str().unwrap_or(b)));
+    r.result = Some(Expr::rat(w));
+    r.notes = rec.notes().to_vec();
+    r.record = Some(rec);
+    Ok(r)
+}
+/// `%`, `%%` and `%3` by the results they stand for.
+fn recall(k: &Kernel, e: &Expr) -> Result<Expr, String> {
+    let out = Expr::sym("Out");
+    if !e.contains(&out) {
+        return Ok(e.clone());
+    }
+    let mut bad = false;
+    let mut n = 0;
+    while k.out(n).is_some() {
+        n += 1;
+    }
+    let find = |t: &Expr| {
+        let i = match t.args_of("Out")? {
+            [] => -1,
+            [i] => i.as_i64()?,
+            _ => return None,
+        };
+        let at = if i < 0 { n as i64 + i } else { i - 1 };
+        usize::try_from(at).ok().and_then(|at| k.out(at)).map(|v| v.expr().clone())
+    };
+    let r = e.rebuild_with(&find, &mut |t| {
+        bad |= t.head_name() == Some("Out");
+        t
+    });
+    if bad { Err("There is no such earlier result".into()) } else { Ok(r) }
+}
+/// Sentences that are the answer and not a remark about it.
+fn headline(s: &str) -> bool {
+    ["There are no solutions", "There are no real solutions", "No real solutions were found", "True wherever", "The limit does not exist", "This sum diverges", "No solution of the equation"].iter().any(|p| s.starts_with(p))
+}
+/// Functions whose remarks may be the answer.
+const SEARCHES: &[&str] = &["Solve", "NSolve", "Roots", "Reduce", "Limit", "Sum", "Integrate", "DSolve"];
+/// Is there a function in the question that means nothing here? What became of the rest is no answer then.
+fn unknown(k: &Kernel, e: &Expr) -> bool {
+    let mut names = vec![];
+    e.visit(&mut |t| {
+        names.extend(t.head_sym().filter(|s| s.name().starts_with(|c: char| c.is_ascii_uppercase()) && s.name().len() > 1));
+        true
+    });
+    names.into_iter().any(|s| !k.knows(s))
+}
+/// The question again, or for a search for another form, what it was given.
+fn restated(h: &str, e: &Expr, v: &Expr) -> bool {
+    let e = if matches!(h, "Simplify" | "FullSimplify" | "Expand" | "Factor" | "Together" | "Cancel" | "Apart" | "TrigExpand" | "TrigReduce" | "TrigFactor") { &e.args()[0] } else { e };
+    // The order of terms and the way quotients are written are no news.
+    let letters = |e: &Expr| {
+        let mut b = e.to_string().into_bytes();
+        b.sort_unstable();
+        b
+    };
+    !v.is_atom() && letters(e) == letters(v) && canon(e) == canon(v)
+}
+fn question(k: &mut Kernel, e: &Expr) -> Result<Reply, String> {
+    let h = e.head_name().unwrap_or("");
+    if matches!(h, "Equal" | "Less" | "Greater" | "LessEqual" | "GreaterEqual") && e.len() == 2 && !e.variables().is_empty() {
+        let user = e.variables().iter().any(|v| k.answer(v, LIMITS).value().is_ok_and(|w| w != v));
+        if !user {
+            return equation(k, h, e);
+        }
+    }
+    let rec = k.answer(e, LIMITS);
+    let mut r = Reply::new(title(h), e, rec.grade());
+    r.notes = rec.notes().to_vec();
+    let v = match rec.value() {
+        Ok(v) => v.clone(),
+        Err(why) if why.kind == Kind::Undefined => {
+            r.words = Some(why.text.clone());
+            r.grade = Grade::Unverified;
+            r.record = Some(rec);
+            return Ok(r);
+        }
+        Err(why) => return Err(why.text.clone()),
+    };
+    r.conditions = rec.conditions().iter().map(|c| c.pred.clone()).collect();
+    if let Some(k) = r.notes.iter().position(|n| headline(n)).filter(|_| SEARCHES.contains(&h)) {
+        r.words = Some(r.notes.remove(k));
+        r.notes.retain(|n| !headline(n));
+    }
+    if v == Expr::null() {
+        r.words = Some(if r.notes.is_empty() { "Done".into() } else { std::mem::take(&mut r.notes).join("\n") });
+        r.grade = Grade::NoClaim;
+    } else if (rec.grade() == Grade::NoClaim || unknown(k, e)) && v.any(&mut |t| t.head_name() == Some(h)) && operation(h) {
+        r.words = Some(no_answer(h));
+        r.grade = Grade::NoClaim;
+    } else if unknown(k, e) || restated(h, e, &v) {
+        r.grade = Grade::NoClaim;
+        present(&mut r, h, e, v);
+    } else if (v.is_sym("ComplexInfinity") || v.is_sym("Indeterminate")) && h != "Limit" {
+        r.words = Some("Undefined: this divides by zero or has no single value".into());
+        r.grade = Grade::Unverified;
+        r.result = Some(v);
+    } else {
+        present(&mut r, h, e, v);
+    }
+    if !rec.complete() {
+        r.notes.push("There may be other solutions.".into());
+    }
+    r.record = Some(rec);
+    Ok(r)
+}
+/// Is a call of this left standing no answer at all?
+fn operation(h: &str) -> bool {
+    quod_engine::eval::is_unevaluated(&Expr::call(h, vec![]))
+}
+fn present(r: &mut Reply, h: &str, e: &Expr, v: Expr) {
+    if h == "FunctionDomain" && v.is_sym("True") {
+        r.words = Some("All real numbers".into());
+    }
+    if h == "Integrate" && e.args().get(1).is_some_and(|x| x.as_sym().is_some()) {
+        r.notes.push("Add any constant to get every antiderivative.".into());
+    }
+    if r.words.as_ref().is_some_and(|w| w.starts_with("True wherever")) {
+        r.result = Some(Expr::bool(true));
+        return;
+    }
+    // A rounded value is a decimal, not a fraction.
+    let rounding = e.any(&mut |t| matches!(t.head_name(), Some("Round" | "Floor" | "Ceiling")));
+    if let Some((q, n)) = v.as_rat().filter(|q| rounding && !q.is_int()).and_then(|q| places(&q).map(|n| (q, n))) {
+        r.title = "Rounded value".into();
+        r.result = Some(Expr::dec(q, n));
+        return;
+    }
+    let decimal = |v: &Expr| v.any(&mut |t| matches!(t.node(), Node::Real(_) | Node::Dec(..)));
+    if v.variables().is_empty() && !decimal(&v) && !matches!(v.node(), Node::Int(_) | Node::Str(_)) && !v.is_list() {
+        r.decimal = quod_engine::numeric::digits(&v, 20).filter(|d| !d.is_int(0));
+    }
+    r.result = Some(v);
+}
+/// A bare equation asks "is this always true?", or "for which x?", or is the name of a graph.
+fn equation(k: &mut Kernel, h: &str, e: &Expr) -> Result<Reply, String> {
+    let (a, b) = (&e.args()[0], &e.args()[1]);
+    if let Some(p) = if h == "Equal" { check::equal(a, b) } else { None } {
+        let mut r = Reply::new("Identity", e, if p.is_trivial() { Grade::NoClaim } else { Grade::Proved });
+        r.words = Some("True wherever both sides are defined".into());
+        r.result = Some(Expr::bool(true));
+        r.conditions = conditions(&[a, b]);
+        r.conditions.extend(p.conditions().iter().cloned());
+        return Ok(r);
+    }
+    if h == "Equal" && a.is_sym("y") && !b.contains(a) && b.variables().len() == 1 {
+        let mut r = Reply::new("Function", e, Grade::NoClaim);
+        r.result = Some(e.clone());
+        return Ok(r);
+    }
+    let x = main_var(e).ok_or("This has no unknown to solve for")?;
+    question(k, &Expr::call(if h == "Equal" { "Solve" } else { "Reduce" }, vec![e.clone(), x]))
+}
+pub fn to_json(src: &str, r: &Result<Reply, String>) -> String {
+    let r = match r {
+        Err(m) => return format!("{{\"ok\":false,\"query\":{},\"error\":{}}}", js(src), js(m)),
+        Ok(r) => r,
+    };
+    let expr = |e: &Expr| format!("{{\"text\":{}}}", js(&e.to_string()));
+    let list = |v: Vec<String>| format!("[{}]", v.join(","));
+    let opt = |s: Option<String>| s.unwrap_or("null".into());
+    format!(
+        "{{\"ok\":true,\"query\":{},\"title\":{},\"result\":{},\"words\":{},\"grade\":{},\"decimal\":{},\"conditions\":{},\"notes\":{}}}",
+        js(src),
+        js(&r.title),
+        opt(r.result.as_ref().map(expr)),
+        opt(r.words.as_ref().map(|w| js(w))),
+        js(name(r.grade)),
+        opt(r.decimal.as_ref().map(expr)),
+        list(r.conditions.iter().map(expr).collect()),
+        list(r.notes.iter().map(|n| js(n)).collect()),
+    )
+}

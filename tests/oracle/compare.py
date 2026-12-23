@@ -2,7 +2,8 @@
 """Compare Quod with SymPy/mpmath on seeded random problems.
 
 SymPy is only a test oracle here; nothing Quod ships depends on it.
-usage: compare.py [seed] [problems per kind]
+usage: compare.py [--kernel] [seed] [problems per kind]
+--kernel asks the new kernel instead of the engine that the program uses now.
 """
 import concurrent.futures as cf, json, os, random, re, subprocess, sys
 import mpmath as mp
@@ -10,6 +11,8 @@ import sympy as sy
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 QUOD = os.path.join(ROOT, 'target/release/quod')
+ENGINE = ['--kernel'] if '--kernel' in sys.argv else []
+ARGS = [a for a in sys.argv[1:] if a != '--kernel']
 x, n, k = sy.symbols('x n k')
 FUNCS = {'Sin': sy.sin, 'Cos': sy.cos, 'Tan': sy.tan, 'Sec': sy.sec, 'Csc': sy.csc, 'Cot': sy.cot, 'Log': sy.log, 'Sqrt': sy.sqrt,
          'ArcTan': sy.atan, 'ArcSin': sy.asin, 'ArcCos': sy.acos, 'ArcSinh': sy.asinh, 'ArcCosh': sy.acosh, 'ArcTanh': sy.atanh,
@@ -147,7 +150,7 @@ def truth(kind, data, t):
 def run(job):
     kind, q, data = job
     try:
-        p = subprocess.run([QUOD, '--json', q], capture_output=True, text=True, timeout=20)
+        p = subprocess.run([QUOD, *ENGINE, '--json', q], capture_output=True, text=True, timeout=20)
         a = json.loads(p.stdout)
     except subprocess.TimeoutExpired:
         return kind, q, 'timeout', '', ''
@@ -163,7 +166,7 @@ def run(job):
     return kind, q, {True: 'right', False: 'WRONG', None: 'undecided'}[ok], a['grade'], t
 
 def main():
-    seed, count = (int(v) for v in (sys.argv[1:] + ['1', '20'][len(sys.argv) - 1:])[:2])
+    seed, count = (int(v) for v in (ARGS + ['1', '20'][len(ARGS):])[:2])
     jobs = list(problems(seed, count))
     table, bad = {}, []
     with cf.ProcessPoolExecutor(min(10, os.cpu_count() or 2)) as pool:
@@ -174,7 +177,7 @@ def main():
                 row[grade] = row.get(grade, 0) + 1
             else:
                 bad.append((out, grade, q, t))
-    cols = ['right', 'WRONG', 'no answer', 'undecided', 'oracle failed', 'timeout', 'crash', 'proved', 'checked', 'unverified']
+    cols = ['right', 'WRONG', 'no answer', 'undecided', 'oracle failed', 'timeout', 'crash', 'proved', 'exact', 'certified', 'checked', 'unverified']
     print(f'{"":20}' + ''.join(f'{c:>14}' for c in cols))
     for kind, row in table.items():
         print(f'{kind:20}' + ''.join(f'{row.get(c, "") or "":>14}' for c in cols))
