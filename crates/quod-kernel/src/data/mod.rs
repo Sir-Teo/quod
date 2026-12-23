@@ -5,6 +5,7 @@
 pub(crate) mod assoc;
 mod func;
 mod lists;
+mod machine;
 mod matrix;
 mod numbers;
 mod order;
