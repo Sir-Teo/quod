@@ -5,7 +5,7 @@
 //! no value shows: `path`, what decided which part of this input runs at all, and `open`, what the evaluation in progress
 //! depends on and its value will be told when it is there. Whatever is assigned depends on both.
 use crate::cx::{State, Stop, R};
-use crate::language::defs::{Defs, Rule, Serials, Simple, SymDef};
+use crate::language::defs::{Defs, Rule, Serials, Simple, Spread, SymDef};
 use crate::assume::facts::{Assumptions, Truth};
 use crate::language::fit::{Fit, Now};
 use crate::language::lower::{self, close, Lambda};
@@ -18,6 +18,7 @@ use quod_check::Proof;
 use quod_expr::{call_hash, flag, sym, Data, Expr, Sym};
 use quod_num::work;
 use std::collections::{HashMap, HashSet};
+use std::hash::BuildHasherDefault;
 use std::sync::Arc;
 
 mod call;
@@ -230,7 +231,7 @@ pub struct Kernel {
     at: usize,
     frames: Vec<Frame>,
     /// Compiled functions and scopes, by address. The expression is kept so that the address stays taken.
-    lambdas: HashMap<(usize, usize), (Expr, Arc<Lambda>)>,
+    lambdas: HashMap<(usize, usize), (Expr, Arc<Lambda>), BuildHasherDefault<Spread>>,
     /// Compiled patterns and rules, by address, and the `Defs::meaning` they were compiled for.
     sets: (u64, HashMap<usize, (Expr, Arc<Set>)>),
     /// Version of the definitions when the first argument of the call in hand was begun.
@@ -254,7 +255,7 @@ impl Kernel {
         let (defs, serials) = reg.start.get().map_or_else(|| (Defs::new(), Serials::default()), |s| (s.0.fork(), s.1.copy()));
         Kernel {
             reg: reg.clone(), defs, cx: State::new(Some(reg)), prov: Prov::NONE, path: Prov::NONE, open: Prov::NONE, vals: vec![], vprov: vec![], env: vec![], eprov: vec![],
-            at: 0, frames: vec![], lambdas: HashMap::new(), sets: (0, HashMap::new()), ver: 0, serials, loading: false, inner: 0, bound: vec![], escaped: false, history: vec![], depth: 1_000_000,
+            at: 0, frames: vec![], lambdas: HashMap::default(), sets: (0, HashMap::new()), ver: 0, serials, loading: false, inner: 0, bound: vec![], escaped: false, history: vec![], depth: 1_000_000,
         }
     }
     /// An independent kernel, for another thread, that starts from the same definitions and assumptions. Values of both
@@ -471,10 +472,10 @@ impl Kernel {
         if let Some(s) = x.as_sym() {
             let (v, p) = match s.as_local() {
                 Some(i) => (&self.env[self.at + i], &self.eprov[self.at + i]),
-                None => match self.defs.get(s).and_then(|d| d.own.as_ref()) {
+                None => match self.defs.get(s).and_then(|d| Some((d.own.as_ref()?, &d.stays))) {
                     None => return Some((x.clone(), Prov::NONE)),
-                    Some(_) if !self.defs.get(s).unwrap().stays.is_none() => return None,
-                    Some(o) => (&o.0, &o.1),
+                    Some((_, stays)) if !stays.is_none() => return None,
+                    Some((o, _)) => (&o.0, &o.1),
                 },
             };
             return (self.defs.ready(v) && self.settled(p)).then(|| (v.clone(), p.clone()));
@@ -642,30 +643,29 @@ impl Kernel {
         for i in from..e.len() {
             let x = &e.args()[i];
             let held = at & if i == 0 { attr::HOLD_FIRST } else { attr::HOLD_REST } != 0;
-            let todo = match x.args_if(sym::EVALUATE) {
-                Some([y]) if held && at & attr::COMPLETE == 0 => y.clone(),
-                _ if held => {
-                    let (v, p) = self.closed(x)?;
-                    if at & (attr::SEQ_HOLD | attr::COMPLETE) != 0 {
-                        self.vals.push(v);
-                        self.vprov.push(p);
-                    } else {
-                        self.push_val(v, p);
+            let todo = if held {
+                match x.args_if(sym::EVALUATE) {
+                    Some([y]) if at & attr::COMPLETE == 0 => y.clone(),
+                    _ => {
+                        let (v, p) = self.closed(x)?;
+                        if at & (attr::SEQ_HOLD | attr::COMPLETE) != 0 {
+                            self.vals.push(v);
+                            self.vprov.push(p);
+                        } else {
+                            self.push_val(v, p);
+                        }
+                        continue;
                     }
-                    continue;
                 }
-                _ => match (x.args_if(sym::UNEVALUATED), self.quick(x)) {
-                    (Some([y]), _) => {
-                        let (v, p) = self.closed(y)?;
-                        self.push_val(v, p);
-                        continue;
-                    }
-                    (_, Some((v, p))) => {
-                        self.push_val(v, p);
-                        continue;
-                    }
-                    _ => x.clone(),
-                },
+            } else if let Some([y]) = x.args_if(sym::UNEVALUATED) {
+                let (v, p) = self.closed(y)?;
+                self.push_val(v, p);
+                continue;
+            } else if let Some((v, p)) = self.quick(x) {
+                self.push_val(v, p);
+                continue;
+            } else {
+                x.clone()
             };
             self.push(Frame::Args { e, i: i as u32, base: base as u32, ver: self.ver })?;
             return Ok(Act::Eval(todo));

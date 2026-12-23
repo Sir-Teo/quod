@@ -404,7 +404,7 @@ impl Kernel {
                 let d = self.defs.edit(t);
                 *rules_mut(d, place) = Arc::default();
                 if place == Place::Down {
-                    d.lit = Lits::new();
+                    d.lit = Lits::default();
                 }
                 let mut old: Vec<&Arc<Rule>> = old.iter().collect();
                 old.sort_by_key(|r| r.age);
@@ -434,7 +434,7 @@ impl Kernel {
         let hold = |l: &Expr| if let Some([_]) = l.args_if(sym::HOLD_PATTERN) { l.clone() } else { Expr::fn1(sym::HOLD_PATTERN, l.clone()) };
         let rule = |l: &Expr, r: &Expr| Expr::fn2(sym::RULE_DELAYED, hold(l), r.clone());
         let Some(d) = self.defs.get(s) else { return Ok(Expr::list(vec![])) };
-        let empty = Lits::new();
+        let empty = Lits::default();
         let (lits, rules) = match what {
             "OwnValues" => return Ok(Expr::list(d.own.iter().filter(|_| d.has_value(s)).map(|o| rule(&Expr::symbol(s), &o.0)).collect())),
             "DownValues" => (&d.lit, rules_in(d, Place::Down)),

@@ -8,6 +8,7 @@ use crate::language::pat::Prog;
 use crate::prov::Prov;
 use quod_expr::{symbol_bit, Expr, Sym};
 use std::collections::HashMap;
+use std::hash::{BuildHasherDefault, Hasher};
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::sync::Arc;
 
@@ -38,7 +39,7 @@ pub(crate) struct Rule {
     pub shown: (Expr, Expr),
 }
 /// Definitions without pattern variables, by the hash of the call. Memoised values live here.
-pub(crate) type Lits = HashMap<u64, Vec<(Expr, Expr, Prov)>>;
+pub(crate) type Lits = HashMap<u64, Vec<(Expr, Expr, Prov)>, BuildHasherDefault<Spread>>;
 /// What few symbols have.
 #[derive(Clone, Default)]
 pub(crate) struct More {
@@ -90,6 +91,28 @@ impl SymDef {
     }
 }
 
+/// For keys that are spread well enough or that nobody can choose: the numbers of the variables of `Module`, addresses, and
+/// hashes of calls. They are looked up at every use of a variable and at every call.
+#[derive(Clone, Default)]
+pub(crate) struct Spread(u64);
+impl Hasher for Spread {
+    fn write(&mut self, b: &[u8]) {
+        b.iter().for_each(|x| self.write_u32(*x as u32));
+    }
+    fn write_u32(&mut self, x: u32) {
+        self.write_u64(x as u64);
+    }
+    fn write_usize(&mut self, x: usize) {
+        self.write_u64(x as u64);
+    }
+    fn write_u64(&mut self, x: u64) {
+        self.0 = (self.0 ^ x).wrapping_mul(0x9E37_79B9_7F4A_7C15).rotate_left(32);
+    }
+    fn finish(&self) -> u64 {
+        self.0
+    }
+}
+
 const VBITS: u32 = 40;
 /// Only hands out distinct numbers; no meaning depends on their values.
 static SESSIONS: AtomicU64 = AtomicU64::new(1);
@@ -101,7 +124,7 @@ type Page = [Option<Arc<Chunk>>; CHUNK];
 pub(crate) struct Defs {
     syms: Vec<Option<Arc<Page>>>,
     /// By serial number, which is unique among all kernels that may meet: see `Serials`.
-    temps: HashMap<u32, Arc<SymDef>>,
+    temps: HashMap<u32, Arc<SymDef>, BuildHasherDefault<Spread>>,
     session: u64,
     /// A stamp from this session up to this version is as good as one of ours.
     parent: (u64, u64),
@@ -116,7 +139,7 @@ pub(crate) struct Defs {
 }
 impl Defs {
     pub fn new() -> Defs {
-        Defs { syms: vec![], temps: HashMap::new(), session: SESSIONS.fetch_add(1, Ordering::Relaxed), parent: (0, 0), version: 1, changed: [0; 64], all: 0, impure: 0, ups: 0, meaning: 0 }
+        Defs { syms: vec![], temps: HashMap::default(), session: SESSIONS.fetch_add(1, Ordering::Relaxed), parent: (0, 0), version: 1, changed: [0; 64], all: 0, impure: 0, ups: 0, meaning: 0 }
     }
     pub fn fork(&self) -> Defs {
         Defs { session: SESSIONS.fetch_add(1, Ordering::Relaxed), parent: (self.session, self.version), ..self.clone() }

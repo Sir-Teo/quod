@@ -228,32 +228,27 @@ impl Kernel {
                         Some(m) => *next = m,
                         None => (*next, *end) = if *step > 0 { (1, 0) } else { (0, 1) },
                     }
-                    Some(Expr::from(n))
+                    Some((Expr::from(n), Prov::NONE))
                 }
             }
             Iter::Items { list, k } => {
                 *k += 1;
-                list.at(*k - 1)
+                list.at(*k - 1).map(|v| (v, Prov::NONE))
             }
             Iter::Line { from, step, k, n } if *k < *n => {
                 let mut cx = Cx::bare();
                 let by = arith::times(&mut cx, &[Expr::from(*k), step.clone()])?;
                 *k += 1;
-                Some(arith::plus(&mut cx, &[from.clone(), by])?)
+                let v = arith::plus(&mut cx, &[from.clone(), by])?;
+                // `{x, 0, 1, 0.5}` begins with 0.0.
+                let real = from.as_real().is_some() || step.as_real().is_some();
+                Some(if real { (v.as_rat().map_or(v, |r| Expr::real(r.to_f64())), self.cx.machine.clone()) } else { (v, Prov::NONE) })
             }
             Iter::Line { .. } => None,
         };
-        if let Some(mut v) = v {
+        if let Some(v) = v {
             if let Some(s) = l.var {
-                let mut p = Prov::NONE;
-                if let Iter::Line { from, step, .. } = &l.it {
-                    // `{x, 0, 1, 0.5}` begins with 0.0.
-                    if from.as_real().is_some() || step.as_real().is_some() {
-                        v = v.as_rat().map_or(v, |r| Expr::real(r.to_f64()));
-                        p = self.cx.machine.clone();
-                    }
-                }
-                self.defs.edit(s).own = Some((v, p));
+                self.defs.edit(s).own = Some(v);
             }
             let body = l.body.clone();
             l.top = self.vals.len() as u32;

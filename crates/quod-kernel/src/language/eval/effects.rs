@@ -95,6 +95,9 @@ impl Kernel {
     }
     /// Variables that `e` assigns, if it runs, depend on `p` from now on.
     pub(super) fn mark(&mut self, e: &Expr, p: &Prov) {
+        if p.is_none() {
+            return;
+        }
         let p = &p.firm();
         let mut names = vec![];
         self.effects(e, Some(&mut names));
@@ -190,8 +193,9 @@ impl Kernel {
             let value = |s: Sym| s.as_local().map_or_else(|| Some(Expr::symbol(s)), |i| if here { self.env.get(self.at + i).cloned() } else { None });
             work::spend(8);
             e.visit(&mut |t| {
-                if let (Some(sym::MODULE | sym::BLOCK), [l, body @ ..]) = (t.head_sym(), t.args()) {
-                    if names.is_some() && l.is_list() {
+                let h = t.head_sym();
+                if let (true, Some(sym::MODULE | sym::BLOCK), [l, body @ ..]) = (names.is_some(), h, t.args()) {
+                    if l.is_list() {
                         todo.extend(l.args().iter().filter_map(|x| x.args().get(1)).map(|x| (x.clone(), here, own.clone())));
                         let mut own = own.clone();
                         own.extend(l.args().iter().filter_map(|x| x.as_sym().or_else(|| x.args().first()?.as_sym())));
@@ -199,7 +203,7 @@ impl Kernel {
                         return false;
                     }
                 }
-                if let Some(s) = t.head_sym().filter(|s| self.attrs(*s) & attr::ACTS != 0) {
+                if let Some(s) = h.filter(|s| self.attrs(*s) & attr::ACTS != 0) {
                     found = true;
                     if let Some(v) = &mut names {
                         let mut to = vec![];
