@@ -156,4 +156,6 @@ symbols! {
     N "N", PRINT "Print", OUT "Out", HEAD "Head", TO_STRING "ToString", STRING_LENGTH "StringLength", LEAF_COUNT "LeafCount",
     EVENQ "EvenQ", ODDQ "OddQ", INTEGERQ "IntegerQ", NUMBERQ "NumberQ", QUANTITY "Quantity", AROUND "Around", SOURCED "Sourced",
     CONDITIONAL "ConditionalExpression", UNDEFINED "Undefined", FAILED "$Failed", HOLDPARTIAL "HoldFirst", LOCAL "Local$", LIMITS "Limit", SLOTS "Slots$",
+    APPEND_TO "AppendTo", PREPEND_TO "PrependTo", ASSOCIATE_TO "AssociateTo", KEY_DROP_FROM "KeyDropFrom", PREPEND "Prepend", STRING_JOIN "StringJoin", KEY "Key",
+    MISSING "Missing", UP_TO "UpTo", NONE "None",
 }
