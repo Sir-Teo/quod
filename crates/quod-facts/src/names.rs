@@ -1,0 +1,329 @@
+//! Turning words into things we have facts about, and suggesting near misses.
+
+use crate::chem;
+use crate::data::*;
+use std::collections::HashMap;
+use std::sync::OnceLock;
+
+/// Normalised name to the thing, built once.
+fn country_index() -> &'static HashMap<String, &'static Country> {
+    static I: OnceLock<HashMap<String, &'static Country>> = OnceLock::new();
+    I.get_or_init(|| countries().iter().flat_map(|c| c.names.iter().map(move |n| (norm(n), c)).chain([(c.iso3.to_lowercase(), c)])).collect())
+}
+
+pub(crate) fn constant_index() -> &'static HashMap<String, &'static Constant> {
+    static I: OnceLock<HashMap<String, &'static Constant>> = OnceLock::new();
+    I.get_or_init(|| constants().iter().rev().flat_map(|c| c.names.iter().map(move |n| (norm(n), c))).collect())
+}
+
+pub(crate) fn substance_index() -> &'static HashMap<String, &'static Substance> {
+    static I: OnceLock<HashMap<String, &'static Substance>> = OnceLock::new();
+    I.get_or_init(|| substances().iter().rev().flat_map(|s| s.names.iter().map(move |n| (norm(n), s))).collect())
+}
+
+/// "new york city" is filed under "new york" too.
+fn city_index() -> &'static HashMap<String, Vec<&'static City>> {
+    static I: OnceLock<HashMap<String, Vec<&'static City>>> = OnceLock::new();
+    I.get_or_init(|| {
+        let mut m: HashMap<String, Vec<&City>> = HashMap::new();
+        for c in cities() {
+            for n in [norm(c.name), norm(c.ascii)] {
+                for k in [n.strip_suffix(" city").unwrap_or(&n).to_string(), n.clone()] {
+                    let v = m.entry(k).or_default();
+                    if !v.last().is_some_and(|x| std::ptr::eq(*x, c)) {
+                        v.push(c);
+                    }
+                }
+            }
+        }
+        m
+    })
+}
+
+/// Everything a misspelling could have meant, already normalised.
+fn normal(s: &'static str) -> &'static str {
+    static I: OnceLock<HashMap<&'static str, String>> = OnceLock::new();
+    let all = I.get_or_init(|| {
+        let c = countries().iter().flat_map(|c| c.names.iter().copied()).chain(cities().iter().map(|c| c.name));
+        c.chain(substances().iter().flat_map(|s| s.names.iter().copied())).chain(constants().iter().flat_map(|c| c.names.iter().copied())).map(|n| (n, norm(n))).collect()
+    });
+    all.get(s).map_or(s, |x| x)
+}
+
+/// Lower case, no accents or punctuation, no "the".
+pub(crate) fn norm(s: &str) -> String {
+    let mut o = String::new();
+    let own: Vec<char> = s.replace(['\u{2019}', '`'], "'").chars().collect();
+    let mut skip = false;
+    for (i, &c) in own.iter().enumerate() {
+        if std::mem::take(&mut skip) {
+            continue;
+        }
+        // "France's", "Planck's constant"
+        if c == '\'' && matches!(own.get(i + 1), Some('s' | 'S')) && !own.get(i + 2).is_some_and(|x| x.is_alphanumeric()) {
+            skip = true;
+            continue;
+        }
+        match c {
+            '\'' | '.' | 'ʻ' | '\u{0300}'..='\u{036f}' => {}
+            '&' => o.push_str(" and "),
+            '-' | '–' | ',' | '/' | '(' | ')' => o.push(' '),
+            c if c.is_ascii() => o.push(c.to_ascii_lowercase()),
+            c => {
+                for l in c.to_lowercase() {
+                    o.push_str(fold(l).unwrap_or(""));
+                    if fold(l).is_none() {
+                        o.push(l);
+                    }
+                }
+            }
+        }
+    }
+    let w: Vec<&str> = o.split_whitespace().filter(|w| *w != "the").map(|w| if w == "st" { "saint" } else { w }).collect();
+    w.join(" ")
+}
+
+fn fold(c: char) -> Option<&'static str> {
+    Some(match c {
+        'à'..='å' | 'ā' | 'ă' | 'ą' | 'ǎ' | 'ạ' | 'ả' | 'ấ'..='ặ' => "a",
+        'æ' => "ae",
+        'ç' | 'ć' | 'ĉ' | 'ċ' | 'č' => "c",
+        'ď' | 'đ' | 'ð' | 'ḍ' | 'ḏ' => "d",
+        'è'..='ë' | 'ē' | 'ĕ' | 'ė' | 'ę' | 'ě' | 'ẹ'..='ệ' => "e",
+        'ĝ' | 'ğ' | 'ġ' | 'ģ' => "g",
+        'ĥ' | 'ħ' | 'ḩ' | 'ḥ' | 'ḫ' => "h",
+        'ì'..='ï' | 'ĩ' | 'ī' | 'ĭ' | 'į' | 'ı' | 'ỉ' | 'ị' => "i",
+        'ķ' | 'ḳ' => "k",
+        'ĺ' | 'ļ' | 'ľ' | 'ł' => "l",
+        'ñ' | 'ń' | 'ņ' | 'ň' => "n",
+        'ò'..='ö' | 'ø' | 'ō' | 'ŏ' | 'ő' | 'ơ' | 'ọ'..='ợ' => "o",
+        'œ' => "oe",
+        'ŕ' | 'ŗ' | 'ř' => "r",
+        'ś' | 'ŝ' | 'ş' | 'š' | 'ș' | 'ṣ' => "s",
+        'ß' => "ss",
+        'ţ' | 'ť' | 'ț' | 'ṭ' | 'ŧ' => "t",
+        'þ' => "th",
+        'ù'..='ü' | 'ũ' | 'ū' | 'ŭ' | 'ů' | 'ű' | 'ų' | 'ư' | 'ụ'..='ự' => "u",
+        'ŵ' => "w",
+        'ý' | 'ÿ' | 'ŷ' | 'ỳ'..='ỹ' => "y",
+        'ź' | 'ż' | 'ž' | 'ẓ' => "z",
+        'ə' => "a",
+        _ => return None,
+    })
+}
+
+/// Edits needed to turn a into b, counting a swap of neighbours as one; gives up above `max`.
+pub(crate) fn distance(a: &str, b: &str, max: usize) -> Option<usize> {
+    let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
+    if a.len().abs_diff(b.len()) > max || a.len() > 60 {
+        return None;
+    }
+    let mut p2 = vec![0; b.len() + 1];
+    let mut p: Vec<usize> = (0..=b.len()).collect();
+    for i in 1..=a.len() {
+        let mut c = vec![i; b.len() + 1];
+        for j in 1..=b.len() {
+            c[j] = (p[j - 1] + (a[i - 1] != b[j - 1]) as usize).min(p[j] + 1).min(c[j - 1] + 1);
+            if i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1] {
+                c[j] = c[j].min(p2[j - 2] + 1);
+            }
+        }
+        p2 = std::mem::replace(&mut p, c);
+    }
+    Some(p[b.len()]).filter(|d| *d <= max)
+}
+
+/// How many slips we forgive when suggesting: none in short words.
+pub(crate) fn slack(len: usize) -> usize {
+    match len {
+        0..=3 => 0,
+        4..=5 => 1,
+        6..=10 => 2,
+        _ => 3,
+    }
+}
+
+/// The closest names, best first, at most three.
+pub(crate) fn nearest(word: &str, all: impl Iterator<Item = &'static str>) -> Vec<&'static str> {
+    let w = norm(word);
+    let max = slack(w.chars().count());
+    if max == 0 {
+        return vec![];
+    }
+    let mut hits: Vec<(usize, &'static str)> = all.filter_map(|n| Some((distance(&w, &normal(n).to_lowercase(), max)?, n))).filter(|h| h.0 > 0).collect();
+    hits.sort_by_key(|h| h.0);
+    hits.dedup_by(|a, b| a.1 == b.1);
+    let best = hits.first().map_or(0, |h| h.0);
+    hits.into_iter().filter(|h| h.0 <= best + 1).take(3).map(|h| h.1).collect()
+}
+
+#[derive(Clone, Debug)]
+pub(crate) enum Thing {
+    Country(&'static Country),
+    City(&'static City),
+    Element(&'static Element),
+    Body(&'static str),
+    Compound(chem::Formula, Option<String>),
+}
+
+pub(crate) const BODIES: [&str; 35] = [
+    "Mercury", "Venus", "Earth", "Mars", "Jupiter", "Saturn", "Uranus", "Neptune", "Pluto", "Ceres", "Eris", "Makemake", "Haumea", "Sun", "Moon", "Io", "Europa",
+    "Ganymede", "Callisto", "Titan", "Enceladus", "Mimas", "Rhea", "Dione", "Tethys", "Iapetus", "Triton", "Titania", "Oberon", "Umbriel", "Ariel", "Miranda", "Charon",
+    "Phobos", "Deimos",
+];
+
+/// Names that mean two countries. Answering for one of them would be a guess.
+const TWO: [(&str, &str); 5] = [
+    ("korea", "South Korea or North Korea"),
+    ("congo", "the Democratic Republic of the Congo or the Republic of the Congo"),
+    ("virgin islands", "the U.S. Virgin Islands or the British Virgin Islands"),
+    ("saint martin", "Saint Martin (French part) or Sint Maarten (Dutch part)"),
+    ("guiana", "French Guiana or Guyana"),
+];
+
+const STATES: [&str; 49] = [
+    "alabama", "alaska", "arizona", "arkansas", "california", "colorado", "connecticut", "delaware", "florida", "hawaii", "idaho", "illinois", "indiana", "iowa", "kansas", "kentucky", "louisiana",
+    "maine", "maryland", "massachusetts", "michigan", "minnesota", "mississippi", "missouri", "montana", "nebraska", "nevada", "new hampshire", "new jersey", "new mexico", "new york", "north carolina",
+    "north dakota", "ohio", "oklahoma", "oregon", "pennsylvania", "rhode island", "south carolina", "south dakota", "tennessee", "texas", "utah", "vermont", "virginia", "washington", "west virginia",
+    "wisconsin", "wyoming",
+];
+
+pub(crate) fn is_state(s: &str) -> bool {
+    STATES.contains(&norm(s).as_str())
+}
+
+/// Real places people ask about that are parts of a country in the tables.
+pub(crate) fn part_of(s: &str) -> Option<String> {
+    let n = norm(s);
+    if is_state(&n) {
+        return Some("a US state; the tables here have countries and cities, not states".into());
+    }
+    matches!(n.as_str(), "england" | "scotland" | "wales" | "northern ireland").then(|| "part of the United Kingdom; the tables here have it only as a whole".into())
+}
+
+pub(crate) fn country(s: &str) -> Result<Option<&'static Country>, String> {
+    let n = norm(s);
+    if n.is_empty() {
+        return Ok(None);
+    }
+    if let Some((_, w)) = TWO.iter().find(|t| t.0 == n) {
+        return Err(format!("'{}' could be {w}. Say which one.", s.trim()));
+    }
+    let find = |n: &str| country_index().get(n).copied();
+    if let Some(c) = find(&n) {
+        return Ok(Some(c));
+    }
+    for p in ["republic of ", "kingdom of ", "state of ", "commonwealth of ", "principality of ", "federal republic of ", "sultanate of ", "country of "] {
+        if let Some(c) = n.strip_prefix(p).and_then(find) {
+            return Ok(Some(c));
+        }
+    }
+    Ok(None)
+}
+
+/// "Valencia", "Valencia, Spain", "New York". Errors when two sizeable cities share the name.
+pub(crate) fn city(s: &str) -> Result<Option<&'static City>, String> {
+    let n = norm(s);
+    if n.len() < 2 {
+        return Ok(None);
+    }
+    let find = |n: &str| {
+        let i = city_index();
+        i.get(n).or_else(|| i.get(n.strip_suffix(" city")?)).cloned().unwrap_or_default()
+    };
+    let mut hits: Vec<&City> = find(&n);
+    if hits.is_empty() {
+        // "paris france"
+        let w: Vec<&str> = n.split(' ').collect();
+        for k in 1..w.len() {
+            if let Ok(Some(c)) = country(&w[k..].join(" ")) {
+                hits = find(&w[..k].join(" ")).into_iter().filter(|x| x.country == c.iso2).collect();
+                if !hits.is_empty() {
+                    break;
+                }
+            }
+        }
+    }
+    let pop = |c: &City| c.population.parse::<u64>().unwrap_or(0);
+    hits.sort_by_key(|c| std::cmp::Reverse(pop(c)));
+    match hits.as_slice() {
+        [] => Ok(None),
+        [a, b, ..] if pop(b) * 4 > pop(a) && !a.capital => {
+            let say = |c: &City| format!("{} (at {}, {}; population {})", place(c), c.lat, c.lon, c.population);
+            let fix = if a.country == b.country { "The tables here can't tell them apart by state or region." } else { "Add the country." };
+            Err(format!("There is more than one {}, such as {} and {}. {fix}", a.name, say(a), say(b)))
+        }
+        [a, ..] => Ok(Some(a)),
+    }
+}
+
+pub(crate) fn country_name(iso2: &str) -> &'static str {
+    countries().iter().find(|c| c.iso2 == iso2).map_or("?", |c| c.names[0])
+}
+
+pub(crate) fn place(c: &City) -> String {
+    format!("{}, {}", c.name, country_name(c.country))
+}
+
+pub(crate) fn element(s: &str, original: &str, symbols: bool) -> Option<&'static Element> {
+    let n = norm(s);
+    let n = n.strip_prefix("element ").or(n.strip_suffix(" element")).unwrap_or(&n).to_string();
+    let n = n.strip_suffix(" metal").or(n.strip_suffix(" atom")).or(n.strip_suffix(" atoms")).unwrap_or(&n);
+    if let Ok(z) = n.parse::<u8>() {
+        return elements().iter().find(|e| e.z == z).filter(|_| s.to_lowercase().contains("element"));
+    }
+    let o = original.trim();
+    elements().iter().find(|e| chem::is_element_name(e, n) || (symbols && (e.symbol == o || (o.len() > 1 && e.symbol.eq_ignore_ascii_case(o)))))
+}
+
+pub(crate) fn body(s: &str) -> Option<&'static str> {
+    let n = norm(s);
+    let n = n.strip_prefix("planet ").or(n.strip_suffix(" planet")).or(n.strip_prefix("dwarf planet ")).unwrap_or(&n);
+    BODIES.iter().find(|b| b.eq_ignore_ascii_case(n)).copied().or(match n {
+        "our moon" | "luna" | "earths moon" => Some("Moon"),
+        "our sun" | "sol" => Some("Sun"),
+        "our planet" => Some("Earth"),
+        _ => None,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn distances() {
+        assert_eq!(distance("frnace", "france", 2), Some(1));
+        assert_eq!(distance("kitten", "sitting", 3), Some(3));
+        assert_eq!(distance("abc", "xyz", 2), None);
+        assert_eq!(norm("Côte d'Ivoire"), "cote divoire");
+        assert_eq!(norm("  The  St. Lucia "), "saint lucia");
+    }
+
+    #[test]
+    fn country_names_are_distinct() {
+        let mut seen = std::collections::HashMap::new();
+        for c in countries() {
+            for n in &c.names {
+                if let Some(o) = seen.insert(norm(n), c.iso2) {
+                    assert_eq!(o, c.iso2, "{n}");
+                }
+            }
+        }
+        assert_eq!(country("Republic of the Congo").unwrap().unwrap().iso2, "CG");
+        assert_eq!(country("Republic of China").unwrap().unwrap().iso2, "TW");
+        assert!(country("Korea").is_err());
+        assert_eq!(country("Kingdom of Sweden").unwrap().unwrap().iso2, "SE");
+    }
+
+    #[test]
+    fn substance_names_are_distinct() {
+        let mut seen = std::collections::HashSet::new();
+        for s in substances() {
+            for n in &s.names {
+                assert!(seen.insert(norm(n)), "{n}");
+            }
+        }
+        assert!(seen.len() > 600);
+    }
+}
