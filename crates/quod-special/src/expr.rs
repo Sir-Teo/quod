@@ -26,7 +26,7 @@ fn enclose_here(e: &Expr, digits: usize) -> Result<Enclosure, Why> {
         }
     }
     // Decimals carry only so many digits, and so does the result.
-    let rounded = e.any(&mut |x| matches!(&**x, Node::Real(_) | Node::Dec(..)));
+    let rounded = e.any(&mut |x| matches!(x.node(), Node::Real(_) | Node::Dec(..)));
     refine(digits, rounded, "Ball arithmetic: every operation widens the error bound enough to keep the true value inside", || go(e))
 }
 /// Exact value re + im i of simple arithmetic on rationals and I.
@@ -62,7 +62,7 @@ fn screen(e: &Expr, depth: usize) -> Result<(), Why> {
     if depth > 200 {
         return Err(Why::BadArguments("This expression is nested too deeply.".into()));
     }
-    let a = match &**e {
+    let a = match e.node() {
         Node::Int(_) | Node::Rat(_) | Node::Dec(..) => return Ok(()),
         Node::Real(x) if x.is_finite() => return Ok(()),
         Node::Sym(s) if matches!(s.name(), "E" | "I" | "Degree" | "GoldenRatio") || info(s.name()).is_some_and(|f| f.arity == [0]) => return Ok(()),
@@ -98,7 +98,7 @@ fn screen(e: &Expr, depth: usize) -> Result<(), Why> {
     check_call(f, &args, 1).map(|_| ())
 }
 fn go(e: &Expr) -> C {
-    match &**e {
+    match e.node() {
         Node::Int(n) => return C::real(Real::int(n)),
         Node::Rat(r) => return C::real(Real::rat(r)),
         // Known to half a unit in the last digit, or in the last bit.

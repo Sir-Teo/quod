@@ -356,7 +356,7 @@ fn expressions_mixing_functions() {
     assert!(matches!(eval_expr(&parse("Foo[2]").unwrap(), 5), Err(Why::UnknownFunction(_))));
     assert!(matches!(eval_expr(&parse("x + 1").unwrap(), 5), Err(Why::BadArguments(_))));
     assert!(matches!(eval_expr(&parse("1 + Gamma[-2]").unwrap(), 5), Err(Why::Pole(_))));
-    let _ = |e: &Expr| matches!(**e, Node::Int(_));
+    let _ = |e: &Expr| matches!(e.node(), Node::Int(_));
 }
 
 #[test]
