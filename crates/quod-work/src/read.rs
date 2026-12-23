@@ -275,6 +275,9 @@ fn names(e: &Expr, rd: Reading) -> Result<Expr, String> {
         (Some("Integ" | "Deriv" | "At" | "Brack"), _) => Expr::call(e.head_name().unwrap(), a),
         (Some(h), _) if h.chars().count() == 1 && a.len() == 1 => Expr::call(h, a),
         (Some(h @ ("FF" | "GG" | "PP")), [_]) => Expr::call(&h[..1], a),
+        (Some(h), [_]) if h.len() == 5 && h.starts_with("Func") => Expr::call(&h[4..], a),
+        (Some(h @ ("Seqa" | "SeqS" | "SeqT" | "Sequ" | "Seqb")), [_]) => Expr::call(&h[3..], a),
+        (Some("Inverf" | "Inverg" | "Inverh"), [_]) => Expr::call(e.head_name().unwrap(), a),
         (Some("Less" | "Greater" | "Equal" | "LessEqual" | "GreaterEqual" | "Unequal" | "Rule" | "List" | "And" | "Or" | "Not"), _) => {
             return Err("I can't read this list or comparison inside a formula".into())
         }

@@ -11,10 +11,14 @@
 //! A line that contains a word this crate doesn't know is never called wrong, and neither is
 //! the line after one that couldn't be read.
 //!
-//! How often right work was called wrong on texts never seen before: 1 in 50 and 1 in 60 on the
-//! last two test sets (`tests/heldout7.txt`, `heldout8.txt`), more on the sets before them. Those
-//! cases are fixed, but expect a rate like that on unfamiliar styles, always because a line was
-//! misread; the witness shows how it was read.
+//! How often right work was called wrong on texts never seen before: 12 of 170 for a second reader
+//! who looked for unusual styles (`tests/adversary2.txt`), 1 in 50 and 1 in 60 on ordinary school
+//! algebra before that. Those cases are fixed, but expect such rates on unfamiliar styles, always
+//! because a line was misread; the witness and [`Check::read_as`] show how it was read.
+//!
+//! An equation that stands alone and is not true for every value, such as x^6/x^2 = x^3, is
+//! [`Status::Conditional`]: it may be a wrong rule or something to solve. x^2 < 9 followed by
+//! x < 3 is marked as a break, although it is a true implication, because a solution is expected.
 //!
 //! ```
 //! let r = quod_work::check_work("2x + 3 = 11\n2x = 14\nx = 7");

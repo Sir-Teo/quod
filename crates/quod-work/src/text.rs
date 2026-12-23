@@ -21,6 +21,8 @@ pub struct Piece {
     /// A colon, arrow or full stop stands right before the formula.
     pub fresh: bool,
     pub post: String,
+    /// The word that follows the formula with nothing in between: "= 3 quarters".
+    pub after: String,
 }
 impl Default for Sep {
     fn default() -> Sep {
@@ -230,6 +232,7 @@ fn tidy(s: &str) -> String {
             }
             '_' if next == '_' => i += 1,
             '$' | '`' | '“' | '”' | '"' | '\u{200b}' | '\u{feff}' | '&' => t.push(' '),
+            '£' | '€' | '¥' | '₹' if next.is_ascii_digit() => t.push(' '),
             '\u{a0}' | '\t' | '\u{2009}' | '\u{202f}' => t.push(' '),
             '′' | '’' | '‘' | 'ʹ' => t.push('\''),
             '″' => t.push_str("''"),
@@ -363,6 +366,12 @@ fn strip_lead(s: &str) -> (String, bool, bool) {
             // "- 3x = 6" could be a minus sign; a bullet is followed by a letter or a digit only when text follows
             if let Some(r) = t.strip_prefix(b) {
                 t = r.trim_start();
+            }
+        }
+        let low = t.to_lowercase();
+        for w in ["q:", "a:", "ans:"] {
+            if low.starts_with(w) {
+                t = t[w.len()..].trim_start();
             }
         }
         let low = t.to_lowercase();
@@ -639,7 +648,7 @@ fn derivatives(s: &str) -> String {
                 }
             }
             body = c[st..i].iter().collect();
-        } else if i > 0 && c[i - 1].is_alphabetic() && (i < 2 || !c[i - 2].is_alphabetic()) && !c.get(i + n).is_some_and(|x| x.is_alphabetic()) {
+        } else if i > 0 && c[i - 1].is_alphabetic() && (i < 2 || !c[i - 2].is_alphabetic() || matches!((c[i - 2], c[i - 1]), ('u', 'v') | ('v', 'u')) && !(i > 2 && c[i - 3].is_alphabetic())) && (!c.get(i + n).is_some_and(|x| x.is_alphabetic()) || !c.get(i + n + 1).is_some_and(|x| x.is_alphabetic()) && !matches!(c[i + n], 's' | 'm' | 'd' | 't')) {
             st = i - 1;
             body = c[i - 1].to_string();
         }
@@ -664,6 +673,18 @@ fn derivatives(s: &str) -> String {
             }
         } else if func {
             v = "x".into();
+        } else if let (Some('('), Some(e)) = (c.get(end), past_bracket(&c, end)) {
+            // v'(t), s'(2): any letter can name a function, but u'(x + 1) may be a product
+            let arg: String = c[end + 1..e - 1].iter().collect();
+            let arg = arg.trim();
+            if body.chars().all(char::is_alphabetic) && ((arg.chars().count() == 1 || arg == "theta") && arg != body && arg.chars().all(char::is_alphabetic) || arg.parse::<f64>().is_ok()) {
+                if body == "y" && arg.parse::<f64>().is_err() {
+                    v = arg.into();
+                } else {
+                    at = Some(arg.into());
+                }
+                end = e;
+            }
         }
         let mut b = if func { format!("{body}({v})") } else { body };
         for _ in 0..n.min(4) {
@@ -807,8 +828,100 @@ fn phrases(s: &str) -> String {
     t
 }
 
+/// "2x + 7 = 3x - 1 | -2x": the operation to do next, noted in the margin.
+fn margin(s: &str) -> &str {
+    match s.rfind('|') {
+        Some(k) if s.matches('|').count() % 2 == 1 && s[..k].contains('=') => {
+            let note = s[k + 1..].trim();
+            let op = note.strip_prefix(['+', '-', '*', ':', '/']).is_some_and(|t| !t.is_empty() && !t.contains(['=', '<', '>']));
+            if op { &s[..k] } else { s }
+        }
+        _ => s,
+    }
+}
+/// f^(-1)(x) is the inverse function, written Inverf(x).
+fn inverses(s: &str) -> String {
+    let mut t = s.to_string();
+    for f in ['f', 'g', 'h'] {
+        for p in ["^(-1)(", "^-1(", "^(-1) (", "^-1 ("] {
+            t = t.replace(&format!("{f}{p}"), &format!("Inver{f}("));
+        }
+    }
+    t
+}
+/// "∫ from 0 to 1 of x^3 dx", "∫ x^3 dx from 0 to 1", "[x^4/4] from 0 to 1" -> ∫_(0)^(1) x^3 dx
+fn from_to(s: &str) -> String {
+    let mut t = s.replace("integral from ", "∫ from ").replace("Integral from ", "∫ from ");
+    for _ in 0..4 {
+        let Some(k) = t.find(" from ") else { break };
+        let (head, rest) = (t[..k].to_string(), t[k + 6..].to_string());
+        let Some((a, r)) = rest.split_once(" to ") else { break };
+        let value = |v: &str| !v.is_empty() && v.chars().count() < 12 && v.chars().all(|c| c.is_ascii_alphanumeric() || "-+/.*^()∞√ ".contains(c));
+        let lead = head.trim_end().ends_with('∫');
+        let cut = if lead { r.find(" of ").map(|i| (i, i + 4)).or_else(|| r.find(' ').map(|i| (i, i))) } else { Some(r.find([' ', '=', ',', '.', ';']).map_or((r.len(), r.len()), |i| (i, i))) };
+        let Some((e, f)) = cut else { break };
+        let (a, b, tail) = (a.trim(), r[..e].trim(), &r[f..]);
+        let drop = |v: &str| v.rsplit('=').next().unwrap_or("").trim().to_string();
+        let (a, b) = (drop(a), drop(b));
+        if !value(&a) || !value(&b) {
+            break;
+        }
+        if lead {
+            t = format!("{}_({a})^({b}) {tail}", head.trim_end());
+        } else if head.trim_end().ends_with(']') {
+            t = format!("{}_({a})^({b}) {tail}", head.trim_end());
+        } else if let Some(i) = head.rfind('∫').filter(|i| !head[*i..].contains('=') && !head[*i + 3..].trim_start().starts_with(['_', '^']) && head.trim_end().chars().rev().nth(1) == Some('d')) {
+            t = format!("{}∫_({a})^({b}) {} {tail}", &head[..i], &head[i + 3..]);
+        } else {
+            break;
+        }
+    }
+    t
+}
+/// Units with their size in a base unit: (kind, name, size as a fraction).
+const UNITS: &[(u8, &str, i64, i64)] = &[
+    (0, "km", 1000, 1), (0, "m", 1, 1), (0, "cm", 1, 100), (0, "mm", 1, 1000), (0, "metres", 1, 1), (0, "meters", 1, 1), (0, "kilometres", 1000, 1), (0, "kilometers", 1000, 1),
+    (1, "kg", 1000, 1), (1, "g", 1, 1), (1, "mg", 1, 1000), (1, "grams", 1, 1), (1, "kilograms", 1000, 1),
+    (2, "s", 1, 1), (2, "sec", 1, 1), (2, "seconds", 1, 1), (2, "min", 60, 1), (2, "minutes", 60, 1), (2, "minute", 60, 1), (2, "h", 3600, 1), (2, "hr", 3600, 1), (2, "hour", 3600, 1), (2, "hours", 3600, 1), (2, "days", 86400, 1), (2, "day", 86400, 1), (2, "week", 604800, 1), (2, "weeks", 604800, 1),
+    (3, "L", 1000, 1), (3, "l", 1000, 1), (3, "ml", 1, 1), (3, "mL", 1, 1), (3, "litres", 1000, 1), (3, "liters", 1000, 1),
+    (4, "m^2", 10000, 1), (4, "cm^2", 1, 1), (4, "km^2", 10_000_000_000, 1), (4, "mm^2", 1, 100),
+];
+/// "5 km = 5000 m" -> "5*1000 = 5000*1": one measured value written in two units.
+fn conversion(s: &str) -> Option<String> {
+    let t = s.trim().trim_end_matches('.');
+    let (l, r) = t.split_once('=')?;
+    let read = |h: &str| -> Option<(String, u8, &str, i64, i64)> {
+        let h = h.trim();
+        let k = h.find(|c: char| !(c.is_ascii_digit() || c == '.')).filter(|k| *k > 0)?;
+        let u = UNITS.iter().find(|u| u.1 == h[k..].trim())?;
+        Some((h[..k].to_string(), u.0, u.1, u.2, u.3))
+    };
+    let ((p, a, i, m, n), (q, b, j, v, w)) = (read(l)?, read(r)?);
+    let size = |m: i64, n: i64| if n == 1 { m.to_string() } else { format!("({m}/{n})") };
+    // "2h = 6s" may be algebra
+    (a == b && i != j && (i.len() > 1 || j.len() > 1)).then(|| format!("{p}*{} = {q}*{}", size(m, n), size(v, w)))
+}
+
+/// "17 mod 5" is the number 2.
+fn remainders(s: &str) -> String {
+    let mut t = s.to_string();
+    while let Some(k) = t.find(" mod ") {
+        let a: String = t[..k].chars().rev().take_while(char::is_ascii_digit).collect::<Vec<_>>().into_iter().rev().collect();
+        let b: String = t[k + 5..].chars().take_while(char::is_ascii_digit).collect();
+        let value = match (a.parse::<u64>(), b.parse::<u64>()) {
+            (Ok(a), Ok(b)) if b > 0 => (a % b).to_string(),
+            _ => return t.replace(" mod ", " § "),
+        };
+        t.replace_range(k - a.len()..k + 5 + b.len(), &value);
+    }
+    t
+}
 /// Units, ratios 3 : 4 = x : 8, and English words that look like internal names.
 fn quantities(s: &str) -> String {
+    let s = &remainders(&s.replace("s.f.", "sf").replace("d.p.", "dp"));
+    if let Some(t) = conversion(s) {
+        return t;
+    }
     let mut t: String = s.split(' ').map(|w| match w { "At" => "at", "Main" => "main", "Brack" => "brack", w => w }).collect::<Vec<_>>().join(" ");
     for u in ["km/h", "m/s^2", "m/s", "km/s", "cm^3", "cm^2", "m^3", "m^2", "cm", "mm", "km", "kg", "J", "N", "W", "Pa", "Hz", "mph", "s", "m"] {
         // only after a number and at the end of a statement
@@ -837,11 +950,58 @@ fn quantities(s: &str) -> String {
     t
 }
 
+/// The formula as it was read, without this crate's own function names.
+pub fn as_read(s: &str) -> String {
+    let c: Vec<char> = s.chars().collect();
+    let mut o = String::new();
+    let mut i = 0;
+    while i < c.len() {
+        let rest: String = c[i..(i + 6).min(c.len())].iter().collect();
+        let Some(w) = ["Deriv(", "Integ(", "Brack(", "At(", "Func", "Seq", "Inver"].iter().find(|w| rest.starts_with(**w)) else {
+            o.push(c[i]);
+            i += 1;
+            continue;
+        };
+        let k = i + w.len();
+        let Some(e) = past_bracket(&c, k - 1).filter(|_| w.ends_with('(')) else {
+            if *w == "Inver" {
+                o.push_str("inverse of ");
+            }
+            i = k;
+            continue;
+        };
+        let (mut a, mut d) = (vec![String::new()], 0);
+        for t in &c[k..e - 1] {
+            d += matches!(t, '(' | '[') as i32 - matches!(t, ')' | ']') as i32;
+            if *t == ',' && d == 0 {
+                a.push(String::new());
+            } else {
+                a.last_mut().unwrap().push(*t);
+            }
+        }
+        let a: Vec<String> = a.iter().map(|t| as_read(t)).collect();
+        let bare = |t: &str| t.trim().strip_prefix('(').and_then(|t| t.strip_suffix(')')).unwrap_or(t.trim()).to_string();
+        let v = a.get(1).map_or("", |v| v.trim());
+        let v = if v == "Main" { "x" } else { v };
+        o += &match (*w, &a[..]) {
+            ("Deriv(", [f, m]) if m.trim() == "Main" => format!("{f}'"),
+            ("Deriv(", [f, _]) => format!("d/d{v} {f}"),
+            ("Integ(", [f, _]) => format!("∫ {} d{v}", bare(f)),
+            ("Integ(", [f, _, p, q]) => format!("∫ {} d{v} from {} to {}", bare(f), bare(p), bare(q)),
+            ("Brack(", [f, p, q]) => format!("[{}] from {} to {}", bare(f), bare(p), bare(q)),
+            ("At(", [f, _, p]) => format!("{f} at {}", bare(p)),
+            _ => c[i..e].iter().collect(),
+        };
+        i = e;
+    }
+    o.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
 // ---------- words ----------
 const FUNCS: &[&str] = &[
     "sin", "cos", "tan", "sec", "csc", "cot", "arcsin", "asin", "arccos", "acos", "arctan", "atan", "sinh", "cosh", "tanh", "ln", "log", "exp",
     "sqrt", "cbrt", "abs", "pi", "theta", "alpha", "beta", "gamma", "phi", "omega", "lambda", "mu", "sigma", "infinity", "Integ", "Deriv", "At", "Brack",
-    "Main", "LHS", "RHS", "delta", "epsilon", "rho", "tau", "psi",
+    "Main", "Inverf", "Inverg", "Inverh", "Seqa", "SeqS", "SeqT", "Sequ", "Seqb", "LHS", "RHS", "delta", "epsilon", "rho", "tau", "psi",
 ];
 const SHORT: &[&str] = &[
     "is", "so", "or", "of", "to", "by", "at", "we", "in", "if", "as", "an", "it", "be", "on", "no", "do", "up", "my", "me", "he", "us", "am", "go", "ok", "cm", "mm",
@@ -850,7 +1010,7 @@ const SHORT: &[&str] = &[
     "both", "each", "via", "got", "per", "ans", "eq", "hey", "due", "too", "six", "ten",
 ];
 pub fn math_word(w: &str) -> bool {
-    if FUNCS.contains(&w) || FUNCS.contains(&w.to_lowercase().as_str()) && w.len() > 2 {
+    if FUNCS.contains(&w) || w.len() == 5 && w.starts_with("Func") || FUNCS.contains(&w.to_lowercase().as_str()) && w.len() > 2 {
         return true;
     }
     let n = w.chars().count();
@@ -923,6 +1083,7 @@ fn tokens(s: &str) -> Vec<Tok> {
                     "sinx" | "cosx" | "tanx" => cur.push_str(&format!("{} x", &w[..3])),
                     "lnx" => cur.push_str("ln x"),
                     "LHS" | "RHS" | "Integ" | "Deriv" | "At" | "Brack" | "Main" => cur.push_str(&w),
+                    _ if w.starts_with("Inver") || w.starts_with("Seq") || w.starts_with("Func") => cur.push_str(&w),
                     _ if FUNCS.contains(&w.to_lowercase().as_str()) => {
                         cur.push_str(&w.to_lowercase());
                         if digit {
@@ -976,6 +1137,10 @@ fn tokens(s: &str) -> Vec<Tok> {
                 out.push(Tok::Word(x.to_string()));
             }
             '!' if c[i + 1..].iter().all(|y| " .!".contains(*y)) && out.iter().any(|t| matches!(t, Tok::Word(_))) => {}
+            '?' if c.get(i + 1) == Some(&' ') => {
+                flush(&mut cur, &mut out);
+                out.push(Tok::Break('.'));
+            }
             '?' => {}
             _ => cur.push(x),
         }
@@ -1028,7 +1193,7 @@ fn pieces(s: &str) -> Vec<Piece> {
                     if let Some(l) = out.last_mut() {
                         l.post = post.join(" ");
                     }
-                    out.push(Piece { parts: vec![(Sep::Start, m)], pre: pre.join(" ").replace('|', "").trim().to_string(), post: String::new(), fresh });
+                    out.push(Piece { parts: vec![(Sep::Start, m)], pre: pre.join(" ").replace('|', "").trim().to_string(), fresh, ..Default::default() });
                 }
                 words.clear();
                 open = true;
@@ -1039,6 +1204,9 @@ fn pieces(s: &str) -> Vec<Piece> {
                 sep = if sep == Sep::Start || sep == Sep::Comma { s } else { sep };
             }
             Tok::Word(w) => {
+                if let (true, true, Some(l)) = (open && sep == Sep::Start, words.is_empty(), out.last_mut()) {
+                    l.after = w.clone();
+                }
                 words.push(w);
             }
             Tok::Break(_) => {
@@ -1055,21 +1223,93 @@ fn pieces(s: &str) -> Vec<Piece> {
 }
 
 const GREEK: &[&str] = &["pi", "mu", "nu", "xi", "rho", "tau", "phi", "psi", "eta", "beta", "zeta", "iota"];
-/// "a_n = 3 + 2(n-1)", "S_10 = 55": names of terms, read as labels.
-fn labels(s: &str) -> String {
+/// "a_n = 3 + 2(n-1)" makes a_10 a value of a formula, written Seqa(10). Without such a formula
+/// "S_10 = 55" is only a label.
+fn labels(s: &str, seqs: &mut Vec<char>, funs: &mut Vec<char>) -> String {
+    let s = calls(s, funs);
     let c: Vec<char> = s.chars().collect();
     let mut o = String::new();
     let mut i = 0;
     while i < c.len() {
+        // P(A and B) and E(X^2) are names, not products
+        if matches!(c[i], 'P' | 'E') && c.get(i + 1) == Some(&'(') && !(i > 0 && c[i - 1].is_alphanumeric()) {
+            if let Some(j) = past_bracket(&c, i + 1) {
+                let inner: String = c[i + 2..j - 1].iter().collect();
+                if c[i] == 'E' && inner.contains(['X', 'Y']) || c[i] == 'P' && (inner.contains(['∩', '∪', '|', '=', '<', '>', '≤', '≥']) || inner.split(' ').any(|w| matches!(w, "and" | "or" | "given" | "not"))) {
+                    o.push('\u{6}');
+                    i = j;
+                    continue;
+                }
+            }
+        }
         if matches!(c[i], 'a' | 'S' | 'T' | 'u' | 'b') && c.get(i + 1) == Some(&'_') && !(i > 0 && c[i - 1].is_alphanumeric()) {
             let mut j = i + 2;
-            while c.get(j).is_some_and(|x| x.is_ascii_digit() || "n{}()+-".contains(*x)) {
+            if c.get(j) == Some(&'(') {
+                j = past_bracket(&c, j).unwrap_or(j);
+            } else if c.get(j) == Some(&'n') {
                 j += 1;
+            } else {
+                while c.get(j).is_some_and(|x| x.is_ascii_digit()) {
+                    j += 1;
+                }
             }
+            let index: String = c[i + 2..j].iter().collect();
             let k = skip_space(&c, j);
-            if j > i + 2 && c.get(k) == Some(&'=') {
+            let named = c.get(k) == Some(&'=');
+            let own: String = [c[i], '_'].iter().collect();
+            if named && index == "n" && !seqs.contains(&c[i]) {
+                let rest: String = c[k + 1..].iter().collect();
+                let rhs = rest.split(['=', ',', ';', '⇒']).next().unwrap_or("");
+                if rhs.contains('n') && !rhs.contains(&own) && !rhs.contains("..") && !rhs.contains('…') {
+                    seqs.push(c[i]);
+                }
+            }
+            if j > i + 2 && seqs.contains(&c[i]) {
+                o += &format!(" Seq{}({index}) ", c[i]);
+                i = j;
+                continue;
+            }
+            if j > i + 2 && named {
                 o += " term ";
                 i = k;
+                continue;
+            }
+        }
+        o.push(c[i]);
+        i += 1;
+    }
+    if !o.contains('\u{6}') {
+        return o;
+    }
+    // 1 - P(X = 0) has no value here, so that whole side becomes a word
+    let part = |t: &str| if t.contains('\u{6}') { " probability ".to_string() } else { t.to_string() };
+    let mut out = String::new();
+    let mut from = 0;
+    for (k, x) in o.char_indices().filter(|(_, x)| "=≈<>≤≥;,:⇒".contains(*x)) {
+        out += &part(&o[from..k]);
+        out.push(x);
+        from = k + x.len_utf8();
+    }
+    out + &part(&o[from..])
+}
+/// After "v(t) = 3t^2 - 1", v(2) is a value and not a product.
+fn calls(s: &str, funs: &mut Vec<char>) -> String {
+    let letter = |a: &str| a.chars().count() == 1 && a.chars().all(char::is_alphabetic) || a == "theta";
+    let c: Vec<char> = s.chars().collect();
+    let mut o = String::new();
+    let mut i = 0;
+    while i < c.len() {
+        let name = c[i].is_ascii_alphabetic() && !"fghFGHP".contains(c[i]) && c.get(i + 1) == Some(&'(') && !(i > 0 && (c[i - 1].is_alphabetic() || matches!(c[i - 1], '\'' | '_')));
+        if let Some(j) = past_bracket(&c, i + 1).filter(|_| name) {
+            let arg: String = c[i + 2..j - 1].iter().collect::<String>().trim().into();
+            let k = skip_space(&c, j);
+            let rest: String = c[k..].iter().skip(1).collect();
+            if letter(&arg) && !arg.starts_with(c[i]) && c.get(k) == Some(&'=') && (rest.contains(&arg) || rest.contains('\'')) && !funs.contains(&c[i]) {
+                funs.push(c[i]);
+            }
+            if funs.contains(&c[i]) {
+                o += &format!(" Func{}({}) ", c[i], calls(&arg, funs));
+                i = j;
                 continue;
             }
         }
@@ -1138,14 +1378,15 @@ fn percent(s: &str) -> String {
 /// Split pasted text into lines of prose and formulas.
 pub fn read_lines(text: &str) -> Vec<Line> {
     let mut out = vec![];
+    let (mut seqs, mut funs) = (vec![], vec![]);
     for (n, raw) in text.lines().enumerate() {
         // LaTeX line breaks
         for part in raw.replace("\\\\", "\u{2}").split('\u{2}') {
             if part.trim().is_empty() || part.trim().chars().all(|c| "-_=*$[]\\ ".contains(c)) {
                 continue;
             }
-            let t = quantities(&tidy(&delatex(part, 0)));
-            let (t, heading, case) = strip_lead(&t);
+            let (t, heading, case) = strip_lead(margin(&tidy(&delatex(part, 0))));
+            let t = quantities(&inverses(&t));
             if t.trim().is_empty() {
                 continue;
             }
@@ -1156,10 +1397,10 @@ pub fn read_lines(text: &str) -> Vec<Line> {
             if heading {
                 plain = format!("\u{5}{plain}");
             }
-            let u = labels(&ranges(&percent(&t)));
+            let u = labels(&ranges(&percent(&t)), &mut seqs, &mut funs);
             let u = u.replace("i.e.", " so ").replace("e.g.", " such ").replace("w.r.t.", "with respect to");
             let u = phrases(&remarks(&u));
-            let u = derivatives(&u);
+            let u = derivatives(&from_to(&u));
             let u = integrals(&u);
             let u = bars(&brackets(&u));
             out.push(Line { number: n + 1, source: part.trim().to_string(), plain, pieces: pieces(&u) });

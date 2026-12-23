@@ -202,6 +202,15 @@ fn hard_sign(e: &Expr) -> Option<i32> {
     }
     if quod_check::prove_zero(e) { Some(0) } else { None }
 }
+/// Is it proved to be smaller than 10^-60?
+pub fn tiny(e: &Expr) -> bool {
+    let e = plain_logs(e);
+    if huge(&e) || !spend(4 * e.leaves() as u32) {
+        return false;
+    }
+    let eps = Int::ONE.shl(100);
+    numeric::ball(&e, &[], 300).is_some_and(|b| b.lo().abs() < eps && b.hi().abs() < eps)
+}
 /// Does this constant expression name a real number? `Some(false)` is a proof that it does not.
 pub fn defined(e: &Expr) -> Option<bool> {
     if rational(e).is_some() {

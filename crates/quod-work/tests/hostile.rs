@@ -170,3 +170,63 @@ fn messages_do_not_give_the_answer_away() {
     let c = &r.lines[1].checks[0];
     assert!(!c.why.contains("x = 4") && c.lost.is_empty() && !c.witness.as_ref().unwrap().solution, "{c:?}");
 }
+/// Found by changing one digit or sign in right work: these lines once came back green.
+#[test]
+fn small_changes_are_not_waved_through() {
+    for (t, n) in [
+        ("2(x+4) - 2 = 3x + 12 - 2 = 3x + 10", 1),
+        ("16 - 10 = -4 < 0", 1),
+        ("5 km = 500 m", 1),
+        ("17 mod 5 = 5", 1),
+        ("x^2 = 49, x = 7", 1),
+        ("x - 2√x - 3 = 0\nlet t = √x\nt^2 - 2t - 3 = 0\n(t - 3)(t + 1) = 0\nt = 3 or t = -9", 5),
+        ("-2 < 3x + 1 ≤ 7\n-3 < 3x ≤ 7\n-1 < x ≤ 2", 2),
+        ("x^2 - 2x - 8 ≤ 0\n(x - 4)(x + 2) ≤ 0\ncritical values x = 4, x = 2", 3),
+        ("x - 3 < 2x + 1 < 9\nFrom the left: -4 < x\nFrom the right: x < 4\nSo -6 < x < 4", 4),
+        ("f(x) = x^2 - 4x\nf'(x) = 0 when x = 3", 2),
+        ("a(t) = 6t\na(2) = 13", 2),
+        ("dy/dx = 2x\ny = 2x^2 + C", 2),
+        ("∫_1^∞ 1/x dx = 1", 1),
+        ("∫_{-2}^{2} √(4 - x^2) dx = 4π", 1),
+        ("x/(x-1) = 1/(x-1)\nx = 7", 2),
+    ] {
+        let r = check_work(t);
+        assert_eq!(r.first_break, Some(n), "{}", r.to_text());
+    }
+    // no counterexample, but no praise either
+    for (t, n) in [("(x^2 - 1)/(x - 1) = x + 1 for all x", 1), ("x^6/x^2 = x^3", 1), ("∫_0^∞ sin x dx = 1", 1), ("x^3 - 8 = 0\n(x - 2)^3 = 0", 2), ("2x + 1 = 2x + 5\n1 = 7", 2)] {
+        assert_ne!(check_work(t).lines[n - 1].status, Status::Follows, "{t}");
+    }
+}
+/// Function names other than f, g, h: v'(t) was once read as v' times t.
+#[test]
+fn any_letter_can_name_a_function() {
+    for t in [
+        "s(t) = t^3\nv(t) = s'(t) = 3t^2\na(t) = v'(t) = 6t\na(2) = 12",
+        "P(x) = 100x - x^2\nP'(x) = 100 - 2x\nP'(x) = 0 when x = 50",
+        "x(t) = 5 cos(2t)\nx''(t) = -20 cos(2t) = -4x(t)",
+        "h(t) = 20t - 5t^2\nh(t) = 15\nt = 1 or t = 3",
+        "u = x^2, v = sin x\nu' = 2x, v' = cos x\nu'v + uv' = 2x sin x + x^2 cos x",
+        "y = x^2\ny'(3) = 6",
+    ] {
+        let r = check_work(t);
+        assert_eq!(r.first_break, None, "{}", r.to_text());
+        assert!(r.lines.iter().all(|l| matches!(l.status, Status::Given | Status::Follows)), "{}", r.to_text());
+    }
+}
+/// Garbled lines that kept the solver busy for minutes.
+#[test]
+fn large_exponents_do_not_hang() {
+    for t in [
+        "ln(x^2) = 4so T = nx = 3R/(PV)\nx = e^2",
+        "x + y = 10, xy = 21\ny = 10 - x\nx^222 - 10x - 21 = 0",
+        "x^2 + y^2 = 25\n2lnx + 2y dy/dx = 0\ndy/dx = -y/x",
+        "x^13x^2 + 36 = 2 + 36 = 2 +36 = 2 + 3(x-3)^2 = 7/(x-3)6 = 0\n(x^2 - 4)(x^2 - 9) = 0",
+        "2^{θxθxθxθx+1} = 32\nx + 1 d/dx= 16\nx = 15",
+        "tan θ = 3/4\nθ = arctan(0.75) ≈ 36.87°",
+    ] {
+        let clock = std::time::Instant::now();
+        check_work(t);
+        assert!(clock.elapsed().as_secs() < 8, "slow: {t}");
+    }
+}

@@ -7,6 +7,8 @@ struct Case {
     text: String,
     /// Line of the planted error.
     expect: Option<usize>,
+    /// Line that is true only under a condition: it must be neither green nor red.
+    doubt: Option<usize>,
     slip: Option<String>,
 }
 fn cases(file: &str) -> Vec<Case> {
@@ -14,8 +16,8 @@ fn cases(file: &str) -> Vec<Case> {
     for l in file.lines() {
         if let Some(h) = l.strip_prefix("## ") {
             let w: Vec<&str> = h.split_whitespace().collect();
-            let expect = if w[1] == "break" { Some(w[2].parse().unwrap()) } else { None };
-            out.push(Case { id: w[0].into(), text: String::new(), expect, slip: w.get(3).map(|s| s.to_string()) });
+            let line = |kind: &str| (w[1] == kind).then(|| w[2].parse().unwrap());
+            out.push(Case { id: w[0].into(), text: String::new(), expect: line("break"), doubt: line("cond"), slip: w.get(3).map(|s| s.to_string()) });
         } else if !l.starts_with('#') || l.starts_with("##") {
             let c = out.last_mut().unwrap();
             c.text += l;
@@ -56,6 +58,10 @@ fn grade(file: &str, least: usize) {
                     if got == Some(s.as_str()) { named += 1 } else { unnamed.push(format!("{}: {:?}", c.id, got)) }
                 }
             }
+        }
+        if let Some(n) = c.doubt {
+            let got = r.lines.iter().find(|l| l.number == n).map(|l| l.status);
+            assert!(matches!(got, Some(Status::Conditional | Status::CannotTell)), "{}: line {n} is {got:?}", c.id);
         }
         // iron rule: every break carries evidence
         for k in r.lines.iter().flat_map(|l| &l.checks).filter(|k| k.status == Status::Breaks) {
@@ -109,4 +115,16 @@ fn eighth_set() {
 #[test]
 fn ninth_set() {
     grade(include_str!("heldout8.txt"), 50);
+}
+/// Written against the crate by a second reader. On the first run 5 right solutions of 154 were
+/// called wrong and 15 errors came back green; both files are regression tests now.
+#[test]
+fn tenth_set() {
+    grade(include_str!("adversary.txt"), 300);
+}
+/// The same reader after those repairs, in six batches: 12 right solutions of 170 were called
+/// wrong when first run, five of them over function names such as v'(t).
+#[test]
+fn eleventh_set() {
+    grade(include_str!("adversary2.txt"), 260);
 }

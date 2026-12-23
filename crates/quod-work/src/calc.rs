@@ -1,5 +1,5 @@
 //! Derivatives, integrals and definitions inside a line of working.
-use crate::decide::{roots, zeros};
+use crate::decide::{between, roots, singular, sort_unique, zeros};
 use crate::real::*;
 use quod_check::{diff, prove_derivative, prove_equal};
 use quod_engine::{arith, integrate, numeric, simplify};
@@ -22,6 +22,8 @@ pub struct Notes {
     pub env: Vec<(Expr, Ball)>,
     /// A definite integral whose integrand blows up at this point of the range.
     pub blow: Option<(Expr, Expr)>,
+    /// An improper integral proved to grow without bound.
+    pub endless: Option<Expr>,
     /// [F] from a to b, for comparison with the integral it came from.
     pub brack: Option<(Expr, Expr)>,
     /// The side is this one integral or bracket and nothing else.
@@ -58,7 +60,12 @@ pub fn resolve(e: &Expr, defs: &[Def], notes: &mut Notes) -> Result<Expr, String
                     return Err(format!("I don't know which function {f} stands for, so I can't check its derivative"));
                 }
             }
-            let g = resolve(f, defs, notes)?;
+            // (u v)' after u(x) = ..., v(x) = ...
+            let mut named = defs.to_vec();
+            named.extend(defs.iter().filter(|d| d.param.is_some() && !defs.iter().any(|e| e.param.is_none() && e.name == d.name)).map(|d| Def { param: None, ..d.clone() }));
+            let defs = &named[..];
+            let own = f.as_sym().and_then(|s| defs.iter().rev().find(|d| d.name == s.name() && d.param.is_some()));
+            let g = resolve(own.map_or(f, |d| &d.body), defs, notes)?;
             // dy/du when u = sin x is itself a function of x
             if let Some(d) = v.as_sym().and_then(|n| defs.iter().find(|d| d.name == n.name() && d.param.is_none())) {
                 if !g.contains(v) {
@@ -71,7 +78,7 @@ pub fn resolve(e: &Expr, defs: &[Def], notes: &mut Notes) -> Result<Expr, String
                     }
                 }
             }
-            let v = pick(v, &g);
+            let v = own.and_then(|d| d.param.clone()).filter(|_| v.is_sym("Main")).unwrap_or_else(|| pick(v, &g));
             if let Some(n) = opaque(&g) {
                 return Err(format!("I don't know which function {n} stands for, so I can't check its derivative"));
             }
@@ -82,11 +89,13 @@ pub fn resolve(e: &Expr, defs: &[Def], notes: &mut Notes) -> Result<Expr, String
             if notes.anti.is_some() {
                 notes.anti = None;
             }
-            diff(&g, &v).ok_or_else(|| format!("I don't have a rule for the derivative of {}", pretty(&g)))
+            // the rules leave t^3/t behind, which would have no value at t = 0
+            diff(&g, &v).map(|d| arith::canon(&d)).ok_or_else(|| format!("I don't have a rule for the derivative of {}", pretty(&g)))
         }
         ("At", [g, v, c]) => {
             let (g, c) = (resolve(g, defs, notes)?, resolve(c, defs, notes)?);
-            Ok(g.subst_raw(v, &c))
+            let v = if v.is_sym("Main") { notes.deriv.as_ref().map_or(v.clone(), |d| d.1.clone()) } else { v.clone() };
+            Ok(g.subst_raw(&v, &c))
         }
         ("Integ", [f, v, rest @ ..]) => {
             let inner: Vec<Def> = defs.iter().filter(|d| !v.is_sym(&d.name)).cloned().collect();
@@ -114,6 +123,19 @@ pub fn resolve(e: &Expr, defs: &[Def], notes: &mut Notes) -> Result<Expr, String
             let (f, p, q) = (resolve(f, defs, notes)?, resolve(p, defs, notes)?, resolve(q, defs, notes)?);
             let v = main_var(&f).unwrap_or(Expr::sym("x"));
             notes.brack = Some((f.clone(), v.clone()));
+            if endless(&p) != 0 || endless(&q) != 0 {
+                let at = |c: &Expr| match endless(c) {
+                    0 => Some(f.subst_raw(&v, c)),
+                    s => match limit(&f, &v, s > 0)? {
+                        Lim::Fin(l) => Some(l),
+                        _ => None,
+                    },
+                };
+                return match (at(&q), at(&p)) {
+                    (Some(q), Some(p)) => Ok(minus(&q, &p)),
+                    _ => Err("I can't settle what this approaches at infinity".into()),
+                };
+            }
             Ok(minus(&f.subst_raw(&v, &q), &f.subst_raw(&v, &p)))
         }
         _ => {
@@ -131,7 +153,7 @@ pub fn opaque(e: &Expr) -> Option<String> {
     let mut out = None;
     e.any(&mut |t| {
         if let Some(h) = t.head_name() {
-            if h.chars().count() == 1 {
+            if h.chars().count() == 1 || h.starts_with("Inver") {
                 out = Some(h.to_string());
             }
         }
@@ -152,7 +174,7 @@ fn area(f: &Expr, x: &Expr, a: &Expr, b: &Expr, notes: &mut Notes) -> Result<Exp
     let ends = |g: &Expr| minus(&g.subst_raw(x, b), &g.subst_raw(x, a));
     let known = |g: &Expr| arith::canon(&ends(g));
     let closed = |g: &Expr| {
-        let (raw, v) = (ends(g), simplify::simplify(&known(g)));
+        let (raw, v) = (angles(&ends(g)), angles(&simplify::simplify(&known(g))));
         if prove_equal(&raw, &v) { v } else { raw }
     };
     if !constant(a) || !constant(b) || f.variables().iter().any(|v| v != x) {
@@ -164,6 +186,14 @@ fn area(f: &Expr, x: &Expr, a: &Expr, b: &Expr, notes: &mut Notes) -> Result<Exp
         return Err("This integral has letters in it that decide whether it exists, so I can't settle it".into());
     }
     if !finite {
+        match half_lines(f, x, a, b, &anti) {
+            Some(Some(v)) => return Ok(simplify::simplify(&arith::canon(&v))),
+            Some(None) => {
+                notes.endless = Some(f.clone());
+                return Ok(Expr::sym("\u{1}endless"));
+            }
+            None => {}
+        }
         return match integrate::definite(&cf, x, &arith::canon(a), &arith::canon(b)) {
             integrate::Definite::Value(v, ..) => {
                 notes.weak = true;
@@ -189,12 +219,234 @@ fn area(f: &Expr, x: &Expr, a: &Expr, b: &Expr, notes: &mut Notes) -> Result<Exp
             return Ok(name);
         }
     }
-    // an endpoint where only the antiderivative is continuous, such as 1/sqrt(x) from 0
+    // f continuous between the limits and F continuous up to them: by definition the improper
+    // integral is F(b) - F(a), as for 1/sqrt(x) from 0
+    let (lo, hi) = if p < q { (a, b) } else { (b, a) };
+    if inside_steady(f, x, lo, Some(hi)) {
+        if let Some(g) = anti().filter(|g| steady(g, x, lo, hi) == Some(true)) {
+            return Ok(closed(&g));
+        }
+    }
     if let integrate::Definite::Value(v, ..) = integrate::definite(&cf, x, &arith::canon(a), &arith::canon(b)) {
         notes.weak = true;
         return Ok(v);
     }
     Err("I can't work out this integral, so I can't check its value".into())
+}
+/// arcsin and arccos at 0, ±1/2 and ±1.
+fn angles(e: &Expr) -> Expr {
+    if e.is_atom() {
+        return e.clone();
+    }
+    let a: Vec<Expr> = e.args().iter().map(angles).collect();
+    let turn = |n: i64, d: i64| times(&Expr::frac(n, d), &Expr::sym("Pi"));
+    if let (Some(h @ ("ArcSin" | "ArcCos")), Some(r)) = (e.head_name(), a.first().and_then(rational)) {
+        if let Some(k) = (&r * &Rat::from(2)).to_i64().filter(|k| k.abs() <= 2) {
+            let sixths = [-3, -1, 0, 1, 3][(k + 2) as usize];
+            return if h == "ArcSin" { turn(sixths, 6) } else { turn(3 - sixths, 6) };
+        }
+    }
+    e.head_name().map_or(e.clone(), |h| Expr::call(h, a))
+}
+/// +1 for ∞, -1 for -∞, 0 for a number.
+fn endless(e: &Expr) -> i32 {
+    let inf = Expr::sym("Infinity");
+    if *e == inf { 1 } else if arith::canon(e) == arith::canon(&neg(&inf)) { -1 } else { 0 }
+}
+/// Is every point where `f` could stop being continuous outside the open range?
+fn inside_steady(f: &Expr, x: &Expr, lo: &Expr, hi: Option<&Expr>) -> bool {
+    let mut pts = vec![];
+    let mid = match hi {
+        Some(h) => between(lo, h),
+        None => Some(Expr::call("Plus", vec![lo.clone(), Expr::from(1)])),
+    };
+    singular(f, x, &mut pts).is_some()
+        && pts.iter().all(|p| sign(&minus(p, lo)).is_some_and(|s| s < 0 || s == 0 && hi.is_some()) || hi.is_some_and(|h| sign(&minus(p, h)).is_some_and(|s| s >= 0)))
+        && mid.is_some_and(|m| defined(&f.subst_raw(x, &m)) == Some(true))
+}
+/// Which signs does a function that is continuous on [lo, hi] take there: (-, 0, +)?
+fn signs_on(e: &Expr, x: &Expr, lo: &Expr, hi: &Expr) -> Option<[bool; 3]> {
+    let mut pts = vec![lo.clone(), hi.clone()];
+    for z in zeros(e, x, 0)? {
+        if sign(&minus(&z, lo))? > 0 && sign(&minus(hi, &z))? > 0 {
+            pts.push(z);
+        }
+    }
+    let mut pts = sort_unique(pts)?;
+    for k in (1..pts.len()).rev() {
+        let m = between(&pts[k - 1], &pts[k])?;
+        pts.push(m);
+    }
+    let mut out = [false; 3];
+    for p in pts {
+        out[(sign(&e.subst_raw(x, &p))? + 1) as usize] = true;
+    }
+    Some(out)
+}
+/// Is `e` defined and continuous on the closed range [lo, hi]? Some(true) is a proof.
+fn steady(e: &Expr, x: &Expr, lo: &Expr, hi: &Expr) -> Option<bool> {
+    if !e.contains(x) {
+        return defined(e);
+    }
+    let a = e.args();
+    for t in a {
+        if steady(t, x, lo, hi)? != true {
+            return Some(false);
+        }
+    }
+    let takes = |u: &Expr| signs_on(u, x, lo, hi);
+    match (e.head_name(), a) {
+        (None | Some("Plus" | "Times" | "Abs" | "Exp" | "Sin" | "Cos" | "ArcTan" | "Sinh" | "Cosh" | "Tanh"), _) => Some(true),
+        (Some("Power"), [b, n]) => match rational(n) {
+            Some(r) if r.is_int() && !r.is_neg() => Some(true),
+            Some(r) => {
+                let [minus, zero, _] = takes(b)?;
+                Some(!(minus && !r.is_int()) && !(zero && r.is_neg()))
+            }
+            None => Some(!b.contains(x) && sign(b)? > 0),
+        },
+        (Some("Sqrt"), [u]) => Some(!takes(u)?[0]),
+        (Some("Log"), [u]) => takes(u).map(|[m, z, _]| !m && !z),
+        (Some("ArcSin" | "ArcCos"), [u]) => Some(!takes(&minus(&Expr::from(1), &times(u, u)))?[0]),
+        _ => None,
+    }
+}
+#[derive(Clone, Debug, PartialEq)]
+enum Lim {
+    Fin(Expr),
+    Up,
+    Down,
+}
+/// Limit for x -> ∞ (or -∞) by the usual rules; None when a rule does not decide.
+fn limit(e: &Expr, x: &Expr, up: bool) -> Option<Lim> {
+    if !up {
+        return limit(&arith::canon(&e.subst_raw(x, &neg(x))), x, true);
+    }
+    if !e.contains(x) {
+        return Some(Lim::Fin(e.clone()));
+    }
+    if e == x {
+        return Some(Lim::Up);
+    }
+    // rational functions: put x = 1/t and look at t = 0
+    let whole = |e: &Expr| !e.any(&mut |t| t.contains(x) && !t.is_atom() && !matches!(t.head_name(), Some("Plus" | "Times")) && !t.args_of("Power").is_some_and(|p| p[1].as_i64().is_some()));
+    if whole(e) {
+        let h = simplify::together(&arith::canon(&e.subst_raw(x, &pow(x, Rat::from(-1)))));
+        let (n, d) = simplify::numden(&h);
+        if prove_equal(&times(&h, &d), &n) {
+            let zero = Expr::from(0);
+            let (n0, d0) = (n.subst_raw(x, &zero), d.subst_raw(x, &zero));
+            if sign(&d0).is_some_and(|s| s != 0) && defined(&n0) == Some(true) {
+                return Some(Lim::Fin(arith::canon(&times(&n0, &pow(&d0, Rat::from(-1))))));
+            }
+        }
+    }
+    // grows no faster than a power of x
+    fn tame(e: &Expr, x: &Expr) -> bool {
+        !e.contains(x) || e == x || match (e.head_name(), e.args()) {
+            (Some("Plus" | "Times"), a) => a.iter().all(|t| tame(t, x)),
+            (Some("Power"), [b, n]) => n.as_rat().is_some_and(|r| b == x || !r.is_neg() && r.is_int() && tame(b, x)),
+            (Some("Sin" | "Cos"), [u]) => tame(u, x),
+            _ => false,
+        }
+    }
+    let a = e.args();
+    let turn = |l: Lim| match l {
+        Lim::Up => Lim::Down,
+        Lim::Down => Lim::Up,
+        Lim::Fin(v) => Lim::Fin(neg(&v)),
+    };
+    match (e.head_name()?, a) {
+        ("Plus", _) => a.iter().map(|t| limit(t, x, true)).try_fold(Lim::Fin(Expr::from(0)), |s, l| Some(match (s, l?) {
+            (Lim::Fin(p), Lim::Fin(q)) => Lim::Fin(Expr::call("Plus", vec![p, q])),
+            (Lim::Up, Lim::Down) | (Lim::Down, Lim::Up) => return None,
+            (Lim::Fin(_), l) | (l, _) => l,
+        })),
+        ("Times", _) => {
+            let dies = |t: &Expr| t.args_of("Power").is_some_and(|p| p[0].is_sym("E")) && limit(t, x, true).is_some_and(|l| matches!(l, Lim::Fin(v) if v.is_int(0)));
+            if let Some(k) = a.iter().position(dies) {
+                let slow = a[k].args()[1].any(&mut |t| t.contains(x) && !t.is_atom() && !matches!(t.head_name(), Some("Plus" | "Times")) && !t.args_of("Power").is_some_and(|p| p[1].as_i64().is_some_and(|n| n > 0)));
+                if !slow && a.iter().enumerate().all(|(j, t)| j == k || tame(t, x)) {
+                    return Some(Lim::Fin(Expr::from(0)));
+                }
+            }
+            a.iter().map(|t| limit(t, x, true)).try_fold(Lim::Fin(Expr::from(1)), |s, l| Some(match (s, l?) {
+                (Lim::Fin(p), Lim::Fin(q)) => Lim::Fin(times(&p, &q)),
+                (Lim::Fin(p), l) | (l, Lim::Fin(p)) => match sign(&p)? {
+                    0 => return None,
+                    1 => l,
+                    _ => turn(l),
+                },
+                (p, q) => if p == q { Lim::Up } else { Lim::Down },
+            }))
+        }
+        ("Power", [b, n]) => {
+            if let Some(r) = n.as_rat() {
+                return match limit(b, x, true)? {
+                    Lim::Up => Some(if r.is_neg() { Lim::Fin(Expr::from(0)) } else { Lim::Up }),
+                    Lim::Down if r.is_int() && r.is_neg() => Some(Lim::Fin(Expr::from(0))),
+                    Lim::Down if r.is_int() => Some(if r.num().is_even() { Lim::Up } else { Lim::Down }),
+                    Lim::Fin(v) if sign(&v)? > 0 => Some(Lim::Fin(pow(&v, r))),
+                    _ => None,
+                };
+            }
+            if b.contains(x) || sign(&minus(b, &Expr::from(1)))? <= 0 {
+                return None;
+            }
+            Some(match limit(n, x, true)? {
+                Lim::Up => Lim::Up,
+                Lim::Down => Lim::Fin(Expr::from(0)),
+                Lim::Fin(v) => Lim::Fin(call("Power", &[b, &v])),
+            })
+        }
+        ("Log", [u]) => match limit(u, x, true)? {
+            Lim::Up => Some(Lim::Up),
+            Lim::Fin(v) if sign(&v)? > 0 => Some(Lim::Fin(call("Log", &[&v]))),
+            _ => None,
+        },
+        ("Abs", [u]) => Some(match limit(u, x, true)? {
+            Lim::Fin(v) => Lim::Fin(call("Abs", &[&v])),
+            _ => Lim::Up,
+        }),
+        ("ArcTan", [u]) => {
+            let q = times(&Expr::frac(1, 2), &Expr::sym("Pi"));
+            Some(Lim::Fin(match limit(u, x, true)? {
+                Lim::Up => q,
+                Lim::Down => neg(&q),
+                Lim::Fin(v) => call("ArcTan", &[&v]),
+            }))
+        }
+        _ => None,
+    }
+}
+/// An integral over a half line or the whole line. `Some(None)`: proved to have no finite value.
+fn half_lines(f: &Expr, x: &Expr, a: &Expr, b: &Expr, anti: &dyn Fn() -> Option<Expr>) -> Option<Option<Expr>> {
+    let (p, q) = (endless(a), endless(b));
+    if p > 0 || q < 0 {
+        return None;
+    }
+    let g = anti()?;
+    let ok = |lo: &Expr, up: bool| {
+        let flip = |e: &Expr| if up { e.clone() } else { e.subst_raw(x, &neg(x)) };
+        let lo = if up { lo.clone() } else { neg(lo) };
+        inside_steady(&flip(f), x, &lo, None) && inside_steady(&flip(&g), x, &lo, None)
+    };
+    let start = if p == 0 { a.clone() } else if q == 0 { b.clone() } else { Expr::from(0) };
+    let at = g.subst_raw(x, &start);
+    let mut total = Expr::from(0);
+    for (used, up) in [(q > 0, true), (p < 0, false)] {
+        if !used {
+            continue;
+        }
+        if !ok(&start, up) {
+            return None;
+        }
+        match limit(&g, x, up)? {
+            Lim::Fin(l) => total = Expr::call("Plus", vec![total, if up { minus(&l, &at) } else { minus(&at, &l) }]),
+            _ => return Some(None),
+        }
+    }
+    Some(Some(total))
 }
 /// A point of [a, b] where 1/f vanishes and is differentiable: |f| >= c/|x - p| there, so the
 /// integral has no finite value.

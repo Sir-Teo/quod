@@ -123,9 +123,72 @@ pub fn zeros(e: &Expr, x: &Expr, depth: u32) -> Option<Vec<Expr>> {
     }
     None
 }
+/// The real roots of a x + b and a x^n + b with constants a and b, where a is proved nonzero.
+fn by_hand(n: &Expr, x: &Expr) -> Option<Vec<Expr>> {
+    let cs = simplify::coeffs(n, x)?;
+    let over = |a: &Expr| arith::canon(&neg(&times(a, &pow(cs.last().unwrap(), Rat::from(-1)))));
+    if cs.iter().any(|c| !c.variables().is_empty()) || cs.len() < 2 || cs.len() < 8 && cs.iter().all(|c| rational(c).is_some()) || sign(cs.last()?)? == 0 {
+        return None;
+    }
+    match &cs[..] {
+        [b, _] => {
+            let t = over(b);
+            Some(if is_real(&t)? { vec![t] } else { vec![] })
+        }
+        [c, mid @ .., _] if mid.iter().all(|b| arith::canon(b).is_int(0)) => {
+            let (q, n) = (over(c), mid.len() as i64 + 1);
+            // sqrt(e^4/9) as e^2/3, so that the checker recognises it
+            let one = |t: &Expr| match t.args_of("Power") {
+                Some([b, k]) if b.variables().is_empty() && sign(b) == Some(1) => call("Power", &[b, &times(k, &Expr::frac(1, n))]),
+                _ => pow(t, Rat::frac(1, n)),
+            };
+            let root = |q: &Expr| match q.args_of("Times") {
+                Some(ts) if ts.iter().all(|t| sign(t) == Some(1)) => arith::canon(&Expr::call("Times", ts.iter().map(one).collect())),
+                _ => arith::canon(&one(q)),
+            };
+            Some(match (sign(&q)?, n % 2) {
+                (0, _) => vec![Expr::from(0)],
+                (-1, 0) => vec![],
+                (-1, _) => vec![neg(&root(&neg(&q)))],
+                (_, 0) => vec![neg(&root(&q)), root(&q)],
+                _ => vec![root(&q)],
+            })
+        }
+        _ => None,
+    }
+}
+/// Would factoring treat constants such as e^30 as further variables of high degree?
+fn tangled(e: &Expr, x: &Expr) -> bool {
+    fn walk(e: &Expr, x: &Expr, seen: &mut Vec<(Expr, u64)>) -> bool {
+        if e.is_atom() {
+            return false;
+        }
+        if let (Some("Power"), [b, n]) = (e.head_name(), e.args()) {
+            if b.contains(x) && n.contains(x) {
+                return true;
+            }
+            if let (Some(k), true) = (n.as_rat(), !b.contains(x) && rational(b).is_none()) {
+                let k = k.num().to_i64().map_or(1000, |k| k.unsigned_abs());
+                match seen.iter_mut().find(|s| s.0 == *b) {
+                    Some(s) => s.1 = s.1.max(k),
+                    None => seen.push((b.clone(), k)),
+                }
+            }
+        }
+        e.args().iter().any(|t| walk(t, x, seen))
+    }
+    let mut seen = vec![];
+    walk(e, x, &mut seen) || seen.iter().map(|s| s.1).sum::<u64>() > 6
+}
 fn poly_zeros(n: &Expr, x: &Expr) -> Option<Vec<Expr>> {
     if !n.contains(x) {
         return Some(vec![]);
+    }
+    if let Some(v) = by_hand(n, x) {
+        return Some(v);
+    }
+    if tangled(n, x) || degree(n, x) > 24 {
+        return None;
     }
     let r = solve::solve(&Expr::call("Equal", vec![n.clone(), Expr::from(0)]), x)?;
     if !r.complete || r.approx {
@@ -140,7 +203,7 @@ fn poly_zeros(n: &Expr, x: &Expr) -> Option<Vec<Expr>> {
     Some(out)
 }
 /// Points where some part of `e` can stop being defined.
-fn singular(e: &Expr, x: &Expr, out: &mut Vec<Expr>) -> Option<()> {
+pub fn singular(e: &Expr, x: &Expr, out: &mut Vec<Expr>) -> Option<()> {
     if !e.contains(x) || e == x {
         return Some(());
     }
@@ -162,7 +225,7 @@ fn singular(e: &Expr, x: &Expr, out: &mut Vec<Expr>) -> Option<()> {
     }
     Some(())
 }
-fn sort_unique(v: Vec<Expr>) -> Option<Vec<Expr>> {
+pub fn sort_unique(v: Vec<Expr>) -> Option<Vec<Expr>> {
     let mut out: Vec<Expr> = vec![];
     for p in v {
         let mut at = out.len();
@@ -190,7 +253,7 @@ fn sort_unique(v: Vec<Expr>) -> Option<Vec<Expr>> {
     Some(out)
 }
 /// A short rational strictly between two reals.
-fn between(a: &Expr, b: &Expr) -> Option<Expr> {
+pub fn between(a: &Expr, b: &Expr) -> Option<Expr> {
     let (p, q) = (numeric::real(a)?, numeric::real(b)?);
     let m = (p + q) / 2.0;
     for d in [1i64, 2, 3, 4, 5, 10, 100, 1000, 100_000, 10_000_000] {
@@ -307,7 +370,7 @@ fn candidates(fs: &[&Form], x: &Expr) -> Vec<Expr> {
     out
 }
 /// An upper bound for the degree in x once everything is multiplied out.
-fn degree(e: &Expr, x: &Expr) -> u32 {
+pub fn degree(e: &Expr, x: &Expr) -> u32 {
     let a = || e.args().iter().map(|t| degree(t, x));
     match e.head_name() {
         _ if e == x => 1,
@@ -324,6 +387,17 @@ pub fn roots(e: &Expr, x: &Expr) -> Vec<Expr> {
     let d = degree(e, x);
     if d > 24 || !spend(10 * d * d) {
         return vec![];
+    }
+    let e = &arith::canon(e);
+    if let Some(v) = by_hand(e, x) {
+        return v;
+    }
+    // ln(x^2) = 60 would send the solver to e^60
+    let big = e.any(&mut |t| rational(t).is_some_and(|r| r.to_f64().abs() > 6.0)) && e.any(&mut |t| t.args_of("Log").is_some_and(|a| a[0].contains(x)));
+    // 2^(256 x) would become a polynomial of degree 256
+    let steep = e.any(&mut |t| t.args_of("Power").is_some_and(|p| p[1].contains(x) && p[1].any(&mut |k| rational(k).is_some_and(|r| r.to_f64().abs() > 12.0))));
+    if tangled(e, x) || big || steep {
+        return zeros(e, x, 0).unwrap_or_default();
     }
     let Some(r) = solve::solve(&Expr::call("Equal", vec![arith::canon(e), Expr::from(0)]), x) else { return vec![] };
     if r.approx {
@@ -438,9 +512,13 @@ pub fn separate(a: &Expr, b: &Expr, given: &Form) -> Tested {
         if defined(&l) != Some(true) || defined(&r) != Some(true) {
             continue;
         }
-        both += 1;
-        if found.is_none() && sign(&minus(&l, &r)).is_some_and(|s| s != 0) {
-            found = Some(Point { at: env, left: l, right: r });
+        let gap = minus(&l, &r);
+        match sign(&gap) {
+            Some(0) => both += 1,
+            Some(_) if found.is_none() => found = Some(Point { at: env, left: l, right: r }),
+            Some(_) => {}
+            // not settled: it only counts as agreement if the numbers are close beyond doubt
+            None => both += tiny(&gap) as usize,
         }
     }
     found.map_or(Tested::Agree(both), Tested::Differ)
