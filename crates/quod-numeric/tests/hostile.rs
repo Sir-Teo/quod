@@ -1,11 +1,12 @@
 //! Questions that once got a wrong or overconfident answer. Truths from mpmath (40 digits) or
 //! by hand; each group says what used to go wrong.
+#![allow(clippy::excessive_precision)]
 use quod_expr::{parse, Expr};
 use quod_num::Rat;
 use quod_numeric::lp::Outcome;
 use quod_numeric::opt::{Nature, Scope};
 use quod_numeric::{ask, roots, Grade, Iv, Kind, Program};
-use std::f64::consts::PI;
+use std::f64::consts::{FRAC_PI_2, PI};
 
 fn w(s: &str) -> Expr {
     parse(s).unwrap()
@@ -41,6 +42,7 @@ fn nothing_hides_far_out_on_an_infinite_range() {
     int_is("Exp[-(x+10^8)^2]", "-Infinity", "0", g);
     int_is("Exp[-x] Log[x]", "0", "Infinity", -0.57721566490153286061);
     int_is("1/(Sqrt[x] (1+x))", "0", "Infinity", PI);
+    int_is("Exp[-x] x^10", "0", "Infinity", 3628800.0);
     int_is("Erfc[x]", "0", "Infinity", 1.0 / g);
     // The lower limit is no exact decimal, which costs more digits than were admitted.
     int_is("1/(1+((x+3796000)/0.14)^2)", "-3795999.93", "Infinity", 0.15500082049117269);
@@ -88,6 +90,10 @@ fn constants_are_real_and_defined() {
     for s in ["0^0", "Gamma[-2]", "ArcTan[0,0]", "Surd[-8,2]", "Surd[8,0]", "Sqrt[Sqrt[2]^2-2]", "Floor[Sqrt[2]^2]", "Exp[1000]/Exp[999]"] {
         assert!(c(s).is_err(), "{s}");
     }
+    // 0^x is 0 for x > 0; its range over [0, 1] was called empty.
+    let p = Program::compile(&ws("0^x"), &ws("x")).unwrap();
+    assert!(p.eval_iv(&[Iv::new(0.0, 1.0)])[0].contains(0.0) && !p.eval_iv(&[Iv::new(0.0, 1.0)])[0].is_ok());
+    assert!(p.eval_iv(&[Iv::ZERO])[0].is_empty() && p.eval1(&[0.0]).is_nan());
     // Too large is not the same as "not a real number".
     assert!(c("Exp[1000]/Exp[999]").unwrap_err().why.contains("too large"));
 }
@@ -98,7 +104,7 @@ fn newton_does_not_step_into_nothing() {
     close(root("Sqrt[x-1]", 5.0).unwrap().x[0], 1.0, 1e-9);
     assert!(root("x^(1/3)", 1.0).is_ok_and(|r| (0.0..1e-9).contains(&r.x[0])));
     // From next to the top of the sine the first step goes to 1.6e16.
-    assert!(root("Sin[x]", 1.5707963267948966).is_err());
+    assert!(root("Sin[x]", FRAC_PI_2).is_err());
     let r = root("(x-1)^3", 0.0).unwrap();
     assert!(r.status.grade == Grade::Estimate && r.status.why.contains("repeated root"));
     // The box around 2 Pi was [5.0, 7.6].

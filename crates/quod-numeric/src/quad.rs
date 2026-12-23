@@ -179,7 +179,7 @@ pub(crate) fn integrate_noisy(f: &dyn Fn(f64) -> f64, noise: Option<&dyn Fn(f64)
         se += y;
     }
     if spots.windows(2).any(|w| (1..20).any(|k| g(w[0] + (w[1] - w[0]) * k as f64 / 20.0).is_nan())) {
-        return no(Kind::Undefined, "The function has no real value on part of the range.");
+        return no(Kind::Undefined, "The function has no real value, or one too large for ordinary decimals, on part of the range.");
     }
     if !rounding(&mut spots.windows(2).map(|w| (w[0], w[1]))).is_finite() {
         return no(Kind::NotConverged, TOO_LARGE);

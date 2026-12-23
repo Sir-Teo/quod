@@ -109,7 +109,7 @@ impl Scalar for f64 {
         Scalar::pow(self, r.f)
     }
     fn pow(self, o: f64) -> f64 {
-        if self == 0.0 && o < 0.0 { f64::NAN } else { self.powf(o) }
+        if self == 0.0 && o <= 0.0 { f64::NAN } else { self.powf(o) }
     }
     fn max(self, o: f64) -> f64 {
         if self.is_nan() || o.is_nan() { f64::NAN } else { f64::max(self, o) }

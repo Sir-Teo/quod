@@ -364,7 +364,7 @@ impl Iv {
         }
         if self.hi == 0.0 {
             // 0^r is 0 for r > 0 and undefined otherwise.
-            return if r.lo > 0.0 { Iv { lo: 0.0, hi: 0.0, ok: self.ok && r.ok && self.lo == 0.0 } } else { Iv::EMPTY };
+            return if r.hi > 0.0 { Iv { lo: 0.0, hi: 0.0, ok: self.ok && r.ok && self.lo == 0.0 && r.lo > 0.0 } } else { Iv::EMPTY };
         }
         let ends = Iv { lo: 0.0, hi: self.hi, ok: self.ok && self.lo == 0.0 };
         let top = Iv { lo: self.hi, hi: self.hi, ok: true }.ln().mul(r).exp();
@@ -379,6 +379,10 @@ impl Iv {
     }
     /// General power; a negative base is meaningful only at integer exponents, which a box cannot see.
     pub fn pow(self, r: Iv) -> Iv {
+        if r.lo == 0.0 && r.hi == 0.0 && self.contains(0.0) {
+            // 0^0 has no value.
+            return if self.lo == self.hi { Iv::EMPTY } else { Iv { lo: 1.0, hi: 1.0, ok: false } };
+        }
         if r.lo == r.hi && r.lo == r.lo.trunc() && r.lo.abs() < 1e9 {
             let mut v = self.powi(r.lo as i32);
             v.ok &= r.ok;

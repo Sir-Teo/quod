@@ -100,7 +100,8 @@ fn infinite_integral(p: &Program, e: &Expr, x: &Expr, a: Iv, b: Iv) -> R<Value> 
         parts.push(tail?);
         // Beyond that the function is only sampled.
         let f = |s: f64| g.eval1(&[s]);
-        let faded = (0..=8).all(|k| size(last + k as f64 * 0.5) < 1e-100);
+        let sum: f64 = parts.iter().map(|p| p.value.abs()).sum();
+        let faded = (0..=8).all(|k| size(last + k as f64 * 0.5) <= (1e-30 * sum).max(1e-300));
         if !faded {
             // The rest beyond the last sample is guessed from the size there.
             let Some(top) = [690.0, 340.0, 170.0].into_iter().filter(|t| size(*t).is_finite()).min_by(|a, b| (a * size(*a)).total_cmp(&(b * size(*b)))) else {
@@ -499,7 +500,7 @@ pub fn linear_form(e: &Expr, vars: &[Expr]) -> R<(Vec<Rat>, Rat)> {
             let f = linear_form(&a[0], vars)?;
             match a[1].as_i64() {
                 Some(1) => Ok(f),
-                Some(k) if k.abs() <= 64 && f.0.iter().all(|v| v.is_zero()) && !(k < 0 && f.1.is_zero()) => konst(f.1.pow(k)),
+                Some(k) if k.abs() <= 64 && f.0.iter().all(|v| v.is_zero()) && !(k <= 0 && f.1.is_zero()) => konst(f.1.pow(k)),
                 _ => err(e),
             }
         }
