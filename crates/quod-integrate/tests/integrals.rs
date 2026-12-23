@@ -27,7 +27,7 @@ fn corpus_has_no_wrong_answer() {
     let work = |odd: usize| {
         let (mut solved, mut denied) = (0, 0);
         for (_, (kind, f)) in corpus().into_iter().enumerate().filter(|p| p.0 % 2 == odd) {
-            match integrate(&parse(f).unwrap(), &x(), 700_000) {
+            match integrate(&parse(f).unwrap(), &x(), 500_000) {
                 Outcome::Found(a) => {
                     assert!(!(a.elementary && kind == 'N'), "{f} claimed elementary: {}", a.antiderivative);
                     solved += 1;
@@ -69,6 +69,7 @@ fn definite_values() {
         ("1/((x^2+1)*Sqrt[1-x^2])", 0.0, 0.5, 0.48416959165156248),
         ("Cosh[x]^2*Sinh[x]*x", 0.0, 1.0, 0.65266738973517713),
         ("Log[x]^3/x^2", 1.0, 4.0, 0.31315011258770084),
+        ("(x-1)/Sqrt[x^4+x^2+1]*0+x^3/(x^4+1)^2", 0.0, 1.0, 0.125),
         ("1/(1+x^(1/3))", 1.0, 8.0, 2.7163953243244931),
     ];
     for (f, a, b, want) in T {
@@ -143,7 +144,7 @@ fn lookalikes_are_not_denied() {
 
 /// Differentiate random elementary functions: the derivative has an elementary integral by
 /// construction, so NotElementary would be a false theorem.
-fn derivatives_never_denied(n: usize, seed: u64, budget: u64) -> (usize, usize) {
+fn derivatives_never_denied(n: usize, seed: u64, budget: u64, curves: bool) -> (usize, usize) {
     let mut s = seed;
     let mut r = move |k: u64| {
         s ^= s << 13;
@@ -174,11 +175,23 @@ fn derivatives_never_denied(n: usize, seed: u64, budget: u64) -> (usize, usize) 
             _ => format!("({a} * {})", gen(r, d - 1)),
         }
     }
+    // r1 y + c Log[A + B y] and friends on y^2 = p of degree 3 or 4, or with an exponential
+    let curve = |r: &mut dyn FnMut(u64) -> u64| {
+        let mut p = |d: u64| (0..=d).map(|k| format!("({}) x^{k}", r(7) as i64 - 3)).collect::<Vec<_>>().join("+");
+        let (a, b, c, d, e) = (p(1), p(2), p(3), p(1), p(4));
+        match (a.len() + b.len() + r(5) as usize) % 5 {
+            0 => format!("({a})/({b}) Sqrt[{c}] + Log[({d}) + 2 Sqrt[{c}]]"),
+            1 => format!("({a}) Sqrt[{e}]/x + ArcTan[({d})/Sqrt[{e}]]"),
+            2 => format!("({a})/({b}) Exp[({c})/(x+1)] + Log[{b}]"),
+            3 => format!("({a}) Log[{b}]/x + Log[{b}]^2 + ({d})/Log[x]"),
+            _ => format!("Log[({d}) + Sqrt[{c}]] ({a}) + Sqrt[{c}]/({b})"),
+        }
+    };
     let (mut ok, mut seen) = (0, 0);
     while seen < n {
-        let src = gen(&mut r, 3);
+        let src = if curves { curve(&mut r) } else { gen(&mut r, 3) };
         let f = diff(&quod_integrate::canon(&parse(&src).unwrap()), &x()).unwrap();
-        if !f.contains(&x()) {
+        if !f.contains(&x()) || f.any(&mut |t| t.args_of("Power").is_some_and(|a| a[0].is_int(0))) {
             continue;
         }
         seen += 1;
@@ -192,21 +205,21 @@ fn derivatives_never_denied(n: usize, seed: u64, budget: u64) -> (usize, usize) 
 }
 #[test]
 fn random_derivatives() {
-    let (ok, n) = derivatives_never_denied(60, 0x1234_5678_9abc_def1, 1_000_000);
-    assert!(ok * 10 >= n * 8, "{ok} of {n}");
+    let (ok, n) = derivatives_never_denied(60, 0x1234_5678_9abc_def1, 1_000_000, false);
+    assert!(ok * 10 >= n * 9, "{ok} of {n}");
 }
 #[test]
 #[ignore]
 fn random_derivatives_long() {
     let seed = std::env::var("SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(99);
-    println!("{:?}", derivatives_never_denied(400, seed, 6_000_000));
+    println!("{:?}", derivatives_never_denied(400, seed, 6_000_000, std::env::var("CURVES").is_ok()));
 }
 
 #[test]
 fn hostile_input_is_refused_not_fatal() {
     let gave = |f: &str| {
         let t = std::time::Instant::now();
-        let r = run(f);
+        let r = integrate(&parse(f).unwrap(), &x(), 2_000_000);
         assert!(t.elapsed().as_secs() < 20, "{f} took {:?}", t.elapsed());
         r
     };
@@ -222,6 +235,11 @@ fn hostile_input_is_refused_not_fatal() {
     for f in [&deep, &nest, &wide, &sum] {
         gave(f);
     }
+    let mut tower = x();
+    for _ in 0..1500 {
+        tower = Expr::call("Sin", vec![tower]);
+    }
+    assert!(matches!(integrate(&tower, &x(), DEFAULT_BUDGET), Outcome::GaveUp { .. }));
     for f in ["x^(10^9)", "(1+x)^(10^6)", "(1+x)^(-300)", "Sin[x]^300", "Exp[x^50]", "(x^200+x+1)^-1", "x^(10^30)", "Exp[10^40 x]", "(x^2+1)^(1/1000)", "1/(x^97-1)", "Tan[x]^90", "Log[x]^80"] {
         gave(f);
     }
@@ -248,6 +266,10 @@ fn constants_and_other_letters() {
     assert_eq!(found("7").antiderivative.to_string(), "7*x");
     assert_eq!(found("0").antiderivative.to_string(), "0");
     assert_eq!(found("Sin[3]").proof, Proof::Proved);
+    let p = found("1/(a x^2 + b x + c)");
+    assert!(p.proof.is_proof() && p.conditions.len() == 1, "{p:?}");
+    // the method line never uses a letter the integrand has already
+    assert!(!found("Sin[Sqrt[x]] u").method.contains("u ="));
     // generic exponent: the exception is a condition
     let p = found("x^n");
     assert!(p.conditions.iter().any(|c| c.head_name() == Some("Unequal")), "{p:?}");

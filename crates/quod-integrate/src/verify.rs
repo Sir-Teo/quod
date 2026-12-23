@@ -56,6 +56,18 @@ pub fn samples(f: &Expr, x: &Expr) -> Vec<Env> {
             }
         }
     }
+    if ps.is_empty() && real.len() < 12 {
+        // real only on short intervals: look closer
+        for k in 0..240 {
+            let env = vec![(x.clone(), -3.9871 + 0.033_37 * k as f64)];
+            if num::eval(f, &env).is_some_and(|w| w.finite() && w.is_real() && w.abs() < 1e12) {
+                real.push(env);
+            }
+            if real.len() >= 30 {
+                break;
+            }
+        }
+    }
     if real.len() >= 4 { real } else { any }
 }
 /// Regions tried, in order, when F' = f only on part of the line.

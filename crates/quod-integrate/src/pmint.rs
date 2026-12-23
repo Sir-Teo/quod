@@ -226,13 +226,19 @@ fn conic_units(t: &mut Tower, g: &mut Gather, k: &Conic, facs: &[Poly]) -> R<()>
     let (sa, sd) = (cval(t, &k.a).unwrap_or(1.0), cval(t, &disc).unwrap_or(-1.0));
     let sy = root_sign(t, k.y);
     let lin = add(&times(vec![i(2), a.clone(), ve.clone()]), &b);
-    let u = if sa < 0.0 {
+    // with parameters the forms without division by a parameter can be proved
+    let free = [&a, &b, &c].iter().any(|e| !e.variables().is_empty());
+    let u = if sa < 0.0 && free {
+        let r = sqrt(&neg(&a));
+        let arg = if k.b.is_zero() { div(&mul(&r, &ve), &ye) } else { div(&neg(&lin), &times(vec![i(2), r.clone(), ye.clone()])) };
+        mul(&powi(&r, -1), &f("ArcTan", &arg))
+    } else if sa < 0.0 {
         let r = sqrt(&neg(&a));
         let arg = if k.b.is_zero() { mul(&sqrt(&div(&neg(&a), &c)), &ve) } else { div(&neg(&lin), &sqrt(&t.expr(&disc))) };
         times(vec![i(sy), powi(&r, -1), f("ArcSin", &arg)])
     } else {
         let r = sqrt(&a);
-        let inner = if sd < 0.0 {
+        let inner = if sd < 0.0 && !free {
             let arg = if k.b.is_zero() { mul(&sqrt(&div(&a, &c)), &ve) } else { div(&lin, &sqrt(&neg(&t.expr(&disc)))) };
             mul(&i(sy), &f("ArcSinh", &arg))
         } else {
@@ -523,6 +529,29 @@ fn place_units(t: &mut Tower, g: &mut Gather, on: &[bool], facs: &[Poly]) -> R<(
         let p = &r.n;
         let m = p.degree(v).div_ceil(2) as usize;
         let uni: Vec<&Poly> = facs.iter().filter(|f| f.univariate(v).is_some() && p.div_exact(f).is_none()).collect();
+        // p - c q = k h^2 for a denominator factor q makes h + y/sqrt k a function whose norm
+        // is q up to a constant
+        for q in uni.iter().filter(|q| q.degree(v) == p.degree(v) && m > 1) {
+            let lead = |a: &Poly| a.coeffs(v).last().and_then(|c| c.as_constant());
+            let (Some(lp), Some(lq)) = (lead(p), lead(q)) else { continue };
+            let d = p.sub(&q.scale(&(&lp / &lq)));
+            if d.is_zero() {
+                continue;
+            }
+            let (mut k, fs) = t.factor(&d);
+            if fs.iter().any(|f| f.1 % 2 == 1) {
+                continue;
+            }
+            let mut h = fs.iter().fold(Poly::one(), |a, f| a.mul(&f.0.pow(f.1 / 2)));
+            // move the square part of k into h
+            let r = Rat::new(k.num().abs().root(2), k.den().root(2));
+            if &r * &r == k.abs() {
+                (h, k) = (h.scale(&r), Rat::from(if k.is_neg() { -1 } else { 1 }));
+            }
+            let w = t.div(&Elem::poly(h.clone()), &Elem::var(y))?;
+            let we = div(&t.expr(&Elem::poly(h)), &t.g[y].expr);
+            g.quad(t, &w, &we, &Elem::rat(k.recip()), &[]);
+        }
         let mut qs: Vec<Poly> = uni.iter().filter(|f| f.degree(v) == 2).map(|f| (*f).clone()).collect();
         let lin: Vec<&&Poly> = uni.iter().filter(|f| f.degree(v) == 1).collect();
         if m > 1 {
@@ -579,8 +608,14 @@ fn place_units(t: &mut Tower, g: &mut Gather, on: &[bool], facs: &[Poly]) -> R<(
                     let (Some(s0), Some(_)) = (si.as_rat(), rho.d.as_constant()) else { continue };
                     let sp = p.scale(&s0);
                     let mut found = None;
+                    t.fuel.spend(20_000)?;
+                    let uni = |a: &Poly| a.univariate(v).unwrap_or_default();
+                    // almost always there is no such function, and a prime shows it quickly
+                    let nmax = if dq == 2 { 6 + m / 2 } else { 10 + m };
+                    let rho0 = uni(&rho.n.scale(&rho.d.as_constant().unwrap().recip()));
+                    let Some(first) = place_order(&uni(&sp), &uni(q), &rho0, nmax) else { continue };
                     let dp = p.degree(v) as usize;
-                    let range = if dq == 2 { m..=(6 + m / 2) } else { dp..=(10 + m) };
+                    let range = first..=first;
                     for n in range {
                         t.fuel.spend(300 * n * n)?;
                         let (all, top) = (dq * n, (dq * n - dp) / 2);
@@ -629,6 +664,96 @@ fn place_units(t: &mut Tower, g: &mut Gather, on: &[bool], facs: &[Poly]) -> R<(
         }
     }
     Ok(())
+}
+/// Smallest n for which place_units has a solution modulo a prime; None is a proof that there
+/// is none up to nmax (a solution over Q would reduce to one).
+fn place_order(sp: &[Rat], q: &[Rat], rho: &[Rat], nmax: usize) -> Option<usize> {
+    let f = crate::fp::Fp::new((1 << 61) - 1);
+    let up = |c: &[Rat]| c.iter().map(|r| f.rat(r)).collect::<Option<Vec<u64>>>();
+    // unlucky denominators: let the exact computation decide
+    let (Some(sp), Some(mut q), Some(mut rho)) = (up(sp), up(q), up(rho)) else { return Some(sp.len() - 1) };
+    let li = f.inv(*q.last()?);
+    q.iter_mut().for_each(|c| *c = f.mul(*c, li));
+    let mul = |a: &[u64], b: &[u64]| {
+        let mut r = vec![0; (a.len() + b.len()).saturating_sub(1)];
+        for (i, x) in a.iter().enumerate() {
+            for (j, y) in b.iter().enumerate() {
+                r[i + j] = f.add(r[i + j], f.mul(*x, *y));
+            }
+        }
+        r
+    };
+    // remainder by a monic polynomial, padded to its degree
+    let rem = |mut a: Vec<u64>, m: &[u64]| {
+        let d = m.len() - 1;
+        while a.len() > d {
+            let c = a.pop().unwrap();
+            let k = a.len() - d;
+            for j in 0..d {
+                a[k + j] = f.sub(a[k + j], f.mul(c, m[j]));
+            }
+        }
+        a.resize(d, 0);
+        a
+    };
+    let dq = q.len() - 1;
+    rho = rem(rho, &q);
+    // 1/rho modulo q
+    let j0 = if dq == 1 {
+        vec![f.inv(rho[0])]
+    } else {
+        let (c0, c1) = (rho[0], rho[1]);
+        let n = f.add(f.sub(f.mul(c0, c0), f.mul(f.mul(c0, c1), q[1])), f.mul(f.mul(c1, c1), q[0]));
+        let ni = f.inv(n);
+        vec![f.mul(f.sub(c0, f.mul(c1, q[1])), ni), f.mul(f.neg(c1), ni)]
+    };
+    let mut pows = vec![vec![f.one]];
+    for k in 0..nmax {
+        pows.push(mul(&pows[k], &q));
+    }
+    let top = &pows[nmax];
+    let (three, half) = (f.from(3), f.inv(f.from(2)));
+    let mut j = j0;
+    for _ in 0..5 {
+        // j <- j (3 - s j^2)/2 doubles the precision of j = s^(-1/2)
+        let mut e = rem(mul(&rem(mul(&j, &j), top), &sp), top);
+        e.iter_mut().for_each(|c| *c = f.neg(*c));
+        e[0] = f.add(e[0], three);
+        e.iter_mut().for_each(|c| *c = f.mul(*c, half));
+        j = rem(mul(&j, &e), top);
+    }
+    let r = rem(mul(&j, &sp), top);
+    let dp = sp.len() - 1;
+    for n in dp.div_ceil(dq)..=nmax {
+        let (all, b) = (dq * n, (dq * n - dp) / 2);
+        let qn = &pows[n];
+        let mut col = rem(r.clone(), qn);
+        let mut cols = vec![];
+        for _ in 0..=b {
+            cols.push(col[all / 2 + 1..].to_vec());
+            col.insert(0, 0);
+            col = rem(col, qn);
+        }
+        // rank of the columns
+        let mut rank = 0;
+        for i in 0..all - all / 2 - 1 {
+            let Some(k) = (rank..cols.len()).find(|&k| cols[k][i] != 0) else { continue };
+            cols.swap(rank, k);
+            let inv = f.inv(cols[rank][i]);
+            let lead = cols[rank].clone();
+            for c in cols.iter_mut().skip(rank + 1) {
+                let w = f.mul(c[i], inv);
+                if w != 0 {
+                    c.iter_mut().zip(&lead).for_each(|(a, b)| *a = f.sub(*a, f.mul(w, *b)));
+                }
+            }
+            rank += 1;
+        }
+        if rank < cols.len() {
+            return Some(n);
+        }
+    }
+    None
 }
 /// A nonzero vector in the null space of a small rational matrix.
 fn kernel(mut a: Vec<Vec<Rat>>, n: usize) -> Option<Vec<Rat>> {

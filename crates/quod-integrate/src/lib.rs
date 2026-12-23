@@ -6,12 +6,24 @@
 //! a budgeted search over changes of variable. Where no elementary antiderivative exists the
 //! crate says so only when it has a proof (see [`liouville`]).
 //!
+//! What each answer is worth:
+//! * exact and proved: `Proof::Proved` (the independent checker differentiated the answer) and
+//!   `Proof::ProvedWithDefinitions` (the derivatives of Erf, ArcCosh, ... come from this crate);
+//! * evidence: `Proof::Checked`, F' = f at the stated number of points. Nothing here is a
+//!   rigorous numerical enclosure;
+//! * a theorem: `Outcome::NotElementary`, for general values of any parameters;
+//! * refused: `Outcome::GaveUp`, with one sentence saying why.
+//!
+//! An antiderivative is unique up to a constant on each interval where it is continuous.
+//! `conditions` and `jumps` say where that matters; endpoint values must not be subtracted
+//! across a jump.
+//!
 //! ```
 //! use quod_expr::{parse, Expr};
 //! use quod_integrate::{integrate, Outcome};
 //! let x = Expr::sym("x");
 //! let Outcome::Found(a) = integrate(&parse("x Exp[x]").unwrap(), &x, 1_000_000) else { panic!() };
-//! assert_eq!(a.antiderivative, parse("-E^x + E^x*x").map(|e| quod_integrate::canon(&e)).unwrap());
+//! assert_eq!(a.antiderivative.to_string(), "(x - 1)*E^x");
 //! assert!(a.proof.is_proof());
 //! let r = integrate(&parse("Exp[x^2]").unwrap(), &x, 1_000_000);
 //! assert!(matches!(r, Outcome::NotElementary { special_form: Some(_), .. }));
@@ -35,7 +47,7 @@ pub use verify::Proof;
 use quod_expr::Expr;
 use std::rc::Rc;
 
-/// A generous default for interactive use: about a second on a current laptop.
+/// A default for interactive use: usually a few milliseconds, several seconds at worst.
 pub const DEFAULT_BUDGET: u64 = 60_000_000;
 
 /// An antiderivative that has passed at least one check.
@@ -110,6 +122,7 @@ fn by_terms(f: &Expr, ts: &[Expr], x: &Expr, budget: u64, r: Outcome) -> Outcome
         let (proof, region) = verify::check(&e, x, &g, f, &pts)?;
         cond.retain(|c| c.head_name() == Some("Unequal"));
         cond.extend(region);
+        nonzero(&e, &g, x, &mut cond);
         cond.dedup();
         let jumps = if g.variables().len() == 1 { verify::jumps(&e, x, &g, &pts[0]) } else { vec![] };
         Some(Antiderivative { elementary: !ops::has(&e, SPECIAL), antiderivative: e, method: "term by term".into(), conditions: cond, proof, jumps })
@@ -128,6 +141,12 @@ fn whole(f: &Expr, x: &Expr, budget: u64) -> Outcome {
     }
     if f.leaves() > 2000 {
         return give("The integrand is too long for this method.");
+    }
+    fn deeper(e: &Expr, n: usize) -> bool {
+        n == 0 || e.args().iter().any(|a| deeper(a, n - 1))
+    }
+    if deeper(f, 50) {
+        return give("The integrand has functions nested too deeply for this method.");
     }
     if f.any(&mut |t| matches!(&**t, quod_expr::Node::Real(_) | quod_expr::Node::Dec(..) | quod_expr::Node::Str(_))) {
         return give("The integrand contains rounded decimals; exact integration needs exact numbers such as 1/10.");
@@ -185,6 +204,7 @@ fn whole(f: &Expr, x: &Expr, budget: u64) -> Outcome {
                 if let Some((proof, region)) = verify::check(&e, x, &g, f, &pts) {
                     let mut conditions: Vec<Expr> = h.conditions.iter().filter(|c| !c.variables().is_empty()).cloned().collect();
                     conditions.extend(region);
+                    nonzero(&e, &g, x, &mut conditions);
                     let mut method = h.how.iter().map(|s| s.as_str()).chain([h.by]).collect::<Vec<_>>().join("; then ");
                     let jumps = if g.variables().len() == 1 { verify::jumps(&e, x, &g, &pts[0]) } else { vec![] };
                     if ops::has(&e, SPECIAL) {
@@ -232,6 +252,36 @@ pub fn value(e: &Expr, at: &[(Expr, f64)]) -> Option<f64> {
         return None;
     }
     num::real(e, at).filter(|v| v.is_finite())
+}
+/// Parameters the answer divides by although the integrand does not must not vanish.
+fn nonzero(e: &Expr, g: &Expr, x: &Expr, out: &mut Vec<Expr>) {
+    let zero = Expr::from(0);
+    let dens = |e: &Expr| {
+        let mut v: Vec<Expr> = vec![];
+        e.any(&mut |t| {
+            if let Some([b, k]) = t.args_of("Power") {
+                if !b.contains(x) && !b.variables().is_empty() && k.as_rat().is_some_and(|k| k.is_neg()) {
+                    // a root vanishes with its content
+                    let mut b = b.clone();
+                    while let Some(c) = b.args_of("Power").filter(|a| a[1].as_rat().is_some()).map(|a| a[0].clone()) {
+                        b = c;
+                    }
+                    if !v.contains(&b) {
+                        v.push(b);
+                    }
+                }
+            }
+            false
+        });
+        v
+    };
+    let have = dens(g);
+    for b in dens(e) {
+        let c = Expr::call("Unequal", vec![b.clone(), zero.clone()]);
+        if !have.contains(&b) && !out.contains(&c) {
+            out.push(c);
+        }
+    }
 }
 /// Work allowed for finding a nicer form once an answer is known.
 const EXTRA: i64 = 6_000_000;

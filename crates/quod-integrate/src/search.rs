@@ -192,26 +192,46 @@ impl<'a> Search<'a> {
     /// base of a power, and f/g' depends on x only through g.
     fn inner(&mut self, st: &State) -> Vec<State> {
         let x = st.var.clone();
-        let mut gs: Vec<Expr> = vec![];
+        // g, the text to replace, and whether that text is c g^2 with its factor c
+        let mut gs: Vec<(Expr, Expr, Option<Rat>)> = vec![];
         st.g.any(&mut |t| {
+            if let Some(ts) = t.args_of("Plus") {
+                for a in ts {
+                    let (c, r) = split_coef(a);
+                    let half: Option<Vec<Expr>> = (r.args_of("Times").map_or(vec![r.clone()], |a| a.to_vec()).iter())
+                        .map(|u| {
+                            let (b, k) = u.base_exp();
+                            let h = mul(&k, &q(1, 2));
+                            (b.is_sym("E") || h.as_rat().is_some_and(|h| h.is_int())).then(|| pow(&b, &h))
+                        })
+                        .collect();
+                    if let Some(g) = half.map(times).filter(|g| r.contains(&x) && g.leaves() > 1 && linear(g, &x).is_none()) {
+                        if !gs.iter().any(|h| h.1 == *a) {
+                            gs.push((g, a.clone(), Some(c)));
+                        }
+                    }
+                }
+                return false;
+            }
             for a in t.args() {
-                if t.head_name() != Some("Plus") && t.head_name() != Some("Times") && a.contains(&x) && (a.args_of("Plus").is_some() || a.args_of("Times").is_some()) && !gs.contains(a) && linear(a, &x).is_none() {
-                    gs.push(a.clone());
+                if t.head_name() != Some("Times") && a.contains(&x) && a.leaves() > 1 && !gs.iter().any(|h| h.1 == *a) && linear(a, &x).is_none() {
+                    gs.push((a.clone(), a.clone(), None));
                 }
             }
             false
         });
-        gs.sort_by_key(|g| std::cmp::Reverse(g.leaves()));
+        gs.sort_by_key(|g| std::cmp::Reverse(g.0.leaves()));
         let mut out = vec![];
-        for g in gs.iter().take(8) {
+        for (g, text, square) in gs.iter().take(12) {
             let u = self.var();
+            let put = square.as_ref().map_or(u.clone(), |c| mul(&Expr::rat(c.clone()), &powi(&u, 2)));
             let Some(dg) = diff(g, &x) else { continue };
             let pts: Vec<Env> = st.samples.iter().filter_map(|p| num::real(g, p).map(|v| p.iter().cloned().chain([(u.clone(), v)]).collect())).collect();
             if pts.len() < 2 {
                 continue;
             }
             // most candidates fail, and three points show it
-            let h = div(&subst(&st.g, g, &u), &dg);
+            let h = div(&subst(&st.g, text, &put), &dg);
             let moved = |p: &Env, k: f64| -> Env { p.iter().map(|q| if q.0 == x { (q.0.clone(), q.1 + k) } else { q.clone() }).collect() };
             let same = |p: &Env| match (num::eval(&h, p), num::eval(&h, &moved(p, 0.0137))) {
                 (Some(a), Some(b)) if a.finite() && b.finite() => a.sub(b).abs() <= 1e-6 * (a.abs() + b.abs()),
@@ -631,7 +651,8 @@ fn told(st: &State, orig: &Expr, r: String) -> String {
         return r;
     }
     let d = st.how.iter().filter(|h| h.contains('=')).count().min(6);
-    format!("With {}: {}", st.how.join("; "), r.replace(&st.var.to_string(), &st.names[d].to_string()))
+    let how: Vec<&str> = st.how.iter().map(|h| h.trim_start_matches("substitute ")).collect();
+    format!("With {}: {}", how.join(" and "), r.replace(&st.var.to_string(), &st.names[d].to_string()))
 }
 /// (a, b) with e = a x + b.
 pub fn linear(e: &Expr, x: &Expr) -> Option<(Expr, Expr)> {
