@@ -654,6 +654,12 @@ fn angle(cx: &mut Cx, h: Sym, x: &Expr) -> Result<Option<Rat>, Stop> {
 /// `Log[x]`, and `Log[b, x]`.
 pub(super) fn log(cx: &mut Cx, a: &[Expr]) -> R {
     if let [b, x] = a {
+        if a.iter().any(|e| e.flags() & flag::INEXACT != 0) {
+            // Rounded once, not three times.
+            if let Some(v) = digits::inexact(cx, &Expr::of(sym::LOG, a.to_vec()))? {
+                return Ok(Out::Done(v.expr()));
+            }
+        }
         let l = |e: &Expr| Expr::fn1(sym::LOG, e.clone());
         return Ok(Out::Eval(Expr::fn2(sym::TIMES, l(x), Expr::fn2(sym::POWER, l(b), Expr::from(-1)))));
     }

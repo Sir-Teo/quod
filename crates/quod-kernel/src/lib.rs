@@ -58,5 +58,7 @@ impl std::error::Error for Refusal {}
 
 /// A kernel with the functions of this crate.
 pub fn session() -> Kernel {
-    Kernel::new(Registry::new(&[]).expect("a sound table"))
+    // The table never changes, and reading all its entries takes longer than most questions.
+    static TABLE: std::sync::OnceLock<std::sync::Arc<Registry>> = std::sync::OnceLock::new();
+    Kernel::new(TABLE.get_or_init(|| Registry::new(&[]).expect("a sound table")).clone())
 }
