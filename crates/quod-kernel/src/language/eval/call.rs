@@ -26,7 +26,7 @@ impl Kernel {
             Imp::Core => return Ok(self.rebuild(Expr::symbol(h), Some(&e), base)),
             Imp::Inert => Ok(Out::Same),
             // Whatever it said about the `If`, it might be another thing about the branch.
-            Imp::Run(..) if looks && self.vals[base..].iter().any(|v| v.head_sym() == Some(sym::IF)) => Ok(Out::Same),
+            Imp::Run(..) if looks && self.vals[base..].iter().any(|v| matches!(v.head_sym(), Some(sym::IF | sym::PIECEWISE))) => Ok(Out::Same),
             Imp::Run(by, f) => {
                 let r = self.lend(base, f);
                 if !matches!(r, Ok(Out::Same)) {

@@ -10,6 +10,10 @@ impl Kernel {
             if self.taken(s) {
                 return self.cx.refuse(Kind::Input, format!("{s} is built in and can't be reassigned"));
             }
+            if s == sym::ASSUMPTIONS {
+                self.suppose(Assumptions::new().with([r.clone()]));
+                return Ok(Act::Ret(r));
+            }
             let p = std::mem::take(&mut self.prov);
             self.escape(s, &r);
             let q = p.clone().and(&self.standing());

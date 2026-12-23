@@ -102,6 +102,17 @@ impl State {
                             }
                             return false;
                         }
+                        (Some(sym::PIECEWISE), [cases, rest @ ..]) => {
+                            let mut before: Vec<Expr> = or.clone();
+                            for c in cases.args() {
+                                let [v, test] = c.args() else { return true };
+                                todo.push((test.clone(), before.clone()));
+                                todo.push((v.clone(), before.iter().cloned().chain([Expr::fn1(sym::NOT, test.clone())]).collect()));
+                                before.push(test.clone());
+                            }
+                            todo.extend(rest.first().map(|d| (d.clone(), before)));
+                            return false;
+                        }
                         // Its variables are nobody's outside.
                         (Some(sym::FUNCTION), _) => return false,
                         (Some(sym::POWER), [b, x]) => match x.as_rat() {
@@ -220,7 +231,7 @@ impl<'k> Cx<'k> {
     /// that it has no parts. It may stand for a list, so a function that looks at the parts of its argument leaves such a
     /// call as it is.
     pub fn is_open(&self, e: &Expr) -> bool {
-        e.as_sym().is_some_and(|s| !self.is_built_in(s)) || e.head_sym() == Some(sym::IF)
+        e.as_sym().is_some_and(|s| !self.is_built_in(s)) || matches!(e.head_sym(), Some(sym::IF | sym::PIECEWISE))
     }
     /// Charge work. One unit is about one 64-bit multiplication.
     pub fn spend(&self, n: u64) -> R<()> {
@@ -274,6 +285,48 @@ impl<'k> Cx<'k> {
         quod_code::compile(es, vars, &|h, n| reg?.numeric(h, n))
     }
 
+    /// The value of `e` as one case of an answer, namely where `given` holds. If it needs more than that, `e` stays as it is,
+    /// because a condition on one case is none on the whole.
+    pub fn case(&mut self, e: &Expr, given: &[Expr]) -> R<Expr> {
+        let Host::Of(k) = &mut self.0 else { return Ok(e.clone()) };
+        if e.is_atom() && e.as_sym().is_none() || k.cx.level >= NESTED {
+            return Ok(e.clone());
+        }
+        let (used, notes) = (std::mem::take(&mut k.cx.used), k.cx.notes.len());
+        let old = k.suppose(k.cx.facts.with(given.iter().cloned()));
+        let r = k.nested(e);
+        let new = k.suppose(old);
+        let p = std::mem::replace(&mut k.cx.used, used);
+        match r {
+            Err(Stop::Refuse(r)) if !matches!(r.kind, Kind::Budget | Kind::Cancelled) => {
+                k.cx.failed = None;
+                k.cx.notes.truncate(notes);
+                Ok(e.clone())
+            }
+            // What is assumed for the whole anyway, or is taken for granted about a name, may be said about the whole.
+            Ok(v) if p.whole().conds().iter().all(|c| matches!(c.why, Why::Default | Why::Number) || new.has(c)) => {
+                k.cx.used.join(&p.unconditional());
+                p.whole().conds().iter().filter(|c| c.why != Why::Assumed || k.cx.facts.has(c)).for_each(|c| k.cx.used.join(&Prov::cond(c.pred.clone(), c.why)));
+                Ok(v)
+            }
+            r => r.map(|_| e.clone()),
+        }
+    }
+    /// Is `pred` true or false whatever its names stand for? That a name is taken to be real does not count here.
+    pub(crate) fn certain(&mut self, pred: &Expr) -> Option<bool> {
+        let st = self.st_mut();
+        let (f, yes) = match st.facts.decide(pred) {
+            Truth::Yes(f) => (f, true),
+            Truth::No(f) => (f, false),
+            Truth::Unknown => return None,
+        };
+        if f.used().iter().any(|c| matches!(c.why, Why::Default | Why::Number)) {
+            return None;
+        }
+        st.rely(f.used());
+        Some(yes)
+    }
+
     // ---------- what the result depends on ----------
     /// The result holds only where `pred` does.
     pub fn need(&mut self, pred: Expr) -> R<()> {
@@ -283,6 +336,10 @@ impl<'k> Cx<'k> {
     /// `kept`, which stay visible, are not repeated.
     pub fn needs(&mut self, from: &Expr, kept: &[Expr]) -> R<()> {
         self.st_mut().needs(from, kept, &|_| false)
+    }
+    /// `needs`, without the conditions of which `unless` knows that the result says them in another way.
+    pub(crate) fn needs_unless(&mut self, from: &Expr, kept: &[Expr], unless: &dyn Fn(&Expr) -> bool) -> R<()> {
+        self.st_mut().needs(from, kept, unless)
     }
     /// `v`, on condition that all `preds` hold: for one element of a list of answers, where `need` would speak about
     /// all of them. It has to be evaluated, so return it inside `Out::Eval` or from a search.

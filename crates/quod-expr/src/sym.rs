@@ -156,4 +156,5 @@ symbols! {
     N "N", PRINT "Print", OUT "Out", HEAD "Head", TO_STRING "ToString", STRING_LENGTH "StringLength", LEAF_COUNT "LeafCount",
     EVENQ "EvenQ", ODDQ "OddQ", INTEGERQ "IntegerQ", NUMBERQ "NumberQ", QUANTITY "Quantity", AROUND "Around", SOURCED "Sourced",
     CONDITIONAL "ConditionalExpression", UNDEFINED "Undefined", FAILED "$Failed", HOLDPARTIAL "HoldFirst", LOCAL "Local$", LIMITS "Limit", SLOTS "Slots$",
+    PRIMES "Primes", PIECEWISE "Piecewise", ASSUMPTIONS "$Assumptions",
 }

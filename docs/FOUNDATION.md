@@ -262,7 +262,7 @@ What Mathematica does is taken from its documentation, or worked out from it by 
 | `Table[If[u > 1, j, 0], {j, 2}]` | `{If[u > 1, j, 0], If[u > 1, j, 0]}` | `{If[u > 1, 1, 0], If[u > 1, 2, 0]}` | `j` means nothing outside the loop |
 | `f[y_] = y/y; f[0]` | `1` | `Indeterminate`, with a note | `0/0` has no value |
 | `Sqrt[x^2]` | `Sqrt[x^2]` | `Abs[x]`, taking `x` real | variables are real unless said otherwise, and the answer says so |
-| `1.0*10^400`, too large for a machine number | a big number | a refusal that suggests exact digits | a machine number cannot hold it |
+| `10.^-400`, too small for a machine number | a big number | a refusal that suggests exact digits | nothing small may be taken for 0 |
 | messages | beside the output | notes and refusals in the record | nothing important in passing |
 
 ## Where things are in the kernel

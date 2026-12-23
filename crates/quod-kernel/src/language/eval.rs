@@ -106,6 +106,8 @@ enum Frame {
     /// Waiting for the initial values of a `Block`, which are computed before its names lose their old values.
     Inits { e: Expr },
     Block(Box<Vec<(Sym, Option<Arc<SymDef>>)>>),
+    /// Waiting for the assumption of `Assuming`.
+    Suppose { e: Expr },
     Assume(Box<Assumptions>),
     Native { r: Box<dyn Resume>, acc: Prov, open: Prov },
     Check(Box<Check>),
@@ -396,6 +398,10 @@ impl Kernel {
                 Some(i) => (self.env[self.at + i].clone(), self.eprov[self.at + i].clone()),
                 None => {
                     let d = self.defs.get(s).unwrap();
+                    if s == sym::ASSUMPTIONS {
+                        // Evaluated under themselves they are all true.
+                        return Ok(Act::Ret(d.own.clone().unwrap().0));
+                    }
                     self.path.join(&d.stays);
                     d.own.clone().unwrap()
                 }
@@ -952,9 +958,19 @@ impl Kernel {
                 // Outside, the names in the result have their old values again.
                 Ok(Act::Eval(self.again(v, p)))
             }
+            Frame::Suppose { e } => {
+                if v.is(sym::FALSE) {
+                    let p = self.closed(&e.args()[0])?.0;
+                    return self.cx.refuse(Kind::Input, format!("{p} is never true, so nothing follows from it"));
+                }
+                let p = std::mem::take(&mut self.prov).whole();
+                self.under(p)?;
+                let old = self.suppose(self.cx.facts.with([v]));
+                self.push(Frame::Assume(Box::new(old)))?;
+                Ok(Act::Eval(e.args()[1].clone()))
+            }
             Frame::Assume(old) => {
-                self.defs.touch_buckets(self.cx.facts.bloom() | old.bloom());
-                self.cx.facts = *old;
+                self.suppose(*old);
                 Ok(Act::Ret(v))
             }
             Frame::Native { r, mut acc, open } => {
@@ -1066,10 +1082,7 @@ impl Kernel {
                     }
                 },
                 Frame::Block(saved) => saved.into_iter().for_each(|(s, d)| self.release(s, d)),
-                Frame::Assume(old) => {
-                    self.defs.touch_buckets(self.cx.facts.bloom() | old.bloom());
-                    self.cx.facts = *old;
-                }
+                Frame::Assume(old) => drop(self.suppose(*old)),
                 Frame::Temps { first, n, prev } => {
                     self.inner = prev;
                     let v = if let Stop::Return(v) | Stop::Throw(v) = &s { Some(v.clone()) } else { None };

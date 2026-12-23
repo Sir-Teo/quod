@@ -303,7 +303,7 @@ impl<S: Scalar> Scalar for Dual<S> {
         for (k, x) in x.iter().enumerate() {
             // An argument that does not move needs no derivative: `BesselJ[n, x]` has none in `n`.
             if !x.1.is_zero() {
-                d = d.add(&f.partial(k)?.run(&at)?.pop()?.mul(&x.1));
+                d = d.add(&f.partial_of(k, at.len())?.run(&at)?.pop()?.mul(&x.1));
             }
         }
         Some(Dual(y, d))

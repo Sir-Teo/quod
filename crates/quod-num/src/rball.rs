@@ -109,7 +109,14 @@ impl RealBall {
     }
     /// The exact value of a finite float.
     pub fn f64(x: f64) -> RealBall {
-        Rat::from_f64(x).map_or(RealBall::unknown(), |r| RealBall::rat(&r))
+        if !x.is_finite() {
+            return RealBall::unknown();
+        }
+        // Always exact, also where the precision is low and the number is long when written out.
+        let b = x.to_bits();
+        let (m, e) = ((b & ((1 << 52) - 1)) as i64, (b >> 52 & 0x7ff) as i64);
+        let m = if e == 0 { m } else { m | 1 << 52 };
+        RealBall { m: Int::from(if x < 0.0 { -m } else { m }), e: if m == 0 { 0 } else { e.max(1) - 1075 }, r: Mag::ZERO }
     }
     /// Ball covering [a, b].
     pub fn interval(a: &Rat, b: &Rat) -> RealBall {

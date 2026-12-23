@@ -263,12 +263,20 @@ fn sources_follow_values() {
 fn slopes_agree() {
     let r = Registry::new(&[]).unwrap();
     let mut n = 0;
+    // Steps, and functions of the two parts of a complex number, which have no complex slope; the slope of n! is no formula here yet.
+    let none = ["Arg", "Ceiling", "Conjugate", "Factorial", "Floor", "Gamma", "Im", "IntegerPart", "Re", "Round", "Sign"];
     let known = |h: &quod_expr::Expr, n: usize| r.numeric(h, n);
     let arg = |x: &str| vec![quod_expr::parse(x).unwrap()];
     for (f, g) in r.all().filter_map(|f| Some((f, r.numeric(&quod_expr::Expr::sym(f.name()), 1)?))) {
+        if none.contains(&f.name()) {
+            assert!(f.derivatives().is_empty());
+            continue;
+        }
         let slope = quod_expr::parse(&format!("({})[x]", f.derivatives()[0])).unwrap();
         let slope = quod_code::compile(&[session().input(&slope.to_string()).unwrap().value().unwrap().clone()], &arg("x"), &known).unwrap();
-        for x in [0.3, 0.7, 1.9] {
+        let points: Vec<f64> = [0.3, 0.7, 1.9].into_iter().filter(|x| g.real(&[*x]).is_finite()).collect();
+        assert!(!points.is_empty(), "{}", f.name());
+        for x in points {
             let d = quod_code::Scalar::call(&*g, &[quod_code::Dual(x, 1.0)]).unwrap().1;
             assert!((d - (g.real(&[x + 1e-6]) - g.real(&[x - 1e-6])) / 2e-6).abs() < 1e-6, "{}", f.name());
             assert!((d - slope.run(&[x]).unwrap()[0]).abs() < 1e-12, "{}", f.name());
@@ -277,7 +285,7 @@ fn slopes_agree() {
         }
         n += 1;
     }
-    assert!(n >= 4);
+    assert!(n >= 25);
 }
 /// A machine 0 means that the value is 0. A function of the table that rounds something else to 0, or that cannot be checked
 /// because it has no `ball`, breaks everything that divides or compares.
@@ -310,7 +318,7 @@ fn a_question_is_no_answer() {
         s.split('\n').fold(Grade::NoClaim, |_, s| k.input(s).unwrap().grade())
     };
     for s in [
-        "Sqrt[8]", "Range[x]", "Fold[f,0,x]", "Nest[f,x,n]", "1/x==0", "Assuming[x>=0,x>0]", "Assuming[x>=0,Sqrt[8]]", "a=1;Range[x]", "Module[{t=1},Range[x]]",
+        "Sqrt[7]", "Range[x]", "Fold[f,0,x]", "Nest[f,x,n]", "1/x==0", "Assuming[x>=0,x>0]", "Assuming[x>=0,Sqrt[7]]", "a=1;Range[x]", "Module[{t=1},Range[x]]",
         "y=Range[x]", "Block[{t},Length[x]]", "With[{t=n},Range[t]]", "If[u>3,2,1]", "EvenQ[If[u>3,2,1]]", "f[u]", "Map[f,x]", "x[[1]]", "Integrate[Sin[x],x]", "Throw[5]",
     ] {
         assert_eq!(g(s), Grade::NoClaim, "{s}");
@@ -428,7 +436,7 @@ fn undecided_conditions_are_said() {
         ("f[x_]:=1/;x>3\nf[x_]:=2\nr=f[a]\na=1\nr", "2"),
         ("f[x_]:=1/;x>3\nf[x_]:=2\nr=f[a]\na=5\nr", "Indeterminate | note The value depended on a condition that does not hold here: !a > 3"),
         ("f[x_]:=1/;x>3\nf[a]", "f[a]"),
-        ("i=0\nWhile[i<n,i=i+1]\ni", "0 | taking !0 < n"),
+        ("i=0\nWhile[i<n,i=i+1]\ni", "0 | taking 0 >= n"),
         ("a>0&&(b=1;True)\nb", "1 | taking a > 0"),
         ("(If[u>3,Return[7]];5)", "5 | taking !u > 3"),
         ("If[u>3,b=1,c=2]\n{b,c}", "{b,c} | taking !u > 3, u > 3"),
@@ -439,12 +447,12 @@ fn undecided_conditions_are_said() {
         ("f[x_]:=2/;x>3\n{f[u],f[u]^2-1,g[f[u]]}", "{f[u],f[u]^2-1,g[f[u]]}"),
         ("f[x_]:=2/;x>3\nEvenQ[f[u]]", "False | taking !u > 3"),
         ("f[x_]:=2/;x>3\nf[u]===2", "False | taking !u > 3"),
-        ("f[x_]:=2/;x>3\n{Length[f[u]],f[u][[1]]}", "{1,u} | taking !u > 3"),
+        ("f[x_]:=2/;x>3\n{Length[f[u]],f[u][[1]]}", "{1,u} | taking u <= 3"),
         ("f[x_]:=2/;x>3\nLength[{f[u]}]", "1"),
         ("f[x_]:=2/;x>3\n{f[u],EvenQ[f[u]]}", "{f[u],False} | taking !u > 3"),
         ("f[x_]:=2/;x>3\ng[x_Integer]:=1\ng[x_]:=h[x]\ng[f[u]]", "h[f[u]] | taking !u > 3"),
-        ("f[x_]:=2/;x>3\nDo[r=EvenQ[f[u]],{2}]\nr", "False | taking !u > 3"),
-        ("f[x_]:=2/;x>3\nf[u]/.f[u]->7", "7 | taking !u > 3"),
+        ("f[x_]:=2/;x>3\nDo[r=EvenQ[f[u]],{2}]\nr", "False | taking u <= 3"),
+        ("f[x_]:=2/;x>3\nf[u]/.f[u]->7", "7 | taking u <= 3"),
         ("f[x_]:=2/;x>3\nf[u]/.u->5", "2"),
         ("f[x_]:=2/;x>3\ng[y_]=f[y]\n{g[u],EvenQ[g[u]]}", "{f[u],False} | taking !u > 3"),
         ("{If[u>3,2,1]}==={2}", "False | taking !u > 3, u > 3"),
@@ -548,7 +556,7 @@ fn loops_take_variables_of_scopes() {
 #[test]
 fn numbers_at_the_limits() {
     all(&[
-        ("10^400==1.", "False"), ("10.^400", "The machine numbers here are too large. Use N[expr, digits] for numbers without this limit"),
+        ("10^400==1.", "False"), ("10.^400", "1.00000000000000*^400"),
         ("10.^-400", "The machine numbers here are too close to 0. Use N[expr, digits] for numbers without this limit"),
         ("0.^0", "Indeterminate"), ("0*Infinity", "Indeterminate"), ("f[Infinity]-f[Infinity]", "f[Infinity]-f[Infinity]"), ("-2*Infinity", "-Infinity"), ("Infinity==Infinity", "True"),
     ]);

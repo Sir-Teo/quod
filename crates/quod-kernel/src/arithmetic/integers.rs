@@ -1,0 +1,487 @@
+//! Whole numbers: rounding, remainders, divisors, factorials, and the greatest of several numbers.
+use super::arith::{plus, split, times};
+use super::digits::{self, Constant};
+use super::number::{C, N};
+use crate::registry::Out;
+use crate::{Cx, Kind, Stop};
+use quod_code::{Elementary, Numeric};
+use quod_expr::{flag, sym, Expr, Sym};
+use quod_num::{work, ComplexBall, Int, Iv, Rat, RealBall};
+
+type R = Result<Out, Stop>;
+
+// ---------- numbers ----------
+fn step(x: &RealBall, f: fn(&Rat) -> Int) -> RealBall {
+    let Some((a, b)) = x.bounds() else { return RealBall::unknown() };
+    let (a, b) = (f(&a), f(&b));
+    if a == b { RealBall::int(&a) } else { RealBall::interval(&a.into(), &b.into()) }
+}
+fn floor(r: &Rat) -> Int {
+    r.floor()
+}
+fn ceiling(r: &Rat) -> Int {
+    -(-r).floor()
+}
+fn truncate(r: &Rat) -> Int {
+    if r.is_neg() { ceiling(r) } else { floor(r) }
+}
+/// Halves go to the even neighbour.
+fn round(r: &Rat) -> Int {
+    let two = r * &Rat::from(2);
+    if two.is_int() && !r.is_int() {
+        let f = r.floor();
+        return if f.is_even() { f } else { f + Int::ONE };
+    }
+    (r + &Rat::frac(1, 2)).floor()
+}
+pub(super) static FLOOR: Elementary = Elementary::new("Floor", f64::floor).iv(|x| x.floor()).ball(|x| step(x, floor)).complex_ball(|z| on_line(z, floor));
+pub(super) static CEILING: Elementary = Elementary::new("Ceiling", |x| x.ceil() + 0.0).iv(|x| x.ceil()).ball(|x| step(x, ceiling)).complex_ball(|z| on_line(z, ceiling));
+pub(super) static ROUND: Elementary = Elementary::new("Round", |x| x.round_ties_even() + 0.0).ball(|x| step(x, round)).complex_ball(|z| on_line(z, round));
+pub(super) static TRUNCATE: Elementary = Elementary::new("IntegerPart", |x| x.trunc() + 0.0).ball(|x| step(x, truncate)).complex_ball(|z| on_line(z, truncate));
+fn on_line(z: &ComplexBall, f: fn(&Rat) -> Int) -> ComplexBall {
+    if z.is_real() { step(&z.re, f).into() } else { ComplexBall::unknown() }
+}
+/// `Mod[m, n]` with the sign of `n`.
+pub(super) struct Remainder;
+impl Numeric for Remainder {
+    fn name(&self) -> &str {
+        "Mod"
+    }
+    fn real(&self, x: &[f64]) -> f64 {
+        let (m, n) = (x[0], x[1]);
+        let r = m % n;
+        let r = if r != 0.0 && (r < 0.0) != (n < 0.0) { r + n } else { r + 0.0 };
+        // Below that a machine number has fewer digits.
+        if r.is_subnormal() { f64::NAN } else { r }
+    }
+    fn ball(&self, x: &[RealBall]) -> Option<RealBall> {
+        if let (Some((a, b)), Some((c, d))) = (x[0].bounds(), x[1].bounds()) {
+            if a == b && c == d && !c.is_zero() {
+                return Some(RealBall::rat(&(&a - &(&c * &Rat::from((&a / &c).floor())))));
+            }
+        }
+        let q = step(&(&x[0] / &x[1]), floor);
+        q.as_int().map(|_| &x[0] - &(&x[1] * &q))
+    }
+    fn iv(&self, x: &[Iv]) -> Option<Iv> {
+        let q = x[0].div(x[1]).floor();
+        (q.lo() == q.hi()).then(|| x[0].sub(x[1].mul(q)))
+    }
+    fn complex_ball(&self, x: &[ComplexBall]) -> Option<ComplexBall> {
+        if x.iter().all(|z| z.is_real()) { self.ball(&[x[0].re.clone(), x[1].re.clone()]).map(ComplexBall::from) } else { None }
+    }
+}
+pub(super) static MOD: Remainder = Remainder;
+/// The factorial: `Gamma[x + 1]`.
+pub(super) static FACTORIAL: Elementary = Elementary::new("Factorial", |x| quod_num::iv::gamma(x + 1.0)).iv(|x| x.add(1.0.into()).gamma()).ball(|x| gamma(&x.add_i(1)));
+pub(super) static GAMMA: Elementary = Elementary::new("Gamma", quod_num::iv::gamma).iv(|x| x.gamma()).ball(gamma);
+/// By Stirling's series, moved up until the remainder is small.
+fn gamma(x: &RealBall) -> RealBall {
+    let p = work::prec() as i64;
+    if let Some(n) = x.as_i64().filter(|n| *n < 4 * p) {
+        return if n <= 0 { RealBall::unknown() } else { work::with_prec(p as u32 + 16, || RealBall::int(&Int::factorial(n as u64 - 1))) };
+    }
+    let Some((lo, hi)) = x.bounds() else { return RealBall::unknown() };
+    // Next to a pole, or with one inside, nothing is said.
+    if !(lo > Rat::zero()) && hi.floor() != lo.floor() || lo.is_int() && !(lo > Rat::zero()) || hi > Rat::from(1 << 40) || lo < Rat::from(-1 << 20) {
+        return RealBall::unknown();
+    }
+    let want = p / 4 + 8;
+    let up = (want - lo.floor().to_i64().unwrap_or(0)).max(0);
+    if !work::spend(up as u64 * 16) {
+        return RealBall::unknown();
+    }
+    work::with_prec(p as u32 + 24 + (64 - (up as u64 + hi.floor().to_i64().unwrap_or(1).unsigned_abs()).leading_zeros()) * 2, || {
+        let mut below = RealBall::one();
+        for k in 0..up {
+            below = &below * &x.add_i(k);
+        }
+        let z = x.add_i(up);
+        // ln Gamma(z) = (z - 1/2) ln z - z + ln(2 pi)/2 + sum of B(2k)/(2k (2k-1) z^(2k-1)); the error is below the first
+        // term left out, for z > 0.
+        let mut s = &(&(&z - &RealBall::frac(1, 2)) * &z.ln()) - &z;
+        s = &s + &quod_num::constant::pi().mul_2k(1).ln().mul_2k(-1);
+        let z2 = z.sqr();
+        let mut pow = z.clone();
+        let most = (p / 6 + 4) as usize;
+        let Some(b) = quod_num::constant::bernoulli(2 * most + 2) else { return RealBall::unknown() };
+        for k in 1..=most {
+            let (n, d) = &b[k];
+            let t = &RealBall::ratio(n, d) / &(&pow * &RealBall::from((2 * k * (2 * k - 1)) as i64));
+            if k == most || t.abs_up().log2() < -(p as f64) - 16.0 {
+                s = s.plus_error(t.abs_up());
+                break;
+            }
+            s = &s + &t;
+            pow = &pow * &z2;
+        }
+        &s.exp() / &below
+    })
+}
+
+// ---------- values ----------
+/// The number, when the argument is one written out and real.
+fn number(e: &Expr) -> Option<N> {
+    C::of(e).filter(|c| c.is_real()).map(|c| c.re)
+}
+/// Floor, Ceiling, Round, IntegerPart and FractionalPart.
+pub(super) fn rounded(cx: &mut Cx, h: Sym, a: &[Expr]) -> R {
+    let x = &a[0];
+    if let [x, y] = a {
+        // To multiples of y.
+        let q = Expr::fn2(sym::TIMES, x.clone(), Expr::fn2(sym::POWER, y.clone(), Expr::from(-1)));
+        return Ok(Out::Eval(Expr::fn2(sym::TIMES, y.clone(), Expr::fn1(h, q))));
+    }
+    let f = match h.name() {
+        "Floor" => floor,
+        "Ceiling" => ceiling,
+        "Round" => round,
+        _ => truncate,
+    };
+    match number(x) {
+        Some(N::Exact(r)) => return Ok(Out::Done(Expr::int(f(&r)))),
+        Some(N::Real(v)) if v.is_finite() => {
+            cx.machine();
+            return Ok(Out::Done(Expr::int(f(&Rat::from_f64(v).unwrap()))));
+        }
+        Some(N::Dec(r, d)) => {
+            let e = r.abs() / Rat::from(Int::from(10).pow(d as u64));
+            let (p, q) = (f(&(&r - &e)), f(&(&r + &e)));
+            return if p == q { Ok(Out::Done(Expr::int(p))) } else { cx.refuse(Kind::Undefined, "The digits of this number do not say which whole number it is. Start with more digits, as in N[expr, 50]") };
+        }
+        _ => {}
+    }
+    if x.is(sym::INFINITY) || split(x).1.is(sym::INFINITY) && split(x).0.is(-1) {
+        return Ok(Out::Done(x.clone()));
+    }
+    if let Some(c) = Constant::new(x) {
+        // Floor[Pi 10^20]: with enough digits the bounds agree, unless it is a whole number itself.
+        for bits in [80, 200, 600, 2000] {
+            cx.spend(1)?;
+            let Some(z) = c.enclose(bits).filter(|z| z.is_real()) else { continue };
+            if let Some(n) = step(&z.re, f).as_int() {
+                return Ok(Out::Done(Expr::int(n)));
+            }
+            if bits >= 200 {
+                let n = Expr::int(round(&z.re.mid_rat().unwrap_or(Rat::zero())));
+                if quod_check::equal(x, &n).is_some() {
+                    return Ok(Out::Done(n));
+                }
+            }
+        }
+        return Ok(Out::Same);
+    }
+    if cx.decide(&Expr::fn2(sym::ELEMENT, x.clone(), Expr::symbol(sym::INTEGERS))) == Some(true) {
+        return Ok(Out::Done(x.clone()));
+    }
+    // Whole terms go out of Floor, Ceiling and Round: Round[x + 1] is not 1 + Round[x] for x = 1/2, but the others are.
+    if let Some(v) = x.args_if(sym::PLUS).filter(|_| matches!(h.name(), "Floor" | "Ceiling")) {
+        let mut out = vec![];
+        let mut stay = vec![];
+        for t in v {
+            if cx.decide(&Expr::fn2(sym::ELEMENT, t.clone(), Expr::symbol(sym::INTEGERS))) == Some(true) { out.push(t.clone()) } else { stay.push(t.clone()) }
+        }
+        if !out.is_empty() {
+            out.push(Expr::fn1(h, plus(cx, &stay)?));
+            return Ok(Out::Eval(Expr::of(sym::PLUS, out)));
+        }
+    }
+    Ok(Out::Same)
+}
+/// `Mod[m, n]` and `Mod[m, n, d]`, with exact numbers, decimals and constants.
+pub(super) fn modulo(cx: &mut Cx, a: &[Expr]) -> R {
+    if let [m, n, d] = a {
+        let x = Expr::fn2(sym::PLUS, m.clone(), Expr::fn2(sym::TIMES, Expr::from(-1), d.clone()));
+        return Ok(Out::Eval(Expr::fn2(sym::PLUS, d.clone(), Expr::fn2(sym::MOD, x, n.clone()))));
+    }
+    let (m, n) = (&a[0], &a[1]);
+    if n.is_int(0) {
+        return Ok(Out::Done(Expr::symbol(sym::INDETERMINATE)));
+    }
+    if let (Some(p), Some(q)) = (m.as_i64(), n.as_i64()) {
+        // The loops of programs come here.
+        if let Some(r) = p.checked_rem_euclid(q) {
+            return Ok(Out::Done(Expr::from(if q < 0 && r != 0 { r + q } else { r })));
+        }
+    }
+    if let (Some(p), Some(q)) = (m.as_rat(), n.as_rat()) {
+        cx.spend(Int::mul_cost(p.num().bits() as u64 + p.den().bits() as u64, q.num().bits() as u64 + q.den().bits() as u64))?;
+        let k = Rat::from((&p / &q).floor());
+        return Ok(Out::Done(Expr::rat(&p - &(&k * &q))));
+    }
+    if [m, n].iter().any(|e| e.as_real().is_some()) && [m, n].iter().all(|e| number(e).is_some()) {
+        // The kernel does it with machine numbers.
+        return Ok(Out::Same);
+    }
+    if m == n {
+        cx.needs(m, &[])?;
+        cx.need(Expr::fn2(sym::UNEQUAL, n.clone(), Expr::from(0)))?;
+        return Ok(Out::Done(Expr::from(0)));
+    }
+    if digits::is_constant(m) && digits::is_constant(n) {
+        let q = Expr::fn2(sym::TIMES, m.clone(), Expr::fn2(sym::POWER, n.clone(), Expr::from(-1)));
+        let k = cx.value(&Expr::fn1(sym::FLOOR, q))?;
+        if k.as_int().is_some() {
+            let t = times(cx, &[Expr::from(-1), k, n.clone()])?;
+            return Ok(Out::Done(plus(cx, &[m.clone(), t])?));
+        }
+        return Ok(Out::Same);
+    }
+    // Multiples of n go: Mod[x + 3, 2] = Mod[1 + x, 2], and Mod[2 k, 2] = 0 for a whole number k.
+    if let Some(q) = n.as_rat() {
+        let v = m.args_if(sym::PLUS).unwrap_or(std::slice::from_ref(m));
+        let mut out = vec![];
+        for t in v {
+            let (k, r) = split(t);
+            let Some(k) = k.as_rat() else { return Ok(Out::Same) };
+            let whole = r.is_int(1) || cx.decide(&Expr::fn2(sym::ELEMENT, r.clone(), Expr::symbol(sym::INTEGERS))) == Some(true);
+            if !whole {
+                out.push(t.clone());
+                continue;
+            }
+            let j = Rat::from((k / &q).floor());
+            out.push(times(cx, &[Expr::rat(k - &(&j * &q)), r])?);
+        }
+        let x = plus(cx, &out)?;
+        if x != *m {
+            return Ok(Out::Eval(Expr::fn2(sym::MOD, x, n.clone())));
+        }
+    }
+    Ok(Out::Same)
+}
+pub(super) fn quotient(_: &mut Cx, a: &[Expr]) -> R {
+    if a[1].is_int(0) {
+        return Ok(Out::Done(Expr::symbol(if a[0].is_int(0) { sym::INDETERMINATE } else { sym::COMPLEX_INFINITY })));
+    }
+    let x = if a.len() == 3 { Expr::fn2(sym::PLUS, a[0].clone(), Expr::fn2(sym::TIMES, Expr::from(-1), a[2].clone())) } else { a[0].clone() };
+    if !a.iter().all(digits::is_constant) {
+        return Ok(Out::Same);
+    }
+    Ok(Out::Eval(Expr::fn1(sym::FLOOR, Expr::fn2(sym::TIMES, x, Expr::fn2(sym::POWER, a[1].clone(), Expr::from(-1))))))
+}
+/// Max and Min, over numbers, lists and names.
+pub(super) fn extreme(cx: &mut Cx, a: &[Expr], max: bool) -> R {
+    let h = if max { sym::MAX } else { sym::MIN };
+    let mut v = vec![];
+    let mut todo: Vec<Expr> = a.iter().rev().cloned().collect();
+    while let Some(e) = todo.pop() {
+        cx.spend(4)?;
+        if let Some(x) = e.args_if(h) {
+            todo.extend(x.iter().rev().cloned());
+        } else if e.is_list() {
+            todo.extend((0..e.len()).rev().filter_map(|k| e.at(k)));
+        } else {
+            v.push(e);
+        }
+    }
+    let inf = |up: bool| if up { Expr::symbol(sym::INFINITY) } else { Expr::fn2(sym::TIMES, Expr::from(-1), Expr::symbol(sym::INFINITY)) };
+    if v.iter().any(|e| e.is(sym::INDETERMINATE)) {
+        return Ok(Out::Done(Expr::symbol(sym::INDETERMINATE)));
+    }
+    if let Some(e) = v.iter().find(|e| C::of(e).is_some_and(|c| !c.is_real()) || e.is(sym::COMPLEX_INFINITY) || e.as_str().is_some()) {
+        return cx.refuse(Kind::Input, format!("{} is no real number, so there is no greatest or least here", e.text(60).0));
+    }
+    if v.contains(&inf(max)) {
+        return Ok(Out::Done(inf(max)));
+    }
+    v.retain(|e| *e != inf(!max));
+    // Numbers first, which is one pass; then the rest, against each other.
+    let mut best: Option<Expr> = None;
+    let mut names: Vec<Expr> = vec![];
+    for e in v {
+        if N::of(&e).is_none() {
+            if !names.contains(&e) {
+                names.push(e);
+            }
+            continue;
+        }
+        let keep = best.as_ref().is_some_and(|b| super::arith::compare(cx, b, &e).is_some_and(|o| if max { o.is_ge() } else { o.is_le() }));
+        if !keep {
+            best = Some(e);
+        }
+    }
+    names.extend(best);
+    if names.len() > 60 {
+        return Ok(Out::Same);
+    }
+    let mut out: Vec<Expr> = vec![];
+    for e in names {
+        let mut fits = true;
+        let mut k = 0;
+        while k < out.len() {
+            let ge = Expr::fn2(if max { sym::GREATER_EQUAL } else { sym::LESS_EQUAL }, out[k].clone(), e.clone());
+            match cx.decide(&ge) {
+                Some(true) => {
+                    fits = false;
+                    cx.needs(&e, &[])?;
+                    break;
+                }
+                Some(false) => {
+                    let gone = out.remove(k);
+                    cx.needs(&gone, &[])?;
+                }
+                None => k += 1,
+            }
+        }
+        if fits {
+            out.push(e);
+        }
+    }
+    out.sort_by(quod_expr::cmp);
+    Ok(match out.len() {
+        0 => Out::Done(inf(!max)),
+        1 => Out::Done(out.remove(0)),
+        _ if out == a => Out::Same,
+        _ => Out::Done(Expr::of(h, out)),
+    })
+}
+/// GCD and LCM of whole numbers and fractions.
+pub(super) fn divisors(cx: &mut Cx, a: &[Expr], gcd: bool) -> R {
+    let Some(v) = a.iter().map(|e| e.as_rat()).collect::<Option<Vec<Rat>>>() else { return Ok(Out::Same) };
+    let (mut n, mut d) = (Int::from(if gcd { 0 } else { 1 }), Int::from(if gcd { 1 } else { 0 }));
+    for r in v {
+        let r = r.abs();
+        if !gcd && r.is_zero() {
+            return Ok(Out::Done(Expr::from(0)));
+        }
+        cx.spend(4)?;
+        let g = |cx: &Cx, a: &Int, b: &Int| cx.afford(a.try_gcd(b));
+        let l = |cx: &Cx, a: &Int, b: &Int| Ok::<Int, Stop>(cx.afford((a / &g(cx, a, b)?).try_mul(b))?);
+        (n, d) = if gcd { (g(cx, &n, r.num())?, l(cx, &d, r.den())?) } else { (l(cx, &n, r.num())?, g(cx, &d, r.den())?) };
+    }
+    Ok(Out::Done(Expr::rat(Rat::new(n, d))))
+}
+/// `n!` and `n!!` with room asked for first.
+fn product(cx: &mut Cx, n: u64, by: u64) -> Result<Int, Stop> {
+    let bits = (n / by).saturating_mul(64 - n.leading_zeros() as u64);
+    let _room = cx.reserve(bits / 8)?;
+    cx.spend(Int::mul_cost(bits / 2, bits / 2).saturating_mul(2))?;
+    // Halving keeps both factors of a product alike in size.
+    let mut parts: Vec<Int> = (1..=n).rev().step_by(by as usize).map(|k| Int::from(k as i64)).collect();
+    while parts.len() > 1 {
+        parts = parts.chunks(2).map(|c| if let [a, b] = c { a.try_mul(b) } else { Some(c[0].clone()) }).collect::<Option<Vec<Int>>>().map_or_else(|| cx.afford(None), Ok)?;
+    }
+    Ok(parts.pop().unwrap_or(Int::ONE))
+}
+const LARGEST: u64 = 100_000_000;
+/// Factorial, and Gamma for whole numbers and halves.
+pub(super) fn factorial(cx: &mut Cx, a: &[Expr], shift: i64) -> R {
+    let x = &a[0];
+    if x.is(sym::INFINITY) {
+        return Ok(Out::Done(x.clone()));
+    }
+    let Some(r) = x.as_rat() else {
+        if x.as_real().is_some_and(|x| x < 0.0 && x.fract() == 0.0 && x + shift as f64 <= -1.0) {
+            return Ok(Out::Done(Expr::symbol(sym::COMPLEX_INFINITY)));
+        }
+        return Ok(Out::Same);
+    };
+    // Gamma[n] is (n - 1)!
+    let r = r + Rat::from(shift);
+    if r.is_int() {
+        if r.is_neg() {
+            return Ok(Out::Done(Expr::symbol(sym::COMPLEX_INFINITY)));
+        }
+        let Some(n) = r.num().to_u64().filter(|n| *n <= LARGEST) else { return cx.refuse(Kind::Budget, "This factorial is too large to write down") };
+        return Ok(Out::Done(Expr::int(product(cx, n, 1)?)));
+    }
+    if *r.den() != Int::from(2) || shift == 0 {
+        return Ok(Out::Same);
+    }
+    // Gamma[1/2 + k] = Sqrt[Pi] (2k - 1)!!/2^k, and for negative k the reciprocal.
+    let k = (&r + &Rat::frac(1, 2)).num().clone();
+    let Some(k) = k.to_i64().filter(|k| k.unsigned_abs() < 1_000_000) else { return cx.refuse(Kind::Budget, "This factorial is too large to write down") };
+    let m = k.unsigned_abs();
+    let odd = if m == 0 { Int::ONE } else { product(cx, 2 * m - 1, 2)? };
+    let two = Int::from(2).pow(m);
+    let c = if k >= 0 { Rat::new(odd, two) } else { Rat::new(if m % 2 == 1 { -two } else { two }, odd) };
+    let root = Expr::fn2(sym::POWER, Expr::symbol(sym::PI), Expr::frac(1, 2));
+    Ok(Out::Done(super::complex::scaled(cx, &root, &c)?))
+}
+pub(super) fn factorial2(cx: &mut Cx, a: &[Expr]) -> R {
+    match a[0].as_i64() {
+        Some(-1 | 0) => Ok(Out::Done(Expr::from(1))),
+        Some(n) if n > 0 && n as u64 <= LARGEST => Ok(Out::Done(Expr::int(product(cx, n as u64, 2)?))),
+        _ => Ok(Out::Same),
+    }
+}
+/// `Binomial[n, k]` for a whole number `k`: a polynomial in `n`.
+pub(super) fn binomial(cx: &mut Cx, a: &[Expr]) -> R {
+    let (n, k) = (&a[0], &a[1]);
+    let Some(j) = k.as_int() else { return Ok(Out::Same) };
+    if let Some(m) = n.as_int() {
+        if !m.is_neg() {
+            if j.is_neg() || j > m {
+                return Ok(Out::Done(Expr::from(0)));
+            }
+            let other = m - j;
+            let Some(j) = (if other < *j { other } else { j.clone() }).to_u64().filter(|j| *j <= LARGEST) else { return cx.refuse(Kind::Budget, "This binomial coefficient is too large to write down") };
+            let bits = j.saturating_mul(m.bits() as u64);
+            let _room = cx.reserve(bits / 8)?;
+            let mut r = Int::ONE;
+            for i in 0..j {
+                cx.spend(4 + r.bits() as u64 / 16)?;
+                r = &(&r * &(m - &Int::from(i as i64))) / &Int::from(i as i64 + 1);
+            }
+            return Ok(Out::Done(Expr::int(r)));
+        }
+        if j.is_neg() {
+            // Binomial[n, k] = Binomial[n, n - k] is what is left of the definition here.
+            if j > m {
+                return Ok(Out::Done(Expr::from(0)));
+            }
+            return Ok(Out::Eval(Expr::call("Binomial", vec![n.clone(), Expr::int(m - j)])));
+        }
+    }
+    if j.is_neg() {
+        return Ok(if n.as_rat().is_some() { Out::Done(Expr::from(0)) } else { Out::Same });
+    }
+    let Some(j) = j.to_i64().filter(|j| *j <= 20 || n.as_rat().is_some() && *j < 10_000) else { return Ok(Out::Same) };
+    if j == 0 {
+        cx.needs(n, &[])?;
+        return Ok(Out::Done(Expr::from(1)));
+    }
+    if n.as_rat().is_none() && j > 1 && !digits::is_constant(n) {
+        return Ok(Out::Same);
+    }
+    let mut v = vec![Expr::rat(Rat::new(Int::ONE, Int::factorial(j as u64)))];
+    for i in 0..j {
+        v.push(plus(cx, &[n.clone(), Expr::from(-i)])?);
+    }
+    Ok(Out::Done(times(cx, &v)?))
+}
+pub(super) fn is_prime(cx: &mut Cx, a: &[Expr]) -> R {
+    let Some(n) = a[0].as_int() else { return Ok(Out::Done(Expr::bool(false))) };
+    // As in Wolfram, -7 is a prime number too.
+    let p = quod_num::prime::is_prime(&n.abs());
+    cx.spend(1)?;
+    match p {
+        Some(b) => {
+            // For long numbers the test is not a proof, but no exception is known. A proof is looked for where it is cheap.
+            if b && !quod_num::prime::is_provable_range(&n.abs()) && (n.bits() > 256 || quod_num::prime::certify(&n.abs()) != Some(true)) {
+                cx.rests_on(crate::Basis::Sampled);
+            }
+            Ok(Out::Done(Expr::bool(b)))
+        }
+        None => cx.refuse(Kind::Budget, "Whether this number is prime could not be found out"),
+    }
+}
+/// Is it a number of this kind, as it stands? Names are none.
+pub(super) fn is_number(a: &[Expr], h: &str) -> bool {
+    let x = &a[0];
+    match h {
+        "EvenQ" => x.as_int().is_some_and(|n| n.is_even()),
+        "OddQ" => x.as_int().is_some_and(|n| !n.is_even()),
+        "IntegerQ" => x.as_int().is_some(),
+        "NumberQ" => C::of(x).is_some(),
+        _ => C::of(x).is_some() || x.flags() & flag::INFINITE == 0 && digits::is_constant(x),
+    }
+}
+/// `Total` of a list of numbers or formulas, and of the rows of a matrix.
+pub(super) fn total(cx: &mut Cx, a: &[Expr]) -> R {
+    if !a[0].is_list() {
+        return if cx.is_open(&a[0]) { Ok(Out::Same) } else { cx.refuse(Kind::Input, format!("{} is not a list", a[0].text(60).0)) };
+    }
+    cx.spend(4 * a[0].len() as u64)?;
+    Ok(Out::Eval(Expr::of(sym::PLUS, (0..a[0].len()).filter_map(|k| a[0].at(k)).collect())))
+}
