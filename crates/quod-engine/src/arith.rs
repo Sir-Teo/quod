@@ -57,7 +57,7 @@ pub fn is_neg_infinity(e: &Expr) -> bool {
 
 // ---------- numbers ----------
 pub fn num_f64(e: &Expr) -> f64 {
-    match &**e {
+    match e.node() {
         Node::Int(n) => n.to_f64(),
         Node::Rat(r) | Node::Dec(r, _) => r.to_f64(),
         Node::Real(x) => *x,
@@ -78,7 +78,7 @@ fn num_op(a: &Expr, b: &Expr, fr: fn(&Rat, &Rat) -> Rat, ff: fn(f64, f64) -> f64
     if let (Some(x), Some(y)) = (a.as_rat(), b.as_rat()) {
         return Expr::rat(fr(&x, &y));
     }
-    match (&**a, &**b) {
+    match (a.node(), b.node()) {
         (Node::Dec(x, m), Node::Dec(y, n)) => dec(fr(x, y), *m.min(n)),
         (Node::Dec(x, m), _) if b.as_rat().is_some() => dec(fr(x, &b.as_rat().unwrap()), *m),
         (_, Node::Dec(y, m)) if a.as_rat().is_some() => dec(fr(&a.as_rat().unwrap(), y), *m),
@@ -95,7 +95,7 @@ pub fn num_mul(a: &Expr, b: &Expr) -> Expr {
     num_op(a, b, |x, y| x * y, |x, y| x * y)
 }
 fn is_inexact(e: &Expr) -> bool {
-    matches!(&**e, Node::Real(_))
+    matches!(e.node(), Node::Real(_))
 }
 
 /// Split a term into numeric coefficient and the rest.
@@ -495,7 +495,7 @@ pub fn power(b: &Expr, e: &Expr) -> Expr {
             let k = n.to_i64().filter(|k| (k.unsigned_abs() as usize).saturating_mul(r.num().bits().max(r.den().bits())) < 20_000_000);
             return k.map_or_else(raw, |k| Expr::rat(r.pow(k)));
         }
-        if let (Node::Dec(r, d), Some(k)) = (&**b, n.to_i64().filter(|k| k.abs() < 10_000)) {
+        if let (Node::Dec(r, d), Some(k)) = (b.node(), n.to_i64().filter(|k| k.abs() < 10_000)) {
             return dec(r.pow(k), *d);
         }
         if b.is_sym("I") {
@@ -597,7 +597,7 @@ fn exp_canonical(e: &Expr) -> Expr {
 
 /// Rebuild an expression bottom-up in canonical form, without user definitions.
 pub fn canon(e: &Expr) -> Expr {
-    match &**e {
+    match e.node() {
         Node::Fn(h, a) => {
             let v: Vec<Expr> = a.iter().map(canon).collect();
             match h.as_sym() {

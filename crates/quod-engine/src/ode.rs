@@ -408,7 +408,7 @@ fn implied(v: &Expr, conds: &[Expr]) -> bool {
 /// An empty list of solutions means the conditions contradict the equation.
 pub fn with_conditions(l: &[Expr], y: &Expr, x: &Expr) -> Option<Ode> {
     let yx = Expr::apply(y.clone(), vec![x.clone()]);
-    let deriv = |t: &Expr| matches!(&**t, Node::Fn(h, a) if a.len() == 1 && h.args().first() == Some(y) && a[0] == *x);
+    let deriv = |t: &Expr| matches!(t.node(), Node::Fn(h, a) if a.len() == 1 && h.args().first() == Some(y) && a[0] == *x);
     let (eqs, conds): (Vec<&Expr>, Vec<&Expr>) = l.iter().partition(|e| e.contains(&yx) || e.any(&mut |t| deriv(t)));
     let [eq] = eqs[..] else { return None };
     let mut ode = dsolve(eq, y, x)?;
@@ -487,7 +487,7 @@ fn points(conds: &[&Expr], y: &Expr) -> Vec<Expr> {
     let mut v = vec![];
     for c in conds {
         c.any(&mut |t| {
-            if let Node::Fn(h, a) = &**t {
+            if let Node::Fn(h, a) = t.node() {
                 if h == y || h.args().first() == Some(y) {
                     push(&mut v, a[0].clone());
                 }
@@ -513,12 +513,12 @@ fn fit(sol: &Expr, conds: &[&Expr], y: &Expr, x: &Expr, given: &mut Vec<Expr>) -
     let mut sys = vec![];
     for c in conds {
         let g = map(c, &|t| {
-            let Node::Fn(h, a) = &**t else { return None };
+            let Node::Fn(h, a) = t.node() else { return None };
             let [p] = &a[..] else { return None };
             if h == y {
                 return Some(subst(sol, x, p));
             }
-            let n = match &**h { Node::Fn(d, v) if v.first() == Some(y) => d.args().first()?.as_i64()?, _ => return None };
+            let n = match h.node() { Node::Fn(d, v) if v.first() == Some(y) => d.args().first()?.as_i64()?, _ => return None };
             Some(subst(&(0..n).fold(sol.clone(), |g, _| d(&g, x)), x, p))
         });
         let g = canon(&solve::residual(&named(&g)));
@@ -594,11 +594,11 @@ pub fn ode_residual(eq: &Expr, y: &Expr, x: &Expr, sol: &Expr) -> Expr {
     map_y(&e, y, x, sol)
 }
 fn map_y(e: &Expr, y: &Expr, x: &Expr, sol: &Expr) -> Expr {
-    if let Node::Fn(h, a) = &**e {
+    if let Node::Fn(h, a) = e.node() {
         if h == y {
             return subst(sol, x, &a[0]);
         }
-        if let Node::Fn(dh, g) = &**h {
+        if let Node::Fn(dh, g) = h.node() {
             if dh.head_name() == Some("Derivative") && g[0] == *y {
                 let n = dh.args()[0].as_i64().unwrap_or(1);
                 return subst(&(0..n).fold(sol.clone(), |t, _| d(&t, x)), x, &a[0]);

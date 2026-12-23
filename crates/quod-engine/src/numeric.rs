@@ -122,7 +122,7 @@ pub fn gamma(x: f64) -> f64 {
 
 /// Complex floating-point value with variables bound by `env`.
 pub fn eval(e: &Expr, env: &[(Expr, C)]) -> Option<C> {
-    let (h, a) = match &**e {
+    let (h, a) = match e.node() {
         Node::Int(_) | Node::Rat(_) | Node::Real(_) | Node::Dec(..) => return Some(c(num_f64(e), 0.0)),
         Node::Sym(y) => {
             if let Some((_, v)) = env.iter().find(|(k, _)| k == e) {
@@ -339,7 +339,7 @@ pub fn supported(h: &str) -> bool {
 
 /// Rigorous enclosure at precision p; None if undefined, complex, or unsupported.
 pub fn ball(e: &Expr, env: &[(Expr, Ball)], p: usize) -> Option<Ball> {
-    let (h, a) = match &**e {
+    let (h, a) = match e.node() {
         Node::Int(_) | Node::Rat(_) => return Some(Ball::rat(&e.as_rat()?, p)),
         Node::Dec(r, _) => return Some(Ball::rat(r, p)),
         Node::Real(_) | Node::Str(_) => return None,
@@ -434,10 +434,10 @@ pub fn sign(e: &Expr) -> Option<i32> {
     if let Some(r) = e.as_rat() {
         return Some(r.num().signum());
     }
-    if let Node::Real(x) = &**e {
+    if let Node::Real(x) = e.node() {
         return Some(if *x == 0.0 { 0 } else { x.signum() as i32 });
     }
-    if let Node::Dec(r, _) = &**e {
+    if let Node::Dec(r, _) = e.node() {
         return Some(r.num().signum());
     }
     if e.is_sym("Pi") || e.is_sym("E") {

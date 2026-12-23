@@ -45,12 +45,12 @@ pub fn outer(name: &str, u: &Expr) -> Option<Expr> {
 }
 /// Derivative of an unknown function: f'[u], f''[u], ...
 fn formal(e: &Expr) -> Option<Expr> {
-    let Node::Fn(h, a) = &**e else { return None };
-    let (k, g) = match &**h {
+    let Node::Fn(h, a) = e.node() else { return None };
+    let (k, g) = match h.node() {
         Node::Fn(d, g) if d.head_name() == Some("Derivative") && g.len() == 1 => (d.args()[0].as_i64()? + 1, g[0].clone()),
         _ => (1, h.clone()),
     };
-    Some(Expr::apply(Expr::apply(Expr::call("Derivative", vec![i(k)]), vec![g]), a.clone()))
+    Some(Expr::apply(Expr::apply(Expr::call("Derivative", vec![i(k)]), vec![g]), a.to_vec()))
 }
 pub fn d(e: &Expr, x: &Expr) -> Expr {
     if e == x {

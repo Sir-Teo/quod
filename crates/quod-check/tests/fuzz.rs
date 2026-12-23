@@ -248,10 +248,10 @@ fn rule(e: &Expr, r: &mut Rng) -> Option<Expr> {
 }
 /// Rewrites a random node.
 fn rewrite(e: &Expr, r: &mut Rng) -> Expr {
-    if let Node::Fn(h, a) = &**e {
+    if let Node::Fn(h, a) = e.node() {
         if !a.is_empty() && r.below(5) > 1 {
             let k = r.below(a.len());
-            let mut v = a.clone();
+            let mut v = a.to_vec();
             v[k] = rewrite(&a[k], r);
             return Expr::apply(h.clone(), v);
         }

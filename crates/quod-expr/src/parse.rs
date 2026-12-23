@@ -595,10 +595,10 @@ impl Parser {
                 "'" if self.math && l.is_number() => return self.err("A prime marks the derivative of a function, as in y'. A number has none"),
                 "'" => {
                     self.adv();
-                    l = match &*l {
+                    l = match l.node() {
                         crate::Node::Fn(h, a) if h.head_name() == Some("Derivative") && a.len() == 1 => {
                             let n = h.args()[0].as_i64().unwrap_or(0) + 1;
-                            Expr::apply(c("Derivative", vec![Expr::from(n)]), a.clone())
+                            Expr::apply(c("Derivative", vec![Expr::from(n)]), a.to_vec())
                         }
                         _ => Expr::apply(c("Derivative", vec![Expr::from(1)]), vec![l]),
                     };
@@ -1061,7 +1061,7 @@ fn negate(e: Expr) -> Expr {
     if let Some(r) = e.as_rat() {
         return Expr::rat(-r);
     }
-    if let crate::Node::Real(x) = &*e {
+    if let crate::Node::Real(x) = e.node() {
         return Expr::real(-x);
     }
     Expr::call("Times", vec![Expr::from(-1), e])
@@ -1135,7 +1135,7 @@ mod tests {
         full(&parse_math(s).unwrap())
     }
     fn full(e: &Expr) -> String {
-        match &**e {
+        match e.node() {
             crate::Node::Fn(h, a) => format!("{}[{}]", full(h), a.iter().map(full).collect::<Vec<_>>().join(",")),
             _ => e.to_string(),
         }

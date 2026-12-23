@@ -42,7 +42,7 @@ pub fn equal(a: &Expr, r: &Expr, how: &str) -> Verdict {
 /// Made of the same numbers and names, ignoring signs and ones: nothing was simplified.
 fn same_atoms(a: &Expr, b: &Expr) -> bool {
     fn go(e: &Expr, v: &mut Vec<String>) {
-        match &**e {
+        match e.node() {
             Node::Fn(h, a) if matches!(h.as_sym().map(|h| h.name()), Some("Plus" | "Times" | "Subtract" | "Minus" | "List")) => a.iter().for_each(|t| go(t, v)),
             Node::Fn(h, a) => {
                 v.push(h.to_string());
@@ -262,7 +262,7 @@ fn definite(h: &str, typed: &Expr, f0: &Expr, x: &Expr, p: &Expr, t: &Expr, r: &
         }
     }
     let (Some(lo), Some(hi)) = (lim(p), lim(t)) else { return no_check() };
-    let exact = !r.any(&mut |t| matches!(&**t, Node::Real(_)));
+    let exact = !r.any(&mut |t| matches!(t.node(), Node::Real(_)));
     let q = match numeric::integral(typed, x, lo, hi) {
         Ok(q) => q,
         Err(e) => {
@@ -529,7 +529,7 @@ fn sum(f0: &Expr, k: &Expr, lo: &Expr, hi: &Expr, r: &Expr, out: &mut Answer) ->
 }
 
 fn differential(typed: &Expr, e: &Expr, y: &Expr, x: &Expr, r: &Expr, out: &mut Answer) -> Verdict {
-    let y0 = if let Node::Fn(h, _) = &**y { h.clone() } else { y.clone() };
+    let y0 = if let Node::Fn(h, _) = y.node() { h.clone() } else { y.clone() };
     let Some(sol) = ode::with_conditions(&conj(e), &y0, x) else { return no_check() };
     out.steps = sol.steps;
     out.conditions.extend(sol.conditions);
@@ -543,11 +543,11 @@ fn differential(typed: &Expr, e: &Expr, y: &Expr, x: &Expr, r: &Expr, out: &mut 
     }
     // y[p] and y^(n)[p], for any p, from the formula for y[x] and the checker's differentiator
     fn plug(e: &Expr, y: &Expr, x: &Expr, sol: &Expr) -> Option<Expr> {
-        let Node::Fn(h, a) = &**e else { return Some(e.clone()) };
+        let Node::Fn(h, a) = e.node() else { return Some(e.clone()) };
         if h == y {
             return Some(sol.subst_raw(x, a.first()?));
         }
-        if let Node::Fn(d, g) = &**h {
+        if let Node::Fn(d, g) = h.node() {
             if d.head_name() == Some("Derivative") && g.first() == Some(y) {
                 let n = d.args().first()?.as_i64()?;
                 return Some((0..n).try_fold(sol.clone(), |t, _| check::diff(&t, x))?.subst_raw(x, a.first()?));
@@ -603,7 +603,7 @@ fn digits(typed: &Expr, r: &Expr, asked: bool) -> Verdict {
         let mag = q.abs().to_f64().log10().floor();
         if mag.is_finite() { Some(Rat::from(10).pow(mag as i64 + 1 - d)) } else { None }
     };
-    match &**r {
+    match r.node() {
         Node::Dec(q, d) if !q.is_zero() => {
             if let Some(p) = power(q, *d as i64).and_then(|u| check::enclosure(typed, q, &u)) {
                 return Verdict::proved(p, "Interval arithmetic confirms every digit shown");

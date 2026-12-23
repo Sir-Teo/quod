@@ -318,7 +318,7 @@ fn spoken(t: &str) -> Result<String, String> {
 }
 /// Double factorials and school rounding, which the engine has no names for.
 fn rewrite(e: &Expr, school: bool) -> E {
-    let Node::Fn(h, a) = &**e else { return Ok(e.clone()) };
+    let Node::Fn(h, a) = e.node() else { return Ok(e.clone()) };
     let a = a.iter().map(|x| rewrite(x, school)).collect::<Result<Vec<_>, _>>()?;
     match (h.as_sym().map(|s| s.name()), &a[..]) {
         (Some("Factorial2"), [n]) => match n.as_i64() {
@@ -525,7 +525,7 @@ fn ode_parts(t: &str, y: char, x: Option<char>) -> Res {
         eqs.push(m(&p)?);
     }
     let [eq] = &eqs[..] else { return Err("Give one differential equation, with initial conditions as in y' = y, y(0) = 1".into()) };
-    let other = eq.any(&mut |t| t.args_of("Derivative").is_none() && matches!(&**t, Node::Fn(h, a) if h.args_of("Derivative").is_some() && a.first() != Some(&ys)));
+    let other = eq.any(&mut |t| t.args_of("Derivative").is_none() && matches!(t.node(), Node::Fn(h, a) if h.args_of("Derivative").is_some() && a.first() != Some(&ys)));
     if other {
         return Err("Quod solves one differential equation for one function, not systems".into());
     }
@@ -535,7 +535,7 @@ fn ode_parts(t: &str, y: char, x: Option<char>) -> Res {
     // The variable is the one named by dy/dx or y'(t), or else x or t
     let mut named = x.map(|x| s(&x.to_string()));
     eq.any(&mut |e| {
-        if let (Node::Fn(h, a), None) = (&**e, &named) {
+        if let (Node::Fn(h, a), None) = (e.node(), &named) {
             if let (true, [v]) = (*h == ys || h.args().first() == Some(&ys), &a[..]) {
                 named = Some(v.clone()).filter(|v| v.as_sym().is_some());
             }
@@ -548,7 +548,7 @@ fn ode_parts(t: &str, y: char, x: Option<char>) -> Res {
         if e == y {
             return Expr::apply(y.clone(), vec![x.clone()]);
         }
-        match &**e {
+        match e.node() {
             Node::Fn(h, _) if h == y || h.args().first() == Some(y) => e.clone(),
             Node::Fn(h, a) if h.head_name() == Some("Derivative") && a.first() == Some(y) => Expr::apply(e.clone(), vec![x.clone()]),
             Node::Fn(h, a) => Expr::apply(h.clone(), a.iter().map(|t| go(t, y, x)).collect()),
@@ -730,13 +730,13 @@ fn given(t: &str) -> Option<Res> {
         return Some(call("D", vec![f0.clone(), if tl.trim() == "y'" { x.clone() } else { Expr::list(vec![x.clone(), i(2)]) }]));
     }
     fn put(e: &Expr, fs: &[(Expr, Expr, Expr)]) -> E {
-        let Node::Fn(h, a) = &**e else { return Ok(e.clone()) };
+        let Node::Fn(h, a) = e.node() else { return Ok(e.clone()) };
         let a = a.iter().map(|x| put(x, fs)).collect::<Result<Vec<_>, _>>()?;
         if let ([v], Some((_, x, f0))) = (&a[..], fs.iter().find(|f| f.0 == *h)) {
             return Ok(f0.subst_raw(x, v));
         }
         // f'(3)
-        let order = match &**h { Node::Fn(d, _) => d.args_of("Derivative").and_then(|n| n.first()?.as_i64()), _ => None };
+        let order = match h.node() { Node::Fn(d, _) => d.args_of("Derivative").and_then(|n| n.first()?.as_i64()), _ => None };
         if let ([v], Some(n), Some((_, x, f0))) = (&a[..], order, fs.iter().find(|f| h.args().first() == Some(&f.0))) {
             let d = Expr::call("D", vec![f0.clone(), if n == 1 { x.clone() } else { Expr::list(vec![x.clone(), i(n)]) }]);
             return Ok(if v == x { d } else { Expr::call("ReplaceAll", vec![d, raw("Rule", x, v.clone())]) });

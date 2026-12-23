@@ -14,7 +14,7 @@ pub(crate) fn fraction_parts(e: &Expr) -> (bool, Vec<Expr>, Vec<Expr>) {
     let mut fs = fs;
     fs.sort_by_key(|f| {
         let (b, _) = f.base_exp();
-        match &*b {
+        match b.node() {
             Node::Fn(h, _) if h.is_sym("Plus") => 3,
             Node::Fn(h, _) if h.is_sym("C") => 0,
             Node::Fn(..) => 5,
@@ -84,7 +84,7 @@ pub(crate) fn display_terms(ts: &[Expr]) -> Vec<Expr> {
     v
 }
 pub(crate) fn is_negative(e: &Expr) -> bool {
-    match &**e {
+    match e.node() {
         Node::Real(x) => *x < 0.0,
         Node::Dec(r, _) => r.is_neg(),
         _ if e.head_name() == Some("Times") => e.args().first().is_some_and(|a| a.is_number() && is_negative(a)),
@@ -95,7 +95,7 @@ pub(crate) fn abs_term(e: &Expr) -> Expr {
     if !is_negative(e) {
         return e.clone();
     }
-    match &**e {
+    match e.node() {
         Node::Real(x) => Expr::real(-x),
         Node::Dec(r, d) => Expr::dec(-r, *d),
         Node::Fn(_, a) => {
@@ -197,13 +197,13 @@ fn write(e: &Expr, min: u32, out: &mut String) {
             write(x, 0, out);
         }
     };
-    let (h, a) = match &**e {
+    let (h, a) = match e.node() {
         Node::Int(n) => return wrap(if n.is_neg() { 310 } else { 1000 }, out, &mut |o| *o += &n.to_string()),
         Node::Rat(r) => return wrap(if r.is_neg() { 310 } else { 400 }, out, &mut |o| *o += &r.to_string()),
         Node::Real(x) => return wrap(if *x < 0.0 { 310 } else { 1000 }, out, &mut |o| *o += &real_text(*x)),
         Node::Dec(r, d) => return wrap(if r.is_neg() { 310 } else { 1000 }, out, &mut |o| *o += &dec_text(r, *d)),
         Node::Str(s) => return *out += &format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\"")),
-        Node::Sym(s) => return *out += s.name(),
+        Node::Sym(s) => return *out += &s.to_string(),
         Node::Fn(h, a) => (h, a),
     };
     let name = h.as_sym().map_or("", |s| s.name());
@@ -326,8 +326,35 @@ fn write(e: &Expr, min: u32, out: &mut String) {
         }
     }
 }
+/// Plain `head[args]` text with an explicit stack, for expressions too deep to lay out nicely.
+fn write_deep(e: &Expr, f: &mut fmt::Formatter) -> fmt::Result {
+    let mut todo = vec![(e, 0usize)];
+    while let Some((e, k)) = todo.pop() {
+        if e.depth() < 100 {
+            write!(f, "{e}")?;
+            continue;
+        }
+        let Node::Fn(h, a) = e.node() else { continue };
+        match k {
+            0 => {
+                todo.push((e, 1));
+                todo.push((h, 0));
+            }
+            k if k <= a.len() => {
+                f.write_str(if k == 1 { "[" } else { ", " })?;
+                todo.push((e, k + 1));
+                todo.push((&a[k - 1], 0));
+            }
+            _ => f.write_str("]")?,
+        }
+    }
+    Ok(())
+}
 impl fmt::Display for Expr {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        if self.depth() > 1500 {
+            return write_deep(self, f);
+        }
         let mut s = String::new();
         write(self, 0, &mut s);
         f.write_str(s.trim_end())

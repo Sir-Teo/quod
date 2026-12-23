@@ -945,7 +945,7 @@ impl Norm {
             return self.number(r);
         }
         self.spend(0)?;
-        let (h, a) = match &**e {
+        let (h, a) = match e.node() {
             Node::Sym(s) => {
                 return match s.name() {
                     "I" => Ok(self.imag()),

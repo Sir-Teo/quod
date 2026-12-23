@@ -90,11 +90,11 @@ pub fn tidy(c: &Expr) -> Vec<Expr> {
     if b.is_int(0) && k.as_rat().is_some_and(|k| !k.is_neg()) { vec![Expr::call(c.head_name().unwrap(), vec![g, b.clone()])] } else { vec![c.clone()] }
 }
 fn inexact(e: &Expr) -> bool {
-    e.any(&mut |t| matches!(&**t, quod_expr::Node::Real(_) | quod_expr::Node::Dec(..)))
+    e.any(&mut |t| matches!(t.node(), quod_expr::Node::Real(_) | quod_expr::Node::Dec(..)))
 }
 /// Decimals in the input stand for the fractions they spell.
 fn exact_decimals(e: &Expr) -> Expr {
-    map(&e.clone(), &|t| match &**t {
+    map(&e.clone(), &|t| match t.node() {
         quod_expr::Node::Real(v) => Rat::parse(&format!("{v}")).map(Expr::rat),
         quod_expr::Node::Dec(r, _) => Some(Expr::rat(r.clone())),
         _ => None,
@@ -215,7 +215,7 @@ fn unrestricted(eq: &Expr, x: &Expr) -> Option<Solved> {
     if v.roots.is_empty() && !solved {
         return None;
     }
-    out.approx = v.roots.iter().any(|r| r.as_rat().is_none() && matches!(&**r, quod_expr::Node::Real(_)));
+    out.approx = v.roots.iter().any(|r| r.as_rat().is_none() && matches!(r.node(), quod_expr::Node::Real(_)));
     out.roots = v.roots;
     out.all_real = false;
     let r = roots::RANGE as i64;
@@ -548,7 +548,7 @@ fn restrict(out: &mut Solved, e: &Expr, x: &Expr, d: Domain) -> Option<()> {
     if out.roots.is_empty() && k > 0 {
         return None; // dropped for every parameter value: say nothing rather than "none"
     }
-    out.approx &= out.roots.iter().any(|r| r.any(&mut |t| matches!(&**t, quod_expr::Node::Real(_))));
+    out.approx &= out.roots.iter().any(|r| r.any(&mut |t| matches!(t.node(), quod_expr::Node::Real(_))));
     Some(())
 }
 /// Sign of a constant, from decimals if exact arithmetic does not apply.

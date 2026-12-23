@@ -501,7 +501,7 @@ fn lim_inf(e: &Expr, x: &Expr, dp: u32) -> Option<Expr> {
 fn familiar(e: &Expr, x: &Expr) -> bool {
     !e.any(&mut |t| {
         let plain = |h| numeric::supported(h) || matches!(h, "Plus" | "Times" | "Power" | "Gamma" | "Factorial" | "Binomial" | "Sign" | "Floor" | "Ceiling" | "Round" | "Mod" | "Quotient");
-        matches!(&**t, quod_expr::Node::Fn(..)) && t.contains(x) && !t.head_name().is_some_and(plain)
+        matches!(t.node(), quod_expr::Node::Fn(..)) && t.contains(x) && !t.head_name().is_some_and(plain)
     })
 }
 /// With i present, substitution may land on the wrong side of a branch cut: look at values.

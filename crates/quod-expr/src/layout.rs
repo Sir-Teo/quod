@@ -77,7 +77,7 @@ fn range(e: &Expr) -> (MBox, Option<(MBox, MBox)>) {
 /// Precedences: 0 anything, 310 sum, 400 product, 500 tight, 590 power base.
 fn lay(e: &Expr, min: u32) -> MBox {
     let wrap = |p: u32, b: MBox| if p < min { paren(b) } else { b };
-    let (h, a) = match &**e {
+    let (h, a) = match e.node() {
         Node::Int(n) => {
             let b = Num(n.abs().to_string());
             return if n.is_neg() { wrap(310, Row(vec![op("−"), b])) } else { b };
@@ -87,7 +87,7 @@ fn lay(e: &Expr, min: u32) -> MBox {
             return if r.is_neg() { wrap(310, Row(vec![op("−"), f])) } else { wrap(450, f) };
         }
         Node::Real(_) | Node::Dec(..) => {
-            let s = match &**e {
+            let s = match e.node() {
                 Node::Real(x) => real_text(*x),
                 Node::Dec(r, d) => dec_text(r, *d),
                 _ => unreachable!(),
@@ -103,7 +103,7 @@ fn lay(e: &Expr, min: u32) -> MBox {
             };
             return if neg { wrap(310, Row(vec![op("−"), b])) } else { b };
         }
-        Node::Str(s) => return Text(s.clone()),
+        Node::Str(s) => return Text(s.to_string()),
         Node::Sym(s) => return id(s.name()),
         Node::Fn(h, a) => (h, a),
     };
@@ -260,7 +260,7 @@ fn lay(e: &Expr, min: u32) -> MBox {
         }
         _ => {
             // y'[x] and friends
-            if let Node::Fn(d, f) = &**h {
+            if let Node::Fn(d, f) = h.node() {
                 if let (Some([n]), [f]) = (d.args_of("Derivative"), &f[..]) {
                     let primes = n.as_i64().filter(|n| *n <= 3).map(|n| "′".repeat(n as usize));
                     let sup = primes.as_deref().map_or_else(|| paren(lay(n, 0)), op);

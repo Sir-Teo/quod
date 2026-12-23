@@ -1,6 +1,6 @@
 //! Wolfram-style pattern matching with backtracking.
 use crate::eval::Engine;
-use quod_expr::{Expr, Node, Sym};
+use quod_expr::{flag, sym, Expr, Node, Sym};
 
 pub type Binds = Vec<(Sym, Expr)>;
 type K<'a> = &'a mut dyn FnMut(&mut Engine, &Binds) -> bool;
@@ -20,19 +20,21 @@ fn flat(h: &str) -> bool {
 }
 /// (minimum, maximum) number of elements a pattern can consume in a sequence.
 fn arity(p: &Expr) -> (usize, usize) {
-    match (p.head_name(), p.args()) {
-        (Some("BlankSequence"), _) => (1, usize::MAX),
-        (Some("BlankNullSequence"), _) => (0, usize::MAX),
-        (Some("Pattern"), [_, q]) | (Some("Condition" | "PatternTest"), [q, _]) => arity(q),
-        (Some("Optional"), _) => (0, 1),
+    use sym::*;
+    match (p.head_sym(), p.args()) {
+        (Some(BLANK_SEQ), _) => (1, usize::MAX),
+        (Some(BLANK_NULL_SEQ), _) => (0, usize::MAX),
+        (Some(PATTERN), [_, q]) | (Some(CONDITION | PATTERN_TEST), [q, _]) => arity(q),
+        (Some(OPTIONAL), _) => (0, 1),
         _ => (1, 1),
     }
 }
 fn has_pattern(p: &Expr) -> bool {
-    p.any(&mut |t| matches!(t.head_name(), Some("Blank" | "BlankSequence" | "BlankNullSequence" | "Pattern" | "Alternatives" | "Except")))
+    use sym::*;
+    p.flags() & flag::PATTERN != 0 && p.any(&mut |t| matches!(t.head_sym(), Some(BLANK | BLANK_SEQ | BLANK_NULL_SEQ | PATTERN | ALTERNATIVES | EXCEPT)))
 }
 pub fn head_of(e: &Expr) -> Expr {
-    match &**e {
+    match e.node() {
         Node::Int(_) => Expr::sym("Integer"),
         Node::Rat(_) => Expr::sym("Rational"),
         Node::Real(_) | Node::Dec(..) => Expr::sym("Real"),
@@ -50,7 +52,7 @@ fn bind(b: &Binds, name: Sym, v: &Expr) -> Option<Binds> {
     Some(b)
 }
 pub fn fill(e: &Expr, b: &Binds) -> Expr {
-    match &**e {
+    match e.node() {
         Node::Sym(s) => b.iter().find(|(n, _)| n == s).map_or_else(|| e.clone(), |x| x.1.clone()),
         Node::Fn(h, a) => Expr::apply(fill(h, b), a.iter().map(|x| fill(x, b)).collect()),
         _ => e.clone(),
@@ -59,42 +61,42 @@ pub fn fill(e: &Expr, b: &Binds) -> Expr {
 /// Match e against p; calls k on each way to match until it returns true.
 pub fn match_one(en: &mut Engine, p: &Expr, e: &Expr, b: &Binds, k: K) -> bool {
     en.ops += 1;
-    match (p.head_name(), p.args()) {
-        (Some("Blank" | "BlankSequence" | "BlankNullSequence"), a) => {
+    use sym::*;
+    match (p.head_sym(), p.args()) {
+        (Some(BLANK | BLANK_SEQ | BLANK_NULL_SEQ), a) => {
             let ok = a.is_empty() || (e.args_of("Sequence").map_or(head_of(e) == a[0], |v| v.iter().all(|x| head_of(x) == a[0])));
             return ok && k(en, b);
         }
-        (Some("Pattern"), [n, q]) => {
+        (Some(PATTERN), [n, q]) => {
             let Some(n) = n.as_sym() else { return false };
             return match_one(en, q, e, b, &mut |en, b| bind(b, n, e).is_some_and(|b| k(en, &b)));
         }
-        (Some("Condition"), [q, t]) => {
+        (Some(CONDITION), [q, t]) => {
             return match_one(en, q, e, b, &mut |en, b| en.eval(&fill(t, b)).is_ok_and(|v| v.is_sym("True")) && k(en, b));
         }
-        (Some("PatternTest"), [q, t]) => {
+        (Some(PATTERN_TEST), [q, t]) => {
             return match_one(en, q, e, b, &mut |en, b| {
                 let items = e.args_of("Sequence").map_or(vec![e.clone()], |v| v.to_vec());
                 items.iter().all(|x| en.eval(&Expr::apply(t.clone(), vec![x.clone()])).is_ok_and(|v| v.is_sym("True"))) && k(en, b)
             });
         }
-        (Some("Alternatives"), a) => return a.iter().any(|q| match_one(en, q, e, b, k)),
-        (Some("Except"), [q]) => return !match_one(en, q, e, b, &mut |_, _| true) && k(en, b),
-        (Some("HoldPattern"), [q]) => return match_one(en, q, e, b, k),
-        (Some("Verbatim"), [q]) => return q == e && k(en, b),
-        (Some("Optional"), a) => return match_one(en, &a[0], e, b, k),
+        (Some(ALTERNATIVES), a) => return a.iter().any(|q| match_one(en, q, e, b, k)),
+        (Some(EXCEPT), [q]) => return !match_one(en, q, e, b, &mut |_, _| true) && k(en, b),
+        (Some(HOLD_PATTERN), [q]) => return match_one(en, q, e, b, k),
+        (Some(VERBATIM), [q]) => return q == e && k(en, b),
+        (Some(OPTIONAL), a) => return match_one(en, &a[0], e, b, k),
         _ => {}
     }
-    let Node::Fn(h, ps) = &**p else {
+    let Node::Fn(h, ps) = p.node() else {
         return p == e && k(en, b);
     };
     if !has_pattern(p) {
         return p == e && k(en, b);
     }
     let name = h.as_sym().map_or("", |s| s.name());
-    if let Node::Fn(eh, es) = &**e {
+    if let Node::Fn(eh, es) = e.node() {
         if name.is_empty() || eh.as_sym().is_none() {
-            let (ps, es) = (ps.clone(), es.clone());
-            return match_one(en, h, eh, b, &mut |en, b| match_seq(en, "", &ps, &es, b, k));
+            return match_one(en, h, eh, b, &mut |en, b| match_seq(en, "", ps, es, b, k));
         }
         if h == eh {
             let hit = if orderless(name) { match_bag(en, name, &order(ps), es, b, k) } else { match_seq(en, name, ps, es, b, k) };
@@ -104,7 +106,7 @@ pub fn match_one(en: &mut Engine, p: &Expr, e: &Expr, b: &Binds, k: K) -> bool {
         }
     }
     // x matches a_. x^n_. through the default values
-    if default_for(name).is_some() && ps.iter().any(|q| q.head_name() == Some("Optional")) && head_of(e) != *h {
+    if default_for(name).is_some() && ps.iter().any(|q| q.head_sym() == Some(sym::OPTIONAL)) && head_of(e) != *h {
         let one = [e.clone()];
         return if orderless(name) { match_bag(en, name, &order(ps), &one, b, k) } else { match_seq(en, name, ps, &one, b, k) };
     }
@@ -116,7 +118,7 @@ fn order(ps: &[Expr]) -> Vec<Expr> {
     v.sort_by_key(|p| {
         if !has_pattern(p) {
             0
-        } else if p.head_name() == Some("Optional") {
+        } else if p.head_sym() == Some(sym::OPTIONAL) {
             3
         } else if arity(p).1 > 1 {
             4
@@ -145,7 +147,7 @@ fn match_seq(en: &mut Engine, h: &str, ps: &[Expr], es: &[Expr], b: &Binds, k: K
         return false;
     }
     let top = hi.min(es.len() - rest_min);
-    if p.head_name() == Some("Optional") {
+    if p.head_sym() == Some(sym::OPTIONAL) {
         if top >= 1 && match_one(en, p, &es[0], b, &mut |en, b| match_seq(en, h, &ps[1..], &es[1..], b, k)) {
             return true;
         }
@@ -166,7 +168,7 @@ fn match_bag(en: &mut Engine, h: &str, ps: &[Expr], es: &[Expr], b: &Binds, k: K
     let (lo, hi) = arity(p);
     if ps.len() == 1 {
         if es.is_empty() {
-            if p.head_name() == Some("Optional") {
+            if p.head_sym() == Some(sym::OPTIONAL) {
                 return opt_default(p, h).is_some_and(|d| match_one(en, &p.args()[0], &d, b, k));
             }
             return lo == 0 && match_one(en, p, &seq(&[]), b, k);
@@ -189,7 +191,7 @@ fn match_bag(en: &mut Engine, h: &str, ps: &[Expr], es: &[Expr], b: &Binds, k: K
             return true;
         }
     }
-    if p.head_name() == Some("Optional") {
+    if p.head_sym() == Some(sym::OPTIONAL) {
         if let Some(d) = opt_default(p, h) {
             return match_one(en, &p.args()[0], &d, b, &mut |en, b| match_bag(en, h, &ps[1..], es, b, k));
         }
