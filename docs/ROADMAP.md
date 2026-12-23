@@ -37,7 +37,7 @@ They share one engine and one kind of result, so any answer opens as a notebook 
 | Chemistry, constants, planets, countries | very broad | core with sources: in progress |
 | 2D and 3D graphics | excellent | in progress |
 | Notebook | excellent, paid | in progress |
-| Kernel speed: packed arrays, compiled functions, parallelism | good | next |
+| Kernel: packed arrays, compiled functions, parallelism | good | being designed; comes before features are joined |
 | Transforms, recurrences, hypergeometric sums | deep | next |
 | Partial differential equations | good | next |
 | Graphs, geometry, strings, sets, data import | broad | next |
@@ -52,9 +52,9 @@ The number library, the plotter, the checker, the fact packs and the notebook fo
 ## Order of work
 
 1. **No wrong answer with a badge.** The trust gate (`tests/trust`) blocks everything else.
-2. **Ask**: the new engines joined behind one box.
-3. **Notebook** with live 2D and 3D graphics, and single-file documents.
-4. **Kernel** rebuilt for speed while the language grows.
+2. **The foundation.** One kernel that every engine is written against, before any of them is joined to it: fast exact numbers, compact expressions, packed arrays, a real evaluator, assumptions, and results that carry their conditions and evidence.
+3. **Ask**: the new engines joined behind one box.
+4. **Notebook** with live 2D and 3D graphics, and single-file documents.
 5. **Depth**, area by area, with a published score: solved, refused, wrong.
 
 "Better than Mathematica" is a claim to be earned with that score, so it is not made anywhere yet.
