@@ -122,7 +122,7 @@ fn reason(r: &Record) -> &'static str {
     use quod_kernel::Grade as G;
     match r.grade() {
         G::Proved => "A separate checker proved it",
-        G::Exact => "It follows by exact arithmetic from definitions that a second person has read",
+        G::Exact => "It follows by exact arithmetic from definitions that were read and tested again independently of their author",
         G::Certified => "Rigorous bounds guarantee every digit",
         G::Sourced => "It was read from the source named below",
         G::Checked if r.value().is_ok_and(|v| v.any(&mut |t| t.as_real().is_some())) => "It was worked out with machine numbers",

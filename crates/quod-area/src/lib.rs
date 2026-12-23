@@ -34,7 +34,7 @@ pub enum Basis {
     Sourced,
     /// Inside bounds that were computed.
     Certified,
-    /// A definition or exact arithmetic. The gate asks for a law or a citation, and a second person for a review.
+    /// A definition or exact arithmetic. The gate asks for a law or a citation, and a second reader for a review.
     Exact,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -496,7 +496,7 @@ impl Entry {
         cards: &'static [(&'static str, &'static str)],
         /// How the case is taken, which figure was assumed. It goes into the result, so every door shows it.
         taken: &'static str,
-        /// On formulas: where they hold, `v < Quantity[299792458, "m/s"]`. Outside the answer is refused; with letters it
+        /// Where a formula or a function holds, `v < Quantity[299792458, "m/s"]`. Outside the answer is refused; with letters it
         /// becomes a condition.
         valid: &'static [&'static str],
         /// On a relation: words for a letter if those of its kind do not fit, `("h", "height|altitude")`.

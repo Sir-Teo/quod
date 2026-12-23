@@ -69,6 +69,8 @@ pub struct Form {
     pub usage: String,
     /// Written without brackets: a constant, or the name of an option.
     pub constant: bool,
+    /// Where a function has a value; formulas keep this with their letters.
+    pub valid: Vec<(Expr, String)>,
     pub does: Does,
     pub phrases: Vec<(&'static str, String)>,
     /// Has somebody else than the author read it as it is now?
@@ -224,7 +226,7 @@ impl Table {
             let shared = words.iter().enumerate().any(|(j, w)| j != k && w[0] == words[k][0]);
             Letter { name: l.0, words: words[k].clone(), kind: l.2, key: if shared { format!("{} {}", words[k][0], l.0) } else { words[k][0].into() } }
         }).collect();
-        let valid = e.valid.iter().map(|v| quod_expr::parse(v).map(|p| (unit::plain(&p), v.replace("Quantity[", "").replace(", \"", " ").replace("\"]", ""))).map_err(|m| format!("{v}: {}", m.msg))).collect::<Result<Vec<_>, _>>()?;
+        let valid = conditions(e)?;
         let known = |x: &Expr| !x.any(&mut |t| t.as_sym().is_some_and(|s| s.name().starts_with(char::is_lowercase) && !list.iter().any(|l| l.name == s.name())));
         if let Some(x) = equations.iter().chain(valid.iter().map(|v| &v.0)).find(|x| !known(x)) {
             return Err(format!("{x} has a letter that is not in the list"));
@@ -237,7 +239,7 @@ impl Table {
         Ok(Laws { letters: list, equations: equations.iter().map(|q| (q.args()[0].clone(), q.args()[1].clone())).collect(), raw, valid, bare })
     }
     fn enter(&mut self, a: &'static Area, e: &'static Entry) -> Result<(), String> {
-        let form = |name, prefix, params, gives, usage: String, does, phrases: Vec<String>| Form { area: a.name, name, entry: e, prefix, params, gives, usage, constant: false, does, phrases: phrases.into_iter().map(|p| ("en", p)).collect(), reviewed: false };
+        let form = |name, prefix, params, gives, usage: String, does, phrases: Vec<String>| Form { area: a.name, name, entry: e, prefix, params, gives, usage, constant: false, valid: vec![], does, phrases: phrases.into_iter().map(|p| ("en", p)).collect(), reviewed: false };
         if let Body::Facts(_) | Body::Packed(_) = e.body {
             let k = self.kind(e.sig)?;
             let (one, many) = e.usage.split_once('|').ok_or("the usage of a table is one and many: \"a planet|planets\"")?;
@@ -321,7 +323,8 @@ impl Table {
             return Err(format!("binds: there is no parameter {}", e.binds));
         }
         let gives = self.kind(s.gives)?;
-        self.push(Form { constant: s.constant, ..form(s.name, vec![], params, gives, e.usage.into(), does, e.ask.iter().map(|p| p.to_string()).collect()) });
+        let valid = if matches!(does, Does::Relation(_) | Does::System(_)) { vec![] } else { conditions(e)? };
+        self.push(Form { constant: s.constant, valid, ..form(s.name, vec![], params, gives, e.usage.into(), does, e.ask.iter().map(|p| p.to_string()).collect()) });
         Ok(())
     }
     fn push(&mut self, f: Form) {
@@ -455,6 +458,10 @@ fn unpacked(b: &'static [u8]) -> Result<&'static str, String> {
     let t: &'static str = String::leak(quod_data::unpack(b)?);
     all.push((b.as_ptr() as usize, t));
     Ok(t)
+}
+/// What an entry asks of its arguments, and the same as a person writes it.
+fn conditions(e: &Entry) -> Result<Vec<(Expr, String)>, String> {
+    e.valid.iter().map(|v| quod_expr::parse(v).map(|p| (unit::plain(&p), v.replace("Quantity[", "").replace(", \"", " ").replace("\"]", ""))).map_err(|m| format!("{v}: {}", m.msg))).collect()
 }
 /// 330103000000000000000000 as 3.30103*10^23, if that is all of it.
 fn power(n: &str) -> Option<String> {

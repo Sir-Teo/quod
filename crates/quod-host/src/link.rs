@@ -179,6 +179,14 @@ impl Body for Choice {
         let back = |e: Expr| other.as_ref().map_or(e.clone(), |(y, x)| e.subst_raw(y, x));
         match t.choose(self.name, args) {
             Chosen::Form(f, all) => {
+                for (p, text) in &f.valid {
+                    let p = put(p, &f.params.iter().map(|p| p.name).collect::<Vec<_>>(), &all);
+                    match cx.decide(&p) {
+                        Some(true) => {}
+                        None if !cx.value(&p)?.is_sym("False") => cx.need(back(p))?,
+                        _ => return cx.refuse(Kind::Undefined, format!("This is defined only where {text}")),
+                    }
+                }
                 let r = match self.apply(cx, f, &all, &back)? {
                     r if other.is_none() => r,
                     Said::Out(Out::Done(v)) => Said::Out(Out::Done(back(v))),
