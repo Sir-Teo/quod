@@ -1,0 +1,213 @@
+## m-1 ok
+To find x: 0.5x - 3 = 2
+0.5x = 5
+x = 10
+#sol x/2-3-2 ; 10
+## m-2 ok
+Simplify √(12x²y) assuming x ≥ 0
+= √12 · x · √y
+= 2x√(3y)
+#eq sqrt(12*4*5) ; 2*2*sqrt(15)
+## m-3 ok
+2 ln x − ln(x+2) = 0
+ln(x²/(x+2)) = 0
+x²/(x+2) = 1
+x² = x + 2
+x² − x − 2 = 0
+(x−2)(x+1) = 0
+x = 2 or x = −1
+x must be positive so x = 2
+#sol 2*log(x)-log(x+2) ; 2
+## m-4 ok
+h(t) = -5t^2 + 20t
+h'(t) = -10t + 20
+Setting this to zero: -10t + 20 = 0
+t = 2
+Max height: h(2) = -5(4) + 40 = 20
+#eq -5*4+40 ; 20
+## m-5 break 5
+h(t) = -5t^2 + 20t
+h'(t) = -10t + 20
+Setting this to zero: -10t + 20 = 0
+t = 2
+Max height: h(2) = -5(4) + 40 = 60
+#ne -5*4+40 ; 60
+## m-6 ok
+x^2 + y^2 - 4x + 6y = 12
+(x-2)^2 + (y+3)^2 = 12 + 4 + 9
+(x-2)^2 + (y+3)^2 = 25
+#eq (x-2)**2+(y+3)**2-25 ; x**2+y**2-4*x+6*y-12
+## m-7 break 2
+x^2 + y^2 - 4x + 6y = 12
+(x-2)^2 + (y+3)^2 = 12
+#ne (x-2)**2+(y+3)**2-12 ; x**2+y**2-4*x+6*y-12
+## m-8 ok
+Using the identity sin 2x = 2 sin x cos x:
+sin 2x = cos x
+2 sin x cos x - cos x = 0
+cos x (2 sin x - 1) = 0
+cos x = 0 or sin x = 1/2
+#eq sin(2*x)-cos(x) ; cos(x)*(2*sin(x)-1)
+## m-9 break 3
+Using the identity sin 2x = 2 sin x cos x:
+sin 2x = cos x
+2 sin x = 1
+sin x = 1/2
+#eq sin(2*pi/2) ; cos(pi/2)
+## m-10 ok
+First term: 3
+Second term: 3·2 = 6
+Third term: 6·2 = 12
+Sum = 3 + 6 + 12 = 21
+#eq 3+6+12 ; 21
+## m-11 ok
+Let y = 3^x
+9^x - 4·3^x + 3 = 0
+y² − 4y + 3 = 0
+(y−1)(y−3) = 0
+y = 1 or y = 3
+3^x = 1 → x = 0
+3^x = 3 → x = 1
+#sol 9**x-4*3**x+3 ; 0, 1
+## m-12 ok
+(3x - 2)/4 - (x + 1)/6 = 1
+3(3x - 2) - 2(x + 1) = 12
+9x - 6 - 2x - 2 = 12
+7x - 8 = 12
+7x = 20
+x = 20/7
+#sol (3*x-2)/4-(x+1)/6-1 ; Rational(20,7)
+## m-13 break 3
+(3x - 2)/4 - (x + 1)/6 = 1
+3(3x - 2) - 2(x + 1) = 12
+9x - 6 - 2x + 2 = 12
+7x - 4 = 12
+x = 16/7
+#sol (3*x-2)/4-(x+1)/6-1 ; Rational(20,7)
+## m-14 ok
+∫ e^x sin x dx = I
+I = e^x sin x - ∫ e^x cos x dx
+#eq diff(exp(x)*sin(x),x)-exp(x)*cos(x) ; exp(x)*sin(x)
+## m-15 ok
+∫_0^{π/2} cos x dx = sin(π/2) - sin(0) = 1 - 0 = 1
+#eq integrate(cos(x),(x,0,pi/2)) ; 1
+## m-16 ok
+∫ (x+1)/(x^2+2x+5) dx
+Let u = x^2 + 2x + 5, so du = (2x + 2) dx = 2(x+1) dx
+= (1/2) ∫ du/u
+= (1/2) ln|u| + C
+= (1/2) ln(x^2+2x+5) + C
+#eq diff(log(x**2+2*x+5)/2,x) ; (x+1)/(x**2+2*x+5)
+## m-17 ok
+f(x) = 1/x
+f(x+h) - f(x) = 1/(x+h) - 1/x = -h/(x(x+h))
+Divide by h: -1/(x(x+h))
+As h → 0 this is -1/x^2
+f'(x) = -1/x^2
+#eq diff(1/x,x) ; -1/x**2
+## m-18 ok
+a) 3x = 9 → x = 3
+b) x/4 = 5 → x = 20
+c) x² = 49 → x = ±7
+#sol x**2-49 ; -7, 7
+## m-19 break 2
+a) 3x = 9 → x = 3
+b) x/4 = 5 → x = 5/4
+#sol x/4-5 ; 20
+## m-20 ok
+x² − 2 = 0 has no rational solutions, but x = √2 and x = −√2 work.
+#sol x**2-2 ; -sqrt(2), sqrt(2)
+## m-21 ok
+2/3 + 1/4
+common denominator 12
+= 8/12 + 3/12
+= 11/12
+#eq Rational(2,3)+Rational(1,4) ; Rational(11,12)
+## m-22 break 2
+2/3 + 1/4
+= 3/7
+#ne Rational(11,12) ; Rational(3,7)
+## m-23 ok
+**Solution.** We have $\log_2 x = 5$, i.e. $x = 2^5 = 32$. $\blacksquare$
+#sol log(x,2)-5 ; 32
+## m-24 ok
+sin(75°) = sin(45° + 30°)
+= sin45°cos30° + cos45°sin30°
+= (√2/2)(√3/2) + (√2/2)(1/2)
+= (√6 + √2)/4
+#eq sin(5*pi/12) ; (sqrt(6)+sqrt(2))/4
+## m-25 break 4
+sin(75°) = sin(45° + 30°)
+= sin45°cos30° + cos45°sin30°
+= (√2/2)(√3/2) + (√2/2)(1/2)
+= √8/4
+#ne sin(5*pi/12) ; sqrt(8)/4
+## m-26 ok
+(x+2)/(x²−4) = (x+2)/((x−2)(x+2)) = 1/(x−2), x ≠ ±2
+#eq (x+2)/(x**2-4) ; 1/(x-2)
+## m-27 ok
+x + y = 10, xy = 21
+y = 10 − x
+x(10 − x) = 21
+x² − 10x + 21 = 0
+(x − 3)(x − 7) = 0
+x = 3, y = 7 or x = 7, y = 3
+#sol x**2-10*x+21 ; 3, 7
+## m-28 ok
+Solve for x: |x+1| = 2x
+Case x + 1 = 2x: x = 1
+Case x + 1 = -2x: x = -1/3 (rejected since 2x must be ≥ 0)
+Answer: x = 1
+#sol Abs(x+1)-2*x ; 1
+## m-29 ok
+y = (sin x)^3
+u = sin x, y = u^3
+dy/du = 3u^2, du/dx = cos x
+dy/dx = 3 sin^2 x cos x
+#eq diff(sin(x)**3,x) ; 3*sin(x)**2*cos(x)
+## m-30 ok
+5x − 3 = 5x − 3
+0 = 0
+Infinitely many solutions
+#eq 5*x-3 ; 5*x-3
+## m-31 ok
+v^2 = u^2 + 2as
+v^2 - u^2 = 2as
+s = (v^2 - u^2)/(2a)
+#eq x**2+2*a*((y**2-x**2)/(2*a)) ; y**2
+## m-32 break 3
+v^2 = u^2 + 2as
+v^2 - u^2 = 2as
+s = (v - u)/(2a)
+#ne 9-4 ; 3-2
+## m-33 ok
+Probability: 1 - (5/6)^4 = 1 - 625/1296 = 671/1296 ≈ 0.518
+#eq 1-Rational(5,6)**4 ; Rational(671,1296)
+## m-34 ok
+x^2 - 4x + 1 = 0
+x = 2 ± √3
+x ≈ 3.73 or 0.27
+#sol x**2-4*x+1 ; 2-sqrt(3), 2+sqrt(3)
+## m-35 ok
+Solve 3^(x+1) = 7
+(x+1) ln 3 = ln 7
+x = ln 7/ln 3 - 1
+x ≈ 0.771
+#sol 3**(x+1)-7 ; log(7)/log(3)-1
+## m-36 break 2
+Solve 3^(x+1) = 7
+x+1 = 7/3
+x = 4/3
+#sol 3**(x+1)-7 ; log(7)/log(3)-1
+## m-37 ok
+\sum: S = n/2 (a + l) = 10/2 (1 + 19) = 5 × 20 = 100
+#eq Rational(10,2)*(1+19) ; 100
+## m-38 ok
+The derivative of 5 is 0 and the derivative of 3x is 3.
+#eq diff(3*x,x) ; 3
+## m-39 ok
+∫ 4x^3 dx = 4 · x^4/4 + C = x^4 + C
+#eq diff(x**4,x) ; 4*x**3
+## m-40 ok
+z² = −9 ⇒ z = ±3i
+#eq (3*I)**2 ; -9

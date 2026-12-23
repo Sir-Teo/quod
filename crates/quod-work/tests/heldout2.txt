@@ -1,0 +1,264 @@
+## k-1 ok
+Q1: Solve 4(2x - 1) - 3(x + 2) = 5
+= 8x - 4 - 3x - 6 = 5
+= 5x - 10 = 5
+5x = 15
+x = 3
+#sol 4*(2*x-1)-3*(x+2)-5 ; 3
+## k-2 ok
+Let's find where f(x) = x^2 - 4x + 3 crosses the x-axis.
+Set f(x) = 0:
+x^2 - 4x + 3 = 0
+(x - 1)(x - 3) = 0
+So x = 1 and x = 3.
+#sol x**2-4*x+3 ; 1, 3
+## k-3 ok
+The slope between (1, 2) and (4, 11) is m = (11 - 2)/(4 - 1) = 9/3 = 3
+y - 2 = 3(x - 1)
+y = 3x - 1
+#eq Rational(11-2,4-1) ; 3
+## k-4 ok
+Perimeter: 2(w + 5) + 2w = 38
+4w + 10 = 38
+4w = 28
+w = 7 cm
+#sol 2*(x+5)+2*x-38 ; 7
+## k-5 ok
+speed = distance / time = 150 / 2.5 = 60
+#eq Rational(1500,25) ; 60
+## k-6 ok
+$$\begin{aligned} 3x + 5 &= 20 \\ 3x &= 15 \\ x &= 5 \end{aligned}$$
+#sol 3*x+5-20 ; 5
+## k-7 break 1
+$$\begin{aligned} 3x + 5 &= 20 \\ 3x &= 25 \\ x &= 25/3 \end{aligned}$$
+#sol 3*x+5-20 ; 5
+## k-8 ok
+f(x) = x³ − 6x² + 9x
+f′(x) = 3x² − 12x + 9 = 3(x − 1)(x − 3)
+f′(x) = 0 when x = 1 or x = 3
+f(1) = 4, f(3) = 0
+f″(x) = 6x − 12
+f″(1) = −6 < 0 so x = 1 is a maximum
+f″(3) = 6 > 0 so x = 3 is a minimum
+#eq diff(x**3-6*x**2+9*x,x) ; 3*(x-1)*(x-3)
+## k-9 break 4
+f(x) = x³ − 6x² + 9x
+f′(x) = 3x² − 12x + 9 = 3(x − 1)(x − 3)
+f′(x) = 0 when x = 1 or x = 3
+f(1) = 4, f(3) = 9
+#ne 27-54+27 ; 9
+## k-10 ok
+Area between y = x and y = x^2 from 0 to 1:
+A = ∫_0^1 (x - x^2) dx
+= [x^2/2 - x^3/3]_0^1
+= 1/2 - 1/3
+= 1/6
+#eq integrate(x-x**2,(x,0,1)) ; Rational(1,6)
+## k-11 break 5
+Area between y = x and y = x^2 from 0 to 1:
+A = ∫_0^1 (x - x^2) dx
+= [x^2/2 - x^3/3]_0^1
+= 1/2 - 1/3
+= 1/5
+#ne Rational(1,6) ; Rational(1,5)
+## k-12 ok
+lim_{x→2} (x^2-4)/(x-2) = lim_{x→2} (x+2) = 4
+#eq limit((x**2-4)/(x-2),x,2) ; 4
+## k-13 ok
+Compound interest: A = 1000(1 + 0.05)^2 = 1000 × 1.1025 = 1102.50
+#eq 1000*Rational(105,100)**2 ; Rational(11025,10)
+## k-14 break 1
+Compound interest: A = 1000(1 + 0.05)^2 = 1000 × 1.1 = 1100
+#ne 1000*Rational(105,100)**2 ; 1100
+## k-15 ok
+By Pythagoras c^2 = 5^2 + 12^2 = 25 + 144 = 169, so c = 13.
+#eq sqrt(169) ; 13
+## k-16 ok
+Mean = (4 + 8 + 9)/3 = 21/3 = 7
+#eq Rational(4+8+9,3) ; 7
+## k-17 ok
+Solve the inequality 2(x - 3) ≥ 5x + 9.
+2x - 6 ≥ 5x + 9
+-15 ≥ 3x
+-5 ≥ x
+x ≤ -5
+#true 2*(-5-3) >= 5*(-5)+9
+## k-18 break 3
+Solve the inequality 2(x - 3) ≥ 5x + 9.
+2x - 6 ≥ 5x + 9
+-3x ≥ 3
+x ≤ -1
+#true not (2*(-1-3) >= 5*(-1)+9)
+## k-19 ok
+a_n = 3 + 2(n-1), so a_10 = 3 + 2(9) = 21
+#eq 3+2*9 ; 21
+## k-20 ok
+Volume V = 4/3 π r^3
+dV/dr = 4πr^2
+#eq diff(Rational(4,3)*pi*x**3,x) ; 4*pi*x**2
+## k-21 ok
+Remember that ln e = 1 and e^0 = 1.
+ln(e^3) = 3
+#eq log(exp(3)) ; 3
+## k-22 ok
+sec²x − 1 = tan²x
+#eq sec(x)**2-1 ; tan(x)**2
+## k-23 ok
+cos 2x = 1 − 2 sin²x
+sin²x = (1 − cos 2x)/2
+#eq (1-cos(2*x))/2 ; sin(x)**2
+## k-24 break 2
+cos 2x = 1 − 2 sin²x
+sin²x = (1 + cos 2x)/2
+#ne (1+cos(2*x))/2 ; sin(x)**2
+## k-25 ok
+Solve √(2x − 1) + 2 = x
+√(2x − 1) = x − 2
+2x − 1 = (x − 2)²
+2x − 1 = x² − 4x + 4
+x² − 6x + 5 = 0
+x = 5 or x = 1
+Test x = 1: √1 + 2 = 3 ≠ 1 ✗
+Test x = 5: √9 + 2 = 5 ✓
+So x = 5
+#sol sqrt(2*x-1)+2-x ; 5
+## k-26 break 4
+Solve √(2x − 1) + 2 = x
+√(2x − 1) = x − 2
+2x − 1 = (x − 2)²
+2x − 1 = x² − 4
+x² − 2x − 3 = 0
+#ne (3-2)**2 ; 3**2-4
+## k-27 ok
+\( \frac{3}{4}x - 2 = \frac{1}{2}x + 1 \)
+Multiply everything by 4:
+\( 3x - 8 = 2x + 4 \)
+\( x = 12 \)
+#sol Rational(3,4)*x-2-x/2-1 ; 12
+## k-28 break 3
+\( \frac{3}{4}x - 2 = \frac{1}{2}x + 1 \)
+Multiply everything by 4:
+\( 3x - 2 = 2x + 4 \)
+\( x = 6 \)
+#sol Rational(3,4)*x-2-x/2-1 ; 12
+## k-29 ok
+i^2 = -1, so (3i)^2 = 9i^2 = -9
+#eq (3*I)**2 ; -9
+## k-30 ok
+|3 + 4i| = √(3^2 + 4^2) = √25 = 5
+#eq Abs(3+4*I) ; 5
+## k-31 ok
+1/(1+i) = (1-i)/((1+i)(1-i)) = (1-i)/2
+#eq 1/(1+I) ; (1-I)/2
+## k-32 ok
+Work: 24 = 2^3 * 3 and 36 = 2^2 * 3^2 so gcd = 2^2 * 3 = 12
+#eq gcd(24,36) ; 12
+## k-33 ok
+0.35x + 1.2 = 3.3
+0.35x = 2.1
+x = 6
+#sol Rational(35,100)*x+Rational(12,10)-Rational(33,10) ; 6
+## k-34 break 2
+0.35x + 1.2 = 3.3
+0.35x = 4.5
+x = 12.86
+#sol Rational(35,100)*x+Rational(12,10)-Rational(33,10) ; 6
+## k-35 ok
+tan θ = 3/4
+θ = arctan(0.75) ≈ 36.87°
+#true abs(atan(Rational(3,4)).evalf()*180/pi.evalf() - 36.87) < 0.005
+## k-36 ok
+500 = 200 e^(0.1t)
+2.5 = e^(0.1t)
+ln 2.5 = 0.1t
+t = 10 ln 2.5 ≈ 9.16
+#sol 200*exp(x/10)-500 ; 10*log(Rational(5,2))
+## k-37 break 3
+500 = 200 e^(0.1t)
+2.5 = e^(0.1t)
+t = 0.1 ln 2.5
+#sol 200*exp(x/10)-500 ; 10*log(Rational(5,2))
+## k-38 ok
+y'' + y = 0 has y = sin x as a solution:
+y' = cos x
+y'' = -sin x
+#eq diff(sin(x),x,2) ; -sin(x)
+## k-39 ok
+Implicit differentiation of x^2 + y^2 = 25:
+2x + 2y dy/dx = 0
+dy/dx = -x/y
+#eq -2*x/(2*y) ; -x/y
+## k-40 ok
+d/dx(sin x · cos x) = cos x · cos x + sin x · (-sin x) = cos²x − sin²x = cos 2x
+#eq diff(sin(x)*cos(x),x) ; cos(2*x)
+## k-41 ok
+∫ 1/(1+x²) dx = arctan x + C
+#eq diff(atan(x),x) ; 1/(1+x**2)
+## k-42 ok
+∫ sec²x dx = tan x + c
+#eq diff(tan(x),x) ; sec(x)**2
+## k-43 break 1
+∫ 1/x² dx = ln(x²) + C
+#ne diff(log(x**2),x) ; 1/x**2
+## k-44 ok
+∫₀¹ x² dx = 1/3
+#eq integrate(x**2,(x,0,1)) ; Rational(1,3)
+## k-45 ok
+(2^3)^2 = 2^6 = 64 whereas 2^(3^2) = 2^9 = 512
+#eq 2**9 ; 512
+## k-46 ok
+x = 2 or x = 3 ⟺ (x-2)(x-3) = 0 ⟺ x² - 5x + 6 = 0
+#sol x**2-5*x+6 ; 2, 3
+## k-47 ok
+3x² = 12x ⟹ 3x² − 12x = 0 ⟹ 3x(x − 4) = 0 ⟹ x ∈ {0, 4}
+#sol 3*x**2-12*x ; 0, 4
+## k-48 break 1
+3x² = 12x ⟹ 3x = 12 ⟹ x = 4
+#sol 3*x**2-12*x ; 0, 4
+## k-49 ok
+Total cost = 3 × $4.50 + $2 = $13.50 + $2 = $15.50
+#eq 3*Rational(45,10)+2 ; Rational(155,10)
+## k-50 ok
+2x + 3y = 12
+3y = 12 - 2x
+y = 4 - (2/3)x
+#eq (12-2*x)/3 ; 4-Rational(2,3)*x
+## k-51 break 3
+2x + 3y = 12
+3y = 12 - 2x
+y = 4 - 2x
+#ne (12-2*x)/3 ; 4-2*x
+## k-52 ok
+P(A or B) = 0.5 + 0.3 - 0.1 = 0.7
+#eq Rational(5,10)+Rational(3,10)-Rational(1,10) ; Rational(7,10)
+## k-53 ok
+Convert 90 km/h: 90 / 3.6 = 25 m/s
+#eq Rational(900,36) ; 25
+## k-54 ok
+I think x + 2 = 7 so x must be 5.
+#sol x+2-7 ; 5
+## k-55 ok
+2(3 + 4) = 2(7) = 14 ✔
+#eq 2*(3+4) ; 14
+## k-56 ok
+Complete the square: x² − 6x + 2 = (x − 3)² − 9 + 2 = (x − 3)² − 7
+#eq x**2-6*x+2 ; (x-3)**2-7
+## k-57 ok
+(x + 2)/(x - 1) = 4/3
+Cross multiply: 3(x + 2) = 4(x - 1)
+3x + 6 = 4x - 4
+x = 10
+#sol (x+2)/(x-1)-Rational(4,3) ; 10
+## k-58 ok
+sin x = cos x
+tan x = 1
+x = 45° + 180°n
+#eq tan(pi/4+pi) ; 1
+## k-59 ok
+e^(iπ) + 1 = 0
+#eq exp(I*pi)+1 ; 0
+## k-60 break 2
+x/5 + 2 = 6
+x + 2 = 30
+x = 28
+#sol x/5+2-6 ; 20

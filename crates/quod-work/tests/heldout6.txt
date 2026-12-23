@@ -1,0 +1,295 @@
+## q-1 ok
+Solve 3x - 7 = 11. Adding 7: 3x = 18. Dividing by 3: x = 6.
+## q-2 ok
+I = ∫ sin²x dx
+= ∫ (1 − cos 2x)/2 dx
+= x/2 − (sin 2x)/4 + C
+## q-3 ok
+Let n be an even number, n = 2k. Then n² = 4k² = 2(2k²), which is even.
+## q-4 ok
+Simplify (2x² − 8)/(x + 2)
+2x² − 8 = 2(x² − 4) = 2(x − 2)(x + 2)
+So (2x² − 8)/(x + 2) = 2(x − 2)
+## q-5 ok
+Find k so that x² + kx + 9 = 0 has one solution.
+Discriminant = k² − 36 = 0
+k² = 36
+k = ±6
+## q-6 ok
+x = 3t, y = t²
+t = x/3
+y = (x/3)² = x²/9
+## q-7 ok
+The sum of the angles is 180: 2x + 3x + 4x = 180
+9x = 180
+x = 20
+Angles: 40, 60, 80
+## q-8 ok
+2 sin²x + sin x − 1 = 0
+Let s = sin x: 2s² + s − 1 = 0
+(2s − 1)(s + 1) = 0
+s = 1/2 or s = −1
+sin x = 1/2 → x = 30°, 150°
+sin x = −1 → x = 270°
+## q-9 ok
+f(x) = x² − 4x + 7
+f(x) = (x − 2)² + 3
+Minimum value 3 at x = 2
+f(2) = 4 − 8 + 7 = 3 ✓
+## q-10 ok
+P(x) = 2x³ − 3x² + 1
+P(1) = 2 − 3 + 1 = 0
+so (x − 1) is a factor
+P(x) = (x − 1)(2x² − x − 1) = (x − 1)²(2x + 1)
+Roots: x = 1, x = −1/2
+## q-11 ok
+(5 + √3)(5 − √3) = 25 − 3 = 22
+## q-12 ok
+1/(√5 − 2) = (√5 + 2)/((√5)² − 4) = √5 + 2
+## q-13 ok
+a₁ = 5, d = 3
+a₁₀ = 5 + 9·3 = 32
+## q-14 ok
+30% of x is 12
+0.3x = 12
+x = 40
+## q-15 ok
+x : 4 = 9 : 6
+6x = 36
+x = 6
+## q-16 ok
+∫₀^π x sin x dx
+u = x, dv = sin x dx
+du = dx, v = −cos x
+= [−x cos x]₀^π + ∫₀^π cos x dx
+= π + [sin x]₀^π
+= π + 0 = π
+## q-17 ok
+dy/dx = 2xy
+dy/y = 2x dx
+ln|y| = x² + C
+y = A e^(x²)
+## q-18 ok
+T(n) = 2T(n/2) + n
+## q-19 ok
+f(x) = |x − 3|
+f(1) = 2
+f(5) = 2
+## q-20 ok
+x² + y² = 1
+y² = 1 − x²
+y = ±√(1 − x²)
+## q-21 ok
+E = ½mv² = ½(2)(3)² = 9 J
+## q-22 ok
+v = 20 m/s, t = 3 s
+d = vt = 20 × 3 = 60 m
+## q-23 ok
+2^x · 2^3 = 2^7
+x + 3 = 7
+x = 4
+## q-24 ok
+√(x − 1) = 3
+x − 1 = 9
+x = 10
+Check: √(10 − 1) = √9 = 3 ✓
+## q-25 ok
+(x − 3)/(x² − 9) = 1/(x + 3)
+## q-26 ok
+cos(A + B) = cos A cos B − sin A sin B
+cos 75° = cos(45° + 30°) = (√6 − √2)/4
+## q-27 ok
+Slope m = (y₂ − y₁)/(x₂ − x₁) = (8 − 2)/(5 − 3) = 3
+## q-28 ok
+x² = −4 has no real solutions, but over the complex numbers x = ±2i.
+## q-29 ok
+2x + 1 ≤ 7 and x > −1
+2x ≤ 6
+x ≤ 3
+So −1 < x ≤ 3
+## q-30 ok
+y = x³ − 3x
+y' = 3x² − 3
+At x = 2: y' = 12 − 3 = 9 and y = 8 − 6 = 2
+Tangent: y = 9(x − 2) + 2 = 9x − 16
+## q-31 ok
+Start: 4(x + 1) = 2x + 10
+Expand → 4x + 4 = 2x + 10
+Collect → 2x = 6
+Solve → x = 3
+## q-32 ok
+g(x) = e^(−x²)
+g'(x) = −2x e^(−x²)
+g''(x) = −2e^(−x²) + 4x² e^(−x²) = (4x² − 2)e^(−x²)
+## q-33 ok
+x^2 - 5x + 6 < 0
+(x-2)(x-3) < 0
+2 < x < 3
+## q-34 ok
+4x² − 9 = 0
+(2x)² = 3²
+2x = 3 or 2x = −3
+x = 1.5 or x = −1.5
+## q-35 ok
+Average speed = total distance/total time = (60 + 90)/(1 + 2) = 150/3 = 50 km/h
+## q-36 ok
+sin(π/3) = √3/2 ≈ 0.866
+## q-37 ok
+log₃ 81 = 4 because 3⁴ = 81
+## q-38 ok
+ln x = 2
+x = e² ≈ 7.39
+## q-39 ok
+(1 + x)/(1 − x) = 3
+1 + x = 3 − 3x
+4x = 2
+x = ½
+## q-40 ok
+2A + 3 = 9 so A = 3
+## q-41 ok
+The perimeter is 2(l + w) = 30 and the area is lw = 50.
+l + w = 15
+l(15 − l) = 50
+l² − 15l + 50 = 0
+(l − 5)(l − 10) = 0
+l = 5 or 10
+## q-42 ok
+Speed = distance ÷ time
+= 120 ÷ 1.5
+= 80 km/h
+## q-43 ok
+Let x be the smaller number.
+x + (x + 1) + (x + 2) = 72
+3x + 3 = 72
+3x = 69
+x = 23
+The numbers are 23, 24, 25.
+## q-44 ok
+Slope of AB: (7 − 1)/(4 − 2) = 6/2 = 3
+Perpendicular slope: −1/3
+y − 4 = −1/3 (x − 3)
+3y − 12 = −x + 3
+x + 3y = 15
+## q-45 ok
+Vertex: x = −b/(2a) = −6/(2·1) = −3
+y = (−3)² + 6(−3) + 5 = 9 − 18 + 5 = −4
+## q-46 ok
+f(x) = x² + 6x + 5
+Vertex: x = −b/(2a) = −6/2 = −3
+f(−3) = −4
+## q-47 ok
+Compound: A = 1000(1.05)² = 1000 × 1.1025 = 1102.50
+## q-48 ok
+20% off $50: 50 × 0.8 = $40
+## q-49 ok
+Area = πr² = π(3)² = 9π ≈ 28.27
+## q-50 ok
+A = πr², r = 5
+A = 25π
+## q-51 ok
+GCF of 12 and 18 is 6, so 12/18 = 2/3
+## q-52 ok
+2/3 ÷ 4/5 = 2/3 × 5/4 = 10/12 = 5/6
+## q-53 ok
+|2x − 3| = 7
+2x − 3 = 7 or 2x − 3 = −7
+2x = 10 or 2x = −4
+x = 5 or x = −2
+## q-54 ok
+|x| < 4 means −4 < x < 4
+## q-55 ok
+x² − 9 > 0
+(x − 3)(x + 3) > 0
+x < −3 or x > 3
+## q-56 ok
+Asymptote: x − 2 = 0, x = 2
+## q-57 ok
+f(x) = (x² − 4)/(x − 2)
+= x + 2 for x ≠ 2
+## q-58 ok
+Prove 1 + tan²x = sec²x
+LHS = 1 + sin²x/cos²x
+= (cos²x + sin²x)/cos²x
+= 1/cos²x
+= sec²x = RHS
+## q-59 ok
+Integrate by substitution: ∫ 2x cos(x²) dx
+Let u = x², du = 2x dx
+∫ cos u du = sin u + C
+= sin(x²) + C
+## q-60 ok
+∫ x/(x²+1) dx
+u = x² + 1
+du = 2x dx
+x dx = du/2
+½ ∫ du/u = ½ ln|u| + C = ½ ln(x² + 1) + C
+## q-61 ok
+(3 + 2i)(1 − i) = 3 − 3i + 2i − 2i² = 5 − i
+## q-62 ok
+|3 + 4i| = √(9 + 16) = 5
+## q-63 ok
+Partial fractions: 1/(x(x+1)) = A/x + B/(x+1)
+1 = A(x+1) + Bx
+x = 0: A = 1
+x = −1: B = −1
+1/(x(x+1)) = 1/x − 1/(x+1)
+## q-64 ok
+3x + 2y = 12, x − y = −1
+x = y − 1
+3(y − 1) + 2y = 12
+5y = 15
+y = 3
+x = 2
+## q-65 ok
+Given: a = 3, b = 4. Find c: c² = a² + b² = 9 + 16 = 25 → c = 5
+## q-66 ok
+sin²x = 1 − cos²x
+sin x = ±√(1 − cos²x)
+## q-67 ok
+Mean = (2 + 4 + 9)/3 = 15/3 = 5
+## q-68 ok
+n! / (n−1)! = n
+## q-69 ok
+5! = 120
+## q-70 ok
+C(5,2) = 5!/(2!3!) = 10
+## q-71 ok
+Compute 7 × 8 = 56, then add 4: 60
+## q-72 ok
+10 − 2 × 3 = 10 − 6 = 4
+## q-73 ok
+Half-life: N = N₀ e^(−kt)
+N/N₀ = 1/2
+e^(−kt) = 1/2
+−kt = −ln 2
+t = ln 2 / k
+## q-74 ok
+Let f(x) = sin(3x²)
+f'(x) = cos(3x²) · 6x = 6x cos(3x²)
+## q-75 ok
+d/dx[x² eˣ] = 2x eˣ + x² eˣ = x eˣ (x + 2)
+## q-76 ok
+Critical points: f'(x) = 3x² − 12 = 0
+x² = 4
+x = ±2
+## q-77 ok
+y = 5x²/2 when x = 2 gives y = 10
+## q-78 ok
+Double 7 is 14; 14 + 3 = 17
+## q-79 ok
+x^(1/2) · x^(3/2) = x² for x ≥ 0
+## q-80 ok
+√50 + √18 = 5√2 + 3√2 = 8√2
+## q-81 ok
+4^(x+1) = 8^x
+2^(2x+2) = 2^(3x)
+2x + 2 = 3x
+x = 2
+## q-82 ok
+P = 2l + 2w
+P − 2l = 2w
+w = (P − 2l)/2
+## q-83 ok
+The probability is 3/6 = 1/2, so P(A and B) = 1/2 × 1/3 = 1/6.
+## q-84 ok
+2 dozen = 24 eggs, 24 / 6 = 4 boxes
