@@ -21,7 +21,15 @@ impl Kernel {
                 self.push(Frame::AndOr { e: e.clone(), i: 0, base, open: self.open.clone(), ver: self.defs.version() })?;
                 Act::Eval(x.clone())
             }
-            (sym::SET, [_, r]) => {
+            (sym::SET, [l, r]) => {
+                if let Some((e, r)) = self.grows(l, r) {
+                    self.push(Frame::Set { e })?;
+                    return Ok(Some(Act::Eval(r)));
+                }
+                self.push(Frame::Set { e: e.clone() })?;
+                Act::Eval(r.clone())
+            }
+            (sym::APPEND_TO | sym::PREPEND_TO | sym::ASSOCIATE_TO | sym::KEY_DROP_FROM, [_, r]) => {
                 self.push(Frame::Set { e: e.clone() })?;
                 Act::Eval(r.clone())
             }

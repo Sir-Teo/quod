@@ -11,3 +11,4 @@ quod-expr.workspace = true
 quod-poly.workspace = true
 quod-code.workspace = true
 quod-check.workspace = true
+quod-numeric.workspace = true

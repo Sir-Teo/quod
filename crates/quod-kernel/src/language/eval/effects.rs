@@ -187,7 +187,7 @@ impl Kernel {
                     found = true;
                     let mut l = t.args().first();
                     while let Some(x) = l.filter(|x| x.as_sym().is_none() && !x.is_atom()) {
-                        l = Some(x.head());
+                        l = Some(x.args_if(sym::PART).and_then(|a| a.first()).unwrap_or(x.head()));
                     }
                     if let (Some(v), Some(s)) = (&mut names, l.and_then(|x| value(x.as_sym()?)?.as_sym()).filter(|_| s != sym::THROW && s != sym::RETURN)) {
                         v.push(s);

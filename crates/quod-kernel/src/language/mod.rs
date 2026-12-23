@@ -3,7 +3,7 @@ pub(crate) mod defs;
 pub(crate) mod eval;
 pub(crate) mod lower;
 mod order;
-mod pat;
+pub(crate) mod pat;
 
 use crate::prov::{guard, Basis::*, Prov, Val};
 use crate::registry::{attr::*, f, later, Function, Out, Package};

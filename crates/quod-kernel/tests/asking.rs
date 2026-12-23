@@ -109,7 +109,7 @@ fn searches() {
             cx.machine();
             Ok(quod_check::equal(&a[0], &a[0]).map_or(Found::Nothing, |p| Found::Proved(a[0].clone(), p)))
         }, |a, v, c| *c == Expr::fn2(sym::EQUAL, a[0].clone(), v.clone())),
-        Function::new("Total", "").args(3, 3).attrs(attr::HOLD_ALL).binds(|a| vec![a[1].clone()]).search(|_, _| Ok(Found::Weak(1.into(), Basis::Certified)), |_, _, _| false),
+        Function::new("Whole", "").args(3, 3).attrs(attr::HOLD_ALL).binds(|a| vec![a[1].clone()]).search(|_, _| Ok(Found::Weak(1.into(), Basis::Certified)), |_, _, _| false),
     ]);
     all(P, &[
         ("Raw[3]", "5 [Certified]"),
@@ -117,7 +117,7 @@ fn searches() {
         ("Asks[3]+1", "1 + Asks[3] [NoClaim]"),
         ("Roots[4]", "{2, -2} [Certified]"),
         ("Roots[0]", "{0, Indeterminate} | note  The value depended on a condition that does not hold here: 0 != 0 [Certified]"),
-        ("Total[1/x,x,1/y]", "1 | valid when  y != 0 [Certified]"),
+        ("Whole[1/x,x,1/y]", "1 | valid when  y != 0 [Certified]"),
     ]);
     let mut k = Kernel::new(Registry::new(&[P]).unwrap());
     let r = k.input("r=Roots[a]").unwrap();

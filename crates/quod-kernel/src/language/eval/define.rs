@@ -6,6 +6,19 @@ impl Kernel {
     pub(super) fn assign(&mut self, e: &Expr, r: Expr) -> R<Act> {
         let (l, q) = self.closed(&e.args()[0])?;
         self.prov.join(&q);
+        if let Some((s, specs)) = self.place(&l) {
+            let p = std::mem::take(&mut self.prov);
+            if specs.is_empty() {
+                return self.change(e, s, &[], Val::new(r, p), Prov::NONE);
+            }
+            self.vals.push(r);
+            self.vprov.push(p);
+            self.push(Frame::SetTo { e: e.with_args(vec![l, Expr::null()]) })?;
+            return Ok(Act::Eval(Expr::of(sym::SLOTS, specs)));
+        }
+        if !matches!(e.head_sym(), Some(sym::SET | sym::SET_DELAYED)) {
+            return self.change_elsewhere(e, l, r);
+        }
         if let Some(s) = l.as_sym() {
             if self.taken(s) {
                 return self.cx.refuse(Kind::Input, format!("{s} is built in and can't be reassigned"));

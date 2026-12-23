@@ -78,6 +78,7 @@ dependencies = [
  "quod-code",
  "quod-expr",
  "quod-num",
+ "quod-numeric",
  "quod-poly",
 ]
 

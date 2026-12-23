@@ -1,98 +1,80 @@
-//! Lists, and functions that are given other functions. Strings and associations belong here too.
-use crate::prov::{guard, Basis::*, Val};
-use crate::registry::{attr::*, f, later, Function, Out, Package, Resume};
-use crate::{Cx, Kind, Stop};
+//! Lists, strings, associations, matrices, and functions that are given other functions.
+//!
+//! Functions that move elements take them as `Val`s and give each one back with what it alone depends on. Functions that
+//! look at all elements depend on all of them.
+pub(crate) mod assoc;
+mod func;
+mod lists;
+mod matrix;
+mod numbers;
+mod order;
+pub(crate) mod part;
+mod regex;
+pub(crate) mod seq;
+mod strings;
+
+use crate::registry::{attr::*, f, Function, Imp, Out, Package};
+use crate::Stop;
 use quod_expr::Expr;
 
 type R = Result<Out, Stop>;
 
-pub const PACKAGE: Package = Package { name: "data", version: env!("CARGO_PKG_VERSION"), functions: FUNCTIONS, prelude: "" };
+pub const PACKAGE: Package = Package { name: "data", version: env!("CARGO_PKG_VERSION"), functions: &ALL, prelude: "" };
+
+const TABLES: &[&[Function]] = &[FUNCTIONS, assoc::FUNCTIONS, func::FUNCTIONS, lists::FUNCTIONS, matrix::FUNCTIONS, numbers::FUNCTIONS, order::FUNCTIONS, strings::FUNCTIONS];
+const fn count() -> usize {
+    let (mut n, mut t) = (0, 0);
+    while t < TABLES.len() {
+        n += TABLES[t].len();
+        t += 1;
+    }
+    n
+}
+/// All tables in one. A call of one of these functions that has no value yet may stand for anything, a list for example.
+const ALL: [Function; count()] = {
+    let mut all = [FUNCTIONS[0]; count()];
+    let (mut n, mut t) = (0, 0);
+    while t < TABLES.len() {
+        let mut k = 0;
+        while k < TABLES[t].len() {
+            let f = TABLES[t][k];
+            all[n] = if matches!(f.imp, Imp::Inert) { f } else { f.attrs(STANDS) };
+            n += 1;
+            k += 1;
+        }
+        t += 1;
+    }
+    all
+};
 
 const FUNCTIONS: &[Function] = &[
-    later("AppendTo", "AppendTo[l, e] puts e at the end of l"),
-    later("PrependTo", "PrependTo[l, e] puts e in front of l"),
+    f("AppendTo", "AppendTo[l, e] puts e at the end of l").attrs(HOLD_FIRST | ACTS).args(2, 2).core(),
+    f("PrependTo", "PrependTo[l, e] puts e in front of l").attrs(HOLD_FIRST | ACTS).args(2, 2).core(),
+    f("AssociateTo", "AssociateTo[as, k -> v] gives the key k the value v").attrs(HOLD_FIRST | ACTS).args(2, 2).core(),
+    f("KeyDropFrom", "KeyDropFrom[as, k] takes the key k out of as").attrs(HOLD_FIRST | ACTS).args(2, 2).core(),
     f("List", "{a, b, ...} is a list"),
-    f("Length", "the number of elements").args(1, 1).parts(length),
-    f("Range", "{1, ..., n}").args(1, 1).run(Exact, |cx, a| match a[0].as_i64() {
-        Some(n) => {
-            let _room = cx.reserve((n.max(0) as u64).saturating_mul(8))?;
-            cx.spend(n.max(0) as u64)?;
-            Ok(Out::Done(Expr::ints((1..=n).collect())))
-        }
-        None => Ok(Out::Same),
-    }),
-    f("Part", "e[[i]]").args(1, usize::MAX).parts(part),
-    f("Map", "Map[f, e] applies f to each element").args(2, 2).parts(map),
-    f("Nest", "Nest[f, x, n] applies f n times").attrs(GENERIC).args(3, 3).run(Exact, |cx, a| match a[2].as_i64() {
-        Some(n) if n < 0 => cx.refuse(Kind::Input, format!("Nest cannot apply a function {n} times")),
-        Some(n) => nest(cx, a[0].clone(), a[1].clone(), n),
-        None => Ok(Out::Same),
-    }).examples(&[("Nest[#^2&,3,2]", "81")]),
-    f("Fold", "Fold[f, x, list]").args(3, 3).run(Exact, |cx, a| {
-        if cx.is_open(&a[2]) {
+    f("Span", "a ;; b are the positions from a to b"),
+    f("UpTo", "UpTo[n] is n, or less if there are fewer"),
+    f("Length", "the number of elements").args(1, 1).parts(|cx, a| {
+        if cx.is_open(a[0].expr()) {
             return Ok(Out::Same);
         }
-        if a[2].is_atom() {
-            return cx.refuse(Kind::Input, format!("Fold needs a list, and {} is not one", a[2].text(60).0));
-        }
-        fold(a[0].clone(), a[1].clone(), a[2].clone(), 0)
-    }).examples(&[("Fold[Plus,0,{1,2,3}]", "6")]),
+        // The elements of a list do not matter.
+        cx.owes(&a[0].prov().level().firm());
+        Ok(Out::Done(Expr::from(a[0].len() as i64)))
+    }).examples(&[("Length[{a,b}]", "2")]),
+    f("Part", "e[[i]] is part i of e; e[[i, j]], e[[i ;; j]] and e[[All, j]] work too").args(1, usize::MAX).parts(part::part).examples(&[("{a,b,c}[[2]]", "b"), ("{a,b,c}[[2;;3]]", "{b,c}")]),
+    f("Extract", "Extract[e, {i, j}] is e[[i, j]]; a list of positions gives a list").args(2, 3).parts(part::extract).examples(&[("Extract[{{a,b},c},{1,2}]", "b"), ("Extract[{a,b,c},{{1},{3}}]", "{a,c}")]),
+    f("Take", "Take[l, n] is the first n elements; -n means the last").args(2, usize::MAX).parts(part::take).examples(&[("Take[{a,b,c},2]", "{a,b}"), ("Take[{a,b,c},-1]", "{c}")]),
+    f("Drop", "Drop[l, n] is l without its first n elements").args(2, usize::MAX).parts(part::drop_).examples(&[("Drop[{a,b,c},1]", "{b,c}")]),
+    f("First", "the first element").args(1, 2).parts(|cx, a| part::end_of(cx, a, false)).examples(&[("First[{a,b}]", "a"), ("First[{},x]", "x")]),
+    f("Last", "the last element").args(1, 2).parts(|cx, a| part::end_of(cx, a, true)).examples(&[("Last[{a,b}]", "b")]),
+    f("Most", "all but the last element").args(1, 1).parts(|cx, a| part::all_but_one(cx, a, false)).examples(&[("Most[{a,b,c}]", "{a,b}")]),
+    f("Rest", "all but the first element").args(1, 1).parts(|cx, a| part::all_but_one(cx, a, true)).examples(&[("Rest[{a,b,c}]", "{b,c}")]),
+    f("Append", "Append[l, e] is l with e at the end").attrs(OPERATOR_LAST).args(2, 2).parts(|cx, a| part::append(cx, a, false)).examples(&[("Append[{a,b},c]", "{a,b,c}")]),
+    f("Prepend", "Prepend[l, e] is l with e in front").attrs(OPERATOR_LAST).args(2, 2).parts(|cx, a| part::append(cx, a, true)).examples(&[("Prepend[{a,b},c]", "{c,a,b}")]),
+    f("Insert", "Insert[l, e, n] puts e at position n").args(3, 3).parts(part::insert).examples(&[("Insert[{a,b},x,2]", "{a,x,b}")]),
+    f("Delete", "Delete[l, n] takes out element n").attrs(OPERATOR_LAST).args(2, 2).parts(part::delete).examples(&[("Delete[{a,b,c},2]", "{a,c}")]),
+    f("ReplacePart", "ReplacePart[l, n -> e] puts e in the place of element n").attrs(OPERATOR_LAST).args(2, 2).parts(part::replace_part).examples(&[("ReplacePart[{a,b,c},2->x]", "{a,x,c}")]),
+    f("MapAt", "MapAt[f, l, n] applies f to element n").args(3, 3).parts(part::map_at).examples(&[("MapAt[f,{a,b,c},2]", "{a,f[b],c}")]),
 ];
-
-fn length(cx: &mut Cx, a: &[Val]) -> R {
-    let (e, p) = (a[0].expr(), a[0].prov());
-    if cx.is_open(e) {
-        return Ok(Out::Same);
-    }
-    // The elements of a list do not matter.
-    Ok(Out::Eval(guard(Expr::from(e.len() as i64), p.level().firm())))
-}
-fn part(cx: &mut Cx, a: &[Val]) -> R {
-    let (mut e, mut p) = (a[0].expr().clone(), a[0].prov().clone());
-    for i in &a[1..] {
-        let Some(k) = i.expr().as_i64().filter(|_| !cx.is_open(&e)) else { return Ok(Out::Same) };
-        let n = e.len() as i64;
-        let j = if k < 0 { n + k } else { k - 1 };
-        let Some(x) = usize::try_from(j).ok().and_then(|j| e.at(j)) else { return cx.refuse(Kind::Input, format!("Part {k} does not exist: there are {n}")) };
-        p = p.part(j as usize).and(&i.prov().whole());
-        e = x;
-    }
-    Ok(Out::Eval(guard(e, p)))
-}
-fn map(cx: &mut Cx, a: &[Val]) -> R {
-    let (g, e, p) = (guard(a[0].expr().clone(), a[0].prov().clone()), a[1].expr(), a[1].prov());
-    if cx.is_open(e) {
-        return Ok(Out::Same);
-    }
-    cx.spend(4 * e.len() as u64)?;
-    if e.is_atom() {
-        return Ok(Out::Eval(guard(e.clone(), p.clone())));
-    }
-    // How many elements there are may depend on something, and nothing says so if there are none.
-    let list = e.with_args((0..e.len()).map(|k| Expr::apply(g.clone(), vec![guard(e.at(k).unwrap(), p.part(k))])).collect());
-    Ok(Out::Eval(guard(list, p.level())))
-}
-struct Nest(Expr, i64);
-impl Resume for Nest {
-    fn resume(self: Box<Self>, cx: &mut Cx, v: Expr) -> R {
-        nest(cx, self.0, v, self.1 - 1)
-    }
-    fn looks(&self) -> bool {
-        false
-    }
-}
-fn nest(_: &mut Cx, f: Expr, x: Expr, n: i64) -> R {
-    if n <= 0 { Ok(Out::Done(x)) } else { Ok(Out::Then(Expr::apply(f.clone(), vec![x]), Box::new(Nest(f, n)))) }
-}
-struct Fold(Expr, Expr, usize);
-impl Resume for Fold {
-    fn resume(self: Box<Self>, _: &mut Cx, v: Expr) -> R {
-        fold(self.0, v, self.1, self.2 + 1)
-    }
-}
-fn fold(f: Expr, x: Expr, l: Expr, k: usize) -> R {
-    match l.at(k) {
-        None => Ok(Out::Done(x)),
-        Some(y) => Ok(Out::Then(Expr::apply(f.clone(), vec![x, y]), Box::new(Fold(f, l, k)))),
-    }
-}
