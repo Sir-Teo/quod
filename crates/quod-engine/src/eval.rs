@@ -1264,6 +1264,10 @@ fn table() -> &'static HashMap<&'static str, (u8, u8, Kind)> {
     static T: std::sync::OnceLock<HashMap<&'static str, (u8, u8, Kind)>> = std::sync::OnceLock::new();
     T.get_or_init(|| BUILTINS.iter().flat_map(|&(ns, lo, hi, k)| ns.split(' ').map(move |n| (n, (lo, hi, k)))).collect())
 }
+/// The names in the table.
+pub fn builtins() -> impl Iterator<Item = &'static str> {
+    BUILTINS.iter().flat_map(|b| b.0.split(' '))
+}
 /// The table entry of a built-in name: (fewest arguments, most arguments, kind).
 pub fn builtin_info(name: &str) -> Option<(u8, u8, Kind)> {
     table().get(name).copied()

@@ -217,6 +217,7 @@ pub fn eval(e: &Expr, env: &[(Expr, C)]) -> Option<C> {
         "Erf" if real => c(erf(x.re), 0.0),
         "Gamma" if real => c(gamma(x.re), 0.0),
         "Factorial" if real => c(gamma(x.re + 1.0), 0.0),
+        "Cbrt" if real => c(x.re.cbrt(), 0.0),
         "Sign" if real => c(if x.re == 0.0 { 0.0 } else { x.re.signum() }, 0.0),
         "Floor" if real => c(x.re.floor(), 0.0),
         "Ceiling" if real => c(x.re.ceil(), 0.0),
@@ -327,7 +328,7 @@ pub fn complex_expr(v: C) -> Expr {
 pub fn supported_at_all(e: &Expr) -> bool {
     !e.any(&mut |t| {
         t.head_name().is_some_and(|h| {
-            !supported(h) && !matches!(h, "Plus" | "Times" | "Power" | "If" | "Max" | "Min" | "Mod" | "Binomial" | "Gamma" | "Factorial" | "Sign" | "Floor" | "Ceiling"
+            !supported(h) && !matches!(h, "Plus" | "Times" | "Power" | "If" | "Max" | "Min" | "Mod" | "Binomial" | "Gamma" | "Factorial" | "Sign" | "Cbrt" | "Floor" | "Ceiling"
                 | "Round" | "Re" | "Im" | "Conjugate" | "Less" | "LessEqual" | "Greater" | "GreaterEqual" | "And" | "Or" | "Not")
         })
     })

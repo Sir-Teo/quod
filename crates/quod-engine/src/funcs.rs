@@ -17,11 +17,12 @@ pub fn apply(name: &str, a: Vec<Expr>) -> Expr {
         ("Sqrt", 1) => return sqrt(&a[0]),
         ("Exp", 1) => return exp(&a[0]),
         ("Cbrt", 1) => {
-            // Real cube root, unlike x^(1/3) on the principal branch
-            if numeric::sign_real(&a[0]) == Some(-1) {
-                return neg(&power(&neg(&a[0]), &q(1, 3)));
-            }
-            return power(&a[0], &q(1, 3));
+            // The real cube root. For negative numbers x^(1/3) is another number, so an unknown sign leaves it standing.
+            return match numeric::sign_real(&a[0]) {
+                Some(-1) => neg(&power(&neg(&a[0]), &q(1, 3))),
+                Some(_) => power(&a[0], &q(1, 3)),
+                None => Expr::call(name, a),
+            };
         }
         _ => {}
     }
