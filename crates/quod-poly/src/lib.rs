@@ -1,4 +1,5 @@
 //! Exact polynomial algebra over the rationals: arithmetic, GCD, factorization, Gröbner bases.
+#![forbid(unsafe_code)]
 mod factor;
 mod groebner;
 mod modp;

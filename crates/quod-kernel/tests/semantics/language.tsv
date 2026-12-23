@@ -131,3 +131,17 @@ u26	3	1	Range[100]/.{x_,y___}:>x
 u27	3	{2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21}	Range[20]/.x_Integer:>x+1
 u28		{same, diff, same}	f[x_,x_]:=same;f[_,_]:=diff	{f[1,1],f[1,2],f[Range[3],{1,2,3}]}
 mem1		REFUSED	Table[0,{10^10}];1
+throw1		REFUSED	1+Throw[5]
+throw2		5	1+Catch[Throw[4]]
+open1		{f[u],False}	f[x_]:=2/;x>3	r=f[u]	{r,EvenQ[r]}
+open2		{Indeterminate,True,2}	f[x_]:=2/;x>3	r=EvenQ[f[u]]	s=f[u]	u=5	{r,EvenQ[f[u]],s}
+open3		{True,False}	r=EvenQ[If[u>3,2,1]]	u=5	s=r	u=1	{s,EvenQ[If[u>3,2,1]]}
+open4		True	r=If[u>3,2,1]===2	u=5	r
+lit1		{Indeterminate,1}	f[0]=1	f[x_]:=2*x	r=f[u]	u=0	{r,f[u]}
+lit2		{6,6}	f[0]=1	f[x_]:=2*x	r=f[u]	u=3	{r,f[u]}
+lit3		{Indeterminate,1}	f[{0,x_}]:=1	f[x_]:=2	r=f[{u,1}]	u=0	{r,f[{u,1}]}
+lit4		{Indeterminate,2}	f[Except[0]]:=1	f[x_]:=2	r=f[u]	u=0	{r,f[u]}
+lit5		Indeterminate	g[5]=1	g[x_]:=2	h[x_]:=5/;x>3	h[x_]:=7	r=g[h[u]]	u=4	r
+do1		3	s=0;Do[s=s+1,3];s
+and0		{True,False}	{And[],Or[]}
+relh		g[1,2]	g[ReleaseHold[Hold[1,2]]]

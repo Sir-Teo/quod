@@ -15,6 +15,7 @@
 //!
 //! When sources disagree, all are kept and the range covers them. The data and its
 //! licences are in `data/` (see `data/DATA-LICENSES.md`); the code is MIT.
+#![forbid(unsafe_code)]
 
 mod answer;
 mod ask;

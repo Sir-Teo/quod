@@ -10,6 +10,30 @@ fn sources(d: &Path, out: &mut Vec<PathBuf>) {
         }
     }
 }
+/// Every crate forbids `unsafe`. Those that need an exception have it in one file, and docs/FOUNDATION.md says why.
+#[test]
+fn unsafe_code_is_in_three_files() {
+    let crates = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+    let allowed = ["quod-notebook/src/wire.rs", "quod-numeric/src/x86.rs", "quod-wasm/src/wire.rs"];
+    let mut files = vec![];
+    sources(crates, &mut files);
+    let mut bad = vec![];
+    for f in files {
+        let name = f.strip_prefix(crates).unwrap().to_string_lossy().replace('\\', "/");
+        let text = std::fs::read_to_string(&f).unwrap();
+        // The roots of what a crate gives to others or to people; tests and examples are searched for the word.
+        let root = name.ends_with("/src/lib.rs") || name.ends_with("/src/main.rs") || name.contains("/src/bin/");
+        let own = allowed.iter().any(|a| a.split('/').next() == name.split('/').next());
+        if root && !text.contains(if own && name.ends_with("lib.rs") { "#![deny(unsafe_code)]" } else { "#![forbid(unsafe_code)]" }) {
+            bad.push(format!("{name} does not forbid it"));
+        }
+        let word = |l: &str| l.split(|c: char| !c.is_alphanumeric() && c != '_').any(|w| w == concat!("un", "safe") || w == "allow" && l.contains(concat!("un", "safe_code")));
+        if !allowed.contains(&name.as_str()) {
+            bad.extend(text.lines().enumerate().filter(|(_, l)| !l.trim_start().starts_with("//") && !l.contains('"') && word(l)).map(|(n, l)| format!("{name}:{}: {}", n + 1, l.trim())));
+        }
+    }
+    assert!(bad.is_empty(), "\n{}", bad.join("\n"));
+}
 /// A new kernel inside a function has none of the user's definitions, assumptions or limits, and forgets every
 /// condition: `cx.value` is the way. State that belongs to a thread makes a result depend on what ran before it.
 #[test]
@@ -26,7 +50,7 @@ fn no_second_kernel_and_no_hidden_state() {
         ("quod-reals/src/budget.rs", "the budget of one question, until it uses that of quod-num"),
         ("quod-reals/src/modp.rs", "a table of primes"),
         ("quod-sums/src/rf.rs", "the budget of one question, until it uses that of quod-num"),
-        ("quod-notebook/src/host.rs", "the one session of a page"),
+        ("quod-notebook/src/wire.rs", "the one session of a page"),
         ("quod-work/src/real.rs", "the budget of one report and signs already found, both reset when a report starts"),
     ];
     let mut files = vec![];

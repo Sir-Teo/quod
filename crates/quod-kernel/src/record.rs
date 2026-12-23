@@ -57,7 +57,7 @@ fn shown(p: &Prov, v: &Expr) -> Vec<Cond> {
     p.conds().iter().filter(|c| !open(c)).map(|c| Cond::new(c.pred.clone(), c.why)).filter(|c| seen.insert(c.clone())).collect()
 }
 /// `Record::show` cuts values that are longer than this many bytes, and says so.
-const SHOWN: usize = 1 << 20;
+const SHOWN: usize = 1 << 18;
 #[derive(Clone, Debug)]
 #[must_use]
 pub struct Record {
@@ -148,7 +148,7 @@ impl Record {
             }
         };
         let all = self.conditions();
-        let c = |w: &[Why]| -> Vec<String> { all.iter().filter(|c| w.contains(&c.why)).map(|c| c.pred.to_string()).collect() };
+        let c = |w: &[Why]| -> Vec<String> { all.iter().filter(|c| w.contains(&c.why)).map(|c| c.pred.text(SHOWN).0).collect() };
         for (label, v) in [("valid when", c(&[Why::Rewrite, Why::Assumed])), ("taking", c(&[Why::Default, Why::Undecided]))] {
             if !v.is_empty() {
                 s += &format!("\n  {label}  {}", v.join(",  "));

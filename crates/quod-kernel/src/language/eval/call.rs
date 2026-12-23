@@ -12,7 +12,7 @@ impl Kernel {
         let looks = matches!(imp, Imp::Run(..)) && f.attrs & (attr::NUMERIC | attr::GENERIC) == 0;
         if n < lo || n > hi {
             let want = if lo == hi { format!("{lo}") } else if hi == usize::MAX { format!("at least {lo}") } else { format!("{lo} to {hi}") };
-            return self.cx.refuse(Kind::Input, format!("{h} takes {want} argument{} but was given {n}", if want == "1" { "" } else { "s" }));
+            return self.cx.refuse(Kind::Input, format!("{h} takes {want} argument{} but was given {n}", if want == "1" || want == "at least 1" { "" } else { "s" }));
         }
         if self.vprov[base..].iter().any(|p| !p.is_none()) {
             // How often a function given as an argument runs may depend on the other arguments.

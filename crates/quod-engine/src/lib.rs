@@ -1,4 +1,5 @@
 //! Quod's mathematics engine.
+#![forbid(unsafe_code)]
 pub mod arith;
 pub mod diff;
 pub mod discrete;

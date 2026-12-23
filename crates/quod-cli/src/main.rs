@@ -1,4 +1,5 @@
 //! quod: ask one question, run a script, or start an interactive session.
+#![forbid(unsafe_code)]
 use quod_engine::answer::{answer, to_json, Answer, Grade};
 use quod_engine::diff::Step;
 use quod_engine::Engine;

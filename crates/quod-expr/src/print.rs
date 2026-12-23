@@ -200,7 +200,7 @@ fn write(e: &Expr, min: u32, out: &mut String, most: usize) {
         match j {
             Job::Text(t) => out.push_str(&t),
             Job::Expr(e, min) => {
-                let p = parts(&e, &mut now);
+                let p = parts(&e, &mut now, most);
                 if p < min {
                     out.push('(');
                     todo.push(text(")"));
@@ -210,8 +210,8 @@ fn write(e: &Expr, min: u32, out: &mut String, most: usize) {
         }
     }
 }
-/// Split one level of `e` into jobs. The result is its precedence: below what its place needs, it goes in brackets.
-fn parts(e: &Expr, o: &mut Vec<Job>) -> u32 {
+/// Split one level of `e` into jobs; of numbers longer than `most` only the beginning. The result is its precedence: below what its place needs, it goes in brackets.
+fn parts(e: &Expr, o: &mut Vec<Job>, most: usize) -> u32 {
     const ATOM: u32 = 1000;
     let seq = |a: &[Expr], o: &mut Vec<Job>| {
         for (i, x) in a.iter().enumerate() {
@@ -223,11 +223,11 @@ fn parts(e: &Expr, o: &mut Vec<Job>) -> u32 {
     };
     let (h, a) = match e.node() {
         Node::Int(n) => {
-            o.push(text(n.to_string()));
+            o.push(text(n.leading_text(most + 1)));
             return if n.is_neg() { 310 } else { ATOM };
         }
         Node::Rat(r) => {
-            o.push(text(r.to_string()));
+            o.push(text(if r.is_int() { r.num().leading_text(most + 1) } else { format!("{}/{}", r.num().leading_text(most + 1), r.den().leading_text(most + 1)) }));
             return if r.is_neg() { 310 } else { 400 };
         }
         Node::Real(x) => {

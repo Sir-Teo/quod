@@ -279,6 +279,46 @@ fn slopes_agree() {
     }
     assert!(n >= 4);
 }
+/// A machine 0 means that the value is 0. A function of the table that rounds something else to 0, or that cannot be checked
+/// because it has no `ball`, breaks everything that divides or compares.
+#[test]
+fn zero_means_zero() {
+    let r = Registry::new(&[]).unwrap();
+    let mut x: Vec<f64> = vec![0.0, -0.0, f64::MIN_POSITIVE, 5e-324, f64::MAX];
+    x.extend([1e-300, 1e-160, 1e-8, 0.5, 1.0, std::f64::consts::PI, 700.0, 740.0, 746.0, 1000.0, 1e17, 1e300]);
+    let x: Vec<f64> = x.iter().flat_map(|x| [*x, -x]).collect();
+    for f in r.all() {
+        for n in f.arity().0..=f.arity().1.min(2) {
+            let Some(g) = r.numeric(&quod_expr::Expr::sym(f.name()), n).filter(|_| n > 0) else { continue };
+            let rows = x.iter().flat_map(|a| if n == 1 { vec![vec![*a]] } else { x.iter().map(|b| vec![*a, *b]).collect() });
+            for a in rows {
+                let y = g.real(&a);
+                assert!(!y.is_subnormal(), "{}{a:?} is {y:e}, which has lost digits: give NaN", f.name());
+                if y == 0.0 {
+                    let b = g.ball(&a.iter().map(|x| quod_num::RealBall::f64(*x)).collect::<Vec<_>>());
+                    assert!(b.is_some_and(|b| b.is_zero()), "{}{a:?} is not known to be 0", f.name());
+                }
+            }
+        }
+    }
+}
+/// What was asked and is handed back is no answer, whatever was done before it and whatever kind of function it is.
+#[test]
+fn a_question_is_no_answer() {
+    let g = |s: &str| {
+        let mut k = session();
+        s.split('\n').fold(Grade::NoClaim, |_, s| k.input(s).unwrap().grade())
+    };
+    for s in [
+        "Sqrt[8]", "Range[x]", "Fold[f,0,x]", "Nest[f,x,n]", "1/x==0", "Assuming[x>=0,x>0]", "Assuming[x>=0,Sqrt[8]]", "a=1;Range[x]", "Module[{t=1},Range[x]]",
+        "y=Range[x]", "Block[{t},Length[x]]", "With[{t=n},Range[t]]", "If[u>3,2,1]", "EvenQ[If[u>3,2,1]]", "f[u]", "Map[f,x]", "x[[1]]", "Integrate[Sin[x],x]", "Throw[5]",
+    ] {
+        assert_eq!(g(s), Grade::NoClaim, "{s}");
+    }
+    for s in ["Sqrt[x^2]", "Sqrt[9]", "x+1+x", "(x^2)^3", "Range[3]", "Assuming[x>1,x>0]", "Length[{x}]", "f[t_]:=2*t\nf[u]"] {
+        assert_eq!(g(s), Grade::Exact, "{s}");
+    }
+}
 /// Ways in which a condition can leave a call other than as its ordinary result.
 #[test]
 fn conditions_survive_every_exit() {
@@ -395,6 +435,32 @@ fn undecided_conditions_are_said() {
         ("Do[If[u>i,Throw[i]],{i,2}]", "Null | taking !u > 1, !u > 2"),
         ("Function[t,0][If[u>3,Throw[1]]]", "0 | taking !u > 3"),
         ("f[n_]:=(b=n)/;n>3\nf[k];b", "b | taking !k > 3"),
+        // A call that is left open is silent. Whoever looks at it is told.
+        ("f[x_]:=2/;x>3\n{f[u],f[u]^2-1,g[f[u]]}", "{f[u],f[u]^2-1,g[f[u]]}"),
+        ("f[x_]:=2/;x>3\nEvenQ[f[u]]", "False | taking !u > 3"),
+        ("f[x_]:=2/;x>3\nf[u]===2", "False | taking !u > 3"),
+        ("f[x_]:=2/;x>3\n{Length[f[u]],f[u][[1]]}", "{1,u} | taking !u > 3"),
+        ("f[x_]:=2/;x>3\nLength[{f[u]}]", "1"),
+        ("f[x_]:=2/;x>3\n{f[u],EvenQ[f[u]]}", "{f[u],False} | taking !u > 3"),
+        ("f[x_]:=2/;x>3\ng[x_Integer]:=1\ng[x_]:=h[x]\ng[f[u]]", "h[f[u]] | taking !u > 3"),
+        ("f[x_]:=2/;x>3\nDo[r=EvenQ[f[u]],{2}]\nr", "False | taking !u > 3"),
+        ("f[x_]:=2/;x>3\nf[u]/.f[u]->7", "7 | taking !u > 3"),
+        ("f[x_]:=2/;x>3\nf[u]/.u->5", "2"),
+        ("f[x_]:=2/;x>3\ng[y_]=f[y]\n{g[u],EvenQ[g[u]]}", "{f[u],False} | taking !u > 3"),
+        ("{If[u>3,2,1]}==={2}", "False | taking !u > 3, u > 3"),
+        // A number in a pattern against a name without a value.
+        ("f[0]=1\nf[x_]:=2 x\nf[u]", "2*u | taking u != 0"),
+        ("f[0]=1\nf[x_]:=2 x\n{f[1],f[Pi]}", "{2,2*Pi}"),
+        ("f[0]=1\nf[u]", "f[u]"),
+        ("f[0]=1\nf[x_]:=2 x\nAssuming[u>0,f[u]]", "2*u | valid when u > 0"),
+        ("f[0,1]=1\nf[x_,y_]:=2\nf[u,v]", "2 | taking u != 0 || v != 1"),
+        ("f[0,x_]:=1\nf[x_,y_]:=2\nf[1,u]", "2"),
+        ("f[{a___,0,b___}]:=1\nf[x_]:=2\nf[{u,v}]", "2 | taking u != 0, v != 0"),
+        ("f[Except[0]]:=1\nf[x_]:=2\nf[u]", "1 | taking u != 0"),
+        ("f[0]:=(s=1)\nf[x_]:=2\nf[u];s", "s | taking u != 0"),
+        ("g[5]=1\ng[x_]:=2\nh[x_]:=5/;x>3\nh[x_]:=7\ng[h[u]]", "2 | taking !u > 3"),
+        // The kind of a name is its kind, as in every pattern.
+        ("d[x_,x_]:=1\nd[_,_]:=2\nd[u,v]", "2"),
         // Nothing is said where nothing depends on it.
         ("f[x_]:=If[x>3,1,2]\nf[a];5", "5"),
         ("If[u>3,b=1];5", "5"),

@@ -1,4 +1,5 @@
 //! quod-nb: convert, run and pack notebooks from the command line.
+#![forbid(unsafe_code)]
 use quod_notebook::engine::{reader, QuodEngine};
 use quod_notebook::{export, import, pack, write, Action, Evaluator, Notebook, Outputs, Reply, Session};
 use std::path::Path;

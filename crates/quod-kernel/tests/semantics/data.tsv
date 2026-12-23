@@ -41,3 +41,11 @@ p1	4	{{1}, {3}}	Position[{a,b,a},a]
 p2		1000000	Range[10^6][[-1]]
 big1		10000000	Length[Range[10^7]]
 mem4		REFUSED	l={1};While[True,l=Join[l,l]]
+table1		{7,7,7}	Table[7,3]
+nestneg		REFUSED	Nest[f,x,-1]
+foldatom		f[f[0,1],2]	r=Fold[f,0,x]	x={1,2}	r
+foldnum		REFUSED	Fold[f,0,5]
+foldnone		0	Fold[f,0,{}]
+mapname		{f[1],f[2]}	r=Map[f,x]	x={1,2}	r
+lenname		2	r=Length[x]	x={1,2}	r
+partname		2	r=x[[2]]	x={1,2}	r

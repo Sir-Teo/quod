@@ -379,8 +379,8 @@ pub fn power(cx: &mut Cx, b: &Expr, x: &Expr) -> Result<Option<Expr>, Stop> {
 pub fn compare(cx: &mut Cx, a: &Expr, b: &Expr) -> Option<Ordering> {
     match (num(a)?, num(b)?) {
         (Num::Exact(x), Num::Exact(y)) => {
-            cx.spend(Int::mul_cost(x.num().bits().max(y.num().bits()) as u64, x.den().bits().max(y.den().bits()) as u64)).ok()?;
-            Some(x.cmp(&y))
+            // Without the budget for it nothing is known.
+            Some(x.num().try_mul(y.den())?.cmp(&y.num().try_mul(x.den())?))
         }
         (x, y) => {
             cx.machine();

@@ -14,6 +14,7 @@
 //!
 //! Conventions follow Mathematica, including the side from which branch cuts are continuous. Where
 //! they are disputed (`Zeta[s, a]` with a <= 0, 0^0) the answer is a refusal.
+#![forbid(unsafe_code)]
 // Constants such as 3.1416 are deliberate upper bounds.
 #![allow(clippy::approx_constant)]
 mod bessel;

@@ -7,6 +7,7 @@
 //! - [`pack`]: one HTML file that carries the notebook, its editor and the engine
 //!
 //! No threads, files or clocks: everything here also runs in a browser.
+#![deny(unsafe_code)]
 pub mod analyse;
 pub mod builtins;
 pub mod code;
@@ -16,6 +17,8 @@ pub mod export;
 pub mod format;
 mod guard;
 pub mod host;
+#[cfg(feature = "host")]
+mod wire;
 pub mod import;
 pub mod json;
 pub mod mathematica;

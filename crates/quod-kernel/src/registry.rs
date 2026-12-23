@@ -190,6 +190,10 @@ impl Function {
     pub(crate) fn takes(&self, n: usize) -> bool {
         self.arity.0 <= n && n <= self.arity.1
     }
+    /// It has a meaning and no rule, like `Rule` or `Blank`: calls always stand for themselves.
+    pub fn is_inert(&self) -> bool {
+        matches!(self.imp, Imp::Inert)
+    }
     pub fn arity(&self) -> (usize, usize) {
         self.arity
     }

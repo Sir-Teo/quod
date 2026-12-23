@@ -13,6 +13,7 @@
 //!
 //! The mathematics can be used without the language: [`date`], [`stats`], [`dist`], [`chance`],
 //! [`special`] (rigorous gamma, beta and normal functions) and [`finance`].
+#![forbid(unsafe_code)]
 mod ask_chance;
 mod ask_date;
 mod ask_dist;

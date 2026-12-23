@@ -25,7 +25,7 @@ impl Rat {
             return Some(Rat::new(n, d));
         }
         let g = n.try_gcd(&d)?;
-        let (n, d) = (n.over(&g), d.over(&g));
+        let (n, d) = (n.over(&g)?, d.over(&g)?);
         Some(if d.is_neg() { Rat { n: -n, d: -d } } else { Rat { n, d } })
     }
     pub fn try_add(&self, o: &Rat) -> Option<Rat> {
@@ -34,14 +34,14 @@ impl Rat {
         }
         // Both are in lowest terms, so only a common factor of the denominators can cancel. It is often small.
         let g = self.d.try_gcd(&o.d)?;
-        let (a, b) = (self.d.over(&g), o.d.over(&g));
+        let (a, b) = (self.d.over(&g)?, o.d.over(&g)?);
         let n = self.n.try_mul(&b)? + o.n.try_mul(&a)?;
         let h = n.try_gcd(&g)?;
-        Some(Rat { n: n.over(&h), d: a.try_mul(&o.d.over(&h))? })
+        Some(Rat { n: n.over(&h)?, d: a.try_mul(&o.d.over(&h)?)? })
     }
     pub fn try_mul(&self, o: &Rat) -> Option<Rat> {
         let (g, h) = (self.n.try_gcd(&o.d)?, o.n.try_gcd(&self.d)?);
-        Some(Rat { n: self.n.over(&g).try_mul(&o.n.over(&h))?, d: self.d.over(&h).try_mul(&o.d.over(&g))? })
+        Some(Rat { n: self.n.over(&g)?.try_mul(&o.n.over(&h)?)?, d: self.d.over(&h)?.try_mul(&o.d.over(&g)?)? })
     }
     /// Not for a negative power of 0.
     pub fn try_pow(&self, e: i64) -> Option<Rat> {
