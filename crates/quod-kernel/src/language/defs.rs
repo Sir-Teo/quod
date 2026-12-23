@@ -32,12 +32,32 @@ pub(crate) struct Rule {
     pub prov: Prov,
     /// Definitions that are equally specific are tried in this order.
     pub age: u64,
+    /// The right side may turn out not to apply: see `lower::late`.
+    pub late: bool,
+    /// Both sides as they were written.
+    pub shown: (Expr, Expr),
+}
+/// Definitions without pattern variables, by the hash of the call. Memoised values live here.
+pub(crate) type Lits = HashMap<u64, Vec<(Expr, Expr, Prov)>>;
+/// What few symbols have.
+#[derive(Clone, Default)]
+pub(crate) struct More {
+    /// For calls with this symbol, or a call of it, among the arguments.
+    pub up: Arc<Vec<Arc<Rule>>>,
+    /// For `f[a][b]`.
+    pub sub: Arc<Vec<Arc<Rule>>>,
+    pub sub_lit: Lits,
+    /// `Options[f]`, a list of rules.
+    pub options: Option<(Expr, Prov)>,
+    /// `Default[f]`, `Default[f, i]`, `Default[f, i, n]`, by the numbers.
+    pub default: Vec<(Vec<usize>, Expr)>,
+    /// `f::name`
+    pub texts: Vec<(Expr, Expr)>,
 }
 #[derive(Clone, Default)]
 pub(crate) struct SymDef {
     pub own: Option<(Expr, Prov)>,
-    /// Definitions without pattern variables, by the hash of the call. Memoised values live here.
-    pub lit: HashMap<u64, Vec<(Expr, Expr, Prov)>>,
+    pub lit: Lits,
     /// Shared with the calls that are trying them, which are not disturbed by new definitions.
     pub down: Arc<Vec<Arc<Rule>>>,
     pub attrs: Option<u32>,
@@ -46,14 +66,27 @@ pub(crate) struct SymDef {
     /// As long as this holds, no definition was made that would leave the place where the name is used, by `Throw` or the
     /// like. What comes after such a place depends on it, whatever becomes of the value.
     pub stays: Prov,
+    pub more: Option<Arc<More>>,
 }
 impl SymDef {
+    pub fn more(&mut self) -> &mut More {
+        Arc::make_mut(self.more.get_or_insert_with(Default::default))
+    }
+    pub fn rules(&self) -> impl Iterator<Item = &Arc<Rule>> {
+        self.down.iter().chain(self.more.iter().flat_map(|m| m.up.iter().chain(m.sub.iter())))
+    }
+    /// Everything that may be evaluated because the symbol is mentioned.
+    pub fn bodies(&self) -> impl Iterator<Item = &Expr> {
+        let lits = self.lit.values().chain(self.more.iter().flat_map(|m| m.sub_lit.values())).flatten().map(|l| &l.1);
+        let rules = self.rules().flat_map(|r| std::iter::once(&r.rhs).chain(&r.cond).chain(r.prog.impure.then_some(&r.lhs)));
+        self.own.iter().map(|o| &o.0).chain(lits).chain(rules).chain(self.more.iter().flat_map(|m| m.options.iter()).map(|o| &o.0))
+    }
     /// Does `s`, whose definitions these are, stand for anything but itself?
     pub fn has_value(&self, s: Sym) -> bool {
         self.own.as_ref().is_some_and(|o| o.0.as_sym() != Some(s))
     }
     pub fn has_rules(&self) -> bool {
-        !self.lit.is_empty() || !self.down.is_empty()
+        !self.lit.is_empty() || !self.down.is_empty() || self.more.as_ref().is_some_and(|m| !m.up.is_empty() || !m.sub.is_empty() || !m.sub_lit.is_empty())
     }
 }
 
@@ -76,10 +109,14 @@ pub(crate) struct Defs {
     changed: [u64; 64],
     all: u64,
     pub impure: u64,
+    /// Buckets of the symbols that have definitions for calls they are arguments of.
+    pub ups: u64,
+    /// Raised when what patterns mean may have changed.
+    pub meaning: u64,
 }
 impl Defs {
     pub fn new() -> Defs {
-        Defs { syms: vec![], temps: HashMap::new(), session: SESSIONS.fetch_add(1, Ordering::Relaxed), parent: (0, 0), version: 1, changed: [0; 64], all: 0, impure: 0 }
+        Defs { syms: vec![], temps: HashMap::new(), session: SESSIONS.fetch_add(1, Ordering::Relaxed), parent: (0, 0), version: 1, changed: [0; 64], all: 0, impure: 0, ups: 0, meaning: 0 }
     }
     pub fn fork(&self) -> Defs {
         Defs { session: SESSIONS.fetch_add(1, Ordering::Relaxed), parent: (self.session, self.version), ..self.clone() }
@@ -129,6 +166,11 @@ impl Defs {
     }
     pub fn drop_temps(&mut self, first: u32, n: u32) {
         (first..first + n).for_each(|k| drop(self.temps.remove(&k)));
+    }
+    /// Every symbol that has a definition, in no order that means anything.
+    pub fn symbols(&self) -> Vec<Sym> {
+        let chunk = |k: &usize| self.syms[k / (CHUNK * CHUNK)].as_ref().is_some_and(|p| p[k / CHUNK % CHUNK].as_ref().is_some_and(|c| c[k % CHUNK].is_some()));
+        (0..self.syms.len() * CHUNK * CHUNK).filter(chunk).filter_map(Sym::by_id).collect()
     }
     pub fn temporaries(&self) -> usize {
         self.temps.len()

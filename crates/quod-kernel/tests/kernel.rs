@@ -26,7 +26,7 @@ fn table_examples() {
         }
         assert!(!f.usage().is_empty());
     }
-    assert_eq!(r.complete("whi"), ["While"]);
+    assert_eq!(r.complete("whi"), ["Which", "While"]);
 }
 #[test]
 fn definitions() {
@@ -353,13 +353,17 @@ fn abandoned_rounds_leave_nothing_behind() {
     ]);
 }
 #[test]
-fn ranges_are_whole_numbers_or_refused() {
+fn the_number_of_steps_is_known_or_the_range_is_refused() {
     all(&[
         ("Table[i,{i,-3,3,2}]", "{-3,-1,1,3}"),
         ("Table[i,{i,3,1}]", "{}"),
-        ("Table[i,{i,1/2,3}]", "The range {i, 1/2, 3} is not made of whole numbers"),
-        ("Table[i,{i,n,3}]", "The range {i, n, 3} is not made of whole numbers"),
-        ("Sum[i,{i,n}]", "The range {i, n} is not made of whole numbers"),
+        ("Table[i,{i,1/2,3}]", "{1/2,3/2,5/2}"),
+        ("Table[i,{i,n,n+2}]", "{n,n+1,n+2}"),
+        ("Table[i,{i,0,1,0.25}]", "{0.,0.25,0.5,0.75,1.}"),
+        ("Table[i,{i,0,0.3,0.1}][[4]]>0.3-0.001", "True"),
+        ("Table[i,{i,5,1,-2}]", "{5,3,1}"),
+        ("Table[i,{i,n,3}]", "The number of steps in the range {i, n, 3} is not known"),
+        ("Sum[i,{i,n}]", "The number of steps in the range {i, n} is not known"),
         ("Do[1,{i,1,5,0}]", "The range {i, 1, 5, 0} never moves on, because its step is 0"),
     ]);
 }
@@ -391,8 +395,14 @@ fn a_condition_may_choose_among_matches() {
 #[test]
 fn what_cannot_be_done_is_refused() {
     for (s, kind) in [
-        ("3=5", Kind::Input), ("f[x_]:=(x=5);f[3]", Kind::Input), ("{a,b}={1,2}", Kind::Input), ("{1,2}+{1,2,3}", Kind::Input), ("Integrate[2,3]", Kind::Input),
-        ("Clear[f]", Kind::Unsupported), ("s=0;s+=1", Kind::Unsupported), ("Function[x,Hold[x],HoldAll][1+1]", Kind::Unsupported),
+        ("3=5", Kind::Input), ("f[x_]:=(x=5);f[3]", Kind::Input), ("{a,b}={1,2,3}", Kind::Input), ("{a,b}=5", Kind::Input), ("{1,2}+{1,2,3}", Kind::Input), ("Integrate[2,3]", Kind::Input),
+        ("s+=1", Kind::Input), ("s++", Kind::Input), ("f[1]++", Kind::Input), ("Pi++", Kind::Input), ("Clear[Sin]", Kind::Input), ("Clear[f[x]]", Kind::Input),
+        ("SetAttributes[Plus,HoldAll]", Kind::Input), ("SetAttributes[f,Green]", Kind::Input), ("SetAttributes[f,NHoldAll]", Kind::Unsupported),
+        ("Protect[f];f[x_]:=1", Kind::Input), ("Protect[f];f=1", Kind::Input), ("Protect[f];Clear[f]", Kind::Input), ("SetAttributes[f,Locked];SetAttributes[f,Flat]", Kind::Input),
+        ("x/:f[g[y]]=1", Kind::Input), ("f[1,2]^=3", Kind::Input), ("x^=3", Kind::Input), ("g/:If[g[1],2,3]=1", Kind::Unsupported),
+        ("Function[x,Hold[x],Flat][1+1]", Kind::Unsupported), ("Which[a>1]", Kind::Input), ("Switch[1,2]", Kind::Input), ("Switch[1,2,3,4]", Kind::Input),
+        ("1/.{x->1,2}", Kind::Input), ("Cases[{1},_,x]", Kind::Input), ("Throw[1,a]", Kind::Input), ("Catch[Throw[1],a]", Kind::Input),
+        ("Return[1,Module]", Kind::Input), ("Options[f]=3", Kind::Input), ("f[OptionsPattern[]]:=OptionValue[a];f[]", Kind::Input), ("With[{2},3]", Kind::Input), ("Module[x,3]", Kind::Input),
     ] {
         assert_eq!(session().input(s).unwrap().value().unwrap_err().kind, kind, "{s}");
     }

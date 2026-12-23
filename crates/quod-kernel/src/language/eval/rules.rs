@@ -1,22 +1,58 @@
 //! Which rule applies to a call, and running its right side.
 use super::*;
+use crate::language::defs::Lits;
 
 impl Kernel {
+    /// Definitions that the arguments bring with them, in the order of the arguments.
+    pub(super) fn ups(&self, base: usize) -> Option<Rules> {
+        let mut seen: Vec<Sym> = vec![];
+        let mut all: Option<Rules> = None;
+        for x in self.vals[base..].iter().filter(|x| x.bloom() & self.defs.ups != 0) {
+            let Some(s) = x.as_sym().or_else(|| if x.is_atom() { None } else { define::base_of(x) }).filter(|s| !seen.contains(s)) else { continue };
+            seen.push(s);
+            let Some(m) = self.defs.get(s).and_then(|d| d.more.as_ref()).filter(|m| !m.up.is_empty()) else { continue };
+            all = Some(match all {
+                None => m.up.clone(),
+                Some(v) => Arc::new(v.iter().chain(m.up.iter()).cloned().collect()),
+            });
+        }
+        all
+    }
+    fn lits(&self, e: &Expr) -> Option<&Lits> {
+        let l = match e.head().as_sym() {
+            Some(h) => &self.defs.get(h)?.lit,
+            None => &self.defs.get(define::base_of(e)?)?.more.as_ref()?.sub_lit,
+        };
+        Some(l).filter(|l| !l.is_empty())
+    }
+    /// The definitions kept with the function itself, after those of the arguments did not apply.
+    pub(super) fn below(&mut self, e: Expr, base: u32, ver: u64, look: Prov, doubt: Prov, acts: bool) -> R<Act> {
+        let (own, stage) = match e.head().as_sym() {
+            Some(h) => (self.defs.get(h).map(|d| d.down.clone()), Stage::Down),
+            None => (define::base_of(&e).and_then(|h| self.defs.get(h)?.more.as_ref()).map(|m| m.sub.clone()), Stage::Sub),
+        };
+        let mut t = Trial { e, rules: own.unwrap_or_default(), stage, k: 0, prev: 0, base, ver, look, doubt, acts };
+        if let Some(r) = self.literal(&mut t)? {
+            return Ok(r);
+        }
+        self.rules(t)
+    }
     /// A definition for exactly this call. If there is none, `t` is told what that depends on.
-    pub(super) fn literal(&mut self, h: Sym, t: &mut Trial) -> R<Option<Act>> {
+    pub(super) fn literal(&mut self, t: &mut Trial) -> R<Option<Act>> {
         let base = t.base as usize;
-        let Some(d) = self.defs.get(h).filter(|d| !d.lit.is_empty()) else { return Ok(None) };
-        let a = &self.vals[base..];
-        let Some((_, v, p)) = d.lit.get(&call_hash(&Expr::symbol(h), a)).and_then(|v| v.iter().find(|x| x.0.args() == a)) else {
+        let Some(lits) = self.lits(&t.e) else { return Ok(None) };
+        let (h, a) = (t.e.head(), &self.vals[base..]);
+        let Some((_, v, p)) = lits.get(&call_hash(h, a)).and_then(|v| v.iter().find(|x| x.0.args() == a && x.0.head() == h)) else {
             // Other values of the arguments might have found one.
             self.vprov[base..].iter().filter(|p| !p.is_none()).for_each(|p| t.look.join(&p.whole()));
             if a.iter().any(|x| self.unknown(x)) {
-                let all: Vec<(Expr, Expr)> = d.lit.values().flatten().map(|x| (x.0.clone(), x.1.clone())).collect();
-                for (l, rhs) in all {
+                let all: Vec<(Expr, Expr)> = lits.values().flatten().map(|x| (x.0.clone(), x.1.clone())).collect();
+                let head = t.e.head().clone();
+                for (l, rhs) in all.into_iter().filter(|x| *x.0.head() == head) {
                     self.cx.spend(8 * l.len() as u64)?;
                     let a = &self.vals[base..];
                     if let Some(p) = (l.len() == a.len()).then(|| self.apart(l.args().iter().zip(a))).flatten() {
-                        self.assume_apart(p, t);
+                        self.assume_apart(p, &mut t.look, &mut t.doubt);
                         self.passed(&rhs, t);
                     }
                 }
@@ -24,8 +60,9 @@ impl Kernel {
             return Ok(None);
         };
         let (v, p) = (v.clone(), p.clone());
+        self.believe(t);
         // That this rule applies depended on what the arguments are.
-        let look = self.drop_args(base).firm();
+        let look = self.drop_args(base).firm().and(&t.look);
         if look.is_none() && p.is_none() && self.defs.ready(&v) {
             return Ok(Some(self.ret(v, p)));
         }
@@ -38,7 +75,7 @@ impl Kernel {
     }
     /// These parts of a pattern and of a call have to be the same for a rule to apply. `None`: they are not, or they
     /// are. Otherwise that depends on names standing where the pattern has a number, and this says when it does not apply.
-    fn apart<'a>(&self, pairs: impl Iterator<Item = (&'a Expr, &'a Expr)>) -> Option<Expr> {
+    pub(super) fn apart<'a>(&self, pairs: impl Iterator<Item = (&'a Expr, &'a Expr)>) -> Option<Expr> {
         let mut v = vec![];
         for (l, x) in pairs.filter(|(l, x)| l != x) {
             if !l.is_number() || !self.unknown(x) {
@@ -49,17 +86,16 @@ impl Kernel {
         if v.len() > 1 { Some(Expr::of(sym::OR, v)) } else { v.pop() }
     }
     /// A rule is passed over, which is right where `p` holds.
-    fn assume_apart(&mut self, p: Expr, t: &mut Trial) {
+    pub(super) fn assume_apart(&mut self, p: Expr, look: &mut Prov, doubt: &mut Prov) {
         match self.cx.facts.decide(&p) {
-            Truth::Yes(f) => f.used().iter().for_each(|c| t.look.join(&Prov::cond(c.pred.clone(), c.why))),
-            _ => t.doubt.join(&Prov::cond(p, Why::Undecided)),
+            Truth::Yes(f) => f.used().iter().for_each(|c| look.join(&Prov::cond(c.pred.clone(), c.why))),
+            _ => doubt.join(&Prov::cond(p, Why::Undecided)),
         }
     }
     /// A pattern did not match, and compared a number with a name on the way: say what would have made it match.
-    fn nearly(&mut self, t: &mut Trial) -> R<()> {
-        let call = Expr::apply(t.e.head().clone(), self.vals[t.base as usize..].to_vec());
+    pub(super) fn nearly(&mut self, prog: &Arc<Prog>, call: &Expr, part: bool, look: &mut Prov, doubt: &mut Prov) -> R<()> {
         let mut m = Matcher::default();
-        m.start(&t.rules[t.k - 1].prog, &call);
+        m.start(prog, call, part);
         m.lenient = true;
         let mut ev = m.run();
         loop {
@@ -69,7 +105,7 @@ impl Kernel {
                 Ev::Ask(_) => ev = m.answer(true),
                 Ev::Match => {
                     if let Some(p) = self.apart(m.same.iter().map(|(l, x)| (l, x))) {
-                        self.assume_apart(p, t);
+                        self.assume_apart(p, look, doubt);
                     }
                     ev = m.back();
                 }
@@ -84,11 +120,15 @@ impl Kernel {
             t.k += 1;
             let n = (self.vals.len() - base) as u64;
             self.cx.spend(4 + n + r.slots as u64)?;
-            let Some(tests) = &r.simple else {
+            let other = t.stage != Stage::Down && r.prog.head.as_ref().is_some_and(|h| h != t.e.head());
+            if other && t.stage == Stage::Up {
+                continue;
+            }
+            let Some(tests) = r.simple.as_ref().filter(|_| !other) else {
                 self.cx.spend(8 * n)?;
                 let call = Expr::apply(t.e.head().clone(), self.vals[base..].to_vec());
                 let mut m = Matcher::default();
-                m.start(&r.prog, &call);
+                m.start(&r.prog, &call, true);
                 let ev = m.run();
                 // The pattern may have looked anywhere.
                 let own = self.vprov[base..].iter().fold(Prov::NONE, |s, p| s.and(&p.whole()));
@@ -116,7 +156,7 @@ impl Kernel {
                 let fits = tests.len() == a.len() && tests.iter().zip(a).all(|((t, _), x)| if let Simple::Head(h) = t { x.head() == h } else { true });
                 let lits = tests.iter().zip(a).filter_map(|((t, _), x)| if let Simple::Lit(l) = t { Some((l, x)) } else { None });
                 if let Some(p) = if fits { self.apart(lits) } else { None } {
-                    self.assume_apart(p, &mut t);
+                    self.assume_apart(p, &mut t.look, &mut t.doubt);
                 }
                 self.passed(&r.rhs, &mut t);
                 continue;
@@ -135,32 +175,81 @@ impl Kernel {
                 self.push(Frame::Cond(Box::new(t)))?;
                 return Ok(Act::Eval(c.clone()));
             }
+            // They are looked at once more if the definition may be given up again, or if somebody reads along.
+            let keep = r.late || self.cx.steps.is_some();
             for (i, (_, s)) in tests.iter().enumerate() {
                 if let Some(s) = s {
-                    self.env[start + *s as usize] = std::mem::take(&mut self.vals[base + i]);
-                    self.eprov[start + *s as usize] = std::mem::take(&mut self.vprov[base + i]);
+                    let (v, p) = (&mut self.vals[base + i], &mut self.vprov[base + i]);
+                    (self.env[start + *s as usize], self.eprov[start + *s as usize]) = if keep { (v.clone(), p.clone()) } else { (std::mem::take(v), std::mem::take(p)) };
                 }
             }
-            self.cut(base);
-            self.believe(&mut t);
-            return self.enter(start, r.rhs.clone(), t.look, &r.prov);
+            return self.chosen(start, t, &r, None);
         }
         // A pattern also fails to match when the budget is gone.
         self.cx.spend(8)?;
-        let h = t.e.head().as_sym().unwrap();
-        let inert = matches!(self.reg.get(h).map(|f| &f.imp), None | Some(Imp::Inert));
-        if !inert {
-            self.believe(&mut t);
+        if t.stage == Stage::Up {
+            return self.below(t.e, t.base, t.ver, t.look, t.doubt, t.acts);
         }
-        self.under(t.look)?;
-        if inert && !t.doubt.is_none() {
+        let h = t.e.head().as_sym();
+        let inert = match h {
+            Some(h) => matches!(self.reg.get(h).map(|f| &f.imp), None | Some(Imp::Inert)),
+            None => t.e.head().head_sym() != Some(sym::FUNCTION),
+        };
+        if inert && !(t.doubt.is_none() && t.look.is_none()) {
             // The call is a new object, because it is remembered as evaluated and the text of the program knows nothing of
-            // the conditions.
-            let Act::Ret(v) = self.rebuild(Expr::symbol(h), None, base) else { unreachable!() };
-            self.prov.join(&t.doubt.open(&v));
+            // the conditions. It stands for itself: what the refusals of the rules depend on matters once somebody looks at it.
+            let Act::Ret(v) = self.rebuild(t.e.head().clone(), None, base) else { unreachable!() };
+            self.prov.join(&t.doubt.and(&t.look).open(&v));
             return Ok(Act::Ret(v));
         }
-        self.builtin(t.e, h, base)
+        self.believe(&mut t);
+        self.under(t.look)?;
+        self.plain(t.e, base)
+    }
+    /// This rule is used. Its slots begin at `start`. `outside`: the arguments of a `Flat` function that it is not about.
+    pub(super) fn chosen(&mut self, start: usize, mut t: Trial, r: &Rule, outside: Option<(Vec<Expr>, Vec<Expr>)>) -> R<Act> {
+        let base = t.base as usize;
+        if self.cx.steps.is_some() {
+            let call = Expr::apply(t.e.head().clone(), self.vals[base..].to_vec());
+            if let Some(to) = close(&r.rhs, &self.env[start..], &self.serials) {
+                let of = Expr::fn2(sym::RULE_DELAYED, r.shown.0.clone(), r.shown.1.clone());
+                Cx::of(self).step(crate::Step::new("definition", call, to).with(of));
+            }
+        }
+        let body = match outside {
+            Some((mut a, b)) if !a.is_empty() || !b.is_empty() => {
+                a.push(r.rhs.clone());
+                a.extend(b);
+                Expr::apply(t.e.head().clone(), a)
+            }
+            _ => r.rhs.clone(),
+        };
+        let look;
+        if r.late {
+            look = t.look.clone();
+            self.push(Frame::Late { base: base as u32, t: Some(Box::new(t)) })?;
+        } else {
+            self.cut(base);
+            self.believe(&mut t);
+            look = t.look;
+        }
+        self.enter(start, body, look, &r.prov)
+    }
+    /// The condition of `lower::late` has been evaluated to `v`; `x` comes next if it is true.
+    pub(super) fn fit(&mut self, v: Expr, x: Expr) -> R<Act> {
+        if !v.is(sym::TRUE) {
+            return Err(Stop::Fail(v));
+        }
+        let p = std::mem::take(&mut self.prov).whole();
+        self.under(p)?;
+        // The innermost rule that waits is the one this condition belongs to: nothing between them but its scopes.
+        if let Some(Frame::Late { t, .. }) = self.frames.iter_mut().rev().find(|f| matches!(f, Frame::Late { .. })) {
+            if let Some(mut t) = t.take() {
+                self.believe(&mut t);
+                self.under(t.look)?;
+            }
+        }
+        Ok(Act::Eval(x))
     }
     /// A rule was not used. What it would have done has not happened, and that may depend on something.
     pub(super) fn passed(&mut self, rhs: &Expr, t: &mut Trial) {
@@ -180,7 +269,7 @@ impl Kernel {
     }
     /// `v` was wanted as `True` or `False` and is neither. If it may become one of them, what follows is right only as
     /// long as it is not `not`.
-    pub(super) fn undecided(v: &Expr, not: bool) -> Prov {
+    pub(crate) fn undecided(v: &Expr, not: bool) -> Prov {
         if v.is(sym::TRUE) || v.is(sym::FALSE) || v.bloom() == 0 {
             return Prov::NONE;
         }
@@ -218,7 +307,9 @@ impl Kernel {
         match ev {
             Ev::Fail => {
                 if a.m.near {
-                    self.nearly(&mut a.t)?;
+                    let call = Expr::apply(a.t.e.head().clone(), self.vals[a.t.base as usize..].to_vec());
+                    let prog = a.t.rules[a.t.k - 1].prog.clone();
+                    self.nearly(&prog, &call, true, &mut a.t.look, &mut a.t.doubt)?;
                 }
                 return Ok(Err(a.t));
             }
@@ -231,10 +322,11 @@ impl Kernel {
             Ev::Match => {}
         }
         self.fill(start, &a);
+        let outside = a.m.outside.take();
         let mut t = a.t;
         for v in &a.m.apart {
             if let Some(p) = self.apart(v.iter().map(|(l, x)| (l, x))) {
-                self.assume_apart(p, &mut t);
+                self.assume_apart(p, &mut t.look, &mut t.doubt);
             }
         }
         let r = t.rules[t.k - 1].clone();
@@ -243,9 +335,7 @@ impl Kernel {
             self.push(Frame::Cond(Box::new(t)))?;
             return Ok(Ok(Act::Eval(c.clone())));
         }
-        self.cut(t.base as usize);
-        self.believe(&mut t);
-        self.enter(start, r.rhs.clone(), t.look, &r.prov).map(Ok)
+        self.chosen(start, t, &r, outside).map(Ok)
     }
     pub(super) fn fill(&mut self, start: usize, a: &Ask) {
         let slots = a.t.rules[a.t.k - 1].slots as usize;
@@ -260,10 +350,7 @@ impl Kernel {
     }
     pub(super) fn beta(&mut self, f: &Expr, base: usize) -> R<Act> {
         let n = self.vals.len() - base;
-        if f.len() > 2 {
-            return self.cx.refuse(Kind::Unsupported, "Attributes of a function without a name are not supported yet");
-        }
-        let l = self.compiled(f, if f.len() == 1 { n } else { usize::MAX }, |f| lower::lambda(f, n))?;
+        let l = self.compiled(f, if lower::numbered(f) { n } else { usize::MAX }, |f| lower::lambda(f, n))?;
         if n < l.params as usize {
             return self.cx.refuse(Kind::Input, format!("This function needs {} arguments but got {n}", l.params));
         }
@@ -276,6 +363,18 @@ impl Kernel {
         self.env.resize(start + l.slots as usize, Expr::null());
         self.eprov.resize(start + l.slots as usize, Prov::NONE);
         self.enter(start, l.body.clone(), Prov::NONE, &Prov::NONE)
+    }
+    /// How `Function[x, body, attributes]` takes its arguments.
+    pub(super) fn holds(&self, f: &Expr) -> R<u32> {
+        let [_, _, a] = f.args() else { return Ok(0) };
+        let mut b = 0;
+        for x in a.args_if(sym::LIST).unwrap_or(std::slice::from_ref(a)) {
+            b |= match attr::NAMES.iter().find(|n| x.as_sym().is_some_and(|s| s.is(n.0))) {
+                Some((_, b)) if b & !(attr::HOLD_COMPLETE | attr::SEQ_HOLD | attr::LISTABLE) == 0 => *b,
+                _ => return self.cx.refuse(Kind::Unsupported, format!("A function without a name can have the attributes HoldAll, HoldFirst, HoldRest, HoldAllComplete, SequenceHold and Listable, but not {}", x.text(60).0)),
+            };
+        }
+        Ok(b)
     }
     pub(super) fn compiled(&mut self, f: &Expr, n: usize, make: impl Fn(&Expr) -> Option<Lambda>) -> R<Arc<Lambda>> {
         let key = (std::ptr::from_ref(f.head()) as usize, n);

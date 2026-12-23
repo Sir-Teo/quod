@@ -7,9 +7,10 @@
 use crate::cx::{State, Stop, R};
 use crate::language::defs::{Defs, Rule, Serials, Simple, SymDef};
 use crate::assume::facts::{Assumptions, Truth};
+use crate::language::fit::{Fit, Now};
 use crate::language::lower::{self, close, Lambda};
 use crate::language::order;
-use crate::language::pat::{Ev, Matcher, Prog};
+use crate::language::pat::{About, Ev, Matcher, Prog};
 use crate::prov::{given, guard, Basis, Cond, Guarded, Prov, Val, Why};
 use crate::registry::{attr, Found, Imp, Out, Registry, Resume};
 use crate::{Cx, Kind, Refusal};
@@ -24,6 +25,9 @@ mod control;
 mod define;
 mod effects;
 mod rules;
+mod sets;
+mod symbols;
+pub(crate) use sets::Set;
 
 type Rules = Arc<Vec<Arc<Rule>>>;
 enum Act {
@@ -33,6 +37,8 @@ enum Act {
 }
 enum Iter {
     Int { next: i64, end: i64, step: i64 },
+    /// `from + k*step` for `k` from 0 to `n - 1`
+    Line { from: Expr, step: Expr, k: i64, n: i64 },
     Items { list: Expr, k: usize },
 }
 #[derive(Clone, Copy, PartialEq)]
@@ -40,6 +46,17 @@ enum What {
     Do,
     Table,
     Sum,
+    Product,
+}
+impl What {
+    fn head(self) -> Sym {
+        match self {
+            What::Do => sym::DO,
+            What::Table => sym::TABLE,
+            What::Sum => sym::SUM,
+            What::Product => sym::PRODUCT,
+        }
+    }
 }
 struct Loop {
     what: What,
@@ -52,12 +69,24 @@ struct Loop {
     top: u32,
     /// What the range depended on, and so the number of rounds.
     add: Prov,
+    /// Not the first range of its `Do`: `Break` leaves the outer ones too.
+    inner: bool,
     _room: Option<work::Reserved>,
+}
+/// Where the rules come from that are being tried.
+#[derive(Clone, Copy, PartialEq)]
+enum Stage {
+    /// Definitions of the arguments.
+    Up,
+    Down,
+    /// Definitions for `f[a][b]`.
+    Sub,
 }
 /// A call whose rules are being tried, while a condition of number `k - 1` is evaluated in slots from `Kernel::at`.
 struct Trial {
     e: Expr,
     rules: Rules,
+    stage: Stage,
     k: usize,
     prev: u32,
     base: u32,
@@ -69,6 +98,13 @@ struct Trial {
     doubt: Prov,
     /// One of those rules does more than give a value.
     acts: bool,
+}
+/// `{a, b} = {1, 2}` on its way.
+struct Each {
+    head: Sym,
+    left: Expr,
+    right: Val,
+    k: usize,
 }
 struct Ask {
     t: Trial,
@@ -90,22 +126,40 @@ enum Frame {
     Head { e: Expr },
     /// A definition or function is running in the slots from `Kernel::at`. `open` here and below: the register before.
     Env { prev: u32, vals: u32, add: Prov, open: Prov },
+    /// The definition that is running may turn out not to apply: then the rules after it are tried. `None` once it is
+    /// known that it does.
+    Late { base: u32, t: Option<Box<Trial>> },
+    /// The same for a rule that a built-in function tries.
+    Try,
+    Fit { x: Expr },
     Cond(Box<Trial>),
     Ask(Box<Ask>),
     If { e: Expr },
     Seq { e: Expr, i: u32 },
+    /// Test number `i` of `Which` is being evaluated.
+    Which { e: Expr, i: u32 },
+    Switch(Box<Switch>),
     AndOr { e: Expr, i: u32, base: u32, open: Prov, ver: u64 },
     Set { e: Expr },
     SetTo { e: Expr },
+    Each(Box<Each>),
+    /// The left side was `Evaluate[...]`; the value `r` is there.
+    Left(Box<(Expr, Expr, Prov)>),
+    /// What `x++` or `x += 1` starts from is being evaluated. `was`: the value to give in the end, if it is the old one.
+    Step { e: Expr },
+    Was { v: Expr, p: Prov },
     With { e: Expr, i: u32, base: u32 },
     /// `prev`: `Kernel::inner` before this `Module`.
-    Temps { first: u32, n: u32, prev: u32 },
-    While { e: Expr, body: bool, base: u32 },
-    Range { e: Expr, base: u32 },
+    Temps { first: u32, n: u32, prev: u32, vals: u32 },
+    /// `For` is the same with more to do: `at` says what is being evaluated.
+    While { e: Expr, at: Round, base: u32 },
+    Range { e: Expr, base: u32, inner: bool },
+    /// The number of steps in a range that is not made of whole numbers.
+    Steps(Box<Steps>),
     Loop(Box<Loop>),
     /// Waiting for the initial values of a `Block`, which are computed before its names lose their old values.
     Inits { e: Expr },
-    Block(Box<Vec<(Sym, Option<Arc<SymDef>>)>>),
+    Block(Box<Vec<(Sym, Option<Arc<SymDef>>)>>, u32),
     Assume(Box<Assumptions>),
     Native { r: Box<dyn Resume>, acc: Prov, open: Prov },
     Check(Box<Check>),
@@ -113,11 +167,51 @@ enum Frame {
     Under { add: Prov, open: Prov },
     /// The answer of a search is being evaluated, and the checker accepted it.
     Proof(Arc<Proof>),
-    Catch { base: u32 },
+    Catch { base: u32, tag: Option<Expr> },
+    /// The tag and function of `Catch[e, tag, f]` are being evaluated.
+    Tag { e: Expr },
+    /// Does the thrown tag match?
+    Caught(Box<Caught>),
+    /// `Check`: `notes` there were before.
+    Watch { other: Expr, notes: u32, base: u32 },
+    Quiet { notes: u32 },
     /// A built-in waits for the value: the loop that was started for it ends here.
     Floor,
 }
 const _: () = assert!(std::mem::size_of::<Frame>() <= 40);
+#[derive(Clone, Copy, PartialEq)]
+enum Round {
+    Start,
+    Test,
+    Body,
+    Step,
+}
+struct Steps {
+    e: Expr,
+    /// The evaluated bounds.
+    r: Expr,
+    base: u32,
+    inner: bool,
+    add: Prov,
+}
+struct Caught {
+    v: Val,
+    tag: Expr,
+    /// What `Catch` was given beside the expression.
+    of: Expr,
+}
+/// `Switch[v, p, x, ...]`, form number `k` being evaluated or compared.
+struct Switch {
+    e: Expr,
+    v: Expr,
+    k: usize,
+    at: Round,
+    m: Fit,
+    prog: Option<Arc<Prog>>,
+    /// What `v` and the forms so far depend on, and what was undecided about them.
+    look: Prov,
+    doubt: Prov,
+}
 
 pub struct Kernel {
     pub(crate) reg: Arc<Registry>,
@@ -136,6 +230,8 @@ pub struct Kernel {
     frames: Vec<Frame>,
     /// Compiled functions and scopes, by address. The expression is kept so that the address stays taken.
     lambdas: HashMap<(usize, usize), (Expr, Arc<Lambda>)>,
+    /// Compiled patterns and rules, by address, and the `Defs::meaning` they were compiled for.
+    sets: (u64, HashMap<usize, (Expr, Arc<Set>)>),
     /// Version of the definitions when the first argument of the call in hand was begun.
     ver: u64,
     serials: Serials,
@@ -157,7 +253,7 @@ impl Kernel {
         let (defs, serials) = reg.start.get().map_or_else(|| (Defs::new(), Serials::default()), |s| (s.0.fork(), s.1.copy()));
         Kernel {
             reg: reg.clone(), defs, cx: State::new(Some(reg)), prov: Prov::NONE, path: Prov::NONE, open: Prov::NONE, vals: vec![], vprov: vec![], env: vec![], eprov: vec![],
-            at: 0, frames: vec![], lambdas: HashMap::new(), ver: 0, serials, loading: false, inner: 0, bound: vec![], escaped: false, history: vec![], depth: 1_000_000,
+            at: 0, frames: vec![], lambdas: HashMap::new(), sets: (0, HashMap::new()), ver: 0, serials, loading: false, inner: 0, bound: vec![], escaped: false, history: vec![], depth: 1_000_000,
         }
     }
     /// An independent kernel, for another thread, that starts from the same definitions and assumptions. Values of both
@@ -193,8 +289,10 @@ impl Kernel {
         prov.join(&std::mem::take(&mut self.path).firm());
         self.open = Prov::NONE;
         let r = match r {
-            Ok(v) | Err(Stop::Return(v)) => Ok(Val::new(v, prov)),
-            Err(Stop::Throw(v)) => {
+            Ok(v) | Err(Stop::Return(v, None)) => Ok(Val::new(v, prov)),
+            Err(Stop::Return(_, Some(h))) => Err(Refusal { kind: Kind::Input, text: format!("Return was to leave {}, and there is none around it that it could leave", h.text(60).0), at: None }),
+            Err(Stop::Fail(v)) => Err(Refusal { kind: Kind::Input, text: format!("The condition {} stands where there is no rule for it", v.text(60).0), at: None }),
+            Err(Stop::Throw(v, _)) => {
                 let text = format!("Throw[{}] was used, and there is no Catch around it. Write Catch[...] around the part that is to end there", v.text(60).0);
                 Err(Refusal { kind: Kind::Input, text, at: None })
             }
@@ -441,7 +539,7 @@ impl Kernel {
                 self.push(Frame::Head { e })?;
                 return Ok(Act::Eval(Expr::symbol(s)));
             }
-        } else if s.is_fixed() && matches!(self.reg.get(s).map(|f| &f.imp), Some(Imp::Core)) {
+        } else if s.is_fixed() && (matches!(self.reg.get(s).map(|f| &f.imp), Some(Imp::Core)) || matches!(s, sym::FIT | sym::LATE | sym::NESTED)) {
             if let Some(a) = self.core(s, &e)? {
                 return Ok(a);
             }
@@ -527,7 +625,11 @@ impl Kernel {
         self.defs.get(s).and_then(|d| d.attrs).unwrap_or_else(|| self.reg.get(s).map_or(0, |f| f.attrs))
     }
     fn args(&mut self, e: Expr, from: usize, base: usize) -> R<Act> {
-        let at = e.head().as_sym().map_or(0, |s| self.attrs(s));
+        let at = match e.head().as_sym() {
+            Some(s) => self.attrs(s),
+            None if e.head().len() == 3 && e.head().head_sym() == Some(sym::FUNCTION) => self.holds(e.head())?,
+            None => 0,
+        };
         if from == 0 {
             self.ver = self.defs.version();
         }
@@ -571,9 +673,51 @@ impl Kernel {
         if n > 2 {
             self.cx.spend(16 * n as u64)?;
         }
+        if let (Some(h @ (sym::PLUS | sym::TIMES)), [a, b]) = (e.head().as_sym(), &self.vals[base..]) {
+            if let (Some(x), Some(y)) = (a.as_i64(), b.as_i64()) {
+                if let Some(r) = if h == sym::PLUS { x.checked_add(y) } else { x.checked_mul(y) } {
+                    let p = self.drop_args(base);
+                    return Ok(self.ret(Expr::from(r), p));
+                }
+            }
+        }
+        if self.defs.ups != 0 && at & attr::COMPLETE == 0 {
+            if let Some(rules) = self.ups(base) {
+                if let Some(h) = e.head().as_sym().filter(|_| at & (attr::FLAT | attr::ORDERLESS | attr::LISTABLE) != 0) {
+                    if let Some(a) = self.shape(h, base, at)? {
+                        return Ok(a);
+                    }
+                }
+                return self.rules(Trial { e, rules, stage: Stage::Up, k: 0, prev: 0, base: base as u32, ver: self.ver, look: Prov::NONE, doubt: Prov::NONE, acts: false });
+            }
+        }
+        let own = match e.head().as_sym() {
+            Some(h) if at & (attr::FLAT | attr::ORDERLESS | attr::LISTABLE) != 0 => {
+                if at & attr::CANONICAL == 0 {
+                    if let Some(a) = self.shape(h, base, at)? {
+                        return Ok(a);
+                    }
+                } else if at & attr::LISTABLE != 0 && self.vals[base..].iter().any(|v| v.is_list()) {
+                    return self.thread(e.head(), base);
+                }
+                self.defs.get(h).is_some_and(SymDef::has_rules)
+            }
+            Some(h) => self.defs.get(h).is_some_and(SymDef::has_rules),
+            None => !e.head().is_atom() && define::base_of(&e).is_some_and(|h| self.defs.get(h).is_some_and(SymDef::has_rules)),
+        };
+        if own {
+            return self.below(e, base as u32, self.ver, Prov::NONE, Prov::NONE, false);
+        }
+        self.plain(e, base)
+    }
+    /// The call, after all definitions of the user.
+    fn plain(&mut self, e: Expr, base: usize) -> R<Act> {
         let Some(h) = e.head().as_sym() else {
             if e.head().head_sym() == Some(sym::FUNCTION) {
                 let f = e.head().clone();
+                if f.len() == 3 && self.vals[base..].iter().any(|v| v.is_list()) && self.holds(&f)? & attr::LISTABLE != 0 {
+                    return self.thread(&f, base);
+                }
                 return self.beta(&f, base);
             }
             if let Some(f) = e.head().head_sym().and_then(|s| self.reg.get(s)?.on_head) {
@@ -588,37 +732,12 @@ impl Kernel {
             }
             return Ok(self.rebuild(e.head().clone(), Some(&e), base));
         };
-        if h == sym::PLUS || h == sym::TIMES {
-            if let [a, b] = &self.vals[base..] {
-                if let (Some(x), Some(y)) = (a.as_i64(), b.as_i64()) {
-                    if let Some(r) = if h == sym::PLUS { x.checked_add(y) } else { x.checked_mul(y) } {
-                        let p = self.drop_args(base);
-                        return Ok(self.ret(Expr::from(r), p));
-                    }
-                }
-            }
-        }
-        if at & (attr::FLAT | attr::ORDERLESS | attr::LISTABLE) != 0 && at & attr::CANONICAL == 0 {
-            if let Some(a) = self.shape(h, base, at)? {
-                return Ok(a);
-            }
-        } else if at & attr::LISTABLE != 0 && self.vals[base..].iter().any(|v| v.is_list()) {
-            return self.thread(h, base);
-        }
-        if self.defs.get(h).is_some_and(SymDef::has_rules) {
-            let rules = self.defs.get(h).unwrap().down.clone();
-            let mut t = Trial { e, rules, k: 0, prev: 0, base: base as u32, ver: self.ver, look: Prov::NONE, doubt: Prov::NONE, acts: false };
-            if let Some(r) = self.literal(h, &mut t)? {
-                return Ok(r);
-            }
-            return self.rules(t);
-        }
         self.builtin(e, h, base)
     }
     /// Flatten, sort and map over lists for functions that do not do it themselves.
     fn shape(&mut self, h: Sym, base: usize, at: u32) -> R<Option<Act>> {
         if at & attr::LISTABLE != 0 && self.vals[base..].iter().any(|v| v.is_list()) {
-            return self.thread(h, base).map(Some);
+            return self.thread(&Expr::symbol(h), base).map(Some);
         }
         if at & attr::FLAT != 0 && self.vals[base..].iter().any(|v| v.head_sym() == Some(h)) {
             let (v, p): (Vec<Expr>, Vec<Prov>) = (self.vals.split_off(base), self.vprov.split_off(base));
@@ -639,11 +758,11 @@ impl Kernel {
         }
         Ok(None)
     }
-    fn thread(&mut self, h: Sym, base: usize) -> R<Act> {
+    fn thread(&mut self, h: &Expr, base: usize) -> R<Act> {
         let a = &self.vals[base..];
         let n = a.iter().find(|x| x.is_list()).map_or(0, |x| x.len());
         if a.iter().any(|x| x.is_list() && x.len() != n) {
-            return self.cx.refuse(Kind::Input, format!("{h} was given lists of different lengths"));
+            return self.cx.refuse(Kind::Input, format!("{} was given lists of different lengths", h.text(60).0));
         }
         if n == 0 {
             // Nothing carries what the length depended on but the list itself.
@@ -653,7 +772,7 @@ impl Kernel {
         let ps = &self.vprov[base..];
         self.cx.spend(8 * n as u64 * a.len() as u64)?;
         let row = |k: usize| a.iter().zip(ps).map(|(x, p)| if x.is_list() { guard(x.at(k).unwrap(), p.part(k)) } else { guard(x.clone(), p.clone()) }).collect();
-        let r = Expr::list((0..n).map(|k| Expr::of(h, row(k))).collect());
+        let r = Expr::list((0..n).map(|k| Expr::apply(h.clone(), row(k))).collect());
         self.cut(base);
         Ok(Act::Eval(r))
     }
@@ -730,9 +849,7 @@ impl Kernel {
                 self.at = t.prev as usize;
                 let r = t.rules[t.k - 1].clone();
                 if v.is(sym::TRUE) {
-                    self.cut(t.base as usize);
-                    self.believe(&mut t);
-                    return self.enter(start, r.rhs.clone(), t.look, &r.prov);
+                    return self.chosen(start, *t, &r, None);
                 }
                 self.env.truncate(start);
                 self.eprov.truncate(start);
@@ -761,30 +878,37 @@ impl Kernel {
                     (true, _) => a.get(1),
                     (_, true) => a.get(2),
                     _ if a.len() == 4 => a.get(3),
-                    _ => {
-                        let mut p = p;
-                        let mut rest = vec![v];
-                        for x in &a[1..] {
-                            let (x, q) = self.closed(x)?;
-                            rest.push(x);
-                            p.join(&q);
-                        }
-                        let e = Expr::of(sym::IF, rest);
-                        for (x, c) in self.pending(&e) {
-                            self.waits(&x, &c.and(&p));
-                        }
-                        let e = self.detached(e, &mut p);
-                        self.defs.stamp(&e);
-                        let test = &e.args()[0];
-                        p.join(&Kernel::undecided(test, true).and(&Kernel::undecided(test, false)).open(&e));
-                        return Ok(self.ret(e, p));
-                    }
+                    _ => return self.stuck(sym::IF, v, &a[1..], p),
                 };
                 let p = if self.decided(&e, &p) { Prov::NONE } else { p };
                 let Some(x) = x.cloned() else { return Ok(self.ret(Expr::null(), p)) };
                 self.under(p)?;
                 Ok(Act::Eval(x))
             }
+            Frame::Which { e, i } => {
+                let p = std::mem::take(&mut self.prov).whole();
+                let a = e.args();
+                if !v.is(sym::TRUE) && !v.is(sym::FALSE) {
+                    return self.stuck(sym::WHICH, v, &a[i as usize + 1..], p);
+                }
+                let p = if self.decided(&e, &p) { Prov::NONE } else { p };
+                self.under(p)?;
+                if v.is(sym::TRUE) {
+                    return Ok(Act::Eval(a[i as usize + 1].clone()));
+                }
+                let Some(t) = a.get(i as usize + 2).cloned() else { return Ok(self.ret(Expr::null(), Prov::NONE)) };
+                self.push(Frame::Which { e, i: i + 2 })?;
+                Ok(Act::Eval(t))
+            }
+            Frame::Switch(s) => self.switch(s, v),
+            Frame::Late { base, t } => {
+                // The arguments were kept in case they were needed again.
+                self.cut(base as usize);
+                debug_assert!(t.is_none());
+                Ok(Act::Ret(v))
+            }
+            Frame::Try => Ok(Act::Ret(v)),
+            Frame::Fit { x } => self.fit(v, x),
             Frame::Seq { e, i } => {
                 self.prov = Prov::NONE;
                 let x = e.args()[i as usize].clone();
@@ -834,58 +958,58 @@ impl Kernel {
                 Ok(self.ret(r, p))
             }
             Frame::Set { e } => self.assign(&e, v),
-            Frame::SetTo { e } => {
-                // `v` holds the evaluated arguments of the left side; the value waits on the stack.
-                let (r, p) = (self.vals.pop().unwrap(), self.vprov.pop().unwrap());
-                let look = std::mem::take(&mut self.prov).whole();
-                let lhs = e.args()[0].clone();
-                let mut l = &lhs;
-                let mut conds = vec![];
-                while let Some([x, c]) = l.args_if(sym::CONDITION) {
-                    conds.push(c.clone());
-                    l = x;
-                }
-                let l = Expr::apply(l.head().clone(), v.args().to_vec());
-                self.define(l, conds, r.clone(), p.clone().and(&look))?;
-                Ok(if e.head().is(sym::SET) { self.ret(r, p) } else { self.ret(Expr::null(), Prov::NONE) })
+            Frame::SetTo { e } => self.set_to(&e, &v),
+            Frame::Each(a) => {
+                self.prov = Prov::NONE;
+                self.each(a)
             }
+            Frame::Left(b) => {
+                let (e, r, p) = *b;
+                self.prov.join(&p);
+                self.assign(&e.with_args(vec![v, Expr::null()]), r)
+            }
+            Frame::Step { e } => self.step_from(&e, v),
+            Frame::Was { v, p } => Ok(self.ret(v, p)),
             Frame::With { e, i, base } => {
                 let p = std::mem::take(&mut self.prov);
                 self.vals.push(v);
                 self.vprov.push(p);
                 self.with(e, i as usize + 1, base as usize)
             }
-            Frame::Temps { first, n, prev } => {
+            Frame::Temps { first, n, prev, .. } => {
                 self.inner = prev;
                 self.drop_temps(first, n, Some(&v));
                 Ok(Act::Ret(v))
             }
-            Frame::While { e, body, base } => {
-                if !body {
-                    let p = std::mem::take(&mut self.prov).whole();
-                    self.path.join(&p);
-                    self.mark(&e, &p);
-                    if !v.is(sym::TRUE) {
-                        let p = Kernel::undecided(&v, true);
+            Frame::While { e, at, base } => {
+                let p = std::mem::take(&mut self.prov).whole();
+                let next = match at {
+                    Round::Test => {
                         self.path.join(&p);
-                        if !p.is_none() {
-                            self.mark(&e, &p);
+                        self.mark(&e, &p);
+                        if !v.is(sym::TRUE) {
+                            let p = Kernel::undecided(&v, true);
+                            self.path.join(&p);
+                            if !p.is_none() {
+                                self.mark(&e, &p);
+                            }
+                            return Ok(self.ret(Expr::null(), Prov::NONE));
                         }
-                        return Ok(self.ret(Expr::null(), Prov::NONE));
+                        Round::Body
                     }
-                    if let Some(b) = e.args().get(1).cloned() {
-                        self.push(Frame::While { e, body: true, base })?;
-                        return Ok(Act::Eval(b));
-                    }
-                }
-                let t = e.args()[0].clone();
-                self.push(Frame::While { e, body: false, base })?;
-                Ok(Act::Eval(t))
+                    Round::Body => Round::Step,
+                    Round::Start | Round::Step => Round::Test,
+                };
+                self.round(e, next, base)
             }
-            Frame::Range { e, base } => {
+            Frame::Range { e, base, inner } => {
                 let p = std::mem::take(&mut self.prov).whole();
                 let add = if self.decided(&e, &p) { Prov::NONE } else { p };
-                self.range(&e, &v, base as usize, add)
+                self.range(Steps { e, r: v, base, inner, add })
+            }
+            Frame::Steps(s) => {
+                self.prov = Prov::NONE;
+                self.line(*s, &v)
             }
             Frame::Loop(l) => {
                 let p = std::mem::take(&mut self.prov);
@@ -915,10 +1039,10 @@ impl Kernel {
                 // Restored from the last to the first, so that a name given twice gets its oldest value back.
                 saved.reverse();
                 let body = e.args()[1].clone();
-                self.push(Frame::Block(Box::new(saved)))?;
+                self.push(Frame::Block(Box::new(saved), self.vals.len() as u32))?;
                 Ok(Act::Eval(body))
             }
-            Frame::Block(saved) => {
+            Frame::Block(saved, _) => {
                 let p = std::mem::take(&mut self.prov);
                 saved.into_iter().for_each(|(s, d)| self.release(s, d));
                 // Outside, the names in the result have their old values again.
@@ -961,11 +1085,45 @@ impl Kernel {
             }
             Frame::Floor => unreachable!("the loop ends there"),
             Frame::Catch { .. } => Ok(Act::Ret(v)),
+            Frame::Tag { e } => {
+                let p = std::mem::take(&mut self.prov).whole();
+                self.under(p)?;
+                self.push(Frame::Catch { base: self.vals.len() as u32, tag: Some(v) })?;
+                Ok(Act::Eval(e.args()[0].clone()))
+            }
+            Frame::Caught(c) => {
+                let p = std::mem::take(&mut self.prov).whole().and(&c.v.prov().whole());
+                if !v.is(sym::TRUE) {
+                    self.prov = p;
+                    return Err(Stop::Throw(c.v.expr().clone(), Some(c.tag)));
+                }
+                match c.of.args() {
+                    [_, f, ..] => {
+                        self.under(p)?;
+                        Ok(Act::Eval(Expr::apply(f.clone(), vec![c.v.expr().clone(), c.tag])))
+                    }
+                    _ => Ok(self.ret(c.v.expr().clone(), c.v.prov().clone().and(&p))),
+                }
+            }
+            Frame::Watch { other, notes, .. } => {
+                if self.cx.noted == notes {
+                    return Ok(Act::Ret(v));
+                }
+                let p = std::mem::take(&mut self.prov).whole();
+                self.under(p)?;
+                Ok(Act::Eval(other))
+            }
+            Frame::Quiet { notes } => {
+                self.cx.notes.truncate(notes as usize);
+                Ok(Act::Ret(v))
+            }
         }
     }
     fn unwind(&mut self, mut s: Stop) -> R<Act> {
+        // Whether something was refused matters only to `Check`.
+        let watched = matches!(s, Stop::Refuse(_)) && self.frames.iter().rev().take_while(|f| !matches!(f, Frame::Floor)).any(|f| matches!(f, Frame::Watch { .. }));
         while let Some(f) = self.frames.pop() {
-            if !matches!(s, Stop::Refuse(_)) {
+            if watched || !matches!(s, Stop::Refuse(_)) {
                 // Where this ends up depends on all that it passes.
                 match &f {
                     Frame::Under { add: p, .. } | Frame::Native { acc: p, .. } | Frame::Env { add: p, .. } => self.prov.join(p),
@@ -974,11 +1132,16 @@ impl Kernel {
                     Frame::Ask(a) => self.prov.join(&a.t.look),
                     Frame::AndOr { .. } => self.prov.join(&self.open),
                     Frame::Loop(l) => self.prov.join(&l.add),
+                    Frame::Steps(s) => self.prov.join(&s.add),
+                    Frame::Switch(s) => self.prov.join(&s.look),
                     _ => {}
                 }
                 // What would have come next does not come.
                 let rest = match &f {
-                    Frame::Seq { e, .. } | Frame::Args { e, .. } | Frame::AndOr { e, .. } | Frame::While { e, .. } | Frame::Set { e } | Frame::With { e, .. } | Frame::Inits { e } | Frame::If { e } | Frame::Range { e, .. } => Some(e),
+                    Frame::Seq { e, .. } | Frame::Args { e, .. } | Frame::AndOr { e, .. } | Frame::While { e, .. } | Frame::Set { e } | Frame::With { e, .. } | Frame::Inits { e } | Frame::If { e } | Frame::Range { e, .. } | Frame::Which { e, .. } | Frame::Tag { e } | Frame::Step { e } => Some(e),
+                    Frame::Switch(s) => Some(&s.e),
+                    Frame::Steps(s) => Some(&s.e),
+                    Frame::Watch { other, .. } => Some(other),
                     Frame::Loop(l) => Some(&l.body),
                     _ => None,
                 };
@@ -987,6 +1150,14 @@ impl Kernel {
                     self.mark(&e, &p);
                 }
             }
+            // `Return[v, Module]` ends here.
+            let end = match (&s, &f) {
+                (Stop::Return(v, Some(h)), Frame::Loop(l)) if h.is(l.what.head()) && !l.inner => Some((v.clone(), l.base)),
+                (Stop::Return(v, Some(h)), Frame::While { e, base, .. }) if h == e.head() => Some((v.clone(), *base)),
+                (Stop::Return(v, Some(h)), Frame::Temps { vals, .. }) if h.is(sym::MODULE) => Some((v.clone(), *vals)),
+                (Stop::Return(v, Some(h)), Frame::Block(_, vals)) if h.is(sym::BLOCK) => Some((v.clone(), *vals)),
+                _ => None,
+            };
             match f {
                 Frame::Floor => return Err(s),
                 Frame::Under { open, .. } | Frame::AndOr { open, .. } => self.open = open,
@@ -995,14 +1166,14 @@ impl Kernel {
                     self.env.truncate(self.at);
                     self.eprov.truncate(self.at);
                     self.at = prev as usize;
-                    if let Stop::Return(v) = s {
+                    if let Stop::Return(v, None) = s {
                         self.cut(vals as usize);
                         return Ok(Act::Ret(v));
                     }
                 }
                 Frame::Cond(t) => self.leave(t.prev),
                 Frame::Ask(a) => self.leave(a.t.prev),
-                Frame::While { e, base, .. } => match s {
+                Frame::While { e, at, base } => match s {
                     Stop::Break => {
                         self.left();
                         self.cut(base as usize);
@@ -1011,9 +1182,7 @@ impl Kernel {
                     Stop::Continue => {
                         self.left();
                         self.cut(base as usize);
-                        let t = e.args()[0].clone();
-                        self.push(Frame::While { e, body: false, base })?;
-                        return Ok(Act::Eval(t));
+                        return self.round(e, if at == Round::Body { Round::Step } else { Round::Test }, base);
                     }
                     _ => {}
                 },
@@ -1026,7 +1195,7 @@ impl Kernel {
                         }
                         return self.next_round(l);
                     }
-                    Stop::Break if l.what == What::Do => {
+                    Stop::Break if l.what == What::Do && !l.inner => {
                         self.left();
                         self.cut(l.base as usize);
                         return self.finish_loop(l);
@@ -1037,24 +1206,61 @@ impl Kernel {
                         }
                     }
                 },
-                Frame::Block(saved) => saved.into_iter().for_each(|(s, d)| self.release(s, d)),
+                Frame::Block(saved, _) => saved.into_iter().for_each(|(s, d)| self.release(s, d)),
                 Frame::Assume(old) => {
                     self.defs.touch_buckets(self.cx.facts.bloom() | old.bloom());
                     self.cx.facts = *old;
                 }
-                Frame::Temps { first, n, prev } => {
+                Frame::Temps { first, n, prev, .. } => {
                     self.inner = prev;
-                    let v = if let Stop::Return(v) | Stop::Throw(v) = &s { Some(v.clone()) } else { None };
+                    let v = if let Stop::Return(v, _) | Stop::Throw(v, _) = &s { Some(v.clone()) } else { None };
                     self.drop_temps(first, n, v.as_ref());
                 }
-                Frame::Catch { base } => {
-                    if let Stop::Throw(v) = s {
+                Frame::Catch { base, tag } => match (s, tag) {
+                    (Stop::Throw(v, None), None) => {
                         self.cut(base as usize);
                         return Ok(Act::Ret(v));
+                    }
+                    (Stop::Throw(v, Some(tag)), Some(of)) => {
+                        self.cut(base as usize);
+                        let q = Expr::fn2(sym::MATCHQ, tag.clone(), of.args()[0].clone());
+                        let v = Val::new(v, std::mem::take(&mut self.prov));
+                        self.push(Frame::Caught(Box::new(Caught { v, tag, of })))?;
+                        return Ok(Act::Eval(q));
+                    }
+                    (other, _) => s = other,
+                },
+                // The definition that was running does not apply after all.
+                Frame::Late { t: Some(mut t), .. } => {
+                    if let Stop::Fail(v) = &s {
+                        t.look.join(&std::mem::take(&mut self.prov).whole());
+                        t.doubt.join(&Kernel::undecided(v, true));
+                        let r = t.rules[t.k - 1].clone();
+                        self.passed(&r.rhs, &mut t);
+                        return self.rules(*t);
+                    }
+                }
+                Frame::Try => {
+                    if let Stop::Fail(v) = &s {
+                        let p = std::mem::take(&mut self.prov).whole().and(&Kernel::undecided(v, true));
+                        return Ok(self.ret(Expr::symbol(sym::FAIL), p));
+                    }
+                }
+                Frame::Watch { other, base, .. } => {
+                    if let Stop::Refuse(Refusal { kind: Kind::Input | Kind::Undefined, text, .. }) = &s {
+                        self.cx.note(text.clone());
+                        self.cut(base as usize);
+                        let p = std::mem::take(&mut self.prov).whole();
+                        self.under(p)?;
+                        return Ok(Act::Eval(other));
                     }
                 }
                 Frame::Native { open, .. } => self.open = open,
                 _ => {}
+            }
+            if let Some((v, vals)) = end {
+                self.cut(vals as usize);
+                return Ok(Act::Ret(v));
             }
             if let Stop::Refuse(r) = &mut s {
                 if r.at.is_none() {

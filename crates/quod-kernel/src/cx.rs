@@ -17,8 +17,12 @@ pub enum Stop {
     Invalid(Expr),
     Break,
     Continue,
-    Return(Expr),
-    Throw(Expr),
+    /// The value, and what is to be left if it is not the definition that is running.
+    Return(Expr, Option<Expr>),
+    /// The value and its tag.
+    Throw(Expr, Option<Expr>),
+    /// The condition of a rule, evaluated on its right side, is not true but this: the rule does not apply.
+    Fail(Expr),
 }
 pub(crate) type R<T> = Result<T, Stop>;
 
@@ -45,6 +49,8 @@ pub(crate) struct State {
     /// Conditions to be evaluated before the call is finished.
     pub todo: Vec<Cond>,
     pub notes: Vec<String>,
+    /// How often something was noted, also what stood there already.
+    pub noted: u32,
     /// The lines so far, if somebody wants to read them.
     pub steps: Option<Vec<Step>>,
     /// What the call in progress depended on before it began. For its arguments that is `Kernel::vprov` from `base` on.
@@ -59,7 +65,7 @@ pub(crate) struct State {
 }
 impl State {
     pub fn new(reg: Option<Arc<Registry>>) -> State {
-        State { facts: Assumptions::new(), reg, used: Prov::NONE, todo: vec![], notes: vec![], steps: None, behind: Prov::NONE, base: 0, level: 0, failed: None, machine: Prov::basis_of(Basis::Machine) }
+        State { facts: Assumptions::new(), reg, used: Prov::NONE, todo: vec![], notes: vec![], noted: 0, steps: None, behind: Prov::NONE, base: 0, level: 0, failed: None, machine: Prov::basis_of(Basis::Machine) }
     }
     pub fn refuse<T>(&self, kind: Kind, text: impl Into<String>) -> R<T> {
         Err(Stop::Refuse(Refusal { kind, text: text.into(), at: None }))
@@ -102,6 +108,24 @@ impl State {
                             }
                             return false;
                         }
+                        // Every test runs only if those before it were false.
+                        (Some(sym::WHICH), v) => {
+                            let mut or = or.clone();
+                            for p in v.chunks(2) {
+                                todo.push((p[0].clone(), or.clone()));
+                                todo.extend(p.get(1).map(|x| (x.clone(), or.iter().cloned().chain([Expr::fn1(sym::NOT, p[0].clone())]).collect())));
+                                or.push(p[0].clone());
+                            }
+                            return false;
+                        }
+                        (Some(sym::SWITCH), [x, v @ ..]) => {
+                            todo.push((x.clone(), or.clone()));
+                            for p in v.chunks(2) {
+                                let no = Expr::fn1(sym::NOT, Expr::fn2(sym::MATCHQ, x.clone(), p[0].clone()));
+                                todo.extend(p.get(1).map(|y| (y.clone(), or.iter().cloned().chain([no]).collect())));
+                            }
+                            return false;
+                        }
                         // Its variables are nobody's outside.
                         (Some(sym::FUNCTION), _) => return false,
                         (Some(sym::POWER), [b, x]) => match x.as_rat() {
@@ -141,10 +165,15 @@ impl State {
     }
     pub fn note(&mut self, s: impl Into<String>) {
         let s = s.into();
+        self.noted = self.noted.wrapping_add(1);
         if !self.notes.contains(&s) {
             self.notes.push(s);
         }
     }
+}
+/// Functions of which only one argument counts in the end.
+pub(crate) fn is_branch(s: Sym) -> bool {
+    matches!(s, sym::IF | sym::WHICH | sym::SWITCH)
 }
 impl<'k> Cx<'k> {
     pub(crate) fn bare() -> Cx<'static> {
@@ -152,6 +181,13 @@ impl<'k> Cx<'k> {
     }
     pub(crate) fn of(k: &'k mut Kernel) -> Cx<'k> {
         Cx(Host::Of(k))
+    }
+    /// For functions of this crate that change definitions.
+    pub(crate) fn kernel(&mut self) -> R<&mut Kernel> {
+        match &mut self.0 {
+            Host::Of(k) => Ok(k),
+            Host::Bare(s) => s.refuse(Kind::Unsupported, "There are no definitions here"),
+        }
     }
     /// All conditions that were stated.
     pub(crate) fn conditions(self) -> Vec<Cond> {
@@ -178,11 +214,11 @@ impl<'k> Cx<'k> {
     pub fn is_built_in(&self, s: Sym) -> bool {
         quod_expr::is_constant_sym(s) || self.st().reg.as_ref().is_some_and(|r| r.get(s).is_some())
     }
-    /// A name that the user has given no value, or an `If` that could not be decided: nothing is known about it, not even
+    /// A name that the user has given no value, or an `If`, `Which` or `Switch` that could not be decided: nothing is known about it, not even
     /// that it has no parts. It may stand for a list, so a function that looks at the parts of its argument leaves such a
     /// call as it is.
     pub fn is_open(&self, e: &Expr) -> bool {
-        e.as_sym().is_some_and(|s| !self.is_built_in(s)) || e.head_sym() == Some(sym::IF)
+        e.as_sym().is_some_and(|s| !self.is_built_in(s)) || e.head_sym().is_some_and(is_branch)
     }
     /// Charge work. One unit is about one 64-bit multiplication.
     pub fn spend(&self, n: u64) -> R<()> {

@@ -1,6 +1,6 @@
 # Lists, strings, associations and functions that are given functions. How to read this: ../semantics.rs
 table_restore		7	i=7	Table[i,{i,3}];i
-swap	2	{2, 1}	a=1	b=2	{a,b}={b,a}	{a,b}
+swap		{2, 1}	a=1	b=2	{a,b}={b,a}	{a,b}
 mix_table	4	{18, x, x}	Table[If[i>18,x,i],{i,20}][[18;;20]]
 listadd		{4, 6}	{1,2}+{3,4}
 listscalar		{2, 2*x}	2{1,x}
@@ -12,7 +12,7 @@ setpart2	4	{{{1, x}, {3, 4}}, {{1, 2}, {3, 4}}}	m={{1,2},{3,4}}	n=m	m[[1,2]]=x	{
 setpart_real	4	6.5	v=Range[20]	v[[3]]=2.5	v[[3]]+v[[4]]
 setpart_neg	4	{1, 2, 9}	v={1,2,3}	v[[-1]]=9	v
 list_stale		{1, b}	l={a,b}	a=1	l
-list_stale2	2	{a, b}	l={a,b}	l	a=1	l	Clear[a]	l
+list_stale2		{a, b}	l={a,b}	l	a=1	l	Clear[a]	l
 setpart_stale	4	{{1}, 4, {3}}	l=Table[{i},{i,3}]	l[[2]]=zz	zz=4	l
 map		{f[a], f[b]}	Map[f,{a,b}]
 mapexpr		f[a] + f[b]	f/@(a+b)
@@ -37,7 +37,7 @@ v8	4	1275	a=Range[50]	Do[a[[i+1]]=a[[i]]+a[[i+1]],{i,49}];a[[50]]
 v17	4	{2, 1.5}	Table[If[i>10,1.5,2],{i,20}][[10;;11]]
 v18		{2, 1.5}	l=Table[If[i>10,1.5,2],{i,20}]	{l[[10]],l[[11]]}
 u22	4	1	l={3,1,2}	l=Sort[l];First[l]
-p1	4	{{1}, {3}}	Position[{a,b,a},a]
+p1		{{1}, {3}}	Position[{a,b,a},a]
 p2		1000000	Range[10^6][[-1]]
 big1		10000000	Length[Range[10^7]]
 mem4		REFUSED	l={1};While[True,l=Join[l,l]]

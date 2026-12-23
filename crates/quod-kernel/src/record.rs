@@ -264,7 +264,7 @@ impl Kernel {
         let same = q.head_sym().filter(|s| v.head_sym() == Some(*s)).is_some_and(|s| match self.reg.get(s) {
             None => true,
             // Sums, products and powers are values, and may have become simpler.
-            Some(f) => s == sym::IF || s != sym::POWER && f.attrs & attr::CANONICAL == 0 && matches!(f.imp, Imp::Run(..) | Imp::Parts(_)),
+            Some(f) => crate::cx::is_branch(s) || s != sym::POWER && f.attrs & attr::CANONICAL == 0 && matches!(f.imp, Imp::Run(..) | Imp::Parts(_)),
         });
         same || !v.is_atom() && q == v || q.head_sym() == Some(sym::SQRT) && half(v)
             || v.any(&mut |t| t.head_sym().and_then(|s| self.reg.get(s)).is_some_and(|f| matches!(f.imp, Imp::Search(..))))

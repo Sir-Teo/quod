@@ -10,14 +10,13 @@ impl Kernel {
             e.visit(&mut |t| {
                 let Some(s) = t.as_sym().filter(|s| s.as_local().is_none() && names.insert(*s)) else { return true };
                 if let Some(d) = self.defs.get(s) {
-                    todo.extend(d.own.iter().map(|o| &o.0).chain(d.lit.values().flatten().map(|l| &l.1)).cloned());
-                    todo.extend(d.down.iter().flat_map(|r| std::iter::once(&r.rhs).chain(&r.cond)).cloned());
+                    todo.extend(d.bodies().cloned());
                 }
                 true
             });
         }
     }
-    /// `e` is an `If` that was not decided. Its branches may be evaluated when the loop or `Block` they stand in is over,
+    /// `e` is an `If`, `Which` or `Switch` that was not decided. Its branches may be evaluated when the loop or `Block` they stand in is over,
     /// so they take the values of its names with them.
     pub(super) fn detached(&mut self, e: Expr, p: &mut Prov) -> Expr {
         if self.bound.is_empty() {
@@ -37,7 +36,7 @@ impl Kernel {
                 true
             });
             // Under a scope the name may be another one, and on the left of an assignment it must stay a name.
-            let plain = !a[k].any(&mut |t| t.head_sym().is_some_and(|h| h != sym::IF && self.attrs(h) & attr::HOLD_COMPLETE != 0));
+            let plain = !a[k].any(&mut |t| t.head_sym().is_some_and(|h| !crate::cx::is_branch(h) && self.attrs(h) & attr::HOLD_COMPLETE != 0));
             // A name without a value may leave a `Block` in a result, and what is computed from it by arithmetic then has the
             // same value inside and outside.
             let sums = !a[k].any(&mut |t| t.head_sym().map_or(t.as_sym().is_none() && !t.args().is_empty(), |h| ![sym::LIST, sym::PLUS, sym::TIMES, sym::POWER].contains(&h)));
@@ -50,7 +49,11 @@ impl Kernel {
                 let d = self.defs.get(s);
                 if d.is_some_and(|d| d.has_rules()) {
                     // Definitions of functions cannot be taken along.
-                    self.path.join(&Kernel::undecided(&a[0], k == 1));
+                    if e.head().is(sym::SWITCH) {
+                        self.path.join(&Prov::cond(Expr::fn1(sym::NOT, Expr::fn2(sym::MATCHQ, a[0].clone(), a[k - (k + 1) % 2].clone())), Why::Undecided));
+                    } else {
+                        self.path.join(&Kernel::undecided(&a[0], k == 1));
+                    }
                     continue;
                 }
                 match d.and_then(|d| d.own.clone()) {
@@ -70,7 +73,7 @@ impl Kernel {
                 a[k] = Expr::fn2(sym::BLOCK, Expr::list(kept), a[k].clone());
             }
         }
-        Expr::of(sym::IF, a)
+        e.with_args(a)
     }
     /// A decision about which parts of `e` run was taken, and it depended on `p`. If they can do more than give a value,
     /// everything from now on depends on it, and so does every variable that they might have assigned: that it was left
@@ -128,6 +131,7 @@ impl Kernel {
         const RETURN: u8 = 2;
         const BREAK: u8 = 4;
         const CONTINUE: u8 = 8;
+        const OUT: u8 = 16;
         // The second part says which jumps end inside.
         let mut todo = vec![(e.clone(), 0, true)];
         let mut seen: HashSet<(Expr, u8)> = HashSet::new();
@@ -136,14 +140,17 @@ impl Kernel {
             work::spend(8);
             e.visit(&mut |t| {
                 let (jump, end) = match t.head_sym() {
+                    // What only one kind of `Catch` or a named function stops is not followed further.
+                    Some(sym::THROW) if t.len() > 1 => (OUT, 0),
+                    Some(sym::RETURN) if t.len() > 1 => (OUT, 0),
                     Some(sym::THROW) => (THROW, 0),
                     Some(sym::RETURN) => (RETURN, 0),
                     Some(sym::BREAK) => (BREAK, 0),
                     Some(sym::CONTINUE) => (CONTINUE, 0),
-                    Some(sym::CATCH) => (0, THROW),
+                    Some(sym::CATCH) if t.len() == 1 => (0, THROW),
                     Some(sym::FUNCTION) => (0, RETURN),
-                    Some(sym::DO | sym::WHILE) => (0, BREAK | CONTINUE),
-                    Some(sym::TABLE | sym::SUM) => (0, CONTINUE),
+                    Some(sym::DO | sym::WHILE | sym::FOR) => (0, BREAK | CONTINUE),
+                    Some(sym::TABLE | sym::SUM | sym::PRODUCT) => (0, CONTINUE),
                     _ => (0, 0),
                 };
                 found |= jump & !ends != 0;
@@ -155,9 +162,7 @@ impl Kernel {
                 if let Some(i) = s.as_local() {
                     todo.extend(self.env.get(self.at + i).filter(|_| here).map(|v| (v.clone(), ends, false)));
                 } else if let Some(d) = self.defs.get(s).filter(|_| seen.insert((t.clone(), ends))) {
-                    let rules = d.down.iter().flat_map(|r| std::iter::once(&r.rhs).chain(&r.cond));
-                    let all = d.own.iter().map(|o| &o.0).chain(d.lit.values().flatten().map(|l| &l.1)).chain(rules);
-                    todo.extend(all.map(|x| (x.clone(), ends | RETURN, false)));
+                    todo.extend(d.bodies().map(|x| (x.clone(), ends | RETURN, false)));
                 }
                 !found
             });
@@ -167,10 +172,11 @@ impl Kernel {
         }
         false
     }
-    /// The branches of an undecided `If` that do more than give a value, each with what is true as long as it did not run.
+    /// The branches of an undecided `If` or `Which` that do more than give a value, each with what is true as long as it did not run.
     pub(super) fn pending(&self, e: &Expr) -> Vec<(Expr, Prov)> {
         let Some((c, v)) = e.args().split_first() else { return vec![] };
-        v.iter().zip([true, false]).filter(|(x, _)| self.acts(x)).map(|(x, not)| (x.clone(), Kernel::undecided(c, not))).collect()
+        // In `Which` everything but the first value has to wait for the test to be false.
+        v.iter().zip(std::iter::once(true).chain(std::iter::repeat(false))).filter(|(x, _)| self.acts(x)).map(|(x, not)| (x.clone(), Kernel::undecided(c, not))).collect()
     }
     /// Does `e` mention, itself or in the definitions of the names in it, anything that does more than give a value?
     /// With `names` the search goes on to the end and collects what is assigned.
@@ -185,12 +191,17 @@ impl Kernel {
             e.visit(&mut |t| {
                 if let Some(s) = t.head_sym().filter(|s| self.attrs(*s) & attr::ACTS != 0) {
                     found = true;
-                    let mut l = t.args().first();
-                    while let Some(x) = l.filter(|x| x.as_sym().is_none() && !x.is_atom()) {
-                        l = Some(x.head());
-                    }
-                    if let (Some(v), Some(s)) = (&mut names, l.and_then(|x| value(x.as_sym()?)?.as_sym()).filter(|_| s != sym::THROW && s != sym::RETURN)) {
-                        v.push(s);
+                    if let Some(v) = &mut names {
+                        let mut to = vec![];
+                        assigned(s, t.args(), &mut to);
+                        for x in to {
+                            match x.as_sym().and_then(value).map(|x| x.as_sym()) {
+                                Some(s) => v.extend(s),
+                                // `Clear["tmp*"]`
+                                None if x.as_str().is_some() => v.extend(self.meant(std::slice::from_ref(x), false).unwrap_or_default()),
+                                None => {}
+                            }
+                        }
                     }
                 }
                 let Some(s) = t.as_sym() else { return !found || names.is_some() };
@@ -203,9 +214,7 @@ impl Kernel {
                     Some(v) => {
                         let s = v.as_sym().unwrap();
                         if let Some(d) = self.defs.get(s).filter(|_| seen.insert(s)) {
-                            let rules = d.down.iter().flat_map(|r| std::iter::once(&r.rhs).chain(&r.cond));
-                            let all = d.own.iter().map(|o| &o.0).chain(d.lit.values().flatten().map(|l| &l.1)).chain(rules);
-                            todo.extend(all.filter(|x| !x.is_atom() || x.as_sym().is_some()).map(|x| (x.clone(), false)));
+                            todo.extend(d.bodies().filter(|x| !x.is_atom() || x.as_sym().is_some()).map(|x| (x.clone(), false)));
                         }
                     }
                     None => {}
@@ -217,5 +226,34 @@ impl Kernel {
             }
         }
         found
+    }
+}
+/// Whose value or definitions the call of `h` with these arguments changes: names, and strings such as `"tmp*"`.
+fn assigned<'a>(h: Sym, a: &'a [Expr], out: &mut Vec<&'a Expr>) {
+    let mut todo: Vec<&Expr> = match h {
+        sym::THROW | sym::RETURN | sym::BREAK | sym::CONTINUE => return,
+        sym::CLEAR | sym::CLEAR_ALL | sym::REMOVE | sym::PROTECT | sym::UNPROTECT => a.iter().collect(),
+        // Every symbol on the first level.
+        sym::UPSET | sym::UPSET_DELAYED => a.first().map_or(vec![], |l| l.args().iter().collect()),
+        _ => a.first().into_iter().collect(),
+    };
+    while let Some(mut x) = todo.pop() {
+        work::spend(4);
+        loop {
+            x = match (x.head_sym(), x.args()) {
+                (Some(sym::LIST), v) => {
+                    todo.extend(v);
+                    break;
+                }
+                (Some(sym::CONDITION | sym::HOLD_PATTERN | sym::PART | sym::ATTRIBUTES | sym::OPTIONS | sym::DEFAULT | sym::MESSAGE_NAME), [y, ..]) => y,
+                (Some(sym::PATTERN), [_, y]) => y,
+                (Some(sym::BLANK | sym::BLANK_SEQ | sym::BLANK_NULL_SEQ), [y]) => y,
+                _ if x.is_atom() => {
+                    out.push(x);
+                    break;
+                }
+                _ => x.head(),
+            };
+        }
     }
 }

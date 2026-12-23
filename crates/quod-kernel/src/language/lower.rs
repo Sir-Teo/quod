@@ -11,13 +11,14 @@ pub(crate) type Names = Vec<(Sym, u32)>;
 
 /// Names bound by `e` for its other arguments, if it is a scoping construct with literal names.
 pub(crate) fn binder(e: &Expr) -> Vec<Sym> {
-    let one = |x: &Expr| x.as_sym().or_else(|| x.args_if(sym::SET).and_then(|v| v.first()?.as_sym())).filter(|s| s.as_local().is_none());
+    let one = |x: &Expr| x.as_sym().or_else(|| x.args_if(sym::SET).or(x.args_if(sym::SET_DELAYED)).and_then(|v| v.first()?.as_sym())).filter(|s| s.as_local().is_none());
     match (e.head_sym(), e.args()) {
+        (Some(sym::FUNCTION), _) if numbered(e) => vec![],
         (Some(sym::FUNCTION | sym::MODULE | sym::WITH), [l, _, ..]) => match l.args_if(sym::LIST) {
             Some(v) => v.iter().filter_map(one).collect(),
             None => one(l).into_iter().collect(),
         },
-        (Some(sym::SET_DELAYED | sym::RULE_DELAYED), [l, _]) if l.flags() & quod_expr::flag::PATTERN != 0 => {
+        (_, [.., l, _]) if delayed(e) && l.flags() & quod_expr::flag::PATTERN != 0 => {
             let mut v = vec![];
             l.visit(&mut |t| {
                 v.extend(t.args_if(sym::PATTERN).and_then(|p| p.first()?.as_sym()));
@@ -31,7 +32,7 @@ pub(crate) fn binder(e: &Expr) -> Vec<Sym> {
 /// Does the condition speak about a name that the function or rule `e` binds? Then it belongs inside.
 pub(crate) fn binds(e: &Expr, pred: &Expr) -> bool {
     match (e.head_sym(), e.args()) {
-        (Some(sym::FUNCTION), [_]) => pred.flags() & quod_expr::flag::SLOT != 0,
+        (Some(sym::FUNCTION), _) if numbered(e) => pred.flags() & quod_expr::flag::SLOT != 0,
         (Some(sym::FUNCTION), _) => binder(e).iter().any(|s| pred.contains_sym(*s)),
         (Some(sym::RULE | sym::RULE_DELAYED), [l, _]) if l.flags() & quod_expr::flag::PATTERN != 0 => {
             binder(&Expr::fn2(sym::RULE_DELAYED, l.clone(), Expr::null())).iter().any(|s| pred.contains_sym(*s))
@@ -39,8 +40,47 @@ pub(crate) fn binds(e: &Expr, pred: &Expr) -> bool {
         _ => false,
     }
 }
+/// The names of patterns on the left side stand for what they match on the right side.
 fn delayed(e: &Expr) -> bool {
-    matches!(e.head_sym(), Some(sym::SET_DELAYED | sym::RULE_DELAYED))
+    matches!((e.head_sym(), e.len()), (Some(sym::SET_DELAYED | sym::RULE_DELAYED | sym::UPSET_DELAYED), 2) | (Some(sym::TAGSET_DELAYED), 3))
+}
+/// `With[a, b, body]` is `With[a, With[b, body]]`.
+pub(crate) fn nest(e: &Expr) -> Option<Expr> {
+    let [first, rest @ .., body] = e.args_if(sym::WITH)? else { return None };
+    if rest.is_empty() || !first.is_list() || lowered(e) {
+        return None;
+    }
+    let inner = rest.iter().rev().fold(body.clone(), |b, l| Expr::fn2(sym::WITH, l.clone(), b));
+    Some(Expr::fn2(sym::WITH, first.clone(), inner))
+}
+/// `With[{x := a}, body]` with `a` put in place of `x` as it is.
+pub(crate) fn inserted(e: &Expr, serials: &Serials) -> Option<Expr> {
+    let [l, body] = e.args_if(sym::WITH)? else { return None };
+    let (now, later): (Vec<Expr>, Vec<Expr>) = l.args().iter().cloned().partition(|x| x.args_if(sym::SET_DELAYED).is_none());
+    let mut names: Names = vec![];
+    let mut env = vec![];
+    for x in later {
+        names.push((x.args().first()?.as_sym()?, env.len() as u32));
+        env.push(x.args().get(1)?.clone());
+    }
+    let body = bind(body, &names);
+    close(&if now.is_empty() { body } else { Expr::fn2(sym::WITH, Expr::list(now), body) }, &env, serials)
+}
+/// `Module[{t = a}, b /; c]` on the right side of a rule: whether the rule applies is known only when `c` is evaluated,
+/// and `t` is there for both. The condition becomes `Fit$[c, b]`, which gives the rule up unless `c` is true.
+pub(crate) fn late(e: &Expr) -> Option<Expr> {
+    fn end(e: &Expr) -> Option<Expr> {
+        match e.args_if(sym::CONDITION) {
+            Some([x, c]) => Some(Expr::fn2(sym::FIT, c.clone(), end(x).unwrap_or_else(|| x.clone()))),
+            _ => late(e),
+        }
+    }
+    let [first @ .., last] = e.args() else { return None };
+    if first.is_empty() || !matches!(e.head_sym(), Some(sym::MODULE | sym::WITH | sym::BLOCK)) {
+        return None;
+    }
+    let last = end(last)?;
+    Some(e.with_args(first.iter().cloned().chain([last]).collect()))
 }
 fn mask(n: &[(Sym, u32)]) -> u64 {
     n.iter().fold(0, |m, s| m | symbol_bit(s.0))
@@ -50,7 +90,10 @@ fn inits(e: &Expr, f: &mut dyn FnMut(&Expr) -> Expr) -> Expr {
     let Some(v) = e.args()[0].args_if(sym::LIST) else { return e.args()[0].clone() };
     Expr::list(v.iter().map(|x| match x.args_if(sym::SET) {
         Some([l, r]) => Expr::fn2(sym::SET, l.clone(), f(r)),
-        _ => x.clone(),
+        _ => match x.args_if(sym::SET_DELAYED) {
+            Some([l, r]) => Expr::fn2(sym::SET_DELAYED, l.clone(), f(r)),
+            _ => x.clone(),
+        },
     }).collect())
 }
 pub(crate) fn bind(e: &Expr, names: &[(Sym, u32)]) -> Expr {
@@ -59,6 +102,9 @@ pub(crate) fn bind(e: &Expr, names: &[(Sym, u32)]) -> Expr {
 fn go(e: &Expr, names: &[(Sym, u32)], m: u64) -> Expr {
     if e.bloom() & m == 0 {
         return e.clone();
+    }
+    if let Some(e) = nest(e) {
+        return go(&e, names, m);
     }
     match e.node() {
         Node::Sym(s) => names.iter().find(|n| n.0 == *s).map_or_else(|| e.clone(), |n| Expr::local(n.1)),
@@ -69,7 +115,8 @@ fn go(e: &Expr, names: &[(Sym, u32)], m: u64) -> Expr {
                 let k = mask(&inner);
                 let first = match e.head_sym() {
                     Some(sym::FUNCTION) => a[0].clone(),
-                    _ if delayed(e) => go(&a[0], &inner, k),
+                    // On the left of a tag there is no pattern.
+                    _ if delayed(e) => go(&a[0], if a.len() == 3 { names } else { &inner }, if a.len() == 3 { m } else { k }),
                     _ => inits(e, &mut |x| go(x, names, m)),
                 };
                 return e.with_args(std::iter::once(first).chain(a[1..].iter().map(|x| go(x, &inner, k))).collect());
@@ -85,12 +132,16 @@ fn stays(s: Sym) -> bool {
     matches!(
         s,
         COMPOUND | IF | WHICH | WHILE | AND | OR | NOT | PLUS | TIMES | POWER | LIST | EQUAL | UNEQUAL | LESS | GREATER | LESS_EQUAL | GREATER_EQUAL | SAMEQ
-            | UNSAMEQ | DO | TABLE | SUM | BLOCK | SET | ADD_TO | INCREMENT
+            | UNSAMEQ | DO | TABLE | SUM | PRODUCT | BLOCK | SET | ADD_TO | SUBTRACT_FROM | TIMES_BY | DIVIDE_BY | INCREMENT | DECREMENT | PRE_INCREMENT | PRE_DECREMENT
+            | FOR | SWITCH | CATCH | CHECK | QUIET | FIT
     )
 }
 /// `bind`, and slots for the local variables of scopes in evaluated positions. `next` is the next free slot.
 /// A scope handled here becomes `Module[{slot = init, ...}, body, {names}]`.
 pub(crate) fn scopes(e: &Expr, names: &[(Sym, u32)], next: &mut u32) -> Expr {
+    if let Some(e) = nest(e) {
+        return scopes(&e, names, next);
+    }
     let Node::Fn(h, a) = e.node() else { return bind(e, names) };
     match h.as_sym() {
         Some(s @ (sym::MODULE | sym::WITH)) if a.len() == 2 && a[0].is_list() => {
@@ -128,9 +179,13 @@ pub(crate) struct Lambda {
     pub slots: u32,
     pub body: Expr,
 }
+/// Does the function speak of its arguments as `#1`, `#2`?
+pub(crate) fn numbered(f: &Expr) -> bool {
+    matches!(f.args(), [_]) || matches!(f.args(), [n, _, _] if n.is(sym::NULL))
+}
 pub(crate) fn lambda(f: &Expr, given: usize) -> Option<Lambda> {
     match f.args() {
-        [body] => {
+        [body] | [_, body, _] if numbered(f) => {
             // #1, #2, ... ## stay as they are where an inner function owns them.
             let n = given as u32;
             let b = holes(body, n);
@@ -163,7 +218,7 @@ fn holes(e: &Expr, n: u32) -> Expr {
             Some(k) if k >= 1 => Expr::of(sym::SEQUENCE, (k as u32 - 1..n).map(Expr::local).collect()),
             _ => e.clone(),
         },
-        (Some(sym::FUNCTION), [_]) => e.clone(),
+        (Some(sym::FUNCTION), _) if numbered(e) => e.clone(),
         _ => match e.node() {
             Node::Fn(h, a) => Expr::apply(holes(h, n), a.iter().map(|x| holes(x, n)).collect()),
             _ => e.clone(),
@@ -174,6 +229,9 @@ fn holes(e: &Expr, n: u32) -> Expr {
 pub(crate) fn close(e: &Expr, env: &[Expr], serials: &Serials) -> Option<Expr> {
     if !e.has_local() {
         return Some(e.clone());
+    }
+    if let Some(e) = nest(e) {
+        return close(&e, env, serials);
     }
     let Node::Fn(h, a) = e.node() else {
         return Some(e.as_sym().and_then(|s| s.as_local()).and_then(|i| env.get(i)).cloned().unwrap_or_else(|| e.clone()));
@@ -231,7 +289,10 @@ fn rename(e: &Expr, s: Sym, t: Sym) -> Expr {
     let decl = match e.args()[0].args_if(sym::LIST) {
         Some(v) => Expr::list(v.iter().map(|x| match x.args_if(sym::SET) {
             Some([l, r]) => Expr::fn2(sym::SET, if *l == from { to.clone() } else { l.clone() }, r.clone()),
-            _ => x.subst_raw(&from, &to),
+            _ => match x.args_if(sym::SET_DELAYED) {
+                Some([l, r]) => Expr::fn2(sym::SET_DELAYED, if *l == from { to.clone() } else { l.clone() }, r.clone()),
+                _ => x.subst_raw(&from, &to),
+            },
         }).collect()),
         None => e.args()[0].subst_raw(&from, &to),
     };

@@ -61,6 +61,27 @@ const LISTS: &[&str] = &[
     "s=0;Do[s=s+c[i]/c[i],{i,100000}]",
     "l=Table[a[i]->i,{i,3000}];While[True,Table[a[i],{i,3000}]/.l]",
 ];
+/// Searches for patterns, and functions that look through large expressions.
+const SEARCHES: &[&str] = &[
+    "While[True,MatchQ[Range[30],{a___,b___,c___,d___,e___,q_,q_}]]",
+    "SetAttributes[f,Orderless];f[a___,b___,c___,x_,x_]:=1;f@@Range[200]",
+    "SetAttributes[f,{Flat,Orderless}];f[x_,y_,z_,x_]:=1;f@@Range[200]",
+    "SetAttributes[f,Flat];f[x_,y_,z_,x_]:=1;f@@Range[300]",
+    "MatchQ[Range[60],{OrderlessPatternSequence[a__,b__,c__],x_,x_}]",
+    "MatchQ[Range[3000],{(x_|y_)..,1}]",
+    "MatchQ[Range[300],{Longest[a___],Shortest[b___],c:Repeated[_,{2,5}],a___}]",
+    "l=Range[300000];While[True,{Cases[l,_?EvenQ],Count[l,x_/;x>3],Position[l,_Symbol],DeleteCases[l,_Integer],FreeQ[l,q],MemberQ[l,q],FirstCase[l,q],FirstPosition[l,q]}]",
+    "l=Table[a[i]->i,{i,30000}];While[True,{Table[a[i],{i,3000}]/.Dispatch[l],Replace[Table[a[i],{i,3000}],l,{1}]}]",
+    "l=Table[a[i,x_]->x,{i,3000}];While[True,Table[a[i,i],{i,3000}]/.l]",
+    "Range[300000]//.n_Integer:>n+1",
+    "x//.x->g[x]",
+    "Range[100000]//.{a___,b_,c___,d_,e___}/;b>d:>{a,d,c,b,e}",
+    "ReplaceList[Range[3000],{a___,b___,c___}->{b}]",
+    "MatchQ[Table[i->i,{i,3000}],KeyValuePattern[{0->_,_->_}]]",
+    "Attributes[h]={Flat,Orderless,OneIdentity};h[a_.,b_.,c_.,a_]:=1;h@@Range[100]",
+    "t=Nest[g[#,#]&,x,40];While[True,Cases[t,_g,Infinity]]",
+    "t=Nest[g[#,1]&,x,100000];While[True,{Position[t,x],Replace[t,x->y,Infinity]}]",
+];
 const PROGRAMS: &[&str] = &[
     "Do[f[i,x_]=i,{i,100000}]",
     "f[{a___,b_,c___,d_,e___}]:=1/;b+d==0;f[Range[30000]]",
@@ -74,6 +95,21 @@ const PROGRAMS: &[&str] = &[
     "f[x_]:=Return[g[x]];While[True,f[1]&&f[2]||Not[f[3]]]",
     "While[True,Do[If[i>3,Break[],Continue[]],{i,10}]]",
     "While[True,Assuming[x>0,{Abs[x*y],x+y==1,x+y!=1,x<y,x<=y,x>=y,Element[x*y,Reals],ConditionalExpression[1,y>x]}]]",
+    "f[g[x_]]^=x;f[g[x_]]^:=x+1;g/:h[g[x_]]:=x;g/:h[g[x_]]=x+1;While[True,h[g[f[g[1]]]]]",
+    "Do[f[i][x_]=i,{i,100000}]",
+    "i=0;While[True,i++;++i;i--;--i;i+=2;i-=1;i*=2;i/=2]",
+    "For[i=0,i>-1,i++,Which[i<0,1,i>=0,2];Switch[i,-1,a,_Symbol,b,_,c]]",
+    "While[True,Product[i,{i,1000},{j,3}]]",
+    "Table[i+j+k,{i,1000},{j,i},{k,j}]",
+    "While[True,{Check[1/0,2],Quiet[1/0],Identity[3],Composition[Identity,Head][x],RightComposition[Head,AtomQ][x],UnsameQ[a,b],TrueQ[a],Head[a],AtomQ[a]}]",
+    "While[True,x=1;Clear[x];x=2;ClearAll[x];x=3;Remove[x];x=4;x=.;f[1]=2;f[1]=.;g/:f[g]=2;g/:f[g]=.]",
+    "While[True,SetAttributes[f,Flat];Attributes[f];ClearAttributes[f,Flat];Protect[f];Unprotect[f]]",
+    "Do[f[i]=i;f[i][1]=i;g/:f[g[i]]=i,{i,3000}];v=1;While[True,{OwnValues[v],DownValues[f],SubValues[f],UpValues[g],ValueQ[f[2]]}]",
+    "Options[f]=Table[a[i]->i,{i,3000}];f[OptionsPattern[]]:=OptionValue[a[7]];While[True,f[];Options[f];SetOptions[f,a[1]->2];FilterRules[{a[1]->2},Options[f]]]",
+    "Default[f]=3;f[x_.]:=x;f::a=\"no\";While[True,{f[],Default[f],f::a,MessageName[f,\"b\"],Message[f::a,1]}]",
+    "While[True,Catch[Throw[1,a],a];Do[Return[1,Do],{i,3}]]",
+    "While[True,PrimeQ[2^607-1]]",
+    "While[True,Clear[\"zz*\"]]",
     "p=True;Do[p=p&&a[i]>i,{i,3000}];While[True,Assuming[p,Sqrt[a[1]^2]]]",
 ];
 #[test]
@@ -85,13 +121,17 @@ fn lists() {
     all(LISTS);
 }
 #[test]
+fn searches() {
+    all(SEARCHES);
+}
+#[test]
 fn programs() {
     all(PROGRAMS);
 }
 #[test]
 fn every_function_is_tried() {
     let mut seen = std::collections::HashSet::new();
-    for l in [NUMBERS, LISTS, PROGRAMS].concat() {
+    for l in [NUMBERS, LISTS, SEARCHES, PROGRAMS].concat() {
         quod_expr::parse(l).unwrap().visit(&mut |t| {
             seen.extend(t.head_sym().map(|s| s.name().to_string()));
             true
