@@ -5,6 +5,8 @@ pub mod discrete;
 pub mod funcs;
 pub mod integrate;
 pub mod numeric;
+pub mod ode;
+pub mod roots;
 pub mod series;
 pub mod simplify;
 pub mod solve;

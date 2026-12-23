@@ -1,7 +1,7 @@
 //! The evaluator: user definitions, control flow, lists, and dispatch to the algorithms.
 use crate::arith::*;
 use crate::pattern::{fill, first_match, head_of};
-use crate::{diff, discrete, funcs, integrate, numeric, series, simplify as sp, solve};
+use crate::{diff, discrete, funcs, integrate, numeric, ode, series, simplify as sp, solve};
 use quod_expr::{cmp, Expr, Node, Sym};
 use quod_num::{prime, Int, Rat};
 use std::collections::HashMap;
@@ -853,32 +853,23 @@ impl Engine {
                 some(plus(v))
             }
             ("Normal", [e]) => some(plus(e.args_of("Plus").map_or(vec![e.clone()], |v| v.iter().filter(|t| t.head_name() != Some("O")).cloned().collect()))),
-            ("Solve" | "Roots", [e, rest @ ..]) => {
-                let eqs = e.args_of("List").or(e.args_of("And")).map_or(vec![e.clone()], |v| v.to_vec());
-                let vars = match rest.first() {
-                    Some(v) => v.args_of("List").map_or(vec![v.clone()], |v| v.to_vec()),
-                    None => e.variables(),
-                };
-                if eqs.iter().any(|q| q.is_sym("False")) {
-                    return some(Expr::list(vec![]));
+            ("Solve" | "Roots", [e, rest @ ..]) => match solve::request(e, rest) {
+                Ok(r) => Ok(r.map(|r| r.to_expr())),
+                Err(m) => err(m),
+            },
+            ("Reduce", [e, rest @ ..]) => {
+                // Only the real line is supported, which is what an inequality is about.
+                if rest.len() > 2 || rest.get(1).is_some_and(|d| solve::domain(d) != Some(solve::Domain::REAL)) {
+                    return err("Reduce works over the real numbers only");
                 }
-                if eqs.iter().all(|q| q.is_sym("True")) {
-                    return some(Expr::list(vec![Expr::list(vec![])]));
-                }
-                let rule = |x: &Expr, r: &Expr| Expr::call("Rule", vec![x.clone(), r.clone()]);
-                if let ([q], [x]) = (&eqs[..], &vars[..]) {
-                    return Ok(solve::solve(q, x).map(|r| Expr::list(r.roots.iter().map(|v| Expr::list(vec![rule(x, v)])).collect())));
-                }
-                Ok(solve::system(&eqs, &vars).map(|(v, _)| Expr::list(v.into_iter().map(Expr::list).collect())))
-            }
-            ("Reduce", [e, ..]) => {
-                let x = a.get(1).cloned().or_else(|| var(e));
+                let x = rest.first().cloned().or_else(|| var(e));
                 Ok(x.and_then(|x| solve::inequality(e, &x)))
             }
-            ("NSolve", [e, x]) => {
-                let r = self.eval(&Expr::call("Solve", vec![e.clone(), x.clone()]))?;
-                self.eval(&Expr::call("N", vec![r])).map(Some)
-            }
+            ("NSolve", [e, rest @ ..]) => match solve::request(e, rest) {
+                Ok(Some(r)) => self.eval(&Expr::call("N", vec![r.to_expr()])).map(Some),
+                Ok(None) => Ok(None),
+                Err(m) => err(m),
+            },
             ("FindRoot", [e, sp]) => {
                 let Some([x, x0]) = sp.args_of("List") else { return Ok(None) };
                 let g = solve::residual(e);
@@ -902,10 +893,11 @@ impl Engine {
                     Node::Fn(h, _) => (h.clone(), y.clone()),
                     _ => (y.clone(), Expr::apply(y.clone(), vec![x.clone()])),
                 };
-                if let Some(l) = e.args_of("List") {
-                    return Ok(initial_value(l, &y0, x).map(|r| Expr::list(vec![Expr::list(vec![Expr::call("Rule", vec![applied, r])])])));
-                }
-                Ok(discrete::dsolve(e, &y0, x).map(|r| Expr::list(vec![Expr::list(vec![Expr::call("Rule", vec![applied, r.solution])])])))
+                let r = match e.args_of("List") {
+                    Some(l) => ode::with_conditions(l, &y0, x),
+                    None => ode::dsolve(e, &y0, x),
+                };
+                Ok(r.map(|r| Expr::list(r.solutions.into_iter().map(|s| Expr::list(vec![Expr::call("Rule", vec![applied.clone(), s])])).collect())))
             }
             ("Simplify" | "FullSimplify", [e, ..]) => some(sp::simplify(e)),
             ("Expand" | "ExpandAll", [e]) => some(sp::expand(e)),
@@ -1441,46 +1433,4 @@ fn sieve(m: usize) -> Vec<usize> {
         }
     }
     out
-}
-
-/// Fit the constants of the general solution to conditions such as y[0] == 1, y'[0] == 0.
-fn initial_value(l: &[Expr], y: &Expr, x: &Expr) -> Option<Expr> {
-    let yx = Expr::apply(y.clone(), vec![x.clone()]);
-    let deriv = |t: &Expr| matches!(&**t, Node::Fn(h, a) if a.len() == 1 && h.args().first() == Some(y) && a[0] == *x);
-    let (eqs, conds): (Vec<&Expr>, Vec<&Expr>) = l.iter().partition(|e| e.contains(&yx) || e.any(&mut |t| deriv(t)));
-    let [eq] = eqs[..] else { return None };
-    let sol = discrete::dsolve(eq, y, x)?.solution;
-    let mut sys = vec![];
-    let mut cs = vec![];
-    sol.any(&mut |t| {
-        if t.head_name() == Some("C") && !cs.contains(t) {
-            cs.push(t.clone());
-        }
-        false
-    });
-    for c in conds {
-        let g = sp::map(c, &|t| {
-            let Node::Fn(h, a) = &**t else { return None };
-            let [p] = &a[..] else { return None };
-            if h == y {
-                return Some(subst(&sol, x, p));
-            }
-            let n = match &**h { Node::Fn(d, v) if v.first() == Some(y) => d.args().first()?.as_i64()?, _ => return None };
-            Some(subst(&(0..n).fold(sol.clone(), |g, _| diff::d(&g, x)), x, p))
-        });
-        sys.push(g);
-    }
-    let names: Vec<Expr> = (0..cs.len()).map(|k| s(&format!("\u{1}c{k}"))).collect();
-    let sys: Vec<Expr> = sys.iter().map(|e| cs.iter().zip(&names).fold(e.clone(), |e, (c, n)| e.subst_raw(c, n))).collect();
-    let vals = if let ([e], [n]) = (&sys[..], &names[..]) {
-        vec![Expr::call("Rule", vec![n.clone(), solve::solve(e, n)?.roots.first()?.clone()])]
-    } else {
-        solve::system(&sys, &names)?.0.into_iter().next()?
-    };
-    let mut r = sol;
-    for v in vals {
-        let c = &cs[names.iter().position(|n| *n == v.args()[0])?];
-        r = subst(&r, c, &v.args()[1]);
-    }
-    Some(sp::simplify(&r))
 }

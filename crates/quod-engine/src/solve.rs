@@ -1,19 +1,32 @@
 //! Equations, systems and inequalities.
 use crate::arith::*;
 use crate::diff::Step;
-use crate::numeric::{self, C};
+use crate::numeric;
+use crate::roots;
 use crate::simplify::*;
 use quod_expr::Expr;
 use quod_num::Rat;
 use quod_poly::Poly;
 
+#[derive(Default)]
 pub struct Solved {
     pub roots: Vec<Expr>,
     pub steps: Vec<Step>,
-    /// The checker confirmed that these are all solutions.
+    /// Proved: `roots` holds every solution in the domain asked for (complex numbers unless
+    /// said otherwise), as long as the `conditions` hold. Never set together with `everywhere`.
     pub complete: bool,
-    /// Decimal approximations of roots with no closed form.
+    /// Every step kept all real solutions, so none is missing. An argument, not a checked proof.
+    pub all_real: bool,
+    /// Some roots are decimal approximations.
     pub approx: bool,
+    /// The equation holds for every x that satisfies the `conditions`; `roots` is empty.
+    pub everywhere: bool,
+    /// What the answer assumes: a != 0 for a x == b, a >= 0 for Sqrt[x] == a, x != 1 for a pole.
+    pub conditions: Vec<Expr>,
+    /// Remarks in words, such as what happens when a condition fails.
+    pub notes: Vec<String>,
+    /// Roots of irreducible polynomials of degree two or more: certainly not rational.
+    irrational: Vec<Expr>,
 }
 fn step(rule: impl Into<String>, l: &Expr, r: &Expr) -> Step {
     Step::new(rule, l.clone(), r.clone(), vec![])
@@ -28,85 +41,665 @@ pub fn residual(eq: &Expr) -> Expr {
 fn free_int(n: usize) -> Expr {
     Expr::call("C", vec![i(n as i64)])
 }
+fn unequal(a: &Expr, b: &Expr) -> Expr {
+    Expr::call("Unequal", vec![a.clone(), b.clone()])
+}
+fn push(v: &mut Vec<Expr>, c: Expr) {
+    if !v.contains(&c) {
+        v.push(c);
+    }
+}
+fn undefined(e: &Expr) -> bool {
+    ["ComplexInfinity", "Indeterminate", "Infinity"].iter().any(|n| e.contains(&s(n)))
+}
 
+/// Solve one equation over the complex numbers.
 pub fn solve(eq: &Expr, x: &Expr) -> Option<Solved> {
+    solve_in(eq, x, Domain::default())
+}
+/// Solve one equation over a domain. None means no answer, never "no solutions".
+pub fn solve_in(eq: &Expr, x: &Expr, dom: Domain) -> Option<Solved> {
+    let exact = if inexact(eq) { exact_decimals(eq) } else { eq.clone() };
+    let mut out = unrestricted(&exact, x)?;
+    if dom != Domain::default() {
+        restrict(&mut out, &residual(&exact), x, dom)?;
+    }
+    if inexact(eq) && !out.roots.is_empty() {
+        out.roots = out.roots.iter().map(decimal).collect();
+        out.approx = out.roots.iter().any(inexact);
+    }
+    let mut conds = vec![];
+    out.conditions.iter().flat_map(tidy).for_each(|c| push(&mut conds, c));
+    out.conditions = conds;
+    Some(out)
+}
+/// A shorter form of the same condition; empty if it always holds.
+pub fn tidy(c: &Expr) -> Vec<Expr> {
+    if !matches!(c.head_name(), Some("Greater" | "GreaterEqual" | "Less" | "LessEqual")) || c.args().len() != 2 {
+        return vec![c.clone()];
+    }
+    if let [v] = &c.variables()[..] {
+        match inequality(c, v) {
+            Some(r) if r.is_sym("True") => return vec![],
+            Some(r) if !r.is_sym("False") && r.leaves() <= c.leaves() => return r.args_of("And").map_or(vec![r.clone()], |a| a.to_vec()),
+            _ => {}
+        }
+    }
+    let (a, b) = (&c.args()[0], &c.args()[1]);
+    let (k, g) = split_coef(&together(a));
+    if b.is_int(0) && k.as_rat().is_some_and(|k| !k.is_neg()) { vec![Expr::call(c.head_name().unwrap(), vec![g, b.clone()])] } else { vec![c.clone()] }
+}
+fn inexact(e: &Expr) -> bool {
+    e.any(&mut |t| matches!(&**t, quod_expr::Node::Real(_) | quod_expr::Node::Dec(..)))
+}
+/// Decimals in the input stand for the fractions they spell.
+fn exact_decimals(e: &Expr) -> Expr {
+    map(&e.clone(), &|t| match &**t {
+        quod_expr::Node::Real(v) => Rat::parse(&format!("{v}")).map(Expr::rat),
+        quod_expr::Node::Dec(r, _) => Some(Expr::rat(r.clone())),
+        _ => None,
+    })
+}
+fn decimal(r: &Expr) -> Expr {
+    if let Some(v) = numeric::ball_const(r, 200) {
+        return Expr::real(v.to_f64());
+    }
+    numeric::eval(r, &[]).filter(|v| v.finite()).map_or(r.clone(), numeric::complex_expr)
+}
+const REAL_ONLY: &str = "This holds for real values; it can fail for complex ones.";
+/// |x|^2 = x^2 holds on the real line only.
+fn fails_off_axis(eq: &Expr, x: &Expr) -> bool {
+    let Some([a, b]) = eq.args_of("Equal") else { return false };
+    let env = |k: usize| a.variables().into_iter().chain(b.variables()).map(|v| { let im = if v == *x { 4.3 - 2.0 * k as f64 } else { 0.0 }; (v, numeric::c(0.7 + 0.4 * k as f64, im)) }).collect::<Vec<_>>();
+    (0..4).any(|k| numeric::eval(a, &env(k)).zip(numeric::eval(b, &env(k))).is_some_and(|(p, q)| p.finite() && q.finite() && (p.re - q.re).hypot(p.im - q.im) > 1e-6 * (p.abs() + q.abs())))
+}
+fn unrestricted(eq: &Expr, x: &Expr) -> Option<Solved> {
     let e = residual(eq);
+    let mut out = Solved::default();
+    let everywhere = |out: Solved| {
+        let notes = if fails_off_axis(eq, x) { vec![REAL_ONLY.to_string()] } else { vec![] };
+        Some(Solved { everywhere: true, complete: false, conditions: poles(&e, x), notes, ..out })
+    };
     if !e.contains(x) {
-        return None;
+        return if quod_check::prove_zero(&e) {
+            everywhere(out)
+        } else if nonzero(&e) {
+            Some(Solved { complete: true, all_real: true, ..out })
+        } else {
+            None
+        };
     }
     let zero = i(0);
-    let (n, den) = numden(&e);
-    let mut steps = vec![];
+    let (mut n, _) = numden(&e);
+    if n.is_int(0) {
+        return everywhere(out);
+    }
     if n != e {
-        steps.push(step("Bring everything to one side over a common denominator", eq, &Expr::call("Equal", vec![n.clone(), zero.clone()])));
+        out.steps.push(step("Bring everything to one side over a common denominator", eq, &Expr::call("Equal", vec![n.clone(), zero.clone()])));
     }
-    if !n.contains(x) {
-        return Some(Solved { roots: vec![], steps, complete: true, approx: false });
-    }
-    if let Some(cs) = coeffs(&n, x) {
-        let mut out = poly_roots(&n, &cs, x, &mut steps)?;
-        // Roots that also annul the denominator are not solutions.
-        let all = out.roots.len();
-        if den.contains(x) {
-            out.roots.retain(|r| !is_zero(&simplify(&subst(&den, x, r))));
-            if out.roots.len() < all {
-                steps.push(step("Discard values that make a denominator zero", &den, &Expr::list(out.roots.clone())));
-            }
+    if let Some(mut cs) = coeffs(&n, x) {
+        // Radicals can hide a zero coefficient.
+        let k = cs.len();
+        while cs.last().is_some_and(|c| c.as_rat().is_none() && quod_check::prove_zero(c)) {
+            cs.pop();
         }
-        out.steps = steps;
+        if cs.is_empty() {
+            return everywhere(out);
+        }
+        if cs.len() < k {
+            n = from_coeffs(&cs, x);
+        }
+        if cs.len() == 1 {
+            // A nonzero constant, or a condition on the parameters alone
+            let c = &cs[0];
+            if c.variables().is_empty() && !nonzero(c) {
+                return None;
+            }
+            out.conditions = nonzero_conditions(c);
+            out.notes = out.conditions.iter().filter_map(|c| excluded(&e, x, c)).collect();
+            out.complete = true;
+            out.all_real = true;
+            return Some(out);
+        }
+        let r = poly_roots(&n, &cs, x, &mut out.steps)?;
+        out = Solved { steps: out.steps, ..r };
+        out.notes = out.conditions.iter().filter_map(|c| excluded(&e, x, c)).collect();
+        discard_poles(&mut out, &e, x);
         return Some(out);
+    }
+    if quod_check::prove_zero(&e) {
+        return everywhere(out);
     }
     if holds_widely(&e, x) {
         return None; // true on an interval: isolated roots would misrepresent it
     }
-    let mut roots = vec![];
-    if !transcendental(&n, x, &mut roots, &mut steps, 0) {
-        // Fall back to locating real roots numerically.
-        let v = scan_roots(&e, x);
-        return if v.is_empty() { None } else { Some(Solved { roots: v.into_iter().map(Expr::real).collect(), steps, complete: false, approx: true }) };
+    let mut w = Walk { steps: out.steps, ..Walk::default() };
+    let solved = transcendental(&n, x, &mut w, &[], 0);
+    if solved {
+        // Squaring and inverting can add false solutions; keep only those that satisfy the equation.
+        let mut found = vec![];
+        let mut gaps = false;
+        for (r, conds) in std::mem::take(&mut w.out) {
+            let r = if r.contains(&free_int(1)) { expand(&r) } else { simplify(&r) };
+            if found.iter().any(|f: &(Expr, Vec<Expr>)| f.0 == r) {
+                continue;
+            }
+            match fits(&e, x, &r, &conds) {
+                Some(Some(c)) => {
+                    gaps |= members(&r).iter().any(undefined);
+                    found.push((r, c));
+                }
+                Some(None) => {}
+                None => return None,
+            }
+        }
+        let mut found = settle(found, &mut w.conditions)?;
+        sort_roots(&mut found);
+        out = Solved { roots: merge_families(found), steps: w.steps, all_real: !w.lost, conditions: w.conditions, ..Solved::default() };
+        out.notes = out.conditions.iter().filter_map(|c| excluded(&e, x, c)).collect();
+        discard_poles(&mut out, &e, x);
+        if gaps {
+            out.notes.push("Integers C[1] that make a solution undefined are left out.".into());
+        }
+        if !out.roots.is_empty() || out.all_real && e.variables().len() == 1 {
+            return Some(out);
+        }
+        if e.variables().len() > 1 {
+            return None; // an empty list would claim too much
+        }
+    } else {
+        out.steps = w.steps;
     }
-    // Squaring and inverting can add false solutions; keep only those that satisfy the equation.
-    let ok = |r: &Expr| {
-        let v = subst(&e, x, r);
-        let v = if r.contains(&free_int(1)) { subst(&v, &free_int(1), &i(1)) } else { v };
-        !v.contains(&s("ComplexInfinity")) && !v.contains(&s("Indeterminate")) && (is_zero(&v) || is_zero(&simplify(&v)))
+    // Locate real roots numerically. This never hides roots an exact method failed to find.
+    let v = roots::search(&simple_zeros(&e), x);
+    if v.roots.is_empty() && !solved {
+        return None;
+    }
+    out.approx = v.roots.iter().any(|r| r.as_rat().is_none() && matches!(&**r, quod_expr::Node::Real(_)));
+    out.roots = v.roots;
+    out.all_real = false;
+    let r = roots::RANGE as i64;
+    out.notes.push(format!("Found by a numerical search for real solutions between -{r} and {r}; there may be others."));
+    if v.more {
+        out.notes.push("There are more solutions than shown; these are the ones closest to 0.".into());
+    }
+    for t in v.touching.iter().take(4) {
+        out.notes.push(format!("There may also be a double solution near {}.", Expr::real(*t)));
+    }
+    Some(out)
+}
+/// The same zeros without repetition: (x - cos x)^2 changes no sign, but x - cos x does.
+fn simple_zeros(e: &Expr) -> Expr {
+    let g = factor(e);
+    let ts = g.args_of("Times").map_or(vec![g.clone()], |v| v.to_vec());
+    let repeated = |t: &Expr| t.base_exp().1.as_i64().is_some_and(|n| n > 1);
+    if ts.iter().any(repeated) { times(ts.iter().map(|t| if repeated(t) { t.base_exp().0 } else { t.clone() }).collect()) } else { e.clone() }
+}
+fn nonzero(e: &Expr) -> bool {
+    if !e.variables().is_empty() {
+        return false;
+    }
+    let sure = |e: &Expr| numeric::sign_real(e).is_some_and(|s| s != 0);
+    sure(e) || numeric::complex_parts(e).is_some_and(|(a, b)| sure(&a) || sure(&b))
+}
+/// Bases of negative powers anywhere in e: the places where it is undefined.
+fn denominators(e: &Expr) -> Vec<Expr> {
+    let mut v = vec![];
+    e.any(&mut |t| {
+        if let Some([b, n]) = t.args_of("Power") {
+            if n.as_rat().is_some_and(|r| r.is_neg()) && !b.is_number() {
+                push(&mut v, b.clone());
+            }
+        }
+        false
+    });
+    v
+}
+fn poles(e: &Expr, x: &Expr) -> Vec<Expr> {
+    let mut v = vec![];
+    for d in denominators(e) {
+        nonzero_conditions(&d).into_iter().for_each(|c| push(&mut v, c));
+    }
+    v.sort_by_key(|c| !c.contains(x));
+    v
+}
+/// d != 0, one condition per factor and in solved form where possible; empty if d is never zero.
+pub fn nonzero_conditions(d: &Expr) -> Vec<Expr> {
+    let g = factor(d);
+    let mut out = vec![];
+    for t in g.args_of("Times").map_or(vec![g.clone()], |v| v.to_vec()) {
+        let b = t.base_exp().0;
+        let vs = b.variables();
+        if vs.is_empty() || b.is_sym("E") {
+            continue;
+        }
+        if let Some([u]) = b.args_of("Log") {
+            nonzero_conditions(&sub(u, &i(1))).into_iter().for_each(|c| push(&mut out, c));
+            continue;
+        }
+        if let ([v], Some(_)) = (&vs[..], coeffs(&b, &vs[0])) {
+            if let Some(r) = unrestricted(&b, v).filter(|r| r.complete && !r.approx) {
+                r.roots.iter().filter(|r| numeric::real(r).is_some()).for_each(|r| push(&mut out, unequal(v, r)));
+                continue;
+            }
+        }
+        push(&mut out, unequal(&b, &i(0)));
+    }
+    out
+}
+/// Attach conditions to candidates. A candidate whose conditions can never hold is dropped;
+/// None if the rest need different ones, since the answer carries a single list.
+fn settle<T>(found: Vec<(T, Vec<Expr>)>, conds: &mut Vec<Expr>) -> Option<Vec<T>> {
+    let mut keep: Vec<(T, Vec<Expr>)> = vec![];
+    for (r, c) in found {
+        let mut v = vec![];
+        c.iter().flat_map(tidy).for_each(|c| push(&mut v, c));
+        let never = v.iter().any(|c| matches!(&c.variables()[..], [p] if inequality(c, p).is_some_and(|r| r.is_sym("False"))));
+        if !never {
+            keep.push((r, v));
+        }
+    }
+    let first = keep.first().map_or(vec![], |k| k.1.clone());
+    if keep.iter().any(|k| k.1.len() != first.len() || !k.1.iter().all(|c| first.contains(c))) {
+        return None;
+    }
+    first.into_iter().for_each(|c| push(conds, c));
+    Some(keep.into_iter().map(|k| k.0).collect())
+}
+/// The parameter value p == v at which the condition c fails.
+fn special(c: &Expr) -> Option<(Expr, Expr)> {
+    let [a, b] = c.args_of("Unequal")? else { return None };
+    let g = sub(a, b);
+    g.variables().into_iter().find_map(|p| linear(&g, &p).map(|l| (p, together(&neg(&div(&l.1, &l.0))))))
+}
+/// What becomes of the equation when the condition c fails.
+fn excluded(e: &Expr, x: &Expr, c: &Expr) -> Option<String> {
+    if c.contains(x) {
+        return None;
+    }
+    let (p, v) = special(c)?;
+    let at = subst(e, &p, &v);
+    if undefined(&at) {
+        return None;
+    }
+    let n = numden(&at).0;
+    let same = n.is_int(0) || !n.contains(x) && quod_check::prove_zero(&n);
+    let n = if same || n.contains(x) || n.variables().is_empty() { n } else { split_coef(&factor(&n)).1.base_exp().0 };
+    Some(if same {
+        format!("If {p} == {v}, every {x} is a solution.")
+    } else if n.contains(x) {
+        format!("If {p} == {v}, the equation becomes {n} == 0.")
+    } else if n.variables().is_empty() {
+        format!("If {p} == {v}, there is no solution.")
+    } else {
+        format!("If {p} == {v}, there is no solution unless {n} == 0, and then every {x} is one.")
+    })
+}
+/// Drop roots at which a denominator vanishes, and record when that depends on a parameter.
+fn discard_poles(out: &mut Solved, e: &Expr, x: &Expr) {
+    let all = out.roots.len();
+    let dens = denominators(e);
+    for d in &dens {
+        if !d.contains(x) {
+            nonzero_conditions(d).into_iter().for_each(|c| push(&mut out.conditions, c));
+            continue;
+        }
+        let mut keep = vec![];
+        for r in std::mem::take(&mut out.roots) {
+            let at = |r: &Expr| simplify(&subst(d, x, r));
+            if r.contains(&free_int(1)) {
+                let hit = members(&r).iter().map(|r| is_zero(&at(r))).collect::<Vec<_>>();
+                if hit.contains(&true) {
+                    nonzero_conditions(d).into_iter().for_each(|c| push(&mut out.conditions, c));
+                }
+                if hit.contains(&false) {
+                    keep.push(r);
+                }
+                continue;
+            }
+            let v = at(&r);
+            if is_zero(&v) {
+                continue;
+            }
+            if !v.variables().is_empty() {
+                nonzero_conditions(&v).into_iter().for_each(|c| push(&mut out.conditions, c));
+            }
+            keep.push(r);
+        }
+        out.roots = keep;
+    }
+    if out.roots.len() < all {
+        let d = if let [d] = &dens[..] { d.clone() } else { Expr::list(dens) };
+        out.steps.push(step("Discard values that make a denominator zero", &d, &Expr::list(out.roots.clone())));
+    }
+}
+/// A few members of the family r(C[1]).
+fn members(r: &Expr) -> Vec<Expr> {
+    if !r.contains(&free_int(1)) {
+        return vec![r.clone()];
+    }
+    (0..3).chain(-3..0).map(|k| subst(r, &free_int(1), &i(k))).collect()
+}
+/// Does the candidate satisfy e = 0? Some(Some(conditions)) if it does when they hold,
+/// Some(None) if it does not, None if it cannot be decided.
+fn fits(e: &Expr, x: &Expr, r: &Expr, conds: &[Expr]) -> Option<Option<Vec<Expr>>> {
+    if undefined(r) {
+        return Some(None);
+    }
+    let constant = r.variables().is_empty() && e.variables().iter().all(|v| v == x);
+    if constant && members(r).iter().all(|r| numeric::eval(r, &[]).is_some_and(|v| !v.finite())) {
+        return Some(None);
+    }
+    let holds = |r: &Expr| {
+        let v = subst(e, x, r);
+        !undefined(&v) && (vanishes(&v) || vanishes(&simplify(&v)))
     };
-    let mut seen: Vec<Expr> = vec![];
-    for r in roots {
-        let r = if r.contains(&free_int(1)) { expand(&r) } else { simplify(&r) };
-        if ok(&r) && !seen.contains(&r) {
-            seen.push(r);
-        }
+    let ok: Vec<bool> = members(r).iter().map(holds).collect();
+    if ok.iter().all(|t| *t) {
+        return Some(Some(vec![]));
     }
-    sort_roots(&mut seen);
-    if seen.is_empty() {
-        // An exact method that found nothing must not hide roots that exist.
-        let v = scan_roots(&e, x);
-        if !v.is_empty() {
-            return Some(Solved { roots: v.into_iter().map(Expr::real).collect(), steps, complete: false, approx: true });
+    let c1 = free_int(1);
+    if r.contains(&c1) {
+        // Values such as sqrt(x) = a + b C[1] exclude half of the integers.
+        if constant && ok[..3] == [true; 3] && !ok[3..].contains(&true) {
+            return Some(Some(vec![Expr::call("GreaterEqual", vec![c1, i(0)])]));
         }
+        if constant && !ok.contains(&true) {
+            return Some(None);
+        }
+        // A pole may exclude single members; that is recorded later.
+        let den = |r: &Expr| denominators(e).iter().any(|d| is_zero(&simplify(&subst(d, x, r))));
+        return if constant && members(r).iter().zip(&ok).all(|(r, ok)| *ok || den(r)) { Some(Some(vec![])) } else { None };
     }
-    Some(Solved { roots: seen, steps, complete: false, approx: false })
+    if constant {
+        return Some(None);
+    }
+    // With parameters: does the root hold exactly when the conditions do?
+    let at: Vec<Expr> = conds.iter().map(|c| canon(&Expr::apply(s(c.head_name().unwrap()), c.args().iter().map(|a| simplify(&subst(a, x, r))).collect()))).collect();
+    match holds_when(&subst(e, x, r), &at)? {
+        true => Some(Some(at.into_iter().filter(|c| !c.variables().is_empty()).collect())),
+        false => Some(None),
+    }
+}
+/// Zero test for one candidate root: a proof if possible, else tight intervals.
+fn vanishes(v: &Expr) -> bool {
+    if !v.variables().is_empty() {
+        return is_zero(v);
+    }
+    if quod_check::prove_zero(v) {
+        return true;
+    }
+    if let Some(b) = numeric::ball_const(v, 400) {
+        return b.contains_zero();
+    }
+    numeric::eval(v, &[]).is_some_and(|v| v.abs() < 1e-11)
+}
+/// Sample the parameters: Some(true) if v = 0 exactly where all conditions hold, Some(false)
+/// if neither ever happens, None for anything in between.
+fn holds_when(v: &Expr, conds: &[Expr]) -> Option<bool> {
+    let mut vars = v.variables();
+    conds.iter().flat_map(|c| c.variables()).for_each(|c| push(&mut vars, c));
+    let mut seed = 0x9E37_79B9_7F4A_7C15u64;
+    let (mut yes, mut n) = (0, 0);
+    for k in 0..120 {
+        let env: Vec<(Expr, numeric::C)> = vars
+            .iter()
+            .map(|p| {
+                seed ^= seed << 13;
+                seed ^= seed >> 7;
+                seed ^= seed << 17;
+                let u = (seed >> 11) as f64 / (1u64 << 53) as f64;
+                (p.clone(), numeric::c((u - 0.5) * [0.7, 4.0, 25.0][k % 3], 0.0))
+            })
+            .collect();
+        let val = |e: &Expr| numeric::eval(e, &env).filter(|v| v.finite());
+        let Some(z) = val(v) else { continue };
+        let sure = conds.iter().try_fold(true, |all, c| {
+            let (l, r) = (val(&c.args()[0])?, val(&c.args()[1])?);
+            let real = l.im.abs() < 1e-9 && r.im.abs() < 1e-9;
+            let d = l.re - r.re;
+            Some(all && real && match c.head_name()? { "GreaterEqual" | "Greater" => d >= 0.0, "LessEqual" | "Less" => d <= 0.0, _ => d != 0.0 })
+        })?;
+        if (z.abs() < 1e-8) != sure {
+            return None;
+        }
+        n += 1;
+        yes += sure as i32;
+    }
+    match (n, yes) {
+        (n, _) if n < 20 => None,
+        (_, 0) => Some(false),
+        _ => Some(true),
+    }
+}
+/// Drop single values and families that lie inside another family a + b C[1].
+fn merge_families(v: Vec<Expr>) -> Vec<Expr> {
+    let line = |r: &Expr| {
+        let n = s("\u{1}n");
+        let c = coeffs(&r.subst_raw(&free_int(1), &n), &n)?;
+        (c.len() <= 2 && r.variables().is_empty()).then(|| (c[0].clone(), c.get(1).cloned().unwrap_or(i(0))))
+    };
+    let whole = |a: &Expr, b: &Expr| simplify(&div(a, b)).as_rat().is_some_and(|r| r.is_int());
+    let l: Vec<_> = v.iter().map(line).collect();
+    let inside = |j: usize, k: usize| match (&l[j], &l[k]) {
+        (Some((a, b)), Some((c, d))) if j != k && !d.is_int(0) => {
+            whole(b, d) && whole(&sub(a, c), d) && (j > k || !(whole(d, b) && !b.is_int(0)))
+        }
+        _ => false,
+    };
+    let keep: Vec<bool> = (0..v.len()).map(|j| !(0..v.len()).any(|k| inside(j, k))).collect();
+    v.into_iter().zip(keep).filter(|t| t.1).map(|t| t.0).collect()
 }
 fn sort_roots(v: &mut [Expr]) {
     v.sort_by(|a, b| {
         let k = |e: &Expr| numeric::eval(e, &[]).map_or((f64::MAX, 0.0), |c| (c.re, c.im));
         let (p, q) = (k(a), k(b));
-        p.0.total_cmp(&q.0).then(p.1.total_cmp(&q.1))
+        // Conjugates may differ by rounding in the real part.
+        let near = (p.0 - q.0).abs() < 1e-14 * p.0.abs() || p.0 == q.0;
+        if near { p.1.total_cmp(&q.1) } else { p.0.total_cmp(&q.0) }
     });
 }
+
+// ---------- domains ----------
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum Field {
+    #[default]
+    Complex,
+    Real,
+    Rational,
+    Integer,
+}
+/// A set of numbers to solve over, such as Reals or NonNegativeIntegers.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub struct Domain {
+    pub field: Field,
+    /// The relation to zero that is required: "Greater", "LessEqual", ...
+    pub sign: Option<&'static str>,
+}
+impl Domain {
+    pub const REAL: Domain = Domain { field: Field::Real, sign: None };
+}
+pub fn domain(e: &Expr) -> Option<Domain> {
+    let n = e.as_sym()?.name();
+    if n == "Complexes" {
+        return Some(Domain::default());
+    }
+    let (sign, set) = [("NonNegative", "GreaterEqual"), ("NonPositive", "LessEqual"), ("Positive", "Greater"), ("Negative", "Less")]
+        .into_iter()
+        .find_map(|(p, h)| n.strip_prefix(p).map(|r| (Some(h), r)))
+        .unwrap_or((None, n));
+    let field = match set { "Reals" => Field::Real, "Rationals" => Field::Rational, "Integers" => Field::Integer, _ => return None };
+    Some(Domain { field, sign })
+}
+/// Keep the roots that lie in the domain. None when membership cannot be decided.
+fn restrict(out: &mut Solved, e: &Expr, x: &Expr, d: Domain) -> Option<()> {
+    if out.everywhere {
+        return Some(());
+    }
+    let mut keep = vec![];
+    for r in std::mem::take(&mut out.roots) {
+        let mut c = vec![];
+        if member(&r, d, out.irrational.contains(&r), &mut c)? && real_valued_at(e, x, &r, &mut c)? {
+            keep.push((r, c));
+        }
+    }
+    let k = keep.len();
+    out.roots = settle(keep, &mut out.conditions)?;
+    if out.roots.is_empty() && k > 0 {
+        return None; // dropped for every parameter value: say nothing rather than "none"
+    }
+    out.approx &= out.roots.iter().any(|r| r.any(&mut |t| matches!(&**t, quod_expr::Node::Real(_))));
+    Some(())
+}
+/// Sign of a constant, from decimals if exact arithmetic does not apply.
+fn sign_of(v: &Expr) -> Option<i32> {
+    numeric::sign_real(v).or_else(|| numeric::eval(v, &[]).filter(|v| v.im == 0.0 && v.re.abs() > 1e-9 && v.finite()).map(|v| v.re.signum() as i32))
+}
+fn is_real(v: &Expr) -> Option<bool> {
+    if v.contains(&free_int(1)) {
+        // Real for every integer if it is a polynomial in C[1] with real coefficients
+        let n = s("\u{1}n");
+        let c = coeffs(&v.subst_raw(&free_int(1), &n), &n)?;
+        return c.iter().map(is_real).collect::<Option<Vec<_>>>()?.iter().all(|t| *t).then_some(true);
+    }
+    if v.is_number() || numeric::ball_const(v, 200).is_some() {
+        return Some(true);
+    }
+    if let Some(t) = numeric::complex_parts(v).and_then(|(_, im)| sign_of(&im)) {
+        return Some(t == 0);
+    }
+    numeric::eval(v, &[]).filter(|c| c.finite() && c.im.abs() > 1e-6 * (1.0 + c.abs())).map(|_| false)
+}
+fn member(r: &Expr, d: Domain, irrational: bool, conds: &mut Vec<Expr>) -> Option<bool> {
+    let family = r.contains(&free_int(1));
+    if d.field == Field::Complex {
+        return Some(true);
+    }
+    if !r.variables().is_empty() {
+        if family || r.contains(&s("I")) {
+            return None;
+        }
+        if d.field == Field::Real {
+            real_conditions(r, conds)?;
+        } else {
+            let n = if d.field == Field::Integer { "Integers" } else { "Rationals" };
+            push(conds, Expr::call("Element", vec![r.clone(), s(n)]));
+        }
+        if let Some(h) = d.sign {
+            push(conds, Expr::call(h, vec![r.clone(), i(0)]));
+        }
+        return Some(true);
+    }
+    if !is_real(r)? {
+        return Some(false);
+    }
+    if d.field != Field::Real {
+        if irrational {
+            return Some(false);
+        }
+        let v = if family {
+            let n = s("\u{1}n");
+            coeffs(&expand(r).subst_raw(&free_int(1), &n), &n)?
+        } else {
+            vec![simplify(r)]
+        };
+        let v: Option<Vec<Rat>> = v.iter().map(|c| c.as_rat()).collect();
+        match v {
+            Some(v) if d.field == Field::Rational || v.iter().all(|c| c.is_int()) => {}
+            Some(_) if !family => return Some(false),
+            None if !family && d.field == Field::Integer => {
+                // Not an integer if a tight interval misses the nearest one
+                let b = numeric::ball_const(r, 200)?;
+                let n = Expr::int((Rat::new(b.mid.clone(), quod_num::Int::ONE.shl(b.p)) + Rat::frac(1, 2)).floor());
+                return numeric::sign_real(&sub(r, &n)).map(|t| t == 0);
+            }
+            _ => return None,
+        }
+    }
+    let Some(h) = d.sign else { return Some(true) };
+    if family {
+        return None;
+    }
+    compare(h, r, &i(0))
+}
+fn compare(h: &str, a: &Expr, b: &Expr) -> Option<bool> {
+    let t = sign_of(&sub(a, b))?;
+    Some(match h { "Greater" => t > 0, "GreaterEqual" => t >= 0, "Less" => t < 0, "LessEqual" => t <= 0, "Unequal" => t != 0, _ => return None })
+}
+/// Over the reals every part of the equation has to be real too: no roots or logarithms of negative numbers.
+fn real_valued_at(e: &Expr, x: &Expr, r: &Expr, conds: &mut Vec<Expr>) -> Option<bool> {
+    let mut need = vec![];
+    range_needs(e, x, &mut need);
+    for c in need {
+        for r in members(r) {
+            let [a, b] = c.args() else { continue };
+            let (a, b) = (simplify(&subst(a, x, &r)), simplify(&subst(b, x, &r)));
+            if a.variables().is_empty() && b.variables().is_empty() {
+                if !compare(c.head_name()?, &a, &b)? {
+                    // One bad member does not settle a whole family.
+                    return if r.contains(&free_int(1)) { None } else { Some(false) };
+                }
+            } else {
+                push(conds, Expr::call(c.head_name()?, vec![a, b]));
+            }
+        }
+    }
+    Some(true)
+}
+/// Conditions for the parts of e that contain x to be real, given that x is.
+fn range_needs(e: &Expr, x: &Expr, out: &mut Vec<Expr>) {
+    e.any(&mut |t| {
+        let mut need = |h: &str, a: &Expr, b: Expr| push(out, Expr::call(h, vec![a.clone(), b]));
+        match (t.head_name(), t.args()) {
+            (_, a) if !a.iter().any(|a| a.contains(x)) => {}
+            (Some("Power"), [b, n]) if n.as_rat().is_none_or(|r| !r.is_int()) && b.contains(x) => need("GreaterEqual", b, i(0)),
+            (Some("Log"), [u]) => need("Greater", u, i(0)),
+            (Some("ArcSin" | "ArcCos" | "ArcTanh"), [u]) => {
+                need("GreaterEqual", u, i(-1));
+                need("LessEqual", u, i(1));
+            }
+            (Some("ArcCosh"), [u]) => need("GreaterEqual", u, i(1)),
+            _ => {}
+        }
+        false
+    });
+}
+/// Conditions for v to be real when its parameters are.
+fn real_conditions(v: &Expr, conds: &mut Vec<Expr>) -> Option<()> {
+    if v.contains(&s("I")) {
+        return None;
+    }
+    let mut need = vec![];
+    v.variables().iter().for_each(|p| range_needs(v, p, &mut need));
+    for c in need {
+        let [a, b] = c.args() else { continue };
+        if a.variables().is_empty() {
+            if !compare(c.head_name()?, a, b)? {
+                return None;
+            }
+        } else {
+            push(conds, c);
+        }
+    }
+    Some(())
+}
+
 /// All roots of a polynomial, with repetitions removed.
 fn poly_roots(n: &Expr, cs: &[Expr], x: &Expr, steps: &mut Vec<Step>) -> Option<Solved> {
     let zero = i(0);
     let (c, fr) = ratform(n)?;
     let v = c.kernels.iter().position(|t| t == x)?;
-    let (_, fs) = quod_poly::factor(&fr.0);
-    let fs: Vec<(Poly, u32)> = fs.into_iter().filter(|(p, _)| p.has_var(v)).collect();
+    let (fs, free): (Vec<_>, Vec<_>) = quod_poly::factor(&fr.0).1.into_iter().partition(|(p, _)| p.has_var(v));
+    let mut out = Solved::default();
+    // The equation keeps its degree, and is not 0 = 0, only while these stay nonzero.
+    for p in free.iter().map(|(p, _)| p.clone()).chain(fs.iter().map(|(p, _): &(Poly, u32)| p.lc(v))) {
+        nonzero_conditions(&c.expr(&p)).into_iter().for_each(|c| push(&mut out.conditions, c));
+    }
     let fac = factor(n);
     if fs.len() > 1 || fs.iter().any(|f| f.1 > 1) {
         steps.push(step("Factor", &Expr::call("Equal", vec![n.clone(), zero.clone()]), &Expr::call("Equal", vec![fac, zero.clone()])));
     }
-    let (mut roots, mut with_mult, mut approx) = (vec![], vec![], false);
+    let (mut with_mult, mut certain) = (vec![], true);
     for (p, m) in &fs {
         let pe = c.expr(p);
         let cs: Vec<Expr> = p.coeffs(v).iter().map(|q| c.expr(q)).collect();
@@ -118,8 +711,10 @@ fn poly_roots(n: &Expr, cs: &[Expr], x: &Expr, steps: &mut Vec<Step>) -> Option<
             }
             None => {
                 let u: Vec<Rat> = p.univariate(v)?;
-                approx = true;
-                let rs: Vec<Expr> = numeric_roots(&u).into_iter().map(numeric::complex_expr).collect();
+                out.approx = true;
+                let (z, sure) = roots::polynomial(&u)?;
+                certain &= sure;
+                let rs: Vec<Expr> = z.into_iter().map(numeric::complex_expr).collect();
                 steps.push(step("No formula in radicals was found, so compute the roots numerically", &eq0, &Expr::list(rs.clone())));
                 rs
             }
@@ -129,11 +724,16 @@ fn poly_roots(n: &Expr, cs: &[Expr], x: &Expr, steps: &mut Vec<Step>) -> Option<
                 with_mult.push(r.clone());
             }
         }
-        roots.extend(rs);
+        if p.degree(v) > 1 && p.univariate(v).is_some() {
+            out.irrational.extend(rs.iter().cloned());
+        }
+        out.roots.extend(rs);
     }
-    let complete = !approx && quod_check::prove_roots(n, cs.last()?, x, &with_mult);
-    sort_roots(&mut roots);
-    Some(Solved { roots, steps: vec![], complete, approx })
+    // Decimal roots are complete when isolating disks accounted for all of them.
+    out.complete = if out.approx { certain } else { quod_check::prove_roots(n, cs.last()?, x, &with_mult) };
+    out.all_real = true;
+    sort_roots(&mut out.roots);
+    Some(out)
 }
 /// Roots of an irreducible polynomial given by coefficients, lowest first.
 fn irreducible_roots(cs: &[Expr]) -> Option<(Vec<Expr>, &'static str)> {
@@ -216,106 +816,99 @@ pub fn denest(e: &Expr) -> Expr {
     let (u, v) = (sqrt(&Expr::rat(u)), sqrt(&Expr::rat(v)));
     if numeric::sign(t) == Some(-1) { sub(&u, &v) } else { add(&u, &v) }
 }
-/// All complex roots by simultaneous iteration, polished with Newton steps.
-pub fn numeric_roots(cs: &[Rat]) -> Vec<C> {
-    let c: Vec<f64> = cs.iter().map(|r| r.to_f64()).collect();
-    let n = c.len() - 1;
-    let ev = |z: C| {
-        let (mut p, mut dp) = (numeric::c(0.0, 0.0), numeric::c(0.0, 0.0));
-        for k in (0..=n).rev() {
-            dp = cadd(cmul(dp, z), p);
-            p = cadd(cmul(p, z), numeric::c(c[k], 0.0));
-        }
-        (p, dp)
-    };
-    let r = 1.0 + c[..n].iter().fold(0.0f64, |m, v| m.max((v / c[n]).abs()));
-    let mut z: Vec<C> = (0..n)
-        .map(|k| {
-            let t = 2.0 * std::f64::consts::PI * k as f64 / n as f64 + 0.4;
-            numeric::c(0.6 * r * t.cos(), 0.6 * r * t.sin())
-        })
-        .collect();
-    for _ in 0..500 {
-        let mut mv = 0.0f64;
-        for k in 0..n {
-            let (p, dp) = ev(z[k]);
-            if p.abs() == 0.0 {
-                continue;
-            }
-            let w = cdiv(p, dp);
-            let sum = (0..n).filter(|&j| j != k).fold(numeric::c(0.0, 0.0), |a, j| cadd(a, cdiv(numeric::c(1.0, 0.0), csub(z[k], z[j]))));
-            let step = cdiv(w, csub(numeric::c(1.0, 0.0), cmul(w, sum)));
-            z[k] = csub(z[k], step);
-            mv = mv.max(step.abs() / (1.0 + z[k].abs()));
-        }
-        if mv < 1e-15 {
-            break;
-        }
-    }
-    for t in z.iter_mut() {
-        if t.im.abs() < 1e-11 * (1.0 + t.re.abs()) {
-            t.im = 0.0;
-        }
-        if t.re.abs() < 1e-14 * t.abs() {
-            t.re = 0.0;
-        }
-    }
-    z.sort_by(|a, b| a.re.total_cmp(&b.re).then(a.im.total_cmp(&b.im)));
-    z
-}
-fn cadd(a: C, b: C) -> C {
-    numeric::c(a.re + b.re, a.im + b.im)
-}
-fn csub(a: C, b: C) -> C {
-    numeric::c(a.re - b.re, a.im - b.im)
-}
-fn cmul(a: C, b: C) -> C {
-    numeric::c(a.re * b.re - a.im * b.im, a.re * b.im + a.im * b.re)
-}
-fn cdiv(a: C, b: C) -> C {
-    let d = b.re * b.re + b.im * b.im;
-    numeric::c((a.re * b.re + a.im * b.im) / d, (a.im * b.re - a.re * b.im) / d)
-}
 
-/// Solve e = 0 by treating one x-dependent kernel as the unknown, then inverting it.
-fn transcendental(e: &Expr, x: &Expr, out: &mut Vec<Expr>, steps: &mut Vec<Step>, depth: u32) -> bool {
+/// A search for solutions of e(x) = 0 by inverting functions from the outside in.
+#[derive(Default)]
+struct Walk {
+    /// Candidates, each with what must hold for the steps leading to it to be reversible.
+    out: Vec<(Expr, Vec<Expr>)>,
+    steps: Vec<Step>,
+    conditions: Vec<Expr>,
+    /// Some step may have dropped a real solution.
+    lost: bool,
+}
+fn transcendental(e: &Expr, x: &Expr, w: &mut Walk, conds: &[Expr], depth: u32) -> bool {
     if depth > 6 {
         return false;
     }
-    if let Some(a) = e.args_of("Times") {
-        let mut ok = true;
-        for t in a.iter().filter(|t| t.contains(x)) {
-            let (b, n) = t.base_exp();
-            if n.as_rat().is_some_and(|r| !r.is_neg()) {
-                ok &= transcendental(&b, x, out, steps, depth + 1);
+    let mut forms = vec![e.clone()];
+    let mut k = 0;
+    while k < forms.len() {
+        let mark = (w.out.len(), w.steps.len(), w.conditions.len(), w.lost);
+        if by_kernels(&forms[k], x, w, conds, depth) {
+            return true;
+        }
+        w.out.truncate(mark.0);
+        w.steps.truncate(mark.1);
+        w.conditions.truncate(mark.2);
+        w.lost = mark.3;
+        if k == 0 {
+            // A product, or one common angle, may succeed where the plain form does not.
+            let t = trig_expand(&to_sincos(e));
+            for g in [factor(e), one_trig(&t), factor(&t)] {
+                push(&mut forms, g);
             }
         }
-        return ok;
+        k += 1;
+    }
+    false
+}
+/// Solve e = 0 by treating one x-dependent kernel as the unknown, then inverting it.
+fn by_kernels(e: &Expr, x: &Expr, w: &mut Walk, conds: &[Expr], depth: u32) -> bool {
+    if matches!(e.head_name(), Some("Times" | "Power")) {
+        // A product vanishes with one of its factors; an exponential never does.
+        let mut simpler = false;
+        let mut ok = true;
+        for t in e.args_of("Times").map_or(vec![e.clone()], |a| a.to_vec()).iter().filter(|t| t.contains(x)) {
+            let (b, n) = t.base_exp();
+            match n.as_rat() {
+                Some(r) if r.is_neg() => simpler = true,
+                Some(_) if b == *e => {}
+                Some(_) => {
+                    simpler = true;
+                    ok &= transcendental(&b, x, w, conds, depth + 1);
+                }
+                None => {
+                    simpler = true;
+                    w.lost |= b.contains(x);
+                }
+            }
+        }
+        if simpler {
+            return ok;
+        }
     }
     if let Some(cs) = coeffs(e, x) {
         let mut st = vec![];
         if let Some(r) = poly_roots(e, &cs, x, &mut st) {
-            steps.extend(st);
-            out.extend(r.roots);
+            if r.approx {
+                return false;
+            }
+            w.steps.extend(st);
+            r.conditions.into_iter().for_each(|c| push(&mut w.conditions, c));
+            w.out.extend(r.roots.into_iter().map(|r| (r, conds.to_vec())));
             return true;
         }
         return cs.len() == 1;
     }
     let tries = [e.clone(), one_trig(&to_sincos(e)), to_sincos(e), log_join(e, x)];
     for g in &tries {
-        let Some((c, fr)) = ratform(g) else { continue };
+        let Some((mut c, fr)) = ratform(g) else { continue };
         let ks: Vec<usize> = (0..c.kernels.len()).filter(|&j| c.kernels[j].contains(x) && fr.0.has_var(j)).collect();
         if ks.len() == 1 {
             let k = c.kernels[ks[0]].clone();
             let u = s("\u{1}u");
             let pe = c.expr(&fr.0);
-            let pu = replace_kernel(&pe, &k, &u);
+            // Swapped inside c, because e^b e^x written out would merge into e^(b + x).
+            c.kernels[ks[0]] = u.clone();
+            let pu = c.expr(&fr.0);
             let Some(cs) = coeffs(&pu, &u) else { continue };
             let mut st = vec![];
-            let Some(r) = poly_roots(&pu, &cs, &u, &mut st) else { continue };
+            let Some(r) = poly_roots(&pu, &cs, &u, &mut st).filter(|r| !r.approx) else { continue };
+            r.conditions.into_iter().for_each(|c| push(&mut w.conditions, c));
             for v in &r.roots {
-                steps.push(step(format!("Solve for ⟦{k}⟧"), &Expr::call("Equal", vec![pe.clone(), i(0)]), &Expr::call("Equal", vec![k.clone(), v.clone()])));
-                if !invert(&k, v, x, out, steps, depth) {
+                w.steps.push(step(format!("Solve for ⟦{k}⟧"), &Expr::call("Equal", vec![pe.clone(), i(0)]), &Expr::call("Equal", vec![k.clone(), v.clone()])));
+                if !invert(&k, v, x, w, conds, depth) {
                     return false;
                 }
             }
@@ -325,8 +918,8 @@ fn transcendental(e: &Expr, x: &Expr, out: &mut Vec<Expr>, steps: &mut Vec<Step>
         if ks.len() == 2 {
             let (a, b) = (&c.kernels[ks[0]], &c.kernels[ks[1]]);
             let (sn, cs) = if a.head_name() == Some("Sin") { (a, b) } else { (b, a) };
-            if let (Some([u]), Some([w])) = (sn.args_of("Sin"), cs.args_of("Cos")) {
-                if u == w {
+            if let (Some([u]), Some([y])) = (sn.args_of("Sin"), cs.args_of("Cos")) {
+                if u == y {
                     let pe = c.expr(&fr.0);
                     let t = s("\u{1}t");
                     let by_cos = together(&div(&pe, cs)).subst_raw(sn, &mul(&t, cs));
@@ -334,7 +927,7 @@ fn transcendental(e: &Expr, x: &Expr, out: &mut Vec<Expr>, steps: &mut Vec<Step>
                     if !g.contains(x) {
                         if let Some(l) = coeffs(&g, &t).filter(|l| l.len() == 2) {
                             let v = together(&neg(&div(&l[0], &l[1])));
-                            return invert(&f("Tan", u), &v, x, out, steps, depth);
+                            return invert(&f("Tan", u), &v, x, w, conds, depth);
                         }
                     }
                     // Rational case via t = tan(u/2)
@@ -343,15 +936,17 @@ fn transcendental(e: &Expr, x: &Expr, out: &mut Vec<Expr>, steps: &mut Vec<Step>
                     let (g, _) = numden(&g);
                     if let Some(cf) = coeffs(&g, &t) {
                         let mut st = vec![];
-                        if let Some(r) = poly_roots(&g, &cf, &t, &mut st) {
+                        if let Some(r) = poly_roots(&g, &cf, &t, &mut st).filter(|r| !r.approx) {
                             let h = f("Tan", &mul(&q(1, 2), u));
                             // u = pi is invisible to tan(u/2)
                             let at_pi = together(&canon(&pe.subst_raw(sn, &i(0)).subst_raw(cs, &i(-1))));
                             if is_zero(&at_pi) {
                                 let v = plus(vec![s("Pi"), times(vec![i(2), s("Pi"), free_int(1)])]);
-                                transcendental(&sub(u, &v), x, out, steps, depth + 1);
+                                if !transcendental(&sub(u, &v), x, w, conds, depth + 1) {
+                                    return false;
+                                }
                             }
-                            return r.roots.iter().all(|v| invert(&h, v, x, out, steps, depth));
+                            return r.roots.iter().all(|v| invert(&h, v, x, w, conds, depth));
                         }
                     }
                 }
@@ -368,16 +963,15 @@ fn transcendental(e: &Expr, x: &Expr, out: &mut Vec<Expr>, steps: &mut Vec<Step>
                     let m = n.den().to_i64().unwrap_or(2);
                     let (p, a) = (c.expr(&l[0]), c.expr(&l[1]));
                     let g = expand(&sub(&mul(&powi(&a, m), b), &powi(&neg(&p), m)));
-                    steps.push(step("Isolate the root and raise both sides to a power (this can add false solutions, checked below)", &Expr::call("Equal", vec![mul(&a, &c.kernels[j]), neg(&p)]), &Expr::call("Equal", vec![g.clone(), i(0)])));
-                    return transcendental(&g, x, out, steps, depth + 1);
+                    w.steps.push(step("Isolate the root and raise both sides to a power (this can add false solutions, checked below)", &Expr::call("Equal", vec![mul(&a, &c.kernels[j]), neg(&p)]), &Expr::call("Equal", vec![g.clone(), i(0)])));
+                    let mut conds = conds.to_vec();
+                    conds.push(Expr::call("GreaterEqual", vec![div(&neg(&p), &a), i(0)]));
+                    return transcendental(&g, x, w, &conds, depth + 1);
                 }
             }
         }
     }
     false
-}
-fn replace_kernel(e: &Expr, k: &Expr, u: &Expr) -> Expr {
-    crate::integrate::replace_power(e, k, u)
 }
 /// Use sin^2 = 1 - cos^2 when that leaves a single trigonometric kernel.
 fn one_trig(e: &Expr) -> Expr {
@@ -419,122 +1013,336 @@ fn log_join(e: &Expr, x: &Expr) -> Expr {
     rest.push(Expr::call("Log", vec![together(&times(arg))]));
     plus(rest)
 }
+/// Real for every real value of its variables?
+fn always_real(e: &Expr) -> bool {
+    !e.any(&mut |t| match (t.head_name(), t.args()) {
+        (None, _) => t.is_sym("I"),
+        (Some("Power"), [b, n]) => n.as_int().is_none() && !positive_const(b),
+        (Some(h), _) => !matches!(h, "Plus" | "Times" | "Sin" | "Cos" | "Tan" | "ArcTan" | "Sinh" | "Cosh" | "Tanh" | "ArcSinh" | "Abs" | "Erf" | "C"),
+    })
+}
 /// Solve kernel(x) = v.
-fn invert(k: &Expr, v: &Expr, x: &Expr, out: &mut Vec<Expr>, steps: &mut Vec<Step>, depth: u32) -> bool {
-    let n2pi = times(vec![i(2), s("Pi"), free_int(1)]);
-    let npi = times(vec![s("Pi"), free_int(1)]);
-    let mut go = |u: &Expr, w: Expr| transcendental(&expand(&sub(u, &w)), x, out, steps, depth + 1);
+fn invert(k: &Expr, v: &Expr, x: &Expr, w: &mut Walk, conds: &[Expr], depth: u32) -> bool {
+    let c1 = free_int(1);
+    let n2pi = times(vec![i(2), s("Pi"), c1.clone()]);
+    let npi = times(vec![s("Pi"), c1.clone()]);
     let complex = v.contains(&s("I"));
+    let sign = numeric::sign_real(v);
     let a = k.args();
-    match k.head_name() {
-        Some("Power") => {
-            let (b, n) = (&a[0], &a[1]);
-            if n.contains(x) && !b.contains(x) {
-                if v.is_int(0) || complex || numeric::sign_real(v) == Some(-1) {
-                    return true; // no real solution from this branch
-                }
-                return go(n, simplify(&div(&log(v), &log(b))));
-            }
-            if let Some(r) = n.as_rat() {
-                if numeric::sign_real(v) == Some(-1) && r.num().is_one() {
-                    return true; // principal roots are never negative
-                }
-                return go(b, simplify(&power(v, &Expr::rat(r.recip()))));
-            }
-            false
+    let (Some(h), Some(u)) = (k.head_name(), a.first()) else { return false };
+    let exponential = h == "Power" && a[1].contains(x);
+    let u = if exponential { &a[1] } else { u };
+    if exponential && a[0].contains(x) {
+        return false;
+    }
+    if v.contains(&c1) {
+        // A bounded function meets only finitely many members of a family.
+        if matches!(h, "Sin" | "Cos") {
+            let near = |n: i64| subst(v, &c1, &i(n));
+            let (p, d) = (numeric::real(&near(0)), numeric::real(&sub(&near(1), &near(0))));
+            let (Some(p), Some(d)) = (p, d.filter(|d| d.abs() > 0.01)) else { return false };
+            let (lo, hi) = (((-1.0 - p) / d).min((1.0 - p) / d), ((-1.0 - p) / d).max((1.0 - p) / d));
+            return (lo.ceil() as i64 - 1..=hi.floor() as i64 + 1).all(|n| invert(k, &simplify(&near(n)), x, w, conds, depth));
         }
-        Some("Log") => go(&a[0], exp(v)),
-        Some("Sin" | "Cos") if numeric::sign_real(&sub(&f("Abs", v), &i(1))) == Some(1) || complex => true,
-        Some("Sin") => {
+        if !(h == "Power" && !exponential || h == "Log") {
+            return false;
+        }
+    }
+    // These stay real for real x only if their argument does; otherwise solutions may be missed.
+    if matches!(h, "Sin" | "Cos" | "Tan" | "Sinh" | "Cosh" | "Tanh" | "Abs") {
+        if h == "Abs" && !always_real(u) {
+            return false; // |u| = v is then more than u = ±v
+        }
+        w.lost |= !always_real(u);
+    }
+    let mut now = conds.to_vec();
+    let mut need = |h: &str, b: Expr| {
+        if v.contains(x) || !v.variables().is_empty() {
+            now.push(Expr::call(h, vec![v.clone(), b]));
+        }
+    };
+    match h {
+        "Power" if !exponential => need("GreaterEqual", i(0)),
+        "Abs" => need("GreaterEqual", i(0)),
+        "ArcSin" => {
+            need("GreaterEqual", mul(&q(-1, 2), &s("Pi")));
+            need("LessEqual", mul(&q(1, 2), &s("Pi")));
+        }
+        "ArcTan" => {
+            need("Greater", mul(&q(-1, 2), &s("Pi")));
+            need("Less", mul(&q(1, 2), &s("Pi")));
+        }
+        "ArcCos" => {
+            need("GreaterEqual", i(0));
+            need("LessEqual", s("Pi"));
+        }
+        _ => {}
+    }
+    let mut go = |u: &Expr, y: Expr| transcendental(&expand(&sub(u, &y)), x, w, &now, depth + 1);
+    match h {
+        "Power" if exponential => {
+            let b = &a[0];
+            if v.is_int(0) {
+                return true; // never zero
+            }
+            let l = |v: &Expr| simplify(&div(&log(v), &log(b)));
+            if b.is_sym("E") && u.contains(&s("I")) {
+                // An imaginary exponent brings all the values of the logarithm into play.
+                return go(u, add(&l(v), &mul(&s("I"), &n2pi)));
+            }
+            if complex || sign == Some(-1) {
+                w.lost |= !positive_const(b) || !always_real(u);
+                return true; // no real solution from this branch
+            }
+            w.lost |= !positive_const(b) || !always_real(u);
+            transcendental(&expand(&sub(u, &l(v))), x, w, &now, depth + 1)
+        }
+        "Power" => {
+            let Some(r) = a[1].as_rat() else { return false };
+            if sign == Some(-1) && r.num().is_one() {
+                return true; // principal roots are never negative
+            }
+            let ok = go(u, simplify(&power(v, &Expr::rat(r.recip()))));
+            w.lost |= !r.num().is_one() && complex;
+            ok
+        }
+        "Log" => go(u, exp(v)),
+        "Sin" | "Cos" if complex || numeric::sign_real(&sub(&f("Abs", v), &i(1))) == Some(1) => true,
+        "Sin" => {
             let t = f("ArcSin", v);
-            let r = go(&a[0], add(&t, &n2pi));
+            let r = go(u, add(&t, &n2pi));
             let o = sub(&s("Pi"), &t);
-            if is_zero(&sub(&o, &t)) { r } else { r && go(&a[0], add(&o, &n2pi)) }
+            if is_zero(&sub(&o, &t)) { r } else { r && go(u, add(&o, &n2pi)) }
         }
-        Some("Cos") => {
+        "Cos" => {
             let t = f("ArcCos", v);
-            let r = go(&a[0], add(&t, &n2pi));
-            if t.is_int(0) || t.is_sym("Pi") { r } else { r && go(&a[0], sub(&n2pi, &t)) }
+            let r = go(u, add(&t, &n2pi));
+            if t.is_int(0) || t.is_sym("Pi") { r } else { r && go(u, sub(&n2pi, &t)) }
         }
-        Some("Tan") if complex => true,
-        Some("Tan") => go(&a[0], add(&f("ArcTan", v), &npi)),
-        Some("ArcSin") => go(&a[0], f("Sin", v)),
-        Some("ArcCos") => go(&a[0], f("Cos", v)),
-        Some("ArcTan") => go(&a[0], f("Tan", v)),
-        Some("Sinh") => go(&a[0], f("ArcSinh", v)),
-        Some("Tanh") => go(&a[0], f("ArcTanh", v)),
-        Some("Cosh") => go(&a[0], f("ArcCosh", v)) && go(&a[0], neg(&f("ArcCosh", v))),
-        Some("Abs") => {
-            if numeric::sign_real(v) == Some(-1) {
-                return true;
-            }
-            go(&a[0], v.clone()) && (v.is_int(0) || go(&a[0], neg(v)))
-        }
+        "Tan" if complex => true,
+        "Tan" => go(u, add(&f("ArcTan", v), &npi)),
+        "ArcSin" => go(u, f("Sin", v)),
+        "ArcCos" => go(u, f("Cos", v)),
+        "ArcTan" => go(u, f("Tan", v)),
+        "Sinh" => go(u, f("ArcSinh", v)),
+        // tanh u = ±1 has no solution at all
+        "Tanh" if v.is_int(1) || v.is_int(-1) => true,
+        "Tanh" => go(u, f("ArcTanh", v)),
+        "Cosh" => go(u, f("ArcCosh", v)) && go(u, neg(&f("ArcCosh", v))),
+        "Abs" if complex || sign == Some(-1) => true,
+        "Abs" => go(u, v.clone()) && (v.is_int(0) || go(u, neg(v))),
         _ => false,
     }
 }
-/// Real roots in [-50, 50] by sign changes and bisection.
 /// Is e = 0 at a good share of sample points? Then the equation is no longer about single values.
 pub fn holds_widely(e: &Expr, x: &Expr) -> bool {
     // Five neighbouring samples in a row at rounding-error level means an interval, not a root.
     let mut run = 0;
     (0..120).any(|k| {
         let t = -9.7 + 0.1671 * k as f64;
-        let zero = numeric::at(e, x, t).is_some_and(|v| v == 0.0 || v.abs() < 1e-13 * (1.0 + t.abs()) && t.abs() < 4.0);
+        let zero = numeric::at(e, x, t).is_some_and(|v| v == 0.0 || v.abs() < 1e-13 * (1.0 + t.abs()) && t.abs() < 4.0)
+            // A small value is not zero if intervals say otherwise.
+            && Rat::from_f64(t).and_then(|r| numeric::ball(e, &[(x.clone(), quod_num::Ball::rat(&r, 300))], 300)).is_none_or(|b| b.contains_zero());
         run = if zero { run + 1 } else { 0 };
         run >= 5
     })
 }
-pub fn scan_roots(e: &Expr, x: &Expr) -> Vec<f64> {
-    if e.variables().iter().any(|v| v != x) {
-        return vec![];
-    }
-    let g = |t: f64| numeric::at(e, x, t);
-    let mut out: Vec<f64> = vec![];
-    let n = 20_000;
-    let pt = |k: i32| -50.0 + 100.0 * k as f64 / n as f64 + 1.234e-7;
-    for k in 0..n {
-        let (mut a, mut b) = (pt(k), pt(k + 1));
-        let (Some(mut fa), Some(fb)) = (g(a), g(b)) else { continue };
-        if fa * fb > 0.0 {
-            continue;
-        }
-        for _ in 0..80 {
-            let m = (a + b) / 2.0;
-            let Some(fm) = g(m) else { break };
-            if fa * fm <= 0.0 { b = m } else { a = m; fa = fm }
-        }
-        let r = (a + b) / 2.0;
-        // A pole also changes sign; a root has a small value.
-        if g(r).is_some_and(|v| v.abs() < 1e-6 * (1.0 + r.abs())) {
-            out.push(if r.abs() < 1e-14 { 0.0 } else { r });
-        }
-        if out.len() >= 40 {
-            break;
-        }
-    }
-    out
-}
 
-/// Polynomial systems by Groebner basis and back-substitution. Returns (solutions, complete).
-pub fn system(eqs: &[Expr], vars: &[Expr]) -> Option<(Vec<Vec<Expr>>, bool)> {
+// ---------- whole requests ----------
+/// The answer to Solve[equations, variables, domain].
+#[derive(Default)]
+pub struct Solutions {
+    /// One list of rules per solution; a variable without a rule is free.
+    pub list: Vec<Vec<Expr>>,
+    pub steps: Vec<Step>,
+    /// The next six mean the same as in `Solved`.
+    pub complete: bool,
+    pub all_real: bool,
+    pub approx: bool,
+    pub everywhere: bool,
+    pub conditions: Vec<Expr>,
+    pub notes: Vec<String>,
+}
+impl Solutions {
+    pub fn to_expr(&self) -> Expr {
+        if self.everywhere { Expr::bool(true) } else { Expr::list(self.list.iter().cloned().map(Expr::list).collect()) }
+    }
+}
+/// Solve[e, vars, domain] with evaluated arguments: `rest` holds vars and domain, both optional.
+/// Ok(None) means unevaluated. This is the single entry point for the evaluator and the answer layer.
+pub fn request(e: &Expr, rest: &[Expr]) -> Result<Option<Solutions>, String> {
+    let dom = match rest.get(1) {
+        None => Domain::default(),
+        Some(d) => domain(d).ok_or_else(|| {
+            format!("I can't solve over {d}. Use Complexes, Reals, Rationals or Integers, or one of the last three with Positive, Negative, NonNegative or NonPositive in front")
+        })?,
+    };
+    if rest.len() > 2 {
+        return Ok(None);
+    }
+    let all = e.args_of("List").or(e.args_of("And")).map_or(vec![e.clone()], |v| v.to_vec());
+    let vars = match rest.first() {
+        Some(v) => v.args_of("List").map_or(vec![v.clone()], |v| v.to_vec()),
+        None => e.variables(),
+    };
+    if all.iter().any(|q| q.is_sym("False")) {
+        return Ok(Some(Solutions { complete: true, all_real: true, ..Solutions::default() }));
+    }
+    let relation = |q: &Expr| matches!(q.head_name(), Some("Less" | "LessEqual" | "Greater" | "GreaterEqual" | "Unequal"));
+    let (limits, eqs): (Vec<Expr>, Vec<Expr>) = all.into_iter().filter(|q| !q.is_sym("True")).partition(relation);
+    if eqs.is_empty() {
+        return Ok(limits.is_empty().then(|| Solutions { everywhere: true, ..Solutions::default() }));
+    }
+    Ok((|| {
+        let mut r = match (&eqs[..], &vars[..]) {
+            ([q], [x]) => {
+                let r = solve_in(q, x, dom)?;
+                let list = r.roots.iter().map(|v| vec![Expr::call("Rule", vec![x.clone(), v.clone()])]).collect();
+                Solutions { list, steps: r.steps, complete: r.complete, all_real: r.all_real, approx: r.approx, everywhere: r.everywhere, conditions: r.conditions, notes: r.notes }
+            }
+            _ => system_in(&eqs, &vars, dom)?,
+        };
+        if dom.field != Field::Complex {
+            r.notes.retain(|n| n != REAL_ONLY);
+        }
+        if rest.len() > 1 && dom.field == Field::Complex && r.everywhere && r.notes.iter().any(|n| n == REAL_ONLY) {
+            return None;
+        }
+        if dom.field == Field::Complex && !r.complete && !r.everywhere {
+            if r.list.is_empty() && rest.len() > 1 {
+                return None; // asked for complex solutions, which were not searched for
+            }
+            r.notes.push("Only real solutions were searched for.".into());
+        }
+        if limits.is_empty() {
+            return Some(r);
+        }
+        if r.everywhere {
+            return None;
+        }
+        let mut keep = vec![];
+        for t in std::mem::take(&mut r.list) {
+            let mut c = vec![];
+            if allowed(&limits, &t, &mut c)? {
+                keep.push((t, c));
+            }
+        }
+        r.list = settle(keep, &mut r.conditions)?;
+        Some(r)
+    })())
+}
+/// Does a solution satisfy the extra inequalities?
+fn allowed(limits: &[Expr], t: &[Expr], conds: &mut Vec<Expr>) -> Option<bool> {
+    for c in limits {
+        let a: Vec<Expr> = c.args().iter().map(|a| simplify(&t.iter().fold(a.clone(), |a, r| subst(&a, &r.args()[0], &r.args()[1])))).collect();
+        for p in a.windows(2) {
+            if sub(&p[0], &p[1]).variables().is_empty() {
+                // An order relation needs two real numbers.
+                if c.head_name() != Some("Unequal") && !(is_real(&p[0])? && is_real(&p[1])?) || !compare(c.head_name()?, &p[0], &p[1])? {
+                    return Some(false);
+                }
+            } else {
+                push(conds, Expr::call(c.head_name()?, p.to_vec()));
+            }
+        }
+    }
+    Some(true)
+}
+fn system_in(eqs: &[Expr], vars: &[Expr], dom: Domain) -> Option<Solutions> {
+    let mut r = system(eqs, vars)?;
+    if dom != Domain::default() && !r.everywhere {
+        let mut keep = vec![];
+        'next: for t in std::mem::take(&mut r.list) {
+            let mut c = vec![];
+            for p in &t {
+                if !member(&p.args()[1], dom, false, &mut c)? {
+                    continue 'next;
+                }
+            }
+            keep.push((t, c));
+        }
+        r.list = settle(keep, &mut r.conditions)?;
+    }
+    Some(r)
+}
+/// Polynomial systems by Groebner basis and back-substitution.
+pub fn system(eqs: &[Expr], vars: &[Expr]) -> Option<Solutions> {
+    let mut out = Solutions { complete: true, ..Solutions::default() };
+    branch(eqs, &[], vars, 0, &mut out)?;
+    if out.everywhere {
+        // No equation is left: everything that keeps the denominators nonzero is a solution.
+        out = Solutions { everywhere: true, ..Solutions::default() };
+        for e in eqs {
+            let g = residual(e);
+            vars.iter().flat_map(|v| poles(&g, v)).for_each(|c| push(&mut out.conditions, c));
+        }
+    }
+    // A condition can be an accident of the elimination order. If the formulas are still right
+    // where it fails, it is not needed.
+    let conds = std::mem::take(&mut out.conditions);
+    let few = conds.len() <= 4;
+    out.conditions = conds.into_iter().filter(|c| !(few && needless(c, eqs, vars, &out.list).unwrap_or(false))).collect();
+    out.all_real = out.complete;
+    Some(out)
+}
+fn needless(c: &Expr, eqs: &[Expr], vars: &[Expr], list: &[Vec<Expr>]) -> Option<bool> {
+    if !vars.iter().all(|v| !c.contains(v)) || list.is_empty() {
+        return None;
+    }
+    let (p, v) = special(c)?;
+    let at = |e: &Expr| subst(e, &p, &v);
+    let (eqs, want): (Vec<Expr>, Vec<Vec<Expr>>) = (eqs.iter().map(at).collect(), list.iter().map(|t| t.iter().map(at).collect()).collect());
+    if eqs.iter().chain(want.iter().flatten()).any(undefined) {
+        return None;
+    }
+    let mut r = Solutions { complete: true, ..Solutions::default() };
+    branch(&eqs, &[], vars, 0, &mut r)?;
+    let same = |a: &[Expr], b: &[Expr]| a.len() == b.len() && covers(a, b);
+    Some(r.complete && !r.everywhere && r.list.len() == want.len() && want.iter().all(|a| r.list.iter().any(|b| same(a, b))))
+}
+/// Solutions of eqs together with the polynomials `more`, which single out a special case.
+fn branch(eqs: &[Expr], more: &[Expr], vars: &[Expr], depth: u32, out: &mut Solutions) -> Option<()> {
     let mut c = Conv::default();
     for v in vars {
         c.kernel(v);
     }
     let mut ps = vec![];
-    for e in eqs {
-        let f0 = c.frac(&residual(e))?;
-        ps.push(reduce(&f0).0);
+    for e in eqs.iter().map(residual).chain(more.iter().cloned()) {
+        let p = reduce(&c.frac(&e)?).0;
+        if !p.is_zero() {
+            ps.push(p);
+        }
     }
-    if c.kernels.iter().skip(vars.len()).any(|k| vars.iter().any(|v| k.contains(v))) {
+    let free = |e: &Expr| !vars.iter().any(|v| e.contains(v));
+    if c.kernels.iter().skip(vars.len()).any(|k| !free(k)) {
         return None;
     }
-    let g = quod_poly::groebner(&ps, 3000)?;
-    if g.len() == 1 && g[0].is_one() {
-        return Some((vec![], true));
+    if ps.is_empty() {
+        out.everywhere |= depth == 0;
+        return Some(());
     }
-    let g: Vec<Expr> = g.iter().map(|p| c.expr(p)).collect();
+    let mut g = vec![];
+    for p in quod_poly::groebner(&ps, 3000)? {
+        let e = c.expr(&p);
+        if !free(&e) {
+            g.push(e);
+        } else if e.variables().is_empty() {
+            // A relation between constants: true, or a contradiction
+            if quod_check::prove_zero(&e) {
+                continue;
+            }
+            return nonzero(&e).then_some(());
+        } else {
+            // Only special parameter values allow a solution.
+            if depth == 0 {
+                nonzero_conditions(&e).into_iter().for_each(|c| push(&mut out.conditions, c));
+                out.notes.push(format!("There can be solutions only if {} == 0.", factor(&e)));
+            }
+            return Some(());
+        }
+    }
+    // Cases set aside while solving: polynomials in the variables that were assumed nonzero.
+    let mut later: Vec<Expr> = vec![];
     let mut sols: Vec<Vec<(Expr, Expr)>> = vec![vec![]];
     for (k, v) in vars.iter().enumerate().rev() {
         let mut next = vec![];
@@ -550,13 +1358,20 @@ pub fn system(eqs: &[Expr], vars: &[Expr]) -> Option<(Vec<Vec<Expr>>, bool)> {
                 next.push(sol.clone()); // v stays free
                 continue;
             };
-            let r = solve(first, v)?;
+            let r = unrestricted(first, v)?;
             if r.approx {
                 return None;
             }
+            out.complete &= r.complete;
+            for c in r.conditions {
+                if free(&c) { push(&mut out.conditions, c) } else { push(&mut later, sub(&c.args()[0], &c.args()[1])) }
+            }
             for x in r.roots {
                 let x = simplify(&x);
-                if eqs[1..].iter().all(|p| is_zero(&simplify(&subst(p, v, &x)))) {
+                let rest: Vec<Expr> = eqs[1..].iter().map(|p| simplify(&subst(p, v, &x))).filter(|p| !is_zero(p)).collect();
+                if let Some(p) = rest.iter().find(|p| !free(p)) {
+                    push(&mut later, p.clone()); // holds only for special values of a free variable
+                } else if rest.is_empty() {
                     let mut t = sol.clone();
                     t.push((v.clone(), x));
                     next.push(t);
@@ -565,32 +1380,44 @@ pub fn system(eqs: &[Expr], vars: &[Expr]) -> Option<(Vec<Vec<Expr>>, bool)> {
         }
         sols = next;
     }
-    let out: Vec<Vec<Expr>> = sols
-        .into_iter()
-        .map(|t| {
-            vars.iter()
-                .filter_map(|v| {
-                    let x = t.iter().find(|(a, _)| a == v)?.1.clone();
-                    Some(Expr::call("Rule", vec![v.clone(), x]))
-                })
-                .collect()
-        })
-        .collect();
-    let ok = out.iter().all(|t| {
-        eqs.iter().all(|e| {
-            let r = t.iter().fold(residual(e), |p, r| p.subst_raw(&r.args()[0], &r.args()[1]));
-            quod_check::prove_zero(&r)
-        })
-    });
-    Some((out, ok))
+    for t in sols {
+        let at = |e: &Expr| t.iter().fold(e.clone(), |e, (a, b)| subst(&e, a, b));
+        // A denominator that vanishes makes the equation meaningless there.
+        let dens: Vec<Expr> = eqs.iter().flat_map(|e| denominators(&residual(e))).map(|d| simplify(&at(&d))).collect();
+        if dens.iter().any(|d| undefined(d) || is_zero(d)) {
+            continue;
+        }
+        let rest: Vec<Expr> = eqs.iter().map(|e| at(&residual(e))).filter(|r| !quod_check::prove_zero(r)).collect();
+        if rest.iter().any(nonzero) {
+            continue;
+        }
+        out.complete &= rest.is_empty();
+        dens.iter().flat_map(nonzero_conditions).for_each(|c| push(&mut out.conditions, c));
+        let row: Vec<Expr> = vars.iter().filter_map(|v| Some(Expr::call("Rule", vec![v.clone(), t.iter().find(|(a, _)| a == v)?.1.clone()]))).collect();
+        if !out.list.contains(&row) && !out.list.iter().any(|t| covers(t, &row)) {
+            out.list.push(row);
+        }
+    }
+    for p in later {
+        if depth >= 3 {
+            out.complete = false;
+            break;
+        }
+        let more: Vec<Expr> = more.iter().cloned().chain([p]).collect();
+        branch(eqs, &more, vars, depth + 1, out)?;
+    }
+    Some(())
+}
+/// Is the solution b a special case of a, which leaves some variables free?
+fn covers(a: &[Expr], b: &[Expr]) -> bool {
+    a.iter().all(|r| {
+        let at = |e: &Expr| b.iter().fold(e.clone(), |e, t| subst(&e, &t.args()[0], &t.args()[1]));
+        is_zero(&simplify(&sub(&at(&r.args()[0]), &at(&r.args()[1]))))
+    })
 }
 
 /// Solution set of a one-variable inequality as a disjunction of intervals.
 pub fn inequality(e: &Expr, x: &Expr) -> Option<Expr> {
-    if let Some(a) = e.args_of("And") {
-        let _ = a;
-        return None;
-    }
     let h = e.head_name()?;
     let (strict, up) = match h {
         "Less" => (true, false),
@@ -604,11 +1431,13 @@ pub fn inequality(e: &Expr, x: &Expr) -> Option<Expr> {
     }
     let g = sub(&e.args()[0], &e.args()[1]);
     let (n, den) = numden(&g);
-    if g.any(&mut |t| matches!(t.head_name(), Some("Floor" | "Ceiling" | "Round" | "Sign" | "Mod" | "Tan" | "Cot" | "Sec" | "Csc" | "Gamma"))) {
+    // Only functions that are continuous wherever they are real
+    if g.any(&mut |t| t.head_name().is_some_and(|h| !matches!(h, "Plus" | "Times" | "Power" | "Log" | "Abs" | "Erf" | "Sin" | "Cos" | "ArcSin" | "ArcCos" | "ArcTan" | "Sinh" | "Cosh" | "Tanh" | "ArcSinh" | "ArcCosh" | "ArcTanh"))) {
         return None;
     }
     // The truth value can only change at a root, a pole, or an edge of the domain.
     let mut breaks: Vec<(Expr, u8)> = vec![(n, 1), (den, 0)];
+    breaks.extend(denominators(&g).into_iter().map(|d| (numden(&d).0, 0))); // cancelling a pole does not remove it
     g.any(&mut |t| {
         let u = &t.args().first().cloned().unwrap_or(i(0));
         match t.args_of("Power") {
@@ -632,7 +1461,7 @@ pub fn inequality(e: &Expr, x: &Expr) -> Option<Expr> {
                 continue; // an exponential has no zeros
             }
             let r = solve(p, x)?;
-            if r.approx || r.roots.iter().any(|r| r.contains(&free_int(1))) || !(r.complete || coeffs(p, x).is_none()) {
+            if r.approx || r.everywhere || r.roots.iter().any(|r| r.contains(&free_int(1))) || !(r.complete || r.all_real) {
                 return None;
             }
             pts.extend(r.roots.into_iter().filter(|r| numeric::real(r).is_some()).map(|r| (r, zero)));
@@ -648,7 +1477,11 @@ pub fn inequality(e: &Expr, x: &Expr) -> Option<Expr> {
     }
     let pts = uniq;
     let vals: Vec<f64> = pts.iter().map(|p| numeric::real(&p.0).unwrap()).collect();
-    let holds = |t: f64| numeric::at(&g, x, t).is_some_and(|v| (v > 0.0) == up && v != 0.0);
+    let holds = |t: f64| {
+        // Intervals settle signs that rounding would blur.
+        let b = Rat::from_f64(t).and_then(|r| numeric::ball(&g, &[(x.clone(), quod_num::Ball::rat(&r, 300))], 300));
+        b.and_then(|b| b.sign()).map_or_else(|| numeric::at(&g, x, t).is_some_and(|v| (v > 0.0) == up && v != 0.0), |v| v != 0 && (v > 0) == up)
+    };
     let m = pts.len();
     let mids: Vec<bool> = (0..=m)
         .map(|k| {
@@ -660,11 +1493,20 @@ pub fn inequality(e: &Expr, x: &Expr) -> Option<Expr> {
             })
         })
         .collect();
-    let closed = |k: usize| match pts[k].1 {
-        1 => !strict,
-        2 => holds(vals[k]),
-        _ => false,
-    };
+    // At the edge of the domain the relation is decided by the exact value there.
+    let ends: Option<Vec<bool>> = pts
+        .iter()
+        .map(|(p, k)| match k {
+            1 => Some(!strict),
+            2 => {
+                let v = simplify(&subst(&g, x, p));
+                if undefined(&v) || is_real(&v) == Some(false) { Some(false) } else { compare(h, &v, &i(0)) }
+            }
+            _ => Some(false),
+        })
+        .collect();
+    let ends = ends?;
+    let closed = |k: usize| ends[k];
     let mut parts = vec![];
     let mut k = 0;
     while k <= m {
@@ -702,4 +1544,43 @@ pub fn inequality(e: &Expr, x: &Expr) -> Option<Expr> {
         1 => parts.pop().unwrap(),
         _ => Expr::call("Or", parts),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn ask(q: &str) -> Option<Solutions> {
+        let e = quod_expr::parse(q).unwrap();
+        request(&e.args()[0], &e.args()[1..]).unwrap()
+    }
+    /// What an answer needs to hold is said, not left to the reader.
+    #[test]
+    fn conditions() {
+        for (q, want) in [
+            ("Solve[Sqrt[x]==a,x]", "a >= 0"),
+            ("Solve[Abs[x]==a,x]", "a >= 0"),
+            ("Solve[x^2==a,x,Reals]", "a >= 0"),
+            ("Solve[E^x==a,x,Reals]", "a > 0"),
+            ("Solve[a x==1,x]", "a != 0"),
+            ("Solve[2x==a,x,Integers]", "Element[a/2, Integers]"),
+            ("Solve[(x^2-1)/(x-1)==x+1,x]", "x != 1"),
+        ] {
+            let r = ask(q).unwrap();
+            assert_eq!(r.conditions.iter().map(|c| c.to_string()).collect::<Vec<_>>(), [want], "{q}");
+        }
+    }
+    /// `complete` is claimed only with a reason, and identities are not "no solutions".
+    #[test]
+    fn completeness() {
+        let r = ask("Solve[2(x+3)==2x+6,x]").unwrap();
+        assert!(r.everywhere && r.to_expr().is_sym("True"));
+        assert!(ask("Solve[x^2==2,x]").unwrap().complete);
+        assert!(!ask("Solve[Cos[x]==x,x]").unwrap().complete);
+        assert!(!ask("Solve[E^x==-1,x]").unwrap().complete);
+        assert!(ask("Solve[E^x==-1,x,Complexes]").is_none());
+        let none = ask("Solve[{1/x+1/y==1,x+y==0},{x,y}]").unwrap();
+        assert!(none.list.is_empty() && none.complete);
+        let e = quod_expr::parse("Solve[x==1,x,Primes]").unwrap();
+        assert!(request(&e.args()[0], &e.args()[1..]).is_err());
+    }
 }
