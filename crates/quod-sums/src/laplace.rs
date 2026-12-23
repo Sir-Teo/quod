@@ -16,6 +16,25 @@ pub(crate) fn step_at(e: &Expr, t: &Expr) -> Option<Expr> {
     let c = neg(&sub(e, t));
     if c.contains(t) { None } else { Some(c) }
 }
+/// A step or impulse whose argument is a t + b with a number a != 0, as (a, -b/a).
+fn slope(e: &Expr, t: &Expr) -> Option<(Rat, Expr)> {
+    let b = util::subst(e, t, &int(0));
+    let a = util::tidy(&div(&util::expand(&sub(e, &b)), t)).as_rat().filter(|a| !a.is_zero())?;
+    let c = util::expand(&div(&neg(&b), &Expr::rat(a.clone())));
+    Some((a, c))
+}
+/// Steps that go down or run at another speed, and scaled impulses, in the standard form.
+pub(crate) fn standard(e: &Expr, t: &Expr) -> Expr {
+    let Node::Fn(h, a) = &**e else { return e.clone() };
+    if let (Some(f @ ("HeavisideTheta" | "UnitStep" | "DiracDelta")), [x]) = (e.head_name(), &a[..]) {
+        if let Some((a, c)) = slope(x, t).filter(|(a, _)| !a.is_one()) {
+            let g = call(f, &[&sub(t, &c)]);
+            return if f == "DiracDelta" { mul(&Expr::rat(a.abs().recip()), &g) } else if a.is_neg() { sub(&int(1), &g) } else { g };
+        }
+        return e.clone();
+    }
+    Expr::apply(h.clone(), a.iter().map(|x| standard(x, t)).collect())
+}
 fn is_step(e: &Expr) -> bool {
     matches!(e.head_name(), Some("HeavisideTheta" | "UnitStep")) && e.args().len() == 1
 }
@@ -83,6 +102,7 @@ fn image_quasi(ctx: &Ctx, q: &Quasi, s: &Expr, sv: usize) -> Option<Image> {
     Some(Image { f: util::sum(other), above, conds })
 }
 fn image(e: &Expr, t: &Expr, s: &Expr) -> Result<Image, String> {
+    let e = &util::tidy(&standard(e, t));
     let mut ctx = Ctx::new(&[s]);
     let mut out: Vec<Expr> = vec![];
     let (mut above, mut conds): (Vec<Expr>, Vec<Expr>) = (vec![], vec![]);
@@ -126,6 +146,26 @@ fn image(e: &Expr, t: &Expr, s: &Expr) -> Result<Image, String> {
             push(Image { f: mul(&v, &exp(&neg(&mul(&c, s)))), above: vec![], conds });
             continue;
         }
+        // derivatives of an unknown function: s^k F - s^(k-1) f(0) - ...
+        if let Some((i, k, y)) = fs.iter().enumerate().find_map(|(i, f)| unknown(f, t).map(|(k, y)| (i, k, y))) {
+            let c = util::product(fs.iter().enumerate().filter(|x| x.0 != i).map(|x| x.1.clone()).collect());
+            if c.contains(t) {
+                return Err(format!("no rule transforms {x}"));
+            }
+            let whole = Expr::call("LaplaceTransform", vec![Expr::apply(y.clone(), vec![t.clone()]), t.clone(), s.clone()]);
+            let mut v = vec![mul(&powi(s, k), &whole)];
+            for j in 0..k {
+                let h = if j == 0 { y.clone() } else { Expr::apply(Expr::call("Derivative", vec![int(j)]), vec![y.clone()]) };
+                v.push(neg(&mul(&powi(s, k - 1 - j), &Expr::apply(h, vec![int(0)]))));
+            }
+            push(Image { f: util::expand(&mul(&c, &util::sum(v))), above: vec![], conds: vec![] });
+            continue;
+        }
+        if let Some(v) = table_forward(&util::product(fs.iter().filter(|f| f.contains(t)).cloned().collect()), t, s) {
+            let c = util::product(fs.iter().filter(|f| !f.contains(t)).cloned().collect());
+            push(Image { f: mul(&c, &v), above: vec![int(0)], conds: vec![] });
+            continue;
+        }
         if let Some(i) = fs.iter().position(|f| f.base_exp() == (t.clone(), int(-1))) {
             let mut g = fs.clone();
             g.remove(i);
@@ -145,10 +185,13 @@ fn image(e: &Expr, t: &Expr, s: &Expr) -> Result<Image, String> {
                 }
                 let mut f = g.clone();
                 for _ in 0..p {
-                    f = neg(&util::tidy(&quod_check::diff(&f, s).ok_or("a derivative rule is missing")?));
+                    f = neg(&util::tidy(&erfc_rule(&quod_check::diff(&f, s).ok_or("a derivative rule is missing")?)));
+                }
+                if f.any(&mut |x| x.head_name() == Some("Derivative")) {
+                    return Err(format!("no rule for {x}"));
                 }
                 let a = ctx.expr(&y.l.re);
-                push(Image { f: mul(&crate::quasi::cx_expr(&ctx, &y.c), &util::subst(&f, s, &sub(s, &a))), above: vec![add(&ab, &a)], conds: vec![] });
+                push(Image { f: mul(&crate::quasi::cx_expr(&ctx, &y.c), &util::subst(&f, s, &sub(s, &a))), above: if neg(&ab).is_sym("Infinity") { vec![] } else { vec![add(&ab, &a)] }, conds: vec![] });
             }
             continue;
         }
@@ -187,6 +230,75 @@ fn image(e: &Expr, t: &Expr, s: &Expr) -> Result<Image, String> {
     }
     Ok(Image { f: util::sum(out), above, conds })
 }
+/// Erfc'[x] = -2 E^(-x^2)/Sqrt[Pi]
+fn erfc_rule(e: &Expr) -> Expr {
+    let Node::Fn(h, a) = &**e else { return e.clone() };
+    if let (Node::Fn(_, f), [x]) = (&**h, &a[..]) {
+        if f[..] == [sym("Erfc")] && h.any(&mut |d| d.args_of("Derivative").is_some_and(|v| v[0].is_int(1))) {
+            return util::product(vec![int(-2), pow(&sym("Pi"), &Expr::frac(-1, 2)), exp(&neg(&powi(&erfc_rule(x), 2)))]);
+        }
+    }
+    Expr::apply(h.clone(), a.iter().map(erfc_rule).collect())
+}
+/// f^(k)[t] for an unknown f and k > 0, as (k, f).
+fn unknown(e: &Expr, t: &Expr) -> Option<(i64, Expr)> {
+    let Node::Fn(h, a) = &**e else { return None };
+    let Node::Fn(d, f) = &**h else { return None };
+    let k = d.args_of("Derivative")?.first()?.as_i64().filter(|k| (1..=12).contains(k))?;
+    (a[..] == [t.clone()] && f.len() == 1 && f[0].as_sym().is_some()).then(|| (k, f[0].clone()))
+}
+/// Transforms known for whole products in t, for Re s > 0 (Erdelyi et al., Tables of
+/// Integral Transforms I, chapters 4 and 5). Parameters must be positive numbers.
+fn table_forward(x: &Expr, t: &Expr, s: &Expr) -> Option<Expr> {
+    let fs = factors(x);
+    let root = sqrt(t);
+    let pi = sym("Pi");
+    let pos = |a: Expr| number(&a).filter(|v| *v > 0.0).map(|_| a);
+    let half = Expr::frac(1, 2);
+    let (p, rest): (Vec<Expr>, Vec<Expr>) = fs.into_iter().partition(|f| f.base_exp().0 == *t);
+    let p = match &p[..] {
+        [] => Rat::zero(),
+        [p] => p.base_exp().1.as_rat()?,
+        _ => return None,
+    };
+    let [g] = &rest[..] else { return None };
+    match (g.head_name()?, g.args()) {
+        // e^(-a/t)
+        ("Power", [b, k]) if b.is_sym("E") => {
+            let a = pos(neg(&mul(k, t)))?;
+            let e = exp(&mul(&int(-2), &mul(&sqrt(&a), &sqrt(s))));
+            if p == Rat::frac(-1, 2) {
+                Some(util::product(vec![sqrt(&pi), pow(s, &Expr::frac(-1, 2)), e]))
+            } else if p == Rat::frac(-3, 2) {
+                Some(util::product(vec![sqrt(&pi), pow(&a, &Expr::frac(-1, 2)), e]))
+            } else {
+                None
+            }
+        }
+        // 1/(t + b)
+        ("Power", [b, k]) if k.is_int(-1) && p.is_zero() => {
+            let (a, c) = slope(b, t)?;
+            let b = pos(neg(&c))?;
+            Some(util::product(vec![Expr::rat(a.recip()), exp(&mul(&b, s)), call("ExpIntegralE", &[&int(1), &mul(&b, s)])]))
+        }
+        ("Sin", [u]) if p.is_zero() => {
+            let a = pos(div(u, &root))?;
+            let e = exp(&neg(&div(&powi(&a, 2), &mul(&int(4), s))));
+            Some(util::product(vec![a, half, sqrt(&pi), pow(s, &Expr::frac(-3, 2)), e]))
+        }
+        ("Cos", [u]) if p == Rat::frac(-1, 2) => {
+            let a = pos(div(u, &root))?;
+            Some(util::product(vec![sqrt(&pi), pow(s, &Expr::frac(-1, 2)), exp(&neg(&div(&powi(&a, 2), &mul(&int(4), s))))]))
+        }
+        // one arch repeated
+        ("Abs", [u]) if p.is_zero() => {
+            let [u] = u.args_of("Sin")? else { return None };
+            let a = pos(div(u, t))?;
+            Some(util::product(vec![a.clone(), powi(&add(&powi(s, 2), &powi(&a, 2)), -1), call("Coth", &[&div(&mul(&pi, s), &mul(&int(2), &a))])]))
+        }
+        _ => None,
+    }
+}
 /// Known transforms of special functions: (F(s), abscissa).
 fn special(f: &Expr, t: &Expr, s: &Expr) -> Option<(Expr, Expr)> {
     let scale = |x: &Expr| Some(div(x, t)).filter(|a| !a.contains(t) && !a.is_int(0));
@@ -220,6 +332,18 @@ fn special(f: &Expr, t: &Expr, s: &Expr) -> Option<(Expr, Expr)> {
             let b = scale(x)?;
             (div(&sub(&sub(&call("Log", &[&b]), &sym("EulerGamma")), &call("Log", &[s])), s), int(0))
         }
+        // e^(-a t^2 - b t): complete the square; the integral converges for every s
+        ("Power", [b, k]) if b.is_sym("E") => {
+            let mut c = Ctx::new(&[t]);
+            let k = c.read(k, &[t])?.poly()?.coeffs(0);
+            let [k0, k1, k2] = &k[..] else { return None };
+            let a = neg(&c.poly_expr(k2));
+            number(&a).filter(|a| *a > 0.0)?;
+            let u = sub(s, &c.poly_expr(k1));
+            let r = sqrt(&a);
+            let v = util::product(vec![Expr::frac(1, 2), sqrt(&sym("Pi")), powi(&r, -1), exp(&add(&c.poly_expr(k0), &div(&powi(&u, 2), &mul(&int(4), &a)))), call("Erfc", &[&div(&u, &mul(&int(2), &r))])]);
+            (v, neg(&sym("Infinity")))
+        }
         ("Sinc", [x]) => {
             let b = scale(x)?;
             (div(&call("ArcTan", &[&div(&b, s)]), &b), int(0))
@@ -233,11 +357,20 @@ fn half_plane(above: &[Expr], s: &Expr) -> Option<Expr> {
     if above.is_empty() {
         return None;
     }
+    // Re Log[a] = Log[Abs[a]], which matters unless a is a positive number
+    fn size(e: &Expr) -> Expr {
+        match (&**e, e.args_of("Log")) {
+            (_, Some([x])) if number(x).is_none_or(|x| x <= 0.0) => call("Log", &[&call("Abs", &[x])]),
+            (Node::Fn(h, a), _) => Expr::apply(h.clone(), a.iter().map(size).collect()),
+            _ => e.clone(),
+        }
+    }
+    let above: Vec<Expr> = above.iter().map(size).collect();
     let v: Option<Vec<(f64, &Expr)>> = above.iter().map(|a| number(a).map(|v| (v, a))).collect();
     let bound = match v {
         Some(v) => v.into_iter().max_by(|a, b| a.0.total_cmp(&b.0))?.1.clone(),
         None if above.len() == 1 => above[0].clone(),
-        None => Expr::call("Max", above.to_vec()),
+        None => Expr::call("Max", above.clone()),
     };
     Some(Expr::call("Greater", vec![call("Re", &[s]), bound]))
 }
@@ -248,7 +381,10 @@ pub fn laplace(f: &Expr, t: &Expr, s: &Expr) -> Outcome {
         return Outcome::refused("the two variables must be different symbols, and the function may not contain the new one").read(read);
     }
     let r = with_budget(20_000_000, || {
-        let (g, c) = steps(&util::tidy(f), t)?;
+        let f = util::tidy(f);
+        let f = util::tidy(&standard(&f, t));
+        // |Sin| has a rule of its own
+        let (g, c) = if table_forward(&f, t, s).is_some() { (f, vec![]) } else { steps(&f, t)? };
         image(&g, t, s).map(|mut i| {
             i.conds.extend(c);
             (g, i)
@@ -269,6 +405,7 @@ pub fn laplace(f: &Expr, t: &Expr, s: &Expr) -> Outcome {
             let o = o.when(i.conds);
             match roc {
                 Some(c) => o.when([c]),
+                None if v.any(&mut |x| x.head_name() == Some("LaplaceTransform")) => o.note(format!("holds for every {s} where the transform of the unknown function exists, if that function has no jumps")),
                 None => o.note(format!("the integral converges for every {s}")),
             }
         }
@@ -314,7 +451,7 @@ fn jumps(f: &Expr, t: &Expr, env: &[(Expr, C)]) -> Vec<f64> {
     v
 }
 fn check_integral(f: &Expr, v: &Expr, t: &Expr, s: &Expr, above: &[Expr]) -> Option<bool> {
-    if f.any(&mut |x| matches!(x.head_name(), Some("DiracDelta" | "Floor"))) {
+    if f.any(&mut |x| matches!(x.head_name(), Some("DiracDelta" | "Floor" | "Abs"))) {
         return None;
     }
     let env = samples(f, &[t]);
@@ -499,7 +636,7 @@ fn inverse_rational(r: &RF, ctx: &Ctx, sv: usize, t: &Expr) -> Option<Expr> {
     Some(util::sum(v))
 }
 /// Inverse transforms outside the rational functions; valid for t > 0.
-fn table(x: &Expr, s: &Expr, t: &Expr) -> Option<Expr> {
+fn table(x: &Expr, s: &Expr, t: &Expr, conds: &mut Vec<Expr>) -> Option<Expr> {
     let (c, g): (Vec<Expr>, Vec<Expr>) = factors(x).into_iter().partition(|f| !f.contains(s));
     let c = util::product(c);
     let shift = |b: &Expr| -> Option<Expr> { Some(neg(&sub(b, s))).filter(|a| !a.contains(s)) };
@@ -508,6 +645,9 @@ fn table(x: &Expr, s: &Expr, t: &Expr) -> Option<Expr> {
     let root = |f: &Expr| f.args_of("Power").filter(|p| p[0].is_sym("E")).map(|p| neg(&div(&p[1], &sqrt(s)))).filter(|a| !a.contains(s) && number(a).is_none_or(|v| v > 0.0));
     if let Some(i) = g.iter().position(|f| root(f).is_some()) {
         let a = root(&g[i])?;
+        if number(&a).is_none() {
+            conds.push(call("Greater", &[&a, &int(0)]));
+        }
         let rest = util::product(g.iter().enumerate().filter(|x| x.0 != i).map(|x| x.1.clone()).collect());
         let e = exp(&neg(&div(&powi(&a, 2), &mul(&int(4), t))));
         let v = if rest.is_int(1) {
@@ -521,14 +661,28 @@ fn table(x: &Expr, s: &Expr, t: &Expr) -> Option<Expr> {
         };
         return Some(mul(&c, &v));
     }
+    // 1/(s Sqrt[s + a])
+    if let [x, y] = &g[..] {
+        for (x, y) in [(x, y), (y, x)] {
+            if let (true, Some([b, k])) = (*x == powi(s, -1), y.args_of("Power")) {
+                let a = Some(sub(b, s)).filter(|a| !a.contains(s) && k.as_rat() == Some(Rat::frac(-1, 2)) && number(a).is_none_or(|a| a > 0.0))?;
+                if number(&a).is_none() {
+                    conds.push(call("Greater", &[&a, &int(0)]));
+                }
+                return Some(util::product(vec![c, call("Erf", &[&sqrt(&mul(&a, t))]), pow(&a, &Expr::frac(-1, 2))]));
+            }
+        }
+    }
     let [g] = &g[..] else { return None };
     let v = match (g.head_name()?, g.args()) {
         ("Power", [b, k]) if !k.contains(s) => {
             let nu = neg(k);
             if let Some(a) = shift(b) {
                 // (s - a)^-nu, nu > 0
-                if number(&nu).is_some_and(|v| v <= 0.0) {
-                    return None;
+                match number(&nu) {
+                    Some(v) if v <= 0.0 => return None,
+                    Some(_) => {}
+                    None => conds.push(call("Greater", &[&nu, &int(0)])),
                 }
                 return Some(mul(&c, &util::product(vec![pow(t, &sub(&nu, &int(1))), powi(&call("Gamma", &[&nu]), -1), exp(&mul(&a, t))])));
             }
@@ -588,7 +742,7 @@ fn inverse(f: &Expr, s: &Expr, t: &Expr) -> Result<Outcome, String> {
         if number(c).is_some_and(|c| c < 0.0) {
             return Err("a factor that grows like E^(c s) with c > 0 is not the transform of any function on t > 0".into());
         }
-        let g = inverse_rational(r, &ctx, 0, t).ok_or("a repeated factor of degree above 2 cannot be inverted in closed form")?;
+        let g = inverse_rational(r, &ctx, 0, t).ok_or("the denominator has a repeated factor of degree above 2 or a very high power, which has no short closed form here")?;
         // round trip
         match round_trip(&g, r, &ctx, t) {
             Some(e) => exact &= e,
@@ -597,6 +751,7 @@ fn inverse(f: &Expr, s: &Expr, t: &Expr) -> Result<Outcome, String> {
         out.push(delayed(&g, c, t));
     }
     let table_used = !rest.is_empty();
+    let mut conds = vec![];
     for x in &rest {
         // allow a delay in front of a table entry
         let mut c = int(0);
@@ -615,7 +770,7 @@ fn inverse(f: &Expr, s: &Expr, t: &Expr) -> Result<Outcome, String> {
         if number(&c).is_some_and(|c| c < 0.0) {
             return Err("a factor that grows like E^(c s) with c > 0 is not the transform of any function on t > 0".into());
         }
-        let v = table(&g, s, t).ok_or(format!("no rule inverts {x}"))?;
+        let v = table(&g, s, t, &mut conds).ok_or(format!("no rule inverts {x}"))?;
         out.push(delayed(&v, &c, t));
     }
     let v = util::sum(out);
@@ -633,7 +788,12 @@ fn inverse(f: &Expr, s: &Expr, t: &Expr) -> Result<Outcome, String> {
     for (c, _) in rat.iter().filter(|x| number(&x.0).is_none()) {
         o.conditions.push(call("GreaterEqual", &[c, &int(0)]));
     }
-    Ok(o.when([call("Greater", &[t, &int(0)])]))
+    // an impulse at 0 is part of the answer there
+    let impulse = o.value.as_ref().is_some_and(|v| {
+        v.any(&mut |x| matches!(&**x, Node::Fn(h, a) if a[..] == [t.clone()] && (h.is_sym("DiracDelta") || h.args() == [sym("DiracDelta")])))
+    });
+    o.conditions.extend(conds);
+    Ok(o.when([call(if impulse { "GreaterEqual" } else { "Greater" }, &[t, &int(0)])]))
 }
 /// Transform g forward and compare with r: Some(true) if equal by algebra, Some(false) if
 /// only confirmed numerically, None on disagreement.
@@ -777,6 +937,11 @@ fn solve_ivp(eqs: &Expr, y: &Expr, t: &Expr) -> Result<Outcome, String> {
         if *k >= ord {
             return Err("a starting value of too high an order was given".into());
         }
+        if let Some(w) = start[*k].as_ref().filter(|w| *w != v) {
+            if !quod_check::prove_equal(w, v) {
+                return Err(format!("two different starting values are given for the same quantity: {w} and {v}"));
+            }
+        }
         start[*k] = Some(v.clone());
     }
     let hold = |k: usize| sym(&format!("{y}${k}"));
@@ -787,7 +952,7 @@ fn solve_ivp(eqs: &Expr, y: &Expr, t: &Expr) -> Result<Outcome, String> {
     let start: Vec<Expr> = start.into_iter().enumerate().map(|(k, v)| v.unwrap_or_else(|| hold(k))).collect();
     let s = sym("s$");
     let (g, assume) = steps(&ode.g, t)?;
-    let gs = if g.is_int(0) { int(0) } else { image(&g, t, &s)?.f };
+    let (gs, forced) = if g.is_int(0) { (int(0), vec![]) } else { image(&g, t, &s).map(|i| (i.f, i.conds))? };
     let mut ctx = Ctx::new(&[&s]);
     let coef: Vec<RF> = ode.coef.iter().map(|c| ctx.read(c, &[&s])).collect::<Option<_>>().ok_or("a coefficient is not supported")?;
     let init: Vec<RF> = start.iter().map(|c| ctx.read(c, &[&s])).collect::<Option<_>>().ok_or("a starting value is not supported")?;
@@ -813,14 +978,16 @@ fn solve_ivp(eqs: &Expr, y: &Expr, t: &Expr) -> Result<Outcome, String> {
         if yr.is_zero() {
             continue;
         }
-        let f = inverse_rational(&yr, &ctx, 0, t).ok_or("the characteristic polynomial has a repeated factor of degree above 2")?;
+        let f = inverse_rational(&yr, &ctx, 0, t).ok_or("the transform of the solution has a repeated factor of degree above 2 or a very high power, which has no short closed form here")?;
         out.push(delayed(&f, c, t));
     }
     let sol = util::sum(out);
     let shown = util::subst(&util::sum(image_y), &s, &sym("s"));
     // Independent check: each piece solves the equation with its own part of the forcing.
     let symbolic = !sol.any(&mut |x| matches!(x.head_name(), Some("RootSum" | "DiracDelta")));
+    let g = util::tidy(&standard(&g, t));
     let delta = g.any(&mut |x| x.head_name() == Some("DiracDelta"));
+    let at_zero = g.any(&mut |x| x.head_name() == Some("DiracDelta") && x.args() == [t.clone()]);
     let residual = |f: &Expr, g: &Expr| -> bool {
         let mut d = f.clone();
         let mut acc = vec![neg(g)];
@@ -850,7 +1017,7 @@ fn solve_ivp(eqs: &Expr, y: &Expr, t: &Expr) -> Result<Outcome, String> {
     } else {
         "the transformed equation was solved exactly and inverted by partial fractions; a function on t >= 0 is determined by its Laplace transform"
     };
-    let mut o = Outcome::exact(sol, why).when([call("GreaterEqual", &[t, &int(0)])]).note(format!("transform of the solution: {}", (0..ord).fold(shown, |e, k| e.subst_raw(&hold(k), &free(k)))));
+    let mut o = Outcome::exact(sol, why).when([call(if at_zero { "Greater" } else { "GreaterEqual" }, &[t, &int(0)])]).note(format!("transform of the solution: {}", (0..ord).fold(shown, |e, k| e.subst_raw(&hold(k), &free(k)))));
     if delta {
         o = o.note("starting values are those just before t = 0, the usual convention when an impulse acts at 0");
     }
@@ -861,5 +1028,10 @@ fn solve_ivp(eqs: &Expr, y: &Expr, t: &Expr) -> Result<Outcome, String> {
     let named = |e: &Expr| (0..ord).fold(e.clone(), |e, k| e.subst_raw(&hold(k), &free(k)));
     o.value = o.value.map(|v| named(&v));
     o.conditions.extend(assume);
+    for c in forced {
+        if !o.conditions.contains(&c) {
+            o.conditions.push(c);
+        }
+    }
     Ok(o)
 }

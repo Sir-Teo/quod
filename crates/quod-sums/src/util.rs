@@ -161,7 +161,8 @@ fn tidy1(e: Expr) -> Expr {
         ("Cos" | "Cosh" | "BesselJ0", [x]) if x.is_int(0) => n(1),
         ("Sin", [x]) if odd_arg(x) => neg(&call("Sin", &[&flip(x)])),
         ("Sinh" | "ArcTan" | "ArcSin" | "Erf" | "Erfi" | "Tanh" | "Tan" | "Cot" | "Coth", [x]) if odd_arg(x) => neg(&call(name, &[&flip(x)])),
-        ("Cos" | "Cosh", [x]) if odd_arg(x) => call(name, &[&flip(x)]),
+        ("Sign", [x]) if odd_arg(x) && x.as_rat().is_none() => neg(&call("Sign", &[&flip(x)])),
+        ("Cos" | "Cosh" | "Abs", [x]) if odd_arg(x) => call(name, &[&flip(x)]),
         ("Sin" | "Cos", [x]) if coeff(x).1.is_sym("Pi") && (coeff(x).0 * Rat::from(2)).is_int() => {
             let q = (coeff(x).0 * Rat::from(2)).num().div_floor(&Int::from(4)).1.to_i64().unwrap();
             let q = if name == "Sin" { q } else { q + 1 };
@@ -242,6 +243,17 @@ fn odd_arg(x: &Expr) -> bool {
         Some(a) => a.iter().all(|t| coeff(t).0.is_neg()),
         None => coeff(x).0.is_neg(),
     }
+}
+/// Binomial[a, m] as (-1)^m Pochhammer[-a, m]/m! where a is a parameter or a fraction: right
+/// for every a and every whole m >= 0, and its growth in k can be read off.
+pub fn falling(e: &Expr, k: &Expr) -> Expr {
+    let quod_expr::Node::Fn(h, v) = &**e else { return e.clone() };
+    if let (Some("Binomial"), [a, m]) = (e.head_name(), &v[..]) {
+        if !a.contains(k) && m.contains(k) && a.as_i64().is_none() {
+            return product(vec![pow(&n(-1), m), call("Pochhammer", &[&neg(a), m]), powi(&call("Factorial", &[m]), -1)]);
+        }
+    }
+    if e.any(&mut |x| x.head_name() == Some("Binomial")) { tidy(&Expr::apply(h.clone(), v.iter().map(|x| falling(x, k)).collect())) } else { e.clone() }
 }
 pub fn binomial(a: i64, b: i64) -> Int {
     if b < 0 || b > a {

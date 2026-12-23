@@ -13,7 +13,7 @@ Sum[Binomial[n-k,k],{k,0,n}]	Exact	Fibonacci[n + 1]	Element[n, Integers] ; n >= 
 Sum[Binomial[n,k]^3,{k,0,n}]	Exact	DifferenceRoot[Function[{a, n}, {(n + 2)^2*a[n + 2] - 8*(n + 1)^2*a[n] + (-7*n^2 - 21*n - 16)*a[n + 1] == 0, a[0] == 1, a[1] == 2}]][n]	Element[n, Integers] ; n >= 0
 Sum[Binomial[n,k]^2 Binomial[n+k,k]^2,{k,0,n}]	Exact	DifferenceRoot[Function[{a, n}, {(n + 1)^3*a[n] + (n + 2)^3*a[n + 2] - (2*n + 3)*(17*n^2 + 51*n + 39)*a[n + 1] == 0, a[0] == 1, a[1] == 5}]][n]	Element[n, Integers] ; n >= 0
 Sum[(-1)^k Binomial[n,k]/(k+1),{k,0,n}]	Exact	1/(n + 1)	Element[n, Integers] ; n >= 0
-Sum[(-1)^k Binomial[n,k]/(x+k),{k,0,n}]	Exact	n!/(x*Pochhammer[x + 1, n])	Element[n, Integers] ; n >= 0
+Sum[(-1)^k Binomial[n,k]/(x+k),{k,0,n}]	Exact	n!/(x*Pochhammer[x + 1, n])	Element[n, Integers] ; n >= 0 ; x > 0 || x < -n || NotElement[x, Integers]
 Sum[4^k/Binomial[2k,k],{k,0,n}]	Exact	2*4^n*(n + 1)*n!^2/(3*(2*n)!) + 1/3	Element[n, Integers] ; n >= 0
 Sum[Binomial[2k,k] Binomial[2n-2k,n-k],{k,0,n}]	Exact	4^n	Element[n, Integers] ; n >= 0
 Sum[Binomial[n,k] Binomial[k,3],{k,0,n}]	Exact	2^n*n*(n - 2)*(n - 1)/48	Element[n, Integers] ; n >= 0
@@ -28,7 +28,7 @@ Sum[1/k^2,{k,1,n}]	Exact	HarmonicNumber[n, 2]	Element[n, Integers] ; n >= 0
 Sum[1/(2k+1),{k,0,n}]	Exact	PolyGamma[0, (2*n + 3)/2]/2 - (-EulerGamma - 2*Log[2])/2	Element[n, Integers] ; n >= -1
 Sum[(2k+3)/(k(k+1)(k+2)),{k,1,n}]	Exact	n*(7*n + 13)/(4*(n + 1)*(n + 2))	Element[n, Integers] ; n >= 0
 Sum[k^4,{k,1,n}]	Exact	n*(3*n^2 + 3*n - 1)*(n + 1)*(2*n + 1)/30	Element[n, Integers] ; n >= 0
-Sum[k^2 x^k,{k,0,n}]	Exact	x^(n + 1)*(n^2*x^2 - 2*n^2*x + n^2 - 2*n*x + 2*n + x + 1)/(x - 1)^3 - x*(x + 1)/(x - 1)^3	Element[n, Integers] ; n >= 0
+Sum[k^2 x^k,{k,0,n}]	Exact	x^(n + 1)*(n^2*x^2 - 2*n^2*x + n^2 - 2*n*x + 2*n + x + 1)/(x - 1)^3 - x*(x + 1)/(x - 1)^3	Element[n, Integers] ; n >= 0 ; x != 1
 Sum[1/k!,{k,0,n}]	Exact	DifferenceRoot[Function[{a, n}, {a[n + 1] - a[n] == 1/(n + 1)!, a[0] == 1}]][n]	Element[n, Integers] ; n >= 0
 Sum[k^2,{k,1,100}]	Exact	338350	
 Sum[1/k^2,{k,1,Infinity}]	Exact	Pi^2/6	
@@ -37,7 +37,7 @@ Sum[1/k^4,{k,3,Infinity}]	Exact	Pi^4/90 - 17/16
 Sum[1/k^3,{k,1,Infinity}]	Exact	Zeta[3]	
 Sum[1/(k(k+1)),{k,1,Infinity}]	Exact	1	
 Sum[1/(k^2+1),{k,0,Infinity}]	Exact	1/2 + Pi*Coth[Pi]/2	
-Sum[1/(k^2+a^2),{k,1,Infinity}]	Exact	Pi*Coth[a*Pi]/(2*a) - 1/(2*a^2)	
+Sum[1/(k^2+a^2),{k,1,Infinity}]	Exact	Pi*Coth[a*Pi]/(2*a) - 1/(2*a^2)	a != 0
 Sum[1/(k^2+k+1),{k,0,Infinity}]	Exact	Sqrt[3]*Pi*Tanh[Sqrt[3]*Pi/2]/3	
 Sum[1/(4k^2-1),{k,1,Infinity}]	Exact	1/2	
 Sum[1/((3k+1)(3k+2)),{k,0,Infinity}]	Exact	Sqrt[3]*Pi/9	
@@ -66,7 +66,7 @@ Sum[Binomial[2k,k] x^k,{k,0,Infinity}]	Exact	1/Sqrt[1 - 4*x]	-1/4 <= x && x < 1/
 Sum[Binomial[2k,k] x^k/(k+1),{k,0,Infinity}]	Exact	2/(Sqrt[1 - 4*x] + 1)	-1/4 <= x <= 1/4
 Sum[Binomial[2k,k]^2/16^k/(k+1),{k,0,Infinity}]	Exact	4/Pi	
 Sum[Binomial[2k,k]/(4^k (2k+1)),{k,0,Infinity}]	Exact	Pi/2	
-Sum[Binomial[a,k] x^k,{k,0,Infinity}]	Exact	(x + 1)^a	Element[a, Integers] ; a >= 0
+Sum[Binomial[a,k] x^k,{k,0,Infinity}]	Exact	(x + 1)^a	Abs[x] < 1 || Element[a, Integers] && a >= 0
 Sum[1/k^p,{k,1,Infinity}]	Exact	Zeta[p]	p > 1
 Sum[(-1)^(k+1)/k^s,{k,1,Infinity}]	Exact	(1 - 2^(1 - s))*Zeta[s]	s > 0
 Sum[HarmonicNumber[k]/k^2,{k,1,Infinity}]	Exact	2*Zeta[3]	
@@ -78,7 +78,7 @@ Sum[Sin[1/k],{k,1,Infinity}]	Exact	Infinity
 Sum[(-1)^k,{k,0,Infinity}]	Exact	Indeterminate	
 Sum[1/(k-3),{k,1,Infinity}]	Refused	-	
 Sum[1/(k^2+1),{k,-Infinity,Infinity}]	Exact	Pi*Coth[Pi]	
-Sum[1/(k (k+x)),{k,1,Infinity}]	Exact	PolyGamma[0, x + 1]/x + EulerGamma/x	
+Sum[1/(k (k+x)),{k,1,Infinity}]	Exact	PolyGamma[0, x + 1]/x + EulerGamma/x	x > -1 || NotElement[x, Integers] ; x != 0
 Sum[k/((2k)!),{k,0,Infinity}]	Exact	Sinh[1]/2	
 Sum[(4k+1) k!/(2k+1)!,{k,0,Infinity}]	Exact	2	
 Sum[Tan[k],{k,0,Infinity}]	Refused	-	
@@ -92,7 +92,7 @@ RSolve[{a[n+2]==2a[n+1]-2a[n], a[0]==1, a[1]==1},a[n],n]	Exact	2^(n/2)*Cos[n*Pi/
 RSolve[a[n+2]==-a[n],a[n],n]	Exact	C[1]*Cos[n*Pi/2] + C[2]*Sin[n*Pi/2]	
 RSolve[a[n+2]==3a[n+1]-2a[n]+n 2^n+5,a[n],n]	Exact	2^n*n^2/4 - 5*2^n*n/4 - 5*n + 2^n*C[1] + C[2]	
 RSolve[{a[n]==a[n-1]+n^2, a[0]==0},a[n],n]	Exact	n^3/3 + n^2/2 + n/6	n >= 0
-RSolve[{a[n+1]==r a[n]+c, a[0]==p},a[n],n]	Exact	r^n*(p*r + c - p)/(r - 1) - c/(r - 1)	n >= 0
+RSolve[{a[n+1]==r a[n]+c, a[0]==p},a[n],n]	Exact	r^n*(p*r + c - p)/(r - 1) - c/(r - 1)	n >= 0 ; r != 1
 RSolve[{a[n+3]==a[n+2]+a[n+1]+a[n], a[0]==0,a[1]==0,a[2]==1},a[n],n]	Exact	RootSum[#^3 - 1 - # - #^2 & , (1/22 + 9*#/22 - 2*#^2/11)*#^n & ]	n >= 0
 RSolve[{a[n+1]==(n+1)a[n], a[0]==1},a[n],n]	Exact	n!	n >= 0
 RSolve[{a[n+1]==(n+1)a[n]+n, a[0]==1},a[n],n]	Exact	2*n! - 1	n >= 0
@@ -100,7 +100,7 @@ RSolve[{a[n+1]==(n+1)a[n]+(n+1)!, a[0]==1},a[n],n]	Exact	(n + 1)*n!	n >= 0
 RSolve[{n a[n]==(n+1)a[n-1]+2n, a[1]==1},a[n],n]	Exact	2*n*HarmonicNumber[n + 1] - 3*n + 2*HarmonicNumber[n + 1] + (n + 1)/2 - 3	n >= 1
 RSolve[a[n+1]==a[n](n+1)/(n+2),a[n],n]	Exact	C[1]/(n + 1)	n >= 0
 RSolve[(n-1)a[n+2]-(n^2+3n-2)a[n+1]+2n(n+1)a[n]==0,a[n],n]	Exact	2^n*C[1]/4 + C[2]*n!/2	n >= 2
-RSolve[{a[n]==2a[n/2]+n, a[1]==0},a[n],n]	Exact	n*Log[n]/Log[2]	Element[Log[n]/Log[2], Integers]
+RSolve[{a[n]==2a[n/2]+n, a[1]==0},a[n],n]	Exact	n*Log[n]/Log[2]	Element[Log[n]/Log[2], Integers] ; n >= 1
 RSolve[a[n]==7a[n/2]+n^2,a[n],n]	Exact	Theta[n^(Log[7]/Log[2])]	
 RSolve[a[n]==2a[n/2]+n Log[n],a[n],n]	Exact	Theta[n*Log[n]^2]	
 RSolve[a[n]==a[n/2]+1,a[n],n]	Exact	Theta[Log[n]]	
@@ -141,7 +141,7 @@ InverseLaplaceTransform[1/(s(s+1)^2),s,t]	Exact	1 - t*E^(-t) - E^(-t)	t > 0
 InverseLaplaceTransform[1/(s^2+1)^2,s,t]	Exact	Sin[t]/2 - t*Cos[t]/2	t > 0
 InverseLaplaceTransform[1/(s^2+2s+5),s,t]	Exact	E^(-t)*Sin[2*t]/2	t > 0
 InverseLaplaceTransform[(s+3)/((s+1)(s+2)),s,t]	Exact	2*E^(-t) - E^(-2*t)	t > 0
-InverseLaplaceTransform[s^2/(s^2+1),s,t]	Exact	DiracDelta[t] - Sin[t]	t > 0
+InverseLaplaceTransform[s^2/(s^2+1),s,t]	Exact	DiracDelta[t] - Sin[t]	t >= 0
 InverseLaplaceTransform[Exp[-2s]/s^2,s,t]	Exact	(t - 2)*HeavisideTheta[t - 2]	t > 0
 InverseLaplaceTransform[(1-Exp[-s])/s,s,t]	Exact	1 - HeavisideTheta[t - 1]	t > 0
 InverseLaplaceTransform[1/Sqrt[s],s,t]	Exact	1/(Sqrt[Pi]*Sqrt[t])	t > 0
@@ -150,8 +150,8 @@ InverseLaplaceTransform[1/(s^3+s+1),s,t]	Exact	RootSum[1 + # + #^3 & , E^(t*#)/(
 InverseLaplaceTransform[Log[(s+1)/(s+2)],s,t]	Exact	E^(-2*t)/t - E^(-t)/t	t > 0
 InverseLaplaceTransform[ArcTan[1/s],s,t]	Exact	Sin[t]/t	t > 0
 InverseLaplaceTransform[1/Sqrt[s^2+1],s,t]	Exact	BesselJ[0, t]	t > 0
-InverseLaplaceTransform[Exp[-a Sqrt[s]]/s,s,t]	Exact	Erfc[a/(2*Sqrt[t])]	t > 0
-InverseLaplaceTransform[1/(s^2+w^2),s,t]	Exact	Sin[t*w]/w	t > 0
+InverseLaplaceTransform[Exp[-a Sqrt[s]]/s,s,t]	Exact	Erfc[a/(2*Sqrt[t])]	a > 0 ; t > 0
+InverseLaplaceTransform[1/(s^2+w^2),s,t]	Exact	Sin[t*w]/w	t > 0 ; w != 0
 InverseLaplaceTransform[Exp[s]/s,s,t]	Refused	-	
 InverseLaplaceTransform[1/(s^2+1)^3,s,t]	Exact	(3/8 - t^2/8)*Sin[t] - 3*t*Cos[t]/8	t > 0
 InverseLaplaceTransform[Exp[s^2],s,t]	Refused	-	
@@ -160,7 +160,7 @@ LaplaceSolve[{y''[t]+y[t]==0, y[0]==1, y'[0]==0},y[t],t]	Exact	Cos[t]	t >= 0
 LaplaceSolve[{y''[t]+3y'[t]+2y[t]==Exp[-t], y[0]==0, y'[0]==1},y[t],t]	Exact	t*E^(-t)	t >= 0
 LaplaceSolve[{y''[t]+4y[t]==HeavisideTheta[t-1], y[0]==0, y'[0]==0},y[t],t]	Exact	(1/4 - Cos[2*t - 2]/4)*HeavisideTheta[t - 1]	t >= 0
 LaplaceSolve[{y'[t]+2y[t]==DiracDelta[t-1], y[0]==1},y[t],t]	Exact	E^(2 - 2*t)*HeavisideTheta[t - 1] + E^(-2*t)	t >= 0
-LaplaceSolve[y''[t]+w^2 y[t]==0,y[t],t]	Exact	y[0]*Cos[t*w] + Derivative[1][y][0]*Sin[t*w]/w	t >= 0
+LaplaceSolve[y''[t]+w^2 y[t]==0,y[t],t]	Exact	y[0]*Cos[t*w] + Derivative[1][y][0]*Sin[t*w]/w	t >= 0 ; w != 0
 LaplaceSolve[{y''[t]+y[t]==Sin[t], y[0]==0, y'[0]==0},y[t],t]	Exact	Sin[t]/2 - t*Cos[t]/2	t >= 0
 LaplaceSolve[{y'''[t]-y[t]==0, y[0]==1, y'[0]==0, y''[0]==0},y[t],t]	Exact	2*E^(-t/2)*Cos[Sqrt[3]*t/2]/3 + E^t/3	t >= 0
 LaplaceSolve[{y'[t]==y[t]^2, y[0]==1},y[t],t]	Refused	-	
@@ -245,11 +245,11 @@ InverseZTransform[z/(z^2-z-1),z,n]	Exact	Sqrt[5]*(1/2 + Sqrt[5]/2)^n/5 - Sqrt[5]
 InverseZTransform[1/z^3,z,n]	Exact	KroneckerDelta[n, 3]	n >= 0
 InverseZTransform[z^2/(z^2+1),z,n]	Exact	Cos[n*Pi/2]	n >= 0
 InverseZTransform[1/(z(z-2)),z,n]	Exact	2^n/4 - KroneckerDelta[n, 0]/4 - KroneckerDelta[n, 1]/2	n >= 0
-InverseZTransform[(z+1)/(z-a),z,n]	Exact	a^(n - 1)*(a + 1) - KroneckerDelta[n, 0]/a	n >= 0
-InverseZTransform[E^(1/z),z,n]	Exact	1/n!	
+InverseZTransform[(z+1)/(z-a),z,n]	Exact	a^(n - 1)*(a + 1) - KroneckerDelta[n, 0]/a	n >= 0 ; a != 0
+InverseZTransform[E^(1/z),z,n]	Exact	1/n!	n >= 0
 InverseZTransform[z/((z-1/2)(z-1/3)),z,n]	Exact	6*2^(-n) - 6*3^(-n)	n >= 0
 InverseZTransform[z^2/(z-1),z,n]	Refused	-	
-InverseZTransform[Exp[a/z]/z^2,z,n]	Exact	a^(n - 2)*UnitStep[n - 2]/(n - 2)!	
+InverseZTransform[Exp[a/z]/z^2,z,n]	Exact	a^(n - 2)*UnitStep[n - 2]/(n - 2)!	n >= 0
 InverseZTransform[z/(z^2-2z+4),z,n]	Exact	2^n*Sqrt[3]*Sin[n*Pi/3]/3	n >= 0
 InverseZTransform[1,z,n]	Exact	KroneckerDelta[n, 0]	n >= 0
 InverseZTransform[Log[z],z,n]	Refused	-	
@@ -281,33 +281,33 @@ ProveHolonomic[BesselJ[0,x]==HypergeometricPFQ[{},{1},-x^2/4],x]	Exact	True
 ProveHolonomic[BesselJ[0,x]+BesselJ[2,x]==2 BesselJ[1,x]/x,x]	Exact	True	
 ProveHolonomic[x BesselJ[0,x]+x BesselJ[2,x]==2 BesselJ[1,x],x]	Exact	True	
 ProveHolonomic[Exp[x] Exp[-x]==1,x]	Exact	True	
-ProveHolonomic[ArcTan[x/Sqrt[1-x^2]]==ArcSin[x],x]	Exact	True	
-ProveHolonomic[(1-x)^(-1/2) (1+x)^(-1/2)==1/Sqrt[1-x^2],x]	Exact	True	
+ProveHolonomic[ArcTan[x/Sqrt[1-x^2]]==ArcSin[x],x]	Exact	True	x > -1 ; x < 1
+ProveHolonomic[(1-x)^(-1/2) (1+x)^(-1/2)==1/Sqrt[1-x^2],x]	Exact	True	x > -1 ; x < 1
 ProveHolonomic[Hypergeometric2F1[1/2,1,3/2,-x^2] x==ArcTan[x],x]	Exact	True	
-ProveHolonomic[Log[1+x]+Log[1-x]==Log[1-x^2],x]	Exact	True	
+ProveHolonomic[Log[1+x]+Log[1-x]==Log[1-x^2],x]	Exact	True	x > -1 ; x < 1
 ProveHolonomic[Sin[x]==Cos[x],x]	Exact	False	
 ProveHolonomic[Cosh[x]^2-Sinh[x]^2==1,x]	Exact	True	
-ProveHolonomic[Log[x^2]==2 Log[x],x]	Exact	True	
+ProveHolonomic[Log[x^2]==2 Log[x],x]	Exact	True	x > 0
 ProveHolonomic[Sin[x+a]==Sin[x] Cos[a]+Cos[x] Sin[a],x]	Exact	True	
 ProveHolonomic[Exp[x]==1+x+x^2/2+x^3/6,x]	Exact	False	
 ProveHolonomic[AiryAi[x] AiryBiPrime[x]-AiryAiPrime[x] AiryBi[x]==AiryAi[0] AiryBiPrime[0]-AiryAiPrime[0] AiryBi[0],x]	Exact	True	
 ProveHolonomic[Tan[x]==Sin[x]/Cos[x],x]	Refused	-	
 ProveHolonomic[ChebyshevT[5,x]==16x^5-20x^3+5x,x]	Exact	True	
-ProveHolonomic[HypergeometricPFQ[{a,b},{c},x]==(1-x)^(c-a-b) HypergeometricPFQ[{c-a,c-b},{c},x],x]	Exact	True	
-ProveHolonomic[ArcTanh[x]==Log[(1+x)/(1-x)]/2,x]	Exact	True	
+ProveHolonomic[HypergeometricPFQ[{a,b},{c},x]==(1-x)^(c-a-b) HypergeometricPFQ[{c-a,c-b},{c},x],x]	Exact	True	x < 1
+ProveHolonomic[ArcTanh[x]==Log[(1+x)/(1-x)]/2,x]	Exact	True	x > -1 ; x < 1
 ProveHolonomic[Erf[x]==2 x/Sqrt[Pi] HypergeometricPFQ[{1/2},{3/2},-x^2],x]	Exact	True	
 ProveHolonomic[EllipticE[x]==EllipticK[x],x]	Exact	False	
 ProveHolonomic[Sin[x]^4==3/8-Cos[2x]/2+Cos[4x]/8,x]	Exact	True	
-ProveHolonomic[(1+x)^a (1+x)^b==(1+x)^(a+b),x]	Exact	True	
+ProveHolonomic[(1+x)^a (1+x)^b==(1+x)^(a+b),x]	Exact	True	x > -1
 DifferentialEquationOf[Sin[x],x]	Exact	{Derivative[2][y][x] + y[x] == 0, y[0] == 0, Derivative[1][y][0] == 1}	
 DifferentialEquationOf[Exp[x^2],x]	Exact	{Derivative[1][y][x] - 2*x*y[x] == 0, y[0] == 1}	
 DifferentialEquationOf[BesselJ[0,x]^2,x]	Exact	{x^2*Derivative[3][y][x] + 3*x*Derivative[2][y][x] + 4*x*y[x] + (4*x^2 + 1)*Derivative[1][y][x] == 0, y[0] == 1}	
-DifferentialEquationOf[ArcSin[x]^2,x]	Exact	{3*x*Derivative[2][y][x] + (x - 1)*(x + 1)*Derivative[3][y][x] + Derivative[1][y][x] == 0, y[0] == 0, Derivative[1][y][0] == 0, Derivative[2][y][0] == 2}	
-DifferentialEquationOf[Log[x],x]	Exact	{x*Derivative[2][y][x] + Derivative[1][y][x] == 0, y[1] == 0, Derivative[1][y][1] == 1}	
+DifferentialEquationOf[ArcSin[x]^2,x]	Exact	{3*x*Derivative[2][y][x] + (x - 1)*(x + 1)*Derivative[3][y][x] + Derivative[1][y][x] == 0, y[0] == 0, Derivative[1][y][0] == 0, Derivative[2][y][0] == 2}	x > -1 ; x < 1
+DifferentialEquationOf[Log[x],x]	Exact	{x*Derivative[2][y][x] + Derivative[1][y][x] == 0, y[1] == 0, Derivative[1][y][1] == 1}	x > 0
 DifferentialEquationOf[Exp[x] Sin[x],x]	Exact	{Derivative[2][y][x] - 2*Derivative[1][y][x] + 2*y[x] == 0, y[0] == 0, Derivative[1][y][0] == 1}	
 DifferentialEquationOf[1/(1-x-x^2),x]	Exact	{(x^2 + x - 1)*Derivative[1][y][x] + (2*x + 1)*y[x] == 0, y[0] == 1}	
 DifferentialEquationOf[AiryAi[x],x]	Exact	{Derivative[2][y][x] - x*y[x] == 0, y[0] == AiryAi[0], Derivative[1][y][0] == AiryAiPrime[0]}	
-DifferentialEquationOf[Sqrt[1+x],x]	Exact	{(2*x + 2)*Derivative[1][y][x] - y[x] == 0, y[0] == 1}	
+DifferentialEquationOf[Sqrt[1+x],x]	Exact	{(2*x + 2)*Derivative[1][y][x] - y[x] == 0, y[0] == 1}	x > -1
 DifferentialEquationOf[Tan[x],x]	Refused	-	
 PowerSeries[Sin[x],x,n]	Exact	Sum[(-1)^n*x^(2*n + 1)/((2*n + 1)*(2*n)!), {n, 0, Infinity}]	
 PowerSeries[Exp[x],x,n]	Exact	Sum[x^n/n!, {n, 0, Infinity}]	
@@ -363,7 +363,7 @@ PowerSeries[Exp[a x],x,n]	Exact	Sum[a^n*x^n/n!, {n, 0, Infinity}]
 PowerSeries[Sin[x+a],x,n]	Exact	Sum[(-1)^n*x^(2*n + 1)*Cos[a]/((2*n + 1)*(2*n)!), {n, 0, Infinity}] + Sum[(-1)^n*x^(2*n)*Sin[a]/(2*n)!, {n, 0, Infinity}]	
 PowerSeries[Sqrt[1-4x],x,n]	Exact	Sum[-x^n*Binomial[2*n, n]/(2*n - 1), {n, 0, Infinity}]	
 PowerSeries[AiryAi[x],x,n]	Exact	Sum[9^(-n)*x^(3*n + 1)*AiryAiPrime[0]/((3*n + 1)*n!*Pochhammer[1/3, n]), {n, 0, Infinity}] + Sum[9^(-n)*x^(3*n)*AiryAi[0]/(n!*Pochhammer[2/3, n]), {n, 0, Infinity}]	
-PowerSeries[Hypergeometric2F1[a,b,c,x],x,n]	Exact	Sum[a*b*x^n*(c + n)*Pochhammer[a + 1, n]*Pochhammer[b + 1, n]/(c*(a + n)*(b + n)*n!*Pochhammer[c + 1, n]), {n, 0, Infinity}]	
+PowerSeries[Hypergeometric2F1[a,b,c,x],x,n]	Exact	Sum[a*b*x^n*(c + n)*Pochhammer[a + 1, n]*Pochhammer[b + 1, n]/(c*(a + n)*(b + n)*n!*Pochhammer[c + 1, n]), {n, 0, Infinity}]	c != 0
 PowerSeries[Sinh[x]/x,x,n]	Exact	Sum[x^(2*n)/((2*n + 1)*(2*n)!), {n, 0, Infinity}]	
 HolonomicN[FresnelS[x],x->1,10]	Refused	-	
 ProveHolonomic[Sin[x]/x==BesselJ[0,x],x]	Exact	False	
@@ -379,7 +379,7 @@ LaplaceTransform[DiracDelta[t-a],t,s]	Exact	E^(-a*s)	a >= 0
 LaplaceTransform[HeavisideTheta[t-a],t,s]	Exact	E^(-a*s)/s	a >= 0 ; Re[s] > 0
 InverseLaplaceTransform[1/(s^4+1),s,t]	Exact	Sqrt[2]*E^(-Sqrt[2]*t/2)*Cos[Sqrt[2]*t/2]/4 - Sqrt[2]*E^(Sqrt[2]*t/2)*Cos[Sqrt[2]*t/2]/4 + Sqrt[2]*E^(-Sqrt[2]*t/2)*Sin[Sqrt[2]*t/2]/4 + Sqrt[2]*E^(Sqrt[2]*t/2)*Sin[Sqrt[2]*t/2]/4	t > 0
 InverseLaplaceTransform[1/(s^2 (s^2+4)),s,t]	Exact	t/4 - Sin[2*t]/8	t > 0
-InverseLaplaceTransform[s,s,t]	Exact	Derivative[1][DiracDelta][t]	t > 0
+InverseLaplaceTransform[s,s,t]	Exact	Derivative[1][DiracDelta][t]	t >= 0
 InverseLaplaceTransform[1/(s (1-Exp[-s])),s,t]	Refused	-	
 InverseLaplaceTransform[0,s,t]	Exact	0	t > 0
 FourierTransform[1/(1+t^4),t,w]	Exact	Sqrt[Pi]*E^(-Sqrt[2]*Abs[w]/2)*Sign[w]*Sin[Sqrt[2]*w/2]/2 + Sqrt[Pi]*E^(-Sqrt[2]*Abs[w]/2)*Cos[Sqrt[2]*w/2]/2	
@@ -397,11 +397,11 @@ ZTransform[HarmonicNumber[n],n,z]	Exact	z*Log[z/(z - 1)]/(z - 1)	Abs[z] > 1
 ZTransform[Sin[n]^2,n,z]	Exact	-z*(Cos[2] - 1)*(z + 1)/(2*(z - 1)*(z^2 - 2*z*Cos[2] + 1))	Abs[z] > 1
 InverseZTransform[z/(z-a)^2,z,n]	Exact	a^(n - 1)*n	n >= 0
 InverseZTransform[1/(z^3-z-1),z,n]	Exact	RootSum[#^3 - 1 - # & , (5/23 - 6*#/23 + 4*#^2/23)*#^n & ] - KroneckerDelta[n, 0]	n >= 0
-Sum[1/(k^4+1),{k,1,Infinity}]	Estimate	0.5784775796671354	
+Sum[1/(k^4+1),{k,1,Infinity}]	Estimate	0.57847757966714	
 Sum[1/(k^4+4),{k,1,Infinity}]	Exact	Pi*Coth[Pi]/8 - 1/8	
 Sum[(-1)^k k,{k,0,Infinity}]	Exact	Indeterminate	
 Sum[1/k^2,{k,0,Infinity}]	Refused	-	
-Sum[x^k,{k,0,n}]	Exact	x^(n + 1)/(x - 1) + 1/(1 - x)	Element[n, Integers] ; n >= 0
+Sum[x^k,{k,0,n}]	Exact	x^(n + 1)/(x - 1) + 1/(1 - x)	Element[n, Integers] ; n >= 0 ; x != 1
 Sum[k,{k,n,1}]	Exact	1 - n*(n - 1)/2	Element[n, Integers] ; n <= 2
 Sum[k,{k,5,1}]	Exact	0	
 Sum[1/k,{k,-3,3}]	Refused	-	
@@ -415,7 +415,7 @@ Sum[k!,{k,0,Infinity}]	Exact	Infinity
 Sum[(-1)^k/k^3,{k,1,Infinity}]	Exact	-3*Zeta[3]/4	
 Sum[1/(k Log[k]),{k,2,Infinity}]	Exact	Infinity	
 Sum[Log[1+1/k],{k,1,n}]	Exact	Log[n + 1]	Element[n, Integers] ; n >= 1
-Sum[ArcTan[1/(k^2+k+1)],{k,0,Infinity}]	Estimate	1.570796326794888	
+Sum[ArcTan[1/(k^2+k+1)],{k,0,Infinity}]	Estimate	1.5707963267949	
 Sum[Binomial[n,k] p^k (1-p)^(n-k),{k,0,n}]	Exact	1	Element[n, Integers] ; n >= 0
 Sum[k Binomial[n,k] p^k (1-p)^(n-k),{k,0,n}]	Exact	n*p	Element[n, Integers] ; n >= 0
 RSolve[a[n+1]==a[n]^2,a[n],n]	Refused	-	
@@ -427,9 +427,9 @@ FindSequenceFunction[{2,4,3,5,4,6,5,7,6,8},n]	Estimate	n/2 + 3*(-1)^n/4 + 9/4
 ProveHolonomic[Sin[x]==x-x^3/6,x]	Exact	False	
 ProveHolonomic[Erf[x]+Erfc[x]==1,x]	Exact	True	
 ProveHolonomic[LegendreP[2,x]==(3x^2-1)/2,x]	Exact	True	
-ProveHolonomic[Sqrt[x^2]==x,x]	Exact	True	
-ProveHolonomic[ArcCos[x]+ArcSin[x]==Pi/2,x]	Exact	True	
-ProveHolonomic[ArcTan[x]+ArcTan[1/x]==Pi/2,x]	Exact	True	
+ProveHolonomic[Sqrt[x^2]==x,x]	Exact	True	x > 0
+ProveHolonomic[ArcCos[x]+ArcSin[x]==Pi/2,x]	Exact	True	x > -1 ; x < 1
+ProveHolonomic[ArcTan[x]+ArcTan[1/x]==Pi/2,x]	Exact	True	x > 0
 HolonomicN[Exp[x],x->-100,20]	Enclosed	3.7200759760208359630*^-44	
 HolonomicN[1/(1-x),x->1,20]	Refused	-	
 HolonomicN[Sin[x],x->0,20]	Exact	0	
@@ -459,13 +459,13 @@ Sum[Fibonacci[k]/3^k,{k,0,Infinity}]	Exact	3/5
 Sum[Fibonacci[k]/10^k,{k,1,Infinity}]	Exact	10/89	
 Sum[Log[k/(k+2)],{k,1,n}]	Exact	Log[2/((n + 1)*(n + 2))]	Element[n, Integers] ; n >= 1
 Sum[Binomial[n+k,k] x^k,{k,0,Infinity}]	Exact	(1 - x)^(-n - 1)	Abs[x] < 1
-Sum[x^k,{k,n,Infinity}]	Exact	-x^n/(x - 1)	
+Sum[x^k,{k,n,Infinity}]	Exact	-x^n/(x - 1)	x != 1
 HolonomicN[Sin[x]^2+Cos[x]^2-1,x->1,20]	Refused	-	
 FourierTransform[1/(t (t^2+1)),t,w]	Exact	I*Sqrt[Pi/2]*Sign[w] - I*E^(-Abs[w])*Sqrt[Pi/2]*Sign[w]	
 FourierTransform[t/(t^4+1),t,w]	Exact	I*E^(-Sqrt[2]*Abs[w]/2)*Sqrt[Pi/2]*Sin[Sqrt[2]*w/2]	
 Sum[(-1)^k/(k^2+1),{k,0,Infinity}]	Exact	1/2 + Pi/(2*Sinh[Pi])	
 Sum[k^2/2^k,{k,1,n}]	Exact	6 - 2^(-n)*(n^2 + 4*n + 6)	Element[n, Integers] ; n >= 0
-Sum[k^2 x^k,{k,1,n}]	Exact	x^(n + 1)*(n^2*x^2 - 2*n^2*x + n^2 - 2*n*x + 2*n + x + 1)/(x - 1)^3 - x*(x + 1)/(x - 1)^3	Element[n, Integers] ; n >= 0
+Sum[k^2 x^k,{k,1,n}]	Exact	x^(n + 1)*(n^2*x^2 - 2*n^2*x + n^2 - 2*n*x + 2*n + x + 1)/(x - 1)^3 - x*(x + 1)/(x - 1)^3	Element[n, Integers] ; n >= 0 ; x != 1
 Sum[k!k,{k,1,n}]	Exact	(n + 1)! - 1	Element[n, Integers] ; n >= 0
 FindSequenceFunction[{1,2,6,24,120,720,5040},n]	Estimate	n!	
 FindSequenceFunction[{1,2,5,14,42,132,429,1430},n]	Estimate	Binomial[2*n, n]/(n + 1)	
@@ -482,7 +482,7 @@ Sum[(-1)^k*(3*k^0+2)/((2k+3)*(k+5)),{k,0,Infinity}]	Exact	155/84 - 5*Pi/14 - 5*L
 Sum[(-3*k^0+-3*k^1+1)*(3/4)^k/(2k+2),{k,3,Infinity}]	Exact	2*Log[4]/3 - 53/16	
 Sum[(-3*k^0+0*k^1+4*k^2+2)*3^k/k!,{k,1,Infinity}]	Exact	1 + 47*E^3	
 Sum[(0*k^0+0*k^1+2)*x^k,{k,2,Infinity}]	Exact	-2*x^2/(x - 1)	-1 < x < 1
-Sum[(3*k^0+5)*x^k/(k+2),{k,2,Infinity}]	Exact	-8*x/3 - 4 - 8/x - 8*Log[1 - x]/x^2	-1 <= x && x < 1
+Sum[(3*k^0+5)*x^k/(k+2),{k,2,Infinity}]	Exact	-8*x/3 - 4 - 8/x - 8*Log[1 - x]/x^2	-1 <= x && x < 1 ; x != 0
 Sum[(2*k^0+5)*1*Binomial[n,k],{k,0,n}]	Exact	7*2^n	Element[n, Integers] ; n >= 0
 Sum[Binomial[n,k]*Binomial[n+2,k+0],{k,0,n}]	Exact	2*(2*n + 1)*Binomial[2*n, n]/(n + 2)	Element[n, Integers] ; n >= 0
 Sum[Binomial[2k,k]*(1*k^0+4*k^1+5)/8^k,{k,2,Infinity}]	Exact	21*HypergeometricPFQ[{1, 5/2, 9/2}, {3, 7/2}, 1/2]/16	
@@ -499,7 +499,7 @@ ZTransform[n^2*(-3)^n*1,n,z]	Exact	-3*z*(z - 3)/(z + 3)^3	Abs[z] > 3
 InverseZTransform[(0z+3)/((z-3)*(z^2+-1z+3)),z,n]	Exact	2*3^(n/2)*Cos[n*ArcTan[Sqrt[11]]]/9 - 8*3^(n/2)*Sqrt[11]*Sin[n*ArcTan[Sqrt[11]]]/99 + 3^n/9 - KroneckerDelta[n, 0]/3	n >= 0
 PowerSeries[(1+x)^(1/3)*x,x,n]	Exact	x + Sum[3*(-1)^n*n*x^n*Pochhammer[2/3, n]/((3*n - 4)*(3*n - 1)*n!), {n, 2, Infinity}]	
 HolonomicN[(1+x)^(1/3)*x,x->7/10,40]	Enclosed	0.8354382343491358601388690530212643588311	
-ProveHolonomic[(1+x)^(1/3)*x==x*(1+x)^(1/3)+0,x]	Exact	True	
+ProveHolonomic[(1+x)^(1/3)*x==x*(1+x)^(1/3)+0,x]	Exact	True	x > -1
 Sum[Cos[3k+2],{k,1,n}]	Exact	Cos[3*n/2 + 7/2]*Sin[3*n/2]/Sin[3/2]	Element[n, Integers] ; n >= 0
 Sum[Cos[8k]/k^3,{k,1,Infinity}]	Refused	-	
 Sum[(2*k^0+-3*k^1+5)/((2k+5)*(k+2)*(k+5)*(3k+2)),{k,0,Infinity}]	Exact	116*Log[2]/55 - 38449/25740 - 27*Sqrt[3]*Pi/1144 + 243*Log[3]/1144	
@@ -532,7 +532,7 @@ Sum[(-1)^k*(2*k^0+1*k^1+2)/((k+1)*(k+2)*(3k+4)),{k,1,Infinity}]	Exact	4*Sqrt[3]*
 Sum[(-2*k^0+2*k^1+-3*k^2+2)*(1/7)^k/(k+2),{k,2,Infinity}]	Exact	10147/84 + 784*Log[6/7]	
 Sum[(3*k^0+1)*3^k/k!,{k,1,Infinity}]	Exact	4*E^3 - 4	
 Sum[(-2*k^0+1*k^1+2*k^2+2)*x^k,{k,0,Infinity}]	Exact	-x*(x + 3)/(x - 1)^3	-1 < x < 1
-Sum[(1*k^0+-2*k^1+1)*x^k/(k+1),{k,0,Infinity}]	Exact	-4*Log[1 - x]/x - 2/(1 - x)	-1 < x < 1
+Sum[(1*k^0+-2*k^1+1)*x^k/(k+1),{k,0,Infinity}]	Exact	-4*Log[1 - x]/x - 2/(1 - x)	-1 < x < 1 ; x != 0
 Sum[(3*k^0+1)*2^k*Binomial[n,k],{k,0,n}]	Exact	4*3^n	Element[n, Integers] ; n >= 0
 Sum[(-1)^k*Binomial[n,k]*Binomial[n+0,k+2],{k,0,n}]	Exact	DifferenceRoot[Function[{a, n}, {n*(n + 4)*a[n + 2] + 4*(n + 1)*(n + 2)*a[n] == 0, a[0] == 0, a[1] == 0, a[2] == 1}]][n]	Element[n, Integers] ; n >= 0
 Sum[Binomial[2k,k]*(-1*k^0+-2*k^1+2)/6^k,{k,2,Infinity}]	Exact	-HypergeometricPFQ[{1, 5/2, 5/2}, {3/2, 3}, 2/3]/2	
@@ -551,13 +551,13 @@ PowerSeries[ArcTan[x]*x,x,n]	Exact	Sum[-(-1)^n*x^(2*n)/(2*n - 1), {n, 1, Infinit
 HolonomicN[ArcTan[x]*x,x->7/10,40]	Enclosed	0.4275081750724460315806312135431652656730	
 ProveHolonomic[ArcTan[x]*x==x*ArcTan[x]+x^7,x]	Exact	False	
 Sum[Sin[3k+0],{k,2,n}]	Exact	Sin[3*n/2 - 3/2]*Sin[3*n/2 + 3]/Sin[3/2]	Element[n, Integers] ; n >= 1
-Sum[Cos[4k]/k^3,{k,1,Infinity}]	Estimate	-0.6518926267216224	
+Sum[Cos[4k]/k^3,{k,1,Infinity}]	Refused	-	
 Sum[(-2*k^0+1)/((k+2)*(2k+1)*(k+5)),{k,0,Infinity}]	Exact	-11/324 - 4*Log[2]/27	
 Sum[(-1)^k*(-3*k^0+5)/((k+3)*(2k+4)),{k,1,Infinity}]	Exact	4/3 - 2*Log[2]	
 Sum[(2*k^0+1)*(3/5)^k/(k+2),{k,1,Infinity}]	Exact	-13/2 - 25*Log[2/5]/3	
 Sum[(1*k^0+-2*k^1+5)*3^k/k!,{k,2,Infinity}]	Exact	-18	
 Sum[(0*k^0+1)*x^k,{k,0,Infinity}]	Exact	-1/(x - 1)	-1 < x < 1
-Sum[(0*k^0+-1*k^1+2)*x^k/(2k+5),{k,1,Infinity}]	Exact	x/(2*(x - 1)) - 9/10 - 3/(2*x) - 9/(2*x^2) + 9*ArcTanh[Sqrt[x]]/(2*x^(5/2))	-1 < x < 1
+Sum[(0*k^0+-1*k^1+2)*x^k/(2k+5),{k,1,Infinity}]	Exact	x/(2*(x - 1)) - 9/10 - 3/(2*x) - 9/(2*x^2) + 9*ArcTanh[Sqrt[x]]/(2*x^(5/2))	-1 < x < 1 ; x != 0
 Sum[(0*k^0+2)*2^k*Binomial[n,k],{k,0,n}]	Exact	2*3^n	Element[n, Integers] ; n >= 0
 Sum[Binomial[n,k]*Binomial[n+1,k+1],{k,0,n}]	Exact	(2*n + 1)*Binomial[2*n, n]/(n + 1)	Element[n, Integers] ; n >= 0
 Sum[Binomial[2k,k]*(4*k^0+4*k^1+1)/8^k,{k,1,Infinity}]	Exact	9*HypergeometricPFQ[{1, 3/2, 13/4}, {2, 9/4}, 1/2]/4	
@@ -582,7 +582,7 @@ Sum[(-1)^k*(1*k^0+5)/((k+5)*(k+4)),{k,1,Infinity}]	Exact	41/5 - 12*Log[2]
 Sum[(3*k^0+3*k^1+1)*(2/7)^k/(k+5),{k,3,Infinity}]	Exact	80014699/41160 + 184877*Log[5/7]/32	
 Sum[(-2*k^0+2)*3^k/k!,{k,3,Infinity}]	Exact	0	
 Sum[(1*k^0+2)*x^k,{k,1,Infinity}]	Exact	-3*x/(x - 1)	-1 < x < 1
-Sum[(-3*k^0+0*k^1+5)*x^k/(2k+5),{k,0,Infinity}]	Exact	2*ArcTanh[Sqrt[x]]/x^(5/2) - 2/(3*x) - 2/x^2	-1 <= x && x < 1
+Sum[(-3*k^0+0*k^1+5)*x^k/(2k+5),{k,0,Infinity}]	Exact	2*ArcTanh[Sqrt[x]]/x^(5/2) - 2/(3*x) - 2/x^2	-1 <= x && x < 1 ; x != 0
 Sum[(0*k^0+2)*(-1)^k*Binomial[n,k],{k,0,n}]	Exact	0	Element[n, Integers] ; n >= 1
 Sum[(-1)^k*Binomial[n,k]*Binomial[n+1,k+0],{k,0,n}]	Exact	DifferenceRoot[Function[{a, n}, {(n + 3)*(2*n + 3)*a[n + 2] + 4*(n + 1)*(2*n + 5)*a[n] + 2*a[n + 1] == 0, a[0] == 1, a[1] == -1}]][n]	Element[n, Integers] ; n >= 0
 Sum[Binomial[2k,k]*(1*k^0+2)/9^k,{k,1,Infinity}]	Exact	2*HypergeometricPFQ[{1, 3/2}, {2}, 4/9]/3	
@@ -607,7 +607,7 @@ Sum[(-1)^k*(-1*k^0+-2*k^1+5)/((k+3)*(2k+5)),{k,2,Infinity}]	Exact	9*Pi/2 - 1511/
 Sum[(4*k^0+2)*(2/5)^k/(2k+5),{k,0,Infinity}]	Exact	75*Sqrt[10]*ArcTanh[Sqrt[10]/5]/4 - 85/2	
 Sum[(-2*k^0+3*k^1+1)*2^k/k!,{k,0,Infinity}]	Exact	5*E^2	
 Sum[(4*k^0+-3*k^1+-1*k^2+5)*x^k,{k,1,Infinity}]	Exact	-x*(9*x^2 - 16*x + 5)/(x - 1)^3	-1 < x < 1
-Sum[(-2*k^0+3*k^1+1*k^2+5)*x^k/(k+2),{k,1,Infinity}]	Exact	2*x/(x - 1)^2 - x^2/(x - 1)^2 - 1/2 - 1/x - Log[1 - x]/x^2	-1 < x < 1
+Sum[(-2*k^0+3*k^1+1*k^2+5)*x^k/(k+2),{k,1,Infinity}]	Exact	2*x/(x - 1)^2 - x^2/(x - 1)^2 - 1/2 - 1/x - Log[1 - x]/x^2	-1 < x < 1 ; x != 0
 Sum[(2*k^0+2)*2^k*Binomial[n,k],{k,0,n}]	Exact	4*3^n	Element[n, Integers] ; n >= 0
 Sum[(-1)^k*Binomial[n,k]*Binomial[n+2,k+2],{k,0,n}]	Exact	DifferenceRoot[Function[{a, n}, {4*(n + 1)*(n + 3)^2*a[n] + (n + 2)^2*(n + 4)*a[n + 2] + (-4*n - 10)*a[n + 1] == 0, a[0] == 1, a[1] == 2}]][n]	Element[n, Integers] ; n >= 0
 Sum[Binomial[2k,k]*(4*k^0+-3*k^1+1)/7^k,{k,2,Infinity}]	Exact	-6*HypergeometricPFQ[{1, 4/3, 5/2}, {1/3, 3}, 4/7]/49	
@@ -625,13 +625,13 @@ PowerSeries[BesselJ[0,x]*1,x,n]	Exact	Sum[(-1)^n*4^(-n)*x^(2*n)/n!^2, {n, 0, Inf
 HolonomicN[BesselJ[0,x]*1,x->3/10,11]	Enclosed	0.97762624654	
 ProveHolonomic[BesselJ[0,x]*1==1*BesselJ[0,x]+0,x]	Exact	True	
 Sum[Sin[2k+2],{k,0,n}]	Exact	Sin[n + 1]*Sin[n + 2]/Sin[1]	Element[n, Integers] ; n >= -1
-Sum[Cos[12k]/k^5,{k,1,Infinity}]	Refused	-	
+Sum[Cos[12k]/k^5,{k,1,Infinity}]	Estimate	0.85550570752362	
 Sum[(4*k^0+2*k^1+1*k^2+1)/((k+2)*(2k+2)*(2k+4)),{k,3,Infinity}]	Exact	Infinity	
 Sum[(-1)^k*(0*k^0+1)/((2k+5)*(3k+4)*(k+4)),{k,2,Infinity}]	Exact	5539/17640 - Pi/21 - Sqrt[3]*Pi/56 - 2*Log[2]/21	
 Sum[(4*k^0+-2*k^1+1)*(1/4)^k/(k+1),{k,3,Infinity}]	Exact	-129/16 - 28*Log[3/4]	
 Sum[(3*k^0+1*k^1+1)*2^k/k!,{k,1,Infinity}]	Exact	6*E^2 - 4	
 Sum[(-1*k^0+-3*k^1+-3*k^2+2)*x^k,{k,1,Infinity}]	Exact	-x*(x^2 - 2*x - 5)/(x - 1)^3	-1 < x < 1
-Sum[(-3*k^0+3*k^1+1*k^2+1)*x^k/(k+4),{k,2,Infinity}]	Exact	x^2/(x - 1)^2 - 2*x/5 - 1/2 - 2/(3*x) - 1/x^2 - 2/x^3 - 2*Log[1 - x]/x^4	-1 < x < 1
+Sum[(-3*k^0+3*k^1+1*k^2+1)*x^k/(k+4),{k,2,Infinity}]	Exact	x^2/(x - 1)^2 - 2*x/5 - 1/2 - 2/(3*x) - 1/x^2 - 2/x^3 - 2*Log[1 - x]/x^4	-1 < x < 1 ; x != 0
 Sum[(-3*k^0+5)*2^k*Binomial[n,k],{k,0,n}]	Exact	2*3^n	Element[n, Integers] ; n >= 0
 Sum[Binomial[2k,k]*(-2*k^0+3*k^1+1)/6^k,{k,0,Infinity}]	Exact	2*Sqrt[3]	
 Sum[(-1*k^0+1*k^1+5)/((k+4)*(2k+3)),{k,1,n}]	Exact	PolyGamma[0, (2*n + 5)/2]/2 + (EulerGamma - 8/3 + 2*Log[2])/2	Element[n, Integers] ; n >= 0
@@ -677,7 +677,7 @@ Sum[(-1)^k*(-3*k^0+2*k^1+2)/((k+3)*(k+5)),{k,0,Infinity}]	Exact	2*Log[2] - 35/24
 Sum[(2*k^0+1*k^1+5)*(2/7)^k/(3k+5),{k,2,Infinity}]	Exact	4/105 + 64*LerchPhi[2/7, 1, 11/3]/441	
 Sum[(1*k^0+-1*k^1+5)*2^k/k!,{k,1,Infinity}]	Exact	4*E^2 - 6	
 Sum[(-1*k^0+1*k^1+-3*k^2+2)*x^k,{k,0,Infinity}]	Exact	-(1 - 3*x^2 - 4*x)/(x - 1)^3	-1 < x < 1
-Sum[(3*k^0+3*k^1+2)*x^k/(k+1),{k,0,Infinity}]	Exact	-2*Log[1 - x]/x - 3/(x - 1)	-1 < x < 1
+Sum[(3*k^0+3*k^1+2)*x^k/(k+1),{k,0,Infinity}]	Exact	-2*Log[1 - x]/x - 3/(x - 1)	-1 < x < 1 ; x != 0
 Sum[(3*k^0+2)*1*Binomial[n,k],{k,0,n}]	Exact	5*2^n	Element[n, Integers] ; n >= 0
 Sum[Binomial[n,k]*Binomial[n+1,k+2],{k,0,n}]	Exact	n*(2*n + 1)*Binomial[2*n, n]/((n + 1)*(n + 2))	Element[n, Integers] ; n >= 0
 Sum[Binomial[2k,k]*(2*k^0+3*k^1+2)/5^k,{k,1,Infinity}]	Exact	14*HypergeometricPFQ[{1, 3/2, 10/3}, {2, 7/3}, 4/5]/5	
@@ -694,7 +694,7 @@ ZTransform[n^2*1*UnitStep[n-2],n,z]	Exact	(4*z^2 - 3*z + 1)/(z*(z - 1)^3)	Abs[z]
 InverseZTransform[(-1z+1)/((z-3)*(z^2+-2z+3)),z,n]	Exact	2*3^(n/2)*Cos[n*ArcTan[Sqrt[2]]]/9 + Sqrt[2]*3^(n/2)*Sin[n*ArcTan[Sqrt[2]]]/18 - 3^n/9 - KroneckerDelta[n, 0]/9	n >= 0
 PowerSeries[(1+x)^(1/3)*1/(1-x),x,n]	Refused	-	
 HolonomicN[(1+x)^(1/3)*1/(1-x),x->7/10,36]	Enclosed	3.97827730642445647685175739533935409	
-ProveHolonomic[(1+x)^(1/3)*1/(1-x)==1/(1-x)*(1+x)^(1/3)+0,x]	Exact	True	
+ProveHolonomic[(1+x)^(1/3)*1/(1-x)==1/(1-x)*(1+x)^(1/3)+0,x]	Exact	True	x > -1
 Sum[Sin[3k+2],{k,2,n}]	Exact	Sin[3*n/2 - 3/2]*Sin[3*n/2 + 5]/Sin[3/2]	Element[n, Integers] ; n >= 1
 Sum[Sin[8k]/k^1,{k,1,Infinity}]	Exact	3*Pi/2 - 4	
 Sum[(-2*k^0+2)/((2k+3)*(3k+4)*(2k+1)),{k,3,Infinity}]	Exact	0	
@@ -726,7 +726,7 @@ Sum[(-1)^k*(2*k^0+2)/((3k+3)*(k+3)),{k,1,Infinity}]	Exact	-1/9
 Sum[(1*k^0+3*k^1+-2*k^2+5)*(3/7)^k/(3k+4),{k,3,Infinity}]	Exact	-33/392 - 2*LerchPhi[3/7, 1, 13/3]/49	
 Sum[(0*k^0+1*k^1+5)*1^k/k!,{k,0,Infinity}]	Exact	6*E	
 Sum[(-2*k^0+-1*k^1+0*k^2+1)*x^k,{k,3,Infinity}]	Exact	x^3*(3*x - 4)/(x - 1)^2	-1 < x < 1
-Sum[(-3*k^0+1*k^1+5)*x^k/(k+5),{k,2,Infinity}]	Exact	x/2 - x^2/(x - 1) + 3/5 + 3/(4*x) + 1/x^2 + 3/(2*x^3) + 3/x^4 + 3*Log[1 - x]/x^5	-1 < x < 1
+Sum[(-3*k^0+1*k^1+5)*x^k/(k+5),{k,2,Infinity}]	Exact	x/2 - x^2/(x - 1) + 3/5 + 3/(4*x) + 1/x^2 + 3/(2*x^3) + 3/x^4 + 3*Log[1 - x]/x^5	-1 < x < 1 ; x != 0
 Sum[(-1*k^0+3*k^1+5)*2^k*Binomial[n,k],{k,0,n}]	Exact	2*3^n*(n + 2)	Element[n, Integers] ; n >= 0
 Sum[Binomial[2k,k]*(-3*k^0+1*k^1+2)/6^k,{k,0,Infinity}]	Exact	0	
 Sum[(-1*k^0+5)/((k+4)*(k+3)),{k,1,n}]	Exact	n/(n + 4)	Element[n, Integers] ; n >= 0
@@ -749,7 +749,7 @@ Sum[(-1)^k*(0*k^0+-1*k^1+1)/((k+5)*(k+5)*(2k+3)),{k,0,Infinity}]	Exact	1115/1176
 Sum[(-3*k^0+4*k^1+0*k^2+2)*(3/5)^k/(2k+2),{k,0,Infinity}]	Exact	5 + 25*Log[2/5]/6	
 Sum[(2*k^0+2)*3^k/k!,{k,1,Infinity}]	Exact	4*E^3 - 4	
 Sum[(4*k^0+4*k^1+2*k^2+2)*x^k,{k,1,Infinity}]	Exact	-2*x*(3*x^2 - 7*x + 6)/(x - 1)^3	-1 < x < 1
-Sum[(4*k^0+3*k^1+5)*x^k/(k+5),{k,3,Infinity}]	Exact	6*x^2/7 - 3*x^3/(x - 1) + x + 6/5 + 3/(2*x) + 2/x^2 + 3/x^3 + 6/x^4 + 6*Log[1 - x]/x^5	-1 < x < 1
+Sum[(4*k^0+3*k^1+5)*x^k/(k+5),{k,3,Infinity}]	Exact	6*x^2/7 - 3*x^3/(x - 1) + x + 6/5 + 3/(2*x) + 2/x^2 + 3/x^3 + 6/x^4 + 6*Log[1 - x]/x^5	-1 < x < 1 ; x != 0
 Sum[(-1*k^0+-1*k^1+1)*1*Binomial[n,k],{k,0,n}]	Exact	-2^n*n/2	Element[n, Integers] ; n >= 0
 Sum[Binomial[2k,k]*(-1*k^0+2)/8^k,{k,2,Infinity}]	Exact	3*HypergeometricPFQ[{1, 5/2}, {3}, 1/2]/32	
 Sum[(1*k^0+-1*k^1+-1*k^2+5)/((k+3)*(k+4)),{k,1,n}]	Exact	6*HarmonicNumber[n + 4] - n - 25/2	Element[n, Integers] ; n >= 0
@@ -771,9 +771,9 @@ Sum[(-1)^k*(2*k^0+-1*k^1+2)/((k+3)*(2k+3)*(3k+4)),{k,0,Infinity}]	Exact	61/30 + 
 Sum[(-1*k^0+2)*(1/5)^k/(k+5),{k,1,Infinity}]	Exact	-41837/60 - 3125*Log[4/5]	
 Sum[(3*k^0+0*k^1+-1*k^2+5)*2^k/k!,{k,3,Infinity}]	Exact	2*E^2 - 30	
 Sum[(0*k^0+-2*k^1+-2*k^2+1)*x^k,{k,0,Infinity}]	Exact	-(x^2 - 6*x + 1)/(x - 1)^3	-1 < x < 1
-Sum[(3*k^0+2)*x^k/(2k+2),{k,1,Infinity}]	Exact	-5/2 - 5*Log[1 - x]/(2*x)	-1 <= x && x < 1
+Sum[(3*k^0+2)*x^k/(2k+2),{k,1,Infinity}]	Exact	-5/2 - 5*Log[1 - x]/(2*x)	-1 <= x && x < 1 ; x != 0
 Sum[(-2*k^0+0*k^1+3*k^2+1)*3^(-k)*Binomial[n,k],{k,0,n}]	Exact	(4/3)^n*(3*n^2 + 9*n - 16)/16	Element[n, Integers] ; n >= 0
-Sum[Binomial[2k,k]*(2*k^0+-1*k^1+1)/7^k,{k,2,Infinity}]	Estimate	-0.007203030907362518	
+Sum[Binomial[2k,k]*(2*k^0+-1*k^1+1)/7^k,{k,2,Infinity}]	Estimate	-0.00720303090736	
 Sum[(2*k^0+2)/((3k+3)*(k+5)),{k,1,n}]	Exact	n*(77*n^3 + 838*n^2 + 2947*n + 3338)/(180*(n + 2)*(n + 3)*(n + 4)*(n + 5))	Element[n, Integers] ; n >= 0
 Sum[1/(k^2+3k+6),{k,3,Infinity}]	Exact	Sqrt[15]*Pi*Tanh[Sqrt[15]*Pi/2]/15 - 139/240	
 RSolve[{a[n+2]==-3a[n+1]+-1a[n]+n^2+1,a[0]==2,a[1]==2},a[n],n]	Exact	n^2/5 - 2*n/5 + (-3/2 - Sqrt[5]/2)^n*(21/25 - 22*Sqrt[5]/25) + (Sqrt[5]/2 - 3/2)^n*(21/25 + 22*Sqrt[5]/25) + 8/25	n >= 0
@@ -793,7 +793,7 @@ Sum[(-1)^k*(-2*k^0+1)/((2k+4)*(k+2)),{k,1,Infinity}]	Exact	Pi^2/24 - 3/8
 Sum[(3*k^0+2*k^1+0*k^2+1)*(2/4)^k/(k+1),{k,3,Infinity}]	Exact	4*Log[2] - 13/6	
 Sum[(-1*k^0+1)*2^k/k!,{k,3,Infinity}]	Exact	0	
 Sum[(-2*k^0+5)*x^k,{k,3,Infinity}]	Exact	-3*x^3/(x - 1)	-1 < x < 1
-Sum[(3*k^0+5)*x^k/(3k+3),{k,3,Infinity}]	Exact	-8*x^2/9 - 4*x/3 - 8/3 - 8*Log[1 - x]/(3*x)	-1 <= x && x < 1
+Sum[(3*k^0+5)*x^k/(3k+3),{k,3,Infinity}]	Exact	-8*x^2/9 - 4*x/3 - 8/3 - 8*Log[1 - x]/(3*x)	-1 <= x && x < 1 ; x != 0
 Sum[(2*k^0+4*k^1+1)*1*Binomial[n,k],{k,0,n}]	Exact	2^n*(2*n + 3)	Element[n, Integers] ; n >= 0
 Sum[(-1)^k*Binomial[n,k]*Binomial[n+1,k+1],{k,0,n}]	Exact	DifferenceRoot[Function[{a, n}, {(n + 3)*(2*n + 3)*a[n + 2] + 4*(n + 1)*(2*n + 5)*a[n] - 2*a[n + 1] == 0, a[0] == 1, a[1] == 1}]][n]	Element[n, Integers] ; n >= 0
 Sum[Binomial[2k,k]*(-1*k^0+1*k^1+1)/9^k,{k,1,Infinity}]	Exact	6*Sqrt[5]/25	

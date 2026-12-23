@@ -81,6 +81,21 @@ fn zeros(e: &Expr, t: &Expr, range: Option<(f64, f64)>) -> Option<Vec<(Expr, Exp
     }
     Some(out.into_iter().map(|p| (p, int(1))).collect())
 }
+/// The places where e can change sign, with every Abs opened up both ways.
+fn open(e: &Expr, t: &Expr, out: &mut Vec<Expr>) {
+    let mut hit = None;
+    e.any(&mut |x| {
+        if hit.is_none() && x.args_of("Abs").is_some_and(|a| a[0].contains(t) && !a[0].any(&mut |y| y.args_of("Abs").is_some())) {
+            hit = Some(x.clone());
+        }
+        hit.is_some()
+    });
+    let Some(a) = hit.filter(|_| out.len() < 64) else { return out.push(e.clone()) };
+    let x = a.args()[0].clone();
+    out.push(x.clone());
+    open(&util::tidy(&e.subst_raw(&a, &x)), t, out);
+    open(&util::tidy(&e.subst_raw(&a, &neg(&x))), t, out);
+}
 fn bounds(c: &Expr, t: &Expr, out: &mut Vec<Expr>) -> Result<(), String> {
     if !c.contains(t) {
         return Ok(());
@@ -90,7 +105,7 @@ fn bounds(c: &Expr, t: &Expr, out: &mut Vec<Expr>) -> Result<(), String> {
         Some("Less" | "LessEqual" | "Greater" | "GreaterEqual" | "Inequality" | "Equal" | "Unequal") => {
             let v: Vec<&Expr> = c.args().iter().filter(|x| !x.as_sym().is_some_and(|s| matches!(s.name(), "Less" | "LessEqual" | "Greater" | "GreaterEqual"))).collect();
             for w in v.windows(2) {
-                out.push(sub(w[0], w[1]));
+                open(&sub(w[0], w[1]), t, out);
             }
             Ok(())
         }
@@ -103,7 +118,7 @@ fn switches(e: &Expr, t: &Expr, out: &mut Vec<Expr>) -> Result<(), String> {
     }
     let a = e.args();
     match (e.head_name(), a) {
-        (Some("HeavisideTheta" | "UnitStep" | "Sign" | "Abs"), [x]) => out.push(x.clone()),
+        (Some("HeavisideTheta" | "UnitStep" | "Sign" | "Abs"), [x]) => open(x, t, out),
         (Some("UnitBox"), [x]) => out.extend([util::add(x, &Expr::frac(1, 2)), sub(x, &Expr::frac(1, 2))]),
         (Some("UnitTriangle"), [x]) => out.extend([util::add(x, &int(1)), x.clone(), sub(x, &int(1))]),
         (Some("Piecewise"), [p, ..]) => {
@@ -172,6 +187,9 @@ pub fn cut(f: &Expr, t: &Expr, lo: Option<&Expr>, hi: Option<&Expr>) -> Result<C
     }
     for s in sw {
         let s = util::tidy(&s);
+        if !s.contains(t) {
+            continue;
+        }
         for (p, a) in zeros(&s, t, l.zip(h)).ok_or(format!("the points where {s} changes sign could not be found"))? {
             if !a.variables().is_empty() {
                 push(call(if val(&a)? > 0.0 { "Greater" } else { "Less" }, &[&a, &int(0)]));

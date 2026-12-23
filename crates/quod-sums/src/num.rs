@@ -12,7 +12,7 @@ ops! {
     Add add |a, b| C(a.0 + b.0, a.1 + b.1);
     Sub sub |a, b| C(a.0 - b.0, a.1 - b.1);
     Mul mul |a, b| C(a.0 * b.0 - a.1 * b.1, a.0 * b.1 + a.1 * b.0);
-    Div div |a, b| { let d = b.0 * b.0 + b.1 * b.1; C((a.0 * b.0 + a.1 * b.1) / d, (a.1 * b.0 - a.0 * b.1) / d) };
+    Div div |a, b| { let m = b.0.abs().max(b.1.abs()); let b = C(b.0 / m, b.1 / m); let d = (b.0 * b.0 + b.1 * b.1) * m; C((a.0 * b.0 + a.1 * b.1) / d, (a.1 * b.0 - a.0 * b.1) / d) };
 }
 impl C {
     pub fn re(x: f64) -> C {
@@ -72,6 +72,45 @@ pub fn gamma(z: C) -> C {
     }
     let t = C(z.0 + 7.5, z.1);
     (C(z.0 + 0.5, z.1) * t.ln() - t).exp() * x.scale((2.0 * PI).sqrt())
+}
+fn ln_gamma(x: f64) -> f64 {
+    // Stirling's series after stepping up to where it is accurate
+    let (mut x, mut s) = (x, 0.0);
+    while x < 12.0 {
+        s -= x.ln();
+        x += 1.0;
+    }
+    let y = 1.0 / (x * x);
+    s + (x - 0.5) * x.ln() - x + 0.5 * (2.0 * PI).ln() + (1.0 / 12.0 - y * (1.0 / 360.0 - y * (1.0 / 1260.0 - y / 1680.0))) / x
+}
+/// ln|e| and the sign of a real product of powers and factorials that is too large or too
+/// small part by part, such as k^k/k!.
+fn logarithm(e: &Expr, env: &[(Expr, C)]) -> Option<(f64, f64)> {
+    let real = |e: &Expr| eval(e, env).filter(|v| v.1 == 0.0 && v.0.is_finite()).map(|v| v.0);
+    if let Some(fs) = e.args_of("Times") {
+        return fs.iter().try_fold((0.0, 1.0), |a, f| logarithm(f, env).map(|b| (a.0 + b.0, a.1 * b.1)));
+    }
+    let (b, x) = e.base_exp();
+    if !x.is_int(1) {
+        let ((l, s), x) = (logarithm(&b, env)?, real(&x)?);
+        let sign = if s > 0.0 { 1.0 } else if x.fract() == 0.0 { if x % 2.0 == 0.0 { 1.0 } else { -1.0 } } else { return None };
+        return Some((l * x, sign));
+    }
+    let g = |x: f64| if x > 0.0 { Some(ln_gamma(x)) } else { None };
+    match (e.head_name(), e.args()) {
+        (Some("Factorial"), [x]) => Some((g(real(x)? + 1.0)?, 1.0)),
+        (Some("Gamma"), [x]) => Some((g(real(x)?)?, 1.0)),
+        (Some("Binomial"), [n, k]) => {
+            let (n, k) = (real(n)?, real(k)?);
+            Some((g(n + 1.0)? - g(k + 1.0)? - g(n - k + 1.0)?, 1.0))
+        }
+        _ => real(e).filter(|v| *v != 0.0).map(|v| (v.abs().ln(), v.signum())),
+    }
+}
+/// `eval`, by logarithms where the parts leave the range of floating point.
+pub fn eval_wide(e: &Expr, env: &[(Expr, C)]) -> Option<C> {
+    let v = eval(e, env).filter(|v| v.0.is_finite() && v.1.is_finite());
+    v.or_else(|| logarithm(e, env).map(|(l, s)| C::re(s * l.exp())).filter(|v| v.0.is_finite()))
 }
 pub fn sin(z: C) -> C {
     C(z.0.sin() * z.1.cosh(), z.0.cos() * z.1.sinh())
@@ -200,6 +239,19 @@ fn pfq(a: &[C], b: &[C], z: C) -> Option<C> {
     }
     None
 }
+/// E_1(x) for x > 0: power series, or a continued fraction for larger x.
+fn e1(x: f64) -> f64 {
+    if x < 2.0 {
+        let (mut s, mut t) = (-0.577_215_664_901_532_9 - x.ln(), 1.0);
+        for k in 1..60 {
+            t *= -x / k as f64;
+            s -= t / k as f64;
+        }
+        return s;
+    }
+    let f = (1..=200).rev().fold(0.0, |f, k| k as f64 / (1.0 + k as f64 / (x + f)));
+    (-x).exp() / (x + f)
+}
 /// Evaluate with the given values for symbols.
 pub fn eval(e: &Expr, env: &[(Expr, C)]) -> Option<C> {
     if let Some(v) = env.iter().find(|v| &v.0 == e) {
@@ -319,6 +371,7 @@ pub fn eval(e: &Expr, env: &[(Expr, C)]) -> Option<C> {
                 ("Erfc", 1) => one - erf(x)?,
                 ("Sech", 1) => one / cos(C(0.0, 1.0) * x),
                 ("Csch", 1) => C(0.0, 1.0) / sin(C(0.0, 1.0) * x),
+                ("ExpIntegralE", 2) if v[1].1 == 0.0 && v[1].0 > 0.0 && int(x) == Some(1) => C::re(e1(v[1].0)),
                 ("Erfi", 1) => erf(C(0.0, 1.0) * x)? * C(0.0, -1.0),
                 ("BesselJ", 2) if x.1 == 0.0 => bessel(x.0, v[1], -1.0)?,
                 ("BesselI", 2) if x.1 == 0.0 => bessel(x.0, v[1], 1.0)?,
@@ -345,6 +398,10 @@ pub fn truth(e: &Expr, env: &[(Expr, C)]) -> Option<bool> {
     }
     let a = e.args();
     match e.head_name()? {
+        h @ ("Element" | "NotElement") if a.len() == 2 && a[1].is_sym("Integers") => {
+            let x = eval(&a[0], env)?;
+            Some((x.1 == 0.0 && x.0.fract() == 0.0) == (h == "Element"))
+        }
         "And" => a.iter().try_fold(true, |s, x| Some(s && truth(x, env)?)),
         "Or" => a.iter().try_fold(false, |s, x| Some(s || truth(x, env)?)),
         h => {
@@ -355,6 +412,7 @@ pub fn truth(e: &Expr, env: &[(Expr, C)]) -> Option<bool> {
                 "Greater" => w[0] > w[1],
                 "GreaterEqual" => w[0] >= w[1],
                 "Equal" => w[0] == w[1],
+                "Unequal" => w[0] != w[1],
                 _ => false,
             }))
         }

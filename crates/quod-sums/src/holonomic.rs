@@ -6,6 +6,7 @@
 //! After Zeilberger, "A holonomic systems approach to special functions identities" (1990)
 //! and Salvy and Zimmermann, "GFUN" (1994). Evaluation follows the analytic continuation
 //! idea of Chudnovsky and Chudnovsky (1990), with explicit remainder bounds.
+use crate::branch::{span, Span};
 use crate::num;
 use crate::outcome::{Outcome, Status};
 use crate::rf::{clear, con, max_int_root, null_vector, spend, with_budget, Ctx, RF};
@@ -715,9 +716,16 @@ fn classical(h: &str, m: i64) -> Poly {
 fn centers() -> [Rat; 5] {
     [Rat::zero(), Rat::one(), Rat::from(2), Rat::frac(1, 2), Rat::from(-1)]
 }
-/// Read e around the first point where it is analytic. Returns the reader, the function of
-/// x - c, and c.
-fn read_somewhere(e: &Expr, x: &Expr) -> Result<(Reader, Holonomic, Rat), String> {
+/// e read around one point: the function of x - c, c itself, and the interval of real x
+/// on which e stays on the branch that the series at c describes.
+struct Reading {
+    r: Reader,
+    h: Holonomic,
+    c: Rat,
+    span: Result<Span, String>,
+}
+/// Read e around the first point where it is analytic and its range of validity suits.
+fn read_somewhere(e: &Expr, x: &Expr, suits: impl Fn(&Result<Span, String>) -> bool) -> Result<Reading, String> {
     if x.as_sym().is_none() {
         return Err("the variable must be a symbol".into());
     }
@@ -725,15 +733,24 @@ fn read_somewhere(e: &Expr, x: &Expr) -> Result<(Reader, Holonomic, Rat), String
         return Err("approximate numbers cannot be used in an exact proof; write them as fractions".into());
     }
     let mut err = String::new();
+    let mut first = None;
     for c in centers() {
         let mut r = Reader::new(x);
         let at = if c.is_zero() { util::tidy(e) } else { util::subst(e, x, &add(x, &Expr::rat(c.clone()))) };
         match r.read(&at) {
-            Ok(h) => return Ok((r, h, c)),
+            Ok(h) => {
+                let span = span(&[e], x, &c);
+                let fine = suits(&span);
+                let got = Reading { r, h, c, span };
+                if fine {
+                    return Ok(got);
+                }
+                first = first.or(Some(got));
+            }
             Err(m) => if err.is_empty() { err = m },
         }
     }
-    Err(err)
+    first.ok_or(err)
 }
 fn derivative_symbol(y: &Expr, k: usize, x: &Expr) -> Expr {
     let h = if k == 0 { y.clone() } else { Expr::apply(Expr::call("Derivative", vec![int(k as i64)]), vec![y.clone()]) };
@@ -748,10 +765,11 @@ fn ode_expr(ode: &[Poly], ctx: &Ctx, y: &Expr, x: &Expr, c: &Rat) -> Expr {
 /// A differential equation with starting values satisfied by f(x).
 pub fn differential_equation(f: &Expr, x: &Expr) -> Outcome {
     let read = format!("a linear differential equation with polynomial coefficients for {f}");
-    match with_budget(30_000_000, || read_somewhere(f, x)).unwrap_or(Err("this needs more work than the budget allows".into())) {
+    match with_budget(30_000_000, || read_somewhere(f, x, |s| s.is_ok())).unwrap_or(Err("this needs more work than the budget allows".into())) {
         Err(e) => Outcome::refused(e),
-        Ok((r, h, c)) => {
+        Ok(Reading { r, h, c, span }) => {
             let y = sym("y");
+            let range = span.map_or(vec![], |s| s.conditions(x));
             let rec = taylor_recurrence(&h.ode);
             let nz = Expr::rat(c.clone());
             let mut v = vec![ode_expr(&h.ode, &r.ctx, &y, x, &c)];
@@ -763,6 +781,7 @@ pub fn differential_equation(f: &Expr, x: &Expr) -> Outcome {
                 v.push(call("Equal", &[&derivative_symbol(&y, i, &nz), &util::tidy(&mul(&Expr::rat(k.clone()), &r.ctx.expr(u)))]));
             }
             Outcome::exact(Expr::list(v), "the equation was derived by exact linear algebra from the equations of the parts, and the starting values single out this solution")
+                .when(range)
                 .note(format!("recurrence for the Taylor coefficients at {c}: {}", recurrence_expr(&rec, &r.ctx)))
         }
     }
@@ -841,7 +860,7 @@ pub fn prove_identity(lhs: &Expr, rhs: &Expr, x: &Expr) -> (Outcome, Option<Iden
     let r = with_budget(60_000_000, || {
         // choose a point where both sides are analytic, then close under subtraction
         let mut last = String::new();
-        let mut found: Option<(Reader, Holonomic, Rat, u32)> = None;
+        let mut found: Option<(Reader, Holonomic, Rat, u32, Vec<Expr>)> = None;
         // a pole at the point is removed by multiplying both sides by a power of x - c
         for (c, k) in centers().into_iter().flat_map(|c| (0..=2).map(move |k| (c.clone(), k))) {
             let mut r = Reader::new(x);
@@ -854,8 +873,19 @@ pub fn prove_identity(lhs: &Expr, rhs: &Expr, x: &Expr) -> (Outcome, Option<Iden
                 Ok(h) => {
                     // a rational coefficient settles the question; other constants may not
                     let sure = h.first_nonzero().is_none_or(|i| h.init[i].constant().is_some());
+                    // an identity holds only as far as both sides stay on their branches
+                    let range = match h.first_nonzero() {
+                        Some(_) => vec![],
+                        None => match span(&[lhs, rhs], x, &c) {
+                            Ok(s) => s.conditions(x),
+                            Err(e) => {
+                                last = format!("the two sides agree near {x} = {c}, but {e}");
+                                continue;
+                            }
+                        },
+                    };
                     if sure || found.is_none() {
-                        found = Some((r, h, c, k));
+                        found = Some((r, h, c, k, range));
                     }
                     if sure {
                         break;
@@ -867,7 +897,7 @@ pub fn prove_identity(lhs: &Expr, rhs: &Expr, x: &Expr) -> (Outcome, Option<Iden
         found.ok_or(last)
     })
     .unwrap_or(Err("this needs more work than the budget allows".into()));
-    let (r, h, c, factor) = match r {
+    let (r, h, c, factor, range) = match r {
         Err(e) => return (Outcome::refused(e).read(read), None),
         Ok(x) => x,
     };
@@ -881,7 +911,8 @@ pub fn prove_identity(lhs: &Expr, rhs: &Expr, x: &Expr) -> (Outcome, Option<Iden
         let many = if p.count == 1 { "its first Taylor coefficient".to_string() } else { format!("its first {} Taylor coefficients", p.count) };
         let o = Outcome::exact(Expr::bool(true), format!("the difference{times} solves a linear differential equation of order {} and is fixed by {many} at {x} = {c}, which vanish{}", p.ode.len() - 1, if p.count == 1 { "es" } else { "" }))
             .note(format!("equation for the difference: {}", p.equation()))
-            .note(format!("the identity holds near {x} = {c} and along every path from there on which both sides stay analytic"));
+            .note(if range.is_empty() { format!("neither side has a branch point on the real line, so the identity holds for every real {x} where both sides exist") } else { "outside the stated range one side changes its branch, and the identity may fail there".into() })
+            .when(range);
         return (o.read(read), Some(p));
     };
     let v = r.ctx.expr(&h.init[k]);
@@ -907,11 +938,12 @@ pub fn power_series(f: &Expr, x: &Expr, n: &Expr) -> Outcome {
     if n.as_sym().is_none() || n == x || f.contains(n) {
         return Outcome::refused("the index must be a new symbol").read(read);
     }
-    let r = with_budget(30_000_000, || -> Result<(Expr, Holonomic, Rat), String> {
-        let (r, h, c) = read_somewhere(f, x)?;
+    let r = with_budget(30_000_000, || -> Result<(Expr, Holonomic, Rat, Option<Span>), String> {
+        let Reading { r, h, c, span } = read_somewhere(f, x, |s| s.is_ok())?;
+        let span = span.ok();
         let v = general_term(f, &r, &h, &c, x, n)?;
         if !v.contains(n) {
-            return Ok((v, h, c));
+            return Ok((v, h, c, span));
         }
         // the formula must give back the series it came from
         let count = 14 + taylor_recurrence(&h.ode).need();
@@ -943,24 +975,26 @@ pub fn power_series(f: &Expr, x: &Expr, n: &Expr) -> Outcome {
                 return Err("internal check failed: the general term does not reproduce the series".into());
             }
         }
-        Ok((v, h, c))
+        Ok((v, h, c, span))
     })
     .unwrap_or(Err("this needs more work than the budget allows".into()));
     match r {
         Err(e) => Outcome::refused(e),
-        Ok((v, h, c)) => {
+        Ok((v, h, c, span)) => {
             let finite = !v.contains(n);
             let o = Outcome::exact(v, "the coefficients satisfy a recurrence derived from a differential equation for the function, and the recurrence was solved exactly").note("cross-check: the formula gives back the first coefficients numerically");
             // the nearest other zero of the leading coefficient bounds the disk from below
             let lead: Option<Vec<f64>> = dense(&h.ode[h.order()]).map(|v| v.iter().map(|c| c.to_f64()).collect());
+            let jump = span.map_or(f64::INFINITY, |s| s.radius(c.to_f64()));
             let k = lead.as_ref().map_or(0, |v| v.iter().take_while(|c| **c == 0.0).count());
             match lead {
                 _ if finite => o.note("the series ends, so it equals the function for every value"),
-                Some(v) if v.len() == k + 1 => o.note(format!("the series converges for every {x}")),
+                Some(v) if v.len() == k + 1 && jump.is_infinite() => o.note(format!("the series converges for every {x}")),
                 Some(v) => {
-                    let m = num::roots(&v[k..]).iter().map(|z| z.abs()).fold(f64::INFINITY, f64::min);
+                    let m = if v.len() == k + 1 { f64::INFINITY } else { num::roots(&v[k..]).iter().map(|z| z.abs()).fold(f64::INFINITY, f64::min) };
                     let at = if c.is_zero() { x.to_string() } else { sub(x, &Expr::rat(c.clone())).to_string() };
-                    o.note(format!("the series converges at least for |{at}| < {:.6}, the distance to the nearest singular point of the equation", m)).note(format!("expanded at {x} = {c}"))
+                    let why = if jump < m * (1.0 - 1e-9) { "place where the function changes its branch" } else { "singular point of the equation" };
+                    o.note(format!("the series converges to the function at least for |{at}| < {:.6}, the distance to the nearest {why}", m.min(jump))).note(format!("expanded at {x} = {c}"))
                 }
                 None => o,
             }
@@ -1078,7 +1112,7 @@ fn general_term(f: &Expr, r: &Reader, h: &Holonomic, c: &Rat, x: &Expr, n: &Expr
 // ----- rigorous evaluation -----
 
 /// Enclosure of an exact real constant.
-fn ball(e: &Expr, p: usize) -> Option<Ball> {
+pub(crate) fn ball(e: &Expr, p: usize) -> Option<Ball> {
     if let Some(r) = e.as_rat() {
         return Some(Ball::rat(&r, p));
     }
@@ -1123,6 +1157,9 @@ fn ball(e: &Expr, p: usize) -> Option<Ball> {
         ("ArcTan", [x]) => ball(x, p)?.atan(),
         ("ArcSin", [x]) => ball(x, p)?.asin()?,
         ("ArcCos", [x]) => ball(x, p)?.acos()?,
+        ("LegendreP" | "ChebyshevT" | "ChebyshevU" | "HermiteH" | "LaguerreL", [m, x]) if m.as_i64().is_some_and(|m| (0..=60).contains(&m)) => {
+            Ball::rat(&eval_dense(&dense(&classical(e.head_name()?, m.as_i64()?))?, &x.as_rat()?), p)
+        }
         ("Erf", [x]) => ball(x, p)?.erf()?,
         ("Erfc", [x]) => Ball::from_i64(1, p).sub(&ball(x, p)?.erf()?),
         _ => return None,
@@ -1147,8 +1184,7 @@ fn gamma_ball(x: &Rat, p: usize) -> Option<Ball> {
         None
     };
     let half = Ball::rat(&Rat::frac(1, 2), p);
-    let third = |p3: ()| -> Option<Ball> {
-        let _ = p3;
+    let third = || -> Option<Ball> {
         // K((2 - Sqrt[3])/4) = 3^(1/4) Gamma(1/3)^3/(2^(7/3) Pi)
         let m = int(2).sub(&int(3).sqrt()?).mul(&half).mul(&half);
         elliptic(&m)?.mul(&int(128).root(3)?).mul(&pi).div(&int(3).root(4)?)?.root(3)
@@ -1159,8 +1195,8 @@ fn gamma_ball(x: &Rat, p: usize) -> Option<Ball> {
     let b = x - &f;
     let base = match (b.num().to_i64()?, b.den().to_i64()?) {
         (1, 2) => pi.sqrt()?,
-        (1, 3) => third(())?,
-        (2, 3) => pi.mul(&int(2)).div(&int(3).sqrt()?.mul(&third(())?))?,
+        (1, 3) => third()?,
+        (2, 3) => pi.mul(&int(2)).div(&int(3).sqrt()?.mul(&third()?))?,
         (1, 4) => quarter()?,
         (3, 4) => pi.mul(&int(2).sqrt()?).div(&quarter()?)?,
         _ => return None,
@@ -1200,6 +1236,9 @@ fn advance(ode: &[Poly], init: &[Ball], h: &Rat, p: usize) -> Option<Vec<Ball>> 
         }
         Some((0..w).fold(Rat::zero(), |s, j| s + size(&q[j], false) * hs[w - j].abs()) / low)
     };
+    // what one term costs: long fractions in the equation and the step make it dear
+    let long = |r: &Rat| r.num().bits() + r.den().bits();
+    let size = 1 + hs.iter().chain(q.iter().flatten()).map(long).max().unwrap_or(0) / 64;
     let mut start = (init.len() as i64 - top).max(1);
     let rho = loop {
         match bound(start) {
@@ -1221,7 +1260,7 @@ fn advance(ode: &[Poly], init: &[Ball], h: &Rat, p: usize) -> Option<Vec<Ball>> 
                 break;
             }
         }
-        if t.len() > 60_000 || !spend(5) {
+        if t.len() > 60_000 || !spend((1 + w) * (2 + (p + t[t.len() - 1].mid.bits()) / 64) * size) {
             return None;
         }
         let mr = Rat::from(m);
@@ -1271,8 +1310,21 @@ pub fn evaluate(f: &Expr, x: &Expr, at: &Rat, digits: usize) -> Outcome {
     if digits == 0 || digits > 5000 {
         return Outcome::refused("the number of digits must be between 1 and 5000").read(read);
     }
-    let r = with_budget(100_000_000, || -> Result<(Ball, usize), String> {
-        let (r, h, c) = read_somewhere(f, x)?;
+    let r = with_budget(40_000_000, || -> Result<(Ball, usize), String> {
+        // a formula made of elementary functions needs no differential equation
+        let mut p = (digits as f64 * 3.3220) as usize + 64;
+        let direct = util::subst(f, x, &Expr::rat(at.clone()));
+        while let Some(b) = ball(&direct, p).filter(|_| p < 60_000 && spend(p * p / 16)) {
+            fits(&b, p, digits)?;
+            if b.round_digits(digits).is_some() || b.mid.is_zero() && b.rad.is_zero() {
+                return Ok((b, 0));
+            }
+            p *= 2;
+        }
+        let Reading { r, h, c, span } = read_somewhere(f, x, |s| s.as_ref().is_ok_and(|s| s.holds(at)))?;
+        if !span?.holds(at) {
+            return Err(format!("{f} changes its branch, or has a singular point, between {x} = {c} and {x} = {at}, so following it from there would give a wrong value"));
+        }
         if let Some(v) = (1..r.ctx.vars.len()).find(|v| h.ode.iter().any(|q| q.has_var(*v))) {
             return Err(format!("the differential equation contains {}, and only rational coefficients are supported here", r.ctx.vars[v]));
         }
@@ -1282,13 +1334,9 @@ pub fn evaluate(f: &Expr, x: &Expr, at: &Rat, digits: usize) -> Outcome {
             let init: Option<Vec<Ball>> = h.init.iter().map(|u| ball(&r.ctx.expr(u), p)).collect();
             let init = init.ok_or("a starting value of this function has no rigorous numerical method here")?;
             let (b, steps) = travel(&h, init, &target, p)?;
+            fits(&b, p, digits)?;
             if b.round_digits(digits).is_some() || b.mid.is_zero() && b.rad.is_zero() {
                 return Ok((b, steps));
-            }
-            // zero may be the true value; stop once the enclosure is tiny
-            let size = p as i64 - (b.mid.abs() + &b.rad).bits() as i64;
-            if b.contains_zero() && size > 400 + 4 * digits as i64 {
-                return Err(format!("the value is 0 or smaller than 10^-{}, so it has no significant digits to give", size * 3 / 10));
             }
             if p > 60_000 {
                 return Err("the requested accuracy was not reached".into());
@@ -1301,11 +1349,21 @@ pub fn evaluate(f: &Expr, x: &Expr, at: &Rat, digits: usize) -> Outcome {
         Err(e) => Outcome::refused(e),
         Ok((b, _)) if b.mid.is_zero() && b.rad.is_zero() => Outcome::exact(int(0), "the value follows directly from the starting values"),
         Ok((b, steps)) => match b.round_digits(digits) {
-            Some(v) => Outcome::new(Expr::dec(v, digits as u32), Status::Enclosed, format!("the differential equation was followed in {steps} Taylor steps with a proven bound for every remainder, so all {digits} digits are right up to one unit in the last place")),
+            Some(v) if steps == 0 => Outcome::new(Expr::dec(v, digits as u32), Status::Enclosed, format!("the formula was evaluated in interval arithmetic, so all {digits} digits are right up to one unit in the last place")),
+            Some(v) => Outcome::new(Expr::dec(v, digits as u32), Status::Enclosed, format!("the differential equation was followed in {steps} Taylor step{} with a proven bound for every remainder, so all {digits} digits are right up to one unit in the last place", if steps == 1 { "" } else { "s" })),
             None => Outcome::refused("the value is too close to 0 to give correct significant digits"),
         },
     }
     .read(read)
+}
+/// Zero may be the true value: stop once the enclosure is tiny. Numbers with tens of
+/// thousands of digits before the point are not worth printing.
+fn fits(b: &Ball, p: usize, digits: usize) -> Result<(), String> {
+    let small = p as i64 - (b.mid.abs() + &b.rad).bits() as i64;
+    if b.contains_zero() && !b.rad.is_zero() && small > 400 + 4 * digits as i64 {
+        return Err(format!("the value is 0 or smaller than 10^-{}, so it has no significant digits to give", small * 3 / 10));
+    }
+    if b.mid.bits() > p + 60_000 { Err("the value is larger than 10^18000, which is out of range here".into()) } else { Ok(()) }
 }
 fn travel(h: &Holonomic, init: Vec<Ball>, target: &Rat, p: usize) -> Result<(Ball, usize), String> {
     let mut here = Rat::zero();
@@ -1339,7 +1397,7 @@ fn travel(h: &Holonomic, init: Vec<Ball>, target: &Rat, p: usize) -> Result<(Bal
             None => {
                 go = simple(&(&go * &Rat::frac(1, 2)));
                 if go.is_zero() || go.abs() < Rat::frac(1, 1 << 14) || steps > 400 {
-                    return Err("a singular point of the differential equation blocks the way to this value".into());
+                    return Err("a singular point of the differential equation is on the way to this value or too close to it".into());
                 }
             }
         }

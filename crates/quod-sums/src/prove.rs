@@ -340,7 +340,7 @@ impl SumProof {
         }
         let mut out = vec!["the certificate identity holds as an identity of rational functions".to_string()];
         // 2 and 3. finiteness and end terms
-        let rhs = p.boundary(&a, &Fac::from_rf(&cert), self.from, self.trim)?;
+        let rhs = p.boundary(&a, &Fac::certificate(&cert), self.from, self.trim)?;
         let mut diff = rhs.clone();
         if !self.boundary.is_int(0) {
             diff.extend(pieces(&mut p.ctx, &self.boundary)?.iter().map(|t| t.times(&RF::from(-1))));
@@ -422,14 +422,27 @@ pub fn outcome(f: &Expr, k: &Expr, lo: &Expr, hi: &Expr, n: &Expr, claim: &Expr)
                 .when([Expr::call("Element", vec![n.clone(), util::sym("Integers")]), Expr::call("GreaterEqual", vec![n.clone(), util::n(p.first)])])
                 .note(format!("certificate R({n}, {k}) = {}: with G = R times the summand, G({k} + 1) - G({k}) is the recurrence applied to the summand", p.certificate));
             o.notes.extend(p.verify().unwrap_or_default());
+            let known = o.conditions.clone();
+            let whole = [k, n];
+            let more = [f, claim].iter().flat_map(|e| crate::facts::missing(e, &known, &whole)).collect::<Vec<_>>();
+            o.conditions = crate::facts::simplest(known.into_iter().chain(more).collect());
             o.read(read)
         }
         Err(e) => {
+            if let Some(from) = with_budget(8_000_000, || by_steps(f, k, lo, hi, n, claim)).flatten() {
+                return Outcome::exact(Expr::bool(true), format!("raising {n} by 1 adds exactly the next term to the claimed form, and both sides agree at {n} = {from}, so induction gives every later {n}"))
+                    .when([Expr::call("Element", vec![n.clone(), util::sym("Integers")]), Expr::call("GreaterEqual", vec![n.clone(), util::n(from)])])
+                    .when(crate::facts::missing(claim, &[], &[k, n]))
+                    .read(read);
+            }
+            for m in 0..=8 {
+                if let Some(why) = differs(f, k, lo, hi, n, claim, m) {
+                    return Outcome::exact(Expr::bool(false), why).read(read);
+                }
+            }
             for m in 0..=8 {
                 if let Some((a, b)) = at_point(f, k, lo, hi, n, claim, m) {
-                    if !num::close(a, b, 1e-9) {
-                        return Outcome::exact(Expr::bool(false), format!("at {n} = {m} the sum is {} but the claimed form is {}", shown(a), shown(b))).read(read);
-                    }
+                    return Outcome::estimate(Expr::bool(false), format!("at {n} = {m} the sum is about {} but the claimed form is about {}; both were only computed with ordinary rounding", shown(a), shown(b))).read(read);
                 }
             }
             Outcome::refused(format!("the identity was neither proved nor refuted: {e}")).read(read)
@@ -440,7 +453,96 @@ fn shown(c: num::C) -> String {
     let r = (c.0 * 1e9).round() / 1e9;
     if c.1.abs() < 1e-12 { format!("{r}") } else { format!("{r} + {} I", c.1) }
 }
-/// Both sides at n = m by plain addition.
+/// Induction on n for a summand without n and an upper limit n + c: the claim must grow by
+/// exactly f(n + c). Harmonic and Fibonacci numbers are brought to one index first. Returns
+/// the first n covered.
+fn by_steps(f: &Expr, k: &Expr, lo: &Expr, hi: &Expr, n: &Expr, claim: &Expr) -> Option<i64> {
+    let (l, c) = (lo.as_i64()?, util::sub(hi, n).as_i64()?);
+    if f.contains(n) {
+        return None;
+    }
+    let step = util::sub(&util::sub(&util::subst(claim, n, &util::add(n, &int(1))), claim), &util::subst(f, k, &util::add(n, &int(c + 1))));
+    let mut ctx = Ctx::new(&[n, k]);
+    let mut left = pieces(&mut ctx, &util::expand(&one_index(&util::tidy(&step), n))).ok()?;
+    left.retain(|t| !t.is_zero());
+    if combine(left).iter().any(|g| !g.1.is_zero()) {
+        return None;
+    }
+    // the empty sum when the claim allows it, else the first term alone
+    let agree = |m: i64| {
+        let mut v: Vec<Expr> = (l..=m + c).map(|i| crate::facts::evaluate(&util::subst(f, k, &int(i)))).collect::<Option<_>>()?;
+        v.push(util::neg(&crate::facts::evaluate(&util::subst(claim, n, &int(m)))?));
+        Ctx::new(&[n]).read(&util::sum(v), &[]).map(|d| d.is_zero())
+    };
+    (l - c - 1..=l - c).find(|m| agree(*m) == Some(true)).filter(|m| (*m..*m + 6).all(|m| agree(m) == Some(true)))
+}
+/// HarmonicNumber[n + i], Fibonacci[n + i] and LucasL[n + i] in terms of the index n, whose values become
+/// plain unknowns.
+fn one_index(e: &Expr, n: &Expr) -> Expr {
+    let quod_expr::Node::Fn(h, a) = &**e else { return e.clone() };
+    let shift = |x: &Expr| util::sub(x, n).as_i64().filter(|i| i.abs() <= 40);
+    match (e.head_name(), &a[..]) {
+        (Some("HarmonicNumber"), [x, r @ ..]) if shift(x).is_some() => {
+            let i = shift(x).unwrap();
+            let p = r.first().map_or(int(1), |r| r.clone());
+            let at = |t: i64| util::pow(&util::add(n, &int(t)), &util::neg(&p));
+            let (from, to, sign) = if i > 0 { (1, i, 1) } else { (i + 1, 0, -1) };
+            let mut v = vec![util::sym(&format!("Harmonic${p}"))];
+            v.extend((from..=to).map(|t| util::mul(&int(sign), &at(t))));
+            util::sum(v)
+        }
+        (Some(h @ ("Fibonacci" | "LucasL")), [x]) if shift(x).is_some() => {
+            // F(n + i) = F(i - 1) F(n) + F(i) F(n + 1), and the same rule for Lucas numbers
+            let i = shift(x).unwrap();
+            let fib = |i: i64| crate::facts::evaluate(&util::call("Fibonacci", &[&int(i)])).unwrap_or(int(0));
+            let at = |i: i64| util::sym(&format!("{h}${i}"));
+            util::add(&util::mul(&fib(i - 1), &at(0)), &util::mul(&fib(i), &at(1)))
+        }
+        _ => util::tidy(&Expr::apply(h.clone(), a.iter().map(|x| one_index(x, n)).collect())),
+    }
+}
+/// Both sides at n = m as exact fractions, with the given values for the parameters.
+fn exact_sides(f: &Expr, k: &Expr, lo: &Expr, hi: &Expr, n: &Expr, claim: &Expr, m: i64, env: &[(Expr, Expr)]) -> Option<(Rat, Rat)> {
+    let at = |e: &Expr| env.iter().fold(util::subst(e, n, &int(m)), |e, (x, v)| util::subst(&e, x, v));
+    let value = |e: &Expr| crate::facts::evaluate(&at(e)).and_then(|v| v.as_rat());
+    let (a, b) = (value(lo)?.to_i64()?, value(hi)?.to_i64()?);
+    if b - a > 60 {
+        return None;
+    }
+    let g = at(f);
+    let s = (a..=b).try_fold(Rat::zero(), |s, i| Some(s + crate::facts::evaluate(&util::subst(&g, k, &int(i)))?.as_rat()?))?;
+    Some((s, value(claim)?))
+}
+/// A proven difference of the two sides at n = m: by fractions, or by interval arithmetic.
+fn differs(f: &Expr, k: &Expr, lo: &Expr, hi: &Expr, n: &Expr, claim: &Expr, m: i64) -> Option<String> {
+    let all = Expr::list(vec![f.clone(), lo.clone(), hi.clone(), claim.clone()]);
+    let free: Vec<Expr> = all.variables().into_iter().filter(|x| x != n && x != k).collect();
+    // whole numbers first: binomials and factorials of them are exact
+    for shift in [0, 1] {
+        let env: Vec<(Expr, Expr)> = free.iter().enumerate().map(|(i, x)| (x.clone(), if shift == 0 { int(11 + 2 * i as i64) } else { Expr::frac(7 + 4 * i as i64, 3) })).collect();
+        if let Some((a, b)) = exact_sides(f, k, lo, hi, n, claim, m, &env) {
+            if a != b {
+                let place: Vec<String> = env.iter().map(|(x, v)| format!(", {x} = {v}")).collect();
+                return Some(format!("at {n} = {m}{} the sum is {a} but the claimed form is {b}", place.concat()));
+            }
+        }
+    }
+    if !free.is_empty() {
+        return None;
+    }
+    let at = |e: &Expr| util::subst(e, n, &int(m));
+    let (a, b) = (at(lo).as_i64()?, at(hi).as_i64()?);
+    if b - a > 60 {
+        return None;
+    }
+    let g = at(f);
+    let s = util::sum((a..=b).map(|i| util::subst(&g, k, &int(i))).collect());
+    let c = at(claim);
+    let gap = crate::holonomic::ball(&util::sub(&s, &c), 200)?;
+    let (s, c) = (num::eval(&s, &[])?, num::eval(&c, &[])?);
+    gap.sign().filter(|s| *s != 0).map(|_| format!("at {n} = {m} the sum is {} but the claimed form is {}", shown(s), shown(c)))
+}
+/// Both sides at n = m by plain addition, if they differ by more than rounding explains.
 fn at_point(f: &Expr, k: &Expr, lo: &Expr, hi: &Expr, n: &Expr, claim: &Expr, m: i64) -> Option<(num::C, num::C)> {
     let env = crate::pieces::samples(&Expr::list(vec![f.clone(), claim.clone()]), &[n, k]);
     let at = |e: &Expr| util::subst(e, n, &util::n(m));
@@ -450,15 +552,18 @@ fn at_point(f: &Expr, k: &Expr, lo: &Expr, hi: &Expr, n: &Expr, claim: &Expr, m:
         return None;
     }
     let g = at(f);
-    let s = (a..=b).try_fold(num::C::re(0.0), |s, i| Some(s + num::eval(&util::subst(&g, k, &util::n(i)), &env)?))?;
+    let (s, size) = (a..=b).try_fold((num::C::re(0.0), 1.0), |(s, z), i| num::eval(&util::subst(&g, k, &util::n(i)), &env).map(|t| (s + t, z + t.abs())))?;
     let c = num::eval(&at(claim), &env)?;
-    (s.0.is_finite() && c.0.is_finite()).then_some((s, c))
+    (s.0.is_finite() && c.0.is_finite() && (s - c).abs() > 1e-8 * (size + c.abs())).then_some((s, c))
 }
 fn search(f: &Expr, k: &Expr, lo: &Expr, hi: &Expr, n: &Expr, claim: Option<&Expr>) -> Result<SumProof, String> {
     let (f, lo, hi) = (util::tidy(f), util::tidy(lo), util::tidy(hi));
     let mut p = Problem::read(&f, k, &lo, &hi, n)?;
     let nv = p.ctx.vars.len();
     let z = zeilberger(&p.f, 6, nv).ok_or("no recurrence of order up to 6 was found")?;
+    if z.a.iter().chain(z.cert.f.iter().map(|f| &f.0)).any(|q| q.len() > 1000) {
+        return Err("the certificate would have thousands of terms, too long to be useful".into());
+    }
     // smallest n and least trimming for which the summation step is legitimate
     let mut why = String::new();
     let mut hit = None;
@@ -568,7 +673,7 @@ fn closed_forms(p: &mut Problem, a: &[Poly], rhs: &[Term], start: i64) -> Vec<Ex
     if !rhs.is_empty() {
         return out;
     }
-    let ys = petkovsek(a, N, nv);
+    let ys = with_budget(8_000_000, || petkovsek(a, N, nv)).unwrap_or_default();
     if ys.is_empty() {
         return out;
     }
@@ -604,6 +709,10 @@ fn closed_forms(p: &mut Problem, a: &[Poly], rhs: &[Term], start: i64) -> Vec<Ex
 /// A term in n rewritten through its ratio when that reads better.
 fn nice(ctx: &Ctx, t: &Term) -> Expr {
     let plain = t.expr(ctx);
+    // a long polynomial factor is not going to read better
+    if t.rat.f.iter().any(|(q, _)| q.len() > 60) {
+        return plain;
+    }
     for n1 in 0..4 {
         if let (Some(r), Some(v)) = (t.ratio(N), t.eval(n1, 0)) {
             if r.f.iter().all(|(q, _)| settled(q, n1) == n1) && !v.r.is_zero() {

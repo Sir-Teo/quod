@@ -5,7 +5,6 @@
 //! eventually monotone (Hardy 1910), which is what the alternating tests need.
 use crate::hyper::{slopes, Term};
 use crate::num;
-use crate::outcome::Outcome;
 use crate::rf::{con, Ctx, RF};
 use crate::util::{self, n as int};
 use quod_expr::{Expr, Node};
@@ -216,6 +215,21 @@ impl Reader<'_> {
             }
             ("Sinh", [x]) => Ser::compose(&self.ser(x)?, &|i| if i % 2 == 1 { f(i) } else { Rat::zero() }),
             ("Cosh", [x]) => Ser::compose(&self.ser(x)?, &|i| if i % 2 == 0 { f(i) } else { Rat::zero() }),
+            ("Tanh", [x]) => {
+                let (s, c) = (self.ser(&util::call("Sinh", &[x]))?, self.ser(&util::call("Cosh", &[x]))?);
+                Some(s.mul(&power(&c, &Rat::from(-1))?))
+            }
+            ("Erf", [x]) => {
+                let s = Ser::compose(&self.ser(x)?, &|i| if i % 2 == 1 { alt(i) * f((i - 1) / 2) / Rat::from(i) } else { Rat::zero() })?;
+                let c = self.constant(&util::div(&int(2), &util::sqrt(&util::sym("Pi"))))?;
+                Some(s.scale(&c))
+            }
+            ("ArcTanh", [x]) => Ser::compose(&self.ser(x)?, &|i| if i % 2 == 1 { Rat::from(i).recip() } else { Rat::zero() }),
+            ("ArcSin", [x]) => Ser::compose(&self.ser(x)?, &|i| {
+                // (2j)!/(4^j j!^2 (2j+1)) with i = 2j + 1
+                let j = i / 2;
+                if i % 2 == 1 { fact(2 * j) * f(j) * f(j) * Rat::from(4).pow(-j) / Rat::from(i) } else { Rat::zero() }
+            }),
             ("ArcTan", [x]) => {
                 let s = self.ser(x)?;
                 let odd = |i: i64| if i % 2 == 1 { alt(i) / Rat::from(i) } else { Rat::zero() };
@@ -288,6 +302,9 @@ pub struct Convergence {
     pub reason: String,
     /// For `Depends`: exactly when the series converges.
     pub condition: Option<Expr>,
+    /// Without these a constant factor vanishes or the series ends, and then it converges
+    /// whatever the verdict says.
+    pub needs: Vec<Expr>,
 }
 /// exp(E) * S * sign^k * oscillation
 struct Shape {
@@ -295,10 +312,12 @@ struct Shape {
     osc: bool,
     exp: Ser,
     ser: Ser,
+    /// Symbolic power of Log[k].
+    lg: Expr,
 }
 impl Reader<'_> {
     fn shape(&mut self, e: &Expr) -> Option<Shape> {
-        let mut out = Shape { alternating: false, osc: false, exp: Ser::con(RF::from(0)), ser: Ser::con(RF::from(1)) };
+        let mut out = Shape { alternating: false, osc: false, exp: Ser::con(RF::from(0)), ser: Ser::con(RF::from(1)), lg: int(0) };
         let fs = e.args_of("Times").map_or(vec![e.clone()], |v| v.to_vec());
         for f in fs {
             self.factor(&f, 1, &mut out)?;
@@ -317,6 +336,34 @@ impl Reader<'_> {
                     }
                     return Some(());
                 }
+            }
+        }
+        if let Some([b, x]) = f.args_of("Power") {
+            if b == &util::call("Log", &[self.k]) && !x.contains(self.k) && !x.variables().is_empty() {
+                out.lg = util::add(&out.lg, &util::mul(&int(sg), x));
+                return Some(());
+            }
+        }
+        // equal to a pure exponential up to an exponentially small relative error
+        if let (Some(h @ ("Fibonacci" | "LucasL" | "Sinh" | "Cosh" | "Tanh" | "Coth")), [x]) = (f.head_name(), f.args()) {
+            let far = self.ser(x)?.lead().map(|(e, c)| (e.is_neg(), c.clone()));
+            if let Some((true, c)) = far {
+                let up = self.number(&RF::new(c.n.lc(0), c.d.clone()))? > 0.0;
+                let half = Expr::frac(1, 2);
+                let e = |x: &Expr| util::mul(&half, &util::exp(x));
+                let g = match h {
+                    "Fibonacci" | "LucasL" if up => {
+                        let root = util::sqrt(&int(5));
+                        let p = util::pow(&util::mul(&half, &util::add(&int(1), &root)), x);
+                        if h == "Fibonacci" { util::div(&p, &root) } else { p }
+                    }
+                    "Sinh" if up => e(x),
+                    "Sinh" => util::neg(&e(&util::neg(x))),
+                    "Cosh" => e(&if up { x.clone() } else { util::neg(x) }),
+                    "Tanh" | "Coth" => int(if up { 1 } else { -1 }),
+                    _ => return None,
+                };
+                return g.args_of("Times").map_or(vec![g.clone()], |v| v.to_vec()).iter().try_for_each(|g| self.factor(g, sg, out));
             }
         }
         if let Some(s) = self.ser(f) {
@@ -390,14 +437,47 @@ impl Reader<'_> {
     }
 }
 fn verdict(kind: Kind, test: &str, reason: impl Into<String>) -> Convergence {
-    Convergence { kind, test: test.into(), reason: reason.into(), condition: None }
+    Convergence { kind, test: test.into(), reason: reason.into(), condition: None, needs: vec![] }
+}
+/// e > c (or >=), written with positive symbols: p < -1 rather than -p > 1.
+pub fn above(e: &Expr, c: i64, or_equal: bool) -> Expr {
+    let ts = e.args_of("Plus").map_or(vec![e.clone()], |v| v.to_vec());
+    let (k, rest): (Vec<Expr>, Vec<Expr>) = ts.into_iter().partition(|t| t.is_number());
+    let (rest, c) = (util::sum(rest), util::sub(&int(c), &util::sum(k)));
+    let flip = rest.args_of("Plus").map_or(vec![rest.clone()], |v| v.to_vec()).iter().all(|t| util::coeff(t).0.is_neg());
+    let h = match (flip, or_equal) {
+        (false, false) => "Greater",
+        (false, true) => "GreaterEqual",
+        (true, false) => "Less",
+        (true, true) => "LessEqual",
+    };
+    if flip { util::call(h, &[&util::expand(&util::neg(&rest)), &util::neg(&c)]) } else { util::call(h, &[&rest, &c]) }
+}
+/// Parameter values that turn the series into a finite sum: Pochhammer[a, k] ends when a is
+/// 0, -1, -2, ... and Binomial[a, k] when a is 0, 1, 2, ...
+fn endings(f: &Expr, k: &Expr, out: &mut Vec<Expr>) {
+    if let (Some(h @ ("Pochhammer" | "Binomial")), [a, m]) = (f.head_name(), f.args()) {
+        if !a.contains(k) && m.contains(k) && !a.variables().is_empty() {
+            let up = if h == "Binomial" { util::neg(a) } else { a.clone() };
+            let bare = if util::coeff(&up).0.is_neg() { util::neg(&up) } else { up.clone() };
+            let c = Expr::call("Or", vec![above(&up, 0, false), Expr::call("NotElement", vec![bare, util::sym("Integers")])]);
+            if !out.contains(&c) {
+                out.push(c);
+            }
+        }
+    }
+    f.args().iter().for_each(|x| endings(x, k, out));
 }
 /// Does the series of f(k) over large k converge? Says which test decided and why.
 pub fn convergence(f: &Expr, k: &Expr) -> Convergence {
-    let f = util::tidy(f);
-    crate::rf::with_budget(8_000_000, || decide(&f, k))
-        .flatten()
-        .unwrap_or_else(|| verdict(Kind::Unknown, "none", "none of the built-in tests applies to this term"))
+    let f = util::falling(&util::tidy(f), k);
+    let c = crate::rf::with_budget(8_000_000, || decide(&f, k)).flatten().map(|mut c| {
+        if matches!(c.kind, Kind::Diverges | Kind::Depends) {
+            endings(&f, k, &mut c.needs);
+        }
+        c
+    });
+    c.unwrap_or_else(|| verdict(Kind::Unknown, "none", "none of the built-in tests applies to this term"))
 }
 fn decide(f: &Expr, k: &Expr) -> Option<Convergence> {
     if f.is_int(0) {
@@ -407,6 +487,13 @@ fn decide(f: &Expr, k: &Expr) -> Option<Convergence> {
         let mut c = verdict(Kind::Depends, "term test", format!("every term equals {f}, so the series converges only if that is 0"));
         c.condition = Some(util::eq(f, &util::n(0)));
         return Some(c);
+    }
+    // Sin[m Pi k] is 0 and Cos[m Pi k] is (-1)^(m k) at whole k
+    if let Some(x) = f.args_of("Sin").or(f.args_of("Times").and_then(|v| v.iter().find_map(|x| x.args_of("Sin")))) {
+        let (c, u) = util::coeff(&x[0]);
+        if c.is_int() && u == util::mul(&util::sym("Pi"), k) {
+            return Some(verdict(Kind::Absolute, "zero terms", format!("{} is 0 at every whole {k}", util::call("Sin", &[&x[0]]))));
+        }
     }
     let mut r = Reader::new(k);
     let Some(s) = r.shape(f) else {
@@ -421,13 +508,33 @@ fn decide(f: &Expr, k: &Expr) -> Option<Convergence> {
                 }
             }
         }
-        let a = util::expand(f);
+        // Sin[a k] g(k) with a free real a: bounded partial sums away from multiples of 2 Pi,
+        // where every term is 0
+        if let Some(a) = f.args_of("Times") {
+            let (w, rest): (Vec<Expr>, Vec<Expr>) = a.iter().cloned().partition(|g| {
+                g.args_of("Sin").is_some_and(|x| {
+                    let u = util::div(&util::expand(&x[0]), k);
+                    !u.contains(k) && !u.variables().is_empty()
+                })
+            });
+            if let ([w], true) = (&w[..], rest.iter().any(|g| g.contains(k))) {
+                let g = util::product(rest);
+                let c = decide(&util::product(vec![util::pow(&int(-1), k), g.clone()]), k)?;
+                let plain = decide(&g, k)?;
+                if c.kind == Kind::Conditional && plain.kind == Kind::Diverges {
+                    return Some(verdict(Kind::Conditional, "Dirichlet test", format!("for every real value of the symbols the partial sums of {w} stay bounded, or every term is 0, and {g} eventually decreases to 0")));
+                }
+            }
+        }
+        let a = crate::parts::linear_trig(f, k).unwrap_or_else(|| util::expand(f));
         let a = a.args_of("Plus")?;
         let v: Vec<Convergence> = a.iter().map(|t| decide(t, k)).collect::<Option<_>>()?;
         let count = |w: Kind| v.iter().filter(|c| c.kind == w).count();
         return if count(Kind::Diverges) == 1 && count(Kind::Unknown) + count(Kind::Depends) == 0 {
             let d = v.iter().find(|c| c.kind == Kind::Diverges)?;
-            Some(verdict(Kind::Diverges, &d.test, format!("one part diverges and the others converge: {}", d.reason)))
+            let mut o = verdict(Kind::Diverges, &d.test, format!("one part diverges and the others converge: {}", d.reason));
+            o.needs = d.needs.clone();
+            Some(o)
         } else if count(Kind::Absolute) == v.len() {
             Some(verdict(Kind::Absolute, "sum of convergent series", "each part converges absolutely"))
         } else if count(Kind::Conditional) == 1 && count(Kind::Absolute) + 1 == v.len() {
@@ -437,6 +544,19 @@ fn decide(f: &Expr, k: &Expr) -> Option<Convergence> {
             None
         };
     };
+    let needs = s.ser.lead().map_or(vec![], |l| vanishing(&r, l.1));
+    let mut o = by_growth(&r, s, k)?;
+    if matches!(o.kind, Kind::Diverges | Kind::Depends) {
+        o.needs = needs;
+    }
+    Some(o)
+}
+/// Conditions that keep a symbolic leading coefficient away from 0.
+fn vanishing(r: &Reader, c: &RF) -> Vec<Expr> {
+    let top = r.ctx.expr(&RF::from(c.n.lc(0)));
+    if top.variables().is_empty() { vec![] } else { crate::facts::missing(&util::powi(&top, -1), &[], &[]) }
+}
+fn by_growth(r: &Reader, s: Shape, k: &Expr) -> Option<Convergence> {
     // Growth from the exponent.
     let mut e = s.exp.clone();
     if let Some((x, c)) = e.lead().map(|(x, c)| (x.clone(), c.clone())).filter(|x| x.0.is_neg()) {
@@ -478,20 +598,39 @@ fn decide(f: &Expr, k: &Expr) -> Option<Convergence> {
         util::mul(&p, &util::powi(&util::call("Log", &[k]), beta))
     };
     let te = r.ctx.expr(&theta);
+    if !s.lg.is_int(0) {
+        // k^theta Log[k]^b with a symbolic b
+        let th = theta.constant().filter(|_| !s.osc)?;
+        let b = util::add(&s.lg, &int(beta));
+        let size = util::mul(&util::pow(k, &te), &util::pow(&util::call("Log", &[k]), &b));
+        let m1 = Rat::from(-1);
+        if th != m1 && !(s.alternating && th >= m1) {
+            let ok = th < m1;
+            return Some(verdict(if ok { Kind::Absolute } else { Kind::Diverges }, "comparison with a p-series", format!("the terms behave like {size}, and no power of Log[{k}] outweighs a power of {k}")));
+        }
+        if th != m1 || s.alternating {
+            return None;
+        }
+        let cond = above(&util::neg(&b), 1, false);
+        let mut o = verdict(Kind::Depends, "integral test", format!("the terms behave like {size}, whose integral is finite exactly when {cond}"));
+        o.condition = Some(cond);
+        return Some(o);
+    }
     let Some(th) = theta.constant() else {
         // symbolic exponent
-        if beta != 0 || s.osc {
+        if s.osc || beta != 0 && s.alternating {
             return None;
         }
         if te.variables().is_empty() {
             let x = num::eval(&te, &[])?.0;
-            if (x + 1.0).abs() < 1e-9 || s.alternating && x >= -1.0 {
+            if beta != 0 || (x + 1.0).abs() < 1e-9 || s.alternating && x >= -1.0 {
                 return None;
             }
             let ok = x < -1.0;
             return Some(verdict(if ok { Kind::Absolute } else { Kind::Diverges }, "comparison with a p-series", format!("the terms behave like {}, and the exponent is {} -1", size(&te), if ok { "below" } else { "above" })));
         }
-        let cond = Expr::call("Greater", vec![util::neg(&te), int(!s.alternating as i64)]);
+        // a power of Log[k] decides only at the border
+        let cond = above(&util::neg(&te), !s.alternating as i64, beta < -1 && !s.alternating);
         let mut o = if s.alternating {
             verdict(Kind::Depends, "alternating series test", format!("the signs alternate and the sizes behave like {}, so the series converges exactly when {cond}", size(&te)))
         } else {
@@ -543,9 +682,11 @@ pub struct PowerSeries {
     pub left: Option<Convergence>,
     pub right: Option<Convergence>,
     pub reason: String,
+    /// For other parameter values the series converges in more places.
+    pub needs: Vec<Expr>,
 }
 pub fn power_series(f: &Expr, k: &Expr, x: &Expr) -> Result<PowerSeries, String> {
-    crate::rf::with_budget(10_000_000, || series_inner(&util::tidy(f), k, x)).unwrap_or(Err("this series needs more work than the budget allows".into()))
+    crate::rf::with_budget(10_000_000, || series_inner(&util::falling(&util::tidy(f), k), k, x)).unwrap_or(Err("this series needs more work than the budget allows".into()))
 }
 fn series_inner(f: &Expr, k: &Expr, x: &Expr) -> Result<PowerSeries, String> {
     // split into coefficient(k) * (p x + q)^(m k + b)
@@ -586,7 +727,9 @@ fn series_inner(f: &Expr, k: &Expr, x: &Expr) -> Result<PowerSeries, String> {
     let mut r = Reader::new(k);
     let s = r.shape(&g).ok_or("the growth of the coefficients could not be determined")?;
     let inf = util::sym("Infinity");
-    let all = |radius: Expr, interval: Expr, reason: &str| Ok(PowerSeries { center: c0.clone(), radius, interval, left: None, right: None, reason: reason.into() });
+    let mut needs = s.ser.lead().map_or(vec![], |l| vanishing(&r, l.1));
+    endings(&g, k, &mut needs);
+    let all = |radius: Expr, interval: Expr, reason: &str| Ok(PowerSeries { center: c0.clone(), radius, interval, left: None, right: None, reason: reason.into(), needs: needs.clone() });
     let lead = s.exp.lead().filter(|l| l.0.is_neg()).map(|l| (l.0.clone(), l.1.clone()));
     let mut rate = RF::from(0);
     if let Some((e, c)) = lead {
@@ -614,7 +757,12 @@ fn series_inner(f: &Expr, k: &Expr, x: &Expr) -> Result<PowerSeries, String> {
     let at = |sg: i64| {
         let y = util::powi(&int(sg), m);
         let geo = util::pow(&grown, &util::neg(k));
-        convergence(&util::product(vec![g.clone(), geo, util::pow(&y, k)]), k)
+        let t = util::product(vec![g.clone(), geo, util::pow(&y, k)]);
+        if !t.contains(k) {
+            // a constant that `needs` keeps away from 0
+            return verdict(Kind::Diverges, "term test", format!("every term equals {t}"));
+        }
+        convergence(&t, k)
     };
     let (left, right) = (at(-1), at(1));
     let holds = |c: &Convergence| match c.kind {
@@ -637,20 +785,8 @@ fn series_inner(f: &Expr, k: &Expr, x: &Expr) -> Result<PowerSeries, String> {
         _ => "diverges",
     };
     let reason = format!("the ratio test gives radius {radius}; at {x} = {lo} the series {} ({}), at {x} = {hi} it {} ({})", word(&left), left.test, word(&right), right.test);
-    Ok(PowerSeries { center: c0, radius, interval, left: Some(left), right: Some(right), reason })
+    Ok(PowerSeries { center: c0, radius, interval, left: Some(left), right: Some(right), reason, needs })
 }
-impl Convergence {
-    pub fn outcome(&self, f: &Expr, k: &Expr) -> Outcome {
-        let v = match self.kind {
-            Kind::Absolute | Kind::Conditional => util::sym("True"),
-            Kind::Diverges => util::sym("False"),
-            Kind::Depends => self.condition.clone().unwrap(),
-            Kind::Unknown => return Outcome::refused(self.reason.clone()).read(format!("does the sum of {f} over {k} converge?")),
-        };
-        Outcome::exact(v, format!("{}: {}", self.test, self.reason)).read(format!("does the sum of {f} over {k} converge?"))
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

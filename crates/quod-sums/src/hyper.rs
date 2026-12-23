@@ -33,6 +33,18 @@ impl Fac {
         f.push(&r.d, -1);
         f
     }
+    /// Like `from_rf`, but a long numerator stays in one piece: factoring it is slow, and a
+    /// certificate only needs its denominator split.
+    pub fn certificate(r: &RF) -> Fac {
+        if r.n.len() <= 30 {
+            return Fac::from_rf(r);
+        }
+        let (c, n) = r.n.primitive();
+        let mut f = Fac { c, f: vec![] };
+        f.raw(n, 1);
+        f.push(&r.d, -1);
+        f
+    }
     fn raw(&mut self, p: Poly, e: i64) {
         match self.f.iter_mut().find(|x| x.0 == p) {
             Some(x) => x.1 += e,
@@ -554,10 +566,9 @@ fn gosper_form(r: &Fac, v: usize) -> (Fac, Fac, Fac) {
     let mut r = r.clone();
     loop {
         let mut best: Option<(i64, usize, usize)> = None;
-        for (i, (f, e)) in r.f.iter().enumerate().filter(|x| x.1 .1 > 0) {
+        for (i, (f, _)) in r.f.iter().enumerate().filter(|x| x.1 .1 > 0) {
             for (j, (g, _)) in r.f.iter().enumerate().filter(|x| x.1 .1 < 0) {
                 spend(1);
-                let _ = e;
                 if let Some(h) = dispersion(f, g, v).filter(|h| (1..=400).contains(h)) {
                     if best.is_none_or(|b| h < b.0) {
                         best = Some((h, i, j));
@@ -589,9 +600,16 @@ fn degree_bound(a: &Poly, b: &Poly, m: i64, v: usize) -> i64 {
     let special = co(b).sub(&co(a)).div_exact(&a.lc(v)).and_then(|q| q.as_constant()).and_then(|c| c.to_i64()).unwrap_or(-1);
     (m - da + 1).max(special)
 }
+/// Ratios of this degree lead to linear systems beyond any budget.
+fn too_long(r: &Fac, v: usize) -> bool {
+    r.f.iter().map(|(p, e)| p.degree(v) as i64 * e.abs()).sum::<i64>() > 240
+}
 /// Gosper's algorithm. Given r = t(v+1)/t(v), finds rational y with
 /// t(v) = y(v+1) t(v+1) - y(v) t(v). `None` means no hypergeometric antidifference exists.
 pub fn gosper(r: &Fac, v: usize, nvars: usize) -> Option<RF> {
+    if too_long(r, v) {
+        return None;
+    }
     let (a, b, c) = gosper_form(r, v);
     let (pa, pb, pc) = (a.part(1), b.shift(v, -1).part(1), c.part(1));
     let deg = degree_bound(&pa, &pb, pc.degree(v) as i64, v);
@@ -656,6 +674,10 @@ pub fn zeilberger(f: &Term, max_order: usize, nvars: usize) -> Option<Telescoper
         }
         let num: Vec<Poly> = rho.iter().map(|r| r.mul(&den).part(1)).collect();
         let r = rk.mul(&den).mul(&den.shift(K, 1).powi(-1));
+        // the linear systems below grow with this degree
+        if too_long(&r, K) || !spend(1) {
+            return None;
+        }
         let (a, b, c) = gosper_form(&r, K);
         let (pa, pb, pc) = (a.part(1), b.shift(K, -1).part(1), c.part(1));
         let rhs: Vec<Poly> = num.iter().map(|p| p.mul(&pc)).collect();
@@ -671,7 +693,7 @@ pub fn zeilberger(f: &Term, max_order: usize, nvars: usize) -> Option<Telescoper
         let cert = if num.is_zero() {
             Fac { c: Rat::zero(), f: vec![] }
         } else {
-            Fac::from_poly(&num.neg()).mul(&Fac::from_poly(&pb)).mul(&c.powi(-1)).mul(&den.powi(-1))
+            Fac::certificate(&num.neg().into()).mul(&Fac::from_poly(&pb)).mul(&c.powi(-1)).mul(&den.powi(-1))
         };
         return Some(Telescoper { a, cert });
     }
@@ -738,15 +760,26 @@ pub fn petkovsek(p: &[Poly], v: usize, nvars: usize) -> Vec<Fac> {
             if !spend(50) || out.len() >= j {
                 break 'all;
             }
+            // leading coefficients do not depend on shifts, so most pairs fail before any expansion
+            let size = |d: &Fac| d.f.iter().map(|(p, e)| p.degree(v) as i64 * e).sum::<i64>();
+            let lead = |d: &Fac| d.f.iter().fold(Poly::constant(d.c.clone()), |s, (p, e)| s.mul(&p.lc(v).pow(*e as u32)));
+            let (sa, sb, la, lb) = (size(a), size(b), lead(a), lead(b));
+            let deg = |i: usize| i as i64 * sa + (j - i) as i64 * sb + p[i].degree(v) as i64;
+            let m = (0..=j).filter(|i| !p[*i].is_zero()).map(deg).max().unwrap();
+            let z = (0..=j).filter(|i| !p[*i].is_zero() && deg(*i) == m).fold(Poly::zero(), |s, i| {
+                s.add(&p[i].lc(v).mul(&la.pow(i as u32)).mul(&lb.pow((j - i) as u32)).mul(&Poly::var_pow(w, i as u32)))
+            });
+            let roots = crate::rf::linear_roots(&z, w).0;
+            if roots.iter().all(|z| z.0.is_zero()) || !spend(p.iter().map(|q| q.len()).sum::<usize>() * 20 * (j + 1)) {
+                continue;
+            }
             let q: Vec<Poly> = (0..=j)
                 .map(|i| {
                     let s = (0..i).fold(Fac::one(), |s, t| s.mul(&a.shift(v, t as i64)));
                     (i..j).fold(s, |s, t| s.mul(&b.shift(v, t as i64))).part(1).mul(&p[i])
                 })
                 .collect();
-            let m = q.iter().map(|f| f.degree(v)).max().unwrap();
-            let z = q.iter().enumerate().filter(|x| x.1.degree(v) == m).fold(Poly::zero(), |s, (i, f)| s.add(&f.lc(v).mul(&Poly::var_pow(w, i as u32))));
-            for (z, _) in crate::rf::linear_roots(&z, w).0 {
+            for (z, _) in roots {
                 if z.is_zero() {
                     continue;
                 }

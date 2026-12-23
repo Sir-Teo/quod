@@ -1,5 +1,5 @@
 //! Partial fractions over the rationals (parameters allowed) and Hurwitz-zeta values.
-use crate::rf::{con, Ctx, RF};
+use crate::rf::{Ctx, RF};
 use crate::rsolve::solve_rf;
 use crate::util::{self, add, div, mul, n as int, powi, sqrt, sub, sym};
 use quod_expr::Expr;
@@ -185,7 +185,6 @@ pub fn quadratic_tail(ctx: &Ctx, p: &Piece, v: usize, lo: i64) -> Option<Expr> {
         let x = if d > 0 { &start + &Rat::from(i) } else { &x0 + &Rat::from(i) };
         fix = if d > 0 { fix.sub(&term(&x)?) } else { fix.add(&term(&x)?) };
     }
-    let _ = con;
     Some(mul(&ctx.expr(&n0), &util::expand(&add(&full, &ctx.expr(&fix)))))
 }
 

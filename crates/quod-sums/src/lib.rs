@@ -2,6 +2,8 @@
 //!
 //! * [`sums::sum`]: finite and infinite sums; [`asym::convergence`] and
 //!   [`asym::power_series`]: convergence with the test that decides it.
+//!   [`nested`] takes several ranges, steps and value lists; [`parts`] sums harmonic and
+//!   Fibonacci numbers; [`facts`] works out what each answer needs to hold.
 //! * [`prove::prove_sum`], [`prove::prove_identity`]: sum identities by creative telescoping,
 //!   with a certificate that [`prove::SumProof::verify`] checks by substitution.
 //! * [`rsolve::rsolve`]: recurrences, divide-and-conquer recurrences included.
@@ -9,21 +11,26 @@
 //! * [`laplace`], [`fourier`], [`ztransform`]: transforms, inverses, Fourier series and
 //!   initial value problems.
 //! * [`holonomic`]: functions given by linear differential equations: proofs of identities,
-//!   explicit Taylor series, rigorous evaluation.
+//!   explicit Taylor series, rigorous evaluation. [`branch`] finds how far along the real
+//!   line such an answer reaches.
 //!
 //! Every answer is an [`Outcome`]: a value with a status (exact, enclosed, estimate or
 //! refused), one sentence saying why, conditions, and notes. [`call`] accepts the usual
 //! Wolfram Language calls. All work runs under operation budgets.
 pub mod apart;
 pub mod asym;
+pub mod branch;
 pub mod closed;
+pub mod facts;
 pub mod fourier;
 pub mod guess;
 pub mod holonomic;
 pub mod hyper;
 pub mod laplace;
+pub mod nested;
 pub mod num;
 pub mod outcome;
+pub mod parts;
 pub mod pieces;
 pub mod prove;
 pub mod quasi;
@@ -59,10 +66,29 @@ fn range(e: &Expr) -> Option<(Expr, Expr, Expr)> {
 pub fn call(e: &Expr) -> Option<Outcome> {
     let h = e.head_name().filter(|h| HEADS.contains(h))?;
     let a = e.args();
-    if let Some(why) = a.iter().find_map(|x| defect(x, true)) {
+    // equations and data come first in these; elsewhere the first argument is a formula
+    let data = h.starts_with("Find");
+    let equations = matches!(h, "RSolve" | "RSolveValue" | "LaplaceSolve" | "ProveSum" | "ProveHolonomic");
+    if let Some(why) = a.iter().enumerate().find_map(|(i, x)| defect(x, i > 0 || data || equations)) {
         return Some(Outcome::refused(why).read(e.to_string()));
     }
+    if !data && a.first().is_some_and(|f| f.any(&mut |x| matches!(&**x, Node::Real(_) | Node::Dec(..)))) {
+        return Some(Outcome::refused("the formula contains rounded decimals; write them as fractions, 1/2 instead of 0.5, to get an exact answer").read(e.to_string()));
+    }
     let mut o = answer(h, a, e);
+    // what the parameters in the denominators of a formula must avoid
+    let variables: Option<Vec<&Expr>> = match h {
+        "RSolve" | "RSolveValue" => Some(vec![]),
+        "LaplaceTransform" | "InverseLaplaceTransform" | "FourierTransform" | "InverseFourierTransform" | "ZTransform" | "InverseZTransform" => Some(a[1..].iter().take(2).collect()),
+        "FourierSeries" => Some(a[1].args().iter().take(1).chain(&a[2..]).collect()),
+        "LaplaceSolve" | "PowerSeries" => Some(a[2..].iter().chain(&a[1..2]).collect()),
+        _ => None,
+    };
+    if let (Some(skip), Some(v), Status::Exact) = (variables, &o.value, o.status) {
+        let more = facts::missing(v, &o.conditions, &skip);
+        o.conditions.extend(more);
+    }
+    o.conditions = facts::simplest(o.conditions);
     if o.read.is_empty() {
         o.read = e.to_string();
     }
@@ -107,42 +133,27 @@ fn answer(h: &str, a: &[Expr], e: &Expr) -> Outcome {
     let usage = |s: &str| Outcome::refused(format!("expected {s}")).read(e.to_string());
     let sym = |e: &Expr| e.as_sym().is_some();
     match (h, a) {
-        ("Sum", [f, r @ ..]) if !r.is_empty() && r.iter().all(|r| range(r).is_some_and(|r| sym(&r.0))) => {
-            // the last range is the innermost sum
-            let mut f = f.clone();
-            let mut out: Option<Outcome> = None;
-            for r in r.iter().rev() {
-                let (k, lo, hi) = range(r).unwrap();
-                let o = sums::sum(&f, &k, &lo, &hi);
-                let Some(v) = o.value.clone().filter(|_| r == &a[1] || o.status == Status::Exact) else { return o.read(e.to_string()) };
-                f = v;
-                out = Some(match out {
-                    Some(p) => {
-                        let mut o = o;
-                        // the inner index runs over whole numbers from lo on
-                        let inner = p.conditions.into_iter().filter(|c| match (c.head_name(), c.args()) {
-                            (Some("Element"), [j, _]) => *j != k,
-                            (Some("GreaterEqual"), [j, m]) if *j == k => !m.as_i64().zip(lo.as_i64()).is_some_and(|(m, l)| l >= m),
-                            _ => true,
-                        });
-                        o.conditions = inner.chain(o.conditions).collect();
-                        o
-                    }
-                    None => o,
-                });
-            }
-            out.unwrap()
-        }
         ("Sum", [f, k]) if sym(k) => match sums::indefinite(f, k) {
             Some(v) => Outcome::exact(v, "stepping the index by one changes the result by exactly the summand"),
             None => Outcome::refused("no closed form was found whose step is the summand"),
         }
         .read(format!("a function of {k} whose step is {f}")),
+        ("Sum", [f, r @ ..]) if !r.is_empty() && r.iter().all(|r| r.args_of("List").is_some()) => nested::sum(f, r),
         ("Sum", _) => usage("Sum[f, {k, lo, hi}]"),
         ("SumConvergence", [f, k]) if sym(k) => {
-            let c = asym::convergence(f, k);
+            let mut c = asym::convergence(f, k);
             let r = format!("whether the sum of {f} over {k} up to Infinity converges");
-            let why = format!("{}: {}", c.test, c.reason);
+            if c.kind == asym::Kind::Unknown {
+                // a power series in one of the other symbols
+                let ps = f.variables().into_iter().filter(|x| x != k).map(|x| (asym::power_series(f, k, &x), x)).find(|p| p.0.is_ok());
+                if let Some((Ok(p), x)) = ps {
+                    return Outcome::exact(p.interval, p.reason).when(p.needs).note(format!("as a power series in real {x} around {} with radius of convergence {}", p.center, p.radius)).read(r);
+                }
+                if let Some(v) = f.variables().iter().find(|x| *x != k) {
+                    c.reason = format!("{}, and it is not a power series in {v} whose radius could be found", c.reason);
+                }
+            }
+            let why = if c.kind == asym::Kind::Unknown { c.reason.clone() } else { format!("{}: {}", c.test, c.reason) };
             match c.kind {
                 asym::Kind::Absolute => Outcome::exact(Expr::bool(true), why).note("the convergence is absolute"),
                 asym::Kind::Conditional => Outcome::exact(Expr::bool(true), why).note("the convergence is conditional: without the signs the series diverges"),
@@ -153,6 +164,7 @@ fn answer(h: &str, a: &[Expr], e: &Expr) -> Outcome {
                 },
                 asym::Kind::Unknown => Outcome::refused(why),
             }
+            .when(c.needs)
             .read(r)
         }
         ("SumConvergence", _) => usage("SumConvergence[f, k]"),

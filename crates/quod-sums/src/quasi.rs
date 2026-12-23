@@ -133,7 +133,15 @@ pub fn quasi(ctx: &mut Ctx, e: &Expr, t: &Expr) -> Option<Quasi> {
             }
             if !b.contains(t) {
                 let (l, k) = linear(ctx, x, t)?;
-                let l = if b.is_sym("E") { l } else { l.mul(&constant(ctx, &util::call("Log", &[b]))?) };
+                let l = match b.as_rat() {
+                    _ if b.is_sym("E") => l,
+                    // principal value: Log[-r] = Log[r] + I Pi
+                    Some(r) if r.is_neg() => {
+                        let re = ctx.read(&util::call("Log", &[&Expr::rat(-r)]), &[])?;
+                        l.mul(&Cx { re, im: ctx.read(&util::sym("Pi"), &[])? })
+                    }
+                    _ => l.mul(&constant(ctx, &util::call("Log", &[b]))?),
+                };
                 let c = constant(ctx, &util::pow(b, &k))?;
                 return Some(vec![term(c, l)]);
             }

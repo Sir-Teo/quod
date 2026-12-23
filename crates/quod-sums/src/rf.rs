@@ -149,7 +149,28 @@ impl RF {
     }
 }
 pub fn shift(p: &Poly, v: usize, by: i64) -> Poly {
-    if by == 0 { p.clone() } else { p.subst(v, &Poly::var(v).add(&con(by))) }
+    let d = p.degree(v) as usize;
+    if by == 0 || d == 0 {
+        return p.clone();
+    }
+    // Horner's scheme, one synthetic division per coefficient
+    let h = Rat::from(by);
+    spend(d * d / 8 + 1);
+    if let Some(mut c) = p.univariate(v) {
+        for i in 0..d {
+            for j in (i..d).rev() {
+                c[j] = &c[j] + &(&c[j + 1] * &h);
+            }
+        }
+        return Poly::from_univariate(&c, v);
+    }
+    let mut c = p.coeffs(v);
+    for i in 0..d {
+        for j in (i..d).rev() {
+            c[j] = c[j].add(&c[j + 1].scale(&h));
+        }
+    }
+    c.iter().enumerate().fold(Poly::zero(), |s, (i, c)| s.add(&c.mul(&Poly::var_pow(v, i as u32))))
 }
 
 /// Which expression each polynomial variable stands for.
@@ -211,7 +232,7 @@ impl Ctx {
         )
     }
     pub fn factored(&self, p: &Poly) -> Expr {
-        if p.len() <= 1 || p.len() > 300 {
+        if p.len() <= 1 || p.len() > 60 {
             return self.poly_expr(p);
         }
         let (c, fs) = factor(p);
@@ -262,8 +283,14 @@ mod modular {
         4611686018427387737, 4611686018427387733, 4611686018427387709, 4611686018427387701, 4611686018427387631,
         4611686018427387617, 4611686018427387587,
     ];
+    /// p = 2^62 - c with c < 512, so 2^62 may be replaced by c; two folds leave less than 2 p.
     pub fn mulm(a: u64, b: u64, p: u64) -> u64 {
-        (a as u128 * b as u128 % p as u128) as u64
+        const LOW: u64 = (1 << 62) - 1;
+        let c = (1 << 62) - p;
+        let x = a as u128 * b as u128;
+        let y = (x >> 62) * c as u128 + (x as u64 & LOW) as u128;
+        let r = (y >> 62) as u64 * c + (y as u64 & LOW);
+        if r >= p { r - p } else { r }
     }
     pub fn addm(a: u64, b: u64, p: u64) -> u64 {
         let s = a + b;
@@ -420,6 +447,9 @@ fn univariate_null(m: &[Vec<Poly>], v: usize) -> Option<Vec<Poly>> {
             xs.push(x);
             ys.push(w);
         }
+        if !spend((r + 1) * bound * bound / 4) {
+            return None;
+        }
         let mut ps: Vec<Vec<u64>> = (0..=r).map(|j| interpolate(&xs, &ys.iter().map(|w| w[j]).collect::<Vec<_>>(), p)).collect();
         let g = ps.iter().fold(vec![], |g, f| gcd_mod(g, f.clone(), p));
         ps = ps.into_iter().map(|f| quo_mod(f, &g, p)).collect();
@@ -468,10 +498,17 @@ fn trim(a: &mut Vec<u64>) {
 }
 fn interpolate(xs: &[u64], ys: &[u64], p: u64) -> Vec<u64> {
     // Newton divided differences.
+    // The points increase and lie close together, so inverses come from a small table:
+    // 1/d = -(p/d) / (p mod d).
     let mut c = ys.to_vec();
+    let far = xs.last().map_or(0, |x| x - xs[0]) as usize;
+    let mut inv = vec![1u64; far + 2];
+    for d in 2..=far as u64 {
+        inv[d as usize] = mulm(p - p / d, inv[(p % d) as usize], p);
+    }
     for j in 1..xs.len() {
         for i in (j..xs.len()).rev() {
-            c[i] = mulm(subm(c[i], c[i - 1], p), invm(subm(xs[i], xs[i - j], p), p), p);
+            c[i] = mulm(subm(c[i], c[i - 1], p), inv[(xs[i] - xs[i - j]) as usize], p);
         }
     }
     let mut r: Vec<u64> = vec![];

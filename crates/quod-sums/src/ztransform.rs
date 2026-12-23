@@ -292,7 +292,8 @@ pub fn ztransform(f: &Expr, n: &Expr, z: &Expr) -> Outcome {
             let mut o = crate::sums::sum(&mul(f, &pow(&u, n)), n, &int(0), &sym("Infinity"));
             let back = |e: &Expr| util::subst(e, &u, &powi(z, -1));
             o.value = o.value.map(|v| back(&v));
-            o.conditions = o.conditions.iter().map(back).collect();
+            // 1/z is never 0
+            o.conditions = o.conditions.iter().filter(|c| !matches!(c.args_of("Unequal"), Some([x, y]) if *x == u && y.is_int(0))).map(back).collect();
             o.notes.retain(|n| !n.contains("u$"));
             if o.conditions.iter().any(|c| c.args_of("Equal").is_some()) {
                 o = Outcome::refused("the terms grow faster than any power of z can shrink them, so the sum diverges for every z");
@@ -342,7 +343,7 @@ fn inverse(f: &Expr, z: &Expr, n: &Expr) -> Result<Outcome, String> {
         if m > 0 {
             c.push(call("UnitStep", &[&k]));
         }
-        return Ok(Outcome::exact(util::product(c), "the exponential series in 1/z was read off term by term"));
+        return Ok(Outcome::exact(util::product(c), "the exponential series in 1/z was read off term by term").when([call("GreaterEqual", &[n, &int(0)])]));
     };
     let d = r.d.degree(0) as usize;
     if r.n.degree(0) as usize > d {

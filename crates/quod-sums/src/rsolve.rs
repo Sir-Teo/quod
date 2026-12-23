@@ -237,6 +237,8 @@ struct Recurrence {
     coef: Vec<RF>,
     rhs: Vec<Expr>,
     init: Vec<(i64, RF)>,
+    /// The equation as written has a[n + lo] as its lowest term.
+    lo: i64,
 }
 fn shift_of(arg: &Expr, n: &Expr) -> Option<i64> {
     sub(arg, n).as_i64()
@@ -262,6 +264,8 @@ fn read(eqs: &Expr, a: &Expr, n: &Expr) -> Result<Recurrence, String> {
         if let Some(i) = Some(l).filter(|l| is_call(l, a)).and_then(|l| l.args()[0].as_i64()) {
             let v = ctx.read(&util::tidy(r), &[n]).filter(|v| !v.has_var(N)).ok_or(format!("the starting value {r} is not something this method can handle"))?;
             init.push((i, v));
+        } else if is_call(l, a) && util::tidy(&l.args()[0]).as_rat().is_some() {
+            return Err(format!("the starting value {l} is not at a whole number"));
         } else if main.replace(sub(l, r)).is_some() {
             return Err("there is more than one recurrence; systems are not supported".into());
         }
@@ -304,7 +308,7 @@ fn read(eqs: &Expr, a: &Expr, n: &Expr) -> Result<Recurrence, String> {
     if coef.iter().all(|c| c.is_zero()) || coef[0].is_zero() || coef.last().unwrap().is_zero() {
         return Err("the recurrence collapses: its first or last coefficient is zero".into());
     }
-    Ok(Recurrence { ctx, coef, rhs, init })
+    Ok(Recurrence { ctx, coef, rhs, init, lo })
 }
 /// Forcing written as polynomial(n) * b^n.
 fn exp_poly(ctx: &mut Ctx, t: &Expr) -> Option<(RF, RF)> {
@@ -347,21 +351,35 @@ fn solve(mut r: Recurrence, a: &Expr, n: &Expr) -> Result<Outcome, String> {
     let j = r.coef.len() - 1;
     if j == 0 {
         let v = div(&util::sum(r.rhs.clone()), &r.ctx.expr(&r.coef[0]));
-        return Ok(Outcome::exact(v, "the equation gives each term directly"));
+        let o = Outcome::exact(v.clone(), "the equation gives each term directly");
+        // given values either agree with the formula or lie before its range
+        let Some((s, _)) = r.init.first().cloned() else { return Ok(o) };
+        let from = s + r.lo.max(0);
+        let mut free = false;
+        for (i, x) in r.init.clone() {
+            let same = values_at(&v, n, &mut r.ctx, i).is_some_and(|w| w == x);
+            if !same && i >= from {
+                return Err(format!("the starting value {a}[{i}] = {} contradicts the equation", r.ctx.expr(&x)));
+            }
+            free |= !same;
+        }
+        let from = if free { from } else { s };
+        let o = o.when([util::call("GreaterEqual", &[n, &int(from)])]);
+        return Ok(if free { o.note(format!("the equation says nothing about the terms before {n} = {from}, so the given ones stay as they are")) } else { o });
     }
     let constant = r.coef.iter().all(|c| !c.has_var(N));
     if constant {
-        if let Some(o) = constant_coefficients(&mut r, a, n)? {
+        if let Some(o) = constant_coefficients(&mut r, n)? {
             return Ok(o);
         }
     }
     if j == 1 {
-        return first_order(&mut r, a, n);
+        return first_order(&mut r, n);
     }
     if !r.rhs.is_empty() {
-        return Err("a recurrence of order 2 or more with changing coefficients is only solved without a forcing term".into());
+        return Err(if constant { "here the forcing term must be a sum of polynomials times powers, such as n 2^n" } else { "a recurrence of order 2 or more with changing coefficients is only solved without a forcing term" }.into());
     }
-    higher_order(&mut r, a, n)
+    higher_order(&mut r, n)
 }
 /// Starting values as consecutive terms, or None if there are none.
 fn starts(r: &Recurrence, j: usize) -> Result<Option<(i64, Vec<RF>)>, String> {
@@ -374,9 +392,8 @@ fn starts(r: &Recurrence, j: usize) -> Result<Option<(i64, Vec<RF>)>, String> {
     }
     Ok(Some((s, r.init.iter().map(|x| x.1.clone()).collect())))
 }
-fn constant_coefficients(r: &mut Recurrence, a: &Expr, n: &Expr) -> Result<Option<Outcome>, String> {
+fn constant_coefficients(r: &mut Recurrence, n: &Expr) -> Result<Option<Outcome>, String> {
     let j = r.coef.len() - 1;
-    let nv0 = r.ctx.vars.len();
     let mut forcing: Vec<(RF, RF)> = vec![];
     for t in r.rhs.clone() {
         let Some((c, b)) = exp_poly(&mut r.ctx, &t) else { return Ok(None) };
@@ -385,7 +402,6 @@ fn constant_coefficients(r: &mut Recurrence, a: &Expr, n: &Expr) -> Result<Optio
             None => forcing.push((c, b)),
         }
     }
-    let _ = nv0;
     forcing.retain(|f| !f.0.is_zero());
     if forcing.iter().any(|f| f.1.is_zero()) {
         return Err("the forcing term contains 0^n".into());
@@ -485,7 +501,6 @@ fn constant_coefficients(r: &mut Recurrence, a: &Expr, n: &Expr) -> Result<Optio
     let mut c2 = r.ctx.clone();
     c2.vars.push(x);
     out = out.note(format!("characteristic polynomial in {name}: {}", c2.factored(&own.primitive().1)));
-    let _ = a;
     Ok(Some(out))
 }
 fn cos_to_sin(e: &Expr) -> Expr {
@@ -514,8 +529,7 @@ fn shift_solution(sol: &CFinite, p: &[RF], s: i64, nv: usize) -> Option<CFinite>
     }
     CFinite::new(p, &v, nv)
 }
-fn first_order(r: &mut Recurrence, a: &Expr, n: &Expr) -> Result<Outcome, String> {
-    let nv = r.ctx.vars.len();
+fn first_order(r: &mut Recurrence, n: &Expr) -> Result<Outcome, String> {
     let ratio = r.coef[0].neg().div(&r.coef[1]).ok_or("the leading coefficient is zero")?;
     let h = Fac::from_rf(&ratio);
     let bad = h.f.iter().filter_map(|(q, _)| crate::rf::max_int_root(q, N)).max();
@@ -581,11 +595,10 @@ fn first_order(r: &mut Recurrence, a: &Expr, n: &Expr) -> Result<Outcome, String
             v = w;
         }
     }
-    let _ = (a, nv);
     let o = Outcome::exact(e, "variation of constants turns a first-order recurrence into one sum");
     Ok(if closed { o } else { o.note("the remaining sum has no closed form of hypergeometric type, so it is left as a sum") }.when(when))
 }
-fn higher_order(r: &mut Recurrence, a: &Expr, n: &Expr) -> Result<Outcome, String> {
+fn higher_order(r: &mut Recurrence, n: &Expr) -> Result<Outcome, String> {
     let nv = r.ctx.vars.len();
     let j = r.coef.len() - 1;
     let d = r.coef.iter().fold(Poly::one(), |d, c| d.mul(&c.d.div_exact(&crate::rf::gcd(&d, &c.d)).unwrap()));
@@ -631,7 +644,6 @@ fn higher_order(r: &mut Recurrence, a: &Expr, n: &Expr) -> Result<Outcome, Strin
         return Err("solutions of hypergeometric type exist, but this one with these starting values is not a combination of them".into());
     }
     let e = util::sum(forms.iter().zip(&c).map(|(f, c)| mul(&r.ctx.expr(c), f)).collect());
-    let _ = a;
     Ok(Outcome::exact(e, why).when(when))
 }
 
@@ -733,7 +745,6 @@ fn divide_and_conquer(eqs: &Expr, a: &Expr, n: &Expr) -> Option<Outcome> {
     });
     let b = Expr::sym("b$");
     let m = Expr::sym("m$");
-    let size = pow(&Expr::rat(q.clone()), &m);
     let logn = div(&util::call("Log", &[n]), &util::call("Log", &[&Expr::rat(q.clone())]));
     let exact = start.and_then(|v| {
         // f(q^m): write n^s as (q^s)^m and Log[n] as m Log[q]
@@ -773,11 +784,10 @@ fn divide_and_conquer(eqs: &Expr, a: &Expr, n: &Expr) -> Option<Outcome> {
         }
         o.value.map(|v| back(&v, &m, n, &q, &logn))
     });
-    let _ = size;
     let thm = format!("by the master theorem the solution grows like {growth}: {case}");
     Some(match exact {
-        Some(e) => Outcome::exact(e, format!("exact when {n} is a power of {q}: the recurrence is then linear in the exponent")).when([util::call("Element", &[&logn, &util::sym("Integers")])]).note(thm),
-        None => Outcome::exact(growth, thm),
+        Some(e) => Outcome::exact(e, format!("exact when {n} is a power of {q}: the recurrence is then linear in the exponent")).when([util::call("Element", &[&logn, &util::sym("Integers")]), util::call("GreaterEqual", &[n, &int(1)])]).note(thm),
+        None => Outcome::exact(growth, thm).note("this assumes positive starting values, as in counting the steps of an algorithm"),
     })
 }
 /// k with q^k = p, for rational k with a small denominator.

@@ -190,7 +190,7 @@ fn ahead(o: Outcome, v: &[Rat]) -> Outcome {
     if v.is_empty() { o } else { o.note(format!("if the guess is right, the next terms are {}", show(v))) }
 }
 fn search(data: &[Rat], first: i64, n: &Expr) -> Outcome {
-    let mut ctx = Ctx::new(&[n]);
+    let ctx = Ctx::new(&[n]);
     let end = first + data.len() as i64;
     if let Some((f, used)) = rational(data, first) {
         let next: Vec<Rat> = (0..3).map_while(|i| f.at(0, &Rat::from(end + i)).and_then(|x| x.constant())).collect();
@@ -252,7 +252,6 @@ fn search(data: &[Rat], first: i64, n: &Expr) -> Outcome {
     let a = util::sym("a");
     let mut eqs = vec![eqn.clone()];
     eqs.extend(data[..r].iter().enumerate().map(|(i, v)| Expr::call("Equal", vec![Expr::apply(a.clone(), vec![int(first + i as i64)]), Expr::rat(v.clone())])));
-    let _ = ctx.index(n);
     let f = Expr::call("Function", vec![Expr::list(vec![a, n.clone()]), Expr::list(eqs)]);
     let mut o = finish(Expr::apply(Expr::call("DifferenceRoot", vec![f]), vec![n.clone()]));
     o.notes.push("no closed form with powers and factorials satisfies this recurrence and the data".into());

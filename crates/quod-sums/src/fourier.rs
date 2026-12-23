@@ -28,8 +28,8 @@ struct Work {
     /// Finished parts: impulses and table entries.
     extra: Vec<Expr>,
     conds: Vec<Expr>,
-    /// Real poles of single terms.
-    poles: Vec<Expr>,
+    /// Real poles of single terms, with their order.
+    poles: Vec<(Expr, i64)>,
 }
 fn factors(e: &Expr) -> Vec<Expr> {
     e.args_of("Times").map_or(vec![e.clone()], |v| v.to_vec())
@@ -187,7 +187,7 @@ impl Work {
                 // principal value: integral of e^(i w t)/(t+a)^m = i Pi Sign[w] (i w)^(m-1)/(m-1)! e^(-i a w)
                 let k = Cx::i().powi(m).unwrap().mul(&Cx::real(w.powi(m - 1).unwrap().mul(&c).mul(&Rat::from(Int::factorial(m as u64 - 1)).recip().into())));
                 self.push(half_pi(), call("Sign", &[&we]), k.mul(&x.c), a.neg().mul(&w));
-                self.poles.push(self.ctx.expr(&a.neg()));
+                self.poles.push((self.ctx.expr(&a.neg()), m));
                 continue;
             }
             if q.q.degree(tv) != 2 {
@@ -294,16 +294,21 @@ impl Work {
         }
         // rational factor times waves
         let tv = self.ctx.index(t);
-        let (mut r, mut o) = (RF::from(1), vec![]);
+        let (mut r, mut o) = (Cx::int(1), vec![]);
         for f in &fs {
-            match self.ctx.read(f, &[t]) {
+            match self.ctx.read(f, &[t]).map(Cx::real).or_else(|| complex(&mut self.ctx, f, t)) {
                 Some(q) => r = r.mul(&q),
                 None => o.push(f.clone()),
             }
         }
-        if r.d.has_var(tv) {
+        if r.re.d.has_var(tv) || r.im.d.has_var(tv) {
             let q = quasi(&mut self.ctx, &util::product(o), t).ok_or(format!("no rule transforms {x}"))?;
-            return q.iter().try_for_each(|y| self.rational(&r, y, tv));
+            for y in &q {
+                for (r, i) in [(&r.re, Cx::int(1)), (&r.im, Cx::i())].into_iter().filter(|r| !r.0.is_zero()) {
+                    self.rational(r, &ExpTerm { c: y.c.mul(&i), ..y.clone() }, tv)?;
+                }
+            }
+            return Ok(());
         }
         if let Some(v) = self.table(x, t) {
             self.extra.push(v);
@@ -314,7 +319,7 @@ impl Work {
         q.iter().try_for_each(|y| self.segment(&whole, y))
     }
     fn run(&mut self, f: &Expr, t: &Expr) -> Result<(), String> {
-        let tidy = util::tidy(f);
+        let tidy = util::tidy(&crate::laplace::standard(f, t));
         // terms without cuts keep the whole line, so that impulses and tables apply
         for x in terms(&tidy) {
             let special = x.any(&mut |y| y.args_of("Power").is_some_and(|p| p[0] == call("Abs", &[t]) && !p[1].contains(t)));
@@ -372,6 +377,11 @@ impl Work {
         }
         neat(&util::sum(out))
     }
+}
+/// A rational function of t with I in it, as real and imaginary parts.
+fn complex(ctx: &mut Ctx, f: &Expr, t: &Expr) -> Option<Cx> {
+    let plain = !f.any(&mut |x| x.contains(t) && x != t && !matches!(x.head_name(), Some("Plus" | "Times" | "Power")));
+    if plain { crate::quasi::constant(ctx, f) } else { None }
 }
 /// Gather square roots of 2 and Pi in one of the usual forms, such as Sqrt[2/Pi].
 fn neat(x: &Expr) -> Expr {
@@ -525,12 +535,16 @@ pub fn fourier(f: &Expr, t: &Expr, w: &Expr) -> Outcome {
         Some(Err(e)) => return Outcome::refused(e).read(read),
         Some(Ok(x)) => x,
     };
+    // does the function die out at both ends?
+    let env = samples(f, &[t]);
+    let size = |x: f64| num::eval(f, &[&env[..], &[(t.clone(), C::re(x))]].concat()).map(|v| v.abs());
+    let decays = [1.1e4, -1.1e4].iter().all(|x| size(*x).is_some_and(|v| v < 0.05));
+    let spread = has_impulse(&v) || !decays && size(1.1e4).is_some() && size(-1.1e4).is_some();
     let mut o = Outcome::exact(v.clone(), "each piece was integrated by an exact rule").note("convention: f = 1/Sqrt[2 Pi] times the integral of F E^(-I w t) recovers the function");
-    if has_impulse(&v) {
+    if spread {
         o.reason = "each piece was integrated by an exact rule, in the sense of distributions where the function does not decay".into();
     }
     // poles of single terms may cancel in the whole function
-    let env = samples(f, &[t]);
     let real = |p: &Expr| {
         let at = |h: f64| {
             let x = num::eval(p, &env)?.0 + h;
@@ -538,15 +552,20 @@ pub fn fourier(f: &Expr, t: &Expr, w: &Expr) -> Outcome {
         };
         !at(1e-3).zip(at(1e-4)).is_some_and(|(a, b)| b < 2.0 * a + 1.0)
     };
-    let principal = poles.iter().any(real);
+    let hit: Vec<i64> = poles.iter().filter(|p| real(&p.0)).map(|p| p.1).collect();
+    let principal = !hit.is_empty();
     match check(f, &v, t, w, &conds, principal) {
+        Some(true) if spread => o = o.note("cross-check: this integral does not converge by itself; numerical integration with the ends averaged out agrees away from any impulses"),
+        Some(true) if principal => o = o.note("cross-check: numerical integration along paths just above and below the pole, averaged, gives the same value"),
         Some(true) => o = o.note("cross-check: integrating numerically gives the same value"),
         Some(false) => return Outcome::refused("internal check failed: numerical integration disagrees with the rule-based result").read(read),
         None => {}
     }
     let mut seen: Vec<Expr> = vec![];
     conds.into_iter().for_each(|c| if !seen.contains(&c) { seen.push(c) });
-    if principal {
+    if hit.iter().any(|m| *m > 1) {
+        o = o.note("the function has a multiple pole on the real line, where its integral is infinite; the answer is the finite part, a distribution");
+    } else if principal {
         o = o.note("the function has a pole on the real line; the integral is taken as a principal value there");
     }
     o.when(seen).read(read)
@@ -752,6 +771,7 @@ fn series(f: &Expr, t: &Expr, lo: &Expr, hi: &Expr, n: &Expr) -> Result<FourierS
     };
     // whole n where some exponent vanishes
     let mut odd: Vec<i64> = vec![];
+    let mut conditions = c.conditions.clone();
     for (_, _, x, _) in &parts {
         if x.l.re.is_zero() {
             if let Some(q) = x.l.im.div(&om) {
@@ -763,6 +783,13 @@ fn series(f: &Expr, t: &Expr, lo: &Expr, hi: &Expr, n: &Expr) -> Result<FourierS
                         }
                         if !odd.contains(&q) {
                             odd.push(q);
+                        }
+                    }
+                    None => {
+                        let e = ctx.expr(&if q.n.lead().is_some_and(|t| t.1.is_neg()) { q.neg() } else { q });
+                        let c = Expr::call("NotElement", vec![e.clone(), sym("Integers")]);
+                        if !e.variables().is_empty() && !conditions.contains(&c) {
+                            conditions.push(c);
                         }
                     }
                     _ => {}
@@ -786,7 +813,7 @@ fn series(f: &Expr, t: &Expr, lo: &Expr, hi: &Expr, n: &Expr) -> Result<FourierS
             jumps.push((r.lo.clone().unwrap(), util::tidy(&util::expand(&mul(&add(&x, &y), &Expr::frac(1, 2))))));
         }
     }
-    let s = FourierSeries { t: t.clone(), n: n.clone(), omega, a0, a, b, special, jumps, conditions: c.conditions };
+    let s = FourierSeries { t: t.clone(), n: n.clone(), omega, a0, a, b, special, jumps, conditions };
     // numerical check of the first coefficients
     let env = samples(&Expr::list(vec![f.clone(), lo.clone(), hi.clone()]), &[t]);
     let v = |e: &Expr| num::eval(e, &env).ok_or("a coefficient could not be evaluated".to_string());
@@ -815,7 +842,10 @@ pub fn fourier_series_outcome(f: &Expr, t: &Expr, lo: &Expr, hi: &Expr, n: &Expr
         Err(e) => Outcome::refused(e),
         Ok(s) => {
             let mut o = Outcome::exact(s.expr(), "the coefficients were integrated exactly, and the function is smooth between finitely many points, so its series converges (Dirichlet)")
-                .note(format!("a_0 = {}, a_{n} = {}, b_{n} = {}", s.a0, s.a, s.b))
+                .note(format!("a_0 = {}, a_{n} = {}, b_{n} = {}{}", s.a0, s.a, s.b, match &s.special[..] {
+                    [] => String::new(),
+                    v => format!(" except {}", v.iter().map(|(k, a, b)| format!("a_{k} = {a}, b_{k} = {b}")).collect::<Vec<_>>().join(", ")),
+                }))
                 .note("cross-check: the first coefficients agree with numerical integration");
             if s.jumps.is_empty() {
                 o = o.note("the periodic function has no jumps, so the series equals it everywhere");

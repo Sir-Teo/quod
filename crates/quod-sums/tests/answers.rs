@@ -2,7 +2,7 @@
 //! independently of this crate: finite sums added term by term, series summed, transforms
 //! integrated, recurrences and differential equations substituted back. The rest are refusals
 //! (57) and answers without an automatic comparison, such as impulses, growth rates and
-//! verdicts, which were read by hand.
+//! verdicts, which were read by hand. A later review completed the conditions of 45 rows.
 //! Columns: call, status, value, conditions.
 use quod_expr::parse;
 
