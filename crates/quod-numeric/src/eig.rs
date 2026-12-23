@@ -5,7 +5,7 @@
 //! conjugate). Singular values: QR followed by one-sided Jacobi (Drmac & Veselic 2008), which
 //! keeps small singular values accurate, and implicit QR steps for large matrices. See Golub & Van Loan, chapters 7 and 8.
 use crate::dense::*;
-use crate::{no, Kind, Status, R};
+use crate::{no, step, Kind, Status, R};
 
 const EPS: f64 = f64::EPSILON;
 
@@ -50,6 +50,7 @@ fn sym(a: &Mat, vecs: bool) -> R<(Vec<f64>, Mat)> {
     let (mut d, mut e) = (vec![0.0; n], vec![0.0; n]);
     let mut hs = vec![];
     for k in 0..n {
+        step(4 * (n - k) * (n - k))?;
         d[k] = a[(k, k)];
         if k + 1 == n {
             break;
@@ -114,6 +115,7 @@ fn ql(d: &mut [f64], e: &mut [f64], z: &mut Mat) -> R<()> {
             if it > 80 {
                 return stuck();
             }
+            step(if vecs { 6 * n * (m - l) } else { 20 * (m - l) })?;
             let g = (d[l + 1] - d[l]) / (2.0 * e[l]);
             let mut g = d[m] - d[l] + e[l] / (g + g.hypot(1.0).copysign(g));
             let (mut s, mut c, mut p) = (1.0, 1.0, 0.0);
@@ -160,6 +162,7 @@ fn reduce<T: Field>(a: &Dense<T>, all: bool) -> R<(Dense<T>, Dense<T>)> {
     let n = a.rows();
     let (mut h, mut q) = (a.clone(), Dense::<T>::eye(if all { n } else { 0 }));
     for k in 0..n.saturating_sub(2) {
+        step(4 * n * (n - k))?;
         let (v, t, beta) = house((k + 1..n).map(|i| h[(i, k)]).collect());
         if t == T::default() {
             continue;
@@ -245,6 +248,7 @@ fn iterate(a: &Mat, all: bool) -> R<(Mat, Mat)> {
         }
     };
     while hi > 0 {
+        step(8 * n * n)?;
         let e = hi as usize;
         let l = deflate(&mut h, e, scale);
         if l == e {
@@ -334,6 +338,7 @@ pub fn schur(a: &CMat) -> R<(CMat, CMat)> {
     let scale = h.max_abs();
     let (mut hi, mut it) = (n - 1, 0);
     while hi > 0 {
+        step(32 * n * n)?;
         let l = deflate(&mut h, hi, scale);
         if l == hi {
             hi -= 1;
@@ -573,6 +578,7 @@ pub fn svd(a: &Mat) -> R<Svd> {
     let mut clean = false;
     for _ in 0..60 {
         clean = true;
+        step(3 * n * n * n)?;
         let mut sq: Vec<f64> = (0..n).map(|i| dot(r.row(i), r.row(i))).collect();
         for p in 0..n {
             for q in p + 1..n {
@@ -643,10 +649,11 @@ struct Two {
     left: Vec<(Vec<f64>, f64)>,
     right: Vec<(Vec<f64>, f64)>,
 }
-fn two_diagonals(mut r: Mat) -> Two {
+fn two_diagonals(mut r: Mat) -> R<Two> {
     let n = r.rows();
     let mut b = Two { d: vec![], e: vec![], left: vec![], right: vec![] };
     for k in 0..n {
+        step(8 * (n - k) * (n - k))?;
         let (v, t, beta) = house((k..n).map(|i| r[(i, k)]).collect());
         b.d.push(beta);
         let mut w = vec![0.0; n - k - 1];
@@ -670,7 +677,7 @@ fn two_diagonals(mut r: Mat) -> Two {
         }
         b.right.push((v, t));
     }
-    b
+    Ok(b)
 }
 /// The product of these reflections, the first of which begins at row `from`, transposed.
 fn reflections(n: usize, from: usize, hs: &[(Vec<f64>, f64)]) -> Mat {
@@ -732,6 +739,7 @@ fn diagonal(s: &mut [f64], e: &mut Vec<f64>, u: &mut Mat, v: &mut Mat) -> R<()> 
         if it > 80 {
             return stuck();
         }
+        step(12 * (u.cols() + v.cols() + 2) * (p - k))?;
         let size = (k..p).fold(0.0f64, |m, i| m.max(s[i].abs()).max(e[i].abs()));
         if let Some(z) = (k..p).rev().find(|i| s[*i].abs() <= EPS * size * 1e-3) {
             // One of them is 0: what stands beside it can be turned away.
@@ -794,7 +802,7 @@ pub fn singular_values(a: &Mat) -> R<Vec<f64>> {
         return singular_values(&a.transpose());
     }
     let sc = even(a);
-    let Two { d: mut s, mut e, .. } = two_diagonals(a.scale(sc).qr(false)?.r());
+    let Two { d: mut s, mut e, .. } = two_diagonals(a.scale(sc).qr(false)?.r())?;
     let none = || Mat::zeros(0, 0);
     diagonal(&mut s, &mut e, &mut none(), &mut none())?;
     s.sort_by(|x, y| y.total_cmp(x));
@@ -804,7 +812,7 @@ pub fn singular_values(a: &Mat) -> R<Vec<f64>> {
 fn svd_large(a: &Mat) -> R<Svd> {
     let (n, sc) = (a.cols(), even(a));
     let qr = a.scale(sc).qr(false)?;
-    let Two { d: mut s, mut e, left, right } = two_diagonals(qr.r());
+    let Two { d: mut s, mut e, left, right } = two_diagonals(qr.r())?;
     // Singular vectors stand in the rows of both.
     let (mut u, mut v) = (reflections(n, 0, &left), reflections(n, 1, &right));
     diagonal(&mut s, &mut e, &mut u, &mut v)?;

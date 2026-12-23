@@ -98,6 +98,10 @@ pub type R<T> = Result<T, Refusal>;
 pub(crate) fn no<T>(kind: Kind, why: impl Into<String>) -> R<T> {
     Err(Refusal { kind, why: why.into() })
 }
+/// Before a step of a long computation, with how many operations on numbers it takes: an error if nobody waits any more.
+pub(crate) fn step(operations: usize) -> R<()> {
+    if quod_num::work::spend(operations as u64 / 8) { Ok(()) } else { no(Kind::Budget, "This computation was stopped") }
+}
 pub(crate) fn bad<T>(why: impl Into<String>) -> R<T> {
     no(Kind::BadInput, why)
 }
