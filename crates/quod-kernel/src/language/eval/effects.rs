@@ -92,6 +92,7 @@ impl Kernel {
     }
     /// Variables that `e` assigns, if it runs, depend on `p` from now on.
     pub(super) fn mark(&mut self, e: &Expr, p: &Prov) {
+        let p = &p.firm();
         let mut names = vec![];
         self.effects(e, Some(&mut names));
         names.sort_by_key(|s| (s.id(), s.serial()));

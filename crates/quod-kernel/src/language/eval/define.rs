@@ -73,7 +73,10 @@ impl Kernel {
         let prov = match prov.is_none() {
             true => prov,
             // Conditions may mention the pattern variables.
-            false => prov.whole().conds().iter().fold(prov.whole().unconditional(), |p, c| p.and(&Prov::cond(lower::bind(&c.pred, &names), c.why))),
+            false => prov.whole().conds().iter().fold(prov.whole().unconditional(), |p, c| {
+                let q = Prov::cond(lower::bind(&c.pred, &names), c.why);
+                p.and(&c.call.as_ref().map_or(q.clone(), |f| q.open(&lower::bind(f, &names))))
+            }),
         };
         let impure = prog.impure || cond.is_some();
         let rule = Arc::new(Rule { simple: prog.simple(), age: self.defs.version(), prog: Arc::new(prog), lhs, rhs, cond, slots, prov });

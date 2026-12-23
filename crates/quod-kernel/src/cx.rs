@@ -78,7 +78,7 @@ impl State {
         match self.facts.decide(&pred) {
             Truth::Yes(f) => self.rely(f.used()),
             Truth::No(_) => return Err(Stop::Invalid(pred)),
-            Truth::Unknown => self.todo.push(Cond { pred, why: Why::Rewrite }),
+            Truth::Unknown => self.todo.push(Cond::new(pred, Why::Rewrite)),
         }
         Ok(())
     }
@@ -178,10 +178,11 @@ impl<'k> Cx<'k> {
     pub fn is_built_in(&self, s: Sym) -> bool {
         quod_expr::is_constant_sym(s) || self.st().reg.as_ref().is_some_and(|r| r.get(s).is_some())
     }
-    /// A name that the user has given no value: nothing is known about it, not even that it has no parts. It may stand for
-    /// a list, so a function that looks at the parts of its argument leaves such a call as it is.
+    /// A name that the user has given no value, or an `If` that could not be decided: nothing is known about it, not even
+    /// that it has no parts. It may stand for a list, so a function that looks at the parts of its argument leaves such a
+    /// call as it is.
     pub fn is_open(&self, e: &Expr) -> bool {
-        e.as_sym().is_some_and(|s| !self.is_built_in(s))
+        e.as_sym().is_some_and(|s| !self.is_built_in(s)) || e.head_sym() == Some(sym::IF)
     }
     /// Charge work. One unit is about one 64-bit multiplication.
     pub fn spend(&self, n: u64) -> R<()> {

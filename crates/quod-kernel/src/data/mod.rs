@@ -1,6 +1,6 @@
 //! Lists, and functions that are given other functions. Strings and associations belong here too.
 use crate::prov::{guard, Basis::*, Val};
-use crate::registry::{f, later, Function, Out, Package, Resume};
+use crate::registry::{attr::*, f, later, Function, Out, Package, Resume};
 use crate::{Cx, Kind, Stop};
 use quod_expr::Expr;
 
@@ -12,7 +12,7 @@ const FUNCTIONS: &[Function] = &[
     later("AppendTo", "AppendTo[l, e] puts e at the end of l"),
     later("PrependTo", "PrependTo[l, e] puts e in front of l"),
     f("List", "{a, b, ...} is a list"),
-    f("Length", "the number of elements").args(1, 1).run(Exact, |cx, a| Ok(if cx.is_open(&a[0]) { Out::Same } else { Out::Done(Expr::from(a[0].len() as i64)) })),
+    f("Length", "the number of elements").args(1, 1).parts(length),
     f("Range", "{1, ..., n}").args(1, 1).run(Exact, |cx, a| match a[0].as_i64() {
         Some(n) => {
             let _room = cx.reserve((n.max(0) as u64).saturating_mul(8))?;
@@ -23,7 +23,7 @@ const FUNCTIONS: &[Function] = &[
     }),
     f("Part", "e[[i]]").args(1, usize::MAX).parts(part),
     f("Map", "Map[f, e] applies f to each element").args(2, 2).parts(map),
-    f("Nest", "Nest[f, x, n] applies f n times").args(3, 3).run(Exact, |cx, a| match a[2].as_i64() {
+    f("Nest", "Nest[f, x, n] applies f n times").attrs(GENERIC).args(3, 3).run(Exact, |cx, a| match a[2].as_i64() {
         Some(n) if n < 0 => cx.refuse(Kind::Input, format!("Nest cannot apply a function {n} times")),
         Some(n) => nest(cx, a[0].clone(), a[1].clone(), n),
         None => Ok(Out::Same),
@@ -39,6 +39,14 @@ const FUNCTIONS: &[Function] = &[
     }).examples(&[("Fold[Plus,0,{1,2,3}]", "6")]),
 ];
 
+fn length(cx: &mut Cx, a: &[Val]) -> R {
+    let (e, p) = (a[0].expr(), a[0].prov());
+    if cx.is_open(e) {
+        return Ok(Out::Same);
+    }
+    // The elements of a list do not matter.
+    Ok(Out::Eval(guard(Expr::from(e.len() as i64), p.level().firm())))
+}
 fn part(cx: &mut Cx, a: &[Val]) -> R {
     let (mut e, mut p) = (a[0].expr().clone(), a[0].prov().clone());
     for i in &a[1..] {
@@ -68,6 +76,9 @@ struct Nest(Expr, i64);
 impl Resume for Nest {
     fn resume(self: Box<Self>, cx: &mut Cx, v: Expr) -> R {
         nest(cx, self.0, v, self.1 - 1)
+    }
+    fn looks(&self) -> bool {
+        false
     }
 }
 fn nest(_: &mut Cx, f: Expr, x: Expr, n: i64) -> R {

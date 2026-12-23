@@ -9,6 +9,7 @@ use crate::prov::{guard, Basis::*, Prov, Val};
 use crate::registry::{attr::*, f, later, Function, Out, Package};
 use crate::{Cx, Kind, Stop};
 use quod_expr::{flag, sym, Expr};
+use quod_num::work;
 
 type R = Result<Out, Stop>;
 const NAMES: u32 = HOLD_ALL;
@@ -55,9 +56,9 @@ const FUNCTIONS: &[Function] = &[
     f("And", "a && b").attrs(HOLD_ALL).core(),
     f("Or", "a || b").attrs(HOLD_ALL).core(),
     f("SameQ", "a === b").run(Exact, |_, a| Ok(Out::Done(Expr::bool(a.windows(2).all(|w| w[0] == w[1]))))),
-    f("Throw", "Throw[v] gives v to the nearest Catch").attrs(ACTS).args(1, 1).run(Exact, |_, a| Err(Stop::Throw(a[0].clone()))),
-    f("Return", "Return[v] leaves a definition").attrs(ACTS).args(0, 1).run(Exact, |_, a| Err(Stop::Return(a.first().cloned().unwrap_or_default()))),
-    f("ReleaseHold", "evaluates what is held").args(1, 1).run(Exact, |_, a| Ok(Out::Eval(match a[0].args_if(sym::HOLD) {
+    f("Throw", "Throw[v] gives v to the nearest Catch").attrs(ACTS | GENERIC).args(1, 1).run(Exact, |_, a| Err(Stop::Throw(a[0].clone()))),
+    f("Return", "Return[v] leaves a definition").attrs(ACTS | GENERIC).args(0, 1).run(Exact, |_, a| Err(Stop::Return(a.first().cloned().unwrap_or_default()))),
+    f("ReleaseHold", "evaluates what is held").attrs(GENERIC).args(1, 1).run(Exact, |_, a| Ok(Out::Eval(match a[0].args_if(sym::HOLD) {
         Some([x]) => x.clone(),
         Some(v) => Expr::of(sym::SEQUENCE, v.to_vec()),
         None => a[0].clone(),
@@ -80,7 +81,11 @@ fn replace(cx: &mut Cx, a: &[Val]) -> R {
         return cx.refuse(Kind::Unsupported, "Rules with patterns are not part of the new kernel yet");
     }
     fn go(e: &Expr, rules: &[&Expr]) -> Expr {
-        e.rebuild_with(&|e| rules.iter().find(|r| r.args()[0] == *e).map(|r| r.args()[1].clone()), &mut |e| e)
+        let known = |e: &Expr| {
+            work::spend(rules.len() as u64);
+            rules.iter().find(|r| r.args()[0] == *e).map(|r| r.args()[1].clone())
+        };
+        e.rebuild_with(&known, &mut |e| e)
     }
     // A condition says which values the names in it may have. Replacing a name, or `f[1]` for an unknown `f`, says more
     // about them, and the condition is read again. Replacing 0 by 3 changes the value and says nothing about names.
@@ -93,7 +98,12 @@ fn replace(cx: &mut Cx, a: &[Val]) -> R {
             return guard(Expr::list(v), p.level());
         }
         let w = p.whole();
-        let q = w.conds().iter().fold(w.unconditional(), |q, c| q.and(&Prov::cond(go(&c.pred, meaning), c.why)));
+        let q = w.conds().iter().fold(w.unconditional(), |q, c| {
+            let p = Prov::cond(go(&c.pred, meaning), c.why);
+            // To replace a call is to look at it.
+            let call = c.call.as_ref().filter(|f| !rules.iter().any(|r| r.args()[0].any(&mut |t| t == *f)));
+            q.and(&call.map_or(p.clone(), |f| p.open(&go(f, rules))))
+        });
         guard(go(e, rules), q.and(rp))
     }
     Ok(Out::Eval(deep(a[0].expr(), a[0].prov(), &rules, &meaning, &a[1].prov().whole())))

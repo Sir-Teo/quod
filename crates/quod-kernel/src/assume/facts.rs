@@ -156,7 +156,7 @@ impl Assumptions {
         while let Some(p) = todo.pop() {
             match p.args_if(sym::AND).or(p.args_if(sym::LIST)) {
                 Some(v) => todo.extend(v.iter().cloned()),
-                None => a.list.push(Cond { pred: p, why: Why::Assumed }),
+                None => a.list.push(Cond::new(p, Why::Assumed)),
             }
         }
         a
@@ -254,7 +254,7 @@ impl Assumptions {
                 self.told(e, &mut r, look);
                 if !r.real && !self.is_complex(*s) {
                     r.real = true;
-                    let c = Cond { pred: Expr::fn2(sym::ELEMENT, e.clone(), Expr::symbol(sym::REALS)), why: Why::Default };
+                    let c = Cond::new(Expr::fn2(sym::ELEMENT, e.clone(), Expr::symbol(sym::REALS)), Why::Default);
                     if !look.used.contains(&c) {
                         look.used.push(c);
                     }

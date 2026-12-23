@@ -27,6 +27,14 @@ pub enum Why {
 pub struct Cond {
     pub pred: Expr,
     pub why: Why,
+    /// The call that stands for itself because of this: `f[a]`, where nobody knows whether `a > 3`. As long as nothing
+    /// looks at the call, nothing depends on the condition, and screens do not show it. See `Prov::firm`.
+    pub(crate) call: Option<Expr>,
+}
+impl Cond {
+    pub fn new(pred: Expr, why: Why) -> Cond {
+        Cond { pred, why, call: None }
+    }
 }
 /// How well supported a value is, weakest first. A combined value is as good as its weakest part.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
@@ -102,7 +110,7 @@ impl Prov {
         self.0.is_none()
     }
     pub fn cond(pred: Expr, why: Why) -> Prov {
-        Prov::of(Data { conds: vec![Cond { pred, why }], ..PLAIN })
+        Prov::of(Data { conds: vec![Cond::new(pred, why)], ..PLAIN })
     }
     pub fn basis_of(basis: Basis) -> Prov {
         Prov::of(Data { basis, ..PLAIN })
@@ -147,6 +155,10 @@ impl Prov {
         let mut r = parts.get(k).cloned().unwrap_or_default();
         r.join(&Prov::of(d.flat()));
         r
+    }
+    /// What element `k` depends on apart from `level`.
+    pub(crate) fn own(&self, k: usize) -> Prov {
+        self.0.as_ref().and_then(|d| d.parts.as_ref()?.get(k).cloned()).unwrap_or_default()
     }
     /// What the list depends on as a list, its length for instance, and not because of one of its elements.
     pub(crate) fn level(&self) -> Prov {
@@ -232,12 +244,34 @@ impl Prov {
     pub fn is_partial(&self) -> bool {
         self.0.as_ref().is_some_and(|d| d.partial)
     }
-    /// Take out the conditions for which `f` holds.
+    /// The same conditions, which only say why `call` could not be evaluated.
+    pub(crate) fn open(self, call: &Expr) -> Prov {
+        let Some(d) = &self.0 else { return self };
+        let conds = d.conds.iter().map(|c| Cond { call: Some(call.clone()), ..c.clone() }).collect();
+        Prov::of(Data { conds, ..(**d).clone() })
+    }
+    /// For what follows from looking at the value: which conditions a call was left open for matters now.
+    pub(crate) fn firm(&self) -> Prov {
+        fn any(p: &Prov) -> bool {
+            p.0.as_ref().is_some_and(|d| d.conds.iter().any(|c| c.call.is_some()) || d.parts.as_ref().is_some_and(|v| v.iter().any(any)))
+        }
+        self.charge();
+        if !any(self) {
+            return self.clone();
+        }
+        let d = self.0.as_ref().unwrap();
+        let mut seen = HashSet::new();
+        let conds = d.conds.iter().map(|c| Cond::new(c.pred.clone(), c.why)).filter(|c| seen.insert(c.clone())).collect();
+        let parts = d.parts.as_ref().map(|v| v.iter().map(Prov::firm).collect());
+        Prov::of(Data { conds, parts, ..(**d).clone() })
+    }
+    /// Take out the conditions for which `f` holds. Those of open calls are not needed inside a function: the calls are
+    /// evaluated again there.
     pub(crate) fn split(self, f: &dyn Fn(&Expr) -> bool) -> (Vec<Expr>, Prov) {
         self.charge();
         let Some(d) = self.0.as_ref().filter(|d| d.conds.iter().any(|c| f(&c.pred))) else { return (vec![], self) };
         let (out, conds): (Vec<Cond>, Vec<Cond>) = d.conds.iter().cloned().partition(|c| f(&c.pred));
-        (out.into_iter().map(|c| c.pred).collect(), Prov::of(Data { conds, ..(**d).clone() }))
+        (out.into_iter().filter(|c| c.call.is_none()).map(|c| c.pred).collect(), Prov::of(Data { conds, ..(**d).clone() }))
     }
     /// The same without the conditions, which the evaluator is about to look at again.
     pub(crate) fn unconditional(&self) -> Prov {

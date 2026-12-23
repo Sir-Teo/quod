@@ -23,6 +23,10 @@ pub mod attr {
     pub const LISTABLE: u32 = 64;
     pub const ONE_IDENTITY: u32 = 128;
     pub const NUMERIC: u32 = 256;
+    /// What the arguments are, or the elements of a list among them, is not looked at: they are moved or passed on.
+    /// Without this, or `NUMERIC`, a result says what it takes for granted about calls in the arguments that are only
+    /// open because a test could not be decided.
+    pub const GENERIC: u32 = 1 << 20;
     pub const PROTECTED: u32 = 512;
     pub const LOCKED: u32 = 1024;
     /// Does more than give a value: assigns, or leaves a loop or a function. Whether such a call runs matters to what
@@ -52,6 +56,10 @@ pub enum Out {
 /// The rest of a built-in that needed a value. What that value depended on is added to the result by the kernel.
 pub trait Resume: Send + Sync {
     fn resume(self: Box<Self>, cx: &mut Cx, value: Expr) -> Result<Out, Stop>;
+    /// False if the values are only passed on: see `attr::GENERIC`.
+    fn looks(&self) -> bool {
+        true
+    }
 }
 /// What a search for an answer found. There is no way to say "exact" without a proof.
 ///

@@ -8,6 +8,8 @@ impl Kernel {
         let Some(f) = self.reg.get(h) else { return Ok(self.rebuild(Expr::symbol(h), Some(&e), base)) };
         let (imp, (lo, hi), numeric, n) = (f.imp, f.arity, f.numeric, self.vals.len() - base);
         let (has_domain, binds) = (!f.domain.is_empty(), f.binds);
+        // Rules by which numbers are computed, and searches, take what they do not know for an unknown number.
+        let looks = matches!(imp, Imp::Run(..)) && f.attrs & (attr::NUMERIC | attr::GENERIC) == 0;
         if n < lo || n > hi {
             let want = if lo == hi { format!("{lo}") } else if hi == usize::MAX { format!("at least {lo}") } else { format!("{lo} to {hi}") };
             return self.cx.refuse(Kind::Input, format!("{h} takes {want} argument{} but was given {n}", if want == "1" { "" } else { "s" }));
@@ -23,6 +25,8 @@ impl Kernel {
         let mut out = match imp {
             Imp::Core => return Ok(self.rebuild(Expr::symbol(h), Some(&e), base)),
             Imp::Inert => Ok(Out::Same),
+            // Whatever it said about the `If`, it might be another thing about the branch.
+            Imp::Run(..) if looks && self.vals[base..].iter().any(|v| v.head_sym() == Some(sym::IF)) => Ok(Out::Same),
             Imp::Run(by, f) => {
                 let r = self.lend(base, f);
                 if !matches!(r, Ok(Out::Same)) {
@@ -60,7 +64,7 @@ impl Kernel {
                     Ok(Some(v)) => {
                         if let Some(p) = &proof {
                             self.cx.used = std::mem::take(&mut self.cx.used).vouched();
-                            self.cx.todo.extend(p.conditions().iter().map(|c| Cond { pred: c.clone(), why: Why::Rewrite }));
+                            self.cx.todo.extend(p.conditions().iter().map(|c| Cond::new(c.clone(), Why::Rewrite)));
                         }
                         self.cx.used.join(&Prov::basis_of(basis));
                         // The checker compares where both sides are defined. A variable that only the question has, as in
@@ -110,7 +114,7 @@ impl Kernel {
         if let Some(p) = proof.filter(|_| out.is_ok()) {
             self.push(Frame::Proof(p))?;
         }
-        self.finish(out, p)
+        self.finish(out, p, looks)
     }
     pub(super) fn sources_of(&mut self, v: &Expr) {
         if v.flags() & flag::OBJ != 0 {
@@ -120,9 +124,12 @@ impl Kernel {
             });
         }
     }
-    /// Take what a built-in said, whose arguments depended on `p`.
-    pub(super) fn finish(&mut self, out: R<Out>, mut p: Prov) -> R<Act> {
+    /// Take what a built-in said, whose arguments depended on `p`. `looks`: what they are made of mattered.
+    pub(super) fn finish(&mut self, out: R<Out>, mut p: Prov, looks: bool) -> R<Act> {
         p.join(&std::mem::take(&mut self.cx.used));
+        if looks {
+            p = p.firm();
+        }
         let todo = std::mem::take(&mut self.cx.todo);
         let out = match out {
             Err(Stop::Invalid(c)) => {

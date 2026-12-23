@@ -212,7 +212,10 @@ struct Choice {
     trail: usize,
     next: u32,
     alt: Alt,
+    /// Lengths of `same` and `apart`.
+    pairs: (usize, usize),
 }
+type Pairs = Vec<(Expr, Expr)>;
 pub enum Ev {
     Match,
     Fail,
@@ -229,6 +232,13 @@ pub struct Matcher {
     goals: Vec<(Goal, u32)>,
     choices: Vec<Choice>,
     top: u32,
+    /// Somewhere the pattern has a number where the call has a name.
+    pub near: bool,
+    /// Take a number and a name for the same, and list in `same` where that was done.
+    pub lenient: bool,
+    pub same: Pairs,
+    /// The match rests on this: in each of these lists not all pairs are the same.
+    pub apart: Vec<Pairs>,
 }
 impl Matcher {
     pub fn start(&mut self, prog: &Arc<Prog>, e: &Expr) {
@@ -237,6 +247,9 @@ impl Matcher {
         self.trail.clear();
         self.goals.clear();
         self.choices.clear();
+        (self.near, self.lenient) = (false, false);
+        self.same.clear();
+        self.apart.clear();
         self.goals.push((Goal::One(prog.root, Sub::One(e.clone())), NIL));
         self.top = 0;
         self.prog = Some(prog.clone());
@@ -269,7 +282,7 @@ impl Matcher {
         let prog = self.prog.clone().unwrap();
         loop {
             let Some(c) = self.choices.last_mut() else { return false };
-            let (g, t, next) = (c.goals, c.trail, c.next);
+            let (g, t, next, pairs) = (c.goals, c.trail, c.next, c.pairs);
             // Work out the next alternative, dropping the choice point when it is the last one.
             let (goals, done): ([Option<Goal>; 2], bool) = match &mut c.alt {
                 Alt::Len { p, i, holder, lo, hi, n, max } => {
@@ -329,6 +342,8 @@ impl Matcher {
                 self.choices.pop();
             }
             self.goals.truncate(g);
+            self.same.truncate(pairs.0);
+            self.apart.truncate(pairs.1);
             for s in self.trail.drain(t..) {
                 self.binds[s as usize] = None;
             }
@@ -340,7 +355,7 @@ impl Matcher {
         }
     }
     fn choose(&mut self, next: u32, alt: Alt) -> bool {
-        self.choices.push(Choice { goals: self.goals.len(), trail: self.trail.len(), next, alt });
+        self.choices.push(Choice { goals: self.goals.len(), trail: self.trail.len(), next, alt, pairs: (self.same.len(), self.apart.len()) });
         self.retry()
     }
     pub fn run(&mut self) -> Ev {
@@ -376,7 +391,17 @@ impl Matcher {
                 Goal::One(p, v) => match &prog.nodes[p as usize] {
                     P::Lit(e) => {
                         self.top = next;
-                        matches!(v.items(), [x] if x == e)
+                        match v.items() {
+                            [x] if x == e => true,
+                            [x] if e.is_number() && x.as_sym().is_some() => {
+                                self.near = true;
+                                if self.lenient {
+                                    self.same.push((e.clone(), x.clone()));
+                                }
+                                self.lenient
+                            }
+                            _ => false,
+                        }
                     }
                     P::Blank(h) => {
                         self.top = next;
@@ -416,9 +441,26 @@ impl Matcher {
                     P::Except(g) => {
                         self.top = next;
                         let mut m = Matcher::default();
-                        m.start(g, &v.to_expr());
+                        let v = v.to_expr();
+                        m.start(g, &v);
                         // A test inside Except cannot be asked from here; refuse the match, which is the safe side.
-                        matches!(m.run(), Ev::Fail)
+                        let ok = matches!(m.run(), Ev::Fail);
+                        if ok && m.near {
+                            m.start(g, &v);
+                            m.lenient = true;
+                            let mut ev = m.run();
+                            loop {
+                                ev = match ev {
+                                    Ev::Fail => break,
+                                    Ev::Ask(_) => m.answer(true),
+                                    Ev::Match => {
+                                        self.apart.push(std::mem::take(&mut m.same));
+                                        m.back()
+                                    }
+                                }
+                            }
+                        }
+                        ok
                     }
                     P::Opt(q, _) => {
                         self.top = self.goal(Goal::One(*q, v), next);
@@ -472,7 +514,7 @@ impl Matcher {
                                     // An optional element prefers to be present; a sequence prefers to be short.
                                     let opt = matches!(prog.nodes[q as usize], P::Opt(..));
                                     if opt && from == 0 && to == 1 {
-                                        self.choices.push(Choice { goals: self.goals.len(), trail: self.trail.len(), next, alt: Alt::Len { p, i, holder: holder.clone(), lo, hi, n: 0, max: 0 } });
+                                        self.choices.push(Choice { goals: self.goals.len(), trail: self.trail.len(), next, alt: Alt::Len { p, i, holder: holder.clone(), lo, hi, n: 0, max: 0 }, pairs: (self.same.len(), self.apart.len()) });
                                         self.choose(next, Alt::Len { p, i, holder, lo, hi, n: 1, max: 1 })
                                     } else {
                                         self.choose(next, Alt::Len { p, i, holder, lo, hi, n: from, max: to })

@@ -39,7 +39,7 @@ impl Kernel {
             (sym::EVALUATE, [x]) => Act::Eval(x.clone()),
             (sym::CONDITIONAL, [v, c]) => {
                 let (c, p) = self.closed(c)?;
-                self.next_check(Box::new(Check { value: v.clone(), keep: p, todo: vec![Cond { pred: c, why: Why::Rewrite }], now: 0, fresh: true }))?
+                self.next_check(Box::new(Check { value: v.clone(), keep: p, todo: vec![Cond::new(c, Why::Rewrite)], now: 0, fresh: true }))?
             }
             (sym::MODULE | sym::WITH, [_, _]) => {
                 // Not part of a definition: give it slots of its own.

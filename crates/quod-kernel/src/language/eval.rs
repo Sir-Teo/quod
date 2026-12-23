@@ -190,10 +190,14 @@ impl Kernel {
     pub fn eval(&mut self, e: &Expr) -> Result<Val, Refusal> {
         let r = self.drive(Act::Eval(e.clone()));
         let mut prov = std::mem::take(&mut self.prov);
-        prov.join(&std::mem::take(&mut self.path));
+        prov.join(&std::mem::take(&mut self.path).firm());
         self.open = Prov::NONE;
         let r = match r {
-            Ok(v) | Err(Stop::Return(v) | Stop::Throw(v)) => Ok(Val::new(v, prov)),
+            Ok(v) | Err(Stop::Return(v)) => Ok(Val::new(v, prov)),
+            Err(Stop::Throw(v)) => {
+                let text = format!("Throw[{}] was used, and there is no Catch around it. Write Catch[...] around the part that is to end there", v.text(60).0);
+                Err(Refusal { kind: Kind::Input, text, at: None })
+            }
             Err(Stop::Refuse(r)) => Err(r),
             Err(Stop::Invalid(c)) => {
                 self.invalid(&c);
@@ -290,7 +294,7 @@ impl Kernel {
     }
     /// What an assignment made now depends on, apart from its right side.
     fn standing(&self) -> Prov {
-        self.path.clone().and(&self.open).whole()
+        self.path.clone().and(&self.open).whole().firm()
     }
     fn push_val(&mut self, v: Expr, p: Prov) {
         if v.head_sym() == Some(sym::SEQUENCE) {
@@ -378,7 +382,7 @@ impl Kernel {
         p.is_none() || {
             let p = p.whole();
             work::spend(2 * p.conds().len() as u64);
-            p.conds().iter().all(|c| self.defs.fresh(&c.pred))
+            p.conds().iter().all(|c| c.call.as_ref().map_or_else(|| self.defs.fresh(&c.pred), |f| self.defs.ready(f)))
         }
     }
     fn step(&mut self, e: Expr) -> R<Act> {
@@ -448,13 +452,32 @@ impl Kernel {
     fn again(&self, v: Expr, p: Prov) -> Expr {
         if p.has_parts() && v.is_list() {
             work::spend(8 * v.len() as u64);
-            return Expr::list((0..v.len()).map(|k| guard(v.at(k).unwrap(), p.part(k))).collect());
+            let l = p.level();
+            // What the list itself depends on, how many elements it has for instance, is no matter of the elements.
+            let list = Expr::list((0..v.len()).map(|k| guard(v.at(k).unwrap(), p.own(k))).collect());
+            return guard(list, l);
         }
         guard(v, p)
     }
     fn check(&mut self, value: Expr, p: Prov) -> R<Act> {
         let p = p.whole();
-        self.next_check(Box::new(Check { value, keep: p.unconditional(), todo: p.conds().to_vec(), now: 0, fresh: false }))
+        let (todo, keep) = self.still(&value, p.conds().to_vec(), p.unconditional());
+        self.next_check(Box::new(Check { value, keep, todo, now: 0, fresh: false }))
+    }
+    /// The conditions to look at again before `v`, which depends on them, is used. An open call in it is evaluated again if
+    /// anything changed, and then says itself what it is open for; otherwise its conditions are added to `keep`.
+    fn still(&self, v: &Expr, conds: Vec<Cond>, mut keep: Prov) -> (Vec<Cond>, Prov) {
+        let mut todo = vec![];
+        for c in conds {
+            match &c.call {
+                None => todo.push(c),
+                // Somebody took the call apart.
+                Some(f) if !v.contains(f) => todo.push(Cond::new(c.pred, c.why)),
+                Some(f) if self.defs.ready(f) => keep.join(&Prov::cond(c.pred, c.why).open(f)),
+                Some(_) => {}
+            }
+        }
+        (todo, keep)
     }
     fn next_check(&mut self, mut c: Box<Check>) -> R<Act> {
         while let Some(t) = c.todo.get(c.now) {
@@ -559,7 +582,7 @@ impl Kernel {
                 if !matches!(out, Ok(Out::Same)) {
                     self.sources_of(&h);
                     let p = self.drop_args(base);
-                    return self.finish(out, p);
+                    return self.finish(out, p, true);
                 }
                 (self.cx.used, self.cx.todo) = (Prov::NONE, vec![]);
             }
@@ -583,11 +606,12 @@ impl Kernel {
             return self.thread(h, base);
         }
         if self.defs.get(h).is_some_and(SymDef::has_rules) {
-            if let Some(r) = self.literal(h, base)? {
+            let rules = self.defs.get(h).unwrap().down.clone();
+            let mut t = Trial { e, rules, k: 0, prev: 0, base: base as u32, ver: self.ver, look: Prov::NONE, doubt: Prov::NONE, acts: false };
+            if let Some(r) = self.literal(h, &mut t)? {
                 return Ok(r);
             }
-            let rules = self.defs.get(h).unwrap().down.clone();
-            return self.rules(Trial { e, rules, k: 0, prev: 0, base: base as u32, ver: self.ver, look: Prov::NONE, doubt: Prov::NONE, acts: false });
+            return self.rules(t);
         }
         self.builtin(e, h, base)
     }
@@ -713,7 +737,7 @@ impl Kernel {
                 self.env.truncate(start);
                 self.eprov.truncate(start);
                 t.doubt.join(&Kernel::undecided(&v, true));
-                self.passed(&r, &mut t);
+                self.passed(&r.rhs, &mut t);
                 self.rules(*t)
             }
             Frame::Ask(mut a) => {
@@ -725,7 +749,7 @@ impl Kernel {
                     Ok(r) => Ok(r),
                     Err(mut t) => {
                         let r = t.rules[t.k - 1].clone();
-                        self.passed(&r, &mut t);
+                        self.passed(&r.rhs, &mut t);
                         self.rules(t)
                     }
                 }
@@ -751,6 +775,8 @@ impl Kernel {
                         }
                         let e = self.detached(e, &mut p);
                         self.defs.stamp(&e);
+                        let test = &e.args()[0];
+                        p.join(&Kernel::undecided(test, true).and(&Kernel::undecided(test, false)).open(&e));
                         return Ok(self.ret(e, p));
                     }
                 };
@@ -907,9 +933,10 @@ impl Kernel {
                 self.open = open;
                 acc.join(&std::mem::take(&mut self.prov).whole());
                 self.cx.behind = acc.clone();
+                let looks = r.looks();
                 let out = self.lend(self.vals.len(), |cx, _| r.resume(cx, v));
                 self.cx.behind = Prov::NONE;
-                self.finish(out, acc)
+                self.finish(out, acc, looks)
             }
             Frame::Check(mut c) => {
                 // Also what the condition was evaluated under.

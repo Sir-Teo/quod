@@ -463,7 +463,7 @@ fn what_did_not_happen_is_a_consequence() {
 fn the_more_specific_rule_is_first() {
     all(&[
         ("f[x_,y_]:=1\nf[x_Integer,y_]:=2\nf[x_,y_Integer]:=3\n{f[1,1],f[1,a],f[a,1],f[a,a]}", "{2,2,3,1}"),
-        ("f[x_List]:=1\nf[{x_,y_}]:=2\nf[{x_,x_}]:=3\nf[{1,x_}]:=4\n{f[{a,b}],f[{a,a}],f[{1,a}],f[{}]}", "{2,3,4,1}"),
+        ("f[x_List]:=1\nf[{x_,y_}]:=2\nf[{x_,x_}]:=3\nf[{1,x_}]:=4\n{f[{a,b}],f[{a,a}],f[{1,a}],f[{}]}", "{2,3,4,1} | taking a != 1"),
         ("f[___]:=0\nf[x__]:=1\nf[x_]:=2\n{f[],f[1],f[1,2]}", "{0,2,1}"),
         ("f[x_]:=0\nf[x_?EvenQ]:=1\n{f[2],f[3]}", "{1,0}"),
         ("f[x_/;x>5]:=1\nf[x_/;x>3]:=2\n{f[7],f[4]}", "{1,2}"),
