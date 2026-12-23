@@ -160,12 +160,26 @@ pub(super) const FUNCTIONS: &[Function] = &[
     f("ListQ", "is it a list?").args(1, 1).run(Exact, |cx, a| Ok(if cx.is_open(&a[0]) { Out::Same } else { Out::Done(Expr::bool(a[0].is_list())) })).examples(&[("ListQ[{1}]", "True")]),
     f("VectorQ", "is it a list without lists in it? VectorQ[l, f]: is f True for all elements as well?").args(1, 2).parts(|cx, a| array_q(cx, a, 1)).examples(&[("VectorQ[{1,2}]", "True"), ("VectorQ[{{1}}]", "False")]),
     f("MatrixQ", "is it a list of rows of the same length?").args(1, 2).parts(|cx, a| array_q(cx, a, 2)).examples(&[("MatrixQ[{{1,2},{3,4}}]", "True")]),
-    f("ArrayQ", "is it an array, with lists of the same length at each level?").args(1, 1).run(Exact, |cx, a| {
-        if cx.is_open(&a[0]) {
+    f("ArrayQ", "is it an array, with lists of the same length at each level? ArrayQ[l, n]: with n levels?").args(1, 3).parts(|cx, a| {
+        if cx.is_open(a[0].expr()) {
             return Ok(Out::Same);
         }
-        let d = dimensions(cx, &a[0])?.len();
-        Ok(Out::Done(Expr::bool(a[0].is_list() && !lists_below(cx, &a[0], d)?)))
+        let d = dimensions(cx, a[0].expr())?.len();
+        let n = match a.get(1).map(|n| n.expr()) {
+            None => d,
+            Some(n) => match n.as_i64() {
+                Some(n) => n.clamp(0, 1 << 20) as usize,
+                None if a[1].expr().as_sym().is_some() => return Ok(Out::Same),
+                None => return cx.refuse(Kind::Unsupported, "ArrayQ needs a number of levels here"),
+            },
+        };
+        match a.get(2) {
+            Some(f) if n > 0 && n <= d => array_q(cx, &[a[0].clone(), f.clone()], n),
+            _ => {
+                cx.owes(&a[0].firm());
+                Ok(Out::Done(Expr::bool(a[0].is_list() && n == d && !lists_below(cx, a[0].expr(), d)?)))
+            }
+        }
     }).examples(&[("ArrayQ[{{1,2},{3,4}}]", "True"), ("ArrayQ[{{1,2},{3}}]", "False")]),
     f("Depth", "how many levels an expression has, and one more").args(1, 1).run(Exact, |cx, a| {
         if cx.is_open(&a[0]) {
@@ -281,7 +295,8 @@ fn flatten(cx: &mut Cx, a: &[Val]) -> R {
         Some(e) if e.is(sym::INFINITY) => usize::MAX,
         Some(e) => match e.as_i64() {
             Some(n) if n >= 0 => n as usize,
-            _ if e.is_list() || e.is_number() => return cx.refuse(Kind::Unsupported, "Flatten takes a number of levels here"),
+            _ if e.is_list() => return regroup(cx, v, e),
+            _ if e.is_number() => return cx.refuse(Kind::Input, "Flatten takes a number of levels, or lists of levels"),
             _ => return Ok(Out::Same),
         },
     };
@@ -291,6 +306,48 @@ fn flatten(cx: &mut Cx, a: &[Val]) -> R {
     let r = flat(cx, v, a.get(2).map_or(v.expr().head(), |h| h.expr()), deep)?;
     cx.owes(&a[1..].iter().fold(Prov::NONE, |p, x| p.and(&x.firm())));
     give(cx, r)
+}
+/// `Flatten[v, {{s, ...}, ...}]`: the levels in each of the lists together make one level of the result.
+fn regroup(cx: &mut Cx, v: &Val, spec: &Expr) -> R {
+    let one = |e: &Expr| if e.is_list() { (0..e.len()).map(|k| usize::try_from(e.at(k)?.as_i64()?).ok()).collect::<Option<Vec<_>>>() } else { None };
+    let groups = if spec.len() > 0 && !spec.at(0).unwrap().is_list() { one(spec).map(|g| vec![g]) } else { (0..spec.len()).map(|k| one(&spec.at(k)?)).collect() };
+    let used: Vec<usize> = groups.iter().flatten().flatten().copied().collect();
+    let deep = used.iter().max().copied().unwrap_or(0);
+    let Some(mut groups) = groups.filter(|_| used.iter().collect::<HashSet<_>>().len() == used.len() && !used.contains(&0) && deep <= 16) else {
+        return cx.refuse(Kind::Input, format!("{} does not say which levels go together", spec.text(60).0));
+    };
+    // Levels that are not mentioned stay by themselves, after the others.
+    groups.extend((1..=deep).filter(|k| !used.contains(k)).map(|k| vec![k]));
+    let mut level = v.prov().level();
+    let mut all: Vec<(Vec<usize>, Val)> = vec![(vec![], v.clone())];
+    for _ in 0..deep {
+        let mut next = vec![];
+        for (at, x) in all {
+            if !x.is_list() {
+                return cx.refuse(Kind::Input, format!("{} is not a list, so it has no such levels", x.expr().text(60).0));
+            }
+            cx.spend(16 * x.len() as u64)?;
+            level.join(&x.prov().level());
+            next.extend(x.els().enumerate().map(|(k, y)| ([&at[..], &[k]].concat(), y)));
+        }
+        all = next;
+    }
+    let _room = cx.reserve(64 * all.len() as u64)?;
+    let ends: Vec<usize> = groups.iter().scan(0, |n, g| { *n += g.len(); Some(*n) }).collect();
+    let mut all: Vec<(Vec<usize>, Val)> = all.into_iter().map(|(at, x)| (groups.iter().flatten().map(|k| at[k - 1]).collect(), x)).collect();
+    all.sort_by(|a, b| a.0.cmp(&b.0));
+    // From the innermost level out: neighbours with the same beginning come into one list.
+    for end in ends.iter().rev().skip(1) {
+        let mut next: Vec<(Vec<usize>, Vec<Val>)> = vec![];
+        for (at, x) in all {
+            match next.last_mut().filter(|l| l.0 == at[..*end]) {
+                Some(l) => l.1.push(x),
+                None => next.push((at[..*end].to_vec(), vec![x])),
+            }
+        }
+        all = next.into_iter().map(|(at, v)| (at, list(v, Prov::NONE))).collect();
+    }
+    value(cx, list(all.into_iter().map(|x| x.1).collect(), level))
 }
 /// `v` with the elements of the calls of `h` in it instead of these calls, down to level `deep`.
 fn flat(cx: &Cx, v: &Val, h: &Expr, deep: usize) -> Result<Val, Stop> {
@@ -325,7 +382,16 @@ fn partition(cx: &mut Cx, a: &[Val]) -> R {
     let up = a[1].expr().args_if(sym::UP_TO).and_then(|u| u.first()?.as_i64());
     let step = a.get(2).map(|d| d.expr());
     if a[1].is_list() || step.is_some_and(|d| d.is_list()) {
-        return cx.refuse(Kind::Unsupported, "Partition works at one level here. Map it over the rows for the next");
+        let two = |v: &Val| if v.is_list() { (v.len() == 2).then(|| [v.el(0), v.el(1)]) } else { Some([v.clone(), v.clone()]) };
+        let (Some([n, m]), Some([d, e]), 2 | 3) = (two(&a[1]), two(a.get(2).unwrap_or(&a[1])), a.len()) else {
+            return cx.refuse(Kind::Unsupported, "Partition cuts lists and matrices here");
+        };
+        // The columns of each block of rows are cut too, and the blocks come before the rows.
+        let cut = |x: Expr, n: &Val, d: &Val| Expr::call("Partition", vec![x, n.guarded(), d.guarded()]);
+        let slot = || Expr::fn1(sym::SLOT, Expr::from(1));
+        let inner = Expr::fn1(sym::FUNCTION, cut(slot(), &m, &e));
+        let block = Expr::fn1(sym::FUNCTION, Expr::call("Transpose", vec![Expr::fn2(sym::MAP, inner, slot())]));
+        return Ok(Out::Eval(Expr::fn2(sym::MAP, block, cut(v.guarded(), &n, &d))));
     }
     let Some(n) = up.or(a[1].expr().as_i64()) else { return Ok(Out::Same) };
     let Some(d) = step.map_or(Some(n), |d| d.as_i64()) else { return Ok(Out::Same) };

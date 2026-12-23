@@ -58,8 +58,8 @@ pub(super) const FUNCTIONS: &[Function] = &[
         cx.owes(&a[0].firm());
         Ok(Out::Done(Expr::association(g.into_iter().map(|(k, v)| (k, Expr::ints(v.into_iter().map(|i| i as i64 + 1).collect()))))))
     }).examples(&[("PositionIndex[{a,b,a}]", "<|a->{1,3},b->{2}|>")]),
-    f("KeyUnion", "KeyUnion[{as, ...}] gives all of them all keys").args(1, 1).parts(|cx, a| same_keys(cx, &a[0], true)).examples(&[("KeyUnion[{<|a->1|>,<|b->2|>}]", "{<|a->1,b->Missing[\"KeyAbsent\",b]|>,<|a->Missing[\"KeyAbsent\",a],b->2|>}")]),
-    f("KeyIntersection", "KeyIntersection[{as, ...}] keeps the keys that all of them have").args(1, 1).parts(|cx, a| same_keys(cx, &a[0], false)).examples(&[("KeyIntersection[{<|a->1,b->2|>,<|b->3|>}]", "{<|b->2|>,<|b->3|>}")]),
+    f("KeyUnion", "KeyUnion[{as, ...}] gives all of them all keys; KeyUnion[l, f] puts f[k] where k was not there").args(1, 2).parts(|cx, a| same_keys(cx, &a[0], true, a.get(1))).examples(&[("KeyUnion[{<|a->1|>,<|b->2|>}]", "{<|a->1,b->Missing[\"KeyAbsent\",b]|>,<|a->Missing[\"KeyAbsent\",a],b->2|>}")]),
+    f("KeyIntersection", "KeyIntersection[{as, ...}] keeps the keys that all of them have").args(1, 1).parts(|cx, a| same_keys(cx, &a[0], false, None)).examples(&[("KeyIntersection[{<|a->1,b->2|>,<|b->3|>}]", "{<|b->2|>,<|b->3|>}")]),
     f("KeyComplement", "KeyComplement[{as, bs, ...}] leaves out of as the keys of the others").args(1, 1).parts(|cx, a| {
         let Some(v) = many(cx, &a[0], "KeyComplement")? else { return Ok(Out::Same) };
         let Some((first, rest)) = v.split_first() else { return cx.refuse(Kind::Input, "KeyComplement needs at least one association") };
@@ -474,7 +474,7 @@ fn group_by(cx: &mut Cx, a: &[Val]) -> R {
         }
     })
 }
-fn same_keys(cx: &mut Cx, v: &Val, all: bool) -> R {
+fn same_keys(cx: &mut Cx, v: &Val, all: bool, f: Option<&Val>) -> R {
     let Some(rows) = many(cx, v, "This function")? else { return Ok(Out::Same) };
     let mut seen: HashMap<Expr, usize> = HashMap::new();
     let mut keys: Vec<Expr> = vec![];
@@ -494,11 +494,15 @@ fn same_keys(cx: &mut Cx, v: &Val, all: bool) -> R {
         keys.retain(|k| seen[k] == rows.len());
     }
     cx.spend(8 * (keys.len() as u64).saturating_mul(rows.len() as u64))?;
-    let row = |r: &Val| {
-        let a = r.expr().as_assoc().unwrap();
-        association(keys.iter().map(|k| (k.clone(), a.position(k).map_or_else(|| Val::plain(absent(k)), |j| r.el(j)))).collect(), Prov::NONE)
-    };
-    value(cx, list(rows.iter().map(row).collect(), level))
+    let calls = f.map_or(vec![], |f| keys.iter().map(|k| call(f, &[&Val::plain(k.clone())])).collect());
+    batch(calls, move |cx, new| {
+        let row = |r: &Val| {
+            let a = r.expr().as_assoc().unwrap();
+            let fill = |i: usize, k: &Expr| if new.len() == 0 { Val::plain(absent(k)) } else { new.el(i) };
+            association(keys.iter().enumerate().map(|(i, k)| (k.clone(), a.position(k).map_or_else(|| fill(i, k), |j| r.el(j)))).collect(), Prov::NONE)
+        };
+        value(cx, list(rows.iter().map(row).collect(), level))
+    })
 }
 fn join_across(cx: &mut Cx, a: &[Val]) -> R {
     let (Some(l), Some(r)) = (many(cx, &a[0], "JoinAcross")?, many(cx, &a[1], "JoinAcross")?) else { return Ok(Out::Same) };

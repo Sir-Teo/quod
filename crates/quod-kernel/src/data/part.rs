@@ -282,7 +282,13 @@ pub(crate) fn change(cx: &mut Cx, (e, p): (&mut Expr, &mut Prov), at: &[Expr], n
         Some(At::One(j)) => return one(cx, (e, p), j, rest, new, how).map(|r| r && plain),
         Some(At::Many(v)) => v,
         Some(At::Run(r)) => r.iter().collect(),
-        Some(At::Head) => return cx.refuse(Kind::Unsupported, "The head of an expression cannot be changed in place"),
+        Some(At::Head) if rest.is_empty() && how == Change::Put && e.as_assoc().is_none() => {
+            cx.spend(n as u64)?;
+            *e = Expr::apply(new.expr().clone(), (0..n).map(|k| e.at(k).unwrap()).collect());
+            p.join(&new.firm());
+            return Ok(false);
+        }
+        Some(At::Head) => return cx.refuse(Kind::Unsupported, "Only the head as a whole can be replaced"),
         _ => return cx.refuse(Kind::Input, format!("{} does not say which part is to be changed", first.text(60).0)),
     };
     // A list of as many values gives one to each place; anything else goes everywhere.

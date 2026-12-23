@@ -158,6 +158,9 @@ pub(super) fn listy(cx: &Cx, e: &Expr, name: &str) -> Result<bool, Stop> {
 }
 /// For functions that need a true list. Other calls may stand for one, so the question is left as it is.
 pub(super) fn listed(cx: &Cx, e: &Expr, name: &str) -> Result<bool, Stop> {
+    if e.as_assoc().is_some() {
+        return cx.refuse(Kind::Input, format!("{name} needs a list here, and {} is an association. Take its Values first", e.text(60).0));
+    }
     Ok(e.is_list() || listy(cx, e, name)? && false)
 }
 
