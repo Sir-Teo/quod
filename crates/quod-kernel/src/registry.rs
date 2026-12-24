@@ -299,17 +299,37 @@ pub struct Package {
     /// afterwards these functions are protected like any other.
     pub prelude: &'static str,
 }
+impl Function {
+    /// Can its formulas be read?
+    fn formulas(&self) -> Result<(), String> {
+        let read = |s: &&str| quod_expr::parse(s).map(drop).map_err(|e| format!("{}: {s}: {}", self.name, e.msg));
+        self.derivative.iter().try_for_each(read)?;
+        if self.domain.is_empty() { Ok(()) } else { read(&self.domain) }
+    }
+}
 
 struct Entry {
     f: Function,
-    /// With the number of arguments it is about.
-    domain: Option<(Expr, usize)>,
+    /// `Function::domain` with the number of arguments it is about, read when it is first asked for.
+    domain: OnceLock<Option<(Expr, usize)>>,
     /// Asked where `f` leaves the call as it is or does not take that many arguments.
     behind: Option<Function>,
 }
 impl Entry {
     fn all(&self) -> impl Iterator<Item = &Function> {
         std::iter::once(&self.f).chain(&self.behind)
+    }
+    fn domain(&self) -> Option<&(Expr, usize)> {
+        let read = || {
+            let d = quod_expr::parse(self.f.domain).ok().filter(|_| !self.f.domain.is_empty())?;
+            let mut n = 0;
+            d.visit(&mut |t| {
+                n = n.max(t.args_if(sym::SLOT).and_then(|s| s.first()?.as_i64()).unwrap_or(0));
+                true
+            });
+            Some((d, n as usize))
+        };
+        self.domain.get_or_init(read).as_ref()
     }
 }
 /// Built once and then shared read-only between kernels and threads.
@@ -342,25 +362,14 @@ impl Registry {
                 if r.by_id.len() <= id / 64 {
                     r.by_id.resize_with(id / 64 + 1, || None);
                 }
-                let read = |s: &str| quod_expr::parse(s).map_err(|e| format!("{}: {s}: {}", f.name, e.msg));
-                let domain = if f.domain.is_empty() { None } else { Some(read(f.domain)?) };
-                let last = |d: &Expr| {
-                    let mut n = 0;
-                    d.visit(&mut |t| {
-                        n = n.max(t.args_if(sym::SLOT).and_then(|s| s.first()?.as_i64()).unwrap_or(0));
-                        true
-                    });
-                    n as usize
-                };
-                let domain = domain.map(|d| (last(&d), d)).map(|(n, d)| (d, n));
                 // Hundreds of formulas, needed one at a time: they are read when they are used, and all of them in every test.
                 if cfg!(debug_assertions) {
-                    f.derivative.iter().try_for_each(|d| read(d).map(drop))?;
+                    f.formulas()?;
                 }
                 let place = &mut r.by_id[id / 64].get_or_insert_with(|| Box::new([const { None }; 64]))[id % 64];
                 let again = k >= first && !lent.insert(f.name);
                 match place {
-                    None => *place = Some(Box::new(Entry { f: *f, domain, behind: None })),
+                    None => *place = Some(Box::new(Entry { f: *f, domain: OnceLock::new(), behind: None })),
                     Some(e) if k >= first && !again => {
                         if (e.f.attrs ^ f.attrs) & attr::HOLD_COMPLETE != 0 {
                             return Err(format!("{} by {} would get its arguments evaluated, or as they are typed, against its own entry", f.name, p.name));
@@ -373,8 +382,8 @@ impl Registry {
                         if e.f.derivative.is_empty() {
                             e.f.derivative = f.derivative;
                         }
-                        if e.domain.is_none() {
-                            (e.f.domain, e.domain) = (f.domain, domain);
+                        if e.f.domain.is_empty() {
+                            e.f.domain = f.domain;
                         }
                     }
                     _ => return Err(format!("{} is defined twice, the second time by {}", f.name, p.name)),
@@ -393,6 +402,10 @@ impl Registry {
         }
         let _ = r.start.set(k.into_start());
         Ok(r)
+    }
+    /// The functions of these packages and of this crate by name, for who has to know what is there before a table is made.
+    pub fn known(packages: &[Package]) -> std::collections::HashMap<&'static str, &'static Function> {
+        packages.iter().rev().chain(crate::PACKAGES).flat_map(|p| p.functions).map(|f| (f.name, f)).collect()
     }
     /// Names and versions of the packages.
     pub fn packages(&self) -> &[(&'static str, &'static str)] {
@@ -423,8 +436,7 @@ impl Registry {
     }
     /// Where the call of `s` with these arguments is defined.
     pub(crate) fn domain(&self, s: Sym, args: &[Expr]) -> Option<Expr> {
-        let e = self.entry(s)?;
-        let (d, n) = e.domain.as_ref()?;
+        let (d, n) = self.entry(s)?.domain()?;
         let body = d.args().first().filter(|_| *n == args.len())?;
         let slot = |t: &Expr| t.args_if(sym::SLOT)?.first()?.as_i64().and_then(|k| args.get(usize::try_from(k - 1).ok()?)).cloned();
         Some(body.rebuild_with(&slot, &mut |e| e))

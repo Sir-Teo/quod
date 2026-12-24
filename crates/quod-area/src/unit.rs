@@ -62,45 +62,42 @@ pub fn prefix(p: &(&str, &str, i32)) -> Rat {
 /// How many of the base unit there are in one of `name`, which has no pi in it: 1609.344 for miles. For the older parts of
 /// the program, so that they have no figures of their own.
 pub fn size(name: &str) -> Rat {
-    one(name).filter(|u| u.pi == 0).unwrap_or_else(|| panic!("the unit {name} is not in the table")).factor.clone()
+    one(name).filter(|u| u.pi == 0).unwrap_or_else(|| panic!("the unit {name} is not in the table")).factor
 }
-/// By symbol as it is written, and by name in small letters.
-struct All(HashMap<String, Unit>, HashMap<String, Unit>);
-fn all() -> &'static All {
-    static T: OnceLock<All> = OnceLock::new();
+/// The rows by symbol as it is written, and by name in small letters. A prefix is taken off when a unit is looked up: written
+/// out, all of them would be a thousand entries at every start, for a question that needs two.
+struct Rows(HashMap<&'static str, usize>, HashMap<&'static str, usize>);
+fn rows() -> &'static Rows {
+    static T: OnceLock<Rows> = OnceLock::new();
     T.get_or_init(|| {
-        let (mut sym, mut names) = (HashMap::new(), HashMap::new());
-        for (ss, ns, f, of, pre) in UNITS {
-            let (factor, pi) = factor(f);
-            let zero = match *ns { "celsius" => Rat::frac(27315, 100), "fahrenheit" => Rat::frac(45967, 180), _ => Rat::zero() };
-            let u = Unit { factor, pi, root: 1, zero, dim: made(of), coin: ss.starts_with('$').then_some("$") };
-            let plural = |n: &str| !n.ends_with('s') && !n.ends_with("et") && !matches!(n, "hertz" | "lux" | "inch");
-            let by: Vec<_> = PREFIXES.iter().filter(|p| pre.split(' ').any(|q| q == p.0)).map(|p| (p.0, p.1, Unit { factor: &u.factor * &prefix(p), ..u.clone() })).collect();
-            for s in ss.split(' ').filter(|s| !s.is_empty()) {
-                sym.insert(s.to_string(), u.clone());
-                // A prefix never hides a unit that has the name for itself: Pa, cd
-                by.iter().for_each(|(p, _, v)| { sym.entry(format!("{p}{s}")).or_insert(v.clone()); });
-            }
-            for n in ns.split(' ').filter(|n| !n.is_empty()) {
-                for end in if plural(n) { &["", "s"][..] } else { &[""] } {
-                    names.insert(format!("{n}{end}"), u.clone());
-                    by.iter().for_each(|(_, p, v)| { names.insert(format!("{p}{n}{end}"), v.clone()); });
-                }
-            }
-        }
-        for c in COINS.split(' ') {
-            sym.insert(c.into(), Unit { factor: Rat::from(1), pi: 0, root: 1, zero: Rat::from(0), dim: made("money"), coin: Some(c) });
-        }
-        for (s, c) in [("€", "EUR"), ("£", "GBP")] {
-            let u = sym[c].clone();
-            sym.insert(s.into(), u);
-        }
-        All(sym, names)
+        let by = |names: fn(&(&'static str, &'static str, &'static str, &'static str, &'static str)) -> &'static str| UNITS.iter().enumerate().flat_map(|(k, u)| names(u).split(' ').filter(|n| !n.is_empty()).map(move |n| (n, k))).collect();
+        Rows(by(|u| u.0), by(|u| u.1))
     })
 }
-fn one(name: &str) -> Option<&'static Unit> {
-    let t = all();
-    t.0.get(name).or_else(|| t.1.get(&name.to_lowercase()))
+fn row(k: usize, prefixed: Option<&(&str, &str, i32)>) -> Unit {
+    let (ss, ns, f, of, _) = UNITS[k];
+    let (factor, pi) = factor(f);
+    let zero = match ns { "celsius" => Rat::frac(27315, 100), "fahrenheit" => Rat::frac(45967, 180), _ => Rat::zero() };
+    Unit { factor: prefixed.map_or(factor.clone(), |p| &factor * &prefix(p)), pi, root: 1, zero, dim: made(of), coin: ss.starts_with('$').then_some("$") }
+}
+fn one(name: &str) -> Option<Unit> {
+    let t = rows();
+    // A prefix never hides a unit that has the name for itself: Pa, cd
+    if let Some(k) = t.0.get(name) {
+        return Some(row(*k, None));
+    }
+    let coin = match name { "€" => "EUR", "£" => "GBP", n => n };
+    if let Some(c) = COINS.split(' ').find(|c| *c == coin) {
+        return Some(Unit { factor: Rat::from(1), pi: 0, root: 1, zero: Rat::from(0), dim: made("money"), coin: Some(c) });
+    }
+    let with = |p: &&(&str, &str, i32), k: usize| UNITS[k].4.split(' ').any(|q| q == p.0);
+    if let Some((k, p)) = PREFIXES.iter().find_map(|p| t.0.get(name.strip_prefix(p.0)?).filter(|k| with(&p, **k)).map(|k| (*k, p))) {
+        return Some(row(k, Some(p)));
+    }
+    let name = name.to_lowercase();
+    let plural = |n: &str| !n.ends_with('s') && !n.ends_with("et") && !matches!(n, "hertz" | "lux" | "inch");
+    let find = |n: &str| t.1.get(n).or_else(|| n.strip_suffix('s').filter(|n| plural(n)).and_then(|n| t.1.get(n))).copied();
+    find(&name).map(|k| row(k, None)).or_else(|| PREFIXES.iter().find_map(|p| find(name.strip_prefix(p.1)?).filter(|k| with(&p, *k)).map(|k| row(k, Some(p)))))
 }
 /// Units of several words as the one word that the table has: `fluid ounce`, `imperial pint`, `degrees celsius`.
 pub fn spelled(t: &str) -> String {
@@ -176,9 +173,13 @@ pub fn unit(t: &str) -> Option<Unit> {
     if t.is_empty() {
         return Some(u);
     }
+    // One word is what most units are
+    if t != "1" && !t.contains("sqrt") && t.bytes().all(|b| b.is_ascii_alphanumeric()) {
+        return one(t);
+    }
     let f = factors(t)?;
     if let [(n, WHOLE)] = &f[..] {
-        return one(n).cloned();
+        return one(n);
     }
     u.root = f.iter().map(|x| WHOLE / gcd(x.1, WHOLE)).fold(1, |a, b| a / gcd(a, b) * b);
     for (n, p) in f {
@@ -333,4 +334,49 @@ pub fn read_as(t: &str, wanted: &str) -> Option<Expr> {
 /// A formula with its constants of nature in base units.
 pub fn plain(e: &Expr) -> Expr {
     e.rebuild_with(&|t| if t.head_name() == Some("Quantity") { base(t).map(|b| b.0) } else { None }, &mut |t| t)
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    /// Every symbol and every name with each of its prefixes, written out, is what the lookup finds.
+    #[test]
+    fn found_without_the_whole_list() {
+        let (mut sym, mut names) = (HashMap::new(), HashMap::new());
+        for (ss, ns, f, of, pre) in UNITS {
+            let (factor, pi) = factor(f);
+            let zero = match *ns { "celsius" => Rat::frac(27315, 100), "fahrenheit" => Rat::frac(45967, 180), _ => Rat::zero() };
+            let u = Unit { factor, pi, root: 1, zero, dim: made(of), coin: ss.starts_with('$').then_some("$") };
+            let plural = |n: &str| !n.ends_with('s') && !n.ends_with("et") && !matches!(n, "hertz" | "lux" | "inch");
+            let by: Vec<_> = PREFIXES.iter().filter(|p| pre.split(' ').any(|q| q == p.0)).map(|p| (p.0, p.1, Unit { factor: &u.factor * &prefix(p), ..u.clone() })).collect();
+            for s in ss.split(' ').filter(|s| !s.is_empty()) {
+                sym.insert(s.to_string(), u.clone());
+                // A prefix never hides a unit that has the name for itself: Pa, cd
+                by.iter().for_each(|(p, _, v)| { sym.entry(format!("{p}{s}")).or_insert(v.clone()); });
+            }
+            for n in ns.split(' ').filter(|n| !n.is_empty()) {
+                for end in if plural(n) { &["", "s"][..] } else { &[""] } {
+                    names.insert(format!("{n}{end}"), u.clone());
+                    by.iter().for_each(|(_, p, v)| { names.insert(format!("{p}{n}{end}"), v.clone()); });
+                }
+            }
+        }
+        for c in COINS.split(' ') {
+            sym.insert(c.into(), Unit { factor: Rat::from(1), pi: 0, root: 1, zero: Rat::from(0), dim: made("money"), coin: Some(c) });
+        }
+        for (s, c) in [("€", "EUR"), ("£", "GBP")] {
+            let u = sym[c].clone();
+            sym.insert(s.into(), u);
+        }
+        assert!(sym.len() + names.len() > 1300);
+        for (n, u) in &sym {
+            assert_eq!(one(n).as_ref(), Some(u), "{n}");
+        }
+        for (n, u) in names.iter().filter(|n| !sym.contains_key(n.0)) {
+            assert_eq!(one(n).as_ref(), Some(u), "{n}");
+            assert_eq!(one(&n.to_uppercase()).is_some(), true, "{n}");
+        }
+        for n in ["", "s s", "kin", "Kg", "MM", "mft", "kft", "microns", "kilofoot", "hertzs", "feets", "eur", "k€", "1"] {
+            assert_eq!(one(n).as_ref(), sym.get(n).or_else(|| names.get(&n.to_lowercase())), "{n}");
+        }
+    }
 }

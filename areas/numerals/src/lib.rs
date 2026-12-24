@@ -14,7 +14,7 @@ use quod_area::{Area, Entry};
 pub const AREA: Area = Area::new("numerals", "Numbers and how they are written", &[
     // ---------- digits and places ----------
     Entry::planned("RealDigits[x: Number, base: Integer = 10] -> List", "the digits of a number and where the point stands"),
-    Entry::planned("IntegerLength[n: Integer, base: Integer = 10] -> Integer", "how many digits a whole number has").ask(&["(how many digits are in|how many digits does|number of digits (of|in)) {n} have"]),
+    Entry::planned("IntegerLength[n: Integer, base: Integer = 10] -> Integer", "how many digits a whole number has"),
     Entry::planned("IntegerReverse[n: Integer] -> Integer", "with its digits in reverse order").ask(&["reverse the digits of {n}", "{n} with (its|the) digits reversed"]),
     Entry::planned("IntegerExponent[n: Integer, base: Integer = 10] -> Integer", "how often a number can be divided by another").ask(&["how often does {base} divide {n}", "how many (times|) zeros are at the end of {n}"]),
     Entry::planned("DigitCount[n: Integer] -> List", "how often each digit occurs").ask(&["how often does each digit occur in {n}"]),

@@ -2,7 +2,7 @@
 use crate::table::{put, Bad, Chosen, Does, Form, Table};
 use crate::{claims, solve, World};
 use quod_area::{self as area, fold, unit, Host, No};
-use quod_expr::{Expr, Source, Sym};
+use quod_expr::{Expr, Source};
 use quod_kernel::{attr, Basis, Body, Cx, Found, Function, Kind, Out, Package, Registry, Said, Step, Stop};
 use std::cell::RefCell;
 use std::sync::Arc;
@@ -179,7 +179,7 @@ impl Body for Choice {
         let back = |e: Expr| other.as_ref().map_or(e.clone(), |(y, x)| e.subst_raw(y, x));
         match t.choose(self.name, args) {
             Chosen::Form(f, all) => {
-                for (p, text) in &f.valid {
+                for (p, text) in f.valid() {
                     let p = put(p, &f.params.iter().map(|p| p.name).collect::<Vec<_>>(), &all);
                     match cx.decide(&p) {
                         Some(true) => {}
@@ -210,7 +210,7 @@ impl Body for Choice {
             }
             Chosen::Wrong(f, k, a) => {
                 let kind = &t.kinds[f.params[k].kind];
-                let such = kind.def.samples.first().map(|s| format!(", such as {}", s.1)).or(kind.facts.as_ref().map(|r| format!(", such as Entity[\"{}\", \"{}\"]", kind.name, r.rows[0][0]))).unwrap_or_default();
+                let such = kind.def.samples.first().map(|s| format!(", such as {}", s.1)).or(kind.facts.as_ref().and_then(|r| Some(format!(", such as Entity[\"{}\", \"{}\"]", kind.name, r.rows().rows.first()?[0])))).unwrap_or_default();
                 cx.refuse(Kind::Input, format!("{} needs {}{such}, and got {}", self.name, t.describe(f.params[k].kind), t.say(&a)))
             }
             _ => out(Out::Same),
@@ -228,6 +228,11 @@ fn away(x: &Expr) -> Expr {
 impl Choice {
     fn apply(&self, cx: &mut Cx, f: &Form, args: &[Expr], back: &dyn Fn(Expr) -> Expr) -> R {
         let t = &*self.table;
+        if let Does::Column(k, _) | Does::Rows(k) | Does::Top(k, ..) | Does::Where(k, ..) = &f.does {
+            if let Some(m) = t.kinds[*k].facts.as_ref().and_then(|f| f.rows().fault.as_ref()) {
+                return cx.refuse(Kind::Unsupported, format!("The table of {} cannot be read: {m}", many(t, *k)));
+            }
+        }
         let names = || f.params.iter().map(|p| p.name).collect::<Vec<_>>();
         match &f.does {
             Does::Known => out(Out::Same),
@@ -236,7 +241,7 @@ impl Choice {
             Does::Means(e) => {
                 inside_note(cx, f);
                 cx.rests_on(granted(f, area::Basis::Exact));
-                out(Out::Eval(put(e, &names(), args)))
+                out(Out::Eval(put(e.get(), &names(), args)))
             }
             Does::Relation(l) => {
                 let v = solve::solve(cx, t, f, l, args.iter().cloned().enumerate().collect(), Some(args.len()))?;
@@ -263,7 +268,7 @@ impl Choice {
                     _ => return Ok(Said::Found(Found::Nothing)),
                 };
                 inside_note(cx, f);
-                let proof = claim.as_ref().filter(|_| f.reviewed).and_then(|(c, whole)| Some((claims::prove(&put(&put(c, &names(), &args), &["value"], std::slice::from_ref(&v)))?, *whole)));
+                let proof = claim.as_ref().filter(|_| f.reviewed).and_then(|(c, whole)| Some((claims::prove(&put(&put(c.get(), &names(), &args), &["value"], std::slice::from_ref(&v)))?, *whole)));
                 match proof {
                     Some((p, true)) => Ok(Said::Found(Found::Proved(v, p))),
                     Some((p, false)) => {
@@ -281,31 +286,31 @@ impl Choice {
                 let rows = args[0].args().get(1).and_then(Expr::as_str).map_or(vec![], |n| rows(t, *k, n));
                 let [row] = &rows[..] else { return cx.refuse(Kind::Undefined, one_of(t, *k, &t.say(&args[0]), &rows)) };
                 let (_, unit, words) = facts.columns[*c];
-                let (v, first) = (facts.rows[*row][*c + 2], words.split(',').next().unwrap_or(""));
+                let (v, first) = (facts.rows().rows[*row][*c + 2], words.split(',').next().unwrap_or(""));
                 if v.is_empty() {
-                    return cx.refuse(Kind::Undefined, format!("The source has no {first} for {}", facts.rows[*row][0]));
+                    return cx.refuse(Kind::Undefined, format!("The source has no {first} for {}", facts.rows().rows[*row][0]));
                 }
-                source(cx, facts, *c, std::iter::once(*row), format!("{first} of {}", facts.rows[*row][0]));
+                source(cx, facts, *c, std::iter::once(*row), format!("{first} of {}", facts.rows().rows[*row][0]));
                 out(Out::Done(match t.kind(unit) {
                     Ok(j) if t.is_table(j) => entity(t, j, v),
                     Ok(j) if t.kinds[j].name == "Text" => Expr::str(v),
                     j => match unit::exact(v) {
                         Some(v) if j.is_ok() => v,
                         Some(v) => unit::quantity(v, unit),
-                        None => return cx.refuse(Kind::Unsupported, format!("The figure for {} cannot be read", facts.rows[*row][0])),
+                        None => return cx.refuse(Kind::Unsupported, format!("The figure for {} cannot be read", facts.rows().rows[*row][0])),
                     },
                 }))
             }
             Does::Rows(k) => {
                 let Some(facts) = &t.kinds[*k].facts else { return out(Out::Same) };
                 source(cx, facts, usize::MAX, std::iter::empty(), format!("the list of {}", many(t, *k)));
-                out(Out::Done(Expr::list(facts.rows.iter().map(|r| entity(t, *k, r[0])).collect())))
+                out(Out::Done(Expr::list(facts.rows().rows.iter().map(|r| entity(t, *k, r[0])).collect())))
             }
             Does::Top(k, c, more) => {
                 let (facts, v) = column(t, cx, *k, *c)?;
                 let best = if *more { v.iter().map(|x| &x.1).max() } else { v.iter().map(|x| &x.1).min() };
                 let hit: Vec<Expr> = v.iter().filter(|x| Some(&x.1) == best).map(|x| entity(t, *k, x.0)).collect();
-                source(cx, facts, *c, 0..facts.rows.len(), format!("{} of all {}", facts.columns[*c].2.split(',').next().unwrap_or(""), many(t, *k)));
+                source(cx, facts, *c, 0..facts.rows().rows.len(), format!("{} of all {}", facts.columns[*c].2.split(',').next().unwrap_or(""), many(t, *k)));
                 out(Out::Done(if hit.len() == 1 { hit[0].clone() } else { Expr::list(hit) }))
             }
             Does::Where(k, c, more) => {
@@ -315,7 +320,7 @@ impl Choice {
                 let Some(q) = u.and_then(|u| Some(u.show(unit::base(&args[0])?.0))).map(|q| cx.value(&q)).transpose()?.and_then(|q| q.as_rat()) else {
                     return cx.refuse(Kind::Input, format!("{} cannot be compared with {}", t.say(&args[0]), if unit.is_empty() { "a number" } else { unit }));
                 };
-                source(cx, facts, *c, 0..facts.rows.len(), format!("{} of all {}", facts.columns[*c].2.split(',').next().unwrap_or(""), many(t, *k)));
+                source(cx, facts, *c, 0..facts.rows().rows.len(), format!("{} of all {}", facts.columns[*c].2.split(',').next().unwrap_or(""), many(t, *k)));
                 out(Out::Done(Expr::list(v.iter().filter(|x| if *more { x.1 > q } else { x.1 < q }).map(|x| entity(t, *k, x.0)).collect())))
             }
         }
@@ -326,11 +331,12 @@ fn many(t: &Table, k: usize) -> &'static str {
 }
 /// The rows that are called this: the one with that key, or all with that name.
 fn rows(t: &Table, k: usize, n: &str) -> Vec<usize> {
-    let all = t.kinds[k].names.get(&fold(n)).cloned().unwrap_or_default();
-    match t.kinds[k].facts.as_ref().and_then(|f| all.iter().find(|r| f.rows[**r][0] == n)) { Some(r) => vec![*r], None => all }
+    let Some(f) = &t.kinds[k].facts else { return vec![] };
+    let all = f.named(&fold(n));
+    match all.iter().find(|r| f.rows().rows[**r][0] == n) { Some(r) => vec![*r], None => all.to_vec() }
 }
 fn one_of(t: &Table, k: usize, name: &str, v: &[usize]) -> String {
-    let all = t.kinds[k].facts.as_ref().map_or(String::new(), |f| v.iter().map(|r| f.rows[*r][0]).collect::<Vec<_>>().join(", "));
+    let all = t.kinds[k].facts.as_ref().map_or(String::new(), |f| v.iter().map(|r| f.rows().rows[*r][0]).collect::<Vec<_>>().join(", "));
     if v.is_empty() { format!("There is no {name} in the table") } else { format!("Several are called {name}: {all}. Write which one is meant") }
 }
 fn entity(t: &Table, k: usize, name: &str) -> Expr {
@@ -339,7 +345,7 @@ fn entity(t: &Table, k: usize, name: &str) -> Expr {
 /// Where a column has its figures from, and for which times those are true that were used.
 fn source(cx: &mut Cx, f: &crate::table::Facts, c: usize, rows: impl Iterator<Item = usize>, claim: String) {
     let mut s = (*f.sources[f.from.get(c).copied().unwrap_or(0)]).clone();
-    let times: std::collections::BTreeSet<&str> = rows.filter_map(|r| f.times.get(&(r, c)).copied()).collect();
+    let times: std::collections::BTreeSet<&str> = rows.filter_map(|r| f.rows().times.get(&(r, c)).copied()).collect();
     s.valid = match (times.first(), times.last()) { (Some(a), Some(b)) if a != b => Some(format!("{a} to {b}")), (a, _) => a.map(|a| a.to_string()) };
     s.claim = claim;
     cx.source(Arc::new(s));
@@ -348,13 +354,17 @@ type Column<'t> = (&'t crate::table::Facts, Vec<(&'static str, quod_num::Rat)>);
 /// Names and figures of the rows that have one; how many have none is said.
 fn column<'t>(t: &'t Table, cx: &mut Cx, k: usize, c: usize) -> Result<Column<'t>, Stop> {
     let Some(facts) = &t.kinds[k].facts else { return cx.refuse(Kind::Input, "There is no such table") };
-    cx.spend(20 * facts.rows.len() as u64)?;
+    cx.spend(20 * facts.rows().rows.len() as u64)?;
     let words = facts.columns[c].2;
-    // All in the unit of the column. `Table::new` has seen to it that only an empty field gives nothing.
-    let v: Vec<_> = facts.rows.iter().filter_map(|r| Some((r[0], unit::number(r[c + 2])?))).collect();
-    let miss = facts.rows.len() - v.len();
+    // All in the unit of the column
+    let all = &facts.rows().rows;
+    let v: Vec<_> = all.iter().filter_map(|r| Some((r[0], unit::number(r[c + 2])?))).collect();
+    let miss = all.iter().filter(|r| r[c + 2].is_empty()).count();
+    if miss + v.len() < all.len() {
+        return cx.refuse(Kind::Unsupported, format!("Some figures for {} cannot be read", words.split(',').next().unwrap_or("")));
+    }
     if miss > 0 {
-        cx.note(format!("The source gives no {} for {miss} of the {} {}", words.split(',').next().unwrap_or(""), facts.rows.len(), many(t, k)));
+        cx.note(format!("The source gives no {} for {miss} of the {} {}", words.split(',').next().unwrap_or(""), facts.rows().rows.len(), many(t, k)));
     }
     if v.is_empty() { cx.refuse(Kind::Undefined, "The source has no such figures") } else { Ok((facts, v)) }
 }
@@ -388,13 +398,13 @@ fn blank(t: &Table, name: &str, k: usize) -> Result<String, String> {
 /// with the values: `Quantity /: Plus[a_Quantity, b_Quantity] := PlusOf[a, b]`. Whoever adds numbers pays nothing for it.
 pub fn registry(table: &Arc<Table>, world: Arc<dyn World>, tamper: Option<Arc<Tamper>>) -> Result<Arc<Registry>, Bad> {
     let base = |text: String| Bad { area: "basics", text };
-    let own = quod_bridge::registry(&[]).map_err(base)?;
+    let own = Registry::known(quod_bridge::PACKAGES);
     let heads = vec![Function::new("Quantity", "Quantity[v, unit] is a measured or defined amount").attrs(attr::FORM), Function::new("Entity", "Entity[table, name] is a row of a table of facts").body(Box::leak(Box::new(Key(table.clone())))).attrs(attr::FORM)];
     let (mut new, mut kept) = (heads, String::new());
     let mut names: Vec<_> = table.by_name.iter().collect();
     names.sort();
     for (name, v) in names {
-        let old = own.get(Sym::new(name)).is_some();
+        let old = own.contains_key(name);
         // What is planned and has come into the kernel in the meantime is computed there; an option needs no function
         let idle = |f: &Form| matches!(f.does, Does::Known | Does::System(_)) || matches!(f.does, Does::Planned) && (old || f.constant);
         let forms = || v.iter().map(|k| &table.forms[*k]).filter(|f| !idle(f));
@@ -440,7 +450,7 @@ pub fn registry(table: &Arc<Table>, world: Arc<dyn World>, tamper: Option<Arc<Ta
                 let with = if owner.name == "Quantities" { String::new() } else { format!("{} /: ", owner.name) };
                 let names: Vec<_> = g.params.iter().map(|p| p.name).collect();
                 // Max takes the numbers themselves as well as a list of them
-                if let ([p], Some(_)) = (&g.params[..], own.get(Sym::new(name)).filter(|f| owner.name == "Quantities" && f.arity().1 > 8)) {
+                if let ([p], Some(_)) = (&g.params[..], own.get(name).filter(|f| owner.name == "Quantities" && f.arity().1 > 8)) {
                     kept += &format!("Quantity /: {name}[{0}__Quantity] := {shown}[{{{0}}}];\n", p.name);
                 }
                 kept += &format!("{with}{name}[{}] := {shown}[{}];\n", v.join(", "), names.join(", "));
@@ -492,7 +502,7 @@ impl Body for Key {
         let (Some(k), Some(n)) = (kind.as_str().and_then(|k| t.kind(k).ok()).filter(|k| t.is_table(*k)), name.as_str()) else { return out(Out::Same) };
         let v = rows(t, k, n);
         match (&v[..], &t.kinds[k].facts) {
-            ([r], Some(f)) if f.rows[*r][0] != n => out(Out::Done(entity(t, k, f.rows[*r][0]))),
+            ([r], Some(f)) if f.rows().rows[*r][0] != n => out(Out::Done(entity(t, k, f.rows().rows[*r][0]))),
             ([_, _, ..], _) => cx.refuse(Kind::Input, one_of(t, k, n, &v)),
             _ => out(Out::Same),
         }

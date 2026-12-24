@@ -39,6 +39,9 @@ pub fn check(s: &System, only: &str) -> Report {
         g.check(false, || format!("{area} is left out of the program: {why}"));
     }
     let t = &s.reader.table;
+    if let Some(b) = t.check().and_then(|_| s.reader.check()).err().filter(|b| only.is_empty() || b.area == only) {
+        g.check(false, || format!("{}: {}", b.area, b.text));
+    }
     for (k, row) in t.kinds.iter().enumerate().filter(|(_, r)| only.is_empty() || r.area == only) {
         g.values(t, k, row.area);
     }
@@ -138,7 +141,7 @@ impl Gate<'_> {
     /// Values of a kind, as typed and in the language.
     fn samples(&self, t: &Table, k: usize) -> Vec<(String, Expr)> {
         let row = &t.kinds[k];
-        let of_table = row.facts.iter().flat_map(|f| f.rows.iter().step_by((f.rows.len() / 3).max(1))).map(|r| (r[0].to_string(), Expr::call("Entity", vec![Expr::str(row.name), Expr::str(r[0])])));
+        let of_table = row.facts.iter().map(|f| &f.rows().rows).flat_map(|v| v.iter().step_by((v.len() / 3).max(1))).map(|r| (r[0].to_string(), Expr::call("Entity", vec![Expr::str(row.name), Expr::str(r[0])])));
         let mut v: Vec<_> = row.def.samples.iter().filter_map(|s| Some((s.0.to_string(), quod_expr::parse(s.1).ok()?))).chain(of_table).collect();
         for (j, q) in t.kinds.iter().enumerate() {
             if j != k && q.is.contains(&k) {
@@ -217,6 +220,7 @@ impl Gate<'_> {
             self.report.unread.push(at("nobody else has read it as it is now"));
         }
         if let Does::Search(_, Some((c, whole))) = &f.does {
+            let c = c.get();
             let speaks = c.contains(&Expr::sym("value")) && f.params.iter().filter(|p| p.default.is_none()).all(|p| c.contains(&Expr::sym(p.name)));
             self.check(speaks, || at("the claim has to speak about value and about every argument"));
             if *whole {
@@ -225,7 +229,7 @@ impl Gate<'_> {
         }
         if let Does::Relation(l) | Does::System(l) = &f.does {
             let dim = |k: usize| unit::unit(t.kinds[k].def.unit).map(|u| unit::si(u.dim));
-            for q in &l.raw {
+            for q in &l.law().raw {
                 let of = |n: &str| l.letters.iter().find(|x| x.name == n).and_then(|x| dim(x.kind));
                 // A relation is written without its left side
                 let d = match (q.args(), &f.does) { ([a, b], Does::System(_)) => [dims(a, &of), dims(b, &of)], ([a, b], _) if q.head_name().is_some_and(|h| h.starts_with("Less") || h.starts_with("Greater") || h == "Equal") => [dims(a, &of), dims(b, &of)], _ => [dims(q, &of), dim(f.gives)] };
@@ -412,7 +416,7 @@ impl Gate<'_> {
         let all: Vec<Expr> = all.into_iter().flatten().collect();
         let names: Vec<&str> = l.letters.iter().map(|x| x.name).collect();
         let base: Vec<Expr> = all.iter().filter_map(|v| Some(unit::base(v)?.0)).collect();
-        for (a, b) in &l.equations {
+        for (a, b) in &l.law().equations {
             let ok = base.len() == all.len() && self.close(&put(a, &names, &base), &put(b, &names, &base));
             self.check(ok, || at(format!("{a} == {b} is wrong for its own case")));
         }

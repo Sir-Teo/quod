@@ -25,17 +25,18 @@ pub(crate) fn insert(down: &mut Vec<Arc<Rule>>, r: Arc<Rule>) {
     }
 }
 fn before(a: &Rule, b: &Rule) -> bool {
+    // Most pairs have nothing to do with each other, and that is quickly seen
+    let Some(o @ (Less | Equal)) = compare(&a.lhs, &b.lhs) else { return false };
     let (n, m) = (repeated(&a.lhs), repeated(&b.lhs));
     let more = |a: &Rule| a.cond.is_some();
-    match compare(&a.lhs, &b.lhs) {
+    match o {
         // f[0, y_] is not a case of f[x_, x_].
-        Some(Less) => m <= n,
+        Less => m <= n,
         // f[x_, x_] before f[x_, y_]; with a condition before without one.
-        Some(Equal) => match (m.cmp(&n), more(b).cmp(&more(a))) {
+        _ => match (m.cmp(&n), more(b).cmp(&more(a))) {
             (Less, Less | Equal) | (Equal, Less) => true,
             _ => false,
         },
-        _ => false,
     }
 }
 /// How many pattern variables stand where another one of the same name stood before.
