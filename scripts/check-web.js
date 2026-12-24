@@ -290,6 +290,79 @@ function look() {
     await alone(s, 'saved after the connection was lost');
     await c.close();
   });
+  // The documentation as three visitors use it: a pupil with a phone, somebody who knows Mathematica, and a parent
+  await test('documentation: a pupil looks for the area of a triangle, 420 px, light', async () => {
+    const d = await open(420, 'light', {}, 'docs/index.html');
+    await check(d, 'documentation, first page');
+    await d.fill('#find-q', 'area of a triangle');
+    await d.waitForSelector('#found [aria-selected=true]');
+    await check(d, 'documentation, search');
+    same('found first', /triangle/i.test(await d.textContent('#found [aria-selected=true]')), true);
+    await d.press('#find-q', 'Enter');
+    await d.waitForURL(/docs\/(ref|examples|guide)\//);
+    await d.waitForSelector('html[data-ready]');
+    await check(d, 'documentation, what the search led to');
+    await d.context().close();
+  });
+  await test('documentation: the words of people and slips of the finger', async () => {
+    const d = await open(1100, 'light', {}, 'docs/index.html');
+    for (const [q, want] of [['Plot', 'Plot'], ['options of Plot', 'Plot'], ['integrat', 'Integrate'], ['standard deviation', 'StandardDeviation'], ['Fatorial', 'Factorial'], ['sort a list', 'Sort'], ['mean', 'Mean'], ['prime numbers', 'Prime']]) {
+      const got = await d.evaluate(q => QuodFind(q), q);
+      if (!got.slice(0, 4).some(t => t.startsWith(want))) fault(`search for ${q}`, `finds ${got.slice(0, 4)}`);
+    }
+    await d.context().close();
+  });
+  await test('documentation: an option of Plot is tried, 1100 px, dark', async () => {
+    const d = await open(1100, 'dark', {}, 'docs/ref/Plot.html');
+    await check(d, 'documentation, Plot');
+    same('options', await d.locator('#options').count(), 1);
+    const x = d.locator('.example').first();
+    await x.locator('textarea').fill('Plot[x^2, {x, -1, 1}, PlotStyle -> Red]');
+    await x.locator('.run').click();
+    await x.locator('.out svg, .out canvas').first().waitFor({ timeout: 60000 });
+    await check(d, 'documentation, Plot after a run');
+    await x.locator('textarea').fill('2^100');
+    await x.locator('textarea').press('Enter');
+    await d.waitForFunction(() => document.querySelector('.example .out').textContent.includes('1267650600228229401496703205376'), null, { timeout: 60000 });
+    if (SHOTS) await d.screenshot({ path: path.join(SHOTS, 'docs-plot.png'), fullPage: true });
+    await d.context().close();
+  });
+  await test('documentation: a parent taps through the examples, 420 px, light', async () => {
+    const d = await open(420, 'light', { reducedMotion: 'reduce' }, 'docs/examples.html');
+    const all = [...new Set(await d.$$eval('.topics a', as => as.map(a => a.href.split('#')[0])))];
+    if (all.length < 20) fault('examples', `${all.length} topics`);
+    for (const to of all) {
+      await d.goto(to);
+      await d.waitForSelector('html[data-ready]');
+      await d.evaluate(() => document.querySelectorAll('details').forEach(n => { n.open = true; }));
+      await check(d, new URL(to).pathname);
+    }
+    await d.context().close();
+  });
+  await test('documentation: a page says everything without JavaScript', async () => {
+    const c = await browser.newContext({ javaScriptEnabled: false }), d = await c.newPage();
+    await d.goto(`${home}docs/ref/Integrate.html`);
+    same('answers', await d.locator('.example .out .result').count() > 2, true);
+    await c.close();
+  });
+  await test('documentation: help beside the notebook', async () => {
+    const d = await open(1280, 'light', {}, 'notebook.html#open=first-steps');
+    same('a tutorial leaves the own notebook alone', await d.evaluate(() => [KEY, localStorage.getItem('quod.notebook')].join()), 'quod.tutorial.first-steps,');
+    const area = () => d.locator('.cell.code textarea').last();
+    await d.evaluate(() => focusCell(insert(S.order.length, 'code', '?Sort'), 'end'));
+    await d.keyboard.press('Shift+Enter');
+    const side = d.frameLocator('#about iframe');
+    await side.locator('h1:text-is("Sort")').waitFor({ timeout: 20000 });
+    await area().fill('Integrate[x, x]');
+    await area().evaluate(a => { a.focus(); a.setSelectionRange(3, 3); });
+    await side.locator('h1:text-is("Integrate")').waitFor({ timeout: 20000 });
+    const before = await d.evaluate(() => S.order.length);
+    await side.locator('.go a[href*="notebook.html"]').first().click();
+    await d.waitForFunction(n => S.order.length > n, before);
+    await check(d, 'help beside the notebook');
+    if (SHOTS) await d.screenshot({ path: path.join(SHOTS, 'docs-help.png') });
+    await d.context().close();
+  });
   await browser.close();
   server.close();
   console.log(wrong.length ? `\n${wrong.length} faults` : '\nEverything is in order.');
