@@ -1,4 +1,133 @@
+how far does a ball fall in 3 s	SolveFor["FallingBody", "h", {"t" -> Quantity[3, "s"]}]	Picture
+how long does it take to fall 100 m	SolveFor["FallingBody", "t", {"h" -> Quantity[100, "m"]}]	As a decimal ; Picture
+speed after falling 19.6133 m	SolveFor["FallingBody", "v", {"h" -> Quantity[196133/10000, "m"]}]	Picture
+a stone dropped from 19.6133 m	SolveFor["FallingBody", {"h" -> Quantity[196133/10000, "m"]}]	Picture
+how tall is a building if a stone falls for 2 s	SolveFor["FallingBody", "h", {"t" -> Quantity[2, "s"]}]	Picture
+free fall time from 78.4532 m	SolveFor["FallingBody", "t", {"h" -> Quantity[196133/2500, "m"]}]	Picture
+how high does a ball go when thrown up at 19.6133 m/s	SolveFor["ThrownUp", "h", {"v" -> Quantity[196133/10000, "m/s"]}]	
+range of a projectile at 20 m/s and 30 deg	SolveFor["Projectile", "r", {"v" -> Quantity[20, "m/s"], "alpha" -> Quantity[30, "deg"]}]	As a decimal ; Picture
+throw a ball at 20 m/s at 45 degrees	SolveFor["Projectile", {"v" -> Quantity[20, "m/s"], "alpha" -> Quantity[45, "degrees"]}]	Picture
+how high does a ball fly kicked at 20 m/s at an angle of 30 degrees	SolveFor["Projectile", "h", {"v" -> Quantity[20, "m/s"], "alpha" -> Quantity[30, "degrees"]}]	Picture
+how far does a ball fly thrown horizontally at 10 m/s from 19.6133 m	SolveFor["ProjectileFrom", "s", {"v" -> Quantity[10, "m/s"], "alpha" -> Quantity[0, "deg"], "h" -> Quantity[196133/10000, "m"]}]	Picture
+how far can you throw a ball at 20 m/s	FarthestThrow[Quantity[20, "m/s"]]	
+average speed for 100 km in 2 hours	UniformSpeed[Quantity[100, "km"], Quantity[2, "hours"]]	
+average speed 26 miles in 4 h	UniformSpeed[Quantity[26, "miles"], Quantity[4, "h"]]	
+acceleration from 0 to 36 km/h in 5 s	SolveFor["AcceleratedMotion", "a", {"u" -> Quantity[0, "m/s"], "v" -> Quantity[36, "km/h"], "t" -> Quantity[5, "s"]}]	
+distance with acceleration 2 m/s^2 for 3 s	SolveFor["AcceleratedMotion", "s", {"u" -> Quantity[0, "m/s"], "a" -> Quantity[2, "m/s^2"], "t" -> Quantity[3, "s"]}]	
+time when initial speed is 10 m/s, acceleration is 2 m/s^2, distance is 200 m and constant acceleration	SolveFor["AcceleratedMotion", "t", {"u" -> Quantity[10, "m/s"], "a" -> Quantity[2, "m/s^2"], "s" -> Quantity[200, "m"]}]	
+stopping distance at 50 km/h	SolveFor["StoppingCar", "s", {"v" -> Quantity[50, "km/h"], "mu" -> 7/10, "r" -> Quantity[1, "s"]}]	Picture
+force to accelerate 10 kg at 2 m/s^2	NewtonForce[Quantity[10, "kg"], Quantity[2, "m/s^2"]]	
+acceleration of a 5 kg box pushed with 20 N	SolveFor["NewtonForce", "a", {"m" -> Quantity[5, "kg"], "NewtonForce" -> Quantity[20, "N"]}]	
+mass when force is 12 N and acceleration is 3 m/s^2	SolveFor["NewtonForce", "m", {"a" -> Quantity[3, "m/s^2"], "NewtonForce" -> Quantity[12, "N"]}]	
+weight of 70 kg in newtons	WeightForce[Quantity[70, "kg"]]	
+weight of a 5 kg mass	WeightForce[Quantity[5, "kg"]]	
+mass when weight is 98.0665 N	SolveFor["WeightForce", "m", {"WeightForce" -> Quantity[196133/2000, "N"]}]	
+friction force with coefficient 0.3 and normal force 10 N	FrictionForce[3/10, Quantity[10, "N"]]	
+friction coefficient when friction force is 3 N and normal force is 10 N	SolveFor["FrictionForce", "mu", {"n" -> Quantity[10, "N"], "FrictionForce" -> Quantity[3, "N"]}]	
+friction force of a 10 kg box with friction coefficient 0.3	FrictionOfMass[3/10, Quantity[10, "kg"]]	
+friction coefficient when friction force is 98.0665 N and mass is 20 kg	SolveFor["FrictionOfMass", "mu", {"m" -> Quantity[20, "kg"], "FrictionOfMass" -> Quantity[196133/2000, "N"]}]	
+force down a slope of 30 deg on 10 kg	SolveFor["Incline", "f", {"m" -> Quantity[10, "kg"], "alpha" -> Quantity[30, "deg"]}]	Acceleration without friction ; Picture
+a 10 kg box on a 45 degree slope	SolveFor["Incline", {"m" -> Quantity[10, "kg"], "alpha" -> Quantity[45, "degree"]}]	Acceleration without friction ; Picture
+acceleration down a slope of 30 deg	InclineAcceleration[Quantity[30, "deg"]]	
+sliding angle for friction coefficient 1	SlidingAngle[1]	
+centripetal force on a 900 kg car at 25 m/s in a curve of radius 500 m	SolveFor["Circling", "f", {"m" -> Quantity[900, "kg"], "v" -> Quantity[25, "m/s"], "r" -> Quantity[500, "m"]}]	As a multiple of gravity
+centripetal acceleration with speed 6 m/s and radius 3 m	SolveFor["Circling", "a", {"v" -> Quantity[6, "m/s"], "r" -> Quantity[3, "m"]}]	As a multiple of gravity
+19.6133 m/s^2 in g	ConvertTo[Quantity[196133/10000, "m/s^2"], "g"] ; GForce[Quantity[196133/10000, "m/s^2"]]	
+g-force at acceleration 29.41995 m/s^2	GForce[Quantity[588399/20000, "m/s^2"]]	
+g-force from 0 to 72 km/h in 2 s	LaunchGForce[Quantity[72, "km/h"], Quantity[2, "s"]]	
+g force in a curve of 50 m at 20 m/s	CurveGForce[Quantity[20, "m/s"], Quantity[50, "m"]]	
+maximum speed in a curve of radius 50 m	CurveSpeed[Quantity[50, "m"], 7/10]	As a decimal
+bank angle for 9.80665 m/s and radius 9.80665 m	BankAngle[Quantity[196133/20000, "m/s"], Quantity[196133/20000, "m"]]	
+drag force with density 1.2 kg/m^3, speed 10 m/s, drag coefficient 0.5 and area 2 m^2	DragForce[Quantity[6/5, "kg/m^3"], Quantity[10, "m/s"], 1/2, Quantity[2, "m^2"]]	
+air resistance with speed 20 m/s, drag coefficient 0.3 and area 2 m^2	AirResistance[Quantity[20, "m/s"], 3/10, Quantity[2, "m^2"]]	
+terminal velocity of 75 kg with area 0.7 m^2	TerminalSpeed[Quantity[75, "kg"], Quantity[7/10, "m^2"], 1]	As a decimal
+pressure of 100 N on 2 cm^2	PressureOf[Quantity[100, "N"], Quantity[2, "cm^2"]]	
+force of 2 bar on 10 cm^2	SolveFor["PressureOf", "f", {"s" -> Quantity[10, "cm^2"], "PressureOf" -> Quantity[2, "bar"]}]	
+pressure of 10 kg on 1 m^2	PressureOfMass[Quantity[10, "kg"], Quantity[1, "m^2"]]	
+water pressure at 10 m	LiquidPressure[Quantity[10, "m"], Quantity[1000, "kg/m^3"]]	
+water pressure with depth 10 m and density 1025 kg/m^3	LiquidPressure[Quantity[10, "m"], Quantity[1025, "kg/m^3"]]	
+buoyancy of 2 L in water	BuoyantForce[Quantity[2, "L"], Quantity[1000, "kg/m^3"]]	
+volume when buoyancy is 9.80665 N and density is 1000 kg/m^3	SolveFor["BuoyantForce", "v", {"rho" -> Quantity[1000, "kg/m^3"], "BuoyantForce" -> Quantity[196133/20000, "N"]}]	
 kinetic energy of a 2 kg ball at 3 m/s	KineticEnergy[Quantity[2, "kg"], Quantity[3, "m/s"]]	
 speed of a 2 kg ball with kinetic energy 9 J	SolveFor["KineticEnergy", "v", {"m" -> Quantity[2, "kg"], "KineticEnergy" -> Quantity[9, "J"]}]	
-mass when momentum is 6 kg*m/s and speed is 3 m/s	SolveFor["LinearMomentum", "m", {"v" -> Quantity[3, "m/s"], "LinearMomentum" -> Quantity[6, "kg*m/s"]}]	
 potential energy of 2 kg at height 10 m	LiftingEnergy[Quantity[2, "kg"], Quantity[10, "m"]]	
+energy to lift 2 kg by 10 m	LiftingEnergy[Quantity[2, "kg"], Quantity[10, "m"]]	
+how high can 196.133 J lift 2 kg	SolveFor["LiftingEnergy", "h", {"m" -> Quantity[2, "kg"], "LiftingEnergy" -> Quantity[196133/1000, "J"]}]	
+work of 20 N over 5 m	WorkDone[Quantity[20, "N"], Quantity[5, "m"]]	
+force when work is 100 J and distance is 5 m	SolveFor["WorkDone", "f", {"s" -> Quantity[5, "m"], "WorkDone" -> Quantity[100, "J"]}]	
+power of 600 J in 10 s	MechanicalPower[Quantity[600, "J"], Quantity[10, "s"]]	
+work when power is 60 W and time is 10 s	SolveFor["MechanicalPower", "w", {"t" -> Quantity[10, "s"], "MechanicalPower" -> Quantity[60, "W"]}]	
+power of 500 N at 72 km/h	PowerAtSpeed[Quantity[500, "N"], Quantity[72, "km/h"]]	
+power to lift 100 kg 2 m in 4 s	LiftingPower[Quantity[100, "kg"], Quantity[2, "m"], Quantity[4, "s"]]	
+efficiency of 30 J out of 40 J	MechanicalEfficiency[Quantity[30, "J"], Quantity[40, "J"]]	
+output when efficiency is 75 % and input is 40 J	SolveFor["MechanicalEfficiency", "out", {"in" -> Quantity[40, "J"], "MechanicalEfficiency" -> 3/4}]	
+efficiency of 400 W out of 500 W	PowerEfficiency[Quantity[400, "W"], Quantity[500, "W"]]	
+efficiency of a motor that takes 500 W and delivers 400 W	PowerEfficiency[Quantity[400, "W"], Quantity[500, "W"]]	
+mass energy of 1 g	EnergyMass[Quantity[1, "g"]]	
+force of a spring of 300 N/m stretched by 10 cm	SolveFor["Spring", "f", {"k" -> Quantity[300, "N/m"], "x" -> Quantity[10, "cm"]}]	
+spring constant if 10 N stretches it by 5 cm	SolveFor["Spring", "k", {"x" -> Quantity[5, "cm"], "f" -> Quantity[10, "N"]}]	
+energy in a spring of 200 N/m compressed by 10 cm	SolveFor["Spring", "e", {"k" -> Quantity[200, "N/m"], "x" -> Quantity[10, "cm"]}]	
+stretch of a spring with spring constant 200 N/m and force 10 N	SolveFor["Spring", "x", {"k" -> Quantity[200, "N/m"], "f" -> Quantity[10, "N"]}]	
+period of 1 kg on a spring of 4 N/m	SolveFor["MassOnSpring", "t", {"m" -> Quantity[1, "kg"], "k" -> Quantity[4, "N/m"]}]	As a decimal
+frequency of 1 kg on a spring of 4 N/m	SolveFor["MassOnSpring", "f", {"m" -> Quantity[1, "kg"], "k" -> Quantity[4, "N/m"]}]	As a decimal
+period of a 1 m pendulum	SolveFor["Pendulum", "t", {"l" -> Quantity[1, "m"]}]	As a decimal
+length of a pendulum with period 2 s	SolveFor["Pendulum", "l", {"t" -> Quantity[2, "s"]}]	As a decimal
+springs {300 N/m, 600 N/m} in series	SeriesStiffness[{Quantity[300, "N/m"], Quantity[600, "N/m"]}]	
+springs {300 N/m, 600 N/m} in parallel	ParallelStiffness[{Quantity[300, "N/m"], Quantity[600, "N/m"]}]	
+two springs 100 N/m and 300 N/m in series	TwoSpringsInSeries[Quantity[100, "N/m"], Quantity[300, "N/m"]]	
+two springs 100 N/m and 300 N/m in parallel	TwoSpringsInParallel[Quantity[100, "N/m"], Quantity[300, "N/m"]]	
+mass when momentum is 6 kg*m/s and speed is 3 m/s	SolveFor["LinearMomentum", "m", {"v" -> Quantity[3, "m/s"], "LinearMomentum" -> Quantity[6, "kg*m/s"]}]	
+impulse of 10 N for 3 s	Impulse[Quantity[10, "N"], Quantity[3, "s"]]	
+force to stop a 1000 kg car from 20 m/s in 4 s	StoppingForce[Quantity[1000, "kg"], Quantity[20, "m/s"], Quantity[4, "s"]]	
+force to stop a 1000 kg car from 20 m/s in 50 m	StoppingForceOver[Quantity[1000, "kg"], Quantity[20, "m/s"], Quantity[50, "m"]]	
+elastic collision of 0.5 kg at 4 m/s and 3.5 kg at rest	SolveFor["ElasticImpact", {"m1" -> Quantity[1/2, "kg"], "v1" -> Quantity[4, "m/s"], "m2" -> Quantity[7/2, "kg"], "v2" -> Quantity[0, "m/s"]}]	Picture
+elastic collision of 2 kg at 3 m/s and 2 kg at -1 m/s	SolveFor["ElasticImpact", {"m1" -> Quantity[2, "kg"], "v1" -> Quantity[3, "m/s"], "m2" -> Quantity[2, "kg"], "v2" -> Quantity[-1, "m/s"]}]	Picture
+inelastic collision of 2 kg at 3 m/s and 1 kg at 0 m/s	SolveFor["InelasticImpact", {"m1" -> Quantity[2, "kg"], "v1" -> Quantity[3, "m/s"], "m2" -> Quantity[1, "kg"], "v2" -> Quantity[0, "m/s"]}]	Picture
+recoil speed of a 4 kg rifle firing a 10 g bullet at 800 m/s	RecoilSpeed[Quantity[10, "g"], Quantity[800, "m/s"], Quantity[4, "kg"]]	
+rocket speed with exhaust 3 km/s from 100 t to 25 t	RocketSpeed[Quantity[3, "km/s"], Quantity[100, "t"], Quantity[25, "t"]]	As a decimal
+torque of 100 N at 30 cm	TorqueOf[Quantity[100, "N"], Quantity[30, "cm"]]	
+force when torque is 30 N*m and arm is 0.3 m	SolveFor["TorqueOf", "f", {"arm" -> Quantity[3/10, "m"], "TorqueOf" -> Quantity[30, "N*m"]}]	
+rim speed of a wheel of radius 50 cm at 2 Hz	SolveFor["Wheel", "v", {"r" -> Quantity[50, "cm"], "f" -> Quantity[2, "Hz"]}]	As a decimal
+speed of a wheel with diameter 1 m at 60 rpm	SolveFor["Wheel", "v", {"d" -> Quantity[1, "m"], "w" -> Quantity[60, "rpm"]}]	As a decimal
+rim speed of a 1 m wheel at 60 rpm	SolveFor["Wheel", "v", {"d" -> Quantity[1, "m"], "w" -> Quantity[60, "rpm"]}]	As a decimal
+how fast does a 60 cm wheel turn at 30 km/h	SolveFor["Wheel", "w", {"d" -> Quantity[60, "cm"], "v" -> Quantity[30, "km/h"]}]	As a decimal
+50 Hz as angular speed	AngularSpeedOf[Quantity[50, "Hz"]]	As a decimal
+moment of inertia of a disc of 2 kg and 30 cm	InertiaOf["disc", Quantity[2, "kg"], Quantity[30, "cm"]]	
+moment of inertia of a solid ball with mass 5 kg and radius 1 m	InertiaOf["solid ball", Quantity[5, "kg"], Quantity[1, "m"]]	
+moment of inertia of a rod 12 kg 1 m	InertiaOf["rod", Quantity[12, "kg"], Quantity[1, "m"]]	
+rotational energy with moment of inertia 2 kg*m^2 and angular speed 3 rad/s	RotationalEnergy[Quantity[2, "kg*m^2"], Quantity[3, "rad/s"]]	
+angular momentum with moment of inertia 2 kg*m^2 and angular speed 3 rad/s	AngularMomentum[Quantity[2, "kg*m^2"], Quantity[3, "rad/s"]]	
+power of 100 N*m at 3000 rpm	TorquePower[Quantity[100, "N*m"], Quantity[3000, "rpm"]]	As a decimal
+torque of 10 kW at 3000 rpm	SolveFor["TorquePower", "t", {"f" -> Quantity[3000, "rpm"], "TorquePower" -> Quantity[10, "kW"]}]	As a decimal
+horsepower of 100 N*m at 3000 rpm	EngineHorsepower[Quantity[100, "N*m"], Quantity[3000, "rpm"]]	As a decimal
+lever with 100 N at 2 m and 0.5 m	LeverForce[Quantity[100, "N"], Quantity[2, "m"], Quantity[1/2, "m"]]	
+pulley with 4 ropes and 1000 N	PulleyForce[Quantity[1000, "N"], 4]	
+pulley 4 ropes 200 N	PulleyForce[Quantity[200, "N"], 4]	
+ropes when pulley force is 30 N and load is 100 N	SolveFor["PulleyForce", "ropes", {"f" -> Quantity[100, "N"], "PulleyForce" -> Quantity[30, "N"]}]	
+pulley with 4 ropes and 100 kg	PulleyForMass[Quantity[100, "kg"], 4]	
+force to push 1000 N up a ramp 4 m long and 1 m high	RampForce[Quantity[1000, "N"], Quantity[1, "m"], Quantity[4, "m"]]	
+gears with 20 and 40 teeth at 1000 rpm	GearSpeed[Quantity[1000, "rpm"], 20, 40]	
+screw force with torque 10 N*m and pitch 2 mm	ScrewForce[Quantity[10, "N*m"], Quantity[2, "mm"]]	As a decimal
+seesaw with 30 kg at 2 m and 40 kg	SeesawBalance[Quantity[30, "kg"], Quantity[2, "m"], Quantity[40, "kg"]]	
+where must 40 kg sit on a seesaw to balance 30 kg at 2 m	SeesawBalance[Quantity[30, "kg"], Quantity[2, "m"], Quantity[40, "kg"]]	
+center of mass of {1 kg, 3 kg} at {0 m, 4 m}	CenterOfMass[{Quantity[1, "kg"], Quantity[3, "kg"]}, {Quantity[0, "m"], Quantity[4, "m"]}]	
+gravity between 1000 kg and 2000 kg at 1 m	GravityForce[Quantity[1000, "kg"], Quantity[2000, "kg"], Quantity[1, "m"]]	
+surface gravity with mass 1000 kg and radius 1 m	SurfaceGravity[Quantity[1000, "kg"], Quantity[1, "m"]]	
+time dilation at 0.8 c	LorentzFactor[Quantity[1199169832/5, "m/s"]]	
+speed when lorentz factor is 1.25	SolveFor["LorentzFactor", "v", {"LorentzFactor" -> 5/4}]	
+length contraction of 10 m at 0.6 c	ContractedLength[Quantity[10, "m"], Quantity[899377374/5, "m/s"]]	
+time dilation at 80 % of the speed of light	DilationAtShare[4/5]	
+relativistic kinetic energy of 1 g at 0.6 c	RelativisticKineticEnergy[Quantity[1, "g"], Quantity[899377374/5, "m/s"]]	
+add the speeds 0.5 c and 0.5 c	AddedSpeeds[Quantity[149896229, "m/s"], Quantity[149896229, "m/s"]]	
+what is the unit of force	UnitOf["force"]	
+si unit of power	UnitOf["power"]	
+unit for pressure	UnitOf["pressure"]	
+what is torque measured in	UnitOf["torque"]	
+dimensions of a watt	UnitDimensions["watt"]	
+newton in base units	BaseUnits["newton"]	
+what does a pascal measure	UnitFamily["pascal"]	
+what unit is kg m^2/s^3	UnitFamily["kg*m^2/s^3"]	
+formula for kinetic energy	FormulaData["kinetic energy"]	
+what is the formula for the period of a pendulum	FormulaData["period of a pendulum"]	
+how to calculate braking distance	FormulaData["braking distance"]	
+formulas with kinetic	FormulaLookup["kinetic"]	

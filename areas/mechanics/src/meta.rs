@@ -1,0 +1,237 @@
+//! What a quantity is measured in, what a unit measures, and the formulas of this area by the names of what they give.
+use quod_area::{fold, say, unit, Body, Cx, Entry, No, Out, R};
+use quod_expr::Expr;
+
+/// Names, the unit of the SI, its name, and the letter that most books use. SI brochure, 9th edition, tables 2, 4, 5 and 6.
+const QUANTITIES: &[(&str, &str, &str, &str)] = &[
+    ("length|distance", "m", "metre", "l"),
+    ("mass", "kg", "kilogram", "m"),
+    ("time|duration", "s", "second", "t"),
+    ("electric current|current", "A", "ampere", "I"),
+    ("temperature|thermodynamic temperature", "K", "kelvin", "T"),
+    ("amount of substance", "mol", "mole", "n"),
+    ("luminous intensity", "cd", "candela", "I"),
+    ("area|surface area", "m^2", "square metre", "A"),
+    ("volume", "m^3", "cubic metre", "V"),
+    ("speed|velocity", "m/s", "metre per second", "v"),
+    ("acceleration", "m/s^2", "metre per second squared", "a"),
+    ("force", "N", "newton", "F"),
+    ("energy|work|heat|kinetic energy|potential energy", "J", "joule", "E"),
+    ("power", "W", "watt", "P"),
+    ("pressure|mechanical stress|stress", "Pa", "pascal", "p"),
+    ("frequency", "Hz", "hertz", "f"),
+    ("density|mass density", "kg/m^3", "kilogram per cubic metre", "rho"),
+    ("momentum|impulse", "kg*m/s", "kilogram metre per second", "p"),
+    ("torque|moment of force", "N*m", "newton metre", "M"),
+    ("angle", "rad", "radian", "alpha"),
+    ("angular speed|angular velocity", "rad/s", "radian per second", "omega"),
+    ("angular momentum", "kg*m^2/s", "kilogram square metre per second", "L"),
+    ("moment of inertia", "kg*m^2", "kilogram square metre", "J"),
+    ("spring constant|stiffness", "N/m", "newton per metre", "k"),
+    ("viscosity|dynamic viscosity", "Pa*s", "pascal second", "eta"),
+    ("kinematic viscosity", "m^2/s", "square metre per second", "nu"),
+    ("volume flow|flow rate", "m^3/s", "cubic metre per second", "Q"),
+    ("electric charge|charge", "C", "coulomb", "Q"),
+    ("voltage|electric potential difference", "V", "volt", "U"),
+    ("electric resistance|electrical resistance|resistance", "ohm", "ohm", "R"),
+    ("conductance|electric conductance", "S", "siemens", "G"),
+    ("capacitance", "F", "farad", "C"),
+    ("inductance", "H", "henry", "L"),
+    ("magnetic flux", "Wb", "weber", "Phi"),
+    ("magnetic flux density", "T", "tesla", "B"),
+    ("electric field strength", "V/m", "volt per metre", "E"),
+    ("luminous flux", "lm", "lumen", "Phi"),
+    ("illuminance", "lx", "lux", "E"),
+    ("absorbed dose", "Gy", "gray", "D"),
+    ("heat capacity|entropy", "J/K", "joule per kelvin", "C"),
+    ("specific heat capacity|specific heat", "J/(kg*K)", "joule per kilogram and kelvin", "c"),
+    ("thermal conductivity", "W/(m*K)", "watt per metre and kelvin", "lambda"),
+];
+fn call(h: &str, v: Vec<Expr>) -> Expr {
+    Expr::call(h, v)
+}
+fn rule(a: Expr, b: Expr) -> Expr {
+    call("Rule", vec![a, b])
+}
+/// Without the article and the spaces at the ends, in small letters.
+fn plain(t: &str) -> String {
+    let t = fold(t);
+    let t = t.trim();
+    ["the ", "a ", "an "].iter().find_map(|a| t.strip_prefix(a)).unwrap_or(t).trim().to_string()
+}
+fn row(name: &str) -> Option<&'static (&'static str, &'static str, &'static str, &'static str)> {
+    QUANTITIES.iter().find(|q| q.0.split('|').any(|n| n == name))
+}
+pub fn is_named(e: &Expr) -> bool {
+    e.as_str().is_some_and(|t| row(t).is_some())
+}
+pub fn read_named(t: &str) -> Option<Expr> {
+    let t = plain(t);
+    row(&t).map(|_| Expr::str(t))
+}
+pub fn unit_of(cx: &mut Cx, a: &[Expr]) -> R {
+    let Some((_, u, name, letter)) = a[0].as_str().and_then(row) else { return cx.refuse(No::Input, "No quantity of this name is known here") };
+    cx.note(say!("It is the {name}. Books often write the quantity as {letter}", name = *name, letter = *letter));
+    let base = base_of(u);
+    if base.as_deref().is_some_and(|b| b != *u) {
+        cx.note(say!("1 {u} = 1 {b}", u = *u, b = base.unwrap_or_default()));
+    }
+    Ok(Out::Done(Expr::str(*u)))
+}
+const BASE: [(&str, &str); 8] = [("kg", "mass"), ("m", "length"), ("s", "time"), ("A", "electric current"), ("K", "temperature"), ("mol", "amount of substance"), ("cd", "luminous intensity"), ("rad", "angle")];
+/// The base units with their powers; `None` for money, bits and broken powers.
+fn powers(u: &str) -> Option<Vec<(&'static str, &'static str, i64)>> {
+    let u = unit::unit(u).filter(|u| u.root == 1 && u.coin.is_none())?;
+    let v: Vec<_> = BASE.iter().map(|(b, n)| (*b, *n, (u.dim[unit::made(b).iter().position(|x| *x != 0).unwrap_or(0)] / unit::WHOLE) as i64)).filter(|x| x.2 != 0).collect();
+    let mut d = unit::NONE;
+    for (b, _, p) in &v {
+        unit::made(b).iter().enumerate().for_each(|(k, x)| d[k] += x * *p as i32);
+    }
+    (d == u.dim && !v.is_empty()).then_some(v)
+}
+/// `kg*m/s^2`
+fn base_of(u: &str) -> Option<String> {
+    let v = powers(u)?;
+    let part = |up: bool| v.iter().filter(|x| (x.2 > 0) == up).map(|x| if x.2.abs() == 1 { x.0.to_string() } else { format!("{}^{}", x.0, x.2.abs()) }).collect::<Vec<_>>();
+    let (a, b) = (part(true), part(false));
+    let top = if a.is_empty() { "1".into() } else { a.join("*") };
+    Some(match b.len() { 0 => top, 1 => format!("{top}/{}", b[0]), _ => format!("{top}/({})", b.join("*")) })
+}
+/// The name of a unit, such as `N`, `newton` or `kg m^2/s^3`.
+pub fn is_unit(e: &Expr) -> bool {
+    e.as_str().is_some_and(|t| powers(t).is_some())
+}
+pub fn read_unit(t: &str) -> Option<Expr> {
+    let t = t.trim();
+    let t = ["a ", "an ", "one ", "the unit ", "unit "].iter().find_map(|a| t.strip_prefix(a)).unwrap_or(t);
+    [t.to_string(), t.replace(' ', "*")].into_iter().find(|t| powers(t).is_some()).map(Expr::str)
+}
+fn known(cx: &mut Cx, a: &Expr) -> R<Vec<(&'static str, &'static str, i64)>> {
+    let v = a.as_str().and_then(powers);
+    if let Some(v) = v { Ok(v) } else { cx.refuse(No::Input, say!("{u} is no unit that can be written in metres, kilograms, seconds and the other base units", u = a)) }
+}
+pub fn dimensions(cx: &mut Cx, a: &[Expr]) -> R {
+    let v = known(cx, &a[0])?;
+    Ok(Out::Done(Expr::list(v.into_iter().map(|(_, n, p)| rule(Expr::str(n), Expr::from(p))).collect())))
+}
+pub fn in_base(cx: &mut Cx, a: &[Expr]) -> R {
+    known(cx, &a[0])?;
+    let u = a[0].as_str().unwrap_or("");
+    let Some(v) = unit::unit(u) else { return cx.refuse(No::Input, "This unit is not known here") };
+    if !v.zero.is_zero() {
+        return cx.refuse(No::Input, "This is a place on a scale and no amount: convert a temperature instead, such as 20 degC in K");
+    }
+    let v = cx.value(&v.base(Expr::from(1)))?;
+    Ok(Out::Done(call("Quantity", vec![v, Expr::str(base_of(u).unwrap_or_default())])))
+}
+pub fn measures(cx: &mut Cx, a: &[Expr]) -> R {
+    known(cx, &a[0])?;
+    let Some(u) = a[0].as_str().and_then(unit::unit) else { return cx.refuse(No::Input, "This unit is not known here") };
+    let v: Vec<_> = QUANTITIES.iter().filter(|q| unit::unit(q.1).is_some_and(|w| w.dim == u.dim)).map(|q| q.0.split('|').next().unwrap_or("")).collect();
+    if v.is_empty() {
+        return cx.refuse(No::Unsupported, "No quantity with this unit has a name here");
+    }
+    if v.len() > 1 {
+        cx.note("These share their unit, and the unit alone does not say which one is meant");
+    }
+    Ok(Out::Done(Expr::str(v.join(" or "))))
+}
+pub fn is_quantity(_: &mut Cx, a: &[Expr]) -> R {
+    Ok(Out::Done(Expr::bool(unit::is(&a[0]))))
+}
+pub fn own_unit(cx: &mut Cx, a: &[Expr]) -> R {
+    match a[0].args_of("Quantity") {
+        Some([_, u]) => Ok(Out::Done(u.clone())),
+        _ => cx.refuse(No::Input, "This is no quantity with a unit, such as 3 m/s"),
+    }
+}
+
+// ---------- formulas ----------
+
+fn names(e: &'static Entry) -> impl Iterator<Item = &'static str> {
+    e.ask.first().into_iter().flat_map(|a| a.split('|'))
+}
+fn formulas() -> impl Iterator<Item = &'static Entry> {
+    crate::AREA.entries.iter().filter(|e| matches!(e.body, Body::Relation(_) | Body::System(..)))
+}
+/// The entry that a name belongs to: `kinetic energy`, `pendulum`, `braking distance`, `period of a pendulum`. What the
+/// formula gives comes first, then a letter of a system whose words say enough: `time` alone could be anything.
+fn found(name: &str) -> Option<&'static Entry> {
+    let of = |e: &&'static Entry, thing: &str| names(e).any(|n| n == thing);
+    let letter = |e: &&'static Entry, w: &str| matches!(e.body, Body::System(l, _) if l.iter().any(|l| l.1.split('|').any(|n| n == w)));
+    let whole = formulas().find(|e| of(e, name)).or_else(|| formulas().find(|e| name.contains(' ') && letter(e, name)));
+    whole.or_else(|| {
+        let (what, thing) = name.split_once(" of ")?;
+        let thing = plain(thing);
+        formulas().find(|e| of(e, &thing) && letter(e, what))
+    })
+}
+pub fn is_formula(e: &Expr) -> bool {
+    e.as_str().is_some_and(|t| found(t).is_some())
+}
+pub fn read_formula(t: &str) -> Option<Expr> {
+    let t = plain(t);
+    // Hooke's law
+    [format!("{t} law"), t].into_iter().find(|t| found(t).is_some()).map(Expr::str)
+}
+/// `MassDensity` as `mass density`
+fn spaced(kind: &str) -> String {
+    match kind {
+        "Surface" => "area".into(),
+        "MassDensity" => "density".into(),
+        k => k.chars().enumerate().flat_map(|(i, c)| (i > 0 && c.is_uppercase()).then_some(' ').into_iter().chain(c.to_lowercase())).collect(),
+    }
+}
+/// Constants of nature as the letters that books have for them.
+const CONSTANTS: [(&str, &str, &str); 3] = [(g!(), "g", "standard gravity"), (big_g!(), "G", "constant of gravitation"), (light!(), "c", "speed of light")];
+pub fn formula(cx: &mut Cx, a: &[Expr]) -> R {
+    cx.spend(5000)?;
+    let name = a[0].as_str().unwrap_or("");
+    let Some(e) = found(name) else { return cx.refuse(No::Unsupported, say!("No formula for {name} is known here", name)) };
+    let read = |t: &str| quod_expr::parse(t).unwrap_or_else(|_| Expr::str(t));
+    let (mut lines, mut words): (Vec<Expr>, Vec<Expr>) = (vec![], vec![]);
+    match e.body {
+        Body::Relation(f) => {
+            lines.push(rule(Expr::str(names(e).next().unwrap_or(name)), read(f)));
+            // The letters and kinds stand between the brackets of the signature
+            let inside = e.sig.split_once('[').and_then(|s| s.1.rsplit_once("] ->")).map_or("", |s| s.0);
+            for l in inside.split(", ").filter_map(|p| p.split_once(':')) {
+                let own = e.letters.iter().find(|w| w.0 == l.0).and_then(|w| w.1.split('|').next());
+                words.push(rule(Expr::str(l.0), Expr::str(own.map_or_else(|| spaced(l.1.split('=').next().unwrap_or("").trim()), String::from))));
+            }
+        }
+        Body::System(letters, equations) => {
+            // What was asked for comes first
+            let wanted = |w: &str| letters.iter().find(|l| l.1.split('|').any(|n| n == w)).map(|l| format!("{} ==", l.0));
+            let wanted = wanted(name).or_else(|| wanted(name.split_once(" of ")?.0)).unwrap_or_default();
+            let (first, rest): (Vec<&str>, Vec<&str>) = equations.iter().partition(|q| !wanted.is_empty() && q.starts_with(&wanted));
+            lines.extend(first.into_iter().chain(rest).map(read));
+            words.extend(letters.iter().map(|l| rule(Expr::str(l.0), Expr::str(l.1.split('|').next().unwrap_or("")))));
+        }
+        _ => {}
+    }
+    for (text, letter, what) in CONSTANTS {
+        let q = read(text);
+        if lines.iter().any(|l| l.any(&mut |t| *t == q)) {
+            lines = lines.iter().map(|l| l.rebuild_with(&|t| (*t == q).then(|| Expr::sym(letter)), &mut |t| t)).collect();
+            words.push(rule(Expr::str(letter), Expr::str(what)));
+        }
+    }
+    if !e.taken.is_empty() {
+        cx.note(e.taken);
+    }
+    lines.extend(words);
+    let v = cx.value(&Expr::list(lines))?;
+    Ok(Out::Done(v))
+}
+pub fn lookup(cx: &mut Cx, a: &[Expr]) -> R {
+    cx.spend(5000)?;
+    let words = plain(a[0].as_str().unwrap_or(""));
+    let mut v: Vec<&str> = formulas().flat_map(names).filter(|n| words.split(' ').all(|w| n.split(' ').any(|m| m == w))).collect();
+    v.sort_unstable();
+    v.dedup();
+    if v.is_empty() {
+        return cx.refuse(No::Unsupported, say!("No formula with {words} in its name is known here", words));
+    }
+    Ok(Out::Done(Expr::list(v.into_iter().map(Expr::str).collect())))
+}

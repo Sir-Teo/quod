@@ -52,6 +52,7 @@ name = "area-mechanics"
 version = "0.1.0"
 dependencies = [
  "quod-area",
+ "quod-expr",
 ]
 
 [[package]]
