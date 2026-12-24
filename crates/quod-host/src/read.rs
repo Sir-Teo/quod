@@ -151,7 +151,7 @@ fn tokens(t: &str) -> Vec<(String, usize, usize)> {
         } else if c.is_whitespace() || c == '=' {
             if let Some(f) = from.take() {
                 let w = &t[f..k];
-                let cut = w.trim_end_matches([',', '?', '!', ';']);
+                let cut = w.trim_end_matches([',', '?', '!', ';', ':']);
                 // 5! is a factorial, and "Hello!" is not
                 let cut = if cut.ends_with(|c: char| c.is_ascii_digit() || c == ')') && w[cut.len()..].starts_with('!') { &w[..cut.len() + 1] } else { cut };
                 let cut = if cut.ends_with('.') { &cut[..cut.len() - 1] } else { cut };
