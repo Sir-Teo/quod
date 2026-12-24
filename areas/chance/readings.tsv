@@ -1,0 +1,93 @@
+probability of 3 heads in 5 flips	CoinChance[{3, 3}, 5, 1/2]	All outcomes ; Tried 1,000 times
+flip 4 coins, chance of at least 2 heads	CoinChance[{2, Infinity}, 4, 1/2]	All outcomes ; Tried 1,000 times
+chance of getting a head in 3 coin tosses	CoinChance[{1, Infinity}, 3, 1/2]	All outcomes ; Tried 1,000 times
+chance of no tails when I flip a coin 3 times	CoinChance[{0, 0}, 3, 1/2]	All outcomes ; Tried 1,000 times
+toss a coin 10 times, probability of exactly 5 heads	CoinChance[{5, 5}, 10, 1/2]	All outcomes ; Tried 1,000 times
+3 heads in 5 flips	CoinChance[{3, 3}, 5, 1/2]	All outcomes ; Tried 1,000 times
+probability of between 4 and 6 heads in 10 flips	CoinChance[{4, 6}, 10, 1/2]	All outcomes ; Tried 1,000 times
+chance of all heads in 4 flips	CoinChance["all", 4, 1/2]	All outcomes ; Tried 1,000 times
+probability of 5 heads in a row	CoinStreak[5, 1/2]	Tried 1,000 times
+chance of getting ten tails in a row	CoinStreak[10, 1/2]	Tried 1,000 times
+probability of rolling a 6 in 4 rolls	FaceChance[Faces[6], DiceSet[1, 6], {1, Infinity}, 4]	All outcomes ; As a decimal ; Tried 1,000 times
+probability of 2 sixes in 5 rolls	FaceChance[Faces[6], DiceSet[1, 6], {2, 2}, 5]	All outcomes ; As a decimal ; Tried 1,000 times
+chance of at least one 6 with two dice	FaceChance[Faces[6], DiceSet[2, 6], {1, Infinity}, 1]	All outcomes ; As a decimal ; Tried 1,000 times
+chance of no sixes in 3 rolls	FaceChance[Faces[6], DiceSet[1, 6], {0, 0}, 3]	All outcomes ; As a decimal ; Tried 1,000 times
+roll 5 dice, probability of exactly three 6s	FaceChance[Faces[6], DiceSet[5, 6], {3, 3}, 1]	All outcomes ; As a decimal ; Tried 1,000 times
+probability of rolling a 6	RollChance[Faces[6], DiceSet[1, 6]]	As a decimal
+probability of rolling a 7 with two dice	RollChance[Faces[7], DiceSet[2, 6]]	As a decimal
+chance of an even number on a die	RollChance["even", DiceSet[1, 6]]	
+chance of rolling at least 4 on a d20	RollChance[{4, Infinity}, DiceSet[1, 20]]	
+chance of rolling a 1 or a 6	RollChance[Faces[1, 6], DiceSet[1, 6]]	As a decimal
+odds of rolling a 5 or higher with a die	RollChance[{5, Infinity}, DiceSet[1, 6]]	As a decimal
+chance of getting a double six	DoubleChance[Faces[6]]	As a decimal ; Tried 1,000 times
+how many rolls for a 50% chance of a 6	RollsNeeded[Faces[6], 1/2]	
+probability that the sum of two dice is 9	SumChance[{9, 9}, DiceSet[2, 6]]	All sums ; As a decimal ; Tried 1,000 times
+chance of a sum of 7 with two dice	SumChance[{7, 7}, DiceSet[2, 6]]	All sums ; As a decimal ; Tried 1,000 times
+roll 3 dice, probability the sum is at least 15	SumChance[{15, Infinity}, DiceSet[3, 6]]	All sums ; As a decimal ; Tried 1,000 times
+chance that two dice add up to more than 8	SumChance[{9, Infinity}, DiceSet[2, 6]]	All sums ; As a decimal ; Tried 1,000 times
+all sums of 2d2	DiceSums[DiceSet[2, 2]]	As bars
+expected value of a die	DiceMean[DiceSet[1, 6]]	All sums
+average roll of 2d6	DiceMean[DiceSet[2, 6]]	All sums
+probability of drawing an ace	CardChance[CardsOf["ace", 4], {1, Infinity}, 0, False]	All outcomes ; As a decimal ; Tried 1,000 times
+probability of 2 aces in 5 cards	CardChance[CardsOf["ace", 4], {2, 2}, 5, False]	All outcomes ; As a decimal ; Tried 1,000 times
+chance of at least one ace in 5 cards	CardChance[CardsOf["ace", 4], {1, Infinity}, 5, False]	All outcomes ; As a decimal ; Tried 1,000 times
+chance of drawing two kings	CardChance[CardsOf["king", 4], {2, 2}, 0, False]	All outcomes ; As a decimal ; Tried 1,000 times
+odds of drawing the ace of spades from a deck	CardChance[CardsOf["ace of spades", 1], {1, Infinity}, 0, False]	All outcomes ; As a decimal ; Tried 1,000 times
+chance of drawing a red card	CardChance[CardsOf["red card", 26], {1, Infinity}, 0, False]	All outcomes ; Tried 1,000 times
+chance of drawing a jack or a 10	CardChance[CardsOf["jack or ten", 8], {1, Infinity}, 0, False]	All outcomes ; As a decimal ; Tried 1,000 times
+probability of drawing 2 kings with replacement	CardChanceBack[CardsOf["king", 4], {2, 2}, 0]	As a decimal ; Tried 1,000 times
+probability of getting a blackjack	BlackjackChance[1]	As a decimal
+chance of a blackjack with 6 decks	BlackjackChance[6]	As a decimal
+probability of a full house	PokerChance["full house"]	All hands ; As a decimal
+odds of a royal flush	PokerChance["royal flush"]	All hands ; As a decimal
+chance of a pair in poker	PokerChance["one pair"]	All hands ; As a decimal
+how many full house hands are there	PokerCount["full house"]	All hands
+5 red and 3 blue marbles, draw 2, probability both red	BagChance[{"red" -> 5, "blue" -> 3}, 2, {"red" -> "all"}, False]	All outcomes ; As a decimal ; Tried 1,000 times
+bag with 5 red and 3 blue marbles, draw 2, chance of different colours	BagChance[{"red" -> 5, "blue" -> 3}, 2, "different", False]	As a decimal ; Tried 1,000 times
+an urn contains 4 white and 6 black balls, draw 3, probability of exactly 2 white	BagChance[{"white" -> 4, "black" -> 6}, 3, {"white" -> {2, 2}}, False]	All outcomes ; Tried 1,000 times
+5 red and 3 blue marbles, probability of drawing a red marble	BagPick[{"red" -> 5, "blue" -> 3}, {"red" -> {1, Infinity}}]	Tried 1,000 times
+chance of drawing 2 red from a bag with 5 red and 3 blue marbles	BagPick[{"red" -> 5, "blue" -> 3}, {"red" -> {2, 2}}]	As a decimal ; Tried 1,000 times
+bag with 5 red and 3 blue marbles, draw 2 with replacement, probability both red	BagChanceBack[{"red" -> 5, "blue" -> 3}, 2, {"red" -> "all"}]	Tried 1,000 times
+birthday paradox with 23 people	SharedBirthday[23, 365]	For other numbers of people ; Tried 1,000 times
+chance that two people share a birthday in a class of 30	SharedBirthday[30, 365]	For other numbers of people ; Tried 1,000 times
+how many people for a 50% chance of a shared birthday	PeopleForBirthday[1/2, 365]	
+lottery 6 from 49	LotteryChance[{6, 49}, Automatic]	As a decimal ; How many are right
+odds of winning the lottery 6 of 49	LotteryChance[{6, 49}, Automatic]	As a decimal ; How many are right
+odds of 6 out of 49	LotteryChance[{6, 49}, Automatic]	As a decimal ; How many are right
+chance of 3 right in lotto 6 from 49	LotteryChance[{6, 49}, 3]	As a decimal ; How many are right
+lottery 50 from 49	LotteryChance[{50, 49}, Automatic]	
+sensitivity 90%, specificity 91%, prevalence 1%	TestMeaning[1/100, 9/10, 91/100]	As a decimal ; As a picture ; Of 1,000 people
+test 99% accurate, prevalence 1%	TestAccurate[1/100, 99/100]	As a picture ; Of 1,000 people
+a test is 95% accurate and 1 in 1000 people have it	TestAccurate[1/1000, 19/20]	As a decimal ; As a picture ; Of 1,000 people
+sensitivity 80%, false positive rate 9.6%, prevalence 1%	TestFalseAlarm[1/100, 4/5, 12/125]	As a decimal ; As a picture ; Of 1,000 people
+chance of at least one success in 10 tries with 5% chance	SuccessChance[{1, Infinity}, 10, 1/20]	All outcomes ; As a decimal ; Tried 1,000 times
+probability of 3 wins in 4 games with probability 1/2	SuccessChance[{3, 3}, 4, 1/2]	All outcomes ; Tried 1,000 times
+how many tries for a 95% chance with probability 1%	TriesNeeded[1/100, 19/20]	
+25% as odds	ChanceAsOdds[1/4]	
+1 in 8 as a percentage	ChanceInPercent[1/8]	
+expected value of 10 at 1/6 and 0 at 5/6	ExpectedValue[{10 -> 1/6, 0 -> 5/6}]	As a decimal
+normal distribution with mean 50 and standard deviation 10, probability more than 65	NormalChance[50, 10, {65, Infinity}]	The bell curve
+chance of being above 130 with mean 100 and sd 15	NormalChance[100, 15, {130, Infinity}]	The bell curve
+heights are normally distributed with mean 170 cm and sd 10 cm, what percent are taller than 185 cm	NormalChance[Quantity[170, "cm"], Quantity[10, "cm"], {Quantity[185, "cm"], Infinity}]	The bell curve
+what percentage of people have an iq above 130	IqShare[{130, Infinity}]	The bell curve
+chance of an iq between 85 and 115	IqShare[{85, 115}]	The bell curve
+iq 130 percentile	IqPercentile[130]	The bell curve
+iq of the top 2%	IqOfTop[1/50]	
+percentile of 120 with mean 100 sd 15	NormalPercentile[120, 100, 15]	The bell curve
+95th percentile of a normal distribution with mean 100 and sd 15	NormalValue[19/20, 100, 15]	
+what percent of data is within 2 standard deviations of the mean	WithinSigma[2]	The bell curve
+how many standard deviations is 95%	SigmaFor[19/20]	The bell curve
+probability that a value is more than 2 standard deviations above the mean	SigmaTail[2]	The bell curve
+chance of 6 sigma above the mean	SigmaTail[6]	The bell curve
+what iq is the 99th percentile	IqOfPercentile[99/100]	
+poisson with mean 3, probability of 5	PoissonChance[3, {5, 5}]	
+chance of at least 1 goals if the average is 2.5	PoissonChance[5/2, {1, Infinity}]	
+normal distribution with mean 5 and sd 2	NormalFacts[5, 2]	In a picture ; Ten random values
+mean and standard deviation of 3, 5, 10	MeanAndDeviation[{3, 5, 10}]	
+mean and variance of 3, 5, 10	MeanAndVariance[{3, 5, 10}]	
+mean and median of 1, 1, 4	MeanAndMedian[{1, 1, 4}]	
+mean and range of 1, 1, 4	MeanAndRange[{1, 1, 4}]	
+mean, median and mode of 1, 2, 2, 3, 9	MeanMedianMode[{1, 2, 2, 3, 9}]	
+mean, median, mode and range of 1, 2, 2, 3, 9	MeanMedianModeRange[{1, 2, 2, 3, 9}]	
+min and max of 4, 1, 9	SmallestAndLargest[{4, 1, 9}]	
+percentile rank of 7 in 3, 5, 7, 9	PercentRank[7, {3, 5, 7, 9}]	

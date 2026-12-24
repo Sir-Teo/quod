@@ -12,6 +12,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "area-chance"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+ "quod-num",
+]
+
+[[package]]
 name = "area-clock"
 version = "0.1.0"
 dependencies = [
@@ -176,6 +185,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "area-tables"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+ "quod-num",
+]
+
+[[package]]
 name = "quod-all"
 version = "0.1.0"
 dependencies = [
@@ -208,6 +226,7 @@ name = "quod-areas"
 version = "0.1.0"
 dependencies = [
  "area-body",
+ "area-chance",
  "area-clock",
  "area-elements",
  "area-figures",
@@ -227,6 +246,7 @@ dependencies = [
  "area-sky",
  "area-society",
  "area-strings",
+ "area-tables",
  "quod-area",
 ]
 
