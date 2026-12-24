@@ -598,6 +598,8 @@ function plot(p, W, names) {
       prev = y;
     });
     s.append(svg('svg', { x: L, y: T, width: W - L - R, height: H - T - B, viewBox: `${L} ${T} ${W - L - R} ${H - T - B}` }, svg('path', { class: `curve s${j % 8 + 1}`, d })));
+    // An open circle where a single point is missing. Notebooks saved before had none.
+    for (const [x, y] of c.holes || []) if (y >= lo && y <= hi) s.append(svg('circle', { class: `ring s${j % 8 + 1}`, cx: X(x), cy: Y(y), r: 4 }, svg('title', {}, `no value at ${p.x} = ${fmt(x)}`)));
   });
   const cross = svg('line', { class: 'cross', y1: T, y2: H - B, visibility: 'hidden' });
   const dots = p.curves.map((_, j) => svg('circle', { class: `dot s${j % 8 + 1}`, r: 4.5, visibility: 'hidden' }));

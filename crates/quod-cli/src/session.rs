@@ -124,10 +124,14 @@ fn plot(p: &Plot) {
             }
         }
     }
+    // A single missing point is an o, as an open circle is on paper.
+    let open: Vec<(usize, usize)> = p.holes.iter().flatten().filter(|o| o.1 >= lo && o.1 <= hi).map(|o| {
+        (((hi - o.1) / (hi - lo) * (4 * h - 1) as f64).round() as usize / 4, ((o.0 - p.from) / (p.to - p.from) * (2 * w - 1) as f64) as usize / 2)
+    }).collect();
     println!();
     for (k, r) in g.iter().enumerate() {
         let label = if k == 0 { format!("{hi:>9.3}") } else if k == h - 1 { format!("{lo:>9.3}") } else { " ".repeat(9) };
-        println!("{label} │{}", r.iter().map(|b| char::from_u32(0x2800 + *b as u32).unwrap()).collect::<String>());
+        println!("{label} │{}", r.iter().enumerate().map(|(j, b)| if open.contains(&(k, j)) { 'o' } else { char::from_u32(0x2800 + *b as u32).unwrap() }).collect::<String>());
     }
     println!("{:>11}{:<w$}{}", p.from, "", p.to, w = w - 2);
 }

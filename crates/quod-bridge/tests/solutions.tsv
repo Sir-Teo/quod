@@ -43,3 +43,6 @@ DSolve[x y'[x]==y[x],y[x],x]	{{y[x] -> C[1]*x}}	proved	x != 0
 DSolve[{y'[x]==y[x]^2,y[0]==1},y[x],x]	{{y[x] -> -1/(x - 1)}}	proved
 DSolve[y'[x]==y[x]^2,y[x],x]	{{y[x] -> -1/(x + C[1])}, {y[x] -> 0}}	checked
 DSolve[y'[x]^2==y[x],y[x],x]	{{y[x] -> (x + C[1])^2/4}, {y[x] -> 0}}	checked
+# With conditions of its own
+Solve[{x^2-x==0,1<=x<5},x]	{{x -> 1}}	proved
+Solve[{2x==1,x>3},x]	There are no solutions	proved

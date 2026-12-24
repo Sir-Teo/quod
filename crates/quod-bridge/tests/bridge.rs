@@ -169,3 +169,26 @@ fn values_and_conditions_cross_the_bridge() {
         }
     });
 }
+/// A picture shows the formula as typed, with an open circle where a single point is missing.
+#[test]
+fn pictures_have_holes() {
+    on_a_big_stack(|| {
+        for (q, want) in [
+            ("x^3/x", vec![vec![(0, 0)]]),
+            ("y = (x^2-1)/(x-1)", vec![vec![(1, 2)]]),
+            ("Solve[x^3/x==0,x]", vec![vec![(0, 0)]]),
+            ("D[x^3/x,x]", vec![vec![(0, 0)], vec![(0, 0)]]),
+            ("Limit[Sin[x]/x,x->0]", vec![vec![(0, 1)]]),
+            ("Plot[1/x,{x,-1,1}]", vec![vec![]]),
+            ("Plot[Abs[x]/x,{x,-1,1}]", vec![vec![]]),
+            ("x^2", vec![vec![]]),
+        ] {
+            let mut k = kernel();
+            let r = quod_bridge::reply::reply(&mut k, q).unwrap();
+            let p = quod_bridge::beside::picture(&k, &r).unwrap();
+            assert_eq!(p.holes.len(), p.curves.len());
+            let near = |a: &(f64, f64), b: &(i32, i32)| (a.0 - b.0 as f64).abs() + (a.1 - b.1 as f64).abs() < 1e-6;
+            assert!(p.holes.len() == want.len() && p.holes.iter().zip(&want).all(|(p, w)| p.len() == w.len() && p.iter().zip(w).all(|(a, b)| near(a, b))), "{q}: {:?}", p.holes);
+        }
+    });
+}

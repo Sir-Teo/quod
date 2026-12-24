@@ -61,7 +61,12 @@ fn same_atoms(a: &Expr, b: &Expr) -> bool {
     list(a) == list(b)
 }
 pub fn conj(e: &Expr) -> Vec<Expr> {
-    e.args_of("List").or(e.args_of("And")).map_or(vec![e.clone()], |v| v.to_vec())
+    match (e.head_name(), e.args()) {
+        // 1 <= x < 5 inside a list is an And of its own
+        (Some("List" | "And"), v) => v.iter().flat_map(conj).collect(),
+        (Some("Inequality"), v) if v.len() > 2 && v.len() % 2 == 1 => v.windows(3).step_by(2).map(|w| Expr::apply(w[1].clone(), vec![w[0].clone(), w[2].clone()])).collect(),
+        _ => vec![e.clone()],
+    }
 }
 /// lhs - rhs, left for the checker to work out.
 pub fn difference(q: &Expr) -> Expr {
@@ -570,7 +575,7 @@ fn satisfies_under(q: &Expr, rules: &[Expr], conditions: &[Expr]) -> Option<Proo
 /// `e` with 0 and with `E^p` for each `p` that is said to be at least 0: together all such `p`. None if nothing is said.
 pub fn not_negative(e: &Expr, conditions: &[Expr], used: &mut Vec<Expr>) -> Option<Vec<Expr>> {
     for c in conditions {
-        if matches!(c.head_name(), Some("GreaterEqual" | "Greater")) && c.args().len() == 2 && c.args()[1].is_int(0) && c.args()[0].as_sym().is_some() && e.contains(&c.args()[0]) {
+        if matches!(c.head_name(), Some("GreaterEqual" | "Greater")) && c.args().len() == 2 && c.args()[1].is_int(0) && c.args()[0].as_sym().is_some() && e.contains(&c.args()[0]) && !used.contains(c) {
             used.push(c.clone());
         }
     }

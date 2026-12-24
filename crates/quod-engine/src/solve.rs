@@ -1355,7 +1355,7 @@ pub fn request(e: &Expr, rest: &[Expr]) -> Result<Option<Solutions>, String> {
     if rest.len() > 2 {
         return Ok(None);
     }
-    let all = e.args_of("List").or(e.args_of("And")).map_or(vec![e.clone()], |v| v.to_vec());
+    let all = crate::verify::conj(e);
     let vars = match rest.first() {
         Some(v) => v.args_of("List").map_or(vec![v.clone()], |v| v.to_vec()),
         None => e.variables(),
