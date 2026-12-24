@@ -8,6 +8,8 @@ use quod_expr::{Expr, Node};
 use quod_num::{prime, Ball, Int, Rat};
 use quod_poly::{Mono, Poly};
 use std::cell::Cell;
+mod whole;
+pub(crate) use whole::{every_solution, Domain, Question};
 
 /// Numerator and denominator.
 #[derive(Clone, Debug)]
@@ -22,6 +24,8 @@ pub(crate) enum Stop {
     Unknown,
     /// Divides by zero, takes the logarithm of zero or the like: has no value anywhere.
     Undefined,
+    /// Divides by a constant that is zero to a thousand digits, although no identity here says so.
+    Hidden,
 }
 pub(crate) type R<T> = Result<T, Stop>;
 
@@ -335,7 +339,7 @@ impl Norm {
         if u.constant().is_none() && self.fixed(u) && !self.gaussian(&u.n) {
             let zero = |p| self.value(u, p).is_some_and(|v| !v.nonzero());
             if zero(300) && zero(3000) {
-                return Err(Stop::Undefined);
+                return Err(Stop::Hidden);
             }
         }
         Ok(())
@@ -515,11 +519,110 @@ impl Norm {
         Ok(r)
     }
     pub fn is_zero(&self, a: &Frac) -> R<bool> {
-        Ok(self.reduce_poly(&a.n)?.0.is_zero())
+        let p = self.reduce_poly(&a.n)?.0;
+        Ok(p.is_zero() || self.without_hidden(&p).is_zero())
+    }
+    /// `p` without the terms whose coefficients are numbers that are 0, as Sqrt[3 + 2 Sqrt[2]] - 1 - Sqrt[2] is.
+    fn without_hidden(&self, p: &Poly) -> Poly {
+        let fixed: Vec<bool> = self.k.iter().map(|k| k.is.fixed).collect();
+        let plain = |p: &Poly| (0..p.nvars()).filter(|i| fixed[*i] && p.has_var(*i)).all(|i| matches!(&self.k[i].kind, Kind::Symbol(_) | Kind::Imag));
+        if plain(p) {
+            return p.clone(); // pi and i alone hide nothing
+        }
+        let mut groups: Vec<(Mono, Poly)> = vec![];
+        for (m, c) in p.terms() {
+            let side = |keep: bool| m.iter().enumerate().map(|(i, e)| if fixed[i] == keep { *e } else { 0 }).collect::<Mono>();
+            let (outer, inner) = (Poly::term(side(false), Rat::one()), Poly::term(side(true), c.clone()));
+            let name = outer.lead().map(|l| l.0.clone()).unwrap_or_default();
+            match groups.iter_mut().find(|g| g.0 == name) {
+                Some(g) => g.1 = g.1.add(&inner),
+                None => groups.push((name, inner)),
+            }
+        }
+        let mut out = p.clone();
+        for (m, c) in groups {
+            if !plain(&c) && self.vanishes(&c) {
+                out = out.sub(&c.mul(&Poly::term(m, Rat::one())));
+            }
+        }
+        out
+    }
+    /// Is this algebraic number 0? One that is not cannot be arbitrarily small. For E = U/L made of whole numbers with sums,
+    /// products and roots, let u and l bound all conjugates of the algebraic integers U and L, and let D bound the degree.
+    /// The norm of U is a whole number, so it is 0 or |E| >= 1/(u^(D-1) l). (Burnikel, Funke, Mehlhorn, Schirra and
+    /// Schmitt, "A separation bound for real algebraic expressions".)
+    fn vanishes(&self, p: &Poly) -> bool {
+        let q = Frac { n: p.clone(), d: Poly::one() };
+        if self.value(&q, 200).is_none_or(|v| v.nonzero()) {
+            return false;
+        }
+        let mut seen = vec![None; self.k.len()];
+        let Some((u, l)) = self.measure(&q, &mut seen) else { return false };
+        let degree: f64 = seen.iter().flatten().map(|s: &(f64, f64, f64)| s.2).product();
+        let bits = ((degree - 1.0).max(0.0) * u.max(0.0) + l.max(0.0)) * 1.001 + 8.0;
+        if bits > 40_000.0 || !quod_num::work::spend(bits as u64 * 20) {
+            return false;
+        }
+        let bits = bits as usize;
+        let small = |b: &Ball| {
+            let unit = Rat::from(2).pow((bits + 64) as i64);
+            let at = |x: Int| (Rat::from(x) / unit.clone()).abs();
+            let least = Rat::from(2).pow(-(bits as i64) - 1);
+            at(b.lo()) < least && at(b.hi()) < least
+        };
+        self.value(&q, bits + 64).is_some_and(|v| small(&v.re) && v.im.as_ref().is_none_or(small))
+    }
+    /// The binary logarithms of u and l for `vanishes`, rounded up, and in `seen` those of the kernels with their degrees.
+    fn measure(&self, q: &Frac, seen: &mut Vec<Option<(f64, f64, f64)>>) -> Option<(f64, f64)> {
+        let bits = |n: &Int| n.abs().bits() as f64;
+        let plus = |a: f64, b: f64| a.max(b) + (1.0 + 2f64.powf(-(a - b).abs())).log2() + 1e-9;
+        let mut side = |p: &Poly| -> Option<(f64, f64)> {
+            let mut s: Option<(f64, f64)> = None;
+            for (m, c) in p.terms() {
+                let (mut u, mut l) = (bits(c.num()), if c.is_int() { 0.0 } else { bits(c.den()) });
+                for (i, e) in m.iter().enumerate().filter(|(_, e)| **e > 0) {
+                    if seen[i].is_none() {
+                        let k = self.kernel_measure(i, seen)?;
+                        seen[i] = Some(k);
+                    }
+                    let k = seen[i]?;
+                    u += k.0 * *e as f64;
+                    l += k.1 * *e as f64;
+                }
+                s = Some(match s {
+                    None => (u, l),
+                    Some((v, k)) => (plus(v + l, u + k), l + k),
+                });
+            }
+            s
+        };
+        let (n, d) = (side(&q.n)?, side(&q.d)?);
+        Some((n.0 + d.1, n.1 + d.0))
+    }
+    fn kernel_measure(&self, i: usize, seen: &mut Vec<Option<(f64, f64, f64)>>) -> Option<(f64, f64, f64)> {
+        let k = &self.k[i];
+        match &k.kind {
+            Kind::Imag => Some((0.0, 0.0, 2.0)),
+            Kind::Root(b) => {
+                let (u, l) = self.measure(b, seen)?;
+                let n = k.l as f64;
+                Some(((u + l * (n - 1.0)) / n, l, n))
+            }
+            // cos t = (z + 1/z)/2 for a root of unity z of order 2 q if t = p pi/q; sin t the same with i
+            Kind::Sin(_) | Kind::Cos => {
+                let (key, l) = match &self.k[if matches!(k.kind, Kind::Cos) { i - 1 } else { i }] {
+                    Kernel { kind: Kind::Sin(key), l, .. } => (key, *l),
+                    _ => return None,
+                };
+                let j = Norm::single(key).filter(|j| matches!(&self.k[*j].kind, Kind::Symbol(s) if s == "Pi"));
+                j.map(|_| (1.0, 1.0, 4.0 * l as f64))
+            }
+            _ => None,
+        }
     }
     pub fn same(&self, a: &Frac, b: &Frac) -> R<bool> {
         let (x, y) = (self.pm(&a.n, &b.d)?, self.pm(&b.n, &a.d)?);
-        Ok(self.reduce_poly(&x.sub(&y))?.0.is_zero())
+        self.is_zero(&Frac { n: x.sub(&y), d: Poly::one() })
     }
     /// Rational q with a = q * b, if one is evident.
     fn ratio(&self, a: &Frac, b: &Frac) -> R<Option<Rat>> {
@@ -621,6 +724,8 @@ impl Norm {
                 (self.mul(&self.mul(&i, &half)?, &self.sub(&p, &m)?)?, self.mul(&half, &self.add(&p, &m)?)?)
             } else if let Some(v) = self.special_angle(&key, &c)? {
                 v
+            } else if let Some(v) = self.of_inverse(&key, &c)? {
+                v
             } else {
                 let mut hit = None;
                 for i in 0..self.k.len() {
@@ -654,8 +759,62 @@ impl Norm {
         }
         Ok(out)
     }
-    /// Exact values at rational multiples of pi with denominator 1, 2, 3, 4 or 6.
+    /// sin(c key) and cos(c key) for an inverse sine or tangent `key` and a multiple `c` of 1/2:
+    /// cos(arcsin u) = sqrt(1 - u^2) on every branch, and for a real u the arcus tangent lies
+    /// between -pi/2 and pi/2. So does a real arcsin u, and the cosine of half of either is positive.
+    fn of_inverse(&mut self, key: &Frac, c: &Rat) -> R<Option<(Frac, Frac)>> {
+        let Some(k) = (c * &Rat::from(2)).to_i64().filter(|k| k.unsigned_abs() <= 40) else { return Ok(None) };
+        let Some(i) = Norm::single(key) else { return Ok(None) };
+        let (h, u) = match &self.k[i].kind {
+            Kind::Fn(h, a) if h == "ArcSin" || h == "ArcTan" && a.len() == 1 && self.real(&a[0]) => (h.clone(), a[0].clone()),
+            _ => return Ok(None),
+        };
+        let half = Rat::frac(1, 2);
+        let square = self.mul(&u, &u)?;
+        let mut at = if h == "ArcSin" {
+            let co = self.sub(&int(1), &square)?;
+            (u, self.pow_rat(&co, &half)?)
+        } else {
+            let r = self.add(&int(1), &square)?;
+            let co = self.pow_rat(&r, &-half.clone())?;
+            (self.mul(&u, &co)?, co)
+        };
+        let mut n = k / 2;
+        if k % 2 != 0 {
+            if !self.k[i].is.real {
+                return Ok(None);
+            }
+            let co = self.mul(&con(half.clone()), &self.add(&int(1), &at.1)?)?;
+            let co = self.pow_rat(&co, &half)?;
+            at = (self.div(&self.mul(&con(half), &at.0)?, &co)?, co);
+            n = k;
+        }
+        if n < 0 {
+            at.0 = self.neg(&at.0);
+        }
+        let mut r = (int(0), int(1));
+        for _ in 0..n.abs() {
+            r = self.compose(&r, &at)?;
+        }
+        Ok(Some(r))
+    }
+    /// The inverse sine or tangent of `u` as a multiple of pi, where it is a well-known one.
+    fn special_inverse(&mut self, h: &str, u: &Frac) -> R<Option<Frac>> {
+        let table: &[(i64, i64, i64)] = if h == "ArcSin" { &[(1, 4, 6), (1, 2, 4), (3, 4, 3), (1, 1, 2)] } else { &[(1, 3, 6), (1, 1, 4), (3, 1, 3)] };
+        if !self.fixed(u) || self.sign(u) != 2 {
+            return Ok(None);
+        }
+        let Some(q) = self.mul(u, u)?.constant() else { return Ok(None) };
+        let Some(n) = table.iter().find(|t| q == Rat::frac(t.0, t.1)).map(|t| t.2) else { return Ok(None) };
+        let pi = self.symbol("Pi");
+        Ok(Some(self.mul(&pi, &con(Rat::frac(1, n)))?))
+    }
+    /// Exact values at rational multiples of pi with denominator 1, 2, 3, 4 or 6, and at even
+    /// multiples of pi times the whole numbers that [`whole`] brings in.
     fn special_angle(&mut self, key: &Frac, c: &Rat) -> R<Option<(Frac, Frac)>> {
+        if self.whole_turns(key, c) {
+            return Ok(Some((int(0), int(1))));
+        }
         let is_pi = Norm::single(key).is_some_and(|i| matches!(&self.k[i].kind, Kind::Symbol(s) if s == "Pi"));
         let twelfths = c * &Rat::from(12);
         if !is_pi || !twelfths.is_int() || (!(c * &Rat::from(6)).is_int() && !(c * &Rat::from(4)).is_int()) {
@@ -1128,7 +1287,12 @@ impl Norm {
                     "Erfc" => "Erf",
                     _ => name,
                 };
-                let f = if v.n.is_zero() { int(0) } else { self.function(g, vec![v])? };
+                let known = if matches!(g, "ArcSin" | "ArcTan") { self.special_inverse(g, &v)? } else { None };
+                let f = match known {
+                    Some(f) => f,
+                    None if v.n.is_zero() => int(0),
+                    None => self.function(g, vec![v])?,
+                };
                 let f = if flip { self.neg(&f) } else { f };
                 match name {
                     "ArcCos" => {

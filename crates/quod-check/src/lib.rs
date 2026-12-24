@@ -8,6 +8,8 @@
 //! * `sin^2 + cos^2 = 1` and the angle-addition formulas,
 //! * `e^(a+b) = e^a e^b`, `e^(log u) = u`,
 //! * `(u^(1/n))^n = u`, `i^2 = -1`, `(n+1)! = (n+1) n!`,
+//! * sines and cosines of inverse sines and tangents,
+//! * a number made of roots is 0 if it is smaller than such a number can be without being 0,
 //! * `log(v w) = log v + log w` and `(v w)^e = v^e w^e` when `v` is known not to be negative,
 //! * `|u|^2 = u^2` when `u` is known to be real, `|a + b i|^2 = a^2 + b^2` when `a` and `b` are.
 //!
@@ -47,6 +49,8 @@ pub enum Kind {
     Induction,
     /// Multiplied the factors x - r back together.
     Roots,
+    /// Followed what the equations say to every place where a solution can be.
+    Whole,
     /// Evaluated again with exact rational numbers.
     Arithmetic,
     /// Multiplied back, and every factor is prime.
@@ -255,6 +259,34 @@ pub fn roots(poly: &Expr, lead: &Expr, x: &Expr, roots: &[Expr]) -> Option<Proof
         Zero::Unsure => given.push(Expr::call("Unequal", vec![lead.clone(), Expr::from(0)])),
     }
     Some(Proof::new(Kind::Roots, eqn(poly, &all), given))
+}
+/// The statement that `list` holds every solution. `eqs` are to be 0 and `limits` are relations; `domain` is `Complexes`,
+/// `Reals`, `Rationals` or `Integers`. In a solution `C[1]` stands for some whole number, and a variable without a value is
+/// free. An empty list says that there are none.
+pub fn all_solutions_claim(eqs: &[Expr], limits: &[Expr], vars: &[Expr], list: &[Vec<(Expr, Expr)>], domain: &str) -> Expr {
+    let and = |v: Vec<Expr>| if v.len() == 1 { v.into_iter().next().unwrap() } else { Expr::call("And", v) };
+    let is = |x: &Expr| Expr::call("Element", vec![x.clone(), Expr::sym(domain)]);
+    let given = eqs.iter().map(|e| eqn(e, &Expr::from(0))).chain(limits.iter().cloned()).chain(vars.iter().map(is)).collect();
+    let one = |s: &Vec<(Expr, Expr)>| and(s.iter().map(|(x, v)| eqn(x, v)).collect());
+    Expr::call("Implies", vec![and(given), Expr::call("Or", list.iter().map(one).collect())])
+}
+/// Proves [`all_solutions_claim`]. It does not say that everything in the list is a solution. `given` is what the answer
+/// is said to need, such as `a != 0`; what of it was used is a condition of the proof.
+pub fn all_solutions(eqs: &[Expr], limits: &[Expr], vars: &[Expr], list: &[Vec<(Expr, Expr)>], domain: &str, given: &[Expr]) -> Option<Proof> {
+    let dom = match domain {
+        "Complexes" => norm::Domain::Complexes,
+        "Reals" => norm::Domain::Reals,
+        "Rationals" => norm::Domain::Rationals,
+        "Integers" => norm::Domain::Integers,
+        _ => return None,
+    };
+    let fine = |v: &[Expr]| v.len() < 60 && v.iter().all(small);
+    let values = list.iter().flatten().all(|(x, v)| vars.contains(x) && small(v));
+    if !fine(eqs) || eqs.is_empty() || !fine(limits) || !fine(given) || !values || list.len() > 200 || !vars.iter().all(names::variable) {
+        return None;
+    }
+    let used = norm::every_solution(&norm::Question { eqs, limits, vars, list: list.to_vec(), dom, given })?;
+    Some(Proof::new(Kind::Whole, all_solutions_claim(eqs, limits, vars, list, domain), used))
 }
 /// Proves that `e` is never zero where it is defined, so that `e = 0` has no real solution.
 pub fn never_zero(e: &Expr) -> Option<Proof> {

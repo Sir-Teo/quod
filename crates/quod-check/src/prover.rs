@@ -33,7 +33,7 @@ pub(crate) fn equal(a: &Expr, b: &Expr) -> Result<Vec<Expr>, Stop> {
 }
 /// Has `e` a value nowhere, as in 1/0?
 pub(crate) fn undefined(e: &Expr) -> bool {
-    matches!(attempt(|n| n.norm(e)), Err(Stop::Undefined))
+    matches!(attempt(|n| n.norm(e)), Err(Stop::Undefined | Stop::Hidden))
 }
 pub(crate) enum Zero {
     Always,
