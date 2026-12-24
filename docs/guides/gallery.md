@@ -164,6 +164,22 @@ Put a leaf on the water at any point and follow the line. There are two whirls, 
 StreamPlot[{y, x - x^3}, {x, -2, 2}, {y, -2, 2}]
 ```
 
+## Little lines, large curves
+
+Each short line shows which way to go at that point. Whoever follows them draws a solution of the equation without calculating anything.
+
+```ask
+slope field of y' = x - y
+```
+
+## Hares and foxes
+
+Hares to the right, foxes upwards. Many hares feed many foxes, many foxes leave few hares, and round it goes, for ever.
+
+```ask
+phase portrait of x' = x(1 - y), y' = y(x - 1)
+```
+
 ## Learning to be a sine
 
 Three simple formulas try to follow the wave. Each has one part more, and each stays with it a little longer.
@@ -193,7 +209,7 @@ Plot[Sin[1/x], {x, 0, 1/4}]
 Seven comes most often, because six pairs make it and only one pair makes twelve.
 
 ```ask
-roll two dice
+all sums of two dice
 ```
 
 ## Ten dice, two thousand times
@@ -202,6 +218,14 @@ A bell appears that nobody asked for. Write 3000 in place of 2000: the throws ar
 
 ```quod
 Histogram[Table[Total[RandomInteger[{1, 6}, 10]], {2000}]]
+```
+
+## A yes among a thousand
+
+A thousand people, ten of them ill, and a test that is right 95 times out of 100. Look at all who get a yes, and how few of them are ill.
+
+```quod
+TestPicture[1/100, 95/100, 95/100]
 ```
 
 ## A wave with three screws
@@ -234,6 +258,38 @@ Pull the speed from 50 to 100. The braking part does not double, it becomes four
 
 ```ask
 stopping distance at 50 km/h
+```
+
+## Sixteen ways to be a pea
+
+Both parents carry two hidden letters. Count the boxes with a large A and a large B: 9 of 16. Gregor Mendel counted more than 500 peas to see it.
+
+```quod
+PunnettSquare["AaBb", "AaBb"]
+```
+
+## All there is
+
+118 elements. What stands below each other behaves alike, and that was known before anybody knew why.
+
+```quod
+PeriodicTablePlot[]
+```
+
+## The drop that turns it
+
+Pour a base into an acid. For a long time almost nothing happens, and then a few drops change everything.
+
+```ask
+titration of 20 ml of 0.1 M HCl with 0.1 M NaOH
+```
+
+## Tea on Mount Everest
+
+Up there water boils at 70 degrees. You can put your tea bag in, but it will not become a good tea.
+
+```ask
+at what temperature does water boil on mount everest
 ```
 
 ## The planets today
@@ -274,4 +330,20 @@ Sixty years in one picture. Try another country, and look which one shrinks.
 
 ```ask
 population of Germany over time
+```
+
+## What a hundred dollars bought
+
+What cost 100 dollars in 1950 cost more than 1,000 in 2020. The things are the same, the money got smaller. Try 1920, and look for the years in which it grew.
+
+```ask
+what was 100 dollars in 1950 worth in 2020
+```
+
+## Words inside a word
+
+Six letters, and so much in them. Put your own name in.
+
+```ask
+words from the letters listen
 ```
