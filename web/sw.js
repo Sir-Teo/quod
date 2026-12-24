@@ -3,7 +3,7 @@
 'use strict';
 const KEEP = 'quod', PATIENCE = 4000;
 const FILES = ['./', 'theme.js', 'style.css', 'cards.css', 'app.js', 'cards.js', 'worker.js', 'plot.js', 'plot3d.js', 'core.wasm', 'rest.wasm', 'credits.html',
-  'notebook.html', 'notebook.css', 'notebook.js', 'notebook.wasm'];
+  'notebook.html', 'notebook.css', 'notebook.js', 'notebook.wasm', 'help.js', 'docs.css', 'docs.js', 'docs/index.html', 'docs/examples.html', 'docs/names.html', 'docs/search.js'];
 addEventListener('install', e => e.waitUntil((async () => {
   const c = await caches.open(KEEP);
   // A server without the notebook still gets its other pages kept.

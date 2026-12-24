@@ -284,6 +284,14 @@ kbd { font: 13px var(--ui); }
 dialog dt kbd { padding: 2px 7px; border: 1px solid var(--rule); border-bottom-width: 2px; border-radius: 4px; background: var(--wash); }
 dialog .tool { background: var(--wash); }
 
+/* ---------- the documentation beside it ---------- */
+#about { position: fixed; z-index: 4; right: 0; top: 52px; bottom: 42px; width: 460px; display: grid; grid-template-rows: auto 1fr; background: var(--page); border-left: 1px solid var(--rule); }
+#about > div { display: flex; justify-content: space-between; align-items: center; padding: 4px 8px 4px 18px; border-bottom: 1px solid var(--rule); font-size: 14px; }
+#about a { color: var(--checked); }
+#about iframe { width: 100%; height: 100%; border: 0; }
+@media (min-width: 1000px) { body.about #doc { margin-right: max(460px, calc((100vw - 980px) / 2)); } body.about #palette { right: 474px; } }
+@media (max-width: 999px) { #about { top: auto; left: 0; width: auto; height: 62vh; border-left: 0; border-top: 1px solid var(--rule); box-shadow: 0 -6px 22px #0002; } }
+
 /* ---------- small screens ---------- */
 @media (max-width: 720px) {
   :root { --left: 0px; }
@@ -318,12 +326,13 @@ dialog .tool { background: var(--wash); }
   .out > * + * { margin-top: 18px; }
   dialog { padding: 18px; }
 }
+@media (max-width: 400px) { .tool { padding: 8px 5px; } }
 @media (min-width: 1240px) { body.pal #doc { margin-right: max(230px, calc((100vw - 980px) / 2)); } }
 @media (hover: none) { .pop kbd { display: none; } }
 @media (prefers-reduced-motion: reduce) { .fx.live .caret { animation: none; } }
 @media (forced-colors: active) { .code .ed textarea { color: CanvasText; } .code .ed .hl { display: none; } }
 @media print {
-  #bar, #dock, #palette, .gap, .br, .grp, .tools, #banner, .knob .icon, .knob .edit { display: none !important; }
+  #bar, #dock, #palette, #about, .gap, .br, .grp, .tools, #banner, .knob .icon, .knob .edit { display: none !important; }
   #doc { padding: 0; max-width: none; }
   .cell { break-inside: avoid; padding-right: 0; }
 }

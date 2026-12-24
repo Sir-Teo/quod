@@ -193,3 +193,19 @@ pub fn rgba(w: usize, h: usize, px: &[[u8; 4]]) -> Vec<u8> {
     }
     file(w, h, 6, &[], &raw)
 }
+/// The same image with at most 255 colours, the ones it has most of. A quarter to a sixth of the size.
+pub fn few(w: usize, h: usize, px: &[[u8; 4]]) -> Vec<u8> {
+    // Sixteen steps for the edges, 32 for every colour; what is clear has no colour at all
+    let coarse = |p: &[u8; 4]| if p[3] < 8 { [0; 4] } else { [p[0] >> 3, p[1] >> 3, p[2] >> 3, p[3] >> 4] };
+    let mut count = std::collections::BTreeMap::<[u8; 4], u32>::new();
+    for p in px { *count.entry(coarse(p)).or_default() += 1 }
+    let mut top: Vec<_> = count.iter().map(|(c, n)| (*n, *c)).collect();
+    top.sort_by(|a, b| b.cmp(a));
+    top.truncate(255);
+    let far = |a: &[u8; 4], b: &[u8; 4]| (0..4).map(|k| (a[k] as i32 - b[k] as i32).pow(2) * if k == 3 { 4 } else { 1 }).sum::<i32>();
+    for (c, n) in &mut count { *n = (0..top.len()).min_by_key(|k| far(c, &top[*k].1)).unwrap_or(0) as u32 }
+    let raw: Vec<u8> = px.chunks(w).flat_map(|r| std::iter::once(0).chain(r.iter().map(|p| count[&coarse(p)] as u8))).collect();
+    let pal: Vec<u8> = top.iter().flat_map(|(_, c)| [c[0], c[1], c[2]].map(|x| x << 3 | x >> 2)).collect();
+    let clear: Vec<u8> = top.iter().map(|(_, c)| c[3] << 4 | c[3]).collect();
+    file(w, h, 3, &[(b"PLTE", &pal), (b"tRNS", &clear)], &raw)
+}

@@ -94,3 +94,15 @@ fn files_stay_in_their_folder() {
     assert!(ask(&["--allow-read", "nowhere"], "1 + 1").contains("nowhere cannot be opened"));
     std::fs::remove_dir_all(&top).unwrap();
 }
+#[test]
+fn help_for_a_name() {
+    let run = |args: &[&str]| {
+        let o = Command::new(env!("CARGO_BIN_EXE_quod")).args(args).output().unwrap();
+        (o.status.code().unwrap(), String::from_utf8(o.stdout).unwrap() + &String::from_utf8(o.stderr).unwrap())
+    };
+    let (code, out) = run(&["help", "Simplify"]);
+    assert!(code == 0 && out.starts_with("Simplify\n"), "{out}");
+    let (code, out) = run(&["help", "Simplfy"]);
+    assert!(code == 1 && out.contains("Simplify"), "{out}");
+    assert!(run(&["help"]).1.contains("quod help Sort"));
+}

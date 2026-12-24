@@ -1,0 +1,132 @@
+quod notebook 1
+title: The first ten minutes
+mode: reactive
+
+--- heading h1 level=1
+The first ten minutes
+
+--- text t1
+A notebook is a page you can calculate on. Run a line, change it, and watch the rest of the page follow.
+
+--- text t2
+Click into the line below and press **Shift+Enter**. That runs it. **Run all** at the top runs the whole page.
+
+--- code c1
+2 + 3 * 4
+
+--- text t3
+Now change the 4 to something else and run it again. You cannot break anything here: **Ctrl+Z** takes every step back.
+
+--- heading h2 level=2
+Exact first, decimals beside it
+
+--- code c2
+1/3 + 1/4
+
+--- text t4
+Quod keeps fractions and roots as they are, because a rounded number is already a little wrong. The decimals stand below the answer. If you want more of them, ask with `N`, which is short for *number*:
+
+--- code c3
+N[Sqrt[2], 40]
+
+--- text t5
+Whole numbers can be as long as they like. This is 100 factorial, $1 \cdot 2 \cdot 3 \cdots 100$. The answer runs out of the page, and a click shows all of it.
+
+--- code c4
+100!
+
+--- heading h3 level=2
+Three kinds of brackets
+
+--- text t6
+Round brackets group, as in $2 (3 + 4)$. Square brackets hold what a function gets: `Sqrt[2]`, never `Sqrt(2)`. Curly brackets make a list:
+
+--- code c5
+{3, 1, 4, 1, 5}
+
+--- text t7
+Every function begins with a capital letter. Run `Sort` on the list, then replace it with `Total`, `Max` or `Reverse`:
+
+--- code c6
+Sort[{3, 1, 4, 1, 5}]
+
+--- heading h4 level=2
+Or just say it
+
+--- text t8
+If you do not know the name of a function, ask in words. A line that begins with `=` is a question:
+
+--- ask a1
+area of a circle with radius 5
+
+--- ask a2
+how many days from 24 december 2026 to 1 june 2027
+
+--- text t9
+The round point on the circle can be pulled. To add a line of your own, click between two cells and type.
+
+--- heading h5 level=2
+Names tie the page together
+
+--- text t10
+Give something a name with `=` and use it anywhere on the page, even further up. Here is a small birthday party. Pull the slider and see which numbers move.
+
+--- slider s1
+guests = 8 from 1 to 30 step 1
+
+--- code c7
+pizzas = Ceiling[guests 3/8]
+
+--- code c8
+price = 9 pizzas + 2 guests
+
+--- text t11
+That is three slices for everybody and eight slices in a pizza, 9 for each pizza and 2 for each guest's drinks. `Ceiling` rounds up, because nobody sells 2.6 pizzas. Only the cells that need `guests` are worked out again.
+
+--- heading h6 level=2
+A picture
+
+--- slider s2
+speed = 1 from 0 to 6 step 0.1
+
+--- code c9
+Plot[Sin[speed x], {x, 0, 10}]
+
+--- text t12
+Read `{x, 0, 10}` as "x goes from 0 to 10". Pull the slider, or press the little triangle beside it and let it run by itself.
+
+--- heading h7 level=2
+Your turn
+
+--- text t13
+Pencils come in boxes of 12. How many boxes do you need for 250 pupils if everybody gets one pencil? Put your answer in place of the 0. The line below it checks.
+
+--- code c10 solution="boxes = 21"
+boxes = 0
+
+--- code c11
+check[boxes]
+
+--- heading h8 level=3 closed=yes
+One way to do it, and how the check works
+
+--- text t14
+250 divided by 12 is 20 and a bit, and 20 boxes hold only 240 pencils. So round up:
+
+--- code c12
+Ceiling[250/12]
+
+--- text t15
+The check is an ordinary function that was written for this page. It may stand below the line that uses it.
+
+--- code c13
+check[0] = "Waiting for your answer"
+
+--- code c14
+check[n_] := Which[n == 21, "Right", n < 21, "Not yet: somebody would go without a pencil", True, "Not yet: at least one box would stay closed"]
+
+--- heading h9 level=2
+Where to go next
+
+--- text t16
+*Asking in plain words* is for you if you would rather type sentences. *What the marks mean* says how far you can trust an answer. *Functions you can pull* has more pictures. To begin a page of your own, choose **New** under **File**. This page stays in your browser as you leave it.

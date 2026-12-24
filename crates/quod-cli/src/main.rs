@@ -10,6 +10,7 @@ const HELP: &str = "quod: exact mathematics with checked answers
   quod \"integrate x^2\"     answer one question
   quod ask \"...\"          answer a question in everyday words with a whole page:
                            plots, properties, steps, tables and sources
+  quod help Sort           what a function does, how it is called, and examples
   quod --steps \"...\"       include the derivation
   quod --json \"...\"        print the full answer as JSON
   quod --batch             read one question per line, print one JSON answer per line
@@ -88,6 +89,15 @@ fn run() -> i32 {
     };
     if args.first().is_some_and(|a| a == "ask") {
         return ask(args.split_off(1), cx);
+    }
+    // Names are written with a capital; `help me with ...` is a question
+    if let [a, name] = &args[..] {
+        if a == "help" && name.starts_with(|c: char| c.is_uppercase() || c == '$') {
+            return session::about(name);
+        }
+    }
+    if args == ["help"] {
+        args[0] = "--help".into();
     }
     let mut take = |f: &str| args.iter().position(|a| a == f).map(|k| args.remove(k)).is_some();
     if take("--help") || take("-h") {

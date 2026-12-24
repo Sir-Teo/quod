@@ -1,0 +1,165 @@
+quod notebook 1
+title: Calculus in pictures
+mode: reactive
+
+--- heading h1 level=1
+Calculus in pictures
+
+--- text t1
+Calculus answers two questions. How fast is it changing right now? And how much has come together? Each idea on this page has a picture that you can pull.
+
+--- heading h2 level=2
+The slope of a curve
+
+--- text t2
+A straight line has one slope. A curve has another one at every point. Zoom in far enough and the curve looks straight:
+
+--- slider s1
+zoom = 1 from 0 to 6 step 0.1
+
+--- code c1
+Plot[Sin[3 x] + x^2, {x, 1 - 2^(-zoom), 1 + 2^(-zoom)}]
+
+--- heading h3 level=2
+From two points to one
+
+--- text t3
+Take two points on the curve and draw a line through them. Then let the second one, at the distance `h`, come nearer.
+
+--- slider s2
+h = 1.5 from 0.01 to 2 step 0.01
+
+--- code c2
+Plot[{x^2, 1 + ((1 + h)^2 - 1)/h (x - 1)}, {x, -1, 3}, PlotRange -> {-2, 8}]
+
+--- code c3
+slopeOfLine = ((1 + h)^2 - 1)/h
+
+--- text t4
+The number runs towards 2. That last step can be done for every point at once. Open the steps to see it:
+
+--- ask a1
+derivative of x^2 from first principles
+
+--- text t5
+This is the **derivative**. The function `D` finds it without the long way, and so do words:
+
+--- code c4
+D[x^2, x]
+
+--- ask a2
+derivative of x^2 sin x
+
+--- heading h4 level=2
+The derivative drawn below the curve
+
+--- slider s3
+at = 0 from -3 to 3 step 0.1
+
+--- code c5
+Plot[{x^3/3 - x, at^3/3 - at + (at^2 - 1) (x - at)}, {x, -3, 3}, PlotRange -> {-4, 4}]
+
+--- code c6
+Plot[x^2 - 1, {x, -3, 3}, PlotRange -> {-4, 4}]
+
+--- text t6
+Where the upper curve climbs, the lower one is above 0. Where the straight line lies level, the lower curve crosses 0. That is how one finds the highest and lowest points:
+
+--- ask a3
+stationary points of x^3/3 - x
+
+--- heading h5 level=2
+Adding up
+
+--- text t7
+How large is the area below a curve? Cut it into strips and add them:
+
+--- slider s4
+strips = 6 from 1 to 60 step 1
+
+--- code c7
+DiscretePlot[x^2, {x, 3/strips, 3, 3/strips}]
+
+--- code c8
+N[Sum[3/strips (3 k/strips)^2, {k, 1, strips}]]
+
+--- text t8
+More strips, smaller mistake. With endlessly many the mistake is gone, and the area is a whole number:
+
+--- code c9
+Limit[Sum[3/n (3 k/n)^2, {k, 1, n}], n -> Infinity]
+
+--- code c10
+Integrate[x^2, {x, 0, 3}]
+
+--- heading h6 level=2
+The two questions are one
+
+--- text t9
+Take the area from 0 up to $x$, and ask how fast it grows. It grows as fast as the curve is high. So an integral undoes a derivative:
+
+--- code c11
+Integrate[x^2, x]
+
+--- code c12
+D[x^3/3, x]
+
+--- text t10
+This is how Quod proves its integrals: it takes the derivative of the answer and looks whether the question comes back.
+
+--- heading h7 level=2
+Curves made of powers
+
+--- text t11
+Near 0 a wave can be copied by a polynomial. The more terms, the further the copy holds.
+
+--- slider s5
+degree = 3 from 1 to 15 step 2
+
+--- code c13
+copy = Normal[Series[Sin[x], {x, 0, degree}]]
+
+--- code c14
+Plot[Evaluate[{Sin[x], copy}], {x, -9, 9}, PlotRange -> {-2, 2}]
+
+--- heading h8 level=2
+A cup of tea
+
+--- text t12
+Tea cools faster the hotter it is. As an equation: the rate of change is some part of what is left.
+
+--- code c15
+DSolve[{y'[t] == -y[t]/8, y[0] == 70}, y[t], t]
+
+--- code c16
+Plot[70 E^(-t/8), {t, 0, 40}, AxesLabel -> {"minutes", "degrees above the room"}]
+
+--- heading h9 level=2
+Your turn
+
+--- text t13
+You cut squares out of the corners of a sheet of 20 cm by 20 cm and fold it up into a box. Pull the size of the squares until the box holds as much as possible.
+
+--- slider s6 solution="cut = 3.3 from 0 to 10 step 0.1"
+cut = 1 from 0 to 10 step 0.1
+
+--- code c17
+Show[Plot[x (20 - 2 x)^2, {x, 0, 10}], ListPlot[{{cut, cut (20 - 2 cut)^2}}]]
+
+--- code c18
+check[cut]
+
+--- heading h10 level=3 closed=yes
+The answer
+
+--- text t14
+The derivative of $x (20 - 2x)^2$ is 0 at the top:
+
+--- code c19
+Solve[D[x (20 - 2 x)^2, x] == 0, x]
+
+--- text t15
+At 10 nothing is left of the sheet, so it has to be $10/3$, a third of the way to the middle.
+
+--- code c20
+check[c_] := If[Abs[c - 10/3] < 0.06, "Right: a little more than 592 cubic centimetres", If[c < 10/3, "It can hold more: cut larger squares", "It can hold more: cut smaller squares"]]

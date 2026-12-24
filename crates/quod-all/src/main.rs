@@ -1,4 +1,4 @@
-//! `ask <question>...`, `page <question>...` (as the web page answers), `eval <expression>...`, `help <name>`, `complete <part>`, `about <question>`, `check [area]` (gate, teeth, and what it changes for others), `gate [area]`, `teeth [area]`, `review [area]`, `lock`, `draw <question>`, `credits`, `score`, `everyday [right|refused|unclear|wrong|each] [area]`
+//! `ask <question>...`, `page <question>...` (as the web page answers), `eval <expression>...`, `help <name>`, `docs <folder>` (the documentation; `docs --check` only looks for faults), `complete <part>`, `about <question>`, `check [area]` (gate, teeth, and what it changes for others), `gate [area]`, `teeth [area]`, `review [area]`, `lock`, `draw <question>`, `credits`, `score`, `everyday [right|refused|unclear|wrong|each] [area]`
 #![forbid(unsafe_code)]
 use quod_host::{gate, help, page, System};
 fn main() {
@@ -17,6 +17,7 @@ fn main() {
         }
         Some("eval") => { let mut k = s.kernel(); rest().for_each(|q| match k.input(q) { Ok(r) => println!("{}   [{:?}]", r.show(), r.grade()), Err(m) => println!("{m}") }) }
         Some("help") => print!("{}", help::help(&t, one).unwrap_or("There is no such name\n".into())),
+        Some("docs") => docs(one),
         Some("complete") => println!("{}", s.registry.complete(one).join(" ")),
         Some("about") => { let mut k = s.kernel(); if let Some(v) = s.reader.read(one).readings.first().and_then(|r| k.answer(&r.expr, page::limits(100_000_000)).value().ok().cloned()) { page::about(&s.reader, &v).iter().for_each(|f| println!("{}   {}", f.shown(), f.usage)) } }
         Some("credits") => help::credits(&t).iter().for_each(|c| println!("{c}")),
@@ -51,8 +52,22 @@ fn main() {
             let all = p.answers.iter().flat_map(|a| std::iter::once(&a.line).chain(&a.cards));
             match all.filter_map(|l| quod_host::draw::svg(l.record.value().ok()?, 400.0, &|e| t.say(e))).next() { Some(x) => println!("{x}"), None => println!("There is no picture") }
         }
-        _ => println!("ask, page, eval, help, complete, about, check, gate, teeth, review, lock, freeze, draw, credits, score or everyday"),
+        _ => println!("ask, page, eval, help, docs, complete, about, check, gate, teeth, review, lock, freeze, draw, credits, score or everyday"),
     }
+}
+/// The documentation, into the folder of this name; with --check it is only made and looked at.
+fn docs(to: &str) {
+    let start = std::time::Instant::now();
+    let site = quod_all::docs::build(quod_all::shared(), &quod_all::docs::sources());
+    site.faults.iter().for_each(|f| println!("    {f}"));
+    site.unlike.iter().for_each(|f| println!("    the page and the kernel differ: {f}"));
+    let size: usize = site.files.values().map(String::len).sum();
+    println!("{} files, {} KB, {} answers, {} faults, {} names without a sentence or an example, {:.1} s", site.files.len(), size / 1000, site.answers, site.faults.len(), site.gaps.len(), start.elapsed().as_secs_f64());
+    match to {
+        "" | "--check" => println!("{}", site.gaps.join(" ")),
+        to => quod_all::docs::write(&site, std::path::Path::new(to)).expect("the folder can be written"),
+    }
+    std::process::exit(!site.faults.is_empty() as i32);
 }
 /// How much of `tests/ask/everyday.tsv` is answered, and with the name of an outcome or an area those questions.
 fn everyday(only: &[String]) {

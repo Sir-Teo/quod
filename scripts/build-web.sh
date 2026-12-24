@@ -1,5 +1,5 @@
 #!/bin/sh
-# Build the engine and the notebook for the browser. Needs only cargo and the wasm32 target.
+# Build the engine, the notebook and the documentation for the browser. Needs only cargo and the wasm32 target.
 set -eu
 cd "$(dirname "$0")/.."
 T=target/wasm32-unknown-unknown/web
@@ -15,3 +15,5 @@ if command -v node > /dev/null && node scripts/hot.js target/hot.txt; then HOT=t
 target/release/quod-split $T/quod_wasm.wasm $HOT web/core.wasm web/rest.wasm \
   areas/society/src/figures.txt areas/food/src/figures.txt areas/sky/src/series.txt areas/clock/src/zones.txt
 target/release/quod-split $T/quod_notebook.wasm web/notebook.wasm
+# The documentation: every example is worked out anew. It fails if one of them no longer gives what it did or a link leads nowhere
+RUSTFLAGS= cargo run --profile quick -p quod-all -- docs web/docs

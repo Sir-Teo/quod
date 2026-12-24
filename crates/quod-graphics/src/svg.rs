@@ -24,10 +24,12 @@ pub struct Options {
     pub features: bool,
     /// Prefix for ids, to keep several pictures in one page apart.
     pub id: String,
+    /// For a page that must load fast: surfaces with a few hundred colours, and lines without the points that nobody sees.
+    pub small: bool,
 }
 impl Default for Options {
     fn default() -> Options {
-        Options { width: 720.0, height: 460.0, theme: Theme::Auto, features: true, id: "qg".into() }
+        Options { width: 720.0, height: 460.0, theme: Theme::Auto, features: true, id: "qg".into(), small: false }
     }
 }
 const LIGHT: &str = "--bg:#ffffff;--ink:#191919;--dim:#5f5f5f;--grid:#e7e7e7;--axis:#a8a8a8";
@@ -222,6 +224,7 @@ pub fn flat(s: &Scene, f: &Scene2, o: &Options) -> String {
         if let Some(x) = look.cross[1].filter(|x| !f.x.log && f.x.lo <= *x && f.x.hi >= *x && f.x.names.is_empty()) { d.line((px(x), y0), (px(x), y0 + ph), &a) }
     };
     zero(&mut d);
+    let small = o.small;
     let path = |ps: &[Vec<P2>], close: bool, busy: &mut Vec<(f64, f64)>| {
         let mut o = String::new();
         for p in ps {
@@ -229,6 +232,11 @@ pub fn flat(s: &Scene, f: &Scene2, o: &Options) -> String {
             for (i, q) in p.iter().enumerate() {
                 let c = (px(q[0]), py(q[1]));
                 if i > 0 && i + 1 < p.len() && (c.0 - last.0).abs() < 0.05 && (c.1 - last.1).abs() < 0.05 { continue }
+                // For a small file: a point that lies on the way from the last to the next one is no loss
+                if let (true, true, Some(n)) = (small, i > 0, p.get(i + 1)) {
+                    let (a, b) = ((px(n[0]) - last.0, py(n[1]) - last.1), (c.0 - last.0, c.1 - last.1));
+                    if a.0.hypot(a.1) < 16.0 && a.0 * b.0 + a.1 * b.1 > 0.0 && (a.0 * b.1 - a.1 * b.0).abs() < 0.12 * a.0.hypot(a.1) { continue }
+                }
                 let _ = write!(o, "{}{:.1} {:.1}", if i == 0 { 'M' } else { 'L' }, c.0, c.1);
                 if !close && i > 0 {
                     let n = ((c.0 - last.0).hypot(c.1 - last.1) / 6.0).min(200.0) as usize;
@@ -292,23 +300,23 @@ pub fn flat(s: &Scene, f: &Scene2, o: &Options) -> String {
                     let _ = write!(d.o, "<image class=\"{}\" x=\"{x:.1}\" y=\"{y:.1}\" width=\"{:.1}\" height=\"{:.1}\" preserveAspectRatio=\"none\" href=\"data:image/png;base64,{}\"/>", if dark { "dk" } else { "lt" }, px(rect[1]) - x, py(rect[2]) - y, base64(&img));
                 }
             }
+            Item::Arrows { pts, cell: 0.0 } => for p in pts {
+                let (x, y, dx, dy) = (px(p[0]), py(p[1]), p[2], -p[3]);
+                let _ = write!(d.o, "<path d=\"M{:.1} {:.1}L{:.1} {:.1}L{:.1} {:.1}Z\" fill=\"var(--s0)\"/>", x + 6.0 * dx, y + 6.0 * dy, x - 4.0 * dx - 4.0 * dy, y - 4.0 * dy + 4.0 * dx, x - 4.0 * dx + 4.0 * dy, y - 4.0 * dy - 4.0 * dx);
+            }
             Item::Arrows { pts, cell } => {
-                for p in pts {
-                    let (x, y) = (px(p[0]), py(p[1]));
-                    if *cell == 0.0 {
-                        let (dx, dy) = (p[2], -p[3]);
-                        let _ = write!(d.o, "<path d=\"M{:.1} {:.1}L{:.1} {:.1}L{:.1} {:.1}Z\" fill=\"var(--s0)\"/>", x + 6.0 * dx, y + 6.0 * dy, x - 4.0 * dx - 4.0 * dy, y - 4.0 * dy + 4.0 * dx, x - 4.0 * dx + 4.0 * dy, y - 4.0 * dy - 4.0 * dx);
-                        continue;
-                    }
-                    let (dx, dy) = (p[2] * cell * 0.46, -p[3] * cell * 0.46);
-                    let l = dx.hypot(dy).max(1e-9);
-                    let (ux, uy, k) = (dx / l, dy / l, (0.42 * l).clamp(3.0, 7.0));
-                    for dark in [false, true] {
-                        if (dark && d.theme == Theme::Light) || (!dark && d.theme == Theme::Dark) { continue }
-                        let c = paint(Paint::Scale(p[4]), dark);
+                for dark in [false, true] {
+                    if (dark && d.theme == Theme::Light) || (!dark && d.theme == Theme::Dark) { continue }
+                    let _ = write!(d.o, "<g class=\"{}\" fill=\"none\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\">", if dark { "dk" } else { "lt" });
+                    for p in pts {
+                        let (x, y) = (px(p[0]), py(p[1]));
+                        let (dx, dy) = (p[2] * cell * 0.46, -p[3] * cell * 0.46);
+                        let l = dx.hypot(dy).max(1e-9);
+                        let (ux, uy, k) = (dx / l, dy / l, (0.42 * l).clamp(3.0, 7.0));
                         let (hx, hy) = (x + dx, y + dy);
-                        let _ = write!(d.o, "<path class=\"{}\" d=\"M{:.1} {:.1}L{hx:.1} {hy:.1}M{:.1} {:.1}L{hx:.1} {hy:.1}L{:.1} {:.1}\" fill=\"none\" stroke=\"{c}\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>", if dark { "dk" } else { "lt" }, x - dx, y - dy, hx - k * (ux + 0.55 * uy), hy - k * (uy - 0.55 * ux), hx - k * (ux - 0.55 * uy), hy - k * (uy + 0.55 * ux));
+                        let _ = write!(d.o, "<path d=\"M{:.1} {:.1}L{hx:.1} {hy:.1}M{:.1} {:.1}L{hx:.1} {hy:.1}L{:.1} {:.1}\" stroke=\"{}\"/>", x - dx, y - dy, hx - k * (ux + 0.55 * uy), hy - k * (uy - 0.55 * ux), hx - k * (ux - 0.55 * uy), hy - k * (uy + 0.55 * ux), paint(Paint::Scale(p[4]), dark));
                     }
+                    d.o.push_str("</g>");
                 }
             }
             Item::Bars { bars, horizontal, tell, .. } => {
@@ -627,6 +635,6 @@ pub fn solid(s: &Scene, f: &Scene3, o: &Options) -> String {
     far.sort_by(|a, b| a.0.total_cmp(&b.0));
     for (_, t, s) in &far { cv.triangle([&t[0], &t[1], &t[2]], &ink(&s.paint), s.lines.map(|n| n > 0), 0.7 * q, s.alpha) }
     let (pw, ph, px) = cv.shrink(sup);
-    let _ = write!(d.o, "<image x=\"{x0}\" y=\"{y0}\" width=\"{}\" height=\"{}\" preserveAspectRatio=\"none\" href=\"data:image/png;base64,{}\"/>", pw as f64 / out, ph as f64 / out, base64(&png::rgba(pw, ph, &px)));
+    let _ = write!(d.o, "<image x=\"{x0}\" y=\"{y0}\" width=\"{}\" height=\"{}\" preserveAspectRatio=\"none\" href=\"data:image/png;base64,{}\"/>", pw as f64 / out, ph as f64 / out, base64(&if o.small { png::few(pw, ph, &px) } else { png::rgba(pw, ph, &px) }));
     d.done()
 }

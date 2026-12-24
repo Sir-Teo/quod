@@ -1,0 +1,320 @@
+# Names of the kernel whose own row has no sentence that stands by itself, or too few examples: name	sentence, with calls in «...», or nothing if the row has a good one	example	example ...
+# "refused " in front of an example shows what is refused. A line goes when the row in the kernel says as much.
+$Aborted	What a calculation gives that was stopped.	FailureQ[$Aborted]
+$Context	The context in which new names are made.	StringTake[$Context, 6]
+$ContextPath	The contexts in which names are looked up, one after another.	Length[$ContextPath]
+$Failed	Stands for a value that could not be had.	FailureQ[$Failed]
+Abs	The absolute value: a number without its sign, and the distance from 0 of a complex one.	Abs[-7]	Abs[3 + 4 I]	Plot[Abs[x^2 - 1], {x, -2, 2}]
+AbsoluteTiming		refused AbsoluteTiming[Total[Range[1000]]]
+AddTo	«x += v» adds v to x.	x = 5; x += 3; x
+All	Stands for everything: all elements, all rows, the whole range.	{{1, 2, 3}, {4, 5, 6}}[[All, 2]]	Plot[x^4, {x, -3, 3}, PlotRange -> All]
+Alternatives	«p | q» matches what p or q matches.	Cases[{1, a, 2, b}, a | b]	{1, 2, 3, 4} /. (1 | 3) -> 0
+And	«a && b» is True if both are.	3 > 2 && 2 > 1	Simplify[p && True]
+Apart		Apart[1/(x^2 - 1)]	Apart[(x + 3)/(x^2 + 3 x + 2)]
+Append		Append[{1, 2}, 3]
+AppendTo		l = {1, 2}; AppendTo[l, 3]; l
+Apply		Apply[Plus, {1, 2, 3}]	Apply[f, {a, b}]	Times @@ {2, 3, 7}
+ArcCos		ArcCos[1/2]	N[ArcCos[1/3]]
+ArcCosh	The number whose hyperbolic cosine is given.	ArcCosh[1]	N[ArcCosh[2]]
+ArcCot	The angle whose cotangent is given, «ArcTan[1/x]».	ArcCot[1]	N[ArcCot[2]]
+ArcCoth	The number whose hyperbolic cotangent is given, «ArcTanh[1/x]».	N[ArcCoth[2]]
+ArcCsc	The angle whose cosecant is given, «ArcSin[1/x]».	ArcCsc[2]	N[ArcCsc[3]]
+ArcCsch	The number whose hyperbolic cosecant is given, «ArcSinh[1/x]».	N[ArcCsch[2]]
+ArcSec	The angle whose secant is given, «ArcCos[1/x]».	ArcSec[2]	N[ArcSec[3]]
+ArcSech	The number whose hyperbolic secant is given, «ArcCosh[1/x]».	N[ArcSech[1/2]]
+ArcSin		ArcSin[1/2]	N[ArcSin[1/3]]	D[ArcSin[x], x]
+ArcSinh	The number whose hyperbolic sine is given.	ArcSinh[0]	N[ArcSinh[2]]	D[ArcSinh[x], x]
+ArcTan		ArcTan[1]	ArcTan[Sqrt[3]]	N[ArcTan[2]]
+ArcTanh	The number whose hyperbolic tangent is given.	ArcTanh[0]	N[ArcTanh[1/2]]	D[ArcTanh[x], x]
+Arg		Arg[1 + I]	Arg[-1]
+Association	«<|key -> value, ...|>» keeps values under names.	prices = <|"apple" -> 3, "pear" -> 4|>; prices["pear"]	<|"a" -> 1, "b" -> 2|>	Total[<|"a" -> 1, "b" -> 2|>]
+Assuming		Assuming[x > 0, Simplify[Sqrt[x^2]]]	Simplify[Sqrt[x^2]]
+AtomQ	Is it something without parts, such as a number, a name or a text?	AtomQ[5]	AtomQ[a + b]
+Automatic	Leaves the choice to the program. Most options have this value.	Plot[Sin[x], {x, 0, 6}, GridLines -> Automatic]
+Begin		Begin["mine`"]; $Context
+BeginPackage		BeginPackage["mine`"]; $Context
+BernoulliDistribution		Mean[BernoulliDistribution[1/3]]	PDF[BernoulliDistribution[1/3], 1]	Variance[BernoulliDistribution[p]]
+BesselJ		N[BesselJ[0, 1]]	N[BesselJ[1, 10]]
+BetaDistribution		Mean[BetaDistribution[2, 3]]	PDF[BetaDistribution[2, 3], x]
+Binomial	How many ways there are to choose k of n things.	Binomial[5, 2]	Binomial[49, 6]	Table[Binomial[4, k], {k, 0, 4}]
+BinomialDistribution		PDF[BinomialDistribution[5, 1/2], 3]	Mean[BinomialDistribution[10, 1/4]]	CDF[BinomialDistribution[10, 1/2], 4]
+BitAnd	The binary digits of two numbers side by side: 1 where both have a 1.
+BitOr	The binary digits of two numbers side by side: 1 where one of them has a 1, or both.
+BitShiftLeft	The binary digits moved to the left, which multiplies by powers of 2.
+BitShiftRight	The binary digits moved to the right, which divides by powers of 2 and drops the rest.
+BitXor	The binary digits of two numbers side by side: 1 where exactly one has a 1.
+Blank	«_» stands for any expression, and «_Integer» for any with this head.	Cases[{1, x, 2.5, 3}, _Integer]	f[_] := 7; f[anything]
+BlankNullSequence	«___» stands for any number of arguments, also for none.	Cases[{f[], f[1], f[1, 2]}, f[___]]	Replace[{1, 2, 3}, {a_, b___} :> {b, a}]
+BlankSequence	«__» stands for one argument or more.	Cases[{f[], f[1], f[1, 2]}, f[__]]	Replace[{1, 2, 3}, {a_, b__} :> {b}]
+Block		x = 1; Block[{x = 5}, x^2]
+Break		n = 0; While[True, n++; If[n > 4, Break[]]]; n
+C	«C[1]», «C[2]» and so on are the numbers that a differential equation leaves open.	DSolve[y'[x] == y[x], y[x], x]
+Cancel	Takes common factors out of a fraction.	Cancel[(x^2 - 1)/(x - 1)]	Cancel[(x^3 - x)/(x^2 + x)]
+Cases		Cases[{1, "a", 2, "b"}, _Integer]	Cases[{f[1], g[2], f[3]}, f[x_] :> x]
+Catch		Catch[Do[If[k^2 > 50, Throw[k]], {k, 100}]]
+Characters		Characters["quod"]
+Check		Check[1/0, "not a number"]	Check[1 + 1, "not a number"]
+ChiSquareDistribution		Mean[ChiSquareDistribution[4]]	N[SurvivalFunction[ChiSquareDistribution[2], 5]]
+Clear		x = 5; Clear[x]; x + 1
+ClearAll		SetAttributes[f, Listable]; ClearAll[f]; Attributes[f]
+ClearAttributes		SetAttributes[f, Listable]; ClearAttributes[f, Listable]; f[{1, 2}]
+Coefficient		Coefficient[(x + 2)^5, x, 3]	Coefficient[3 x^2 + 5 x + 7, x]
+CoefficientList		CoefficientList[(1 + x)^4, x]
+Collect		Collect[a x + b x + c, x]	Collect[(x + a)^2 + x, x]
+CompiledFunction	What Compile gives: a function that works with machine numbers.	Compile[{x}, x^2 + 1][3.]
+CompoundExpression	«a; b; c» does one thing after the other and gives the last.	x = 3; y = 4; x y
+Condition	«p /; c» matches p only where c is True.	Cases[{1, 5, 2, 8}, x_ /; x > 3]	f[n_] := 1 /; n > 0; {f[2], f[-2]}
+ConditionalExpression		ConditionalExpression[1/x, x > 0]	ConditionalExpression[5, 2 > 1]
+Conjugate	The complex conjugate: «a - b I» for «a + b I».	Conjugate[3 + 4 I]
+Continue		Reap[Do[If[EvenQ[k], Continue[]]; Sow[k], {k, 6}]][[2, 1]]
+Correlation		N[Correlation[{1, 2, 3, 4}, {2, 4, 5, 9}]]
+Cos	The cosine of an angle in radians.	Cos[Pi/3]	N[Cos[60 Degree]]	N[Cos[1]]	Plot[Cos[x], {x, 0, 2 Pi}]
+Cosh	The hyperbolic cosine, (E^x + E^-x)/2.	Cosh[0]	N[Cosh[1]]	D[Cosh[x], x]
+Cot	The cotangent of an angle, 1/Tan.	Cot[Pi/4]	D[Cot[x], x]
+Coth	The hyperbolic cotangent, 1/Tanh.	N[Coth[1]]
+Cross		Cross[{1, 0, 0}, {0, 1, 0}]	Cross[{1, 2, 3}, {4, 5, 6}]
+Csc	The cosecant of an angle, 1/Sin.	Csc[Pi/6]	N[Csc[1]]
+Csch	The hyperbolic cosecant, 1/Sinh.	N[Csch[1]]
+D	«D[f, x]» is the derivative of f: how fast it changes when x does. «D[f, {x, 2}]» is the second one.	D[Sin[x^2], x]	D[x^5, {x, 2}]	D[x^2 y^3, x, y]	D[f[x] g[x], x]
+Decrement	«x--» subtracts 1 from x and gives the old value.	x = 5; x--	x = 5; x--; x
+Det	The determinant of a square matrix: by how much it makes an area or a volume larger.	Det[{{1, 2}, {3, 4}}]	Det[{{a, b}, {c, d}}]	Det[{{2, 0, 1}, {1, 3, 2}, {1, 1, 1}}]
+Direction	The option of Limit that says from which side: «"FromAbove"» or «"FromBelow"».	Limit[1/x, x -> 0, Direction -> "FromAbove"]	Limit[1/x, x -> 0, Direction -> "FromBelow"]
+DiscreteUniformDistribution		Mean[DiscreteUniformDistribution[{1, 6}]]	PDF[DiscreteUniformDistribution[{1, 6}], 2]	Variance[DiscreteUniformDistribution[{1, 6}]]
+Dispatch		{a, b, c} /. Dispatch[{a -> 1, b -> 2}]
+Distributed		Probability[x > 4, Distributed[x, DiscreteUniformDistribution[{1, 6}]]]
+Divide	«a / b» divides a by b, exactly where both are exact.	12/18	Divide[7, 2]
+DivideBy	«x /= v» divides x by v.	x = 12; x /= 4; x
+Divisors		Divisors[28]	Total[Divisors[28]] - 28
+Do		s = 0; Do[s += k^2, {k, 1, 4}]; s
+Dot		{1, 2, 3} . {4, 5, 6}	{{1, 2}, {3, 4}} . {{5, 6}, {7, 8}}
+DownValues		f[1] = 5; f[x_] := x^2; DownValues[f]
+DSolve		DSolve[y''[x] + y[x] == 0, y[x], x]	DSolve[{y'[x] == 2 y[x], y[0] == 3}, y[x], x]	DSolve[y'[x] == x y[x], y[x], x]
+Eigenvalues		Eigenvalues[{{2, 1}, {1, 2}}]	Eigenvalues[{{0, 1}, {-1, 0}}]
+Eigenvectors		Eigenvectors[{{2, 1}, {1, 2}}]
+End		Begin["mine`"]; End[]; $Context
+EndPackage		BeginPackage["mine`"]; EndPackage[]; $Context
+Entity		Entity["Planet", "Mars"]	PlanetMass[Entity["Planet", "Mars"]]
+Equal	«a == b» asks whether both are the same number, and is how an equation is written.
+Erf		N[Erf[1]]	D[Erf[x], x]	Plot[Erf[x], {x, -3, 3}]
+Evaluate		Hold[Evaluate[1 + 1], 1 + 1]
+EvenQ	Is it an even number?	EvenQ[10]	Select[Range[10], EvenQ]
+Except		Cases[{1, a, 2, b}, Except[_Integer]]	DeleteCases[{1, 0, 2, 0}, Except[0]]
+Exp		Exp[0]	Exp[Log[5]]	N[Exp[1], 30]	D[Exp[2 x], x]
+Expand	Multiplies out all brackets.	Expand[(a + b)^3]	Expand[(x + 1) (x - 1)]	Expand[(x + y + z)^2]
+Exponent	The highest power of x in an expression.
+ExponentialDistribution		Mean[ExponentialDistribution[2]]	Probability[t > 1, Distributed[t, ExponentialDistribution[2]]]
+Factor	Writes a polynomial as a product.	Factor[x^2 - 5 x + 6]	Factor[x^4 - 1]	Factor[a^2 - b^2]	Factor[x^2 + 1]
+Factorial	«n!» is 1 times 2 times 3 and so on up to n.	Factorial[10]	50!	Factorial[1/2]
+FactorInteger		FactorInteger[360]	FactorInteger[2^67 - 1]
+Failure		FailureQ[Failure["empty", <|"Message" -> "nothing there"|>]]
+Fibonacci		Fibonacci[10]	Table[Fibonacci[k], {k, 12}]	Fibonacci[100]
+FindInstance		FindInstance[x^2 + y^2 == 25 && x > 0 && y > 0, {x, y}]
+FindMinimum		FindMinimum[x Cos[x], {x, 3}]
+FindRoot		FindRoot[Cos[x] == x, {x, 1}]	FindRoot[x^3 - 5, {x, 2}]
+First		First[{a, b, c}]
+Fit		Fit[{{1, 1}, {2, 3}, {3, 4}}, {1, x}, x]
+FixedPoint		FixedPoint[Cos, 1.]	FixedPoint[Floor[#/2] &, 100]
+Flatten	One long list without the brackets inside.
+Floor		Floor[2.7]	Floor[-2.7]	Plot[Floor[x], {x, 0, 4}]
+FoldList		FoldList[Plus, 0, {1, 2, 3, 4}]	FoldList[Max, {3, 1, 4, 1, 5}]
+For	«For[start, test, step, body]» is a loop. Most of the time Do or Table is shorter.	For[s = 0; k = 1, k <= 4, k++, s += k]; s
+FractionalPart	The digits after the point, with the sign of the number.
+FromAbove	A side from which a limit is taken: from larger numbers.	Limit[1/x, x -> 0, Direction -> "FromAbove"]
+FromBelow	A side from which a limit is taken: from smaller numbers.	Limit[1/x, x -> 0, Direction -> "FromBelow"]
+FullSimplify		FullSimplify[Sin[x]^4 - Cos[x]^4]	FullSimplify[Gamma[n + 1]/Gamma[n]]
+Function	«Function[x, body]», or shorter «body &» with # for the argument, is a function without a name.	Map[#^2 &, {1, 2, 3}]	Function[x, x^2 + 1][3]	Select[{5, 12, 8, 20}, # > 7 &]
+Gamma		Gamma[5]	Gamma[1/2]	Plot[Gamma[x], {x, -3, 4}]
+GammaDistribution		Mean[GammaDistribution[3, 2]]	PDF[GammaDistribution[3, 2], x]
+GCD		GCD[24, 36]	GCD[12, 18, 30]
+GeometricDistribution		PDF[GeometricDistribution[1/6], 3]	Mean[GeometricDistribution[1/6]]
+Graphics	A picture made of points, lines, circles, polygons and texts.
+Greater	«a > b»: is a larger?
+GreaterEqual	«a >= b»: is a at least as large?
+Head	«Head[f[x]]» is f: what kind of thing an expression is.	Head[{1, 2}]	Head[a + b]	Head[1/2]
+HexadecimalCharacter	One digit of the numbers to the base 16: 0 to 9, a to f.	StringCases["x1f!", HexadecimalCharacter]
+Hold		Hold[1 + 1]	ReleaseHold[Hold[1 + 1]]
+HoldComplete		HoldComplete[1 + 1, Evaluate[2 + 2]]
+HoldForm		HoldForm[1 + 1]
+HoldPattern		Cases[{Hold[1 + 1]}, HoldPattern[Hold[_ + _]]]
+Identity	Gives back what it gets.	Identity[5]	Map[Identity, {1, 2}]
+If		If[3 > 2, "yes", "no"]	Table[If[EvenQ[k], k, 0], {k, 6}]
+Im		Im[3 + 4 I]
+Inactive		Inactive[Plus][1, 2]	Activate[Inactive[Plus][1, 2]]
+Increment	«x++» adds 1 to x and gives the old value.	x = 5; x++	x = 5; x++; x
+InputForm		InputForm[a^2/3]
+Integer	The head of whole numbers.	Head[5]	Cases[{1, 2.5, x, 3}, _Integer]
+IntegerPartitions	All ways to write a whole number as a sum of whole numbers, whatever their order.
+IntegerQ	Is it a whole number?	IntegerQ[5]	IntegerQ[5.]	Select[{1, 1/2, 3}, IntegerQ]
+Integrate	«Integrate[f, x]» looks for a function whose derivative is f, and «Integrate[f, {x, a, b}]» gives the area under f from a to b.	Integrate[x Sin[x], x]	Integrate[x^2, {x, 0, 3}]	Integrate[Exp[-x^2], {x, -Infinity, Infinity}]	Integrate[1/(x^4 + 1), x]	Integrate[x y, {x, 0, 1}, {y, 0, 2}]	Integrate[Exp[Sin[x]], x]
+Interpolation		Interpolation[{{0, 0}, {1, 1}, {2, 4}, {3, 9}}][1.5]
+Inverse	The matrix that undoes a matrix: both multiplied give the identity matrix.	Inverse[{{1, 2}, {3, 4}}]	Inverse[{{a, b}, {c, d}}]
+Join		Join[{1, 2}, {3}, {4, 5}]
+Key		Key["b"][<|"a" -> 1, "b" -> 2|>]
+Keys		Keys[<|"a" -> 1, "b" -> 2|>]
+KeySort	An association in the order of its keys.
+KeyValuePattern		MatchQ[<|"a" -> 1, "b" -> 2|>, KeyValuePattern[{"a" -> _}]]
+LaplaceTransform		LaplaceTransform[Exp[-a t], t, s]	LaplaceTransform[t^2, t, s]
+Last		Last[{a, b, c}]
+LastCharacters	So many characters from the end of a text.
+LCM		LCM[4, 6]	LCM[2, 3, 4, 5]
+Length		Length[{a, b, c}]	Length[Divisors[360]]
+Less	«a < b»: is a smaller?
+LessEqual	«a <= b»: is a at most as large?
+Limit	«Limit[f, x -> a]» is the value that f comes close to when x comes close to a.	Limit[(1 + 1/n)^n, n -> Infinity]	Limit[(1 - Cos[x])/x^2, x -> 0]	Limit[1/x, x -> 0, Direction -> "FromAbove"]
+Line		Graphics[Line[{{0, 0}, {1, 2}, {3, 1}}]]
+LinearSolve		LinearSolve[{{2, 1}, {1, 3}}, {5, 10}]
+List	«{a, b, ...}» is a list.	{1, 2, 3}	{1, 2, 3} + 10	{a, b} . {c, d}
+Log		Log[E^3]	Log[2, 1024]	N[Log[10]]	D[Log[x], x]
+Longest		StringCases["aaab", Longest["a" ..]]
+Map		Map[f, {a, b, c}]	Map[#^2 &, {1, 2, 3}]	Sqrt /@ {1, 4, 9}
+MatchQ		MatchQ[5, _Integer]	MatchQ[{1, 2}, {_, _}]
+Maximize		Maximize[4 x - x^2, x]	Maximize[{x y, x + y == 10}, {x, y}]
+Mean	The average: the sum divided by the number of values.	Mean[{2, 4, 9}]	Mean[{1.5, 2.5, 4.0}]	Mean[{a, b, c}]
+Median		Median[{7, 1, 3, 9, 5}]	Median[{1, 2, 3, 10}]
+Message		f::small = "`1` is too small"; Message[f::small, 3]
+MessageName	«f::name» is a text that belongs to f.	f::small = "too small"; StringLength[f::small]
+Minimize		Minimize[x^2 - 6 x + 10, x]	Minimize[{x + y, x y == 9 && x > 0}, {x, y}]
+Minus	«-a» is the number with the other sign.	-(3 - 5)	Minus[7]
+Missing		Missing["NotAvailable"]	MissingQ[Missing["NotAvailable"]]	DeleteMissing[{1, Missing["NotAvailable"], 3}]
+Mod		Mod[17, 5]	Mod[-3, 7]	Mod[7.5, 2]
+Module		Module[{x = 2, y = 3}, x^y]	f[n_] := Module[{s = 0}, Do[s += k, {k, n}]; s]; f[100]
+N		N[Pi, 50]	N[Sqrt[2]]	N[1/7, 20]
+Nest		Nest[f, x, 3]	Nest[2 # + 1 &, 1, 5]
+NestList		NestList[2 # &, 1, 8]	NestList[Cos, 1., 4]
+NextPrime		NextPrime[100]	NextPrime[10^12]
+NIntegrate		NIntegrate[Exp[-x^2], {x, 0, 1}]	NIntegrate[Sin[x]/x, {x, 1, 2}]
+None	Stands for nothing: no ticks, no lines, no name.	Plot[Sin[x], {x, 0, 6}, Ticks -> None]
+NormalDistribution		PDF[NormalDistribution[0, 1], x]	N[CDF[NormalDistribution[100, 15], 130]]	Mean[NormalDistribution[m, s]]
+Not	«!a» is True if a is False.	Not[3 > 5]	Not[True]
+NSolve		NSolve[x^3 - 2 x - 5 == 0, x]	NSolve[x^2 == 2, x]
+NumberQ	Is it a number that is written out?	NumberQ[5/2]	NumberQ[Pi]
+O	«O[x]^n» says that terms from x^n on are left out.	Series[Exp[x], {x, 0, 3}]
+OddQ	Is it an odd number?	OddQ[7]	Select[Range[10], OddQ]
+Off		Off[f::small]
+On		On[f::small]
+Optional	«x_:v» matches an argument that may be missing, and then stands for v.	f[x_, n_:2] := x^n; {f[5], f[5, 3]}
+Options		Options[f] = {power -> 2}; Options[f]
+OptionsPattern		f[x_, OptionsPattern[{power -> 2}]] := x^OptionValue[power]; f[3, power -> 3]
+OptionValue		f[x_, OptionsPattern[{power -> 2}]] := x^OptionValue[power]; {f[3], f[3, power -> 3]}
+Or	«a || b» is True if at least one is.	3 > 5 || 2 > 1	Simplify[p || True]
+OrderlessPatternSequence		MatchQ[{b, a}, {OrderlessPatternSequence[a, b]}]
+Out	«%» is the last result of a session, and «%5» that of line 5.
+OwnValues		x := 5; OwnValues[x]
+PadLeft	A list made longer at the front, with zeros or with what you give.
+PadRight	A list made longer at the end, with zeros or with what you give.
+Pattern	«x_» stands for any expression and calls it x.	f[x_] := x^2; f[5]	{1, 2, 3} /. x_Integer :> x + 1
+PatternSequence		MatchQ[{1, 2, 3}, {PatternSequence[1, 2], _}]
+PatternTest	«p?f» matches p where f gives True.	Cases[{1, 2, 3, 4}, _?EvenQ]
+PhysicalConstant	A constant of nature by its name.	PhysicalConstant["speed of light"]
+Piecewise		Plot[Piecewise[{{x^2, x < 0}, {x, x >= 0}}], {x, -2, 2}]	D[Piecewise[{{x^2, x < 0}, {x, x >= 0}}], x]
+Plot		Plot[Sin[x]/x, {x, -20, 20}]	Plot[{x^2, x + 2}, {x, -3, 3}]	Plot[1/x, {x, -2, 2}]	Plot[Sin[x], {x, 0, 2 Pi}, PlotStyle -> Red, PlotLabel -> "A wave"]	Plot[x^2, {x, -2, 2}, Filling -> Axis]	Plot[{Sin[x], Cos[x]}, {x, 0, 6}, PlotLegends -> {"sine", "cosine"}]
+Plus	«a + b» is the sum.
+PoissonDistribution		PDF[PoissonDistribution[3], 2]	N[CDF[PoissonDistribution[3], 2]]	Mean[PoissonDistribution[m]]
+PolynomialQuotient	How often one polynomial goes into another, as in long division.
+PolynomialRemainder	What long division of two polynomials leaves over.
+Position		Position[{a, b, a, c}, a]
+Power	«a^b» is a raised to the power b.
+PreDecrement	«--x» subtracts 1 from x and gives the new value.	Module[{x = 5}, --x]	x = 5; --x; x
+PreIncrement	«++x» adds 1 to x and gives the new value.	Module[{x = 5}, ++x]	x = 5; ++x; x
+Prepend		Prepend[{1, 2}, 0]
+PrependTo		l = {1, 2}; PrependTo[l, 0]; l
+Prime		Prime[100]	Table[Prime[k], {k, 10}]
+PrimeQ		PrimeQ[97]	PrimeQ[91]	PrimeQ[2^61 - 1]	Select[Range[30], PrimeQ]
+Print	Shows a value while a calculation is going on.
+Product	«Product[f, {k, a, b}]» multiplies f for every whole number k from a to b.	Product[k, {k, 1, n}]	Product[1 - 1/k^2, {k, 2, Infinity}]
+Protect		refused Protect[f]; f = 5	Protect[f]; Attributes[f]
+Quiet		Quiet[1/0]
+RandomInteger		SeedRandom[1]; RandomInteger[{1, 6}, 10]
+Range		Range[10]	Range[2, 11, 3]	Range[0, 1, 1/4]
+Re		Re[3 + 4 I]	Re[Exp[I Pi/3]]
+Real	The head of decimal numbers.	Head[2.5]	Cases[{1, 2.5, x}, _Real]
+Reduce		Reduce[x^2 > 4, x]	Reduce[a x == b, x]	Reduce[x^2 + y^2 < 1 && x > y, {x, y}]
+RegularExpression	A pattern for texts in the notation that many programs share.	StringCases["a1b22", RegularExpression["[0-9]+"]]
+ReleaseHold	Works out what Hold kept as it was.	ReleaseHold[Hold[1 + 1]]
+Remove		x = 5; Remove[x]; x + 1
+Repeated	«p..» matches one or more that all match p.	Cases[{{1, 1}, {1, 2}, {}}, {1 ..}]
+RepeatedNull	«p...» matches any number that all match p, also none.	Cases[{{1, 1}, {1, 2}, {}}, {RepeatedNull[1]}]
+RepeatedTiming		refused RepeatedTiming[Total[Range[1000]]]
+ReplaceAll	«e /. rules» uses the rules wherever they fit in e.
+Return		f[n_] := Module[{k = 1}, While[True, If[k^2 > n, Return[k, Module]]; k++]]; f[50]
+Reverse	The elements from the last to the first.
+Round	The nearest whole number, or the nearest multiple of a second number.	Round[2.7]	Round[17, 5]
+RowReduce		RowReduce[{{1, 2, 3}, {4, 5, 6}, {7, 8, 9}}]
+RSolve		RSolve[{a[n + 1] == 2 a[n] + 1, a[0] == 0}, a[n], n]
+Rule	«a -> b» says that b belongs in the place of a.	x^2 + 1 /. x -> 3	{a, b} /. {a -> 1, b -> 2}
+RuleDelayed	«a :> b» is a rule whose right side is worked out only when it is used.	{1, 2, 3} /. n_Integer :> n^2
+SameQ	«a === b» asks whether two things are written the same.	2 + 2 === 4	x === y	2 === 2.
+Scan		s = 0; Scan[(s += #) &, {1, 2, 3}]; s
+Sec	The secant of an angle, 1/Cos.	Sec[Pi/3]	N[Sec[1]]
+Sech	The hyperbolic secant, 1/Cosh.	N[Sech[1]]
+Select		Select[Range[20], PrimeQ]	Select[{5, 12, 8}, # > 7 &]
+Sequence	Several arguments that go into a call without braces around them.	f[a, Sequence[b, c]]	{1, Sequence[2, 3], 4}
+Series		Series[Exp[x], {x, 0, 4}]	Series[Log[x], {x, 1, 3}]	Series[1/(1 - x), {x, 0, 5}]
+Set	«x = v» gives x the value v, worked out now.	x = 3; x^2
+SetAttributes		SetAttributes[f, Listable]; f[{1, 2}]
+SetDelayed	«x := v» keeps v as it is and works it out each time x is used.	f[x_] := x^2 + 1; f[3]	f[0] = 1; f[n_] := n f[n - 1]; f[5]
+SetOptions		Options[f] = {power -> 2}; SetOptions[f, power -> 5]; Options[f]
+Shortest		StringCases["aaab", Shortest["a" ..]]
+Simplify	«Simplify[e]» looks for the shortest form of e, and «Simplify[e, p]» for that where p holds.	Simplify[Sin[x]^2 + Cos[x]^2]	Simplify[(x^2 - 1)/(x - 1)]	Simplify[Sqrt[x^2], x > 0]
+Sin	The sine of an angle in radians.	Sin[Pi/6]	N[Sin[30 Degree]]	N[Sin[1]]	Plot[Sin[x], {x, 0, 2 Pi}]
+Sinh	The hyperbolic sine, (E^x - E^-x)/2.	Sinh[0]	N[Sinh[1]]	D[Sinh[x], x]
+Slot	«#» is the argument of a function that is written with «&», and «#2» its second one.	#^2 + 1 &[3]	{#2, #1} &[a, b]
+SlotSequence	«##» are all arguments of a function that is written with «&».	f[0, ##] &[a, b]
+Solve	Finds the values for which an equation is true, or several equations at once.	Solve[2 x + 3 == 11, x]	Solve[x^2 - 5 x + 6 == 0, x]	Solve[{x + y == 3, x - y == 1}, {x, y}]	Solve[a x^2 + b x + c == 0, x]	Solve[x^4 == 16, x]	Solve[Sin[x] == 1/2, x]
+SolveFor	«SolveFor["Circle", "area", {"radius" -> 5}]» is what follows from the formulas behind a name.	SolveFor["Circle", "area", {"radius" -> 5}]
+Span	«a ;; b» means from the a-th to the b-th, and «a ;; b ;; s» every s-th of them.	Range[10][[2 ;; 4]]	Range[10][[1 ;; 9 ;; 2]]
+Sqrt		Sqrt[144]	Sqrt[72]	Sqrt[-4]	N[Sqrt[2], 40]
+StandardDeviation		StandardDeviation[{2, 4, 4, 6}]	N[StandardDeviation[{1, 2, 3, 4, 5}]]
+String	The head of texts.	Head["hello"]	Cases[{1, "a", b}, _String]
+StringContainsQ		StringContainsQ["banana", "nan"]
+StringForm		StringForm["`1` of `2`", 3, 10]
+StringLength		StringLength["hello"]
+StringPadLeft	A text made longer at the front.
+StringPadRight	A text made longer at the end.
+StringReplace		StringReplace["good day", "day" -> "night"]	StringReplace["a1b22", DigitCharacter .. -> "#"]
+StudentTDistribution		N[CDF[StudentTDistribution[5], 2]]	Mean[StudentTDistribution[5]]
+Subtract	«a - b» is the difference.	10 - 3	Subtract[a, b]
+SubtractFrom	«x -= v» subtracts v from x.	x = 5; x -= 3; x
+SubValues		f[a_][b_] := a + b; SubValues[f]
+Sum	«Sum[f, {k, a, b}]» adds f for every whole number k from a to b, which may be Infinity or a letter.	Sum[k, {k, 1, n}]	Sum[1/k^2, {k, 1, Infinity}]	Sum[k^3, {k, 1, 10}]	Sum[x^k/k!, {k, 0, Infinity}]
+Switch		Switch[7, _Integer, "whole", _Real, "decimal"]
+Symbol	The head of names.	Head[x]	Cases[{1, x, "y"}, _Symbol]
+Table		Table[k^2, {k, 5}]	Table[i j, {i, 3}, {j, 3}]	Table[k/2, {k, 0, 2, 1/2}]
+TagSet	«g /: f[g[x]] = v» is a definition for f that is kept with g.	g /: size[g] = 7; size[g]
+TagSetDelayed	«g /: f[g[x_]] := v» is a definition for f that is kept with g.	g /: size[g[x_]] := x^2; size[g[3]]
+TagUnset	«g /: f[g[x]] =.» forgets a definition kept with g.	g /: size[g] = 7; g /: size[g] =.; size[g]
+Take	So many elements from the front, or from the end with a minus.
+TakeLargest	The largest elements of a list, beginning with the largest.
+TakeSmallest	The smallest elements of a list, beginning with the smallest.
+Tan	The tangent of an angle in radians.	Tan[Pi/4]	N[Tan[1]]	D[Tan[x], x]
+Tanh	The hyperbolic tangent, Sinh/Cosh.	Tanh[0]	N[Tanh[1]]	D[Tanh[x], x]
+Throw		Catch[Scan[If[# > 3, Throw[#]] &, {1, 5, 2, 7}]]
+TimeConstrained		refused TimeConstrained[1 + 1, 5, "too long"]
+Times	«a b» or «a*b» is the product.
+TimesBy	«x *= v» multiplies x by v.	x = 5; x *= 3; x
+Timing		refused Timing[Total[Range[1000]]]
+Together		Together[1/x + 1/y]	Together[1/(x - 1) - 1/(x + 1)]
+Total		Total[{1, 2, 3, 4}]	Total[Range[100]]
+ToUpperCase		ToUpperCase["hello"]
+Transpose		Transpose[{{1, 2, 3}, {4, 5, 6}}]
+TrigExpand		TrigExpand[Sin[a + b]]	TrigExpand[Cos[3 x]]
+TrigReduce		TrigReduce[Sin[x]^2]	TrigReduce[Sin[x] Cos[x]]
+TwoWayRule	«a <-> b» is a link that leads both ways.	a <-> b
+Unequal	«a != b»: are they different numbers?
+Unevaluated		Length[Unevaluated[1 + 2 + 3]]
+UniformDistribution		Mean[UniformDistribution[{0, 10}]]	Probability[x < 3, Distributed[x, UniformDistribution[{0, 10}]]]
+UnitConvert	Writes a quantity in another unit.
+Unprotect		Protect[f]; Unprotect[f]; f = 5
+UnsameQ	«a =!= b» asks whether two things are written differently.	UnsameQ[x, y]	2 =!= 2
+Unset	«x =.» forgets the value of x.	x = 5; x =.; x + 1
+UpSet	«f[g] ^= v» is a definition for f that is kept with g.	size[g] ^= 7; size[g]
+UpSetDelayed	«f[g[x_]] ^:= v» is a definition for f that is kept with g.	size[g[x_]] ^:= x^2; size[g[3]]
+UpValues		size[g] ^= 7; UpValues[g]
+ValueQ	Does the name or the call have a value?	Module[{x = 5}, {ValueQ[x], ValueQ[y]}]
+Values		Values[<|"a" -> 1, "b" -> 2|>]
+Variance		Variance[{2, 4, 4, 6}]
+Verbatim		Cases[{_, 1}, Verbatim[_]]
+Which		Which[2 > 3, "a", 3 > 2, "b"]	f[x_] := Which[x < 0, "below", x == 0, "zero", True, "above"]; {f[-1], f[0], f[5]}
+While		n = 100; While[EvenQ[n], n = n/2]; n
+With		With[{x = 5}, Hold[x + 1]]
+Zeta		Zeta[2]	Zeta[3.]	Zeta[-1]

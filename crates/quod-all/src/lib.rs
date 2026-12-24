@@ -1,5 +1,6 @@
 //! All areas and all doors in one program.
 #![forbid(unsafe_code)]
+pub mod docs;
 pub mod door;
 pub mod everyday;
 pub mod frozen;
