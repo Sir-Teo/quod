@@ -73,9 +73,6 @@ pub const AREA: Area = Area::new("strings", "Texts", &[
     Entry::planned("CharacterNormalize[text: Text, form: Text] -> Text", "in a normal form of Unicode, such as \"NFC\""),
     Entry::planned("StringToByteArray[text: Text, encoding: Text = \"UTF-8\"] -> Any", "the bytes of a text"),
     Entry::planned("ByteArrayToString[bytes: Any, encoding: Text = \"UTF-8\"] -> Text", "the text that some bytes stand for"),
-    Entry::planned("RomanNumeral[n: Integer] -> Text", "a number in Roman numerals").ask(&["{n} in roman numerals", "{n} as a roman numeral", "roman numeral (for|of) {n}"]),
-    Entry::planned("FromRomanNumeral[text: Text] -> Integer", "the number that a Roman numeral stands for").ask(&["{text} (as a number|from roman numerals|in arabic numerals)"]),
-    Entry::planned("IntegerName[n: Integer] -> Text", "a number in words").ask(&["{n} in words", "how do you (write|spell) {n} in words", "write {n} in words"]),
     // ---------- words of a language; they need lists that are not in the program yet ----------
     Entry::planned("DictionaryWordQ[word: Words] -> Truth", "is it in the dictionary?").ask(&["is {word} a (word|real word)"]),
     Entry::planned("WordList[kind: Text = \"Common\"] -> List", "common words"),
