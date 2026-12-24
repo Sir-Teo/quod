@@ -504,6 +504,8 @@ pub fn life(text: &str, cx: &Context) -> Reply {
         Ok(a) => a,
         Err(m) => return Some(Err(m)),
     };
+    // Tomorrow the same words may have another answer, so the page says which day it took
+    let on = today.map(|t| t.long()).filter(|t| !a.read_as.contains(t) && !a.result.contains(t) && !quod_life::ask(text, None).is_some_and(|r| r.is_ok_and(|b| b.result == a.result)));
     let grade = match a.status {
         Status::Exact => Grade::EXACT,
         Status::Enclosed => Grade::CERTIFIED,
@@ -526,6 +528,9 @@ pub fn life(text: &str, cx: &Context) -> Reply {
         p.lines.extend(exact.map(Piece::from));
     }
     f.code = a.expr;
+    if let Some(t) = on {
+        f = f.as_usual(format!("Today is taken to be {t}"));
+    }
     f = f.steps(a.steps.into_iter().map(|s| Step { say: s.what, from: None, math: (!s.math.is_empty()).then(|| s.math.into()), checked: false, steps: vec![] }).collect());
     if let Some(t) = a.table {
         f = f.card("table", "Table", Body::Table { head: t.head, rows: t.rows });
@@ -715,8 +720,9 @@ pub fn working(text: &str) -> Reply {
     let bad = r.first_break.is_some();
     // The whole is as sure as its weakest line
     let sure = r.lines.iter().flat_map(|l| &l.checks).all(|c| matches!(c.status, Status::Given | Status::Follows | Status::Prose));
-    let grade = if bad || !sure { Grade::NO_CLAIM } else { Grade::EXACT };
-    let f = Found::new("your working", format!("Working in {} lines, checked line by line", r.lines.len()))
+    let steps = r.lines.iter().flat_map(|l| &l.checks).any(|c| c.status == Status::Follows);
+    let grade = if bad || !sure || !steps { Grade::NO_CLAIM } else { Grade::EXACT };
+    let f = Found::new("your working", format!("working in {} lines, checked line by line", r.lines.len()))
         .answer("Your working", vec![Piece::from(r.summary.clone())], grade, if grade == Grade::EXACT { "Every line follows from the one before it" } else { "Each line below says how far it was checked" })
         .card("working", "Line by line", Body::Working { json: r.to_json(), text: r.to_text() });
     Some(Ok(r.readings.iter().fold(f, |f, t| f.as_usual(t.clone()))))

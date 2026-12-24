@@ -22,6 +22,7 @@ mod claims;
 mod curves;
 mod depth;
 mod everyday;
+mod family;
 mod fields;
 mod found;
 mod graph;
@@ -65,6 +66,25 @@ impl Context {
         let tag = tag.split('.').next().unwrap_or("");
         Context { today, day_first: !matches!(tag, "" | "c" | "posix" | "en") && !tag.ends_with("-us") && !tag.ends_with("-ph") }
     }
+}
+/// The day in UTC, from days since 1970 with years that start in March. For a program that can ask nobody where it is.
+pub fn utc_today() -> Option<(i32, u8, u8)> {
+    let s = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok()?.as_secs();
+    let z = (s / 86400) as i64 + 719_468;
+    let (era, doe) = (z.div_euclid(146_097), z.rem_euclid(146_097));
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let (d, m) = (doy - (153 * mp + 2) / 5 + 1, if mp < 10 { mp + 3 } else { mp - 9 });
+    Some(((yoe + era * 400 + (m <= 2) as i64) as i32, m as u8, d as u8))
+}
+/// A formula in school notation.
+pub fn formula(text: &str) -> Option<quod_expr::Expr> {
+    words::math(text)
+}
+/// The page of a curve with letters in it, `y = a x^2 + b x + c`, if the text is one.
+pub fn family(text: &str) -> Option<Page> {
+    Some(read::page(text, family::read(&words::tidy(text).0)?.ok()?).0)
 }
 /// A page whose first answer is there, and the cards still to come.
 pub struct Asked {

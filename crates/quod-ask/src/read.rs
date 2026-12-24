@@ -15,7 +15,7 @@ use crate::cards::{self, Task};
 use crate::found::*;
 use crate::page::*;
 use crate::words::{self, respell, tidy};
-use crate::{calc, claims, everyday, fields, graph, laws, lines, matrix, methods, numbers, school, sets, shapes, suggest, sums, topics, wording, Brain, Context};
+use crate::{calc, claims, everyday, family, fields, graph, laws, lines, matrix, methods, numbers, school, sets, shapes, suggest, sums, topics, wording, Brain, Context};
 use quod_engine::{natural, numeric};
 use quod_expr::Expr;
 use std::collections::VecDeque;
@@ -26,27 +26,43 @@ const LONGEST: usize = 20_000;
 const WORDS: usize = 60;
 
 pub fn open(text: &str, cx: &Context, brain: &mut dyn Brain) -> (Page, VecDeque<Task>) {
-    let mut page = Page { query: text.trim().into(), reading: Reading::default(), answer: None, problem: None, cards: vec![], more: false };
     match find(text, cx, brain) {
-        Ok(mut f) => {
-            let tasks = cards::plan(&mut f);
-            if let Some(c) = f.code.take().filter(|c| c.len() < 2000 && known(c)) {
-                f.cards.push(Card::new("code", "For the notebook", Body::Code(c)));
-            }
-            // A decimal that only repeats the result says nothing
-            let number = |t: &str| t.trim_start_matches('-').chars().all(|c| c.is_ascii_digit() || c == '.');
-            if let Some(a) = f.answer.as_mut().filter(|a| a.lines.first().is_some_and(|l| l.text.ends_with('°') || a.decimal.as_ref().is_some_and(|d| *d == l.text || number(&l.text) && l.text.len() > d.len()))) {
-                a.decimal = None;
-            }
-            (page.reading, page.answer, page.cards) = (f.reading, f.answer, f.cards);
-            page.more = !tasks.is_empty();
-            (page, tasks)
-        }
-        Err(m) => {
-            page.problem = Some(suggest::problem(text, m, cx, brain));
-            (page, VecDeque::new())
-        }
+        Ok(f) => page(text, f),
+        Err(m) => (Page { problem: Some(suggest::problem(text, m, cx, brain)), ..Page::of(text) }, VecDeque::new()),
     }
+}
+/// The page of what was found, and the cards that are still to come.
+pub fn page(text: &str, mut f: Found) -> (Page, VecDeque<Task>) {
+    let tasks = cards::plan(&mut f);
+    if let Some(c) = f.code.take().filter(|c| c.len() < 2000 && known(c)) {
+        f.cards.push(Card::new("code", "For the notebook", Body::Code(c)));
+    }
+    // A decimal that only repeats the result says nothing
+    let number = |t: &str| t.trim_start_matches('-').chars().all(|c| c.is_ascii_digit() || c == '.');
+    if let Some(a) = f.answer.as_mut().filter(|a| a.lines.first().is_some_and(|l| l.text.ends_with('°') || a.decimal.as_ref().is_some_and(|d| *d == l.text || number(&l.text) && l.text.len() > d.len()))) {
+        a.decimal = None;
+    }
+    if text.as_bytes().windows(3).any(|w| w[0].is_ascii_digit() && w[1] == b'.' && w[2].is_ascii_digit()) {
+        in_decimals(&mut f);
+    }
+    if let Some(e) = f.reading.math.as_ref().filter(|_| f.reading.text.contains("Quantity[")) {
+        f.reading.text = f.reading.text.replace(&e.to_string(), &Piece::from(e).text);
+    }
+    (Page { reading: f.reading, answer: f.answer, cards: f.cards, more: !tasks.is_empty(), ..Page::of(text) }, tasks)
+}
+/// Whoever types 12.50 * 3 wants 37.5 and not 75/2. The arithmetic was exact, and so is a decimal that ends.
+fn in_decimals(f: &mut Found) {
+    let short = |e: &Expr| e.as_rat().filter(|r| !r.is_int() && crate::numbers::finite(r)).map(|r| crate::numbers::plain(&r)).filter(|t| t.len() <= 14);
+    let number = |t: String| Some(Expr::real(t.parse().ok()?)).filter(|e| e.to_string() == t);
+    if let Some(e) = f.reading.math.take() {
+        let shown = e.rebuild_with(&|x| short(x).and_then(number), &mut |x| x);
+        f.reading.text = f.reading.text.replace(&plain(&e.to_string()), &plain(&shown.to_string()));
+        f.reading.math = Some(shown);
+    }
+    let Some(a) = f.answer.as_mut().filter(|a| a.unit.is_none() && a.lines.len() == 1) else { return };
+    let Some(t) = a.value.as_ref().filter(|v| a.lines[0].math.as_ref() == Some(v)).and_then(short) else { return };
+    a.decimal = None;
+    a.lines = vec![Piece { math: number(t.clone()), text: t }];
 }
 /// Can the evaluator behind the notebook run this? Pictures other than Plot and some transforms exist only here so far.
 fn known(code: &str) -> bool {
@@ -148,7 +164,7 @@ fn all(t: &str, cx: &Context, brain: &mut dyn Brain) -> Result<Found, Option<Str
         }
         None => None,
     };
-    if let Some(f) = take(school::ambiguous(t, cx, brain)) {
+    if let Some(f) = take(school::ambiguous(t, cx, brain)).or_else(|| take(family::read(t))) {
         return Ok(f);
     }
     // u(t - 1) is a step here and not u times (t - 1), so nobody else may read it

@@ -246,6 +246,8 @@ fn lay(e: &Expr, min: u32) -> MBox {
             };
             wrap(320, Row(vec![Under("lim", Box::new(under)), op("\u{2009}"), lay(&a[0], 311)]))
         }
+        ("Element", 2) if a[1].is_sym("Reals") => wrap(290, Row(vec![lay(&a[0], 291), Text(" is a real number".into())])),
+        ("Element", 2) if a[1].is_sym("Integers") => wrap(290, Row(vec![lay(&a[0], 291), Text(" is a whole number".into())])),
         ("Equal" | "Less" | "Greater" | "LessEqual" | "GreaterEqual" | "Unequal" | "And" | "Or" | "Rule" | "Dot", 2..) => {
             let (s, p) = match name {
                 "Equal" => ("=", 290),

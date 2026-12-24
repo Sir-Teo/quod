@@ -24,6 +24,7 @@
 //! | `{"line", {{x0, y0}, {x1, y1}}, {lo, hi}}` | one number, from `lo` to `hi` along the line |
 //! | `{"path", {{x, y}, ...}, {lo, hi}}` | one number along a curve, by its length |
 //! | `{"plane", {{x0, x1}, {y0, y1}}}` | two numbers, the place itself |
+//! | `{"slider", "a", {lo, hi}}` | one number, on a slider with this name beside the picture; it stands at `x` |
 //!
 //! `f` of these numbers is a list of rules that say what changes in the source and not how the new picture looks:
 //! `Function[v, {"#" -> Triangle[3, 4, v]}]`. `"#"` is the thing that the picture is about, the first argument of the call
@@ -86,6 +87,7 @@ pub enum Way {
     Line([P; 2], P),
     Path(Vec<P>, P),
     Plane([P; 2]),
+    Slider(String, P),
 }
 impl Way {
     fn expr(&self, p: &Picture) -> Expr {
@@ -94,6 +96,7 @@ impl Way {
         match self {
             Way::Line(l, r) => name("line", vec![p.path(l.iter().copied()), pair(r)]),
             Way::Path(l, r) => name("path", vec![p.path(l.iter().copied()), pair(r)]),
+            Way::Slider(n, r) => name("slider", vec![Expr::str(n.as_str()), pair(r)]),
             Way::Plane(r) => name("plane", vec![Expr::list(r.iter().map(pair).collect())]),
         }
     }
@@ -102,6 +105,7 @@ impl Way {
         match (e.args().first()?.as_str()?, &e.args()[1..]) {
             ("line", [l, r]) => Some(Way::Line(points(l)?.try_into().ok()?, point(r).filter(up)?)),
             ("path", [l, r]) => Some(Way::Path(points(l).filter(|l| l.len() > 1)?, point(r).filter(up)?)),
+            ("slider", [n, r]) => Some(Way::Slider(n.as_str().filter(|n| !n.is_empty())?.into(), point(r).filter(up)?)),
             ("plane", [r]) => Some(Way::Plane(points(r)?.try_into().ok().filter(|r: &[P; 2]| r.iter().all(up))?)),
             _ => None,
         }
@@ -189,6 +193,10 @@ impl Picture {
         let f = Expr::call("Function", vec![if x.len() == 1 { x[0].clone() } else { Expr::list(x) }, body]);
         self.handles.push(Expr::list(vec![self.pair(at), way.expr(&self), f]));
         self
+    }
+    /// A number that is changed beside the picture and not in it. `changes` as for a handle, with the letter `v`.
+    pub fn slider(self, name: &str, value: f64, range: P, changes: &[(&str, Expr)]) -> Picture {
+        self.handle([value, 0.0], Way::Slider(name.into(), range), &["v"], changes)
     }
     pub fn done(self) -> Expr {
         Expr::call("Drawing", vec![Expr::list(self.shapes), Expr::list(self.options), Expr::list(self.handles)])

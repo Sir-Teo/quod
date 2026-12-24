@@ -275,6 +275,12 @@ pub fn of(e: &Expr) -> Option<Unit> {
         _ => unit(""),
     }
 }
+/// The one name of a unit that came out of a product: `J` for `kg*m^2/s^2`, `W` for `V*A`. `N*m` stays, because it may be a
+/// torque, and so does `kW*h`.
+pub fn named(u: &str) -> Option<&'static str> {
+    let d = unit(u).filter(|_| u.contains(['*', '/', '^']))?.dim;
+    ["N", "Pa", "J", "W", "V", "ohm"].into_iter().find(|n| unit(n).is_some_and(|k| k.dim == d) && (*n != "J" || factors(u).is_some_and(|f| f.iter().any(|f| matches!(&f.0[..], "kg" | "g")))))
+}
 /// `Quantity[v, u]` as `v` in base units, with its dimension.
 pub fn base(e: &Expr) -> Option<(Expr, Dim)> {
     let u = of(e)?;
@@ -304,6 +310,70 @@ pub fn read(t: &str) -> Option<Expr> {
     }
     unit(u).filter(|_| !u.is_empty())?;
     Some(quantity(typed(n)?, u))
+}
+/// `KineticEnergy[2 kg, 3 m/s]` with each argument in units written out, as `Quantity[2, "kg"]`. `own` says whether a name
+/// before a bracket is a function that takes such arguments, `valued` whether a word stands for something else here.
+/// `None` if there is nothing of the kind, and the text is what it is.
+pub fn arguments(t: &str, own: &dyn Fn(&str) -> bool, valued: &dyn Fn(&str) -> bool) -> Option<String> {
+    let head = t.match_indices('[').any(|(k, _)| own(t[..k].rsplit(|c: char| !c.is_alphanumeric()).next().unwrap_or("")));
+    if !head || t.len() > 4000 {
+        return None;
+    }
+    // A notebook sends what it has understood, and there `2 kg` is a product
+    if t.contains("Times[") {
+        let mut changed = false;
+        let e = quod_expr::parse(t).ok()?.rebuild_with(&|_| None, &mut |e| {
+            if !e.head_name().is_some_and(own) {
+                return e;
+            }
+            let v = e.args().iter().map(|a| product(a, valued).inspect(|_| changed = true).unwrap_or(a.clone())).collect();
+            Expr::apply(e.head().clone(), v)
+        });
+        return changed.then(|| e.to_string());
+    }
+    let mut out = String::with_capacity(t.len());
+    let (mut from, mut quoted, mut changed) = (0, false, false);
+    let mut piece = |p: &str| -> String {
+        let q = p.trim();
+        let is = q.starts_with(|c: char| c.is_ascii_digit() || matches!(c, '-' | '.' | '€' | '£' | '$')) && !q.split(|c: char| !c.is_alphabetic()).any(|w| !w.is_empty() && valued(w));
+        match read(q).filter(|e| is && self::is(e)) {
+            Some(e) => { changed = true; p.replacen(q, &e.to_string(), 1) }
+            None => p.into(),
+        }
+    };
+    for (k, c) in t.char_indices() {
+        quoted ^= c == '"';
+        if !quoted && matches!(c, '[' | ']' | '{' | '}' | ',' | '>') {
+            out += &piece(&t[from..k]);
+            out.push(c);
+            from = k + 1;
+        }
+    }
+    out += &piece(&t[from..]);
+    changed.then_some(out)
+}
+/// `Times[3, m, Power[s, -1]]` as 3 m/s, if the letters stand for nothing else here.
+fn product(e: &Expr, valued: &dyn Fn(&str) -> bool) -> Option<Expr> {
+    fn put(e: &Expr, p: i64, n: &mut Expr, u: &mut Vec<(String, i64)>, valued: &dyn Fn(&str) -> bool) -> Option<()> {
+        match (e.as_sym(), e.args_of("Times"), e.args_of("Power")) {
+            (Some(s), ..) if !valued(s.name()) => u.push((s.name().into(), p)),
+            (_, Some(v), _) => v.iter().try_for_each(|x| put(x, p, n, u, valued))?,
+            (.., Some([b, k])) => put(b, p * k.as_int()?.to_i64()?, n, u, valued)?,
+            _ if e.is_number() && p == 1 && n.is_int(1) => *n = e.clone(),
+            _ => return None,
+        }
+        Some(())
+    }
+    let (mut n, mut u) = (Expr::from(1), vec![]);
+    put(e, 1, &mut n, &mut u, valued)?;
+    // m/s, and s^-1 where nothing stands above the line
+    u.sort_by_key(|x| x.1 < 0);
+    let above = u.first().is_some_and(|x| x.1 > 0);
+    let u = u.iter().enumerate().fold(String::new(), |t, (k, (n, p))| {
+        let (sign, p) = if above && *p < 0 { ("/", -p) } else { (if k > 0 { "*" } else { "" }, *p) };
+        t + sign + n + &if p == 1 { String::new() } else { format!("^{p}") }
+    });
+    (!u.is_empty() && unit(&u).is_some()).then(|| quantity(n, &u))
 }
 /// `5 ft 10 in` and `1 h 30 min` as so many of the last and smallest one; `5'10"` is feet and inches.
 fn several(n: &str, first: &str, rest: &str) -> Option<Expr> {

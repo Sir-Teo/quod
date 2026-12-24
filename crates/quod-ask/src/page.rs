@@ -104,7 +104,10 @@ pub fn plain(t: &str) -> String {
 }
 impl From<&Expr> for Piece {
     fn from(e: &Expr) -> Piece {
-        Piece { text: plain(&e.to_string()), math: Some(e.clone()) }
+        // Quantity[9, "J"] is how the language writes 9 J
+        let units = e.any(&mut |t| t.head_name() == Some("Quantity"));
+        let text = if units { e.rebuild_with(&|t| match t.args_of("Quantity") { Some([v, u]) => Some(Expr::sym(&format!("{v} {}", u.as_str()?))), _ => None }, &mut |t| t).to_string() } else { e.to_string() };
+        Piece { text: plain(&text), math: Some(e.clone()) }
     }
 }
 impl From<Expr> for Piece {
@@ -234,10 +237,22 @@ pub enum Body {
     Sources(Vec<Credit>),
     /// Input for the notebook that gives the same result
     Code(String),
-    /// A picture that an area drew, as markup, with places to drag; `source` is what `quod_pull` needs to draw the next one.
-    Drawing { svg: String, source: String, handles: usize },
+    /// A picture that an area drew, as markup, with places to drag and sliders; `source` is what `quod_pull` needs to draw the
+    /// next one, `code` the call that drew this one.
+    Drawing { svg: String, source: String, code: String, handles: usize, sliders: Vec<Slider> },
+    /// The call of a picture that is still to be drawn. Whoever knows the areas puts the drawing there or leaves it out.
+    Call(Expr),
     /// The report of quod-work on pasted working, as its own JSON and as text
     Working { json: String, text: String },
+}
+/// A number that a picture depends on, changed beside it.
+#[derive(Clone, Debug)]
+pub struct Slider {
+    pub handle: usize,
+    pub name: String,
+    pub value: f64,
+    pub from: f64,
+    pub to: f64,
 }
 pub struct Card {
     pub id: &'static str,
@@ -258,6 +273,12 @@ pub struct Page {
     pub cards: Vec<Card>,
     /// More cards can be computed.
     pub more: bool,
+}
+impl Page {
+    /// The page of a text before anything is found out about it.
+    pub fn of(text: &str) -> Page {
+        Page { query: text.trim().into(), reading: Reading::default(), answer: None, problem: None, cards: vec![], more: false }
+    }
 }
 
 // ---------- JSON ----------
@@ -318,7 +339,8 @@ impl Card {
                 format!("\"sources\":{}", list(v, |c| format!("{{\"claim\":{},\"value\":{},\"valid\":{},\"source\":{},\"licence\":{},\"url\":{},\"retrieved\":{}}}", esc(&c.claim), esc(&c.value), esc(&c.valid), esc(&c.source), esc(&c.licence), esc(&c.url), esc(&c.retrieved)))),
             ),
             Body::Code(t) => ("code", format!("\"code\":{}", cut(t))),
-            Body::Drawing { svg, source, handles } => ("drawing", format!("\"svg\":{},\"source\":{},\"handles\":{handles}", esc(svg), esc(source))),
+            Body::Drawing { svg, source, code, handles, sliders } => ("drawing", format!("\"svg\":{},\"source\":{},\"code\":{},\"handles\":{handles},\"sliders\":{}", esc(svg), esc(source), esc(code), list(sliders, |s| format!("{{\"handle\":{},\"name\":{},\"value\":{},\"from\":{},\"to\":{}}}", s.handle, esc(&s.name), end(Some(s.value)), end(Some(s.from)), end(Some(s.to)))))),
+            Body::Call(e) => ("code", format!("\"code\":{}", cut(&e.to_string()))),
             Body::Working { json, .. } => ("working", format!("\"report\":{json}")),
         };
         format!("{{\"id\":\"{}\",\"kind\":\"{kind}\",\"title\":{},{body}}}", self.id, esc(&self.title))

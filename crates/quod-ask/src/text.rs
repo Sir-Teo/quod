@@ -20,7 +20,7 @@ fn cells(head: &[String], rows: &[Vec<String>], out: &mut String) {
 }
 fn steps(v: &[Step], depth: usize, out: &mut String) {
     for (k, s) in v.iter().enumerate() {
-        let say = s.say.replace(['⟦', '⟧'], "");
+        let say = plain(&s.say.replace(['⟦', '⟧'], ""));
         let from = s.from.as_ref().map_or(String::new(), |f| format!("{}  =>  ", f.text));
         let math = s.math.as_ref().map(|m| format!("{from}{}", m.text)).filter(|m| !m.is_empty());
         let gap = "   ".repeat(depth);
@@ -30,6 +30,56 @@ fn steps(v: &[Step], depth: usize, out: &mut String) {
             None => out.push_str(&format!("  {gap}{}. {say}\n", k + 1)),
         }
         steps(&s.steps, depth + 1, out);
+    }
+}
+impl Card {
+    /// What is under the title, each line with two spaces in front.
+    pub fn text(&self) -> String {
+        let mut o = String::new();
+        match &self.body {
+            Body::Plot(s) => {
+                o += &format!("  {}\n", if s.title.is_empty() { &s.source } else { &s.title });
+                if let quod_graphics::View::Flat(v) = &s.view {
+                    o += &format!("  from {} to {} across, {} to {} upward\n", n(v.x.lo), n(v.x.hi), n(v.y.lo), n(v.y.hi));
+                    v.features.iter().take(12).for_each(|f| o += &format!("  {}\n", f.text));
+                }
+                o += "  (the picture itself needs the web page, or --json)\n";
+            }
+            Body::NumberLine(v) => o += &format!("  {}\n", v.iter().map(|s| if s.from.is_some() && s.from == s.to { format!("{{{}}}", s.from_text) } else { format!("{}{}, {}{}", if s.from_closed { '[' } else { '(' }, s.from_text, s.to_text, if s.to_closed { ']' } else { ')' }) }).collect::<Vec<_>>().join(" and ")),
+            Body::Steps(v) => steps(v, 0, &mut o),
+            Body::Rows(v) => {
+                let w = v.iter().map(|r| r.label.chars().count()).max().unwrap_or(0).min(44);
+                v.iter().for_each(|r| o += &format!("  {}{}  {}\n", r.label, " ".repeat(w.saturating_sub(r.label.chars().count())), if r.grade.is_badge() || r.grade == Grade::NO_CLAIM { r.value.text.clone() } else { format!("{}  [{}]", r.value.text, r.grade.name()) }));
+            }
+            Body::Table { head, rows } => cells(head, rows, &mut o),
+            Body::Bars(v) => {
+                let most = v.iter().map(|b| b.1.abs()).fold(0.0, f64::max);
+                let w = v.iter().map(|b| b.0.chars().count()).max().unwrap_or(0);
+                // At most about forty bars, evenly spread and with the last one
+                let every = v.len().div_ceil(40).max(1);
+                for (l, h, m) in v.iter().rev().step_by(every).collect::<Vec<_>>().into_iter().rev() {
+                    let k = if most > 0.0 { (h.abs() / most * 40.0).round() as usize } else { 0 };
+                    o += &format!("  {l}{}  {}{}\n", " ".repeat(w - l.chars().count()), "#".repeat(k), if *m { " *" } else { "" });
+                }
+            }
+            Body::Notes(v) => v.iter().for_each(|t| o += &format!("  {t}\n")),
+            Body::Links(v) => v.iter().for_each(|l| o += &format!("  {}\n", l.query)),
+            Body::Sources(v) => {
+                for c in v {
+                    let what = [c.claim.as_str(), c.value.as_str()].iter().filter(|t| !t.is_empty()).cloned().collect::<Vec<_>>().join(": ");
+                    o += &format!("  {what}{}\n    {}, {}, fetched {}\n    {}\n", if c.valid.is_empty() { String::new() } else { format!(" ({})", c.valid) }, c.source, c.licence, c.retrieved, c.url);
+                }
+            }
+            Body::Code(t) => t.lines().for_each(|l| o += &format!("  {l}\n")),
+            Body::Drawing { svg, .. } => {
+                // The markup begins with one sentence for whoever cannot see it
+                let said = svg.split_once("role=\"img\"><title>").and_then(|t| t.1.split_once("</title>")).map_or("A picture".into(), |t| unescaped(t.0));
+                o += &format!("  {said}\n  (the picture itself needs the web page or the notebook)\n");
+            }
+            Body::Call(_) => {}
+            Body::Working { text, .. } => text.lines().for_each(|l| o += &format!("  {l}\n")),
+        }
+        o
     }
 }
 impl Page {
@@ -74,48 +124,13 @@ impl Page {
             }
         }
         for c in &self.cards {
-            o += &format!("\n{}\n", c.title);
-            match &c.body {
-                Body::Plot(s) => {
-                    o += &format!("  {}\n", if s.title.is_empty() { &s.source } else { &s.title });
-                    if let quod_graphics::View::Flat(v) = &s.view {
-                        o += &format!("  from {} to {} across, {} to {} upward\n", n(v.x.lo), n(v.x.hi), n(v.y.lo), n(v.y.hi));
-                        v.features.iter().take(12).for_each(|f| o += &format!("  {}\n", f.text));
-                    }
-                    o += "  (the picture itself needs the web page, or --json)\n";
-                }
-                Body::NumberLine(v) => o += &format!("  {}\n", v.iter().map(|s| if s.from.is_some() && s.from == s.to { format!("{{{}}}", s.from_text) } else { format!("{}{}, {}{}", if s.from_closed { '[' } else { '(' }, s.from_text, s.to_text, if s.to_closed { ']' } else { ')' }) }).collect::<Vec<_>>().join(" and ")),
-                Body::Steps(v) => steps(v, 0, &mut o),
-                Body::Rows(v) => {
-                    let w = v.iter().map(|r| r.label.chars().count()).max().unwrap_or(0).min(44);
-                    v.iter().for_each(|r| o += &format!("  {}{}  {}\n", r.label, " ".repeat(w.saturating_sub(r.label.chars().count())), if r.grade.is_badge() || r.grade == Grade::NO_CLAIM { r.value.text.clone() } else { format!("{}  [{}]", r.value.text, r.grade.name()) }));
-                }
-                Body::Table { head, rows } => cells(head, rows, &mut o),
-                Body::Bars(v) => {
-                    let most = v.iter().map(|b| b.1.abs()).fold(0.0, f64::max);
-                    let w = v.iter().map(|b| b.0.chars().count()).max().unwrap_or(0);
-                    // At most about forty bars, evenly spread and with the last one
-                    let every = v.len().div_ceil(40).max(1);
-                    for (l, h, m) in v.iter().rev().step_by(every).collect::<Vec<_>>().into_iter().rev() {
-                        let k = if most > 0.0 { (h.abs() / most * 40.0).round() as usize } else { 0 };
-                        o += &format!("  {l}{}  {}{}\n", " ".repeat(w - l.chars().count()), "#".repeat(k), if *m { " *" } else { "" });
-                    }
-                }
-                Body::Notes(v) => v.iter().for_each(|t| o += &format!("  {t}\n")),
-                Body::Links(v) => v.iter().for_each(|l| o += &format!("  {}\n", l.query)),
-                Body::Sources(v) => {
-                    for c in v {
-                        let what = [c.claim.as_str(), c.value.as_str()].iter().filter(|t| !t.is_empty()).cloned().collect::<Vec<_>>().join(": ");
-                        o += &format!("  {what}{}\n    {}, {}, fetched {}\n    {}\n", if c.valid.is_empty() { String::new() } else { format!(" ({})", c.valid) }, c.source, c.licence, c.retrieved, c.url);
-                    }
-                }
-                Body::Code(t) => t.lines().for_each(|l| o += &format!("  {l}\n")),
-                Body::Drawing { .. } => o += "  a picture\n",
-                Body::Working { text, .. } => text.lines().for_each(|l| o += &format!("  {l}\n")),
-            }
+            o += &format!("\n{}\n{}", c.title, c.text());
         }
         o
     }
+}
+fn unescaped(t: &str) -> String {
+    [("&lt;", "<"), ("&gt;", ">"), ("&quot;", "\""), ("&#39;", "'"), ("&amp;", "&")].iter().fold(t.to_string(), |t, (a, b)| t.replace(a, b))
 }
 fn n(v: f64) -> String {
     let t = format!("{v:.4}");

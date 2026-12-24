@@ -118,3 +118,14 @@ fn dates_follow_the_reader() {
         assert_eq!(Context::of_locale(tag, None).day_first, day_first, "{tag}");
     }
 }
+/// Whoever types decimals reads decimals, and a quantity is written as people write it.
+#[test]
+fn numbers_look_as_they_were_typed() {
+    let mut en = session();
+    for (q, reading, line) in [("12.50 * 3", "12.5*3", "37.5"), ("0.1 + 0.2", "0.1 + 0.2", "0.3"), ("25/2 * 3", "25*3/2", "75/2"), ("1.5/7", "1.5/7", "3/14"), ("stress = 100 N / 5 cm^2", "stress = 200000 Pa", "200000 Pa")] {
+        let p = open(q, &cx(), &mut en).page;
+        let a = p.answer.unwrap();
+        assert_eq!((p.reading.text.as_str(), a.lines[0].text.as_str()), (reading, line), "{q}");
+        assert!(line != "37.5" || a.decimal.is_none());
+    }
+}

@@ -10,6 +10,7 @@
 //! Later: Constructions, regions, proofs of theorems
 #![forbid(unsafe_code)]
 use quod_area::{Area, Basis, Entry};
+mod curve;
 mod plot;
 
 pub const AREA: Area = Area::new("figures", "Geometric figures", &[
@@ -119,6 +120,9 @@ pub const AREA: Area = Area::new("figures", "Geometric figures", &[
         .examples(&[("Part[TrianglePlot[3, 4, 5], 3, 1, 1]", "{3.2, 2.4}"), ("Part[TrianglePlot[3, 4, 5], 1]", "{{\"area\", {{0., 0.}, {5., 0.}, {3.2, 2.4}}, \"faint\"}, {\"line\", {{0., 0.}, {5., 0.}, {3.2, 2.4}, {0., 0.}}, \"series1\", 2.}, {\"text\", {4.5, 1.2}, \"3\", \"ink\", 1}, {\"text\", {1.2, 1.2}, \"4\", \"ink\", -1}, {\"text\", {2.5, -0.8}, \"5\", \"ink\", 0}}"),
             ("Part[TrianglePlot[3, 4, 5], 2]", "{\"range\" -> {{-11., 16.}, {-1., 11.}}, \"say\" -> Say[\"A triangle with the sides {a}, {b} and {c}\", {\"a\" -> 3, \"b\" -> 4, \"c\" -> 5}]}"),
             ("TrianglePlot[1, 2, 4]", "refused longer together")]),
+    Entry::run("CurvePlot[curve: Held, letters: List = {}, Frame -> Number = 6] -> Drawing", "a curve y = f(x) or a circle, with a slider for each of its letters", Basis::Machine, curve::plot)
+        .examples(&[("Part[CurvePlot[a x^2 + b x + c, {\"a\" -> 1, \"b\" -> -2, \"c\" -> -3}], 3, 2]", "{{-2., 0.}, {\"slider\", \"b\", {-5., 5.}}, Function[v, {\"#2\" -> {\"a\" -> 1, \"b\" -> v, \"c\" -> -3}, \"about\" -> Hold[y == 1 x^2 + v x - 3]}]}"),
+            ("CurvePlot[a x^2, {\"b\" -> 1}]", "refused has no number")]),
     // What follows is not built yet
     // ---------- polygons and arcs ----------
     Entry::planned("RegularPolygon[sides: Integer, side: Size] -> Any", "perimeter, area, angles and radii of a figure with equal sides").ask(&["regular polygon with {sides} sides of (length|) {side}"]),
