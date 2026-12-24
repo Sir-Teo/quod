@@ -128,6 +128,8 @@ pub fn are_equations(e: &Expr) -> bool {
 pub fn sequence(t: &str) -> Option<Expr> {
     let t = cut(t, &["the", "sequence", "series", "arithmetic", "geometric", "progression", "terms", "whose", "nth", "term", "is", "with"]).trim_end_matches(['.', '…', ' ']).trim_end_matches(',');
     let t = t.strip_prefix('{').and_then(|t| t.strip_suffix('}')).unwrap_or(t);
+    // 5 + 5/3 + 5/9 + ... , where somebody asks for the sum
+    let t = &if t.contains(',') || t.matches(" + ").count() < 2 || t.contains(|c: char| c.is_alphabetic()) { t.to_string() } else { t.replace(" + ", ", ") };
     if t.contains(',') {
         return split(t).into_iter().map(number).collect::<Option<Vec<_>>>().map(Expr::list).filter(is_sequence);
     }
@@ -357,9 +359,28 @@ pub fn is_open_pair(e: &Expr) -> bool {
 }
 /// (1, 2, 3), <1, 2, 3> or 2i + 3j
 pub fn arrow(t: &str) -> Option<Expr> {
-    let t = cut(t, &["the", "vector", "vectors"]);
+    // A(1, 5), as points are written at school
+    let t = cut(t, &["the", "vector", "vectors", "point"]).trim_start_matches(|c: char| c.is_ascii_uppercase());
     let inside = [('(', ')'), ('{', '}'), ('<', '>'), ('[', ']')].iter().find_map(|(a, b)| t.strip_prefix(*a)?.strip_suffix(*b))?;
     split(inside).into_iter().map(number).collect::<Option<Vec<_>>>().map(Expr::list).filter(is_arrow)
+}
+/// How a curve is moved: (3, -1), or 3 to the right and 1 down
+pub fn shift(t: &str) -> Option<Expr> {
+    ways(t).or_else(|| arrow(t)).filter(is_shift)
+}
+pub fn is_shift(e: &Expr) -> bool {
+    is_arrow(e) && e.len() == 2
+}
+fn ways(t: &str) -> Option<Expr> {
+    let mut by = [None, None];
+    for part in t.replace(" and ", ", ").split(',') {
+        let w: Vec<&str> = part.split_whitespace().filter(|w| !matches!(*w, "by" | "to" | "the" | "unit" | "units")).collect();
+        let [n, way] = w[..] else { return None };
+        let (k, sign) = match way { "right" => (0, 1), "left" => (0, -1), "up" | "upwards" => (1, 1), "down" | "downwards" => (1, -1), _ => return None };
+        let n = number(n)?.as_rat()?;
+        by[k].replace(Expr::rat(if sign < 0 { -n } else { n })).is_none().then_some(())?;
+    }
+    Some(Expr::list(by.map(|v| v.unwrap_or(Expr::from(0))).to_vec()))
 }
 pub fn is_arrow(e: &Expr) -> bool {
     e.is_list() && e.len() > 1 && e.args().iter().all(|e| e.variables().is_empty() && plain(e))
@@ -411,7 +432,7 @@ pub fn is_known(e: &Expr) -> bool {
 }
 /// First term and common ratio: a = 8, r = 1/2 as {8, 1/2}
 pub fn first_ratio(t: &str) -> Option<Expr> {
-    let t = t.trim().replace(" and ", " ").replace(',', " ").replace(" = ", "=").replace("first term", "a").replace("common ratio", "r").replace("ratio", "r").replace("a ", "a=").replace("r ", "r=");
+    let t = t.trim().replace("the ", "").replace(" is ", " ").replace(" and ", " ").replace(',', " ").replace(" = ", "=").replace("first term", "a").replace("common ratio", "r").replace("ratio", "r").replace("a ", "a=").replace("r ", "r=");
     let (a, r) = t.strip_prefix("a=")?.split_once("r=")?;
     Some(Expr::list(vec![number(a.trim())?, number(r.trim())?]))
 }
