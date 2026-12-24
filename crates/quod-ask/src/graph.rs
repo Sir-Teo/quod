@@ -112,8 +112,90 @@ fn one_range(t: &str) -> Option<(Option<String>, Expr, Expr)> {
     }
     fits(r, "* to|and *").iter().find_map(|f| Some((var.clone(), constant(f[0])?, constant(f[1])?)))
 }
+/// "... with a grid", "... in red", "... with title Growth": the looks that a picture is asked to have, and the question
+/// without them.
+fn looks(t: &str) -> (String, Vec<(&'static str, Expr)>) {
+    const COLOURS: &[&str] = &["Red", "Blue", "Green", "Orange", "Yellow", "Purple", "Pink", "Cyan", "Black", "Gray", "Brown"];
+    let (mut t, mut out) = (t.trim().trim_end_matches(['?', '.']).to_string(), vec![]);
+    // A title is all that follows its word
+    for w in [" with the title ", " with title ", " with a title ", " titled ", " entitled "] {
+        if let Some(k) = t.to_ascii_lowercase().find(w) {
+            out.push(("PlotLabel", Expr::str(t[k + w.len()..].trim().trim_matches('"'))));
+            t.truncate(k);
+        }
+    }
+    for w in [" with axes labelled ", " with axes labeled ", " with labels ", " with axis labels "] {
+        if let Some((k, v)) = t.to_ascii_lowercase().find(w).and_then(|k| Some((k, t[k + w.len()..].split_once(" and ").or_else(|| t[k + w.len()..].split_once(", "))?))) {
+            out.push(("AxesLabel", Expr::list(vec![Expr::str(v.0.trim()), Expr::str(v.1.trim())])));
+            t.truncate(k);
+        }
+    }
+    let on = || s("Automatic");
+    let mut words: Vec<(String, &'static str, Expr)> = vec![];
+    for (names, key, v) in [
+        (&["with a grid", "with grid", "with grid lines", "with gridlines", "with a grid on", "with grid on"][..], "GridLines", on()),
+        (&["without a grid", "without grid", "without grid lines", "without gridlines", "with no grid"], "GridLines", s("None")),
+        (&["with a frame", "with frame", "in a frame", "with a border"], "Frame", s("True")),
+        (&["without axes", "with no axes", "without the axes"], "Axes", s("False")),
+        (&["with a legend", "with legend", "with the legend"], "PlotLegends", Expr::str("Expressions")),
+        (&["shaded to the axis", "with the area shaded", "with area shaded", "with shading", "with filling"], "Filling", s("Axis")),
+        (&["dashed", "with dashed lines", "with a dashed line", "as a dashed line"], "PlotStyle", s("Dashed")),
+        (&["dotted", "with a dotted line", "as a dotted line"], "PlotStyle", s("Dotted")),
+        (&["with a thick line", "with thick lines", "as a thick line"], "PlotStyle", s("Thick")),
+    ] {
+        words.extend(names.iter().map(|n| (n.to_string(), key, v.clone())));
+    }
+    words.extend(COLOURS.iter().map(|c| (format!("in {}", c.to_lowercase()), "PlotStyle", s(c))));
+    words.push(("in grey".into(), "PlotStyle", s("Gray")));
+    words.sort_by_key(|w| std::cmp::Reverse(w.0.len()));
+    'more: loop {
+        let low = t.to_ascii_lowercase();
+        for (w, key, v) in &words {
+            // At the end, or before the window: "plot sin x with a grid from 0 to 5"
+            let Some(k) = low.find(&format!(" {w}")) else { continue };
+            let rest = &low[k + 1 + w.len()..];
+            if rest.is_empty() || [" from ", " for ", " between ", " and with ", " with ", " and in ", " in ", ","].iter().any(|n| rest.starts_with(n)) {
+                let rest = t[k + 1 + w.len()..].trim_start_matches(" and").trim_start_matches(',').to_string();
+                t.truncate(k);
+                t += &rest;
+                out.push((key, v.clone()));
+                continue 'more;
+            }
+        }
+        return (t, out);
+    }
+}
+/// The picture again, with these looks. A look that this kind of picture does not have is refused with a sentence.
+fn dressed(f: Found, looks: &[(&'static str, Expr)]) -> Result<Found, String> {
+    let e = f.code.as_deref().and_then(|c| quod_expr::parse(c).ok()).or(f.reading.math.clone()).ok_or("There is nothing to draw")?;
+    let h = e.head_name().unwrap_or("").to_string();
+    let mut a = e.args().to_vec();
+    let mut style = vec![];
+    for (k, v) in looks {
+        match *k {
+            "PlotStyle" => style.push(v.clone()),
+            k => a.push(Expr::call("Rule", vec![s(k), v.clone()])),
+        }
+    }
+    let key = match &h[..] { "ContourPlot" => "ContourStyle", "BarChart" | "Histogram" => "ChartStyle", _ => "PlotStyle" };
+    if !style.is_empty() {
+        let v = if let [one] = &style[..] { one.clone() } else { Expr::call("Directive", style) };
+        a.push(Expr::call("Rule", vec![s(key), v]));
+    }
+    let mut p = picture(&Expr::call(&h, a), f.reading.text.clone())?;
+    p.subjects = f.subjects;
+    p.related = f.related;
+    Ok(p)
+}
 /// plot ..., graph ..., draw ..., in two and three dimensions.
 pub fn read(t: &str) -> Reply {
+    let (body, looks) = looks(t);
+    if looks.is_empty() {
+        return undressed(t);
+    }
+    undressed(&body).map(|r| r.and_then(|f| dressed(f, &looks)))
+}
+fn undressed(t: &str) -> Reply {
     let kinds: &[(&str, &str)] = &[
         ("polar", "polar (plot|graph|curve) (of) *"),
         ("polar", "plot|graph|draw|sketch|show (the) polar (curve|plot|graph|function) (of) *"),
