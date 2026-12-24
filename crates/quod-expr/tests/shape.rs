@@ -287,3 +287,19 @@ fn infinities_are_seen_from_outside() {
     }
     assert!(parse("f[1, {Infinity}]").unwrap().contains(&Expr::sym("Infinity")));
 }
+/// Many copies of every part on both sides, each used in two places: comparing every copy with every copy takes minutes.
+#[test]
+fn copies_are_compared_once() {
+    let build = |step: usize, first: &str| {
+        let n = 300;
+        let mut row: Vec<Expr> = (0..n).map(|k| Expr::call("g", vec![Expr::sym(if k == 0 { first } else { "x" })])).collect();
+        for _ in 0..60 {
+            row = (0..n).map(|k| Expr::fn2(sym::PLUS, row[k].clone(), row[(k + step) % n].clone())).collect();
+        }
+        row[0].clone()
+    };
+    let (a, b) = (build(1, "x"), build(7, "x"));
+    let (same, stopped) = quod_num::work::limited(1_000_000, || a == b);
+    assert!(same && stopped.is_none(), "it took more than a million steps");
+    assert!(a != build(7, "y"));
+}
