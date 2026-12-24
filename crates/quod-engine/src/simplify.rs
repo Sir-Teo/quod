@@ -4,7 +4,7 @@ use crate::numeric;
 use quod_expr::{Expr, Node};
 use quod_num::{work, Int, Rat};
 use quod_poly::{factor as poly_factor, Poly};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// Converts expressions to quotients of polynomials whose variables are "kernels":
 /// symbols, function values, and roots or exponentials taken at the finest needed exponent.
@@ -752,10 +752,24 @@ fn double_angle(e: &Expr) -> Expr {
     })
 }
 pub fn simplify(e: &Expr) -> Expr {
+    simplify_with(e, &mut HashMap::new())
+}
+/// `simplify`, which looks up the parts that it has done already: a search through many similar formulas keeps them.
+pub fn simplify_with(e: &Expr, known: &mut HashMap<Expr, Expr>) -> Expr {
     if e.is_atom() || work::stopped() {
         return e.clone();
     }
-    let args: Vec<Expr> = e.args().iter().map(simplify).collect();
+    if let Some(v) = known.get(e) {
+        return v.clone();
+    }
+    let v = simpler(e, known);
+    if !work::stopped() {
+        known.insert(e.clone(), v.clone());
+    }
+    v
+}
+fn simpler(e: &Expr, known: &mut HashMap<Expr, Expr>) -> Expr {
+    let args: Vec<Expr> = e.args().iter().map(|t| simplify_with(t, known)).collect();
     let mut best = match e.node() {
         Node::Fn(h, _) => match h.as_sym() {
             Some(n) => crate::funcs::apply(n.name(), args),
@@ -767,11 +781,14 @@ pub fn simplify(e: &Expr) -> Expr {
         return best;
     }
     for _ in 0..3 {
-        let mut cands = vec![together(&best), factor(&best), expand(&best), radsimp(&best), abs_roots(&best), join_logs(&best)];
-        cands.push(factor_terms(&together(&best)));
+        let one = together(&best);
+        let terms = factor_terms(&one);
+        let mut cands = vec![one, factor(&best), expand(&best), radsimp(&best), abs_roots(&best), join_logs(&best), terms];
         if has_trig(&best) {
             let sc = to_sincos(&best);
-            cands.push(together(&sc));
+            let one = together(&sc);
+            let tan = tan_form(&one);
+            cands.push(one);
             cands.extend(pythagoras(&best));
             let py = pythagoras(&sc);
             cands.extend(py.iter().map(factor));
@@ -782,10 +799,11 @@ pub fn simplify(e: &Expr) -> Expr {
             cands.push(together(&ex));
             cands.push(trig_reduce(&best));
             cands.push(double_angle(&best));
-            cands.push(tan_form(&together(&sc)));
-        }
-        let extra: Vec<Expr> = cands.iter().map(tan_form).chain(cands.iter().map(double_angle)).collect();
-        if has_trig(&best) {
+            cands.push(tan);
+            // Many of them are the same
+            let mut seen = HashSet::new();
+            cands.retain(|c| seen.insert(c.clone()));
+            let extra: Vec<Expr> = cands.iter().map(tan_form).chain(cands.iter().map(double_angle)).collect();
             cands.extend(extra);
         }
         let old = cost(&best);

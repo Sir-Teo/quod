@@ -420,8 +420,25 @@ pub(super) fn expand_all(cx: &mut Cx, e: &Expr) -> Result<Expr, Stop> {
 }
 
 // ---------- quotients ----------
-fn factored(cx: &mut Cx, k: &Kernels, p: &Poly) -> Result<Vec<Expr>, Stop> {
+/// `factor_full`, which a search for a short form asks for the same polynomials again and again.
+fn factors(cx: &mut Cx, p: &Poly) -> (Rat, Vec<(Poly, u32)>, bool) {
+    const KEPT: usize = 64;
+    let known = &mut cx.st_mut().polys;
+    if let Some((_, (c, fs))) = known.iter().find(|q| q.0 == *p) {
+        return (c.clone(), fs.clone(), true);
+    }
     let (c, fs, full) = factor_full(p);
+    // Unless the search stopped before its end
+    if full && (2..=200).contains(&p.len()) && !work::stopped() {
+        if known.len() == KEPT {
+            known.pop_front();
+        }
+        known.push_back((p.clone(), (c.clone(), fs.clone())));
+    }
+    (c, fs, full)
+}
+fn factored(cx: &mut Cx, k: &Kernels, p: &Poly) -> Result<Vec<Expr>, Stop> {
+    let (c, fs, full) = factors(cx, p);
     cx.spend(0)?;
     if !full {
         cx.note("Some of the factors may split further");
@@ -547,7 +564,7 @@ pub(super) fn apart(cx: &mut Cx, e: &Expr, x: Option<&Expr>) -> Result<Expr, Sto
     };
     let whole = |cx: &mut Cx| together(cx, e);
     let Some(x) = x.filter(|x| d.has_var(*x)) else { return whole(cx) };
-    let (c, fs, _) = factor_full(&d);
+    let (c, fs, _) = factors(cx, &d);
     let (with, without): (Vec<_>, Vec<_>) = fs.into_iter().partition(|f| f.0.has_var(x));
     let below = without.iter().fold(Poly::constant(c), |a, (p, k)| a.mul(&p.pow(*k)));
     let (top, deg) = (n.degree(x) as usize, with.iter().map(|(p, k)| p.degree(x) as usize * *k as usize).sum::<usize>());
