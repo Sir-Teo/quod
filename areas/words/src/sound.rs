@@ -106,18 +106,33 @@ pub fn pronunciation(cx: &mut Cx, a: &[Expr]) -> R {
     for w in ways.iter().map(|s| ipa(s)) { if !v.contains(&w) { v.push(w) } }
     Ok(Out::Done(Expr::str(v.join(" or "))))
 }
+/// A word or a sentence, with or without quotes.
+pub fn read_spoken(t: &str) -> Option<Expr> {
+    Some(Expr::str(t.trim().trim_matches(['"', '\u{201c}', '\u{201d}']).trim().replace('\u{2019}', "'"))).filter(is_spoken)
+}
+pub fn is_spoken(e: &Expr) -> bool {
+    e.as_str().is_some_and(|t| t.len() < 2000 && t.contains(char::is_alphabetic) && t.chars().all(|c| c.is_alphabetic() || c.is_whitespace() || "'-.,;:!?()\"\u{2014}".contains(c)))
+}
 pub fn count(cx: &mut Cx, a: &[Expr]) -> R {
-    let w = word(cx, &a[0])?.to_lowercase();
-    let v = said(cx, &w)?;
-    if v.is_empty() {
-        cx.note("The pronouncing dictionary does not have it, so the syllables are counted by the spelling");
-        return Ok(Out::Eval(Expr::call("SyllableCount", vec![Expr::str(w)])));
+    let Some(text) = a[0].as_str().filter(|_| is_spoken(&a[0])) else { return cx.refuse(No::Input, "This needs words that are written out in letters") };
+    let low = text.to_lowercase();
+    let words: Vec<&str> = low.split(|c: char| c.is_whitespace() || c == '\u{2014}').map(|w| w.trim_matches(|c: char| !c.is_alphabetic())).filter(|w| !w.is_empty()).collect();
+    let (mut n, mut unknown) = (0, vec![]);
+    for w in &words {
+        match said(cx, w)?.first() {
+            Some(s) => n += syllables(s) as i64,
+            None => {
+                unknown.push(*w);
+                n += cx.value(&Expr::call("SyllableCount", vec![Expr::str(*w)]))?.as_i64().unwrap_or(0);
+            }
+        }
     }
-    cite_sounds(cx);
-    let n = syllables(v[0]);
-    let mut other: Vec<usize> = v.iter().map(|s| syllables(s)).filter(|m| *m != n).collect();
-    other.dedup();
-    if let Some(m) = other.first() { cx.note(say!("Some say it with {m}", m = Expr::from(*m as i64))) }
-    cx.note(say!("Said {s} in North America", s = Expr::str(ipa(v[0]))));
-    Ok(Out::Done(Expr::from(n as i64)))
+    if unknown.len() < words.len() { cite_sounds(cx) }
+    if !unknown.is_empty() { cx.note(say!("The pronouncing dictionary does not have {u}, so that was counted by the spelling", u = Expr::str(unknown.join(", ")))) }
+    if let ([w], []) = (&words[..], &unknown[..]) {
+        let v = said(cx, w)?;
+        if let Some(m) = v.iter().map(|s| syllables(s) as i64).find(|m| *m != n) { cx.note(say!("Some say it with {m}", m = Expr::from(m))) }
+        cx.note(say!("Said {s} in North America", s = Expr::str(ipa(v[0]))));
+    }
+    Ok(Out::Done(Expr::from(n)))
 }

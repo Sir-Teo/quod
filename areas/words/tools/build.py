@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Makes the four tables of this area from their sources, which are read as text and never run:
 
-  dictionary.pack  Open English WordNet 2026, https://en-word.net/downloads/english-wordnet-2026-json.zip, unpacked
-  sounds.pack      CMU Pronouncing Dictionary, https://github.com/cmusphinx/cmudict, cmudict.dict
-  list.pack        English Speller Database (SCOWL), https://github.com/en-wl/wordlist, branch v2, data/scowl-pre.txt
-  forms.pack       the same: plurals, past tenses, comparisons and spellings that the rules in rules() do not give
+  dictionary.deflate  Open English WordNet 2026, https://en-word.net/downloads/english-wordnet-2026-json.zip, unpacked
+  sounds.deflate      CMU Pronouncing Dictionary, https://github.com/cmusphinx/cmudict, cmudict.dict
+  list.deflate        English Speller Database (SCOWL), https://github.com/en-wl/wordlist, branch v2, data/scowl-pre.txt
+  forms.deflate       the same: plurals, past tenses, comparisons and spellings that the rules in rules() do not give
 
   and the file index.sense of Princeton WordNet 3.1, which says how often each meaning was met in a body of texts
 
@@ -220,7 +220,7 @@ for (w, k), ways in found.items():
         lines.append(f"{w}|{k}|" + ",".join(have) + ("|" + "; ".join(filter(None, notes)) if len(ways) > 1 and any(notes) else ""))
 for (us, uk), (z, kinds) in spellings.items():
     lines.append(f"{us}|=|{uk}{''.join(f'/{x}' for x in z)}|{''.join(kinds)}")
-pack("forms.pack", sorted(set(lines)))
+pack("forms.deflate", sorted(set(lines)))
 
 # ---------- the dictionary ----------
 
@@ -288,7 +288,7 @@ for lemma, parts in entries.items():
         several.append(f"{lemma}|{' '.join(map(str, ids))}")
 # Meaning by meaning, one column after the other, which packs better than row by row: kind of word (a capital: rude),
 # members, definition, example, alike, above, opposites. A line with a form feed ends each column.
-pack("dictionary.pack", [x for c in range(7) for x in [r[c] for r in rows] + ["\f"]] + sorted(several))
+pack("dictionary.deflate", [x for c in range(7) for x in [r[c] for r in rows] + ["\f"]] + sorted(several))
 
 # In the list only words that are rude in their first meaning: "monkey" is a word for everyone
 first = {l.lower() for l, p in entries.items() if any(s["synset"] in RUDE for s in p[0][1].get("sense", [])[:1])}
@@ -314,7 +314,7 @@ for (w, k, _), e in forms.items():
                 if a in words:
                     words[a] = (words[a][0], "form")
 # a word, how common it is (1 most, 8 least), and ! if it can offend
-pack("list.pack", [f"{w}{r}{'!' if bad else ''}" for w, (r, bad) in sorted(words.items())])
+pack("list.deflate", [f"{w}{r}{'!' if bad else ''}" for w, (r, bad) in sorted(words.items())])
 print("can offend:", sum(1 for x in words.values() if x[1]))
 
 # ---------- how words sound ----------
@@ -337,4 +337,4 @@ for l in lines:
     seen.setdefault(w, [])
     if s not in seen[w]:
         seen[w].append(s)
-pack("sounds.pack", [f"{w} {' '.join(s)}" for w, s in sorted(seen.items())])
+pack("sounds.deflate", [f"{w} {' '.join(s)}" for w, s in sorted(seen.items())])

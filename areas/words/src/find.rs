@@ -142,7 +142,7 @@ pub fn question(t: &str) -> Option<Expr> {
     // What is a palindrome? It arrives as "a palindrome". Whatever no other entry has a phrase for, the dictionary may have.
     // A million is a number, and a minor scale is music
     let of = low.trim_start_matches("whats ").strip_prefix('a').and_then(|r| r.strip_prefix("n ").or(r.strip_prefix(' ')));
-    if let Some(w) = of.map(|w| w.trim_end_matches(['?', ' '])).filter(|w| w.len() > 2 && w.split(' ').count() < 3 && !w.starts_with("word") && !w.ends_with("illion") && !matches!(*w, "hundred" | "thousand" | "dozen" | "googol") && !["minor", "major", "flat", "sharp"].iter().any(|m| w.starts_with(m))).and_then(read_word) { return Some(Expr::call("WordDefinition", vec![w, Expr::from(6)])) }
+    if let Some(w) = of.map(|w| w.trim_end_matches(['?', ' '])).filter(|w| w.len() > 2 && w.split(' ').count() < 3 && !w.starts_with("word") && !w.ends_with("illion") && !w.ends_with(" file") && !matches!(*w, "hundred" | "thousand" | "dozen" | "googol") && !["minor", "major", "flat", "sharp"].iter().any(|m| w.starts_with(m))).and_then(read_word) { return Some(Expr::call("WordDefinition", vec![w, Expr::from(6)])) }
     // Stationary or stationery, the difference between affect and effect
     let two = low.trim_end_matches('?').trim();
     let pair = ["difference between ", "differences between "].iter().find_map(|p| two.split_once(p)?.1.split_once(" and ")).or(two.split_once(" or "));

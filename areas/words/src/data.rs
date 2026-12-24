@@ -87,7 +87,7 @@ pub fn dictionary(cx: &Cx) -> R<&'static Dictionary> {
     cx.spend(1000)?;
     let _room = cx.room(40 << 20)?;
     have(cx, ALL.get_or_init(|| {
-        let mut parts = text(include_bytes!("dictionary.pack"))?.split("\u{c}\n");
+        let mut parts = text(include_bytes!("dictionary.deflate"))?.split("\u{c}\n");
         let columns: Vec<Vec<&'static str>> = parts.by_ref().take(7).map(|p| p.strip_suffix('\n').unwrap_or(p).split('\n').collect()).collect();
         let mut one: Vec<(&str, u32)> = columns.get(1)?.iter().enumerate().flat_map(|(k, l)| l.split(';').map(move |w| (w, k as u32))).collect();
         one.sort_unstable_by(|a, b| alike(a.0, b.0));
@@ -134,7 +134,7 @@ pub fn list(cx: &Cx) -> R<&'static List> {
     static ALL: OnceLock<Option<List>> = OnceLock::new();
     cx.spend(1000)?;
     let _room = cx.room(6 << 20)?;
-    have(cx, ALL.get_or_init(|| Some(List(text(include_bytes!("list.pack"))?.lines().filter(|l| l.len() > 1).collect()))).as_ref())
+    have(cx, ALL.get_or_init(|| Some(List(text(include_bytes!("list.deflate"))?.lines().filter(|l| l.len() > 1).collect()))).as_ref())
 }
 
 // ---------- forms and sounds ----------
@@ -146,7 +146,7 @@ pub fn forms(cx: &Cx) -> R<&'static Vec<[&'static str; 4]>> {
     cx.spend(1000)?;
     have(cx, ALL.get_or_init(|| {
         let line = |l: &'static str| { let mut p = l.split('|'); Some([p.next()?, p.next()?, p.next()?, p.next().unwrap_or("")]) };
-        let mut v: Vec<_> = text(include_bytes!("forms.pack"))?.lines().filter_map(line).collect();
+        let mut v: Vec<_> = text(include_bytes!("forms.deflate"))?.lines().filter_map(line).collect();
         v.sort_by_key(|l| l[0]);
         Some(v)
     }).as_ref())
@@ -163,7 +163,7 @@ pub fn sounds(cx: &Cx) -> R<&'static Vec<(&'static str, &'static str)>> {
     static ALL: OnceLock<Option<Vec<(&'static str, &'static str)>>> = OnceLock::new();
     cx.spend(1000)?;
     let _room = cx.room(6 << 20)?;
-    have(cx, ALL.get_or_init(|| Some(text(include_bytes!("sounds.pack"))?.lines().filter_map(|l| l.split_once(' ')).collect())).as_ref())
+    have(cx, ALL.get_or_init(|| Some(text(include_bytes!("sounds.deflate"))?.lines().filter_map(|l| l.split_once(' ')).collect())).as_ref())
 }
 /// The ways to say a word.
 pub fn said(cx: &Cx, w: &str) -> R<Vec<&'static str>> {

@@ -40,6 +40,8 @@ do moon and spoon rhyme	RhymeQ["moon", "spoon"]
 homophones of flour	Homophones["flour"]	
 how many syllables in banana	WordSyllables["banana"]	
 syllables in people	WordSyllables["people"]	
+how many syllables in an old silent pond	WordSyllables["an old silent pond"]	
+syllables in "A frog jumps into the pond."	WordSyllables["A frog jumps into the pond."]	
 5 letter words starting with qu	FindWords[{"length" -> 5, "starts" -> "qu"}]	The same in alphabetical order
 cl_t_h	FindWords[{"pattern" -> "cl_t_h"}]	
 4 letter words with two o's and k and b	FindWords[{"length" -> 4, "letters" -> "ookb"}]	

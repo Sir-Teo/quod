@@ -27,6 +27,7 @@ pub const AREA: Area = Area::new("words", "Words", &[
     Entry::kind("EnglishWord", "a word, or a few that belong together: happy, ice cream, NASA", dict::is_word).read(dict::read_word).said(dict::said_word).samples(&[("happy", "\"happy\""), ("ice cream", "\"ice cream\""), ("NASA", "\"NASA\"")]),
     Entry::kind("WordsShown", "how many are shown: a whole number above 0, or All", dict::is_most).samples(&[("3", "3"), ("all", "All")]),
     Entry::kind("Tongue", "a language other than English: Spanish, Japanese", dict::is_tongue).read(dict::read_tongue).samples(&[("spanish", "\"Spanish\"")]),
+    Entry::kind("SpokenText", "a word or a sentence in letters", sound::is_spoken).read(sound::read_spoken).said(dict::said_word).samples(&[("strawberry", "\"strawberry\""), ("\"New York\"", "\"New York\"")]),
     Entry::kind("LetterTiles", "letters in any order, with ? for any one: tca, q z a e", find::is_letters).read(find::read_letters).said(dict::said_word).samples(&[("tca", "\"tca\""), ("a t c r s", "\"atcrs\"")]),
     Entry::kind("WordSearch", "conditions for words: 5 letter words starting with qu, c_t__h", find::is_search).read(find::read_search).said(find::said_search).samples(&[("5 letter words starting with qu", "{\"length\" -> 5, \"starts\" -> \"qu\"}"), ("c_t__h", "{\"pattern\" -> \"c_t__h\"}"), ("5 letter word s _ a _ e", "{\"length\" -> 5, \"pattern\" -> \"s_a_e\"}"), ("words with q and no u", "{\"letters\" -> \"q\", \"without\" -> \"u\"}")]),
     Entry::kind("WordQuestion", "a question that is a search as a whole: words ending in tion", find::is_question).read(find::question).samples(&[("5 letter words starting with qu", "FindWords[{\"length\" -> 5, \"starts\" -> \"qu\"}]")]).cards(&[("The same in alphabetical order", "AlphabeticalRow[#]")]),
@@ -104,9 +105,9 @@ pub const AREA: Area = Area::new("words", "Words", &[
     Entry::run("Pronunciation[word: EnglishWord] -> Text", "how a word is said, in the International Phonetic Alphabet", Sourced, sound::pronunciation).cite(CMU)
         .ask(&[concat!("how (do you|do i|to|is) (pronounce|say the word) ", the!(), " {word}"), concat!("(pronunciation|phonetic spelling|ipa|phonetic transcription) (of|for) ", the!(), " {word}"), "{word} (pronunciation|ipa|pronounced)", "how is {word} pronounced"])
         .examples(&[("Pronunciation[\"happy\"]", "\"/\u{2c8}h\u{e6}pi/\""), ("Pronunciation[\"colonel\"]", "\"/\u{2c8}k\u{25d}n\u{259}l/\""), ("Pronunciation[\"flumpish\"]", "refused not in the dictionary")]),
-    Entry::run("WordSyllables[word: EnglishWord] -> Integer", "how many syllables a word has as it is said", Sourced, sound::count).cite(CMU)
-        .ask(&[concat!("how many syllables (are in|are there in|in|does|has) ", the!(), " {word}"), concat!("how many syllables does ", the!(), " {word} have"), concat!("(syllables|number of syllables|syllable count) (of|in) ", the!(), " {word}")])
-        .examples(&[("how many syllables in banana", "3"), ("syllables in people", "2"), ("WordSyllables[\"strengths\"]", "1")]),
+    Entry::run("WordSyllables[text: SpokenText] -> Integer", "how many syllables a word or a sentence has as it is said", Sourced, sound::count).cite(CMU)
+        .ask(&["how many syllables are in {text}", "how many syllables [(are|are there)] in [(the word|the name|the phrase|the sentence|the text|the following text)] {text}", "how many syllables (does|has) [(the word|the name|the phrase|the sentence|the text)] {text} [have]", "(syllables|number of syllables|syllable count) (of|in|for) [(the word|the name|the phrase|the sentence|the text)] {text}"])
+        .examples(&[("how many syllables in banana", "3"), ("syllables in people", "2"), ("WordSyllables[\"strengths\"]", "1"), ("how many syllables in an old silent pond", "5"), ("syllables in \"A frog jumps into the pond.\"", "7"), ("WordSyllables[\"17\"]", "refused sentence in letters")]),
 
     // ---------- letters ----------
     Entry::run("FindWords[search: WordSearch, most: WordsShown = 60] -> Layout", "words with a length, a beginning, an ending, letters or gaps, the common ones first", Sourced, find::find).cite(SCOWL)

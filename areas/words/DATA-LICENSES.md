@@ -4,9 +4,9 @@
 
 | Pack | Source | Licence |
 | --- | --- | --- |
-| `dictionary.pack` | Open English WordNet 2026, https://en-word.net, by the Open English WordNet Community, derived from Princeton WordNet. The order of the kinds of word follows the counts in `index.sense` of Princeton WordNet 3.1 | CC BY 4.0, https://creativecommons.org/licenses/by/4.0/, and the WordNet licence below. Changed: each meaning keeps its first definition and its first example |
-| `list.pack`, `forms.pack` | English Speller Database, https://github.com/en-wl/wordlist, branch v2, words up to size 80 without the Australian ones | the first notice below |
-| `sounds.pack` | CMU Pronouncing Dictionary, https://github.com/cmusphinx/cmudict | the second notice below |
+| `dictionary.deflate` | Open English WordNet 2026, https://en-word.net, by the Open English WordNet Community, derived from Princeton WordNet. The order of the kinds of word follows the counts in `index.sense` of Princeton WordNet 3.1 | CC BY 4.0, https://creativecommons.org/licenses/by/4.0/, and the WordNet licence below. Changed: each meaning keeps its first definition and its first example |
+| `list.deflate`, `forms.deflate` | English Speller Database, https://github.com/en-wl/wordlist, branch v2, words up to size 80 without the Australian ones | the first notice below |
+| `sounds.deflate` | CMU Pronouncing Dictionary, https://github.com/cmusphinx/cmudict | the second notice below |
 
 ## English Speller Database
 
