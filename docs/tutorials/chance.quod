@@ -36,7 +36,7 @@ With 60 throws some numbers look like favourites. With 2000 the bars are almost 
 Two dice
 
 --- ask a1
-roll two dice
+all sums of two dice
 
 --- text t4
 A 7 can be thrown in six ways, a 12 only in one. Now try it instead of counting it:
@@ -117,7 +117,7 @@ A test that is often right
 positive test with prevalence 1%, sensitivity 90%, specificity 95%
 
 --- text t13
-One person in a hundred is ill. The test finds 90 % of the ill and clears 95 % of the healthy. And yet a positive result means only 15 %! There are so many healthy people that even their few false alarms outnumber the ill.
+One person in a hundred is ill. The test finds 90 % of the ill and clears 95 % of the healthy. And yet a positive result means only 15 %! There are so many healthy people that even their few false alarms outnumber the ill. Pull the three numbers yourself in [What a positive test means](docs/tutorial/positive-test.html).
 
 --- heading h10 level=2
 Your turn

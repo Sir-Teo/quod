@@ -1,0 +1,159 @@
+quod notebook 1
+title: When the change is all you know
+mode: reactive
+
+--- heading h1 level=1
+When the change is all you know
+
+--- text t1
+Nobody tells you how hot your coffee is at each minute. But you know how it cools: fast while it is hot, slowly later on. From such a sentence the whole curve can be found. That is what a differential equation is for.
+
+--- heading h2 level=2
+A cup of coffee
+
+--- text t2
+The sentence: *in each minute a certain part of the difference to the room goes away.* As an equation, with $T$ for the temperature and $k$ for that part, it reads $T' = -k (T - air)$. The little stroke means "how fast it changes".
+
+--- slider s1
+start = 90 from 30 to 100 step 1
+
+--- slider s2
+air = 20 from -10 to 30 step 1
+
+--- slider s3
+k = 0.035 from 0.005 to 0.2 step 0.005
+
+--- code c1
+Plot[{air + (start - air) Exp[-k t], air}, {t, 0, 90}, PlotRange -> {-10, 100}]
+
+--- text t3
+To the right the minutes, upwards the degrees. A thin cup has a large `k`, a thermos flask a small one. Whatever you pull, the curve comes near the line of the room and never crosses it.
+
+--- text t4
+Where does the formula come from? Quod finds it from the sentence alone. Here `p` is the part, `q` the air and `s` the start:
+
+--- code c2
+DSolve[{T'[t] == -p (T[t] - q), T[0] == s}, T[t], t]
+
+--- text t5
+In real life you do not know `k`. Two looks at a thermometer are enough:
+
+--- ask a1
+coffee cools from 90 c to 70 c in 10 min in a room at 20 c when is it 45 c
+
+--- heading h3 level=2
+Milk now or later?
+
+--- text t6
+You will drink in 10 minutes and like it hot. Do you pour the cold milk in at once, or at the end? Four parts coffee, one part milk from the fridge at 5 degrees. The slider says after how many minutes the milk goes in.
+
+--- slider s4
+pour = 0 from 0 to 10 step 1
+
+--- code c3
+milk[t_, p_] := If[t < p, 20 + 70 Exp[-0.035 t], 20 + (0.8 (20 + 70 Exp[-0.035 p]) + 0.2 5 - 20) Exp[-0.035 (t - p)]]
+
+--- code c4
+ListLinePlot[Table[{t, milk[t, pour]}, {t, 0, 10, 0.1}], PlotRange -> {40, 95}]
+
+--- code c5
+milk[10, pour]
+
+--- text t7
+At once is better, by about one degree. The hotter a cup is, the faster it loses heat, and with the milk in it the cup is less hot all the way. This holds if the cup with milk cools at the same rate `k`, as it is taken here.
+
+--- heading h4 level=2
+Rabbits on an island
+
+--- text t8
+Rabbits have young, and those have young again: the more there are, the more are added. That would go on for ever, but the island feeds only so many. So the growth gets a brake: $y' = r y (1 - y/L)$. Near the limit $L$ the bracket is almost 0, and nothing is added any more.
+
+--- slider s5
+rate = 0.5 from 0.1 to 1.5 step 0.1
+
+--- slider s6
+limit = 1000 from 100 to 1500 step 50
+
+--- slider s7
+first = 10 from 1 to 1500 step 1
+
+--- code c6
+Plot[{limit first/(first + (limit - first) Exp[-rate t]), first Exp[rate t]}, {t, 0, 20}, PlotRange -> {0, 1600}]
+
+--- text t9
+The other curve has no brake. At the beginning nobody can tell the two apart. That is what makes such growth so hard to judge: when you see the bend, you are half way.
+
+--- text t10
+Start with more rabbits than the island can feed, and the curve comes down to the same line. Both facts stand in the equation, and nobody has to solve it for that:
+
+--- ask a2
+equilibrium solutions of y' = y(1 - y)
+
+--- heading h5 level=2
+See all solutions at once
+
+--- text t11
+An equation of this kind gives a direction to every point. Draw a little line there, and the solutions follow by themselves. The slider moves the place where yours begins.
+
+--- slider s8
+begin = 0.1 from 0.05 to 2 step 0.05
+
+--- code c7
+SlopeFieldPlot[{{y'[x] == y[x] (1 - y[x]), y[0] == begin}, y, x}, {0, 8}, {0, 2}]
+
+--- heading h6 level=2
+No formula? Take small steps
+
+--- text t12
+Most equations have no formula for an answer. Then you walk: look at the direction, take a step, look again. Here for $y' = y$, whose true answer at 1 is the number $e$. The slider says how many steps.
+
+--- slider s9
+steps = 4 from 1 to 60 step 1
+
+--- code c8
+walk = NestList[# + #/steps &, 1., steps];
+
+--- code c9
+Show[Plot[Exp[x], {x, 0, 1}], ListLinePlot[Table[{(j - 1)/steps, walk[[j]]}, {j, 1, steps + 1}]]]
+
+--- code c10
+E - Last[walk]
+
+--- text t13
+This number is how much is missing at the end. Twice as many steps, and about half of it is left. Programs that work out the weather or the way of a spacecraft do the same with cleverer steps.
+
+--- heading h7 level=2
+Foxes and hares
+
+--- ask a3
+phase portrait of x' = x(1 - y), y' = y(x - 1)
+
+--- text t14
+Hares to the right, foxes upwards. Many hares, then many foxes, then few hares, then few foxes, and round again. No time is drawn here, only how the two go together. In the middle everything stays as it is.
+
+--- heading h8 level=2
+Your turn
+
+--- text t15
+Soup is at 80 degrees and the kitchen at 20. After 10 minutes it is at 50. How warm is it after 20 minutes? You need no formula. Write the degrees in place of the 0.
+
+--- code c11 solution="soup = 35"
+soup = 0
+
+--- code c12
+check[soup]
+
+--- heading h9 level=3 closed=yes
+The answer
+
+--- text t16
+At the beginning the soup is 60 degrees above the kitchen, after 10 minutes 30 degrees. Half of it is gone. In the next 10 minutes half of the rest goes: 15 degrees are left, so it is at 35.
+
+--- code c13
+20 + 60 (1/2)^(20/10)
+
+--- code c14
+check[0] = "Waiting for your answer"
+
+--- code c15
+check[c_] := Which[Abs[c - 35] < 0.5, "Right", c == 20, "It never gets quite as cold as the kitchen", c == 40 || c == 25, "Not the half of the temperature: the half of what it is above the kitchen", True, "Not yet: how far above the kitchen was it at the beginning, and after 10 minutes?"]

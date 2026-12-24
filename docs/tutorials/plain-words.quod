@@ -93,7 +93,7 @@ Quod does not guess. It says what it cannot do, and that is an answer as well:
 will it rain tomorrow in Berlin
 
 --- ask a16 refused=yes
-what is the meaning of life
+what is the best film
 
 --- text t10
 If a question fails, try these three things. Shorten it: "area circle radius 5" is enough. Put one question on each line. Or use the name of a function, which leaves nothing to guess: `Solve[x^2 == 2, x]`.

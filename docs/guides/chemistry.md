@@ -40,7 +40,10 @@ Molecule["CCO"]
 - Molecule
 - BondGraph
 
+## And if they react?
+
+Balancing, amounts, pH, mixing solutions and the electrons of an atom are in [Reactions and solutions](guide:solutions).
+
 ## Not there yet
 
-- Equations that balance, acids and mixing solutions. They come with the area `solutions`.
 - Finding a molecule by its everyday name in most cases.

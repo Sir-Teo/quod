@@ -71,10 +71,11 @@ DSolve[y'[x] == -2 y[x], y[x], x]
 - NDSolve
 - LaplaceTransform
 
+In words, with pictures and for other kinds of them: [Differential equations](guide:change).
+
 Start with [Calculus in pictures](tutorial:calculus) if all this is new to you.
 
 ## Not there yet
 
 - Integrals along a line or over a surface.
 - The steps of methods such as Newton's and Simpson's, one by one.
-- Differential equations in words. Their guide comes with the area `equations`.

@@ -30,7 +30,7 @@ Nov,44,9
 Dec,55,10
 
 --- text t3
-Quod looked at each column and decided what it is, text or numbers. If it guessed wrong you see it in the second table. Change a number above, run the cell, and the chart follows.
+Quod looked at each column and decided what it is, text or numbers. If it guessed wrong you see it in the second table. Change a number above, run the cell, and the chart follows. You can also write a question into the first line, above the names of the columns, such as `rows with rain above 50` or `correlation between rain and days`.
 
 --- heading h3 level=2
 Give the table a name
@@ -108,7 +108,7 @@ check[perDay]
 The answer
 
 --- text t8
-All the rain, divided by all the rainy days:
+All the rain, divided by all the rainy days. (If your own table is less tidy than this one: [Clean a table](docs/tutorial/clean-table.html).)
 
 --- code c15
 N[Total[TableColumn[weather, "rain"]]/Total[TableColumn[weather, "days"]]]

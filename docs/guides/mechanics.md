@@ -75,5 +75,5 @@ elastic collision of 2 kg at 3 m/s and 1 kg at -1 m/s
 ## Not there yet
 
 - Bridges, beams and machines with many parts.
-- Heat, waves and electricity. They come as areas of their own.
+- A guide for waves and electricity. Some questions work already, such as `current of 12 V at 4 ohm`. Warmth, gases and weather are in [Heat and weather](guide:heat).
 - For anything that could hurt somebody, an engineer has to look at it. These are formulas and no advice.

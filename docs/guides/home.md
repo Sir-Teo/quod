@@ -70,10 +70,10 @@ compare us letter with a4
 - PixelsForPrint
 - AspectRatio
 
-Try [Units and everyday sums](tutorial:units).
+Pay, offers, bills and what money was worth in other years are in [Prices and pay](guide:prices). Try [Units and everyday sums](tutorial:units).
 
 ## Not there yet
 
 - Taxes and wages of a country.
 - Fabric for curtains and tiles for a roof.
-- Loans with a plan for each month come with the area `prices`.
+- A loan with a line for each month. There is one for each year: ask `mortgage 200,000 at 6% for 30 years`.

@@ -24,14 +24,22 @@ geometry
 units
 mechanics
 statistics
+change
+heat
 chemistry
+solutions
+nature
 networks
 
 # Every day
 home
+prices
 food
 dates
 body
+tables
+words
+chance
 
 # The world
 society

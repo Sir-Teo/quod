@@ -54,12 +54,59 @@ Last[Reap[Do[If[PrimeQ[2^n - 1], Sow[n]], {n, 1, 31}]]]
 
 ## When it goes wrong
 
+A message says what is wrong and lets the program go on. The text belongs to the name, and the marked places are filled in.
+
+```quod
+half::odd = "`1` is odd"; half[n_] := If[EvenQ[n], n/2, Message[half::odd, n]; $Failed]; {half[10], half[7]}
+```
+
+`Confirm` and its relatives check a value on the way. If one of them is not satisfied, the program leaves `Enclose` at once, with a `Failure` or with what you say there.
+
+```quod
+root[x_] := Enclose[Sqrt[ConfirmBy[x, # >= 0 &]], "no root here" &];
+{root[9], root[-9]}
+```
+
+- Message
 - Check
 - Quiet
+- Enclose
+- Confirm
+- ConfirmBy
+- Failure
 - Catch
 - Throw
 - TimeConstrained
-- Message
+
+## Does it do what it should?
+
+Write down what has to come out. A test stays true when you change the program later, or it tells you.
+
+```quod
+TestReport[{VerificationTest[1 + 1, 2], VerificationTest[StringLength["rhythm"], 7]}]["TestsFailedCount"]
+```
+
+One has failed, because rhythm has six letters.
+
+- VerificationTest
+- TestReport
+- Assert
+
+## Share it
+
+A package keeps its helpers to itself and shows only the names that you want. `Needs` reads it from a file.
+
+```quod
+BeginPackage["Rings`"]; ring::usage = "ring[a, b] is the area between two circles.";
+Begin["`Private`"]; ring[a_, b_] := Pi (b^2 - a^2);
+End[]; EndPackage[]; ring[1, 2]
+```
+
+- BeginPackage
+- EndPackage
+- Begin
+- End
+- Needs
 
 ## How long did it take?
 
@@ -71,5 +118,5 @@ The tutorial is [Your own functions and rules](tutorial:programs). If you know M
 
 ## Not there yet
 
-- Stopping inside a program to look at its values.
+- Stopping inside a program to look at its values, and `Trace`. Put `Echo` around a part to see it.
 - Classes and objects.

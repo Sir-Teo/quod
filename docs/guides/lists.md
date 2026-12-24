@@ -119,4 +119,4 @@ what do 1, 2, 3, 4 and 3, 4, 5 have in common
 ## Not there yet
 
 - Trees, and lists that are filled in place.
-- Asking a table with `Query`.
+- Asking a table with `Query`. Ask it in words instead: [Tables](guide:tables).

@@ -71,8 +71,9 @@ caesar cipher of hello with shift 3
 - SyllableCount
 - EditDistance
 
+What a word means, how it is spelled, what rhymes with it and which word fits a gap is in [Words and spelling](guide:words).
+
 ## Not there yet
 
-- A dictionary: which words exist, what they mean, which rhyme.
 - Turning letters of one alphabet into another.
-- Correcting spelling.
+- Correcting a whole text. One word at a time works.

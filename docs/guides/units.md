@@ -62,4 +62,4 @@ There are everyday sums to try in [Units and everyday sums](tutorial:units).
 
 ## Not there yet
 
-- Exchange rates change by the hour, so Quod has none. Type the rate yourself.
+- Exchange rates of today. The averages of past months are there: see [Prices and pay](guide:prices).
