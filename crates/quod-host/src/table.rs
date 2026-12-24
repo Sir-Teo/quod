@@ -171,6 +171,14 @@ fn signature(s: &'static str) -> Result<Sig, String> {
 pub fn put(e: &Expr, names: &[&str], args: &[Expr]) -> Expr {
     e.rebuild_with(&|t| t.as_sym().and_then(|s| names.iter().position(|p| *p == s.name())).and_then(|k| args.get(k)).cloned(), &mut |t| t)
 }
+/// A default goes to the area as it stands in the signature, so 1/10 has to be the number and not a product.
+fn fractions(e: Expr) -> Expr {
+    match e.args_of("Times") {
+        Some([a, b]) => match (a.as_i64(), b.args_of("Power").map(|p| (p[0].as_i64(), p[1].as_i64()))) { (Some(n), Some((Some(d), Some(-1)))) if d != 0 => Expr::frac(n, d), _ => e },
+        _ => match e.head_name() { Some(h) if !e.is_atom() => Expr::call(h, e.args().iter().cloned().map(fractions).collect()), _ => e },
+    }
+}
+
 /// The expression with `x` in place of `#`.
 pub fn slot(card: &Expr, x: &Expr) -> Expr {
     card.rebuild_with(&|t| if t.args_of("Slot").is_some() { Some(x.clone()) } else { None }, &mut |t| t)
@@ -364,7 +372,7 @@ impl Table {
         let s = signature(e.sig)?;
         let mut params = vec![];
         for (n, k, d, option) in s.params {
-            params.push(Param { name: n, kind: self.kind(k)?, default: if d.is_empty() { None } else { Some(read(d)?) }, option });
+            params.push(Param { name: n, kind: self.kind(k)?, default: if d.is_empty() { None } else { Some(fractions(read(d)?)) }, option });
         }
         let does = match e.body {
             Body::Planned => Does::Planned,
