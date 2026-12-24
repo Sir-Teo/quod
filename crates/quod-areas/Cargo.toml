@@ -16,11 +16,13 @@ area-files = { path = "../../areas/files" }
 area-food = { path = "../../areas/food" }
 area-formats = { path = "../../areas/formats" }
 area-graphs = { path = "../../areas/graphs" }
+area-heat = { path = "../../areas/heat" }
 area-home = { path = "../../areas/home" }
 area-layout = { path = "../../areas/layout" }
 area-lists = { path = "../../areas/lists" }
 area-mechanics = { path = "../../areas/mechanics" }
 area-molecules = { path = "../../areas/molecules" }
+area-nature = { path = "../../areas/nature" }
 area-numerals = { path = "../../areas/numerals" }
 area-planets = { path = "../../areas/planets" }
 area-plots = { path = "../../areas/plots" }

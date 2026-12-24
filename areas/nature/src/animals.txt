@@ -1,0 +1,236 @@
+african elephant,african bush elephant,elephant|Loxodonta africana|Mammalia|Proboscidea|Elephantidae|4500000|80|670||1
+asian elephant,indian elephant|Elephas maximus|Mammalia|Proboscidea|Elephantidae|3220000|80|643||1
+lion|Panthera leo|Mammalia|Carnivora|Felidae|149000|30|109||2.8
+tiger|Panthera tigris|Mammalia|Carnivora|Felidae|129000-162000|26.3|105||2.6
+leopard,panther|Panthera pardus|Mammalia|Carnivora|Felidae|53100|27.3|97||2.1
+snow leopard|Panthera uncia|Mammalia|Carnivora|Felidae|32500-47800|21.2|97.9||2.1
+jaguar|Panthera onca|Mammalia|Carnivora|Felidae|81200|28.4|101||2
+cheetah|Acinonyx jubatus|Mammalia|Carnivora|Felidae|50600|20.5|90.1||3
+puma,cougar,mountain lion|Puma concolor|Mammalia|Carnivora|Felidae|48000|23.8|92.3||2.8
+lynx,eurasian lynx|Lynx lynx|Mammalia|Carnivora|Felidae|21200|26.8|66.5||2.2
+bobcat|Lynx rufus|Mammalia|Carnivora|Felidae|6370-9400|32.3|66||2.5
+ocelot|Leopardus pardalis|Mammalia|Carnivora|Felidae|10500|28.2|80.4||1.7
+serval|Leptailurus serval|Mammalia|Carnivora|Felidae|12000|23|71.8||2.4
+caracal|Caracal caracal|Mammalia|Carnivora|Felidae|14000|20.3|74||3
+cat,house cat,domestic cat,housecat|Felis catus|Mammalia|Carnivora|Felidae|2880-4570||64||3.7
+gray wolf,grey wolf,wolf|Canis lupus|Mammalia|Carnivora|Canidae|29200||62.2||5
+coyote|Canis latrans|Mammalia|Carnivora|Canidae|11000|21.8|62.4||5.6
+red fox,fox|Vulpes vulpes|Mammalia|Carnivora|Canidae|4580|21.3|52.4||4.7
+arctic fox,polar fox|Vulpes lagopus|Mammalia|Carnivora|Canidae|3600|16.3|52.5||8.1
+fennec fox,fennec|Vulpes zerda|Mammalia|Carnivora|Canidae|1210|16.3|51||2.4
+african wild dog,painted dog|Lycaon pictus|Mammalia|Carnivora|Canidae|24200|17|72||7.5
+brown bear,bear,grizzly bear,grizzly|Ursus arctos|Mammalia|Carnivora|Ursidae|240000|50|||2.3
+polar bear|Ursus maritimus|Mammalia|Carnivora|Ursidae|372000|45|||1.7
+american black bear,black bear|Ursus americanus|Mammalia|Carnivora|Ursidae|132000|34|||2.5
+giant panda,panda,panda bear|Ailuropoda melanoleuca|Mammalia|Carnivora|Ursidae|118000|36.8|131||1.5
+red panda|Ailurus fulgens|Mammalia|Carnivora|Ailuridae|4750|19|123||2
+sloth bear|Melursus ursinus|Mammalia|Carnivora|Ursidae|100000|40|198||1.5
+spotted hyena,hyena,hyaena|Crocuta crocuta|Mammalia|Carnivora|Hyaenidae|63000|41.1|110||2
+raccoon,racoon|Procyon lotor|Mammalia|Carnivora|Procyonidae|5080-6370|21|63.9||3.4
+striped skunk,skunk|Mephitis mephitis|Mammalia|Carnivora|Mephitidae|2950|13.9|63||5.1
+european badger,badger|Meles meles|Mammalia|Carnivora|Mustelidae|11900|18.6|||3.1
+wolverine|Gulo gulo|Mammalia|Carnivora|Mustelidae|12800|19.5|||2.8
+eurasian otter,otter|Lutra lutra|Mammalia|Carnivora|Mustelidae|7810|22|62.6||2
+sea otter|Enhydra lutris|Mammalia|Carnivora|Mustelidae||30|216||1
+ferret,polecat|Mustela putorius|Mammalia|Carnivora|Mustelidae|809|14|41.5||7.7
+stoat,ermine|Mustela erminea|Mammalia|Carnivora|Mustelidae|||||6.8
+least weasel,weasel|Mustela nivalis|Mammalia|Carnivora|Mustelidae|49.8-78.5|10|36.5||5.1
+meerkat|Suricata suricatta|Mammalia|Carnivora|Herpestidae|776||77||3.9
+walrus|Odobenus rosmarus|Mammalia|Carnivora|Odobenidae|846000|40|||1.2
+harbor seal,harbour seal,common seal,seal|Phoca vitulina|Mammalia|Carnivora|Phocidae|94300|47.6|||1
+grey seal,gray seal|Halichoerus grypus|Mammalia|Carnivora|Phocidae|198000|46.7|||1
+california sea lion,sea lion|Zalophus californianus|Mammalia|Carnivora|Otariidae|159000|35.7|||1.1
+northern elephant seal|Mirounga angustirostris|Mammalia|Carnivora|Phocidae|915000||||1
+southern elephant seal,elephant seal|Mirounga leonina|Mammalia|Carnivora|Phocidae|1400000||||1
+blue whale|Balaenoptera musculus|Mammalia|Cetacea, today within Artiodactyla|Balaenopteridae|149000000|110|327||1
+fin whale|Balaenoptera physalus|Mammalia|Cetacea, today within Artiodactyla|Balaenopteridae|38800000|116|342||1
+humpback whale,humpback|Megaptera novaeangliae|Mammalia|Cetacea, today within Artiodactyla|Balaenopteridae|30000000|95|349||1
+sperm whale|Physeter macrocephalus|Mammalia|Cetacea, today within Artiodactyla|Physeteridae|10100000-14500000||465||1
+bowhead whale|Balaena mysticetus|Mammalia|Cetacea, today within Artiodactyla|Balaenidae|80000000||380||1
+gray whale,grey whale|Eschrichtius robustus|Mammalia|Cetacea, today within Artiodactyla|Eschrichtiidae|27300000|77|380||1
+minke whale,common minke whale|Balaenoptera acutorostrata|Mammalia|Cetacea, today within Artiodactyla|Balaenopteridae|5590000-7500000|50|307||1
+beluga whale,beluga|Delphinapterus leucas|Mammalia|Cetacea, today within Artiodactyla|Monodontidae|1380000|40|409||1
+narwhal|Monodon monoceros|Mammalia|Cetacea, today within Artiodactyla|Monodontidae|938000|50|450||1
+killer whale,orca|Orcinus orca|Mammalia|Cetacea, today within Artiodactyla|Delphinidae|4300000-5630000||455||1
+bottlenose dolphin,dolphin,common bottlenose dolphin|Tursiops truncatus|Mammalia|Cetacea, today within Artiodactyla|Delphinidae|230000||365||1
+harbor porpoise,harbour porpoise,porpoise|Phocoena phocoena|Mammalia|Cetacea, today within Artiodactyla|Phocoenidae|52700|20.4|307||1
+west indian manatee,manatee|Trichechus manatus|Mammalia|Sirenia|Trichechidae|388000||335||1
+dugong|Dugong dugon|Mammalia|Sirenia|Dugongidae|360000|73|373||1
+giraffe|Giraffa camelopardalis|Mammalia|Artiodactyla|Giraffidae|800000|39.5|456||1.1
+okapi|Okapia johnstoni|Mammalia|Artiodactyla|Giraffidae|230000|33.5|453||1
+hippopotamus,hippo|Hippopotamus amphibius|Mammalia|Artiodactyla|Hippopotamidae|1540000-2640000|61.2|235||1
+pygmy hippopotamus,pygmy hippo|Choeropsis liberiensis|Mammalia|Artiodactyla|Hippopotamidae|215000|43.8|200||1
+white rhinoceros,white rhino,rhinoceros,rhino|Ceratotherium simum|Mammalia|Perissodactyla|Rhinocerotidae|2230000|50|515||1
+black rhinoceros,black rhino|Diceros bicornis|Mammalia|Perissodactyla|Rhinocerotidae|996000|49.2|474||1
+indian rhinoceros,indian rhino|Rhinoceros unicornis|Mammalia|Perissodactyla|Rhinocerotidae|1600000|49|479||1
+plains zebra,zebra|Equus quagga|Mammalia|Perissodactyla|Equidae|280000|40|368||1
+horse,domestic horse|Equus caballus|Mammalia|Perissodactyla|Equidae||62|338||1
+donkey,ass|Equus asinus|Mammalia|Perissodactyla|Equidae|171000|50|362||1
+pig,domestic pig,wild boar,boar|Sus scrofa|Mammalia|Artiodactyla|Suidae||27|115||5.6
+warthog,common warthog|Phacochoerus africanus|Mammalia|Artiodactyla|Suidae|91200|20.9|168||3
+cattle,cow,bull,domestic cattle|Bos taurus|Mammalia|Artiodactyla|Bovidae|||277||1
+american bison,bison,american buffalo|Bison bison|Mammalia|Artiodactyla|Bovidae|625000|33.5|274||1
+european bison,wisent|Bison bonasus|Mammalia|Artiodactyla|Bovidae|||||1
+african buffalo,cape buffalo,buffalo|Syncerus caffer|Mammalia|Artiodactyla|Bovidae|646000|29.8|333||1.1
+water buffalo|Bubalus bubalis|Mammalia|Artiodactyla|Bovidae|827000|34.9|315||1.4
+yak|Bos grunniens|Mammalia|Artiodactyla|Bovidae|584000|26.3|272||1
+sheep,domestic sheep|Ovis aries|Mammalia|Artiodactyla|Bovidae|||||1.2
+goat,domestic goat|Capra hircus|Mammalia|Artiodactyla|Bovidae||20.8|||1.5
+alpine ibex,ibex|Capra ibex|Mammalia|Artiodactyla|Bovidae|77000|22.3|169||1.2
+chamois|Rupicapra rupicapra|Mammalia|Artiodactyla|Bovidae|35400|22|||1
+moose,eurasian elk|Alces alces|Mammalia|Artiodactyla|Cervidae|351000-462000|27|242||1.3
+red deer|Cervus elaphus|Mammalia|Artiodactyla|Cervidae|160000-241000|31.5|244||1
+fallow deer|Dama dama|Mammalia|Artiodactyla|Cervidae|63600|25|233||1.1
+roe deer|Capreolus capreolus|Mammalia|Artiodactyla|Cervidae|21700|17.5|||1.8
+white-tailed deer,whitetail deer|Odocoileus virginianus|Mammalia|Artiodactyla|Cervidae|65300|23|201||1.7
+reindeer,caribou|Rangifer tarandus|Mammalia|Artiodactyla|Cervidae|101000|21.7|222||
+pronghorn,pronghorn antelope|Antilocapra americana|Mammalia|Artiodactyla|Antilocapridae|45400|15.5|247||1.9
+blue wildebeest,wildebeest,gnu|Connochaetes taurinus|Mammalia|Artiodactyla|Bovidae|180000|24.7|253||1
+impala|Aepyceros melampus|Mammalia|Artiodactyla|Bovidae|52500|25.6|197||1
+thomson's gazelle|Eudorcas thomsonii|Mammalia|Artiodactyla|Bovidae|23200|20|171||1
+springbok|Antidorcas marsupialis|Mammalia|Artiodactyla|Bovidae|33600|20|169||1
+greater kudu,kudu|Tragelaphus strepsiceros|Mammalia|Artiodactyla|Bovidae|206000|23.5|226||1
+dromedary,camel,arabian camel,dromedary camel|Camelus dromedarius|Mammalia|Artiodactyla|Camelidae|434000|40|396||1
+bactrian camel|Camelus bactrianus|Mammalia|Artiodactyla|Camelidae|475000|40|396||1
+llama|Lama glama|Mammalia|Artiodactyla|Camelidae|78300-112000||338||1
+vicuna|Vicugna vicugna|Mammalia|Artiodactyla|Camelidae|50000||345||1
+brazilian tapir,tapir|Tapirus terrestris|Mammalia|Perissodactyla|Tapiridae|169000-225000|39.6|397||1
+aardvark|Orycteropus afer|Mammalia|Tubulidentata|Orycteropodidae|56200|29.8|222||1
+giant anteater,anteater|Myrmecophaga tridactyla|Mammalia|Pilosa|Myrmecophagidae|29500|31.5|184||1
+nine-banded armadillo,armadillo|Dasypus novemcinctus|Mammalia|Cingulata|Dasypodidae|3950|22.3|133||4
+brown-throated sloth,three-toed sloth,sloth|Bradypus variegatus|Mammalia|Pilosa|Bradypodidae|3960||||1
+linnaeus's two-toed sloth,two-toed sloth|Choloepus didactylus|Mammalia|Pilosa|Megalonychidae|6250|36.8|274||1
+european hedgehog,hedgehog|Erinaceus europaeus|Mammalia|Eulipotyphla|Erinaceidae|778|14|36.1||4.2
+european mole,mole|Talpa europaea|Mammalia|Eulipotyphla|Talpidae|87.5-110|7|31.3||4
+common shrew|Sorex araneus|Mammalia|Eulipotyphla|Soricidae|8.2|3.2|21||6.6
+etruscan shrew|Suncus etruscus|Mammalia|Eulipotyphla|Soricidae|2.33|3.24|27.9||4
+common vampire bat,vampire bat|Desmodus rotundus|Mammalia|Chiroptera|Phyllostomidae|33.2|29.2|189||1
+little brown bat,little brown myotis|Myotis lucifugus|Mammalia|Chiroptera|Vespertilionidae|7.15|34|57.4||1
+common pipistrelle,pipistrelle,bat|Pipistrellus pipistrellus|Mammalia|Chiroptera|Vespertilionidae|5|16.7|42||1.3
+european rabbit,rabbit|Oryctolagus cuniculus|Mammalia|Lagomorpha|Leporidae|1900|18|30.6||5.2
+european hare,hare,brown hare|Lepus europaeus|Mammalia|Lagomorpha|Leporidae|3670|12|42||2.4
+house mouse,mouse|Mus musculus|Mammalia|Rodentia|Muridae|20.5||19.6||6.1
+brown rat,norway rat,rat|Rattus norvegicus|Mammalia|Rodentia|Muridae|280||21.6||8.9
+black rat|Rattus rattus|Mammalia|Rodentia|Muridae|143-200|4.2|22.3||6
+golden hamster,syrian hamster,hamster|Mesocricetus auratus|Mammalia|Rodentia|Cricetidae|105||16||8.7
+european hamster|Cricetus cricetus|Mammalia|Rodentia|Cricetidae|400||20||7.1
+guinea pig|Cavia porcellus|Mammalia|Rodentia|Caviidae|639|14.8|67.5||3.5
+mongolian gerbil,gerbil|Meriones unguiculatus|Mammalia|Rodentia|Muridae|58.1||25.1||5
+long-tailed chinchilla,chinchilla|Chinchilla lanigera|Mammalia|Rodentia|Chinchillidae|485||112||1.7
+red squirrel|Sciurus vulgaris|Mammalia|Rodentia|Sciuridae|329|14.8|38||4.4
+eastern gray squirrel,grey squirrel,gray squirrel,squirrel|Sciurus carolinensis|Mammalia|Rodentia|Sciuridae|540|24|44||3
+alpine marmot,marmot|Marmota marmota|Mammalia|Rodentia|Sciuridae|3500|18|35.4||4.2
+groundhog,woodchuck|Marmota monax|Mammalia|Rodentia|Sciuridae|3410|14|32.4||4.5
+eurasian beaver,european beaver|Castor fiber|Mammalia|Rodentia|Castoridae|19000||107||3.1
+american beaver,beaver|Castor canadensis|Mammalia|Rodentia|Castoridae|19900|23.4|114||3.6
+naked mole-rat,naked mole rat|Heterocephalus glaber|Mammalia|Rodentia|Bathyergidae|35||70||8.9
+crested porcupine,porcupine|Hystrix cristata|Mammalia|Rodentia|Hystricidae|13400-19200|28.5|||2.3
+muskrat|Ondatra zibethicus|Mammalia|Rodentia|Cricetidae|998|10|27.8||6.4
+chimpanzee,chimp|Pan troglodytes|Mammalia|Primates|Hominidae|45000|74|229||1.1
+bonobo|Pan paniscus|Mammalia|Primates|Hominidae|35100|55|235||1
+western gorilla,gorilla|Gorilla gorilla|Mammalia|Primates|Hominidae|126000|55.4|257||1
+bornean orangutan,orangutan|Pongo pygmaeus|Mammalia|Primates|Hominidae|58900|60|259||1.1
+lar gibbon,white-handed gibbon,gibbon|Hylobates lar|Mammalia|Primates|Hylobatidae|6190||216||1
+rhesus macaque,rhesus monkey|Macaca mulatta|Mammalia|Primates|Cercopithecidae|6610|40|165||1
+japanese macaque,snow monkey|Macaca fuscata|Mammalia|Primates|Cercopithecidae|8880|38.5|174||1.4
+olive baboon,baboon|Papio anubis|Mammalia|Primates|Cercopithecidae|17700||179||1
+mandrill|Mandrillus sphinx|Mammalia|Primates|Cercopithecidae|16700-23000|46.3|174||1
+ring-tailed lemur,lemur|Lemur catta|Mammalia|Primates|Lemuridae|2560|37.3|135||1.1
+common marmoset,marmoset|Callithrix jacchus|Mammalia|Primates|Cebidae|255|22.8|144||2.2
+aye-aye|Daubentonia madagascariensis|Mammalia|Primates|Daubentoniidae|2610|24.3|167||1
+red kangaroo,kangaroo|Osphranter rufus|Mammalia|Diprotodontia|Macropodidae|35700|30|33||1
+eastern grey kangaroo,eastern gray kangaroo|Macropus giganteus|Mammalia|Diprotodontia|Macropodidae|41500|25|36.3||1
+koala,koala bear|Phascolarctos cinereus|Mammalia|Diprotodontia|Phascolarctidae|5650|22.1|31||1
+common wombat,wombat|Vombatus ursinus|Mammalia|Diprotodontia|Vombatidae|25800|30|28.5||1
+tasmanian devil|Sarcophilus harrisii|Mammalia|Dasyuromorphia|Dasyuridae|6500-8200|13.1|||2.9
+virginia opossum,opossum,possum|Didelphis virginiana|Mammalia|Didelphimorphia|Didelphidae|1410-2440|7|12.3||6.6
+platypus,duck-billed platypus|Ornithorhynchus anatinus|Mammalia|Monotremata|Ornithorhynchidae|1220|22.6|||2
+short-beaked echidna,echidna|Tachyglossus aculeatus|Mammalia|Monotremata|Tachyglossidae|3170-4500|50|||1
+sugar glider|Petaurus breviceps|Mammalia|Diprotodontia|Petauridae|128|17.8|16.3||2
+common ostrich,ostrich|Struthio camelus|Aves|Struthioniformes|Struthionidae|109000|50||45|8.7
+emu|Dromaius novaehollandiae|Aves|Casuariiformes|Dromaiidae|36200|||56|9.5
+southern cassowary,cassowary|Casuarius casuarius|Aves|Casuariiformes|Casuariidae|44000|||50|5.7
+emperor penguin|Aptenodytes forsteri|Aves|Sphenisciformes|Spheniscidae|29800|40||64|1
+king penguin|Aptenodytes patagonicus|Aves|Sphenisciformes|Spheniscidae|12800|26||54|1
+adelie penguin|Pygoscelis adeliae|Aves|Sphenisciformes|Spheniscidae|4850|18||34|2
+little penguin|Eudyptula minor|Aves|Sphenisciformes|Spheniscidae|1160|16.9||38|2
+humboldt penguin|Spheniscus humboldti|Aves|Sphenisciformes|Spheniscidae|4380|30||42|2
+wandering albatross,albatross|Diomedea exulans|Aves|Procellariiformes|Diomedeidae|7990|60||78|1
+great white pelican,pelican|Pelecanus onocrotalus|Aves|Pelecaniformes|Pelecanidae|9520|51||32|2
+grey heron,gray heron,heron|Ardea cinerea|Aves|Pelecaniformes|Ardeidae|1440|37.5||26|4.3
+white stork,stork|Ciconia ciconia|Aves|Ciconiiformes|Ciconiidae|3350|48||34|4
+greater flamingo,flamingo|Phoenicopterus roseus|Aves|Phoenicopteriformes|Phoenicopteridae|3040|83||30|1
+mute swan,swan|Cygnus olor|Aves|Anseriformes|Anatidae|10200|70||36|6
+greylag goose,goose|Anser anser|Aves|Anseriformes|Anatidae|3310|31||28|5
+canada goose|Branta canadensis|Aves|Anseriformes|Anatidae|3980|42||28|5.2
+mallard,duck,wild duck|Anas platyrhynchos|Aves|Anseriformes|Anatidae|1120|29.1||26|11
+golden eagle,eagle|Aquila chrysaetos|Aves|Accipitriformes|Accipitridae|4380|48||44|2
+bald eagle|Haliaeetus leucocephalus|Aves|Accipitriformes|Accipitridae|4740|48||35|2
+harpy eagle|Harpia harpyja|Aves|Accipitriformes|Accipitridae|4800|||55|2
+andean condor,condor|Vultur gryphus|Aves|Accipitriformes|Cathartidae|10500|75||56|1
+california condor|Gymnogyps californianus|Aves|Accipitriformes|Cathartidae|8800|45||56|1
+griffon vulture,vulture|Gyps fulvus|Aves|Accipitriformes|Accipitridae|7440|41.4||54|1
+common buzzard,buzzard|Buteo buteo|Aves|Accipitriformes|Accipitridae|878|28.8||35|3
+red kite|Milvus milvus|Aves|Accipitriformes|Accipitridae|1090|38||32|2
+osprey|Pandion haliaetus|Aves|Accipitriformes|Pandionidae|1530|32||38|3
+peregrine falcon,falcon,peregrine|Falco peregrinus|Aves|Falconiformes|Falconidae|827|25||30|3.5
+common kestrel,kestrel|Falco tinnunculus|Aves|Falconiformes|Falconidae|205|23.8||28|4.5
+barn owl|Tyto alba|Aves|Strigiformes|Tytonidae|382|34||32|5.2
+eurasian eagle-owl,eagle owl,eurasian eagle owl,owl|Bubo bubo|Aves|Strigiformes|Strigidae|2530|68||35|2.2
+snowy owl|Bubo scandiacus|Aves|Strigiformes|Strigidae|1950|28||32|6
+tawny owl|Strix aluco|Aves|Strigiformes|Strigidae|496|22.4||30|3.1
+wild turkey,turkey|Meleagris gallopavo|Aves|Galliformes|Phasianidae|5810|13||28|11
+chicken,hen,rooster,red junglefowl|Gallus gallus|Aves|Galliformes|Phasianidae|||||6
+common pheasant,pheasant|Phasianus colchicus|Aves|Galliformes|Phasianidae|1040|27||24|11
+indian peafowl,peacock,peafowl|Pavo cristatus|Aves|Galliformes|Phasianidae|4090|25||28|5
+common crane,crane|Grus grus|Aves|Gruiformes|Gruidae|5500|43||30|2
+herring gull,gull,seagull,sea gull|Larus argentatus|Aves|Charadriiformes|Laridae|1080|49||27|2.8
+atlantic puffin,puffin|Fratercula arctica|Aves|Charadriiformes|Alcidae|438|40.8||42|1
+arctic tern|Sterna paradisaea|Aves|Charadriiformes|Laridae|110|34||22|2
+rock dove,rock pigeon,pigeon|Columba livia|Aves|Columbiformes|Columbidae|320|35||18|2
+common cuckoo,cuckoo|Cuculus canorus|Aves|Cuculiformes|Cuculidae|112|12.9||12|9.2
+common swift,swift|Apus apus|Aves|Apodiformes|Apodidae|39|21.1||20|2.3
+ruby-throated hummingbird,hummingbird|Archilochus colubris|Aves|Apodiformes|Trochilidae|3.14|9.1||14|2
+bee hummingbird|Mellisuga helenae|Aves|Apodiformes|Trochilidae|1.9|10||18|2
+common kingfisher,kingfisher|Alcedo atthis|Aves|Coraciiformes|Alcedinidae|31.4|21||20|6.5
+great spotted woodpecker,woodpecker|Dendrocopos major|Aves|Piciformes|Picidae|76.5|12.7||14|5.7
+common raven,raven|Corvus corax|Aves|Passeriformes|Corvidae|1100|||19|4.8
+carrion crow,crow|Corvus corone|Aves|Passeriformes|Corvidae|544|19.2||19|4.5
+eurasian magpie,magpie|Pica pica|Aves|Passeriformes|Corvidae|213|21.7||19|6
+great tit|Parus major|Aves|Passeriformes|Paridae|18|15.4||14|8.6
+blue tit,eurasian blue tit|Cyanistes caeruleus|Aves|Passeriformes|Paridae|11.2|14.6||14|8
+european robin|Erithacus rubecula|Aves|Passeriformes|Muscicapidae|17.6|19.3||14|5.2
+american robin|Turdus migratorius|Aves|Passeriformes|Turdidae|78.8|17||13|3.4
+common blackbird,blackbird|Turdus merula|Aves|Passeriformes|Turdidae|102|21.8||14|4
+common starling,starling|Sturnus vulgaris|Aves|Passeriformes|Sturnidae|77.7|22.9||12|5
+house sparrow,sparrow|Passer domesticus|Aves|Passeriformes|Passeridae|27.7|23||12|4.3
+barn swallow,swallow|Hirundo rustica|Aves|Passeriformes|Hirundinidae|19|16||15|4.5
+eurasian chaffinch,chaffinch|Fringilla coelebs|Aves|Passeriformes|Fringillidae|22.6|29||12|4.5
+atlantic canary,canary|Serinus canaria|Aves|Passeriformes|Fringillidae|21|24||12|3.8
+budgerigar,budgie,parakeet|Melopsittacus undulatus|Aves|Psittaciformes|Psittacidae|29.1|||18|5
+cockatiel|Nymphicus hollandicus|Aves|Psittaciformes|Cacatuidae|90|36||20|4.5
+grey parrot,african grey parrot,african grey|Psittacus erithacus|Aves|Psittaciformes|Psittacidae|333|73||30|3
+scarlet macaw,macaw|Ara macao|Aves|Psittaciformes|Psittacidae|1020|64|||1.8
+hyacinth macaw|Anodorhynchus hyacinthinus|Aves|Psittaciformes|Psittacidae|1360|38.8|||2.2
+sulphur-crested cockatoo,cockatoo|Cacatua galerita|Aves|Psittaciformes|Cacatuidae|724|||27|2.5
+kakapo|Strigops habroptila|Aves|Psittaciformes|Strigopidae|1750|60||30|2.4
+north island brown kiwi,kiwi bird|Apteryx mantelli|Aves|Apterygiformes|Apterygidae|2630|40||79|1.4
+saltwater crocodile,crocodile|Crocodylus porosus|Reptilia|Crocodilia|Crocodylidae|200000|||88|48
+nile crocodile|Crocodylus niloticus|Reptilia|Crocodilia|Crocodylidae|94200|||90|47
+american alligator,alligator|Alligator mississippiensis|Reptilia|Crocodilia|Alligatoridae|62000|85||65|40
+komodo dragon|Varanus komodoensis|Reptilia|Squamata|Varanidae|41100|||240|20
+green iguana,iguana|Iguana iguana|Reptilia|Squamata|Iguanidae|1530|19.8||89|35
+bearded dragon|Pogona vitticeps|Reptilia|Squamata|Agamidae|385|12||75|19
+leopard gecko,gecko|Eublepharis macularius|Reptilia|Squamata|Eublepharidae|35.5|28.5||53|2
+tuatara|Sphenodon punctatus|Reptilia|Rhynchocephalia|Sphenodontidae|430|90||330|12
+sand lizard|Lacerta agilis|Reptilia|Squamata|Lacertidae|9.87|12||48|5.8
+green anaconda,anaconda|Eunectes murinus|Reptilia|Squamata|Boidae|97500|31.8|||35
+ball python,royal python|Python regius|Reptilia|Squamata|Pythonidae|8860|47.5||68|7.3
+king cobra,cobra|Ophiophagus hannah|Reptilia|Squamata|Elapidae|8000|22.5||73|34
+common european adder,adder|Vipera berus|Reptilia|Squamata|Viperidae|279|19|||10
+corn snake|Pantherophis guttatus|Reptilia|Squamata|Colubridae|900|32.3||61|12
+hermann's tortoise|Testudo hermanni|Reptilia|Testudines|Testudinidae|1250|||68|4.5
+common box turtle,box turtle|Terrapene carolina|Reptilia|Testudines|Emydidae|372|138||55|4
+leatherback sea turtle,leatherback turtle,leatherback|Dermochelys coriacea|Reptilia|Testudines|Dermochelyidae|420000|||61|82
+green sea turtle,green turtle,sea turtle|Chelonia mydas|Reptilia|Testudines|Cheloniidae|160000|||59|110
+loggerhead sea turtle,loggerhead turtle,loggerhead|Caretta caretta|Reptilia|Testudines|Cheloniidae|109000|||57|120

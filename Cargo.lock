@@ -71,6 +71,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "area-heat"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+ "quod-num",
+]
+
+[[package]]
 name = "area-home"
 version = "0.1.0"
 dependencies = [
@@ -112,6 +121,15 @@ version = "0.1.0"
 dependencies = [
  "quod-area",
  "quod-expr",
+]
+
+[[package]]
+name = "area-nature"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+ "quod-num",
 ]
 
 [[package]]
@@ -214,11 +232,13 @@ dependencies = [
  "area-food",
  "area-formats",
  "area-graphs",
+ "area-heat",
  "area-home",
  "area-layout",
  "area-lists",
  "area-mechanics",
  "area-molecules",
+ "area-nature",
  "area-numerals",
  "area-planets",
  "area-plots",

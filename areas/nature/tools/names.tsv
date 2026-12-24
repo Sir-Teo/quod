@@ -1,0 +1,237 @@
+# English names, first the one that is shown; Latin name in the databases; Latin name in use today where it differs
+african elephant,african bush elephant,elephant	Loxodonta africana
+asian elephant,indian elephant	Elephas maximus
+lion	Panthera leo
+tiger	Panthera tigris
+leopard,panther	Panthera pardus
+snow leopard	Uncia uncia	Panthera uncia
+jaguar	Panthera onca
+cheetah	Acinonyx jubatus
+puma,cougar,mountain lion	Puma concolor
+lynx,eurasian lynx	Lynx lynx
+bobcat	Lynx rufus
+ocelot	Leopardus pardalis
+serval	Leptailurus serval
+caracal	Caracal caracal
+cat,house cat,domestic cat,housecat	Felis catus
+gray wolf,grey wolf,wolf	Canis lupus
+coyote	Canis latrans
+red fox,fox	Vulpes vulpes
+arctic fox,polar fox	Vulpes lagopus
+fennec fox,fennec	Vulpes zerda
+african wild dog,painted dog	Lycaon pictus
+brown bear,bear,grizzly bear,grizzly	Ursus arctos
+polar bear	Ursus maritimus
+american black bear,black bear	Ursus americanus
+giant panda,panda,panda bear	Ailuropoda melanoleuca
+red panda	Ailurus fulgens
+sloth bear	Melursus ursinus
+spotted hyena,hyena,hyaena	Crocuta crocuta
+raccoon,racoon	Procyon lotor
+striped skunk,skunk	Mephitis mephitis
+european badger,badger	Meles meles
+wolverine	Gulo gulo
+eurasian otter,otter	Lutra lutra
+sea otter	Enhydra lutris
+ferret,polecat	Mustela putorius
+stoat,ermine	Mustela erminea
+least weasel,weasel	Mustela nivalis
+meerkat	Suricata suricatta
+walrus	Odobenus rosmarus
+harbor seal,harbour seal,common seal,seal	Phoca vitulina
+grey seal,gray seal	Halichoerus grypus
+california sea lion,sea lion	Zalophus californianus
+northern elephant seal	Mirounga angustirostris
+southern elephant seal,elephant seal	Mirounga leonina
+blue whale	Balaenoptera musculus
+fin whale	Balaenoptera physalus
+humpback whale,humpback	Megaptera novaeangliae
+sperm whale	Physeter catodon	Physeter macrocephalus
+bowhead whale	Balaena mysticetus
+gray whale,grey whale	Eschrichtius robustus
+minke whale,common minke whale	Balaenoptera acutorostrata
+beluga whale,beluga	Delphinapterus leucas
+narwhal	Monodon monoceros
+killer whale,orca	Orcinus orca
+bottlenose dolphin,dolphin,common bottlenose dolphin	Tursiops truncatus
+harbor porpoise,harbour porpoise,porpoise	Phocoena phocoena
+west indian manatee,manatee	Trichechus manatus
+dugong	Dugong dugon
+giraffe	Giraffa camelopardalis
+okapi	Okapia johnstoni
+hippopotamus,hippo	Hippopotamus amphibius
+pygmy hippopotamus,pygmy hippo	Hexaprotodon liberiensis	Choeropsis liberiensis
+white rhinoceros,white rhino,rhinoceros,rhino	Ceratotherium simum
+black rhinoceros,black rhino	Diceros bicornis
+indian rhinoceros,indian rhino	Rhinoceros unicornis
+plains zebra,zebra	Equus burchellii	Equus quagga
+horse,domestic horse	Equus caballus
+donkey,ass	Equus asinus
+pig,domestic pig,wild boar,boar	Sus scrofa
+warthog,common warthog	Phacochoerus africanus
+cattle,cow,bull,domestic cattle	Bos taurus
+american bison,bison,american buffalo	Bison bison
+european bison,wisent	Bison bonasus
+african buffalo,cape buffalo,buffalo	Syncerus caffer
+water buffalo	Bubalus bubalis
+yak	Bos grunniens
+sheep,domestic sheep	Ovis aries
+goat,domestic goat	Capra hircus
+alpine ibex,ibex	Capra ibex
+chamois	Rupicapra rupicapra
+moose,eurasian elk	Alces alces
+red deer	Cervus elaphus
+fallow deer	Dama dama
+roe deer	Capreolus capreolus
+white-tailed deer,whitetail deer	Odocoileus virginianus
+reindeer,caribou	Rangifer tarandus
+pronghorn,pronghorn antelope	Antilocapra americana
+blue wildebeest,wildebeest,gnu	Connochaetes taurinus
+impala	Aepyceros melampus
+thomson's gazelle	Eudorcas thomsonii
+springbok	Antidorcas marsupialis
+greater kudu,kudu	Tragelaphus strepsiceros
+dromedary,camel,arabian camel,dromedary camel	Camelus dromedarius
+bactrian camel	Camelus bactrianus
+llama	Lama glama
+vicuna	Vicugna vicugna
+brazilian tapir,tapir	Tapirus terrestris
+aardvark	Orycteropus afer
+giant anteater,anteater	Myrmecophaga tridactyla
+nine-banded armadillo,armadillo	Dasypus novemcinctus
+brown-throated sloth,three-toed sloth,sloth	Bradypus variegatus
+linnaeus's two-toed sloth,two-toed sloth	Choloepus didactylus
+european hedgehog,hedgehog	Erinaceus europaeus
+european mole,mole	Talpa europaea
+common shrew	Sorex araneus
+etruscan shrew	Suncus etruscus
+common vampire bat,vampire bat	Desmodus rotundus
+little brown bat,little brown myotis	Myotis lucifugus
+common pipistrelle,pipistrelle,bat	Pipistrellus pipistrellus
+european rabbit,rabbit	Oryctolagus cuniculus
+european hare,hare,brown hare	Lepus europaeus
+house mouse,mouse	Mus musculus
+brown rat,norway rat,rat	Rattus norvegicus
+black rat	Rattus rattus
+golden hamster,syrian hamster,hamster	Mesocricetus auratus
+european hamster	Cricetus cricetus
+guinea pig	Cavia porcellus
+mongolian gerbil,gerbil	Meriones unguiculatus
+long-tailed chinchilla,chinchilla	Chinchilla lanigera
+red squirrel	Sciurus vulgaris
+eastern gray squirrel,grey squirrel,gray squirrel,squirrel	Sciurus carolinensis
+alpine marmot,marmot	Marmota marmota
+groundhog,woodchuck	Marmota monax
+eurasian beaver,european beaver	Castor fiber
+american beaver,beaver	Castor canadensis
+naked mole-rat,naked mole rat	Heterocephalus glaber
+crested porcupine,porcupine	Hystrix cristata
+muskrat	Ondatra zibethicus
+chimpanzee,chimp	Pan troglodytes
+bonobo	Pan paniscus
+western gorilla,gorilla	Gorilla gorilla
+bornean orangutan,orangutan	Pongo pygmaeus
+lar gibbon,white-handed gibbon,gibbon	Hylobates lar
+rhesus macaque,rhesus monkey	Macaca mulatta
+japanese macaque,snow monkey	Macaca fuscata
+olive baboon,baboon	Papio anubis
+mandrill	Mandrillus sphinx
+ring-tailed lemur,lemur	Lemur catta
+common marmoset,marmoset	Callithrix jacchus
+aye-aye	Daubentonia madagascariensis
+red kangaroo,kangaroo	Macropus rufus	Osphranter rufus
+eastern grey kangaroo,eastern gray kangaroo	Macropus giganteus
+koala,koala bear	Phascolarctos cinereus
+common wombat,wombat	Vombatus ursinus
+tasmanian devil	Sarcophilus harrisii
+virginia opossum,opossum,possum	Didelphis virginiana
+platypus,duck-billed platypus	Ornithorhynchus anatinus
+short-beaked echidna,echidna	Tachyglossus aculeatus
+sugar glider	Petaurus breviceps
+common ostrich,ostrich	Struthio camelus
+emu	Dromaius novaehollandiae
+southern cassowary,cassowary	Casuarius casuarius
+emperor penguin	Aptenodytes forsteri
+king penguin	Aptenodytes patagonicus
+adelie penguin	Pygoscelis adeliae
+little penguin	Eudyptula minor
+humboldt penguin	Spheniscus humboldti
+wandering albatross,albatross	Diomedea exulans
+great white pelican,pelican	Pelecanus onocrotalus
+grey heron,gray heron,heron	Ardea cinerea
+white stork,stork	Ciconia ciconia
+greater flamingo,flamingo	Phoenicopterus roseus
+mute swan,swan	Cygnus olor
+greylag goose,goose	Anser anser
+canada goose	Branta canadensis
+mallard,duck,wild duck	Anas platyrhynchos
+golden eagle,eagle	Aquila chrysaetos
+bald eagle	Haliaeetus leucocephalus
+harpy eagle	Harpia harpyja
+andean condor,condor	Vultur gryphus
+california condor	Gymnogyps californianus
+griffon vulture,vulture	Gyps fulvus
+common buzzard,buzzard	Buteo buteo
+red kite	Milvus milvus
+osprey	Pandion haliaetus
+peregrine falcon,falcon,peregrine	Falco peregrinus
+common kestrel,kestrel	Falco tinnunculus
+barn owl	Tyto alba
+eurasian eagle-owl,eagle owl,eurasian eagle owl,owl	Bubo bubo
+snowy owl	Bubo scandiacus
+tawny owl	Strix aluco
+wild turkey,turkey	Meleagris gallopavo
+chicken,hen,rooster,red junglefowl	Gallus gallus
+common pheasant,pheasant	Phasianus colchicus
+indian peafowl,peacock,peafowl	Pavo cristatus
+common crane,crane	Grus grus
+herring gull,gull,seagull,sea gull	Larus argentatus
+atlantic puffin,puffin	Fratercula arctica
+arctic tern	Sterna paradisaea
+rock dove,rock pigeon,pigeon	Columba livia
+common cuckoo,cuckoo	Cuculus canorus
+common swift,swift	Apus apus
+ruby-throated hummingbird,hummingbird	Archilochus colubris
+bee hummingbird	Mellisuga helenae
+common kingfisher,kingfisher	Alcedo atthis
+great spotted woodpecker,woodpecker	Dendrocopos major
+common raven,raven	Corvus corax
+carrion crow,crow	Corvus corone
+eurasian magpie,magpie	Pica pica
+great tit	Parus major
+blue tit,eurasian blue tit	Cyanistes caeruleus
+european robin	Erithacus rubecula
+american robin	Turdus migratorius
+common blackbird,blackbird	Turdus merula
+common starling,starling	Sturnus vulgaris
+house sparrow,sparrow	Passer domesticus
+barn swallow,swallow	Hirundo rustica
+eurasian chaffinch,chaffinch	Fringilla coelebs
+atlantic canary,canary	Serinus canaria
+budgerigar,budgie,parakeet	Melopsittacus undulatus
+cockatiel	Nymphicus hollandicus
+grey parrot,african grey parrot,african grey	Psittacus erithacus
+scarlet macaw,macaw	Ara macao
+hyacinth macaw	Anodorhynchus hyacinthinus
+sulphur-crested cockatoo,cockatoo	Cacatua galerita
+kakapo	Strigops habroptila
+north island brown kiwi,kiwi bird	Apteryx mantelli
+saltwater crocodile,crocodile	Crocodylus porosus
+nile crocodile	Crocodylus niloticus
+american alligator,alligator	Alligator mississippiensis
+komodo dragon	Varanus komodoensis
+green iguana,iguana	Iguana iguana
+bearded dragon	Pogona vitticeps
+leopard gecko,gecko	Eublepharis macularius
+tuatara	Sphenodon punctatus
+sand lizard	Lacerta agilis
+green anaconda,anaconda	Eunectes murinus
+ball python,royal python	Python regius
+king cobra,cobra	Ophiophagus hannah
+common european adder,adder	Vipera berus
+corn snake	Pantherophis guttatus
+hermann's tortoise	Testudo hermanni
+common box turtle,box turtle	Terrapene carolina
+leatherback sea turtle,leatherback turtle,leatherback	Dermochelys coriacea
+green sea turtle,green turtle,sea turtle	Chelonia mydas
+loggerhead sea turtle,loggerhead turtle,loggerhead	Caretta caretta

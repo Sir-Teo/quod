@@ -1,0 +1,101 @@
+honey bee,honeybee,bee,western honey bee|Apis mellifera|Animalia|Arthropoda|Insecta|Hymenoptera|Apidae
+bumblebee,bumble bee,buff-tailed bumblebee|Bombus terrestris|Animalia|Arthropoda|Insecta|Hymenoptera|Apidae
+common wasp,wasp|Vespula vulgaris|Animalia|Arthropoda|Insecta|Hymenoptera|Vespidae
+black garden ant,ant|Lasius niger|Animalia|Arthropoda|Insecta|Hymenoptera|Formicidae
+housefly,house fly,fly|Musca domestica|Animalia|Arthropoda|Insecta|Diptera|Muscidae
+yellow fever mosquito|Aedes aegypti|Animalia|Arthropoda|Insecta|Diptera|Culicidae
+monarch butterfly,monarch|Danaus plexippus|Animalia|Arthropoda|Insecta|Lepidoptera|Nymphalidae
+silk moth,silkworm|Bombyx mori|Animalia|Arthropoda|Insecta|Lepidoptera|Bombycidae
+fruit fly|Drosophila melanogaster|Animalia|Arthropoda|Insecta|Diptera|Drosophilidae
+seven-spot ladybird,ladybird,ladybug|Coccinella septempunctata|Animalia|Arthropoda|Insecta|Coleoptera|Coccinellidae
+stag beetle,beetle|Lucanus cervus|Animalia|Arthropoda|Insecta|Coleoptera|Lucanidae
+european garden spider,garden spider|Araneus diadematus|Animalia|Arthropoda|Arachnida|Araneae|Araneidae
+black widow,black widow spider|Latrodectus mactans|Animalia|Arthropoda|Arachnida|Araneae|Theridiidae
+emperor scorpion,scorpion|Pandinus imperator|Animalia|Arthropoda|Arachnida|Scorpiones|Scorpionidae
+castor bean tick,tick|Ixodes ricinus|Animalia|Arthropoda|Arachnida|Ixodida|Ixodidae
+european lobster,lobster|Homarus gammarus|Animalia|Arthropoda|Malacostraca|Decapoda|Nephropidae
+american lobster|Homarus americanus|Animalia|Arthropoda|Malacostraca|Decapoda|Nephropidae
+edible crab,brown crab,crab|Cancer pagurus|Animalia|Arthropoda|Malacostraca|Decapoda|Cancridae
+european crayfish,crayfish|Astacus astacus|Animalia|Arthropoda|Malacostraca|Decapoda|Astacidae
+common octopus,octopus|Octopus vulgaris|Animalia|Mollusca|Cephalopoda|Octopoda|Octopodidae
+giant pacific octopus|Enteroctopus dofleini|Animalia|Mollusca|Cephalopoda|Octopoda|Enteroctopodidae
+giant squid,squid|Architeuthis dux|Animalia|Mollusca|Cephalopoda|Oegopsida|Architeuthidae
+common cuttlefish,cuttlefish|Sepia officinalis|Animalia|Mollusca|Cephalopoda|Sepiida|Sepiidae
+roman snail,snail|Helix pomatia|Animalia|Mollusca|Gastropoda|Stylommatophora|Helicidae
+blue mussel,mussel|Mytilus edulis|Animalia|Mollusca|Bivalvia|Mytilida|Mytilidae
+common earthworm,earthworm|Lumbricus terrestris|Animalia|Annelida|Clitellata|Crassiclitellata|Lumbricidae
+medicinal leech,leech|Hirudo medicinalis|Animalia|Annelida|Clitellata|Arhynchobdellida|Hirudinidae
+common starfish,starfish,sea star|Asterias rubens|Animalia|Echinodermata|Asteroidea|Forcipulatida|Asteriidae
+moon jellyfish,jellyfish|Aurelia aurita|Animalia|Cnidaria|Scyphozoa|Semaeostomeae|Ulmaridae
+common frog,frog|Rana temporaria|Animalia|Chordata|Amphibia|Anura|Ranidae
+common toad,toad|Bufo bufo|Animalia|Chordata|Amphibia|Anura|Bufonidae
+axolotl|Ambystoma mexicanum|Animalia|Chordata|Amphibia|Caudata|Ambystomatidae
+fire salamander,salamander|Salamandra salamandra|Animalia|Chordata|Amphibia|Caudata|Salamandridae
+atlantic salmon,salmon|Salmo salar|Animalia|Chordata||Salmoniformes|Salmonidae
+brown trout,trout|Salmo trutta|Animalia|Chordata||Salmoniformes|Salmonidae
+atlantic cod,cod|Gadus morhua|Animalia|Chordata||Gadiformes|Gadidae
+atlantic bluefin tuna,tuna,bluefin tuna|Thunnus thynnus|Animalia|Chordata||Perciformes|Scombridae
+atlantic herring,herring|Clupea harengus|Animalia|Chordata||Clupeiformes|Clupeidae
+common carp,carp|Cyprinus carpio|Animalia|Chordata||Cypriniformes|Cyprinidae
+goldfish|Carassius auratus|Animalia|Chordata||Cypriniformes|Cyprinidae
+northern pike,pike|Esox lucius|Animalia|Chordata||Esociformes|Esocidae
+european eel,eel|Anguilla anguilla|Animalia|Chordata||Anguilliformes|Anguillidae
+short-snouted seahorse,seahorse|Hippocampus hippocampus|Animalia|Chordata||Syngnathiformes|Syngnathidae
+clownfish,clown fish,ocellaris clownfish|Amphiprion ocellaris|Animalia|Chordata||Perciformes|Pomacentridae
+zebrafish|Danio rerio|Animalia|Chordata||Cypriniformes|Cyprinidae
+great white shark,white shark|Carcharodon carcharias|Animalia|Chordata|Elasmobranchii|Lamniformes|Lamnidae
+whale shark|Rhincodon typus|Animalia|Chordata|Elasmobranchii|Orectolobiformes|Rhincodontidae
+shortfin mako,mako shark,shortfin mako shark|Isurus oxyrinchus|Animalia|Chordata|Elasmobranchii|Lamniformes|Lamnidae
+giant manta ray,manta ray,manta|Mobula birostris|Animalia|Chordata|Elasmobranchii|Myliobatiformes|Myliobatidae
+coelacanth|Latimeria chalumnae|Animalia|Chordata|Coelacanthi|Coelacanthiformes|Latimeriidae
+human,human being,humans,man,homo sapiens|Homo sapiens|Animalia|Chordata|Mammalia|Primates|Hominidae
+capybara|Hydrochoerus hydrochaeris|Animalia|Chordata|Mammalia|Rodentia|Caviidae
+english oak,oak,pedunculate oak|Quercus robur|Plantae|Tracheophyta|Magnoliopsida|Fagales|Fagaceae
+european beech,beech|Fagus sylvatica|Plantae|Tracheophyta|Magnoliopsida|Fagales|Fagaceae
+silver birch,birch|Betula pendula|Plantae|Tracheophyta|Magnoliopsida|Fagales|Betulaceae
+sycamore maple,maple,sycamore|Acer pseudoplatanus|Plantae|Tracheophyta|Magnoliopsida|Sapindales|Sapindaceae
+european ash,ash|Fraxinus excelsior|Plantae|Tracheophyta|Magnoliopsida|Lamiales|Oleaceae
+small-leaved lime,linden,basswood|Tilia cordata|Plantae|Tracheophyta|Magnoliopsida|Malvales|Malvaceae
+sweet chestnut,chestnut|Castanea sativa|Plantae|Tracheophyta|Magnoliopsida|Fagales|Fagaceae
+common walnut,walnut|Juglans regia|Plantae|Tracheophyta|Magnoliopsida|Fagales|Juglandaceae
+wild cherry,cherry,cherry tree|Prunus avium|Plantae|Tracheophyta|Magnoliopsida|Rosales|Rosaceae
+wych elm,elm|Ulmus glabra|Plantae|Tracheophyta|Magnoliopsida|Rosales|Ulmaceae
+black alder,alder|Alnus glutinosa|Plantae|Tracheophyta|Magnoliopsida|Fagales|Betulaceae
+european aspen,aspen,poplar|Populus tremula|Plantae|Tracheophyta|Magnoliopsida|Malpighiales|Salicaceae
+horse chestnut|Aesculus hippocastanum|Plantae|Tracheophyta|Magnoliopsida|Sapindales|Sapindaceae
+black locust,robinia|Robinia pseudoacacia|Plantae|Tracheophyta|Magnoliopsida|Fabales|Fabaceae
+apple tree,apple|Malus domestica|Plantae|Tracheophyta|Magnoliopsida|Rosales|Rosaceae
+teak|Tectona grandis|Plantae|Tracheophyta|Magnoliopsida|Lamiales|Lamiaceae
+mahogany,big-leaf mahogany|Swietenia macrophylla|Plantae|Tracheophyta|Magnoliopsida|Sapindales|Meliaceae
+balsa|Ochroma pyramidale|Plantae|Tracheophyta|Magnoliopsida|Malvales|Malvaceae
+blue gum,eucalyptus|Eucalyptus globulus|Plantae|Tracheophyta|Magnoliopsida|Myrtales|Myrtaceae
+olive tree,olive|Olea europaea|Plantae|Tracheophyta|Magnoliopsida|Lamiales|Oleaceae
+norway spruce,spruce|Picea abies|Plantae|Tracheophyta|Pinopsida|Pinales|Pinaceae
+silver fir,fir|Abies alba|Plantae|Tracheophyta|Pinopsida|Pinales|Pinaceae
+scots pine,pine|Pinus sylvestris|Plantae|Tracheophyta|Pinopsida|Pinales|Pinaceae
+european larch,larch|Larix decidua|Plantae|Tracheophyta|Pinopsida|Pinales|Pinaceae
+yew,common yew,english yew|Taxus baccata|Plantae|Tracheophyta|Pinopsida|Pinales|Taxaceae
+juniper,common juniper|Juniperus communis|Plantae|Tracheophyta|Pinopsida|Pinales|Cupressaceae
+douglas fir|Pseudotsuga menziesii|Plantae|Tracheophyta|Pinopsida|Pinales|Pinaceae
+coast redwood,redwood|Sequoia sempervirens|Plantae|Tracheophyta|Pinopsida|Pinales|Cupressaceae
+giant sequoia,sequoia|Sequoiadendron giganteum|Plantae|Tracheophyta|Pinopsida|Pinales|Cupressaceae
+cedar of lebanon,cedar|Cedrus libani|Plantae|Tracheophyta|Pinopsida|Pinales|Pinaceae
+western red cedar|Thuja plicata|Plantae|Tracheophyta|Pinopsida|Pinales|Cupressaceae
+western hemlock,hemlock|Tsuga heterophylla|Plantae|Tracheophyta|Pinopsida|Pinales|Pinaceae
+ginkgo|Ginkgo biloba|Plantae|Tracheophyta|Ginkgoopsida|Ginkgoales|Ginkgoaceae
+date palm,palm|Phoenix dactylifera|Plantae|Tracheophyta|Liliopsida|Arecales|Arecaceae
+dog rose,rose|Rosa canina|Plantae|Tracheophyta|Magnoliopsida|Rosales|Rosaceae
+garden tulip,tulip|Tulipa gesneriana|Plantae|Tracheophyta|Liliopsida|Liliales|Liliaceae
+common daisy,daisy|Bellis perennis|Plantae|Tracheophyta|Magnoliopsida|Asterales|Asteraceae
+dandelion,common dandelion|Taraxacum officinale|Plantae|Tracheophyta|Magnoliopsida|Asterales|Asteraceae
+sunflower,common sunflower|Helianthus annuus|Plantae|Tracheophyta|Magnoliopsida|Asterales|Asteraceae
+maize,corn|Zea mays|Plantae|Tracheophyta|Liliopsida|Poales|Poaceae
+common wheat,wheat,bread wheat|Triticum aestivum|Plantae|Tracheophyta|Liliopsida|Poales|Poaceae
+rice|Oryza sativa|Plantae|Tracheophyta|Liliopsida|Poales|Poaceae
+tomato|Solanum lycopersicum|Plantae|Tracheophyta|Magnoliopsida|Solanales|Solanaceae
+potato|Solanum tuberosum|Plantae|Tracheophyta|Magnoliopsida|Solanales|Solanaceae
+thale cress|Arabidopsis thaliana|Plantae|Tracheophyta|Magnoliopsida|Brassicales|Brassicaceae
+fly agaric|Amanita muscaria|Fungi|Basidiomycota|Agaricomycetes|Agaricales|Amanitaceae
+button mushroom,champignon,mushroom|Agaricus bisporus|Fungi|Basidiomycota|Agaricomycetes|Agaricales|Agaricaceae
+baker's yeast,brewer's yeast,yeast|Saccharomyces cerevisiae|Fungi|Ascomycota|Saccharomycetes|Saccharomycetales|Saccharomycetaceae
+dog,domestic dog,puppy|Canis lupus familiaris|Animalia|Chordata|Mammalia|Carnivora|Canidae
