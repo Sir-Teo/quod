@@ -54,23 +54,29 @@ pub fn zone_of(cx: &mut Cx, a: &[Expr]) -> R {
     let y = date(n)[0];
     sourced(cx, y)?;
     let mut v = vec![rule("zone", Expr::str(if p.zone.is_empty() { &p.name } else { p.zone })), rule("time on this day", Expr::str(letters(p.kind(noon(&p, n)))))];
-    v.extend(changed(&p, y));
+    v.extend(coming(&p, n));
     if v.len() == 2 {
-        cx.note(say!("The clocks are not changed in {y}", y));
+        cx.note("The clocks are not changed there");
     }
     done(Expr::list(v))
 }
 /// `clocks go forward 1 h -> Sunday, 29 March 2026, 2:00 am`, in the time before the change.
-fn changed(p: &Place, y: i64) -> Vec<Expr> {
-    p.changes(y).iter().map(|(t, a, b)| {
+fn changed(p: &Place, y: i64) -> impl Iterator<Item = (i64, Expr)> + '_ {
+    p.changes(y).into_iter().map(|(t, a, b)| {
         let d = b.ahead - a.ahead;
-        rule(format!("clocks go {} {}", if d > 0 { "forward" } else { "back" }, length(d.abs())), moment(t + a.ahead))
-    }).collect()
+        (t + a.ahead, rule(format!("clocks go {} {}", if d > 0 { "forward" } else { "back" }, length(d.abs())), moment(t + a.ahead)))
+    })
+}
+/// The next two changes from a day on.
+fn coming(p: &Place, n: i64) -> Vec<Expr> {
+    let y = date(n)[0];
+    (y..=(y + 1).min(*zone::YEARS.end())).flat_map(|y| changed(p, y)).filter(|x| x.0 >= n * DAY).take(2).map(|x| x.1).collect()
 }
 pub fn changes(cx: &mut Cx, a: &[Expr]) -> R {
     let (p, y) = (place(cx, &a[0])?, year(cx, &a[1])?);
     sourced(cx, y)?;
-    let v = changed(&p, y);
+    // A year has its own changes; from a day on the next ones are of interest
+    let v = if a[1].as_i64().is_some() { changed(&p, y).map(|x| x.1).collect() } else { coming(&p, get(&a[1]).0) };
     if v.is_empty() {
         cx.note(say!("{p} keeps {k}", p = p.name, k = letters(p.kind(noon(&p, number(y, 7, 1))))));
         return done(Expr::str("the clocks are not changed"));

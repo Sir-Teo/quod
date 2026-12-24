@@ -244,12 +244,20 @@ pub fn clock_difference(cx: &mut Cx, a: &[Expr]) -> R {
     }
     done(hours(cx, s - pause))
 }
-pub fn decimal_time(_: &mut Cx, a: &[Expr]) -> R {
-    done(Expr::rat(Rat::frac(clock(&a[0]), 3600)))
+/// 25/3 is no decimal: what does not end is rounded to four places.
+fn places(cx: &mut Cx, h: Rat) -> R {
+    let r = (h.to_f64() * 1e4).round() as i64;
+    if &h * &Rat::from(10_000) != Rat::from(r) {
+        cx.note("Rounded to four places");
+    }
+    done(Expr::rat(Rat::frac(r, 10_000)))
+}
+pub fn decimal_time(cx: &mut Cx, a: &[Expr]) -> R {
+    places(cx, Rat::frac(clock(&a[0]), 3600))
 }
 pub fn decimal_hours(cx: &mut Cx, a: &[Expr]) -> R {
-    let v = cx.value(&Expr::call("ConvertTo", vec![a[0].clone(), Expr::str("h")]))?;
-    Ok(Out::Eval(v.args_of("Quantity").map_or(v.clone(), |q| q[0].clone())))
+    let s = seconds(cx, &a[0])?;
+    places(cx, Rat::frac(s, 3600))
 }
 pub fn hours_minutes(cx: &mut Cx, a: &[Expr]) -> R {
     let s = seconds(cx, &a[0])?;

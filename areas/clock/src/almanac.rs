@@ -115,6 +115,21 @@ pub fn chinese_new_year(cx: &mut Cx, a: &[Expr]) -> R {
     done(Expr::list(vec![rule("year of the", Expr::str(format!("{e} {z}"))), rule("begins", day(chinese_year(y))), rule("ends", day(chinese_year(y + 1) - 1))]))
 }
 
+pub fn animal_years(cx: &mut Cx, a: &[Expr]) -> R {
+    let (name, n) = (fold(a[0].as_str().unwrap_or("")), get(&a[1]).0);
+    if !(0..12).any(|k| animal(2020 + k).1 == name) {
+        return cx.refuse(No::Input, say!("There is no such animal in the calendar. There are {all}", all = (0..12).map(|k| animal(2020 + k).1).collect::<Vec<_>>().join(", ")));
+    }
+    let y = date(n)[0];
+    if !(1902..=2050).contains(&y) {
+        return cx.refuse(No::Unsupported, "The Chinese calendar is worked out here for the years 1901 to 2099");
+    }
+    cx.spend(3_000_000)?;
+    cx.rests_on(Basis::Machine);
+    let v: Vec<Expr> = (y - 1..=y + 38).filter(|y| animal(*y).1 == name).map(|y| (animal(y).0, chinese_year(y), chinese_year(y + 1))).filter(|x| x.2 > n).take(3).map(|(e, from, _)| rule(e, day(from))).collect();
+    done(Expr::list(v))
+}
+
 // ---------- weeks and sheets ----------
 
 pub fn iso_week(cx: &mut Cx, a: &[Expr]) -> R {
