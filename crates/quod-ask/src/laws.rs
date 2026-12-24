@@ -206,6 +206,9 @@ fn law(t: &str) -> Option<Result<Found, String>> {
         }
         let x = Expr::sym(want);
         let v = if now.args()[0] == x { neat(&now.args()[1]) } else { solve::solve(&now, &x)?.roots.iter().map(neat).find(is_positive)? };
+        if quod_engine::numeric::real(&v).is_none() {
+            return Some(Err(format!("With these values the formula {} divides by zero, so there is no {}", Piece::from(&e).text, target.1.split('|').next().unwrap_or("value"))));
+        }
         // In the unit asked for, exactly
         let (shown, unit) = match unit {
             Some(u) => {
@@ -380,29 +383,6 @@ fn decay(t: &str) -> Option<Result<Found, String>> {
         Some(Ok(p))
     })
 }
-/// What a scale would show elsewhere, from the table of the planets.
-fn elsewhere(t: &str) -> Option<Result<Found, String>> {
-    try_fit(t, &["(what|find) (is|would) (be) (the|my) weight (of) * on (the) (planet) *", "(what|find) (is) (the) weight on (the) (planet) * of (a|an) *", "(how) (much) (would|does|will) (a|an) * (person|object) weigh on (the) (planet) *", "(what) (would|does|will) (a|an) * (person|object) weigh on (the) (planet) *"], |c| {
-        let (what, body) = if measure(c[0].trim_end_matches(" person").trim_end_matches(" object")).is_some() { (c[0], c[1]) } else { (c[1], c[0]) };
-        let what = what.trim_end_matches(" person").trim_end_matches(" object");
-        let (m, d) = measure(what)?;
-        if d != "kg" {
-            return None;
-        }
-        let a = quod_facts::ask(&format!("surface gravity of {body}"))?.ok()?;
-        let g = a.value.as_ref().filter(|v| v.unit == "m/s^2")?.mid.clone();
-        let f = &m * &g;
-        let feels = &f / &Rat::parse("9.80665")?;
-        let n = |r: &Rat| short(&Expr::rat(r.clone()), 4);
-        let place = a.reading.trim_start_matches("surface gravity of ").to_string();
-        let mut p = crate::adapt::from_facts(a);
-        p.reading.text = format!("weight of {what} on {place}");
-        p = p.answer("Weight", vec![format!("{} N, what {} kg weigh on Earth", n(&f), n(&feels)).into()], Grade::DERIVED, "Worked out from the measured gravity at the surface");
-        p.answer.as_mut().unwrap().value = Some(Expr::rat(f));
-        p.reading.conventions.push("Weight is mass times gravity; Earth stands for the standard gravity, 9.80665 m/s^2".into());
-        Some(Ok(p.steps(vec![Step::new(format!("Mass times the gravity of {place}"), format!("{} * {} = {}", n(&m), n(&g), n(&(&m * &g))))])))
-    })
-}
 /// pH of strong acids and bases, which give away all their hydrogen
 fn acidity(t: &str) -> Option<Found> {
     try_fit(t, &["(what|find) (is) (the) ph of (a) * m|mol/l|mol/L|molar (solution) (of) hcl|hno3|hbr|hi|hclo4|naoh|koh|lioh"], |c| {
@@ -422,9 +402,6 @@ fn acidity(t: &str) -> Option<Found> {
     })
 }
 pub fn read(t: &str) -> Reply {
-    if let Some(r) = elsewhere(t) {
-        return Some(r);
-    }
     if let Some(f) = acidity(t) {
         return Some(Ok(f));
     }
@@ -459,7 +436,6 @@ mod tests {
             ("F = ma m=5 kg a=3 m/s^2", "15 N"),
             ("body mass index 70 kg 1.75 m", "22.85714286 kg/m^2"),
             ("speed if 120 km in 2 hours", "60 km/h"),
-            ("weight of 70 kg on Mars", "259.7 N, what 26.48 kg weigh on Earth"),
             ("current with voltage 12 V and resistance 4 ohm", "3 A"),
             ("pressure of 100 N on 2 m^2", "50 Pa"),
             ("density of 10 kg with volume 2 m^3", "5 kg/m^3"),

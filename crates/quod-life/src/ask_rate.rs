@@ -4,7 +4,7 @@ use crate::text::{duration, Clock, Q};
 use crate::{Intent, LifeAnswer, Out, Value};
 use quod_num::Rat;
 
-pub(crate) const INTENTS: &[Intent] = &[chain, fuel, two_movers, average_speed, motion, pace, together, tip, off, tax, margin, change, percent_of, as_percent, ratio, bill, unit_price, same_rate];
+pub(crate) const INTENTS: &[Intent] = &[chain, fuel, two_movers, average_speed, motion, pace, together, tip, off, tax, margin, change, percent_of, as_percent, ratio, bill, same_rate];
 
 fn ans(title: &str, read: impl Into<String>) -> LifeAnswer {
     LifeAnswer::new(title, read)
@@ -601,53 +601,6 @@ fn proportion(v: [Option<&Rat>; 4]) -> Result<LifeAnswer, String> {
     }
     let x = p * q / k;
     Ok(ans("Proportion", read).rat(&x).step("Cross products are equal", format!("x × {} = {} × {}", show(k), show(p), show(q))).step("Divide", format!("x = {} / {} {}", show(&(p * q)), show(k), eq(&x))))
-}
-/// `amount unit for price` pairs.
-fn unit_price(q: &mut Q) -> Out {
-    let cur = q.cur;
-    if !q.has(&["cheaper", "better deal", "better value", "best deal", "unit price", "price per", "cost per", "best value"]) {
-        return None;
-    }
-    // Each offer is one marked price and one amount
-    let n = q.nums();
-    let (prices, sizes): (Vec<usize>, Vec<usize>) = n.iter().partition(|&&i| q.t[i].cur.is_some());
-    if prices.len() != sizes.len() || prices.is_empty() {
-        return None;
-    }
-    q.claim("comparing prices");
-    let unit = q.raw(sizes[0] + 1).to_string();
-    let named = !unit.is_empty() && unit.chars().all(|c| c.is_alphabetic()) && !["for", "at", "is", "or"].contains(&unit.as_str());
-    let same = |u: &str| u.trim_end_matches('s') == unit.trim_end_matches('s');
-    let mut offers = vec![];
-    for (&p, &s) in prices.iter().zip(&sizes) {
-        if named && !same(q.raw(s + 1)) && !q.raw(s + 1).is_empty() && q.raw(s + 1) != "for" {
-            return Some(Err(format!("The amounts use different units ({unit} and {}), so please give both in the same unit", q.raw(s + 1))));
-        }
-        let size = q.val(s);
-        if size <= r(0) {
-            return Some(Err("An amount must be greater than 0".into()));
-        }
-        offers.push((q.val(p), size));
-        q.mark(p, 1);
-        q.mark(s, 1);
-    }
-    if named {
-        let u: Vec<String> = [unit.trim_end_matches('s').to_string(), format!("{}s", unit.trim_end_matches('s')), unit.clone()].into();
-        q.allow(&u.iter().map(|s| s.as_str()).collect::<Vec<_>>());
-    }
-    q.allow(&["cheaper", "better", "best", "deal", "value", "unit", "price", "per", "cost", "or", "and", "pack", "costs", "vs", "one", "buy", "than", "versus"]);
-    let each: Vec<Rat> = offers.iter().map(|(p, s)| p / s).collect();
-    let u = if named { unit.trim_end_matches('s').to_string() } else { "unit".into() };
-    let tell = |x: &Rat| format!("{}{} per {u}", cur.map(String::from).unwrap_or_default(), crate::num::terminating(x, 4).filter(|t| t.len() > 3).unwrap_or_else(|| fixed(x, 4)));
-    let best = each.iter().min()?.clone();
-    let k = each.iter().position(|x| *x == best)?;
-    let read = offers.iter().map(|(p, s)| format!("{} {u} for {}", show(s), money(p, cur))).collect::<Vec<_>>().join(", or ");
-    let mut a = ans("Unit price", read).rat(&best);
-    a = if offers.len() == 1 { a.words(tell(&best)) } else if each.iter().all(|x| *x == best) { a.words(format!("The same: {}", tell(&best))) } else { a.words(format!("{} {u} for {} is cheaper, at {}", show(&offers[k].1), money(&offers[k].0, cur), tell(&best))) };
-    for ((p, s), x) in offers.iter().zip(&each) {
-        a = a.step(format!("{} / {}", show(p), show(s)), tell(x));
-    }
-    Some(Ok(a))
 }
 fn many(noun: &str, n: &Rat) -> String {
     match noun {

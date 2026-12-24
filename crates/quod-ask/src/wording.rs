@@ -549,33 +549,6 @@ fn line_form(t: &str) -> Reply {
     let r = equals(&neat(&add(&mul(&w[0], &x), &mul(&w[1], &y))), &w[2]);
     Some(Ok(Found::new("geometry", read).answer("Standard form", vec![Piece::from(&r)], Grade::EXACT, "Both sides were multiplied and rearranged exactly").value(&r)))
 }
-/// One digit far out in Pi, e or a root
-fn far_digit(t: &str, brain: &mut dyn Brain) -> Reply {
-    try_fit(t, &["(what) (is) (the) * digit|decimal (place|digit) (after) (the) (decimal) (point) of|in (the) (number) *"], |c| {
-        let n: i64 = c[0].trim_end_matches(char::is_alphabetic).parse().ok()?;
-        if c[0].ends_with(|c: char| c.is_ascii_digit()) || n < 1 {
-            return None;
-        }
-        let e = math(c[1].trim_end_matches('?'))?;
-        if e.as_rat().is_some() || !e.variables().is_empty() || !numeric::real(&e).is_some_and(|v| v.abs() < 1e9 && v > 0.0) {
-            return None;
-        }
-        if n > 10_000 {
-            return Some(Err("Quod looks up to 10,000 digits far here".into()));
-        }
-        let v = brain.run(&Expr::call("N", vec![e.clone(), i(n + 20)])).ok()?.to_string();
-        let v = v.split('`').next()?.to_string();
-        let after = v.split_once('.')?.1;
-        // The last digits shown may be rounded
-        if after.len() < n as usize + 5 || !after.bytes().all(|b| b.is_ascii_digit()) {
-            return None;
-        }
-        let k = n as usize;
-        let d = &after[k - 1..k];
-        let around = format!("...{}[{d}]{}...", &after[k.saturating_sub(6)..k - 1], &after[k..k + 5]);
-        Some(Ok(Found::new("numbers", format!("digit {n} after the point of {e}")).answer("Digit", vec![d.into()], Grade::CERTIFIED, "The number was worked out with 20 more digits than needed").as_usual("Digits are counted after the decimal point").steps(vec![Step::new("The digits around it", around)])))
-    })
-}
 /// How many protons, neutrons and electrons
 fn particles(t: &str) -> Reply {
     try_fit(t, &["(how) (many) (number) (of) protons (,) neutrons (,) (and) electrons (does|do|are|has|have) (there) (in|of|for|does) (a|an) (atom) (of) * (atom) (have)", "(how) (many) (number) (of) neutrons (are) (there) (in|does|of) (a|an) (atom) (of) * (atom) (have)", "(how) (many) (number) (of) electrons|protons (are) (there) (in|does|of) (a|an) (atom) (of) * (atom) (have)"], |c| {
@@ -707,7 +680,7 @@ fn program(t: &str) -> Reply {
     Some(Ok(Found::exact("computing", format!("the sum of {f} for {x} = {a}{} to {last}", if d == 1 { String::new() } else { format!(", {}, ...", a + d) }), "Sum", &v, "Every term was added exactly").as_usual(usual)))
 }
 pub fn read(t: &str, brain: &mut dyn Brain) -> Reply {
-    program(t).or_else(|| undefined(t)).or_else(|| rational(t)).or_else(|| bare_angle(t)).or_else(|| fuel(t)).or_else(|| share(t)).or_else(|| several(t, brain)).or_else(|| ranged(t, brain)).or_else(|| beside(t, brain)).or_else(|| line_form(t)).or_else(|| far_digit(t, brain)).or_else(|| servings(t)).or_else(|| third_angle(t)).or_else(|| particles(t)).or_else(|| textbook(t))
+    program(t).or_else(|| undefined(t)).or_else(|| rational(t)).or_else(|| bare_angle(t)).or_else(|| fuel(t)).or_else(|| share(t)).or_else(|| several(t, brain)).or_else(|| ranged(t, brain)).or_else(|| beside(t, brain)).or_else(|| line_form(t)).or_else(|| servings(t)).or_else(|| third_angle(t)).or_else(|| particles(t)).or_else(|| textbook(t))
 }
 
 // ---------- questions without an answer ----------
@@ -718,8 +691,32 @@ pub fn empty(t: &str) -> Option<String> {
     if !fits(&lo, "how|what|where|when|why|can|may (do|can|should|would|does|am) i|you|we (do|find|calculate) (that|this|it)").is_empty() {
         return Some("The question ends before it says what is wanted. Ask for example: how do i solve 3x = 12".into());
     }
+    if !fits(&lo, "(please) plot|draw|sketch|graph|picture|curve|diagram|chart (me) (a|the|something) (plot|graph|picture|curve|function|diagram|chart)").is_empty() {
+        return Some("What should be drawn? Say it behind the word, for example: plot x^2 - 2x".into());
+    }
+    if !fits(&lo, "(the|a|make) (a) table|tables").is_empty() {
+        return Some("A table of what? For example: 7 times table, truth table for p and q, or table of x^2 for x from 1 to 5".into());
+    }
     let c = try_fit(&lo, &["(what) (is) (the) (a) mean|average|median|mode|sum|variance|range|standard-deviation (of) (the) (numbers|data)"], |_| Some(lo.split(' ').find(|w| ["mean", "average", "median", "mode", "sum", "variance", "range", "standard"].contains(&w.trim_end_matches('?')))?.trim_end_matches('?').to_string()))?;
     Some(format!("There are no numbers in this question. Add them, for example: {} of 2, 4, 9", if c == "standard" { "standard deviation" } else { &c }))
+}
+/// Letters that stand for a word: `csv`, `cpu`, `XC`. A formula of letters alone has a sign, a function or a number in it, or
+/// its letters stand apart, or they are x, y, z and t, which nobody takes for a word. Anything else is not multiplied out.
+pub fn no_formula(t: &str) -> Option<String> {
+    let t = t.trim_end_matches(['?', '.', '!']);
+    // "2000w 3h 0.28" is a power, a time and a price, and no product
+    let begins = |w: &str| w.starts_with(|c: char| c.is_ascii_digit());
+    if t.contains(' ') && t.split(' ').all(|w| begins(w) && w.chars().all(|c| c.is_ascii_alphanumeric() || c == '.')) && t.contains(|c: char| c.is_ascii_alphabetic()) {
+        return Some("Several amounts stand side by side, and what is wanted of them is not said. Write * between them for a product, or say it in words, such as cost of 2000 W for 3 h at 0.28 per kWh".into());
+    }
+    if !t.chars().all(|c| c.is_ascii_alphanumeric() || c == ' ') {
+        return None;
+    }
+    let word = |w: &&str| w.len() > 1 && w.chars().all(|c| c.is_ascii_alphabetic()) && !w.contains("pi") && !crate::words::known(w) && !w.chars().all(|c| "xyzt".contains(c));
+    let w = t.split(' ').find(word)?;
+    let e = math(t)?;
+    let factors = e.args_of("Times").is_some() && !e.any(&mut |t| !matches!(t.head_name(), None | Some("Times" | "Power")));
+    factors.then(|| format!("\"{w}\" is not known here. If its letters are factors of a product, write {}", w.chars().map(String::from).collect::<Vec<_>>().join("*")))
 }
 pub fn decline(t: &str) -> Option<String> {
     let lo = t.to_lowercase();
@@ -822,8 +819,6 @@ mod tests {
             ("what fraction is 45 out of 60", "3/4"),
             ("slope intercept form of 2x + 3y = 6", "y = 2 - 2*x/3"),
             ("standard form of y = 2x/3 - 1/2", "4*x - 6*y = 3"),
-            ("100th digit of pi", "9"),
-            ("7th digit of 1/3", "3"),
         ] {
             assert_eq!(say(q), a, "{q}");
         }

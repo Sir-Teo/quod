@@ -56,8 +56,36 @@ pub fn convert(cx: &mut Cx, a: &[Expr]) -> R {
         piece(i.food, u).map_or(d * ml, |p| p.1)
     };
     if ["cup", "tbsp", "tsp"].iter().any(|m| i.how.contains(m)) { cx.note("Spooned, packed or sifted, a cup can differ by a tenth or more") }
-    let x = num(round(i.grams / each, 3));
+    // From spoons to cups the food does not matter: 2 tablespoons are 6 teaspoons, whatever each of them weighs
+    let poured = a[0].as_str().and_then(|t| {
+        let w = words(t);
+        let (n, used) = count(&w)?;
+        Some(n * volume(&stem(w.get(used)?))?.0 / volume(&u.to_ascii_lowercase())?.0)
+    });
+    let x = num(round(poured.unwrap_or(i.grams / each), 3));
     Ok(Out::Done(if u.is_empty() { x } else { unit::quantity(x, u) }))
+}
+
+/// `almonds`: a food of which one piece was weighed, and nothing that is filled into a cup or cut.
+pub fn read_piece(t: &str) -> Option<Expr> {
+    let w = words(t);
+    let plain = !w.is_empty() && count(&w).is_none() && w.iter().all(|w| w != "of" && weight(&stem(w)).is_none() && volume(&stem(w)).is_none()) && into(t).is_none();
+    let one = if plain { meal::read(&format!("1 {t}")).ok()? } else { return None };
+    matches!(&one[..], [i] if !i.open).then(|| Expr::str(t.trim()))
+}
+pub fn is_piece(e: &Expr) -> bool {
+    e.as_str().is_some_and(|t| read_piece(t).is_some())
+}
+pub fn pieces(cx: &mut Cx, a: &[Expr]) -> R {
+    let v = items(cx, &Expr::str(&format!("1 {}", a[0].as_str().unwrap_or(""))))?;
+    let grams = || Some(a[1].args().first()?.as_rat()?.to_f64() * unit::of(&a[1])?.factor.to_f64() * 1000.0);
+    let ([i], Some(g)) = (&v[..], grams().filter(|g| *g > 0.0)) else { return cx.refuse(No::Input, "Name one food and a weight above 0") };
+    cx.note(Say::raw(format!("{}: {} ({})", i.food.name(), i.how, i.food.usda)));
+    let mut s = Source::new("U.S. Department of Agriculture, FoodData Central, SR Legacy, April 2018", format!("{} (food {})", i.food.usda, i.food.id));
+    s.licence = "public domain, CC0 1.0".into();
+    s.retrieved = "2026-12-24".into();
+    cx.source(Arc::new(s));
+    Ok(Out::Done(num(round(g / i.grams, 2))))
 }
 
 /// 1.5 as a cook writes it: 1 1/2.

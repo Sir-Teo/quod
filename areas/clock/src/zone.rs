@@ -1,12 +1,12 @@
 //! Which place keeps which time. The table is made by tools/zones.py from the time zone database of IANA and the towns of
 //! GeoNames; it is read when the first question needs it.
 use crate::day::{date, days, number, weekday, DAY};
-use quod_area::{fold, say, Cx, No, R};
+use quod_area::{fold, pack, say, Pack, Cx, No, R};
 use quod_expr::{Expr, Source};
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
 
-const TEXT: &str = include_str!("zones.txt");
+static TEXT: Pack = pack!("zones.txt");
 /// The table goes from here to the last year; what is later than now follows the rules of today.
 pub const YEARS: std::ops::RangeInclusive<i64> = 2000..=2099;
 #[derive(Clone, Debug, PartialEq)]
@@ -103,7 +103,7 @@ pub fn zones() -> &'static Zones {
             let v = z.places.entry(fold(name).replace(['-', '_'], " ")).or_default();
             rows.iter().for_each(|r| if !v.contains(r) { v.push(*r) });
         };
-        for l in TEXT.lines() {
+        for l in TEXT.text().lines() {
             let f: Vec<&'static str> = l.split('\t').collect();
             match f[..] {
                 ["#edition", e] => z.edition = e,

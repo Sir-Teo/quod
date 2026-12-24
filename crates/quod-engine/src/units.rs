@@ -336,13 +336,17 @@ impl Parser<'_> {
         } else {
             let t = &tables().syms;
             let next = a.unit.as_ref().and_then(|u| NEXT.iter().find(|p| t[p.0][0].f == u.f && t[p.0][0].d == u.d)).map(|p| &t[p.1][0]);
+            if was == "in" && a_year(&decimal(&n.v)) {
+                return Some(Err(year(&decimal(&n.v))));
+            }
             let Some(u) = next else { return Some(Err(format!("I can't tell what the {} after {was} measures. Write its unit, or * for a product", decimal(&n.v)))) };
             note(self.notes, &format!("The {} after {was} is read as {} {}", decimal(&n.v), decimal(&n.v), if u.sym == "in" { "inches".into() } else { format!("{}s", u.long) }));
             Ok(Q { v: &n.v * &u.f, d: u.d, unit: Some(u.clone()), has_unit: true, affine: false })
         };
         Some(b.and_then(|b| {
+            // 2 GB 50 Mbps is a download to somebody, and no product to anybody
             if a.d != b.d {
-                return mul(Ok(a), Ok(b), false, true);
+                return Err("Two amounts stand side by side. Write * between them for a product, or / for a quotient".into());
             }
             match (&a.unit, &b.unit) {
                 (Some(u), Some(w)) if u.f > w.f && !a.affine && !b.affine => Ok(Q { v: &a.v + &b.v, unit: Some(w.clone()), ..a }),
@@ -470,6 +474,7 @@ pub struct Converted {
 /// or a temperature is below absolute zero.
 pub fn convert(v: &Rat, from: &str, to: &str) -> Option<Result<Converted, String>> {
     let mut notes = vec![];
+    let [from, to] = &capital(from.trim(), to.trim(), &mut notes);
     let small = |u: &str| table::SMALL.contains(&u.trim());
     if small(from) && to.trim() == "b" || small(to) && from.trim() == "b" {
         return Some(Err(table::SMALL_OR_BIT.into()));
@@ -492,6 +497,11 @@ pub fn convert(v: &Rat, from: &str, to: &str) -> Option<Result<Converted, String
         return Some(Err(format!("{} {} is below absolute zero, which is {} {}; no temperature is colder", v, from.trim(), decimal(&zero), from.trim())));
     }
     let offset = !ao.is_zero() || !bo.is_zero();
+    // Both countings are in use, and who asks often means the other one
+    let large = |u: &str| ["kilobyte", "megabyte", "gigabyte", "terabyte", "KB", "kB", "MB", "GB", "TB"].contains(&u.trim().trim_end_matches('s'));
+    if let Some(u) = [from.as_str(), to].into_iter().find(|u| large(u)).filter(|_| ![from, to].iter().any(|u| u.contains("bibyte") || u.contains("iB"))) {
+        note(&mut notes, &format!("{} counts in thousands, as the standard has it. Many programs count in steps of 1024 instead and mean the kibibyte (KiB), the mebibyte (MiB) and so on", u.trim()));
+    }
     Some(Ok(Converted { value: &(&si - &bo) / &b, from: from.trim().into(), to: to.trim().into(), factor: &a / &b, offset, notes }))
 }
 fn decimal(r: &Rat) -> String {
@@ -511,6 +521,12 @@ pub struct Calculated {
     /// How the input was read, for the user: informal spellings accepted, which calorie.
     pub notes: Vec<String>,
 }
+fn a_year(t: &str) -> bool {
+    t.len() == 4 && matches!(t.parse(), Ok(1500..=2999))
+}
+fn year(t: &str) -> String {
+    format!("“in {t}” is read as a year, and what is wanted of that year is not understood. If inches are meant, write a unit after {t}")
+}
 /// "60 km in 1.5 h" is a rate, `60 km / 1.5 h`: an "in" between a unit and a number is no inch. None within if there is no
 /// such word, and an error if what follows is no time.
 fn rate(s: &str) -> Option<Result<Option<String>, String>> {
@@ -518,7 +534,7 @@ fn rate(s: &str) -> Option<Result<Option<String>, String>> {
     let Some((k, _)) = s.match_indices(" in ").find(|(k, _)| unit_before(*k) && s[k + 4..].starts_with(|c: char| c.is_ascii_digit())) else { return Some(Ok(None)) };
     let (a, b) = (&s[..k], &s[k + 4..]);
     let of = |t: &str| Some(read(t, &mut vec![])?.0.map_or(ONE, |q| q.d));
-    Some(if of(b)? == T && of(a)? != T { Ok(Some(format!("{a} / {b}"))) } else { Err(format!("I can't tell what “in {b}” means here. Write / for a quotient, * for a product with inches, or a unit after “in”")) })
+    Some(if of(b)? == T && of(a)? != T { Ok(Some(format!("{a} / {b}"))) } else if a_year(b) { Err(year(b)) } else { Err(format!("I can't tell what “in {b}” means here. Write / for a quotient, * for a product with inches, or a unit after “in”")) })
 }
 /// Exact arithmetic on quantities with units: + - * / ^, numbers in decimal or e notation, and an
 /// optional "in <unit>" or "to <unit>" at the end. "5 kg * 3 m/s^2 in N" is 15 N; "60 mph * 2.5 h in
@@ -532,6 +548,12 @@ pub fn calculate(src: &str) -> Option<Result<Calculated, String>> {
     let mut notes = vec![];
     let s = src.trim().trim_end_matches(['?', '.', '=']).trim();
     let s = s.strip_prefix("what is ").or(s.strip_prefix("convert ")).or(s.strip_prefix("calculate ")).unwrap_or(s);
+    let parts = s.find(char::is_alphabetic).and_then(|k| match s[k..].split_whitespace().collect::<Vec<_>>()[..] {
+        [a, to @ ("in" | "to" | "into" | "as"), b] => Some((&s[..k], capital(a, b, &mut notes), to)),
+        _ => None,
+    });
+    let large = parts.map(|(n, [a, b], to)| format!("{n}{a} {to} {b}"));
+    let s = large.as_deref().unwrap_or(s);
     // The last " in " or " to " that is followed by a unit is the target, so "5 in in cm" works.
     let mut split = None;
     for sep in [" in ", " to ", " into ", " as "] {
@@ -543,9 +565,14 @@ pub fn calculate(src: &str) -> Option<Result<Calculated, String>> {
             }
         }
     }
+    // "1 pint ml" is short for "1 pint in ml": nobody multiplies two units of the same kind that have different names
+    let short = s.rsplit_once(' ').filter(|(a, b)| split.is_none() && a.split_once(' ').is_some_and(|(n, u)| Rat::parse(n).is_some() && u != *b && match (unit(u, &mut vec![]), unit(b, &mut vec![])) {
+        (Some(Ok(u)), Some(Ok(b))) => u.2 == b.2 && u.0 != b.0,
+        _ => false,
+    }));
     let (lhs, target) = match split {
         Some((k, n)) => (&s[..k], Some(s[k + n..].trim())),
-        None => (s, None),
+        None => short.map_or((s, None), |(a, b)| (a, Some(b))),
     };
     let rate = match rate(lhs)? {
         Ok(r) => r,
@@ -555,7 +582,8 @@ pub fn calculate(src: &str) -> Option<Result<Calculated, String>> {
         note(&mut notes, &format!("{lhs} is read as {r}"));
     }
     let (q, toks) = read(rate.as_deref().unwrap_or(lhs), &mut notes)?;
-    if !toks.iter().any(|t| matches!(t, Tok::Word(_))) {
+    // "am pm" asks about the clock, and not about attometres
+    if !toks.iter().any(|t| matches!(t, Tok::Word(_))) || toks.len() > 1 && toks.iter().all(|t| matches!(t, Tok::Word(w) if w == "am" || w == "pm")) {
         return None;
     }
     let q = match q {
@@ -605,6 +633,16 @@ pub fn calculate(src: &str) -> Option<Result<Calculated, String>> {
         }
     };
     Some(Ok(Calculated { value, unit, kind: kind(&q.d), si: (si_v, if q.d == ONE { String::new() } else { si_unit(&q.d) }), notes }))
+}
+/// "2 kw in w": one small letter may stand for the large one where the other unit says what is measured.
+fn capital(a: &str, b: &str, notes: &mut Vec<String>) -> [String; 2] {
+    let dim = |u: &str| unit(u, &mut vec![])?.ok().map(|u| u.2);
+    let mut up = |u: &str, like: &str| {
+        let w = Some(u.to_uppercase()).filter(|w| u.len() == 1 && *w != u && dim(u).is_none() && dim(w).is_some() && dim(w) == dim(like))?;
+        note(notes, &format!("{u} was read as {w}; unit symbols are case-sensitive."));
+        Some(w)
+    };
+    [up(a, b).unwrap_or(a.into()), up(b, a).unwrap_or(b.into())]
 }
 fn article(k: &str) -> String {
     if k.starts_with("a ") { k.into() } else if k.starts_with(['a', 'e', 'i', 'o', 'u']) { format!("an {k}") } else { format!("a {k}") }

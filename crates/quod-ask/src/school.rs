@@ -136,12 +136,11 @@ pub fn ambiguous(t: &str, cx: &Context, brain: &mut dyn Brain) -> Reply {
             }
         }
     }
-    if let Some(n) = lo.strip_prefix("times table").or(lo.strip_prefix("multiplication table")).or(if lo == "table" || lo == "tables" { Some("") } else { lo.strip_prefix("table of ").or(lo.strip_prefix("table for ")).filter(|n| whole(n).is_some()) }) {
+    if let Some(n) = lo.strip_prefix("times table").or(lo.strip_prefix("multiplication table")).or(lo.strip_prefix("table of ").or(lo.strip_prefix("table for ")).filter(|n| whole(n).is_some())) {
         let n = n.trim().trim_start_matches("of ").trim_start_matches("for ").trim();
-        let mut f = table(n)?;
-        if lo.starts_with("table") {
-            f = f.as_usual("A table without anything else is read as the multiplication table").or("the periodic table", "elements in period 2").or("a truth table", "truth table for p and q");
-        }
+        return table(n).map(Ok);
+    }
+    if let Some(f) = try_fit(&lo, &["(make) (a|the) multiplication|times table|tables up-to|to|until *", "(make) (a|the) multiplication|times table|tables from 1 to *"], |c| square(whole(c[0]).filter(|n| (1..=30).contains(n))?)) {
         return Some(Ok(f));
     }
     if let Some(f) = try_fit(&lo, &["(the) * times table", "(the) multiplication|times table of|for *"], |c| table(c[0])) {
@@ -158,12 +157,16 @@ pub fn ambiguous(t: &str, cx: &Context, brain: &mut dyn Brain) -> Reply {
     }
     None
 }
+/// All products of the numbers from 1 to n.
+fn square(n: i64) -> Option<Found> {
+    let rows = (1..=n).map(|a| (0..=n).map(|b| if b == 0 { a.to_string() } else { (a * b).to_string() }).collect()).collect();
+    let head: Vec<String> = std::iter::once("×".to_string()).chain((1..=n).map(|k| k.to_string())).collect();
+    let head: Vec<&str> = head.iter().map(String::as_str).collect();
+    Some(Found::new("numbers", format!("multiplication table up to {n}")).answer("Multiplication table", vec![format!("1 to {n}").into()], crate::page::Grade::EXACT, "Exact whole-number arithmetic").table("Multiplication table", &head, rows))
+}
 fn table(n: &str) -> Option<Found> {
     if n.is_empty() {
-        let rows = (1..=10).map(|a| (0..=10).map(|b| if b == 0 { a.to_string() } else { (a * b).to_string() }).collect()).collect();
-        let head: Vec<String> = std::iter::once("×".to_string()).chain((1..=10).map(|k| k.to_string())).collect();
-        let head: Vec<&str> = head.iter().map(String::as_str).collect();
-        return Some(Found::new("numbers", "multiplication table up to 10").answer("Multiplication table", vec!["1 to 10".into()], crate::page::Grade::EXACT, "Exact whole-number arithmetic").table("Multiplication table", &head, rows));
+        return square(10);
     }
     let n = whole(n)?;
     let rows: Vec<Vec<String>> = (1..=12).map(|k| vec![format!("{k} × {n}"), (k * n).to_string()]).collect();

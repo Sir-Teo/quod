@@ -89,6 +89,12 @@ pub fn next_date(cx: &mut Cx, a: &[Expr]) -> R {
     cx.note(match left { 0 => "That is the same day".into(), 1 => "One day from then".into(), _ => say!("{left} days from {d}", left, d = a[1]) });
     done(day(within(cx, n)?))
 }
+pub fn days_until(cx: &mut Cx, a: &[Expr]) -> R {
+    let from = get(&a[1]).0;
+    let Out::Done(next) = next_date(cx, a)? else { return Ok(Out::Same) };
+    cx.note(say!("The next one is on {n}", n = next));
+    done(quantity(Rat::from(get(&next).0 - from), "days"))
+}
 /// `Sunday`, `sun`
 pub fn read_weekday(t: &str) -> Option<Expr> {
     let t = fold(t.trim());

@@ -1,5 +1,5 @@
 //! The table of foods. It is a text in the program, and nobody unpacks it before the first question about food.
-use quod_area::fold;
+use quod_area::{fold, pack, Pack};
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
@@ -25,11 +25,11 @@ pub struct Food {
     line: usize,
 }
 /// Figures and portions of a food: a text of its own, because most questions only want to know whether something is a food.
-/// Not inlined, so that the page can fetch the text later than the names (crates/quod-split).
-#[inline(never)]
+/// The page fetches it for the first question that wants to know more.
+static LINES: Pack = pack!("figures.txt");
 fn amounts(line: usize) -> (&'static str, &'static str) {
     static ALL: OnceLock<Vec<(&str, &str)>> = OnceLock::new();
-    ALL.get_or_init(|| include_str!("figures.txt").lines().filter_map(|l| l.split_once('|')).collect())[line]
+    ALL.get_or_init(|| LINES.text().lines().filter_map(|l| l.split_once('|')).collect())[line]
 }
 impl Food {
     pub fn name(&self) -> &'static str {

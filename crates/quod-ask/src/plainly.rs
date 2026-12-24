@@ -289,6 +289,18 @@ fn shaped_first(t: &str) -> Option<(String, Option<String>)> {
     if bare.len() > 2 && roman(bare) {
         return Some((format!("{bare} as a number"), Some(format!("{bare} is read as a Roman numeral"))));
     }
+    // "2 GB 50 Mbps": so much, on such a line
+    if let [n, u, m, v] = t.split(' ').collect::<Vec<_>>()[..] {
+        if number(n) && number(m) && is(u, &["kb", "mb", "gb", "tb"]) && (is(v, &["kbps", "mbps", "gbps"]) || is(v.strip_suffix("/s").unwrap_or(""), &["kb", "mb", "gb", "kbit", "mbit", "gbit"])) {
+            return Some((format!("download time for {n} {u} at {m} {v}"), None));
+        }
+    }
+    // The page of a solved inequality has the number line
+    for p in ["(draw|show|plot|graph) (a|the|on) (a|the) number line (of|for|with|showing) *", "(draw|show|plot|graph) * on a|the number line"] {
+        if let Some(c) = fits(t, p).first().map(|c| c[0]).filter(|c| c.contains(['<', '>', '≤', '≥'])) {
+            return Some((format!("solve {c}"), None));
+        }
+    }
     // Whoever asks what a Roman numeral is in Roman numerals wants to know its value
     if let Some(n) = fits(t, "(what) (is) * in|as|to roman (numerals|numeral|numbers|number)").first().map(|c| c[0]).filter(|n| n.chars().all(|c| "MDCLXVI".contains(c))) {
         return Some((format!("{n} as a number"), None));
@@ -496,8 +508,9 @@ fn given(t0: &str) -> Option<(String, Option<String>)> {
 
 /// Other wordings of the question, the nearest first.
 pub fn others(t: &str) -> Vec<String> {
-    // Whether a coin is fair is no other wording of how likely its flips are
-    if t.len() > 300 || t.contains('\n') || has_word(t, &["fair", "biased", "loaded"]) && has_word(t, &["is", "was"]) {
+    // Whether a coin is fair is no other wording of how likely its flips are, who shares with whom hangs on the order, and what something
+    // means is no mean
+    if t.len() > 300 || t.ends_with(" mean") && has_word(t, &["does", "do", "did"]) || has_word(t, &["split", "share", "shared", "divide", "divided"]) && has_word(t, &["between", "among"]) || t.contains('\n') || has_word(t, &["fair", "biased", "loaded"]) && has_word(t, &["is", "was"]) {
         return vec![];
     }
     let mut out: Vec<String> = vec![];
@@ -584,7 +597,7 @@ mod tests {
             ("80 kg + 10%", "80 kg * 1.1"), ("80 kg minus 5%", "80 kg * 0.95"), ("60 km in 45 min", "60 km / 45 min in km/h"), ("2 ft * 3 ft", "2 ft * 3 ft in ft^2"), ("50 mph * 30 min", "50 mph * 30 min in mi"), ("2 kW * 3 h", "2 kW * 3 h in kWh"),
             ("F=ma m=5 a=2", "solve F = (5)*(2) for F"), ("c1v1 = c2v2 c1 = 2 v1 = 50 c2 = 0.5", "solve (2)*(50) = (0.5)*v2 for v2"), ("V = IR, I = 2, R = 5", "solve V = (2)*(5) for V"), ("quadratic formula a=1 b=-5 c=6", "solve (1)x^2 + (-5)x + (6) = 0"),
             ("sort 1.5, 1,25, 1.05", "sort 1.5, 1, 25, 1.05"), ("mean of 1,5, 2,5", "mean of 1, 5, 2, 5"), ("mean of 1,5; 2,5", "mean of 1.5; 2.5"), ("1500 sq ft in m2", "1500 sq ft in m^2"), ("add 2 h 50 to 9:20", "add 2 h 50 min to 9:20"),
-            ("largest number in 1,234, 999, 12", "largest number in 1234, 999, 12"), ("9:15 - 17:45", "9:15 to 17:45"), ("3,5 km in miles", "3.5 km in miles"), ("2,5% of 80", "2.5% of 80"), ("count words: the cat sat", "how many words are in \"the cat sat\""), ("count words in this text: one two", "how many words are in \"one two\""), ("what is IC in roman numerals", "IC as a number"), ("what is MCMXC", "MCMXC as a number"), ("absolute value of 3 + 4i", "modulus of 3 + 4i"), ("min 4, -2, 0", "minimum of 4, -2, 0"), ("0.35 in simplest form", "0.35 as a fraction"),
+            ("largest number in 1,234, 999, 12", "largest number in 1234, 999, 12"), ("9:15 - 17:45", "9:15 to 17:45"), ("3,5 km in miles", "3.5 km in miles"), ("2,5% of 80", "2.5% of 80"), ("count words: the cat sat", "how many words are in \"the cat sat\""), ("count words in this text: one two", "how many words are in \"one two\""), ("what is IC in roman numerals", "IC as a number"), ("what is MCMXC", "MCMXC as a number"), ("absolute value of 3 + 4i", "modulus of 3 + 4i"), ("min 4, -2, 0", "minimum of 4, -2, 0"), ("0.35 in simplest form", "0.35 as a fraction"), ("number line x > 3", "solve x > 3"), ("2 GB 50 Mbps", "download time for 2 GB at 50 Mbps"), ("show -1 <= x < 4 on a number line", "solve -1 <= x < 4"),
         ] {
             assert_eq!(turned(a).map(|x| x.0).as_deref(), Some(b), "{a}");
         }

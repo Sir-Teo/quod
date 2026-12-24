@@ -198,6 +198,10 @@ fn first(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Asked,
     }
     // Understood and not answered, or not as well: perhaps the older readers can.
     let old = quod_ask::open(whole, cx, brain);
+    // LA is a town and AC a current before they are lanthanum and actinium, which are written La and Ac
+    if leads[0] == "elements" && old.page.problem.is_some() && matches!(*text.trim().as_bytes(), [a, b] if a.is_ascii_uppercase() == b.is_ascii_uppercase()) {
+        return (old, By::Before);
+    }
     let mine = show(s, &p);
     // The reason that says more is shown, if both have none but a reason.
     let says = |p: &Page| p.problem.as_ref().map_or(String::new(), |p| p.message.clone());
@@ -253,6 +257,9 @@ fn respelt(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> Optio
         return None;
     }
     let words: Vec<(String, String)> = slips.into_iter().filter_map(|(w, v, _)| Some((w, v.into_iter().next()?))).collect();
+    if quod_ask::doubtful(text, &words) {
+        return None;
+    }
     let t = words.iter().fold(text.to_string(), |t, (w, v)| t.replace(w, v));
     let (mut a, by) = first(s, &t, cx, brain);
     if a.page.answer.is_none() {

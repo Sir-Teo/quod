@@ -266,7 +266,7 @@ fn amount(t: &str) -> Option<Expr> {
     let (n, thing) = low.split_once(' ').unwrap_or((&low, ""));
     let n = exact(n).or_else(|| COUNT.iter().position(|c| *c == n).map(|k| Expr::from(k as i64 + 1))).filter(positive)?;
     // A word after the number is a thing that is counted, and not a unit that was misspelt
-    let word = thing.len() > 2 && unit::unit(thing.split(' ').next()?).is_none() && thing.chars().all(|c| c.is_alphabetic() || c == ' ') && thing.split(' ').count() < 3;
+    let word = thing.len() > 2 && !thing.starts_with("which") && !thing.starts_with("what") && unit::unit(thing.split(' ').next()?).is_none() && thing.chars().all(|c| c.is_alphabetic() || c == ' ') && thing.split(' ').count() < 3;
     (thing.is_empty() || word).then_some(n)
 }
 /// `750 g for 3.20`, `3.20 for 750 g`, `6 at 2.50`, `750 g 3.20`: `{amount, price}`

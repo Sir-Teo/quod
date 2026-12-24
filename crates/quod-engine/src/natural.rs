@@ -752,7 +752,11 @@ pub fn interpret(src: &str) -> Res {
         if let Some(p) = prose {
             return Err(topic(&src).unwrap_or(format!("I don't know what “{}” means here", p[0])));
         }
-        return parse(&src).map_err(|e| e.msg).and_then(|e| rewrite(&e, false)).map(Request::Math);
+        let e = parse(&src).map_err(|e| e.msg)?;
+        if let Some(w) = ["and", "or", "of", "the", "is"].iter().find(|w| e.any(&mut |t| t.is_sym(w))) {
+            return Err(format!("I don't know what “{w}” means here. Type the calculation without words around it"));
+        }
+        return rewrite(&e, false).map(Request::Math);
     }
     let t = courtesy(&src);
     if t.is_empty() {

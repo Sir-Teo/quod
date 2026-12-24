@@ -222,6 +222,10 @@ pub fn bases(t: &str) -> Option<Found> {
             return Some(make(from_base(a, b)?, b, to, a));
         }
         if to == 10 {
+            // Nobody asks for the decimal form of a decimal number
+            if lo.len() > 3 && lo.bytes().all(|b| b == b'0' || b == b'1') {
+                return Some(make(from_base(&lo, 2)?, 2, 10, c[0]).as_usual("Read as binary, because it has only the digits 0 and 1"));
+            }
             // "1/7 in decimal" is a question about fractions; letters can only be hexadecimal
             return if lo.chars().all(|c| c.is_ascii_hexdigit()) && lo.chars().any(|c| c.is_ascii_alphabetic()) { Some(make(from_base(&lo, 16)?, 16, 10, c[0]).as_usual("Read as hexadecimal because of the letters")) } else { None };
         }

@@ -311,7 +311,11 @@ pub fn from_kernel(a: reply::Reply, area: &'static str, text: Option<&str>) -> F
     for p in a.printed {
         f = f.note(format!("Printed: {p}"));
     }
-    f
+    // Where an inequality holds is seen best on the line
+    match f.answer.as_ref().and_then(|a| crate::study::number_line(a.value.as_ref()?)).filter(|_| input.as_ref().is_some_and(|e| e.head_name() == Some("Reduce"))) {
+        Some(l) => f.card("number-line", "On the number line", l),
+        None => f,
+    }
 }
 /// An expression that is already understood.
 pub fn expression(e: &Expr, brain: &mut dyn Brain) -> Result<Found, String> {

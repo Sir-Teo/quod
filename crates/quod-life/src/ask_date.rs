@@ -5,7 +5,7 @@ use crate::text::{duration, span_unit, Clock, Span, When, Q, NO_TODAY};
 use crate::{Intent, LifeAnswer, Out, Value};
 use quod_num::Rat;
 
-pub(crate) const INTENTS: &[Intent] = &[moon, clock_style, leap, tally, trip, latest_start, age, thirteenth, week, clock_range, clock_shift, between, shift, day_counts, today, when, weekday, span_sum, span_convert];
+pub(crate) const INTENTS: &[Intent] = &[leap, tally, trip, latest_start, age, week, clock_range, clock_shift, between, shift, day_counts, today, when, weekday, span_sum, span_convert];
 const CALENDAR: &str = "Uses today's Gregorian calendar for every year, even before it was adopted";
 
 fn ans(title: &str, read: impl Into<String>) -> LifeAnswer {
@@ -77,14 +77,6 @@ fn weekday_note(q: &mut Q, w: &When, d: Date) {
             q.notes.push(format!("“Next {}” was read as the first one after today, {d}; some people mean the one after that, {e}", WEEKDAYS[*k]));
         }
     }
-}
-fn moon(q: &mut Q) -> Out {
-    let name = MOON_DAYS.iter().find(|m| q.find(m).is_some())?;
-    if !(q.has(&["until", "when", "till", "date", "day", "days", "weeks", "long"]) || q.len() < 4) {
-        return None;
-    }
-    q.mark(0, q.len());
-    Some(Err(format!("The date of {} follows the Moon or a local announcement, and I carry no table for it, so I won't guess", name.split(' ').map(|w| w[..1].to_uppercase() + &w[1..]).collect::<Vec<_>>().join(" "))))
 }
 
 // ---------- calendars ----------
@@ -193,14 +185,19 @@ fn age(q: &mut Q) -> Out {
         if born > on {
             return Err(format!("{born} is after {on}, so there is no age yet"));
         }
-        let (y, m, d) = born.until(on);
+        let (mut y, mut m, mut d) = born.until(on);
+        // In a year without the day the birthday is 1 March, as the area of dates has it too
+        let leapling = (born.month(), born.day()) == (2, 29);
+        if leapling && m == 0 && !crate::date::is_leap(on.year()) {
+            if (on.month(), on.day()) == (2, 28) { (y, m, d) = (y - 1, 11, 30) } else { d -= 1 }
+        }
         let a = ans("Age", format!("the age on {on} of someone born on {born}"));
         let n = on.number() - born.number();
         let a = if in_days { a.rat(&r(n)).words(format!("{} old", count(n, "day"))) } else { a.rat(&r(y)).words(format!("{} old", count(y, "year"))) };
         let mut a = a.step("Full years, then full months, then days", format!("{}, {}, {}", count(y, "year"), count(m, "month"), count(d, "day"))).step("In days", count(on.number() - born.number(), "day"));
         a.notes.push(format!("Born on a {}", born.weekday_name()));
-        if (born.month(), born.day()) == (2, 29) {
-            a.notes.push("Someone born on 29 February is counted here as turning a year older on 28 February in years without a leap day; some countries use 1 March".into());
+        if leapling {
+            a.notes.push("Born on 29 February: in years without this day the birthday is counted on 1 March, as the laws of England and Germany do. Some others, such as that of New Zealand, take 28 February".into());
         }
         Ok(calendar(a, &[born]))
     })())
@@ -253,25 +250,6 @@ fn tally(q: &mut Q) -> Out {
         Ok(if kind == 'w' { x.note("Public holidays are counted, because they differ from place to place") } else { x })
     })())
 }
-/// "13:00 in 12 hour time", "5 pm in 24 hour time"
-fn clock_style(q: &mut Q) -> Out {
-    let to12 = q.takes(&["12 hour time", "12 hour clock", "12 hour format", "am pm", "am or pm"]);
-    let to24 = q.takes(&["24 hour time", "24 hour clock", "24 hour format", "military time", "24 hours time"]);
-    if to12 == to24 {
-        return None;
-    }
-    let (i, c) = (0..q.len()).find_map(|i| q.clock_at(i).map(|c| (i, c)))?;
-    q.mark(i, c.2);
-    q.allow(&["convert", "change", "write", "into", "time"]);
-    if c.1 == Clock::Bare && to24 {
-        return Some(Err("I need am or pm to write this in 24-hour time".into()));
-    }
-    q.claim("writing a time of day another way");
-    let kind = if to12 { Clock::Said } else { Clock::Day24 };
-    let mut a = ans("Time of day", format!("{} in {}-hour time", clock(c.0, c.1), if to12 { 12 } else { 24 })).words(clock(c.0, kind));
-    a.value = Value::Clock { seconds: c.0.rem_euclid(86400), day: 0 };
-    Some(Ok(a))
-}
 /// "a train leaves at 9:15 am and arrives at 1:45 pm, how long is the trip"
 fn trip(q: &mut Q) -> Out {
     let leave = (0..q.len()).find(|&i| matches!(q.raw(i), "leaves" | "leave" | "departs" | "depart" | "left" | "starts" | "start" | "started" | "begins"))?;
@@ -313,29 +291,6 @@ fn latest_start(q: &mut Q) -> Out {
     a.value = Value::Clock { seconds: t.rem_euclid(86400), day: t.div_euclid(86400) };
     if t < 0 { a = a.note("On the day before"); }
     Some(Ok(a.note("Leaves no time to spare")))
-}
-fn thirteenth(q: &mut Q) -> Out {
-    let next = q.takes(&["next friday the 13", "next friday 13"]);
-    if !(next || q.takes(&["friday the 13", "friday the 13ths", "fridays the 13", "friday 13"])) {
-        return None;
-    }
-    q.claim("a question about Friday the 13th");
-    q.allow(&["s", "occur", "happen", "fall", "date", "next"]);
-    let hits = |y: i32| (1..=12u8).filter_map(|m| Date::new(y, m, 13).ok()).filter(|d| d.weekday() == 4).collect::<Vec<_>>();
-    let y = year_num(q).map(good_year).or_else(|| this_year(q));
-    Some((|| match y {
-        Some(y) => {
-            let y = y?;
-            let v = hits(y);
-            let a = whole(ans("Friday the 13th", format!("the Fridays that fall on the 13th in {y}")), v.len() as i64, "Friday the 13th");
-            Ok(a.words(crate::num::join(&v.iter().map(|d| d.to_string()).collect::<Vec<_>>())).note(format!("{} in {y}; every year has between one and three", v.len())))
-        }
-        None => {
-            let t = need(q.today)?;
-            let d = (t.year()..t.year() + 2).flat_map(hits).find(|d| *d >= t).ok_or("That is past the year 9999")?;
-            Ok(dated(ans("Next Friday the 13th", format!("the first Friday the 13th on or after {t}")), d).note(format!("That is {} away", count(d.number() - t.number(), "day"))))
-        }
-    })())
 }
 fn week(q: &mut Q) -> Out {
     if !q.takes(&["iso week number", "iso week", "week number", "calendar week", "what week of the year", "which week of the year", "week of the year", "week of year", "what week", "which week"]) {

@@ -7,6 +7,7 @@
 //! Behind it stands what happens on a weekend: `~` the nearest working day, `+` the Monday after it, `*` two days later.
 use crate::calendar;
 use crate::day::{date, days, number, weekday};
+use quod_expr::Expr;
 
 /// Easter Sunday of the western churches (Meeus, Astronomical Algorithms, chapter 8).
 pub fn easter(y: i64) -> i64 {
@@ -187,6 +188,15 @@ pub const FEASTS: &[Feast] = &[
 ];
 /// Days that are left to local calendars and announcements: no date is given here.
 pub const LOCAL: &[&str] = &["holi", "vesak", "navratri", "dussehra", "raksha bandhan", "ganesh chaturthi"];
+/// `christmas`, `the ramadan`: also one of which there is no table, to say so.
+pub fn read(t: &str) -> Option<Expr> {
+    let t = quod_area::fold(t.trim()).replace('\u{2019}', "'");
+    let t = t.strip_prefix("the ").unwrap_or(&t);
+    (find(t).is_some() || LOCAL.contains(&t)).then(|| Expr::str(t))
+}
+pub fn is_feast(e: &Expr) -> bool {
+    e.as_str().is_some_and(|t| read(t).is_some())
+}
 pub fn find(name: &str) -> Option<&'static Feast> {
     let name = quod_area::fold(name).replace('\u{2019}', "'");
     let name = name.strip_prefix("the ").unwrap_or(&name);

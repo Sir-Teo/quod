@@ -46,6 +46,8 @@ how many tablespoons in a stick of butter	FoodMeasure["a stick of butter", "tbsp
 250 ml milk in grams	FoodMeasure["250 ml milk", "g"]	
 weight of a clove of garlic	FoodMeasure["a clove of garlic", "g"]	
 500 g flour in cups	FoodMeasure["500 g flour", "cup"]	
+how many almonds is 30 g	CountFood["almonds", Quantity[30, "g"]]	
+how many eggs weigh 1 kg	CountFood["eggs", Quantity[1, "kg"]]	
 recipe for 4 to 6 people: 300 g flour, 2 eggs	ScaleRecipe["300 g flour, 2 eggs", 4, 6]	
 scale the recipe from 4 to 10 servings: 1 cup milk, 1/2 tsp salt, pepper	ScaleRecipe["1 cup milk, 1/2 tsp salt, pepper", 4, 10]	
 double the recipe: 300 g flour, 2 eggs, 250 ml milk	MultiplyRecipe["300 g flour, 2 eggs, 250 ml milk", 2]	

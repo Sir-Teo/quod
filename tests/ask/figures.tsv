@@ -60,5 +60,32 @@ elastic collision 2 kg and 3 kg	declines
 longest word in fig, apple, melon	has	{apple, melon}
 3 cups of flour in grams	has	375 g
 how many calories in an apple	has	95 kcal
+what is 13:00 in 12 hour time	has	1:00 pm
+write 9:05 pm in 24 hour format	has	21:05
+when is the next friday the 13th	has	13 August 2027
+how many friday the 13ths are there in 2026	has	13 November 2026
+days until ramadan	has	47 days
+days until hanukkah	has	367 days
+days until diwali	has	310 days
+100th digit of pi	text	9
+1010 in decimal	text	10
+which is cheaper $3 for 4 or $5 for 7	has	7 for $5
+which is cheaper 6 eggs for 1.50 or 10 eggs for 2.30	has	10 eggs for 2.30
+500 g for £2 or 1.2 kg for £4.50 better value	has	1.2 kg for £4.50
+is 6 for 3 or 10 for 4.5 which is cheaper	has	10 for 4.50
+how many almonds is 30 g	has	25
+1920x1080 image with 24 bit colour, how many bytes	has	6220800 B
+2/3 2dp	text	0.67
+2 kw in w	has	2000 W
+base64 of Hello, World!	has	SGVsbG8sIFdvcmxkIQ==
+what does 100 dollars in 1950 mean	declines	
+100 in 1950	declines	
+exchange rate in 2010	declines	
+how much does a cup of honey weigh	has	339 g
+2 tablespoons of sugar in teaspoons	has	6 tsp
+weight of 70 kg on mars	has	260 N
+weight on the moon of a 60 kg person	has	97.2 N
+if i weigh 70 kg on earth what do i weigh on mars	has	26.5 kg
+what is the 50th digit after the decimal point of pi	text	0
 calories in a banana	has	105 kcal
 how much protein is in an egg	has	6.28 g
