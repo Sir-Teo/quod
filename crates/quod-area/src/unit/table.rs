@@ -56,7 +56,10 @@ pub const UNITS: &[(&str, &str, &str, &str, &str)] = &[
     // Temperatures on a scale with a 0 of their own
     ("°C degC", "celsius", "1", "K", ""), ("°F degF", "fahrenheit", "5/9", "K", ""),
     // Data, parts
-    ("bit b", "bit", "1", "bit", DATA), ("B", "byte", "8", "bit", DATA), ("KB", "", "8000", "bit", ""), ("%", "percent", "1/100", "", ""), ("ppm", "", "1/1000000", "", ""), ("ppb", "", "1/1000000000", "", ""),
+    ("bit b", "bit", "1", "bit", DATA), ("B", "byte", "8", "bit", DATA), ("KB", "", "8000", "bit", ""), ("bps", "", "1", "bit s-1", DATA),
+    // As people type them: nobody has a thousandth of a bit
+    ("mb", "", "8000000", "bit", ""), ("gb", "", "8000000000", "bit", ""), ("tb", "", "8000000000000", "bit", ""), ("mbit", "", "1000000", "bit", ""), ("gbit", "", "1000000000", "bit", ""), ("mbps", "", "1000000", "bit s-1", ""), ("gbps", "", "1000000000", "bit s-1", ""),
+    ("%", "percent", "1/100", "", ""), ("ppm", "", "1/1000000", "", ""), ("ppb", "", "1/1000000000", "", ""),
     // Some amount of whatever currency the arguments are in, and what people write without saying whose dollars they mean
     ("XXX", "", "1", "money", ""), ("$", "", "1", "money", ""),
 ];
