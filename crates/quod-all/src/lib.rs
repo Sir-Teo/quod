@@ -2,6 +2,7 @@
 #![forbid(unsafe_code)]
 include!(concat!(env!("OUT_DIR"), "/areas.rs"));
 pub mod door;
+pub mod everyday;
 pub mod frozen;
 pub mod lock;
 pub mod names;

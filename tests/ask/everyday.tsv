@@ -1,0 +1,1339 @@
+# What people ask an answer engine and a school calculator, in our own words: `quod-all everyday` counts how much of it is
+# answered. A subject has as many questions as fits how often it is asked. The truths were worked out with SymPy and mpmath
+# or by hand, never copied from Quod.
+#
+# A line `## numerals` names the area that the questions below it belong to. Questions of an area that is still to come stay
+# here, so that the count is honest. Behind the question stands what the answer has to say:
+#   12 & 5          both; a || b is either. Every digit that is shown has to be right, and a unit behind a number too
+#   ~40 m           about so much: 5 % off is right, because sources differ; million and billion may be written out or not
+#   picture, steps  the page has a picture, or a working
+#   refuse          nobody can answer it here: live data, nonsense, advice that could hurt. Right is a sentence that says so
+# Today is Thursday, 31 December 2026, noon in London.
+## school
+3/4 + 5/6	19/12
+three quarters plus a half	5/4
+17 times 24	408
+what is 17 x 24	408
+whats 12*12	144
+144 divided by 12	12
+1000 - 387	613
+2/7 as a decimal	0.285714
+what's 5/8 as a decimal?	0.625
+0.375 as a fraction	3/8
+0.35 in simplest form	7/20
+simplify 18/24	3/4
+half of 3/4	3/8
+2 1/2 + 1 3/4	17/4 || 4.25
+7 - 2 * 3	1
+(3 + 4) * 5	35
+2^10	1024
+two to the power of ten	1024
+5 squared	25
+4 cubed	64
+square root of 144	12
+sqrt(50)	5*2^(1/2) || 5*Sqrt[2] || 5 sqrt(2) || 7.07
+squareroot of 81	9
+cube root of 27	3
+-3 squared	9 || -9
+20 - 3^2	11
+1,250 + 3,400	4650
+which is bigger 3/8 or 2/5	2/5
+which is larger, 0.7 or 0.65	0.7
+order 1/2, 0.6, 3/8 from smallest to largest	3/8 & 1/2 & 0.6 || 3/8 & 1/2 & 3/5 || 0.375 & 0.5 & 0.6
+average of 80 and 95	87.5 || 175/2
+long division 845 / 7	120 & 5
+845 divided by 7 with remainder	120 & 5
+how many times does 7 go into 91	13
+what is 15% of 240	36
+15 percent of 240	36
+20% of 85	17
+what's 7.5% of 1200	90
+30 is what percent of 48	62.5
+what percentage is 18 out of 60	30
+45 out of 60 as a percent	75
+12 of 80 in percent	15
+from 80 to 92 percent change	15
+percentage increase from 50 to 65	30
+percent decrease from 200 to 150	25 || -25
+25% off 80	60
+80 minus 25%	60
+200 + 10%	220
+price after 30% discount on 49.90	34.93
+what number is 20% of if 20% is 12	60
+12 is 20% of what	60
+increase 250 by 8%	270
+convert 0.07 to a percentage	7
+3/8 as a percentage	37.5
+solve x^2 - 5x + 6 = 0	2 & 3
+x^2 - 5x + 6 = 0	2 & 3
+2x + 3 = 11	4
+solve for x: 2x + 3 = 11	4
+solve 3(x - 2) = 9	5
+5x - 7 = 3x + 9	8
+what is x if 4x = 36	9
+find x when x/5 = 12	60
+x + y = 10, x - y = 2	6 & 4
+solve x+y=10 and x-y=2	6 & 4
+solve the system 2x + y = 7, x - y = 2	3 & 1
+2x^2 = 50	5 & -5
+x^2 = -4	2*I || 2 i || no real || I*2
+roots of x^2 - 4x - 5	5 & -1
+quadratic formula a=1 b=-3 c=2	1 & 2
+solve x^3 = 27	3
+solve |x - 3| = 5	8 & -2
+solve 2^x = 32	5
+log(x) = 2	100 || 7.389 || E^2
+solve x^2 < 9	-3 & 3
+2x + 5 > 11	x > 3
+|x - 3| > 5	-2 & 8
+solve the inequality 3 - x <= 1	x >= 2 || 2 <= x
+factor x^3 - 1	x - 1 & x^2 + x + 1 || -1 + x & 1 + x + x^2
+factorise x^2 + 5x + 6	x + 2 & x + 3
+factor 6x^2 + x - 2	2*x - 1 & 3*x + 2
+expand (a+b)^3	a^3 & 3*a^2*b & 3*a*b^2 & b^3
+expand (x + 2)(x - 5)	x^2 - 3*x - 10
+multiply out (2x-1)^2	4*x^2 - 4*x + 1
+divide x^3 + 2x - 1 by x - 1	x^2 + x + 3 & 2
+degree of x^4 - 3x + 1	4
+collect like terms 3a + 5b - a + 2b	2*a + 7*b
+simplify (x^2 - 1)/(x - 1)	x + 1
+simplify 6x^2/(2x)	3*x
+combine 1/x + 1/y	x + y & x*y
+partial fractions 1/(x^2 - 1)	1/2 & x - 1 & x + 1 || 1/(2*(x - 1)) - 1/(2*(x + 1))
+rationalize 1/sqrt(2)	2^(1/2)/2 || Sqrt[2]/2 || sqrt(2)/2
+complete the square x^2 + 6x + 1	(x + 3)^2 - 8
+domain of sqrt(x - 2)	x >= 2
+domain of 1/(x - 5)	5
+range of x^2 - 4x	-4
+is x^3 + x odd or even	odd
+inverse of f(x) = 2x + 3	(x - 3)/2 || x/2 - 3/2
+f(x) = x^2 + 1, f(3)	10
+evaluate 3x^2 - 2 for x = 4	46
+if a = 3 and b = 4 what is a^2 + b^2	25
+limit of sin(x)/x as x approaches 0	1
+limit of (1 + 1/n)^n as n goes to infinity	E || 2.71828
+lim x->0 (1 - cos x)/x^2	1/2
+limit from the left of 1/x at 0	-Infinity || -∞ || minus infinity
+what does 1/x go to when x gets very large	0
+derivative of x^2	2*x
+differentiate x^2 sin x	x^2*Cos[x] || x^2*cos(x) || x^2 cos & 2
+derivative of ln x	1/x
+d/dx e^(3x)	3*E^(3*x) || 3*e^(3*x) || 3 e^(3 x)
+second derivative of x^4	12*x^2
+what is the derivative of tan x	Sec[x]^2 || Cos[x]^(-2) || 1/Cos[x]^2 || sec(x)^2 || 1/cos(x)^2 || tan(x)^2
+dy/dx if x^2 + y^2 = 1	-x/y || -(x/y)
+slope of x^2 at x = 3	6
+f(x) = 3x^2 + 2x, f'(1)	8
+integrate x^2	x^3/3
+integral of 1/x from 1 to 3	Log[3] || log(3) || ln(3) || ln 3 || 1.0986
+integral of cos x	Sin[x] || sin(x)
+area under x^2 from 0 to 3	9
+area between x^2 and x	1/6
+antiderivative of e^x	E^x || e^x
+tangent line to x^3 at x = 2	12*x - 16
+minimum of x^2 - 4x + 1	-3
+where is x^2 - 4x + 1 smallest	2
+max of 6x - x^2	9
+turning points of x^3 - 3x	1 & -1
+arc length of x^2 from 0 to 1	1.4789
+volume when y = x is rotated about the x axis from 0 to 3	9*Pi || 28.27 || 9 Pi || 9π
+sum of 1/n^2	Pi^2/6 || 1.6449
+sum of the first 100 numbers	5050
+add the numbers from 1 to 50	1275
+sum of k^2 from 1 to 10	385
+1 + 2 + 4 + 8 + ... + 1024	2047
+2, 5, 8, 11 next term	14
+what comes next 3, 6, 12, 24	48
+nth term of 5, 9, 13, 17	4*n + 1
+20th term of 3, 7, 11, 15	79
+does the sum of 1/n converge	diverge || no
+taylor series of cos x	1 & x^2/2 & x^4/24
+maclaurin series for e^x	1 & x & x^2/2
+is 7919 prime	yes || True
+is 91 a prime number	no & 7 & 13 || False || No
+prime factors of 360	2^3 & 3^2 & 5
+factors of 24	1 & 2 & 3 & 4 & 6 & 8 & 12 & 24
+gcd of 84 and 126	42
+greatest common factor of 18 and 27	9
+hcf of 24 and 60	12
+lcm of 4 and 6	12
+lowest common multiple of 8 and 12	24
+primes up to 30	2 & 3 & 5 & 7 & 11 & 13 & 17 & 19 & 23 & 29
+is 84 divisible by 7	yes || True
+next prime after 100	101
+factor 1234567	127 & 9721
+100 mod 7	2
+remainder of 100 divided by 7	2
+10 choose 3	120
+5!	120
+how many ways can 5 people sit in a row	120
+how many ways to pick 3 out of 10	120
+permutations of MISSISSIPPI	34650
+arrangements of the word BANANA	60
+how many different 4 digit pins are there	10000
+combinations of 6 from 49	13983816
+inverse of {{1,2},{3,4}}	{-2, 1} & {3/2, -1/2} || {{-2, 1}, {3/2, -1/2}}
+determinant of {{2,1},{5,3}}	1
+matrix {{1,2},{3,4}} times {{0,1},{1,0}}	{{2, 1}, {4, 3}}
+eigenvalues of {{2,0},{0,3}}	2 & 3
+transpose of {{1,2},{3,4}}	{{1, 3}, {2, 4}}
+rank of {{1,2},{2,4}}	1
+cross product of (1,2,3) and (4,5,6)	-3 & 6 & -3
+dot product of (1,2,3) and (4,5,6)	32
+length of the vector (3,4)	5
+angle between (1,0) and (1,1)	45 || Pi/4
+show the steps for integrating x e^x	steps
+solve x^2 + 4x + 1 = 0 by completing the square	steps
+show me the working for 2x + 5 = 17	steps & 6
+sin 30 degrees	1/2 || 0.5
+cos(60)	1/2 || 0.5 || -0.9524
+tan 45°	1
+what angle has sine 0.5	30 || Pi/6
+arcsin 0.5 in degrees	30
+180 degrees in radians	Pi || 3.14159 || π
+pi/3 radians in degrees	60
+log base 2 of 8	3
+log of 1000	3 || 6.9077
+ln(e^5)	5
+e^2	7.389
+100 digits of pi	3.14159265358979323846
+50 digits of e	2.71828182845904523536
+what is the golden ratio	1.618
+(3+4i)^2	-7 & 24 || 24*I - 7
+polar form of 1 + i	1.414 & 45 || Sqrt[2] & Pi/4 || 2^(1/2) & Pi/4
+absolute value of 3 + 4i	5
+absolute value of -7	7
+sqaure root of 169	13
+derivitive of x^3	3*x^2
+intergral of 2x	x^2
+solve x² − 5x + 6 = 0	2 & 3
+slove 4x - 8 = 0	2
+precent of 30 out of 120	25
+can you tell me what 15% of 60 is	9
+how do i solve x^2 = 49	7 & -7
+could you please work out 23 * 19	437
+I need the derivative of 5x^3	15*x^2
+hey what is 9 times 7	63
+what do you get when you multiply 13 by 13	169
+what is the sum of 17, 28 and 45	90
+add 12, 15, 18	45
+product of 6 and 9	54
+difference between 100 and 37	63
+subtract 18 from 50	32
+divide 96 by 8	12
+double 175	350
+a third of 90	30
+two thirds of 60	40
+three fifths of 45	27
+## numerals
+1984 in roman numerals	MCMLXXXIV
+2024 to roman	MMXXIV
+what is MCMXC	1990
+what number is XIV	14
+MMXXVI in numbers	2026
+roman numeral for 49	XLIX
+write 1250000 in words	one million two hundred fifty thousand || one million two hundred and fifty thousand
+how do you spell 342	three hundred forty-two || three hundred and forty-two
+1,234,567 in words	one million two hundred thirty-four thousand five hundred sixty-seven || one million two hundred and thirty-four thousand five hundred and sixty-seven
+twenty-five in digits	25
+255 in hex	FF
+255 in hexadecimal	FF
+13 in binary	1101
+binary of 200	11001000
+1011 in base 2 to decimal	11
+convert 1010 from binary to decimal	10
+0xFF to decimal	255
+hex 1F in decimal	31
+convert 3A7 from base 16 to base 8	1647
+64 in octal	100
+what is 1100100 in base 10	100 || 1100100
+round 3.14159 to 3 places	3.142
+round 3.14159 to 2 decimal places	3.14
+round 4567 to the nearest hundred	4600
+round 2.5	3 || 2
+round 0.04567 to 2 significant figures	0.046
+1234.5678 to 1 decimal	1234.6
+17.45 rounded to one decimal place	17.5 || 17.4
+0.00042 in scientific notation	4.2 & 10^-4 || 4.2 & 10^(-4)
+93000000 in scientific notation	9.3 & 10^7
+standard form of 45,000	4.5 & 10^4
+4.2e-4 as a normal number	0.00042
+value of the 7 in 4725	700
+place value of 5 in 3.052	hundredths || 0.05
+sum of digits of 98765	35
+how many digits does 2^100 have	31
+reverse the digits of 1234	4321
+negative 5 in 8 bits	11111011
+13 xor 7	10
+-5 in two's complement	11111011 || 1011
+0.1 as a double	0.1000000000000000055
+continued fraction of sqrt 2	1 & 2 & 2 & 2
+closest fraction to 0.3183 with a small denominator	7/22
+best fraction for pi below 1000	355/113
+how many partitions does 10 have	42
+is 28 a perfect number	yes || True
+fibonacci number 20	6765
+first 10 fibonacci numbers	1 & 2 & 3 & 5 & 8 & 13 & 21 & 34 & 55
+first ten primes	2 & 3 & 5 & 7 & 11 & 13 & 17 & 19 & 23 & 29
+7^100 mod 13	9
+inverse of 3 mod 11	4
+last digit of 3^50	9
+how many zeros are in a million	6
+how many zeros in a billion	9
+is 2027 odd or even	odd
+square numbers up to 50	1 & 4 & 9 & 16 & 25 & 36 & 49
+is 144 a square number	yes || True
+## figures
+area of a circle with radius 5	78.54 || 25*Pi || 25 Pi || 25π
+area of a circle radius 5 cm	78.54 cm^2 || 25*Pi & cm^2 || 25 Pi cm^2
+circle area r=5	78.54 || 25*Pi || 25 Pi
+circumference of a circle with diameter 10	31.42 || 10*Pi || 10 Pi
+circle circumference 44 cm find the radius	7.003 cm || 22/Pi cm
+radius of a circle with area 100	5.642 || 10/Pi^(1/2) || 10/Sqrt[Pi]
+diameter of a circle with circumference 31.4	9.995
+how big is a pizza with 30 cm diameter	706.9 cm^2 || 225*Pi cm^2 || 225 Pi cm^2
+area of a triangle with base 6 and height 4	12
+triangle base 6 height 4	12
+triangle with sides 3, 4, 6	5.333
+is 3, 4, 5 a right triangle	yes || True || right
+area of a 3 4 5 triangle	6
+hypotenuse of a right triangle with legs 5 and 12	13
+right triangle legs 6 and 8	10
+missing side of a right triangle hypotenuse 13 leg 5	12
+pythagoras 3 and 4	5
+angles of a triangle with sides 5, 5, 6	53.13 & 73.74
+area of an equilateral triangle with side 4	6.928 || 4*3^(1/2) || 4*Sqrt[3]
+area of a rectangle 5 by 8	40
+area of a 12 ft by 10 ft room	120 ft^2
+perimeter of a rectangle 5 by 8	26
+perimeter of a square with area 49	28
+diagonal of a square with side 5	7.071 || 5*2^(1/2) || 5*Sqrt[2]
+diagonal of a rectangle 3 by 4	5
+area of a trapezoid with sides 5 and 9 and height 4	28
+trapezium parallel sides 6 and 10 height 3	24
+area of a parallelogram base 7 height 3	21
+area of a rhombus with diagonals 6 and 8	24
+regular hexagon side 2	10.39 || 6*3^(1/2) || 6*Sqrt[3]
+interior angle of a regular octagon	135
+sum of the angles in a pentagon	540
+how many sides has a dodecagon	12
+sector area radius 6 angle 60 degrees	18.85 || 6*Pi || 6 Pi
+area of an ellipse with axes 3 and 5	47.12 || 15*Pi || 15 Pi
+volume of a cylinder radius 3 height 10	282.7 || 90*Pi || 90 Pi
+volume of a sphere radius 6	904.8 || 288*Pi || 288 Pi
+surface area of a sphere with radius 3	113.1 || 36*Pi || 36 Pi
+volume of a cone r=3 h=7	65.97 || 21*Pi || 21 Pi
+volume of a box 2 x 3 x 4	24
+volume of a cube with side 5	125
+surface area of a cube with edge 4	96
+volume of a pyramid with base area 36 and height 5	60
+volume of a square pyramid base 6 height 10	120
+radius of a sphere with volume 100	2.879
+how many litres in a 60 x 30 x 36 cm tank	64.8
+how many liters does a cylinder with radius 20 cm and height 50 cm hold	62.83
+how many edges does a cube have	12
+line through (1,2) and (3,8)	3*x - 1
+slope of the line through (1,2) and (3,8)	3
+distance between (1,2) and (4,6)	5
+distance from (0,0) to (3,4)	5
+midpoint of (2,4) and (6,10)	4 & 7
+circle through (0,0), (4,0), (0,3)	2.5 || 5/2
+centre of x^2 + y^2 - 4x + 6y = 3	2 & -3
+is (1,2) inside the circle x^2 + y^2 = 9	yes || True || inside
+ellipse x^2/9 + y^2/4 = 1	Ellipse
+gradient of the line 2x + 3y = 6	-2/3
+equation of a line with slope 2 through (1,5)	2*x + 3
+rotate (3,1) by 90 degrees	-1 & 3
+reflect (3,1) in the line y = x	1 & 3
+circle inscribed in a triangle 3 4 5	1
+ladder 5 m long, foot 3 m from the wall, how high does it reach	4 m
+area of cirlce with radius 7	153.9 || 49*Pi || 49 Pi
+volume of a cilinder radius 2 height 5	62.83 || 20*Pi || 20 Pi
+what's the area of a circle that is 8 cm across	50.27 cm^2 || 16*Pi cm^2 || 16 Pi cm^2
+how do I find the volume of a sphere with radius 2	33.51 || 32*Pi/3 || (32*Pi)/3 || 32/3 Pi
+## lists
+sort 5, 3, 9	3 & 5 & 9
+sort these numbers 12 7 3 9	3 & 7 & 9 & 12
+sort from high to low 4, 8, 1	8 & 4 & 1
+put in alphabetical order pear, apple, fig	apple & fig & pear
+alphabetize banana cherry apple	apple & banana & cherry
+largest of 3, 9, 4	9
+what is the smallest number in 7, 2, 5	2
+biggest of 12, 45, 33	45
+reverse 1, 2, 3	3 & 2 & 1
+remove duplicates from 1, 2, 2, 3	1 & 2 & 3
+how many times does 3 appear in 1, 3, 3, 5	2
+which items are in both 1,2,3 and 2,3,4	2 & 3
+what is in {1,2,3} but not in {2,3}	1
+union of {1,2} and {2,3}	1 & 2 & 3
+intersection of {1,2,3} and {2,3,4}	2 & 3
+second largest of 3, 8, 5	5
+numbers greater than 5 in 3, 7, 9, 2	7 & 9
+add up 3 5 8 9	25
+total of 12.50, 3.20 and 7.99	23.69
+all subsets of {1,2,3}	8 || {1, 2, 3}
+every second item of 1,2,3,4,5,6	1 & 3 & 5 || 2 & 4 & 6
+first 3 of 9, 8, 7, 6	9 & 8 & 7
+count the items in red, green, blue	3
+is 5 in 1, 3, 5, 7	yes || True
+most common item in a, b, a, c	a
+list the numbers from 1 to 10	1 & 2 & 9 & 10
+even numbers from 1 to 10	2 & 4 & 6 & 8 & 10
+odd numbers between 10 and 20	11 & 13 & 15 & 17 & 19
+sort red, green, blue	blue & green & red
+split 1,2,3,4 into pairs	1, 2 & 3, 4 || {1, 2} & {3, 4}
+## strings
+how many words are in "the quick brown fox"	4
+count the letters in hello	5
+how many letters are in the word mississippi	11
+how many characters in "hello world"	11
+count the s in mississippi	4
+how many r's in strawberry	3
+is level a palindrome	yes || True
+is "racecar" a palindrome?	yes || True
+reverse hello	olleh
+spell banana backwards	ananab
+hello in upper case	HELLO
+capitalize the quick fox	The Quick Fox || The quick fox
+how many syllables in banana	3
+syllables in beautiful	3
+edit distance between kitten and sitting	3
+how many vowels in education	5
+are listen and silent anagrams	yes || True
+does "banana" contain "nan"	yes || True
+replace a with o in banana	bonono
+first letter of quod	q
+how long does it take to read 1200 words	~5
+how many pages is 5000 words	~10
+count words in this text: one two three	3
+trim "  hi  "	hi
+join a, b, c with dashes	a-b-c
+split "a,b,c" at the comma	a & b & c
+## mechanics
+60 mph to m/s	26.82 m/s
+60 mph in km/h	96.56 km/h
+100 km/h in mph	62.14 mph
+100 km/h to m/s	27.78 m/s
+5 ft 11 in cm	180.34 cm
+5 foot 11 in centimeters	180.34 cm
+6'2" in cm	187.96 cm
+180 cm in feet and inches	5 & 10.87
+how tall is 1.75 m in feet	5.741 || 5 & 8.898
+350 F to C	176.7
+350 fahrenheit in celsius	176.7
+20 c in f	68
+convert 37 degrees celsius to fahrenheit	98.6
+what is 100 degrees fahrenheit in celsius	37.78
+10 miles in km	16.09 km
+how many miles is 10 km	6.214 mi
+how many km in a mile	1.609 km
+26.2 miles in kilometers	42.16 km
+how many feet in a mile	5280
+how many inches in a foot	12
+inches to cm 15	38.1 cm
+3 inches in mm	76.2 mm
+12 feet in meters	3.658 m
+150 lbs in kg	68.04 kg
+70 kg in pounds	154.3 lb
+how many pounds is 70 kilos	154.3
+12 stone in kg	76.2 kg
+a stone in kg	6.350 kg
+8 oz in grams	226.8 g
+how many ounces in a pound	16
+500 g in oz	17.64
+2 cups to ml	473.2 ml
+how many ml in a cup	236.6
+3 tablespoons in ml	44.36 ml
+how many tablespoons in a cup	16
+teaspoons in a tablespoon	3
+5 gallons in liters	18.93
+how many pints in a gallon	8
+a litre in pints	2.113 || 1.760
+1 acre in square meters	4046.9 m^2 || 4047 m^2
+1500 sq ft in m2	139.4 m^2
+hectares in a square km	100
+2.5 hours in minutes	150
+90 minutes in hours	1.5
+how many seconds in a day	86400
+how many hours in a week	168
+how many minutes in a year	525600 || 525949.2 || 525960
+1 atm in psi	14.70 psi
+32 psi in bar	2.206 bar
+1 kwh in joules	3600000 J || 3.6 & 10^6
+200 kcal in kj	836.8 kJ
+150 hp in kw	111.9 kW
+3 km + 200 m	3.2 km || 3200 m
+70 kg * 9.81 m/s^2 in N	686.7 N
+2 ft * 3 ft	6 ft^2
+50 mph * 30 min	25 mi
+60 km in 45 min	80 km/h
+100 m in 9.58 s	10.44 m/s || 37.58 km/h
+5 m + 3 ft	5.914 m
+80 kg + 10%	88 kg
+80 kg minus 5%	76 kg
+half of 3 kg	1.5 kg
+500 ml times 3	1.5 l || 1500 ml || 1.5 L
+200 miles at 50 mph	4 h
+150 km at 60 km/h	2.5 h || 2 h 30 min
+how far do you get in 3 hours at 80 km/h	240 km
+distance speed 90 km/h time 20 min	30 km
+speed for 240 km in 3 hours	80 km/h
+average speed 42.195 km in 3 h 30 min	12.06 km/h
+how long to walk 5 km at 4 km/h	1.25 h || 75 min || 1 h 15 min
+falling from 20 m	2.02 s || 19.8 m/s
+how long does it take to fall 20 m	2.02 s
+how far does a ball fall in 3 s	44.13 m
+how fast is something after falling 10 m	14.0 m/s
+force 5 kg 3 m/s^2	15 N
+force to accelerate 1200 kg at 2 m/s^2	2400 N
+f = ma m = 5 kg a = 2 m/s^2	10 N
+acceleration from 0 to 100 km/h in 8 s	3.472 m/s^2
+weight of 70 kg in newtons	686.5 N
+how much does 70 kg weigh in newton	686.5 N
+work 30 N over 100 m	3000 J || 3 kJ
+kinetic energy of a 1000 kg car at 100 km/h	385.8 kJ || 385802
+energy of a car at 100 km/h with mass 1200 kg	463 kJ || 462963
+potential energy of 2 kg at 10 m	196.1 J
+power to lift 100 kg by 2 m in 4 s	490.3 W
+momentum of a 0.15 kg ball at 40 m/s	6 kg m/s || 6 N s
+projectile 20 m/s 35 degrees	38.33 m
+range of a throw at 20 m/s and 45 degrees	40.79 m
+centripetal acceleration 15 m/s radius 50 m	4.5 m/s^2
+centripetal force 1000 kg 20 m/s radius 50 m	8000 N || 8 kN
+period of a 1 m pendulum	2.006 s
+pendulum length for a period of 2 s	0.9940 m || 0.994 m || 99.4 cm
+spring 200 N/m stretched 5 cm	10 N || 0.25 J
+spring constant if 10 N stretch it 5 cm	200 N/m
+friction force 50 kg coefficient 0.3	147.1 N
+braking distance at 100 km/h	~40 m || ~55 m
+torque 20 N at 0.5 m	10 N m
+lever 100 N at 2 m, load at 0.5 m	400 N
+gravity between earth and moon	~1.98e20 N
+escape velocity of mars	~5.03 km/s
+escape speed of earth	~11.18 km/s
+density of 5 kg in 2 l	2.5 kg/l || 2500 kg/m^3
+mass of 2 m^3 of water	2000 kg
+elastic collision 2 kg at 3 m/s and 3 kg at rest	-0.6 & 2.4
+what unit is kg m^2/s^3	W || watt
+what is a newton in base units	1 kg m/s^2
+convert 5 kilometres to miles please	3.107 mi
+5 kilometrs in miles	3.107 mi
+how many kilograms are there in 12 pounds	5.443 kg
+speed of light in km/h	1.0793 & 10^9 || 1079252848.8
+knots to km/h 20	37.04 km/h
+20 knots in mph	23.02 mph
+mach 1 in km/h	~1225 km/h
+30 mpg in l/100km	7.84
+7 l/100 km in mpg	33.6 || 40.35
+200 pounds in stones	14.29
+1 light year in km	9.461 & 10^12
+## body
+bmi 180 cm 75 kg	23.15
+bmi for 5'6" and 140 lbs	22.6
+what is my bmi if I am 1.70 m and 68 kg	23.53
+my weight is 82 kg and i am 178 cm tall whats my bmi	25.88
+healthy weight for 175 cm	56.7 & 76.3
+ideal weight 170 cm woman	~61
+body fat navy method man 180 cm waist 85 neck 38	~16
+body surface area 180 cm 75 kg	~1.94 m^2
+daily calories for a woman of 30, 165 cm, 60 kg	~1330
+bmr man 40 years 180 cm 80 kg	~1730
+calories burned running 30 minutes 70 kg	~350
+calories burned walking 1 h 70 kg	~250
+how many calories in a kilo of fat	~7700
+target heart rate age 40	~180
+max heart rate for 50 years	~170
+due date for last period 3 march 2026	8 December 2026 || 2026-12-08 || December 8, 2026
+due date if last period 3 March 2024	8 December 2024 || 2024-12-08 || December 8, 2024
+how many weeks pregnant if last period was 1 october 2026	13
+blood alcohol 3 drinks 80 kg 2 hours	~0.05
+units in a bottle of wine	~9.4
+glucose 100 mg/dl in mmol/l	5.55
+cholesterol 5.2 mmol/l in mg/dl	201
+hba1c 6.5 percent in mmol/mol	48
+creatinine clearance 60 years 70 kg creatinine 1.2 mg/dl	~65
+drip rate 1 l in 8 h	~125
+positive test, 1% ill, 95% sensitivity, 90% specificity	8.76 || 0.0876
+how much water should I drink per day at 70 kg	~2.3
+life expectancy in japan	~84
+do I have diabetes	refuse
+lens of -2.5 dioptres focal length	-0.4 m || -40 cm
+waist to height ratio 85 cm 180 cm	0.472
+vo2 max for 2400 m in 12 min	~42
+## clock
+days until christmas	359
+how many days until christmas?	359
+how many days till new year	1
+how long until halloween	304
+days until 14 february	45
+days between 1 march and 5 april	35
+how many days from 1 march 2026 to 5 april 2026	35
+how many days since 11 september 2001	9242
+90 days from today	31 March 2027 || 2027-03-31 || March 31, 2027
+45 days after 31 december 2026	14 February 2027 || 2027-02-14
+100 days ago	22 September 2026 || 2026-09-22
+6 weeks from now	11 February 2027 || 2027-02-11
+what date is it in 90 days	31 March 2027 || 2027-03-31
+age if born 12 may 1990	36
+how old am i if i was born on 12 may 1990	36
+how old is someone born in 1985	40 || 41
+how many days old am I, born 12 may 1990	13382
+working days between 1 march 2027 and 5 april 2027	25 || 26
+business days in march 2027	23
+10 working days from now	14 January 2027 || 2027-01-14 || 15 January 2027 || 2027-01-15
+weekday of 4 july 1776	Thursday
+what day was 20 july 1969	Sunday
+what day of the week is 1 january 2000	Saturday
+what day is 15 march 2027	Monday
+which day of the week will christmas 2027 be	Saturday
+what is today's date	31 December 2026 || 2026-12-31
+what day is it today	Thursday
+what day is tomorrow	Friday
+week number today	53
+what week is it	53
+which week is 12 august 2026 in	33
+day of the year for 12 august 2026	224
+is 2028 a leap year	yes || True
+leap years between 2000 and 2020	2000 & 2004 & 2008 & 2012 & 2016 & 2020 || 6
+next friday the 13th	13 August 2027 || 2027-08-13
+how many days are in february 2028	29
+how many days in 2026	365
+how many weeks are in a year	52 || 52.14
+what time is it in tokyo	21:00 || 9:00 pm || 9 pm
+time in new york	7:00 || 07:00
+current time in sydney	23:00 || 11:00 pm || 11 pm
+what time is it in india	17:30 || 5:30 pm
+time in london now	12:00
+3 pm in new york in berlin	21:00 || 9 pm
+3 pm New York to London time	20:00 || 8 pm
+9 am los angeles in india	22:30 || 10:30 pm
+17:00 london to tokyo time	02:00 || 2:00 am || 2 am
+time difference between london and new york	5
+how many hours is tokyo ahead of london	9
+meeting time for london, new york and berlin	14:00 || 15:00 || 16:00
+what time zone is paris	CET || Europe/Paris
+8:45 to 17:15	8 h 30 || 8.5
+8:45 to 17:15 less 30 min	8 h || 8:00
+from 9:20 to 12:10 how long	2 h 50 || 2:50
+add 2 h 50 to 9:20	12:10
+9:20 plus 2 hours 50 minutes	12:10
+what time is it 45 minutes after 11:30	12:15
+14:30 in 12 hour time	2:30 pm
+7 pm in 24 hour time	19:00
+1 h 20 min + 45 min	2 h 5 || 2:05 || 125 min
+2:15:00 in minutes	135
+3.75 hours in hours and minutes	3 h 45 || 3:45
+hours worked 9:00 to 17:30 with 45 min break	7 h 45 || 7.75
+when is easter 2027	28 March 2027 || 2027-03-28
+easter 2030	21 April 2030 || 2030-04-21
+easter sunday 2028	16 April 2028 || 2028-04-16
+when is thanksgiving 2027	25 November 2027 || 2027-11-25
+mothers day 2027 us	9 May 2027 || 2027-05-09
+when is ramadan 2027	8 February 2027 || 2027-02-08 || 2027-02-07 || 7 February 2027
+chinese new year 2027	6 February 2027 || 2027-02-06
+public holidays in germany 2027	1 January 2027 || 2027-01-01
+today in the hebrew calendar	21 Tevet 5787 || 22 Tevet 5787
+chinese year of 1990	horse
+julian date today	2461406 || 18 December 2026
+1700000000 unix time	14 November 2023 || 2023-11-14
+unix timestamp to date 1700000000	2023-11-14 || 14 November 2023
+unix time of 1 january 2027	1798761600
+when does daylight saving time end 2027 in germany	31 October 2027 || 2027-10-31
+date of the first monday in june 2027	7 June 2027 || 2027-06-07
+last friday of march 2027	26 March 2027 || 2027-03-26
+how long is it from 3 may 1980 to today	46 || 17043
+days left in the year	0
+days untill easter	87
+## elements
+atomic number of gold	79
+gold	79 || 196.97
+melting point of tungsten	3422 || 3695 || 3414
+symbol for silver	Ag
+what element is Fe	iron
+density of iron	7.87 g/cm^3 || 7874 kg/m^3
+which element has atomic number 6	carbon
+elements with atomic number below 5	hydrogen & helium & lithium & beryllium
+heaviest noble gas	oganesson || radon
+boiling point of oxygen	-182.96 || 90.19 || 90.2
+electronegativity of fluorine	3.98
+electron configuration of iron	3d6 || 3d^6
+what group is chlorine in	17
+is mercury a liquid at room temperature	yes || True || liquid
+## molecules
+molar mass of glucose	180.16
+molar mass of H2O	18.015
+molecular weight of NaCl	58.44
+formula of caffeine	C8H10N4O2
+caffeine	194.19 || C8H10N4O2
+formula of baking soda	NaHCO3
+what is the chemical formula for table salt	NaCl
+percent iron in Fe2O3	69.94
+grams in 0.5 mol nacl	29.22 g
+how many moles in 36 g of water	1.998 mol || 2.0 mol
+boiling point of ethanol	~78
+draw benzene	picture
+aspirin	C9H8O4 || 180.16
+name of Fe2O3	iron(III) oxide || iron oxide
+balance C3H8 + O2 -> CO2 + H2O	C3H8 + 5 O2 -> 3 CO2 + 4 H2O || C3H8 + 5 O2 → 3 CO2 + 4 H2O
+balance H2 + O2 = H2O	2 H2 + O2
+balance the equation Fe + O2 -> Fe2O3	4 Fe + 3 O2
+balance KMnO4 + HCl -> KCl + MnCl2 + H2O + Cl2	2 KMnO4 + 16 HCl
+## planets
+mass of jupiter	1.898 & 10^27 || 1.898e27
+radius of mars	3389.5 km || 3396
+biggest planet	Jupiter
+which planet has the most moons	Saturn
+moons of saturn	Titan || 146 || 274
+how far is mars from the sun	~228 million km || 1.524
+distance from the earth to the moon	384400 km || 384399 km || 3.844
+mass of jupiter / mass of earth	317.8
+gravity on the moon	1.62 m/s^2
+my weight on mars if I weigh 70 kg	26.5
+how long is a year on mars	687 || 686.98
+how long is a day on venus	243 || 116.75 || 5832 || 2802
+how old is the sun	~4.6e9
+is pluto a planet	no || dwarf
+## graphs
+shortest path from a to d in a-b, b-d, a-c, c-d	3 || a & d
+complete graph K5	picture
+how many edges has the complete graph on 6 vertices	15
+is K5 planar	no || False
+## plots
+plot sin x	picture
+plot sin(x)/x	picture
+graph y = x^2	picture
+draw the graph of 2x + 1	picture
+plot x^2 and x + 2	picture
+plot x^2 from -3 to 3	picture
+plot x^2 + y^2 = 4	picture
+sketch x^3 - 3x	picture
+plot sin x from 0 to 10 with a grid	picture
+polar plot r = 1 + cos t	picture
+plot x^2 - y^2 in 3d	picture
+plot 1/x	picture
+show me the graph of e^-x^2	picture
+bar chart of 3, 5, 8, 2	picture
+pie chart 30, 50, 20	picture
+pie chart rent 900 food 400 car 250	picture
+histogram of 2, 3, 3, 4, 5, 5, 5, 7	picture
+plot the points (1,2), (2,3), (3,5)	picture
+plot |x|	picture
+polt cos x	picture
+## formats
+convert 1,2;3,4 to json	[[1,2],[3,4]] || [[1, 2], [3, 4]]
+base64 of hello	aGVsbG8=
+decode aGVsbG8= from base64	hello
+is {"a": 1,} valid json	no || False || not
+## society
+population of france	~68 million
+population of france in 1980	~55 million
+how many people live in germany	~84 million
+population of india	~1430 million
+capital of kenya	Nairobi
+what is the capital of australia	Canberra
+capital city of brazil	Brasília || Brasilia
+which country has the capital oslo	Norway
+largest country by area	Russia
+which is the most populated country	India || China
+smallest country in the world	Vatican
+area of spain	~505990 km^2
+population density of japan	~335
+compare spain and italy	~47 million || ~59 million || Spain & Italy
+gdp of france	~3.3 trillion
+gdp per capita of norway	~92000
+life expectancy in norway	~83
+unemployment in spain 2010	~20
+literacy in india	~75
+flag of nepal	picture
+what is the currency of switzerland	franc || CHF
+languages of switzerland	German & French & Italian
+which countries border germany	Denmark & Poland & France
+internet domain of austria	.at
+calling code of portugal	351
+population of europe	~745 million
+world population	~8.2 billion
+population of toronto	~2.8 million
+population of london	~8.9 million
+largest city in japan	Tokyo
+biggest cities in germany	Berlin & Hamburg
+population of texas	~30 million
+gini of brazil	~52
+murder rate in brazil	~21
+how many people live in the capital of france	~2.1 million
+population growth of nigeria	~2.1
+median age of italy	~48
+popluation of spain	~48 million
+which has more people, france or italy	France
+## home
+18% tip on 54.20	9.756 || 9.76
+18% tip on 54.20 for 3 people	21.32
+tip 15 percent on 80 dollars	12
+split 84 between 4 people	21
+split a 120 bill 5 ways with 20% tip	28.80
+price before 21% VAT if the total is 121	100
+add 19% vat to 250	297.50
+remove 20% vat from 60	50
+30% off 80	56
+20% off 45 then another 10% off	32.40
+what is the original price if 60 after 25% off	80
+sales tax 8.25% on 40	43.30 || 3.30
+mortgage 200,000 at 6% for 30 years	1199.10
+monthly payment on 15000 at 4.5% over 5 years	279.65
+loan 10000 5% 3 years	299.71
+car loan 25000 at 7% for 60 months	495.03
+mortgage 200000 6% 30 years paying 100 more a month	~1299.10
+interest on 5000 at 3% for one year	150
+1000 at 5% for 10 years	1628.89
+compound interest on 1000 at 5% for 10 years	1628.89 || 628.89
+simple interest 2000 at 4% for 3 years	240
+save 200 a month for 10 years at 4%	~29450
+how long to double money at 6%	~11.9
+rule of 72 at 8%	9
+20 dollars an hour yearly salary	41600
+25 an hour in a year	52000
+60000 a year per hour	28.85
+1250 a week in a year	65000
+3000 a month per year	36000
+hours 37.5 at 18.50	693.75
+750 g for 3.20 or 1 kg for 4	1 kg
+which is cheaper 6 for 4.50 or 10 for 7	10
+price per kg if 350 g cost 2.80	8
+if 3 apples cost 2.40 how much do 5 cost	4
+5 pencils cost 3.50 how much is one	0.70
+300 miles at 25 mpg	12 gal
+300 miles at 25 mpg with gas at 3.50 a gallon	42
+fuel cost 420 km at 6.5 l per 100 km and 1.80 per litre	49.14
+420 km at 95 km/h	4.421 h || 4 h 25
+how long does it take to drive 420 km at 95 km/h	4.421 h || 4 h 25
+arrival time leaving 9:15 driving 210 km at 70 km/h	12:15
+stop from 100 km/h on a wet road	~80
+how much paint for a room 4 x 5 m and 2.5 m high	~4.5
+tiles 30 x 30 cm for a floor of 3 x 4 m	134
+how many tiles 30x30 cm for 12 m2	134
+concrete for a slab 3 x 4 x 0.1 m	1.2 m^3
+wallpaper for a wall 4 m by 2.5 m	~2
+60 W lamp 5 h a day at 0.30 per kwh	32.85 || 0.09
+cost of running a 2000 w heater for 3 hours at 0.30	1.80
+how much does it cost to run a 100 W tv 4 hours a day for a month at 0.25	3
+2:1 mix for 5 litres	3.333 & 1.667
+split 5 litres in the ratio 2:1	3.333 & 1.667
+divide 120 in the ratio 3:5	45 & 75
+one paints a room in 3 h, another in 5 h, together	1.875 h || 1 h 52
+two taps fill a tank in 4 and 6 hours, how long together	2.4 h || 2 h 24
+if 5 workers take 6 days how many days for 10 workers	3
+if 4 people need 6 hours how long for 3 people	8 h
+eu shoe size 42 in us	~9
+a4 in inches	8.27 & 11.69
+size of a4 paper in cm	21 & 29.7
+awg 12 diameter	2.053 mm
+crop factor 1.5 with 50 mm	75
+depth of field 50 mm f/2.8 at 3 m	~0.6 m
+scale 1:87 of 25 m	28.74 cm || 0.2874 m
+map scale 1:50000 how far is 4 cm	2 km
+marathon at 3:45 per km	2:38:14 || 2 h 38 min 14 s
+pace for a 4 hour marathon	5:41
+5 km in 24 min pace	4:48
+10 km in 50 minutes pace per km	5:00 || 5 min
+race time 10 km from 5 km in 25 min	~52
+my grades are A, B+, C what is my gpa	~3.1
+gpa of A, B, B	3.33
+final exam needed for 80% if I have 75% and it counts 40%	87.5
+average grade 2, 3, 1, 2	2
+age difference between 1985 and 1992	7
+a bus holds 48 how many buses for 130 people	3
+i have 50 and spend 12.75 and 8.40 what is left	28.85
+100 dollars minus 15% plus 8% tax	91.80
+how many bottles of 0.75 l from 30 l	40
+battery 2500 mah at 200 ma	12.5 h
+time to download 5 gb at 20 mbit/s	2000 s || 33.33 min || 33 min
+compund interest 2000 at 3% for 5 years	2318.55 || 318.55
+morgage 150000 at 5% for 25 years	876.89
+two numbers add up to 20 and differ by 4	12 & 8
+a number doubled plus 5 is 17	6
+tom is 3 times as old as ann, together they are 48	36 & 12
+a train travels 180 km in 2.5 hours, how fast is it	72 km/h
+## sky
+sunrise in paris tomorrow	08:4 || 8:4
+sunset in madrid today	17:5 || 5:5 || 18:0
+how long is the day in oslo on 21 june	18 h 49 || 18 h 50 || 18:49 || 18:50
+next full moon	22 January 2027 || 2027-01-22
+moon phase on 20 july 1969	crescent
+phase of the moon today	last quarter || waning
+next new moon	7 January 2027 || 2027-01-07
+when does spring start 2027	20 March 2027 || 2027-03-20
+summer solstice 2027	21 June 2027 || 2027-06-21
+shortest day 2027	22 December 2027 || 2027-12-22
+next solar eclipse	6 February 2027 || 2027-02-06
+eclipse 12 august 2026 in madrid	partial || total
+when is the next lunar eclipse	20 February 2027 || 2027-02-20 || 21 February 2027
+altitude of the sun in rome at noon	~25
+## food
+calories in a banana	~105
+how many calories in an apple	~95
+protein in 200 g lentils	~18
+calories in 2 eggs and a slice of bread	~220
+calories 100 g rice cooked	~130
+fat in 30 g cheddar	~10
+sugar in a can of cola	~35
+vitamin c in an orange	~70
+1 cup of flour in grams	~125
+one cup of sugar in grams	~200
+stick of butter in grams	113
+100 g butter in tablespoons	~7
+gas mark 6 in celsius	200
+double a recipe for 4 with 300 g flour	600 g
+recipe for 4 needs 300 g flour how much for 6	450 g
+rice per person	~75 g
+how many cups is 250 g of flour	~2 || 1.9 & 2.1
+caffeine in a cup of coffee	~95
+is a tomato a fruit	yes
+## tables
+average price by city from paris 3, rome 4, paris 5	Paris & 4
+mean and median of 3, 5, 8, 9	6.25 & 6.5 || 25/4 & 13/2
+## chance
+mean of 3, 5, 8, 9	6.25 || 25/4
+average of 3 5 8 9	6.25 || 25/4
+median of 7, 1, 4, 9	5.5 || 11/2
+mode of 1, 2, 2, 3	2
+standard deviation 2 4 4 4 5 5 7 9	2 || 2.138
+std dev of 1, 2, 3, 4, 5	1.581 || 1.414
+variance of 1, 2, 3, 4, 5	2.5 || 5/2 || 2
+range of the numbers 3, 9, 12	9
+quartiles of 1 2 3 4 5 6 7 8	2.5 & 4.5 & 6.5 || 2.25 & 4.5 & 6.75
+interquartile range of 1, 2, 3, 4, 5, 6, 7, 8	4 || 3.5
+weighted average 80 (30%) and 90 (70%)	87
+geometric mean of 2 and 8	4
+three heads in 5 flips	0.3125 || 5/16
+probability of 3 heads in 5 coin flips	0.3125 || 5/16
+chance of rolling a six	1/6 || 0.1667
+probability of rolling a 7 with two dice	1/6 || 0.1667
+two dice sum 7	1/6 || 0.1667
+probability of two sixes in 5 dice	0.1608 || 625/3888
+roll 3d6 at least 15	0.0926 || 5/54
+shared birthday among 23 people	0.5073
+odds of 6 out of 49	13983816
+chance of a full house	0.001441 || 6/4165
+chance of a pair in poker	0.4226
+probability of drawing an ace	1/13 || 0.0769
+probability of drawing 2 aces from a deck	1/221 || 0.004525
+at least one six in 4 rolls	0.5177 || 671/1296
+binomial n=10 p=0.3 P(X=4)	0.2001
+normal distribution mean 100 sd 15 P(X>130)	0.02275
+probability that z < 1.96	0.9750
+z score of 130 with mean 100 and sd 15	2
+95th percentile of the normal distribution	1.645
+iq 130 percentile	97.72
+poisson mean 3 P(X=2)	0.2240
+expected value of a die	3.5 || 7/2
+flip a coin	heads || tails
+pick a random name from anna, ben, carl	anna || ben || carl
+shuffle 1, 2, 3, 4	1 & 2 & 3 & 4
+chance that two people share a birthday in a class of 30	0.7063
+if it rains with 30% chance on each of 3 days, chance of rain at least once	0.657
+number of hands in poker	2598960
+probabilty of getting tails twice	1/4 || 0.25
+95th percentile of t with 12 df	1.782
+confidence interval mean 50 sd 5 n 30	48.1 & 51.9 || 48.2 & 51.8
+## prices
+100 usd in eur	refuse
+euro to dollar	refuse
+100 dollars in euros	refuse
+price of a tesla share	refuse
+bitcoin price	refuse
+100 dollars in 1950 today	~1300
+a pound in 1900 in today's money	~150
+what is $20 in 1980 worth now	~78
+gold price in 1980	~610
+oil price in 2008	~97
+bond price 5% coupon 10 years at 4%	108.11
+option value stock 100 strike 100 one year 20% volatility rate 5%	10.45
+sharpe ratio return 10% risk free 2% volatility 16%	0.5
+can I live 25 years on 500000 at 4%	~32000 || ~2640
+how much must I save a month to have 100000 in 20 years at 5%	243.3
+present value of 1000 in 5 years at 6%	747.26
+npv -1000, 500, 500, 500 at 10%	243.43
+irr of -1000, 500, 500, 500	23.38
+roi of 1000 to 1500	50
+markup 40 on cost 60	100 || 66.67 || 84
+profit margin cost 60 price 100	40
+break even fixed cost 1000 price 25 cost 15	100
+annualised return 1000 to 2000 in 8 years	9.05
+## words
+define ubiquitous	everywhere
+meaning of serendipity	luck || chance || fortunate
+synonym of happy	glad || joyful || cheerful
+opposite of generous	stingy || mean || selfish
+anagram of listen	silent
+anagrams of tea	eat || ate
+5 letter words starting with qu	queen || quick || quiet
+c_t__h	catch || clutch
+rhymes with orange	nothing || none || no word
+what rhymes with cat	hat || bat || mat
+origin of the word salary	salt || Latin
+what does NASA mean	National Aeronautics and Space Administration
+what does lol stand for	laugh
+plural of mouse	mice
+past tense of go	went
+thank you in japanese	arigat || ありがとう
+scrabble score of quiz	22
+unscramble tca	cat || act
+## heat
+ideal gas 2 mol 300 K 1 atm	49.23 || 49.24 || 0.04923
+pv = nrt with n = 2, t = 300 k, p = 1 atm	49.23 || 0.04923
+heat to warm 1 l of water by 80 c	~335 kJ
+how much energy to boil 1 litre of water from 20 degrees	~335 kJ
+how long does a 2 kw kettle take to boil 1.5 l of water	~250
+mix 2 l of water at 80 c with 3 l at 20 c	44
+wind chill -5 c 30 km/h	-13.0
+heat index 95 f 60%	~113
+dew point 25 c 60%	16.7
+humidity at 20 c with dew point 10 c	~52.5
+boiling point of water at 3000 m	~90
+air pressure at 3000 m	~701 hPa
+thermal expansion of 10 m steel by 30 c	3.6 mm
+carnot efficiency 300 k and 600 k	50 || 0.5 || 1/2
+pressure at 30 m depth	~4 bar || ~2.94 bar || ~3.95 bar
+reynolds number water 1 m/s 5 cm	~50000
+feels like temperature 0 c wind 20 km/h	-5.2
+## nature
+blood types of parents a and b	A & B & AB & O
+cross aa x aa	1/2 || 25 || 50 || aa
+punnett square Bb x Bb	3 || BB & Bb & bb || 75 || 3/4
+translate ATGGCC	Met & Ala || MA
+complement of ATGC	TACG || GCAT
+100 bacteria doubling every 20 min for 5 h	3276800
+life span of a cat	~14
+how much does a blue whale weigh	~140
+fastest animal	falcon || cheetah
+how many bones does a human have	206
+normal pulse	60 & 100
+how many teeth does an adult have	32
+taxonomy of the lion	Panthera
+is an oak a hardwood	yes
+what is a labrador	dog
+tyrannosaurus rex	Cretaceous
+when did the mammoths die out	~4000
+how many legs does a spider have	8
+how many hearts has an octopus	3
+is a whale a fish	no || mammal
+gestation of an elephant	~22
+ibuprofen	anti-inflammatory || pain || NSAID || C13H18O2
+is amoxicillin an antibiotic	yes
+is it safe to take ibuprofen with aspirin	refuse
+normal body temperature	~37
+how many litres of blood in the body	~5
+## solutions
+ph of 0.1 m hcl	1
+ph of 0.1 M acetic acid	2.88 || 2.87 || 2.89
+ph if h+ is 1e-4	4
+dilute 12 m to 1 m, 500 ml	41.67 ml
+molarity of 5 g nacl in 250 ml	0.342
+how many grams of nacl for 1 l of 0.5 m	29.22 g
+10 g h2 with 50 g o2 how much water	56.3 g
+limiting reagent 10 g h2 and 50 g o2	O2 || oxygen
+oxidation number of s in h2so4	6
+oxidation state of mn in kmno4	7
+enthalpy of burning methane	~-890
+pka of acetic acid	4.76 || 4.75
+freezing point of 10% salt water	~-6.6
+formula of copper(ii) sulfate	CuSO4
+sulfate ion	SO4
+periodic table	picture
+c1v1 = c2v2 c1 = 2 v1 = 50 c2 = 0.5	200
+how many atoms in 12 g of carbon	6.02 & 10^23 || 6.017 & 10^23
+vinegar and baking soda	CO2
+can i mix bleach and ammonia	no || never || toxic
+what percent alcohol if 200 ml of 40% are mixed with 300 ml water	16
+## equations
+y'' + y = 0	Cos[x] & Sin[x] || cos(x) & sin(x)
+solve y' = 2y with y(0) = 3	3*E^(2*x) || 3*e^(2*x) || 3 e^(2 x)
+y' = 2y	E^(2*x) || e^(2*x) || e^(2 x)
+dy/dx = x y	E^(x^2/2) || e^(x^2/2)
+y'' - 3y' + 2y = 0	E^x & E^(2*x) || e^x & e^(2*x)
+logistic equation y' = y(1 - y)	E^x || E^(-x) || e^x || e^(-x)
+slope field of y' = x - y	picture
+## electricity
+12 V over 4 ohm	3 A
+current with 12 volts and 4 ohms	3 A
+ohms law u = 12 v, r = 4 ohm	3 A
+power of 230 v at 10 a	2300 W || 2.3 kW
+how many amps is 1500 watts at 120 volts	12.5 A
+resistors 100 and 220 in parallel	68.75
+100 ohm and 220 ohm in series	320
+resistor yellow violet red	4700 || 4.7 k
+resistor color code brown black red	1000 || 1 k
+capacitor 104	100 nF || 0.1 µF
+rc low pass 1 k 100 nf cutoff	1592 || 1.592 kHz
+time constant 10 k 100 uf	1 s
+voltage divider 10k 4.7k at 12 v	3.837 V
+voltage drop 20 m of 2.5 mm2 at 16 a	~4.5 V
+led resistor 5 v supply 2 v 20 ma	150 ohm || 150 Ω
+nearest e24 value to 4.9 k	5.1
+coulomb force 1 uc and 2 uc at 10 cm	1.798 N
+12 volts 2 amps how many watts	24 W
+energy in a 100 uf capacitor at 10 v	0.005 J || 5 mJ
+## maps
+distance from paris to tokyo	~9712 km
+how far is it from london to new york	~5570 km
+paris to rome distance	~1106 km
+bearing from rome to mecca	~139
+opposite point of madrid	-40.4 & 176.3
+where is lake baikal	~53.5 & ~108
+height of everest	8848 || 8849
+how high is mount everest	8848 || 8849
+longest rivers in the world	Nile & Amazon
+how long is the danube	~2850 km
+depth of lake baikal	~1642
+map of kenya	picture
+distance to the horizon from 100 m	35.7 km || 38.
+coordinates of berlin	52.5 & 13.4
+largest island	Greenland
+cities within 100 km of vienna	Bratislava
+which is further north, rome or new york	Rome
+largest desert	Sahara || Antarctic
+deepest lake	Baikal
+## earth
+strongest earthquake ever	9.5
+energy of a magnitude 6 earthquake	6.3 & 10^13
+mount etna	~3350
+hardness of quartz	7
+when was the jurassic	~201 & ~145
+what happened 66 million years ago	extinction
+composition of air	78 & 21
+average temperature in rome in july	~25
+rainfall in seattle	~950
+co2 in 1980	338.8 || 338.9 || 338.7
+gravity in mexico city	~9.78
+how old is the earth	~4.54e9
+## people
+marie curie	1867
+when was marie curie born	7 November 1867 || 1867-11-07
+how old was mozart when he died	35
+when did einstein die	18 April 1955 || 1955-04-18
+who was us president in 1862	Lincoln
+prime ministers of the uk	Churchill
+nobel prize in physics 1921	Einstein
+women with a nobel prize in physics	Curie
+born on 14 march	Einstein
+who is the president of the us	refuse
+net worth of a famous star	refuse
+who invented the telephone	Bell
+albert einstein	1879
+## computing
+5 gb in mb	5000 || 5120
+1 gb in bytes	1000000000 || 1073741824
+how many mb in a gb	1000 || 1024
+5 GB at 20 Mbit/s	2000 s || 33.33 min || 33 min
+4k picture size	~24.9 || 8294400 || 3840 & 2160
+pixels per inch 1920x1080 24 inch	91.79
+ascii code of a	97 || 65
+ascii of A	65
+character 65 in ascii	A
+u+2713	✓
+sha256 of hello	2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824
+md5 of hello	5d41402abc4b2a76b9719d911017c592
+caesar cipher hello 3	khoor
+morse code for sos	... --- ...
+sos in morse	... --- ...
+nato alphabet for quod	Quebec & Uniform & Oscar & Delta
+subnet 192.168.1.0/26	64 || 62
+how many hosts in a /24 network	254
+is 9780306406157 a valid isbn	yes || True
+check digit of ean 400638133393	1
+is GB82WEST12345698765432 a valid iban	yes || True
+hex color to rgb ff8800	255 & 136 & 0
+rot13 of hello	uryyb
+password with 12 random letters how many possibilities	95428956661682176 || 9.54 & 10^16
+## nuclei
+half-life of carbon-14	5700 || 5730
+half life of iodine 131	8.02
+carbon dating 60% left	~4210
+photon energy 435 nm	2.850 eV || 4.567
+de broglie wavelength of an electron at 100 ev	0.1226 nm || 122.6 pm || 1.226
+time dilation at 0.8 c	5/3 || 1.667
+add 0.6c and 0.7c	0.9155 || 65/71
+e = mc^2 for 1 g	89.88 TJ || 8.988 & 10^13 || 89875517873681.764 J
+speed of light	299792458 m/s
+mass of the electron	9.109 & 10^-31 || 9.109 & 10^(-31)
+planck constant	6.626 & 10^-34 || 6.626 & 10^(-34)
+mass of a proton in kg	1.6726 & 10^-27 || 1.6726 & 10^(-27)
+avogadro's number	6.022 & 10^23
+gravitational constant	6.674 & 10^-11 || 6.674 & 10^(-11)
+binding energy of iron-56	492.3 || 8.790 || 492.25
+black hole of 10 solar masses	29.5 km
+what is a pion	meson
+hydrogen levels	-13.6
+## waves
+wavelength of 440 hz	0.7795 m || 0.78 m || 77.95 cm
+wavelength of 100 mhz	2.998 m
+frequency of 500 nm light	599.6 THz || 5.996 & 10^14 || 599584916000000 Hz
+doppler shift 300 hz 75 mph	~332
+add 60 db and 63 db	64.76
+lens f = 20 cm object 50 cm	33.33 cm
+snell's law into water at 30 degrees	22.1 || 22.0
+speed of sound at 20 degrees	343.2 || 343.4 || 343.1
+rainbow angle	42
+what colour is 550 nm	green
+single slit 0.1 mm at 650 nm	0.372
+how far away is lightning if thunder comes 5 s later	~1.7 km
+## places
+height of the eiffel tower	330 || 324 || 300
+tallest building in the world	Burj Khalifa
+zip 94110	San Francisco
+area code 212	New York
+airport code of lisbon	LIS
+LHR	Heathrow
+airports in portugal	Lisbon & Porto
+how many states does the us have	50
+capital of texas	Austin
+provinces of canada	Ontario & Quebec
+when did the titanic sink	15 April 1912 || 1912-04-15
+golden gate bridge length	~2737
+## games
+1, 1, 2, 5, 14, 42	132 || Catalan || 65/6
+1, 4, 9, 16, 25	36
+2, 3, 5, 7, 11 next number	13
+nim 3 4 5	2
+answer to life, the universe and everything	42
+how many squares are on a chessboard	204
+prisoner's dilemma	defect
+tower of hanoi moves for 5 disks	31
+## vectors
+gradient of x^2 y	2*x*y & x^2
+curl of (y, -x, 0)	0 & 0 & -2
+divergence of (x^2, y^2, z^2)	2*x & 2*y & 2*z || 2*(x + y + z)
+unit vector of (3, 4)	3/5 & 4/5 || 0.6 & 0.8
+projection of (3,4) on (1,0)	3 & 0
+trace of {{1,2},{3,4}}	5
+## tests
+sample size for a 3% margin	1067 || 1068
+is a coin fair with 60 heads in 100 flips	0.0569 || 0.0455 || 0.05
+## chronicle
+when did the berlin wall fall	9 November 1989 || 1989-11-09
+when was the battle of hastings	14 October 1066 || 1066-10-14 || 1066
+events of 1789	French || Bastille
+how long ago was the moon landing	57
+world war 1	1914 & 1918
+when did world war ii end	1945
+when did the roman empire end	476
+how long did the hundred years war last	116
+## sport
+who won the world cup in 1998	France
+winner of the 2014 world cup	Germany
+100 m world record	9.58
+olympic medals 2016	United States
+football pitch size	105 & 68
+weight of a tennis ball	~58
+how long is a marathon	42.195 km
+how many players in a football team	11
+length of an olympic pool	50 m
+## space
+distance to sirius	8.6 || 8.58
+betelgeuse	Orion
+how far is andromeda	~2.5
+next return of halley	2061
+perseids 2027	12 August || 13 August || 2027-08-12 || 2027-08-13
+nearest star	Proxima
+first people on the moon	Armstrong
+orbital speed at 400 km	7.67 km/s
+period of an orbit at 400 km	92.4 min || 92.6 min || 1.54 h
+rocket 3 km/s exhaust mass ratio 5	4.828 km/s
+where is the iss now	refuse
+trappist-1	7
+## colours
+rgb of coral	255 & 127 & 80
+#ff8800	255 & 136 & 0
+mix red and blue	purple || magenta || #800080
+complementary colour of orange	blue
+contrast of grey on white	3.95
+hex code for navy	#000080 || 000080
+## signals
+laplace transform of t e^-t	(s + 1)^(-2) || 1/(s + 1)^2
+inverse laplace of 1/(s^2+1)	Sin[t] || sin(t)
+fourier transform of exp(-x^2)	E^(-w^2/4) || e^(-w^2/4) || exp
+fft of 1, 2, 3, 4	10 & -2
+## choices
+maximise 3x + 2y with x + y <= 4, x >= 0, y >= 0	12
+minimize x^2 + y^2 subject to x + y = 1	1/2
+largest area with 100 m of fence	625 m^2 || 625
+## fits
+line of best fit (1,2),(2,3),(3,5)	3*x/2 || 1.5
+linear regression x 1 2 3 y 2 4 6	2
+correlation of 1,2,3 and 2,4,7	0.9934
+exponential fit 1 2, 2 4, 3 8	2^x || 0.693
+interpolate between (1,10) and (3,20) at 2	15
+## arts
+who directed vertigo	Hitchcock
+author of don quixote	Cervantes
+who wrote hamlet	Shakespeare
+who painted the mona lisa	Leonardo
+size of the mona lisa	77 & 53
+sherlock holmes	Doyle
+words in moby dick	~209000
+## sound
+c major chord	C & E & G
+a minor scale	A & B & C & D & E & F & G
+frequency of a4	440
+frequency of middle c	261.6
+transpose c g am f up 2	D & A & Bm & G
+tempo 120 delay	500 ms || 0.5 s
+relative minor of c major	A minor
+notes in an e minor chord	E & G & B
+bpm 128 length of 32 bars	60 s || 1 min
+## engineering
+density of steel	7850 || 7.85 || 7.8
+thermal conductivity of copper	~400
+simply supported beam 3 m 1 kn load in the middle	0.75 & kN || 750 N m
+stress in a 10 mm bolt with 5 kn	63.66 MPa
+gear 50/17	2.941
+m6 tap drill	5
+## measuring
+2.30 +- 0.05 times 4.1 +- 0.1	9.43 & 0.31
+(5.0 +- 0.1) + (3.0 +- 0.2)	8.0 & 0.22
+error of 9.8 measured against 9.81	0.102 || 0.10 || 0.01
+percent error measured 9.5 true 10	5
+## code
+(a + b)^2/c as python code	**2/c
+sum of a list in python	sum(
+## images
+qr code for "hello"	picture
+## logic
+truth table of p and q	true in 1 of 4 || true & false
+is p or not p a tautology	yes || True || tautology
+simplify not (p and q)	not p or not q || ¬p ∨ ¬q || !p || !q
+{1,2} union {2,3}	{1, 2, 3} || 1 & 2 & 3
+## curves
+plot a cardioid	picture
+koch snowflake	picture
+gamma(1/3)	2.678939
+gamma function of 5	24
+zeta(3)	1.2020569
+bessel j0 first zero	2.404826 || 2.4048
+erf(1)	0.8427
+## regions
+volume of a dodecahedron with edge 2	61.30
+## automata
+rule 30	picture
+game of life glider	picture
+sort 5 2 9 1 with quicksort	1 & 2 & 5 & 9
+## counting
+a(n) = a(n-1) + a(n-2), a(0) = 0, a(1) = 1	Fibonacci || 1/2 & 5 || 5^(1/2)
+partitions of 5	7 || {5} & {4, 1} & {2, 2, 1}
+derangements of 4	9
+## numberfields
+3x + 5y = 1 in integers	2 & -1 || -3 & 2
+## beyond
+weather in berlin	refuse
+will it rain tomorrow	refuse
+what is the meaning of life	no || 42
+is my flight late	refuse
+price of petrol today	refuse
+who will win the election	refuse
+asdf jkl	refuse
+purple monkey dishwasher	refuse
+how do I look	refuse
+what is love	refuse
+photograph of an exercise	refuse
+air quality in delhi	refuse
+solar storm today	refuse
+lottery numbers next week	refuse
