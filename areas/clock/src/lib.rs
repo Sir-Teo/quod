@@ -9,6 +9,7 @@
 //! Later: Working hours, recurring events, historical calendars by country
 #![forbid(unsafe_code)]
 use quod_area::{Area, Basis::Exact, Basis::Sourced, Entry};
+use quod_expr::Expr;
 mod almanac;
 mod calendar;
 mod count;
@@ -23,6 +24,15 @@ const CC: &str = "Dershowitz and Reingold, Calendrical Calculations";
 const IANA: &str = "IANA Time Zone Database";
 const FEAST: &str = "Meeus, Astronomical Algorithms, chapter 8, for Easter; the other rules are in the area";
 
+fn is_year(e: &Expr) -> bool {
+    e.as_i64().is_some_and(|y| (1..=9999).contains(&y)) || e.head_name() == Some("DateObject") && day::is_day(e)
+}
+fn read_year(t: &str) -> Option<Expr> {
+    t.trim().parse::<i64>().ok().filter(|y| (1000..=9999).contains(y)).map(Expr::from)
+}
+fn said_year(e: &Expr, today: &str) -> String {
+    if *e == day::today() { today.into() } else { e.to_string() }
+}
 pub const AREA: Area = Area::new("clock", "Clock and calendar", &[
     day::VALUE,
     Entry::value("TimeObject", "a time of day: TimeObject[{15, 30, 0}]").read(day::read_time).formed(day::is_time).short(day::short_time)
@@ -31,7 +41,8 @@ pub const AREA: Area = Area::new("clock", "Clock and calendar", &[
     Entry::kind("ClockPlaces", "two to eight places", world::is_places).read(world::read_places).samples(&[("London, New York and Tokyo", "{\"London\", \"New York\", \"Tokyo\"}")]),
     Entry::kind("Shifts", "beginnings and ends of work", count::is_shifts).read(count::read_shifts).samples(&[("9:00-12:30, 13:15-17:45", "{{TimeObject[{9, 0, 0}], TimeObject[{12, 30, 0}]}, {TimeObject[{13, 15, 0}], TimeObject[{17, 45, 0}]}}")]),
     Entry::kind("MonthNumber", "a month", |e| e.as_i64().is_some()).read(almanac::read_month).samples(&[("February", "2"), ("dec", "12")]),
-    Entry::kind("YearNumber", "a year, or the year of a day", |e| e.as_i64().is_some_and(|y| (1..=9999).contains(&y)) || e.head_name() == Some("DateObject") && day::is_day(e)).read(|t| t.trim().parse::<i64>().ok().filter(|y| (1000..=9999).contains(y)).map(quod_expr::Expr::from)).samples(&[("2027", "2027"), ("1999", "1999")]),
+    Entry::kind("YearNumber", "a year, or the year of a day", is_year).read(|t| read_year(t).or(["this year", "today"].contains(&t.trim()).then(day::today))).said(|e| said_year(e, "this year")).samples(&[("2027", "2027"), ("1999", "1999")]),
+    Entry::kind("YearOrDay", "a year, or the year that begins with a day", is_year).read(read_year).said(|e| said_year(e, "the year from today")).samples(&[("2027", "2027"), ("1999", "1999")]),
     // ---------- points in time ----------
     Entry::run("DateObject[parts: Any] -> DateObject", "a day from its year, month and day, or from a text", Exact, day::object).cite(PYTHON).examples(&[
         ("DateObject[\"24 December 2026\"]", "DateObject[{2026, 12, 24}]"), ("DateObject[\"12/25/2026\"]", "DateObject[{2026, 12, 25}]"), ("DateObject[\"easter 2030\"]", "DateObject[{2030, 4, 21}]"),
@@ -97,7 +108,7 @@ pub const AREA: Area = Area::new("clock", "Clock and calendar", &[
     Entry::run("TimeZoneOffset[place: ClockPlace, day: DateObject = DateObject[\"Today\"]] -> Quantity", "how far its clocks are ahead of universal time", Sourced, world::offset).ask(&["(utc offset|offset from utc|gmt offset) (of|in|for) {place}", "(utc offset|offset from utc|gmt offset) (of|in|for) {place} on {day}"]).cite(IANA).examples(&[("utc offset of new york on 1 july 2026", "Quantity[-4, \"h\"]"), ("utc offset of mumbai on 1 july 2026", "Quantity[11/2, \"h\"]")]),
     Entry::run("TimeDifference[a: ClockPlace, b: ClockPlace, day: DateObject = DateObject[\"Today\"]] -> Time", "how far apart the clocks of two places are", Sourced, world::difference).ask(&["(time difference|hours|time) between {a} and {b}", "time difference between {a} and {b} on {day}", "time difference (from|) {a} to {b}", "how many hours (ahead|behind) is {a} (of|from|) {b}"]).cite(IANA).examples(&[
         ("time difference between london and new york on 24 december 2026", "Quantity[5, \"h\"]"), ("time difference between london and new york on 15 march 2026", "Quantity[4, \"h\"]"), ("TimeDifference[\"Sydney\", \"Berlin\", DateObject[{2026, 7, 1}]]", "Quantity[8, \"h\"]"), ("TimeDifference[\"Georgia\", \"Berlin\", DateObject[{2026, 7, 1}]]", "refused more than one time")]),
-    Entry::run("ClockChanges[place: ClockPlace, year: YearNumber = DateObject[\"Today\"]] -> Any", "the days on which clocks are changed, in a year or from a day on", Sourced, world::changes).ask(&["when do (the|) clocks (change|go forward|go back) in {place} in {year}", "(daylight saving|daylight savings|daylight saving time|summer time|dst) in {place} [in] {year}", "when do (the|) clocks (change|go forward|go back) in {place} [this year]", "when does (daylight saving|daylight savings|daylight saving time|summer time|dst) (start|begin|end) in {place}", "does {place} (have|use|observe|change to) (daylight saving|daylight savings|daylight saving time|daylight savings time|summer time|dst)", "does {place} change (the|its) clocks"]).cite(IANA).examples(&[
+    Entry::run("ClockChanges[place: ClockPlace, year: YearOrDay = DateObject[\"Today\"]] -> Any", "the days on which clocks are changed, in a year or from a day on", Sourced, world::changes).ask(&["when do (the|) clocks (change|go forward|go back) in {place} in {year}", "(daylight saving|daylight savings|daylight saving time|summer time|dst) in {place} [in] {year}", "when do (the|) clocks (change|go forward|go back) in {place} [this year]", "when does (daylight saving|daylight savings|daylight saving time|summer time|dst) (start|begin|end) in {place}", "does {place} (have|use|observe|change to) (daylight saving|daylight savings|daylight saving time|daylight savings time|summer time|dst)", "does {place} change (the|its) clocks"]).cite(IANA).examples(&[
         ("when do the clocks change in new york in 2027", "{\"clocks go forward 1 h\" -> DateObject[{2027, 3, 14, 2, 0, 0}], \"clocks go back 1 h\" -> DateObject[{2027, 11, 7, 2, 0, 0}]}"), ("when do the clocks change in sydney in 2026", "{\"clocks go back 1 h\" -> DateObject[{2026, 4, 5, 3, 0, 0}], \"clocks go forward 1 h\" -> DateObject[{2026, 10, 4, 2, 0, 0}]}"), ("when do the clocks change in tokyo in 2026", "\"the clocks are not changed\""), ("ClockChanges[\"London\", DateObject[{2026, 7, 1}]]", "{\"clocks go back 1 h\" -> DateObject[{2026, 10, 25, 2, 0, 0}], \"clocks go forward 1 h\" -> DateObject[{2027, 3, 28, 1, 0, 0}]}")]),
     Entry::run("MeetingTimes[places: ClockPlaces, day: DateObject = DateObject[\"Today\"], Hours -> List = {9, 17}] -> List", "hours that are in the working day of all places", Sourced, world::meeting_times).ask(&["(meeting time|meeting times|best time for a meeting|best time for a call|time for a call|best time to call|time to meet) (for|between|in|with|) {places}", "(meeting time|meeting times|best time for a meeting|time for a call) (for|between|in) {places} on {day}"]).cite(IANA).examples(&[
         ("meeting time for London and Berlin on 24 december 2026", "{\"London\" -> \"9:00 am to 4:00 pm\", \"Berlin\" -> \"10:00 am to 5:00 pm\"}"), ("meeting time for New York and London on 24 december 2026", "{\"New York\" -> \"9:00 am to 12:00 noon\", \"London\" -> \"2:00 pm to 5:00 pm\"}"), ("meeting time for London and Sydney on 24 december 2026", "{\"London\" -> \"7:00 am to 8:00 am\", \"Sydney\" -> \"6:00 pm to 7:00 pm\"}")]),

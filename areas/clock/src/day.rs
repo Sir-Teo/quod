@@ -105,6 +105,10 @@ pub fn within(cx: &Cx, n: i64) -> R<i64> {
 pub fn source(cx: &mut Cx, name: &str, claim: &str) {
     cx.source(std::sync::Arc::new(quod_expr::Source::new(name, claim)));
 }
+/// The day on which somebody asks.
+pub fn today() -> Expr {
+    Expr::call("DateObject", vec![Expr::str("Today")])
+}
 pub fn year(cx: &Cx, e: &Expr) -> R<i64> {
     let y = if e.head_name() == Some("DateObject") { numbers(e).map(|v| v[0]) } else { e.as_i64() };
     match y.filter(|y| (1..=9999).contains(y)) { Some(y) => Ok(y), None => cx.refuse(No::Input, "Dates go from the year 1 to the year 9999 here") }

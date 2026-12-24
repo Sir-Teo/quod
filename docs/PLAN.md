@@ -28,7 +28,24 @@ The order follows one rule: everyday questions first, and in every early wave so
 
 ## What is there today
 
-Six areas can compute something: `elements`, `figures`, `graphs`, `mechanics`, `molecules` and `planets`, with the numbers, units and shared forms that belong to the contract itself. The eight areas of wave 1 exist with all their names, wordings and usage. In `lists`, `strings`, `numerals` and `school` the kernel computes about a hundred of these already; the rest is understood and refused with a sentence. Most everyday questions are still answered by the older readers of `quod-ask`, which become areas one after the other.
+The eight areas of wave 1 are built and joined. Counted with `cargo run -p quod-all -- score`:
+
+| Area | Names | of these planned | Wordings | Examples |
+|---|---|---|---|---|
+| `lists` | 172 | 16 | 244 | 287 |
+| `strings` | 111 | 39 | 150 | 173 |
+| `school` | 192 | 44 | 237 | 376 |
+| `numerals` | 137 | 17 | 236 | 381 |
+| `figures` | 105 | 2 | 157 | 241 |
+| `mechanics` | 123 | 7 | 350 | 267 |
+| `clock` | 66 | 6 | 127 | 192 |
+| `body` | 55 | 2 | 64 | 107 |
+
+`body` is switched off as a whole until a doctor or a nurse has read it: its questions are understood, and the answer says who has to read it first. Only the body mass index is answered, by the older reader. What is planned is understood and refused with a sentence.
+
+No person has read an entry of these areas yet, so their answers count as "checked" unless the checker proved them or the kernel's own functions gave them. Reading them is the next thing that somebody can do for Quod.
+
+Beside them `elements`, `graphs`, `molecules` and `planets` can compute something, with the numbers, units and shared forms that belong to the contract itself. Money, chance, statistics, countries and much of the calculus are still answered by the older readers of `quod-ask`, which become areas one after the other.
 
 ## How much of the others this covers
 
@@ -47,6 +64,16 @@ Counted from three maps: the names of functions weighted by how often public Mat
 | 9 | 97 % | 91 % | 85 % |
 | 10 | 97 % | 91 % | 91 % |
 | 11 | 97 % | 91 % | 94 % |
+
+The table is a forecast that counts a subject as soon as its area is there. Asked and counted after wave 1, it is less:
+
+| | Before wave 1 | After |
+|---|---|---|
+| Names of functions that compute, by use | 55 % | 56 % |
+| Names that are known at all | 57 % | 57 % |
+| 673 short questions about the 272 topics that get an answer, by how often asked | 24 % | 27 % |
+
+Names move little because wave 1 worked mostly on questions in words, and because the names that weigh most (`ImageSize`, `PlotRange`, `Import`, `Grid`, `Style`) belong to wave 2. The questions are notes of a few words, such as `limit from the left`; full questions fare better. The third column has not been counted again.
 
 Of the 466 features 58 are refused on purpose, and 77 wait without a wave.
 

@@ -129,6 +129,18 @@ fn dated(mut k: Kernel, cx: &Context) -> Kernel {
     k
 }
 fn asked(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Asked, By) {
+    let (mut a, by) = first(s, text, cx, brain);
+    // A notebook has no clock, and what is opened there tomorrow should still say the same: the day itself is written
+    for n in ["Today", "Tomorrow", "Yesterday", "Now"] {
+        let (word, mut day) = (Expr::call("DateObject", vec![Expr::str(n)]), None);
+        for c in a.page.cards.iter_mut().filter_map(|c| match &mut c.body { Body::Code(t) | Body::Drawing { code: t, .. } => Some(t), _ => None }).filter(|t| t.contains(&word.to_string())) {
+            let day = day.get_or_insert_with(|| dated(s.kernel(), cx).answer(&word, page::limits(100_000)).value().map_or(word.to_string(), |v| v.to_string()));
+            *c = c.replace(&word.to_string(), day);
+        }
+    }
+    (a, by)
+}
+fn first(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Asked, By) {
     let whole = text;
     // In front of a question these name one of the older readers
     let named = ["maths:", "math:", "facts:", "everyday:"].iter().any(|n| text.trim_start().to_lowercase().starts_with(n));

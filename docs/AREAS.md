@@ -86,6 +86,8 @@ Entry::relation("SlidingForce[mu: Number, n: Force] -> Force", "the friction of 
 
 `letters` says what people call a letter. Without it, it is called as its kind is, and by its own name if that is a word: `height: Length` is asked for as height, length or distance. A number has no such words, so a short name needs them. A plain number without a name is given to a coefficient only if nothing else is missing.
 
+**Questions for a formula**: the first phrase of `ask` is its name, with other names behind `|` (`"kinetic energy|energy of motion"`); the letters may then come in any order and with their names. Every further phrase is a whole question and has all letters but one, the one it asks for.
+
 **Units of results** are those of the kind: seconds, joules, metres, or the unit of length that was given. Where people expect others, say so with `.units(&["h", "kcal"])`; each serves the letters that it fits.
 
 **Angles** are numbers in a `relation` or a `system`. In a `means` and in Rust they are quantities, and `Sin`, `Cos` and `Tan` take them.
@@ -198,13 +200,13 @@ If your area is missing from the answers, the program says why in its first line
 
 **Teeth** change the answers of a function (one more, a thousandth more, the opposite, a part lost) and run its examples and laws. A change that nobody notices is a missing test.
 
-**The lock**, `readings.tsv` in each folder, holds how each question is read today. If a new area changes the reading of an old question, the test fails until somebody has looked at it. Words that two areas want are settled in `crates/quod-all/settled.tsv`, with the reason.
+**The lock**, `readings.tsv` in each folder, holds how each question is read today. If a new area changes the reading of an old question, the test fails until somebody has looked at it. Words that two areas want are settled in `crates/quod-all/settled.tsv`, with the reason; the other reading is offered on the page if it has an answer. Two areas cannot have a kind of the same name: the second one is left out, and `check` says so.
 
 **Saved forms**, `frozen.tsv` in each folder, are calls and values as they were saved once. They must be readable for ever and still mean something. Lines are added and never changed.
 
 **The review**, `reviewed.tsv`, is signed by a person who is not the author. Until then the answers of an entry count as "checked" and not as "exact". A change of the entry or its code makes the review due again. The reader looks for what no machine finds: a forgotten condition, a wrong formula with right units whose example was made from the same formula, a figure copied wrongly, a title that promises too much. A program can compare an entry with other programs and may write that down with `program:` in the place of the reader. It is useful, and it is no review: grade and wording stay those of an entry that nobody has read. All that is signed today, nine entries about graphs, is of this kind.
 
-If the gate says "the kernel has ... by now", these functions were planned here and have come into the kernel since. They work already. Change `planned` to `known` and add an example. The other way round, `known` for a name that the kernel does not have leaves the area out, with a list of all such names. In `lists`, `strings`, `school` and `numerals` most of this is done: each such entry has one example, and its wordings, conditions, cards and further examples are still to be written.
+If the gate says "the kernel has ... by now", these functions were planned here and have come into the kernel since. They work already. Change `planned` to `known` and add an example. The other way round, `known` for a name that the kernel does not have leaves the area out, with a list of all such names.
 
 **Laws** compare numbers, quantities and lists with `==`. Between texts and between True and False write `===`: `PalindromeQ[t] === (StringReverse[t] === t)`; the kernel leaves `True == False` as it is.
 

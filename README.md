@@ -47,7 +47,7 @@ sh scripts/build-web.sh
 python3 -m http.server 8731 --directory web
 ```
 
-Then open <http://localhost:8731>. Any static file host works. The engine is WebAssembly in two files of about 8 MB each, 6 MB together when the server compresses them, and everyday questions wait only for the first; the notebook adds 2 MB when it is opened. After the first visit both work without a connection.
+Then open <http://localhost:8731>. Any static file host works. The engine is WebAssembly in two files of about 9 MB each, 7 MB together when the server compresses them, and everyday questions wait only for the first; the notebook adds 2 MB when it is opened. After the first visit both work without a connection.
 
 The first page is **Ask**: one box, and a page for every question with the result, how far it was checked, steps, graphs you can drag and zoom, properties and sources. The address holds the question, so a page can be linked and bookmarked. Any result opens in the **Notebook** (`notebook.html`), which keeps text, mathematics, code and graphics in one document.
 
@@ -73,12 +73,17 @@ Other modes: `quod --steps "..."`, `quod --json "..."`, `quod --batch` (one ques
 - **Graphics:** curves, surfaces, vector fields, polar and parametric plots, that say where a gap or spike could hide
 - **Everyday questions:** money, dates, chance, statistics, geometry, logic
 - **Facts with sources:** countries, elements and compounds, constants, planets, distances
-- **Areas:** figures and solids worked out from any two parts that settle them, with drawings you can pull; graphs, molecules, mechanics
+- **Lists and texts:** sorting, picking, grouping, comparing; letters, words, palindromes, distances between texts
+- **Numbers as they are written:** Roman and other numerals, number words, bases, rounding, scientific notation, floating point
+- **School:** tangents, areas, factors, sequences, functions, with the working
+- **Figures and motion:** figures and solids worked out from any parts that settle them, with drawings you can pull; force, energy, falling and thrown bodies, friction, orbits
+- **The clock:** times in other towns, holidays, week numbers, other calendars
+- **Other areas:** graphs, molecules
 - **Your own working:** pasted line by line, it finds the first line that does not follow
 
 ## What doesn't yet
 
-Quod covers a small part of what Mathematica, Wolfram|Alpha or MATLAB do. [The plan](docs/PLAN.md) says what comes in which order, and what stays out. Many names and wordings are already understood and answered with "This cannot be computed yet". Missing so far: partial and most nonlinear differential equations, data import, and most world knowledge of the Wolfram|Alpha kind. Some of what Ask answers, such as 3D plots, the notebook cannot draw yet. See the [roadmap](docs/ROADMAP.md).
+Quod covers a small part of what Mathematica, Wolfram|Alpha or MATLAB do. [The plan](docs/PLAN.md) says what comes in which order, and what stays out. Some names and wordings are already understood and answered with "This cannot be computed yet". Questions about the body (energy use, pulse, due dates, laboratory values) are built and switched off until a doctor or a nurse has read them. Missing so far: partial and most nonlinear differential equations, data import, and most world knowledge of the Wolfram|Alpha kind. Some of what Ask answers, such as 3D plots, the notebook cannot draw yet. See the [roadmap](docs/ROADMAP.md).
 
 ## Tests
 

@@ -22,6 +22,16 @@ fn ask(q: &str, cx: &Context, en: &mut Kernel) -> Option<Asked> {
     }
     (figure || by == By::Areas).then_some(page)
 }
+/// The notebook has no clock: the call that a page hands to it names the day.
+#[test]
+fn a_call_for_the_notebook_names_its_day() {
+    let cx = Context { now: Some(1_798_718_400), ..Context::of_locale("en-GB", Some((2026, 12, 31))) };
+    for (q, a) in [("meeting time for london and sydney", "DateObject[{2026, 12, 31}]"), ("what time is it in tokyo", "DateObject[{2026, 12, 31, 12, 0, 0}]")] {
+        let page = open(&SYSTEM, q, &cx, &mut brain()).0.finish(&mut brain());
+        let code = page.cards.iter().find_map(|c| if let quod_ask::Body::Code(t) = &c.body { Some(t.clone()) } else { None }).unwrap();
+        assert!(code.contains(a) && brain().answer(&quod_expr::parse(&code).unwrap(), quod_host::page::limits(100_000_000)).value().is_ok(), "{code}");
+    }
+}
 /// The notebook and the command line answer a question in words like the page, with its grade and sources, and a formula
 /// that fails keeps its own reason.
 #[test]

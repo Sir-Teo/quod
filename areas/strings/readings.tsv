@@ -36,6 +36,7 @@ how many rs are in strawberry	LetterInWord["r", "strawberry"]
 how many times does the letter p appear in mississippi	LetterInWord["p", "mississippi"]	
 how often does e occur in elephant	LetterInWord["e", "elephant"]	
 how often does "the" occur in "The cat and the other cat"	TextOccurrences["the", "The cat and the other cat"]	
+letter frequency in banana	LetterCounts["banana"]	As bars
 letter frequencies of "Mississippi"	LetterCounts["Mississippi"]	As bars
 how many words are in "The quick brown fox jumps over the lazy dog"	WordCount["The quick brown fox jumps over the lazy dog"]	Read silently in ; Said aloud in
 word count of "It's a well-known fact - isn't it?"	WordCount["It's a well-known fact - isn't it?"]	Read silently in ; Said aloud in
