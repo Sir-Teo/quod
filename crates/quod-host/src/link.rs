@@ -416,7 +416,7 @@ pub(crate) fn calls(table: &Table) -> Result<(Vec<(String, Call)>, String), Bad>
     let entry = |e: &'static area::Entry| entries.iter().position(|x| std::ptr::eq(*x, e)).unwrap_or(0);
     // A kind whose values are calls of its name, with no function of that name to make them
     let heads = table.kinds.iter().filter(|k| k.def.is.is_none() && k.facts.is_none() && !matches!(k.name, "Quantity" | "Entity") && !own.contains_key(k.name) && !table.has(k.name));
-    let mut new: Vec<_> = heads.map(|k| (k.name.to_string(), Call { name: None, entry: entry(k.entry), args: (0, 0), revision: 1, attrs: attr::FORM, searches: false, binding: false })).collect();
+    let mut new: Vec<_> = heads.map(|k| (k.name.to_string(), Call { name: None, entry: entry(k.entry), args: (0, 0), revision: 1, attrs: attr::FORM | if k.def.held { attr::HOLD_ALL } else { 0 }, searches: false, binding: false })).collect();
     let mut kept = String::new();
     // All of one area at once, for the person who has thirty of them
     let known = |k: &&Form| matches!(k.does, Does::Known) && !own.contains_key(k.name);
@@ -486,16 +486,11 @@ pub fn registry(table: &Arc<Table>, world: Arc<dyn World>, tamper: Option<Arc<Ta
         }
         new.push(f);
     }
-    new.push(Function::new("LayoutOf", "how a layout answers when somebody calculates with it").attrs(attr::STANDS).body(Box::leak(Box::new(Shown))));
+    new.push(Function::new("LayoutOf", "how a layout answers when somebody calculates with it").attrs(attr::STANDS).run(quod_kernel::Basis::Exact, |cx, a| {
+        cx.refuse(Kind::Input, crate::table::arranges(a.first().and_then(|a| a.head_name()).unwrap_or("A layout")))
+    }));
     new.push(Function::new("SolveFor", "SolveFor[\"Circle\", \"area\", {\"radius\" -> 5}] is what follows from the formulas behind a name; without the second argument, everything").args(2, 3).attrs(attr::STANDS).body(Box::leak(Box::new(Turned(table.clone(), tamper.clone())))));
     quod_bridge::registry(&[Package { name: "areas", version: "0", functions: Vec::leak(new), prelude: table.index.text(Part::Prelude) }]).map_err(|text| Bad { area: "basics", text })
-}
-struct Shown;
-impl Body for Shown {
-    fn call(&self, cx: &mut Cx, a: &[Expr]) -> R {
-        let name = a.first().and_then(|a| a.head_name()).unwrap_or("A layout");
-        cx.refuse(Kind::Input, format!("{name}[...] only arranges what is shown, and nothing can be calculated with it. Calculate first, and put the result into {name}[...]"))
-    }
 }
 /// `SolveFor["KineticEnergy", "v", {"m" -> Quantity[2, "kg"], "KineticEnergy" -> Quantity[9, "J"]}]`
 struct Turned(Arc<Table>, Option<Arc<Tamper>>);

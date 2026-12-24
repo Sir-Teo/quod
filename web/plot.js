@@ -20,6 +20,9 @@ margin:0;background:var(--qbg);color:var(--qink);font:14px/1.45 var(--ui,system-
 .qp-legend{display:flex;flex-wrap:wrap;gap:2px 16px;margin:0 0 6px}
 .qp-legend button{display:inline-flex;align-items:center;gap:7px;font:inherit;color:inherit;background:none;border:0;padding:5px 0;cursor:pointer;min-height:28px;text-align:left}
 .qp-legend i{flex:none;width:16px;height:3px;border-radius:2px;background:var(--c)}
+.qp-legend i.d1{background:repeating-linear-gradient(90deg,var(--c) 0 5px,transparent 5px 8px);width:21px}
+.qp-legend i.d2{background:repeating-linear-gradient(90deg,var(--c) 0 3px,transparent 3px 6px);width:21px}
+.qp-legend i.d3{background:repeating-linear-gradient(90deg,var(--c) 0 7px,transparent 7px 9px,var(--c) 9px 12px,transparent 12px 14px);width:26px}
 .qp-legend button[aria-pressed=false]{color:var(--qdim);text-decoration:line-through}
 .qp-legend button[aria-pressed=false] i{opacity:.3}
 .qp-stage{position:relative;touch-action:pan-y}
@@ -117,6 +120,10 @@ function logTicks(lo, hi, n) {
   return out;
 }
 
+// A picture on a ground of its own has these colours in every theme, the same as in svg.rs
+const GROUND = { bg: '', ink: ['#191919', '#efefef'], dim: ['#5f5f5f', '#a3a3a3'], grid: ['#e7e7e7', '#303030'], axis: ['#a8a8a8', '#6a6a6a'], s: [['#257de0', '#338ced'], ['#f47230', '#e76624'], ['#00b894', '#00a888'], ['#f2a600', '#d28e05'], ['#ee7fac', '#e24d8b'], ['#008a17', '#0aac23'], ['#6a4ce2', '#9887ef'], ['#ec4647', '#eb6263']] };
+const DASHES = [[], [6, 5], [0.1, 5], [8, 4, 2, 4]];
+
 // ---------- colour scales: the same stops as color.rs ----------
 const hex = h => [h >> 16 & 255, h >> 8 & 255, h & 255];
 const BLUES = [0xcce3fd, 0xb6d5f8, 0x9dc8f7, 0x84b9f3, 0x6aabf1, 0x519ced, 0x338ced, 0x257de0, 0x2370cd, 0x1b64be, 0x1757ac, 0x0f4a96, 0x0e3d7e].map(hex);
@@ -176,7 +183,7 @@ const three = v => isList(v, isNum) && v.length === 3, flat = v => isList(v, p =
 const PARTS = {
   line: i => flat(i.p), area: i => flat(i.p), arrow: i => isList(i.p, isNum) && i.p.length >= 4, dots: i => isList(i.p, isNum),
   dense: i => flat(i.b), unresolved: i => flat(i.b), rule: i => isNum(i.at), text: i => isList(i.at, isNum) && isText(i.t), arrows: i => flat(i.p) && isNum(i.cell),
-  bars: i => isList(i.b, b => Array.isArray(b) && b.slice(0, 5).every(isNum)),
+  bars: i => isList(i.b, b => Array.isArray(b) && b.slice(0, 5).every(isNum)), pie: i => isNum(i.hole) && isList(i.p, p => Array.isArray(p) && isNum(p[0]) && isNum(p[1]) && isText(p[2]) && isText(p[3])),
   raster: i => isList(i.rect, isNum) && i.rect.length === 4 && [i.nx, i.ny, i.lo, i.hi].every(isNum) && isText(i.f32) && isList(i.levels, isNum),
 };
 /** What is wrong with a scene, or '' when nothing is. */
@@ -190,8 +197,9 @@ function fault(s) {
     if (!three(s.lo) || !three(s.hi) || !three(s.ratio) || !s.lo.every((v, k) => v < s.hi[k]) || !isList(s.labels, isText) || s.labels.length !== 3) return 'its box is damaged';
     return isList(s.surfaces, q => q && [q.pos, q.nor, q.uv, q.idx].every(isText) && isList(q.lines, isNum)) && isList(s.curves, q => q && flat(q.p)) && isList(s.points, q => q && isList(q.p, isNum)) ? '' : 'its shapes are damaged';
   }
-  for (const a of [s.x, s.y]) if (!a || !isNum(a.lo) || !isNum(a.hi) || !(a.lo < a.hi) || (a.log && !(a.lo > 0)) || !isList(a.names, n => Array.isArray(n) && isNum(n[0]) && isText(n[1]))) return 'its axes are damaged';
+  for (const a of [s.x, s.y]) if (!a || !isNum(a.lo) || !isNum(a.hi) || !(a.lo < a.hi) || (a.log && !(a.lo > 0)) || ![a.names, a.ticks || []].every(l => isList(l, n => Array.isArray(n) && isNum(n[0]) && isText(n[1]))) || !isList(a.grid || [], isNum)) return 'its axes are damaged';
   if (!isList(s.features, f => f && isText(f.text) && isText(f.k) && GRADE[f.grade])) return 'its list of notable points is damaged';
+  if (s.dress != null && typeof s.dress !== 'object') return 'the choices for its looks are damaged';
   const bad = Array.isArray(s.items) ? s.items.find(i => !i || !Object.hasOwn(PARTS, i.k) || !PARTS[i.k](i)) : {};
   return bad === undefined ? '' : `it has a part that is damaged or unknown${bad && isText(bad.k) ? ` (${bad.k})` : ''}`;
 }
@@ -229,12 +237,20 @@ function plane(host, first, opts) {
   const title = el('div', { className: 'qp-title' }), legend = el('div', { className: 'qp-legend' });
   const btn = (text, label, f) => { const b = el('button', { type: 'button', textContent: text, title: label }); b.setAttribute('aria-label', label); b.addEventListener('click', f); return b; };
   const back = btn('Reset', 'Reset the view', () => go(home));
-  const bar = el('div', { className: 'qp-bar' }, btn('+', 'Zoom in', () => zoom(0.6)), btn('−', 'Zoom out', () => zoom(1 / 0.6)), back, btn('Save image', 'Save as a PNG image', save));
+  const moves = [btn('+', 'Zoom in', () => zoom(0.6)), btn('−', 'Zoom out', () => zoom(1 / 0.6)), back];
+  const bar = el('div', { className: 'qp-bar' }, ...moves, btn('Save image', 'Save as a PNG image', save));
   let stat = el('div'), points = el('details'), ctl = null, tabled = false;
   const warn = oops();
   fig.append(title, legend, stage, warn.n, bar, live);
   host.append(fig);
   const g = canvas.getContext('2d');
+
+  /** What somebody chose about the looks. */
+  const look = () => scene.dress || {};
+  const font = (px = em()) => { const w = look().words || {}; return `${w.italic ? 'italic ' : ''}${w.bold ? 'bold ' : ''}${px}px ${ink.font}`; };
+  const em = () => (look().words || {}).size || 12;
+  const wordInk = c => { const w = (look().words || {}).c; return w == null ? c : paint(w); };
+  const pie = () => scene.items.find(i => i.k === 'pie');
 
   // ---------- axes ----------
   /** Whether a place lies in the part of the plane this scene was computed for. */
@@ -245,20 +261,25 @@ function plane(host, first, opts) {
   const Y = v => box.t + box.h - (fwd(scene.y, v) - view.y[0]) / (view.y[1] - view.y[0]) * box.h;
   const unX = p => inv(scene.x, view.x[0] + (p - box.l) / box.w * (view.x[1] - view.x[0]));
   const unY = p => inv(scene.y, view.y[0] + (box.t + box.h - p) / box.h * (view.y[1] - view.y[0]));
-  const ticks = (a, r, n) => a.names.length ? a.names : a.log ? logTicks(10 ** r[0], 10 ** r[1], n) : a.pi ? piTicks(r[0], r[1], n) : linear(r[0], r[1], n);
+  const ticks = (a, r, n) => a.ticks ? a.ticks : a.names.length ? a.names : a.log ? logTicks(10 ** r[0], 10 ** r[1], n) : a.pi ? piTicks(r[0], r[1], n) : linear(r[0], r[1], n);
   const start = s => ({ x: [fwd(s.x, s.x.lo), fwd(s.x, s.x.hi)], y: [fwd(s.y, s.y.lo), fwd(s.y, s.y.hi)] });
   /** Round to what a pixel can resolve; more digits would be made up. */
   const say = (a, r, px, v) => { if (a.log) return num(v, 4); const q = 10 ** Math.floor(Math.log10((r[1] - r[0]) / px * 0.8)); return num(Math.round(v / q) * q, Math.min(Math.max(Math.ceil(Math.log10(Math.abs(v) / q + 1)), 1), 12)); };
   // A place that has a name is called by it
-  const named = (a, v) => (a.names.find(n => n[0] === v) || [])[1];
+  const named = (a, v) => ([...a.names, ...(a.ticks || [])].find(n => n[0] === v) || [])[1];
   const sayX = v => named(scene.x, v) ?? say(scene.x, view.x, box.w, v);
   const sayY = v => named(scene.y, v) ?? say(scene.y, view.y, box.h, v);
 
   function layout() {
-    W = Math.max(200, stage.clientWidth || host.clientWidth || 640);
+    const D = look(), z = D.size;
+    stage.style.maxWidth = z ? `${z[0]}px` : '';
+    W = Math.max(z ? 60 : 200, stage.clientWidth || host.clientWidth || 640);
     const ratio = scene.equal ? (scene.y.hi - scene.y.lo) / (scene.x.hi - scene.x.lo) : 0;
     H = Math.round(opts.height || Math.min(460, Math.max(240, W * (W < 480 ? 0.8 : 0.62))));
     if (ratio) H = Math.round(Math.min(Math.max(ratio * W, 200), Math.min(560, W * 1.15)));
+    if (pie()) H = Math.round(Math.min(W * 0.8, 380));
+    if (D.aspect && !scene.equal) H = Math.round(Math.min(Math.max(D.aspect * (W - 60) + 60, 80), 900));
+    if (z) H = Math.round(z[1] ? z[1] * W / z[0] : ratio ? Math.min(ratio * W, W * 1.6) : D.aspect ? H : W * 0.64);
     const dpr = Math.min(window.devicePixelRatio || 1, 3);
     canvas.width = Math.round(W * dpr);
     canvas.height = Math.round(H * dpr);
@@ -267,25 +288,34 @@ function plane(host, first, opts) {
     palette();
   }
   function palette() {
-    const s = getComputedStyle(fig), v = n => s.getPropertyValue(n).trim();
-    ink = { bg: v('--qbg'), ink: v('--qink'), dim: v('--qdim'), grid: v('--qgrid'), axis: v('--qaxis'), s: [...Array(8).keys()].map(i => v(`--q${i}`)), font: s.fontFamily };
-    dark = isDark(fig);
+    const D = look(), set = (n, c) => c ? fig.style.setProperty(n, c) : fig.style.removeProperty(n), of = c => D.ground ? c[+D.dark] : '';
+    for (const n of ['ink', 'dim', 'grid', 'axis']) set(`--q${n}`, of(GROUND[n]));
+    GROUND.s.forEach((c, k) => set(`--q${k}`, of(c)));
+    set('--qbg', D.ground);
+    fig.style.padding = D.ground ? '8px' : '';
+    const s = getComputedStyle(fig), v = n => s.getPropertyValue(n).trim(), tones = [...Array(8).keys()].map(i => v(`--q${i}`));
+    ink = { bg: v('--qbg'), ink: v('--qink'), dim: v('--qdim'), grid: v('--qgrid'), axis: v('--qaxis'), s: tones, tones, font: s.fontFamily };
+    dark = D.ground ? D.dark : isDark(fig);
+    if (D.pens) { ink.s = tones.map((c, k) => D.pens[k] == null ? c : paint(D.pens[k])); ink.s.forEach((c, k) => set(`--q${k}`, c)); }
+    for (const n of [title, legend]) { const w = D.words || {}; Object.assign(n.style, { color: w.c == null ? '' : paint(w.c), fontSize: w.size ? `${w.size + (n === title ? 2 : 0)}px` : '', fontWeight: w.bold ? 'bold' : '', fontStyle: w.italic ? 'italic' : '' }); }
     cache.clear();
   }
-  const paint = c => typeof c === 'number' ? ink.s[c % 8] : c === 'ink' ? ink.ink : c === 'dim' ? ink.dim : c === 'surface' ? ink.bg : typeof c === 'string' ? c : rgb(sequential(dark ? 0.25 + 0.75 * c.t : 0.2 + 0.8 * c.t, dark));
+  const paint = c => typeof c === 'number' ? ink.s[c % 8] : c === 'ink' ? ink.ink : c === 'dim' ? ink.dim : c === 'surface' ? ink.bg : typeof c === 'string' ? (c[0] === 's' ? ink.tones[+c[1]] : c) : rgb(sequential(dark ? 0.25 + 0.75 * c.t : 0.2 + 0.8 * c.t, dark));
 
   function frameBox() {
     const raster = scene.items.find(i => i.k === 'raster');
-    g.font = `12px ${ink.font}`;
+    g.font = font();
+    const e = em();
     let l = 10, b = 10, t = 8, r = 12;
     if (scene.axes) {
       const h = H - 34;
-      l = Math.min(W * 0.35, Math.max(...ticks(scene.y, view.y, h / 44).map(t => g.measureText(t[1]).width), 0)) + 14;
-      b = scene.x.label ? 40 : 26;
-      if (scene.y.label) t = 24;
+      l = Math.min(W * 0.35, Math.max(...ticks(scene.y, view.y, h / (32 + e)).map(t => g.measureText(t[1]).width), 0)) + 14;
+      b = scene.x.label ? 16 + 2 * e : 14 + e;
+      if (scene.y.label) t = 12 + e;
     }
-    if (raster) r = 64;
+    if (raster && look().scale !== false) r = 64;
     box = { l, t, w: W - l - r, h: H - t - b };
+    if (look().aspect && !scene.equal) { const k = look().aspect, w = Math.min(box.w, box.h / k); box = { l: l + (box.w - w) / 2, t: t + (box.h - k * w) / 2, w, h: k * w }; }
     if (scene.equal) {
       // the scene's window may not match the frame: grow the view so circles stay round
       const ux = (view.x[1] - view.x[0]) / box.w, uy = (view.y[1] - view.y[0]) / box.h, u = Math.max(ux, uy);
@@ -295,6 +325,15 @@ function plane(host, first, opts) {
     }
     return raster;
   }
+  /** The pen for lines behind and around the picture, which somebody may have chosen. */
+  function pen(k, usual) {
+    const s = (look().lines || [])[k];
+    g.strokeStyle = s ? paint(s.c) : ink[usual];
+    g.lineWidth = s ? s.w ?? 2 : 1;
+    g.globalAlpha = s ? s.a ?? 1 : 1;
+    dashed(s && s.dash);
+  }
+  const dashed = (d, w = 1) => { g.setLineDash(DASHES[+d || 0].map(v => v * w)); g.lineCap = !d || d === 2 ? 'round' : 'butt'; };
   const draw = () => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; paintAll(); }); };
 
   function path(p, close) {
@@ -303,6 +342,20 @@ function plane(host, first, opts) {
       for (let i = 0; i < q.length; i += 2) { const x = Math.max(-1e4, Math.min(2e4, X(q[i]))), y = Math.max(-1e4, Math.min(2e4, Y(q[i + 1]))); i ? g.lineTo(x, y) : g.moveTo(x, y); }
       if (close) g.closePath();
     }
+  }
+  const snap = v => Math.round(v) + 0.5;
+  const ticksNow = () => [ticks(scene.x, view.x, box.w / ((scene.x.pi ? 50 : 62) + em())), ticks(scene.y, view.y, box.h / (32 + em()))];
+  function frameLines(sides) {
+    const { l, t, w, h } = box, [tx, ty] = ticksNow(), line = (a, b, c, d) => { g.moveTo(snap(a), snap(b)); g.lineTo(snap(c), snap(d)); };
+    g.save();
+    pen(1, 'axis');
+    g.beginPath();
+    if (sides[0]) { line(l, t + h, l + w, t + h); if (!scene.x.names.length) for (const [v, s] of tx) if (X(v) > l && X(v) < l + w) line(X(v), t + h, X(v), t + h - (s ? 5 : 3)); }
+    if (sides[1]) { line(l, t, l, t + h); if (!scene.y.names.length) for (const [v, s] of ty) if (Y(v) > t && Y(v) < t + h) line(l, Y(v), l + (s ? 5 : 3), Y(v)); }
+    if (sides[2]) line(l, t, l + w, t);
+    if (sides[3]) line(l + w, t, l + w, t + h);
+    g.stroke();
+    g.restore();
   }
   function paintAll() {
     if (!W) return;
@@ -313,36 +366,39 @@ function plane(host, first, opts) {
     g.lineCap = 'round';
     g.lineJoin = 'round';
     if (scene.axes) {
-      const tx = ticks(scene.x, view.x, w / (scene.x.pi ? 62 : 74)), ty = ticks(scene.y, view.y, h / 44);
-      const snap = v => Math.round(v) + 0.5;
-      g.lineWidth = 1;
+      const [tx, ty] = ticksNow();
       if (!raster) {
-        g.strokeStyle = ink.grid;
+        // Grid lines stand at the ticks if nobody said where
+        const places = (a, v) => a.grid || (a.names.length ? [] : v.filter(q => q[1]).map(q => q[0]));
+        g.save();
+        pen(2, 'grid');
         g.beginPath();
-        for (const [v, s] of tx) { const x = X(v); if (s && !scene.x.names.length && x >= l && x <= l + w) { g.moveTo(snap(x), t); g.lineTo(snap(x), t + h); } }
-        for (const [v, s] of ty) { const y = Y(v); if (s && !scene.y.names.length && y >= t && y <= t + h) { g.moveTo(l, snap(y)); g.lineTo(l + w, snap(y)); } }
+        for (const v of places(scene.x, tx)) { const x = X(v); if (x >= l && x <= l + w) { g.moveTo(snap(x), t); g.lineTo(snap(x), t + h); } }
+        for (const v of places(scene.y, ty)) { const y = Y(v); if (y >= t && y <= t + h) { g.moveTo(l, snap(y)); g.lineTo(l + w, snap(y)); } }
         g.stroke();
-        g.strokeStyle = ink.axis;
+        pen(0, 'axis');
         g.beginPath();
-        if (!scene.y.log && !scene.y.names.length && Y(0) >= t && Y(0) <= t + h) { g.moveTo(l, snap(Y(0))); g.lineTo(l + w, snap(Y(0))); }
-        if (!scene.x.log && !scene.x.names.length && X(0) >= l && X(0) <= l + w) { g.moveTo(snap(X(0)), t); g.lineTo(snap(X(0)), t + h); }
+        const [at, on] = look().cross || [0, 0];
+        if (at != null && !scene.y.log && !scene.y.names.length && Y(at) >= t && Y(at) <= t + h) { g.moveTo(l, snap(Y(at))); g.lineTo(l + w, snap(Y(at))); }
+        if (on != null && !scene.x.log && !scene.x.names.length && X(on) >= l && X(on) <= l + w) { g.moveTo(snap(X(on)), t); g.lineTo(snap(X(on)), t + h); }
         g.stroke();
+        g.restore();
       }
-      g.fillStyle = ink.dim;
-      g.font = `12px ${ink.font}`;
+      g.fillStyle = wordInk(ink.dim);
+      g.font = font();
       g.textAlign = 'center';
       let end = -1e9;
       for (const [v, s] of tx) {
         const x = X(v), m = g.measureText(s).width;
         if (!s || x < l - 1 || x > l + w + 1 || x - m / 2 < end + 6) continue;
         end = x + m / 2;
-        g.fillText(s, Math.min(x, W - m / 2 - 1), t + h + 17);
+        g.fillText(s, Math.min(x, W - m / 2 - 1), t + h + 5 + em());
       }
       g.textAlign = 'right';
       for (const [v, s] of ty) { const y = Y(v); if (s && y >= t - 1 && y <= t + h + 1) g.fillText(s, l - 7, y + 4); }
-      if (scene.x.label) g.fillText(scene.x.label, l + w, t + h + 33);
+      if (scene.x.label) g.fillText(scene.x.label, l + w, t + h + 9 + 2 * em());
       g.textAlign = 'left';
-      if (scene.y.label) g.fillText(scene.y.label, 4, 14);
+      if (scene.y.label) g.fillText(scene.y.label, look().aspect ? Math.max(4, l - 40) : 4, 2 + em());
     }
     g.save();
     g.beginPath();
@@ -350,14 +406,16 @@ function plane(host, first, opts) {
     g.clip();
     for (const i of scene.items) { if (typeof i.c === 'number' && hidden.has(i.c)) continue; g.save(); DRAW[i.k](i); g.restore(); }
     g.restore();
+    if (look().frame && scene.axes) frameLines(look().frame);
     marks();
     cross();
-    if (raster) scaleBar(raster);
+    if (raster && look().scale !== false) scaleBar(raster);
   }
   const DRAW = {
-    line(i) { g.strokeStyle = paint(i.c); g.lineWidth = i.w || 2; g.globalAlpha = i.a ?? 1; if (i.dash) { g.setLineDash([6, 5]); g.lineCap = 'butt'; } path(i.p); g.stroke(); },
+    line(i) { g.strokeStyle = paint(i.c); g.lineWidth = i.w || 2; g.globalAlpha = i.a ?? 1; dashed(i.dash, Math.max(1, (i.w || 2) / 2)); path(i.p); g.stroke(); },
     area(i) { g.fillStyle = paint(i.c); g.globalAlpha = i.a ?? 1; path(i.p, true); g.fill('evenodd'); },
     dots(i) {
+      g.globalAlpha = i.a ?? 1;
       for (let k = 0; k < i.p.length; k += 2) {
         g.beginPath();
         g.arc(X(i.p[k]), Y(i.p[k + 1]), i.r, 0, 7);
@@ -385,7 +443,7 @@ function plane(host, first, opts) {
     raster(i) {
       let c = cache.get(i);
       if (!c) { c = image(i); cache.set(i, c); }
-      g.imageSmoothingEnabled = !i.levels.length;
+      g.imageSmoothingEnabled = !i.levels.length && !i.cells;
       const x = X(i.rect[0]), y = Y(i.rect[3]);
       g.drawImage(c, x, y, X(i.rect[1]) - x, Y(i.rect[2]) - y);
     },
@@ -415,6 +473,38 @@ function plane(host, first, opts) {
         g.beginPath();
         g.roundRect(r.x, r.y, r.w, r.h, i.h ? (up ? [0, q, q, 0] : [q, 0, 0, q]) : up ? [q, q, 0, 0] : [0, 0, q, q]);
         g.fill();
+        if (!i.tell) return;
+        g.globalAlpha = 1;
+        g.fillStyle = wordInk(ink.ink);
+        g.font = font();
+        g.textAlign = i.h ? (up ? 'left' : 'right') : 'center';
+        const s = num(b[3] - b[2]);
+        if (i.h) g.fillText(s, up ? r.x + r.w + 5 : r.x - 5, r.y + r.h / 2 + 0.35 * em()); else g.fillText(s, r.x + r.w / 2, up ? r.y - 5 : r.y + r.h + 2 + em());
+      });
+    },
+    // From the top and clockwise, with the names beside the parts; the same places as in svg.rs
+    pie(i) {
+      const { cx, cy, r, names } = slices(i), e = em();
+      let from = 0;
+      i.p.forEach(([share, c], k) => {
+        const [a, b] = [from, from + share].map(t => (t - 0.25) * 2 * Math.PI);
+        from += share;
+        g.globalAlpha = hidden.has(c) ? 0.15 : trace && trace.part != null && trace.part !== k ? 0.55 : 1;
+        g.beginPath();
+        if (share > 0.999999) { g.arc(cx, cy, r, 0, 7); if (i.hole) g.arc(cx, cy, r * i.hole, 7, 0, true); }
+        else { g.arc(cx, cy, r, a, b); if (i.hole) g.arc(cx, cy, r * i.hole, b, a, true); else g.lineTo(cx, cy); g.closePath(); }
+        g.fillStyle = paint(c);
+        g.fill();
+        g.strokeStyle = ink.bg;
+        g.lineWidth = 2;
+        if (share <= 0.999999) g.stroke();
+      });
+      g.globalAlpha = 1;
+      g.font = font();
+      for (const { side, x, y, lines } of names) lines.forEach((t, k) => {
+        g.textAlign = side ? 'left' : 'right';
+        g.fillStyle = wordInk(k ? ink.dim : ink.ink);
+        g.fillText(t, x, y + 0.35 * e + (k - (lines.length - 1) / 2) * (e + 2));
       });
     },
     text(i) { g.fillStyle = paint(i.c); g.font = `14px ${ink.font}`; g.textAlign = ['right', 'center', 'left'][i.anchor + 1]; g.fillText(i.t, X(i.at[0]), Y(i.at[1]) + 5); },
@@ -426,12 +516,37 @@ function plane(host, first, opts) {
       g.beginPath(); g.moveTo(x + ux, y + uy); g.lineTo(x - k * (ux + 0.42 * uy), y - k * (uy - 0.42 * ux)); g.lineTo(x - k * (ux - 0.42 * uy), y - k * (uy + 0.42 * ux)); g.fill();
     },
   };
+  function slices(i) {
+    const e = em(), lines = p => [p[2], p[3]].filter(Boolean);
+    g.font = font();
+    const room = Math.min(Math.max(...i.p.flatMap(p => lines(p).map(t => g.measureText(t).width)), 0), 0.32 * box.w) + 18;
+    const r = Math.max(Math.min(box.w / 2 - room, box.h / 2 - 1.4 * e), 20), cx = box.l + box.w / 2, cy = box.t + box.h / 2;
+    let from = 0;
+    const all = i.p.map(p => {
+      const mid = i.p.length === 1 ? 0.25 : from + p[0] / 2, a = mid * 2 * Math.PI;
+      from += p[0];
+      return { side: mid <= 0.5, x: cx + (r + 8) * Math.sin(a), y: cy - (r + 8) * Math.cos(a), lines: lines(p) };
+    });
+    // From top to bottom, moved apart where they would touch, and back up if the last one falls out
+    for (const side of [true, false]) {
+      const v = all.filter(n => n.side === side).sort((a, b) => a.y - b.y), tall = n => n.lines.length * (e + 2) + 2;
+      for (let k = 1; k < v.length; k++) v[k].y = Math.max(v[k].y, v[k - 1].y + (tall(v[k - 1]) + tall(v[k])) / 2);
+      let low = box.t + box.h;
+      for (const n of v.reverse()) { n.y = Math.min(n.y, low - tall(n) / 2); low = n.y - tall(n) / 2; const out = Math.sqrt(Math.max((r + 8) ** 2 - (n.y - cy) ** 2, 0)); n.x = side ? Math.max(n.x, cx + out) : Math.min(n.x, cx - out); }
+    }
+    return { cx, cy, r, names: all };
+  }
+  /** The reading for a part of a circle, in its middle. */
+  function part(i, k) {
+    const { cx, cy, r } = slices(i), p = i.p[k], a = (i.p.slice(0, k).reduce((s, q) => s + q[0], 0) + p[0] / 2) * 2 * Math.PI, m = p[0] > 0.999999 ? 0 : 0.62 * r;
+    return { part: k, px: cx + m * Math.sin(a), py: cy - m * Math.cos(a), dots: [], rows: [[p[1], p[3], p[2]]] };
+  }
   function barRect(i, b) {
     const [a, z, u, v] = i.h ? [Y(b[1]), Y(b[0]), X(b[2]), X(b[3])] : [X(b[0]), X(b[1]), Y(b[2]), Y(b[3])];
     const gap = z - a > 4 ? 1 : 0;
     return i.h ? { x: Math.min(u, v), y: a + gap, w: Math.abs(v - u), h: z - a - 2 * gap } : { x: a + gap, y: Math.min(u, v), w: z - a - 2 * gap, h: Math.abs(v - u) };
   }
-  const color = (i, x) => i.div ? diverging(x / Math.max(Math.abs(i.lo), Math.abs(i.hi)), dark) : sequential((x - i.lo) / (i.hi - i.lo), dark);
+  const color = (i, x) => i.tint ? along(i.stops ??= i.tint.map(c => hex(parseInt(c.slice(1), 16))), (x - i.lo) / (i.hi - i.lo)) : i.div ? diverging(x / Math.max(Math.abs(i.lo), Math.abs(i.hi)), dark) : sequential((x - i.lo) / (i.hi - i.lo), dark);
   const values = i => i.data || (i.data = new Float32Array(bytes(i.f32).buffer));
   const band = (i, x) => { const e = [i.lo, ...i.levels, i.hi]; let k = 0; while (k < i.levels.length && i.levels[k] < x) k++; return color(i, (e[k] + e[k + 1]) / 2); };
   function image(i) {
@@ -455,8 +570,8 @@ function plane(host, first, opts) {
     const x = box.l + box.w + 12, y = v => box.t + box.h * (1 - (v - i.lo) / (i.hi - i.lo));
     const e = i.levels.length ? [i.lo, ...i.levels, i.hi] : [...Array(65).keys()].map(k => i.lo + (i.hi - i.lo) * k / 64);
     for (let k = 0; k + 1 < e.length; k++) { g.fillStyle = rgb(color(i, (e[k] + e[k + 1]) / 2)); g.fillRect(x, y(e[k + 1]), 11, y(e[k]) - y(e[k + 1]) + 0.5); }
-    g.fillStyle = ink.dim;
-    g.font = `12px ${ink.font}`;
+    g.fillStyle = wordInk(ink.dim);
+    g.font = font();
     g.textAlign = 'left';
     for (const [v, s] of linear(i.lo, i.hi, box.h / 44)) g.fillText(s, x + 16, Math.min(Math.max(y(v) + 4, box.t + 10), box.t + box.h));
   }
@@ -480,7 +595,7 @@ function plane(host, first, opts) {
       used.push([x - 5, y - 5, x + 5, y + 5]);
     }
     if (seen.length > (W < 480 ? 6 : 12) || trace) return;
-    g.font = `12px ${ink.font}`;
+    g.font = font();
     g.textAlign = 'left';
     const lines = scene.items.filter(i => i.k === 'line' && !hidden.has(i.c));
     const rules = scene.items.filter(i => i.k === 'rule').map(i => i.v ? [X(i.at), null] : [null, Y(i.at)]);
@@ -506,7 +621,7 @@ function plane(host, first, opts) {
 
   // ---------- reading values ----------
   /** Curves that are graphs over x can be read at any x; others by their nearest point. */
-  const graphs = () => scene.items.filter(i => i.k === 'line' && typeof i.c === 'number' && !hidden.has(i.c) && !i.dash && (i.graph ??= i.p.every(p => { for (let k = 2; k < p.length; k += 2) if (p[k] < p[k - 2]) return false; return true; })));
+  const graphs = () => scene.items.filter(i => i.k === 'line' && typeof i.c === 'number' && !hidden.has(i.c) && (!i.dash || scene.live) && (i.graph ??= i.p.every(p => { for (let k = 2; k < p.length; k += 2) if (p[k] < p[k - 2]) return false; return true; })));
   function valueAt(i, x) {
     for (const p of i.p) {
       const n = p.length / 2;
@@ -526,6 +641,14 @@ function plane(host, first, opts) {
   function readAt(px, py, keyboard) {
     trace = null;
     if (!keyboard && (px < box.l || px > box.l + box.w || py < box.t || py > box.t + box.h)) return;
+    const circle = pie();
+    if (circle) {
+      const { cx, cy, r } = slices(circle), d = Math.hypot(px - cx, py - cy), t = (Math.atan2(px - cx, cy - py) / (2 * Math.PI) + 1) % 1;
+      let from = 0;
+      const k = circle.p.findIndex(p => (from += p[0]) > t);
+      if (d <= r && d >= r * circle.hole) trace = part(circle, k < 0 ? circle.p.length - 1 : k);
+      return;
+    }
     const x = unX(px), y = unY(py);
     // a notable point close by wins
     const f = marked().map(f => [Math.hypot(X(f.x) - px, Y(f.y) - py), f]).filter(q => q[0] < 13).sort((a, b) => a[0] - b[0])[0];
@@ -554,6 +677,7 @@ function plane(host, first, opts) {
     if (raster) {
       const r = raster.rect, i = Math.floor((x - r[0]) / (r[1] - r[0]) * raster.nx), j = Math.floor((y - r[2]) / (r[3] - r[2]) * raster.ny);
       const v = i >= 0 && j >= 0 && i < raster.nx && j < raster.ny ? values(raster)[j * raster.nx + i] : NaN;
+      if (raster.cells) { if (!isNaN(v)) trace = { x: i + 1, y: j + 1, dots: [], rows: [[null, num(v)]], head: `row ${raster.ny - j}, column ${i + 1}` }; return; }
       trace = { x, y, dots: [], rows: [[null, isNaN(v) ? 'undefined' : `≈ ${num(v, 3)}`]], head: `(${sayX(x)}, ${sayY(y)})` };
       return;
     }
@@ -584,7 +708,7 @@ function plane(host, first, opts) {
       if (key) key.style.setProperty('--c', ink.s[c % 8]);
       return el('div', {}, key, el('b', { textContent: v }), n ? el('span', { textContent: n }) : null);
     }));
-    const x = X(trace.x), y = trace.y == null ? box.t + 20 : Y(trace.y), w = tip.offsetWidth, h = tip.offsetHeight;
+    const x = trace.px ?? X(trace.x), y = trace.py ?? (trace.y == null ? box.t + 20 : Y(trace.y)), w = tip.offsetWidth, h = tip.offsetHeight;
     const left = x + 14 + w < W ? x + 14 : Math.max(2, x - 14 - w);
     tip.style.transform = `translate(${Math.min(left, W - w - 2)}px,${Math.min(Math.max(y - h - 12 < 2 ? y + 14 : y - h - 12, 2), H - h - 2)}px)`;
     if (say) live.textContent = [trace.head, ...trace.rows.map(r => `${r[2] ? `${r[2]}: ` : ''}${r[1]}`)].filter(Boolean).join(', ');
@@ -596,7 +720,7 @@ function plane(host, first, opts) {
   const same = (a, b) => ['x', 'y'].every(k => a[k].every((v, i) => Math.abs(v - b[k][i]) < 1e-9 * (Math.abs(b[k][1] - b[k][0]) || 1)));
   const legal = v => ['x', 'y'].every(k => { const w = v[k][1] - v[k][0], m = Math.max(Math.abs(v[k][0]), Math.abs(v[k][1])); const h = home[k][1] - home[k][0]; return isFinite(m) && w > 1e-9 * m && w > 1e-12 * h && w < 1e6 * h && (!scene[k].log || m < 300); });
   function set(v) {
-    if (!legal(v)) return;
+    if (!legal(v) || pie()) return;
     view = v;
     back.disabled = same(view, home);
     draw();
@@ -671,6 +795,7 @@ function plane(host, first, opts) {
   let cursor = 0.5, at = 0;
   /** Places to step through with the arrow keys when the picture isn't a graph over x. */
   function stops() {
+    if (pie()) return pie().p.map((_, k) => part(pie(), k));
     const bars = scene.items.find(i => i.k === 'bars');
     if (bars) return bars.b.map((b, k) => ({ bar: [bars, k], x: bars.h ? b[3] : (b[0] + b[1]) / 2, y: bars.h ? (b[0] + b[1]) / 2 : b[3], dots: [], rows: [[b[4], b[5]]] })).filter(t => !hidden.has(t.rows[0][0]));
     const spot = (x, y, c, text) => ({ x, y, dots: [[x, y, c]], rows: [[c, text || `(${sayX(x)}, ${sayY(y)})`, text ? '' : label(c)]] });
@@ -715,9 +840,10 @@ function plane(host, first, opts) {
   function around() {
     title.textContent = scene.title;
     title.hidden = !scene.title;
-    legend.hidden = scene.legend.length < 2;
+    legend.hidden = !scene.legend.length;
+    for (const b of moves) b.hidden = !!pie();
     legend.replaceChildren(...scene.legend.map(([c, n]) => {
-      const i = el('i');
+      const line = scene.items.find(q => q.k === 'line' && q.c === c), i = el('i', { className: line && line.dash ? `d${+line.dash}` : '' });
       i.style.setProperty('--c', `var(--q${c % 8})`);
       const b = el('button', { type: 'button', title: 'Show or hide' }, i, n);
       b.setAttribute('aria-pressed', !hidden.has(c));
@@ -737,7 +863,7 @@ function plane(host, first, opts) {
     pts.hidden = !rows.length;
     const table = el('details');
     table.append(el('summary', { textContent: 'Table of values' }));
-    table.hidden = !gs.length && !scene.items.some(i => i.k === 'bars' || i.k === 'dots');
+    table.hidden = !gs.length && !scene.items.some(i => ['bars', 'dots', 'pie'].includes(i.k));
     table.addEventListener('toggle', () => { if (!table.isConnected) return; tabled = table.open; if (tabled && table.childElementCount === 1) table.append(tabulate(gs)); });
     table.open = tabled && !table.hidden;
     stat.replaceWith(st);
@@ -747,7 +873,7 @@ function plane(host, first, opts) {
     fig.querySelectorAll('.qp-table').forEach(n => n.remove());
     table.className = 'qp-table';
     fig.append(st, pts, table);
-    canvas.setAttribute('aria-label', `${scene.title || scene.source || 'Graph'}. ${scene.reason}. ${scene.features.slice(0, 12).map(f => f.text).join('. ')}. Use the left and right arrow keys to read values, plus and minus to zoom.`);
+    canvas.setAttribute('aria-label', `${scene.title || scene.source.length < 300 && scene.source || 'Graph'}. ${scene.reason}. ${scene.features.slice(0, 12).map(f => f.text).join('. ')}. Use the left and right arrow keys to read values, plus and minus to zoom.`);
   }
   function tabulate(gs) {
     const head = [scene.x.label || 'x'], rows = [];
@@ -758,7 +884,8 @@ function plane(host, first, opts) {
       for (const x of xs) rows.push([sayX(x), ...gs.map(i => { const v = valueAt(i, x); return !known(scene.x, x) ? 'not computed' : v == null ? 'undefined' : Array.isArray(v) ? `${num(v[0], 3)} to ${num(v[1], 3)}` : Y(v) < box.t || Y(v) > box.t + box.h || !known(scene.y, v) ? 'out of view' : sayY(v); })]);
     } else {
       const b = scene.items.find(i => i.k === 'bars'), d = scene.items.filter(i => i.k === 'dots');
-      if (b) { head.splice(0, 1, 'bar'); for (const r of b.b.slice(0, 200)) rows.push([r[5]]); }
+      if (pie()) { head.splice(0, 1, 'part', 'value'); for (const p of pie().p) rows.push([p[2] || String(rows.length + 1), p[3]]); }
+      else if (b) { head.splice(0, 1, 'bar'); for (const r of b.b.slice(0, 200)) rows.push([r[5]]); }
       else { head.push('y'); for (const i of d) for (let k = 0; k < i.p.length && rows.length < 200; k += 2) rows.push([named(scene.x, i.p[k]) ?? num(i.p[k]), num(i.p[k + 1])]); }
     }
     return el('div', { className: 'qp-scroll' }, el('table', {}, el('thead', {}, el('tr', {}, ...head.map(h => { const c = el('th', { textContent: h }); c.scope = 'col'; return c; }))), el('tbody', {}, ...rows.map(r => el('tr', {}, ...r.map(c => el('td', { textContent: c })))))));
@@ -776,7 +903,7 @@ function plane(host, first, opts) {
     warn.say('');
     stage.classList.remove('busy');
     scene = s;
-    cache.clear();
+    palette();
     if (trace && !trace.line) { trace = null; showTip(); }
     around();
     draw();

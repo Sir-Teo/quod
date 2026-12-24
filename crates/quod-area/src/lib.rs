@@ -387,9 +387,12 @@ pub struct KindDef {
     pub formed: Option<fn(&Expr) -> bool>,
     pub least: &'static str,
     pub boxes: Option<fn(&Expr) -> Option<layout::Boxes>>,
+    pub picture: bool,
+    pub held: bool,
+    pub why: Option<fn(&Expr) -> Option<String>>,
 }
 #[doc(hidden)]
-pub const KIND: KindDef = KindDef { is: None, read: None, make: None, samples: &[], also: &[], becomes: &[], short: None, said: None, unit: "", words: "", formed: None, least: "", boxes: None };
+pub const KIND: KindDef = KindDef { is: None, read: None, make: None, samples: &[], also: &[], becomes: &[], short: None, said: None, unit: "", words: "", formed: None, least: "", boxes: None, picture: false, held: false, why: None };
 
 /// What calculus and plots want to know about a function of numbers.
 #[derive(Clone, Copy)]
@@ -535,6 +538,11 @@ impl Entry {
     pub const fn layout(name: &'static str, usage: &'static str, boxes: fn(&Expr) -> Option<layout::Boxes>) -> Entry {
         Entry::new(name, usage, Body::Kind(KindDef { boxes: Some(boxes), also: &["Layout"], ..KIND }))
     }
+    /// A call that is a picture, `BarChart[{3, 5, 2}]`. The library for pictures knows its name, draws it, and says what is
+    /// wrong with an option; the area gives it wordings, samples and help. No picture can be calculated with, as no layout can.
+    pub const fn picture(name: &'static str, usage: &'static str) -> Entry {
+        Entry::new(name, usage, Body::Kind(KindDef { picture: true, also: &["Picture"], short: Some(|_| String::from("a picture")), ..KIND }))
+    }
     /// As `value`, kept in the compact form `T`.
     pub const fn stored<T: Stored>(name: &'static str, usage: &'static str) -> Entry {
         Entry::new(name, usage, Body::Kind(KindDef { make: Some(store::<T>), ..KIND }))
@@ -586,6 +594,13 @@ impl Entry {
         self.acts = true;
         self
     }
+    /// On a kind: its arguments stay as they were typed, because they hold a variable: `Plot3D[x y, {x, 0, 1}, {y, 0, 1}]`.
+    pub const fn held(mut self) -> Entry {
+        let Body::Kind(mut k) = self.body else { panic!("only for kinds") };
+        k.held = true;
+        self.body = Body::Kind(k);
+        self
+    }
     pub const fn examples_of(&self) -> &'static [(&'static str, &'static str)] {
         self.examples
     }
@@ -611,6 +626,9 @@ impl Entry {
         said: fn(&Expr) -> String = Some,
         /// Are the parts of such a call what they should be? What is typed or comes out of a file may be anything.
         formed: fn(&Expr) -> bool = Some,
+        /// What is wrong with a call of this name that is no such value, in a sentence, such as an option that is not
+        /// supported. The page shows it in place of the call.
+        why: fn(&Expr) -> Option<String> = Some,
         /// On a measure: no such quantity is below this many of its unit. Given and solved values are held against it.
         least: &'static str = id,
     }

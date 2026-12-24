@@ -1,5 +1,5 @@
 //! Static SVG: flat pictures directly, solid ones by projection, with surfaces painted by `soft`.
-use crate::color::{css, diverging, sequential, Rgb, SERIES};
+use crate::color::{css, diverging, sequential, tinted, Rgb, SERIES};
 use crate::curve::Axis;
 use crate::mesh::{unit, Scene3, P3};
 use crate::png;
@@ -46,6 +46,7 @@ fn paint(p: Paint, dark: bool) -> String {
         Paint::Dim => "var(--dim)".into(),
         Paint::Surface => "var(--bg)".into(),
         Paint::Rgb(c) => css(c),
+        Paint::Tone(k) => format!("var(--t{0},var(--s{0}))", k % 8),
         Paint::Scale(t) => css(sequential(if dark { 0.25 + 0.75 * t } else { 0.2 + 0.8 * t }, dark)),
     }
 }
@@ -53,17 +54,35 @@ struct Doc {
     o: String,
     id: String,
     theme: Theme,
+    /// Size of the letters.
+    em: f64,
 }
 impl Doc {
     fn new(s: &Scene, w: f64, h: f64, o: &Options) -> Doc {
         let id: String = o.id.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').collect();
-        let vars = |dark: bool| format!("{};{}", if dark { DARK } else { LIGHT }, SERIES.iter().enumerate().map(|(i, c)| format!("--s{i}:{}", if dark { c.1 } else { c.0 })).collect::<Vec<_>>().join(";"));
-        let mut d = Doc { o: String::new(), id, theme: o.theme };
-        let what = if s.title.is_empty() { s.source.as_str() } else { s.title.as_str() };
+        let plain = Dress::default();
+        let dress = if let View::Flat(f) = &s.view { &f.dress } else { &plain };
+        // On a ground of its own a picture looks the same in every theme
+        let theme = dress.ground.map_or(o.theme, |c| if crate::color::is_dark(c) { Theme::Dark } else { Theme::Light });
+        let vars = |dark: bool| {
+            let tone = |i: usize| if dark { SERIES[i].1 } else { SERIES[i].0 };
+            let mut v = format!("{};{}", if dark { DARK } else { LIGHT }, (0..8).map(|i| format!("--s{i}:{}", tone(i))).collect::<Vec<_>>().join(";"));
+            if !dress.pens.is_empty() {
+                (0..8).for_each(|i| { let _ = write!(v, ";--t{i}:{}", tone(i)); });
+                for (k, p) in dress.pens.iter().filter(|p| p.0 < 8) { let _ = write!(v, ";--s{k}:{}", match p { Paint::Tone(i) => tone(i % 8).into(), p => paint(*p, dark) }); }
+            }
+            if let Some(c) = dress.ground { let _ = write!(v, ";--bg:{}", css(c)); }
+            if let Some(p) = dress.words.paint { let _ = write!(v, ";--word:{}", match p { Paint::Tone(i) => tone(i % 8).into(), p => paint(p, dark) }); }
+            v
+        };
+        let w0 = dress.words;
+        let em = w0.size.unwrap_or(12.0);
+        let mut d = Doc { o: String::new(), id, theme, em };
+        let what = s.name();
         let _ = write!(d.o, "<svg xmlns=\"http://www.w3.org/2000/svg\" class=\"{}\" viewBox=\"0 0 {w:.0} {h:.0}\" width=\"{w:.0}\" height=\"{h:.0}\" role=\"img\"><title>{}</title><desc>{}</desc><style>", d.id, xml(if what.is_empty() { "Graph" } else { what }), xml(&std::iter::once(s.status.reason.clone()).chain(s.table()).take(40).collect::<Vec<_>>().join(". ")));
-        let _ = write!(d.o, ".{}{{{};background:var(--bg)}}", d.id, vars(o.theme == Theme::Dark));
-        if o.theme == Theme::Auto { let _ = write!(d.o, "@media(prefers-color-scheme:dark){{.{}{{{}}}.{0} .lt{{display:none}}}}@media not (prefers-color-scheme:dark){{.{0} .dk{{display:none}}}}", d.id, vars(true)); }
-        let _ = write!(d.o, ".{} text{{font:12px system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;fill:var(--dim);font-variant-numeric:tabular-nums}}.{0} .t{{fill:var(--ink);font-size:14px;font-weight:600}}.{0} .n{{fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round}}</style>", d.id);
+        let _ = write!(d.o, ".{}{{{};background:var(--bg)}}", d.id, vars(theme == Theme::Dark));
+        if theme == Theme::Auto { let _ = write!(d.o, "@media(prefers-color-scheme:dark){{.{}{{{}}}.{0} .lt{{display:none}}}}@media not (prefers-color-scheme:dark){{.{0} .dk{{display:none}}}}", d.id, vars(true)); }
+        let _ = write!(d.o, ".{} text{{font:{}{}{em}px system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;fill:var(--word,var(--dim));font-variant-numeric:tabular-nums}}.{0} .t{{fill:var(--word,var(--ink));font-size:{}px;font-weight:600}}.{0} .b{{fill:var(--word,var(--ink))}}.{0} .n{{fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round}}</style>", d.id, if w0.italic { "italic " } else { "" }, if w0.bold { "bold " } else { "" }, em + 2.0);
         d
     }
     fn text(&mut self, x: f64, y: f64, anchor: &str, class: &str, t: &str) {
@@ -74,21 +93,21 @@ impl Doc {
         let _ = write!(self.o, "<line x1=\"{:.1}\" y1=\"{:.1}\" x2=\"{:.1}\" y2=\"{:.1}\" {attr}/>", a.0, a.1, b.0, b.1);
     }
     /// Title and legend; returns the height they take.
-    fn head(&mut self, title: &str, legend: &[(usize, String)], fill: bool, left: f64, w: f64) -> f64 {
-        let mut y = 10.0;
-        if !title.is_empty() { self.text(left, y + 13.0, "start", "t", title); y += 26.0 }
-        if legend.len() > 1 {
+    fn head(&mut self, title: &str, legend: &[(usize, String)], fill: bool, dash: &dyn Fn(usize) -> Dash, left: f64, w: f64) -> f64 {
+        let (mut y, em) = (10.0, self.em);
+        if !title.is_empty() { self.text(left, y + 1.0 + em, "start", "t", title); y += 14.0 + em }
+        if !legend.is_empty() {
             let mut x = left;
             for (i, n) in legend {
-                let l = wide(n, 12.0) + 42.0;
-                if x + l > w && x > left { x = left; y += 19.0 }
+                let l = wide(n, em) + 42.0;
+                if x + l > w && x > left { x = left; y += 7.0 + em }
                 let c = format!("var(--s{})", i % 8);
                 if fill { let _ = write!(self.o, "<rect x=\"{x:.1}\" y=\"{:.1}\" width=\"12\" height=\"12\" rx=\"3\" fill=\"{c}\"/>", y + 1.0); }
-                else { self.line((x, y + 7.0), (x + 16.0, y + 7.0), &format!("stroke=\"{c}\" stroke-width=\"3\" stroke-linecap=\"round\"")) }
-                self.text(x + 22.0, y + 11.0, "start", "", n);
+                else { self.line((x, y + 7.0), (x + 16.0, y + 7.0), &format!("stroke=\"{c}\" stroke-width=\"3\"{}", dashed(dash(*i), 1.0))) }
+                self.text(x + 22.0, y + em - 1.0, "start", "", n);
                 x += l;
             }
-            y += 24.0;
+            y += 12.0 + em;
         }
         y
     }
@@ -97,22 +116,50 @@ impl Doc {
         self.o
     }
 }
+impl Scene {
+    /// How large the picture will be if it is offered this much room.
+    pub fn size(&self, w: f64, h: f64) -> (f64, f64) {
+        let (w, h) = match &self.view {
+            View::Flat(f) => f.dress.size.map_or((w, h), |(w, h)| (w, h.unwrap_or_else(|| f.dress.aspect.map_or(0.64 * w, |a| a * (w - 60.0) + 60.0)))),
+            View::Solid(_) => (w, h),
+        };
+        (w.clamp(100.0, 4000.0), h.clamp(60.0, 4000.0))
+    }
+}
+/// The attributes of a broken line, or round ends for a whole one.
+fn dashed(d: Dash, k: f64) -> String {
+    match d {
+        Dash::Solid => " stroke-linecap=\"round\"".into(),
+        Dash::Dashed => format!(" stroke-linecap=\"butt\" stroke-dasharray=\"{} {}\"", 6.0 * k, 5.0 * k),
+        Dash::Dotted => format!(" stroke-linecap=\"round\" stroke-dasharray=\"0.1 {}\"", 5.0 * k),
+        Dash::Both => format!(" stroke-linecap=\"butt\" stroke-dasharray=\"{} {1} {2} {1}\"", 8.0 * k, 4.0 * k, 2.0 * k),
+    }
+}
+fn line_attr(s: &Option<Style>, usual: &str) -> String {
+    s.map_or(format!("stroke=\"var(--{usual})\""), |s| format!("stroke=\"{}\" stroke-width=\"{}\" stroke-opacity=\"{}\"{}", paint(s.paint, false), s.width, s.alpha, dashed(s.dash, 1.0)))
+}
 fn ticks_for(a: &AxisSpec, px: f64, each: f64) -> Vec<Tick> {
     if !a.names.is_empty() { return a.names.iter().map(|(x, n)| Tick { at: *x, label: n.clone() }).collect() }
+    if let Some(t) = &a.ticks { return t.iter().map(|(x, n)| Tick { at: *x, label: n.clone() }).collect() }
     let n = (px / each).max(2.0);
     if a.log { ticks::log(a.lo, a.hi, n) } else if a.pi { ticks::pi(a.lo, a.hi, n) } else { ticks::linear(a.lo, a.hi, n) }
 }
 
 pub fn flat(s: &Scene, f: &Scene2, o: &Options) -> String {
-    let (w, h) = (o.width.clamp(160.0, 4000.0), o.height.clamp(120.0, 4000.0));
+    let look = &f.dress;
+    let (w, h) = s.size(o.width, o.height);
     let mut d = Doc::new(s, w, h, o);
-    let bar = f.items.iter().find_map(|i| if let Item::Raster { lo, hi, diverging, levels, .. } = i { Some((*lo, *hi, *diverging, levels.clone())) } else { None });
+    let em = d.em;
+    let raster_at = f.items.iter().find_map(|i| if let Item::Raster { lo, hi, diverging, levels, tint, .. } = i { Some((*lo, *hi, *diverging, levels.clone(), tint.clone())) } else { None });
+    let plain = raster_at.is_none();
+    let bar = raster_at.filter(|_| look.scale);
     let right = if bar.is_some() { 78.0 } else { 16.0 };
     let filled = f.items.iter().any(|i| matches!(i, Item::Bars { .. })) || !f.items.iter().any(|i| matches!(i, Item::Lines { .. }));
-    let probe = if f.axes { ticks_for(&f.y, h - 60.0, 44.0) } else { vec![] };
-    let mut left = if f.axes { probe.iter().map(|t| wide(&t.label, 12.0)).fold(0.0, f64::max).min(w * 0.35) + 16.0 } else { 10.0 };
-    let top = d.head(&s.title, &f.legend, filled, left, w - 10.0) + if f.axes && !f.y.label.is_empty() { 16.0 } else { 0.0 };
-    let bottom = if f.axes { 26.0 + if f.x.label.is_empty() { 0.0 } else { 16.0 } } else { 10.0 };
+    let dash = |k: usize| f.items.iter().find_map(|i| match i { Item::Lines { style, .. } if style.paint == Paint::Series(k) => Some(style.dash), _ => None }).unwrap_or_default();
+    let probe = if f.axes { ticks_for(&f.y, h - 60.0, 32.0 + em) } else { vec![] };
+    let mut left = if f.axes { probe.iter().map(|t| wide(&t.label, em)).fold(0.0, f64::max).min(w * 0.35) + 16.0 } else { 10.0 };
+    let top = d.head(&s.title, &f.legend, filled, &dash, left, w - 10.0) + if f.axes && !f.y.label.is_empty() { 4.0 + em } else { 0.0 };
+    let bottom = if f.axes { 14.0 + em + if f.x.label.is_empty() { 0.0 } else { 4.0 + em } } else { 10.0 };
     let (mut pw, mut ph) = (w - left - right, h - top - bottom);
     let mut y0 = top;
     if f.equal {
@@ -124,6 +171,15 @@ pub fn flat(s: &Scene, f: &Scene2, o: &Options) -> String {
         pw = nw;
         ph = nh;
     }
+    if let Some(Item::Pie { parts, hole }) = f.items.iter().find(|i| matches!(i, Item::Pie { .. })) {
+        pie(&mut d, parts, *hole, (10.0, top, w - 20.0, h - top - 10.0));
+        return d.done();
+    }
+    if let (Some(a), false) = (look.aspect, f.equal) {
+        let nw = pw.min(ph / a);
+        (left, y0) = (left + 0.5 * (pw - nw), y0 + 0.5 * (ph - a * nw));
+        (pw, ph) = (nw, a * nw);
+    }
     let ax = Axis { lo: f.x.lo, hi: f.x.hi, log: f.x.log, px: pw };
     let ay = Axis { lo: f.y.lo, hi: f.y.hi, log: f.y.log, px: ph };
     let far = 1e5;
@@ -131,39 +187,39 @@ pub fn flat(s: &Scene, f: &Scene2, o: &Options) -> String {
     let py = |v: f64| y0 + ph - ay.pos(v).clamp(-far, far);
     let clip = format!("{}-c", d.id);
     let _ = write!(d.o, "<clipPath id=\"{clip}\"><rect x=\"{left:.1}\" y=\"{y0:.1}\" width=\"{pw:.1}\" height=\"{ph:.1}\"/></clipPath>");
-    let (tx, ty) = if f.axes { (ticks_for(&f.x, pw, if f.x.pi { 62.0 } else { 74.0 }), ticks_for(&f.y, ph, 44.0)) } else { (vec![], vec![]) };
-    let grid = bar.is_none();
+    let (tx, ty) = if f.axes { (ticks_for(&f.x, pw, if f.x.pi { 50.0 + em } else { 62.0 + em }), ticks_for(&f.y, ph, 32.0 + em)) } else { (vec![], vec![]) };
+    let grid = plain;
     if f.axes {
-        if grid {
-            let mut p = String::new();
-            for t in tx.iter().filter(|t| f.x.names.is_empty() && !t.label.is_empty() && t.at >= f.x.lo && t.at <= f.x.hi) { let _ = write!(p, "M{:.1} {:.1}V{:.1}", px(t.at), y0, y0 + ph); }
-            for t in ty.iter().filter(|t| f.y.names.is_empty() && !t.label.is_empty() && t.at >= f.y.lo && t.at <= f.y.hi) { let _ = write!(p, "M{:.1} {:.1}H{:.1}", left, py(t.at), left + pw); }
-            let _ = write!(d.o, "<path d=\"{p}\" stroke=\"var(--grid)\" fill=\"none\"/>");
-        }
+        let mut p = String::new();
+        // Grid lines stand at the ticks if nobody said where; a picture made of colours has none then
+        let places = |a: &AxisSpec, t: &[Tick]| -> Vec<f64> { a.grid.clone().unwrap_or_else(|| if grid && a.names.is_empty() { t.iter().filter(|t| !t.label.is_empty()).map(|t| t.at).collect() } else { vec![] }) };
+        for x in places(&f.x, &tx) { if x >= f.x.lo && x <= f.x.hi { let _ = write!(p, "M{:.1} {:.1}V{:.1}", px(x), y0, y0 + ph); } }
+        for y in places(&f.y, &ty) { if y >= f.y.lo && y <= f.y.hi { let _ = write!(p, "M{:.1} {:.1}H{:.1}", left, py(y), left + pw); } }
+        if !p.is_empty() && plain { let _ = write!(d.o, "<path d=\"{p}\" {} fill=\"none\"/>", line_attr(&look.lines[2], "grid")); }
         // numbers, dropping any that would touch
         let mut end = f64::NEG_INFINITY;
         for t in &tx {
             let x = px(t.at);
             if x < left - 0.5 || x > left + pw + 0.5 || t.label.is_empty() { continue }
-            let l = wide(&t.label, 12.0);
+            let l = wide(&t.label, em);
             if x - l / 2.0 < end + 6.0 { continue }
             end = x + l / 2.0;
-            d.text(x, y0 + ph + 17.0, "middle", "", &t.label);
+            d.text(x, y0 + ph + 5.0 + em, "middle", "", &t.label);
         }
         for t in &ty {
             let y = py(t.at);
             if y < y0 - 0.5 || y > y0 + ph + 0.5 || t.label.is_empty() { continue }
             d.text(left - 7.0, y + 4.0, "end", "", &t.label);
         }
-        if !f.x.label.is_empty() { d.text(left + pw, y0 + ph + 33.0, "end", "", &f.x.label) }
+        if !f.x.label.is_empty() { d.text(left + pw, y0 + ph + 9.0 + 2.0 * em, "end", "", &f.x.label) }
         if !f.y.label.is_empty() { d.text(left - 7.0, y0 - 7.0, "start", "", &f.y.label) }
     }
     let _ = write!(d.o, "<g clip-path=\"url(#{clip})\">");
     let mut busy: Vec<(f64, f64)> = vec![];
     let zero = |d: &mut Doc| if f.axes && grid {
-        let a = "stroke=\"var(--axis)\"";
-        if !f.y.log && f.y.lo <= 0.0 && f.y.hi >= 0.0 && f.y.names.is_empty() { d.line((left, py(0.0)), (left + pw, py(0.0)), a) }
-        if !f.x.log && f.x.lo <= 0.0 && f.x.hi >= 0.0 && f.x.names.is_empty() { d.line((px(0.0), y0), (px(0.0), y0 + ph), a) }
+        let a = line_attr(&look.lines[0], "axis");
+        if let Some(y) = look.cross[0].filter(|y| !f.y.log && f.y.lo <= *y && f.y.hi >= *y && f.y.names.is_empty()) { d.line((left, py(y)), (left + pw, py(y)), &a) }
+        if let Some(x) = look.cross[1].filter(|x| !f.x.log && f.x.lo <= *x && f.x.hi >= *x && f.x.names.is_empty()) { d.line((px(x), y0), (px(x), y0 + ph), &a) }
     };
     zero(&mut d);
     let path = |ps: &[Vec<P2>], close: bool, busy: &mut Vec<(f64, f64)>| {
@@ -184,13 +240,14 @@ pub fn flat(s: &Scene, f: &Scene2, o: &Options) -> String {
         }
         o
     };
-    let stroke = |s: &Style| format!("stroke=\"{}\" stroke-width=\"{}\" stroke-linejoin=\"round\" stroke-linecap=\"{}\"{}{}", paint(s.paint, false), s.width, if s.dash { "butt" } else { "round" }, if s.dash { " stroke-dasharray=\"6 5\"" } else { "" }, if s.alpha < 1.0 { format!(" stroke-opacity=\"{}\"", s.alpha) } else { String::new() });
+    let stroke = |s: &Style| format!("stroke=\"{}\" stroke-width=\"{}\" stroke-linejoin=\"round\"{}{}", paint(s.paint, false), s.width, dashed(s.dash, (s.width / 2.0).max(1.0)), if s.alpha < 1.0 { format!(" stroke-opacity=\"{}\"", s.alpha) } else { String::new() });
     let mut hatch = false;
     for it in &f.items {
         match it {
             Item::Lines { style, paths } => { let p = path(paths, false, &mut busy); if !p.is_empty() { let _ = write!(d.o, "<path d=\"{p}\" fill=\"none\" {}/>", stroke(style)); } }
             Item::Area { style, loops } => { let p = path(loops, true, &mut busy); if !p.is_empty() { let _ = write!(d.o, "<path d=\"{p}\" fill=\"{}\" fill-opacity=\"{}\" fill-rule=\"evenodd\"/>", paint(style.paint, false), style.alpha); } }
             Item::Dots { style, pts, open, size, .. } => {
+                let see = if style.alpha < 1.0 { format!(" opacity=\"{}\"", style.alpha) } else { String::new() };
                 if !open && *size < 3.0 {
                     // a big cloud is one path of round dots, at most one for every pixel
                     let (mut seen, mut p) = (std::collections::HashSet::new(), String::new());
@@ -198,14 +255,14 @@ pub fn flat(s: &Scene, f: &Scene2, o: &Options) -> String {
                         let (x, y) = (px(q[0]), py(q[1]));
                         if x.abs() < 1e5 && y.abs() < 1e5 && seen.insert((x.round() as i32, y.round() as i32)) { let _ = write!(p, "M{x:.1} {y:.1}h0"); busy.push((x, y)) }
                     }
-                    let _ = write!(d.o, "<path d=\"{p}\" stroke=\"{}\" stroke-width=\"{}\" stroke-linecap=\"round\"/>", paint(style.paint, false), 2.0 * size);
+                    let _ = write!(d.o, "<path d=\"{p}\" stroke=\"{}\" stroke-width=\"{}\" stroke-linecap=\"round\"{see}/>", paint(style.paint, false), 2.0 * size);
                     continue;
                 }
                 for p in pts {
                     let (x, y) = (px(p[0]), py(p[1]));
                     let c = paint(style.paint, false);
                     let a = if *open { format!("fill=\"var(--bg)\" stroke=\"{c}\" stroke-width=\"2\"") } else { format!("fill=\"{c}\" stroke=\"var(--bg)\" stroke-width=\"1.5\"") };
-                    let _ = write!(d.o, "<circle cx=\"{x:.1}\" cy=\"{y:.1}\" r=\"{size}\" {a}/>");
+                    let _ = write!(d.o, "<circle cx=\"{x:.1}\" cy=\"{y:.1}\" r=\"{size}\" {a}{see}/>");
                     busy.push((x, y));
                 }
             }
@@ -227,10 +284,10 @@ pub fn flat(s: &Scene, f: &Scene2, o: &Options) -> String {
                 for k in 0..200 { let t = k as f64 / 200.0; busy.push(if *vertical { (px(*at), y0 + ph * t) } else { (left + pw * t, py(*at)) }) }
                 if *vertical { d.line((px(*at), y0), (px(*at), y0 + ph), a) } else { d.line((left, py(*at)), (left + pw, py(*at)), a) }
             }
-            Item::Raster { nx, ny, rect, v, lo, hi, diverging, levels } => {
+            Item::Raster { nx, ny, rect, v, lo, hi, diverging, levels, tint, cells } => {
                 for dark in [false, true] {
                     if (dark && d.theme == Theme::Light) || (!dark && d.theme == Theme::Dark) { continue }
-                    let img = raster(*nx, *ny, v, *lo, *hi, *diverging, levels, dark);
+                    let img = raster(*nx, *ny, v, (*lo, *hi), *diverging, levels, tint, *cells, dark);
                     let (x, y) = (px(rect[0]), py(rect[3]));
                     let _ = write!(d.o, "<image class=\"{}\" x=\"{x:.1}\" y=\"{y:.1}\" width=\"{:.1}\" height=\"{:.1}\" preserveAspectRatio=\"none\" href=\"data:image/png;base64,{}\"/>", if dark { "dk" } else { "lt" }, px(rect[1]) - x, py(rect[2]) - y, base64(&img));
                 }
@@ -254,7 +311,7 @@ pub fn flat(s: &Scene, f: &Scene2, o: &Options) -> String {
                     }
                 }
             }
-            Item::Bars { bars, horizontal, .. } => {
+            Item::Bars { bars, horizontal, tell, .. } => {
                 for (b, s, name) in bars {
                     let (a, z) = if *horizontal { (py(b[1]), py(b[0])) } else { (px(b[0]), px(b[1])) };
                     let (u, v) = if *horizontal { (px(b[2]), px(b[3])) } else { (py(b[2]), py(b[3])) };
@@ -265,12 +322,19 @@ pub fn flat(s: &Scene, f: &Scene2, o: &Options) -> String {
                     let s1 = if v > u { 1.0 } else { -1.0 };
                     let p = if *horizontal { format!("M{u:.1} {a:.1}H{:.1}Q{v:.1} {a:.1} {v:.1} {:.1}V{:.1}Q{v:.1} {z:.1} {:.1} {z:.1}H{u:.1}Z", v - s1 * r, a + r, z - r, v - s1 * r) } else { format!("M{a:.1} {u:.1}V{:.1}Q{a:.1} {v:.1} {:.1} {v:.1}H{:.1}Q{z:.1} {v:.1} {z:.1} {:.1}V{u:.1}Z", v - s1 * r, a + r, z - r, v - s1 * r) };
                     let _ = write!(d.o, "<path d=\"{p}\" fill=\"var(--s{})\"><title>{}</title></path>", s % 8, xml(name));
+                    if *tell {
+                        let t = ticks::number(b[3] - b[2], 6);
+                        let up = v <= u;
+                        if *horizontal { d.text(v + s1 * 5.0, (a + z) / 2.0 + 0.35 * em, if v < u { "end" } else { "start" }, "b", &t) } else { d.text((a + z) / 2.0, if up { v - 5.0 } else { v + 2.0 + em }, "middle", "b", &t) }
+                    }
                 }
             }
             Item::Text { at, text, anchor, paint: p } => {
                 let a = ["end", "middle", "start"][(*anchor + 1) as usize];
                 let _ = write!(d.o, "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"{a}\" style=\"fill:{};font-size:14px\">{}</text>", px(at[0]), py(at[1]) + 5.0, paint(*p, false), xml(text));
             }
+            // Drawn above, alone
+            Item::Pie { .. } => {}
             Item::Arrow { style, path: p } => {
                 let q = path(std::slice::from_ref(p), false, &mut busy);
                 let _ = write!(d.o, "<path d=\"{q}\" fill=\"none\" {}/>", stroke(style));
@@ -285,12 +349,19 @@ pub fn flat(s: &Scene, f: &Scene2, o: &Options) -> String {
         }
     }
     d.o.push_str("</g>");
+    if f.axes && look.frame.contains(&true) {
+        let a = line_attr(&look.lines[1], "axis");
+        let (r, b) = (left + pw, y0 + ph);
+        for (_, (p, q)) in [((left, b), (r, b)), ((left, y0), (left, b)), ((left, y0), (r, y0)), ((r, y0), (r, b))].into_iter().enumerate().filter(|(k, _)| look.frame[*k]) { d.line(p, q, &a) }
+        if look.frame[0] { for t in tx.iter().filter(|t| t.at > f.x.lo && t.at < f.x.hi && f.x.names.is_empty()) { d.line((px(t.at), b), (px(t.at), b - if t.label.is_empty() { 3.0 } else { 5.0 }), &a) } }
+        if look.frame[1] { for t in ty.iter().filter(|t| t.at > f.y.lo && t.at < f.y.hi && f.y.names.is_empty()) { d.line((left, py(t.at)), (left + if t.label.is_empty() { 3.0 } else { 5.0 }, py(t.at)), &a) } }
+    }
     if o.features { marks(&mut d, f, (left, y0, pw, ph), &px, &py, &busy) }
-    if let Some((lo, hi, div, levels)) = bar {
+    if let Some((lo, hi, div, levels, tint)) = bar {
         let (x, n) = (left + pw + 14.0, 48);
-        let col = |t: f64, dark: bool| if div { let m = lo.abs().max(hi.abs()); diverging((lo + (hi - lo) * t) / m, dark) } else { sequential(t, dark) };
+        let col = |t: f64, dark: bool| if !tint.is_empty() { tinted(t, &tint) } else if div { let m = lo.abs().max(hi.abs()); diverging((lo + (hi - lo) * t) / m, dark) } else { sequential(t, dark) };
         for dark in [false, true] {
-            if (dark && o.theme == Theme::Light) || (!dark && o.theme == Theme::Dark) { continue }
+            if (dark && d.theme == Theme::Light) || (!dark && d.theme == Theme::Dark) { continue }
             let _ = write!(d.o, "<g class=\"{}\">", if dark { "dk" } else { "lt" });
             let mut edges: Vec<f64> = if levels.is_empty() { (1..n).map(|i| i as f64 / n as f64).collect() } else { levels.iter().map(|l| (l - lo) / (hi - lo)).collect() };
             edges.insert(0, 0.0);
@@ -303,6 +374,49 @@ pub fn flat(s: &Scene, f: &Scene2, o: &Options) -> String {
         for t in ticks::linear(lo, hi, (ph / 44.0).max(2.0)) { let y = y0 + ph * (1.0 - (t.at - lo) / (hi - lo)); d.text(x + 18.0, y + 4.0, "start", "", &t.label) }
     }
     d.done()
+}
+/// A circle in parts, from the top and clockwise, with the names beside them. `area` is left, top, width and height.
+fn pie(d: &mut Doc, parts: &[Part], hole: f64, area: (f64, f64, f64, f64)) {
+    let em = d.em;
+    let say = |p: &Part| parts_lines(p).iter().map(|t| wide(t, em)).fold(0.0, f64::max);
+    let room = parts.iter().map(say).fold(0.0, f64::max).min(0.32 * area.2) + 18.0;
+    let r = (area.2 / 2.0 - room).min(area.3 / 2.0 - 1.4 * em).max(20.0);
+    let (cx, cy) = (area.0 + area.2 / 2.0, area.1 + area.3 / 2.0);
+    let at = |t: f64, r: f64| (cx + r * (t * std::f64::consts::TAU).sin(), cy - r * (t * std::f64::consts::TAU).cos());
+    let mut from = 0.0;
+    let mut names: Vec<(bool, f64, f64, &Part)> = vec![];
+    for p in parts {
+        let to = from + p.share;
+        let (a, b, big) = (at(from, r), at(to, r), (p.share > 0.5) as u8);
+        let inner = if hole > 0.0 { let (c, e) = (at(to, r * hole), at(from, r * hole)); format!("L{:.1} {:.1}A{2:.1} {2:.1} 0 {big} 0 {3:.1} {4:.1}Z", c.0, c.1, r * hole, e.0, e.1) } else { format!("L{cx:.1} {cy:.1}Z") };
+        let tip = xml(&parts_lines(p).join(": "));
+        let fill = format!("fill=\"var(--s{})\" stroke=\"var(--bg)\" stroke-width=\"2\"", p.series % 8);
+        if p.share > 0.999_999 { let _ = write!(d.o, "<circle cx=\"{cx:.1}\" cy=\"{cy:.1}\" r=\"{r:.1}\" {fill}><title>{tip}</title></circle>"); }
+        else { let _ = write!(d.o, "<path d=\"M{:.1} {:.1}A{r:.1} {r:.1} 0 {big} 1 {:.1} {:.1}{inner}\" {fill} stroke-linejoin=\"round\"><title>{tip}</title></path>", a.0, a.1, b.0, b.1); }
+        let mid = if parts.len() == 1 { 0.25 } else { from + p.share / 2.0 };
+        let q = at(mid, r + 8.0);
+        names.push((mid <= 0.5, q.0, q.1, p));
+        from = to;
+    }
+    // On each side from top to bottom, moved apart where they would touch, and back up if the last one falls out
+    for side in [true, false] {
+        let mut v: Vec<_> = names.iter().filter(|n| n.0 == side).cloned().collect();
+        v.sort_by(|a, b| a.2.total_cmp(&b.2));
+        let tall = |p: &Part| parts_lines(p).len() as f64 * (em + 2.0) + 2.0;
+        for k in 1..v.len() { let need = v[k - 1].2 + (tall(v[k - 1].3) + tall(v[k].3)) / 2.0; v[k].2 = v[k].2.max(need) }
+        let mut low = area.1 + area.3;
+        for n in v.iter_mut().rev() { n.2 = n.2.min(low - tall(n.3) / 2.0); low = n.2 - tall(n.3) / 2.0 }
+        for (_, x, y, p) in v {
+            // One that was moved stays outside of the circle
+            let out = ((r + 8.0).powi(2) - (y - cy).powi(2)).max(0.0).sqrt();
+            let x = if side { x.max(cx + out) } else { x.min(cx - out) };
+            let l = parts_lines(p);
+            for (k, t) in l.iter().enumerate() { d.text(x, y + 0.35 * em + (k as f64 - (l.len() - 1) as f64 / 2.0) * (em + 2.0), if side { "start" } else { "end" }, if k == 0 { "b" } else { "" }, t) }
+        }
+    }
+}
+fn parts_lines(p: &Part) -> Vec<&str> {
+    [p.name.as_str(), p.text.as_str()].into_iter().filter(|t| !t.is_empty()).collect()
 }
 /// Dots for notable points, with labels where there is room.
 fn marks(d: &mut Doc, f: &Scene2, area: (f64, f64, f64, f64), px: &impl Fn(f64) -> f64, py: &impl Fn(f64) -> f64, busy: &[(f64, f64)]) {
@@ -337,11 +451,12 @@ fn marks(d: &mut Doc, f: &Scene2, area: (f64, f64, f64, f64), px: &impl Fn(f64) 
     }
 }
 #[allow(clippy::too_many_arguments)]
-fn raster(nx: usize, ny: usize, v: &[f32], lo: f64, hi: f64, div: bool, levels: &[f64], dark: bool) -> Vec<u8> {
-    let up = if levels.is_empty() { 1 } else { 4 };
+fn raster(nx: usize, ny: usize, v: &[f32], (lo, hi): (f64, f64), div: bool, levels: &[f64], tint: &[Rgb], cells: bool, dark: bool) -> Vec<u8> {
+    // Squares are made larger here, so that a viewer that smooths pictures leaves them square
+    let up = if cells { (600 / nx.max(ny)).clamp(1, 40) } else if levels.is_empty() { 1 } else { 4 };
     let (w, h) = (nx * up, ny * up);
     let m = lo.abs().max(hi.abs());
-    let col = |x: f64| if div { diverging(x / m, dark) } else { sequential((x - lo) / (hi - lo), dark) };
+    let col = |x: f64| if !tint.is_empty() { tinted((x - lo) / (hi - lo), tint) } else if div { diverging(x / m, dark) } else { sequential((x - lo) / (hi - lo), dark) };
     let mut pal: Vec<Rgb> = vec![[0; 3]];
     if levels.is_empty() { pal.extend((0..200).map(|i| col(lo + (hi - lo) * (i as f64 + 0.5) / 200.0))) }
     else {
@@ -355,7 +470,7 @@ fn raster(nx: usize, ny: usize, v: &[f32], lo: f64, hi: f64, div: bool, levels: 
         let g = |k: usize, n: usize| { let t = ((k as f64 + 0.5) / up as f64 - 0.5).clamp(0.0, (n - 1) as f64); (t as usize, ((t as usize) + 1).min(n - 1), t.fract()) };
         let ((a, b, s), (c, e, t)) = (g(i, nx), g(j, ny));
         let at = |i: usize, j: usize| v[j * nx + i] as f64;
-        let mut x = at(a, c) * (1.0 - s) * (1.0 - t) + at(b, c) * s * (1.0 - t) + at(a, e) * (1.0 - s) * t + at(b, e) * s * t;
+        let mut x = if cells { at(i / up, j / up) } else { at(a, c) * (1.0 - s) * (1.0 - t) + at(b, c) * s * (1.0 - t) + at(a, e) * (1.0 - s) * t + at(b, e) * s * t };
         if x.is_nan() { x = at(i / up, j / up) }
         if x.is_nan() { continue }
         let k = if levels.is_empty() { (((x - lo) / (hi - lo) * 200.0) as usize).min(199) } else { levels.iter().filter(|l| **l < x).count() };
@@ -392,7 +507,7 @@ impl Camera {
 pub fn solid(s: &Scene, f: &Scene3, o: &Options) -> String {
     let (w, h) = (o.width.clamp(160.0, 4000.0), o.height.clamp(120.0, 4000.0));
     let mut d = Doc::new(s, w, h, o);
-    let top = d.head(&s.title, &f.legend, !f.surfaces.is_empty(), 14.0, w - 10.0);
+    let top = d.head(&s.title, &f.legend, !f.surfaces.is_empty(), &|_| Dash::Solid, 14.0, w - 10.0);
     let cam = Camera::new([1.3, -2.4, 1.7]);
     let to = |p: P3| -> P3 { std::array::from_fn(|k| ((p[k] - f.lo[k]) / (f.hi[k] - f.lo[k]) - 0.5) * f.ratio[k]) };
     let corner = |i: usize| -> P3 { std::array::from_fn(|k| if i >> k & 1 == 1 { f.hi[k] } else { f.lo[k] }) };

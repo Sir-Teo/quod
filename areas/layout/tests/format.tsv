@@ -1,0 +1,476 @@
+# made by a program in Python 3 with decimal, ROUND_HALF_UP; the digits of a machine number are those of repr
+NumberForm[3.14159, 3]	3.14
+NumberForm[3.14159, 6]	3.14159
+NumberForm[3.14159, {16, 0}]	3
+ScientificForm[3.14159, 4]	3.142 × 10^0
+EngineeringForm[3.14159, 4]	3.142 × 10^0
+PercentForm[3.14159, 5]	314.16%
+DecimalForm[3.14159, 4]	3.142
+NumberForm[2.675, 3]	2.68
+NumberForm[2.675, 6]	2.675
+NumberForm[2.675, {16, 3}]	2.675
+ScientificForm[2.675, 4]	2.675 × 10^0
+EngineeringForm[2.675, 4]	2.675 × 10^0
+PercentForm[2.675, 5]	267.5%
+DecimalForm[2.675, 4]	2.675
+NumberForm[0.5, 3]	0.5
+NumberForm[0.5, 6]	0.5
+NumberForm[0.5, {16, 0}]	1
+ScientificForm[0.5, 4]	5 × 10^(-1)
+EngineeringForm[0.5, 4]	500 × 10^(-3)
+PercentForm[0.5, 5]	50%
+DecimalForm[0.5, 4]	0.5
+NumberForm[99.95, 3]	100
+NumberForm[99.95, 6]	99.95
+NumberForm[99.95, {16, 1}]	100.0
+ScientificForm[99.95, 4]	9.995 × 10^1
+EngineeringForm[99.95, 4]	99.95 × 10^0
+PercentForm[99.95, 5]	9995%
+DecimalForm[99.95, 4]	99.95
+NumberForm[123456.789, 3]	123000
+NumberForm[123456.789, 6]	123457
+NumberForm[123456.789, {16, 2}]	123456.79
+ScientificForm[123456.789, 4]	1.235 × 10^5
+EngineeringForm[123456.789, 4]	123.5 × 10^3
+PercentForm[123456.789, 5]	12346000%
+DecimalForm[123456.789, 4]	123500
+NumberForm[0.00012345, 3]	0.000123
+NumberForm[0.00012345, 6]	0.00012345
+NumberForm[0.00012345, {16, 1}]	0.0
+ScientificForm[0.00012345, 4]	1.235 × 10^(-4)
+EngineeringForm[0.00012345, 4]	123.5 × 10^(-6)
+PercentForm[0.00012345, 5]	0.012345%
+DecimalForm[0.00012345, 4]	0.0001235
+NumberForm[1234.5678, 3]	1230
+NumberForm[1234.5678, 6]	1234.57
+NumberForm[1234.5678, {16, 1}]	1234.6
+ScientificForm[1234.5678, 4]	1.235 × 10^3
+EngineeringForm[1234.5678, 4]	1.235 × 10^3
+PercentForm[1234.5678, 5]	123460%
+DecimalForm[1234.5678, 4]	1235
+NumberForm[-2.345, 3]	-2.35
+NumberForm[-2.345, 6]	-2.345
+NumberForm[-2.345, {16, 3}]	-2.345
+ScientificForm[-2.345, 4]	-2.345 × 10^0
+EngineeringForm[-2.345, 4]	-2.345 × 10^0
+PercentForm[-2.345, 5]	-234.5%
+DecimalForm[-2.345, 4]	-2.345
+NumberForm[9.9999, 3]	10
+NumberForm[9.9999, 6]	9.9999
+NumberForm[9.9999, {16, 3}]	10.000
+ScientificForm[9.9999, 4]	1 × 10^1
+EngineeringForm[9.9999, 4]	10 × 10^0
+PercentForm[9.9999, 5]	999.99%
+DecimalForm[9.9999, 4]	10
+NumberForm[1.005, 3]	1.01
+NumberForm[1.005, 6]	1.005
+NumberForm[1.005, {16, 3}]	1.005
+ScientificForm[1.005, 4]	1.005 × 10^0
+EngineeringForm[1.005, 4]	1.005 × 10^0
+PercentForm[1.005, 5]	100.5%
+DecimalForm[1.005, 4]	1.005
+NumberForm[0.045, 3]	0.045
+NumberForm[0.045, 6]	0.045
+NumberForm[0.045, {16, 0}]	0
+ScientificForm[0.045, 4]	4.5 × 10^(-2)
+EngineeringForm[0.045, 4]	45 × 10^(-3)
+PercentForm[0.045, 5]	4.5%
+DecimalForm[0.045, 4]	0.045
+NumberForm[-0.00098765, 3]	-0.000988
+NumberForm[-0.00098765, 6]	-0.00098765
+NumberForm[-0.00098765, {16, 1}]	0.0
+ScientificForm[-0.00098765, 4]	-9.877 × 10^(-4)
+EngineeringForm[-0.00098765, 4]	-987.7 × 10^(-6)
+PercentForm[-0.00098765, 5]	-0.098765%
+DecimalForm[-0.00098765, 4]	-0.0009877
+NumberForm[7.0, 3]	7
+NumberForm[7.0, 6]	7
+NumberForm[7.0, {16, 3}]	7.000
+ScientificForm[7.0, 4]	7 × 10^0
+EngineeringForm[7.0, 4]	7 × 10^0
+PercentForm[7.0, 5]	700%
+DecimalForm[7.0, 4]	7
+NumberForm[250.0, 3]	250
+NumberForm[250.0, 6]	250
+NumberForm[250.0, {16, 3}]	250.000
+ScientificForm[250.0, 4]	2.5 × 10^2
+EngineeringForm[250.0, 4]	250 × 10^0
+PercentForm[250.0, 5]	25000%
+DecimalForm[250.0, 4]	250
+NumberForm[65536.5, 3]	65500
+NumberForm[65536.5, 6]	65536.5
+NumberForm[65536.5, {16, 2}]	65536.50
+ScientificForm[65536.5, 4]	6.554 × 10^4
+EngineeringForm[65536.5, 4]	65.54 × 10^3
+PercentForm[65536.5, 5]	6553700%
+DecimalForm[65536.5, 4]	65540
+NumberForm[-35233.4, 3]	-35200
+NumberForm[-35233.4, 6]	-35233.4
+NumberForm[-35233.4, {16, 1}]	-35233.4
+ScientificForm[-35233.4, 4]	-3.523 × 10^4
+EngineeringForm[-35233.4, 4]	-35.23 × 10^3
+PercentForm[-35233.4, 5]	-3523300%
+DecimalForm[-35233.4, 4]	-35230
+NumberForm[-21035.0, 3]	-21000
+NumberForm[-21035.0, 6]	-21035
+NumberForm[-21035.0, {16, 3}]	-21035.000
+ScientificForm[-21035.0, 4]	-2.104 × 10^4
+EngineeringForm[-21035.0, 4]	-21.04 × 10^3
+PercentForm[-21035.0, 5]	-2103500%
+DecimalForm[-21035.0, 4]	-21040
+NumberForm[-85512.7427, 3]	-85500
+NumberForm[-85512.7427, 6]	-85512.7
+NumberForm[-85512.7427, {16, 2}]	-85512.74
+ScientificForm[-85512.7427, 4]	-8.551 × 10^4
+EngineeringForm[-85512.7427, 4]	-85.51 × 10^3
+PercentForm[-85512.7427, 5]	-8551300%
+DecimalForm[-85512.7427, 4]	-85510
+NumberForm[-81173.9916, 3]	-81200
+NumberForm[-81173.9916, 6]	-81174
+NumberForm[-81173.9916, {16, 3}]	-81173.992
+ScientificForm[-81173.9916, 4]	-8.117 × 10^4
+EngineeringForm[-81173.9916, 4]	-81.17 × 10^3
+PercentForm[-81173.9916, 5]	-8117400%
+DecimalForm[-81173.9916, 4]	-81170
+NumberForm[-88400.215, 3]	-88400
+NumberForm[-88400.215, 6]	-88400.2
+NumberForm[-88400.215, {16, 2}]	-88400.22
+ScientificForm[-88400.215, 4]	-8.84 × 10^4
+EngineeringForm[-88400.215, 4]	-88.4 × 10^3
+PercentForm[-88400.215, 5]	-8840000%
+DecimalForm[-88400.215, 4]	-88400
+NumberForm[-57060.0, 3]	-57100
+NumberForm[-57060.0, 6]	-57060
+NumberForm[-57060.0, {16, 3}]	-57060.000
+ScientificForm[-57060.0, 4]	-5.706 × 10^4
+EngineeringForm[-57060.0, 4]	-57.06 × 10^3
+PercentForm[-57060.0, 5]	-5706000%
+DecimalForm[-57060.0, 4]	-57060
+NumberForm[-13271.0, 3]	-13300
+NumberForm[-13271.0, 6]	-13271
+NumberForm[-13271.0, {16, 1}]	-13271.0
+ScientificForm[-13271.0, 4]	-1.327 × 10^4
+EngineeringForm[-13271.0, 4]	-13.27 × 10^3
+PercentForm[-13271.0, 5]	-1327100%
+DecimalForm[-13271.0, 4]	-13270
+NumberForm[-51867.4, 3]	-51900
+NumberForm[-51867.4, 6]	-51867.4
+NumberForm[-51867.4, {16, 1}]	-51867.4
+ScientificForm[-51867.4, 4]	-5.187 × 10^4
+EngineeringForm[-51867.4, 4]	-51.87 × 10^3
+PercentForm[-51867.4, 5]	-5186700%
+DecimalForm[-51867.4, 4]	-51870
+NumberForm[-15096.162171, 3]	-15100
+NumberForm[-15096.162171, 6]	-15096.2
+NumberForm[-15096.162171, {16, 0}]	-15096
+ScientificForm[-15096.162171, 4]	-1.51 × 10^4
+EngineeringForm[-15096.162171, 4]	-15.1 × 10^3
+PercentForm[-15096.162171, 5]	-1509600%
+DecimalForm[-15096.162171, 4]	-15100
+NumberForm[13090.7, 3]	13100
+NumberForm[13090.7, 6]	13090.7
+NumberForm[13090.7, {16, 1}]	13090.7
+ScientificForm[13090.7, 4]	1.309 × 10^4
+EngineeringForm[13090.7, 4]	13.09 × 10^3
+PercentForm[13090.7, 5]	1309100%
+DecimalForm[13090.7, 4]	13090
+NumberForm[26125.1831, 3]	26100
+NumberForm[26125.1831, 6]	26125.2
+NumberForm[26125.1831, {16, 1}]	26125.2
+ScientificForm[26125.1831, 4]	2.613 × 10^4
+EngineeringForm[26125.1831, 4]	26.13 × 10^3
+PercentForm[26125.1831, 5]	2612500%
+DecimalForm[26125.1831, 4]	26130
+NumberForm[89541.7885, 3]	89500
+NumberForm[89541.7885, 6]	89541.8
+NumberForm[89541.7885, {16, 1}]	89541.8
+ScientificForm[89541.7885, 4]	8.954 × 10^4
+EngineeringForm[89541.7885, 4]	89.54 × 10^3
+PercentForm[89541.7885, 5]	8954200%
+DecimalForm[89541.7885, 4]	89540
+NumberForm[17108.0, 3]	17100
+NumberForm[17108.0, 6]	17108
+NumberForm[17108.0, {16, 1}]	17108.0
+ScientificForm[17108.0, 4]	1.711 × 10^4
+EngineeringForm[17108.0, 4]	17.11 × 10^3
+PercentForm[17108.0, 5]	1710800%
+DecimalForm[17108.0, 4]	17110
+NumberForm[95251.0, 3]	95300
+NumberForm[95251.0, 6]	95251
+NumberForm[95251.0, {16, 0}]	95251
+ScientificForm[95251.0, 4]	9.525 × 10^4
+EngineeringForm[95251.0, 4]	95.25 × 10^3
+PercentForm[95251.0, 5]	9525100%
+DecimalForm[95251.0, 4]	95250
+NumberForm[11333.0, 3]	11300
+NumberForm[11333.0, 6]	11333
+NumberForm[11333.0, {16, 3}]	11333.000
+ScientificForm[11333.0, 4]	1.133 × 10^4
+EngineeringForm[11333.0, 4]	11.33 × 10^3
+PercentForm[11333.0, 5]	1133300%
+DecimalForm[11333.0, 4]	11330
+NumberForm[-42078.1, 3]	-42100
+NumberForm[-42078.1, 6]	-42078.1
+NumberForm[-42078.1, {16, 1}]	-42078.1
+ScientificForm[-42078.1, 4]	-4.208 × 10^4
+EngineeringForm[-42078.1, 4]	-42.08 × 10^3
+PercentForm[-42078.1, 5]	-4207800%
+DecimalForm[-42078.1, 4]	-42080
+NumberForm[8137.1771, 3]	8140
+NumberForm[8137.1771, 6]	8137.18
+NumberForm[8137.1771, {16, 2}]	8137.18
+ScientificForm[8137.1771, 4]	8.137 × 10^3
+EngineeringForm[8137.1771, 4]	8.137 × 10^3
+PercentForm[8137.1771, 5]	813720%
+DecimalForm[8137.1771, 4]	8137
+NumberForm[-38303.63518, 3]	-38300
+NumberForm[-38303.63518, 6]	-38303.6
+NumberForm[-38303.63518, {16, 2}]	-38303.64
+ScientificForm[-38303.63518, 4]	-3.83 × 10^4
+EngineeringForm[-38303.63518, 4]	-38.3 × 10^3
+PercentForm[-38303.63518, 5]	-3830400%
+DecimalForm[-38303.63518, 4]	-38300
+NumberForm[36401.0, 3]	36400
+NumberForm[36401.0, 6]	36401
+NumberForm[36401.0, {16, 0}]	36401
+ScientificForm[36401.0, 4]	3.64 × 10^4
+EngineeringForm[36401.0, 4]	36.4 × 10^3
+PercentForm[36401.0, 5]	3640100%
+DecimalForm[36401.0, 4]	36400
+NumberForm[16320.03273, 3]	16300
+NumberForm[16320.03273, 6]	16320
+NumberForm[16320.03273, {16, 1}]	16320.0
+ScientificForm[16320.03273, 4]	1.632 × 10^4
+EngineeringForm[16320.03273, 4]	16.32 × 10^3
+PercentForm[16320.03273, 5]	1632000%
+DecimalForm[16320.03273, 4]	16320
+NumberForm[-62426.0, 3]	-62400
+NumberForm[-62426.0, 6]	-62426
+NumberForm[-62426.0, {16, 3}]	-62426.000
+ScientificForm[-62426.0, 4]	-6.243 × 10^4
+EngineeringForm[-62426.0, 4]	-62.43 × 10^3
+PercentForm[-62426.0, 5]	-6242600%
+DecimalForm[-62426.0, 4]	-62430
+NumberForm[9549.0, 3]	9550
+NumberForm[9549.0, 6]	9549
+NumberForm[9549.0, {16, 2}]	9549.00
+ScientificForm[9549.0, 4]	9.549 × 10^3
+EngineeringForm[9549.0, 4]	9.549 × 10^3
+PercentForm[9549.0, 5]	954900%
+DecimalForm[9549.0, 4]	9549
+NumberForm[12873.6586, 3]	12900
+NumberForm[12873.6586, 6]	12873.7
+NumberForm[12873.6586, {16, 2}]	12873.66
+ScientificForm[12873.6586, 4]	1.287 × 10^4
+EngineeringForm[12873.6586, 4]	12.87 × 10^3
+PercentForm[12873.6586, 5]	1287400%
+DecimalForm[12873.6586, 4]	12870
+NumberForm[-58808.25744, 3]	-58800
+NumberForm[-58808.25744, 6]	-58808.3
+NumberForm[-58808.25744, {16, 1}]	-58808.3
+ScientificForm[-58808.25744, 4]	-5.881 × 10^4
+EngineeringForm[-58808.25744, 4]	-58.81 × 10^3
+PercentForm[-58808.25744, 5]	-5880800%
+DecimalForm[-58808.25744, 4]	-58810
+NumberForm[6344.049316, 3]	6340
+NumberForm[6344.049316, 6]	6344.05
+NumberForm[6344.049316, {16, 0}]	6344
+ScientificForm[6344.049316, 4]	6.344 × 10^3
+EngineeringForm[6344.049316, 4]	6.344 × 10^3
+PercentForm[6344.049316, 5]	634400%
+DecimalForm[6344.049316, 4]	6344
+NumberForm[38273.25, 3]	38300
+NumberForm[38273.25, 6]	38273.3
+NumberForm[38273.25, {16, 3}]	38273.250
+ScientificForm[38273.25, 4]	3.827 × 10^4
+EngineeringForm[38273.25, 4]	38.27 × 10^3
+PercentForm[38273.25, 5]	3827300%
+DecimalForm[38273.25, 4]	38270
+NumberForm[9.310972, 3]	9.31
+NumberForm[9.310972, 6]	9.31097
+NumberForm[9.310972, {16, 3}]	9.311
+ScientificForm[9.310972, 4]	9.311 × 10^0
+EngineeringForm[9.310972, 4]	9.311 × 10^0
+PercentForm[9.310972, 5]	931.1%
+DecimalForm[9.310972, 4]	9.311
+NumberForm[0.003697903, 3]	0.0037
+NumberForm[0.003697903, 6]	0.0036979
+NumberForm[0.003697903, {16, 3}]	0.004
+ScientificForm[0.003697903, 4]	3.698 × 10^(-3)
+EngineeringForm[0.003697903, 4]	3.698 × 10^(-3)
+PercentForm[0.003697903, 5]	0.36979%
+DecimalForm[0.003697903, 4]	0.003698
+NumberForm[0.0729095, 3]	0.0729
+NumberForm[0.0729095, 6]	0.0729095
+NumberForm[0.0729095, {16, 3}]	0.073
+ScientificForm[0.0729095, 4]	7.291 × 10^(-2)
+EngineeringForm[0.0729095, 4]	72.91 × 10^(-3)
+PercentForm[0.0729095, 5]	7.291%
+DecimalForm[0.0729095, 4]	0.07291
+NumberForm[0.1736695, 3]	0.174
+NumberForm[0.1736695, 6]	0.17367
+NumberForm[0.1736695, {16, 3}]	0.174
+ScientificForm[0.1736695, 4]	1.737 × 10^(-1)
+EngineeringForm[0.1736695, 4]	173.7 × 10^(-3)
+PercentForm[0.1736695, 5]	17.367%
+DecimalForm[0.1736695, 4]	0.1737
+NumberForm[5.726769, 3]	5.73
+NumberForm[5.726769, 6]	5.72677
+NumberForm[5.726769, {16, 0}]	6
+ScientificForm[5.726769, 4]	5.727 × 10^0
+EngineeringForm[5.726769, 4]	5.727 × 10^0
+PercentForm[5.726769, 5]	572.68%
+DecimalForm[5.726769, 4]	5.727
+NumberForm[0.7565008, 3]	0.757
+NumberForm[0.7565008, 6]	0.756501
+NumberForm[0.7565008, {16, 3}]	0.757
+ScientificForm[0.7565008, 4]	7.565 × 10^(-1)
+EngineeringForm[0.7565008, 4]	756.5 × 10^(-3)
+PercentForm[0.7565008, 5]	75.65%
+DecimalForm[0.7565008, 4]	0.7565
+NumberForm[0.0006480631, 3]	0.000648
+NumberForm[0.0006480631, 6]	0.000648063
+NumberForm[0.0006480631, {16, 3}]	0.001
+ScientificForm[0.0006480631, 4]	6.481 × 10^(-4)
+EngineeringForm[0.0006480631, 4]	648.1 × 10^(-6)
+PercentForm[0.0006480631, 5]	0.064806%
+DecimalForm[0.0006480631, 4]	0.0006481
+NumberForm[20.62592, 3]	20.6
+NumberForm[20.62592, 6]	20.6259
+NumberForm[20.62592, {16, 0}]	21
+ScientificForm[20.62592, 4]	2.063 × 10^1
+EngineeringForm[20.62592, 4]	20.63 × 10^0
+PercentForm[20.62592, 5]	2062.6%
+DecimalForm[20.62592, 4]	20.63
+NumberForm[2.484659, 3]	2.48
+NumberForm[2.484659, 6]	2.48466
+NumberForm[2.484659, {16, 1}]	2.5
+ScientificForm[2.484659, 4]	2.485 × 10^0
+EngineeringForm[2.484659, 4]	2.485 × 10^0
+PercentForm[2.484659, 5]	248.47%
+DecimalForm[2.484659, 4]	2.485
+NumberForm[236.7861, 3]	237
+NumberForm[236.7861, 6]	236.786
+NumberForm[236.7861, {16, 0}]	237
+ScientificForm[236.7861, 4]	2.368 × 10^2
+EngineeringForm[236.7861, 4]	236.8 × 10^0
+PercentForm[236.7861, 5]	23679%
+DecimalForm[236.7861, 4]	236.8
+NumberForm[479528.5, 3]	480000
+NumberForm[479528.5, 6]	479529
+NumberForm[479528.5, {16, 1}]	479528.5
+ScientificForm[479528.5, 4]	4.795 × 10^5
+EngineeringForm[479528.5, 4]	479.5 × 10^3
+PercentForm[479528.5, 5]	47953000%
+DecimalForm[479528.5, 4]	479500
+NumberForm[1698.584, 3]	1700
+NumberForm[1698.584, 6]	1698.58
+NumberForm[1698.584, {16, 3}]	1698.584
+ScientificForm[1698.584, 4]	1.699 × 10^3
+EngineeringForm[1698.584, 4]	1.699 × 10^3
+PercentForm[1698.584, 5]	169860%
+DecimalForm[1698.584, 4]	1699
+NumberForm[6.157233, 3]	6.16
+NumberForm[6.157233, 6]	6.15723
+NumberForm[6.157233, {16, 1}]	6.2
+ScientificForm[6.157233, 4]	6.157 × 10^0
+EngineeringForm[6.157233, 4]	6.157 × 10^0
+PercentForm[6.157233, 5]	615.72%
+DecimalForm[6.157233, 4]	6.157
+NumberForm[4.061101, 3]	4.06
+NumberForm[4.061101, 6]	4.0611
+NumberForm[4.061101, {16, 0}]	4
+ScientificForm[4.061101, 4]	4.061 × 10^0
+EngineeringForm[4.061101, 4]	4.061 × 10^0
+PercentForm[4.061101, 5]	406.11%
+DecimalForm[4.061101, 4]	4.061
+NumberForm[63493.29, 3]	63500
+NumberForm[63493.29, 6]	63493.3
+NumberForm[63493.29, {16, 2}]	63493.29
+ScientificForm[63493.29, 4]	6.349 × 10^4
+EngineeringForm[63493.29, 4]	63.49 × 10^3
+PercentForm[63493.29, 5]	6349300%
+DecimalForm[63493.29, 4]	63490
+NumberForm[0.0008172028, 3]	0.000817
+NumberForm[0.0008172028, 6]	0.000817203
+NumberForm[0.0008172028, {16, 0}]	0
+ScientificForm[0.0008172028, 4]	8.172 × 10^(-4)
+EngineeringForm[0.0008172028, 4]	817.2 × 10^(-6)
+PercentForm[0.0008172028, 5]	0.08172%
+DecimalForm[0.0008172028, 4]	0.0008172
+NumberForm[0.855971, 3]	0.856
+NumberForm[0.855971, 6]	0.855971
+NumberForm[0.855971, {16, 0}]	1
+ScientificForm[0.855971, 4]	8.56 × 10^(-1)
+EngineeringForm[0.855971, 4]	856 × 10^(-3)
+PercentForm[0.855971, 5]	85.597%
+DecimalForm[0.855971, 4]	0.856
+NumberForm[526688.5, 3]	527000
+NumberForm[526688.5, 6]	526689
+NumberForm[526688.5, {16, 0}]	526689
+ScientificForm[526688.5, 4]	5.267 × 10^5
+EngineeringForm[526688.5, 4]	526.7 × 10^3
+PercentForm[526688.5, 5]	52669000%
+DecimalForm[526688.5, 4]	526700
+NumberForm[0.1585, 3]	0.159
+NumberForm[0.1585, 6]	0.1585
+NumberForm[0.1585, {16, 1}]	0.2
+ScientificForm[0.1585, 4]	1.585 × 10^(-1)
+EngineeringForm[0.1585, 4]	158.5 × 10^(-3)
+PercentForm[0.1585, 5]	15.85%
+DecimalForm[0.1585, 4]	0.1585
+NumberForm[682416.0, 3]	682000
+NumberForm[682416.0, 6]	682416
+NumberForm[682416.0, {16, 0}]	682416
+ScientificForm[682416.0, 4]	6.824 × 10^5
+EngineeringForm[682416.0, 4]	682.4 × 10^3
+PercentForm[682416.0, 5]	68242000%
+DecimalForm[682416.0, 4]	682400
+NumberForm[0.8397323, 3]	0.84
+NumberForm[0.8397323, 6]	0.839732
+NumberForm[0.8397323, {16, 2}]	0.84
+ScientificForm[0.8397323, 4]	8.397 × 10^(-1)
+EngineeringForm[0.8397323, 4]	839.7 × 10^(-3)
+PercentForm[0.8397323, 5]	83.973%
+DecimalForm[0.8397323, 4]	0.8397
+NumberForm[744965.0, 3]	745000
+NumberForm[744965.0, 6]	744965
+NumberForm[744965.0, {16, 0}]	744965
+ScientificForm[744965.0, 4]	7.45 × 10^5
+EngineeringForm[744965.0, 4]	745 × 10^3
+PercentForm[744965.0, 5]	74497000%
+DecimalForm[744965.0, 4]	745000
+NumberForm[412.3047, 3]	412
+NumberForm[412.3047, 6]	412.305
+NumberForm[412.3047, {16, 0}]	412
+ScientificForm[412.3047, 4]	4.123 × 10^2
+EngineeringForm[412.3047, 4]	412.3 × 10^0
+PercentForm[412.3047, 5]	41230%
+DecimalForm[412.3047, 4]	412.3
+NumberForm[41991.77, 3]	42000
+NumberForm[41991.77, 6]	41991.8
+NumberForm[41991.77, {16, 1}]	41991.8
+ScientificForm[41991.77, 4]	4.199 × 10^4
+EngineeringForm[41991.77, 4]	41.99 × 10^3
+PercentForm[41991.77, 5]	4199200%
+DecimalForm[41991.77, 4]	41990
+NumberForm[0, DigitBlock -> 3]	0
+NumberForm[7, DigitBlock -> 3]	7
+NumberForm[1234, DigitBlock -> 3]	1,234
+NumberForm[-98765, DigitBlock -> 3]	-98,765
+NumberForm[1000000000000, DigitBlock -> 3]	1,000,000,000,000
+NumberForm[123456789012345678901234567890, DigitBlock -> 3]	123,456,789,012,345,678,901,234,567,890
+NumberForm[1234567.891, 12, DigitBlock -> {3, 0}]	1.234567891 × 10^6
+DecimalForm[1234567.891, 12, DigitBlock -> {3, 0}]	1,234,567.891
+AccountingForm[-1234.5]	(1234.5)
+AccountingForm[12.5]	12.5
+NumberForm[5.5, {6, 3}, NumberSigns -> {"-", "+"}]	+5.500
+NumberForm[3.7, {4, 2}, NumberPoint -> ","]	3,70
+PaddedForm[2.5, {6, 2}]	    2.50
+PaddedForm[-12.345, {6, 2}]	  -12.35
+PaddedForm[99.999, {6, 2}]	  100.00
+PaddedForm[0.0, {6, 2}]	    0.00
+PaddedForm[1234.5, {6, 2}]	 1234.50
+PaddedForm[5, 6]	      5
+PaddedForm[-12, 6]	    -12
+PaddedForm[1234, 6]	   1234

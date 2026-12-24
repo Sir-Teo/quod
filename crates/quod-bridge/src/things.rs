@@ -10,6 +10,9 @@ type R = Result<Out, Stop>;
 const SAMPLES: usize = 801;
 /// A picture: one line for each stretch on which the function has real values.
 fn plot(cx: &mut Cx, a: &[Expr]) -> R {
+    if a.len() > 2 {
+        return Ok(Out::Same);
+    }
     let Some([x, lo, hi]) = a[1].args_if(sym::LIST).filter(|v| v[0].as_sym().is_some()) else { return cx.refuse(Kind::Input, "Write plots as Plot[f, {x, a, b}]") };
     let number = |cx: &mut Cx, e: &Expr| -> Result<f64, Stop> {
         let e = cx.value(e)?;
@@ -56,7 +59,10 @@ fn plot(cx: &mut Cx, a: &[Expr]) -> R {
     cx.machine();
     cx.note(format!("Sampled at {SAMPLES} points in machine precision; features narrower than the spacing can be missed."));
     let line = |l: Vec<Vec<Expr>>| Expr::call("Line", vec![Expr::list(l.into_iter().filter(|s| s.len() > 1).map(Expr::list).collect())]);
-    Ok(Out::Done(Expr::call("Graphics", vec![Expr::list(lines.into_iter().map(line).collect())])))
+    // Inside a table or a frame it is still a graph: with axes, wider than high, and curves that can be told apart
+    let line = |(k, l): (usize, Vec<Vec<Expr>>)| if fs.len() > 1 { Expr::list(vec![Expr::sym(["Blue", "Orange", "Cyan", "Pink", "Green", "Purple", "Red"][k % 7]), line(l)]) } else { line(l) };
+    let opt = |k: &str, v: Expr| Expr::call("Rule", vec![Expr::sym(k), v]);
+    Ok(Out::Done(Expr::call("Graphics", vec![Expr::list(lines.into_iter().enumerate().map(line).collect()), opt("Axes", Expr::sym("True")), opt("AspectRatio", Expr::rat(Rat::frac(3, 5)))])))
 }
 fn quantity(v: &Rat, unit: &str) -> Expr {
     Expr::call("Quantity", vec![Expr::rat(v.clone()), Expr::str(unit)])
@@ -103,7 +109,7 @@ pub const FUNCTIONS: &[Function] = &[
         cx.print(a.iter().map(quod_engine::eval::text).collect::<String>());
         Ok(Out::Done(Expr::null()))
     }).examples(&[("Print[1]", "Null")]),
-    Function::new("Plot", "Plot[f, {x, a, b}] draws the graph").args(2, 2).attrs(HOLD_ALL | GENERIC).binds(|a| crate::calculus::bound(a).iter().map(|_| Expr::sym("\u{1}x")).collect()).run(Basis::Machine, plot),
+    Function::new("Plot", "Plot[f, {x, a, b}] draws the graph; with options behind that, PlotStyle -> Red, it stays as it is and is drawn as a whole").args(2, 64).attrs(HOLD_ALL | GENERIC).binds(|a| crate::calculus::bound(a).iter().map(|_| Expr::sym("\u{1}x")).collect()).run(Basis::Machine, plot),
     Function::new("Graphics", "a picture"),
     Function::new("Line", "a line through points"),
     Function::new("Quantity", "Quantity[5, \"km\"] is a number with a unit; Quantity[\"5 km + 3 m\"] works out what is written").attrs(FORM).args(1, 2).run(Basis::Exact, measure).examples(&[("Quantity[\"2 km + 500 m\"]", "Quantity[5/2,\"km\"]")]),

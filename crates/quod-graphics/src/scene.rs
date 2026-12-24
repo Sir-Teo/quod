@@ -61,17 +61,27 @@ pub enum Paint {
     Rgb([u8; 3]),
     /// Position 0..1 on the sequential scale.
     Scale(f64),
+    /// This colour of the palette, whichever series it is in: what somebody means who writes Red.
+    Tone(usize),
+}
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Dash {
+    #[default]
+    Solid,
+    Dashed,
+    Dotted,
+    Both,
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Style {
     pub paint: Paint,
     pub width: f64,
-    pub dash: bool,
+    pub dash: Dash,
     pub alpha: f64,
 }
 impl Style {
     pub fn series(i: usize) -> Style {
-        Style { paint: Paint::Series(i), width: 2.0, dash: false, alpha: 1.0 }
+        Style { paint: Paint::Series(i), width: 2.0, dash: Dash::Solid, alpha: 1.0 }
     }
     pub fn alpha(self, alpha: f64) -> Style {
         Style { alpha, ..self }
@@ -93,16 +103,28 @@ pub enum Item {
     Unresolved { series: usize, boxes: Vec<[f64; 4]> },
     /// A dashed guide line at x (or y).
     Rule { vertical: bool, at: f64 },
-    /// Row-major from the bottom left. NaN is undefined.
-    Raster { nx: usize, ny: usize, rect: [f64; 4], v: Vec<f32>, lo: f64, hi: f64, diverging: bool, levels: Vec<f64> },
+    /// Row-major from the bottom left. NaN is undefined. `tint` is a scale of colours somebody chose. `cells`: every value is
+    /// one entry of a table, with nothing between it and the next.
+    Raster { nx: usize, ny: usize, rect: [f64; 4], v: Vec<f32>, lo: f64, hi: f64, diverging: bool, levels: Vec<f64>, tint: Vec<crate::color::Rgb>, cells: bool },
     /// Arrows from (x, y) along (dx, dy), coloured by the last value in 0..1. Lengths are in pixels
     /// relative to a cell, so the picture stays readable; the magnitude is in the colour.
     Arrows { pts: Vec<[f64; 5]>, cell: f64 },
     /// Position range, value range, series, label.
-    Bars { bars: Vec<([f64; 4], usize, String)>, horizontal: bool, rows: Vec<usize> },
+    Bars { bars: Vec<([f64; 4], usize, String)>, horizontal: bool, rows: Vec<usize>, tell: bool },
     /// Anchor -1 (text ends here), 0 (centred), 1 (text starts here).
     Text { at: P2, text: String, anchor: i8, paint: Paint },
     Arrow { style: Style, path: Vec<P2> },
+    /// A circle cut into parts, clockwise from the top, with a hole of so much of its radius.
+    Pie { parts: Vec<Part>, hole: f64 },
+}
+#[derive(Clone, Debug)]
+pub struct Part {
+    /// Of the whole circle, between 0 and 1.
+    pub share: f64,
+    pub series: usize,
+    /// Beside the part, and under that in smaller words.
+    pub name: String,
+    pub text: String,
 }
 
 #[derive(Clone, Debug)]
@@ -114,10 +136,47 @@ pub struct AxisSpec {
     pub label: String,
     /// Named positions instead of numbers.
     pub names: Vec<(f64, String)>,
+    /// The ticks that somebody chose, perhaps none.
+    pub ticks: Option<Vec<(f64, String)>>,
+    /// Places of the grid lines, where they are not to be those of the ticks.
+    pub grid: Option<Vec<f64>>,
 }
 impl AxisSpec {
     pub fn new(lo: f64, hi: f64) -> AxisSpec {
-        AxisSpec { lo, hi, log: false, pi: false, label: String::new(), names: vec![] }
+        AxisSpec { lo, hi, log: false, pi: false, label: String::new(), names: vec![], ticks: None, grid: None }
+    }
+}
+/// How text in a picture is to look.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Words {
+    pub paint: Option<Paint>,
+    pub size: Option<f64>,
+    pub bold: bool,
+    pub italic: bool,
+}
+/// How a flat picture is to look, where somebody said so.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Dress {
+    /// Colours of series, in place of those of the palette.
+    pub pens: Vec<(usize, Paint)>,
+    pub ground: Option<crate::color::Rgb>,
+    /// Which sides have a frame: below, left, above, right.
+    pub frame: [bool; 4],
+    /// Where the lines of the axes run: the first at this height, the second at this place.
+    pub cross: [Option<f64>; 2],
+    /// Height of the drawing divided by its width.
+    pub aspect: Option<f64>,
+    /// Pixels; the height follows if it isn't given.
+    pub size: Option<(f64, Option<f64>)>,
+    pub words: Words,
+    /// Lines of the axes, the frame and the grid.
+    pub lines: [Option<Style>; 3],
+    /// Is there a scale beside a picture whose colours are numbers?
+    pub scale: bool,
+}
+impl Default for Dress {
+    fn default() -> Dress {
+        Dress { pens: vec![], ground: None, frame: [false; 4], cross: [Some(0.0); 2], aspect: None, size: None, words: Words::default(), lines: [None; 3], scale: true }
     }
 }
 #[derive(Clone, Debug)]
@@ -138,6 +197,7 @@ pub struct Scene2 {
     pub legend: Vec<(usize, String)>,
     /// Can the picture be computed again for another view?
     pub live: bool,
+    pub dress: Dress,
 }
 #[derive(Clone, Debug)]
 pub enum View {
@@ -224,12 +284,13 @@ fn paint(p: Paint) -> String {
         Paint::Surface => "\"surface\"".into(),
         Paint::Rgb(c) => format!("\"{}\"", crate::color::css(c)),
         Paint::Scale(t) => format!("{{\"t\":{t:.3}}}"),
+        Paint::Tone(k) => format!("\"s{}\"", k % 8),
     }
 }
 fn style(s: &Style) -> String {
     let mut o = format!("\"c\":{}", paint(s.paint));
     if s.width != 2.0 { o += &format!(",\"w\":{}", full(s.width)) }
-    if s.dash { o += ",\"dash\":1" }
+    if s.dash != Dash::Solid { o += &format!(",\"dash\":{}", s.dash as u8) }
     if s.alpha != 1.0 { o += &format!(",\"a\":{}", full(s.alpha)) }
     o
 }
@@ -247,18 +308,21 @@ impl Scene2 {
             Item::Dense { series, boxes: b } => format!("{{\"k\":\"dense\",\"c\":{series},\"b\":{}}}", boxes(b)),
             Item::Unresolved { series, boxes: b } => format!("{{\"k\":\"unresolved\",\"c\":{series},\"b\":{}}}", boxes(b)),
             Item::Rule { vertical, at } => format!("{{\"k\":\"rule\",\"v\":{vertical},\"at\":{}}}", full(*at)),
-            Item::Raster { nx, ny, rect, v, lo, hi, diverging, levels } => format!(
-                "{{\"k\":\"raster\",\"nx\":{nx},\"ny\":{ny},\"rect\":{},\"lo\":{},\"hi\":{},\"div\":{diverging},\"levels\":{},\"f32\":\"{}\"}}",
-                list(rect, |x| full(*x)), full(*lo), full(*hi), list(levels, |x| full(*x)), floats(v.iter().copied())
+            Item::Raster { nx, ny, rect, v, lo, hi, diverging, levels, tint, cells } => format!(
+                "{{\"k\":\"raster\",\"nx\":{nx},\"ny\":{ny},\"rect\":{},\"lo\":{},\"hi\":{},\"div\":{diverging},\"levels\":{}{}{},\"f32\":\"{}\"}}",
+                list(rect, |x| full(*x)), full(*lo), full(*hi), list(levels, |x| full(*x)), if tint.is_empty() { String::new() } else { format!(",\"tint\":{}", list(tint, |c| format!("\"{}\"", crate::color::css(*c)))) }, if *cells { ",\"cells\":1" } else { "" }, floats(v.iter().copied())
             ),
             Item::Arrows { pts, cell } => format!("{{\"k\":\"arrows\",\"cell\":{},\"p\":{}}}", full(*cell), list(pts, |p| list(p, |x| full((x * 1e6).round() / 1e6)))),
-            Item::Bars { bars, horizontal, rows } => format!("{{\"k\":\"bars\",\"h\":{horizontal},\"b\":{}{}}}", list(bars, |(b, s, l)| format!("[{},{},{},{},{s},{}]", full(b[0]), full(b[1]), full(b[2]), full(b[3]), esc(l))), of(rows)),
+            Item::Bars { bars, horizontal, rows, tell } => format!("{{\"k\":\"bars\",\"h\":{horizontal},\"b\":{}{}{}}}", list(bars, |(b, s, l)| format!("[{},{},{},{},{s},{}]", full(b[0]), full(b[1]), full(b[2]), full(b[3]), esc(l))), of(rows), if *tell { ",\"tell\":1" } else { "" }),
             Item::Text { at, text, anchor, paint: p } => format!("{{\"k\":\"text\",\"at\":{},\"t\":{},\"anchor\":{anchor},\"c\":{}}}", flat(&[*at]), esc(text), paint(*p)),
             Item::Arrow { style: s, path } => format!("{{\"k\":\"arrow\",{},\"p\":{}}}", style(s), flat(path)),
+            Item::Pie { parts, hole } => format!("{{\"k\":\"pie\",\"hole\":{},\"p\":{}}}", full(*hole), list(parts, |p| format!("[{},{},{},{}]", full(p.share), p.series, esc(&p.name), esc(&p.text)))),
         };
+        let places = |v: &Vec<(f64, String)>| list(v, |(x, n)| format!("[{},{}]", full(*x), esc(n)));
         let axis = |a: &AxisSpec| format!(
-            "{{\"lo\":{},\"hi\":{},\"log\":{},\"pi\":{},\"label\":{},\"names\":{}}}",
-            full(a.lo), full(a.hi), a.log, a.pi, esc(&a.label), list(&a.names, |(x, n)| format!("[{},{}]", full(*x), esc(n)))
+            "{{\"lo\":{},\"hi\":{},\"log\":{},\"pi\":{},\"label\":{},\"names\":{}{}{}}}",
+            full(a.lo), full(a.hi), a.log, a.pi, esc(&a.label), places(&a.names),
+            a.ticks.as_ref().map_or(String::new(), |t| format!(",\"ticks\":{}", places(t))), a.grid.as_ref().map_or(String::new(), |g| format!(",\"grid\":{}", list(g, |x| full(*x))))
         );
         format!(
             "\"dim\":2,\"x\":{},\"y\":{},\"equal\":{},\"axes\":{},\"live\":{},\"legend\":{},\"features\":{},\"items\":{}",
@@ -269,10 +333,35 @@ impl Scene2 {
                 f.kind.name(), f.series, full(f.x), full(f.y), full(f.lo), full(f.hi), f.grade.name(), esc(&f.text)
             )),
             list(&self.items, item)
-        )
+        ) + &self.dress.json()
+    }
+}
+impl Dress {
+    /// Only what somebody chose.
+    fn json(&self) -> String {
+        let usual = Dress::default();
+        let mut v = vec![];
+        let some = |x: &Option<f64>| x.map_or("null".into(), full);
+        if !self.pens.is_empty() { v.push(format!("\"pens\":{{{}}}", self.pens.iter().map(|(k, p)| format!("\"{k}\":{}", paint(*p))).collect::<Vec<_>>().join(","))) }
+        if let Some(c) = self.ground { v.push(format!("\"ground\":\"{}\",\"dark\":{}", crate::color::css(c), crate::color::is_dark(c))) }
+        if self.frame != usual.frame { v.push(format!("\"frame\":{}", list(&self.frame, |b| (*b as u8).to_string()))) }
+        if self.cross != usual.cross { v.push(format!("\"cross\":{}", list(&self.cross, some))) }
+        if let Some(a) = self.aspect { v.push(format!("\"aspect\":{}", full(a))) }
+        if let Some((w, h)) = &self.size { v.push(format!("\"size\":[{},{}]", full(*w), some(h))) }
+        if self.words != usual.words {
+            let w = &self.words;
+            v.push(format!("\"words\":{{\"c\":{},\"size\":{},\"bold\":{},\"italic\":{}}}", w.paint.map_or("null".into(), paint), some(&w.size), w.bold, w.italic));
+        }
+        if self.lines != usual.lines { v.push(format!("\"lines\":{}", list(&self.lines, |s| s.as_ref().map_or("null".into(), |s| format!("{{{}}}", style(s)))))) }
+        if !self.scale { v.push("\"scale\":false".into()) }
+        if v.is_empty() { String::new() } else { format!(",\"dress\":{{{}}}", v.join(",")) }
     }
 }
 impl Scene {
+    /// What to call it: its title, or the call that draws it. A call with hundreds of points in it is nothing to read.
+    pub fn name(&self) -> &str {
+        if !self.title.is_empty() { &self.title } else if self.source.len() < 300 { &self.source } else { "A picture" }
+    }
     /// Compact JSON for `web/plot.js` and `web/plot3d.js`. Large arrays are base64 of
     /// little-endian 32-bit floats or integers.
     pub fn json(&self) -> String {

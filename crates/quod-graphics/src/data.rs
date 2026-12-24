@@ -1,9 +1,11 @@
 //! Charts of data: points, lines, bars, histograms and box plots.
 use crate::scene::*;
+use crate::color::Rgb;
+use crate::options::Stack;
 use crate::ticks::{number, step};
 
 /// Names, range overrides and labels shared by the charts.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct Chart {
     pub names: Vec<String>,
     pub labels: Vec<String>,
@@ -11,12 +13,24 @@ pub struct Chart {
     pub y: Option<(f64, f64)>,
     pub log: (bool, bool),
     pub horizontal: bool,
+    /// A dot at every value of a line, or none; otherwise only where there is room for them.
+    pub dots: Option<bool>,
+    pub(crate) stack: Stack,
+    /// The value stands at the end of each bar.
+    pub tell: bool,
+    /// So many styles are given; the bars of a single set then have one each.
+    pub each: usize,
+}
+impl Default for Chart {
+    fn default() -> Chart {
+        Chart { names: vec![], labels: vec![], x: None, y: None, log: (false, false), horizontal: false, dots: None, stack: Stack::Beside, tell: false, each: 0 }
+    }
 }
 fn finish(x: AxisSpec, y: AxisSpec, items: Vec<Item>, sets: usize, c: &Chart, reason: &str, notes: Vec<String>) -> Scene {
     let legend = if sets > 1 { (0..sets.min(8)).map(|i| (i, c.names.get(i).cloned().unwrap_or_else(|| format!("Set {}", i + 1)))).collect() } else { vec![] };
     Scene {
         title: String::new(),
-        view: View::Flat(Scene2 { x, y, equal: false, axes: true, items, features: vec![], legend, live: false }),
+        view: View::Flat(Scene2 { x, y, equal: false, axes: true, items, features: vec![], legend, live: false, dress: Dress::default() }),
         status: Status { grade: Grade::Exact, reason: reason.into() }, notes, controls: vec![], source: String::new(),
     }
 }
@@ -59,7 +73,7 @@ pub fn points(sets: Vec<Vec<P2>>, joined: bool, fill: Option<f64>, c: &Chart) ->
         }
         let pts: Vec<P2> = s.into_iter().filter(ok).collect();
         if let (false, Some(b)) = (joined, fill) { items.push(Item::Lines { style: Style { width: 1.0, ..Style::series(i) }, paths: pts.iter().map(|p| vec![[p[0], b], *p]).collect() }) }
-        if !joined || pts.len() <= 40 { let size = if pts.len() > 500 { 2.0 } else { 4.0 }; items.push(Item::Dots { style: Style::series(i), pts, open: false, size, labels: vec![], rows: vec![] }) }
+        if c.dots.unwrap_or(!joined || pts.len() <= 40) { let size = if pts.len() > 500 { 2.0 } else { 4.0 }; items.push(Item::Dots { style: Style::series(i), pts, open: false, size, labels: vec![], rows: vec![] }) }
     }
     Ok(finish(AxisSpec { log: c.log.0, ..AxisSpec::new(x.0, x.1) }, AxisSpec { log: c.log.1, ..AxisSpec::new(y.0, y.1) }, items, n, c, "Every value is drawn where the data puts it", notes))
 }
@@ -75,24 +89,99 @@ pub fn bars(groups: Vec<Vec<f64>>, c: &Chart) -> Result<Scene, String> {
     if groups.iter().flatten().any(|v| !v.is_finite()) { return Err("Every bar needs a finite real height".into()) }
     let m = groups.iter().map(|g| g.len()).max().unwrap();
     if m > 8 { return Err("At most eight bars per group can be told apart".into()) }
-    let y = c.y.map_or_else(|| span(groups.iter().flatten().copied(), false, true), Ok)?;
+    // One above the other: what a bar stands on, and where it ends
+    let mut groups: Vec<Vec<(f64, f64, f64)>> = groups.into_iter().map(|g| g.into_iter().map(|v| (0.0, v, v)).collect()).collect();
+    if c.stack != Stack::Beside {
+        if groups.iter().flatten().any(|v| v.1 < 0.0) { return Err("Bars are put on top of each other only if none is negative".into()) }
+        for g in &mut groups {
+            let all: f64 = g.iter().map(|v| v.1).sum();
+            let k = if c.stack == Stack::Share { if all > 0.0 { 100.0 / all } else { 0.0 } } else { 1.0 };
+            let mut at = 0.0;
+            for v in g { let h = v.1 * k; (v.0, v.1) = (at, at + h); at += h }
+        }
+    }
+    let mut y = c.y.map_or_else(|| span(groups.iter().flatten().map(|v| v.1), false, true), Ok)?;
+    // Room for the number at the end of the longest bar
+    if c.tell && c.y.is_none() { let h = 0.06 * (y.1 - y.0); y = (if y.0 < 0.0 { y.0 - h } else { y.0 }, if y.1 > 0.0 { y.1 + h } else { y.1 }) }
     if c.y.is_some_and(|r| r.0 > 0.0 || r.1 < 0.0) { return Err("Bars are read from zero, so the range must include 0".into()) }
     let mut bars = vec![];
-    let w = 0.72 / m as f64;
+    // Lying bars are read from top to bottom
+    let place = |i: usize| if c.horizontal { n - i } else { i + 1 } as f64;
+    let (beside, own) = (c.stack == Stack::Beside, m == 1 && c.each > 1);
+    let w = if beside { 0.72 / m as f64 } else { 0.72 };
     for (i, g) in groups.iter().enumerate() {
-        for (k, v) in g.iter().enumerate() {
-            let a = i as f64 + 1.0 - 0.36 + w * k as f64;
-            let name = c.labels.get(i).cloned().unwrap_or_else(|| (i + 1).to_string());
-            bars.push(([a, a + w, 0.0, *v], k, format!("{name}{}: {}", c.names.get(k).filter(|_| m > 1).map_or(String::new(), |s| format!(", {s}")), number(*v, 6))));
+        for (k, (base, top, v)) in g.iter().enumerate() {
+            let a = place(i) - 0.36 + if beside { w * k as f64 } else { 0.0 };
+            let name = c.labels.get(i).filter(|n| !n.is_empty()).cloned().unwrap_or_else(|| (i + 1).to_string());
+            let share = if c.stack == Stack::Share { format!(" ({} %)", number(top - base, 3)) } else { String::new() };
+            bars.push(([a, a + w, *base, *top], if own { i % c.each.min(8) } else { k }, format!("{name}{}: {}{share}", c.names.get(k).filter(|_| m > 1).map_or(String::new(), |s| format!(", {s}")), number(*v, 6))));
         }
     }
     let mut x = AxisSpec::new(0.4, n as f64 + 0.6);
     let every = (n as f64 / 24.0).ceil() as usize;
-    x.names = (0..n).filter(|i| i % every == 0).map(|i| (i as f64 + 1.0, c.labels.get(i).cloned().unwrap_or_else(|| (i + 1).to_string()))).collect();
-    let v = AxisSpec::new(y.0, y.1);
-    let items = vec![Item::Bars { bars, horizontal: c.horizontal, rows: vec![] }];
+    x.names = (0..n).filter(|i| i % every == 0).map(|i| (place(i), c.labels.get(i).cloned().unwrap_or_else(|| (i + 1).to_string()))).collect();
+    let v = AxisSpec { label: if c.stack == Stack::Share { "%".into() } else { String::new() }, ..AxisSpec::new(y.0, y.1) };
+    let items = vec![Item::Bars { bars, horizontal: c.horizontal, rows: vec![], tell: c.tell && beside }];
     let (x, y) = if c.horizontal { (v, x) } else { (x, v) };
-    Ok(finish(x, y, items, m, c, "Every bar has the length of its value", labelled(c, n)))
+    let mut s = finish(x, y, items, m, c, "Every bar has the length of its value", labelled(c, n));
+    if let (true, View::Flat(f)) = (own && !c.names.is_empty(), &mut s.view) { f.legend = c.names.iter().take(8).cloned().enumerate().collect() }
+    Ok(s)
+}
+/// PieChart: parts of a circle, each with its name, its value and what part of the whole it is.
+pub fn pie(v: Vec<f64>, names: Vec<String>, legend: Vec<String>, styles: usize) -> Result<Scene, String> {
+    if v.is_empty() { return Err("There is no data to draw".into()) }
+    if v.iter().any(|v| !v.is_finite() || *v < 0.0) { return Err("The parts of a circle cannot be negative. A bar chart shows such values: BarChart[...]".into()) }
+    let all: f64 = v.iter().sum();
+    if !(all > 0.0) { return Err("All parts are 0, so there is nothing to share out".into()) }
+    let n = v.iter().filter(|v| **v > 0.0).count();
+    if n > 24 { return Err(format!("A circle with {n} parts cannot be read. A bar chart can: BarChart[...]")) }
+    let mut notes = vec![];
+    if n < v.len() { notes.push(format!("{} part{} 0 and cannot be seen.", v.len() - n, if v.len() - n == 1 { " is" } else { "s are" })) }
+    if !names.is_empty() && names.len() != v.len() { notes.push(format!("There {} for {} parts, so check that they line up.", if names.len() == 1 { "is 1 name".to_string() } else { format!("are {} names", names.len()) }, v.len())) }
+    let hues = if styles > 1 { styles.min(8) } else { 8 };
+    // Neighbours differ, also where the last one meets the first
+    let hue = |k: usize| if hues > 2 && k + 1 == n && k > 0 && k % hues == 0 { 1 } else { k % hues };
+    let parts = v.iter().enumerate().filter(|(_, v)| **v > 0.0).enumerate().map(|(k, (i, v))| {
+        let share = format!("{} %", number((v / all * 1000.0).round() / 10.0, 4));
+        let name = names.get(i).cloned().unwrap_or_default();
+        Part { share: v / all, series: hue(k), text: if share.starts_with(&format!("{} ", number(*v, 6))) { share } else { format!("{} ({share})", number(*v, 6)) }, name }
+    }).collect();
+    let mut s = finish(AxisSpec::new(-1.0, 1.0), AxisSpec::new(-1.0, 1.0), vec![Item::Pie { parts, hole: 0.0 }], 1, &Chart::default(), "Every part has the angle of its share", notes);
+    if let View::Flat(f) = &mut s.view { (f.equal, f.axes, f.legend) = (true, false, legend.into_iter().take(8).enumerate().collect()) }
+    Ok(s)
+}
+/// ArrayPlot and MatrixPlot: one square for each number, the first row on top.
+pub(crate) fn cells(rows: Vec<Vec<f64>>, tint: Vec<Rgb>, rules: &[(f64, Paint)], numbered: bool) -> Result<Scene, String> {
+    let (ny, nx) = (rows.len(), rows.iter().map(Vec::len).max().unwrap_or(0));
+    limits(nx * ny)?;
+    if nx == 0 { return Err("There is no data to draw".into()) }
+    let mut notes = vec![];
+    if rows.iter().any(|r| r.len() < nx) { notes.push("The rows have different lengths; what is not there stays empty.".into()) }
+    let at = |i: usize, j: usize| rows[ny - 1 - j].get(i).copied().unwrap_or(f64::NAN);
+    let all = || rows.iter().flatten().copied().filter(|v| v.is_finite());
+    let (mut lo, mut hi) = all().fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), v| (a.min(v), b.max(v)));
+    if !(lo <= hi) { return Err("There is no finite number to draw".into()) }
+    let mut items = vec![];
+    let chosen = |v: f64| rules.iter().position(|r| r.0 == v);
+    for (k, (_, c)) in rules.iter().enumerate() {
+        let loops: Vec<Vec<P2>> = (0..nx * ny).map(|q| (q % nx, q / nx)).filter(|(i, j)| chosen(at(*i, *j)) == Some(k)).map(|(i, j)| { let (x, y) = (i as f64 + 0.5, j as f64 + 0.5); vec![[x, y], [x + 1.0, y], [x + 1.0, y + 1.0], [x, y + 1.0]] }).collect();
+        if !loops.is_empty() { items.push(Item::Area { style: Style { paint: *c, width: 1.0, dash: Dash::Solid, alpha: 1.0 }, loops }) }
+    }
+    let rest: Vec<f32> = (0..nx * ny).map(|q| { let v = at(q % nx, q / nx); if chosen(v).is_some() { f32::NAN } else { v as f32 } }).collect();
+    if rest.iter().any(|v| v.is_finite()) {
+        if hi - lo < 1e-12 * (1.0 + hi.abs()) { (lo, hi) = (lo - 0.5, hi + 0.5) }
+        let diverging = lo < 0.0 && hi > 0.0 && tint.is_empty();
+        items.insert(0, Item::Raster { nx, ny, rect: [0.5, nx as f64 + 0.5, 0.5, ny as f64 + 0.5], v: rest, lo, hi, diverging, levels: vec![], tint, cells: true });
+    }
+    let mut s = finish(AxisSpec::new(0.5, nx as f64 + 0.5), AxisSpec::new(0.5, ny as f64 + 0.5), items, 1, &Chart::default(), "Every number has the colour of its value", notes);
+    if let View::Flat(f) = &mut s.view {
+        let places = |n: usize| crate::ticks::linear(1.0, n as f64, (n as f64).min(9.0)).into_iter().filter(|t| t.at.fract() == 0.0 && t.at >= 1.0);
+        // Rows are counted from the top
+        f.x.ticks = Some(if numbered { places(nx).map(|t| (t.at, t.label)).collect() } else { vec![] });
+        f.y.ticks = Some(if numbered { places(ny).map(|t| (ny as f64 + 1.0 - t.at, t.label)).collect() } else { vec![] });
+        (f.x.grid, f.y.grid, f.equal, f.dress.frame, f.dress.cross) = (Some(vec![]), Some(vec![]), true, [true; 4], [None; 2]);
+    }
+    Ok(s)
 }
 /// How a histogram's bins are chosen.
 #[derive(Clone, Copy, Debug)]
@@ -138,7 +227,7 @@ pub fn histogram(mut v: Vec<f64>, bins: Bins, c: &Chart) -> Result<Scene, String
     let mut notes = vec![format!("{n} value{} in bins of width {}. Each bin includes its left edge.", if n == 1 { "" } else { "s" }, number(d, 4))];
     if total > n { notes.push(format!("{} values that are not finite numbers are left out.", total - n)) }
     let y = c.y.unwrap_or((0.0, top * 1.06));
-    Ok(finish(AxisSpec::new((first - 0.4) * d, (first + k as f64 + 0.4) * d), AxisSpec { label: "count".into(), ..AxisSpec::new(y.0, y.1) }, vec![Item::Bars { bars, horizontal: false, rows: vec![] }], 1, c, "Every value is counted in exactly one bin", notes))
+    Ok(finish(AxisSpec::new((first - 0.4) * d, (first + k as f64 + 0.4) * d), AxisSpec { label: "count".into(), ..AxisSpec::new(y.0, y.1) }, vec![Item::Bars { bars, horizontal: false, rows: vec![], tell: false }], 1, c, "Every value is counted in exactly one bin", notes))
 }
 /// Quantile by linear interpolation between order statistics (Hyndman and Fan 1996, type 7).
 pub fn quantile(sorted: &[f64], q: f64) -> f64 {

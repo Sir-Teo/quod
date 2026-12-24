@@ -173,6 +173,23 @@ fn nothing_can_be_calculated_with_a_layout() {
     assert_eq!(value(&mut k, "Grid[{{1 + 1, x + x}}]").to_string(), "Grid[{{2, 2*x}}]");
 }
 #[test]
+fn options_of_a_layout_are_used_or_refused_by_their_name() {
+    let text = |q: &str| match card(q).unwrap().body { Body::Layout { text, .. } => text, _ => panic!("{q}") };
+    assert_eq!(text("Grid[{{1, 2}, {3, 4}}, Frame -> All]"), "┌───┬───┐\n│ 1 │ 2 │\n├───┼───┤\n│ 3 │ 4 │\n└───┴───┘");
+    assert_ne!(text("Grid[{{\"a\", 2}, {\"long\", 4}}, Alignment -> Right]"), text("Grid[{{\"a\", 2}, {\"long\", 4}}, Alignment -> Left]"));
+    for (q, name) in [("Grid[{{1, 2}}, Background -> Red]", "Background"), ("Grid[{{1, 2}}, Wobble -> 3]", "Wobble"), ("Grid[{{1, 2}}, Alignment -> Sideways]", "Sideways"), ("Grid[5]", "Grid[{{")] {
+        let e = card(q).err().unwrap_or_else(|| panic!("{q} was drawn"));
+        assert!(e.contains(name), "{q}: {e}");
+    }
+    // Typed as a question it is drawn, and not repeated
+    let page = door::open(&SYSTEM, "Grid[{{1, 2}, {3, 4}}]", &Context::default(), &mut SYSTEM.kernel()).0.page;
+    assert!(page.cards.iter().any(|c| matches!(c.body, Body::Layout { .. })) && page.problem.is_none());
+    for q in ["Grid[{{1, 2}, {3, 4}}] . {1, 2}", "Det[Grid[{{1, 2}, {3, 4}}]]", "Plot[x, {x, 0, 1}] + 1"] {
+        let page = door::open(&SYSTEM, q, &Context::default(), &mut SYSTEM.kernel()).0.page;
+        assert!(page.problem.is_some_and(|p| p.message.contains("nothing can be calculated with it")), "{q}");
+    }
+}
+#[test]
 fn one_drawing_for_all_doors_and_text_is_escaped() {
     let q = "Boxed[\"<b onclick=x>\", Grid[{{\"<script>\", 12.5}, {x^2, Quantity[3, \"kg\"]}, {Tabular[{\"<i>\" -> {\"</td>\", Missing[]}}], Boxed[\"in\", {1, 2}]}}]]";
     let Body::Layout { html, text, code } = card(q).unwrap().body else { panic!() };

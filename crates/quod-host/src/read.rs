@@ -78,7 +78,7 @@ pub struct Reader {
     pub table: Arc<Table>,
     settled: Vec<Settled>,
 }
-const FRAMES: &[&str] = &["what is", "what's", "whats", "what are", "how much is", "find", "calculate", "compute", "work out", "please", "show me", "show", "tell me", "give me", "i have", "was ist", "wie groß ist", "berechne"];
+const FRAMES: &[&str] = &["what is", "what's", "whats", "what are", "how much is", "find", "calculate", "compute", "work out", "please", "can you", "could you", "i want", "show me", "show", "tell me", "give me", "i have", "was ist", "wie groß ist", "berechne"];
 /// These too, if no phrase begins with them: "how to calculate braking distance" asks for the formula.
 const HOW: &[&str] = &["how do you find", "how do you calculate", "how do you work out", "how do i find", "how do i calculate", "how do i work out", "how to find", "how to calculate", "how to work out"];
 fn after_how(raw: &str) -> Option<&str> {
@@ -565,7 +565,9 @@ impl Reader {
             let k = if h == "SolveFor" { self.table.form(a.first()?.as_str()?).map(|f| f.name)? } else { h };
             self.table.named(k).find(|k| !matches!(self.table.at(*k).does, Does::Known) && self.table.at(*k).area != quod_area::BASICS.name)
         };
-        let mut found = own(&e).map(|k| (Some(k), self.table.at(k).gives));
+        // A layout is a call of its own name, and no form
+        let layout = || self.table.kind(e.head_name()?).ok().filter(|k| self.table.kinds[*k].def.boxes.is_some()).map(|k| (None, k));
+        let mut found = own(&e).map(|k| (Some(k), self.table.at(k).gives)).or_else(layout).or_else(|| self.table.misused(&e).and(self.table.kind("Any").ok()).map(|k| (None, k)));
         e.visit(&mut |t| { if found.is_none() && own(t).is_some() { found = Some((None, self.table.kind("Any").unwrap_or(0))) } found.is_none() });
         found.map(|(form, gives)| Reading { form, lang: CODE, ..Reading::value(gives, e, 0) })
     }

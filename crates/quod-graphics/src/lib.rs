@@ -23,6 +23,7 @@ pub mod implicit;
 pub mod iv;
 pub mod mesh;
 pub mod plot;
+mod options;
 pub mod png;
 pub mod prog;
 pub mod scene;
@@ -32,6 +33,7 @@ pub mod svg;
 pub mod ticks;
 
 pub use draw::{controls, draw, is_graphic, overview, plottable, Request};
+pub use options::known;
 pub use prog::Ext;
 pub use scene::{Feature, Grade, Kind, Scene, Status, View};
 pub use svg::{Options, Theme};

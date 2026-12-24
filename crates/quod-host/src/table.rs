@@ -470,6 +470,7 @@ impl Table {
         let formed = |e: &Expr| d.def.formed.is_none_or(|f| f(e)) && d.def.boxes.is_none_or(|f| f(e).is_some());
         let yes = match (&d.facts, d.def.is) {
             _ if d.name == "Layout" => self.boxes(e).is_some(),
+            _ if d.name == "Picture" => self.picture(e),
             (Some(_), _) => e.args_of("Entity").and_then(|a| a.first()?.as_str()) == Some(d.name),
             (_, Some(is)) => is(e) && (d.def.unit.is_empty() || unit::of(e).map(|u| u.dim) == unit::unit(d.def.unit).map(|u| u.dim)) && formed(e),
             _ => e.head_name() == Some(d.name) && formed(e),
@@ -480,6 +481,27 @@ impl Table {
     /// How a layout is built, if it is one.
     pub fn boxes(&self, e: &Expr) -> Option<quod_area::layout::Boxes> {
         self.kinds[*self.kind_ix.get(e.head_name()?)?].def.boxes?(e)
+    }
+    /// Is it a call that the library for pictures draws? A plain Plot is a function of the kernel, and one with options is not.
+    pub fn picture(&self, e: &Expr) -> bool {
+        e.head_name().is_some_and(|h| h == "Plot" || self.kind_ix.get(h).is_some_and(|k| self.kinds[*k].def.picture))
+    }
+    /// What is wrong with a call that has the name of a kind and is no value of it.
+    pub fn wrong(&self, e: &Expr) -> Option<String> {
+        self.misused(e).or_else(|| self.kinds[*self.kind_ix.get(e.head_name()?)?].def.why?(e))
+    }
+    /// A picture or a layout that somebody calculates with. The kernel refuses sums, products and powers of layouts itself;
+    /// rules for every head would cost time at each start.
+    pub fn misused(&self, e: &Expr) -> Option<String> {
+        const WORK: &[&str] = &["Plus", "Times", "Power", "Dot", "Cross", "Det", "Inverse", "Tr", "Transpose", "MatrixPower", "Eigenvalues", "Eigenvectors", "LinearSolve"];
+        let mut found = None;
+        e.visit(&mut |t| {
+            if t.head_name().is_some_and(|h| WORK.contains(&h)) {
+                found = t.args().iter().find_map(|a| if self.picture(a) { Some(format!("{}[...] is a picture, and nothing can be calculated with it", a.head_name()?)) } else { self.boxes(a).and(a.head_name()).map(arranges) });
+            }
+            found.is_none()
+        });
+        found
     }
     /// Is it a number that never has a unit, such as an efficiency? A size may be 3 or 3 m, so it is not.
     pub fn pure(&self, k: usize) -> bool {
@@ -689,6 +711,9 @@ fn short(x: f64) -> String {
     let places = 5 - (x.abs().log10().floor() as i32).clamp(-9, 5);
     let s = format!("{x:.*}", places as usize);
     if s.contains('.') { s.trim_end_matches('0').trim_end_matches('.').into() } else { s }
+}
+pub fn arranges(name: &str) -> String {
+    format!("{name}[...] only arranges what is shown, and nothing can be calculated with it. Calculate first, and put the result into {name}[...]")
 }
 /// 54289/10000 as 5.4289
 fn decimal(r: &quod_num::Rat) -> Option<String> {

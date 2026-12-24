@@ -38,7 +38,7 @@ impl Card {
         let mut o = String::new();
         match &self.body {
             Body::Plot(s) => {
-                o += &format!("  {}\n", if s.title.is_empty() { &s.source } else { &s.title });
+                o += &format!("  {}\n", s.name());
                 if let quod_graphics::View::Flat(v) = &s.view {
                     o += &format!("  from {} to {} across, {} to {} upward\n", n(v.x.lo), n(v.x.hi), n(v.y.lo), n(v.y.hi));
                     v.features.iter().take(12).for_each(|f| o += &format!("  {}\n", f.text));

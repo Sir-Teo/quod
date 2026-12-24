@@ -63,7 +63,11 @@ pub fn reply(k: &mut Kernel, src: &str, cx: &Context) -> Result<Told, String> {
             return told(page).map_err(|said| said.filter(|_| !read).unwrap_or(m));
         }
     };
-    if let Some(card) = r.value.as_ref().and_then(|v| door::look(shared(), "Picture", &r.question, v, false)) {
+    // The graph of a plain Plot goes with its points, further below
+    if let Some(card) = r.value.as_mut().filter(|_| r.question.head_name() != Some("Plot") || r.question.len() > 2).and_then(|v| {
+        *v = filled(k, v);
+        door::look(shared(), "Picture", &r.question, v, false)
+    }) {
         let card = card?;
         // The list of shapes, columns or cells is nothing to read
         let v = r.value.as_ref().unwrap_or(&r.question);
@@ -110,6 +114,16 @@ fn today(k: &Kernel, typed: &str, cx: &Context) -> Option<(Expr, String)> {
     let out = e.rebuild_with(&named, &mut |t| t);
     let days = Expr::call("DateObject", vec![Expr::ints(day(n))]);
     (out != e).then(|| (out, format!("Today is {}", shared().reader.table.say(&days))))
+}
+/// A picture with a variable in it stands as it was typed. What this session knows of the other names is put in here, and into
+/// the pictures inside it.
+fn filled(k: &Kernel, e: &Expr) -> Expr {
+    let draws = |x: &Expr| x.any(&mut |t| shared().reader.table.picture(t));
+    if !draws(e) {
+        return e.clone();
+    }
+    let values = beside::arguments(k, e);
+    Expr::apply(e.head().clone(), e.args().iter().zip(values).map(|(t, v)| if draws(t) { filled(k, t) } else { v }).collect())
 }
 /// An integral, sum or limit that the kernel left open goes to the crates that specialise in it, as it does on the page. Not if
 /// the kernel has taken long already: a question gets its answer once.
