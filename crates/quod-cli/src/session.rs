@@ -156,6 +156,17 @@ fn plot(p: &Plot) {
     }
     println!("{:>11}{:<w$}{}", p.from, "", p.to, w = w - 2);
 }
+/// The page of the documentation for a name.
+pub fn about(name: &str) -> i32 {
+    match quod_all::docs::help(name) {
+        Ok(t) => print!("{t}"),
+        Err(m) => {
+            eprintln!("{m}");
+            return 1;
+        }
+    }
+    0
+}
 pub struct How {
     pub json: bool,
     pub batch: bool,
@@ -230,6 +241,9 @@ pub fn run(st: &Style, args: &[String], how: How) -> i32 {
         return 0;
     }
     let one = |k: &mut Kernel, q: &str| {
+        if let Some(name) = q.strip_prefix('?').map(|n| n.trim_start_matches('?').trim()).filter(|n| !n.is_empty() && !json) {
+            return about(name);
+        }
         let with_steps = steps || wants_steps(q);
         k.explain(with_steps || json);
         let r = quod_all::reply(k, q, &cx);
@@ -254,7 +268,7 @@ pub fn run(st: &Style, args: &[String], how: How) -> i32 {
     }
     let tty = std::io::stdin().is_terminal();
     if tty {
-        println!("quod {}. Type a question, or \"exit\" to leave. % is the last result.", env!("CARGO_PKG_VERSION"));
+        println!("quod {}. Type a question, or \"exit\" to leave. % is the last result, ?Sort tells about Sort.", env!("CARGO_PKG_VERSION"));
     }
     let mut n = 1;
     loop {
