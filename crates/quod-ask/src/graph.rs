@@ -53,7 +53,15 @@ pub fn svg(e: &Expr) -> Result<String, String> {
     if !e.head_name().is_some_and(|h| matches!(h, "Graphics" | "Graphics3D" | "Show" | "Histogram") || ["Chart", "Plot", "Plot3D"].iter().any(|n| h.ends_with(n))) {
         return Err("Only a drawing, a chart or a graph can become an SVG file".into());
     }
-    Ok(scene(e)?.svg(&quod_graphics::Options::default()))
+    // Plot has become lines by the time it is saved, and lines without axes say little
+    let lines = |e: &Expr| matches!(e.args_of("Graphics"), Some([v]) if v.args_of("List").unwrap_or(std::slice::from_ref(v)).iter().all(|l| l.head_name() == Some("Line")));
+    let e = if lines(e) { Expr::call("Graphics", vec![e.args()[0].clone(), Expr::call("Rule", vec![Expr::sym("Axes"), Expr::bool(true)])]) } else { e.clone() };
+    let mut s = scene(&e)?;
+    // Whoever cannot see the picture is not helped by the numbers of eight hundred points
+    if s.source.len() > 200 {
+        s.source = "Drawing".into();
+    }
+    Ok(s.svg(&quod_graphics::Options::default()))
 }
 /// A page that is a picture.
 pub fn picture(e: &Expr, read_as: String) -> Result<Found, String> {
