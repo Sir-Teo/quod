@@ -1,0 +1,2 @@
+average price by city from paris 3, rome 4, paris 5	GroupedFigure["mean", {"paris" -> 3, "rome" -> 4, "paris" -> 5}, "price", "city"]	In a chart
+total per person from ann 3, bob 4, ann 9	GroupedFigure["sum", {"ann" -> 3, "bob" -> 4, "ann" -> 9}, "number", "person"]	In a chart

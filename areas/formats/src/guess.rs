@@ -6,7 +6,7 @@ use quod_area::tables::{Column, Table};
 use quod_area::{say, unit, Cx, No, Say, R};
 use quod_expr::Expr;
 use quod_num::Int;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
 /// What somebody has said about a table, so that nothing has to be guessed.
 #[derive(Clone, Copy, Default)]
@@ -468,16 +468,6 @@ pub fn iso(v: &[i64]) -> String {
 pub fn parts(e: &Expr) -> Option<Vec<i64>> {
     let [v] = e.args_of("DateObject")? else { return None };
     (0..v.len()).map(|k| v.at(k)?.as_i64()).collect()
-}
-/// How often each text stands in a column, the most frequent first, and those that are equally frequent as they come.
-pub fn counted(c: &Column) -> Vec<(String, usize)> {
-    let mut at: HashMap<String, usize> = HashMap::new();
-    let mut v: Vec<(String, usize)> = vec![];
-    for t in (0..c.len()).filter_map(|k| c.at(k)?.as_str().map(String::from)) {
-        match at.get(&t) { Some(k) => v[*k].1 += 1, None => { at.insert(t.clone(), v.len()); v.push((t, 1)) } }
-    }
-    v.sort_by_key(|x| std::cmp::Reverse(x.1));
-    v
 }
 /// A day that is written as in ISO 8601, and nothing else: a text in JSON or a spreadsheet is a text, unless it cannot be
 /// taken for anything but a date.

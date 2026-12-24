@@ -23,7 +23,6 @@ mod zip;
 const CSV: &str = "RFC 4180; Python 3 documentation, csv";
 const JSON: &str = "RFC 8259; Python 3 documentation, json";
 const BASE: &str = "RFC 4648, section 10";
-const COUNT: &str = "Python 3 documentation, statistics";
 
 /// Any text, with or without quotes.
 fn plain(t: &str) -> Option<Expr> {
@@ -48,8 +47,6 @@ pub const AREA: Area = Area::new("formats", "Tables, files and codes as text", &
     Entry::kind("AnyValue", "any value", |_| true).samples(&[("5", "5"), ("{1, x}", "{1, x}")]),
     Entry::kind("BaseName", "Base64, Base64URL, Base32 or Base16", |e| e.as_str().is_some()).read(bytes::base_named).said(|e| e.as_str().unwrap_or("").to_lowercase()).samples(&[("base64", "\"Base64\""), ("hex", "\"Base16\"")]),
     Entry::kind("SignCode", "a code of signs such as UTF-8", |e| e.as_str().is_some()).samples(&[("UTF-8", "\"UTF-8\""), ("UTF-16LE", "\"UTF-16LE\"")]),
-    Entry::kind("StatisticName", "mean, sum, median, smallest, largest, count or standard deviation", |e| e.as_str().is_some()).samples(&[("mean", "\"mean\""), ("count", "\"count\"")]),
-    Entry::kind("ColumnName", "the name of a column, or nothing", |e| e.as_str().is_some()).samples(&[("", "\"\"")]),
     // ---------- a table that is pasted ----------
     Entry::run("SemanticImportString[text: PastedText, Header -> YesNoAutomatic = Automatic, Decimal -> Any = Automatic, DayFirst -> YesNoAutomatic = Automatic] -> Tabular", "a table from a text: CSV, cells of a spreadsheet, Markdown or JSON, with the kind of each column", Machine, sheet::semantic)
         .pasted(sheet::pasted).ask(&["(a|) table from {text}", "(convert|turn|make|put) {text} (to|into|in) [a] table"]).cite(CSV)
@@ -68,36 +65,6 @@ pub const AREA: Area = Area::new("formats", "Tables, files and codes as text", &
             ("SemanticImportString[\"[{\\\"a\\\": 1, \\\"b\\\": \\\"x\\\"}, {\\\"b\\\": \\\"y\\\"}]\"]", "Tabular[{\"a\" -> {1, Missing[]}, \"b\" -> {\"x\", \"y\"}}]"),
             ("SemanticImportString[\"| a | b |\\n|---|---|\\n| 1 | x |\\n| 2 | y |\"]", "Tabular[{\"a\" -> {1, 2}, \"b\" -> {\"x\", \"y\"}}]"),
             ("SemanticImportString[\"a,b\\n1,2\\n3,4,5\"]", "refused The rows are not equally long"), ("SemanticImportString[\"hello\"]", "refused no table"), ("SemanticImportString[\"[{\\\"a\\\": 1,}]\"]", "refused In line 1 at place 10"),
-        ]),
-    Entry::run("TabularQuestion[question: AnyText, table: TableText] -> Any", "the answer to a line that stands above or below a pasted table: average price by city, chart of price by day, to JSON, decimal comma", Machine, sheet::question).ask(&["{question} for the pasted table {table}"]).cite(COUNT)
-        .examples(&[
-            ("TabularQuestion[\"average price by city\", \"city,price\\nRome,3\\nOslo,8\\nRome,4\"]", "Tabular[{\"city\" -> {\"Rome\", \"Oslo\"}, \"mean of price\" -> {3.5, 8}}]"), ("TabularQuestion[\"total of n\", \"a,n\\nx,3\\ny,8\"]", "11"), ("TabularQuestion[\"sort by n descending\", \"a,n\\nx,3\\ny,8\"]", "Tabular[{\"a\" -> {\"y\", \"x\"}, \"n\" -> {8, 3}}]"), ("TabularQuestion[\"bar chart of total n by a\", \"a,n\\nx,3\\ny,8\\nx,1\"]", "Chart[Tabular[{\"a\" -> {\"x\", \"y\"}, \"sum of n\" -> {4, 8}}], {\"x\" -> \"a\", \"y\" -> \"sum of n\"}, {\"bars\"}, {\"title\" -> \"sum of n by a\"}]"), ("TabularQuestion[\"how many rows\", \"a,n\\nx,3\\ny,8\"]", "2"),
-            ("TabularQuestion[\"csv to json\", \"a,n\\nx,3\"]", "\"[\\n  {\\\"a\\\":\\\"x\\\",\\\"n\\\":3}\\n]\""), ("TabularQuestion[\"to markdown\", \"a,n\\nx,3\"]", "\"| a | n |\\n|---|--:|\\n| x | 3 |\\n\""), ("TabularQuestion[\"decimal comma\", \"a;n\\nx;3,125\\ny;4,125\"]", "Tabular[{\"a\" -> {\"x\", \"y\"}, \"n\" -> {3.125, 4.125}}]"),
-            ("TabularQuestion[\"paint it blue\", \"a,n\\nx,3\"]", "refused does not say what to do"), ("TabularQuestion[\"average of weight\", \"a,n\\nx,3\"]", "refused no column weight"),
-        ]),
-    Entry::run("ColumnTypes[t: Tabular] -> Tabular", "how each column of a table was read, how many values it has and how many are missing", Exact, sheet::types).cite("Codd, A Relational Model of Data for Large Shared Data Banks (1970)").laws(&["Total[TableColumn[ColumnTypes[t], \"values\"]] + Total[TableColumn[ColumnTypes[t], \"missing\"]] == Length[t] Length[ColumnTypes[t]]"])
-        .examples(&[("ColumnTypes[Tabular[{\"a\" -> {1, Missing[]}, \"b\" -> {\"x\", \"y\"}, \"m\" -> {Quantity[3, \"kg\"], Quantity[4, \"kg\"]}}]]", "Tabular[{\"column\" -> {\"a\", \"b\", \"m\"}, \"read as\" -> {\"numbers\", \"text\", \"numbers in kg\"}, \"values\" -> {1, 2, 2}, \"missing\" -> {1, 0, 0}, \"first value\" -> {\"1\", \"x\", \"3\"}}]")]),
-    Entry::run("TabularSummary[t: Tabular] -> Tabular", "number, smallest, mean, median, largest, sum and standard deviation of every column of numbers", Machine, sheet::summary).cite(COUNT)
-        .examples(&[("TabularSummary[Tabular[{\"a\" -> {1, 2, 4, Missing[], 9}, \"b\" -> {\"x\", \"y\", \"z\", \"x\", \"x\"}}]]", "Tabular[{\"column\" -> {\"a\"}, \"values\" -> {4}, \"smallest\" -> {1}, \"mean\" -> {4}, \"median\" -> {3}, \"largest\" -> {9}, \"sum\" -> {16}, \"standard deviation\" -> {3.559026084010437}}]"), ("TabularSummary[Tabular[{\"b\" -> {\"x\"}}]]", "refused no column of numbers")]),
-    Entry::run("TabularSort[t: Tabular, column: ColumnName, Descending -> YesNoAutomatic = False] -> Tabular", "the rows of a table in the order of a column; rows without a value there come last", Exact, sheet::sort).cite("Python 3 documentation, sorted")
-        .examples(&[
-            ("TabularSort[Tabular[{\"c\" -> {\"x\", \"y\", \"z\", \"w\"}, \"n\" -> {3, Missing[], 1, 3}}], \"n\"]", "Tabular[{\"c\" -> {\"z\", \"x\", \"w\", \"y\"}, \"n\" -> {1, 3, 3, Missing[]}}]"), ("TabularSort[Tabular[{\"c\" -> {\"x\", \"y\", \"z\", \"w\"}, \"n\" -> {3, Missing[], 1, 3}}], \"n\", Descending -> True]", "Tabular[{\"c\" -> {\"x\", \"w\", \"z\", \"y\"}, \"n\" -> {3, 3, 1, Missing[]}}]"),
-            ("TabularSort[Tabular[{\"d\" -> {DateObject[{2024, 5, 1}], DateObject[{2023, 6, 1}]}}], \"d\"]", "Tabular[{\"d\" -> {DateObject[{2023, 6, 1}], DateObject[{2024, 5, 1}]}}]"), ("TabularSort[Tabular[{\"d\" -> {\"b\", \"a\"}}], \"d\"]", "Tabular[{\"d\" -> {\"a\", \"b\"}}]"), ("TabularSort[Tabular[{\"d\" -> {1}}], \"e\"]", "refused no column e"),
-        ]),
-    Entry::run("TextSummary[t: Tabular] -> Tabular", "how many different texts each column of text has, and which is the most frequent", Exact, sheet::words).cite("Python 3 documentation, collections.Counter")
-        .examples(&[("TextSummary[Tabular[{\"b\" -> {\"x\", \"y\", \"x\", Missing[]}}]]", "Tabular[{\"column\" -> {\"b\"}, \"different\" -> {2}, \"most frequent\" -> {\"x\"}, \"times\" -> {2}}]")]),
-    Entry::run("TabularStatistic[t: Tabular, what: StatisticName, column: ColumnName = \"\", by: ColumnName = \"\"] -> Any", "mean, sum, median, smallest, largest, count or standard deviation of a column, for all rows or for each value of another column", Machine, sheet::one).cite(COUNT)
-        .examples(&[
-            ("TabularStatistic[Tabular[{\"m\" -> {Quantity[3, \"kg\"], Quantity[4, \"kg\"], Missing[]}}], \"mean\", \"m\"]", "Quantity[3.5, \"kg\"]"), ("TabularStatistic[Tabular[{\"a\" -> {1, 2, 4, 9}}], \"standard deviation\"]", "3.559026084010437"), ("TabularStatistic[Tabular[{\"a\" -> {1, 2, 4, 9}}], \"median\", \"a\"]", "3"),
-            ("TabularStatistic[Tabular[{\"g\" -> {\"x\", \"y\", \"x\"}, \"a\" -> {1, 2, 4}}], \"sum\", \"a\", \"g\"]", "Tabular[{\"g\" -> {\"x\", \"y\"}, \"sum of a\" -> {5, 2}}]"), ("TabularStatistic[Tabular[{\"g\" -> {\"x\", \"y\", \"x\"}}], \"count\", \"rows\", \"g\"]", "Tabular[{\"g\" -> {\"x\", \"y\"}, \"rows\" -> {2, 1}}]"),
-            ("TabularStatistic[Tabular[{\"a\" -> {1}}], \"mode\", \"a\"]", "refused none of the statistics"), ("TabularStatistic[Tabular[{\"a\" -> {1}, \"b\" -> {2}}], \"mean\"]", "refused Say of which column"),
-        ]),
-    Entry::run("TabularChart[t: Tabular, y: ColumnName = \"\", x: ColumnName = \"\", kind: ColumnName = \"\"] -> Chart", "a chart of one column against another; what is left out is chosen by what the columns hold", Machine, sheet::chart)
-        .examples(&[
-            ("Drop[Apply[List, TabularChart[Tabular[{\"city\" -> {\"Rome\", \"Oslo\"}, \"rain\" -> {3, 8}}]]], 1]", "{{\"x\" -> \"city\", \"y\" -> \"rain\"}, {\"bars\"}, {\"title\" -> \"rain by city\"}}"),
-            ("Drop[Apply[List, TabularChart[Tabular[{\"t\" -> {1, 2, 5}, \"a\" -> {3, 8, 2}, \"b\" -> {1, 1, 2}}], \"b\", \"t\", \"line\"]], 1]", "{{\"x\" -> \"t\", \"y\" -> \"b\"}, {\"line\"}, {\"title\" -> \"b by t\"}}"),
-            ("Part[TabularChart[Tabular[{\"day\" -> {DateObject[{2024, 1, 1}], DateObject[{2024, 1, 2}], DateObject[{2024, 1, 5}]}, \"a\" -> {3, 8, 2}}]], 1]", "Tabular[{\"days since 2024-01-01\" -> {0., 1., 4.}, \"a\" -> {3, 8, 2}}]"),
-            ("TabularChart[Tabular[{\"b\" -> {\"x\"}}]]", "refused no column of numbers"),
         ]),
     // ---------- formats ----------
     Entry::run("ImportString[text: AnyText, format: FormatName = Automatic] -> Any", "the value that a text in a format stands for: rows for CSV and TSV, rules for JSON, elements for XML", Machine, convert::import_string).ask(&["value of the {format} text {text}"]).cite(JSON)
