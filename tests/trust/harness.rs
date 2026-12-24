@@ -1,9 +1,11 @@
 //! The questions of tests/trust, put to one evaluator and judged. The rules are in crates/quod-engine/tests/trust.rs.
 use quod_engine::{numeric, Engine};
 use quod_expr::{parse, Expr};
+use quod_num::{work, Busy};
 use std::sync::{mpsc, Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
+/// Of the processor, so that a busy machine changes nothing.
 const LIMIT: Duration = Duration::from_secs(20);
 
 /// What was answered, by whichever evaluator.
@@ -111,10 +113,11 @@ fn load() -> Vec<Case> {
 fn run(c: &Case, ask: Ask) -> Result<(bool, String), String> {
     let (tx, rx) = mpsc::channel();
     let (question, rule, want) = (c.question.clone(), c.rule.clone(), c.truth.clone());
-    let started = Instant::now();
+    let (own, busy) = mpsc::channel();
     std::thread::Builder::new()
         .stack_size(1 << 29)
         .spawn(move || {
+            let _ = own.send(Busy::start());
             let got = ask(&question.split(" ;;; ").collect::<Vec<_>>());
             let line = match &got {
                 Ok(a) => a.line.clone(),
@@ -123,15 +126,17 @@ fn run(c: &Case, ask: Ask) -> Result<(bool, String), String> {
             let _ = tx.send((judge(&rule, &want, &got), line));
         })
         .unwrap();
-    match rx.recv_timeout(LIMIT) {
+    match busy.recv().map_err(|_| "crashed")?.wait(&rx, LIMIT) {
         Ok((Ok(right), line)) => Ok((right, line)),
         Ok((Err(why), line)) => Err(format!("{why}\n    got   {line}")),
-        Err(mpsc::RecvTimeoutError::Timeout) => Err(format!("no answer after {:?}", started.elapsed())),
+        Err(mpsc::RecvTimeoutError::Timeout) => Err(format!("no answer after {LIMIT:?} of computing")),
         Err(_) => Err("crashed".into()),
     }
 }
 /// Ask everything. `known` are the questions whose failure is expected, by file and line; they must fail, and no other may.
 pub fn gate(ask: Ask, known: &[&str]) {
+    // The ten seconds of a question are its own too
+    work::set_clock(Busy::seconds);
     let cases = load();
     assert!(!cases.is_empty() || std::env::var("TRUST").is_ok(), "no trust cases found");
     let total = cases.len();

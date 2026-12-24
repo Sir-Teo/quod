@@ -133,9 +133,9 @@ fn proofs_are_not_reused() {
 #[test]
 fn equal_trees_that_share_are_compared_at_once() {
     let mut k = session();
-    let t = std::time::Instant::now();
+    let t = quod_num::Busy::start();
     run(&mut k, "x=Nest[Function[t,h[t,t]],1,26];1@@y=Nest[Function[t,h[t,t]],1,26];1@@x+y;1");
-    assert!(t.elapsed().as_millis() < 500, "{:?}", t.elapsed());
+    assert!(t.took().as_millis() < 500, "{:?}", t.took());
 }
 /// What looks at numbers in patterns, at digits, at order or at degrees says what that rests on.
 #[test]

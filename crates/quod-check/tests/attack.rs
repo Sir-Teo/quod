@@ -315,7 +315,7 @@ fn resources() {
             std::mem::forget(e);
         }
     }
-    let t = std::time::Instant::now();
+    let t = quod_num::Busy::start();
     for (a, b) in [
         ("(a+b+c+d+e1+f1)^40", "0"),
         ("(1+x)^5000", "0"),
@@ -333,7 +333,7 @@ fn resources() {
     ] {
         assert!(!eq(a, b), "{a} = {b}");
     }
-    assert!(t.elapsed().as_secs() < 60, "{:?}", t.elapsed());
+    assert!(t.took().as_secs() < 60, "{:?}", t.took());
 }
 #[test]
 fn derivatives() {

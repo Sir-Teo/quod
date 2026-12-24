@@ -26,6 +26,8 @@ pub struct Laws {
     pub valid: Vec<(Expr, String)>,
     /// Do they hold for numbers without units? Only where nothing but lengths and angles occurs.
     pub bare: bool,
+    /// Units that the author wants for results.
+    pub units: &'static [&'static str],
 }
 impl Laws {
     pub fn find(&self, n: &str) -> Option<usize> {
@@ -47,7 +49,8 @@ impl Look {
     fn of(l: &Laws, cx: &Cx, given: &[(usize, Expr)], t: &Table) -> R<Look> {
         let mut look = Look { length: None, coin: None, bare: false };
         let mut units = false;
-        for (k, e) in given {
+        // A friction coefficient has no unit whatever the others have, so it says nothing about them
+        for (k, e) in given.iter().filter(|g| !t.pure(l.letters[g.0].kind)) {
             let Some(u) = unit::of(e) else { return cx.refuse(Kind::Input, format!("The unit in {} is not known here", t.say(e))) };
             let angle = unit::unit(t.kinds[l.letters[*k].kind].def.unit).is_some_and(|u| u.dim != unit::NONE && unit::si(u.dim) == unit::NONE);
             let plain = e.args_of("Quantity").is_none();
@@ -84,6 +87,8 @@ impl Look {
         }
         if let (Some(n), true) = (self.length.as_ref().filter(|_| l.bare), flat) {
             u = if k.dim[0] == unit::WHOLE { n.clone() } else { format!("{n}^{}", k.dim[0] / unit::WHOLE) };
+        } else if let Some(n) = l.units.iter().find(|n| unit::unit(n).is_some_and(|n| n.dim == k.dim)) {
+            u = n.to_string();
         }
         u = u.replace("XXX", self.coin.unwrap_or("XXX"));
         let Some(k) = unit::unit(&u).filter(|_| !u.is_empty()) else { return Ok(v.clone()) };
@@ -98,7 +103,7 @@ pub fn solve(cx: &mut Cx, t: &Table, f: &Form, l: &Laws, given: Vec<(usize, Expr
     for (k, e) in &given {
         match (t.fit(e, l.letters[*k].kind), unit::base(e)) {
             (Fit::Yes, Some(b)) => known[*k] = Some(cx.value(&b.0)?),
-            (_, Some(b)) if look.bare && e.as_str().is_none() && !e.is_list() && b.1 == unit::NONE => known[*k] = Some(e.clone()),
+            (_, Some(b)) if look.bare && !t.pure(l.letters[*k].kind) && e.as_str().is_none() && !e.is_list() && b.1 == unit::NONE => known[*k] = Some(e.clone()),
             _ => return cx.refuse(Kind::Input, format!("{} has to be {}, and is {}", l.letters[*k].key, t.describe(l.letters[*k].kind), t.say(e))),
         }
     }

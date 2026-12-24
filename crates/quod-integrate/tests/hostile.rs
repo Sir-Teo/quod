@@ -143,9 +143,9 @@ fn continuity_is_proved_or_not_claimed() {
 /// This one took half a minute, all of it in the check.
 #[test]
 fn long_root_sums_are_checked_quickly() {
-    let t = std::time::Instant::now();
+    let t = quod_num::Busy::start();
     for f in ["1/(x^59+x+1)", "1/(x^97-1)", "x^50/(x^101+3 x+5)"] {
         assert!(matches!(run(f), Outcome::Found(_)), "{f}");
     }
-    assert!(t.elapsed().as_secs() < 30, "{:?}", t.elapsed());
+    assert!(t.took().as_secs() < 30, "{:?}", t.took());
 }

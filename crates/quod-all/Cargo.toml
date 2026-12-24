@@ -6,6 +6,7 @@ publish.workspace = true
 license.workspace = true
 
 [dependencies]
+quod-num.workspace = true
 quod-expr.workspace = true
 quod-area.workspace = true
 quod-host.workspace = true
@@ -31,4 +32,3 @@ area-strings = { path = "../../areas/strings" }
 quod-data.workspace = true
 quod-graphics.workspace = true
 quod-special.workspace = true
-quod-num.workspace = true

@@ -14,6 +14,8 @@ struct Ctx {
     budget: u32,
     seen: Vec<Expr>,
     fresh: u32,
+    /// The integrand that comes next was made by a substitution u = a x + b.
+    line: bool,
 }
 fn inert(f0: &Expr, x: &Expr) -> Expr {
     Expr::call("Integrate", vec![f0.clone(), x.clone()])
@@ -42,7 +44,7 @@ pub fn integrate(f0: &Expr, x: &Expr) -> Ans {
     crate::cases::antiderivative(f0, x)
 }
 fn ordinary(f0: &Expr, x: &Expr) -> Ans {
-    let mut c = Ctx { depth: 0, budget: 400, seen: vec![], fresh: 0 };
+    let mut c = Ctx { depth: 0, budget: 400, seen: vec![], fresh: 0, line: false };
     // Cancel common factors first: (x^2-1)/(x-1) is just x + 1.
     let short = together(f0);
     let (r, st) = if 2 * short.leaves() <= f0.leaves() {
@@ -78,13 +80,14 @@ fn tidy_result(r: &Expr, x: &Expr) -> Expr {
 
 impl Ctx {
     fn run(&mut self, f0: &Expr, x: &Expr) -> Ans {
+        let line = std::mem::take(&mut self.line);
         if self.depth > 12 || self.budget == 0 || self.seen.contains(f0) {
             return None;
         }
         self.budget -= 1;
         self.depth += 1;
         self.seen.push(f0.clone());
-        let r = self.rules(f0, x);
+        let r = self.rules(f0, x, line);
         self.seen.pop();
         self.depth -= 1;
         r
@@ -93,7 +96,7 @@ impl Ctx {
         self.fresh += 1;
         s(if self.fresh == 1 { "u".to_string() } else { format!("u{}", self.fresh) }.as_str())
     }
-    fn rules(&mut self, f0: &Expr, x: &Expr) -> Ans {
+    fn rules(&mut self, f0: &Expr, x: &Expr, line: bool) -> Ans {
         if !f0.contains(x) {
             return done("Integral of a constant", f0, x, mul(f0, x), vec![]);
         }
@@ -101,6 +104,7 @@ impl Ctx {
         if let Some(a) = f0.args_of("Times") {
             let (c, v): (Vec<Expr>, Vec<Expr>) = a.iter().cloned().partition(|t| !t.contains(x));
             if !c.is_empty() {
+                self.line = line;
                 let (r, st) = self.run(&times(v), x)?;
                 let c = times(c);
                 let r = if r.args_of("Plus").is_some() { expand(&mul(&c, &r)) } else { mul(&c, &r) };
@@ -143,7 +147,7 @@ impl Ctx {
         if let Some(r) = self.trig_powers(f0, x) {
             return Some(r);
         }
-        if let Some(r) = self.substitution(f0, x) {
+        if let Some(r) = self.substitution(f0, x, line) {
             return Some(r);
         }
         if let Some(r) = self.exp_trig(f0, x) {
@@ -292,7 +296,7 @@ impl Ctx {
                         let quart = if p.degree(v) == 4 && *k == 1 && !odd { quartic(&nu, &pu, x) } else { None };
                         match quart {
                             Some(r) => r,
-                            None => self.substitution(&g, x)?.0,
+                            None => self.substitution(&g, x, false)?.0,
                         }
                     }
                 }
@@ -461,7 +465,9 @@ impl Ctx {
     }
 
     // ---------- substitution ----------
-    fn substitution(&mut self, f0: &Expr, x: &Expr) -> Ans {
+    /// `line`: there was one of the form u = a x + b just before. Another says nothing new, and a product of n sines would be
+    /// tried in n! orders.
+    fn substitution(&mut self, f0: &Expr, x: &Expr, line: bool) -> Ans {
         let mut cands: Vec<Expr> = vec![];
         f0.any(&mut |t| {
             let mut push = |c: &Expr| {
@@ -498,7 +504,8 @@ impl Ctx {
                 continue;
             }
             let du = d(&u, x);
-            if du.is_int(0) || du.contains(&s("ComplexInfinity")) {
+            let flat = !du.contains(x);
+            if du.is_int(0) || flat && line || du.contains(&s("ComplexInfinity")) {
                 continue;
             }
             let g = together(&div(f0, &du));
@@ -521,6 +528,7 @@ impl Ctx {
                 self.fresh -= 1;
                 continue;
             }
+            self.line = flat;
             if let Some((r, st)) = self.run(&g1, &t) {
                 let back = subst(&r, &t, &u);
                 return done(&format!("Substitute ⟦{t}⟧ = ⟦{u}⟧, so d{t} = ⟦{}⟧ d{x}", paren(&du)), f0, x, back, vec![st]);

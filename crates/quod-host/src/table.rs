@@ -221,11 +221,22 @@ impl Table {
     }
     /// The letters and equations of a formula or a system.
     fn laws(&self, e: &Entry, letters: Vec<(&'static str, &'static str, usize)>, equations: Vec<Expr>) -> Result<Laws, String> {
-        let words: Vec<Vec<&str>> = letters.iter().map(|l| l.1.split('|').collect()).collect();
+        // A letter that is a word is called by it: `height: Length` is the height and then the length
+        let spoken = |n: &str| matches!(e.body, Body::Relation(_)) && n.len() > 3 && n.starts_with(char::is_lowercase) && !e.letters.iter().any(|l| l.0 == n);
+        let words: Vec<Vec<&'static str>> = letters.iter().map(|l| {
+            let own = Some(l.0).filter(|n| spoken(n));
+            own.into_iter().chain(l.1.split('|').filter(|w| !w.is_empty() && own != Some(w))).collect()
+        }).collect();
+        if let Some(k) = words.iter().position(Vec::is_empty) {
+            return Err(format!("nobody can ask for {n}: write .letters(&[(\"{n}\", \"what people call it\")])", n = letters[k].0));
+        }
         let list: Vec<Letter> = letters.iter().enumerate().map(|(k, l)| {
             let shared = words.iter().enumerate().any(|(j, w)| j != k && w[0] == words[k][0]);
             Letter { name: l.0, words: words[k].clone(), kind: l.2, key: if shared { format!("{} {}", words[k][0], l.0) } else { words[k][0].into() } }
         }).collect();
+        if let Some(u) = e.units.iter().find(|u| !unit::unit(u).is_some_and(|u| list.iter().any(|l| unit::unit(self.kinds[l.kind].def.unit).is_some_and(|k| k.dim == u.dim)))) {
+            return Err(format!("{u} is not a unit of any letter"));
+        }
         let valid = conditions(e)?;
         let known = |x: &Expr| !x.any(&mut |t| t.as_sym().is_some_and(|s| s.name().starts_with(char::is_lowercase) && !list.iter().any(|l| l.name == s.name())));
         if let Some(x) = equations.iter().chain(valid.iter().map(|v| &v.0)).find(|x| !known(x)) {
@@ -236,7 +247,7 @@ impl Table {
         let own = |x: &Expr| x.any(&mut |t| t.head_name() == Some("Quantity") && unit::of(t).is_none_or(|u| unit::si(u.dim) != unit::NONE));
         let raw: Vec<Expr> = match e.body { Body::Relation(f) => vec![f], Body::System(_, v) => v.to_vec(), _ => vec![] }.into_iter().chain(e.valid.iter().copied()).filter_map(|f| quod_expr::parse(f).ok()).collect();
         let bare = list.iter().all(|l| flat(l.kind)) && !raw.iter().any(own);
-        Ok(Laws { letters: list, equations: equations.iter().map(|q| (q.args()[0].clone(), q.args()[1].clone())).collect(), raw, valid, bare })
+        Ok(Laws { letters: list, equations: equations.iter().map(|q| (q.args()[0].clone(), q.args()[1].clone())).collect(), raw, valid, bare, units: e.units })
     }
     fn enter(&mut self, a: &'static Area, e: &'static Entry) -> Result<(), String> {
         let form = |name, prefix, params, gives, usage: String, does, phrases: Vec<String>| Form { area: a.name, name, entry: e, prefix, params, gives, usage, constant: false, valid: vec![], does, phrases: phrases.into_iter().map(|p| ("en", p)).collect(), reviewed: false };
@@ -343,6 +354,10 @@ impl Table {
         let value = || e.is_number() || e.as_str().is_some() || e.is_list() || e.is_sym("True") || e.is_sym("False") || e.head_name().is_some_and(|h| self.heads.contains(h));
         if yes { Fit::Yes } else if value() { Fit::No } else { Fit::Open }
     }
+    /// Is it a number that never has a unit, such as an efficiency? A size may be 3 or 3 m, so it is not.
+    pub fn pure(&self, k: usize) -> bool {
+        self.kinds[k].def.unit.is_empty() && self.fit(&unit::quantity(Expr::from(1), "m"), k) != Fit::Yes
+    }
     /// The kind a value belongs to: the first that has something to show.
     pub fn kind_of(&self, e: &Expr) -> Option<&KindRow> {
         (0..self.kinds.len()).filter(|k| !matches!(self.kinds[*k].name, "Any" | "Held") && self.fit(e, *k) == Fit::Yes).map(|k| &self.kinds[k]).max_by_key(|k| (!k.entry.cards.is_empty() || k.facts.is_some(), k.is.len()))
@@ -416,7 +431,7 @@ pub enum Chosen<'t> {
 }
 impl Form {
     /// The arguments in the places of the parameters, if there are as many as the form takes.
-    fn given(&self, args: &[Expr]) -> Option<Vec<Expr>> {
+    pub fn given(&self, args: &[Expr]) -> Option<Vec<Expr>> {
         let args = args.get(self.prefix.len()..).filter(|_| args[..self.prefix.len()] == self.prefix[..])?;
         let is_option = |a: &Expr| a.args_of("Rule").and_then(|r| r[0].as_sym()).and_then(|s| self.params.iter().position(|p| p.option && p.name == s.name()));
         let (mut plain, mut out) = (args.iter().filter(|a| is_option(a).is_none()), vec![]);

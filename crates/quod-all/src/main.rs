@@ -1,6 +1,6 @@
-//! `ask <question>...`, `page <question>...` (as the web page answers), `eval <expression>...`, `help <name>`, `complete <part>`, `about <question>`, `gate [area]`, `teeth [area]`, `review [area]`, `lock`, `draw <question>`, `credits`, `score`
+//! `ask <question>...`, `page <question>...` (as the web page answers), `eval <expression>...`, `help <name>`, `complete <part>`, `about <question>`, `check [area]` (gate, teeth, and what it changes for others), `gate [area]`, `teeth [area]`, `review [area]`, `lock`, `draw <question>`, `credits`, `score`
 #![forbid(unsafe_code)]
-use quod_host::{gate, help, page};
+use quod_host::{gate, help, page, System};
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
     let s = quod_all::system();
@@ -20,27 +20,9 @@ fn main() {
         Some("about") => { let mut k = s.kernel(); if let Some(v) = s.reader.read(one).readings.first().and_then(|r| k.answer(&r.expr, page::limits(100_000_000)).value().ok().cloned()) { page::about(&s.reader, &v).iter().for_each(|f| println!("{}   {}", f.shown(), f.usage)) } }
         Some("credits") => help::credits(&t).iter().for_each(|c| println!("{c}")),
         Some("score") => help::score(&t).iter().for_each(|(n, x)| println!("{n:12} {} names ({} planned), {} wordings, {} laws, {} examples, {} reviewed", x[0], x[1], x[2], x[3], x[4], x[5])),
-        Some("gate") => {
-            std::panic::set_hook(Box::new(|_| {}));
-            for n in t.areas.iter().map(|a| a.name).filter(|n| one.is_empty() || *n == one) {
-                let start = std::time::Instant::now();
-                let r = gate::check(&s, n);
-                println!("{n:12} {:5} checks {:3} faults  {:?}", r.checks, r.faults.len(), start.elapsed());
-                r.faults.iter().for_each(|f| println!("    {f}"));
-                r.open.iter().for_each(|f| println!("    has several readings: {f}"));
-                r.gaps.iter().for_each(|f| println!("    look at: {f}"));
-                r.unread.iter().for_each(|f| println!("    not reviewed: {f}"));
-            }
-        }
-        Some("teeth") => {
-            std::panic::set_hook(Box::new(|_| {}));
-            for n in t.areas.iter().map(|a| a.name).filter(|n| one.is_empty() || *n == one) {
-                let start = std::time::Instant::now();
-                let (v, tried) = gate::teeth(&s, n);
-                println!("{n:12} {tried} wrong answers planted, {} not noticed  {:?}", v.len(), start.elapsed());
-                v.iter().for_each(|f| println!("    {f}"));
-            }
-        }
+        Some("gate") => check(&s, one, &[gated]),
+        Some("teeth") => check(&s, one, &[teeth]),
+        Some("check") => check(&s, one, &[gated, teeth, others]),
         // Ready to be put into reviewed.tsv of the area by somebody who has read the entry and did not write it
         Some("review") => quod_all::DUE.lines().filter(|l| one.is_empty() || l.split('\t').next() == Some(one)).for_each(|l| {
             let f: Vec<&str> = l.split('\t').collect();
@@ -67,6 +49,49 @@ fn main() {
             let all = p.answers.iter().flat_map(|a| std::iter::once(&a.line).chain(&a.cards));
             match all.filter_map(|l| quod_host::draw::svg(l.record.value().ok()?, 400.0, &|e| t.say(e))).next() { Some(x) => println!("{x}"), None => println!("There is no picture") }
         }
-        _ => println!("ask, page, eval, help, complete, about, gate, teeth, review, lock, freeze, draw, credits or score"),
+        _ => println!("ask, page, eval, help, complete, about, check, gate, teeth, review, lock, freeze, draw, credits or score"),
     }
+}
+/// For one area or for all, and the exit code says whether something is wrong.
+fn check(s: &System, only: &str, what: &[fn(&System, &str) -> usize]) {
+    std::panic::set_hook(Box::new(|_| {}));
+    let v: Vec<&str> = s.reader.table.areas.iter().map(|a| a.name).filter(|n| only.is_empty() || *n == only).collect();
+    let bad: usize = v.iter().flat_map(|n| what.iter().map(|f| f(s, n))).sum();
+    if v.is_empty() {
+        println!("There is no area {only}, or it is left out");
+    }
+    std::process::exit((bad > 0 || v.is_empty()) as i32);
+}
+fn gated(s: &System, n: &str) -> usize {
+    let start = quod_num::Busy::start();
+    let r = gate::check(s, n);
+    println!("{n:12} {:5} checks {:3} faults  {:?}", r.checks, r.faults.len(), start.took());
+    r.faults.iter().for_each(|f| println!("    {f}"));
+    r.open.iter().for_each(|f| println!("    has several readings: {f}"));
+    r.gaps.iter().for_each(|f| println!("    look at: {f}"));
+    if !r.unread.is_empty() {
+        println!("    not reviewed by a second reader: {} entries, which quod-all review {n} lists", r.unread.len());
+    }
+    r.faults.len()
+}
+fn teeth(s: &System, n: &str) -> usize {
+    let start = quod_num::Busy::start();
+    let (v, tried) = gate::teeth(s, n);
+    println!("{n:12} {tried} wrong answers planted, {} not noticed  {:?}", v.len(), start.took());
+    v.iter().for_each(|f| println!("    {f}"));
+    v.len()
+}
+/// What an area changes for the others: questions that are read as something else now, and calls saved long ago.
+fn others(s: &System, n: &str) -> usize {
+    let start = quod_num::Busy::start();
+    let mut v = quod_all::frozen::faults(s, &std::fs::read_to_string(quod_all::frozen::file(n)).unwrap_or_default());
+    for (a, text) in quod_all::lock::readings(s).into_iter().filter(|(a, _)| *a != n) {
+        let old = std::fs::read_to_string(quod_all::lock::file(a)).unwrap_or_default();
+        // A question that is in no file yet belongs to somebody who is still at work
+        let was = |l: &str| { let q = l.split('\t').next(); old.lines().find(|o| o.split('\t').next() == q) };
+        v.extend(text.lines().filter_map(|l| was(l).filter(|o| *o != l).map(|o| format!("{a}: {l}\n        before: {o}"))));
+    }
+    println!("{n:12} {} questions of others or saved calls are read as something else  {:?}", v.len(), start.took());
+    v.iter().for_each(|f| println!("    {f}"));
+    v.len()
 }

@@ -70,7 +70,7 @@ pub struct Reader {
 const FRAMES: &[&str] = &["what is", "what's", "whats", "what are", "how much is", "find", "calculate", "compute", "work out", "please", "show me", "show", "tell me", "give me", "was ist", "wie groß ist", "berechne"];
 const SMALL: &[&str] = &["the", "a", "an", "der", "die", "das"];
 /// Between the numbers of a formula question.
-const LINKS: &[&str] = &["of", "with", "at", "is", "and", "for", "has", "having", "that", "=", ",", "in", "to", "by", "when", "if", "its", "from"];
+const LINKS: &[&str] = &["of", "with", "at", "is", "and", "for", "has", "having", "that", "=", ",", "in", "to", "by", "when", "if", "its", "from", "on", "are"];
 /// Shown as not used.
 const THINGS: &[&str] = &["ball", "car", "object", "body", "stone", "block", "moving", "travelling", "lifted", "falling", "weight"];
 /// The language of a reading that was typed as a call.
@@ -93,9 +93,17 @@ struct Text<'a> {
 }
 fn tokens(t: &str) -> Vec<(String, usize, usize)> {
     let mut v: Vec<(String, usize, usize)> = vec![];
-    let mut from = None;
+    let (mut from, mut quoted) = (None, 0);
     for (k, c) in t.char_indices().chain([(t.len(), ' ')]) {
-        if c.is_whitespace() || c == '=' {
+        if k < quoted {
+            continue;
+        }
+        // A text in quotes is one word, whatever is in it. 27" is not one
+        let close = |q: char| t[k + c.len_utf8()..].find(q).map(|j| k + c.len_utf8() + j + q.len_utf8());
+        if let Some(j) = if from.is_some() { None } else { match c { '"' => close('"'), '\u{201c}' => close('\u{201d}'), _ => None } } {
+            v.push((fold(&t[k..j]), k, j));
+            quoted = j;
+        } else if c.is_whitespace() || c == '=' {
             if let Some(f) = from.take() {
                 let w = &t[f..k];
                 let cut = w.trim_end_matches([',', '?', '!', ';']);
@@ -522,11 +530,21 @@ impl Reader {
         let bare = |i: usize| t.tok.get(i).and_then(|w| unit::exact(&t.raw[w.1..w.2]));
         // A number with its unit, which may be several words: 60 miles per hour
         let read = |i: usize, unit: &str| (1..5).rev().find_map(|n| t.tok.get(i + n - 1).and_then(|e| unit::read_as(&t.raw[t.tok[i].1..e.2], unit).or_else(|| unit::read(&t.raw[t.tok[i].1..e.2]))).map(|q| (n, q)));
+        let pure = |k: usize| self.table.pure(l.letters[k].kind);
+        // What a kind of its own reads: 75 %
+        let own = |i: usize, k: usize| (1..4).rev().find_map(|n| {
+            let q = self.typed(l.letters[k].kind, &t.raw[t.tok.get(i)?.1..t.tok.get(i + n - 1)?.2])?;
+            (self.table.fit(&q, l.letters[k].kind) == Fit::Yes).then_some((n, q))
+        });
+        // The longest: behind "bmi" stands 180 cm and not 180. Of two, that of the kind: 75 % is 3/4
+        let value = |i: usize, near: Option<usize>| [bare(i).map(|v| (1, v)), read(i, near.map_or("", |k| kind(k).def.unit)), near.filter(|k| pure(*k)).and_then(|k| own(i, k))].into_iter().flatten().max_by_key(|x| x.0);
         let (mut i, mut words, mut unused, mut there) = (0, 0, vec![], false);
         let mut asked: Vec<Vec<usize>> = vec![];
         // The letters that the last name can mean, and whether a number has followed
         let mut last: Option<(Vec<usize>, bool)> = None;
         let mut given: Vec<(Option<usize>, Expr)> = vec![];
+        // Where the last value ended
+        let mut end = 0;
         while i < t.tok.len() {
             let w = &t.tok[i];
             // r = 3
@@ -538,6 +556,20 @@ impl Reader {
                 there |= name == n || name > 0 && system;
                 words |= bits(i, i + n);
                 if let Some(v) = letter.map(|k| vec![k]).or(label.map(|x| x.1.clone())) {
+                    // "4 ropes", "30 deg slope": the name behind its value, if no other value follows. A number that was
+                    // waiting for a unit is given back: "pulley force with 4 ropes"
+                    let behind = given.last().filter(|_| i > 0 && end == i && letter.is_none() && value(i + n, None).is_none()).and_then(|(had, q)| {
+                        let other = |k: &usize| had.is_none_or(|h| h != *k && q.is_number() && !pure(h)) && !given.iter().any(|g| g.0 == Some(*k));
+                        v.iter().copied().find(|k| other(k) && (pure(*k) || !q.is_number()) && self.table.fit(q, l.letters[*k].kind) == Fit::Yes)
+                    });
+                    if let (Some(k), Some(g)) = (behind, given.last_mut()) {
+                        if let (Some(_), Some(x)) = (g.0, last.as_mut()) {
+                            x.1 = false;
+                        }
+                        g.0 = Some(k);
+                        i += n;
+                        continue;
+                    }
                     asked.extend(last.take().filter(|x| !x.1).map(|x| x.0));
                     last = Some((v, false));
                 } else if system {
@@ -549,13 +581,14 @@ impl Reader {
             }
             let free = |v: &[usize]| v.iter().copied().find(|k| !given.iter().any(|g| g.0 == Some(*k)));
             let near = last.as_ref().and_then(|x| free(&x.0));
-            if let Some((n, q)) = read(i, near.map_or("", |k| kind(k).def.unit)).or_else(|| bare(i).map(|v| (1, v))) {
+            if let Some((n, q)) = value(i, near) {
                 let near = near.filter(|k| q.is_number() || self.table.fit(&q, l.letters[*k].kind) == Fit::Yes);
                 if let (Some(_), Some(x)) = (near, last.as_mut()) {
                     x.1 = true;
                 }
                 given.push((near, q));
                 i += n;
+                end = i;
                 continue;
             }
             if THINGS.contains(&w.0.as_str()) {
@@ -586,11 +619,18 @@ impl Reader {
                 given.iter_mut().zip(case).for_each(|(g, k)| if g.1.is_number() || self.table.fit(&g.1, l.letters[k].kind) == Fit::Yes { g.0 = Some(k) });
             }
         }
-        // A number without a name goes to the only letter that can take it, or to the first of several that are called alike.
-        for g in 0..given.len() {
+        // A quantity without a name goes to the only letter that can take it, or to the first of several that are called alike.
+        // A plain number may have lost its unit, so it goes to a coefficient only if that is all that is missing.
+        let loose = |g: &usize| given[*g].0.is_none() && given[*g].1.is_number();
+        let order: Vec<usize> = (0..given.len()).filter(|g| !loose(g)).chain((0..given.len()).filter(|g| loose(g))).collect();
+        for g in order {
             if given[g].0.is_none() {
                 let q = &given[g].1;
-                let open: Vec<usize> = (0..l.letters.len()).filter(|k| !given.iter().any(|x| x.0 == Some(*k)) && !asked.iter().any(|a| a[..] == [*k]) && !q.is_number() && self.table.fit(q, l.letters[*k].kind) == Fit::Yes).collect();
+                let free = (0..l.letters.len()).filter(|k| !given.iter().any(|x| x.0 == Some(*k)) && !asked.iter().any(|a| a[..] == [*k]));
+                let open: Vec<usize> = free.filter(|k| q.is_number() || self.table.fit(q, l.letters[*k].kind) == Fit::Yes).collect();
+                if q.is_number() && !matches!(open[..], [k] if pure(k)) {
+                    return None;
+                }
                 if open.is_empty() || open.iter().any(|k| l.letters[*k].words != l.letters[open[0]].words) {
                     return None;
                 }

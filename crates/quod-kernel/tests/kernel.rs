@@ -188,9 +188,9 @@ fn budgets() {
     }
     // With the ordinary limits too, and at once.
     for s in ["9^9^9^9", "9^9^9", "x=2;While[True,x=x^2]", "2^(10^11)"] {
-        let t = std::time::Instant::now();
+        let t = quod_num::Busy::start();
         assert_eq!(session().input(s).unwrap().value().unwrap_err().kind, Kind::Budget, "{s}");
-        assert!(t.elapsed().as_secs() < 20, "{s}");
+        assert!(t.took().as_secs() < 20, "{s}");
     }
     assert_eq!(run(&mut session(), "Length[{3^100000}]"), "1");
     let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true));

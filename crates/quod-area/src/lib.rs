@@ -374,6 +374,8 @@ pub struct Entry {
     #[doc(hidden)]
     pub letters: &'static [(&'static str, &'static str)],
     #[doc(hidden)]
+    pub units: &'static [&'static str],
+    #[doc(hidden)]
     pub case: &'static [(&'static str, &'static str)],
     #[doc(hidden)]
     pub binds: &'static str,
@@ -416,7 +418,7 @@ impl Entry {
     const fn new(sig: &'static str, usage: &'static str, body: Body) -> Entry {
         check(sig);
         assert!(!usage.is_empty(), "say what it is");
-        Entry { sig, usage, body, ask: &[], examples: &[], laws: &[], cite: "", cards: &[], taken: "", maths: None, revision: 1, valid: &[], letters: &[], case: &[], binds: "", hint: "" }
+        Entry { sig, usage, body, ask: &[], examples: &[], laws: &[], cite: "", cards: &[], taken: "", maths: None, revision: 1, valid: &[], letters: &[], units: &[], case: &[], binds: "", hint: "" }
     }
     // ----- things that are computed: `Name[a: Kind, b: Kind = default, Option -> Kind = default] -> Kind` -----
 
@@ -442,12 +444,12 @@ impl Entry {
     pub const fn system(name: &'static str, usage: &'static str, letters: &'static [(&'static str, &'static str, &'static str)], equations: &'static [&'static str]) -> Entry {
         Entry::new(name, usage, Body::System(letters, equations))
     }
-    /// The name is taken and explained; computing it is refused with a sentence.
     /// A rule that a working can name: `Entry::rule("ProductRule", "the derivative of a product", "D[f g, x]",
     /// "f D[g, x] + g D[f, x]")`. The one line serves the working, the hint and the check of what a pupil wrote.
     pub const fn rule(name: &'static str, usage: &'static str, left: &'static str, right: &'static str) -> Entry {
         Entry::new(name, usage, Body::Rule(left, right))
     }
+    /// The name is taken and explained; computing it is refused with a sentence.
     pub const fn planned(sig: &'static str, usage: &'static str) -> Entry {
         Entry::new(sig, usage, Body::Planned)
     }
@@ -501,6 +503,9 @@ impl Entry {
         valid: &'static [&'static str],
         /// On a relation: words for a letter if those of its kind do not fit, `("h", "height|altitude")`.
         letters: &'static [(&'static str, &'static str)],
+        /// On a relation or a system: units for results where those of the kinds are unusual, `&["h", "kcal"]`. Each serves
+        /// the letters that it fits.
+        units: &'static [&'static str],
         /// On a rule: what helps without giving it away.
         hint: &'static str,
         /// On a system: one example with as many letters as settle it. The gate works out the others and goes back from there.
@@ -546,6 +551,7 @@ impl Entry {
 pub const MEASURES: Area = Area::new("measures", "Kinds of quantity", &[
     Entry::measure("Length", "m", "length|distance", &[("3 m", "Quantity[3, \"m\"]")]).least("0"),
     Entry::kind("Size", "a length, or a plain number where no units are used", is_size).read(read_size).samples(&[("3 m", "Quantity[3, \"m\"]"), ("3", "3")]),
+    Entry::measure("Displacement", "m", "displacement|position", &[("-2 m", "Quantity[-2, \"m\"]")]),
     Entry::measure("Surface", "m^2", "area|surface", &[("6 m^2", "Quantity[6, \"m^2\"]")]).least("0"),
     Entry::measure("Volume", "m^3", "volume", &[("2 L", "Quantity[2, \"L\"]")]).least("0"),
     Entry::measure("Angle", "deg", "angle", &[("30 deg", "Quantity[30, \"deg\"]")]),
@@ -623,9 +629,10 @@ pub const BASICS: Area = Area::new("basics", "Numbers, words, units and lists", 
     // Around 2^53 machine numbers begin to leave out whole numbers; the other is one below a square
     Entry::kind("Integer", "a whole number", |e| e.as_int().is_some()).read(|t| number(t).filter(|e| e.as_int().is_some())).also(&["Number"])
         .samples(&[("5", "5"), ("1", "1"), ("0", "0"), ("-3", "-3"), ("9007199254740993", "2^53 + 1"), ("9007199515875288", "94906267^2 - 1"), ("100000000000000000000", "10^20")]),
-    Entry::kind("Truth", "True or False", |e| e.is_sym("True") || e.is_sym("False")).samples(&[("True", "True")]),
+    Entry::kind("Share", "a part of a whole, from 0 to 1 or in percent", share).read(percent).samples(&[("0.5", "1/2"), ("75 %", "3/4"), ("0", "0"), ("1", "1")]).also(&["Number"]),
+    Entry::kind("Truth", "True or False", |e| e.is_sym("True") || e.is_sym("False")).samples(&[("True", "True"), ("False", "False")]),
     Entry::kind("List", "a list in braces", Expr::is_list).samples(&[("{2, 1}", "{2, 1}"), ("{}", "{}")]),
-    Entry::kind("Text", "text in quotes", |e| e.as_str().is_some()).samples(&[("\"abc\"", "\"abc\""), ("\"\"", "\"\"")]),
+    Entry::kind("Text", "text in quotes", |e| e.as_str().is_some()).read(quoted).samples(&[("\"abc\"", "\"abc\""), ("\"\"", "\"\"")]),
     // Names that no table knows yet, a city or a word of a language, are typed without quotes. They count as words that
     // were not understood, so a reading that knows one of them goes first.
     Entry::kind("Words", "a few words", |e| e.as_str().is_some_and(|t| !t.trim().is_empty())).read(words).samples(&[("Tokyo", "\"Tokyo\""), ("New York", "\"New York\"")]),
@@ -655,6 +662,9 @@ pub const BASICS: Area = Area::new("basics", "Numbers, words, units and lists", 
     Entry::run("Min[l: Quantities] -> Quantity", "the smallest of some quantities", Basis::Exact, unit::math::min).cite("SI brochure, 9th edition").laws(&["Min[l] <= Last[l]"]).examples(&[("Min[Quantity[0, \"degC\"], Quantity[0, \"degF\"]]", "Quantity[0, \"degF\"]")]),
     Entry::run("Abs[q: Quantity] -> Quantity", "the size of a quantity without its sign", Basis::Exact, unit::math::abs).cite("SI brochure, 9th edition").examples(&[("Abs[Quantity[-3, \"m\"]]", "Quantity[3, \"m\"]")]),
     Entry::run("Sign[q: Quantity] -> Integer", "1, 0 or -1, as a quantity is above, at or below 0", Basis::Exact, unit::math::sign).cite("SI brochure, 9th edition").examples(&[("Sign[Quantity[-3, \"m\"]]", "-1"), ("Sign[Quantity[3, \"degC\"]]", "refused 0 of its own")]),
+    Entry::run("Sin[q: Quantity] -> Number", "the sine of an angle", Basis::Exact, unit::math::sin).cite("SI brochure, 9th edition").examples(&[("Sin[Quantity[30, \"deg\"]]", "1/2"), ("Sin[Quantity[1, \"m\"]]", "refused needs an angle")]),
+    Entry::run("Cos[q: Quantity] -> Number", "the cosine of an angle", Basis::Exact, unit::math::cos).cite("SI brochure, 9th edition").examples(&[("Cos[Quantity[60, \"deg\"]]", "1/2"), ("Cos[Quantity[Pi, \"rad\"]]", "-1")]),
+    Entry::run("Tan[q: Quantity] -> Number", "the tangent of an angle", Basis::Exact, unit::math::tan).cite("SI brochure, 9th edition").examples(&[("Tan[Quantity[45, \"deg\"]]", "1")]),
     Entry::run("Round[q: Quantity] -> Quantity", "the quantity in whole units", Basis::Exact, unit::math::round).cite("SI brochure, 9th edition").examples(&[("Round[Quantity[7/3, \"m\"]]", "Quantity[2, \"m\"]")]),
     Entry::run("Floor[q: Quantity] -> Quantity", "the whole units in a quantity", Basis::Exact, unit::math::floor).cite("SI brochure, 9th edition").examples(&[("Floor[Quantity[8/3, \"m\"]]", "Quantity[2, \"m\"]")]),
     Entry::run("Ceiling[q: Quantity] -> Quantity", "the whole units that a quantity needs", Basis::Exact, unit::math::ceiling).cite("SI brochure, 9th edition").examples(&[("Ceiling[Quantity[7/3, \"m\"]]", "Quantity[3, \"m\"]")]),
@@ -689,13 +699,24 @@ fn drawing(cx: &mut Cx, a: &[Expr]) -> R {
     let e = Expr::call("Drawing", a.to_vec());
     if draw::is(&e) { Ok(Out::Done(e)) } else { cx.refuse(No::Input, "This list has a shape, an option or a handle that a picture cannot have. The help for Drawing lists them") }
 }
-/// A number, also one that is not written out: Sqrt[2] + Pi.
+/// A number, also one that is not written out: Sqrt[2] + Pi, ArcTan[2], Zeta[3].
 fn constant(e: &Expr) -> bool {
-    const F: &[&str] = &["Plus", "Times", "Power", "Sqrt", "Log", "Exp", "Sin", "Cos"];
+    const F: &[&str] = &["Plus", "Times", "Power", "Sqrt", "Log", "Exp", "Sin", "Cos", "Tan", "Cot", "Sec", "Csc", "ArcSin", "ArcCos", "ArcTan", "ArcCot", "ArcSec", "ArcCsc", "Sinh", "Cosh", "Tanh", "Coth", "Sech", "Csch",
+        "ArcSinh", "ArcCosh", "ArcTanh", "ArcCoth", "ArcSech", "ArcCsch", "Abs", "Min", "Max", "Mod", "Cbrt", "Gamma", "LogGamma", "PolyGamma", "Beta", "Factorial", "Zeta", "PolyLog", "Erf", "Erfc", "Erfi", "ExpIntegralEi", "LogIntegral",
+        "SinIntegral", "CosIntegral", "FresnelS", "FresnelC", "EllipticK", "EllipticE", "ProductLog", "BesselJ", "BesselY", "BesselI", "BesselK", "HarmonicNumber"];
     !e.any(&mut |t| match t.head_name() {
         _ if t.is_number() || t.as_sym().is_some_and(|s| quod_expr::is_constant_sym(s) || s.name() == "I" || F.contains(&s.name())) => false,
         h => !h.is_some_and(|h| F.contains(&h)),
     })
+}
+fn share(e: &Expr) -> bool {
+    let value = || quod_code::compile(std::slice::from_ref(e), &[], &quod_code::standard).ok()?.run::<f64>(&[])?.first().copied();
+    constant(e) && value().is_none_or(|x| (0.0..=1.0).contains(&x))
+}
+/// A plain number is not taken for percent, and percent not for a plain number: "5 %" for a `Number` is not understood.
+fn percent(t: &str) -> Option<Expr> {
+    let of = ["%", " percent", " per cent"].iter().find_map(|p| t.trim().strip_suffix(p));
+    match of { Some(n) => unit::exact(n.trim()).and_then(|n| n.as_rat()).map(|n| Expr::rat(&n * &quod_num::Rat::frac(1, 100))), None => number(t) }
 }
 fn number(t: &str) -> Option<Expr> {
     if t.starts_with(|c: char| c.is_ascii_digit() || matches!(c, '-' | '.')) { unit::exact(t) } else { None }
@@ -717,10 +738,17 @@ pub fn fold(t: &str) -> String {
     }
     s
 }
-/// At most four words, without quotes or with them.
+/// Everything between two quotes, spaces as well.
+fn quoted(t: &str) -> Option<Expr> {
+    let of = |a, b| t.trim().strip_prefix(a).and_then(|t: &str| t.strip_suffix(b));
+    of('"', '"').or_else(|| of('\u{201c}', '\u{201d}')).filter(|t| !t.contains('"')).map(Expr::str)
+}
+/// At most four words, or anything in quotes.
 fn words(t: &str) -> Option<Expr> {
+    if let Some(e) = quoted(t) {
+        return Some(e).filter(|e| e.as_str().is_some_and(|t| !t.trim().is_empty()));
+    }
     let t = t.trim();
-    let t = t.strip_prefix('"').and_then(|t| t.strip_suffix('"')).unwrap_or(t);
     let ok = |w: &str| w.starts_with(char::is_alphabetic) && w.chars().all(|c| c.is_alphabetic() || matches!(c, '\'' | '-' | '.')) && w != "and";
     (!t.is_empty() && t.split_whitespace().count() < 5 && t.split_whitespace().all(ok)).then(|| Expr::str(t))
 }

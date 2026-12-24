@@ -31,11 +31,13 @@ use super::{ask, brain};
 use quod_ask::{Body, Context, Page};
 use quod_engine::{numeric, Engine};
 use quod_expr::{parse, Expr};
-use quod_num::Rat;
+use quod_num::{work, Busy, Rat};
 use std::collections::HashMap;
 use std::sync::{mpsc, Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
+/// For the page with all its cards, of the processor, so that a busy machine changes nothing. One answer has ten seconds, as
+/// on the real page: what takes longer ends as declined, and does not get here.
 const LIMIT: Duration = Duration::from_secs(20);
 
 fn truth(t: &str) -> Result<Expr, String> {
@@ -203,8 +205,9 @@ fn lines(text: &str, name: &str) -> Vec<Case> {
 fn run(c: &Case) -> Result<bool, String> {
     let (send, receive) = mpsc::channel();
     let question = c.question.clone();
-    let start = Instant::now();
+    let (own, busy) = mpsc::channel();
     let thread = std::thread::Builder::new().stack_size(1 << 29).spawn(move || {
+        let _ = own.send(Busy::start());
         let mut en = brain();
         let cx = Context { today: Some((2026, 12, 23)), day_first: false };
         let mut last = None;
@@ -214,11 +217,12 @@ fn run(c: &Case) -> Result<bool, String> {
         // A picture is a card, and cards may not crash either
         let _ = send.send(last.unwrap().map(|p| p.finish(&mut en)));
     });
-    match receive.recv_timeout(LIMIT) {
+    let busy = busy.recv().map_err(|_| "the thread did not start")?;
+    match busy.wait(&receive, LIMIT) {
         // Not the business of this test
         Ok(None) => Ok(true),
-        Ok(Some(p)) => judge(&c.rule, &c.truth, &p).map_err(|e| format!("{e}\n    got   {}   ({:.1?})", brief(&p), start.elapsed())),
-        Err(mpsc::RecvTimeoutError::Timeout) => Err(format!("no answer within {LIMIT:?}")),
+        Ok(Some(p)) => judge(&c.rule, &c.truth, &p).map_err(|e| format!("{e}\n    got   {}   ({:.1?})", brief(&p), busy.took())),
+        Err(mpsc::RecvTimeoutError::Timeout) => Err(format!("no page after {LIMIT:?} of computing")),
         Err(_) => Err(format!("crashed: {:?}", thread.unwrap().join().err().and_then(|e| e.downcast_ref::<String>().cloned()))),
     }
 }
@@ -229,6 +233,7 @@ fn brief(p: &Page) -> String {
     t.chars().take(500).collect()
 }
 fn all(cases: Vec<Case>) {
+    work::set_clock(Busy::seconds);
     let total = cases.len();
     let queue = Arc::new(Mutex::new(cases.into_iter()));
     let workers = std::thread::available_parallelism().map_or(4, |n| n.get()).min(8);

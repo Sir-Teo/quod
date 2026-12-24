@@ -853,10 +853,10 @@ mod tests {
     #[test]
     fn a_small_budget_is_no_answer() {
         let n = Int::from(10).pow(1000) + Int::from(453);
-        let t = std::time::Instant::now();
+        let t = crate::Busy::start();
         assert_eq!(work::limited(1000, || super::is_prime(&n)).0, None);
         assert_eq!(work::limited(1000, || next_prime(&n)).0, None);
-        assert!(t.elapsed().as_millis() < 100);
+        assert!(t.took().as_millis() < 100);
         assert_eq!(work::limited(1, || super::is_prime(&int("18446744073709551557"))).0, Some(true));
         assert_eq!(next_prime(&Int::from(100)), Some(Int::from(101)));
         // It stops in the middle of a test and not after it.

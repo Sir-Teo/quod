@@ -9,9 +9,9 @@ use crate::{Nowhere, System};
 use quod_area::{unit, Area, Basis, Entry};
 use quod_expr::{wire, Expr};
 use quod_kernel::{Grade, Kind as No, Record, Registry};
+use quod_num::Busy;
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::time::Instant;
 
 #[derive(Default, Debug)]
 pub struct Report {
@@ -224,6 +224,9 @@ impl Gate<'_> {
             }
         }
         if let Does::Relation(l) | Does::System(l) = &f.does {
+            if f.entry.cite.is_empty() {
+                self.report.gaps.push(at("does not say where the formula stands: write cite"));
+            }
             let dim = |k: usize| unit::unit(t.kinds[k].def.unit).map(|u| unit::si(u.dim));
             for q in &l.raw {
                 let of = |n: &str| l.letters.iter().find(|x| x.name == n).and_then(|x| dim(x.kind));
@@ -231,6 +234,10 @@ impl Gate<'_> {
                 let d = match (q.args(), &f.does) { ([a, b], Does::System(_)) => [dims(a, &of), dims(b, &of)], ([a, b], _) if q.head_name().is_some_and(|h| h.starts_with("Less") || h.starts_with("Greater") || h == "Equal") => [dims(a, &of), dims(b, &of)], _ => [dims(q, &of), dim(f.gives)] };
                 self.check(d[0].is_some() && d[0] == d[1], || at("the units of the formula do not agree on both sides"));
             }
+        }
+        let written: Vec<&Expr> = match &f.does { Does::Means(e) => vec![e], Does::Relation(l) | Does::System(l) => l.raw.iter().collect(), _ => vec![] };
+        if written.iter().any(|e| e.any(&mut |t| t.as_real().is_some())) {
+            self.report.gaps.push(at("a decimal in the formula is a machine number, so no answer is exact: write it as a fraction"));
         }
         if let Does::System(l) = &f.does {
             return self.system(t, f, l);
@@ -260,6 +267,7 @@ impl Gate<'_> {
             self.report.gaps.push(at(&format!("answers {answered} of {rounds} ordinary calls")));
         }
         self.later(t, f, &sets);
+        self.idle(f, &sets);
         self.laws(t, f);
         if !table && !f.params.is_empty() && !matches!(f.does, Does::Known) {
             self.odd(t, f, &sets);
@@ -278,7 +286,7 @@ impl Gate<'_> {
                 let mut c = r;
                 let args: Vec<Expr> = sets.iter().map(|s| { let k = c % s.len(); c = c / s.len() + r; origin(&s[k].1, k) }).collect();
                 // Outside the domain there is nothing to compare.
-                if !self.answer(&f.call(args.clone())).value().is_ok_and(|v| !v.is_sym("Indeterminate")) {
+                if !self.answer(&f.call(args.clone())).value().is_ok_and(|v| !v.is_sym("Indeterminate") && !left(t, f, v)) {
                     continue;
                 }
                 let got = self.answer(&put(&law, &names, &args));
@@ -298,9 +306,9 @@ impl Gate<'_> {
     /// Kernels do not panic, stay within what they are allowed, and refuse with a sentence.
     fn bare(&mut self, t: &Table, f: &Form, call: &Expr) -> Option<Record> {
         let at = |m: String| format!("{}, {}: {} {m}", f.area, f.name, t.say(call));
-        let start = Instant::now();
+        let start = Busy::start();
         let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.answer(call)));
-        let took = start.elapsed();
+        let took = start.took();
         let Ok(r) = r else {
             self.check(false, || at("panics".into()));
             return None;
@@ -317,7 +325,8 @@ impl Gate<'_> {
         let at = |m: String| format!("{}, {}: {} {m}", f.area, f.name, t.say(call));
         let Some(first) = self.bare(t, f, call) else { return false };
         let r = &first;
-        if let Ok(v) = r.value() {
+        let left = r.value().map_or(matches!(f.does, Does::Known), |v| left(t, f, v));
+        if let Some(v) = r.value().ok().filter(|_| !left) {
             self.check(v.is_sym("Indeterminate") || t.fit(v, f.gives) == Fit::Yes, || at(format!("gives {}, which is not of the kind {}", t.say(v), t.kinds[f.gives].name)));
             self.check(!quod_area::draw::is(v) || quod_area::draw::setting(v, "say").is_some(), || at("draws a picture without a sentence for somebody who cannot see it".into()));
             self.check(!matches!(f.does, Does::Column(..) | Does::Top(..) | Does::Where(..)) || r.grade() == Grade::Sourced, || at("has lost its source".into()));
@@ -335,7 +344,7 @@ impl Gate<'_> {
             self.check(bad.is_none(), || at(format!("names the rule {}, which is no entry", bad.unwrap_or(""))));
         }
         self.check(r.value().map_err(|e| &e.text) == again.value().map_err(|e| &e.text) && r.grade() == again.grade(), || at("differs the second time".into()));
-        if !f.params.is_empty() && !matches!(f.does, Does::Means(_)) {
+        if !left && !f.params.is_empty() && !matches!(f.does, Does::Means(_)) {
             let mut a = call.args().to_vec();
             a[f.prefix.len()] = Expr::sym("zz");
             let r = self.answer(&Expr::call(f.name, a));
@@ -456,6 +465,32 @@ impl Gate<'_> {
             }
         }
     }
+    /// An option, or an argument with a default, that makes no difference to any example or sample is perhaps ignored. A
+    /// refusal is a difference too.
+    fn idle(&mut self, f: &Form, sets: &[Vec<(String, Expr)>]) {
+        if !matches!(f.does, Does::Code(..) | Does::Search(..) | Does::Means(_)) {
+            return;
+        }
+        let mut calls: Vec<Vec<Expr>> = vec![];
+        for (q, _) in f.entry.examples {
+            let e = if q.contains('[') { quod_expr::parse(q).ok() } else { self.s.reader.read(q).readings.into_iter().next().map(|r| r.expr) };
+            e.iter().for_each(|e| e.visit(&mut |x| { calls.extend((x.head_name() == Some(f.name)).then(|| f.given(x.args())).flatten()); true }));
+        }
+        let n = sets.iter().map(Vec::len).max().unwrap_or(0).min(8);
+        calls.extend((0..n).map(|r| sets.iter().map(|s| s[r % s.len()].1.clone()).collect()));
+        for (k, p) in f.params.iter().enumerate().filter(|(_, p)| p.default.is_some()) {
+            let mut tried = false;
+            let used = calls.iter().any(|a| {
+                let with = |x: &Expr| { let mut a = a.clone(); a[k] = x.clone(); let r = self.answer(&f.call(a)); r.value().cloned().map_err(|e| e.text.clone()) };
+                let usual = p.default.as_ref().map(with);
+                sets[k].iter().filter(|x| Some(&x.1) != p.default.as_ref()).any(|x| { tried = true; Some(with(&x.1)) != usual })
+            });
+            if !used {
+                let m = if tried { "changes nothing in any example or sample, so it may be ignored" } else { "was never tried, because its kind has no sample but the default" };
+                self.report.gaps.push(format!("{}, {}: {} {m}", f.area, f.name, p.name));
+            }
+        }
+    }
     /// One senseless argument at a time.
     fn odd(&mut self, t: &Table, f: &Form, sets: &[Vec<(String, Expr)>]) {
         for k in 0..f.params.len() {
@@ -477,6 +512,10 @@ impl Gate<'_> {
             }
         }
     }
+}
+/// The kernel leaves some calls as they are, which is no answer and not the author's doing. `Sqrt[2]` is one.
+fn left(t: &Table, f: &Form, v: &Expr) -> bool {
+    matches!(f.does, Does::Known) && v.head_name() == Some(f.name) && t.fit(v, f.gives) != Fit::Yes
 }
 /// Machine numbers agree to nine digits, everything else exactly; also inside quantities and lists.
 fn same(a: &Expr, b: &Expr) -> bool {
@@ -523,12 +562,17 @@ pub(crate) fn dims(e: &Expr, of: &dyn Fn(&str) -> Option<unit::Dim>) -> Option<u
             Some(s)
         }),
         "Power" => {
-            let (d, n) = (dims(&a[0], of)?, a[1].as_rat()?);
+            let d = dims(&a[0], of)?;
+            // Growth has a letter in the exponent: (1 + p)^n
+            if d == unit::NONE {
+                return (dims(&a[1], of)? == unit::NONE).then_some(d);
+            }
+            let n = a[1].as_rat()?;
             let (p, q) = (n.num().to_i64()? as i32, n.den().to_i64()? as i32);
             d.iter().all(|x| x * p % q == 0).then(|| d.map(|x| x * p / q))
         }
         "Sqrt" => dims(&Expr::call("Power", vec![a[0].clone(), Expr::frac(1, 2)]), of),
-        "Sin" | "Cos" | "Tan" | "ArcSin" | "ArcCos" | "ArcTan" | "Exp" | "Log" => (dims(&a[0], of)? == unit::NONE).then_some(unit::NONE),
+        "Sin" | "Cos" | "Tan" | "ArcSin" | "ArcCos" | "ArcTan" | "Sinh" | "Cosh" | "Tanh" | "Exp" | "Log" => (dims(&a[0], of)? == unit::NONE).then_some(unit::NONE),
         _ => None,
     }
 }

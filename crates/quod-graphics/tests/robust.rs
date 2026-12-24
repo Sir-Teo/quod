@@ -1,7 +1,7 @@
 //! Bad input gets a sentence, never a panic or a hang; what is written out is well formed.
 use quod_expr::parse;
 use quod_graphics::*;
-use std::time::Instant;
+use quod_num::Busy;
 
 fn go(s: &str) -> Result<Scene, String> {
     draw(&parse(s).unwrap_or_else(|e| panic!("{s}: {}", e.msg)), &Request { detail: 24, ..Request::default() })
@@ -109,10 +109,10 @@ fn hostile_formulas_come_back_in_time() {
         "ContourPlot[Sin[100 x y] == Cos[70 x], {x, -5, 5}, {y, -5, 5}]", "ContourPlot[Floor[x y] == 0]", "RegionPlot[Sin[50 x y] > 0, {x, -5, 5}, {y, -5, 5}]", "Plot3D[Tan[x y], {x, -9, 9}, {y, -9, 9}]", "ContourPlot3D[Sin[9 x y z] == 0, {x, -3, 3}, {y, -3, 3}, {z, -3, 3}]",
         "StreamPlot[{1/x, 10^9 y}, {x, -1, 1}, {y, -1, 1}]", "ParametricPlot[{Tan[99 t], Sin[1/t]}, {t, 0, 9}]", "ContourPlot[Sin[1000 x] + Cos[999 y], {x, -9, 9}, {y, -9, 9}]",
     ] {
-        let t = Instant::now();
+        let t = Busy::start();
         if let Ok(d) = go(s) { assert!(json(d.json().as_bytes()).is_ok(), "{s}"); }
         // generous, for a slow shared machine and an unoptimised build
-        assert!(t.elapsed().as_secs_f64() < 12.0, "{s} took {:?}", t.elapsed());
+        assert!(t.took().as_secs_f64() < 12.0, "{s} took {:?}", t.took());
     }
 }
 #[test]

@@ -399,7 +399,7 @@ mod tests {
     #[test]
     fn copies_are_cheap() {
         let e = Expr::association((0..200_000).map(|k| (Expr::from(k), Expr::from(k))));
-        let t = std::time::Instant::now();
+        let t = quod_num::Busy::start();
         let mut all: HashMap<i64, Expr> = HashMap::new();
         for k in 0..20_000 {
             let mut f = e.clone();
@@ -407,6 +407,6 @@ mod tests {
             all.insert(k, f);
         }
         assert!(all.iter().all(|(k, f)| f.as_assoc().unwrap().get(&(*k).into()).unwrap().as_i64() == Some(-k)));
-        assert!(t.elapsed().as_secs() < 5);
+        assert!(t.took().as_secs() < 5);
     }
 }

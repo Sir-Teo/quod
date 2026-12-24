@@ -7,7 +7,7 @@ use quod_graphics::iv::Iv;
 use quod_graphics::prog::{Prog, J};
 use quod_graphics::scene::*;
 use quod_graphics::*;
-use std::time::Instant;
+use quod_num::Busy;
 
 fn go(s: &str) -> Result<Scene, String> {
     draw(&parse(s).unwrap(), &Request::default())
@@ -50,14 +50,14 @@ fn towers_and_long_sums_come_back() {
         (nest("(", "^60)", 3), "x, -3, 3"), (nest("(", "^2)", 40), "x, -3, 3"), (nest("1/(1 + ", ")", 14), "x, -3, 3"), ("((((x - 1/2)^64)^64)^64)^64".into(), "x, -3, 3"), (nest("Sqrt[1 + ", "]", 60), "x, -3, 3"),
         (sum.join(" + "), "x, 0, 7"),
     ] {
-        let t = Instant::now();
+        let t = Busy::start();
         let _ = go(&format!("Plot[{f}, {{{r}}}]"));
-        assert!(t.elapsed().as_secs_f64() < 12.0, "{f} took {:?}", t.elapsed());
+        assert!(t.took().as_secs_f64() < 12.0, "{f} took {:?}", t.took());
     }
     for s in ["ContourPlot[Sin[1/x] == y, {x, -1, 1}, {y, -2, 2}]", "Plot[Table[Sin[i j x], {i, 1000}, {j, 1000}], {x, 0, 1}]", "ListPlot[Table[Table[i j, {i, 5000}], {j, 5000}]]"] {
-        let t = Instant::now();
+        let t = Busy::start();
         let _ = go(s);
-        assert!(t.elapsed().as_secs_f64() < 12.0, "{s} took {:?}", t.elapsed());
+        assert!(t.took().as_secs_f64() < 12.0, "{s} took {:?}", t.took());
     }
 }
 #[test]

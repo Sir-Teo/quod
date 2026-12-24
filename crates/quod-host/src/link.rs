@@ -393,14 +393,17 @@ pub fn registry(table: &Arc<Table>, world: Arc<dyn World>, tamper: Option<Arc<Ta
     let (mut new, mut kept) = (heads, String::new());
     let mut names: Vec<_> = table.by_name.iter().collect();
     names.sort();
+    // All of one area at once, for the person who has thirty of them
+    let known = |k: &&Form| matches!(k.does, Does::Known) && own.get(Sym::new(k.name)).is_none();
+    if let Some(area) = table.forms.iter().find(known).map(|f| f.area) {
+        let v: Vec<&str> = table.forms.iter().filter(known).filter(|f| f.area == area).map(|f| f.name).collect();
+        return Err(Bad { area, text: format!("{}: the kernel has no function of this name. Write planned until it has", v.join(", ")) });
+    }
     for (name, v) in names {
         let old = own.get(Sym::new(name)).is_some();
         // What is planned and has come into the kernel in the meantime is computed there; an option needs no function
         let idle = |f: &Form| matches!(f.does, Does::Known | Does::System(_)) || matches!(f.does, Does::Planned) && (old || f.constant);
         let forms = || v.iter().map(|k| &table.forms[*k]).filter(|f| !idle(f));
-        if !old && v.iter().any(|k| matches!(table.forms[*k].does, Does::Known)) {
-            return Err(Bad { area: table.forms[v[0]].area, text: format!("{name}: the kernel has no function of this name") });
-        }
         let Some(first) = forms().next() else { continue };
         let n = |f: &Form| (f.prefix.len() + f.params.iter().filter(|p| p.default.is_none()).count(), f.prefix.len() + f.params.len());
         let (lo, hi) = forms().map(n).fold((usize::MAX, 0), |a, b| (a.0.min(b.0), a.1.max(b.1)));

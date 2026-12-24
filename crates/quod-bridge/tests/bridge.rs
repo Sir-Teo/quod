@@ -1,10 +1,10 @@
 //! What the kernel and the old engine owe each other: the stop button, values of names, conditions as expressions.
 use quod_expr::parse;
 use quod_kernel::Kernel;
-use quod_num::work::Limits;
+use quod_num::{work::Limits, Busy};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 fn on_a_big_stack(f: fn()) {
     std::thread::Builder::new().stack_size(256 << 20).spawn(f).unwrap().join().unwrap();
@@ -46,16 +46,17 @@ fn the_stop_button_works_inside_the_old_engine() {
             "Plot[Sum[Sin[k x]/k,{k,1,300}],{x,0,7}]",
         ] {
             let stop = Arc::new(AtomicBool::new(false));
-            let (press, e) = (stop.clone(), parse(q).unwrap());
+            let (press, e, busy) = (stop.clone(), parse(q).unwrap(), Busy::start());
+            let own = busy.clone();
             let watch = std::thread::spawn(move || {
                 std::thread::sleep(Duration::from_millis(150));
                 press.store(true, Ordering::Relaxed);
-                Instant::now()
+                own.took()
             });
             let _ = k.answer(&e, Limits { cancel: Some(stop), ..Default::default() });
-            let done = Instant::now();
-            let late = done.saturating_duration_since(watch.join().unwrap());
-            // Many tests share the machine; what counts is that nothing runs to its end.
+            let done = busy.took();
+            let late = done.saturating_sub(watch.join().unwrap());
+            // What counts is that nothing runs to its end.
             if late > Duration::from_secs(1) {
                 slow.push(format!("{q} went on for {late:?}"));
             }
@@ -88,11 +89,12 @@ fn the_clock_reaches_every_routine() {
             "Solve[Nest[Sin[#]+x&,x,40]==1,x]",
             "Simplify[Nest[Sin[#]+x&,x,300]]",
         ] {
-            let start = Instant::now();
-            let _ = kernel().answer(&parse(q).unwrap(), Limits { late: Some(Arc::new(move || start.elapsed() > CLOCK)), ..Default::default() });
-            // Many tests share the machine; what counts is that nothing runs to its end.
-            if start.elapsed() > CLOCK + Duration::from_secs(1) {
-                slow.push(format!("{q} took {:?}", start.elapsed()));
+            let start = Busy::start();
+            let own = start.clone();
+            let _ = kernel().answer(&parse(q).unwrap(), Limits { late: Some(Arc::new(move || own.took() > CLOCK)), ..Default::default() });
+            // What counts is that nothing runs to its end.
+            if start.took() > CLOCK + Duration::from_secs(1) {
+                slow.push(format!("{q} took {:?}", start.took()));
             }
         }
         assert!(slow.is_empty(), "{}", slow.join("\n"));

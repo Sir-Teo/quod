@@ -125,8 +125,8 @@ fn shared_parts_and_many_constants() {
     assert_eq!(p.len(), 5, "x^2 is computed once");
     // Used to compare each constant with all others.
     let sum = Expr::call("Plus", (1..100_000).map(|k| Expr::fn2(quod_expr::sym::TIMES, Expr::frac(k, 100_003), Expr::sym("x"))).collect());
-    let t = std::time::Instant::now();
+    let t = quod_num::Busy::start();
     let p = compile(&[sum], &[Expr::sym("x")], &standard).unwrap();
     assert!((p.run(&[1.0]).unwrap()[0] - 99_999.0 * 50_000.0 / 100_003.0).abs() < 1e-4);
-    assert!(t.elapsed().as_secs() < 5, "{:?}", t.elapsed());
+    assert!(t.took().as_secs() < 5, "{:?}", t.took());
 }
