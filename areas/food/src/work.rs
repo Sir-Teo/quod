@@ -38,7 +38,8 @@ pub fn read_eaten(t: &str) -> Option<Expr> {
 pub fn read_item(t: &str) -> Option<Expr> {
     let other = ["orange", "water", "salt", "date", "lime", "mint", "sage", "rose", "sole", "perch", "pike", "turkey", "port", "pepper", "roll", "wrap", "bass", "spot", "alcohol", "violet", "bar"];
     let w = words(t);
-    if w.is_empty() || other.contains(&stem(&w.join(" ")).as_str()) { return None }
+    // Today's date is no fruit
+    if w.is_empty() || w[0].starts_with("today") || other.contains(&stem(&w.join(" ")).as_str()) { return None }
     let v = meal::read(t).ok()?;
     (v.len() > 1 || find(t).is_some() || v.iter().all(|i| !i.open)).then(|| Expr::call("FoodItem", vec![Expr::str(t.trim())]))
 }

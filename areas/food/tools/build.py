@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
-"""Makes ../src/foods.txt from names.txt and two files of USDA FoodData Central.
+"""Makes ../src/foods.txt and ../src/figures.txt from names.txt and two files of USDA FoodData Central.
 
-  python3 -I build.py names.txt <sr_legacy folder> <foundation folder> ../src/foods.txt
+  python3 -I build.py names.txt <sr_legacy folder> <foundation folder> ../src/foods.txt ../src/figures.txt
 
+foods.txt says what there is, which every question may want to know; the line with
+the same number in figures.txt holds the figures and the portions, which only an
+answer about food needs.
 Both folders are the unzipped CSV files of https://fdc.nal.usda.gov/download-datasets
 (SR Legacy, April 2018; Foundation Foods). A figure the USDA does not give stays
 empty: it is not nought. Prints every line of names.txt that fits no food or
@@ -11,7 +14,7 @@ more than one, and foods whose energy does not agree with what they are made of.
 import csv, re, sys
 from collections import defaultdict
 
-names_file, sr, fnd, out = sys.argv[1:5]
+names_file, sr, fnd, out, figures = sys.argv[1:6]
 # The order of the figures in a line; src/data.rs has the same order.
 NUTRIENTS = [1008, 1003, 1004, 1005, 1079, 2000, 1258, 1292, 1293, 1253, 1051,
              1093, 1087, 1089, 1090, 1091, 1092, 1095, 1098, 1101, 1103,
@@ -64,7 +67,7 @@ DROP = re.compile(r"^(?:oz\b|lb\b|serving\b|nlea|package yields|individual|porti
 def short(x):
     return "" if x is None else f"{x:.4g}" if x < 1000 else f"{x:.0f}"
 
-used, lines, bad = {}, [], 0
+used, lines, amounts, bad = {}, [], [], 0
 for number, line in enumerate(open(names_file, encoding="utf-8"), 1):
     line = line.strip()
     if not line or line.startswith("#"): continue
@@ -98,7 +101,8 @@ for number, line in enumerate(open(names_file, encoding="utf-8"), 1):
     if fid in used and not piece: print("TWICE", names[0], "and", used[fid], desc)
     used[fid] = names[0]
     desc = desc.replace(" (Includes foods for USDA's Food Distribution Program)", "").replace("|", " ")
-    lines.append("|".join([",".join(names), desc, fid, food[fid]["food_category_id"],
-        ",".join(short(f.get(n)) for n in NUTRIENTS).rstrip(","), ";".join(f"{a}={short(g)}" for a, g in ps)]))
-with open(out, "w", encoding="utf-8") as f: f.write("\n".join(lines) + "\n")
-print(len(lines), "foods,", len(used), "of them different,", sum(len(x) + 1 for x in lines), "bytes,", bad, "to repair")
+    lines.append("|".join([",".join(names), desc, fid, food[fid]["food_category_id"]]))
+    amounts.append("|".join([",".join(short(f.get(n)) for n in NUTRIENTS).rstrip(","), ";".join(f"{a}={short(g)}" for a, g in ps)]))
+for name, what in ((out, lines), (figures, amounts)):
+    with open(name, "w", encoding="utf-8") as f: f.write("\n".join(what) + "\n")
+print(len(lines), "foods,", len(used), "of them different,", sum(len(x) + 1 for x in lines + amounts), "bytes,", bad, "to repair")

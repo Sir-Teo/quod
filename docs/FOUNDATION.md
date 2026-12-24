@@ -351,8 +351,8 @@ The weak point, stated plainly: a function added with `.run` is trusted to state
 The files in `crates/quod-kernel/tests/semantics/`, one for each folder of the kernel, `values.tsv` for numbers and formulas, `random.tsv`, `session.tsv` for contexts, packages, random numbers and `Reap`, `sympy.tsv` with answers of SymPy, mpmath and Python, and `wolfram.tsv` with cases on definitions, patterns and control taken from the documentation of the Wolfram Language, hold 3964 small programs with the answers that language gives. All but one pass (`dfun`: the derivative of a function defined by cases); a case that does not names the work package it waits for. The test fails when a passing case breaks, *and* when a waiting case starts to pass and is still marked as waiting, so the list cannot go stale. When your work makes one pass, empty its second field. Add a line for every wrong answer you find.
 
 ```
-python3 scripts/random-data.py 100000 7 > /tmp/cases.tsv
-QUOD_CASES=/tmp/cases.tsv cargo test -p quod-kernel --test semantics
+python3 scripts/random-data.py 100000 7 > $PWD/target/cases.tsv
+QUOD_CASES=$PWD/target/cases.tsv cargo test -p quod-kernel --test semantics
 python3 scripts/sympy-cases.py > crates/quod-kernel/tests/semantics/sympy.tsv      # needs SymPy
 python3 scripts/mpmath-cases.py > crates/quod-bridge/tests/packages.tsv            # needs mpmath
 ```

@@ -47,7 +47,7 @@ sh scripts/build-web.sh
 python3 -m http.server 8731 --directory web
 ```
 
-Then open <http://localhost:8731>. Any static file host works. The engine is WebAssembly in two files of about 9 MB each, 7 MB together when the server compresses them, and everyday questions wait only for the first; the notebook adds 2 MB when it is opened. After the first visit both work without a connection.
+Then open <http://localhost:8731>. Any static file host works. The engine is WebAssembly in two files of about 10.5 MB each, 4 MB each when the server compresses them, and everyday questions wait only for the first; the notebook adds 2 MB when it is opened. After the first visit both work without a connection.
 
 The first page is **Ask**: one box, and a page for every question with the result, how far it was checked, steps, graphs you can drag and zoom, properties and sources. The address holds the question, so a page can be linked and bookmarked. Any result opens in the **Notebook** (`notebook.html`), which keeps text, mathematics, code and graphics in one document.
 
@@ -78,12 +78,16 @@ Other modes: `quod --steps "..."`, `quod --json "..."`, `quod --batch` (one ques
 - **School:** tangents, areas, factors, sequences, functions, with the working
 - **Figures and motion:** figures and solids worked out from any parts that settle them, with drawings you can pull; force, energy, falling and thrown bodies, friction, orbits
 - **The clock:** times in other towns, holidays, week numbers, other calendars
+- **Food and home:** what is in a meal, cups to grams, recipes for more people; paint, tiles, concrete, fuel, electricity, sizes of shoes and paper
+- **The sky:** sunrise and sunset for a town, phases of the moon, eclipses, seasons, how far a planet is
+- **People and countries:** some eighty figures by year with their source, the chance to live to an age, school marks
+- **Files:** a pasted table, CSV or JSON becomes a table with charts; workbooks, archives, pictures and sound in the language, with your leave
 - **Other areas:** graphs, molecules
 - **Your own working:** pasted line by line, it finds the first line that does not follow
 
 ## What doesn't yet
 
-Quod covers a small part of what Mathematica, Wolfram|Alpha or MATLAB do. [The plan](docs/PLAN.md) says what comes in which order, and what stays out. Some names and wordings are already understood and answered with "This cannot be computed yet". Questions about the body (energy use, pulse, due dates, laboratory values) are built and switched off until a doctor or a nurse has read them. Missing so far: partial and most nonlinear differential equations, data import, and most world knowledge of the Wolfram|Alpha kind. Some of what Ask answers, such as 3D plots, the notebook cannot draw yet. See the [roadmap](docs/ROADMAP.md).
+Quod covers a small part of what Mathematica, Wolfram|Alpha or MATLAB do. [The plan](docs/PLAN.md) says what comes in which order, and what stays out. Some names and wordings are already understood and answered with "This cannot be computed yet". Questions about the body (energy use, pulse, due dates, laboratory values) are built and switched off until a doctor or a nurse has read them. Missing so far: partial and most nonlinear differential equations, MATLAB files, and most world knowledge of the Wolfram|Alpha kind. Some of what Ask answers, such as 3D plots, the notebook cannot draw yet. See the [roadmap](docs/ROADMAP.md).
 
 ## Tests
 

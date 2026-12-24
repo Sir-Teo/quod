@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Random calls of the data functions with the answers that plain Python lists, dicts, strings and `re` give.
 
-    python3 scripts/random-data.py 5000 7 > /tmp/cases.tsv
-    QUOD_CASES=/tmp/cases.tsv cargo test -p quod-kernel --test semantics
+    python3 scripts/random-data.py 5000 7 > $PWD/target/cases.tsv
+    QUOD_CASES=$PWD/target/cases.tsv cargo test -p quod-kernel --test semantics
 
 The first number says how many, the second where the random numbers start. The answers are computed here without Quod, and
 written down in the format of crates/quod-kernel/tests/semantics.

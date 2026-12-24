@@ -27,6 +27,13 @@ kinetic energy of a 2 kg ball at 3 m/s|voltage for 2 A and 5 ohm|{1,2,3} union {
 const SETS = ['school', 'money', 'units', 'places', 'dates', 'science', 'numbers'];
 const ASK = [...TYPED, ...SETS.flatMap(f => fs.readFileSync(path.join(ROOT, 'tests/ask', `${f}.tsv`), 'utf8').split('\n').filter(l => l && l[0] !== '#').map(l => l.split('\t')[0]))];
 
+// These read a table that scripts/build-web.sh puts into the second half. "roll two dice" is typed by way of "roll", which is
+// also something to eat; no question that is written to its end is held up.
+const LATER = ['area_food.data.amounts'];
+
+// As web/worker.js says who asks: the date, the language and the time
+const HEAD = '2026-12-31 en-GB 1798711200';
+
 const load = async (file, more) => (await WebAssembly.instantiate(await WebAssembly.compile(fs.readFileSync(file)), { env: { quod_now: () => performance.now() / 1000, ...more } })).exports;
 function ask(w, q) {
   const call = (f, t, a) => {
@@ -36,10 +43,10 @@ function ask(w, q) {
     return JSON.parse(new TextDecoder().decode(new Uint8Array(w.memory.buffer, r + 4, n)));
   };
   const all = [];
-  for (let k = 1; k <= q.length && TYPED.includes(q); k++) all.push(call('quod_ask_reading', `2026-12-31 en-GB\n${q.slice(0, k)}`));
+  for (let k = 1; k <= q.length && TYPED.includes(q); k++) all.push(call('quod_ask_reading', `${HEAD}\n${q.slice(0, k)}`));
   all.push(call('quod_preview', q));
   w.quod_reset();
-  let r = call('quod_ask', `2026-12-31 en-GB\n${q}`);
+  let r = call('quod_ask', `${HEAD}\n${q}`);
   all.push(r);
   while (r.more) all.push(r = call('quod_ask_next', '', 100));
   return JSON.stringify(all);
@@ -93,6 +100,7 @@ function table(file) {
     const r = spawnSync(process.execPath, ['--wasm-lazy-compilation', '--no-wasm-tier-up', '--trace-wasm-compilation-times', __filename, 'run'], { encoding: 'utf8', maxBuffer: 1 << 28 });
     if (r.status) throw new Error(r.stderr || r.stdout.slice(-2000));
     const all = table(WHOLE), hot = new Set([...r.stdout.matchAll(/#(\d+) using/g)].map(m => names(all[m[1]])));
+    for (const h of hot) if (LATER.some(f => h.includes(f))) hot.delete(h);
     fs.writeFileSync(LIST, [...hot].sort().join('\n') + '\n');
     console.log(`${hot.size} names of functions that everyday questions run`);
   }

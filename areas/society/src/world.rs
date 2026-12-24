@@ -52,7 +52,9 @@ fn names() -> &'static (Vec<Country>, Vec<Series>) {
         (c, s)
     })
 }
-/// The figures themselves, which only an answer needs.
+/// The figures themselves, which only an answer needs: not inlined, so that the page can fetch them later than the names
+/// (crates/quod-split).
+#[inline(never)]
 fn figures() -> &'static [Vec<Row>] {
     static ALL: OnceLock<Vec<Vec<Row>>> = OnceLock::new();
     ALL.get_or_init(|| {

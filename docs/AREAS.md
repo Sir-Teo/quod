@@ -14,7 +14,7 @@ This page is for people who write or read an area. What comes when is in the [pl
 | `quod-areas` | the list of areas, one line each in its `Cargo.toml` |
 | `quod-all` | all of them as one program, with an index made while it is built, and the files that settle questions between areas |
 | `quod-data` | tables of facts: their format, and a tool that makes, checks and packs them |
-| `quod-split` | cuts the engine for the browser into a core, which everyday questions need, and the rest, which the page fetches afterwards. No area has to do anything for it |
+| `quod-split` | cuts the engine for the browser into a core, which everyday questions need, and the rest, which the page fetches afterwards. An area with a large table names it in `scripts/build-web.sh` and reads it in a function of its own that is not inlined; the names that a question is searched for stay in the core |
 
 A question goes to the areas first. What they do not understand, the older readers of `quod-ask` answer, until each of those has become an area as well. `crates/quod-all/older.tsv` lists where the older reader still leads, with the reason.
 
@@ -194,6 +194,8 @@ scripts/warm.sh ../quod      # copies 2 GB, and only what differs is built again
 `scripts/test.sh` has the same settings, so it uses what is built already. For questions this build is quick enough. If you measure speed, or ask thousands of questions, `cargo build --profile quick` takes 4 minutes from nothing where a release takes 11, and answers about as fast.
 
 The whole test suite is for whoever puts the areas together, and not for every author after every change: eight of them would build the same programs eight times.
+
+In the browser a `usize` has 32 bits, and `v.len() < 1 << 40` does not even compile there. `cargo check --target wasm32-unknown-unknown -p area-mechanics` tells you in seconds, before whoever joins the areas finds out.
 
 The program ends with 0 if there is no fault, no planted mistake went unnoticed, and nothing changed for others. Faults have to go. "look at" is for you to decide. Beside it:
 

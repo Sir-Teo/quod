@@ -1,7 +1,7 @@
 //! Cuts a finished WebAssembly module in two: the core, which a page loads before it can answer, and the rest, which it
 //! fetches afterwards or when a function in it is first called.
 //!
-//!     quod-split all.wasm hot.txt core.wasm rest.wasm
+//!     quod-split all.wasm hot.txt core.wasm rest.wasm [table...]
 //!     quod-split all.wasm whole.wasm                   only takes out the names
 //!
 //! No source changes. `hot.txt` names the functions that everyday questions run (`scripts/hot.js` finds them out); they and
@@ -12,6 +12,10 @@
 //! a function is new or was renamed, costs time and never a wrong answer. Halves of two different modules do not fit
 //! together: the core gives the rest its flag under a name with a number made from the whole, and without that name the
 //! browser refuses to join them.
+//!
+//! A table is a file that lies in the memory of the module as it is, from an `include_str!`. It goes with the rest if no
+//! function of the core and no other data name a place in it; the core has nothing but zeros there. Otherwise it stays, and
+//! that is said: a function that reads a table should do only that, and not be inlined.
 #![forbid(unsafe_code)]
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -85,14 +89,15 @@ fn section(o: &mut Vec<u8>, id: u8, body: &[u8]) {
     u(o, body.len() as u64);
     o.extend(body);
 }
-/// Goes through the instructions of a body and calls `f` with each place that names a function (0) or a global (1): where it
-/// begins, where it ends, and the number.
+/// Goes through the instructions of a body and calls `f` with each place that names a function (0), a global (1) or perhaps
+/// an address (2): where it begins, where it ends, and the number.
 fn walk(code: &[u8], f: &mut dyn FnMut(u8, usize, usize, usize)) {
     let mut r = In(code, 0);
     for _ in 0..r.n() {
         r.n();
         r.byte();
     }
+    let mut bits = 0;
     while r.more() {
         let op = r.byte();
         let at = r.1;
@@ -108,12 +113,27 @@ fn walk(code: &[u8], f: &mut dyn FnMut(u8, usize, usize, usize)) {
                 let n = r.n();
                 f(1, at, r.1, n);
             }
-            0x11 | 0x13 | 0x28..=0x3e => {
+            0x11 | 0x13 => {
                 r.n();
                 r.n();
             }
+            0x28..=0x3e => {
+                r.n();
+                let n = r.n();
+                f(2, at, r.1, n);
+            }
             0x1c => (0..r.n()).for_each(|_| _ = r.byte()),
-            0x41 | 0x42 => _ = r.s(),
+            0x41 => {
+                let n = r.s();
+                // Before a multiplication, "and", "or" and the like it is a number or some bits, and no address; and what is
+                // left after "and" is compared with the same bits
+                if matches!(code.get(r.1), Some(0x6c | 0x71..=0x78)) {
+                    bits = n;
+                } else if n != bits {
+                    f(2, at, r.1, n as u32 as usize);
+                }
+            }
+            0x42 => _ = r.s(),
             0x43 => _ = r.take(4),
             0x44 => _ = r.take(8),
             0xfc => match r.n() {
@@ -224,7 +244,18 @@ impl<'a> Module<'a> {
     fn body(&self, f: usize) -> &'a [u8] {
         self.code[f - self.imported]
     }
-    /// Functions (0) or globals (1) that a function names.
+    /// The pieces of memory that are not empty at the start: where each begins, and what is in it.
+    fn data(&self) -> Vec<(usize, &'a [u8])> {
+        let mut d = In(self.section(11), 0);
+        (0..d.n()).map(|_| {
+            assert_eq!((d.n(), d.byte()), (0, 0x41), "data has a fixed place");
+            let at = d.s() as u32 as usize;
+            assert_eq!(d.byte(), 0x0b);
+            let n = d.n();
+            (at, d.take(n))
+        }).collect()
+    }
+    /// Functions (0), globals (1) or addresses (2) that a function names.
     fn uses(&self, f: usize, what: u8) -> BTreeSet<usize> {
         let mut v = BTreeSet::new();
         walk(self.body(f), &mut |w, _, _, n| if w == what { v.insert(n); });
@@ -235,6 +266,9 @@ impl<'a> Module<'a> {
 fn renumbered(old: &[u8], of: impl Fn(u8, usize) -> usize) -> Vec<u8> {
     let (mut new, mut from) = (vec![], 0);
     walk(old, &mut |w, at, to, n| {
+        if w > 1 {
+            return;
+        }
         new.extend(&old[from..at]);
         u(&mut new, of(w, n) as u64);
         from = to;
@@ -242,9 +276,52 @@ fn renumbered(old: &[u8], of: impl Fn(u8, usize) -> usize) -> Vec<u8> {
     new.extend(&old[from..]);
     new
 }
+fn pieces(o: &mut Vec<u8>, v: &Data) {
+    u(o, v.len() as u64);
+    for (at, b) in v {
+        o.extend([0, 0x41]);
+        s(o, *at as u32 as i32 as i64);
+        o.push(0x0b);
+        u(o, b.len() as u64);
+        o.extend(*b);
+    }
+}
+type Data<'a> = Vec<(usize, &'a [u8])>;
+/// The data that stays in the core, and the tables that go with the rest.
+fn shared<'a>(m: &Module<'a>, core: &[usize], tables: &[(String, Vec<u8>)]) -> (Data<'a>, Data<'a>) {
+    let (mut stay, mut go) = (m.data(), Data::new());
+    let named: BTreeMap<usize, usize> = core.iter().flat_map(|f| m.uses(*f, 2).into_iter().map(|a| (a, *f))).collect();
+    for (file, t) in tables {
+        let Some((k, at)) = stay.iter().enumerate().find_map(|(k, d)| find(d.1, t).map(|i| (k, i))) else {
+            println!("           {file} is not in the module as it is");
+            continue;
+        };
+        let (start, b) = stay[k];
+        let (from, to) = (start + at, start + at + t.len());
+        // The place right behind it is the end of a loop over it
+        if let Some((_, f)) = named.range(from..=to).next() {
+            println!("           {file} stays in the core, because {} reads it", path(&m.names[*f]));
+            continue;
+        }
+        // A text that other data names is named by its first place, and a pointer lies at a place that 4 divides
+        let points = stay.iter().any(|(a, b)| b.get(a.wrapping_neg() % 4..).is_some_and(|b| b.chunks_exact(4).any(|w| w == (from as u32).to_le_bytes())));
+        if points {
+            println!("           {file} stays in the core, because other data points to it");
+            continue;
+        }
+        go.push((from, &b[at..at + t.len()]));
+        stay.splice(k..=k, [(start, &b[..at]), (to, &b[at + t.len()..])]);
+    }
+    stay.retain(|d| !d.1.is_empty());
+    (stay, go)
+}
+fn find(b: &[u8], t: &[u8]) -> Option<usize> {
+    let first = t.get(..16)?;
+    b.windows(16).enumerate().filter(|w| w.1 == first).map(|w| w.0).find(|i| b[*i..].starts_with(t))
+}
 const HEAD: &[u8] = b"\0asm\x01\0\0\0";
 /// Core and rest; `mark` tells this module from every other.
-fn cut(m: &Module, hot: &BTreeSet<&str>, mark: &str) -> (Vec<u8>, Vec<u8>) {
+fn cut(m: &Module, hot: &BTreeSet<&str>, tables: &[(String, Vec<u8>)], mark: &str) -> (Vec<u8>, Vec<u8>) {
     let all = m.types.len();
     let mut exports: Vec<(&[u8], u8, usize)> = vec![];
     let mut x = In(m.section(7), 0);
@@ -257,6 +334,7 @@ fn cut(m: &Module, hot: &BTreeSet<&str>, mark: &str) -> (Vec<u8>, Vec<u8>) {
     let stays = |f: usize| f < m.imported || entry.contains(&f) || hot.contains(path(&m.names[f]).as_str());
     let (core, rest): (Vec<usize>, Vec<usize>) = (m.imported..all).partition(|f| stays(*f));
     let cold: BTreeSet<usize> = rest.iter().copied().collect();
+    let (stay, go) = shared(m, &core, tables);
     // Functions of the rest that the core can come to, and their places in the table: old ones, and new ones at its end
     let mut place: BTreeMap<usize, usize> = m.table.iter().rev().filter(|s| cold.contains(s.1)).map(|s| (*s.1, *s.0)).collect();
     let end = m.table.last_key_value().map_or(1, |s| s.0 + 1);
@@ -297,6 +375,9 @@ fn cut(m: &Module, hot: &BTreeSet<&str>, mark: &str) -> (Vec<u8>, Vec<u8>) {
         b.extend(new);
     }
     section(&mut r, 10, &b);
+    b.clear();
+    pieces(&mut b, &go);
+    section(&mut r, 11, &b);
 
     // ---------- the core ----------
     // `quod_load` comes after the other functions of the host, and moves those of the module by one
@@ -377,6 +458,8 @@ fn cut(m: &Module, hot: &BTreeSet<&str>, mark: &str) -> (Vec<u8>, Vec<u8>) {
                     b.extend(one);
                 }
             }
+            11 => pieces(&mut b, &stay),
+            12 => u(&mut b, stay.len() as u64),
             _ => b.extend(*old),
         }
         section(&mut o, *id, &b);
@@ -388,9 +471,9 @@ fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
     let (from, whole, cuts) = match &a[..] {
         [from, whole] => (from, Some(whole), None),
-        [from, list, core, rest] => (from, None, Some((list, core, rest))),
+        [from, list, core, rest, tables @ ..] => (from, None, Some((list, core, rest, tables))),
         _ => {
-            eprintln!("quod-split all.wasm hot.txt core.wasm rest.wasm, or quod-split all.wasm whole.wasm");
+            eprintln!("quod-split all.wasm hot.txt core.wasm rest.wasm [table...], or quod-split all.wasm whole.wasm");
             std::process::exit(2);
         }
     };
@@ -405,11 +488,11 @@ fn main() {
     if let Some(whole) = whole {
         write(whole, &plain);
     }
-    if let Some((list, core, rest)) = cuts {
+    if let Some((list, core, rest, tables)) = cuts {
         assert!(m.names.iter().any(|n| !n.is_empty()), "to be cut, a module needs the names of its functions");
         let list = std::fs::read_to_string(list).expect("the list of functions");
         let mark = format!("quod-{:016x}", plain.iter().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ *b as u64).wrapping_mul(0x100_0000_01b3)));
-        let (c, r) = cut(&m, &list.lines().collect(), &mark);
+        let (c, r) = cut(&m, &list.lines().collect(), &tables.iter().map(|t| (t.clone(), std::fs::read(t).expect("a table"))).collect::<Vec<_>>(), &mark);
         write(core, &c);
         write(rest, &r);
     }
@@ -438,7 +521,7 @@ mod tests {
         section(&mut all, 10, &[3, 6, 0, 0x20, 0, 0x10, 1, 0x0b, 7, 0, 0x20, 0, 0x23, 0, 0x6a, 0x0b, 4, 0, 0x20, 0, 0x0b]);
         let m = Module::read(&all);
         assert_eq!((m.types.len(), m.table.get(&1)), (3, Some(&2)));
-        let (core, rest) = cut(&m, &BTreeSet::new(), "mark");
+        let (core, rest) = cut(&m, &BTreeSet::new(), &[], "mark");
         let (c, r) = (Module::read(&core), In(&rest, 8));
         // `quod_load` comes first now, and `twice` has a place behind the one of `lone`
         assert_eq!((c.imported, c.types.len()), (1, 4));
@@ -446,5 +529,26 @@ mod tests {
         assert_eq!(c.uses(1, 0), BTreeSet::from([2]));
         assert_eq!(c.uses(2, 0), BTreeSet::from([0]), "asks the host, then calls through the table");
         assert!(r.more() && rest.windows(4).any(|w| w == b"mark"));
+    }    /// Two tables behind each other at 1024: `answer` reads the first, and only `lone` the second.
+    #[test]
+    fn tables_go_with_those_who_read_them() {
+        let (a, b) = ([b'a'; 20], [b'b'; 20]);
+        let mut all = HEAD.to_vec();
+        section(&mut all, 1, &[1, 0x60, 1, 0x7f, 1, 0x7f]);
+        section(&mut all, 2, &[0]);
+        section(&mut all, 3, &[2, 0, 0]);
+        section(&mut all, 7, &[1, 1, b'x', 0, 0]);
+        // i32.const 1024 + 4; drop; local.get 0, and local.get 0; i32.load8_u offset=1024 + 24
+        section(&mut all, 10, &[2, 8, 0, 0x41, 0x84, 8, 0x1a, 0x20, 0, 0x0b, 8, 0, 0x20, 0, 0x2d, 0, 0x98, 8, 0x0b]);
+        let mut d = vec![];
+        pieces(&mut d, &vec![(1024, &[&a[..], &[0; 4], &b[..], &[7; 4]].concat()[..])]);
+        section(&mut all, 11, &d);
+        let m = Module::read(&all);
+        assert_eq!(m.uses(1, 2), BTreeSet::from([1048]));
+        let both = [("a".to_string(), a.to_vec()), ("b".to_string(), b.to_vec())];
+        let (stay, go) = shared(&m, &[0], &both);
+        assert_eq!(go, [(1048, &b[..])]);
+        assert_eq!(stay, [(1024, &[&a[..], &[0; 4]].concat()[..]), (1068, &[7; 4][..])]);
+        assert_eq!(shared(&m, &[0, 1], &both).1, [], "both are read by the core");
     }
 }

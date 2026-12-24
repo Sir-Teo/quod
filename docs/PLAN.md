@@ -28,22 +28,32 @@ The order follows one rule: everyday questions first, and in every early wave so
 
 ## What is there today
 
-The eight areas of wave 1 are built and joined. Counted with `cargo run -p quod-all -- score`:
+The areas of waves 1 and 2 are built and joined. Counted with `cargo run -p quod-all -- score`:
 
-| Area | Names | of these planned | Wordings | Examples |
-|---|---|---|---|---|
-| `lists` | 172 | 16 | 244 | 287 |
-| `strings` | 111 | 39 | 150 | 173 |
-| `school` | 192 | 44 | 237 | 376 |
-| `numerals` | 137 | 17 | 236 | 381 |
-| `figures` | 105 | 2 | 157 | 241 |
-| `mechanics` | 123 | 7 | 350 | 267 |
-| `clock` | 66 | 6 | 127 | 192 |
-| `body` | 55 | 2 | 64 | 107 |
+| Wave | Area | Names | of these planned | Wordings | Examples |
+|---|---|---|---|---|---|
+| 1 | `lists` | 173 | 12 | 255 | 304 |
+| 1 | `strings` | 138 | 22 | 251 | 271 |
+| 1 | `school` | 221 | 40 | 296 | 476 |
+| 1 | `numerals` | 157 | 14 | 285 | 434 |
+| 1 | `figures` | 107 | 2 | 163 | 246 |
+| 1 | `mechanics` | 129 | 1 | 391 | 302 |
+| 1 | `clock` | 88 | 2 | 161 | 249 |
+| 1 | `body` | 76 | 2 | 124 | 141 |
+| 2 | `layout` | 12 | 8 | 22 | 16 |
+| 2 | `plots` | 28 | 16 | 84 | 28 |
+| 2 | `files` | 59 | 16 | 49 | 101 |
+| 2 | `formats` | 29 | 1 | 29 | 129 |
+| 2 | `society` | 21 | 4 | 81 | 65 |
+| 2 | `home` | 61 | 3 | 197 | 147 |
+| 2 | `sky` | 51 | 5 | 143 | 81 |
+| 2 | `food` | 27 | 3 | 95 | 84 |
 
-`body` is switched off as a whole until a doctor or a nurse has read it: its questions are understood, and the answer says who has to read it first. Only the body mass index is answered, by the older reader. What is planned is understood and refused with a sentence.
+`layout` and `plots` look small because the values they add, such as `Style` and `PieChart`, are counted as kinds of things and not as names.
 
-No person has read an entry of these areas yet, so their answers count as "checked" unless the checker proved them or the kernel's own functions gave them. Reading them is the next thing that somebody can do for Quod.
+`body` is switched off as a whole until a doctor or a nurse has read it: its questions are understood, and the answer says who has to read it first. Only the body mass index is answered, by the older reader. What is planned is understood and refused with a sentence. Of wave 2 these are left: maps of the sky, stars, meteor showers and passes of satellites (`sky`); flags, crime, armed forces and forecasts (`society`); depth of field, curtains and roof tiles (`home`); losses in cooking, glycaemic index and substitutes (`food`); 16 further kinds of charts (`plots`); streams and running other programs (`files`); MATLAB files (`formats`).
+
+No person has read an entry of these areas yet, so their answers count as "checked" unless the checker proved them or the kernel's own functions gave them. Reading them is the next thing that somebody can do for Quod. Begin with `body`, then with entries where a mistake costs something: concrete, paint and electricity in `home`, nutrients in `food`, the chance to live to an age in `society`. `quod-all review NAME` lists what waits.
 
 Beside them `elements`, `graphs`, `molecules` and `planets` can compute something, with the numbers, units and shared forms that belong to the contract itself. Money, chance, statistics, countries and much of the calculus are still answered by the older readers of `quod-ask`, which become areas one after the other.
 
@@ -69,13 +79,13 @@ The table is a forecast that counts a subject as soon as its area is there. What
 
 | | Asked | Right | Refused | Not understood | Wrong |
 |---|---|---|---|---|---|
-| The twelve areas that are there, before the reader was widened | 677 | 563 (83 %) | 33 | 73 | 8 |
-| The same, after | 677 | 610 (90 %) | 23 | 43 | 1 |
-| Areas to come, before | 594 | 227 (38 %) | 61 | 302 | 4 |
-| The same, after | 594 | 232 (39 %) | 56 | 304 | 2 |
-| All, after | 1,271 | 842 (66 %) | 79 | 347 | 3 |
+| All, after wave 1 | 1,271 | 790 (62 %) | 94 | 375 | 12 |
+| All, after the reader was widened | 1,271 | 842 (66 %) | 79 | 347 | 3 |
+| All, after wave 2 | 1,271 | 911 (72 %) | 67 | 292 | 1 |
+| of these the twenty areas that are there | 860 | 762 (89 %) | 32 | 66 | 0 |
+| and those still to come | 411 | 149 (36 %) | 35 | 226 | 1 |
 
-`quod-all everyday NAME` shows the questions of one area that have no right answer, and `quod-all everyday each` every question. Whoever builds an area begins there. The rules of the reader were written with this list in sight, so it says how much of the everyday is covered, and nothing about questions that nobody thought of.
+`quod-all everyday NAME` shows the questions of one area that have no right answer, and `quod-all everyday each` every question. Whoever builds an area begins there. The rules of the reader and the areas of wave 2 were written with this list in sight, so it says how much of the everyday is covered, and nothing about questions that nobody thought of. The one that counts as wrong is "anagrams of tea": the list wants the words, and the page says how many orders of the letters there are.
 
 Of the 466 features 58 are refused on purpose, and 77 wait without a wave.
 

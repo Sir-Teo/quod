@@ -9,8 +9,9 @@ cargo build --profile web --target wasm32-unknown-unknown -p quod-wasm
 cargo build --profile web --target wasm32-unknown-unknown -p quod-notebook --lib --features host
 RUSTFLAGS= cargo build --release -p quod-split
 # What everyday questions run makes the first half. Node finds it out for this very engine; the list that is kept here
-# may be older, which costs time and never an answer
+# may be older, which costs time and never an answer. The tables behind the names of the two halves go into the second one
 HOT=scripts/hot.txt
 if command -v node > /dev/null && node scripts/hot.js target/hot.txt; then HOT=target/hot.txt; fi
-target/release/quod-split $T/quod_wasm.wasm $HOT web/core.wasm web/rest.wasm
+target/release/quod-split $T/quod_wasm.wasm $HOT web/core.wasm web/rest.wasm \
+  areas/society/src/figures.txt areas/food/src/figures.txt areas/sky/src/series.txt areas/clock/src/zones.txt
 target/release/quod-split $T/quod_notebook.wasm web/notebook.wasm

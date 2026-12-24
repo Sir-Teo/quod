@@ -22,8 +22,14 @@ pub struct Food {
     pub usda: &'static str,
     pub id: &'static str,
     pub group: u8,
-    figures: &'static str,
-    portions: &'static str,
+    line: usize,
+}
+/// Figures and portions of a food: a text of its own, because most questions only want to know whether something is a food.
+/// Not inlined, so that the page can fetch the text later than the names (crates/quod-split).
+#[inline(never)]
+fn amounts(line: usize) -> (&'static str, &'static str) {
+    static ALL: OnceLock<Vec<(&str, &str)>> = OnceLock::new();
+    ALL.get_or_init(|| include_str!("figures.txt").lines().filter_map(|l| l.split_once('|')).collect())[line]
 }
 impl Food {
     pub fn name(&self) -> &'static str {
@@ -35,21 +41,21 @@ impl Food {
             SALT => self.per_100(11).map(|x| x * 2.5 / 1000.0),
             NET => Some((self.per_100(3)? - self.per_100(4)?).max(0.0)),
             KJ => self.per_100(0).map(|x| x * 4.184),
-            _ => self.figures.split(',').nth(n)?.parse().ok(),
+            _ => amounts(self.line).0.split(',').nth(n)?.parse().ok(),
         }
     }
     /// Names and grams of household portions. A star marks what "one" of it means.
     pub fn portions(&self) -> impl Iterator<Item = (&'static str, f64)> {
-        self.portions.split(';').filter_map(|p| p.rsplit_once('=')).filter_map(|(a, g)| Some((a, g.parse().ok()?)))
+        amounts(self.line).1.split(';').filter_map(|p| p.rsplit_once('=')).filter_map(|(a, g)| Some((a, g.parse().ok()?)))
     }
 }
 
 pub fn foods() -> &'static [Food] {
     static ALL: OnceLock<Vec<Food>> = OnceLock::new();
     ALL.get_or_init(|| {
-        include_str!("foods.txt").lines().filter_map(|l| {
+        include_str!("foods.txt").lines().enumerate().filter_map(|(line, l)| {
             let mut p = l.split('|');
-            Some(Food { names: p.next()?, usda: p.next()?, id: p.next()?, group: p.next()?.parse().ok()?, figures: p.next()?, portions: p.next()? })
+            Some(Food { names: p.next()?, usda: p.next()?, id: p.next()?, group: p.next()?.parse().ok()?, line })
         }).collect()
     })
 }

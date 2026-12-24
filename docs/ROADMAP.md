@@ -35,14 +35,15 @@ They share one engine and one kind of result. Any answer of Ask opens as a noteb
 | Matrices, ODEs, optimization, FFT | very deep | the first three answered in Ask |
 | Statistics, probability, finance, dates | deep | everyday questions answered in Ask |
 | Chemistry, constants, planets, countries | very broad | a core with sources, answered in Ask |
-| 2D and 3D graphics | excellent | live in Ask; the notebook draws in 2D |
+| 2D and 3D graphics | excellent | live in Ask; the notebook draws in 2D; charts with options that are used or refused by name |
 | Notebook | excellent, paid | works in the browser and saves as one file; computes with the kernel and all areas |
 | Kernel: packed arrays, compiled functions, parallelism | good | built; everything runs on it, much of the calculus still through the older engine behind it |
 | Transforms, recurrences, hypergeometric sums | deep | basics answered in Ask |
 | Partial differential equations | good | next |
 | Graphs, geometry, mechanics | broad | first versions as areas: figures and motions solved from any parts that settle them, shortest paths |
 | Lists, strings, numerals, clock | broad | first versions as areas, asked in plain words; time zones and calendars with their edition |
-| Data import | broad | next, with wave 2 |
+| Files and formats | broad | first versions: CSV, JSON, XML, workbooks, archives, pictures and sound as values, both ways; files only with leave. MATLAB files are next |
+| Daily life: food, home, sky, society | broad in Wolfram\|Alpha | first versions as areas, with their sources |
 | Assumptions and proof export (Lean) | partial | next |
 | Images, sound, signals, control, maps | broad | later |
 | Live feeds: weather, markets, sport | licensed data | not planned; needs paid sources and a server |
@@ -57,7 +58,7 @@ The number library, the plotter, the checker, the fact packs and the notebook fo
 2. **The foundation.** One kernel that every engine is written against, before any of them is joined to it: fast exact numbers, compact expressions, packed arrays, a real evaluator, assumptions, and results that carry their conditions and evidence.
 3. **Ask**: the new engines joined behind one box. The page is there: live graphs, steps, sources, links, use without a connection. Next: more questions understood, and answers that are maps.
 4. **Notebook** with live 2D and 3D graphics, and single-file documents.
-5. **Breadth**, in eleven waves of areas: [the plan](PLAN.md) lists all 85, what each covers first and what stays out. Wave 1 is built.
+5. **Breadth**, in eleven waves of areas: [the plan](PLAN.md) lists all 85, what each covers first and what stays out. Waves 1 and 2 are built.
 6. **Depth**, area by area after that, with a published score: solved, refused, wrong.
 
 "Better than Mathematica" is a claim to be earned with that score, so it is not made anywhere yet.

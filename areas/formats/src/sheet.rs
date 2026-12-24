@@ -243,7 +243,7 @@ fn places(v: &[f64]) -> Option<i32> {
 /// 1.2 + 2.5 + 0.99 is 4.69: numbers that somebody has written with a few decimals are added as they were written. For
 /// others what each addition loses is carried along, as Neumaier does it.
 fn sum(v: &[f64]) -> f64 {
-    if let Some(d) = places(v).filter(|_| v.len() < 1 << 40) {
+    if let Some(d) = places(v).filter(|_| (v.len() as u64) < 1 << 40) {
         let n: i128 = v.iter().map(|x| (x * 10f64.powi(d)).round() as i128).sum();
         if n.unsigned_abs() < 1 << 53 {
             return n as f64 / 10f64.powi(d);
