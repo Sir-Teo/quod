@@ -358,7 +358,7 @@ pub fn look(s: &System, title: &str, call: &Expr, v: &Expr, draft: bool) -> Opti
     }
     if let Some(b) = s.reader.table.boxes(v) {
         let door = layout::Door { table: &s.reader.table, html: &|e| inside(s, e), text: &|e| match look(s, "", e, e, false) { None => piece(s, e).text, Some(Err(why)) => why, Some(Ok(c)) => c.text().trim_end().replace("\n  ", "\n").trim_start().into() } };
-        return Some(Ok(Card::new("layout", if title == "Picture" { "Layout" } else { title }, Body::Layout { html: door.html(&b), text: door.text(&b), code: call.to_string() })));
+        return Some(Ok(Card::new("layout", if title == "Picture" { "Result" } else { title }, Body::Layout { html: door.html(&b), text: door.text(&b), code: call.to_string() })));
     }
     drawing(s, title, call, v).map(Ok)
 }
