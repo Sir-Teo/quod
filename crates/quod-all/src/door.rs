@@ -108,11 +108,23 @@ pub fn functions(s: &System) -> Vec<[String; 3]> {
 pub fn is_area(name: &str) -> bool {
     crate::AREAS.iter().any(|a| a.entries.iter().any(|e| e.signature().split('[').next() == Some(name)))
 }
+/// Areas have no clock. What day it is, and the time in UTC, are values with a name in the session that answers.
+fn dated(mut k: Kernel, cx: &Context) -> Kernel {
+    let mut set = |name: &str, v: Vec<i64>| _ = k.answer(&Expr::call("Set", vec![Expr::sym(name), Expr::call("DateObject", vec![Expr::ints(v)])]), page::limits(100_000));
+    if let Some((y, m, d)) = cx.today {
+        set("$Today", vec![y as i64, m as i64, d as i64]);
+    }
+    if let Some(t) = cx.now {
+        let ((y, m, d), t) = (quod_ask::utc_day(t.div_euclid(86400)), t.rem_euclid(86400));
+        set("$Now", vec![y as i64, m as i64, d as i64, t / 3600, t / 60 % 60, t % 60]);
+    }
+    k
+}
 fn asked(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Asked, By) {
     // In front of a question these name one of the older readers
     let named = ["maths:", "math:", "facts:", "everyday:"].iter().any(|n| text.trim_start().to_lowercase().starts_with(n));
     let units = quod_area::unit::arguments(text, &is_area, &|_| false);
-    let mine = if named || text.contains('\n') || text.len() > 400 { None } else { Some(s.ask(units.as_deref().unwrap_or(text))).filter(|p| !p.answers.is_empty()) };
+    let mine = if named || text.contains('\n') || text.len() > 400 { None } else { Some(page::ask(&s.reader, &mut dated(s.kernel(), cx), units.as_deref().unwrap_or(text))).filter(|p| !p.answers.is_empty()) };
     let Some(p) = mine else { return (quod_ask::open(text, cx, brain), By::Before) };
     let leads = p.answers.first().map_or(["", ""], |a| [owner(s, &a.reading), a.reading.form.map_or("", |k| s.reader.table.forms[k].name)]);
     // Nobody else knows numbers with an error: "2.30 +- 0.05" was a sum there
@@ -292,7 +304,8 @@ fn show(s: &System, p: &page::Page) -> Page {
             let lines = if v.is_list() && !v.is_empty() && v.len() <= 200 && !v.args().iter().any(Expr::is_list) && v.args().iter().any(|x| x.args_of("Entity").is_some()) { v.args().iter().map(|x| piece(s, x)).collect() } else { vec![piece(s, v)] };
             // Everything that follows from a formula, one line each
             let rules = v.is_list() && !v.is_empty() && v.args().iter().all(|x| x.args_of("Rule").is_some_and(|r| r[0].as_str().is_some()));
-            let lines = if rules { v.args().iter().map(|x| Piece::from(format!("{} = {}", x.args()[0].as_str().unwrap_or(""), beside(s, &x.args()[1]).text))).collect() } else { lines };
+            let value = |e: &Expr| e.as_str().map_or_else(|| beside(s, e).text, String::from);
+            let lines = if rules { v.args().iter().map(|x| Piece::from(format!("{} = {}", x.args()[0].as_str().unwrap_or(""), value(&x.args()[1])))).collect() } else { lines };
             let conditions = rec.conditions().iter().map(|c| condition(&c.pred)).collect();
             let title = if p.answers.len() > 1 && !a.label.is_empty() { a.label.clone() } else { "Result".into() };
             out.answer = Some(Answer { title, lines, value: Some(v.clone()), decimal, unit: None, grade: Grade::of(rec.grade()), reason: reason(rec).into(), conditions });

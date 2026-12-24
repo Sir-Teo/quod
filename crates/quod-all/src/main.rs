@@ -11,7 +11,7 @@ fn main() {
     match a.first().map(String::as_str) {
         Some("ask") => rest().for_each(|q| println!("{}", s.ask(q).text(&s.reader))),
         Some("page") => {
-            let (cx, mut brain) = (quod_ask::Context::of_locale("en-GB", Some((2026, 12, 31))), s.kernel());
+            let (cx, mut brain) = (quod_ask::Context { now: Some(1_798_718_400), ..quod_ask::Context::of_locale("en-GB", Some((2026, 12, 31))) }, s.kernel());
             rest().for_each(|q| { let (a, by) = quod_all::door::open(&s, q, &cx, &mut brain); let p = a.finish(&mut brain); println!("{by:?}\n{}", if std::env::var_os("JSON").is_some() { p.json() } else { p.text() }) })
         }
         Some("eval") => { let mut k = s.kernel(); rest().for_each(|q| match k.input(q) { Ok(r) => println!("{}   [{:?}]", r.show(), r.grade()), Err(m) => println!("{m}") }) }

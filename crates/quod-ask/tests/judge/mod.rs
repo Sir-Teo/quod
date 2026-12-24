@@ -209,7 +209,7 @@ fn run(c: &Case) -> Result<bool, String> {
     let thread = std::thread::Builder::new().stack_size(1 << 29).spawn(move || {
         let _ = own.send(Busy::start());
         let mut en = brain();
-        let cx = Context { today: Some((2026, 12, 23)), day_first: false };
+        let cx = Context { today: Some((2026, 12, 23)), ..Context::default() };
         let mut last = None;
         for q in question.split(" ;;; ") {
             last = Some(ask(q, &cx, &mut en));

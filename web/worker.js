@@ -21,6 +21,8 @@ function call(name, text, arg) {
   const n = new DataView(wasm.memory.buffer).getUint32(r, true);
   return JSON.parse(dec.decode(new Uint8Array(wasm.memory.buffer, r + 4, n)));
 }
+/** Who asks: the date, the language, and the time for a question about other places. */
+const head = (today, locale) => `${today} ${locale} ${Math.floor(Date.now() / 1000)}`;
 const failed = (id, e) => postMessage({ id, crash: String(e && e.message || e), missing: e instanceof Missing, wait: e instanceof Missing && !rest });
 // The cards of a page follow one by one. In between, a new question can take over.
 let asked = 0;
@@ -39,13 +41,13 @@ const KINDS = {
     asked = id;
     wasm.quod_reset();
     const t = performance.now();
-    const out = call('quod_ask', `${today} ${locale}\n${text}`);
+    const out = call('quod_ask', `${head(today, locale)}\n${text}`);
     postMessage({ id, out, ms: performance.now() - t });
     if (out.more) setTimeout(cards, 0, id);
   },
   /** How the text would be read, while it is typed. What would take long to settle is read as a formula, without computing. */
   reading({ id, text, today, locale }) {
-    const { reading } = call('quod_ask_reading', `${today} ${locale}\n${text}`);
+    const { reading } = call('quod_ask_reading', `${head(today, locale)}\n${text}`);
     const p = reading ? null : call('quod_preview', text);
     postMessage({ id, reading, formula: p && p.ok ? p.reading : null });
   },

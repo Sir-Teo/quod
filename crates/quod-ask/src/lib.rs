@@ -58,25 +58,34 @@ pub struct Context {
     pub today: Option<(i32, u8, u8)>,
     /// 12/3/2024 is the 12th of March, not December 3rd
     pub day_first: bool,
+    /// seconds since 1970, for the time at another place
+    pub now: Option<i64>,
 }
 impl Context {
     /// From a language tag such as en-GB. Only the date order depends on it.
     pub fn of_locale(tag: &str, today: Option<(i32, u8, u8)>) -> Context {
         let tag = tag.to_ascii_lowercase().replace('_', "-");
         let tag = tag.split('.').next().unwrap_or("");
-        Context { today, day_first: !matches!(tag, "" | "c" | "posix" | "en") && !tag.ends_with("-us") && !tag.ends_with("-ph") }
+        Context { today, now: None, day_first: !matches!(tag, "" | "c" | "posix" | "en") && !tag.ends_with("-us") && !tag.ends_with("-ph") }
     }
 }
-/// The day in UTC, from days since 1970 with years that start in March. For a program that can ask nobody where it is.
+/// Seconds since 1970.
+pub fn utc_now() -> Option<i64> {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok().map(|t| t.as_secs() as i64)
+}
+/// The day in UTC, for a program that can ask nobody where it is.
 pub fn utc_today() -> Option<(i32, u8, u8)> {
-    let s = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok()?.as_secs();
-    let z = (s / 86400) as i64 + 719_468;
+    utc_now().map(|s| utc_day(s.div_euclid(86400)))
+}
+/// From days since 1970, with years that start in March.
+pub fn utc_day(days: i64) -> (i32, u8, u8) {
+    let z = days + 719_468;
     let (era, doe) = (z.div_euclid(146_097), z.rem_euclid(146_097));
     let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146_096) / 365;
     let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
     let mp = (5 * doy + 2) / 153;
     let (d, m) = (doy - (153 * mp + 2) / 5 + 1, if mp < 10 { mp + 3 } else { mp - 9 });
-    Some(((yoe + era * 400 + (m <= 2) as i64) as i32, m as u8, d as u8))
+    ((yoe + era * 400 + (m <= 2) as i64) as i32, m as u8, d as u8)
 }
 /// A formula in school notation.
 pub fn formula(text: &str) -> Option<quod_expr::Expr> {

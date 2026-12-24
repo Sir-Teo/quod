@@ -241,6 +241,10 @@ impl Table {
             let area = areas.iter().find(|a| a.name == f.area).map_or("", |a| a.expert);
             f.off = if f.entry.expert.is_empty() { area } else { f.entry.expert };
             if !f.off.is_empty() {
+                // The words of a formula are the names of its result, which only a formula that answers can read
+                if matches!(f.does, Does::Relation(_) | Does::System(_)) {
+                    f.phrases.clear();
+                }
                 f.does = Does::Planned;
             }
         }
