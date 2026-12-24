@@ -336,13 +336,14 @@ pub struct KindDef {
     pub also: &'static [&'static str],
     pub becomes: &'static [(&'static str, &'static str)],
     pub short: Option<fn(&Expr) -> String>,
+    pub said: Option<fn(&Expr) -> String>,
     pub unit: &'static str,
     pub words: &'static str,
     pub formed: Option<fn(&Expr) -> bool>,
     pub least: &'static str,
 }
 #[doc(hidden)]
-pub const KIND: KindDef = KindDef { is: None, read: None, make: None, samples: &[], also: &[], becomes: &[], short: None, unit: "", words: "", formed: None, least: "" };
+pub const KIND: KindDef = KindDef { is: None, read: None, make: None, samples: &[], also: &[], becomes: &[], short: None, said: None, unit: "", words: "", formed: None, least: "" };
 
 /// What calculus and plots want to know about a function of numbers.
 #[derive(Clone, Copy)]
@@ -549,6 +550,8 @@ impl Entry {
         becomes: &'static [(&'static str, &'static str)] = id,
         /// One line instead of a value too large to print.
         short: fn(&Expr) -> String = Some,
+        /// How the page says back in its reading of a question what stood in a place of this kind: (1, 2), and not {1, 2}.
+        said: fn(&Expr) -> String = Some,
         /// Are the parts of such a call what they should be? What is typed or comes out of a file may be anything.
         formed: fn(&Expr) -> bool = Some,
         /// On a measure: no such quantity is below this many of its unit. Given and solved values are held against it.

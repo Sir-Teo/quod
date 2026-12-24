@@ -175,6 +175,10 @@ fn area(s: &System, r: &quod_host::read::Reading) -> &'static str {
     s.reader.table.areas.iter().find(|a| a.name == name).map_or("", |a| a.title)
 }
 pub fn picture(s: &System, title: &str, call: &Expr, v: &Expr) -> Option<Card> {
+    // A graph of formulas is drawn by the library for graphs, as those of the older readers are
+    if let Some([e]) = v.args_of("Hold").filter(|e| e[0].head_name() == Some("Plot") || e[0].head_name() == Some("ContourPlot")) {
+        return quod_ask::graph(title, e);
+    }
     let svg = quod_host::draw::svg(v, WIDTH, &|e| s.reader.table.say(e))?;
     let handles = v.args()[2].len();
     // The shapes are in the markup already. What dragging needs is the rest, and the call that drew it.
@@ -228,6 +232,8 @@ fn beside(s: &System, v: &Expr) -> Piece {
     let (exact, about) = (s.reader.table.say(v), k.answer(&Expr::call("N", vec![v.clone()]), page::limits(10_000_000)));
     let short = |e: &Expr| s.reader.table.say(&rounded(e, 5));
     match about.value() {
+        // Only a number has a decimal; x^2 + 3 with a point behind the 3 says nothing new, and neither does {0., 0.5, 1.}
+        _ if !v.variables().is_empty() || v.is_list() && v.args().iter().all(|e| e.as_rat().is_some()) => exact.into(),
         Ok(a) if !a.any(&mut |t| t.as_real().is_some()) || v.any(&mut |t| t.as_real().is_some()) => short(v).into(),
         Ok(a) if exact.chars().count() > 24 => format!("≈ {}", short(a)).into(),
         Ok(a) if v.any(&mut |t| t.is_sym("Pi") || matches!(t.head_name(), Some("Power" | "Sqrt"))) => format!("{exact} ≈ {}", short(a)).into(),

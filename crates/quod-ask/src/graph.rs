@@ -28,8 +28,14 @@ pub fn scene(e: &Expr) -> Result<Scene, String> {
             let r = |v: &Expr| Expr::list(vec![v.clone(), i(-far), i(far)]);
             draw(&Expr::call("ContourPlot", vec![eqs.clone(), r(x), r(y)]), &Request::default())
         }
+        // Without a window: where something happens
+        (Some("Plot"), [f, x]) if x.as_sym().is_some() => of_function(f, x).ok_or("There is nothing to draw".into()),
         _ => draw(e, &Request::default()),
     }
+}
+/// A card with this graph, for the areas: they say what is to be drawn, `Plot[f, x]` or with a window, and draw nothing.
+pub fn card(title: &str, e: &Expr) -> Option<Card> {
+    scene(e).ok().map(|s| Card::new("plot", title, Body::Plot(Box::new(s))))
 }
 /// A page that is a picture.
 pub fn picture(e: &Expr, read_as: String) -> Result<Found, String> {

@@ -875,7 +875,8 @@ impl Reader {
             return self.table.say(e);
         };
         // The optional part stays: it names what was assumed
-        wording(p, &f.params, &|k| e.args().get(f.prefix.len() + k).map_or(String::new(), |a| self.echo(a)))
+        let part = |k: usize, a: &Expr| match self.table.kinds[f.params[k].kind].def.said { Some(said) if self.table.fit(a, f.params[k].kind) == Fit::Yes => said(a), _ => self.echo(a) };
+        wording(p, &f.params, &|k| e.args().get(f.prefix.len() + k).map_or(String::new(), |a| part(k, a)))
     }
     /// The one place of a phrase that did not get what it needs, as a sentence.
     pub fn misfit(&self, raw: &str) -> Option<String> {

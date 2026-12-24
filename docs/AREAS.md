@@ -108,6 +108,10 @@ There is no clock, no network, no file and no state between calls.
 
 **Quantities** can be added, multiplied, raised to powers, compared, sorted and averaged like numbers, with exact factors. **Measured values** are `Around[value, error]`. Each remembers what it was measured from, so that `x - x` is 0 and not 0 ± 0.14.
 
+**Cards of a function** know what it was asked with: in `.cards(&[("Graph", "CurveView[f, x]")])` the names of the parameters stand for the arguments, and `#` for the result. A graph of formulas is the value `Hold[Plot[f, {x, a, b}]]`, `Hold[Plot[f, x]]` for a window where something happens, or `Hold[ContourPlot[...]]`: the library for graphs draws it, and people can move and enlarge it.
+
+**How a kind is said back**: the page repeats what it understood, and a point that is kept as `{1, 2}` should be repeated as `(1, 2)`. A kind says how with `.said(fn(&Expr) -> String)`; without it the value is printed as it is.
+
 **Pictures** are made with `draw::Picture` and its named colours. They are data, with a sentence for people who cannot see them. A place that can be pulled is a `handle`: a point, the line, path or plane it can move on, and what changes in the call. Pulling it computes the call again and draws the new picture; the page does nothing on its own.
 
 **What an answer rests on** (`Basis`): `Exact` only for exact arithmetic, never with a machine number on the way; `Certified` for computed bounds; `Machine`, `Sampled`, `Sourced`. "Proved" cannot be claimed: only the checker gives it, for a `Claim::Whole`, which says what makes any answer right.
