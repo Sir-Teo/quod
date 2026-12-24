@@ -51,8 +51,8 @@ fn female(e: &Expr) -> bool {
 }
 pub fn read_sex(t: &str) -> Option<Expr> {
     match fold(t.trim()).as_str() {
-        "male" | "man" | "men" | "boy" | "m" | "males" => Some(Expr::str("male")),
-        "female" | "woman" | "women" | "girl" | "f" | "females" => Some(Expr::str("female")),
+        "male" | "man" | "men" | "boy" | "son" | "m" | "males" => Some(Expr::str("male")),
+        "female" | "woman" | "women" | "girl" | "daughter" | "f" | "females" => Some(Expr::str("female")),
         _ => None,
     }
 }
@@ -69,8 +69,16 @@ const ADULTS: &str = "For adults who are not pregnant. It cannot tell muscles fr
 // ---------- size and weight ----------
 
 pub fn mass_class(cx: &mut Cx, a: &[Expr]) -> R {
-    paper(cx, "World Health Organization, Technical Report 894 (2000)");
     let x = plain(cx, &a[0])?;
+    class_of(cx, x)
+}
+/// From the index before it is rounded: 24.97 is shown as 25.0, and it is no overweight.
+pub fn class_of_body(cx: &mut Cx, a: &[Expr]) -> R {
+    let x = index(cx, a)?;
+    class_of(cx, x)
+}
+fn class_of(cx: &mut Cx, x: f64) -> R {
+    paper(cx, "World Health Organization, Technical Report 894 (2000)");
     let x = within(cx, x, [8, 120], "an index", "")?;
     cx.note(ADULTS);
     cx.note("For people from Asia the World Health Organization names lower limits for action, 23 and 27.5");
@@ -90,15 +98,28 @@ pub fn healthy_mass(cx: &mut Cx, a: &[Expr]) -> R {
     let cm = read(cx, &a[0], "cm")?;
     let m = within(cx, cm, [140, 220], "adults with a height", " cm")? / 100.0;
     cx.note(ADULTS);
+    cx.note("The class of the World Health Organization ends below an index of 25: the upper weight is where overweight begins");
     done(Expr::list(vec![rule("from", quantity(18.5 * m * m, 1, "kg")), rule("to", quantity(25.0 * m * m, 1, "kg"))]))
 }
-pub fn mass_index(cx: &mut Cx, a: &[Expr]) -> R {
+fn index(cx: &mut Cx, a: &[Expr]) -> R<f64> {
     let (kg, cm) = (read(cx, &a[0], "kg")?, read(cx, &a[1], "cm")?);
     let x = if cm > 0.0 { kg / (cm * cm) * 1e4 } else { 0.0 };
-    if !(8.0..=120.0).contains(&x) {
-        return cx.refuse(No::Input, if x < 8.0 { "No adult lives with such a small index. Look whether the weight and the height are right" } else { "No adult lives with such a large index. Look whether the weight and the height are right" });
+    if (8.0..=120.0).contains(&x) {
+        return Ok(x);
     }
+    // No other formula may answer this either
+    cx.refuse(No::Undefined, if x < 8.0 { "No adult lives with such a small index. Look whether the weight and the height are right" } else { "No adult lives with such a large index. Look whether the weight and the height are right" })
+}
+pub fn mass_index(cx: &mut Cx, a: &[Expr]) -> R {
+    let x = index(cx, a)?;
     cx.note("Rounded to one place. For adults: it cannot tell muscles from fat");
+    done(round(x, 1))
+}
+/// With an age: the classes are those of adults.
+pub fn index_at_age(cx: &mut Cx, a: &[Expr]) -> R {
+    let (x, age) = (index(cx, a)?, plain(cx, &a[2])?);
+    let age = within(cx, age, [2, 110], "people of an age", " years")?;
+    cx.note(if age < 20.0 { "The classes of adults, such as 25 for overweight, do not hold for children and teenagers. For them the index is compared with a growth chart for age and sex" } else { "Rounded to one place. It cannot tell muscles from fat" });
     done(round(x, 1))
 }
 pub const SURFACE: &str = "Du Bois and Du Bois, Arch Intern Med 17 (1916) 863; Mosteller, N Engl J Med 317 (1987) 1098";
@@ -126,7 +147,7 @@ fn fat(cx: &mut Cx, x: f64, by: &str) -> R {
         return cx.refuse(No::Unsupported, "The formula does not fit these figures. Look whether they are all right");
     }
     cx.note(say!("An estimate for adults by {by}. For one person it can be off by 4 percent of the weight and more", by));
-    done(round(x / 100.0, 3))
+    done(quantity(x, 1, "%"))
 }
 pub const FAT_NAVY: &str = "Hodgdon and Beckett, Naval Health Research Center, reports 84-11 and 84-29 (1984)";
 pub fn fat_navy(cx: &mut Cx, a: &[Expr]) -> R {
@@ -194,7 +215,55 @@ pub const WATER: &str = "EFSA Journal 8 (2010) 1459";
 pub fn water(cx: &mut Cx, a: &[Expr]) -> R {
     paper(cx, WATER);
     cx.note("What the European Food Safety Authority (2010) calls adequate for adults, with the water in food, which is about a fifth. Heat, sport, fever, pregnancy and nursing need more; some illnesses of heart and kidneys less");
-    done(quantity(if female(&a[0]) { 2.0 } else { 2.5 }, 1, "L"))
+    let all = if female(&a[0]) { 2.0 } else { 2.5 };
+    done(Expr::list(vec![rule("with the water in food", quantity(all, 1, "L")), rule("from drinks, about", quantity(all * 0.8, 1, "L"))]))
+}
+/// `145/95` is two pressures and no fraction.
+pub fn read_pair(t: &str) -> Option<Expr> {
+    let v: Vec<i64> = t.trim().split('/').map(|p| p.trim().parse().ok().filter(|n| (20..=300).contains(n))).collect::<Option<_>>()?;
+    (v.len() == 2).then(|| Expr::ints(v))
+}
+pub fn is_pair(e: &Expr) -> bool {
+    e.is_list() && e.len() == 2 && (0..2).all(|k| e.at(k).is_some_and(|x| number(&x).is_some()))
+}
+pub fn pressure_pair(cx: &mut Cx, a: &[Expr]) -> R {
+    pressure_class(cx, &[a[0].at(0).unwrap_or(Expr::from(0)), a[0].at(1).unwrap_or(Expr::from(0))])
+}
+/// `5'9`, `170`, `1.75`: a height as people say it, without a unit
+pub fn read_height(t: &str) -> Option<Expr> {
+    let t = t.trim().trim_end_matches('"').trim_end_matches("''").replace('\u{2019}', "'").replace('\u{2032}', "'");
+    if let Some((f, i)) = t.split_once('\'') {
+        let (f, i) = (f.trim().parse::<i64>().ok()?, if i.trim().is_empty() { 0 } else { i.trim().parse::<i64>().ok()? });
+        return ((3..=8).contains(&f) && (0..12).contains(&i)).then(|| Expr::call("Quantity", vec![Expr::from(12 * f + i), Expr::str("in")]));
+    }
+    let n = quod_area::unit::exact(&t)?;
+    let unit = match number(&n)? { x if (100.0..=230.0).contains(&x) => "cm", x if (1.0..=2.3).contains(&x) => "m", _ => return None };
+    Some(Expr::call("Quantity", vec![n, Expr::str(unit)]))
+}
+pub fn is_height(e: &Expr) -> bool {
+    matches!(e.args_of("Quantity"), Some([_, u]) if matches!(u.as_str(), Some("in" | "cm" | "m")))
+}
+/// `0.8 permille`, `0.8 g/kg`
+pub fn read_level(t: &str) -> Option<Expr> {
+    let t = t.trim().to_lowercase();
+    let n = ["permille", "per mille", "promille", "\u{2030}", "g/kg"].iter().find_map(|u| t.strip_suffix(u))?;
+    quod_area::unit::exact(n.trim()).map(|n| Expr::call("Quantity", vec![n, Expr::str("g/kg")]))
+}
+pub fn is_level(e: &Expr) -> bool {
+    matches!(e.args_of("Quantity"), Some([_, u]) if u.as_str() == Some("g/kg"))
+}
+pub const FEVER: &str = "NHS and CDC: fever begins at 38 \u{b0}C, which is 100.4 \u{b0}F; ICD-10 for hypothermia";
+pub fn fever(cx: &mut Cx, a: &[Expr]) -> R {
+    paper(cx, FEVER);
+    let v = read(cx, &a[0], "degC")?;
+    if !(20.0..=45.0).contains(&v) {
+        return cx.refuse(No::Input, "This is no temperature of a living body");
+    }
+    cx.note("It depends on where it is measured: under the arm it is about half a degree lower than inside. For babies under three months 38 \u{b0}C is a reason to see a doctor at once");
+    if !(35.0..40.0).contains(&v) {
+        cx.note("Such a temperature is a reason to see a doctor soon");
+    }
+    done(Expr::str(match v { v if v < 35.0 => "too low, hypothermia", v if v < 37.5 => "no fever", v if v < 38.0 => "slightly raised, no fever yet", v if v < 40.0 => "fever", _ => "high fever" }))
 }
 
 // ---------- heart and training ----------
@@ -224,6 +293,17 @@ pub fn zones(cx: &mut Cx, a: &[Expr]) -> R {
     };
     done(Expr::list(v.map(|(n, x)| rule(n, at(x))).to_vec()))
 }
+pub fn training(cx: &mut Cx, a: &[Expr]) -> R {
+    paper(cx, ZONES);
+    let (part, age, rest) = (plain(cx, &a[0])?, plain(cx, &a[1])?, plain(cx, &a[2])?);
+    let max = 220.0 - within(cx, age, [18, 90], "adults of an age", " years")?;
+    let rest = within(cx, rest, [30, 110], "a pulse at rest", " beats per minute")?;
+    if !(0.3..=1.0).contains(&part) {
+        return cx.refuse(No::Input, "The part of the heart rate reserve lies from 30 to 100 percent");
+    }
+    cx.note("By Karvonen, with 220 minus age for the highest pulse: the part is taken of what lies between the pulse at rest and the highest one. The same part of the highest pulse alone is a smaller number");
+    done(quantity(rest + part * (max - rest), 0, "1/min"))
+}
 pub const ONE_REP: &str = "Epley (1985); Brzycki, JOPERD 64 (1993) 88";
 pub fn one_rep(cx: &mut Cx, a: &[Expr]) -> R {
     paper(cx, ONE_REP);
@@ -243,7 +323,7 @@ pub fn pressure_class(cx: &mut Cx, a: &[Expr]) -> R {
     paper(cx, PRESSURE_CLASS);
     let (s, d) = (plain(cx, &a[0])?, plain(cx, &a[1])?);
     if !(50.0..=300.0).contains(&s) || !(20.0..=200.0).contains(&d) || d >= s {
-        return cx.refuse(No::Input, "These are no two values of a blood pressure in mmHg, such as 120 over 80");
+        return cx.refuse(No::Undefined, if d > s { "The larger value comes first, such as 120 over 80 in mmHg. Look whether the two are swapped" } else { "These are no two values of a blood pressure in mmHg, such as 120 over 80" });
     }
     let class = |v: &[f64], x: f64| v.iter().filter(|l| x >= **l).count();
     let europe = class(&[120.0, 130.0, 140.0, 160.0, 180.0], s).max(class(&[80.0, 85.0, 90.0, 100.0, 110.0], d));
@@ -255,6 +335,11 @@ pub fn pressure_class(cx: &mut Cx, a: &[Expr]) -> R {
     let mut e = ["optimal", "normal", "high normal", "hypertension grade 1", "hypertension grade 2", "hypertension grade 3"][europe].to_string();
     if s >= 140.0 && d < 90.0 {
         e.push_str(", isolated systolic");
+    }
+    if europe < 2 && (s < 90.0 || d < 60.0) {
+        // Neither guideline has a class for it, and "optimal" it is not
+        cx.note("Below 90 over 60 is often called low. That is nothing bad for somebody who feels well; with dizziness, fainting or cold skin it needs a doctor");
+        return done(Expr::str("low, below the classes"));
     }
     done(Expr::list(vec![rule("European (ESH 2023)", Expr::str(e)), rule("American (ACC/AHA 2017)", Expr::str(["normal", "elevated", "hypertension stage 1", "hypertension stage 2"][america]))]))
 }
@@ -284,12 +369,12 @@ pub fn blood_alcohol(cx: &mut Cx, a: &[Expr]) -> R {
     if g < 0.0 || h < 0.0 {
         return cx.refuse(No::Input, "Neither the alcohol nor the time can be negative");
     }
-    // Widmark's factors with their spread, and what is lost in an hour
+    // The range is rounded outwards. Widmark's factors with their spread, and what is lost in an hour
     let [low, high] = if female(&a[2]) { [0.49, 0.60] } else { [0.59, 0.77] };
     let at = |r: f64, b: f64| (g / (kg * r) - b * h).max(0.0);
     cx.note("In grams of alcohol for a kilogram of blood. A rough estimate by Widmark: food, drinks taken slowly, medicines and habit change it");
     cx.note("Nobody can take from this that they may drive");
-    done(Expr::list(vec![rule("from", quantity(at(high, 0.2), 1, "g/kg")), rule("to", quantity(at(low, 0.1), 1, "g/kg"))]))
+    done(Expr::list(vec![rule("from", quantity((at(high, 0.2) * 10.0).floor() / 10.0, 1, "g/kg")), rule("to", quantity((at(low, 0.1) * 10.0).ceil() / 10.0, 1, "g/kg"))]))
 }
 pub const SOBER: &str = "Jones, Forensic Sci Int 200 (2010) 1";
 pub fn sober(cx: &mut Cx, a: &[Expr]) -> R {
@@ -331,14 +416,29 @@ pub fn lab(cx: &mut Cx, a: &[Expr]) -> R {
     let v = cx.value(&Expr::call("ConvertTo", vec![quantity(x * 1e6, 0, from), Expr::str(&*to)]))?;
     let Some(x) = v.args_of("Quantity").and_then(|q| number(&q[0])).map(|x| x / 1e6) else { return cx.refuse(No::Input, say!("{to} is no unit for a concentration", to)) };
     cx.note(say!("With {m} g in a mole. This only changes the unit, it judges nothing", m = format!("{m}")));
+    if m == 60.056 {
+        cx.note("This is urea. Laboratories in the United States give the nitrogen in it (BUN): in mg/dL that number is 2.14 times smaller");
+    }
     // Four figures
     let places = (3 - x.abs().max(1e-6).log10().floor() as i32).clamp(0, 9);
     done(quantity(x, places as u32, &to))
 }
+/// 7 and 7 %, which is 0.07, are the same value of HbA1c.
+fn percent(cx: &mut Cx, e: &Expr) -> R<f64> {
+    let x = plain(cx, e)?;
+    Ok(if x < 1.0 { 100.0 * x } else { x })
+}
+pub fn hba1c(cx: &mut Cx, a: &[Expr]) -> R {
+    paper(cx, HBA1C);
+    let x = percent(cx, &a[0])?;
+    let x = within(cx, x, [3, 20], "a value of HbA1c in percent", "")?;
+    done(round(10.93 * x - 23.5, 0))
+}
+pub const HBA1C: &str = "Hoelzel and others, Clin Chem 50 (2004) 166";
 pub const MEAN_GLUCOSE: &str = "Nathan and others, Diabetes Care 31 (2008) 1473";
 pub fn mean_glucose(cx: &mut Cx, a: &[Expr]) -> R {
     paper(cx, MEAN_GLUCOSE);
-    let x = plain(cx, &a[0])?;
+    let x = percent(cx, &a[0])?;
     let x = within(cx, x, [4, 16], "a value of HbA1c in percent", "")?;
     cx.note("The mean of about three months by the study ADAG (Nathan and others, 2008). In most people it lies within 15 percent");
     done(Expr::list(vec![rule("mg/dL", round(28.7 * x - 46.7, 0)), rule("mmol/L", round(1.59 * x - 2.59, 1))]))

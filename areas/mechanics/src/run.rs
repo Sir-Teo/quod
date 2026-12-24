@@ -104,3 +104,146 @@ pub fn inertia(cx: &mut Cx, a: &[Expr]) -> R {
     let v = cx.value(&call("Times", vec![Expr::frac(*p, *q), m, call("Power", vec![r, Expr::from(2)])]))?;
     Ok(Out::Done(quantity(v, "kg*m^2")))
 }
+
+// ---------- on other worlds ----------
+
+/// Names, mass in units of 10^24 kg, mean radius in km and gravity at the surface in m/s^2. Planets by NASA/JPL (gravity at
+/// the equator, without the turning); Moon, Sun and Pluto by the NASA Planetary Fact Sheet, December 2026.
+const WORLDS: &[(&str, &str, &str, &str)] = &[
+    ("moon|earth's moon", "0.07346", "1737.4", "1.62"), ("mercury", "0.330103", "2439.4", "3.70"), ("venus", "4.86731", "6051.8", "8.87"), ("earth", "5.97217", "6371.0084", "9.80665"), ("mars", "0.641691", "3389.5", "3.71"),
+    ("jupiter", "1898.125", "69911", "24.79"), ("saturn", "568.317", "58232", "10.44"), ("uranus", "86.8099", "25362", "8.87"), ("neptune", "102.4092", "24622", "11.15"), ("pluto", "0.01303", "1188", "0.62"), ("sun", "1988400", "695700", "274"),
+];
+fn world(t: &str) -> Option<&'static (&'static str, &'static str, &'static str, &'static str)> {
+    let t = fold(t);
+    let t = t.trim();
+    let t = t.strip_prefix("the ").or(t.strip_prefix("planet ")).unwrap_or(t);
+    WORLDS.iter().find(|w| w.0.split('|').any(|n| n == t))
+}
+pub fn is_world(e: &Expr) -> bool {
+    e.as_str().is_some_and(|t| world(t).is_some())
+}
+pub fn read_world(t: &str) -> Option<Expr> {
+    world(t).and_then(|w| w.0.split('|').next()).map(Expr::str)
+}
+fn number(t: &str) -> Expr {
+    unit::exact(t).unwrap_or(Expr::from(0))
+}
+/// Its gravity, and a sentence that says how good it is.
+fn gravity(cx: &mut Cx, e: &Expr) -> R<Expr> {
+    let Some(w) = e.as_str().and_then(world) else { return cx.refuse(No::Input, "This is one of the Sun, the Moon, the eight planets and Pluto") };
+    let name = w.0.split('|').next().unwrap_or("");
+    cx.note(match name {
+        "earth" => "Standard gravity, 9.80665 m/s\u{b2}".into(),
+        "sun" | "jupiter" | "saturn" | "uranus" | "neptune" => say!("There is no ground on this body: it is meant where its gas is seen, and the gravity there is {g} m/s\u{b2}", g = w.3),
+        _ => say!("The gravity there is {g} m/s\u{b2}", g = w.3),
+    });
+    Ok(number(w.3))
+}
+/// Gravity on other worlds is known to three digits, and so is what follows from it.
+fn three(cx: &mut Cx, v: Expr) -> R<Expr> {
+    let v = cx.value(&v)?;
+    let x = cx.value(&call("N", vec![v.clone()]))?.as_real().filter(|x| x.is_finite() && *x > 0.0);
+    let Some(x) = x else { return Ok(v) };
+    let digits = 2 - x.log10().floor() as i32;
+    let n = (x * 10f64.powi(digits)).round() as i64;
+    cx.value(&call("Times", vec![Expr::from(n), call("Power", vec![Expr::from(10), Expr::from(-digits as i64)])]))
+}
+fn rule(name: &str, v: Expr) -> Expr {
+    call("Rule", vec![Expr::str(name), v])
+}
+pub fn weight_on(cx: &mut Cx, a: &[Expr]) -> R {
+    let Some((m, _)) = unit::base(&a[0]) else { return cx.refuse(No::Input, "This needs a mass, such as 70 kg") };
+    let g = gravity(cx, &a[1])?;
+    cx.note("The mass is the same everywhere. What changes is the weight, and with it what a bathroom scale shows");
+    let n = call("Times", vec![m, g]);
+    let shown = three(cx, call("Times", vec![n.clone(), Expr::frac(100_000, 980_665)]))?;
+    let n = three(cx, n)?;
+    Ok(Out::Done(Expr::list(vec![rule("weight", quantity(n, "N")), rule("a scale from the Earth shows", quantity(shown, "kg"))])))
+}
+pub fn escape(cx: &mut Cx, a: &[Expr]) -> R {
+    let Some(w) = a[0].as_str().and_then(world) else { return cx.refuse(No::Input, "This is one of the Sun, the Moon, the eight planets and Pluto") };
+    cx.note("From the surface at the mean radius, straight up and without air. The constant of gravitation is 6.67430e-11 m\u{b3}/(kg s\u{b2})");
+    // sqrt(2 G M / r) in km/s: 10^24 kg, km and 10^-11 leave 10^4 m^2/s^2 and with it 10^-2 (km/s)^2 besides
+    let square = call("Times", vec![Expr::frac(2 * 667_430, 100_000), number(w.1), call("Power", vec![number(w.2), Expr::from(-1)]), Expr::from(10_000)]);
+    let v = three(cx, call("Sqrt", vec![square]))?;
+    Ok(Out::Done(quantity(v, "km/s")))
+}
+pub fn fall_on(cx: &mut Cx, a: &[Expr]) -> R {
+    let Some((h, _)) = unit::base(&a[0]).filter(|(h, _)| cx.decide(&call("GreaterEqual", vec![h.clone(), Expr::from(0)])) == Some(true)) else { return cx.refuse(No::Input, "This needs a height that is not below 0") };
+    if cx.decide(&call("LessEqual", vec![h.clone(), Expr::from(10_000)])) != Some(true) {
+        return cx.refuse(No::Unsupported, "From more than 10 km the gravity of a small body is not the same all the way down");
+    }
+    let g = gravity(cx, &a[1])?;
+    cx.note("From rest and without the resistance of air, which counts on every body that has some");
+    let t = three(cx, call("Sqrt", vec![over(call("Times", vec![Expr::from(2), h.clone()]), g.clone())]))?;
+    let v = three(cx, call("Sqrt", vec![call("Times", vec![Expr::from(2), h, g])]))?;
+    Ok(Out::Done(Expr::list(vec![rule("time", quantity(t, "s")), rule("impact speed", quantity(v, "m/s"))])))
+}
+
+// ---------- up and down, and to and fro ----------
+
+/// `v t - g t^2/2`, as long as the body is in the air.
+pub fn height_after(cx: &mut Cx, a: &[Expr]) -> R {
+    let (Some((v, _)), Some((t, _))) = (unit::base(&a[0]), unit::base(&a[1])) else { return cx.refuse(No::Input, "This needs a speed and a time, such as 10 m/s and 1 s") };
+    let g = Expr::frac(980_665, 100_000);
+    if cx.decide(&call("GreaterEqual", vec![t.clone(), Expr::from(0)])) != Some(true) || cx.decide(&call("GreaterEqual", vec![v.clone(), Expr::from(0)])) != Some(true) {
+        return cx.refuse(No::Input, "Neither the speed nor the time can be below 0");
+    }
+    let flight = cx.value(&over(call("Times", vec![Expr::from(2), v.clone()]), g.clone()))?;
+    if cx.decide(&call("LessEqual", vec![t.clone(), flight.clone()])) != Some(true) {
+        let s = cx.value(&call("N", vec![flight]))?.as_real().unwrap_or(0.0);
+        return cx.refuse(No::Undefined, say!("It is back on the ground after {s} s", s = format!("{s:.2}")));
+    }
+    let h = cx.value(&call("Plus", vec![call("Times", vec![v.clone(), t.clone()]), call("Times", vec![Expr::frac(-1, 2), g.clone(), call("Power", vec![t.clone(), Expr::from(2)])])]))?;
+    let up = cx.decide(&call("Less", vec![call("Times", vec![g, t]), v])) == Some(true);
+    cx.note(if up { "It is still on its way up" } else { "It is not rising any more" });
+    Ok(Out::Done(quantity(h, "m")))
+}
+/// A body on a spring with a force against its motion that grows with the speed.
+pub fn damped(cx: &mut Cx, a: &[Expr]) -> R {
+    let v: Vec<Expr> = a.iter().filter_map(|q| unit::base(q)).map(|b| b.0).collect();
+    let [m, k, d] = &v[..] else { return cx.refuse(No::Input, "This needs a mass, a stiffness and a damping, such as 1 kg, 100 N/m and 2 kg/s") };
+    if ![m, k].iter().all(|x| cx.decide(&call("Greater", vec![(*x).clone(), Expr::from(0)])) == Some(true)) || cx.decide(&call("GreaterEqual", vec![d.clone(), Expr::from(0)])) != Some(true) {
+        return cx.refuse(No::Input, "Mass and stiffness have to be above 0, and the damping not below 0");
+    }
+    let times = |v: Vec<&Expr>| call("Times", v.into_iter().cloned().collect());
+    let power = |x: Expr, p: Expr| call("Power", vec![x, p]);
+    let ratio = cx.value(&over(d.clone(), times(vec![&Expr::from(2), &power(times(vec![m, k]), Expr::frac(1, 2))])))?;
+    let slow = cx.value(&over(d.clone(), times(vec![&Expr::from(2), m])))?;
+    // The square of the angular speed, below 0 where it creeps
+    let square = cx.value(&call("Plus", vec![over(k.clone(), m.clone()), times(vec![&Expr::from(-1), &power(slow.clone(), Expr::from(2))])]))?;
+    let below = cx.decide(&call("Greater", vec![square.clone(), Expr::from(0)])) == Some(true);
+    let above = cx.decide(&call("Less", vec![square.clone(), Expr::from(0)])) == Some(true);
+    let root = |x: Expr| call("Sqrt", vec![x]);
+    let mut out = vec![rule("damping ratio", ratio)];
+    let half = |rate: Expr| over(call("Log", vec![Expr::from(2)]), rate);
+    if below {
+        cx.note("It swings, and every swing is smaller than the one before (underdamped)");
+        out.push(rule("period", quantity(cx.value(&over(call("Times", vec![Expr::from(2), Expr::sym("Pi")]), root(square)))?, "s")));
+        if slow.as_i64() != Some(0) {
+            out.push(rule("the swings are half as wide after", quantity(cx.value(&half(slow))?, "s")));
+        }
+    } else if above {
+        cx.note("It creeps back without swinging (overdamped)");
+        let rate = call("Plus", vec![slow, call("Times", vec![Expr::from(-1), root(call("Times", vec![Expr::from(-1), square]))])]);
+        out.push(rule("at the end the distance halves every", quantity(cx.value(&half(rate))?, "s")));
+    } else {
+        cx.note("It comes back as fast as it can without swinging (critically damped)");
+    }
+    Ok(Out::Done(Expr::list(out)))
+}
+/// `4 Sqrt[l/g] K(sin(a/2)^2)`: a pendulum that swings far takes longer.
+pub fn wide_swing(cx: &mut Cx, a: &[Expr]) -> R {
+    let (Some((l, _)), Some((angle, _))) = (unit::base(&a[0]), unit::base(&a[1])) else { return cx.refuse(No::Input, "This needs a length and an angle, such as 1 m and 60 deg") };
+    let within = |cx: &mut Cx, h: &str, x: &Expr, y: Expr| cx.decide(&call(h, vec![x.clone(), y])) == Some(true);
+    if !within(cx, "Greater", &l, Expr::from(0)) || !within(cx, "GreaterEqual", &angle, Expr::from(0)) {
+        return cx.refuse(No::Input, "The length has to be above 0, and the amplitude not below 0");
+    }
+    if !within(cx, "Less", &angle, Expr::sym("Pi")) {
+        return cx.refuse(No::Undefined, "At 180 degrees the pendulum stands on its head and need not come back. The amplitude is an angle below that");
+    }
+    let m = call("Power", vec![call("Sin", vec![call("Times", vec![Expr::frac(1, 2), angle])]), Expr::from(2)]);
+    let root = call("Sqrt", vec![call("Times", vec![l, Expr::frac(100_000, 980_665)])]);
+    let v = cx.value(&call("N", vec![call("Times", vec![Expr::from(4), root, call("EllipticK", vec![m])])]))?;
+    Ok(Out::Done(quantity(v, "s")))
+}

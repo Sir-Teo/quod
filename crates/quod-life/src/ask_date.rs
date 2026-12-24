@@ -772,6 +772,7 @@ fn clock_range(q: &mut Q) -> Out {
         (!loose || time_talk).then_some((i, a, b, a.2 + b.2 + 1))
     });
     let (i, a, b, n) = found?;
+    let dash = q.raw(i + a.2) == "-";
     q.mark(i, n);
     q.claim("the time between two times of day");
     q.allow(&["hours", "hour", "minutes", "long", "between", "time", "shift", "work", "working", "worked", "open", "duration", "job", "total", "elapsed", "difference", "long?", "exactly", "am", "or", "day", "same", "sleep", "slept", "train", "bus", "flight", "trip", "leaves", "arrives"]);
@@ -815,7 +816,11 @@ fn clock_range(q: &mut Q) -> Out {
         x = x.note("The end is on the next day");
     }
     if let Some(o) = other {
-        x = x.note("am or pm was not given for both times, so the shorter reading was used").alt("The other half of the day", duration(&(r(o) - off)));
+        x = x.note("am or pm was not given for both times, so the shorter reading was used").alt("The other half of the day", duration(&(r(o) - &off)));
+    }
+    // "5 pm - 9:30 am" is a night to one and a subtraction to another
+    if dash && other.is_none() && !day && b.0 < a.0 && off.is_zero() {
+        x = x.alt("If both times are on the same day", duration(&r(a.0 - b.0)));
     }
     if len == 86400 {
         x = x.note("Both times are the same, so this is a full day");
