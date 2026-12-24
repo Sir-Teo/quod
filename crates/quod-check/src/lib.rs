@@ -10,6 +10,7 @@
 //! * `(u^(1/n))^n = u`, `i^2 = -1`, `(n+1)! = (n+1) n!`,
 //! * sines and cosines of inverse sines and tangents,
 //! * a number made of roots is 0 if it is smaller than such a number can be without being 0,
+//! * a real number `d` between -1 and 1 is 0 if `e^d = 1` or `sin d = 0`, and positive numbers with one logarithm are equal,
 //! * `log(v w) = log v + log w` and `(v w)^e = v^e w^e` when `v` is known not to be negative,
 //! * `|u|^2 = u^2` when `u` is known to be real, `|a + b i|^2 = a^2 + b^2` when `a` and `b` are.
 //!
@@ -17,6 +18,8 @@
 //! values, which may be complex: `Sqrt[x - 2]` is a legitimate number at x = 0. A claim
 //! `a = b` says that the two agree at every real point where both are defined. A part with no
 //! value makes the whole undefined, so `x/x = 1` is a true claim, and says nothing at x = 0.
+//!
+//! **That nothing is missing** is a claim of its own: [`all_solutions`] for equations, [`Curves::only`] for differential ones.
 //!
 //! **What comes back.** Each function returns a [`Proof`] or nothing, and nothing only means
 //! "not proved". A `Proof` cannot be made outside this crate. It carries the exact statement
