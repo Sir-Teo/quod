@@ -70,7 +70,7 @@ pub fn tidy_condition(c: &Expr) -> Vec<Expr> {
             return vec![];
         }
         if vs.len() == 1 {
-            if let Some(r) = solve::solve(u, &vs[0]) {
+            if let Some(r) = solve::exactly(u, &vs[0]) {
                 if r.complete && !r.approx {
                     let real: Vec<&Expr> = r.roots.iter().filter(|r| numeric::real(r).is_some()).collect();
                     return real.into_iter().map(|r| Expr::call("Unequal", vec![vs[0].clone(), r.clone()])).collect();

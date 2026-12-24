@@ -196,7 +196,7 @@ fn work_out(eqs: &[(Expr, Expr)], known: &mut Vec<(Expr, Expr)>, want: Option<&E
             let v = if l == x {
                 Some(neat(&put.args()[1]))
             } else {
-                solve::solve(&put, x).filter(|s| s.complete).and_then(|s| {
+                solve::exactly(&put, x).filter(|s| s.complete).and_then(|s| {
                     let mut v: Vec<Expr> = s.roots.iter().map(neat).filter(is_positive).collect();
                     v.dedup();
                     if v.len() == 1 { v.pop() } else { None }

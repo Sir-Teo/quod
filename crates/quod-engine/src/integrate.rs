@@ -1114,7 +1114,7 @@ fn zeros(b: &Expr, x: &Expr) -> Option<Vec<(Expr, i64)>> {
     if !b.variables().iter().all(|v| v == x) {
         return None;
     }
-    let z = crate::solve::solve(b, x).filter(|z| z.complete && !z.approx)?;
+    let z = crate::solve::exactly(b, x).filter(|z| z.complete && !z.approx)?;
     let mut out = vec![];
     for r in z.roots {
         // A family indexed by an integer: take the members near the origin.

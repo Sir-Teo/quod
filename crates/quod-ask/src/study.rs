@@ -100,7 +100,7 @@ pub fn zeros(e: &Expr, x: &Expr) -> Option<Vec<Expr>> {
     if !e.contains(x) || e.any(&mut |t| t.args_of("Power").is_some_and(|a| a[0].contains(x) && a[1].contains(x))) {
         return None;
     }
-    let r = solve::solve(&equals(e, &i(0)), x)?;
+    let r = solve::exactly(&equals(e, &i(0)), x)?;
     if !r.complete || r.approx || r.everywhere {
         return None;
     }

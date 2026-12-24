@@ -59,8 +59,15 @@ pub fn solve(eq: &Expr, x: &Expr) -> Option<Solved> {
 }
 /// Solve one equation over a domain. None means no answer, never "no solutions".
 pub fn solve_in(eq: &Expr, x: &Expr, dom: Domain) -> Option<Solved> {
+    solved(eq, x, dom, true)
+}
+/// `solve` without the search through 20000 places, for those who can use only the solutions of an exact method.
+pub fn exactly(eq: &Expr, x: &Expr) -> Option<Solved> {
+    solved(eq, x, Domain::default(), false)
+}
+fn solved(eq: &Expr, x: &Expr, dom: Domain, seek: bool) -> Option<Solved> {
     let exact = if inexact(eq) { exact_decimals(eq) } else { eq.clone() };
-    let mut out = unrestricted(&exact, x)?;
+    let mut out = unrestricted(&exact, x, seek)?;
     if dom != Domain::default() {
         restrict(&mut out, &residual(&exact), x, dom)?;
     }
@@ -113,7 +120,7 @@ fn fails_off_axis(eq: &Expr, x: &Expr) -> bool {
     let env = |k: usize| a.variables().into_iter().chain(b.variables()).map(|v| { let im = if v == *x { 4.3 - 2.0 * k as f64 } else { 0.0 }; (v, numeric::c(0.7 + 0.4 * k as f64, im)) }).collect::<Vec<_>>();
     (0..4).any(|k| numeric::eval(a, &env(k)).zip(numeric::eval(b, &env(k))).is_some_and(|(p, q)| p.finite() && q.finite() && (p.re - q.re).hypot(p.im - q.im) > 1e-6 * (p.abs() + q.abs())))
 }
-fn unrestricted(eq: &Expr, x: &Expr) -> Option<Solved> {
+fn unrestricted(eq: &Expr, x: &Expr, seek: bool) -> Option<Solved> {
     let e = residual(eq);
     let mut out = Solved::default();
     let everywhere = |out: Solved| {
@@ -216,6 +223,9 @@ fn unrestricted(eq: &Expr, x: &Expr) -> Option<Solved> {
         }
     } else {
         out.steps = w.steps;
+    }
+    if !seek {
+        return None;
     }
     // Locate real roots numerically. This never hides roots an exact method failed to find.
     let v = roots::search(&simple_zeros(&e), x);
@@ -350,7 +360,7 @@ pub fn nonzero_conditions(d: &Expr) -> Vec<Expr> {
             continue;
         }
         if let ([v], Some(_)) = (&vs[..], coeffs(&b, &vs[0])) {
-            if let Some(r) = unrestricted(&b, v).filter(|r| r.complete && !r.approx) {
+            if let Some(r) = unrestricted(&b, v, false).filter(|r| r.complete && !r.approx) {
                 r.roots.iter().filter(|r| numeric::real(r).is_some()).for_each(|r| push(&mut out, unequal(v, r)));
                 continue;
             }
@@ -1593,7 +1603,7 @@ fn branch(eqs: &[Expr], more: &[Expr], vars: &[Expr], depth: u32, out: &mut Solu
                 next.push(sol.clone()); // v stays free
                 continue;
             };
-            let r = unrestricted(first, v)?;
+            let r = unrestricted(first, v, true)?;
             if r.approx || r.everywhere {
                 return None;
             }

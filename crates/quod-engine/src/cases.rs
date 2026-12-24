@@ -379,7 +379,7 @@ fn zeros(g: &Expr, x: &Expr, lo: f64, hi: f64) -> Option<Vec<Expr>> {
         if !p.contains(x) || p.args_of("Power").is_some_and(|a| a[0].is_sym("E")) {
             continue;
         }
-        let r = solve::solve(&p, x)?;
+        let r = solve::exactly(&p, x)?;
         if r.approx || r.everywhere || !r.conditions.is_empty() || !(r.complete || r.all_real) {
             return None;
         }

@@ -546,7 +546,7 @@ fn think(t: &str) -> Reply {
     }
     let q = quod_expr::parse(&format!("{e} == {}", end?)).ok()?;
     let x = quod_expr::Expr::sym("n");
-    let s = quod_engine::solve::solve(&undecimal(&q), &x).filter(|s| s.complete && !s.approx && !s.roots.is_empty())?;
+    let s = quod_engine::solve::exactly(&undecimal(&q), &x).filter(|s| s.complete && !s.approx && !s.roots.is_empty())?;
     let v: Vec<quod_expr::Expr> = s.roots.iter().map(neat).filter(|v| quod_engine::numeric::real(v).is_some()).collect();
     if v.is_empty() {
         return Some(Err("No number does that".into()));

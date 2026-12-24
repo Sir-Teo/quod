@@ -63,3 +63,13 @@ opt-level = 3
 
 [profile.dev]
 opt-level = 1
+
+# Tests spend most of their time in the arithmetic. These three are small and seldom change
+[profile.dev.package.quod-num]
+opt-level = 3
+
+[profile.dev.package.quod-poly]
+opt-level = 3
+
+[profile.dev.package.quod-expr]
+opt-level = 3
