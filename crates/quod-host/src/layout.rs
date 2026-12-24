@@ -86,12 +86,12 @@ impl Door<'_> {
                     format!("<tr>{}</tr>", r.iter().enumerate().map(cell).collect::<String>())
                 };
                 let rows: String = g.rows.iter().take(ROWS).enumerate().map(row).collect();
-                format!("<table class=\"qb-grid{}\"><tbody>{rows}</tbody></table>{}", if g.lines { " qb-lines" } else { "" }, if g.rows.len() > ROWS { format!("<div class=\"qb-dim\">{}</div>", more(g)) } else { String::new() })
+                format!("<table class=\"qb-grid{}{}\"><tbody>{rows}</tbody></table>{}", if g.lines { " qb-lines" } else { "" }, if g.gaps == [2; 2] { String::new() } else { format!(" qb-x{} qb-y{}", g.gaps[0], g.gaps[1]) }, if g.rows.len() > ROWS { format!("<div class=\"qb-dim\">{}</div>", more(g)) } else { String::new() })
             }
             Boxes::Look(l, b) => {
                 let colour = quod_area::layout::colour(l.colour).map(|c| format!("qb-{c}")).unwrap_or_default();
                 let size = if l.size == 0 { String::new() } else { format!("qb-size{}", l.size.clamp(-2, 4)) };
-                let set = [("qb-bold", l.bold), ("qb-italic", l.italic), ("qb-mono", l.mono), (&colour, !colour.is_empty()), (&size, !size.is_empty())];
+                let set = [("qb-bold", l.bold), ("qb-italic", l.italic), ("qb-mono", l.mono), ("qb-under", l.under), ("qb-marked", l.marked), (&colour, !colour.is_empty()), (&size, !size.is_empty())];
                 format!("<div class=\"{}\">{}</div>", set.iter().filter(|c| c.1).map(|c| c.0).collect::<Vec<_>>().join(" "), one(b))
             }
             Boxes::Frame(title, b) => format!("<div class=\"qb-frame\">{}{}</div>", title.as_ref().map_or(String::new(), |t| format!("<div class=\"qb-title\">{}</div>", one(t))), one(b)),
@@ -126,6 +126,7 @@ impl Door<'_> {
                 let n = cells.iter().map(Vec::len).max().unwrap_or(0);
                 let w: Vec<usize> = (0..n).map(|k| cells.iter().filter_map(|r| r.get(k)).map(|c| wide(c)).max().unwrap_or(0)).collect();
                 let rule = |l: char, m: char, r: char| format!("{l}{}{r}", w.iter().map(|w| "─".repeat(w + 2)).collect::<Vec<_>>().join(&m.to_string()));
+                let between = " ".repeat([0, 1, 2, 4, 8][g.gaps[0].min(4) as usize]);
                 let mut out = vec![];
                 for (i, r) in cells.iter().enumerate() {
                     if g.lines {
@@ -134,10 +135,11 @@ impl Door<'_> {
                     for y in 0..r.iter().map(Vec::len).max().unwrap_or(1) {
                         let cell = |k: usize| pad(r.get(k).and_then(|c| c.get(y)).map_or("", |s| s), w[k], g.rows[i].get(k).map_or(Side::Left, |b| self.side(g, k, b)));
                         let v: Vec<String> = (0..n).map(cell).collect();
-                        out.push(if g.lines { format!("│ {} │", v.join(" │ ")) } else { v.join("  ") });
+                        out.push(if g.lines { format!("│ {} │", v.join(" │ ")) } else { v.join(&between) });
                     }
+                    out.extend((i + 1 < cells.len() && !g.lines).then_some(String::new()).into_iter().flat_map(|l| vec![l; g.gaps[1].saturating_sub(2) as usize]));
                     if g.head && !g.lines && i == 0 {
-                        out.push(w.iter().map(|w| "─".repeat(*w)).collect::<Vec<_>>().join("  "));
+                        out.push(w.iter().map(|w| "─".repeat(*w)).collect::<Vec<_>>().join(&between));
                     }
                 }
                 if g.lines && n > 0 {

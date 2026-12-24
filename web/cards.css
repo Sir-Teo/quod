@@ -75,7 +75,7 @@ ol.working strong { font-weight: 600; }
 .sliders output { text-align: right; font: 15px var(--ui); font-variant-numeric: tabular-nums; }
 
 /* ---------- layouts: the boxes of quod-host, layout.rs ---------- */
-.qb { width: max-content; font: 18px/1.45 var(--book); }
+.qb { width: max-content; white-space: pre-wrap; font: 18px/1.45 var(--book); }
 .qb div:has(> .qb-grid) { max-width: none; }
 .qb-row, .qb-fence { display: flex; align-items: center; gap: .5em; }
 .qb-column { display: flex; flex-direction: column; gap: .35em; align-items: flex-start; }
@@ -92,6 +92,8 @@ ol.working strong { font-weight: 600; }
 .layout .qb-grid.qb-lines td, .layout .qb-grid.qb-lines th { border: 1px solid var(--axis); }
 .layout .qb-grid .qb-right { text-align: right; }
 .layout .qb-grid .qb-middle { text-align: center; }
+.layout .qb-grid.qb-x0 :is(td, th) { padding-inline: 0; } .layout .qb-grid.qb-x1 :is(td, th) { padding-inline: .3em; } .layout .qb-grid.qb-x3 :is(td, th) { padding-inline: 1.2em; } .layout .qb-grid.qb-x4 :is(td, th) { padding-inline: 2em; }
+.layout .qb-grid.qb-y0 :is(td, th) { padding-block: 0; } .layout .qb-grid.qb-y1 :is(td, th) { padding-block: .1em; } .layout .qb-grid.qb-y3 :is(td, th) { padding-block: .6em; } .layout .qb-grid.qb-y4 :is(td, th) { padding-block: 1em; }
 .qb-frame { border: 1px solid var(--axis); padding: .5em .8em; width: max-content; }
 .qb-title { color: var(--dim); font-size: .8em; margin-bottom: .3em; }
 .qb-fence { gap: 0; align-items: stretch; }
@@ -103,6 +105,8 @@ ol.working strong { font-weight: 600; }
 .qb-bold { font-weight: 600; }
 .qb-italic { font-style: italic; }
 .qb-mono { font-family: var(--code); }
+.qb-under { text-decoration: underline; text-underline-offset: .15em; }
+.qb-marked { background: color-mix(in srgb, var(--s4) 35%, transparent); padding: 0 .2em; }
 .qb-size-2 { font-size: .64em; } .qb-size-1 { font-size: .8em; } .qb-size1 { font-size: 1.25em; } .qb-size2 { font-size: 1.56em; } .qb-size3 { font-size: 1.95em; } .qb-size4 { font-size: 2.44em; }
 .qb-ink { color: var(--ink); } .qb-dim { color: var(--dim); } .qb-faint { color: var(--faint); } .qb-ground { color: var(--ground); } .qb-good { color: var(--good); } .qb-bad { color: var(--bad); }
 .qb-series1 { color: var(--s1); } .qb-series2 { color: var(--s2); } .qb-series3 { color: var(--s3); } .qb-series4 { color: var(--s4); }

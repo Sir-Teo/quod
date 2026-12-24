@@ -171,8 +171,9 @@ fn first(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Asked,
     let errors = p.answers.iter().any(|a| a.reading.expr.any(&mut |t| t.head_name() == Some("Around")));
     let code = p.answers.iter().any(|a| a.reading.lang == quod_host::read::CODE);
     let older = !errors && !code && crate::OLDER.lines().filter_map(|l| l.split('\t').next()).any(|o| leads.contains(&o));
-    // A call that comes back as it was is no answer
-    if errors || code || !older && p.answers.iter().any(|a| a.line.record.value().is_ok_and(|v| *v != a.reading.expr)) {
+    // A call that comes back as it was is no answer, unless it is one to look at, such as a table
+    let looks = p.answers.iter().any(|a| a.line.record.value().is_ok_and(|v| !s.reader.table.picture(v) && (s.reader.table.boxes(v).is_some() || s.reader.table.wrong(v).is_some())));
+    if errors || code || looks || !older && p.answers.iter().any(|a| a.line.record.value().is_ok_and(|v| *v != a.reading.expr)) {
         return (Asked::done(proved(show(s, &p), leads[0], || quod_ask::open(whole, cx, brain).page)), By::Areas);
     }
     // There is no digit 9 in base 2. An older reader that takes this for something else would only be wrong
@@ -272,8 +273,14 @@ pub fn look(s: &System, title: &str, call: &Expr, v: &Expr, draft: bool) -> Opti
         let (head, rows) = layout::first(&t, shown_of(t.rows), &|e| s.reader.table.say(e));
         return Some(Ok(Card::new("table", layout::counted(&t, shown_of(t.rows)), Body::Table { head, rows })));
     }
+    if s.reader.table.picture(v) {
+        return Some(quod_ask::chart(title, v, draft));
+    }
+    if let Some(why) = s.reader.table.wrong(v) {
+        return Some(Err(why));
+    }
     if let Some(b) = s.reader.table.boxes(v) {
-        let door = layout::Door { table: &s.reader.table, html: &|e| inside(s, e), text: &|e| look(s, "", e, e, false).and_then(Result::ok).map_or_else(|| piece(s, e).text, |c| c.text().trim_end().replace("\n  ", "\n").trim_start().into()) };
+        let door = layout::Door { table: &s.reader.table, html: &|e| inside(s, e), text: &|e| match look(s, "", e, e, false) { None => piece(s, e).text, Some(Err(why)) => why, Some(Ok(c)) => c.text().trim_end().replace("\n  ", "\n").trim_start().into() } };
         return Some(Ok(Card::new("layout", if title == "Picture" { "Layout" } else { title }, Body::Layout { html: door.html(&b), text: door.text(&b), code: call.to_string() })));
     }
     drawing(s, title, call, v).map(Ok)
@@ -285,7 +292,7 @@ fn shown_of(rows: usize) -> usize {
 /// A value inside a layout that is no layout itself.
 fn inside(s: &System, e: &Expr) -> layout::Shown {
     let markup = match e.head_name() {
-        Some("Chart") => quod_ask::image(e).ok(),
+        _ if e.head_name() == Some("Chart") || s.reader.table.picture(e) => match quod_ask::image(e) { Ok(m) => Some(m), Err(why) => return layout::Shown::Words(why) },
         Some("Drawing") => quod_host::draw::svg(e, WIDTH, &|e| s.reader.table.say(e)),
         _ => None,
     };

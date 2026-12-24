@@ -25,7 +25,7 @@ fn line(s: &Step) -> Working {
     Working::new(say, s.from.clone(), s.to.clone(), s.inner.iter().map(line).collect())
 }
 /// The arguments with what the session has defined put in.
-pub(crate) fn arguments(k: &Kernel, e: &Expr) -> Vec<Expr> {
+pub fn arguments(k: &Kernel, e: &Expr) -> Vec<Expr> {
     let mut side = k.fork();
     // The variable of a plot or an integral stands for itself there, whatever value it has outside.
     for x in e.args().iter().skip(1).filter_map(|r| r.args_of("List").filter(|r| r.len() == 3)?[0].as_sym()).filter(|x| k.valued(*x)) {

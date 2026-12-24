@@ -44,8 +44,9 @@ pub fn chart(title: &str, e: &Expr, draft: bool) -> Result<Card, String> {
 /// The same as SVG in an image, for a place inside a layout. An image follows the colours of the system by itself.
 pub fn image(e: &Expr) -> Result<String, String> {
     let s = draw(e, &Request { width: 420.0, height: 270.0, ..Request::default() })?;
+    let (w, h) = s.size(420.0, 270.0);
     let svg = s.svg(&quod_graphics::Options { width: 420.0, height: 270.0, ..Default::default() });
-    Ok(format!("<img src=\"data:image/svg+xml;base64,{}\" width=\"420\" height=\"270\" alt=\"{}\">", quod_graphics::scene::base64(svg.as_bytes()), quod_graphics::svg::xml(&s.title)))
+    Ok(format!("<img src=\"data:image/svg+xml;base64,{}\" width=\"{w:.0}\" height=\"{h:.0}\" alt=\"{}\">", quod_graphics::scene::base64(svg.as_bytes()), quod_graphics::svg::xml(&s.title)))
 }
 /// A page that is a picture.
 pub fn picture(e: &Expr, read_as: String) -> Result<Found, String> {

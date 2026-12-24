@@ -10,6 +10,9 @@ type R = Result<Out, Stop>;
 const SAMPLES: usize = 801;
 /// A picture: one line for each stretch on which the function has real values.
 fn plot(cx: &mut Cx, a: &[Expr]) -> R {
+    if a.len() > 2 {
+        return Ok(Out::Same);
+    }
     let Some([x, lo, hi]) = a[1].args_if(sym::LIST).filter(|v| v[0].as_sym().is_some()) else { return cx.refuse(Kind::Input, "Write plots as Plot[f, {x, a, b}]") };
     let number = |cx: &mut Cx, e: &Expr| -> Result<f64, Stop> {
         let e = cx.value(e)?;
@@ -103,7 +106,7 @@ pub const FUNCTIONS: &[Function] = &[
         cx.print(a.iter().map(quod_engine::eval::text).collect::<String>());
         Ok(Out::Done(Expr::null()))
     }).examples(&[("Print[1]", "Null")]),
-    Function::new("Plot", "Plot[f, {x, a, b}] draws the graph").args(2, 2).attrs(HOLD_ALL | GENERIC).binds(|a| crate::calculus::bound(a).iter().map(|_| Expr::sym("\u{1}x")).collect()).run(Basis::Machine, plot),
+    Function::new("Plot", "Plot[f, {x, a, b}] draws the graph; with options behind that, PlotStyle -> Red, it stays as it is and is drawn as a whole").args(2, 64).attrs(HOLD_ALL | GENERIC).binds(|a| crate::calculus::bound(a).iter().map(|_| Expr::sym("\u{1}x")).collect()).run(Basis::Machine, plot),
     Function::new("Graphics", "a picture"),
     Function::new("Line", "a line through points"),
     Function::new("Quantity", "Quantity[5, \"km\"] is a number with a unit; Quantity[\"5 km + 3 m\"] works out what is written").attrs(FORM).args(1, 2).run(Basis::Exact, measure).examples(&[("Quantity[\"2 km + 500 m\"]", "Quantity[5/2,\"km\"]")]),

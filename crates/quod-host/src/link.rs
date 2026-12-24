@@ -413,7 +413,7 @@ pub fn registry(table: &Arc<Table>, world: Arc<dyn World>, tamper: Option<Arc<Ta
     let own = Registry::known(quod_bridge::PACKAGES);
     let mut heads = vec![Function::new("Quantity", "Quantity[v, unit] is a measured or defined amount").attrs(attr::FORM), Function::new("Entity", "Entity[table, name] is a row of a table of facts").body(Box::leak(Box::new(Key(table.clone())))).attrs(attr::FORM)];
     // A kind whose values are calls of its name, with no function of that name to make them
-    heads.extend(table.kinds.iter().filter(|k| k.def.is.is_none() && k.facts.is_none() && !matches!(k.name, "Quantity" | "Entity") && !own.contains_key(k.name) && !table.by_name.contains_key(k.name)).map(|k| Function::new(k.name, k.entry.usage).attrs(attr::FORM)));
+    heads.extend(table.kinds.iter().filter(|k| k.def.is.is_none() && k.facts.is_none() && !matches!(k.name, "Quantity" | "Entity") && !own.contains_key(k.name) && !table.by_name.contains_key(k.name)).map(|k| Function::new(k.name, k.entry.usage).attrs(attr::FORM | if k.def.held { attr::HOLD_ALL } else { 0 })));
     let (mut new, mut kept) = (heads, String::new());
     let mut names: Vec<_> = table.by_name.iter().collect();
     names.sort();
@@ -479,19 +479,14 @@ pub fn registry(table: &Arc<Table>, world: Arc<dyn World>, tamper: Option<Arc<Ta
         new.push(f);
     }
     // Calculating with something that only arranges others is a mistake, and says so instead of keeping a sum with it
-    new.push(Function::new("LayoutOf", "how a layout answers when somebody calculates with it").attrs(attr::STANDS).body(Box::leak(Box::new(Shown))));
+    new.push(Function::new("LayoutOf", "how a layout answers when somebody calculates with it").attrs(attr::STANDS).run(quod_kernel::Basis::Exact, |cx, a| {
+        cx.refuse(Kind::Input, crate::table::arranges(a.first().and_then(|a| a.head_name()).unwrap_or("A layout")))
+    }));
     for k in table.kinds.iter().filter(|k| k.def.boxes.is_some()) {
         kept += &format!("{0} /: Plus[___, a_{0}, ___] := LayoutOf[a];\n{0} /: Times[___, a_{0}, ___] := LayoutOf[a];\n{0} /: Power[a_{0}, _] := LayoutOf[a];\n{0} /: Power[_, a_{0}] := LayoutOf[a];\n", k.name);
     }
     new.push(Function::new("SolveFor", "SolveFor[\"Circle\", \"area\", {\"radius\" -> 5}] is what follows from the formulas behind a name; without the second argument, everything").args(2, 3).attrs(attr::STANDS).body(Box::leak(Box::new(Turned(table.clone(), tamper.clone())))));
     quod_bridge::registry(&[Package { name: "areas", version: "0", functions: Vec::leak(new), prelude: String::leak(kept) }]).map_err(base)
-}
-struct Shown;
-impl Body for Shown {
-    fn call(&self, cx: &mut Cx, a: &[Expr]) -> R {
-        let name = a.first().and_then(|a| a.head_name()).unwrap_or("A layout");
-        cx.refuse(Kind::Input, format!("{name}[...] only arranges what is shown, and nothing can be calculated with it. Calculate first, and put the result into {name}[...]"))
-    }
 }
 /// `SolveFor["KineticEnergy", "v", {"m" -> Quantity[2, "kg"], "KineticEnergy" -> Quantity[9, "J"]}]`
 struct Turned(Arc<Table>, Option<Arc<Tamper>>);

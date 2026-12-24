@@ -116,6 +116,16 @@ impl Doc {
         self.o
     }
 }
+impl Scene {
+    /// How large the picture will be if it is offered this much room.
+    pub fn size(&self, w: f64, h: f64) -> (f64, f64) {
+        let (w, h) = match &self.view {
+            View::Flat(f) => f.dress.size.map_or((w, h), |(w, h)| (w, h.unwrap_or_else(|| f.dress.aspect.map_or(0.64 * w, |a| a * (w - 60.0) + 60.0)))),
+            View::Solid(_) => (w, h),
+        };
+        (w.clamp(100.0, 4000.0), h.clamp(60.0, 4000.0))
+    }
+}
 /// The attributes of a broken line, or round ends for a whole one.
 fn dashed(d: Dash, k: f64) -> String {
     match d {
@@ -137,8 +147,7 @@ fn ticks_for(a: &AxisSpec, px: f64, each: f64) -> Vec<Tick> {
 
 pub fn flat(s: &Scene, f: &Scene2, o: &Options) -> String {
     let look = &f.dress;
-    let (w, h) = look.size.map_or((o.width, o.height), |(w, h)| (w, h.unwrap_or_else(|| look.aspect.map_or(0.64 * w, |a| a * (w - 60.0) + 60.0))));
-    let (w, h) = (w.clamp(100.0, 4000.0), h.clamp(60.0, 4000.0));
+    let (w, h) = s.size(o.width, o.height);
     let mut d = Doc::new(s, w, h, o);
     let em = d.em;
     let raster_at = f.items.iter().find_map(|i| if let Item::Raster { lo, hi, diverging, levels, tint, .. } = i { Some((*lo, *hi, *diverging, levels.clone(), tint.clone())) } else { None });

@@ -560,7 +560,9 @@ impl Reader {
             let k = if h == "SolveFor" { self.table.form(a.first()?.as_str()?).map(|f| f.name)? } else { h };
             self.table.by_name.get(k)?.iter().copied().find(|k| !matches!(self.table.forms[*k].does, Does::Known) && self.table.forms[*k].area != quod_area::BASICS.name)
         };
-        let mut found = own(&e).map(|k| (Some(k), self.table.forms[k].gives));
+        // A layout is a call of its own name, and no form
+        let layout = || self.table.kind(e.head_name()?).ok().filter(|k| self.table.kinds[*k].def.boxes.is_some()).map(|k| (None, k));
+        let mut found = own(&e).map(|k| (Some(k), self.table.forms[k].gives)).or_else(layout).or_else(|| self.table.misused(&e).and(self.table.kind("Any").ok()).map(|k| (None, k)));
         e.visit(&mut |t| { if found.is_none() && own(t).is_some() { found = Some((None, self.table.kind("Any").unwrap_or(0))) } found.is_none() });
         found.map(|(form, gives)| Reading { form, lang: CODE, ..Reading::value(gives, e, 0) })
     }

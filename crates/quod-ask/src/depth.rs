@@ -36,7 +36,7 @@ pub fn first(e: &Expr) -> Option<Result<Found, String>> {
             Some(from_reals(e, r))
         }
         _ if quod_sums::HEADS.contains(&h) => quod_sums::call(e).map(|o| from_sums(e, o)),
-        _ if h != "Plot" && quod_graphics::is_graphic(e) => Some(crate::graph::picture(e, in_words(e))),
+        _ if (h != "Plot" || a.len() > 2) && quod_graphics::is_graphic(e) => Some(crate::graph::picture(e, in_words(e))),
         _ => None,
     }
 }

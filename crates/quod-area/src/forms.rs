@@ -55,7 +55,9 @@ pub const FORMS: Area = Area::new("forms", "Tables, arrays, series and models", 
     Entry::value("Chart", "a table with what is shown of it, and how").formed(is_chart).short(|e| format!("a chart of {}", tables::said(&e.args()[0])))
         .samples(&[("Chart[Tabular[{\"a\" -> {1, 2}}], {\"y\" -> \"a\"}, {\"points\"}, {}]", "Chart[Tabular[{\"a\" -> {1, 2}}], {\"y\" -> \"a\"}, {\"points\"}, {}]")]),
     Entry::kind("Layout", "something that arranges other values", |_| false),
-    Entry::layout("Grid", "values in rows and columns", grid).samples(&[("Grid[{{1, x}, {\"a\", 2}}]", "Grid[{{1, x}, {\"a\", 2}}]")]),
+    Entry::kind("Picture", "a picture that is drawn from a call", |_| false),
+    Entry::layout("Grid", "values in rows and columns", |e| grid(e).ok()).why(|e| grid(e).err())
+        .samples(&[("Grid[{{1, x}, {\"a\", 2}}]", "Grid[{{1, x}, {\"a\", 2}}]"), ("Grid[{{1, 2}, {3, 4}}, Frame -> All, Alignment -> Center]", "Grid[{{1, 2}, {3, 4}}, Frame -> All, Alignment -> Center]")]),
     Entry::value("TestResult", "what a statistical test says, with the call that made it").formed(is_result).samples(&[("TestResult[Hold[f[x]], {\"P\" -> 1/4}]", "TestResult[Hold[f[x]], {\"P\" -> 1/4}]")]),
     Entry::value("FittedModel", "a model that was fitted to data, with the call that made it").formed(is_result).samples(&[("FittedModel[Hold[f[x]], {\"Estimate\" -> {1, 2}}]", "FittedModel[Hold[f[x]], {\"Estimate\" -> {1, 2}}]")]),
     Entry::value("Diagram", "parts and what joins them").formed(|e| matches!(e.args(), [b, w] if b.is_list() && w.is_list())).samples(&[("Diagram[{{\"a\", \"source\"}, {\"b\", \"sink\"}}, {{\"a\", \"b\"}}]", "Diagram[{{\"a\", \"source\"}, {\"b\", \"sink\"}}, {{\"a\", \"b\"}}]")]),
@@ -231,8 +233,11 @@ fn solve(cx: &mut Cx, a: &[Expr]) -> R {
     }
 }
 /// The simplest thing that arranges others, for authors to copy.
-fn grid(e: &Expr) -> Option<layout::Boxes> {
-    let [rows] = e.args() else { return None };
+fn grid(e: &Expr) -> Result<layout::Boxes, String> {
+    let (a, o) = layout::options(e);
+    let how = "A grid is written in rows: Grid[{{1, 2}, {3, 4}}]";
+    let [rows] = &a[..] else { return Err(how.into()) };
     let row = |r: Expr| (0..if r.is_list() { r.len() } else { return None }).map(|k| r.at(k).map(layout::Boxes::Of)).collect();
-    Some(layout::Boxes::Grid(layout::Grid::of((0..if rows.is_list() { rows.len() } else { return None }).map(|k| rows.at(k).and_then(row)).collect::<Option<_>>()?)))
+    let rows = (0..if rows.is_list() { rows.len() } else { return Err(how.into()) }).map(|k| rows.at(k).and_then(row)).collect::<Option<_>>().ok_or(how)?;
+    layout::grid("Grid", rows, &o)
 }
