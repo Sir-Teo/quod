@@ -52,7 +52,8 @@ pub fn by_factors(cx: &mut Cx, a: &[Expr]) -> R {
         }
         out.extend(v);
     }
-    Ok(Out::Eval(put("Sort[vv]", &[("vv", &Expr::list(out))])))
+    let v = ask(cx, "Sort[vv]", &[("vv", &Expr::list(out))])?;
+    Ok(Out::Done(Expr::list(v.args().iter().map(|r| Expr::list(vec![Expr::call("Rule", vec![x.clone(), r.clone()])])).collect())))
 }
 pub fn substitute(cx: &mut Cx, a: &[Expr]) -> R {
     let mut e = side(&a[0]).unwrap_or(a[0].clone());

@@ -47,6 +47,9 @@ pub fn graph(cx: &mut Cx, f: &Expr, named: &Expr) -> R<(Expr, Expr)> {
         return cx.refuse(No::Input, say!("This needs a curve that is written as y = ..., and {f} is not", f = f));
     }
     let x = letter(&f, named);
+    if named.is_sym("Automatic") && f.contains(&Expr::sym("x")) && f.contains(&Expr::sym("y")) {
+        return cx.refuse(No::Unsupported, say!("{f} has two variables, x and y, and this is about curves with one", f = f));
+    }
     if named.is_sym("Automatic") && !f.contains(&x) && !f.variables().is_empty() {
         return cx.refuse(No::Input, say!("Which letter of {f} is the variable? Write it with x", f = f));
     }

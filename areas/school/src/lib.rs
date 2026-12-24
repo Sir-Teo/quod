@@ -197,7 +197,7 @@ pub const AREA: Area = Area::new("school", "School mathematics", &[
     Entry::planned("FromCoefficientRules[rules: List, letters: Any] -> Formula", "the polynomial from such rules"),
     Entry::planned("CoefficientArrays[f: Any, letters: Any] -> List", "the coefficients of equations as arrays"),
     Entry::known("Variables[f: Formula] -> List", "the letters of a polynomial").ask(&["(variables|letters) (in|of) {f}"]).examples(&[("Variables[x^2 + 3 y]", "{x, y}")]),
-    Entry::known("PolynomialQ[f: Formula, letters: Variable] -> Truth", "is it a polynomial?").ask(&["is {f} a polynomial in {letters}"]).examples(&[("PolynomialQ[Sin[x] + x, x]", "False")]),
+    Entry::known("PolynomialQ[f: Formula, letters: Variable] -> Truth", "is it a polynomial?").ask(&["is {f} a polynomial in {letters}"]).examples(&[("PolynomialQ[x + Sin[x], x]", "False")]),
     Entry::planned("PolynomialExtendedGCD[p: Formula, q: Formula, x: Variable] -> List", "the greatest common divisor and how it is made of the two"),
     Entry::run("PolynomialQuotientRemainder[p: Curve, q: Curve, x: CurveLetter = Automatic] -> List", "quotient and remainder of a division", EXACT, algebra::both_parts).ask(&["quotient and remainder (when|of) {p} (is divided by|divided by|by) {q}"])
         .examples(&[("PolynomialQuotientRemainder[x^3 + 2 x^2 - 5 x + 1, x + 1, x]", "{x^2 + x - 6, 7}"), ("PolynomialQuotientRemainder[x^2, 0, x]", "refused divided by 0")]).laws(&["Expand[PolynomialQuotientRemainder[p, q, x] . {q, 1} - p] == 0"]).cite("SymPy, div"),
@@ -234,7 +234,7 @@ pub const AREA: Area = Area::new("school", "School mathematics", &[
     Entry::known("TrueQ[e: Any] -> Truth", "is it exactly True?").examples(&[("TrueQ[2 > 1]", "True")]),
     // ---------- equations ----------
     Entry::run("SolveByFactors[equation: Equation, x: CurveLetter = Automatic] -> List", "an equation solved by taking it apart into factors", EXACT, algebra::by_factors).ask(&["solve {equation} (by|using|with) (factorising|factorisation|factorizing|factoring|factorization)"])
-        .examples(&[("solve x^2-7x+12=0 by factorising", "{3, 4}"), ("SolveByFactors[2 x^2 == 5 x + 3]", "{-1/2, 3}"), ("SolveByFactors[x^2 - 6 x + 9 == 0]", "{3}"), ("SolveByFactors[x^2 - 2 == 0]", "refused quadratic formula"), ("SolveByFactors[x^3 == x]", "{-1, 0, 1}")]).cards(&[("Graph", "CurveView[equation[[1]] - equation[[2]], x]")]).cite("SymPy, factor and solveset"),
+        .examples(&[("solve x^2-7x+12=0 by factorising", "{{x -> 3}, {x -> 4}}"), ("SolveByFactors[2 x^2 == 5 x + 3]", "{{x -> -1/2}, {x -> 3}}"), ("SolveByFactors[x^2 - 6 x + 9 == 0]", "{{x -> 3}}"), ("SolveByFactors[x^2 - 2 == 0]", "refused quadratic formula"), ("SolveByFactors[x^3 == x]", "{{x -> -1}, {x -> 0}, {x -> 1}}")]).cards(&[("Graph", "CurveView[equation[[1]] - equation[[2]], x]")]).cite("SymPy, factor and solveset"),
     Entry::run("SimultaneousEquations[equations: Equations] -> List", "two or more equations at once, two linear ones with every step", EXACT, algebra::together)
         .ask(&["(solve the|solve|) (simultaneous equations|simultaneous) {equations}", "solve {equations} (simultaneously|by elimination|using elimination|by substitution)"])
         .examples(&[("simultaneous equations 2x+3y=12, x-y=1", "{x == 3, y == 2}"), ("SimultaneousEquations[{x + y == 5, x y == 6}]", "{{x -> 3, y -> 2}, {x -> 2, y -> 3}}"), ("SimultaneousEquations[{x + y == 1, x + y == 2}]", "{}")]).cite("SymPy, solve"),
@@ -347,7 +347,7 @@ pub const AREA: Area = Area::new("school", "School mathematics", &[
     Entry::run("Wronskian[functions: List, x: Variable = x] -> Formula", "the determinant that shows whether functions are independent", EXACT, algebra::wronskian).ask(&["wronskian of {functions}"]).examples(&[("Wronskian[{Sin[x], Cos[x]}, x]", "-1"), ("Wronskian[{E^x, E^(2 x)}, x]", "E^(3 x)")]).cite("SymPy, wronskian"),
     // ---------- complex numbers ----------
     Entry::run("ModulusArgument[z: ComplexNumber] -> List", "length and angle of a complex number", EXACT, algebra::polar).ask(&["(modulus and argument|argument and modulus|mod and arg|modulus argument form|modulus|argument) of {z}", "{z} in (modulus-argument form|modulus argument form)"]).taken("The argument lies between -Pi, left out, and Pi.")
-        .examples(&[("modulus and argument of 1+i", "{\"Modulus\" -> Sqrt[2], \"Argument\" -> Pi/4, \"Argument in degrees\" -> 45}"), ("ModulusArgument[-1 - Sqrt[3] I]", "{\"Modulus\" -> 2, \"Argument\" -> -2 Pi/3, \"Argument in degrees\" -> -120}"), ("ModulusArgument[-5 + 0 I]", "refused")]).cite("SymPy, arg"),
+        .examples(&[("modulus and argument of 1+i", "{\"Modulus\" -> Sqrt[2], \"Argument\" -> Pi/4, \"Argument in degrees\" -> 45}"), ("ModulusArgument[-1 - I Sqrt[3]]", "{\"Modulus\" -> 2, \"Argument\" -> -2 Pi/3, \"Argument in degrees\" -> -120}"), ("ModulusArgument[-5 + 0 I]", "refused")]).cite("SymPy, arg"),
     // ---------- integrals and what they measure ----------
     Entry::run("AreaUnder[f: Curve, from: RealValue, to: RealValue, x: CurveLetter = Automatic] -> Number", "the area between a curve and the x-axis; what lies below counts as well", EXACT, curves::under)
         .ask(&["area under {f} (from|between) {from} (to|and) {to}", "(area|total area) (between|bounded by|enclosed by) {f} and (the|) (x-axis|x axis) (from|between) {from} (to|and) {to}"])
