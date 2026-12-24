@@ -8,8 +8,9 @@ const fs = require('fs'), path = require('path'), { spawnSync } = require('child
 const ROOT = path.join(__dirname, '..'), WEB = path.join(ROOT, 'web'), LIST = path.join(__dirname, 'hot.txt');
 const WHOLE = path.join(ROOT, 'target/wasm32-unknown-unknown/web/quod_wasm.wasm');
 
-// What people ask first: school, home, work, a look at the world. One question of each kind that takes its own way.
-const ASK = `
+// What people ask first: school, home, work, a look at the world. These are typed letter by letter, and to them come the
+// simple ones among the questions that the tests ask.
+const TYPED = `
 2+2|7*8|3/4 + 5/6|1/3 + 1/4|2^10|100!|sqrt(50)|-3 * (4 - 9)|0.1 + 0.2|12.5 / 4|17 mod 5|1234 * 5678|what is 15% of 80|20% of 150|80 plus 15%|what percent of 80 is 12
 percent change from 80 to 100|3 is to 4 as x is to 20|round 3.14159 to 2 places|is 97 prime|factor 360|gcd(12, 18)|lcm of 4 and 6|average of 4, 8, 15|median of 3, 9, 4|standard deviation of 2, 4, 4, 6
 2024 in roman numerals|255 in hexadecimal|1010 in binary|0.375 as a fraction|7/8 as a decimal|pi to 20 digits|5 choose 2|probability of rolling a 6|roll two dice
@@ -22,6 +23,8 @@ what day of the week is 2000-01-01|days until 2027-01-01|how many days between 2
 monthly payment on a 200000 loan at 6% for 30 years|1000 at 5% for 10 years|tip 18% on 54.20|split 90 between 4 people|bmi 70 kg 1.75 m|7 l per 100 km for 450 km
 capital of Peru|population of France|area of Germany|distance from Paris to Tokyo|molar mass of water|boiling point of ethanol|atomic number of iron|speed of light|density of gold|mass of Jupiter|balance Fe + O2 -> Fe2O3
 kinetic energy of a 2 kg ball at 3 m/s|voltage for 2 A and 5 ohm|{1,2,3} union {3,4}|is 0.999... equal to 1|asdfgh qwerty|hello|slove 3x = 12|what is a prime number`.trim().split(/[\n|]/);
+const SETS = ['school', 'money', 'units', 'places', 'dates', 'science', 'numbers'];
+const ASK = [...TYPED, ...SETS.flatMap(f => fs.readFileSync(path.join(ROOT, 'tests/ask', `${f}.tsv`), 'utf8').split('\n').filter(l => l && l[0] !== '#').map(l => l.split('\t')[0]))];
 
 const load = async (file, more) => (await WebAssembly.instantiate(await WebAssembly.compile(fs.readFileSync(file)), { env: { quod_now: () => performance.now() / 1000, ...more } })).exports;
 function ask(w, q) {
@@ -32,7 +35,7 @@ function ask(w, q) {
     return JSON.parse(new TextDecoder().decode(new Uint8Array(w.memory.buffer, r + 4, n)));
   };
   const all = [];
-  for (let k = 1; k <= q.length; k++) all.push(call('quod_ask_reading', `2026-12-31 en-GB\n${q.slice(0, k)}`));
+  for (let k = 1; k <= q.length && TYPED.includes(q); k++) all.push(call('quod_ask_reading', `2026-12-31 en-GB\n${q.slice(0, k)}`));
   all.push(call('quod_preview', q));
   w.quod_reset();
   let r = call('quod_ask', `2026-12-31 en-GB\n${q}`);

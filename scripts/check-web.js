@@ -179,6 +179,29 @@ function look() {
       await c.close();
     }
   });
+  await test('half of the engine is late, then missing', async () => {
+    const c = await browser.newContext({ serviceWorkers: 'block' }), s = await c.newPage();
+    let come, lost = false;
+    const late = new Promise(ok => { come = ok; });
+    await s.route('**/rest.wasm', async r => { if (lost) return r.abort(); await late; return r.continue(); });
+    await s.goto(`${home}#q=2%2B2`);
+    await answered(s, '2+2');
+    same('with the core', await s.evaluate(() => document.querySelector('.result').textContent), '4');
+    const hard = 'Reduce[x^2 + a x + 1 == 0, x]';
+    await s.fill('#q', hard); await s.press('#q', 'Enter');
+    await s.waitForFunction(() => /Loading more of the engine/.test(document.querySelector('#page').textContent));
+    come();
+    await answered(s, hard);
+    same('asked again', await s.evaluate(() => !!now.page && !now.why), true);
+    lost = true;
+    await s.reload(); await answered(s, hard);
+    same('without the rest', await s.evaluate(() => now.why), 'This question needs a part of the engine that could not be loaded. Ask again when there is a connection.');
+    lost = false;
+    await s.fill('#q', '2+3'); await s.press('#q', 'Enter'); await answered(s, '2+3');
+    await s.fill('#q', hard); await s.press('#q', 'Enter'); await answered(s, hard);
+    same('there again', await s.evaluate(() => !!now.page && !now.why), true);
+    await c.close();
+  });
   await test('without a connection', async () => {
     await p.goto(home);
     await p.evaluate(() => navigator.serviceWorker.ready);

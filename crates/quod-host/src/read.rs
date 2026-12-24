@@ -12,7 +12,7 @@ use quod_expr::Expr;
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 #[derive(Clone, Debug)]
 enum Part {
@@ -86,6 +86,8 @@ pub struct Reader {
     /// Formulas and systems: the form, and the words for the thing itself.
     laws: Vec<(usize, Vec<Vec<String>>)>,
     by_label: HashMap<String, Vec<usize>>,
+    /// Every word that a formula or a letter of one has. Only a text that no area understands needs them.
+    spoken: OnceLock<HashSet<String>>,
     settled: Vec<Settled>,
 }
 const FRAMES: &[&str] = &["what is", "what's", "whats", "what are", "how much is", "find", "calculate", "compute", "work out", "please", "show me", "show", "tell me", "give me", "was ist", "wie groß ist", "berechne"];
@@ -258,7 +260,7 @@ fn bits(i: usize, j: usize) -> u64 {
 }
 impl Reader {
     pub fn new(table: Arc<Table>, settled: &str) -> Result<Reader, Bad> {
-        let mut r = Reader { table: table.clone(), words: HashMap::new(), seen: vec![], asks: vec![], wordings: 0, laws: vec![], by_label: HashMap::new(), settled: vec![] };
+        let mut r = Reader { table: table.clone(), words: HashMap::new(), seen: vec![], asks: vec![], wordings: 0, laws: vec![], by_label: HashMap::new(), spoken: OnceLock::new(), settled: vec![] };
         for l in settled.lines().filter(|l| !l.is_empty() && !l.starts_with('#')) {
             let [word, win, lose, why] = l.split('\t').collect::<Vec<_>>()[..] else { return Err(Bad { area: "settled.tsv", text: format!("this line cannot be read: {l}") }) };
             r.settled.push(Settled { word: word.into(), win: win.into(), lose: lose.into(), why: why.into() });
@@ -854,8 +856,8 @@ impl Reader {
     /// The words that no phrase and no table knows, and questions near by that work.
     pub fn declined(&self, raw: &str) -> (Vec<String>, Vec<&'static str>) {
         let tok = tokens(raw);
-        let label = |w: &str| self.laws.iter().any(|r| r.1.iter().chain(self.labels(r.0).iter().map(|l| &l.0)).any(|a| a.iter().any(|x| x == w)));
-        let known = |w: &str| self.words.contains_key(w) || SMALL.contains(&w) || LINKS.contains(&w) || THINGS.contains(&w) || label(w) || w.starts_with(|c: char| c.is_ascii_digit() || c == '-' || c == '=') || unit::unit(w).is_some() || FRAMES.iter().any(|f| f.split(' ').any(|x| x == w)) || self.table.kinds.iter().any(|k| k.is_named(w));
+        let spoken = self.spoken.get_or_init(|| self.laws.iter().flat_map(|r| r.1.iter().cloned().chain(self.labels(r.0).into_iter().map(|l| l.0))).flatten().collect());
+        let known = |w: &str| self.words.contains_key(w) || SMALL.contains(&w) || LINKS.contains(&w) || THINGS.contains(&w) || spoken.contains(w) || w.starts_with(|c: char| c.is_ascii_digit() || c == '-' || c == '=') || unit::unit(w).is_some() || FRAMES.iter().any(|f| f.split(' ').any(|x| x == w)) || self.table.kinds.iter().any(|k| k.is_named(w));
         let odd = tok.iter().filter(|t| !known(&t.0)).map(|t| raw[t.1..t.2].to_string()).collect();
         let mut near: HashMap<usize, usize> = HashMap::new();
         let words = || tok.iter().filter_map(|t| self.words.get(&t.0)).copied();

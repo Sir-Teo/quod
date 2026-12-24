@@ -66,7 +66,7 @@ const mark = g => GRADES[g] ? el('i', { className: `mark ${g}`, title: GRADES[g]
 
 // ---------- the engine ----------
 const engine = {
-  module: null, rest: null, worker: null, seq: 0, open: new Map(),
+  module: null, rest: null, coming: null, worker: null, seq: 0, open: new Map(),
   async load(tell) {
     const r = await fetch('core.wasm');
     if (!r.ok) throw new Error(r.status === 404 ? 'The engine is missing. Run scripts/build-web.sh.' : `The server answered ${r.status}.`);
@@ -76,15 +76,33 @@ const engine = {
     this.module = await WebAssembly.compileStreaming(new Response(r.body.pipeThrough(count), { headers: { 'Content-Type': 'application/wasm' } }));
     this.start();
   },
-  /** The other half of the engine, which most questions do not need. If it does not come, the worker asks for it itself. */
-  async more() {
-    try { this.rest = await WebAssembly.compileStreaming(fetch('rest.wasm')); } catch { return; }
-    this.worker.postMessage({ rest: this.rest });
+  /** The other half of the engine, fetched once. If that fails, the next question that needs it tries again. */
+  more() {
+    return this.coming ??= WebAssembly.compileStreaming(fetch('rest.wasm')).then(m => {
+      this.rest = m;
+      this.worker.postMessage({ rest: m });
+    }, e => { this.coming = null; throw e; });
+  },
+  /** A question needs the other half, and it is not there yet: as soon as it is, everything open is asked again. */
+  async wait() {
+    this.worker.terminate();
+    this.start();
+    const w = this.worker, open = [...this.open];
+    const tell = waiting => open.forEach(([, o]) => o.msg.kind === 'ask' && o.hear({ waiting }));
+    tell(true);
+    try { await this.more(); } catch {
+      if (this.worker === w) this.stop({ crash: 'This question needs a part of the engine that could not be loaded. Ask again when there is a connection.', missing: true });
+      return;
+    }
+    if (this.worker !== w) return;
+    tell(false);
+    for (const [id, o] of open) w.postMessage({ id, ...o.msg });
   },
   start() {
     const w = this.worker = new Worker('worker.js');
     this.worker.onmessage = ({ data }) => {
-      this.open.get(data.id)?.(data);
+      if (data.wait) { if (this.worker === w) this.wait(); return; }
+      this.open.get(data.id)?.hear(data);
       // An engine that broke off in the middle of something is not asked again
       if (data.crash && this.worker === w) this.stop({});
     };
@@ -94,7 +112,7 @@ const engine = {
   /** Send a request; `hear` gets every reply until it returns true. */
   send(msg, hear) {
     const id = ++this.seq;
-    this.open.set(id, data => { if (hear(data)) this.open.delete(id); });
+    this.open.set(id, { msg, hear: data => { if (hear(data)) this.open.delete(id); } });
     this.worker.postMessage({ id, ...msg });
   },
   /** End what is running. The compiled engine is at hand, so a new worker is ready in a moment. */
@@ -103,7 +121,7 @@ const engine = {
     this.open.clear();
     this.worker.terminate();
     this.start();
-    for (const f of open) f(why);
+    for (const o of open) o.hear(why);
   },
 };
 const day = () => { const d = new Date(), two = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`; };
@@ -189,8 +207,9 @@ function compute() {
   engine.send({ kind: 'ask', text: me.text, ...who() }, r => {
     if (now !== me) return true;
     me.heard = performance.now();
-    if ('waiting' in r) { me.waiting = r.waiting; return false; }
+    if ('waiting' in r) { me.waiting = r.waiting; me.sent = me.heard; me.cards = []; return false; }
     if (r.crash) {
+      me.missing = r.missing;
       me.why = r.missing ? r.crash : 'This question needed more room than the engine has.';
       engine.stop({});
       finish();
@@ -227,7 +246,7 @@ function finish() {
   now.done = true;
   page.querySelector(':scope > .pending')?.remove();
   if (!now.page) {
-    page.replaceChildren(trouble(now.why || 'Nothing came back.', [], 'Ask for less at once, or try it with smaller numbers.'));
+    page.replaceChildren(trouble(now.why || 'Nothing came back.', [], now.missing ? '' : 'Ask for less at once, or try it with smaller numbers.'));
     say(now.why);
   } else {
     [...now.page.cards, ...now.cards].filter(c => TAIL.includes(c.kind) && !(c.code && /^[-\d/.]+$/.test(c.code))).reverse().forEach(place);
@@ -563,7 +582,7 @@ const tell = text => { note.textContent = text; note.hidden = !text; };
   tell('');
   document.documentElement.dataset.ready = 'yes';
   if (now) compute(); else peek();
-  engine.more();
+  engine.more().catch(() => { /* asked for again when it is needed */ });
   // Only now, so that the copy for offline use comes from what was just loaded
   if (navigator.serviceWorker && isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => { /* it works without */ });
 })();
