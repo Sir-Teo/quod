@@ -7,4 +7,5 @@ publish.workspace = true
 
 [dependencies]
 quod-area.workspace = true
+quod-data.workspace = true
 quod-num.workspace = true

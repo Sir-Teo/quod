@@ -222,6 +222,7 @@ name = "quod-facts"
 version = "0.1.0"
 dependencies = [
  "quod-area",
+ "quod-data",
  "quod-num",
 ]
 

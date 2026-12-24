@@ -3,38 +3,21 @@
 
   python3 -I scripts/facts/pack.py crates/quod-facts/data
 
-Standard library only; about half a minute. The reader is crates/quod-facts/src/pack.rs
+Standard library only; a few seconds. The reader is crates/quod-facts/src/pack.rs
 and must do exactly the same integer steps. `cargo test -p quod-facts` unpacks
 the result and compares it with the tables line by line.
 
-Text is compressed one bit at a time: several context models (the last 1 to 5
-bytes, the current word, the column) each guess the next bit, a small online
-logistic mixer combines the guesses, and a binary arithmetic coder spends
--log2(p) bits. Method: M. Mahoney, "Adaptive Weighing of Context Models for
-Lossless Data Compression", 2005; I. Witten, R. Neal, J. Cleary, "Arithmetic
-Coding for Data Compression", 1987. Yearly histories are coded as differences
-from a trend, with the same coder.
+Text is compressed with DEFLATE (RFC 1951). A stronger method, which mixed the
+guesses of eight context models for every bit, saved 34 KB of the download and
+took a hundred times as long to unpack, a second on a slow laptop for the table
+of cities. Yearly histories are coded as differences from a trend, with a binary
+arithmetic coder: I. Witten, R. Neal, J. Cleary, "Arithmetic Coding for Data
+Compression", 1987.
 """
-import math, struct, sys
+import struct, sys, zlib
 from decimal import Decimal as D
 
 M32 = 0xFFFFFFFF
-SQ = [round(4096 / (1 + math.exp(-i / 2))) for i in range(-16, 17)]  # spelled out in pack.rs
-
-
-def squash(d):
-    """4096 / (1 + e^(-d/256)) by table and straight lines"""
-    d = max(-2047, min(2047, d)) + 2048
-    i, f = d >> 7, d & 127
-    return (SQ[i] * (128 - f) + SQ[i + 1] * f + 64) >> 7
-
-
-STRETCH, k = [0] * 4096, 0
-for x in range(-2047, 2048):
-    v = squash(x)
-    for i in range(k, min(v + 1, 4096)): STRETCH[i] = x
-    k = max(k, v + 1)
-for i in range(k, 4096): STRETCH[i] = 2047
 
 
 class Coder:
@@ -56,39 +39,9 @@ class Coder:
         return bytes(self.out)
 
 
-BITS, N = 17, 8
-
-
 def text(data):
-    p, n = [32768] * (1 << BITS), bytearray(1 << BITS)
-    w = [[(1 << 16) * 3 // 10] * N for _ in range(256)]
-    c = Coder()
-    last, word, col, c0, above, line = 0, 0, 0, 1, b"", bytearray()
-    for byte in data:
-        up = above[len(line)] if len(line) < len(above) else 0
-        ctx = [0, last & 0xFF, last & 0xFFFF, last & 0xFFFFFF, last & M32, word, col * 256 + (last & 0xFF), up * 65536 + (last & 0xFF) * 256 + col]
-        h = [((x * 0x9E3779B1 + i * 0x632BE5AB) & M32) for i, x in enumerate(ctx)]
-        c0 = 1
-        for s in range(7, -1, -1):
-            b = byte >> s & 1
-            idx = [(((x ^ (c0 * 0x2545F491 & M32)) * 0x9E3779B1) & M32) >> (32 - BITS) for x in h]
-            st = [STRETCH[p[i] >> 4] if n[i] else 0 for i in idx]
-            ww = w[c0]
-            pr = squash(sum(x * y for x, y in zip(st, ww)) >> 16)
-            c.bit(b, max(16, min(65520, pr * 16 + 8)))
-            err = (b << 12) - pr
-            for i in range(N): ww[i] += (st[i] * err * 6 + 512) >> 10
-            for i in idx:
-                if b: p[i] += (65535 - p[i]) // (n[i] + 2)
-                else: p[i] -= p[i] // (n[i] + 2)
-                if n[i] < 40: n[i] += 1
-            c0 = c0 * 2 + b
-        last = (last << 8 | byte) & M32
-        word = (word * 0x2F0B4C47 + byte + 1) & M32 if byte > 47 else 0
-        if byte == 9: col += 1
-        if byte == 10: col, above, line = 0, bytes(line), bytearray()
-        else: line.append(byte)
-    return c.done()
+    c = zlib.compressobj(9, zlib.DEFLATED, -15, 9)
+    return c.compress(data) + c.flush()
 
 
 class Numbers(Coder):
@@ -203,7 +156,7 @@ def main(d):
     t = "".join(lines).encode()
     secs.append(text(t)); raws.append(len(t))
     secs.append(h); raws.append(0)
-    out = b"QFACT1" + bytes([len(secs)])
+    out = b"QFACT2" + bytes([len(secs)])
     for s, r in zip(secs, raws): out += struct.pack("<II", len(s), r)
     out += b"".join(secs)
     open(f"{d}/facts.pack", "wb").write(out)
