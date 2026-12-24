@@ -13,6 +13,7 @@ quod-kernel.workspace = true
 quod-bridge.workspace = true
 quod-ask.workspace = true
 quod-engine.workspace = true
+quod-num.workspace = true
 # One line per area. The person who begins a wave adds all its lines at once, so authors never touch this file.
 area-body = { path = "../../areas/body" }
 area-clock = { path = "../../areas/clock" }
@@ -31,4 +32,3 @@ area-strings = { path = "../../areas/strings" }
 quod-data.workspace = true
 quod-graphics.workspace = true
 quod-special.workspace = true
-quod-num.workspace = true

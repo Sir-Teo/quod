@@ -337,5 +337,10 @@ fn show(s: &System, p: &page::Page) -> Page {
     if !credits.is_empty() {
         out.cards.push(Card::new("sources", "Sources", Body::Sources(credits)));
     }
+    // Every answer of an area is a call, and the notebook knows the areas
+    let code = a.reading.expr.to_string();
+    if code.len() < 2000 {
+        out.cards.push(Card::new("code", "For the notebook", Body::Code(code)));
+    }
     out
 }

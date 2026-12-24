@@ -143,7 +143,7 @@ pub fn short(v: &Expr, digits: usize) -> String {
     if let Some(n) = v.as_int().filter(|n| n.to_string().len() < 22) {
         return n.to_string();
     }
-    let Some(d) = numeric::digits(v, digits) else {
+    let Some(d) = quod_bridge::reply::decimals(v, digits) else {
         return quod_special::decimal_expr(v, digits).map(|d| d.to_expr().map_or(d.to_string(), |e| plain(&e.to_string()))).unwrap_or_default();
     };
     plain(&d.to_string())

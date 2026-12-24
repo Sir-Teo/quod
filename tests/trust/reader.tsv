@@ -238,3 +238,14 @@ d2y/dx2 = 6x, y(0) = 0, y'(0) = 1	text	{{y[x] -> x^3 + x}} || {{y[x] -> x + x^3}
 d^2y/dx^2 + y = 0, y(0) = 1, y'(0) = 0	text	{{y[x] -> Cos[x]}}
 dy/dx	declines
 y(0) = 1	declines
+
+# ----- numbers as programmers write them, and units of one letter -----
+0x10	?value	16
+0x1F in decimal	?text	31
+0x2A + 5	?value	47
+0b101 + 1	?value	6
+0o17	?value	15
+0x + 3	?value	3
+10 N * 5 m	?text	50 J
+60 W * 2 h	?text	432000 J
+3 N + 4 m	declines

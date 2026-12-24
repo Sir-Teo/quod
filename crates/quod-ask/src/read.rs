@@ -114,6 +114,13 @@ pub fn find(text: &str, cx: &Context, brain: &mut dyn Brain) -> Result<Found, St
         }
         return adapt::engine(raw, brain);
     }
+    // 0x1F is a number in base 16. How to turn it into another base is a question of its own
+    if let Some((u, said)) = natural::prefixed(raw) {
+        if let Some(f) = numbers::bases(&tidy(raw).0) {
+            return Ok(f);
+        }
+        return find(&u, cx, brain).map(|f| said.into_iter().fold(f, |f, n| f.as_usual(n)));
+    }
     let (mut t, mut notes) = tidy(raw);
     if let Some((u, said)) = wording::turn(&t) {
         t = u;

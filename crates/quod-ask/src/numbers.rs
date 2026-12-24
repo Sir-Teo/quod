@@ -140,11 +140,11 @@ fn in_base(n: &Int, b: u32) -> String {
 fn from_base(t: &str, b: u32) -> Option<Int> {
     let t = t.trim().replace([' ', '_'], "").to_lowercase();
     let t = match b {
-        2 => t.trim_start_matches("0b"),
-        8 => t.trim_start_matches("0o"),
-        16 => t.trim_start_matches("0x").trim_start_matches('#'),
-        _ => &t,
-    };
+        2 => t.strip_prefix("0b"),
+        8 => t.strip_prefix("0o"),
+        16 => t.strip_prefix("0x").or(t.strip_prefix('#')),
+        _ => None,
+    }.unwrap_or(&t);
     if t.is_empty() || t.len() > 5000 {
         return None;
     }
@@ -169,7 +169,7 @@ fn base_name(b: u32) -> String {
         b => format!("base {b}"),
     }
 }
-fn bases(t: &str) -> Option<Found> {
+pub fn bases(t: &str) -> Option<Found> {
     let make = |n: Int, from: u32, to: u32, src: &str| {
         let out = in_base(&n, to);
         let mut p = words_answer(format!("{src} ({}) in {}", base_name(from), base_name(to)), "Number base", out, "Exact whole-number arithmetic");
@@ -185,7 +185,9 @@ fn bases(t: &str) -> Option<Found> {
             }
             p = p.table("Divide again and again, then read the remainders from the bottom up", &["division", "quotient", "remainder"], rows);
         } else {
-            let d: Vec<char> = src.trim_start_matches("0x").trim_start_matches("0b").chars().filter(|c| c.is_alphanumeric()).collect();
+            let lo = src.trim().to_lowercase();
+            let plain = match from { 2 => lo.strip_prefix("0b"), 8 => lo.strip_prefix("0o"), 16 => lo.strip_prefix("0x"), _ => None }.unwrap_or(&lo);
+            let d: Vec<char> = plain.chars().filter(|c| c.is_alphanumeric()).collect();
             if d.len() <= 20 {
                 let sum = d.iter().enumerate().filter(|(_, c)| **c != '0').map(|(k, c)| format!("{}*{from}^{}", c.to_digit(36).unwrap_or(0), d.len() - 1 - k)).collect::<Vec<_>>().join(" + ");
                 p = p.steps(vec![Step::new("Each digit counts a power of the base", format!("{sum} = {n}"))]);
@@ -211,7 +213,7 @@ fn bases(t: &str) -> Option<Found> {
     try_fit(t, &["(convert|write|what) (is) * to|in|as|into (a) * (number|notation|form)"], |c| {
         let to = base(c[1])?;
         let lo = c[0].to_lowercase();
-        if let Some(b) = if lo.starts_with("0x") { Some(16) } else if lo.starts_with("0b") { Some(2) } else { None } {
+        if let Some(b) = if lo.starts_with("0x") { Some(16) } else if lo.starts_with("0b") { Some(2) } else if lo.starts_with("0o") { Some(8) } else { None } {
             return Some(make(from_base(&lo, b)?, b, to, c[0]));
         }
         // 1011 base 2 in decimal

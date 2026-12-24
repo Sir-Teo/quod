@@ -4,7 +4,7 @@ use quod_check as check;
 use quod_engine::arith::canon;
 use quod_engine::answer::{no_answer, places, short, title};
 use quod_engine::conditions::conditions;
-use quod_engine::natural::{interpret, main_var, named, remarks, Request};
+use quod_engine::natural::{assigned, interpret, main_var, named, remarks, Request};
 pub use quod_engine::natural::wants_steps;
 use quod_expr::{sym, Expr, Node, Sym};
 use quod_kernel::{Grade, Kernel, Kind, Record};
@@ -76,13 +76,24 @@ fn language(src: &str) -> Option<Expr> {
 fn program(k: &Kernel, src: &str) -> Option<Result<Expr, String>> {
     let src = src.trim();
     let word = |n: &str| n.chars().count() > 1 && !n.starts_with(|c: char| c.is_ascii_digit());
-    let set = |t: &str| named(t.trim()).is_some();
+    let set = |t: &str| assigned(t.trim()).is_some();
     if let Some((first, last)) = src.split_once(';').and_then(|_| Some((src.split(';').next()?, src.split(';').next_back()?))) {
         return if set(first) && !set(last) { quod_expr::parse(src).ok().map(Ok) } else { None };
     }
     let valued = |t: &str| t.split(|c: char| !c.is_alphanumeric()).any(|w| word(w) && k.valued(Sym::new(w)));
+    let free = |n: &str| !k.knows(Sym::new(n)) || k.valued(Sym::new(n));
+    // `r = 3 > 2` and `a = b = 3` name what stands on the right, even with a letter: as an equation they would say nothing
+    if let Some((n, v)) = assigned(src).filter(|a| free(a.0) && a.1.contains(['=', '<', '>'])) {
+        let plain = || quod_expr::parse(v).map_err(|e| e.msg);
+        let value = match interpret(v) {
+            _ if assigned(v).is_some() => program(k, v).unwrap_or_else(plain),
+            Ok(Request::Math(e)) if !valued(v) => Ok(e),
+            _ => plain(),
+        };
+        return Some(value.map(|v| Expr::call("Set", vec![Expr::sym(n), v])));
+    }
     match named(src) {
-        Some((n, v)) if word(n) && (!k.knows(Sym::new(n)) || k.valued(Sym::new(n))) => {
+        Some((n, v)) if word(n) && free(n) => {
             let value = if valued(v) { quod_expr::parse(v).map_err(|e| e.msg) } else {
                 match interpret(v) {
                     Ok(Request::Math(e)) => Ok(e),
@@ -96,6 +107,12 @@ fn program(k: &Kernel, src: &str) -> Option<Result<Expr, String>> {
         _ if valued(src) => quod_expr::parse(src).ok().map(Ok),
         _ => None,
     }
+}
+/// The decimal of an answer that is there already may cost a second or two, and no more: a product of thousands of sines is so
+/// close to 0 that finding its first digit takes minutes.
+pub fn decimals(v: &Expr, n: usize) -> Option<Expr> {
+    let lim = Limits { units: Some(300_000_000), late: quod_num::work::after(2.0), ..Default::default() };
+    quod_num::work::within(lim, || quod_engine::numeric::digits(v, n)).value
 }
 /// Is this a formula, or a sentence that this reader knows? Whether there is an answer is another matter.
 pub fn reads(src: &str) -> bool {
@@ -120,7 +137,8 @@ pub fn reply(k: &mut Kernel, src: &str) -> Result<Reply, String> {
         Request::Quantity(c) => {
             let e = quantity(&c.value, &c.unit);
             let mut r = Reply::new("Unit calculation", &e, Grade::Exact);
-            let is = named(src).map_or(String::new(), |(n, _)| format!("{n} is "));
+            // A letter with a unit is no unknown, so it keeps its value for the lines that follow
+            let is = named(src).filter(|(n, _)| k.answer(&Expr::call("Set", vec![Expr::sym(n), e.clone()]), limits()).value().is_ok()).map_or(String::new(), |(n, _)| format!("{n} is "));
             r.words = Some(format!("{is}{} {}", short(&c.value), c.unit).trim().into());
             r.result = Some(Expr::rat(c.value.clone()));
             let numbers = src.split(|c: char| !c.is_ascii_digit() && !matches!(c, '.' | ',')).filter(|w| !w.is_empty()).count();
@@ -395,7 +413,7 @@ fn present(r: &mut Reply, h: &str, e: &Expr, v: Expr) {
     }
     let decimal = |v: &Expr| v.any(&mut |t| matches!(t.node(), Node::Real(_) | Node::Dec(..)));
     if v.variables().is_empty() && !decimal(&v) && !matches!(v.node(), Node::Int(_) | Node::Str(_)) && !v.is_list() {
-        r.decimal = quod_engine::numeric::digits(&v, 20).filter(|d| !d.is_int(0));
+        r.decimal = decimals(&v, 20).filter(|d| !d.is_int(0));
     }
     r.result = Some(v);
 }

@@ -177,6 +177,9 @@ pub fn wants_steps(src: &str) -> bool {
 /// Readings that are conventional but could surprise, worth a note beside the answer.
 pub fn remarks(src: &str) -> Vec<String> {
     let mut out = vec![];
+    if let Some((_, said)) = prefixed(src) {
+        out.extend(said);
+    }
     let lo = src.to_lowercase();
     let Ok(Request::Math(e)) = interpret(src) else { return out };
     if coded(src) {
@@ -662,11 +665,12 @@ fn quantity(t: &str) -> Option<Res> {
     if call || list || matches!(english(t), Some(Ok(Request::Convert(..)))) {
         return None;
     }
-    // With one-letter units only, 3m + 2s is as likely to be algebra, and means the same. 3 V + 2 A is not: each letter
-    // is the capital of an electrical or mechanical unit, with a number and a space before it.
+    // With one-letter units only, 3m + 2s is as likely to be algebra, and means the same. 3 V + 2 A and 10 N * 5 m are not:
+    // each letter has a number and a space before it, and one is the capital of an electrical or mechanical unit.
     let target = [" in ", " to ", " into ", " as "].iter().any(|w| t.contains(w));
-    let spaced = |k: usize| k > 1 && c[k - 1] == ' ' && c[k - 2].is_ascii_digit() && matches!(c[k], 'V' | 'A' | 'W' | 'N' | 'J' | 'Ω');
-    let capitals = (0..c.len()).filter(|&k| c[k].is_alphabetic()).all(spaced);
+    let capital = |c: &char| matches!(c, 'V' | 'A' | 'W' | 'N' | 'J' | 'Ω');
+    let spaced = |k: usize| k > 1 && c[k - 1] == ' ' && c[k - 2].is_ascii_digit() && (capital(&c[k]) || matches!(c[k], 'm' | 's' | 'h' | 'g' | 'K' | 'C' | 'F'));
+    let capitals = c.iter().any(capital) && (0..c.len()).filter(|&k| c[k].is_alphabetic()).all(spaced);
     if !target && !capitals && !letters(t).any(|w| w.chars().count() > 1) {
         return None;
     }
@@ -679,18 +683,62 @@ pub fn named(t: &str) -> Option<(&str, &str)> {
     let is = n.starts_with(char::is_alphabetic) && n.chars().all(char::is_alphanumeric) && !v.is_empty() && !v.contains('=');
     is.then_some((n, v))
 }
+/// `name = something` where the something may be a relation or name another thing in turn: `eq = x^2 == 4`, `a = b = 3`.
+/// `x = 2 y = 6` is a chain of equations and gives no names.
+pub fn assigned(t: &str) -> Option<(&str, &str)> {
+    let (n, v) = t.split_once('=')?;
+    let (n, v) = (n.trim(), v.trim());
+    let is = n.starts_with(char::is_alphabetic) && n.chars().all(char::is_alphanumeric) && !v.is_empty() && !v.starts_with('=');
+    let b = v.as_bytes();
+    let single = (0..b.len()).any(|k| b[k] == b'=' && b.get(k + 1) != Some(&b'=') && (k == 0 || !matches!(b[k - 1], b'=' | b'<' | b'>' | b'!' | b':')));
+    (is && (!single || assigned(v).is_some())).then_some((n, v))
+}
 /// 5% is a percentage; % on its own is the last result.
 fn recall(src: &str) -> bool {
     src.char_indices().any(|(k, c)| c == '%' && !src[..k].trim_end().ends_with(|c: char| c.is_ascii_digit()))
 }
 /// Input written as code rather than in words or school notation.
 pub fn coded(src: &str) -> bool {
+    // eq = x^2 == 4; eq and a = b = 3; a + b are small programs, though they have no brackets
+    if let Some((first, rest)) = src.split_once(';').filter(|(a, _)| assigned(a).is_some_and(|(_, v)| v.contains("==") || assigned(v).is_some())) {
+        let last = rest.split(';').next_back().unwrap_or("");
+        if !last.trim().is_empty() && assigned(last).is_none() && parse(first).is_ok() && parse(rest).is_ok() {
+            return true;
+        }
+    }
     src.contains('[') && !src.contains(' ') && !src.starts_with('[') || src.char_indices().any(|(k, c)| c == '[' && src[..k].ends_with(|p: char| p.is_alphanumeric() || p == ']' || p == '\''))
         // total$ and Out$3 are names, $5 is money
         || src.char_indices().any(|(k, c)| c == '$' && src[..k].ends_with(char::is_alphanumeric) && !src[..k].ends_with(|c: char| c.is_ascii_digit()))
         || (recall(src) || [":=", "/.", "//", "->", "&&", "@", "&"].iter().any(|p| src.contains(p) && !(*p == "/." && src.contains("/.5")))) && !src.to_lowercase().contains("lim")
 }
+/// `0x1F`, `0b101` and `0o17` as programmers write numbers: the text with their values, and what was read as what. As a product
+/// `0x1F` would be 0, and nobody means that.
+pub fn prefixed(t: &str) -> Option<(String, Vec<String>)> {
+    let c: Vec<char> = t.chars().collect();
+    let (mut out, mut said, mut k) = (String::new(), vec![], 0);
+    while k < c.len() {
+        let free = k == 0 || !(c[k - 1].is_alphanumeric() || matches!(c[k - 1], '.' | '_'));
+        let base = match c.get(k + 1).filter(|_| free && c[k] == '0') {
+            Some('x' | 'X') => 16,
+            Some('b' | 'B') => 2,
+            Some('o' | 'O') => 8,
+            _ => 0,
+        };
+        let end = (k + 2..c.len()).find(|j| !c[*j].is_alphanumeric()).unwrap_or(c.len());
+        if base > 0 && end > k + 2 && end < k + 400 && c[k + 2..end].iter().all(|d| d.is_digit(base)) {
+            let n = c[k + 2..end].iter().fold(Int::from(0i64), |n, d| n * Int::from(base as i64) + Int::from(d.to_digit(base).unwrap_or(0) as i64));
+            said.push(format!("{} is a number in base {base}: {n}", c[k..end].iter().collect::<String>()));
+            out += &n.to_string();
+            k = end;
+        } else {
+            out.push(c[k]);
+            k += 1;
+        }
+    }
+    (!said.is_empty()).then_some((out, said))
+}
 pub fn interpret(src: &str) -> Res {
+    let src = &prefixed(src).map_or(src.to_string(), |p| p.0);
     let src = src.trim().replace(['’', '′'], "'").replace('″', "''").replace("**", "^").replace('\u{a0}', " ");
     if src.contains("...") || src.contains('…') {
         return Err("Dots stand for something I can't see. Write 1/3 for 0.333..., and a sum as in sum of 1/2^k for k = 0 to infinity".into());

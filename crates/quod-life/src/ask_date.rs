@@ -972,7 +972,7 @@ fn span_convert(q: &mut Q) -> Out {
         // 200 days are 28 weeks and 4 days
         let rest = &s / r(86400) - Rat::from(v.floor()) * r(7);
         a = a.words(if v.is_int() { plural(&v, name) } else if *name == "week" && rest.is_int() && v > r(1) { format!("{} and {}", plural(&Rat::from(v.floor()), name), plural(&rest, "day")) } else { format!("{shown} {name}s") });
-        return Some(Ok(a.step("In seconds", group(&show(&s))).step(format!("Divide by the seconds in a {name}"), format!("{} / {} {}", show(&s), show(per), eq(&v)))));
+        return Some(Ok(a.step("In seconds", group(&show(&s))).step(format!("Divide by the seconds in {} {name}", if *name == "hour" { "an" } else { "a" }), format!("{} / {} {}", show(&s), show(per), eq(&v)))));
     }
     let leap = to(&r(366));
     let mean = to(&average);

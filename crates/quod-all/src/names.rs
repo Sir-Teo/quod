@@ -2,7 +2,7 @@
 //! number or a quantity, the last one uses the names, in a formula or in a question. Anything else is left to the reader of
 //! working and of systems of equations, in which `x = 3` is a claim to be checked and no new name.
 use quod_area::unit;
-use quod_expr::Expr;
+use quod_expr::{Expr, Sym};
 use quod_kernel::Kernel;
 
 /// More names than this are a table and no small calculation.
@@ -26,7 +26,7 @@ pub struct Small {
 }
 /// `f`, `sin` and `pi` have a meaning of their own.
 fn is_name(t: &str) -> bool {
-    let known = |n: &str| quod_expr::is_constant_sym(quod_expr::Sym::new(n)) || quod_engine::natural::formula(&format!("{n}(2)")).is_ok_and(|e| e.variables().is_empty());
+    let known = |n: &str| quod_expr::is_constant_sym(Sym::new(n)) || quod_engine::natural::formula(&format!("{n}(2)")).is_ok_and(|e| e.variables().is_empty());
     t.starts_with(char::is_alphabetic) && t.chars().count() <= 24 && t.chars().all(|c| c.is_alphanumeric() || c == '_') && !matches!(t, "e" | "i" | "pi" | "E" | "I") && (t.chars().count() == 1 || !known(t))
 }
 /// Lines, or parts between semicolons and commas. The comma of 1,200 stands between digits.
@@ -65,8 +65,43 @@ fn words(t: &str) -> Vec<&str> {
     v.push(&t[from..]);
     v
 }
+/// `mass * 9.81 m/s^2` with a name for each number with a unit, longest first: `9.81 m/s^2` and not `9.81 m`.
+fn measures(t: &str, names: &[(String, Expr)]) -> Option<(String, Vec<(String, Expr)>)> {
+    let (mut out, mut all, mut from, mut found) = (String::new(), names.to_vec(), 0, 0);
+    let ends: Vec<usize> = t.char_indices().map(|c| c.0).chain([t.len()]).collect();
+    let starts = |k: usize| t[k..].starts_with(|c: char| c.is_ascii_digit()) && !t[..k].ends_with(|c: char| c.is_alphanumeric() || matches!(c, '.' | '^' | '_'));
+    for k in ends.iter().copied().filter(|k| *k < t.len()).collect::<Vec<_>>() {
+        if k < from || !starts(k) {
+            continue;
+        }
+        let whole = |j: &usize| *j > k && *j <= k + 40 && t[k..*j].contains(char::is_alphabetic) && !t[*j..].starts_with(char::is_alphanumeric) && !t[k..*j].ends_with(' ');
+        let read = |j: &usize| unit::read(&t[k..*j]).filter(unit::is).map(|q| (*j, q));
+        if let Some((j, q)) = ends.iter().rev().filter(|j| whole(j)).find_map(read) {
+            found += 1;
+            let n = format!("measure{}", ["", "a", "b", "c", "d"].get(found - 1)?);
+            out += &format!("{}{n}", &t[from..k]);
+            all.push((n, q));
+            from = j;
+        }
+    }
+    (found > 0).then(|| (out + &t[from..], all))
+}
 /// The formula with the values of its names in it, if it has at least one of them and nothing else that is unknown.
-fn formula(t: &str, names: &[(String, Expr)]) -> Option<Expr> {
+pub fn formula(t: &str, names: &[(String, Expr)]) -> Option<Expr> {
+    plain_formula(t, names).or_else(|| measures(t, names).and_then(|(t, all)| plain_formula(&t, &all)))
+}
+/// A percentage is a number where it is multiplied, and beside 1: `price (1 + tax)`. In `price - discount` it is a share of
+/// something that nobody has named, so that stays open.
+fn shares(e: &Expr) -> Option<Expr> {
+    let share = |t: &Expr| t.args_of("Quantity").filter(|q| q[1].as_str() == Some("%")).map(|q| q[0].clone());
+    let bare = |t: &Expr| share(t).is_some() || t.args_of("Times").is_some_and(|v| v.iter().any(|x| share(x).is_some()) && v.iter().all(|x| share(x).is_some() || x.is_number()));
+    let open = |t: &Expr| t.args_of("Plus").is_some_and(|v| v.iter().any(bare) && v.iter().any(|x| !bare(x) && !x.is_int(1)));
+    if e.any(&mut |t| open(t)) {
+        return None;
+    }
+    Some(e.rebuild_with(&|t| share(t).map(|n| Expr::call("Times", vec![n, Expr::frac(1, 100)])), &mut |t| t))
+}
+fn plain_formula(t: &str, names: &[(String, Expr)]) -> Option<Expr> {
     if t.contains(['=', '<', '>', '[', '?']) {
         return None;
     }
@@ -95,7 +130,7 @@ fn formula(t: &str, names: &[(String, Expr)]) -> Option<Expr> {
     }
     let e = used.then(|| quod_ask::formula(&out))??;
     let e = e.rebuild_with(&|t| t.as_sym().and_then(|s| letters.iter().position(|l| s.name().chars().eq([*l]))).map(|k| names[k].1.clone()), &mut |t| t);
-    (e.variables().is_empty() && !e.any(&mut |t| t.is_list())).then_some(e)
+    if e.variables().is_empty() && !e.any(&mut |t| t.is_list()) { shares(&e) } else { None }
 }
 /// How a value is typed again: `3 cm`, `900`.
 pub fn typed(v: &Expr) -> String {
@@ -134,6 +169,32 @@ fn question(t: &str, names: &[(String, Expr)]) -> Option<String> {
         }
     }
     (used && spoken).then_some(out)
+}
+/// A line of a session in which words stand for quantities, `force = mass * 9.81 m/s^2`: the name it gives, and the formula
+/// with the values in it. Without quantities the language says the same, and shows the names.
+pub fn line(k: &Kernel, t: &str) -> Option<(Option<String>, Expr)> {
+    if t.len() > 2000 || t.contains(['[', '{', ';', '"', ':', '%', '\n']) {
+        return None;
+    }
+    let (name, f) = match t.split_once('=') {
+        Some((n, v)) => (Some(Some(n.trim()).filter(|n| n.chars().count() > 1 && is_name(n))?), v),
+        None => (None, t),
+    };
+    let mut names: Vec<(String, Expr)> = vec![];
+    for w in words(f).into_iter().filter(|w| w.starts_with(char::is_alphabetic) && k.valued(Sym::new(w))) {
+        if !names.iter().any(|n| n.0 == w) {
+            let v = k.fork().answer(&Expr::sym(w), quod_host::page::limits(10_000_000)).value().ok()?.clone();
+            names.push((w.into(), Some(v).filter(|v| v.is_number() || unit::is(v))?));
+        }
+    }
+    let e = formula(f, &names).filter(|_| !names.is_empty())?;
+    if !e.any(&mut |t| t.head_name() == Some("Quantity")) {
+        return None;
+    }
+    // 10 kg times 9.81 m/s^2 are newtons to everybody
+    let v = k.fork().answer(&e, quod_host::page::limits(10_000_000)).value().ok().cloned();
+    let unit = v.and_then(|v| unit::named(v.args_of("Quantity")?.get(1)?.as_str()?));
+    Some((name.map(String::from), unit.map_or(e.clone(), |u| Expr::call("ConvertTo", vec![e.clone(), Expr::str(u)]))))
 }
 /// `kernel` works out names that are made of earlier ones, without what its session has defined.
 pub fn read(kernel: &Kernel, t: &str) -> Option<Small> {
@@ -199,6 +260,12 @@ mod tests {
             ("r = 5 cm\narea of a circle with radius r", "area of a circle with radius 5 cm"),
             ("rent = 900\nsolve x + rent = 1000", "solve x + 900 = 1000"),
             ("rent = 900\n20% of rent", "180"),
+            ("price = 80, tax = 19%, price*(1+tax)", "95.2"),
+            ("price = 80, off = 25%, price*off", "20"),
+            // 25% of what? Of the price, says everybody, but the line does not
+            ("price = 80, off = 25%, price - off", "-"),
+            ("mass = 10 kg, force = mass * 9.81 m/s^2, force", "98.1 m*kg/s^2"),
+            ("w = 5 m, w * 3 m", "15 m^2"),
             ("rent = 900", "named"),
             ("speed = 3 m/s", "named"),
             // Working, systems and equations are none of this

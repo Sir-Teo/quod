@@ -29,7 +29,7 @@ fn a_session_answers_questions_in_words() {
     let r = ask("molar mass of glucose").unwrap();
     assert_eq!((r.shown().as_str(), r.grade), ("180.16 g/mol", quod_kernel::Grade::Sourced));
     assert!(r.sources().iter().any(|s| s.contains("IUPAC")) && r.notes[0] == "Read as molar mass of C6H12O6", "{:?}", r.notes);
-    for (q, a) in [("triangle with sides 3, 4, 5", "36.86"), ("probability of 3 heads in 5 coin flips", "5/16"), ("asymptotes of 1/(x-1)", "y = 0"), ("gradient of x^2 y", "{2*x*y, x^2}"), ("255 in hexadecimal", "FF"), ("quartiles of 1, 2, 3, 4, 5", "Q2 = 3")] {
+    for (q, a) in [("triangle with sides 3, 4, 5", "36.86"), ("probability of 3 heads in 5 coin flips", "5/16"), ("asymptotes of 1/(x-1)", "y = 0"), ("gradient of x^2 y", "{2*x*y, x^2}"), ("255 in hexadecimal", "FF"), ("0x1F in decimal", "31"), ("5 V * 3 A", "15 W"), ("10 N * 5 m", "50"), ("quartiles of 1, 2, 3, 4, 5", "Q2 = 3")] {
         assert!(ask(q).unwrap().shown().contains(a), "{q}");
     }
     for (q, m) in [("weather tomorrow", "no live data"), ("molar mass of", "Try, for example, molar mass of glucose"), ("asdfgh qwerty", "asdfgh"), ("Foo[", "ends too early")] {
@@ -102,6 +102,12 @@ fn a_session_shows_the_working_and_the_pictures() {
     assert!(t.reply.shown() == "9 J" && t.reply.reason.contains("no person has read over"), "{} {}", t.reply.shown(), t.reply.reason);
     assert_eq!(ask("rent = 900, food = 400, rent + food").reply.shown(), "1300");
     assert_eq!(ask("rent * 12").reply.shown(), "10800");
+    // A letter with a unit keeps its value, and `3 m` in a call are still metres
+    for (q, a) in [("m = 2 kg", "2 kg"), ("v = 3 m/s", "3 m/s"), ("KineticEnergy[m, v]", "9 J"), ("mass = 10 kg", "10"), ("force = mass * 9.81 m/s^2", "981/10 N"), ("eq = x^2 == 4", "x^2 == 4"), ("Solve[eq, x]", "{{x -> -2}, {x -> 2}}"), ("a = b = 3", "3"), ("a + b", "6"), ("r = 3 > 2", "True")] {
+        assert!(ask(q).reply.shown().contains(a), "{q}: {}", ask(q).reply.shown());
+    }
+    // The kernel knows no rule for it, and the crate that specialises in it does
+    assert_eq!(quod_all::reply(&mut brain(), "integrate sin(x)/x from 0 to infinity", &cx).map(|t| t.reply.shown()), Ok("Pi/2".into()));
     let mut other = brain();
     let j = quod_all::json("CirclePlot[3]", &other.fork(), quod_all::reply(&mut other, "CirclePlot[3]", &cx));
     assert!(j.contains("\"cards\":[{") && j.contains("\"text\":\"  A circle with the radius 3"), "{j}");

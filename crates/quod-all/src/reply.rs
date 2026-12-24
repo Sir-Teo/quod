@@ -4,7 +4,7 @@
 use crate::{door, names, shared};
 use quod_ask::{Body, Card, Context, Page};
 use quod_bridge::{beside, reply as bridge, reply::Reply};
-use quod_expr::Expr;
+use quod_expr::{Expr, Sym};
 use quod_kernel::{Grade, Kernel};
 
 pub struct Told {
@@ -21,6 +21,7 @@ impl From<Reply> for Told {
 }
 /// Read a question and answer it. `cx` lends the date and the customs of the person asking.
 pub fn reply(k: &mut Kernel, src: &str, cx: &Context) -> Result<Told, String> {
+    let late = quod_num::work::after(3.0);
     let shorter = door::stepwise(src);
     let src = shorter.as_deref().unwrap_or(src);
     if let Some(small) = names::read(k, src).filter(|s| s.last != names::Last::Nothing) {
@@ -31,21 +32,28 @@ pub fn reply(k: &mut Kernel, src: &str, cx: &Context) -> Result<Told, String> {
         return told(door::small(shared(), src, &small, cx, k).finish(k)).map_err(|m| m.unwrap_or("This calculation has no answer".into()));
     }
     // A curve with letters in it, unless they are more than letters here
-    let own = |e: &Expr| e.variables().iter().any(|v| v.as_sym().is_some_and(|s| k.knows(s)));
-    if let Some(page) = quod_ask::family(src).filter(|_| quod_ask::formula(src).is_none_or(|e| !own(&e))) {
+    let own = |k: &Kernel, e: &Expr| e.variables().iter().any(|v| v.as_sym().is_some_and(|s| k.knows(s)));
+    if let Some(page) = quod_ask::family(src).filter(|_| quod_ask::formula(src).is_none_or(|e| !own(k, &e))) {
         if let Ok(t) = told(door::drawn(shared(), page)) {
             return Ok(t);
         }
     }
-    let units = quod_area::unit::arguments(src, &door::is_area, &|w| k.valued(quod_expr::Sym::new(w)));
+    // After `m = 2 kg` the 3 m in `Speed[3 m, 2 s]` are still metres
+    let quantity = |k: &Kernel, w: &str| w.chars().count() == 1 && k.fork().answer(&Expr::sym(w), bridge::limits()).value().is_ok_and(quod_area::unit::is);
+    let units = quod_area::unit::arguments(src, &door::is_area, &|w| k.valued(Sym::new(w)) && !quantity(k, w));
     let typed = units.as_deref().unwrap_or(src);
     // Numbers with an error are read here, because an area knows them: everywhere else `2.30 +- 0.05` is a sum
-    let r = match quod_area::unit::sum::read(typed) {
-        Some(e) => bridge::expression(k, &e),
-        None => bridge::reply(k, typed),
+    let r = match (quod_area::unit::sum::read(typed), names::line(k, typed)) {
+        (Some(e), _) => bridge::expression(k, &e),
+        (_, Some((name, e))) => bridge::expression(k, &name.map_or(e.clone(), |n| Expr::call("Set", vec![Expr::sym(&n), e.clone()]))),
+        _ => bridge::reply(k, typed),
     };
     let mut r = match r {
-        Ok(r) => r,
+        Ok(r) if own(k, &r.question) => r,
+        Ok(r) => match deeper(k, &r, cx, late) {
+            Some(t) => return Ok(t),
+            None => r,
+        },
         // What is typed in the language says itself what is wrong with it
         Err(m) if src.contains('[') => return Err(m),
         Err(m) => {
@@ -68,6 +76,17 @@ pub fn reply(k: &mut Kernel, src: &str, cx: &Context) -> Result<Told, String> {
         r.words = r.value.as_ref().and_then(measured);
     }
     Ok(r.into())
+}
+/// An integral, sum or limit that the kernel left open goes to the crates that specialise in it, as it does on the page. Not if
+/// the kernel has taken long already: a question gets its answer once.
+fn deeper(k: &mut Kernel, r: &Reply, cx: &Context, late: Option<std::sync::Arc<dyn Fn() -> bool + Send + Sync>>) -> Option<Told> {
+    let h = r.question.head_name().filter(|h| matches!(*h, "Integrate" | "Sum" | "Limit" | "DSolve"))?;
+    if r.grade != Grade::NoClaim || late.is_some_and(|f| f()) || !r.value.as_ref()?.any(&mut |t| t.head_name() == Some(h)) {
+        return None;
+    }
+    let mut t = told(door::open(shared(), &r.question.to_string(), cx, k).0.finish(k)).ok()?;
+    t.cards.retain(|c| matches!(c.body, Body::Steps(_)));
+    Some(t).filter(|t| t.reply.grade != Grade::NoClaim)
 }
 /// A page as a reply. Where it has no answer, the reason if there is a particular one.
 fn told(page: Page) -> Result<Told, Option<String>> {
