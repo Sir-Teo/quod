@@ -64,6 +64,8 @@ ol.working strong { font-weight: 600; }
 .line circle.open { fill: var(--page); }
 .drawing { max-width: 416px; }
 .drawing, .layout { --faint: var(--wash); --ground: var(--page); --good: var(--proved); --bad: var(--error); --series1: var(--s1); --series2: var(--s2); --series3: var(--s3); --series4: var(--s4); --series5: var(--s5); --series6: var(--s6); --series7: var(--s7); --series8: var(--s8); }
+/* These colours are for lines and areas. Words in them are as much nearer to the ink as it takes to read them, 4.5 to 1 */
+.drawing text, .layout text, [class^="qb-series"], [class*=" qb-series"] { --series1: color-mix(in srgb, var(--s1) 86%, var(--ink)); --series2: color-mix(in srgb, var(--s2) 68%, var(--ink)); --series3: color-mix(in srgb, var(--s3) 62%, var(--ink)); --series4: color-mix(in srgb, var(--s4) 54%, var(--ink)); --series5: color-mix(in srgb, var(--s5) 62%, var(--ink)); --series6: color-mix(in srgb, var(--s6) 92%, var(--ink)); --series8: color-mix(in srgb, var(--s8) 82%, var(--ink)); }
 .drawing svg { display: block; width: 100%; height: auto; }
 .drawing text { font: 15px var(--book); }
 .drawing .handle { cursor: grab; touch-action: none; }
@@ -114,8 +116,8 @@ ol.working strong { font-weight: 600; }
 .qb-marked { background: color-mix(in srgb, var(--s4) 35%, transparent); padding: 0 .2em; width: fit-content; }
 .qb-size-2 { font-size: .64em; } .qb-size-1 { font-size: .8em; } .qb-size1 { font-size: 1.25em; } .qb-size2 { font-size: 1.56em; } .qb-size3 { font-size: 1.95em; } .qb-size4 { font-size: 2.44em; }
 .qb-ink { color: var(--ink); } .qb-dim { color: var(--dim); } .qb-faint { color: var(--faint); } .qb-ground { color: var(--ground); } .qb-good { color: var(--good); } .qb-bad { color: var(--bad); }
-.qb-series1 { color: var(--s1); } .qb-series2 { color: var(--s2); } .qb-series3 { color: var(--s3); } .qb-series4 { color: var(--s4); }
-.qb-series5 { color: var(--s5); } .qb-series6 { color: var(--s6); } .qb-series7 { color: var(--s7); } .qb-series8 { color: var(--s8); }
+.qb-series1 { color: var(--series1); } .qb-series2 { color: var(--series2); } .qb-series3 { color: var(--series3); } .qb-series4 { color: var(--series4); }
+.qb-series5 { color: var(--series5); } .qb-series6 { color: var(--series6); } .qb-series7 { color: var(--series7); } .qb-series8 { color: var(--series8); }
 
 /* ---------- matrices: drawn brackets, because many systems have no font that can stretch them ---------- */
 mrow:has(> mtable) > mo { display: none; }

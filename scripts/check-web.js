@@ -20,6 +20,7 @@ const ASK = [
   ['72 fahrenheit in celsius', '22.2'], ['monthly payment on a 200000 loan at 6% for 30 years', '1,199.10', 'table'], ['what day of the week is 2000-01-01', 'Saturday'],
   ['y = a x^2 + b x + c', 'b^2/(4*a)', 'drawing'], ['x^2 + y^2 = r^2', 'radius Abs[r]', 'drawing'], ['rent = 900, food = 400, rent + food', '1300', 'table'], ['steps of sqrt(x+3) = x-3', 'x = 6', 'steps'],
   ['0.125 as a fraction', '1/8'], ['60 km / 1.5 h', '40 km/h'], ['factor 2^67 - 1', '193707721'], ['250!/248!', '62250'], ['3^40 mod 1000007', '436843'],
+  ['Row[{Style["one", Red], Style["two", Orange], Style["three", Yellow], Style["four", Pink]}]', null, 'layout'],
   ['12/3/2024', ''], ['slove 3x = 12', 'x = 4'], ['2x + 3 = 7\n2x = 4\nx = 3', 'Line 3', 'working'], ['asdfgh qwerty', null],
 ];
 
@@ -198,6 +199,7 @@ function look() {
       await p.waitForFunction(([id, want]) => { const n = [...document.querySelectorAll('#doc [data-id]')].find(n => n.dataset.id === id); return n && want.every(w => n.textContent.includes(w)); }, [id, want], { timeout: 60000 });
       return p.locator(`#doc [data-id="${id}"]`);
     };
+    if (await p.evaluate(() => document.querySelector('#title').clientWidth) < 250) fault('notebook', 'the title has no room');
     await cell('ask', 'solve sqrt(x+3) = x-3 step by step', ['This is no solution']);
     await cell('ask', 'days until christmas', ['Read as the time from']);
     await cell('code', 'KineticEnergy[2 kg, 3 m/s]', ['9 J']);
