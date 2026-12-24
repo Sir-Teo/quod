@@ -242,6 +242,24 @@ Everybody who knows a subject is welcome, whatever their title. No programming i
 
 **Where a mistake can hurt somebody** (health, money, electricity, building) an entry stays off until a person from the field has read it: a doctor or a nurse for doses and body values, somebody who does this work for taxes and loans, an electrician for wires and fuses, an engineer for beams. Write `.expert("an electrician")` behind such an entry, or behind the whole area. Whoever asks is told who has to read it first; `gate` and `teeth` try it all the same. The calculators that are older than the areas (loans and tips in `quod-life`, the body mass index in `quod-facts`) answer already and have had no such reader either: they are first in line.
 
+## The page of a function
+
+`quod-all docs <folder>` writes the documentation from the entries: a page for every name, the examples by topic, the indexes, the search, and the guides and tutorials in `docs/guides` and `docs/tutorials`. `scripts/build-web.sh` puts it into `web/docs`, which is not kept. Nothing on a page is typed twice: every answer is worked out when the page is made. What you write in an entry is what people read, so for a good page:
+
+- **The sentence.** It has to say to somebody who has never heard the name what comes out. "the area inside a line around these corners" is good; "in the order p" only makes sense behind something else.
+- **The names of the parameters.** They stand in the call and in the details: `corners`, not `l`. The words of a kind say what may stand there, so give a kind of your own two samples.
+- **The first example** is what people see first, before they read. Take the plainest one, and one with a picture if there is one. Then the typical case, then an unusual one. Up to 14 are shown, the first four at once.
+- **An option** needs an example that sets it. It goes under Options.
+- **A refusal** needs an example too, `("PolygonArea[{{0, 0}, {1, 1}}]", "refused at least three corners")`. The page shows what the program says, so read whether it helps.
+- **`ask`** gives the part "Ask in words" and the words by which the search finds the page. Think of the word a child would type.
+- **`cite`, `law` and the certainty** fill "How far to trust it" and "What always holds".
+
+A name of the kernel gets its sentence and its examples from its row there. Where the row says too little they stand in `crates/quod-all/src/docs/names.tsv`; its subject is in `subjects.tsv`, and what an option of a picture does in `options.tsv`. Questions for the examples by topic come from `tests/ask/everyday.tsv`, in the order of `topics.tsv`.
+
+Look at your page: `quod help Name` shows it in the terminal, `quod-all docs <folder>` writes all of them. It says which examples do not answer, which links lead nowhere, which names have no sentence or no example, and where the page of the program and the kernel do not say the same. `cargo test -p quod-all --test docs` fails if one of these numbers has grown.
+
+A guide is a text whose first line is `# Title` and whose first paragraph says whom it is for; `order.txt` beside it has the groups and the order. A name in backticks becomes a link, a list of names a table with their own sentences, and a block that begins with ` ```quod ` or ` ```ask ` an example that is worked out and can be changed (` ```quod refused ` for one that shows a refusal). A tutorial is a notebook without its results, and opens as one; a cell that shows a refusal has `refused=yes` in its line.
+
 ## Done means
 
 - `gate`: no fault, and you have looked at every line "has several readings" and "look at".
