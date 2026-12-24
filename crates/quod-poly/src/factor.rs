@@ -363,6 +363,16 @@ fn roots_of_unity(f: &Z) -> Option<Vec<Z>> {
     };
     (1..=m).filter(|d| m % d == 0 && (m == n || n % d != 0)).map(one).collect()
 }
+/// The two factors of `a x^2 + b x + c` if its discriminant is a square.
+fn quadratic(a: &Int, b: &Int, c: &Int) -> Option<Vec<Z>> {
+    let d = b * b - (a * c).shl(2);
+    if d.is_neg() {
+        return None;
+    }
+    let r = d.root(2);
+    let two = a.shl(1);
+    (&r * &r == d).then(|| [-&r, r].iter().map(|r| zprim(&vec![b + r, two.clone()])).collect())
+}
 /// Factor a primitive squarefree integer polynomial with positive leading coefficient.
 fn factor_z(f: &Z) -> (Vec<Z>, bool) {
     let n = f.len() - 1;
@@ -371,6 +381,9 @@ fn factor_z(f: &Z) -> (Vec<Z>, bool) {
     }
     if let Some(fs) = roots_of_unity(f) {
         return (fs, true);
+    }
+    if let [c, b, a] = &f[..] {
+        return (quadratic(a, b, c).unwrap_or_else(|| vec![f.clone()]), true);
     }
     let lc = f.last().unwrap().clone();
     let mut best: Option<(u64, Vec<P>)> = None;

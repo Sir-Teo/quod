@@ -1065,15 +1065,31 @@ impl PartialEq for Expr {
             work::spend(a.size);
             return calls(a, b);
         }
-        // Large or deep: hash both once, then compare with an explicit stack, visiting each shared pair once.
+        // Large or deep: hash both once, then compare with an explicit stack. What has been compared, or is on the stack, is
+        // one group from then on, and two of the same group need no look: otherwise a part that has many copies on both sides
+        // would be compared copy by copy. If two of a group do differ, the comparison that joined them says so.
         if self.stable_hash() != o.stable_hash() {
             return false;
         }
-        let mut seen: std::collections::HashSet<(usize, usize)> = Default::default();
+        let mut group: std::collections::HashMap<usize, usize> = Default::default();
+        let find = |group: &mut std::collections::HashMap<usize, usize>, mut k: usize| {
+            while let Some(up) = group.get(&k).copied() {
+                // Shorter ways for the next time
+                if let Some(over) = group.get(&up).copied() {
+                    group.insert(k, over);
+                }
+                k = up;
+            }
+            k
+        };
         let mut todo = vec![(a, b)];
         while let Some((a, b)) = todo.pop() {
-            if (Arc::strong_count(a) > 1 || Arc::strong_count(b) > 1) && !seen.insert((Arc::as_ptr(a) as usize, Arc::as_ptr(b) as usize)) {
-                continue;
+            if Arc::strong_count(a) > 1 || Arc::strong_count(b) > 1 {
+                let (p, q) = (find(&mut group, Arc::as_ptr(a) as usize), find(&mut group, Arc::as_ptr(b) as usize));
+                if p == q {
+                    continue;
+                }
+                group.insert(p, q);
             }
             work::spend(1 + a.args.get().len() as u64);
             for (x, y) in std::iter::once((&a.head, &b.head)).chain(a.args.get().iter().zip(b.args.get())) {

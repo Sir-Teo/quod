@@ -543,19 +543,38 @@ What has no end is refused early: `FixedPoint` after 100,000 steps if nobody gav
 
 **The clock of a browser.** WebAssembly has none, so the page hands over its own when it starts the module, and `quod_num::work::set_clock` keeps it. An endless loop stops after 10.0 s in node 22 as it does at the terminal. The Stop button ends the worker.
 
-**What the switch cost** (M6, release builds before and after). Starting `quod` took 3 ms and takes 11 ms, because the table of all functions and areas is made first, and every question at the terminal waits for that. In the browser the table is made once: the first answer comes 51 ms after loading instead of 16. After that (node 22, both modules in turn, middle of three runs) most pages take as long as before or less, such as `factor x^4-1` 168 to 114 ms. Slower by more than a fifth and by more than a millisecond:
+**What the switch cost, and what of it is repaired.** "Before" is the last program without the kernel (M5), "switch" the first with it (M6), "now" the same with the repairs below. One machine, the three in turn, best of 12 runs or more, start of the program included:
 
-| Page | before | after |
-|---|---|---|
-| `expand (a+b)^5` | 4.4 ms | 17.8 ms |
-| `simplify (x^2-1)/(x-1)` | 11.9 ms | 20.4 ms |
-| `plot sin x` | 16.4 ms | 25.5 ms |
-| `sum of k^2 from k=1 to n` | 7.5 ms | 13.7 ms |
-| `solve x+y=3, x-y=1` | 5.3 ms | 7.5 ms |
+| At the terminal, ms | before | switch | now |
+|---|---|---|---|
+| `2+2` | 3.0 | 11.3 | 7.5 |
+| `ask 2+2` | 19.2 | 28.0 | 9.0 |
+| `ask expand (a+b)^5` | 15.5 | 30.0 | 14.0 |
+| `ask simplify (x^2-1)/(x-1)` | 20.6 | 35.7 | 22.3 |
+| `ask plot sin x` | 148 | 157 | 20.2 |
+| `ask sum of k^2 from k=1 to n` | 25.1 | 35.7 | 15.7 |
+| `ask solve x+y=3, x-y=1` | 7.0 | 17.4 | 12.5 |
+| `ask population of France` | 98 | 108 | 56 |
 
-For `expand` and the sum a profile shows why: the kernel's simplifier looks for shorter forms for the cards below the answer and factors on the way. The others were not examined.
+| In the browser's module (node 22), ms, median of 60 | before | switch | now |
+|---|---|---|---|
+| first answer after loading | 14.4 | 50.9 | 39.5 |
+| first page after that | 66 | 65 | 39 |
+| `expand (a+b)^5` | 4.3 | 15.2 | 9.1 |
+| `simplify (x^2-1)/(x-1)` | 10.9 | 19.5 | 19.5 |
+| `sum of k^2 from k=1 to n` | 7.1 | 12.1 | 7.5 |
+| `plot sin x` | 15.4 | 16.7 | 16.6 |
+| `solve x+y=3, x-y=1` | 4.4 | 4.9 | 4.9 |
 
-The browser module is 15.9 MB, 5.7 MB compressed. Before the kernel answered there it was 11.0 MB and 4.0 MB: the kernel, the crates behind the bridge and the areas are all in it now, and the old engine still is. That goes down with M7 and M10. The module of the notebook's document is 2.1 MB (2.0 MB before). With compiled loops (work package 8) `Do` and `Table` above are meant to take about 10 ms each; that is a target, not a measurement.
+What was wrong: every start parsed all signatures, wordings, laws and units, and unpacked all tables of facts; now each is read when a question comes to it. The simplifiers worked on the same part again for every form they tried, and factored the same polynomials again. A question about nothing in particular built the index of all cities in order to learn that it names none. The browser still pays for the table of functions, and the page of `simplify` for a second simplifier and a longer study of its graph; there no single cause is left.
+
+`Integrate[Product[Sin[x/k]/(x/k), {k, 1, 13, 2}], {x, 0, Infinity}]` took 0.2 s before because it was refused; written out as a product, the old program needed 3.4 s. The switch answered it in 2.4 s, and `ask` in 4.7 s because it computed it twice; now both take 1.5 s. `Limit[Log[x]/x^(1/100), x -> Infinity]` takes 1.3 s in all three. `Solve[Nest[Sin[#] + x &, x, 40] == 0, x]` compared formulas of millions of parts after its ten seconds were over: it ended after 359 s before, 15.6 s with the switch, and 12.7 s now. What is left is giving back two gigabytes of formulas.
+
+**Size.** The browser module is 15.96 MB, 5.79 MB compressed (11.0 and 4.0 before the switch). Code is 14.4 MB of it, texts and tables 1.5 MB. The largest crates: the kernel 2.3 MB, Ask 1.8, the old engine 1.5, sums 1.3, expressions 0.8, everyday life, real algebra, graphics, workings and integration 0.6 to 0.7 each. All twelve areas together are 0.05 MB of code. The old engine goes with M7 and M10. The rest is not smaller, but the page no longer waits for it: `core.wasm` has 7.85 MB, 3.09 MB compressed, and answers what the simple test questions of school, money, units, places, dates, science and numbers ask; `rest.wasm`, 7.43 and 2.68 MB, follows. In Chrome with a line of 1 MB/s, 0.1 s delay and a processor slowed four times, the first answer to `2+2` comes after 4.2 s instead of 7.1; a question that needs the rest, such as eigenvalues, still after 7.0 s. How often that happens was tried with a list made from half of the test questions: of the other half, seven in eight of those simple kinds needed only the core, and about half when algebra, calculus, plots and what people really asked are counted too.
+
+Building the crates that few questions reach for size alone (`opt-level = "z"` for ten of them) would save another 1.9 MB, 0.6 MB compressed, and made small pages up to twice as slow; it is not used. Once 85 areas are there, their code is not what makes the page heavy: at 4 KB each it is less than half a megabyte. The tables are. A table over 50,000 bytes should then become a file of its own that the page fetches like the rest, when a question is about it. Reading the lists of areas at every start (about a third of `ask 2+2` now) grows with their number and is the next thing to look at.
+
+The module of the notebook's document is 2.1 MB. With compiled loops (work package 8) `Do` and `Table` above are meant to take about 10 ms each; that is a target, not a measurement.
 
 Mathematica was not available for comparison.
 

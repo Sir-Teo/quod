@@ -6,3 +6,5 @@ publish.workspace = true
 license.workspace = true
 
 [dependencies]
+# How names are compared
+quod-area.workspace = true

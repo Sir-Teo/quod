@@ -5,20 +5,30 @@
 //! asked. Each of its answers is followed to the end: one that contradicts another equation, or a length below 0, is
 //! dropped. If several are left (two triangles with the same two sides and angle) they are all named, and none is chosen.
 use crate::link::{granted, inside_note};
-use crate::table::{put, Fit, Form, Table};
-use quod_area::{unit, Basis as By};
+use crate::table::{conditions, put, Fit, Form, Table};
+use quod_area::{unit, Basis as By, Body, Entry};
 use quod_expr::Expr;
 use quod_kernel::{Cx, Kind, Step, Stop};
+use std::sync::OnceLock;
 
 pub struct Letter {
     pub name: &'static str,
     pub words: Vec<&'static str>,
     pub kind: usize,
+    /// That of its kind.
+    pub unit: &'static str,
     /// How it is called in answers: `radius`, or `side a` where three of them have the same word.
     pub key: String,
 }
 pub struct Laws {
     pub letters: Vec<Letter>,
+    entry: &'static Entry,
+    /// For a formula with a result, the name of that: `KineticEnergy == m v^2/2`.
+    name: Option<&'static str>,
+    law: OnceLock<Law>,
+}
+#[derive(Default)]
+pub struct Law {
     pub equations: Vec<(Expr, Expr)>,
     /// The equations and statements as they were written, with the units of their constants.
     pub raw: Vec<Expr>,
@@ -26,10 +36,43 @@ pub struct Laws {
     pub valid: Vec<(Expr, String)>,
     /// Do they hold for numbers without units? Only where nothing but lengths and angles occurs.
     pub bare: bool,
+    /// Why there are no equations.
+    pub fault: Option<String>,
 }
 impl Laws {
+    pub fn new(entry: &'static Entry, name: Option<&'static str>, letters: Vec<Letter>) -> Laws {
+        Laws { letters, entry, name, law: OnceLock::new() }
+    }
     pub fn find(&self, n: &str) -> Option<usize> {
         self.letters.iter().position(|l| l.name == n || l.key == n)
+    }
+    /// The equations, read when they are first needed.
+    pub fn law(&self) -> &Law {
+        self.law.get_or_init(|| self.read().unwrap_or_else(|m| Law { fault: Some(m), ..Default::default() }))
+    }
+    fn read(&self) -> Result<Law, String> {
+        let read = |s: &str| quod_expr::parse(s).map_err(|m| format!("{s}: {}", m.msg));
+        let texts = match self.entry.body { Body::Relation(f) => vec![f], Body::System(_, v) => v.to_vec(), _ => vec![] };
+        let mut raw = texts.into_iter().map(read).collect::<Result<Vec<_>, _>>()?;
+        let equations = raw.iter().map(|q| match (self.name, q.args_of("Equal")) {
+            (Some(n), _) => Ok((Expr::sym(n), unit::plain(q))),
+            (_, Some([a, b])) => Ok((unit::plain(a), unit::plain(b))),
+            _ => Err(format!("{q} is not an equation a == b")),
+        }).collect::<Result<Vec<_>, _>>()?;
+        let valid = conditions(self.entry)?;
+        let known = |x: &Expr| !x.any(&mut |t| t.as_sym().is_some_and(|s| s.name().starts_with(char::is_lowercase) && !self.letters.iter().any(|l| l.name == s.name())));
+        if let Some((a, b)) = equations.iter().find(|q| !known(&q.0) || !known(&q.1)) {
+            return Err(format!("{a} == {b} has a letter that is not in the list"));
+        }
+        if let Some(x) = valid.iter().find(|v| !known(&v.0)) {
+            return Err(format!("{} has a letter that is not in the list", x.0));
+        }
+        raw.extend(self.entry.valid.iter().filter_map(|v| quod_expr::parse(v).ok()));
+        // Numbers without units are allowed where nothing but lengths and angles occurs
+        let flat = |l: &Letter| unit::unit(l.unit).is_some_and(|u| unit::si(u.dim)[1..].iter().all(|d| *d == 0));
+        let own = |x: &Expr| x.any(&mut |t| t.head_name() == Some("Quantity") && unit::of(t).is_none_or(|u| unit::si(u.dim) != unit::NONE));
+        let bare = self.letters.iter().all(flat) && !raw.iter().any(own);
+        Ok(Law { equations, raw, valid, bare, fault: None })
     }
 }
 type R<T> = Result<T, Stop>;
@@ -51,7 +94,7 @@ impl Look {
             let Some(u) = unit::of(e) else { return cx.refuse(Kind::Input, format!("The unit in {} is not known here", t.say(e))) };
             let angle = unit::unit(t.kinds[l.letters[*k].kind].def.unit).is_some_and(|u| u.dim != unit::NONE && unit::si(u.dim) == unit::NONE);
             let plain = e.args_of("Quantity").is_none();
-            if plain && (angle || !l.bare) {
+            if plain && (angle || !l.law().bare) {
                 return cx.refuse(Kind::Input, format!("The {} needs a unit, such as {}", l.letters[*k].key, t.kinds[l.letters[*k].kind].def.samples.first().map_or("", |s| s.0)));
             }
             if !angle {
@@ -82,7 +125,7 @@ impl Look {
         if self.bare && flat {
             return Ok(v.clone());
         }
-        if let (Some(n), true) = (self.length.as_ref().filter(|_| l.bare), flat) {
+        if let (Some(n), true) = (self.length.as_ref().filter(|_| l.law().bare), flat) {
             u = if k.dim[0] == unit::WHOLE { n.clone() } else { format!("{n}^{}", k.dim[0] / unit::WHOLE) };
         }
         u = u.replace("XXX", self.coin.unwrap_or("XXX"));
@@ -92,6 +135,9 @@ impl Look {
 }
 /// `want`, or everything that can be found, as pairs of letter and value.
 pub fn solve(cx: &mut Cx, t: &Table, f: &Form, l: &Laws, given: Vec<(usize, Expr)>, want: Option<usize>) -> R<Vec<(usize, Expr)>> {
+    if let Some(m) = &l.law().fault {
+        return cx.refuse(Kind::Unsupported, format!("The formulas of {} cannot be read: {m}", f.name));
+    }
     let look = Look::of(l, cx, &given, t)?;
     let names: Vec<&str> = l.letters.iter().map(|x| x.name).collect();
     let mut known: Vec<Option<Expr>> = vec![None; names.len()];
@@ -107,7 +153,7 @@ pub fn solve(cx: &mut Cx, t: &Table, f: &Form, l: &Laws, given: Vec<(usize, Expr
             match least(cx, t, l, k, &v)? { Ok(p) => p.map_or(Ok(()), |p| cx.need(p))?, Err(m) => return cx.refuse(Kind::Undefined, m) }
         }
     }
-    let start = State { done: vec![false; l.equations.len()], known, notes: vec![], steps: vec![], needs: vec![] };
+    let start = State { done: vec![false; l.law().equations.len()], known, notes: vec![], steps: vec![], needs: vec![] };
     let run = Run { t, l, names: &names, want };
     let mut ends = match run.follow(cx, start, 0)? { Ok(v) => v, Err((kind, text)) => return cx.refuse(kind, text) };
     // The same answers on two ways are one
@@ -152,9 +198,9 @@ pub fn solve(cx: &mut Cx, t: &Table, f: &Form, l: &Laws, given: Vec<(usize, Expr
     let mut steps: Vec<Step> = end.steps.into_iter().rev().filter(|s| needed.as_mut().is_none_or(|n| { let on = n.contains(&s.to.args()[0]); if on { n.extend(s.from.variables()) } on })).collect();
     while let Some(mut s) = steps.pop() {
         // The formula as its author wrote it, and the value in the units of the question
-        if let Some(j) = l.equations.iter().position(|q| s.from.args() == [q.0.clone(), q.1.clone()]) {
-            let raw = &l.raw[j];
-            s.from = if raw.args_of("Equal").is_some() { raw.clone() } else { call("Equal", vec![l.equations[j].0.clone(), raw.clone()]) };
+        if let Some(j) = l.law().equations.iter().position(|q| s.from.args() == [q.0.clone(), q.1.clone()]) {
+            let raw = &l.law().raw[j];
+            s.from = if raw.args_of("Equal").is_some() { raw.clone() } else { call("Equal", vec![l.law().equations[j].0.clone(), raw.clone()]) };
         }
         if let Some(k) = names.iter().position(|n| s.to.args()[0].is_sym(n)) {
             s.to = call("Equal", vec![s.to.args()[0].clone(), look.show(cx, t, l, l.letters[k].kind, &s.to.args()[1])?]);
@@ -207,13 +253,13 @@ impl Run<'_> {
     }
     /// An equation as its author wrote it, with units: `alpha + beta + gamma = 180 deg`.
     fn said(&self, j: usize) -> String {
-        let (a, b) = &self.l.equations[j];
-        let q = self.l.raw.get(j).filter(|q| q.args_of("Equal").is_some()).cloned().unwrap_or_else(|| call("Equal", vec![a.clone(), b.clone()]));
+        let (a, b) = &self.l.law().equations[j];
+        let q = self.l.law().raw.get(j).filter(|q| q.args_of("Equal").is_some()).cloned().unwrap_or_else(|| call("Equal", vec![a.clone(), b.clone()]));
         let q = q.rebuild_with(&|t| t.args_of("Quantity").map(|_| Expr::sym(&self.t.say(t))), &mut |t| t);
         q.to_string().replace(" == ", " = ")
     }
     fn open(&self, j: usize, s: &State) -> Vec<usize> {
-        let (a, b) = &self.l.equations[j];
+        let (a, b) = &self.l.law().equations[j];
         (0..self.names.len()).filter(|k| s.known[*k].is_none() && (a.contains(&Expr::sym(self.names[*k])) || b.contains(&Expr::sym(self.names[*k])))).collect()
     }
     /// `v` for the letter `k`, if there is such a thing.
@@ -233,7 +279,7 @@ impl Run<'_> {
     fn follow(&self, cx: &mut Cx, mut s: State, deep: usize) -> R<Result<Vec<State>, Bad>> {
         loop {
             let mut found = false;
-            for (j, (a, b)) in self.l.equations.iter().enumerate() {
+            for (j, (a, b)) in self.l.law().equations.iter().enumerate() {
                 if s.done[j] {
                     continue;
                 }
@@ -287,7 +333,7 @@ impl Run<'_> {
                 return Ok(if ends.is_empty() { Err(bad) } else { Ok(ends) });
             }
         }
-        for (p, text) in &self.l.valid {
+        for (p, text) in &self.l.law().valid {
             if self.names.iter().zip(&s.known).all(|(n, v)| v.is_some() || !p.contains(&Expr::sym(n))) {
                 let p = self.within(p, &s);
                 match cx.decide(&p) {
@@ -316,7 +362,7 @@ impl Run<'_> {
                 let js: Vec<usize> = js.into_iter().map(|k| left[k].0).collect();
                 let mut eqs: Vec<Expr> = vec![];
                 for j in &js {
-                    let (a, b) = &self.l.equations[*j];
+                    let (a, b) = &self.l.law().equations[*j];
                     eqs.push(call("Equal", vec![cx.value(&self.within(a, s))?, cx.value(&self.within(b, s))?]));
                 }
                 // Several equations only with numbers whose zeros are seen at once: Cos[Pi - ArcCos[3/5] - ArcCos[4/5]] is one,

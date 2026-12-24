@@ -28,11 +28,11 @@ pub fn help(t: &Table, name: &str) -> Option<String> {
 }
 fn sample(t: &Table, k: usize) -> String {
     let k = &t.kinds[k];
-    k.def.samples.first().map(|s| s.0.to_string()).or(k.facts.as_ref().map(|f| f.rows[0][0].to_string())).unwrap_or(format!("({})", k.name.to_lowercase()))
+    k.def.samples.first().map(|s| s.0.to_string()).or(k.facts.as_ref().and_then(|f| Some(f.rows().rows.first()?[0].to_string()))).unwrap_or(format!("({})", k.name.to_lowercase()))
 }
 /// Every pack of facts with source, licence and date: the page of credits.
 pub fn credits(t: &Table) -> Vec<String> {
-    t.kinds.iter().filter_map(|k| Some((k, k.facts.as_ref()?))).flat_map(|(k, f)| f.sources.iter().map(move |s| format!("{}: {}, {}, {} ({} rows)", k.name, s.name, s.licence, s.retrieved, f.rows.len()))).collect()
+    t.kinds.iter().filter_map(|k| Some((k, k.facts.as_ref()?))).flat_map(|(k, f)| f.sources.iter().map(move |s| format!("{}: {}, {}, {} ({} rows)", k.name, s.name, s.licence, s.retrieved, f.rows().rows.len()))).collect()
 }
 /// Per area: names, planned names, wordings, laws, questions with an answer, how many are reviewed.
 pub fn score(t: &Table) -> Vec<(&'static str, [usize; 6])> {

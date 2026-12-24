@@ -44,7 +44,8 @@ panic = "unwind"
 [profile.web]
 inherits = "release"
 opt-level = "s"
-strip = true
+# `quod-split` cuts the engine by the names of its functions, and takes the names out
+strip = false
 
 [profile.web.package.quod-num]
 opt-level = 3

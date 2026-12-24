@@ -9,7 +9,8 @@ use crate::registry::Registry;
 use crate::{Kernel, Kind, Refusal};
 use quod_expr::{flag, sym, Expr, Node, Source, Sym};
 use quod_num::work;
-use std::collections::HashSet;
+use quod_poly::Poly;
+use std::collections::{HashSet, VecDeque};
 use std::sync::Arc;
 
 /// Why evaluation left the ordinary path.
@@ -43,6 +44,8 @@ enum Host<'k> {
     Bare(Box<State>),
     Of(&'k mut Kernel),
 }
+/// A constant, and what it is multiplied by with powers.
+type Factors = (quod_num::Rat, Vec<(Poly, u32)>);
 /// The part of the kernel that built-ins see.
 pub(crate) struct State {
     pub facts: Assumptions,
@@ -74,6 +77,8 @@ pub(crate) struct State {
     pub machine: Prov,
     /// The last few long numbers under a root and their factors.
     pub factored: Vec<(quod_num::Int, Vec<(quod_num::Int, u32)>)>,
+    /// The last few polynomials that were taken apart, and their factors.
+    pub polys: VecDeque<(Poly, Factors)>,
     /// The last few long sums that `Plus` gave.
     pub sums: Vec<Expr>,
     /// Random numbers, contexts, and what the program around the kernel lends.
@@ -81,7 +86,7 @@ pub(crate) struct State {
 }
 impl State {
     pub fn new(reg: Option<Arc<Registry>>) -> State {
-        State { facts: Assumptions::new(reg.clone()), reg, used: Prov::NONE, todo: vec![], notes: vec![], noted: 0, printed: vec![], because: None, steps: None, behind: Prov::NONE, base: 0, level: 0, failed: None, came: Prov::NONE, machine: Prov::basis_of(Basis::Machine), factored: vec![], sums: vec![], session: Session::default() }
+        State { facts: Assumptions::new(reg.clone()), reg, used: Prov::NONE, todo: vec![], notes: vec![], noted: 0, printed: vec![], because: None, steps: None, behind: Prov::NONE, base: 0, level: 0, failed: None, came: Prov::NONE, machine: Prov::basis_of(Basis::Machine), factored: vec![], polys: VecDeque::new(), sums: vec![], session: Session::default() }
     }
     pub fn refuse<T>(&self, kind: Kind, text: impl Into<String>) -> R<T> {
         Err(Stop::Refuse(Refusal { kind, text: text.into(), at: None }))

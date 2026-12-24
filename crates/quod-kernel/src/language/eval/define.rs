@@ -269,11 +269,12 @@ impl Kernel {
         }
         let rule = Arc::new(self.rule(s, lhs, rhs, prov, false)?);
         let new = shape(&rule);
+        let alike = |r: &Rule| r.prog.names.len() == rule.prog.names.len() && r.lhs.len() == rule.lhs.len() && shape(r) == new;
         let mut down = self.defs.get(s).map_or(vec![], |d| rules_in(d, place).to_vec());
         self.cx.spend(32 * down.len() as u64)?;
         let impure = rule.prog.impure || rule.cond.is_some() || rule.late;
         // The same pattern up to the names of its variables replaces the old definition.
-        match down.iter().position(|r| shape(r) == new) {
+        match down.iter().position(|r| alike(r)) {
             Some(k) => down[k] = Arc::new(Rule { age: down[k].age, ..Arc::into_inner(rule).expect("not shared yet") }),
             None => order::insert(&mut down, rule),
         }

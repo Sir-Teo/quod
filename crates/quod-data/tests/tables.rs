@@ -1,4 +1,4 @@
-use quod_data::{make::make, pack, parse, unpack};
+use quod_data::{make::make, pack, parse, unpack, Packed};
 
 const TABLE: &str = "#edition\t2026-12\n#source\tA\tCC0\t2026\n#source\tB\tfree\t2025\tSize\nkey\tnames\tAge:Integer:age\tSize:m:size,length\nx\tex\t3\t2.5@2024\ny\t\t\t1e3\n";
 #[test]
@@ -18,13 +18,21 @@ fn faults_are_named() {
 }
 #[test]
 fn packed_and_back() {
-    let long: String = (0..5000).map(|k| format!("row {k}\t{}\n", k * k)).collect();
-    for t in [TABLE, "", &long] {
-        assert_eq!(unpack(&pack(t)).unwrap(), t);
+    let rows: String = (0..5000).map(|k| format!("row {k}\tNumber {k}|n{k}\t{}\n", k * k)).collect();
+    let long = format!("#source\tA\tCC0\t2026\nkey\tnames\tSquare:Integer:square\n{rows}");
+    for t in [TABLE, TABLE.trim_end(), &long] {
+        assert_eq!(unpack(&pack(t).unwrap()).unwrap(), t);
     }
-    let p = pack(&long);
-    assert!(p.len() * 2 < long.len());
+    assert!(pack("").is_err() && pack(&rows).is_err());
+    let p = pack(&long).unwrap();
+    assert!(p.len() * 5 < long.len() * 3, "{} {}", p.len(), long.len());
     assert!(unpack(&p[..p.len() / 2]).is_err() && unpack(b"other").is_err() && unpack(&[]).is_err());
+    (0..200).for_each(|k| drop(unpack(&p[..k])));
+    // The names are known before the rows are unpacked, and few others are taken for one
+    let p = Packed::new(&p).unwrap();
+    assert!(p.head.ends_with(":square") && (0..5000).all(|k| p.may_have(&format!("row {k}")) && p.may_have(&format!("number {k}")) && p.may_have(&format!("n{k}"))));
+    let wrong = (0..20_000).filter(|k| p.may_have(&format!("word {k}"))).count();
+    assert!(wrong < 100, "{wrong}");
 }
 #[test]
 fn a_recipe_makes_a_table() {

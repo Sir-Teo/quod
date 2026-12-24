@@ -1,9 +1,13 @@
 //! From the lists of the areas to the one table that the kernel, the reader, the page, the help and the gate use.
+//!
+//! At every start it holds what is needed to know which functions, formulas and tables there are. Their texts, formulas and
+//! rows alike, are read when a question comes to them, because there will be thousands and a question needs two or three.
+//! Every build with checks, every test and the gate read all of them at once: see [`Table::check`].
 use crate::solve::{Laws, Letter};
 use quod_area::{fold, unit, Area, Body, Claim, Entry, KindDef, Run, Search, BASICS, FORMS, KIND, MEASURES};
 use quod_expr::{Expr, Source};
 use std::collections::{HashMap, HashSet};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 /// Is this expression a value of the kind?
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -27,19 +31,49 @@ pub struct KindRow {
     pub def: KindDef,
     /// Itself and everything it belongs to.
     pub is: Vec<usize>,
-    /// Words without accents to rows, for kinds that are tables. Several rows may share a name, as London does.
-    pub names: HashMap<String, Vec<usize>>,
     pub facts: Option<Facts>,
 }
-/// A parsed table of facts. A missing figure is an empty field.
+impl KindRow {
+    /// Has a row of this table the name, written as `fold` writes it?
+    pub fn is_named(&self, name: &str) -> bool {
+        self.facts.as_ref().is_some_and(|f| !f.named(name).is_empty())
+    }
+}
+/// A table of facts. The columns are known at once, the rows when they are first asked for.
 pub struct Facts {
     pub columns: Vec<(&'static str, &'static str, &'static str)>,
-    pub rows: Vec<Vec<&'static str>>,
     pub sources: Vec<Arc<Source>>,
     /// Which source each column has.
     pub from: Vec<usize>,
+    text: Text,
+    rows: OnceLock<Rows>,
+}
+#[derive(Clone, Copy)]
+enum Text {
+    Plain(&'static str),
+    Packed(quod_data::Packed<'static>),
+}
+/// A missing figure is an empty field.
+#[derive(Default)]
+pub struct Rows {
+    pub rows: Vec<Vec<&'static str>>,
+    /// Words without accents to rows. Several rows may share a name, as London does.
+    pub names: HashMap<String, Vec<usize>>,
     /// Row and column to the time for which a figure is true.
     pub times: HashMap<(usize, usize), &'static str>,
+    /// Why there are none.
+    pub fault: Option<String>,
+}
+/// A formula of an entry, read when it is used.
+pub struct Late(&'static str, OnceLock<Expr>);
+impl Late {
+    fn new(text: &'static str) -> Late {
+        Late(text, OnceLock::new())
+    }
+    /// What cannot be read is no value at all. `Table::check` has seen that it can.
+    pub fn get(&self) -> &Expr {
+        self.1.get_or_init(|| quod_expr::parse(self.0).unwrap_or_else(|_| Expr::sym("$Failed")))
+    }
 }
 pub enum Does {
     Planned,
@@ -47,8 +81,8 @@ pub enum Does {
     Known,
     Code(quod_area::Basis, Run),
     /// With what the checker is to prove, and whether that settles the answer.
-    Search(Search, Option<(Expr, bool)>),
-    Means(Expr),
+    Search(Search, Option<(Late, bool)>),
+    Means(Late),
     Relation(Laws),
     System(Laws),
     Column(usize, usize),
@@ -69,8 +103,7 @@ pub struct Form {
     pub usage: String,
     /// Written without brackets: a constant, or the name of an option.
     pub constant: bool,
-    /// Where a function has a value; formulas keep this with their letters.
-    pub valid: Vec<(Expr, String)>,
+    valid: OnceLock<Vec<(Expr, String)>>,
     pub does: Does,
     pub phrases: Vec<(&'static str, String)>,
     /// Has somebody else than the author read it as it is now?
@@ -150,8 +183,8 @@ impl Table {
                 let at = |text: String| Bad { area: a.name, text: format!("{}: {text}", e.sig) };
                 let (def, rows) = match e.body {
                     Body::Kind(d) => (d, None),
-                    Body::Facts(text) => (KindDef { also: &["Entity"], ..KIND }, Some(facts(text).map_err(at)?)),
-                    Body::Packed(b) => (KindDef { also: &["Entity"], ..KIND }, Some(unpacked(b).and_then(facts).map_err(at)?)),
+                    Body::Facts(text) => (KindDef { also: &["Entity"], ..KIND }, Some(Facts::new(Text::Plain(text)).map_err(at)?)),
+                    Body::Packed(b) => (KindDef { also: &["Entity"], ..KIND }, Some(quod_data::Packed::new(b).and_then(|p| Facts::new(Text::Packed(p))).map_err(at)?)),
                     _ => continue,
                 };
                 if !def.unit.is_empty() && unit::unit(def.unit).is_none() {
@@ -160,22 +193,10 @@ impl Table {
                 if let Some(k) = t.kind_ix.insert(e.sig, t.kinds.len()) {
                     return Err(at(format!("this kind is defined by {} already", t.kinds[k].area)));
                 }
-                let (mut names, mut keys) = (HashMap::<String, Vec<usize>>::new(), HashSet::new());
-                for (k, r) in rows.iter().flat_map(|f| &f.rows).enumerate() {
-                    if !keys.insert(r[0]) {
-                        return Err(at(format!("two rows have the key {}", r[0])));
-                    }
-                    for n in std::iter::once(r[0]).chain(r[1].split('|')).filter(|n| !n.is_empty()) {
-                        let v = names.entry(fold(n)).or_default();
-                        if !v.contains(&k) {
-                            v.push(k);
-                        }
-                    }
-                }
                 if def.is.is_none() && rows.is_none() {
                     t.heads.insert(e.sig);
                 }
-                t.kinds.push(KindRow { name: e.sig, area: a.name, entry: e, def, is: vec![], names, facts: rows });
+                t.kinds.push(KindRow { name: e.sig, area: a.name, entry: e, def, is: vec![], facts: rows });
             }
         }
         for k in 0..t.kinds.len() {
@@ -210,7 +231,46 @@ impl Table {
         }
         let read: HashSet<(&str, &str)> = reviewed.lines().filter_map(|l| { let mut f = l.split('\t'); Some((f.next()?, f.next()?)).filter(|_| f.next().is_some_and(|who| !who.is_empty())) }).collect();
         t.forms.iter_mut().filter(|f| read.contains(&(f.area, f.entry.sig))).for_each(|f| f.reviewed = true);
+        if cfg!(debug_assertions) {
+            t.check()?;
+        }
         Ok(t)
+    }
+    /// Reads everything that a start leaves unread: a mistake in it is the author's, and is found before anybody asks.
+    pub fn check(&self) -> Result<(), Bad> {
+        for k in self.kinds.iter() {
+            let bad = |text: String| Bad { area: k.area, text: format!("{}: {text}", k.name) };
+            let Some(f) = &k.facts else { continue };
+            if let Some(m) = &f.rows().fault {
+                return Err(bad(m.clone()));
+            }
+            for (c, (name, unit, _)) in f.columns.iter().enumerate() {
+                let gives = self.column(unit).map_err(bad)?;
+                let to = &self.kinds[gives];
+                // A figure that cannot be read would later be taken for a missing one
+                let fits = |v: &str| v.is_empty() || match to.name {
+                    "Integer" => unit::is_number(v) && !v.contains(['.', 'e', 'E']),
+                    "Number" | "Quantity" => unit::is_number(v),
+                    _ => to.facts.as_ref().is_none_or(|t| t.named(&fold(v)).len() == 1),
+                };
+                if let Some(r) = f.rows().rows.iter().find(|r| !fits(r[c + 2])) {
+                    return Err(bad(format!("{name} of {}: \"{}\" is not {}. Write figures as 1400000000 or 1.4e9, and leave the field empty if there is none", r[0], r[c + 2], self.describe(gives))));
+                }
+            }
+        }
+        for f in &self.forms {
+            let bad = |text: String| Bad { area: f.area, text: format!("{}: {text}", f.entry.sig) };
+            match &f.does {
+                Does::Means(e) | Does::Search(_, Some((e, _))) => drop(quod_expr::parse(e.0).map_err(|m| bad(format!("{}: {}", e.0, m.msg)))?),
+                Does::Relation(l) | Does::System(l) => if let Some(m) = &l.law().fault { return Err(bad(m.clone())) },
+                _ => drop(conditions(f.entry).map_err(bad)?),
+            }
+        }
+        Ok(())
+    }
+    /// What the figures of a column are, from what the head of the table says about it.
+    fn column(&self, unit: &str) -> Result<usize, String> {
+        self.kind(if self.kind_ix.contains_key(unit) { unit } else if unit.is_empty() { "Number" } else { "Quantity" })
     }
     pub fn kind(&self, n: &str) -> Result<usize, String> {
         self.kind_ix.get(n).copied().ok_or_else(|| format!("there is no kind {n}"))
@@ -219,27 +279,17 @@ impl Table {
     pub fn is_table(&self, k: usize) -> bool {
         self.kinds[k].facts.is_some()
     }
-    /// The letters and equations of a formula or a system.
-    fn laws(&self, e: &Entry, letters: Vec<(&'static str, &'static str, usize)>, equations: Vec<Expr>) -> Result<Laws, String> {
+    /// The letters of a formula or a system.
+    fn laws(&self, e: &'static Entry, name: Option<&'static str>, letters: Vec<(&'static str, &'static str, usize)>) -> Laws {
         let words: Vec<Vec<&str>> = letters.iter().map(|l| l.1.split('|').collect()).collect();
-        let list: Vec<Letter> = letters.iter().enumerate().map(|(k, l)| {
+        let list = letters.iter().enumerate().map(|(k, l)| {
             let shared = words.iter().enumerate().any(|(j, w)| j != k && w[0] == words[k][0]);
-            Letter { name: l.0, words: words[k].clone(), kind: l.2, key: if shared { format!("{} {}", words[k][0], l.0) } else { words[k][0].into() } }
+            Letter { name: l.0, words: words[k].clone(), kind: l.2, unit: self.kinds[l.2].def.unit, key: if shared { format!("{} {}", words[k][0], l.0) } else { words[k][0].into() } }
         }).collect();
-        let valid = conditions(e)?;
-        let known = |x: &Expr| !x.any(&mut |t| t.as_sym().is_some_and(|s| s.name().starts_with(char::is_lowercase) && !list.iter().any(|l| l.name == s.name())));
-        if let Some(x) = equations.iter().chain(valid.iter().map(|v| &v.0)).find(|x| !known(x)) {
-            return Err(format!("{x} has a letter that is not in the list"));
-        }
-        // Numbers without units are allowed where nothing but lengths and angles occurs
-        let flat = |k: usize| unit::unit(self.kinds[k].def.unit).is_some_and(|u| unit::si(u.dim)[1..].iter().all(|d| *d == 0));
-        let own = |x: &Expr| x.any(&mut |t| t.head_name() == Some("Quantity") && unit::of(t).is_none_or(|u| unit::si(u.dim) != unit::NONE));
-        let raw: Vec<Expr> = match e.body { Body::Relation(f) => vec![f], Body::System(_, v) => v.to_vec(), _ => vec![] }.into_iter().chain(e.valid.iter().copied()).filter_map(|f| quod_expr::parse(f).ok()).collect();
-        let bare = list.iter().all(|l| flat(l.kind)) && !raw.iter().any(own);
-        Ok(Laws { letters: list, equations: equations.iter().map(|q| (q.args()[0].clone(), q.args()[1].clone())).collect(), raw, valid, bare })
+        Laws::new(e, name, list)
     }
     fn enter(&mut self, a: &'static Area, e: &'static Entry) -> Result<(), String> {
-        let form = |name, prefix, params, gives, usage: String, does, phrases: Vec<String>| Form { area: a.name, name, entry: e, prefix, params, gives, usage, constant: false, valid: vec![], does, phrases: phrases.into_iter().map(|p| ("en", p)).collect(), reviewed: false };
+        let form = |name, prefix, params, gives, usage: String, does, phrases: Vec<String>| Form { area: a.name, name, entry: e, prefix, params, gives, usage, constant: false, valid: OnceLock::new(), does, phrases: phrases.into_iter().map(|p| ("en", p)).collect(), reviewed: false };
         if let Body::Facts(_) | Body::Packed(_) = e.body {
             let k = self.kind(e.sig)?;
             let (one, many) = e.usage.split_once('|').ok_or("the usage of a table is one and many: \"a planet|planets\"")?;
@@ -249,20 +299,10 @@ impl Table {
             let of = Expr::str(e.sig);
             self.push(form("EntityList", vec![of.clone()], vec![], list, format!("all {many} in the table"), Does::Rows(k), vec![format!("(list of|all|names of) {many}")]));
             for (c, (name, unit, words)) in cols.into_iter().enumerate() {
-                let gives = self.kind(if self.kind_ix.contains_key(unit) { unit } else if unit.is_empty() { "Number" } else { "Quantity" })?;
+                let gives = self.column(unit)?;
                 let to = &self.kinds[gives];
                 if !(to.facts.is_some() || matches!(to.name, "Number" | "Integer" | "Text" | "Quantity")) || to.name == "Quantity" && unit::unit(unit).is_none() {
                     return Err(format!("{name}: {unit} is not a unit, Number, Integer, Text or a table"));
-                }
-                // A figure that cannot be read would later be taken for a missing one
-                let fits = |v: &str| v.is_empty() || match to.name {
-                    "Integer" => unit::is_number(v) && !v.contains(['.', 'e', 'E']),
-                    "Number" | "Quantity" => unit::is_number(v),
-                    _ => to.facts.is_none() || to.names.get(&fold(v)).is_some_and(|r| r.len() == 1),
-                };
-                let facts = self.kinds[k].facts.as_ref().ok_or("no rows")?;
-                if let Some(r) = facts.rows.iter().find(|r| !fits(r[c + 2])) {
-                    return Err(format!("{name} of {}: \"{}\" is not {}. Write figures as 1400000000 or 1.4e9, and leave the field empty if there is none", r[0], r[c + 2], self.describe(gives)));
                 }
                 let w = words.replace(',', "|");
                 let first = words.split(',').next().unwrap_or(name);
@@ -290,10 +330,9 @@ impl Table {
             return if self.rules.insert(e.sig, e).is_some() { Err("there is a rule with this name already".into()) } else { Ok(()) };
         }
         let read = |s: &str| quod_expr::parse(s).map_err(|m| format!("{s}: {}", m.msg));
-        if let Body::System(letters, equations) = e.body {
+        if let Body::System(letters, _) = e.body {
             let v = letters.iter().map(|(n, w, k)| Ok((*n, *w, self.kind(k)?))).collect::<Result<Vec<_>, String>>()?;
-            let q = equations.iter().map(|q| read(q).and_then(|q| if q.args_of("Equal").is_some_and(|a| a.len() == 2) { Ok(unit::plain(&q)) } else { Err(format!("{q} is not an equation a == b")) })).collect::<Result<Vec<_>, _>>()?;
-            let (laws, any) = (self.laws(e, v, q)?, self.kind("Any")?);
+            let (laws, any) = (self.laws(e, None, v), self.kind("Any")?);
             self.push(form(e.sig, vec![], vec![], any, e.usage.into(), Does::System(laws), vec![]));
             return Ok(());
         }
@@ -307,15 +346,15 @@ impl Table {
             Body::Known => Does::Known,
             Body::Code(b, f) => Does::Code(b, f),
             Body::Search(f, Claim::Nothing) => Does::Search(f, None),
-            Body::Search(f, Claim::Whole(c)) => Does::Search(f, Some((read(c)?, true))),
-            Body::Search(f, Claim::Holds(c)) => Does::Search(f, Some((read(c)?, false))),
-            Body::Means(s) => Does::Means(read(s)?),
-            Body::Relation(text) => {
+            Body::Search(f, Claim::Whole(c)) => Does::Search(f, Some((Late::new(c), true))),
+            Body::Search(f, Claim::Holds(c)) => Does::Search(f, Some((Late::new(c), false))),
+            Body::Means(s) => Does::Means(Late::new(s)),
+            Body::Relation(_) => {
                 // The result is a letter as well, with the name of the function and the words of its first phrase
                 let named = |p: &Param| e.letters.iter().find(|l| l.0 == p.name).map_or(self.kinds[p.kind].def.words, |l| l.1);
                 let mut v: Vec<_> = params.iter().map(|p| (p.name, named(p), p.kind)).collect();
                 v.push((s.name, e.ask.first().copied().unwrap_or(s.name), self.kind(s.gives)?));
-                Does::Relation(self.laws(e, v, vec![Expr::call("Equal", vec![Expr::sym(s.name), unit::plain(&read(text)?)])])?)
+                Does::Relation(self.laws(e, Some(s.name), v))
             }
             Body::Kind(_) | Body::Facts(_) | Body::Packed(_) | Body::System(..) | Body::Rule(..) => return Ok(()),
         };
@@ -323,8 +362,7 @@ impl Table {
             return Err(format!("binds: there is no parameter {}", e.binds));
         }
         let gives = self.kind(s.gives)?;
-        let valid = if matches!(does, Does::Relation(_) | Does::System(_)) { vec![] } else { conditions(e)? };
-        self.push(Form { constant: s.constant, valid, ..form(s.name, vec![], params, gives, e.usage.into(), does, e.ask.iter().map(|p| p.to_string()).collect()) });
+        self.push(Form { constant: s.constant, ..form(s.name, vec![], params, gives, e.usage.into(), does, e.ask.iter().map(|p| p.to_string()).collect()) });
         Ok(())
     }
     fn push(&mut self, f: Form) {
@@ -415,6 +453,14 @@ pub enum Chosen<'t> {
     Open,
 }
 impl Form {
+    /// Where a function has a value; formulas keep this with their letters.
+    pub fn valid(&self) -> &[(Expr, String)] {
+        if matches!(self.does, Does::Relation(_) | Does::System(_) | Does::Column(..) | Does::Rows(_) | Does::Top(..) | Does::Where(..)) {
+            return &[];
+        }
+        // One that cannot be read holds nowhere: the call is refused with its text
+        self.valid.get_or_init(|| conditions(self.entry).unwrap_or_else(|m| vec![(Expr::sym("False"), m)]))
+    }
     /// The arguments in the places of the parameters, if there are as many as the form takes.
     fn given(&self, args: &[Expr]) -> Option<Vec<Expr>> {
         let args = args.get(self.prefix.len()..).filter(|_| args[..self.prefix.len()] == self.prefix[..])?;
@@ -440,29 +486,56 @@ impl Form {
         if self.prefix.is_empty() && !matches!(self.does, Does::Column(..)) { self.entry.sig.into() } else { format!("{}[{}]", self.name, self.prefix.iter().map(|p| p.to_string()).chain(self.params.iter().map(|p| p.name.to_string())).collect::<Vec<_>>().join(", ")) }
     }
 }
-fn facts(text: &'static str) -> Result<Facts, String> {
-    let s = quod_data::parse(text)?;
-    let sources = s.sources.iter().map(|o| {
-        let name = if s.edition.is_empty() { o.name.to_string() } else { format!("{}, edition {} of the table", o.name, s.edition) };
-        let mut x = Source::new(name, "");
-        (x.licence, x.retrieved) = (o.licence.into(), o.retrieved.into());
-        Arc::new(x)
-    }).collect();
-    Ok(Facts { columns: s.columns, rows: s.rows, sources, from: s.from, times: s.times })
+impl Facts {
+    fn new(text: Text) -> Result<Facts, String> {
+        let s = quod_data::head(match &text { Text::Plain(t) => t, Text::Packed(p) => p.head })?.0;
+        let sources = s.sources.iter().map(|o| {
+            let name = if s.edition.is_empty() { o.name.to_string() } else { format!("{}, edition {} of the table", o.name, s.edition) };
+            let mut x = Source::new(name, "");
+            (x.licence, x.retrieved) = (o.licence.into(), o.retrieved.into());
+            Arc::new(x)
+        }).collect();
+        Ok(Facts { columns: s.columns, sources, from: s.from, text, rows: OnceLock::new() })
+    }
+    pub fn rows(&self) -> &Rows {
+        self.rows.get_or_init(|| self.read().unwrap_or_else(|m| Rows { fault: Some(m), ..Default::default() }))
+    }
+    fn read(&self) -> Result<Rows, String> {
+        let (mut s, rows) = match self.text { Text::Plain(t) => quod_data::head(t)?, Text::Packed(p) => (quod_data::head(p.head)?.0, unpacked(&p)?) };
+        quod_data::rows(&mut s, rows)?;
+        let mut names = HashMap::<String, Vec<usize>>::new();
+        for (k, r) in s.rows.iter().enumerate() {
+            for n in quod_data::names(r) {
+                let v = names.entry(n).or_default();
+                if !v.contains(&k) {
+                    v.push(k);
+                }
+            }
+        }
+        Ok(Rows { rows: s.rows, names, times: s.times, fault: None })
+    }
+    /// The rows with this name, written as `fold` writes it. A packed table that has none is not unpacked for that.
+    pub fn named(&self, name: &str) -> &[usize] {
+        match self.text {
+            Text::Packed(p) if self.rows.get().is_none() && !p.may_have(name) => &[],
+            _ => self.rows().names.get(name).map_or(&[], |v| v),
+        }
+    }
 }
-/// A packed table as text. A program has few of them and keeps them while it runs, however often it is set up.
-fn unpacked(b: &'static [u8]) -> Result<&'static str, String> {
+/// The rows of a packed table as text. A program has few of them and keeps them while it runs, however often it is set up.
+fn unpacked(p: &quod_data::Packed<'static>) -> Result<&'static str, String> {
     static ALL: std::sync::Mutex<Vec<(usize, &'static str)>> = std::sync::Mutex::new(vec![]);
     let mut all = ALL.lock().unwrap_or_else(|e| e.into_inner());
-    if let Some(t) = all.iter().find(|t| t.0 == b.as_ptr() as usize) {
+    let at = p.head.as_ptr() as usize;
+    if let Some(t) = all.iter().find(|t| t.0 == at) {
         return Ok(t.1);
     }
-    let t: &'static str = String::leak(quod_data::unpack(b)?);
-    all.push((b.as_ptr() as usize, t));
+    let t: &'static str = String::leak(p.rows()?);
+    all.push((at, t));
     Ok(t)
 }
 /// What an entry asks of its arguments, and the same as a person writes it.
-fn conditions(e: &Entry) -> Result<Vec<(Expr, String)>, String> {
+pub(crate) fn conditions(e: &Entry) -> Result<Vec<(Expr, String)>, String> {
     e.valid.iter().map(|v| quod_expr::parse(v).map(|p| (unit::plain(&p), v.replace("Quantity[", "").replace(", \"", " ").replace("\"]", ""))).map_err(|m| format!("{v}: {}", m.msg))).collect()
 }
 /// 330103000000000000000000 as 3.30103*10^23, if that is all of it.

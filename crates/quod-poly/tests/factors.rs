@@ -64,3 +64,23 @@ fn roots_of_unity() {
         }
     }
 }
+/// With numbers up to the size where a word no longer holds the discriminant.
+#[test]
+fn quadratics() {
+    let s = &mut 0x2545_F491_4F6C_DD1Du64;
+    let line = |a: i64, b: i64| Poly::from_univariate(&[Rat::from(b), Rat::from(a)], 0).primitive().1;
+    for round in 0..2000 {
+        let n = if round % 2 == 0 { 9 } else { 1 << 40 };
+        let mut r = || below(s, 2 * n + 1) as i64 - n as i64;
+        let (p, q) = (line(r().abs() + 1, r()), line(r().abs() + 1, r()));
+        let (c, fs, full) = factor_full(&p.mul(&q));
+        assert!(full && c.is_one() && fs.iter().map(|f| f.1).sum::<u32>() == 2 && fs.iter().all(|f| f.0 == p || f.0 == q), "{p:?} {q:?}");
+        // (a x + b)^2 + c^2 and (a x + b)^2 - 2 c^2 have no rational root.
+        let square = p.mul(&p);
+        let c = r().abs() + 1;
+        for k in [Rat::from(c) * Rat::from(c), Rat::from(-2) * Rat::from(c) * Rat::from(c)] {
+            let (_, fs, full) = factor_full(&square.add(&Poly::constant(k)));
+            assert!(full && fs.len() == 1 && fs[0].1 == 1);
+        }
+    }
+}

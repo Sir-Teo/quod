@@ -30,6 +30,8 @@ pub use answer::{FactAnswer, Receipt, Status, Table};
 pub use ask::ask;
 pub use chem::{balance, molar_mass, parse_formula, stoichiometry, symbol, Balance, Coefficients, Formula, MolarMass, Unit, Yield, DEUTERIUM, TRITIUM};
 pub use data::{sources, City, Constant, Country, Element, Source, Substance};
+#[doc(hidden)]
+pub use names::city_names;
 pub use pack::packed_size;
 pub use value::Value;
 

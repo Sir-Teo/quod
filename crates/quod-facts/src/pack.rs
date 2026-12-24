@@ -1,10 +1,10 @@
 //! Unpacks `data/facts.pack`. The writer is `scripts/facts/pack.py`; both sides do the
 //! same integer steps, so any change must be made in both.
 //!
-//! Text: context mixing (M. Mahoney, "Adaptive Weighing of Context Models for Lossless
-//! Data Compression", 2005) in front of a binary arithmetic coder (Witten, Neal, Cleary,
-//! 1987). Yearly histories: differences from a trend, same coder.
+//! Text: DEFLATE, because a table that a question needs has to be there at once. Yearly histories: differences
+//! from a trend, in front of a binary arithmetic coder (Witten, Neal, Cleary, 1987).
 
+use quod_data::flate::inflate;
 use std::collections::HashMap;
 
 static PACK: &[u8] = include_bytes!("../data/facts.pack");
@@ -26,37 +26,6 @@ fn section(k: usize) -> (&'static [u8], usize) {
     }
     let h = 7 + 8 * k;
     (&PACK[at..at + u32_at(PACK, h)], u32_at(PACK, h + 4))
-}
-
-struct Tables {
-    sq: [i64; 33],
-    stretch: Vec<i32>,
-}
-
-/// round(4096 / (1 + e^(-i/2))) for i = -16..16, written out so that no floating point is involved.
-const SQ: [i64; 33] = [
-    1, 2, 4, 6, 10, 17, 27, 45, 74, 120, 194, 311, 488, 747, 1102, 1546, 2048, 2550, 2994, 3349, 3608, 3785, 3902, 3976, 4022, 4051,
-    4069, 4079, 4086, 4090, 4092, 4094, 4095,
-];
-
-impl Tables {
-    fn new() -> Tables {
-        let mut t = Tables { sq: SQ, stretch: vec![2047; 4096] };
-        let mut k = 0;
-        for x in -2047..2048 {
-            let v = t.squash(x) as usize;
-            while k <= v && k < 4096 {
-                t.stretch[k] = x as i32;
-                k += 1;
-            }
-        }
-        t
-    }
-    fn squash(&self, d: i64) -> i64 {
-        let d = d.clamp(-2047, 2047) + 2048;
-        let (i, f) = ((d >> 7) as usize, d & 127);
-        (self.sq[i] * (128 - f) + self.sq[i + 1] * f + 64) >> 7
-    }
 }
 
 struct Decoder {
@@ -97,80 +66,10 @@ impl Decoder {
     }
 }
 
-const BITS: u32 = 17;
-const N: usize = 8;
-const K1: u32 = 0x9E37_79B1;
-
 pub(crate) fn text(k: usize) -> String {
     let (b, len) = section(k);
-    let t = Tables::new();
-    let mut d = Decoder::new(b);
-    let mut p = vec![32768u16; 1 << BITS];
-    let mut n = vec![0u8; 1 << BITS];
-    let mut w = vec![[19660i64; N]; 256];
-    let mut out: Vec<u8> = Vec::with_capacity(len);
-    let (mut last, mut word, mut col) = (0u32, 0u32, 0u32);
-    let (mut above, mut line) = (0..0usize, 0usize);
-    while out.len() < len {
-        let at = above.start + out.len() - line;
-        let up = if at < above.end { out[at] as u32 } else { 0 };
-        let ctx = [
-            0,
-            last & 0xFF,
-            last & 0xFFFF,
-            last & 0xFF_FFFF,
-            last,
-            word,
-            col.wrapping_mul(256).wrapping_add(last & 0xFF),
-            up.wrapping_mul(65536).wrapping_add((last & 0xFF) * 256).wrapping_add(col),
-        ];
-        let mut h = [0u32; N];
-        for i in 0..N {
-            h[i] = ctx[i].wrapping_mul(K1).wrapping_add((i as u32).wrapping_mul(0x632B_E5AB));
-        }
-        let mut c0 = 1usize;
-        for _ in 0..8 {
-            let mut idx = [0usize; N];
-            let mut st = [0i64; N];
-            let mut dot = 0i64;
-            for i in 0..N {
-                idx[i] = ((h[i] ^ (c0 as u32).wrapping_mul(0x2545_F491)).wrapping_mul(K1) >> (32 - BITS)) as usize;
-                st[i] = if n[idx[i]] > 0 { t.stretch[(p[idx[i]] >> 4) as usize] as i64 } else { 0 };
-                dot += st[i] * w[c0][i];
-            }
-            let pr = t.squash(dot >> 16);
-            let bit = d.bit((pr * 16 + 8).clamp(16, 65520) as u32);
-            let err = ((bit as i64) << 12) - pr;
-            for i in 0..N {
-                w[c0][i] += (st[i] * err * 6 + 512) >> 10;
-            }
-            for &i in &idx {
-                let r = n[i] as u16 + 2;
-                if bit {
-                    p[i] += (65535 - p[i]) / r;
-                } else {
-                    p[i] -= p[i] / r;
-                }
-                if n[i] < 40 {
-                    n[i] += 1;
-                }
-            }
-            c0 = c0 * 2 + bit as usize;
-        }
-        let byte = (c0 & 255) as u32;
-        last = last << 8 | byte;
-        word = if byte > 47 { word.wrapping_mul(0x2F0B_4C47).wrapping_add(byte + 1) } else { 0 };
-        if byte == 9 {
-            col += 1;
-        }
-        out.push(byte as u8);
-        if byte == 10 {
-            col = 0;
-            above = line..out.len() - 1;
-            line = out.len();
-        }
-    }
-    String::from_utf8(out).unwrap_or_default()
+    // The file is part of the program, and a test compares it with the tables
+    inflate(b, len).ok().and_then(|t| String::from_utf8(t).ok()).unwrap_or_default()
 }
 
 struct Numbers {

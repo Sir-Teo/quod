@@ -198,6 +198,9 @@ dependencies = [
 [[package]]
 name = "quod-data"
 version = "0.1.0"
+dependencies = [
+ "quod-area",
+]
 
 [[package]]
 name = "quod-engine"
@@ -222,6 +225,7 @@ name = "quod-facts"
 version = "0.1.0"
 dependencies = [
  "quod-area",
+ "quod-data",
  "quod-num",
 ]
 

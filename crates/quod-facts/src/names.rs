@@ -21,6 +21,16 @@ pub(crate) fn substance_index() -> &'static HashMap<String, &'static Substance> 
     I.get_or_init(|| substances().iter().rev().flat_map(|s| s.names.iter().map(move |n| (norm(n), s))).collect())
 }
 
+/// Marks for the names in `city_index`: most words of a question are no city, and the table need not be unpacked to see it.
+/// Written by `cargo run -p quod-facts --example marks`.
+static MARKS: &[u8] = include_bytes!("../data/cities.marks");
+/// Every name a city is filed under.
+#[doc(hidden)]
+pub fn city_names() -> Vec<String> {
+    let mut v: Vec<String> = city_index().keys().cloned().collect();
+    v.sort();
+    v
+}
 /// "new york city" is filed under "new york" too.
 fn city_index() -> &'static HashMap<String, Vec<&'static City>> {
     static I: OnceLock<HashMap<String, Vec<&'static City>>> = OnceLock::new();
@@ -257,10 +267,14 @@ pub(crate) fn city(s: &str) -> Result<Option<&'static City>, String> {
         return Ok(None);
     }
     let find = |n: &str| {
+        let (short, alias) = (n.strip_suffix(" city"), CITY_ALIASES.iter().find(|a| a.0 == n));
+        if ![Some(n), short, alias.map(|a| a.1)].into_iter().flatten().any(|n| quod_data::marked(MARKS, n)) {
+            return vec![];
+        }
         let i = city_index();
-        let mut v = i.get(n).or_else(|| i.get(n.strip_suffix(" city")?)).cloned().unwrap_or_default();
+        let mut v = i.get(n).or_else(|| i.get(short?)).cloned().unwrap_or_default();
         // "Odessa" is in Texas too, so an alias only adds a candidate
-        if let Some(c) = CITY_ALIASES.iter().find(|a| a.0 == n).and_then(|a| i.get(a.1)) {
+        if let Some(c) = alias.and_then(|a| i.get(a.1)) {
             v.extend(c);
         }
         v
@@ -327,6 +341,17 @@ pub(crate) fn body(s: &str) -> Option<&'static str> {
 mod tests {
     use super::*;
 
+    /// Without its mark a city would not be found, and with too many the table is unpacked for nothing.
+    #[test]
+    fn every_city_is_marked() {
+        let all = city_names();
+        assert!(all.iter().all(|n| quod_data::marked(MARKS, n)), "run `cargo run -p quod-facts --example marks`");
+        let other = (0..10_000).filter(|k| quod_data::marked(MARKS, &format!("word {k}"))).count();
+        assert!(other < 100, "{other} of 10000 words that are no city look like one");
+        for w in ["sin x", "plot", "integral", "iron", "france"] {
+            assert!(!quod_data::marked(MARKS, w), "{w}");
+        }
+    }
     #[test]
     fn distances() {
         assert_eq!(distance("frnace", "france", 2), Some(1));

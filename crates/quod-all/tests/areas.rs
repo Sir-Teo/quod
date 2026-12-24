@@ -282,7 +282,7 @@ fn a_bad_area_does_not_stop_the_others() {
 fn figures_say_where_and_when() {
     let rows = "#edition\t7\n#source\tOffice A\tCC0\t2026\n#source\tOffice B\tfree\t2025\tPeople\nkey\tnames\tWidth:km:width\tPeople:Integer:people\nNorth\t\t120\t500@2019\nSouth\t\t80\t700@2024\nWest\t\t10\t\n";
     let plain = Entry::facts("Shire", "a shire|shires", String::leak(rows.to_string()));
-    let packed = Entry::packed("Shire", "a shire|shires", Vec::leak(quod_data::pack(rows)));
+    let packed = Entry::packed("Shire", "a shire|shires", Vec::leak(quod_data::pack(rows).unwrap()));
     for e in [plain, packed] {
         let a: &'static Area = Box::leak(Box::new(Area::new("shires", "", Vec::leak(vec![e]))));
         let s = with(&[a], "");

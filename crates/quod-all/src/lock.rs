@@ -25,8 +25,8 @@ pub fn readings(s: &System) -> BTreeMap<&'static str, String> {
     }
     let mut names: BTreeMap<&str, Vec<String>> = BTreeMap::new();
     for k in &t.kinds {
-        for (n, rows) in &k.names {
-            names.entry(n).or_default().extend(rows.iter().filter_map(|r| Some(format!("{} ({})", k.facts.as_ref()?.rows[*r][0], k.name))));
+        for (n, rows) in k.facts.iter().flat_map(|f| &f.rows().names) {
+            names.entry(n).or_default().extend(rows.iter().filter_map(|r| Some(format!("{} ({})", k.facts.as_ref()?.rows().rows[*r][0], k.name))));
         }
     }
     out.insert("shared", names.into_iter().filter(|n| n.1.len() > 1).map(|(n, v)| format!("{n}\t{}\n", joined(v.into_iter()))).collect());

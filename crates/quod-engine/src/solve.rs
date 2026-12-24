@@ -986,9 +986,17 @@ fn transcendental(e: &Expr, x: &Expr, w: &mut Walk, conds: &[Expr], depth: u32) 
         w.lost = mark.3;
         if k == 0 {
             // A product, or one common angle, may succeed where the plain form does not.
+            // What a stopped rewriting leaves is worth nothing, and can be so large that even comparing it takes seconds.
             let t = trig_expand(&to_sincos(e));
-            for g in [factor(e), one_trig(&t), factor(&t)] {
-                push(&mut forms, g);
+            let ways: [&dyn Fn() -> Expr; 3] = [&|| factor(e), &|| one_trig(&t), &|| factor(&t)];
+            for way in ways {
+                if work::stopped() {
+                    return false;
+                }
+                let g = way();
+                if !work::stopped() {
+                    push(&mut forms, g);
+                }
             }
         }
         k += 1;

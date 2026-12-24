@@ -7,6 +7,7 @@ use crate::simplify::*;
 use quod_expr::Expr;
 use quod_num::{work, Rat};
 use quod_poly::Poly;
+use std::collections::HashMap;
 
 type Ans = Option<(Expr, Step)>;
 struct Ctx {
@@ -14,6 +15,8 @@ struct Ctx {
     budget: u32,
     seen: Vec<Expr>,
     fresh: u32,
+    /// Different ways lead to the same integrand or parts, and to make them simpler takes longer than all other steps.
+    simpler: HashMap<Expr, Expr>,
 }
 fn inert(f0: &Expr, x: &Expr) -> Expr {
     Expr::call("Integrate", vec![f0.clone(), x.clone()])
@@ -42,7 +45,7 @@ pub fn integrate(f0: &Expr, x: &Expr) -> Ans {
     crate::cases::antiderivative(f0, x)
 }
 fn ordinary(f0: &Expr, x: &Expr) -> Ans {
-    let mut c = Ctx { depth: 0, budget: 400, seen: vec![], fresh: 0 };
+    let mut c = Ctx { depth: 0, budget: 400, seen: vec![], fresh: 0, simpler: HashMap::new() };
     // Cancel common factors first: (x^2-1)/(x-1) is just x + 1.
     let short = together(f0);
     let (r, st) = if 2 * short.leaves() <= f0.leaves() {
@@ -161,13 +164,16 @@ impl Ctx {
         if let Some(r) = self.weierstrass(f0, x) {
             return Some(r);
         }
-        for (g, why) in [
-            (expand(f0), "Expand the integrand"),
-            (hyper_exp(f0), "Write the hyperbolic functions as exponentials"),
-            (to_sincos(f0), "Rewrite in terms of sine and cosine"),
-            (trig_reduce(f0), "Use product-to-sum identities"),
-            (simplify(f0), "Simplify the integrand"),
-        ] {
+        type Way = fn(&mut Ctx, &Expr) -> Expr;
+        let ways: [(Way, &str); 5] = [
+            (|_, f| expand(f), "Expand the integrand"),
+            (|_, f| hyper_exp(f), "Write the hyperbolic functions as exponentials"),
+            (|_, f| to_sincos(f), "Rewrite in terms of sine and cosine"),
+            (|_, f| trig_reduce(f), "Use product-to-sum identities"),
+            (|c, f| simplify_with(f, &mut c.simpler), "Simplify the integrand"),
+        ];
+        for (way, why) in ways {
+            let g = way(self, f0);
             if g != *f0 {
                 if let Some((r, st)) = self.run(&g, x) {
                     return done(why, f0, x, r, vec![st]);

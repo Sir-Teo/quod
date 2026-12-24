@@ -16,5 +16,7 @@ jobs:
       - run: test "$(cargo metadata --format-version 1 --locked | python3 -c 'import json,sys; print(sum(p["source"] is not None for p in json.load(sys.stdin)["packages"]))')" = 0
         name: No third-party crates
       - run: sh scripts/build-web.sh
+      - run: node scripts/hot.js check
+        name: The engine in two halves answers as in one piece
       - run: cargo build --release --locked -p quod-cli && pip install --quiet sympy==1.14.0 && python3 tests/oracle/compare.py 1 25
         name: Compare with SymPy
