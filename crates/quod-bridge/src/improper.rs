@@ -254,10 +254,10 @@ pub fn improper(cx: &mut Cx, f: &Expr, x: &Expr, lo: &Expr, hi: &Expr) -> Result
                     let known = Expr::list(needs.clone());
                     for c in big.conditions.iter().chain(p.conditions()).filter(|c| !c.contains(x)) {
                         if !cx.value(&Expr::call("Assuming", vec![known.clone(), c.clone()]))?.is(sym::TRUE) {
-                            cx.need(c.clone())?;
+                            cx.covers(c.clone())?;
                         }
                     }
-                    needs.into_iter().try_for_each(|c| cx.need(c))?;
+                    needs.into_iter().try_for_each(|c| cx.covers(c))?;
                     return Ok(Some(Found::Weak(v, Basis::Certified)));
                 }
             }
@@ -286,6 +286,6 @@ pub fn improper(cx: &mut Cx, f: &Expr, x: &Expr, lo: &Expr, hi: &Expr) -> Result
     if agrees(cx, f, x, lo, hi, &v, &needs)? != Some(true) {
         return Ok(None);
     }
-    needs.into_iter().try_for_each(|c| cx.need(c))?;
+    needs.into_iter().try_for_each(|c| cx.covers(c))?;
     Ok(Some(Found::Weak(v, Basis::Sampled)))
 }

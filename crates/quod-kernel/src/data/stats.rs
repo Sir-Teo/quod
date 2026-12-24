@@ -2,6 +2,7 @@
 use super::order::exact;
 use super::seq::*;
 use super::R;
+use crate::arithmetic::arith::small;
 use crate::prov::Basis::*;
 use crate::registry::{attr::*, f, Function, Out};
 use crate::{Cx, Kind, Stop};
@@ -138,9 +139,17 @@ fn together(cx: &mut Cx, a: &[Expr], scaled: bool) -> R {
             cx.machine();
             let mean = |v: &[f64]| v.iter().sum::<f64>() / n as f64;
             let (p, q) = (mean(&x), mean(&y));
-            let sum = |u: &[f64], p: f64, v: &[f64], q: f64| u.iter().zip(v).map(|(a, b)| (a - p) * (b - q)).sum::<f64>();
-            let c = sum(&x, p, &y, q);
-            let v = if scaled { c / sum(&x, p, &x, p).sqrt() / sum(&y, q, &y, q).sqrt() } else { c / (n - 1) as f64 };
+            // A product that lost its digits matters where nothing larger was added
+            let sum = |u: &[f64], p: f64, v: &[f64], q: f64| {
+                let (mut s, mut lost) = (0.0, false);
+                for (a, b) in u.iter().zip(v).map(|(a, b)| (a - p, b - q)) {
+                    lost |= a != 0.0 && b != 0.0 && (a * b).abs() < f64::MIN_POSITIVE;
+                    s += a * b;
+                }
+                if lost && s.abs() < 1e-290 { small(cx) } else { Ok(s) }
+            };
+            let c = sum(&x, p, &y, q)?;
+            let v = if scaled { c / sum(&x, p, &x, p)?.sqrt() / sum(&y, q, &y, q)?.sqrt() } else { c / (n - 1) as f64 };
             return if v.is_finite() { Ok(Out::Done(Expr::real(if scaled { v.clamp(-1.0, 1.0) } else { v }))) } else { cx.refuse(Kind::Undefined, format!("{name} has no value here: one of the lists does not vary, or its numbers are too large")) };
         }
     }

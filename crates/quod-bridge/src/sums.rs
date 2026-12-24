@@ -34,7 +34,7 @@ pub fn sentence(s: &str) -> String {
 fn give(cx: &mut Cx, o: Outcome, test: impl FnOnce(&mut Cx, &Expr) -> Result<Basis, Stop>) -> F {
     let v = o.value.expect("not refused");
     for c in o.conditions {
-        cx.need(c)?;
+        cx.covers(c)?;
     }
     let b = match o.status {
         Status::Exact => test(cx, &v)?,
@@ -143,10 +143,10 @@ fn generating(cx: &mut Cx, a: &[Expr]) -> F {
             // Abs[z] > r for z = 1/x
             Some([l, r]) if *l == Expr::fn1(sym::ABS, z.clone()) && !r.contains(&z) => {
                 if !r.is_int(0) {
-                    cx.need(Expr::fn2(sym::LESS, Expr::fn1(sym::ABS, a[2].clone()), Expr::fn2(sym::POWER, r.clone(), Expr::from(-1))))?;
+                    cx.covers(Expr::fn2(sym::LESS, Expr::fn1(sym::ABS, a[2].clone()), Expr::fn2(sym::POWER, r.clone(), Expr::from(-1))))?;
                 }
             }
-            _ => cx.need(c.subst_raw(&z, &over))?,
+            _ => cx.covers(c.subst_raw(&z, &over))?,
         }
     }
     o.value = Some(v);
@@ -236,7 +236,7 @@ fn periodic(cx: &mut Cx, a: &[Expr]) -> F {
                 return Ok(Found::Nothing);
             }
             for c in o.conditions.iter().filter(|c| !c.contains(&k)) {
-                cx.need(c.clone())?;
+                cx.covers(c.clone())?;
             }
             Ok(Found::Weak(cx.value(&v)?, Basis::Unchecked))
         }
@@ -256,7 +256,7 @@ fn endless(cx: &mut Cx, f: &Expr, k: &Expr, lo: &Expr, v: &Expr, needs: &[Expr])
         let r = crate::old::ask(cx, "Limit", &[next, to])?.map_or(Expr::null(), |r| r.0);
         if r.variables().iter().all(|n| names.contains(n)) && !r.variables().is_empty() && !r.any(&mut |t| t.head_name() == Some("Limit")) {
             let c = Expr::fn2(sym::LESS, Expr::fn1(sym::ABS, r), Expr::from(1));
-            cx.need(c.clone())?;
+            cx.covers(c.clone())?;
             needs.push(c);
         }
     }

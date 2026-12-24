@@ -647,10 +647,12 @@ impl Kernel {
     }
     /// What stands for a value whose condition does not hold.
     fn failed(&mut self, why: Why, pred: &Expr, keep: Prov) -> R<Act> {
-        if why == Why::Formula {
-            return self.cx.uncovered(pred);
+        match why {
+            Why::Formula => self.cx.uncovered(pred),
+            // Quod took the name for a real number, and nobody else did
+            Why::Default => self.cx.refuse(Kind::Unsupported, format!("This was worked out for real numbers and does not speak about this one: it needs {}", pred.text(100).0)),
+            _ => Ok(self.ret(Expr::symbol(sym::INDETERMINATE), keep)),
         }
-        Ok(self.ret(Expr::symbol(sym::INDETERMINATE), keep))
     }
     /// Is something infinite a term or factor of this?
     fn endless(&self, e: &Expr) -> bool {
@@ -693,7 +695,7 @@ impl Kernel {
             }
         };
         f.used().iter().for_each(|c| keep.join(&Prov::cond(c.pred.clone(), c.why)));
-        if !yes && why != Why::Formula {
+        if !yes && !matches!(why, Why::Formula | Why::Default) {
             self.invalid(was);
         }
         yes
