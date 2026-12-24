@@ -1,0 +1,147 @@
+quod notebook 1
+title: Chance and experiments
+mode: reactive
+
+--- heading h1 level=1
+Chance and experiments
+
+--- text t1
+Two ways to find out how likely something is: count the cases, or try it many times. Quod can do both, so you can see whether they agree.
+
+--- heading h2 level=2
+Throw a die
+
+--- code c1
+RandomInteger[{1, 6}, 20]
+
+--- text t2
+The same page always throws the same numbers, so that you and your neighbour see the same thing. For other throws, change the number in `SeedRandom`:
+
+--- code c2
+SeedRandom[7]; RandomInteger[{1, 6}, 20]
+
+--- heading h3 level=2
+How fast does luck even out?
+
+--- slider s1
+throws = 60 from 10 to 2000 step 10
+
+--- code c3
+Histogram[RandomInteger[{1, 6}, throws], {1}]
+
+--- text t3
+With 60 throws some numbers look like favourites. With 2000 the bars are almost level. The die has no memory; there are only more throws to hide each lucky streak.
+
+--- heading h4 level=2
+Two dice
+
+--- ask a1
+roll two dice
+
+--- text t4
+A 7 can be thrown in six ways, a 12 only in one. Now try it instead of counting it:
+
+--- code c4
+Histogram[Table[Total[RandomInteger[{1, 6}, 2]], {2000}], {1}]
+
+--- code c5
+Manipulate[Histogram[Table[Total[RandomInteger[{1, 6}, n]], {2000}], {1}], {{n, 2}, 1, 10, 1}]
+
+--- text t5
+One die gives a level roof, two give a tent, and more dice give a bell. That happens nearly always when many small chances are added.
+
+--- heading h5 level=2
+A bet that sounds fair
+
+--- text t6
+You win if at least one 6 comes in four throws. Do you take the bet?
+
+--- ask a2
+probability of at least one 6 in 4 rolls
+
+--- text t7
+A little better than half. It is easier to count when you lose: four times no six, $(5/6)^4$.
+
+--- heading h6 level=2
+Birthdays
+
+--- ask a3
+chance that two of 23 people share a birthday
+
+--- slider s2
+people = 23 from 2 to 80 step 1
+
+--- code c6
+shared = N[1 - Product[(365 - j)/365, {j, 0, people - 1}]]
+
+--- code c7
+ListPlot[Table[{n, 1 - Product[(365 - j)/365, {j, 0, n - 1}]}, {n, 1, 80}]]
+
+--- text t8
+Most people guess that it takes 183 guests. The trick is that everybody can match with everybody, and 23 people make 253 pairs.
+
+--- heading h7 level=2
+The drunken sailor
+
+--- text t9
+At each step a coin decides: up or down.
+
+--- slider s3
+evening = 1 from 1 to 50 step 1
+
+--- code c8
+SeedRandom[evening]; ListLinePlot[Accumulate[RandomChoice[{-1, 1}, 1000]]]
+
+--- text t10
+Each number of the slider is another evening. Do you see trends, peaks, a crash? There are none. It is nothing but a coin.
+
+--- heading h8 level=2
+Pi from rain
+
+--- text t11
+Throw points at a square and count those that fall into the quarter of a circle inside it. Four times their share is close to $\pi$.
+
+--- slider s4
+drops = 1000 from 100 to 10000 step 100
+
+--- code c9
+SeedRandom[1]; N[4 Mean[Table[Boole[RandomReal[]^2 + RandomReal[]^2 < 1], {drops}]]]
+
+--- text t12
+Ten times as much rain does not give one more digit, only about half of one. Chance is a slow way to calculate.
+
+--- heading h9 level=2
+A test that is often right
+
+--- ask a4
+positive test with prevalence 1%, sensitivity 90%, specificity 95%
+
+--- text t13
+One person in a hundred is ill. The test finds 90 % of the ill and clears 95 % of the healthy. And yet a positive result means only 15 %! There are so many healthy people that even their few false alarms outnumber the ill.
+
+--- heading h10 level=2
+Your turn
+
+--- text t14
+You flip a coin five times. How likely are exactly three heads? Write a fraction in place of the 0.
+
+--- code c10 solution="chance = 5/16"
+chance = 0
+
+--- code c11
+check[chance]
+
+--- heading h11 level=3 closed=yes
+The answer
+
+--- text t15
+There are 10 ways to choose which three of the five are heads, and 32 ways the coins can fall.
+
+--- ask a5
+probability of 3 heads in 5 flips
+
+--- code c12
+check[0] = "Waiting for your answer"
+
+--- code c13
+check[p_] := Which[p == 5/16, "Right", p > 1 || p < 0, "A chance lies between 0 and 1", p == 1/2, "That is the chance of three or more", True, "Not yet: count the ways among 32"]

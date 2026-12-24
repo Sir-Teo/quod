@@ -1,0 +1,144 @@
+quod notebook 1
+title: Equations and their steps
+mode: reactive
+
+--- heading h1 level=1
+Equations and their steps
+
+--- text t1
+An equation is a puzzle: which number makes both sides the same? Here Quod solves some, shows the working, and checks yours.
+
+--- heading h2 level=2
+One unknown
+
+--- ask a1
+solve 3x + 5 = 20
+
+--- text t2
+Open the steps under the answer. Nothing happens there but doing the same thing to both sides. You can do it by hand, one move at a time:
+
+--- code c1
+SubtractSides[3 x + 5 == 20, 5]
+
+--- code c2
+DivideSides[3 x == 15, 3]
+
+--- text t3
+In the language of Quod an equation has two equals signs, because a single one gives a name: `a = 3` sets, `a == 3` asks.
+
+--- heading h3 level=2
+See where the solution lies
+
+--- slider s1
+m = 3 from -5 to 5 step 0.5
+
+--- slider s2
+c = 5 from -10 to 10 step 1
+
+--- code c3
+Plot[{m x + c, 20}, {x, -5, 15}, PlotRange -> {-10, 30}]
+
+--- code c4
+Solve[m x + c == 20, x]
+
+--- text t4
+Both sides are drawn as lines, and the solution is the place where they cross. Pull `m` to 0 and look at the answer: two level lines never meet.
+
+--- heading h4 level=2
+Squares have two answers
+
+--- ask a2
+solve x^2 - 5x + 6 = 0
+
+--- text t5
+A product is 0 when one of its factors is 0. That is why the steps look for factors first. If there are none that are whole numbers, the formula for quadratics helps:
+
+--- ask a3
+quadratic formula for 2x^2 - 3x - 5 = 0
+
+--- text t6
+And here is the formula itself, worked out from letters. Look at what stands behind *valid when*:
+
+--- code c5
+Solve[a x^2 + b x + k == 0, x]
+
+--- heading h5 level=2
+An answer that is not one
+
+--- text t7
+Squaring both sides can bring in a number that solves the squared equation and not yours. Look for the step that throws one out:
+
+--- ask a4
+solve sqrt(x + 6) = x
+
+--- text t8
+Try $x = -2$ yourself: the root of 4 is 2, not $-2$.
+
+--- heading h6 level=2
+Two unknowns, two equations
+
+--- ask a5
+solve x + y = 10, x - y = 4
+
+--- ask a6
+solve x^2 + y^2 = 25, x + y = 7
+
+--- ask a7
+intersection of y = x^2 and y = x + 2
+
+--- heading h7 level=2
+Bigger, smaller, in between
+
+--- ask a8
+solve x^2 > 4
+
+--- text t9
+The sign `||` means *or*. So $x$ is smaller than $-2$ or bigger than 2.
+
+--- heading h8 level=2
+When no formula exists
+
+--- code c6
+Solve[x^5 - x - 1 == 0, x]
+
+--- text t10
+Nobody can write these solutions with roots and fractions, and that has been known for two hundred years. So you get decimals. Four of the five have the letter `I` in them, which stands for the square root of $-1$. The only ordinary one is the last.
+
+--- heading h9 level=2
+Check your own working
+
+--- text t11
+Write one step on each line. Here is a mistake that almost everybody has made once:
+
+--- ask a9
+2(x - 3) = 10
+2x - 3 = 10
+2x = 13
+x = 13/2
+
+--- heading h10 level=2
+Your turn
+
+--- text t12
+First repair the working above, so that Quod is happy with every line. Then this one: a ticket for a child costs 4, one for a grown-up 7. Somebody bought 10 tickets for 52. How many were for children? Put your number in place of the 0.
+
+--- code c7 solution="children = 6"
+children = 0
+
+--- code c8
+check[children]
+
+--- heading h11 level=3 closed=yes
+The answer
+
+--- text t13
+Call the children $x$ and the grown-ups $y$:
+
+--- ask a10
+solve x + y = 10, 4x + 7y = 52
+
+--- code c9
+check[0] = "Waiting for your answer"
+
+--- code c10
+check[n_] := If[n == 6, "Right", "Not yet: with " <> ToString[n] <> " children the tickets cost " <> ToString[4 n + 7 (10 - n)]]

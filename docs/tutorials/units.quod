@@ -1,0 +1,144 @@
+quod notebook 1
+title: Units and everyday sums
+mode: reactive
+
+--- heading h1 level=1
+Units and everyday sums
+
+--- text t1
+Quod knows that 3 m and 20 cm belong together and that 3 m and 2 kg do not. That takes care of most mistakes in everyday sums.
+
+--- heading h2 level=2
+Change the unit
+
+--- ask a1
+20 miles in km
+
+--- ask a2
+100 F in C
+
+--- ask a3
+180 cm in feet and inches
+
+--- ask a4
+1.5 kWh in J
+
+--- heading h3 level=2
+Calculate with units
+
+--- ask a5
+3 m + 20 cm
+
+--- ask a6
+100 km / 2 h
+
+--- text t2
+In the language a unit is written with `Quantity`:
+
+--- code c1
+UnitConvert[Quantity[100, "km/h"], "m/s"]
+
+--- text t3
+Different kinds of things are refused. This is more useful than it looks: a wrong formula often gives itself away by its units.
+
+--- code c2 refused=yes
+Quantity[3, "m"] + Quantity[2, "kg"]
+
+--- heading h4 level=2
+Which pack is cheaper?
+
+--- ask a7
+which is cheaper 500 g for 2.29 or 750 g for 3.19
+
+--- slider s1
+smallPack = 2.29 from 1 to 5 step 0.01
+
+--- code c3
+perKilo = smallPack/0.5
+
+--- code c4
+If[perKilo < 3.19/0.75, "take the small packs", "take the large pack"]
+
+--- text t4
+Pull the price of the small pack until it wins.
+
+--- heading h5 level=2
+Paint a room
+
+--- slider s2
+roomLength = 5 from 2 to 10 step 0.5
+
+--- slider s3
+roomWidth = 4 from 2 to 10 step 0.5
+
+--- slider s4
+roomHeight = 2.5 from 2 to 4 step 0.1
+
+--- code c5
+wallArea = 2 (roomLength + roomWidth) roomHeight
+
+--- code c6
+litres = 2 wallArea/10
+
+--- text t5
+Two coats, and one litre covers about 10 square metres. The question in words does the same and tells you what it took for granted:
+
+--- ask a8
+how much paint for walls and ceiling of a 4 x 5 m room 2.5 m high
+
+--- ask a9
+draw 30 x 30 cm tiles on a 3.2 x 2.5 m floor
+
+--- heading h6 level=2
+A trip
+
+--- ask a10
+fuel cost for 300 km at 7 l per 100 km and 1.80 per litre
+
+--- ask a11
+how long does 240 km at 90 km/h take
+
+--- slider s5
+kmh = 110 from 50 to 180 step 5
+
+--- code c7
+minutesFor100 = 60 100/kmh
+
+--- code c8
+Plot[60 100/v, {v, 50, 180}, AxesLabel -> {"km/h", "minutes for 100 km"}]
+
+--- text t6
+From 50 to 60 km/h you win 20 minutes on 100 km. From 130 to 140 it is only 3.
+
+--- heading h7 level=2
+What does it cost to run?
+
+--- ask a12
+how much does a 2000 W heater cost for 3 hours a day at 0.30 per kWh
+
+--- heading h8 level=2
+Your turn
+
+--- text t7
+A tap drips once every second, and 20 drops make a millilitre. How many litres run away in a day? Put your answer in place of the 0.
+
+--- code c9 solution="litresLost = 4.32"
+litresLost = 0
+
+--- code c10
+check[litresLost]
+
+--- heading h9 level=3 closed=yes
+The answer
+
+--- text t8
+A day has 86,400 seconds, and so 86,400 drops:
+
+--- code c11
+86400/20/1000.
+
+--- code c12
+check[0] = "Waiting for your answer"
+
+--- code c13
+check[n_] := Which[Abs[n - 4.32] < 0.05, "Right: almost half a bucket", Abs[n - 4320] < 50, "Those are millilitres", True, "Not yet: 24 hours, 60 minutes, 60 seconds, 20 drops for a millilitre"]

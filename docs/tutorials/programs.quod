@@ -1,0 +1,168 @@
+quod notebook 1
+title: Your own functions and rules
+mode: reactive
+
+--- heading h1 level=1
+Your own functions and rules
+
+--- text t1
+A function that you write is worth as much as one that was there before. This page goes from the first line to a small program.
+
+--- heading h2 level=2
+The first function
+
+--- code c1
+double[x_] := 2 x
+
+--- code c2
+double[21]
+
+--- text t2
+Read `x_` as "anything, and I call it x". The sign `:=` means that Quod works out the right side each time the function is used.
+
+--- code c3
+double[a + b]
+
+--- text t3
+Letters are fine too, because Quod calculates with letters.
+
+--- heading h3 level=2
+Different answers for different cases
+
+--- code c4
+kind[0] = "zero";
+
+--- code c5
+kind[n_ /; n < 0] := "negative"
+
+--- code c6
+kind[n_ /; Mod[n, 2] == 0] := "even"
+
+--- code c7
+kind[n_] := "odd"
+
+--- code c8
+Map[kind, {-3, 0, 4, 7}]
+
+--- text t4
+The sign `/;` reads "only if". Quod takes the first line that fits.
+
+--- heading h4 level=2
+Lists instead of loops
+
+--- text t5
+`Map` uses a function on every element. The short sign for it is `/@`, and a function without a name is written with `#` and `&`:
+
+--- code c9
+(#^2 + 1 &) /@ Range[10]
+
+--- code c10
+Select[Range[50], PrimeQ]
+
+--- code c11
+Total[Select[Range[999], Mod[#, 3] == 0 || Mod[#, 5] == 0 &]]
+
+--- text t6
+That was: all numbers below 1000 that can be divided by 3 or 5, added up.
+
+--- heading h5 level=2
+A function that calls itself
+
+--- code c12
+luke[0] = 2; luke[1] = 1;
+
+--- code c13
+luke[n_Integer] := luke[n] = luke[n - 1] + luke[n - 2]
+
+--- code c14
+Table[luke[n], {n, 0, 15}]
+
+--- code c15
+luke[100]
+
+--- text t7
+`n_Integer` lets only whole numbers in. The two signs in the middle, `:= luke[n] =`, make it remember what it has worked out once. Without that, `luke[100]` would take longer than your life.
+
+--- heading h6 level=2
+A riddle that nobody has solved
+
+--- text t8
+Take a number. If it is even, halve it; if it is odd, take three times the number and add 1. Go on until you reach 1.
+
+--- code c16
+collatz[n_] := NestWhileList[If[EvenQ[#], #/2, 3 # + 1] &, n, # > 1 &]
+
+--- slider s1
+first = 27 from 1 to 100 step 1
+
+--- code c17
+Length[collatz[first]] - 1
+
+--- code c18
+ListLinePlot[collatz[first]]
+
+--- text t9
+Does every number come back to 1? Nobody knows. Pull the slider and look at the neighbours 26, 27 and 28.
+
+--- heading h7 level=2
+Rules: search and replace for formulas
+
+--- code c19
+(x^2 + 3 x) /. x -> 5
+
+--- code c20
+{a, a^2, b^3, 7} /. u_^n_ -> n u^(n - 1)
+
+--- text t10
+The arrow says "replace the left by the right". The second rule finds every power, whatever stands in it, and that is already half of the derivative.
+
+--- code c21
+grow = {"A" -> "AB", "B" -> "A"};
+
+--- code c22
+NestList[StringReplace[#, grow] &, "A", 6]
+
+--- code c23
+StringLength /@ NestList[StringReplace[#, grow] &, "A", 10]
+
+--- text t11
+A small plant: every A grows a B, every B becomes an A. Look at the lengths. Do you know these numbers?
+
+--- heading h8 level=2
+Several steps
+
+--- text t12
+`Module` keeps names to itself, so that they do not get in the way of others on the page:
+
+--- code c24
+average[list_] := Module[{s = 0}, Do[s = s + e, {e, list}]; s/Length[list]]
+
+--- code c25
+average[{3, 5, 10}]
+
+--- heading h9 level=2
+Your turn
+
+--- text t13
+Write a function that adds the digits of a number, so that `digits[2024]` is 8. `IntegerDigits` takes a number apart. Replace the 0:
+
+--- code c26 solution="digits[n_] := Total[IntegerDigits[n]]"
+digits[n_] := 0
+
+--- code c27
+check[digits[2024], digits[999]]
+
+--- heading h10 level=3 closed=yes
+The answer
+
+--- text t14
+Write `Total[IntegerDigits[n]]` in place of the 0.
+
+--- code c28
+Total[IntegerDigits[2024]]
+
+--- code c29
+check[0, 0] = "Waiting for your function";
+
+--- code c30
+check[p_, q_] := If[p == 8 && q == 27, "Right", "Not yet: 2024 gave " <> ToString[p] <> " and should give 8"]
