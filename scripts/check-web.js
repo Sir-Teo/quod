@@ -18,6 +18,7 @@ const ASK = [
   ['plot sin(x)/x', '', 'plot'], ['plot z = x^2 - y^2', '', 'plot'], ['vector field (-y, x)', '', 'plot'], ['range of x^2 + 1', '', 'number-line'],
   ['balance Fe + O2 -> Fe2O3', '4 Fe'], ['molar mass of glucose', '180.16', 'sources'], ['population of France', 'people', 'sources'], ['distance from Paris to Tokyo', 'km', 'sources'],
   ['72 fahrenheit in celsius', '22.2'], ['monthly payment on a 200000 loan at 6% for 30 years', '1,199.10', 'table'], ['what day of the week is 2000-01-01', 'Saturday'],
+  ['y = a x^2 + b x + c', 'b^2/(4*a)', 'drawing'], ['x^2 + y^2 = r^2', 'radius Abs[r]', 'drawing'], ['rent = 900, food = 400, rent + food', '1300', 'table'], ['steps of sqrt(x+3) = x-3', 'x = 6', 'steps'],
   ['12/3/2024', ''], ['slove 3x = 12', 'x = 4'], ['2x + 3 = 7\n2x = 4\nx = 3', 'Line 3', 'working'], ['asdfgh qwerty', null],
 ];
 
@@ -36,8 +37,8 @@ function look() {
   const ids = [...document.querySelectorAll('[id]')].map(n => n.id);
   for (const i of new Set(ids)) if (ids.filter(x => x === i).length > 1) out.push(`the id ${i} is used twice`);
   // What sticks out of its box and cannot be scrolled to is lost
-  for (const n of document.querySelectorAll('.wide')) if (seen(n) && n.scrollWidth > n.clientWidth + 1 && n.tabIndex !== 0) out.push(`cannot be scrolled with the keyboard: ${n.dataset.name}`);
-  for (const n of document.querySelectorAll('.result > *')) { const a = n.getBoundingClientRect(), b = n.closest('.wide').getBoundingClientRect(); if (a.top < b.top - 1 || a.bottom > b.bottom + 1) out.push('the result is cut off'); }
+  for (const n of document.querySelectorAll('.wide, .result')) if (seen(n) && getComputedStyle(n).overflowX !== 'visible' && n.scrollWidth > n.clientWidth + 1 && n.tabIndex !== 0) out.push(`cannot be scrolled with the keyboard: ${n.dataset.name}`);
+  for (const n of document.querySelectorAll('.wide .result > *')) { const a = n.getBoundingClientRect(), b = n.closest('.wide').getBoundingClientRect(); if (a.top < b.top - 1 || a.bottom > b.bottom + 1) out.push('the result is cut off'); }
   // Contrast of every piece of text against the page: 4.5 to 1, or 3 to 1 for large text
   const canvas = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
   const rgba = c => { canvas.clearRect(0, 0, 1, 1); canvas.fillStyle = c; canvas.fillRect(0, 0, 1, 1); return [...canvas.getImageData(0, 0, 1, 1).data]; };
@@ -154,6 +155,25 @@ function look() {
     await p.click('text=Everything about this');
     await p.waitForFunction(() => now.done && /7\.6 cm/.test(document.querySelector('.result')?.textContent || ''));
   });
+  await test('sliders', async () => {
+    const q = 'y = a x^2 + b x + c';
+    await p.fill('#q', q); await p.press('#q', 'Enter'); await answered(p, q);
+    same('one for each letter', await p.locator('.sliders input').count(), 3);
+    const shape = () => p.evaluate(() => document.querySelector('.drawing svg').outerHTML), before = await shape();
+    await p.focus('.sliders input');
+    await p.keyboard.press('ArrowRight');
+    await p.waitForFunction(b => document.querySelector('.drawing svg').outerHTML !== b, before);
+    same('the slider keeps the focus', await p.evaluate(() => document.activeElement.type), 'range');
+    await check(p, q);
+  });
+  await test('names for later questions', async () => {
+    const ask = async q => { await p.fill('#q', q); await p.press('#q', 'Enter'); await answered(p, q); return p.evaluate(() => document.querySelector('.result')?.textContent); };
+    await ask('rent = 900');
+    same('with the name of an earlier question', await ask('12 rent'), '10800');
+    same('the address holds the value', await p.evaluate(() => decodeURIComponent(location.hash)), '#q=rent = 900\n12 rent');
+    await p.click('#unname');
+    same('forgotten', await ask('13 rent'), undefined);
+  });
   await test('stop', async () => {
     const q = 'FactorInteger[2^389 - 25]'; // takes seconds, so there is time to stop it by hand; 2^389 - 21 is a prime and is known at once
     await p.fill('#q', q); await p.press('#q', 'Enter');
@@ -169,6 +189,26 @@ function look() {
     await p.waitForFunction(() => /42/.test(document.body.textContent));
     await p.click('a.brand');
     await p.waitForSelector('html[data-ready]');
+  });
+  for (const [width, theme] of [[360, 'dark'], [1280, 'light']]) await test(`questions and areas in the notebook, ${width} px, ${theme}`, async () => {
+    const p = await open(width, theme, {}, 'notebook.html');
+    const cell = async (kind, text, want) => {
+      const id = await p.evaluate(([kind, text]) => { const id = insert(cells.size, kind, text); run([id]); return id; }, [kind, text]);
+      await p.waitForFunction(([id, want]) => { const n = [...document.querySelectorAll('#doc [data-id]')].find(n => n.dataset.id === id); return n && want.every(w => n.textContent.includes(w)); }, [id, want], { timeout: 60000 });
+      return p.locator(`#doc [data-id="${id}"]`);
+    };
+    await cell('ask', 'solve sqrt(x+3) = x-3 step by step', ['This is no solution']);
+    await cell('ask', 'days until christmas', ['Read as the time from']);
+    await cell('code', 'KineticEnergy[2 kg, 3 m/s]', ['9 J']);
+    const n = await cell('code', 'CirclePlot[3]', ['radius 3']);
+    await cell('ask', 'm = 2 kg, v = 3 m/s, 1/2 m v^2', ['9 J', 'What the names stand for']);
+    if ((await p.evaluate(async () => (await engine.ask({ names: true })).out)).every(f => f[1] !== 'KineticEnergy[m, v]')) fault('notebook', 'the functions of the areas are not suggested');
+    await n.locator('.drawing .handle').focus();
+    await p.keyboard.press('ArrowRight');
+    await p.waitForFunction(() => /radius 3\.2/.test(document.querySelector('.drawing + p').textContent));
+    await check(p, 'notebook');
+    if (SHOTS) await p.screenshot({ path: path.join(SHOTS, `notebook-${width}-${theme}.png`), fullPage: true });
+    await p.context().close();
   });
   for (const theme of ['light', 'dark']) await test(`marks, sources and credits, ${theme}`, async () => {
     for (const width of [360, 1280]) {

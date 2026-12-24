@@ -106,8 +106,10 @@ pub struct Form {
     valid: OnceLock<Vec<(Expr, String)>>,
     pub does: Does,
     pub phrases: Vec<(&'static str, String)>,
-    /// Has somebody else than the author read it as it is now?
+    /// Has a person other than the author read it as it is now?
     pub reviewed: bool,
+    /// Who has to read it before it answers; it is off until then.
+    pub off: &'static str,
 }
 pub struct Table {
     pub areas: Vec<&'static Area>,
@@ -174,7 +176,8 @@ pub fn slot(card: &Expr, x: &Expr) -> Expr {
     card.rebuild_with(&|t| if t.args_of("Slot").is_some() { Some(x.clone()) } else { None }, &mut |t| t)
 }
 impl Table {
-    /// `reviewed`: who has read which entry, `area <tab> signature <tab> reader`, only for texts and code as they are now.
+    /// `reviewed`: which person has read which entry, `area <tab> signature <tab> reader`, only for texts and code as they are
+    /// now. What needs a reader from the field and has none is taken for planned.
     pub fn new(areas: &[&'static Area], reviewed: &str) -> Result<Table, Bad> {
         let areas: Vec<&'static Area> = [&BASICS, &MEASURES, &FORMS].into_iter().chain(areas.iter().copied()).collect();
         let mut t = Table { areas: areas.clone(), kinds: vec![], forms: vec![], by_name: HashMap::new(), kind_ix: HashMap::new(), heads: ["Rule", "List", "Quantity"].into(), rules: HashMap::new() };
@@ -234,6 +237,13 @@ impl Table {
         if cfg!(debug_assertions) {
             t.check()?;
         }
+        for f in t.forms.iter_mut().filter(|f| !f.reviewed && !matches!(f.does, Does::Planned)) {
+            let area = areas.iter().find(|a| a.name == f.area).map_or("", |a| a.expert);
+            f.off = if f.entry.expert.is_empty() { area } else { f.entry.expert };
+            if !f.off.is_empty() {
+                f.does = Does::Planned;
+            }
+        }
         Ok(t)
     }
     /// Reads everything that a start leaves unread: a mistake in it is the author's, and is found before anybody asks.
@@ -289,7 +299,7 @@ impl Table {
         Laws::new(e, name, list)
     }
     fn enter(&mut self, a: &'static Area, e: &'static Entry) -> Result<(), String> {
-        let form = |name, prefix, params, gives, usage: String, does, phrases: Vec<String>| Form { area: a.name, name, entry: e, prefix, params, gives, usage, constant: false, valid: OnceLock::new(), does, phrases: phrases.into_iter().map(|p| ("en", p)).collect(), reviewed: false };
+        let form = |name, prefix, params, gives, usage: String, does, phrases: Vec<String>| Form { area: a.name, name, entry: e, prefix, params, gives, usage, constant: false, valid: OnceLock::new(), does, phrases: phrases.into_iter().map(|p| ("en", p)).collect(), reviewed: false, off: "" };
         if let Body::Facts(_) | Body::Packed(_) = e.body {
             let k = self.kind(e.sig)?;
             let (one, many) = e.usage.split_once('|').ok_or("the usage of a table is one and many: \"a planet|planets\"")?;

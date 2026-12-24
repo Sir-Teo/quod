@@ -14,12 +14,14 @@ const HELP: &str = "quod: exact mathematics with checked answers
   quod --batch             read one question per line, print one JSON answer per line
   quod --file script.wl    run a file of Wolfram-style input
 
-After ask:
-  --json                   the page as JSON, described in docs/ASK.md
+For questions about dates:
   --today 2026-12-31       the date for questions such as \"days until Christmas\";
                            without it the date in UTC is used
   --day-first              12/3/2024 is 12 March; --month-first for December 3
                            (otherwise the language of the system decides)
+
+After ask:
+  --json                   the page as JSON, described in docs/ASK.md
   Without a question the text is read from standard input, several lines at once,
   so that working can be checked line by line.
 
@@ -34,31 +36,17 @@ impl Style {
         if self.0 { format!("\x1b[{code}m{t}\x1b[0m") } else { t.to_string() }
     }
 }
-/// The day in UTC, from days since 1970 with years that start in March.
-fn utc_today() -> Option<(i32, u8, u8)> {
-    let s = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok()?.as_secs();
-    let z = (s / 86400) as i64 + 719_468;
-    let (era, doe) = (z.div_euclid(146_097), z.rem_euclid(146_097));
-    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146_096) / 365;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let (d, m) = (doy - (153 * mp + 2) / 5 + 1, if mp < 10 { mp + 3 } else { mp - 9 });
-    Some(((yoe + era * 400 + (m <= 2) as i64) as i32, m as u8, d as u8))
-}
-fn ask(mut args: Vec<String>) -> i32 {
+/// Who asks: the date, and the order of day and month. Takes what was typed about them out of the arguments.
+fn who(args: &mut Vec<String>) -> Result<quod_ask::Context, &'static str> {
     let mut take = |f: &str| args.iter().position(|a| a == f).map(|k| args.remove(k)).is_some();
-    let (json, day, month) = (take("--json"), take("--day-first"), take("--month-first"));
-    let mut today = utc_today();
+    let (day, month) = (take("--day-first"), take("--month-first"));
+    let mut today = quod_ask::utc_today();
     if let Some(k) = args.iter().position(|a| a == "--today") {
-        today = args.get(k + 1).and_then(|t| {
+        today = Some(args.get(k + 1).and_then(|t| {
             let p: Vec<&str> = t.split('-').collect();
             let [y, m, d] = p[..] else { return None };
             Some((y.parse().ok()?, m.parse().ok()?, d.parse().ok()?))
-        });
-        if today.is_none() {
-            eprintln!("Write the date as in --today 2026-12-31");
-            return 2;
-        }
+        }).ok_or("Write the date as in --today 2026-12-31")?);
         args.drain(k..k + 2);
     }
     let tag = ["LC_ALL", "LC_TIME", "LANG"].iter().find_map(|v| std::env::var(v).ok().filter(|t| !t.is_empty())).unwrap_or_default();
@@ -66,6 +54,10 @@ fn ask(mut args: Vec<String>) -> i32 {
     if day || month {
         cx.day_first = day;
     }
+    Ok(cx)
+}
+fn ask(mut args: Vec<String>, cx: quod_ask::Context) -> i32 {
+    let json = args.iter().position(|a| a == "--json").map(|k| args.remove(k)).is_some();
     let mut q = args.join(" ");
     if q.is_empty() && std::io::stdin().read_to_string(&mut q).is_err() {
         eprintln!("Can't read the question");
@@ -79,8 +71,15 @@ fn ask(mut args: Vec<String>) -> i32 {
 }
 fn run() -> i32 {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
+    let cx = match who(&mut args) {
+        Ok(cx) => cx,
+        Err(m) => {
+            eprintln!("{m}");
+            return 2;
+        }
+    };
     if args.first().is_some_and(|a| a == "ask") {
-        return ask(args.split_off(1));
+        return ask(args.split_off(1), cx);
     }
     let mut take = |f: &str| args.iter().position(|a| a == f).map(|k| args.remove(k)).is_some();
     if take("--help") || take("-h") {
@@ -93,7 +92,7 @@ fn run() -> i32 {
     }
     let (json, batch, file, steps, timing) = (take("--json"), take("--batch"), take("--file"), take("--steps"), take("--timing"));
     let st = Style(std::io::stdout().is_terminal() && std::env::var_os("NO_COLOR").is_none());
-    session::run(&st, &args, session::How { json, batch, file, steps, timing })
+    session::run(&st, &args, session::How { json, batch, file, steps, timing, cx })
 }
 fn main() {
     // Deeply nested expressions recurse deeply; give them room.

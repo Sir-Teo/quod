@@ -42,8 +42,11 @@ pub fn squeeze(b: &[u8]) -> String {
 
 // ---------- the file ----------
 pub(crate) const DOCUMENT: &str = "<script type=\"application/quod-notebook\" id=\"quod-document\">";
-const STYLE_TAG: &str = "<link rel=\"stylesheet\" href=\"notebook.css\">";
-const APP_TAG: &str = "<script src=\"notebook.js\"></script>";
+/// What the page loads, in this order. In a single file each list is one part.
+pub const STYLES: [&str; 2] = ["cards.css", "notebook.css"];
+pub const SCRIPTS: [&str; 4] = ["plot.js", "plot3d.js", "cards.js", "notebook.js"];
+const STYLE_TAG: &str = "<link rel=\"stylesheet\" href=\"cards.css\">\n<link rel=\"stylesheet\" href=\"notebook.css\">";
+const APP_TAG: &str = "<script src=\"plot.js\"></script>\n<script src=\"plot3d.js\"></script>\n<script src=\"cards.js\"></script>\n<script src=\"notebook.js\"></script>";
 const POLICY: &str = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data:";
 /// Nothing may be fetched from anywhere: the file cannot report on its reader.
 const SEALED: &str = "default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:; worker-src blob:; style-src 'unsafe-inline'; img-src data:";
@@ -53,9 +56,9 @@ const SEALED: &str = "default-src 'none'; script-src 'unsafe-inline' 'wasm-unsaf
 pub struct Parts<'a> {
     /// web/notebook.html
     pub shell: &'a str,
-    /// web/notebook.css
+    /// The [`STYLES`] of web/
     pub style: &'a str,
-    /// web/notebook.js
+    /// The [`SCRIPTS`] of web/
     pub app: &'a str,
     /// web/notebook.wasm, this crate with the feature "host"
     pub core: &'a str,
@@ -109,6 +112,15 @@ mod tests {
             assert_eq!(unbase64(&base64(&b)).unwrap(), b);
         }
         assert!(unbase64("a*b").is_err());
+    }
+    #[test]
+    fn the_page_loads_what_is_packed() {
+        let tag = |v: &[&str], a: &str, z: &str| v.iter().map(|f| format!("{a}{f}{z}")).collect::<Vec<_>>().join("\n");
+        assert_eq!(STYLE_TAG, tag(&STYLES, "<link rel=\"stylesheet\" href=\"", "\">"));
+        assert_eq!(APP_TAG, tag(&SCRIPTS, "<script src=\"", "\"></script>"));
+        let shell = include_str!("../../../web/notebook.html");
+        assert!(shell.contains(STYLE_TAG) && shell.contains(APP_TAG) && shell.matches("<script src").count() == SCRIPTS.len());
+        assert!(!SCRIPTS.iter().any(|f| std::fs::read_to_string(format!("{}/../../web/{f}", env!("CARGO_MANIFEST_DIR"))).unwrap().to_lowercase().contains("</script")));
     }
     #[test]
     fn page_keeps_the_notebook() {

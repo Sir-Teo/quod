@@ -21,7 +21,7 @@ pub fn help(t: &Table, name: &str) -> Option<String> {
             _ = writeln!(s, "    see: {}", f.entry.cite);
         }
         if let Does::Planned = f.does {
-            _ = writeln!(s, "    cannot be computed yet");
+            _ = if f.off.is_empty() { writeln!(s, "    cannot be computed yet") } else { writeln!(s, "    off until {} has read it, because a mistake could hurt somebody", f.off) };
         }
     }
     Some(s)

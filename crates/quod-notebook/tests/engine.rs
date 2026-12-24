@@ -256,3 +256,27 @@ fn exports_for_other_programs_run_from_the_top() {
     assert_eq!(ids(&s.report_in_order()), "abct");
     assert_eq!(ids(&s.report()), "ctba");
 }
+/// The areas answer here as on the page, with cards that stay in the file as text.
+#[test]
+fn areas_and_questions_have_their_cards() {
+    let mut q = Quod { cx: quod_ask::Context { today: Some((2026, 12, 24)), ..Default::default() }, ..Default::default() };
+    let mut n = Notebook::default();
+    for (k, t) in [(C, "KineticEnergy[2 kg, 3 m/s]"), (C, "CirclePlot[3]"), (Kind::Ask, "days until christmas"), (Kind::Ask, "truth table for p and q")] {
+        n.push(k, t);
+    }
+    let mut s = Session::new(n, reader);
+    s.request_all();
+    assert!(s.run_with(&mut q, || true));
+    let words = |k: usize| s.notebook().cells[k].outputs[0].words.clone().unwrap_or_default();
+    assert_eq!((words(0).as_str(), &words(2)[..5]), ("9 J", "1 day"));
+    let cards = |k: usize| s.notebook().cells[k].outputs[0].cards.clone();
+    assert!(cards(1)[0].starts_with("Picture\n") && cards(1)[0].contains("radius 3"), "{:?}", cards(1));
+    assert!(cards(3)[0].starts_with("Truth table\n"), "{:?}", cards(3));
+    let file = write(s.notebook(), Outputs::Keep);
+    let again = parse(&file).unwrap();
+    assert_eq!(again.cells[3].outputs[0].cards, cards(3));
+    assert_eq!(write(&again, Outputs::Keep), file);
+    for f in [export::to_markdown(s.notebook()), export::to_html(s.notebook()), export::to_latex(s.notebook())] {
+        assert!(f.contains("Truth table") && f.contains("p and q"), "{f}");
+    }
+}

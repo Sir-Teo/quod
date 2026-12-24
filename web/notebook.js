@@ -129,10 +129,10 @@ function core(cmd) {
 const WORKER = `let w, ready, rest;
 const more = () => { new WebAssembly.Instance(new WebAssembly.Module(rest), { core: w }); };
 const enc = new TextEncoder(), dec = new TextDecoder();
-function call(f, t) {
+function call(f, t, arg) {
   const b = enc.encode(t), p = w.quod_input(b.length);
   new Uint8Array(w.memory.buffer, p, b.length).set(b);
-  const r = w[f](), n = new DataView(w.memory.buffer).getUint32(r, true);
+  const r = w[f](arg), n = new DataView(w.memory.buffer).getUint32(r, true);
   return JSON.parse(dec.decode(new Uint8Array(w.memory.buffer, r + 4, n)));
 }
 onmessage = async ({ data }) => {
@@ -140,7 +140,8 @@ onmessage = async ({ data }) => {
     if (data.wasm) { rest = data.rest; ready = WebAssembly.instantiate(data.wasm, { env: { quod_now: () => performance.now() / 1000, quod_load: more } }).then(m => { w = m.instance.exports; }); return; }
     await ready;
     if (data.reset) w.quod_reset();
-    postMessage({ id: data.id, out: data.reset ? null : data.records ? call('quod_stale', data.records) : call('quod_answer', data.text) });
+    const [f, t] = data.records ? ['quod_stale', data.records] : data.pull ? ['quod_pull', data.pull] : data.plot ? ['quod_plot', data.plot] : data.names ? ['quod_names', ''] : ['quod_answer', data.who + '\\n' + data.text];
+    postMessage({ id: data.id, out: data.reset ? null : call(f, t, data.svg ? 1 : 0) });
   } catch (e) { postMessage({ id: data.id, crash: String(e && e.message || e) }); }
 };`;
 const engine = {
@@ -153,12 +154,16 @@ const engine = {
     w.postMessage({ wasm: this.wasm, rest: this.rest });
     setTimeout(() => URL.revokeObjectURL(url), 5000);
   },
-  ask(msg) {
-    return new Promise(done => {
+  /** One request after the other. A picture that is dragged asks as well. */
+  async ask(msg) {
+    while (this.open) await this.open.over;
+    const over = new Promise(done => {
       const id = ++this.seq, s = limit();
       this.open = { id, done, timer: setTimeout(() => this.stop(`Stopped after ${s} seconds. A longer limit can be set under Options.`), s * 1000) };
       this.worker.postMessage({ id, ...msg });
     });
+    this.open.over = over;
+    return over;
   },
   stop(why) { this.worker.terminate(); this.boot(); this.fail(why); },
   fail(why) { const f = this.open; this.open = null; if (f) { clearTimeout(f.timer); f.done({ why }); } },
@@ -170,6 +175,8 @@ async function aged() {
   const { out } = await engine.ask({ records: old.map(([, a]) => a.record).join('\n') });
   if (out) old.forEach(([c, a], k) => { if (out[k]) { a.aged = true; if (c.node) drawAnswers(c); } });
 }
+/** The date and the language, for questions such as "days until Christmas". */
+const who = () => { const d = new Date(), two = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${navigator.language || ''}`; };
 const limit = () => Number(keep.get('quod.limit')) || 20;
 
 // ---------- running ----------
@@ -190,7 +197,7 @@ async function pump() {
     if (a.done) break;
     const t = performance.now();
     if (t > due) { draw(); due = performance.now() + Math.max(60, 4 * (performance.now() - t)); } // a long notebook costs more to draw
-    const r = await engine.ask(a.reset ? { reset: true } : { text: a.ask });
+    const r = await engine.ask(a.reset ? { reset: true } : { text: a.ask, who: who() });
     if (r.why || r.crash) {
       if (r.crash) engine.stop('');
       core({ do: 'lost', reason: r.why || 'The engine ran out of room on this one and was restarted.' });
@@ -478,14 +485,22 @@ function answer(c, a) {
   const add = n => box.append(n);
   if (a.printed.length) add(el('div', { className: 'printed', textContent: a.printed.join('\n') }));
   if (c.data.kind === 'ask' && a.reading) add(el('div', { className: 'read dim' }, ...reads(a.reading)));
-  if (a.words) add(el('p', { className: 'words', textContent: a.words }));
+  if (a.formula) add(el('div', { className: 'result', tabIndex: -1 }, math(a.formula)));
+  else if (a.words) add(el('div', { className: 'words' }, ...a.words.split('; ').map(w => el('p', {}, prose(w)))));
   else if (a.result) {
     const r = el('div', { className: 'result', tabIndex: -1 });
     if (a.result.lines && a.result.lines.length) r.append(el('div', { className: 'lines' }, ...a.result.lines.map(l => math(l))));
     else r.append(show(a.result));
     add(r);
   }
-  if (a.decimal) add(el('p', { className: 'decimal', textContent: (a.decimal.text.length < 18 ? '= ' : '≈ ') + a.decimal.text }));
+  if (a.decimal) {
+    // 75/2 is 37.5 and nothing follows: its zeros say nothing
+    const ends = a.result && /^-?\d+\/(\d+)$/.exec(a.result.text), short = a.decimal.text.replace(/(\.\d*?)0+$/, '$1');
+    let d = ends ? BigInt(ends[1]) : 3n;
+    for (const p of [2n, 5n]) while (d % p === 0n) d /= p;
+    const all = d === 1n && short.length < 18;
+    add(el('p', { className: 'decimal', textContent: (all || a.decimal.text.length < 18 ? '= ' : '≈ ') + (all ? short.replace(/\.$/, '') : a.decimal.text) }));
+  }
   if (GRADES[a.grade]) {
     const [n] = GRADES[a.grade];
     // An answer that came with the file is what the file says, not what this engine found
@@ -493,10 +508,11 @@ function answer(c, a) {
       el('span', { textContent: a.live ? a.reason : `${a.reason ? a.reason.replace(/\.?$/, '. ') : ''}${a.aged ? 'A function that was used has changed since, so run the cell again.' : 'Run the cell to check it here.'}` })));
   } else if (!a.live && a.result) add(el('p', { className: 'grade', textContent: 'Saved with the file, not computed here yet' }));
   if (a.conditions.length) add(el('p', { className: 'when' }, el('span', { className: 'dim', textContent: 'Valid when' }), ...a.conditions.map(x => show(x))));
-  if (a.notes.length) add(el('ul', { className: 'notes' }, ...a.notes.map(n => el('li', { textContent: n }))));
+  if (a.notes.length) add(el('ul', { className: 'notes' }, ...a.notes.map(n => el('li', {}, prose(n)))));
   if (a.sources && a.sources.length) add(el('p', { className: 'notes' }, el('span', { className: 'dim', textContent: 'Source' }), ` ${a.sources.join('; ')}`));
   if (a.plot) add(plot(a.plot, Math.min(640, Math.max(280, doc.clientWidth - (innerWidth > 720 ? 130 : 48))), a.plot.curves.length === 2 && NAMES[a.title]));
   if (a.grade === 'none' && a.reason) add(el('p', { className: 'grade', textContent: a.reason }));
+  for (const x of a.cards || []) add(card(c, x));
   if (a.steps.length) add(el('details', { className: 'steps' }, el('summary', { textContent: 'Show the steps' }), el('ol', {}, ...a.steps.map(step))));
   if (a.related.length) {
     add(el('details', {}, el('summary', { textContent: 'More about this' }), el('dl', { className: 'related' }, ...a.related.flatMap(r => [
@@ -506,6 +522,36 @@ function answer(c, a) {
   }
   if (a.result) add(el('div', { className: 'tools' }, copy('Copy', a.result.text), a.result.tex ? copy('Copy TeX', a.result.tex) : null));
   return box;
+}
+/** What the page would show below the answer. A card from a file is the text of one; the picture comes back when the cell runs. */
+// Powers and π in a sentence, as on the page
+const { prose } = QuodCards({});
+function card(c, x) {
+  if (!x.kind) return el('section', { className: 'card' }, el('h3', { textContent: x.title }), el('pre', { textContent: x.text }));
+  const later = (kind, text) => run([insert(index(c.data.id) + 1, kind, text)]);
+  const button = (text, f, title) => { const b = el('button', { type: 'button', title }); b.append(text); b.onclick = f; return b; };
+  const cards = QuodCards({
+    ask: (text, q) => button(text, () => later('ask', q), 'Ask this in a new cell'),
+    more: r => c.data.kind === 'code' && c.data.answers.length === 1 ? button('Keep this in the cell', () => { seal(); edit({ op: 'source', id: c.data.id, text: r.call }); seal(); draw(); run([c.data.id]); }, r.call) : button('Keep this in a new cell', () => later('code', r.call), r.call),
+    open: code => code !== x.code && !(x.scene && x.scene.source === code) ? null : c.data.kind === 'code' ? null : button('Code in a new cell', () => later('code', code), code),
+    say,
+    // While cells are running the picture stays as it is
+    pull: async m => pumping ? null : (await engine.ask({ pull: `${m.handle} ${m.at.join(' ')}\n${m.source}` })).out,
+    draw: async m => {
+      const { out } = await engine.ask({ plot: `${m.box.join(' ')}\n${m.source}`, svg: m.svg });
+      if (!out || out.error) throw Error(out ? out.error : 'it was stopped');
+      return out;
+    },
+    width: () => doc.clientWidth,
+    wants: () => true,
+  });
+  const make = cards.CARDS[x.kind];
+  if (!make) return null;
+  const [tools, ...body] = make(x, ''), used = tools.filter(Boolean);
+  const n = el('section', { className: `card ${x.kind}` }, el('h3', { textContent: x.title }), used.length ? el('div', { className: 'tools' }, ...used) : null, el('div', { className: 'body' }, ...body.filter(Boolean)));
+  if (x.kind === 'plot' || x.kind === 'bars') cards.picture(n.lastChild, x);
+  requestAnimationFrame(() => cards.reach(n));
+  return n;
 }
 function copy(label, text) {
   const b = el('button', { type: 'button', textContent: label });
@@ -538,7 +584,12 @@ function fit(ns) {
     // What still does not fit fades out at the edge until it is scrolled there
     const edge = n => n.scrollLeft + n.clientWidth < n.scrollWidth - 2;
     const wide = all.map(edge);
-    all.forEach((n, k) => { n.onscroll = () => n.classList.toggle('wide', edge(n)); n.classList.toggle('wide', wide[k]); });
+    all.forEach((n, k) => {
+      n.onscroll = () => n.classList.toggle('over', edge(n));
+      n.classList.toggle('over', wide[k]);
+      // Whoever has no mouse scrolls it with the arrow keys
+      if (wide[k]) { n.tabIndex = 0; n.setAttribute('role', 'group'); n.setAttribute('aria-label', 'Wide formula'); }
+    });
   });
   for (const n of ns) unfit.add(n);
 }
@@ -549,7 +600,7 @@ function step(s) {
     s.steps.length ? el('ol', {}, ...s.steps.map(step)) : null);
 }
 
-// ---------- plots, as in app.js ----------
+// ---------- the plots of the engine ----------
 const NS = 'http://www.w3.org/2000/svg';
 const svg = (tag, at = {}, ...kids) => { const n = document.createElementNS(NS, tag); for (const k in at) n.setAttribute(k, at[k]); n.append(...kids); return n; };
 function ticks(a, b, n) {
@@ -808,13 +859,23 @@ function inside(t, at) {
 const list = $('#complete');
 let offer = null;
 function popdown() { offer = null; list.hidden = true; list.replaceChildren(); }
+/** The functions of the areas, which only the engine knows. Asked for once, when nothing else is computed. */
+let areas = null;
+function learn() {
+  if (areas || pumping || engine.open) return;
+  areas = [];
+  engine.ask({ names: true }).then(({ out }) => { areas = Array.isArray(out) ? out : null; });
+}
 function suggest(c, a, forced) {
   popdown();
   if (c.data.kind !== 'code' || a.selectionStart !== a.selectionEnd) return;
   const at = a.selectionStart, w = /[\p{L}$][\p{L}\p{N}$]*$/u.exec(a.value.slice(0, at));
   if (!w || w[0].length < (forced ? 1 : 2) || /[\p{L}\p{N}_]/u.test(a.value[at] || '')) return;
   const mine = [...own()].filter(n => n.startsWith(w[0]) && n !== w[0]).map(n => [n, n, 'defined in this notebook']);
-  const items = [...mine, ...core({ do: 'complete', prefix: w[0] })].slice(0, 8);
+  learn();
+  const low = w[0].toLowerCase(), more = (areas || []).filter(n => n[0].toLowerCase().includes(low)).sort((a, b) => b[0].startsWith(w[0]) - a[0].startsWith(w[0]) || a[0].length - b[0].length);
+  const known = core({ do: 'complete', prefix: w[0] }), room = 8 - Math.min(3, more.length);
+  const items = [...mine, ...known.slice(0, room), ...more, ...known.slice(room)].slice(0, 8);
   if (!items.length || items.length === 1 && items[0][0] === w[0]) return;
   offer = { c, a, from: at - w[0].length, at, items, pick: 0, moved: false };
   list.replaceChildren(...items.map((it, k) => {
@@ -1343,7 +1404,7 @@ const pal = $('#palette');
   const b = (t, label, inner, f) => { const n = el('button', { type: 'button', title: label, ariaLabel: label }); if (inner.startsWith('<')) n.innerHTML = inner; else n.textContent = inner; n.addEventListener('pointerdown', e => e.preventDefault()); n.addEventListener('click', f); return n; };
   pal.append(
     el('div', {}, ...PALETTE.map(([t, l, i, s]) => b(t, l, i, () => stamp(t, s)))),
-    el('div', { className: 'wide' }, ...SIGNS.map(([c, l]) => b(c, l, c, () => stamp(null, c)))));
+    el('div', { className: 'signs' }, ...SIGNS.map(([c, l]) => b(c, l, c, () => stamp(null, c)))));
 }
 function stamp(t, text) {
   let c = active();
@@ -1500,7 +1561,8 @@ async function savePage(again) {
     if (ALONE) parts = { shell: unhide(part('quod-shell').textContent), style: part('quod-style').textContent, app: APP, core: part('quod-core').textContent, engine: part('quod-engine').textContent };
     else {
       const text = async f => { const r = await fetch(f); if (!r.ok) throw new Error(`${f} could not be read`); return r.text(); };
-      const [shell, style, app, c, e] = await Promise.all([text('notebook.html'), text('notebook.css'), text('notebook.js'), load('notebook.wasm'), load('quod.wasm')]);
+      const all = async fs => (await Promise.all(fs.map(text))).join('\n');
+      const [shell, style, app, c, e] = await Promise.all([text('notebook.html'), all(['cards.css', 'notebook.css']), all(['plot.js', 'plot3d.js', 'cards.js', 'notebook.js']), load('notebook.wasm'), load('quod.wasm')]);
       parts = { shell, style, app, core: send(c, 'nb_squeeze'), engine: send(e, 'nb_squeeze') };
     }
     const r = core({ do: 'pack', parts });

@@ -288,7 +288,7 @@ name = "quod-notebook"
 version = "0.1.0"
 dependencies = [
  "quod-all",
- "quod-bridge",
+ "quod-ask",
  "quod-data",
  "quod-engine",
  "quod-expr",

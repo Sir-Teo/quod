@@ -116,7 +116,7 @@ cargo run -p quod-all -- gate graphs      # every check of the area
 cargo run -p quod-all -- teeth graphs     # plants wrong answers and sees whether a test notices
 cargo run -p quod-all -- lock             # writes how the questions are read
 cargo run -p quod-all -- freeze           # at the end of a wave: keeps calls and values as they are saved today
-cargo run -p quod-all -- review graphs    # what a second reader still has to read
+cargo run -p quod-all -- review graphs    # what still waits for a person to read it
 cargo test -p quod-all                    # all of it, for all areas
 ```
 
@@ -128,9 +128,20 @@ cargo test -p quod-all                    # all of it, for all areas
 
 **Saved forms**, `frozen.tsv` in each folder, are calls and values as they were saved once. They must be readable for ever and still mean something. Lines are added and never changed.
 
-**The review**, `reviewed.tsv`, is signed by a second reader, never by the author. Until then the answers of an entry count as "checked" and not as "exact". A change of the entry or its code makes the review due again. The reader looks for what no machine finds: a forgotten condition, a wrong formula with right units whose example was made from the same formula, a figure copied wrongly, a title that promises too much.
+**The review**, `reviewed.tsv`, is signed by a person who is not the author. Until then the answers of an entry count as "checked" and not as "exact". A change of the entry or its code makes the review due again. The reader looks for what no machine finds: a forgotten condition, a wrong formula with right units whose example was made from the same formula, a figure copied wrongly, a title that promises too much. A program can compare an entry with other programs and may write that down with `program:` in the place of the reader. It is useful, and it is no review: grade and wording stay those of an entry that nobody has read. All that is signed today, nine entries about graphs, is of this kind.
 
 If the gate says "the kernel has it by now", the function was planned here and has come into the kernel since. It works already. Change `planned` to `known` and add an example.
+
+## Taking part
+
+Everybody who knows a subject is welcome, whatever their title. No programming is needed for the first three.
+
+- **Report a wrong answer.** Send the question, the answer and what is right, with a place to read it up if you have one. This is the most useful thing of all: a wrong answer comes before every new feature.
+- **Read and sign an entry.** `cargo run -p quod-all -- review figures` lists what waits. Read the entry and its examples, try it with numbers of your own, and put the printed line with your name and the date into `reviewed.tsv` of the area. Never sign your own entry or one you have not read. If you doubt something, say so instead: that helps as much.
+- **Translate.** `graphs.de.tsv` in `areas/graphs/src` shows the form: the name, what it does, and how people ask for it in your language.
+- **Write an area.** One folder and one file. This page is all there is to know, and `areas/graphs` is one to copy from.
+
+**Where a mistake can hurt somebody** (health, money, electricity, building) an entry stays off until a person from the field has read it: a doctor or a nurse for doses and body values, somebody who does this work for taxes and loans, an electrician for wires and fuses, an engineer for beams. Write `.expert("an electrician")` behind such an entry, or behind the whole area. Whoever asks is told who has to read it first; `gate` and `teeth` try it all the same. The calculators that are older than the areas (loans and tips in `quod-life`, the body mass index in `quod-facts`) answer already and have had no such reader either: they are first in line.
 
 ## Done means
 

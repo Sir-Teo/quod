@@ -25,7 +25,7 @@ fn ask(q: &str, cx: &Context, en: &mut Kernel) -> Option<Asked> {
 #[test]
 fn a_session_answers_questions_in_words() {
     let mut k = brain();
-    let mut ask = |q: &str| quod_all::reply(&mut k, q);
+    let mut ask = |q: &str| quod_all::reply(&mut k, q, &Context::default()).map(|t| t.reply);
     let r = ask("molar mass of glucose").unwrap();
     assert_eq!((r.shown().as_str(), r.grade), ("180.16 g/mol", quod_kernel::Grade::Sourced));
     assert!(r.sources().iter().any(|s| s.contains("IUPAC")) && r.notes[0] == "Read as molar mass of C6H12O6", "{:?}", r.notes);
@@ -48,26 +48,90 @@ fn a_picture_can_be_pulled() {
     use quod_ask::{Body, Card};
     let (cx, mut en) = (Context::of_locale("en-GB", Some((2026, 12, 31))), brain());
     let mut page = |q: &str| open(&SYSTEM, q, &cx, &mut en).0.page;
-    let of = |c: &Card| match &c.body { Body::Drawing { svg, source, handles } => (svg.clone(), source.clone(), *handles), _ => panic!("{} is no picture", c.title) };
+    let of = |c: &Card| match &c.body { Body::Drawing { svg, source, handles, .. } => (svg.clone(), source.clone(), *handles), _ => panic!("{} is no picture", c.title) };
     let drawn = |p: &quod_ask::Page| of(p.cards.iter().find(|c| matches!(c.body, Body::Drawing { .. })).unwrap());
     let (svg, source, handles) = drawn(&page("circle with radius 3 cm"));
     assert!(handles == 1 && svg.contains("data-handle=\"0\"") && svg.contains("<title>A circle with the radius 3 cm</title>"), "{svg}");
     // The picture is 400 wide and reaches from -5 to 5, with 8 around it: this is the place 4.2 on the axis, and off the line
-    let p = quod_all::door::pull(&SYSTEM, &source, 0, [8.0 + 9.2 * 40.0, 300.0]).unwrap();
+    let p = quod_all::door::pull(&SYSTEM, &SYSTEM.kernel(), &source, 0, [8.0 + 9.2 * 40.0, 300.0]).unwrap();
     assert_eq!((p.says.as_str(), p.query.as_str()), ("draw a circle with radius 4.2 cm", "SolveFor[\"Circle\", {\"r\" -> Quantity[21/5, \"cm\"]}]"));
     let (_, again, _) = of(&p.card);
     // Far outside it stops at the edge, and from there it can be pulled back: the picture keeps its scale
-    let p = quod_all::door::pull(&SYSTEM, &again, 0, [9000.0, 0.0]).unwrap();
+    let p = quod_all::door::pull(&SYSTEM, &SYSTEM.kernel(), &again, 0, [9000.0, 0.0]).unwrap();
     assert!(p.says.ends_with("radius 5 cm"), "{}", p.says);
     let (_, back, _) = of(&p.card);
-    assert!(quod_all::door::pull(&SYSTEM, &back, 0, [8.0 + 6.0 * 40.0, 0.0]).unwrap().says.ends_with("radius 1 cm"));
+    assert!(quod_all::door::pull(&SYSTEM, &SYSTEM.kernel(), &back, 0, [8.0 + 6.0 * 40.0, 0.0]).unwrap().says.ends_with("radius 1 cm"));
     assert_eq!(drawn(&page(&p.query)).2, 1);
     // Two measures at once
     let (_, source, _) = drawn(&page("rectangle 3 by 4"));
-    let p = quod_all::door::pull(&SYSTEM, &source, 0, [8.0 + (2.0 + 0.5) / 5.5 * 400.0, 8.0 + (5.0 - 1.0) / 5.5 * 400.0]).unwrap();
+    let p = quod_all::door::pull(&SYSTEM, &SYSTEM.kernel(), &source, 0, [8.0 + (2.0 + 0.5) / 5.5 * 400.0, 8.0 + (5.0 - 1.0) / 5.5 * 400.0]).unwrap();
     assert_eq!(p.says, "draw a rectangle 2 by 1");
     // What comes from outside is not trusted
     for (s, k, at) in [("1 + 1", 0, [1.0, 1.0]), (&source, 1, [1.0, 1.0]), ("{Quit[], Drawing[{}, {}, {}]}", 0, [0.0, 0.0]), ("((", 0, [0.0, 0.0])] {
-        assert!(quod_all::door::pull(&SYSTEM, s, k, at).is_err(), "{s}");
+        assert!(quod_all::door::pull(&SYSTEM, &SYSTEM.kernel(), s, k, at).is_err(), "{s}");
     }
+}
+/// Below an answer a session shows what the page shows, and it knows the day that it was lent.
+#[test]
+fn a_session_shows_the_working_and_the_pictures() {
+    use quod_ask::Body;
+    let cx = Context::of_locale("en-GB", Some((2026, 12, 24)));
+    let mut k = brain();
+    k.explain(true);
+    let mut ask = |q: &str| quod_all::reply(&mut k, q, &cx).unwrap_or_else(|e| panic!("{q}: {e}"));
+    let t = ask("days until christmas");
+    assert!(t.reply.shown().starts_with("1 day") && t.reply.notes[0].contains("24 December 2026"), "{} {:?}", t.reply.shown(), t.reply.notes);
+    assert!(t.cards.iter().any(|c| matches!(c.body, Body::Steps(_))));
+    let table = ask("truth table for p and q");
+    assert!(table.cards.iter().any(|c| matches!(&c.body, Body::Table { rows, .. } if rows.len() == 4)));
+    // In words and as a call of an area, with what is needed to move it
+    for q in ["draw a circle with radius 3", "CirclePlot[3]"] {
+        let t = ask(q);
+        let [c] = &t.cards[..] else { panic!("{q}: {} cards", t.cards.len()) };
+        assert!(matches!(&c.body, Body::Drawing { handles: 1, source, .. } if !source.is_empty()), "{q}");
+        assert!(t.reply.shown().contains("radius 3") && c.text().contains("needs the web page"), "{q}: {}", t.reply.shown());
+    }
+    // The false solution has a line of its own, and says so
+    for q in ["solve sqrt(x+3) = x-3 step by step", "steps of sqrt(x+3) = x-3"] {
+        let t = ask(q);
+        let all = t.cards.iter().map(|c| c.text()).collect::<String>() + &format!("{:?}", t.reply.record.map(|r| r.steps().to_vec()));
+        assert!(all.contains("This is no solution"), "{q}: {all}");
+    }
+    // Values may be typed as they are written, and what is not reviewed says so
+    let t = ask("KineticEnergy[2 kg, 3 m/s]");
+    assert!(t.reply.shown() == "9 J" && t.reply.reason.contains("no person has read over"), "{} {}", t.reply.shown(), t.reply.reason);
+    assert_eq!(ask("rent = 900, food = 400, rent + food").reply.shown(), "1300");
+    assert_eq!(ask("rent * 12").reply.shown(), "10800");
+    let mut other = brain();
+    let j = quod_all::json("CirclePlot[3]", &other.fork(), quod_all::reply(&mut other, "CirclePlot[3]", &cx));
+    assert!(j.contains("\"cards\":[{") && j.contains("\"text\":\"  A circle with the radius 3"), "{j}");
+}
+/// A small calculation over several lines, and the units of its result.
+#[test]
+fn names_for_values_on_a_page() {
+    let page = |q: &str| open(&SYSTEM, q, &Context::default(), &mut brain()).0.page;
+    let line = |q: &str| page(q).answer.map_or_else(|| "no answer".into(), |a| a.lines.iter().map(|l| l.text.clone()).collect::<Vec<_>>().join("; "));
+    for (q, want) in [("rent = 900, food = 400, rent + food", "1300"), ("m = 2 kg, v = 3 m/s, 1/2mv^2", "9 J"), ("force = 6 N\narm = 2 m\nforce arm", "12 m*N"), ("u = 230 V\ni0 = 2 A\nu i0", "460 W"), ("distance = 12 km\ntime = 30 min\ndistance/time", "km"), ("r = 5 cm\narea of a circle with radius r", "cm^2")] {
+        assert!(line(q).contains(want), "{q}: {}", line(q));
+    }
+    assert!(page("rent = 900, food = 400, rent + food").answer.unwrap().decimal.is_none(), "1300 needs no decimal");
+    assert!(page("rent = 900").cards.iter().any(|c| c.id == "names"));
+}
+/// Every letter of a curve has a slider, and the curve that it gives can be asked about.
+#[test]
+fn a_letter_can_be_moved() {
+    use quod_ask::Body;
+    let p = open(&SYSTEM, "y = a x^2 + b x + c", &Context::default(), &mut brain()).0.page;
+    let (source, sliders) = p.cards.iter().find_map(|c| if let Body::Drawing { source, sliders, .. } = &c.body { Some((source.clone(), sliders)) } else { None }).unwrap();
+    assert_eq!(sliders.iter().map(|s| (s.name.as_str(), s.value)).collect::<Vec<_>>(), [("a", 1.0), ("b", -2.0), ("c", -3.0)]);
+    let p = quod_all::door::pull(&SYSTEM, &SYSTEM.kernel(), &source, sliders[1].handle, [2.0, 0.0]).unwrap();
+    assert!(p.says.contains("b = 2") && p.query.contains("y ==") && p.call.starts_with("CurvePlot["), "{} | {} | {}", p.says, p.query, p.call);
+    assert!(open(&SYSTEM, &p.query, &Context::default(), &mut brain()).0.page.problem.is_none(), "{}", p.query);
+}
+/// The notebook suggests what answers, and nothing that is only planned or waits for a reader.
+#[test]
+fn only_functions_that_answer_are_suggested() {
+    let v = quod_all::door::functions(&SYSTEM);
+    let of = |n: &str| v.iter().find(|f| f[0] == n).map(|f| f[1].as_str());
+    assert_eq!((of("KineticEnergy"), of("CirclePlot"), of("RelativisticKineticEnergy")), (Some("KineticEnergy[m, v]"), Some("CirclePlot[radius]"), None), "{} functions", v.len());
 }

@@ -5,7 +5,7 @@
 //! glucose 100 mg/dl in mmol/l
 //! Truth: Worked examples from the papers; a second formula for the same quantity shows the spread
 //! Traps: Always a range and the name of the formula, no diagnosis and no dose; adults and children differ; every entry
-//! read by a second person before it counts
+//! read by a doctor or a nurse before it answers
 //! Later: Growth curves (CDC tables, public domain), more languages of laboratories
 #![forbid(unsafe_code)]
 use quod_area::{Area, Entry};
@@ -71,4 +71,5 @@ pub const AREA: Area = Area::new("body", "Body and health", &[
     Entry::planned("LensFocus[strength: Number] -> Length", "the focal length of glasses").ask(&["focal length of {strength} (dioptres|diopters)"]),
     Entry::planned("ContactLensPower[strength: Number, distance: Length] -> Number", "glasses and contact lenses of the same effect"),
     Entry::planned("SafeNoiseTime[level: Number] -> Time", "how long a sound level is allowed in a day of work").ask(&["safe time at {level} dB", "how long is {level} dB safe"]),
-]);
+    // Somebody may act on these numbers
+]).expert("a doctor or a nurse");

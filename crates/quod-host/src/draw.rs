@@ -53,14 +53,37 @@ pub fn svg(e: &Expr, width: f64, words: &dyn Fn(&Expr) -> String) -> Option<Stri
             s.push_str("</g>");
         }
     }
-    for (k, h) in e.args()[2].args().iter().enumerate() {
+    for (k, h) in e.args()[2].args().iter().enumerate().filter(|(_, h)| !matches!(Way::of(&h.args()[1]), Some(Way::Slider(..)))) {
         let (x, y) = at(point(&h.args()[0])?);
         _ = write!(s, "<circle class=\"handle\" data-handle=\"{k}\" cx=\"{x:.2}\" cy=\"{y:.2}\" r=\"7\" fill=\"var(--ground)\" stroke=\"var(--series1)\" stroke-width=\"2\"/>");
     }
     Some(s + "</svg>")
 }
-/// The place in the units of the picture that has these coordinates in the markup of [`svg`].
-pub fn place(e: &Expr, width: f64, at: [f64; 2]) -> Option<[f64; 2]> {
+/// The sentence for whoever cannot see the picture.
+pub fn said(e: &Expr, words: &dyn Fn(&Expr) -> String) -> String {
+    setting(e, "say").or(setting(e, "title")).and_then(|e| told(e, words)).unwrap_or("A picture".into())
+}
+pub struct Slider {
+    /// The number of its handle.
+    pub handle: usize,
+    pub name: String,
+    pub value: f64,
+    pub range: [f64; 2],
+}
+/// What is changed beside the picture. The other handles are in the markup.
+pub fn sliders(e: &Expr) -> Vec<Slider> {
+    let one = |(handle, h): (usize, &Expr)| match Way::of(h.args().get(1)?)? {
+        Way::Slider(name, range) => Some(Slider { handle, name, value: point(&h.args()[0])?[0], range }),
+        _ => None,
+    };
+    e.args().get(2).map_or(vec![], |h| h.args().iter().enumerate().filter_map(one).collect())
+}
+/// What handle `k` is pulled to: the place in the units of the picture that has these coordinates in the markup of [`svg`],
+/// or for a slider the number itself.
+pub fn place(e: &Expr, k: usize, width: f64, at: [f64; 2]) -> Option<[f64; 2]> {
+    if sliders(e).iter().any(|s| s.handle == k) {
+        return Some(at);
+    }
     let ([x0, x1], [y0, y1], sx, sy) = scale(e, width)?;
     let p = [x0 + (at[0] - 8.0) / sx, y1 - (at[1] - 8.0) / sy];
     (p.iter().all(|x| x.is_finite()) && x1 > x0 && y1 > y0).then_some(p)
@@ -87,6 +110,7 @@ pub fn pulled(e: &Expr, k: usize, to: [f64; 2]) -> Option<Expr> {
     let v = match Way::of(&h[1])? {
         Way::Line(p, r) => vec![along(&p, r)],
         Way::Path(p, r) => vec![along(&p, r)],
+        Way::Slider(_, r) => vec![round(to[0], r)],
         Way::Plane([x, y]) => vec![round(to[0], x), round(to[1], y)],
     };
     Some(Expr::apply(h[2].clone(), v))

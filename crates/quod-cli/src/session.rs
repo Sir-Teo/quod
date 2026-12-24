@@ -1,7 +1,9 @@
 //! Questions, scripts and the interactive session.
 use crate::Style;
-use quod_bridge::beside::{picture, related, to_json, working, Plot, Working};
-use quod_bridge::reply::{grouped, limits, name, wants_steps, Reply};
+use quod_all::Told;
+use quod_ask::{Body, Context};
+use quod_bridge::beside::{picture, related, working, Plot, Working};
+use quod_bridge::reply::{grouped, limits, name, wants_steps};
 use quod_kernel::{Grade, Kernel, Outside, Record};
 use std::hash::{BuildHasher, Hasher};
 use std::io::{BufRead, IsTerminal, Write};
@@ -50,14 +52,22 @@ fn beside(r: &Record) {
 
 /// Each condition once, and those about one thing together.
 fn conditions(c: &[quod_expr::Expr]) -> String {
-    grouped(c).iter().map(|c| c.to_string()).collect::<Vec<_>>().join(",  ")
+    let say = |c: &quod_expr::Expr| match c.args_of("Element") {
+        Some([x, d]) if d.is_sym("Reals") => format!("{x} is a real number"),
+        Some([x, d]) if d.is_sym("Integers") => format!("{x} is a whole number"),
+        _ => c.to_string(),
+    };
+    grouped(c).iter().map(say).collect::<Vec<_>>().join(",  ")
 }
 fn steps(st: &Style, s: &Working, d: usize) {
     println!("{}{}", "  ".repeat(d + 1), st.paint("2", &s.rule.replace(['⟦', '⟧'], "")));
-    println!("{}{} = {}", "  ".repeat(d + 1), s.lhs, s.rhs);
+    // One equation follows from another; it does not equal it
+    let leads = matches!(s.lhs.head_name(), Some("Equal" | "Less" | "Greater" | "LessEqual" | "GreaterEqual"));
+    println!("{}{} {} {}", "  ".repeat(d + 1), s.lhs, if leads { "=>" } else { "=" }, s.rhs);
     s.kids.iter().for_each(|k| steps(st, k, d + 1));
 }
-fn show(st: &Style, k: &Kernel, r: &Reply, with_steps: bool) {
+fn show(st: &Style, k: &Kernel, t: &Told, with_steps: bool) {
+    let r = &t.reply;
     if r.value.as_ref().is_some_and(|v| !v.is_sym("Null")) {
         r.printed.iter().for_each(|p| println!("{p}"));
     }
@@ -91,11 +101,14 @@ fn show(st: &Style, k: &Kernel, r: &Reply, with_steps: bool) {
     }
     r.notes.iter().for_each(|n| println!("note  {n}"));
     r.sources().iter().for_each(|s| println!("source  {s}"));
+    for c in &t.cards {
+        println!("\n{}\n{}", st.paint("2", &c.title), c.text().trim_end());
+    }
     let lines = if with_steps { working(r) } else { vec![] };
     if !lines.is_empty() {
         println!("\nsteps");
         lines.iter().for_each(|s| steps(st, s, 0));
-    } else if with_steps {
+    } else if with_steps && !t.cards.iter().any(|c| matches!(c.body, Body::Steps(_))) {
         println!("note  Quod has no step-by-step working for this kind of question yet.");
     }
     if !beside.is_empty() {
@@ -141,9 +154,10 @@ pub struct How {
     pub file: bool,
     pub steps: bool,
     pub timing: bool,
+    pub cx: Context,
 }
 pub fn run(st: &Style, args: &[String], how: How) -> i32 {
-    let How { json, batch, file, steps, timing } = how;
+    let How { json, batch, file, steps, timing, cx } = how;
     let started = Instant::now();
     let table = quod_all::functions();
     let mut k = Kernel::new(table.clone());
@@ -154,8 +168,8 @@ pub fn run(st: &Style, args: &[String], how: How) -> i32 {
         for l in std::io::stdin().lock().lines().map_while(Result::ok) {
             let mut k = Kernel::new(table.clone());
             k.explain(true);
-            let r = quod_all::reply(&mut k, &l);
-            println!("{}", to_json(&l, &k, &r));
+            let r = quod_all::reply(&mut k, &l, &cx);
+            println!("{}", quod_all::json(&l, &k, r));
         }
         return 0;
     }
@@ -200,10 +214,11 @@ pub fn run(st: &Style, args: &[String], how: How) -> i32 {
     let one = |k: &mut Kernel, q: &str| {
         let with_steps = steps || wants_steps(q);
         k.explain(with_steps || json);
-        let r = quod_all::reply(k, q);
+        let r = quod_all::reply(k, q, &cx);
         if json {
-            println!("{}", to_json(q, k, &r));
-            return r.is_err() as i32;
+            let bad = r.is_err();
+            println!("{}", quod_all::json(q, k, r));
+            return bad as i32;
         }
         match r {
             Ok(r) => {

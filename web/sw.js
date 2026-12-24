@@ -3,7 +3,7 @@
 // Not kept from the start: quod.wasm, the engine in one piece, which only a notebook saved as a page needs.
 'use strict';
 const KEEP = 'quod', PATIENCE = 4000;
-const FILES = ['./', 'theme.js', 'style.css', 'app.js', 'worker.js', 'plot.js', 'plot3d.js', 'core.wasm', 'rest.wasm', 'credits.html',
+const FILES = ['./', 'theme.js', 'style.css', 'cards.css', 'app.js', 'cards.js', 'worker.js', 'plot.js', 'plot3d.js', 'core.wasm', 'rest.wasm', 'credits.html',
   'notebook.html', 'notebook.css', 'notebook.js', 'notebook.wasm'];
 addEventListener('install', e => e.waitUntil((async () => {
   const c = await caches.open(KEEP);

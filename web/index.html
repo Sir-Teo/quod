@@ -10,8 +10,10 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='3' y='1' width='10' height='14' fill='%23006c10'/%3E%3C/svg%3E">
 <script src="theme.js"></script>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="cards.css">
 <script src="plot.js" defer></script>
 <script src="plot3d.js" defer></script>
+<script src="cards.js" defer></script>
 <script src="app.js" defer></script>
 </head>
 <body>
@@ -97,6 +99,10 @@
       <p>Paste it line by line, as in <a href="#q=2x%20%2B%203%20%3D%207%0A2x%20%3D%204%0Ax%20%3D%203">2x + 3 = 7, then 2x = 4, then x = 3</a>. The first line that is wrong is found and explained.</p>
     </section>
     <section class="more">
+      <h2>Several lines, and letters</h2>
+      <p>Give names to your numbers and use them, as in <a href="#q=rent%20%3D%20900%0Afood%20%3D%20400%0Arent%20%2B%20food">rent = 900, then food = 400, then rent + food</a>. A curve with letters in it, as in <a href="#q=y%20%3D%20a%20x%5E2%20%2B%20b%20x%20%2B%20c">y = a x^2 + b x + c</a>, gets a slider for every letter.</p>
+    </section>
+    <section class="more">
       <h2>What the marks mean</h2>
       <ul class="marks">
       <li><i class="mark proved" aria-hidden="true"></i><b>Proved</b> a second method, the checker, confirmed the result exactly</li>
@@ -112,6 +118,11 @@
     <h2>Earlier questions</h2>
     <ul></ul>
     <button id="forget" type="button">Clear the list</button>
+    <div id="names" hidden>
+      <h2>Names you gave</h2>
+      <ul></ul>
+      <button id="unname" type="button">Forget the names</button>
+    </div>
   </aside>
 </main>
 <footer>

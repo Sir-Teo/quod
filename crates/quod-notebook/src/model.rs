@@ -89,6 +89,9 @@ pub struct Output {
     /// Where values that nobody computed come from.
     pub sources: Vec<String>,
     pub graph: Option<Graph>,
+    /// What stands below the answer, as plain text: the title in the first line, then the working or the table. A picture is
+    /// the sentence that describes it, and is drawn again when the cell runs.
+    pub cards: Vec<String>,
     /// The engine's own record of the answer. Only the engine can read it, and it says whether a function used for the
     /// answer has changed since. Files from before there were records have none.
     pub record: Option<String>,
@@ -139,6 +142,7 @@ impl Output {
             printed: texts("printed"),
             sources: texts("sources"),
             graph: graph.filter(|g| !g.curves.is_empty()),
+            cards: j.get("cards").arr().iter().map(|c| tidy(&short(&format!("{}\n{}", c.text("title"), c.text("text").trim_end())))).collect(),
             record: some(j.text("record")),
         }
     }
@@ -173,7 +177,15 @@ impl Output {
             ("record", self.record.as_ref().map_or(Json::Null, Json::s)),
             ("reading", Json::Null),
             ("plot", graph),
+            ("cards", Json::Arr(self.cards.iter().map(|c| { let (t, b) = c.split_once('\n').unwrap_or((c, "")); Json::obj(vec![("title", Json::s(t)), ("text", Json::s(b))]) }).collect())),
         ])
+    }
+}
+/// A long table is cut in the file, where nobody reads it to the end.
+fn short(t: &str) -> String {
+    match t.char_indices().nth(8000) {
+        Some((k, _)) => format!("{}\n…", &t[..k]),
+        None => t.into(),
     }
 }
 /// Keep at most about 200 samples of 4 digits: enough to redraw a small graph.

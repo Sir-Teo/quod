@@ -86,6 +86,9 @@ pub fn to_markdown(n: &Notebook) -> String {
             if !r.conditions.is_empty() {
                 p(&format!("Valid when {}", r.conditions.iter().map(|c| typeset::tex(c).map_or(c.clone(), |t| format!("${t}$"))).collect::<Vec<_>>().join(", ")));
             }
+            for (t, body) in cards(r) {
+                p(&format!("**{t}**\n\n{}", body.lines().map(|l| format!("    {l}")).collect::<Vec<_>>().join("\n")));
+            }
             for t in &r.remarks() {
                 p(&format!("- {t}"));
             }
@@ -224,6 +227,10 @@ pub fn to_latex(n: &Notebook) -> String {
             if let Some(g) = &r.graph {
                 tikz(&mut o, g);
             }
+            for (t, body) in cards(r) {
+                let _ = writeln!(o, "\\textbf{{{}}}", tex_escape(t));
+                verbatim(&mut o, body);
+            }
             if !claim(r).is_empty() {
                 let _ = writeln!(o, "{{\\small\\emph{{{}}}}}\n", tex_escape(&claim(r)));
             }
@@ -356,6 +363,7 @@ pub fn to_ipynb(n: &Notebook) -> String {
                 plain.extend(r.words.clone().or(r.result.clone()));
                 plain.extend(r.graph.as_ref().map(graph_words));
                 plain.extend(Some(claim(r)).filter(|c| !c.is_empty()));
+                plain.extend(r.cards.iter().cloned());
                 let mut d = vec![("text/plain", lines(&plain.join("\n")))];
                 if let Some(x) = r.result.as_deref().filter(|_| r.words.is_none()).and_then(typeset::tex) {
                     d.push(("text/latex", Json::s(format!("$\\displaystyle {x}$"))));
@@ -413,6 +421,10 @@ pub fn to_html(n: &Notebook) -> String {
     }
     o + "</html>\n"
 }
+/// The title and the text of each part below an answer.
+fn cards(r: &Output) -> impl Iterator<Item = (&str, &str)> {
+    r.cards.iter().map(|c| c.split_once('\n').unwrap_or((c, "")))
+}
 fn output_html(r: &Output) -> String {
     let math = |t: &str| typeset::mathml(t).unwrap_or_else(|| format!("<code>{}</code>", escape(t)));
     let mut o = String::from("<div class=\"out\">");
@@ -432,6 +444,9 @@ fn output_html(r: &Output) -> String {
     }
     if let Some(g) = &r.graph {
         o.push_str(&to_svg(g));
+    }
+    for (t, body) in cards(r) {
+        let _ = write!(o, "<p><b>{}</b></p><pre>{}</pre>", escape(t), escape(body));
     }
     if !claim(r).is_empty() {
         let g = grade_word(&r.grade);

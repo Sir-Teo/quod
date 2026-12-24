@@ -1,0 +1,100 @@
+/* The parts of an answer that cards.js makes, for the page and for the notebook. Each of the two brings the colours and faces. */
+/* ---------- the marks: how far a result was checked ---------- */
+/* A filled box is the end-of-proof sign. Every other grade also differs in shape, not only in colour. */
+.mark { display: inline-block; flex: none; width: .56em; height: .8em; border: 1.5px solid currentColor; }
+.mark.proved { color: var(--proved); background: currentColor; }
+.mark.exact { color: var(--proved); background: currentColor; box-shadow: inset 0 0 0 1.5px var(--page); }
+.mark.certified { color: var(--proved); border-width: 0 2.5px; }
+.mark.checked { color: var(--checked); background: linear-gradient(to top, currentColor 50%, transparent 50%); }
+.mark.sourced, .mark.derived { color: var(--sourced); width: .72em; height: .72em; border-radius: 50%; }
+.mark.derived { background: linear-gradient(to top, currentColor 50%, transparent 50%); }
+.mark.estimate { color: var(--unverified); border-style: dashed; border-width: 1px; }
+.mark.unverified { color: var(--unverified); }
+.mark.breaks { color: var(--error); width: 0; height: .8em; border-width: 0 0 0 3px; transform: rotate(35deg); }
+
+/* ---------- rows, tables, lists ---------- */
+.wide { overflow-x: auto; overflow-y: hidden; }
+.rows { display: grid; grid-template-columns: minmax(130px, max-content) minmax(0, 1fr); font-size: 15px; }
+.rows > div { display: contents; }
+.rows dt, .rows dd { padding: 8px 0; border-top: 1px solid var(--rule); }
+.rows > div:first-child > * { border-top: 0; padding-top: 0; }
+.rows > div:first-child dt { padding-top: 2px; }
+.rows dt { display: flex; align-items: baseline; gap: 9px; padding-top: 10px; padding-right: 28px; max-width: 250px; }
+.rows dd { font: 18px/1.45 var(--book); overflow-wrap: anywhere; }
+.links { display: grid; gap: 4px; justify-items: start; }
+.links a { padding: 2px 0; }
+.wide > table { border-collapse: collapse; font-size: 16px; font-variant-numeric: tabular-nums; }
+.wide th, .wide td { text-align: left; padding: 6px 26px 6px 0; border-bottom: 1px solid var(--rule); font-weight: 400; vertical-align: baseline; }
+.wide th { color: var(--dim); font-size: 14px; }
+.wide thead th:empty { padding: 0; }
+.right { text-align: right; }
+.body pre { margin: 0; font: 15px/1.55 var(--code); white-space: pre-wrap; overflow-wrap: anywhere; }
+.sources { display: grid; gap: 14px; font-size: 15px; }
+.sources p { color: var(--dim); }
+.sources .claims { color: var(--ink); overflow-wrap: anywhere; }
+
+/* ---------- steps and working ---------- */
+ol.steps { counter-reset: step; display: grid; gap: 14px; }
+ol.steps li { display: grid; grid-template-columns: 26px minmax(0, 1fr); counter-increment: step; }
+ol.steps li::before { content: counter(step); color: var(--dim); font-size: 14px; line-height: 24px; font-variant-numeric: tabular-nums; }
+ol.steps li.in { margin-left: 26px; }
+ol.steps .say { font-size: 16px; }
+ol.steps .say .mark { margin-left: 8px; }
+ol.steps .eq { font: 19px/1.5 var(--book); padding: 4px 0 2px; }
+.leads { display: flex; flex-wrap: wrap; align-items: center; gap: 0 .5em; }
+.more-steps { display: flex; gap: 22px; margin-top: 14px; }
+ol.steps[hidden] + .more-steps { margin-top: 0; }
+.more-steps button { color: var(--checked); font-size: 15px; padding: 3px 0; }
+.more-steps button:hover { text-decoration: underline; text-underline-offset: 3px; }
+tfoot button { color: var(--checked); padding: 6px 0; }
+
+ol.working { display: grid; gap: 12px; }
+ol.working li { display: grid; grid-template-columns: 26px 14px minmax(0, 1fr); align-items: baseline; }
+ol.working .n { color: var(--dim); font-size: 14px; }
+ol.working .src { font: 19px/1.4 var(--book); overflow-wrap: anywhere; }
+ol.working p { font-size: 15px; color: var(--dim); max-width: 62ch; }
+ol.working .breaks .src, ol.working .breaks strong { color: var(--error); }
+ol.working strong { font-weight: 600; }
+
+/* ---------- pictures ---------- */
+.line { display: block; width: 100%; height: auto; }
+.line path { stroke: var(--axis); fill: none; }
+.line .set { stroke: var(--s1); stroke-width: 4; }
+.line circle { fill: var(--s1); stroke: var(--s1); stroke-width: 2; }
+.line circle.open { fill: var(--page); }
+.drawing { --faint: var(--wash); --ground: var(--page); --good: var(--proved); --bad: var(--error); --series1: var(--s1); --series2: var(--s2); --series3: var(--s3); --series4: var(--s4); --series5: var(--s5); --series6: var(--s6); --series7: var(--s7); --series8: var(--s8); max-width: 416px; }
+.drawing svg { display: block; width: 100%; height: auto; }
+.drawing text { font: 15px var(--book); }
+.drawing .handle { cursor: grab; touch-action: none; }
+.drawing .handle.held { cursor: grabbing; fill: var(--s1); }
+.line text { fill: var(--ink); font: 15px var(--book); text-anchor: middle; }
+.sliders { display: grid; gap: 4px; max-width: 416px; margin: 10px 0 4px; }
+.sliders label { display: grid; grid-template-columns: 1.6em minmax(0, 1fr) 3.4em; gap: 10px; align-items: center; font: 18px var(--book); }
+.sliders input { width: 100%; min-height: 30px; margin: 0; accent-color: var(--s1); }
+.sliders output { text-align: right; font: 15px var(--ui); font-variant-numeric: tabular-nums; }
+
+/* ---------- matrices: drawn brackets, because many systems have no font that can stretch them ---------- */
+mrow:has(> mtable) > mo { display: none; }
+mrow > mtable { --bar: linear-gradient(currentColor 0 0) no-repeat; margin: 0 .15em; padding: 0 .1em; border: solid; border-width: 0 1.5px;
+  background: var(--bar) 0 0 / 5px 1.5px, var(--bar) 100% 0 / 5px 1.5px, var(--bar) 0 100% / 5px 1.5px, var(--bar) 100% 100% / 5px 1.5px; }
+mtd { padding: .2em .5em; }
+.qp-bar button { text-align: center; }
+
+@media (max-width: 720px) {
+  .rows { grid-template-columns: minmax(0, 1fr); }
+  .rows dt { padding-bottom: 0; max-width: none; }
+  .rows dd { border-top: 0; padding: 2px 0 9px; }
+  .rows > div:first-child dd { padding: 2px 0 9px; }
+  .wide > table { font-size: 15px; }
+  .wide th, .wide td { padding-right: 16px; }
+  .wide th:last-child, .wide td:last-child { padding-right: 0; }
+  .links a { padding: 8px 0; }
+  .more-steps button { padding: 9px 0; }
+  .sliders input { min-height: 40px; }
+}
+@media (forced-colors: active) { .mark { forced-color-adjust: none; } }
+@media print {
+  .more-steps, .sliders { display: none !important; }
+  ol.steps[hidden], ol.steps li[hidden] { display: grid !important; }
+  .mark, mtable { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}

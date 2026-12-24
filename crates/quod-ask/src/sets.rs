@@ -292,7 +292,7 @@ fn logic(t: &str) -> Option<Result<Found, String>> {
         let e = statement(c[0])?;
         let (_, r, body) = table(&e)?;
         let n = r.iter().filter(|b| **b).count();
-        Some(Found::new(AREA, format!("truth table of {}", e.text())).answer("Truth table", vec![format!("true in {n} of {} cases", r.len()).into()], Grade::EXACT, "Every combination of true and false was worked out").card("table", "Truth table", body).note(format!("The statement is {}.", kind(&r))))
+        Some(Found::new(AREA, format!("truth table of {}", e.text())).answer("How often it is true", vec![format!("true in {n} of {} cases", r.len()).into()], Grade::EXACT, "Every combination of true and false was worked out").card("table", "Truth table", body).note(format!("The statement is {}.", kind(&r))))
     }) {
         return Some(Ok(f));
     }
