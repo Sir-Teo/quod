@@ -771,6 +771,10 @@ impl Reader {
                 end = i;
                 continue;
             }
+            // "width of a 55 inch tv" asks for the width, "with a width of 55 inch" gives it
+            if w.0 == "of" && t.tok.get(i + 1).is_some_and(|n| matches!(&*n.0, "a" | "an" | "the")) {
+                asked.extend(last.take().filter(|x| !x.1).map(|x| x.0));
+            }
             if THINGS.contains(&w.0.as_str()) {
                 unused.push(w.0.clone());
             } else if !SMALL.contains(&w.0.as_str()) && !LINKS.contains(&w.0.as_str()) {
@@ -874,8 +878,11 @@ impl Reader {
             }
             return self.table.say(e);
         };
+        // What a kind has read is shown as one thing: "area of a triangle" and not "\"area\" of a triangle", the point {1, 2} and not 1; 2
+        let read = |k: usize| f.params.get(k).is_some_and(|p| self.table.kinds[p.kind].def.read.is_some());
+        let word = |k: usize, a: &Expr| if !read(k) { None } else if a.is_list() { Some(a.to_string()) } else { a.as_str().map(String::from) };
         // The optional part stays: it names what was assumed
-        wording(p, &f.params, &|k| e.args().get(f.prefix.len() + k).map_or(String::new(), |a| self.echo(a)))
+        wording(p, &f.params, &|k| e.args().get(f.prefix.len() + k).map_or(String::new(), |a| word(k, a).unwrap_or_else(|| self.echo(a))))
     }
     /// The one place of a phrase that did not get what it needs, as a sentence.
     pub fn misfit(&self, raw: &str) -> Option<String> {
