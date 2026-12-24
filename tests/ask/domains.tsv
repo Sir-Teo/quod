@@ -14,7 +14,4 @@ simplify (x^2-1)/(x-1)	row:Real zeros	x = -1
 simplify (x^2-1)/(x-1)	hole	1
 x*sin(x)/x	row:Domain	x != 0
 x^2-1	row:Real zeros	x = -1, x = 1
-how many calories in an apple	says	Quod has no table of foods yet
-calories in a banana	says	Quod has no table of foods yet
-how much protein is in an egg	says	Quod has no table of foods yet
 how many calories in 2 kWh	near	1720841.3001912 calories

@@ -1,0 +1,151 @@
+//! Cups to grams for one food, and recipes for more or fewer people.
+use crate::meal::{self, count, density, piece, plain, round, volume, weight, words, CUP};
+use crate::data::{find, stem};
+use crate::work::{items, num};
+use quod_area::{unit, Cx, No, Out, Say, R};
+use quod_expr::{Expr, Source};
+use std::sync::Arc;
+
+/// Units a food can be asked in: words, the unit of the answer ("" for pieces, which are counted).
+const INTO: &[(&str, &str)] = &[("g gram gramme", "g"), ("kg kilo kilogram", "kg"), ("oz ounce", "oz"), ("lb pound", "lb"), ("ml milliliter millilitre", "mL"), ("l liter litre", "L"), ("cup", "cup"), ("tbsp tablespoon", "tbsp"), ("tsp teaspoon", "tsp"), ("floz", "floz"),
+    ("stick", ""), ("slice", ""), ("clove", ""), ("piece", ""), ("packet", ""), ("can", ""), ("head", ""), ("stalk", ""), ("leaf", ""), ("ear", ""), ("pat", "")];
+fn into(t: &str) -> Option<(&'static str, String)> {
+    let w: Vec<String> = words(t).into_iter().filter(|w| !["us", "american", "the", "a", "in"].contains(&w.as_str())).collect();
+    let [w] = &w[..] else { return None };
+    let s = stem(w);
+    INTO.iter().find(|x| meal::word_is(x.0, &s)).map(|x| (x.1, s))
+}
+pub fn read_into(t: &str) -> Option<Expr> {
+    into(t).map(|(u, s)| Expr::str(if u.is_empty() { s } else { u.into() }))
+}
+pub fn is_into(e: &Expr) -> bool {
+    e.as_str().is_some_and(|t| into(t).is_some())
+}
+pub fn convert(cx: &mut Cx, a: &[Expr]) -> R {
+    let Some((u, word)) = a[1].as_str().and_then(into) else { return cx.refuse(No::Input, "Name a kitchen measure: g, oz, ml, cup, tbsp, tsp") };
+    let mut v = items(cx, &a[0])?;
+    // Rice is measured before it is cooked, unless somebody says so
+    if let ([i], Some(t)) = (&v[..], a[0].as_str()) {
+        if let Some(plain) = i.food.name().strip_prefix("cooked ").filter(|_| !["cooked", "boiled", "steamed"].iter().any(|w| t.to_lowercase().contains(w))) {
+            let dry = |how: &str| words(t).iter().map(|w| if stem(w) == plain { format!("{how} {w}") } else { w.clone() }).collect::<Vec<_>>().join(" ");
+            if let Some(d) = ["raw", "dry"].iter().filter(|h| find(&format!("{h} {plain}")).is_some()).find_map(|h| meal::read(&dry(h)).ok()) {
+                v = d;
+                cx.note(Say::raw(format!("Taken as it is before cooking; say \u{201c}cooked {plain}\u{201d} for the other")));
+            }
+        }
+    }
+    let [i] = &v[..] else { return cx.refuse(No::Input, "Name one food") };
+    if i.open && i.how.starts_with("100 g") { return cx.refuse(No::Input, Say::raw(format!("How much {}? Say it as in 1 cup of {}", i.food.name(), i.food.name()))) }
+    cx.note(Say::raw(format!("{}: {} ({})", i.food.name(), i.how, i.food.usda)));
+    let mut s = Source::new("U.S. Department of Agriculture, FoodData Central, SR Legacy, April 2018", format!("{} (food {})", i.food.usda, i.food.id));
+    s.licence = "public domain, CC0 1.0".into();
+    s.retrieved = "2026-12-24".into();
+    cx.source(Arc::new(s));
+    let each = if let Some(g) = weight(&u.to_ascii_lowercase()) {
+        g
+    } else if u.is_empty() {
+        match piece(i.food, &word) {
+            Some((l, g)) => { cx.note(Say::raw(format!("One {l} has {} g", plain(g)))); g }
+            None => return cx.refuse(No::Unsupported, Say::raw(format!("The table has no weight of one {word} of {}", i.food.name()))),
+        }
+    } else {
+        let Some((d, l)) = density(i.food, &[]) else { return cx.refuse(No::Unsupported, Say::raw(format!("The table has no weight of a cup or a spoon of {}", i.food.name()))) };
+        let ml = volume(&u.to_ascii_lowercase()).map_or(CUP / 8.0, |x| x.0);
+        if ["cup", "tbsp", "tsp", "floz"].contains(&u) { cx.note(Say::raw(format!("American measures: a cup of 236.6 ml ({l}) has {} g; a metric cup of 250 ml has {} g", plain(round(d * CUP, 3)), plain(round(d * 250.0, 3))))) }
+        // A spoon that was weighed itself is better than a sixteenth of a cup.
+        piece(i.food, u).map_or(d * ml, |p| p.1)
+    };
+    if ["cup", "tbsp", "tsp"].iter().any(|m| i.how.contains(m)) { cx.note("Spooned, packed or sifted, a cup can differ by a tenth or more") }
+    let x = num(round(i.grams / each, 3));
+    Ok(Out::Done(if u.is_empty() { x } else { unit::quantity(x, u) }))
+}
+
+/// 1.5 as a cook writes it: 1 1/2.
+fn kitchen(x: f64) -> String {
+    if x >= 20.0 { return plain(round(x, 3)) }
+    let whole = x.floor();
+    for d in [1.0, 2.0, 3.0, 4.0, 8.0] {
+        let n = ((x - whole) * d).round();
+        if ((x - whole) * d - n).abs() < 1e-6 {
+            let (whole, n) = if n == d { (whole + 1.0, 0.0) } else { (whole, n) };
+            return match (whole, n) { (w, 0.0) => format!("{w}"), (0.0, n) => format!("{n}/{d}"), (w, n) => format!("{w} {n}/{d}") };
+        }
+    }
+    plain(round(x, 3))
+}
+fn scaled(cx: &mut Cx, t: &str, by: f64) -> R {
+    if !(by > 0.0 && by < 1e5) { return cx.refuse(No::Input, "Both numbers of people have to be above 0") }
+    let mut out = vec![];
+    let mut free = false;
+    let mut parts: Vec<String> = vec![];
+    for line in t.split(['\n', ';', ',']) {
+        // 2,5 dl and 1,000 g were cut in two by the comma
+        let glue = parts.last().is_some_and(|p| p.ends_with(|c: char| c.is_ascii_digit())) && line.starts_with(|c: char| c.is_ascii_digit());
+        if glue { parts.last_mut().into_iter().for_each(|p| *p += &format!("{}{line}", if line.chars().take_while(|c| c.is_ascii_digit()).count() == 3 { "" } else { "." })) } else { parts.push(line.into()) }
+    }
+    let parts: Vec<String> = parts.iter().flat_map(|p| {
+        // "salt and pepper" is one line, "2 eggs and 100 g sugar" are two
+        let cut: Vec<&str> = p.split(" and ").collect();
+        if cut.len() > 1 && cut[1..].iter().all(|c| count(&words(c)).is_some()) { cut.into_iter().map(String::from).collect() } else { vec![p.clone()] }
+    }).collect();
+    for p in parts.iter().map(|p| p.trim().trim_start_matches(['-', '*', '\u{2022}']).trim()).filter(|p| !p.is_empty()) {
+        let w = words(p);
+        let Some((n, used)) = count(&w).filter(|(n, _)| *n > 0.0) else {
+            // "flour 300 g"
+            if let Some(k) = (1..w.len()).find(|&k| count(&w[k..]).is_some_and(|(_, u)| k + u == w.len() || k + u + 1 == w.len() && (weight(&stem(&w[w.len() - 1])).is_some() || volume(&stem(&w[w.len() - 1])).is_some()))) {
+                let (n, u) = count(&w[k..]).unwrap_or((1.0, 1));
+                out.push((w[..k].join(" "), said(n * by, w.get(k + u).map(|x| x.as_str()))));
+            } else {
+                free = true;
+                out.push((p.to_string(), Expr::str("as you like")));
+            }
+            continue;
+        };
+        let rest = &w[used..];
+        if rest.is_empty() { return cx.refuse(No::Input, Say::raw(format!("What is \u{201c}{p}\u{201d}? Write each ingredient as in 300 g flour"))) }
+        let is_unit = rest.len() > 1 && (weight(&stem(&rest[0])).is_some() || volume(&stem(&rest[0])).is_some());
+        let name = rest[usize::from(is_unit)..].iter().skip_while(|x| *x == "of").cloned().collect::<Vec<_>>().join(" ");
+        out.push((name, said(n * by, is_unit.then(|| rest[0].as_str()))));
+    }
+    if out.is_empty() { return cx.refuse(No::Input, "Write the ingredients with commas between them: 300 g flour, 2 eggs") }
+    cx.note(Say::raw(format!("Each amount times {}", kitchen(by))));
+    if free { cx.note("What has no amount stays as it is") }
+    if out.iter().any(|(n, v)| n.contains("egg") && v.as_rat().is_some_and(|r| !r.is_int())) { cx.note("For part of an egg, beat it and take a share: an egg without shell has about 50 g") }
+    cx.note("Only the amounts grow with the number of people; time in the oven and size of the pan do not follow this rule");
+    Ok(Out::Done(Expr::list(out.into_iter().map(|(a, b)| Expr::call("Rule", vec![Expr::str(a), b])).collect())))
+}
+/// Weights and litres as quantities, spoons and cups as a cook writes them.
+fn said(n: f64, u: Option<&str>) -> Expr {
+    match u {
+        None => num(round(n, 4)),
+        Some(u) => {
+            let s = stem(u);
+            let name = if weight(&s).is_some() { INTO.iter().find(|x| meal::word_is(x.0, &s)).map_or("mg", |x| x.1) } else { volume(&s).map_or("", |v| v.1) };
+            match name {
+                "g" | "kg" | "mg" | "oz" | "lb" => unit::quantity(num(round(n, 4)), name),
+                "ml" => unit::quantity(num(round(n, 4)), "mL"),
+                "l" => unit::quantity(num(round(n, 4)), "L"),
+                _ => Expr::str(format!("{} {name}{}", kitchen(n), if n > 1.0 && !name.contains("sp") && !name.contains("oz") && !name.ends_with('l') { "s" } else { "" })),
+            }
+        }
+    }
+}
+pub fn scale(cx: &mut Cx, a: &[Expr]) -> R {
+    let (Some(from), Some(to)) = (a[1].as_rat(), a[2].as_rat()) else { return cx.refuse(No::Input, "Say for how many people the recipe is, and for how many you want it") };
+    if from.to_f64() <= 0.0 { return cx.refuse(No::Input, "Both numbers of people have to be above 0") }
+    scaled(cx, a[0].as_str().unwrap_or(""), to.to_f64() / from.to_f64())
+}
+pub fn times(cx: &mut Cx, a: &[Expr]) -> R {
+    scaled(cx, a[0].as_str().unwrap_or(""), a[1].as_rat().map_or(0.0, |r| r.to_f64()))
+}
+/// A recipe has an amount somewhere.
+pub fn read_recipe(t: &str) -> Option<Expr> {
+    let t = t.trim();
+    let t = ["with ", "of "].iter().find_map(|w| t.strip_prefix(w)).unwrap_or(t);
+    // "for 6 people: 300 g flour" has been cut in the wrong place
+    if ["people", "persons", "servings", "portions", "recipe", "the", "this"].iter().any(|w| t.trim_end_matches(':').starts_with(w)) { return None }
+    (t.chars().any(|c| c.is_ascii_digit()) && t.chars().any(char::is_alphabetic) || count(&words(t)).is_some_and(|(_, u)| words(t).len() > u)).then(|| Expr::str(t))
+}
+pub fn read_factor(t: &str) -> Option<Expr> {
+    Some(match t.trim() { "double" | "twice" => Expr::from(2), "triple" => Expr::from(3), "quadruple" => Expr::from(4), "halve" | "half" | "half of" => Expr::frac(1, 2), _ => return None })
+}

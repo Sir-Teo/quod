@@ -765,7 +765,7 @@ pub fn decline(t: &str) -> Option<String> {
         return Some(format!("A probability lies between 0 and 1, so p = {p} is not possible"));
     }
     if has_word(&lo, &["calories", "calorie", "kcal", "protein", "proteins", "carbs", "carbohydrates", "fat", "fibre", "fiber", "sugar", "sodium", "salt", "vitamin", "vitamins"]) && !has_word(&lo, &["blood", "need", "mmol", "mol"]) && !fits(&lo, "* in|does|has|have|contain|contains *").is_empty() {
-        return Some("Quod has no table of foods yet, so it cannot say what is in something to eat or drink. Calories are known as a unit of energy, for example: 200 kcal in kJ".into());
+        return Some("The table of foods needs a plain question with a food and what you want to know, for example: calories in 2 eggs, protein in 200 g lentils, 1 cup of flour in grams".into());
     }
     if !digits && has("how many") && (has("fit") || has("fits")) {
         return Some("This needs sizes: how large the container is, how large one piece is, and how tightly they pack".into());

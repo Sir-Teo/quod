@@ -1,0 +1,55 @@
+2 eggs	FoodItem["2 eggs"]	What is in it ; Where the energy comes from
+banana	FoodItem["banana"]	What is in it ; Where the energy comes from
+100 g rice	FoodItem["100 g rice"]	What is in it ; Where the energy comes from
+2 cups flour	FoodItem["2 cups flour"]	What is in it ; Where the energy comes from
+a big mac and a can of coke	FoodItem["a big mac and a can of coke"]	What is in it ; Where the energy comes from
+calories in 2 eggs	FoodCalories["2 eggs"]	What is in it ; Where the energy comes from
+calories in 2 eggs and a slice of bread	FoodCalories["2 eggs and a slice of bread"]	The parts ; What is in it ; Where the energy comes from
+how many calories are in a banana	FoodCalories["a banana"]	What is in it ; Where the energy comes from
+banana calories	FoodCalories["banana"]	What is in it ; Where the energy comes from
+calories 100g rice	FoodCalories["100g rice"]	What is in it ; Where the energy comes from
+kcal in 50 g raw rice	FoodCalories["50 g raw rice"]	What is in it ; Where the energy comes from
+calories in a big mac	FoodCalories["a big mac"]	What is in it ; Where the energy comes from
+how many calories does a pint of beer have	FoodCalories["a pint of beer"]	What is in it ; Where the energy comes from
+calories in a gram of fat	FoodCalories["a gram of fat"]	
+calories in dragon fruit	FoodCalories["dragon fruit"]	
+calories in a bowl of cooked rice	FoodCalories["a bowl of cooked rice"]	
+calories in bread with butter	FoodCalories["bread with butter"]	
+protein in 200 g lentils	NutrientIn["protein", "200 g lentils"]	Share of the reference amount for a day ; What else is in it
+how much protein is in a chicken breast	NutrientIn["protein", "a chicken breast"]	Share of the reference amount for a day ; What else is in it
+vitamin c in an orange	NutrientIn["vitamin C", "an orange"]	Share of the reference amount for a day ; What else is in it
+how much caffeine is in a cup of coffee	NutrientIn["caffeine", "a cup of coffee"]	What else is in it
+how much sugar does a can of coke have	NutrientIn["sugars", "a can of coke"]	What else is in it
+how much fiber is there in an apple	NutrientIn["fibre", "an apple"]	Share of the reference amount for a day ; What else is in it
+salt in 100 g feta	NutrientIn["salt", "100 g feta"]	What else is in it
+is there caffeine in green tea	NutrientIn["caffeine", "green tea"]	What else is in it
+protein 150 g chicken	FoodFigure["protein", "150 g chicken"]	What else is in it
+banana potassium	FoodFigure["potassium", "banana"]	What else is in it
+nutrition facts of a banana	NutritionFacts["a banana"]	Minerals ; Vitamins ; Where the energy comes from
+percent daily value of vitamin c in an orange	DailyValuePercent["vitamin C", "an orange"]	
+calories in rice vs pasta	NutrientVersus["energy", "rice", "pasta"]	
+which has more protein, tofu or lentils	CompareNutrient["protein", {"tofu", "lentils"}]	
+compare calories in rice, pasta and boiled potatoes	CompareNutrient["energy", {"rice", "pasta", "boiled potatoes"}]	
+low calorie vegetables	FoodsLowIn["energy", "vegetables"]	
+how many eggs for 30 g protein	FoodNeededFor["eggs", "30 g protein"]	
+how much rice is 500 calories	FoodNeededFor["rice", "500 calories"]	
+how much rice for 6 people	UsualServing["rice", 6]	
+how much pasta per person	UsualServing["pasta", 1]	
+calories from 20 g protein, 30 g carbs and 10 g fat	CaloriesFromMacros[Quantity[20, "g"], Quantity[30, "g"], Quantity[10, "g"]]	
+1 cup of flour in grams	FoodMeasure["1 cup of flour", "g"]	
+200 g butter in cups	FoodMeasure["200 g butter", "cup"]	
+2 tablespoons butter in grams	FoodMeasure["2 tablespoons butter", "g"]	
+how much does an egg weigh	FoodMeasure["an egg", "g"]	
+how many grams are in a cup of sugar	FoodMeasure["a cup of sugar", "g"]	
+how many tablespoons in a stick of butter	FoodMeasure["a stick of butter", "tbsp"]	
+1 tsp salt in grams	FoodMeasure["1 tsp salt", "g"]	
+250 ml milk in grams	FoodMeasure["250 ml milk", "g"]	
+weight of a clove of garlic	FoodMeasure["a clove of garlic", "g"]	
+500 g flour in cups	FoodMeasure["500 g flour", "cup"]	
+recipe for 4 to 6 people: 300 g flour, 2 eggs	ScaleRecipe["300 g flour, 2 eggs", 4, 6]	
+scale the recipe from 4 to 10 servings: 1 cup milk, 1/2 tsp salt, pepper	ScaleRecipe["1 cup milk, 1/2 tsp salt, pepper", 4, 10]	
+double the recipe: 300 g flour, 2 eggs, 250 ml milk	MultiplyRecipe["300 g flour, 2 eggs, 250 ml milk", 2]	
+halve the recipe: 1 cup sugar, 3 eggs	MultiplyRecipe["1 cup sugar, 3 eggs", 1/2]	
+double a recipe with 250 g flour, 2 eggs	MultiplyRecipe["250 g flour, 2 eggs", 2]	
+cake tin 20 cm to 26 cm	PanFactor[Quantity[20, "cm"], Quantity[26, "cm"]]	
+from a 20 cm tin to a 26 cm tin	PanFactor[Quantity[20, "cm"], Quantity[26, "cm"]]	
