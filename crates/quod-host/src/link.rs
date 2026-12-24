@@ -405,7 +405,7 @@ pub fn registry(table: &Arc<Table>, world: Arc<dyn World>, tamper: Option<Arc<Ta
     let mut names: Vec<_> = table.by_name.iter().collect();
     names.sort();
     // All of one area at once, for the person who has thirty of them
-    let known = |k: &&Form| matches!(k.does, Does::Known) && own.get(Sym::new(k.name)).is_none();
+    let known = |k: &&Form| matches!(k.does, Does::Known) && !own.contains_key(k.name);
     if let Some(area) = table.forms.iter().find(known).map(|f| f.area) {
         let v: Vec<&str> = table.forms.iter().filter(known).filter(|f| f.area == area).map(|f| f.name).collect();
         return Err(Bad { area, text: format!("{}: the kernel has no function of this name. Write planned until it has", v.join(", ")) });

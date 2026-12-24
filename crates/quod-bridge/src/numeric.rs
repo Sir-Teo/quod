@@ -32,9 +32,83 @@ pub static CBRT: Elementary = Elementary::new("Cbrt", f64::cbrt)
     .complex(|z| c64(if z.im == 0.0 { z.re.cbrt() } else { f64::NAN }, 0.0))
     .complex_ball(|z| if z.is_real() { cbrt(&z.re).into() } else { ComplexBall::unknown() })
     .slope("1/(3 Cbrt[x]^2)", known);
+fn on_line(z: C64, f: fn(f64) -> f64) -> C64 {
+    c64(if z.im == 0.0 { f(z.re) } else { f64::NAN }, 0.0)
+}
+fn erf(x: f64, c: bool) -> f64 {
+    quod_special::fast(if c { "Erfc" } else { "Erf" }, &[x]).map_or(f64::NAN, |v| v.value)
+}
+/// By Newton's method, for the smaller of `Erf` and `Erfc`, which both keep their digits near 0.
+fn unerf(x: f64) -> f64 {
+    if !(-1.0..=1.0).contains(&x) || x.abs() == 1.0 {
+        return f64::NAN;
+    }
+    if x.abs() > 0.5 {
+        return x.signum() * unerfc(1.0 - x.abs());
+    }
+    let mut z = x * 0.886_226_925_452_758;
+    for _ in 0..8 {
+        z -= (erf(z, false) - x) * 0.886_226_925_452_758 * (z * z).exp();
+    }
+    if x == 0.0 { 0.0 } else { quod_code::nonzero(z) }
+}
+fn unerfc(y: f64) -> f64 {
+    if !(0.0..=2.0).contains(&y) || y == 0.0 || y == 2.0 {
+        return f64::NAN;
+    }
+    if (0.5..=1.5).contains(&y) {
+        return unerf(1.0 - y);
+    }
+    if y > 1.0 {
+        return -unerfc(2.0 - y);
+    }
+    // Erfc[z] is about E^(-z^2)/(z Sqrt[Pi]), so its logarithm is nearly straight in z^2.
+    let l = -y.ln();
+    let mut z = (l - 0.5 * (3.2 * l).ln().max(0.0)).max(0.1).sqrt();
+    for _ in 0..12 {
+        let v = erf(z, true);
+        z += (v.ln() + l) * v * 0.886_226_925_452_758 * (z * z).exp();
+    }
+    z
+}
+/// A box around the place where `Erf` or `Erfc` has the values of `x`: a guess, and the proof that these functions, which only
+/// rise or only fall, pass the values between its ends.
+fn unerf_ball(x: &RealBall, c: bool) -> RealBall {
+    let name = if c { "Erfc" } else { "Erf" };
+    let at = |z: &RealBall| quod_special::enclose(name, &[ComplexBall::real(z.clone())]).map(|v| v.re);
+    let find = |x: &Rat| -> Option<(Rat, Rat)> {
+        let want = RealBall::rat(x);
+        let start = if c { unerfc(x.to_f64()) } else { unerf(x.to_f64()) };
+        let mut z = RealBall::f64(Some(start).filter(|z| z.is_finite())?);
+        let half = &quod_num::constant::pi().sqrt().mul_2k(-1);
+        let mut digits = 40;
+        while digits < 2 * quod_num::work::prec() {
+            let step = &(&(&at(&z)? - &want) * half) * &z.sqr().exp();
+            z = if c { &z + &step } else { &z - &step }.mid();
+            digits *= 2;
+        }
+        let z = z.mid_rat()?;
+        // Erfc near 0 is 1 - Erf, which has lost as many digits as it is small.
+        let lost = if c { (-x.to_f64().log2()).max(0.0) as i64 } else { 0 };
+        let wide = &(if z.is_zero() { Rat::from(1) } else if z.is_neg() { -&z } else { z.clone() }) * &Rat::from(2).pow(24 + lost - quod_num::work::prec() as i64);
+        let (lo, hi) = (&z - &wide, &z + &wide);
+        let sign = |z: &Rat| (&at(&RealBall::rat(z))? - &want).sign();
+        let (a, b) = (sign(&lo)?, sign(&hi)?);
+        (a == if c { 1 } else { -1 } && b == -a).then_some((lo, hi))
+    };
+    let Some((a, b)) = x.bounds() else { return RealBall::unknown() };
+    if !c && a.is_zero() && b.is_zero() {
+        return RealBall::zero();
+    }
+    let ends = if a == b { find(&a).map(|r| (r.clone(), r)) } else { find(&a).zip(find(&b)) };
+    ends.map_or_else(RealBall::unknown, |(p, q)| if c { RealBall::interval(&q.0, &p.1) } else { RealBall::interval(&p.0, &q.1) })
+}
+pub static INVERSE_ERF: Elementary = Elementary::new("InverseErf", unerf).ball(|x| unerf_ball(x, false)).complex(|z| on_line(z, unerf)).complex_ball(|z| if z.is_real() { unerf_ball(&z.re, false).into() } else { ComplexBall::unknown() }).slope("Sqrt[Pi]/2 Exp[InverseErf[x]^2]", known);
+pub static INVERSE_ERFC: Elementary = Elementary::new("InverseErfc", unerfc).ball(|x| unerf_ball(x, true)).complex(|z| on_line(z, unerfc)).complex_ball(|z| if z.is_real() { unerf_ball(&z.re, true).into() } else { ComplexBall::unknown() }).slope("-Sqrt[Pi]/2 Exp[InverseErfc[x]^2]", known);
 /// The numeric functions of this crate, and behind them the kernel's: for the derivatives and rules of the special functions.
 pub fn known(h: &Expr, n: usize) -> Option<Func> {
     let name = h.as_sym()?.name();
     let own = crate::special::ALL.iter().map(|f| *f as &dyn Numeric).find(|f| f.name() == name).filter(|_| Special::arity(name).is_none_or(|a| a.contains(&n)));
-    own.or((name == "Cbrt" && n == 1).then_some(&CBRT as &dyn Numeric)).map(Func::Known).or_else(|| quod_kernel::numeric(h, n))
+    let one = [&CBRT, &INVERSE_ERF, &INVERSE_ERFC].into_iter().find(|f| n == 1 && f.name() == name);
+    own.or(one.map(|f| f as &dyn Numeric)).map(Func::Known).or_else(|| quod_kernel::numeric(h, n))
 }

@@ -696,6 +696,7 @@ impl Kernel {
         };
         f.used().iter().for_each(|c| keep.join(&Prov::cond(c.pred.clone(), c.why)));
         if !yes && !matches!(why, Why::Formula | Why::Default) {
+            self.cx.lost = Some(why);
             self.invalid(was);
         }
         yes
@@ -888,7 +889,7 @@ impl Kernel {
     }
     /// Did a later argument change what an earlier one means, as in `{b, b = 5}`?
     fn overtaken(&self, base: usize) -> bool {
-        self.ver != self.defs.version() && self.vals[base..].iter().any(|v| self.defs.changed_since(v.bloom(), self.ver))
+        self.ver != self.defs.version() && self.vals[base..].iter().any(|v| self.defs.overtaken(v.bloom(), self.ver))
     }
     /// The call stands for itself.
     fn rebuild(&mut self, h: Expr, e: Option<&Expr>, base: usize) -> Act {

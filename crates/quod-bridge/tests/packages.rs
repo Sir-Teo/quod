@@ -23,10 +23,17 @@ fn numbers(k: &mut Kernel, e: &Expr, out: &mut Vec<f64>) -> Result<(), String> {
 }
 #[test]
 fn as_mpmath_has_it() {
+    compare(include_str!("packages.tsv"));
+}
+#[test]
+fn as_sympy_has_it() {
+    compare(include_str!("fields.tsv"));
+}
+fn compare(table: &'static str) {
     std::thread::Builder::new().stack_size(1 << 28).spawn(|| {
         let mut bad = vec![];
         let started = std::time::Instant::now();
-        for l in include_str!("packages.tsv").lines().filter(|l| !l.starts_with('#')) {
+        for l in table.lines().filter(|l| !l.starts_with('#')) {
             let [q, want, near] = l.split('\t').collect::<Vec<_>>()[..] else { panic!("{l}") };
             let mut k = Kernel::new(TABLE.clone());
             let near: f64 = near.parse().unwrap();
@@ -64,7 +71,11 @@ fn integrals_to_infinity_say_when_they_hold() {
         // Where it diverges there is no formula.
         ("Assuming[a<0,Integrate[Exp[-a x],{x,0,Infinity}]]", "Integrate[E^(-a*x), {x, 0, Infinity}]", "", NoClaim),
         ("Integrate[Exp[-a x^2+b x],{x,-Infinity,Infinity}]", "Sqrt[Pi]*E^(b^2/(4*a))/Sqrt[a]", "a > 0", Certified),
-        ("Integrate[1/(x^2+a^2),{x,0,Infinity}]", "Pi/(2*a)", "a > 0", Certified),
+        ("Integrate[1/(x^2+a^2),{x,0,Infinity}]", "Pi/(2*Abs[a])", "a != 0", Certified),
+        // Found by residues, and then added up.
+        ("Integrate[Cos[x]/(1+x^2),{x,-Infinity,Infinity}]", "Pi/E", "", Checked),
+        ("Integrate[Cos[a x]/(b^2+x^2)^2,{x,-Infinity,Infinity}]/.b->2", "Pi*(4*Abs[a] + 2)*E^(-2*Abs[a])/32", "", Checked),
+        ("Integrate[Sin[x]^2/x^2,{x,-Infinity,Infinity}]", "Pi", "", Checked),
         ("Integrate[1/x^a,{x,1,Infinity}]", "-1/(1 - a)", "a > 1", Checked),
         ("Integrate[1/x,{x,1,Infinity}]", "This integral diverges: the area grows without bound", "", NoClaim),
     ]);
@@ -121,6 +132,19 @@ fn the_limits_of_a_question_hold_for_all_packages() {
         "SingularValueDecomposition[Table[Sin[i j]+0.,{i,250},{j,250}]]",
         "Fourier[Table[Sin[i]+0.,{i,30011}]]",
         "FindFit[Table[{i,Sin[i/7]+0.},{i,4000}],a Sin[b x]+c Cos[d x]+e,{a,b,c,d,e},x]",
+        "Factor[Expand[(x^12-2)(x^12-3)(x^12-5)(x^12-7)],Extension->{Sqrt[2],Sqrt[3],Sqrt[5],Sqrt[7]}]",
+        "SeriesCoefficient[Tan[Sin[x]],{x,0,1500}]",
+        "Integrate[Cos[x]/(x^20+x+1),{x,-Infinity,Infinity}]",
+        "Product[(k^12+k+1)/(k^12+k+3),{k,1,Infinity}]",
+        "CDF[BinomialDistribution[10^7,1/3],3333333]",
+        "Quantile[PoissonDistribution[10^9],1/3]",
+        "RandomVariate[GammaDistribution[2,3],10^8]",
+        "Minors[Table[1/(i+j+x),{i,16},{j,16}],8]",
+        "Expectation[x^3000,Distributed[x,BinomialDistribution[3000,1/3]]]",
+        "PositiveDefiniteMatrixQ[Table[1/(i+j+1),{i,300},{j,300}]]",
+        "Integrate[Floor[x]^300 x^300,{x,0,b}]",
+        "Sum[Max[i,j,k,l],{i,1,n},{j,1,n},{k,1,n},{l,1,n}]",
+        "Curl[Table[Nest[Sin[#+x y z]&,x,14],{3}],{x,y,z},\"Spherical\"]",
     ] {
         let start = quod_num::Busy::start();
         let own = start.clone();

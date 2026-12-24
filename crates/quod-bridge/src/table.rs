@@ -57,6 +57,5 @@ searches! {
     "Eigenvalues" 1 1 0, |_| &[], claims::eigenvalues, "the eigenvalues" "Sort[Eigenvalues[{{2,0},{0,3}}]]" => "{2,3}";
     "Eigenvectors" 1 1 0, |_| &[], claims::never, "the eigenvectors";
     "Eigensystem" 1 1 0, |_| &[], claims::never, "the eigenvalues and eigenvectors";
-    "CharacteristicPolynomial" 2 2 0, |a| &a[1..2], claims::never, "CharacteristicPolynomial[m, x] is Det[m - x I]" "Expand[CharacteristicPolynomial[{{1,2},{3,4}},x]]" => "x^2-5 x-2";
     "FactorInteger" 1 1 LISTABLE, |_| &[], claims::factor_integer, "the prime factors and their exponents" "FactorInteger[12]" => "{{2,2},{3,1}}";
 }

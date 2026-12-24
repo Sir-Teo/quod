@@ -42,6 +42,30 @@ fn a_session_answers_questions_in_words() {
         assert_eq!(r.grade, quod_kernel::Grade::Checked, "{q}");
     }
 }
+/// Decimals, pictures and related questions beside an answer have the same clock as the answer.
+#[test]
+fn what_is_said_beside_an_answer_does_not_run_on() {
+    let mut k = brain();
+    for (q, digits) in [("Product[Sin[k],{k,1,7000}]", "1.87572686513988"), ("Product[Cos[k],{k,1,4000}]", "")] {
+        let start = quod_num::Busy::start();
+        let r = quod_all::reply(&mut k, q, &Context::default()).unwrap().reply;
+        assert!(start.took().as_secs() < 14, "{q} took {:?}", start.took());
+        assert!(r.decimal.as_ref().is_some_and(|d| d.to_string().starts_with(digits)), "{q}: {:?}", r.decimal.map(|d| d.to_string()));
+    }
+}
+/// A condition that fails says nothing about the case: no "undefined" for a value that exists.
+#[test]
+fn a_formula_that_does_not_reach_is_not_called_undefined() {
+    let mut k = brain();
+    let mut ask = |q: &str| quod_all::reply(&mut k, q, &Context::default()).map(|t| t.reply);
+    for q in ["x^2>=0/.x->I", "Sqrt[x^2]/.x->I"] {
+        assert!(ask(q).err().unwrap().contains("worked out for real numbers and does not speak about this one"), "{q}");
+    }
+    let r = ask("Assuming[x>0,Sqrt[x^2]]/.x->-1").unwrap();
+    assert!(r.shown().contains("says nothing about this case") && r.grade == quod_kernel::Grade::NoClaim, "{}", r.shown());
+    assert!(ask("Sum[Sin[k x],{k,1,n}]/.{x->0,n->4}").err().unwrap().contains("does not cover this case"));
+    assert!(ask("1/0").unwrap().shown().starts_with("Undefined"));
+}
 /// Somebody asks, drags the handle of the picture, and asks for the page of what it shows now.
 #[test]
 fn a_picture_can_be_pulled() {

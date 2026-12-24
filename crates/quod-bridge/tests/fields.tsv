@@ -1,0 +1,70 @@
+# Residues, endless products, distributions, vector fields, cases with a name, moving limits and growth: SymPy and mpmath
+Integrate[(2+(1)x)/(x^2+2)^2 Sin[3 x+0],{x,-Infinity,Infinity}]	0.04788182497382923	1e-9
+Integrate[(1+(1)x)/((x-(-1))^2+5) Cos[1 x+1],{x,-Infinity,Infinity}]	0.0	1e-9
+Integrate[(0+(-3)x)/(x^2+9) Cos[1 x+0],{x,-Infinity,Infinity}]	0.0	1e-9
+Integrate[(0+(-3)x)/(x^2+1)^2 Sin[2 x+1],{x,-Infinity,Infinity}]	-0.6891582898167292	1e-9
+Integrate[Cos[a x]/(b^2+x^2),{x,0,Infinity}]/.{a->-4,b->-3}	3.217102065218593*^-6	1e-9
+Integrate[(-2+(-1)x)/(x^2+3) Sin[2 x+1],{x,-Infinity,Infinity}]	-0.148678060193331	1e-9
+Integrate[(3+(1)x)/(x^2+2) Sin[1 x+0],{x,-Infinity,Infinity}]	0.7637737468632681	1e-9
+Integrate[(1+(1)x)/((x^2+4)(x^2+8)) Sin[3 x+0],{x,-Infinity,Infinity}]	0.001784634238121024	1e-9
+Product[((k+1)(k+4))/((k+2)(k+3)),{k,3,Infinity}]	0.6666666666666667	1e-9
+Product[1-1/k^4,{k,2,Infinity}]	0.9190194775937444	1e-9
+Product[1-1/k^4,{k,3,Infinity}]	0.9802874427666607	1e-9
+Product[1-1/k^3,{k,2,Infinity}]	0.8093965973662901	1e-9
+Product[(k^2+k+3)/(k^2+k+1),{k,1,Infinity}]	3.999368563665393	1e-9
+Product[1+4/k^2,{k,3,Infinity}]	4.261292337424353	1e-9
+Expectation[2x^2-x+1,Distributed[x,BernoulliDistribution[6/7]]]	1.857142857142857	1e-9
+Probability[9<x<=13,Distributed[x,PoissonDistribution[2]]]	4.646876932089265*^-5	1e-9
+Quantile[BernoulliDistribution[2/7],9/10]	1.0	1e-9
+PDF[PoissonDistribution[3],11]	0.00022095032167313	1e-9
+Mean[GeometricDistribution[5/7]]	0.4	1e-9
+Mean[ExponentialDistribution[3/2]]	0.6666666666666667	1e-9
+Variance[ExponentialDistribution[9/4]]	0.1975308641975309	1e-9
+Probability[7/3<x<=10/3,Distributed[x,NormalDistribution[3,3]]]	0.1321654331743688	1e-9
+Quantile[BetaDistribution[2,2],4/5]	0.7128592745832595	1e-9
+Quantile[DiscreteUniformDistribution[{-1,4}],3/5]	2.0	1e-9
+Variance[NormalDistribution[2,1/2]]	0.25	1e-9
+Mean[PoissonDistribution[1/3]]	0.3333333333333333	1e-9
+Mean[DiscreteUniformDistribution[{-2,1}]]	-0.5	1e-9
+Quantile[PoissonDistribution[5/2],1/5]	1.0	1e-9
+Variance[BernoulliDistribution[6/7]]	0.1224489795918367	1e-9
+CDF[StudentTDistribution[5],-2]	0.05096973941492918	1e-9
+(Integrate[Mod[(5/2)x+(1/2),1]^2 1,{x,-5,b}])/.b->-10/3	0.5339506172839506	1e-9
+(Integrate[Mod[(1)x+(1/2),1]^2 x,{x,1,b}])/.b->17/3	5.388888888888889	1e-9
+(Integrate[Max[-2 x,a],{x,-1,3}])/.a->-1	-1.75	1e-9
+(Integrate[Boole[a<x<a+1] Exp[x],{x,0,1}])/.a->11	0.0	1e-9
+(Integrate[Abs[2 x-a] x,{x,-2,3}])/.a->-7/3	26.77469135802469	1e-9
+(Integrate[If[-2 x<a,Cos[x],2],{x,0,2}])/.a->4	0.9092974268256817	1e-9
+(Sum[If[k>=m,k,1],{k,0,n}])/.{m->-4,n->11}	66.0	1e-9
+(Sum[KroneckerDelta[k,m] k,{k,0,n}])/.{m->6,n->3}	0.0	1e-9
+(Sum[If[k<m,1,1],{k,2,n}])/.{m->17,n->13}	12.0	1e-9
+(Laplacian[r^2*t + 2*r*Exp[t] - 2*r*Sin[z] + r - z^2,{r,t,z},"Cylindrical"])/.{r->3/2,t->4/5,z->7/10}	8.875138621376065	1e-9
+(Grad[r^2*t + 2*r*Exp[t] - 2*r*Sin[z] + r - z^2,{r,t,z},"Cylindrical"])/.{r->3/2,t->4/5,z->7/10}	{6.562646482509553,5.951081856984935,-3.694526561853465}	1e-9
+(Div[{2*x*Exp[y] + x*Sin[z] + x - 2*y*z,2*x^2*y + x*Sin[z] + x + z^2,x^2*y + x*Exp[y] + 2*x*Sin[z] + x + z^2},{x,y,z}])/.{x->3/2,y->4/5,z->7/10}	14.28982610607609	1e-9
+(Curl[{-2*p*t - r^2*t - 2*r*Exp[t] + r,-p^2 - p*t + r^2*t - r*Sin[p] + r,p^2 + p*t + r},{r,t,p},"Spherical"])/.{r->3/2,t->4/5,p->7/10}	{5.228472279215357,-4.186941674014545,10.49597981584289}	1e-9
+Integrate[(x*Cos[2*x]) DiracDelta''[2 x+(0)],{x,-2,4}]	0.0	1e-9
+Integrate[(x^3 + 1) DiracDelta[-3 x+(2)],{x,0,4}]	0.4320987654320988	1e-9
+SeriesCoefficient[x/(Exp[x] - 1),{x,0,5}]	0.0	1e-9
+SeriesCoefficient[Sin[x]^(-1),{x,0,1}]	0.1666666666666667	1e-9
+SeriesCoefficient[(-x^2 - x + 1)^(-1),{x,0,6}]	13.0	1e-9
+(D[Integrate[Log[x+t],{t,1,x^3+1}],x])/.x->1.3	8.292792659341518	1e-9
+(D[Integrate[Exp[-t^2],{t,x,x^3+1}],x])/.x->1.3	-0.1843349514864658	1e-9
+(D[Integrate[Exp[-x t^4],{t,1,x^3+1}],x])/.x->1.3	-0.05959816378719806	1e-9
+Limit[(Log[x + 1]/Log[x])^(x*Log[x]),x->Infinity]	2.718281828459045	1e-9
+Limit[(Log[x] + 1)^2/(x^(1/3) + Log[x]^2),x->Infinity]	0.0	1e-9
+Limit[x^2*(Exp[x^(-1)] - 1 - 1/x),x->Infinity]	0.5	1e-9
+Limit[Log[x^2 + 1]/Log[x],x->Infinity]	2.0	1e-9
+Limit[(1 - Cos[x])*Log[x]^3,x->0,Direction->"FromAbove"]	0.0	1e-9
+Limit[x^(x^x),x->0,Direction->"FromAbove"]	0.0	1e-9
+Limit[x*(1 - Log[x]/x)^x,x->Infinity]	1.0	1e-9
+Limit[x*(-Log[x] + Log[x + Log[x]])/Log[x],x->Infinity]	1.0	1e-9
+Limit[(1 + x^(-1))^(x*Log[x])/x,x->Infinity]	1.0	1e-9
+Limit[Log[Sin[x]]/Log[x],x->0,Direction->"FromAbove"]	1.0	1e-9
+Limit[(Log[x]/x)^(x^(-1)),x->Infinity]	1.0	1e-9
+Limit[(1 + Log[x]/x)^x/x,x->Infinity]	1.0	1e-9
+Boole[IndefiniteMatrixQ[{{-2,4},{4,0}}]]	1.0	1e-9
+Boole[IndefiniteMatrixQ[{{4,-1,5},{-1,-6,0},{5,0,-6}}]]	1.0	1e-9
+N[InverseErfc[1/10^30],25]	8.148616223169864607384567	1e-24
+N[Quantile[NormalDistribution[],975/1000],25]	1.959963984540054235524594	1e-24
+Limit[(1+Log[x]/Sqrt[x])^Sqrt[x]/x,x->Infinity]	1	1e-9
+Limit[(1+1/(x Log[x]))^(x Log[x]^2)/x,x->Infinity]	1	1e-9

@@ -61,6 +61,8 @@ pub(crate) struct State {
     pub printed: Vec<String>,
     /// How the last answer of a search was tested, in words: for calls of what, and which grade the words explain.
     pub because: Option<(Sym, Grade, String)>,
+    /// Why the last condition was there that turned out not to hold.
+    pub lost: Option<Why>,
     /// The lines so far, if somebody wants to read them.
     pub steps: Option<Vec<Step>>,
     /// What the call in progress depended on before it began. For its arguments that is `Kernel::vprov` from `base` on.
@@ -86,7 +88,7 @@ pub(crate) struct State {
 }
 impl State {
     pub fn new(reg: Option<Arc<Registry>>) -> State {
-        State { facts: Assumptions::new(reg.clone()), reg, used: Prov::NONE, todo: vec![], notes: vec![], noted: 0, printed: vec![], because: None, steps: None, behind: Prov::NONE, base: 0, level: 0, failed: None, came: Prov::NONE, machine: Prov::basis_of(Basis::Machine), factored: vec![], polys: VecDeque::new(), sums: vec![], session: Session::default() }
+        State { facts: Assumptions::new(reg.clone()), reg, used: Prov::NONE, todo: vec![], notes: vec![], noted: 0, printed: vec![], because: None, lost: None, steps: None, behind: Prov::NONE, base: 0, level: 0, failed: None, came: Prov::NONE, machine: Prov::basis_of(Basis::Machine), factored: vec![], polys: VecDeque::new(), sums: vec![], session: Session::default() }
     }
     pub fn refuse<T>(&self, kind: Kind, text: impl Into<String>) -> R<T> {
         Err(Stop::Refuse(Refusal { kind, text: text.into(), at: None }))
@@ -108,7 +110,10 @@ impl State {
     pub fn need(&mut self, pred: Expr) -> R<()> {
         match self.facts.decide(&pred) {
             Truth::Yes(f) => self.rely(f.used()),
-            Truth::No(_) => return Err(Stop::Invalid(pred)),
+            Truth::No(_) => {
+                self.lost = Some(Why::Rewrite);
+                return Err(Stop::Invalid(pred));
+            }
             Truth::Unknown => self.todo.push(Cond::new(pred, Why::Rewrite)),
         }
         Ok(())
@@ -164,6 +169,13 @@ impl State {
                     }
                     // Its variables are nobody's outside.
                     (Some(sym::FUNCTION), _) => return false,
+                    // Those of a range neither.
+                    (Some(sym::INTEGRATE | sym::SUM | sym::PRODUCT), [_, ranges @ ..]) if ranges.iter().any(|r| r.is_list() && r.len() > 1) => {
+                        let own: Vec<&Expr> = ranges.iter().filter(|r| r.is_list() && r.len() > 1).map(|r| &r.args()[0]).collect();
+                        let need = a.iter().flat_map(|x| self.domain(x)).filter(|c| !own.iter().any(|x| c.contains(x)));
+                        v.extend(need.map(|c| Expr::of(sym::OR, or.iter().cloned().chain([c]).collect())).filter(|c| seen.insert(c.clone())));
+                        return false;
+                    }
                     (Some(sym::POWER), [b, x]) => match x.as_rat() {
                         Some(r) => r.is_neg().then(|| Expr::fn2(sym::UNEQUAL, b.clone(), zero())),
                         _ if b.as_rat().is_some_and(|b| !b.is_zero()) || b.as_sym().is_some_and(quod_expr::is_constant_sym) => None,

@@ -15,5 +15,6 @@ quod-engine.workspace = true
 quod-special.workspace = true
 quod-integrate.workspace = true
 quod-numeric.workspace = true
+quod-poly.workspace = true
 quod-reals.workspace = true
 quod-sums.workspace = true

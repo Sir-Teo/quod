@@ -1,5 +1,5 @@
 //! Derivatives, integrals, limits, sums, decimals and equations: functions with an algorithm of their own around the old one.
-use crate::claims;
+use crate::{claims, endless, pieces};
 use crate::old::{ask, judge, search, step, R};
 use quod_check as check;
 use quod_engine::{arith::{canon, is_infinite}, numeric, solve::{one_form, real_only}};
@@ -40,6 +40,10 @@ fn own_names(cx: &mut Cx, a: &[Expr]) -> Result<Vec<Expr>, Stop> {
 /// `body` as one expression for all `x` of the range, or nothing, and then a note says why. Numbers in it that are equal
 /// look equal then: `x^(Sqrt[3 + 2 Sqrt[2]] - 2 - Sqrt[2])` is `1/x`.
 fn all_at_once(cx: &mut Cx, body: &Expr, x: &Expr, given: &[Expr], span: Span) -> Result<Option<Expr>, Stop> {
+    Ok(one_formula(cx, body, x, given, span)?.map_err(|why| cx.note(why)).ok())
+}
+/// The same, or why there is none.
+pub(crate) fn one_formula(cx: &mut Cx, body: &Expr, x: &Expr, given: &[Expr], span: Span) -> Result<Result<Expr, String>, Stop> {
     let mut r = cx.at_once(body, x, given, span)?;
     if let (Err(_), Span::Whole) = (&r, span) {
         // For whole numbers these questions can be written as arithmetic.
@@ -48,10 +52,10 @@ fn all_at_once(cx: &mut Cx, body: &Expr, x: &Expr, given: &[Expr], span: Span) -
             r = cx.at_once(&same, x, given, span)?;
         }
     }
-    Ok(r.map_err(|why| cx.note(why)).ok().map(|e| one_form(&e)))
+    Ok(r.map(|e| one_form(&e)))
 }
 /// `lo <= x <= hi`, as far as that is known.
-fn between(x: &Expr, lo: &Expr, hi: &Expr) -> Vec<Expr> {
+pub(crate) fn between(x: &Expr, lo: &Expr, hi: &Expr) -> Vec<Expr> {
     let is = |h: Sym, e: &Expr| (numeric::real(e).is_some() && !is_infinite(e)).then(|| Expr::fn2(h, x.clone(), e.clone()));
     let forward = is_infinite(hi) || numeric::real(lo).zip(numeric::real(hi)).is_none_or(|(a, b)| a <= b);
     if forward { is(sym::GREATER_EQUAL, lo).into_iter().chain(is(sym::LESS_EQUAL, hi)).collect() } else { is(sym::GREATER_EQUAL, hi).into_iter().chain(is(sym::LESS_EQUAL, lo)).collect() }
@@ -108,10 +112,16 @@ fn derive(cx: &mut Cx, a: &[Expr]) -> F {
         Some(1) if a[1].is_list() => return Ok(Found::Again(Expr::fn2(sym::D, f.clone(), x))),
         _ => {}
     }
+    // The order of two derivatives of an unknown function does not matter, and the one of the names is always the same.
+    if let (Some([g, y]), Some(1)) = (f.args_of("D"), n) {
+        if y.as_sym().is_some() && x.to_string() < y.to_string() {
+            return Ok(Found::Again(Expr::fn2(sym::D, Expr::fn2(sym::D, g.clone(), x), y.clone())));
+        }
+    }
     // Functions that only the table knows stand for themselves while the old rules are applied around them.
     let mut names: Vec<(Expr, Expr)> = vec![];
     f.visit(&mut |t| {
-        let ours = t.head_sym().is_some_and(|h| t.contains(&x) && cx.slopes(h, t.len()).is_some() && no_old_slope(h));
+        let ours = t.contains(&x) && (moving(t, &x).is_some() || t.head_sym().is_some_and(|h| cx.slopes(h, t.len()).is_some() && no_old_slope(h)));
         if ours && !names.iter().any(|n| n.0 == *t) {
             names.push((t.clone(), Expr::apply(Expr::sym(&format!("\u{1}f{}", names.len())), vec![x.clone()])));
         }
@@ -122,11 +132,11 @@ fn derive(cx: &mut Cx, a: &[Expr]) -> F {
         return Ok(Found::Again(Expr::fn2(sym::D, once, Expr::list(vec![x, Expr::from(k - 1)]))));
     }
     // Where cases meet there may be no slope.
-    for c in quod_engine::cases::derivatives(f, &[(x.clone(), n.unwrap_or(1) as u32)]).1 {
+    let hide = |only: bool| f.rebuild_with(&|t| names.iter().find(|n| n.0 == *t && !(only && moving(t, &x).is_none())).map(|n| n.1.clone()), &mut |t| t);
+    for c in quod_engine::cases::derivatives(&hide(true), &[(x.clone(), n.unwrap_or(1) as u32)]).1 {
         quod_engine::conditions::tidy_condition(&c).into_iter().try_for_each(|c| cx.need(c))?;
     }
-    let hidden = f.rebuild_with(&|t| names.iter().find(|n| n.0 == *t).map(|n| n.1.clone()), &mut |t| t);
-    let Some((v, said)) = ask(cx, "D", &[hidden, a[1].clone()])? else { return Ok(Found::Nothing) };
+    let Some((v, said)) = ask(cx, "D", &[hide(false), a[1].clone()])? else { return Ok(Found::Nothing) };
     if names.is_empty() {
         // Terms may cancel once products are multiplied out.
         let v = Some(quod_engine::simplify::expand(&v)).filter(|w| v.head_sym() == Some(sym::PLUS) && w.leaves() < v.leaves()).unwrap_or(v);
@@ -148,6 +158,13 @@ fn derive(cx: &mut Cx, a: &[Expr]) -> F {
         let d = t.head();
         let g = d.args().first().filter(|_| d.head().head_name() == Some("Derivative"))?.clone();
         let call = &names.iter().find(|n| *n.1.head() == g)?.0;
+        if let Some([t, lo, hi]) = moving(call, &x) {
+            // What the ends add, and the slope under the integral sign.
+            let (f, d) = (&call.args()[0], |e: &Expr| Expr::fn2(sym::D, e.clone(), x.clone()));
+            let end = |e: &Expr, k: i64| if e.contains(&x) { Expr::of(sym::TIMES, vec![Expr::from(k), f.subst_raw(t, e), d(e)]) } else { Expr::from(0) };
+            let under = if f.contains(&x) { Expr::fn2(sym::INTEGRATE, d(f), call.args()[1].clone()) } else { Expr::from(0) };
+            return Some(Expr::of(sym::PLUS, vec![end(hi, 1), end(lo, -1), under]));
+        }
         let h = call.head_sym()?;
         let terms: Option<Vec<Expr>> = (0..call.len()).filter(|j| call.args()[*j].contains(&x)).map(|j| {
             let u = &call.args()[j];
@@ -167,6 +184,11 @@ fn derive(cx: &mut Cx, a: &[Expr]) -> F {
     }
     let agrees = n == Some(1) && slopes_agree(cx, f, &x, &v);
     Ok(Found::Weak(v, if agrees { Basis::Sampled } else { Basis::Unchecked }))
+}
+/// The range of an integral that has `x` in its ends or its integrand.
+fn moving<'a>(e: &'a Expr, x: &Expr) -> Option<&'a [Expr; 3]> {
+    let [_, r] = e.args_if(sym::INTEGRATE)? else { return None };
+    r.args_if(sym::LIST)?.try_into().ok().filter(|r: &&[Expr; 3]| r[0] != *x && r[0].as_sym().is_some())
 }
 /// Does `d` agree with difference quotients of `f` at several points? Other variables get fixed values.
 fn slopes_agree(cx: &Cx, f: &Expr, x: &Expr, d: &Expr) -> bool {
@@ -276,9 +298,28 @@ fn integral(cx: &mut Cx, a: &[Expr]) -> F {
     if x.as_sym().is_none() || is_infinite(&x) {
         return cx.refuse(Kind::Input, format!("{} is not a variable", x.text(60).0));
     }
+    let ends = match now[1].args_if(sym::LIST) {
+        Some([_, lo, hi]) => Some((lo.clone(), hi.clone())),
+        _ => None,
+    };
+    let ends = ends.as_ref().map(|(p, q)| (p, q));
+    if let Some(v) = pieces::mass(cx, &now[0], &x, ends)? {
+        return Ok(Found::Again(v));
+    }
+    if let Some((lo, hi)) = ends {
+        if let Some(v) = pieces::integral(cx, &now[0], &x, lo, hi, &given)? {
+            return Ok(Found::Again(v));
+        }
+    }
+    if ends.is_none_or(|(p, q)| p.as_rat().is_none() || q.as_rat().is_none()) && now[0].any(&mut |t| matches!(t.head_name(), Some("Floor" | "Ceiling" | "Mod")) && t.contains(&x)) {
+        if let Some(v) = pieces::floors(cx, &now[0], &x, ends)? {
+            return Ok(v);
+        }
+    }
     let span = if now[1].is_list() { Span::Interval } else { Span::Function };
     let Some(body) = all_at_once(cx, &now[0], &x, &given, span)? else { return Ok(Found::Nothing) };
-    now[0] = body;
+    // The value at the step itself does not matter here.
+    now[0] = body.rebuild_with(&|_| None, &mut |t| if t.head().is_sym("HeavisideTheta") && t.contains(&x) { Expr::call("UnitStep", t.args().to_vec()) } else { t });
     if now != a {
         // The same question with its parts worked out: a proof is about that one.
         return Ok(Found::Again(Expr::call("Integrate", now)));
@@ -331,6 +372,9 @@ fn definite(cx: &mut Cx, a: &[Expr], f: &Expr, x: &Expr, lo: &Expr, hi: &Expr) -
         }
     }
     if let Some(v) = crate::improper::improper(cx, f, x, lo, hi)? {
+        return Ok(v);
+    }
+    if let Some(v) = endless::over_line(cx, f, x, lo, hi)? {
         return Ok(v);
     }
     Ok(match search(cx, "Integrate", a)? {
@@ -504,12 +548,28 @@ fn add_up(cx: &mut Cx, name: &str, a: &[Expr]) -> F {
     if lo.as_i64().is_none() {
         given.remove(0);
     }
+    if let ("Sum", None) = (name, count) {
+        if let Some(v) = pieces::sum(cx, &a[0], &k, &lo, &hi, &given)? {
+            return Ok(Found::Again(v));
+        }
+    }
+    if let ("Sum", None, true) = (name, count, lo.is_int(0) && hi.as_sym().is_some()) {
+        if let Some(v) = pieces::alternating(cx, &a[0], &k, &hi)? {
+            return Ok(v);
+        }
+    }
     let Some(f) = all_at_once(cx, &a[0], &k, &given, Span::Whole)? else { return if count.is_some() { one_by_one(cx) } else { Ok(Found::Nothing) } };
     let (lo, hi) = (cx.with_assumed(&lo, &[])?, cx.with_assumed(&hi, &[])?);
     if is_infinite(&hi) || is_infinite(&lo) {
+        if name == "Product" && f.is_int(1) {
+            return Ok(Found::Again(f));
+        }
         let r = search(cx, name, &[f.clone(), Expr::list(vec![k.clone(), lo.clone(), hi.clone()])])?;
         if let (Found::Nothing, "Sum") = (&r, name) {
             return Ok(crate::sums::sum(cx, &f, &Expr::list(vec![k, lo, hi]))?.unwrap_or(r));
+        }
+        if let (Found::Nothing, "Product", true) = (&r, name, hi.is(sym::INFINITY)) {
+            return Ok(endless::product(cx, &f, &k, &lo)?.unwrap_or(r));
         }
         return Ok(r);
     }
@@ -703,7 +763,7 @@ fn by_cases(cx: &mut Cx, name: &str, a: &[Expr], x: &Expr, cases: Vec<Case>) -> 
 }
 /// A system with decimals, for which there is no method of its own: solved with the fractions that the decimals stand for, if
 /// that gives every unknown a number. Whether a system has *no* solution hangs on the last digit, so that is not said.
-fn as_typed(cx: &mut Cx, name: &str, a: &[Expr]) -> Result<Option<Expr>, Stop> {
+fn as_typed(cx: &mut Cx, a: &[Expr]) -> Result<Option<Expr>, Stop> {
     if a.len() < 2 || a[0].flags() & quod_expr::flag::INEXACT == 0 || !a[0].is_list() {
         return Ok(None);
     }
@@ -740,7 +800,7 @@ fn solve(cx: &mut Cx, name: &str, a: &[Expr]) -> F {
     let (v, said) = match ask(cx, name, a)? {
         Some(r) => r,
         None if name == "Reduce" => return crate::reals::reduce(cx, a),
-        None => match as_typed(cx, name, a)? {
+        None => match as_typed(cx, a)? {
             Some(v) => (v, vec![]),
             None => return Ok(Found::Nothing),
         },

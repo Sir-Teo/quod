@@ -162,6 +162,7 @@ dependencies = [
  "quod-kernel",
  "quod-num",
  "quod-numeric",
+ "quod-poly",
  "quod-reals",
  "quod-special",
  "quod-sums",

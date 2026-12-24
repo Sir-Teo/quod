@@ -2,6 +2,7 @@
 //! exponential by eigenvalues, and perpendicular vectors with roots and names in them.
 use crate::claims;
 use crate::decimals::{elements, R};
+use crate::old::search;
 use crate::sums::F;
 use quod_engine::numeric::real;
 use quod_expr::{flag, sym, Expr};
@@ -125,10 +126,35 @@ fn discrete(cx: &mut Cx, a: &[Expr], back: bool) -> R {
     }
     Ok(Out::Done(Expr::list(r.into_iter().map(number).collect())))
 }
+/// Machine numbers are fractions: the coefficients are worked out as such and rounded once, so that none of them is lost.
+fn characteristic(cx: &mut Cx, a: &[Expr]) -> F {
+    const NAME: &str = "CharacteristicPolynomial";
+    crate::calculus::unknown(cx, &a[1])?;
+    let real = is_machine(&a[0]).then(|| rows(cx, &a[0], NAME)).transpose()?.flatten().is_some_and(|v| v.len() <= 20 && v.iter().flatten().all(|x| x.as_real().is_some() || x.as_rat().is_some()));
+    if !real {
+        return search(cx, NAME, a);
+    }
+    let exact = Expr::call("Rationalize", vec![a[0].clone(), Expr::from(0)]);
+    let p = cx.value(&apply(NAME, &[&exact, &a[1]]))?;
+    let Some(c) = crate::pieces::coefficients(cx, &p, &a[1])? else { return Ok(Found::Nothing) };
+    let mut out = vec![];
+    for (k, c) in c.iter().enumerate() {
+        let Some(c) = c.as_rat().filter(|c| !c.is_zero()) else { continue };
+        let x = c.to_f64();
+        if !x.is_normal() {
+            return cx.refuse(Kind::Undefined, format!("The machine numbers here are too {}. Use N[expr, digits] for numbers without this limit", if x.is_finite() { "close to 0" } else { "large" }));
+        }
+        let c = if c.abs().is_one() { Expr::rat(c) } else { Expr::real(x) };
+        out.push(if k == 0 { c } else { Expr::fn2(sym::TIMES, c, Expr::fn2(sym::POWER, a[1].clone(), Expr::from(k as i64))) });
+    }
+    cx.machine();
+    Ok(Found::Weak(Expr::of(sym::PLUS, out), Basis::Machine))
+}
 const fn f(name: &'static str, usage: &'static str, lo: usize, hi: usize) -> Function {
     Function::new(name, usage).args(lo, hi)
 }
 pub const FUNCTIONS: &[Function] = &[
+    f("CharacteristicPolynomial", "CharacteristicPolynomial[m, x] is Det[m - x I]", 2, 2).search(characteristic, claims::never).examples(&[("Expand[CharacteristicPolynomial[{{1,2},{3,4}},x]]", "x^2-5 x-2")]),
     f("MatrixExp", "MatrixExp[m] is the sum of the powers m^k/k!", 1, 1).search(exponential, claims::never).examples(&[("MatrixExp[{{0,1,0},{0,1,0},{0,0,2}}]", "{{1,E-1,0},{0,E,0},{0,0,E^2}}")]),
     f("Orthogonalize", "the vectors with length 1 and at right angles to each other, one after the other", 1, 1).run(Basis::Exact, orthogonal).examples(&[("Orthogonalize[{{1,1},{0,1}}]", "{{1/Sqrt[2],1/Sqrt[2]},{-1/Sqrt[2],1/Sqrt[2]}}")]),
     f("Fourier", "Fourier[l] is the discrete Fourier transform of a list; FourierParameters -> {1, -1} is what most other programs call fft", 1, 2).run(Basis::Exact, |cx, a| discrete(cx, a, false)).examples(&[("Round[Fourier[{1,0,0,0}]*2]", "{1,1,1,1}")]),

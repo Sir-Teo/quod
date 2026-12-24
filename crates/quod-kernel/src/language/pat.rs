@@ -271,12 +271,12 @@ impl Prog {
             _ => false,
         }
     }
-    /// Is it clear at a glance that `x` does not match? A number against a name is not.
+    /// Is it clear that `x` does not match? A number against a name is not.
     fn hopeless(&self, mut k: u32, x: &Expr) -> bool {
         loop {
             k = match &self.nodes[k as usize] {
                 P::Bind(_, q) | P::Cond(q, _) | P::Test(q, _) | P::Order(q, _) | P::Opt(q, _) => *q,
-                P::Lit(e) => return x != e && !(view::is_number(e) && x.as_sym().is_some()),
+                P::Lit(e) => return x != e && meets(e, x).is_none(),
                 P::Blank(Some(h)) => return view::head(x) != h,
                 P::Call { head, args, .. } => return matches!(&self.nodes[*head as usize], P::Lit(h) if !view::is_call(x, h)) && !self.defaults(args),
                 _ => return false,
@@ -758,13 +758,16 @@ impl Matcher {
         match &prog.nodes[p as usize] {
             P::Lit(e) => match v.items() {
                 [x] if x == e => true,
-                [x] if view::is_number(e) && x.as_sym().is_some() => {
-                    self.near = true;
-                    if self.lenient {
-                        self.same.push((e.clone(), x.clone()));
+                [x] => match meets(e, x) {
+                    Some(v) => {
+                        self.near = true;
+                        if self.lenient {
+                            self.same.extend(v);
+                        }
+                        self.lenient
                     }
-                    self.lenient
-                }
+                    None => false,
+                },
                 _ => false,
             },
             P::Blank(h) => matches!(v.items(), [x] if h.as_ref().is_none_or(|h| view::head(x) == h)),
@@ -911,6 +914,31 @@ fn element(prog: &Prog, p: u32, q: u32, items: &[Expr], wrap: bool, span: impl F
         [x] if !wrap => x.clone(),
         v => view::joined(prog.head_of(p), v),
     })))
+}
+/// Does `x` differ from `e` only where `e` has a number and `x` a name? These places. In a sum or a product, whose terms stand
+/// in an order that depends on what they are, what both have is left out first.
+pub(crate) fn meets(e: &Expr, x: &Expr) -> Option<Pairs> {
+    let (mut out, mut todo) = (vec![], vec![(e.clone(), x.clone())]);
+    while let Some((e, x)) = todo.pop() {
+        if e == x {
+            continue;
+        }
+        if view::is_number(&e) && x.as_sym().is_some() {
+            out.push((e, x));
+            continue;
+        }
+        if x.bloom() == 0 || view::is_atom(&e) || view::is_atom(&x) || e.len() != x.len() || e.head() != x.head() || !work::spend(e.len() as u64) {
+            return None;
+        }
+        let (e, x) = (view::grouped(&e), view::grouped(&x));
+        let own = |e: &Expr, x: &Expr| (0..e.len()).filter_map(|k| e.at(k)).filter(|a| !x.args().contains(a)).collect::<Vec<Expr>>();
+        let (a, b) = if e.len() < 50 && matches!(e.head_sym(), Some(sym::PLUS | sym::TIMES)) { (own(&e, &x), own(&x, &e)) } else { ((0..e.len()).filter_map(|k| e.at(k)).collect(), x.args().to_vec()) };
+        if a.len() != b.len() {
+            return None;
+        }
+        todo.extend(a.into_iter().zip(b));
+    }
+    Some(out)
 }
 /// What `prog` would need to match `e`: in each of these lists all pairs have to be the same.
 fn would(prog: &Arc<Prog>, e: &Expr) -> Vec<Pairs> {

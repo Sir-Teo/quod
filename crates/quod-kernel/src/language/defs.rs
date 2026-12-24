@@ -131,6 +131,8 @@ pub(crate) struct Defs {
     version: u64,
     changed: [u64; 64],
     all: u64,
+    /// `changed` and `all` without what was only assumed for a moment, which changes nothing about what came before it.
+    pub lasting: ([u64; 64], u64),
     pub impure: u64,
     /// Buckets of the symbols that have definitions for calls they are arguments of.
     pub ups: u64,
@@ -139,7 +141,7 @@ pub(crate) struct Defs {
 }
 impl Defs {
     pub fn new() -> Defs {
-        Defs { syms: vec![], temps: HashMap::default(), session: SESSIONS.fetch_add(1, Ordering::Relaxed), parent: (0, 0), version: 1, changed: [0; 64], all: 0, impure: 0, ups: 0, meaning: 0 }
+        Defs { syms: vec![], temps: HashMap::default(), session: SESSIONS.fetch_add(1, Ordering::Relaxed), parent: (0, 0), version: 1, changed: [0; 64], all: 0, lasting: ([0; 64], 0), impure: 0, ups: 0, meaning: 0 }
     }
     pub fn fork(&self) -> Defs {
         Defs { session: SESSIONS.fetch_add(1, Ordering::Relaxed), parent: (self.session, self.version), ..self.clone() }
@@ -151,17 +153,31 @@ impl Defs {
     pub fn touch(&mut self, s: Sym) {
         self.version += 1;
         match symbol_bit(s) {
-            0 => self.all = self.version,
-            b => self.changed[b.trailing_zeros() as usize] = self.version,
+            0 => (self.all, self.lasting.1) = (self.version, self.version),
+            b => self.mark(b.trailing_zeros() as usize),
         }
+    }
+    fn mark(&mut self, bucket: usize) {
+        self.changed[bucket] = self.version;
+        self.lasting.0[bucket] = self.version;
     }
     /// Something that is not a definition changed for expressions mentioning these buckets.
     pub fn touch_buckets(&mut self, mut m: u64) {
         self.version += 1;
         while m != 0 {
-            self.changed[m.trailing_zeros() as usize] = self.version;
+            self.mark(m.trailing_zeros() as usize);
             m &= m - 1;
         }
+    }
+    /// `changed_since`, but for what is assumed for a moment.
+    pub fn overtaken(&self, mut m: u64, v: u64) -> bool {
+        while m != 0 {
+            if self.lasting.0[m.trailing_zeros() as usize] > v {
+                return true;
+            }
+            m &= m - 1;
+        }
+        self.lasting.1 > v
     }
     fn place(&mut self, s: Sym) -> &mut Option<Arc<SymDef>> {
         let k = s.id() / (CHUNK * CHUNK);

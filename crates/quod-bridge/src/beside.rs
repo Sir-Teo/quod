@@ -36,6 +36,11 @@ pub(crate) fn arguments(k: &Kernel, e: &Expr) -> Vec<Expr> {
 }
 /// A picture that goes with the answer, if there is one.
 pub fn picture(k: &Kernel, r: &Reply) -> Option<Plot> {
+    r.beside(UNITS, || drawn(k, r)).flatten()
+}
+/// What a picture, or all related questions together, may cost.
+const UNITS: u64 = 3_000_000_000;
+fn drawn(k: &Kernel, r: &Reply) -> Option<Plot> {
     let e = &r.question;
     if quod_engine::eval::is_unevaluated(e) && e.any(&mut |t| matches!(t.head_name(), Some("Set" | "SetDelayed" | "CompoundExpression"))) {
         return None;
@@ -131,8 +136,13 @@ pub struct Related {
 /// What else someone who typed a formula probably wants to know.
 pub fn related(k: &Kernel, r: &Reply) -> Vec<Related> {
     let mut out = vec![];
+    // Those that were answered in time are shown.
+    r.beside(UNITS, || relate(k, r, &mut out));
+    out
+}
+fn relate(k: &Kernel, r: &Reply, out: &mut Vec<Related>) {
     let graph = r.question.args_of("Equal").filter(|v| v.len() == 2 && v[0].is_sym("y"));
-    let Some(e) = graph.map(|v| &v[1]).or(r.value.as_ref()).filter(|_| graph.is_some() || readable(&r.question)) else { return out };
+    let Some(e) = graph.map(|v| &v[1]).or(r.value.as_ref()).filter(|_| graph.is_some() || readable(&r.question)) else { return };
     let mut side = k.fork();
     let mut ask = |title: &'static str, h: &str, a: Vec<Expr>| {
         let q = Expr::call(h, a);
@@ -160,10 +170,10 @@ pub fn related(k: &Kernel, r: &Reply) -> Vec<Related> {
         if n.bits() > 1 && n.bits() < 200 {
             ask("Prime factorization", "FactorInteger", vec![e.clone()]);
         }
-        return out;
+        return;
     }
     let vs = e.variables();
-    let Some(x) = main_var(e).filter(|_| vs.len() <= 3) else { return out };
+    let Some(x) = main_var(e).filter(|_| vs.len() <= 3) else { return };
     let (factored, expanded, simple) = (sp::factor(e), sp::expand(e), sp::simplify(e));
     let product = factored.args_of("Times").or(factored.args_of("Power")).is_some();
     if factored != *e && product {
@@ -184,7 +194,6 @@ pub fn related(k: &Kernel, r: &Reply) -> Vec<Related> {
     if sp::coeffs(e, &x).is_none() {
         ask("Series at 0", "Series", vec![e.clone(), Expr::list(vec![x, zero, Expr::from(5)])]);
     }
-    out
 }
 /// A record as text for a notebook file, unless it is long: `Record::save` in hexadecimal digits.
 fn saved(r: &Reply) -> Option<String> {

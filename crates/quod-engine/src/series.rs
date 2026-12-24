@@ -426,6 +426,12 @@ fn sign_inf(e: &Expr, x: &Expr, dp: u32) -> Option<i32> {
 }
 /// Leading coefficient and exponent of e in the most rapidly varying scale.
 fn lead(e: &Expr, x: &Expr, dp: u32) -> Option<(Expr, Rat)> {
+    let mut apart = true;
+    lead_by(e, x, dp, &mut apart).or_else(|| if apart { None } else { lead_by(e, x, dp, &mut apart) })
+}
+/// With `apart`, factors e^rest that move with the fastest scale are kept out of the series, which is right where they are
+/// factors of the leading coefficient too; if they are not, it becomes false, and then they are expanded with the others.
+fn lead_by(e: &Expr, x: &Expr, dp: u32, apart: &mut bool) -> Option<(Expr, Rat)> {
     if dp > DEEP {
         return None;
     }
@@ -458,11 +464,15 @@ fn lead(e: &Expr, x: &Expr, dp: u32) -> Option<(Expr, Rat)> {
         let c = c.as_rat()?;
         let rest = simplify(&sub(&ln, &mul(&Expr::rat(c.clone()), &lw)));
         let mut er = exp(&rest);
-        if rest.contains(x) && om.iter().all(|m| crate::integrate::replace_power(&rest, m, &w) == rest) {
-            // Canonical form would merge e^rest with the fast pieces that cancelled in it.
-            let r = s(&format!("\u{1}r{dp}_{}", held.len()));
-            held.push((r.clone(), rest));
-            er = r;
+        if rest.contains(x) {
+            // Canonical form would merge e^rest with the fast pieces that cancelled in it. If some are left, as in
+            // e^x log(1 + x e^-x) - x, the series in w would not see how fast e^rest is.
+            let tied = om.iter().any(|m| crate::integrate::replace_power(&rest, m, &w) != rest);
+            if *apart || !tied {
+                let r = s(&format!("\u{1}r{dp}_{}", held.len()));
+                held.push((r.clone(), rest, tied));
+                er = r;
+            }
         }
         let r = mul(&power(&w, &Expr::rat(c)), &er);
         e = crate::integrate::replace_power(&e, t, &r);
@@ -480,12 +490,20 @@ fn lead(e: &Expr, x: &Expr, dp: u32) -> Option<(Expr, Rat)> {
             let c = open_logs(&c, x);
             if !is_zero(&c) {
                 let mut c = c;
-                for (r, rest) in &held {
+                for (r, rest, tied) in &held {
                     // As a factor, e^rest may be replaced by its limit; in a sum that could cancel.
                     let fs = c.args_of("Times").map_or(vec![c.clone()], |v| v.to_vec());
-                    let apart = fs.iter().all(|t| !t.contains(r) || t == r || t.args_of("Power").is_some_and(|a| a[0] == *r && a[1].is_number()));
-                    let l = if c.contains(r) && apart { lim_inf(rest, x, dp + 1).filter(|l| !is_infinite(l)) } else { None };
+                    let factor = fs.iter().all(|t| !t.contains(r) || t == r || t.args_of("Power").is_some_and(|a| a[0] == *r && a[1].is_number()));
+                    if *tied && !factor {
+                        *apart = false;
+                        return None;
+                    }
+                    let l = if c.contains(r) && factor { lim_inf(rest, x, dp + 1).filter(|l| !is_infinite(l)) } else { None };
                     c = subst(&c, r, &exp(&l.unwrap_or_else(|| rest.clone())));
+                }
+                // A coefficient as fast as w itself says nothing about which term leads.
+                if !*apart && !mrv(&c, x, dp + 1)?.first().map_or(Some(true), |t| Some(lim_inf(&div(&ln_of(t), &lw), x, dp + 1)?.is_int(0)))? {
+                    return None;
                 }
                 return Some((c, k.clone()));
             }
@@ -906,6 +924,13 @@ mod tests {
     fn growth() {
         for (t, want) in [
             ("(1+1/x)^(x^2)/E^x", "1/Sqrt[E]"),
+            // What cancels in the exponent leaves a logarithm as fast as the x it is compared with.
+            ("(1+Log[x]/x)^x/x", "1"),
+            ("(1+2Log[x]/x)^x/x^2", "1"),
+            ("(1-Log[x]/x)^x x", "1"),
+            ("(1+Log[x]/Sqrt[x])^Sqrt[x]/x", "1"),
+            ("(1+1/(x Log[x]))^(x Log[x]^2)/x", "1"),
+            ("x^2(E^(1/x)-1-1/x)", "1/2"),
             ("x(x^(1/x)-1)/Log[x]", "1"),
             ("2^x/3^x", "0"),
             ("(E^x+x)^(1/x)", "E"),

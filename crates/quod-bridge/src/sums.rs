@@ -327,7 +327,7 @@ pub fn sum(cx: &mut Cx, f: &Expr, r: &Expr) -> Result<Option<Found>, Stop> {
 const fn f(name: &'static str, usage: &'static str, lo: usize, hi: usize) -> Function {
     Function::new(name, usage).args(lo, hi)
 }
-fn second(a: &[Expr]) -> Vec<Expr> {
+pub(crate) fn second(a: &[Expr]) -> Vec<Expr> {
     a.get(1).map(|x| x.args_if(sym::LIST).and_then(|l| l.first()).unwrap_or(x).clone()).into_iter().collect()
 }
 pub const FUNCTIONS: &[Function] = &[

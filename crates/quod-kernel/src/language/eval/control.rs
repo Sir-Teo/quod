@@ -178,10 +178,17 @@ impl Kernel {
         }))
     }
     /// From now on `new` is assumed. What was assumed before is returned.
-    pub(crate) fn suppose(&mut self, new: Assumptions) -> Assumptions {
+    pub(crate) fn assume(&mut self, new: Assumptions) -> Assumptions {
         self.defs.touch_buckets(self.cx.facts.bloom() | new.bloom());
         self.defs.edit(sym::ASSUMPTIONS).own = Some((new.statement(), Prov::NONE));
         std::mem::replace(&mut self.cx.facts, new)
+    }
+    /// The same until what was assumed before is put back with this.
+    pub(crate) fn suppose(&mut self, new: Assumptions) -> Assumptions {
+        let lasting = self.defs.lasting;
+        let old = self.assume(new);
+        self.defs.lasting = lasting;
+        old
     }
     /// Initial values of a lowered `Module` or `With`, from number `i` on; then the body.
     pub(super) fn with(&mut self, e: Expr, i: usize, base: usize) -> R<Act> {

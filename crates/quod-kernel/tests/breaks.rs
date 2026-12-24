@@ -72,6 +72,26 @@ fn a_condition_on_a_parameter_is_checked_when_the_function_is_used() {
     let r = run(&mut session(), "g=Function[y,Evaluate[y/y]]@@g[0]");
     assert!(r.starts_with("Indeterminate"), "{r}");
 }
+/// A number inside a list or a call against a name: `u` may be that number later.
+#[test]
+fn a_number_deep_in_a_pattern_says_what_it_passed_over() {
+    all(&[
+        ("MatchQ[{u},{4}]", "False | taking  u != 4 [Exact]"),
+        ("Switch[{u},{0},a,_,b]", "b | taking  u != 0 [Exact]"),
+        ("f[{0}]=1@@f[{x_}]:=2@@f[{u}]", "2 | taking  u != 0 [Exact]"),
+        ("Position[{{u}},{0}]", "{} | taking  u != 0 [Exact]"),
+        ("FreeQ[{f[u]},f[1]]", "True | taking  u != 1 [Exact]"),
+        ("g[{u}]/.g[{4}]->a", "g[{u}] | taking  u != 4 [Exact]"),
+        ("Cases[{{u},{4}},{4}]", "{{4}} | taking  u != 4 [Exact]"),
+        ("Replace[{u},{0}->z]", "{u} | taking  u != 0 [Exact]"),
+        ("DeleteCases[{{u},{1},{2}},{1}]", "{{u}, {2}} | taking  u != 1 [Exact]"),
+        ("MatchQ[{u,v},{1,2}]", "False | taking  v != 2 || u != 1 [Exact]"),
+        // Whatever u is, 1 is not 2.
+        ("{u,1}/.{4,2}->a", "{u, 1} [Exact]"),
+        ("u=4@@MatchQ[{u},{4}]", "True [Exact]"),
+        ("Assuming[u>5,MatchQ[{u},{4}]]", "False | valid when  u > 5 [Exact]"),
+    ]);
+}
 #[test]
 fn numbers() {
     all(&[("10^400==1.", "False [Checked]"), ("Infinity/Infinity", "Indeterminate [Exact]"), ("ComplexInfinity/ComplexInfinity", "Indeterminate [Exact]")]);

@@ -1,6 +1,7 @@
 //! Which rule applies to a call, and running its right side.
 use super::*;
 use crate::language::defs::Lits;
+use crate::language::pat::meets;
 
 impl Kernel {
     /// Definitions that the arguments bring with them, in the order of the arguments.
@@ -45,13 +46,16 @@ impl Kernel {
         let Some((_, v, p)) = lits.get(&call_hash(h, a)).and_then(|v| v.iter().find(|x| x.0.args() == a && x.0.head() == h)) else {
             // Other values of the arguments might have found one.
             self.vprov[base..].iter().filter(|p| !p.is_none()).for_each(|p| t.look.join(&p.whole()));
-            if a.iter().any(|x| self.unknown(x)) {
-                let all: Vec<(Expr, Expr)> = lits.values().flatten().map(|x| (x.0.clone(), x.1.clone())).collect();
-                let head = t.e.head().clone();
-                for (l, rhs) in all.into_iter().filter(|x| *x.0.head() == head) {
+            if a.iter().any(|x| x.bloom() != 0) {
+                // A name may stand for a number, and a call have the shape of one that is defined.
+                let like = |l: &Expr| l.head() == h && l.len() == a.len() && l.args().iter().zip(a).all(|(l, x)| l == x || view::is_number(l) && self.unknown(x) || !x.is_atom() && l.head() == x.head() && l.len() == x.len());
+                let all: Vec<(Expr, Expr)> = lits.values().flatten().filter(|x| like(&x.0)).map(|x| (x.0.clone(), x.1.clone())).collect();
+                let seen = lits.len() as u64;
+                self.cx.spend(8 * seen)?;
+                for (l, rhs) in all {
                     self.cx.spend(8 * l.len() as u64)?;
                     let a = &self.vals[base..];
-                    if let Some(p) = (l.len() == a.len()).then(|| self.apart(l.args().iter().zip(a))).flatten() {
+                    if let Some(p) = self.apart(l.args().iter().zip(a)) {
                         self.assume_apart(p, &mut t.look, &mut t.doubt);
                         self.passed(&rhs, t);
                     }
@@ -78,10 +82,15 @@ impl Kernel {
     pub(super) fn apart<'a>(&self, pairs: impl Iterator<Item = (&'a Expr, &'a Expr)>) -> Option<Expr> {
         let mut v = vec![];
         for (l, x) in pairs.filter(|(l, x)| l != x) {
-            if !view::is_number(l) || !self.unknown(x) {
-                return None;
+            for (l, x) in meets(l, x)? {
+                if !self.unknown(&x) {
+                    return None;
+                }
+                let p = Expr::fn2(sym::UNEQUAL, x, l);
+                if !v.contains(&p) {
+                    v.push(p);
+                }
             }
-            v.push(Expr::fn2(sym::UNEQUAL, x.clone(), l.clone()));
         }
         if v.len() > 1 { Some(Expr::of(sym::OR, v)) } else { v.pop() }
     }

@@ -2,7 +2,6 @@
 use super::order::exact;
 use super::seq::*;
 use super::R;
-use crate::arithmetic::arith::small;
 use crate::prov::Basis::*;
 use crate::registry::{attr::*, f, Function, Out};
 use crate::{Cx, Kind, Stop};
@@ -134,23 +133,29 @@ fn together(cx: &mut Cx, a: &[Expr], scaled: bool) -> R {
     cx.spend(32 * n as u64)?;
     let machine = |v: &[Expr]| v.iter().any(|x| x.as_real().is_some());
     if machine(&x) || machine(&y) {
-        let all = |v: &[Expr]| -> Option<Vec<f64>> { v.iter().map(|x| exact(x).map(|r| r.to_f64())).collect() };
-        if let (Some(x), Some(y)) = (all(&x), all(&y)) {
-            cx.machine();
-            let mean = |v: &[f64]| v.iter().sum::<f64>() / n as f64;
-            let (p, q) = (mean(&x), mean(&y));
-            // A product that lost its digits matters where nothing larger was added
-            let sum = |u: &[f64], p: f64, v: &[f64], q: f64| {
-                let (mut s, mut lost) = (0.0, false);
-                for (a, b) in u.iter().zip(v).map(|(a, b)| (a - p, b - q)) {
-                    lost |= a != 0.0 && b != 0.0 && (a * b).abs() < f64::MIN_POSITIVE;
-                    s += a * b;
+        if let (Some((p, s)), Some((q, t))) = (super::numbers::away(cx, &x)?, super::numbers::away(cx, &y)?) {
+            let sum = |u: &[f64], v: &[f64]| u.iter().zip(v).map(|(a, b)| a * b).sum::<f64>();
+            let (mut c, size) = (sum(&p, &q), (sum(&p, &p) * sum(&q, &q)).sqrt());
+            if size > 0.0 && c.abs() < 1e-12 * size {
+                // The terms cancel, and a 0 has to be a true one: the sum is made without rounding.
+                cx.spend(200 * n as u64)?;
+                let all = |v: &[Expr], unit: f64| -> Vec<Rat> { v.iter().map(|x| exact(x).unwrap_or(Rat::zero()) / Rat::from_f64(unit).unwrap_or(Rat::one())).collect() };
+                let (x, y) = (all(&x, s), all(&y, t));
+                let add = |v: &[Rat]| v.iter().try_fold(Rat::zero(), |s, x| s.try_add(x));
+                let r = add(&x.iter().zip(&y).map(|(a, b)| a * b).collect::<Vec<Rat>>()).zip(add(&x).zip(add(&y)));
+                let (both, (a, b)) = cx.afford(r)?;
+                let r = both - a * b / Rat::from(n);
+                c = r.to_f64();
+                if !r.is_zero() && !c.is_normal() {
+                    return super::numbers::beyond(cx, c);
                 }
-                if lost && s.abs() < 1e-290 { small(cx) } else { Ok(s) }
-            };
-            let c = sum(&x, p, &y, q)?;
-            let v = if scaled { c / sum(&x, p, &x, p)?.sqrt() / sum(&y, q, &y, q)?.sqrt() } else { c / (n - 1) as f64 };
-            return if v.is_finite() { Ok(Out::Done(Expr::real(if scaled { v.clamp(-1.0, 1.0) } else { v }))) } else { cx.refuse(Kind::Undefined, format!("{name} has no value here: one of the lists does not vary, or its numbers are too large")) };
+            }
+            if scaled {
+                let v = c / size;
+                return if v.is_finite() { Ok(Out::Done(Expr::real(v.clamp(-1.0, 1.0)))) } else { cx.refuse(Kind::Undefined, format!("{name} has no value here: one of the lists does not vary")) };
+            }
+            let v = c / (n - 1) as f64 * s * t;
+            return if c != 0.0 && !v.is_normal() { super::numbers::beyond(cx, v) } else { Ok(Out::Done(Expr::real(v))) };
         }
     }
     if !super::numbers::all_real(cx, &x)? || !super::numbers::all_real(cx, &y)? {
@@ -215,12 +220,24 @@ fn slide(cx: &mut Cx, a: &[Expr], name: &str, turned: bool) -> R {
         };
         if let Some(fill) = fill {
             cx.machine();
-            let one = |s: i64| (1..=m).map(|r| {
-                let j = at(s, r);
-                let x = if (1..=n).contains(&j) { l[j as usize - 1] } else if pad.is_none() { l[(j - 1).rem_euclid(n) as usize] } else { fill };
-                k[r as usize - 1] * x
-            }).sum::<f64>();
+            // Did a product vanish that nothing larger was added to?
+            let mut gone = false;
+            let one = |s: i64| {
+                let mut small = false;
+                let v = (1..=m).map(|r| {
+                    let j = at(s, r);
+                    let x = if (1..=n).contains(&j) { l[j as usize - 1] } else if pad.is_none() { l[(j - 1).rem_euclid(n) as usize] } else { fill };
+                    let p = k[r as usize - 1] * x;
+                    small |= p.abs() < f64::MIN_POSITIVE && k[r as usize - 1] != 0.0 && x != 0.0;
+                    p
+                }).sum::<f64>();
+                gone |= small && v.abs() < 1e-290;
+                v
+            };
             let v: Vec<f64> = (from..=to).map(one).collect();
+            if gone {
+                return super::numbers::beyond(cx, 0.0);
+            }
             if v.iter().all(|x| x.is_finite()) {
                 return Ok(Out::Done(Expr::reals(v)));
             }
