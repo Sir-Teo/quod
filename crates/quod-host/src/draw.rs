@@ -59,6 +59,16 @@ pub fn svg(e: &Expr, width: f64, words: &dyn Fn(&Expr) -> String) -> Option<Stri
     }
     Some(s + "</svg>")
 }
+/// The colours of a file that stands alone, those of the light page, in the order of [`COLOURS`].
+const PAPER: [&str; 14] = ["#191919", "#5f5f5f", "#f4f5f5", "#ffffff", "#006c10", "#b3261e", "#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"];
+/// The picture as an SVG file: with colours of its own instead of those of a page, and without places to drag.
+pub fn file(e: &Expr, words: &dyn Fn(&Expr) -> String) -> Option<String> {
+    let [marks, about, _] = e.args_of("Drawing")? else { return None };
+    let own: String = COLOURS.iter().zip(PAPER).map(|(n, c)| format!("--{n}:{c};")).collect();
+    let style = format!("<style>:root{{{own}}}text{{font:15px serif}}</style>");
+    let s = svg(&Expr::call("Drawing", vec![marks.clone(), about.clone(), Expr::list(vec![])]), 400.0, words)?;
+    Some(s.replacen('>', &format!(">{style}"), 1))
+}
 /// The sentence for whoever cannot see the picture.
 pub fn said(e: &Expr, words: &dyn Fn(&Expr) -> String) -> String {
     setting(e, "say").or(setting(e, "title")).and_then(|e| told(e, words)).unwrap_or("A picture".into())

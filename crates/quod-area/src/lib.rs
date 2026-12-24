@@ -12,6 +12,7 @@ use std::sync::Arc;
 pub use quod_code::{Numeric, Program};
 pub use quod_expr::Named;
 pub mod draw;
+pub mod flate;
 pub mod forms;
 pub mod layout;
 mod random;
@@ -147,6 +148,9 @@ pub trait Host {
     fn drafts(&self) -> bool {
         false
     }
+    fn svg(&mut self, _: &Expr) -> R<String> {
+        Err(self.refuse(No::Unsupported, "There is nothing here that could draw this".into()))
+    }
     fn reach(&mut self, w: Wish) -> R<Got> {
         Err(self.refuse(No::Unsupported, Say::raw(w.refused(""))))
     }
@@ -267,6 +271,11 @@ impl<'a> Cx<'a> {
     /// So many points, pieces or steps, and in a draft an eighth of them, but no fewer than 16.
     pub fn fine(&self, n: usize) -> usize {
         if self.drafts() { (n / 8).max(16.min(n)) } else { n }
+    }
+    /// A drawing, a chart or a graph as the text of an SVG file, which every browser opens. The marks are made by whoever draws
+    /// them on the page.
+    pub fn svg(&mut self, e: &Expr) -> R<String> {
+        self.0.svg(e)
     }
     /// The bytes of a file, if whoever started the program allows it. The result then says which file it was, when it was
     /// read and what its content is called by SHA-256. An entry that uses this or one of the next five says `.acts()`.
@@ -440,6 +449,8 @@ pub struct Entry {
     pub expert: &'static str,
     #[doc(hidden)]
     pub acts: bool,
+    #[doc(hidden)]
+    pub pasted: Option<fn(&str) -> Option<Expr>>,
 }
 /// Finds slips in signatures while the area compiles.
 const fn check(s: &str) {
@@ -477,7 +488,7 @@ impl Entry {
     const fn new(sig: &'static str, usage: &'static str, body: Body) -> Entry {
         check(sig);
         assert!(!usage.is_empty(), "say what it is");
-        Entry { sig, usage, body, ask: &[], examples: &[], laws: &[], cite: "", cards: &[], taken: "", maths: None, revision: 1, valid: &[], letters: &[], units: &[], case: &[], binds: "", hint: "", expert: "", acts: false }
+        Entry { sig, usage, body, ask: &[], examples: &[], laws: &[], cite: "", cards: &[], taken: "", maths: None, revision: 1, valid: &[], letters: &[], units: &[], case: &[], binds: "", hint: "", expert: "", acts: false, pasted: None }
     }
     // ----- things that are computed: `Name[a: Kind, b: Kind = default, Option -> Kind = default] -> Kind` -----
 
@@ -584,6 +595,13 @@ impl Entry {
     /// It reaches outside: reads, writes or loads something. Without this its calls to `read` and the like are refused.
     pub const fn acts(mut self) -> Entry {
         self.acts = true;
+        self
+    }
+    /// Texts that people paste as a whole and that no phrase could take, such as the lines of a table: the call of this entry
+    /// that the text stands for, or nothing. It is asked before all phrases, about every text that has several lines or
+    /// begins with a bracket, so it looks at the beginning and says no at once.
+    pub const fn pasted(mut self, f: fn(&str) -> Option<Expr>) -> Entry {
+        self.pasted = Some(f);
         self
     }
     pub const fn examples_of(&self) -> &'static [(&'static str, &'static str)] {

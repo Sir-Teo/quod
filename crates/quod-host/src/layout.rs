@@ -27,7 +27,9 @@ const DEEP: usize = 40;
 /// The first rows of a table as people read them, the unit beside the name of the column, and a dash for a gap.
 pub fn first(t: &tables::Table, n: usize, say: &dyn Fn(&Expr) -> String) -> (Vec<String>, Vec<Vec<String>>) {
     let head = t.columns.iter().map(|c| if c.unit.is_empty() { c.name.clone() } else { format!("{} ({})", c.name, c.unit) }).collect();
-    let cell = |c: &tables::Column, k: usize| match c.values.at(k).filter(|_| !c.missing(k)) { Some(v) => v.as_str().map_or_else(|| say(&v), String::from), None => "–".into() };
+    // "980." is how the language writes a machine number, and a table is read by people
+    let plain = |t: String| t.strip_suffix('.').map(String::from).unwrap_or(t);
+    let cell = |c: &tables::Column, k: usize| match c.values.at(k).filter(|_| !c.missing(k)) { Some(v) => v.as_str().map_or_else(|| plain(say(&v)), String::from), None => "–".into() };
     (head, (0..t.rows.min(n)).map(|k| t.columns.iter().map(|c| cell(c, k)).collect()).collect())
 }
 /// `The first 20 of 1,000,000 rows, 3 values are missing`
