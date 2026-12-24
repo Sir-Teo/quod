@@ -101,3 +101,12 @@ fn readings_while_typing() {
         assert!(door::reading(&SYSTEM, "integrate sqrt(1 - x^2) from -1 to 1", &cx(), &session(), 10).is_none());
     });
 }
+/// A question that was not understood names ones of the areas that share its words.
+#[test]
+fn a_near_miss_is_offered_a_question_of_an_area() {
+    deep(|| {
+        let page = open("volume of a purple sphere", &cx(), &mut session()).page;
+        let p = page.problem.expect("nobody knows a purple sphere");
+        assert!(p.nearest.iter().any(|q| q.query.contains("sphere")), "{:?}", p.nearest.iter().map(|q| &q.query).collect::<Vec<_>>());
+    });
+}
