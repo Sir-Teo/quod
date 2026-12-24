@@ -1645,7 +1645,7 @@ $('#menu').onclick = e => menu(e.currentTarget, [
   ['Export Jupyter', '.ipynb', () => saveAs('ipynb')],
   ['Export Wolfram Language', '.wl', () => saveAs('wl')],
   ['Print…', `${MOD}P`, () => print()],
-  ...ALONE ? [] : [null, ['Ask a question', '', () => { location.href = './'; }]],
+  ...ALONE ? [] : [null, ['Ask a question', '', () => { location.href = './'; }], ['Documentation', '', () => { window.open('docs/index.html', '_blank', 'noopener'); }]],
 ]);
 const mode = m => { seal(); edit({ op: 'mode', mode: m }); seal(); core({ do: 'restart' }); draw(); };
 $('#settings').onclick = e => menu(e.currentTarget, [
@@ -1667,7 +1667,7 @@ const KEYS = [
   ['Shift+Enter', 'Run the cell and go on'], [`${MOD}Enter`, 'Run the cell and stay'], ['=', 'At the start of a cell: ask in words'], ['↑ ↓', 'Between cells; typing there adds a cell'],
   ['Esc', 'Select the whole cell, then: Enter edits, Delete removes, Shift+↑ ↓ selects more'], ['Alt+↑ ↓', 'Move the cell'], ['Alt+1 2 3', 'Title, section, subsection'],
   ['Alt+7 8 9 0', 'Text, slider, code, question'], [`${MOD}M`, 'Code as a formula, and back'], ['/ ^ Space', 'In a formula: fraction, power, step out'], ['Tab', 'Next empty box; accept a suggestion'],
-  ['Ctrl+Space', 'Suggest names'], ['Ctrl+.', 'Stop'], [`${MOD}Z`, 'Undo'], [`${MOD}S`, 'Save'],
+  ['Ctrl+Space', 'Suggest names'], ...ALONE ? [] : [['F1', 'In a name: the page about it'], ['?Plot', 'As a cell: the page about Plot']], ['Ctrl+.', 'Stop'], [`${MOD}Z`, 'Undo'], [`${MOD}S`, 'Save'],
 ];
 function help() {
   const d = $('#help');
@@ -1728,7 +1728,11 @@ integrate 1/(x^4 + 1)
 `;
 /** A formula that the Ask page sends along in the address. */
 const sent = () => { try { return ALONE ? '' : decodeURIComponent((location.hash.match(/^#code=(.*)/s) || ['', ''])[1]); } catch { return ''; } };
+/** The tutorial that the documentation opens. */
+const lesson = () => (/^#open=([a-z\d-]+)$/.exec(location.hash) || [])[1] || null;
+const opened = lesson();
 function receive() {
+  if (lesson() !== opened) { location.reload(); return; }
   const code = sent();
   if (!code) return;
   history.replaceState(null, '', location.pathname); // so that a reload does not add it again
@@ -1747,7 +1751,16 @@ function receive() {
   KNOWN = new Map(core({ do: 'builtins' }).map(b => [b[0], b]));
   doc.append(tail);
   let text = STARTER, draft = null;
-  if (ALONE) {
+  const course = ALONE ? null : lesson();
+  if (course) {
+    // A tutorial is worked through under a name of its own, so that the notebook that is kept here stays as it is
+    KEY = `quod.tutorial.${course}`;
+    const r = await fetch(`docs/tutorial/${course}.quod`).catch(() => null);
+    const first = r?.ok ? await r.text() : null;
+    text = keep.get(KEY) || first;
+    if (text) banner('This is a tutorial. What you change stays in this browser.', [], 0, first && text !== first && act('Start it again', () => { openText(`${course}.quod`, first); store(); }), act('My own notebook', () => { location.hash = ''; }));
+    else { banner('This tutorial could not be loaded.', [], 0, act('My own notebook', () => { location.hash = ''; })); text = 'quod notebook 1\n'; KEY = 'quod.tutorial.none'; }
+  } else if (ALONE) {
     text = unhide(part('quod-document').textContent.replace(/^\n/, ''));
     // Changes made here earlier are kept in this browser under the name of this very page
     let h = 2166136261;
@@ -1763,6 +1776,9 @@ function receive() {
   }
   receive();
   addEventListener('hashchange', receive);
-  if (!ALONE) texts().catch(() => {}); // asked again when somebody saves
+  if (!ALONE) {
+    texts().catch(() => {}); // asked again when somebody saves
+    document.body.append(el('script', { src: 'help.js' }));
+  }
   document.documentElement.dataset.ready = 'yes';
 })();
