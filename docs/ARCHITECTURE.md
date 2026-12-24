@@ -43,7 +43,7 @@ When the exact check doesn't succeed, a numerical one is tried, and success earn
 
 ## Questions in everyday words
 
-A question goes to the [areas](AREAS.md) first: subjects such as figures, graphs or planets, each one list of entries on top of the new kernel. `quod-all` holds the list, `quod-host` reads the question against the wordings of all areas at once, so that no area wins because it was asked first; if two fit equally well, the page shows both. `quod_all::door::open` is the one function that the web page and the command line call.
+A question goes to the [areas](AREAS.md) first: subjects such as figures, graphs or planets, each one list of entries on top of the new kernel. `quod-all` holds the list, `quod-host` reads the question against the wordings of all areas at once, so that no area wins because it was asked first; if two fit equally well, the page shows both. `quod_all::door::open` is the one function that the web page and `quod ask` call. A line in the notebook or at the terminal goes through `quod_all::reply`: formulas and definitions to the kernel, and a sentence that its reader does not know to the readers of the page, whose headline, notes and sources it shows.
 
 What the areas do not understand goes to the older readers. `quod-ask` sits above the evaluator and the specialised crates. It reads a line of text, asks whichever of them understands it, and returns a page. [Ask](ASK.md) describes the order of the readers and the form of the page.
 

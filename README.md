@@ -10,7 +10,7 @@ read as  Simplify[(x^2 - 1)/(x - 1)]
 
   x + 1
 
-[proved] The checker proved the answer equal to the input
+[proved] The checker proved it, whatever way it was found
 valid when  x != 1
 ```
 

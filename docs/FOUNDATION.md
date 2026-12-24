@@ -287,7 +287,7 @@ Found by attacking this code, and left for the package named. Most of them refus
 | `PolynomialGCD` states a condition for names that only some of the polynomials have. Where all have the same names, nothing says which of them is a parameter: the divisor of `x - a` and `x + a` is `1` without a condition, and for `a = 0` it is `x`. `Factor`, `Variables` and `PolynomialQ` describe the formula as it stands as well. | 5 |
 | `I` has no form as a name of its own: `Hold[2 + 3 I]` already holds the number, where Mathematica holds a sum with the symbol `I` in it (reasoned). | 3 |
 | The answer to a question with a condition that turned out not to hold is `Indeterminate`, with a note, and not worked out again: after `r = MemberQ[{u}, 0]; u = 0`, `r` is not `True`. | 6 |
-| The simplifier, the sums and the derivatives of the old engine do much work without charging. Through the bridge, `Sum[Sin[k], {k, 1, 8000}]` and `D` of a formula nested 250 deep run for a minute and more past the ten seconds, also when the stop button is pressed. | 9 |
+| The solver of the old engine does some work without charging, so it can run past the ten seconds: `Solve[Nest[Sin[#] + x &, x, 40] == 0, x]` ends after 17 s. In the browser, Stop ends it at once, because it ends the worker. The sums, derivatives and limits that used to do the same now stop in time. | 9 |
 | A function that looks at an open `If` inside a list states the conditions of both branches: `{If[u>3,2,1]} === {2}` is `False`, `taking !u > 3, u > 3`. That can never hold, so it says too much, not too little. | 6 |
 | A condition is read again with the values that names have when it is needed, also inside a `Block` or loop that gives them others. If a name got a value in between, the answer may be `Indeterminate` where a value was right. | 6 |
 | A `/;` test that assigns something is evaluated again when the answer is used later. `x > a && Module[...]` with an assignment inside states a condition that was not needed. | 6 |
@@ -540,6 +540,18 @@ Processor time of the whole process, release build, on a shared four-core machin
 What has no end is refused early: `FixedPoint` after 100,000 steps if nobody gave a number, and a product that would have more than 200,000 terms before it is multiplied out. With the bridge, the 1,378 trust questions now take 8 s, optimised for tests and in one process.
 
 **The clock of a browser.** WebAssembly has none, so the page hands over its own when it starts the module, and `quod_num::work::set_clock` keeps it. An endless loop stops after 10.0 s in node 22 as it does at the terminal. The Stop button ends the worker.
+
+**What the switch cost** (M6, release builds before and after). Starting `quod` took 3 ms and takes 11 ms, because the table of all functions and areas is made first, and every question at the terminal waits for that. In the browser the table is made once: the first answer comes 51 ms after loading instead of 16. After that (node 22, both modules in turn, middle of three runs) most pages take as long as before or less, such as `factor x^4-1` 168 to 114 ms. Slower by more than a fifth and by more than a millisecond:
+
+| Page | before | after |
+|---|---|---|
+| `expand (a+b)^5` | 4.4 ms | 17.8 ms |
+| `simplify (x^2-1)/(x-1)` | 11.9 ms | 20.4 ms |
+| `plot sin x` | 16.4 ms | 25.5 ms |
+| `sum of k^2 from k=1 to n` | 7.5 ms | 13.7 ms |
+| `solve x+y=3, x-y=1` | 5.3 ms | 7.5 ms |
+
+For `expand` and the sum a profile shows why: the kernel's simplifier looks for shorter forms for the cards below the answer and factors on the way. The others were not examined.
 
 The browser module is 15.9 MB, 5.7 MB compressed. Before the kernel answered there it was 11.0 MB and 4.0 MB: the kernel, the crates behind the bridge and the areas are all in it now, and the old engine still is. That goes down with M7 and M10. The module of the notebook's document is 2.1 MB (2.0 MB before). With compiled loops (work package 8) `Do` and `Table` above are meant to take about 10 ms each; that is a target, not a measurement.
 
