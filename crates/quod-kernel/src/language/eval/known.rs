@@ -87,7 +87,8 @@ impl Kernel {
         };
         v.visit(&mut |t| {
             look(t);
-            true
+            // Shapes and colours are known to whoever draws the picture
+            !matches!(t.head_name(), Some("Graphics" | "Graphics3D"))
         });
         // A part of such a call, as in `Timng[f[x]][[1]]`, is a part of what was typed and not of a result.
         question.visit(&mut |t| {

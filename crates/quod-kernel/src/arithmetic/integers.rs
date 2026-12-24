@@ -25,6 +25,10 @@ fn ceiling(r: &Rat) -> Int {
 fn truncate(r: &Rat) -> Int {
     if r.is_neg() { ceiling(r) } else { floor(r) }
 }
+/// The whole number that `f` gives everywhere in `x`. As a ball it would be rounded to the digits that are worked with.
+fn same(x: &RealBall, f: fn(&Rat) -> Int) -> Option<Int> {
+    x.bounds().map(|(a, b)| (f(&a), f(&b))).filter(|(a, b)| a == b).map(|p| p.0)
+}
 /// Halves go to the even neighbour.
 fn round(r: &Rat) -> Int {
     let two = r * &Rat::from(2);
@@ -127,7 +131,7 @@ pub(super) fn rounded(cx: &mut Cx, h: Sym, a: &[Expr]) -> R {
             if !z.is_real() {
                 continue;
             }
-            if let Some(n) = step(&z.re, f).as_int() {
+            if let Some(n) = same(&z.re, f) {
                 return Ok(Out::Done(Expr::int(n)));
             }
             if bits >= 200 {
