@@ -24,7 +24,7 @@ fn basis(b: area::Basis) -> Basis {
         area::Basis::Exact => Basis::Exact,
     }
 }
-/// What an entry may claim: what nobody but its author has read is at most tried at some places.
+/// What an entry may claim: what no person but its author has read is at most tried at some places.
 pub(crate) fn granted(f: &Form, b: area::Basis) -> Basis {
     basis(if f.reviewed { b } else { b.min(area::Basis::Sampled) })
 }
@@ -231,6 +231,7 @@ impl Choice {
         let names = || f.params.iter().map(|p| p.name).collect::<Vec<_>>();
         match &f.does {
             Does::Known => out(Out::Same),
+            Does::Planned if !f.off.is_empty() => cx.refuse(Kind::Unsupported, format!("A mistake here could hurt somebody, so this stays off until {} has read it: {}", f.off, f.usage)),
             Does::Planned => cx.refuse(Kind::Unsupported, format!("This cannot be computed yet: {}", f.usage)),
             Does::System(_) => out(Out::Same),
             Does::Means(e) => {

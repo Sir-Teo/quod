@@ -3,7 +3,7 @@
 use quod_host::{gate, help, page};
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
-    let s = quod_all::system();
+    let s = if matches!(a.first().map(String::as_str), Some("gate" | "teeth")) { quod_all::trial() } else { quod_all::system() };
     s.left_out.iter().for_each(|(a, why)| eprintln!("The area {a} is left out: {why}"));
     let t = s.reader.table.clone();
     let rest = || a[1..].iter();
@@ -29,7 +29,7 @@ fn main() {
                 r.faults.iter().for_each(|f| println!("    {f}"));
                 r.open.iter().for_each(|f| println!("    has several readings: {f}"));
                 r.gaps.iter().for_each(|f| println!("    look at: {f}"));
-                r.unread.iter().for_each(|f| println!("    not reviewed: {f}"));
+                r.unread.iter().for_each(|f| println!("    waits for a reader: {f}"));
             }
         }
         Some("teeth") => {
@@ -41,7 +41,7 @@ fn main() {
                 v.iter().for_each(|f| println!("    {f}"));
             }
         }
-        // Ready to be put into reviewed.tsv of the area by somebody who has read the entry and did not write it
+        // Ready to be put into reviewed.tsv of the area by a person who has read the entry and did not write it
         Some("review") => quod_all::DUE.lines().filter(|l| one.is_empty() || l.split('\t').next() == Some(one)).for_each(|l| {
             let f: Vec<&str> = l.split('\t').collect();
             println!("{}\t{}\t<reader>\t<date>{}", f[1], f[2], if f[3].is_empty() { String::new() } else { format!("    # {}", f[3]) });

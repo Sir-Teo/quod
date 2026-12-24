@@ -34,7 +34,7 @@ pub enum Basis {
     Sourced,
     /// Inside bounds that were computed.
     Certified,
-    /// A definition or exact arithmetic. The gate asks for a law or a citation, and a second reader for a review.
+    /// A definition or exact arithmetic. The gate asks for a law or a citation, and a person other than the author for a review.
     Exact,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -291,13 +291,21 @@ pub struct Area {
     pub entries: &'static [Entry],
     /// Phrases and help in other languages: ("de", lines of `Name <tab> usage <tab> phrase ; phrase`).
     pub languages: &'static [(&'static str, &'static str)],
+    /// Who has to have read an entry before it answers at all. Empty: everything answers, and says that nobody has read it.
+    pub expert: &'static str,
 }
 impl Area {
     pub const fn new(name: &'static str, title: &'static str, entries: &'static [Entry]) -> Area {
-        Area { name, title, entries, languages: &[] }
+        Area { name, title, entries, languages: &[], expert: "" }
     }
     pub const fn languages(mut self, l: &'static [(&'static str, &'static str)]) -> Area {
         self.languages = l;
+        self
+    }
+    /// A mistake here can hurt somebody: health, money, electricity, building. Every entry stays off until `who`, "a doctor or
+    /// a nurse", has read it. An entry of another area has the same setter.
+    pub const fn expert(mut self, who: &'static str) -> Area {
+        self.expert = who;
         self
     }
 }
@@ -379,6 +387,8 @@ pub struct Entry {
     pub binds: &'static str,
     #[doc(hidden)]
     pub hint: &'static str,
+    #[doc(hidden)]
+    pub expert: &'static str,
 }
 /// Finds slips in signatures while the area compiles.
 const fn check(s: &str) {
@@ -416,7 +426,7 @@ impl Entry {
     const fn new(sig: &'static str, usage: &'static str, body: Body) -> Entry {
         check(sig);
         assert!(!usage.is_empty(), "say what it is");
-        Entry { sig, usage, body, ask: &[], examples: &[], laws: &[], cite: "", cards: &[], taken: "", maths: None, revision: 1, valid: &[], letters: &[], case: &[], binds: "", hint: "" }
+        Entry { sig, usage, body, ask: &[], examples: &[], laws: &[], cite: "", cards: &[], taken: "", maths: None, revision: 1, valid: &[], letters: &[], case: &[], binds: "", hint: "", expert: "" }
     }
     // ----- things that are computed: `Name[a: Kind, b: Kind = default, Option -> Kind = default] -> Kind` -----
 
@@ -503,6 +513,8 @@ impl Entry {
         letters: &'static [(&'static str, &'static str)],
         /// On a rule: what helps without giving it away.
         hint: &'static str,
+        /// A mistake here can hurt somebody, though the rest of the area is harmless: see [`Area::expert`].
+        expert: &'static str,
         /// On a system: one example with as many letters as settle it. The gate works out the others and goes back from there.
         case: &'static [(&'static str, &'static str)],
         /// The parameter that holds the variable of a search (`x`, or the first of `{x, 0, 1}`). The answer does not speak

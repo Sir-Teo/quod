@@ -201,6 +201,10 @@ impl Gate<'_> {
     }
     fn form(&mut self, t: &Table, f: &Form) {
         let at = |m: &str| format!("{}, {}: {m}", f.area, f.name);
+        if !f.off.is_empty() {
+            self.report.unread.push(at(&format!("off until {} has read it", f.off)));
+            return;
+        }
         if let Does::Planned = f.does {
             if !f.constant && self.registry.get(quod_expr::Sym::new(f.name)).is_some_and(|k| k.usage() != f.entry.usage) {
                 self.report.gaps.push(at("the kernel has it by now: write known, with an example"));
@@ -214,7 +218,7 @@ impl Gate<'_> {
             self.check(!f.entry.laws.is_empty() || !f.entry.cite.is_empty(), || at("claims to be exact without a law that can be tested or a place to read it up"));
         }
         if !f.reviewed && !table && !matches!(f.does, Does::Code(Basis::Machine | Basis::Sampled | Basis::Unchecked, _)) {
-            self.report.unread.push(at("nobody else has read it as it is now"));
+            self.report.unread.push(at("no other person has read it as it is now"));
         }
         if let Does::Search(_, Some((c, whole))) = &f.does {
             let speaks = c.contains(&Expr::sym("value")) && f.params.iter().filter(|p| p.default.is_none()).all(|p| c.contains(&Expr::sym(p.name)));

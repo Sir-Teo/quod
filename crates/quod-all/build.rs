@@ -15,10 +15,14 @@ fn main() {
     let (mut done, mut due) = (String::new(), String::new());
     for r in &all {
         match &r.by {
-            Some((who, date)) => done += &format!("{}\t{}\t{who}\t{date}\n", r.area, r.sig),
-            None => due += &format!("{}\t{}\t{}\t{}\n", r.area, r.sig, r.hash, if r.look { "exact, but there are machine numbers in the code" } else { "" }),
+            Some((who, date)) if r.signed() => done += &format!("{}\t{}\t{who}\t{date}\n", r.area, r.sig),
+            by => {
+                let seen = by.as_ref().map(|b| format!("{}, {}, and no person has read it yet", b.0, b.1));
+                let hint: Vec<String> = seen.into_iter().chain(r.look.then(|| "exact, but there are machine numbers in the code".into())).collect();
+                due += &format!("{}\t{}\t{}\t{}\n", r.area, r.sig, r.hash, hint.join("; "))
+            }
         }
     }
     let out = std::path::PathBuf::from(std::env::var("OUT_DIR").unwrap());
-    std::fs::write(out.join("areas.rs"), format!("pub const AREAS: &[&quod_area::Area] = &[{list}];\n/// Who has read which entry as it is now.\npub const REVIEWED: &str = {done:?};\n/// What nobody has read as it is now: area, signature, hash, hint.\npub const DUE: &str = {due:?};\n")).unwrap();
+    std::fs::write(out.join("areas.rs"), format!("pub const AREAS: &[&quod_area::Area] = &[{list}];\n/// Which person has read which entry as it is now.\npub const REVIEWED: &str = {done:?};\n/// What no person has read as it is now: area, signature, hash, hint.\npub const DUE: &str = {due:?};\n")).unwrap();
 }

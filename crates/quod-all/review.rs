@@ -4,6 +4,9 @@
 // entry in the source and, if the entry has code, over all code of the crate outside the list. So a changed law sends one
 // entry back to a reader, a changed function all entries with code, and a corrected figure in a table none. What it does
 // not see is a change in a crate that the area uses.
+//
+// A reader that starts with `program:` is one: it compared the entry with other programs, and no person has read it. That is
+// worth writing down, and it is no review.
 use std::path::Path;
 
 pub struct Read {
@@ -14,6 +17,12 @@ pub struct Read {
     pub look: bool,
     /// Reader and date, if this very text was read.
     pub by: Option<(String, String)>,
+}
+impl Read {
+    /// Has a person read it?
+    pub fn signed(&self) -> bool {
+        self.by.as_ref().is_some_and(|b| !b.0.starts_with("program:"))
+    }
 }
 fn hash(parts: &[&str]) -> String {
     let h = parts.iter().flat_map(|p| p.bytes().chain([0])).fold(0xcbf29ce484222325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100000001b3));

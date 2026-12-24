@@ -400,13 +400,45 @@ fn a_review_ends_with_a_change() {
     let lines: String = review::read(&dir).iter().map(|r| format!("{}\t{}\tsomebody\t2026-12-23\n", r.sig, r.hash)).collect();
     std::fs::write(dir.join("reviewed.tsv"), lines).unwrap();
     assert_eq!(state(), [true, true]);
+    assert!(review::read(&dir).iter().all(|r| r.signed()));
     write(source("F[x] == x", "1").replace("a remark", "another remark"));
     assert_eq!(state(), [true, true]);
     write(source("F[x] == 2 x", "1"));
     assert_eq!(state(), [false, true]);
     write(source("F[x] == x", "2"));
     assert_eq!(state(), [false, true], "changed code sends back what has code");
+    // A program that compared an entry with another one has not read it
+    write(source("F[x] == x", "1"));
+    std::fs::write(dir.join("reviewed.tsv"), review::read(&dir).iter().map(|r| format!("{}\t{}\tprogram: compared\t2026-12-23\n", r.sig, r.hash)).collect::<String>()).unwrap();
+    assert!(review::read(&dir).iter().all(|r| r.by.is_some() && !r.signed()));
     std::fs::remove_dir_all(dir).unwrap();
+}
+#[test]
+fn no_person_has_read_the_graphs() {
+    // Nine entries carry the mark of a program. The grade and the sentence on the page must not make a person of it.
+    let s = quod_all::system();
+    let t = s.reader.table.clone();
+    assert!(t.forms.iter().filter(|f| f.area == "graphs").all(|f| !f.reviewed));
+    let mut k = s.kernel();
+    assert_eq!(k.input("GraphDiameter[Graph[{{1,2}}]]").unwrap().grade(), Grade::Checked);
+    let page = quod_all::door::open(&s, "average degree of 1-2, 2-3", &quod_ask::Context::default(), &mut k).0.finish(&mut k);
+    assert!(page.text().contains("no person has read over the formula"), "{}", page.text());
+}
+#[test]
+fn what_can_hurt_waits_for_a_reader_from_the_field() {
+    fn half(_: &mut Cx, a: &[Expr]) -> R {
+        Ok(Out::Done(a[0].clone()))
+    }
+    static RISKY: Area = Area::new("risky", "", &[Entry::run("Dose[x: Integer] -> Integer", "how much", Basis::Machine, half).ask(&["dose for {x}"]).examples(&[("Dose[1]", "1")])]).expert("a doctor");
+    static HOME: Area = Area::new("home", "", &[
+        Entry::run("FuseSize[x: Integer] -> Integer", "the fuse", Basis::Machine, half).expert("an electrician"),
+        Entry::run("TileCount[x: Integer] -> Integer", "tiles", Basis::Machine, half),
+    ]);
+    let s = |read: &str| System::new(&[&RISKY, &HOME], "", read, Arc::new(Nowhere)).unwrap();
+    assert!(show(&s(""), "Dose[1]").contains("stays off until a doctor has read it"));
+    assert!(show(&s(""), "FuseSize[1]").contains("stays off until an electrician has read it"));
+    assert_eq!(show(&s(""), "TileCount[1]"), "1");
+    assert_eq!(show(&s("risky\tDose[x: Integer] -> Integer\tDr Example\n"), "Dose[1]"), "1");
 }
 #[allow(dead_code)]
 mod review {

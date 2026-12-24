@@ -1,6 +1,6 @@
 # The plan: breadth first, in waves
 
-Quod should do what people use Mathematica, Wolfram|Alpha, MATLAB, Desmos, GeoGebra, Excel, R and Mathcad for. This is the order in which subjects are added. Each is an [area](AREAS.md): one folder, one author, one second reader. The plan has no dates.
+Quod should do what people use Mathematica, Wolfram|Alpha, MATLAB, Desmos, GeoGebra, Excel, R and Mathcad for. This is the order in which subjects are added. Each is an [area](AREAS.md): one folder, one author, one second reader. Anybody who knows a subject can [take part](AREAS.md#taking-part). The plan has no dates.
 
 Breadth comes first: a first version of every area before a deep version of any. A first version answers the usual questions, refuses the rest with a sentence, and passes the same checks as everything else. Depth follows area by area.
 
@@ -71,7 +71,7 @@ Of the 466 features 58 are refused on purpose, and 77 wait without a wave.
 1. One person makes the crates of the wave: folder, line in `crates/quod-all/Cargo.toml`, all names as `planned` with usage and wordings. After that no author touches a shared file.
 2. Each author fills one folder ([how](AREAS.md)).
 3. Whoever joins them runs `quod-all lock` and looks at every question of another area that is read differently.
-4. A second reader reads each entry and signs it. 50 questions per area that the author has not seen are asked, and the misses are sorted into not understood, refused and wrong. A wrong one stops the wave.
+4. A second person reads each entry and signs it; where a mistake can hurt somebody, one from the field, and until then the entry is off. 50 questions per area that the author has not seen are asked, and the misses are sorted into not understood, refused and wrong. A wrong one stops the wave.
 5. `quod-all freeze`, and the figures on this page are counted again.
 
 The contract may still change during wave 1. After it, it is frozen.
