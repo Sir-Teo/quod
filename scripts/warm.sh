@@ -18,3 +18,9 @@ done
 git ls-files -z --cached --others --exclude-standard | while IFS= read -r -d '' f; do
     if cmp -s "$from/$f" "$f"; then touch -r "$from/$f" "$f"; else touch "$f"; fi
 done
+# A test that finds its files by the folder of its crate has the other checkout's folder in it, and Cargo does not look at
+# that: it would test the other files. Such programs are built again.
+grep -ls '^# env-dep:CARGO_MANIFEST_DIR=' target/*/deps/*.d target/*/examples/*.d | while IFS= read -r f; do
+    n=${f##*-}
+    rm -rf "${f%/*/*}"/.fingerprint/*-"${n%.d}"
+done

@@ -161,7 +161,7 @@ cargo run -p quod-all -- check mechanics
 Measured on four cores that other builds kept busy: after a change in one area 6 seconds to build and 1 to check. After a change in `quod-host` it is half a minute, after one in `quod-area` up to 6 minutes, because nearly everything rests on it; collect what the contract lacks and change it once. The first build of a fresh checkout takes 10 minutes. Take it over from another checkout instead, with the settings above, in 10 seconds:
 
 ```sh
-scripts/warm.sh ../quod      # copies two gigabytes, and only what differs is built again
+scripts/warm.sh ../quod      # copies 2 GB, and only what differs is built again
 ```
 
 `scripts/test.sh` has the same settings, so it uses what is built already. For questions this build is quick enough. If you measure speed, or ask thousands of questions, `cargo build --profile quick` takes 4 minutes from nothing where a release takes 11, and answers about as fast.
