@@ -81,7 +81,7 @@ fn main() {
     let t = Instant::now();
     for f in s.reader.table.forms.iter().filter(|f| f.prefix.is_empty()) {
         for (_, p) in &f.phrases {
-            let q = wording(p, &f.params, &|k| if s.reader.table.kinds[f.params[k].kind].area.starts_with("inv") { "no5".into() } else { "2".into() });
+            let q = wording(p, &f.names(), &|k| if s.reader.table.kinds[f.holes()[k].1].area.starts_with("inv") { "no5".into() } else { "2".into() });
             let start = Instant::now();
             let r = s.reader.read(&q).readings;
             longest = longest.max(start.elapsed());
