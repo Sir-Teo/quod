@@ -113,7 +113,20 @@ fn asked(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Asked,
     let named = ["maths:", "math:", "facts:", "everyday:"].iter().any(|n| text.trim_start().to_lowercase().starts_with(n));
     let units = quod_area::unit::arguments(text, &is_area, &|_| false);
     let mine = if named || text.contains('\n') || text.len() > 400 { None } else { Some(s.ask(units.as_deref().unwrap_or(text))).filter(|p| !p.answers.is_empty()) };
-    let Some(p) = mine else { return (quod_ask::open(text, cx, brain), By::Before) };
+    let Some(p) = mine else {
+        let old = quod_ask::open(text, cx, brain);
+        // Nobody knows it as it stands. Perhaps a word in it is misspelt, which the page says
+        let fixed = if old.page.problem.is_none() || named || text.contains('\n') || text.len() > 400 { None } else { quod_ask::respell(text) };
+        let again = fixed.map(|(t, words)| (s.ask(&t), words)).filter(|(p, _)| p.answers.iter().any(|a| a.reading.lang != quod_host::read::CODE && a.line.record.value().is_ok_and(|v| *v != a.reading.expr)));
+        return match again {
+            Some((p, words)) => {
+                let mut page = Page { query: text.trim().into(), ..show(s, &p) };
+                page.reading.corrected = words;
+                (Asked::done(page), By::Areas)
+            }
+            None => (nearby(s, text, old), By::Before),
+        };
+    };
     let leads = p.answers.first().map_or(["", ""], |a| [owner(s, &a.reading), a.reading.form.map_or("", |k| s.reader.table.forms[k].name)]);
     // Nobody else knows numbers with an error: "2.30 +- 0.05" was a sum there
     let errors = p.answers.iter().any(|a| a.reading.expr.any(&mut |t| t.head_name() == Some("Around")));
@@ -131,6 +144,16 @@ fn asked(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Asked,
     let vague = |m: &str| m.starts_with("This cannot be computed yet") || m.ends_with("fits these values");
     let general = |m: &str| m.starts_with("This was not understood") || m.starts_with("The word") || vague(m);
     if old.page.problem.is_none() || vague(&says(&mine)) && !general(&says(&old.page)) { (old, By::Before) } else { (Asked::done(mine), By::Areas) }
+}
+/// Questions that the areas answer, first among those shown with a refusal, if they share two words with the text.
+fn nearby(s: &System, text: &str, mut old: Asked) -> Asked {
+    let words = |t: &str| t.to_lowercase().split(|c: char| !c.is_alphabetic()).filter(|w| w.len() > 3 && *w != "with").map(String::from).collect::<std::collections::HashSet<_>>();
+    if let Some(p) = &mut old.page.problem {
+        let own = words(text);
+        let near = s.reader.declined(text).1.into_iter().filter(|q| words(q).intersection(&own).count() > 1).map(|q| Link::new(q, q));
+        p.nearest = near.chain(std::mem::take(&mut p.nearest)).fold(vec![], |mut v: Vec<Link>, l| { if v.len() < 3 && !v.iter().any(|o| o.query == l.query) { v.push(l) } v });
+    }
+    old
 }
 /// How the text would be read, for showing it while somebody types.
 pub fn reading(s: &System, text: &str, cx: &Context, brain: &dyn Brain, units: u64) -> Option<Reading> {

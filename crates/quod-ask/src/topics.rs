@@ -525,7 +525,7 @@ fn burning(t: &str) -> Reply {
         let what = what.trim_start_matches("how many ").trim_start_matches("how much ").trim_start_matches("grams of ").trim_start_matches("g of ").trim_start_matches("mass of ");
         let made = match what { "water" | "h2o" => "H2O", "carbon dioxide" | "co2" => "CO2", _ => return None };
         let q = format!("how many grams of {made} from {amount} of {} in {}", b.1, b.2);
-        Some(crate::adapt::facts(&q)?.map(|f| f.as_usual(format!("{} burns completely: {}", crate::shapes::capital(b.0), b.2))))
+        Some(crate::adapt::facts(&q)?.map(|f| f.as_usual(format!("{} burns completely: {}", capital(b.0), b.2))))
     })
 }
 /// How much of something is dissolved in a volume: 5 g NaCl in 250 ml

@@ -30,5 +30,6 @@ area-strings = { path = "../../areas/strings" }
 
 [dev-dependencies]
 quod-data.workspace = true
+quod-facts.workspace = true
 quod-graphics.workspace = true
 quod-special.workspace = true

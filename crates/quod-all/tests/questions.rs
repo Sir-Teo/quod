@@ -11,14 +11,16 @@ fn brain() -> Kernel {
     SYSTEM.kernel()
 }
 fn ask(q: &str, cx: &Context, en: &mut Kernel) -> Option<Asked> {
-    if SYSTEM.ask(q).answers.is_empty() {
+    // Nobody else answers these, so they may not be left alone
+    let figure = include_str!("../../../tests/ask/figures.tsv").lines().any(|l| l.split('\t').next() == Some(q));
+    if !figure && SYSTEM.ask(q).answers.is_empty() {
         return None;
     }
     let (page, by) = open(&SYSTEM, q, cx, en);
     if by == By::Areas && std::env::var("ASK_SHOW").is_ok() {
         println!("{q}  =>  {}", page.page.answer.as_ref().map_or(page.page.problem.as_ref().map_or(String::new(), |p| p.message.clone()), |a| a.lines.iter().map(|l| l.text.clone()).collect::<Vec<_>>().join(" ; ")));
     }
-    (by == By::Areas).then_some(page)
+    (figure || by == By::Areas).then_some(page)
 }
 /// The notebook and the command line answer a question in words like the page, with its grade and sources, and a formula
 /// that fails keeps its own reason.

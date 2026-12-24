@@ -3,7 +3,7 @@ use crate::page::{Link, Problem};
 use crate::words::{fits, known, meant, tidy};
 use crate::{read, Brain, Context};
 
-/// Questions that work, one for each thing Quod can do. A test asks every one of them.
+/// Questions that work, one for each thing these readers can do. A test asks every one of them.
 pub const EXAMPLES: &[&str] = &[
     "12.5 x 8", "what is 15% of 80", "2^100", "3/4 + 5/6", "round 3.14159 to 2 decimals", "0.375 as a fraction", "1/7 as a decimal", "3/8 as a percentage", "17/5 as a mixed number", "0.00045 in scientific notation", "which is bigger 3/4 or 2/3",
     "is 97 prime", "prime factorization of 360", "factors of 36", "gcd of 48 and 36", "lcm of 4 and 6", "is 91 divisible by 7", "number of digits of 2^1000", "last digit of 7^100", "zeros at the end of 100!", "primes between 10 and 50", "10th prime number", "255 in binary", "2024 in roman numerals", "1234 in words", "17 mod 5",
@@ -13,7 +13,6 @@ pub const EXAMPLES: &[&str] = &[
     "derivative of x^2 at 3", "derivative of sin(x) e^x", "integrate x^2", "integrate x^2 from 0 to 1", "limit of sin x / x as x goes to 0", "taylor series of e^x", "tangent line to x^2 at x = 1", "maximum of 4x - x^2", "minimize x^2 + y^2 subject to x + y = 1", "critical points of x^3 - 3x", "inflection points of x^3 - 3x",
     "area between y = x and y = x^2", "arc length of the curve x^2 from 0 to 1", "average value of x^2 on [0, 3]", "volume of revolution of x^2 rotated about the x-axis from 0 to 1", "implicit derivative of x^2 + y^2 = 25", "gradient of x^2 y", "where is x^3 - 3x increasing", "double integral of x y over x from 0 to 1 and y from 0 to 2", "curvature of x^2 at 0", "radius of convergence of x^n/n", "sum of 1/n^2 from n = 1 to infinity", "does the series 1/n converge", "laplace transform of t^2", "solve y'' + y = 0", "a(n) = 2 a(n-1), a(0) = 3", "zeta(3)",
     "determinant of [[1,2],[3,4]]", "inverse of [[1,2],[3,4]]", "eigenvalues of [[2,1],[1,2]]", "[[1,2],[3,4]] * [[5,6],[7,8]]", "dot product of (1,2,3) and (4,5,6)", "cross product of (1,2,3) and (4,5,6)", "angle between (1,0) and (1,1)", "solve x + y = 3, x - y = 1 by elimination",
-    "area of a circle with radius 5", "circumference of a circle with radius 3", "volume of a sphere with radius 3", "surface area of a cylinder with radius 3 and height 5", "area of a triangle with sides 3, 4, 5", "triangle with sides 5, 6, 7", "hypotenuse of a right triangle with legs 3 and 4", "area of a rectangle 3 by 4", "interior angle of a regular pentagon",
     "slope of the line through (1,2) and (3,8)", "equation of the line through (1,2) and (3,8)", "distance between (1,2) and (4,6)", "midpoint of (1,2) and (4,6)", "circle with center (1,2) and radius 3", "foci of the ellipse x^2/25 + y^2/9 = 1", "intersection of y = 2x + 1 and y = 4 - x",
     "{1,2,3} union {3,4}", "subsets of {1,2,3}", "truth table for p and not q", "is p or not p a tautology",
     "plot sin(x)", "plot x^2 and x + 2", "plot x^2 + y^2 = 4", "polar plot r = 1 + cos(t)", "parametric plot (cos t, sin 2t)", "plot z = x^2 - y^2", "vector field (-y, x)", "plot x^2 + y^2 < 4", "bar chart of 3, 5, 2",
@@ -98,7 +97,7 @@ pub fn problem(text: &str, why: String, cx: &Context, brain: &mut dyn Brain) -> 
             near.push(Link::new(cut.clone(), cut));
         }
     }
-    let defaults = ["solve x^2 - 5x + 6 = 0", "area of a circle with radius 5", "population of France"];
+    let defaults = ["solve x^2 - 5x + 6 = 0", "derivative of x^2 at 3", "population of France"];
     for q in nearest(&t).into_iter().take(6).chain(defaults) {
         if near.len() == 3 {
             break;

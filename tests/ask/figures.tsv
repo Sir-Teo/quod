@@ -1,0 +1,52 @@
+# Shapes, triangles and solids.
+# Written by scripts/ask/corpus.py. Change it there.
+# --- flat shapes
+area of a circle with radius 5	value	25*Pi
+circumference of a circle with radius 3	value	6*Pi
+area of a circle with diameter 10	value	25*Pi
+radius of a circle with area 49 pi	value	7
+area of a triangle with base 6 and height 4	value	12
+area of a rectangle 5 by 8	value	40
+perimeter of a rectangle 5 by 8	value	26
+area of a square with side 7	value	49
+diagonal of a square with side 4	value	4*2^(1/2)
+area of a trapezoid with bases 3 and 5 and height 4	value	16
+area of a parallelogram with base 6 and height 3	value	18
+area of a rhombus with diagonals 6 and 8	value	24
+area of an ellipse with semi-axes 3 and 2	value	6*Pi
+area of a regular hexagon with side 2	value	6*3^(1/2)
+sum of interior angles of a hexagon	has	720
+interior angle of a regular octagon	has	135
+area of a sector with radius 6 and angle 60 degrees	value	6*Pi
+arc length of radius 10 and angle 90 degrees	value	5*Pi
+# --- triangles
+hypotenuse of a right triangle with legs 3 and 4	value	5
+right triangle with legs 5 and 12	has	13
+triangle with sides 3, 4, 5	has	90
+area of a triangle with sides 3, 4, 5	value	6
+area of a triangle with sides 5, 6, 7	value	6*6^(1/2)
+missing leg of a right triangle with hypotenuse 13 and leg 5	value	12
+height of an equilateral triangle with side 2	?value	3^(1/2)
+area of an equilateral triangle with side 4	value	4*3^(1/2)
+is 6, 8, 10 a right triangle	?has	Yes
+triangle with sides 1, 2, 10	declines	
+# --- solids
+volume of a sphere with radius 3	value	36*Pi
+surface area of a sphere with radius 2	value	16*Pi
+volume of a cube with side 5	value	125
+surface area of a cube with side 3	value	54
+volume of a cylinder with radius 2 and height 5	value	20*Pi
+volume of a cone with radius 3 and height 4	value	12*Pi
+volume of a box 2 by 3 by 4	value	24
+surface area of a box 2 by 3 by 4	value	52
+volume of a pyramid with base 6 by 6 and height 5	?value	60
+# --- as people typed them
+circle area 50 find radius	value	5*2^(1/2)/Pi^(1/2)
+a right angled triangle has sides 5 and 12 what is the hypotenuse	value	13
+right triangle hypotenuse 10 one side 6 find the other side	has	8
+triangle with sides 7, 8, 9 find the angles	near	48.189685104221401934 °
+ladder 5m long is 3m from the wall how high does it reach	has	4 m
+perimiter of a square with side 3	corrects	perimeter
+volum of a cube with side 2	corrects	volume
+hypotenus of 6 and 8	corrects	hypotenuse
+circumfrence of a circle with radius 1	corrects	circumference

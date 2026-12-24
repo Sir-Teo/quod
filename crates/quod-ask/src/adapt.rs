@@ -667,7 +667,7 @@ pub fn from_facts(a: quod_facts::FactAnswer) -> Found {
     };
     // "population of France" is about a population, "France" about a country
     let asked = a.reading.split(" of ").next().unwrap_or("").split(" between ").next().unwrap_or("").trim_start_matches("the ");
-    let title = if a.reading.len() > asked.len() + 4 && asked.len() < 40 && !matches!(a.kind, "constant" | "ranking" | "equation" | "comparison" | "compound") && !asked.contains(':') { crate::shapes::capital(asked) } else { title.to_string() };
+    let title = if a.reading.len() > asked.len() + 4 && asked.len() < 40 && !matches!(a.kind, "constant" | "ranking" | "equation" | "comparison" | "compound") && !asked.contains(':') { capital(asked) } else { title.to_string() };
     let mut f = Found::new(area, a.reading.clone()).answer(&title, vec![Piece::from(a.text)], grade, a.reason);
     if let (Some(p), Some(v)) = (&mut f.answer, &a.value) {
         p.value = Some(Expr::rat(v.mid.clone()));

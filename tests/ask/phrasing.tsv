@@ -6,7 +6,6 @@ greatest of 3/4, 5/7, 0.76	value	19/25
 which is the smallest of 0.3, 1/3, 0.33	value	3/10
 if 3 apples cost 2.40 how much do 5 cost	value	4
 if 5 workers take 6 days how many days do 10 workers take	has	3 days
-circle area 50 find radius	value	5*2^(1/2)/Pi^(1/2)
 rearrange v = u + at for t	has	t = (v - u)/a || t = -(u - v)/a
 # --- more from the classroom
 perpendicular bisector of (0,0) and (2,4)	has	y = 5/2 - x/2 || y = -x/2 + 5/2 || y = (5 - x)/2
@@ -37,12 +36,8 @@ squre root of 16	corrects	square
 facter x^2 - 1	corrects	factor
 slove 3x = 12	corrects	solve
 probablity of rolling a 6	corrects	probability
-perimiter of a square with side 3	corrects	perimeter
 averge of 4 and 8	corrects	average
 simplfy (x^2-4)/(x-2)	corrects	simplify
-volum of a cube with side 2	corrects	volume
-hypotenus of 6 and 8	corrects	hypotenuse
-circumfrence of a circle with radius 1	corrects	circumference
 capitol of Spain	corrects	capital
 devide 10 by 4	corrects	divide
 determinent of [[1,2],[3,5]]	corrects	determinant

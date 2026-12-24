@@ -93,6 +93,10 @@ fn quadratics(t: &str) -> Option<Found> {
     }) {
         return Some(f);
     }
+    if !fits(t.trim_end_matches('?'), "(what) (is) (the) quadratic|abc|pq formula").is_empty() {
+        let f = Found::new(AREA, "quadratic formula").answer("Quadratic formula", vec!["x = (-b + Sqrt[b^2 - 4*a*c])/(2*a) or x = (-b - Sqrt[b^2 - 4*a*c])/(2*a)".into()], Grade::EXACT, "A theorem of school mathematics");
+        return Some(f.note("The solutions of a x^2 + b x + c = 0, where a is not zero. Try: solve 2x^2 - 3x - 2 = 0"));
+    }
     try_fit(t, &["(use) (the) quadratic formula (for|on|to|of) (solve) *", "(solve) * with|using|by (the) quadratic formula"], |c| {
         let body = c[0].trim_start_matches("solve ");
         let body = body.split_once('=').filter(|p| p.1.trim() == "0").map_or(body, |p| p.0);

@@ -297,7 +297,7 @@ fn named(t: &str) -> Reply {
         _ => (run(sub(&i(1), &x), &|k, b, a| div(&sub(&mul(&sub(&i(2 * k + 1), &x), b), &mul(&i(k), a)), &i(k + 1))), "L", "(n+1) L(n+1) = (2n+1-x) L(n) - n L(n-1)", None),
     };
     let f = sp::expand(&canon(&f));
-    let name = crate::shapes::capital(kind);
+    let name = capital(kind);
     let mut p = Found::new("special functions", format!("the {name} polynomial {sym}_{n}(x)")).answer(&format!("{name} polynomial"), vec![Piece::from(&f)], Grade::EXACT, "Built up exactly from the rule that links three of them in a row");
     p.answer.as_mut()?.value = Some(f.clone());
     p = p.steps(vec![Step::new("The rule", rule), Step::new("The first two", format!("{sym}_0 = 1, {sym}_1 = {}", match kind { "legendre" => "x", "hermite" => "2 x", "chebyshev" if !second => "x", "chebyshev" => "2 x", _ => "1 - x" }))]);
