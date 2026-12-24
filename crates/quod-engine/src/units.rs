@@ -104,10 +104,13 @@ fn tables() -> &'static Tables {
             let base = Unit { sym: ss.split(' ').next().unwrap().into(), long: long.into(), f, d, off };
             let pres: Vec<&(&str, &str, i32)> = PREFIXES.iter().filter(|p| pre.split(' ').any(|q| q == p.0)).collect();
             for s in ss.split(' ').filter(|s| !s.is_empty()) {
-                // kb stands in the table, and is no thousand of bits
-                syms.entry(s.into()).or_default().insert(0, Unit { sym: s.into(), ..base.clone() });
+                syms.entry(s.into()).or_default().push(Unit { sym: s.into(), ..base.clone() });
                 for p in &pres {
                     let sym = format!("{}{s}", p.0);
+                    // kb stands in the table itself, and is no thousand of bits
+                    if UNITS.iter().any(|u| u.0.split(' ').any(|x| x == sym)) {
+                        continue;
+                    }
                     let u = Unit { sym: sym.clone(), long: format!("{}{}", p.1, base.long), f: &base.f * &unit::prefix(p), ..base.clone() };
                     syms.entry(sym).or_default().push(u);
                 }

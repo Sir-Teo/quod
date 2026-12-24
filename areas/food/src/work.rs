@@ -25,7 +25,7 @@ pub fn read_eaten(t: &str) -> Option<Expr> {
     let w = words(t);
     // "20 g protein, 30 g carbs and 10 g fat" has a function of its own
     if t.split([',', ' ']).filter(|x| ["protein", "carbs", "carbohydrates", "fat"].contains(x)).count() > 1 { return None }
-    let other = ["burn", "burned", "burnt", "need", "day", "daily", "per", "joule", "joules", "j", "kj", "kwh", "wh", "btu", "week", "month", "lose", "running", "walking", "swimming", "it", "that", "this", "how", "much", "many", "is", "for", "vs", "versus", "or", "than", "i", "we"];
+    let other = ["burn", "burned", "burnt", "need", "day", "daily", "per", "joule", "joules", "j", "kj", "kwh", "wh", "btu", "week", "month", "lose", "running", "walking", "swimming", "it", "that", "this", "how", "much", "many", "is", "for", "vs", "versus", "or", "than", "i", "we", "at", "mass", "magnitude", "car", "photon", "photons"];
     if ["in", "of", "from"].contains(&w.first().map_or("", |x| x)) { return None }
     if w.iter().any(|x| other.contains(&x.as_str())) || w.len() > 60 { return None }
     match meal::read(t) {
