@@ -90,12 +90,14 @@ pub struct Reader {
     spoken: OnceLock<HashSet<String>>,
     settled: Vec<Settled>,
 }
-const FRAMES: &[&str] = &["what is", "what's", "whats", "what are", "how much is", "find", "calculate", "compute", "work out", "please", "show me", "show", "tell me", "give me", "was ist", "wie groß ist", "berechne"];
+const FRAMES: &[&str] = &["what is", "what's", "whats", "what are", "how much is", "find", "calculate", "compute", "work out", "please", "show me", "show", "tell me", "give me", "i have", "was ist", "wie groß ist", "berechne"];
 const SMALL: &[&str] = &["the", "a", "an", "der", "die", "das"];
 /// Between the numbers of a formula question.
-const LINKS: &[&str] = &["of", "with", "at", "is", "and", "for", "has", "having", "that", "=", ",", "in", "to", "by", "when", "if", "its", "from", "on", "are"];
+const LINKS: &[&str] = &["of", "with", "at", "is", "and", "for", "has", "having", "that", "=", ",", "in", "to", "by", "when", "if", "its", "from", "on", "are", "whose", "it", "each"];
 /// "circle area 50 find the radius": words that ask for what stands behind them.
 const ASKS: &[&str] = &["find", "what", "calculate", "determine"];
+/// "30 cm high", "how high is it": the measure that such a word speaks of.
+const AFTER: &[(&str, &str)] = &[("high", "height"), ("tall", "height"), ("long", "length"), ("wide", "width"), ("deep", "depth"), ("across", "diameter"), ("thick", "thickness")];
 /// Shown as not used.
 const THINGS: &[&str] = &["ball", "car", "object", "body", "stone", "block", "moving", "travelling", "lifted", "falling", "weight"];
 /// The language of a reading that was typed as a call.
@@ -267,6 +269,16 @@ fn glance(p: &str) -> Option<Glance<'_>> {
 }
 fn bits(i: usize, j: usize) -> u64 {
     (i..j.min(64)).fold(0, |m, k| m | 1 << k)
+}
+/// "how many litres fit in a box ...", "how many square feet is a room ...": the volume or the area, in that unit.
+fn contents(raw: &str) -> Option<String> {
+    let t = raw.trim().trim_end_matches(['?', '.']).to_lowercase();
+    let t = t.strip_prefix("how many ")?;
+    let (unit, thing) = [" can fit in ", " fit into ", " fit in ", " go into ", " go in ", " are there in ", " are in ", " does ", " is "].iter().find_map(|l| t.split_once(l))?;
+    let thing = [" hold", " have", " take", " contain"].iter().find_map(|e| thing.strip_suffix(e)).unwrap_or(thing);
+    let dim = |u: &str| unit::unit(u).map(|u| u.dim);
+    let what = if dim(unit)? == dim("m^3")? { "volume" } else if dim(unit)? == dim("m^2")? { "area" } else { return None };
+    Some(format!("{what} of {thing} in {unit}"))
 }
 impl Reader {
     pub fn new(table: Arc<Table>, settled: &str) -> Result<Reader, Bad> {
@@ -478,6 +490,9 @@ impl Reader {
         let mut v = self.all(&t);
         if v.is_empty() {
             v.extend(self.code(raw));
+        }
+        if v.is_empty() {
+            v = contents(raw).map(|t| self.all(&self.text(&t))).unwrap_or_default();
         }
         v.sort_by_cached_key(|r| (std::cmp::Reverse(r.words.count_ones()), r.expr.to_string()));
         let mut seen = HashSet::new();
@@ -728,6 +743,9 @@ impl Reader {
         let mut given: Vec<(Option<usize>, Expr)> = vec![];
         // Where the last value ended
         let mut end = 0;
+        let called = |w: &str| AFTER.iter().find(|x| x.0 == w).filter(|_| system).and_then(|x| labels.iter().find(|l| l.0.len() == 1 && l.0[0] == x.1)).map(|x| x.1.clone());
+        // "how long is": what is asked for, if nothing else is
+        let mut how: Option<Vec<usize>> = None;
         while i < t.tok.len() {
             let w = &t.tok[i];
             // r = 3
@@ -765,9 +783,14 @@ impl Reader {
             let free = |v: &[usize]| v.iter().copied().find(|k| !given.iter().any(|g| g.0 == Some(*k)));
             let near = last.as_ref().and_then(|x| free(&x.0));
             if let Some((n, q)) = value(i, near) {
+                let named = near;
                 let near = near.filter(|k| q.is_number() || q.contains(&Expr::sym("Pi")) || self.table.fit(&q, l.letters[*k].kind) == Fit::Yes);
                 if let (Some(_), Some(x)) = (near, last.as_mut()) {
                     x.1 = true;
+                }
+                // "radius of a circle with area 20 cm": no area, and it must not become the radius
+                if system && near.is_none() && named.is_some() && !asked.is_empty() {
+                    return None;
                 }
                 given.push((near, q));
                 i += n;
@@ -778,7 +801,18 @@ impl Reader {
             if w.0 == "of" && t.tok.get(i + 1).is_some_and(|n| matches!(&*n.0, "a" | "an" | "the")) {
                 asked.extend(last.take().filter(|x| !x.1).map(|x| x.0));
             }
-            if THINGS.contains(&w.0.as_str()) {
+            if let Some(n) = t.tok.get(i + 1).filter(|n| system && w.0 == "how" && AFTER.iter().any(|x| x.0 == n.0)) {
+                how = called(&n.0);
+                i += 1;
+            } else if let Some(g) = given.last().filter(|_| i > 0 && end == i && AFTER.iter().any(|x| x.0 == w.0)).map(|g| g.0) {
+                if g.is_none() {
+                    let k = called(&w.0).and_then(|v| free(&v))?;
+                    given.last_mut()?.0 = Some(k);
+                    words |= bits(i, i + 1);
+                }
+            } else if system && i == 0 && matches!(&*w.0, "draw" | "sketch") {
+                // The picture comes with the answer
+            } else if THINGS.contains(&w.0.as_str()) {
                 unused.push(w.0.clone());
             } else if ASKS.contains(&w.0.as_str()) {
                 asked.extend(last.take().filter(|x| !x.1).map(|x| x.0));
@@ -788,6 +822,9 @@ impl Reader {
             i += 1;
         }
         asked.extend(last.filter(|x| !x.1).map(|x| x.0));
+        if asked.is_empty() {
+            asked.extend(how);
+        }
         if !there || given.is_empty() {
             return None;
         }
