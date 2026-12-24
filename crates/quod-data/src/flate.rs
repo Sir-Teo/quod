@@ -263,10 +263,14 @@ impl In<'_> {
         Ok(v)
     }
 }
-/// Symbols by code length, for canonical decoding one bit at a time.
+/// Most codes are found with one look at the next bits; the few that are longer, one bit at a time.
+const LOOK: u32 = 9;
+/// Symbols by code length, for canonical decoding.
 struct Tree {
     count: [u16; 16],
     symbol: Vec<u16>,
+    /// For each value of the next bits, the symbol and the length of its code. A length of 0: longer, or no code.
+    fast: Vec<(u16, u8)>,
 }
 impl Tree {
     fn new(l: &[u8]) -> Tree {
@@ -274,9 +278,33 @@ impl Tree {
         l.iter().filter(|x| **x > 0).for_each(|x| count[*x as usize] += 1);
         let mut v: Vec<(u8, u16)> = l.iter().enumerate().filter(|x| *x.1 > 0).map(|(i, x)| (*x, i as u16)).collect();
         v.sort();
-        Tree { count, symbol: v.into_iter().map(|x| x.1).collect() }
+        let mut fast = vec![(0u16, 0u8); 1 << LOOK];
+        let (mut code, mut before) = (0u32, 0u8);
+        for (n, s) in &v {
+            code <<= n - before;
+            before = *n;
+            if *n as u32 > LOOK || code >> n != 0 {
+                break;
+            }
+            // The first bit of a code is the lowest of the next bits
+            let low = (code.reverse_bits() >> (32 - *n as u32)) as usize;
+            fast.iter_mut().skip(low).step_by(1 << n).for_each(|f| *f = (*s, *n));
+            code += 1;
+        }
+        Tree { count, symbol: v.into_iter().map(|x| x.1).collect(), fast }
     }
     fn read(&self, r: &mut In) -> Result<usize, String> {
+        while r.n < LOOK && r.i < r.s.len() {
+            r.acc |= (r.s[r.i] as u32) << r.n;
+            r.i += 1;
+            r.n += 8;
+        }
+        let (s, n) = self.fast[(r.acc & ((1 << LOOK) - 1)) as usize];
+        if n > 0 && n as u32 <= r.n {
+            r.acc >>= n;
+            r.n -= n as u32;
+            return Ok(s as usize);
+        }
         let (mut code, mut first, mut at) = (0i32, 0i32, 0i32);
         for n in 1..16 {
             code |= r.bits(1)? as i32;
@@ -300,6 +328,8 @@ pub fn inflate(src: &[u8], max: usize) -> Result<Vec<u8>, String> {
         let last = r.bits(1)? == 1;
         let kind = r.bits(2)?;
         if kind == 0 {
+            // The rest of the byte is skipped, and whole bytes that were looked at are given back
+            r.i -= r.n as usize / 8;
             (r.acc, r.n) = (0, 0);
             let h = src.get(r.i..r.i + 4).ok_or_else(bad)?;
             let n = u16::from_le_bytes([h[0], h[1]]) as usize;
@@ -409,6 +439,9 @@ mod tests {
     }
     #[test]
     fn fixed_and_stored_blocks() {
+        // Stored blocks between compressed ones, by zlib with a flush after each part
+        let text = "stored between two others, ".repeat(3);
+        assert_eq!(inflate(b"\x2a\x2e\xc9\x2f\x4a\x4d\x51\x48\x4a\x2d\x29\x4f\x4d\xcd\x53\x28\x29\xcf\x57\xc8\x2f\xc9\x48\x2d\x2a\xd6\x51\x28\x26\x4b\x0a\x00\x00\x00\xff\xff\xa2\xba\x14\x00\x00\x00\xff\xff\x4b\xcd\x4b\x01\x00", 200).unwrap(), [&text, &text[..], "end"].concat().as_bytes());
         // Written by zlib with strategy Z_FIXED, and with level 0
         assert_eq!(inflate(&[0x4b, 0x4c, 0x4a, 0x4e, 0x49, 0x4d, 0x4b, 0xcf, 0x48, 0x84, 0xd2, 0x00], 99).unwrap(), b"abcdefghabcdefgh");
         assert_eq!(inflate(&[1, 3, 0, 252, 255, b'a', b'b', b'c'], 99).unwrap(), b"abc");

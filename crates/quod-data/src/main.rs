@@ -30,8 +30,7 @@ fn main() -> Result<(), String> {
             }
             "pack" => {
                 let t = read(f)?;
-                quod_data::parse(&t).map_err(|e| format!("{}: {e}", f.display()))?;
-                write(f.with_extension("pack"), &quod_data::pack(&t))?;
+                write(f.with_extension("pack"), &quod_data::pack(&t).map_err(|e| format!("{}: {e}", f.display()))?)?;
             }
             _ => return Err("make <recipe>, check <table> or pack <table>".into()),
         }

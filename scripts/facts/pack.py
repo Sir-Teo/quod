@@ -9,8 +9,9 @@ the result and compares it with the tables line by line.
 
 Text is compressed with DEFLATE (RFC 1951). A stronger method, which mixed the
 guesses of eight context models for every bit, saved 34 KB of the download and
-took a hundred times as long to unpack, a second on a slow laptop for the table
-of cities. Yearly histories are coded as differences from a trend, with a binary
+took a hundred times as long to unpack: 0.2 s of a fast machine for the table of
+cities. Whoever changes that table also runs `cargo run -p quod-facts --example
+marks`. Yearly histories are coded as differences from a trend, with a binary
 arithmetic coder: I. Witten, R. Neal, J. Cleary, "Arithmetic Coding for Data
 Compression", 1987.
 """

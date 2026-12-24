@@ -16,7 +16,8 @@
 #![forbid(unsafe_code)]
 pub mod flate;
 pub mod make;
-use std::collections::HashMap;
+use quod_area::fold;
+use std::collections::{HashMap, HashSet};
 
 pub struct Origin<'a> {
     pub name: &'a str,
@@ -36,6 +37,13 @@ pub struct Sheet<'a> {
     pub times: HashMap<(usize, usize), &'a str>,
 }
 pub fn parse(text: &str) -> Result<Sheet<'_>, String> {
+    let (mut s, rest) = head(text)?;
+    rows(&mut s, rest)?;
+    Ok(s)
+}
+/// The sources and columns alone, which are all that a program needs to know of a table until somebody asks for a row, and
+/// the text of the rows.
+pub fn head(text: &str) -> Result<(Sheet<'_>, &str), String> {
     let mut lines = text.lines().peekable();
     let (mut edition, mut sources, mut owners) = ("", vec![], vec![]);
     while let Some(l) = lines.next_if(|l| l.starts_with('#')) {
@@ -56,7 +64,8 @@ pub fn parse(text: &str) -> Result<Sheet<'_>, String> {
     if sources.is_empty() {
         return Err("the first lines name the source".into());
     }
-    let head: Vec<&str> = lines.next().unwrap_or("").split('\t').collect();
+    let line = lines.next().unwrap_or("");
+    let head: Vec<&str> = line.split('\t').collect();
     if head.len() < 3 || head[..2] != ["key", "names"] {
         return Err("the line of columns begins with key and names".into());
     }
@@ -68,14 +77,21 @@ pub fn parse(text: &str) -> Result<Sheet<'_>, String> {
         return Err(format!("a source speaks of the column {c}, which is not there"));
     }
     let from = columns.iter().map(|c| owners.iter().position(|o| o.contains(&c.0)).unwrap_or(0)).collect();
-    let (mut rows, mut times, mut keys) = (vec![], HashMap::new(), HashMap::new());
-    for l in lines.filter(|l| !l.is_empty()) {
+    // `line` is a part of `text`
+    let rest = &text[(line.as_ptr() as usize - text.as_ptr() as usize + line.len()).min(text.len())..];
+    Ok((Sheet { edition, sources, columns, from, rows: vec![], times: HashMap::new() }, rest))
+}
+/// Read the rows under a head.
+pub fn rows<'a>(s: &mut Sheet<'a>, text: &'a str) -> Result<(), String> {
+    let width = s.columns.len() + 2;
+    let mut keys = HashSet::new();
+    for l in text.lines().filter(|l| !l.is_empty()) {
         let mut r: Vec<&str> = l.split('\t').collect();
         let key = r[0];
-        if r.len() != head.len() {
-            return Err(format!("the row {} has {} fields instead of {}", r[0], r.len(), head.len()));
+        if r.len() != width {
+            return Err(format!("the row {} has {} fields instead of {width}", r[0], r.len()));
         }
-        if keys.insert(r[0], ()).is_some() {
+        if !keys.insert(r[0]) {
             return Err(format!("the row {} is there twice", r[0]));
         }
         for (k, v) in r.iter_mut().enumerate().skip(2) {
@@ -83,31 +99,86 @@ pub fn parse(text: &str) -> Result<Sheet<'_>, String> {
                 if a.is_empty() || t.is_empty() {
                     return Err(format!("the row {key} has {v} where a figure and its time belong"));
                 }
-                times.insert((rows.len(), k - 2), t);
+                s.times.insert((s.rows.len(), k - 2), t);
                 *v = a;
             }
         }
-        rows.push(r);
+        s.rows.push(r);
     }
-    Ok(Sheet { edition, sources, columns, from, rows, times })
+    Ok(())
+}
+/// Under which names, written as [`fold`] writes them, a row is found: its key and its other names.
+pub fn names<'a>(r: &'a [&'a str]) -> impl Iterator<Item = String> + 'a {
+    std::iter::once(r[0]).chain(r[1].split('|')).filter(|n| !n.is_empty()).map(fold)
 }
 /// Larger tables than this go into the program in the compact form.
 pub const PLAIN: usize = 50_000;
-/// "quod-data 1", a line, the length of the text, and the text compressed.
-const MARK: &[u8] = b"quod-data 1\n";
-pub fn pack(text: &str) -> Vec<u8> {
-    [MARK, &(text.len() as u32).to_le_bytes(), &flate::deflate(text.as_bytes())].concat()
+/// "quod-data 2", a line, the length of the whole text, of its head and of the marks; the head as it is, the marks, and the
+/// rest of the text compressed.
+const MARK: &[u8] = b"quod-data 2\n";
+/// A packed table before it is unpacked. The head says which functions there are; the marks say which names are not in it.
+/// So a program with a hundred tables reads the one that a question is about.
+#[derive(Clone, Copy)]
+pub struct Packed<'a> {
+    pub head: &'a str,
+    marks: &'a [u8],
+    rest: &'a [u8],
+    size: usize,
+}
+/// The places of a name among `n` bits: four from one number, which is the same on every machine.
+fn places(name: &str, n: usize) -> impl Iterator<Item = usize> {
+    let mut h = name.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100_0000_01b3));
+    (0..4).map(move |_| {
+        h = (h ^ h >> 29).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        (h >> 20) as usize % n.max(1)
+    })
+}
+/// What tells most other words from these names. Two bytes a name: one other word in 400 looks like one of them.
+pub fn marks(names: &[String]) -> Vec<u8> {
+    let mut marks = vec![0u8; 2 * names.len()];
+    let n = 8 * marks.len();
+    names.iter().flat_map(|w| places(w, n)).for_each(|p| marks[p / 8] |= 1 << (p % 8));
+    marks
+}
+/// False: this is none of the names. True: it may be one.
+pub fn marked(marks: &[u8], name: &str) -> bool {
+    !marks.is_empty() && places(name, 8 * marks.len()).all(|p| marks[p / 8] >> (p % 8) & 1 == 1)
+}
+/// Packs a table; the text has to be one that [`parse`] reads.
+pub fn pack(text: &str) -> Result<Vec<u8>, String> {
+    let s = parse(text)?;
+    let head = text.len() - head(text)?.1.len();
+    let all: Vec<String> = s.rows.iter().flat_map(|r| names(r)).collect();
+    let marks = marks(&all);
+    let numbers = [text.len(), head, marks.len()].map(|n| (n as u32).to_le_bytes()).concat();
+    Ok([MARK, &numbers, &text.as_bytes()[..head], &marks, &flate::deflate(&text.as_bytes()[head..])].concat())
+}
+impl<'a> Packed<'a> {
+    pub fn new(b: &'a [u8]) -> Result<Packed<'a>, String> {
+        let b = b.strip_prefix(MARK).filter(|r| r.len() > 12).ok_or("this is no packed table")?;
+        let n = |k: usize| u32::from_le_bytes([b[4 * k], b[4 * k + 1], b[4 * k + 2], b[4 * k + 3]]) as usize;
+        let (size, head, marks) = (n(0), n(1), n(2));
+        let (Some(h), Some(m), Some(rest)) = (b.get(12..12 + head), b.get(12 + head..12 + head + marks), b.get(12 + head + marks..)) else { return Err("a part of this table is missing".into()) };
+        // What a file says about its own size is not believed before it is seen
+        if size > 1 << 28 || size < head || size - head > rest.len() * 1100 {
+            return Err("this table is larger than allowed".into());
+        }
+        Ok(Packed { head: std::str::from_utf8(h).map_err(|_| "this table is no text")?, marks: m, rest, size: size - head })
+    }
+    /// False: no row has this name. True: one may have it.
+    pub fn may_have(&self, name: &str) -> bool {
+        marked(self.marks, name)
+    }
+    /// The text of the rows.
+    pub fn rows(&self) -> Result<String, String> {
+        let t = flate::inflate(self.rest, self.size)?;
+        if t.len() != self.size {
+            return Err("a part of this table is missing".into());
+        }
+        String::from_utf8(t).map_err(|_| "this table is no text".into())
+    }
 }
 pub fn unpack(b: &[u8]) -> Result<String, String> {
-    let rest = b.strip_prefix(MARK).filter(|r| r.len() > 4).ok_or("this is no packed table")?;
-    let n = u32::from_le_bytes([rest[0], rest[1], rest[2], rest[3]]) as usize;
-    // What a file says about its own size is not believed before it is seen
-    if n > 1 << 28 || n > rest.len() * 1100 {
-        return Err("this table is larger than allowed".into());
-    }
-    let t = flate::inflate(&rest[4..], n)?;
-    if t.len() != n {
-        return Err("a part of this table is missing".into());
-    }
-    String::from_utf8(t).map_err(|_| "this table is no text".into())
+    let p = Packed::new(b)?;
+    Ok(p.head.to_string() + &p.rows()?)
 }
