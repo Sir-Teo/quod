@@ -122,52 +122,152 @@ fn deciding(cx: &mut Cx, d: &Expr, x: &Expr, a: &Expr, from: i64) -> R<Option<(i
     }
     Ok(None)
 }
+/// A curve between two places, where every |u| in it is either u or -u all the way.
+struct Arc {
+    f: Expr,
+    ends: (f64, f64),
+}
+/// The curve cut where one of its absolute values is 0, and the places of the cuts. Without one it is a single piece.
+fn arcs(cx: &mut Cx, f: &Expr, x: &Expr) -> R<(Vec<Arc>, Vec<Expr>)> {
+    let mut inner: Vec<Expr> = vec![];
+    f.any(&mut |t| {
+        if let Some([u]) = t.args_of("Abs") {
+            if u.contains(x) && !inner.contains(u) { inner.push(u.clone()) }
+        }
+        false
+    });
+    let mut cuts: Vec<(f64, Expr)> = vec![];
+    for u in &inner {
+        for r in roots(cx, &Expr::call("Equal", vec![u.clone(), Expr::from(0)]), x)? {
+            never_ending(cx, &r)?;
+            let Some(v) = size(cx, &r)? else { return cx.refuse(No::Input, say!("Where {u} is 0 depends on another letter", u)) };
+            if cuts.iter().all(|c| (c.0 - v).abs() > 1e-9) { cuts.push((v, r)) }
+        }
+    }
+    cuts.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let ends: Vec<f64> = [f64::NEG_INFINITY].into_iter().chain(cuts.iter().map(|c| c.0)).chain([f64::INFINITY]).collect();
+    let mut out = vec![];
+    for (k, w) in ends.windows(2).enumerate() {
+        let inside = match (k.checked_sub(1).and_then(|k| cuts.get(k)), cuts.get(k)) {
+            (Some(a), Some(b)) => put("(aa + bb)/2", &[("aa", &a.1), ("bb", &b.1)]),
+            (Some(a), None) => put("aa + 1/10^3", &[("aa", &a.1)]),
+            (None, Some(b)) => put("bb - 1/10^3", &[("bb", &b.1)]),
+            (None, None) => Expr::from(0),
+        };
+        let mut g = f.clone();
+        for u in &inner {
+            let Some(v) = size(cx, &at(u, x, &inside))? else { return cx.refuse(No::Unsupported, say!("Where {u} is positive could not be decided", u)) };
+            g = g.subst_raw(&Expr::call("Abs", vec![u.clone()]), &if v < 0.0 { put("-uu", &[("uu", u)]) } else { u.clone() });
+        }
+        out.push(Arc { f: cx.value(&g)?, ends: (w[0], w[1]) });
+    }
+    Ok((out, cuts.into_iter().map(|c| c.1).collect()))
+}
+fn never_ending(cx: &mut Cx, r: &Expr) -> R<()> {
+    if r.contains(&put("C[1]", &[])) {
+        return cx.refuse(No::Undefined, "There are infinitely many such points, because the curve repeats. Ask where they are in a range, as in: solve sin x = 1 from 0 to 360");
+    }
+    Ok(())
+}
+/// The places inside a piece where `d` is 0, and what the first derivative after it that is not 0 says there.
+fn zeros(cx: &mut Cx, d: &Expr, x: &Expr, ends: (f64, f64), from: i64) -> R<Vec<(f64, Expr, i64, f64)>> {
+    let mut out = vec![];
+    for r in roots(cx, &Expr::call("Equal", vec![d.clone(), Expr::from(0)]), x)? {
+        never_ending(cx, &r)?;
+        let v = size(cx, &r)?;
+        if v.is_some_and(|v| v <= ends.0 + 1e-9 || v >= ends.1 - 1e-9) {
+            continue;
+        }
+        let Some((k, s)) = deciding(cx, d, x, &r, from)? else { return cx.refuse(No::Unsupported, say!("What the curve does at {x} = {r} could not be decided", x, r)) };
+        out.push((v.unwrap_or(0.0), r, k, s));
+    }
+    Ok(out)
+}
+/// Does the curve turn at a place where it has no slope, as |x| does at 0? Both sides are compared with it, near by and nearer.
+fn corner(cx: &mut Cx, f: &Expr, x: &Expr, r: &Expr) -> R<Option<&'static str>> {
+    let Some(y) = size(cx, &at(f, x, r))? else { return Ok(None) };
+    let mut turns = vec![];
+    for near in ["rr + 1/10^3", "rr - 1/10^3", "rr + 1/10^5", "rr - 1/10^5"] {
+        turns.push(size(cx, &at(f, x, &put(near, &[("rr", r)])))?.map(|v| v - y));
+    }
+    let all = |up: bool| turns.iter().all(|t| t.is_some_and(|t| if up { t > 1e-12 } else { t < -1e-12 }));
+    Ok(if all(true) { Some("Local minimum") } else if all(false) { Some("Local maximum") } else { None })
+}
+/// The value at a place. Where the place is a decimal, 3*10^-16 is 0 with the error of its last digit.
+fn height(cx: &mut Cx, f: &Expr, x: &Expr, r: &Expr) -> R<Expr> {
+    ask(cx, "Chop[Simplify[ee]]", &[("ee", &at(f, x, r))])
+}
 pub fn stationary(cx: &mut Cx, a: &[Expr]) -> R {
     let (f, x) = graph(cx, &a[0], &a[1])?;
-    let d = ask(cx, "D[ff, xx]", &[("ff", &f), ("xx", &x)])?;
-    cx.step("Differentiate", f.clone(), d.clone());
-    let zero = Expr::call("Equal", vec![d.clone(), Expr::from(0)]);
-    if d.is_int(0) {
-        return cx.refuse(No::Undefined, "This is a level line: the slope is 0 everywhere");
+    let (pieces, mut places) = arcs(cx, &f, &x)?;
+    let (mut out, mut level) = (vec![], false);
+    for p in &pieces {
+        let d = ask(cx, "Simplify[D[ff, xx]]", &[("ff", &p.f), ("xx", &x)])?;
+        cx.step("Differentiate", p.f.clone(), d.clone());
+        if d.is_int(0) {
+            if pieces.len() == 1 {
+                return cx.refuse(No::Undefined, "This is a level line: the slope is 0 everywhere");
+            }
+            cx.note(say!("One piece of the curve is level: there it has the value {v} all the way, and none of its points is listed", v = p.f));
+            level = true;
+            continue;
+        }
+        for (v, r, k, s) in zeros(cx, &d, &x, p.ends, 2)? {
+            cx.step("LevelWhere", Expr::call("Equal", vec![d.clone(), Expr::from(0)]), Expr::call("Equal", vec![x.clone(), r.clone()]));
+            out.push((v, r, if k % 2 == 1 { "Level point where the curve goes on in the same direction" } else if s > 0.0 { "Local minimum" } else { "Local maximum" }));
+        }
+        // An upright piece: the slope is a quotient, and the curve has a value where its denominator is 0
+        let below = ask(cx, "Denominator[Together[dd]]", &[("dd", &d)])?;
+        if below.contains(&x) {
+            if let Ok(v) = cx.attempt(&put("Solve[bb == 0, xx, Reals]", &[("bb", &below), ("xx", &x)]), 1 << 24)? {
+                places.extend(v.args().iter().filter_map(|s| s.args().first()?.args_of("Rule").map(|r| r[1].clone())));
+            }
+        }
     }
-    let v = roots(cx, &zero, &x)?;
-    if v.iter().any(|r| r.contains(&put("C[1]", &[]))) {
-        return cx.refuse(No::Undefined, "There are infinitely many such points, because the curve repeats. Ask for the maximum or for the solutions in a range");
+    for r in places {
+        let Some(v) = size(cx, &r)?.filter(|v| out.iter().all(|o: &(f64, Expr, &str)| (o.0 - v).abs() > 1e-9)) else { continue };
+        if let Some(kind) = corner(cx, &f, &x, &r)? {
+            cx.note(say!("At {x} = {r} the curve turns in a corner or a point: it has no slope there", x, r));
+            out.push((v, r, kind));
+        }
     }
-    let mut out = vec![];
-    for r in v {
-        let y = ask(cx, "Simplify[ee]", &[("ee", &at(&f, &x, &r))])?;
-        let kind = match deciding(cx, &d, &x, &r, 2)? {
-            Some((k, s)) if k % 2 == 0 => if s > 0.0 { "Local minimum" } else { "Local maximum" },
-            Some(_) => "Level point where the curve goes on in the same direction",
-            None => return cx.refuse(No::Unsupported, say!("What the curve does at {x} = {r} could not be decided", x, r)),
-        };
-        cx.step("LevelWhere", zero.clone(), Expr::call("Equal", vec![x.clone(), r.clone()]));
-        out.push((kind, spot(r, y)));
-    }
-    if out.is_empty() {
+    if out.is_empty() && !level {
         cx.note("The slope is 0 nowhere, so there is no turning point");
     }
-    Ok(Out::Eval(rules(out)))
+    out.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut said = vec![];
+    for (_, r, kind) in out {
+        let y = height(cx, &f, &x, &r)?;
+        said.push((kind, spot(r, y)));
+    }
+    Ok(Out::Eval(rules(said)))
 }
 pub fn inflection(cx: &mut Cx, a: &[Expr]) -> R {
     let (f, x) = graph(cx, &a[0], &a[1])?;
-    let d = ask(cx, "D[ff, {xx, 2}]", &[("ff", &f), ("xx", &x)])?;
-    cx.step("DifferentiateTwice", f.clone(), d.clone());
-    if d.is_int(0) {
-        return Ok(Out::Done(Expr::list(vec![])));
-    }
-    let v = roots(cx, &Expr::call("Equal", vec![d.clone(), Expr::from(0)]), &x)?;
-    if v.iter().any(|r| r.contains(&put("C[1]", &[]))) {
-        return cx.refuse(No::Undefined, "There are infinitely many inflection points, because the curve repeats");
-    }
-    let mut out = vec![];
-    for r in v {
-        match deciding(cx, &d, &x, &r, 3)? {
-            Some((k, _)) if k % 2 == 1 => out.push(spot(r.clone(), ask(cx, "Simplify[ee]", &[("ee", &at(&f, &x, &r))])?)),
-            Some(_) => {}
-            None => return cx.refuse(No::Unsupported, "The sign of the second derivative could not be decided at every place where it is 0"),
+    let (pieces, cuts) = arcs(cx, &f, &x)?;
+    let (mut found, mut bends) = (vec![], vec![]);
+    for p in &pieces {
+        let (d, dd) = (ask(cx, "D[ff, xx]", &[("ff", &p.f), ("xx", &x)])?, ask(cx, "Simplify[D[ff, {xx, 2}]]", &[("ff", &p.f), ("xx", &x)])?);
+        cx.step("DifferentiateTwice", p.f.clone(), dd.clone());
+        if !dd.is_int(0) {
+            found.extend(zeros(cx, &dd, &x, p.ends, 3)?.into_iter().filter(|z| z.2 % 2 == 1).map(|z| (z.0, z.1)));
         }
+        bends.push((d, dd));
+    }
+    for (k, r) in cuts.iter().enumerate() {
+        let ([(d, l), (e, m)], Some(v)) = (&bends[k..k + 2], size(cx, r)?) else { continue };
+        // Just beside the cut, so that a second derivative that is 0 at it does not hide the change
+        let (l, m) = (size(cx, &at(l, &x, &put("rr - 1/10^4", &[("rr", r)])))?, size(cx, &at(m, &x, &put("rr + 1/10^4", &[("rr", r)])))?);
+        if !matches!((l, m), (Some(l), Some(m)) if l * m < 0.0) {
+            continue;
+        }
+        if yes(cx, "dd == ee", &[("dd", &at(d, &x, r)), ("ee", &at(e, &x, r))]) { found.push((v, r.clone())) } else { cx.note(say!("At {x} = {r} it also bends the other way from there on, but in a corner, which is not counted", x, r)) }
+    }
+    found.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut out = vec![];
+    for (_, r) in found {
+        let y = height(cx, &f, &x, &r)?;
+        out.push(spot(r, y));
     }
     Ok(Out::Done(Expr::list(out)))
 }
