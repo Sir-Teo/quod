@@ -279,6 +279,9 @@ impl Gate<'_> {
                 self.phrases(t, f, &pick);
             }
         }
+        if matches!(f.does, Does::Relation(_)) {
+            self.worded(t, f);
+        }
         if 2 * answered < rounds && !table && t.kind(f.name).is_err() {
             if let Does::Known = f.does { self.few.push(format!("{} {answered} of {rounds}", f.name)) } else { self.report.gaps.push(at(&format!("answers {answered} of {rounds} ordinary calls"))) }
         }
@@ -459,6 +462,7 @@ impl Gate<'_> {
             self.report.gaps.push(format!("{one}, and {} more of {} ways", missing.len() - 1, ways + missing.len()));
         }
         self.check(ways > 0 || n == m + 1, || at("nothing but its case can be worked out".into()));
+        self.worded(t, f);
         for o in ODD.iter().filter_map(|o| quod_expr::parse(o).ok()) {
             for n in &names {
                 self.bare(t, f, &Expr::call("SolveFor", vec![Expr::str(f.name), Expr::list(vec![Expr::call("Rule", vec![Expr::str(*n), o.clone()])])]));
@@ -516,10 +520,19 @@ impl Gate<'_> {
             }
         }
     }
+    /// The phrases of a formula, with a sample for each of its letters.
+    fn worded(&mut self, t: &Table, f: &Form) {
+        let sets: Vec<_> = f.holes().iter().map(|h| self.samples(t, h.1)).collect();
+        for r in 0..2 {
+            if let Some(pick) = sets.iter().map(|s| s.get(r % s.len().max(1))).collect::<Option<Vec<_>>>() {
+                self.phrases(t, f, &pick);
+            }
+        }
+    }
     /// What an author wrote as a phrase has to come back to this entry, whatever other areas say.
     fn phrases(&mut self, t: &Table, f: &Form, pick: &[&(String, Expr)]) {
-        for (_, p) in &f.phrases {
-            let s = wording(p, &f.params, &|k| pick[k].0.clone());
+        for (_, p) in f.phrases.iter().skip(f.named()) {
+            let s = wording(p, &f.names(), &|k| pick[k].0.clone());
             let r = self.s.reader.read(&s).readings;
             let mine = |x: &crate::read::Reading| x.form.is_some_and(|k| std::ptr::eq(&t.forms[k], f));
             self.check(r.iter().any(mine), || format!("{}, {}: \"{s}\" is read as {}", f.area, f.name, r.first().map_or("nothing".into(), |r| r.expr.to_string())));

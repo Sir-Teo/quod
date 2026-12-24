@@ -8,7 +8,7 @@ pub fn help(t: &Table, name: &str) -> Option<String> {
     let mut s = String::new();
     for f in t.by_name.get(name)?.iter().map(|k| &t.forms[*k]) {
         _ = writeln!(s, "{}\n    {}   ({})", f.shown(), f.usage, t.areas.iter().find(|a| a.name == f.area).map_or("", |a| a.title));
-        f.phrases.iter().take(3).for_each(|(_, p)| _ = writeln!(s, "    ask: {}", wording(p, &f.params, &|k| sample(t, f.params[k].kind))));
+        f.phrases.iter().take(3).for_each(|(_, p)| _ = writeln!(s, "    ask: {}", wording(p, &f.names(), &|k| sample(t, f.holes()[k].1))));
         if matches!(f.does, Does::Column(..) | Does::Rows(_) | Does::Top(..) | Does::Where(..)) {
             if let Some(k) = f.params.first().and_then(|p| t.kinds[p.kind].facts.as_ref()) {
                 _ = writeln!(s, "    from: {}", k.sources.iter().map(|s| s.name.as_str()).collect::<Vec<_>>().join("; "));

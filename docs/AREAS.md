@@ -66,6 +66,8 @@ quod-num.workspace = true    # whole numbers and fractions of any size: Int, Rat
 
 **Wordings** (`ask`): `{x}` is a parameter, `(a|b)` one of them, `(a|)` or `[a]` may be missing, ` & ` stands between pieces in any order. Each needs a word of its own, so `{x} of {y}` is refused, and round brackets do not stand inside round brackets. The letter of a formula need not be mentioned: `period of {f}` is enough for `FunctionPeriod[f: Formula, x: Variable]`.
 
+The first wording of a formula has the names of the thing itself, `kinetic energy|energy of motion`, and people put the values and the names of the letters around it as they like. Further wordings are phrases as everywhere, with a gap for every letter that is given: `acceleration of {m} pushed with {NewtonForce}` asks for the letter that is missing, and in a system the letter behind an arrow, `how high does it fly at {v} -> h`; without one it asks for everything that follows. Behind the arrow stand also values that the words imply: `how far from rest at {a} in {t} -> s, u = 0 m/s`. The page shows them with the others.
+
 **Kinds** say what an argument can be. General: Any, Held, Number, Integer, Truth, List, Text (in quotes), Words (a name without quotes), Formula, Variable, Quantity, Entity, Drawing. Quantities: Length, Mass, Speed and some fifty more, with their units, in `crates/quod-area/src/lib.rs`; Size is a length or a plain number. If a common kind or unit is missing, it is added there and not in an area.
 
 - *Number* is any number, also one that is not written out: `Sqrt[2]`, `ArcTan[2]`, `Zeta[3]`. It never has a unit. "5 %" is not a Number, because nobody could say whether 5 or 0.05 is meant.

@@ -6,7 +6,7 @@
 //!    are no scores and there is no order of areas, so a new area cannot take a question by being longer or later.
 //! 4. What is left over is settled by the public list of settled words; the page names the reading that was not taken.
 //! 5. If several are still left, the page shows each with its answer. Nobody chooses in silence.
-use crate::table::{Bad, Does, Fit, Form, Param, Table};
+use crate::table::{Bad, Does, Fit, Form, Table};
 use quod_area::{fold, unit};
 use quod_expr::Expr;
 use std::cell::{Cell, RefCell};
@@ -20,11 +20,19 @@ enum Part {
     Lit(Vec<Vec<u32>>),
     Hole(usize),
 }
+/// What a phrase of a formula says without words: the letter that it asks for, and letters with the values they have in
+/// this case, such as a speed of 0 m/s for "from rest".
+#[derive(Clone, Debug, Default)]
+struct Tail {
+    want: Option<usize>,
+    set: Vec<(usize, Expr)>,
+}
 struct Phrase {
     /// Its place among all wordings of all phrases, so that they are tried in the same order whatever was asked.
     number: u32,
     form: usize,
     parts: Vec<Part>,
+    tail: Tail,
     lang: &'static str,
 }
 /// A phrase as its author wrote it. With orders and optional parts it stands for many wordings, which are made when a
@@ -95,7 +103,7 @@ const SMALL: &[&str] = &["the", "a", "an", "der", "die", "das"];
 /// Between the numbers of a formula question.
 const LINKS: &[&str] = &["of", "with", "at", "is", "and", "for", "has", "having", "that", "=", ",", "in", "to", "by", "when", "if", "its", "from", "on", "are"];
 /// Shown as not used.
-const THINGS: &[&str] = &["ball", "car", "object", "body", "stone", "block", "moving", "travelling", "lifted", "falling", "weight"];
+const THINGS: &[&str] = &["ball", "car", "object", "body", "stone", "block", "moving", "travelling", "lifted", "falling", "weight", "box", "crate", "rock", "person", "man", "woman", "child", "boy", "girl", "train", "truck", "lorry", "bus", "bike", "bicycle", "cyclist", "runner", "plane", "boat", "something"];
 /// The language of a reading that was typed as a call.
 pub const CODE: &str = "code";
 const DEEPEST: usize = 3;
@@ -156,9 +164,9 @@ fn orders(p: &str) -> Vec<String> {
     out.iter().map(|o| o.iter().map(|k| v[*k]).collect::<Vec<_>>().join(" ")).collect()
 }
 /// A phrase in plain words: the first of several choices, optional parts kept, `fill` for the parameters.
-pub fn wording(p: &str, params: &[Param], fill: &dyn Fn(usize) -> String) -> String {
+pub fn wording(p: &str, params: &[&str], fill: &dyn Fn(usize) -> String) -> String {
     let (mut s, mut skip) = (String::new(), false);
-    for c in p.replace(" &", "").chars() {
+    for c in asked(p).0.replace(" &", "").chars() {
         match c {
             '[' | ']' | '(' => {}
             '|' => skip = true,
@@ -167,7 +175,11 @@ pub fn wording(p: &str, params: &[Param], fill: &dyn Fn(usize) -> String) -> Str
             _ => {}
         }
     }
-    params.iter().enumerate().fold(s, |s, (k, p)| s.replace(&format!("{{{}}}", p.name), &fill(k)))
+    params.iter().enumerate().fold(s, |s, (k, p)| s.replace(&format!("{{{p}}}"), &fill(k)))
+}
+/// `how far from rest at {a} in {t} -> s, u = 0 m/s`: the words, and what stands behind the arrow.
+fn asked(p: &str) -> (&str, &str) {
+    p.split_once(" -> ").unwrap_or((p, ""))
 }
 /// Every way to take or leave the parts in brackets; "(the|)" is another way to write "[(the)]".
 fn variants(p: &str) -> Vec<String> {
@@ -279,9 +291,8 @@ impl Reader {
                 let names = choices(f.entry.ask.first().unwrap_or(&f.name));
                 names.iter().for_each(|w| r.by_label.entry(w[0].clone()).or_default().push(r.laws.len()));
                 r.laws.push((form, names));
-                continue;
             }
-            for (k, (_, text)) in f.phrases.iter().enumerate() {
+            for (k, text) in f.phrases.iter().enumerate().skip(f.named()).map(|(k, p)| (k, asked(&p.1).0)) {
                 let g = glance(text);
                 let whole: Vec<String> = if g.is_none() { wordings(text).collect() } else { vec![] };
                 let g = g.unwrap_or_else(|| Glance { wordings: whole.len() as u32, words: whole.iter().filter_map(|t| glance(t)).flat_map(|g| g.words).collect(), always: vec![] });
@@ -323,7 +334,7 @@ impl Reader {
         let (mut seen, mut number) = (vec![0; self.seen.len()], 0);
         for a in &self.asks {
             let f = &self.table.forms[a.form];
-            let text = &f.phrases[a.k].1;
+            let text = asked(&f.phrases[a.k].1).0;
             let bad = |m: String| Bad { area: f.area, text: format!("{}: {m}", f.name) };
             // "{x} of {y}" would fit half of all questions
             let own = |w: &str| !w.is_empty() && !SMALL.contains(&w) && !LINKS.contains(&w);
@@ -343,7 +354,7 @@ impl Reader {
                 return Err(bad(format!("a bracket in \"{text}\" is not closed before the piece ends")));
             }
             for v in wordings(text) {
-                let parts = self.parts(f, &v).map_err(|m| bad(format!("{text}: {m}")))?;
+                let (parts, _) = self.parts(f, &v, asked(&f.phrases[a.k].1).1).map_err(|m| bad(format!("{text}: {m}")))?;
                 let words = || parts.iter().filter_map(|p| if let Part::Lit(a) = p { Some(a) } else { None }).flatten();
                 if words().next().is_none() || words().any(Vec::is_empty) {
                     return Err(bad(format!("an empty choice in \"{text}\", or no word of its own")));
@@ -357,15 +368,16 @@ impl Reader {
         }
         Ok(())
     }
-    /// One wording as words and holes.
-    fn parts(&self, f: &Form, p: &str) -> Result<Vec<Part>, String> {
+    /// One wording as words and holes, and what stands behind its arrow. A formula with a result needs none if one letter is
+    /// missing.
+    fn parts(&self, f: &Form, p: &str, tail: &str) -> Result<(Vec<Part>, Tail), String> {
         let mut out = vec![];
         let id = |w: &str| self.words.get(w).or_else(|| self.words.get(&fold(w))).copied().ok_or_else(|| format!("the word {w} was not counted"));
         let mut rest = p.trim();
         while !rest.is_empty() {
             if let Some(r) = rest.strip_prefix('{') {
                 let (n, r) = r.split_once('}').ok_or("a { is not closed")?;
-                out.push(Part::Hole(f.params.iter().position(|p| p.name == n).ok_or_else(|| format!("there is no parameter {n}"))?));
+                out.push(Part::Hole(f.holes().iter().position(|p| p.0 == n).ok_or_else(|| format!("there is no parameter {n}"))?));
                 rest = r.trim_start();
             } else if let Some(r) = rest.strip_prefix('(') {
                 let (n, r) = r.split_once(')').ok_or("a ( is not closed")?;
@@ -378,12 +390,27 @@ impl Reader {
                 rest = rest[k..].trim_start();
             }
         }
+        let there = |k: usize| out.iter().any(|x| matches!(x, Part::Hole(j) if *j == k));
+        if let Does::Relation(l) | Does::System(l) = &f.does {
+            let mut to = Tail::default();
+            for t in tail.split(", ").filter(|t| !t.is_empty()) {
+                let (n, v) = t.split_once(" = ").map_or((t, None), |(n, v)| (n, Some(v)));
+                let k = l.letters.iter().position(|x| x.name == n).filter(|k| !there(*k)).ok_or_else(|| format!("{n} is no letter that is left"))?;
+                match v { Some(v) => to.set.push((k, unit::read(v).or_else(|| unit::exact(v)).ok_or_else(|| format!("{v} is no value"))?)), None => to.want = Some(k) }
+            }
+            let open: Vec<usize> = (0..l.letters.len()).filter(|k| !there(*k) && !to.set.iter().any(|s| s.0 == *k) && f.params.get(*k).is_none_or(|p| p.default.is_none())).collect();
+            if matches!(f.does, Does::Relation(_)) {
+                let [k] = open[..] else { return Err("a phrase of a formula has all letters but one".into()) };
+                to.want = Some(k);
+            }
+            return Ok((out, to));
+        }
         // The letter of a formula need not be named: "period of sin(3 t)"
         let letter = |k: usize| self.table.kinds[k].name == "Variable" && f.params.iter().any(|p| self.table.kinds[p.kind].name == "Formula");
-        if let Some(p) = f.params.iter().enumerate().find(|(k, p)| p.default.is_none() && !letter(p.kind) && !out.iter().any(|x| matches!(x, Part::Hole(j) if j == k))) {
+        if let Some(p) = f.params.iter().enumerate().find(|(k, p)| p.default.is_none() && !letter(p.kind) && !there(*k)) {
             return Err(format!("{} is not mentioned and has no default", p.1.name));
         }
-        Ok(out)
+        Ok((out, Tail::default()))
     }
     /// The wordings whose rarest word is one of these.
     fn near(&self, words: impl Iterator<Item = u32>) -> Near {
@@ -396,7 +423,8 @@ impl Reader {
                     let a = &self.asks[*a as usize];
                     let (f, form) = (&self.table.forms[a.form], a.form);
                     let (lang, text) = &f.phrases[a.k];
-                    v.extend((a.number..).zip(wordings(text)).filter_map(|(number, t)| Some(Phrase { number, form, parts: self.parts(f, &t).ok()?, lang })));
+                    let (text, tail) = asked(text);
+                    v.extend((a.number..).zip(wordings(text)).filter_map(|(number, t)| { let (parts, tail) = self.parts(f, &t, tail).ok()?; Some(Phrase { number, form, parts, tail, lang }) }));
                 }
             }
         }
@@ -536,7 +564,7 @@ impl Reader {
                     Part::Hole(_) => true,
                 };
                 if p.parts.len() <= j - i && p.parts.iter().all(there) {
-                    let mut args = vec![None; self.table.forms[p.form].params.len()];
+                    let mut args = vec![None; self.table.forms[p.form].holes().len()];
                     self.fit(t, p, 0, i, j, depth, &mut args, 0, &mut out);
                 }
             }
@@ -551,6 +579,12 @@ impl Reader {
         let form = &self.table.forms[p.form];
         let Some(part) = p.parts.get(k) else {
             if i == j {
+                let inner = || args.iter().flatten();
+                let read = |gives: usize, expr: Expr| Reading { form: Some(p.form), gives, expr, words: inner().fold(words, |w, r| w | r.words), unused: inner().flat_map(|r| r.unused.clone()).collect(), assumed: inner().flat_map(|r| r.assumed.clone()).collect(), lang: p.lang };
+                if let Some(e) = solved(form, args, &p.tail) {
+                    out.push(read(p.tail.want.map_or(form.gives, |k| form.holes()[k].1), e));
+                    return;
+                }
                 let mut a: Vec<Expr> = vec![];
                 for (x, q) in args.iter().zip(&form.params) {
                     match (x, &q.default) {
@@ -559,8 +593,7 @@ impl Reader {
                         _ => match self.letter(form, args) { Some(x) => a.push(x), None => return },
                     }
                 }
-                let inner = || args.iter().flatten();
-                out.push(Reading { form: Some(p.form), gives: form.gives, expr: form.call(a), words: inner().fold(words, |w, r| w | r.words), unused: inner().flat_map(|r| r.unused.clone()).collect(), assumed: inner().flat_map(|r| r.assumed.clone()).collect(), lang: p.lang });
+                out.push(read(form.gives, form.call(a)));
             }
             return;
         };
@@ -582,7 +615,7 @@ impl Reader {
                         _ => true,
                     };
                     if next {
-                        for r in self.hole(t, form.params[*h].kind, i, e, depth) {
+                        for r in self.hole(t, form.holes()[*h].1, i, e, depth) {
                             args[*h] = Some(r);
                             self.fit(t, p, k + 1, e, j, depth, args, words, out);
                             args[*h] = None;
@@ -875,7 +908,7 @@ impl Reader {
             return self.table.say(e);
         };
         // The optional part stays: it names what was assumed
-        wording(p, &f.params, &|k| e.args().get(f.prefix.len() + k).map_or(String::new(), |a| self.echo(a)))
+        wording(p, &f.names(), &|k| e.args().get(f.prefix.len() + k).map_or(String::new(), |a| self.echo(a)))
     }
     /// The one place of a phrase that did not get what it needs, as a sentence.
     pub fn misfit(&self, raw: &str) -> Option<String> {
@@ -915,6 +948,17 @@ impl<'a> Text<'a> {
     fn slice(&self, i: usize, j: usize) -> &'a str {
         &self.raw[self.tok[i].1..self.tok[j - 1].2]
     }
+}
+/// What a phrase of a formula asks for. If that is its result, the call itself does it.
+fn solved(f: &Form, args: &[Option<Reading>], tail: &Tail) -> Option<Expr> {
+    let (Does::Relation(l) | Does::System(l)) = &f.does else { return None };
+    let value = |k: usize| tail.set.iter().find(|s| s.0 == k).map(|s| s.1.clone()).or_else(|| args[k].as_ref().map(|r| r.expr.clone())).or_else(|| f.params.get(k)?.default.clone());
+    let given: Vec<(usize, Expr)> = (0..args.len()).filter(|k| Some(*k) != tail.want).filter_map(|k| Some((k, value(k)?))).collect();
+    if tail.want == Some(f.params.len()) && matches!(f.does, Does::Relation(_)) {
+        return Some(f.call(given.into_iter().map(|g| g.1).collect()));
+    }
+    let rules = Expr::list(given.into_iter().map(|(k, e)| Expr::call("Rule", vec![Expr::str(l.letters[k].name), e])).collect());
+    Some(Expr::call("SolveFor", [Expr::str(f.name)].into_iter().chain(tail.want.map(|k| Expr::str(l.letters[k].name))).chain([rules]).collect()))
 }
 /// `f[Each[a, b]]` as `{f[a], f[b]}`; two of them pair up with nothing and stay, which the caller cannot answer.
 fn spread(e: &Expr) -> Expr {

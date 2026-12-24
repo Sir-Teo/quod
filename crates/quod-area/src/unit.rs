@@ -391,13 +391,17 @@ fn several(n: &str, first: &str, rest: &str) -> Option<Expr> {
     }
     Some(quantity(Expr::rat(&(&big * &ratio) + &v), small.args()[1].as_str()?))
 }
-/// As `read`, where a kind with this unit is wanted: `25 C` is a temperature there, and not a charge.
+/// As `read`, where a kind with this unit is wanted: `25 C` is a temperature there, and not a charge, and `0.8 c` a speed.
 pub fn read_as(t: &str, wanted: &str) -> Option<Expr> {
     let short = |s: &str| t.trim().strip_suffix(s).and_then(|n| typed(n.trim().trim_end_matches('°').trim()));
     let fits = |e: &Expr| of(e).is_some_and(|u| unit(wanted).is_some_and(|w| w.dim == u.dim));
     let e = read(t).filter(fits);
     if e.is_none() && unit(wanted).is_some_and(|u| u.dim == made("K")) {
         return short("C").or(short("c")).map(|v| quantity(v, "degC")).or_else(|| short("F").or(short("f")).map(|v| quantity(v, "degF")));
+    }
+    // A small c alone is no unit: it could as well be cents or a letter
+    if e.is_none() && unit(wanted).is_some_and(|u| u.dim == made("m s-1")) {
+        return t.trim().strip_suffix('c').and_then(|n| exact(n.trim())).and_then(|v| v.as_rat()).map(|v| quantity(Expr::rat(&v * &Rat::from(299792458)), "m/s"));
     }
     e
 }
