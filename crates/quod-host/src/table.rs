@@ -290,13 +290,24 @@ impl Table {
         self.kinds[k].facts.is_some()
     }
     /// The letters of a formula or a system.
-    fn laws(&self, e: &'static Entry, name: Option<&'static str>, letters: Vec<(&'static str, &'static str, usize)>) -> Laws {
-        let words: Vec<Vec<&str>> = letters.iter().map(|l| l.1.split('|').collect()).collect();
-        let list = letters.iter().enumerate().map(|(k, l)| {
+    fn laws(&self, e: &'static Entry, name: Option<&'static str>, letters: Vec<(&'static str, &'static str, usize)>) -> Result<Laws, String> {
+        // A letter that is a word is called by it: `height: Length` is the height and then the length
+        let spoken = |n: &str| matches!(e.body, Body::Relation(_)) && n.len() > 3 && n.starts_with(char::is_lowercase) && !e.letters.iter().any(|l| l.0 == n);
+        let words: Vec<Vec<&'static str>> = letters.iter().map(|l| {
+            let own = Some(l.0).filter(|n| spoken(n));
+            own.into_iter().chain(l.1.split('|').filter(|w| !w.is_empty() && own != Some(w))).collect()
+        }).collect();
+        if let Some(k) = words.iter().position(Vec::is_empty) {
+            return Err(format!("nobody can ask for {n}: write .letters(&[(\"{n}\", \"what people call it\")])", n = letters[k].0));
+        }
+        let list: Vec<Letter> = letters.iter().enumerate().map(|(k, l)| {
             let shared = words.iter().enumerate().any(|(j, w)| j != k && w[0] == words[k][0]);
             Letter { name: l.0, words: words[k].clone(), kind: l.2, unit: self.kinds[l.2].def.unit, key: if shared { format!("{} {}", words[k][0], l.0) } else { words[k][0].into() } }
         }).collect();
-        Laws::new(e, name, list)
+        if let Some(u) = e.units.iter().find(|u| !unit::unit(u).is_some_and(|u| list.iter().any(|l| unit::unit(l.unit).is_some_and(|k| k.dim == u.dim)))) {
+            return Err(format!("{u} is not a unit of any letter"));
+        }
+        Ok(Laws::new(e, name, list))
     }
     fn enter(&mut self, a: &'static Area, e: &'static Entry) -> Result<(), String> {
         let form = |name, prefix, params, gives, usage: String, does, phrases: Vec<String>| Form { area: a.name, name, entry: e, prefix, params, gives, usage, constant: false, valid: OnceLock::new(), does, phrases: phrases.into_iter().map(|p| ("en", p)).collect(), reviewed: false, off: "" };
@@ -342,7 +353,7 @@ impl Table {
         let read = |s: &str| quod_expr::parse(s).map_err(|m| format!("{s}: {}", m.msg));
         if let Body::System(letters, _) = e.body {
             let v = letters.iter().map(|(n, w, k)| Ok((*n, *w, self.kind(k)?))).collect::<Result<Vec<_>, String>>()?;
-            let (laws, any) = (self.laws(e, None, v), self.kind("Any")?);
+            let (laws, any) = (self.laws(e, None, v)?, self.kind("Any")?);
             self.push(form(e.sig, vec![], vec![], any, e.usage.into(), Does::System(laws), vec![]));
             return Ok(());
         }
@@ -364,7 +375,7 @@ impl Table {
                 let named = |p: &Param| e.letters.iter().find(|l| l.0 == p.name).map_or(self.kinds[p.kind].def.words, |l| l.1);
                 let mut v: Vec<_> = params.iter().map(|p| (p.name, named(p), p.kind)).collect();
                 v.push((s.name, e.ask.first().copied().unwrap_or(s.name), self.kind(s.gives)?));
-                Does::Relation(self.laws(e, Some(s.name), v))
+                Does::Relation(self.laws(e, Some(s.name), v)?)
             }
             Body::Kind(_) | Body::Facts(_) | Body::Packed(_) | Body::System(..) | Body::Rule(..) => return Ok(()),
         };
@@ -390,6 +401,10 @@ impl Table {
         };
         let value = || e.is_number() || e.as_str().is_some() || e.is_list() || e.is_sym("True") || e.is_sym("False") || e.head_name().is_some_and(|h| self.heads.contains(h));
         if yes { Fit::Yes } else if value() { Fit::No } else { Fit::Open }
+    }
+    /// Is it a number that never has a unit, such as an efficiency? A size may be 3 or 3 m, so it is not.
+    pub fn pure(&self, k: usize) -> bool {
+        self.kinds[k].def.unit.is_empty() && self.fit(&unit::quantity(Expr::from(1), "m"), k) != Fit::Yes
     }
     /// The kind a value belongs to: the first that has something to show.
     pub fn kind_of(&self, e: &Expr) -> Option<&KindRow> {
@@ -472,7 +487,7 @@ impl Form {
         self.valid.get_or_init(|| conditions(self.entry).unwrap_or_else(|m| vec![(Expr::sym("False"), m)]))
     }
     /// The arguments in the places of the parameters, if there are as many as the form takes.
-    fn given(&self, args: &[Expr]) -> Option<Vec<Expr>> {
+    pub fn given(&self, args: &[Expr]) -> Option<Vec<Expr>> {
         let args = args.get(self.prefix.len()..).filter(|_| args[..self.prefix.len()] == self.prefix[..])?;
         let is_option = |a: &Expr| a.args_of("Rule").and_then(|r| r[0].as_sym()).and_then(|s| self.params.iter().position(|p| p.option && p.name == s.name()));
         let (mut plain, mut out) = (args.iter().filter(|a| is_option(a).is_none()), vec![]);

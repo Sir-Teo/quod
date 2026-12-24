@@ -218,9 +218,9 @@ fn random_derivatives_long() {
 #[test]
 fn hostile_input_is_refused_not_fatal() {
     let gave = |f: &str| {
-        let t = std::time::Instant::now();
+        let t = quod_num::Busy::start();
         let r = integrate(&parse(f).unwrap(), &x(), 2_000_000);
-        assert!(t.elapsed().as_secs() < 20, "{f} took {:?}", t.elapsed());
+        assert!(t.took().as_secs() < 20, "{f} took {:?}", t.took());
         r
     };
     for f in ["0.5 x", "x + Infinity", "{x, 1}", "x == 1", "1/(x - x)", "Log[0] x", "True", "\"x\" x", "Foo[x]", "Abs[Foo[x]] + x", "x[2]", "Floor[x]", "Sin[x, 2]", "Exp[]", "0^x/0"] {

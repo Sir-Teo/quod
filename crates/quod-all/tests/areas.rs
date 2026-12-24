@@ -6,7 +6,7 @@ use quod_kernel::Grade;
 use std::sync::Arc;
 mod samples;
 
-const SAMPLES: &[&Area] = &[&samples::factors::AREA, &samples::sound::AREA, &samples::triangles::AREA];
+const SAMPLES: &[&Area] = &[&samples::coefficients::AREA, &samples::factors::AREA, &samples::sound::AREA, &samples::triangles::AREA];
 /// As if somebody had read every entry of an area.
 fn signed(a: &Area) -> String {
     a.entries.iter().map(|e| format!("{}\t{}\tthis test\t2026\n", a.name, e.signature())).collect()
@@ -73,8 +73,8 @@ fn slow(_: &mut Cx, a: &[Expr]) -> R {
     // Once is enough to be noticed
     static ONCE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
     let wait = a[0] == (-3).into() && ONCE.swap(false, std::sync::atomic::Ordering::Relaxed);
-    let t = std::time::Instant::now();
-    while wait && t.elapsed().as_millis() < 1600 {}
+    let t = quod_num::Busy::start();
+    while wait && t.took().as_millis() < 1600 {}
     Ok(Out::Done(Expr::from(1)))
 }
 fn odd(_: &mut Cx, a: &[Expr]) -> R {
@@ -99,6 +99,8 @@ static BAD: Area = Area::new("bad", "Mistakes", &[
     Entry::run("BadLater[x: Any] -> Any", "wrong when the number comes later", Basis::Exact, |_, a| Ok(Out::Done(if a[0].is_number() { Expr::from(7) } else { a[0].clone() }))).cite("-").examples(&[("BadLater[1]", "7")]),
     Entry::run("BadSource[n: Integer] -> Integer", "looked up somewhere", Basis::Sourced, |_, a| Ok(Out::Done(a[0].clone()))).examples(&[("BadSource[1]", "1")]),
     Entry::run("BadHead[n: Integer] -> List", "its example shows nothing", Basis::Machine, |_, _| Ok(Out::Done(Expr::list(vec![Expr::from(1)])))).examples(&[("Head[BadHead[1]]", "List")]),
+    Entry::run("BadOption[n: Integer, Medium -> Number = 1, Twice -> Truth = False] -> Integer", "forgets an option", Basis::Exact, |_, a| Ok(Out::Done(Expr::from(if a[2].is_sym("True") { 2 } else { 1 })))).cite("-").examples(&[("BadOption[1]", "1")]),
+    Entry::means("BadNothing[n: Number] -> Number", "exact numbers that stay as they are", "ArcTan[n] + Sinh[n] + Zeta[3] + Gamma[1/3]").examples(&[("BadNothing[2]", "ArcTan[2] + Sinh[2] + Zeta[3] + Gamma[1/3]")]),
     // Meant for something else, and one word longer than the phrase of the graphs
     Entry::run("BadGrab[n: Any] -> Any", "takes what belongs to others", Basis::Exact, |_, a| Ok(Out::Done(a[0].clone()))).cite("-").ask(&["shortest path from 1 to {n}"]).examples(&[("BadGrab[1]", "1")]),
 ]);
@@ -112,7 +114,11 @@ fn with(more: &[&'static Area], reviewed: &str) -> System {
 #[test]
 fn every_mistake_is_seen() {
     let s = with(&[&BAD], &read_all());
-    let f = gate::check(&s, "bad").faults;
+    let r = gate::check(&s, "bad");
+    let ignored: Vec<_> = r.gaps.iter().filter(|m| m.contains("may be ignored")).collect();
+    assert!(matches!(ignored[..], [m] if m.contains("BadOption: Medium")), "{:#?}", r.gaps);
+    let f = r.faults;
+    assert!(!f.iter().any(|m| m.contains("BadNothing")), "{f:#?}");
     for (what, name) in [("units of the formula", "BadUnits"), ("spends only", "BadSlow"), ("fault of the program", "BadPanic"), ("without a reason", "BadStop"), ("not of the kind", "BadKind"), ("gives False", "BadLaw"),
         ("claims to be exact", "BadClaim"), ("every argument", "BadSearch"), ("read as something else", "BadValue"),
         ("just as true of", "BadWhole"), ("with a letter first", "BadLater"), ("and not where", "BadSource")] {

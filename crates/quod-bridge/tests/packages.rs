@@ -122,12 +122,13 @@ fn the_limits_of_a_question_hold_for_all_packages() {
         "Fourier[Table[Sin[i]+0.,{i,30011}]]",
         "FindFit[Table[{i,Sin[i/7]+0.},{i,4000}],a Sin[b x]+c Cos[d x]+e,{a,b,c,d,e},x]",
     ] {
-        let start = std::time::Instant::now();
-        let lim = Limits { bytes: Some(1 << 30), late: Some(Arc::new(move || start.elapsed().as_millis() > 300)), ..Default::default() };
+        let start = quod_num::Busy::start();
+        let own = start.clone();
+        let lim = Limits { bytes: Some(1 << 30), late: Some(Arc::new(move || own.took().as_millis() > 300)), ..Default::default() };
         let r = Kernel::new(TABLE.clone()).answer(&quod_expr::parse(q).unwrap(), lim);
-        println!("{:?} {q}: {}", start.elapsed(), r.show().chars().take(100).collect::<String>());
-        if start.elapsed().as_millis() > 2000 {
-            bad.push(format!("{q} took {:?}: {}", start.elapsed(), r.show().chars().take(200).collect::<String>()));
+        println!("{:?} {q}: {}", start.took(), r.show().chars().take(100).collect::<String>());
+        if start.took().as_millis() > 2000 {
+            bad.push(format!("{q} took {:?}: {}", start.took(), r.show().chars().take(200).collect::<String>()));
         }
     }
     assert!(bad.is_empty(), "\n{}", bad.join("\n"));

@@ -58,7 +58,18 @@ fn joined(v: &[(String, i32)]) -> String {
     let down: String = m.iter().filter(|x| x.1 < 0).map(|x| format!("/{}", show(x))).collect();
     format!("{}{down}", if up.is_empty() && !down.is_empty() { "1".into() } else { up.join("*") })
 }
-fn product(v: Expr, f: Vec<(String, i32)>) -> Expr {
+fn product(mut v: Expr, mut f: Vec<(String, i32)>) -> Expr {
+    // 30 minutes at 700 kcal/h are 350 kcal and not 21000 kcal*minutes/h
+    let pair = |f: &[(String, i32)]| (1..f.len()).flat_map(|j| (0..j).map(move |i| (i, j))).find_map(|(i, j)| {
+        let (x, y) = (unit(&f[i].0)?, unit(&f[j].0)?);
+        (f[i].0 != f[j].0 && (f[i].1 > 0) != (f[j].1 > 0) && x.dim == y.dim && x.coin == y.coin).then(|| (i, j, x.scale(), y.scale()))
+    });
+    while let Some((i, j, x, y)) = pair(&f) {
+        let (_, p) = f.remove(j);
+        let power = |b: Expr, n: i32| Expr::call("Power", vec![b, Expr::frac(n as i64, WHOLE as i64)]);
+        v = Expr::call("Times", vec![v, power(y, p), power(x, -p)]);
+        f[i].1 += p;
+    }
     let name = joined(&f);
     match unit(&name) {
         // km/m is a number
@@ -121,6 +132,17 @@ pub fn sign(cx: &mut Cx, a: &[Expr]) -> R {
     amounts(cx, &[(&u, &x)])?;
     Ok(Out::Eval(Expr::call("Sign", vec![v])))
 }
+/// Of an angle in any unit. A formula has its angles as numbers already; a definition has them as they were given.
+macro_rules! turns {
+    ($($f:ident $how:literal),*) => { $(pub fn $f(cx: &mut Cx, a: &[Expr]) -> R {
+        let (v, u, x) = parts(cx, &a[0])?;
+        if x.dim != made("rad") {
+            return cx.refuse(No::Input, say!("{how} needs an angle or a number, and {u} is no unit of angle", how = $how, u));
+        }
+        Ok(Out::Eval(Expr::call($how, vec![x.base(v)])))
+    })* };
+}
+turns!(sin "Sin", cos "Cos", tan "Tan");
 /// A list of nothing but quantities, which sorts by how much they are.
 pub fn is_list(e: &Expr) -> bool {
     e.is_list() && e.len() > 0 && e.as_packed().is_none() && e.args().iter().all(is)

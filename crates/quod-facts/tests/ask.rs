@@ -347,12 +347,12 @@ fn hostile_input_never_panics() {
     all.push(format!("balance {} -> {}", (1..20).map(|i| format!("C{i}H{}O{}N{}", i * i, 40 - i, i % 7 + 1)).collect::<Vec<_>>().join(" + "), (1..20).map(|i| format!("C{}H{}O{}N{}S{}", 21 - i, i + 1, i * 3, i % 5 + 1, i)).collect::<Vec<_>>().join(" + ")));
     all.push(format!("balance {} -> {}", (1..19).map(|i| format!("C{i}H{}O{}", i * i % 23 + 1, (40 - i) % 11 + 1)).collect::<Vec<_>>().join(" + "), (1..19).map(|i| format!("C{}H{}O{}", 21 - i, i * 7 % 19 + 1, i * 3 % 13 + 1)).collect::<Vec<_>>().join(" + ")));
     for q in &all {
-        let t = std::time::Instant::now();
+        let t = quod_num::Busy::start();
         if let Some(Ok(a)) = ask(q) {
             let _ = a.to_string();
         }
         let _ = (parse_formula(q), balance(q), constant(q), element(q), country(q), substance(q));
-        assert!(t.elapsed().as_secs() < 10, "{:?} for {:.80}", t.elapsed(), q);
+        assert!(t.took().as_secs() < 10, "{:?} for {:.80}", t.took(), q);
     }
 }
 

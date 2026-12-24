@@ -1690,12 +1690,12 @@ mod tests {
     /// Long input takes time in proportion to its length.
     #[test]
     fn long_input() {
-        let t = std::time::Instant::now();
+        let t = quod_num::Busy::start();
         for op in ["+", "*", ";", "<", "&&"] {
             let s = vec!["x"; 200_000].join(op);
             assert_eq!(parse(&s).unwrap().len(), 200_000, "{op}");
         }
-        assert!(t.elapsed().as_secs() < 20, "{:?}", t.elapsed());
+        assert!(t.took().as_secs() < 20, "{:?}", t.took());
     }
     #[test]
     fn errors_are_reported_not_panicked() {

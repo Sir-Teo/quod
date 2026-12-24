@@ -1,19 +1,21 @@
 //! A program ends soon after its time is up, whatever it is doing. Units cannot promise that: only the clock can, and it is
-//! asked only by what charges the meter. So every function of the table is run here on something large.
+//! asked only by what charges the meter. So every function of the table is run here on something large. Time is that of the
+//! processor, so that it does not matter what else the machine does.
 use quod_kernel::{Kind, Registry};
 use quod_num::work::Limits;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use quod_num::Busy;
+use std::time::Duration;
 
 const CLOCK: Duration = Duration::from_millis(150);
-/// How much later the end may be. It has to hold on a busy machine and without optimisation.
+/// How much later the end may be. It has to hold without optimisation.
 const LATE: Duration = Duration::from_millis(1000);
 
 /// The clock for programs that ask for one.
-struct Clock(Instant);
+struct Clock(Busy);
 impl quod_kernel::Outside for Clock {
     fn seconds(&self) -> Option<f64> {
-        Some(self.0.elapsed().as_secs_f64())
+        Some(self.0.took().as_secs_f64())
     }
     fn read(&self, _: &str) -> Result<String, String> {
         Ok("(* a file *)\nBeginPackage[\"a`\"]\nx=1\ny=x+1\nEndPackage[]".into())
@@ -27,16 +29,17 @@ fn after<'a>(first: &str, t: impl Iterator<Item = &'a &'a str>) {
     let mut bad = vec![];
     for src in t {
         let mut k = quod_kernel::session();
-        k.lend_outside(Arc::new(Clock(Instant::now())));
+        k.lend_outside(Arc::new(Clock(Busy::start())));
         assert!(k.input(first).unwrap().value().is_ok());
         for l in src.split('\n') {
             let e = quod_expr::parse(l).unwrap_or_else(|e| panic!("{l}: {}", e.msg));
-            let start = Instant::now();
-            let lim = Limits { bytes: Some(1 << 30), late: Some(Arc::new(move || start.elapsed() > CLOCK)), ..Default::default() };
+            let start = Busy::start();
+            let own = start.clone();
+            let lim = Limits { bytes: Some(1 << 30), late: Some(Arc::new(move || own.took() > CLOCK)), ..Default::default() };
             let r = k.answer(&e, lim);
             // Writing the result down is not part of the evaluation, but a person waits for it too.
             r.show();
-            let t = start.elapsed();
+            let t = start.took();
             if t > CLOCK + LATE {
                 bad.push(format!("{l}: {t:?}"));
             }

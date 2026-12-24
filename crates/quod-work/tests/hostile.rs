@@ -30,9 +30,9 @@ fn garbage_is_survived() {
         "y = e^(e^(x^2))\ny' = e^(e^(x^2)) * x^2\n9^(9^x) = 9^(9^9)\nx = 8",
         "sin(1/x) = 0\nx = 1/π", "x^(1/x) = 0", &deep, &long, &wide,
     ] {
-        let clock = std::time::Instant::now();
+        let clock = quod_num::Busy::start();
         let r = check_work(t);
-        assert!(clock.elapsed().as_secs() < 15, "slow: {}", &t[..t.len().min(80)]);
+        assert!(clock.took().as_secs() < 15, "slow: {}", &t[..t.len().min(80)]);
         let j = r.to_json();
         assert!(j.starts_with('{') && j.ends_with('}'));
         let _ = r.to_text();
@@ -225,8 +225,8 @@ fn large_exponents_do_not_hang() {
         "2^{θxθxθxθx+1} = 32\nx + 1 d/dx= 16\nx = 15",
         "tan θ = 3/4\nθ = arctan(0.75) ≈ 36.87°",
     ] {
-        let clock = std::time::Instant::now();
+        let clock = quod_num::Busy::start();
         check_work(t);
-        assert!(clock.elapsed().as_secs() < 8, "slow: {t}");
+        assert!(clock.took().as_secs() < 8, "slow: {t}");
     }
 }
