@@ -1,11 +1,12 @@
-// Which functions of the engine do everyday questions run? Writes their names to scripts/hot.txt, from which
-// crates/quod-split makes the core of the engine, the part that the Ask page loads first.
-//   node scripts/hot.js                 find them out again, after scripts/build-web.sh
+// Which functions of the engine do everyday questions run? Writes their names to a list, from which crates/quod-split
+// makes the core of the engine, the part that the Ask page loads first.
+//   node scripts/hot.js [file]          find them out; scripts/build-web.sh does so. Without a file the list goes to
+//                                       scripts/hot.txt, which serves where there is no Node
 //   node scripts/hot.js check           which of these questions need the rest of the engine
 // A list that is out of date costs time and never an answer: what is not in the core comes with the rest.
 'use strict';
 const fs = require('fs'), path = require('path'), { spawnSync } = require('child_process');
-const ROOT = path.join(__dirname, '..'), WEB = path.join(ROOT, 'web'), LIST = path.join(__dirname, 'hot.txt');
+const ROOT = path.join(__dirname, '..'), WEB = path.join(ROOT, 'web'), LIST = process.argv[2] || path.join(__dirname, 'hot.txt');
 const WHOLE = path.join(ROOT, 'target/wasm32-unknown-unknown/web/quod_wasm.wasm');
 
 // What people ask first: school, home, work, a look at the world. These are typed letter by letter, and to them come the
@@ -76,7 +77,7 @@ function table(file) {
     const w = await load(WHOLE);
     for (const q of ASK) ask(w, q);
   } else if (process.argv[2] === 'check') {
-    const whole = await load(path.join(WEB, 'quod.wasm'));
+    const whole = await load(WHOLE);
     let late = [], wrong = 0;
     for (const q of ASK) {
       let rest = false;
@@ -84,14 +85,15 @@ function table(file) {
       if (ask(w, q) !== ask(whole, q)) { wrong++; console.log(`  another answer: ${q}`); }
       if (rest) late.push(q);
     }
-    console.log(`${ASK.length - late.length} of ${ASK.length} questions are answered by the core alone${late.length ? `, and not: ${late.join(' | ')}` : ''}`);
-    process.exitCode = wrong ? 1 : 0;
+    console.log(`${ASK.length - late.length} of ${ASK.length} questions are answered by the core alone${late.length ? `, and not: ${late.slice(0, 40).join(' | ')}` : ''}`);
+    // More than a few means that the list does not belong to this engine, and everybody waits for all of it
+    process.exitCode = wrong || late.length > ASK.length / 10 ? 1 : 0;
   } else {
     // The machine says which functions it translates, and it translates a function when it first runs
     const r = spawnSync(process.execPath, ['--wasm-lazy-compilation', '--no-wasm-tier-up', '--trace-wasm-compilation-times', __filename, 'run'], { encoding: 'utf8', maxBuffer: 1 << 28 });
     if (r.status) throw new Error(r.stderr || r.stdout.slice(-2000));
     const all = table(WHOLE), hot = new Set([...r.stdout.matchAll(/#(\d+) using/g)].map(m => names(all[m[1]])));
     fs.writeFileSync(LIST, [...hot].sort().join('\n') + '\n');
-    console.log(`${hot.size} names in scripts/hot.txt; scripts/build-web.sh makes the core of them`);
+    console.log(`${hot.size} names of functions that everyday questions run`);
   }
 })();
