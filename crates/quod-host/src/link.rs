@@ -400,7 +400,9 @@ fn blank(t: &Table, name: &str, k: usize) -> Result<String, String> {
 pub fn registry(table: &Arc<Table>, world: Arc<dyn World>, tamper: Option<Arc<Tamper>>) -> Result<Arc<Registry>, Bad> {
     let base = |text: String| Bad { area: "basics", text };
     let own = Registry::known(quod_bridge::PACKAGES);
-    let heads = vec![Function::new("Quantity", "Quantity[v, unit] is a measured or defined amount").attrs(attr::FORM), Function::new("Entity", "Entity[table, name] is a row of a table of facts").body(Box::leak(Box::new(Key(table.clone())))).attrs(attr::FORM)];
+    let mut heads = vec![Function::new("Quantity", "Quantity[v, unit] is a measured or defined amount").attrs(attr::FORM), Function::new("Entity", "Entity[table, name] is a row of a table of facts").body(Box::leak(Box::new(Key(table.clone())))).attrs(attr::FORM)];
+    // A kind whose values are calls of its name, with no function of that name to make them
+    heads.extend(table.kinds.iter().filter(|k| k.def.is.is_none() && k.facts.is_none() && !matches!(k.name, "Quantity" | "Entity") && !own.contains_key(k.name) && !table.by_name.contains_key(k.name)).map(|k| Function::new(k.name, k.entry.usage).attrs(attr::FORM)));
     let (mut new, mut kept) = (heads, String::new());
     let mut names: Vec<_> = table.by_name.iter().collect();
     names.sort();
