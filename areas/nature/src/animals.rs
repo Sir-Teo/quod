@@ -243,6 +243,10 @@ pub fn hatching(cx: &mut Cx, a: &[Expr]) -> R {
 }
 pub fn young(cx: &mut Cx, a: &[Expr]) -> R {
     let l = species(cx, &a[0])?;
+    // Six is the clutch of a bird that broods, and nobody who asks about a hen means that
+    if l.latin == "Gallus gallus" {
+        return cx.refuse(No::Unsupported, "A hen whose eggs are taken away goes on laying for months, and how many eggs that makes depends on the breed. The table here has only the clutch of wild birds, about 6 eggs");
+    }
     let Some(n) = l.number(4) else { return cx.refuse(No::Input, say!("The table does not say how many young the {name} has", name = l.name())) };
     cx.note(if l.class == "Mammalia" { "Young in one litter, on average" } else { "Eggs in one clutch, on average" });
     done(digits(n, 2))
