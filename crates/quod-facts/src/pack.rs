@@ -113,7 +113,7 @@ pub(crate) struct Series {
 
 /// indicator code -> one entry per country, in table order
 pub(crate) fn history(countries: usize) -> HashMap<String, Vec<Option<Series>>> {
-    let mut c = Numbers { d: Decoder::new(section(7).0), m: HashMap::new() };
+    let mut c = Numbers { d: Decoder::new(section(6).0), m: HashMap::new() };
     let n = c.uint(0).0;
     let mut out = HashMap::new();
     for _ in 0..n {
@@ -179,7 +179,7 @@ mod tests {
 
     #[test]
     fn text_sections_equal_the_tables() {
-        for (k, n) in ["constants", "elements", "substances", "planets", "countries", "cities"].iter().enumerate() {
+        for (k, n) in ["constants", "elements", "planets", "countries", "cities"].iter().enumerate() {
             let t = Instant::now();
             let got = text(k);
             println!("{n}: {:?}", t.elapsed());

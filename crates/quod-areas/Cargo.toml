@@ -27,4 +27,5 @@ area-plots = { path = "../../areas/plots" }
 area-school = { path = "../../areas/school" }
 area-sky = { path = "../../areas/sky" }
 area-society = { path = "../../areas/society" }
+area-solutions = { path = "../../areas/solutions" }
 area-strings = { path = "../../areas/strings" }

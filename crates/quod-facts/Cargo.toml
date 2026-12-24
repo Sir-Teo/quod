@@ -6,6 +6,7 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+area-solutions = { path = "../../areas/solutions" }
 quod-area.workspace = true
 quod-data.workspace = true
 quod-num.workspace = true

@@ -16,11 +16,6 @@ pub(crate) fn constant_index() -> &'static HashMap<String, &'static Constant> {
     I.get_or_init(|| constants().iter().rev().flat_map(|c| c.names.iter().map(move |n| (norm(n), c))).collect())
 }
 
-pub(crate) fn substance_index() -> &'static HashMap<String, &'static Substance> {
-    static I: OnceLock<HashMap<String, &'static Substance>> = OnceLock::new();
-    I.get_or_init(|| substances().iter().rev().flat_map(|s| s.names.iter().map(move |n| (norm(n), s))).collect())
-}
-
 /// Marks for the names in `city_index`: most words of a question are no city, and the table need not be unpacked to see it.
 /// Written by `cargo run -p quod-facts --example marks`.
 static MARKS: &[u8] = include_bytes!("../data/cities.marks");
@@ -328,7 +323,7 @@ pub(crate) fn element(s: &str, original: &str, symbols: bool) -> Option<&'static
     let o = original.trim();
     // "CO", "HF" and "NO" are compounds, not badly typed cobalt, hafnium and nobelium
     let slip = o.len() > 1 && !(o.chars().all(|c| c.is_ascii_uppercase()) && chem::parse_formula(o).is_ok());
-    elements().iter().find(|e| chem::is_element_name(e, n) || (symbols && (e.symbol == o || (slip && e.symbol.eq_ignore_ascii_case(o)))))
+    elements().iter().find(|e| chem::is_element_name(e.name, n) || (symbols && (e.symbol == o || (slip && e.symbol.eq_ignore_ascii_case(o)))))
 }
 
 pub(crate) fn body(s: &str) -> Option<&'static str> {

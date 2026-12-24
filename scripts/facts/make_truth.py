@@ -71,7 +71,7 @@ def dec(x):
 with open(f"{out}/molar.tsv", "w", encoding="utf-8") as f:
     f.write("# formula, then lowest, conventional and highest sum of atomic weights less electrons (not yet times the molar mass constant)\n")
     extra = ["SO4^2-", "NH4^+", "Fe^3+", "[Fe(CN)6]^4-", "Cr2O7^2-", "Al2(SO4)3·18H2O", "CaSO4·0.5H2O", "YBa2Cu3O6.9", "Ca10(PO4)6(OH)2", "Pb(C2H5)4", "UO2(NO3)2·6H2O", "K4[Fe(CN)6]·3H2O"]
-    for name in [r[1] for r in rows("substances.tsv")] + extra:
+    for name in [r[1] for r in rows("../../../areas/solutions/src/substances.tsv")] + extra:
         atoms, q = count(name)
         if any(a not in weights for a in atoms):
             continue
@@ -115,7 +115,7 @@ NH3 + O2 -> NO + H2O|Ca3(PO4)2 + SiO2 + C -> CaSiO3 + CO + P4|P2I4 + P4 + H2O ->
 HClO3 -> HClO4 + Cl2 + O2 + H2O|C + O2 -> CO + CO2|NaClO3 + HCl -> NaCl + ClO2 + Cl2 + H2O|Pb(N3)2 + Cr(MnO4)2 -> Cr2O3 + MnO2 + Pb3O4 + NO|H2 + O2 -> H2O + H2O2
 [Cr(N2H4CO)6]4[Cr(CN)6]3 + KMnO4 + H2SO4 -> K2Cr2O7 + MnSO4 + CO2 + KNO3 + K2SO4 + H2O|CH4 + O2 -> CO2 + CO + H2O + C|S^2- + I2 -> I^- + S|H2O -> H2O2|KClO3 -> KCl + KClO4 + O2"""
 eqs = [tuple([t.strip() for t in re.split(r" \+ ", side)] for side in e.split("->")) for e in re.split(r"[|\n]", known)]
-pool = [r[1] for r in rows("substances.tsv")]
+pool = [r[1] for r in rows("../../../areas/solutions/src/substances.tsv")]
 groups = [set("CHO"), set("CHON"), {"H", "O", "S", "Na"}, {"K", "Mn", "O", "H", "Cl"}, {"N", "H", "O"}, {"Fe", "O", "S", "H"}, {"Na", "Cl", "H", "O", "C"}, {"C", "O", "Ca", "H", "Cl"}]
 
 

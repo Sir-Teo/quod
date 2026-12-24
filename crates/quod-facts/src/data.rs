@@ -43,7 +43,7 @@ pub(crate) fn source(id: &str) -> Source {
 }
 
 fn rows(k: usize) -> impl Iterator<Item = &'static str> {
-    static T: [OnceLock<String>; 7] = [const { OnceLock::new() }; 7];
+    static T: [OnceLock<String>; 6] = [const { OnceLock::new() }; 6];
     T[k].get_or_init(|| pack::text(k)).lines()
 }
 
@@ -149,18 +149,7 @@ table!(elements, Element, || rows(1)
     })
     .collect());
 
-#[derive(Debug)]
-pub struct Substance {
-    pub names: Vec<&'static str>,
-    pub formula: &'static str,
-}
-
-table!(substances, Substance, || rows(2)
-    .map(|l| {
-        let (n, f) = l.split_once('\t').unwrap_or((l, ""));
-        Substance { names: names(n), formula: f }
-    })
-    .collect());
+pub use area_solutions::formula::{substances, Substance};
 
 #[derive(Debug)]
 pub(crate) struct Planet {
@@ -171,7 +160,7 @@ pub(crate) struct Planet {
     pub unit: &'static str,
 }
 
-table!(planets, Planet, || rows(3)
+table!(planets, Planet, || rows(2)
     .map(|l| {
         let f: Vec<&'static str> = l.split('\t').collect();
         Planet { body: f[0], prop: f[1], source: f[2], printed: f[3], unit: f[4] }
@@ -209,7 +198,7 @@ impl Country {
     }
 }
 
-table!(countries, Country, || rows(4)
+table!(countries, Country, || rows(3)
     .map(|l| {
         let f: Vec<&'static str> = l.split('\t').collect();
         let list = |s: &'static str| s.split('|').filter(|x| !x.is_empty()).collect::<Vec<_>>();
@@ -249,7 +238,7 @@ pub struct City {
     pub updated: &'static str,
 }
 
-table!(cities, City, || rows(5)
+table!(cities, City, || rows(4)
     .map(|l| {
         let f: Vec<&'static str> = l.split('\t').collect();
         City { name: f[0], ascii: f[1], country: f[2], population: f[3], lat: f[4], lon: f[5], capital: f[6] == "c", updated: f[7] }
@@ -261,7 +250,7 @@ fn latest_table() -> &'static HashMap<&'static str, Vec<Option<(i32, &'static st
     static T: OnceLock<HashMap<&'static str, Vec<Option<(i32, &'static str)>>>> = OnceLock::new();
     T.get_or_init(|| {
         let mut m = HashMap::new();
-        let mut it = rows(6);
+        let mut it = rows(5);
         while let Some(h) = it.next() {
             let Some((code, top)) = h.split_once('\t') else { break };
             let top: i32 = top.parse().unwrap_or(0);

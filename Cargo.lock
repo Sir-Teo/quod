@@ -166,6 +166,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "area-solutions"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+ "quod-num",
+]
+
+[[package]]
 name = "area-strings"
 version = "0.1.0"
 dependencies = [
@@ -225,6 +234,7 @@ dependencies = [
  "area-school",
  "area-sky",
  "area-society",
+ "area-solutions",
  "area-strings",
  "quod-area",
 ]
@@ -327,6 +337,7 @@ dependencies = [
 name = "quod-facts"
 version = "0.1.0"
 dependencies = [
+ "area-solutions",
  "quod-area",
  "quod-data",
  "quod-num",
