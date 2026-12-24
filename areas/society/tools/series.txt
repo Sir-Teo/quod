@@ -6,7 +6,7 @@ growth|SP.POP.GROW|population growth|% a year|2|n|population growth rate,growth 
 women|SP.POP.TOTL.FE.ZS|share of women|% of people|1|n|female population,percentage of women,female share|women and girls among all people
 infant|SP.DYN.IMRT.IN|infant mortality|deaths per 1000 live births|1|y|infant mortality rate,baby mortality,infant deaths|children who die before their first birthday
 maternal|SH.STA.MMRT|maternal mortality|deaths per 100,000 live births|0|n|maternal mortality ratio,maternal deaths,maternal mortality rate|women who die from causes of pregnancy or birth, a model estimate
-doctors|SH.MED.PHYS.ZS|number of doctors|per 1000 people|2|y|physicians,doctors,doctors per capita,doctors per 1000 people,doctor density|doctors of all kinds at work
+doctors|SH.MED.PHYS.ZS|number of doctors|per 1000 people|2|y|physicians,doctors,doctors per capita,doctors per 1000 people,doctors per 1000,doctor density|doctors of all kinds at work
 nurses|SH.MED.NUMW.P3|nurses and midwives|per 1000 people|1|n|nurses,midwives,number of nurses,nurses per 1000 people|nurses and midwives at work
 beds|SH.MED.BEDS.ZS|hospital beds|per 1000 people|1|n|hospital beds per 1000 people,number of hospital beds,hospital beds per capita|beds in hospitals of all kinds
 healthpc|SH.XPD.CHEX.PC.CD|health spending per person|US$|0|y|health expenditure per capita,health spending per capita,health costs per person,healthcare spending per capita|spending on health in the year, public and private, at that year's exchange rate
@@ -50,7 +50,7 @@ labourf|SL.TLF.CACT.FE.ZS|labour force participation of women|% of women of 15 a
 youthjobs|SL.UEM.1524.ZS|youth unemployment|% of the labour force of 15 to 24|1|y|youth unemployment rate,unemployment of young people|people of 15 to 24 without work who look for it, a model estimate of the ILO
 farmjobs|SL.AGR.EMPL.ZS|jobs in farming|% of jobs|1|n|employment in agriculture,people working in agriculture,farm workers,share of farmers,agricultural employment|jobs in farming, forestry and fishing, a model estimate of the ILO
 parliament|SG.GEN.PARL.ZS|women in parliament|% of seats|1|n|female members of parliament,share of women in parliament,women in politics|seats in the lower or only chamber
-mobiles|IT.CEL.SETS.P2|mobile phone contracts|per 100 people|1|n|mobile phones,cell phones,mobile phone subscriptions,cell phone subscriptions,mobile subscriptions|SIM cards in use, prepaid ones too; many people have more than one
+mobiles|IT.CEL.SETS.P2|mobile phone contracts|per 100 people|1|n|mobile phones,cell phones,cell phones per 100 people,mobile phone subscriptions,cell phone subscriptions,mobile subscriptions|SIM cards in use, prepaid ones too; many people have more than one
 broadband|IT.NET.BBND.P2|broadband contracts|per 100 people|1|n|broadband,broadband subscriptions,fixed broadband|fixed internet lines of 256 kbit/s or more; one serves a whole household
 pm25|EN.ATM.PM25.MC.M3|air pollution|micrograms PM2.5 per m^3|1|y|pm2.5,fine dust,particulate matter,air quality,pm 2.5|fine dust in the air that people breathe, mean of the year weighted by where they live
 remittances|BX.TRF.PWKR.CD.DT|remittances|billion US$|3:1e9|n|money sent home from abroad,remittances received,money from abroad|money received from people who work abroad

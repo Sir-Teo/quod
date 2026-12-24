@@ -32,6 +32,8 @@ const NUMBERS: &[(&str, f64)] = &[("one", 1.0), ("two", 2.0), ("three", 3.0), ("
 const SIZES: &[&str] = &["small", "medium", "large", "extra", "jumbo", "mini", "thin", "thick", "regular"];
 /// What a cook does to a food before measuring it. It chooses among the portions and is not part of the name.
 const WAYS: &[&str] = &["chopped", "sliced", "diced", "shredded", "grated", "cubed", "cube", "crumbled", "melted", "packed", "sifted", "unsifted", "pureed", "halved", "half", "crushed", "ground", "whole", "minced", "mashed", "fresh", "ripe", "peeled", "plain", "pitted", "unpacked", "level", "drained", "average", "normal"];
+/// Things that are made whole and eaten in parts.
+const WHOLE: &[&str] = &["pizza", "pie", "cake", "quiche", "lasagna", "loaf"];
 /// Measures without a size of their own.
 const VAGUE: &[&str] = &["bowl", "plate", "handful", "bit", "some", "lot", "bunch", "portion", "serving", "helping", "glass", "bottle", "bag", "pack", "packet", "box", "jar", "tin", "tub", "scoop", "spoon", "spoonful", "basket", "tray", "pot"];
 
@@ -223,6 +225,8 @@ fn measured(food: &'static Food, n: Option<f64>, unit: Option<&str>, sizes: &[&s
     if c <= 0.0 || c > 1e6 { return Err(Bad::Amount("The amount has to be above 0, and not more than a million".into())) }
     let Some(u) = unit else {
         return match pick(food, None, sizes, ways) {
+            // "3 garlic" are not 3 cloves. And the reader drops an "a": "a pizza" arrives as "pizza", and it is not a slice of one
+            Some((label, _)) if ["slice", "wedge", "clove"].contains(&head(label).as_str()) && (n.is_some() || WHOLE.iter().any(|w| food.name().ends_with(w))) || head(label) == "piece" && WHOLE.iter().any(|w| food.name().ends_with(w)) => Err(Bad::Amount(format!("How much {}? Say it in grams{}", food.name(), offers(food)))),
             Some((label, g)) => item(c * g, format!("{times}{}, {} g{}", tidy(label), plain(g), if c == 1.0 { "" } else { " each" }), n.is_none()),
             None if n.is_none() && lone => item(100.0, "100 g, as no amount was given".into(), true),
             None => Err(Bad::Amount(format!("How much {}? The table has no weight for one of it; say it in grams{}", food.name(), offers(food)))),
@@ -264,6 +268,10 @@ fn offers(food: &'static Food) -> String {
 
 /// A list of foods with amounts. The longest front that is one thing comes first, so "mac and cheese" stays together.
 pub fn read(t: &str) -> Got<Vec<Item>> {
+    // "-2 apples" is not 2 apples; "sugar-free" and "7-up" are names
+    if format!(" {t}").replace('\u{2212}', "-").as_bytes().windows(3).any(|b| b[0] == b' ' && b[1] == b'-' && b[2].is_ascii_digit()) {
+        return Err(Bad::Amount("The amount has to be above 0".into()));
+    }
     let w = words(t);
     if w.is_empty() || w.len() > 200 { return Err(Bad::Not) }
     parts(&w, true)

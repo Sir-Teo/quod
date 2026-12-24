@@ -1,6 +1,6 @@
 //! Cups to grams for one food, and recipes for more or fewer people.
 use crate::meal::{self, count, density, piece, plain, round, volume, weight, words, CUP};
-use crate::data::stem;
+use crate::data::{find, stem};
 use crate::work::{items, num};
 use quod_area::{unit, Cx, No, Out, Say, R};
 use quod_expr::{Expr, Source};
@@ -23,7 +23,17 @@ pub fn is_into(e: &Expr) -> bool {
 }
 pub fn convert(cx: &mut Cx, a: &[Expr]) -> R {
     let Some((u, word)) = a[1].as_str().and_then(into) else { return cx.refuse(No::Input, "Name a kitchen measure: g, oz, ml, cup, tbsp, tsp") };
-    let v = items(cx, &a[0])?;
+    let mut v = items(cx, &a[0])?;
+    // Rice is measured before it is cooked, unless somebody says so
+    if let ([i], Some(t)) = (&v[..], a[0].as_str()) {
+        if let Some(plain) = i.food.name().strip_prefix("cooked ").filter(|_| !["cooked", "boiled", "steamed"].iter().any(|w| t.to_lowercase().contains(w))) {
+            let dry = |how: &str| words(t).iter().map(|w| if stem(w) == plain { format!("{how} {w}") } else { w.clone() }).collect::<Vec<_>>().join(" ");
+            if let Some(d) = ["raw", "dry"].iter().filter(|h| find(&format!("{h} {plain}")).is_some()).find_map(|h| meal::read(&dry(h)).ok()) {
+                v = d;
+                cx.note(Say::raw(format!("Taken as it is before cooking; say \u{201c}cooked {plain}\u{201d} for the other")));
+            }
+        }
+    }
     let [i] = &v[..] else { return cx.refuse(No::Input, "Name one food") };
     if i.open && i.how.starts_with("100 g") { return cx.refuse(No::Input, Say::raw(format!("How much {}? Say it as in 1 cup of {}", i.food.name(), i.food.name()))) }
     cx.note(Say::raw(format!("{}: {} ({})", i.food.name(), i.how, i.food.usda)));

@@ -24,7 +24,7 @@ pub fn is_sex(e: &Expr) -> bool {
 }
 /// 65, "65 years", "65-year-old", "age 65".
 pub fn read_age(t: &str) -> Option<Expr> {
-    let t = t.trim().to_lowercase().replace('-', " ");
+    let t = t.trim().to_lowercase().replace("-y", " y");
     let t = t.strip_prefix("an ").or_else(|| t.strip_prefix("a ")).unwrap_or(&t);
     let t = t.strip_prefix("age ").or_else(|| t.strip_prefix("aged ")).unwrap_or(t);
     let t = ["years old", "year olds", "year old", "years of age", "years", "yrs", "yr old", "yo"].iter().find_map(|s| t.strip_suffix(s)).unwrap_or(t);

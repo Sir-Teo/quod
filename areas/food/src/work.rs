@@ -25,7 +25,8 @@ pub fn read_eaten(t: &str) -> Option<Expr> {
     let w = words(t);
     // "20 g protein, 30 g carbs and 10 g fat" has a function of its own
     if t.split([',', ' ']).filter(|x| ["protein", "carbs", "carbohydrates", "fat"].contains(x)).count() > 1 { return None }
-    let other = ["burn", "burned", "burnt", "need", "day", "daily", "per", "joule", "joules", "j", "kj", "kwh", "wh", "btu", "week", "month", "lose", "running", "walking", "swimming", "it", "that", "this", "how", "much", "many", "is", "for", "vs", "versus", "or", "than"];
+    let other = ["burn", "burned", "burnt", "need", "day", "daily", "per", "joule", "joules", "j", "kj", "kwh", "wh", "btu", "week", "month", "lose", "running", "walking", "swimming", "it", "that", "this", "how", "much", "many", "is", "for", "vs", "versus", "or", "than", "i", "we"];
+    if ["in", "of", "from"].contains(&w.first().map_or("", |x| x)) { return None }
     if w.iter().any(|x| other.contains(&x.as_str())) || w.len() > 60 { return None }
     match meal::read(t) {
         Ok(_) | Err(Bad::Amount(_)) => Some(Expr::str(t.trim())),
@@ -41,6 +42,32 @@ pub fn read_item(t: &str) -> Option<Expr> {
     let v = meal::read(t).ok()?;
     (v.len() > 1 || find(t).is_some() || v.iter().all(|i| !i.open)).then(|| Expr::call("FoodItem", vec![Expr::str(t.trim())]))
 }
+/// "protein 150 g chicken", "banana potassium": two names side by side, without a word that a phrase could hold on to.
+pub fn read_figure(t: &str) -> Option<Expr> {
+    let t = t.trim().trim_end_matches('?');
+    if find(t).is_some() { return None }
+    let cuts: Vec<usize> = t.match_indices(' ').map(|x| x.0).collect();
+    let pair = |n: &str, m: &str| Some(Expr::call("FoodFigure", vec![read_nutrient(n)?, meal::read(m).ok().map(|_| Expr::str(m.trim()))?]));
+    cuts.iter().find_map(|&k| pair(&t[..k], &t[k..]).or_else(|| pair(&t[k..], &t[..k])))
+}
+pub fn is_figure(e: &Expr) -> bool {
+    let one = |e: &Expr| e.args().first()?.args_of("Rule")?.first()?.as_str()?.split_once(" in ").and_then(|p| figure(p.0));
+    e.args_of("FoodFigure").is_some() || e.is_list() && e.args().len() == 1 && one(e).is_some()
+}
+pub fn said_figure(e: &Expr) -> String {
+    match e.args_of("FoodFigure") {
+        Some([n, m]) => format!("{} in {}", n.as_str().unwrap_or(""), typed(m)),
+        _ => e.args().iter().filter_map(|r| r.args_of("Rule")).map(|r| format!("{} = {}", r[0].as_str().unwrap_or(""), r[1])).collect(),
+    }
+}
+pub fn food_figure(cx: &mut Cx, a: &[Expr]) -> R {
+    let v = items(cx, &a[1])?;
+    let name = format!("{} in {}", a[0].as_str().unwrap_or(""), v.iter().map(|i| format!("{} g {}", plain(i.grams), i.food.name())).collect::<Vec<_>>().join(", "));
+    match nutrient(cx, a)? {
+        Out::Done(x) => Ok(Out::Done(rules(vec![(name, x)]))),
+        other => Ok(other),
+    }
+}
 /// The food by the name in the table and its weight. This is what a bare "2 eggs" is answered with, above its figures.
 pub fn item(cx: &mut Cx, a: &[Expr]) -> R {
     let v = items(cx, &a[0])?;
@@ -48,6 +75,9 @@ pub fn item(cx: &mut Cx, a: &[Expr]) -> R {
     Ok(Out::Done(Expr::call("FoodItem", vec![Expr::str(v.iter().map(|i| format!("{} ({} g)", i.food.name(), plain(i.grams))).collect::<Vec<_>>().join(", "))])))
 }
 fn typed(e: &Expr) -> &str {
+    // {"protein in 150 g chicken breast" -> 46.5 g} speaks of 150 g chicken breast
+    let told = || e.args().first()?.args_of("Rule")?.first()?.as_str()?.split_once(" in ").map(|p| p.1);
+    if e.is_list() { return told().unwrap_or("") }
     e.args_of("FoodItem").and_then(|a| a.first()).unwrap_or(e).as_str().unwrap_or("")
 }
 pub fn is_item(e: &Expr) -> bool {
@@ -57,7 +87,7 @@ pub fn said_item(e: &Expr) -> String {
     typed(e).into()
 }
 pub fn is_meal(e: &Expr) -> bool {
-    is_text(e) || is_item(e)
+    is_text(e) || is_item(e) || is_figure(e)
 }
 pub fn read_nutrient(t: &str) -> Option<Expr> {
     figure(t).map(|n| Expr::str(figure_name(n)))

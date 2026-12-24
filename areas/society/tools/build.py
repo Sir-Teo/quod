@@ -11,12 +11,13 @@ codes, lines, three = {}, [], {"WLD": "1W", "EUU": "EU"}
 for l in open(countries, encoding="utf-8"):
     if l.startswith("#"): continue
     c = l.rstrip("\n").split("\t")
+    if c[0] in ("1W", "EU"): continue  # below, without a continent
     names = [c[2]] + [a for a in c[3].split("|") if a and a.lower() != c[2].lower()]
     codes[c[0]], three[c[1]] = len(lines), c[0]
     lines.append(f"{c[0]}|{','.join(names)}|{c[4]}")
 # Two sums of the World Bank are places too, but no country competes with them
 codes["1W"], codes["EU"] = len(lines), len(lines) + 1
-lines += ["1W|World,the world,whole world,worldwide|", "EU|European Union,the eu,eu|"]
+lines += ["1W|World,the world,whole world,worldwide,earth population,globe|", "EU|European Union,the eu,eu,e.u.|"]
 def short(x, places):
     if places: x = round(x, places)
     elif abs(x) >= 1e5: x = float(f"{x:.4g}")

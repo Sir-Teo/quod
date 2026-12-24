@@ -122,7 +122,7 @@ pub fn is_figure(e: &Expr) -> bool {
 /// "France, Germany and Italy". A name with "and" in it stays together.
 pub fn read_countries(t: &str) -> Option<Expr> {
     let mut v: Vec<String> = vec![format!(" {} ", t.trim())];
-    for cut in [",", " vs. ", " vs ", " versus ", " or ", " and ", " to ", " with ", " than "] {
+    for cut in [",", " vs. ", " vs ", " versus ", " or ", " and ", " compared to ", " compared with ", " than "] {
         v = v.iter().flat_map(|p| if country(p).is_some() { vec![p.clone()] } else { p.split(cut).map(|x| format!(" {} ", x.trim())).collect() }).collect();
     }
     let v: Vec<usize> = v.iter().filter(|x| !x.trim().is_empty()).map(|x| country(x)).collect::<Option<_>>()?;
@@ -155,7 +155,7 @@ pub fn read_question(t: &str) -> Option<Expr> {
         w.remove(k);
         if k > 0 && w[k - 1] == "in" { w.remove(k - 1); }
     }
-    let link = |x: &str| ["in", "of", "for", "to", "by", "between", "among", "the", "is", "are", "there"].contains(&x);
+    let link = |x: &str| ["in", "of", "for", "between", "among", "the", "is", "are", "there"].contains(&x);
     for k in 1..w.len() {
         let (a, b) = (&w[..k], &w[k..]);
         // As much as belongs to neither name is cut from the inner ends
@@ -172,7 +172,11 @@ pub fn read_question(t: &str) -> Option<Expr> {
             if let Some(c) = read_countries(&c).filter(|_| year.is_none()) { return Some(Expr::call("CompareCountries", vec![f, c])) }
         }
     }
-    None
+    // "murder rate in atlantis": the figure is there, and the answer says that the place is not
+    let k = w.iter().position(|x| *x == "in")?;
+    let place = w[k + 1..].join(" ");
+    let word = !place.is_empty() && w.len() - k < 5 && place.chars().all(|c| c.is_alphabetic() || c == ' ');
+    word.then(|| Some(Expr::call("CountryFigure", vec![read_figure(&w[..k].join(" "))?, Expr::str(place)])))?
 }
 /// The figure and the country of an answer: `{"exports of Italy, US$, 2024" -> 1}`.
 fn spoken_of(e: &Expr) -> Option<(Expr, Expr)> {
@@ -223,7 +227,7 @@ fn grouped(x: f64) -> String {
     format!("{}{s}", if x < 0.0 { "-" } else { "" })
 }
 fn cite(cx: &mut Cx, s: &Series) {
-    let mut c = Source::new("World Bank, World Development Indicators, edition of 16 December 2026", format!("{} ({}), from: {}", s.name, s.code, s.source));
+    let mut c = Source::new("World Bank, World Development Indicators, edition of 18 December 2026", format!("{} ({}), from: {}", s.name, s.code, s.source));
     c.licence = "CC BY 4.0".into();
     c.retrieved = "2026-12-24".into();
     cx.source(Arc::new(c));
@@ -378,4 +382,18 @@ fn short(x: f64, step: f64) -> String {
         if x.abs() >= n { return format!("{}{w}", (x / n * 100.0).round() / 100.0) }
     }
     if step >= 1.0 { grouped(x.round()) } else { format!("{:.*}", (-step.log10().floor()) as usize, x) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn the_two_texts_belong_together() {
+        assert_eq!(series().len(), figures().len());
+        assert!(figures().iter().all(|f| f.len() > 80 && f.iter().all(|r| r.2.split(',').all(|v| v.is_empty() || matches!(value(v).as_rat(), Some(x) if (x.to_f64() - float(v)).abs() <= 1e-9 * float(v).abs())))));
+        let twice: Vec<_> = series().iter().enumerate().flat_map(|(i, s)| std::iter::once(s.name).chain(s.words.split(',')).map(move |n| (i, n))).filter(|(i, n)| figure(n) != Some(*i)).collect();
+        assert!(twice.is_empty(), "{twice:?}");
+        let lost: Vec<_> = countries().iter().enumerate().filter(|(i, c)| country(c.names[0]) != Some(*i)).map(|(_, c)| c.names[0]).collect();
+        assert!(lost.is_empty(), "{lost:?}");
+    }
 }

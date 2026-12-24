@@ -248,10 +248,8 @@ YT|Mayotte|Africa
 ZA|South Africa,rsa|Africa
 ZM|Zambia|Africa
 ZW|Zimbabwe,rhodesia|Africa
-1W|World,the world,earth population,globe|
-EU|European Union,the eu,e.u.|Europe
-1W|World,the world,whole world,worldwide|
-EU|European Union,the eu,eu|
+1W|World,the world,whole world,worldwide,earth population,globe|
+EU|European Union,the eu,eu,e.u.|
 #homicide|VC.IHR.PSRC.P5|homicide rate|per 100,000 people|murder rate,homicides,murders,intentional homicides,murders per capita,homicides per 100000|people killed on purpose in the year, as reported to the United Nations|UNODC Research - Data Portal – Intentional Homicide, UN Office on Drugs and Crime (UNODC)
 #young|SP.POP.0014.TO.ZS|share of children|% of people|population under 15,population ages 0-14,children share,percentage of children,share of people under 15,people under 15|people of 0 to 14 years|United Nations Population Division. World Population Prospects., United Nations Population Division
 #old|SP.POP.65UP.TO.ZS|share of people of 65 and over|% of people|population over 65,elderly population,share of elderly,people over 65,population 65 and over,percentage of old people,seniors,share of people over 65,share of old people|people of 65 years and over|World Population Prospects, United Nations (UN)
@@ -259,7 +257,7 @@ EU|European Union,the eu,eu|
 #women|SP.POP.TOTL.FE.ZS|share of women|% of people|female population,percentage of women,female share|women and girls among all people|World Population Prospects, United Nations (UN)
 #infant|SP.DYN.IMRT.IN|infant mortality|deaths per 1000 live births|infant mortality rate,baby mortality,infant deaths|children who die before their first birthday|UN Inter-agency Group for Child Mortality Estimation, UN Children's Fund (UNICEF)
 #maternal|SH.STA.MMRT|maternal mortality|deaths per 100,000 live births|maternal mortality ratio,maternal deaths,maternal mortality rate|women who die from causes of pregnancy or birth, a model estimate|Trends in Maternal Mortality, World Health Organization (WHO)
-#doctors|SH.MED.PHYS.ZS|number of doctors|per 1000 people|physicians,doctors,doctors per capita,doctors per 1000 people,doctor density|doctors of all kinds at work|Global Health Workforce Statistics, World Health Organization (WHO)
+#doctors|SH.MED.PHYS.ZS|number of doctors|per 1000 people|physicians,doctors,doctors per capita,doctors per 1000 people,doctors per 1000,doctor density|doctors of all kinds at work|Global Health Workforce Statistics, World Health Organization (WHO)
 #nurses|SH.MED.NUMW.P3|nurses and midwives|per 1000 people|nurses,midwives,number of nurses,nurses per 1000 people|nurses and midwives at work|Global Health Workforce Statistics, World Health Organization (WHO)
 #beds|SH.MED.BEDS.ZS|hospital beds|per 1000 people|hospital beds per 1000 people,number of hospital beds,hospital beds per capita|beds in hospitals of all kinds|WHO data, supplemented by country data, World Health Organization (WHO)
 #healthpc|SH.XPD.CHEX.PC.CD|health spending per person|US$|health expenditure per capita,health spending per capita,health costs per person,healthcare spending per capita|spending on health in the year, public and private, at that year's exchange rate|Global Health Expenditure Database, updated December 12th, 2025, World Health Organization (WHO)
@@ -303,7 +301,7 @@ EU|European Union,the eu,eu|
 #youthjobs|SL.UEM.1524.ZS|youth unemployment|% of the labour force of 15 to 24|youth unemployment rate,unemployment of young people|people of 15 to 24 without work who look for it, a model estimate of the ILO|ILO Modelled Estimates database (ILOEST), International Labour Organization (ILO)
 #farmjobs|SL.AGR.EMPL.ZS|jobs in farming|% of jobs|employment in agriculture,people working in agriculture,farm workers,share of farmers,agricultural employment|jobs in farming, forestry and fishing, a model estimate of the ILO|ILO Modelled Estimates database (ILOEST), International Labour Organization (ILO)
 #parliament|SG.GEN.PARL.ZS|women in parliament|% of seats|female members of parliament,share of women in parliament,women in politics|seats in the lower or only chamber|Monthly ranking of women in national parliaments, Inter-Parliamentary Union (IPU)
-#mobiles|IT.CEL.SETS.P2|mobile phone contracts|per 100 people|mobile phones,cell phones,mobile phone subscriptions,cell phone subscriptions,mobile subscriptions|SIM cards in use, prepaid ones too; many people have more than one|World Telecommunication/ICT Indicators Database, International Telecommunication Union (ITU)
+#mobiles|IT.CEL.SETS.P2|mobile phone contracts|per 100 people|mobile phones,cell phones,cell phones per 100 people,mobile phone subscriptions,cell phone subscriptions,mobile subscriptions|SIM cards in use, prepaid ones too; many people have more than one|World Telecommunication/ICT Indicators Database, International Telecommunication Union (ITU)
 #broadband|IT.NET.BBND.P2|broadband contracts|per 100 people|broadband,broadband subscriptions,fixed broadband|fixed internet lines of 256 kbit/s or more; one serves a whole household|World Telecommunication/ICT Indicators Database, International Telecommunication Union (ITU)
 #pm25|EN.ATM.PM25.MC.M3|air pollution|micrograms PM2.5 per m^3|pm2.5,fine dust,particulate matter,air quality,pm 2.5|fine dust in the air that people breathe, mean of the year weighted by where they live|Global Burden of Disease Study 2023 (GBD 2023) Air Pollution Exposure Estimates and Risk Curves 1990-2023, GBD Collaborator Network
 #remittances|BX.TRF.PWKR.CD.DT|remittances|billion US$|money sent home from abroad,remittances received,money from abroad|money received from people who work abroad|IMF balance of payments data, International Monetary Fund (IMF)
