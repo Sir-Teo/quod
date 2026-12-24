@@ -6,3 +6,13 @@ longest	lists	strings	what has commas in it is a list; a text stands in quotes
 words	strings	lists	how many words are in war and peace asks about a text, and not about a list of two things
 backwards	strings	lists	how do you spell hello backwards asks for the word turned round
 formula	figures	mechanics	a figure or a solid is named, and its formulas are there
+moon	sky	clock	phases, eclipses and seasons are worked out from the sky; the clock knows holidays by name
+eclipse	sky	clock	phases, eclipses and seasons are worked out from the sky; the clock knows holidays by name
+spring	sky	clock	phases, eclipses and seasons are worked out from the sky; the clock knows holidays by name
+summer	sky	clock	phases, eclipses and seasons are worked out from the sky; the clock knows holidays by name
+autumn	sky	clock	phases, eclipses and seasons are worked out from the sky; the clock knows holidays by name
+fall	sky	clock	phases, eclipses and seasons are worked out from the sky; the clock knows holidays by name
+winter	sky	clock	phases, eclipses and seasons are worked out from the sky; the clock knows holidays by name
+solstice	sky	clock	phases, eclipses and seasons are worked out from the sky; the clock knows holidays by name
+equinox	sky	clock	phases, eclipses and seasons are worked out from the sky; the clock knows holidays by name
+aquarium	home	figures	an aquarium with a floor and a depth has that much water; it is no box with an unknown side
