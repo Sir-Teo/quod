@@ -1,7 +1,7 @@
 //! Numbers as text: so many digits, so many places, groups of three, powers of ten.
 use quod_area::layout::{Boxes, Grid, Side};
-use quod_expr::Expr;
-use quod_num::Rat;
+use quod_expr::{Expr, Node};
+use quod_num::{Int, Rat};
 
 /// The digits of a number and where its point stands: 0.d1 d2 d3 ... times ten to `point`. No digits is 0.
 #[derive(Clone, Debug, PartialEq)]
@@ -11,17 +11,26 @@ pub struct Digits {
     pub point: i32,
 }
 impl Digits {
+    /// The first digits, at least `n` of them if there are so many. None is rounded, so that whoever cuts them rounds once.
     /// A machine number has the digits that it is printed with, so 2.675 is no 2.67499999.
-    pub fn of(e: &Expr) -> Option<Digits> {
-        if let Some(n) = e.as_int() {
-            return Some(Digits::read(&n.to_string()));
+    pub fn of(e: &Expr, n: usize) -> Option<Digits> {
+        match e.node() {
+            Node::Int(n) => Some(Digits::read(&n.to_string())),
+            Node::Real(x) => x.is_finite().then(|| Digits::read(&format!("{x:e}"))),
+            Node::Rat(r) => Digits::divided(r, n),
+            // No more than are known
+            Node::Dec(r, known) => Some(Digits::divided(r, *known as usize)?.keep(*known as i32)),
+            _ => None,
         }
-        if let Some(x) = e.as_real() {
-            return x.is_finite().then(|| Digits::read(&format!("{x:e}")));
-        }
-        let r = e.as_rat()?;
-        // A fraction with a short decimal is that decimal, and any other has the digits of a machine number
-        Some(Digits::exact(&r).unwrap_or_else(|| Digits::read(&format!("{:e}", r.to_f64()))))
+    }
+    /// By long division, as on paper.
+    fn divided(r: &Rat, n: usize) -> Option<Digits> {
+        if let Some(d) = Digits::exact(r) { return Some(d) }
+        // So many places that the first `n` digits other than 0 are among them
+        let before = (r.den().bits() as f64 - r.num().bits() as f64) * std::f64::consts::LOG10_2;
+        let k = (n as i64 + 2 + before.ceil() as i64).max(0);
+        let (q, _) = (r.num() * &Int::from(10).try_pow(k as u64)?).divrem(r.den());
+        Some(Digits::read(&format!("{q}e-{k}")))
     }
     /// All digits of a number whose decimal ends within a hundred places.
     fn exact(r: &Rat) -> Option<Digits> {
@@ -64,11 +73,6 @@ impl Digits {
             }
         }
         self.short()
-    }
-    /// At most `f` places after the point.
-    pub fn places(self, f: usize) -> Digits {
-        let n = if self.d.is_empty() { 0 } else { self.point + f as i32 };
-        self.keep(n)
     }
     /// The digits before the point and at least `f` after it.
     fn split(&self, f: usize) -> (String, String) {
@@ -148,21 +152,23 @@ impl Form {
     /// The number, and the power of ten behind it if it has one.
     pub fn write(&self, e: &Expr) -> Option<(String, Option<i32>)> {
         let whole = e.as_int().is_some();
-        let mut x = Digits::of(e)?;
-        if self.name == "PercentForm" { x.point += 2 * i32::from(!x.d.is_empty()) }
-        let sized = matches!(self.name, "ScientificForm" | "EngineeringForm");
         // Six digits, as machine numbers are shown, if nobody says how many. Whole numbers keep all of theirs
         let n = self.n.unwrap_or(6);
+        let mut all = Digits::of(e, n)?;
+        if self.name == "PercentForm" { all.point += 2 * i32::from(!all.d.is_empty()) }
+        let sized = matches!(self.name, "ScientificForm" | "EngineeringForm");
         let free = whole && (self.n.is_none() || !sized);
-        let mut exp = None;
-        if !free { x = x.keep(n as i32) }
-        let e10 = x.point - 1;
-        if !x.d.is_empty() && !self.plain && (sized || !whole && self.name != "PaddedForm" && self.name != "AccountingForm" && !(-5..=5).contains(&e10)) {
-            let e = if self.name == "EngineeringForm" { e10.div_euclid(3) * 3 } else { e10 };
-            x.point -= e;
-            exp = Some(e);
-        }
-        if let (Some(f), false) = (self.f, whole && !sized) { x = x.places(f) }
+        let cut = |x: &Digits| if free { x.clone() } else { x.clone().keep(n as i32) };
+        let e10 = cut(&all).point - 1;
+        let powers = !all.d.is_empty() && !self.plain && (sized || !whole && self.name != "PaddedForm" && self.name != "AccountingForm" && !(-5..=5).contains(&e10));
+        let step = if self.name == "EngineeringForm" { 3 } else { 1 };
+        let mut exp = powers.then(|| e10.div_euclid(step) * step);
+        all.point -= exp.unwrap_or(0);
+        // Rounded once, to whatever is fewer, the digits or the places: 2.4449 to {4, 2} is 2.44
+        let rounded = |x: &Digits| match self.f { Some(f) if !whole || sized => { let places = x.point.saturating_add(f as i32); x.clone().keep(if free { places } else { places.min(n as i32) }) } _ => cut(x) };
+        let mut x = rounded(&all);
+        // 9.999 to one place is 1.0 × 10^1 and no 10.0 × 10^0
+        if let Some(k) = exp.as_mut().filter(|_| x.point > step) { *k += step; all.point -= step; x = rounded(&all) }
         let fixed = if whole && !sized { 0 } else { self.f.unwrap_or(0) };
         let (w, mut f) = x.split(fixed);
         // The places that are filled up may have another sign than 0
@@ -213,13 +219,13 @@ impl Form {
         super::close(row)
     }
     fn plain_digits(&self, e: &Expr) -> Option<String> {
-        let (w, f) = Digits::of(e)?.keep(self.n.unwrap_or(6) as i32).split(1);
+        let (w, f) = Digits::of(e, 0)?.keep(self.n.unwrap_or(6) as i32).split(1);
         Some(format!("{}{w}.{f}", if e.as_real()? < 0.0 { "-" } else { "" }))
     }
 }
 /// 1234567.891 as 1,234,567.891; nothing is rounded.
 pub fn commas(e: &Expr) -> Option<String> {
-    let x = match e.as_rat() { Some(r) => Digits::exact(&r)?, None => Digits::of(e)? };
+    let x = match e.as_rat() { Some(r) => Digits::exact(&r)?, None => Digits::of(e, 0)? };
     let (w, f) = x.split(0);
     let form = Form { name: "NumberForm", n: None, f: None, block: [3, 0], between: [",".into(), "".into()], point: ".".into(), fill: ["".into(), "0".into()], signs: ["-".into(), "".into()], plain: true };
     Some(format!("{}{}", if x.below { "-" } else { "" }, form.grouped(&w, &f)))

@@ -40,7 +40,11 @@ impl Card {
             Body::Plot(s) => {
                 o += &format!("  {}\n", s.name());
                 if let quod_graphics::View::Flat(v) = &s.view {
-                    o += &format!("  from {} to {} across, {} to {} upward\n", n(v.x.lo), n(v.x.hi), n(v.y.lo), n(v.y.hi));
+                    // A pie has no axes, and what they would say means nothing to anybody
+                    if v.axes {
+                        let ([a, b], [c, d]) = (v.x.ends(), v.y.ends());
+                        o += &format!("  from {a} to {b} across, {c} to {d} upward\n");
+                    }
                     v.features.iter().take(12).for_each(|f| o += &format!("  {}\n", f.text));
                 }
                 s.notes.iter().for_each(|n| o += &format!("  {n}\n"));
@@ -138,8 +142,4 @@ impl Page {
 }
 fn unescaped(t: &str) -> String {
     [("&lt;", "<"), ("&gt;", ">"), ("&quot;", "\""), ("&#39;", "'"), ("&amp;", "&")].iter().fold(t.to_string(), |t, (a, b)| t.replace(a, b))
-}
-fn n(v: f64) -> String {
-    let t = format!("{v:.4}");
-    t.trim_end_matches('0').trim_end_matches('.').into()
 }

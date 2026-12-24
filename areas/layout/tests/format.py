@@ -40,5 +40,24 @@ add('NumberForm[5.5, {6, 3}, NumberSigns -> {"-", "+"}]','+5.500')
 add('NumberForm[3.7, {4, 2}, NumberPoint -> ","]','3,70')
 for x in (2.5,-12.345,99.999,0.0,1234.5): add(f"PaddedForm[{lit(x)}, {{6, 2}}]",format(D(repr(x)).quantize(D('0.01'),rounding=ROUND_HALF_UP),'8.2f'))
 for x in (5,-12,1234): add(f"PaddedForm[{x}, 6]",format(x,'7d'))
+# Fractions have as many digits as somebody asks for, and a number is rounded once
+getcontext().prec=80
+def frac(a,b,n):
+    q=D(a)/D(b); return q.quantize(D(1).scaleb(q.adjusted()-n+1),rounding=ROUND_HALF_UP)
+for a,b in ((1,3),(2,3),(22,7),(-1,7),(1,70000),(123456789,7)):
+    for n in (4,20,40):
+        s=frac(a,b,n)
+        if -5<=s.adjusted()<=5: add(f"NumberForm[{a}/{b}, {n}]",plain(s))
+        m=s.scaleb(-s.adjusted()); add(f"ScientificForm[{a}/{b}, {n}]",plain(m)+" × 10^"+(str(s.adjusted()) if s.adjusted()>=0 else f"({s.adjusted()})"))
+for t in ("9.999","99.96","2.4449","1.25","999.951"):
+    x=D(t)
+    for f in (1,2):
+        add(f"NumberForm[{t}, {{4, {f}}}]",format(x.quantize(max(D(1).scaleb(-f),D(1).scaleb(x.adjusted()-3)),rounding=ROUND_HALF_UP).quantize(D(1).scaleb(-f)),'f'))
+        e=x.adjusted(); m=x.scaleb(-e).quantize(D(1).scaleb(-f),rounding=ROUND_HALF_UP)
+        if m>=10: e+=1; m=x.scaleb(-e).quantize(D(1).scaleb(-f),rounding=ROUND_HALF_UP)
+        add(f"ScientificForm[{t}, {{5, {f}}}]",f"{m:f} × 10^{e}")
+        e=x.adjusted()//3*3; m=x.scaleb(-e).quantize(D(1).scaleb(-f),rounding=ROUND_HALF_UP)
+        if m>=1000: e+=3; m=x.scaleb(-e).quantize(D(1).scaleb(-f),rounding=ROUND_HALF_UP)
+        add(f"EngineeringForm[{t}, {{6, {f}}}]",f"{m:f} × 10^{e}")
 print("# made by a program in Python 3 with decimal, ROUND_HALF_UP; the digits of a machine number are those of repr")
 for c,t in dict(out).items(): print(c+"\t"+t)

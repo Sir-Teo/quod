@@ -36,9 +36,21 @@ pub fn first(e: &Expr) -> Option<Result<Found, String>> {
             Some(from_reals(e, r))
         }
         _ if quod_sums::HEADS.contains(&h) => quod_sums::call(e).map(|o| from_sums(e, o)),
-        _ if (h != "Plot" || a.len() > 2) && quod_graphics::is_graphic(e) => Some(crate::graph::picture(e, in_words(e))),
+        _ if (h != "Plot" || a.len() > 2 || a.first().is_some_and(named)) && quod_graphics::is_graphic(e) => match crate::graph::picture(e, in_words(e)) {
+            // The data are perhaps still to be worked out, and the kernel does that: ListPlot[Table[Prime[n], {n, 9}]]
+            Err(m) if of_data(h) && m.contains("doesn't know the function") => None,
+            p => Some(p),
+        },
         _ => None,
     }
+}
+/// A picture of numbers, which may be the result of a calculation.
+pub fn of_data(h: &str) -> bool {
+    h.contains("List") || h.ends_with("Chart") || matches!(h, "Histogram" | "ArrayPlot" | "MatrixPlot")
+}
+/// Do curves have names of their own, which the kernel would not draw?
+fn named(f: &Expr) -> bool {
+    matches!(f.head_name(), Some("Legended" | "Tooltip")) || f.is_list() && f.args().iter().any(named)
 }
 fn names(v: &Expr) -> Vec<Expr> {
     v.args_of("List").map_or(vec![v.clone()], |v| v.to_vec())

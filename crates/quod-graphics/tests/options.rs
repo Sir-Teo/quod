@@ -13,7 +13,7 @@ const ALL: &[(&str, &str)] = &[
     ("ContourPlot", "ContourPlot[x^2 + y^2, {x, -2, 2}, {y, -2, 2}, #]"), ("DensityPlot", "DensityPlot[x y, {x, -2, 2}, {y, -2, 2}, #]"), ("RegionPlot", "RegionPlot[x + y < 1, {x, 0, 2}, {y, 0, 2}, #]"),
     ("ListPlot", "ListPlot[{1, 4, 9}, #]"), ("ListLinePlot", "ListLinePlot[{{1, 4, 9}, {3, 2, 1}}, #]"), ("DiscretePlot", "DiscretePlot[n^2, {n, 1, 5}, #]"), ("BarChart", "BarChart[{3, 5, 2}, #]"), ("PieChart", "PieChart[{3, 5, 2}, #]"),
     ("Histogram", "Histogram[{1, 2, 2, 3, 3, 3}, #]"), ("BoxWhiskerChart", "BoxWhiskerChart[{{1, 2, 5}, {2, 3, 4}}, #]"), ("ArrayPlot", "ArrayPlot[{{1, 0}, {0, 2}}, #]"), ("Graphics", "Graphics[{Disk[]}, #]"),
-    ("Plot3D", "Plot3D[x y, {x, 0, 1}, {y, 0, 1}, #]"),
+    ("Plot3D", "Plot3D[x y, {x, 0, 1}, {y, 0, 1}, #]"), ("RingChart", "RingChart[{3, 5}, #]"), ("BubbleChart", "BubbleChart[{{{1, 2, 3}, {2, 1, 5}}, {{2, 2, 2}}}, #]"), ("DateListPlot", "DateListPlot[{{1, 4, 9}, {3, 2, 1}}, {2024, 1, 1}, #]"),
 ];
 /// A value that says something else than the picture has anyway.
 fn value(option: &str) -> &'static str {

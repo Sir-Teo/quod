@@ -106,8 +106,8 @@ fn number(minus: bool, d: &str, point: char) -> Option<Num> {
             v.iter().for_each(|g| plain += g);
         }
     }
-    // 2E10 may be the name of a gene or a room; 2.0E10 and 2E+10 are numbers
-    if exp.is_some_and(|e| part.is_none() && !e.starts_with(['+', '-'])) {
+    // 2E10 may be the name of a gene or a room; 2.0E10, 2E+10 and -2E10 are numbers
+    if exp.is_some_and(|e| !minus && part.is_none() && !e.starts_with(['+', '-'])) {
         return None;
     }
     if part.is_none() && exp.is_none() {
@@ -331,10 +331,9 @@ pub fn table(cx: &mut Cx, mut rows: Vec<Row>, sep: Between, told: Told) -> R<Tab
     let mut notes = vec![];
     let empty = |r: &Row| r.iter().all(|c| c.trim().is_empty());
     let mut line = 1;
-    while rows.first().is_some_and(empty) {
-        rows.remove(0);
-        line += 1;
-    }
+    let above = rows.iter().take_while(|r| empty(r)).count();
+    rows.drain(..above);
+    line += above;
     // One line with an empty one behind it is a title
     if rows.len() > 3 && rows[0].iter().filter(|c| !c.trim().is_empty()).count() == 1 && empty(&rows[1]) {
         notes.push(say!("The first line is taken as a title: {t}", t = shown(rows[0].iter().find(|c| !c.trim().is_empty()).map_or("", |c| c.trim()))));
@@ -364,8 +363,9 @@ pub fn table(cx: &mut Cx, mut rows: Vec<Row>, sep: Between, told: Told) -> R<Tab
     if short > 0 {
         notes.push(say!("Of the rows {n} are shorter than the first. What is missing at their end is taken as no value", n = short));
     }
-    cx.spend(200 * (rows.len() * wide) as u64)?;
-    let _room = cx.room(64 * (rows.len() * wide) as u64)?;
+    let places = rows.len() as u64 * wide as u64;
+    cx.spend(200 * places)?;
+    let _room = cx.room(64 * places)?;
     let first: Vec<&str> = rows[0].iter().map(|c| c.trim()).collect();
     let below: Vec<Vec<&str>> = (0..wide).map(|k| rows[1..].iter().map(|r| r.get(k).map_or("", |c| c.trim())).collect()).collect();
     let head = told.header.unwrap_or_else(|| rows.len() > 1 && headed(&first, &below));
@@ -416,8 +416,9 @@ pub fn table_of(cx: &mut Cx, mut rows: Vec<Vec<Cell>>, header: Option<bool>) -> 
     if wide > WIDE {
         return cx.refuse(No::Unsupported, say!("This table has {n} columns, and at most {m} can be read", n = wide, m = WIDE));
     }
-    cx.spend(200 * (rows.len() * wide) as u64)?;
-    let _room = cx.room(100 * (rows.len() * wide) as u64)?;
+    let places = rows.len() as u64 * wide as u64;
+    cx.spend(200 * places)?;
+    let _room = cx.room(100 * places)?;
     let mut notes = vec![];
     let text = |c: &Cell| match c {
         Cell::Gap => String::new(),

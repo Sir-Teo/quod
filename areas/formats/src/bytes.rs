@@ -242,7 +242,7 @@ pub fn crc32(b: &[u8]) -> u32 {
     };
     !b.iter().fold(!0u32, |c, x| TABLE[((c ^ *x as u32) & 255) as usize] ^ (c >> 8))
 }
-fn adler32(b: &[u8]) -> u32 {
+pub fn adler32(b: &[u8]) -> u32 {
     let (mut x, mut y) = (1u32, 0u32);
     for c in b.chunks(5000) {
         for v in c {

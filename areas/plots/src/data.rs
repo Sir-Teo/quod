@@ -20,6 +20,7 @@ fn amount(t: &str) -> Option<Expr> {
 }
 fn name(t: &str) -> Option<Expr> {
     let t = t.trim().trim_end_matches([':', '=']).trim();
+    if day(t) { return Some(Expr::str(t)) }
     let t = t.strip_prefix('"').and_then(|t| t.strip_suffix('"')).unwrap_or(t);
     let fits = !t.is_empty() && t.chars().count() <= 40 && t.split_whitespace().count() <= 5 && t.chars().all(|c| c.is_alphanumeric() || " -_&/'.()+".contains(c)) && (t.chars().any(char::is_alphabetic) || year(t));
     // "sin 3" and "x^2" are formulas, and "of 3" is no name
@@ -32,6 +33,11 @@ const DOING: &[&str] = &["minus", "plus", "times", "over", "divided", "visualize
 fn year(t: &str) -> bool {
     t.len() == 4 && (t.starts_with("19") || t.starts_with("20")) && t.chars().all(|c| c.is_ascii_digit())
 }
+/// `2024-03-05` or `2024-03`; whether there is such a day is said where the picture is drawn.
+fn day(t: &str) -> bool {
+    let p: Vec<&str> = t.split('-').collect();
+    matches!(p[..], [y, _] | [y, _, _] if y.len() == 4) && p[1..].iter().all(|x| x.len() == 2) && p.iter().all(|x| x.bytes().all(|b| b.is_ascii_digit()))
+}
 fn rule(n: Expr, v: Expr) -> Expr {
     Expr::call("Rule", vec![n, v])
 }
@@ -42,7 +48,7 @@ fn pair(t: &str) -> Option<Expr> {
         return Some(rule(name(n)?, amount(v)?));
     }
     let places = || t.char_indices().filter(|(_, c)| *c == ' ').map(|(k, _)| (&t[..k], &t[k + 1..]));
-    let after = |(n, v): (&str, &str)| Some(rule(name(n).filter(|_| !n.trim().ends_with(|c: char| c.is_ascii_digit()) || n.contains(char::is_alphabetic))?, amount(v)?));
+    let after = |(n, v): (&str, &str)| Some(rule(name(n).filter(|_| !n.trim().ends_with(|c: char| c.is_ascii_digit()) || n.contains(char::is_alphabetic) || day(n.trim()))?, amount(v)?));
     places().find_map(after).or_else(|| places().find_map(|(v, n)| Some(rule(name(n)?, amount(v)?))))
 }
 /// `3 5 2` or `1, 4, 9`, without names and units.
@@ -163,6 +169,12 @@ pub fn lying(cx: &mut Cx, a: &[Expr]) -> R {
     bars(cx, a, true)
 }
 pub fn pie(cx: &mut Cx, a: &[Expr]) -> R {
+    shares(cx, a, "PieChart")
+}
+pub fn ring(cx: &mut Cx, a: &[Expr]) -> R {
+    shares(cx, a, "RingChart")
+}
+fn shares(cx: &mut Cx, a: &[Expr], h: &str) -> R {
     let (v, n, u) = split(cx, &a[0])?;
     let sign = |x: &Expr| x.as_rat().map(|r| r.to_f64()).or(x.as_real()).unwrap_or(0.0);
     if v.iter().any(|x| sign(x) < 0.0) { return cx.refuse(No::Input, "The parts of a circle cannot be negative. A bar chart shows such values: bar chart of 3, -1") }
@@ -172,11 +184,28 @@ pub fn pie(cx: &mut Cx, a: &[Expr]) -> R {
     if !n.is_empty() { o.insert(0, opt("ChartLabels", Expr::list(n))) }
     if u == "%" && (all - 100.0).abs() > 1e-9 { cx.note(say!("These add up to {all} % and not to 100 %. The circle shows them as parts of that sum", all = Expr::real((all * 1e6).round() / 1e6))) }
     if !u.is_empty() && !o.iter().any(|o| o.args()[0].is_sym("PlotLabel")) { o.push(opt("PlotLabel", Expr::str(format!("in {u}")))) }
-    picture("PieChart", Expr::list(v), o)
+    picture(h, Expr::list(v), o)
+}
+/// Numbers whose names are all days.
+pub fn is_dated(e: &Expr) -> bool {
+    let n = values(e).1;
+    is_data(e) && !n.is_empty() && n.iter().all(|n| n.as_str().is_some_and(day))
+}
+pub fn read_dated(t: &str) -> Option<Expr> {
+    // "temperature 2024-01-01 5, ..." says what the numbers are, as "temperature: 2024-01-01 5, ..." does
+    let k = t.find(|c: char| c.is_ascii_digit())?;
+    let name = t[..k].trim();
+    let named = || (!name.is_empty() && name.chars().all(|c| c.is_alphabetic() || c == ' ')).then(|| read(&format!("{name}: {}", &t[k..])))?;
+    read(t).filter(is_dated).or_else(|| named().filter(is_dated))
 }
 pub fn line(cx: &mut Cx, a: &[Expr]) -> R {
+    let dated = is_dated(&a[0]);
     let (v, n, u) = split(cx, &a[0])?;
     let mut o = looks(a, "PlotStyle");
+    if dated {
+        if !u.is_empty() { o.push(opt("AxesLabel", Expr::list(vec![Expr::sym("None"), Expr::str(u)]))) }
+        return picture("DateListPlot", Expr::list(n.into_iter().zip(v).map(|(n, v)| Expr::list(vec![n, v])).collect()), o);
+    }
     // The names stand below their places
     if !n.is_empty() {
         let every = n.len().div_ceil(16);
@@ -237,6 +266,11 @@ pub fn through(cx: &mut Cx, a: &[Expr]) -> R {
 pub fn heat(cx: &mut Cx, a: &[Expr]) -> R {
     cx.spend(a[0].size() as u64)?;
     picture("MatrixPlot", a[0].clone(), looks(a, ""))
+}
+pub fn bubbles(cx: &mut Cx, a: &[Expr]) -> R {
+    if a[0].args().iter().any(|r| r.len() != 3) { return cx.refuse(quod_area::No::Input, "Every circle needs three numbers, x, y and its size: 1 2 3; 4 5 6") }
+    cx.spend(a[0].size() as u64)?;
+    picture("BubbleChart", a[0].clone(), looks(a, ""))
 }
 pub fn dots(cx: &mut Cx, a: &[Expr]) -> R {
     cx.spend(a[0].size() as u64)?;

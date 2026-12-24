@@ -120,6 +120,32 @@ function logTicks(lo, hi, n) {
   return out;
 }
 
+// Days since the beginning of 1970, and what people read
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const clock = v => { const m = Math.round(v * 1440), d = new Date(m * 6e4), min = ((m % 1440) + 1440) % 1440; return { y: d.getUTCFullYear(), m: d.getUTCMonth(), d: d.getUTCDate(), n: (m - min) / 1440, min, time: `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}` }; };
+const moment = v => { const c = clock(v); return `${c.d} ${MONTHS[c.m]} ${c.y}${c.min ? ` ${c.time}` : ''}`; };
+function dateTicks(lo, hi, n) {
+  const raw = (hi - lo) / Math.max(n, 1), mod = (a, b) => ((a % b) + b) % b;
+  if (!(raw > 0 && lo > -1e8 && hi < 1e8)) return linear(lo, hi, n);
+  const at = [], month = k => { const d = new Date(0); d.setUTCFullYear(1970 + Math.floor(k / 12), mod(k, 12), 1); return d.getTime() / 864e5; };
+  const min = [1, 2, 5, 10, 15, 30, 60, 120, 180, 360, 720].find(m => m / 1440 >= raw * 0.999), days = [1, 2, 7, 14].find(d => d >= raw * 0.999);
+  if (min) for (let st = min / 1440, k = Math.ceil(lo / st - 1e-9); k <= hi / st + 1e-9; k++) at.push(k * st);
+  else if (days) { const off = days >= 7 ? 4 : 0; for (let k = Math.ceil((lo - off) / days - 1e-9); k <= (hi - off) / days + 1e-9; k++) at.push(k * days + off); }
+  else {
+    const y = Math.max(raw / 365.25, 1), p = 10 ** Math.floor(Math.log10(y));
+    const every = [1, 2, 3, 6].find(m => m * 30.5 >= raw * 0.999) || 12 * ([1, 2, 5, 10].map(k => k * p).find(k => k >= y * 0.999) || 10 * p);
+    const from = v => { const c = clock(Math.floor(v)); return 12 * (c.y - 1970) + c.m; }, off = every > 12 ? -mod(1970 * 12, every) : 0;
+    for (let k = Math.floor(from(lo) / every); k <= Math.floor(from(hi) / every) + 2; k++) { const v = month(k * every + off); if (v >= lo - 1e-9 && v <= hi + 1e-9) at.push(v); }
+  }
+  const long = raw > 14.1, years = long && raw > 6 * 30.6;
+  let last = null;
+  return at.map(v => {
+    const c = clock(v), name = MONTHS[c.m], fresh = !last || last.y !== c.y, other = !last || last.n !== c.n;
+    last = c;
+    return [v, years ? String(c.y) : long ? (fresh ? `${name} ${c.y}` : name) : c.min && !other ? c.time : `${c.d} ${name}${fresh ? ` ${c.y}` : ''}${c.min ? ` ${c.time}` : ''}`];
+  });
+}
+
 // A picture on a ground of its own has these colours in every theme, the same as in svg.rs
 const GROUND = { bg: '', ink: ['#191919', '#efefef'], dim: ['#5f5f5f', '#a3a3a3'], grid: ['#e7e7e7', '#303030'], axis: ['#a8a8a8', '#6a6a6a'], s: [['#257de0', '#338ced'], ['#f47230', '#e76624'], ['#00b894', '#00a888'], ['#f2a600', '#d28e05'], ['#ee7fac', '#e24d8b'], ['#008a17', '#0aac23'], ['#6a4ce2', '#9887ef'], ['#ec4647', '#eb6263']] };
 const DASHES = [[], [6, 5], [0.1, 5], [8, 4, 2, 4]];
@@ -261,10 +287,10 @@ function plane(host, first, opts) {
   const Y = v => box.t + box.h - (fwd(scene.y, v) - view.y[0]) / (view.y[1] - view.y[0]) * box.h;
   const unX = p => inv(scene.x, view.x[0] + (p - box.l) / box.w * (view.x[1] - view.x[0]));
   const unY = p => inv(scene.y, view.y[0] + (box.t + box.h - p) / box.h * (view.y[1] - view.y[0]));
-  const ticks = (a, r, n) => a.ticks ? a.ticks : a.names.length ? a.names : a.log ? logTicks(10 ** r[0], 10 ** r[1], n) : a.pi ? piTicks(r[0], r[1], n) : linear(r[0], r[1], n);
+  const ticks = (a, r, n) => a.ticks ? a.ticks : a.names.length ? a.names : a.log ? logTicks(10 ** r[0], 10 ** r[1], n) : a.date ? dateTicks(r[0], r[1], n) : a.pi ? piTicks(r[0], r[1], n) : linear(r[0], r[1], n);
   const start = s => ({ x: [fwd(s.x, s.x.lo), fwd(s.x, s.x.hi)], y: [fwd(s.y, s.y.lo), fwd(s.y, s.y.hi)] });
   /** Round to what a pixel can resolve; more digits would be made up. */
-  const say = (a, r, px, v) => { if (a.log) return num(v, 4); const q = 10 ** Math.floor(Math.log10((r[1] - r[0]) / px * 0.8)); return num(Math.round(v / q) * q, Math.min(Math.max(Math.ceil(Math.log10(Math.abs(v) / q + 1)), 1), 12)); };
+  const say = (a, r, px, v) => { if (a.date) return moment(v); if (a.log) return num(v, 4); const q = 10 ** Math.floor(Math.log10((r[1] - r[0]) / px * 0.8)); return num(Math.round(v / q) * q, Math.min(Math.max(Math.ceil(Math.log10(Math.abs(v) / q + 1)), 1), 12)); };
   // A place that has a name is called by it
   const named = (a, v) => ([...a.names, ...(a.ticks || [])].find(n => n[0] === v) || [])[1];
   const sayX = v => named(scene.x, v) ?? say(scene.x, view.x, box.w, v);
@@ -344,7 +370,7 @@ function plane(host, first, opts) {
     }
   }
   const snap = v => Math.round(v) + 0.5;
-  const ticksNow = () => [ticks(scene.x, view.x, box.w / ((scene.x.pi ? 50 : 62) + em())), ticks(scene.y, view.y, box.h / (32 + em()))];
+  const ticksNow = () => [ticks(scene.x, view.x, box.w / ((scene.x.pi ? 50 : scene.x.date ? 78 : 62) + em())), ticks(scene.y, view.y, box.h / (32 + em()))];
   function frameLines(sides) {
     const { l, t, w, h } = box, [tx, ty] = ticksNow(), line = (a, b, c, d) => { g.moveTo(snap(a), snap(b)); g.lineTo(snap(c), snap(d)); };
     g.save();
@@ -356,6 +382,12 @@ function plane(host, first, opts) {
     if (sides[3]) line(l + w, t, l + w, t + h);
     g.stroke();
     g.restore();
+  }
+  // Names that would touch are cut, so that none is missing; many of them in a small room are left out as numbers are. As in svg.rs
+  function shortened(t) {
+    const wide = s => g.measureText(s).width, room = Math.min(...t.slice(1).map((q, k) => X(q[0]) - X(t[k][0]))) - 6;
+    if (room < 3.5 * em() || !t.some(([v, s], k) => k && X(v) - wide(s) / 2 < X(t[k - 1][0]) + wide(t[k - 1][1]) / 2 + 6)) return t;
+    return t.map(([v, s]) => { let c = s; while (c.length > 1 && wide(c) > room) c = c.replace(/.…$|.$/u, '') + '…'; return [v, c]; });
   }
   function paintAll() {
     if (!W) return;
@@ -388,11 +420,11 @@ function plane(host, first, opts) {
       g.font = font();
       g.textAlign = 'center';
       let end = -1e9;
-      for (const [v, s] of tx) {
+      for (const [v, s] of scene.x.names.length ? shortened(tx) : tx) {
         const x = X(v), m = g.measureText(s).width;
         if (!s || x < l - 1 || x > l + w + 1 || x - m / 2 < end + 6) continue;
         end = x + m / 2;
-        g.fillText(s, Math.min(x, W - m / 2 - 1), t + h + 5 + em());
+        g.fillText(s, Math.min(Math.max(x, m / 2 + 1), W - m / 2 - 1), t + h + 5 + em());
       }
       g.textAlign = 'right';
       for (const [v, s] of ty) { const y = Y(v); if (s && y >= t - 1 && y <= t + h + 1) g.fillText(s, l - 7, y + 4); }
@@ -520,19 +552,20 @@ function plane(host, first, opts) {
     const e = em(), lines = p => [p[2], p[3]].filter(Boolean);
     g.font = font();
     const room = Math.min(Math.max(...i.p.flatMap(p => lines(p).map(t => g.measureText(t).width)), 0), 0.32 * box.w) + 18;
-    const r = Math.max(Math.min(box.w / 2 - room, box.h / 2 - 1.4 * e), 20), cx = box.l + box.w / 2, cy = box.t + box.h / 2;
+    const high = p => lines(p).length * (e + 2) + 2;
+    const r = Math.max(Math.min(box.w / 2 - room, box.h / 2 - 8 - Math.max(...i.p.map(high), 0)), 20), cx = box.l + box.w / 2, cy = box.t + box.h / 2;
     let from = 0;
     const all = i.p.map(p => {
       const mid = i.p.length === 1 ? 0.25 : from + p[0] / 2, a = mid * 2 * Math.PI;
       from += p[0];
-      return { side: mid <= 0.5, x: cx + (r + 8) * Math.sin(a), y: cy - (r + 8) * Math.cos(a), lines: lines(p) };
+      return { side: mid <= 0.5, x: cx + (r + 8) * Math.sin(a), y: cy - (r + 8 + high(p) / 2) * Math.cos(a), lines: lines(p) };
     });
     // From top to bottom, moved apart where they would touch, and back up if the last one falls out
     for (const side of [true, false]) {
       const v = all.filter(n => n.side === side).sort((a, b) => a.y - b.y), tall = n => n.lines.length * (e + 2) + 2;
       for (let k = 1; k < v.length; k++) v[k].y = Math.max(v[k].y, v[k - 1].y + (tall(v[k - 1]) + tall(v[k])) / 2);
       let low = box.t + box.h;
-      for (const n of v.reverse()) { n.y = Math.min(n.y, low - tall(n) / 2); low = n.y - tall(n) / 2; const out = Math.sqrt(Math.max((r + 8) ** 2 - (n.y - cy) ** 2, 0)); n.x = side ? Math.max(n.x, cx + out) : Math.min(n.x, cx - out); }
+      for (const n of v.reverse()) { n.y = Math.min(n.y, low - tall(n) / 2); low = n.y - tall(n) / 2; const out = Math.sqrt(Math.max((r + 8) ** 2 - Math.max(Math.abs(n.y - cy) - tall(n) / 2, 0) ** 2, 0)); n.x = side ? Math.max(n.x, cx + out) : Math.min(n.x, cx - out); }
     }
     return { cx, cy, r, names: all };
   }
@@ -690,10 +723,10 @@ function plane(host, first, opts) {
         let a = X(p[k]), b = Y(p[k + 1]), q = [p[k], p[k + 1]];
         if (i.k === 'line' && k + 3 < p.length) { const c = X(p[k + 2]) - a, d = Y(p[k + 3]) - b, m = c * c + d * d, s = m ? Math.min(Math.max(((px - a) * c + (py - b) * d) / m, 0), 1) : 0; a += c * s; b += d * s; q = [p[k] + (p[k + 2] - p[k]) * s, p[k + 1] + (p[k + 3] - p[k + 1]) * s]; }
         const d = Math.hypot(a - px, b - py);
-        if (d < best[0]) best = [d, q, i.c, i.k === 'dots' && i.rows?.[k / 2]];
+        if (d < best[0]) best = [d, q, i.c, i.k === 'dots' && i.rows?.[k / 2], i.k === 'dots' && i.labels?.[k / 2]];
       }
     }
-    if (best[1]) trace = { x: best[1][0], y: best[1][1], dots: [[...best[1], best[2]]], rows: [[typeof best[2] === 'number' ? best[2] : null, `(${sayX(best[1][0])}, ${sayY(best[1][1])})`, label(best[2])], ...inRow(best[3])] };
+    if (best[1]) trace = { x: best[1][0], y: best[1][1], dots: [[...best[1], best[2]]], rows: [[typeof best[2] === 'number' ? best[2] : null, `(${sayX(best[1][0])}, ${sayY(best[1][1])})`, label(best[2])], ...(best[4] ? [[null, best[4]]] : []), ...inRow(best[3])] };
   }
   function cross() {
     if (!trace) return;
@@ -886,7 +919,7 @@ function plane(host, first, opts) {
       const b = scene.items.find(i => i.k === 'bars'), d = scene.items.filter(i => i.k === 'dots');
       if (pie()) { head.splice(0, 1, 'part', 'value'); for (const p of pie().p) rows.push([p[2] || String(rows.length + 1), p[3]]); }
       else if (b) { head.splice(0, 1, 'bar'); for (const r of b.b.slice(0, 200)) rows.push([r[5]]); }
-      else { head.push('y'); for (const i of d) for (let k = 0; k < i.p.length && rows.length < 200; k += 2) rows.push([named(scene.x, i.p[k]) ?? num(i.p[k]), num(i.p[k + 1])]); }
+      else { head.push('y'); for (const i of d) for (let k = 0; k < i.p.length && rows.length < 200; k += 2) rows.push([named(scene.x, i.p[k]) ?? (scene.x.date ? moment(i.p[k]) : num(i.p[k])), num(i.p[k + 1])]); }
     }
     return el('div', { className: 'qp-scroll' }, el('table', {}, el('thead', {}, el('tr', {}, ...head.map(h => { const c = el('th', { textContent: h }); c.scope = 'col'; return c; }))), el('tbody', {}, ...rows.map(r => el('tr', {}, ...r.map(c => el('td', { textContent: c })))))));
   }

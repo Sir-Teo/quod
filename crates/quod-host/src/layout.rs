@@ -100,6 +100,8 @@ impl Door<'_> {
             Boxes::Above(a, b) => format!("<div class=\"qb-row qb-above\"><div>{}</div><div class=\"qb-size-1\">{}</div></div>", one(a), one(b)),
             Boxes::Below(a, b) => format!("<div class=\"qb-row qb-below\"><div>{}</div><div class=\"qb-size-1\">{}</div></div>", one(a), one(b)),
             Boxes::Fence(l, b, r) => format!("<div class=\"qb-fence\">{}<div>{}</div>{}</div>", fence(*l), one(b), fence(*r)),
+            // It can be reached with the keyboard and with a finger, which the title of the browser cannot
+            Boxes::Hint(b, t) => { let t = escaped(&self.text(t)); format!("<div class=\"qb-hint\" tabindex=\"0\" data-hint=\"{t}\" aria-description=\"{t}\">{}</div>", one(b)) }
         }
     }
 
@@ -162,6 +164,7 @@ impl Door<'_> {
             }
             Boxes::Above(a, b) => signed(one(a), '^', one(b)),
             Boxes::Below(a, b) => signed(one(a), '_', one(b)),
+            Boxes::Hint(b, t) => beside(vec![one(b), vec![format!("({})", one(t).join(" "))]], 1),
             Boxes::Fence(l, b, r) => {
                 let v = one(b);
                 let w = wide(&v);

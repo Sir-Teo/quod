@@ -52,16 +52,18 @@ pub fn size(cx: &mut Cx, a: &[Expr]) -> R {
 }
 /// `*` stands for any signs, `@` for one or more that are no capital letters.
 fn matches(p: &[char], t: &[char]) -> bool {
-    // Where the last star stood, and how far it has reached
-    let (mut i, mut j, mut star) = (0, 0, None::<(usize, usize)>);
-    while j < t.len() {
-        match p.get(i) {
-            Some('*') => { star = Some((i, j)); i += 1 }
-            Some(c) if *c == t[j] => { i += 1; j += 1 }
-            _ => match star { Some((s, k)) => { star = Some((s, k + 1)); (i, j) = (s + 1, k + 1) } None => return false },
+    // Which beginnings of the name the pattern can stand for, one sign of the pattern after the other
+    let mut ends = vec![false; t.len() + 1];
+    ends[0] = true;
+    for c in p {
+        let mut next = vec![false; t.len() + 1];
+        next[0] = *c == '*' && ends[0];
+        for j in 0..t.len() {
+            next[j + 1] = match c { '*' => ends[j + 1] || next[j], '@' => !t[j].is_uppercase() && (ends[j] || next[j]), c => ends[j] && *c == t[j] };
         }
+        ends = next;
     }
-    p[i..].iter().all(|c| *c == '*')
+    ends[t.len()]
 }
 /// So deep and no deeper: a folder may contain itself through a link.
 const DEEP: usize = 30;
@@ -92,6 +94,12 @@ pub fn names(cx: &mut Cx, a: &[Expr]) -> R {
 // ---------- reading ----------
 fn bytes(cx: &mut Cx, path: &str) -> R<Vec<u8>> {
     if path.starts_with("https://") || path.starts_with("http://") { cx.fetch(path) } else { cx.read(path) }
+}
+/// `FileHash[path, method, form]`
+pub fn hash(cx: &mut Cx, a: &[Expr]) -> R {
+    let b = bytes(cx, name(&a[0]))?;
+    let b = array(cx, b)?;
+    Ok(Out::Eval(Expr::call("Hash", vec![b, a[1].clone(), a[2].clone()])))
 }
 /// Bytes as the value that `area-formats` makes of them.
 fn array(cx: &mut Cx, b: Vec<u8>) -> R<Expr> {

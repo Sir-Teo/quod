@@ -23,6 +23,9 @@ fn words_and_calls_give_the_same_picture() {
         ("line graph of 3, 4, 9 in red", "ListLinePlot[{3, 4, 9}, PlotStyle -> Red]"),
         ("histogram of 1, 2, 2, 3", "Histogram[{1, 2, 2, 3}]"),
         ("plot sin x and cos x from 0 to 10 with a grid", "Plot[{Sin[x], Cos[x]}, {x, 0, 10}, GridLines -> Automatic]"),
+        ("plot sin x red dashed from 0 to 5", "Plot[Sin[x], {x, 0, 5}, PlotStyle -> Directive[Red, Dashed]]"),
+        ("BarChart[Table[Prime[n], {n, 3}]]", "BarChart[{2, 3, 5}]"),
+        ("line chart of 2024-01-01 5, 2024-02-01 7", "DateListPlot[{{\"2024-01-01\", 5}, {\"2024-02-01\", 7}}]"),
         ("plot x^2 + y^2 = 1 in red", "ContourPlot[x^2 + y^2 == 1, {x, -2, 2}, {y, -2, 2}, ContourStyle -> Red]"),
     ] {
         let (a, b) = (scene(page(q)).expect(q), scene(page(call)).expect(call));

@@ -35,26 +35,28 @@ fn pairs<'e>(l: &'e Expr, known: &[&str], what: &str) -> Result<Vec<(&'e str, &'
 struct Places {
     at: Vec<f64>,
     names: Vec<String>,
+    /// The places are days.
+    date: bool,
 }
 fn word(v: &Expr) -> String {
     v.as_str().map(String::from).or_else(|| Some(v.args_of("Entity")?.get(1)?.as_str()?.to_string())).unwrap_or_else(|| v.to_string())
 }
 fn places(c: &Column) -> Result<Places, String> {
     if let Some(v) = c.numbers() {
-        return Ok(Places { at: v.into_owned(), names: vec![] });
+        return Ok(Places { at: v.into_owned(), names: vec![], date: false });
     }
     if c.kind == "date" {
-        return Err(format!("The column {} holds dates, and a chart has no axis for dates yet", c.name));
+        return Ok(Places { at: (0..c.len()).map(|k| c.at(k).and_then(|d| crate::draw::date(&d, false)).unwrap_or(f64::NAN)).collect(), names: vec![], date: true });
     }
     let mut found = std::collections::HashMap::new();
     let mut names = vec![];
     let at = (0..c.len()).map(|k| c.at(k).map_or(f64::NAN, |v| *found.entry(word(&v)).or_insert_with_key(|n| { names.push(n.clone()); names.len() as f64 }))).collect();
-    Ok(Places { at, names })
+    Ok(Places { at, names, date: false })
 }
 fn axis(c: Option<&Column>, p: &Places, (lo, hi): (f64, f64)) -> AxisSpec {
     let label = c.map_or("row".into(), |c| if c.unit.is_empty() { c.name.clone() } else { format!("{} ({})", c.name, c.unit) });
     if p.names.is_empty() {
-        return AxisSpec { label, ..AxisSpec::new(lo, hi) };
+        return AxisSpec { label, date: p.date, ..AxisSpec::new(lo, hi) };
     }
     let every = p.names.len().div_ceil(24);
     AxisSpec { label, names: p.names.iter().enumerate().step_by(every).map(|(k, n)| (k as f64 + 1.0, n.clone())).collect(), ..AxisSpec::new(0.4, p.names.len() as f64 + 0.6) }
@@ -78,7 +80,7 @@ pub fn chart(a: &[Expr], q: &Request) -> Result<Scene, String> {
     if group.is_some() && !has("line") {
         return Err("A group says which rows one line goes through, and this chart has no line".into());
     }
-    let xs = x.map_or_else(|| Ok(Places { at: (1..=t.rows).map(|k| k as f64).collect(), names: vec![] }), places)?;
+    let xs = x.map_or_else(|| Ok(Places { at: (1..=t.rows).map(|k| k as f64).collect(), names: vec![], date: false }), places)?;
     let there = |k: &usize| xs.at[*k].is_finite() && ys[*k].is_finite();
     let all: Vec<usize> = (0..t.rows).filter(there).collect();
     let mut notes = vec![];
@@ -106,6 +108,7 @@ pub fn chart(a: &[Expr], q: &Request) -> Result<Scene, String> {
             }
         } else {
             let p = places(c)?;
+            if p.date { return Err(format!("The colours of a chart stand for words or numbers, and {} holds dates", c.name)) }
             if p.names.len() > 8 {
                 return Err(format!("The column {} has {} different values, and at most eight colours can be told apart", c.name, p.names.len()));
             }
@@ -122,9 +125,9 @@ pub fn chart(a: &[Expr], q: &Request) -> Result<Scene, String> {
     let xr = if xs.names.is_empty() { span(all.iter().map(|k| xs.at[*k]), false, false)? } else { (0.0, 0.0) };
     let mut ax = axis(x, &xs, xr);
     let yr = span(all.iter().map(|k| ys[*k]), false, has("bars"))?;
-    let ay = axis(Some(y), &Places { at: vec![], names: vec![] }, yr);
+    let ay = axis(Some(y), &Places { at: vec![], names: vec![], date: false }, yr);
     let mut items = vec![];
-    let label = |k: usize| format!("{}: {}", x.and_then(|x| Some(word(&x.values.at(k)?))).unwrap_or_else(|| (k + 1).to_string()), number(ys[k], 6));
+    let label = |k: usize| format!("{}: {}", xs.date.then(|| crate::ticks::moment(xs.at[k])).or_else(|| x.and_then(|x| Some(word(&x.values.at(k)?)))).unwrap_or_else(|| (k + 1).to_string()), number(ys[k], 6));
     if has("bars") {
         if all.len() > 500 {
             return Err(format!("A bar chart shows at most 500 bars, and these are {}. Add the rows up first", grouped(all.len())));

@@ -59,8 +59,8 @@ fn value(t: &str) -> Expr {
         if let Some(n) = if n.len() < 200 { quod_num::Int::parse(n) } else { None } {
             return Expr::int(n);
         }
-        // Only what has a point or a signed exponent: 2E10 may be a name
-        if let Some(x) = n.parse::<f64>().ok().filter(|x| x.is_finite() && (d.contains('.') || d.contains("e+") || d.contains("e-") || d.contains("E+") || d.contains("E-"))) {
+        // Only what has a point, a sign or a signed exponent: 2E10 may be a name
+        if let Some(x) = n.parse::<f64>().ok().filter(|x| x.is_finite() && (d.len() < n.len() || d.contains('.') || d.contains("e+") || d.contains("e-") || d.contains("E+") || d.contains("E-"))) {
             return Expr::real(x);
         }
     }
@@ -95,7 +95,12 @@ fn read(cx: &mut Cx, f: &str, part: &str, t: &str) -> R {
         match csv::rows(t, sep) { Ok(v) => Ok(Out::Done(Expr::list(v.iter().map(|r| Expr::list(r.iter().map(|c| value(c)).collect())).collect()))), Err(m) => cx.refuse(No::Input, m) }
     };
     match f {
-        "CSV" => rows(cx, Between::Sign(',')),
+        "CSV" => {
+            if let Some(other) = sheet::looks_table(t).filter(|s| matches!(s, Between::Sign(c) if *c != ',')) {
+                cx.note(say!("The values of this text seem to stand between {other}, and CSV is read at commas. The format \"Tabular\" finds the sign by itself", other = other.name()));
+            }
+            rows(cx, Between::Sign(','))
+        }
         "TSV" => rows(cx, Between::Sign('\t')),
         "Table" => rows(cx, Between::Any),
         "JSON" | "RawJSON" => { let j = json::read(cx, t)?; Ok(Out::Done(json::expr(&j, f == "RawJSON"))) }
@@ -122,6 +127,15 @@ pub fn sniff(b: &[u8]) -> &'static str {
         [b'B', b'M', ..] if b.len() > 54 && b[6..10] == [0; 4] => "BMP",
         [b'G', b'I', b'F', b'8', ..] => "GIF",
         [0xff, 0xd8, 0xff, ..] => "JPEG",
+        [b'R', b'I', b'F', b'F', _, _, _, _, b'W', b'E', b'B', b'P', ..] => "WebP",
+        [b'I', b'I', 42, 0, ..] | [b'M', b'M', 0, 42, ..] => "TIFF",
+        [_, _, _, _, b'f', b't', b'y', b'p', b'h', b'e', b'i', ..] => "HEIC",
+        [_, _, _, _, b'f', b't', b'y', b'p', ..] => "MP4",
+        [b'I', b'D', b'3', ..] => "MP3",
+        [b'O', b'g', b'g', b'S', ..] => "OGG",
+        [b'f', b'L', b'a', b'C', ..] => "FLAC",
+        [b'7', b'z', 0xbc, 0xaf, 0x27, 0x1c, ..] => "7z",
+        [b'R', b'a', b'r', b'!', 0x1a, 7, ..] => "RAR",
         [b'%', b'P', b'D', b'F', ..] => "PDF",
         [0xd0, 0xcf, 0x11, 0xe0, ..] => "XLS",
         _ => "",
@@ -257,6 +271,11 @@ pub fn export_string(cx: &mut Cx, a: &[Expr]) -> R {
             let (v, named) = texts(cx, e, false)?;
             let row = |r: &[String], tag: &str| format!("<tr>{}</tr>\n", r.iter().map(|c| format!("<{tag}>{}</{tag}>", escaped(c))).collect::<String>());
             format!("<table>\n{}</table>\n", v.iter().enumerate().map(|(k, r)| row(r, if named && k == 0 { "th" } else { "td" })).collect::<String>())
+        }
+        // A formula; a number or a text alone is no table either
+        "LaTeX" if Table::of(e).is_none() && !e.is_list() && !matches!(e.head_name(), Some("Association" | "Drawing")) => {
+            cx.spend(100 * e.size())?;
+            quod_expr::to_tex(e)
         }
         "LaTeX" => {
             let (v, named) = texts(cx, e, false)?;
