@@ -243,7 +243,7 @@ pub fn conventions(t: &str) -> Vec<(String, Link)> {
                 let block: String = after[..end].iter().collect();
                 if next == '(' {
                     out.push(("Division and multiplication are worked out from left to right".into(), Link::new(format!("{}/({block})", &s[..k]), format!("{}/({block}){}", &s[..k], after[end..].iter().collect::<String>()))));
-                } else {
+                } else if after[end..].is_empty() && !t.contains(" / ") || quod_engine::units::calculate(t).is_none() {
                     out.push((String::new(), Link::new(format!("{}/({block})", &s[..k]), format!("{}/({block}){}", &s[..k], after[end..].iter().collect::<String>()))));
                 }
             }

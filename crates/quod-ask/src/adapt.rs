@@ -113,6 +113,12 @@ fn equation_steps(q: &Expr, x: &Expr, rest: Vec<Step>) -> Vec<Step> {
         let up = neat(&div(&Expr::from(1i64), &k));
         both(if up.as_i64().is_some() { format!("Multiply both sides by {up}") } else { format!("Divide both sides by {k}") }, equals(x, &neat(&div(&v, &k))));
     }
+    // (x^2 - 1)/(x - 1) = 2 comes to x = 1, where its left side has no value
+    let v = neat(&div(&v, &k));
+    let zero = |c: &Expr| c.args_of("Unequal").is_some_and(|p| neat(&quod_engine::arith::subst(&sub(&p[0], &p[1]), x, &v)).is_int(0));
+    if quod_engine::conditions::conditions(&[l, r]).iter().any(zero) {
+        out.push(Step::new("This is no solution. The equation as it was given has no value there, because it would divide by 0", equals(x, &v)));
+    }
     out
 }
 /// What further cards could be about, given the question and its result.

@@ -210,9 +210,9 @@ enum Tok {
     Word(String),
     Op(char),
 }
-fn lex(s: &str) -> Option<Vec<Tok>> {
+fn lex(s: &str, notes: &mut Vec<String>) -> Option<Vec<Tok>> {
     let mut s = format!(" {} ", s.trim());
-    for (a, b) in [("×", "*"), ("·", "*"), ("⋅", "*"), ("÷", "/"), ("−", "-"), ("²", "^2"), ("³", "^3"), (" per ", " / "), (" times ", " * "),
+    for (a, b) in [("×", "*"), ("·", "*"), ("⋅", "*"), ("÷", "/"), ("−", "-"), ("²", "^2"), ("³", "^3"), (" per ", " / "), (" times ", " * "), ("% of ", " / 100 * "), (" half a ", " 1/2 "), (" half an ", " 1/2 "),
         (" plus ", " + "), (" minus ", " - "), (" divided by ", " / "), (" squared", "^2"), (" cubed", "^3"), (" square ", " sq "), (" cubic ", " cu ")] {
         s = s.replace(a, b);
     }
@@ -246,6 +246,18 @@ fn lex(s: &str) -> Option<Vec<Tok>> {
                 let e: i64 = c[st..k].iter().collect::<String>().parse().ok().filter(|e: &i64| e.abs() <= 400)?;
                 v = &v * &Rat::from(10).pow(e);
             }
+            // 1/2 kg, written without spaces and not after another number or unit, is half a kilogram and not 1/(2 kg)
+            if let ([.., Tok::Num(a), Tok::Op('/')], true) = (&out[..], c[st - 1] == '/' && c[st - 2].is_ascii_digit()) {
+                let from = (0..st - 1).rev().find(|&j| !c[j].is_ascii_digit()).map_or(0, |j| j + 1);
+                let unit = c[k..].iter().find(|c| !c.is_whitespace()).is_some_and(|c| c.is_alphabetic() || *c == '°');
+                if unit && (c[from - 1].is_whitespace() || "(+-*".contains(c[from - 1])) && !matches!(out[..], [.., Tok::Num(_), Tok::Num(_), _]) && !v.is_zero() {
+                    if *a >= v {
+                        note(notes, &format!("{a}/{v} is read as one number in front of the unit. For a unit below the line, write {a} / ({v} …)"));
+                    }
+                    v = a / &v;
+                    out.truncate(out.len() - 2);
+                }
+            }
             out.push(Tok::Num(v));
         } else if "+-*/^()".contains(ch) {
             out.push(Tok::Op(ch));
@@ -255,7 +267,9 @@ fn lex(s: &str) -> Option<Vec<Tok>> {
             while k < c.len() && (c[k].is_alphabetic() || "°µμΩÅ".contains(c[k])) {
                 k += 1;
             }
-            out.push(Tok::Word(c[st..k].iter().collect()));
+            let w: String = c[st..k].iter().collect();
+            // half of 3 kg
+            out.push(if w == "of" && matches!(out.last(), Some(Tok::Num(_))) { Tok::Op('*') } else { Tok::Word(w) });
         } else {
             return None;
         }
@@ -410,7 +424,7 @@ fn mul(a: R, b: R, div: bool, side: bool) -> R {
 }
 /// Read a quantity expression. None when some word is not a unit, so the text is not one.
 fn read(s: &str, notes: &mut Vec<String>) -> Option<(R, Vec<Tok>)> {
-    let toks = lex(s)?;
+    let toks = lex(s, notes)?;
     if toks.is_empty() {
         return None;
     }
@@ -486,6 +500,15 @@ pub struct Calculated {
     /// How the input was read, for the user: informal spellings accepted, which calorie.
     pub notes: Vec<String>,
 }
+/// "60 km in 1.5 h" is a rate, `60 km / 1.5 h`: an "in" between a unit and a number is no inch. None within if there is no
+/// such word, and an error if what follows is no time.
+fn rate(s: &str) -> Option<Result<Option<String>, String>> {
+    let unit_before = |k: usize| s[..k].ends_with(char::is_alphabetic);
+    let Some((k, _)) = s.match_indices(" in ").find(|(k, _)| unit_before(*k) && s[k + 4..].starts_with(|c: char| c.is_ascii_digit())) else { return Some(Ok(None)) };
+    let (a, b) = (&s[..k], &s[k + 4..]);
+    let of = |t: &str| Some(read(t, &mut vec![])?.0.map_or(ONE, |q| q.d));
+    Some(if of(b)? == T && of(a)? != T { Ok(Some(format!("{a} / {b}"))) } else { Err(format!("I can't tell what “in {b}” means here. Write / for a quotient, * for a product with inches, or a unit after “in”")) })
+}
 /// Exact arithmetic on quantities with units: + - * / ^, numbers in decimal or e notation, and an
 /// optional "in <unit>" or "to <unit>" at the end. "5 kg * 3 m/s^2 in N" is 15 N; "60 mph * 2.5 h in
 /// miles" is 150 mi. Writing two things side by side multiplies them more tightly than * and /, so
@@ -513,7 +536,14 @@ pub fn calculate(src: &str) -> Option<Result<Calculated, String>> {
         Some((k, n)) => (&s[..k], Some(s[k + n..].trim())),
         None => (s, None),
     };
-    let (q, toks) = read(lhs, &mut notes)?;
+    let rate = match rate(lhs)? {
+        Ok(r) => r,
+        Err(m) => return Some(Err(m)),
+    };
+    if let Some(r) = &rate {
+        note(&mut notes, &format!("{lhs} is read as {r}"));
+    }
+    let (q, toks) = read(rate.as_deref().unwrap_or(lhs), &mut notes)?;
     if !toks.iter().any(|t| matches!(t, Tok::Word(_))) {
         return None;
     }
@@ -546,8 +576,18 @@ pub fn calculate(src: &str) -> Option<Result<Calculated, String>> {
                 Tok::Word(w) => word(w, &mut vec![]).ok().flatten().filter(|u| u.d == q.d && u.off.is_zero()),
                 _ => None,
             });
+            // 60 km / 1.5 h is 40 km/h, and 50 J / 10 s has a unit of its own
+            let one = |w: &str| word(w, &mut vec![]).ok().flatten().filter(|u| u.off.is_zero());
+            let below = |u: Unit| if u.sym == format!("{}s", u.long) { (u.f, u.long) } else { (u.f, u.sym) };
+            let quotient = match &toks[..] {
+                [Tok::Num(_), Tok::Word(a), Tok::Op('/'), Tok::Num(_), Tok::Word(b)] if q.d == AR || KINDS.iter().find(|k| k.0 == q.d).is_none_or(|k| k.2.contains('/')) =>
+                    one(a).zip(one(b).map(below)).map(|(a, (f, b))| (&q.v / &(&a.f / &f), format!("{}/{b}", a.sym))),
+                [Tok::Num(_), Tok::Op('/'), Tok::Num(_), Tok::Word(b)] => one(b).map(below).map(|(f, b)| (&q.v * &f, format!("1/{b}"))),
+                _ => None,
+            };
             match (lone, first) {
                 (true, _) => (si_v.clone(), "K".into()),
+                _ if quotient.is_some() => quotient?,
                 (false, Some(u)) => (&q.v / &u.f, u.sym),
                 (false, None) => (q.v.clone(), KINDS.iter().find(|k| k.0 == q.d).map_or_else(|| si_unit(&q.d), |k| k.2.into())),
             }
@@ -630,6 +670,11 @@ mod tests {
         assert_eq!(calc("2 m + 3 ft").unwrap(), "3643/1250 m");
         assert_eq!(calc("60 mph * 2.5 h in miles").unwrap(), "150 miles");
         assert_eq!(calc("100 km / 2 h in km/h").unwrap(), "50 km/h");
+        for (q, want) in [("60 km / 1.5 h", "40 km/h"), ("3 kg / 1.5 L", "2 kg/L"), ("10 m / 4 s", "5/2 m/s"), ("50 J / 10 s", "5 W"), ("10 N / 2 m^2", "5 Pa"), ("6 km / 2 m", "3000"), ("10 m / 2 s^2", "5 m/s^2"), ("5 L / 100 km", "1/20 L/km"), ("100 miles / 2 hours", "50 miles/hour"), ("10 / 2 h", "5 1/h"),
+            ("1/2 kg", "1/2 kg"), ("1/4 mile + 1/2 mile", "3/4 mile"), ("1/2 km / 10 min", "1/20 km/min"), ("1000 g / 1/4 kg", "4"), ("1 / 2 kg", "1/2 1/kg"), ("10 km/2 h", "5 km/h"), ("5 kg * (1/2 m)", "5/2 m*kg"),
+            ("60 km in 1.5 h", "40 km/h"), ("100 m in 10 s in km/h", "36 km/h"), ("60 km in 1 h 30 min in km/h", "40 km/h"), ("5 ft 3 in in cm", "8001/50 cm"), ("15% of 80 kg", "12 kg"), ("1/2 of 3 kg", "3/2 kg"), ("half a mile in m", "100584/125 m")] {
+            assert_eq!(calc(q).unwrap(), want, "{q}");
+        }
         assert_eq!(calc("5 in in cm").unwrap(), "127/10 cm");
         assert_eq!(calc("2 kW * 3 h to kWh").unwrap(), "6 kWh");
         assert_eq!(calc("1.5e3 g + 2 kg").unwrap(), "3500 g");
@@ -638,6 +683,7 @@ mod tests {
         assert_eq!(calc("1 Mb/s * 8 s in kB").unwrap(), "1000 kB");
         assert_eq!(calc("(3 m)^2 in sq ft").unwrap().split(' ').next_back(), Some("ft"));
         assert_eq!(calc("20 °C in F").unwrap(), "68 F");
+        assert!(calc("10 kg in 2 L").unwrap_err().contains("in 2 L"));
         assert!(calc("2 m + 3 s").unwrap_err().contains("length and time"));
         assert!(calc("5 kg in m").unwrap_err().contains("mass"));
         assert!(calc("20 C + 5 C").unwrap_err().contains("kelvin"));

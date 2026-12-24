@@ -1,7 +1,7 @@
 //! One line of text in, one page out, for the web page and the command line. The areas read first. What they do not
 //! understand goes to the older readers of `quod-ask`, until each of these is an area as well. Both give the same kind of
 //! page (docs/ASK.md).
-use crate::names::{typed, Last, Small};
+use crate::names::{gathered, typed, Last, Small};
 use quod_area::draw;
 use quod_ask::{Answer, Asked, Body, Brain, Card, Context, Credit, Grade, Link, Page, Piece, Problem, Reading, Row, Slider, Step};
 use quod_expr::Expr;
@@ -53,16 +53,17 @@ pub fn drawn(s: &System, mut p: Page) -> Page {
     }).collect();
     p
 }
-fn stand((n, v): &(String, Expr)) -> String {
-    format!("{n} is {}", typed(v))
+/// The value of a name, with decimals if some were typed.
+fn value(s: &System, n: &Small, v: &Expr) -> String {
+    if n.points { s.reader.table.say(&gathered(v)) } else { typed(v) }
 }
-fn small_reading(n: &Small) -> Reading {
-    let names = n.names.iter().map(stand).collect::<Vec<_>>().join(", ");
+fn small_reading(s: &System, n: &Small) -> Reading {
+    let names = n.names.iter().map(|(name, v)| format!("{name} is {}", value(s, n, v))).collect::<Vec<_>>().join(", ");
     Reading { text: if n.last == Last::Nothing { names } else { format!("{} where {names}", n.asked) }, ..Reading::default() }
 }
 /// The page of a small calculation with names.
 pub fn small(s: &System, text: &str, n: &Small, cx: &Context, brain: &mut dyn Brain) -> Asked {
-    let names = Card::new("names", "What the names stand for", Body::Table { head: vec!["Name".into(), "Value".into()], rows: n.names.iter().map(|(n, v)| vec![n.clone(), typed(v)]).collect() });
+    let names = Card::new("names", "What the names stand for", Body::Table { head: vec!["Name".into(), "Value".into()], rows: n.names.iter().map(|(name, v)| vec![name.clone(), value(s, n, v)]).collect() });
     let mut a = match &n.last {
         Last::Words(t) => {
             let mut a = asked(s, t, cx, brain).0;
@@ -75,12 +76,12 @@ pub fn small(s: &System, text: &str, n: &Small, cx: &Context, brain: &mut dyn Br
                 let plain = s.kernel().answer(&Expr::call("ConvertTo", vec![e.clone(), Expr::str(n)]), page::limits(100_000_000));
                 r = if plain.value().is_ok_and(|v| v.args_of("Quantity").is_some()) { plain } else { r };
             }
-            let mut p = Page { reading: small_reading(n), ..Page::of(text) };
+            let mut p = Page { reading: small_reading(s, n), ..Page::of(text) };
             match r.value() {
                 Ok(v) => {
-                    let (mut k, exact) = (s.kernel(), typed(v));
+                    let (mut k, exact) = (s.kernel(), value(s, n, v));
                     let about = k.answer(&Expr::call("N", vec![v.clone()]), page::limits(10_000_000)).value().ok().map(|d| s.reader.table.say(&rounded(d, 9))).filter(|d| d.replace(". ", " ").trim_end_matches('.') != exact && !v.is_sym("Undefined"));
-                    let line = if v.args_of("Quantity").is_some() { Piece::from(s.reader.table.say(v)) } else { piece(s, v) };
+                    let line = if gathered(v).args_of("Quantity").is_some() || n.points && v.as_rat().is_some() { exact.into() } else if v.as_rat().is_some() { Piece::from(v) } else { piece(s, v) };
                     p.answer = Some(Answer { title: name.as_ref().map_or("Result".into(), |n| format!("{n} is")), decimal: about.filter(|d| *d != line.text), lines: vec![line], value: Some(v.clone()), unit: None, grade: Grade::of(r.grade()), reason: if matches!(r.grade(), quod_kernel::Grade::Exact | quod_kernel::Grade::Proved) { "Worked out from the values that you gave" } else { reason(&r) }.into(), conditions: r.conditions().iter().map(|c| condition(&c.pred)).collect() });
                 }
                 Err(e) => p.problem = Some(Problem { message: e.text.clone(), word: None, nearest: vec![] }),
@@ -88,8 +89,8 @@ pub fn small(s: &System, text: &str, n: &Small, cx: &Context, brain: &mut dyn Br
             Asked::done(p)
         }
         Last::Nothing => {
-            let answer = Answer { title: if n.names.len() == 1 { "A name for a value" } else { "Names for values" }.into(), lines: n.names.iter().map(|n| stand(n).into()).collect(), value: None, decimal: None, unit: None, grade: Grade::NO_CLAIM, reason: "Use it in your next question, as in the line above".into(), conditions: vec![] };
-            Asked::done(Page { reading: small_reading(n), answer: Some(answer), ..Page::of(text) })
+            let answer = Answer { title: if n.names.len() == 1 { "A name for a value" } else { "Names for values" }.into(), lines: n.names.iter().map(|(name, v)| format!("{name} is {}", value(s, n, v)).into()).collect(), value: None, decimal: None, unit: None, grade: Grade::NO_CLAIM, reason: "Use it in your next question, as in the line above".into(), conditions: vec![] };
+            Asked::done(Page { reading: small_reading(s, n), answer: Some(answer), ..Page::of(text) })
         }
     };
     a.page.query = text.trim().into();
@@ -135,7 +136,7 @@ fn asked(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Asked,
 /// How the text would be read, for showing it while somebody types.
 pub fn reading(s: &System, text: &str, cx: &Context, brain: &dyn Brain, units: u64) -> Option<Reading> {
     if let Some(n) = crate::names::read(&s.kernel(), text) {
-        return Some(small_reading(&n));
+        return Some(small_reading(s, &n));
     }
     let h = s.reader.read(text);
     match h.readings.first() {

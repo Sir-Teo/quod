@@ -277,6 +277,8 @@ pub fn reason(r: &Record) -> String {
         Grade::Certified => "It follows from exact steps and rigorous bounds",
         Grade::Sourced => "It follows from the source named below",
         Grade::Checked if machine() => "Worked out with machine numbers, which have about 15 digits",
+        // Only the areas work with quantities, and they say so themselves
+        Grade::Checked if r.value().is_ok_and(|v| v.any(&mut |t| t.head_name() == Some("Quantity"))) => "Worked out by one method, and no person has read over the formula behind it yet",
         Grade::Checked => "An independent test with numbers agrees; that is not a proof",
         Grade::Unverified => "One method gave this and nothing has confirmed it",
         _ => "",

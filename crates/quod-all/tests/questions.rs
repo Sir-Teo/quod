@@ -140,11 +140,14 @@ fn a_session_shows_the_working_and_the_pictures() {
 fn names_for_values_on_a_page() {
     let page = |q: &str| open(&SYSTEM, q, &Context::default(), &mut brain()).0.page;
     let line = |q: &str| page(q).answer.map_or_else(|| "no answer".into(), |a| a.lines.iter().map(|l| l.text.clone()).collect::<Vec<_>>().join("; "));
-    for (q, want) in [("rent = 900, food = 400, rent + food", "1300"), ("m = 2 kg, v = 3 m/s, 1/2mv^2", "9 J"), ("force = 6 N\narm = 2 m\nforce arm", "12 m*N"), ("u = 230 V\ni0 = 2 A\nu i0", "460 W"), ("distance = 12 km\ntime = 30 min\ndistance/time", "km"), ("r = 5 cm\narea of a circle with radius r", "cm^2")] {
+    for (q, want) in [("rent = 900, food = 400, rent + food", "1300"), ("m = 2 kg, v = 3 m/s, 1/2mv^2", "9 J"), ("force = 6 N\narm = 2 m\nforce arm", "12 m*N"), ("u = 230 V\ni0 = 2 A\nu i0", "460 W"), ("distance = 12 km\ntime = 30 min\ndistance/time", "km"), ("r = 5 cm\narea of a circle with radius r", "cm^2"), ("q = 1/3, q + 1/6", "1/2"), ("rate = 17.5, 2 rate + 1/2", "35.5"), ("r = 2 cm\nV = 4/3 pi r^3\nV", "32*Pi/3 cm^3")] {
         assert!(line(q).contains(want), "{q}: {}", line(q));
     }
     assert!(page("rent = 900, food = 400, rent + food").answer.unwrap().decimal.is_none(), "1300 needs no decimal");
     assert!(page("rent = 900").cards.iter().any(|c| c.id == "names"));
+    // A name alone has the grade of the formula behind it, and 17.5 is no 35/2 to whoever typed it
+    assert!(page("r = 2 cm\nV = 4/3 pi r^3\nV").answer.unwrap().grade.is_badge());
+    assert_eq!(page("rate = 17.5, rate * 2").reading.text, "rate * 2 where rate is 17.5");
 }
 /// Every letter of a curve has a slider, and the curve that it gives can be asked about.
 #[test]

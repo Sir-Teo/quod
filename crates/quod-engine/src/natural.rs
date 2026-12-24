@@ -115,7 +115,7 @@ const TOPICS: &[(&[&str], &str)] = &[
     (&["scientific notation", "standard form", "slope intercept form", "point slope form"], "This was not understood. Try, for example, 12345 in scientific notation"),
     (&["mode", "quartile", "quartiles", "percentile", "z score", "z-score", "regression", "correlation"], "This was not understood. Try, for example, quartiles of 1, 2, 3, 4, 5, or linear regression (1,2), (2,3), (3,5)"),
     (&["word problem", "years old", "how old", "apples", "train", "how long"], "Quod can't read word problems. Write the equations, as in solve x + y = 10, x - y = 2"),
-    (&["interval notation", "between", "interval"], "Give a range as in: integrate x^2 from 0 to 1"),
+    (&["interval notation", "interval"], "Give a range as in: integrate x^2 from 0 to 1"),
     (&["dollars", "euros", "price", "weather", "population", "president", "capital", "tomorrow", "today", "christmas", "distance to", "mass of", "gravitational constant", "speed of sound", "electron"], "This fact was not found. Try, for example, population of France. Nothing here is live, so there is no weather and there are no prices"),
 ];
 /// A thing asked for as if it were a unit: how many bananas in a bunch.
@@ -669,9 +669,11 @@ fn quantity(t: &str) -> Option<Res> {
     // each letter has a number and a space before it, and one is the capital of an electrical or mechanical unit.
     let target = [" in ", " to ", " into ", " as "].iter().any(|w| t.contains(w));
     let capital = |c: &char| matches!(c, 'V' | 'A' | 'W' | 'N' | 'J' | 'Ω');
-    let spaced = |k: usize| k > 1 && c[k - 1] == ' ' && c[k - 2].is_ascii_digit() && (capital(&c[k]) || matches!(c[k], 'm' | 's' | 'h' | 'g' | 'K' | 'C' | 'F'));
-    let capitals = c.iter().any(capital) && (0..c.len()).filter(|&k| c[k].is_alphabetic()).all(spaced);
-    if !target && !capitals && !letters(t).any(|w| w.chars().count() > 1) {
+    let compound = |k: usize| k > 1 && c[k - 1] == '/' && c[k - 2].is_alphabetic() && matches!(c[k], 's' | 'h' | 'm' | 'g');
+    let spaced = |k: usize| compound(k) || k > 1 && c[k - 1] == ' ' && c[k - 2].is_ascii_digit() && (capital(&c[k]) || matches!(c[k], 'm' | 's' | 'h' | 'g' | 'K' | 'C' | 'F'));
+    // 10 m / 2 s and 20 m/s are speeds. As algebra the first would be 5 m s, which nobody means who writes it so
+    let measured = (c.iter().any(capital) || t.contains(" / ") || (0..c.len()).any(compound)) && (0..c.len()).filter(|&k| c[k].is_alphabetic()).all(spaced);
+    if !target && !measured && !letters(t).any(|w| w.chars().count() > 1) {
         return None;
     }
     Some(crate::units::calculate(t)?.map(Request::Quantity))

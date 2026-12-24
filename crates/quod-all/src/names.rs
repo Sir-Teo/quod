@@ -23,6 +23,8 @@ pub struct Small {
     /// The last line as it was typed.
     pub asked: String,
     pub last: Last,
+    /// Was a decimal typed? Then 17.5 is shown as that, and otherwise 35/2 stays a fraction.
+    pub points: bool,
 }
 /// `f`, `sin` and `pi` have a meaning of their own.
 fn is_name(t: &str) -> bool {
@@ -132,9 +134,16 @@ fn plain_formula(t: &str, names: &[(String, Expr)]) -> Option<Expr> {
     let e = e.rebuild_with(&|t| t.as_sym().and_then(|s| letters.iter().position(|l| s.name().chars().eq([*l]))).map(|k| names[k].1.clone()), &mut |t| t);
     if e.variables().is_empty() && !e.any(&mut |t| t.is_list()) { shares(&e) } else { None }
 }
+/// `Pi*Quantity[4, "cm^2"]` as one quantity.
+pub fn gathered(v: &Expr) -> Expr {
+    let Some((mut q, mut n)) = v.args_of("Times").map(|f| f.iter().cloned().partition::<Vec<Expr>, _>(|x| x.args_of("Quantity").is_some())) else { return v.clone() };
+    let Some([m, u]) = q.pop().filter(|_| q.is_empty()).as_ref().and_then(|q| q.args_of("Quantity")).map(|q| [q[0].clone(), q[1].clone()]) else { return v.clone() };
+    n.push(m);
+    Expr::call("Quantity", vec![quod_engine::arith::canon(&Expr::call("Times", n)), u])
+}
 /// How a value is typed again: `3 cm`, `900`.
 pub fn typed(v: &Expr) -> String {
-    match v.args_of("Quantity") {
+    match gathered(v).args_of("Quantity") {
         Some([n, u]) => format!("{n} {}", u.as_str().unwrap_or("")),
         _ => v.to_string(),
     }
@@ -202,7 +211,7 @@ pub fn read(kernel: &Kernel, t: &str) -> Option<Small> {
     if t.len() > 2000 || parts.len() > MOST + 1 || !t.contains('=') {
         return None;
     }
-    let mut names: Vec<(String, Expr)> = vec![];
+    let (mut names, mut made): (Vec<(String, Expr)>, Vec<(&str, Expr)>) = (vec![], vec![]);
     let mut last = Last::Nothing;
     for (k, p) in parts.iter().enumerate() {
         let end = k + 1 == parts.len();
@@ -210,7 +219,9 @@ pub fn read(kernel: &Kernel, t: &str) -> Option<Small> {
         let (name, value) = match p.split_once('=').filter(|_| !equation) {
             Some((n, v)) => (Some(n.trim()).filter(|n| is_name(n) && !names.iter().any(|(o, _)| o == n))?, v.trim()),
             None if end && k > 0 => {
-                last = formula(p, &names).map(|e| Last::Formula(e, None)).or_else(|| question(p, &names).map(Last::Words))?;
+                // A name alone asks for the formula that made its value, which also says how sure that is
+                let own = made.iter().find(|m| m.0 == *p).map(|m| m.1.clone());
+                last = own.or_else(|| formula(p, &names)).map(|e| Last::Formula(e, None)).or_else(|| question(p, &names).map(Last::Words))?;
                 break;
             }
             None => return None,
@@ -225,6 +236,7 @@ pub fn read(kernel: &Kernel, t: &str) -> Option<Small> {
                 } else {
                     let r = kernel.fresh().answer(&e, quod_host::page::limits(10_000_000));
                     names.push((name.into(), r.value().ok()?.clone()));
+                    made.push((name, e));
                 }
             }
         }
@@ -233,7 +245,7 @@ pub fn read(kernel: &Kernel, t: &str) -> Option<Small> {
     if last == Last::Nothing && names.iter().any(|n| n.0.chars().count() < 2) {
         return None;
     }
-    Some(Small { names, asked: parts.last()?.to_string(), last })
+    Some(Small { names, asked: parts.last()?.to_string(), last, points: t.as_bytes().windows(3).any(|w| w[0].is_ascii_digit() && w[1] == b'.' && w[2].is_ascii_digit()) })
 }
 #[cfg(test)]
 mod tests {

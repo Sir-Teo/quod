@@ -882,6 +882,8 @@ fn span_sum(q: &mut Q) -> Out {
             "+" | "plus" | "and" | "add" | "," => sign = 1,
             "-" | "minus" | "subtract" | "less" => sign = -1,
             "*" | "times" | "x" => times = Some(true),
+            // 10 / 2 h is no length of time
+            "/" if k == 0 => return None,
             "/" => times = Some(false),
             _ => {
                 i += 1;

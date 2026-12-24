@@ -42,7 +42,8 @@ pub fn page(text: &str, mut f: Found) -> (Page, VecDeque<Task>) {
     if let Some(a) = f.answer.as_mut().filter(|a| a.lines.first().is_some_and(|l| l.text.ends_with('°') || a.decimal.as_ref().is_some_and(|d| *d == l.text || number(&l.text) && l.text.len() > d.len()))) {
         a.decimal = None;
     }
-    if text.as_bytes().windows(3).any(|w| w[0].is_ascii_digit() && w[1] == b'.' && w[2].is_ascii_digit()) {
+    let fraction = words::has_word(text, &["fraction", "fractions", "mixed", "rational"]);
+    if !fraction && text.as_bytes().windows(3).any(|w| w[0].is_ascii_digit() && w[1] == b'.' && w[2].is_ascii_digit()) {
         in_decimals(&mut f);
     }
     if let Some(e) = f.reading.math.as_ref().filter(|_| f.reading.text.contains("Quantity[")) {
@@ -209,7 +210,9 @@ fn all(t: &str, cx: &Context, brain: &mut dyn Brain) -> Result<Found, Option<Str
     // Everyday questions. Dates get an order that cannot be misread first.
     let dated = school::dates(t, cx.day_first);
     let (day, said, links) = dated.unwrap_or((t.to_string(), vec![], vec![]));
-    if let Some(mut f) = take(adapt::life(&day, cx)) {
+    // "60 km / 1.5 h" is arithmetic with units. What the reader of travel questions cannot make of it does not count
+    let refused = |r: &Result<Found, String>| r.is_err() && quod_engine::units::calculate(t).is_some_and(|c| c.is_ok());
+    if let Some(mut f) = take(adapt::life(&day, cx).filter(|r| !refused(r))) {
         said.into_iter().for_each(|n| f.reading.conventions.push(n));
         if let Some((a, sign, p)) = school::percent_added(t) {
             f.reading.conventions.push(format!("{p}% means {p}% of {a}"));

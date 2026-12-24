@@ -45,6 +45,19 @@ fn value(t: &str) -> &str {
         }
     }
 }
+/// What a page says beside its result does not doubt or contradict it.
+#[test]
+fn the_working_fits_the_result() {
+    deep(|| {
+        let page = |q: &str| { let mut en = session(); open(q, &cx(), &mut en).finish(&mut en) };
+        let p = page("solve (x^2-1)/(x-1) = 2").text();
+        assert!(p.contains("There are no solutions") && p.contains("This is no solution"), "{p}");
+        assert!(!page("solve (x^2-9)/(x-3) = 0").text().contains("This is no solution"));
+        let p = page("solve |x-3| = 2x");
+        assert_eq!(p.answer.as_ref().unwrap().grade.name(), "proved");
+        assert!(!p.text().contains("may be other"), "{}", p.text());
+    });
+}
 /// These are offered as questions that work, and as related ones.
 #[test]
 fn every_example_works() {

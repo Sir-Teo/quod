@@ -103,7 +103,11 @@ pub fn judge(cx: &mut Cx, name: &str, a: &[Expr], v: Expr, said: &[String]) -> R
     let verdict = verify::verify(&verify::Question { head: name, typed: a, args: &args, warned: !said.is_empty() }, &v, &mut out);
     // An outer limit may have ended the test in the middle.
     cx.spend(200)?;
-    said.iter().filter(|s| out.words.as_ref() != Some(s)).for_each(|s| cx.note(format!("{s}.")));
+    out.notes.splice(0..0, said.iter().filter(|s| out.words.as_ref() != Some(s)).map(|s| format!("{s}.")));
+    // Where it is proved that no solution is missing, the doubts of the search are settled
+    if name == "Solve" && verdict.grade() == Grade::Proved {
+        out.notes.retain(|n| !n.contains("there may be others"));
+    }
     grade(cx, name, a, v, verdict, out)
 }
 fn grade(cx: &mut Cx, name: &str, a: &[Expr], v: Expr, verdict: Verdict, out: Answer) -> Result<Found, Stop> {

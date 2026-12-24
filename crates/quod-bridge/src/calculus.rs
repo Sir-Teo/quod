@@ -812,10 +812,10 @@ fn solve(cx: &mut Cx, name: &str, a: &[Expr]) -> F {
     let all = v.is(sym::TRUE);
     let v = if all { Expr::list(vec![Expr::list(vec![])]) } else { v };
     let (complete, all_real) = claims::accounted(a).unwrap_or((false, false));
-    if !complete && !all_real && !all {
+    let r = judge(cx, name, a, v, &said)?;
+    if !complete && !all_real && !all && !matches!(r, Found::Proved(..)) {
         cx.incomplete();
     }
-    let r = judge(cx, name, a, v, &said)?;
     if let Found::Proved(v, p) = &r {
         // The proof may cover less than the method, and then the answer says so.
         if claims::whole(a, v, p.claim()) == Some(true) {

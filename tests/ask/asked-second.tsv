@@ -24,3 +24,23 @@ force on a 2 C charge in a field of 300 N/C	text	600 N
 energy needed to heat 2 kg of water from 20 C to 80 C	has	502 kJ
 heat needed to raise 2 kg of water by 60 C	has	502 kJ
 [x**2 for x in range(5)]	text	[0, 1, 4, 9, 16]
+# --- found at a gate
+0.125 as a fraction	text	1/8
+convert 0.75 to a fraction	text	3/4
+60 km / 1.5 h	text	40 km/h
+100 km / 2 h	text	50 km/h
+10 m / 2 s	text	5 m/s
+3 kg / 1.5 L	text	2 kg/L
+5 L / 100 km	text	0.05 L/km
+60 km in 1.5 h	text	40 km/h
+100 m in 9.58 s in km/h	text	37.5782881002 km/h
+10 kg in 2 L	declines	
+1/2 kg	text	0.5 kg
+1/4 mile + 1/2 mile	text	0.75 mile
+1/2 kg * 10 N/kg	text	5 N
+10 / 2 h	text	5 1/h
+20 m/s * 5 s	text	100 m
+15% of 80 kg	text	12 kg
+1/2 of 3 kg	text	1.5 kg
+half a mile in m	text	804.672 m
+6 x / 2 y	text	3*x*y
