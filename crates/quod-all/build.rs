@@ -9,7 +9,8 @@ fn main() {
     let list: String = v.iter().map(|n| format!("&area_{}::AREA, ", n.replace('-', "_"))).collect();
     let mut all = read(Path::new("../quod-area"));
     for n in &v {
-        println!("cargo:rerun-if-changed=../../areas/{n}/src\ncargo:rerun-if-changed=../../areas/{n}/reviewed.tsv");
+        // The folder and not reviewed.tsv in it: a file that is not there yet would have this built at every command
+        println!("cargo:rerun-if-changed=../../areas/{n}");
         all.extend(read(&Path::new("../../areas").join(n)));
     }
     let (mut done, mut due) = (String::new(), String::new());
