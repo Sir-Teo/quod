@@ -1,7 +1,7 @@
 //! Questions asked of the normal form.
 use crate::norm::{attempt, con, int, Frac, Norm, Stop, R};
 use quod_expr::{Expr, Node};
-use quod_num::Rat;
+use quod_num::{Ball, Rat};
 use std::cmp::Ordering;
 
 /// Deep or huge expressions are refused before any recursion touches them.
@@ -29,7 +29,22 @@ pub(crate) fn equal(a: &Expr, b: &Expr) -> Result<Vec<Expr>, Stop> {
         let (u, v) = (n.norm(a)?, n.norm(b)?);
         n.same(&u, &v)
     })?;
-    if yes { Ok(n.given) } else { Err(Stop::Unknown) }
+    if yes || cancels(&Expr::call("Subtract", vec![a.clone(), b.clone()])) { Ok(n.given) } else { Err(Stop::Unknown) }
+}
+/// Is this number 0 because logarithms or angles in it cancel? A real number between -1 and 1 is 0 if its sine is 0, or if
+/// e to its power is 1, and there a sum of logarithms or angles becomes a product.
+fn cancels(d: &Expr) -> bool {
+    let small = attempt(|n| {
+        let u = n.norm(d)?;
+        let v = n.value(&u, 200);
+        Ok(v.is_some_and(|v| v.im.is_none() && !v.nonzero() && v.re.sub(&Ball::from_i64(1, 200)).sign() == Some(-1) && v.re.add(&Ball::from_i64(1, 200)).sign() == Some(1)))
+    });
+    small.is_ok_and(|r| r.0) && [(Expr::call("Power", vec![Expr::sym("E"), d.clone()]), 1), (Expr::call("Sin", vec![d.clone()]), 0)].into_iter().any(|(e, k)| {
+        attempt(|n| {
+            let u = n.norm(&e)?;
+            n.same(&u, &int(k))
+        }).is_ok_and(|r| r.0)
+    })
 }
 /// Has `e` a value nowhere, as in 1/0?
 pub(crate) fn undefined(e: &Expr) -> bool {
@@ -70,6 +85,9 @@ pub(crate) fn compare(a: &Expr, b: &Expr) -> Option<(Ordering, Vec<Expr>)> {
                     _ => {}
                 }
             }
+        }
+        if cancels(&Expr::call("Subtract", vec![a.clone(), b.clone()])) {
+            return Ok(Some(Ordering::Equal));
         }
         let m = n.neg(&d);
         Ok(match (n.sign(&d), n.sign(&m)) {

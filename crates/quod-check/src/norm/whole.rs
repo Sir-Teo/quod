@@ -39,7 +39,7 @@ enum Plan {
     Named,
     Split(Vec<Left>),
 }
-const WHOLE: &str = "\u{1}n";
+pub(crate) const WHOLE: &str = "\u{1}n";
 const MEMBER: &str = "\u{1}c";
 /// A sum of products with whole coefficients: numbers that `whole_turns` and `is_whole` know.
 fn whole(k: usize) -> Expr {
@@ -215,6 +215,44 @@ struct Search<'a> {
     named: usize,
     used: Vec<Expr>,
 }
+/// The angles in x.
+fn angles(e: &Expr, x: &Expr, out: &mut Vec<Expr>) {
+    if let (Some("Sin" | "Cos" | "Tan" | "Cot" | "Sec" | "Csc"), [u]) = (e.head_name(), e.args()) {
+        if u.contains(x) && !out.contains(u) {
+            out.push(u.clone());
+        }
+    }
+    e.args().iter().for_each(|a| angles(a, x, out));
+}
+type Turned = (Vec<Expr>, Vec<Expr>, Vec<Vec<(Expr, Expr)>>);
+/// The question for the angle `a x + b` in the place of `x`: `sin(3x + 1) = 1/2` is no harder than `sin x = 1/2`. The real
+/// numbers go to the real numbers. Nothing if the angle is `x` itself.
+fn straight(q: &Question) -> Option<Turned> {
+    let ([x], Domain::Reals) = (q.vars, q.dom) else { return None };
+    let mut us = vec![];
+    q.eqs.iter().for_each(|e| angles(e, x, &mut us));
+    if us.is_empty() || us.len() > 8 || q.given.iter().any(|c| c.contains(x)) {
+        return None;
+    }
+    let line = |u: &Expr| {
+        let at = |v: i64| u.subst_raw(x, &Expr::from(v));
+        attempt(|n| {
+            let (b, u) = (n.norm(&at(0))?, n.norm(u)?);
+            let a = n.norm(&less(&at(1), &at(0)))?.constant().filter(|a| !a.is_zero()).ok_or(Stop::Unknown)?;
+            let y = n.norm(x)?;
+            let d = n.sub(&u, &n.add(&n.mul(&con(a.clone()), &y)?, &b)?)?;
+            Ok((n.real(&b) && n.is_zero(&d)?).then_some(a))
+        }).ok()?.0.map(|a| (a, at(0)))
+    };
+    let (a, b) = us.iter().map(line).collect::<Option<Vec<_>>>()?.into_iter().min_by(|p, q| p.0.abs().cmp(&q.0.abs()))?;
+    if a.is_one() && attempt(|n| { let b = n.norm(&b)?; n.is_zero(&b) }).ok()?.0 {
+        return None;
+    }
+    let back = times(vec![Expr::rat(a.recip()), less(x, &b)]);
+    let to = |v: &Vec<(Expr, Expr)>| v.iter().map(|(x, v)| (x.clone(), sum(vec![times(vec![Expr::rat(a.clone()), v.clone()]), b.clone()]))).collect();
+    let all = |v: &[Expr]| v.iter().map(|e| e.subst_raw(x, &back)).collect();
+    Some((all(q.eqs), all(q.limits), q.list.iter().map(to).collect()))
+}
 /// Proves that the list misses nothing. Returns the conditions among `given` that this rests on.
 pub(crate) fn every_solution(q: &Question) -> Option<Vec<Expr>> {
     if q.dom == Domain::Complexes && !q.eqs.iter().all(|e| rational(e, q.vars)) {
@@ -223,6 +261,9 @@ pub(crate) fn every_solution(q: &Question) -> Option<Vec<Expr>> {
     let (c1, m) = (Expr::call("C", vec![Expr::from(1)]), Expr::sym(MEMBER));
     if q.given.iter().any(|c| c.contains(&c1)) {
         return None; // the list means some members of its families only
+    }
+    if let Some((eqs, limits, list)) = straight(q) {
+        return every_solution(&Question { eqs: &eqs, limits: &limits, list, ..*q });
     }
     let list = q.list.iter().map(|s| s.iter().map(|(x, v)| (x.clone(), v.subst_raw(&c1, &m))).collect()).collect();
     let mut s = Search { q, list, left: 400, named: 0, used: vec![] };
@@ -259,6 +300,7 @@ impl Search<'_> {
     /// `x^2 + 1` counts as never 0 there, which is wrong for an unknown that may be complex.
     fn nonzero(&self, n: &mut Norm, u: &Frac, used: &mut Vec<Expr>) -> R<bool> {
         let free = |n: &Norm, p: &Poly| self.q.dom != Domain::Complexes || !n.unknown(self.q.vars).iter().enumerate().any(|(i, has)| *has && p.has_var(i));
+        let u = &Frac { n: u.n.clone(), d: Poly::one() };
         if free(n, &u.n) && n.never_zero(u) {
             return Ok(true);
         }

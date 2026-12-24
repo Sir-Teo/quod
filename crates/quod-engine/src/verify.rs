@@ -67,6 +67,43 @@ pub fn conj(e: &Expr) -> Vec<Expr> {
 pub fn difference(q: &Expr) -> Expr {
     q.args_of("Equal").filter(|a| a.len() == 2).map_or(q.clone(), |a| Expr::call("Subtract", a.to_vec()))
 }
+/// Is this a relation that is no equation?
+pub fn relation(q: &Expr) -> bool {
+    matches!(q.head_name(), Some("Less" | "LessEqual" | "Greater" | "GreaterEqual" | "Unequal"))
+}
+/// Of the call `Solve[...]` with the solutions `r`: the statements that there are no others, the strongest one first. Where
+/// no domain was given these are one about complex numbers and one about real ones.
+pub fn no_others(a: &[Expr], r: &Expr) -> Vec<Whole> {
+    let (mut limits, eqs): (Vec<Expr>, Vec<Expr>) = conj(&a[0]).into_iter().filter(|q| !q.is_sym("True")).partition(relation);
+    let vars = a.get(1).map_or_else(|| a[0].variables(), |v| v.args_of("List").map_or(vec![v.clone()], |v| v.to_vec()));
+    let Some(list) = r.args_of("List").and_then(|v| v.iter().map(|t| t.args_of("List")?.iter().map(|r| r.args_of("Rule").map(|r| (r[0].clone(), r[1].clone()))).collect()).collect::<Option<Vec<Vec<_>>>>()) else { return vec![] };
+    let domains = match a.get(2).map(solve::domain) {
+        None => vec!["Complexes", "Reals"],
+        Some(None) => return vec![],
+        Some(Some(d)) => {
+            limits.extend(d.sign.iter().flat_map(|h| vars.iter().map(|x| Expr::call(h, vec![x.clone(), i(0)]))));
+            vec![match d.field { solve::Field::Complex => "Complexes", solve::Field::Real => "Reals", solve::Field::Rational => "Rationals", solve::Field::Integer => "Integers" }]
+        }
+    };
+    let eqs: Vec<Expr> = eqs.iter().map(difference).collect();
+    domains.into_iter().map(|domain| Whole { eqs: eqs.clone(), limits: limits.clone(), vars: vars.clone(), list: list.clone(), domain }).collect()
+}
+/// The statement that a list holds every solution.
+pub struct Whole {
+    eqs: Vec<Expr>,
+    limits: Vec<Expr>,
+    vars: Vec<Expr>,
+    list: Vec<Vec<(Expr, Expr)>>,
+    pub domain: &'static str,
+}
+impl Whole {
+    pub fn claim(&self) -> Expr {
+        check::all_solutions_claim(&self.eqs, &self.limits, &self.vars, &self.list, self.domain)
+    }
+    pub fn prove(&self, given: &[Expr]) -> Option<Proof> {
+        check::all_solutions(&self.eqs, &self.limits, &self.vars, &self.list, self.domain, given)
+    }
+}
 pub fn put_raw(e: &Expr, rules: &[Expr]) -> Expr {
     rules.iter().fold(e.clone(), |g, t| g.subst_raw(&t.args()[0], &t.args()[1]))
 }
@@ -363,7 +400,6 @@ fn solutions(h: &str, typed: &Expr, e: &Expr, rest: &[Expr], r: &Expr, out: &mut
     out.notes.extend(sol.notes);
     // The question as typed, where it has the same shape as the evaluated one
     let eqs = if e.is_sym("True") || e.is_sym("False") || conj(typed).len() == conj(e).len() { conj(typed) } else { conj(e) };
-    let relation = |q: &Expr| matches!(q.head_name(), Some("Less" | "LessEqual" | "Greater" | "GreaterEqual" | "Unequal"));
     let raw: Vec<Expr> = eqs.iter().filter(|q| !relation(q)).map(difference).collect();
     let res: Vec<Expr> = raw.iter().map(canon).collect();
     if sol.everywhere || r.is_sym("True") {
@@ -379,14 +415,16 @@ fn solutions(h: &str, typed: &Expr, e: &Expr, rest: &[Expr], r: &Expr, out: &mut
         _ => None,
     };
     let real = rest.get(1).is_some_and(|d| !d.is_sym("Complexes"));
+    let asked: Vec<Expr> = std::iter::once(typed.clone()).chain(rest.iter().cloned()).collect();
+    let others = || no_others(&asked, r).iter().find_map(|w| Some((w.domain, w.prove(&sol.conditions)?)));
     if sol.list.is_empty() {
         out.words = Some(match (sol.complete, sol.conditions.is_empty()) {
             (true, true) => "There are no solutions",
             (true, false) => "There are no solutions under the conditions shown",
             _ => "No real solutions were found",
         }.into());
+        // A constant difference rules out complex solutions too.
         for g in &raw {
-            // A constant difference rules out complex solutions too
             let c = sp::simplify(&sp::expand(&canon(g)));
             if c.variables().is_empty() {
                 if let Some(p) = check::equal(g, &c).zip(check::never_zero(&c)).and_then(|(a, b)| Proof::all(vec![a, b])) {
@@ -394,15 +432,20 @@ fn solutions(h: &str, typed: &Expr, e: &Expr, rest: &[Expr], r: &Expr, out: &mut
                     return Verdict::proved(p, "The two sides always differ by the same nonzero amount");
                 }
             }
+        }
+        if let Some((domain, p)) = others() {
+            let only = !real && domain != "Complexes";
+            let when = if sol.conditions.is_empty() { "" } else { " under the conditions shown" };
+            out.words = Some(format!("There are no {}solutions{when}", if only { "real " } else { "" }));
+            return Verdict::proved(p, if only { "The checker followed the equation to every place where a real solution could be, and there is none" } else { "The checker followed the equation to every place where a solution could be, and there is none" });
+        }
+        for g in &raw {
             // A fraction is zero only where its numerator is
             let (top, den) = sp::numden(&sp::together(&canon(g)));
             let fraction = || Proof::all(vec![check::equal(g, &div(&top, &den))?, check::never_zero(&top)?]);
             if let Some(p) = check::never_zero(g).or_else(fraction) {
                 if !real {
-                    out.words = Some(if sol.complete { "There are no solutions" } else { "There are no real solutions" }.into());
-                    if sol.complete {
-                        out.notes.push("The proof covers real values. That no complex number works either follows from the method used.".into());
-                    }
+                    out.words = Some("There are no real solutions".into());
                 }
                 return Verdict::proved(p, "The two sides never meet at any real value");
             }
@@ -431,7 +474,7 @@ fn solutions(h: &str, typed: &Expr, e: &Expr, rest: &[Expr], r: &Expr, out: &mut
     let mut proofs = vec![];
     for t in r.args() {
         for q in &eqs {
-            let one = if relation(q) { holds(&put_raw(q, t.args())) } else { satisfies(q, t.args(), out) };
+            let one = if relation(q) { related(q, t.args(), &sol.conditions) } else { satisfies(q, t.args(), out) };
             match one {
                 Some(p) => proofs.push(p),
                 None => {
@@ -443,20 +486,36 @@ fn solutions(h: &str, typed: &Expr, e: &Expr, rest: &[Expr], r: &Expr, out: &mut
         }
     }
     let Some(each) = Proof::all(proofs) else { return no_luck() };
-    if let (Some(x), [g]) = (&var, &res[..]) {
-        let roots: Vec<Expr> = r.args().iter().filter_map(|t| Some(t.args().first()?.args()[1].clone())).collect();
-        if let Some(p) = every_root(g, x, &roots).and_then(|p| Proof::all(vec![each.clone(), p])) {
-            return Verdict::proved(p, "Each solution satisfies the equation, and multiplying out the factors confirms that there are no others");
+    // Where the unknowns may be anything, nothing can be missing.
+    if sol.list.iter().any(|t| t.is_empty()) {
+        return Verdict::proved(each, "The equation holds whatever the unknowns are");
+    }
+    if let Some((domain, p)) = others() {
+        if let Some(p) = Proof::all(vec![each, p]) {
+            let only = if !real && domain != "Complexes" { "real " } else { "" };
+            return Verdict::proved(p, format!("Each solution satisfies the {}, and the checker confirmed that there are no other {only}solutions", if raw.len() > 1 { "equations" } else { "equation" }));
         }
     }
-    let each_one = "Each solution satisfies the equation exactly";
-    Verdict::proved(each, match (complete, all_real) {
-        (true, _) => format!("{each_one}. The method used finds every solution, though the checker did not confirm that part"),
-        (_, true) => format!("{each_one}. The method used finds every real solution, though the checker did not confirm that part"),
+    let each_one = "It is proved that each solution satisfies the equation";
+    match (complete, all_real) {
+        (true, _) => Verdict::checked(format!("{each_one}. The method used finds every solution, but the checker did not confirm that there are no others")),
+        (_, true) => Verdict::checked(format!("{each_one}. The method used finds every real solution, but the checker did not confirm that there are no others")),
         _ => {
             out.notes.push("Each solution shown is exact. There may be others.".into());
-            format!("{each_one}; that there are no others is not proved")
+            Verdict::unverified(format!("{each_one}. Whether there are others is not known"))
         }
+    }
+}
+/// A relation that has to hold for a solution: by itself, because two sides never meet, or because the answer says so.
+fn related(q: &Expr, rules: &[Expr], conditions: &[Expr]) -> Option<Proof> {
+    let at = put_raw(q, rules);
+    holds(&at).or_else(|| {
+        let [a, b] = at.args_of("Unequal")? else { return None };
+        check::never_zero(&Expr::call("Subtract", vec![a.clone(), b.clone()]))
+    }).or_else(|| {
+        // In the words of the condition: `a != 0` for `x != 0` at x -> a.
+        let same = |c: &&Expr| c.head_name() == at.head_name() && c.args().len() == 2 && check::prove_zero(&sub(&sub(&at.args()[0], &at.args()[1]), &sub(&c.args()[0], &c.args()[1])));
+        check::given(conditions.iter().find(|c| at.args().len() == 2 && (*c == &at || same(c))).map(|_| &at)?)
     })
 }
 /// Is the relation between constants true?
@@ -490,7 +549,7 @@ fn satisfies(q: &Expr, rules: &[Expr], out: &mut Answer) -> Option<Proof> {
     let prove = |g: &Vec<(Expr, Expr)>| Proof::all(g.iter().map(|(a, b)| if b.is_int(0) { check::zero(a) } else { check::equal(a, b) }).collect::<Option<_>>()?);
     let (k, p) = goals(q, rules).iter().enumerate().find_map(|(k, g)| Some((k, prove(g)?)))?;
     let den = sp::numden(&solve::residual(q)).1;
-    if k == 2 && den.contains(&rules[0].args()[0]) {
+    if k == 2 && den.contains(&rules[0].args()[0]) && check::never_zero(&put_raw(&den, rules)).is_none() {
         for c in tidy_condition(&Expr::call("Unequal", vec![den, i(0)])) {
             if !out.conditions.contains(&c) {
                 out.conditions.push(c);
@@ -499,28 +558,6 @@ fn satisfies(q: &Expr, rules: &[Expr], out: &mut Answer) -> Option<Proof> {
     }
     Some(p)
 }
-/// Shows that these are all the roots of a polynomial equation by multiplying out the factors.
-fn every_root(res: &Expr, x: &Expr, roots: &[Expr]) -> Option<Proof> {
-    let (top, den) = sp::numden(&sp::together(res));
-    if den.contains(x) {
-        return None;
-    }
-    let cs = sp::coeffs(&top, x)?;
-    let n = cs.len().checked_sub(1).filter(|n| (1..=12).contains(n))?;
-    let mut all = vec![];
-    for r in roots {
-        let mut g = top.clone();
-        loop {
-            all.push(r.clone());
-            g = check::diff(&g, x)?;
-            if all.len() >= n || check::zero(&subst(&g, x, r)).is_none() {
-                break;
-            }
-        }
-    }
-    if all.len() != n { None } else { check::roots(&top, &cs[n], x, &all) }
-}
-
 /// The remainder of a series must shrink faster than the last power that was kept.
 fn expansion(f0: &Expr, x: &Expr, p: &Expr, degree: &Expr, r: &Expr, out: &mut Answer) -> Verdict {
     let n = canon(&sp::map(r, &|t| t.args_of("O").map(|_| i(0))));
@@ -610,6 +647,68 @@ fn plug(e: &Expr, y: &Expr, x: &Expr, sol: &Expr) -> Option<Expr> {
     }
     Some(Expr::apply(h.clone(), a.iter().map(|t| plug(t, y, x, sol)).collect::<Option<_>>()?))
 }
+/// The question whether the only solution shown is the only one there is, for the checker.
+pub struct Family {
+    equation: Expr,
+    ys: Vec<Expr>,
+    x: Expr,
+    starts: Vec<(usize, Expr, Expr)>,
+    sol: Expr,
+}
+impl Family {
+    fn of(&self) -> check::Curves<'_> {
+        check::Curves { equation: &self.equation, ys: &self.ys, x: &self.x, starts: &self.starts }
+    }
+    pub fn claim(&self) -> Expr {
+        self.of().claim(&self.sol)
+    }
+    fn prove(&self) -> Option<Proof> {
+        self.of().only(&self.sol)
+    }
+}
+/// For one equation, with values at one point or none, and one solution `{y[x] -> f}`. `y` is the name of the function.
+pub fn family(eqs: &[Expr], y: &Expr, x: &Expr, r: &Expr) -> Option<Family> {
+    // y[p], y'[p]...: which derivative, and p
+    let place = |t: &Expr| -> Option<(usize, Expr)> {
+        let Node::Fn(h, a) = t.node() else { return None };
+        let p = a.first().filter(|_| a.len() == 1)?.clone();
+        if h == y {
+            return Some((0, p));
+        }
+        let Node::Fn(d, g) = h.node() else { return None };
+        let of = d.head_name() == Some("Derivative") && d.args().len() == 1 && g.first() == Some(y);
+        Some((d.args().first().filter(|_| of)?.as_i64().and_then(|n| usize::try_from(n).ok())?, p))
+    };
+    let [sol] = r.args() else { return None };
+    let sol = sol.args().first()?.args().get(1)?.clone();
+    let (mut equation, mut order, mut starts) = (None, 0, vec![]);
+    for q in eqs {
+        let mut here = false;
+        q.visit(&mut |t| {
+            here |= place(t).is_some_and(|p| p.1 == *x);
+            !here
+        });
+        if here {
+            let e = sp::map(&difference(q), &|t| place(t).filter(|p| p.1 == *x).map(|p| slot(p.0)));
+            e.visit(&mut |t| {
+                order = (0..=9).find(|k| *t == slot(*k)).map_or(order, |k| order.max(k));
+                true
+            });
+            if equation.replace(e).is_some() {
+                return None;
+            }
+        } else {
+            let [a, b] = q.args_of("Equal")? else { return None };
+            let ((k, p), v) = place(a).map(|p| (p, b)).or_else(|| place(b).map(|p| (p, a)))?;
+            starts.push((k, p, v.clone()));
+        }
+    }
+    let equation = equation.filter(|e| !e.contains(y))?;
+    Some(Family { equation, ys: (0..=order).map(slot).collect(), x: x.clone(), starts, sol })
+}
+fn slot(k: usize) -> Expr {
+    Expr::sym(&format!("\u{1}y{k}"))
+}
 fn differential(typed: &Expr, e: &Expr, y: &Expr, x: &Expr, r: &Expr, out: &mut Answer) -> Verdict {
     let y0 = if let Node::Fn(h, _) = y.node() { h.clone() } else { y.clone() };
     let Some(sol) = ode::with_conditions(&conj(e), &y0, x) else { return no_check() };
@@ -628,9 +727,12 @@ fn differential(typed: &Expr, e: &Expr, y: &Expr, x: &Expr, r: &Expr, out: &mut 
         let g = ode_goal(q, &y0, x, s)?;
         check::zero(&g).or_else(|| check::zero(&canon(&g)))
     }).collect();
-    match ps.and_then(Proof::all) {
-        Some(p) => Verdict::proved(p, if eqs.len() > 1 { "Substituting the solution into the equation and each condition gives zero exactly" } else { "Substituting the solution and its derivatives into the equation gives zero exactly" }),
-        None => no_luck(),
+    let Some(each) = ps.and_then(Proof::all) else { return no_luck() };
+    let of = if eqs.len() > 1 { "Each solution satisfies the equation and each condition exactly" } else { "Each solution satisfies the equation exactly" };
+    match family(&eqs, &y0, x, r).and_then(|f| f.prove()).and_then(|p| Proof::all(vec![each, p])) {
+        Some(p) => Verdict::proved(p, format!("{of}, and the checker proved that there are no others")),
+        None if sol.complete => Verdict::checked(format!("{of}, and that is proved. The method used finds every solution, but the checker did not confirm that there are no others")),
+        None => Verdict::checked(format!("{of}, and that is proved. There may be others")),
     }
 }
 

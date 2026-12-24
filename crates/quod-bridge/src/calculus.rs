@@ -2,7 +2,7 @@
 use crate::claims;
 use crate::old::{ask, judge, search, step, R};
 use quod_check as check;
-use quod_engine::{arith::{canon, is_infinite}, numeric};
+use quod_engine::{arith::{canon, is_infinite}, numeric, solve::{one_form, real_only}};
 use quod_expr::{sym, Expr, Sym};
 use quod_integrate::{continuous_on, integrate, Antiderivative, Continuity, Outcome, Proof as Sure};
 use quod_kernel::{attr::*, Basis, Case, Grade, Cx, Found, Function, Kind, Out, Span, Stop};
@@ -37,7 +37,8 @@ fn own_names(cx: &mut Cx, a: &[Expr]) -> Result<Vec<Expr>, Stop> {
     }
     Ok(a)
 }
-/// `body` as one expression for all `x` of the range, or nothing, and then a note says why.
+/// `body` as one expression for all `x` of the range, or nothing, and then a note says why. Numbers in it that are equal
+/// look equal then: `x^(Sqrt[3 + 2 Sqrt[2]] - 2 - Sqrt[2])` is `1/x`.
 fn all_at_once(cx: &mut Cx, body: &Expr, x: &Expr, given: &[Expr], span: Span) -> Result<Option<Expr>, Stop> {
     let mut r = cx.at_once(body, x, given, span)?;
     if let (Err(_), Span::Whole) = (&r, span) {
@@ -47,7 +48,7 @@ fn all_at_once(cx: &mut Cx, body: &Expr, x: &Expr, given: &[Expr], span: Span) -
             r = cx.at_once(&same, x, given, span)?;
         }
     }
-    Ok(r.map_err(|why| cx.note(why)).ok())
+    Ok(r.map_err(|why| cx.note(why)).ok().map(|e| one_form(&e)))
 }
 /// `lo <= x <= hi`, as far as that is known.
 fn between(x: &Expr, lo: &Expr, hi: &Expr) -> Vec<Expr> {
@@ -593,26 +594,77 @@ fn free(cx: &mut Cx, x: &Expr) -> Result<(), Stop> {
     let v = cx.value(x)?;
     if v == *x { Ok(()) } else { cx.refuse(Kind::Input, format!("{0} has the value {1} already. Use another name, or {0} =. first", x.text(60).0, v.text(60).0)) }
 }
-/// The question with its first argument worked out while nothing is taken for granted about the unknowns. Without that,
-/// `x^2 + 1 == 0` would already be False when it arrives, because names stand for real numbers unless told otherwise.
-/// Where the equation is another one for some values of the unknown, each is asked about where it applies.
-fn asked(cx: &mut Cx, name: &str, a: &[Expr], unknowns: Vec<Expr>) -> Result<Option<Expr>, Stop> {
+/// The first argument while nothing is taken for granted about the unknowns. Without that, `x^2 + 1 == 0` would already be
+/// False when it arrives, because names stand for real numbers unless told otherwise.
+fn open(cx: &mut Cx, e: &Expr, unknowns: &[Expr]) -> Result<Expr, Stop> {
     let any = unknowns.iter().filter(|x| x.as_sym().is_some()).map(|x| Expr::fn2(sym::ELEMENT, x.clone(), Expr::sym("Complexes"))).collect();
-    let e = cx.with_assumed(&Expr::call("Assuming", vec![Expr::list(any), a[0].clone()]), &unknowns)?;
-    let mut v = a.to_vec();
-    if let ([x], "Solve" | "NSolve" | "Roots" | "Reduce", 2..) = (&unknowns[..], name, a.len()) {
-        if let Some(cases) = Some(x).filter(|x| x.as_sym().is_some()).map(|x| cx.over(&e, x, &[], Span::Line)).transpose()?.and_then(|r| r.ok()) {
+    cx.with_assumed(&Expr::call("Assuming", vec![Expr::list(any), e.clone()]), unknowns)
+}
+/// The answer to the question with its first argument worked out, if that makes another question of it. What the value
+/// needs of the unknowns, as `x^3/x` needs `x != 0` to be `x^2`, takes away solutions. Where the equation is another one
+/// for some values of the unknown, each is asked about where it applies.
+fn asked(cx: &mut Cx, name: &str, a: &[Expr], unknowns: Vec<Expr>) -> Result<Option<Expr>, Stop> {
+    let e = open(cx, &a[0], &unknowns)?;
+    if let ([x], 2..) = (&unknowns[..], a.len()) {
+        if let Some(mut cases) = Some(x).filter(|x| x.as_sym().is_some()).map(|x| cx.over(&e, x, &[], Span::Unknown)).transpose()?.and_then(|r| r.ok()) {
             if cases.len() > 1 {
                 return by_cases(cx, name, a, x, cases).map(Some);
             }
-            v[0] = cases[0].value.clone();
-            let e = Expr::call(name, v);
-            return Ok((e.args() != a).then_some(e));
+            let c = cases.remove(0);
+            return if c.value == a[0] && c.needs.is_empty() { Ok(None) } else { restricted(cx, name, c.value, c.needs, a, &unknowns).map(Some) };
         }
     }
-    v[0] = cx.value(&e)?;
-    let e = Expr::call(name, v);
-    Ok((e.args() != a).then_some(e))
+    let (v, needs) = cx.about(&e, &unknowns)?;
+    if v == a[0] && needs.is_empty() { Ok(None) } else { restricted(cx, name, v, needs, a, &unknowns).map(Some) }
+}
+/// The solutions of `q` for which `needs` holds.
+fn restricted(cx: &mut Cx, name: &str, q: Expr, needs: Vec<Expr>, a: &[Expr], unknowns: &[Expr]) -> Result<Expr, Stop> {
+    let call = |q: Expr| Expr::call(name, [vec![q], a[1..].to_vec()].concat());
+    if needs.is_empty() || q.is(sym::FALSE) {
+        return Ok(call(q));
+    }
+    if q.is(sym::TRUE) && name != "Reduce" {
+        needs.into_iter().try_for_each(|c| cx.need(c))?;
+        return Ok(call(q));
+    }
+    let found = |v: &Expr| !v.any(&mut |t| t.head_name() == Some(name));
+    // Relations can be part of the question.
+    let (plain, others): (Vec<Expr>, Vec<Expr>) = needs.iter().cloned().partition(|c| name == "Reduce" || c.len() == 2 && quod_engine::verify::relation(c));
+    if !plain.is_empty() {
+        let v = cx.value(&call(Expr::list([quod_engine::verify::conj(&q), plain].concat())))?;
+        if found(&v) {
+            return if others.is_empty() { Ok(v) } else { fitting(cx, &v, &others, unknowns) };
+        }
+    }
+    let v = cx.value(&call(q))?;
+    if name == "Reduce" {
+        return Ok(Expr::of(sym::AND, [needs, vec![v]].concat()));
+    }
+    if found(&v) {
+        return fitting(cx, &v, &needs, unknowns);
+    }
+    needs.into_iter().try_for_each(|c| cx.need(c))?;
+    Ok(v)
+}
+/// Of a list of solutions those for which `needs` holds. Where that is open, it is said of the solution.
+fn fitting(cx: &mut Cx, all: &Expr, needs: &[Expr], unknowns: &[Expr]) -> Result<Expr, Stop> {
+    let mut out = vec![];
+    'next: for s in all.args_if(sym::LIST).unwrap_or(&[]) {
+        let mut left = vec![];
+        for c in needs {
+            let at = s.args().iter().filter_map(|r| r.args_if(sym::RULE)).fold(c.clone(), |c, r| c.subst_raw(&r[0], &r[1]));
+            let at = open(cx, &at, unknowns)?;
+            let t = cx.value(&at)?;
+            if t.is(sym::FALSE) {
+                continue 'next;
+            }
+            if !t.is(sym::TRUE) {
+                left.push(t);
+            }
+        }
+        out.push(if left.is_empty() { s.clone() } else { cx.under(s.clone(), left) });
+    }
+    Ok(Expr::list(out))
 }
 /// The solutions of each case that lie where it applies.
 fn by_cases(cx: &mut Cx, name: &str, a: &[Expr], x: &Expr, cases: Vec<Case>) -> Result<Expr, Stop> {
@@ -620,7 +672,8 @@ fn by_cases(cx: &mut Cx, name: &str, a: &[Expr], x: &Expr, cases: Vec<Case>) -> 
     for c in cases.into_iter().filter(|c| !c.value.is(sym::FALSE)) {
         let when = if let [w] = &c.when[..] { w.clone() } else { Expr::of(sym::AND, c.when.clone()) };
         if name == "Reduce" {
-            let v = if c.value.is(sym::TRUE) { c.value } else { cx.value(&Expr::call(name, vec![c.value, x.clone()]))? };
+            let v = if c.value.is(sym::TRUE) && c.needs.is_empty() { c.value } else { restricted(cx, name, c.value, c.needs, &[a[0].clone(), x.clone()], &[x.clone()])? };
+            let v = cx.value(&v)?;
             if v.head_name() == Some(name) {
                 return cx.refuse(Kind::Unsupported, format!("No method was found where {}", when.text(80).0));
             }
@@ -631,7 +684,10 @@ fn by_cases(cx: &mut Cx, name: &str, a: &[Expr], x: &Expr, cases: Vec<Case>) -> 
         let found = match (point, c.value.is(sym::TRUE)) {
             (Some(p), true) => Expr::list(vec![Expr::list(vec![Expr::fn2(sym::RULE, x.clone(), p)])]),
             (None, true) => return cx.refuse(Kind::Unsupported, format!("The equation holds wherever {}, so its solutions cannot be listed. Reduce can describe them", when.text(80).0)),
-            _ => cx.value(&Expr::call(name, [vec![c.value], a[1..].to_vec()].concat()))?,
+            _ => {
+                let v = restricted(cx, name, c.value, c.needs, a, std::slice::from_ref(x))?;
+                cx.value(&v)?
+            }
         };
         for s in found.args_if(sym::LIST).unwrap_or(&[Expr::null()]) {
             let Some([r]) = s.args_if(sym::LIST) else { return cx.refuse(Kind::Unsupported, format!("No method was found where {}", when.text(80).0)) };
@@ -658,12 +714,17 @@ fn solve(cx: &mut Cx, name: &str, a: &[Expr]) -> F {
         cx.note(if a[0].is(sym::TRUE) { EVERYWHERE } else { "There are no solutions" });
         return Ok(Found::Again(Expr::list(if a[0].is(sym::TRUE) { vec![Expr::list(vec![])] } else { vec![] })));
     }
+    if name == "Reduce" && (a[0].is(sym::TRUE) || a[0].is(sym::FALSE)) {
+        return Ok(Found::Again(a[0].clone()));
+    }
     if name == "Reduce" && crate::reals::is_statement(a) {
         if let r @ (Found::Weak(..) | Found::Proved(..)) = crate::reals::reduce(cx, a)? {
             return Ok(r);
         }
     }
-    let Some((v, said)) = ask(cx, name, a)? else { return Ok(Found::Nothing) };
+    let Some((v, said)) = ask(cx, name, a)? else {
+        return if name == "Reduce" { crate::reals::reduce(cx, a) } else { Ok(Found::Nothing) };
+    };
     if name == "Reduce" {
         return judge(cx, name, a, v, &said);
     }
@@ -675,6 +736,13 @@ fn solve(cx: &mut Cx, name: &str, a: &[Expr]) -> F {
         cx.incomplete();
     }
     let r = judge(cx, name, a, v, &said)?;
+    if let Found::Proved(v, p) = &r {
+        // The proof may cover less than the method, and then the answer says so.
+        if claims::whole(a, v, p.claim()) == Some(true) {
+            let list: Vec<Vec<Expr>> = v.args().iter().map(|s| s.args().to_vec()).collect();
+            cx.note(if v.is_empty() { "There are no real solutions" } else { real_only(&list) });
+        }
+    }
     if let (Found::Proved(v, _) | Found::Weak(v, _), [_, x], true, false) = (&r, a, all_real, complete) {
         let settled = matches!(&r, Found::Proved(v, p) if claims::solutions(a, v, p.claim()));
         if v.is_list() && v.is_empty() && x.as_sym().is_some() && !settled {
@@ -687,8 +755,10 @@ fn solve(cx: &mut Cx, name: &str, a: &[Expr]) -> F {
 }
 fn differential(cx: &mut Cx, a: &[Expr]) -> F {
     unknown(cx, &a[2])?;
-    if let Some(e) = asked(cx, "DSolve", a, vec![a[2].clone()])? {
-        return Ok(Found::Again(e));
+    let e = open(cx, &a[0], &a[2..])?;
+    let v = one_form(&cx.value(&e)?);
+    if v != a[0] {
+        return Ok(Found::Again(Expr::call("DSolve", [vec![v], a[1..].to_vec()].concat())));
     }
     search(cx, "DSolve", a)
 }
@@ -720,7 +790,18 @@ fn find_root(cx: &mut Cx, a: &[Expr]) -> F {
     };
     let Some(f) = all_at_once(cx, &f, &x, &[], Span::Interval)? else { return Ok(Found::Nothing) };
     let Some((v, _)) = ask(cx, "FindRoot", &[f.clone(), Expr::list(vec![x.clone(), start])])? else { return Ok(Found::Nothing) };
-    let near = v.args().first().and_then(|r| numeric::real(r.args().get(1)?)).is_some_and(|t| {
+    let at = v.args().first().and_then(|r| numeric::real(r.args().get(1)?));
+    // A search ends as happily where the function has a hole.
+    let (g, mut needs) = cx.about(&a[0], std::slice::from_ref(&x))?;
+    needs.extend(cx.domain(&g));
+    let hole = |c: &&Expr| {
+        let Some([l, r]) = c.args_if(sym::UNEQUAL) else { return false };
+        at.and_then(|t| numeric::at(&quod_engine::arith::sub(l, r), &x, t)).is_some_and(|d| d.abs() < 1e-7)
+    };
+    if let Some(c) = needs.iter().find(hole) {
+        return cx.refuse(Kind::Unsupported, format!("The search ended at {}, where the function has no value, because it needs {}. Another starting point may lead to a solution", v.args()[0].text(60).0, c.text(80).0));
+    }
+    let near = at.is_some_and(|t| {
         let g = quod_engine::solve::residual(&f);
         let at = |t: f64| numeric::at(&g, &x, t);
         let h = 1e-7 * (1.0 + t.abs());
@@ -743,8 +824,16 @@ fn approaching(a: &[Expr]) -> Vec<Expr> {
 fn expanding(a: &[Expr]) -> Vec<Expr> {
     a.get(1).and_then(|r| r.args_if(sym::LIST)?.first().cloned()).into_iter().collect()
 }
-fn unknowns(a: &[Expr]) -> Vec<Expr> {
+pub fn unknowns(a: &[Expr]) -> Vec<Expr> {
     a.get(1).map_or(vec![], |v| v.args_if(sym::LIST).map_or(vec![v.clone()], |v| v.to_vec()))
+}
+fn reduced(a: &[Expr]) -> Vec<Expr> {
+    [if a.len() > 1 { unknowns(a) } else { a[0].variables() }, crate::reals::quantified(a)].concat()
+}
+/// The variables of `{x, 1}` and of `{{x, 1}, {y, 2}}`.
+fn started(a: &[Expr]) -> Vec<Expr> {
+    let Some([first, ..]) = a.get(1).and_then(|s| s.args_if(sym::LIST)) else { return vec![] };
+    if first.is_list() { a[1].args().iter().filter_map(|s| s.args().first().cloned()).collect() } else { vec![first.clone()] }
 }
 const fn f(name: &'static str, usage: &'static str) -> Function {
     Function::new(name, usage)
@@ -761,8 +850,8 @@ pub const FUNCTIONS: &[Function] = &[
     f("Solve", "Solve[equation, x] looks for exact solutions").args(1, 3).attrs(HOLD_FIRST).binds(unknowns).search(|cx, a| solve(cx, "Solve", a), claims::solutions).examples(&[("Solve[x^2==4,x]", "{{x->-2},{x->2}}")]),
     f("Roots", "the solutions of an equation").args(1, 3).attrs(HOLD_FIRST).binds(unknowns).search(|cx, a| solve(cx, "Roots", a), claims::solutions).examples(&[("Roots[x^2==4,x]", "{{x->-2},{x->2}}")]),
     f("NSolve", "NSolve[equation, x] looks for solutions as decimals").args(1, 3).attrs(HOLD_FIRST).binds(unknowns).search(|cx, a| solve(cx, "NSolve", a), claims::solutions),
-    f("Reduce", "Reduce[inequality, x] describes all solutions").args(1, 3).attrs(HOLD_FIRST).binds(unknowns).search(|cx, a| solve(cx, "Reduce", a), claims::never).examples(&[("Reduce[x^2<4,x]", "-2<x<2")]),
+    f("Reduce", "Reduce[inequality, x] describes all solutions").args(1, 3).attrs(HOLD_FIRST).binds(reduced).search(|cx, a| solve(cx, "Reduce", a), claims::never).examples(&[("Reduce[x^2<4,x]", "-2<x<2")]),
     f("DSolve", "DSolve[equation, y[x], x] solves a differential equation").args(3, 3).attrs(HOLD_FIRST).search(differential, claims::ode).examples(&[("DSolve[{y'[x]==y[x],y[0]==1},y[x],x]", "{{y[x]->E^x}}")]),
-    f("FindRoot", "FindRoot[f, {x, x0}] looks for a zero near x0").args(2, 2).attrs(HOLD_ALL).search(find_root, claims::never),
+    f("FindRoot", "FindRoot[f, {x, x0}] looks for a zero near x0").args(2, 2).attrs(HOLD_ALL).binds(started).search(find_root, claims::never),
     f("FunctionDomain", "FunctionDomain[f, x] says for which real x the function has a real value").args(1, 2).attrs(HOLD_ALL).binds(|a| a.iter().flat_map(|e| e.variables()).collect()).search(domain_of, claims::never).examples(&[("FunctionDomain[Log[x],x]", "x>0")]),
 ];

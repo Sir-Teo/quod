@@ -23,11 +23,13 @@
 //! that was proved and the conditions that statement still needs; whoever shows it to a person
 //! must show those too, and must not call a trivial one (`a = a`) an answer.
 #![forbid(unsafe_code)]
+mod curves;
 mod diff;
 mod names;
 mod norm;
 mod num;
 mod prover;
+pub use curves::Curves;
 pub use diff::diff;
 
 use names::meaningful;
@@ -49,7 +51,8 @@ pub enum Kind {
     Induction,
     /// Multiplied the factors x - r back together.
     Roots,
-    /// Followed what the equations say to every place where a solution can be.
+    /// Followed what the equations say to every place where a solution can be, or counted the solutions of a differential
+    /// equation.
     Whole,
     /// Evaluated again with exact rational numbers.
     Arithmetic,
@@ -164,9 +167,26 @@ fn tidy(e: &Expr) -> Expr {
     Expr::apply(h.clone(), a)
 }
 
-/// Proves `e = 0` wherever `e` is defined.
+/// Proves `e = 0` wherever `e` is defined. `C[1]` stands for some whole number.
 pub fn zero(e: &Expr) -> Option<Proof> {
-    equal(e, &Expr::from(0))
+    let claim = eqn(e, &Expr::from(0));
+    equal(e, &Expr::from(0)).or_else(|| by_members(e, claim, &|e| equal(e, &Expr::from(0))))
+}
+/// `C[1]` is a multiple of m, or that and 1, or that and 2...: the proof for each of these is one for all whole numbers.
+fn by_members(e: &Expr, claim: Expr, prove: &dyn Fn(&Expr) -> Option<Proof>) -> Option<Proof> {
+    let c = Expr::call("C", vec![Expr::from(1)]);
+    if !small(e) || !e.contains(&c) {
+        return None;
+    }
+    let at = |m: i64, j: i64| e.subst_raw(&c, &Expr::call("Plus", vec![Expr::call("Times", vec![Expr::from(m), Expr::sym(norm::WHOLE)]), Expr::from(j)]));
+    let all = [2, 4, 6, 12].into_iter().find_map(|m| (0..m).map(|j| prove(&at(m, j))).collect::<Option<Vec<_>>>())?;
+    // A condition on the auxiliary number would mean nothing to a reader.
+    let all = Proof::all(all).filter(|p| !p.conditions().iter().any(|c| c.contains(&Expr::sym(norm::WHOLE))))?;
+    Some(Proof { claim, ..all })
+}
+/// `q` where `q` is known to hold: the claim is its own condition, which whoever uses the proof has to state.
+pub fn given(q: &Expr) -> Option<Proof> {
+    small(q).then(|| Proof::new(Kind::Trivial, q.clone(), vec![q.clone()]))
 }
 /// Proves `a = b` wherever both sides are defined. Lists are compared entry by entry.
 ///
@@ -293,10 +313,12 @@ pub fn never_zero(e: &Expr) -> Option<Proof> {
     if !small(e) {
         return None;
     }
-    match vanishing(e) {
-        (Zero::Never, given) => Some(Proof::new(Kind::Order, Expr::call("Unequal", vec![e.clone(), Expr::from(0)]), given)),
+    let claim = |e: &Expr| Expr::call("Unequal", vec![e.clone(), Expr::from(0)]);
+    let never = |e: &Expr| match vanishing(e) {
+        (Zero::Never, given) => Some(Proof::new(Kind::Order, claim(e), given)),
         _ => None,
-    }
+    };
+    never(e).or_else(|| by_members(e, claim(e), &never))
 }
 /// Decides how `a` and `b` compare at every real point where both are defined, if that is the
 /// same everywhere. Complex numbers have no order, so they give None unless they are equal.

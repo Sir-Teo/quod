@@ -102,7 +102,8 @@ pub fn picture(k: &Kernel, r: &Reply) -> Option<Plot> {
         }
         _ if readable(e) => {
             let [x] = &v?.variables()[..] else { return None };
-            one(v?, x)
+            // Where the formula as typed has no value, its picture has a gap that the tidy form does not show.
+            one(if r.conditions.iter().any(|c| c.contains(x)) { e } else { v? }, x)
         }
         _ => None,
     }
@@ -151,9 +152,11 @@ pub fn related(k: &Kernel, r: &Reply) -> Vec<Related> {
         ask("Simplified form", "Simplify", vec![e.clone()]);
     }
     let zero = Expr::from(0);
-    ask(if vs.len() == 1 { "Roots" } else { "Zeros" }, "Solve", vec![Expr::call("Equal", vec![e.clone(), zero.clone()]), x.clone()]);
-    ask("Derivative", "D", vec![e.clone(), x.clone()]);
-    ask("Indefinite integral", "Integrate", vec![e.clone(), x.clone()]);
+    // Roots and slopes belong to the formula as typed: x^3/x is x^2 without the point 0, and so has no root.
+    let f = if graph.is_none() && r.conditions.iter().any(|c| c.contains(&x)) { &r.question } else { e };
+    ask(if vs.len() == 1 { "Roots" } else { "Zeros" }, "Solve", vec![Expr::call("Equal", vec![f.clone(), zero.clone()]), x.clone()]);
+    ask("Derivative", "D", vec![f.clone(), x.clone()]);
+    ask("Indefinite integral", "Integrate", vec![f.clone(), x.clone()]);
     if sp::coeffs(e, &x).is_none() {
         ask("Series at 0", "Series", vec![e.clone(), Expr::list(vec![x, zero, Expr::from(5)])]);
     }

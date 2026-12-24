@@ -1562,7 +1562,8 @@ impl<'h> Engine<'h> {
             }
             ("Norm", [v]) => Ok(v.args_of("List").map(|v| sp::simplify(&sqrt(&plus(v.iter().map(|t| powi(&f("Abs", t), 2)).collect()))))),
             ("Det" | "Inverse" | "Transpose" | "RowReduce" | "MatrixRank" | "Tr" | "Eigenvalues" | "Eigenvectors" | "Eigensystem" | "NullSpace" | "CharacteristicPolynomial" | "MatrixPower", [m, rest @ ..]) => {
-                let Some(m) = discrete::matrix(m) else { return Ok(None) };
+                // Numbers that are equal have to look equal, or a pivot is 0 unseen.
+                let Some(m) = discrete::matrix(&solve::one_form(m)) else { return Ok(None) };
                 let square = m.len() == m[0].len();
                 if !square && !matches!(h, "Transpose" | "RowReduce" | "MatrixRank" | "NullSpace" | "Tr") {
                     return err(format!("{h} needs a square matrix, but this one is {}×{}", m.len(), m[0].len()));

@@ -58,6 +58,23 @@ pub(crate) fn sign(c: &Constant) -> Option<i32> {
 pub(crate) fn nonzero(c: &Constant) -> bool {
     BITS.iter().take_while(|_| quod_num::work::left() > 0).any(|b| c.enclose(*b).is_some_and(|z| !z.contains_zero()))
 }
+/// Is there no name in the formula but those of functions and constants?
+pub(crate) fn nameless(e: &Expr) -> bool {
+    e.bloom() == 0 || e.leaves() <= 1000 && match e.node() {
+        Node::Fn(h, a) => h.as_sym().is_some() && a.iter().all(nameless),
+        Node::Sym(s) => quod_expr::is_constant_sym(*s),
+        _ => false,
+    }
+}
+/// Is `e` a number that is 0 though that cannot be seen from the way it is written, as `Sqrt[3 + 2 Sqrt[2]] - 1 - Sqrt[2]`
+/// is? Whoever divides by such a number, or takes it for a pivot, gets a wrong answer.
+pub(crate) fn vanishes(cx: &Cx, e: &Expr) -> bool {
+    if e.flags() & flag::INEXACT != 0 || e.leaves() > 200 || C::of(e).is_some() || !nameless(e) {
+        return false;
+    }
+    let Some(c) = Constant::new(cx, e) else { return false };
+    [80, 400].iter().all(|b| c.enclose(*b).is_some_and(|z| z.contains_zero())) && quod_check::zero(e).is_some_and(|p| p.conditions().is_empty())
+}
 /// Is it certainly real, or certainly not?
 pub(crate) fn real(c: &Constant) -> Option<bool> {
     let z = c.enclose(BITS[0])?;

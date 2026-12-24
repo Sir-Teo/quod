@@ -9,7 +9,7 @@ use quod_num::{prime, Ball, Int, Rat};
 use quod_poly::{Mono, Poly};
 use std::cell::Cell;
 mod whole;
-pub(crate) use whole::{every_solution, Domain, Question};
+pub(crate) use whole::{every_solution, Domain, Question, WHOLE};
 
 /// Numerator and denominator.
 #[derive(Clone, Debug)]
@@ -291,7 +291,15 @@ impl Norm {
                 _ => return None,
             },
             Kind::Root(u) => {
-                let b = real(u)?;
+                let v = self.value_in(u, p, seen)?;
+                if let Some(b) = v.im {
+                    // The angle of a + b i is 2 arctan(b/(r + a)), away from the negative numbers.
+                    let r = v.re.powi(2)?.add(&b.powi(2)?).sqrt()?;
+                    let t = b.div(&r.add(&v.re)).filter(|_| !b.contains_zero())?.atan().mul(&part).mul(&Ball::from_i64(2, p));
+                    let r = r.root(k.l as u64)?;
+                    return Some(Val { re: r.mul(&t.cos()), im: Some(r.mul(&t.sin())) });
+                }
+                let b = v.re;
                 match b.sign()? {
                     0 => return None,
                     1 => b.root(k.l as u64)?,
@@ -801,15 +809,32 @@ impl Norm {
     /// The inverse sine or tangent of `u` as a multiple of pi, where it is a well-known one.
     fn special_inverse(&mut self, h: &str, u: &Frac) -> R<Option<Frac>> {
         let table: &[(i64, i64, i64)] = if h == "ArcSin" { &[(1, 4, 6), (1, 2, 4), (3, 4, 3), (1, 1, 2)] } else { &[(1, 3, 6), (1, 1, 4), (3, 1, 3)] };
-        if !self.fixed(u) || self.sign(u) != 2 {
+        if !self.fixed(u) {
+            return Ok(None);
+        }
+        // tan(pi/12) = 2 - sqrt(3) and tan(5 pi/12) = 2 + sqrt(3)
+        if h == "ArcTan" && u.d.is_one() && u.n.len() == 2 {
+            let r = self.pow_rat(&int(3), &Rat::frac(1, 2))?;
+            for (t, k) in [(self.sub(&int(2), &r)?, 1), (self.add(&int(2), &r)?, 5)] {
+                for (t, k) in [(self.neg(&t), -k), (t, k)] {
+                    if self.sub(u, &t)?.n.is_zero() {
+                        return self.pi_times(k, 12);
+                    }
+                }
+            }
+        }
+        if self.sign(u) != 2 {
             return Ok(None);
         }
         let Some(q) = self.mul(u, u)?.constant() else { return Ok(None) };
         let Some(n) = table.iter().find(|t| q == Rat::frac(t.0, t.1)).map(|t| t.2) else { return Ok(None) };
-        let pi = self.symbol("Pi");
-        Ok(Some(self.mul(&pi, &con(Rat::frac(1, n)))?))
+        self.pi_times(1, n)
     }
-    /// Exact values at rational multiples of pi with denominator 1, 2, 3, 4 or 6, and at even
+    fn pi_times(&mut self, k: i64, n: i64) -> R<Option<Frac>> {
+        let pi = self.symbol("Pi");
+        Ok(Some(self.mul(&pi, &con(Rat::frac(k, n)))?))
+    }
+    /// Exact values at rational multiples of pi with denominator 1, 2, 3, 4, 6 or 12, and at even
     /// multiples of pi times the whole numbers that [`whole`] brings in.
     fn special_angle(&mut self, key: &Frac, c: &Rat) -> R<Option<(Frac, Frac)>> {
         if self.whole_turns(key, c) {
@@ -817,15 +842,21 @@ impl Norm {
         }
         let is_pi = Norm::single(key).is_some_and(|i| matches!(&self.k[i].kind, Kind::Symbol(s) if s == "Pi"));
         let twelfths = c * &Rat::from(12);
-        if !is_pi || !twelfths.is_int() || (!(c * &Rat::from(6)).is_int() && !(c * &Rat::from(4)).is_int()) {
+        if !is_pi || !twelfths.is_int() {
             return Ok(None);
         }
         let n = twelfths.num().div_floor(&24i64.into()).1.to_i64().unwrap();
         let half = con(Rat::frac(1, 2));
         let mut quarter = |m: i64| -> R<Frac> {
-            // sin(m pi/12) for m in {0, 2, 3, 4, 6}
+            // sin(m pi/12) for m from 0 to 6
             Ok(match m {
                 0 => int(0),
+                1 | 5 => {
+                    // (sqrt(6) - sqrt(2))/4 and (sqrt(6) + sqrt(2))/4
+                    let (r, s) = (self.pow_rat(&int(2), &Rat::frac(1, 2))?, self.pow_rat(&int(3), &Rat::frac(1, 2))?);
+                    let s = self.add(&s, &int(if m == 1 { -1 } else { 1 }))?;
+                    self.mul(&con(Rat::frac(1, 4)), &self.mul(&r, &s)?)?
+                }
                 2 => half.clone(),
                 3 => {
                     let r = self.pow_rat(&int(2), &Rat::frac(1, 2))?;

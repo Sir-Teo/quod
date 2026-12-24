@@ -449,9 +449,10 @@ fn order() {
     // Both shifted by i, and the difference is still real
     assert_eq!(cmp("I", "Pi+I"), None);
     assert_eq!(cmp("Sqrt[-2]", "1"), None);
-    // Equal in disguise: a number made of roots is told apart from 0, others may not be called Less or Greater
+    // Equal in disguise: where it is not found out they may not be called Less or Greater
     assert_eq!(cmp("Sqrt[3+2Sqrt[2]]", "1+Sqrt[2]"), Some(Ordering::Equal));
-    assert_eq!(cmp("4ArcTan[1/5]-ArcTan[1/239]", "Pi/4"), None);
+    assert_eq!(cmp("4ArcTan[1/5]-ArcTan[1/239]", "Pi/4"), Some(Ordering::Equal));
+    assert_eq!(cmp("ArcSinh[1]", "Log[1+Sqrt[2]]"), None);
     let near = |v: &str, e: i64| check::enclosure(&p("Pi"), &Rat::parse(v).unwrap(), &Rat::from(10).pow(-e)).is_some();
     assert!(near("3.14159265358979323846", 20));
     assert!(!near("3.14159265358979323848", 20));

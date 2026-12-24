@@ -446,7 +446,7 @@ impl<'k> Cx<'k> {
         st.owe(new, std::slice::from_ref(asked))
     }
     /// What has to be so for `e` to have a value.
-    pub(crate) fn domain(&self, e: &Expr) -> Vec<Expr> {
+    pub fn domain(&self, e: &Expr) -> Vec<Expr> {
         self.st().domain(e)
     }
     /// `f` where `given` holds, too.

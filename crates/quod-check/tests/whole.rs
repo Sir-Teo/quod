@@ -37,6 +37,7 @@ const COMPLETE: &[&str] = &[
     "x^4+x^2+1==0 | x | Reals | {}",
     "x^3/x==0 | x | Complexes | {}",
     "(x^2-x)/x==0 | x | Complexes | {{x->1}}",
+    "1/x==0 | x | Complexes | {}",
     "x^3-2x+1==0 | x | Complexes | {{x->1},{x->(-1+Sqrt[5])/2},{x->(-1-Sqrt[5])/2}}",
     "{x^2==4, x>0} | x | Reals | {{x->2}}",
     "{x^2==4, x!=2} | x | Complexes | {{x->-2}}",
@@ -98,6 +99,7 @@ const COMPLETE: &[&str] = &[
     "Sin[x]/Tan[x]==0 | x | Reals | {}",
     "Tan[x]Cos[x]==1 | x | Reals | {}",
     "x/Log[x]==0 | x | Reals | {}",
+    "Sin[x]Tan[x]==0 | x | Reals | {{x->Pi C[1]}}",
     "ArcSin[x]==Pi/6 | x | Reals | {{x->1/2}}",
     "Cos[x]==0 | x | Reals | {{x->Pi/2+2Pi C[1]},{x->-Pi/2+2Pi C[1]}}",
 ];
@@ -145,5 +147,21 @@ fn incomplete_lists_are_refused() {
     ] {
         let c = read(line);
         assert!(!accepts(&c, &c.sols), "{line}");
+    }
+}
+/// `C[1]` is a whole number, and nothing else is known of it.
+#[test]
+fn members_of_a_family() {
+    for s in ["Sin[Pi C[1]]", "Sin[Pi C[1]]Tan[Pi C[1]]", "Cos[Pi C[1]]^2-1", "Sin[3(Pi/6+2Pi C[1]/3)]-1", "Tan[Pi/4+Pi C[1]]-1"] {
+        assert!(quod_check::zero(&p(s)).is_some(), "{s}");
+    }
+    for s in ["Cos[Pi C[1]]-1", "Sin[Pi C[1]/2]", "Sin[C[1]]", "C[1]", "C[1]^2-C[1]", "Sin[Pi C[2]]"] {
+        assert!(quod_check::zero(&p(s)).is_none(), "{s}");
+    }
+    for s in ["Cos[Pi C[1]]", "Sin[Pi/2+Pi C[1]]", "Cos[Pi C[1]]-2"] {
+        assert!(quod_check::never_zero(&p(s)).is_some(), "{s}");
+    }
+    for s in ["Sin[Pi C[1]]", "Cos[Pi C[1]]-1", "Cos[Pi C[1]/2]", "C[1]-3", "Sin[Pi/2+Pi C[1]]+1"] {
+        assert!(quod_check::never_zero(&p(s)).is_none(), "{s}");
     }
 }
