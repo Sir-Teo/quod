@@ -254,7 +254,7 @@ pub fn flat(s: &Scene, f: &Scene2, o: &Options) -> String {
                     }
                 }
             }
-            Item::Bars { bars, horizontal } => {
+            Item::Bars { bars, horizontal, .. } => {
                 for (b, s, name) in bars {
                     let (a, z) = if *horizontal { (py(b[1]), py(b[0])) } else { (px(b[0]), px(b[1])) };
                     let (u, v) = if *horizontal { (px(b[2]), px(b[3])) } else { (py(b[2]), py(b[3])) };

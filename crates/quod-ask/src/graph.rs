@@ -37,13 +37,23 @@ pub fn scene(e: &Expr) -> Result<Scene, String> {
 pub fn card(title: &str, e: &Expr) -> Option<Card> {
     scene(e).ok().map(|s| Card::new("plot", title, Body::Plot(Box::new(s))))
 }
+/// The card of a `Chart`, or the sentence why there is none.
+pub fn chart(title: &str, e: &Expr, draft: bool) -> Result<Card, String> {
+    draw(e, &Request { draft, ..Request::default() }).map(|s| Card::new("plot", title, Body::Plot(Box::new(s))))
+}
+/// The same as SVG in an image, for a place inside a layout. An image follows the colours of the system by itself.
+pub fn image(e: &Expr) -> Result<String, String> {
+    let s = draw(e, &Request { width: 420.0, height: 270.0, ..Request::default() })?;
+    let svg = s.svg(&quod_graphics::Options { width: 420.0, height: 270.0, ..Default::default() });
+    Ok(format!("<img src=\"data:image/svg+xml;base64,{}\" width=\"420\" height=\"270\" alt=\"{}\">", quod_graphics::scene::base64(svg.as_bytes()), quod_graphics::svg::xml(&s.title)))
+}
 /// A page that is a picture.
 pub fn picture(e: &Expr, read_as: String) -> Result<Found, String> {
     let sc = scene(e)?;
     let grade = match sc.status.grade {
         quod_graphics::Grade::Exact => Grade::EXACT,
         quod_graphics::Grade::Rigorous => Grade::CERTIFIED,
-        quod_graphics::Grade::Estimate => Grade::NO_CLAIM,
+        quod_graphics::Grade::Estimate | quod_graphics::Grade::Draft => Grade::NO_CLAIM,
     };
     let features: Vec<Row> = match &sc.view {
         View::Flat(v) => v.features.iter().take(16).map(|f| Row::new(f.kind.name(), f.text.clone(), if f.grade == quod_graphics::Grade::Estimate { Grade::ESTIMATE } else if f.grade == quod_graphics::Grade::Exact { Grade::EXACT } else { Grade::CERTIFIED })).collect(),

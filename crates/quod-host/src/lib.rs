@@ -4,10 +4,12 @@ pub mod claims;
 pub mod draw;
 pub mod gate;
 pub mod help;
+pub mod layout;
 pub mod link;
 mod model;
 pub mod page;
 pub mod read;
+pub mod shelf;
 pub mod solve;
 pub mod table;
 

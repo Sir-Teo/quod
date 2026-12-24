@@ -95,7 +95,7 @@ const table = (head, rows, area) => {
   // The unit is said once, at the top
   head.forEach((h, k) => { if (h && rows.every(r => (r[k] || '').endsWith(` ${h}`))) rows = rows.map(r => r.map((c, i) => i === k ? c.slice(0, -h.length - 1) : c)); });
   const left = rows.length > MANY + 5 ? rows.length : 0, line = r => el('tr', {}, r.map((c, k) => el('td', { className: number[k] ? 'right' : '' }, prose(c, area))));
-  const number = head.map((_, k) => rows.length > 0 && rows.every(r => /^[−-]?[\d.,]+%?$/.test((r[k] || '').trim())));
+  const number = head.map((_, k) => rows.length > 0 && rows.every(r => /^([−-]?[\d.,]+%?|–)$/.test((r[k] || '').trim())));
   return el('table', {},
     head.some(Boolean) ? el('thead', {}, el('tr', {}, head.map((h, k) => el('th', { scope: 'col', className: number[k] ? 'right' : '' }, prose(h, area))))) : null,
     el('tbody', {}, (left ? rows.slice(0, MANY) : rows).map(line)),
@@ -169,6 +169,8 @@ const CARDS = {
   },
   'number-line': c => [[], numberLine(c.spans)],
   drawing: c => [[c.code ? host.open(c.code) : null], ...drawing(c)],
+  // The engine wrote the markup and escaped what people wrote in it
+  layout: c => [[c.code ? host.open(c.code) : null], wide(el('div', { className: 'layout', innerHTML: c.html }), c.title)],
 };
 
 // ---------- pictures ----------
@@ -195,7 +197,7 @@ function picture(box, c) {
 function drawing(c) {
   const box = el('div', { className: 'drawing' }), told = el('p', { className: 'dim' }), at = {}, shown = {};
   told.setAttribute('role', 'status');
-  let held = null, asked = null, waiting = false; // the handle in the hand, the last place that was wanted, a question under way
+  let held = null, last = null, asked = null, waiting = false; // the handle in the hand, where it was moved to, what is wanted next, a question under way
   const fill = card => {
     c = card;
     box.innerHTML = c.svg;
@@ -207,19 +209,24 @@ function drawing(c) {
     });
     for (const s of c.sliders) shown[s.handle]?.(s.value);
   };
-  const pull = async (k, to) => {
-    asked = [k, to];
+  // While something is moving a draft will do. The full picture has to follow, however busy the engine is.
+  const pull = async (k, to, draft) => {
+    asked = [k, to, draft];
     if (waiting) return;
     waiting = true;
     while (asked) {
-      const [handle, place] = asked, keys = document.activeElement?.dataset?.handle;
+      const [handle, place, rough] = asked, keys = document.activeElement?.dataset?.handle;
       asked = null;
-      const r = await host.pull({ source: c.source, handle, at: place });
+      const r = await host.pull({ source: c.source, handle, at: place, draft: rough });
       if (r?.card) {
         fill(r.card);
         if (keys != null) box.querySelector(`[data-handle="${keys}"]`)?.focus({ preventScroll: true });
-        told.replaceChildren('Now: ', prose(r.reading), '. ', host.more(r));
+        if (r.draft) told.replaceChildren('Draft: ', prose(r.reading)); else told.replaceChildren('Now: ', prose(r.reading), '. ', host.more(r));
       } else if (r?.error) told.textContent = sentence(r.error);
+      else if (!rough && box.isConnected) {
+        await new Promise(f => setTimeout(f, 300));
+        asked ||= [handle, place, rough];
+      }
     }
     waiting = false;
   };
@@ -233,20 +240,26 @@ function drawing(c) {
     // The box stays while the drawing in it is replaced
     box.setPointerCapture(e.pointerId);
   });
-  box.addEventListener('pointermove', e => { if (held != null) pull(held, place(e)); });
-  for (const n of ['pointerup', 'pointercancel']) box.addEventListener(n, () => { held = null; });
+  box.addEventListener('pointermove', e => { if (held != null) pull(held, last = place(e), true); });
+  for (const n of ['pointerup', 'pointercancel']) box.addEventListener(n, () => {
+    const k = held;
+    held = null;
+    if (k != null && last) pull(k, last, false);
+    last = null;
+  });
   box.addEventListener('keydown', e => {
     const h = e.target.closest('[data-handle]'), d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
     if (!h || !d) return;
     e.preventDefault();
     e.stopPropagation();
     const k = +h.dataset.handle, far = e.shiftKey ? 32 : 8;
-    pull(k, at[k].map((x, j) => x + d[j] * far));
+    pull(k, at[k].map((x, j) => x + d[j] * far), false);
   });
   const sliders = c.sliders.map(s => {
     const own = el('input', { type: 'range', min: s.from, max: s.to, step: (s.to - s.from) / 100, value: s.value }), says = el('output');
     shown[s.handle] = v => { says.textContent = String(v).replace('-', '−'); own.setAttribute('aria-valuetext', v); if (document.activeElement !== own) own.value = v; };
-    own.oninput = () => pull(s.handle, [+own.value, 0]);
+    own.oninput = () => pull(s.handle, [+own.value, 0], true);
+    own.onchange = () => pull(s.handle, [+own.value, 0], false);
     return el('label', {}, el('span', {}, prose(s.name)), own, says);
   });
   fill(c);

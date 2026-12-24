@@ -56,3 +56,28 @@ fn questions_in_words_show_everything() {
     let out = ask(&["steps of sqrt(x+3) = x-3"]);
     assert!(out.contains("This is no solution") && out.contains("x == 1 => 4 != 0"), "{out}");
 }
+/// The program opens nothing outside of the folder it was started in, whatever leads there.
+#[test]
+fn files_stay_in_their_folder() {
+    let top = std::env::temp_dir().join(format!("quod-rights-{}", std::process::id()));
+    let here = top.join("here");
+    std::fs::create_dir_all(here.join("in")).unwrap();
+    for (f, t) in [("secret.m", "\"secret\""), ("here/a.m", "\"open\""), ("here/in/b.m", "\"deep\"")] {
+        std::fs::write(top.join(f), t).unwrap();
+    }
+    #[cfg(unix)]
+    std::os::unix::fs::symlink("../secret.m", here.join("link.m")).unwrap();
+    let ask = |more: &[&str], q: &str| {
+        let o = Command::new(env!("CARGO_BIN_EXE_quod")).args(more).arg(q).current_dir(&here).output().unwrap();
+        String::from_utf8(o.stdout).unwrap() + &String::from_utf8(o.stderr).unwrap()
+    };
+    assert!(ask(&[], "Get[\"a.m\"]").contains("open") && ask(&[], "Get[\"in/../in/b.m\"]").contains("deep"));
+    let secret = format!("Get[\"{}\"]", top.join("secret.m").display());
+    for q in ["Get[\"../secret.m\"]", "Get[\"in/../../secret.m\"]", &secret].into_iter().chain(cfg!(unix).then_some("Get[\"link.m\"]")) {
+        let out = ask(&[], q);
+        assert!(!out.contains("\"secret\"") && out.contains("--allow-read"), "{q}: {out}");
+        assert!(ask(&["--allow-read", ".."], q).contains("secret"), "{q}");
+    }
+    assert!(ask(&["--allow-read", "nowhere"], "1 + 1").contains("nowhere cannot be opened"));
+    std::fs::remove_dir_all(&top).unwrap();
+}

@@ -62,10 +62,16 @@ pub fn reply(k: &mut Kernel, src: &str, cx: &Context) -> Result<Told, String> {
             return told(page).map_err(|said| said.filter(|_| !read).unwrap_or(m));
         }
     };
-    if let Some(card) = r.value.as_ref().filter(|v| quod_area::draw::is(v)).and_then(|v| door::picture(shared(), "Picture", &r.question, v)) {
-        // The list of shapes is nothing to read
-        r.words = Some(quod_host::draw::said(r.value.as_ref().unwrap_or(&r.question), &|e| shared().reader.table.say(e)));
-        (r.result, r.title) = (None, "Picture".into());
+    if let Some(card) = r.value.as_ref().and_then(|v| door::look(shared(), "Picture", &r.question, v, false)) {
+        let card = card?;
+        // The list of shapes, columns or cells is nothing to read
+        let v = r.value.as_ref().unwrap_or(&r.question);
+        r.words = Some(match &card.body {
+            Body::Drawing { .. } => quod_host::draw::said(v, &|e| shared().reader.table.say(e)),
+            Body::Layout { .. } => "Shown below".into(),
+            _ => shared().reader.table.say(v),
+        });
+        (r.result, r.title) = (None, match &card.body { Body::Table { .. } => "Table".into(), Body::Drawing { .. } => "Picture".into(), _ => card.title.clone() });
         return Ok(Told { reply: r, cards: vec![card], formula: None });
     }
     // What the bridge says of its own rules is not true of a formula in an area
@@ -92,7 +98,7 @@ fn deeper(k: &mut Kernel, r: &Reply, cx: &Context, late: Option<std::sync::Arc<d
 fn told(page: Page) -> Result<Told, Option<String>> {
     let said = page.problem.map(|p| p.message).filter(|m| !m.starts_with("This was not understood") && !m.starts_with("The word"));
     let a = page.answer.filter(|a| !a.lines.is_empty());
-    let shows = page.cards.iter().any(|c| matches!(c.body, Body::Drawing { .. } | Body::Plot(_)));
+    let shows = page.cards.iter().any(|c| matches!(c.body, Body::Drawing { .. } | Body::Plot(_) | Body::Layout { .. }));
     if a.is_none() && !shows {
         return Err(said);
     }

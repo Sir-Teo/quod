@@ -88,22 +88,22 @@ fn a_picture_can_be_pulled() {
     let (svg, source, handles) = drawn(&page("circle with radius 3 cm"));
     assert!(handles == 1 && svg.contains("data-handle=\"0\"") && svg.contains("<title>A circle with the radius 3 cm</title>"), "{svg}");
     // The picture is 400 wide and reaches from -5 to 5, with 8 around it: this is the place 4.2 on the axis, and off the line
-    let p = quod_all::door::pull(&SYSTEM, &SYSTEM.kernel(), &source, 0, [8.0 + 9.2 * 40.0, 300.0]).unwrap();
+    let p = quod_all::door::pull(&SYSTEM, &SYSTEM.kernel(), &source, 0, [8.0 + 9.2 * 40.0, 300.0], false).unwrap();
     assert_eq!((p.says.as_str(), p.query.as_str()), ("draw a circle with radius 4.2 cm", "SolveFor[\"Circle\", {\"r\" -> Quantity[21/5, \"cm\"]}]"));
     let (_, again, _) = of(&p.card);
     // Far outside it stops at the edge, and from there it can be pulled back: the picture keeps its scale
-    let p = quod_all::door::pull(&SYSTEM, &SYSTEM.kernel(), &again, 0, [9000.0, 0.0]).unwrap();
+    let p = quod_all::door::pull(&SYSTEM, &SYSTEM.kernel(), &again, 0, [9000.0, 0.0], false).unwrap();
     assert!(p.says.ends_with("radius 5 cm"), "{}", p.says);
     let (_, back, _) = of(&p.card);
-    assert!(quod_all::door::pull(&SYSTEM, &SYSTEM.kernel(), &back, 0, [8.0 + 6.0 * 40.0, 0.0]).unwrap().says.ends_with("radius 1 cm"));
+    assert!(quod_all::door::pull(&SYSTEM, &SYSTEM.kernel(), &back, 0, [8.0 + 6.0 * 40.0, 0.0], false).unwrap().says.ends_with("radius 1 cm"));
     assert_eq!(drawn(&page(&p.query)).2, 1);
     // Two measures at once
     let (_, source, _) = drawn(&page("rectangle 3 by 4"));
-    let p = quod_all::door::pull(&SYSTEM, &SYSTEM.kernel(), &source, 0, [8.0 + (2.0 + 0.5) / 5.5 * 400.0, 8.0 + (5.0 - 1.0) / 5.5 * 400.0]).unwrap();
+    let p = quod_all::door::pull(&SYSTEM, &SYSTEM.kernel(), &source, 0, [8.0 + (2.0 + 0.5) / 5.5 * 400.0, 8.0 + (5.0 - 1.0) / 5.5 * 400.0], false).unwrap();
     assert_eq!(p.says, "draw a rectangle 2 by 1");
     // What comes from outside is not trusted
     for (s, k, at) in [("1 + 1", 0, [1.0, 1.0]), (&source, 1, [1.0, 1.0]), ("{Quit[], Drawing[{}, {}, {}]}", 0, [0.0, 0.0]), ("((", 0, [0.0, 0.0])] {
-        assert!(quod_all::door::pull(&SYSTEM, &SYSTEM.kernel(), s, k, at).is_err(), "{s}");
+        assert!(quod_all::door::pull(&SYSTEM, &SYSTEM.kernel(), s, k, at, false).is_err(), "{s}");
     }
 }
 /// Below an answer a session shows what the page shows, and it knows the day that it was lent.
@@ -168,7 +168,7 @@ fn a_letter_can_be_moved() {
     let p = open(&SYSTEM, "y = a x^2 + b x + c", &Context::default(), &mut brain()).0.page;
     let (source, sliders) = p.cards.iter().find_map(|c| if let Body::Drawing { source, sliders, .. } = &c.body { Some((source.clone(), sliders)) } else { None }).unwrap();
     assert_eq!(sliders.iter().map(|s| (s.name.as_str(), s.value)).collect::<Vec<_>>(), [("a", 1.0), ("b", -2.0), ("c", -3.0)]);
-    let p = quod_all::door::pull(&SYSTEM, &SYSTEM.kernel(), &source, sliders[1].handle, [2.0, 0.0]).unwrap();
+    let p = quod_all::door::pull(&SYSTEM, &SYSTEM.kernel(), &source, sliders[1].handle, [2.0, 0.0], false).unwrap();
     assert!(p.says.contains("b = 2") && p.query.contains("y ==") && p.call.starts_with("CurvePlot["), "{} | {} | {}", p.says, p.query, p.call);
     assert!(open(&SYSTEM, &p.query, &Context::default(), &mut brain()).0.page.problem.is_none(), "{}", p.query);
 }

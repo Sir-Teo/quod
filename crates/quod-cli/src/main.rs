@@ -1,5 +1,6 @@
 //! quod: ask one question, run a script, or start an interactive session.
 #![forbid(unsafe_code)]
+mod rights;
 mod session;
 use std::io::{IsTerminal, Read};
 
@@ -13,6 +14,11 @@ const HELP: &str = "quod: exact mathematics with checked answers
   quod --json \"...\"        print the full answer as JSON
   quod --batch             read one question per line, print one JSON answer per line
   quod --file script.wl    run a file of Wolfram-style input
+
+Files: a calculation reads and writes below the folder you are in, and a script
+reads beside itself. For other places:
+  --allow-read <folder>    and
+  --allow-write <folder>   each as often as needed; the network is always closed
 
 For questions about dates:
   --today 2026-12-31       the date for questions such as \"days until Christmas\";
@@ -92,9 +98,18 @@ fn run() -> i32 {
         println!("quod {}", env!("CARGO_PKG_VERSION"));
         return 0;
     }
+    let folders = |f: &str, args: &mut Vec<String>| {
+        let mut v = vec![];
+        while let Some(k) = args.iter().position(|a| a == f) {
+            v.extend(args.drain(k..args.len().min(k + 2)).nth(1));
+        }
+        v
+    };
+    let (read, write) = (folders("--allow-read", &mut args), folders("--allow-write", &mut args));
+    let mut take = |f: &str| args.iter().position(|a| a == f).map(|k| args.remove(k)).is_some();
     let (json, batch, file, steps, timing) = (take("--json"), take("--batch"), take("--file"), take("--steps"), take("--timing"));
     let st = Style(std::io::stdout().is_terminal() && std::env::var_os("NO_COLOR").is_none());
-    session::run(&st, &args, session::How { json, batch, file, steps, timing, cx })
+    session::run(&st, &args, session::How { json, batch, file, steps, timing, cx, read, write })
 }
 fn main() {
     // Deeply nested expressions recurse deeply; give them room.

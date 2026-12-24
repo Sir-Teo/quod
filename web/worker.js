@@ -52,8 +52,8 @@ const KINDS = {
     postMessage({ id, reading, formula: p && p.ok ? p.reading : null });
   },
   /** A handle of a drawing was dragged to a place in its markup. */
-  pull({ id, source, handle, at }) {
-    postMessage({ id, ...call('quod_pull', `${handle} ${at.join(' ')}\n${source}`) });
+  pull({ id, source, handle, at, draft }) {
+    postMessage({ id, ...call('quod_pull', `${handle} ${at.join(' ')}${draft ? ' draft' : ''}\n${source}`) });
   },
   /** A picture drawn again, for another window or as SVG. */
   plot({ id, source, box, svg }) {

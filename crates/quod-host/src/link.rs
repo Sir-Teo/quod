@@ -2,7 +2,7 @@
 use crate::table::{put, Bad, Chosen, Does, Form, Table};
 use crate::{claims, solve, World};
 use quod_area::{self as area, fold, unit, Host, No};
-use quod_expr::{Expr, Source};
+use quod_expr::{Expr, Got, Source, Wish};
 use quod_kernel::{attr, Basis, Body, Cx, Found, Function, Kind, Out, Package, Registry, Said, Step, Stop};
 use std::cell::RefCell;
 use std::sync::Arc;
@@ -125,6 +125,17 @@ impl Host for Of<'_, '_> {
         self.cx.note(format!("The random numbers are those of the seed {seed}"));
         let r = self.cx.fresh();
         self.keep(r).map(|k| (seed, k as u64))
+    }
+    fn drafts(&self) -> bool {
+        self.cx.drafts()
+    }
+    fn reach(&mut self, w: Wish) -> area::R<Got> {
+        // The kernel has to know beforehand which calls do more than give a value
+        if !self.form.entry.acts {
+            return Err(self.refuse(No::Unsupported, area::Say::raw(w.refused(&format!("and {} is not marked as something that does", self.form.name)))));
+        }
+        let r = self.cx.reach(&w);
+        self.keep(r)
     }
 }
 /// What falls away and what has to hold are gaps of the sentence: first the ones, then the others.
@@ -439,6 +450,9 @@ pub fn registry(table: &Arc<Table>, world: Arc<dyn World>, tamper: Option<Arc<Ta
             (false, true) => f = f.attrs(attr::HOLD_REST),
             _ => {}
         }
+        if forms().any(|f| f.entry.acts) {
+            f = f.attrs(attr::ACTS);
+        }
         if let Some(m) = first.entry.maths {
             f = f.derivative(m.slope).domain(m.domain);
             if let Some(n) = m.number {
@@ -464,8 +478,20 @@ pub fn registry(table: &Arc<Table>, world: Arc<dyn World>, tamper: Option<Arc<Ta
         }
         new.push(f);
     }
+    // Calculating with something that only arranges others is a mistake, and says so instead of keeping a sum with it
+    new.push(Function::new("LayoutOf", "how a layout answers when somebody calculates with it").attrs(attr::STANDS).body(Box::leak(Box::new(Shown))));
+    for k in table.kinds.iter().filter(|k| k.def.boxes.is_some()) {
+        kept += &format!("{0} /: Plus[___, a_{0}, ___] := LayoutOf[a];\n{0} /: Times[___, a_{0}, ___] := LayoutOf[a];\n{0} /: Power[a_{0}, _] := LayoutOf[a];\n{0} /: Power[_, a_{0}] := LayoutOf[a];\n", k.name);
+    }
     new.push(Function::new("SolveFor", "SolveFor[\"Circle\", \"area\", {\"radius\" -> 5}] is what follows from the formulas behind a name; without the second argument, everything").args(2, 3).attrs(attr::STANDS).body(Box::leak(Box::new(Turned(table.clone(), tamper.clone())))));
     quod_bridge::registry(&[Package { name: "areas", version: "0", functions: Vec::leak(new), prelude: String::leak(kept) }]).map_err(base)
+}
+struct Shown;
+impl Body for Shown {
+    fn call(&self, cx: &mut Cx, a: &[Expr]) -> R {
+        let name = a.first().and_then(|a| a.head_name()).unwrap_or("A layout");
+        cx.refuse(Kind::Input, format!("{name}[...] only arranges what is shown, and nothing can be calculated with it. Calculate first, and put the result into {name}[...]"))
+    }
 }
 /// `SolveFor["KineticEnergy", "v", {"m" -> Quantity[2, "kg"], "KineticEnergy" -> Quantity[9, "J"]}]`
 struct Turned(Arc<Table>, Option<Arc<Tamper>>);

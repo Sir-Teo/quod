@@ -294,7 +294,7 @@ pub fn plot(es: &[Expr], x: &Expr, want: &Want, ext: &[Ext]) -> Result<Scene, St
         items.append(&mut one.items);
         if !many {
             for (pts, o) in [(open, true), (solid, false)] {
-                if !pts.is_empty() { items.push(Item::Dots { style: Style::series(i), pts, open: o, size: 4.0, labels: vec![] }) }
+                if !pts.is_empty() { items.push(Item::Dots { style: Style::series(i), pts, open: o, size: 4.0, labels: vec![], rows: vec![] }) }
             }
         }
         let mut crowd = false;
@@ -500,7 +500,7 @@ pub fn parametric(cs: &[(Expr, Expr)], t: &Expr, tr: (f64, f64), want: &Want, ex
         dense |= one.dense;
         // a curve that never moves is a point
         if let Some(Item::Lines { paths, .. }) = one.items.last() {
-            if let [p] = &paths[..] { if p.iter().all(|q| (view[0].pos(q[0]) - view[0].pos(p[0][0])).hypot(view[1].pos(q[1]) - view[1].pos(p[0][1])) < 0.5) { one.items.push(Item::Dots { style: Style::series(i), pts: vec![p[0]], open: false, size: 4.0, labels: vec![] }) } }
+            if let [p] = &paths[..] { if p.iter().all(|q| (view[0].pos(q[0]) - view[0].pos(p[0][0])).hypot(view[1].pos(q[1]) - view[1].pos(p[0][1])) < 0.5) { one.items.push(Item::Dots { style: Style::series(i), pts: vec![p[0]], open: false, size: 4.0, labels: vec![], rows: vec![] }) } }
         }
         items.append(&mut one.items);
     }

@@ -539,7 +539,7 @@ function card(c, x) {
     open: code => code !== x.code && !(x.scene && x.scene.source === code) ? null : c.data.kind === 'code' ? null : button('Code in a new cell', () => later('code', code), code),
     say,
     // While cells are running the picture stays as it is
-    pull: async m => pumping ? null : (await engine.ask({ pull: `${m.handle} ${m.at.join(' ')}\n${m.source}` })).out,
+    pull: async m => pumping ? null : (await engine.ask({ pull: `${m.handle} ${m.at.join(' ')}${m.draft ? ' draft' : ''}\n${m.source}` })).out,
     draw: async m => {
       const { out } = await engine.ask({ plot: `${m.box.join(' ')}\n${m.source}`, svg: m.svg });
       if (!out || out.error) throw Error(out ? out.error : 'it was stopped');

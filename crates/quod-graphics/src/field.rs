@@ -107,7 +107,7 @@ fn knots(c: &Contour, f: &Expr, v: &[Expr; 2], i: usize, ax: &Axis, ay: &Axis, i
         if *n != 2 || hit { feats.push(Feature { kind: Kind::Singular, series: i, x, y, lo: b[0], hi: b[1], grade: if hit { Grade::Exact } else { Grade::Estimate }, text }) }
     }
     if !boxes.is_empty() { items.push(Item::Unresolved { series: i, boxes }) }
-    if !dots.is_empty() { items.push(Item::Dots { style: Style::series(i), pts: dots, open: false, size: 4.0, labels: vec![] }) }
+    if !dots.is_empty() { items.push(Item::Dots { style: Style::series(i), pts: dots, open: false, size: 4.0, labels: vec![], rows: vec![] }) }
 }
 /// Newton's method for a critical point of f in the box, and a look at the second derivatives:
 /// a saddle at height 0 is where exactly two smooth branches cross. Returns that place.

@@ -397,14 +397,19 @@ impl Table {
     /// Does `e` belong to the kind? A row of a table belongs to its own table only.
     pub fn fit(&self, e: &Expr, k: usize) -> Fit {
         let d = &self.kinds[k];
-        let formed = |e: &Expr| d.def.formed.is_none_or(|f| f(e));
+        let formed = |e: &Expr| d.def.formed.is_none_or(|f| f(e)) && d.def.boxes.is_none_or(|f| f(e).is_some());
         let yes = match (&d.facts, d.def.is) {
+            _ if d.name == "Layout" => self.boxes(e).is_some(),
             (Some(_), _) => e.args_of("Entity").and_then(|a| a.first()?.as_str()) == Some(d.name),
             (_, Some(is)) => is(e) && (d.def.unit.is_empty() || unit::of(e).map(|u| u.dim) == unit::unit(d.def.unit).map(|u| u.dim)) && formed(e),
             _ => e.head_name() == Some(d.name) && formed(e),
         };
         let value = || e.is_number() || e.as_str().is_some() || e.is_list() || e.is_sym("True") || e.is_sym("False") || e.head_name().is_some_and(|h| self.heads.contains(h));
         if yes { Fit::Yes } else if value() { Fit::No } else { Fit::Open }
+    }
+    /// How a layout is built, if it is one.
+    pub fn boxes(&self, e: &Expr) -> Option<quod_area::layout::Boxes> {
+        self.kinds[*self.kind_ix.get(e.head_name()?)?].def.boxes?(e)
     }
     /// Is it a number that never has a unit, such as an efficiency? A size may be 3 or 3 m, so it is not.
     pub fn pure(&self, k: usize) -> bool {

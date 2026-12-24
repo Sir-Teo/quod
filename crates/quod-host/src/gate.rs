@@ -34,6 +34,12 @@ struct Gate<'a> {
     /// Functions of the kernel that refuse most ordinary calls, said in one line.
     few: Vec<String>,
 }
+/// A session with a few files in memory, so that what reads and writes can be tried as well.
+fn shelved(r: &Arc<Registry>) -> quod_kernel::Kernel {
+    let mut k = crate::session(r);
+    k.lend_outside(Arc::new(crate::shelf::Shelf::example()));
+    k
+}
 /// `only`: the name of an area, or nothing for all of them.
 pub fn check(s: &System, only: &str) -> Report {
     let mut g = Gate { s, registry: s.registry.clone(), report: Report::default(), few: vec![] };
@@ -143,11 +149,11 @@ impl Gate<'_> {
         }
     }
     fn answer(&self, e: &Expr) -> Record {
-        crate::session(&self.registry).answer(e, limits(100_000_000))
+        shelved(&self.registry).answer(e, limits(100_000_000))
     }
     /// The same without a mistake planted in it, for what an author says the answer is.
     fn right(&self, e: &Expr) -> Record {
-        crate::session(&self.s.registry).answer(e, limits(100_000_000))
+        shelved(&self.s.registry).answer(e, limits(100_000_000))
     }
     /// Values of a kind, as typed and in the language.
     fn samples(&self, t: &Table, k: usize) -> Vec<(String, Expr)> {
@@ -352,7 +358,7 @@ impl Gate<'_> {
             self.check(r.grade() != Grade::Sourced || !r.sources().is_empty(), || at("says that it was looked up, and not where".into()));
         }
         // The second time with its working. Rules of areas begin with a capital, unlike those of the kernel, and are entries
-        let mut k = crate::session(&self.registry);
+        let mut k = shelved(&self.registry);
         k.explain(true);
         let again = k.answer(call, limits(100_000_000));
         fn unknown<'s>(t: &Table, v: &'s [quod_kernel::Step]) -> Option<&'s str> {

@@ -6,7 +6,7 @@ use quod_kernel::Grade;
 use std::sync::Arc;
 mod samples;
 
-const SAMPLES: &[&Area] = &[&samples::coefficients::AREA, &samples::factors::AREA, &samples::sound::AREA, &samples::triangles::AREA];
+const SAMPLES: &[&Area] = &[&samples::coefficients::AREA, &samples::desk::AREA, &samples::factors::AREA, &samples::sound::AREA, &samples::triangles::AREA];
 /// As if somebody had read every entry of an area.
 fn signed(a: &Area) -> String {
     a.entries.iter().map(|e| format!("{}\t{}\tthis test\t2026\n", a.name, e.signature())).collect()

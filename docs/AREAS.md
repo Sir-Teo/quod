@@ -42,7 +42,7 @@ Entry::relation("KineticEnergy[m: Mass, v: Speed] -> Energy", "the energy of a b
     .examples(&[("speed of a 2 kg ball with kinetic energy 9 J", "Quantity[3, \"m/s\"]")]),
 ```
 
-A complete small area with every form once is `crates/quod-all/tests/samples/triangles.rs`. Copy it. Formulas with a coefficient are in `coefficients.rs` beside it.
+A complete small area with every form once is `crates/quod-all/tests/samples/triangles.rs`. Copy it. Formulas with a coefficient are in `coefficients.rs` beside it, and one tiny entry each for a table, a chart, a layout, a file and a draft in `desk.rs`.
 
 **The files** of an area are `areas/body/src/lib.rs`, which begins with `//!` and what it is about, and `areas/body/Cargo.toml`:
 
@@ -68,7 +68,7 @@ quod-num.workspace = true    # whole numbers and fractions of any size: Int, Rat
 
 The first wording of a formula has the names of the thing itself, `kinetic energy|energy of motion`, and people put the values and the names of the letters around it as they like. Further wordings are phrases as everywhere, with a gap for every letter that is given: `acceleration of {m} pushed with {NewtonForce}` asks for the letter that is missing, and in a system the letter behind an arrow, `how high does it fly at {v} -> h`; without one it asks for everything that follows. Behind the arrow stand also values that the words imply: `how far from rest at {a} in {t} -> s, u = 0 m/s`. The page shows them with the others.
 
-**Kinds** say what an argument can be. General: Any, Held, Number, Integer, Truth, List, Text (in quotes), Words (a name without quotes), Formula, Variable, Quantity, Entity, Drawing. Quantities: Length, Mass, Speed and some fifty more, with their units, in `crates/quod-area/src/lib.rs`; Size is a length or a plain number. If a common kind or unit is missing, it is added there and not in an area.
+**Kinds** say what an argument can be. General: Any, Held, Number, Integer, Truth, List, Text (in quotes), Words (a name without quotes), Formula, Variable, Quantity, Entity, Drawing, NumericArray, Tabular, Chart, Layout. Quantities: Length, Mass, Speed and some fifty more, with their units, in `crates/quod-area/src/lib.rs`; Size is a length or a plain number. If a common kind or unit is missing, it is added there and not in an area.
 
 - *Number* is any number, also one that is not written out: `Sqrt[2]`, `ArcTan[2]`, `Zeta[3]`. It never has a unit. "5 %" is not a Number, because nobody could say whether 5 or 0.05 is meant.
 - *Share* is a part of a whole, from 0 to 1. People type `0.75` or `75 %`: efficiencies, rates, chances.
@@ -94,6 +94,12 @@ Entry::relation("SlidingForce[mu: Number, n: Force] -> Force", "the friction of 
 
 **Forms that areas share** are in `crates/quod-area/src/forms.rs`: `NumericArray`, `Tabular`, `TimeSeries`, `Model`, `LinearSystem`, `Chart`, `TestResult`, `FittedModel`, `Diagram`. An area that produces or takes one of these uses the shared form, so that results of one area can go into another.
 
+**Tables** are read and made with `quod_area::tables`. `Table::of(&e)` gives the columns: each has a name, a kind (number, text, truth, date or any other thing), a unit and gaps. `t.need(cx, "price")?` finds a column or refuses with the names that there are. `column.numbers()` gives the numbers without a copy where it can, with NaN where a value is missing: a gap is never a 0, so say how many you left out. `column.at(k)` is one value with its unit, `None` for a gap. Back it goes with `Column::floats(name, unit, values)` or `Column::of(cx, name, list)` and `Table::new(columns).expr(cx)`. In the language that is `Tabular[{"day" -> {1, 2}, "rain" -> {3 mm, Missing[]}}]`, `TableColumn`, `Length`, and `Normal` for plain lists. `NumericArray[list]` is the same for numbers alone: a million of them take 8 megabytes, and `Total` adds them up at once, whole numbers exactly. Page, notebook and terminal show the first rows and say how many there are.
+
+**Charts** are values as well: `Chart[table, {"x" -> "day", "y" -> "price", "colour" -> "shop", "group" -> "year"}, {"points", "line", "bars"}, {"title" -> "Prices"}]`. An area makes one and draws nothing. `x` may be a column of names, `colour` names (up to eight, with a legend) or numbers (shades), `group` says which points one line joins. A role, layer or option that does not exist is refused by name. Every mark keeps the number of its row, and rows with gaps are counted in a note. All drawing is in `crates/quod-graphics/src/chart.rs`: a new role, layer or option goes there and serves page, notebook, SVG and terminal.
+
+**Layouts** arrange other values: `Entry::layout("Boxed", "a value in a frame", boxed)`, where `boxed` turns the call into `layout::Boxes`: text, any value, rows, columns, grids, frames, a look, something above or below, fences. The call itself stays the value, so that nothing is lost and whoever wants the content takes it out of the call. It is drawn in one place, `crates/quod-host/src/layout.rs`, as markup for page and notebook and as lines for the terminal, and only there text from people is escaped: hand over the text as it is, and never markup. Whoever calculates with a layout gets a sentence, without a word from you. `Grid[{{1, 2}, {3, 4}}]` is there already.
+
 ## What a function can do
 
 A function gets its arguments and a `Cx`. Through it, and only through it, it can:
@@ -108,7 +114,11 @@ A function gets its arguments and a `Cx`. Through it, and only through it, it ca
 
 Sentences with values in them are patterns, so that they can be translated: `cx.note(say!("By Tanaka it is {n}", n = 177))`. A `String` made with `format!` is not accepted.
 
-There is no clock, no network, no file and no state between calls.
+It has no clock and no state between calls, and files and the network only as the next paragraph says.
+
+**Files** are read and written through the `Cx` and in no other way: `read`, `write`, `list`, `remove`, `folder` (makes one), and `fetch` for an address. An entry that uses one of them is marked with `.acts()`; without the mark it is refused. Nothing is allowed by itself. Whoever runs the program lends the rights, and otherwise the answer is a sentence like "This calculation wants to read the file a.csv, and nothing here has given it leave to do so". So pass the error on with `?` and write no sentence of your own. The page, `--batch` and a notebook have no rights, wherever they come from. At the terminal files below the present folder can be read and written, others only with `--allow-read <folder>` and `--allow-write <folder>`, and links and `..` do not lead out. The record names every file that was read as a source, with its size, SHA-256 and the time in UTC. Bytes that are in the question itself (`ImportString`) need no right: keep the part that understands a format apart from the part that opens the file. The gate lends every example two files in memory, `example.txt` (`one`, `two`, each with a line end) and `example.csv` (`a,b`, `1,2`, `3,4`), and room for more; `quod_host::shelf::Shelf` is the same for tests.
+
+**Drafts.** While somebody drags a point, the picture is computed again as a draft, and once more in full when nothing moves. Ask for the number of steps with `cx.fine(800)`: it gives 800, and a hundred in a draft. Everything else stays the same, above all the axes. `cx.drafts()` tells it for other savings. You need not say anything: a draft is called one wherever it is shown, has no grade, cannot be kept, and may change nothing outside.
 
 **Quantities** can be added, multiplied, raised to powers, compared, sorted and averaged like numbers, with exact factors. **Measured values** are `Around[value, error]`. Each remembers what it was measured from, so that `x - x` is 0 and not 0 ± 0.14.
 
@@ -231,4 +241,4 @@ Everybody who knows a subject is welcome, whatever their title. No programming i
 
 ## Not in the contract yet
 
-Named here so that nobody builds a way around them: several results in one cell and names that live in a cell only; inequalities and best values in `Model` (it finds, it does not optimise yet, and says so); intermediate drafts of long computations; kinds for fields on a mesh and for rings and domains; tables that the page fetches only when a question needs them.
+Named here so that nobody builds a way around them: several results in one cell and names that live in a cell only; inequalities and best values in `Model` (it finds, it does not optimise yet, and says so); dates on the axis of a chart; the network, for which `fetch` is there and no program gives leave yet; kinds for fields on a mesh and for rings and domains; tables that the page fetches only when a question needs them.

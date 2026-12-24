@@ -3,7 +3,7 @@
 use crate::prov::{guard, Basis, Prov};
 use crate::registry::{attr::*, f, Function, Out, Resume};
 use crate::{Cx, Kernel, Kind, Stop};
-use quod_expr::{sym, Expr, Sym};
+use quod_expr::{sym, Expr, Got, Source, Sym, Wish};
 use quod_num::work;
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
@@ -25,6 +25,16 @@ pub trait Outside: Send + Sync {
     /// A number that nobody can foresee, where random numbers begin.
     fn seed(&self) -> Option<u64> {
         None
+    }
+    /// Seconds since 1970 began in UTC, for the time at which something was read.
+    fn now(&self) -> Option<i64> {
+        None
+    }
+    /// Everything else that comes in or goes out. Whoever grants a wish looks at the place first: it has to be below a folder
+    /// that is open, also after every link and `..` was followed. No more than `Wish::MOST` bytes come in. The sentence is
+    /// for a person and names the wish.
+    fn reach(&self, w: &Wish) -> Result<Got, String> {
+        Err(w.refused(""))
     }
 }
 
@@ -111,13 +121,15 @@ pub(crate) struct Session {
     /// The names in contexts that were read so far, in full.
     names: HashSet<String>,
     forks: AtomicU64,
+    /// Results are drafts: see [`Kernel::draft`]. It is never switched off again.
+    pub draft: bool,
 }
 const GLOBAL: &str = "Global`";
 struct Nothing;
 impl Outside for Nothing {}
 impl Default for Session {
     fn default() -> Session {
-        Session { outside: Arc::new(Nothing), dice: Dice::new(0), sown: vec![], off: HashSet::new(), context: GLOBAL.into(), path: vec![], before: vec![], packages: vec![], names: HashSet::new(), forks: AtomicU64::new(0) }
+        Session { outside: Arc::new(Nothing), dice: Dice::new(0), sown: vec![], off: HashSet::new(), context: GLOBAL.into(), path: vec![], before: vec![], packages: vec![], names: HashSet::new(), forks: AtomicU64::new(0), draft: false }
     }
 }
 impl Session {
@@ -126,7 +138,7 @@ impl Session {
         let mut s = self.dice.seed ^ (self.forks.fetch_add(1, Relaxed) + 1).rotate_left(32);
         let seed = split(&mut s) % Dice::MOST;
         let (context, path, packages, names) = (self.context.clone(), self.path.clone(), self.packages.clone(), self.names.clone());
-        Session { outside: self.outside.clone(), dice: Dice::new(seed), sown: vec![], off: self.off.clone(), context, path, before: self.before.clone(), packages, names, forks: AtomicU64::new(0) }
+        Session { outside: self.outside.clone(), dice: Dice::new(seed), sown: vec![], off: self.off.clone(), context, path, before: self.before.clone(), packages, names, forks: AtomicU64::new(0), draft: self.draft }
     }
 }
 impl Kernel {
@@ -136,6 +148,14 @@ impl Kernel {
             self.cx.session.dice = Dice::new(s % Dice::MOST);
         }
         self.cx.session.outside = o;
+    }
+    /// A kernel for a quick look while something is being dragged, as [`Kernel::fork`] makes one. Functions that ask do less
+    /// work, and whatever they give is a draft: it has no grade, says so, and is not saved. There is no way back from here to
+    /// a full kernel, so no draft can get into a result.
+    pub fn draft(&self) -> Kernel {
+        let mut k = self.fork();
+        k.cx.session.draft = true;
+        k
     }
     /// `e` with every name in its context. Names of `System`` and `Global`` have none written before them.
     pub(crate) fn in_context(&mut self, e: &Expr) -> Expr {
@@ -426,6 +446,46 @@ fn switch(cx: &mut Cx, a: &[Expr], off: bool) -> R {
         if off { s.off.insert(n); } else { s.off.remove(&n); }
     }
     Ok(Out::Done(Expr::null()))
+}
+impl Cx<'_> {
+    /// Ask for something outside of the kernel. What comes in is named in the result, with the time and a hash of the content,
+    /// and the result is as good as this source. Only functions that are marked `ACTS` may do so. A draft leaves nothing
+    /// behind, because it runs many times while something is dragged.
+    pub fn reach(&mut self, w: &Wish) -> Result<Got, Stop> {
+        let o = self.kernel()?.session().outside.clone();
+        if self.drafts() && w.changes() {
+            return self.refuse(Kind::Unsupported, w.refused("and a draft leaves nothing behind"));
+        }
+        self.spend(1000 + if let Wish::Write(_, b) = w { b.len() as u64 / 8 } else { 0 })?;
+        let got = match o.reach(w) {
+            Ok(g) => g,
+            Err(m) => return self.refuse(Kind::Unsupported, m),
+        };
+        let claim = match &got {
+            Got::Bytes(b) if b.len() as u64 > Wish::MOST => return self.refuse(Kind::Budget, format!("{} is too long", w.name())),
+            Got::Bytes(b) => {
+                self.spend(10 * b.len() as u64)?;
+                format!("{} bytes, SHA-256 {}", b.len(), quod_num::sha::sha256(b).iter().map(|b| format!("{b:02x}")).collect::<String>())
+            }
+            Got::Names(v) => format!("{} files and folders in it", v.len()),
+            _ => return Ok(got),
+        };
+        let name = if w.name().is_empty() { "the folder of the program" } else { w.name() };
+        let mut s = Source::new(name, claim);
+        s.retrieved = o.now().map_or(String::new(), utc);
+        self.source(Arc::new(s));
+        Ok(got)
+    }
+}
+/// `2026-12-24 15:30:05 UTC`, by the algorithm of Howard Hinnant for days since 1970.
+fn utc(t: i64) -> String {
+    let (day, s) = (t.div_euclid(86400) + 719_468, t.rem_euclid(86400));
+    let (era, d) = (day.div_euclid(146_097), day.rem_euclid(146_097));
+    let y = (d - d / 1460 + d / 36524 - d / 146_096) / 365;
+    let n = d - (365 * y + y / 4 - y / 100);
+    let m = (5 * n + 2) / 153;
+    let (day, month) = (n - (153 * m + 2) / 5 + 1, if m < 10 { m + 3 } else { m - 9 });
+    format!("{:04}-{month:02}-{day:02} {:02}:{:02}:{:02} UTC", era * 400 + y + (month < 3) as i64, s / 3600, s / 60 % 60, s % 60)
 }
 /// Was this message switched off?
 pub(super) fn is_off(cx: &mut Cx, name: &Expr) -> bool {

@@ -2,10 +2,10 @@
 //! understand goes to the older readers of `quod-ask`, until each of these is an area as well. Both give the same kind of
 //! page (docs/ASK.md).
 use crate::names::{gathered, typed, Last, Small};
-use quod_area::draw;
+use quod_area::{draw, tables::Table};
 use quod_ask::{Answer, Asked, Body, Brain, Card, Context, Credit, Grade, Link, Page, Piece, Problem, Reading, Row, Slider, Step};
 use quod_expr::Expr;
-use quod_host::{page, table::Does, System};
+use quod_host::{layout, page, table::Does, System};
 use quod_kernel::{Kernel, Kind, Record};
 
 /// Pictures are this wide, in the units of their markup.
@@ -234,20 +234,22 @@ pub struct Pulled {
     pub query: String,
     /// The call that draws it, for a cell of a notebook.
     pub call: String,
+    pub draft: bool,
 }
-/// Handle `k` was dragged to a place in the markup, or a slider to a number. The session of `own` knows what its names mean.
-pub fn pull(s: &System, own: &Kernel, source: &str, k: usize, to: [f64; 2]) -> Result<Pulled, String> {
+/// Handle `k` was dragged to a place in the markup, or a slider to a number. While the finger is still down a `draft` is
+/// enough: it is made with less work, and the page says what it is and asks for the full picture afterwards. The session of `own` knows what its names mean.
+pub fn pull(s: &System, own: &Kernel, source: &str, k: usize, to: [f64; 2], draft: bool) -> Result<Pulled, String> {
     let e = quod_expr::parse(source).map_err(|e| e.msg)?;
     let Some([call, e]) = e.args_of("List") else { return Err("This is no picture".into()) };
     let change = quod_host::draw::pulled(e, k, quod_host::draw::place(e, k, WIDTH, to).ok_or("This is no picture")?).ok_or("There is nothing to drag here")?;
     let r = own.fork().answer(&change, page::limits(10_000_000));
     let rules = r.value().map_err(|e| e.text.clone())?;
     let call = quod_host::draw::redraw(call, rules).ok_or("This picture stands for nothing that can change")?;
-    let r = own.fork().answer(&call, page::limits(100_000_000));
+    let r = if draft { own.draft() } else { own.fork() }.answer(&call, page::limits(if draft { 20_000_000 } else { 100_000_000 }));
     let v = r.value().map_err(|e| e.text.clone())?;
     // Where the call has no words of its own, what the picture says about itself
     let says = Some(s.reader.echo(&call)).filter(|t| !t.contains('[')).unwrap_or_else(|| quod_host::draw::said(v, &|e| s.reader.table.say(e)));
-    Ok(Pulled { card: picture(s, "Picture", &call, v).ok_or("This gives no picture")?, says, query: quod_host::draw::about(rules).unwrap_or(&call).to_string(), call: call.to_string() })
+    Ok(Pulled { draft, card: look(s, "Picture", &call, v, draft).ok_or("This gives no picture")??, says, query: quod_host::draw::about(rules).unwrap_or(&call).to_string(), call: call.to_string() })
 }
 fn owner(s: &System, r: &quod_host::read::Reading) -> &'static str {
     let t = &s.reader.table;
@@ -258,6 +260,43 @@ fn area(s: &System, r: &quod_host::read::Reading) -> &'static str {
     s.reader.table.areas.iter().find(|a| a.name == name).map_or("", |a| a.title)
 }
 pub fn picture(s: &System, title: &str, call: &Expr, v: &Expr) -> Option<Card> {
+    look(s, title, call, v, false)?.ok()
+}
+/// The card for a value that is looked at and not read as a line: a picture, a chart, a table or a layout. The error is the
+/// reason why such a value cannot be drawn.
+pub fn look(s: &System, title: &str, call: &Expr, v: &Expr, draft: bool) -> Option<Result<Card, String>> {
+    if v.head_name() == Some("Chart") {
+        return Some(quod_ask::chart(if title == "Picture" { "Chart" } else { title }, v, draft));
+    }
+    if let Some(t) = Table::of(v) {
+        let (head, rows) = layout::first(&t, shown_of(t.rows), &|e| s.reader.table.say(e));
+        return Some(Ok(Card::new("table", layout::counted(&t, shown_of(t.rows)), Body::Table { head, rows })));
+    }
+    if let Some(b) = s.reader.table.boxes(v) {
+        let door = layout::Door { table: &s.reader.table, html: &|e| inside(s, e), text: &|e| look(s, "", e, e, false).and_then(Result::ok).map_or_else(|| piece(s, e).text, |c| c.text().trim_end().replace("\n  ", "\n").trim_start().into()) };
+        return Some(Ok(Card::new("layout", if title == "Picture" { "Layout" } else { title }, Body::Layout { html: door.html(&b), text: door.text(&b), code: call.to_string() })));
+    }
+    drawing(s, title, call, v).map(Ok)
+}
+/// Rows of a table that a page shows. A few more are no reason to cut it.
+fn shown_of(rows: usize) -> usize {
+    if rows <= 17 { rows } else { 12 }
+}
+/// A value inside a layout that is no layout itself.
+fn inside(s: &System, e: &Expr) -> layout::Shown {
+    let markup = match e.head_name() {
+        Some("Chart") => quod_ask::image(e).ok(),
+        Some("Drawing") => quod_host::draw::svg(e, WIDTH, &|e| s.reader.table.say(e)),
+        _ => None,
+    };
+    let p = piece(s, e);
+    match (markup, p.math) {
+        (Some(m), _) => layout::Shown::Markup(m),
+        (_, Some(m)) if m.leaves() < 1500 => layout::Shown::Markup(quod_expr::to_mathml(&m)),
+        _ => layout::Shown::Words(p.text),
+    }
+}
+fn drawing(s: &System, title: &str, call: &Expr, v: &Expr) -> Option<Card> {
     // A graph of formulas is drawn by the library for graphs, as those of the older readers are
     if let Some([e]) = v.args_of("Hold").filter(|e| e[0].head_name() == Some("Plot") || e[0].head_name() == Some("ContourPlot")) {
         return quod_ask::graph(title, e);
@@ -398,9 +437,17 @@ fn show(s: &System, p: &page::Page) -> Page {
             return out;
         }
     };
-    match picture(s, if p.answers.len() > 1 { &a.says } else { "Picture" }, &a.line.code, v) {
-        Some(c) => out.cards.push(c),
-        None => {
+    let shown = look(s, if p.answers.len() > 1 { &a.says } else { "Picture" }, &a.line.code, v, false);
+    // A table has a line that says what is in it, above its first rows
+    let table = shown.as_ref().is_some_and(|c| matches!(c, Ok(Card { body: Body::Table { .. }, .. })));
+    match shown {
+        Some(Err(m)) => {
+            out.problem = Some(Problem { message: m, word: None, nearest: vec![] });
+            return out;
+        }
+        Some(Ok(c)) if !table => out.cards.push(c),
+        table => {
+            out.cards.extend(table.and_then(Result::ok));
             let decimal = a.cards.iter().find(|c| c.title == "As a decimal").and_then(|c| c.record.value().ok()).map(|d| t.say(&rounded(d, 9)));
             let lines = if v.is_list() && !v.is_empty() && v.len() <= 200 && !v.args().iter().any(Expr::is_list) && v.args().iter().any(|x| x.args_of("Entity").is_some()) { v.args().iter().map(|x| piece(s, x)).collect() } else { vec![piece(s, v)] };
             // "is 3, 4, 5 a right triangle" is a question to be answered with yes or no

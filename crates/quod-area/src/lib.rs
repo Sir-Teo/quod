@@ -6,14 +6,17 @@
 //! This crate knows neither the kernel nor any door. An area therefore builds in about a second, cannot reach into the
 //! evaluator, and cannot make a proof: it can only name the claim that the host then checks.
 #![forbid(unsafe_code)]
-use quod_expr::{Expr, Leaf, Source};
+use quod_expr::{Expr, Got, Leaf, Source, Wish};
 use std::sync::Arc;
 
 pub use quod_code::{Numeric, Program};
+pub use quod_expr::Named;
 pub mod draw;
 pub mod forms;
+pub mod layout;
 mod random;
 mod say;
+pub mod tables;
 pub mod unit;
 pub use forms::FORMS;
 pub use random::Random;
@@ -141,6 +144,12 @@ pub trait Host {
     fn solve(&mut self, m: &Expr, units: u64) -> R<Solved>;
     /// The seed of this session, and a number that no other call in it has.
     fn seed(&mut self) -> R<(u64, u64)>;
+    fn drafts(&self) -> bool {
+        false
+    }
+    fn reach(&mut self, w: Wish) -> R<Got> {
+        Err(self.refuse(No::Unsupported, Say::raw(w.refused(""))))
+    }
 }
 impl Stop {
     /// For hosts. An area that makes one without a reason gets its call refused.
@@ -249,6 +258,42 @@ impl<'a> Cx<'a> {
     pub fn pack(&mut self, name: &str) -> R<Arc<[u8]>> {
         self.0.pack(name)
     }
+    /// A draft is wanted: something is being dragged, and this result is replaced in a moment by the full one. It is called a
+    /// draft, vouched for by nobody and never kept. Do less of the same, `cx.fine(1000)` points instead of 1000, and nothing
+    /// that would be another answer.
+    pub fn drafts(&self) -> bool {
+        self.0.drafts()
+    }
+    /// So many points, pieces or steps, and in a draft an eighth of them, but no fewer than 16.
+    pub fn fine(&self, n: usize) -> usize {
+        if self.drafts() { (n / 8).max(16.min(n)) } else { n }
+    }
+    /// The bytes of a file, if whoever started the program allows it. The result then says which file it was, when it was
+    /// read and what its content is called by SHA-256. An entry that uses this or one of the next five says `.acts()`.
+    pub fn read(&mut self, path: &str) -> R<Vec<u8>> {
+        self.bytes(Wish::Read(path))
+    }
+    /// What an address on the network gives, `https://...`.
+    pub fn fetch(&mut self, url: &str) -> R<Vec<u8>> {
+        self.bytes(Wish::Fetch(url))
+    }
+    fn bytes(&mut self, w: Wish) -> R<Vec<u8>> {
+        match self.0.reach(w)? { Got::Bytes(b) => Ok(b), _ => self.refuse(No::Unsupported, say!("There are no bytes in {name}", name = w.name())) }
+    }
+    /// Put these bytes into a file, in place of what was there.
+    pub fn write(&mut self, path: &str, bytes: &[u8]) -> R<()> {
+        self.0.reach(Wish::Write(path, bytes)).map(|_| ())
+    }
+    /// What is in a folder, by name; `""` is the folder the program works in.
+    pub fn list(&mut self, folder: &str) -> R<Vec<Named>> {
+        match self.0.reach(Wish::List(folder))? { Got::Names(v) => Ok(v), _ => self.refuse(No::Unsupported, say!("{folder} is no folder", folder)) }
+    }
+    pub fn remove(&mut self, path: &str) -> R<()> {
+        self.0.reach(Wish::Remove(path)).map(|_| ())
+    }
+    pub fn folder(&mut self, path: &str) -> R<()> {
+        self.0.reach(Wish::Folder(path)).map(|_| ())
+    }
     /// An argument in its stored form. The host has already brought it into that form if its kind says so.
     pub fn stored<'e, T: Leaf>(&self, e: &'e Expr) -> R<&'e T> {
         match e.as_leaf::<T>() {
@@ -341,9 +386,10 @@ pub struct KindDef {
     pub words: &'static str,
     pub formed: Option<fn(&Expr) -> bool>,
     pub least: &'static str,
+    pub boxes: Option<fn(&Expr) -> Option<layout::Boxes>>,
 }
 #[doc(hidden)]
-pub const KIND: KindDef = KindDef { is: None, read: None, make: None, samples: &[], also: &[], becomes: &[], short: None, said: None, unit: "", words: "", formed: None, least: "" };
+pub const KIND: KindDef = KindDef { is: None, read: None, make: None, samples: &[], also: &[], becomes: &[], short: None, said: None, unit: "", words: "", formed: None, least: "", boxes: None };
 
 /// What calculus and plots want to know about a function of numbers.
 #[derive(Clone, Copy)]
@@ -392,6 +438,8 @@ pub struct Entry {
     pub hint: &'static str,
     #[doc(hidden)]
     pub expert: &'static str,
+    #[doc(hidden)]
+    pub acts: bool,
 }
 /// Finds slips in signatures while the area compiles.
 const fn check(s: &str) {
@@ -429,7 +477,7 @@ impl Entry {
     const fn new(sig: &'static str, usage: &'static str, body: Body) -> Entry {
         check(sig);
         assert!(!usage.is_empty(), "say what it is");
-        Entry { sig, usage, body, ask: &[], examples: &[], laws: &[], cite: "", cards: &[], taken: "", maths: None, revision: 1, valid: &[], letters: &[], units: &[], case: &[], binds: "", hint: "", expert: "" }
+        Entry { sig, usage, body, ask: &[], examples: &[], laws: &[], cite: "", cards: &[], taken: "", maths: None, revision: 1, valid: &[], letters: &[], units: &[], case: &[], binds: "", hint: "", expert: "", acts: false }
     }
     // ----- things that are computed: `Name[a: Kind, b: Kind = default, Option -> Kind = default] -> Kind` -----
 
@@ -483,6 +531,10 @@ impl Entry {
     pub const fn value(name: &'static str, usage: &'static str) -> Entry {
         Entry::new(name, usage, Body::Kind(KIND))
     }
+    /// A value that arranges others: how it is built of boxes, or nothing if this call is no such layout. See [`layout`].
+    pub const fn layout(name: &'static str, usage: &'static str, boxes: fn(&Expr) -> Option<layout::Boxes>) -> Entry {
+        Entry::new(name, usage, Body::Kind(KindDef { boxes: Some(boxes), also: &["Layout"], ..KIND }))
+    }
     /// As `value`, kept in the compact form `T`.
     pub const fn stored<T: Stored>(name: &'static str, usage: &'static str) -> Entry {
         Entry::new(name, usage, Body::Kind(KindDef { make: Some(store::<T>), ..KIND }))
@@ -528,6 +580,11 @@ impl Entry {
         binds: &'static str,
         /// Raise it when an answer may differ from what earlier versions gave. The review is then due again.
         revision: u32,
+    }
+    /// It reaches outside: reads, writes or loads something. Without this its calls to `read` and the like are refused.
+    pub const fn acts(mut self) -> Entry {
+        self.acts = true;
+        self
     }
     pub const fn examples_of(&self) -> &'static [(&'static str, &'static str)] {
         self.examples

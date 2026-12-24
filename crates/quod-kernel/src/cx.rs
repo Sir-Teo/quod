@@ -637,6 +637,10 @@ impl<'k> Cx<'k> {
     pub fn explains(&self) -> bool {
         self.st().steps.is_some()
     }
+    /// Is a quick picture wanted instead of the full result? See [`Kernel::draft`].
+    pub fn drafts(&self) -> bool {
+        self.st().session.draft
+    }
     /// Add one line.
     pub fn step(&mut self, s: Step) {
         if let Some(v) = &mut self.st_mut().steps {

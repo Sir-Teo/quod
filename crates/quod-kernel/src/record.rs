@@ -99,6 +99,7 @@ pub struct Record {
     /// Part of the question is still there.
     open: bool,
     seed: Option<u64>,
+    draft: bool,
 }
 impl Record {
     /// The question as it was understood.
@@ -164,12 +165,16 @@ impl Record {
     pub fn seed(&self) -> Option<u64> {
         self.seed
     }
+    /// A quick look while something is dragged, and not the result: see [`Kernel::draft`].
+    pub fn is_draft(&self) -> bool {
+        self.draft
+    }
     pub fn complete(&self) -> bool {
         !self.prov.whole().is_partial()
     }
     pub fn grade(&self) -> Grade {
         let Ok(v) = &self.value else { return Grade::NoClaim };
-        if self.open {
+        if self.open || self.draft {
             return Grade::NoClaim;
         }
         let basis = if self.sources().is_empty() { self.prov.whole().basis() } else { self.prov.whole().basis().min(Basis::Sourced) };
@@ -187,6 +192,7 @@ impl Record {
     pub fn show(&self) -> String {
         let mut s = match &self.value {
             Err(r) => return r.text.clone(),
+            Ok(v) if self.draft => return format!("{}\n  note  this is a draft", v.text(SHOWN).0),
             Ok(v) => {
                 let (t, cut) = v.text(SHOWN);
                 if cut { format!("{t}\n  note  this is only the beginning of the result") } else { t }
@@ -214,6 +220,7 @@ impl Record {
     pub fn save(&self) -> Vec<u8> {
         let text = |s: &str| Expr::str(s);
         let value = match &self.value {
+            Ok(_) if self.draft => Expr::call("Refused", vec![text("Unsupported"), text("This was a draft, and drafts are not kept")]),
             Ok(v) => v.clone(),
             Err(r) => Expr::call("Refused", vec![text(&format!("{:?}", r.kind)), text(&r.text)]),
         };
@@ -308,7 +315,7 @@ impl Kernel {
             }
             true
         });
-        Record { reading: e.clone(), value, prov, notes, printed, because: self.cx.because.take(), lost: self.cx.lost.take(), steps, made_with, units: ran.units, proved, open, seed }
+        Record { reading: e.clone(), value, prov, notes, printed, because: self.cx.because.take(), lost: self.cx.lost.take(), steps, made_with, units: ran.units, proved, open, seed, draft: self.cx.session.draft }
     }
     /// Is this a condition on something that no value can be given to? A rule that was tried on a pattern asks whether
     /// `x_ > 3`, and a search through all parts of a list whether its head is positive.

@@ -20,6 +20,7 @@ mod rat;
 mod rball;
 mod ring;
 mod busy;
+pub mod sha;
 pub mod work;
 pub use ball::Ball;
 pub use busy::Busy;

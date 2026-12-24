@@ -43,6 +43,7 @@ impl Card {
                     o += &format!("  from {} to {} across, {} to {} upward\n", n(v.x.lo), n(v.x.hi), n(v.y.lo), n(v.y.hi));
                     v.features.iter().take(12).for_each(|f| o += &format!("  {}\n", f.text));
                 }
+                s.notes.iter().for_each(|n| o += &format!("  {n}\n"));
                 o += "  (the picture itself needs the web page, or --json)\n";
             }
             Body::NumberLine(v) => o += &format!("  {}\n", v.iter().map(|s| if s.from.is_some() && s.from == s.to { format!("{{{}}}", s.from_text) } else { format!("{}{}, {}{}", if s.from_closed { '[' } else { '(' }, s.from_text, s.to_text, if s.to_closed { ']' } else { ')' }) }).collect::<Vec<_>>().join(" and ")),
@@ -81,6 +82,7 @@ impl Card {
                 let said = svg.split_once("role=\"img\"><title>").and_then(|t| t.1.split_once("</title>")).map_or("A picture".into(), |t| unescaped(t.0));
                 o += &format!("  {said}\n  (the picture itself needs the web page or the notebook)\n");
             }
+            Body::Layout { text, .. } => text.lines().for_each(|l| o += &format!("  {l}\n")),
             Body::Call(_) => {}
             Body::Working { text, .. } => text.lines().for_each(|l| o += &format!("  {l}\n")),
         }

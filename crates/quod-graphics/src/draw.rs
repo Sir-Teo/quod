@@ -24,12 +24,14 @@ pub struct Request {
     pub detail: usize,
     /// Extra functions known to the caller.
     pub ext: Vec<Ext>,
+    /// A quick look with less in it while something is being dragged. The scene says that it is a draft.
+    pub draft: bool,
 }
 
 const HEADS: &[&str] = &[
     "Plot", "LogPlot", "LogLogPlot", "LogLinearPlot", "ParametricPlot", "PolarPlot", "ContourPlot", "DensityPlot", "RegionPlot", "VectorPlot", "StreamPlot",
     "ListPlot", "ListLinePlot", "ListLogPlot", "ListLogLogPlot", "BarChart", "Histogram", "BoxWhiskerChart", "Plot3D", "ParametricPlot3D", "ContourPlot3D",
-    "RevolutionPlot3D", "SphericalPlot3D", "ListPointPlot3D", "Graphics", "Graphics3D", "Show", "Manipulate",
+    "RevolutionPlot3D", "SphericalPlot3D", "ListPointPlot3D", "Graphics", "Graphics3D", "Show", "Manipulate", "Chart",
 ];
 /// Is this a picture this crate can draw?
 pub fn is_graphic(e: &Expr) -> bool {
@@ -245,16 +247,27 @@ pub fn draw(e: &Expr, q: &Request) -> Result<Scene, String> {
     let mut e1 = e.clone();
     for (n, v) in &q.params { if h != "Manipulate" { e1 = e1.subst_raw(&Expr::sym(n), &tidy(*v)) } }
     let a = e1.args();
+    // The curves of a draft are looked at for less than a second, so they are worked out for a small picture
+    let small = |have: f64, usual: f64| if have > 0.0 { (have / 3.0).max(usual) } else { usual };
+    let rough = Request { width: small(q.width, 210.0), height: small(q.height, 130.0), detail: if q.detail > 0 { q.detail / 3 } else { 16 }, ..q.clone() };
+    let q = if q.draft && h != "Manipulate" { &rough } else { q };
     let mut s = match h {
         "Manipulate" => return manipulate(e, q),
+        "Chart" => crate::chart::chart(a, q)?,
         "Show" => show(a, q)?,
         "Graphics" => graphics(a, q)?,
         "Graphics3D" => graphics3(a, q)?,
         _ => one(h, a, q)?,
     };
-    s.source = e.to_string();
+    // The table of a chart may have a million rows. Half of it would draw something else, so it is all or nothing
+    s.source = match e.text(LONGEST) { (t, false) => t, _ => String::new() };
+    if q.draft {
+        s.status = Status { grade: Grade::Draft, reason: format!("{}. The full picture follows as soon as nothing moves", s.status.reason) };
+    }
     Ok(s)
 }
+/// Bytes of input that a picture carries with it.
+const LONGEST: usize = 1 << 20;
 fn tidy(v: f64) -> Expr {
     if v.fract() == 0.0 && v.abs() < 1e15 { return Expr::from(v as i64) }
     // slider positions are decimals; keep them exact so 0.5 means one half
@@ -594,7 +607,7 @@ fn walk(e: &Expr, pen: &mut Pen, out: &mut Vec<Item>) -> Result<(), String> {
     let area = |loops| Item::Area { style: s, loops };
     let line = |paths| Item::Lines { style: s, paths };
     match (e.head_name(), a) {
-        (Some("Point"), [p]) => out.push(Item::Dots { style: s, pts: many(p, p2)?, open: false, size: pen.size, labels: vec![] }),
+        (Some("Point"), [p]) => out.push(Item::Dots { style: s, pts: many(p, p2)?, open: false, size: pen.size, labels: vec![], rows: vec![] }),
         (Some("Line"), [p]) => {
             let deep = p.args_of("List").is_some_and(|l| l.first().is_some_and(nested));
             let ls = if deep { p.args().iter().map(|l| many(l, p2)).collect::<Result<Vec<_>, _>>()? } else { vec![many(p, p2)?] };

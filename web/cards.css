@@ -62,7 +62,8 @@ ol.working strong { font-weight: 600; }
 .line .set { stroke: var(--s1); stroke-width: 4; }
 .line circle { fill: var(--s1); stroke: var(--s1); stroke-width: 2; }
 .line circle.open { fill: var(--page); }
-.drawing { --faint: var(--wash); --ground: var(--page); --good: var(--proved); --bad: var(--error); --series1: var(--s1); --series2: var(--s2); --series3: var(--s3); --series4: var(--s4); --series5: var(--s5); --series6: var(--s6); --series7: var(--s7); --series8: var(--s8); max-width: 416px; }
+.drawing { max-width: 416px; }
+.drawing, .layout { --faint: var(--wash); --ground: var(--page); --good: var(--proved); --bad: var(--error); --series1: var(--s1); --series2: var(--s2); --series3: var(--s3); --series4: var(--s4); --series5: var(--s5); --series6: var(--s6); --series7: var(--s7); --series8: var(--s8); }
 .drawing svg { display: block; width: 100%; height: auto; }
 .drawing text { font: 15px var(--book); }
 .drawing .handle { cursor: grab; touch-action: none; }
@@ -72,6 +73,40 @@ ol.working strong { font-weight: 600; }
 .sliders label { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; font: 18px var(--book); }
 .sliders input { width: 100%; min-height: 30px; margin: 0; accent-color: var(--s1); }
 .sliders output { text-align: right; font: 15px var(--ui); font-variant-numeric: tabular-nums; }
+
+/* ---------- layouts: the boxes of quod-host, layout.rs ---------- */
+.qb { width: max-content; font: 18px/1.45 var(--book); }
+.qb div:has(> .qb-grid) { max-width: none; }
+.qb-row, .qb-fence { display: flex; align-items: center; gap: .5em; }
+.qb-column { display: flex; flex-direction: column; gap: .35em; align-items: flex-start; }
+.qb-column.qb-middle { align-items: center; }
+.qb-column.qb-right { align-items: flex-end; }
+.qb-above, .qb-below { gap: .1em; align-items: flex-start; }
+.qb-above > :last-child { margin-top: -.35em; }
+.qb-below { align-items: flex-end; }
+.qb-below > :last-child { margin-bottom: -.35em; }
+.layout .qb-grid { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.layout .qb-grid td, .layout .qb-grid th { padding: .25em .8em; border: 0; font-weight: 400; text-align: left; vertical-align: middle; }
+.layout .qb-grid th { color: var(--dim); }
+.layout .qb-grid th[scope=col] { border-bottom: 1px solid var(--rule); }
+.layout .qb-grid.qb-lines td, .layout .qb-grid.qb-lines th { border: 1px solid var(--axis); }
+.layout .qb-grid .qb-right { text-align: right; }
+.layout .qb-grid .qb-middle { text-align: center; }
+.qb-frame { border: 1px solid var(--axis); padding: .5em .8em; width: max-content; }
+.qb-title { color: var(--dim); font-size: .8em; margin-bottom: .3em; }
+.qb-fence { gap: 0; align-items: stretch; }
+.qb-fence > svg { width: .5em; flex: none; }
+.qb-fence path { fill: none; stroke: currentColor; stroke-width: 1.3; }
+.qb-fence > div { padding: .1em .2em; }
+.qb svg:not(.qb-fence > svg) { display: block; width: 416px; max-width: 80vw; height: auto; }
+.qb img { display: block; max-width: 80vw; height: auto; }
+.qb-bold { font-weight: 600; }
+.qb-italic { font-style: italic; }
+.qb-mono { font-family: var(--code); }
+.qb-size-2 { font-size: .64em; } .qb-size-1 { font-size: .8em; } .qb-size1 { font-size: 1.25em; } .qb-size2 { font-size: 1.56em; } .qb-size3 { font-size: 1.95em; } .qb-size4 { font-size: 2.44em; }
+.qb-ink { color: var(--ink); } .qb-dim { color: var(--dim); } .qb-faint { color: var(--faint); } .qb-ground { color: var(--ground); } .qb-good { color: var(--good); } .qb-bad { color: var(--bad); }
+.qb-series1 { color: var(--s1); } .qb-series2 { color: var(--s2); } .qb-series3 { color: var(--s3); } .qb-series4 { color: var(--s4); }
+.qb-series5 { color: var(--s5); } .qb-series6 { color: var(--s6); } .qb-series7 { color: var(--s7); } .qb-series8 { color: var(--s8); }
 
 /* ---------- matrices: drawn brackets, because many systems have no font that can stretch them ---------- */
 mrow:has(> mtable) > mo { display: none; }

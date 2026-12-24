@@ -31,8 +31,8 @@ In the browser, `quod-wasm` has these functions. The input of the first three is
 | `quod_names()` | the functions of the areas, `[[name, how it is called, what it does], ...]`, for the suggestions of the notebook |
 | `quod_ask_reading()` | `{"reading": ...}`: how the text would be read, for showing it while somebody types; null where it is not understood or would take long to settle |
 | `quod_ask_next(millions)` | `{"card": ..., "more": true}` until `card` is null |
-| `quod_plot(svg)` | a picture drawn again: `{"scene": ...}`, or `{"svg": "..."}` if `svg` is 1, or `{"error": "..."}`. The input is the window `x0 x1 y0 y1` with the width and height in pixels, or only the size, then a new line and the `source` of the scene |
-| `quod_pull()` | the call behind a drawing computed again after one of its handles was moved: `{"card": ..., "reading": "...", "query": "...", "call": "..."}` or `{"error": "..."}`. `query` asks for the page about it, `call` draws it. The input is `number x y` with the place in the units of the picture, or `number value 0` for a slider, a new line and the `source` of the card |
+| `quod_plot(svg)` | a picture drawn again: `{"scene": ...}`, or `{"svg": "..."}` if `svg` is 1, or `{"error": "..."}`. The input is the window `x0 x1 y0 y1` with the width and height in pixels, or only the size, ` draft` behind them for fewer points, then a new line and the `source` of the scene |
+| `quod_pull()` | the call behind a drawing computed again after one of its handles was moved: `{"card": ..., "reading": "...", "query": "...", "call": "..."}` or `{"error": "..."}`. `query` asks for the page about it, `call` draws it. The input is `number x y` with the place in the units of the picture, or `number value 0` for a slider, and ` draft` behind it while something is moving: then `"draft": true` is in the reply, the picture may be coarser, and it has to be asked for again without the word before anybody keeps it. It ends with a new line and the `source` of the card |
 
 `web/worker.js` wraps them. The page compiles `core.wasm` and sends it with `{wasm: module}`, so that a stopped worker is replaced at once; when `rest.wasm`, the other half of the engine, has arrived, it sends that with `{rest: module}`. If a question needs the rest earlier, the worker breaks off with `{id, wait: true}`, and the page asks the question again, from the beginning, when the rest is there. Then the page posts `{id, kind, ...}`:
 
@@ -112,13 +112,14 @@ A **piece** is `{"text"}`, or `{"text", "mathml", "tex"}` for a formula. A **lin
 
 | `kind` | Fields |
 |---|---|
-| `plot` | `scene`, the scene of `quod-graphics` |
+| `plot` | `scene`, the scene of `quod-graphics`. Dots and bars of a chart have `rows`, the number of the row in the table for each mark |
 | `drawing` | `svg`: the picture, with colours from the page's own style; `source`: what `quod_pull` needs, empty if nothing can be moved; `code`: the call that draws it; `handles`: how many places can be pulled, sliders included; `sliders`: `handle`, `name`, `value`, `from`, `to` for each number that is changed beside the picture |
 | `number-line` | `spans`: `from`, `to` (numbers, null at infinity), `fromText`, `toText`, `fromClosed`, `toClosed` |
 | `steps` | `steps`: `say` (list of strings and pieces), `math` (piece or null), `from` (null, or the equation that `math` follows from), `checked`, `steps` |
 | `rows` | `rows`: `label`, `value` (piece), `grade`, `query` (or null). Ids: `properties`, `shape`, `calculus`, `forms`, `features`, `alternatives` |
 | `table` | `head`, `rows`: lists of strings. Id `names`: names and their values, which the page keeps for later questions |
 | `bars` | `bars`: `label`, `height`, `marked` |
+| `layout` | `html`: markup with the classes `qb-…` of `cards.css` and no styles, with all text escaped; `code`: the call that makes it |
 | `notes` | `notes`: sentences. Ids: `notes`, `assumptions` |
 | `links` | `links`. Id: `related`; each was tried and works |
 | `sources` | `sources`: `claim`, `value`, `valid`, `source`, `licence`, `url`, `retrieved`. Always show this card: the licences ask for it |

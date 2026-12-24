@@ -5,7 +5,7 @@ use quod_area::Say;
 use quod_expr::Expr;
 use std::fmt::Write;
 
-fn escaped(t: &str) -> String {
+pub(crate) fn escaped(t: &str) -> String {
     t.chars().filter(|c| !c.is_control()).map(|c| match c { '&' => "&amp;".into(), '<' => "&lt;".into(), '>' => "&gt;".into(), '"' => "&quot;".into(), '\'' => "&#39;".into(), c => c.to_string() }).collect()
 }
 fn told(e: &Expr, words: &dyn Fn(&Expr) -> String) -> Option<String> {

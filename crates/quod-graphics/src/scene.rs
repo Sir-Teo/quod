@@ -4,6 +4,8 @@ use crate::mesh::Scene3;
 /// How strongly something is known.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Grade {
+    /// A quick look while something is moving; the full picture follows.
+    Draft,
     /// From sampling; plausible, not proved.
     Estimate,
     /// Enclosed by interval arithmetic.
@@ -13,7 +15,7 @@ pub enum Grade {
 }
 impl Grade {
     pub fn name(self) -> &'static str {
-        match self { Grade::Estimate => "estimate", Grade::Rigorous => "rigorous", Grade::Exact => "exact" }
+        match self { Grade::Draft => "draft", Grade::Estimate => "estimate", Grade::Rigorous => "rigorous", Grade::Exact => "exact" }
     }
 }
 #[derive(Clone, Debug)]
@@ -83,7 +85,8 @@ pub enum Item {
     Lines { style: Style, paths: Vec<Vec<P2>> },
     /// Filled loops, even-odd rule.
     Area { style: Style, loops: Vec<Vec<P2>> },
-    Dots { style: Style, pts: Vec<P2>, open: bool, size: f64, labels: Vec<String> },
+    /// `rows`: which row of the table each stands for, counted from 1; empty if there is none.
+    Dots { style: Style, pts: Vec<P2>, open: bool, size: f64, labels: Vec<String>, rows: Vec<usize> },
     /// The curve oscillates below pixel size but provably stays in these [x0, x1, y0, y1].
     Dense { series: usize, boxes: Vec<[f64; 4]> },
     /// Could not be settled; shown hatched.
@@ -96,7 +99,7 @@ pub enum Item {
     /// relative to a cell, so the picture stays readable; the magnitude is in the colour.
     Arrows { pts: Vec<[f64; 5]>, cell: f64 },
     /// Position range, value range, series, label.
-    Bars { bars: Vec<([f64; 4], usize, String)>, horizontal: bool },
+    Bars { bars: Vec<([f64; 4], usize, String)>, horizontal: bool, rows: Vec<usize> },
     /// Anchor -1 (text ends here), 0 (centred), 1 (text starts here).
     Text { at: P2, text: String, anchor: i8, paint: Paint },
     Arrow { style: Style, path: Vec<P2> },
@@ -236,10 +239,11 @@ impl Scene2 {
         let (rx, ry) = (Round::new(&self.x), Round::new(&self.y));
         let flat = |p: &[P2]| { let mut o = String::from("["); for (i, q) in p.iter().enumerate() { if i > 0 { o.push(',') } rx.put(&mut o, q[0]); o.push(','); ry.put(&mut o, q[1]) } o.push(']'); o };
         let boxes = |b: &Vec<[f64; 4]>| list(b, |b| { let mut o = String::from("["); rx.put(&mut o, b[0]); o.push(','); rx.put(&mut o, b[1]); o.push(','); ry.put(&mut o, b[2]); o.push(','); ry.put(&mut o, b[3]); o.push(']'); o });
+        let of = |rows: &[usize]| if rows.is_empty() { String::new() } else { format!(",\"rows\":{}", list(rows, |r| r.to_string())) };
         let item = |i: &Item| match i {
             Item::Lines { style: s, paths } => format!("{{\"k\":\"line\",{},\"p\":{}}}", style(s), list(paths, |p| flat(p))),
             Item::Area { style: s, loops } => format!("{{\"k\":\"area\",{},\"p\":{}}}", style(s), list(loops, |p| flat(p))),
-            Item::Dots { style: s, pts, open, size, labels } => format!("{{\"k\":\"dots\",{},\"p\":{},\"open\":{open},\"r\":{},\"labels\":{}}}", style(s), flat(pts), full(*size), list(labels, |l| esc(l))),
+            Item::Dots { style: s, pts, open, size, labels, rows } => format!("{{\"k\":\"dots\",{},\"p\":{},\"open\":{open},\"r\":{},\"labels\":{}{}}}", style(s), flat(pts), full(*size), list(labels, |l| esc(l)), of(rows)),
             Item::Dense { series, boxes: b } => format!("{{\"k\":\"dense\",\"c\":{series},\"b\":{}}}", boxes(b)),
             Item::Unresolved { series, boxes: b } => format!("{{\"k\":\"unresolved\",\"c\":{series},\"b\":{}}}", boxes(b)),
             Item::Rule { vertical, at } => format!("{{\"k\":\"rule\",\"v\":{vertical},\"at\":{}}}", full(*at)),
@@ -248,7 +252,7 @@ impl Scene2 {
                 list(rect, |x| full(*x)), full(*lo), full(*hi), list(levels, |x| full(*x)), floats(v.iter().copied())
             ),
             Item::Arrows { pts, cell } => format!("{{\"k\":\"arrows\",\"cell\":{},\"p\":{}}}", full(*cell), list(pts, |p| list(p, |x| full((x * 1e6).round() / 1e6)))),
-            Item::Bars { bars, horizontal } => format!("{{\"k\":\"bars\",\"h\":{horizontal},\"b\":{}}}", list(bars, |(b, s, l)| format!("[{},{},{},{},{s},{}]", full(b[0]), full(b[1]), full(b[2]), full(b[3]), esc(l)))),
+            Item::Bars { bars, horizontal, rows } => format!("{{\"k\":\"bars\",\"h\":{horizontal},\"b\":{}{}}}", list(bars, |(b, s, l)| format!("[{},{},{},{},{s},{}]", full(b[0]), full(b[1]), full(b[2]), full(b[3]), esc(l))), of(rows)),
             Item::Text { at, text, anchor, paint: p } => format!("{{\"k\":\"text\",\"at\":{},\"t\":{},\"anchor\":{anchor},\"c\":{}}}", flat(&[*at]), esc(text), paint(*p)),
             Item::Arrow { style: s, path } => format!("{{\"k\":\"arrow\",{},\"p\":{}}}", style(s), flat(path)),
         };

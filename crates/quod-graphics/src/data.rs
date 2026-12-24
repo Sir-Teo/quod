@@ -20,7 +20,7 @@ fn finish(x: AxisSpec, y: AxisSpec, items: Vec<Item>, sets: usize, c: &Chart, re
         status: Status { grade: Grade::Exact, reason: reason.into() }, notes, controls: vec![], source: String::new(),
     }
 }
-fn span(v: impl Iterator<Item = f64>, log: bool, zero: bool) -> Result<(f64, f64), String> {
+pub(crate) fn span(v: impl Iterator<Item = f64>, log: bool, zero: bool) -> Result<(f64, f64), String> {
     let v: Vec<f64> = v.filter(|x| x.is_finite() && (!log || *x > 0.0)).map(|x| if log { x.log10() } else { x }).collect();
     if v.is_empty() { return Err(if log { "None of the values are positive, so a logarithmic axis can't show them" } else { "There is no finite number to draw" }.into()) }
     let (mut a, mut b) = v.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), x| (a.min(*x), b.max(*x)));
@@ -30,7 +30,7 @@ fn span(v: impl Iterator<Item = f64>, log: bool, zero: bool) -> Result<(f64, f64
     let (lo, hi) = (if zero && a == 0.0 { 0.0 } else { a - p }, if zero && b == 0.0 { 0.0 } else { b + p });
     Ok(if log { (10f64.powf(lo), 10f64.powf(hi)) } else { (lo, hi) })
 }
-fn limits(n: usize) -> Result<(), String> {
+pub(crate) fn limits(n: usize) -> Result<(), String> {
     if n > 200_000 { Err("That is too much data for one picture; at most 200,000 values can be drawn".into()) } else { Ok(()) }
 }
 
@@ -59,7 +59,7 @@ pub fn points(sets: Vec<Vec<P2>>, joined: bool, fill: Option<f64>, c: &Chart) ->
         }
         let pts: Vec<P2> = s.into_iter().filter(ok).collect();
         if let (false, Some(b)) = (joined, fill) { items.push(Item::Lines { style: Style { width: 1.0, ..Style::series(i) }, paths: pts.iter().map(|p| vec![[p[0], b], *p]).collect() }) }
-        if !joined || pts.len() <= 40 { let size = if pts.len() > 500 { 2.0 } else { 4.0 }; items.push(Item::Dots { style: Style::series(i), pts, open: false, size, labels: vec![] }) }
+        if !joined || pts.len() <= 40 { let size = if pts.len() > 500 { 2.0 } else { 4.0 }; items.push(Item::Dots { style: Style::series(i), pts, open: false, size, labels: vec![], rows: vec![] }) }
     }
     Ok(finish(AxisSpec { log: c.log.0, ..AxisSpec::new(x.0, x.1) }, AxisSpec { log: c.log.1, ..AxisSpec::new(y.0, y.1) }, items, n, c, "Every value is drawn where the data puts it", notes))
 }
@@ -90,7 +90,7 @@ pub fn bars(groups: Vec<Vec<f64>>, c: &Chart) -> Result<Scene, String> {
     let every = (n as f64 / 24.0).ceil() as usize;
     x.names = (0..n).filter(|i| i % every == 0).map(|i| (i as f64 + 1.0, c.labels.get(i).cloned().unwrap_or_else(|| (i + 1).to_string()))).collect();
     let v = AxisSpec::new(y.0, y.1);
-    let items = vec![Item::Bars { bars, horizontal: c.horizontal }];
+    let items = vec![Item::Bars { bars, horizontal: c.horizontal, rows: vec![] }];
     let (x, y) = if c.horizontal { (v, x) } else { (x, v) };
     Ok(finish(x, y, items, m, c, "Every bar has the length of its value", labelled(c, n)))
 }
@@ -138,7 +138,7 @@ pub fn histogram(mut v: Vec<f64>, bins: Bins, c: &Chart) -> Result<Scene, String
     let mut notes = vec![format!("{n} value{} in bins of width {}. Each bin includes its left edge.", if n == 1 { "" } else { "s" }, number(d, 4))];
     if total > n { notes.push(format!("{} values that are not finite numbers are left out.", total - n)) }
     let y = c.y.unwrap_or((0.0, top * 1.06));
-    Ok(finish(AxisSpec::new((first - 0.4) * d, (first + k as f64 + 0.4) * d), AxisSpec { label: "count".into(), ..AxisSpec::new(y.0, y.1) }, vec![Item::Bars { bars, horizontal: false }], 1, c, "Every value is counted in exactly one bin", notes))
+    Ok(finish(AxisSpec::new((first - 0.4) * d, (first + k as f64 + 0.4) * d), AxisSpec { label: "count".into(), ..AxisSpec::new(y.0, y.1) }, vec![Item::Bars { bars, horizontal: false, rows: vec![] }], 1, c, "Every value is counted in exactly one bin", notes))
 }
 /// Quantile by linear interpolation between order statistics (Hyndman and Fan 1996, type 7).
 pub fn quantile(sorted: &[f64], q: f64) -> f64 {
@@ -178,7 +178,7 @@ pub fn boxes(sets: Vec<Vec<f64>>, c: &Chart) -> Result<Scene, String> {
         Item::Lines { style: Style { width: 1.5, ..st }, paths: lines },
         Item::Lines { style: Style { width: 3.0, ..st }, paths: mid },
     ];
-    if !out.is_empty() { items.push(Item::Dots { style: st, pts: out, open: true, size: 3.0, labels: vec![] }) }
+    if !out.is_empty() { items.push(Item::Dots { style: st, pts: out, open: true, size: 3.0, labels: vec![], rows: vec![] }) }
     tips.push("The box holds the middle half of the data, the thick line is the median, and dots lie more than 1.5 box heights away.".into());
     let x = AxisSpec { names, ..AxisSpec::new(0.4, n as f64 + 0.6) };
     Ok(finish(x, AxisSpec::new(y.0, y.1), items, 1, c, "Computed directly from the data", tips))

@@ -8,13 +8,14 @@
 //! | `Tabular[{{name, kind, unit, values, gaps}, ...}, {"rows" -> n, ...}]` | columns; a gap is a number of a row in `gaps`, and what stands at its place in `values` means nothing |
 //! | `TimeSeries[times, values, {"unit" -> u, "zone" -> z}]` | `times` is a list, or `{"every", start, step}` |
 //! | `Model[letters, relations, wanted]` | a letter is `{name, {lo, hi}, {"unit" -> u, "given" -> v, "start" -> v}}` |
-//! | `Chart[table, {"x" -> column, ...}, layers, options]` | drawn by one function that knows the row of every mark |
+//! | `Chart[table, {"x" -> column, ...}, layers, options]` | drawn by quod-graphics, chart.rs, which knows the row of every mark |
+//! | `Grid[rows]` and whatever else arranges values | a kind made with `Entry::layout`; see layout.rs |
 //! | `TestResult[call, rules]`, `FittedModel[call, rules]` | the call that made it, and `"Estimate"`, `"Interval"`, `"P"` and so on |
 //! | `Diagram[blocks, wires]` | parts and what joins them; it can become a `Model` |
 //!
 //! Inside the relations of a model these names are reserved and refused until somebody builds them: `Derivative`,
 //! `WhenEvent`, `Sampled`, `Distributed`, `Connect`.
-use crate::{say, unit, Area, Basis::Exact, Basis::Unchecked, Cx, Entry, No, Out, R};
+use crate::{layout, say, tables, unit, Area, Basis, Basis::Exact, Basis::Unchecked, Cx, Entry, No, Out, R};
 use quod_expr::{Data, Expr};
 
 pub const FORMS: Area = Area::new("forms", "Tables, arrays, series and models", &[
@@ -26,11 +27,18 @@ pub const FORMS: Area = Area::new("forms", "Tables, arrays, series and models", 
         .examples(&[("NumericArray[{1, 2, 3, 4}, \"I64\", {2, 2}]", "NumericArray[{{1, 2}, {3, 4}}, \"I64\"]"), ("NumericArray[{1, 2, 3}, \"I64\", {2, 2}]", "refused do not make")]),
     Entry::run("Normal[a: NumericArray] -> List", "the lists of numbers that an array holds", Exact, lists).laws(&["NumericArray[Normal[a], Part[a, 2]] === a"])
         .examples(&[("Normal[NumericArray[{1., 2., 3., 4.}, \"F64\", {2, 2}]]", "{{1., 2.}, {3., 4.}}")]),
-    Entry::value("Tabular", "a table with named columns").formed(is_table).short(table_text)
+    Entry::run("Length[a: NumericArray] -> Integer", "the number of numbers, or of rows", Exact, long).laws(&["Length[a] === Length[Normal[a]]"]).examples(&[("Length[NumericArray[{{1, 2, 3}, {4, 5, 6}}]]", "2")]),
+    Entry::run("Total[a: NumericArray] -> Number", "the sum of all numbers in an array", Exact, total).laws(&["Total[a] == Total[Flatten[Normal[a]]]"])
+        .examples(&[("Total[NumericArray[{{1, 2}, {3, 4}}, \"I64\"]]", "10"), ("Total[NumericArray[{10^16, 1., -10^16}]]", "1."), ("Total[NumericArray[{1, Infinity}]]", "refused infinite numbers"), ("Total[NumericArray[{9*10^18, 9*10^18}, \"I64\"]]", "18000000000000000000")]),
+    Entry::value("Tabular", "a table with named columns").formed(tables::formed).short(tables::said)
         .samples(&[("Tabular[{\"price\" -> {3, 4}, \"name\" -> {\"tea\", \"milk\"}}]", "Tabular[{\"price\" -> {3, 4}, \"name\" -> {\"tea\", \"milk\"}}]"), ("Tabular[{\"mass\" -> {Quantity[3, \"kg\"], Missing[], Quantity[5, \"kg\"]}}]", "Tabular[{\"mass\" -> {Quantity[3, \"kg\"], Missing[], Quantity[5, \"kg\"]}}]")]),
-    Entry::run("Tabular[columns: List, about: List = {}] -> Tabular", "a table of columns such as \"price\" -> {3, 4}; Missing[] is a gap", Exact, table).cite("Codd, A Relational Model of Data for Large Shared Data Banks (1970)")
-        .examples(&[("Tabular[{\"mass\" -> {Quantity[3, \"kg\"], Missing[]}}]", "Tabular[{{\"mass\", \"number\", \"kg\", {3, 0}, {2}}}, {\"rows\" -> 2}]"), ("Tabular[{\"a\" -> {1, 2}, \"b\" -> {1}}]", "refused equally long"), ("Tabular[{\"a\" -> {1}, \"a\" -> {2}}]", "refused two columns")]),
-    Entry::run("TableColumn[t: Tabular, name: Text] -> List", "a column of a table, with its unit and its gaps", Exact, column).cite("Codd, A Relational Model of Data for Large Shared Data Banks (1970)")
+    Entry::run("Tabular[columns: List, about: List = {}] -> Tabular", "a table of columns such as \"price\" -> {3, 4}, or of rows and the names of their columns; Missing[] is a gap", Exact, tables::make).cite("Codd, A Relational Model of Data for Large Shared Data Banks (1970)")
+        .examples(&[("Tabular[{\"mass\" -> {Quantity[3, \"kg\"], Missing[]}}]", "Tabular[{{\"mass\", \"number\", \"kg\", {3, 0}, {2}}}, {\"rows\" -> 2}]"), ("Tabular[{\"a\" -> {1, 2}, \"b\" -> {1}}]", "refused equally long"), ("Tabular[{\"a\" -> {1}, \"a\" -> {2}}]", "refused two columns"),
+            ("Tabular[{{1, \"x\"}, {Missing[], \"y\"}}, {\"a\", \"b\"}]", "Tabular[{{\"a\", \"number\", \"\", {1, 0}, {2}}, {\"b\", \"text\", \"\", {\"x\", \"y\"}, {}}}, {\"rows\" -> 2}]"), ("Tabular[{{1, 2}, {3}}, {\"a\", \"b\"}]", "refused Row 2")]),
+    Entry::run("Normal[t: Tabular] -> List", "the rows of a table, each a list, with units and gaps", Exact, tables::plain).laws(&["Length[Normal[t]] === Length[t]"])
+        .examples(&[("Normal[Tabular[{\"a\" -> {1, 2}, \"m\" -> {Quantity[3, \"kg\"], Missing[]}}]]", "{{1, Quantity[3, \"kg\"]}, {2, Missing[]}}")]),
+    Entry::run("Length[t: Tabular] -> Integer", "the number of rows", Exact, tables::long).laws(&["Length[t] >= 0"]).examples(&[("Length[Tabular[{\"a\" -> {1, 2, 5}}]]", "3")]),
+    Entry::run("TableColumn[t: Tabular, name: Text] -> List", "a column of a table, with its unit and its gaps", Exact, tables::column).cite("Codd, A Relational Model of Data for Large Shared Data Banks (1970)")
         .examples(&[("TableColumn[Tabular[{\"mass\" -> {Quantity[3, \"kg\"], Missing[]}}], \"mass\"]", "{Quantity[3, \"kg\"], Missing[]}"), ("TableColumn[Tabular[{\"mass\" -> {1}}], \"size\"]", "refused no column")]),
     Entry::value("TimeSeries", "values in the course of time").formed(is_series).samples(&[("TimeSeries[{\"every\", 0, 1}, {3, 4, 5}, {}]", "TimeSeries[{\"every\", 0, 1}, {3, 4, 5}, {}]"), ("TimeSeries[{0, 1, 5}, {3, 4, 5}, {\"unit\" -> \"m\"}]", "TimeSeries[{0, 1, 5}, {3, 4, 5}, {\"unit\" -> \"m\"}]")]),
     Entry::value("Model", "letters, what holds between them, and what is wanted").formed(is_model)
@@ -44,13 +52,16 @@ pub const FORMS: Area = Area::new("forms", "Tables, arrays, series and models", 
             ("SolveModel[Model[{{\"x\", {-Infinity, Infinity}, {}}, {\"y\", {-Infinity, Infinity}, {}}}, {x + y == 3}, {}]]", "refused too few"),
         ]),
     Entry::value("LinearSystem", "a system that is linear in what goes in, by its transfer function or its states").formed(is_linear).samples(&[("LinearSystem[{\"transfer\", {{1}}, {{1, 1}}}, {\"variable\" -> \"s\"}]", "LinearSystem[{\"transfer\", {{1}}, {{1, 1}}}, {\"variable\" -> \"s\"}]")]),
-    Entry::value("Chart", "a table with what is shown of it, and how").formed(is_chart).samples(&[("Chart[Tabular[{\"a\" -> {1, 2}}], {\"y\" -> \"a\"}, {\"points\"}, {}]", "Chart[Tabular[{\"a\" -> {1, 2}}], {\"y\" -> \"a\"}, {\"points\"}, {}]")]),
+    Entry::value("Chart", "a table with what is shown of it, and how").formed(is_chart).short(|e| format!("a chart of {}", tables::said(&e.args()[0])))
+        .samples(&[("Chart[Tabular[{\"a\" -> {1, 2}}], {\"y\" -> \"a\"}, {\"points\"}, {}]", "Chart[Tabular[{\"a\" -> {1, 2}}], {\"y\" -> \"a\"}, {\"points\"}, {}]")]),
+    Entry::kind("Layout", "something that arranges other values", |_| false),
+    Entry::layout("Grid", "values in rows and columns", grid).samples(&[("Grid[{{1, x}, {\"a\", 2}}]", "Grid[{{1, x}, {\"a\", 2}}]")]),
     Entry::value("TestResult", "what a statistical test says, with the call that made it").formed(is_result).samples(&[("TestResult[Hold[f[x]], {\"P\" -> 1/4}]", "TestResult[Hold[f[x]], {\"P\" -> 1/4}]")]),
     Entry::value("FittedModel", "a model that was fitted to data, with the call that made it").formed(is_result).samples(&[("FittedModel[Hold[f[x]], {\"Estimate\" -> {1, 2}}]", "FittedModel[Hold[f[x]], {\"Estimate\" -> {1, 2}}]")]),
     Entry::value("Diagram", "parts and what joins them").formed(|e| matches!(e.args(), [b, w] if b.is_list() && w.is_list())).samples(&[("Diagram[{{\"a\", \"source\"}, {\"b\", \"sink\"}}, {{\"a\", \"b\"}}]", "Diagram[{{\"a\", \"source\"}, {\"b\", \"sink\"}}, {{\"a\", \"b\"}}]")]),
 ]);
 
-fn rules(e: &Expr) -> bool {
+pub(crate) fn rules(e: &Expr) -> bool {
     e.is_list() && e.args().iter().all(|r| r.args_of("Rule").is_some_and(|r| r[0].as_str().is_some()))
 }
 /// What a list of rules says about this name.
@@ -87,6 +98,10 @@ fn array(cx: &mut Cx, a: &[Expr]) -> R {
         let ints = (0..s.len()).filter_map(|k| s.at(k)?.as_i64()).collect();
         return Ok(Out::Done(Expr::call("NumericArray", vec![flat.args()[0].clone(), a[1].clone(), Expr::ints(ints)])));
     }
+    if let Some((p, d)) = a[0].as_packed().and_then(|p| Some((p, cast(p.data(), a[1].as_str()?)?))) {
+        cx.spend(p.data().len() as u64)?;
+        return Ok(Out::Done(Expr::call("NumericArray", vec![Expr::packed(vec![d.len()], d), a[1].clone(), Expr::ints(p.shape().iter().map(|n| *n as i64).collect())])));
+    }
     let (mut shape, mut at) = (vec![], a[0].clone());
     while at.is_list() {
         shape.push(at.len());
@@ -120,6 +135,54 @@ fn array(cx: &mut Cx, a: &[Expr]) -> R {
     };
     Ok(Out::Done(Expr::call("NumericArray", vec![Expr::packed(vec![data.len()], data), a[1].clone(), Expr::ints(shape.iter().map(|n| *n as i64).collect())])))
 }
+/// Numbers that lie in one block already, in the memory that is wanted. The others are looked at one by one.
+fn cast(d: &Data, t: &str) -> Option<Data> {
+    Some(match (d, t) {
+        (Data::F64(_), "F64") | (Data::F32(_), "F32") | (Data::I64(_), "I64") | (Data::U8(_), "U8") | (Data::C64(_), "C64") => d.clone(),
+        (Data::I64(v), "F64") => Data::F64(v.iter().map(|x| *x as f64).collect()),
+        (Data::U8(v), "F64") => Data::F64(v.iter().map(|x| *x as f64).collect()),
+        (Data::F32(v), "F64") => Data::F64(v.iter().map(|x| *x as f64).collect()),
+        (Data::F64(v), "F32") => Data::F32(v.iter().map(|x| *x as f32).collect()),
+        (Data::I64(v), "U8") => Data::U8(v.iter().map(|x| u8::try_from(*x).ok()).collect::<Option<_>>()?),
+        (Data::F64(v), "C64") => Data::C64(v.iter().map(|x| [*x, 0.0]).collect()),
+        _ => return None,
+    })
+}
+fn long(cx: &mut Cx, a: &[Expr]) -> R {
+    cx.spend(1)?;
+    Ok(a[0].args().get(2).and_then(sizes).map_or(Out::Same, |s| Out::Done(Expr::from(s[0] as i64))))
+}
+/// Whole numbers add up exactly. Those of the machine carry along what each step loses, as Neumaier does it.
+fn total(cx: &mut Cx, a: &[Expr]) -> R {
+    let Some(p) = a[0].args()[0].as_packed() else { return Ok(Out::Same) };
+    cx.spend(4 * p.data().len() as u64)?;
+    let sum = |v: &mut dyn Iterator<Item = f64>| {
+        let (mut s, mut lost) = (0f64, 0f64);
+        for x in v {
+            let t = s + x;
+            lost += if s.abs() >= x.abs() { (s - t) + x } else { (x - t) + s };
+            s = t;
+        }
+        if s.is_finite() { s + lost } else { s }
+    };
+    let (re, im) = match p.data() {
+        Data::I64(v) => {
+            let (s, half) = (v.iter().map(|x| *x as i128).sum::<i128>(), 1i64 << 60);
+            let int = |n: i128| quod_num::Int::from(n as i64);
+            return Ok(Out::Done(Expr::int(&(&int(s.div_euclid(half as i128)) * &int(half as i128)) + &int(s.rem_euclid(half as i128)))));
+        }
+        Data::U8(v) => return Ok(Out::Done(Expr::from(v.iter().map(|x| *x as i64).sum::<i64>()))),
+        Data::F64(v) => (sum(&mut v.iter().copied()), 0.0),
+        Data::F32(v) => (sum(&mut v.iter().map(|x| *x as f64)), 0.0),
+        Data::C64(v) => (sum(&mut v.iter().map(|x| x[0])), sum(&mut v.iter().map(|x| x[1]))),
+        _ => return Ok(Out::Same),
+    };
+    if !(re.is_finite() && im.is_finite()) {
+        return cx.refuse(No::Undefined, "This array holds infinite numbers or places without a number, or its sum is too large");
+    }
+    cx.rests_on(Basis::Machine);
+    Ok(Out::Done(if matches!(p.data(), Data::C64(_)) { Expr::call("Complex", vec![Expr::real(re), Expr::real(im)]) } else { Expr::real(re) }))
+}
 fn lists(cx: &mut Cx, a: &[Expr]) -> R {
     let [v, _, s] = a[0].args() else { return Ok(Out::Same) };
     cx.spend(v.len() as u64)?;
@@ -129,83 +192,6 @@ fn lists(cx: &mut Cx, a: &[Expr]) -> R {
         return cx.refuse(No::Undefined, "This array holds infinite numbers or places without a number, and lists have only numbers");
     }
     Ok(Out::Done(Expr::packed(s, p.data().clone())))
-}
-
-// ---------- tables ----------
-const KINDS: &[&str] = &["number", "text", "truth", "date", "thing"];
-fn is_table(e: &Expr) -> bool {
-    let [c, about] = e.args() else { return e.len() == 1 && rules(&e.args()[0]) };
-    let Some(n) = said(about, "rows").and_then(Expr::as_i64) else { return false };
-    let column = |c: &Expr| matches!(c.args(), [name, kind, u, v, gaps] if c.is_list() && name.as_str().is_some() && kind.as_str().is_some_and(|k| KINDS.contains(&k)) && u.as_str().is_some_and(|u| unit::unit(u).is_some())
-        && v.is_list() && v.len() as i64 == n && gaps.is_list() && (0..gaps.len()).all(|k| gaps.at(k).and_then(|g| g.as_i64()).is_some_and(|g| (1..=n).contains(&g))));
-    c.is_list() && rules(about) && c.args().iter().all(column)
-}
-fn table_text(e: &Expr) -> String {
-    match e.args() {
-        [c, about] => format!("a table of {} rows with {}", said(about, "rows").map_or(String::new(), |n| n.to_string()), c.args().iter().filter_map(|c| c.args().first()?.as_str()).collect::<Vec<_>>().join(", ")),
-        _ => e.to_string(),
-    }
-}
-fn table(cx: &mut Cx, a: &[Expr]) -> R {
-    // One that is a table already stays as it is
-    if is_table(&Expr::call("Tabular", a.to_vec())) {
-        return Ok(Out::Same);
-    }
-    let (mut names, mut out, mut rows) = (vec![], vec![], None);
-    for c in a[0].args() {
-        let Some([name, v]) = c.args_of("Rule").filter(|c| c[0].as_str().is_some() && c[1].is_list()) else {
-            return cx.refuse(No::Input, "A table is made of columns, each a name and its values");
-        };
-        if names.contains(name) {
-            return cx.refuse(No::Input, say!("There are two columns with the name {name}", name));
-        }
-        if *rows.get_or_insert(v.len()) != v.len() {
-            return cx.refuse(No::Input, "The columns of a table have to be equally long");
-        }
-        cx.spend(30 * v.len() as u64)?;
-        names.push(name.clone());
-        let all: Vec<Expr> = (0..v.len()).filter_map(|k| v.at(k)).collect();
-        let gaps: Vec<i64> = all.iter().enumerate().filter(|(_, x)| x.head_name() == Some("Missing")).map(|(k, _)| k as i64 + 1).collect();
-        let there: Vec<&Expr> = all.iter().filter(|x| x.head_name() != Some("Missing")).collect();
-        let u = there.iter().find_map(|x| x.args_of("Quantity")).and_then(|q| q[1].as_str()).unwrap_or("").to_string();
-        let kind = match () {
-            _ if there.iter().all(|x| x.as_str().is_some()) => "text",
-            _ if there.iter().all(|x| x.is_sym("True") || x.is_sym("False")) => "truth",
-            _ if there.iter().all(|x| x.head_name() == Some("DateObject")) => "date",
-            _ if there.iter().all(|x| x.head_name() == Some("Entity")) => "thing",
-            _ if there.iter().all(|x| unit::of(x).is_some() && x.args_of("Quantity").is_some() != u.is_empty()) => "number",
-            _ => return cx.refuse(No::Input, say!("The column {name} mixes things of different kinds", name)),
-        };
-        let mut plain = vec![];
-        for x in &all {
-            plain.push(match x.args_of("Quantity") {
-                Some(q) if q[1].as_str() == Some(&u) => q[0].clone(),
-                Some(_) => cx.value(&Expr::call("Part", vec![Expr::call("ConvertTo", vec![x.clone(), Expr::str(&*u)]), Expr::from(1)]))?,
-                None if x.head_name() == Some("Missing") => if kind == "text" { Expr::str("") } else if kind == "number" { Expr::from(0) } else { Expr::sym("False") },
-                None => x.clone(),
-            });
-        }
-        out.push(Expr::list(vec![name.clone(), Expr::str(kind), Expr::str(u), Expr::list(plain), Expr::ints(gaps)]));
-    }
-    if !rules(&a[1]) {
-        return cx.refuse(No::Input, "What is said about a table is a list of names with values");
-    }
-    let about = [Expr::call("Rule", vec![Expr::str("rows"), Expr::from(rows.unwrap_or(0) as i64)])].into_iter().chain(a[1].args().iter().filter(|r| r.args()[0].as_str() != Some("rows")).cloned()).collect();
-    Ok(Out::Done(Expr::call("Tabular", vec![Expr::list(out), Expr::list(about)])))
-}
-fn column(cx: &mut Cx, a: &[Expr]) -> R {
-    let Some(c) = a[0].args().first().and_then(|c| c.args().iter().find(|c| c.args().first() == Some(&a[1]))) else {
-        return cx.refuse(No::Input, say!("The table has no column {name}", name = a[1]));
-    };
-    let [_, _, u, v, gaps] = c.args() else { return Ok(Out::Same) };
-    cx.spend(10 * v.len() as u64)?;
-    let mut all: Vec<Expr> = (0..v.len()).filter_map(|k| Some(unit::quantity(v.at(k)?, u.as_str()?))).collect();
-    for g in (0..gaps.len()).filter_map(|k| gaps.at(k)?.as_i64()) {
-        if let Some(x) = all.get_mut(g as usize - 1) {
-            *x = Expr::call("Missing", vec![]);
-        }
-    }
-    Ok(Out::Done(Expr::list(all)))
 }
 
 // ---------- series, models, results ----------
@@ -243,4 +229,10 @@ fn solve(cx: &mut Cx, a: &[Expr]) -> R {
         // Two relations that exclude each other have no solution, which is an answer
         Contradiction(_) => Ok(Out::Done(Expr::list(vec![]))),
     }
+}
+/// The simplest thing that arranges others, for authors to copy.
+fn grid(e: &Expr) -> Option<layout::Boxes> {
+    let [rows] = e.args() else { return None };
+    let row = |r: Expr| (0..if r.is_list() { r.len() } else { return None }).map(|k| r.at(k).map(layout::Boxes::Of)).collect();
+    Some(layout::Boxes::Grid(layout::Grid::of((0..if rows.is_list() { rows.len() } else { return None }).map(|k| rows.at(k).and_then(row)).collect::<Option<_>>()?)))
 }

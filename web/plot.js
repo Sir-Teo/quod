@@ -138,7 +138,7 @@ const watchTheme = (f, print) => {
   return () => { m.removeEventListener('change', f); removeEventListener('beforeprint', print); o.disconnect(); };
 };
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-const GRADE = { exact: 'Exact.', rigorous: 'Proven bounds.', estimate: 'Estimate.', none: '' };
+const GRADE = { exact: 'Exact.', rigorous: 'Proven bounds.', estimate: 'Estimate.', draft: 'Draft.', none: '' };
 
 /** Sliders and choices, shared by the flat and solid viewers. */
 function controls(scene, onChange) {
@@ -518,6 +518,8 @@ function plane(host, first, opts) {
     if (d) { const b = d.b.find(b => x >= b[0] && x <= b[1]); return [b[2], b[3]]; }
     return null;
   }
+  // Which row of its table a mark stands for
+  const inRow = n => n ? [[null, `row ${n}`]] : [];
   const label = c => (scene.legend.find(l => l[0] === c) || [])[1];
   function readAt(px, py, keyboard) {
     trace = null;
@@ -530,7 +532,7 @@ function plane(host, first, opts) {
     if (bars) {
       let best = null;
       bars.b.forEach((b, k) => { if (hidden.has(b[4])) return; const r = barRect(bars, b); const d = bars.h ? (py >= r.y - 1 && py <= r.y + r.h + 1) : (px >= r.x - 1 && px <= r.x + r.w + 1); if (d) best = k; });
-      if (best != null) { const b = bars.b[best]; trace = { bar: [bars, best], x: bars.h ? b[3] : (b[0] + b[1]) / 2, y: bars.h ? (b[0] + b[1]) / 2 : b[3], dots: [], rows: [[b[4], b[5]]] }; }
+      if (best != null) { const b = bars.b[best]; trace = { bar: [bars, best], x: bars.h ? b[3] : (b[0] + b[1]) / 2, y: bars.h ? (b[0] + b[1]) / 2 : b[3], dots: [], rows: [[b[4], b[5]], ...inRow(bars.rows?.[best])] }; }
       return;
     }
     const gs = graphs(), whole = gs.length && gs.every(i => i.graph) && scene.live;
@@ -562,10 +564,10 @@ function plane(host, first, opts) {
         let a = X(p[k]), b = Y(p[k + 1]), q = [p[k], p[k + 1]];
         if (i.k === 'line' && k + 3 < p.length) { const c = X(p[k + 2]) - a, d = Y(p[k + 3]) - b, m = c * c + d * d, s = m ? Math.min(Math.max(((px - a) * c + (py - b) * d) / m, 0), 1) : 0; a += c * s; b += d * s; q = [p[k] + (p[k + 2] - p[k]) * s, p[k + 1] + (p[k + 3] - p[k + 1]) * s]; }
         const d = Math.hypot(a - px, b - py);
-        if (d < best[0]) best = [d, q, i.c];
+        if (d < best[0]) best = [d, q, i.c, i.k === 'dots' && i.rows?.[k / 2]];
       }
     }
-    if (best[1]) trace = { x: best[1][0], y: best[1][1], dots: [[...best[1], best[2]]], rows: [[typeof best[2] === 'number' ? best[2] : null, `(${sayX(best[1][0])}, ${sayY(best[1][1])})`, label(best[2])]] };
+    if (best[1]) trace = { x: best[1][0], y: best[1][1], dots: [[...best[1], best[2]]], rows: [[typeof best[2] === 'number' ? best[2] : null, `(${sayX(best[1][0])}, ${sayY(best[1][1])})`, label(best[2])], ...inRow(best[3])] };
   }
   function cross() {
     if (!trace) return;

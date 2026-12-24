@@ -127,8 +127,8 @@ pub extern "C" fn quod_pull() -> *const u8 {
         let (head, source) = q.split_once('\n').unwrap_or((q, ""));
         let mut n = head.split(' ').map(|n| n.parse::<f64>().ok().filter(|x| x.is_finite()));
         let (Some(Some(k)), Some(Some(x)), Some(Some(y))) = (n.next(), n.next(), n.next()) else { return "{\"error\":\"This names no place\"}".into() };
-        match KERNEL.with(|own| pull(shared(), &own.borrow(), source, k as usize, [x, y])) {
-            Ok(p) => format!("{{\"card\":{},\"reading\":{},\"query\":{},\"call\":{}}}", p.card.json(), esc(&p.says), esc(&p.query), esc(&p.call)),
+        match KERNEL.with(|own| pull(shared(), &own.borrow(), source, k as usize, [x, y], head.ends_with(" draft"))) {
+            Ok(p) => format!("{{\"card\":{},\"reading\":{},\"query\":{},\"call\":{},\"draft\":{}}}", p.card.json(), esc(&p.says), esc(&p.query), esc(&p.call), p.draft),
             Err(m) => format!("{{\"error\":{}}}", esc(&m)),
         }
     })
@@ -141,7 +141,7 @@ pub extern "C" fn quod_plot(svg: u32) -> *const u8 {
     say(|q| {
         let (head, source) = q.split_once('\n').unwrap_or(("", q));
         let n: Vec<f64> = head.split_whitespace().filter_map(|n| n.parse().ok()).collect();
-        let mut r = Request::default();
+        let mut r = Request { draft: head.ends_with("draft"), ..Request::default() };
         match n[..] {
             [a, b, c, d, w, h] => (r.x, r.y, r.width, r.height) = (Some((a, b)), Some((c, d)), w, h),
             [w, h] => (r.width, r.height) = (w, h),

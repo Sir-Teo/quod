@@ -1,21 +1,21 @@
 //! Questions, scripts and the interactive session.
-use crate::Style;
+use crate::{rights::Rights, Style};
 use quod_all::Told;
 use quod_ask::{Body, Context};
 use quod_bridge::beside::{picture, related, working, Plot, Working};
 use quod_bridge::reply::{grouped, limits, name, wants_steps};
+use quod_expr::{Got, Wish};
 use quod_kernel::{Grade, Kernel, Outside, Record};
 use std::hash::{BuildHasher, Hasher};
 use std::io::{BufRead, IsTerminal, Write};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
 use std::time::Instant;
 
-/// What a program at the terminal may use: the clock, files that it can read anyway, and chance.
+/// What a program at the terminal may use: the clock, chance, and the files that [`Rights`] open.
 struct Terminal {
     start: Instant,
-    /// Of the script, where its packages are looked for as well.
-    folder: Option<PathBuf>,
+    rights: Rights,
 }
 impl Outside for Terminal {
     fn seconds(&self) -> Option<f64> {
@@ -27,10 +27,18 @@ impl Outside for Terminal {
             Some(c) => [".wl", ".m"].map(|e| c.replace('`', "/") + e).to_vec(),
             None => vec![name.to_string()],
         };
-        let folders = [Some(Path::new("")), self.folder.as_deref()];
-        let found = folders.iter().flatten().flat_map(|f| names.iter().map(|n| f.join(n))).find(|p| p.is_file());
-        let Some(path) = found else { return Err(format!("There is no file {}", names.join(" or "))) };
-        std::fs::read_to_string(&path).map_err(|e| format!("{} cannot be read: {e}", path.display()))
+        let there = |n: &&String| self.rights.look.iter().any(|f| f.join(n).is_file());
+        let Some(name) = names.iter().find(there) else { return Err(format!("There is no file {}", names.join(" or "))) };
+        match self.rights.reach(&Wish::Read(name))? {
+            Got::Bytes(b) => String::from_utf8(b).map_err(|_| format!("{name} cannot be read: it is not text")),
+            _ => Err(format!("There is no file {name}")),
+        }
+    }
+    fn reach(&self, w: &Wish) -> Result<Got, String> {
+        self.rights.reach(w)
+    }
+    fn now(&self) -> Option<i64> {
+        quod_ask::utc_now()
     }
     fn seed(&self) -> Option<u64> {
         // The standard library asks the system for random numbers for every new hasher.
@@ -154,10 +162,13 @@ pub struct How {
     pub file: bool,
     pub steps: bool,
     pub timing: bool,
+    /// Places outside of the present folder that were opened with the call.
+    pub read: Vec<String>,
+    pub write: Vec<String>,
     pub cx: Context,
 }
 pub fn run(st: &Style, args: &[String], how: How) -> i32 {
-    let How { json, batch, file, steps, timing, cx } = how;
+    let How { json, batch, file, steps, timing, cx, read, write } = how;
     let started = Instant::now();
     let table = quod_all::functions();
     let mut k = Kernel::new(table.clone());
@@ -174,7 +185,14 @@ pub fn run(st: &Style, args: &[String], how: How) -> i32 {
         return 0;
     }
     let folder = args.first().filter(|_| file).and_then(|p| Path::new(p).parent()).map(Path::to_path_buf);
-    k.lend_outside(Arc::new(Terminal { start: started, folder }));
+    let rights = match Rights::new(folder, &read, &write) {
+        Ok(r) => r,
+        Err(m) => {
+            eprintln!("{m}");
+            return 2;
+        }
+    };
+    k.lend_outside(Arc::new(Terminal { start: started, rights }));
     if file {
         let src = match args.first().map(std::fs::read_to_string) {
             Some(Ok(s)) => s,
