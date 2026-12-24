@@ -19,6 +19,7 @@ area-body = { path = "../../areas/body" }
 area-clock = { path = "../../areas/clock" }
 area-elements = { path = "../../areas/elements" }
 area-figures = { path = "../../areas/figures" }
+area-food = { path = "../../areas/food" }
 area-graphs = { path = "../../areas/graphs" }
 area-lists = { path = "../../areas/lists" }
 area-mechanics = { path = "../../areas/mechanics" }
@@ -26,6 +27,7 @@ area-molecules = { path = "../../areas/molecules" }
 area-numerals = { path = "../../areas/numerals" }
 area-planets = { path = "../../areas/planets" }
 area-school = { path = "../../areas/school" }
+area-society = { path = "../../areas/society" }
 area-strings = { path = "../../areas/strings" }
 
 [dev-dependencies]
