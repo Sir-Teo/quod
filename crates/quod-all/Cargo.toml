@@ -20,12 +20,14 @@ area-clock = { path = "../../areas/clock" }
 area-elements = { path = "../../areas/elements" }
 area-figures = { path = "../../areas/figures" }
 area-graphs = { path = "../../areas/graphs" }
+area-home = { path = "../../areas/home" }
 area-lists = { path = "../../areas/lists" }
 area-mechanics = { path = "../../areas/mechanics" }
 area-molecules = { path = "../../areas/molecules" }
 area-numerals = { path = "../../areas/numerals" }
 area-planets = { path = "../../areas/planets" }
 area-school = { path = "../../areas/school" }
+area-sky = { path = "../../areas/sky" }
 area-strings = { path = "../../areas/strings" }
 
 [dev-dependencies]
