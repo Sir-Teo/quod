@@ -48,7 +48,14 @@ pub fn picture(k: &Kernel, r: &Reply) -> Option<Plot> {
         plot_of(std::slice::from_ref(f), x, w.0, w.1)
     };
     let list = |f: &Expr| f.args_of("List").map_or(vec![f.clone()], |v| v.to_vec());
-    match (h, &arguments(k, e)[..]) {
+    let mut args = arguments(k, e);
+    // The picture is one of the formula as typed: x^3/x is x^2 with a hole.
+    for (a, t) in args.iter_mut().zip(e.args()) {
+        if quod_engine::arith::canon(t) == *a {
+            *a = t.clone();
+        }
+    }
+    match (h, &args[..]) {
         ("Plot", [f, s]) => {
             let [x, a, b] = s.args_of("List")? else { return None };
             plot_of(&list(f), x, real(a)?, real(b)?)
@@ -66,7 +73,12 @@ pub fn picture(k: &Kernel, r: &Reply) -> Option<Plot> {
         }
         ("D", [f, x]) if x.as_sym().is_some() => {
             let w = window(f, x);
-            plot_of(&[f.clone(), v?.clone()], x, w.0, w.1)
+            let mut p = plot_of(&[f.clone(), v?.clone()], x, w.0, w.1)?;
+            // Where the function has no value it has no slope either.
+            if let [of, slope] = &mut p.holes[..] {
+                slope.extend(of.iter().filter(|c| slope.iter().all(|s| s.0 != c.0)).filter_map(|c| Some((c.0, numeric::at(v?, x, c.0)?))).collect::<Vec<_>>());
+            }
+            Some(p)
         }
         ("Simplify" | "FullSimplify" | "Expand" | "Factor" | "Together" | "Cancel" | "Apart", _) => {
             let [x] = &v?.variables()[..] else { return None };
@@ -78,6 +90,7 @@ pub fn picture(k: &Kernel, r: &Reply) -> Option<Plot> {
             let w = window(&g, x);
             match f.args_of("Equal") {
                 Some([a, b]) if !b.is_number() => plot_of(&[a.clone(), b.clone()], x, w.0, w.1),
+                Some([a, b]) if b.is_int(0) => plot_of(std::slice::from_ref(a), x, w.0, w.1),
                 _ => plot_of(&[g], x, w.0, w.1),
             }
         }
@@ -102,7 +115,8 @@ pub fn picture(k: &Kernel, r: &Reply) -> Option<Plot> {
         }
         _ if readable(e) => {
             let [x] = &v?.variables()[..] else { return None };
-            one(v?, x)
+            // Where the formula as typed has no value, its picture has a gap that the tidy form does not show.
+            one(if r.conditions.iter().any(|c| c.contains(x)) { e } else { v? }, x)
         }
         _ => None,
     }
@@ -127,8 +141,19 @@ pub fn related(k: &Kernel, r: &Reply) -> Vec<Related> {
         let vouched = !matches!(r.grade, Grade::Unverified | Grade::NoClaim);
         if v.leaves() < 160 && vouched {
             let s = sp::simplify(&v);
-            let v = if h == "D" && s.leaves() + 2 < v.leaves() && check::prove_equal(&s, &v) { s } else { v };
-            out.push(Related { title, result: v, grade: r.grade, conditions: grouped(&r.conditions), query: q.to_string() });
+            let shorter = (h == "D" && s.leaves() + 2 < v.leaves()).then(|| check::equal(&s, &v)).flatten();
+            let mut conditions = r.conditions;
+            let result = match shorter {
+                Some(p) => {
+                    // Equal only where both have a value, and the shorter form no longer shows where that is.
+                    let shown = quod_engine::conditions::conditions(&[&s]);
+                    let of = quod_engine::conditions::conditions(&[&v]).into_iter().filter(|c| !shown.contains(c));
+                    of.chain(p.conditions().iter().cloned()).for_each(|c| if !conditions.contains(&c) { conditions.push(c) });
+                    s
+                }
+                None => v,
+            };
+            out.push(Related { title, result, grade: r.grade, conditions: grouped(&conditions), query: q.to_string() });
         }
     };
     if let Some(n) = e.as_int() {
@@ -151,9 +176,11 @@ pub fn related(k: &Kernel, r: &Reply) -> Vec<Related> {
         ask("Simplified form", "Simplify", vec![e.clone()]);
     }
     let zero = Expr::from(0);
-    ask(if vs.len() == 1 { "Roots" } else { "Zeros" }, "Solve", vec![Expr::call("Equal", vec![e.clone(), zero.clone()]), x.clone()]);
-    ask("Derivative", "D", vec![e.clone(), x.clone()]);
-    ask("Indefinite integral", "Integrate", vec![e.clone(), x.clone()]);
+    // Roots and slopes belong to the formula as typed: x^3/x is x^2 without the point 0, and so has no root.
+    let f = if graph.is_none() && r.conditions.iter().any(|c| c.contains(&x)) { &r.question } else { e };
+    ask(if vs.len() == 1 { "Roots" } else { "Zeros" }, "Solve", vec![Expr::call("Equal", vec![f.clone(), zero.clone()]), x.clone()]);
+    ask("Derivative", "D", vec![f.clone(), x.clone()]);
+    ask("Indefinite integral", "Integrate", vec![f.clone(), x.clone()]);
     if sp::coeffs(e, &x).is_none() {
         ask("Series at 0", "Series", vec![e.clone(), Expr::list(vec![x, zero, Expr::from(5)])]);
     }
@@ -179,9 +206,10 @@ pub fn to_json(src: &str, k: &Kernel, r: &Result<Reply, String>) -> String {
     let opt = |e: &Option<Expr>| e.as_ref().map_or("null".into(), ex);
     let num = |v: f64| if v.is_finite() { format!("{v:.6e}") } else { "null".into() };
     let plot = picture(k, r).map_or("null".to_string(), |p| {
-        let curves = arr(p.curves.iter().map(|(l, v)| {
+        let curves = arr(p.curves.iter().zip(&p.holes).map(|((l, v), holes)| {
             let label = quod_expr::parse(l).map_or("null".into(), |e| js(&quod_expr::to_mathml(&e)));
-            format!("{{\"label\":{},\"mathml\":{label},\"y\":{}}}", js(l), arr(v.iter().map(|y| y.map_or("null".into(), num))))
+            let holes = arr(holes.iter().map(|h| format!("[{},{}]", num(h.0), num(h.1))));
+            format!("{{\"label\":{},\"mathml\":{label},\"y\":{},\"holes\":{holes}}}", js(l), arr(v.iter().map(|y| y.map_or("null".into(), num))))
         }));
         format!("{{\"x\":{},\"from\":{},\"to\":{},\"curves\":{curves}}}", js(&p.x.to_string()), p.from, p.to)
     });

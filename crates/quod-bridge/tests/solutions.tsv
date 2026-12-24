@@ -1,0 +1,48 @@
+# Holes: a root that the typed formula does not have
+Solve[x^3/x==0,x]	There are no solutions	proved
+roots of x^3/x	There are no solutions	proved
+Solve[6x^2/(2x)==0,x]	There are no solutions	proved
+NSolve[x^3/x==0,x]	There are no solutions	proved
+Reduce[x^3/x==0,x]	No real numbers satisfy it	certified
+FindInstance[x^3/x==0,x]	{}	certified
+Solve[(x^2-x)/x==0,x]	{{x -> 1}}	proved
+Solve[Sin[x]/Tan[x]==0,x]	There are no real solutions	proved
+Solve[Sin[x]Cot[x]==0,x]	{{x -> Pi/2 + 2*C[1]*Pi}, {x -> 2*C[1]*Pi - Pi/2}}	proved
+Solve[Tan[x]Cos[x]==1,x]	There are no real solutions	proved
+Solve[{x y==0,x/y==0},{x,y}]	{{x -> 0}}	proved	y != 0
+Solve[x/Log[x]==0,x]	There are no real solutions	proved
+Solve[E^Log[x]==-1,x]	{{x -> -1}}	proved
+Solve[Log[x]+Log[x-3]==Log[10],x]	{{x -> 5}}	proved
+Solve[Sqrt[x+3]==x-3,x]	{{x -> 6}}	proved
+# What depends on a parameter is a condition
+Solve[a x^2/x==0,x]	There are no solutions under the conditions shown	proved	a != 0
+Solve[(x^2-a^2)/(x-a)==0,x]	{{x -> -a}}	proved	a != 0
+Solve[x^2/x==a,x]	{{x -> a}}	proved	a != 0
+Solve[Sqrt[x]==a,x]	{{x -> a^2}}	proved	a >= 0
+Solve[(x-1)(x-2)/(x-a)==0,x]	{{x -> 1}, {x -> 2}}	proved	a != 1; a != 2
+Solve[Abs[x]==a,x]	{{x -> a}, {x -> -a}}	proved	a >= 0
+# Constants that are equal though they are written differently
+Solve[{a^2==b^2+c^2-2b c Cos[ArcCos[4/5]],b^2==a^2+c^2-2a c 3/5,c^2==a^2+b^2-2a b Cos[Pi-ArcCos[3/5]-ArcCos[4/5]]},{a,b,c}]	{{a -> 3*c/5, b -> 4*c/5}}	proved
+Solve[{x+Sqrt[2]Sqrt[3]y==0,Sqrt[6]y+x==0},{x,y}]	{{x -> -Sqrt[6]*y}}	proved
+Solve[(Log[6]-Log[2]-Log[3])x^2+x-1==0,x]	{{x -> 1}}	proved
+Det[{{Sqrt[3+2Sqrt[2]],1+Sqrt[2]},{1,1}}]	0	proved
+MatrixRank[{{Sqrt[2]Sqrt[3],1},{Sqrt[6],1}}]	1	certified
+NullSpace[{{Log[6]-Log[2]-Log[3],0},{0,1}}]	{{1, 0}}	exact
+Limit[E^((Log[6]-Log[2]-Log[3])x),x->Infinity]	1	checked
+Limit[Cos[Pi-ArcCos[3/5]-ArcCos[4/5]]/x,x->0]	0	checked
+1/Cos[Pi-ArcCos[3/5]-ArcCos[4/5]]	Undefined: this divides by zero or has no single value	unverified
+# Every solution, or an answer that says that it is not certain
+Solve[{x+y==3,2x+2y==6},{x,y}]	{{x -> 3 - y}}	proved
+Solve[{x+3y==12,0==0},{x,y}]	{{x -> 12 - 3*y}}	proved
+Solve[{x^2+y^2==5,x y==2},{x,y}]	{{x -> -1, y -> -2}, {x -> -2, y -> -1}, {x -> 2, y -> 1}, {x -> 1, y -> 2}}	proved
+Solve[Sin[x]==1/2,x]	{{x -> Pi/6 + 2*C[1]*Pi}, {x -> 5*Pi/6 + 2*C[1]*Pi}}	proved
+Solve[5^x==4^(x+1),x]	{{x -> 2*Log[2]/Log[5/4]}}	proved
+Solve[Sin[1/x]==0,x]	{{x -> 1/(2*C[1]*Pi)}, {x -> 1/(Pi + 2*C[1]*Pi)}}	checked
+DSolve[y'[x]==y[x],y[x],x]	{{y[x] -> C[1]*E^x}}	proved
+DSolve[x y'[x]==y[x],y[x],x]	{{y[x] -> C[1]*x}}	proved	x != 0
+DSolve[{y'[x]==y[x]^2,y[0]==1},y[x],x]	{{y[x] -> -1/(x - 1)}}	proved
+DSolve[y'[x]==y[x]^2,y[x],x]	{{y[x] -> -1/(x + C[1])}, {y[x] -> 0}}	checked
+DSolve[y'[x]^2==y[x],y[x],x]	{{y[x] -> (x + C[1])^2/4}, {y[x] -> 0}}	checked
+# With conditions of its own
+Solve[{x^2-x==0,1<=x<5},x]	{{x -> 1}}	proved
+Solve[{2x==1,x>3},x]	There are no solutions	proved

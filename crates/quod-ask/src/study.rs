@@ -133,15 +133,6 @@ fn missing(f: &Expr, from: &Expr, x: &Expr) -> Vec<Expr> {
 pub fn narrower(f: &Expr, simple: &Expr, x: &Expr) -> bool {
     !missing(f, simple, x).is_empty()
 }
-/// The single points that such conditions take out of the line. None if they take out more, or it is not certain.
-fn holes(f: &Expr, x: &Expr) -> Option<Vec<Expr>> {
-    let mut out = vec![];
-    for c in lost(f, x) {
-        let [a, b] = c.args_of("Unequal")? else { return None };
-        out.extend(zeros(&sub(a, b), x)?);
-    }
-    Some(out)
-}
 /// Has the formula as typed a value here? A tidy form may have one where it has none.
 fn defined(f: &Expr, x: &Expr, at: &Expr) -> bool {
     lost(f, x).iter().all(|c| {
@@ -232,10 +223,36 @@ pub fn properties(f: &Expr, x: &Expr, brain: &mut dyn Brain) -> Vec<Row> {
     }
     out
 }
+/// A condition as And, Or and relations of one difference to 0, all of them `<`, `<=` or `!=`.
+fn links(c: &Expr) -> Expr {
+    let a = c.args();
+    match c.head_name() {
+        Some(h @ ("And" | "Or")) => Expr::call(h, a.iter().map(links).collect()),
+        Some("Inequality") => Expr::call("And", a.windows(3).step_by(2).map(|w| links(&Expr::apply(w[1].clone(), vec![w[0].clone(), w[2].clone()]))).collect()),
+        Some(h @ ("Less" | "LessEqual" | "Greater" | "GreaterEqual" | "Unequal")) if a.len() == 2 => match h {
+            "Greater" => call("Less", &[&sub(&a[1], &a[0])]),
+            "GreaterEqual" => call("LessEqual", &[&sub(&a[1], &a[0])]),
+            _ => call(h, &[&sub(&a[0], &a[1])]),
+        },
+        Some(h @ ("Less" | "LessEqual" | "Greater" | "GreaterEqual")) if a.len() > 2 => Expr::call("And", a.windows(2).map(|w| links(&Expr::call(h, w.to_vec()))).collect()),
+        _ => c.clone(),
+    }
+}
+/// Do two such conditions say the same, part by part?
+fn same_set(a: &Expr, b: &Expr) -> bool {
+    let (p, q) = (a.args(), b.args());
+    a.head_name() == b.head_name() && p.len() == q.len() && match a.head_name() {
+        Some("And" | "Or") => p.iter().all(|u| q.iter().any(|v| same_set(u, v))) && q.iter().all(|v| p.iter().any(|u| same_set(u, v))),
+        Some("Less" | "LessEqual") => check::prove_equal(&p[0], &q[0]),
+        Some("Unequal") => check::prove_equal(&p[0], &q[0]) || check::prove_equal(&p[0], &neg(&q[0])),
+        _ => a == b,
+    }
+}
 pub fn symmetry(f: &Expr, x: &Expr) -> Option<(&'static str, Grade)> {
-    // The points that are left out have to be mirrored as well
-    let gone = holes(f, x)?;
-    if !gone.iter().all(|h| gone.contains(&canon(&neg(h)))) {
+    // What is left out of the line has to be mirrored as well: (x - 1)/(x - 1) is 1 on both sides, but not at 1
+    let kept: Vec<Expr> = conditions::conditions(&[f]).into_iter().filter(|c| c.contains(x)).collect();
+    let kept = Expr::call("And", kept);
+    if !same_set(&links(&kept), &links(&subst(&kept, x, &neg(x)))) {
         return None;
     }
     let f = &canon(f);

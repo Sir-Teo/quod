@@ -27,7 +27,7 @@ valid when  x != 1
 
 The checker lives in its own crate and shares no simplification or calculus code with the engine. It does share the number, expression and polynomial crates, so a bug there could affect both. "Proved" means checked by this program, not by a formal proof assistant.
 
-For equations, "proved" covers the solutions shown. The reason line says whether completeness was proved as well.
+For equations, "proved" covers the whole claim: each solution shown is one, and there are no others. If only the first is certain, the grade is "checked" or lower, and the reason line says what was proved.
 
 ## Run it
 

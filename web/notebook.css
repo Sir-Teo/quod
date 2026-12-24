@@ -198,6 +198,7 @@ svg text { fill: var(--dim); font: 12px var(--ui); font-variant-numeric: tabular
 .grid { stroke: var(--rule); } .axis { stroke: var(--axis); } .cross { stroke: var(--dim); }
 .curve { fill: none; stroke: var(--c); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .dot { fill: var(--c); stroke: var(--page); stroke-width: 2; }
+.ring { fill: var(--page); stroke: var(--c); stroke-width: 2; }
 .s1 { --c: var(--s1); } .s2 { --c: var(--s2); } .s3 { --c: var(--s3); } .s4 { --c: var(--s4); }
 .s5 { --c: var(--s5); } .s6 { --c: var(--s6); } .s7 { --c: var(--s7); } .s8 { --c: var(--s8); }
 .legend { display: flex; flex-wrap: wrap; gap: 2px 18px; align-items: baseline; min-height: 24px; font-size: 14px; font-variant-numeric: tabular-nums; }

@@ -8,6 +8,9 @@
 //! * `sin^2 + cos^2 = 1` and the angle-addition formulas,
 //! * `e^(a+b) = e^a e^b`, `e^(log u) = u`,
 //! * `(u^(1/n))^n = u`, `i^2 = -1`, `(n+1)! = (n+1) n!`,
+//! * sines and cosines of inverse sines and tangents,
+//! * a number made of roots is 0 if it is smaller than such a number can be without being 0,
+//! * a real number `d` between -1 and 1 is 0 if `e^d = 1` or `sin d = 0`, and positive numbers with one logarithm are equal,
 //! * `log(v w) = log v + log w` and `(v w)^e = v^e w^e` when `v` is known not to be negative,
 //! * `|u|^2 = u^2` when `u` is known to be real, `|a + b i|^2 = a^2 + b^2` when `a` and `b` are.
 //!
@@ -16,16 +19,20 @@
 //! `a = b` says that the two agree at every real point where both are defined. A part with no
 //! value makes the whole undefined, so `x/x = 1` is a true claim, and says nothing at x = 0.
 //!
+//! **That nothing is missing** is a claim of its own: [`all_solutions`] for equations, [`Curves::only`] for differential ones.
+//!
 //! **What comes back.** Each function returns a [`Proof`] or nothing, and nothing only means
 //! "not proved". A `Proof` cannot be made outside this crate. It carries the exact statement
 //! that was proved and the conditions that statement still needs; whoever shows it to a person
 //! must show those too, and must not call a trivial one (`a = a`) an answer.
 #![forbid(unsafe_code)]
+mod curves;
 mod diff;
 mod names;
 mod norm;
 mod num;
 mod prover;
+pub use curves::Curves;
 pub use diff::diff;
 
 use names::meaningful;
@@ -47,6 +54,9 @@ pub enum Kind {
     Induction,
     /// Multiplied the factors x - r back together.
     Roots,
+    /// Followed what the equations say to every place where a solution can be, or counted the solutions of a differential
+    /// equation.
+    Whole,
     /// Evaluated again with exact rational numbers.
     Arithmetic,
     /// Multiplied back, and every factor is prime.
@@ -160,9 +170,26 @@ fn tidy(e: &Expr) -> Expr {
     Expr::apply(h.clone(), a)
 }
 
-/// Proves `e = 0` wherever `e` is defined.
+/// Proves `e = 0` wherever `e` is defined. `C[1]` stands for some whole number.
 pub fn zero(e: &Expr) -> Option<Proof> {
-    equal(e, &Expr::from(0))
+    let claim = eqn(e, &Expr::from(0));
+    equal(e, &Expr::from(0)).or_else(|| by_members(e, claim, &|e| equal(e, &Expr::from(0))))
+}
+/// `C[1]` is a multiple of m, or that and 1, or that and 2...: the proof for each of these is one for all whole numbers.
+fn by_members(e: &Expr, claim: Expr, prove: &dyn Fn(&Expr) -> Option<Proof>) -> Option<Proof> {
+    let c = Expr::call("C", vec![Expr::from(1)]);
+    if !small(e) || !e.contains(&c) {
+        return None;
+    }
+    let at = |m: i64, j: i64| e.subst_raw(&c, &Expr::call("Plus", vec![Expr::call("Times", vec![Expr::from(m), Expr::sym(norm::WHOLE)]), Expr::from(j)]));
+    let all = [2, 4, 6, 12].into_iter().find_map(|m| (0..m).map(|j| prove(&at(m, j))).collect::<Option<Vec<_>>>())?;
+    // A condition on the auxiliary number would mean nothing to a reader.
+    let all = Proof::all(all).filter(|p| !p.conditions().iter().any(|c| c.contains(&Expr::sym(norm::WHOLE))))?;
+    Some(Proof { claim, ..all })
+}
+/// `q` where `q` is known to hold: the claim is its own condition, which whoever uses the proof has to state.
+pub fn given(q: &Expr) -> Option<Proof> {
+    small(q).then(|| Proof::new(Kind::Trivial, q.clone(), vec![q.clone()]))
 }
 /// Proves `a = b` wherever both sides are defined. Lists are compared entry by entry.
 ///
@@ -256,15 +283,45 @@ pub fn roots(poly: &Expr, lead: &Expr, x: &Expr, roots: &[Expr]) -> Option<Proof
     }
     Some(Proof::new(Kind::Roots, eqn(poly, &all), given))
 }
+/// The statement that `list` holds every solution. `eqs` are to be 0 and `limits` are relations; `domain` is `Complexes`,
+/// `Reals`, `Rationals` or `Integers`. In a solution `C[1]` stands for some whole number, and a variable without a value is
+/// free. An empty list says that there are none.
+pub fn all_solutions_claim(eqs: &[Expr], limits: &[Expr], vars: &[Expr], list: &[Vec<(Expr, Expr)>], domain: &str) -> Expr {
+    let and = |v: Vec<Expr>| if v.len() == 1 { v.into_iter().next().unwrap() } else { Expr::call("And", v) };
+    let is = |x: &Expr| Expr::call("Element", vec![x.clone(), Expr::sym(domain)]);
+    let given = eqs.iter().map(|e| eqn(e, &Expr::from(0))).chain(limits.iter().cloned()).chain(vars.iter().map(is)).collect();
+    let one = |s: &Vec<(Expr, Expr)>| and(s.iter().map(|(x, v)| eqn(x, v)).collect());
+    Expr::call("Implies", vec![and(given), Expr::call("Or", list.iter().map(one).collect())])
+}
+/// Proves [`all_solutions_claim`]. It does not say that everything in the list is a solution. `given` is what the answer
+/// is said to need, such as `a != 0`; what of it was used is a condition of the proof.
+pub fn all_solutions(eqs: &[Expr], limits: &[Expr], vars: &[Expr], list: &[Vec<(Expr, Expr)>], domain: &str, given: &[Expr]) -> Option<Proof> {
+    let dom = match domain {
+        "Complexes" => norm::Domain::Complexes,
+        "Reals" => norm::Domain::Reals,
+        "Rationals" => norm::Domain::Rationals,
+        "Integers" => norm::Domain::Integers,
+        _ => return None,
+    };
+    let fine = |v: &[Expr]| v.len() < 60 && v.iter().all(small);
+    let values = list.iter().flatten().all(|(x, v)| vars.contains(x) && small(v));
+    if !fine(eqs) || eqs.is_empty() || !fine(limits) || !fine(given) || !values || list.len() > 200 || !vars.iter().all(names::variable) {
+        return None;
+    }
+    let used = norm::every_solution(&norm::Question { eqs, limits, vars, list: list.to_vec(), dom, given })?;
+    Some(Proof::new(Kind::Whole, all_solutions_claim(eqs, limits, vars, list, domain), used))
+}
 /// Proves that `e` is never zero where it is defined, so that `e = 0` has no real solution.
 pub fn never_zero(e: &Expr) -> Option<Proof> {
     if !small(e) {
         return None;
     }
-    match vanishing(e) {
-        (Zero::Never, given) => Some(Proof::new(Kind::Order, Expr::call("Unequal", vec![e.clone(), Expr::from(0)]), given)),
+    let claim = |e: &Expr| Expr::call("Unequal", vec![e.clone(), Expr::from(0)]);
+    let never = |e: &Expr| match vanishing(e) {
+        (Zero::Never, given) => Some(Proof::new(Kind::Order, claim(e), given)),
         _ => None,
-    }
+    };
+    never(e).or_else(|| by_members(e, claim(e), &never))
 }
 /// Decides how `a` and `b` compare at every real point where both are defined, if that is the
 /// same everywhere. Complex numbers have no order, so they give None unless they are equal.

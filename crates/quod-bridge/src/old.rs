@@ -156,7 +156,9 @@ pub fn confirm(e: &Expr, args: &[Expr], v: &Expr) -> Result<Option<(String, Vec<
     if verdict.is_contradicted() {
         return Err("A value was found, but an independent test disagrees with it, so it is not shown".into());
     }
-    if verdict.grade() != Grade::Proved {
+    // A proof about real numbers is none for "There are no solutions".
+    let less = out.words.as_deref() == Some("There are no real solutions");
+    if verdict.grade() != Grade::Proved || less {
         return Ok(None);
     }
     Ok(Some((verdict.reason.clone(), out.conditions.iter().chain(&verdict.conditions).cloned().collect())))

@@ -14,16 +14,16 @@
 | Antiderivative | differentiate with the checker's own rules, prove equal to the integrand |
 | Definite integral | the above, plus interval arithmetic showing continuity on the whole range |
 | Rewriting (factor, simplify, ...) | prove input and output equal |
-| Solutions | substitute each one; for polynomials, multiply the factors back to prove none is missing |
+| Solutions | substitute each one, and follow the equations to every place where a solution can be, to prove none is missing (`norm/whole.rs`) |
 | Finite sum | induction on the upper limit |
-| Differential equation | substitute the solution and its derivatives |
+| Differential equation | substitute the solution and its derivatives; for linear ones and for values at a point, count the solutions (`curves.rs`) |
 | Matrix inverse, determinant, eigenvalues | multiply back, permutation formula, characteristic polynomial |
 | Decimal digits | interval arithmetic that encloses the true value |
 | Integer factors | multiply back; deterministic primality test below 3.3 × 10²⁴ |
 
 **"Proved" can't be awarded by accident.** `quod-check` returns a `Proof` value that no other crate can create, and `verdict.rs` accepts nothing else for that grade. The one exception is a value that is exact by definition, such as a legal conversion factor. A proof that something equals itself earns no badge, and the conditions a proof needs are always shown.
 
-When the exact check doesn't succeed, a numerical one is tried, and success earns "checked". Limits, series and infinite sums only have numerical checks today.
+When the exact check doesn't succeed, a numerical one is tried, and success earns "checked". Limits, series and infinite sums only have numerical checks today. A grade covers the whole claim: where each solution is proved but not that there are no others, it is "checked" at most, and the sentence beside it says which part is certain.
 
 ### The checker
 

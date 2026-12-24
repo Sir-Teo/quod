@@ -17,14 +17,19 @@ pub enum Span {
     Function,
     /// The neighbourhood of a point, without the point.
     Near,
-    /// Real numbers, every one of which counts: the unknown of an equation.
+    /// Real numbers, every one of which counts.
     Line,
+    /// The same for the unknown of an equation: what a case needs of it is told with the case, because it says which
+    /// solutions there are and not whether there is an answer.
+    Unknown,
 }
 /// `value` where all of `when` holds.
 #[derive(Clone, Debug)]
 pub struct Case {
     pub value: Expr,
     pub when: Vec<Expr>,
+    /// What the value needs of the name besides, for `Span::Unknown`.
+    pub needs: Vec<Expr>,
 }
 /// Most cases that are told apart.
 const MOST: usize = 24;
@@ -167,7 +172,7 @@ impl Cx<'_> {
             // First without the range, which is only used if something about `x` has to be decided.
             let facts: Vec<Expr> = if known { given.iter().chain(&when).cloned().collect() } else { vec![] };
             let (v, p) = self.apart(&e, &facts)?;
-            let (mut split, mut open, mut mine) = (None, None, vec![]);
+            let (mut split, mut open, mut mine, mut needs) = (None, None, vec![], vec![]);
             // A call that the range may decide.
             let mut again = false;
             for c in p.whole().conds() {
@@ -186,7 +191,7 @@ impl Cx<'_> {
                     || c.why == Why::Default
                     || facts.contains(&c.pred)
                     || c.call.as_ref().is_some_and(|f| v.contains(f))
-                    || span != Span::Whole && span != Span::Line && points(&c.pred, x);
+                    || !matches!(span, Span::Whole | Span::Line | Span::Unknown) && points(&c.pred, x);
                 if dull {
                     again |= !given.is_empty() && !facts.contains(&c.pred) && c.why == Why::Undecided;
                     continue;
@@ -198,8 +203,12 @@ impl Cx<'_> {
                     }
                 }
                 match c.why {
+                    Why::Rewrite if span == Span::Unknown && c.call.is_none() => {
+                        needs.push(c.pred.clone());
+                        continue;
+                    }
                     Why::Undecided if !when.contains(&c.pred) => split = split.or(Some(c.pred.clone())),
-                    _ if matches!(span, Span::Near | Span::Line) => mine.push(c.clone()),
+                    _ if matches!(span, Span::Near | Span::Line | Span::Unknown) => mine.push(c.clone()),
                     _ => open = open.or(Some(c.pred.clone())),
                 }
             }
@@ -225,7 +234,7 @@ impl Cx<'_> {
                 let p = Prov::cond(c.pred.clone(), c.why);
                 st.used.join(&if let Some(f) = &c.call { p.open(f) } else { p });
             }
-            out.push(Case { value: v, when });
+            out.push(Case { value: v, when, needs });
         }
         Ok(Ok(out))
     }
@@ -306,6 +315,22 @@ impl Cx<'_> {
             Ok(cases) => Ok(self.value(&joined(cases))?),
             Err(why) => Err(format!("{why}. So this has no formula.")),
         })
+    }
+    /// The value of `e`, and what it needs of the unknowns `xs`: that is for the caller to say about each solution.
+    pub fn about(&mut self, e: &Expr, xs: &[Expr]) -> R<(Expr, Vec<Expr>)> {
+        let (v, p) = self.apart(e, &[])?;
+        let st = self.st_mut();
+        st.used.join(&p.unconditional());
+        let mut needs = vec![];
+        for c in p.whole().conds() {
+            if c.why == Why::Rewrite && c.call.is_none() && xs.iter().any(|x| c.pred.contains(x)) {
+                needs.push(c.pred.clone());
+                continue;
+            }
+            let p = Prov::cond(c.pred.clone(), c.why);
+            st.used.join(&if let Some(f) = &c.call { p.open(f) } else { p });
+        }
+        Ok((v, needs))
     }
     /// The value of `e` where `given` holds, and what it depends on, kept apart.
     fn apart(&mut self, e: &Expr, given: &[Expr]) -> R<(Expr, Prov)> {

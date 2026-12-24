@@ -3,6 +3,7 @@
 //! Everything that is no sum, product or whole power counts as a variable. Fractional powers do too, but the finest one is
 //! taken, so that `x` is the square of `Sqrt[x]` here, `E^(2 x)` that of `E^x`, and `I` a root of -1.
 use super::arith::{self, plus, power, split, times};
+use super::digits::nameless;
 use super::number::{C, N};
 use crate::registry::Out;
 use crate::{Cx, Kind, Stop};
@@ -575,6 +576,9 @@ pub(super) fn apart(cx: &mut Cx, e: &Expr, x: Option<&Expr>) -> Result<Expr, Sto
         cx.spend(0)?;
         return whole(cx);
     };
+    if k.write(cx, &det)?.is_int(0) {
+        return cx.refuse(Kind::Unsupported, "Some numbers in the denominator are equal though they are written differently. Simplify it first");
+    }
     let below = below.mul(&det);
     let mut out = vec![];
     let mut at = 0;
@@ -854,16 +858,18 @@ fn several(cx: &mut Cx, a: &[Expr]) -> P<(Kernels, Vec<Poly>)> {
     Ok(Some((k, v)))
 }
 /// The greatest common divisor of polynomials in all their names is that of polynomials in `x` as long as no value of a
-/// name that only one of them has, a parameter, gives them another root in common.
-fn generic(cx: &mut Cx, k: &Kernels, p: &Poly, q: &Poly, g: &Poly) -> Result<(), Stop> {
+/// name that only one of them has, a parameter, gives them another root in common. Roots and logarithms of numbers count as
+/// names there, and they do have one value: `false` if with it there is more in common.
+fn generic(cx: &mut Cx, k: &Kernels, p: &Poly, q: &Poly, g: &Poly) -> Result<bool, Stop> {
     if p.is_zero() || q.is_zero() {
-        return Ok(());
+        return Ok(true);
     }
-    if (0..k.of.len()).all(|x| (p.degree(x) > 0) == (q.degree(x) > 0)) {
-        return Ok(());
+    let number = |x: usize| nameless(&k.of[x].0) && nameless(&k.of[x].1);
+    if (0..k.of.len()).all(|x| (p.degree(x) > 0) == (q.degree(x) > 0) && !(number(x) && p.degree(x) > 0)) {
+        return Ok(true);
     }
     let (p, q) = (cx.afford(p.try_div(g))?, cx.afford(q.try_div(g))?);
-    for x in (0..k.of.len()).filter(|x| p.degree(*x) > 0 && q.degree(*x) > 0) {
+    for x in (0..k.of.len()).filter(|x| p.degree(*x) > 0 && q.degree(*x) > 0 && !number(*x)) {
         let name = k.of[x].0.clone();
         if k.only(&name) != Some(x) {
             continue;
@@ -872,9 +878,26 @@ fn generic(cx: &mut Cx, k: &Kernels, p: &Poly, q: &Poly, g: &Poly) -> Result<(),
         // A large one is only named.
         let small = p.degree(x) + q.degree(x) <= 12 && p.len() * q.len() <= 64;
         let r = if small { resultant(cx, &a, &b, &name)? } else { None };
+        if r.as_ref().is_some_and(|r| r.is_int(0)) {
+            return Ok(false);
+        }
         cx.need(Expr::fn2(sym::UNEQUAL, r.unwrap_or_else(|| Expr::call("Resultant", vec![a, b, name])), Expr::from(0)))?;
     }
-    Ok(())
+    Ok(true)
+}
+/// The greatest common divisor of polynomials in `x` whose coefficients are numbers, by dividing with a remainder again and
+/// again. Sums that are 0 are known to be, or the division asks for it.
+fn euclid(cx: &mut Cx, p: &Expr, q: &Expr, x: &Expr) -> Result<Expr, Stop> {
+    let (mut p, mut q) = (p.clone(), q.clone());
+    while q.contains(x) {
+        let r = divide(cx, &p, &q, x)?.1;
+        (p, q) = (q, r);
+    }
+    if !q.is_int(0) {
+        return Ok(Expr::from(1));
+    }
+    let lead = polynomial(cx, &p, x)?.pop().expect("p has x in it");
+    Ok(divide(cx, &p, &lead, x)?.0)
 }
 pub(super) fn gcd(cx: &mut Cx, a: &[Expr], lcm: bool) -> R {
     let Some((k, v)) = several(cx, a)? else { return Ok(Out::Same) };
@@ -886,7 +909,21 @@ pub(super) fn gcd(cx: &mut Cx, a: &[Expr], lcm: bool) -> R {
             None => p,
             Some(q) => {
                 let g = cx.afford(q.try_gcd(&p))?;
-                generic(cx, &k, &q, &p, &g)?;
+                if !generic(cx, &k, &q, &p, &g)? {
+                    let [x] = &Expr::list(a.to_vec()).variables()[..] else {
+                        return cx.refuse(Kind::Unsupported, "Some numbers here are equal though they are written differently. Simplify the polynomials first");
+                    };
+                    let mut g = a[0].clone();
+                    for e in &a[1..] {
+                        g = euclid(cx, &g, e, x)?;
+                    }
+                    if !lcm {
+                        return Ok(Out::Done(g));
+                    }
+                    let [p, q] = a else { return cx.refuse(Kind::Unsupported, "Take the polynomials two at a time here") };
+                    let rest = divide(cx, p, &g, x)?.0;
+                    return Ok(Out::Done(times(cx, &[rest, q.clone()])?));
+                }
                 let d = q.content();
                 let (n, m) = (Rat::new(c.num().gcd(d.num()), c.den().lcm(d.den())), Rat::new(c.num().lcm(d.num()), c.den().gcd(d.den())));
                 if !lcm {

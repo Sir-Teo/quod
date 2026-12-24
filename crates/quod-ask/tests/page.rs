@@ -81,6 +81,28 @@ fn cards_follow_the_answer() {
         assert_eq!(again.json(), a.page.json());
     });
 }
+/// The cards speak of the formula as typed: x^3/x has no value at 0, and so no root there.
+#[test]
+fn cards_know_what_is_missing() {
+    deep(|| {
+        for (q, has, not) in [
+            ("x^3/x", vec!["Hole at x = 0", "x != 0"], vec!["Root at x"]),
+            ("6x^2/(2x)", vec!["Hole at x = 0", "x != 0"], vec!["Root at x"]),
+            ("(x^2-1)/(x-1)", vec!["Hole at x = 1", "Root at x"], vec!["asymptote at x"]),
+            ("plot (x-1)/(x-1)", vec!["x != 1"], vec!["a mirror image"]),
+            ("plot sqrt(x)/sqrt(x)", vec!["Sqrt[x]/Sqrt[x]"], vec!["a mirror image"]),
+            ("Sqrt[1-x^2]", vec!["a mirror image"], vec![]),
+            ("Log[x^2]", vec!["a mirror image"], vec![]),
+            ("ArcSin[x]", vec!["half a turn"], vec![]),
+            ("plot (x^2-4)/(x^2-4)", vec!["a mirror image"], vec![]),
+        ] {
+            let mut en = session();
+            let page = open(q, &cx(), &mut en).finish(&mut en).json();
+            assert!(has.iter().all(|t| page.contains(t)), "{q} lacks one of {has:?}");
+            assert!(not.iter().all(|t| !page.contains(t)), "{q} has one of {not:?}");
+        }
+    });
+}
 /// A card that runs out of work is left out. The page stays valid and ends.
 #[test]
 fn small_budgets() {

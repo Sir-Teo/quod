@@ -5,7 +5,7 @@ use super::machine;
 use super::order::exact;
 use super::seq::*;
 use super::R;
-use crate::arithmetic::number::C;
+use crate::arithmetic::{digits::nameless, number::C};
 use crate::prov::{Basis::*, Val};
 use crate::registry::{f, Function, Out};
 use crate::{Cx, Kind, Stop};
@@ -44,6 +44,9 @@ pub(super) const FUNCTIONS: &[Function] = &[
         if let Some(m) = machine::given(cx, &a[0], "RowReduce")? {
             return machine::row_reduce(cx, &m);
         }
+        if let Some(m) = irrational(cx, &a[0], "RowReduce")? {
+            return Ok(Out::Done(Expr::list(by_hand(cx, m.rows, m.wide)?.0.into_iter().map(Expr::list).collect())));
+        }
         let Some((r, _)) = reduced(cx, &a[0], "RowReduce")? else { return Ok(Out::Same) };
         let last = Expr::int(r.last.clone());
         let mut out = vec![];
@@ -55,6 +58,19 @@ pub(super) const FUNCTIONS: &[Function] = &[
     f("NullSpace", "NullSpace[m] is a basis of the x with m . x == 0").args(1, 1).run(Exact, |cx, a| {
         if let Some(m) = machine::given(cx, &a[0], "NullSpace")? {
             return machine::null_space(cx, &m);
+        }
+        if let Some(m) = irrational(cx, &a[0], "NullSpace")? {
+            let (rows, pivots) = by_hand(cx, m.rows, m.wide)?;
+            let mut out = vec![];
+            for free in (0..m.wide).rev().filter(|j| !pivots.contains(j)) {
+                let mut x = vec![Expr::from(0); m.wide];
+                x[free] = Expr::from(1);
+                for (p, row) in pivots.iter().zip(&rows) {
+                    x[*p] = cx.value(&Expr::fn2(sym::TIMES, Expr::from(-1), row[free].clone()))?;
+                }
+                out.push(Expr::list(x));
+            }
+            return Ok(Out::Done(Expr::list(out)));
         }
         let Some((r, wide)) = reduced(cx, &a[0], "NullSpace")? else { return Ok(Out::Same) };
         let mut out = vec![];
@@ -80,6 +96,7 @@ pub(super) const FUNCTIONS: &[Function] = &[
         let Some(m) = matrix(cx, &a[0], "MatrixRank")? else { return Ok(Out::Same) };
         match m.integers(cx)? {
             Some((rows, _)) => Ok(Out::Done(Expr::from(eliminate(cx, rows, m.wide)?.pivots.len() as i64))),
+            None if m.numbers() => Ok(Out::Done(Expr::from(by_hand(cx, m.rows, m.wide)?.1.len() as i64))),
             None => names(cx, &a[0], "MatrixRank"),
         }
     }).examples(&[("MatrixRank[{{1,2},{2,4}}]", "1")]),
@@ -400,6 +417,53 @@ impl Rows {
         }
         Ok(Some((out, by)))
     }
+    /// Are there no names in it, and no decimals?
+    fn numbers(&self) -> bool {
+        self.rows.iter().flatten().all(|x| nameless(x) && x.flags() & (flag::INEXACT | flag::INFINITE) == 0)
+    }
+}
+/// The matrix `e`, if it is one of exact numbers and not all of them are fractions.
+fn irrational(cx: &Cx, e: &Expr, name: &str) -> Result<Option<Rows>, Stop> {
+    let m = matrix(cx, e, name)?;
+    Ok(m.filter(|m| m.numbers() && m.rows.iter().flatten().any(|x| x.as_rat().is_none())))
+}
+/// Elimination with numbers like `Sqrt[2]`. The rows with a pivot come first, and each pivot is 1 and alone in its column.
+/// A number is a pivot only if it is certain that it is not 0.
+fn by_hand(cx: &mut Cx, mut a: Vec<Vec<Expr>>, wide: usize) -> Result<(Vec<Vec<Expr>>, Vec<usize>), Stop> {
+    let mut pivots = vec![];
+    for c in 0..wide {
+        let r = pivots.len();
+        let mut at = None;
+        for i in r..a.len() {
+            if a[i][c].is_int(0) || at.is_some_and(|p: usize| a[p][c].leaves() <= a[i][c].leaves()) {
+                continue;
+            }
+            match cx.decide(&Expr::fn2(sym::UNEQUAL, a[i][c].clone(), Expr::from(0))) {
+                Some(true) => at = Some(i),
+                Some(false) => a[i][c] = Expr::from(0),
+                None => return cx.refuse(Kind::Unsupported, format!("It is not known whether {} is 0, and the answer depends on it", a[i][c].text(60).0)),
+            }
+        }
+        let Some(p) = at else { continue };
+        a.swap(p, r);
+        let over = Expr::fn2(sym::POWER, a[r][c].clone(), Expr::from(-1));
+        for x in &mut a[r] {
+            *x = shortest(cx, Expr::fn2(sym::TIMES, x.clone(), over.clone()))?;
+        }
+        let row = a[r].clone();
+        for (_, line) in a.iter_mut().enumerate().filter(|x| x.0 != r) {
+            let k = Expr::fn2(sym::TIMES, Expr::from(-1), std::mem::replace(&mut line[c], Expr::from(0)));
+            for j in (0..row.len()).filter(|j| *j != c && !row[*j].is_int(0)) {
+                line[j] = shortest(cx, Expr::fn2(sym::PLUS, line[j].clone(), Expr::fn2(sym::TIMES, k.clone(), row[j].clone())))?;
+            }
+        }
+        pivots.push(c);
+    }
+    Ok((a, pivots))
+}
+fn shortest(cx: &mut Cx, e: Expr) -> Result<Expr, Stop> {
+    let v = cx.value(&e)?;
+    if v.is_atom() || C::of(&v).is_some() { Ok(v) } else { cx.value(&Expr::call("Simplify", vec![v])) }
 }
 /// For matrices with names in them where a formula would need to know which elements are 0.
 fn names(cx: &Cx, e: &Expr, name: &str) -> R {
@@ -661,6 +725,23 @@ fn solve(cx: &mut Cx, m: &Rows, b: Option<(Rows, bool)>) -> R {
     }
     if both.rows.iter().flatten().any(|x| x.flags() & flag::INFINITE != 0) {
         return cx.refuse(Kind::Undefined, "A matrix with infinite elements cannot be solved");
+    }
+    if both.numbers() {
+        let (rows, pivots) = by_hand(cx, both.rows, m.wide)?;
+        if b.is_none() && pivots.len() < n {
+            return cx.refuse(Kind::Undefined, "The matrix is singular, so it has no inverse");
+        }
+        if let Some(x) = rows[pivots.len()..].iter().flat_map(|row| &row[m.wide..]).find(|x| !x.is_int(0)) {
+            return match cx.decide(&Expr::fn2(sym::UNEQUAL, x.clone(), Expr::from(0))) {
+                Some(true) => cx.refuse(Kind::Undefined, "These equations contradict each other, so there is no solution"),
+                _ => cx.refuse(Kind::Unsupported, format!("It is not known whether {} is 0, and the answer depends on it", x.text(60).0)),
+            };
+        }
+        let mut out = vec![vec![Expr::from(0); wide]; m.wide];
+        for (p, row) in pivots.iter().zip(&rows) {
+            out[*p] = row[m.wide..].to_vec();
+        }
+        return Ok(Out::Done(shape(out)));
     }
     square(cx, m, "Solving with names in the matrix")?;
     defined(cx, &both)?;

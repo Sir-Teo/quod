@@ -19,6 +19,8 @@ pub struct Plot {
     pub to: f64,
     /// label, samples (None where the function has no real value)
     pub curves: Vec<(String, Vec<Option<f64>>)>,
+    /// For each curve the single points that it lacks.
+    pub holes: Vec<Vec<(f64, f64)>>,
 }
 pub struct Related {
     pub title: String,
@@ -97,8 +99,30 @@ const SAMPLES: usize = 801;
 fn sample(e: &Expr, x: &Expr, a: f64, b: f64) -> Vec<Option<f64>> {
     (0..SAMPLES).map(|k| numeric::at(e, x, a + (b - a) * k as f64 / (SAMPLES - 1) as f64).filter(|v| v.is_finite())).collect()
 }
+/// Single points without a value that the curve passes through all the same, as at 1 in (x^2 - 1)/(x - 1).
+fn holes(e: &Expr, x: &Expr, a: f64, b: f64) -> Vec<(f64, f64)> {
+    let zeros = |c: &Expr| solve::solve(&Expr::call("Equal", c.args_of("Unequal")?.to_vec()), x);
+    let (at, stopped) = work::limited(100_000_000, || {
+        // Of a family, as for Tan[x] Cos[x], the members in view.
+        let c1 = Expr::call("C", vec![i(1)]);
+        let members = |r: Expr| if r.contains(&c1) { (-40..=40).map(|n| r.subst_raw(&c1, &i(n))).collect() } else { vec![r] };
+        conditions(&[e]).iter().filter_map(zeros).flat_map(|s| s.roots).flat_map(members).filter_map(|r| numeric::real(&r)).collect::<Vec<f64>>()
+    });
+    let mut out: Vec<(f64, f64)> = vec![];
+    for c in at.into_iter().filter(|c| stopped.is_none() && a <= *c && *c <= b) {
+        let h = (b - a) * 1e-3;
+        let side = |h: f64| numeric::at(e, x, c + h).filter(|v| v.is_finite());
+        let (Some(p), Some(q), Some(r), Some(s)) = (side(-h), side(h), side(-h / 2.0), side(h / 2.0)) else { continue };
+        // Close in, both sides come together: not so at a jump or a pole.
+        let size = 1.0 + p.abs() + q.abs();
+        if (r - s).abs() <= 0.7 * (p - q).abs() + 1e-9 * size && (r + s - p - q).abs() <= 0.1 * (p - q).abs() + 0.01 * size && !out.iter().any(|o| (o.0 - c).abs() < h) {
+            out.push((c, (4.0 * (r + s) - (p + q)) / 6.0));
+        }
+    }
+    out
+}
 pub fn plot_of(es: &[Expr], x: &Expr, a: f64, b: f64) -> Option<Plot> {
-    let mut curves = vec![];
+    let (mut curves, mut open) = (vec![], vec![]);
     for e in es {
         if e.variables().iter().any(|v| v != x) {
             continue;
@@ -106,9 +130,10 @@ pub fn plot_of(es: &[Expr], x: &Expr, a: f64, b: f64) -> Option<Plot> {
         let v = sample(e, x, a, b);
         if v.iter().flatten().count() >= SAMPLES / 20 {
             curves.push((e.to_string(), v));
+            open.push(holes(e, x, a, b));
         }
     }
-    if curves.is_empty() { None } else { Some(Plot { x: x.clone(), from: a, to: b, curves }) }
+    if curves.is_empty() { None } else { Some(Plot { x: x.clone(), from: a, to: b, curves, holes: open }) }
 }
 /// A window that shows the interesting part: roots if there are any, one or two periods for trig.
 pub fn window(e: &Expr, x: &Expr) -> (f64, f64) {

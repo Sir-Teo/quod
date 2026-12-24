@@ -452,6 +452,24 @@ pub(super) fn circular(cx: &mut Cx, h: Sym, a: &[Expr], f: &dyn Numeric) -> R {
         cx.needs(x, &x.args()[..1])?;
         return Ok(Out::Eval(v));
     }
+    // The angles of a triangle add up to Pi, and the like.
+    if digits::nameless(x) && x.leaves() <= 200 && x.any(&mut |t| t.head_sym().is_some_and(|h| h.name().starts_with("Arc"))) {
+        let zero = |g: &str| digits::vanishes(cx, &call(g, x.clone()));
+        let (up, down) = match h.name() {
+            "Sin" => ("Sin", ""),
+            "Cos" => ("Cos", ""),
+            "Tan" => ("Sin", "Cos"),
+            "Cot" => ("Cos", "Sin"),
+            "Sec" => ("", "Cos"),
+            _ => ("", "Sin"),
+        };
+        if !up.is_empty() && zero(up) {
+            return Ok(Out::Done(Expr::from(0)));
+        }
+        if !down.is_empty() && zero(down) {
+            return Ok(Out::Done(Expr::symbol(sym::COMPLEX_INFINITY)));
+        }
+    }
     Ok(Out::Same)
 }
 /// `I^k e` for k = -1, 0, 1.

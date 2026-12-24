@@ -197,6 +197,12 @@ pub fn plus(cx: &mut Cx, v: &[Expr]) -> Result<Expr, Stop> {
     if !wild.is_empty() {
         r.extend(wild);
         r.sort_by(cmp);
+    } else if r.iter().any(|e| C::of(e).is_none() && digits::nameless(e)) {
+        // The numbers among the terms may cancel though no two of them do.
+        let (of, rest): (Vec<Expr>, Vec<Expr>) = r.iter().cloned().partition(digits::nameless);
+        if (2..SUM).contains(&of.len()) && digits::vanishes(cx, &Expr::of(sym::PLUS, of)) {
+            r = rest;
+        }
     }
     let r = one_or(sym::PLUS, r, 0);
     remember(cx, &r);

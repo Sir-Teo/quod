@@ -449,8 +449,10 @@ fn order() {
     // Both shifted by i, and the difference is still real
     assert_eq!(cmp("I", "Pi+I"), None);
     assert_eq!(cmp("Sqrt[-2]", "1"), None);
-    // Equal to about 45 digits, and equal in disguise: neither may be called Less or Greater
-    assert_eq!(cmp("Sqrt[3+2Sqrt[2]]", "1+Sqrt[2]"), None);
+    // Equal in disguise: where it is not found out they may not be called Less or Greater
+    assert_eq!(cmp("Sqrt[3+2Sqrt[2]]", "1+Sqrt[2]"), Some(Ordering::Equal));
+    assert_eq!(cmp("4ArcTan[1/5]-ArcTan[1/239]", "Pi/4"), Some(Ordering::Equal));
+    assert_eq!(cmp("ArcSinh[1]", "Log[1+Sqrt[2]]"), None);
     let near = |v: &str, e: i64| check::enclosure(&p("Pi"), &Rat::parse(v).unwrap(), &Rat::from(10).pow(-e)).is_some();
     assert!(near("3.14159265358979323846", 20));
     assert!(!near("3.14159265358979323848", 20));
@@ -577,4 +579,57 @@ fn evidence() {
     assert_eq!(check::Proof::all(vec![q.clone(), t.clone()]).unwrap().kind(), Kind::Identity);
     assert!(check::Proof::all(vec![t.clone(), t]).unwrap().is_trivial());
     assert!(check::Proof::all(vec![]).is_none());
+}
+/// Numbers made of roots: equal ones however they are written, and close ones that differ.
+#[test]
+fn hidden_zeros() {
+    accept(&[
+        ("Sqrt[3+2Sqrt[2]]", "1+Sqrt[2]"),
+        ("Sqrt[5+2Sqrt[6]]", "Sqrt[2]+Sqrt[3]"),
+        ("(2+Sqrt[5])^(1/3)-(Sqrt[5]-2)^(1/3)", "1"),
+        ("Cos[Pi/5]", "(1+Sqrt[5])/4"),
+        ("Cos[2Pi/7]+Cos[4Pi/7]+Cos[6Pi/7]", "-1/2"),
+        ("x Sqrt[3+2Sqrt[2]]", "x+Sqrt[2] x"),
+        ("Sqrt[16-2Sqrt[29]+2Sqrt[55-10Sqrt[29]]]", "Sqrt[22+2Sqrt[5]]-Sqrt[11+2Sqrt[29]]+Sqrt[5]"),
+        ("Cos[ArcSin[3/5]]", "4/5"),
+        ("Sin[ArcCos[3/5]+ArcCos[4/5]]", "1"),
+        ("Cos[Pi-ArcCos[3/5]-ArcCos[4/5]]", "0"),
+        ("Sin[2ArcTan[x]]", "2x/(1+x^2)"),
+        ("Tan[ArcTan[5]/2]", "(Sqrt[26]-1)/5"),
+        ("ArcSin[1/2]", "Pi/6"),
+        ("ArcTan[-Sqrt[3]]", "-Pi/3"),
+        ("ArcCos[-Sqrt[2]/2]", "3Pi/4"),
+        ("Cos[ArcSin[2]]", "I Sqrt[3]"),
+    ]);
+    refuse(&[
+        ("Sqrt[3+2Sqrt[2]]", "1+Sqrt[2]+10^-300"),
+        ("Sqrt[10^400+1]", "10^200"),
+        ("Sqrt[10^40+1]+Sqrt[10^40+3]", "2Sqrt[10^40+2]"),
+        ("Cos[Pi/5]", "(1+Sqrt[5])/4+10^-90"),
+        ("Pi", "2143^(1/4)/22^(1/4)"),
+        ("ArcSin[Sin[x]]", "x"),
+        ("Sin[ArcTan[x]/2]", "Sin[ArcTan[x]]/2"),
+        ("ArcSin[Sin[3]]", "3"),
+        ("Cos[ArcSin[x]]", "-Sqrt[1-x^2]"),
+    ]);
+}
+#[test]
+fn powers_with_logarithms_above() {
+    let same = |a: &str, b: &str| check::prove_equal(&p(a), &p(b));
+    for (a, b) in [
+        ("3^(Log[2]/Log[3/2])", "2^(1+Log[2]/Log[3/2])"),
+        ("4 4^(2Log[2]/Log[5/4])-5^(2Log[2]/Log[5/4])", "0"),
+        ("3^(100Log[2]/Log[3])", "2^100"),
+    ] {
+        assert!(same(a, b), "{a} = {b}");
+    }
+    for (a, b) in [
+        ("4 4^(2Log[2]/Log[5/4])+5^(2Log[2]/Log[5/4])", "0"),
+        ("-3^(Log[2]/Log[3/2])", "2^(1+Log[2]/Log[3/2])"),
+        ("3^(Log[2]/Log[3/2])", "2^(2+Log[2]/Log[3/2])"),
+        ("2^I", "2^(-I)"),
+        ("(-1)^(1/3)", "1"),
+    ] {
+        assert!(!same(a, b), "{a} is not {b}");
+    }
 }
