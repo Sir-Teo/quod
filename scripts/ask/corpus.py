@@ -538,6 +538,9 @@ H('3 cups of flour in grams', '375 g')
 H('how many calories in an apple', '95 kcal')
 H('calories in a banana', '105 kcal')
 H('how much protein is in an egg', '6.28 g')
+N('ideal gas volume of 2 mol at 25 C and 1 atm', 2 * mp.mpf('8.31446261815324') * mp.mpf('298.15') / 101325 * 1000, 'L')
+H('energy needed to heat 2 kg of water from 20 C to 80 C', '502 kJ')
+H('heat needed to raise 2 kg of water by 60 C', '502 kJ')
 
 
 begin('geometry', 'Coordinates and angles.')
@@ -1083,7 +1086,6 @@ H('electric field 1 m from a 1 microcoulomb charge', '8987.6')
 part('chemistry')
 _h = (-mp.mpf('1.8e-5') + mp.sqrt(mp.mpf('1.8e-5')**2 + 4 * mp.mpf('1.8e-5') / 10)) / 2
 H('pH of 0.1 M acetic acid', mp.nstr(-mp.log10(_h), 3))
-N('ideal gas volume of 2 mol at 25 C and 1 atm', 2 * mp.mpf('8.31446261815324') * mp.mpf('298.15') / 101325 * 1000, 'L')
 H('grams of water from burning 10 g of hydrogen', '89.3')
 N('dilute 12 M HCl to 500 mL of 1 M, how much stock', Q(500, 12), 'mL')
 H('boiling point of ethanol', '78 °C')
@@ -1231,8 +1233,6 @@ H('use bisection to find root of x^2 - 3 between 1 and 2', '1.731934 between 1.7
 no('bisection method for 1/x on [-1, 2]')
 T('capacitance 10 uF at 12 V stored energy', '720 μJ')
 T('force on a 2 C charge in a field of 300 N/C', '600 N')
-H('energy needed to heat 2 kg of water from 20 C to 80 C', '502 kJ')
-H('heat needed to raise 2 kg of water by 60 C', '502 kJ')
 T('[x**2 for x in range(5)]', '[0, 1, 4, 9, 16]')
 
 part('found at a gate')
