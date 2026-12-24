@@ -11,7 +11,8 @@ Solve[x^2==4,x,Integers]	?roots	{2,-2}
 Solve[Tanh[x]==1,x]	?text	There are no real solutions
 Solve[Cos[x]==1-x^2/2,x]	?roots	{0}
 solve sin x = x	?roots	{0}
-Solve[Sqrt[x]==a,x]	declines
+# where a >= 0, which the answer has to say: quod-bridge/tests/solutions.tsv
+Solve[Sqrt[x]==a,x]	text	{{x -> a^2}}
 Solve[{1/x+1/y==1,x+y==0},{x,y}]	text	There are no solutions || {}
 solve x^2 - 5x + 6 = 0	roots	{2,3}
 # Identities and equations that can never hold
@@ -61,7 +62,7 @@ Length[Solve[x^3==1,x]]	value	3
 Solve[{x^2==1,x>0},x]	?roots	{1}
 NSolve[x^3-3x+1==0,x,Reals]	?roots	{2 Cos[2Pi/9],2 Cos[4Pi/9],2 Cos[8Pi/9]}
 # Parameters: right only under a condition
-Solve[Abs[x]==a,x]	declines
+Solve[Abs[x]==a,x]	?text	{{x -> a}, {x -> -a}}
 Solve[E^x==a,x,Reals]	?roots	{Log[a]}
 Solve[2x==a,x,Integers]	?roots	{a/2}
 Solve[x^2==a,x]	?roots	{Sqrt[a],-Sqrt[a]}

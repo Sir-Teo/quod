@@ -1,6 +1,6 @@
 //! Which claim of the checker establishes which answer. Each function says what must have been proved for the value to be
 //! the value of the call, builds it from the arguments and looks for it in the claim. Nothing here trusts a caller.
-use quod_engine::verify::{conj, difference, family, goals, no_others, ode_goal, put_raw, relation};
+use quod_engine::verify::{conj, difference, family, goals, not_negative, no_others, ode_goal, put_raw, relation};
 use quod_engine::{arith::canon, solve};
 use quod_expr::{sym, Expr, Node};
 
@@ -49,7 +49,7 @@ pub fn whole(a: &[Expr], v: &Expr, claim: &Expr) -> Option<bool> {
 /// by name, no real ones, which the answer then has to say. If there are none at all it is enough that the two sides never meet.
 pub fn solutions(a: &[Expr], v: &Expr, claim: &Expr) -> bool {
     let have = parts(claim);
-    let eqs = conj(&a[0]);
+    let eqs: Vec<Expr> = conj(&a[0]).into_iter().filter(|q| !q.is(sym::TRUE)).collect();
     let whole = whole(a, v, claim).is_some();
     if v.is_list() && v.is_empty() {
         if whole {
@@ -70,9 +70,13 @@ pub fn solutions(a: &[Expr], v: &Expr, claim: &Expr) -> bool {
             return eqs.iter().all(|q| have.contains(&eq(&difference(q), &Expr::from(0))));
         }
         t.is_list() && t.args().iter().all(|r| r.args_if(sym::RULE).is_some()) && eqs.iter().all(|q| {
-            if relation(q) { ordered(&have, &put_raw(q, t.args())) } else { goals(q, t.args()).iter().any(|g| proved(&have, g)) }
+            if relation(q) { ordered(&have, &put_raw(q, t.args())) } else { goals(q, t.args()).iter().any(|g| proved(&have, g)) || under(&have, &put_raw(&difference(q), t.args())) }
         })
     })
+}
+/// Is this 0 because a parameter is not negative, and is that a part of what was proved?
+fn under(have: &[Expr], g: &Expr) -> bool {
+    not_negative(g, have, &mut vec![]).is_some_and(|all| all.iter().all(|g| have.contains(&eq(g, &Expr::from(0)))))
 }
 fn numerator(e: &Expr) -> Option<Expr> {
     Some(quod_engine::simplify::numden(e).0)

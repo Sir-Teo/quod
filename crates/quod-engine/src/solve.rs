@@ -396,15 +396,17 @@ fn excluded(e: &Expr, x: &Expr, c: &Expr) -> Option<String> {
     }
     let n = numden(&at).0;
     let same = n.is_int(0) || !n.contains(x) && quod_check::prove_zero(&n);
+    // Not where the two sides have no value.
+    let every = if denominators(e).iter().any(|d| d.contains(x)) { format!("every {x} for which both sides have a value") } else { format!("every {x}") };
     let n = if same || n.contains(x) || n.variables().is_empty() { n } else { split_coef(&factor(&n)).1.base_exp().0 };
     Some(if same {
-        format!("If {p} == {v}, every {x} is a solution.")
+        format!("If {p} == {v}, {every} is a solution.")
     } else if n.contains(x) {
         format!("If {p} == {v}, the equation becomes {n} == 0.")
     } else if n.variables().is_empty() {
         format!("If {p} == {v}, there is no solution.")
     } else {
-        format!("If {p} == {v}, there is no solution unless {n} == 0, and then every {x} is one.")
+        format!("If {p} == {v}, there is no solution unless {n} == 0, and then {every} is one.")
     })
 }
 /// Drop roots at which a denominator vanishes, and record when that depends on a parameter.

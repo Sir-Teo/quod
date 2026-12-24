@@ -399,7 +399,10 @@ fn solutions(h: &str, typed: &Expr, e: &Expr, rest: &[Expr], r: &Expr, out: &mut
     out.conditions.extend(sol.conditions.iter().cloned());
     out.notes.extend(sol.notes);
     // The question as typed, where it has the same shape as the evaluated one
-    let eqs = if e.is_sym("True") || e.is_sym("False") || conj(typed).len() == conj(e).len() { conj(typed) } else { conj(e) };
+    let mut eqs = if e.is_sym("True") || e.is_sym("False") || conj(typed).len() == conj(e).len() { conj(typed) } else { conj(e) };
+    if eqs.len() > 1 {
+        eqs.retain(|q| !q.is_sym("True"));
+    }
     let raw: Vec<Expr> = eqs.iter().filter(|q| !relation(q)).map(difference).collect();
     let res: Vec<Expr> = raw.iter().map(canon).collect();
     if sol.everywhere || r.is_sym("True") {
@@ -474,7 +477,7 @@ fn solutions(h: &str, typed: &Expr, e: &Expr, rest: &[Expr], r: &Expr, out: &mut
     let mut proofs = vec![];
     for t in r.args() {
         for q in &eqs {
-            let one = if relation(q) { related(q, t.args(), &sol.conditions) } else { satisfies(q, t.args(), out) };
+            let one = if relation(q) { related(q, t.args(), &sol.conditions) } else { satisfies(q, t.args(), out).or_else(|| satisfies_under(q, t.args(), &sol.conditions)) };
             match one {
                 Some(p) => proofs.push(p),
                 None => {
@@ -557,6 +560,26 @@ fn satisfies(q: &Expr, rules: &[Expr], out: &mut Answer) -> Option<Proof> {
         }
     }
     Some(p)
+}
+/// The same where a parameter is not negative, as `Sqrt[a^2] == a` for `a >= 0`.
+fn satisfies_under(q: &Expr, rules: &[Expr], conditions: &[Expr]) -> Option<Proof> {
+    let mut given = vec![];
+    let all = not_negative(&put_raw(&difference(q), rules), conditions, &mut given)?;
+    Proof::all(all.iter().map(check::zero).chain(given.iter().map(check::given)).collect::<Option<_>>()?)
+}
+/// `e` with 0 and with `E^p` for each `p` that is said to be at least 0: together all such `p`. None if nothing is said.
+pub fn not_negative(e: &Expr, conditions: &[Expr], used: &mut Vec<Expr>) -> Option<Vec<Expr>> {
+    for c in conditions {
+        if matches!(c.head_name(), Some("GreaterEqual" | "Greater")) && c.args().len() == 2 && c.args()[1].is_int(0) && c.args()[0].as_sym().is_some() && e.contains(&c.args()[0]) {
+            used.push(c.clone());
+        }
+    }
+    (1..=3).contains(&used.len()).then(|| {
+        used.iter().map(|c| &c.args()[0]).fold(vec![e.clone()], |all, p| {
+            let e_to = Expr::call("Power", vec![s("E"), p.clone()]);
+            all.iter().flat_map(|e| [e.subst_raw(p, &i(0)), e.subst_raw(p, &e_to)]).collect()
+        })
+    })
 }
 /// The remainder of a series must shrink faster than the last power that was kept.
 fn expansion(f0: &Expr, x: &Expr, p: &Expr, degree: &Expr, r: &Expr, out: &mut Answer) -> Verdict {
