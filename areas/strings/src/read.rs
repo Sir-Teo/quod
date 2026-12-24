@@ -25,9 +25,14 @@ pub fn long_word(t: &str) -> Option<Expr> {
     let word = |w: &&str| one(w) && w.chars().count() > 4 && !UNITS.contains(&w.to_lowercase().trim_end_matches('s'));
     quoted(t).map(Expr::str).or_else(|| Some(t.trim()).filter(word).map(Expr::str))
 }
-/// Any text, where the answer shows how it was taken: "reverse hello world". No formulas, lists or numbers.
+/// Any text, where the answer shows how it was taken: "reverse hello world". No formulas, lists or numbers, and nothing
+/// that goes on with the question, such as "reverse the order of".
 pub fn free(t: &str) -> Option<Expr> {
     let t = t.trim();
+    let first = t.split(' ').next().unwrap_or("").to_lowercase();
+    if quoted(t).is_none() && (t.contains(|c: char| c.is_ascii_digit()) || matches!(first.as_str(), "of" | "order" | "words" | "letters" | "digits" | "list" | "sort" | "every" | "all" | "each")) {
+        return None;
+    }
     quoted(t).map(Expr::str).or_else(|| (t.chars().any(char::is_alphabetic) && !t.contains(['{', '}', '[', ']', '=', '"', '\u{201c}', '\u{201d}', '^']) && !NOT.contains(&t.to_lowercase().as_str()) && !["a ", "the ", "this ", "my "].iter().any(|p| t.to_lowercase().starts_with(p))).then(|| Expr::str(t)))
 }
 /// A text in quotes. Without them it is kept as a list of one text, so that the answer can say what is missing.
@@ -72,7 +77,8 @@ pub fn items(t: &str) -> Option<Expr> {
     }
     let t = t.replace(", and ", ", ").replace(" and ", ", ");
     let v: Vec<Expr> = t.split(',').map(|w| quoted(w).unwrap_or(w.trim())).filter(|w| !w.is_empty()).map(Expr::str).collect();
-    (v.len() > 1).then(|| Expr::list(v))
+    let word = |e: &Expr| e.as_str().is_some_and(|t| t.contains(char::is_alphabetic) && !t.ends_with(" in") && !["sort ", "put ", "order ", "arrange ", "alphabetize "].iter().any(|p| t.to_lowercase().starts_with(p)));
+    (v.len() > 1 && v.iter().all(word)).then(|| Expr::list(v))
 }
 pub fn is_items(e: &Expr) -> bool {
     e.is_list() && !e.is_empty() && e.args().iter().all(|x| x.as_str().is_some())

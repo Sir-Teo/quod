@@ -119,7 +119,8 @@ mod tests {
             g ^= g >> 7;
             g ^= g << 17;
             let r = Rat::new(Int::from(g as i64 >> (g % 50)), Int::from((g >> 20) as i64 % 100_000 + 1)) * Rat::from(2).pow(i % 2000 - 1100);
-            let x = r.to_f64();
+            // The library gives +0 for what is too small, and IEEE 754 keeps the sign
+            let x = if r.is_neg() { -r.abs().to_f64() } else { r.to_f64() };
             assert_eq!(nearest(&r, (11, 52)).0, Int::from(x.to_bits()), "{r}");
             // From the 64 bits, so that nothing is rounded twice
             let x = Rat::from_f64(x).map_or(r, |r| r);

@@ -11,6 +11,9 @@ pub fn reverse(cx: &mut Cx, a: &[Expr]) -> R {
     }
     text(v.into_iter().rev().collect::<String>())
 }
+pub fn words_reversed(_: &mut Cx, a: &[Expr]) -> R {
+    text(str(&a[0]).split_whitespace().rev().collect::<Vec<_>>().join(" "))
+}
 pub fn upper(_: &mut Cx, a: &[Expr]) -> R {
     text(str(&a[0]).to_uppercase())
 }
@@ -189,7 +192,7 @@ fn remark(cx: &mut Cx, e: &Expr) {
     match str(e).to_lowercase().as_str() {
         "latin" => cx.note("This is the Latin alphabet of today. The Romans of the classical time had 23 letters, without j, u and w"),
         "german" => cx.note("The letters \u{e4}, \u{f6}, \u{fc} and \u{df} are used as well and are not counted as places of the alphabet"),
-        "french" | "portuguese" => cx.note("Letters with accents are used as well and are not counted as places of the alphabet"),
+        "french" | "portuguese" => cx.note("Letters with accents, and \u{e6} and \u{153} in French, are used as well and are not counted as places of the alphabet"),
         "italian" => cx.note("The letters j, k, w, x and y stand only in words from other languages"),
         "greek" => cx.note("At the end of a word sigma is written \u{3c2}"),
         "hebrew" => cx.note("Five letters have another form at the end of a word"),
