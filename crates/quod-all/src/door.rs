@@ -485,7 +485,14 @@ fn solutions(s: &System, v: &Expr) -> Option<Vec<Piece>> {
         let again = (1..v.len()).any(|k| v[..k].iter().any(|p| p.0 == v[k].0));
         return Some(if again { v.iter().map(|p| Piece::from(p.1.clone())).collect() } else { vec![line(&v)] });
     }
-    v.args_of("List").filter(|v| !v.is_empty())?.iter().map(|e| all(e, "Rule").map(|v| line(&v))).collect()
+    let each = v.args_of("List").filter(|v| !v.is_empty())?;
+    each.iter().map(|e| all(e, "Rule").map(|v| line(&v))).collect::<Option<_>>().or_else(|| each.iter().map(solved).collect())
+}
+/// {y[x] -> 3 E^x}: a solution of a differential equation, written as mathematics.
+fn solved(e: &Expr) -> Option<Piece> {
+    let of = |r: &Expr| r.args_of("Rule").filter(|r| r.len() == 2 && matches!(r[0].args(), [x] if x.as_sym().is_some()) && r[0].head().as_sym().is_some()).map(|r| (format!("{} = {}", r[0], r[1]), Expr::call("Equal", r.to_vec())));
+    let (text, mut math): (Vec<String>, Vec<Expr>) = e.args_of("List").filter(|e| !e.is_empty())?.iter().map(of).collect::<Option<Vec<_>>>()?.into_iter().unzip();
+    Some(Piece { text: text.join(", "), math: Some(if math.len() == 1 { math.remove(0) } else { Expr::list(math) }) })
 }
 /// `10 Pi ≈ 31.4159`, and only the decimal where the exact form is long. For the lines beside an answer.
 fn beside(s: &System, v: &Expr) -> Piece {

@@ -383,28 +383,7 @@ fn decay(t: &str) -> Option<Result<Found, String>> {
         Some(Ok(p))
     })
 }
-/// pH of strong acids and bases, which give away all their hydrogen
-fn acidity(t: &str) -> Option<Found> {
-    try_fit(t, &["(what|find) (is) (the) ph of (a) * m|mol/l|mol/L|molar (solution) (of) hcl|hno3|hbr|hi|hclo4|naoh|koh|lioh"], |c| {
-        let v = undecimal(&constant(c[0])?);
-        let name = t.trim_end_matches('?').rsplit(' ').next()?.to_string();
-        let base = name.to_lowercase().ends_with("oh");
-        // Water itself adds to weaker solutions, and strong ones do not follow the simple formula
-        if !quod_engine::numeric::real(&v).is_some_and(|v| (1e-6..=1.0).contains(&v)) {
-            return None;
-        }
-        let p = neat(&quod_engine::arith::neg(&Expr::call("Log", vec![Expr::from(10i64), v.clone()])));
-        let ph = if base { neat(&quod_engine::arith::sub(&Expr::from(14i64), &p)) } else { p.clone() };
-        let d = quod_engine::numeric::real(&ph)?;
-        let mut f = Found::new("chemistry", format!("pH of a solution of {} mol/L {name}", c[0])).answer("pH", vec![format!("{:.2}", d).into()], Grade::DERIVED, "The definition of pH, for an acid or base that is completely split up").value(&ph);
-        f = f.as_usual(format!("{name} is a strong {}, so it is taken to be completely split up", if base { "base" } else { "acid" })).as_usual("The solution is at 25 °C and ideal");
-        Some(f.steps(vec![if base { Step::new("pOH is minus the logarithm of the concentration, and pH + pOH = 14", format!("14 - {p} = {ph}")) } else { Step::new("Minus the logarithm of the concentration", format!("-log10({}) = {ph}", c[0])) }]))
-    })
-}
 pub fn read(t: &str) -> Reply {
-    if let Some(f) = acidity(t) {
-        return Some(Ok(f));
-    }
     if t.to_lowercase().contains("half") || t.contains("left after") || t.contains("remain") || t.contains(" dating") {
         if let Some(r) = decay(t) {
             return Some(r);

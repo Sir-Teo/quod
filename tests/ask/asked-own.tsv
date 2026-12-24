@@ -18,8 +18,8 @@ i cycled 36 km in 1 hour 30 minutes what was my average speed	text	24 km/h
 what is the biggest prime	declines	
 # --- expert
 taylor polynomial of cos x of degree 6	has	1 - x^2/2 + x^4/24 - x^6/720
-x^2 y'' + x y' - y = 0	text	y(x) = C1 x + C2/x
-x^2 y'' - 2y = 0	text	y(x) = C1 x^2 + C2/x
+x^2 y'' + x y' - y = 0	text	y(x) = C1 x + C2/x || y[x] = C[2]*x + C[1]/x
+x^2 y'' - 2y = 0	text	y(x) = C1 x^2 + C2/x || y[x] = C[2]*x^2 + C[1]/x
 rank and nullity of [[1,2,3],[2,4,6],[1,0,1]]	has	rank = 2; nullity = 1
 complex roots of z^4 + 4 = 0	roots	{1 + I, 1 - I, -1 + I, -1 - I}
 beta(2, 3)	value	1/12

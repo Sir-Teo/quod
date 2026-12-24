@@ -66,9 +66,9 @@ impl Decoder {
     }
 }
 
-/// The tables by number: constants, elements, substances, planets, countries, cities, and the latest figures of countries.
+/// The tables by number: constants, elements, planets, countries, cities, and the latest figures of countries.
 pub(crate) fn text(k: usize) -> String {
-    let (b, len) = match k { 5 => section(CITIES.bytes(), 0), 6 => section(FACTS, 5), _ => section(FACTS, k) };
+    let (b, len) = match k { 4 => section(CITIES.bytes(), 0), 5 => section(FACTS, 4), _ => section(FACTS, k) };
     // The file is part of the program, and a test compares it with the tables
     inflate(b, len).ok().and_then(|t| String::from_utf8(t).ok()).unwrap_or_default()
 }
@@ -180,7 +180,7 @@ mod tests {
 
     #[test]
     fn text_sections_equal_the_tables() {
-        for (k, n) in ["constants", "elements", "substances", "planets", "countries", "cities"].iter().enumerate() {
+        for (k, n) in ["constants", "elements", "planets", "countries", "cities"].iter().enumerate() {
             let t = Instant::now();
             let got = text(k);
             println!("{n}: {:?}", t.elapsed());

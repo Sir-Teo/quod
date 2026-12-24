@@ -441,7 +441,7 @@ fn things(key: &str, words: &str, original: &str) -> Result<Vec<Thing>, String> 
         let gas = if matches!(key, "density" | "mp" | "bp" | "state") { n.strip_suffix(" gas") } else { None };
         let e = names::element(gas.unwrap_or(words), original, true);
         // "co" and "hf" may be cobalt and hafnium or carbon monoxide and hydrogen fluoride
-        if let Some(e) = e.filter(|e| supports(key, 'x') && e.symbol != original && !chem::is_element_name(e, original) && e.symbol.eq_ignore_ascii_case(original)) {
+        if let Some(e) = e.filter(|e| supports(key, 'x') && e.symbol != original && !chem::is_element_name(e.name, original) && e.symbol.eq_ignore_ascii_case(original)) {
             let (f, _) = chem::resolve(original)?;
             if f.atoms.len() == 1 {
                 v.push(Thing::Element(e));
@@ -519,7 +519,7 @@ fn suggestions(key: &str, words: &str) -> Vec<String> {
 /// "carbon-14", "iron-56": an isotope, when the first part is an element.
 fn isotope(s: &str) -> Option<String> {
     let (n, a) = s.rsplit_once(['-', ' '])?;
-    let e = elements().iter().find(|e| chem::is_element_name(e, n) || e.symbol == n)?;
+    let e = elements().iter().find(|e| chem::is_element_name(e.name, n) || e.symbol == n)?;
     let ok = a.len() < 4 && a.parse::<u32>().is_ok_and(|a| a >= e.z as u32);
     ok.then(|| format!("{}-{a} is an isotope. The tables here have elements as they are found, the normal mixture of isotopes: ask for {} alone.", e.name, e.name))
 }
@@ -1569,7 +1569,7 @@ fn amount(t: &str) -> Option<Result<FactAnswer, String>> {
     if name.is_empty() {
         return None;
     }
-    if let Some(e) = elements().iter().find(|e| chem::is_element_name(e, &name) && chem::DIATOMIC.contains(&e.z)) {
+    if let Some(e) = elements().iter().find(|e| chem::is_element_name(e.name, &name) && chem::DIATOMIC.contains(&e.z)) {
         return Some(Err(format!("Do you mean single {} atoms ({}) or the usual molecules ({}2)? Write the formula.", e.name, e.symbol, e.symbol)));
     }
     let (f, note) = match chem::resolve(&name) {

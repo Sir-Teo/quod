@@ -1,0 +1,30 @@
+solve y' = 2y, y(0) = 3	SolveODE[{{Derivative[1][y][x] == 2*y[x], y[0] == 3}, y, x}]	
+general solution of y'' - 3y' + 2y = 0	SolveODE[{{Derivative[2][y][x] - 3*Derivative[1][y][x] + 2*y[x] == 0}, y, x}]	Some of them
+solve dy/dx = 2x	SolveODE[{{Derivative[1][y][x] == 2*x}, y, x}]	Some of them
+differential equation y' = x + y, y(0) = 1	SolveODE[{{Derivative[1][y][x] == x + y[x], y[0] == 1}, y, x}]	
+bernoulli equation y' + y = y^2	SolveODE[{{Derivative[1][y][x] + y[x] == y[x]^2}, y, x}]	Some of them
+solve y' + y = x y^3	SolveODE[{{Derivative[1][y][x] + y[x] == x*y[x]^3}, y, x}]	Some of them
+solve y'' + 4y = 0, y(0) = 0, y(pi) = 1	SolveODE[{{Derivative[2][y][x] + 4*y[x] == 0, y[0] == 0, y[Pi] == 1}, y, x}]	
+solve the system x' = y, y' = -x, x(0) = 1, y(0) = 0	SolveODESystem[{{Derivative[1][x][t] == y[t], Derivative[1][y][t] == -x[t], x[0] == 1, y[0] == 0}, {x, y}, t}]	
+is y = e^(2x) a solution of y'' - 4y = 0	CheckODESolution[y == E^(2*x), {{Derivative[2][y][x] - 4*y[x] == 0}, y, x}]	
+does y = x^2 satisfy y' = 2y	CheckODESolution[y == x^2, {{Derivative[1][y][x] == 2*y[x]}, y, x}]	
+verify that y = sin(x) is a solution of y'' + y = 0	CheckODESolution[y == Sin[x], {{Derivative[2][y][x] + y[x] == 0}, y, x}]	
+what type of differential equation is y' + y = y^2	ODEType[{{Derivative[1][y][x] + y[x] == y[x]^2}, y, x}]	
+order of y''' + x y' = 0	ODEType[{{x*Derivative[1][y][x] + Derivative[3][y][x] == 0}, y, x}]	
+is y' = x y separable	IsODEType[{{Derivative[1][y][x] == x*y[x]}, y, x}, "separable"]	
+is y' = y^2 linear	IsODEType[{{Derivative[1][y][x] == y[x]^2}, y, x}, "linear"]	
+is y'' + y = x homogeneous	IsODEType[{{Derivative[2][y][x] + y[x] == x}, y, x}, "homogeneous"]	
+characteristic equation of y'' - 5y' + 6y = 0	CharacteristicEquation[{{Derivative[2][y][x] - 5*Derivative[1][y][x] + 6*y[x] == 0}, y, x}]	
+integrating factor for y' + 2y/x = x	IntegratingFactor[{{Derivative[1][y][x] + 2*y[x]/x == x}, y, x}]	
+integrating factor of y' - 3y = 0	IntegratingFactor[{{Derivative[1][y][x] - 3*y[x] == 0}, y, x}]	
+where does y' = y^2, y(0) = 1 blow up	ODEInterval[{{Derivative[1][y][x] == y[x]^2, y[0] == 1}, y, x}]	
+interval of existence of y' = 1 + y^2, y(0) = 0	ODEInterval[{{Derivative[1][y][x] == y[x]^2 + 1, y[0] == 0}, y, x}]	As a decimal
+equilibrium solutions of y' = y(1 - y)	EquilibriumSolutions[{{Derivative[1][y][x] == (1 - y[x])*y[x]}, y, x}]	
+steady states of y' = y^2 - 4	DFixedPoints[{{Derivative[1][y][x] == y[x]^2 - 4}, y, x}]	
+equilibrium points of x' = y, y' = -x	DFixedPoints[{{Derivative[1][x][t] == y[t], Derivative[1][y][t] == -x[t]}, {x, y}, t}]	
+fixed points of x' = x(1 - y), y' = y(x - 1)	DFixedPoints[{{Derivative[1][x][t] == (1 - y[t])*x[t], Derivative[1][y][t] == (x[t] - 1)*y[t]}, {x, y}, t}]	
+power series solution of y' = y, y(0) = 1	PowerSeriesSolution[{{Derivative[1][y][x] == y[x], y[0] == 1}, y, x}, 6]	
+series solution of y'' = x y, y(0) = 1, y'(0) = 0	PowerSeriesSolution[{{Derivative[2][y][x] == x*y[x], y[0] == 1, Derivative[1][y][0] == 0}, y, x}, 6]	
+find y(2) if y' = 2y, y(0) = 3	ODEValue[{{Derivative[1][y][x] == 2*y[x], y[0] == 3}, y, x}, 2]	As a decimal
+y' = x^2 + y^2, y(0) = 0, value at 1	ODEValue[{{Derivative[1][y][x] == x^2 + y[x]^2, y[0] == 0}, y, x}, 1]	
+euler's method for y' = y, y(0) = 1, h = 0.1, find y(0.5)	EulerSteps[{{Derivative[1][y][x] == y[x], y[0] == 1}, y, x}, 1/10, 1/2]	
