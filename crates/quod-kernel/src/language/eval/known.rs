@@ -9,12 +9,39 @@ impl Kernel {
         if !p.contains(['*', '@']) {
             return Ok(if self.knows(Sym::new(p)) || quod_expr::is_constant_sym(Sym::new(p)) { vec![p.to_string()] } else { vec![] });
         }
-        let mut v: Vec<&str> = self.reg.all().map(|f| f.name).chain(self.defs.symbols().into_iter().filter(|s| s.serial() == 0).map(|s| s.name())).collect();
+        let mut v: Vec<&str> = self.reg.all().map(|f| f.name).chain(quod_expr::CONSTANTS.iter().map(|s| s.name())).chain(self.defs.symbols().into_iter().filter(|s| s.serial() == 0).map(|s| s.name())).collect();
         self.cx.spend((8 + p.len() as u64) * 8 * v.len() as u64)?;
         v.retain(|n| fits(p, n));
         v.sort_unstable();
         v.dedup();
         Ok(v.into_iter().map(str::to_string).collect())
+    }
+    /// Everything that was said about `s`, as it could be typed.
+    pub(crate) fn definitions(&mut self, s: Sym) -> R<String> {
+        if self.reg.get(s).is_some() && self.defs.get(s).is_none() {
+            return Ok(format!("{s} is built in"));
+        }
+        let mut t: Vec<String> = vec![];
+        let name = Expr::symbol(s);
+        let Out::Done(at) = self.attributes(std::slice::from_ref(&name))? else { return Ok(String::new()) };
+        if at.len() != 0 {
+            t.push(format!("Attributes[{s}] = {at}"));
+        }
+        if self.attrs(s) & attr::READ_PROTECTED == 0 {
+            for what in ["OwnValues", "DownValues", "SubValues", "UpValues", "NValues", "FormatValues", "Messages", "DefaultValues"] {
+                let Out::Done(v) = self.values_of(what, std::slice::from_ref(&name))? else { continue };
+                for r in v.args() {
+                    let (l, r) = (&r.args()[0], &r.args()[1]);
+                    t.push(format!("{} := {r}", l.args().first().unwrap_or(l)));
+                }
+            }
+            if let Out::Done(v) = self.options(&[name])? {
+                if v.len() != 0 {
+                    t.push(format!("Options[{s}] = {v}"));
+                }
+            }
+        }
+        Ok(if t.is_empty() { "Null".into() } else { t.join("\n") })
     }
     /// The help text of a function of the table, or the text and the definitions that the user gave a name.
     pub(crate) fn told_about(&mut self, s: Sym) -> String {
@@ -26,7 +53,14 @@ impl Kernel {
             return t;
         }
         if quod_expr::is_constant_sym(s) {
-            return format!("{s} is a constant");
+            return format!("{s} is {}", match s {
+                sym::TRUE | sym::FALSE => "one of the two answers of a test",
+                sym::NULL => "what stands where there is nothing to show",
+                sym::INTEGERS | sym::REALS | sym::COMPLEXES => "a set of numbers",
+                sym::INFINITY | sym::COMPLEX_INFINITY => "larger than every number",
+                sym::INDETERMINATE => "a value that cannot be determined",
+                _ => "a constant",
+            });
         }
         let usage = self.text_of(&[Expr::symbol(s), Expr::str("usage")]).and_then(|t| t.as_str().map(str::to_string));
         let mut t = usage.unwrap_or_else(|| s.to_string());

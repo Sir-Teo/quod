@@ -30,7 +30,7 @@ const OPS: &[&str] = &[
     ">", "!", "&", "|", ",", ";", "@", "?", "'", ".", ":", "_",
 ];
 /// Operators that only programs have, tried before `OPS`. Longer ones first.
-const CODE: &[&str] = &["^:=", "//@", "<->", "|->", "...", "..", "=.", "^=", "/:", "<|", "|>", ";;", "@*", "/*", "**", "~~", "~", "::"];
+const CODE: &[&str] = &["^:=", "//=", "//@", "<->", "|->", "...", "..", "=.", "^=", "/:", "<|", "|>", ";;", "@*", "/*", "**", "~~", "~", "::"];
 
 struct Lexer<'a> {
     s: &'a [char],
@@ -931,6 +931,7 @@ impl Parser {
                         "-=" => (100, 100, "SubtractFrom"),
                         "*=" => (100, 100, "TimesBy"),
                         "/=" => (100, 100, "DivideBy"),
+                        "//=" => (100, 100, "ApplyTo"),
                         "//" => (70, 71, "//"),
                         "/." => (110, 111, "ReplaceAll"),
                         "//." => (110, 111, "ReplaceRepeated"),
@@ -1398,12 +1399,21 @@ pub fn parse(src: &str) -> R<Expr> {
 const LINES: usize = 2000;
 /// Parse a program, in which every line that ends an expression ends one: the contents of a file.
 pub fn parse_all(src: &str) -> R<Vec<Expr>> {
+    Ok(parse_lines(src)?.into_iter().map(|x| x.1).collect())
+}
+/// As [`parse_all`], with the place in the text where each of them begins.
+pub fn parse_lines(src: &str) -> R<Vec<(usize, Expr)>> {
     let mut out = vec![];
     let (mut from, mut lines, mut start) = (0, 0, 0);
     // Brackets that are open, comments that are open, and whether a text is.
     let (mut open, mut notes, mut text) = (0i32, 0i32, false);
     let mut failed: Option<ParseError> = None;
     for line in src.split_inclusive('\n') {
+        if start == 0 && line.starts_with("#!") {
+            // Which program runs the script
+            (from, start) = (line.len(), line.len());
+            continue;
+        }
         let mut it = line.chars().peekable();
         while let Some(c) = it.next() {
             match (c, it.peek()) {
@@ -1436,7 +1446,7 @@ pub fn parse_all(src: &str) -> R<Vec<Expr>> {
         }
         match parse(part) {
             Ok(e) => {
-                out.push(e);
+                out.push((from + part.len() - part.trim_start().len(), e));
                 (from, lines, failed) = (start, 0, None);
             }
             // The next line may go on with it.

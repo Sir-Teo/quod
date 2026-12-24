@@ -410,7 +410,7 @@ fn what_cannot_be_done_is_refused() {
     for (s, kind) in [
         ("3=5", Kind::Input), ("f[x_]:=(x=5);f[3]", Kind::Input), ("{a,b}={1,2,3}", Kind::Input), ("{a,b}=5", Kind::Input), ("{1,2}+{1,2,3}", Kind::Input), ("Integrate[2,3]", Kind::Input),
         ("s+=1", Kind::Input), ("s++", Kind::Input), ("f[1]++", Kind::Input), ("Pi++", Kind::Input), ("Clear[Sin]", Kind::Input), ("Clear[f[x]]", Kind::Input),
-        ("SetAttributes[Plus,HoldAll]", Kind::Input), ("SetAttributes[f,Green]", Kind::Input), ("SetAttributes[f,NHoldAll]", Kind::Unsupported),
+        ("SetAttributes[Plus,HoldAll]", Kind::Input), ("SetAttributes[f,Green]", Kind::Input), ("SetAttributes[f,Stub]", Kind::Unsupported),
         ("Protect[f];f[x_]:=1", Kind::Input), ("Protect[f];f=1", Kind::Input), ("Protect[f];Clear[f]", Kind::Input), ("SetAttributes[f,Locked];SetAttributes[f,Flat]", Kind::Input),
         ("x/:f[g[y]]=1", Kind::Input), ("f[1,2]^=3", Kind::Input), ("x^=3", Kind::Input), ("g/:If[g[1],2,3]=1", Kind::Unsupported),
         ("Function[x,Hold[x],Flat][1+1]", Kind::Unsupported), ("Which[a>1]", Kind::Input), ("Switch[1,2]", Kind::Input), ("Switch[1,2,3,4]", Kind::Input),

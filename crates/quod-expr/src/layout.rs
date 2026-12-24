@@ -86,6 +86,13 @@ fn num(n: &Int) -> MBox {
 /// Precedences: 0 anything, 310 sum, 400 product, 500 tight, 590 power base.
 fn lay(e: &Expr, min: u32) -> MBox {
     let wrap = |p: u32, b: MBox| if p < min { paren(b) } else { b };
+    match (e.head_name(), e.args()) {
+        (Some("HoldForm" | "Defer" | "StandardForm" | "TraditionalForm" | "OutputForm"), [x]) => return lay(x, min),
+        (Some("FullForm" | "InputForm" | "TeXForm" | "Short"), _) => if let Some(t) = crate::dressed(e) {
+            return Text(t);
+        },
+        _ => {}
+    }
     let (h, a) = match e.node() {
         Node::Int(n) => {
             let b = num(&n.abs());

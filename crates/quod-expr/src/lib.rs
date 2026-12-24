@@ -7,6 +7,7 @@ mod expr;
 mod layout;
 mod parse;
 mod print;
+mod shown;
 #[path = "sym.rs"]
 mod symbol;
 pub mod wire;
@@ -14,8 +15,9 @@ mod wish;
 pub use assoc::Assoc;
 pub use expr::{call_hash, cmp, flag, into_args, symbol_bit, Data, Expr, Leaf, Node, Packed, Source, MOST_DIGITS, MOST_DIMENSIONS};
 pub use layout::{layout, to_mathml, to_tex, MBox};
-pub use parse::{parse, parse_all, parse_math, parse_words, ParseError};
+pub use parse::{parse, parse_all, parse_lines, parse_math, parse_words, ParseError};
 pub use print::LONGEST_TEXT;
+pub use shown::{dressed, full_form, plain};
 pub use symbol::{sym, Sym};
 pub use wish::{Got, Named, Wish};
 
@@ -26,13 +28,15 @@ pub fn is_constant(s: &str) -> bool {
     is_constant_sym(Sym::new(s))
 }
 pub fn is_constant_sym(s: Sym) -> bool {
-    use sym::*;
-    matches!(
-        s,
-        PI | E | I | EULER_GAMMA | GOLDEN_RATIO | CATALAN | DEGREE | INFINITY | COMPLEX_INFINITY | INDETERMINATE | TRUE | FALSE | NULL | INTEGERS
-            | REALS | COMPLEXES
-    )
+    CONSTANTS.contains(&s)
 }
+/// Names with a fixed meaning that no table of functions has.
+pub const CONSTANTS: &[Sym] = {
+    use sym::*;
+    &[
+        PI, E, I, EULER_GAMMA, GOLDEN_RATIO, CATALAN, DEGREE, INFINITY, COMPLEX_INFINITY, INDETERMINATE, TRUE, FALSE, NULL, INTEGERS, REALS, COMPLEXES,
+    ]
+};
 pub(crate) fn mix(a: u64, b: u64) -> u64 {
     let x = (a ^ b.wrapping_mul(0x9E37_79B9_7F4A_7C15)).wrapping_mul(0xD6E8_FEB8_6659_FD93);
     x ^ (x >> 32)

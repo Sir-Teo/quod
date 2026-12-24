@@ -156,6 +156,7 @@ impl Kernel {
                     Some(sym::RETURN) => (RETURN, 0),
                     Some(sym::BREAK) => (BREAK, 0),
                     Some(sym::CONTINUE) => (CONTINUE, 0),
+                    Some(sym::GOTO | sym::ABORT) => (OUT, 0),
                     Some(sym::CATCH) if t.len() == 1 => (0, THROW),
                     Some(sym::FUNCTION) => (0, RETURN),
                     Some(sym::DO | sym::WHILE | sym::FOR) => (0, BREAK | CONTINUE),
@@ -254,7 +255,7 @@ impl Kernel {
 /// Whose value or definitions the call of `h` with these arguments changes: names, and strings such as `"tmp*"`.
 fn assigned<'a>(h: Sym, a: &'a [Expr], out: &mut Vec<&'a Expr>) {
     let mut todo: Vec<&Expr> = match h {
-        sym::THROW | sym::RETURN | sym::BREAK | sym::CONTINUE => return,
+        sym::THROW | sym::RETURN | sym::BREAK | sym::CONTINUE | sym::GOTO | sym::ABORT => return,
         sym::CLEAR | sym::CLEAR_ALL | sym::REMOVE | sym::PROTECT | sym::UNPROTECT => a.iter().collect(),
         // These change the session and no name.
         _ if matches!(h.name(), "Sow" | "SeedRandom") => return,

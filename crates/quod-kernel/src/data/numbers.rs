@@ -38,6 +38,20 @@ pub(super) const FUNCTIONS: &[Function] = &[
         Ok(Out::Done(Expr::ints((1..=n).map(|i| (i == k) as i64).collect())))
     }).examples(&[("UnitVector[3,2]", "{0,1,0}")]),
     f("Total", "Total[l] is the sum of the elements; Total[l, n] adds up n levels").args(1, 2).parts(total).examples(&[("Total[{1,2,3}]", "6"), ("Total[{{1,2},{3,4}},2]", "10")]),
+    f("Multinomial", "Multinomial[a, b, c] is (a + b + c)!/(a! b! c!): in how many ways things can be put into groups of these sizes").run(Exact, |cx, a| {
+        if !a.iter().all(|x| x.as_int().is_some_and(|n| !n.is_neg())) {
+            return if a.iter().any(|x| cx.is_open(x)) { Ok(Out::Same) } else { cx.refuse(Kind::Input, "Multinomial needs whole numbers that are not negative") };
+        }
+        // One group after the other is chosen from what is left.
+        let mut left = quod_num::Int::ZERO;
+        let mut v = vec![];
+        for x in a {
+            left = &left + x.as_int().unwrap();
+            cx.spend(4 + left.bits() as u64 / 64)?;
+            v.push(Expr::call("Binomial", vec![Expr::int(left.clone()), x.clone()]));
+        }
+        Ok(Out::Eval(Expr::of(sym::TIMES, v)))
+    }).examples(&[("Multinomial[1,2,1]", "12"), ("Multinomial[]", "1")]),
     f("Mean", "the average").args(1, 1).parts(|cx, a| {
         let Some(n) = some(cx, &a[0], "Mean")? else { return Ok(Out::Same) };
         let sum = sum(cx, &a[0])?;
@@ -426,6 +440,10 @@ fn variance(cx: &mut Cx, l: &Expr) -> R {
 }
 fn accumulate(cx: &mut Cx, a: &[Val]) -> R {
     let v = &a[0];
+    if v.expr().as_assoc().is_some() {
+        let of = |f: &str| Expr::call(f, vec![v.guarded()]);
+        return Ok(Out::Eval(Expr::call("AssociationThread", vec![of("Keys"), Expr::call("Accumulate", vec![of("Values")])])));
+    }
     if !listed(cx, v.expr(), "Accumulate")? {
         return Ok(Out::Same);
     }

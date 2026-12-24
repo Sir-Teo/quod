@@ -13,7 +13,7 @@ Two marks are used throughout:
 | `quod-expr`: expressions, saved form | Built, used by everything. |
 | `quod-poly`: packed and dense polynomials, conversion | Built beside the old `Poly`, which the engine still uses. |
 | `quod-code`: compiled numerics | Built for machine numbers, intervals, balls, complex numbers and derivatives. Only the kernel and tests use it. |
-| `quod-kernel`: evaluation with conditions | Built: the language (definitions, patterns, scopes, control), lists and strings, matrices, arithmetic, algebra, simplification and assumptions, statistics, random numbers, contexts and packages, 599 names in all. It answers every question: the command line, the web page, the notebook and the areas. |
+| `quod-kernel`: evaluation with conditions | Built: the language (definitions, patterns, scopes, control), lists and strings, matrices, arithmetic, algebra, simplification and assumptions, statistics, random numbers, contexts and packages, tests, 720 names in all. It answers every question: the command line, the web page, the notebook and the areas. |
 | `quod-bridge`: what the kernel does not have itself, from the old engine and the crates for special functions, integrals, sums, real algebra and machine numbers: 166 more names (calculus, vector fields, probability distributions, equations, transforms, recurrences, least values, statements about all numbers, differential equations, matrix decompositions, plots, units) | Built. The old engine is reached through it and in no other way, except for reading questions, drawing curves and laying out steps. |
 | Loop bytecode, the function library | Designed. See [work packages](#work-packages). |
 
@@ -236,12 +236,16 @@ kernel.lend_outside(Arc::new(host));
 - **Random numbers** come from our own generator (xoshiro256**, started with splitmix64) and always from a seed. An input that used one says which seed its numbers follow from; after `SeedRandom[seed]` the same input gives the same answer, and the record keeps the seed. Without a host every session begins with the same seed. They are not for passwords or keys. The grade is *checked*, because nothing exact can be said about a number that was drawn.
 - **`Sow` and `Reap`**, `TimeConstrained`, `MemoryConstrained` and `Quiet` go through definitions like `Catch`. What stopped inside `TimeConstrained` leaves no value behind that depended on the time, and the answer is no better than *checked*.
 - **Contexts.** A name is looked up in `$ContextPath` when a statement is read. `BeginPackage`, `Begin` and their ends work as documented for Mathematica. A package read with `Needs` runs once, statement by statement (`quod_expr::program` finds where each one ends), and an error says in which statement.
-- **`Message[f::tag, ...]`** adds a note with the text of `f::tag`; `Off` and `On` silence it. `$Failed`, `Missing` and `Failure` are ordinary values.
+- **`Message[f::tag, ...]`** adds a note with the text of `f::tag`, or of `General::tag` where `f` has none; `Off`, `On` and `Quiet` silence it, `Check` hears it, also for named messages only, and `$MessageList` holds what the statement has sent so far. `$Failed`, `Missing` and `Failure` are ordinary values; `Enclose` and `Confirm` pass a failure up.
+- **Leaving early.** `Throw`, `Abort`, `Goto`, `Return` and the end of a time limit go through the same frames. `CheckAbort` catches an abort, `AbortProtect` holds it back, and `WithCleanup` runs its last argument in every case, also after a refusal. A refusal is not an abort: no program can catch a spent budget.
+- **Scripts.** `quod --file` runs each line that ends an expression as a statement of its own, like `Get`, and an error names the line. `$ScriptCommandLine` and `$InputFileName` are set, and `Exit[n]` gives the code.
+- **Tests in the language.** `VerificationTest[input, wanted, messages]` gives a `TestResultObject`; `TestReport` runs a list of them or a file. A test that is refused counts as failed with the text of the refusal, and does not stop the others.
+- **`ParallelTable` and its relatives** give what the plain functions give, one after the other: there is one kernel.
 - **A function that is not known** stands for itself, and the answer says so, also when only a part of it is taken: `Blorp[3][[1]]` is `3` with the note that `Blorp` is not known, and a suggestion if a known name is close.
 
 ### Lists, strings, associations and matrices
 
-The folder `data/` holds 283 names. What to know before adding one:
+The folder `data/` holds 303 names. What to know before adding one:
 
 - **An assignment to a part changes the list where it is**, if nobody else holds it: `l[[i]] = v`, `as[k] = v`, `AppendTo`, and also `l = Append[l, x]` and `s = s <> t` (`language/eval/update.rs`). The variable gives its value up for the moment of the change, so a loop over n elements takes time in proportion to n. If something else still holds the list, it is copied first, and `m = l; l[[1]] = 5` leaves `m` alone.
 - **Associations are persistent trees** beside the order of insertion (`quod-expr/src/assoc.rs`). An assignment copies one path, also when the old value is still held.
@@ -267,9 +271,10 @@ The folder `data/` holds 283 names. What to know before adding one:
 
 ### What the kernel does not do
 
-- There are 599 names: 146 of the language, 296 for data, 144 for arithmetic and algebra, 13 for assumptions. 71 of them have no rule and stand for themselves (`Rule`, `Blank`, ...). With the bridge there are 765; `Names[]` lists them, and `?name` says what one does. By themselves the packages of the kernel integrate polynomials only and cannot differentiate, take limits or solve equations; the [bridge](#the-bridge) does that.
+- There are 720 names: 260 of the language, 303 for data, 144 for arithmetic and algebra, 13 for assumptions. 130 of them have no rule and stand for themselves (`Rule`, `Blank`, ...). With the bridge there are 765; `Names[]` lists them, and `?name` says what one does. By themselves the packages of the kernel integrate polynomials only and cannot differentiate, take limits or solve equations; the [bridge](#the-bridge) does that.
 - `$Assumptions` can be set and cleared like a variable, but not inside `Block` and not with `AppendTo`; `Assuming` is there for that.
-- The attributes `NHoldAll`, `NHoldFirst`, `NHoldRest`, `Constant`, `ReadProtected`, `Temporary` and `Stub` are refused, because nothing would come of them yet. No built-in function sends a message: it refuses or adds a note.
+- The attribute `Stub` is refused, because nothing would come of it; `Constant`, `ReadProtected` and `Temporary` are kept and change nothing yet. No built-in function sends a message: it refuses or adds a note.
+- `In`, `$Line`, `Trace`, `TreeForm`, `Environment` and packages from a server (`PacletInstall`, `ResourceFunction`) are not there. `Format` rules count where text is made, and nested styles are not kept.
 - Lists are never compiled. The determinant and inverse of a matrix with names in it are written out up to 5040 terms. Eigenvalues of exact matrices come from the bridge; of machine numbers the kernel finds them. `SingularValueDecomposition` needs machine numbers, and `MatrixExp` of an exact matrix is there for two rows, for diagonal matrices and for those with a power that is 0. There are no sparse matrices, no generalised eigenvalues and no `SchurDecomposition`. `Compile` makes a function on machine numbers that is not faster than others. `VectorAngle` and `Projection` are not written.
 - Patterns for text test with `LetterQ`, `DigitQ`, `UpperCaseQ` and `LowerCaseQ`; other tests and conditions are refused. Regular expressions have no `(?=a)`, `(?!a)`, `(?<=a)` and `a++`. `StringTemplate` fills places and does not run programs in the text.
 - Definitions, compiled numerics and conversion to polynomials are written with functions that call themselves. They refuse input nested deeper than 2000 levels. Values may be nested much deeper.
@@ -348,7 +353,7 @@ The weak point, stated plainly: a function added with `.run` is trusted to state
 
 ### The semantic cases
 
-The files in `crates/quod-kernel/tests/semantics/`, one for each folder of the kernel, `values.tsv` for numbers and formulas, `random.tsv`, `session.tsv` for contexts, packages, random numbers and `Reap`, `sympy.tsv` with answers of SymPy, mpmath and Python, and `wolfram.tsv` with cases on definitions, patterns and control taken from the documentation of the Wolfram Language, hold 3964 small programs with the answers that language gives. All but one pass (`dfun`: the derivative of a function defined by cases); a case that does not names the work package it waits for. The test fails when a passing case breaks, *and* when a waiting case starts to pass and is still marked as waiting, so the list cannot go stale. When your work makes one pass, empty its second field. Add a line for every wrong answer you find.
+The files in `crates/quod-kernel/tests/semantics/`, one for each folder of the kernel, `values.tsv` for numbers and formulas, `random.tsv`, `session.tsv` for contexts, packages, random numbers and `Reap`, `sympy.tsv` with answers of SymPy, mpmath and Python, `wolfram.tsv` with cases on definitions, patterns and control taken from the documentation of the Wolfram Language, and `tutorial.tsv` with small programs of the kind that tutorials have, hold 4659 small programs with the answers that language gives. All but one pass (`dfun`: the derivative of a function defined by cases); a case that does not names the work package it waits for. The test fails when a passing case breaks, *and* when a waiting case starts to pass and is still marked as waiting, so the list cannot go stale. When your work makes one pass, empty its second field. Add a line for every wrong answer you find.
 
 ```
 python3 scripts/random-data.py 100000 7 > $PWD/target/cases.tsv
@@ -378,6 +383,9 @@ What Mathematica does is taken from its documentation, or worked out from it by 
 | `Count[x, _]`, `MemberQ[x, 1]`, `Cases[x, _]` with a name `x` | `0`, `False`, `{}` (reasoned) | stay as they are, and so does `Length[Cases[x, _]]` | `x` may become a list |
 | `Length[If[u > 1, {1}, {}]]` | `3` (reasoned) | stays as it is | it is not about the `If` but about what comes of it |
 | `Check[1/0, r]` | `r`, and a message | `r` | `1/0` is `ComplexInfinity` without a message, and `Check` hears of it |
+| `ToString[1 + x]` | `"1 + x"` | `"x + 1"` | formulas are written with the highest power first everywhere |
+| `Pi = 3`, `Protect[p]; p = 3`, `Block[{Print = f}, ...]` | a message, and the program goes on; built-in functions can be replaced in `Block` | a refusal | the program would go on with something else than was written |
+| `$VersionNumber` | the version | `13.`, the version whose language is followed; `$Version` says Quod | packages compare it with what they need |
 | `Return[v]` | leaves the nearest construct; which one that is depends on details (documented for `Do`, `Module` and others with a second argument) | leaves the definition or function | one rule that can be remembered |
 | `Table[i, {i, n}]` | a message, and the call | a refusal | the number of steps is not known |
 | `f[x_] := x - x; a = f[y]; y = {1, 2}; a` | `{0, 0}` or `0`, depending on when `a` was computed | `Indeterminate`, with a note that `y` was taken for a number | what was said about a number need not hold for a list |
@@ -411,7 +419,7 @@ What Mathematica does is taken from its documentation, or worked out from it by 
 
 | Folder of `quod-kernel/src` | Holds | Cases |
 |---|---|---|
-| `language/` | the evaluator (`eval.rs`, `eval/`), definitions (`defs`, `order`, `lower`), patterns (`pat`), searching and replacing (`search`), scoping, control, contexts, files and messages (`session`), random numbers (`random`) | `tests/semantics/language.tsv`, `wolfram.tsv`, `session.tsv` |
+| `language/` | the evaluator (`eval.rs`, `eval/`), definitions (`defs`, `order`, `lower`), patterns (`pat`), searching and replacing (`search`), scoping, control, contexts, files and messages (`session`), names, failures and settings (`more`), tests written in the language (`checks`), random numbers (`random`) | `tests/semantics/language.tsv`, `wolfram.tsv`, `session.tsv`, `tutorial.tsv` |
 | `data/` | parts (`part`), lists, order, associations, functional programming (`func`), sums (`numbers`), statistics (`stats`), statements (`logic`), bits (`bits`), sequences (`seq`), matrices, strings and their patterns (`regex`) | `data.tsv`, `random.tsv`, `sympy.tsv` |
 | `arithmetic/` | the normal form (`arith`), values with certain digits (`digits`), digits and precision (`precision`), whole numbers (`integers`), named numbers and partitions (`counting`), classical polynomials (`classical`), polynomials (`poly`), simplification | `arithmetic.tsv`, `values.tsv` |
 | `assume/` | assumptions, `decide` | `assume.tsv` |
@@ -423,7 +431,7 @@ Each folder has one `Package` constant with its functions, and `PACKAGES` in `li
 
 `quod_bridge::registry(more)` makes the table for the whole program: the kernel's packages, then `more`, and *behind* them the functions of the old engine (`Registry::backed`). A function behind another of the same name is asked only when the one in front has nothing to say or does not take that number of arguments. So a function that is added to the kernel replaces the old one without a change here, and it may start with the cases it knows. Six do: `Integrate`, `Sum`, `Product`, `Normal`, `Gamma` and `Factorial`. When a function of the kernel covers everything that the old one did, its row in the bridge is deleted.
 
-- The old engine gets arguments that are values already. It cannot see or change definitions: what it does not know itself, such as a function of the user, it asks of `cx.value`.
+- The old engine gets arguments that are values already. It has no definitions, scopes, loops, patterns or functions of functions of its own any more (`PROGRAMS` in its `eval.rs` lists the names): those and what it does not know, such as a function of the user, it asks of `cx.value`.
 - A proof becomes `Found::Proved`, and only for the claim that `claims.rs` lists for that function. Anything else keeps its basis: `Sampled` for a numerical test, `Unchecked` without one. A contradicted answer is refused. Conditions are expressions.
 - A list of solutions is `Proved` if the checker accepted that each is one *and* that there are no others. The equation is the one that was typed: `Solve[x^3/x == 0, x]` has no solution. A solution that contradicts a condition goes, and one for which that is open carries it. `tests/solutions.tsv` holds what is shown, the grade and the conditions; add a line for every wrong answer you find.
 - **A number may be 0 without looking like it**: `Sqrt[3 + 2 Sqrt[2]] - 1 - Sqrt[2]`. `digits::vanishes` asks the checker about sums of constants that are 0 to many digits, and `plus`, the circular functions, elimination and the polynomials rely on it. Never divide by a constant that is only not *known* to be 0.
@@ -494,10 +502,12 @@ The program ships after every step, and the trust gate (`tests/trust`) passes at
 | M4 | `quod-code` and `quod-kernel` beside the engine, unused | Built |
 | M5 | A bridge package offers every function of the old engine that the kernel lacks to the kernel. A verdict with a proof becomes `Found::Proved`, anything else is unchecked. The trust gate runs with both, and every difference is judged. | Built |
 | M6 | The command line, then the web page, use `Kernel` and show `Record` | Built |
-| M7 | Functions move from the engine into packages, one group at a time; each move deletes its branch in `eval.rs` | Designed |
+| M7 | Functions move from the engine into packages, one group at a time; each move deletes its branch in `eval.rs` | The language is done: user definitions, scopes, loops, jumps, patterns, searches and functions of functions are gone from the old engine. Lists, digits and whole numbers are the kernel's too, but stay in the old engine while the trust gate and `quod-ask` use it on its own for true values. Calculus, equations, transforms of formulas and matrices still answer behind the bridge |
 | M8 | Duplicates go: one interval type, one polynomial type, one compiler of numerics, one meter | The meter is done for `quod-sums`, `quod-reals` and `quod-numeric`; the rest is designed |
 | M9 | Notebooks store records and keep reading their old files | Built |
-| M10 | The old evaluator, matcher, bridge and `Ball` are deleted | Designed |
+| M10 | The old evaluator, matcher, bridge and `Ball` are deleted | The matcher is |
+
+What stands behind the bridge, and what it would take: `Solve`, `Reduce`, `DSolve`, `Limit`, `Series`, `Integrate` and `Sum` need their searches (`solve.rs`, `series.rs`, `ode.rs`, `integrate.rs`, `discrete.rs`) called with `Cx` instead of `Engine`; they ask the evaluator for little more than the value of a call. `simplify.rs` serves those searches and is called directly by the studies of graphs and the working in `quod-work`, `numeric.rs` by pictures and samples: both wait for M8 and for these callers. The reader of questions (`natural.rs`), units and `answer.rs` are not evaluation, and move to `quod-ask` when the trust gate asks the kernel alone.
 
 ### Work packages
 

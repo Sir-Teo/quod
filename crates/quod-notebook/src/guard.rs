@@ -9,7 +9,7 @@ use crate::analyse::Names;
 use quod_expr::{Expr, Node};
 
 const CHANGES: &[&str] = &[
-    "Set", "SetDelayed", "AddTo", "SubtractFrom", "TimesBy", "DivideBy", "Increment", "Decrement", "PreIncrement", "PreDecrement", "Clear", "ClearAll", "Unset", "Remove", "AppendTo", "PrependTo",
+    "Set", "SetDelayed", "AddTo", "SubtractFrom", "TimesBy", "DivideBy", "ApplyTo", "Increment", "Decrement", "PreIncrement", "PreDecrement", "Clear", "ClearAll", "Unset", "Remove", "AppendTo", "PrependTo",
     "SeedRandom",
 ];
 /// Would evaluating the arguments of e once more change anything? `changers` are functions

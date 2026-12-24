@@ -15,7 +15,7 @@ pub(crate) mod part;
 mod regex;
 pub(crate) mod seq;
 mod stats;
-mod strings;
+pub(crate) mod strings;
 
 use crate::language::view;
 use crate::registry::{attr::*, f, Function, Imp, Out, Package};

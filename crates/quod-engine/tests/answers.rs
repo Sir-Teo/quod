@@ -105,23 +105,14 @@ fn never_overclaims() {
 fn language() {
     on_big_stack(|| {
         for (q, want) in [
-            ("f[0]=1; f[n_]:=n f[n-1]; f[20]", "2432902008176640000"),
-            ("fib[n_]:=fib[n]=If[n<2,n,fib[n-1]+fib[n-2]]; fib[80]", "23416728348467685"),
-            ("h[x_ /; x>3]:=big; h[_]:=small; {h[2],h[5]}", "{small, big}"),
             ("x^2 + y^3 /. {x -> 3, y -> a}", "a^3 + 9"),
-            ("Cases[{1,x,2,y^2},_Integer]", "{1, 2}"),
-            ("Module[{t=0},Do[t+=k,{k,100}];t]", "5050"),
-            ("Select[Range[20],PrimeQ]", "{2, 3, 5, 7, 11, 13, 17, 19}"),
-            ("Fold[#1+#2&,0,{1,2,3}]", "6"),
-            ("Sort[{3,1,2},Greater]", "{3, 2, 1}"),
-            ("Block[{x=2},x^2]", "4"),
-            ("Catch[Do[If[k^2>50,Throw[k]],{k,100}]]", "8"),
-            ("f[x_]:=x^2 Sin[x]; f'[x]", "x^2*Cos[x] + 2*x*Sin[x]"),
+            ("x=2; If[x>1,{x,x^2},0]", "{2, 4}"),
         ] {
             let e = quod_expr::parse(q).unwrap();
             assert_eq!(Engine::new().run(&e).unwrap().to_string(), want, "{q}");
         }
-        for q in ["r[n_]:=r[n+1]; r[1]", "While[True]"] {
+        // Programs are the kernel's: crates/quod-kernel/tests/semantics/tutorial.tsv has these and more.
+        for q in ["f[n_]:=n; f[1]", "While[True]", "Module[{t=0},t]", "Cases[{1,x},_Integer]", "x^2 /. _Symbol -> 3"] {
             assert!(Engine::new().run(&quod_expr::parse(q).unwrap()).is_err(), "{q}");
         }
     });

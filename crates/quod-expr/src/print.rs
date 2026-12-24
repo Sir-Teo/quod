@@ -166,6 +166,7 @@ fn prec(h: &str) -> Option<(&'static str, u32)> {
         "SubtractFrom" => (" -= ", 100),
         "TimesBy" => (" *= ", 100),
         "DivideBy" => (" /= ", 100),
+        "ApplyTo" => (" //= ", 100),
         "ReplaceAll" => (" /. ", 110),
         "ReplaceRepeated" => (" //. ", 110),
         "Rule" => (" -> ", 120),

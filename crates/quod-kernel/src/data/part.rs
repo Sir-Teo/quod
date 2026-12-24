@@ -213,7 +213,7 @@ pub(super) fn rebuilt(v: &Val, new: Vec<Val>, level: Prov) -> Val {
 pub(super) fn part(cx: &mut Cx, a: &[Val]) -> R {
     match get(cx, a[0].clone(), &a[1..])? {
         // `(a + b)[[{1}]]` is another sum and has to be evaluated; an element is a value.
-        Some(v) if a.len() > 1 && a[1..].iter().all(|s| s.expr().as_i64().is_some_and(|k| k != 0)) => value(cx, v),
+        Some(v) if a.len() > 1 && a[1..].iter().all(|s| s.expr().as_i64().is_some_and(|k| k != 0)) => element(cx, a[0].expr(), &a[1..], v),
         Some(v) => give(cx, v),
         None => Ok(Out::Same),
     }
@@ -396,6 +396,10 @@ fn here(cx: &mut Cx, e: &mut Expr, p: &mut Prov, new: &Val, how: Change) -> Resu
         p.join(&new.prov().level());
         return Ok(true);
     }
+    if new.expr().is(sym::NOTHING) && e.is_list() {
+        p.join(&new.prov().whole());
+        return Ok(true);
+    }
     match how {
         Change::Append => {
             e.push(new.expr().clone());
@@ -487,7 +491,7 @@ pub(super) fn end_of(cx: &mut Cx, a: &[Val], last: bool) -> R {
         }
         (0, None) => cx.refuse(Kind::Input, format!("{} has no {} element", v.expr().text(60).0, if last { "last" } else { "first" })),
         _ if view::is_atom(v.expr()) => listy(cx, v.expr(), name).map(|_| Out::Same),
-        (n, _) => value(cx, v.full(if last { n - 1 } else { 0 })),
+        (n, _) => element(cx, v.expr(), &[Val::plain(1.into())], v.full(if last { n - 1 } else { 0 })),
     }
 }
 /// `Most` and `Rest`.
@@ -734,6 +738,7 @@ pub(super) fn extract(cx: &mut Cx, a: &[Val]) -> R {
     };
     let many = s.is_list() && s.args().first().is_none_or(|p| p.is_list());
     let mut out = vec![];
+    let held = cx.holds(a[0].expr().head()) || v.iter().any(|p| p.len() > 1) && a[0].expr().any(&mut |t| !t.is_atom() && cx.holds(t.head()));
     for p in v {
         cx.spend(32)?;
         let p: Vec<Val> = p.into_iter().map(Val::plain).collect();
@@ -745,7 +750,10 @@ pub(super) fn extract(cx: &mut Cx, a: &[Val]) -> R {
     }
     cx.owes(&a[1].firm());
     let r = if many { list(out, Prov::NONE) } else { out.pop().expect("one place") };
-    if a.len() > 2 { Ok(Out::Eval(r.again())) } else { value(cx, r) }
+    match held || a.len() > 2 {
+        true => Ok(Out::Eval(r.again())),
+        false => value(cx, r),
+    }
 }
 /// A list of calls that have been evaluated, put into the place of what they were made from.
 pub(super) struct Filled(pub Val, pub Prov);

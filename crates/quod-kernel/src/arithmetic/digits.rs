@@ -190,6 +190,7 @@ pub(crate) fn is_constant(cx: &Cx, e: &Expr) -> bool {
 
 /// `N[e]` and `N[e, d]`: every part that is a number becomes one with `d` digits, or a machine number.
 pub(crate) fn numbers(cx: &mut Cx, e: &Expr, d: Option<u32>) -> Result<Expr, Stop> {
+    let whole = e;
     // How a part is written, and how its parts are, without native recursion.
     let mut done: std::collections::HashMap<Expr, Expr> = Default::default();
     let mut todo = vec![(e.clone(), false)];
@@ -199,11 +200,18 @@ pub(crate) fn numbers(cx: &mut Cx, e: &Expr, d: Option<u32>) -> Result<Expr, Sto
         }
         cx.spend(8)?;
         if ready {
-            let a = e.args().iter().map(|x| done.get(x).unwrap_or(x).clone()).collect();
+            let held = cx.n_holds(&e);
+            let a = e.args().iter().enumerate().map(|(i, x)| done.get(x).filter(|_| !held(i)).unwrap_or(x).clone()).collect();
             done.insert(e.clone(), e.with_args(a));
             continue;
         }
         if let Some(v) = number(cx, &e, d)? {
+            done.insert(e, v);
+            continue;
+        }
+        // `N[f[x_]] := ...`, for a call of `f` inside of something else.
+        if e != *whole && cx.has_number_rule(&e) {
+            let v = cx.value(&Expr::of(sym::N, [vec![e.clone()], d.map(|d| Expr::from(d as i64)).into_iter().collect()].concat()))?;
             done.insert(e, v);
             continue;
         }
@@ -215,7 +223,10 @@ pub(crate) fn numbers(cx: &mut Cx, e: &Expr, d: Option<u32>) -> Result<Expr, Sto
         match e.args_if(sym::POWER) {
             // x^2 is a product, not x^2.
             Some([b, n]) if n.as_int().is_some() => todo.push((b.clone(), false)),
-            _ => todo.extend(e.args().iter().map(|x| (x.clone(), false))),
+            _ => {
+                let held = cx.n_holds(&e);
+                todo.extend(e.args().iter().enumerate().filter(|(i, _)| !held(*i)).map(|(_, x)| (x.clone(), false)));
+            }
         }
         if let Some([_, n]) = e.args_if(sym::POWER).filter(|a| a[1].as_int().is_some()) {
             done.insert(n.clone(), n.clone());

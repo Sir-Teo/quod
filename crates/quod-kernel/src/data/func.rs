@@ -56,7 +56,7 @@ pub(super) const FUNCTIONS: &[Function] = &[
         }
         let or = a.get(2).cloned().unwrap_or_else(|| Val::plain(Expr::fn1(sym::MISSING, Expr::str("NotFound"))));
         let l = a[0].clone();
-        search(cx, l.clone(), a[1].clone(), true, Box::new(move |cx, k| if k < l.len() { value(cx, l.el(k)) } else { value(cx, or) }))
+        search(cx, l.clone(), a[1].clone(), true, Box::new(move |cx, k| if k < l.len() { element(cx, l.expr(), &[Val::plain(1.into())], l.el(k)) } else { value(cx, or) }))
     }).examples(&[("SelectFirst[{1,2,3,4},EvenQ]", "2"), ("SelectFirst[{1,3},EvenQ]", "Missing[\"NotFound\"]")]),
     f("TakeWhile", "TakeWhile[l, f] is the beginning of l for which f is True").args(2, 2).parts(|cx, a| {
         if !listy(cx, a[0].expr(), "TakeWhile")? {
@@ -560,8 +560,12 @@ impl Resume for Some_ {
 fn pick_by(cx: &mut Cx, a: &[Val]) -> R {
     let (l, s) = (&a[0], &a[1]);
     let want = a.get(2).map_or(Expr::symbol(sym::TRUE), |p| p.expr().clone());
-    if want.flags() & quod_expr::flag::PATTERN != 0 {
-        return cx.refuse(Kind::Unsupported, "Pick needs a value to look for here, not a pattern");
+    if l.expr().as_assoc().is_some() || s.expr().as_assoc().is_some() {
+        // The elements are picked together with their names, by the values on the other side.
+        let rules = |v: &Val| if v.expr().as_assoc().is_some() { Expr::call("Normal", vec![v.guarded()]) } else { v.guarded() };
+        let by = if s.expr().as_assoc().is_some() { Expr::call("Values", vec![s.guarded()]) } else { s.guarded() };
+        let r = Expr::call("Pick", vec![rules(l), by, want]);
+        return Ok(Out::Eval(if l.expr().as_assoc().is_some() { Expr::call("Association", vec![r]) } else { r }));
     }
     if !listy(cx, l.expr(), "Pick")? || !listy(cx, s.expr(), "Pick")? {
         return Ok(Out::Same);
@@ -577,7 +581,7 @@ fn pick_by(cx: &mut Cx, a: &[Val]) -> R {
         cx.owes(&s.prov().level().firm());
         let mut out = vec![];
         for (x, t) in l.els().zip(s.els()) {
-            if t.expr() == want {
+            if t.expr() == want || want.flags() & quod_expr::flag::PATTERN != 0 && cx.value(&Expr::fn2(sym::MATCHQ, t.expr().clone(), want.clone()))?.is(sym::TRUE) {
                 cx.owes(&t.firm());
                 out.push(x);
             } else if t.is_list() && x.is_list() {
@@ -588,9 +592,6 @@ fn pick_by(cx: &mut Cx, a: &[Val]) -> R {
             }
         }
         Ok(like(l.expr().head(), out, l.prov().level()))
-    }
-    if l.expr().as_assoc().is_some() {
-        return cx.refuse(Kind::Unsupported, "Pick works on lists here. Use Select for associations");
     }
     let r = go(cx, l, s, &want, 0)?;
     give(cx, r)

@@ -1,11 +1,12 @@
 //! What a session has beside its definitions: random numbers, the lists that `Sow` fills, messages that were switched
 //! off, contexts, and what the program around the kernel lends it.
 use crate::prov::{guard, Basis, Prov};
+use super::eval::fits;
 use crate::registry::{attr::*, f, Function, Out, Resume};
 use crate::{Cx, Kernel, Kind, Stop};
 use quod_expr::{sym, Expr, Got, Source, Sym, Wish};
 use quod_num::work;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use std::sync::{Arc, Mutex, Weak};
 
@@ -121,6 +122,14 @@ pub(crate) struct Session {
     /// The names in contexts that were read so far, in full.
     names: HashSet<String>,
     forks: AtomicU64,
+    /// What `Once` worked out.
+    pub once: HashMap<Expr, Expr>,
+    /// `On[Assert]` was used.
+    pub asserts: bool,
+    /// The tests of the file that `TestReport` reads.
+    pub tests: Option<Vec<Expr>>,
+    /// `Quit[]` was used, with this number for the system.
+    pub over: Option<i32>,
     /// Results are drafts: see [`Kernel::draft`]. It is never switched off again.
     pub draft: bool,
 }
@@ -129,7 +138,7 @@ struct Nothing;
 impl Outside for Nothing {}
 impl Default for Session {
     fn default() -> Session {
-        Session { outside: Arc::new(Nothing), dice: Dice::new(0), sown: vec![], off: HashSet::new(), context: GLOBAL.into(), path: vec![], before: vec![], packages: vec![], names: HashSet::new(), forks: AtomicU64::new(0), draft: false }
+        Session { outside: Arc::new(Nothing), dice: Dice::new(0), sown: vec![], off: HashSet::new(), context: GLOBAL.into(), path: vec![], before: vec![], packages: vec![], names: HashSet::new(), forks: AtomicU64::new(0), once: HashMap::new(), asserts: false, tests: None, over: None, draft: false }
     }
 }
 impl Session {
@@ -138,7 +147,7 @@ impl Session {
         let mut s = self.dice.seed ^ (self.forks.fetch_add(1, Relaxed) + 1).rotate_left(32);
         let seed = split(&mut s) % Dice::MOST;
         let (context, path, packages, names) = (self.context.clone(), self.path.clone(), self.packages.clone(), self.names.clone());
-        Session { outside: self.outside.clone(), dice: Dice::new(seed), sown: vec![], off: self.off.clone(), context, path, before: self.before.clone(), packages, names, forks: AtomicU64::new(0), draft: self.draft }
+        Session { outside: self.outside.clone(), dice: Dice::new(seed), sown: vec![], off: self.off.clone(), context, path, before: self.before.clone(), packages, names, forks: AtomicU64::new(0), once: self.once.clone(), asserts: self.asserts, tests: None, over: None, draft: self.draft }
     }
 }
 impl Kernel {
@@ -198,8 +207,35 @@ impl Kernel {
             r
         })
     }
-    fn session(&mut self) -> &mut Session {
+    /// `e` as it is shown: a name that is found without its context is written without it.
+    pub fn brief(&self, e: &Expr) -> Expr {
+        let s = &self.cx.session;
+        if s.context == GLOBAL && s.path.is_empty() {
+            return e.clone();
+        }
+        e.rebuild_with(&|_| None, &mut |t| {
+            let Some(x) = t.as_sym().filter(|x| x.serial() == 0) else { return t };
+            let Some(at) = x.name().rfind('`') else { return t };
+            let (c, n) = x.name().split_at(at + 1);
+            let short = Sym::new(n);
+            // The first context that has the name counts, as in `in_context`.
+            let has = |d: &String| if d == GLOBAL { self.defs.get(short).is_some() } else { s.names.contains(&(d.clone() + n)) };
+            let first = std::iter::once(&s.context).chain(&s.path).find(|d| has(d));
+            if first.is_some_and(|d| d == c) && self.reg.get(short).is_none() && !quod_expr::is_constant_sym(short) { Expr::from(short) } else { t }
+        })
+    }
+    pub(super) fn session(&mut self) -> &mut Session {
         &mut self.cx.session
+    }
+    /// Give a name of the table a value that says how things are, such as `$InputFileName`.
+    pub fn tell(&mut self, name: &str, v: Expr) {
+        let s = Sym::new(name);
+        self.defs.touch(s);
+        self.defs.edit(s).own = Some((v, Prov::NONE));
+    }
+    /// `Quit[]` was used, with this number for the system.
+    pub fn over(&self) -> Option<i32> {
+        self.cx.session.over
     }
 }
 
@@ -234,6 +270,14 @@ pub(super) const FUNCTIONS: &[Function] = &[
         cx.st_mut().session.sown.push(Arc::downgrade(&l));
         Ok(Out::Then(a[0].clone(), Box::new(Reaped(l, a[1..].to_vec()))))
     }).examples(&[("Reap[Sow[1];Sow[2];x]", "{x,{{1,2}}}"), ("Reap[Do[Sow[n,EvenQ[n]],{n,3}]][[2]]", "{{1,3},{2}}")]),
+    f("Print", "Print[a, b] shows a and b in one line").attrs(GENERIC).run(Basis::Exact, |cx, a| {
+        let mut line = String::new();
+        for x in a {
+            line += &crate::data::strings::written(cx, x, false)?;
+        }
+        cx.print(line);
+        Ok(Out::Done(Expr::null()))
+    }).examples(&[("Print[1]", "Null")]),
     f("Echo", "Echo[e] shows e and gives it; Echo[e, label] with a word in front").attrs(GENERIC).args(1, 3).run(Basis::Exact, |cx, a| {
         if let Some(f) = a.get(2) {
             return Ok(Out::Then(Expr::apply(f.clone(), vec![a[0].clone()]), Box::new(Echoed(a[0].clone(), a[1].clone()))));
@@ -247,7 +291,9 @@ pub(super) const FUNCTIONS: &[Function] = &[
     f("$Aborted", "stands for a computation that was stopped"),
     f("$Context", "the context in which new names are made"),
     f("$ContextPath", "the contexts in which names are looked up"),
-    f("Failure", "Failure[tag, details] describes what went wrong"),
+    f("$Packages", "the contexts of the packages that were read"),
+    f("Failure", "Failure[tag, details] describes what went wrong; f[\"Message\"] is the text").on_head(about),
+    f("Success", "Success[tag, details] describes what went well").on_head(about),
     f("FailureQ", "is it $Failed, $Aborted or a Failure?").args(1, 1).run(Basis::Exact, |cx, a| {
         if cx.is_open(&a[0]) {
             return Ok(Out::Same);
@@ -328,8 +374,9 @@ pub(super) const FUNCTIONS: &[Function] = &[
             s.packages.push(c);
         }
         let all = needs.into_iter().map(|n| Expr::call("Needs", vec![n])).collect();
-        Ok(match shown(cx, Expr::null()) {
-            _ if a.len() == 2 => Out::Eval(Expr::of(sym::COMPOUND, [all, vec![Expr::null()]].concat())),
+        let c = Expr::str(cx.kernel()?.session().context.clone());
+        Ok(match shown(cx, c.clone()) {
+            _ if a.len() == 2 => Out::Eval(Expr::of(sym::COMPOUND, [all, vec![c]].concat())),
             o => o,
         })
     }),
@@ -363,16 +410,20 @@ pub(super) const FUNCTIONS: &[Function] = &[
         })
     }),
     f("Names", "Names[\"Bin*\"] lists the names that begin with Bin").args(0, 1).run(Basis::Exact, |cx, a| {
-        let p = match a.first() {
-            None => "*",
-            Some(p) => match p.as_str() {
-                Some(p) => p,
-                None => return cx.refuse(Kind::Input, "Names needs a text such as \"Bin*\""),
-            },
-        };
+        let p = pattern(cx, "Names", a)?;
         let v = cx.kernel()?.known_names(p)?;
         Ok(Out::Done(Expr::list(v.into_iter().map(Expr::str).collect())))
     }).examples(&[("Names[\"StringC*\"]", "{\"StringCases\",\"StringContainsQ\",\"StringCount\"}")]),
+    f("Contexts", "Contexts[] lists the contexts that have names; Contexts[\"a*\"] those that fit").args(0, 1).run(Basis::Exact, |cx, a| {
+        let p = pattern(cx, "Contexts", a)?;
+        let s = cx.kernel()?.session();
+        let mut v: Vec<String> = s.names.iter().filter_map(|n| Some(n[..=n.rfind('`')?].to_string())).chain(["System`".into(), GLOBAL.into()]).collect();
+        cx.spend(8 * v.len() as u64)?;
+        v.retain(|c| fits(p, c));
+        v.sort_unstable();
+        v.dedup();
+        Ok(Out::Done(Expr::list(v.into_iter().map(Expr::str).collect())))
+    }).examples(&[("Contexts[]", "{\"Global`\",\"System`\"}")]),
     f("Information", "Information[f] or ?f says what f is").attrs(HOLD_ALL).args(1, 2).run(Basis::Exact, |cx, a| {
         let name = a[0].as_str().map(str::to_string).or_else(|| a[0].as_sym().map(|s| s.name().to_string()));
         let Some(name) = name else { return cx.refuse(Kind::Input, format!("{} is not a name", a[0].text(60).0)) };
@@ -386,6 +437,31 @@ pub(super) const FUNCTIONS: &[Function] = &[
     }).examples(&[("Information[Pi]", "\"Pi is a constant\"")]),
 ];
 
+/// Which names are asked for: all of them if nothing is said.
+fn pattern<'a>(cx: &Cx, h: &str, a: &'a [Expr]) -> Result<&'a str, Stop> {
+    match a.first().map(|p| p.as_str()) {
+        None => Ok("*"),
+        Some(Some(p)) => Ok(p),
+        Some(None) => cx.refuse(Kind::Input, format!("{h} needs a text such as \"Bin*\"")),
+    }
+}
+/// `f["Message"]` of a `Failure`.
+fn about(cx: &mut Cx, h: &Expr, a: &[Expr]) -> R {
+    let ([tag, of], [k]) = (h.args(), a) else { return Ok(Out::Same) };
+    let (Some(of), Some(name)) = (of.as_assoc(), k.as_str()) else { return Ok(Out::Same) };
+    let get = |k: &str| of.get(&Expr::str(k)).cloned();
+    Ok(match (get(name), name) {
+        (Some(v), _) => Out::Eval(v),
+        (_, "Tag") => Out::Done(tag.clone()),
+        (_, "Message") => {
+            let text = get("MessageTemplate").unwrap_or_else(|| Expr::str("Something went wrong"));
+            let with = get("MessageParameters").map_or(vec![], |p| p.args_if(sym::LIST).map_or(vec![p.clone()], |v| v.to_vec()));
+            let e = Expr::call("StringForm", [vec![text], with].concat());
+            Out::Done(Expr::str(crate::data::strings::written(cx, &e, false)?))
+        }
+        _ => Out::Eval(Expr::call("Missing", vec![Expr::str("KeyAbsent"), k.clone()])),
+    })
+}
 struct Reaped(Arc<Sown>, Vec<Expr>);
 impl Resume for Reaped {
     fn resume(self: Box<Self>, cx: &mut Cx, v: Expr) -> R {
@@ -437,12 +513,36 @@ impl Resume for Echoed {
         Ok(Out::Done(self.0))
     }
 }
+/// What the messages say that all functions share: `f::argx` where `f` has no text of its own for it.
+pub(super) fn general(name: &str) -> Option<Expr> {
+    Some(Expr::str(match name {
+        "argx" => "`1` needs 1 argument, and `2` were given",
+        "argr" => "`1` needs `2` arguments, and 1 was given",
+        "argrx" => "`1` needs `3` arguments, and `2` were given",
+        "argt" => "`1` needs `3` or `4` arguments, and `2` were given",
+        "argct" => "`1` can't be used with `2` arguments",
+        "optx" => "`1` is not an option of `2`",
+        "nonopt" => "options were expected instead of `1` after argument `2` in `3`",
+        "list" => "a list was expected as argument `1` of `2`",
+        "string" => "a text was expected as argument `1` of `2`",
+        "sym" => "a name was expected as argument `2` of `1`",
+        "intp" => "a positive whole number was expected as argument `1` of `2`",
+        "intnn" => "a whole number that is not negative was expected as argument `1` of `2`",
+        "partw" => "`2` has no part `1`",
+        "notfound" => "`1` was not found",
+        _ => return None,
+    }))
+}
 /// The name of a message in full.
-fn message_name(e: &Expr) -> String {
+pub(crate) fn message_name(e: &Expr) -> String {
     e.args().iter().map(|x| x.as_str().map_or_else(|| x.to_string(), str::to_string)).collect::<Vec<_>>().join("::")
 }
 fn switch(cx: &mut Cx, a: &[Expr], off: bool) -> R {
-    for m in a {
+    for m in a.iter().flat_map(|m| m.args_if(sym::LIST).unwrap_or(std::slice::from_ref(m))) {
+        if m.is_sym("Assert") {
+            cx.kernel()?.session().asserts = !off;
+            continue;
+        }
         if m.args_if(sym::MESSAGE_NAME).is_none() {
             return cx.refuse(Kind::Input, "A message has a name such as f::bad");
         }
@@ -495,13 +595,13 @@ fn utc(t: i64) -> String {
 pub(super) fn is_off(cx: &mut Cx, name: &Expr) -> bool {
     !cx.st_mut().session.off.is_empty() && cx.st_mut().session.off.contains(&message_name(name))
 }
-fn clock(cx: &mut Cx) -> Result<f64, Stop> {
+pub(super) fn clock(cx: &mut Cx) -> Result<f64, Stop> {
     match cx.st_mut().session.outside.seconds() {
         Some(t) => Ok(t),
         None => cx.refuse(Kind::Unsupported, "There is no clock here"),
     }
 }
-fn seconds(e: &Expr) -> Option<f64> {
+pub(super) fn seconds(e: &Expr) -> Option<f64> {
     if e.is(sym::INFINITY) { Some(f64::INFINITY) } else { e.as_real().or_else(|| e.as_rat().map(|r| r.to_f64())).filter(|t| *t >= 0.0) }
 }
 fn timed(cx: &mut Cx, a: &[Expr]) -> R {
@@ -588,12 +688,11 @@ fn context(cx: &Cx, e: &Expr, relative: bool) -> Result<String, Stop> {
 fn shown(cx: &mut Cx, v: Expr) -> Out {
     if let Ok(k) = cx.kernel() {
         let s = k.session();
-        let (c, p) = (s.context.clone(), s.path.iter().map(String::as_str).chain(["System`", GLOBAL]).map(Expr::str).collect());
-        for (n, v) in [("$Context", Expr::str(c)), ("$ContextPath", Expr::list(p))] {
-            let s = Sym::new(n);
-            k.defs.touch(s);
-            k.defs.edit(s).own = Some((v, Prov::NONE));
-        }
+        let both = |v: &[String]| v.iter().map(String::as_str).chain(["System`", GLOBAL]).map(Expr::str).collect();
+        let (c, p, all) = (s.context.clone(), both(&s.path), both(&s.packages));
+        k.tell("$Context", Expr::str(c));
+        k.tell("$ContextPath", Expr::list(p));
+        k.tell("$Packages", Expr::list(all));
     }
     Out::Done(v)
 }
@@ -626,14 +725,19 @@ fn read(cx: &mut Cx, name: &str) -> R {
         Err(e) => return cx.refuse(Kind::Input, format!("{name}: {}", e.msg)),
     };
     todo.reverse();
-    let s = cx.kernel()?.session();
-    let r = Box::new(Reading { todo, contexts: (s.context.clone(), s.before.len()) });
+    let before = cx.value(&Expr::sym("$InputFileName"))?;
+    let k = cx.kernel()?;
+    k.tell("$InputFileName", Expr::str(name));
+    let s = k.session();
+    let r = Box::new(Reading { todo, contexts: (s.context.clone(), s.before.len()), before });
     r.resume(cx, Expr::null())
 }
 /// A file whose first expressions have been worked out.
 struct Reading {
     todo: Vec<Expr>,
     contexts: (String, usize),
+    /// The file that is read around this one.
+    before: Expr,
 }
 impl Resume for Reading {
     fn resume(mut self: Box<Self>, cx: &mut Cx, v: Expr) -> R {
@@ -642,6 +746,7 @@ impl Resume for Reading {
             let s = cx.kernel()?.session();
             s.before.truncate(self.contexts.1);
             s.context = self.contexts.0;
+            cx.kernel()?.tell("$InputFileName", self.before);
             return Ok(shown(cx, v));
         };
         // Names are looked up when their turn comes: what was read before may have changed the context.

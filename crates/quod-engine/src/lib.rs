@@ -19,5 +19,4 @@ pub mod verify;
 pub mod eval;
 pub mod natural;
 pub mod units;
-pub mod pattern;
 pub use eval::Engine;

@@ -3,6 +3,8 @@ pub(crate) mod defs;
 pub(crate) mod eval;
 pub(crate) mod lower;
 pub(crate) mod fit;
+mod checks;
+mod more;
 mod order;
 pub(crate) mod pat;
 mod random;
@@ -19,10 +21,11 @@ use search::{scan, turned, Want::{self, Count, FirstCase, FirstPosition, Free, M
 type R = Result<Out, Stop>;
 const NAMES: u32 = HOLD_ALL;
 
-pub const PACKAGE: Package = Package { name: "language", version: env!("CARGO_PKG_VERSION"), functions: &ALL, prelude: "$Context=\"Global`\";$ContextPath={\"System`\",\"Global`\"}" };
+pub const PACKAGE: Package = Package { name: "language", version: env!("CARGO_PKG_VERSION"), functions: &ALL, prelude: more::PRELUDE };
 
 /// The tables of this folder in one.
-const ALL: [Function; FUNCTIONS.len() + session::FUNCTIONS.len() + random::FUNCTIONS.len()] = crate::registry::joined(&[FUNCTIONS, session::FUNCTIONS, random::FUNCTIONS]);
+const ALL: [Function; FUNCTIONS.len() + session::FUNCTIONS.len() + random::FUNCTIONS.len() + more::FUNCTIONS.len() + checks::FUNCTIONS.len()] =
+    crate::registry::joined(&[FUNCTIONS, session::FUNCTIONS, random::FUNCTIONS, &more::FUNCTIONS, checks::FUNCTIONS]);
 
 const FUNCTIONS: &[Function] = &[
     f("Clear", "Clear[f] forgets the definitions of f, and Clear[\"tmp*\"] those of all names that begin with tmp").attrs(HOLD_ALL | ACTS).run(Exact, |cx, a| cx.kernel()?.clear(a, false)),
@@ -103,8 +106,16 @@ const FUNCTIONS: &[Function] = &[
     f("Which", "Which[t1, a, t2, b] gives the value after the first test that is True").attrs(HOLD_ALL).core().examples(&[("Which[1>2,a,2>1,b]", "b")]),
     f("Switch", "Switch[e, p1, a, p2, b] gives the value after the first form that e matches").attrs(HOLD_REST).args(3, usize::MAX).core().examples(&[("Switch[3,_Symbol,a,_Integer,b]", "b")]),
     f("Catch", "Catch[e] gives what e throws, and Catch[e, form] what it throws with a tag that matches form").attrs(HOLD_FIRST).args(1, 3).core(),
-    f("Check", "Check[e, v] gives v if something went wrong with e").attrs(HOLD_ALL).args(2, 2).core(),
-    f("Quiet", "Quiet[e] does not show the notes that e gives").attrs(HOLD_ALL).args(1, 1).core(),
+    f("Check", "Check[e, v] gives v if something went wrong with e, and Check[e, v, f::a] if that was this message").attrs(HOLD_ALL).args(2, usize::MAX).core(),
+    f("Quiet", "Quiet[e] does not show the notes that e gives, and Quiet[e, f::a] not this message").attrs(HOLD_ALL).args(1, 3).core(),
+    f("Goto", "Goto[t] goes to Label[t] among the statements around it").attrs(HOLD_FIRST | ACTS).args(1, 1).core(),
+    f("Abort", "Abort[] ends the whole computation; its value is $Aborted").attrs(ACTS).args(0, 0).core(),
+    f("CheckAbort", "CheckAbort[e, v] gives v if Abort[] was used in e").attrs(HOLD_ALL).args(2, 2).core(),
+    f("AbortProtect", "AbortProtect[e] finishes e before an Abort[] in it counts").attrs(HOLD_FIRST).args(1, 1).core(),
+    f("WithCleanup", "WithCleanup[e, last] does last after e, also if e is left by Throw or the like").attrs(HOLD_ALL).args(2, 3).core(),
+    f("Nothing", "vanishes from a list: {1, Nothing, 2} is {1, 2}").on_head(|_, h, _| Ok(Out::Done(h.clone()))),
+    f("General", "General::name is the text of a message that has no text of its own"),
+    f("Format", "Format[f[x_]] := e says how Print and ToString write f[x]").args(1, 2).run(Exact, |_, a| Ok(Out::Done(a[0].clone()))),
     f("Break", "Break[] leaves a loop").attrs(ACTS).args(0, 0).core(),
     f("Continue", "Continue[] starts the next round of a loop").attrs(ACTS).args(0, 0).core(),
     f("Evaluate", "Evaluate[e] is evaluated even where arguments are held").args(1, 1).core(),
@@ -215,13 +226,18 @@ fn message(cx: &mut Cx, a: &[Expr]) -> R {
         Some(v) if v.len() == 2 => cx.kernel()?.text_of(v),
         _ => return cx.refuse(Kind::Input, "A message has a name such as f::bad"),
     };
+    let text = match text {
+        None => cx.kernel()?.text_of(&[Expr::sym("General"), a[0].args()[1].clone()]),
+        t => t,
+    };
     if session::is_off(cx, &a[0]) {
         return Ok(Out::Done(Expr::null()));
     }
     let mut text = text.map_or_else(|| a[0].to_string(), |t| t.as_str().map_or_else(|| t.to_string(), str::to_string));
     for (k, x) in a[1..].iter().enumerate() {
-        text = text.replace(&format!("`{}`", k + 1), &x.as_str().map_or_else(|| x.text(200).0, str::to_string));
+        let x = cx.shown(x, 200)?;
+        text = text.replace(&format!("`{}`", k + 1), &x).replacen("``", &x, 1);
     }
-    cx.note(text);
+    cx.sent(a[0].clone(), text)?;
     Ok(Out::Done(Expr::null()))
 }

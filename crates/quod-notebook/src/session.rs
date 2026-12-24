@@ -1455,7 +1455,7 @@ fn named(e: &Expr, n: &Expr) -> bool {
 /// Equations and pictures are answered differently from what they evaluate to.
 fn worth_checking(e: &Expr) -> bool {
     const NO: &[&str] = &["Equal", "Unequal", "Less", "Greater", "LessEqual", "GreaterEqual", "Plot", "Function", "FunctionDomain", "Rule", "RuleDelayed", "Set", "List"];
-    const CHANGES: &[&str] = &["Set", "SetDelayed", "AddTo", "SubtractFrom", "TimesBy", "DivideBy", "Increment", "Decrement", "PreIncrement", "PreDecrement", "Clear", "AppendTo", "PrependTo", "Print", "Throw", "Return"];
+    const CHANGES: &[&str] = &["Set", "SetDelayed", "AddTo", "SubtractFrom", "TimesBy", "DivideBy", "ApplyTo", "Increment", "Decrement", "PreIncrement", "PreDecrement", "Clear", "AppendTo", "PrependTo", "Print", "Throw", "Return"];
     !e.is_atom() && !e.head_name().is_some_and(|h| NO.contains(&h)) && !e.any(&mut |t| t.head_name().is_some_and(|h| CHANGES.contains(&h) || h.starts_with("Random")))
 }
 impl Run {

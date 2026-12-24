@@ -196,7 +196,7 @@ pub(super) const FUNCTIONS: &[Function] = &[
             out.push(e.clone());
             Ok(true)
         })?;
-        Ok(Out::Done(pack(out)))
+        Ok(Out::Eval(pack(out)))
     }).examples(&[("Level[{a,{b}},{2}]", "{b}"), ("Level[a+f[b],{-1}]", "{a,b}")]),
     f("BlockMap", "BlockMap[f, l, n, d] applies f to the lists of Partition[l, n, d]").args(3, 4).parts(|cx, a| {
         if !listed(cx, a[1].expr(), "BlockMap")? {
@@ -780,8 +780,38 @@ fn turned(cx: &mut Cx, a: &[Val]) -> Result<Option<Out>, Stop> {
     cx.owes(&v.prov().whole());
     Ok(Some(Out::Done(Expr::list(out.into_iter().map(Expr::reals).collect()))))
 }
+/// Rows with names, or columns with names, or both: the names change places too.
+fn transpose_keys(cx: &mut Cx, v: &Val) -> R {
+    // The names, if there are any, and the elements.
+    let taken = |e: &Expr| -> Option<(Option<Vec<Expr>>, Vec<Expr>)> {
+        match e.as_assoc() {
+            Some(m) => {
+                let (k, v) = (0..m.len()).filter_map(|i| m.nth(i)).map(|x| (x.0.clone(), x.1.clone())).unzip();
+                Some((Some(k), v))
+            }
+            None if e.is_list() => Some((None, (0..e.len()).filter_map(|i| e.at(i)).collect())),
+            None => None,
+        }
+    };
+    let (outer, rows) = taken(v.expr()).unwrap();
+    let rows: Option<Vec<_>> = rows.iter().map(taken).collect();
+    let Some(rows) = rows.filter(|r| !r.is_empty() && r.iter().all(|x| x.0 == r[0].0 && x.1.len() == r[0].1.len())) else {
+        return cx.refuse(Kind::Input, "Transpose needs rows of the same length and with the same names in the same order");
+    };
+    cx.spend(8 * rows.len() as u64 * (rows[0].1.len() as u64 + 1))?;
+    cx.owes(&v.prov().whole());
+    let named = |names: &Option<Vec<Expr>>, x: Vec<Expr>| match names {
+        Some(k) => Expr::association(k.iter().cloned().zip(x)),
+        None => Expr::list(x),
+    };
+    let columns = (0..rows[0].1.len()).map(|j| named(&outer, rows.iter().map(|r| r.1[j].clone()).collect())).collect();
+    Ok(Out::Done(named(&rows[0].0, columns)))
+}
 fn transpose(cx: &mut Cx, a: &[Val]) -> R {
     let v = &a[0];
+    if a.len() == 1 && (v.expr().as_assoc().is_some() || v.is_list() && v.expr().at(0).is_some_and(|x| x.as_assoc().is_some())) {
+        return transpose_keys(cx, v);
+    }
     if !listed(cx, v.expr(), "Transpose")? {
         return Ok(Out::Same);
     }

@@ -32,6 +32,7 @@ mod known;
 mod rules;
 mod sets;
 mod symbols;
+pub(super) use symbols::fits;
 mod update;
 pub(crate) use sets::Set;
 
@@ -183,9 +184,20 @@ enum Frame {
     Tag { e: Expr },
     /// Does the thrown tag match?
     Caught(Box<Caught>),
-    /// `Check`: `notes` there were before.
-    Watch { other: Expr, notes: u32, base: u32 },
-    Quiet { notes: u32 },
+    /// `Check[...]`, and how much had been noted before, by how many messages.
+    Watch { e: Expr, noted: u32, named: u32, base: u32 },
+    /// `Quiet[...]`: how many notes there were.
+    Quiet { e: Expr, notes: u32, noted: u32, named: u32 },
+    /// A sequence of statements with a `Label` among them.
+    Labels { e: Expr, base: u32 },
+    /// `CheckAbort[e, other]`
+    Shield { other: Expr, base: u32 },
+    /// `AbortProtect`, and whether `Abort[]` was used inside.
+    Protect { late: bool },
+    /// What `WithCleanup` does in the end, however it is left.
+    Cleanup { last: Expr },
+    /// It is being done, and then it goes on with this.
+    After(Box<(Result<Expr, Stop>, Prov)>),
     /// A built-in waits for the value: the loop that was started for it ends here.
     Floor,
 }
@@ -330,6 +342,8 @@ impl Kernel {
                 self.invalid(&c);
                 Ok(Val::new(Expr::symbol(sym::INDETERMINATE), prov))
             }
+            Err(Stop::Abort) => Ok(Val::new(Expr::sym("$Aborted"), prov)),
+            Err(Stop::Goto(t)) => Err(Refusal { kind: Kind::Input, text: format!("Goto[{0}] was used, and there is no Label[{0}] in a sequence of statements around it", t.text(60).0), at: None }),
             Err(Stop::Break | Stop::Continue) => Err(Refusal { kind: Kind::Input, text: "Break or Continue was used outside a loop".into(), at: None }),
         };
         (self.vals, self.vprov, self.env, self.eprov, self.frames, self.at, self.inner, self.escaped) = (vec![], vec![], vec![], vec![], vec![], 0, 0, false);
@@ -474,7 +488,7 @@ impl Kernel {
     /// Names that belong to the table or are constants, and cannot be variables. A prelude gives values to names of the
     /// table, such as `$Context`.
     fn taken(&self, s: Sym) -> bool {
-        self.reg.get(s).is_some() && !self.loading || quod_expr::is_constant_sym(s)
+        self.reg.get(s).is_some_and(|f| f.attrs & attr::SETTABLE == 0) && !self.loading || quod_expr::is_constant_sym(s)
     }
     /// What the slots mentioned by `e` depend on. For expressions that leave the frame unevaluated.
     fn slot_prov(&self, e: &Expr) -> Prov {
@@ -704,7 +718,7 @@ impl Kernel {
         self.prov = p;
         Act::Ret(v)
     }
-    fn attrs(&self, s: Sym) -> u32 {
+    pub(crate) fn attrs(&self, s: Sym) -> u32 {
         self.defs.get(s).and_then(|d| d.attrs).unwrap_or_else(|| self.reg.get(s).map_or(0, |f| f.attrs))
     }
     fn args(&mut self, e: Expr, from: usize, base: usize) -> R<Act> {
@@ -896,6 +910,32 @@ impl Kernel {
         let same = |x: &Expr, y: &Expr| x.ptr_eq(y) || x.is_atom() && x.as_sym().is_none() && x == y;
         let kept = e.filter(|e| !e.has_local() && e.len() == a.len() && e.as_packed().is_none() && same(e.head(), &h) && e.args().iter().zip(a).all(|(x, y)| same(x, y)));
         let list = h.is(sym::LIST);
+        // `{a, Splice[{b, c}]}` is `{a, b, c}`, and `{1, Nothing, 2}` has two elements. How many there are depends on what these
+        // two depended on.
+        let spliced = |x: &Expr| x.args_if(sym::SPLICE).filter(|v| matches!(v.len(), 1 | 2) && v[0].is_list() && v.get(1).is_none_or(|h| h.is(sym::LIST))).map(|v| v[0].clone());
+        let mut gone = Prov::NONE;
+        let kept = if list && a.iter().any(|x| x.is(sym::NOTHING) || spliced(x).is_some()) {
+            let (vals, provs) = (self.vals.split_off(base), self.vprov.split_off(base));
+            for (x, p) in vals.into_iter().zip(provs) {
+                if let Some(l) = spliced(&x) {
+                    let p = p.whole();
+                    for y in l.args().iter().filter(|y| !y.is(sym::NOTHING)) {
+                        self.vals.push(y.clone());
+                        self.vprov.push(p.clone());
+                    }
+                    gone.join(&p);
+                } else if x.is(sym::NOTHING) {
+                    gone.join(&p.whole());
+                } else {
+                    self.vals.push(x);
+                    self.vprov.push(p);
+                }
+            }
+            None
+        } else {
+            kept
+        };
+        let a = &self.vals[base..];
         let r = match kept {
             Some(e) => {
                 let e = e.clone();
@@ -924,7 +964,7 @@ impl Kernel {
         if settled {
             self.defs.stamp(&r);
         }
-        self.ret(r, p)
+        self.ret(r, p.and(&gone))
     }
 
     fn resume(&mut self, f: Frame, v: Expr) -> R<Act> {
@@ -943,6 +983,8 @@ impl Kernel {
                 let p = std::mem::take(&mut self.prov).whole();
                 self.under(p)?;
                 if v == *e.head() {
+                    // An association as it was typed is equal to its value, and is not the same thing.
+                    let e = if v.ptr_eq(e.head()) { e } else { Expr::apply(v, e.args().to_vec()) };
                     return self.args(e, 0, self.vals.len());
                 }
                 Ok(Act::Eval(Expr::apply(v, e.args().to_vec())))
@@ -1239,17 +1281,29 @@ impl Kernel {
                     _ => Ok(self.ret(c.v.expr().clone(), c.v.prov().clone().and(&p))),
                 }
             }
-            Frame::Watch { other, notes, .. } => {
-                if self.cx.noted == notes {
+            Frame::Watch { e, noted, named, .. } => {
+                if !self.heard(&e, noted, named)? {
                     return Ok(Act::Ret(v));
                 }
                 let p = std::mem::take(&mut self.prov).whole();
                 self.under(p)?;
-                Ok(Act::Eval(other))
+                Ok(Act::Eval(e.args()[1].clone()))
             }
-            Frame::Quiet { notes } => {
-                self.cx.notes.truncate(notes as usize);
+            Frame::Quiet { e, notes, noted, named } => {
+                self.hush(&e, notes, noted, named)?;
                 Ok(Act::Ret(v))
+            }
+            Frame::Labels { .. } | Frame::Shield { .. } => Ok(Act::Ret(v)),
+            Frame::Protect { late } => if late { Err(Stop::Abort) } else { Ok(Act::Ret(v)) },
+            Frame::Cleanup { last } => {
+                let p = std::mem::take(&mut self.prov);
+                self.push(Frame::After(Box::new((Ok(v), p))))?;
+                Ok(Act::Eval(last))
+            }
+            Frame::After(b) => {
+                let (r, p) = *b;
+                self.prov = p;
+                r.map(Act::Ret)
             }
         }
     }
@@ -1275,7 +1329,7 @@ impl Kernel {
                     Frame::Seq { e, .. } | Frame::Args { e, .. } | Frame::AndOr { e, .. } | Frame::While { e, .. } | Frame::Set { e } | Frame::With { e, .. } | Frame::Inits { e } | Frame::Suppose { e } | Frame::If { e } | Frame::Range { e, .. } | Frame::Which { e, .. } | Frame::Tag { e } | Frame::Step { e } => Some(e),
                     Frame::Switch(s) => Some(&s.e),
                     Frame::Steps(s) => Some(&s.e),
-                    Frame::Watch { other, .. } => Some(other),
+                    Frame::Watch { e, .. } => Some(e),
                     Frame::Loop(l) => Some(&l.body),
                     _ => None,
                 };
@@ -1378,14 +1432,44 @@ impl Kernel {
                         return Ok(self.ret(Expr::symbol(sym::FAIL), p));
                     }
                 }
-                Frame::Watch { other, base, .. } => {
-                    if let Stop::Refuse(Refusal { kind: Kind::Input | Kind::Undefined, text, .. }) = &s {
-                        self.cx.note(text.clone());
+                Frame::Watch { e, base, .. } => {
+                    if let Stop::Refuse(Refusal { kind: Kind::Input | Kind::Undefined, text, at }) = &s {
+                        if self.wanted(&e, at.as_ref())? {
+                            self.cx.note(text.clone());
+                            self.cut(base as usize);
+                            let p = std::mem::take(&mut self.prov).whole();
+                            self.under(p)?;
+                            return Ok(Act::Eval(e.args()[1].clone()));
+                        }
+                    }
+                }
+                Frame::Quiet { e, notes, noted, named } => self.hush(&e, notes, noted, named)?,
+                Frame::Labels { e, base } => {
+                    if let Stop::Goto(t) = &s {
+                        if let Some(i) = self.label(&e, t)? {
+                            self.left();
+                            self.cut(base as usize);
+                            self.cx.spend(64)?;
+                            self.push(Frame::Labels { e: e.clone(), base })?;
+                            self.push(Frame::Seq { e, i })?;
+                            return Ok(self.ret(Expr::null(), Prov::NONE));
+                        }
+                    }
+                }
+                Frame::Shield { other, base } => {
+                    if matches!(s, Stop::Abort) && self.cx.session.over.is_none() {
                         self.cut(base as usize);
                         let p = std::mem::take(&mut self.prov).whole();
                         self.under(p)?;
                         return Ok(Act::Eval(other));
                     }
+                }
+                Frame::Protect { late: true } if !matches!(s, Stop::Refuse(_)) => s = Stop::Abort,
+                // With the budget gone nothing more can be done, not even this.
+                Frame::Cleanup { last } if !matches!(s, Stop::Refuse(Refusal { kind: Kind::Budget | Kind::Cancelled, .. })) => {
+                    let p = std::mem::take(&mut self.prov);
+                    self.push(Frame::After(Box::new((Err(s), p))))?;
+                    return Ok(Act::Eval(last));
                 }
                 Frame::Native { open, .. } => self.open = open,
                 _ => {}
@@ -1420,6 +1504,15 @@ impl Kernel {
     pub fn assumptions(&self) -> &Assumptions {
         &self.cx.facts
     }
+    /// `$MessageList` again.
+    pub(crate) fn messages(&mut self) {
+        let v = self.cx.named.iter().take(100).map(|m| Expr::fn1(sym::HOLD_FORM, m.0.clone())).collect();
+        self.tell("$MessageList", Expr::list(v));
+    }
+    /// Is there a definition kept with `s` for calls of `h`, such as `Format[s[x_]] := ...`?
+    pub(crate) fn has_rule_for(&self, s: Sym, h: Sym) -> bool {
+        self.defs.get(s).and_then(|d| d.more.as_ref()).is_some_and(|m| m.up.iter().any(|r| r.lhs.head_sym() == Some(h)))
+    }
     /// Does this name mean anything here, from the table or from a definition?
     pub fn knows(&self, s: Sym) -> bool {
         self.reg.get(s).is_some() || self.defs.get(s).is_some()
@@ -1433,6 +1526,10 @@ impl Kernel {
         self.defs.temporaries()
     }
     pub(crate) fn take_notes(&mut self) -> Vec<String> {
+        if !self.cx.named.is_empty() {
+            self.cx.named.clear();
+            self.messages();
+        }
         std::mem::take(&mut self.cx.notes)
     }
 }

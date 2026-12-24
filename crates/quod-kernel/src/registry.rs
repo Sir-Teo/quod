@@ -43,7 +43,18 @@ pub mod attr {
     pub const OPERATOR_LAST: u32 = 1 << 23;
     /// `GENERIC`, and every case of an `If` or `Piecewise` that it changes is in the result.
     pub const CASES: u32 = GENERIC | 1 << 24;
+    /// A name of the table with a value that a program may change, such as `$RecursionLimit`.
+    pub const SETTABLE: u32 = 1 << 27;
     pub const PROTECTED: u32 = 512;
+    /// `N` leaves the first argument as it is, or all others.
+    pub const N_HOLD_FIRST: u32 = 1 << 13;
+    pub const N_HOLD_REST: u32 = 1 << 14;
+    /// `Dt` takes it for a number.
+    pub const CONSTANT: u32 = 1 << 15;
+    /// `Definition` does not show how it is defined.
+    pub const READ_PROTECTED: u32 = 1 << 16;
+    /// A mark that a program can read; nothing here goes by it.
+    pub const TEMPORARY: u32 = 1 << 17;
     pub const LOCKED: u32 = 1024;
     /// Does more than give a value: assigns, or leaves a loop or a function. Whether such a call runs matters to what
     /// comes after it, so the kernel has to know.
@@ -53,6 +64,7 @@ pub mod attr {
     pub const NAMES: &[(&str, u32)] = &[
         ("HoldAllComplete", HOLD_COMPLETE), ("HoldAll", HOLD_ALL), ("HoldFirst", HOLD_FIRST), ("HoldRest", HOLD_REST), ("SequenceHold", SEQ_HOLD), ("Flat", FLAT),
         ("Orderless", ORDERLESS), ("Listable", LISTABLE), ("OneIdentity", ONE_IDENTITY), ("NumericFunction", NUMERIC), ("Protected", PROTECTED), ("Locked", LOCKED),
+        ("NHoldAll", N_HOLD_FIRST | N_HOLD_REST), ("NHoldFirst", N_HOLD_FIRST), ("NHoldRest", N_HOLD_REST), ("Constant", CONSTANT), ("ReadProtected", READ_PROTECTED), ("Temporary", TEMPORARY),
     ];
 }
 
@@ -228,6 +240,10 @@ impl Function {
     /// them that is left at the end was not settled, and there is no answer.
     pub const fn covers(mut self) -> Function {
         self.covers = true;
+        self
+    }
+    pub(crate) const fn settable(mut self) -> Function {
+        self.attrs = self.attrs & !attr::PROTECTED | attr::SETTABLE;
         self
     }
     pub(crate) const fn core(mut self) -> Function {

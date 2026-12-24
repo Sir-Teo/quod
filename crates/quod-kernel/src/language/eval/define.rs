@@ -12,7 +12,7 @@ enum Place {
     Up,
 }
 /// The call on the left side of a definition, without the conditions around it.
-fn call_of(mut l: &Expr) -> &Expr {
+pub(super) fn call_of(mut l: &Expr) -> &Expr {
     while let (Some(sym::CONDITION), [x, _]) | (Some(sym::HOLD_PATTERN), [x]) = (l.head_sym(), l.args()) {
         l = x;
     }
@@ -208,6 +208,11 @@ impl Kernel {
                 }
                 vec![(t, Place::Up)]
             }
+            // How `f[x]` is written, or what its number is, is said about `f`.
+            (_, None, Some(sym::N | sym::FORMAT)) if own == Place::Down && !call.is_empty() => match tag_of(&call.args()[0]) {
+                Some(t) => vec![(t, Place::Up)],
+                None => vec![],
+            },
             (_, _, Some(b)) => vec![(b, own)],
             _ => vec![],
         };

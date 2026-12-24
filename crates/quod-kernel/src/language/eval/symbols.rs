@@ -19,7 +19,7 @@ fn names(mut bits: u32) -> Vec<Expr> {
     v.into_iter().map(Expr::sym).collect()
 }
 /// Does `name` fit `pattern`, where `*` stands for any letters and `@` for some that are no capitals?
-pub(super) fn fits(pattern: &str, name: &str) -> bool {
+pub(in crate::language) fn fits(pattern: &str, name: &str) -> bool {
     let (p, n): (Vec<char>, Vec<char>) = (pattern.chars().collect(), name.chars().collect());
     // Row `i` says which beginnings of the name the first `i` signs of the pattern fit.
     let mut row = vec![false; n.len() + 1];
@@ -156,7 +156,7 @@ impl Kernel {
             let s = x.as_sym().or_else(|| x.as_str().map(Sym::new));
             b |= match s.and_then(attribute) {
                 Some(b) => b,
-                None if s.is_some_and(|s| ["NHoldAll", "NHoldFirst", "NHoldRest", "Constant", "ReadProtected", "Temporary", "Stub"].contains(&s.name())) => {
+                None if s.is_some_and(|s| s.is("Stub")) => {
                     return self.cx.refuse(Kind::Unsupported, format!("The attribute {x} would have no effect here yet"));
                 }
                 None => return self.cx.refuse(Kind::Input, format!("{} is not an attribute", x.text(60).0)),
@@ -192,6 +192,24 @@ impl Kernel {
     pub(crate) fn values_of(&mut self, what: &str, a: &[Expr]) -> R<Out> {
         let [s] = self.meant(a, true)?[..] else { return Ok(Out::Same) };
         self.told(s);
+        let rule = |l: Expr, r: &Expr| Expr::fn2(sym::RULE_DELAYED, Expr::fn1(sym::HOLD_PATTERN, l), r.clone());
+        let of = |h: Sym, more: Vec<Expr>| Expr::of(h, [vec![Expr::symbol(s)], more].concat());
+        let more = self.defs.get(s).and_then(|d| d.more.clone());
+        match what {
+            "Messages" => return Ok(Out::Done(Expr::list(more.as_ref().map_or(vec![], |m| m.texts.iter().map(|t| rule(of(sym::MESSAGE_NAME, vec![t.0.clone()]), &t.1)).collect())))),
+            "DefaultValues" => return Ok(Out::Done(Expr::list(more.as_ref().map_or(vec![], |m| m.default.iter().map(|d| rule(of(sym::DEFAULT, d.0.iter().map(|k| Expr::from(*k as i64)).collect()), &d.1)).collect())))),
+            // They are kept like other definitions for calls with `s` in them.
+            "UpValues" | "NValues" | "FormatValues" => {
+                let v = self.listed("UpValues", s)?;
+                let about = |r: &Expr| match super::define::call_of(&r.args()[0]).head_sym() {
+                    Some(sym::N) => "NValues",
+                    Some(sym::FORMAT) => "FormatValues",
+                    _ => "UpValues",
+                };
+                return Ok(Out::Done(Expr::list(v.args().iter().filter(|r| about(r) == what).cloned().collect())));
+            }
+            _ => {}
+        }
         Ok(Out::Done(self.listed(what, s)?))
     }
     /// `ValueQ[e]` for a name; what else has a value is seen by evaluating it.
@@ -333,7 +351,8 @@ impl Kernel {
         let s = a[0].as_sym()?;
         self.told(s);
         let own = self.defs.get(s).and_then(|d| d.more.as_ref()?.texts.iter().find(|t| same_name(&t.0, &a[1])).map(|t| t.1.clone()));
-        own.or_else(|| self.reg.get(s).filter(|_| a[1].as_str() == Some("usage")).map(|f| Expr::str(f.usage())))
+        let table = |k: &Kernel| k.reg.get(s).filter(|_| a[1].as_str() == Some("usage")).map(|f| Expr::str(f.usage()));
+        own.or_else(|| table(self)).or_else(|| if s.is("General") { crate::language::session::general(a[1].as_str()?) } else { None })
     }
 }
 #[cfg(test)]

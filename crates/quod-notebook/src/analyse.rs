@@ -279,7 +279,7 @@ impl Walk {
                 self.assign(l, Some(r), false);
             }
             ("SetDelayed", [l, r]) => self.assign(l, Some(r), true),
-            ("AddTo" | "SubtractFrom" | "TimesBy" | "DivideBy" | "AppendTo" | "PrependTo", [l, r]) => {
+            ("AddTo" | "SubtractFrom" | "TimesBy" | "DivideBy" | "ApplyTo" | "AppendTo" | "PrependTo", [l, r]) => {
                 self.eager(r);
                 self.eager(l);
                 self.assign(if l.args_of("Part").is_some() { &l.args()[0] } else { l }, None, false);

@@ -314,6 +314,7 @@ pub fn expression(k: &mut Kernel, e: &Expr) -> Result<Reply, String> {
     let bare = Reply { late: late.clone(), result: Some(v.clone()), value: Some(v.clone()), conditions: r.conditions.clone(), notes: r.notes.clone(), printed: r.printed.clone(), reason: r.reason.clone(), ..Reply::new(&r.title, e, r.grade) };
     let ran = within(Limits { late, ..Default::default() }, || dressed(k, h, e, v, &rec, r));
     let mut r = if ran.why.is_none() { ran.value? } else { bare };
+    r.result = r.result.map(|v| k.brief(&v));
     r.record = Some(rec);
     Ok(r)
 }

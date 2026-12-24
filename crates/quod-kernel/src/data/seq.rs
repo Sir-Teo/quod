@@ -86,6 +86,10 @@ pub(super) fn list(v: Vec<Val>, level: Prov) -> Val {
 /// The same with another head.
 pub(super) fn like(h: &Expr, v: Vec<Val>, level: Prov) -> Val {
     if h.is(sym::LIST) {
+        if v.iter().any(|x| x.expr().is(sym::NOTHING)) {
+            let gone = v.iter().filter(|x| x.expr().is(sym::NOTHING)).fold(level, |p, x| p.and(&x.prov().whole()));
+            return list(v.into_iter().filter(|x| !x.expr().is(sym::NOTHING)).collect(), gone);
+        }
         return list(v, level);
     }
     let p = with_parts(level, v.iter().map(|x| x.prov().clone()).collect());
@@ -149,6 +153,20 @@ pub(super) fn give(cx: &mut Cx, v: Val) -> R {
 pub(super) fn value(cx: &mut Cx, v: Val) -> R {
     cx.owes(v.prov());
     Ok(Out::Done(v.expr().clone()))
+}
+/// The part `v` of `from`, found at `path`. The parts of a value are values, but for those of `Hold[...]` and the like:
+/// they are evaluated now that they are out.
+pub(super) fn element(cx: &mut Cx, from: &Expr, path: &[Val], v: Val) -> R {
+    let (mut e, mut held) = (from.clone(), false);
+    for k in path {
+        held = held || cx.holds(e.head());
+        let (Some(k), n) = (k.expr().as_i64().filter(|k| *k != 0), e.len() as i64) else { break };
+        match usize::try_from(if k > 0 { k - 1 } else { n + k }).ok().and_then(|k| e.at(k)) {
+            Some(x) if !x.is_atom() => e = x,
+            _ => break,
+        }
+    }
+    if held { Ok(Out::Eval(v.again())) } else { value(cx, v) }
 }
 /// `v` with the parts that a program sees: a complex number in a sum is one of its terms.
 pub(super) fn seen(v: &Val) -> Val {

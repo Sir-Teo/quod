@@ -31,6 +31,17 @@ fn a_script_reads_packages_beside_it() {
     let (code, _, err) = script("missing", "Needs[\"Vegetable`\"]");
     assert!(code == 1 && err.contains("Vegetable"), "{err}");
 }
+/// A hundred lines with a package and a file of tests: messages, options, scopes, loops, patterns, associations, texts,
+/// failures, and the code with which it ends.
+#[test]
+fn a_whole_script_runs() {
+    let file = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/script/main.m");
+    let o = Command::new(env!("CARGO_BIN_EXE_quod")).args(["--file", file, "x", "y"]).output().unwrap();
+    let (out, err) = (String::from_utf8(o.stdout).unwrap(), String::from_utf8(o.stderr).unwrap());
+    assert_eq!(out, include_str!("script/main.out"), "{err}");
+    assert_eq!(o.status.code(), Some(3), "{err}");
+    assert!(err.contains("The length -2 in Circle2[-2] is negative."), "{err}");
+}
 /// Lines that come from somebody else, one answer each: no files, no clock, and the same every time.
 #[test]
 fn lines_from_others_get_nothing_from_outside() {

@@ -17,6 +17,9 @@ impl Kernel {
                 Act::Eval(t.clone())
             }
             (sym::COMPOUND, [x, ..]) => {
+                if a.iter().any(|x| x.head_sym() == Some(sym::LABEL)) {
+                    self.push(Frame::Labels { e: e.clone(), base })?;
+                }
                 if a.len() > 1 {
                     self.push(Frame::Seq { e: e.clone(), i: 1 })?;
                 }
@@ -125,14 +128,41 @@ impl Kernel {
                 self.push(Frame::Try)?;
                 Act::Eval(x.clone())
             }
-            (sym::CHECK, [x, other]) => {
-                self.push(Frame::Watch { other: other.clone(), notes: self.cx.noted, base })?;
+            (sym::CHECK, [x, _, ..]) => {
+                self.push(Frame::Watch { e: e.clone(), noted: self.cx.noted, named: self.cx.named.len() as u32, base })?;
                 Act::Eval(x.clone())
             }
-            (sym::QUIET, [x]) => {
-                self.push(Frame::Quiet { notes: self.cx.notes.len() as u32 })?;
+            (sym::QUIET, [x, ..]) if a.len() <= 3 => {
+                self.push(Frame::Quiet { e: e.clone(), notes: self.cx.notes.len() as u32, noted: self.cx.noted, named: self.cx.named.len() as u32 })?;
                 Act::Eval(x.clone())
             }
+            (sym::GOTO, [t]) => {
+                let t = self.closed(t)?.0;
+                self.prov = Prov::NONE;
+                return Err(Stop::Goto(t));
+            }
+            (sym::ABORT, []) => {
+                self.prov = Prov::NONE;
+                // `CheckAbort` inside an `AbortProtect` hears of it at once, and what is around that only when it is done.
+                match self.frames.iter_mut().rev().take_while(|f| !matches!(f, Frame::Floor)).find(|f| matches!(f, Frame::Shield { .. } | Frame::Protect { .. })) {
+                    Some(Frame::Protect { late }) => *late = true,
+                    _ => return Err(Stop::Abort),
+                }
+                Act::Ret(Expr::null())
+            }
+            (sym::CHECK_ABORT, [x, other]) => {
+                self.push(Frame::Shield { other: other.clone(), base })?;
+                Act::Eval(x.clone())
+            }
+            (sym::ABORT_PROTECT, [x]) => {
+                self.push(Frame::Protect { late: false })?;
+                Act::Eval(x.clone())
+            }
+            (sym::WITH_CLEANUP, [x, last]) => {
+                self.push(Frame::Cleanup { last: last.clone() })?;
+                Act::Eval(x.clone())
+            }
+            (sym::WITH_CLEANUP, [first, x, last]) => Act::Eval(Expr::of(sym::COMPOUND, vec![first.clone(), Expr::fn2(sym::WITH_CLEANUP, x.clone(), last.clone())])),
             (sym::AND | sym::OR, []) => self.ret(Expr::bool(h == sym::AND), Prov::NONE),
             (sym::BLOCK, [l, _]) => {
                 if !l.is_list() {
@@ -176,6 +206,63 @@ impl Kernel {
             }
             _ => return Ok(None),
         }))
+    }
+    /// The place of `Label[t]` in a sequence of statements.
+    pub(super) fn label(&mut self, e: &Expr, t: &Expr) -> R<Option<u32>> {
+        for (i, x) in e.args().iter().enumerate() {
+            if let Some([l]) = x.args_if(sym::LABEL) {
+                if self.closed(l)?.0 == *t {
+                    return Ok(Some(i as u32));
+                }
+            }
+        }
+        Ok(None)
+    }
+    /// The names of messages from argument `i` of `Check` or `Quiet` on. `None`: all of them.
+    fn listed_messages(&mut self, e: &Expr, i: usize) -> R<Option<Vec<String>>> {
+        let mut out = vec![];
+        for x in e.args().iter().skip(i) {
+            let x = self.closed(x)?.0;
+            for m in x.args_if(sym::LIST).unwrap_or(std::slice::from_ref(&x)) {
+                match m.as_sym() {
+                    _ if m.args_if(sym::MESSAGE_NAME).is_some() => out.push(crate::language::session::message_name(m)),
+                    Some(s) if s.is("All") => return Ok(None),
+                    Some(sym::NONE) => {}
+                    _ => return self.cx.refuse(Kind::Input, format!("{} is not the name of a message, such as f::bad", m.text(60).0)),
+                }
+            }
+        }
+        Ok(if e.len() > i { Some(out) } else { None })
+    }
+    /// Was there anything, since these numbers, that this `Check` listens for?
+    pub(super) fn heard(&mut self, e: &Expr, noted: u32, named: u32) -> R<bool> {
+        Ok(self.cx.noted != noted && self.listed_messages(e, 2)?.is_none_or(|v| self.cx.named[named as usize..].iter().any(|m| v.contains(&crate::language::session::message_name(&m.0)))))
+    }
+    /// Does this `Check` listen for what the call `at` refused? Refusals have no names: those of `Part` are all `Part::...`.
+    pub(super) fn wanted(&mut self, e: &Expr, at: Option<&Expr>) -> R<bool> {
+        let h = at.and_then(|x| x.head_sym()).map_or("", |s| s.name());
+        Ok(self.listed_messages(e, 2)?.is_none_or(|v| v.iter().any(|m| m.split_once("::").is_some_and(|m| m.0 == h))))
+    }
+    /// `Quiet` ends: what was noted since is forgotten, all of it or certain messages.
+    pub(super) fn hush(&mut self, e: &Expr, notes: u32, noted: u32, named: u32) -> R<()> {
+        let Some(v) = self.listed_messages(&e.with_args(e.args().iter().take(2).cloned().collect()), 1)? else {
+            self.cx.notes.truncate(notes as usize);
+            self.cx.named.truncate(named as usize);
+            self.cx.noted = noted;
+            return Ok(());
+        };
+        let new = self.cx.named.split_off(named as usize);
+        for m in new {
+            if !v.contains(&crate::language::session::message_name(&m.0)) {
+                self.cx.named.push(m);
+                continue;
+            }
+            if let Some(k) = self.cx.notes.iter().skip(notes as usize).position(|n| *n == m.1) {
+                self.cx.notes.remove(notes as usize + k);
+            }
+            self.cx.noted = self.cx.noted.wrapping_sub(1);
+        }
+        Ok(())
     }
     /// From now on `new` is assumed. What was assumed before is returned.
     pub(crate) fn assume(&mut self, new: Assumptions) -> Assumptions {

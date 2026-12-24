@@ -264,17 +264,23 @@ pub(super) const FUNCTIONS: &[Function] = &[
     // Reading and writing.
     f("StringRiffle", "StringRiffle[l, s] writes the elements of l with s between them").args(1, usize::MAX).run(Exact, riffle).examples(&[("StringRiffle[{a,1,\"b\"}]", "\"a 1 b\""), ("StringRiffle[{1,2},{\"(\",\", \",\")\"}]", "\"(1, 2)\"")]),
     f("ToString", "ToString[e] is the text that shows e").args(1, 2).run(Exact, |cx, a| {
-        let quoted = match a.get(1) {
-            None => false,
-            Some(f) => match f.as_sym().map(|s| s.name()) {
-                Some("InputForm" | "FullForm") => true,
-                Some("OutputForm" | "StandardForm" | "TraditionalForm") => false,
-                _ => return cx.refuse(Kind::Unsupported, "ToString writes InputForm or OutputForm here"),
-            },
+        let quoted = match a.get(1).and_then(|f| f.as_sym()).map(|s| s.name()) {
+            _ if a.len() == 1 => false,
+            Some("InputForm") => true,
+            Some("OutputForm" | "StandardForm" | "TraditionalForm") => false,
+            // `FullForm[e]` and `TeXForm[e]` say how they are written.
+            Some(f @ ("FullForm" | "TeXForm")) => return Ok(Out::Done(Expr::str(written(cx, &Expr::call(f, vec![a[0].clone()]), false)?))),
+            _ => return cx.refuse(Kind::Unsupported, "ToString writes InputForm, OutputForm, FullForm or TeXForm here"),
         };
         Ok(Out::Done(Expr::str(written(cx, &a[0], quoted)?)))
     }).examples(&[("ToString[x^2]", "\"x^2\""), ("ToString[{\"a\",1}]", "\"{a, 1}\"")]),
     f("InputForm", "InputForm[e] shows e as it can be typed"),
+    f("OutputForm", "OutputForm[e] shows e as text for a person"),
+    f("StandardForm", "StandardForm[e] shows e as formulas are shown here"),
+    f("TraditionalForm", "TraditionalForm[e] shows e as formulas are shown here"),
+    f("FullForm", "FullForm[e] shows e as programs see it: FullForm[a + b] is written Plus[a, b]"),
+    f("TeXForm", "TeXForm[e] shows e as it is typed in LaTeX"),
+    f("Short", "Short[e, n] shows about n lines of e"),
     f("ToExpression", "ToExpression[s] is the value of what the text s says").attrs(ACTS).args(1, 3).run(Exact, |cx, a| {
         if a[0].is_list() {
             return Ok(Out::Eval(Expr::list((0..a[0].len()).map(|k| Expr::call("ToExpression", std::iter::once(a[0].at(k).unwrap()).chain(a[1..].iter().cloned()).collect())).collect())));
@@ -918,7 +924,8 @@ fn replace(cx: &mut Cx, a: &[Expr]) -> R {
 
 // ---------- writing ----------
 /// The text that shows `e`. Texts inside it lose their quotes unless `quoted`.
-fn written(cx: &mut Cx, e: &Expr, quoted: bool) -> Result<String, Stop> {
+pub(crate) fn written(cx: &mut Cx, e: &Expr, quoted: bool) -> Result<String, Stop> {
+    let e = &if quoted { cx.brief(e) } else { cx.formatted(e)? };
     let e = match e.head_name() {
         Some("InputForm") if e.len() == 1 => return written(cx, &e.args()[0], true),
         Some("StringForm") if !e.is_empty() && e.args()[0].as_str().is_some() => return fill(cx, e.args()[0].as_str().unwrap(), &e.args()[1..]),
@@ -930,27 +937,9 @@ fn written(cx: &mut Cx, e: &Expr, quoted: bool) -> Result<String, Stop> {
     }
     cx.spend(e.size().saturating_mul(8))?;
     let _room = cx.reserve(e.size().saturating_mul(8))?;
-    let s = e.to_string();
+    let s = if quoted { e.to_string() } else { quod_expr::plain(e) };
     cx.spend(s.len() as u64)?;
-    if quoted || !s.contains('"') {
-        return Ok(s);
-    }
-    // Between quotes the text stands as it would be typed.
-    let (mut out, mut c, mut inside) = (String::with_capacity(s.len()), s.chars(), false);
-    while let Some(x) = c.next() {
-        match x {
-            '"' => inside = !inside,
-            '\\' if inside => match c.next() {
-                Some('n') => out.push('\n'),
-                Some('t') => out.push('\t'),
-                Some('r') => out.push('\r'),
-                Some(x) => out.push(x),
-                None => {}
-            },
-            x => out.push(x),
-        }
-    }
-    Ok(out)
+    Ok(s)
 }
 fn riffle(cx: &mut Cx, a: &[Expr]) -> R {
     if !listed(cx, &a[0], "StringRiffle")? {

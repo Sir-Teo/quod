@@ -120,10 +120,6 @@ fn city(cx: &mut Cx, a: &[Expr]) -> R {
     }
 }
 pub const FUNCTIONS: &[Function] = &[
-    Function::new("Print", "Print[e] shows e").attrs(GENERIC).run(Basis::Exact, |cx, a| {
-        cx.print(a.iter().map(quod_engine::eval::text).collect::<String>());
-        Ok(Out::Done(Expr::null()))
-    }).examples(&[("Print[1]", "Null")]),
     Function::new("Plot", "Plot[f, {x, a, b}] draws the graph; with options behind that, PlotStyle -> Red, it stays as it is and is drawn as a whole").args(2, 64).attrs(HOLD_ALL | GENERIC).binds(|a| crate::calculus::bound(a).iter().map(|_| Expr::sym("\u{1}x")).collect()).run(Basis::Machine, plot),
     Function::new("Graphics", "a picture"),
     Function::new("Line", "a line through points"),

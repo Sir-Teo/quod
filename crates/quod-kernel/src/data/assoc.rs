@@ -140,6 +140,10 @@ fn new(cx: &mut Cx, a: &[Val]) -> R {
     let mut all = vec![];
     let mut level = Prov::NONE;
     for x in a {
+        if x.expr().is(sym::NOTHING) {
+            level.join(&x.prov().whole());
+            continue;
+        }
         match pairs(cx, x)? {
             Some(mut p) => {
                 // The pairs of a rule carry everything themselves.

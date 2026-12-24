@@ -157,12 +157,14 @@ mod tests {
         assert_eq!(complete("Int")[0].0, "Integrate");
         assert_eq!(complete("solve").iter().map(|b| b.0).collect::<Vec<_>>(), ["Solve", "DSolve", "NSolve", "LinearSolve"]);
     }
-    /// Offering a function the engine lacks would be a false promise.
+    /// Offering a function that neither the kernel nor what stands behind it has would be a false promise.
     #[test]
     fn the_engine_knows_every_name() {
-        let d = concat!(env!("CARGO_MANIFEST_DIR"), "/../quod-engine/src");
-        let Ok(files) = std::fs::read_dir(d) else { return };
-        let src: String = files.filter_map(|f| std::fs::read_to_string(f.ok()?.path()).ok()).collect();
+        fn read(d: &std::path::Path) -> String {
+            let Ok(files) = std::fs::read_dir(d) else { return std::fs::read_to_string(d).unwrap_or_default() };
+            files.filter_map(|f| Some(read(&f.ok()?.path()))).collect()
+        }
+        let src = ["kernel", "bridge", "engine"].map(|c| read(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../quod-{c}/src")))).concat();
         for b in BUILTINS.iter().filter(|b| b.0 != "Manipulate") {
             assert!(src.contains(&format!("\"{}\"", b.0)), "{}", b.0);
         }

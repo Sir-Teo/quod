@@ -27,6 +27,10 @@ pub enum Stop {
     Throw(Expr, Option<Expr>),
     /// The condition of a rule, evaluated on its right side, is not true but this: the rule does not apply.
     Fail(Expr),
+    /// To the `Label` with this name, in a sequence of statements around it.
+    Goto(Expr),
+    /// `Abort[]`. What somebody at the screen stops is a refusal, which no program can catch.
+    Abort,
 }
 pub(crate) type R<T> = Result<T, Stop>;
 
@@ -57,6 +61,8 @@ pub(crate) struct State {
     pub notes: Vec<String>,
     /// How often something was noted, also what stood there already, or came out as `ComplexInfinity` or `Indeterminate`.
     pub noted: u32,
+    /// The messages among them that a program sent by name, for `Quiet` and `Check`: the name and the text.
+    pub named: Vec<(Expr, String)>,
     /// What `Print` was given, line by line.
     pub printed: Vec<String>,
     /// How the last answer of a search was tested, in words: for calls of what, and which grade the words explain.
@@ -88,7 +94,7 @@ pub(crate) struct State {
 }
 impl State {
     pub fn new(reg: Option<Arc<Registry>>) -> State {
-        State { facts: Assumptions::new(reg.clone()), reg, used: Prov::NONE, todo: vec![], notes: vec![], noted: 0, printed: vec![], because: None, lost: None, steps: None, behind: Prov::NONE, base: 0, level: 0, failed: None, came: Prov::NONE, machine: Prov::basis_of(Basis::Machine), factored: vec![], polys: VecDeque::new(), sums: vec![], session: Session::default() }
+        State { facts: Assumptions::new(reg.clone()), reg, used: Prov::NONE, todo: vec![], notes: vec![], noted: 0, named: vec![], printed: vec![], because: None, lost: None, steps: None, behind: Prov::NONE, base: 0, level: 0, failed: None, came: Prov::NONE, machine: Prov::basis_of(Basis::Machine), factored: vec![], polys: VecDeque::new(), sums: vec![], session: Session::default() }
     }
     pub fn refuse<T>(&self, kind: Kind, text: impl Into<String>) -> R<T> {
         Err(Stop::Refuse(Refusal { kind, text: text.into(), at: None }))
@@ -304,6 +310,75 @@ fn values(e: &Expr) -> Vec<Expr> {
     }
 }
 impl<'k> Cx<'k> {
+    /// A message with a name, for `Check`, `Quiet` and `$MessageList`.
+    pub(crate) fn sent(&mut self, name: Expr, text: String) -> R<()> {
+        self.spend(1000 + text.len() as u64)?;
+        let st = self.st_mut();
+        st.named.push((name, text.clone()));
+        let n = st.named.len();
+        st.note(text);
+        // A program that sends thousands of them does not ask for the list.
+        if n <= 100 {
+            self.kernel()?.messages();
+        }
+        Ok(())
+    }
+    /// `e` as it is shown: with every call for which `Format[f[x_]] := ...` was used as that says, and names without a context
+    /// that is on the path. A format may use others, but not without end.
+    pub(crate) fn formatted(&mut self, e: &Expr) -> R<Expr> {
+        let e = self.formatted_to(e, 32)?;
+        Ok(self.brief(&e))
+    }
+    pub(crate) fn brief(&self, e: &Expr) -> Expr {
+        match &self.0 {
+            Host::Of(k) => k.brief(e),
+            Host::Bare(_) => e.clone(),
+        }
+    }
+    fn formatted_to(&mut self, e: &Expr, deep: u32) -> R<Expr> {
+        let Host::Of(k) = &self.0 else { return Ok(e.clone()) };
+        if e.bloom() & k.defs.ups == 0 || deep == 0 {
+            return Ok(e.clone());
+        }
+        let own = |k: &Kernel, t: &Expr| t.as_sym().or_else(|| t.head_sym()).is_some_and(|s| k.has_rule_for(s, sym::FORMAT));
+        self.spend(4 * e.size())?;
+        let mut found: std::collections::HashMap<Expr, Expr> = Default::default();
+        e.visit(&mut |t| {
+            let is = own(k, t);
+            if is {
+                found.insert(t.clone(), Expr::null());
+            }
+            !is
+        });
+        let calls: Vec<Expr> = found.keys().cloned().collect();
+        for t in calls {
+            let v = self.value(&Expr::fn1(sym::FORMAT, t.clone()))?;
+            let v = if v == t { v } else { self.formatted_to(&v, deep - 1)? };
+            found.insert(t, v);
+        }
+        Ok(e.rebuild_with(&|t| found.get(t).cloned(), &mut |t| t))
+    }
+    /// The text that shows `e` in a message, about so long at most.
+    pub(crate) fn shown(&mut self, e: &Expr, most: usize) -> R<String> {
+        let e = self.formatted(e)?;
+        Ok(e.as_str().map_or_else(|| e.text(most).0, str::to_string))
+    }
+    /// Does this function leave some of its arguments as they are typed?
+    pub(crate) fn holds(&self, h: &Expr) -> bool {
+        matches!((&self.0, h.as_sym()), (Host::Of(k), Some(s)) if k.attrs(s) & crate::attr::HOLD_ALL != 0)
+    }
+    /// Which arguments of this call `N` leaves as they are.
+    pub(crate) fn n_holds(&self, e: &Expr) -> impl Fn(usize) -> bool {
+        let at = match (&self.0, e.head_sym()) {
+            (Host::Of(k), Some(s)) => k.attrs(s),
+            _ => 0,
+        };
+        move |i| at & if i == 0 { crate::attr::N_HOLD_FIRST } else { crate::attr::N_HOLD_REST } != 0
+    }
+    /// May `N[f[x_]] = ...` have been used for the `f` of this call?
+    pub(crate) fn has_number_rule(&self, e: &Expr) -> bool {
+        matches!((&self.0, e.head_sym()), (Host::Of(k), Some(s)) if k.has_rule_for(s, sym::N))
+    }
     pub(crate) fn bare() -> Cx<'static> {
         Cx(Host::Bare(Box::new(State::new(None))))
     }
@@ -448,7 +523,7 @@ impl<'k> Cx<'k> {
         self.spend(0)?;
         let r = match ran.value {
             Ok(v) if ran.why.is_none() => Some((v, d)),
-            Err(s @ Stop::Throw(..)) if ran.why.is_none() => return Err(s),
+            Err(s @ (Stop::Throw(..) | Stop::Abort)) if ran.why.is_none() => return Err(s),
             _ => None,
         };
         if r.is_none() {

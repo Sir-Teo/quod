@@ -1,0 +1,6 @@
+Needs["Shapes`"]
+BeginTestSection["shapes"]
+VerificationTest[ShapeArea[Rect[2, 3]], 6, TestID -> "rect"]
+VerificationTest[ShapeArea[Rect[-2, 3]], $Failed, {ShapeArea::neg}, TestID -> "negative"]
+VerificationTest[ShapeArea[Circle2[1]], 3, TestID -> "wrong"]
+EndTestSection[]

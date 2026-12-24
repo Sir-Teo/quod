@@ -33,5 +33,6 @@ fn ask(inputs: &[&str]) -> Result<Got, String> {
 }
 #[test]
 fn no_wrong_answer_wears_a_badge() {
-    gate(ask, &[]);
+    // Programs, which only the kernel runs; crates/quod-bridge/tests/trust.rs asks them there.
+    gate(ask, &["numbers.tsv:92", "numbers.tsv:96"]);
 }

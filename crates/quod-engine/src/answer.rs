@@ -43,7 +43,6 @@ pub struct Answer {
     pub steps: Vec<Step>,
     pub related: Vec<Related>,
     pub plot: Option<Plot>,
-    pub printed: Vec<String>,
     /// The question asked for the working, so show it open.
     pub show_steps: bool,
 }
@@ -57,7 +56,7 @@ impl Answer {
     pub fn new(title: &str) -> Answer {
         Answer {
             title: title.into(), input: None, result: None, value: None, words: None, verdict: Verdict::unverified(""), decimal: None,
-            conditions: vec![], notes: vec![], steps: vec![], related: vec![], plot: None, printed: vec![], show_steps: false,
+            conditions: vec![], notes: vec![], steps: vec![], related: vec![], plot: None, show_steps: false,
         }
     }
 }
@@ -273,7 +272,6 @@ fn conversion(v: &Rat, a: &str, b: &str) -> Result<Answer, String> {
     Ok(r)
 }
 pub fn answer_expr(en: &mut Engine, e: &Expr, extras: bool) -> Result<Answer, String> {
-    en.printed.clear();
     if let Some(m) = eval::arity_error(e) {
         return Err(m);
     }
@@ -356,11 +354,10 @@ pub fn answer_expr(en: &mut Engine, e: &Expr, extras: bool) -> Result<Answer, St
         r => r?,
     };
     let user = user || en.is_defined(e);
-    out.printed = std::mem::take(&mut en.printed);
     let warnings = std::mem::take(&mut en.warnings);
     out.notes.extend(warnings.iter().map(|w| format!("{w}.")));
     if r.is_sym("Null") {
-        out.words = Some(if out.printed.is_empty() { "Done".into() } else { out.printed.join("\n") });
+        out.words = Some("Done".into());
         out.verdict = Verdict::none("");
         return Ok(out);
     }
@@ -800,7 +797,7 @@ pub fn to_json(src: &str, a: &Result<Answer, String>) -> String {
     });
     let mut left = 60;
     format!(
-        "{{\"ok\":true,\"query\":{},\"title\":{},\"input\":{},\"result\":{},\"words\":{},\"grade\":{},\"reason\":{},\"decimal\":{},\"conditions\":{},\"notes\":{},\"steps\":{},\"related\":{},\"printed\":{},\"show_steps\":{},\"defines\":{},\"reading\":{},\"plot\":{plot}}}",
+        "{{\"ok\":true,\"query\":{},\"title\":{},\"input\":{},\"result\":{},\"words\":{},\"grade\":{},\"reason\":{},\"decimal\":{},\"conditions\":{},\"notes\":{},\"steps\":{},\"related\":{},\"printed\":[],\"show_steps\":{},\"defines\":{},\"reading\":{},\"plot\":{plot}}}",
         js(src),
         js(&a.title),
         opt(&a.input),
@@ -813,7 +810,6 @@ pub fn to_json(src: &str, a: &Result<Answer, String>) -> String {
         arr(a.notes.iter().map(|n| js(n))),
         arr(a.steps.iter().map(|s| step_js(s, 0, &mut left)).collect::<Vec<_>>().into_iter()),
         arr(a.related.iter().map(|r| format!("{{\"title\":{},\"result\":{},\"grade\":{},\"query\":{}}}", js(&r.title), result_js(r.query.split('[').next().unwrap_or(""), &r.result), js(r.grade.name()), js(&r.query)))),
-        arr(a.printed.iter().map(|p| js(p))),
         a.show_steps,
         a.input.as_ref().is_some_and(|e| e.any(&mut |t| matches!(t.head_name(), Some("Set" | "SetDelayed" | "Clear" | "AddTo" | "SubtractFrom" | "TimesBy" | "DivideBy" | "Increment" | "Decrement")))),
         a.input.as_ref().map_or("null".into(), reading),

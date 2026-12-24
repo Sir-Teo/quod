@@ -202,14 +202,28 @@ pub fn run(st: &Style, args: &[String], how: How) -> i32 {
             }
             None => std::io::stdin().lock().lines().map_while(Result::ok).collect::<Vec<_>>().join("\n"),
         };
-        // Statements may span lines; a blank line ends one.
-        for block in src.split("\n\n").map(str::trim).filter(|b| !b.is_empty()) {
-            let r = quod_expr::parse(block).map_err(|e| e.msg).and_then(|e| {
-                let r = k.answer(&e, limits());
-                r.printed().iter().for_each(|n| println!("{n}"));
-                r.notes().iter().for_each(|n| eprintln!("  note  {n}"));
-                r.value().cloned().map(|v| (v, r.clone())).map_err(|r| r.text.clone())
-            });
+        let name = args.first().cloned().unwrap_or_default();
+        let line = |at: usize| src[..at].matches('\n').count() + 1;
+        // Each line that ends an expression ends a statement, as in a package.
+        let all = match quod_expr::parse_lines(&src) {
+            Ok(v) => v,
+            Err(e) => {
+                let at = (0..=e.pos.min(src.len())).rev().find(|i| src.is_char_boundary(*i)).unwrap_or(0);
+                eprintln!("{}\n  in line {}", e.msg, line(at));
+                return 1;
+            }
+        };
+        let full = |n: &str| std::fs::canonicalize(n).map_or(n.to_string(), |p| p.to_string_lossy().into_owned());
+        k.tell("$InputFileName", quod_expr::Expr::str(if name.is_empty() { name } else { full(&name) }));
+        k.tell("$ScriptCommandLine", quod_expr::Expr::list(args.iter().map(|a| quod_expr::Expr::str(a.as_str())).collect()));
+        for (at, e) in all {
+            let r = k.answer(&e, limits());
+            r.printed().iter().for_each(|n| println!("{n}"));
+            r.notes().iter().for_each(|n| eprintln!("  note  {n}"));
+            if let Some(n) = k.over() {
+                return n;
+            }
+            let r = r.value().cloned().map(|v| (v, r.clone())).map_err(|r| r.text.clone());
             match r {
                 // A definition has no value, but whether it was made can depend on something.
                 Ok((v, r)) if v.is_sym("Null") => {
@@ -218,11 +232,12 @@ pub fn run(st: &Style, args: &[String], how: How) -> i32 {
                     }
                 }
                 Ok((v, r)) => {
-                    println!("{v}");
+                    let v = k.brief(&v);
+                    println!("{}", quod_expr::dressed(&v).unwrap_or_else(|| v.to_string()));
                     beside(&r);
                 }
                 Err(m) => {
-                    eprintln!("{m}\n  in: {block}");
+                    eprintln!("{m}\n  in line {}: {}", line(at), e.text(200).0);
                     return 1;
                 }
             }
