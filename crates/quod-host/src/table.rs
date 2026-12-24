@@ -354,7 +354,7 @@ impl Table {
         if let Body::System(letters, _) = e.body {
             let v = letters.iter().map(|(n, w, k)| Ok((*n, *w, self.kind(k)?))).collect::<Result<Vec<_>, String>>()?;
             let (laws, any) = (self.laws(e, None, v)?, self.kind("Any")?);
-            self.push(form(e.sig, vec![], vec![], any, e.usage.into(), Does::System(laws), vec![]));
+            self.push(form(e.sig, vec![], vec![], any, e.usage.into(), Does::System(laws), e.ask.iter().map(|p| p.to_string()).collect()));
             return Ok(());
         }
         let s = signature(e.sig)?;
@@ -490,6 +490,20 @@ impl Form {
         }
         // One that cannot be read holds nowhere: the call is refused with its text
         self.valid.get_or_init(|| conditions(self.entry).unwrap_or_else(|m| vec![(Expr::sym("False"), m)]))
+    }
+    /// What a phrase can have a gap for, with its kind: the parameters, or all letters of a formula.
+    pub fn holes(&self) -> Vec<(&'static str, usize)> {
+        match &self.does {
+            Does::Relation(l) | Does::System(l) => l.letters.iter().map(|x| (x.name, x.kind)).collect(),
+            _ => self.params.iter().map(|p| (p.name, p.kind)).collect(),
+        }
+    }
+    pub fn names(&self) -> Vec<&'static str> {
+        self.holes().into_iter().map(|h| h.0).collect()
+    }
+    /// So many of the phrases are no questions: the first of a formula has the words for the thing itself.
+    pub fn named(&self) -> usize {
+        (matches!(self.does, Does::Relation(_) | Does::System(_)) && !self.entry.ask.is_empty()) as usize
     }
     /// The arguments in the places of the parameters, if there are as many as the form takes.
     pub fn given(&self, args: &[Expr]) -> Option<Vec<Expr>> {

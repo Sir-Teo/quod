@@ -429,9 +429,12 @@ impl Run<'_> {
 fn near(cx: &mut Cx, a: &Expr, b: &Expr) -> bool {
     a == b || !differ(cx, a, b).unwrap_or(true)
 }
-/// No length below 0, no temperature below 0 K. What has to be assumed for that, or why it cannot be.
+/// No length below 0, no temperature below 0 K, no third of a tooth. What has to be assumed for that, or why it cannot be.
 fn least(cx: &mut Cx, t: &Table, l: &Laws, k: usize, v: &Expr) -> R<Result<Option<Expr>, String>> {
     let d = &t.kinds[l.letters[k].kind].def;
+    if t.kinds[l.letters[k].kind].name == "Integer" && number(cx, v)?.is_some_and(|x| (x - x.round()).abs() > 1e-9 * x.abs().max(1.0)) {
+        return Ok(Err(format!("The {} would be no whole number, and there is no such thing", l.letters[k].key)));
+    }
     let Some(low) = unit::exact(d.least).and_then(|x| Some(unit::unit(d.unit)?.base(x))) else { return Ok(Ok(None)) };
     let p = call("GreaterEqual", vec![v.clone(), low]);
     Ok(match cx.decide(&p) {

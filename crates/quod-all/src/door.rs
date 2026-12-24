@@ -211,14 +211,23 @@ fn working(s: &System, laws: Option<&quod_host::solve::Laws>, v: &[quod_kernel::
         let named = x.from.args_of("Equal").and_then(|v| Some((v[0].as_sym()?, &v[1]))).and_then(|(n, v)| Some((n, t.by_name.get(n.name())?.first().map(|k| t.forms[*k].entry.ask.first().and_then(|a| a.split('|').next()))??, v)));
         if let (Some((n, word, v)), "solve-for") = (&named, x.rule) {
             let math = match x.to.args_of("Equal") { Some([a, b]) => format!("{} = {}", if a.is_sym(n.name()) { word.to_string() } else { a.to_string() }, t.say(b)).into(), _ => Piece::from(&x.to) };
-            out.push(Step { say: format!("Use the formula for {word}, ⟦{v}⟧"), from: None, math: Some(math), checked: false, steps: working(s, laws, &x.inner) });
+            out.push(Step { say: format!("Use the formula for {word}, ⟦{}⟧", shown(s, v)), from: None, math: Some(math), checked: false, steps: working(s, laws, &x.inner) });
             continue;
         }
         let letter = x.to.args_of("Equal").and_then(|v| v[0].as_sym()).and_then(|n| laws.map(|l| (l, l.find(n.name())))).and_then(|(l, k)| Some(&l.letters[k?])).filter(|l| l.key != l.name);
-        let (say, from) = if x.rule == "solve-for" { (letter.map_or("Use".into(), |l| format!("For the {}, use", l.key)) + &format!(" ⟦{}⟧", x.from), None) } else if let Some(r) = t.rules.get(x.rule) { (capital(r.usage), Some(Piece::from(&x.from))) } else { continue };
+        let (say, from) = if x.rule == "solve-for" { (letter.map_or("Use".into(), |l| format!("For the {}, use", l.key)) + &format!(" ⟦{}⟧", shown(s, &x.from)), None) } else if let Some(r) = t.rules.get(x.rule) { (capital(r.usage), Some(Piece::from(&x.from))) } else { continue };
         out.push(Step { say, from, math: Some(match x.to.args_of("Equal").filter(|_| x.rule == "solve-for") { Some([a, b]) if b.any(&mut |t| t.head_name() == Some("Quantity")) => format!("{a} = {}", t.say(b)).into(), _ => Piece::from(&x.to) }), checked: false, steps: working(s, laws, &x.inner) });
     }
     out
+}
+/// Constants of a formula as people write them: (9.80665 m/s^2) and not Quantity[980665/100000, "m/s^2"].
+fn shown(s: &System, e: &Expr) -> Expr {
+    e.rebuild_with(&|t| t.args_of("Quantity").and_then(|_| {
+        let value = |e: &Expr| s.kernel().answer(e, page::limits(1_000_000)).value().ok().cloned();
+        let whole = |v: &Expr| v.args_of("Quantity").is_some_and(|q| q[0].as_int().is_some());
+        let v = value(t).filter(whole).or_else(|| value(&Expr::call("N", vec![t.clone()])))?;
+        Some(Expr::sym(&format!("({})", s.reader.table.say(&v)).replace("*^", "*10^")))
+    }), &mut |t| t)
 }
 fn capital(t: &str) -> String {
     let mut c = t.chars();
@@ -328,7 +337,7 @@ fn show(s: &System, p: &page::Page) -> Page {
             let lines = if v.is_list() && !v.is_empty() && v.len() <= 200 && !v.args().iter().any(Expr::is_list) && v.args().iter().any(|x| x.args_of("Entity").is_some()) { v.args().iter().map(|x| piece(s, x)).collect() } else { vec![piece(s, v)] };
             // Everything that follows from a formula, one line each
             let rules = v.is_list() && !v.is_empty() && v.args().iter().all(|x| x.args_of("Rule").is_some_and(|r| r[0].as_str().is_some()));
-            let lines = if rules { v.args().iter().map(|x| Piece::from(format!("{} = {}", x.args()[0].as_str().unwrap_or(""), beside(s, &x.args()[1]).text).replace("= ≈", "≈"))).collect() } else { lines };
+            let lines = if rules { v.args().iter().map(|x| Piece::from(format!("{} = {}", x.args()[0].as_str().unwrap_or(""), beside(s, &x.args()[1]).text).replacen("= ≈", "≈", 1))).collect() } else { lines };
             // A table of keys and values too
             let lines = match v.as_assoc().filter(|t| (1..=200).contains(&t.len())) {
                 Some(t) => t.iter().map(|(k, x)| Piece::from(format!("{}: {}", piece(s, k).text, piece(s, x).text))).collect(),

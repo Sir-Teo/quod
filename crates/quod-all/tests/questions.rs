@@ -165,7 +165,7 @@ fn a_letter_can_be_moved() {
 fn only_functions_that_answer_are_suggested() {
     let v = quod_all::door::functions(&SYSTEM);
     let of = |n: &str| v.iter().find(|f| f[0] == n).map(|f| f[1].as_str());
-    assert_eq!((of("KineticEnergy"), of("CirclePlot"), of("RelativisticKineticEnergy")), (Some("KineticEnergy[m, v]"), Some("CirclePlot[radius]"), None), "{} functions", v.len());
+    assert_eq!((of("KineticEnergy"), of("CirclePlot"), of("DampedOscillation")), (Some("KineticEnergy[m, v]"), Some("CirclePlot[radius]"), None), "{} functions", v.len());
 }
 /// A column from a table is a list, a comma inside a list is not the "and" between two lists, and a long list is a question too.
 #[test]

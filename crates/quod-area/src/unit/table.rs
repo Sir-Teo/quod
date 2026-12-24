@@ -43,7 +43,7 @@ pub const UNITS: &[(&str, &str, &str, &str, &str)] = &[
     ("mph", "", "44704/100000", "m s-1", ""), ("kph kmh", "", "5/18", "m s-1", ""), ("kn", "knot", "463/900", "m s-1", ""), ("Hz", "hertz", "1", "s-1", SI), ("Bq", "becquerel", "1", "s-1", SI),
     ("Ci", "curie", "37000000000", "s-1", "m µ μ u n p"),
     // Force, pressure, energy, power
-    ("N", "newton", "1", "kg m s-2", SI), ("lbf", "poundforce", "44482216152605/10000000000000", "kg m s-2", ""), ("kgf", "", "980665/100000", "kg m s-2", ""), ("dyn", "dyne", "1/100000", "kg m s-2", ""),
+    ("N", "newton", "1", "kg m s-2", SI), ("Nm", "", "1", "kg m2 s-2", "M k m c"), ("lbft ftlb ftlbs", "", "44482216152605/10000000000000 3048/10000", "kg m2 s-2", ""), ("lbf", "poundforce", "44482216152605/10000000000000", "kg m s-2", ""), ("kgf", "", "980665/100000", "kg m s-2", ""), ("dyn", "dyne", "1/100000", "kg m s-2", ""),
     ("Pa", "pascal", "1", "kg m-1 s-2", SI), ("bar", "bar", "100000", "kg m-1 s-2", "m k M"), ("atm", "atmosphere", "101325", "kg m-1 s-2", ""), ("psi", "", "8896443230521/1290320000", "kg m-1 s-2", "k"),
     ("mmHg", "", "133322387415/1000000000", "kg m-1 s-2", ""), ("inHg", "", "133322387415/1000000000 254/10", "kg m-1 s-2", ""), ("Torr torr", "", "101325/760", "kg m-1 s-2", ""),
     ("J", "joule", "1", "kg m2 s-2", SI), ("cal", "", "4184/1000", "kg m2 s-2", "k"), ("Cal", "", "4184", "kg m2 s-2", ""), ("Wh", "watthour", "3600", "kg m2 s-2", SI),
@@ -65,7 +65,7 @@ pub const COINS: &str = "EUR USD GBP JPY CNY INR CHF CAD AUD NZD SEK NOK DKK PLN
 pub const PHRASES: &[(&str, &str)] = &[
     ("nautical mile", "nauticalmile"), ("light year", "lightyear"), ("light-year", "lightyear"), ("fluid ounce", "fluidounce"), ("fl oz", "floz"), ("fl. oz.", "floz"),
     ("astronomical unit", "astronomicalunit"), ("metric ton", "metricton"), ("short ton", "shortton"), ("long ton", "longton"), ("pound force", "poundforce"), ("pound-force", "poundforce"),
-    ("watt hour", "watthour"), ("watt-hour", "watthour"), ("ampere hour", "amperehour"), ("amp hour", "amphour"), ("british thermal unit", "britishthermalunit"),
+    ("lb-ft", "lbft"), ("lb ft", "lbft"), ("ft-lb", "ftlb"), ("ft lb", "ftlb"), ("foot pounds", "ftlb"), ("foot-pounds", "ftlb"), ("pound feet", "lbft"), ("pound-feet", "lbft"), ("watt hour", "watthour"), ("watt-hour", "watthour"), ("ampere hour", "amperehour"), ("amp hour", "amphour"), ("british thermal unit", "britishthermalunit"),
     ("miles per hour", "mph"), ("kilometers per hour", "kph"), ("kilometres per hour", "kph"), ("km/h", "kph"), ("metric cup", "metriccup"), ("metric horsepower", "metrichorsepower"),
 ];
 /// Who says so, for the two sizes of gallon, quart, pint and fluid ounce.
