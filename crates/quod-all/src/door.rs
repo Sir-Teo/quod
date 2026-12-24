@@ -108,12 +108,21 @@ pub fn functions(s: &System) -> Vec<[String; 3]> {
 pub fn is_area(name: &str) -> bool {
     crate::AREAS.iter().any(|a| a.entries.iter().any(|e| e.signature().split('[').next() == Some(name)))
 }
+/// A column that was pasted from a table, `sort` or `sort these:` with one thing on each line below it, as one line.
+fn column(text: &str) -> Option<String> {
+    let mut lines = text.lines().map(|l| l.trim().trim_end_matches(',')).filter(|l| !l.is_empty());
+    let (first, rest) = (lines.next()?, lines.collect::<Vec<_>>());
+    (rest.len() > 1 && !text.contains(['=', '[', '{', ';'])).then(|| format!("{first} {}", rest.join(", ")))
+}
 fn asked(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Asked, By) {
+    let whole = text;
     // In front of a question these name one of the older readers
     let named = ["maths:", "math:", "facts:", "everyday:"].iter().any(|n| text.trim_start().to_lowercase().starts_with(n));
+    let one = column(text);
+    let text = one.as_deref().unwrap_or(text);
     let units = quod_area::unit::arguments(text, &is_area, &|_| false);
-    let mine = if named || text.contains('\n') || text.len() > 400 { None } else { Some(s.ask(units.as_deref().unwrap_or(text))).filter(|p| !p.answers.is_empty()) };
-    let Some(p) = mine else { return (quod_ask::open(text, cx, brain), By::Before) };
+    let mine = if named || text.contains('\n') || text.len() > 1500 { None } else { Some(s.ask(units.as_deref().unwrap_or(text))).filter(|p| !p.answers.is_empty()) };
+    let Some(p) = mine else { return (quod_ask::open(whole, cx, brain), By::Before) };
     let leads = p.answers.first().map_or(["", ""], |a| [owner(s, &a.reading), a.reading.form.map_or("", |k| s.reader.table.forms[k].name)]);
     // Nobody else knows numbers with an error: "2.30 +- 0.05" was a sum there
     let errors = p.answers.iter().any(|a| a.reading.expr.any(&mut |t| t.head_name() == Some("Around")));
@@ -124,7 +133,7 @@ fn asked(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Asked,
         return (Asked::done(show(s, &p)), By::Areas);
     }
     // Understood and not answered, or not as well: perhaps the older readers can.
-    let old = quod_ask::open(text, cx, brain);
+    let old = quod_ask::open(whole, cx, brain);
     let mine = show(s, &p);
     // The reason that says more is shown, if both have none but a reason.
     let says = |p: &Page| p.problem.as_ref().map_or(String::new(), |p| p.message.clone());
@@ -293,6 +302,11 @@ fn show(s: &System, p: &page::Page) -> Page {
             // Everything that follows from a formula, one line each
             let rules = v.is_list() && !v.is_empty() && v.args().iter().all(|x| x.args_of("Rule").is_some_and(|r| r[0].as_str().is_some()));
             let lines = if rules { v.args().iter().map(|x| Piece::from(format!("{} = {}", x.args()[0].as_str().unwrap_or(""), beside(s, &x.args()[1]).text))).collect() } else { lines };
+            // A table of keys and values too
+            let lines = match v.as_assoc().filter(|t| (1..=200).contains(&t.len())) {
+                Some(t) => t.iter().map(|(k, x)| Piece::from(format!("{}: {}", piece(s, k).text, piece(s, x).text))).collect(),
+                None => lines,
+            };
             let conditions = rec.conditions().iter().map(|c| condition(&c.pred)).collect();
             let title = if p.answers.len() > 1 && !a.label.is_empty() { a.label.clone() } else { "Result".into() };
             out.answer = Some(Answer { title, lines, value: Some(v.clone()), decimal, unit: None, grade: Grade::of(rec.grade()), reason: reason(rec).into(), conditions });
