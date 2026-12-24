@@ -326,6 +326,7 @@ dialog .tool { background: var(--wash); }
   .out > * + * { margin-top: 18px; }
   dialog { padding: 18px; }
 }
+@media (max-width: 400px) { .tool { padding: 8px 5px; } }
 @media (min-width: 1240px) { body.pal #doc { margin-right: max(230px, calc((100vw - 980px) / 2)); } }
 @media (hover: none) { .pop kbd { display: none; } }
 @media (prefers-reduced-motion: reduce) { .fx.live .caret { animation: none; } }
