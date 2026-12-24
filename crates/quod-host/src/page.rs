@@ -96,7 +96,7 @@ fn answer(r: &Reader, k: &Kernel, f: &Reading) -> Answer {
         let exact = |t: &Expr| (t.is_sym("Pi") || t.is_sym("E")) || t.head_name().is_some_and(|h| matches!(h, "Power" | "Sqrt" | "Log" | "ArcCos"));
         let number = (v.variables().is_empty() && !v.any(&mut |t| t.as_real().is_some()) && !v.head_name().is_some_and(|h| r.table.kind(h).is_ok() && h != "Quantity") && v.any(&mut |t| exact(t))).then(|| ("As a decimal".to_string(), Expr::call("N", vec![Expr::call("Slot", vec![Expr::from(1)])]), None));
         let law = f.form.map(|k| &r.table.forms[k]).filter(|f| matches!(f.does, Does::Relation(_) | Does::System(_)));
-        for (title, card, next) in number.into_iter().chain(cards(r, f.form.filter(|_| law.is_none()), v)) {
+        for (title, card, next) in number.into_iter().chain(cards(r, f.form.filter(|_| law.is_none()).map(|k| (k, &f.expr)), v)) {
             let record = inner.answer(&slot(&card, &Expr::sym(NAME)), limits(100_000_000));
             // A card is there to help. What it cannot say is left out, not shown as an error.
             if record.value().is_ok() {
@@ -127,17 +127,18 @@ fn answer(r: &Reader, k: &Kernel, f: &Reading) -> Answer {
     Answer { rest, says: r.echo(&f.expr), label: label(r, f), line: Line { title: "Answer".into(), code: f.expr.clone(), record, next: None }, reading: f.clone(), cards: lines, also: vec![] }
 }
 /// What there is to say about a value, from the entry that made it, its kind, and kinds that it can stand in for.
-fn cards(r: &Reader, form: Option<usize>, v: &Expr) -> Vec<(String, Expr, Option<String>)> {
+fn cards(r: &Reader, asked: Option<(usize, &Expr)>, v: &Expr) -> Vec<(String, Expr, Option<String>)> {
     let t = &r.table;
     let mut out = vec![];
-    let mut add = |list: &[(&str, &str)], through: Option<&Expr>| {
-        for (title, e) in list {
-            if let Ok(e) = quod_expr::parse(e) {
-                out.push((title.to_string(), through.map_or(e.clone(), |h| slot(&e, h)), None));
-            }
-        }
-    };
-    add(form.map_or(&[], |f| t.forms[f].entry.cards), None);
+    let read = |list: &[(&str, &str)]| -> Vec<(String, Expr)> { list.iter().filter_map(|(title, e)| Some((title.to_string(), quod_expr::parse(e).ok()?))).collect() };
+    if let Some((f, call)) = asked {
+        // The cards of a function name its parameters, as those of a system name its letters. Options keep their arrow
+        let form = &t.forms[f];
+        let plain: Vec<&Expr> = call.args().iter().skip(form.prefix.len()).filter(|a| a.args_of("Rule").is_none()).collect();
+        let given: Vec<(Expr, Expr)> = form.params.iter().filter(|p| !p.option).enumerate().filter_map(|(k, p)| Some((Expr::sym(p.name), plain.get(k).copied().or(p.default.as_ref())?.clone()))).collect();
+        out.extend(read(form.entry.cards).into_iter().map(|(title, e)| (title, e.rebuild_with(&|e| given.iter().find(|g| g.0 == *e).map(|g| g.1.clone()), &mut |e| e), None)));
+    }
+    let mut add = |list: &[(&str, &str)], through: Option<&Expr>| out.extend(read(list).into_iter().map(|(title, e)| (title, through.map_or(e.clone(), |h| slot(&e, h)), None)));
     if let Some(k) = t.kind_of(v) {
         add(k.entry.cards, None);
         for (other, how) in k.def.becomes {
