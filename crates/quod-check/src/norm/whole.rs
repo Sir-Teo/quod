@@ -396,17 +396,21 @@ impl Search<'_> {
             let deep = n.unknown(&[Expr::sym(s)]);
             kernels(p).iter().all(|j| *j == i || !deep[*j])
         };
-        // a x + b with an `a` that is not 0
-        for (k, (_, p)) in ps.iter().enumerate() {
-            for i in kernels(p) {
-                if !symbol(n, i) || p.degree(i) != 1 || !alone(n, p, i) {
-                    continue;
-                }
-                let c = Norm::fracs(p, i);
-                if kernels(&c[1].n).is_empty() && self.nonzero(n, &c[1], used)? {
-                    let v = n.neg(&n.div(&c[0], &c[1])?);
-                    let (x, v) = (n.kernel_expr(i).ok_or(Stop::Unknown)?, n.expr_of(&v).ok_or(Stop::Unknown)?);
-                    return Ok(Plan::Split(vec![assign(k, &x, v)]));
+        // a x + b with an `a` that is not 0. One that needs no condition for that comes first: the answer may not need it either.
+        for free in [true, false] {
+            for (k, (_, p)) in ps.iter().enumerate() {
+                for i in kernels(p) {
+                    if !symbol(n, i) || p.degree(i) != 1 || !alone(n, p, i) {
+                        continue;
+                    }
+                    let c = Norm::fracs(p, i);
+                    let mut needs = vec![];
+                    if kernels(&c[1].n).is_empty() && self.nonzero(n, &c[1], &mut needs)? && (!free || needs.is_empty()) {
+                        let v = n.neg(&n.div(&c[0], &c[1])?);
+                        let (x, v) = (n.kernel_expr(i).ok_or(Stop::Unknown)?, n.expr_of(&v).ok_or(Stop::Unknown)?);
+                        used.extend(needs);
+                        return Ok(Plan::Split(vec![assign(k, &x, v)]));
+                    }
                 }
             }
         }

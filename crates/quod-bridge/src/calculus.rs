@@ -701,6 +701,21 @@ fn by_cases(cx: &mut Cx, name: &str, a: &[Expr], x: &Expr, cases: Vec<Case>) -> 
     }
     Ok(if name == "Reduce" { Expr::of(sym::OR, out) } else { Expr::list(out) })
 }
+/// A system with decimals, for which there is no method of its own: solved with the fractions that the decimals stand for, if
+/// that gives every unknown a number. Whether a system has *no* solution hangs on the last digit, so that is not said.
+fn as_typed(cx: &mut Cx, name: &str, a: &[Expr]) -> Result<Option<Expr>, Stop> {
+    if a.len() < 2 || a[0].flags() & quod_expr::flag::INEXACT == 0 || !a[0].is_list() {
+        return Ok(None);
+    }
+    let fraction = |t: &Expr| t.as_real().and_then(|x| quod_num::Rat::parse(&format!("{x}"))).map(Expr::rat);
+    let exact = a[0].rebuild_with(&fraction, &mut |t| t);
+    if exact.flags() & quod_expr::flag::INEXACT != 0 {
+        return Ok(None);
+    }
+    let v = cx.value(&Expr::call("N", vec![Expr::call("Solve", [vec![exact], a[1..].to_vec()].concat())]))?;
+    let numbers = |s: &Expr| s.is_list() && !s.is_empty() && s.args().iter().all(|r| r.args_if(sym::RULE).is_some_and(|r| r[1].variables().is_empty()));
+    Ok(Some(v).filter(|v| v.is_list() && !v.is_empty() && v.args().iter().all(numbers) && v.args()[0].len() == unknowns(a).len()))
+}
 fn solve(cx: &mut Cx, name: &str, a: &[Expr]) -> F {
     let v = if a.len() > 1 { unknowns(a) } else { a[0].variables() };
     for x in &v {
@@ -722,8 +737,13 @@ fn solve(cx: &mut Cx, name: &str, a: &[Expr]) -> F {
             return Ok(r);
         }
     }
-    let Some((v, said)) = ask(cx, name, a)? else {
-        return if name == "Reduce" { crate::reals::reduce(cx, a) } else { Ok(Found::Nothing) };
+    let (v, said) = match ask(cx, name, a)? {
+        Some(r) => r,
+        None if name == "Reduce" => return crate::reals::reduce(cx, a),
+        None => match as_typed(cx, name, a)? {
+            Some(v) => (v, vec![]),
+            None => return Ok(Found::Nothing),
+        },
     };
     if name == "Reduce" {
         return judge(cx, name, a, v, &said);

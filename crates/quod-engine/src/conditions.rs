@@ -55,7 +55,8 @@ pub fn tidy_condition(c: &Expr) -> Vec<Expr> {
         return keep;
     }
     if c.head_name() == Some("Unequal") {
-        let u = &c.args()[0];
+        // `a != 1` is about a - 1. Its left side alone would say `a != 0`.
+        let u = &if c.args().len() == 2 && !c.args()[1].is_int(0) { sub(&c.args()[0], &c.args()[1]) } else { c.args()[0].clone() };
         // A product is nonzero when each factor is
         let g = sp::factor(u);
         if let Some(fs) = g.args_of("Times") {
