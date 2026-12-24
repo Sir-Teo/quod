@@ -163,6 +163,12 @@ pub fn find(text: &str, cx: &Context, brain: &mut dyn Brain) -> Result<Found, St
     }
     Err(wording::decline(&t).or(first).unwrap_or_default())
 }
+/// Only what the text says as it stands, for one of many wordings of a question.
+pub fn alone(text: &str, cx: &Context, brain: &mut dyn Brain) -> Option<Found> {
+    let (t, notes) = tidy(text);
+    let t = school::word_order(&t).unwrap_or(t);
+    all(&t, cx, brain).ok().map(|f| notes.into_iter().fold(f, |f, n| f.as_usual(n)))
+}
 /// The same question in other words
 fn others(t: &str) -> Vec<String> {
     [claims::rephrase(t), wording::rephrase(t), everyday::rephrase(t), school::rephrase(t)].concat()

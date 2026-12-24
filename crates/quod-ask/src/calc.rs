@@ -288,6 +288,11 @@ fn features(t: &str, brain: &mut dyn Brain) -> Option<Result<Found, String>> {
     }
     if let Some(r) = try_fit(t, &["(what|find) (is) (the) period of (the) (function) *"], |c| {
         let (f, x) = single(c[0])?;
+        // sin(x)^2 + cos(x)^2 is 1 everywhere
+        let even = quod_engine::simplify::simplify(&f);
+        if !even.contains(&x) {
+            return Some(Err(format!("{f} is {even} for every {x}, so every number is a period and there is no shortest one")));
+        }
         let Some((p, g)) = study::period(&f, &x) else { return Some(Err(format!("No period of {f} was found"))) };
         let mut a = Found::new(AREA, format!("period of {f}")).answer("Period", vec![Piece::from(&p)], g, format!("The checker proved that the function repeats after {p}")).value(&p);
         a = a.note("That no shorter step works too was not proved.");

@@ -184,7 +184,7 @@ fn times_sign(t: &str) -> Option<String> {
         }
         let before = c[..k].iter().rev().find(|c| **c != ' ');
         let after = c[k + 1..].iter().find(|c| **c != ' ');
-        if !(digit(before) || before == Some(&')')) || !(digit(after) || after == Some(&'.')) {
+        if !(digit(before) || before == Some(&')')) || !(digit(after) || matches!(after, Some('.' | '('))) || digit(before) && after == Some(&'(') && !(k > 0 && c[k - 1] == ' ' && c.get(k + 1) == Some(&' ')) || before == Some(&')') && after == Some(&'(') && !c.contains(&'^') {
             return None;
         }
         found = true;

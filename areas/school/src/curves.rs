@@ -539,6 +539,15 @@ pub fn period(cx: &mut Cx, a: &[Expr]) -> R {
         den = &den * r.den();
     }
     let long = ask(cx, "2 Pi/Abs[cc rr]", &[("cc", &c), ("rr", &Expr::rat(quod_num::Rat::new(num, den)))])?;
+    // Sin[x]^2 + Cos[x]^2 is 1 everywhere: it moves by any distance without a change
+    let mut flat = true;
+    for s in ["37/100", "113/100", "-271/100"] {
+        let (Some(l), Some(r)) = (size(cx, &at(&f, &x, &put(s, &[])))?, size(cx, &at(&f, &x, &put("xx + 739/1000", &[("xx", &put(s, &[]))])))?) else { return no(cx) };
+        flat &= (l - r).abs() < 1e-9 * (1.0 + l.abs());
+    }
+    if flat {
+        return cx.refuse(No::Undefined, say!("{f} has the same value everywhere, so every number is a period and there is no shortest one", f));
+    }
     // The shortest period is a whole part of this one. What differs somewhere is none; what never differs has to be shown.
     for m in (2..=24).rev() {
         let t = ask(cx, "tt/mm", &[("tt", &long), ("mm", &Expr::from(m))])?;

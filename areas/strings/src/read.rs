@@ -33,7 +33,14 @@ pub fn free(t: &str) -> Option<Expr> {
     if quoted(t).is_none() && (t.contains(|c: char| c.is_ascii_digit()) || matches!(first.as_str(), "of" | "order" | "words" | "letters" | "digits" | "list" | "sort" | "every" | "all" | "each")) {
         return None;
     }
-    quoted(t).map(Expr::str).or_else(|| (t.chars().any(char::is_alphabetic) && !t.contains(['{', '}', '[', ']', '=', '"', '\u{201c}', '\u{201d}', '^']) && !NOT.contains(&t.to_lowercase().as_str()) && !["a ", "the ", "this ", "my "].iter().any(|p| t.to_lowercase().starts_with(p))).then(|| Expr::str(t)))
+    quoted(t).map(Expr::str).or_else(|| (t.chars().any(char::is_alphabetic) && !t.contains(['{', '}', '[', ']', '=', '"', '\u{201c}', '\u{201d}', '^']) && !NOT.contains(&t.to_lowercase().as_str()) && !pointing(t)).then(|| Expr::str(t)))
+}
+/// "the word", "this sentence" and "my name" speak of a text, and "the quick fox" is one.
+fn pointing(t: &str) -> bool {
+    let low = t.to_lowercase();
+    let mut w = low.split_whitespace();
+    let (first, second) = (w.next().unwrap_or(""), w.next().unwrap_or(""));
+    matches!(first, "a" | "this" | "my") || first == "the" && (w.next().is_none() || ["word", "name", "phrase", "sentence", "text", "string", "following", "letter", "alphabet", "number", "digit", "order", "list", "first", "last", "line", "title"].iter().any(|n| second.starts_with(n)))
 }
 /// A text in quotes. Without them it is kept as a list of one text, so that the answer can say what is missing.
 pub fn passage(t: &str) -> Option<Expr> {

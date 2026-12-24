@@ -135,6 +135,8 @@ struct Text<'a> {
     loose: Cell<bool>,
     /// A list whose parts can mean too many things together.
     crowd: RefCell<Option<String>>,
+    /// The formula that needs one value more, with the letters that are missing.
+    lacks: RefCell<Option<String>>,
 }
 fn tokens(t: &str) -> Vec<(String, usize, usize)> {
     let mut v: Vec<(String, usize, usize)> = vec![];
@@ -152,9 +154,12 @@ fn tokens(t: &str) -> Vec<(String, usize, usize)> {
             if let Some(f) = from.take() {
                 let w = &t[f..k];
                 let cut = w.trim_end_matches([',', '?', '!', ';']);
+                // "sort these: 3, 1", and not "2:1" or a colon by itself
+                let cut = if cut.len() > 1 { cut.trim_end_matches(':') } else { cut };
                 // 5! is a factorial, and "Hello!" is not
                 let cut = if cut.ends_with(|c: char| c.is_ascii_digit() || c == ')') && w[cut.len()..].starts_with('!') { &w[..cut.len() + 1] } else { cut };
-                let cut = if cut.ends_with('.') { &cut[..cut.len() - 1] } else { cut };
+                // Dots and dashes alone are Morse
+                let cut = if cut.ends_with('.') && !(cut.len() > 1 && cut.chars().all(|c| matches!(c, '.' | '-'))) { &cut[..cut.len() - 1] } else { cut };
                 if !cut.is_empty() {
                     v.push((fold(cut), f, f + cut.len()));
                 }
@@ -481,7 +486,7 @@ impl Reader {
         }
         let ids: Vec<Option<u32>> = tok.iter().map(|t| self.words.get(&t.0).copied()).collect();
         let near = Rc::new(self.near(ids.iter().flatten().copied()));
-        Text { raw, tok, ids, near, held: RefCell::default(), loose: Cell::new(false), crowd: RefCell::default() }
+        Text { raw, tok, ids, near, held: RefCell::default(), loose: Cell::new(false), crowd: RefCell::default(), lacks: RefCell::default() }
     }
     /// Everything that the whole text can mean, before anything is decided.
     fn all(&self, t: &Text) -> Vec<Reading> {
@@ -497,7 +502,7 @@ impl Reader {
         for p in (1..n - 1).filter(|p| t.tok[*p].0 == "in") {
             let u = &t.raw[t.tok[p + 1].1..t.tok[n - 1].2];
             let Some(dim) = unit::unit(u).map(|u| u.dim) else { continue };
-            let sub = Text { raw: t.raw, tok: t.tok[..p].to_vec(), ids: t.ids[..p].to_vec(), near: t.near.clone(), held: RefCell::default(), loose: Cell::new(false), crowd: RefCell::default() };
+            let sub = Text { raw: t.raw, tok: t.tok[..p].to_vec(), ids: t.ids[..p].to_vec(), near: t.near.clone(), held: RefCell::default(), loose: Cell::new(false), crowd: RefCell::default(), lacks: RefCell::default() };
             let mut inner = self.span(&sub, 0, p, 0);
             inner.extend(self.relation(&sub));
             inner.extend(self.typed(self.table.kind("Quantity").unwrap_or(0), sub.slice(0, p)).map(|e| Reading::value(self.table.kind("Quantity").unwrap_or(0), e, 0)));
@@ -665,7 +670,8 @@ impl Reader {
                 }
             }
         }
-        if SMALL.contains(&t.tok[i].0.as_str()) {
+        // In "a, b, e" the a is a thing of the list
+        if SMALL.contains(&t.tok[i].0.as_str()) && t.tok.get(i + 1).is_none_or(|n| n.0 != ",") {
             self.fit(t, p, k, i + 1, j, depth, args, words, out);
         }
     }
@@ -783,8 +789,8 @@ impl Reader {
         let at = |i: usize, w: &[String]| w.iter().enumerate().all(|(d, x)| t.tok.get(i + d).is_some_and(|y| y.0 == *x || d + 1 == w.len() && y.0.strip_suffix('s') == Some(x)));
         // A number, or as many times pi
         let bare = |i: usize| t.tok.get(i).and_then(|w| unit::exact(&t.raw[w.1..w.2])).map(|v| if t.tok.get(i + 1).is_some_and(|n| matches!(&*n.0, "pi" | "π")) { (2, Expr::call("Times", vec![v, Expr::sym("Pi")])) } else { (1, v) });
-        // A number with its unit, which may be several words: 60 miles per hour
-        let read = |i: usize, unit: &str| (1..5).rev().find_map(|n| t.tok.get(i + n - 1).and_then(|e| unit::read_as(&t.raw[t.tok[i].1..e.2], unit).or_else(|| unit::read(&t.raw[t.tok[i].1..e.2]))).map(|q| (n, q)));
+        // A number with its unit, which may be several words: 60 miles per hour. In "r=3 h=7" the h begins the next letter
+        let read = |i: usize, unit: &str| (1..5).rev().filter(|n| *n == 1 || t.tok.get(i + n).is_none_or(|e| e.0 != "=")).find_map(|n| t.tok.get(i + n - 1).and_then(|e| unit::read_as(&t.raw[t.tok[i].1..e.2], unit).or_else(|| unit::read(&t.raw[t.tok[i].1..e.2]))).map(|q| (n, q)));
         let pure = |k: usize| self.table.pure(l.letters[k].kind);
         // What a kind of its own reads: 75 %
         let own = |i: usize, k: usize| (1..4).rev().find_map(|n| {
@@ -944,6 +950,10 @@ impl Reader {
         let val = |k: usize| given.iter().find(|g| g.0 == Some(k)).map(|g| g.1.clone());
         let rules = Expr::list((0..l.letters.len()).filter_map(|k| Some(Expr::call("Rule", vec![Expr::str(l.letters[k].name), val(k)?]))).collect());
         if !system && (given.len() + 1 != l.letters.len() || want.len() != 1) {
+            let left: Vec<String> = (0..l.letters.len() - 1).filter(|k| !want.contains(k) && !given.iter().any(|g| g.0 == Some(*k))).map(|k| l.letters[k].key.clone()).collect();
+            if given.len() + 1 < l.letters.len() && !left.is_empty() && want.len() < 2 {
+                t.lacks.replace(Some(format!("For the {} the {} is missing. Say it as well, with its unit.", names[0].join(" "), left.join(" and the "))));
+            }
             return None;
         }
         let expr = match want[..] {
@@ -1014,12 +1024,21 @@ impl Reader {
         if let Some(m) = t.crowd.take() {
             return Some(m);
         }
+        if let Some(m) = self.lacking(raw) {
+            return Some(m);
+        }
         let r = all.into_iter().filter(|r| places(&r.expr).len() == 1).max_by_key(|r| (r.words.count_ones(), std::cmp::Reverse(r.expr.to_string())))?;
         let p = places(&r.expr).pop()?;
         let (kind, text) = (p[0].as_i64()? as usize, p[1].as_str()?);
         let low = fold(text);
         let is = p.get(2).and_then(Expr::as_i64).map(|k| k as usize).or_else(|| self.table.kinds.iter().position(|k| k.is_named(&low) || k.def.is.is_none() && k.def.read.and_then(|f| f(text)).is_some()));
         Some(format!("This needs {}, and \"{text}\" is {}.", self.table.describe(kind), is.map_or("none that is known here".into(), |k| self.table.describe(k))))
+    }
+    /// A formula that was understood and needs one value more: "kinetic energy of a car at 100 km/h".
+    pub fn lacking(&self, raw: &str) -> Option<String> {
+        let t = self.text(after_how(raw).unwrap_or(raw));
+        self.relation(&t);
+        t.lacks.take()
     }
     /// The sentence of a formula that waits for its reader, if its name stands in the question: such a formula reads nothing.
     pub fn waiting(&self, raw: &str) -> Option<String> {
@@ -1028,12 +1047,15 @@ impl Reader {
         let off = self.table.forms.iter().filter(|f| !f.off.is_empty() && matches!(f.entry.body, Body::Relation(_) | Body::System(..)));
         off.flat_map(|f| f.entry.ask.first().into_iter().flat_map(|a| choices(a)).filter(|w| named(w)).map(move |w| (w.len(), f))).max_by_key(|(n, _)| *n).map(|(_, f)| f.waits())
     }
+    /// Is this a word of a phrase, a formula or a table, or one that is read over?
+    pub fn knows(&self, w: &str) -> bool {
+        let spoken = self.spoken.get_or_init(|| self.laws.iter().flat_map(|r| r.1.iter().cloned().chain(self.labels(r.0).into_iter().map(|l| l.0))).flatten().collect());
+        self.words.contains_key(w) || SMALL.contains(&w) || LINKS.contains(&w) || THINGS.contains(&w) || spoken.contains(w) || w.starts_with(|c: char| c.is_ascii_digit() || c == '-' || c == '=') || unit::unit(w).is_some() || FRAMES.iter().chain(HOW).any(|f| f.split(' ').any(|x| x == w)) || self.table.kinds.iter().any(|k| k.is_named(w))
+    }
     /// The words that no phrase and no table knows, and questions near by that work.
     pub fn declined(&self, raw: &str) -> (Vec<String>, Vec<&'static str>) {
         let tok = tokens(raw);
-        let spoken = self.spoken.get_or_init(|| self.laws.iter().flat_map(|r| r.1.iter().cloned().chain(self.labels(r.0).into_iter().map(|l| l.0))).flatten().collect());
-        let known = |w: &str| self.words.contains_key(w) || SMALL.contains(&w) || LINKS.contains(&w) || THINGS.contains(&w) || spoken.contains(w) || w.starts_with(|c: char| c.is_ascii_digit() || c == '-' || c == '=') || unit::unit(w).is_some() || FRAMES.iter().chain(HOW).any(|f| f.split(' ').any(|x| x == w)) || self.table.kinds.iter().any(|k| k.is_named(w));
-        let odd = tok.iter().filter(|t| !known(&t.0)).map(|t| raw[t.1..t.2].to_string()).collect();
+        let odd = tok.iter().filter(|t| !self.knows(&t.0)).map(|t| raw[t.1..t.2].to_string()).collect();
         let mut near: HashMap<usize, usize> = HashMap::new();
         let words = || tok.iter().filter_map(|t| self.words.get(&t.0)).copied();
         let all = self.near(words());

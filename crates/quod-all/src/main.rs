@@ -1,4 +1,4 @@
-//! `ask <question>...`, `page <question>...` (as the web page answers), `eval <expression>...`, `help <name>`, `complete <part>`, `about <question>`, `check [area]` (gate, teeth, and what it changes for others), `gate [area]`, `teeth [area]`, `review [area]`, `lock`, `draw <question>`, `credits`, `score`, `everyday [right|refused|unclear|wrong] [area]`
+//! `ask <question>...`, `page <question>...` (as the web page answers), `eval <expression>...`, `help <name>`, `complete <part>`, `about <question>`, `check [area]` (gate, teeth, and what it changes for others), `gate [area]`, `teeth [area]`, `review [area]`, `lock`, `draw <question>`, `credits`, `score`, `everyday [right|refused|unclear|wrong|each] [area]`
 #![forbid(unsafe_code)]
 use quod_host::{gate, help, page, System};
 fn main() {
@@ -61,7 +61,7 @@ fn everyday(only: &[String]) {
     let kinds = [How::Right, How::Refused, How::Unclear, How::Wrong];
     let word = |h: How| format!("{h:?}").to_lowercase();
     if !only.is_empty() {
-        let named = |t: &quod_all::everyday::Told| only.iter().all(|w| *w == word(t.how) || w == t.area);
+        let named = |t: &quod_all::everyday::Told| only.iter().all(|w| *w == word(t.how) || w == t.area || w == "each");
         all.iter().filter(|t| named(t)).for_each(|t| println!("{}\t{}\t{}\t{}\t{}", word(t.how), t.area, t.question, t.want, t.said.replace('\n', " ")));
         return;
     }

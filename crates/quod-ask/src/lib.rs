@@ -32,6 +32,7 @@ mod matrix;
 mod methods;
 mod numbers;
 mod page;
+mod plainly;
 mod read;
 mod school;
 mod sets;
@@ -46,6 +47,7 @@ mod words;
 pub use brain::Brain;
 pub use graph::card as graph;
 pub use page::*;
+pub use plainly::{others, turned};
 pub use suggest::EXAMPLES;
 pub use words::respell;
 
@@ -106,6 +108,12 @@ pub struct Asked {
 pub fn open(text: &str, cx: &Context, brain: &mut dyn Brain) -> Asked {
     let (page, tasks) = read::open(text, cx, brain);
     Asked { page, tasks, cx: *cx }
+}
+/// As [`open`] for one of many wordings of a question, and nothing if nobody understands this one. To say why, and what works
+/// instead, takes longer than reading.
+pub fn understood(text: &str, cx: &Context, brain: &mut dyn Brain) -> Option<Asked> {
+    let (page, tasks) = read::page(text, read::alone(text, cx, brain)?);
+    Some(Asked { page, tasks, cx: *cx })
 }
 /// How the text would be read, to be shown while it is typed. None where it isn't understood, or where saying so takes more
 /// than `units` of work: half a computation could have ended in another reading.

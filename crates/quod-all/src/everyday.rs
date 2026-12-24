@@ -62,7 +62,7 @@ fn numbers(t: &str) -> Vec<(f64, f64, &str)> {
         if matches!(before, Some('/' | '^')) || t[..from].ends_with(char::is_alphanumeric) || t[k..].strip_prefix('/').is_some_and(|r| r.starts_with(|c: char| c.is_ascii_digit())) || t[k..].starts_with('^') {
             continue;
         }
-        let sign = if t[..from].ends_with(['-', '−']) && !t[..from - 1].trim_end().ends_with(|c: char| c.is_alphanumeric() || c == ')') { -1.0 } else { 1.0 };
+        let sign = if t[..from].ends_with(['-', '−']) && !t[..from].trim_end_matches(['-', '−']).trim_end().ends_with(|c: char| c.is_alphanumeric() || c == ')') { -1.0 } else { 1.0 };
         let (Ok(x), last) = (digits.parse::<f64>(), digits.split_once('.').map_or(0, |d| d.1.len() as i32)) else { continue };
         let unit = if last == 0 { 0.0 } else { 10f64.powi(-last) };
         v.push((sign * x, unit, &t[k..]));

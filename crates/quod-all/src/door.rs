@@ -129,7 +129,13 @@ fn dated(mut k: Kernel, cx: &Context) -> Kernel {
     k
 }
 fn asked(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Asked, By) {
-    let (mut a, by) = first(s, text, cx, brain);
+    // What would be read, but not as it is meant
+    let turned = quod_ask::turned(text);
+    let (mut a, by) = first(s, turned.as_ref().map_or(text, |t| &t.0), cx, brain);
+    if let Some((_, said)) = turned {
+        a.page.query = text.trim().into();
+        a.page.reading.conventions.extend(said);
+    }
     // A notebook has no clock, and what is opened there tomorrow should still say the same: the day itself is written
     for n in ["Today", "Tomorrow", "Yesterday", "Now"] {
         let (word, mut day) = (Expr::call("DateObject", vec![Expr::str(n)]), None);
@@ -156,14 +162,15 @@ fn first(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Asked,
         let old = quod_ask::open(whole, cx, brain);
         // Nobody knows it as it stands. Perhaps a word in it is misspelt, which the page says
         let fixed = if old.page.problem.is_none() || named || long || text.len() > 400 { None } else { quod_ask::respell(text) };
-        let again = fixed.map(|(t, words)| (ask(&t), words)).filter(|(p, _)| p.answers.iter().any(|a| a.reading.lang != quod_host::read::CODE && a.line.record.value().is_ok_and(|v| *v != a.reading.expr)));
+        let again = fixed.map(|(t, words)| (ask(&t), words)).filter(|(p, _)| answered(p));
         return match again {
             Some((p, words)) => {
                 let mut page = Page { query: text.trim().into(), ..show(s, &p) };
                 page.reading.corrected = words;
                 (Asked::done(page), By::Areas)
             }
-            None => (nearby(s, text, old), By::Before),
+            None if named || long || old.page.problem.is_none() => (nearby(s, text, old), By::Before),
+            None => reworded(s, text, &ask, cx, brain).unwrap_or_else(|| (nearby(s, text, old), By::Before)),
         };
     };
     let leads = p.answers.first().map_or(["", ""], |a| [owner(s, &a.reading), a.reading.form.map_or("", |k| s.reader.table.forms[k].name)]);
@@ -190,6 +197,22 @@ fn first(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Asked,
     let nothing = old.page.answer.as_ref().is_some_and(|a| a.lines.iter().any(|l| l.text.contains("Indeterminate")));
     if old.page.problem.is_none() && !nothing || vague(&says(&mine)) && !general(&says(&old.page)) { (old, By::Before) } else { (Asked::done(mine), By::Areas) }
 }
+/// Did the areas answer this, with more than the question itself?
+fn answered(p: &page::Page) -> bool {
+    p.answers.iter().any(|a| a.reading.lang != quod_host::read::CODE && a.line.record.value().is_ok_and(|v| *v != a.reading.expr))
+}
+/// The same question in other words, if somebody understands one of them. The page shows what was read.
+fn reworded(s: &System, text: &str, ask: &dyn Fn(&str) -> page::Page, cx: &Context, brain: &mut dyn Brain) -> Option<(Asked, By)> {
+    quod_ask::others(text).iter().find_map(|t| {
+        let p = ask(t);
+        if answered(&p) {
+            return Some((Asked::done(Page { query: text.trim().into(), ..show(s, &p) }), By::Areas));
+        }
+        let mut old = quod_ask::understood(t, cx, brain).filter(|a| a.page.answer.as_ref().is_some_and(|a| !a.lines.is_empty()))?;
+        old.page.query = text.trim().into();
+        Some((old, By::Before))
+    })
+}
 /// The area of school shows the working, and the older reader has its integrals, tangents and solutions proved by the checker.
 /// Where both say the same, the answer keeps its working and gets the proof.
 fn proved(mut mine: Page, area: &str, old: impl FnOnce() -> Page) -> Page {
@@ -206,7 +229,7 @@ fn proved(mut mine: Page, area: &str, old: impl FnOnce() -> Page) -> Page {
 fn nearby(s: &System, text: &str, mut old: Asked) -> Asked {
     let words = |t: &str| t.to_lowercase().split(|c: char| !c.is_alphabetic()).filter(|w| w.len() > 3 && *w != "with").map(String::from).collect::<std::collections::HashSet<_>>();
     if let Some(p) = &mut old.page.problem {
-        if let Some(m) = s.reader.waiting(text) {
+        if let Some(m) = s.reader.waiting(text).or_else(|| s.reader.lacking(text)) {
             p.message = m;
         }
         let own = words(text);
@@ -220,6 +243,8 @@ pub fn reading(s: &System, text: &str, cx: &Context, brain: &dyn Brain, units: u
     if let Some(n) = crate::names::read(&s.kernel(), text) {
         return Some(small_reading(s, &n));
     }
+    let turned = quod_ask::turned(text);
+    let text = turned.as_ref().map_or(text, |t| &t.0);
     let h = s.reader.read(text);
     match h.readings.first() {
         Some(r) if !text.contains('\n') => Some(Reading { area: area(s, r), text: s.reader.echo(&r.expr), ..Reading::default() }),

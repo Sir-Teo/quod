@@ -16,7 +16,7 @@ pub fn turn(t: &str) -> Option<(String, Option<String>)> {
     if let Some(f) = fits(t, "(plot|graph|sketch|draw) (the) (graph|curve|equation) (of) (the) (curve|equation) r = *").first().map(|c| c[0]).or_else(|| fits(t, "plot|graph|sketch|draw (the) (graph|curve) (of) *").first().and_then(|c| c[0].strip_prefix("r="))).filter(|f| angle(f)) {
         return Some((format!("polar plot r = {f}"), None));
     }
-    if let Some(u) = quantities(t) {
+    if let Some(u) = crate::plainly::turned(t).or_else(|| quantities(t)) {
         return Some(u);
     }
     // 350 f in celsius: small letters are fine where the other scale says what they mean
@@ -148,6 +148,8 @@ pub fn rephrase(t: &str) -> Vec<String> {
         ("(solve) (the) (following) pair|system of (simultaneous|linear) equations * and *", "solve $1, $2"),
         ("(a|the) right|right-angled|right-angle (angled) triangle (has|with) (sides|legs|side|leg|short|shorter) (sides|lengths) (of) * and * (,) (what|find|calculate|work) (is|out) (the) (length) (of) (the) hypotenuse (length)", "hypotenuse of a right triangle with legs $1 and $2"),
         ("(what|find|calculate) (is) (the) (length) (of) (the) hypotenuse of|if|when (a|the) (right) (right-angled) (triangle) (with) (sides|legs|other|two|short) (sides) (are|of) * and *", "hypotenuse of a right triangle with legs $1 and $2"),
+        ("(a|an|the|my) * (costs|cost|is|was|priced) (at) * (and|then) (is|was|gets|has) (then) (been) (now) reduced|cut|discounted|marked-down|lowered by * (,) (what|how|find) (much) (is|does) (it|the) (new|sale|reduced|final) (price|cost) (now)", "$2 with $3 off"),
+        ("(a|an|the|my) * (costs|cost|is|was|priced) (at) * (and|then) (is|was|gets|has|goes) (then) (been) (now) increased|raised|up|marked-up by * (,) (what|how|find) (much) (is|does) (it|the) (new|final) (price|cost) (now)", "$2 increased by $3"),
         ("(a|the) right|right-angled (angled) triangle (has|with) (a|the) hypotenuse (of|is|=) * (and|,) (with) (one|a|another) (side|leg) (of|is) * (,) (what|find|calculate) (is) (the) (length) (of) (the) other|missing|third|second side|leg (length)", "right triangle with hypotenuse $1 and leg $2"),
         ("triangle (with|has) sides * (,) (and) (what|find|calculate|work) (are|is|out) (the|its|all) (three) angles", "triangle with sides $1"),
         ("(what|find|calculate) (are) (the) angles of|in|for (a|the) triangle (with|whose) sides (are) *", "triangle with sides $1"),
@@ -746,7 +748,7 @@ pub fn decline(t: &str) -> Option<String> {
     if let Some(p) = lo.split(['=', ' ', ',']).filter(|w| !w.is_empty()).collect::<Vec<_>>().windows(2).find(|w| w[0] == "p").and_then(|w| w[1].trim_end_matches('%').parse::<f64>().ok()).filter(|p| has("binomial") && !(0.0..=1.0).contains(p)) {
         return Some(format!("A probability lies between 0 and 1, so p = {p} is not possible"));
     }
-    if has_word(&lo, &["calories", "calorie", "kcal", "protein", "proteins", "carbs", "carbohydrates", "fat", "fibre", "fiber", "sugar", "sodium", "salt", "vitamin", "vitamins"]) && !fits(&lo, "* in|does|has|have|contain|contains *").is_empty() {
+    if has_word(&lo, &["calories", "calorie", "kcal", "protein", "proteins", "carbs", "carbohydrates", "fat", "fibre", "fiber", "sugar", "sodium", "salt", "vitamin", "vitamins"]) && !has_word(&lo, &["blood", "need", "mmol", "mol"]) && !fits(&lo, "* in|does|has|have|contain|contains *").is_empty() {
         return Some("Quod has no table of foods yet, so it cannot say what is in something to eat or drink. Calories are known as a unit of energy, for example: 200 kcal in kJ".into());
     }
     if !digits && has("how many") && (has("fit") || has("fits")) {
@@ -759,6 +761,12 @@ pub fn decline(t: &str) -> Option<String> {
 }
 /// Said beside an answer: x + 1 is no equation, so "= 0" was added
 pub fn assumed(t: &str) -> Option<String> {
+    // Engines of cars are sold by the metric horsepower in Europe
+    if let Some((v, u)) = fits(t, "(convert|what) (is) * hp|horsepower in|to|into *").first().and_then(|c| Some((quod_num::Rat::parse(c[0])?, c[1]))) {
+        if let Some(Ok(c)) = quod_engine::units::convert(&(&v * &quod_num::Rat::frac(73549875, 100000)), "W", u) {
+            return Some(format!("hp is the mechanical horsepower. In metric horsepower (PS, ch), by which cars are sold in Europe, it is {} {u}", crate::numbers::plain(&crate::numbers::round_to(&c.value, 2))));
+        }
+    }
     let r = fits(t, "(please) solve *").first().map(|c| c[0].to_string()).or_else(|| fits(t, "* solve").first().map(|c| c[0].to_string()))?;
     let e = math(&r)?;
     let asks = e.any(&mut |t| matches!(t.head_name(), Some("Equal" | "Less" | "Greater" | "LessEqual" | "GreaterEqual" | "Unequal" | "List")));

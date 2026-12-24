@@ -66,7 +66,7 @@ pub fn problem(text: &str, why: String, cx: &Context, brain: &mut dyn Brain) -> 
     // Two numbers make it a sum about prices or recipes, and no question for the news
     let sums = t.split(|c: char| !c.is_ascii_digit()).filter(|w| !w.is_empty()).count() > 1;
     let outside = outside.filter(|o| !decided && (!sums || o.1.contains("exchange")));
-    let stale = !decided && (why.is_empty() || why.starts_with("Quod ") || why.contains(". Try, for example, ") || why.contains("I don't know what") || why.contains("Write the equations"));
+    let stale = !decided && (why.is_empty() || why.starts_with("Quod ") || why.contains(". Try, for example, ") || why.starts_with("A percentage needs") || why.starts_with("I don't recognize the character") || why.contains("I don't know what") || why.contains("Write the equations"));
     let odd = stranger(&t);
     // A name that the facts do not have: "I don't know a country called 'Narnia'"
     let named = why.split_once(" called '").and_then(|(_, r)| r.split_once('\'')).map(|(n, _)| n.to_string());
