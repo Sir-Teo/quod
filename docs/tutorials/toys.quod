@@ -1,0 +1,168 @@
+quod notebook 1
+title: A box of toys
+mode: reactive
+
+--- heading h1 level=1
+A box of toys
+
+--- text t1
+Seven small machines, each with a slider. None of them is useful, and all of them surprise.
+
+--- heading h2 level=2
+A snowflake
+
+--- text t2
+Take a triangle. Put a smaller one on the middle of every edge, and again, and again:
+
+--- slider s1
+rounds = 2 from 0 to 5 step 1
+
+--- code c1
+bend[turns_] := Flatten[Map[{#, # + 60, # - 60, #} &, turns]]
+
+--- code c2
+flake = Nest[bend, {0, -120, 120}, rounds];
+
+--- code c3
+Graphics[Line[N[FoldList[#1 + {Cos[#2 Degree], Sin[#2 Degree]} &, {0, 0}, flake]]]]
+
+--- code c4
+Length[flake]
+
+--- text t3
+Each round has four times as many edges, and each edge is a third as long. So the way around grows by a third every time, without end, and the flake still fits on the page.
+
+--- heading h3 level=2
+The long way of 27
+
+--- text t4
+Take a number. Halve it if it is even; else take three times the number and one more. Stop at 1. Nobody knows whether every number gets there.
+
+--- slider s2
+begin = 27 from 1 to 60 step 1
+
+--- code c5
+path = NestWhileList[If[EvenQ[#], #/2, 3 # + 1] &, begin, # > 1 &];
+
+--- code c6
+ListLinePlot[path]
+
+--- code c7
+Length[path] - 1
+
+--- text t5
+That is the number of steps. Pull from 26 to 27 and watch it jump.
+
+--- heading h4 level=2
+Two numbers that part
+
+--- text t6
+One rule for next year's rabbits: many rabbits have many young, too many of them starve. Here are two meadows that begin almost the same, 0.3 and 0.3001 of what is possible:
+
+--- slider s3
+growth = 3.9 from 2.5 to 4 step 0.05
+
+--- code c8
+years[x0_] := NestList[growth # (1 - #) &, x0, 50]
+
+--- code c9
+ListLinePlot[{years[0.3], years[0.3001]}, PlotRange -> {0, 1}]
+
+--- text t7
+Below 3 both become calm. A little above 3 they swing. Near 4 they stay together for some years and then have nothing to do with each other. That is why the weather cannot be told for next month.
+
+--- heading h5 level=2
+Primes stand in columns
+
+--- text t8
+Write the numbers in rows and mark the primes, the numbers with exactly two divisors:
+
+--- slider s4
+perRow = 30 from 5 to 40 step 1
+
+--- code c10
+marked = Table[If[PrimeQ[perRow r + k], 1, 0], {r, 0, 30}, {k, 1, perRow}];
+
+--- code c11
+ArrayPlot[marked]
+
+--- text t9
+In rows of 30 most columns stay empty. In rows of 31 the columns are gone, and slanted lines appear.
+
+--- heading h6 level=2
+A triangle full of holes
+
+--- text t10
+In Pascal's triangle each number is the sum of two above it. The colour is what is left after dividing by `leftOf`:
+
+--- slider s5
+leftOf = 2 from 2 to 9 step 1
+
+--- code c12
+holes = Table[Mod[Binomial[row, k], leftOf], {row, 0, 63}, {k, 0, 63}];
+
+--- code c13
+ArrayPlot[holes]
+
+--- text t11
+For 2, 3, 5 and 7 the holes are clear and have holes of the same shape. For 6 they blur.
+
+--- heading h7 level=2
+A sunflower
+
+--- text t12
+Each seed is turned a little further than the one before:
+
+--- slider s6
+turnBy = 137.5 from 135 to 140 step 0.1
+
+--- code c14
+ListPlot[N[Table[{Sqrt[s] Cos[s turnBy Degree], Sqrt[s] Sin[s turnBy Degree]}, {s, 1, 400}]]]
+
+--- text t13
+Only close to 137.5 there is no gap. Sunflowers found that number without a calculator.
+
+--- heading h8 level=2
+A drunken walk
+
+--- text t14
+A coin decides each step, up or down:
+
+--- slider s7
+coin = 1 from 1 to 60 step 1
+
+--- code c15
+SeedRandom[coin]; walk = Accumulate[RandomChoice[{-1, 1}, 1000]];
+
+--- code c16
+ListLinePlot[walk]
+
+--- text t15
+Each place of the slider is another coin. The walk wanders much farther from 0 than most people expect, and it stays there for long.
+
+--- heading h9 level=2
+Your turn
+
+--- text t16
+Which number from 1 to 60 has the longest way to 1? Use the slider of the second toy, or a line of your own.
+
+--- code c17 solution="longest = 54"
+longest = 0
+
+--- code c18
+check[longest]
+
+--- heading h10 level=3 closed=yes
+The answer
+
+--- text t17
+54 has 112 steps, one more than 27, because its first step leads to 27. 55 has 112 as well.
+
+--- code c19
+steps[n_] := Length[NestWhileList[If[EvenQ[#], #/2, 3 # + 1] &, n, # > 1 &]] - 1
+
+--- code c20
+MaximalBy[Range[60], steps]
+
+--- code c21
+check[0] := "Put your number in the line above."; check[n_] := If[MemberQ[{54, 55}, n], "Right: 112 steps", "Not the longest: " <> ToString[steps[n]] <> " steps"]
