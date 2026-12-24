@@ -54,7 +54,8 @@ pub fn ask(r: &Reader, k: &mut Kernel, query: &str) -> Page {
         page.misfit = r.misfit(query);
         return page;
     }
-    page.settled = h.settled.iter().map(|(x, why)| (r.echo(&x.expr), why.clone())).collect();
+    // What would only be refused is not offered
+    page.settled = h.settled.iter().filter(|(x, _)| k.fork().answer(&x.expr, limits(10_000_000)).value().is_ok()).map(|(x, why)| (r.echo(&x.expr), why.clone())).collect();
     page.answers = h.readings.iter().take(WORKED).map(|f| answer(r, k, f)).collect();
     page.more = h.readings.iter().skip(WORKED).map(|f| (format!("{}: {}", label(r, f), r.echo(&f.expr)), f.expr.clone())).collect();
     // Two ways to say the same thing are one answer. Two things with the same figure stay two.
@@ -92,9 +93,9 @@ fn answer(r: &Reader, k: &Kernel, f: &Reading) -> Answer {
     let record = inner.answer(&Expr::call("Set", vec![Expr::sym(NAME), f.expr.clone()]), limits(300_000_000));
     let mut lines = vec![];
     if let Ok(v) = record.value() {
-        // 25 Pi is exact, and 78.5398 is what somebody wants who measures
+        // 25 Pi and 1/6 are exact, and 78.5398 and 0.16667 are what somebody wants who measures
         let exact = |t: &Expr| (t.is_sym("Pi") || t.is_sym("E")) || t.head_name().is_some_and(|h| matches!(h, "Power" | "Sqrt" | "Log" | "ArcCos"));
-        let number = (v.variables().is_empty() && !v.any(&mut |t| t.as_real().is_some()) && !v.head_name().is_some_and(|h| r.table.kind(h).is_ok() && h != "Quantity") && v.any(&mut |t| exact(t))).then(|| ("As a decimal".to_string(), Expr::call("N", vec![Expr::call("Slot", vec![Expr::from(1)])]), None));
+        let number = (v.variables().is_empty() && !v.any(&mut |t| t.as_real().is_some()) && !v.head_name().is_some_and(|h| r.table.kind(h).is_ok() && h != "Quantity") && (v.any(&mut |t| exact(t)) || v.as_rat().is_some() && r.table.say(v).contains('/'))).then(|| ("As a decimal".to_string(), Expr::call("N", vec![Expr::call("Slot", vec![Expr::from(1)])]), None));
         let law = f.form.map(|k| &r.table.forms[k]).filter(|f| matches!(f.does, Does::Relation(_) | Does::System(_)));
         for (title, card, next) in number.into_iter().chain(cards(r, f.form.filter(|_| law.is_none()), &f.expr, v)) {
             let record = inner.answer(&slot(&card, &Expr::sym(NAME)), limits(100_000_000));

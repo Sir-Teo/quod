@@ -27,11 +27,11 @@ pub const AREA: Area = Area::new("lists", "Lists and associations", &[
     Entry::kind("Stride", "how far it is from one to the next", read::is_count).read(read::stride).samples(&[("third", "3"), ("2nd", "2"), ("other", "2")]),
     Entry::kind("Step", "how far it is from one number to the next", |e| e.as_rat().is_some()).read(read::step).samples(&[("2", "2"), ("5s", "5"), ("tens", "10"), ("1/4", "1/4")]),
     Entry::kind("HowMany", "a number from 1 on", read::is_count).read(read::count).samples(&[("2", "2"), ("one", "1"), ("3", "3")]),
-    Entry::kind("AtMost", "as many as there are, up to a number", |e| e.args_of("UpTo").is_some_and(|a| a.len() == 1 && read::is_count(&a[0]))).read(read::at_most).short(read::inner).samples(&[("2", "UpTo[2]"), ("three", "UpTo[3]")]),
+    Entry::kind("AtMost", "as many as there are, up to a number", |e| e.args_of("UpTo").is_some_and(|a| a.len() == 1 && read::is_count(&a[0]))).read(read::at_most).short(read::inner).said(read::inner).samples(&[("2", "UpTo[2]"), ("three", "UpTo[3]")]),
     Entry::kind("Just", "exactly so many", |e| e.is_list() && e.len() == 1 && e.at(0).is_some_and(|n| read::is_count(&n))).read(read::just).samples(&[("2", "{2}"), ("three", "{3}")]),
-    Entry::kind("Criterion", "a test such as even or greater than 5", read::is_test).read(read::test).short(read::test_said)
+    Entry::kind("Criterion", "a test such as even or greater than 5", read::is_test).read(read::test).short(read::test_said).said(read::test_said)
         .samples(&[("even", "EvenQ"), ("greater than 2", "GreaterThan[2]"), ("divisible by 3", "Function[x, Divisible[x, 3]]"), ("between 2 and 4", "Between[{2, 4}]"), ("not prime", "Function[x, !PrimeQ[x]]")]),
-    Entry::kind("SortKey", "what things are compared by", read::is_key).read(read::key).short(read::key_said).samples(&[("length", "StringLength"), ("last name", "Function[t, Last[StringSplit[t]]]")]),
+    Entry::kind("SortKey", "what things are compared by", read::is_key).read(read::key).short(read::key_said).said(read::key_said).samples(&[("length", "StringLength"), ("last name", "Function[t, Last[StringSplit[t]]]")]),
     // ---------- in order ----------
     Entry::run("NumericalSort[list: Items] -> Items", "sorted by size, where Sort would go by the form: Sqrt[2] before 2; words by the alphabet", Exact, work::up).cite(SORTING)
         .ask(&["(sort|order|arrange) {list}", "can you (sort|order|arrange) {list}", "can you put {list} in order", "(sort|order|arrange|rank|put) {list} in order (from smallest to largest|from least to greatest|from lowest to highest|from low to high|by size)", "(sort|order|arrange|rank|put) {list} (in ascending order|in increasing order|in numerical order|in order|ascending|from smallest to largest|from least to greatest|from lowest to highest|from low to high|from small to large|from least to most|smallest to largest|least to greatest|lowest to highest|smallest first|by size|by value|from youngest to oldest)"])

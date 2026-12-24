@@ -90,7 +90,7 @@ fn number_from(cx: &mut Cx, t: &Expr, b: u32) -> R<Rat> {
     match read::from_base(t, b) {
         Some(r) => Ok(r),
         None => match t.chars().find(|c| c.is_alphanumeric() && c.to_digit(b).is_none()) {
-            Some(c) => cx.refuse(No::Input, say!("The digit {c} does not exist in base {b}", c = c.to_string(), b = b as i64)),
+            Some(c) => cx.refuse(No::Undefined, say!("The digit {c} does not exist in base {b}", c = c.to_string(), b = b as i64)),
             None => cx.refuse(No::Input, say!("\u{201c}{t}\u{201d} is no number in base {b}", t, b = b as i64)),
         },
     }

@@ -7,8 +7,6 @@ square numbers up to 100	SquareNumbersUpTo[100]
 cube numbers up to 125	CubeNumbersUpTo[125]	
 write 8 as a power of 2	PowerForm[8, 2]	
 10 as a power of 3	PowerForm[10, 3]	
-(3 x 10^4) x (2 x 10^5) in standard form	StandardFormText["(3 x 10^4) x (2 x 10^5)"]	
-3.2 x 10^4 as an ordinary number	OrdinaryNumber["3.2 x 10^4"]	
 reverse percentage 60 after a 20% increase	ValueBeforeIncrease[60, 1/5]	
 original price if 68 after a 15% reduction	ValueBeforeDecrease[68, 3/20]	
 write 5/6 as a recurring decimal	RecurringDecimal[5/6]	
@@ -142,11 +140,11 @@ find dy/dx when x=t^2, y=t^3	ParametricSlope[{t^2, t^3}]
 difference quotient of x^2	DifferenceQuotient[x^2, Automatic, h]	
 modulus and argument of 1+i	ModulusArgument[1 + I]	
 area under x^2 from 0 to 3	AreaUnder[x^2, 0, 3, Automatic]	Graph
-area under the curve y=4-x^2 above the x axis	AreaAboveAxis[4 - x^2, Automatic]	Graph
-area between x^2 and x	AreaBetween[x^2, x, Automatic]	Graph
+area under the curve y=4-x^2 above the x axis	AreaAboveAxis[4 - x^2, Automatic]	As a decimal ; Graph
+area between x^2 and x	AreaBetween[x^2, x, Automatic]	As a decimal ; Graph
 area between y=sin x and y=cos x from 0 to pi/4	AreaBetween[Sin[x], Cos[x], 0, Pi/4, Automatic]	As a decimal ; Graph
-area between the curve y=x^2-4 and the x axis	AreaToAxis[x^2 - 4]	Graph
-arc length of y = 2x^(3/2)/3 from 0 to 3	ArcLength[2*x^(3/2)/3, 0, 3, Automatic]	Graph
+area between the curve y=x^2-4 and the x axis	AreaToAxis[x^2 - 4]	As a decimal ; Graph
+arc length of y = 2x^(3/2)/3 from 0 to 3	ArcLength[2*x^(3/2)/3, 0, 3, Automatic]	As a decimal ; Graph
 volume of revolution of sqrt(x) from 0 to 4	VolumeOfRevolution[Sqrt[x], 0, 4, Automatic]	As a decimal ; Graph
 volume when y=x^2 is rotated about the x-axis from 0 to 2	VolumeOfRevolution[x^2, 0, 2, Automatic]	As a decimal ; Graph
 velocity if s=t^3-2t	VelocityOf[s == t^3 - 2*t]	

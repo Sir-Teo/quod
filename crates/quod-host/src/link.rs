@@ -236,7 +236,7 @@ impl Choice {
         let names = || f.params.iter().map(|p| p.name).collect::<Vec<_>>();
         match &f.does {
             Does::Known => out(Out::Same),
-            Does::Planned if !f.off.is_empty() => cx.refuse(Kind::Unsupported, format!("A mistake here could hurt somebody, so this stays off until {} has read it: {}", f.off, f.usage)),
+            Does::Planned if !f.off.is_empty() => cx.refuse(Kind::Unsupported, f.waits()),
             Does::Planned => cx.refuse(Kind::Unsupported, format!("This cannot be computed yet: {}", f.usage)),
             Does::System(_) => out(Out::Same),
             Does::Means(e) => {

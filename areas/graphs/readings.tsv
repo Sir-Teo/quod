@@ -1,4 +1,4 @@
-average degree of 1-2, 2-3	AverageDegree[Graph[{{1, 2}, {2, 3}}]]	
+average degree of 1-2, 2-3	AverageDegree[Graph[{{1, 2}, {2, 3}}]]	As a decimal
 degree of node 3 in 1-2, 2-3, 3-1, 3-4	VertexDegree[Graph[{{1, 2}, {2, 3}, {3, 1}, {3, 4}}], 3]	
 shortest path from 1 to 4 in 1-2, 2-3, 3-1, 3-4	FindShortestPath[Graph[{{1, 2}, {2, 3}, {3, 1}, {3, 4}}], 1, 4]	
 in a-b, b-c the shortest route from a to c	FindShortestPath[Graph[{{a, b}, {b, c}}], a, c]	

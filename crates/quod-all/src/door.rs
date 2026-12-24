@@ -161,6 +161,10 @@ fn asked(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Asked,
     let older = !errors && !code && crate::OLDER.lines().filter_map(|l| l.split('\t').next()).any(|o| leads.contains(&o));
     // A call that comes back as it was is no answer
     if errors || code || !older && p.answers.iter().any(|a| a.line.record.value().is_ok_and(|v| *v != a.reading.expr)) {
+        return (Asked::done(proved(show(s, &p), leads[0], || quod_ask::open(whole, cx, brain).page)), By::Areas);
+    }
+    // There is no digit 9 in base 2. An older reader that takes this for something else would only be wrong
+    if !older && p.answers.iter().all(|a| matches!(a.line.record.value(), Err(e) if e.kind == Kind::Undefined)) {
         return (Asked::done(show(s, &p)), By::Areas);
     }
     // Understood and not answered, or not as well: perhaps the older readers can.
@@ -174,10 +178,25 @@ fn asked(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Asked,
     let nothing = old.page.answer.as_ref().is_some_and(|a| a.lines.iter().any(|l| l.text.contains("Indeterminate")));
     if old.page.problem.is_none() && !nothing || vague(&says(&mine)) && !general(&says(&old.page)) { (old, By::Before) } else { (Asked::done(mine), By::Areas) }
 }
+/// The area of school shows the working, and the older reader has its integrals, tangents and solutions proved by the checker.
+/// Where both say the same, the answer keeps its working and gets the proof.
+fn proved(mut mine: Page, area: &str, old: impl FnOnce() -> Page) -> Page {
+    let sure = |a: &Answer| a.grade.kernel() == quod_kernel::Grade::Proved;
+    if let Some(a) = mine.answer.as_mut().filter(|a| area == "school" && !sure(a)) {
+        let text = |a: &Answer| a.lines.iter().map(|l| l.text.clone()).collect::<Vec<_>>();
+        if let Some(o) = old().answer.filter(|o| sure(o) && text(o) == text(a)) {
+            (a.grade, a.reason) = (o.grade, o.reason);
+        }
+    }
+    mine
+}
 /// Questions that the areas answer, first among those shown with a refusal, if they share two words with the text.
 fn nearby(s: &System, text: &str, mut old: Asked) -> Asked {
     let words = |t: &str| t.to_lowercase().split(|c: char| !c.is_alphabetic()).filter(|w| w.len() > 3 && *w != "with").map(String::from).collect::<std::collections::HashSet<_>>();
     if let Some(p) = &mut old.page.problem {
+        if let Some(m) = s.reader.waiting(text) {
+            p.message = m;
+        }
         let own = words(text);
         let near = s.reader.declined(text).1.into_iter().filter(|q| words(q).intersection(&own).count() > 1).map(|q| Link::new(q, q));
         p.nearest = near.chain(std::mem::take(&mut p.nearest)).fold(vec![], |mut v: Vec<Link>, l| { if v.len() < 3 && !v.iter().any(|o| o.query == l.query) { v.push(l) } v });
@@ -311,7 +330,7 @@ fn beside(s: &System, v: &Expr) -> Piece {
         // Only a number has a decimal; x^2 + 3 with a point behind the 3 says nothing new, and neither does {0., 0.5, 1.}
         _ if v.head_name() == Some("Equal") || !v.variables().is_empty() || v.is_list() && v.args().iter().all(|e| e.as_rat().is_some()) => exact.into(),
         Ok(a) if !a.any(&mut |t| t.as_real().is_some()) || v.any(&mut |t| t.as_real().is_some()) => short(v).into(),
-        Ok(a) if exact.chars().count() > 24 => format!("≈ {}", short(a)).into(),
+        Ok(a) if exact.chars().count() > 24 || v.any(&mut |t| matches!(t.head_name(), Some("ArcCos" | "ArcSin" | "ArcTan"))) => format!("≈ {}", short(a)).into(),
         Ok(a) if v.any(&mut |t| t.is_sym("Pi") || matches!(t.head_name(), Some("Power" | "Sqrt"))) => format!("{exact} ≈ {}", short(a)).into(),
         _ => exact.into(),
     }

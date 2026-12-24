@@ -753,7 +753,7 @@ pub fn decline(t: &str) -> Option<String> {
         return Some("This needs sizes: how large the container is, how large one piece is, and how tightly they pack".into());
     }
     if has("what time") && (has("new york") || has("london") || has("tokyo") || has("time zone") || has("paris") || has("sydney")) {
-        return Some("Quod has no time zones: they change with the law and the season. If you know the difference in hours, ask for example: 5 hours before 15:00".into());
+        return Some("To carry a time from one town to another, begin with the time: noon in Paris in Sydney".into());
     }
     None
 }

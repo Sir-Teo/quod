@@ -507,6 +507,10 @@ impl Form {
     pub fn names(&self) -> Vec<&'static str> {
         self.holes().into_iter().map(|h| h.0).collect()
     }
+    /// Why an entry that waits for its reader does not answer.
+    pub fn waits(&self) -> String {
+        format!("A mistake here could hurt somebody, so this stays off until {} has read it: {}", self.off, self.usage)
+    }
     /// So many of the phrases are no questions: the first of a formula has the words for the thing itself.
     pub fn named(&self) -> usize {
         (matches!(self.does, Does::Relation(_) | Does::System(_)) && !self.entry.ask.is_empty()) as usize

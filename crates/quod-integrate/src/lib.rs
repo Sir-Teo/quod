@@ -132,7 +132,7 @@ fn by_terms(f: &Expr, ts: &[Expr], x: &Expr, budget: u64, r: Outcome) -> Outcome
         cond.extend(region);
         nonzero(&e, &g, x, &mut cond);
         cond.dedup();
-        let jumps = if g.variables().len() == 1 { verify::jumps(&e, x, &g, &pts[0]) } else { vec![] };
+        let jumps = match &pts[..] { [p, ..] if g.variables().len() == 1 => verify::jumps(&e, x, &g, p), _ => vec![] };
         Some(Antiderivative { elementary: !ops::has(&e, SPECIAL), antiderivative: e, method: "term by term".into(), conditions: cond, proof, jumps })
     });
     match (r, special) {

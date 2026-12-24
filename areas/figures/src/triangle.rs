@@ -260,6 +260,10 @@ fn solve(cx: &mut Cx, t: &Expr) -> R<Given> {
             }
             found.push(Solved { side, angle: all });
         }
+        (_, &[_, _, _]) if { let over = calc(cx, "x + y + z - Pi", &[("x", &get(3)), ("y", &get(4)), ("z", &get(5))])?; sign(cx, &over)? != 0 } => {
+            let sum = calc(cx, "180 (x + y + z)/Pi", &[("x", &get(3)), ("y", &get(4)), ("z", &get(5))])?;
+            return cx.refuse(No::Undefined, say!("There is no such triangle: these angles together have {sum} degrees, and in a triangle it is always 180", sum));
+        }
         _ => return cx.refuse(No::Unsupported, "Three angles settle the shape of a triangle and not its size. Give at least one side"),
     }
     Ok(Given { unit, known, found })

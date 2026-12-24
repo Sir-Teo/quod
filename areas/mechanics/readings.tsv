@@ -34,8 +34,8 @@ centripetal force on a 900 kg car at 25 m/s in a curve of radius 500 m	SolveFor[
 centripetal acceleration with speed 6 m/s and radius 3 m	SolveFor["Circling", "a", {"v" -> Quantity[6, "m/s"], "r" -> Quantity[3, "m"]}]	As a multiple of gravity
 19.6133 m/s^2 in g	ConvertTo[Quantity[196133/10000, "m/s^2"], "g"] ; GForce[Quantity[196133/10000, "m/s^2"]]	
 g-force at acceleration 29.41995 m/s^2	GForce[Quantity[588399/20000, "m/s^2"]]	
-g-force from 0 to 72 km/h in 2 s	LaunchGForce[Quantity[72, "km/h"], Quantity[2, "s"]]	
-g force in a curve of 50 m at 20 m/s	CurveGForce[Quantity[20, "m/s"], Quantity[50, "m"]]	
+g-force from 0 to 72 km/h in 2 s	LaunchGForce[Quantity[72, "km/h"], Quantity[2, "s"]]	As a decimal
+g force in a curve of 50 m at 20 m/s	CurveGForce[Quantity[20, "m/s"], Quantity[50, "m"]]	As a decimal
 maximum speed in a curve of radius 50 m	CurveSpeed[Quantity[50, "m"], 7/10]	As a decimal
 bank angle for 9.80665 m/s and radius 9.80665 m	BankAngle[Quantity[196133/20000, "m/s"], Quantity[196133/20000, "m"]]	
 drag force with density 1.2 kg/m^3, speed 10 m/s, drag coefficient 0.5 and area 2 m^2	DragForce[Quantity[6/5, "kg/m^3"], Quantity[10, "m/s"], 1/2, Quantity[2, "m^2"]]	
@@ -113,10 +113,10 @@ where must 40 kg sit on a seesaw to balance 30 kg at 2 m	SeesawBalance[Quantity[
 center of mass of {1 kg, 3 kg} at {0 m, 4 m}	CenterOfMass[{Quantity[1, "kg"], Quantity[3, "kg"]}, {Quantity[0, "m"], Quantity[4, "m"]}]	
 gravity between 1000 kg and 2000 kg at 1 m	GravityForce[Quantity[1000, "kg"], Quantity[2000, "kg"], Quantity[1, "m"]]	
 surface gravity with mass 1000 kg and radius 1 m	SurfaceGravity[Quantity[1000, "kg"], Quantity[1, "m"]]	
-time dilation at 0.8 c	LorentzFactor[Quantity[1199169832/5, "m/s"]]	
+time dilation at 0.8 c	LorentzFactor[Quantity[1199169832/5, "m/s"]]	As a decimal
 speed when lorentz factor is 1.25	SolveFor["LorentzFactor", "v", {"LorentzFactor" -> 5/4}]	
 length contraction of 10 m at 0.6 c	ContractedLength[Quantity[10, "m"], Quantity[899377374/5, "m/s"]]	
-time dilation at 80 % of the speed of light	DilationAtShare[4/5]	
+time dilation at 80 % of the speed of light	DilationAtShare[4/5]	As a decimal
 relativistic kinetic energy of 1 g at 0.6 c	RelativisticKineticEnergy[Quantity[1, "g"], Quantity[899377374/5, "m/s"]]	
 add the speeds 0.5 c and 0.5 c	AddedSpeeds[Quantity[149896229, "m/s"], Quantity[149896229, "m/s"]]	
 what is the unit of force	UnitOf["force"]	

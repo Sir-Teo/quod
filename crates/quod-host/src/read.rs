@@ -7,7 +7,7 @@
 //! 4. What is left over is settled by the public list of settled words; the page names the reading that was not taken.
 //! 5. If several are still left, the page shows each with its answer. Nobody chooses in silence.
 use crate::table::{Bad, Does, Fit, Form, Table};
-use quod_area::{fold, unit};
+use quod_area::{fold, unit, Body};
 use quod_expr::Expr;
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
@@ -959,6 +959,10 @@ impl Reader {
         if let Some([q, u]) = e.args_of("ConvertTo") {
             return format!("{} in {}", self.echo(q), u.as_str().unwrap_or(""));
         }
+        // 100! has 158 digits
+        if let Some(t) = e.as_int().map(|n| n.to_string()).filter(|t| t.len() > 60) {
+            return format!("{}...{} ({} digits)", &t[..12], &t[t.len() - 6..], t.trim_start_matches('-').len());
+        }
         if e.is_list() {
             let one = |(x, said): (&Expr, String)| if x.is_list() && !x.is_empty() { format!("{{{}}}", self.echo(x)) } else if x.as_rat().is_some() || x.as_str().is_some() { said } else { self.echo(x) };
             let v: Vec<String> = e.args().iter().zip(self.table.members(e)).map(one).collect();
@@ -1016,6 +1020,13 @@ impl Reader {
         let low = fold(text);
         let is = p.get(2).and_then(Expr::as_i64).map(|k| k as usize).or_else(|| self.table.kinds.iter().position(|k| k.is_named(&low) || k.def.is.is_none() && k.def.read.and_then(|f| f(text)).is_some()));
         Some(format!("This needs {}, and \"{text}\" is {}.", self.table.describe(kind), is.map_or("none that is known here".into(), |k| self.table.describe(k))))
+    }
+    /// The sentence of a formula that waits for its reader, if its name stands in the question: such a formula reads nothing.
+    pub fn waiting(&self, raw: &str) -> Option<String> {
+        let tok = tokens(raw);
+        let named = |w: &Vec<String>| tok.windows(w.len()).any(|t| t.iter().zip(w).all(|(t, w)| t.0 == *w));
+        let off = self.table.forms.iter().filter(|f| !f.off.is_empty() && matches!(f.entry.body, Body::Relation(_) | Body::System(..)));
+        off.flat_map(|f| f.entry.ask.first().into_iter().flat_map(|a| choices(a)).filter(|w| named(w)).map(move |w| (w.len(), f))).max_by_key(|(n, _)| *n).map(|(_, f)| f.waits())
     }
     /// The words that no phrase and no table knows, and questions near by that work.
     pub fn declined(&self, raw: &str) -> (Vec<String>, Vec<&'static str>) {

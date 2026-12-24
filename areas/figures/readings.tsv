@@ -69,6 +69,7 @@ triangle with sides 1, 1 and 1	SolveTriangle[TriangleFrom[{"a" -> 1, "b" -> 1, "
 triangle with sides 1, 2 and 4	SolveTriangle[TriangleFrom[{"a" -> 1, "b" -> 2, "c" -> 4}]]	
 triangle a = 1 b = 7 A = 30	SolveTriangle[TriangleFrom[{"a" -> 1, "b" -> 7, "alpha" -> Quantity[30, "deg"]}]]	
 triangle with angles 30, 60 and 90	SolveTriangle[TriangleFrom[{"alpha" -> Quantity[30, "deg"], "beta" -> Quantity[60, "deg"], "gamma" -> Quantity[90, "deg"]}]]	
+triangle with angles 90, 90 and 10	SolveTriangle[TriangleFrom[{"alpha" -> Quantity[90, "deg"], "beta" -> Quantity[90, "deg"], "gamma" -> Quantity[10, "deg"]}]]	
 triangle with side 5 and angles 100 and 90	SolveTriangle[TriangleFrom[{"c" -> 5, "alpha" -> Quantity[100, "deg"], "beta" -> Quantity[90, "deg"]}]]	
 area of a triangle with sides 13, 14 and 15	TriangleMeasure[TriangleFrom[{"a" -> 13, "b" -> 14, "c" -> 15}], "area"]	Kind ; Picture
 perimeter of a triangle with sides 3 cm, 4 cm and 5 cm	TriangleMeasure[TriangleFrom[{"a" -> Quantity[3, "cm"], "b" -> Quantity[4, "cm"], "c" -> Quantity[5, "cm"]}], "perimeter"]	Kind ; Picture
@@ -80,6 +81,7 @@ area of a triangle with sides 4 and 6 and angle 30 degrees	TriangleMeasure[Trian
 medians of a triangle with sides 3, 4 and 5	TriangleMeasure[TriangleFrom[{"a" -> 3, "b" -> 4, "c" -> 5}], "medians"]	Kind ; Picture
 sides of a triangle with a = 1, b = sqrt(3) and A = 30	TriangleMeasure[TriangleFrom[{"a" -> 1, "b" -> Sqrt[3], "alpha" -> Quantity[30, "deg"]}], "sides"]	Kind ; Picture
 sides of a triangle with sides 3, 4 and 5	TriangleMeasure[TriangleFrom[{"a" -> 3, "b" -> 4, "c" -> 5}], "sides"]	
+triangle with sides 3, 4 and 5 area	TriangleMeasure[TriangleFrom[{"a" -> 3, "b" -> 4, "c" -> 5}], "area"]	Kind ; Picture
 third angle of a triangle with angles 50 and 60	ThirdAngle[Quantity[50, "deg"], Quantity[60, "deg"]]	
 hypotenuse of 3 and 4	Hypotenuse[3, 4]	Picture
 pythagoras 5 m and 12 m	Hypotenuse[Quantity[5, "m"], Quantity[12, "m"]]	Picture

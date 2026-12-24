@@ -1349,6 +1349,10 @@ fn counted(a: LifeAnswer, n: &Int) -> LifeAnswer {
 }
 const COUNT: &[&str] = &["ways", "way", "number", "different", "possible", "distinct", "there", "are", "combinations", "permutations", "can", "arrangements", "orders", "total", "unique", "possibilities"];
 fn letters(q: &mut Q) -> Out {
+    // "letters in france" asks how many there are
+    if !["arrang", "rearrang", "anagram", "permut", "order", "way", "word"].iter().any(|p| (0..q.len()).any(|k| q.raw(k).to_lowercase().starts_with(p))) {
+        return None;
+    }
     let i = q.take(&["letters in the word", "letters of the word", "letters in", "letters of", "anagrams of the word", "anagrams of", "anagrams does", "arrangements of the word", "permutations of the word", "rearrange the word", "arrange the word", "anagrams for", "rearrangements of", "the word"])?;
     let mut j = i;
     while j < q.len() && (q.used[j] || matches!(q.raw(j), "the" | "word" | ":")) {

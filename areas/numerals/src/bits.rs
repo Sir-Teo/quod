@@ -17,7 +17,7 @@ pub fn complement(cx: &mut Cx, a: &[Expr]) -> R {
     let (Some(n), Some(bits)) = (a[0].as_int(), a[1].as_i64().filter(|b| (1..=4096).contains(b))) else { return cx.refuse(No::Input, "The number of bits goes from 1 to 4096") };
     let (half, all) = (power(bits as u64 - 1), power(bits as u64));
     if *n >= half || *n < -&half {
-        return cx.refuse(No::Undefined, say!("With {bits} bits this goes only from {least} to {most}", bits, least = Expr::int(-&half), most = Expr::int(&half - &Int::ONE)));
+        return cx.refuse(No::Input, say!("With {bits} bits this goes only from {least} to {most}", bits, least = Expr::int(-&half), most = Expr::int(&half - &Int::ONE)));
     }
     let of = |n: &Int| pattern(&if n.is_neg() { &all + n } else { n.clone() }, bits as u64);
     if n.is_neg() {

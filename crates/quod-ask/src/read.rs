@@ -122,6 +122,11 @@ pub fn find(text: &str, cx: &Context, brain: &mut dyn Brain) -> Result<Found, St
         }
         return find(&u, cx, brain).map(|f| said.into_iter().fold(f, |f, n| f.as_usual(n)));
     }
+    // 0b102 would be 0 times b102
+    if let Some(w) = raw.split(|c: char| !c.is_alphanumeric()).find(|w| ["0b", "0B", "0o", "0O", "0x", "0X"].iter().any(|p| w.strip_prefix(p).is_some_and(|r| r.starts_with(|c: char| c.is_ascii_digit())))) {
+        let (base, digits) = match w.as_bytes()[1] { b'b' | b'B' => (2, "0 and 1"), b'o' | b'O' => (8, "0 to 7"), _ => (16, "0 to 9 and a to f") };
+        return Err(format!("{w} begins like a number in base {base}, which has only the digits {digits}"));
+    }
     let (mut t, mut notes) = tidy(raw);
     if let Some((u, said)) = wording::turn(&t) {
         t = u;
