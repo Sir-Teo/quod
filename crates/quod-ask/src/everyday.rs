@@ -344,6 +344,30 @@ fn cups(t: &str) -> Reply {
         Some(Ok(p.as_usual(format!("One US cup of {} is taken as {} to {} g", f.1, f.2, f.3))))
     })
 }
+/// "30 x 40 cm in inches" is a size and stays one: each side in the other unit, or the area or the volume if that is asked for.
+pub fn size_in(t: &str) -> Reply {
+    let low = t.trim().trim_end_matches('?').to_lowercase();
+    let low = low.strip_prefix("convert ").unwrap_or(&low);
+    let (a, to) = [" to ", " into ", " in "].iter().find_map(|w| low.rsplit_once(w))?;
+    let sides: Vec<(&str, &str)> = a.split(['x', '×']).flat_map(|p| p.split(" by ")).map(|p| { let p = p.trim(); p.split_at(p.find(|c: char| !c.is_ascii_digit() && c != '.').unwrap_or(p.len())) }).collect();
+    let last = sides.last()?.1.trim();
+    let sides: Vec<(Rat, &str)> = sides.iter().map(|(v, u)| Some((Rat::parse(v)?, if u.trim().is_empty() { last } else { u.trim() }))).collect::<Option<_>>()?;
+    if !(2..=3).contains(&sides.len()) || !sides.iter().all(|(v, u)| !v.is_neg() && units::convert(v, u, "m").is_some_and(|c| c.is_ok())) {
+        return None;
+    }
+    let read = format!("{} in {to}", sides.iter().map(|(v, u)| format!("{} {u}", short(&quod_expr::Expr::rat(v.clone()), 8))).collect::<Vec<_>>().join(" x "));
+    let each: Option<Vec<Rat>> = sides.iter().map(|(v, u)| Some(units::convert(v, u, to)?.ok()?.value)).collect();
+    let show = |v: &Rat| short(&quod_expr::Expr::rat(v.clone()), 5);
+    if let Some(v) = each {
+        let line = format!("{} {to}", v.iter().map(show).collect::<Vec<_>>().join(" x "));
+        let mut f = Found::new(AREA, read).answer("Size", vec![line.into()], Grade::EXACT, "Exact arithmetic with the legal definitions of the units, shown rounded");
+        f.answer.as_mut()?.value = Some(quod_expr::Expr::list(v.into_iter().map(quod_expr::Expr::rat).collect()));
+        return Some(Ok(f.as_usual("Read as a size, side by side. For a product write *")));
+    }
+    let all = sides.iter().map(|(v, u)| Some(units::convert(v, u, "m")?.ok()?.value)).collect::<Option<Vec<_>>>()?.into_iter().fold(n(1), |p, v| &p * &v);
+    let v = units::convert(&all, if sides.len() == 2 { "m^2" } else { "m^3" }, to)?.ok()?.value;
+    Some(Ok(exact(read, if sides.len() == 2 { "Area" } else { "Volume" }, format!("{} {to}", show(&v)), &v, "Exact arithmetic with the legal definitions of the units, shown rounded")))
+}
 /// `U+2713`: nobody means a sum by that.
 fn code_point(t: &str) -> Reply {
     let hex = t.trim().trim_end_matches('?').strip_prefix(['u', 'U'])?.strip_prefix('+').filter(|h| (4..=6).contains(&h.len()) && h.chars().all(|c| c.is_ascii_hexdigit()))?;
@@ -883,5 +907,16 @@ mod tests {
         ] {
             assert_eq!(say(q), a, "{q}");
         }
+        for (q, a) in [("u+2713", "✓"), ("350 f oven in gas mark", "gas mark 4"), ("u+2", "-")] {
+            assert_eq!(say(q), a, "{q}");
+        }
+    }
+    #[test]
+    fn sizes_stay_sizes() {
+        let line = |t: &str| size_in(t).map(|f| f.unwrap().answer.unwrap().lines[0].text.clone());
+        for (q, a) in [("30 x 40 cm in inches", "11.811 x 15.748 inches"), ("8 x 10 in to cm", "20.32 x 25.4 cm"), ("5 by 4 m in m^2", "20 m^2"), ("60 x 40 x 30 cm in litres", "72 litres")] {
+            assert_eq!(line(q).as_deref(), Some(a), "{q}");
+        }
+        assert!(["2 x 3 kg in g", "3 x 4 in decimal", "30 * 40 cm in m", "5 x 4 m in litres"].iter().all(|q| line(q).is_none()));
     }
 }

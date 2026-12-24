@@ -4,6 +4,7 @@ mime type of json	MediaType[Entity["FileEnding", "json file"]]
 media type of png files	MediaType[Entity["FileEnding", "png file"]]	
 what is a csv file	Entity["FileEnding", "csv file"] ; KindOfFile[Entity["FileEnding", "csv file"]]	Media type ; contents ; full name ; media type
 file extension heic	KindOfFile[Entity["FileEnding", "heic file"]]	Media type
+file name of C:\Users\ann\notes.txt	FileNameTake["C:\\Users\\ann\\notes.txt", -1]	
 extension of report.final.pdf	FileExtension["report.final.pdf"]	
 list files	FolderContents[]	
 does example.txt exist	FileExistsQ["example.txt"]	

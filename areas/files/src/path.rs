@@ -14,6 +14,8 @@ fn windows(cx: &Cx, e: &Expr) -> R<bool> {
 }
 impl<'a> Path<'a> {
     pub fn of(t: &'a str, windows: bool) -> Path<'a> {
+        // `C:\` at the beginning is Windows wherever it is asked
+        let windows = windows || t.starts_with(|c: char| c.is_ascii_alphabetic()) && t[1..].starts_with(":\\");
         let part = |c: char| c == '/' || windows && c == '\\';
         let sign = if windows { '\\' } else { '/' };
         let drive = if windows && t.as_bytes().get(1) == Some(&b':') && t.starts_with(|c: char| c.is_ascii_alphabetic()) { 2 } else { 0 };

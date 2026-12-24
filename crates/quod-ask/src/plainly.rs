@@ -234,7 +234,7 @@ fn orders(w: &[String]) -> Vec<String> {
     }
     // "paris to rome distance", "cone r=5 h=12 surface"
     for n in 1..=2 {
-        if w.len() > n + 1 && w[w.len() - n..].iter().all(|x| x.len() > 2 && x.chars().all(char::is_alphabetic) && !is(x, JOINS)) {
+        if w.len() > n + 1 && !is(&w[w.len() - n - 1], JOINS) && w[w.len() - n..].iter().all(|x| x.len() > 2 && x.chars().all(char::is_alphabetic) && !is(x, JOINS)) {
             let (a, b) = (w[..w.len() - n].join(" "), w[w.len() - n..].join(" "));
             let thing = if is(&w[0], &["a", "an", "the"]) { "" } else { "a " };
             out.extend([format!("{b} from {a}"), format!("{b} of {a}"), format!("{b} of {thing}{a}"), format!("{b} {a}")]);

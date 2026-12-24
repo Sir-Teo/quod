@@ -127,6 +127,10 @@ pub fn find(text: &str, cx: &Context, brain: &mut dyn Brain) -> Result<Found, St
         let (base, digits) = match w.as_bytes()[1] { b'b' | b'B' => (2, "0 and 1"), b'o' | b'O' => (8, "0 to 7"), _ => (16, "0 to 9 and a to f") };
         return Err(format!("{w} begins like a number in base {base}, which has only the digits {digits}"));
     }
+    // Before x becomes a times sign
+    if let Some(r) = everyday::size_in(raw) {
+        return r;
+    }
     let (mut t, mut notes) = tidy(raw);
     if let Some((u, said)) = wording::turn(&t) {
         t = u;
