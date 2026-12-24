@@ -1,0 +1,45 @@
+# Examples by topic. A line `## Group` begins a group; then: address	title	sentence	where the examples come from.
+# `home` are the questions of a section of tests/ask/everyday.tsv that are answered right, `home@question` those from this
+# question on up to the next place of the section that a line here names. Parts are
+# separated by |. `+food` adds questions of the entries of an area.
+## At home
+shopping	Prices and tips	Tips, taxes, discounts, and which of two packs is cheaper.	home@18% tip on 54.20 | home@which is cheaper 6 for 4.50 or 10 for 7
+saving	Loans, savings and pay	What a loan costs a month, what savings grow to, and what an hourly wage makes in a year.	home@mortgage 200,000 at 6% for 30 years | prices
+household	House and car	Paint, tiles, fuel, electricity and paper sizes.	home@300 miles at 25 mpg | +home
+kitchen	Cooking and food	Cups in grams, oven marks, bigger recipes, and what is in an apple.	food | +food
+dates	Dates, days and clocks	How long until, how long since, which weekday, and what time it is elsewhere.	clock | +clock
+health	Body	Weights and energy. Whatever could hurt somebody stays closed until a person of the field has read it.	body | +body
+## At school
+arithmetic	Adding, fractions and powers	From 3/4 + 5/6 to long division and roots.	school@3/4 + 5/6
+percent	Percent	Parts of a whole, changes, discounts and the way back.	school@what is 15% of 240
+equations	Equations	One unknown, two, squares, and inequalities.	school@solve x^2 - 5x + 6 = 0 | equations | choices
+algebra	Factoring and simplifying	Brackets out, brackets in, fractions with letters, and what a function does.	school@factor x^3 - 1
+shapes	Shapes and bodies	Areas, volumes, triangles, circles and lines, with a drawing.	figures | regions | +figures
+calculus	Derivatives and integrals	Limits, slopes, areas under curves, and turning points.	school@limit of sin(x)/x as x approaches 0 | curves
+sequences	Sums and sequences	Long sums, the next number, and series.	school@sum of 1/n^2 | games | counting
+primes	Primes and divisors	Factors, common divisors, multiples and remainders.	school@is 7919 prime
+angles	Angles and logarithms	Sine and cosine, degrees and radians, and logarithms.	school@sin 30 degrees
+graphs	Graphs and charts	Curves, bars, circles and points as pictures you can change.	plots
+steps	With the working shown	Every step written out, and what was done in it.	school@show the steps for integrating x e^x
+numbers	Ways to write numbers	Roman numerals, words, binary, rounding and powers of ten.	numerals | computing | +numerals
+statistics	Averages and spread	Mean, median, quartiles, and lines through points.	chance@mean of 3, 5, 8, 9 | fits | tests | measuring | tables
+probability	Chance and counting	Dice, cards, birthdays, and in how many ways.	chance@three heads in 5 flips | school@10 choose 3
+matrices	Vectors and matrices	Determinants, inverses, lengths and angles.	school@inverse of {{1,2},{3,4}} | vectors
+complex	Complex numbers and long digits	Numbers with i, and as many digits of pi as you like.	school@100 digits of pi
+## How things work
+units	Units	Miles, pounds, cups and degrees into what you know, and speeds from ways and times.	mechanics@60 mph to m/s
+motion	Movement and forces	Falling, throwing, braking, springs and energy.	mechanics@falling from 20 m | +mechanics
+electricity	Electricity and heat	Current, resistors, gases and warm water.	electricity | heat | waves
+chemistry	Elements and molecules	Formulas, masses, melting points, and equations that balance.	elements | molecules | solutions | +molecules
+atoms	Atoms and light	Half-lives, photons and the constants of nature.	nuclei
+engineers	Transforms	Laplace, Fourier and what engineers need of them.	signals
+## The world
+countries	Countries and cities	People, money, languages, areas and distances.	society | maps | +society
+planets	Planets and orbits	Sizes, moons, years and days of our neighbours.	planets | space
+sky	Sun, moon and sky	Sunrise, full moons, seasons and eclipses.	sky | +sky
+## Words and lists
+lists	Lists	Sorting, counting, what two lists share, and what comes most often.	lists | logic | graphs | +lists
+words	Words and texts	Letters, vowels, palindromes, anagrams and syllables.	strings | words | formats | +strings
+## How to ask
+people	The way people write	Slips of the pen and long sentences are fine.	school@sqaure root of 169
+limits	What cannot be answered here	Live prices, the weather and advice: a sentence says why.	beyond | people | nature

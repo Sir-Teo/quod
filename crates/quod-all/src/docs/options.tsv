@@ -1,0 +1,47 @@
+# The options of pictures: option	what it does	a value for the example, with " in " and a picture where the first one that knows the option will not do
+PlotLabel	the title above the picture	"A wave"
+AxesLabel	what stands at the ends of the axes	{"time", "height"}
+FrameLabel	what stands below and at the left of a frame	{"time", "height"} in Plot[Sin[x], {x, 0, 6}, Frame -> True]
+PlotRange	how much of the plane is shown: the height alone, or both directions	{{0, 4}, {-2, 2}}
+AspectRatio	the height of the picture divided by its width; Automatic makes a step as long upwards as across	Automatic
+ImageSize	the width in pixels, or Small, Medium or Large	Small
+Axes	whether the axes are drawn, for both or for each	False
+AxesOrigin	the point where the axes cross	{3, 0}
+AxesStyle	the colour and the line of the axes	Red
+Frame	whether a frame stands around the picture	True
+FrameStyle	the colour and the line of the frame	Blue in Plot[Sin[x], {x, 0, 6}, Frame -> True]
+FrameTicks	the numbers at a frame, for both directions or for each	None in Plot[Sin[x], {x, 0, 6}, Frame -> True]
+Ticks	the numbers at the axes: None, Automatic, or places of your own	{{0, Pi, 2 Pi}, {-1, 1}}
+GridLines	the lines behind the curve: Automatic, None, or places of your own	Automatic
+GridLinesStyle	the colour and the line of the grid	Dashed in Plot[Sin[x], {x, 0, 6}, GridLines -> Automatic]
+Background	the colour behind everything	LightYellow
+LabelStyle	the size and the colour of all words in the picture	Directive[Blue, 16]
+BaseStyle	as LabelStyle, for those who are used to this name	Directive[Red, 14]
+Epilog	what is drawn over the finished picture	{Red, Disk[{Pi/2, 1}, 0.1]}
+Prolog	what is drawn before the picture, behind it	{LightGray, Rectangle[{0, 0}, {3, 1}]}
+PlotTheme	a look with one word: "Detailed", "Scientific", "Minimal" or "Monochrome"	"Detailed"
+PlotStyle	the colour, the thickness and the dashes of each curve	{Red, Dashed} in Plot[{Sin[x], Cos[x]}, {x, 0, 6}]
+PlotLegends	the names of the curves, shown above the picture	{"sine", "cosine"} in Plot[{Sin[x], Cos[x]}, {x, 0, 6}]
+ScalingFunctions	whether an axis goes up in steps of ten: "Log" or None, for each axis	{None, "Log"} in Plot[Exp[x], {x, 0, 6}]
+Joined	whether the dots of a list are joined by a line	True in ListPlot[{1, 4, 9, 16}]
+Filling	what is coloured between the curve and the axis, a height, or another curve	Axis
+FillingStyle	the colour of what Filling fills	LightRed in Plot[Sin[x], {x, 0, 6}, Filling -> Axis]
+PlotMarkers	whether every value gets a dot, and how large	Automatic in ListLinePlot[{1, 4, 9, 16}]
+Mesh	whether the values that were worked out are marked: All or None; for a surface, how many lines lie on it	All in ListLinePlot[{1, 4, 9, 16}]
+DataRange	where the first and the last value of a list stand across	{0, 10} in ListPlot[{1, 4, 9, 16}]
+ChartStyle	the colours of the bars or parts	{Red, Green, Blue} in BarChart[{3, 5, 2}]
+ChartLegends	the names of the bars or parts, shown above the picture	{"red", "green", "blue"} in PieChart[{3, 5, 2}]
+ChartLabels	the names at the bars or parts	{"Mon", "Tue", "Wed"} in BarChart[{3, 5, 2}]
+ChartLabel	the title above a chart	"Three days" in BarChart[{3, 5, 2}]
+BarOrigin	where the bars begin: Bottom or Left	Left in BarChart[{3, 5, 2}]
+ChartLayout	how several rows of numbers stand together: "Grouped", "Stacked" or "Percentile"	"Stacked" in BarChart[{{3, 5}, {2, 4}}]
+LabelingFunction	whether each bar has its value at the end: Above or None	Above in BarChart[{3, 5, 2}]
+PlotPoints	how many places in each direction are worked out for a surface	10 in Plot3D[x y, {x, -1, 1}, {y, -1, 1}]
+BoxRatios	how long the three sides of the box around a surface are	{1, 1, 0.4} in Plot3D[x y, {x, -1, 1}, {y, -1, 1}]
+RevolutionAxis	the axis that a curve is turned around	"X" in RevolutionPlot3D[x^2, {x, 0, 1}]
+Capped	whether the ends of a turned body are closed	True in RevolutionPlot3D[x^2, {x, 0, 1}]
+Contours	how many lines of equal height are drawn, or at which heights	{0, 1, 2} in ContourPlot[x^2 - y^2, {x, -2, 2}, {y, -2, 2}]
+ContourStyle	the colour and the line of the lines of equal height	Red in ContourPlot[x^2 + y^2 == 1, {x, -2, 2}, {y, -2, 2}]
+ContourShading	whether the parts between the lines are coloured	False in ContourPlot[x^2 - y^2, {x, -2, 2}, {y, -2, 2}]
+ColorFunction	which colours stand for small and large values	Hue in DensityPlot[x y, {x, -1, 1}, {y, -1, 1}]
+ColorRules	which colour a certain value gets	{0 -> White, 1 -> Blue} in ArrayPlot[{{1, 0}, {0, 1}}]
