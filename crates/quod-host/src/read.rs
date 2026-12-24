@@ -103,7 +103,7 @@ const SMALL: &[&str] = &["the", "a", "an", "der", "die", "das"];
 /// Between the numbers of a formula question.
 const LINKS: &[&str] = &["of", "with", "at", "is", "and", "for", "has", "having", "that", "=", ",", "in", "to", "by", "when", "if", "its", "from", "on", "are"];
 /// Shown as not used.
-const THINGS: &[&str] = &["ball", "car", "object", "body", "stone", "block", "moving", "travelling", "lifted", "falling", "weight", "box", "crate", "rock", "person", "man", "woman", "child", "boy", "girl", "train", "truck", "lorry", "bus", "bike", "bicycle", "cyclist", "runner", "plane", "boat", "something"];
+const THINGS: &[&str] = &["ball", "car", "object", "body", "stone", "block", "moving", "travelling", "lifted", "falling", "weight", "box", "crate", "rock", "person", "man", "woman", "child", "boy", "girl", "train", "truck", "lorry", "bus", "bike", "bicycle", "cyclist", "runner", "plane", "boat", "something", "bullet", "arrow", "cannonball", "hammer", "brick", "cart", "trolley", "sled", "load", "motorcycle", "motorbike", "airplane", "aircraft", "ship", "rocket", "satellite", "asteroid", "meteor", "skier", "skydiver", "player", "bird", "dog", "cat", "horse", "elephant"];
 /// The language of a reading that was typed as a call.
 pub const CODE: &str = "code";
 const DEEPEST: usize = 3;
@@ -400,8 +400,7 @@ impl Reader {
             }
             let open: Vec<usize> = (0..l.letters.len()).filter(|k| !there(*k) && !to.set.iter().any(|s| s.0 == *k) && f.params.get(*k).is_none_or(|p| p.default.is_none())).collect();
             if matches!(f.does, Does::Relation(_)) {
-                let [k] = open[..] else { return Err("a phrase of a formula has all letters but one".into()) };
-                to.want = Some(k);
+                to.want = match (to.want, &open[..]) { (None, [k]) => Some(*k), (Some(w), v) if v.iter().all(|k| *k == w) => Some(w), _ => return Err("a phrase of a formula has all letters but one".into()) };
             }
             return Ok((out, to));
         }

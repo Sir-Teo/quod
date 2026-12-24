@@ -395,7 +395,9 @@ fn several(n: &str, first: &str, rest: &str) -> Option<Expr> {
 pub fn read_as(t: &str, wanted: &str) -> Option<Expr> {
     let short = |s: &str| t.trim().strip_suffix(s).and_then(|n| typed(n.trim().trim_end_matches('°').trim()));
     let fits = |e: &Expr| of(e).is_some_and(|u| unit(wanted).is_some_and(|w| w.dim == u.dim));
-    let e = read(t).filter(fits);
+    // 50 N m is a torque where one is wanted
+    let spaced = || t.trim().split_once(' ').filter(|x| x.1.contains(' ')).and_then(|(n, u)| read(&format!("{n} {}", u.replace(' ', "*"))));
+    let e = read(t).filter(fits).or_else(|| spaced().filter(fits));
     if e.is_none() && unit(wanted).is_some_and(|u| u.dim == made("K")) {
         return short("C").or(short("c")).map(|v| quantity(v, "degC")).or_else(|| short("F").or(short("f")).map(|v| quantity(v, "degF")));
     }
