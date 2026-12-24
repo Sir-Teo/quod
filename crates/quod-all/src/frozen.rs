@@ -24,7 +24,8 @@ pub fn calls(s: &System) -> BTreeMap<&'static str, String> {
         let examples = a.entries.iter().filter_map(|e| e.examples_of().iter().map(|x| x.0).find(|q| q.contains('[') && parse(q).is_ok_and(|e| e.head_name().is_some_and(|h| h == "SolveFor" || names.contains(&h)))));
         for q in samples.chain(examples) {
             if let Ok(e) = parse(q) {
-                let line = format!("{e}\t{}\n", hex(&wire::encode(&e)));
+                // One line for each call: the ends of lines and the tabs inside of a text are written with a backslash
+                let line = format!("{}\t{}\n", e.to_string().replace('\n', "\\n").replace('\t', "\\t"), hex(&wire::encode(&e)));
                 let text = out.entry(a.name).or_default();
                 if e.head_name().is_some_and(|h| h != "List") && !text.contains(&line) { *text += &line; }
             }
