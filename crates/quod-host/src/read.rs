@@ -98,7 +98,7 @@ pub struct Reader {
     spoken: OnceLock<HashSet<String>>,
     settled: Vec<Settled>,
 }
-const FRAMES: &[&str] = &["what is", "what's", "whats", "what are", "how much is", "find", "calculate", "compute", "work out", "please", "show me", "show", "tell me", "give me", "i have", "was ist", "wie groß ist", "berechne"];
+const FRAMES: &[&str] = &["what is", "what's", "whats", "what are", "how much is", "find", "calculate", "compute", "work out", "please", "can you", "could you", "i want", "show me", "show", "tell me", "give me", "i have", "was ist", "wie groß ist", "berechne"];
 /// These too, if no phrase begins with them: "how to calculate braking distance" asks for the formula.
 const HOW: &[&str] = &["how do you find", "how do you calculate", "how do you work out", "how do i find", "how do i calculate", "how do i work out", "how to find", "how to calculate", "how to work out"];
 fn after_how(raw: &str) -> Option<&str> {

@@ -59,7 +59,10 @@ fn plot(cx: &mut Cx, a: &[Expr]) -> R {
     cx.machine();
     cx.note(format!("Sampled at {SAMPLES} points in machine precision; features narrower than the spacing can be missed."));
     let line = |l: Vec<Vec<Expr>>| Expr::call("Line", vec![Expr::list(l.into_iter().filter(|s| s.len() > 1).map(Expr::list).collect())]);
-    Ok(Out::Done(Expr::call("Graphics", vec![Expr::list(lines.into_iter().map(line).collect())])))
+    // Inside a table or a frame it is still a graph: with axes, wider than high, and curves that can be told apart
+    let line = |(k, l): (usize, Vec<Vec<Expr>>)| if fs.len() > 1 { Expr::list(vec![Expr::sym(["Blue", "Orange", "Cyan", "Pink", "Green", "Purple", "Red"][k % 7]), line(l)]) } else { line(l) };
+    let opt = |k: &str, v: Expr| Expr::call("Rule", vec![Expr::sym(k), v]);
+    Ok(Out::Done(Expr::call("Graphics", vec![Expr::list(lines.into_iter().enumerate().map(line).collect()), opt("Axes", Expr::sym("True")), opt("AspectRatio", Expr::rat(Rat::frac(3, 5)))])))
 }
 fn quantity(v: &Rat, unit: &str) -> Expr {
     Expr::call("Quantity", vec![Expr::rat(v.clone()), Expr::str(unit)])

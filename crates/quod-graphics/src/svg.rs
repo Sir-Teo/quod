@@ -78,7 +78,7 @@ impl Doc {
         let w0 = dress.words;
         let em = w0.size.unwrap_or(12.0);
         let mut d = Doc { o: String::new(), id, theme, em };
-        let what = if s.title.is_empty() { s.source.as_str() } else { s.title.as_str() };
+        let what = s.name();
         let _ = write!(d.o, "<svg xmlns=\"http://www.w3.org/2000/svg\" class=\"{}\" viewBox=\"0 0 {w:.0} {h:.0}\" width=\"{w:.0}\" height=\"{h:.0}\" role=\"img\"><title>{}</title><desc>{}</desc><style>", d.id, xml(if what.is_empty() { "Graph" } else { what }), xml(&std::iter::once(s.status.reason.clone()).chain(s.table()).take(40).collect::<Vec<_>>().join(". ")));
         let _ = write!(d.o, ".{}{{{};background:var(--bg)}}", d.id, vars(theme == Theme::Dark));
         if theme == Theme::Auto { let _ = write!(d.o, "@media(prefers-color-scheme:dark){{.{}{{{}}}.{0} .lt{{display:none}}}}@media not (prefers-color-scheme:dark){{.{0} .dk{{display:none}}}}", d.id, vars(true)); }

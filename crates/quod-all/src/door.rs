@@ -497,7 +497,7 @@ fn show(s: &System, p: &page::Page) -> Page {
     }
     let more = p.answers.iter().enumerate().filter(|(j, _)| *j != k).map(|(_, b)| Row {
         label: if b.label.is_empty() || b.label == a.label { b.says.clone() } else { format!("{}: {}", b.label, b.says) },
-        value: b.line.record.value().map_or_else(|e| Piece::from(e.text.clone()), |v| if draw::is(v) { Piece::from("a picture") } else { piece(s, v) }),
+        value: b.line.record.value().map_or_else(|e| Piece::from(e.text.clone()), |v| if draw::is(v) || t.picture(v) { Piece::from("a picture") } else { piece(s, v) }),
         grade: Grade::of(b.line.record.grade()),
         query: None,
     });
@@ -513,8 +513,8 @@ fn show(s: &System, p: &page::Page) -> Page {
     if !credits.is_empty() {
         out.cards.push(Card::new("sources", "Sources", Body::Sources(credits)));
     }
-    // Every answer of an area is a call, and the notebook knows the areas
-    let code = a.reading.expr.to_string();
+    // Every answer of an area is a call, and the notebook knows the areas. A picture is a call itself, whose options can be changed
+    let code = if t.picture(v) || t.boxes(v).is_some() { v } else { &a.reading.expr }.to_string();
     if code.len() < 2000 {
         out.cards.push(Card::new("code", "For the notebook", Body::Code(code)));
     }

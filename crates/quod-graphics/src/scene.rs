@@ -358,6 +358,10 @@ impl Dress {
     }
 }
 impl Scene {
+    /// What to call it: its title, or the call that draws it. A call with hundreds of points in it is nothing to read.
+    pub fn name(&self) -> &str {
+        if !self.title.is_empty() { &self.title } else if self.source.len() < 300 { &self.source } else { "A picture" }
+    }
     /// Compact JSON for `web/plot.js` and `web/plot3d.js`. Large arrays are base64 of
     /// little-endian 32-bit floats or integers.
     pub fn json(&self) -> String {

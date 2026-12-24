@@ -873,7 +873,7 @@ function plane(host, first, opts) {
     fig.querySelectorAll('.qp-table').forEach(n => n.remove());
     table.className = 'qp-table';
     fig.append(st, pts, table);
-    canvas.setAttribute('aria-label', `${scene.title || scene.source || 'Graph'}. ${scene.reason}. ${scene.features.slice(0, 12).map(f => f.text).join('. ')}. Use the left and right arrow keys to read values, plus and minus to zoom.`);
+    canvas.setAttribute('aria-label', `${scene.title || scene.source.length < 300 && scene.source || 'Graph'}. ${scene.reason}. ${scene.features.slice(0, 12).map(f => f.text).join('. ')}. Use the left and right arrow keys to read values, plus and minus to zoom.`);
   }
   function tabulate(gs) {
     const head = [scene.x.label || 'x'], rows = [];
