@@ -560,7 +560,7 @@ impl Cx<'_> {
         if self.drafts() && w.changes() {
             return self.refuse(Kind::Unsupported, w.refused("and a draft leaves nothing behind"));
         }
-        self.spend(1000 + if let Wish::Write(_, b) = w { b.len() as u64 / 8 } else { 0 })?;
+        self.spend(1000 + w.bytes().len() as u64 / 8)?;
         let got = match o.reach(w) {
             Ok(g) => g,
             Err(m) => return self.refuse(Kind::Unsupported, m),

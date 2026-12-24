@@ -304,16 +304,6 @@ pub fn few(t: &str) -> Option<Expr> {
 pub fn is_few(e: &Expr) -> bool {
     e.as_i64().is_some_and(|n| (0..=1000).contains(&n))
 }
-/// `2dp`, `2 d.p.`
-pub fn places(t: &str) -> Option<Expr> {
-    let t = t.trim().to_lowercase();
-    ["dp", "d.p", "d.p."].iter().find_map(|s| t.strip_suffix(s)).and_then(|n| few(n.trim()))
-}
-/// `2sf`, `3 s.f.`, `3 sig figs`
-pub fn figures(t: &str) -> Option<Expr> {
-    let t = t.trim().to_lowercase();
-    ["sf", "s.f", "s.f.", "sig fig", "sig figs", "sig. fig", "sig. figs"].iter().find_map(|s| t.strip_suffix(s)).and_then(|n| few(n.trim()))
-}
 /// `100th`, `third`
 pub fn position(t: &str) -> Option<Expr> {
     const NAMES: [&str; 12] = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth"];

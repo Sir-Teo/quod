@@ -15,11 +15,13 @@ pub mod draw;
 pub mod flate;
 pub mod forms;
 pub mod layout;
+pub mod pack;
 mod random;
 mod say;
 pub mod tables;
 pub mod unit;
 pub use forms::FORMS;
+pub use pack::Pack;
 pub use random::Random;
 pub use say::{Fill, Say};
 
@@ -124,7 +126,6 @@ pub trait Host {
     fn spend(&self, units: u64) -> R<()>;
     fn room(&self, bytes: u64) -> R<quod_num::work::Reserved>;
     fn refuse(&self, why: No, s: Say) -> Stop;
-    fn pack(&mut self, name: &str) -> R<Arc<[u8]>>;
     fn incomplete(&mut self) {}
     fn under(&self, v: Expr, _: Vec<Expr>) -> Expr {
         v
@@ -258,10 +259,6 @@ impl<'a> Cx<'a> {
     pub fn refuse<T>(&self, why: No, s: impl Into<Say>) -> R<T> {
         Err(self.0.refuse(why, s.into()))
     }
-    /// The bytes of a data pack, if the person's setting allows to have it.
-    pub fn pack(&mut self, name: &str) -> R<Arc<[u8]>> {
-        self.0.pack(name)
-    }
     /// A draft is wanted: something is being dragged, and this result is replaced in a moment by the full one. It is called a
     /// draft, vouched for by nobody and never kept. Do less of the same, `cx.fine(1000)` points instead of 1000, and nothing
     /// that would be another answer.
@@ -289,9 +286,17 @@ impl<'a> Cx<'a> {
     fn bytes(&mut self, w: Wish) -> R<Vec<u8>> {
         match self.0.reach(w)? { Got::Bytes(b) => Ok(b), _ => self.refuse(No::Unsupported, say!("There are no bytes in {name}", name = w.name())) }
     }
-    /// Put these bytes into a file, in place of what was there.
+    /// Put these bytes into a new file. One that is there already stays as it is, and the call is refused.
     pub fn write(&mut self, path: &str, bytes: &[u8]) -> R<()> {
         self.0.reach(Wish::Write(path, bytes)).map(|_| ())
+    }
+    /// The same in place of what was there, for those who have asked for it.
+    pub fn replace(&mut self, path: &str, bytes: &[u8]) -> R<()> {
+        self.0.reach(Wish::Replace(path, bytes)).map(|_| ())
+    }
+    /// Put these bytes behind what is in a file.
+    pub fn append(&mut self, path: &str, bytes: &[u8]) -> R<()> {
+        self.0.reach(Wish::Append(path, bytes)).map(|_| ())
     }
     /// What is in a folder, by name; `""` is the folder the program works in.
     pub fn list(&mut self, folder: &str) -> R<Vec<Named>> {
@@ -378,6 +383,7 @@ pub enum Body {
     Kind(KindDef),
     Facts(&'static str),
     Packed(&'static [u8]),
+    Pack(&'static Pack),
     Rule(&'static str, &'static str),
 }
 #[doc(hidden)]
@@ -412,6 +418,19 @@ pub struct Maths {
     pub domain: &'static str,
     pub number: Option<&'static dyn Numeric>,
 }
+const fn has(t: &str, c: u8) -> bool {
+    let (t, mut k) = (t.as_bytes(), 0);
+    while k < t.len() {
+        if t[k] == c {
+            return true;
+        }
+        k += 1;
+    }
+    false
+}
+const fn refused(t: &str) -> bool {
+    matches!(t.as_bytes(), [b'r', b'e', b'f', b'u', b's', b'e', b'd', ..])
+}
 #[derive(Clone, Copy)]
 pub struct Entry {
     #[doc(hidden)]
@@ -424,6 +443,9 @@ pub struct Entry {
     pub ask: &'static [&'static str],
     #[doc(hidden)]
     pub examples: &'static [(&'static str, &'static str)],
+    /// The first example in plain English that has an answer.
+    #[doc(hidden)]
+    pub shown: &'static str,
     #[doc(hidden)]
     pub laws: &'static [&'static str],
     #[doc(hidden)]
@@ -491,7 +513,7 @@ impl Entry {
     const fn new(sig: &'static str, usage: &'static str, body: Body) -> Entry {
         check(sig);
         assert!(!usage.is_empty(), "say what it is");
-        Entry { sig, usage, body, ask: &[], examples: &[], laws: &[], cite: "", cards: &[], taken: "", maths: None, revision: 1, valid: &[], letters: &[], units: &[], case: &[], binds: "", hint: "", expert: "", acts: false, pasted: None }
+        Entry { sig, usage, body, ask: &[], examples: &[], shown: "", laws: &[], cite: "", cards: &[], taken: "", maths: None, revision: 1, valid: &[], letters: &[], units: &[], case: &[], binds: "", hint: "", expert: "", acts: false, pasted: None }
     }
     // ----- things that are computed: `Name[a: Kind, b: Kind = default, Option -> Kind = default] -> Kind` -----
 
@@ -541,6 +563,11 @@ impl Entry {
     pub const fn packed(name: &'static str, usage: &'static str, table: &'static [u8]) -> Entry {
         Entry::new(name, usage, Body::Packed(table))
     }
+    /// The same from a pack, which the page fetches when somebody asks for a row: `static CITIES: Pack =
+    /// pack!("cities.pack");`. The columns, and which names are surely not in the table, are known without it.
+    pub const fn fetched(name: &'static str, usage: &'static str, table: &'static Pack) -> Entry {
+        Entry::new(name, usage, Body::Pack(table))
+    }
     /// A kind whose values are the calls of its own name, `Graph[...]`.
     pub const fn value(name: &'static str, usage: &'static str) -> Entry {
         Entry::new(name, usage, Body::Kind(KIND))
@@ -569,11 +596,6 @@ impl Entry {
     setters! {
         /// How people ask for it: `shortest path & from {a} to {b} & in {g}`, `(degree|valency) of {v} in {g}`, `[please]`.
         ask: &'static [&'static str],
-        /// Question and answer; every one is a test and stands in the documentation. A question without `[` is plain
-        /// English. The answer `refused some words` says that it is refused with them.
-        examples: &'static [(&'static str, &'static str)],
-        /// Statements that are true for all arguments of the right kinds, in the names of the parameters.
-        laws: &'static [&'static str],
         /// Where the definition can be read up.
         cite: &'static str,
         /// Title and expression with `#` for the value. On a kind: shown for every such value. On a function: for its results.
@@ -599,6 +621,25 @@ impl Entry {
         binds: &'static str,
         /// Raise it when an answer may differ from what earlier versions gave. The review is then due again.
         revision: u32,
+    }
+    /// Question and answer; every one is a test and stands in the documentation. A question without `[` is plain
+    /// English. The answer `refused some words` says that it is refused with them. The browser gets only the one question
+    /// that is offered to somebody who was not understood: what a test needs would make the page longer to load.
+    pub const fn examples(mut self, examples: &'static [(&'static str, &'static str)]) -> Entry {
+        let mut k = 0;
+        while k < examples.len() && self.shown.is_empty() {
+            if !has(examples[k].0, b'[') && !refused(examples[k].1) {
+                self.shown = examples[k].0;
+            }
+            k += 1;
+        }
+        self.examples = if cfg!(target_family = "wasm") { &[] } else { examples };
+        self
+    }
+    /// Statements that are true for all arguments of the right kinds, in the names of the parameters.
+    pub const fn laws(mut self, laws: &'static [&'static str]) -> Entry {
+        self.laws = if cfg!(target_family = "wasm") { &[] } else { laws };
+        self
     }
     /// It reaches outside: reads, writes or loads something. Without this its calls to `read` and the like are refused.
     pub const fn acts(mut self) -> Entry {

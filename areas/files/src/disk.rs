@@ -227,6 +227,10 @@ pub fn format(cx: &mut Cx, a: &[Expr]) -> R {
 fn sure(cx: &Cx, path: &str) -> R<()> {
     if path.is_empty() || path.ends_with('/') { cx.refuse(No::Input, "Say the name of the file, such as \"a.csv\"") } else { Ok(()) }
 }
+/// Into a new file, or over an old one if that was asked for.
+fn save(cx: &mut Cx, path: &str, b: &[u8], over: &Expr) -> R<()> {
+    if over.is_sym("True") { cx.replace(path, b) } else { cx.write(path, b) }
+}
 /// `Export[file, value, format]` gives the name of the file.
 pub fn export(cx: &mut Cx, a: &[Expr]) -> R {
     let path = name(&a[0]);
@@ -239,7 +243,7 @@ pub fn export(cx: &mut Cx, a: &[Expr]) -> R {
     // Bytes that are there already need no format
     let v = if a[1].args_of("ByteArray").is_some() && a[2].is_sym("Automatic") { a[1].clone() } else { cx.value(&Expr::call("ExportByteArray", vec![a[1].clone(), format]))? };
     let b = plain(cx, &v)?;
-    cx.write(path, &b)?;
+    save(cx, path, &b, &a[3])?;
     Ok(Out::Done(a[0].clone()))
 }
 fn plain(cx: &mut Cx, v: &Expr) -> R<Vec<u8>> {
@@ -247,42 +251,35 @@ fn plain(cx: &mut Cx, v: &Expr) -> R<Vec<u8>> {
     cx.spend(5 * n.len() as u64)?;
     match (0..n.len()).map(|k| n.at(k)?.as_i64().and_then(|b| u8::try_from(b).ok())).collect::<Option<Vec<u8>>>() { Some(b) if n.is_list() => Ok(b), _ => cx.refuse(No::Input, "This cannot be written into a file") }
 }
-/// What is in a file already, nothing if there is none.
-fn before(cx: &mut Cx, path: &str) -> R<Vec<u8>> {
-    if there(cx, path)?.is_some() { cx.read(path) } else { Ok(vec![]) }
-}
-fn put(cx: &mut Cx, a: &[Expr], more: bool) -> R {
-    let path = name(&a[1]);
-    sure(cx, path)?;
+/// The value as the language has it, on a line of its own.
+fn line(cx: &mut Cx, a: &[Expr]) -> R<String> {
+    sure(cx, name(&a[1]))?;
     cx.spend(20 * a[0].size())?;
-    let mut b = if more { before(cx, path)? } else { vec![] };
-    if !b.is_empty() && !b.ends_with(b"\n") {
-        b.push(b'\n');
-    }
-    b.extend(format!("{}\n", a[0]).as_bytes());
-    cx.write(path, &b)?;
-    Ok(Out::Done(Expr::null()))
+    Ok(format!("{}\n", a[0]))
 }
 pub fn put_new(cx: &mut Cx, a: &[Expr]) -> R {
-    put(cx, a, false)
+    let t = line(cx, a)?;
+    save(cx, name(&a[1]), t.as_bytes(), &a[2])?;
+    Ok(Out::Done(Expr::null()))
 }
 pub fn put_more(cx: &mut Cx, a: &[Expr]) -> R {
-    put(cx, a, true)
+    let (path, t) = (name(&a[1]), line(cx, a)?);
+    let open = there(cx, path)?.is_some_and(|x| x.size > 0) && !cx.read(path)?.ends_with(b"\n");
+    cx.append(path, format!("{}{t}", if open { "\n" } else { "" }).as_bytes())?;
+    Ok(Out::Done(Expr::null()))
 }
 /// `WriteString[file, text]` adds the text at the end of the file.
 pub fn write_text(cx: &mut Cx, a: &[Expr]) -> R {
     let path = name(&a[0]);
     sure(cx, path)?;
-    let mut b = before(cx, path)?;
-    b.extend(name(&a[1]).as_bytes());
-    cx.write(path, &b)?;
+    cx.append(path, name(&a[1]).as_bytes())?;
     Ok(Out::Done(Expr::null()))
 }
 pub fn write_bytes(cx: &mut Cx, a: &[Expr]) -> R {
     let path = name(&a[0]);
     sure(cx, path)?;
     let b = plain(cx, &a[1])?;
-    cx.write(path, &b)?;
+    save(cx, path, &b, &a[2])?;
     Ok(Out::Done(a[0].clone()))
 }
 pub fn delete(cx: &mut Cx, a: &[Expr]) -> R {
@@ -293,21 +290,22 @@ pub fn delete(cx: &mut Cx, a: &[Expr]) -> R {
     cx.remove(path)?;
     Ok(Out::Done(Expr::null()))
 }
-/// Nothing that exists is written over without a word.
-fn free(cx: &mut Cx, to: &str) -> R<()> {
-    sure(cx, to)?;
-    if there(cx, to)?.is_some() { cx.refuse(No::Input, say!("There is something with the name {to} already. Remove it first", to)) } else { Ok(()) }
-}
 pub fn copy(cx: &mut Cx, a: &[Expr]) -> R {
     let (from, to) = (name(&a[0]), name(&a[1]));
+    sure(cx, to)?;
     let b = cx.read(from)?;
-    free(cx, to)?;
-    cx.write(to, &b)?;
+    save(cx, to, &b, &a[2])?;
     Ok(Out::Done(a[1].clone()))
 }
 pub fn rename(cx: &mut Cx, a: &[Expr]) -> R {
+    let (from, to) = (name(&a[0]), name(&a[1]));
+    let b = cx.read(from)?;
     copy(cx, a)?;
-    cx.remove(name(&a[0]))?;
+    cx.remove(from)?;
+    // Both names may mean the same file, as "a" and "./a" do
+    if there(cx, to)?.is_none() {
+        cx.write(to, &b)?;
+    }
     Ok(Out::Done(a[1].clone()))
 }
 pub fn new_folder(cx: &mut Cx, a: &[Expr]) -> R {
@@ -318,5 +316,5 @@ pub fn new_folder(cx: &mut Cx, a: &[Expr]) -> R {
 }
 /// "open my file": nobody has said which.
 pub fn help(_: &mut Cx, _: &[Expr]) -> R {
-    Ok(Out::Done(Expr::str("Copy the cells or the text and paste them into the box, all lines together: a table is read as one. In the program for the terminal write the name of the file, such as: open sales.csv")))
+    Ok(Out::Done(Expr::str("On the page press Open a file, or drop the file there: it is read on your device and sent nowhere. Cells and texts can also be copied and pasted into the box, all lines together. In the program for the terminal write the name of the file, such as: open sales.csv")))
 }

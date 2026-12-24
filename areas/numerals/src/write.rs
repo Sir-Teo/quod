@@ -264,6 +264,40 @@ pub fn money(cx: &mut Cx, a: &[Expr]) -> R {
     text(out)
 }
 
+const MONEY: [(&str, &str, usize, &[&str]); 4] = [("dollars", "$", 2, &["dollar", "usd", "$", "us dollars"]), ("euros", "\u{20ac}", 2, &["euro", "eur", "\u{20ac}"]), ("pounds", "\u{a3}", 2, &["pound", "gbp", "\u{a3}", "pounds sterling"]), ("yen", "\u{a5}", 0, &["jpy", "\u{a5}"])];
+/// Name, sign and how many digits its coins need.
+pub fn money_name(t: &str) -> Option<&'static (&'static str, &'static str, usize, &'static [&'static str])> {
+    let t = quod_area::fold(t.trim());
+    MONEY.iter().find(|m| m.0 == t || m.3.contains(&t.as_str()))
+}
+pub fn money_text(cx: &mut Cx, a: &[Expr]) -> R {
+    let (x, m) = (rational(cx, &a[0])?, a[1].as_str().and_then(money_name).unwrap_or(&MONEY[0]));
+    let coins = x.abs() * Rat::from(10i64.pow(m.2 as u32));
+    let n = (&coins + &Rat::frac(1, 2)).floor();
+    if !coins.is_int() {
+        cx.note("Rounded to the smallest coin");
+    }
+    let t = format!("{:0>w$}", n.to_string(), w = m.2 + 1);
+    let (whole, cents) = t.split_at(t.len() - m.2);
+    let whole: String = whole.char_indices().flat_map(|(k, c)| (k > 0 && (whole.len() - k) % 3 == 0).then_some(',').into_iter().chain([c])).collect();
+    text(format!("{}{}{whole}{}{cents}", if x.is_neg() && !n.is_zero() { "-" } else { "" }, m.1, if m.2 > 0 { "." } else { "" }))
+}
+/// `BaseForm[255, 16]` is shown as ff with a small 16.
+pub fn is_based(e: &Expr) -> bool {
+    matches!(e.args(), [n, b] if n.as_int().is_some_and(|n| n.bits() < 10_000) && b.as_i64().is_some_and(|b| (2..=36).contains(&b)))
+}
+pub fn based(e: &Expr) -> String {
+    let [n, b] = e.args() else { return e.to_string() };
+    let (Some(n), Some(base)) = (n.as_int(), b.as_i64()) else { return e.to_string() };
+    let (mut left, mut d) = (n.abs(), vec![]);
+    while d.is_empty() || !left.is_zero() {
+        let (q, r) = left.divrem(&Int::from(base));
+        d.push(r.to_i64().and_then(|r| char::from_digit(r as u32, base as u32)).unwrap_or('?'));
+        left = q;
+    }
+    let low = |t: String| t.chars().filter_map(|c| char::from_u32(0x2080 + c.to_digit(10)?)).collect::<String>();
+    format!("{}{}{}", if n.is_neg() { "-" } else { "" }, d.iter().rev().collect::<String>(), low(base.to_string()))
+}
 // ---------- Roman ----------
 const ROMAN: [(i64, &str); 13] = [(1000, "M"), (900, "CM"), (500, "D"), (400, "CD"), (100, "C"), (90, "XC"), (50, "L"), (40, "XL"), (10, "X"), (9, "IX"), (5, "V"), (4, "IV"), (1, "I")];
 fn to_roman(mut n: i64) -> String {

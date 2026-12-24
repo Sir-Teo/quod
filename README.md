@@ -59,7 +59,7 @@ $ quod ask "area between y = x and y = x^2"
 $ quod ask --json "half life of carbon-14"
 ```
 
-Other modes: `quod --steps "..."`, `quod --json "..."`, `quod --batch` (one question per line), `quod --file script.wl`.
+Other modes: `quod --steps "..."`, `quod --json "..."`, `quod --batch` (one question per line), `quod --file script.wl`. A calculation can read the files below the folder where you start it. It writes, renames and deletes only with `--allow-write <folder>`.
 
 ## What works today
 

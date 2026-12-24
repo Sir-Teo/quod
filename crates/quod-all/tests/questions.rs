@@ -77,6 +77,23 @@ fn a_formula_that_does_not_reach_is_not_called_undefined() {
     assert!(ask("Sum[Sin[k x],{k,1,n}]/.{x->0,n->4}").err().unwrap().contains("does not cover this case"));
     assert!(ask("1/0").unwrap().shown().starts_with("Undefined"));
 }
+/// Bare words, abbreviations and halves of sentences get no confident answer to something that nobody asked.
+#[test]
+fn a_bare_word_is_no_formula() {
+    let (cx, mut en) = (Context::of_locale("en-GB", Some((2026, 12, 31))), brain());
+    let mut wrong = vec![];
+    for l in include_str!("../../../tests/ask/bare.tsv").lines().filter(|l| !l.starts_with('#')) {
+        let (q, may) = l.split_once('\t').unwrap();
+        let p = open(&SYSTEM, q, &cx, &mut en).0.page;
+        let said = p.answer.filter(|_| p.problem.is_none()).map(|a| a.lines.iter().map(|l| l.text.clone()).collect::<Vec<_>>().join(" ; "));
+        match said {
+            Some(s) if may == "-" || !may.split(" || ").any(|m| s.contains(m)) => wrong.push(format!("{q}: {s}")),
+            None if may != "-" => wrong.push(format!("{q}: no answer")),
+            _ => {}
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
 /// Somebody asks, drags the handle of the picture, and asks for the page of what it shows now.
 #[test]
 fn a_picture_can_be_pulled() {

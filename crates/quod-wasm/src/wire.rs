@@ -1,6 +1,6 @@
 //! The functions a host finds by name.
 //!
-//! Such names are what `unsafe_code` forbids: two of them could collide. The one `unsafe` here introduces the clock.
+//! Such names are what `unsafe_code` forbids: two of them could collide. The one `unsafe` here introduces what the page lends.
 #![allow(unsafe_code)]
 use quod_all::{door::{open, pull, reading}, shared};
 use quod_ask::{Asked, Context};
@@ -8,23 +8,51 @@ use quod_bridge::beside::stale;
 use quod_engine::answer::preview;
 use quod_graphics::{draw, Options, Request, Theme};
 use quod_graphics::scene::esc;
+use quod_host::shelf::Shelf;
 use quod_kernel::Kernel;
 use std::cell::RefCell;
+use std::sync::atomic::Ordering;
+use std::sync::Arc;
 
 #[link(wasm_import_module = "env")]
 unsafe extern "C" {
     /// Seconds since any fixed moment. The page gives this function with the module; WebAssembly itself has no clock.
     safe fn quod_now() -> f64;
+    /// Puts the pack with this name (docs/AREAS.md) where `quod_input` says, as it lies beside the page. If it is not to be
+    /// had, the page breaks off here and says so.
+    safe fn quod_pack(name: *const u8, len: usize);
+}
+fn fetch(name: &str) -> Vec<u8> {
+    quod_pack(name.as_ptr(), name.len());
+    INPUT.with(|b| std::mem::take(&mut *b.borrow_mut()))
 }
 
 thread_local! {
     static KERNEL: RefCell<Kernel> = {
         quod_num::work::set_clock(|| quod_now());
-        RefCell::new(shared().kernel())
+        quod_area::pack::set_fetch(fetch);
+        RefCell::new(kernel())
     };
+    /// The files that somebody has chosen for this page. A calculation may read these and nothing else, and they stay in the
+    /// memory of the page.
+    static LENT: Arc<Shelf> = Arc::new(Shelf { how: "Choose it with “Open a file” or drop it on the page", ..Shelf::default() });
     static PAGE: RefCell<Option<Asked>> = const { RefCell::new(None) };
     static INPUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     static OUTPUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
+}
+fn kernel() -> Kernel {
+    let mut k = shared().kernel();
+    LENT.with(|l| k.lend_outside(l.clone()));
+    k
+}
+/// Lend the page's calculations a file: its name, a line feed, and the bytes. Without bytes behind the name, and without the
+/// line feed, the file is taken back.
+#[no_mangle]
+pub extern "C" fn quod_lend() {
+    let b = INPUT.with(|b| std::mem::take(&mut *b.borrow_mut()));
+    let end = b.iter().position(|c| *c == b'\n');
+    let name = String::from_utf8_lossy(&b[..end.unwrap_or(b.len())]).into_owned();
+    LENT.with(|l| match end { Some(k) => l.put(&name, b[k + 1..].to_vec()), None => l.take(&name) });
 }
 /// Reserve n bytes for the next input and return where to write them.
 #[no_mangle]
@@ -77,6 +105,7 @@ fn question(q: &str) -> (Context, &str) {
     let mut word = head.split(' ');
     let (date, tag, now) = (word.next().unwrap_or(""), word.next().unwrap_or(""), word.next().and_then(|t| t.parse().ok()));
     let n: Vec<&str> = date.split('-').collect();
+    LENT.with(|l| l.now.store(now.unwrap_or(0), Ordering::Relaxed));
     let today = if let [y, m, d] = n[..] { y.parse().ok().zip(m.parse().ok()).zip(d.parse().ok()).map(|((y, m), d)| (y, m, d)) } else { None };
     (Context { now, ..Context::of_locale(tag, today) }, text)
 }
@@ -164,9 +193,6 @@ pub extern "C" fn quod_preview() -> *const u8 {
 /// Forget every definition.
 #[no_mangle]
 pub extern "C" fn quod_reset() {
-    KERNEL.with(|k| {
-        let new = k.borrow().fresh();
-        *k.borrow_mut() = new;
-    });
+    KERNEL.with(|k| *k.borrow_mut() = kernel());
     PAGE.with(|p| *p.borrow_mut() = None);
 }

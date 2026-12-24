@@ -1,8 +1,8 @@
 # Data in this directory: where it comes from and its terms
 
 The Rust code of `quod-facts` is MIT. The data here is not covered by that licence: each file
-keeps the terms of its source, listed below. `facts.pack` is the same data in a compact form
-(made by `scripts/facts/pack.py`), so the same terms apply to it, and to any program or web page
+keeps the terms of its source, listed below. `facts.pack`, `cities.pack` and `history.pack` are the same data in a
+compact form (made by `scripts/facts/pack.py`), so the same terms apply to them, and to any program or web page
 that contains it. A program that shows these facts should show the attributions too;
 `quod_facts::sources()` returns them.
 
@@ -58,4 +58,4 @@ and OpenStreetMap (its share-alike licence would bind the whole pack).
     python3 -I scripts/facts/build_tsv.py RAW_DIR crates/quod-facts/data
     python3 -I scripts/facts/pack.py crates/quod-facts/data
 
-`substances.tsv` is edited by hand. The tests check that `facts.pack` holds exactly these tables.
+`substances.tsv` is edited by hand. The tests check that these files hold exactly these tables.

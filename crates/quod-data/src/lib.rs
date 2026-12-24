@@ -124,6 +124,8 @@ pub struct Packed<'a> {
     marks: &'a [u8],
     rest: &'a [u8],
     size: usize,
+    /// Where the rows are if they are not in `rest`.
+    pack: Option<&'static quod_area::Pack>,
 }
 /// The places of a name among `n` bits: four from one number. All in 64 bits, because the marks are made on a computer and
 /// read in a browser, where `usize` has 32.
@@ -156,15 +158,23 @@ pub fn pack(text: &str) -> Result<Vec<u8>, String> {
 }
 impl<'a> Packed<'a> {
     pub fn new(b: &'a [u8]) -> Result<Packed<'a>, String> {
+        let p = Packed::begun(b)?;
+        // What a file says about its own size is not believed before it is seen
+        if p.size > p.rest.len() * 1100 { Err("this table is larger than allowed".into()) } else { Ok(p) }
+    }
+    /// A table whose rows are fetched when somebody wants one.
+    pub fn later(p: &'static quod_area::Pack) -> Result<Packed<'static>, String> {
+        Ok(Packed { pack: Some(p), ..Packed::begun(p.head)? })
+    }
+    fn begun(b: &'a [u8]) -> Result<Packed<'a>, String> {
         let b = b.strip_prefix(MARK).filter(|r| r.len() > 12).ok_or("this is no packed table")?;
         let n = |k: usize| u32::from_le_bytes([b[4 * k], b[4 * k + 1], b[4 * k + 2], b[4 * k + 3]]) as usize;
         let (size, head, marks) = (n(0), n(1), n(2));
         let (Some(h), Some(m), Some(rest)) = (b.get(12..12 + head), b.get(12 + head..12 + head + marks), b.get(12 + head + marks..)) else { return Err("a part of this table is missing".into()) };
-        // What a file says about its own size is not believed before it is seen
-        if size > 1 << 28 || size < head || size - head > rest.len() * 1100 {
+        if size > 1 << 28 || size < head {
             return Err("this table is larger than allowed".into());
         }
-        Ok(Packed { head: std::str::from_utf8(h).map_err(|_| "this table is no text")?, marks: m, rest, size: size - head })
+        Ok(Packed { head: std::str::from_utf8(h).map_err(|_| "this table is no text")?, marks: m, rest, size: size - head, pack: None })
     }
     /// False: no row has this name. True: one may have it.
     pub fn may_have(&self, name: &str) -> bool {
@@ -172,6 +182,9 @@ impl<'a> Packed<'a> {
     }
     /// The text of the rows.
     pub fn rows(&self) -> Result<String, String> {
+        if let Some(p) = self.pack {
+            return Packed::new(p.bytes())?.rows();
+        }
         let t = flate::inflate(self.rest, self.size)?;
         if t.len() != self.size {
             return Err("a part of this table is missing".into());

@@ -455,6 +455,7 @@ name = "quod-wasm"
 version = "0.1.0"
 dependencies = [
  "quod-all",
+ "quod-area",
  "quod-ask",
  "quod-bridge",
  "quod-engine",

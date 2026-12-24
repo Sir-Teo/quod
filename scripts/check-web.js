@@ -245,7 +245,52 @@ function look() {
     same('there again', await s.evaluate(() => !!now.page && !now.why), true);
     await c.close();
   });
+  await test('a file is lent', async () => {
+    const csv = Buffer.from('town,people\nAra,12\nBeld,30\n');
+    await p.goto(home); await p.waitForSelector('html[data-ready]');
+    await p.setInputFiles('#file', { name: 'my towns.csv', mimeType: 'text/csv', buffer: csv });
+    await answered(p, 'open my_towns.csv');
+    same('the file was read', await p.evaluate(() => /Beld/.test(document.querySelector('#page').textContent)), true);
+    same('it says where the file is', await p.evaluate(() => /sent nowhere/.test(document.querySelector('#files').textContent) && !document.querySelector('#files').hidden), true);
+    await check(p, 'a file is lent');
+    // It is still there after an answer was stopped and the worker is a new one, and for other questions
+    await p.evaluate(() => engine.start());
+    await p.fill('#q', 'Import["my_towns.csv"]'); await p.press('#q', 'Enter'); await answered(p, 'Import["my_towns.csv"]');
+    same('again', await p.evaluate(() => /Beld/.test(document.querySelector('#page').textContent)), true);
+    await p.fill('#q', 'Import["other.csv"]'); await p.press('#q', 'Enter'); await answered(p, 'Import["other.csv"]');
+    same('no other file', await p.evaluate(() => !!document.querySelector('.trouble')), true);
+    await p.click('#files li button');
+    same('nothing left', await p.evaluate(() => document.querySelector('#files').hidden), true);
+    await p.evaluate(() => route()); await p.waitForFunction(() => now.done);
+    await p.fill('#q', 'Import["my_towns.csv"]'); await p.press('#q', 'Enter'); await answered(p, 'Import["my_towns.csv"]');
+    same('taken back', await p.evaluate(() => !!document.querySelector('.trouble')), true);
+    // Dropped, and pasted
+    for (const kind of ['drop', 'paste']) {
+      await p.evaluate(kind => {
+        const d = new DataTransfer();
+        d.items.add(new File(['a,b\n7,8\n'], `${kind}.csv`, { type: 'text/csv' }));
+        document.querySelector('#q').dispatchEvent(kind === 'drop' ? new DragEvent('drop', { dataTransfer: d, bubbles: true, cancelable: true }) : new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true }));
+      }, kind);
+      await answered(p, `open ${kind}.csv`);
+    }
+  });
+  await test('a table that is fetched', async () => {
+    const c = await browser.newContext({ serviceWorkers: 'block' }), s = await c.newPage(), got = [];
+    let lost = true;
+    await s.route('**/packs/*', r => { got.push(r.request().url()); return lost ? r.abort() : r.continue(); });
+    const ask = async q => { await s.fill('#q', q); await s.press('#q', 'Enter'); await answered(s, q); };
+    await s.goto(home); await s.waitForSelector('html[data-ready]');
+    await ask('2+2'); await ask('capital of Peru');
+    same('no table for these', got.length, 0);
+    await ask('calories in 2 eggs');
+    same('not there', await s.evaluate(() => now.why), 'This question needs a table that is not on this device yet. Ask again when there is a connection.');
+    lost = false;
+    await ask('2+3'); await ask('calories in 2 eggs');
+    same('there', await s.evaluate(() => !!now.page && !now.why), true);
+    await c.close();
+  });
   await test('without a connection', async () => {
+    await p.goto(home); await p.fill('#q', 'calories in 2 eggs'); await p.press('#q', 'Enter'); await answered(p, 'calories in 2 eggs');
     await p.goto(home);
     await p.evaluate(() => navigator.serviceWorker.ready);
     await p.waitForFunction(async () => !!await caches.match('notebook.wasm') && !!navigator.serviceWorker.controller, null, { timeout: 60000 });
@@ -254,9 +299,11 @@ function look() {
     await p.reload();
     await p.waitForSelector('html[data-ready]', { timeout: 60000 }); await answered(p, '2^10');
     same('offline', await p.evaluate(() => document.querySelector('.result').textContent), '1024');
+    await p.fill('#q', 'calories in 3 eggs'); await p.press('#q', 'Enter'); await answered(p, 'calories in 3 eggs');
+    same('a table that was used before', await p.evaluate(() => !!now.page && !now.why), true);
   });
   /** Saves the open notebook as one page, opens that file with nothing else at hand, and lets it work something out. */
-  const alone = async (p, name) => {
+  const alone = async (p, name, table = []) => {
     await p.evaluate(() => { window.showSaveFilePicker = undefined; });
     const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'quod-')), 'saved.html');
     const [got] = await Promise.all([p.waitForEvent('download', { timeout: 60000 }), p.evaluate(() => savePage(false))]);
@@ -267,7 +314,7 @@ function look() {
     await s.goto(`file://${file}`);
     await s.waitForSelector('html[data-ready]', { timeout: 60000 });
     // The first is answered by the first half of the engine, the second needs the other one
-    for (const [q, want] of [['2^64 + 1', '18446744073709551617'], ['Reduce[x^2 + a x + 1 == 0, x]', 'a']]) {
+    for (const [q, want] of [['2^64 + 1', '18446744073709551617'], ['Reduce[x^2 + a x + 1 == 0, x]', 'a'], ...table]) {
       const id = await s.evaluate(q => { const id = insert(cells.size, 'code', q); run([id]); return id; }, q);
       await s.waitForFunction(([id, want]) => { const o = document.querySelector(`#doc [data-id="${id}"] .out`); return o && o.textContent.includes(want) && !/could not|crash/i.test(o.textContent); }, [id, want], { timeout: 60000 });
     }
@@ -367,6 +414,19 @@ function look() {
     await check(d, 'help beside the notebook');
     if (SHOTS) await d.screenshot({ path: path.join(SHOTS, 'docs-help.png') });
     await d.context().close();
+  });
+  await test('a file and a table in a notebook', async () => {
+    const c = await browser.newContext({ serviceWorkers: 'block' }), s = await c.newPage();
+    await s.goto(`${home}notebook.html`);
+    await s.waitForSelector('html[data-ready]', { timeout: 60000 });
+    const said = (id, want) => s.waitForFunction(([id, want]) => document.querySelector(`#doc [data-id="${id}"] .out`)?.textContent.includes(want), [id, want], { timeout: 60000 });
+    await s.evaluate(() => lend([new File(['town,people\nAra,12\n'], 'towns.csv')]));
+    await said(await s.evaluate(() => S.order.at(-1)), 'Ara');
+    const id = await s.evaluate(() => { const id = insert(S.order.length, 'ask', 'calories in 2 eggs'); run([id]); return id; });
+    await said(id, 'kcal');
+    // The table goes along when the notebook is saved as a page
+    await alone(s, 'saved with a table', [['calories in 3 eggs', 'kcal']]);
+    await c.close();
   });
   await browser.close();
   server.close();

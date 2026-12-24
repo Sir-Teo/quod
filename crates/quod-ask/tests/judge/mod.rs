@@ -176,7 +176,7 @@ struct Case {
     rule: String,
     truth: String,
 }
-/// `everyday.tsv` has a form of its own: `quod-all everyday` counts it.
+/// `everyday.tsv` has a form of its own: `quod-all everyday` counts it. So has `bare.tsv`, which `quod-all` tests.
 fn read(dir: &str, skip: &[&str]) -> Vec<Case> {
     let dir = format!("{}/../../tests/{dir}", env!("CARGO_MANIFEST_DIR"));
     let only = std::env::var("ASK").unwrap_or_default();
@@ -270,7 +270,7 @@ fn all(cases: Vec<Case>) {
 }
 #[test]
 fn everyday_questions() {
-    all(read("ask", &["trust-differences.tsv", "everyday.tsv"]));
+    all(read("ask", &["trust-differences.tsv", "everyday.tsv", "bare.tsv"]));
 }
 #[test]
 fn trust_questions() {

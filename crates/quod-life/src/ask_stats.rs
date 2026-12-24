@@ -134,6 +134,10 @@ fn summary(q: &mut Q) -> Out {
         return None;
     }
     want.sort_by_key(|w| w.0);
+    // "what does 100 dollars in 1950 mean" asks for a meaning
+    if want.last().is_some_and(|w| w.0 + 1 == q.len()) && q.has(&["does", "do", "did"]) {
+        return None;
+    }
     let at = q.nums();
     if !want.iter().any(|w| w.1 == What::Outliers) && want.iter().any(|w| at.iter().any(|&i| i < w.0) && at.iter().any(|&i| i > w.0)) {
         q.claim("a question about a list of numbers");
@@ -162,7 +166,7 @@ fn summary(q: &mut Q) -> Out {
     let joined = thousands(q);
     let v = data(q);
     q.allow(LEGAL);
-    q.allow(&["(", "between", "scores", "grades", "test", "exam", "class", "student", "both", "all", "age", "ages", "height", "heights", "weight", "weights", "price", "prices", "temperature", "temperatures", "score", "salary", "salaries", "test"]);
+    q.allow(&["(", "between", "scores", "grades", "test", "exam", "class", "student", "both", "all", "age", "ages", "height", "heights", "weight", "weights", "price", "prices", "temperature", "temperatures", "score", "salary", "salaries", "income", "incomes", "wages", "rents", "marks", "results", "times"]);
     if v.is_empty() {
         return None;
     }

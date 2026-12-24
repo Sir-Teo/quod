@@ -107,41 +107,6 @@ fn by_price(t: &str) -> Reply {
         Some(Ok(f.steps(vec![Step::new("Amount times price", format!("{} * {} = {}", crate::numbers::plain(&count), sum(p.sign, &p.v), sum(p.sign, &total)))])))
     })
 }
-/// 6 eggs for 1.50 or 10 eggs for 2.30
-fn cheaper(t: &str) -> Reply {
-    try_fit(t, &["(which|what) (one) (is|gives) (the) cheaper|better|best|cheapest (value|deal|buy) (value|deal|buy|for|money) *", "(is) * or * (which|what) (one) (is) (the) cheaper|better|best|cheapest (value|deal|buy)", "* or * better|cheaper|best (value|deal|buy)"], |c| {
-        let text = if c.len() == 1 { c[0].to_string() } else { format!("{} or {}", c[0], c[1]) };
-        let text = text.trim_end_matches("which").trim_start_matches("for money ").trim();
-        let sep = if text.contains(" or ") { " or " } else if text.contains(" vs ") { " vs " } else { ", " };
-        let offers: Vec<(Rat, String, Money, String)> = text.split(sep).map(|o| {
-            let o = o.trim().trim_end_matches([',', '?']);
-            let (a, p) = o.rsplit_once(" for ").or(o.rsplit_once(" at ")).or(o.rsplit_once(" costing "))?;
-            let k = a.find(|c: char| c.is_alphabetic()).unwrap_or(a.len());
-            let v = crate::numbers::rational(a[..k].trim()).filter(|v| !v.is_zero())?;
-            Some((v, a[k..].trim().to_string(), money(p)?, o.to_string()))
-        }).collect::<Option<_>>()?;
-        let [a, b, ..] = &offers[..] else { return None };
-        let sign = one_sign(&offers.iter().map(|o| &o.2).collect::<Vec<_>>())?;
-        // 500 g against 1.2 kg: everything in the unit of the first
-        let word = |t: &str| t.split(" of ").next().unwrap_or("").to_string();
-        let unit = word(&a.1);
-        let stem = |t: &str| t.trim_end_matches('s').to_string();
-        let count = |o: &(Rat, String, Money, String)| -> Option<Rat> {
-            let u = word(&o.1);
-            if stem(&u) == stem(&unit) || u.is_empty() || unit.is_empty() { Some(o.0.clone()) } else { units::convert(&o.0, &u, &unit)?.ok().map(|c| c.value) }
-        };
-        let each: Vec<Rat> = offers.iter().map(|o| Some(&o.2.v / &count(o)?)).collect::<Option<_>>()?;
-        let best = each.iter().min()?;
-        let one = if unit.is_empty() { word(&b.1) } else { unit.clone() };
-        let one = if one.is_empty() || units::convert(&n(1), &one, &one).and_then(Result::ok).is_some() { one } else { stem(&one) };
-        let show = |v: &Rat| format!("{sign}{}", short(&quod_expr::Expr::rat(v.clone()), 4));
-        let winners: Vec<&str> = offers.iter().zip(&each).filter(|x| x.1 == best).map(|x| &x.0 .3[..]).collect();
-        let line = if winners.len() == offers.len() { "They cost the same for the amount".to_string() } else { winners.join(" and ") };
-        let rows = offers.iter().zip(&each).map(|(o, v)| vec![o.3.clone(), show(v)]).collect();
-        let head = if one.is_empty() { "for one".to_string() } else { format!("for 1 {one}") };
-        Some(Ok(exact(format!("the cheaper of {}", offers.iter().map(|o| o.3.clone()).collect::<Vec<_>>().join(" and ")), "Cheaper", line, best, "Exact arithmetic with the price for one").table("Price for one", &["offer", &head], rows)))
-    })
-}
 /// 3 for 2, buy one get one free
 fn small(t: &str) -> Option<i64> {
     match t { "one" | "a" | "another" => Some(1), "two" => Some(2), "three" => Some(3), "four" => Some(4), "five" => Some(5), t => t.parse().ok() }
@@ -318,32 +283,6 @@ fn games(t: &str) -> Reply {
 }
 
 // ---------- cooking ----------
-/// Grams in one US cup: what cooks measure, with the usual range
-const CUPS: &[(&str, &str, i64, i64)] = &[
-    ("flour|plain flour|all purpose flour|all-purpose flour|white flour|self raising flour|bread flour", "flour", 120, 130), ("sugar|white sugar|granulated sugar|caster sugar", "sugar", 195, 205), ("brown sugar", "brown sugar", 200, 220), ("icing sugar|powdered sugar|confectioners sugar", "icing sugar", 115, 125), ("butter", "butter", 225, 230),
-    ("rice|white rice|uncooked rice", "uncooked rice", 185, 200), ("oats|rolled oats|porridge oats", "rolled oats", 85, 100), ("milk", "milk", 240, 245), ("water", "water", 236, 237), ("honey", "honey", 335, 340), ("cocoa|cocoa powder", "cocoa powder", 85, 100), ("oil|olive oil|vegetable oil", "oil", 215, 220),
-];
-fn cups(t: &str) -> Reply {
-    let food = |t: &str| { let t = t.trim_end_matches(['?', '.']).to_lowercase(); CUPS.iter().find(|c| c.0.split('|').any(|n| n == t)) };
-    if let Some(r) = try_fit(t, &["(what|how) (is|many|much) (are) (convert) * cups|cup (of) * in|to|into grams|g|gram", "how many grams|g (is|are|in) (is|are|in) (a) * cup|cups of *", "how many grams|g in a cup of *", "how much does|do * cups|cup of * weigh"], |c| {
-        let (k, f) = if c.len() == 1 { (n(1), food(c[0])?) } else { (match c[0] { "a" | "one" => n(1), "half a" | "half" => Rat::frac(1, 2), x => crate::numbers::rational(x)? }, food(c[1])?) };
-        let (a, b) = (&k * &n(f.2), &k * &n(f.3));
-        let mid = (&a + &b) / n(2);
-        let s = |v: &Rat| crate::numbers::round_to(v, 0).to_string();
-        let mut p = Found::new(AREA, format!("{} US cups of {} in grams", crate::numbers::plain(&k), f.1)).answer("Weight", vec![if a == b { format!("about {} g", s(&a)) } else { format!("about {} to {} g", s(&a), s(&b)) }.into()], Grade::ESTIMATE, "Kitchen tables differ, because it depends on how tightly the cup is packed");
-        p.answer.as_mut()?.value = Some(quod_expr::Expr::rat(mid));
-        Some(Ok(p.as_usual(format!("One US cup of {} is taken as {} to {} g", f.1, f.2, f.3)).note("A metric cup of 250 ml holds about 6% more than a US cup of 237 ml.")))
-    }) {
-        return Some(r);
-    }
-    try_fit(t, &["(what|how) (is|many|much) (are) (convert) * grams|g|gram (of) * in|to|into cups|cup", "how many cups (is|are|in) (is|are|in) * grams|g|gram of *"], |c| {
-        let (g, f) = (crate::numbers::rational(c[0])?, food(c[1])?);
-        let s = |v: Rat| short(&quod_expr::Expr::rat(v), 2);
-        let (a, b) = (s(&g / &n(f.3)), s(&g / &n(f.2)));
-        let p = Found::new(AREA, format!("{} g of {} in US cups", c[0], f.1)).answer("Volume", vec![if a == b { format!("about {a} cups") } else { format!("about {a} to {b} cups") }.into()], Grade::ESTIMATE, "Kitchen tables differ, because it depends on how tightly the cup is packed");
-        Some(Ok(p.as_usual(format!("One US cup of {} is taken as {} to {} g", f.1, f.2, f.3))))
-    })
-}
 /// "30 x 40 cm in inches" is a size and stays one: each side in the other unit, or the area or the volume if that is asked for.
 pub fn size_in(t: &str) -> Reply {
     let low = t.trim().trim_end_matches('?').to_lowercase();
@@ -706,8 +645,8 @@ pub fn rephrase(t: &str) -> Vec<String> {
     if let Some(c) = fits(t, "(if) (i) (he|she|we|they|someone) (a) sold|sell * for * and bought|buy (it|them|this) (for|at) * what|find|how * percentage|percent *").first().filter(|c| c.len() == 5) {
         out.push(format!("i bought {} for {} and sold it for {} what is my percentage {}", c[0], c[2], c[1], c[4]));
     }
-    // 2 cups of water in ml: only a weight depends on what is in the cup
-    if let Some(c) = fits(t, "(convert) * cup|cups|tbsp|tsp|tablespoons|teaspoons|pint|pints of * in|to|into ml|litres|liters|l|cups|tbsp|tsp").first().filter(|c| CUPS.iter().any(|f| f.0.split('|').any(|n| n == c[1])) || ["water", "liquid", "oil"].contains(&c[1])) {
+    // 2 cups of liquid in ml: what is in the cup matters for a weight only
+    if let Some(c) = fits(t, "(convert) * cup|cups|tbsp|tsp|tablespoons|teaspoons|pint|pints of * in|to|into ml|litres|liters|l|cups|tbsp|tsp").first().filter(|c| ["liquid", "fluid"].contains(&c[1])) {
         let w: Vec<&str> = t.trim_end_matches('?').split(' ').collect();
         if let Some(u) = w.iter().position(|w| *w == "of").and_then(|k| w.get(k.wrapping_sub(1))) {
             out.push(format!("{} {u} in {}", c[0], w[w.len() - 1]));
@@ -865,7 +804,7 @@ pub fn read(t: &str) -> Reply {
     if !t.contains(|c: char| c.is_ascii_digit()) && !has_word(t, &["marathon", "cup"]) {
         return None;
     }
-    code_point(t).or_else(|| estimate(t)).or_else(|| in_turn(t)).or_else(|| by_the_hour(t)).or_else(|| letter_words(t)).or_else(|| money_sum(t)).or_else(|| change(t)).or_else(|| cheaper(t)).or_else(|| offer(t)).or_else(|| exchange(t)).or_else(|| profit(t)).or_else(|| yearly(t)).or_else(|| in_ratio(t)).or_else(|| needed(t)).or_else(|| games(t)).or_else(|| kitchen(t)).or_else(|| cups(t)).or_else(|| oven(t)).or_else(|| roast(t)).or_else(|| racing(t)).or_else(|| map_scale(t)).or_else(|| think(t)).or_else(|| shopping(t)).or_else(|| by_price(t))
+    code_point(t).or_else(|| estimate(t)).or_else(|| in_turn(t)).or_else(|| by_the_hour(t)).or_else(|| letter_words(t)).or_else(|| money_sum(t)).or_else(|| change(t)).or_else(|| offer(t)).or_else(|| exchange(t)).or_else(|| profit(t)).or_else(|| yearly(t)).or_else(|| in_ratio(t)).or_else(|| needed(t)).or_else(|| games(t)).or_else(|| kitchen(t)).or_else(|| oven(t)).or_else(|| roast(t)).or_else(|| racing(t)).or_else(|| map_scale(t)).or_else(|| think(t)).or_else(|| shopping(t)).or_else(|| by_price(t))
 }
 
 #[cfg(test)]
@@ -885,8 +824,6 @@ mod tests {
             ("how much change from $5 for $5.20", "! $5.00 is not enough to pay $5.20"),
             ("how much is 2.5kg of potatoes at £1.20 per kg", "£3.00"),
             ("how much is 300 g of cheese at 9 per kg", "2.70"),
-            ("which is cheaper 6 eggs for 1.50 or 10 eggs for 2.30", "10 eggs for 2.30"),
-            ("which is better value 500 g for £2 or 1.2 kg for £4.50", "1.2 kg for £4.50"),
             ("3 for 2 on shampoo at 4.50 each how much for 6", "18.00"),
             ("buy one get one free on soap at £2 each how much for 5", "£6.00"),
             ("a price rises 10% then falls 10%, what is the overall change", "-1%"), ("up 20% then up 10%", "+32%"), ("reduced by 20% and then increased by 25%", "no change"),

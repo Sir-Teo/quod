@@ -483,25 +483,6 @@ pub fn whole_line(t: &str) -> Option<Found> {
     (a.title, a.lines, a.value, a.reason) = ("Straight line".into(), vec![Piece::from(&e)], None, "The equation was solved for y, exactly".into());
     Some(f)
 }
-/// Shoelace formula for the corners of a flat shape, in the order given
-fn corners(t: &str) -> Option<Found> {
-    try_fit(t, &["(what|find) (is) (the) area of (a|the) triangle|quadrilateral|polygon|pentagon|hexagon|rectangle|parallelogram|shape with|having (the) vertices|corners|points (at) *", "(what|find) (is) (the) area of (the) triangle|quadrilateral|polygon (through|joining) *"], |c| {
-        let v = points(c[0])?;
-        if v.len() < 3 || v.iter().any(|p| p.len() != 2) {
-            return None;
-        }
-        let mut sum = vec![];
-        for (k, p) in v.iter().enumerate() {
-            let q = &v[(k + 1) % v.len()];
-            sum.push(sub(&mul(&p[0], &q[1]), &mul(&q[0], &p[1])));
-        }
-        let twice = neat(&Expr::call("Plus", sum));
-        let area = neat(&mul(&if is_negative(&twice) { neg(&twice) } else { twice.clone() }, &half()));
-        let all = v.iter().map(|p| point(p)).collect::<Vec<_>>().join(", ");
-        let f = Found::exact(AREA, format!("area of the shape with corners {all}"), "Area", &area, "The shoelace formula, worked out exactly").steps(vec![Step::new("Add x1*y2 - x2*y1 along the edges", &twice), Step::new("Half of its size", &area)]);
-        Some(if v.len() > 3 { f.as_usual("The corners are joined in the order given, by edges that do not cross") } else { f })
-    })
-}
 /// Are two lines parallel, perpendicular or neither?
 fn pair(t: &str) -> Option<Found> {
     try_fit(t, &["are|is (the) (lines|line) * and * parallel|perpendicular|orthogonal", "are|is (the) (lines|line) * parallel|perpendicular|orthogonal to *", "are (the) (lines) * and * parallel or perpendicular", "are (the) (lines) * and * perpendicular or parallel"], |c| {
@@ -525,7 +506,7 @@ fn pair(t: &str) -> Option<Found> {
     })
 }
 pub fn read(t: &str) -> Reply {
-    if let Some(f) = pair(t).or_else(|| corners(t)).or_else(|| if has_word(t, &["line"]) && !has_word(t, &["through", "tangent", "normal", "point"]) { whole_line(t) } else { None }) {
+    if let Some(f) = pair(t).or_else(|| if has_word(t, &["line"]) && !has_word(t, &["through", "tangent", "normal", "point"]) { whole_line(t) } else { None }) {
         return Some(Ok(f));
     }
     if let Some(r) = straight(t) {

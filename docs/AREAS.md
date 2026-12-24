@@ -14,7 +14,7 @@ This page is for people who write or read an area. What comes when is in the [pl
 | `quod-areas` | the list of areas, one line each in its `Cargo.toml` |
 | `quod-all` | all of them as one program, with an index made while it is built, and the files that settle questions between areas |
 | `quod-data` | tables of facts: their format, and a tool that makes, checks and packs them |
-| `quod-split` | cuts the engine for the browser into a core, which everyday questions need, and the rest, which the page fetches afterwards. An area with a large table names it in `scripts/build-web.sh` and reads it in a function of its own that is not inlined; the names that a question is searched for stay in the core |
+| `quod-split` | cuts the engine for the browser into a core, which everyday questions need, and the rest, which the page fetches afterwards. Large tables are in neither: they are packs, see below |
 
 A question goes to the areas first. What they do not understand, the older readers of `quod-ask` answer, until each of those has become an area as well. `crates/quod-all/older.tsv` lists where the older reader still leads, with the reason.
 
@@ -119,7 +119,7 @@ Sentences with values in them are patterns, so that they can be translated: `cx.
 
 It has no clock and no state between calls, and files and the network only as the next paragraph says.
 
-**Files** are read and written through the `Cx` and in no other way: `read`, `write`, `list`, `remove`, `folder` (makes one), and `fetch` for an address. An entry that uses one of them is marked with `.acts()`; without the mark it is refused. Nothing is allowed by itself. Whoever runs the program lends the rights, and otherwise the answer is a sentence like "This calculation wants to read the file a.csv, and nothing here has given it leave to do so". So pass the error on with `?` and write no sentence of your own. The page, `--batch` and a notebook have no rights, wherever they come from. At the terminal files below the present folder can be read and written, others only with `--allow-read <folder>` and `--allow-write <folder>`, and links and `..` do not lead out. The record names every file that was read as a source, with its size, SHA-256 and the time in UTC. Bytes that are in the question itself (`ImportString`) need no right: keep the part that understands a format apart from the part that opens the file. The gate lends every example two files in memory, `example.txt` (`one`, `two`, each with a line end) and `example.csv` (`a,b`, `1,2`, `3,4`), and room for more; `quod_host::shelf::Shelf` is the same for tests.
+**Files** are read and written through the `Cx` and in no other way: `read`, `write` (a new file only), `replace` (writes over one), `append`, `list`, `remove`, `folder` (makes one), and `fetch` for an address. An entry that uses one of them is marked with `.acts()`; without the mark it is refused. Nothing is allowed by itself. Whoever runs the program lends the rights, and otherwise the answer is a sentence like "This calculation wants to read the file a.csv, and nothing here has given it leave to do so". So pass the error on with `?` and write no sentence of your own. `--batch` has no rights. The page and the notebook lend the files that somebody chose there with the button “Open a file”, by dropping or by pasting them, and nothing else. At the terminal files below the present folder can be read, and others with `--allow-read <folder>`; to write, rename or delete anything takes `--allow-write <folder>`, also in the present folder (`--allow-write .`). Links and `..` do not lead out. Nothing is written over an existing file unless the person says so: an entry that saves something has the option `OverwriteTarget -> False` and uses `replace` only when it is `True`; `write` refuses by itself. The record names every file that was read as a source, with its size, SHA-256 and the time in UTC. Bytes that are in the question itself (`ImportString`) need no right: keep the part that understands a format apart from the part that opens the file. The gate lends every example two files in memory, `example.txt` (`one`, `two`, each with a line end) and `example.csv` (`a,b`, `1,2`, `3,4`), and room for more; `quod_host::shelf::Shelf` is the same for tests.
 
 **Texts that are pasted** as a whole, such as the lines of a table, fit no phrase. One entry says `.pasted(fn(&str) -> Option<Expr>)`: the call that the text stands for, or nothing. It is asked before all phrases about every text with several lines or with a bracket in front, so it says no at once, and it claims only what can be nothing else, because no other reader is asked afterwards. `area-formats` has the one there is.
 
@@ -152,6 +152,15 @@ A column is `Name:unit or kind:words,words`. Without a unit it is a number: `Boi
 The first source stands for all columns that no other line names. A figure that is true for a year has it behind a sign: `68287487@2025`; the page then says so. A missing figure is an empty field, never `n/a` or 0. Only the key is unique: two towns may share a name, and the page asks which is meant.
 
 A table costs nothing until somebody asks for it. At the start only the names of the columns are read; the rows are unpacked for the first question that needs one of them. So a table can be long, but an area must not look through its own rows in order to say whether it understands a text: that would unpack them for every question. The names of cities have a small file beside them (`cities.marks`, made by `cargo run -p quod-facts --example marks`) which says "surely not a city" without the table; it is made again whenever the table changes, and a test compares the two.
+
+**A table that few questions need is a pack.** Put `pack!` where `include_str!` would be, and one word more:
+
+```rust
+static ZONES: Pack = pack!("zones.txt");          // ZONES.text() is the whole text, for a table that an entry reads itself
+Entry::fetched("Prices", "prices by year", &PRICES)   // instead of Entry::packed, for a table of facts
+```
+
+The terminal program has the file inside, as before. The page fetches it for the first question that reads it, keeps it for later without a connection, and puts it into a notebook that is saved as one page if that notebook has used it. Nothing else changes: the author writes `ZONES.text()` and gets the text. So do not touch it in order to say whether a question is understood; read it when the answer is computed. A pack is worth its own request from about 20 KB compressed (`gzip -9`), if fewer than one question in fifty needs it. `quod-data packs web/packs areas/* crates/quod-facts` in `scripts/build-web.sh` finds every `pack!` in the sources and writes the files, each named after its content, so an old copy is never taken for a new one.
 
 Make the table with a recipe (`areas/planets/src/planets.recipe` is an example) and `quod-data make`, so that the next edition is one command. A test compares every table with its recipe.
 
@@ -270,4 +279,4 @@ A guide is a text whose first line is `# Title` and whose first paragraph says w
 
 ## Not in the contract yet
 
-Named here so that nobody builds a way around them: several results in one cell and names that live in a cell only; inequalities and best values in `Model` (it finds, it does not optimise yet, and says so); dates on the axis of a chart; the network, for which `fetch` is there and no program gives leave yet; kinds for fields on a mesh and for rings and domains; tables that the page fetches only when a question needs them.
+Named here so that nobody builds a way around them: several results in one cell and names that live in a cell only; inequalities and best values in `Model` (it finds, it does not optimise yet, and says so); dates on the axis of a chart; the network, for which `fetch` is there and no program gives leave yet; kinds for fields on a mesh and for rings and domains.

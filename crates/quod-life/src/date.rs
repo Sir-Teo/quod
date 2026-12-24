@@ -271,8 +271,6 @@ pub const HOLIDAYS: &[&str] = &[
     "good friday", "palm sunday", "canada day", "boxing day", "juneteenth", "valentines", "earth day", "halloween", "labor day", "pentecost", "christmas", "new years", "xmas eve", "new year", "leap day", "mlk day", "pi day",
     "easter", "xmas",
 ];
-/// Days set by the Moon or by local announcement; no table is built in, so they are refused by name.
-pub const MOON_DAYS: &[&str] = &["ramadan", "eid", "diwali", "hanukkah", "chanukah", "passover", "yom kippur", "rosh hashanah", "chinese new year", "lunar new year", "vesak", "holi", "nowruz", "purim"];
 
 #[cfg(test)]
 mod tests {

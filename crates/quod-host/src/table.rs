@@ -199,6 +199,7 @@ impl Table {
             let (def, rows) = match e.body {
                 Body::Kind(d) => (d, None),
                 Body::Facts(text) => (KindDef { also: &["Entity"], ..KIND }, Some(Facts::new(Text::Plain(text)).map_err(at)?)),
+                Body::Pack(p) => (KindDef { also: &["Entity"], ..KIND }, Some(quod_data::Packed::later(p).and_then(|p| Facts::new(Text::Packed(p))).map_err(at)?)),
                 Body::Packed(b) => (KindDef { also: &["Entity"], ..KIND }, Some(quod_data::Packed::new(b).and_then(|p| Facts::new(Text::Packed(p))).map_err(at)?)),
                 _ => continue,
             };
@@ -403,7 +404,7 @@ impl Table {
     pub(crate) fn forms_of(&self, a: &'static Area, e: &'static Entry) -> Result<Vec<Form>, String> {
         let mut out = vec![];
         let form = |name, prefix, params, gives, usage: String, does, phrases: Vec<String>| Form { area: a.name, name, entry: e, prefix, params, gives, usage, constant: false, valid: OnceLock::new(), does, phrases: phrases.into_iter().map(|p| ("en", p)).collect(), reviewed: false, off: "" };
-        if let Body::Facts(_) | Body::Packed(_) = e.body {
+        if let Body::Facts(_) | Body::Packed(_) | Body::Pack(_) = e.body {
             let k = self.kind(e.sig)?;
             let (one, many) = e.usage.split_once('|').ok_or("the usage of a table is one and many: \"a planet|planets\"")?;
             let bare = one.split_once(' ').map_or(one, |x| x.1);
@@ -463,7 +464,7 @@ impl Table {
                 v.push((s.name, e.ask.first().copied().unwrap_or(s.name), self.kind(s.gives)?));
                 Does::Relation(self.laws(e, Some(s.name), v)?)
             }
-            Body::Kind(_) | Body::Facts(_) | Body::Packed(_) | Body::System(..) | Body::Rule(..) => return Ok(out),
+            Body::Kind(_) | Body::Facts(_) | Body::Packed(_) | Body::Pack(_) | Body::System(..) | Body::Rule(..) => return Ok(out),
         };
         if !e.binds.is_empty() && !params.iter().any(|p| p.name == e.binds) {
             return Err(format!("binds: there is no parameter {}", e.binds));
@@ -546,6 +547,13 @@ impl Table {
             None => match (e.args_of("Quantity"), e.args_of("Entity")) {
                 (Some([v, u]), _) => {
                     let long = v.as_rat().filter(|r| v.as_int().is_none() && decimal(r).is_none());
+                    // 16/3 min is 5 min 20 s to everybody
+                    if let Some((small, r)) = match u.as_str() { Some("min") => Some("s"), Some("h") => Some("min"), _ => None }.zip(long.as_ref()) {
+                        let all = r * &quod_num::Rat::from(60);
+                        if let Some(n) = all.to_i64().filter(|n| *n > 0) {
+                            return if n < 60 { format!("{n} {small}") } else { format!("{} {} {} {small}", n / 60, u.as_str().unwrap_or(""), n % 60) };
+                        }
+                    }
                     let number = v.as_int().and_then(|n| power(&n.to_string())).or(long.map(|r| format!("about {}", short(r.to_f64())))).unwrap_or_else(|| self.say(v));
                     // 70°, and with its unit in letters behind a formula
                     let degrees = matches!(u.as_str(), Some("deg" | "°")) && (v.as_rat().is_some() || v.as_real().is_some());

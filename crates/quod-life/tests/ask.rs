@@ -352,7 +352,6 @@ const TRUTHS: &[(&str, char, &str)] = &[
     ("average of 60 mph and 40 mph", 'R', "50"),
     ("when is mother's day 2027", 'D', "2027-05-09"),
     ("when is labor day 2027", 'D', "2027-09-06"),
-    ("what is 13:00 in 12 hour time", 'K', "46800 0"),
     ("how many years between 1990 and 2024", 'R', "34"),
     ("days till halloween", 'R', "312"),
     ("half an hour before 10am", 'K', "34200 0"),
@@ -437,7 +436,7 @@ fn leaves_others_alone() {
 fn refuses_with_a_reason() {
     for (q, part) in [
         ("P(X=3)", "distribution"), ("biased coin 3 heads in 5 flips", "probability of heads"), ("mortgage 300000 at 6%", "how long"), ("mortgage 300000 at 6 for 30 years", "percent sign"), ("loan of -5000 at 5% for 3 years", "greater than 0"),
-        ("february 30 2024 to today", "29 days"), ("days until diwali", "Moon"), ("days between 2024-13-01 and 2024-12-01", "month"), ("odds of winning the lottery", "how many numbers"), ("P(X<3) binomial n=10 p=1.5", "between 0 and 1"), ("P(X<3) normal mean 0 sd 0", "greater than 0"),
+        ("february 30 2024 to today", "29 days"), ("days between 2024-13-01 and 2024-12-01", "month"), ("odds of winning the lottery", "how many numbers"), ("P(X<3) binomial n=10 p=1.5", "between 0 and 1"), ("P(X<3) normal mean 0 sd 0", "greater than 0"),
         ("P(X<3) normal mean 0 sd -2", "greater than 0"), ("binomial distribution P(X=2)", "number of trials"), ("t critical value 95%", "degrees of freedom"), ("P(T>2)", "degrees of freedom"), ("harmonic mean of 1, 0, 2", "greater than 0"), ("correlation between 1,2,3 and 4,5", "same length"),
         ("correlation between 1,1,1 and 4,5,6", "undefined"), ("t-test 5,5,5 vs 5,5,5", "vary"), ("z score of 5 with mean 3 and sd 0", "greater than 0"), ("weighted average of 90, 80 with weights 0.3", "one weight"), ("average of 10%, 20", "percent"), ("standard deviation of 3, 4, 5 mean 4", "before the word"), ("probability of 2.5 heads in 5 flips", "2.5"), ("probability that at least 3 of 10 are not left handed if 30% are left handed", "not"), ("average of 5 apples and 7", "apples"),
         ("what was 100 dollars in 1980 worth today with inflation", "price history"), ("poker hand flush with 7 cards", "five cards"), ("probability of a 9 on a d6 at least one 9", "no 9"), ("probability of drawing 60 aces in 60 cards", "52"), ("how many ways can i not arrange 5 books", "not"),

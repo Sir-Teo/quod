@@ -130,17 +130,34 @@ function core(cmd) {
 // The engine is in two halves; the first one asks for the rest when it needs it.
 const WORKER = `let w, ready, rest;
 const more = () => { new WebAssembly.Instance(new WebAssembly.Module(rest), { core: w }); };
+// Tables that few questions need, by name: those that came with the page, and those that were fetched
+let packs = new Map(), beside;
+const input = b => { const p = w.quod_input(b.length); new Uint8Array(w.memory.buffer, p, b.length).set(b); };
+function pack(at, n) {
+  const name = dec.decode(new Uint8Array(w.memory.buffer, at, n));
+  if (!packs.has(name)) {
+    if (!beside) throw new Error('This needs a table that was not used before the notebook was saved as one page. Open it in Quod on the web once, and save it again');
+    const r = new XMLHttpRequest();
+    r.open('GET', beside + name + '.pack', false);
+    r.responseType = 'arraybuffer';
+    try { r.send(); } catch { /* no connection */ }
+    if (r.status !== 200) throw new Error('This needs a table that is not on this device yet. Run it again when there is a connection');
+    packs.set(name, new Uint8Array(r.response));
+    postMessage({ pack: name, bytes: packs.get(name) });
+  }
+  input(packs.get(name));
+}
 const enc = new TextEncoder(), dec = new TextDecoder();
 function call(f, t, arg) {
-  const b = enc.encode(t), p = w.quod_input(b.length);
-  new Uint8Array(w.memory.buffer, p, b.length).set(b);
+  input(enc.encode(t));
   const r = w[f](arg), n = new DataView(w.memory.buffer).getUint32(r, true);
   return JSON.parse(dec.decode(new Uint8Array(w.memory.buffer, r + 4, n)));
 }
 onmessage = async ({ data }) => {
   try {
-    if (data.wasm) { rest = data.rest; ready = WebAssembly.instantiate(data.wasm, { env: { quod_now: () => performance.now() / 1000, quod_load: more } }).then(m => { w = m.instance.exports; }); return; }
+    if (data.wasm) { ({ rest, packs, beside } = data); ready = WebAssembly.instantiate(data.wasm, { env: { quod_now: () => performance.now() / 1000, quod_load: more, quod_pack: pack } }).then(m => { w = m.instance.exports; }); return; }
     await ready;
+    if (data.lend) { const n = enc.encode(data.lend + '\\n'), b = new Uint8Array(n.length + data.bytes.length); b.set(n); b.set(data.bytes, n.length); input(b); w.quod_lend(); return; }
     if (data.reset) w.quod_reset();
     const [f, t] = data.records ? ['quod_stale', data.records] : data.pull ? ['quod_pull', data.pull] : data.plot ? ['quod_plot', data.plot] : data.names ? ['quod_names', ''] : ['quod_answer', data.who + '\\n' + data.text];
     postMessage({ id: data.id, out: data.reset ? null : call(f, t, data.svg ? 1 : 0) });
@@ -148,13 +165,16 @@ onmessage = async ({ data }) => {
 };`;
 const engine = {
   core: null, wasm: null, rest: null, // the bytes of the modules, for new workers and saved pages
+  packs: new Map(), // the tables that were needed so far, for the same
+  files: new Map(), // what calculations may read
   worker: null, seq: 0, open: null,
   boot() {
     const url = URL.createObjectURL(new Blob([WORKER], { type: 'text/javascript' }));
     const w = this.worker = new Worker(url);
-    w.onmessage = ({ data }) => { const f = this.open; if (f && f.id === data.id) { this.open = null; clearTimeout(f.timer); f.done(data); } };
+    w.onmessage = ({ data }) => { if (data.pack) { this.packs.set(data.pack, data.bytes); return; } const f = this.open; if (f && f.id === data.id) { this.open = null; clearTimeout(f.timer); f.done(data); } };
     w.onerror = e => this.fail(e.message || 'The engine could not start.');
-    w.postMessage({ wasm: this.wasm, rest: this.rest });
+    w.postMessage({ wasm: this.wasm, rest: this.rest, packs: this.packs, beside: ALONE ? '' : new URL('packs/', location.href).href });
+    for (const [lend, bytes] of this.files) w.postMessage({ lend, bytes });
     setTimeout(() => URL.revokeObjectURL(url), 5000);
   },
   /** One request after the other. A picture that is dragged asks as well. */
@@ -1565,14 +1585,16 @@ const texts = () => made ??= (async () => {
   const [shell, style, app] = await Promise.all([text('notebook.html'), all(['cards.css', 'notebook.css']), all(['plot.js', 'plot3d.js', 'cards.js', 'notebook.js'])]);
   return { shell, style, app };
 })().catch(e => { made = null; throw e; });
+/** The tables that this notebook has needed, a line for each: name and content. */
+const kept = () => [...engine.packs].map(([n, b]) => `${n} ${send(b, 'nb_squeeze')}`).join('\n');
 async function savePage(again) {
   seal();
   banner('Packing the notebook and its engine into one page…');
   await new Promise(r => setTimeout(r, 30));
   try {
     let parts;
-    if (ALONE) parts = { shell: unhide(part('quod-shell').textContent), style: part('quod-style').textContent, app: APP, core: part('quod-core').textContent, engine: part('quod-engine').textContent, rest: part('quod-rest').textContent };
-    else parts = { ...await texts(), core: send(engine.core, 'nb_squeeze'), engine: send(engine.wasm, 'nb_squeeze'), rest: send(engine.rest, 'nb_squeeze') };
+    if (ALONE) parts = { shell: unhide(part('quod-shell').textContent), style: part('quod-style').textContent, app: APP, core: part('quod-core').textContent, engine: part('quod-engine').textContent, rest: part('quod-rest').textContent, packs: kept() };
+    else parts = { ...await texts(), core: send(engine.core, 'nb_squeeze'), engine: send(engine.wasm, 'nb_squeeze'), rest: send(engine.rest, 'nb_squeeze'), packs: kept() };
     const r = core({ do: 'pack', parts });
     if (r.error) throw new Error(r.error);
     await save(r.name, 'text/html', r.text, again);
@@ -1609,7 +1631,31 @@ const picker = el('input', { type: 'file', accept: '.quod,.nb,.wl,.wls,.m,.ipynb
 document.body.append(picker);
 picker.addEventListener('change', async () => { const f = picker.files[0]; picker.value = ''; if (f && openText(f.name, await f.text())) store(); });
 addEventListener('dragover', e => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); });
-addEventListener('drop', async e => { const f = e.dataTransfer.files[0]; if (!f) return; e.preventDefault(); if (openText(f.name, await f.text())) store(); });
+addEventListener('drop', async e => {
+  const f = e.dataTransfer.files[0];
+  if (!f) return;
+  e.preventDefault();
+  if (!picker.accept.split(',').some(x => f.name.toLowerCase().endsWith(x))) return lend([...e.dataTransfer.files]);
+  if (openText(f.name, await f.text())) store();
+});
+// A file of data that somebody chooses can be read by the calculations of this notebook, that one and no other. It stays in
+// the memory of this page: the notebook keeps what was worked out of it, and not the file.
+const data = el('input', { type: 'file', multiple: true, hidden: true });
+document.body.append(data);
+data.addEventListener('change', () => { const l = [...data.files]; data.value = ''; lend(l); });
+async function lend(files) {
+  const ids = [];
+  for (const f of files) {
+    if (f.size > 1 << 26) { banner(`${f.name} is larger than 67 MB, which is more than this page takes.`); continue; }
+    const name = f.name.replace(/[\/\\\s"]+/g, '_') || 'file', bytes = new Uint8Array(await f.arrayBuffer());
+    engine.files.set(name, bytes);
+    engine.worker.postMessage({ lend: name, bytes });
+    ids.push(insert(S.order.length, 'code', `OpenedFile["${name}"]`));
+  }
+  if (!ids.length) return;
+  banner('Calculations here can read this file and no other. It stays on this device and is not saved with the notebook.', [], 12000);
+  run(ids);
+}
 let hiding = 0;
 const act = (t, f) => el('button', { type: 'button', textContent: t, onclick: () => { $('#banner').hidden = true; f(); } });
 function banner(text, notes = [], ms = 0, ...acts) {
@@ -1635,6 +1681,7 @@ $('#title').addEventListener('keydown', e => { if (e.key === 'Enter') focusGap(0
 $('#menu').onclick = e => menu(e.currentTarget, [
   ['New', '', () => { if (openText('new.quod', 'quod notebook 1\n')) { store(); focusGap(0); } }],
   ['Open…', `${MOD}O`, () => picker.click()],
+  ['Read a data file…', '', () => data.click(), undefined, 'A table, a text or a picture. It stays on this device'],
   null,
   ALONE ? ['Save this page', `${MOD}S`, () => savePage(true)] : ['Save', `${MOD}S`, () => saveAs('quod', true)],
   ALONE ? ['Save as a .quod file', '', () => saveAs('quod')] : ['Save as one web page', '', () => savePage(false), undefined, 'Opens anywhere, offline, with the engine inside'],
@@ -1744,6 +1791,7 @@ function receive() {
     const [c, wasm, rest] = await Promise.all(Object.keys(MODULES).map(load));
     nb = (await WebAssembly.instantiate(c, {})).instance.exports;
     Object.assign(engine, { core: c, wasm, rest });
+    for (const l of ALONE ? part('quod-packs').textContent.split('\n').filter(Boolean) : []) { const [n, t] = l.split(' '); engine.packs.set(n, inflate(unbase64(t))); }
     engine.boot();
   } catch (e) {
     banner(`The notebook could not start. ${e.message}`);

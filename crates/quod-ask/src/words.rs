@@ -481,7 +481,17 @@ pub fn respell(t: &str) -> Option<(String, Vec<(String, String)>)> {
             out.push(c);
         }
     }
-    (!fixed.is_empty()).then_some((out, fixed))
+    (!fixed.is_empty() && !doubtful(t, &fixed)).then_some((out, fixed))
+}
+/// Is a correction no more than a guess? `file` is as near to `five` as `fine` is, and where a word stands alone nothing
+/// around it says which was meant. A letter too many, one that is missing and two that changed places are slips all the same.
+pub fn doubtful(t: &str, fixed: &[(String, String)]) -> bool {
+    let alone = t.split_whitespace().count() == 1;
+    fixed.iter().any(|(w, m)| {
+        let mut letters = [w.to_lowercase().into_bytes(), m.to_lowercase().into_bytes()];
+        letters.iter_mut().for_each(|v| v.sort_unstable());
+        w.len() == m.len() && w.len() < if alone { 6 } else { 5 } && letters[0] != letters[1]
+    })
 }
 
 #[cfg(test)]

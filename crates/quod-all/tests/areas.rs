@@ -221,9 +221,9 @@ fn values_outlive_their_area() {
 }
 #[test]
 fn letters_options_formulas_and_packs() {
-    fn read(cx: &mut Cx, _: &[Expr]) -> R {
-        let n = cx.pack("weather")?.len();
-        Ok(Out::Done(Expr::from(n as i64)))
+    static LICENCE: quod_area::Pack = quod_area::pack!("../../../LICENSE");
+    fn read(_: &mut Cx, _: &[Expr]) -> R {
+        Ok(Out::Done(Expr::from(LICENCE.bytes().len() as i64)))
     }
     fn same(_: &mut Cx, a: &[Expr]) -> R {
         Ok(Out::Done(Expr::bool(a[0].any(&mut |t| t.head_name() == Some("Power")))))
@@ -236,7 +236,7 @@ fn letters_options_formulas_and_packs() {
     let s = with(&[&MORE], "");
     let show = |q: &str| s.kernel().input(q).unwrap().show();
     assert_eq!(show("IsPower[2^3]"), "True");
-    assert!(show("PackSize[1]").contains("The data weather is not in this program"));
+    assert_eq!(show("PackSize[1]"), include_str!("../../../LICENSE").len().to_string());
     assert_eq!(show("Length[PrimeFactors[k]]"), "Length[PrimeFactors[k]]");
     assert_eq!(answers(&s.ask("double (x+1)^2"))[0].0, show("2+4x+2x^2"));
     assert!(s.ask("double trouble").answers.is_empty());

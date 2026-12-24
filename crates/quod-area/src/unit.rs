@@ -416,13 +416,21 @@ fn several(n: &str, first: &str, rest: &str) -> Option<Expr> {
     }
     Some(quantity(Expr::rat(&(&big * &ratio) + &v), small.args()[1].as_str()?))
 }
+/// What somebody who types without the shift key can only mean, once it is known what is measured.
+const SMALL: &str = "W kW GW Wh kWh MWh GWh J kJ V kV A mAh Ah N kN Hz kHz MHz GHz Pa hPa kPa bar K";
 /// As `read`, where a kind with this unit is wanted: `25 C` is a temperature there, and not a charge, and `0.8 c` a speed.
 pub fn read_as(t: &str, wanted: &str) -> Option<Expr> {
     let short = |s: &str| t.trim().strip_suffix(s).and_then(|n| typed(n.trim().trim_end_matches('°').trim()));
     let fits = |e: &Expr| of(e).is_some_and(|u| unit(wanted).is_some_and(|w| w.dim == u.dim));
     // 50 N m is a torque where one is wanted
     let spaced = || t.trim().split_once(' ').filter(|x| x.1.contains(' ')).and_then(|(n, u)| read(&format!("{n} {}", u.replace(' ', "*"))));
-    let e = read(t).filter(fits).or_else(|| spaced().filter(fits));
+    // 2 kw and 230 v: small letters are no mistake where only one unit can be meant. mw, mpa and ma stay open: each is two
+    let small = || {
+        let (n, u) = t.trim().split_at(t.trim().find(|c: char| c.is_ascii_alphabetic())?);
+        let k = SMALL.split(' ').find(|s| s.to_lowercase() == u)?;
+        Some(quantity(typed(n.trim())?, k))
+    };
+    let e = read(t).filter(fits).or_else(|| spaced().filter(fits)).or_else(|| small().filter(fits));
     if e.is_none() && unit(wanted).is_some_and(|u| u.dim == made("K")) {
         return short("C").or(short("c")).map(|v| quantity(v, "degC")).or_else(|| short("F").or(short("f")).map(|v| quantity(v, "degF")));
     }

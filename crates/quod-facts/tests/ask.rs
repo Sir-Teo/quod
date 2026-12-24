@@ -362,7 +362,7 @@ fn credits_name_every_source() {
     for s in sources() {
         assert!(s.id == "quod" || l.contains(s.url), "{}", s.id);
     }
-    assert!(packed_size() < 400_000);
+    assert!(packed_size()[0] < 70_000 && packed_size()[1] < 400_000);
 }
 
 // ---------------------------------------------------------------- found by an adversarial pass

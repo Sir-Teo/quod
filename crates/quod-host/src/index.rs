@@ -246,7 +246,7 @@ pub fn make(areas: &[&'static Area], reviewed: &str) -> Result<Vec<u8>, Bad> {
     let list = all(areas);
     let entries: Vec<_> = list.iter().flat_map(|a| a.entries.iter().map(move |e| (*a, e))).collect();
     let those = |f: &dyn Fn(&Body) -> bool| entries.iter().enumerate().filter(|x| f(&x.1 .1.body)).map(|x| x.0).collect::<Vec<_>>();
-    m.row(Part::Kinds, those(&|b| matches!(b, Body::Kind(_) | Body::Facts(_) | Body::Packed(_))));
+    m.row(Part::Kinds, those(&|b| matches!(b, Body::Kind(_) | Body::Facts(_) | Body::Packed(_) | Body::Pack(_))));
     m.row(Part::Rules, those(&|b| matches!(b, Body::Rule(..))));
     let read: std::collections::HashSet<(&str, &str)> = reviewed.lines().filter_map(|l| { let mut f = l.split('\t'); Some((f.next()?, f.next()?)).filter(|_| f.next().is_some_and(|who| !who.is_empty())) }).collect();
     m.row(Part::Read, entries.iter().enumerate().filter(|(_, (a, e))| read.contains(&(a.name, e.sig))).map(|x| x.0));

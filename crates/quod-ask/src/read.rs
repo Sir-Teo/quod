@@ -246,6 +246,9 @@ fn all(t: &str, cx: &Context, brain: &mut dyn Brain) -> Result<Found, Option<Str
     if let Some(m) = why.as_ref().filter(|_| !t.contains('=')) {
         return Err(Some(m.clone()));
     }
+    if let Some(m) = wording::no_formula(t) {
+        return Err(Some(m));
+    }
     let r = match school::functions(t) {
         Some(e) => adapt::expression(&e, brain),
         None => adapt::engine(t, brain),

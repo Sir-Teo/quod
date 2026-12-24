@@ -13,7 +13,10 @@ cd "$(dirname "$0")/.."
 mkdir -p target
 # test-times: how long each test program took, so that the longest begin first
 for d in debug quick test-times; do
-    [ ! -e "$from/target/$d" ] || cp -a "$from/target/$d" "target/$d"
+    # Not Cargo's incremental state, which nothing here uses, nor the linked test programs: they are most of the size,
+    # and the few that are wanted are linked again in seconds
+    [ ! -e "$from/target/$d" ] || (cd "$from/target" && find "$d" -path "$d/incremental" -prune -o \
+        -type f -path "$d/deps/*" ! -name '*.*' -prune -o -type f -print0 | tar -cf - --null -T -) | tar -C target -xpf -
 done
 git ls-files -z --cached --others --exclude-standard | while IFS= read -r -d '' f; do
     if cmp -s "$from/$f" "$f"; then touch -r "$from/$f" "$f"; else touch "$f"; fi

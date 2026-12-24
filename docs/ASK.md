@@ -29,12 +29,13 @@ In the browser, `quod-wasm` has these functions. The input of the first three is
 | `quod_ask()` | the page |
 | `quod_answer()` | the answer of a session, for a cell of the notebook. Definitions stay. For a question in words it has the headline of the page, its notes and sources, its `formula` in MathML if the headline is one, and `cards`: the other cards of the page, each with its plain `text` as well |
 | `quod_names()` | the functions of the areas, `[[name, how it is called, what it does], ...]`, for the suggestions of the notebook |
+| `quod_lend()` | takes a file that calculations may read, until the page is closed: its name, a new line and its bytes; a name alone takes it back. Nothing is returned |
 | `quod_ask_reading()` | `{"reading": ...}`: how the text would be read, for showing it while somebody types; null where it is not understood or would take long to settle |
 | `quod_ask_next(millions)` | `{"card": ..., "more": true}` until `card` is null |
 | `quod_plot(svg)` | a picture drawn again: `{"scene": ...}`, or `{"svg": "..."}` if `svg` is 1, or `{"error": "..."}`. The input is the window `x0 x1 y0 y1` with the width and height in pixels, or only the size, ` draft` behind them for fewer points, then a new line and the `source` of the scene |
 | `quod_pull()` | the call behind a drawing computed again after one of its handles was moved: `{"card": ..., "reading": "...", "query": "...", "call": "..."}` or `{"error": "..."}`. `query` asks for the page about it, `call` draws it. The input is `number x y` with the place in the units of the picture, or `number value 0` for a slider, and ` draft` behind it while something is moving: then `"draft": true` is in the reply, the picture may be coarser, and it has to be asked for again without the word before anybody keeps it. It ends with a new line and the `source` of the card |
 
-`web/worker.js` wraps them. The page compiles `core.wasm` and sends it with `{wasm: module}`, so that a stopped worker is replaced at once; when `rest.wasm`, the other half of the engine, has arrived, it sends that with `{rest: module}`. If a question needs the rest earlier, the worker breaks off with `{id, wait: true}`, and the page asks the question again, from the beginning, when the rest is there. Then the page posts `{id, kind, ...}`:
+`web/worker.js` wraps them. The page compiles `core.wasm` and sends it with `{wasm: module}`, so that a stopped worker is replaced at once; when `rest.wasm`, the other half of the engine, has arrived, it sends that with `{rest: module}`. If a question needs the rest earlier, the worker breaks off with `{id, wait: true}`, and the page asks the question again, from the beginning, when the rest is there. A table that few questions need is fetched by the worker itself in the middle of the answer (`quod_pack`, which the module imports as it does its clock); without a connection the reply is an `error` that says so. A file that somebody opens in the page goes to the worker as `{kind: 'lend', name, bytes}`, and without `bytes` it is taken back. Then the page posts `{id, kind, ...}`:
 
 - `ask` with `text`, `today`, `locale`: replies `{id, out, ms}`, then `{id, card, more}` for every card and `{id, done: true}` at the end. If `out.more` is false, nothing follows. Definitions of earlier questions are forgotten, so the same address gives the same page. A new question stops the cards of the old one.
 - `reading` with the same fields: replies `{id, reading, formula}`.
@@ -129,6 +130,8 @@ A **piece** is `{"text"}`, or `{"text", "mathml", "tex"}` for a formula. A **lin
 ## Tests
 
 `tests/ask/*.tsv` holds the questions with their true answers; `crates/quod-ask/tests/corpus.rs` explains the rules. The truths are written by `scripts/ask/corpus.py`, which computes them with SymPy and mpmath. The trust gate in `tests/trust` is asked in the same way; `tests/ask/trust-differences.tsv` lists every question where a page says something else than the evaluator, with the reason.
+
+`tests/ask/bare.tsv` holds bare words, abbreviations and half sentences ("csv", "after 5", "how much"), and what may be said about each: mostly nothing. A word that is no formula is not multiplied letter by letter.
 
 `tests/ask/everyday.tsv` has a form of its own, which its first lines explain. It is no test that has to pass but a yardstick: `quod-all everyday` counts how many of its questions are answered right, refused, not understood and answered wrongly.
 

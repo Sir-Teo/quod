@@ -8,7 +8,7 @@ use std::sync::OnceLock;
 /// Normalised name to the thing, built once.
 fn country_index() -> &'static HashMap<String, &'static Country> {
     static I: OnceLock<HashMap<String, &'static Country>> = OnceLock::new();
-    I.get_or_init(|| countries().iter().flat_map(|c| c.names.iter().map(move |n| (norm(n), c)).chain([(c.iso3.to_lowercase(), c)])).collect())
+    I.get_or_init(|| countries().iter().flat_map(|c| c.names.iter().map(move |n| (norm(n), c)).chain([(c.iso3.to_lowercase(), c)].into_iter().filter(|c| c.0 != "vat"))).collect())
 }
 
 pub(crate) fn constant_index() -> &'static HashMap<String, &'static Constant> {

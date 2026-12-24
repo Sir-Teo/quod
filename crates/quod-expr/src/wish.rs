@@ -6,8 +6,12 @@
 #[non_exhaustive]
 pub enum Wish<'a> {
     Read(&'a str),
-    /// The whole file, in place of what was there.
+    /// A new file with these bytes. If there is one of this name already, it stays as it is and the wish is refused.
     Write(&'a str, &'a [u8]),
+    /// The whole file, in place of what was there: only where a person has said so.
+    Replace(&'a str, &'a [u8]),
+    /// These bytes behind what is there; without a file it is a new one.
+    Append(&'a str, &'a [u8]),
     /// What is in this folder.
     List(&'a str),
     Remove(&'a str),
@@ -35,11 +39,19 @@ impl Wish<'_> {
     pub const MOST: u64 = 1 << 28;
     /// The file, folder or address that it is about.
     pub fn name(&self) -> &str {
-        match self { Wish::Read(n) | Wish::Write(n, _) | Wish::List(n) | Wish::Remove(n) | Wish::Folder(n) | Wish::Fetch(n) => n }
+        match self { Wish::Read(n) | Wish::Write(n, _) | Wish::Replace(n, _) | Wish::Append(n, _) | Wish::List(n) | Wish::Remove(n) | Wish::Folder(n) | Wish::Fetch(n) => n }
     }
     /// Does it leave something changed behind?
     pub fn changes(&self) -> bool {
-        matches!(self, Wish::Write(..) | Wish::Remove(_) | Wish::Folder(_))
+        !matches!(self, Wish::Read(_) | Wish::List(_) | Wish::Fetch(_))
+    }
+    /// What it brings along.
+    pub fn bytes(&self) -> &[u8] {
+        match self { Wish::Write(_, b) | Wish::Replace(_, b) | Wish::Append(_, b) => b, _ => &[] }
+    }
+    /// The sentence for a person where a new file has the name of an old one.
+    pub fn taken(&self) -> String {
+        format!("There is something with the name {} already, and nothing is written over it unasked. Take another name, or add OverwriteTarget -> True", self.name())
     }
     /// The sentence for a person when it is not granted.
     pub fn refused(&self, why: &str) -> String {
@@ -52,6 +64,8 @@ impl std::fmt::Display for Wish<'_> {
         match self {
             Wish::Read(_) => write!(f, "read the file {n}"),
             Wish::Write(..) => write!(f, "write the file {n}"),
+            Wish::Replace(..) => write!(f, "write over the file {n}"),
+            Wish::Append(..) => write!(f, "add to the file {n}"),
             Wish::List(_) if n.is_empty() => write!(f, "look into the present folder"),
             Wish::List(_) => write!(f, "look into the folder {n}"),
             Wish::Remove(_) => write!(f, "delete {n}"),

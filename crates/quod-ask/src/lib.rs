@@ -51,7 +51,7 @@ pub use hand::request;
 pub use page::*;
 pub use plainly::{others, turned};
 pub use suggest::{close, EXAMPLES};
-pub use words::{known, nearest, respell};
+pub use words::{doubtful, known, nearest, respell};
 
 use cards::Task;
 use std::collections::VecDeque;

@@ -1,7 +1,9 @@
-//! What a calculation at the terminal may read and write. Files below the present folder are open, as they are to any program
-//! somebody starts there; others only with `--allow-read` and `--allow-write`. The network is closed.
+//! What a calculation at the terminal may read and write. Files below the present folder can be read, others only with
+//! `--allow-read`. Nothing is written, renamed or deleted anywhere without `--allow-write`: whoever tries out a line that
+//! somebody sent should lose nothing by it. The network is closed.
 use quod_expr::{Got, Named, Wish};
-use std::io::{ErrorKind, Read};
+use std::fs::File;
+use std::io::{ErrorKind, Read, Write};
 use std::path::{Component, Path, PathBuf};
 
 #[derive(Default)]
@@ -21,7 +23,7 @@ impl Rights {
         let look: Vec<PathBuf> = [Some(here), script].into_iter().flatten().collect();
         let more = |v: &[String]| v.iter().map(|p| real(Path::new(p))).collect::<Result<Vec<_>, _>>();
         // Of a present folder that is gone nothing is open
-        let mut r = Rights { read: look.iter().filter_map(|p| real(p).ok()).collect(), write: real(&look[0]).into_iter().collect(), look };
+        let mut r = Rights { read: look.iter().filter_map(|p| real(p).ok()).collect(), write: vec![], look };
         r.read.extend(more(read)?);
         r.write.extend(more(write)?);
         Ok(r)
@@ -30,7 +32,7 @@ impl Rights {
     fn place(&self, w: &Wish, path: &Path) -> Result<PathBuf, String> {
         let real = match std::fs::canonicalize(path) {
             Ok(p) => p,
-            Err(e) if e.kind() == ErrorKind::NotFound && matches!(w, Wish::Write(..) | Wish::Folder(_)) => {
+            Err(e) if e.kind() == ErrorKind::NotFound && w.changes() && !matches!(w, Wish::Remove(_)) => {
                 // A link that leads nowhere would be followed when the file is made
                 let link = std::fs::symlink_metadata(path).is_ok();
                 let folder = path.parent().map(|p| if p.as_os_str().is_empty() { Path::new(".") } else { p }).filter(|_| !link).and_then(|p| std::fs::canonicalize(p).ok());
@@ -44,9 +46,13 @@ impl Rights {
         let open = if w.changes() { &self.write } else { &self.read };
         // The folder that is open is not to be removed itself
         let inside = |f: &PathBuf| real.starts_with(f) && !(matches!(w, Wish::Remove(_)) && real == *f && real.is_dir());
-        if open.iter().any(inside) { Ok(real) } else { Err(w.refused(&format!("which lies outside of the folder you are in. {} allows it", if w.changes() { "--allow-write <folder>" } else { "--allow-read <folder>" }))) }
+        if open.iter().any(inside) { Ok(real) } else { Err(w.refused(if w.changes() { "which lies outside of the folders that it may write to. --allow-write <folder> opens another" } else { "which lies outside of the folder you are in. --allow-read <folder> allows it" })) }
     }
     pub fn reach(&self, w: &Wish) -> Result<Got, String> {
+        // Before anything else, so that nobody learns by trying to write which files there are
+        if w.changes() && self.write.is_empty() {
+            return Err(w.refused("and it changes no file without your leave. Start Quod with --allow-write <folder> to give it, or with --allow-write . for the folder you are in"));
+        }
         if let Wish::Fetch(_) = w {
             return Err(w.refused("and it has no access to the network"));
         }
@@ -62,10 +68,16 @@ impl Rights {
                     return Err(format!("{} is no file", w.name()));
                 }
                 let mut b = vec![];
-                std::fs::File::open(&at).map_err(|e| said(w, &e))?.take(Wish::MOST + 1).read_to_end(&mut b).map_err(|e| said(w, &e))?;
+                File::open(&at).map_err(|e| said(w, &e))?.take(Wish::MOST + 1).read_to_end(&mut b).map_err(|e| said(w, &e))?;
                 Ok(Got::Bytes(b))
             }
-            Wish::Write(_, b) => done(std::fs::write(&at, b)),
+            // The system itself sees to it that nothing is there, also if it has come in the meantime
+            Wish::Write(_, b) => match File::options().write(true).create_new(true).open(&at) {
+                Err(e) if e.kind() == ErrorKind::AlreadyExists => Err(w.taken()),
+                f => done(f.and_then(|mut f| f.write_all(b))),
+            },
+            Wish::Replace(_, b) => done(std::fs::write(&at, b)),
+            Wish::Append(_, b) => done(File::options().append(true).create(true).open(&at).and_then(|mut f| f.write_all(b))),
             Wish::Remove(_) => done(if at.is_dir() { std::fs::remove_dir(&at) } else { std::fs::remove_file(&at) }),
             Wish::Folder(_) => done(if at.is_dir() { Ok(()) } else { std::fs::create_dir(&at) }),
             Wish::List(_) => {
@@ -99,7 +111,13 @@ mod tests {
         let text = |p: &Path| p.to_str().unwrap().to_string();
         let r = Rights::new(None, &[], &[text(&own)]).unwrap();
         let put = |p: PathBuf| r.reach(&Wish::Write(&text(&p), b"1"));
-        assert!(put(own.join("a")).is_ok() && r.reach(&Wish::Folder(&text(&own.join("f")))).is_ok() && put(own.join("f/b")).is_ok());
+        assert!(put(own.join("a")).is_ok(), "a new file");
+        // An old one stays as it is until somebody says that it may go
+        let a = text(&own.join("a"));
+        assert!(r.reach(&Wish::Write(&a, b"2")).unwrap_err().contains("already") && std::fs::read(&a).unwrap() == b"1");
+        assert!(r.reach(&Wish::Append(&a, b"2")).is_ok() && std::fs::read(&a).unwrap() == b"12");
+        assert!(r.reach(&Wish::Replace(&a, b"3")).is_ok() && std::fs::read(&a).unwrap() == b"3");
+        assert!(r.reach(&Wish::Folder(&text(&own.join("f")))).is_ok() && put(own.join("f/b")).is_ok());
         for p in [other.join("a"), own.join("../other/a"), own.join("f/../../other/a"), top.join("a")] {
             assert!(put(p.clone()).unwrap_err().contains("--allow-write"), "{}", p.display());
         }
@@ -120,6 +138,21 @@ mod tests {
         // Leave to write is no leave to read
         assert!(r.reach(&Wish::Read(&text(&own.join("f/b")))).unwrap_err().contains("--allow-read"));
         assert!(r.reach(&Wish::Fetch("https://example.org")).unwrap_err().contains("no access to the network"));
+        std::fs::remove_dir_all(&top).unwrap();
+    }
+    /// Without leave nothing is changed, also not in the present folder and beside a script, and the sentence says how to give it.
+    #[test]
+    fn nothing_is_changed_without_leave() {
+        let top = std::env::temp_dir().join(format!("quod-leave-{}", std::process::id()));
+        std::fs::create_dir_all(&top).unwrap();
+        std::fs::write(top.join("a"), "1").unwrap();
+        let a = top.join("a").to_str().unwrap().to_string();
+        let r = Rights::new(Some(top.clone()), std::slice::from_ref(&a), &[]).unwrap();
+        for w in [Wish::Write("quod-new", b"2"), Wish::Write(&a, b"2"), Wish::Replace(&a, b"2"), Wish::Append(&a, b"2"), Wish::Remove(&a), Wish::Folder("quod-new")] {
+            let m = r.reach(&w).unwrap_err();
+            assert!(m.contains("without your leave") && m.contains("--allow-write"), "{m}");
+        }
+        assert!(std::fs::read(&a).unwrap() == b"1" && !Path::new("quod-new").exists() && matches!(r.reach(&Wish::Read(&a)), Ok(Got::Bytes(_))));
         std::fs::remove_dir_all(&top).unwrap();
     }
 }

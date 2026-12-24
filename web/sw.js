@@ -1,4 +1,5 @@
-// Keeps the last copy of every page and of the engine, so that Quod opens without a connection after the first visit.
+// Keeps the last copy of every page, of the engine and of the tables that were used, so that Quod opens without a connection
+// after the first visit.
 // With a connection the server's copy always wins, so nobody is left with an old engine.
 'use strict';
 const KEEP = 'quod', PATIENCE = 4000;
@@ -11,9 +12,23 @@ addEventListener('install', e => e.waitUntil((async () => {
   await skipWaiting();
 })()));
 addEventListener('activate', e => e.waitUntil(clients.claim()));
+/** A pack is called by its content, so the copy that is here is right, and nobody waits for the server. Of each only the
+    newest is kept. */
+async function pack(r) {
+  const c = await caches.open(KEEP), old = await c.match(r);
+  if (old) return old;
+  const a = await fetch(r);
+  if (a.ok) {
+    const what = u => u.replace(/-[0-9a-f]{16}\.pack$/, '');
+    for (const k of await c.keys()) if (k.url.endsWith('.pack') && what(k.url) === what(r.url)) await c.delete(k);
+    await c.put(r, a.clone());
+  }
+  return a;
+}
 addEventListener('fetch', e => {
   const r = e.request;
   if (r.method !== 'GET' || !r.url.startsWith(registration.scope)) return;
+  if (r.url.endsWith('.pack')) { e.respondWith(pack(r)); return; }
   const got = fetch(r, { cache: 'no-cache' });
   e.waitUntil(got.then(async a => { const copy = a.ok && a.clone(); if (copy) await (await caches.open(KEEP)).put(r, copy); }).catch(() => {}));
   e.respondWith((async () => {

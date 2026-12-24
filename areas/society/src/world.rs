@@ -1,6 +1,6 @@
 //! Figures of countries: the texts of `tools/build.py`, taken apart when somebody asks for it.
 use quod_area::draw::Picture;
-use quod_area::{fold, unit, Cx, No, Out, Say, R};
+use quod_area::{fold, pack, unit, Cx, Pack, No, Out, Say, R};
 use quod_expr::{Expr, Source};
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
@@ -52,15 +52,14 @@ fn names() -> &'static (Vec<Country>, Vec<Series>) {
         (c, s)
     })
 }
-/// The figures themselves, which only an answer needs: not inlined, so that the page can fetch them later than the names
-/// (crates/quod-split).
-#[inline(never)]
+/// The figures themselves, which only an answer needs. The page fetches them then; the names are always there.
+static FIGURES: Pack = pack!("figures.txt");
 fn figures() -> &'static [Vec<Row>] {
     static ALL: OnceLock<Vec<Vec<Row>>> = OnceLock::new();
     ALL.get_or_init(|| {
         let at: HashMap<&str, usize> = countries().iter().enumerate().map(|(i, c)| (c.code, i)).collect();
         let row = |l: &'static str| { let mut p = l.split(' '); Some((*at.get(p.next()?)?, p.next()?.parse().ok()?, p.next()?)) };
-        include_str!("figures.txt").split('#').skip(1).map(|b| b.lines().filter_map(row).collect()).collect()
+        FIGURES.text().split('#').skip(1).map(|b| b.lines().filter_map(row).collect()).collect()
     })
 }
 pub fn series() -> &'static [Series] {
