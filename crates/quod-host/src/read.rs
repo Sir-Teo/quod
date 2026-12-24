@@ -94,6 +94,8 @@ const FRAMES: &[&str] = &["what is", "what's", "whats", "what are", "how much is
 const SMALL: &[&str] = &["the", "a", "an", "der", "die", "das"];
 /// Between the numbers of a formula question.
 const LINKS: &[&str] = &["of", "with", "at", "is", "and", "for", "has", "having", "that", "=", ",", "in", "to", "by", "when", "if", "its", "from", "on", "are"];
+/// "circle area 50 find the radius": words that ask for what stands behind them.
+const ASKS: &[&str] = &["find", "what", "calculate", "determine"];
 /// Shown as not used.
 const THINGS: &[&str] = &["ball", "car", "object", "body", "stone", "block", "moving", "travelling", "lifted", "falling", "weight"];
 /// The language of a reading that was typed as a call.
@@ -707,7 +709,8 @@ impl Reader {
         let system = matches!(form.does, Does::System(_));
         let kind = |k: usize| &self.table.kinds[l.letters[k].kind];
         let at = |i: usize, w: &[String]| w.iter().enumerate().all(|(d, x)| t.tok.get(i + d).is_some_and(|y| y.0 == *x || d + 1 == w.len() && y.0.strip_suffix('s') == Some(x)));
-        let bare = |i: usize| t.tok.get(i).and_then(|w| unit::exact(&t.raw[w.1..w.2]));
+        // A number, or as many times pi
+        let bare = |i: usize| t.tok.get(i).and_then(|w| unit::exact(&t.raw[w.1..w.2])).map(|v| if t.tok.get(i + 1).is_some_and(|n| matches!(&*n.0, "pi" | "π")) { (2, Expr::call("Times", vec![v, Expr::sym("Pi")])) } else { (1, v) });
         // A number with its unit, which may be several words: 60 miles per hour
         let read = |i: usize, unit: &str| (1..5).rev().find_map(|n| t.tok.get(i + n - 1).and_then(|e| unit::read_as(&t.raw[t.tok[i].1..e.2], unit).or_else(|| unit::read(&t.raw[t.tok[i].1..e.2]))).map(|q| (n, q)));
         let pure = |k: usize| self.table.pure(l.letters[k].kind);
@@ -717,7 +720,7 @@ impl Reader {
             (self.table.fit(&q, l.letters[k].kind) == Fit::Yes).then_some((n, q))
         });
         // The longest: behind "bmi" stands 180 cm and not 180. Of two, that of the kind: 75 % is 3/4
-        let value = |i: usize, near: Option<usize>| [bare(i).map(|v| (1, v)), read(i, near.map_or("", |k| kind(k).def.unit)), near.filter(|k| pure(*k)).and_then(|k| own(i, k))].into_iter().flatten().max_by_key(|x| x.0);
+        let value = |i: usize, near: Option<usize>| [bare(i), read(i, near.map_or("", |k| kind(k).def.unit)), near.filter(|k| pure(*k)).and_then(|k| own(i, k))].into_iter().flatten().max_by_key(|x| x.0);
         let (mut i, mut words, mut unused, mut there) = (0, 0, vec![], false);
         let mut asked: Vec<Vec<usize>> = vec![];
         // The letters that the last name can mean, and whether a number has followed
@@ -762,7 +765,7 @@ impl Reader {
             let free = |v: &[usize]| v.iter().copied().find(|k| !given.iter().any(|g| g.0 == Some(*k)));
             let near = last.as_ref().and_then(|x| free(&x.0));
             if let Some((n, q)) = value(i, near) {
-                let near = near.filter(|k| q.is_number() || self.table.fit(&q, l.letters[*k].kind) == Fit::Yes);
+                let near = near.filter(|k| q.is_number() || q.contains(&Expr::sym("Pi")) || self.table.fit(&q, l.letters[*k].kind) == Fit::Yes);
                 if let (Some(_), Some(x)) = (near, last.as_mut()) {
                     x.1 = true;
                 }
@@ -777,6 +780,8 @@ impl Reader {
             }
             if THINGS.contains(&w.0.as_str()) {
                 unused.push(w.0.clone());
+            } else if ASKS.contains(&w.0.as_str()) {
+                asked.extend(last.take().filter(|x| !x.1).map(|x| x.0));
             } else if !SMALL.contains(&w.0.as_str()) && !LINKS.contains(&w.0.as_str()) {
                 return None;
             }
