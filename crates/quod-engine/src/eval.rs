@@ -897,6 +897,11 @@ impl<'h> Engine<'h> {
                 }
                 some(Expr::list(vec![Expr::call("Rule", vec![x.clone(), Expr::real(t)])]))
             }
+            ("DSolve", [e, y, x]) if y.is_list() => {
+                let names: Vec<Expr> = y.args().iter().map(|y| if let Node::Fn(h, _) = y.node() { h.clone() } else { y.clone() }).collect();
+                let r = e.args_of("List").and_then(|l| ode::system(l, &names, x));
+                Ok(r.map(|r| Expr::list(vec![Expr::list(y.args().iter().zip(r).map(|(y, v)| Expr::call("Rule", vec![if y.is_atom() { Expr::apply(y.clone(), vec![x.clone()]) } else { y.clone() }, v])).collect())])))
+            }
             ("DSolve", [e, y, x]) => {
                 let (y0, applied) = match y.node() {
                     Node::Fn(h, _) => (h.clone(), y.clone()),

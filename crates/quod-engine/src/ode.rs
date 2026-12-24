@@ -490,6 +490,68 @@ pub fn with_conditions(l: &[Expr], y: &Expr, x: &Expr) -> Option<Ode> {
     ode.solutions = keep;
     Some(ode)
 }
+/// Two equations of the first order for two functions, linear with numbers as coefficients: the exponential of the matrix
+/// times the values at `x0`, which are the constants unless they are given.
+pub fn system(l: &[Expr], ys: &[Expr], x: &Expr) -> Option<Vec<Expr>> {
+    let [y, z] = ys else { return None };
+    let at = |y: &Expr, p: &Expr| Expr::apply(y.clone(), vec![p.clone()]);
+    let slope = |y: &Expr| Expr::apply(Expr::apply(Expr::call("Derivative", vec![i(1)]), vec![y.clone()]), vec![x.clone()]);
+    let (eqs, conds): (Vec<&Expr>, Vec<&Expr>) = l.iter().partition(|e| e.contains(x));
+    let names = [slope(y), slope(z), at(y, x), at(z, x)];
+    let own: Vec<Expr> = (0..4).map(|k| Expr::sym(&format!("\u{1}y{k}"))).collect();
+    let mut rows = vec![];
+    for q in &eqs {
+        let [a, b] = q.args_of("Equal")? else { return None };
+        let mut g = names.iter().zip(&own).fold(sub(a, b), |g, (n, v)| g.subst_raw(n, v));
+        let mut row = vec![];
+        for v in &own {
+            let (a, b) = if g.contains(v) { crate::simplify::linear(&g, v)? } else { (i(0), g.clone()) };
+            a.as_rat()?;
+            row.push(a);
+            g = b;
+        }
+        if !expand(&g).is_int(0) { return None }
+        rows.push(row);
+    }
+    let [p, q] = &rows[..] else { return None };
+    let left = crate::discrete::inverse(&vec![p[..2].to_vec(), q[..2].to_vec()])?;
+    let minus = |v: &[Expr]| v.iter().map(neg).collect::<Vec<_>>();
+    let m = crate::discrete::dot(&left, &vec![minus(&p[2..]), minus(&q[2..])])?;
+    let (from, start) = match &conds[..] {
+        [] => (i(0), [constant(1), constant(2)]),
+        [c, d] => {
+            let read = |c: &Expr| c.args_of("Equal").and_then(|q| Some((q[0].head().clone(), q[0].args().first()?.clone(), q[1].clone())));
+            let (c, d) = (read(c)?, read(d)?);
+            let (c, d) = if c.0 == *y { (c, d) } else { (d, c) };
+            if c.0 != *y || d.0 != *z || c.1 != d.1 { return None }
+            (c.1, [c.2, d.2])
+        }
+        _ => return None,
+    };
+    let t = sub(x, &from);
+    let half = div(&add(&m[0][0], &m[1][1]), &i(2));
+    // With h = tr/2 and n = m - h, n.n is the number d, so E^(n t) is Cosh[s t] + n Sinh[s t]/s for s = Sqrt[d]
+    let n = vec![vec![sub(&m[0][0], &half), m[0][1].clone()], vec![m[1][0].clone(), sub(&m[1][1], &half)]];
+    let d = add(&mul(&n[0][0], &n[0][0]), &mul(&n[0][1], &n[1][0]));
+    let sign = d.as_rat()?;
+    let root = canon(&Expr::call("Sqrt", vec![if sign.is_neg() { neg(&d) } else { d.clone() }]));
+    let st = mul(&root, &t);
+    let e = |by: &Expr| canon(&Expr::call("Exp", vec![expand(&mul(by, &t))]));
+    (0..2).map(|k| {
+        let along = add(&mul(&n[k][0], &start[0]), &mul(&n[k][1], &start[1]));
+        let v = if sign.is_zero() {
+            mul(&e(&half), &add(&start[k], &mul(&t, &along)))
+        } else if sign.is_neg() {
+            let wave = |h: &str| Expr::call(h, vec![st.clone()]);
+            mul(&e(&half), &add(&mul(&start[k], &wave("Cos")), &mul(&div(&along, &root), &wave("Sin"))))
+        } else {
+            // Each of the two exponentials with its half
+            let part = |s: &Expr| mul(&e(&add(&half, s)), &expand(&div(&add(&start[k], &div(&along, s)), &i(2))));
+            add(&part(&root), &part(&neg(&root)))
+        };
+        Some(canon(&v))
+    }).collect()
+}
 /// The points at which y or a derivative is prescribed.
 fn points(conds: &[&Expr], y: &Expr) -> Vec<Expr> {
     let mut v = vec![];

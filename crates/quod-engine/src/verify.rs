@@ -236,6 +236,7 @@ pub fn verify(q: &Question, r: &Expr, out: &mut Answer) -> Verdict {
             Some([k, lo, hi]) => sum(f0, k, lo, hi, r, out),
             _ => no_check(),
         },
+        ("DSolve", [e, y, x]) if y.is_list() => several(e, y, x, r),
         ("DSolve", [e, y, x]) => differential(&first, e, y, x, r, out),
         ("TangentLine", [f0, x, p]) => {
             let Some([_, l]) = r.args_of("Equal") else { return no_check() };
@@ -247,6 +248,7 @@ pub fn verify(q: &Question, r: &Expr, out: &mut Answer) -> Verdict {
                 None => Verdict::unverified("Built from the value and the derivative at the point"),
             }
         }
+        ("Eigenvectors" | "Eigensystem", [m]) => eigenvectors(m, r, h == "Eigensystem"),
         ("Det" | "Inverse" | "LinearSolve" | "Eigenvalues" | "Dot", _) => matrices(h, a, r),
         ("FactorInteger", [n]) => {
             let pairs: Option<Vec<(Int, u32)>> = r.args().iter().map(|t| match t.args() {
@@ -764,6 +766,37 @@ fn differential(typed: &Expr, e: &Expr, y: &Expr, x: &Expr, r: &Expr, out: &mut 
     }
 }
 
+/// A system of equations: the solution is put into each of them.
+fn several(e: &Expr, ys: &Expr, x: &Expr, r: &Expr) -> Verdict {
+    let [s] = r.args() else { return no_luck() };
+    let name = |y: &Expr| if let Node::Fn(h, _) = y.node() { h.clone() } else { y.clone() };
+    let zero = |q: &Expr| {
+        let g = ys.args().iter().zip(s.args()).try_fold(difference(q), |g, (y, s)| plug(&g, &name(y), x, s.args().get(1)?))?;
+        check::zero(&g).or_else(|| check::zero(&canon(&g)))
+    };
+    if s.len() != ys.len() || !conj(e).iter().all(|q| zero(q).is_some()) { return no_luck() }
+    Verdict::checked("The solution satisfies each equation and each condition exactly, and that is proved. The method used finds every solution, but the checker did not confirm that there are no others")
+}
+/// m . v = l v for each vector and its eigenvalue, and all vectors are independent.
+fn eigenvectors(m: &Expr, r: &Expr, both: bool) -> Verdict {
+    let Some(m) = discrete::matrix(m) else { return no_check() };
+    let (l, v) = match r.args() {
+        [l, v] if both => (l.args().to_vec(), discrete::matrix(v)),
+        _ if both => return no_luck(),
+        _ => (discrete::eigenvalues(&m).map_or(vec![], |l| l.0), discrete::matrix(r)),
+    };
+    // Equal eigenvalues stand together, once their vectors are worked out
+    let mut order: Vec<&Expr> = vec![];
+    l.iter().for_each(|x| if !order.contains(&x) { order.extend(l.iter().filter(|y| *y == x)) });
+    let Some(v) = v.filter(|v| v.len() == m.len() && order.len() == m.len()) else { return no_luck() };
+    let stretched = |v: &[Expr], l: &Expr| check::linear_solution(&m, v, &v.iter().map(|x| canon(&mul(l, x))).collect::<Vec<_>>()).is_some();
+    let at: Vec<_> = Expr::list(m.concat()).variables().into_iter().enumerate().map(|(k, x)| (x, numeric::c(0.7319 + 1.1713 * k as f64, 0.0))).collect();
+    let apart = discrete::det(&v).and_then(|d| numeric::eval(&d, &at)).is_some_and(|d| d.re.hypot(d.im) > 1e-9);
+    if apart && v.iter().zip(order).all(|(v, l)| stretched(v, l)) {
+        return Verdict::checked("The matrix times each vector is exactly the vector times its eigenvalue, and the vectors are independent");
+    }
+    no_luck()
+}
 fn matrices(h: &str, a: &[Expr], r: &Expr) -> Verdict {
     let m = |k: usize| a.get(k).and_then(discrete::matrix);
     let found = match h {

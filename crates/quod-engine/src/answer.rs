@@ -158,7 +158,7 @@ pub fn no_answer(h: &str) -> String {
         "Integrate" => "No closed form was found. That is not a proof that none exists.",
         "Limit" => "This limit could not be determined.",
         "Solve" => "No solution method applied. The equation may be too hard, or it may hold on whole intervals rather than at single values.",
-        "DSolve" => "No method applied. Linear equations with constant coefficients, first-order linear equations and separable equations are supported.",
+        "DSolve" => "No method applied. Linear equations with constant coefficients, first-order linear equations, separable equations, and two linear equations of the first order for two functions are supported.",
         "Sum" => "No closed form was found for this sum.",
         "Reduce" => "This inequality is outside what can be solved so far.",
         _ => "This stayed unevaluated: the function is unknown or its arguments are not supported.",
