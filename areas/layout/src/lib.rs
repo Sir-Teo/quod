@@ -181,6 +181,11 @@ fn read_rows(t: &str) -> Option<Expr> {
     };
     Some(Expr::list(v)).filter(is_rows)
 }
+/// `tea, 3; coffee, 7`
+fn said_rows(e: &Expr) -> String {
+    let cell = |c: &Expr| c.as_str().map(String::from).or_else(|| number::commas(c).map(|t| t.replace(',', ""))).unwrap_or_else(|| c.to_string());
+    e.args().iter().map(|r| r.args().iter().map(cell).collect::<Vec<_>>().join(", ")).collect::<Vec<_>>().join("; ")
+}
 fn is_rows(e: &Expr) -> bool {
     let n = e.args_of("List").and_then(|l| l.first()?.args_of("List")).map_or(0, <[Expr]>::len);
     n > 0 && e.len() > 1 && e.args().iter().all(|r| r.args_of("List").is_some_and(|r| r.len() == n))
@@ -236,7 +241,7 @@ pub const AREA: Area = Area::new("layout", "How things are shown", &[
     layout!("PaddedForm", "a number with room for so many digits, so that a column of them lines up", number, "PaddedForm[2.5, {6, 2}]"),
     layout!("AccountingForm", "a number with brackets around it if it is below 0", number, "AccountingForm[-1234.5]"),
     // ---------- in words ----------
-    Entry::kind("TableRows", "rows of a table, all of one length", is_rows).read(read_rows)
+    Entry::kind("TableRows", "rows of a table, all of one length", is_rows).read(read_rows).said(said_rows)
         .samples(&[("{{1, 2}, {3, 4}}", "{{1, 2}, {3, 4}}"), ("tea 3, coffee 7", "{{\"tea\", 3}, {\"coffee\", 7}}"), ("1 2 3; 4 5 6", "{{1, 2, 3}, {4, 5, 6}}")]),
     Entry::run("ShownAsTable[rows: TableRows] -> TableForm", "rows as a table; a first row of words names the columns", Exact, as_table)
         .cite("the call that it gives is in the examples")
@@ -245,7 +250,7 @@ pub const AREA: Area = Area::new("layout", "How things are shown", &[
     Entry::means("ShownAsMatrix[rows: TableRows] -> MatrixForm", "rows between tall brackets", "MatrixForm[rows]")
         .ask(&["(show|write|display|print) {rows} as [a] matrix", "(show|write|display|print) {rows} in matrix form", "{rows} (as a matrix|in matrix form)", "matrix form of {rows}"]).examples(&[("{{1, 2}, {3, 4}} in matrix form", "MatrixForm[{{1, 2}, {3, 4}}]")]),
     Entry::run("DigitGroups[x: Number] -> Text", "all digits of a number in groups of three, with commas between", Exact, commas).cite(PY)
-        .ask(&["{x} with commas", "{x} with (thousand|thousands|) (comma|separators|separator)", "{x} with (thousand|thousands) commas", "(write|show|format|print|put|give) {x} with (thousand|thousands|) (commas|comma|separators|separator)", "(add|put) [the] commas (to|in|into) {x}", "{x} in groups of (three|3) [digits]", "{x} (comma separated|separated by commas|with digit grouping)"])
+        .ask(&["{x} with commas", "[the] number {x} with commas", "{x} with (thousand|thousands|) (comma|separators|separator)", "{x} with (thousand|thousands) commas", "(write|show|format|print|put|give) {x} with (thousand|thousands|) (commas|comma|separators|separator)", "(add|put) [the] commas (to|in|into) {x}", "{x} in groups of (three|3) [digits]", "{x} (comma separated|separated by commas|with digit grouping)"])
         .examples(&[("1234567 with commas", "\"1,234,567\""), ("write 1234567.891 with commas", "\"1,234,567.891\""), ("add commas to 1000", "\"1,000\""), ("-9876543210 with thousands separators", "\"-9,876,543,210\""), ("DigitGroups[999]", "\"999\""), ("DigitGroups[1/3]", "refused no decimal that ends")]),
     Entry::run("LeadingZeros[n: Integer, digits: Integer] -> Text", "a whole number with zeros in front, so that it has so many digits", Exact, zeros).cite(PY)
         .ask(&["{n} with leading zeros to {digits} digits", "{n} (as|with|in) {digits} digits with leading zeros", "pad {n} (to|with zeros to) {digits} digits", "{n} padded to {digits} digits", "{n} padded with zeros to {digits} digits"])

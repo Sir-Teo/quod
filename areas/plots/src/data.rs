@@ -5,6 +5,12 @@ use quod_expr::Expr;
 /// The number in `900`, `40%`, `$900` or `3 kg`.
 fn amount(t: &str) -> Option<Expr> {
     let t = t.trim();
+    // Berlin 3.7 million
+    for (w, k) in [(" thousand", 1000), (" million", 1_000_000), (" billion", 1_000_000_000)] {
+        if let Some(n) = t.strip_suffix(w).and_then(unit::exact).and_then(|n| n.as_rat()) {
+            return Some(Expr::rat(&n * &k.into()));
+        }
+    }
     if let Some(p) = t.strip_suffix('%') {
         return Some(unit::quantity(unit::exact(p.trim())?, "%"));
     }
@@ -17,9 +23,12 @@ fn name(t: &str) -> Option<Expr> {
     let t = t.strip_prefix('"').and_then(|t| t.strip_suffix('"')).unwrap_or(t);
     let fits = !t.is_empty() && t.chars().count() <= 40 && t.split_whitespace().count() <= 5 && t.chars().all(|c| c.is_alphanumeric() || " -_&/'.()+".contains(c)) && (t.chars().any(char::is_alphabetic) || year(t));
     // "sin 3" and "x^2" are formulas, and "of 3" is no name
-    (fits && !SMALL.contains(&t.to_lowercase().as_str())).then(|| Expr::str(t))
+    // "food minus 400" is a sum in words, and "visualize 3, 5" has no name in it
+    let doing = t.to_lowercase().split(' ').any(|w| DOING.contains(&w));
+    (fits && !doing && !SMALL.contains(&t.to_lowercase().as_str())).then(|| Expr::str(t))
 }
 const SMALL: &[&str] = &["of", "for", "the", "with", "from", "to", "in", "on", "at", "by", "sin", "cos", "tan", "log", "ln", "exp", "sqrt", "between", "and", "is", "are"];
+const DOING: &[&str] = &["minus", "plus", "times", "over", "divided", "visualize", "visualise", "plot", "draw", "show", "make", "create", "compare", "graph", "chart", "display", "sketch", "want", "need", "versus", "vs"];
 fn year(t: &str) -> bool {
     t.len() == 4 && (t.starts_with("19") || t.starts_with("20")) && t.chars().all(|c| c.is_ascii_digit())
 }
@@ -203,12 +212,27 @@ pub fn read_points(t: &str) -> Option<Expr> {
     }
     Some(Expr::list(v)).filter(is_points)
 }
+fn short(e: &Expr) -> String {
+    e.as_rat().filter(|r| !r.is_int()).map_or_else(|| e.to_string(), |r| r.to_f64().to_string())
+}
+/// `(1, 2), (3, 4)`
+pub fn said_points(e: &Expr) -> String {
+    e.args().iter().map(|p| format!("({}, {})", short(&p.args()[0]), short(&p.args()[1]))).collect::<Vec<_>>().join(", ")
+}
+/// `1 2; 3 4`
+pub fn said_rows(e: &Expr) -> String {
+    e.args().iter().map(|r| r.args().iter().map(short).collect::<Vec<_>>().join(" ")).collect::<Vec<_>>().join("; ")
+}
 pub fn is_points(e: &Expr) -> bool {
     e.args_of("List").is_some_and(|l| !l.is_empty() && l.iter().all(|p| p.args_of("List").is_some_and(|p| p.len() == 2 && p.iter().all(Expr::is_number))))
 }
 pub fn scatter(cx: &mut Cx, a: &[Expr]) -> R {
     cx.spend(a[0].size() as u64)?;
     picture("ListPlot", a[0].clone(), looks(a, "PlotStyle"))
+}
+pub fn through(cx: &mut Cx, a: &[Expr]) -> R {
+    cx.spend(a[0].size() as u64)?;
+    picture("ListLinePlot", a[0].clone(), looks(a, "PlotStyle"))
 }
 pub fn heat(cx: &mut Cx, a: &[Expr]) -> R {
     cx.spend(a[0].size() as u64)?;
