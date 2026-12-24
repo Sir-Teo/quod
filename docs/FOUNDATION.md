@@ -14,7 +14,7 @@ Two marks are used throughout:
 | `quod-poly`: packed and dense polynomials, conversion | Built beside the old `Poly`, which the engine still uses. |
 | `quod-code`: compiled numerics | Built for machine numbers, intervals, balls, complex numbers and derivatives. Only the kernel and tests use it. |
 | `quod-kernel`: evaluation with conditions | Built: the language (definitions, patterns, scopes, control), lists and strings, matrices, arithmetic, algebra, simplification and assumptions, statistics, random numbers, contexts and packages, tests, 720 names in all. It answers every question: the command line, the web page, the notebook and the areas. |
-| `quod-bridge`: what the kernel does not have itself, from the old engine and the crates for special functions, integrals, sums, real algebra and machine numbers: 166 more names (calculus, vector fields, probability distributions, equations, transforms, recurrences, least values, statements about all numbers, differential equations, matrix decompositions, plots, units) | Built. The old engine is reached through it and in no other way, except for reading questions, drawing curves and laying out steps. |
+| `quod-bridge`: what the kernel does not have itself, from the old engine and the crates for special functions, integrals, sums, real algebra and machine numbers: 164 more names (calculus, vector fields, probability distributions, equations, transforms, recurrences, least values, statements about all numbers, differential equations, matrix decompositions, plots, units) | Built. The old engine is reached through it and in no other way, except for reading questions, drawing curves and laying out steps. |
 | Loop bytecode, the function library | Designed. See [work packages](#work-packages). |
 
 ## Crates
@@ -271,7 +271,7 @@ The folder `data/` holds 303 names. What to know before adding one:
 
 ### What the kernel does not do
 
-- There are 720 names: 260 of the language, 303 for data, 144 for arithmetic and algebra, 13 for assumptions. 130 of them have no rule and stand for themselves (`Rule`, `Blank`, ...). With the bridge there are 765; `Names[]` lists them, and `?name` says what one does. By themselves the packages of the kernel integrate polynomials only and cannot differentiate, take limits or solve equations; the [bridge](#the-bridge) does that.
+- There are 720 names: 260 of the language, 303 for data, 144 for arithmetic and algebra, 13 for assumptions. 130 of them have no rule and stand for themselves (`Rule`, `Blank`, ...). With the bridge there are 884; `Names[]` lists them, and `?name` says what one does. By themselves the packages of the kernel integrate polynomials only and cannot differentiate, take limits or solve equations; the [bridge](#the-bridge) does that.
 - `$Assumptions` can be set and cleared like a variable, but not inside `Block` and not with `AppendTo`; `Assuming` is there for that.
 - The attribute `Stub` is refused, because nothing would come of it; `Constant`, `ReadProtected` and `Temporary` are kept and change nothing yet. No built-in function sends a message: it refuses or adds a note.
 - `In`, `$Line`, `Trace`, `TreeForm`, `Environment` and packages from a server (`PacletInstall`, `ResourceFunction`) are not there. `Format` rules count where text is made, and nested styles are not kept.
