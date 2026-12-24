@@ -192,3 +192,15 @@ fn pictures_have_holes() {
         }
     });
 }
+/// What is said about solutions that are not real fits the list.
+#[test]
+fn the_note_about_real_solutions_fits() {
+    on_a_big_stack(|| {
+        let (only, more) = ("Only real solutions were searched for.", "There may be more solutions that are not real numbers.");
+        for (q, want) in [("Solve[Cot[x]==0,x]", Some(only)), ("Solve[E^x==2,x]", Some(only)), ("Solve[Cosh[x]==0,x]", Some(more)), ("Solve[x^2==-4,x]", None)] {
+            let r = quod_bridge::reply::reply(&mut kernel(), q).unwrap();
+            let said: Vec<&str> = [only, more].into_iter().filter(|n| r.notes.iter().any(|m| m == n)).collect();
+            assert_eq!(said, want.into_iter().collect::<Vec<_>>(), "{q}");
+        }
+    });
+}

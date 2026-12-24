@@ -1434,7 +1434,10 @@ pub fn request(e: &Expr, rest: &[Expr]) -> Result<Option<Solutions>, String> {
 }
 /// What is said of a list that lacks no real solution, but may lack others.
 pub fn real_only(list: &[Vec<Expr>]) -> &'static str {
-    let real = |v: &Expr| !v.contains(&s("I")) && (!v.variables().is_empty() || numeric::real(v).is_some());
+    let real = |v: &Expr| {
+        let v = v.subst_raw(&free_int(1), &i(1));
+        !v.contains(&s("I")) && (!v.variables().is_empty() || numeric::real(&v).is_some())
+    };
     if list.iter().flatten().any(|r| r.args().get(1).is_some_and(|v| !real(v))) {
         "There may be more solutions that are not real numbers."
     } else {
