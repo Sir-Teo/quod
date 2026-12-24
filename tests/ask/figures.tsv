@@ -50,3 +50,11 @@ perimiter of a square with side 3	corrects	perimeter
 volum of a cube with side 2	corrects	volume
 hypotenus of 6 and 8	corrects	hypotenuse
 circumfrence of a circle with radius 1	corrects	circumference
+# --- the clock, lists and formulas, which only areas answer as well
+when it is 3pm in london what time is it in new york	has	10:00 am
+surface of a sphere	has	4*Pi*r^2
+diagonal of a square	has	Sqrt[2]*a
+elastic collision 2 kg and 3 kg	declines	
+12a in base 10 to decimal	declines	
+9 in base 2 to decimal	declines	
+longest word in fig, apple, melon	has	{apple, melon}

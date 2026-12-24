@@ -413,7 +413,13 @@ pub fn rephrase(t: &str) -> Vec<String> {
     // binary of 25
     if let Some(n) = fits(t, FORMS).first().and_then(|c| constant(c[0]).map(|_| c[0])) {
         let w = t[..t.len() - n.len()].trim().trim_start_matches("the ").trim_end_matches(" of").trim_end_matches(" for");
-        out.push(format!("{n} {} {w}", if matches!(w, "mixed number" | "percent" | "percentage" | "decimal" | "fraction") { "as a" } else { "in" }));
+        // "binary 1010" is a number in base 2; "binary 1010 plus 11" could mean two things
+        let digits = t.strip_prefix("binary ") == Some(n) && n.len() > 1 && !n.contains(|c: char| c.is_ascii_digit() && c > '1');
+        if !digits {
+            out.push(format!("{n} {} {w}", if matches!(w, "mixed number" | "percent" | "percentage" | "decimal" | "fraction") { "as a" } else { "in" }));
+        } else if n.chars().all(|c| c.is_ascii_digit()) {
+            out.push(format!("{n} binary to decimal"));
+        }
     }
     // if 2x + 5 = 17 what is x
     if let Some(c) = fits(t, "if|given|when|where * (then) (,) what|find (is) (the) (value) (of) *").first() {

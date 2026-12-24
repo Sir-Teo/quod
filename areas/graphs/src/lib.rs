@@ -5,7 +5,7 @@ use quod_expr::{Expr, Leaf};
 
 pub const AREA: Area = Area::new("graphs", "Graphs and networks", &[
     Entry::stored::<Net>("Graph", "a graph").read(typed).short(|e| match e.args() { [v, e] => format!("a graph with {} vertices and {} edges", v.len(), e.len()), _ => "a graph".into() })
-        .samples(&[("1-2, 2-3, 3-1, 3-4", "Graph[{{1,2},{2,3},{3,1},{3,4}}]"), ("a-b, c-d", "Graph[{{a,b},{c,d}}]"), ("1-2", "Graph[{{1,2}}]"), ("5-6, 6-7, 7-8, 8-9, 9-5, 5-7", "Graph[{{5,6},{6,7},{7,8},{8,9},{9,5},{5,7}}]")])
+        .samples(&[("1-2, 2-3, 3-1, 3-4", "Graph[{{1,2},{2,3},{3,1},{3,4}}]"), ("a-b, c-d", "Graph[{{a,b},{c,d}}]"), ("1-2, 2-3", "Graph[{{1,2},{2,3}}]"), ("5-6, 6-7, 7-8, 8-9, 9-5, 5-7", "Graph[{{5,6},{6,7},{7,8},{8,9},{9,5},{5,7}}]")])
         .cards(&[("Picture", "GraphPlot[#]"), ("Vertices", "VertexCount[#]"), ("Edges", "EdgeCount[#]"), ("Average degree", "AverageDegree[#]"), ("In one piece", "ConnectedQ[#]"), ("Diameter", "GraphDiameter[#]")]),
     Entry::kind("Vertex", "a vertex", |e| e.is_atom()).read(vertex).samples(&[("1", "1"), ("2", "2")]),
     Entry::run("Graph[edges: List, more: List = {}] -> Graph", "a graph from pairs of vertices, or from vertices and pairs", Exact, graph).cite("definition").examples(&[("Graph[{{2,1},{1,2}}]", "Graph[{1,2},{{1,2}}]"), ("Graph[{{1,2,3}}]", "refused an edge")]),
@@ -126,6 +126,10 @@ fn plot(cx: &mut Cx, a: &[Expr]) -> R {
 }
 /// `1-2, 2-3` or `a-b, b-c`
 fn typed(t: &str) -> Option<Expr> {
+    // x-3 is a difference, and iodine-131 a substance: one edge alone is no graph that somebody would type
+    if !t.contains(',') {
+        return None;
+    }
     let pair = |p: &str| p.trim().split_once('-').and_then(|(a, b)| Some(Expr::list(vec![vertex(a)?, vertex(b)?])));
     Some(Expr::call("Graph", vec![Expr::list(t.split(',').map(pair).collect::<Option<_>>()?)]))
 }

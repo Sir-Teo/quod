@@ -490,7 +490,12 @@ impl Body for Turned {
             }
             given.push((k, v.clone()));
         }
+        let named: Vec<usize> = given.iter().map(|g| g.0).collect();
         let v = solve::solve(cx, t, f, l, given, want)?;
+        if v.is_empty() {
+            let open: Vec<_> = (0..l.letters.len()).filter(|k| !named.contains(k)).map(|k| l.letters[k].key.clone()).collect();
+            return cx.refuse(Kind::Input, format!("Nothing follows from this alone. One of these is needed as well: {}", open.join(", ")));
+        }
         let v = match want {
             Some(_) => v[0].1.clone(),
             None => Expr::list(v.into_iter().map(|(k, v)| Expr::call("Rule", vec![Expr::str(&*l.letters[k].key), v])).collect()),

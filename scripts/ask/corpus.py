@@ -245,6 +245,8 @@ V('(2+3i)(1-i)', sp.expand((2 + 3 * I) * (1 - I)))
 V('|3+4i|', 5)
 V('conjugate of 2-5i', 2 + 5 * I, '?')
 V('(1+i)^8', 16)
+T('x-3', 'x - 3')
+V('binary 1010', 10)
 
 begin('algebra', 'Algebra: rewriting, equations, inequalities, systems, functions.')
 part('rewriting')
@@ -523,6 +525,15 @@ N('triangle with sides 7, 8, 9 find the angles', sp.deg(acos(Q(8**2 + 9**2 - 7**
 H('ladder 5m long is 3m from the wall how high does it reach', '4 m')
 for q, w in [('perimiter of a square with side 3', 'perimeter'), ('volum of a cube with side 2', 'volume'), ('hypotenus of 6 and 8', 'hypotenuse'), ('circumfrence of a circle with radius 1', 'circumference')]:
     ask(q, 'corrects', w)
+
+part('the clock, lists and formulas, which only areas answer as well')
+H('when it is 3pm in london what time is it in new york', '10:00 am')
+H('surface of a sphere', '4*Pi*r^2')
+H('diagonal of a square', 'Sqrt[2]*a')
+no('elastic collision 2 kg and 3 kg')
+no('12a in base 10 to decimal')
+no('9 in base 2 to decimal')
+H('longest word in fig, apple, melon', '{apple, melon}')
 
 
 begin('geometry', 'Coordinates and angles.')
@@ -879,6 +890,10 @@ for q, w in [('derivative of x^2 blorp', 'blorp'), ('integral of x^2 zorgle dx',
              ('capital of Wakanda', 'Wakanda'), ('population of Narnia in 2020', 'Narnia')]:
     ask(q, 'word', w)
 
+part('one edge is no graph, one digit too large is no number, and "how many letters" is no question about orders')
+for q in ['iodine-131', '2-methylbutane', '0b102 to decimal', '0b2 in decimal', 'binary 1010 plus 11', 'letters in france', 'mix red and blue']:
+    no(q)
+
 
 begin('asked-school', 'Everyday and school questions that two people tried and that were wrong, refused or poorly shown at first.')
 part('arithmetic')
@@ -933,7 +948,6 @@ H('how much is 2.5kg of potatoes at £1.20 per kg', '£3.00')
 V('my scores are 72, 85, 90. what do i need on the next test to get an average of 85', 4 * 85 - 72 - 85 - 90)
 part('time, sport and travel')
 H('how many weeks in 200 days', '28 weeks and 4 days')
-no('when it is 3pm in london what time is it in new york')
 H('i ran 5km in 27 minutes 30 seconds what is my pace per km', '5:30')
 H('marathon in 4 hours what pace per mile', '9:09')
 N('usain bolt 100m in 9.58 seconds speed in km/h', Q(360, 1) / Q(958, 100), 'km/h')

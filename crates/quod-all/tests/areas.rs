@@ -30,7 +30,9 @@ fn sound(s: &System) {
 }
 #[test]
 fn every_area_is_sound() {
-    sound(&quod_all::system());
+    assert_eq!(quod_all::system().left_out, vec![]);
+    // What waits for a reader from the field refuses, so it is tried as if it had been read
+    sound(&quod_all::trial());
 }
 #[test]
 fn the_samples_are_sound() {
