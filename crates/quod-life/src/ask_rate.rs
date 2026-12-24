@@ -467,8 +467,9 @@ fn bill(q: &mut Q) -> Out {
     let x = q.amount()?;
     q.claim("sharing equally");
     q.allow(&["split", "share", "divide", "between", "among", "equally", "evenly", "bill", "people", "friends", "ways", "kids", "children", "roommates", "each", "pay", "does", "person", "and"]);
-    if people <= r(0) || !people.is_int() {
-        return Some(Err("I need a whole number of people".into()));
+    // "between 0 people" arrives here as nothing for 100 people
+    if people <= r(0) || !people.is_int() || x.is_zero() {
+        return Some(Err("I need something to share and a whole number of people, at least one".into()));
     }
     let v = &x / &people;
     let mut a = give(ans("Equal shares", format!("{} shared equally by {}", say(&x, cur), show(&people))), &v, cur).unit("each").step("Divide", format!("{} / {} {}", show(&x), show(&people), eq(&v)));
