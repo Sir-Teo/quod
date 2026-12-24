@@ -7,6 +7,7 @@
   --tag: #4d6a94; --bracket: #a9b4c4; --pick: #dfe9f7;
   --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s8: #ec4647;
   --ui: "Avenir Next", "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --book: "STIX Two Text", "Iowan Old Style", "Palatino Linotype", Palatino, Charter, "Bitstream Charter", Georgia, serif;
   --code: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
   --math: "STIX Two Math", "Latin Modern Math", "Cambria Math", "Noto Sans Math", math, serif;
   --left: 84px; --groups: 0;
@@ -27,13 +28,6 @@ button { background: none; border: 0; padding: 0; cursor: pointer; text-align: l
 button:disabled { opacity: .35; cursor: default; }
 :focus-visible { outline: 2px solid var(--checked); outline-offset: 2px; border-radius: 2px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.mark { display: inline-block; flex: none; width: .56em; height: .8em; border: 1.5px solid currentColor; }
-.mark.proved { color: var(--proved); background: currentColor; }
-.mark.exact { color: var(--proved); background: currentColor; box-shadow: inset 0 0 0 1.5px var(--page); }
-.mark.certified { color: var(--proved); border-width: 0 2.5px; }
-.mark.sourced { color: var(--sourced); width: .72em; height: .72em; border-radius: 50%; }
-.mark.checked { color: var(--checked); background: linear-gradient(to top, currentColor 50%, transparent 50%); }
-.mark.unverified { color: var(--unverified); }
 
 /* ---------- the bar ---------- */
 #bar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 4px; height: 52px; padding: 0 16px; background: var(--page); border-bottom: 1px solid var(--rule); }
@@ -157,10 +151,11 @@ math[display="block"] { width: max-content; margin: 0; }
 .read { display: flex; flex-wrap: wrap; gap: 0 .4em; align-items: center; }
 .read math, #reading math { display: inline math; }
 .result { font-size: 21px; line-height: 1.45; overflow-x: auto; overflow-y: hidden; padding: 2px 0; }
-.result.wide { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 44px), transparent); }
+.result.over { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 44px), transparent); }
 .result code { font: 15px/1.5 var(--code); overflow-wrap: anywhere; white-space: pre-wrap; }
 .lines { display: grid; gap: 8px; justify-items: start; }
 .words { white-space: pre-line; font-size: 18px; }
+.words p { margin: 0; }
 .decimal { font-size: 15px; color: var(--dim); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .printed { font: 14px/1.5 var(--code); white-space: pre-wrap; }
 .grade { display: flex; flex-wrap: wrap; gap: 0 8px; align-items: baseline; font-size: 14px; color: var(--dim); }
@@ -192,9 +187,20 @@ summary:hover { color: var(--ink); }
 .ans:hover .tools, .tools:focus-within, .cell.active .tools { opacity: 1; }
 .tools button:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 
+/* what the page shows below an answer, made by cards.js */
+.ans > .card { margin: 16px 0 14px; max-width: 740px; }
+.card h3 { font-size: 15px; font-weight: 600; margin: 0 0 6px; }
+.card :is(p, ol, ul, dl, dd) { margin: 0; padding: 0; list-style: none; }
+.card pre { margin: 0; font: 14px/1.5 var(--code); white-space: pre-wrap; overflow-wrap: anywhere; }
+.card > .tools { float: right; margin: -28px 0 0; display: flex; gap: 16px; font-size: 13px; color: var(--dim); opacity: 0; }
+.ans:hover .card > .tools { opacity: 1; }
+.card .links { justify-items: start; }
+.card .links button, .card .rows dt button, .card .drawing ~ p button { color: var(--checked); }
+.card .links button:hover, .card .rows dt button:hover, .card .drawing ~ p button:hover { text-decoration: underline; text-underline-offset: 3px; }
+
 figure { margin: 0; max-width: 640px; }
 figure svg { display: block; width: 100%; height: auto; touch-action: pan-y; }
-svg text { fill: var(--dim); font: 12px var(--ui); font-variant-numeric: tabular-nums; }
+figure svg text { fill: var(--dim); font: 12px var(--ui); font-variant-numeric: tabular-nums; }
 .grid { stroke: var(--rule); } .axis { stroke: var(--axis); } .cross { stroke: var(--dim); }
 .curve { fill: none; stroke: var(--c); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .dot { fill: var(--c); stroke: var(--page); stroke-width: 2; }
@@ -253,8 +259,8 @@ svg text { fill: var(--dim); font: 12px var(--ui); font-variant-numeric: tabular
 #palette button:hover { background: var(--pick); }
 #palette math { font-size: 1em; }
 #palette mtable { font-size: .62em; }
-#palette .wide { grid-template-columns: repeat(6, 1fr); }
-#palette .wide button { height: 30px; }
+#palette .signs { grid-template-columns: repeat(6, 1fr); }
+#palette .signs button { height: 30px; }
 #dock { position: fixed; z-index: 4; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 42px; padding: 4px 18px; background: var(--page); border-top: 1px solid var(--rule); font-size: 14px; }
 #dock:has(#reading:empty):has(#state:empty) { display: none; }
 #reading { display: flex; align-items: center; gap: 10px; min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; max-height: 84px; white-space: nowrap; }
@@ -297,7 +303,7 @@ dialog .tool { background: var(--wash); }
   .gap.on button, .tail .gap button { padding: 7px 8px; }
   #palette { left: 0; right: 0; top: auto; bottom: 0; width: auto; border-radius: 10px 10px 0 0; box-shadow: 0 -6px 22px #0002; padding: 8px 10px 50px; }
   #palette div { grid-template-columns: repeat(8, 1fr); }
-  #palette .wide { grid-template-columns: repeat(9, 1fr); }
+  #palette .signs { grid-template-columns: repeat(9, 1fr); }
   #palette button { height: 40px; }
   #dock { padding: 4px 12px; gap: 12px; }
   .knob { grid-template-columns: minmax(20px, max-content) minmax(60px, 1fr) 6ch 34px; gap: 10px; }

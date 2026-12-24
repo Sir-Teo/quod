@@ -1,0 +1,286 @@
+// The parts of an answer: formulas, marks, and one renderer for each kind of card of docs/ASK.md. The page and the notebook
+// both use them. What differs between the two is in `host`:
+//   ask(text, query)  a link or a button that asks another question       more(reply)  what to do with a picture that was moved
+//   open(code)        opens code in a notebook, or null                   say(text)    tells it to a screen reader
+//   pull(msg), draw(msg)  promises of the engine's reply                  width()      how much room there is
+//   wants()           are the steps to be open from the start?
+'use strict';
+const QuodCards = host => {
+const el = (tag, props = {}, ...kids) => {
+  const n = Object.assign(document.createElement(tag), props);
+  n.append(...kids.flat().filter(k => k != null && k !== ''));
+  return n;
+};
+// ---------- words and formulas ----------
+// MathML comes from our own engine, which escapes every name and string it prints.
+const math = p => {
+  const n = el('span', { className: 'm' });
+  n.innerHTML = p.mathml;
+  return n;
+};
+const NAMES = { Log: 'ln', ArcSin: 'arcsin', ArcCos: 'arccos', ArcTan: 'arctan', ArcSinh: 'arsinh', ArcCosh: 'arcosh', ArcTanh: 'artanh', Factorial: 'factorial' };
+const call = (_, f, a) => {
+  if (f === 'C') return `C_${a}`;
+  if (f === 'Abs') return `|${a}|`;
+  if (f === 'Sqrt') return /^[\w.π]+$/.test(a) ? `√${a}` : `√(${a})`;
+  return `${NAMES[f] || (/^[A-Z][a-z]+$/.test(f) ? f.toLowerCase() : f)}(${a})`;
+};
+/** Text from the engine writes formulas as the language does: Sqrt[x], 2*Pi. People write √x, 2π. */
+function human(text) {
+  let t = String(text).replace(/\bPi\b/g, 'π').replace(/\b(Infinity|infinity)\b/g, '∞').replace(/\bE\^/g, 'e^'), before;
+  do { before = t; t = t.replace(/\b([A-Za-z]\w*)\[([^[\]]*)\]/g, call); } while (t !== before);
+  t = t.replace(/(\d)\*(?=[a-zA-Zπ√(])/g, '$1').replace(/ \* /g, ' × ').replace(/\*/g, '·')
+    .replace(/<=/g, '≤').replace(/>=/g, '≥').replace(/!=/g, '≠').replace(/->/g, '→').replace(/==/g, '=')
+    .replace(/ - /g, ' − ').replace(/(^|[\s(,=^[{/|])-(?=[\d.√π∞(]|[a-z]\b)/g, '$1−');
+  return t;
+}
+/** The same with powers and indices set as such. */
+function prose(text, area) {
+  const t = human(text);
+  const out = document.createDocumentFragment(), chem = area === 'chemistry';
+  const re = chem ? /\^(\d*[+−-]|\d+)|(?<=[A-Za-z)])(\d+)(?=[A-Z()+\s^.,·]|$)/g : /\^(\((?:[^()]|\([^()]*\))*\)|−?[\w.π]+(?:′|')?)|_(\w)\b/g;
+  let at = 0;
+  for (const m of t.matchAll(re)) {
+    out.append(t.slice(at, m.index));
+    if (m[1] != null) out.append(el('sup', {}, m[1].replace(/^\((.*)\)$/, '$1')));
+    else out.append(el('sub', {}, m[2]));
+    at = m.index + m[0].length;
+  }
+  out.append(t.slice(at));
+  return out;
+}
+// A long number breaks over lines as text; as MathML it would run off the page
+const piece = (p, area) => p.mathml && !/^-?\d[\d.]{20,}$/.test(p.text) ? math(p) : el('span', {}, prose(p.text, area));
+const inline = (p, area) => { const n = piece(p, area); n.querySelector('math')?.removeAttribute('display'); return n; };
+/** Reasons come as phrases; on the page they are sentences. A single letter in front is a variable and stays small. */
+const sentence = t => t ? (/^[a-z]{2}/.test(t) ? t[0].toUpperCase() + t.slice(1) : t) + (/[.!?…]$/.test(t) ? '' : '.') : '';
+
+const GRADES = {
+  proved: 'Proved', exact: 'Exact', certified: 'Certified', checked: 'Checked', sourced: 'Sourced', derived: 'Derived from sources',
+  estimate: 'Estimate', unverified: 'Not verified',
+};
+const mark = g => GRADES[g] ? el('i', { className: `mark ${g}`, title: GRADES[g] }, el('span', { className: 'sr' }, GRADES[g])) : null;
+
+
+// ---------- parts ----------
+const copy = (label, text, name) => {
+  if (!text) return null;
+  const b = el('button', { type: 'button', textContent: label });
+  if (name) b.setAttribute('aria-label', name);
+  b.onclick = async () => {
+    let ok = true;
+    try { await navigator.clipboard.writeText(typeof text === 'function' ? text() : text); } catch { ok = false; }
+    b.textContent = ok ? 'Copied' : 'Not allowed here';
+    host.say(b.textContent);
+    setTimeout(() => { b.textContent = label; }, 1400);
+  };
+  return b;
+};
+const wide = (n, name) => {
+  // A part that scrolls sideways must be reachable without a mouse
+  const w = el('div', { className: 'wide' }, n);
+  w.dataset.name = name;
+  return w;
+};
+const reach = root => root.querySelectorAll('.wide').forEach(w => {
+  const over = w.scrollWidth > w.clientWidth + 1;
+  if (over) { w.tabIndex = 0; w.setAttribute('role', 'group'); w.setAttribute('aria-label', w.dataset.name); } else for (const a of ['tabindex', 'role', 'aria-label']) w.removeAttribute(a);
+});
+
+// ---------- the kinds of cards ----------
+/** So many rows of a long table are shown at first; copying takes all of them. */
+const MANY = 12;
+const plainRows = rows => rows.map(r => r.join('\t')).join('\n');
+const table = (head, rows, area) => {
+  // The unit is said once, at the top
+  head.forEach((h, k) => { if (h && rows.every(r => (r[k] || '').endsWith(` ${h}`))) rows = rows.map(r => r.map((c, i) => i === k ? c.slice(0, -h.length - 1) : c)); });
+  const left = rows.length > MANY + 5 ? rows.length : 0, line = r => el('tr', {}, r.map((c, k) => el('td', { className: number[k] ? 'right' : '' }, prose(c, area))));
+  const number = head.map((_, k) => rows.length > 0 && rows.every(r => /^[−-]?[\d.,]+%?$/.test((r[k] || '').trim())));
+  return el('table', {},
+    head.some(Boolean) ? el('thead', {}, el('tr', {}, head.map((h, k) => el('th', { scope: 'col', className: number[k] ? 'right' : '' }, prose(h, area))))) : null,
+    el('tbody', {}, (left ? rows.slice(0, MANY) : rows).map(line)),
+    left ? el('tfoot', {}, el('tr', {}, el('td', { colSpan: head.length }, el('button', { type: 'button', onclick: e => {
+      const t = e.target.closest('table'), at = t.tBodies[0].rows.length;
+      t.tBodies[0].append(...rows.slice(MANY).map(line));
+      t.tFoot.remove();
+      t.tBodies[0].rows[at].tabIndex = -1;
+      t.tBodies[0].rows[at].focus();
+      host.say(`${left} rows`);
+    } }, `Show all ${left} rows`)))) : null);
+};
+/** Each kind of card gives its tools and then its body. */
+const CARDS = {
+  plot: c => [[
+    svgButton(c), c.scene.source ? copy('Code', c.scene.source, 'Copy the code of this picture') : null, /^Plot\[/.test(c.scene.source) ? host.open(c.scene.source) : null]],
+  bars: () => [[]],
+  steps(c) {
+    const list = [], text = [];
+    const walk = (s, deep) => {
+      const say = s.say.map(x => typeof x === 'string' ? prose(x) : inline(x));
+      list.push(el('li', { className: deep ? 'in' : '' }, el('div', {},
+        el('p', { className: 'say' }, say, s.checked ? el('i', { className: 'mark proved', title: 'Checked on its own' }, el('span', { className: 'sr' }, 'Checked on its own')) : null),
+        s.math ? el('div', { className: 'eq' }, wide(el('span', { className: 'leads' }, s.from ? [piece(s.from), el('span', { className: 'dim' }, '⇒')] : null, piece(s.math)), 'Formula')) : null)));
+      text.push(`${'  '.repeat(deep)}${s.say.map(x => typeof x === 'string' ? x : x.text).join('')}${s.math ? `\n${'  '.repeat(deep + 1)}${s.from ? `${s.from.text}  =>  ` : ''}${s.math.text}` : ''}`);
+      s.steps.forEach(x => walk(x, deep + 1));
+    };
+    c.steps.forEach(s => walk(s, 0));
+    const ol = el('ol', { className: 'steps' }, list), next = el('button', { type: 'button' }), all = el('button', { type: 'button' });
+    let open = 0;
+    const set = n => {
+      open = Math.min(n, list.length);
+      list.forEach((l, k) => { l.hidden = k >= open; });
+      ol.hidden = !open;
+      next.hidden = open === list.length;
+      next.textContent = open ? 'Next step' : 'Show the first step';
+      all.textContent = open === list.length ? 'Hide the steps' : `Show all ${list.length}`;
+      reach(ol);
+    };
+    next.onclick = () => { set(open + 1); if (next.hidden) all.focus(); };
+    all.onclick = () => set(open === list.length ? 0 : list.length);
+    // Two steps are short enough to be read at once, and somebody who asks for steps wants them
+    const buttons = list.length > 2 ? el('div', { className: 'more-steps' }, next, all) : null;
+    set(!buttons || host.wants() ? list.length : 0);
+    return [[copy('Copy', text.join('\n'), 'Copy the steps as text')], ol, buttons];
+  },
+  rows: (c, area) => [
+    [copy('Copy', plainRows(c.rows.map(r => [r.label, r.value.text])), `Copy ${c.title} as text`)],
+    el('dl', { className: 'rows' }, c.rows.map(r => el('div', {},
+      el('dt', {}, mark(r.grade), r.query ? host.ask(prose(r.label), r.query) : el('span', {}, prose(r.label))),
+      el('dd', {}, wide(piece(r.value, area), r.label)))))],
+  table: (c, area) => [[copy('Copy', plainRows([c.head, ...c.rows]), `Copy ${c.title} as text`)], wide(table(c.head, c.rows, area), c.title)],
+  notes: (c, area) => [[], el('div', { className: 'notes' }, c.notes.map(n => el('p', {}, prose(sentence(n), area))))],
+  links: c => [[], el('ul', { className: 'links' }, c.links.map(l => el('li', {}, host.ask(l.text, l.query))))],
+  code: c => [[copy('Copy', c.code, 'Copy the code'), host.open(c.code)], el('pre', {}, c.code)],
+  sources(c, area) {
+    const by = new Map();
+    for (const s of c.sources) { const k = s.source + s.url; if (!by.has(k)) by.set(k, []); by.get(k).push(s); }
+    return [[el('a', { href: 'credits.html' }, 'All sources')], el('div', { className: 'sources' }, [...by.values()].map(v => el('div', {},
+      el('p', { className: 'claims' }, prose(v.map(s => `${s.claim}: ${s.value}${s.valid ? ` (${s.valid})` : ''}`).join('; '), area)),
+      el('p', {}, /^https?:/.test(v[0].url) ? el('a', { href: v[0].url, rel: 'noopener noreferrer' }, v[0].source) : v[0].source, `. ${sentence(v[0].licence)} Retrieved ${v[0].retrieved}.`))))];
+  },
+  working(c) {
+    const STATUS = { follows: 'proved', checked: 'checked', conditional: 'estimate', 'cannot-tell': 'unverified', breaks: 'breaks' };
+    const WORD = { given: 'Start', follows: 'Follows', checked: 'Tested', conditional: 'Holds under a condition', 'cannot-tell': 'Not settled', breaks: 'Does not follow' };
+    return [[], el('ol', { className: 'working' }, c.report.lines.map(l => el('li', { className: l.status },
+      el('span', { className: 'n' }, String(l.number)), STATUS[l.status] ? el('i', { className: `mark ${STATUS[l.status]}`, ariaHidden: 'true' }) : el('span'),
+      el('div', {}, el('span', { className: 'src' }, l.source), l.checks.filter(k => k.status !== 'prose').map(k => el('p', {}, el('strong', {}, WORD[k.status] || ''), '. ', prose(k.why),
+        k.when.length && k.status !== 'conditional' ? [' Holds when ', prose(k.when.join(' and ')), '.'] : null, k.caution ? [' ', prose(k.caution)] : null, k.slip ? [' ', prose(`${k.slip.name}: ${k.slip.note} ${k.slip.hint}`)] : null)))))),
+    c.report.readings.length ? el('div', { className: 'notes dim' }, c.report.readings.map(r => el('p', {}, prose(sentence(r))))) : null];
+  },
+  'number-line': c => [[], numberLine(c.spans)],
+  drawing: c => [[c.code ? host.open(c.code) : null], ...drawing(c)],
+};
+
+// ---------- pictures ----------
+const save = (blob, name) => { const a = el('a', { href: URL.createObjectURL(blob), download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
+const pictures = new WeakMap(); // the open view of each picture, for saving what is seen
+function svgButton(c) {
+  if (!c.scene.source) return null;
+  const b = el('button', { type: 'button', textContent: 'SVG', title: 'Save as an SVG drawing' });
+  b.setAttribute('aria-label', 'Save this picture as an SVG drawing');
+  b.onclick = async () => {
+    const v = c.scene.dim === 2 && pictures.get(c)?.view;
+    try { save(new Blob([(await host.draw({ source: c.scene.source, box: v ? [...v.x, ...v.y, 720, 460] : [720, 460], svg: true })).svg], { type: 'image/svg+xml' }), 'quod-plot.svg'); }
+    catch (e) { host.say(`The drawing could not be saved: ${e.message}`); }
+  };
+  return b;
+}
+const readable = s => ({ ...s, legend: s.legend.map(([c, n]) => [c, human(n.replace(/[\s+*/(-]*\w*(\.\.\.|…)$/, ' …'))]), ...s.features && { features: s.features.map(f => ({ ...f, text: human(f.text) })) } });
+function picture(box, c) {
+  const scene = c.kind === 'bars' ? columns(c) : c.scene;
+  pictures.set(c, QuodPlot.mount(box, readable(scene), c.kind === 'plot' && scene.source ? { resample: async b => readable((await host.draw({ source: scene.source, box: [...b.x, ...b.y, b.width, b.height] })).scene) } : {}));
+}
+/** A drawing from an area. What can be pulled is worked out again by the engine for every place, so the picture never shows
+    something that was not computed. The markup is our own, like the formulas. */
+function drawing(c) {
+  const box = el('div', { className: 'drawing' }), told = el('p', { className: 'dim' }), at = {}, shown = {};
+  told.setAttribute('role', 'status');
+  let held = null, asked = null, waiting = false; // the handle in the hand, the last place that was wanted, a question under way
+  const fill = card => {
+    c = card;
+    box.innerHTML = c.svg;
+    box.querySelectorAll('[data-handle]').forEach(h => {
+      const k = +h.dataset.handle;
+      at[k] = [+h.getAttribute('cx'), +h.getAttribute('cy')];
+      for (const [n, v] of [['tabindex', '0'], ['role', 'button'], ['aria-label', 'A point that can be moved with the arrow keys']]) h.setAttribute(n, v);
+      if (k === held) h.classList.add('held');
+    });
+    for (const s of c.sliders) shown[s.handle]?.(s.value);
+  };
+  const pull = async (k, to) => {
+    asked = [k, to];
+    if (waiting) return;
+    waiting = true;
+    while (asked) {
+      const [handle, place] = asked, keys = document.activeElement?.dataset?.handle;
+      asked = null;
+      const r = await host.pull({ source: c.source, handle, at: place });
+      if (r?.card) {
+        fill(r.card);
+        if (keys != null) box.querySelector(`[data-handle="${keys}"]`)?.focus({ preventScroll: true });
+        told.replaceChildren('Now: ', prose(r.reading), '. ', host.more(r));
+      } else if (r?.error) told.textContent = sentence(r.error);
+    }
+    waiting = false;
+  };
+  const place = e => { const s = box.firstElementChild, p = new DOMPoint(e.clientX, e.clientY).matrixTransform(s.getScreenCTM().inverse()); return [p.x, p.y]; };
+  box.addEventListener('pointerdown', e => {
+    const h = e.target.closest('[data-handle]');
+    if (!h) return;
+    e.preventDefault();
+    h.focus({ preventScroll: true });
+    held = +h.dataset.handle;
+    // The box stays while the drawing in it is replaced
+    box.setPointerCapture(e.pointerId);
+  });
+  box.addEventListener('pointermove', e => { if (held != null) pull(held, place(e)); });
+  for (const n of ['pointerup', 'pointercancel']) box.addEventListener(n, () => { held = null; });
+  box.addEventListener('keydown', e => {
+    const h = e.target.closest('[data-handle]'), d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    if (!h || !d) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const k = +h.dataset.handle, far = e.shiftKey ? 32 : 8;
+    pull(k, at[k].map((x, j) => x + d[j] * far));
+  });
+  const sliders = c.sliders.map(s => {
+    const own = el('input', { type: 'range', min: s.from, max: s.to, step: (s.to - s.from) / 100, value: s.value }), says = el('output');
+    shown[s.handle] = v => { says.textContent = String(v).replace('-', '−'); own.setAttribute('aria-valuetext', v); if (document.activeElement !== own) own.value = v; };
+    own.oninput = () => pull(s.handle, [+own.value, 0]);
+    return el('label', {}, el('span', {}, prose(s.name)), own, says);
+  });
+  fill(c);
+  const points = c.handles - c.sliders.length;
+  told.textContent = [points ? `Drag the round point${points > 1 ? 's' : ''}.` : '', sliders.length ? `Move the slider${sliders.length > 1 ? 's' : ''} to see what the letter${sliders.length > 1 ? 's do' : ' does'}.` : ''].filter(Boolean).join(' ');
+  return [box, sliders.length ? el('div', { className: 'sliders' }, sliders) : null, c.handles ? told : null];
+}
+/** A list of labelled heights as a scene for plot.js. Its grade is that of the page, so the picture states none. */
+function columns(c) {
+  const top = Math.max(...c.bars.map(b => Math.abs(b.height))), [size, unit] = [[1e12, 'trillion'], [1e9, 'billion'], [1e6, 'million']].find(u => top >= u[0]) || [1, ''];
+  const v = c.bars.map(b => b.height / size), hi = Math.max(...v, 0), lo = Math.min(...v, 0), n = v.length, every = Math.ceil(n / 7), pad = (hi - lo) * 0.06 || 1;
+  return {
+    dim: 2, title: '', source: '', grade: 'none', reason: '', notes: [], controls: [], legend: [], features: [], live: false, equal: false, axes: true,
+    x: { lo: -0.6, hi: n - 0.4, log: false, pi: false, label: '', names: c.bars.flatMap((b, k) => k % every ? [] : [[k, b.label]]) },
+    y: { lo: lo < 0 ? lo - pad : 0, hi: hi + pad, log: false, pi: false, label: unit, names: [] },
+    items: [{ k: 'bars', h: false, b: c.bars.map((b, k) => [k - 0.4, k + 0.4, 0, v[k], b.marked ? 1 : 0, `${b.label}: ${b.height.toLocaleString('en', { maximumSignificantDigits: 6 })}`]) }],
+  };
+}
+function numberLine(spans) {
+  const NS = 'http://www.w3.org/2000/svg', W = host.width() < 500 ? 360 : 640, L = 40, y = 26;
+  const svg = (tag, at, text) => { const n = document.createElementNS(NS, tag); for (const k in at) n.setAttribute(k, at[k]); if (text) n.append(text); return n; };
+  const ends = spans.flatMap(s => [s.from, s.to]).filter(v => v != null), a = Math.min(...ends, ends.length ? Infinity : 0), b = Math.max(...ends, ends.length ? -Infinity : 0), room = (b - a) * 0.25 || 1;
+  const X = v => L + (v - (a - room)) / (b - a + 2 * room) * (W - 2 * L);
+  const words = spans.map(s => s.from != null && s.from === s.to ? s.fromText : `${s.from == null ? 'everything' : `${s.fromText}${s.fromClosed ? '' : ' (not included)'}`} up to ${s.to == null ? 'infinity' : `${s.toText}${s.toClosed ? '' : ' (not included)'}`}`).join(', and ');
+  const n = svg('svg', { class: 'line', viewBox: `0 0 ${W} 62`, role: 'img', 'aria-label': `Number line: ${words}` });
+  n.append(svg('path', { d: `M4 ${y}H${W - 4}M12 ${y - 5}L4 ${y}L12 ${y + 5}M${W - 12} ${y - 5}L${W - 4} ${y}L${W - 12} ${y + 5}` }));
+  for (const s of spans) n.append(svg('path', { class: 'set', d: `M${s.from == null ? 5 : X(s.from)} ${y}H${s.to == null ? W - 5 : X(s.to)}` }));
+  const told = new Set();
+  for (const s of spans) for (const [v, t, c] of [[s.from, s.fromText, s.fromClosed], [s.to, s.toText, s.toClosed]]) {
+    if (v == null) continue;
+    n.append(svg('circle', { cx: X(v), cy: y, r: 5, class: c ? '' : 'open' }));
+    if (!told.has(v)) { told.add(v); n.append(svg('text', { x: X(v), y: y + 26 }, prose(t).textContent)); }
+  }
+  return n;
+}
+return { el, math, human, prose, piece, inline, sentence, GRADES, mark, copy, wide, reach, CARDS, picture };
+};

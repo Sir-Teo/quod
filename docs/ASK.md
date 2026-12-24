@@ -22,28 +22,33 @@ The evaluator stands behind the trait `Brain` (`run`, `answer`, `answer_text`, `
 
 On the command line: `quod ask "..."`, with `--json`, `--today 2026-12-31`, `--day-first` or `--month-first`. Without a question it reads standard input, for working of several lines.
 
-In the browser, `quod-wasm` has these functions. The input of the first two is `2026-12-31 en-GB`, a new line and the question.
+In the browser, `quod-wasm` has these functions. The input of the first three is `2026-12-31 en-GB`, a new line and the question.
 
 | Function | Returns |
 |---|---|
 | `quod_ask()` | the page |
+| `quod_answer()` | the answer of a session, for a cell of the notebook. Definitions stay. For a question in words it has the headline of the page, its notes and sources, its `formula` in MathML if the headline is one, and `cards`: the other cards of the page, each with its plain `text` as well |
 | `quod_ask_reading()` | `{"reading": ...}`: how the text would be read, for showing it while somebody types; null where it is not understood or would take long to settle |
 | `quod_ask_next(millions)` | `{"card": ..., "more": true}` until `card` is null |
 | `quod_plot(svg)` | a picture drawn again: `{"scene": ...}`, or `{"svg": "..."}` if `svg` is 1, or `{"error": "..."}`. The input is the window `x0 x1 y0 y1` with the width and height in pixels, or only the size, then a new line and the `source` of the scene |
-| `quod_pull()` | the call behind a drawing computed again after one of its handles was moved: `{"card": ..., "reading": "...", "query": "..."}` or `{"error": "..."}`. The input is `number x y` with the place in the units of the picture, a new line and the `source` of the card |
+| `quod_pull()` | the call behind a drawing computed again after one of its handles was moved: `{"card": ..., "reading": "...", "query": "...", "call": "..."}` or `{"error": "..."}`. `query` asks for the page about it, `call` draws it. The input is `number x y` with the place in the units of the picture, or `number value 0` for a slider, a new line and the `source` of the card |
 
 `web/worker.js` wraps them. The page compiles the module and sends it with `{wasm: module}`, so that a stopped worker is replaced at once. Then it posts `{id, kind, ...}`:
 
 - `ask` with `text`, `today`, `locale`: replies `{id, out, ms}`, then `{id, card, more}` for every card and `{id, done: true}` at the end. If `out.more` is false, nothing follows. Definitions of earlier questions are forgotten, so the same address gives the same page. A new question stops the cards of the old one.
 - `reading` with the same fields: replies `{id, reading, formula}`.
-- `pull` with `source`, `handle` and `at`: replies `{id, card, reading, query}` or `{id, error}`.
+- `pull` with `source`, `handle` and `at`: replies `{id, card, reading, query, call}` or `{id, error}`.
 - `plot` with `source`, `box` (the numbers above) and `svg`: replies `{id, scene}`, `{id, svg}` or `{id, error}`.
+
+`web/cards.js` draws the cards for the page and for the notebook.
+
+A name of at least two letters that a page gave to a value is kept in the browser. A later question that is not understood, and has such a name in it, is asked once more with `name = value` in front. The address then holds these lines too, so it gives the same page to everybody.
 
 ## How a text is read
 
 The order is fixed and the first reader that understands the whole text answers.
 
-1. Several lines are somebody's working, if `quod-work` can follow them.
+1. Lines that give names to values and then use them, `rent = 900`, `food = 400`, `rent + food`, are a small calculation (`quod-all`, `names.rs`). Other lines are somebody's working, if `quod-work` can follow them.
 2. `maths:`, `facts:` or `everyday:` in front names the reader.
 3. Input in the language, such as `Solve[x^2 == 2, x]`, goes to the evaluator.
 4. Wordings that would be misread are put into a form that means the same, and the page says so if the meaning was chosen: `6x^2/2x` is `6x^2/(2x)` because the letter stands above and below the line, and `E` and `I` are quantities in `solve V = IR for I`.
@@ -63,6 +68,7 @@ The phrases are sorted by subject, one file each in `crates/quod-ask/src`:
 | `graph` | pictures |
 | `numbers`, `sets`, `lines`, `shapes`, `matrix` | arithmetic, logic, coordinates, geometry, linear algebra |
 | `laws`, `topics` | formulas of physics, chemistry and finance |
+| `family` | curves with letters in them, `y = a x^2 + b x + c`: what is true of all of them, and a picture with sliders |
 | `sums`, `calc`, `fields` | series, calculus, several variables and differential equations |
 | `methods` | named methods, orthogonal polynomials, remainders, distributions |
 | `everyday` | shopping, cooking, sport and puzzles |
@@ -106,11 +112,11 @@ A **piece** is `{"text"}`, or `{"text", "mathml", "tex"}` for a formula. A **lin
 | `kind` | Fields |
 |---|---|
 | `plot` | `scene`, the scene of `quod-graphics` |
-| `drawing` | `svg`: the picture, with colours from the page's own style; `source`: what `quod_pull` needs, empty if nothing can be moved; `handles`: how many places can be pulled |
+| `drawing` | `svg`: the picture, with colours from the page's own style; `source`: what `quod_pull` needs, empty if nothing can be moved; `code`: the call that draws it; `handles`: how many places can be pulled, sliders included; `sliders`: `handle`, `name`, `value`, `from`, `to` for each number that is changed beside the picture |
 | `number-line` | `spans`: `from`, `to` (numbers, null at infinity), `fromText`, `toText`, `fromClosed`, `toClosed` |
 | `steps` | `steps`: `say` (list of strings and pieces), `math` (piece or null), `from` (null, or the equation that `math` follows from), `checked`, `steps` |
 | `rows` | `rows`: `label`, `value` (piece), `grade`, `query` (or null). Ids: `properties`, `shape`, `calculus`, `forms`, `features`, `alternatives` |
-| `table` | `head`, `rows`: lists of strings |
+| `table` | `head`, `rows`: lists of strings. Id `names`: names and their values, which the page keeps for later questions |
 | `bars` | `bars`: `label`, `height`, `marked` |
 | `notes` | `notes`: sentences. Ids: `notes`, `assumptions` |
 | `links` | `links`. Id: `related`; each was tried and works |
