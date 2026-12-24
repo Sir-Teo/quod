@@ -4,7 +4,7 @@
 use crate::complex::real_form;
 use crate::curve::{self, sgn, side, simplest, Axis, Graph, Side, What, J1};
 use crate::iv::Iv;
-use crate::prog::{breaks_at, exact, fraction, Ex, Ext, Prog, J};
+use crate::prog::{breaks_at, exact, fraction, Ex, Aid, Prog, J};
 use crate::scene::{Feature, Grade, Kind};
 use crate::ticks::{number, pi_label};
 use quod_expr::Expr;
@@ -17,7 +17,7 @@ pub struct Func {
     pub x: Expr,
     pub f: Prog,
     parts: Option<(Prog, Prog, Expr, Expr)>,
-    ext: Vec<Ext>,
+    ext: Aid,
     /// Set on the helper that looks for zeros of a denominator.
     guard: bool,
 }
@@ -91,13 +91,13 @@ pub struct Study {
 }
 
 impl Func {
-    pub fn new(e: &Expr, x: &Expr, ext: &[Ext]) -> Result<Func, String> {
+    pub fn new(e: &Expr, x: &Expr, ext: &Aid) -> Result<Func, String> {
         let vars = std::slice::from_ref(x);
         let e = &real_form(e)?;
-        let f = Prog::new(e, vars, ext)?;
+        let f = Prog::with(e, vars, ext)?;
         let (n, d) = fraction(e);
-        let parts = if d.is_int(1) { None } else { Some((Prog::new(&n, vars, ext)?, Prog::new(&d, vars, ext)?, n, d)) };
-        Ok(Func { e: e.clone(), x: x.clone(), f, parts, ext: ext.to_vec(), guard: false })
+        let parts = if d.is_int(1) { None } else { Some((Prog::with(&n, vars, ext)?, Prog::with(&d, vars, ext)?, n, d)) };
+        Ok(Func { e: e.clone(), x: x.clone(), f, parts, ext: ext.clone(), guard: false })
     }
     pub fn at(&self, x: f64) -> f64 {
         self.f.f(&[x])

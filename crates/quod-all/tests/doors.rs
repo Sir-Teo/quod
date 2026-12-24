@@ -38,6 +38,8 @@ fn both_doors_read_one_language() {
         ("Rationalize[0.25]", "1/4"),
         ("SetPrecision[0.25, Infinity]", "1/4"),
         ("FullForm[a + b^2]", "Plus[a, Power[b, 2]]"),
+        ("StandardForm[a + b]", "a + b"),
+        ("$RecursionLimit", "Infinity"),
         ("BaseForm[2026, 2]", "11111101010₂"),
         ("BaseForm[255, 16]", "ff₁₆"),
         ("Floor[10^30 Pi]", "3141592653589793238462643383279"),
@@ -51,7 +53,7 @@ fn both_doors_read_one_language() {
 }
 #[test]
 fn numbers_stand_as_people_write_them() {
-    for q in ["1 light year in km", "chance of a royal flush", "horsepower of 100 N*m at 3000 rpm"] {
+    for q in ["1 light year in km", "chance of a royal flush", "horsepower of 100 N*m at 3000 rpm", "lottery 6 from 49"] {
         let (p, t) = (page(q).text(), told(&mut quod_all::shared().kernel(), q).reply);
         assert!(!p.contains("*^") && !t.shown().contains("*^"), "{q}: {p}\n{}", t.shown());
     }
@@ -114,6 +116,17 @@ fn a_picture_has_the_numbers_of_the_kernel() {
             assert_eq!(e.args()[0].to_string(), want.to_string(), "{q} ({door})");
             assert_eq!(s.status.grade, Grade::Exact, "{q} ({door})");
         }
+    }
+}
+/// A function of the session is drawn at both doors, also if there is no formula for it.
+#[test]
+fn a_picture_knows_the_session() {
+    let mut k = quod_all::shared().kernel();
+    told(&mut k, "fib[0] = 0; fib[1] = 1; fib[n_] := fib[n] = fib[n - 1] + fib[n - 2]");
+    for q in ["DiscretePlot[fib[n], {n, 0, 10}]", "Plot[fib[Floor[x]], {x, 0, 5}]"] {
+        assert!(drawn(told(&mut k, q).cards).is_some(), "{q}: no picture in the notebook");
+        let p = door::open(quod_all::shared(), q, &Context::default(), &mut k).0.finish(&mut k);
+        assert!(drawn(p.cards).is_some(), "{q}: no picture on the page");
     }
 }
 #[test]

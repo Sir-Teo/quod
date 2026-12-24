@@ -336,3 +336,10 @@ dialog .tool { background: var(--wash); }
   #doc { padding: 0; max-width: none; }
   .cell { break-inside: avoid; padding-right: 0; }
 }
+/* The title needs a line of its own where the buttons leave it no more than a word */
+@media (max-width: 480px) {
+  html { scroll-padding-top: 110px; }
+  #bar { flex-wrap: wrap; height: auto; padding: 2px 8px; }
+  #title { flex: 1 0 100%; order: -1; padding: 6px; }
+  #undo { margin-right: auto; }
+}

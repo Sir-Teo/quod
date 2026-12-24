@@ -46,8 +46,8 @@ impl Task {
     pub fn run(self, cx: &Context, brain: &mut dyn Brain) -> Option<Card> {
         let rows = |id, title: &str, v: Vec<Row>| (!v.is_empty()).then(|| Card::new(id, title, Body::Rows(v)));
         match self {
-            Task::Graph(f, x) => crate::hand::lend(brain.kernel(), || graph::of_function(&f, &x)).map(|s| Card::new("plot", "Graph", Body::Plot(Box::new(s)))),
-            Task::Picture(e) => crate::hand::lend(brain.kernel(), || graph::scene(&e)).ok().map(|s| Card::new("plot", "Graph", Body::Plot(Box::new(s)))),
+            Task::Graph(f, x) => graph::of_function(&brain.kernel(), &f, &x).map(|s| Card::new("plot", "Graph", Body::Plot(Box::new(s)))),
+            Task::Picture(e) => graph::scene(&brain.kernel(), &e).ok().map(|s| Card::new("plot", "Graph", Body::Plot(Box::new(s)))),
             Task::Properties(f, x) => rows("properties", "Properties", study::properties(&f, &x, brain)),
             Task::Shape(f, x) => rows("shape", "Shape of the graph", study::shape(&f, &x, brain)),
             Task::Calculus(f, x) => rows("calculus", "Calculus", study::calculus(&f, &x, brain)),

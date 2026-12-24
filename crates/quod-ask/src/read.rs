@@ -207,7 +207,7 @@ fn all(t: &str, cx: &Context, brain: &mut dyn Brain) -> Result<Found, Option<Str
         for t in &texts {
             let f = take(claims::read(t, cx, brain))
                 .or_else(|| take(wording::read(t, brain)))
-                .or_else(|| take(graph::read(t)))
+                .or_else(|| take(graph::read(t, brain)))
                 .or_else(|| take(numbers::read(t, brain)))
                 .or_else(|| take(sets::read(t)))
                 .or_else(|| take(lines::read(t)))

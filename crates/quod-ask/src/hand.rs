@@ -6,9 +6,8 @@ use quod_expr::Expr;
 use quod_graphics::{Help, Points, Request};
 use quod_kernel::Kernel;
 use quod_num::work::{after, Limits};
-use std::cell::RefCell;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, LazyLock, Mutex};
+use std::sync::{Arc, Mutex};
 
 /// What all points of a function that has to be asked for one by one may take, in seconds.
 const POINTS: f64 = 4.0;
@@ -69,24 +68,7 @@ impl Help for Hand {
         self.late.load(Ordering::Relaxed)
     }
 }
-thread_local! {
-    static HERE: RefCell<Option<Kernel>> = const { RefCell::new(None) };
-}
-/// Pictures that are drawn in `f` know what this session has defined.
-pub fn lend<T>(k: Kernel, f: impl FnOnce() -> T) -> T {
-    struct Back(Option<Kernel>);
-    impl Drop for Back {
-        fn drop(&mut self) {
-            HERE.with(|h| *h.borrow_mut() = self.0.take());
-        }
-    }
-    let _back = Back(HERE.with(|h| h.borrow_mut().replace(k)));
-    f()
-}
-/// What a picture is asked for with: the kernel that was lent, or one without definitions.
-pub fn request() -> Request {
-    static PLAIN: LazyLock<Mutex<Kernel>> = LazyLock::new(|| Mutex::new(quod_bridge::session()));
-    let k = HERE.with(|h| h.borrow().as_ref().map(Kernel::fork)).or_else(|| PLAIN.lock().ok().map(|k| k.fork()));
-    let hand = k.map(|k| Arc::new(Hand { kernel: Mutex::new(k), late: Arc::default() }) as Arc<dyn Help>);
-    Request { help: hand, ..Request::default() }
+/// What a picture is asked for with: the kernel knows what this session has defined.
+pub fn request(k: &Kernel) -> Request {
+    Request { help: Some(Arc::new(Hand { kernel: Mutex::new(k.fork()), late: Arc::default() })), ..Request::default() }
 }

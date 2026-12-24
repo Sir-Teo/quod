@@ -25,6 +25,12 @@ fn names_have_a_sentence_and_an_example() {
 fn a_page_says_what_the_kernel_says() {
     assert!(site().unlike.len() <= 9, "{:#?}", site().unlike);
 }
+/// `x = 16; x //= Sqrt; x` does not make the square root a relative of ApplyTo.
+#[test]
+fn what_an_example_uses_is_not_related() {
+    let related = site().files["ref/ApplyTo.html"].split_once("id=\"see\"").expect("no related names").1;
+    assert!(!related.contains("Sqrt.html") && !related.contains("Sort.html"), "{related}");
+}
 #[test]
 fn a_page_is_light_and_safe() {
     for (name, text) in &site().files {

@@ -47,7 +47,7 @@ mod words;
 
 pub use brain::Brain;
 pub use graph::{card as graph, chart, image, settled, svg};
-pub use hand::{lend, request};
+pub use hand::request;
 pub use page::*;
 pub use plainly::{others, turned};
 pub use suggest::{close, EXAMPLES};

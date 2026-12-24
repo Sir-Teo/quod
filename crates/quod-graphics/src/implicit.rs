@@ -9,7 +9,7 @@
 use crate::curve::{sgn, Axis};
 use crate::iv::Iv;
 use crate::complex::real_form;
-use crate::prog::{fraction, Ext, Prog, J};
+use crate::prog::{fraction, Aid, Prog, J};
 use crate::scene::P2;
 use quod_expr::Expr;
 use std::collections::{HashMap, HashSet};
@@ -69,10 +69,10 @@ enum State {
 }
 
 /// Trace f = 0. `base` is the depth to which every box containing curve is split.
-pub fn zero_set(e: &Expr, vars: &[Expr; 2], x: Axis, y: Axis, base: u32, max: usize, ext: &[Ext]) -> Result<Contour, String> {
+pub fn zero_set(e: &Expr, vars: &[Expr; 2], x: Axis, y: Axis, base: u32, max: usize, ext: &Aid) -> Result<Contour, String> {
     let (num, den) = fraction(&real_form(e)?);
-    let f = Prog::new(&num, vars, ext)?;
-    let den = if den.is_int(1) { None } else { Some(Prog::new(&den, vars, ext)?) };
+    let f = Prog::with(&num, vars, ext)?;
+    let den = if den.is_int(1) { None } else { Some(Prog::with(&den, vars, ext)?) };
     // grow the view a little, by unround amounts, so that grid lines miss special points
     let grow = |a: Axis, s: f64, t: f64| {
         let (l, h) = (a.inv(-a.px * s), a.inv(a.px * (1.0 + t)));
@@ -392,7 +392,7 @@ enum Tree {
     Const(bool),
 }
 impl Cond {
-    fn build(&mut self, e: &Expr, neg: bool, vars: &[Expr], ext: &[Ext]) -> Result<Tree, String> {
+    fn build(&mut self, e: &Expr, neg: bool, vars: &[Expr], ext: &Aid) -> Result<Tree, String> {
         let many = |c: &mut Cond, a: &[Expr], neg| a.iter().map(|x| c.build(x, neg, vars, ext)).collect::<Result<Vec<_>, _>>();
         Ok(match (e.head_name(), e.args()) {
             (Some("And"), a) => { let v = many(self, a, neg)?; if neg { Tree::Or(v) } else { Tree::And(v) } }
@@ -404,7 +404,7 @@ impl Cond {
                     let (l, r) = if neg { (r, l) } else { (l, r) };
                     let d = Expr::call("Subtract", vec![l.clone(), r.clone()]);
                     let strict = h.len() < 8;
-                    self.leaves.push((Prog::new(&d, vars, ext)?, strict != neg));
+                    self.leaves.push((Prog::with(&d, vars, ext)?, strict != neg));
                     Ok(Tree::Leaf(self.leaves.len() - 1))
                 }).collect::<Result<Vec<_>, String>>()?;
                 if v.len() == 1 { v.into_iter().next().unwrap() } else if neg { Tree::Or(v) } else { Tree::And(v) }
@@ -435,7 +435,7 @@ impl Cond {
         }
     }
 }
-pub fn region(e: &Expr, vars: &[Expr; 2], x: Axis, y: Axis, max: usize, ext: &[Ext]) -> Result<Region, String> {
+pub fn region(e: &Expr, vars: &[Expr; 2], x: Axis, y: Axis, max: usize, ext: &Aid) -> Result<Region, String> {
     let mut c = Cond { tree: Tree::Const(true), leaves: vec![] };
     c.tree = c.build(e, false, vars, ext)?;
     let sure = c.leaves.iter().all(|l| l.0.sure);

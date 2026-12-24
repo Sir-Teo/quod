@@ -2,7 +2,7 @@
 use crate::curve::Axis;
 use crate::implicit::{region, zero_set, Contour};
 use crate::plot::{equalize, pretty, Want};
-use crate::prog::{exact_at, Ext, Prog, J};
+use crate::prog::{exact_at, Aid, Prog, J};
 use crate::scene::*;
 use crate::study::Loc;
 use crate::ticks::{linear, number};
@@ -29,7 +29,7 @@ fn difference(e: &Expr) -> Expr {
 }
 
 /// Curves given by equations. Without a window, one that fits the curves is found.
-pub fn equations(es: &[Expr], v: &[Expr; 2], want: &Want, ext: &[Ext]) -> Result<Scene, String> {
+pub fn equations(es: &[Expr], v: &[Expr; 2], want: &Want, ext: &Aid) -> Result<Scene, String> {
     if es.is_empty() || es.len() > 8 { return Err("Give between one and eight equations".into()) }
     let fs: Vec<Expr> = es.iter().map(difference).collect();
     let mut notes: Vec<String> = vec![];
@@ -56,7 +56,7 @@ pub fn equations(es: &[Expr], v: &[Expr; 2], want: &Want, ext: &[Ext]) -> Result
         any |= !c.paths.is_empty();
         knots(&c, f, v, i, &ax, &ay, &mut items, &mut feats, &mut vague, &mut any);
         items.push(Item::Lines { style: Style::series(i), paths: c.paths });
-        for n in Prog::new(f, v, ext)?.notes { if !notes.contains(&n) { notes.push(n) } }
+        for n in Prog::with(f, v, ext)?.notes { if !notes.contains(&n) { notes.push(n) } }
     }
     feats.retain(|f: &Feature| f.x >= ax.lo && f.x <= ax.hi && f.y >= ay.lo && f.y <= ay.hi);
     if feats.len() > 40 { notes.push(format!("There are {} crossings, ends and other special points here, too many to mark.", feats.len())); feats.clear() }
@@ -64,7 +64,7 @@ pub fn equations(es: &[Expr], v: &[Expr; 2], want: &Want, ext: &[Ext]) -> Result
     if !any && vague == 0 {
         return Err(if proved { "Interval arithmetic proved that no point of this window satisfies the equation".into() } else { "No solutions were found in this window".into() });
     }
-    let sure = fs.iter().all(|f| Prog::new(f, v, ext).is_ok_and(|p| p.sure));
+    let sure = fs.iter().all(|f| Prog::with(f, v, ext).is_ok_and(|p| p.sure));
     if vague > 0 { notes.push("A hatched spot is too close to 0 to tell whether it holds solutions.".into()) }
     let proved = proved && vague == 0;
     let status = if !sure { Status { grade: Grade::Estimate, reason: "The curve is found by sampling, so a small loop could be missed".into() } }
@@ -134,7 +134,7 @@ fn crossing(p: &Prog, b: &[f64; 4]) -> Option<P2> {
     ok.then(|| [tidy(x, w), tidy(y, h)])
 }
 /// A window that contains the curves, or a natural part of them.
-fn fit(fs: &[Expr], v: &[Expr; 2], ext: &[Ext]) -> Result<((f64, f64), (f64, f64)), String> {
+fn fit(fs: &[Expr], v: &[Expr; 2], ext: &Aid) -> Result<((f64, f64), (f64, f64)), String> {
     let around = |b: [f64; 4], least: f64| {
         let m = 0.18 * (b[1] - b[0]).max(b[3] - b[2]).max(least);
         let s = crate::ticks::step(b[1] - b[0] + b[3] - b[2] + 4.0 * m, 60.0);
@@ -172,10 +172,10 @@ fn fit(fs: &[Expr], v: &[Expr; 2], ext: &[Ext]) -> Result<((f64, f64), (f64, f64
 }
 
 /// ContourPlot (with `levels`) or DensityPlot of a function.
-pub fn density(e: &Expr, v: &[Expr; 2], want: &Want, levels: Option<Levels>, ext: &[Ext]) -> Result<Scene, String> {
+pub fn density(e: &Expr, v: &[Expr; 2], want: &Want, levels: Option<Levels>, ext: &Aid) -> Result<Scene, String> {
     let (rx, ry) = (want.x.unwrap_or((-3.0, 3.0)), want.y.unwrap_or((-3.0, 3.0)));
     let (ax, ay) = axes(rx, ry, want)?;
-    let p = Prog::new(e, v, ext)?;
+    let p = Prog::with(e, v, ext)?;
     let nx = 180usize;
     let ny = ((nx as f64 * want.h / want.w).round() as usize).clamp(20, 400);
     let mut buf: Vec<J<f64, 0>> = vec![];
@@ -224,7 +224,7 @@ pub enum Levels {
     At(Vec<f64>),
 }
 
-pub fn regions(es: &[Expr], v: &[Expr; 2], want: &Want, ext: &[Ext]) -> Result<Scene, String> {
+pub fn regions(es: &[Expr], v: &[Expr; 2], want: &Want, ext: &Aid) -> Result<Scene, String> {
     if es.is_empty() || es.len() > 4 { return Err("Give between one and four conditions".into()) }
     let (mut rx, mut ry) = (want.x.unwrap_or((-3.0, 3.0)), want.y.unwrap_or((-3.0, 3.0)));
     if want.equal { equalize(&mut rx, &mut ry, want, (want.x.is_some(), want.y.is_some())) }
@@ -254,7 +254,7 @@ pub fn regions(es: &[Expr], v: &[Expr; 2], want: &Want, ext: &[Ext]) -> Result<S
         }
     }
     if open { notes.push("A dashed border is not part of the region; a solid one is.".into()) }
-    let sure = es.iter().all(|e| Prog::new(e, v, ext).is_ok_and(|p| p.sure));
+    let sure = es.iter().all(|e| Prog::with(e, v, ext).is_ok_and(|p| p.sure));
     if !any { return Err(if sure && decided > 0.999_99 { "Interval arithmetic proved that no point of this window satisfies the condition" } else { "No part of this window was found to satisfy the condition" }.into()) }
     items.append(&mut lines);
     let status = if sure && decided > 0.9 { Status { grade: Grade::Rigorous, reason: format!("Interval arithmetic settled {}% of the window; only a strip about two pixels wide along the border is estimated", number((decided * 1000.0).floor() / 10.0, 3)) } }
@@ -264,10 +264,10 @@ pub fn regions(es: &[Expr], v: &[Expr; 2], want: &Want, ext: &[Ext]) -> Result<S
 }
 
 /// VectorPlot, or StreamPlot with `flow`.
-pub fn vectors(f: &[Expr; 2], v: &[Expr; 2], want: &Want, flow: bool, ext: &[Ext]) -> Result<Scene, String> {
+pub fn vectors(f: &[Expr; 2], v: &[Expr; 2], want: &Want, flow: bool, ext: &Aid) -> Result<Scene, String> {
     let (rx, ry) = (want.x.unwrap_or((-3.0, 3.0)), want.y.unwrap_or((-3.0, 3.0)));
     let (ax, ay) = axes(rx, ry, want)?;
-    let (p, q) = (Prog::new(&f[0], v, ext)?, Prog::new(&f[1], v, ext)?);
+    let (p, q) = (Prog::with(&f[0], v, ext)?, Prog::with(&f[1], v, ext)?);
     let (mut b, mut c): (Vec<J<f64, 0>>, Vec<J<f64, 0>>) = (vec![], vec![]);
     // direction in pixels, and the true length
     let (kx, ky) = (ax.px / (ax.hi - ax.lo), ay.px / (ay.hi - ay.lo));

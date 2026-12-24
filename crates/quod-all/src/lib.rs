@@ -26,7 +26,7 @@ impl quod_host::World for Here {
         quod_host::Nowhere.pack(name)
     }
     fn svg(&self, e: &quod_expr::Expr) -> Result<String, String> {
-        quod_ask::svg(e)
+        quod_ask::svg(&shared().kernel(), e)
     }
 }
 /// The system that whoever asks in words shares. It holds no definitions, so it is made once.

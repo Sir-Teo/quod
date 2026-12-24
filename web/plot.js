@@ -132,6 +132,14 @@ const along = (s, t) => { t = Math.min(Math.max(t, 0), 1) * (s.length - 1); cons
 const sequential = (t, dark) => along(BLUES, dark ? 1 - t : t);
 const diverging = (t, dark) => { const arm = t < 0 ? COOL : WARM; return along([hex(dark ? 0x383838 : 0xefefef), ...(dark ? [...arm].reverse() : arm)], Math.abs(t)); };
 const rgb = c => `rgb(${c.join()})`;
+const light = c => c.map(v => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4).reduce((a, v, k) => a + v * [0.2126, 0.7152, 0.0722][k], 0);
+/** `c` as far towards `ink` as words need to be read on `bg`: 4.5 to 1. */
+const legible = (c, ink, bg) => {
+  const g = document.createElement('canvas').getContext('2d'), of = c => { g.fillStyle = c; return g.fillStyle[0] === '#' ? hex(parseInt(g.fillStyle.slice(1), 16)) : null; };
+  const [a, b, w] = [of(c), of(ink), light(of(bg) || [255, 255, 255])];
+  if (!a || !b) return c;
+  for (let t = 0; ; t += 0.1) { const m = along([a, b], t), [x, y] = [light(m), w].sort((p, q) => q - p); if (t >= 1 || (x + 0.05) / (y + 0.05) >= 4.5) return rgb(m); }
+};
 
 const bytes = b64 => { const s = atob(b64), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; };
 const isDark = node => { const m = getComputedStyle(node).getPropertyValue('--qbg').trim(); const c = document.createElement('canvas').getContext('2d'); c.fillStyle = m || '#fff'; const h = c.fillStyle; if (h[0] !== '#') return false; return parseInt(h.slice(1, 3), 16) + parseInt(h.slice(3, 5), 16) + parseInt(h.slice(5, 7), 16) < 384; };
@@ -507,7 +515,7 @@ function plane(host, first, opts) {
         g.fillText(t, x, y + 0.35 * e + (k - (lines.length - 1) / 2) * (e + 2));
       });
     },
-    text(i) { g.fillStyle = paint(i.c); g.font = `14px ${ink.font}`; g.textAlign = ['right', 'center', 'left'][i.anchor + 1]; g.fillText(i.t, X(i.at[0]), Y(i.at[1]) + 5); },
+    text(i) { g.fillStyle = legible(paint(i.c), ink.ink, ink.bg); g.font = `14px ${ink.font}`; g.textAlign = ['right', 'center', 'left'][i.anchor + 1]; g.fillText(i.t, X(i.at[0]), Y(i.at[1]) + 5); },
     arrow(i) {
       DRAW.line({ ...i, p: [i.p] });
       const n = i.p.length, x = X(i.p[n - 2]), y = Y(i.p[n - 1]), dx = x - X(i.p[n - 4]), dy = y - Y(i.p[n - 3]), m = Math.hypot(dx, dy) || 1, ux = dx / m, uy = dy / m, k = 7 + 2 * (i.w || 2);

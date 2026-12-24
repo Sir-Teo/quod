@@ -5,7 +5,6 @@ use crate::iv::{self, Iv};
 use crate::complex::real_form;
 use quod_expr::{Expr, Node};
 use quod_num::Rat;
-use std::cell::RefCell;
 use std::collections::HashMap;
 use std::f64::consts::PI;
 use std::sync::Arc;
@@ -40,20 +39,11 @@ pub trait Help: Send + Sync {
     /// Did a function take so long that some points were left out?
     fn late(&self) -> bool { false }
 }
-thread_local! {
-    /// Who helps with the picture that is being drawn.
-    static HELP: RefCell<Option<Arc<dyn Help>>> = const { RefCell::new(None) };
-}
-pub(crate) fn help() -> Option<Arc<dyn Help>> {
-    HELP.with(|h| h.borrow().clone())
-}
-pub(crate) fn helped<T>(by: &Option<Arc<dyn Help>>, f: impl FnOnce() -> T) -> T {
-    struct Back(Option<Arc<dyn Help>>);
-    impl Drop for Back {
-        fn drop(&mut self) { HELP.with(|h| *h.borrow_mut() = self.0.take()) }
-    }
-    let _back = Back(HELP.with(|h| std::mem::replace(&mut *h.borrow_mut(), by.clone())));
-    f()
+/// What a caller lends to a picture: functions of its own, and an evaluator.
+#[derive(Clone, Default)]
+pub struct Aid {
+    pub ext: Vec<Ext>,
+    pub help: Option<Arc<dyn Help>>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -396,7 +386,10 @@ pub struct Prog {
 }
 impl Prog {
     pub fn new(e: &Expr, vars: &[Expr], ext: &[Ext]) -> Result<Prog, String> {
-        let mut c = Compiler { vars, ext, p: Prog { ops: vec![], ext: ext.to_vec(), points: vec![], sure: true, notes: vec![] }, seen: HashMap::new(), depth: 0, asked: 0 };
+        Prog::with(e, vars, &Aid { ext: ext.to_vec(), help: None })
+    }
+    pub fn with(e: &Expr, vars: &[Expr], aid: &Aid) -> Result<Prog, String> {
+        let mut c = Compiler { vars, ext: &aid.ext, help: aid.help.as_deref(), p: Prog { ops: vec![], ext: aid.ext.clone(), points: vec![], sure: true, notes: vec![] }, seen: HashMap::new(), depth: 0, asked: 0 };
         let r = c.go(&real_form(e)?)?;
         // the answer is always the last instruction
         if r + 1 != c.p.ops.len() {
@@ -463,6 +456,7 @@ pub(crate) const ROOT_NOTE: &str = "A root such as x^(1/3) means the principal r
 struct Compiler<'a> {
     vars: &'a [Expr],
     ext: &'a [Ext],
+    help: Option<&'a dyn Help>,
     p: Prog,
     seen: HashMap<Expr, usize>,
     depth: usize,
@@ -500,7 +494,7 @@ impl Compiler<'_> {
     }
     /// What is not known here may be another formula to the evaluator that helps, or at least a function with values.
     fn other(&mut self, e: &Expr) -> Option<usize> {
-        let by = help().filter(|_| !e.is_number() && e.as_str().is_none() && !e.is_list() && self.asked < 40)?;
+        let by = self.help.filter(|_| !e.is_number() && e.as_str().is_none() && !e.is_list() && self.asked < 40)?;
         self.asked += 1;
         if let Some(i) = by.formula(e, self.vars).filter(|f| f != e).and_then(|f| self.go(&f).ok()) { return Some(i) }
         let f = by.points(e, self.vars)?;

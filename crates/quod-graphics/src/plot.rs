@@ -2,7 +2,7 @@
 use crate::complex::{split, Z};
 use crate::curve::{self, rough, trace, Axis, Cell, Formula, Graph, Path, Side, What};
 use crate::iv::Iv;
-use crate::prog::{exact, Ex, Ext, Prog, ROOT_NOTE};
+use crate::prog::{exact, Ex, Aid, Prog, ROOT_NOTE};
 use crate::scene::*;
 use crate::study::{close, features, show, trig, windows, Func, Study};
 use crate::ticks::number;
@@ -203,7 +203,7 @@ fn heights(fs: &[Func], st: &[Study], flat: &[Option<(f64, f64)>], x: (f64, f64)
     if log.1 { (10f64.powf(lo.max(-300.0)), 10f64.powf(hi.min(300.0)), cut) } else { (lo, hi, cut) }
 }
 
-pub fn plot(es: &[Expr], x: &Expr, want: &Want, ext: &[Ext]) -> Result<Scene, String> {
+pub fn plot(es: &[Expr], x: &Expr, want: &Want, ext: &Aid) -> Result<Scene, String> {
     if es.is_empty() { return Err("There is no function to plot".into()) }
     if es.len() > 8 { return Err("At most eight curves can be told apart in one plot; split them into several".into()) }
     let fs = es.iter().map(|e| Func::new(e, x, ext)).collect::<Result<Vec<_>, _>>()?;
@@ -406,10 +406,10 @@ pub fn plot(es: &[Expr], x: &Expr, want: &Want, ext: &[Ext]) -> Result<Scene, St
     })
 }
 /// Is the formula real somewhere in the gaps after all, because imaginary parts cancel?
-fn veiled(e: &Expr, x: &Expr, ext: &[Ext], gaps: &[(f64, f64)]) -> bool {
+fn veiled(e: &Expr, x: &Expr, ext: &Aid, gaps: &[(f64, f64)]) -> bool {
     let Some(Z { re, im: Some(im) }) = split(e) else { return false };
     let v = std::slice::from_ref(x);
-    let (Ok(p), Ok(q)) = (Prog::new(&re, v, ext), Prog::new(&im, v, ext)) else { return false };
+    let (Ok(p), Ok(q)) = (Prog::with(&re, v, ext), Prog::with(&im, v, ext)) else { return false };
     let hits = gaps.iter().filter(|g| g.1 > g.0).take(20).flat_map(|g| (1..8).map(move |i| g.0 + (g.1 - g.0) * (i as f64 + 0.123) / 8.3)).filter(|&t| { let (r, i) = (p.f(&[t]), q.iv(&[Iv::pt(t)])); r.is_finite() && i.has(0.0) && i.mag() <= 1e-12 * r.abs() }).count();
     hits > 2
 }
@@ -442,11 +442,11 @@ pub fn pretty(e: &Expr) -> String {
 }
 
 /// Parametric curves (x(t), y(t)) and polar curves.
-pub fn parametric(cs: &[(Expr, Expr)], t: &Expr, tr: (f64, f64), want: &Want, ext: &[Ext]) -> Result<Scene, String> {
+pub fn parametric(cs: &[(Expr, Expr)], t: &Expr, tr: (f64, f64), want: &Want, ext: &Aid) -> Result<Scene, String> {
     if cs.is_empty() || cs.len() > 8 { return Err("Give between one and eight curves".into()) }
     if !(tr.0.is_finite() && tr.1.is_finite() && tr.0 < tr.1) { return Err("The parameter range must go from a smaller number to a larger one".into()) }
     let vars = std::slice::from_ref(t);
-    let ps = cs.iter().map(|(x, y)| Ok((Prog::new(x, vars, ext)?, Prog::new(y, vars, ext)?))).collect::<Result<Vec<_>, String>>()?;
+    let ps = cs.iter().map(|(x, y)| Ok((Prog::with(x, vars, ext)?, Prog::with(y, vars, ext)?))).collect::<Result<Vec<_>, String>>()?;
     let mut notes: Vec<String> = vec![];
     // window from samples plus enclosures of coarse pieces when those are tight
     let (mut xs, mut ys) = (vec![], vec![]);

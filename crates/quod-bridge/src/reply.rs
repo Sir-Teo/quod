@@ -370,7 +370,8 @@ fn dressed(k: &mut Kernel, h: &str, e: &Expr, v: Expr, rec: &Record, mut r: Repl
     } else if h == "Sum" && (endless(&v) || v.is_sym("Indeterminate")) {
         r.words.get_or_insert(if endless(&v) { "The series diverges to infinity" } else { "The series diverges, so it has no sum" }.into());
         r.result = Some(v);
-    } else if endless(&v) && !operation(h) && !e.any(&mut |t| t.is(sym::INFINITY)) {
+    // $RecursionLimit is infinite, and nothing went wrong with that
+    } else if endless(&v) && e.as_sym().is_none() && !operation(h) && !e.any(&mut |t| t.is(sym::INFINITY)) {
         r.words = Some(format!("Undefined: there is no such number. Close to it, the values go to {v}"));
         (r.grade, r.reason) = (Grade::Unverified, NO_VALUE.into());
         r.result = Some(v);
@@ -425,8 +426,8 @@ fn open(e: &Expr) -> bool {
     e.variables().iter().any(|x| !bound.contains(x))
 }
 fn present(k: &Kernel, r: &mut Reply, h: &str, e: &Expr, v: Expr) {
-    if matches!(v.head_name(), Some("FullForm" | "InputForm" | "OutputForm" | "TeXForm" | "BaseForm")) {
-        r.words = quod_expr::dressed(&v);
+    if matches!(v.head_name(), Some("FullForm" | "InputForm" | "OutputForm" | "TeXForm" | "BaseForm" | "StandardForm" | "TraditionalForm" | "Short" | "Defer")) {
+        r.words = Some(quod_expr::plain(&v));
     }
     if h == "FunctionDomain" && v.is_sym("True") {
         r.words = Some("All real numbers".into());

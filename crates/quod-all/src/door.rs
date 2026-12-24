@@ -17,9 +17,6 @@ pub enum By {
     Before,
 }
 pub fn open(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Asked, By) {
-    quod_ask::lend(brain.kernel(), || opened(s, text, cx, brain))
-}
-fn opened(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Asked, By) {
     let shorter = stepwise(text);
     let text = shorter.as_deref().unwrap_or(text);
     if let Some(n) = crate::names::read(&s.kernel(), text) {
@@ -334,7 +331,7 @@ pub fn pull(s: &System, own: &Kernel, source: &str, k: usize, to: [f64; 2], draf
     let v = r.value().map_err(|e| e.text.clone())?;
     // Where the call has no words of its own, what the picture says about itself
     let says = Some(s.reader.echo(&call)).filter(|t| !t.contains('[')).unwrap_or_else(|| quod_host::draw::said(v, &|e| s.reader.table.say(e)));
-    Ok(Pulled { draft, card: look(s, "Picture", &call, v, draft).ok_or("This gives no picture")??, says, query: quod_host::draw::about(rules).unwrap_or(&call).to_string(), call: call.to_string() })
+    Ok(Pulled { draft, card: look_in(own, s, "Picture", &call, v, draft).ok_or("This gives no picture")??, says, query: quod_host::draw::about(rules).unwrap_or(&call).to_string(), call: call.to_string() })
 }
 fn owner(s: &System, r: &quod_host::read::Reading) -> &'static str {
     let t = &s.reader.table;
@@ -350,8 +347,12 @@ pub fn picture(s: &System, title: &str, call: &Expr, v: &Expr) -> Option<Card> {
 /// The card for a value that is looked at and not read as a line: a picture, a chart, a table or a layout. The error is the
 /// reason why such a value cannot be drawn.
 pub fn look(s: &System, title: &str, call: &Expr, v: &Expr, draft: bool) -> Option<Result<Card, String>> {
+    look_in(&s.kernel(), s, title, call, v, draft)
+}
+/// The same in a session: `k` knows what it has defined.
+pub fn look_in(k: &Kernel, s: &System, title: &str, call: &Expr, v: &Expr, draft: bool) -> Option<Result<Card, String>> {
     if v.head_name() == Some("Chart") {
-        return Some(quod_ask::chart(if title == "Picture" { "Chart" } else { title }, v, draft));
+        return Some(quod_ask::chart(k, if title == "Picture" { "Chart" } else { title }, v, draft));
     }
     if let Some(t) = Table::of(v) {
         let (head, rows) = layout::first(&t, shown_of(t.rows), &|e| s.reader.table.say(e));
@@ -360,16 +361,16 @@ pub fn look(s: &System, title: &str, call: &Expr, v: &Expr, draft: bool) -> Opti
     // The curves of a Plot are drawn from their formulas, which say more than the points that came of them
     let curves = v.head_name() == Some("Graphics") && call.head_name() == Some("Plot");
     if curves || s.reader.table.picture(v) {
-        return Some(quod_ask::chart(title, &if curves { quod_ask::settled(&s.kernel(), call) } else { v.clone() }, draft));
+        return Some(quod_ask::chart(k, title, &if curves { quod_ask::settled(k, call) } else { v.clone() }, draft));
     }
     if let Some(why) = s.reader.table.wrong(v) {
         return Some(Err(why));
     }
     if let Some(b) = s.reader.table.boxes(&numbered(s, v)) {
-        let door = layout::Door { table: &s.reader.table, html: &|e| inside(s, e), text: &|e| match look(s, "", e, e, false) { None => piece(s, e).text, Some(Err(why)) => why, Some(Ok(c)) => c.text().trim_end().replace("\n  ", "\n").trim_start().into() } };
+        let door = layout::Door { table: &s.reader.table, html: &|e| inside(k, s, e), text: &|e| match look_in(k, s, "", e, e, false) { None => piece(s, e).text, Some(Err(why)) => why, Some(Ok(c)) => c.text().trim_end().replace("\n  ", "\n").trim_start().into() } };
         return Some(Ok(Card::new("layout", if title == "Picture" { "Layout" } else { title }, Body::Layout { html: door.html(&b), text: door.text(&b), code: call.to_string() })));
     }
-    drawing(s, title, call, v).map(Ok)
+    drawing(k, s, title, call, v).map(Ok)
 }
 /// `NumberForm[Pi, 5]` with the digits of Pi, which the areas have no way to work out.
 fn numbered(s: &System, v: &Expr) -> Expr {
@@ -393,9 +394,9 @@ fn shown_of(rows: usize) -> usize {
     if rows <= 17 { rows } else { 12 }
 }
 /// A value inside a layout that is no layout itself.
-fn inside(s: &System, e: &Expr) -> layout::Shown {
+fn inside(k: &Kernel, s: &System, e: &Expr) -> layout::Shown {
     let markup = match e.head_name() {
-        _ if e.head_name() == Some("Chart") || s.reader.table.picture(e) => match quod_ask::image(e) { Ok(m) => Some(m), Err(why) => return layout::Shown::Words(why) },
+        _ if e.head_name() == Some("Chart") || s.reader.table.picture(e) => match quod_ask::image(k, e) { Ok(m) => Some(m), Err(why) => return layout::Shown::Words(why) },
         Some("Drawing") => quod_host::draw::svg(e, WIDTH, &|e| s.reader.table.say(e)),
         _ => None,
     };
@@ -406,10 +407,10 @@ fn inside(s: &System, e: &Expr) -> layout::Shown {
         _ => layout::Shown::Words(p.text),
     }
 }
-fn drawing(s: &System, title: &str, call: &Expr, v: &Expr) -> Option<Card> {
+fn drawing(k: &Kernel, s: &System, title: &str, call: &Expr, v: &Expr) -> Option<Card> {
     // A graph of formulas is drawn by the library for graphs, as those of the older readers are
     if let Some([e]) = v.args_of("Hold").filter(|e| e[0].head_name() == Some("Plot") || e[0].head_name() == Some("ContourPlot")) {
-        return quod_ask::graph(title, e);
+        return quod_ask::graph(k, title, e);
     }
     let svg = quod_host::draw::svg(v, WIDTH, &|e| s.reader.table.say(e))?;
     let handles = v.args()[2].len();
@@ -465,7 +466,7 @@ fn piece(s: &System, v: &Expr) -> Piece {
     }
     let text = s.reader.table.say(v);
     let words = v.as_rat().is_some() || v.as_real().is_some() || v.any(&mut |t| matches!(t.head_name(), Some("Quantity" | "Entity" | "Rule" | "Around")) || t.as_str().is_some());
-    if words || text != v.to_string() { Piece::from(text) } else { Piece::from(v) }
+    if words || text != v.to_string() { Piece::from(quod_expr::powers(&text)) } else { Piece::from(v) }
 }
 /// Each solution on a line of its own: {{x -> 2, y -> 3}, {x -> 3, y -> 2}} and {x == 2, x == 3}. One of several letters
 /// is one line, x = 3, y = 1.
@@ -558,7 +559,7 @@ fn show(s: &System, p: &page::Page) -> Page {
         Some(Ok(c)) if !table => out.cards.push(c),
         table => {
             out.cards.extend(table.and_then(Result::ok));
-            let decimal = a.cards.iter().find(|c| c.title == "As a decimal").and_then(|c| c.record.value().ok()).map(|d| t.say(&rounded(d, 9)));
+            let decimal = a.cards.iter().find(|c| c.title == "As a decimal").and_then(|c| c.record.value().ok()).map(|d| quod_expr::powers(&t.say(&rounded(d, 9))));
             let lines = if v.is_list() && !v.is_empty() && v.len() <= 200 && !v.args().iter().any(Expr::is_list) && v.args().iter().any(|x| x.args_of("Entity").is_some()) { v.args().iter().map(|x| piece(s, x)).collect() } else { vec![piece(s, v)] };
             // "is 3, 4, 5 a right triangle" is a question to be answered with yes or no
             let yes = (a.reading.lang != quod_host::read::CODE && t.kinds[a.reading.gives].name == "Truth").then_some(v).and_then(|v| if v.is_sym("True") { Some("Yes") } else if v.is_sym("False") { Some("No") } else { None });

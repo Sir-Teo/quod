@@ -59,7 +59,7 @@ pub fn reply(k: &mut Kernel, src: &str, cx: &Context) -> Result<Told, String> {
         Err(m) if src.contains('[') => {
             let e = quod_expr::parse(typed).ok().filter(|e| e.head_name() == Some("Plot")).ok_or(m.clone())?;
             let e = quod_ask::settled(k, &e);
-            let Some(Ok(card)) = quod_ask::lend(k.fork(), || door::look(shared(), "Picture", &e, &e, false)) else { return Err(m) };
+            let Some(Ok(card)) = door::look_in(k, shared(), "Picture", &e, &e, false) else { return Err(m) };
             return Ok(pictured(Reply::new("Picture", &e, Grade::NoClaim), card));
         }
         Err(m) => {
@@ -76,7 +76,7 @@ pub fn reply(k: &mut Kernel, src: &str, cx: &Context) -> Result<Told, String> {
     let drawn = if plain { asked } else { r.value.clone().unwrap_or(Expr::null()) };
     if let Some(card) = (!whole && r.value.is_some()).then(|| quod_ask::settled(k, &drawn)).and_then(|v| {
         r.value = Some(v.clone());
-        quod_ask::lend(k.fork(), || door::look(shared(), "Picture", &r.question, &v, false))
+        door::look_in(k, shared(), "Picture", &r.question, &v, false)
     }) {
         let card = card?;
         // The list of shapes, columns or cells is nothing to read

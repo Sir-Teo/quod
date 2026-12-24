@@ -4,7 +4,7 @@
 //! triangles stay close to the true surface, and are left open where the surface breaks.
 use crate::curve::{trace, Axis, Formula, What};
 use crate::iv::Iv;
-use crate::prog::{fraction, Ext, Prog, J};
+use crate::prog::{fraction, Aid, Prog, J};
 use crate::scene::{base64, esc, floats, full, list, Grade, Paint, Scene, Status, View};
 use quod_expr::Expr;
 use std::collections::{HashMap, HashSet};
@@ -372,11 +372,11 @@ fn reach(f: &Prog, x: (f64, f64), y: (f64, f64), r: &mut (f64, f64)) -> Vec<P3> 
 }
 
 /// Plot3D: one or more surfaces z = f(x, y).
-pub fn plot3(es: &[Expr], vars: &[Expr; 2], x: (f64, f64), y: (f64, f64), want: &Want3, ext: &[Ext]) -> Result<Scene, String> {
+pub fn plot3(es: &[Expr], vars: &[Expr; 2], x: (f64, f64), y: (f64, f64), want: &Want3, ext: &Aid) -> Result<Scene, String> {
     range_ok(x)?;
     range_ok(y)?;
     if es.is_empty() || es.len() > 4 { return Err("Give between one and four surfaces".into()) }
-    let ps = es.iter().map(|e| Ok([Prog::new(&vars[0], vars, ext)?, Prog::new(&vars[1], vars, ext)?, Prog::new(e, vars, ext)?])).collect::<Result<Vec<_>, String>>()?;
+    let ps = es.iter().map(|e| Ok([Prog::with(&vars[0], vars, ext)?, Prog::with(&vars[1], vars, ext)?, Prog::with(e, vars, ext)?])).collect::<Result<Vec<_>, String>>()?;
     let mut notes: Vec<String> = vec![];
     let z = match want.z {
         Some(z) => { range_ok(z)?; z }
@@ -442,11 +442,11 @@ pub fn plot3(es: &[Expr], vars: &[Expr; 2], x: (f64, f64), y: (f64, f64), want: 
     ))
 }
 /// ParametricPlot3D surfaces: (x, y, z) as functions of (u, v).
-pub fn surfaces(es: &[[Expr; 3]], vars: &[Expr; 2], u: (f64, f64), v: (f64, f64), want: &Want3, ext: &[Ext]) -> Result<Scene, String> {
+pub fn surfaces(es: &[[Expr; 3]], vars: &[Expr; 2], u: (f64, f64), v: (f64, f64), want: &Want3, ext: &Aid) -> Result<Scene, String> {
     range_ok(u)?;
     range_ok(v)?;
     if es.is_empty() || es.len() > 6 { return Err("Give between one and six surfaces".into()) }
-    let ps = es.iter().map(|e| Ok([Prog::new(&e[0], vars, ext)?, Prog::new(&e[1], vars, ext)?, Prog::new(&e[2], vars, ext)?])).collect::<Result<Vec<_>, String>>()?;
+    let ps = es.iter().map(|e| Ok([Prog::with(&e[0], vars, ext)?, Prog::with(&e[1], vars, ext)?, Prog::with(&e[2], vars, ext)?])).collect::<Result<Vec<_>, String>>()?;
     let mut b: Vec<P3> = vec![];
     for p in &ps { for i in 0..=48 { for j in 0..=48 {
         let t = [u.0 + (u.1 - u.0) * i as f64 / 48.0, v.0 + (v.1 - v.0) * j as f64 / 48.0];
@@ -483,7 +483,7 @@ pub fn surfaces(es: &[[Expr; 3]], vars: &[Expr; 2], u: (f64, f64), v: (f64, f64)
 }
 /// Turn the curve (r(t), z(t)) around the vertical axis (`about_z`), or y = f(x) around the
 /// horizontal axis. With `solid`, close the ends with discs.
-pub fn revolve(r: &Expr, h: &Expr, t: &Expr, tr: (f64, f64), turn: (f64, f64), about_x: bool, solid: bool, want: &Want3, ext: &[Ext]) -> Result<Scene, String> {
+pub fn revolve(r: &Expr, h: &Expr, t: &Expr, tr: (f64, f64), turn: (f64, f64), about_x: bool, solid: bool, want: &Want3, ext: &Aid) -> Result<Scene, String> {
     let a = Expr::sym("\u{3b8}");
     if t == &a { return Err("Use a different name for the variable; θ is the turning angle".into()) }
     let f = |h: &str| Expr::call(h, vec![a.clone()]);
@@ -494,7 +494,7 @@ pub fn revolve(r: &Expr, h: &Expr, t: &Expr, tr: (f64, f64), turn: (f64, f64), a
     let View::Solid(sc) = &mut s.view else { unreachable!() };
     if solid {
         for e in [tr.0, tr.1] {
-            let v = |x: &Expr| Prog::new(x, std::slice::from_ref(t), ext).map(|p| p.f(&[e]));
+            let v = |x: &Expr| Prog::with(x, std::slice::from_ref(t), ext).map(|p| p.f(&[e]));
             let (rad, hh) = (v(r)?, v(h)?);
             if !rad.is_finite() || !hh.is_finite() || rad.abs() < 1e-9 { continue }
             let mut mesh = Mesh::default();
@@ -516,11 +516,11 @@ pub fn revolve(r: &Expr, h: &Expr, t: &Expr, tr: (f64, f64), turn: (f64, f64), a
     Ok(s)
 }
 /// ParametricPlot3D curves.
-pub fn curves3(es: &[[Expr; 3]], t: &Expr, tr: (f64, f64), want: &Want3, ext: &[Ext]) -> Result<Scene, String> {
+pub fn curves3(es: &[[Expr; 3]], t: &Expr, tr: (f64, f64), want: &Want3, ext: &Aid) -> Result<Scene, String> {
     range_ok(tr)?;
     if es.is_empty() || es.len() > 8 { return Err("Give between one and eight curves".into()) }
     let v = std::slice::from_ref(t);
-    let ps = es.iter().map(|e| Ok([Prog::new(&e[0], v, ext)?, Prog::new(&e[1], v, ext)?, Prog::new(&e[2], v, ext)?])).collect::<Result<Vec<_>, String>>()?;
+    let ps = es.iter().map(|e| Ok([Prog::with(&e[0], v, ext)?, Prog::with(&e[1], v, ext)?, Prog::with(&e[2], v, ext)?])).collect::<Result<Vec<_>, String>>()?;
     let sample = |p: &[Prog; 3], t: f64| -> P3 { std::array::from_fn(|k| p[k].f(&[t])) };
     let fin = |p: &P3| p.iter().all(|x| x.is_finite());
     let all = ps.iter().flat_map(|p| (0..=1500).map(|i| sample(p, tr.0 + (tr.1 - tr.0) * i as f64 / 1500.0))).filter(fin);
@@ -570,11 +570,11 @@ pub fn curves3(es: &[[Expr; 3]], t: &Expr, tr: (f64, f64), want: &Want3, ext: &[
 
 /// ContourPlot3D: the surface f(x, y, z) = 0, by surface nets (Gibson 1998) with every
 /// vertex then moved onto the surface by Newton's method.
-pub fn implicit3(e: &Expr, vars: &[Expr; 3], r: [(f64, f64); 3], want: &Want3, ext: &[Ext]) -> Result<Scene, String> {
+pub fn implicit3(e: &Expr, vars: &[Expr; 3], r: [(f64, f64); 3], want: &Want3, ext: &Aid) -> Result<Scene, String> {
     for x in r { range_ok(x)? }
     let (num, den) = fraction(e);
-    let f = Prog::new(&num, vars, ext)?;
-    let den = if den.is_int(1) { None } else { Some(Prog::new(&den, vars, ext)?) };
+    let f = Prog::with(&num, vars, ext)?;
+    let den = if den.is_int(1) { None } else { Some(Prog::with(&den, vars, ext)?) };
     let n = want.n.clamp(8, 96);
     // one extra cell on every side; the mesh is then cut exactly at the box
     let h: P3 = std::array::from_fn(|k| (r[k].1 - r[k].0) / n as f64);

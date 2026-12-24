@@ -149,7 +149,7 @@ pub extern "C" fn quod_plot(svg: u32) -> *const u8 {
         }
         let (w, h) = (r.width, r.height);
         let own = KERNEL.with(|k| k.borrow().fork());
-        match quod_expr::parse(source).map_err(|e| e.msg).and_then(|e| quod_ask::lend(own, || draw(&e, &Request { help: quod_ask::request().help, ..r }))) {
+        match quod_expr::parse(source).map_err(|e| e.msg).and_then(|e| draw(&e, &Request { help: quod_ask::request(&own).help, ..r })) {
             Ok(s) if svg != 0 => format!("{{\"svg\":{}}}", esc(&s.svg(&Options { width: if w > 0.0 { w } else { 720.0 }, height: if h > 0.0 { h } else { 460.0 }, theme: Theme::Light, ..Options::default() }))),
             Ok(s) => format!("{{\"scene\":{}}}", s.json()),
             Err(m) => format!("{{\"error\":{}}}", esc(&m)),

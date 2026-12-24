@@ -122,7 +122,8 @@ impl World<'_> {
     fn connect(&mut self) {
         let mut speaks: HashMap<&'static str, Vec<&'static str>> = HashMap::new();
         for (n, p) in &self.sheets {
-            let texts = p.calls.iter().map(|c| c.0.as_str()).chain(p.examples.iter().filter(|e| e.option.is_none()).map(|e| e.text.as_str())).chain(p.forms.iter().filter_map(|f| match f.entry.body { quod_area::Body::Means(m) => Some(m), _ => None })).chain(p.forms.iter().flat_map(|f| f.entry.laws.iter().copied()));
+            // What an example happens to use is not related to it
+            let texts = p.calls.iter().flat_map(|c| [c.0.as_str(), c.1.as_str()]).chain(p.lede.split_once(' ').map(|l| l.1)).chain(p.forms.iter().filter_map(|f| match f.entry.body { quod_area::Body::Means(m) => Some(m), _ => None })).chain(p.forms.iter().flat_map(|f| f.entry.laws.iter().copied()));
             for m in texts.flat_map(mentions).filter_map(|m| self.sheets.get(m)).filter(|m| m.name != *n) {
                 let v = speaks.entry(n).or_default();
                 if !v.contains(&m.name) {
@@ -481,6 +482,11 @@ impl World<'_> {
             let all: Vec<&'static str> = self.t.of_area(f.area).map(|k| self.t.at(k).name).collect();
             let k = all.iter().position(|n| *n == p.name).unwrap_or(0);
             all[k.saturating_sub(4)..(k + 5).min(all.len())].iter().for_each(|n| add(n));
+        }
+        // Whom nobody speaks of stands beside those with the next names of its subject
+        if let (true, Some(s)) = (v.is_empty(), self.subjects.iter().find(|s| s.names.contains(&p.name))) {
+            let k = s.names.iter().position(|n| *n == p.name).unwrap_or(0);
+            v = s.names[k.saturating_sub(3)..(k + 4).min(s.names.len())].iter().filter(|n| **n != p.name).copied().collect();
         }
         v.truncate(10);
         if !v.is_empty() {

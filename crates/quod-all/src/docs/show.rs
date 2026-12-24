@@ -85,7 +85,7 @@ pub fn reply(r: &Result<crate::Told, String>, typed: &str) -> Html {
         Err(m) => return h.put("<p class=\"no\"><b>Refused.</b> ").prose(&sentence(m)).put("</p>").clone(),
     };
     let r = &t.reply;
-    let drawn = r.value.as_ref().filter(|v| t.cards.is_empty() && v.head_name().is_some_and(|h| h.contains("Plot"))).and_then(|v| quod_ask::graph("", v));
+    let drawn = r.value.as_ref().filter(|v| t.cards.is_empty() && v.head_name().is_some_and(|h| h.contains("Plot"))).and_then(|v| quod_ask::graph(&crate::shared().kernel(), "", v));
     let line = t.formula.clone().map(Piece::from).or(r.words.as_ref().map(|w| Piece { text: w.clone(), math: None })).or(r.result.clone().map(Piece::from));
     // Nothing is said below a definition, and below a picture its text would only repeat what was typed
     if let Some(l) = line.filter(|l| drawn.is_none() && l.text != "Null" && !(typed.contains(":=") || typed.ends_with(';'))) {
@@ -161,7 +161,7 @@ fn card(h: &mut Html, c: &Card, how: How) {
         Body::Bars(v) if whole => {
             let list = |f: &dyn Fn(&(String, f64, bool)) -> Expr| Expr::list(v.iter().map(f).collect());
             let chart = Expr::call("BarChart", vec![list(&|b| Expr::real(b.1)), Expr::call("Rule", vec![Expr::sym("ChartLabels"), list(&|b| Expr::str(&*b.0))])]);
-            if let Ok(Card { body: Body::Plot(s), .. }) = quod_ask::chart("", &chart, false) {
+            if let Ok(Card { body: Body::Plot(s), .. }) = quod_ask::chart(&crate::shared().kernel(), "", &chart, false) {
                 scene(h, &s, 560.0, 300.0);
             }
         }

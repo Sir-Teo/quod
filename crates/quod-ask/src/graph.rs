@@ -6,51 +6,52 @@ use crate::words::*;
 use quod_engine::arith::{i, s};
 use quod_engine::natural;
 use quod_expr::Expr;
+use quod_kernel::Kernel;
 use quod_graphics::{draw, overview, Request, Scene, View};
 
-pub fn of_function(f: &Expr, x: &Expr) -> Option<Scene> {
-    overview(f, x, &request()).ok()?.into_iter().next()
+pub fn of_function(k: &Kernel, f: &Expr, x: &Expr) -> Option<Scene> {
+    overview(f, x, &request(k)).ok()?.into_iter().next()
 }
 /// A picture that quod-graphics draws, or two of our own: `Pair[f, g, x]` shows two functions in a window that suits
 /// where they meet, `Curves[{equations}, x, y]` the curves of a system.
-pub fn scene(e: &Expr) -> Result<Scene, String> {
+pub fn scene(k: &Kernel, e: &Expr) -> Result<Scene, String> {
     match (e.head_name(), e.args()) {
         (Some("Pair"), [f, g, x]) => {
             let both = Expr::list(vec![f.clone(), g.clone()]);
             let flat = |e: &Expr| e.variables().is_empty();
             let look = if flat(g) { f.clone() } else if flat(f) { g.clone() } else { quod_engine::arith::sub(f, g) };
-            let w = of_function(&look, x).or_else(|| of_function(f, x)).ok_or("There is nothing to draw")?;
+            let w = of_function(k, &look, x).or_else(|| of_function(k, f, x)).ok_or("There is nothing to draw")?;
             let View::Flat(v) = &w.view else { return Err("There is nothing to draw".into()) };
-            draw(&Expr::call("Plot", vec![both, Expr::list(vec![x.clone(), Expr::real(v.x.lo), Expr::real(v.x.hi)])]), &request())
+            draw(&Expr::call("Plot", vec![both, Expr::list(vec![x.clone(), Expr::real(v.x.lo), Expr::real(v.x.hi)])]), &request(k))
         }
         (Some("Curves"), [eqs, x, y, w @ ..]) => {
             // As far as the solutions are from the middle, and a little more
             let far = w.first().and_then(Expr::as_i64).unwrap_or(10);
             let r = |v: &Expr| Expr::list(vec![v.clone(), i(-far), i(far)]);
-            draw(&Expr::call("ContourPlot", vec![eqs.clone(), r(x), r(y)]), &request())
+            draw(&Expr::call("ContourPlot", vec![eqs.clone(), r(x), r(y)]), &request(k))
         }
         // Without a window: where something happens
-        (Some("Plot"), [f, x]) if x.as_sym().is_some() => of_function(f, x).ok_or("There is nothing to draw".into()),
-        _ => draw(e, &request()),
+        (Some("Plot"), [f, x]) if x.as_sym().is_some() => of_function(k, f, x).ok_or("There is nothing to draw".into()),
+        _ => draw(e, &request(k)),
     }
 }
 /// A card with this graph, for the areas: they say what is to be drawn, `Plot[f, x]` or with a window, and draw nothing.
-pub fn card(title: &str, e: &Expr) -> Option<Card> {
-    scene(e).ok().map(|s| Card::new("plot", title, Body::Plot(Box::new(s))))
+pub fn card(k: &Kernel, title: &str, e: &Expr) -> Option<Card> {
+    scene(k, e).ok().map(|s| Card::new("plot", title, Body::Plot(Box::new(s))))
 }
 /// The card of a `Chart`, or the sentence why there is none.
-pub fn chart(title: &str, e: &Expr, draft: bool) -> Result<Card, String> {
-    draw(e, &Request { draft, ..request() }).map(|s| Card::new("plot", title, Body::Plot(Box::new(s))))
+pub fn chart(k: &Kernel, title: &str, e: &Expr, draft: bool) -> Result<Card, String> {
+    draw(e, &Request { draft, ..request(k) }).map(|s| Card::new("plot", title, Body::Plot(Box::new(s))))
 }
 /// The same as SVG in an image, for a place inside a layout. An image follows the colours of the system by itself.
-pub fn image(e: &Expr) -> Result<String, String> {
-    let s = draw(e, &Request { width: 420.0, height: 270.0, ..request() })?;
+pub fn image(k: &Kernel, e: &Expr) -> Result<String, String> {
+    let s = draw(e, &Request { width: 420.0, height: 270.0, ..request(k) })?;
     let (w, h) = s.size(420.0, 270.0);
     let svg = s.svg(&quod_graphics::Options { width: 420.0, height: 270.0, ..Default::default() });
     Ok(format!("<img src=\"data:image/svg+xml;base64,{}\" width=\"{w:.0}\" height=\"{h:.0}\" alt=\"{}\">", quod_graphics::scene::base64(svg.as_bytes()), quod_graphics::svg::xml(s.name())))
 }
 /// A chart or a graph as an SVG file.
-pub fn svg(e: &Expr) -> Result<String, String> {
+pub fn svg(k: &Kernel, e: &Expr) -> Result<String, String> {
     let e = e.args_of("Hold").and_then(|a| a.first()).unwrap_or(e);
     if !e.head_name().is_some_and(|h| matches!(h, "Graphics" | "Graphics3D" | "Show" | "Histogram") || ["Chart", "Plot", "Plot3D"].iter().any(|n| h.ends_with(n))) {
         return Err("Only a drawing, a chart or a graph can become an SVG file".into());
@@ -58,7 +59,7 @@ pub fn svg(e: &Expr) -> Result<String, String> {
     // Plot has become lines by the time it is saved, and lines without axes say little
     let lines = |e: &Expr| matches!(e.args_of("Graphics"), Some([v]) if v.args_of("List").unwrap_or(std::slice::from_ref(v)).iter().all(|l| l.head_name() == Some("Line")));
     let e = if lines(e) { Expr::call("Graphics", vec![e.args()[0].clone(), Expr::call("Rule", vec![Expr::sym("Axes"), Expr::bool(true)])]) } else { e.clone() };
-    let mut s = scene(&e)?;
+    let mut s = scene(k, &e)?;
     // Whoever cannot see the picture is not helped by the numbers of eight hundred points
     if s.source.len() > 200 {
         s.source = "Drawing".into();
@@ -68,10 +69,10 @@ pub fn svg(e: &Expr) -> Result<String, String> {
 /// A picture of a session. What it has defined is put in, so that the picture says the same when it is drawn again.
 pub fn known(e: &Expr, brain: &dyn crate::Brain) -> Result<Found, String> {
     let k = brain.kernel();
-    crate::hand::lend(brain.kernel(), || picture(&settled(&k, e), crate::adapt::in_words(e)))
+    picture(&k, &settled(&k, e), crate::adapt::in_words(e))
 }
 /// Pictures inside a picture stand as they were typed, and so do their variables.
-pub fn settled(k: &quod_kernel::Kernel, e: &Expr) -> Expr {
+pub fn settled(k: &Kernel, e: &Expr) -> Expr {
     let draws = |x: &Expr| x.any(&mut |t| quod_graphics::is_graphic(t));
     if !draws(e) {
         return e.clone();
@@ -80,8 +81,8 @@ pub fn settled(k: &quod_kernel::Kernel, e: &Expr) -> Expr {
     Expr::apply(e.head().clone(), e.args().iter().zip(v).map(|(t, v)| if draws(t) { settled(k, t) } else { v }).collect())
 }
 /// A page that is a picture.
-pub fn picture(e: &Expr, read_as: String) -> Result<Found, String> {
-    let sc = scene(e)?;
+pub fn picture(k: &Kernel, e: &Expr, read_as: String) -> Result<Found, String> {
+    let sc = scene(k, e)?;
     let grade = match sc.status.grade {
         quod_graphics::Grade::Exact => Grade::EXACT,
         quod_graphics::Grade::Rigorous => Grade::CERTIFIED,
@@ -197,7 +198,7 @@ fn looks(t: &str) -> (String, Vec<(&'static str, Expr)>) {
     }
 }
 /// The picture again, with these looks. A look that this kind of picture does not have is refused with a sentence.
-fn dressed(f: Found, looks: &[(&'static str, Expr)]) -> Result<Found, String> {
+fn dressed(k: &Kernel, f: Found, looks: &[(&'static str, Expr)]) -> Result<Found, String> {
     let e = f.code.as_deref().and_then(|c| quod_expr::parse(c).ok()).or(f.reading.math.clone()).ok_or("There is nothing to draw")?;
     let h = e.head_name().unwrap_or("").to_string();
     let mut a = e.args().to_vec();
@@ -213,20 +214,20 @@ fn dressed(f: Found, looks: &[(&'static str, Expr)]) -> Result<Found, String> {
         let v = if let [one] = &style[..] { one.clone() } else { Expr::call("Directive", style) };
         a.push(Expr::call("Rule", vec![s(key), v]));
     }
-    let mut p = picture(&Expr::call(&h, a), f.reading.text.clone())?;
+    let mut p = picture(k, &Expr::call(&h, a), f.reading.text.clone())?;
     p.subjects = f.subjects;
     p.related = f.related;
     Ok(p)
 }
 /// plot ..., graph ..., draw ..., in two and three dimensions.
-pub fn read(t: &str) -> Reply {
+pub fn read(t: &str, brain: &dyn crate::Brain) -> Reply {
     let (body, looks) = looks(t);
     if looks.is_empty() {
-        return undressed(t);
+        return undressed(t, brain);
     }
-    undressed(&body).map(|r| r.and_then(|f| dressed(f, &looks)))
+    undressed(&body, brain).map(|r| r.and_then(|f| dressed(&brain.kernel(), f, &looks)))
 }
-fn undressed(t: &str) -> Reply {
+fn undressed(t: &str, brain: &dyn crate::Brain) -> Reply {
     let kinds: &[(&str, &str)] = &[
         ("polar", "polar (plot|graph|curve) (of) *"),
         ("polar", "plot|graph|draw|sketch|show (the) polar (curve|plot|graph|function) (of) *"),
@@ -255,7 +256,7 @@ fn undressed(t: &str) -> Reply {
     let mut why = None;
     for (kind, p) in kinds {
         for f in fits(t, p) {
-            match by_kind(kind, f[0]) {
+            match by_kind(kind, f[0], brain) {
                 Some(Ok(f)) => return Some(Ok(f)),
                 Some(Err(m)) => why = why.or(Some(m)),
                 None => {}
@@ -264,7 +265,7 @@ fn undressed(t: &str) -> Reply {
     }
     why.map(Err)
 }
-fn by_kind(kind: &str, t: &str) -> Reply {
+fn by_kind(kind: &str, t: &str, brain: &dyn crate::Brain) -> Reply {
     let (body, given) = ranges(t);
     let of = |v: &str| given.iter().find(|r| r.0.as_deref().is_some_and(|n| n == v || n == "theta" && v == "t")).map(|r| (r.1.clone(), r.2.clone()));
     let free = given.iter().filter(|r| r.0.is_none()).map(|r| (r.1.clone(), r.2.clone())).next();
@@ -274,7 +275,7 @@ fn by_kind(kind: &str, t: &str) -> Reply {
         Expr::list(vec![v.clone(), r.0, r.1])
     };
     let b = body.trim();
-    let done = |e: Expr, words: String| Some(picture(&e, words));
+    let done = |e: Expr, words: String| Some(picture(&brain.kernel(), &e, words));
     let numbers = |t: &str| -> Option<Vec<Expr>> { parts(t.trim_matches(['{', '}', '[', ']'])).iter().map(|p| constant(p).filter(|e| quod_engine::numeric::real(e).is_some())).collect() };
     match kind {
         "bars" | "histogram" => {
@@ -359,8 +360,8 @@ fn by_kind(kind: &str, t: &str) -> Reply {
                         let r = of(&x.to_string()).or(free.clone());
                         let e = match (&r, &fs[..]) {
                             (None, [f]) => {
-                                let sc = of_function(f, &x)?;
-                                return Some(quod_expr::parse(&sc.source).map_err(|e| e.msg).and_then(|e| picture(&e, words)).map(|p| p.about(Subject::Function(f.clone(), x))));
+                                let sc = of_function(&brain.kernel(), f, &x)?;
+                                return Some(quod_expr::parse(&sc.source).map_err(|e| e.msg).and_then(|e| picture(&brain.kernel(), &e, words)).map(|p| p.about(Subject::Function(f.clone(), x))));
                             }
                             (None, [f, g]) => Expr::call("Pair", vec![f.clone(), g.clone(), x.clone()]),
                             _ => Expr::call("Plot", vec![body.clone(), span(&x, &r, 10)]),

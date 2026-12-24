@@ -5,7 +5,7 @@ use crate::field::{density, equations, regions, vectors, Levels};
 use crate::options::{dressed, mark, options, series, Opts, Stack};
 use crate::mesh::{self, clip, Mesh, Scene3, Surface, Want3, P3};
 use crate::plot::{equalize, parametric, plot, pretty, Want};
-use crate::prog::{constant, help, helped, Ext, Help, Prog};
+use crate::prog::{constant, Aid, Ext, Help, Prog};
 use crate::scene::*;
 use quod_expr::{Expr, Node};
 use std::f64::consts::PI;
@@ -30,6 +30,9 @@ pub struct Request {
     pub help: Option<Arc<dyn Help>>,
     /// A quick look with less in it while something is being dragged. The scene says that it is a draft.
     pub draft: bool,
+}
+impl Request {
+    fn aid(&self) -> Aid { Aid { ext: self.ext.clone(), help: self.help.clone() } }
 }
 
 const HEADS: &[&str] = &[
@@ -121,19 +124,18 @@ fn worked(e: &Expr) -> bool {
         || e.variables().iter().any(|v| !matches!(v.as_sym().map(|s| s.name()), Some("Null" | "Indeterminate" | "Missing" | "Automatic" | "None" | "True" | "False")))
 }
 /// Data as the evaluator has it, if there is one: in machine numbers `Mod[Binomial[60, 30], 2]` is noise.
-fn exact(e: &Expr) -> Result<Expr, String> {
-    match help() { Some(by) if worked(e) => by.value(e), _ => Ok(e.clone()) }
+fn exact(e: &Expr, aid: &Aid) -> Result<Expr, String> {
+    match &aid.help { Some(by) if worked(e) => by.value(e), _ => Ok(e.clone()) }
 }
 /// `f[x]` where the evaluator says that it is a list of formulas.
-fn opened(f: &Expr, ranges: &[Expr]) -> Expr {
+fn opened(f: &Expr, ranges: &[Expr], aid: &Aid) -> Expr {
     let f = match (f.head_name(), f.args()) { (Some("Evaluate" | "Tooltip"), [x, ..]) => x, _ => f };
     let vars: Vec<Expr> = ranges.iter().map(|r| r.args_of("List").and_then(|l| l.first()).unwrap_or(r)).filter(|v| v.as_sym().is_some()).cloned().collect();
-    let by = help().filter(|_| !f.is_list() && f.head_name() != Some("Table") && Prog::new(f, &vars, &[]).is_err());
+    let by = aid.help.as_ref().filter(|_| !f.is_list() && f.head_name() != Some("Table") && Prog::new(f, &vars, &[]).is_err());
     by.and_then(|by| by.formula(f, &vars)).filter(Expr::is_list).unwrap_or(f.clone())
 }
 /// `Table` and `Range` with numbers, so data can be written without the full engine.
 fn values(e: &Expr) -> Result<Expr, String> {
-    let e = &exact(e)?;
     fn go(e: &Expr, left: &mut usize) -> Result<Expr, String> {
         if let Some(l) = table(e, left)? { return l.iter().map(|x| go(x, left)).collect::<Result<_, _>>().map(Expr::list) }
         // What is missing leaves a gap
@@ -211,7 +213,7 @@ fn number_sets(e: &Expr) -> Result<Vec<Vec<f64>>, String> {
 
 /// Draw a picture. `Err` is a sentence for the reader: what was refused and why.
 pub fn draw(e: &Expr, q: &Request) -> Result<Scene, String> {
-    let s = helped(&q.help, || drawn(e, q))?;
+    let s = drawn(e, q)?;
     if q.help.as_ref().is_some_and(|h| h.late()) { return Err("This takes too long to draw point by point. A shorter range may do".into()) }
     Ok(s)
 }
@@ -251,15 +253,16 @@ fn one(h: &str, a: &[Expr], q: &Request) -> Result<Scene, String> {
     let Some(f) = body.first() else { return Err(format!("{h} needs something to draw")) };
     let data = h.starts_with("List") || matches!(h, "BarChart" | "PieChart" | "Histogram" | "BoxWhiskerChart" | "ArrayPlot" | "MatrixPlot" | "DiscretePlot");
     // By itself this crate has machine numbers only, and what came through them is as good as they are
-    let rounded = data && help().is_none() && (h == "DiscretePlot" || worked(f));
-    let f = &if h == "DiscretePlot" { f.clone() } else if data { exact(f)? } else { opened(f, &body[1..]) };
+    let rounded = data && q.help.is_none() && (h == "DiscretePlot" || worked(f));
+    let aid = q.aid();
+    let f = &if h == "DiscretePlot" { f.clone() } else if data { exact(f, &aid)? } else { opened(f, &body[1..], &aid) };
     let (dw, dh) = o.dress.size.map_or((640.0, 400.0), |(w, h)| (w, h.unwrap_or(0.62 * w)));
     let pick = |r: f64, d: f64| if r > 0.0 { r } else { d }.clamp(60.0, 4000.0);
     let mut w = Want { w: pick(q.width, dw), h: pick(q.height, dh), x: q.x.or(o.x), y: q.y.or(o.y), names: o.names.clone(), fill: o.fill, between: o.between, equal: o.equal.unwrap_or(false), ..Want::default() };
     let w3 = Want3 { n: if o.n > 0 { o.n.clamp(4, 200) } else if q.detail > 0 { q.detail.clamp(4, 200) } else { 48 }, x: o.x, y: o.y, z: o.z, names: o.names.clone(), labels: std::array::from_fn(|k| o.labels.get(k).cloned().unwrap_or_default()), equal: o.equal == Some(true), ..Want3::default() };
     let ch = Chart { names: o.names.clone(), labels: o.chart_labels.clone(), x: q.x.or(o.x), y: q.y.or(o.y), log: (o.log.0.unwrap_or(false), o.log.1.unwrap_or(false)), horizontal: o.horizontal, dots: o.dots, stack: o.stack.unwrap_or(Stack::Beside), tell: o.tell, each: o.styles.len().max(usize::from(!o.names.is_empty()) * o.names.len()) };
     let free = |fs: &[Expr]| Expr::list(fs.to_vec()).variables();
-    let ext = &q.ext[..];
+    let ext = &aid;
     let only = |n: usize, how: &str| if body.len() == n { Ok(()) } else { Err(format!("Write it as {how}")) };
     let mut s = match h {
         "Plot" | "LogPlot" | "LogLogPlot" | "LogLinearPlot" => {
@@ -343,7 +346,7 @@ fn one(h: &str, a: &[Expr], q: &Request) -> Result<Scene, String> {
             if body[1].args_of("List").is_none_or(|l| !(2..=4).contains(&l.len())) { return Err("Write it as DiscretePlot[f, {n, 1, 10}]".into()) }
             let l = body[1].args();
             let n = &l[0];
-            let sets = items(f).iter().map(|f| exact(&Expr::call("Table", vec![Expr::list(vec![n.clone(), f.clone()]), body[1].clone()])).and_then(|t| point_sets(&t, None)).map(|s| s.concat())).collect::<Result<Vec<_>, _>>()?;
+            let sets = items(f).iter().map(|f| exact(&Expr::call("Table", vec![Expr::list(vec![n.clone(), f.clone()]), body[1].clone()]), &aid).and_then(|t| point_sets(&t, None)).map(|s| s.concat())).collect::<Result<Vec<_>, _>>()?;
             let mut s = data::points(sets, o.joined.unwrap_or(false), Some(o.fill.unwrap_or(0.0)), &Chart { names: if o.names.is_empty() { items(f).iter().map(pretty).collect() } else { o.names.clone() }, ..ch })?;
             if let View::Flat(f) = &mut s.view { f.x.label = n.to_string() }
             s
@@ -869,10 +872,7 @@ pub fn plottable(e: &Expr, vars: &[Expr], ext: &[Ext]) -> Result<(), String> {
 /// The WolframAlpha-style picture for a formula in one variable: a near view chosen to show
 /// what is interesting, then a wider one.
 pub fn overview(e: &Expr, x: &Expr, q: &Request) -> Result<Vec<Scene>, String> {
-    helped(&q.help, || overviews(e, x, q))
-}
-fn overviews(e: &Expr, x: &Expr, q: &Request) -> Result<Vec<Scene>, String> {
-    let f = crate::study::Func::new(e, x, &q.ext)?;
+    let f = crate::study::Func::new(e, x, &q.aid())?;
     let mut out = vec![];
     let mut last = String::new();
     for w in crate::study::windows(&[f]) {
