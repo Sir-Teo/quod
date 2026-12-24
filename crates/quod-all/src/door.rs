@@ -112,7 +112,9 @@ fn asked(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Asked,
     // In front of a question these name one of the older readers
     let named = ["maths:", "math:", "facts:", "everyday:"].iter().any(|n| text.trim_start().to_lowercase().starts_with(n));
     let units = quod_area::unit::arguments(text, &is_area, &|_| false);
-    let mine = if named || text.contains('\n') || text.len() > 400 { None } else { Some(s.ask(units.as_deref().unwrap_or(text))).filter(|p| !p.answers.is_empty()) };
+    // A text in quotes is one word of the question, however long it is
+    let around = text.split_once('"').and_then(|(a, r)| Some([a, r.rsplit_once('"')?.1])).map_or(text.to_string(), |p| p.concat());
+    let mine = if named || around.contains('\n') || around.len() > 400 || text.len() > 200_000 { None } else { Some(s.ask(units.as_deref().unwrap_or(text))).filter(|p| !p.answers.is_empty()) };
     let Some(p) = mine else { return (quod_ask::open(text, cx, brain), By::Before) };
     let leads = p.answers.first().map_or(["", ""], |a| [owner(s, &a.reading), a.reading.form.map_or("", |k| s.reader.table.forms[k].name)]);
     // Nobody else knows numbers with an error: "2.30 +- 0.05" was a sum there
