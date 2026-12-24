@@ -96,7 +96,6 @@ pub const AREA: Area = Area::new("lists", "Lists and associations", &[
     Entry::planned("ArrayPad[array: List, by: Integer, with: Any = 0] -> List", "with a border around it"),
     Entry::planned("CenterArray[array: List, sizes: Any] -> List", "in the middle of a larger array"),
     Entry::planned("ArrayReshape[list: List, sizes: List] -> List", "the elements in rows of a given length").ask(&["reshape {list} to {sizes}"]),
-    Entry::planned("ArrayFlatten[blocks: List] -> List", "a matrix from a matrix of matrices"),
     Entry::planned("ArrayResample[array: List, sizes: List] -> List", "brought to another size, with values between the given ones"),
     Entry::planned("ArrayRules[array: Any] -> List", "places and values of everything that is not 0"),
     Entry::planned("Band[start: List, end: Any = 0] -> Any", "the places along a diagonal, for sparse arrays"),

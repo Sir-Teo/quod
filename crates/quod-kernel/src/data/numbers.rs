@@ -329,7 +329,7 @@ pub(super) fn sorted(cx: &mut Cx, l: &Expr, name: &str) -> Result<Option<Vec<Exp
     cx.spend(0)?;
     Ok(Some(x))
 }
-fn beyond<T>(cx: &Cx, x: f64) -> Result<T, Stop> {
+pub(super) fn beyond<T>(cx: &Cx, x: f64) -> Result<T, Stop> {
     if x.is_finite() { crate::arithmetic::arith::small(cx) } else { cx.refuse(Kind::Undefined, "The machine numbers here are too large") }
 }
 /// The variance of machine numbers in a unit that suits them, and this unit.
@@ -337,6 +337,10 @@ fn spread(cx: &mut Cx, x: &[Expr]) -> Result<Option<(f64, f64)>, Stop> {
     if !x.iter().any(machine) {
         return Ok(None);
     }
+    Ok(away(cx, x)?.map(|(d, unit)| (d.iter().map(|x| x * x).sum::<f64>() / (d.len() as f64 - 1.0), unit)))
+}
+/// How far each number is from the average, in a unit that suits them, and this unit.
+pub(super) fn away(cx: &mut Cx, x: &[Expr]) -> Result<Option<(Vec<f64>, f64)>, Stop> {
     let Some(e) = x.iter().map(exact).collect::<Option<Vec<Rat>>>() else { return Ok(None) };
     cx.machine();
     let y: Vec<f64> = e.iter().map(|r| r.to_f64()).collect();
@@ -347,7 +351,7 @@ fn spread(cx: &mut Cx, x: &[Expr]) -> Result<Option<(f64, f64)>, Stop> {
     let d: Vec<f64> = y.iter().map(|x| x - y[0]).collect();
     let most = d.iter().fold(0.0f64, |m, x| m.max(x.abs()));
     if most == 0.0 {
-        return Ok(Some((0.0, 1.0)));
+        return Ok(Some((d, 1.0)));
     }
     if !most.is_finite() {
         return beyond(cx, most);
@@ -355,7 +359,7 @@ fn spread(cx: &mut Cx, x: &[Expr]) -> Result<Option<(f64, f64)>, Stop> {
     let unit = 2f64.powi(most.log2().floor().clamp(-1000.0, 1000.0) as i32);
     let n = d.len() as f64;
     let m = d.iter().map(|x| x / unit).sum::<f64>() / n;
-    Ok(Some((d.iter().map(|x| (x / unit - m) * (x / unit - m)).sum::<f64>() / (n - 1.0), unit)))
+    Ok(Some((d.iter().map(|x| x / unit - m).collect(), unit)))
 }
 fn deviation(cx: &mut Cx, l: &Expr) -> R {
     if listed(cx, l, "StandardDeviation")? && l.len() > 1 {

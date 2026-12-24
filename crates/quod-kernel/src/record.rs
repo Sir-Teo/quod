@@ -89,6 +89,7 @@ pub struct Record {
     notes: Vec<String>,
     printed: Vec<String>,
     because: Option<(Sym, Grade, String)>,
+    lost: Option<Why>,
     steps: Vec<Step>,
     /// Functions of the table that occur in the question, with their revisions.
     made_with: Vec<(&'static str, u32)>,
@@ -143,6 +144,11 @@ impl Record {
     pub fn because(&self) -> Option<&str> {
         let (h, g, why) = self.because.as_ref()?;
         (self.reading.head_sym() == Some(*h) && *g == self.grade()).then_some(why)
+    }
+    /// If the value is `Indeterminate` because a condition does not hold, why that condition was there. Only where a rewrite
+    /// needed it is there no value; an assumption says nothing about the other cases.
+    pub fn lost(&self) -> Option<Why> {
+        self.lost.filter(|_| self.value.as_ref().is_ok_and(|v| v.is(sym::INDETERMINATE)))
     }
     /// The lines that `Print` wrote.
     pub fn printed(&self) -> &[String] {
@@ -261,7 +267,7 @@ impl Saved {
 impl Kernel {
     /// Evaluate an input within limits and say everything about the result.
     pub fn answer(&mut self, e: &Expr, lim: work::Limits) -> Record {
-        let _ = (self.take_notes(), std::mem::take(&mut self.cx.printed), self.cx.because.take());
+        let _ = (self.take_notes(), std::mem::take(&mut self.cx.printed), self.cx.because.take(), self.cx.lost.take());
         self.cx.session.dice.next_input();
         let ran = work::within(lim, || {
             let e = self.in_context(e);
@@ -302,7 +308,7 @@ impl Kernel {
             }
             true
         });
-        Record { reading: e.clone(), value, prov, notes, printed, because: self.cx.because.take(), steps, made_with, units: ran.units, proved, open, seed }
+        Record { reading: e.clone(), value, prov, notes, printed, because: self.cx.because.take(), lost: self.cx.lost.take(), steps, made_with, units: ran.units, proved, open, seed }
     }
     /// Is this a condition on something that no value can be given to? A rule that was tried on a pattern asks whether
     /// `x_ > 3`, and a search through all parts of a list whether its head is positive.

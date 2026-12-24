@@ -125,3 +125,101 @@ g[y_]=Integrate[Cos[y x],x];g[0]	!does not cover this case
 Sum[x^k,{k,0,n}]/.{x->2,n->5}	63
 Integrate[Cos[a x],x]/.x->0	0	a != 0
 Sum[k,{k,1,n}]/.n->m	m (m+1)/2	m >= 0; Element[m, Integers]
+
+# Cases that depend on two names.
+Integrate[If[y<x,1,0],{x,0,1},{y,0,1}]	1/2
+Integrate[Abs[x-y],{x,0,1},{y,0,1}]	1/3
+Integrate[Max[x,y],{x,0,1},{y,0,1}]	2/3
+Integrate[Boole[x+y+z<1],{x,0,1},{y,0,1},{z,0,1}]	1/6
+Integrate[If[y<x,1,0],{x,0,2},{y,0,x^2}]	11/6
+Integrate[Sign[x-a],{x,-1,1}]	-2 Min[1,Max[-1,a]]
+1+Integrate[f[x,t] If[t>x,f[t],0],{t,0,a}]	1+Integrate[f[t] f[x,t],{t,Min[a,Max[0,x]],a}]	0 <= a
+Sum[If[k>m,1,0],{k,1,n}]	n-Min[Max[1,Floor[m]+1],n+1]+1	n >= 0; Element[n, Integers]
+Sum[If[k>m,k,0],{k,1,n}]/.{m->3,n->10}	49
+Sum[If[k>m,k,0],{k,1,n}]/.{m->30,n->10}	0
+Sum[If[k>m,k,0],{k,1,n}]/.{m->-5,n->10}	55
+Sum[If[k>m,1,0],{k,1,n}]/.{n->5/2,m->1}	!does not cover this case
+Sum[Max[i,j],{i,1,n},{j,1,n}]	n (4n-1)(n+1)/6	Element[n, Integers]; n >= 0
+Sum[If[i<j,1,0],{i,1,n},{j,1,n}]/.n->6	15
+Sum[k^2 KroneckerDelta[k,3],{k,0,n}]	If[3<=n,9,0]	n >= -1; Element[n, Integers]
+Sum[KroneckerDelta[k,m] f[k],{k,-Infinity,Infinity}]	f[m]	Element[m, Integers]
+Sum[(-1)^k Binomial[n,k],{k,0,n}]	KroneckerDelta[n]	n >= 0; Element[n, Integers]
+{Sum[(-1)^k Binomial[n,k],{k,0,n}]/.n->0,Sum[(-1)^k Binomial[n,k],{k,0,n}]/.n->5}	{1,0}
+Sum[(-1)^k Binomial[n,k],{k,0,n}]/.n->1/2	!does not cover this case
+
+# Steps, and mass in a point.
+Integrate[Floor[x],x]	x Floor[x]-Floor[x]^2/2-Floor[x]/2
+Integrate[Floor[a x],{x,0,b}]/.{a->-3/2,b->5/3}	-3
+Integrate[Floor[x]+Floor[2x],{x,0,b}]/.b->13/4	51/4
+Integrate[Floor[x],{x,0,5/2}]	2
+Integrate[f[x] DiracDelta[x-a],{x,-Infinity,Infinity}]	f[a]
+Integrate[f[x] DiracDelta[a x-1],{x,-Infinity,Infinity}]	f[1/a]/Abs[a]	a != 0
+Integrate[DiracDelta[x^2-4] x^3,{x,0,5}]	2
+Integrate[DiracDelta[x],{x,0,1}]	!at an end of the range
+Integrate[x^3 DiracDelta'[x-1],{x,0,5}]	-3
+Integrate[D[HeavisideTheta[x],x],{x,-1,1}]	1
+Integrate[HeavisideTheta[x-1],{x,0,3}]	2
+
+# The ends of a range move.
+D[Integrate[Exp[-t^2],{t,0,x^2}],x]	2 x E^(-x^4)
+D[Integrate[f[t],{t,0,x}],x]	f[x]
+D[Integrate[f[t,x],{t,x,x^2}],x]	2 x f[x^2,x]-f[x,x]+Integrate[D[f[t,x],x],{t,x,x^2}]
+Curl[Grad[f[x,y,z],{x,y,z}],{x,y,z}]	{0,0,0}
+Div[Curl[{f[x,y,z],g[x,y,z],h[x,y,z]},{x,y,z}],{x,y,z}]	0
+
+# Over the whole line, and endless products: what the answer needs is said with it.
+Integrate[Cos[x]/(1+x^2),{x,-Infinity,Infinity}]	Pi/E
+Integrate[Cos[a x]/(1+x^2),{x,-Infinity,Infinity}]	Pi E^(-Abs[a])
+Integrate[Cos[x]/(c+x^2),{x,-Infinity,Infinity}]	Pi E^(-Sqrt[c])/Sqrt[c]	c > 0
+Integrate[Sin[a x]/x,{x,0,Infinity}]	Pi Sign[a]/2	a != 0
+Integrate[Sin[a x]/x,{x,0,Infinity}]/.a->0	!does not cover this case
+Integrate[1/(x^2+a^2),{x,0,Infinity}]/.a->-2	Pi/4
+Integrate[Sin[x]^3/x^3,{x,0,Infinity}]	3 Pi/8
+Integrate[Cos[x]/x,{x,-Infinity,Infinity}]	!diverges
+Integrate[Cos[x]/(x^2-1),{x,-Infinity,Infinity}]	!diverges
+Integrate[Cos[x]/(x-I),{x,-Infinity,Infinity}]	-
+Product[1-1/k^2,{k,2,Infinity}]	1/2
+Product[1-x^2/k^2,{k,1,Infinity}]	Sin[Pi x]/(Pi x)	x != 0
+Product[1-x^2/k^2,{k,1,Infinity}]/.x->0	!does not cover this case
+Product[1+x^(2^k),{k,0,Infinity}]	1/(1-x)	Abs[x] < 1
+Product[1+1/k,{k,1,Infinity}]	!diverges
+Product[1,{k,1,Infinity}]	1
+
+# A matrix of numbers so small that their products are 0 to the machine.
+CharacteristicPolynomial[{{1.*^-200,0},{0,1.*^-200}},x]	!
+CharacteristicPolynomial[{{1.,2.},{3.,4.}},x]	x^2-5.x-2.
+
+# Questions that these functions do not answer, and why.
+Grad[x,{x,y},"Foo"]	!and not "Foo"
+Grad[x,{x,y},"Spherical"]	!are 3 names
+SeriesCoefficient[Sqrt[x],{x,0,1}]	!not whole powers alone
+PDF[NormalDistribution[0,-1],x]	!must be greater than 0
+PDF[BinomialDistribution[10,3/2],2]	!between 0 and 1
+Mean[StudentTDistribution[1]]	!has no average
+Variance[StudentTDistribution[2]]	!has no variance
+Quantile[NormalDistribution[],2]	!between 0 and 1
+RandomVariate[NormalDistribution[m,1]]	!parameters are numbers
+Factor[x^2-2,Modulus->7]	!and not Modulus
+Factor[x^2-Pi,Extension->Sqrt[2]]	!rational numbers and roots of them
+Factor[x^4-10x^2+1,Extension->Sqrt[6]]	(x^2-5-2Sqrt[6])(x^2-5+2Sqrt[6])
+Factor[x^2-2]	x^2-2
+
+# A coefficient that the series does not reach is not 0.
+SeriesCoefficient[Exp[x],{x,0,300}]	!too far out
+SeriesCoefficient[Tan[x],{x,0,59}]	Coefficient[Normal[Series[Tan[x],{x,0,59}]],x,59]
+SeriesCoefficient[1/(1-x-x^2),{x,0,300}]	Fibonacci[301]
+SeriesCoefficient[x/(x-2)^2,{x,1,2000}]	4001
+SeriesCoefficient[1/x^3,{x,0,-3}]	1
+SeriesCoefficient[Exp[1/x],{x,Infinity,3}]	1/6
+
+# An event is about the numbers that x takes, and not about the name x.
+Probability[EvenQ[x],Distributed[x,BinomialDistribution[4,1/2]]]	1/2
+Probability[PrimeQ[x],Distributed[x,DiscreteUniformDistribution[{1,10}]]]	2/5
+Probability[PrimeQ[x],Distributed[x,PoissonDistribution[3]]]	!could not be written as intervals
+Probability[MemberQ[{1,2},x],Distributed[x,BinomialDistribution[4,1/2]]]	5/8
+Expectation[If[EvenQ[x],1,0],Distributed[x,BinomialDistribution[4,1/2]]]	1/2
+Expectation[If[x>1,1,0],Distributed[x,ExponentialDistribution[1]]]	1/E
+Expectation[x+1,Distributed[x,UniformDistribution[{-1,0}]]]	1/2
+Expectation[Max[x,a],Distributed[x,UniformDistribution[{0,1}]]]/.a->1/2	5/8
+PDF[BinomialDistribution[3,0],0]	1
+Integrate[Cos[a x]/(b^2+x^2),{x,-Infinity,Infinity}]	Pi E^(-Abs[a] Abs[b])/Abs[b]	Element[b, Reals]; Abs[b] != 0; b != 0

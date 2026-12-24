@@ -1355,6 +1355,7 @@ impl<'h> Engine<'h> {
                 }
                 some(plus(v))
             }
+            ("Normal", [e]) if e.head_name() == Some("O") => some(Expr::from(0)),
             ("Normal", [e]) => some(plus(e.args_of("Plus").map_or(vec![e.clone()], |v| v.iter().filter(|t| t.head_name() != Some("O")).cloned().collect()))),
             ("Solve" | "Roots", [e, rest @ ..]) => match solve::request(e, rest) {
                 Ok(r) => Ok(r.map(|r| r.to_expr())),

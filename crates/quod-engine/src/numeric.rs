@@ -495,9 +495,16 @@ pub fn sign(e: &Expr) -> Option<i32> {
 pub fn sign_real(e: &Expr) -> Option<i32> {
     if e.is_number() || e.variables().is_empty() { sign(e) } else { None }
 }
-/// Decimal value with guaranteed digits.
+/// Decimal value with guaranteed digits, if it is found for a tenth of what a question may cost.
 pub fn digits(e: &Expr, n: usize) -> Option<Expr> {
-    let mut p = n * 10 / 3 + 40;
+    let (v, stopped) = quod_num::work::limited(300_000_000, || find_digits(e, n));
+    v.filter(|_| stopped.is_none())
+}
+fn find_digits(e: &Expr, n: usize) -> Option<Expr> {
+    // These balls count places after the point, so for a small number the first digits stand far behind it. How far is known
+    // well enough from machine numbers. What is still not there after a few more tries is 0, or as good as.
+    let far = scaled(e, &Expr::list(vec![]), 0.0).map_or(0.0, |v| (-v.1).max(0.0));
+    let mut p = n * 10 / 3 + 40 + far.min(1e6) as usize;
     for _ in 0..8 {
         if let Some(r) = ball(e, &[], p)?.round_digits(n) {
             return Some(if r.is_zero() { i(0) } else { Expr::dec(r, n as u32) });

@@ -96,7 +96,7 @@ impl Kernel {
             let p = std::mem::take(&mut self.prov);
             if s == sym::ASSUMPTIONS {
                 let none = self.cx.facts.none();
-                self.suppose(if h == sym::UNSET { none } else { none.with([r.clone()]) });
+                self.assume(if h == sym::UNSET { none } else { none.with([r.clone()]) });
                 return Ok(self.assigned(h, r, p));
             }
             if h == sym::UNSET || h == sym::TAG_UNSET {

@@ -447,7 +447,7 @@ fn exact_value(v: &Expr) -> Option<Expr> {
 pub fn digits(f: &mut Found) {
     let Some(a) = &mut f.answer else { return };
     let Some(v) = a.value.clone() else { return };
-    if a.decimal.is_some() || v.is_number() || !v.variables().is_empty() || !matches!(v.node(), Node::Fn(..)) || v.is_list() || eval::is_unevaluated(&v) || numeric::digits(&v, 5).is_some() {
+    if a.decimal.is_some() && a.grade.is_badge() || v.is_number() || !v.variables().is_empty() || !matches!(v.node(), Node::Fn(..)) || v.is_list() || eval::is_unevaluated(&v) || numeric::digits(&v, 5).is_some() {
         return;
     }
     if let Some(x) = exact_value(&v) {

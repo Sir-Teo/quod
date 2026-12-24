@@ -16,6 +16,8 @@ pub(crate) struct Set {
     pub impure: bool,
     /// The rules for numbers. What a name stands for could be one.
     numbers: Vec<usize>,
+    /// Those for calls with numbers in them, by the heads of these.
+    shapes: HashMap<Expr, Vec<usize>>,
     /// Could a rule without a pattern fit a complex number, or take one apart if that were not seen to?
     inner: bool,
 }
@@ -26,11 +28,12 @@ impl Set {
         let lit = if self.lits.is_empty() { None } else { self.lits.get(e).copied().filter(|k| *k >= from) };
         let head = if self.heads.is_empty() { None } else { self.heads.get(view::head(e)).and_then(after) };
         let number = if self.numbers.is_empty() || e.as_sym().is_none() { None } else { after(&self.numbers) };
-        [lit, head, number, after(&self.any)].into_iter().flatten().min()
+        let shape = if self.shapes.is_empty() || e.is_atom() || e.bloom() == 0 { None } else { self.shapes.get(e.head()).and_then(after) };
+        [lit, head, number, shape, after(&self.any)].into_iter().flatten().min()
     }
     /// Without patterns there is nothing to try out, unless a name may stand for a number or `I` is inside.
     pub fn plain(&self, e: &Expr) -> bool {
-        self.plain && (self.numbers.is_empty() || e.bloom() == 0) && !(self.inner && e.any(&mut |t| t.is(sym::I)))
+        self.plain && (self.numbers.is_empty() && self.shapes.is_empty() || e.bloom() == 0) && !(self.inner && e.any(&mut |t| t.is(sym::I)))
     }
     /// Could a rule fit a list, or its head?
     pub fn takes_lists(&self) -> bool {
@@ -68,6 +71,8 @@ impl Kernel {
                 if k.is_literal(l) && r.head_sym() != Some(sym::CONDITION) && lower::late(r).is_none() {
                     if view::is_number(l) {
                         s.numbers.push(i);
+                    } else if !l.is_atom() && l.any(&mut |t| t.is_number() || t.as_packed().is_some()) {
+                        s.shapes.entry(l.head().clone()).or_default().push(i);
                     }
                     s.inner |= view::is_number(l) || l.is(sym::PLUS) || l.is(sym::TIMES) || matches!(l.head_sym(), Some(sym::PLUS | sym::TIMES));
                     // A second rule for the same thing matters only to `ReplaceList`.

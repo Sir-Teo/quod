@@ -7,21 +7,28 @@
 //! * `old`: a call into the old engine, and what an independent test says about its answer.
 //! * `claims`: which claim of the checker proves which answer.
 //! * `table`: functions that need nothing but their arguments. `calculus`: those with an algorithm around them, and
-//!   `improper` the integrals to infinity with names in them.
+//!   `improper` the integrals to infinity with names in them, `pieces` sums and integrals over steps and masses,
+//!   `endless` integrals of waves over the whole line and products without an end.
 //! * `sums`, `reals`, `decimals`, `matrices`: transforms and recurrences, exact statements about real numbers, searches for
 //!   decimals, and the Fourier transform of lists, by the crates quod-sums, quod-reals and quod-numeric.
+//! * `fields`: derivatives of fields, coefficients, steps, blocks and minors. `chance`: the usual distributions.
 //! * `numeric`, `special`: values in every kind of number, for decimals, plots and bounds.
 //! * `reply`: questions as people type them, and what is said about an answer. `beside`: the working, a picture, and what
 //!   else one may want to know.
 #![forbid(unsafe_code)]
 pub mod beside;
 mod calculus;
+mod chance;
 pub mod claims;
 mod decimals;
+mod endless;
+mod extension;
+mod fields;
 mod improper;
 mod matrices;
 pub mod numeric;
 mod old;
+mod pieces;
 mod reals;
 pub mod reply;
 pub mod special;
@@ -47,6 +54,9 @@ pub const PACKAGES: &[Package] = &[
     package("real numbers", reals::FUNCTIONS),
     package("decimals", decimals::FUNCTIONS),
     package("more on matrices", matrices::FUNCTIONS),
+    package("fields, steps and blocks", fields::FUNCTIONS),
+    package("distributions", chance::LAWS_AS_FUNCTIONS),
+    package("chance", chance::FUNCTIONS),
     package("pictures and units", things::FUNCTIONS),
 ];
 /// The kernel's table with the old functions behind it.

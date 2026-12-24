@@ -7,14 +7,20 @@ use quod_engine::conditions::conditions;
 use quod_engine::natural::{interpret, main_var, named, remarks, Request};
 pub use quod_engine::natural::wants_steps;
 use quod_expr::{sym, Expr, Node, Sym};
-use quod_kernel::{Grade, Kernel, Kind, Record};
-use quod_num::work::Limits;
+use quod_kernel::{Grade, Kernel, Kind, Record, Why};
+use quod_num::work::{within, Limits};
 use quod_num::Rat;
 
 /// What one question may cost, from now on: ten seconds, and a gigabyte.
 pub fn limits() -> Limits {
     Limits { units: Some(3_000_000_000), bytes: Some(1 << 30), late: quod_num::work::after(10.0), ..Default::default() }
 }
+/// When the last thing has to be done that is said about an answer, given that the question begins now: one clock for the
+/// decimal, the picture and the related questions together.
+fn last() -> Late {
+    quod_num::work::after(12.0)
+}
+type Late = Option<std::sync::Arc<dyn Fn() -> bool + Send + Sync>>;
 
 pub struct Reply {
     pub title: String,
@@ -36,14 +42,20 @@ pub struct Reply {
     pub record: Option<Record>,
     /// Where the figures come from, if a reader and not the kernel took them there.
     pub sources: Vec<String>,
+    late: Late,
 }
 impl Reply {
     pub fn new(title: &str, question: &Expr, grade: Grade) -> Reply {
-        Reply { title: title.into(), question: question.clone(), words: None, result: None, value: None, decimal: None, grade, reason: String::new(), conditions: vec![], notes: vec![], printed: vec![], record: None, sources: vec![] }
+        Reply { title: title.into(), question: question.clone(), words: None, result: None, value: None, decimal: None, grade, reason: String::new(), conditions: vec![], notes: vec![], printed: vec![], record: None, sources: vec![], late: last() }
     }
     /// Every source once, as a line of text.
     pub fn sources(&self) -> Vec<String> {
         self.record.iter().flat_map(|r| r.sources()).map(|s| s.to_string()).chain(self.sources.iter().cloned()).collect()
+    }
+    /// `f` within what is left of the time for this question, and within `units`. `None`: it was not done in time.
+    pub(crate) fn beside<T>(&self, units: u64, f: impl FnOnce() -> T) -> Option<T> {
+        let ran = within(Limits { units: Some(units), late: self.late.clone(), ..Default::default() }, f);
+        Some(ran.value).filter(|_| ran.why.is_none())
     }
     pub fn shown(&self) -> String {
         self.words.clone().or(self.result.as_ref().map(|r| r.to_string())).unwrap_or_default()
@@ -263,8 +275,9 @@ pub fn expression(k: &mut Kernel, e: &Expr) -> Result<Reply, String> {
             return equation(k, h, e);
         }
     }
+    let late = last();
     let rec = k.answer(e, limits());
-    let mut r = Reply::new(title(h), e, rec.grade());
+    let mut r = Reply { late: late.clone(), ..Reply::new(title(h), e, rec.grade()) };
     (r.notes, r.printed, r.reason) = (rec.notes().to_vec(), rec.printed().to_vec(), reason(&rec));
     let v = match rec.value() {
         Ok(v) => v.clone(),
@@ -277,6 +290,15 @@ pub fn expression(k: &mut Kernel, e: &Expr) -> Result<Reply, String> {
         Err(why) => return Err(why.text.clone()),
     };
     r.conditions = rec.conditions().iter().map(|c| c.pred.clone()).collect();
+    // The answer is there. What is said about it has to come soon as well, or the answer is shown as it is.
+    let bare = Reply { late: late.clone(), result: Some(v.clone()), value: Some(v.clone()), conditions: r.conditions.clone(), notes: r.notes.clone(), printed: r.printed.clone(), reason: r.reason.clone(), ..Reply::new(&r.title, e, r.grade) };
+    let ran = within(Limits { late, ..Default::default() }, || dressed(k, h, e, v, &rec, r));
+    let mut r = if ran.why.is_none() { ran.value? } else { bare };
+    r.record = Some(rec);
+    Ok(r)
+}
+/// The value `v` of `e` as people want to see it.
+fn dressed(k: &mut Kernel, h: &str, e: &Expr, v: Expr, rec: &Record, mut r: Reply) -> Result<Reply, String> {
     if matches!(r.grade, Grade::Exact | Grade::Certified) && !h.is_empty() && v.leaves() < 2000 {
         let args = crate::beside::arguments(k, e);
         let own = args.iter().zip(e.args()).any(|(a, b)| canon(b) != *a);
@@ -316,7 +338,7 @@ pub fn expression(k: &mut Kernel, e: &Expr) -> Result<Reply, String> {
         if quod_engine::answer::readable(e) {
             r.title = "Expression".into();
         }
-        present(&mut r, h, e, v);
+        present(k, &mut r, h, e, v);
     } else if h == "Sum" && (endless(&v) || v.is_sym("Indeterminate")) {
         r.words.get_or_insert(if endless(&v) { "The series diverges to infinity" } else { "The series diverges, so it has no sum" }.into());
         r.result = Some(v);
@@ -324,12 +346,15 @@ pub fn expression(k: &mut Kernel, e: &Expr) -> Result<Reply, String> {
         r.words = Some(format!("Undefined: there is no such number. Close to it, the values go to {v}"));
         (r.grade, r.reason) = (Grade::Unverified, NO_VALUE.into());
         r.result = Some(v);
+    } else if rec.lost().is_some_and(|w| w != Why::Rewrite) {
+        r.words = Some("This was worked out under a condition that does not hold here, so it says nothing about this case".into());
+        (r.grade, r.result) = (Grade::NoClaim, Some(v));
     } else if (v.is_sym("ComplexInfinity") || v.is_sym("Indeterminate")) && h != "Limit" {
         r.words = Some("Undefined: this divides by zero or has no single value".into());
         (r.grade, r.reason) = (Grade::Unverified, NO_VALUE.into());
         r.result = Some(v);
     } else {
-        present(&mut r, h, e, v);
+        present(k, &mut r, h, e, v);
     }
     if !rec.complete() {
         r.notes.push("There may be other solutions.".into());
@@ -337,7 +362,6 @@ pub fn expression(k: &mut Kernel, e: &Expr) -> Result<Reply, String> {
     if r.grade == Grade::NoClaim && h != "Plot" {
         r.reason.clear();
     }
-    r.record = Some(rec);
     Ok(r)
 }
 /// `(-1)^(1/3)` as `1/2 + I Sqrt[3]/2`, which is how people write it.
@@ -363,7 +387,7 @@ fn endless(v: &Expr) -> bool {
 fn operation(h: &str) -> bool {
     quod_engine::eval::is_unevaluated(&Expr::call(h, vec![]))
 }
-fn present(r: &mut Reply, h: &str, e: &Expr, v: Expr) {
+fn present(k: &Kernel, r: &mut Reply, h: &str, e: &Expr, v: Expr) {
     if h == "FunctionDomain" && v.is_sym("True") {
         r.words = Some("All real numbers".into());
     }
@@ -386,7 +410,9 @@ fn present(r: &mut Reply, h: &str, e: &Expr, v: Expr) {
     }
     let decimal = |v: &Expr| v.any(&mut |t| matches!(t.node(), Node::Real(_) | Node::Dec(..)));
     if v.variables().is_empty() && !decimal(&v) && !matches!(v.node(), Node::Int(_) | Node::Str(_)) && !v.is_list() {
-        r.decimal = quod_engine::numeric::digits(&v, 20).filter(|d| !d.is_int(0));
+        // A number that is not found soon has thousands of factors or cannot be told from 0.
+        let n = Expr::fn2(sym::N, v.clone(), Expr::from(20));
+        r.decimal = r.beside(200_000_000, || k.fork().answer(&n, limits()).value().ok().cloned()).flatten().filter(|d| matches!(d.node(), Node::Dec(..)));
     }
     r.result = Some(v);
 }

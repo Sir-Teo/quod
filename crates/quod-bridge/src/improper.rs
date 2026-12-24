@@ -222,6 +222,23 @@ fn gamma_form(cx: &mut Cx, f: &Expr, x: &Expr) -> Result<Option<(Expr, Expr, Opt
     }
     Ok(Some((times(c), cx.value(&Expr::of(sym::PLUS, n))?, e)))
 }
+/// Where the integrand is the same for `a` and `-a`, what was found for `a > 0` holds for every `a` but 0, with `Abs[a]`.
+fn either_sign(cx: &mut Cx, f: &Expr, ends: &[&Expr], mut v: Expr, mut needs: Needs) -> Result<(Expr, Needs), Stop> {
+    for k in 0..needs.len() {
+        let Some((up, y)) = needs[k].args_if(sym::GREATER).map(|a| (true, a)).or(needs[k].args_if(sym::LESS).map(|a| (false, a))).filter(|(_, a)| a[1].is_int(0) && a[0].as_sym().is_some()).map(|(u, a)| (u, a[0].clone())) else { continue };
+        if ends.iter().any(|e| e.contains(&y)) || needs.iter().enumerate().any(|(j, c)| j != k && c.contains(&y)) {
+            continue;
+        }
+        let turned = cx.value(&f.subst_raw(&y, &neg(&y)))?;
+        if turned != *f && check::equal(&turned, f).is_none() {
+            continue;
+        }
+        let size = Expr::fn1(sym::ABS, y.clone());
+        v = cx.value(&v.subst_raw(&y, &if up { size } else { neg(&size) }))?;
+        needs[k] = Expr::fn2(sym::UNEQUAL, y, Expr::from(0));
+    }
+    Ok((v, needs))
+}
 /// The integral of `f` over `x` from `lo` to `hi`, one of which is infinite or where `f` has a power with a name in it.
 pub fn improper(cx: &mut Cx, f: &Expr, x: &Expr, lo: &Expr, hi: &Expr) -> Result<Option<Found>, Stop> {
     let (from, to) = (is_up(lo), is_up(hi));
@@ -251,13 +268,13 @@ pub fn improper(cx: &mut Cx, f: &Expr, x: &Expr, lo: &Expr, hi: &Expr) -> Result
                     if agrees(cx, f, x, lo, hi, &v, &needs)? == Some(false) {
                         return Ok(None);
                     }
-                    let known = Expr::list(needs.clone());
                     for c in big.conditions.iter().chain(p.conditions()).filter(|c| !c.contains(x)) {
-                        if !cx.value(&Expr::call("Assuming", vec![known.clone(), c.clone()]))?.is(sym::TRUE) {
-                            cx.need(c.clone())?;
+                        if !cx.case(c, &needs)?.is(sym::TRUE) {
+                            cx.covers(c.clone())?;
                         }
                     }
-                    needs.into_iter().try_for_each(|c| cx.need(c))?;
+                    let (v, needs) = either_sign(cx, f, &[lo, hi], v, needs)?;
+                    needs.into_iter().try_for_each(|c| cx.covers(c))?;
                     return Ok(Some(Found::Weak(v, Basis::Certified)));
                 }
             }
@@ -286,6 +303,7 @@ pub fn improper(cx: &mut Cx, f: &Expr, x: &Expr, lo: &Expr, hi: &Expr) -> Result
     if agrees(cx, f, x, lo, hi, &v, &needs)? != Some(true) {
         return Ok(None);
     }
-    needs.into_iter().try_for_each(|c| cx.need(c))?;
+    let (v, needs) = either_sign(cx, f, &[lo, hi], v, needs)?;
+    needs.into_iter().try_for_each(|c| cx.covers(c))?;
     Ok(Some(Found::Weak(v, Basis::Sampled)))
 }
