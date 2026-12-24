@@ -14,3 +14,4 @@ reverse	lists	numerals	what has commas in it is a list
 split	lists	strings	what has commas in it is a list; a text stands in quotes
 difference	lists	strings	what stands in braces or has commas in it is a list
 differences	lists	strings	what stands in braces or has commas in it is a list
+polygon	figures	school	the figure comes with its picture and all its other angles

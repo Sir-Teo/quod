@@ -808,3 +808,19 @@ pub fn wronskian(cx: &mut Cx, a: &[Expr]) -> R {
     }
     Ok(Out::Eval(put("Simplify[Det[mm]]", &[("mm", &Expr::list(rows))])))
 }
+/// The number in front first, also when it is 1, as code that takes the list apart expects.
+pub fn factor_list(cx: &mut Cx, a: &[Expr]) -> R {
+    let f = side(&a[0]).unwrap_or(a[0].clone());
+    if f.args_of("Equal").is_some() {
+        return cx.refuse(No::Input, "Only a formula has factors, not an equation. Bring everything to one side first");
+    }
+    let f = ask(cx, "Factor[ff]", &[("ff", &f)])?;
+    let parts = f.args_of("Times").map_or(vec![f.clone()], <[Expr]>::to_vec);
+    let (numbers, rest): (Vec<Expr>, Vec<Expr>) = parts.into_iter().partition(|p| p.variables().is_empty());
+    let mut out = vec![Expr::list(vec![cx.value(&Expr::call("Times", numbers))?, Expr::from(1)])];
+    for p in rest {
+        let (base, often) = match p.args_of("Power") { Some([b, k]) if k.as_i64().is_some() => (b.clone(), k.clone()), _ => (p, Expr::from(1)) };
+        out.push(Expr::list(vec![base, often]));
+    }
+    Ok(Out::Done(Expr::list(out)))
+}

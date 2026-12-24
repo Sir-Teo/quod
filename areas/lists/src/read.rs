@@ -86,8 +86,11 @@ fn pieces(t: &str) -> Option<Vec<&str>> {
         if v[1..].iter().any(|p| p.len() >= 3 && p.starts_with("000")) || t.contains(", ") && cut(t, ", ").len() < v.len() {
             v = cut(t, ", ");
             if v.iter().flat_map(|p| cut(p, " and ")).any(|p| p.contains(',') && !p.starts_with(['{', '[', '(', '"', '“']) && unit::typed(p).is_none()) {
+                // 1.5, 1,25, 1.05: one comma is a decimal point or has lost its space, and nobody can tell which
+                let half = |p: &str| p.split_once(',').is_some_and(|(a, b)| [a, b].iter().all(|n| !n.is_empty() && n.bytes().all(|c| c.is_ascii_digit())));
+                let doubt = v.iter().any(|p| half(p)) && v.iter().any(|p| !p.contains(',') && p.contains('.'));
                 v = cut(t, ",");
-                if v[1..].iter().any(|p| p.starts_with("000")) {
+                if doubt || v[1..].iter().any(|p| p.starts_with("000")) {
                     return None;
                 }
             }

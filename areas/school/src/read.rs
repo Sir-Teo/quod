@@ -407,6 +407,33 @@ pub fn recursion(t: &str) -> Option<Expr> {
     let i = i.strip_prefix(name)?.trim_start_matches(['_', '(']).trim_end_matches(')');
     Some(Expr::list(vec![formula(&r)?, Expr::list(vec![number(i)?, number(s)?])])).filter(is_recursion)
 }
+/// `y' = x + y`, `dy/dx = x + y`
+pub fn slope_rule(t: &str) -> Option<Expr> {
+    let (l, r) = t.trim().trim_end_matches(',').split_once('=')?;
+    let l: String = l.chars().filter(|c| !c.is_whitespace()).collect();
+    ["y'", "y\u{2019}", "dy/dx", "y'(x)"].contains(&&*l).then(|| formula(r))?.filter(is_slope_rule)
+}
+pub fn is_slope_rule(e: &Expr) -> bool {
+    plain(e) && e.variables().iter().all(|v| v.is_sym("x") || v.is_sym("y"))
+}
+/// `y(0) = 1`
+pub fn start_value(t: &str) -> Option<Expr> {
+    let t = cut(t.trim().trim_end_matches(','), &["with", "where", "and"]);
+    let (x, y) = t.strip_prefix("y(")?.split_once(')')?;
+    Some(Expr::list(vec![number(x)?, number(y.trim().strip_prefix('=')?)?])).filter(is_pair)
+}
+/// `z = i`, `i`, `0`
+pub fn pole_place(t: &str) -> Option<Expr> {
+    let value = |t: &str| Some(formula(t)?.subst_raw(&Expr::sym("i"), &Expr::sym("I"))).filter(is_pole_place);
+    match t.split_once('=') { Some((z, a)) => Some(Expr::list(vec![formula(z).filter(is_letters)?, value(a)?])), None => value(t) }
+}
+pub fn is_pole_place(e: &Expr) -> bool {
+    let fixed = |e: &Expr| plain(e) && e.variables().is_empty();
+    match e.is_list() { true => e.len() == 2 && is_letters(&e.args()[0]) && fixed(&e.args()[1]), false => fixed(e) }
+}
+pub fn said_place(e: &Expr) -> String {
+    if e.is_list() { format!("{} = {}", e.args()[0], e.args()[1]) } else { e.to_string() }
+}
 pub fn is_recursion(e: &Expr) -> bool {
     let (n, u) = (Expr::sym("n"), Expr::sym("u"));
     e.is_list() && e.len() == 2 && plain(&e.args()[0]) && e.args()[0].variables().iter().all(|v| *v == n || *v == u) && is_pair(&e.args()[1]) && e.args()[1].args()[0].as_i64().is_some_and(|k| (0..100).contains(&k))

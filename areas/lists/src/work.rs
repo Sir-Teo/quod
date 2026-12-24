@@ -237,6 +237,65 @@ fn runs(cx: &mut Cx, a: &[Expr]) -> R<Vec<usize>> {
     cx.spend(l.len() as u64 * run.len() as u64)?;
     Ok(l.windows(run.len()).enumerate().filter(|(_, w)| *w == &run[..]).map(|x| x.0).collect())
 }
+/// The list cut into runs that match, with what each becomes, and the elements between them.
+fn matched(cx: &mut Cx, a: &[Expr]) -> R<Vec<(Expr, bool)>> {
+    let rules: Vec<Expr> = if a[1].is_list() && a[1].args().iter().any(is_rule) { a[1].args().to_vec() } else { vec![a[1].clone()] };
+    let (v, mut out, mut k) = (a[0].args(), vec![], 0);
+    'place: while k < v.len() {
+        for end in (k + 1..=v.len()).rev() {
+            let run = Expr::list(v[k..end].to_vec());
+            for r in &rules {
+                cx.spend(20 + (end - k) as u64)?;
+                let pattern = if is_rule(r) { r.args()[0].clone() } else { r.clone() };
+                if cx.value(&Expr::call("MatchQ", vec![run.clone(), pattern]))?.is_sym("True") {
+                    let to = if is_rule(r) { cx.value(&Expr::call("Replace", vec![run, r.clone()]))? } else { run };
+                    out.push((to, true));
+                    k = end;
+                    continue 'place;
+                }
+            }
+        }
+        out.push((v[k].clone(), false));
+        k += 1;
+    }
+    Ok(out)
+}
+fn is_rule(e: &Expr) -> bool {
+    e.args_of("Rule").or_else(|| e.args_of("RuleDelayed")).is_some_and(|a| a.len() == 2)
+}
+pub fn sequence_cases(cx: &mut Cx, a: &[Expr]) -> R {
+    let v = matched(cx, a)?;
+    done(v.into_iter().filter(|m| m.1).map(|m| m.0).collect())
+}
+pub fn sequence_replace(cx: &mut Cx, a: &[Expr]) -> R {
+    if !is_rule(&a[1]) && !(a[1].is_list() && !a[1].is_empty() && a[1].args().iter().all(is_rule)) {
+        return cx.refuse(No::Input, "This needs a rule, such as {1, 2} -> x");
+    }
+    let v = matched(cx, a)?;
+    done(v.into_iter().map(|m| m.0).collect())
+}
+pub fn array_rules(cx: &mut Cx, a: &[Expr]) -> R {
+    fn deep(e: &Expr) -> usize { if e.is_list() { 1 + e.args().first().map_or(0, deep) } else { 0 } }
+    fn walk(e: &Expr, left: usize, at: &mut Vec<i64>, out: &mut Vec<Expr>) -> bool {
+        if left == 0 {
+            if !e.is_list() && !e.is_int(0) { out.push(Expr::call("Rule", vec![Expr::ints(at.clone()), e.clone()])) }
+            return !e.is_list();
+        }
+        e.is_list() && e.args().iter().enumerate().all(|(k, e)| {
+            at.push(k as i64 + 1);
+            let ok = walk(e, left - 1, at, out);
+            at.pop();
+            ok
+        })
+    }
+    fn even(e: &Expr) -> bool { let n: Vec<_> = e.args().iter().filter(|e| e.is_list()).collect(); n.windows(2).all(|w| w[0].len() == w[1].len()) && n.iter().all(|e| even(e)) }
+    let (n, mut out) = (deep(&a[0]), vec![]);
+    if !walk(&a[0], n, &mut vec![], &mut out) || !even(&a[0]) {
+        return cx.refuse(No::Input, "This needs an array whose rows all have the same length");
+    }
+    out.push(Expr::call("Rule", vec![Expr::list(vec![Expr::call("Blank", vec![]); n]), Expr::from(0)]));
+    done(out)
+}
 pub fn sequence_position(cx: &mut Cx, a: &[Expr]) -> R {
     let n = a[1].len();
     let v = runs(cx, a)?;

@@ -271,6 +271,27 @@ pub fn inflection(cx: &mut Cx, a: &[Expr]) -> R {
     }
     Ok(Out::Done(Expr::list(out)))
 }
+pub fn residue(cx: &mut Cx, a: &[Expr]) -> R {
+    let (z, at_) = match a[1].args() { [z, p] if a[1].is_list() => (z.clone(), p.clone()), _ => (only(&a[0], "z"), a[1].clone()) };
+    // Around the 0 of a root or a logarithm there is no single value to go round in a circle
+    let mut cut = false;
+    let mut inner = vec![];
+    a[0].any(&mut |t| {
+        match (t.head_name(), t.args()) { (Some("Log" | "Sqrt" | "CubeRoot" | "Abs" | "Conjugate" | "Re" | "Im"), [u]) => inner.push(u.clone()), (Some("Power"), [u, k]) if k.as_i64().is_none() && u.contains(&z) => inner.push(u.clone()), _ => {} }
+        false
+    });
+    for u in inner.iter().filter(|u| u.contains(&z)) {
+        cut |= yes(cx, "uu == 0", &[("uu", &at(u, &z, &at_))]);
+    }
+    if cut || a[0].any(&mut |t| matches!(t.head_name(), Some("Abs" | "Conjugate" | "Re" | "Im")) && t.contains(&z)) {
+        return cx.refuse(No::Undefined, say!("There is no residue at {z} = {p}: the function has a branch point there, or no derivative around it", z, p = at_));
+    }
+    let v = ask(cx, "SeriesCoefficient[ff, {zz, pp, -1}]", &[("ff", &a[0]), ("zz", &z), ("pp", &at_)])?;
+    if v.any(&mut |t| t.head_name() == Some("SeriesCoefficient")) {
+        return cx.refuse(No::Unsupported, say!("The series at {z} = {p} could not be found, so the residue is open", z, p = at_));
+    }
+    Ok(Out::Done(v))
+}
 // ---------- the values that a function takes ----------
 const WAVES: &[&str] = &["Sin", "Cos", "Tan"];
 /// The smallest parts with `x` in them that are no roots, powers or quotients: Sin[2 x], E^x, Log[x].

@@ -215,10 +215,10 @@ pub const AREA: Area = Area::new("lists", "Lists and associations", &[
     Entry::means("MultiplyEach[list: List, by: Number] -> Items", "every element times a number", "by list").ask(&["(multiply|times) (each|every|all) [(number|numbers|value|values|element|elements|one)] (of|in) {list} (by|with) {by}", "multiply {list} by {by}"]).examples(&[("multiply 1, 2, 3 by 4", "{4, 8, 12}")]),
     Entry::means("AddToEach[list: List, by: Number] -> Items", "every element plus a number", "list + by").ask(&["add {by} to (each|every|all) [(number|numbers|value|values|element|elements|one)] (of|in) {list}"]).examples(&[("add 5 to each of 1, 2, 3", "{6, 7, 8}")]),
     // ---------- runs of elements ----------
-    Entry::planned("SequenceCases[list: List, pattern: Any] -> List", "the runs that match a pattern"),
+    Entry::run("SequenceCases[list: List, pattern: Any] -> List", "the runs that match a pattern, the longest first at each place; none overlaps the one before", Exact, work::sequence_cases).cite("definition").examples(&[("SequenceCases[{1, 2, 3, 4, 5}, {_, _}]", "{{1, 2}, {3, 4}}"), ("SequenceCases[{2, 4, 1, 6}, {__?EvenQ}]", "{{2, 4}, {6}}"), ("SequenceCases[{1, 3, 2, 9}, {x_, y_} /; y > x :> y - x]", "{2, 7}")]),
     Entry::run("SequenceCount[list: List, run: List] -> Integer", "how often a run of elements occurs; runs that overlap count once", Exact, work::sequence_count).cite("definition").ask(&["how often does the (run|sequence) {run} (occur|appear) in {list}", "how many times does the (run|sequence) {run} (occur|appear) in {list}"]).laws(&["SequenceCount[list, run] <= Length[SequencePosition[list, run]]"]).examples(&[("SequenceCount[{1, 2, 1, 2, 3}, {1, 2}]", "2"), ("SequenceCount[{1, 1, 1}, {1, 1}]", "1"), ("SequenceCount[{1}, {}]", "refused empty")]),
     Entry::run("SequencePosition[list: List, run: List] -> List", "from where to where a run of elements stands, also where runs overlap", Exact, work::sequence_position).cite("definition").ask(&["where is the (run|sequence) {run} in {list}"]).laws(&["Length[SequencePosition[list, run]] <= Length[list]"]).examples(&[("SequencePosition[{5, 1, 2, 5, 1, 2}, {1, 2}]", "{{2, 3}, {5, 6}}"), ("SequencePosition[{1, 1, 1}, {1, 1}]", "{{1, 2}, {2, 3}}")]),
-    Entry::planned("SequenceReplace[list: List, rules: Any] -> List", "with runs replaced"),
+    Entry::run("SequenceReplace[list: List, rules: Any] -> List", "with runs replaced", Exact, work::sequence_replace).cite("definition").examples(&[("SequenceReplace[{1, 2, 3, 1, 2}, {1, 2} -> x]", "{x, 3, x}"), ("SequenceReplace[{1, 1, 2, 3, 3, 3}, {a_, a_} :> a]", "{1, 2, 3, 3}")]),
     Entry::planned("SequenceSplit[list: List, run: List] -> List", "cut at every run of these elements"),
     Entry::planned("SubsetReplace[list: List, rules: Any] -> List", "with subsets replaced that match a pattern"),
     // ---------- functions of functions ----------
@@ -246,7 +246,7 @@ pub const AREA: Area = Area::new("lists", "Lists and associations", &[
     Entry::planned("CenterArray[array: List, sizes: Any] -> List", "in the middle of a larger array"),
     Entry::known("ArrayReshape[list: List, sizes: List] -> List", "the elements in rows of a given length").ask(&["reshape {list} to {sizes}"]).examples(&[("ArrayReshape[{1, 2, 3, 4, 5, 6}, {2, 3}]", "{{1, 2, 3}, {4, 5, 6}}")]),
     Entry::planned("ArrayResample[array: List, sizes: List] -> List", "brought to another size, with values between the given ones"),
-    Entry::planned("ArrayRules[array: Any] -> List", "places and values of everything that is not 0"),
+    Entry::run("ArrayRules[array: List] -> List", "places and values of everything that is not 0", Exact, work::array_rules).cite("definition").examples(&[("ArrayRules[{{0, 5}, {7, 0}}]", "{{1, 2} -> 5, {2, 1} -> 7, {_, _} -> 0}"), ("ArrayRules[{0, 3}]", "{{2} -> 3, {_} -> 0}"), ("ArrayRules[{{1, 2}, {3}}]", "refused same length")]),
     Entry::planned("Band[start: List, end: Any = 0] -> Any", "the places along a diagonal, for sparse arrays"),
     Entry::planned("ByteArray[bytes: List] -> Any", "a list of numbers from 0 to 255 in little memory"),
     Entry::planned("NearestFunction[points: List] -> Any", "points prepared for finding the nearest"),
