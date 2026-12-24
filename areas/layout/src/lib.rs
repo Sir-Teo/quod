@@ -97,6 +97,32 @@ fn raised(e: &Expr) -> B {
         (h, _) => Err(how(e, match h { "Subsuperscript" => "Subsuperscript[x, 1, 2]", "Overscript" => "Overscript[x, \"^\"]", "Underscript" => "Underscript[x, y]", "Subscript" => "Subscript[x, 1]", _ => "Superscript[x, 2]" })),
     }
 }
+fn hint(e: &Expr) -> B {
+    match layout::options(e).0.as_slice() { [x] => Ok(of(x)), [x, t] => Ok(Boxes::Hint(Box::new(of(x)), Box::new(of(t)))), _ => Err(how(e, "Tooltip[x, \"what it is\"]")) }
+}
+fn tex_form(e: &Expr) -> B {
+    match e.args() { [x] => Ok(text(&quod_expr::to_tex(x))), _ => Err(how(e, "TeXForm[x^2/3]")) }
+}
+/// "`1` of `2`": the number of the value that stands there, and two marks for the next one.
+fn string_form(e: &Expr) -> B {
+    let (Some(t), v) = (e.args().first().and_then(Expr::as_str), e.args().get(1..).unwrap_or(&[])) else { return Err(how(e, "StringForm[\"`1` of `2`\", 3, 5]")) };
+    let (mut row, mut last) = (vec![], 0usize);
+    for (k, p) in t.split('`').enumerate() {
+        if k % 2 == 0 {
+            if !p.is_empty() { row.push(text(p)) }
+            continue;
+        }
+        last = if p.is_empty() { last + 1 } else { p.parse().map_err(|_| format!("Between two marks ` stands the number of a value, and not {p}"))? };
+        row.push(of(last.checked_sub(1).and_then(|k| v.get(k)).ok_or_else(|| format!("There {} here, and the text asks for number {last}", match v.len() { 1 => "is 1 value".to_string(), n => format!("are {n} values") }))?));
+    }
+    if t.matches('`').count() % 2 == 1 { return Err("The marks ` stand in pairs, around a number or one next to the other".into()) }
+    Ok(close(row))
+}
+fn text_grid(e: &Expr) -> B {
+    let (a, o) = layout::options(e);
+    let [l] = &a[..] else { return Err(how(e, "TextGrid[{{\"name\", \"age\"}, {\"Tom\", 12}}]")) };
+    layout::grid("TextGrid", cells(e, l)?, &o)
+}
 /// Rows of a table; a plain list is a table with one column.
 fn cells(e: &Expr, l: &Expr) -> Result<Vec<Vec<Boxes>>, String> {
     if !l.is_list() || l.is_empty() { return Err(how(e, &format!("{}[{{{{1, 2}}, {{3, 4}}}}]", e.head_name().unwrap_or("TableForm")))) }
@@ -205,6 +231,27 @@ fn commas(cx: &mut Cx, a: &[Expr]) -> R {
         None => cx.refuse(No::Input, "This number has no decimal that ends. Say how many places it should have: 2.35 with commas"),
     }
 }
+/// Three digits, and further to the left always two.
+fn indian(cx: &mut Cx, a: &[Expr]) -> R {
+    let Some(t) = number::commas(&a[0]) else { return commas(cx, a) };
+    let t = t.replace(',', "");
+    let (sign, d) = t.strip_prefix('-').map_or(("", &t[..]), |d| ("-", d));
+    let (w, f) = d.split_once('.').map_or((d, String::new()), |(w, f)| (w, format!(".{f}")));
+    let mut o = String::new();
+    for (k, c) in w.chars().enumerate() {
+        let after = w.len() - k;
+        if k > 0 && (after == 3 || after > 3 && after % 2 == 1) { o.push(',') }
+        o.push(c);
+    }
+    Ok(Out::Done(Expr::str(format!("{sign}{o}{f}"))))
+}
+/// As ISO 80000-1 has it: groups of three with a space, also behind the point.
+fn spaced(cx: &mut Cx, a: &[Expr]) -> R {
+    let Some(t) = number::commas(&a[0]) else { return commas(cx, a) };
+    let (w, f) = t.split_once('.').map_or((&t[..], ""), |(w, f)| (w, f));
+    let f = f.as_bytes().chunks(3).map(|c| String::from_utf8_lossy(c).into_owned()).collect::<Vec<_>>().join(" ");
+    Ok(Out::Done(Expr::str(format!("{}{}{f}", w.replace(',', " "), if f.is_empty() { "" } else { "." }))))
+}
 fn zeros(cx: &mut Cx, a: &[Expr]) -> R {
     let (n, want) = (a[0].to_string(), a[1].as_i64().filter(|d| (1..=1000).contains(d)));
     let Some(want) = want else { return cx.refuse(No::Input, "A number can be written with 1 to 1000 digits") };
@@ -240,6 +287,10 @@ pub const AREA: Area = Area::new("layout", "How things are shown", &[
     layout!("PercentForm", "a part of a whole in percent", number, "PercentForm[0.256]", "PercentForm[1/3, 3]"),
     layout!("PaddedForm", "a number with room for so many digits, so that a column of them lines up", number, "PaddedForm[2.5, {6, 2}]"),
     layout!("AccountingForm", "a number with brackets around it if it is below 0", number, "AccountingForm[-1234.5]"),
+    layout!("StringForm", "a text with values in the places that `1`, `2` or `` mark", string_form, "StringForm[\"`1` of `2`\", 3, 5]", "StringForm[\"x = ``\", 7]"),
+    layout!("TextGrid", "texts in rows and columns", text_grid, "TextGrid[{{\"name\", \"age\"}, {\"Tom\", 12}}]"),
+    layout!("Tooltip", "a value with a label that appears when somebody points at it", hint, "Tooltip[5, \"apples\"]"),
+    layout!("TeXForm", "a formula as LaTeX writes it", tex_form, "TeXForm[x^2/3]"),
     // ---------- in words ----------
     Entry::kind("TableRows", "rows of a table, all of one length", is_rows).read(read_rows).said(said_rows)
         .samples(&[("{{1, 2}, {3, 4}}", "{{1, 2}, {3, 4}}"), ("tea 3, coffee 7", "{{\"tea\", 3}, {\"coffee\", 7}}"), ("1 2 3; 4 5 6", "{{1, 2, 3}, {4, 5, 6}}")]),
@@ -249,18 +300,26 @@ pub const AREA: Area = Area::new("layout", "How things are shown", &[
         .examples(&[("show {{1, 2}, {3, 4}} as a table", "TableForm[{{1, 2}, {3, 4}}]"), ("table of tea 3, coffee 7", "TableForm[{{\"tea\", 3}, {\"coffee\", 7}}]"), ("make a table from name, age; Tom, 12; Ann, 14", "TableForm[{{\"Tom\", 12}, {\"Ann\", 14}}, TableHeadings -> {None, {\"name\", \"age\"}}]"), ("1 2 3; 4 5 6 as a table", "TableForm[{{1, 2, 3}, {4, 5, 6}}]")]),
     Entry::means("ShownAsMatrix[rows: TableRows] -> MatrixForm", "rows between tall brackets", "MatrixForm[rows]")
         .ask(&["(show|write|display|print) {rows} as [a] matrix", "(show|write|display|print) {rows} in matrix form", "{rows} (as a matrix|in matrix form)", "matrix form of {rows}"]).examples(&[("{{1, 2}, {3, 4}} in matrix form", "MatrixForm[{{1, 2}, {3, 4}}]")]),
+    Entry::means("FormulaInTeX[f: Formula] -> TeXForm", "a formula as LaTeX writes it, to put between dollar signs", "TeXForm[f]")
+        .ask(&["[the] (latex|tex) (of|for|code of|code for|form of|source of) {f}", "{f} (in|as|to|into) (latex|tex|latex code|tex code)", "(write|convert|show|give|put|turn|print) [me] {f} (in|as|to|into) (latex|tex|latex code|tex code)"])
+        .examples(&[("latex of x^2/3", "TeXForm[x^2/3]"), ("sqrt(x + 1) in latex", "TeXForm[Sqrt[x + 1]]")]),
     Entry::run("DigitGroups[x: Number] -> Text", "all digits of a number in groups of three, with commas between", Exact, commas).cite(PY)
-        .ask(&["{x} with commas", "[the] number {x} with commas", "{x} with (thousand|thousands|) (comma|separators|separator)", "{x} with (thousand|thousands) commas", "(write|show|format|print|put|give) {x} with (thousand|thousands|) (commas|comma|separators|separator)", "(add|put) [the] commas (to|in|into) {x}", "{x} in groups of (three|3) [digits]", "{x} (comma separated|separated by commas|with digit grouping)"])
+        .ask(&["{x} with commas", "[the] number {x} with commas", "{x} with (thousand|thousands|) (comma|separators|separator)", "{x} with (thousand|thousands) commas", "(write|show|format|print|put|give) {x} with (thousand|thousands|) (commas|comma|separators|separator)", "(add|put) [the] commas (to|in|into) {x}", "{x} in groups of (three|3) [digits]", "{x} (comma separated|separated by commas|with digit grouping|commas)"])
         .examples(&[("1234567 with commas", "\"1,234,567\""), ("write 1234567.891 with commas", "\"1,234,567.891\""), ("add commas to 1000", "\"1,000\""), ("-9876543210 with thousands separators", "\"-9,876,543,210\""), ("DigitGroups[999]", "\"999\""), ("DigitGroups[1/3]", "refused no decimal that ends")]),
+    Entry::run("SpacedDigits[x: Number] -> Text", "all digits of a number in groups of three, with spaces between", Exact, spaced).cite("ISO 80000-1:2022, 7.3.1; The International System of Units, 9th edition, 5.4.4")
+        .ask(&["{x} (with|using) (spaces|a space) (as|for) [the] (thousands|thousand|digit|) (separator|separators)", "{x} with (spaces|spaces between thousands|spaces every three digits|spaces every 3 digits)", "(write|show|format|print) {x} with (spaces|spaces between thousands|spaces every three digits|spaces every 3 digits)", "{x} in groups of three with spaces"])
+        .examples(&[("1000000 with spaces as thousands separator", "\"1 000 000\""), ("SpacedDigits[-1234567.89125]", "\"-1 234 567.891 25\""), ("SpacedDigits[999]", "\"999\""), ("SpacedDigits[1/3]", "refused no decimal that ends")]),
+    Entry::run("IndianDigitGroups[x: Number] -> Text", "a number with commas as in India: three digits, then always two", Exact, indian).cite("CLDR, number patterns of the locale en-IN, #,##,##0.###")
+        .ask(&["{x} (with|in) (indian|lakh|lakhs and crores) (commas|comma|separators|format|number format|style)", "(write|show|format|print|put) {x} (with|in) (indian|lakh) (commas|separators|format|number format|style)"])
+        .examples(&[("write 1234567 with Indian separators", "\"12,34,567\""), ("IndianDigitGroups[-100000]", "\"-1,00,000\""), ("IndianDigitGroups[123456789.25]", "\"12,34,56,789.25\""), ("IndianDigitGroups[999]", "\"999\"")]),
     Entry::run("LeadingZeros[n: Integer, digits: Integer] -> Text", "a whole number with zeros in front, so that it has so many digits", Exact, zeros).cite(PY)
-        .ask(&["{n} with leading zeros to {digits} digits", "{n} (as|with|in) {digits} digits with leading zeros", "pad {n} (to|with zeros to) {digits} digits", "{n} padded to {digits} digits", "{n} padded with zeros to {digits} digits"])
-        .examples(&[("7 with leading zeros to 3 digits", "\"007\""), ("pad 42 to 5 digits", "\"00042\""), ("LeadingZeros[-7, 3]", "\"-007\""), ("LeadingZeros[1234, 3]", "refused 4 digits already"), ("LeadingZeros[7, 0]", "refused 1 to 1000")]),
+        .ask(&["{n} with leading zeros to {digits} digits", "{n} (as|with|in) {digits} digits with leading zeros", "pad {n} (to|with zeros to) {digits} digits", "{n} padded to {digits} digits", "(write|display|show|print|put) {n} (as|with|in|to) {digits} digits with leading zeros", "(write|display|show|print|put) {n} with leading zeros (to|for|and|in) {digits} digits", "{n} (to|with) {digits} digits (with|and) leading zeros", "zero pad {n} to {digits} digits", "pad {n} with (leading zeros|zeros) to {digits} digits", "{n} padded with zeros to {digits} digits"])
+        .examples(&[("7 with leading zeros to 3 digits", "\"007\""), ("pad 42 to 5 digits", "\"00042\""), ("display 5 with leading zeros to 3 digits", "\"005\""), ("LeadingZeros[-7, 3]", "\"-007\""), ("LeadingZeros[1234, 3]", "refused 4 digits already"), ("LeadingZeros[7, 0]", "refused 1 to 1000")]),
     // ---------- not yet ----------
     Entry::planned("Item[x: Any] -> Layout", "a cell of a grid with a look of its own"),
     Entry::planned("Pane[x: Any, size: Any] -> Layout", "a value in a window of a given size that can be moved"),
     Entry::planned("Rotate[x: Any, angle: Any] -> Layout", "a value turned by an angle"),
     Entry::planned("Magnify[x: Any, times: Number] -> Layout", "a value shown larger"),
-    Entry::planned("Tooltip[x: Any, label: Any] -> Layout", "a value with a text that appears when somebody points at it"),
     Entry::planned("Hyperlink[label: Any, address: Text] -> Layout", "a text that opens an address"),
     Entry::planned("Spacer[width: Number] -> Layout", "an empty place of a given width"),
     Entry::planned("Invisible[x: Any] -> Layout", "the room that a value would take, left empty"),

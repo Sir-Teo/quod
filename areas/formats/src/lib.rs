@@ -12,6 +12,7 @@ mod bytes;
 mod convert;
 mod csv;
 mod guess;
+mod hash;
 mod json;
 mod picture;
 mod sheet;
@@ -23,6 +24,7 @@ mod zip;
 const CSV: &str = "RFC 4180; Python 3 documentation, csv";
 const JSON: &str = "RFC 8259; Python 3 documentation, json";
 const BASE: &str = "RFC 4648, section 10";
+const HASH: &str = "FIPS 180-4; RFC 1321; Python 3 documentation, hashlib and zlib";
 const COUNT: &str = "Python 3 documentation, statistics";
 
 /// Any text, with or without quotes.
@@ -67,6 +69,7 @@ pub const AREA: Area = Area::new("formats", "Tables, files and codes as text", &
             ("SemanticImportString[\"a,b\\n1,2\", Header -> False]", "Tabular[{\"column 1\" -> {\"a\", \"1\"}, \"column 2\" -> {\"b\", \"2\"}}]"),
             ("SemanticImportString[\"[{\\\"a\\\": 1, \\\"b\\\": \\\"x\\\"}, {\\\"b\\\": \\\"y\\\"}]\"]", "Tabular[{\"a\" -> {1, Missing[]}, \"b\" -> {\"x\", \"y\"}}]"),
             ("SemanticImportString[\"| a | b |\\n|---|---|\\n| 1 | x |\\n| 2 | y |\"]", "Tabular[{\"a\" -> {1, 2}, \"b\" -> {\"x\", \"y\"}}]"),
+            ("SemanticImportString[\"a,b\\n-2E10,1\\n-3e2,2\"]", "Tabular[{\"a\" -> {-2.*^10, -300.}, \"b\" -> {1, 2}}]"),
             ("SemanticImportString[\"a,b\\n1,2\\n3,4,5\"]", "refused The rows are not equally long"), ("SemanticImportString[\"hello\"]", "refused no table"), ("SemanticImportString[\"[{\\\"a\\\": 1,}]\"]", "refused In line 1 at place 10"),
         ]),
     Entry::run("TabularQuestion[question: AnyText, table: TableText] -> Any", "the answer to a line that stands above or below a pasted table: average price by city, chart of price by day, to JSON, decimal comma", Machine, sheet::question).ask(&["{question} for the pasted table {table}"]).cite(COUNT)
@@ -90,13 +93,14 @@ pub const AREA: Area = Area::new("formats", "Tables, files and codes as text", &
         .examples(&[
             ("TabularStatistic[Tabular[{\"m\" -> {Quantity[3, \"kg\"], Quantity[4, \"kg\"], Missing[]}}], \"mean\", \"m\"]", "Quantity[3.5, \"kg\"]"), ("TabularStatistic[Tabular[{\"a\" -> {1, 2, 4, 9}}], \"standard deviation\"]", "3.559026084010437"), ("TabularStatistic[Tabular[{\"a\" -> {1, 2, 4, 9}}], \"median\", \"a\"]", "3"),
             ("TabularStatistic[Tabular[{\"g\" -> {\"x\", \"y\", \"x\"}, \"a\" -> {1, 2, 4}}], \"sum\", \"a\", \"g\"]", "Tabular[{\"g\" -> {\"x\", \"y\"}, \"sum of a\" -> {5, 2}}]"), ("TabularStatistic[Tabular[{\"g\" -> {\"x\", \"y\", \"x\"}}], \"count\", \"rows\", \"g\"]", "Tabular[{\"g\" -> {\"x\", \"y\"}, \"rows\" -> {2, 1}}]"),
+            ("TabularStatistic[Tabular[{\"a\" -> {0.1, 0.2, 0.3}}], \"mean\", \"a\"]", "0.2"),
             ("TabularStatistic[Tabular[{\"a\" -> {1}}], \"mode\", \"a\"]", "refused none of the statistics"), ("TabularStatistic[Tabular[{\"a\" -> {1}, \"b\" -> {2}}], \"mean\"]", "refused Say of which column"),
         ]),
     Entry::run("TabularChart[t: Tabular, y: ColumnName = \"\", x: ColumnName = \"\", kind: ColumnName = \"\"] -> Chart", "a chart of one column against another; what is left out is chosen by what the columns hold", Machine, sheet::chart)
         .examples(&[
             ("Drop[Apply[List, TabularChart[Tabular[{\"city\" -> {\"Rome\", \"Oslo\"}, \"rain\" -> {3, 8}}]]], 1]", "{{\"x\" -> \"city\", \"y\" -> \"rain\"}, {\"bars\"}, {\"title\" -> \"rain by city\"}}"),
             ("Drop[Apply[List, TabularChart[Tabular[{\"t\" -> {1, 2, 5}, \"a\" -> {3, 8, 2}, \"b\" -> {1, 1, 2}}], \"b\", \"t\", \"line\"]], 1]", "{{\"x\" -> \"t\", \"y\" -> \"b\"}, {\"line\"}, {\"title\" -> \"b by t\"}}"),
-            ("Part[TabularChart[Tabular[{\"day\" -> {DateObject[{2024, 1, 1}], DateObject[{2024, 1, 2}], DateObject[{2024, 1, 5}]}, \"a\" -> {3, 8, 2}}]], 1]", "Tabular[{\"days since 2024-01-01\" -> {0., 1., 4.}, \"a\" -> {3, 8, 2}}]"),
+            ("Part[TabularChart[Tabular[{\"day\" -> {DateObject[{2024, 1, 1}], DateObject[{2024, 1, 2}], DateObject[{2024, 1, 5}]}, \"a\" -> {3, 8, 2}}]], 1]", "Tabular[{\"day\" -> {DateObject[{2024, 1, 1}], DateObject[{2024, 1, 2}], DateObject[{2024, 1, 5}]}, \"a\" -> {3, 8, 2}}]"),
             ("TabularChart[Tabular[{\"b\" -> {\"x\"}}]]", "refused no column of numbers"),
         ]),
     // ---------- formats ----------
@@ -114,8 +118,14 @@ pub const AREA: Area = Area::new("formats", "Tables, files and codes as text", &
             ("ExportString[{\"a\" -> {1, 2.5, Null}, \"b\" -> \"é\\n\"}, \"JSON\"]", "\"{\\n  \\\"a\\\": [\\n    1,\\n    2.5,\\n    null\\n  ],\\n  \\\"b\\\": \\\"é\\\\n\\\"\\n}\""), ("ExportString[{{\"a\" -> 1}, {2}}, \"JSONLines\"]", "\"{\\\"a\\\":1}\\n[2]\\n\""), ("ExportString[{x}, \"JSON\"]", "refused no way to write x"),
             ("ExportString[XMLElement[\"a\", {\"x\" -> \"<\"}, {\"b & c\"}], \"XML\"]", "\"<?xml version=\\\"1.0\\\" encoding=\\\"UTF-8\\\"?>\\n<a x=\\\"&lt;\\\">b &amp; c</a>\""), ("ExportString[{{\"a\", 1}}, \"HTML\"]", "\"<table>\\n<tr><td>a</td><td>1</td></tr>\\n</table>\\n\""),
             ("ExportString[Tabular[{\"a\" -> {\"5 %\"}, \"b\" -> {1}}], \"LaTeX\"]", "\"\\\\begin{tabular}{lr}\\na & b \\\\\\\\\\n\\\\hline\\n5 \\\\% & 1 \\\\\\\\\\n\\\\end{tabular}\\n\""), ("ExportString[{{1, \"ab\"}, {22, \"c\"}}, \"Table\"]", "\" 1  ab\\n22  c\\n\""),
-            ("StringLength[ExportString[Drawing[{{\"disc\", {0, 0}, 1, \"ink\"}}, {\"range\" -> {{-1, 1}, {-1, 1}}, \"say\" -> \"a disc\"}, {}], \"SVG\"]] > 300", "True"), ("ExportString[{{1}}, \"XLSX\"]", "refused made of bytes"), ("ExportString[5, \"CSV\"]", "refused needs a table"),
+            ("StringLength[ExportString[Drawing[{{\"disc\", {0, 0}, 1, \"ink\"}}, {\"range\" -> {{-1, 1}, {-1, 1}}, \"say\" -> \"a disc\"}, {}], \"SVG\"]] > 300", "True"), ("ExportString[x^2/3, \"TeX\"]", "\"\\\\frac{{x}^{2}}{3}\""), ("ExportString[{{1}}, \"XLSX\"]", "refused made of bytes"), ("ExportString[5, \"CSV\"]", "refused needs a table"),
         ]).laws(&["ImportString[ExportString[{value}, \"Text\"], \"Text\"] === ExportString[{value}, \"Text\"]"]),
+    Entry::run("JSONValid[text: AnyText] -> Truth", "whether a text is JSON; a remark names the place where it is not", Exact, json::valid).cite(JSON)
+        .ask(&["is {text} (valid json|correct json|well-formed json|json or not|json)", "is {text} (a|) valid json (text|string|document|)", "(validate|check) (the|this|) json {text}", "(json validator|json check|json valid) {text}"])
+        .examples(&[("is {\"a\": 1} valid json", "True"), ("is {\"a\": 1,} valid json", "False"), ("JSONValid[\"{'a': 1}\"]", "False"), ("JSONValid[\"[1, 2\"]", "False"), ("JSONValid[\"\\\"x\\\"\"]", "True")]),
+    Entry::run("JSONPretty[text: AnyText] -> Text", "JSON with a line for each value", Exact, json::pretty).cite(JSON)
+        .ask(&["(format|pretty print|prettify|beautify|indent|tidy) (the|this|) json {text}", "(json formatter|json pretty print|pretty json|json beautifier|format json) {text}", "(pretty print|prettify|beautify) {text} as json"])
+        .examples(&[("format json {\"b\":2.50,\"a\":null}", "\"{\\n  \\\"b\\\": 2.5,\\n  \\\"a\\\": null\\n}\""), ("JSONPretty[\"{\\\"a\\\":1,}\"]", "refused a name in quotes is expected"), ("JSONPretty[\"[]\"]", "\"[]\"")]),
     Entry::run("ImportByteArray[bytes: BytesOrText, format: FormatName = Automatic] -> Any", "the value that the bytes of a file stand for: a workbook, an archive, a picture, a sound or a text", Machine, convert::import_bytes).cite("ECMA-376; RFC 2083; Python 3 documentation, wave and zipfile")
         .examples(&[
             ("ImportByteArray[ByteArray[\"YSxiCjEsMgo=\"], \"CSV\"]", "{{\"a\", \"b\"}, {1, 2}}"), ("ImportByteArray[ExportByteArray[{{\"a\", \"007\"}, {1, DateObject[{2024, 2, 29}]}, {2.5, True}}, \"XLSX\"], \"XLSX\"]", "{{{\"a\", \"007\"}, {1, DateObject[{2024, 2, 29}]}, {2.5, True}}}"),
@@ -125,7 +135,7 @@ pub const AREA: Area = Area::new("formats", "Tables, files and codes as text", &
     Entry::run("ExportByteArray[value: Any, format: FormatName] -> ByteArray", "a value as the bytes of a file, such as XLSX or PNG", Machine, convert::export_bytes).cite("ECMA-376; RFC 2083; Python 3 documentation, wave and zipfile")
         .examples(&[("ExportByteArray[{{1, 2}}, \"CSV\"]", "ByteArray[\"MSwyCg==\"]"), ("ExportByteArray[{{0, 1}}, \"BMP\"]", "ByteArray[\"Qk0+AAAAAAAAADYAAAAoAAAAAgAAAAEAAAABABgAAAAAAAgAAAATCwAAEwsAAAAAAAAAAAAAAAAA////AAA=\"]"), ("ExportByteArray[{{1, 2}, {3}}, \"PNG\"]", "refused equal rows"), ("ExportByteArray[{{1, 300}}, \"PNG\"]", "refused A picture is made of")]),
     Entry::run("ByteFormat[bytes: BytesOrText] -> Text", "what kind of file these bytes are, told from the bytes themselves", Exact, convert::format_of).cite("the first bytes that the descriptions of the formats prescribe")
-        .examples(&[("ByteFormat[ByteArray[\"iVBORw0KGgo=\"]]", "\"PNG\""), ("ByteFormat[ByteArray[\"JVBERi0xLjQK\"]]", "\"PDF\""), ("ByteFormat[\"a,b\\n1,2\"]", "\"CSV\""), ("ByteFormat[ByteArray[\"/wD/\"]]", "refused do not say")]),
+        .examples(&[("ByteFormat[ByteArray[\"iVBORw0KGgo=\"]]", "\"PNG\""), ("ByteFormat[ByteArray[\"JVBERi0xLjQK\"]]", "\"PDF\""), ("ByteFormat[\"a,b\\n1,2\"]", "\"CSV\""), ("ByteFormat[ByteArray[\"UklGRhAAAABXRUJQVlA4IA==\"]]", "\"WebP\""), ("ByteFormat[ByteArray[\"SUkqAAgAAAA=\"]]", "\"TIFF\""), ("ByteFormat[ByteArray[\"/wD/\"]]", "refused do not say")]),
     Entry::run("ConvertPasted[from: FormatName, to: FormatName] -> Text", "how to turn one format into another: the text has to stand below the question", Exact, convert::nothing_pasted).ask(&["(convert|change|turn|) {from} (to|into) {to}", "how (to|do i|can i) (convert|change|turn) {from} (to|into) {to}"]).cite("no value")
         .examples(&[("csv to json", "\"Paste the CSV below these words, in the same box, and it becomes JSON\""), ("excel to csv", "\"Copy the cells in the spreadsheet and paste them below these words, in the same box, and they become CSV\"")]),
     Entry::run("$ImportFormats -> List", "the formats that can be read", Exact, |cx, _| convert::names(cx, false)).ask(&["(which|what) (files|formats|file formats|file types) can (you|quod|this|it) (read|open|import)", "(supported|known) (file formats|file types|formats)", "(which|what) (file formats|file types|formats) are (supported|known|possible|understood)"]).cite("the list in the program")
@@ -155,6 +165,24 @@ pub const AREA: Area = Area::new("formats", "Tables, files and codes as text", &
     Entry::run("Compress[value: AnyValue] -> Text", "a value as a short text that Uncompress reads again", Exact, bytes::compress).cite("RFC 1950 and 1951").laws(&["Uncompress[Compress[value]] === value"]).examples(&[("StringTake[Compress[{1, 2, x}], 4]", "\"1:eJ\""), ("StringLength[Compress[Table[k, {k, 100}]]] < 300", "True")]),
     Entry::run("Uncompress[text: Text] -> Any", "the value behind a text that Compress has made", Exact, bytes::uncompress).cite("RFC 1950 and 1951, written by Python's zlib and base64")
         .examples(&[("Uncompress[\"1:eJyrNtRRMNJRqIgz0jeuBQAWnANe\"]", "{1, 2, x^2/3}"), ("Uncompress[\"1:eJyrNtRRMNJRqIgz0jeuBQAWnANf\"]", "refused damaged"), ("Uncompress[\"hello\"]", "refused begins with 1:")]),
+    // ---------- codes that tell whether something was changed ----------
+    Entry::kind("HashMethod", "MD5, SHA, SHA256, SHA384, SHA512, CRC32 or Adler32", |e| e.as_str().is_some()).read(|t| hash::named(t).map(Expr::str)).samples(&[("sha256", "\"SHA256\""), ("sha-512", "\"SHA512\"")]),
+    Entry::run("Hash[data: BytesOrText, method: HashMethod, form: Text = \"Integer\"] -> Any", "a short code of bytes or of a text in UTF-8, which changes when they do: a whole number, or HexString, DecimalString, Base64Encoding or ByteArray", Exact, hash::hash).cite(HASH)
+        .examples(&[
+            ("Hash[\"abc\", \"MD5\", \"HexString\"]", "\"900150983cd24fb0d6963f7d28e17f72\""), ("Hash[\"\", \"MD5\", \"HexString\"]", "\"d41d8cd98f00b204e9800998ecf8427e\""), ("Hash[\"abc\", \"SHA\", \"HexString\"]", "\"a9993e364706816aba3e25717850c26c9cd0d89d\""),
+            ("Hash[\"abc\", \"SHA256\", \"HexString\"]", "\"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad\""), ("Hash[\"abc\", \"SHA384\", \"HexString\"]", "\"cb00753f45a35e8bb5a03d699ac65007272c32ab0eded1631a8b605a43ff5bed8086072ba1e7cc2358baeca134c825a7\""),
+            ("Hash[\"abc\", \"SHA512\", \"HexString\"]", "\"ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f\""), ("Hash[\"123456789\", \"CRC32\"]", "3421780262"),
+            ("Hash[ByteArray[\"YWJj\"], \"MD5\", \"Base64Encoding\"]", "\"kAFQmDzST7DWlj99KOF/cg==\""), ("Hash[StringRepeat[\"abcdefgh\", 14], \"SHA512\", \"HexString\"]", "\"9a832eb754d7b1a6d62b9a26d397f26275c851cd1afbafa6a030c6ad09b96ef5e55111fc49e78816a621196cfe14e2ff7a05d2eb75b1840de7cba49fa9d121c1\""), ("Hash[StringRepeat[\"abcdefgh\", 7], \"MD5\", \"HexString\"]", "\"6fb1bdc4b59e006fc6165dedceeecd0e\""), ("Hash[StringRepeat[\"abcdefgh\", 15], \"SHA\", \"HexString\"]", "\"035adf3c6a639c769beb1de3d21e9e7b77677f99\""),
+            ("Hash[\"abc\", \"SHA3\"]", "refused no method"), ("Hash[\"abc\", \"MD5\", \"Roman\"]", "refused can be written as"),
+        ]),
+    Entry::means("TextHash[text: AnyText, method: HashMethod] -> Text", "a short code of a text with the signs 0 to 9 and a to f", "Hash[text, method, \"HexString\"]").cite(HASH)
+        .ask(&["{method} (hash|checksum|digest|sum) (of|for) {text}", "(hash|checksum|digest) (of|for) {text} (in|with|using|by) {method}", "hash {text} (with|using|in|by|as) {method}", "{text} hashed (with|using|in|by|as) {method}"])
+        .examples(&[("sha-1 hash of abc", "\"a9993e364706816aba3e25717850c26c9cd0d89d\""), ("hash abc with md5", "\"900150983cd24fb0d6963f7d28e17f72\"")]),
+    Entry::means("MD5Text[text: AnyText] -> Text", "the MD5 code of a text", "Hash[text, \"MD5\", \"HexString\"]").cite(HASH).ask(&["(md5|md 5) (of|for|encode|) {text}"]).examples(&[("md5 of hello", "\"5d41402abc4b2a76b9719d911017c592\""), ("md5 abc", "\"900150983cd24fb0d6963f7d28e17f72\"")]),
+    Entry::means("SHA1Text[text: AnyText] -> Text", "the SHA-1 code of a text", "Hash[text, \"SHA\", \"HexString\"]").cite(HASH).ask(&["(sha1|sha-1|sha 1) (of|for|) {text}"]).examples(&[("sha1 abc", "\"a9993e364706816aba3e25717850c26c9cd0d89d\"")]),
+    Entry::means("SHA256Text[text: AnyText] -> Text", "the SHA-256 code of a text", "Hash[text, \"SHA256\", \"HexString\"]").cite(HASH).ask(&["(sha256|sha-256|sha 256) (of|for|) {text}"]).examples(&[("sha256 of abc", "\"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad\"")]),
+    Entry::means("SHA512Text[text: AnyText] -> Text", "the SHA-512 code of a text", "Hash[text, \"SHA512\", \"HexString\"]").cite(HASH).ask(&["(sha512|sha-512|sha 512) (of|for|) {text}"]).examples(&[("sha512 of abc", "\"ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f\"")]),
+    Entry::means("CRC32Text[text: AnyText] -> Text", "the CRC-32 check sum of a text", "Hash[text, \"CRC32\", \"HexString\"]").cite(HASH).ask(&["(crc32|crc-32|crc 32|crc) (of|for|) {text}"]).examples(&[("crc32 of 123456789", "\"cbf43926\"")]),
     // ---------- not yet ----------
     Entry::planned("ImportMAT[bytes: BytesOrText] -> Any", "the values in a .mat file of MATLAB"),
 ]);

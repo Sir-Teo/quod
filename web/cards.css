@@ -92,17 +92,24 @@ ol.working strong { font-weight: 600; }
 .layout .qb-grid :is(td, th):last-child { padding-right: .8em; }
 .layout .qb-grid th { color: var(--dim); }
 .layout .qb-grid th[scope=col] { border-bottom: 1px solid var(--rule); }
-.layout .qb-grid.qb-lines td, .layout .qb-grid.qb-lines th { border: 1px solid var(--axis); }
+.layout .qb-grid.qb-lines > tbody > tr > :is(td, th) { border: 1px solid var(--axis); }
 .layout .qb-grid .qb-right { text-align: right; }
 .layout .qb-grid .qb-middle { text-align: center; }
-.layout .qb-grid.qb-x0 :is(td, th) { padding-inline: 0; } .layout .qb-grid.qb-x1 :is(td, th) { padding-inline: .3em; } .layout .qb-grid.qb-x3 :is(td, th) { padding-inline: 1.2em; } .layout .qb-grid.qb-x4 :is(td, th) { padding-inline: 2em; }
-.layout .qb-grid.qb-y0 :is(td, th) { padding-block: 0; } .layout .qb-grid.qb-y1 :is(td, th) { padding-block: .1em; } .layout .qb-grid.qb-y3 :is(td, th) { padding-block: .6em; } .layout .qb-grid.qb-y4 :is(td, th) { padding-block: 1em; }
+.qb-middle > math { width: max-content; margin-inline: auto; } .qb-right > math { width: max-content; margin-left: auto; }
+.layout .qb-grid.qb-x0 > tbody > tr > :is(td, th) { padding-inline: 0; } .layout .qb-grid.qb-x1 > tbody > tr > :is(td, th) { padding-inline: .3em; } .layout .qb-grid.qb-x3 > tbody > tr > :is(td, th) { padding-inline: 1.2em; } .layout .qb-grid.qb-x4 > tbody > tr > :is(td, th) { padding-inline: 2em; }
+.layout .qb-grid.qb-y0 > tbody > tr > :is(td, th) { padding-block: 0; } .layout .qb-grid.qb-y1 > tbody > tr > :is(td, th) { padding-block: .1em; } .layout .qb-grid.qb-y3 > tbody > tr > :is(td, th) { padding-block: .6em; } .layout .qb-grid.qb-y4 > tbody > tr > :is(td, th) { padding-block: 1em; }
 .qb-frame { border: 1px solid var(--axis); padding: .5em .8em; width: max-content; }
 .qb-title { color: var(--dim); font-size: .8em; margin-bottom: .3em; }
-.qb-fence { gap: 0; align-items: stretch; }
-.qb-fence > svg { width: .5em; flex: none; }
+/* The brackets have no height of their own: they are as tall as what stands between them */
+.qb-fence { position: relative; width: max-content; }
+.qb-fence > svg { position: absolute; top: 0; width: .5em; height: 100%; }
+.qb-fence > svg:first-child { left: 0; }
+.qb-fence > svg:last-child { right: 0; }
 .qb-fence path { fill: none; stroke: currentColor; stroke-width: 1.3; }
-.qb-fence > div { padding: .1em .2em; }
+.qb-fence > div { padding: .1em .7em; }
+.qb-fence > div > .qb-grid > tbody > tr > :first-child { padding-left: 0; } .qb-fence > div > .qb-grid > tbody > tr > :last-child { padding-right: 0; }
+.qb-hint { position: relative; width: max-content; border-bottom: 1px dotted var(--axis); cursor: help; }
+.qb-hint:is(:hover, :focus)::after { content: attr(data-hint); position: absolute; z-index: 5; left: 0; top: calc(100% + .3em); width: max-content; max-width: 16em; padding: .3em .6em; border: 1px solid var(--axis); background: var(--page); color: var(--ink); font-size: .8em; }
 .qb svg:not(.qb-fence > svg) { display: block; width: 416px; max-width: 80vw; height: auto; }
 .qb img { display: block; max-width: 80vw; height: auto; }
 /* Two, three or four pictures side by side share the width; on a phone they stand below each other */

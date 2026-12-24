@@ -2,87 +2,87 @@
 #source	Library of Congress, Sustainability of Digital Formats, format descriptions	US government work, public domain in the United States (17 U.S.C. 105)	2026-12-24
 #source	IANA media types registry, those that the Library of Congress names and IANA has	CC0 1.0	2026-12-24	MediaType
 key	names	FullName:Text:full name	FileContents:Text:contents	MediaType:Text:media type,mime type
-aac file	an aac file|a aac file|.aac|aac file extension|.aac file|.aac files|aac files|aac format|aac file format|aac	Advanced Audio Coding	sound	audio/aac
-aiff file	an aiff file|a aiff file|.aiff|aiff file extension|.aiff file|.aiff files|aiff files|aiff format|aiff file format|aiff|an aif file|a aif file|.aif|aif file extension|.aif file|.aif files|aif file|aif files|aif format|aif file format|aif	Audio Interchange File Format	sound	
-avi file	an avi file|a avi file|.avi|avi file extension|.avi file|.avi files|avi files|avi format|avi file format|avi	Audio Video Interleaved	video	
-bmp file	a bmp file|an bmp file|.bmp|bmp file extension|.bmp file|.bmp files|bmp files|bmp format|bmp file format|bmp	Microsoft Windows Bitmap	a picture	
-bz2 file	a bz2 file|an bz2 file|.bz2|bz2 file extension|.bz2 file|.bz2 files|bz2 files|bz2 format|bz2 file format|bz2	bzip2	compressed files	
-csv file	a csv file|an csv file|.csv|csv file extension|.csv file|.csv files|csv files|csv format|csv file format|csv	Comma Separated Values	a table as text	text/csv
-dbf file	a dbf file|an dbf file|.dbf|dbf file extension|.dbf file|.dbf files|dbf files|dbf format|dbf file format|dbf	dBASE Table File Format	a database table	
-dng file	a dng file|an dng file|.dng|dng file extension|.dng file|.dng files|dng files|dng format|dng file format|dng	Adobe Digital Negative	a picture straight from a camera	
-doc file	a doc file|an doc file|.doc|doc file extension|.doc file|.doc files|doc files|doc format|doc file format|doc	Microsoft Office Word 97-2003 Binary File Format	a text document	application/msword
-docx file	a docx file|an docx file|.docx|docx file extension|.docx file|.docx files|docx files|docx format|docx file format|docx	Office Open XML Word document	a text document	application/vnd.openxmlformats-officedocument.wordprocessingml.document
-dwg file	a dwg file|an dwg file|.dwg|dwg file extension|.dwg file|.dwg files|dwg files|dwg format|dwg file format|dwg	AutoCAD Drawing	a technical drawing	image/vnd.dwg
-dxf file	a dxf file|an dxf file|.dxf|dxf file extension|.dxf file|.dxf files|dxf files|dxf format|dxf file format|dxf	AutoCAD Drawing Interchange File	a technical drawing	image/vnd.dxf
-eml file	an eml file|a eml file|.eml|eml file extension|.eml file|.eml files|eml files|eml format|eml file format|eml	Electronic Mail Format	an email	message/rfc822
-eps file	an eps file|a eps file|.eps|eps file extension|.eps file|.eps files|eps files|eps format|eps file format|eps	Encapsulated PostScript	a picture for printing	application/postscript
-epub file	an epub file|a epub file|.epub|epub file extension|.epub file|.epub files|epub files|epub format|epub file format|epub	Electronic Publication	an e-book	application/epub+zip
-fits file	an fits file|a fits file|.fits|fits file extension|.fits file|.fits files|fits files|fits format|fits file format|fits	Flexible Image Transport System	pictures and data of astronomy	image/fits
-flac file	an flac file|a flac file|.flac|flac file extension|.flac file|.flac files|flac files|flac format|flac file format|flac	Free Lossless Audio Codec	sound	audio/flac
-flv file	an flv file|a flv file|.flv|flv file extension|.flv file|.flv files|flv files|flv format|flv file format|flv	Macromedia Flash Video	video	
-gif file	a gif file|an gif file|.gif|gif file extension|.gif file|.gif files|gif files|gif format|gif file format|gif	Graphics Interchange Format	a picture, often moving	image/gif
-gml file	a gml file|an gml file|.gml|gml file extension|.gml file|.gml files|gml files|gml format|gml file format|gml	Geography Markup Language	map data	
-gz file	a gz file|an gz file|.gz|gz file extension|.gz file|.gz files|gz files|gz format|gz file format|gz	GZIP	a compressed file	application/gzip
-h5 file	an h5 file|a h5 file|.h5|h5 file extension|.h5 file|.h5 files|h5 files|h5 format|h5 file format|h5	Hierarchical Data Format, version 5	scientific data	
-heic file	an heic file|a heic file|.heic|heic file extension|.heic file|.heic files|heic files|heic format|heic file format|heic	High Efficiency Image File Format with HEVC compression	a picture	image/heic
-html file	an html file|a html file|.html|html file extension|.html file|.html files|html files|html format|html file format|html|an htm file|a htm file|.htm|htm file extension|.htm file|.htm files|htm file|htm files|htm format|htm file format|htm	HyperText Markup Language	a web page	text/html
-ics file	an ics file|a ics file|.ics|ics file extension|.ics file|.ics files|ics files|ics format|ics file format|ics	iCalendar Electronic Calendar and Scheduling Format	dates of a calendar	text/calendar
-iso file	an iso file|a iso file|.iso|iso file extension|.iso file|.iso files|iso files|iso format|iso file format|iso	ISO Disk Image	a copy of a whole disc	
-jp2 file	a jp2 file|an jp2 file|.jp2|jp2 file extension|.jp2 file|.jp2 files|jp2 files|jp2 format|jp2 file format|jp2	JPEG 2000	a picture	image/jp2
-jpg file	a jpg file|an jpg file|.jpg|jpg file extension|.jpg file|.jpg files|jpg files|jpg format|jpg file format|jpg|a jpeg file|an jpeg file|.jpeg|jpeg file extension|.jpeg file|.jpeg files|jpeg file|jpeg files|jpeg format|jpeg file format|jpeg	JPEG File Interchange Format	a picture	image/jpeg
-json file	a json file|an json file|.json|json file extension|.json file|.json files|json files|json format|json file format|json	JavaScript Object Notation	data as text	application/json
-kml file	a kml file|an kml file|.kml|kml file extension|.kml file|.kml files|kml files|kml format|kml file format|kml	Keyhole Markup Language	map data	application/vnd.google-earth.kml+xml
-kmz file	a kmz file|an kmz file|.kmz|kmz file extension|.kmz file|.kmz files|kmz files|kmz format|kmz file format|kmz	Keyhole Markup Language, zipped	map data	application/vnd.google-earth.kmz
-las file	an las file|a las file|.las|las file extension|.las file|.las files|las files|las format|las file format|las	LASer File Format	points of a laser scan	application/vnd.las
-mat file	an mat file|a mat file|.mat|mat file extension|.mat file|.mat files|mat files|mat format|mat file format|mat	MATLAB MAT-File	scientific data	
-mbox file	an mbox file|a mbox file|.mbox|mbox file extension|.mbox file|.mbox files|mbox files|mbox format|mbox file format|mbox	MBOX Email Format	many emails	application/mbox
-midi file	an midi file|a midi file|.midi|midi file extension|.midi file|.midi files|midi files|midi format|midi file format|midi|an mid file|a mid file|.mid|mid file extension|.mid file|.mid files|mid file|mid files|mid format|mid file format	Standard MIDI File	notes of music	
-mkv file	an mkv file|a mkv file|.mkv|mkv file extension|.mkv file|.mkv files|mkv files|mkv format|mkv file format|mkv	Matroska Multimedia Container	video	video/matroska
-mobi file	an mobi file|a mobi file|.mobi|mobi file extension|.mobi file|.mobi files|mobi files|mobi format|mobi file format|mobi	Mobipocket File Format	an e-book	
-mov file	an mov file|a mov file|.mov|mov file extension|.mov file|.mov files|mov files|mov format|mov file format|mov	QuickTime File Format	video	video/quicktime
-mp3 file	an mp3 file|a mp3 file|.mp3|mp3 file extension|.mp3 file|.mp3 files|mp3 files|mp3 format|mp3 file format|mp3	MP3 File Format	sound	audio/mpeg
-mp4 file	an mp4 file|a mp4 file|.mp4|mp4 file extension|.mp4 file|.mp4 files|mp4 files|mp4 format|mp4 file format|mp4	MPEG-4 File Format	video	video/mp4
-mpg file	an mpg file|a mpg file|.mpg|mpg file extension|.mpg file|.mpg files|mpg files|mpg format|mpg file format|mpg|an mpeg file|a mpeg file|.mpeg|mpeg file extension|.mpeg file|.mpeg files|mpeg file|mpeg files|mpeg format|mpeg file format|mpeg	MPEG-2	video	video/mpeg
-msg file	an msg file|a msg file|.msg|msg file extension|.msg file|.msg files|msg files|msg format|msg file format|msg	Microsoft Outlook Item	an email	
-nc file	an nc file|a nc file|.nc|nc file extension|.nc file|.nc files|nc files|nc format|nc file format|nc	Network Common Data Form	scientific data	
-obj file	an obj file|a obj file|.obj|obj file extension|.obj file|.obj files|obj files|obj format|obj file format|obj	Wavefront OBJ	a shape in three dimensions	model/obj
-odp file	an odp file|a odp file|.odp|odp file extension|.odp file|.odp files|odp files|odp format|odp file format|odp	OpenDocument Presentation	slides	application/vnd.oasis.opendocument.presentation
-ods file	an ods file|a ods file|.ods|ods file extension|.ods file|.ods files|ods files|ods format|ods file format|ods	OpenDocument Spreadsheet	a spreadsheet	application/vnd.oasis.opendocument.spreadsheet
-odt file	an odt file|a odt file|.odt|odt file extension|.odt file|.odt files|odt files|odt format|odt file format|odt	OpenDocument Text	a text document	application/vnd.oasis.opendocument.text
-ogg file	an ogg file|a ogg file|.ogg|ogg file extension|.ogg file|.ogg files|ogg files|ogg format|ogg file format|ogg	Ogg File Format	sound or video	application/ogg
-parquet file	a parquet file|an parquet file|.parquet|parquet file extension|.parquet file|.parquet files|parquet files|parquet format|parquet file format|parquet	Apache Parquet	a data table	
-pdf file	a pdf file|an pdf file|.pdf|pdf file extension|.pdf file|.pdf files|pdf files|pdf format|pdf file format|pdf	Portable Document Format	a document for reading and printing	application/pdf
-ply file	a ply file|an ply file|.ply|ply file extension|.ply file|.ply files|ply files|ply format|ply file format|ply	Polygon File Format	a shape in three dimensions	
-png file	a png file|an png file|.png|png file extension|.png file|.png files|png files|png format|png file format|png	Portable Network Graphics	a picture	image/png
-ppt file	a ppt file|an ppt file|.ppt|ppt file extension|.ppt file|.ppt files|ppt files|ppt format|ppt file format|ppt	Microsoft Office PowerPoint 97-2003 Binary File Format	slides	application/vnd.ms-powerpoint
-pptx file	a pptx file|an pptx file|.pptx|pptx file extension|.pptx file|.pptx files|pptx files|pptx format|pptx file format|pptx	Office Open XML PowerPoint presentation	slides	application/vnd.openxmlformats-officedocument.presentationml.presentation
-psd file	a psd file|an psd file|.psd|psd file extension|.psd file|.psd files|psd files|psd format|psd file format|psd	Adobe Photoshop File Format	a picture with layers	image/vnd.adobe.photoshop
-pst file	a pst file|an pst file|.pst|pst file extension|.pst file|.pst files|pst files|pst format|pst file format|pst	Microsoft Outlook Personal Folders File	many emails	
-rar file	an rar file|a rar file|.rar|rar file extension|.rar file|.rar files|rar files|rar format|rar file format|rar	RAR Archive	compressed files	
-rtf file	an rtf file|a rtf file|.rtf|rtf file extension|.rtf file|.rtf files|rtf files|rtf format|rtf file format|rtf	Rich Text Format	a text document	application/rtf
-sav file	an sav file|a sav file|.sav|sav file extension|.sav file|.sav files|sav files|sav format|sav file format|sav	SPSS Statistics Data File	a data table	
-shp file	an shp file|a shp file|.shp|shp file extension|.shp file|.shp files|shp files|shp format|shp file format|shp	ESRI Shapefile	map data	
-sqlite file	an sqlite file|a sqlite file|.sqlite|sqlite file extension|.sqlite file|.sqlite files|sqlite files|sqlite format|sqlite file format|sqlite	SQLite, version 3	a database	application/vnd.sqlite3
-stl file	an stl file|a stl file|.stl|stl file extension|.stl file|.stl files|stl files|stl format|stl file format|stl	STereoLithography	a shape in three dimensions, for printing	model/stl
-svg file	an svg file|a svg file|.svg|svg file extension|.svg file|.svg files|svg files|svg format|svg file format|svg	Scalable Vector Graphics	a picture made of lines and shapes	image/svg+xml
-swf file	an swf file|a swf file|.swf|swf file extension|.swf file|.swf files|swf files|swf format|swf file format|swf	Flash SWF	animation	
-tar file	a tar file|an tar file|.tar|tar file extension|.tar file|.tar files|tar files|tar format|tar file format|tar	Tape Archive	many files in one	
-tiff file	a tiff file|an tiff file|.tiff|tiff file extension|.tiff file|.tiff files|tiff files|tiff format|tiff file format|tiff|a tif file|an tif file|.tif|tif file extension|.tif file|.tif files|tif file|tif files|tif format|tif file format|tif	Tagged Image File Format	a picture	image/tiff
-tsv file	a tsv file|an tsv file|.tsv|tsv file extension|.tsv file|.tsv files|tsv files|tsv format|tsv file format|tsv	Tab-Separated Values	a table as text	text/tab-separated-values
-vcf file	a vcf file|an vcf file|.vcf|vcf file extension|.vcf file|.vcf files|vcf files|vcf format|vcf file format|vcf	Virtual Card Format, vCard	an address card	text/vcard
-wav file	a wav file|an wav file|.wav|wav file extension|.wav file|.wav files|wav files|wav format|wav file format|wav	Waveform Audio File Format	sound	
-webm file	a webm file|an webm file|.webm|webm file extension|.webm file|.webm files|webm files|webm format|webm file format|webm	WebM	video	
-webp file	a webp file|an webp file|.webp|webp file extension|.webp file|.webp files|webp files|webp format|webp file format|webp	WebP	a picture	image/webp
-wma file	a wma file|an wma file|.wma|wma file extension|.wma file|.wma files|wma files|wma format|wma file format|wma	Windows Media Audio	sound	
-wmv file	a wmv file|an wmv file|.wmv|wmv file extension|.wmv file|.wmv files|wmv files|wmv format|wmv file format|wmv	Windows Media Video	video	
-xls file	an xls file|a xls file|.xls|xls file extension|.xls file|.xls files|xls files|xls format|xls file format|xls	Microsoft Office Excel 97-2003 Binary File Format	a spreadsheet	application/vnd.ms-excel
-xlsb file	an xlsb file|a xlsb file|.xlsb|xlsb file extension|.xlsb file|.xlsb files|xlsb files|xlsb format|xlsb file format|xlsb	Microsoft Excel Binary File Format	a spreadsheet	application/vnd.ms-excel.sheet.binary.macroEnabled.12
-xlsx file	an xlsx file|a xlsx file|.xlsx|xlsx file extension|.xlsx file|.xlsx files|xlsx files|xlsx format|xlsx file format|xlsx	Office Open XML, Spreadsheet ML (Microsoft Excel)	a spreadsheet	application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
-xml file	an xml file|a xml file|.xml|xml file extension|.xml file|.xml files|xml files|xml format|xml file format|xml	Extensible Markup Language	data as text	text/xml
-xps file	an xps file|a xps file|.xps|xps file extension|.xps file|.xps files|xps files|xps format|xps file format|xps	XML Paper Specification	a document for reading and printing	application/vnd.ms-xpsdocument
-yaml file	a yaml file|an yaml file|.yaml|yaml file extension|.yaml file|.yaml files|yaml files|yaml format|yaml file format|yaml	YAML Ain't Markup Language	data as text	application/yaml
-zip file	a zip file|an zip file|.zip|zip file extension|.zip file|.zip files|zip files|zip format|zip file format|zip	ZIP File Format	compressed files	application/zip
-7z file	a 7z file|an 7z file|.7z|7z file extension|.7z file|.7z files|7z files|7z format|7z file format|7z	7z File Format	compressed files	
-3mf file	a 3mf file|an 3mf file|.3mf|3mf file extension|.3mf file|.3mf files|3mf files|3mf format|3mf file format|3mf	3D Manufacturing Format	a shape in three dimensions, for printing	
-apk file	an apk file|a apk file|.apk|apk file extension|.apk file|.apk files|apk files|apk format|apk file format|apk	Android Package	an app for Android	
-dta file	a dta file|an dta file|.dta|dta file extension|.dta file|.dta files|dta files|dta format|dta file format|dta	Stata Data Format	a data table	
+aac file	an aac file|a aac file|.aac|aac file extension|.aac file|.aac files|aac files|aac format|aac file format|aac|a aac|an aac	Advanced Audio Coding	sound	audio/aac
+aiff file	an aiff file|a aiff file|.aiff|aiff file extension|.aiff file|.aiff files|aiff files|aiff format|aiff file format|aiff|an aif file|a aif file|.aif|aif file extension|.aif file|.aif files|aif file|aif files|aif format|aif file format|aif|a aiff|an aiff	Audio Interchange File Format	sound	
+avi file	an avi file|a avi file|.avi|avi file extension|.avi file|.avi files|avi files|avi format|avi file format|avi|a avi|an avi	Audio Video Interleaved	video	
+bmp file	a bmp file|an bmp file|.bmp|bmp file extension|.bmp file|.bmp files|bmp files|bmp format|bmp file format|bmp|a bmp|an bmp	Microsoft Windows Bitmap	a picture	
+bz2 file	a bz2 file|an bz2 file|.bz2|bz2 file extension|.bz2 file|.bz2 files|bz2 files|bz2 format|bz2 file format|bz2|a bz2|an bz2	bzip2	compressed files	
+csv file	a csv file|an csv file|.csv|csv file extension|.csv file|.csv files|csv files|csv format|csv file format|csv|a csv|an csv	Comma Separated Values	a table as text	text/csv
+dbf file	a dbf file|an dbf file|.dbf|dbf file extension|.dbf file|.dbf files|dbf files|dbf format|dbf file format|dbf|a dbf|an dbf	dBASE Table File Format	a database table	
+dng file	a dng file|an dng file|.dng|dng file extension|.dng file|.dng files|dng files|dng format|dng file format|dng|a dng|an dng	Adobe Digital Negative	a picture straight from a camera	
+doc file	a doc file|an doc file|.doc|doc file extension|.doc file|.doc files|doc files|doc format|doc file format|doc|a doc|an doc	Microsoft Office Word 97-2003 Binary File Format	a text document	application/msword
+docx file	a docx file|an docx file|.docx|docx file extension|.docx file|.docx files|docx files|docx format|docx file format|docx|a docx|an docx	Office Open XML Word document	a text document	application/vnd.openxmlformats-officedocument.wordprocessingml.document
+dwg file	a dwg file|an dwg file|.dwg|dwg file extension|.dwg file|.dwg files|dwg files|dwg format|dwg file format|dwg|a dwg|an dwg	AutoCAD Drawing	a technical drawing	image/vnd.dwg
+dxf file	a dxf file|an dxf file|.dxf|dxf file extension|.dxf file|.dxf files|dxf files|dxf format|dxf file format|dxf|a dxf|an dxf	AutoCAD Drawing Interchange File	a technical drawing	image/vnd.dxf
+eml file	an eml file|a eml file|.eml|eml file extension|.eml file|.eml files|eml files|eml format|eml file format|eml|a eml|an eml	Electronic Mail Format	an email	message/rfc822
+eps file	an eps file|a eps file|.eps|eps file extension|.eps file|.eps files|eps files|eps format|eps file format|eps|a eps|an eps	Encapsulated PostScript	a picture for printing	application/postscript
+epub file	an epub file|a epub file|.epub|epub file extension|.epub file|.epub files|epub files|epub format|epub file format|epub|a epub|an epub	Electronic Publication	an e-book	application/epub+zip
+fits file	an fits file|a fits file|.fits|fits file extension|.fits file|.fits files|fits files|fits format|fits file format|fits|a fits|an fits	Flexible Image Transport System	pictures and data of astronomy	image/fits
+flac file	an flac file|a flac file|.flac|flac file extension|.flac file|.flac files|flac files|flac format|flac file format|flac|a flac|an flac	Free Lossless Audio Codec	sound	audio/flac
+flv file	an flv file|a flv file|.flv|flv file extension|.flv file|.flv files|flv files|flv format|flv file format|flv|a flv|an flv	Macromedia Flash Video	video	
+gif file	a gif file|an gif file|.gif|gif file extension|.gif file|.gif files|gif files|gif format|gif file format|gif|a gif|an gif	Graphics Interchange Format	a picture, often moving	image/gif
+gml file	a gml file|an gml file|.gml|gml file extension|.gml file|.gml files|gml files|gml format|gml file format|gml|a gml|an gml	Geography Markup Language	map data	
+gz file	a gz file|an gz file|.gz|gz file extension|.gz file|.gz files|gz files|gz format|gz file format|gz|a gz|an gz	GZIP	a compressed file	application/gzip
+h5 file	an h5 file|a h5 file|.h5|h5 file extension|.h5 file|.h5 files|h5 files|h5 format|h5 file format|h5|a h5|an h5	Hierarchical Data Format, version 5	scientific data	
+heic file	an heic file|a heic file|.heic|heic file extension|.heic file|.heic files|heic files|heic format|heic file format|heic|a heic|an heic	High Efficiency Image File Format with HEVC compression	a picture	image/heic
+html file	an html file|a html file|.html|html file extension|.html file|.html files|html files|html format|html file format|html|an htm file|a htm file|.htm|htm file extension|.htm file|.htm files|htm file|htm files|htm format|htm file format|htm|a html|an html	HyperText Markup Language	a web page	text/html
+ics file	an ics file|a ics file|.ics|ics file extension|.ics file|.ics files|ics files|ics format|ics file format|ics|a ics|an ics	iCalendar Electronic Calendar and Scheduling Format	dates of a calendar	text/calendar
+iso file	an iso file|a iso file|.iso|iso file extension|.iso file|.iso files|iso files|iso format|iso file format|iso|a iso|an iso	ISO Disk Image	a copy of a whole disc	
+jp2 file	a jp2 file|an jp2 file|.jp2|jp2 file extension|.jp2 file|.jp2 files|jp2 files|jp2 format|jp2 file format|jp2|a jp2|an jp2	JPEG 2000	a picture	image/jp2
+jpg file	a jpg file|an jpg file|.jpg|jpg file extension|.jpg file|.jpg files|jpg files|jpg format|jpg file format|jpg|a jpeg file|an jpeg file|.jpeg|jpeg file extension|.jpeg file|.jpeg files|jpeg file|jpeg files|jpeg format|jpeg file format|jpeg|a jpg|an jpg	JPEG File Interchange Format	a picture	image/jpeg
+json file	a json file|an json file|.json|json file extension|.json file|.json files|json files|json format|json file format|json|a json|an json	JavaScript Object Notation	data as text	application/json
+kml file	a kml file|an kml file|.kml|kml file extension|.kml file|.kml files|kml files|kml format|kml file format|kml|a kml|an kml	Keyhole Markup Language	map data	application/vnd.google-earth.kml+xml
+kmz file	a kmz file|an kmz file|.kmz|kmz file extension|.kmz file|.kmz files|kmz files|kmz format|kmz file format|kmz|a kmz|an kmz	Keyhole Markup Language, zipped	map data	application/vnd.google-earth.kmz
+las file	an las file|a las file|.las|las file extension|.las file|.las files|las files|las format|las file format|las|a las|an las	LASer File Format	points of a laser scan	application/vnd.las
+mat file	an mat file|a mat file|.mat|mat file extension|.mat file|.mat files|mat files|mat format|mat file format|mat|a mat|an mat	MATLAB MAT-File	scientific data	
+mbox file	an mbox file|a mbox file|.mbox|mbox file extension|.mbox file|.mbox files|mbox files|mbox format|mbox file format|mbox|a mbox|an mbox	MBOX Email Format	many emails	application/mbox
+midi file	an midi file|a midi file|.midi|midi file extension|.midi file|.midi files|midi files|midi format|midi file format|midi|an mid file|a mid file|.mid|mid file extension|.mid file|.mid files|mid file|mid files|mid format|mid file format|a midi|an midi	Standard MIDI File	notes of music	
+mkv file	an mkv file|a mkv file|.mkv|mkv file extension|.mkv file|.mkv files|mkv files|mkv format|mkv file format|mkv|a mkv|an mkv	Matroska Multimedia Container	video	video/matroska
+mobi file	an mobi file|a mobi file|.mobi|mobi file extension|.mobi file|.mobi files|mobi files|mobi format|mobi file format|mobi|a mobi|an mobi	Mobipocket File Format	an e-book	
+mov file	an mov file|a mov file|.mov|mov file extension|.mov file|.mov files|mov files|mov format|mov file format|mov|a mov|an mov	QuickTime File Format	video	video/quicktime
+mp3 file	an mp3 file|a mp3 file|.mp3|mp3 file extension|.mp3 file|.mp3 files|mp3 files|mp3 format|mp3 file format|mp3|a mp3|an mp3	MP3 File Format	sound	audio/mpeg
+mp4 file	an mp4 file|a mp4 file|.mp4|mp4 file extension|.mp4 file|.mp4 files|mp4 files|mp4 format|mp4 file format|mp4|a mp4|an mp4	MPEG-4 File Format	video	video/mp4
+mpg file	an mpg file|a mpg file|.mpg|mpg file extension|.mpg file|.mpg files|mpg files|mpg format|mpg file format|mpg|an mpeg file|a mpeg file|.mpeg|mpeg file extension|.mpeg file|.mpeg files|mpeg file|mpeg files|mpeg format|mpeg file format|mpeg|a mpg|an mpg	MPEG-2	video	video/mpeg
+msg file	an msg file|a msg file|.msg|msg file extension|.msg file|.msg files|msg files|msg format|msg file format|msg|a msg|an msg	Microsoft Outlook Item	an email	
+nc file	an nc file|a nc file|.nc|nc file extension|.nc file|.nc files|nc files|nc format|nc file format|nc|a nc|an nc	Network Common Data Form	scientific data	
+obj file	an obj file|a obj file|.obj|obj file extension|.obj file|.obj files|obj files|obj format|obj file format|obj|a obj|an obj	Wavefront OBJ	a shape in three dimensions	model/obj
+odp file	an odp file|a odp file|.odp|odp file extension|.odp file|.odp files|odp files|odp format|odp file format|odp|a odp|an odp	OpenDocument Presentation	slides	application/vnd.oasis.opendocument.presentation
+ods file	an ods file|a ods file|.ods|ods file extension|.ods file|.ods files|ods files|ods format|ods file format|ods|a ods|an ods	OpenDocument Spreadsheet	a spreadsheet	application/vnd.oasis.opendocument.spreadsheet
+odt file	an odt file|a odt file|.odt|odt file extension|.odt file|.odt files|odt files|odt format|odt file format|odt|a odt|an odt	OpenDocument Text	a text document	application/vnd.oasis.opendocument.text
+ogg file	an ogg file|a ogg file|.ogg|ogg file extension|.ogg file|.ogg files|ogg files|ogg format|ogg file format|ogg|a ogg|an ogg	Ogg File Format	sound or video	application/ogg
+parquet file	a parquet file|an parquet file|.parquet|parquet file extension|.parquet file|.parquet files|parquet files|parquet format|parquet file format|parquet|a parquet|an parquet	Apache Parquet	a data table	
+pdf file	a pdf file|an pdf file|.pdf|pdf file extension|.pdf file|.pdf files|pdf files|pdf format|pdf file format|pdf|a pdf|an pdf	Portable Document Format	a document for reading and printing	application/pdf
+ply file	a ply file|an ply file|.ply|ply file extension|.ply file|.ply files|ply files|ply format|ply file format|ply|a ply|an ply	Polygon File Format	a shape in three dimensions	
+png file	a png file|an png file|.png|png file extension|.png file|.png files|png files|png format|png file format|png|a png|an png	Portable Network Graphics	a picture	image/png
+ppt file	a ppt file|an ppt file|.ppt|ppt file extension|.ppt file|.ppt files|ppt files|ppt format|ppt file format|ppt|a ppt|an ppt	Microsoft Office PowerPoint 97-2003 Binary File Format	slides	application/vnd.ms-powerpoint
+pptx file	a pptx file|an pptx file|.pptx|pptx file extension|.pptx file|.pptx files|pptx files|pptx format|pptx file format|pptx|a pptx|an pptx	Office Open XML PowerPoint presentation	slides	application/vnd.openxmlformats-officedocument.presentationml.presentation
+psd file	a psd file|an psd file|.psd|psd file extension|.psd file|.psd files|psd files|psd format|psd file format|psd|a psd|an psd	Adobe Photoshop File Format	a picture with layers	image/vnd.adobe.photoshop
+pst file	a pst file|an pst file|.pst|pst file extension|.pst file|.pst files|pst files|pst format|pst file format|pst|a pst|an pst	Microsoft Outlook Personal Folders File	many emails	
+rar file	an rar file|a rar file|.rar|rar file extension|.rar file|.rar files|rar files|rar format|rar file format|rar|a rar|an rar	RAR Archive	compressed files	
+rtf file	an rtf file|a rtf file|.rtf|rtf file extension|.rtf file|.rtf files|rtf files|rtf format|rtf file format|rtf|a rtf|an rtf	Rich Text Format	a text document	application/rtf
+sav file	an sav file|a sav file|.sav|sav file extension|.sav file|.sav files|sav files|sav format|sav file format|sav|a sav|an sav	SPSS Statistics Data File	a data table	
+shp file	an shp file|a shp file|.shp|shp file extension|.shp file|.shp files|shp files|shp format|shp file format|shp|a shp|an shp	ESRI Shapefile	map data	
+sqlite file	an sqlite file|a sqlite file|.sqlite|sqlite file extension|.sqlite file|.sqlite files|sqlite files|sqlite format|sqlite file format|sqlite|a sqlite|an sqlite	SQLite, version 3	a database	application/vnd.sqlite3
+stl file	an stl file|a stl file|.stl|stl file extension|.stl file|.stl files|stl files|stl format|stl file format|stl|a stl|an stl	STereoLithography	a shape in three dimensions, for printing	model/stl
+svg file	an svg file|a svg file|.svg|svg file extension|.svg file|.svg files|svg files|svg format|svg file format|svg|a svg|an svg	Scalable Vector Graphics	a picture made of lines and shapes	image/svg+xml
+swf file	an swf file|a swf file|.swf|swf file extension|.swf file|.swf files|swf files|swf format|swf file format|swf|a swf|an swf	Flash SWF	animation	
+tar file	a tar file|an tar file|.tar|tar file extension|.tar file|.tar files|tar files|tar format|tar file format|tar|a tar|an tar	Tape Archive	many files in one	
+tiff file	a tiff file|an tiff file|.tiff|tiff file extension|.tiff file|.tiff files|tiff files|tiff format|tiff file format|tiff|a tif file|an tif file|.tif|tif file extension|.tif file|.tif files|tif file|tif files|tif format|tif file format|tif|a tiff|an tiff	Tagged Image File Format	a picture	image/tiff
+tsv file	a tsv file|an tsv file|.tsv|tsv file extension|.tsv file|.tsv files|tsv files|tsv format|tsv file format|tsv|a tsv|an tsv	Tab-Separated Values	a table as text	text/tab-separated-values
+vcf file	a vcf file|an vcf file|.vcf|vcf file extension|.vcf file|.vcf files|vcf files|vcf format|vcf file format|vcf|a vcf|an vcf	Virtual Card Format, vCard	an address card	text/vcard
+wav file	a wav file|an wav file|.wav|wav file extension|.wav file|.wav files|wav files|wav format|wav file format|wav|a wav|an wav	Waveform Audio File Format	sound	
+webm file	a webm file|an webm file|.webm|webm file extension|.webm file|.webm files|webm files|webm format|webm file format|webm|a webm|an webm	WebM	video	
+webp file	a webp file|an webp file|.webp|webp file extension|.webp file|.webp files|webp files|webp format|webp file format|webp|a webp|an webp	WebP	a picture	image/webp
+wma file	a wma file|an wma file|.wma|wma file extension|.wma file|.wma files|wma files|wma format|wma file format|wma|a wma|an wma	Windows Media Audio	sound	
+wmv file	a wmv file|an wmv file|.wmv|wmv file extension|.wmv file|.wmv files|wmv files|wmv format|wmv file format|wmv|a wmv|an wmv	Windows Media Video	video	
+xls file	an xls file|a xls file|.xls|xls file extension|.xls file|.xls files|xls files|xls format|xls file format|xls|a xls|an xls	Microsoft Office Excel 97-2003 Binary File Format	a spreadsheet	application/vnd.ms-excel
+xlsb file	an xlsb file|a xlsb file|.xlsb|xlsb file extension|.xlsb file|.xlsb files|xlsb files|xlsb format|xlsb file format|xlsb|a xlsb|an xlsb	Microsoft Excel Binary File Format	a spreadsheet	application/vnd.ms-excel.sheet.binary.macroEnabled.12
+xlsx file	an xlsx file|a xlsx file|.xlsx|xlsx file extension|.xlsx file|.xlsx files|xlsx files|xlsx format|xlsx file format|xlsx|a xlsx|an xlsx	Office Open XML, Spreadsheet ML (Microsoft Excel)	a spreadsheet	application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+xml file	an xml file|a xml file|.xml|xml file extension|.xml file|.xml files|xml files|xml format|xml file format|xml|a xml|an xml	Extensible Markup Language	data as text	text/xml
+xps file	an xps file|a xps file|.xps|xps file extension|.xps file|.xps files|xps files|xps format|xps file format|xps|a xps|an xps	XML Paper Specification	a document for reading and printing	application/vnd.ms-xpsdocument
+yaml file	a yaml file|an yaml file|.yaml|yaml file extension|.yaml file|.yaml files|yaml files|yaml format|yaml file format|yaml|a yaml|an yaml	YAML Ain't Markup Language	data as text	application/yaml
+zip file	a zip file|an zip file|.zip|zip file extension|.zip file|.zip files|zip files|zip format|zip file format|zip|a zip|an zip	ZIP File Format	compressed files	application/zip
+7z file	a 7z file|an 7z file|.7z|7z file extension|.7z file|.7z files|7z files|7z format|7z file format|7z|a 7z|an 7z	7z File Format	compressed files	
+3mf file	a 3mf file|an 3mf file|.3mf|3mf file extension|.3mf file|.3mf files|3mf files|3mf format|3mf file format|3mf|a 3mf|an 3mf	3D Manufacturing Format	a shape in three dimensions, for printing	
+apk file	an apk file|a apk file|.apk|apk file extension|.apk file|.apk files|apk files|apk format|apk file format|apk|a apk|an apk	Android Package	an app for Android	
+dta file	a dta file|an dta file|.dta|dta file extension|.dta file|.dta files|dta files|dta format|dta file format|dta|a dta|an dta	Stata Data Format	a data table	

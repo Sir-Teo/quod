@@ -583,7 +583,8 @@ pub fn windows(fs: &[Func]) -> Vec<Window> {
         let l = if j.d[0].abs() * 1e-3 > j.h.abs() || j.h.abs() < 1e-12 * j.v.abs() { (j.v / j.d[0]).abs() } else { (j.v / j.h).abs().sqrt() };
         (l.is_finite() && l > 1e-9).then_some(l)
     }).fold(0.0, f64::max);
-    let tidy = |x: f64, up: bool, w: f64| { let s = crate::ticks::step(w, 20.0); if up { (x / s - 1e-9).ceil() * s } else { (x / s + 1e-9).floor() * s } };
+    // -6 / 5 is -1.2, and -6 * 0.2 is -1.2000000000000002, which people would see in the call
+    let tidy = |x: f64, up: bool, w: f64| { let s = crate::ticks::step(w, 20.0); let k = if up { (x / s - 1e-9).ceil() } else { (x / s + 1e-9).floor() }; let part = (1.0 / s).round(); if s < 1.0 && (part * s - 1.0).abs() < 1e-9 { k / part } else { k * s } };
     let (lo, hi) = match pts.len() {
         0 => { let s = scale(0.0); let w = if s > 0.0 && s < 1e6 { (3.0 * s).max(1e-9) } else { 5.0 }; (-w, w) }
         1 => { let s = scale(pts[0]); let w = if s > 1e-6 && s < 1e6 { 5.0 * s } else { 5.0f64.max(pts[0].abs() * 0.5) }; (pts[0] - w, pts[0] + w) }

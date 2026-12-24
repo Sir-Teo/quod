@@ -58,6 +58,8 @@ struct Doc {
     theme: Theme,
     /// Size of the letters.
     em: f64,
+    /// The colours by their names, if the picture has the same in every theme.
+    fixed: String,
 }
 impl Doc {
     fn new(s: &Scene, w: f64, h: f64, o: &Options) -> Doc {
@@ -79,7 +81,8 @@ impl Doc {
         };
         let w0 = dress.words;
         let em = w0.size.unwrap_or(12.0);
-        let mut d = Doc { o: String::new(), id, theme, em };
+        let vary = theme == Theme::Auto;
+        let mut d = Doc { o: String::new(), id, em, fixed: if vary { String::new() } else { vars(theme == Theme::Dark) }, theme };
         let what = s.name();
         let _ = write!(d.o, "<svg xmlns=\"http://www.w3.org/2000/svg\" class=\"{}\" viewBox=\"0 0 {w:.0} {h:.0}\" width=\"{w:.0}\" height=\"{h:.0}\" role=\"img\"><title>{}</title><desc>{}</desc><style>", d.id, xml(if what.is_empty() { "Graph" } else { what }), xml(&std::iter::once(s.status.reason.clone()).chain(s.table()).take(40).collect::<Vec<_>>().join(". ")));
         let _ = write!(d.o, ".{}{{{};background:var(--bg)}}", d.id, vars(theme == Theme::Dark));
@@ -115,8 +118,25 @@ impl Doc {
     }
     fn done(mut self) -> String {
         self.o.push_str("</svg>");
-        self.o
+        if self.fixed.is_empty() { self.o } else { colours(&self.o, &self.fixed) }
     }
+}
+/// Colours in place of their names. Browsers know variables, and most programs for pictures and papers draw black instead.
+fn colours(t: &str, fixed: &str) -> String {
+    let mut o = String::with_capacity(t.len());
+    let mut rest = t;
+    while let Some(k) = rest.find("var(--") {
+        o.push_str(&rest[..k]);
+        rest = &rest[k + 4..];
+        // Up to the bracket that closes this one; behind a comma stands what counts if the name has no colour
+        let mut open = 1;
+        let end = rest.char_indices().find(|(_, c)| { open += match c { '(' => 1, ')' => -1, _ => 0 }; open == 0 }).map_or(rest.len(), |e| e.0);
+        let (name, other) = rest[..end].split_once(',').map_or((&rest[..end], None), |(n, o)| (n, Some(o)));
+        let own = fixed.split(';').rev().find_map(|d| d.strip_prefix(name)?.strip_prefix(':'));
+        match own.or(other) { Some(c) => o.push_str(&colours(c, fixed)), None => { o.push_str("var("); o.push_str(&rest[..end]); o.push(')') } }
+        rest = rest.get(end + 1..).unwrap_or("");
+    }
+    o + rest
 }
 impl Scene {
     /// How large the picture will be if it is offered this much room.
@@ -144,7 +164,7 @@ fn ticks_for(a: &AxisSpec, px: f64, each: f64) -> Vec<Tick> {
     if !a.names.is_empty() { return a.names.iter().map(|(x, n)| Tick { at: *x, label: n.clone() }).collect() }
     if let Some(t) = &a.ticks { return t.iter().map(|(x, n)| Tick { at: *x, label: n.clone() }).collect() }
     let n = (px / each).max(2.0);
-    if a.log { ticks::log(a.lo, a.hi, n) } else if a.pi { ticks::pi(a.lo, a.hi, n) } else { ticks::linear(a.lo, a.hi, n) }
+    if a.log { ticks::log(a.lo, a.hi, n) } else if a.date { ticks::date(a.lo, a.hi, n) } else if a.pi { ticks::pi(a.lo, a.hi, n) } else { ticks::linear(a.lo, a.hi, n) }
 }
 
 pub fn flat(s: &Scene, f: &Scene2, o: &Options) -> String {
@@ -189,7 +209,7 @@ pub fn flat(s: &Scene, f: &Scene2, o: &Options) -> String {
     let py = |v: f64| y0 + ph - ay.pos(v).clamp(-far, far);
     let clip = format!("{}-c", d.id);
     let _ = write!(d.o, "<clipPath id=\"{clip}\"><rect x=\"{left:.1}\" y=\"{y0:.1}\" width=\"{pw:.1}\" height=\"{ph:.1}\"/></clipPath>");
-    let (tx, ty) = if f.axes { (ticks_for(&f.x, pw, if f.x.pi { 50.0 + em } else { 62.0 + em }), ticks_for(&f.y, ph, 32.0 + em)) } else { (vec![], vec![]) };
+    let (tx, ty) = if f.axes { (ticks_for(&f.x, pw, if f.x.pi { 50.0 + em } else if f.x.date { 78.0 + em } else { 62.0 + em }), ticks_for(&f.y, ph, 32.0 + em)) } else { (vec![], vec![]) };
     let grid = plain;
     if f.axes {
         let mut p = String::new();
@@ -200,13 +220,15 @@ pub fn flat(s: &Scene, f: &Scene2, o: &Options) -> String {
         if !p.is_empty() && plain { let _ = write!(d.o, "<path d=\"{p}\" {} fill=\"none\"/>", line_attr(&look.lines[2], "grid")); }
         // numbers, dropping any that would touch
         let mut end = f64::NEG_INFINITY;
-        for t in &tx {
+        let cut = if f.x.names.is_empty() { vec![] } else { shortened(&tx, &px, em) };
+        for t in if cut.is_empty() { &tx } else { &cut } {
             let x = px(t.at);
             if x < left - 0.5 || x > left + pw + 0.5 || t.label.is_empty() { continue }
             let l = wide(&t.label, em);
             if x - l / 2.0 < end + 6.0 { continue }
             end = x + l / 2.0;
-            d.text(x, y0 + ph + 5.0 + em, "middle", "", &t.label);
+            // The first and the last stay in the picture
+            d.text(x.clamp((l / 2.0 + 1.0).min(w / 2.0), (w - l / 2.0 - 1.0).max(w / 2.0)), y0 + ph + 5.0 + em, "middle", "", &t.label);
         }
         for t in &ty {
             let y = py(t.at);
@@ -383,12 +405,29 @@ pub fn flat(s: &Scene, f: &Scene2, o: &Options) -> String {
     }
     d.done()
 }
+/// Names that would touch are cut, so that none is missing. Nothing if all fit, or if there is so little room that some are
+/// left out as numbers are.
+fn shortened(t: &[Tick], px: &impl Fn(f64) -> f64, em: f64) -> Vec<Tick> {
+    let room = t.windows(2).map(|w| px(w[1].at) - px(w[0].at)).fold(f64::INFINITY, f64::min) - 6.0;
+    let touch = t.windows(2).any(|w| px(w[1].at) - 0.5 * wide(&w[1].label, em) < px(w[0].at) + 0.5 * wide(&w[0].label, em) + 6.0);
+    if room < 3.5 * em || !touch { return vec![] }
+    let cut = |s: &str| {
+        let mut n = s.chars().count();
+        let short = |n: usize| s.chars().take(n).chain(['…']).collect::<String>();
+        if wide(s, em) <= room { return s.to_string() }
+        while n > 1 && wide(&short(n), em) > room { n -= 1 }
+        short(n)
+    };
+    t.iter().map(|t| Tick { at: t.at, label: cut(&t.label) }).collect()
+}
 /// A circle in parts, from the top and clockwise, with the names beside them. `area` is left, top, width and height.
 fn pie(d: &mut Doc, parts: &[Part], hole: f64, area: (f64, f64, f64, f64)) {
     let em = d.em;
     let say = |p: &Part| parts_lines(p).iter().map(|t| wide(t, em)).fold(0.0, f64::max);
     let room = parts.iter().map(say).fold(0.0, f64::max).min(0.32 * area.2) + 18.0;
-    let r = (area.2 / 2.0 - room).min(area.3 / 2.0 - 1.4 * em).max(20.0);
+    let tall = |p: &Part| parts_lines(p).len() as f64 * (em + 2.0) + 2.0;
+    // A name above or below the circle needs its whole height there
+    let r = (area.2 / 2.0 - room).min(area.3 / 2.0 - 8.0 - parts.iter().map(tall).fold(0.0, f64::max)).max(20.0);
     let (cx, cy) = (area.0 + area.2 / 2.0, area.1 + area.3 / 2.0);
     let at = |t: f64, r: f64| (cx + r * (t * std::f64::consts::TAU).sin(), cy - r * (t * std::f64::consts::TAU).cos());
     let mut from = 0.0;
@@ -403,20 +442,19 @@ fn pie(d: &mut Doc, parts: &[Part], hole: f64, area: (f64, f64, f64, f64)) {
         else { let _ = write!(d.o, "<path d=\"M{:.1} {:.1}A{r:.1} {r:.1} 0 {big} 1 {:.1} {:.1}{inner}\" {fill} stroke-linejoin=\"round\"><title>{tip}</title></path>", a.0, a.1, b.0, b.1); }
         let mid = if parts.len() == 1 { 0.25 } else { from + p.share / 2.0 };
         let q = at(mid, r + 8.0);
-        names.push((mid <= 0.5, q.0, q.1, p));
+        names.push((mid <= 0.5, q.0, q.1 - 0.5 * tall(p) * (mid * std::f64::consts::TAU).cos(), p));
         from = to;
     }
     // On each side from top to bottom, moved apart where they would touch, and back up if the last one falls out
     for side in [true, false] {
         let mut v: Vec<_> = names.iter().filter(|n| n.0 == side).cloned().collect();
         v.sort_by(|a, b| a.2.total_cmp(&b.2));
-        let tall = |p: &Part| parts_lines(p).len() as f64 * (em + 2.0) + 2.0;
         for k in 1..v.len() { let need = v[k - 1].2 + (tall(v[k - 1].3) + tall(v[k].3)) / 2.0; v[k].2 = v[k].2.max(need) }
         let mut low = area.1 + area.3;
         for n in v.iter_mut().rev() { n.2 = n.2.min(low - tall(n.3) / 2.0); low = n.2 - tall(n.3) / 2.0 }
         for (_, x, y, p) in v {
-            // One that was moved stays outside of the circle
-            let out = ((r + 8.0).powi(2) - (y - cy).powi(2)).max(0.0).sqrt();
+            // One that was moved stays outside of the circle, with that edge too which is nearest to the middle
+            let out = ((r + 8.0).powi(2) - ((y - cy).abs() - 0.5 * tall(p)).max(0.0).powi(2)).max(0.0).sqrt();
             let x = if side { x.max(cx + out) } else { x.min(cx - out) };
             let l = parts_lines(p);
             for (k, t) in l.iter().enumerate() { d.text(x, y + 0.35 * em + (k as f64 - (l.len() - 1) as f64 / 2.0) * (em + 2.0), if side { "start" } else { "end" }, if k == 0 { "b" } else { "" }, t) }

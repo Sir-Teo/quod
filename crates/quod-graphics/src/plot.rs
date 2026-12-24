@@ -390,6 +390,12 @@ pub fn plot(es: &[Expr], x: &Expr, want: &Want, ext: &Aid) -> Result<Scene, Stri
     };
     if dense { notes.push("Where the curve changes faster than the picture can show, a shaded band marks the heights it stays between.".into()) }
     if fs.iter().all(|f| !f.f.sure) { grade = Grade::Estimate }
+    if want.log.1 {
+        for (i, f) in fs.iter().enumerate() {
+            let below = (0..=400).map(|k| a + (b - a) * k as f64 / 400.0).any(|t| f.at(t) <= 0.0);
+            if below { notes.push(format!("Where {} is 0 or negative nothing is drawn, because a logarithmic scale has no place for it.", name(want, es, i))) }
+        }
+    }
     let mut sx = AxisSpec { log: want.log.0, label: x.to_string(), ..AxisSpec::new(a, b) };
     sx.pi = !want.log.0 && es.iter().any(|e| trig(e, x)) && b - a > 1.0 && b - a < 200.0;
     Ok(Scene {

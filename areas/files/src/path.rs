@@ -44,9 +44,9 @@ pub fn join(cx: &mut Cx, a: &[Expr]) -> R {
     let v: Option<Vec<&str>> = a[0].args().iter().map(Expr::as_str).collect();
     let Some(v) = v.filter(|v| !v.is_empty()) else { return cx.refuse(No::Input, "FileNameJoin needs a list of names, {\"photos\", \"summer\", \"a.jpg\"}") };
     cx.spend(20 * v.len() as u64)?;
-    // An empty first name is the root, as FileNameSplit gives it
+    // An empty first name is the root, and so is a drive, as FileNameSplit gives them
     let mut p = Path::of(v[0], w);
-    if v[0].is_empty() && v.len() > 1 {
+    if v.len() > 1 && (v[0].is_empty() || p.parts.is_empty() && p.root.ends_with(':')) {
         p.root.push(p.sign);
     }
     for n in &v[1..] {

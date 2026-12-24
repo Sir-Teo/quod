@@ -20,10 +20,12 @@ pub struct Chart {
     pub tell: bool,
     /// So many styles are given; the bars of a single set then have one each.
     pub each: usize,
+    /// The first number of each point is a day.
+    pub date: bool,
 }
 impl Default for Chart {
     fn default() -> Chart {
-        Chart { names: vec![], labels: vec![], x: None, y: None, log: (false, false), horizontal: false, dots: None, stack: Stack::Beside, tell: false, each: 0 }
+        Chart { names: vec![], labels: vec![], x: None, y: None, log: (false, false), horizontal: false, dots: None, stack: Stack::Beside, tell: false, each: 0, date: false }
     }
 }
 fn finish(x: AxisSpec, y: AxisSpec, items: Vec<Item>, sets: usize, c: &Chart, reason: &str, notes: Vec<String>) -> Scene {
@@ -75,7 +77,7 @@ pub fn points(sets: Vec<Vec<P2>>, joined: bool, fill: Option<f64>, c: &Chart) ->
         if let (false, Some(b)) = (joined, fill) { items.push(Item::Lines { style: Style { width: 1.0, ..Style::series(i) }, paths: pts.iter().map(|p| vec![[p[0], b], *p]).collect() }) }
         if c.dots.unwrap_or(!joined || pts.len() <= 40) { let size = if pts.len() > 500 { 2.0 } else { 4.0 }; items.push(Item::Dots { style: Style::series(i), pts, open: false, size, labels: vec![], rows: vec![] }) }
     }
-    Ok(finish(AxisSpec { log: c.log.0, ..AxisSpec::new(x.0, x.1) }, AxisSpec { log: c.log.1, ..AxisSpec::new(y.0, y.1) }, items, n, c, "Every value is drawn where the data puts it", notes))
+    Ok(finish(AxisSpec { log: c.log.0, date: c.date, ..AxisSpec::new(x.0, x.1) }, AxisSpec { log: c.log.1, ..AxisSpec::new(y.0, y.1) }, items, n, c, "Every value is drawn where the data puts it", notes))
 }
 /// A word when the labels and the data don't pair up.
 fn labelled(c: &Chart, n: usize) -> Vec<String> {
@@ -127,8 +129,32 @@ pub fn bars(groups: Vec<Vec<f64>>, c: &Chart) -> Result<Scene, String> {
     if let (true, View::Flat(f)) = (own && !c.names.is_empty(), &mut s.view) { f.legend = c.names.iter().take(8).cloned().enumerate().collect() }
     Ok(s)
 }
-/// PieChart: parts of a circle, each with its name, its value and what part of the whole it is.
-pub fn pie(v: Vec<f64>, names: Vec<String>, legend: Vec<String>, styles: usize) -> Result<Scene, String> {
+/// BubbleChart: circles whose area shows a third number. `room` is the size of the picture in pixels.
+pub fn bubbles(sets: Vec<Vec<[f64; 3]>>, room: (f64, f64), c: &Chart) -> Result<Scene, String> {
+    if sets.len() > 8 { return Err("At most eight data sets can be told apart in one plot".into()) }
+    let n = sets.iter().map(Vec::len).sum::<usize>();
+    if n > 2000 { return Err("More than 2000 circles cover each other. ListPlot shows so many points".into()) }
+    let all: Vec<[f64; 3]> = sets.concat();
+    let whole = |p: &[f64; 3]| p.iter().all(|x| x.is_finite());
+    if let Some(p) = all.iter().find(|p| p[2] < 0.0) { return Err(format!("The third number is the size of a circle, and {} is negative", number(p[2], 6))) }
+    let most = all.iter().filter(|p| whole(p)).map(|p| p[2]).fold(0.0, f64::max);
+    if most <= 0.0 { return Err("All circles have the size 0, so there is nothing to see".into()) }
+    let mut notes = vec![format!("The area of each circle shows the third number, up to {}.", number(most, 6))];
+    let gone = all.iter().filter(|p| !whole(p) || p[2] == 0.0).count();
+    if gone > 0 { notes.push(format!("{gone} of them {} no size and cannot be seen.", if gone == 1 { "has" } else { "have" })) }
+    let large = 0.075 * room.0.min(room.1);
+    // Room for whole circles at the edges
+    let wide = |r: (f64, f64), px: f64| { let k = (r.1 - r.0) * large / (px - 2.0 * large).max(large); (r.0 - k, r.1 + k) };
+    let x = c.x.map_or_else(|| span(all.iter().map(|p| p[0]), false, false).map(|r| wide(r, room.0)), Ok)?;
+    let y = c.y.map_or_else(|| span(all.iter().map(|p| p[1]), false, false).map(|r| wide(r, room.1)), Ok)?;
+    // Small ones lie on top of large ones
+    let mut v: Vec<(usize, [f64; 3])> = sets.iter().enumerate().flat_map(|(i, s)| s.iter().map(move |p| (i, *p))).filter(|p| whole(&p.1) && p.1[2] > 0.0).collect();
+    v.sort_by(|a, b| b.1[2].total_cmp(&a.1[2]));
+    let items = v.into_iter().map(|(i, p)| Item::Dots { style: Style::series(i).alpha(0.7), pts: vec![[p[0], p[1]]], open: false, size: large * (p[2] / most).sqrt(), labels: vec![format!("size {}", number(p[2], 6))], rows: vec![] }).collect();
+    Ok(finish(AxisSpec { date: c.date, ..AxisSpec::new(x.0, x.1) }, AxisSpec::new(y.0, y.1), items, sets.len(), c, "Every circle is drawn where the data puts it", notes))
+}
+/// PieChart and RingChart: parts of a circle, each with its name, its value and what part of the whole it is.
+pub fn pie(hole: f64, v: Vec<f64>, names: Vec<String>, legend: Vec<String>, styles: usize) -> Result<Scene, String> {
     if v.is_empty() { return Err("There is no data to draw".into()) }
     if v.iter().any(|v| !v.is_finite() || *v < 0.0) { return Err("The parts of a circle cannot be negative. A bar chart shows such values: BarChart[...]".into()) }
     let all: f64 = v.iter().sum();
@@ -146,7 +172,7 @@ pub fn pie(v: Vec<f64>, names: Vec<String>, legend: Vec<String>, styles: usize) 
         let name = names.get(i).cloned().unwrap_or_default();
         Part { share: v / all, series: hue(k), text: if share.starts_with(&format!("{} ", number(*v, 6))) { share } else { format!("{} ({share})", number(*v, 6)) }, name }
     }).collect();
-    let mut s = finish(AxisSpec::new(-1.0, 1.0), AxisSpec::new(-1.0, 1.0), vec![Item::Pie { parts, hole: 0.0 }], 1, &Chart::default(), "Every part has the angle of its share", notes);
+    let mut s = finish(AxisSpec::new(-1.0, 1.0), AxisSpec::new(-1.0, 1.0), vec![Item::Pie { parts, hole }], 1, &Chart::default(), "Every part has the angle of its share", notes);
     if let View::Flat(f) = &mut s.view { (f.equal, f.axes, f.legend) = (true, false, legend.into_iter().take(8).enumerate().collect()) }
     Ok(s)
 }

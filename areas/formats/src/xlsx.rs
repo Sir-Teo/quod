@@ -149,7 +149,7 @@ fn sheet(t: &str, b: &Book, notes: &mut Remarks) -> T<Vec<Vec<Cell>>> {
                             let v = v.trim();
                             let of = b.styles.get(style).copied().unwrap_or((false, false));
                             match (v.parse::<i64>(), v.parse::<f64>()) {
-                                (_, Ok(x)) if of != (false, false) && x.is_finite() => moment(x, b.since_1904, of).unwrap_or(Cell::Real(x)),
+                                (_, Ok(x)) if of != (false, false) && moment(x, b.since_1904, of).is_some() => moment(x, b.since_1904, of).unwrap_or(Cell::Gap),
                                 (Ok(n), _) => Cell::Int(n),
                                 (_, Ok(x)) if x.is_finite() => if x.fract() == 0.0 && x.abs() < 9e15 { Cell::Int(x as i64) } else { Cell::Real(x) },
                                 _ if v.is_empty() => Cell::Gap,
@@ -245,6 +245,11 @@ pub fn read(cx: &mut Cx, b: &[u8], want: &str) -> R {
         cx.note(say!("Formulas without a stored result, {n} of them, are empty cells here. Open it in a spreadsheet program and save it once", n = notes.empty));
     }
     if matches!(want, "" | "Data") {
+        // One cell far below and one far to the right make rows that are all long
+        let places: u64 = found.iter().map(|(_, r)| r.len() as u64 * r.iter().map(Vec::len).max().unwrap_or(0) as u64).sum();
+        if places > MOST as u64 {
+            return cx.refuse(No::Unsupported, say!("This sheet has more than {n} places, and is not read", n = MOST));
+        }
         let cell = |c: Cell| match c { Cell::Gap => Expr::str(""), Cell::Text(t) => Expr::str(t), Cell::Int(n) => Expr::from(n), Cell::Real(x) => Expr::real(x), Cell::Truth(b) => Expr::bool(b), Cell::Date(v) => guess::date_object(v) };
         return Ok(Out::Done(Expr::list(found.into_iter().map(|(_, rows)| {
             let wide = rows.iter().map(Vec::len).max().unwrap_or(0);

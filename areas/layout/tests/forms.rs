@@ -9,6 +9,9 @@ fn numbers_are_written_as_python_writes_them() {
     for l in include_str!("format.tsv").lines().filter(|l| !l.starts_with('#')) {
         let (call, want) = l.split_once('\t').expect("call, tab, text");
         let (x, f) = Form::read(&parse(call).expect(call)).expect(call);
+        // Outside of the program nobody has worked out a fraction yet
+        let part = |t: &str| t.trim().parse::<i64>().ok();
+        let x = call.split(['[', ',']).nth(1).and_then(|t| t.split_once('/')).and_then(|(a, b)| Some(quod_expr::Expr::frac(part(a)?, part(b)?))).unwrap_or(x);
         let (t, k) = f.write(&x).expect(call);
         let got = match k { None => t, Some(k) if k < 0 => format!("{t} × 10^({k})"), Some(k) => format!("{t} × 10^{k}") };
         n += 1;
@@ -29,6 +32,7 @@ fn what_is_not_supported_is_refused_by_its_name() {
         ("Style[x, Blurry]", "Blurry"), ("Style[x, FontWeight -> 9]", "FontWeight -> 9"), ("Framed[x, Background -> Red]", "Background"), ("TableForm[{{1, 2}}, TableDepth -> 1]", "TableDepth"),
         ("NumberForm[2.5, 3, ScientificNotationThreshold -> 3]", "ScientificNotationThreshold"), ("Column[{1, 2}, Dividers -> 3]", "Dividers"), ("MatrixForm[{{1}}, TableHeadings -> Automatic]", "TableForm has"),
         ("TableForm[{{1, 2}}, TableHeadings -> {{\"a\", \"b\"}, None}]", "2 headings for 1 place"), ("NumberForm[2.5, 0]", "number of digits"), ("Row[5]", "Row[{"),
+        ("StringForm[\"`2`\", 5]", "is 1 value here"), ("StringForm[\"`x`\", 5]", "number of a value"), ("StringForm[\"`1\", 5]", "in pairs"), ("Tooltip[5, 6, 7]", "Tooltip[x, "),
     ] {
         let e = boxes(t).expect_err(t);
         assert!(e.contains(part), "{t}: {e}");
@@ -46,4 +50,13 @@ fn trees_of_boxes() {
     // 1 4 / 2 5 / 3
     assert_eq!(g.rows.iter().map(Vec::len).collect::<Vec<_>>(), [2, 2, 1]);
     assert_eq!(g.rows[1][1], Boxes::Of(quod_expr::Expr::from(5)));
+    let Ok(Boxes::Grid(g)) = boxes("StringForm[\"`1` of ``\", 7, 8]") else { panic!("no row") };
+    assert_eq!(g.rows, [vec![Boxes::Of(quod_expr::Expr::from(7)), Boxes::Text(" of ".into()), Boxes::Of(quod_expr::Expr::from(8))]]);
+}
+/// Written by hand after Lamport's book.
+#[test]
+fn formulas_for_latex() {
+    for (e, want) in [("x^2/3", "\\frac{{x}^{2}}{3}"), ("Sqrt[a + 1]", "\\sqrt{a+1}"), ("{{1, 2}, {3, 4}}", "\\left[\\begin{matrix}1&2\\\\3&4\\end{matrix}\\right]"), ("alpha <= Pi", "\\alpha \\le \\pi ")] {
+        assert_eq!(boxes(&format!("TeXForm[{e}]")), Ok(Boxes::Text(want.into())));
+    }
 }

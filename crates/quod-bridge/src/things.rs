@@ -10,7 +10,8 @@ type R = Result<Out, Stop>;
 const SAMPLES: usize = 801;
 /// A picture: one line for each stretch on which the function has real values.
 fn plot(cx: &mut Cx, a: &[Expr]) -> R {
-    if a.len() > 2 {
+    let named = |f: &Expr| matches!(f.head_name(), Some("Legended" | "Tooltip"));
+    if a.len() > 2 || a.first().is_some_and(|f| named(f) || f.args_if(sym::LIST).is_some_and(|v| v.iter().any(named))) {
         return Ok(Out::Same);
     }
     let Some([x, lo, hi]) = a[1].args_if(sym::LIST).filter(|v| v[0].as_sym().is_some()) else { return cx.refuse(Kind::Input, "Write plots as Plot[f, {x, a, b}]") };

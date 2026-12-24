@@ -24,7 +24,7 @@ fn damaged<T>(cx: &Cx, f: &str) -> R<T> {
     cx.refuse(No::Input, say!("This {f} is damaged or not complete", f))
 }
 /// `full`: with the numbers, or only the size.
-fn png(cx: &Cx, b: &[u8], full: bool) -> R<Picture> {
+fn png(cx: &mut Cx, b: &[u8], full: bool) -> R<Picture> {
     if b.len() < 45 || b[..8] != *b"\x89PNG\r\n\x1a\n" || b[12..16] != *b"IHDR" || big(b, 8) != 13 || crc32(&b[12..29]) as usize != big(b, 29) {
         return damaged(cx, "PNG");
     }
@@ -33,11 +33,15 @@ fn png(cx: &Cx, b: &[u8], full: bool) -> R<Picture> {
     if wide == 0 || high == 0 || b[26] != 0 || b[27] != 0 || laced > 1 {
         return damaged(cx, "PNG");
     }
+    // In 64 bits, because in a browser the product of two sizes does not fit into a usize
+    if full && (wide as u64).saturating_mul(high as u64).saturating_mul(4 * (depth as u64).div_ceil(8)) > 2 * MOST as u64 {
+        return cx.refuse(No::Unsupported, "This picture is too large to be read here");
+    }
     let mut p = Picture { wide, high, channels: inner, bits: depth, data: vec![] };
     let (mut at, mut packed, mut colours, mut ended) = (33, vec![], vec![], false);
     while full && at + 12 <= b.len() && !ended {
         let (n, name) = (big(b, at), &b[at + 4..at + 8]);
-        let Some(body) = b.get(at + 8..at + 8 + n).filter(|_| at + 12 + n <= b.len()) else { return damaged(cx, "PNG") };
+        let Some(body) = b[at + 8..].get(..n).filter(|_| b.len() - at - 12 >= n) else { return damaged(cx, "PNG") };
         cx.spend(2 * n as u64)?;
         if crc32(&b[at + 4..at + 8 + n]) as usize != big(b, at + 8 + n) {
             return damaged(cx, "PNG");
@@ -56,14 +60,17 @@ fn png(cx: &Cx, b: &[u8], full: bool) -> R<Picture> {
         p.channels = 3;
     }
     if !full {
+        cx.spend(b.len() as u64)?;
+        if !b.windows(8).any(|w| w == b"\0\0\0\0IEND") {
+            cx.note("The end of this PNG is missing: it is not complete, and this is the size that it was meant to have");
+        }
         return Ok(p);
     }
     if laced == 1 {
         return cx.refuse(No::Unsupported, "This PNG is stored in seven passes, which cannot be read here yet");
     }
     let row = (wide * inner * depth).div_ceil(8);
-    let size = (row + 1).checked_mul(high).filter(|n| *n <= MOST && wide * high * p.channels <= MOST);
-    let Some(size) = size else { return cx.refuse(No::Unsupported, "This picture is too large to be read here") };
+    let size = (row + 1) * high;
     let raw = unzlib(cx, &packed, Some(size))?;
     if !ended || raw.len() != size {
         return damaged(cx, "PNG");
@@ -112,9 +119,11 @@ fn bmp(cx: &Cx, b: &[u8]) -> R<Picture> {
         return cx.refuse(No::Unsupported, "Of BMP files only those with 24 or 32 bits for each point can be read here");
     }
     let (w, h, step) = (wide as usize, high.unsigned_abs() as usize, bits as usize / 8);
+    if (w as u64).saturating_mul(h as u64) > MOST as u64 / 4 {
+        return cx.refuse(No::Unsupported, "This picture is too large to be read here");
+    }
     let row = (w * step).div_ceil(4) * 4;
-    let body = usize::try_from(from).ok().and_then(|f| b.get(f..f + row.checked_mul(h)?));
-    let Some(body) = body.filter(|_| w * h * 3 <= MOST) else { return damaged(cx, "BMP") };
+    let Some(body) = usize::try_from(from).ok().and_then(|f| b.get(f..)?.get(..row * h)) else { return damaged(cx, "BMP") };
     cx.spend(20 * body.len() as u64)?;
     let mut data = Vec::with_capacity(w * h * 3);
     for k in 0..h {

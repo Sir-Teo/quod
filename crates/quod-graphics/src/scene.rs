@@ -133,6 +133,8 @@ pub struct AxisSpec {
     pub hi: f64,
     pub log: bool,
     pub pi: bool,
+    /// The numbers are days since the beginning of 1970, and people read them as dates.
+    pub date: bool,
     pub label: String,
     /// Named positions instead of numbers.
     pub names: Vec<(f64, String)>,
@@ -143,7 +145,14 @@ pub struct AxisSpec {
 }
 impl AxisSpec {
     pub fn new(lo: f64, hi: f64) -> AxisSpec {
-        AxisSpec { lo, hi, log: false, pi: false, label: String::new(), names: vec![], ticks: None, grid: None }
+        AxisSpec { lo, hi, log: false, pi: false, date: false, label: String::new(), names: vec![], ticks: None, grid: None }
+    }
+}
+impl AxisSpec {
+    /// Both ends in words, with so many digits that they can be told apart.
+    pub fn ends(&self) -> [String; 2] {
+        let apart = (self.lo.abs().max(self.hi.abs()) / (self.hi - self.lo)).log10().ceil().clamp(0.0, 12.0) as usize;
+        [self.lo, self.hi].map(|v| if self.date { crate::ticks::moment(if self.hi - self.lo > 2.0 { v.round() } else { v }) } else { crate::ticks::number(v, 3 + apart) })
     }
 }
 /// How text in a picture is to look.
@@ -242,6 +251,8 @@ struct Round {
 impl Round {
     fn new(a: &AxisSpec) -> Round {
         let d = 5.0 - (a.hi - a.lo).abs().log10().ceil();
+        // A second is a hundred-thousandth of a day
+        let d = if a.date { d.max(5.0) } else { d };
         Round { dec: if a.log || !(0.0..=14.0).contains(&d) { None } else { Some(d as usize) } }
     }
     fn put(&self, o: &mut String, v: f64) {
@@ -320,8 +331,8 @@ impl Scene2 {
         };
         let places = |v: &Vec<(f64, String)>| list(v, |(x, n)| format!("[{},{}]", full(*x), esc(n)));
         let axis = |a: &AxisSpec| format!(
-            "{{\"lo\":{},\"hi\":{},\"log\":{},\"pi\":{},\"label\":{},\"names\":{}{}{}}}",
-            full(a.lo), full(a.hi), a.log, a.pi, esc(&a.label), places(&a.names),
+            "{{\"lo\":{},\"hi\":{},\"log\":{},\"pi\":{},\"label\":{},\"names\":{}{}{}{}}}",
+            full(a.lo), full(a.hi), a.log, a.pi, esc(&a.label), places(&a.names), if a.date { ",\"date\":true" } else { "" },
             a.ticks.as_ref().map_or(String::new(), |t| format!(",\"ticks\":{}", places(t))), a.grid.as_ref().map_or(String::new(), |g| format!(",\"grid\":{}", list(g, |x| full(*x))))
         );
         format!(

@@ -1,7 +1,7 @@
 //! JSON as RFC 8259 has it, both ways. What is no JSON is refused with the place of the first mistake.
 use crate::guess::{self, Cell};
 use quod_area::tables::Table;
-use quod_area::{say, Cx, No, Say, R};
+use quod_area::{say, Cx, No, Out, Say, R};
 use quod_expr::Expr;
 use quod_num::Int;
 use std::fmt::Write;
@@ -229,6 +229,26 @@ pub fn read(cx: &mut Cx, t: &str) -> R<Json> {
         }
     }
 }
+/// The same JSON with one value in each line. Names, numbers and their order stay as they are.
+pub fn pretty(cx: &mut Cx, a: &[Expr]) -> R {
+    let j = read(cx, a[0].as_str().unwrap_or(""))?;
+    let mut s = String::new();
+    match write(&expr(&j, true), Some(0), &mut s) { Ok(()) => Ok(Out::Done(Expr::str(s))), Err(_) => cx.refuse(No::Input, "This JSON cannot be written again") }
+}
+/// Whether a text is JSON, and in a remark where it fails.
+pub fn valid(cx: &mut Cx, a: &[Expr]) -> R {
+    let t = a[0].as_str().unwrap_or("");
+    cx.spend(30 * t.len() as u64)?;
+    let _room = cx.room(8 * t.len() as u64)?;
+    let mut r = Reader::new(t);
+    let v = r.whole();
+    match (&v, r.twice) {
+        (Err(m), _) => cx.note(m.clone()),
+        (_, Some(n)) => cx.note(say!("The name {n} stands twice in the same object, and the last value counts", n = guess::shown(&n))),
+        _ => {}
+    }
+    Ok(Out::Done(Expr::bool(v.is_ok())))
+}
 /// Objects as lists of rules, or as associations if `keys`.
 pub fn expr(j: &Json, keys: bool) -> Expr {
     match j {
@@ -265,6 +285,10 @@ fn rows(j: &Json) -> Option<(Vec<Vec<Cell>>, bool)> {
             let (mut names, mut at) = (vec![], std::collections::HashMap::new());
             for (k, _) in v.iter().flat_map(|x| if let Json::Object(o) = x { &o[..] } else { &[] }) {
                 at.entry(k.as_str()).or_insert_with(|| { names.push(Cell::Text(k.clone())); names.len() - 1 });
+            }
+            // Ten thousand objects that share no name are no table, and would be a hundred million empty places
+            if v.len() as u64 * names.len() as u64 > 4_000_000.max(20 * v.iter().map(|x| if let Json::Object(o) = x { o.len() as u64 } else { 0 }).sum::<u64>()) {
+                return None;
             }
             let mut out = vec![];
             for x in v {

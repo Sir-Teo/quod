@@ -64,7 +64,8 @@ pub fn svg(k: &Kernel, e: &Expr) -> Result<String, String> {
     if s.source.len() > 200 {
         s.source = "Drawing".into();
     }
-    Ok(s.svg(&quod_graphics::Options::default()))
+    // A file goes into papers and other programs, and those have a white ground
+    Ok(s.svg(&quod_graphics::Options { theme: quod_graphics::Theme::Light, ..Default::default() }))
 }
 /// A picture of a session. What it has defined is put in, so that the picture says the same when it is drawn again.
 pub fn known(e: &Expr, brain: &dyn crate::Brain) -> Result<Found, String> {
@@ -147,7 +148,6 @@ fn one_range(t: &str) -> Option<(Option<String>, Expr, Expr)> {
 /// "... with a grid", "... in red", "... with title Growth": the looks that a picture is asked to have, and the question
 /// without them.
 fn looks(t: &str) -> (String, Vec<(&'static str, Expr)>) {
-    const COLOURS: &[&str] = &["Red", "Blue", "Green", "Orange", "Yellow", "Purple", "Pink", "Cyan", "Black", "Gray", "Brown"];
     let (mut t, mut out) = (t.trim().trim_end_matches(['?', '.']).to_string(), vec![]);
     // A title is all that follows its word
     for w in [" with the title ", " with title ", " with a title ", " titled ", " entitled "] {
@@ -171,14 +171,9 @@ fn looks(t: &str) -> (String, Vec<(&'static str, Expr)>) {
         (&["without axes", "with no axes", "without the axes"], "Axes", s("False")),
         (&["with a legend", "with legend", "with the legend"], "PlotLegends", Expr::str("Expressions")),
         (&["shaded to the axis", "with the area shaded", "with area shaded", "with shading", "with filling"], "Filling", s("Axis")),
-        (&["dashed", "with dashed lines", "with a dashed line", "as a dashed line"], "PlotStyle", s("Dashed")),
-        (&["dotted", "with a dotted line", "as a dotted line"], "PlotStyle", s("Dotted")),
-        (&["with a thick line", "with thick lines", "as a thick line"], "PlotStyle", s("Thick")),
     ] {
         words.extend(names.iter().map(|n| (n.to_string(), key, v.clone())));
     }
-    words.extend(COLOURS.iter().map(|c| (format!("in {}", c.to_lowercase()), "PlotStyle", s(c))));
-    words.push(("in grey".into(), "PlotStyle", s("Gray")));
     words.sort_by_key(|w| std::cmp::Reverse(w.0.len()));
     'more: loop {
         let low = t.to_ascii_lowercase();
@@ -194,8 +189,33 @@ fn looks(t: &str) -> (String, Vec<(&'static str, Expr)>) {
                 continue 'more;
             }
         }
-        return (t, out);
+        let Some((from, to, v)) = pens(&low) else { return (t, out) };
+        t = format!("{}{}", t[..from].trim_end_matches([' ', ',']), &t[to..]);
+        out.extend(v.into_iter().map(|v| ("PlotStyle", v)));
     }
+}
+/// "red dashed", "in red", "with a thick red line": where it stands in the question, and the styles.
+fn pens(low: &str) -> Option<(usize, usize, Vec<Expr>)> {
+    const PENS: &[&str] = &["Red", "Blue", "Green", "Orange", "Yellow", "Purple", "Pink", "Cyan", "Black", "Gray", "Brown", "Dashed", "Dotted", "Thick", "Thin"];
+    let pen = |w: &str| PENS.iter().find(|p| p.eq_ignore_ascii_case(if w == "grey" { "gray" } else { w })).map(|p| s(p));
+    let at: Vec<(usize, &str)> = low.split(' ').scan(0, |k, w| { let from = *k; *k += w.len() + 1; Some((from, w)) }).collect();
+    let bare = |k: usize| at.get(k).map_or("", |w| w.1.trim_end_matches(','));
+    // The verb and what is drawn stand in front of it
+    let mut k = (2..at.len()).find(|k| pen(bare(*k)).is_some())?;
+    let mut end = k;
+    let mut v = vec![];
+    while let Some(p) = pen(bare(end)) {
+        v.push(p);
+        end += if bare(end + 1) == "and" && pen(bare(end + 2)).is_some() { 2 } else { 1 };
+    }
+    if ["line", "lines", "curve"].contains(&bare(end)) { end += 1 }
+    if ["a", "the"].contains(&bare(k - 1)) { k -= 1 }
+    if ["in", "with", "as", "and"].contains(&bare(k - 1)) { k -= 1 }
+    // At the end, or before the window: "plot sin x red from 0 to 5"
+    let next = bare(end);
+    if k < 2 || !(next.is_empty() || ["from", "for", "between", "with", "without", "in", "and", "over", "on"].contains(&next)) { return None }
+    let to = at.get(end).map_or(low.len(), |w| w.0 - 1);
+    Some((at[k].0, to, v))
 }
 /// The picture again, with these looks. A look that this kind of picture does not have is refused with a sentence.
 fn dressed(k: &Kernel, f: Found, looks: &[(&'static str, Expr)]) -> Result<Found, String> {

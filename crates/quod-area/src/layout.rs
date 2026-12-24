@@ -34,6 +34,8 @@ pub enum Boxes {
     Below(Box<Boxes>, Box<Boxes>),
     /// Between two brackets as tall as it is: `(`, `[`, `{`, `|`, or `' '` for none.
     Fence(char, Box<Boxes>, char),
+    /// The second appears when somebody points at the first; in a terminal it stands behind it.
+    Hint(Box<Boxes>, Box<Boxes>),
 }
 #[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
 pub enum Side {

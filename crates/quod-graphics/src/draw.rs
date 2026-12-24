@@ -2,11 +2,12 @@
 //! `Show[...]` and `Manipulate[...]`.
 use crate::data::{self, Bins, Chart};
 use crate::field::{density, equations, regions, vectors, Levels};
-use crate::options::{dressed, mark, options, series, Opts, Stack};
+use crate::options::{dressed, known, mark, options, series, Opts, Stack};
 use crate::mesh::{self, clip, Mesh, Scene3, Surface, Want3, P3};
 use crate::plot::{equalize, parametric, plot, pretty, Want};
 use crate::prog::{constant, Aid, Ext, Help, Prog};
 use crate::scene::*;
+use crate::ticks;
 use quod_expr::{Expr, Node};
 use std::f64::consts::PI;
 use std::sync::Arc;
@@ -38,7 +39,7 @@ impl Request {
 const HEADS: &[&str] = &[
     "Plot", "LogPlot", "LogLogPlot", "LogLinearPlot", "ParametricPlot", "PolarPlot", "ContourPlot", "DensityPlot", "RegionPlot", "VectorPlot", "StreamPlot",
     "ListPlot", "ListLinePlot", "ListLogPlot", "ListLogLogPlot", "ListLogLinearPlot", "DiscretePlot", "BarChart", "PieChart", "Histogram", "BoxWhiskerChart", "ArrayPlot", "MatrixPlot", "Plot3D", "ParametricPlot3D", "ContourPlot3D",
-    "RevolutionPlot3D", "SphericalPlot3D", "ListPointPlot3D", "Graphics", "Graphics3D", "Show", "Manipulate", "Chart",
+    "RevolutionPlot3D", "SphericalPlot3D", "ListPointPlot3D", "DateListPlot", "BubbleChart", "RingChart", "Legended", "Graphics", "Graphics3D", "Show", "Manipulate", "Chart",
 ];
 /// Is this a picture this crate can draw?
 pub fn is_graphic(e: &Expr) -> bool {
@@ -230,6 +231,7 @@ fn drawn(e: &Expr, q: &Request) -> Result<Scene, String> {
         "Manipulate" => return manipulate(e, q),
         "Chart" => crate::chart::chart(a, q)?,
         "Show" => show(a, q)?,
+        "Legended" => legended(a, q)?,
         "Graphics" => graphics(a, q)?,
         "Graphics3D" => graphics3(a, q)?,
         _ => one(h, a, q)?,
@@ -248,8 +250,120 @@ fn tidy(v: f64) -> Expr {
     // slider positions are decimals; keep them exact so 0.5 means one half
     match quod_num::Rat::parse(&format!("{v}")) { Some(r) => Expr::rat(r), None => Expr::real(v) }
 }
+/// `Legended[picture, {"one", "two"}]` is the picture with these names in its legend.
+fn legended(a: &[Expr], q: &Request) -> Result<Scene, String> {
+    let how = "Write it as Legended[Plot[...], {\"one\", \"two\"}]";
+    let [p, names] = a else { return Err(how.into()) };
+    let h = p.head_name().ok_or(how)?;
+    let own = known(h);
+    let key = ["PlotLegends", "ChartLegends"].into_iter().find(|k| own.contains(k)).ok_or_else(|| format!("{h} has no series that a legend could name"))?;
+    let mut v = p.args().to_vec();
+    // Of an option that is given twice the first one counts
+    v.insert(rules_from(&v), Expr::call("Rule", vec![Expr::sym(key), names.clone()]));
+    draw(&Expr::call(h, v), q)
+}
+/// `Legended[f, "name"]` and `Tooltip[f, "name"]` among the curves give them their names.
+fn named(f: &Expr) -> Option<(Expr, Vec<String>)> {
+    let name = |e: &Expr| matches!(e.head_name(), Some("Legended" | "Tooltip")).then_some(e.args()).and_then(|a| Some((a.first()?.clone(), a.get(1).map(word))));
+    let l = e_list(f);
+    if !l.iter().any(|e| name(e).is_some()) { return None }
+    let (v, n): (Vec<Expr>, Vec<(bool, String)>) = l.iter().map(|e| match name(e) { Some((x, Some(n))) => (x, (true, n)), Some((x, None)) => { let n = word(&x); (x, (false, n)) } None => (e.clone(), (false, word(e))) }).unzip();
+    let some = n.iter().any(|n| n.0);
+    Some((if f.is_list() { Expr::list(v) } else { v[0].clone() }, if some { n.into_iter().map(|n| n.1).collect() } else { vec![] }))
+}
+fn e_list(f: &Expr) -> &[Expr] {
+    f.args_of("List").unwrap_or(std::slice::from_ref(f))
+}
+/// Data in which single points have names that appear when somebody points at them. The names, set by set.
+fn hinted(f: &Expr) -> Option<(Expr, Vec<Vec<String>>)> {
+    fn point(e: &Expr) -> Option<&[Expr]> {
+        e.args_of("Tooltip").filter(|a| a.len() == 2 && a[0].args_of("List").is_none_or(|p| p.len() == 2 && !p[1].is_list()))
+    }
+    let set = |s: &Expr| -> (Expr, Vec<String>) {
+        let l = s.args_of("List").unwrap_or(&[]);
+        if !l.iter().any(|e| point(e).is_some()) { return (s.clone(), vec![]) }
+        (Expr::list(l.iter().map(|e| point(e).map_or(e, |a| &a[0]).clone()).collect()), l.iter().map(|e| point(e).map_or(String::new(), |a| word(&a[1]))).collect())
+    };
+    let l = f.args_of("List")?;
+    let (v, n): (Vec<Expr>, Vec<Vec<String>>) = if l.iter().any(|e| point(e).is_some()) { [set(f)].into_iter().unzip() } else { l.iter().map(set).unzip() };
+    if n.iter().all(Vec::is_empty) { return None }
+    Some((if l.iter().any(|e| point(e).is_some()) { v[0].clone() } else { Expr::list(v) }, n))
+}
+/// `DateObject[{2024, 3, 5}]` as days since the beginning of 1970; `loose` also for `{2024, 3, 5}` and `"2024-03-05"`.
+pub(crate) fn date(e: &Expr, loose: bool) -> Option<f64> {
+    let whole = |v: &[Expr]| v.iter().map(|x| constant(x).ok()).collect::<Option<Vec<f64>>>();
+    let v = match (e.args_of("DateObject"), e.args_of("List"), e.as_str()) {
+        (Some([v, ..]), _, _) => whole(v.args_of("List")?)?,
+        (_, Some(v), _) if loose && v.first().is_some_and(|y| y.as_i64().is_some()) => whole(v)?,
+        (_, _, Some(t)) if loose => {
+            let (d, h) = t.trim().split_once(['T', ' ']).unwrap_or((t.trim(), ""));
+            let part = |t: &str, by: char| t.split(by).map(|p| p.parse::<u32>().ok().map(f64::from)).collect::<Option<Vec<f64>>>();
+            let mut v = part(d, '-').filter(|v| d.len() > 4 && v.len() < 4)?;
+            if !h.is_empty() { v.resize(3, 1.0); v.extend(part(h, ':')?) }
+            v
+        }
+        _ => return None,
+    };
+    let at = |k: usize, other: f64| v.get(k).copied().unwrap_or(other);
+    let [y, m, d] = [at(0, 0.0), at(1, 1.0), at(2, 1.0)];
+    if v.is_empty() || v.len() > 6 || [y, m, d].iter().any(|x| x.fract() != 0.0) || y.abs() > 200_000.0 || !(1.0..=12.0).contains(&m) || !(0.0..24.0).contains(&at(3, 0.0)) || !(0.0..60.0).contains(&at(4, 0.0)) || !(0.0..61.0).contains(&at(5, 0.0)) { return None }
+    let n = ticks::day(y as i64, m as i64, d as i64);
+    // 30 February would be a day in March
+    (ticks::civil(n) == (y as i64, m as i64, d as i64)).then_some(n as f64 + (at(3, 0.0) * 3600.0 + at(4, 0.0) * 60.0 + at(5, 0.0)) / 86400.0)
+}
+/// Data whose first numbers are dates, with days in their place, and nothing if they are none.
+fn days(f: &Expr, loose: bool) -> Result<Option<Expr>, String> {
+    if let Some([t, v, ..]) = f.args_of("TimeSeries") {
+        let pairs = |t: &[Expr], v: &[Expr]| Expr::list(t.iter().zip(v).map(|(t, v)| Expr::list(vec![t.clone(), v.clone()])).collect());
+        return match (t.args_of("List"), v.args_of("List")) { (Some(t), Some(v)) if t.len() == v.len() => days(&pairs(t, v), loose), _ => Ok(None) };
+    }
+    let Some(l) = f.args_of("List") else { return Ok(None) };
+    let is = |p: &Expr| matches!(p.args_of("List"), Some([t, v]) if date(t, loose).is_some() && !(loose && v.is_list()));
+    if !l.iter().any(is) {
+        if !l.iter().any(|s| s.args_of("List").is_some_and(|s| s.iter().any(is)) || s.args_of("TimeSeries").is_some()) { return Ok(None) }
+        return l.iter().map(|s| days(s, loose)?.ok_or("Some of these sets have dates and some have none".to_string())).collect::<Result<_, _>>().map(Expr::list).map(Some);
+    }
+    l.iter().map(|p| match p.args_of("List") {
+        Some([t, v]) => date(t, loose).map(|t| Expr::list(vec![Expr::real(t), v.clone()])).ok_or_else(|| format!("{t} is no date, and others here are")),
+        _ => Err(format!("{p} has no date, and others here have one")),
+    }).collect::<Result<_, _>>().map(Expr::list).map(Some)
+}
+/// Values that follow each other from a day on: `{2024, 1, 1}` for every day, or `{{2024, 1, 1}, Automatic, "Month"}`.
+fn following(f: &Expr, from: &Expr) -> Result<Expr, String> {
+    let how = || "Say from which day on the values are: DateListPlot[{3, 5, 4}, {2024, 1, 1}], or DateListPlot[{3, 5, 4}, {{2024, 1, 1}, Automatic, \"Month\"}]".to_string();
+    let (start, step) = match (date(from, true), from.args_of("List")) { (Some(d), _) => (d, "Day"), (_, Some([s, a, w])) if a.is_sym("Automatic") => (date(s, true).ok_or_else(how)?, w.as_str().ok_or_else(how)?), _ => return Err(how()) };
+    let (y, m, d) = ticks::civil(start.floor() as i64);
+    let months = |n: i64| if d > 28 { Err("Not every month has this day. Begin with one from 1 to 28".to_string()) } else { Ok(ticks::day(y, m + n, d) as f64 + start.fract()) };
+    let at = |k: usize| -> Result<f64, String> {
+        let k = k as i64;
+        Ok(match step { "Hour" => start + k as f64 / 24.0, "Day" => start + k as f64, "Week" => start + 7.0 * k as f64, "Month" => months(k)?, "Quarter" => months(3 * k)?, "Year" => months(12 * k)?, _ => return Err(format!("The steps can be \"Hour\", \"Day\", \"Week\", \"Month\", \"Quarter\" or \"Year\", and not \"{step}\"")) })
+    };
+    let one = |s: &[Expr]| s.iter().enumerate().map(|(k, v)| Ok(Expr::list(vec![Expr::real(at(k)?), v.clone()]))).collect::<Result<Vec<_>, String>>().map(Expr::list);
+    let l = f.args_of("List").ok_or("Give the data as a list, such as {1, 4, 9}")?;
+    if l.iter().all(Expr::is_list) { l.iter().map(|s| one(s.args())).collect::<Result<_, _>>().map(Expr::list) } else { one(l) }
+}
+/// `{date, y, size}` with days in place of the dates.
+fn dated_bubbles(f: &Expr) -> Result<Option<Expr>, String> {
+    let is = |p: &Expr| matches!(p.args_of("List"), Some([t, _, _]) if date(t, false).is_some());
+    let one = |p: &Expr| match p.args_of("List") { Some([t, y, z]) => date(t, false).map(|t| Expr::list(vec![Expr::real(t), y.clone(), z.clone()])).ok_or_else(|| format!("{t} is no date, and others here are")), _ => Err(format!("{p} has no date, and others here have one")) };
+    let all = |l: &[Expr]| l.iter().map(one).collect::<Result<_, _>>().map(Expr::list);
+    let Some(l) = f.args_of("List") else { return Ok(None) };
+    if l.iter().any(is) { return all(l).map(Some) }
+    if !l.iter().any(|s| s.args().iter().any(is)) { return Ok(None) }
+    l.iter().map(|s| all(s.args())).collect::<Result<_, _>>().map(Expr::list).map(Some)
+}
 fn one(h: &str, a: &[Expr], q: &Request) -> Result<Scene, String> {
-    let Args { body, mut o } = split(h, a)?;
+    let Args { mut body, mut o } = split(h, a)?;
+    let list = matches!(h, "ListPlot" | "ListLinePlot" | "ListLogPlot" | "ListLogLogPlot" | "ListLogLinearPlot" | "DateListPlot");
+    let hints = if list { body.first().and_then(hinted) } else { None };
+    let hints = hints.map(|(f, n)| { body[0] = f; n });
+    if let (Some((f, names)), true) = (body.first().and_then(named), known(h).contains(&"PlotLegends")) {
+        // {1, 2} with a name of its own is a set of two values, and no point
+        let pair = |s: &Expr| s.args_of("List").filter(|s| s.len() == 2 && !s.iter().any(Expr::is_list)).map(|s| Expr::list(s.iter().enumerate().map(|(k, y)| Expr::list(vec![Expr::from(k as i64 + 1), y.clone()])).collect()));
+        let apart = list && !names.is_empty() && body.len() == 1 && o.over.is_none();
+        body[0] = if apart { Expr::list(e_list(&f).iter().map(|s| pair(s).unwrap_or_else(|| s.clone())).collect()) } else { f };
+        if o.names.is_empty() && !names.is_empty() && o.legend.is_none() { (o.names, o.legend) = (names, Some(true)) }
+    }
     let Some(f) = body.first() else { return Err(format!("{h} needs something to draw")) };
     let data = h.starts_with("List") || matches!(h, "BarChart" | "PieChart" | "Histogram" | "BoxWhiskerChart" | "ArrayPlot" | "MatrixPlot" | "DiscretePlot");
     // By itself this crate has machine numbers only, and what came through them is as good as they are
@@ -260,7 +374,7 @@ fn one(h: &str, a: &[Expr], q: &Request) -> Result<Scene, String> {
     let pick = |r: f64, d: f64| if r > 0.0 { r } else { d }.clamp(60.0, 4000.0);
     let mut w = Want { w: pick(q.width, dw), h: pick(q.height, dh), x: q.x.or(o.x), y: q.y.or(o.y), names: o.names.clone(), fill: o.fill, between: o.between, equal: o.equal.unwrap_or(false), ..Want::default() };
     let w3 = Want3 { n: if o.n > 0 { o.n.clamp(4, 200) } else if q.detail > 0 { q.detail.clamp(4, 200) } else { 48 }, x: o.x, y: o.y, z: o.z, names: o.names.clone(), labels: std::array::from_fn(|k| o.labels.get(k).cloned().unwrap_or_default()), equal: o.equal == Some(true), ..Want3::default() };
-    let ch = Chart { names: o.names.clone(), labels: o.chart_labels.clone(), x: q.x.or(o.x), y: q.y.or(o.y), log: (o.log.0.unwrap_or(false), o.log.1.unwrap_or(false)), horizontal: o.horizontal, dots: o.dots, stack: o.stack.unwrap_or(Stack::Beside), tell: o.tell, each: o.styles.len().max(usize::from(!o.names.is_empty()) * o.names.len()) };
+    let ch = Chart { names: o.names.clone(), labels: o.chart_labels.clone(), x: q.x.or(o.x), y: q.y.or(o.y), log: (o.log.0.unwrap_or(false), o.log.1.unwrap_or(false)), horizontal: o.horizontal, dots: o.dots, stack: o.stack.unwrap_or(Stack::Beside), tell: o.tell, each: o.styles.len().max(usize::from(!o.names.is_empty()) * o.names.len()), date: false };
     let free = |fs: &[Expr]| Expr::list(fs.to_vec()).variables();
     let ext = &aid;
     let only = |n: usize, how: &str| if body.len() == n { Ok(()) } else { Err(format!("Write it as {how}")) };
@@ -335,11 +449,36 @@ fn one(h: &str, a: &[Expr], q: &Request) -> Result<Scene, String> {
             w.y = q.y.or(y);
             vectors(&[u.clone(), v.clone()], &vs, &w, h == "StreamPlot", ext)?
         }
-        "ListPlot" | "ListLinePlot" | "ListLogPlot" | "ListLogLogPlot" | "ListLogLinearPlot" => {
-            only(1, &format!("{h}[{{1, 4, 9}}]"))?;
+        "ListPlot" | "ListLinePlot" | "ListLogPlot" | "ListLogLogPlot" | "ListLogLinearPlot" | "DateListPlot" => {
             let mut c = ch;
             if h.starts_with("ListLog") { c.log = (h != "ListLogPlot", h != "ListLogLinearPlot") }
-            data::points(point_sets(f, o.over)?, o.joined.unwrap_or(h == "ListLinePlot"), o.fill, &c)?
+            let dates = match &body[1..] {
+                [from] if h == "DateListPlot" => Some(following(f, from)?),
+                [] => days(f, h == "DateListPlot")?,
+                _ => return Err(format!("Write it as {h}[{{1, 4, 9}}]")),
+            };
+            if h == "DateListPlot" && dates.is_none() { return Err("DateListPlot needs a day for each value: DateListPlot[{{{2024, 1, 1}, 5}, {{2024, 1, 2}, 7}}], or the day of the first: DateListPlot[{5, 7}, {2024, 1, 1}]".into()) }
+            c.date = dates.is_some() && !c.log.0;
+            if dates.is_some() && c.log.0 { return Err("Dates have no logarithmic scale".into()) }
+            let mut sets = point_sets(dates.as_ref().unwrap_or(f), o.over)?;
+            // Time goes one way, so a line through it does as well
+            if h == "DateListPlot" && hints.is_none() { sets.iter_mut().for_each(|s| s.sort_by(|a, b| a[0].total_cmp(&b[0]))) }
+            let mut s = data::points(sets, o.joined.unwrap_or(h == "ListLinePlot" || h == "DateListPlot"), o.fill, &c)?;
+            if let (Some(n), View::Flat(f)) = (hints, &mut s.view) {
+                let mut lost = n.iter().filter(|n| !n.is_empty()).count();
+                for i in &mut f.items { if let Item::Dots { style: Style { paint: Paint::Series(k), .. }, pts, labels, .. } = i { if let Some(n) = n.get(*k).filter(|n| !n.is_empty() && n.len() == pts.len()) { *labels = n.clone(); lost -= 1 } } }
+                if lost > 0 { s.notes.push("The texts of Tooltip have no dots here at which they could appear.".into()) }
+            }
+            s
+        }
+        "BubbleChart" => {
+            only(1, "BubbleChart[{{1, 2, 3}, {4, 5, 6}}], with x, y and size")?;
+            let dates = dated_bubbles(f)?;
+            let v = values(dates.as_ref().unwrap_or(f))?;
+            let point = |p: &Expr| match p.args_of("List")? { [a, b, c] => Some([num(a)?, num(b)?, num(c)?]), _ => None };
+            let set = |s: &Expr| s.args_of("List").filter(|s| !s.is_empty())?.iter().map(point).collect::<Option<Vec<_>>>();
+            let sets = set(&v).map(|s| vec![s]).or_else(|| v.args_of("List").filter(|l| !l.is_empty())?.iter().map(set).collect()).ok_or("Every circle needs three numbers, x, y and its size: BubbleChart[{{1, 2, 3}, {4, 5, 6}}]")?;
+            data::bubbles(sets, (w.w, w.h), &Chart { date: dates.is_some(), ..ch })?
         }
         "DiscretePlot" => {
             only(2, "DiscretePlot[f, {n, 1, 10}]")?;
@@ -359,13 +498,13 @@ fn one(h: &str, a: &[Expr], q: &Request) -> Result<Scene, String> {
             let g = l.iter().map(|x| match x.args_of("List") { Some(g) => g.iter().map(num).collect::<Option<Vec<_>>>(), None => num(x).map(|x| vec![x]) }).collect::<Option<Vec<_>>>().ok_or("Every bar needs a number")?;
             data::bars(g, &ch)?
         }
-        "PieChart" => {
-            only(1, "PieChart[{3, 5, 2}]")?;
+        "PieChart" | "RingChart" => {
+            only(1, &format!("{h}[{{3, 5, 2}}]"))?;
             let (v, named) = labelled(f)?;
-            let l = v.args_of("List").and_then(|l| l.iter().map(num).collect::<Option<Vec<_>>>()).ok_or("A pie chart takes one list of numbers, such as {3, 5, 2}")?;
+            let l = v.args_of("List").and_then(|l| l.iter().map(num).collect::<Option<Vec<_>>>()).ok_or_else(|| format!("{h} takes one list of numbers, such as {{3, 5, 2}}"))?;
             // Names stand beside the parts. Only where there are two for each does one go into a legend
             let (names, legend) = if ch.labels.is_empty() { (if ch.names.is_empty() { named } else { ch.names.clone() }, vec![]) } else { (ch.labels.clone(), ch.names.clone()) };
-            data::pie(l, names, legend, o.styles.len())?
+            data::pie(if h == "RingChart" { 0.55 } else { 0.0 }, l, names, legend, o.styles.len())?
         }
         "ArrayPlot" | "MatrixPlot" => {
             only(1, &format!("{h}[{{{{1, 0}}, {{0, 1}}}}]"))?;
@@ -435,7 +574,7 @@ fn one(h: &str, a: &[Expr], q: &Request) -> Result<Scene, String> {
     s.title = std::mem::take(&mut o.title);
     s.notes.append(&mut o.notes);
     let legend = match &s.view { View::Flat(f) => f.legend.len().max(usize::from(f.items.iter().flat_map(series).next().is_some())), View::Solid(f) => f.legend.len() };
-    if h != "PieChart" && legend > 0 && !o.names.is_empty() && o.names.len() != legend { s.notes.push(format!("PlotLegends has {} name{} for {legend} curve{} or sets.", o.names.len(), if o.names.len() == 1 { "" } else { "s" }, if legend == 1 { "" } else { "s" })) }
+    if h != "PieChart" && h != "RingChart" && legend > 0 && !o.names.is_empty() && o.names.len() != legend { s.notes.push(format!("PlotLegends has {} name{} for {legend} curve{} or sets.", o.names.len(), if o.names.len() == 1 { "" } else { "s" }, if legend == 1 { "" } else { "s" })) }
     if let View::Solid(f) = &mut s.view { solid(f, &o)? }
     dressed(h, &mut s, &mut o)?;
     if rounded { s.status = Status { grade: Grade::Estimate, reason: "The data was worked out in machine numbers, which have about 15 digits".into() } }
@@ -519,6 +658,7 @@ fn show(a: &[Expr], q: &Request) -> Result<Scene, String> {
                         if q.x.is_none() { a.x.lo = a.x.lo.min(b.x.lo); a.x.hi = a.x.hi.max(b.x.hi) }
                         if q.y.is_none() { a.y.lo = a.y.lo.min(b.y.lo); a.y.hi = a.y.hi.max(b.y.hi) }
                         a.x.pi |= b.x.pi;
+                        if a.x.date != b.x.date { return Err("One of these pictures has dates below it and the other has numbers, so they can't be shown together".into()) }
                         a.axes |= b.axes;
                         a.live |= b.live;
                         a.equal &= b.equal;

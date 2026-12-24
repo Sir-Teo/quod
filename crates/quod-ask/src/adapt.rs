@@ -253,6 +253,10 @@ fn condition(c: &Expr) -> Piece {
 }
 /// A finished answer of the evaluator as a page. Its grade and conditions are taken over as they are.
 pub fn from_kernel(a: reply::Reply, area: &'static str, text: Option<&str>) -> Found {
+    // The numbers of a chart had to be worked out, and now it can be drawn
+    if let Some(r) = a.result.as_ref().filter(|r| r.head_name().is_some_and(depth::of_data) && quod_graphics::is_graphic(r)) {
+        if let Ok(p) = crate::graph::picture(r, in_words(&a.question)) { return p }
+    }
     // Units are read as they were typed; the call that stands for them is for the notebook
     let input = Some(a.question.clone()).filter(|e| text.is_none() || !matches!(e.head_name(), Some("UnitConvert" | "Quantity" | "PhysicalConstant")));
     let working = beside::working(&a);

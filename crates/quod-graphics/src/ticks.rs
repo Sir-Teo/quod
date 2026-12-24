@@ -98,3 +98,72 @@ pub fn log(lo: f64, hi: f64, n: f64) -> Vec<Tick> {
     }
     out
 }
+
+// ---------- dates, as days since the beginning of 1970 ----------
+const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/// The number of a day in the calendar that is used today, also for the time before it was.
+pub fn day(y: i64, m: i64, d: i64) -> i64 {
+    // Years that begin in March have the leap day at their end; m may be any number of months
+    let (y, m) = (y + (m - 3).div_euclid(12), (m - 3).rem_euclid(12));
+    365 * y + y.div_euclid(4) - y.div_euclid(100) + y.div_euclid(400) + (153 * m + 2) / 5 + d - 719_469
+}
+/// Year, month and day.
+pub fn civil(n: i64) -> (i64, i64, i64) {
+    let n = n + 719_468;
+    let (era, e) = (n.div_euclid(146_097), n.rem_euclid(146_097));
+    let y = (e - e / 1460 + e / 36_524 - e / 146_096) / 365;
+    let d = e - (365 * y + y / 4 - y / 100);
+    let m = (5 * d + 2) / 153;
+    (era * 400 + y + i64::from(m > 9), if m > 9 { m - 9 } else { m + 3 }, d - (153 * m + 2) / 5 + 1)
+}
+fn clock(v: f64) -> (i64, i64) {
+    // In whole minutes, so that 14:00 is not 13:59
+    let min = (v * 1440.0).round() as i64;
+    (min.div_euclid(1440), min.rem_euclid(1440))
+}
+/// `5 Mar 2024`, with the time if it is not midnight.
+pub fn moment(v: f64) -> String {
+    let (n, min) = clock(v);
+    let (y, m, d) = civil(n);
+    format!("{d} {} {y}{}", MONTHS[m as usize - 1], if min == 0 { String::new() } else { format!(" {:02}:{:02}", min / 60, min % 60) })
+}
+/// Ticks at the beginning of years, months, weeks, days or hours. The first says all that the others leave out.
+pub fn date(lo: f64, hi: f64, n: f64) -> Vec<Tick> {
+    let raw = (hi - lo) / n.max(1.0);
+    // The calendar is worked out for a million years, and a picture has room for some ticks only
+    if !(raw > 0.0 && lo > -1e8 && hi < 1e8) { return linear(lo, hi, n) }
+    let month = |k: i64| day(1970, 1 + k, 1) as f64;
+    let from = |v: f64| { let (y, m, _) = civil(v.floor() as i64); 12 * (y - 1970) + m - 1 };
+    let minutes = [1, 2, 5, 10, 15, 30, 60, 120, 180, 360, 720].into_iter().find(|m| *m as f64 / 1440.0 >= raw * 0.999);
+    let at: Vec<f64> = if let Some(m) = minutes {
+        let st = m as f64 / 1440.0;
+        ((lo / st - 1e-9).ceil() as i64..=(hi / st + 1e-9).floor() as i64).map(|k| k as f64 * st).collect()
+    } else if let Some(d) = [1, 2, 7, 14].into_iter().find(|d| *d as f64 >= raw * 0.999) {
+        // Weeks begin on Monday, as 5 January 1970 was one
+        let off = if d >= 7 { 4 } else { 0 };
+        (((lo - off as f64) / d as f64 - 1e-9).ceil() as i64..=((hi - off as f64) / d as f64 + 1e-9).floor() as i64).map(|k| (k * d + off) as f64).collect()
+    } else {
+        let every = [1, 2, 3, 6].into_iter().find(|m| *m as f64 * 30.5 >= raw * 0.999).unwrap_or_else(|| {
+            let years = (raw / 365.25).max(1.0);
+            let p = 10f64.powf(years.log10().floor());
+            12 * [1.0, 2.0, 5.0, 10.0].into_iter().map(|k| k * p).find(|y| *y >= years * 0.999).unwrap_or(10.0 * p) as i64
+        });
+        // Years are counted from 0, so that every tenth is 2010 and 2020
+        (from(lo).div_euclid(every)..=from(hi).div_euclid(every) + 2).map(|k| month(k * every + if every > 12 { -(1970 * 12i64).rem_euclid(every) } else { 0 })).filter(|v| (lo - 1e-9..=hi + 1e-9).contains(v)).collect()
+    };
+    let long = raw > 14.1;
+    let years = long && raw > 6.0 * 30.6;
+    let mut last = None;
+    at.into_iter().map(|v| {
+        let (n, min) = clock(v);
+        let (y, m, d) = civil(n);
+        let name = MONTHS[m as usize - 1];
+        let new = last.is_none_or(|l: (i64, i64)| l.0 != y);
+        let other = last.is_none_or(|l: (i64, i64)| l.1 != n);
+        last = Some((y, n));
+        let label = if years { y.to_string() } else if long { if new { format!("{name} {y}") } else { name.into() } }
+            else if min > 0 && !other { format!("{:02}:{:02}", min / 60, min % 60) }
+            else { format!("{d} {name}{}{}", if new { format!(" {y}") } else { String::new() }, if min > 0 { format!(" {:02}:{:02}", min / 60, min % 60) } else { String::new() }) };
+        Tick { at: v, label }
+    }).collect()
+}

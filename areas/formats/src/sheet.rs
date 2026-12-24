@@ -243,10 +243,14 @@ fn places(v: &[f64]) -> Option<i32> {
 /// 1.2 + 2.5 + 0.99 is 4.69: numbers that somebody has written with a few decimals are added as they were written. For
 /// others what each addition loses is carried along, as Neumaier does it.
 fn sum(v: &[f64]) -> f64 {
+    shared(v, 1)
+}
+/// The sum divided by `n`, with one rounding if the numbers have few decimals: the mean of 0.1, 0.2 and 0.3 is 0.2.
+fn shared(v: &[f64], n: usize) -> f64 {
     if let Some(d) = places(v).filter(|_| (v.len() as u64) < 1 << 40) {
-        let n: i128 = v.iter().map(|x| (x * 10f64.powi(d)).round() as i128).sum();
-        if n.unsigned_abs() < 1 << 53 {
-            return n as f64 / 10f64.powi(d);
+        let all: i128 = v.iter().map(|x| (x * 10f64.powi(d)).round() as i128).sum();
+        if all.unsigned_abs() < 1 << 53 && n < 1 << 20 {
+            return all as f64 / (10f64.powi(d) * n as f64);
         }
     }
     let (mut s, mut lost) = (0f64, 0f64);
@@ -255,7 +259,7 @@ fn sum(v: &[f64]) -> f64 {
         lost += if s.abs() >= x.abs() { (s - t) + x } else { (x - t) + s };
         s = t;
     }
-    s + lost
+    (s + lost) / n as f64
 }
 /// `None` where there are too few values. `v` is in order.
 fn statistic(what: &str, v: &[f64]) -> Option<f64> {
@@ -263,7 +267,7 @@ fn statistic(what: &str, v: &[f64]) -> Option<f64> {
     if n == 0 {
         return if matches!(what, "count" | "sum") { Some(0.0) } else { None };
     }
-    let mean = || sum(v) / n as f64;
+    let mean = || shared(v, n);
     Some(match what {
         "count" => n as f64,
         "sum" => sum(v),
@@ -394,20 +398,6 @@ pub fn one(cx: &mut Cx, a: &[Expr]) -> R {
 // ---------- the chart ----------
 /// So many rows make a chart that is still drawn at once.
 const MANY: usize = 200_000;
-/// Dates have no axis yet. Where they follow each other in equal steps their names do as well, otherwise the days since the
-/// first are a number that says the same.
-fn dates(cx: &mut Cx, c: &Column) -> R<Column> {
-    let day = |k: usize| guess::parts(&c.at(k)?).map(|v| (v[0], v[1], v[2], guess::day_number(&v) as f64 + if v.len() > 3 { (v[3] * 3600 + v[4] * 60 + v[5]) as f64 / 86400.0 } else { 0.0 }));
-    let v: Vec<Option<(i64, i64, i64, f64)>> = (0..c.len()).map(day).collect();
-    let there: Vec<_> = v.iter().flatten().collect();
-    let steps = |f: &dyn Fn(&(i64, i64, i64, f64)) -> f64| there.windows(2).all(|w| f(w[1]) - f(w[0]) == f(there[1]) - f(there[0]) && f(w[1]) > f(w[0]));
-    let equal = there.len() > 1 && there.len() == v.len() && (steps(&|d| d.3) || there.iter().all(|d| d.2 == there[0].2) && steps(&|d| (12 * d.0 + d.1) as f64));
-    if equal || there.len() < 2 {
-        return Column::of(cx, &c.name, &Expr::list((0..c.len()).map(|k| c.at(k).and_then(|d| guess::parts(&d)).map_or_else(|| Expr::call("Missing", vec![]), |d| Expr::str(guess::iso(&d)))).collect()));
-    }
-    let first = there.iter().min_by(|a, b| a.3.total_cmp(&b.3)).map_or((0, 0, 0, 0.0), |d| **d);
-    Ok(Column::floats(&format!("days since {}", guess::iso(&[first.0, first.1, first.2])), "", v.iter().map(|d| d.map_or(f64::NAN, |d| d.3 - first.3.floor())).collect()))
-}
 /// `TabularChart[table, y, x, kind]`: what is left empty is chosen by what the columns hold.
 pub fn chart(cx: &mut Cx, a: &[Expr]) -> R {
     let Some(mut t) = Table::of(&a[0]) else { return Ok(Out::Same) };
@@ -444,7 +434,6 @@ pub fn chart(cx: &mut Cx, a: &[Expr]) -> R {
     };
     let title = x.map_or(y.name.clone(), |x| format!("{} by {}", y.name, x.name));
     let (y, x) = (y.clone(), x.cloned());
-    let x = match x { Some(c) if c.kind == "date" => Some(dates(cx, &c)?), x => x };
     // Two bars in one place say nothing, and nobody knows whether their sum or their mean is wanted
     if let Some(c) = x.as_ref().filter(|c| layers[0] == "bars" && c.kind == "text") {
         if let Some((n, _)) = guess::counted(c).into_iter().find(|v| v.1 > 1) {

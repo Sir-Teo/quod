@@ -104,16 +104,17 @@ pub fn known(h: &str) -> Vec<&'static str> {
         "DensityPlot" => &[&["ColorFunction", "PlotLegends"]],
         "ArrayPlot" | "MatrixPlot" => &[&["ColorFunction", "ColorRules", "PlotLegends"]],
         "RegionPlot" => &[&["PlotStyle", "PlotLegends"]],
-        "ListPlot" | "ListLinePlot" | "ListLogPlot" | "ListLogLogPlot" | "ListLogLinearPlot" => &[CURVES, LISTS],
+        "ListPlot" | "ListLinePlot" | "DateListPlot" | "ListLogPlot" | "ListLogLogPlot" | "ListLogLinearPlot" => &[CURVES, LISTS],
         "DiscretePlot" => &[CURVES, &["Joined", "Filling", "FillingStyle"]],
         "BarChart" => &[CHART, &["BarOrigin", "ChartLayout", "LabelingFunction"]],
-        "PieChart" => &[CHART],
+        "PieChart" | "RingChart" => &[CHART],
+        "BubbleChart" => &[&["ChartStyle", "ChartLegends"]],
         "Histogram" => &[&["ChartStyle"]],
         "BoxWhiskerChart" => &[&["ChartStyle", "ChartLabels"]],
         _ => &[],
     };
     let mut v = [&[FLAT][..], more].concat().concat();
-    if h == "PieChart" {
+    if h == "PieChart" || h == "RingChart" {
         v.retain(|n| matches!(*n, "PlotLabel" | "ImageSize" | "Background" | "LabelStyle" | "BaseStyle" | "ChartStyle" | "ChartLegends" | "ChartLabels" | "ChartLabel"));
     }
     v
@@ -346,8 +347,11 @@ pub(crate) fn options(h: &str, rules: &[Expr]) -> Result<Opts, String> {
             },
             "PlotRange" => {
                 if auto { continue }
-                let set = |e: &Expr| -> Result<Option<(f64, f64)>, String> { if e.is_sym("Automatic") || e.is_sym("All") || e.is_sym("Full") { Ok(None) } else { pair(e).unwrap_or_else(|| constant(e).map(|m| (-m, m))).map(Some) } };
+                let day = |e: &Expr| crate::draw::date(e, h == "DateListPlot" && !e.is_list());
+                let days = |e: &Expr| match list(e) { Some([a, b]) => Some((day(a)?, day(b)?)), _ => None };
+                let set = |e: &Expr| -> Result<Option<(f64, f64)>, String> { if let Some(r) = days(e) { return Ok(Some(r)) } if e.is_sym("Automatic") || e.is_sym("All") || e.is_sym("Full") { Ok(None) } else { pair(e).unwrap_or_else(|| constant(e).map(|m| (-m, m))).map(Some) } };
                 match pair(v) {
+                    _ if days(v).is_some() => o.x = days(v),
                     Some(r) => if three { o.z = Some(r?) } else { o.y = Some(r?) },
                     None => match list(v) {
                         Some([a, b]) => { o.x = set(a)?; o.y = set(b)? }
@@ -363,7 +367,7 @@ pub(crate) fn options(h: &str, rules: &[Expr]) -> Result<Opts, String> {
                 _ if list(v).is_some() => {
                     let curve = |e: &Expr| list(e).unwrap_or(std::slice::from_ref(e)).first().and_then(Expr::as_i64);
                     let two = matches!(list(v), Some([r]) if r.args_of("Rule").is_some_and(|r| matches!((r[0].as_i64(), curve(&r[1]), list(&r[1])), (Some(1), Some(2), Some(_)) | (Some(2), Some(1), Some(_)))));
-                    if !two || !h.contains("Plot") || h.starts_with("List") || h == "DiscretePlot" { return Err("Filling can be Axis, Bottom, Top, a height, or, for functions, {1 -> {2}} for the space between the first two curves".into()) }
+                    if !two || !h.contains("Plot") || h.contains("List") || h == "DiscretePlot" { return Err("Filling can be Axis, Bottom, Top, a height, or, for functions, {1 -> {2}} for the space between the first two curves".into()) }
                     o.between = true
                 }
                 _ => o.fill = Some(constant(v)?),
@@ -497,7 +501,7 @@ pub(crate) fn dressed(h: &str, s: &mut Scene, o: &mut Opts) -> Result<(), String
     let count = f.items.iter().flat_map(series).max().map_or(0, |k| k + 1);
     let mut given = std::mem::take(&mut o.styles);
     // PlotStyle -> {Red, Thick} is one style for one curve, and a style for each of several
-    let bars = f.items.iter().any(|i| matches!(i, Item::Bars { .. } | Item::Pie { .. }));
+    let bars = h == "BubbleChart" || f.items.iter().any(|i| matches!(i, Item::Bars { .. } | Item::Pie { .. }));
     if count == 1 && given.len() > 1 && !bars && !o.each { given = vec![given.into_iter().fold(Mark::default(), Mark::over)] }
     if bars && given.iter().any(|m| m.width.is_some() || m.dash.is_some() || m.alpha.is_some() || m.size.is_some()) { return Err("ChartStyle takes colours only".into()) }
     if !given.is_empty() {
