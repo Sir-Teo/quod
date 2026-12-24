@@ -769,7 +769,8 @@ impl Reader {
         let mut v: Vec<Reading> = self.values(t, i, j).into_iter().filter(|r| is(r.gives) || kinds[kind].name == "Any").collect();
         for k in (0..kinds.len()).filter(|k| is(*k)) {
             let unit = kinds[kind].def.unit;
-            if let Some(e) = self.whole(t, k, i, j).or_else(|| self.typed(k, t.slice(i, j))).or_else(|| if unit.is_empty() || k != kind { None } else { unit::read_as(t.slice(i, j), unit) }).filter(|e| self.table.fit(e, kind) == Fit::Yes || kinds[kind].name == "Formula") {
+            // 25 C is a charge, but not where a temperature is wanted
+            if let Some(e) = self.whole(t, k, i, j).or_else(|| self.typed(k, t.slice(i, j))).filter(|e| unit.is_empty() || self.table.fit(e, kind) == Fit::Yes).or_else(|| if unit.is_empty() || k != kind { None } else { unit::read_as(t.slice(i, j), unit) }).filter(|e| self.table.fit(e, kind) == Fit::Yes || kinds[kind].name == "Formula") {
                 if !v.iter().any(|r| r.expr == e) {
                     v.push(Reading::value(k, e, 0));
                 }

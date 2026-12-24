@@ -432,7 +432,7 @@ pub fn read_as(t: &str, wanted: &str) -> Option<Expr> {
     };
     let e = read(t).filter(fits).or_else(|| spaced().filter(fits)).or_else(|| small().filter(fits));
     if e.is_none() && unit(wanted).is_some_and(|u| u.dim == made("K")) {
-        return short("C").or(short("c")).map(|v| quantity(v, "degC")).or_else(|| short("F").or(short("f")).map(|v| quantity(v, "degF")));
+        return short("C").or(short("c")).map(|v| quantity(v, "degC")).or_else(|| short("F").or(short("f")).map(|v| quantity(v, "degF"))).or_else(|| short("k").map(|v| quantity(v, "K")));
     }
     // A small c alone is no unit: it could as well be cents or a letter
     if e.is_none() && unit(wanted).is_some_and(|u| u.dim == made("m s-1")) {

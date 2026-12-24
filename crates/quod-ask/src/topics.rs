@@ -92,8 +92,6 @@ const TOPICS: &[Topic] = &[
     topic("lens|thin lens", P, "Distance of the image", ("di", "image distance|image", "m"), "1/(1/fl - 1/do)", &[("fl", "focal length", "m"), ("do", "object distance|object", "m")], "thin lens converging convex image where form forms in front", "A thin lens; a negative distance means an image on the side of the object"),
     topic("snell's|snell|refraction", P, "Angle of refraction", ("th2", "angle of refraction|refracted angle", "rad"), "ArcSin[n1 Sin[th1]/n2]", &[("n1", "n1|first index", ""), ("n2", "n2|second index", ""), ("th1", "angle of incidence|incidence|incident angle|angle", "rad")], "snell snell's law refraction light refractive index", "Angles are measured from the line at a right angle to the surface"),
     // ---------- chemistry ----------
-    topic("ideal gas volume|volume gas|volume moles gas|volume mol|space gas", C, "Volume of an ideal gas", ("V", "volume", "L"), "n Rg Te/pr", &[("n", "amount|moles", "mol"), ("Te", "temperature", "K"), ("pr", "pressure", "Pa")], "ideal gas gas occupy occupied occupies take up space", "Treated as an ideal gas"),
-    topic("ideal gas pressure|pressure gas", C, "Pressure of an ideal gas", ("pr", "pressure", "Pa"), "n Rg Te/V", &[("n", "amount|moles", "mol"), ("Te", "temperature", "K"), ("V", "volume", "m^3")], "ideal gas gas container exerted", "Treated as an ideal gas"),
     topic("nernst", C, "Cell potential", ("Ec", "potential|cell potential", "V"), "E0 - Rg Te/(n Fa) Log[Qr]", &[("E0", "standard potential|e0|standard cell potential|eo", "V"), ("n", "electrons|n", ""), ("Qr", "reaction quotient|q|quotient", ""), ("Te", "temperature|t", "K")], "nernst equation cell potential", ""),
     topic("activation energy doubles|activation energy double", C, "Activation energy", ("Ea", "activation energy", "J/mol"), "Rg Log[2]/(1/T1 - 1/T2)", &[("T1", "first temperature", "K"), ("T2", "second temperature", "K")], "activation energy rate doubles double reaction when temperature rises goes speed", "The rate follows the law of Arrhenius, and doubling means a factor of 2"),
     topic("activation energy", C, "Activation energy", ("Ea", "activation energy", "J/mol"), "Rg Log[k2/k1]/(1/T1 - 1/T2)", &[("k1", "k1|first rate", ""), ("k2", "k2|second rate", ""), ("T1", "t1|first temperature", "K"), ("T2", "t2|second temperature", "K")], "activation energy rate constant constants reaction", "The rate follows the law of Arrhenius"),
@@ -529,31 +527,6 @@ fn burning(t: &str) -> Reply {
     })
 }
 /// How much of something is dissolved in a volume: 5 g NaCl in 250 ml
-fn warming(t: &str) -> Reply {
-    const HEAD: &str = "(how) (much) (what) (is) (the) (amount) (of) heat|energy|joules (is|are) (needed|required) (does) (it) (take|takes) to heat|raise|warm|bring (up) (the) (temperature) (of)";
-    const PLAIN: &str = "(how) (much) (what) (is) (the) heat|energy (is) needed|required for";
-    let shapes: Vec<String> = [HEAD, PLAIN].iter().flat_map(|h| [format!("{h} * (of) water (up) from * to *"), format!("{h} * (of) water (up) by *")]).collect();
-    let shapes: Vec<&str> = shapes.iter().map(String::as_str).collect();
-    try_fit(t, &shapes, |c| {
-        // 20, 20 C, 20 °C, 20 degrees celsius: only the number counts, and Fahrenheit is another scale
-        let degrees = |t: &str| {
-            let k = t.char_indices().find(|(_, c)| !(c.is_ascii_digit() || matches!(c, '.' | '-'))).map_or(t.len(), |p| p.0);
-            matches!(t[k..].trim().trim_end_matches('?').to_lowercase().as_str(), "" | "c" | "°c" | "k" | "°" | "degrees" | "degrees c" | "degrees celsius" | "celsius" | "kelvin").then(|| Rat::parse(&t[..k]))?
-        };
-        let rise = if c.len() == 3 { degrees(c[2])? - degrees(c[1])? } else { degrees(c[1])? };
-        let amount = c[0].trim_end_matches(" of");
-        let (m, dim) = measure(amount)?;
-        // A litre of water weighs a kilogram
-        let m = if dim == dimension("m^3") { mul(&m, &i(1000)) } else { m };
-        if dim != dimension("kg") && dim != dimension("m^3") || !is_positive(&m) || rise <= Rat::zero() || c.len() == 3 && (degrees(c[1])? < Rat::zero() || degrees(c[2])? > Rat::from(100)) {
-            return None;
-        }
-        let q = neat(&mul(&m, &mul(&i(4186), &Expr::rat(rise.clone()))));
-        let (v, u) = scaled(&q, "J");
-        let hours = short(&neat(&div(&q, &i(3_600_000))), 3);
-        Some(Ok(Found::new(P, format!("energy to warm {amount} of water by {} °C", crate::numbers::plain(&rise))).answer("Energy", vec![format!("≈ {} {u}", short(&v, 3)).into()], Grade::ESTIMATE, "The specific heat capacity of water is a rounded textbook value, 4186 J/(kg K)").steps(vec![Step::new("Energy = mass * specific heat capacity * rise in temperature", format!("{} kg * 4186 J/(kg K) * {} K = {} J", short(&neat(&m), 6), crate::numbers::plain(&rise), short(&q, 8)))]).rows("properties", "Also", vec![Row::new("In kilowatt hours", format!("≈ {hours} kWh"), Grade::ESTIMATE)]).as_usual("No heat is lost, and the water neither freezes nor boils")))
-    })
-}
 fn molarity(t: &str) -> Reply {
     try_fit(t, &["(what|find|calculate) (is) (the) molarity|concentration (of) (a) (solution) (of|with|when|if) * in * (water|solution)", "(what|find|calculate) (is) (the) molar concentration (of) (a) (solution) (of|with|when|if) * in * (water|solution)"], |c| {
         let lead: String = c[0].chars().take_while(|c| c.is_ascii_digit() || matches!(c, '.' | ' ')).collect();
@@ -583,7 +556,7 @@ fn molarity(t: &str) -> Reply {
     })
 }
 pub fn read(t: &str) -> Reply {
-    if let Some(r) = molarity(t).or_else(|| warming(t)).or_else(|| decibels(t)).or_else(|| weak(t)).or_else(|| dilution(t)).or_else(|| burning(t)) {
+    if let Some(r) = molarity(t).or_else(|| decibels(t)).or_else(|| weak(t)).or_else(|| dilution(t)).or_else(|| burning(t)) {
         return Some(r);
     }
     if !t.chars().any(char::is_alphabetic) {
