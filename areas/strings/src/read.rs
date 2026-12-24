@@ -69,20 +69,6 @@ pub fn word_or_passage(t: &str) -> Option<Expr> {
 pub fn is_letter(e: &Expr) -> bool {
     e.as_str().is_some_and(|t| crate::signs::signs(t).len() == 1)
 }
-/// `pear, apple and fig` in quotes, or a list of texts in braces.
-pub fn items(t: &str) -> Option<Expr> {
-    let t = quoted(t).or_else(|| t.trim().strip_prefix('{')?.strip_suffix('}')).unwrap_or(t);
-    if !t.contains(',') || t.contains(['[', '{', '=']) || !t.chars().any(char::is_alphabetic) {
-        return None;
-    }
-    let t = t.replace(", and ", ", ").replace(" and ", ", ");
-    let v: Vec<Expr> = t.split(',').map(|w| quoted(w).unwrap_or(w.trim())).filter(|w| !w.is_empty()).map(Expr::str).collect();
-    let word = |e: &Expr| e.as_str().is_some_and(|t| t.contains(char::is_alphabetic) && !t.ends_with(" in") && !["sort ", "put ", "order ", "arrange ", "alphabetize "].iter().any(|p| t.to_lowercase().starts_with(p)));
-    (v.len() > 1 && v.iter().all(word)).then(|| Expr::list(v))
-}
-pub fn is_items(e: &Expr) -> bool {
-    e.is_list() && !e.is_empty() && e.args().iter().all(|x| x.as_str().is_some())
-}
 /// A word, a text in quotes, or a list in braces.
 pub fn row(t: &str) -> Option<Expr> {
     if t.trim().starts_with('{') { quod_expr::parse(t).ok().filter(Expr::is_list) } else { phrase(t) }

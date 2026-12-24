@@ -3,7 +3,7 @@ use crate::read::tree;
 use crate::tool::*;
 use quod_area::{say, Cx, No, Out, R};
 use quod_expr::Expr;
-use quod_num::{Int, Rat};
+use quod_num::Rat;
 
 /// What a list of numbers does from one to the next.
 enum Grows {
@@ -309,30 +309,6 @@ pub fn order(cx: &mut Cx, a: &[Expr]) -> R {
         }
     }
     cx.value(&e).map(Out::Done)
-}
-pub fn ordinary(cx: &mut Cx, a: &[Expr]) -> R {
-    match a[0].as_str().and_then(tree) { Some(e) => cx.value(&e).map(Out::Done), None => cx.refuse(No::Input, "Give a number such as 3.2 x 10^4") }
-}
-pub fn standard(cx: &mut Cx, a: &[Expr]) -> R {
-    let Out::Done(v) = ordinary(cx, a)? else { return Ok(Out::Same) };
-    let Some(r) = v.as_rat().filter(|r| !r.is_zero()) else { return cx.refuse(No::Input, "This is written in standard form only for a number that is not 0 and can be written out") };
-    let ten = |k: i64| if k < 0 { Rat::frac(1, 10).pow(-k) } else { Rat::from(10).pow(k) };
-    let mut k = r.to_f64().abs().log10().floor() as i64;
-    while &r.abs() / &ten(k) >= Rat::from(10) { k += 1 }
-    while &r.abs() / &ten(k) < Rat::from(1) { k -= 1 }
-    let m = &r / &ten(k);
-    let mut d = m.den().clone();
-    for p in [2, 5] {
-        while (&d % &Int::from(p)).is_zero() { d = &d / &Int::from(p) }
-    }
-    if d != Int::from(1) {
-        return cx.refuse(No::Undefined, "This number has no end as a decimal, so it has to be rounded first");
-    }
-    let digits = (0..60).find(|n| (&m * &ten(*n)).is_int()).unwrap_or(0) as usize;
-    let whole = (&m.abs() * &ten(digits as i64)).num().to_string();
-    let text = if digits == 0 { whole } else { format!("{}.{}", &whole[..1], &whole[1..]) };
-    cx.step("OneDigitBefore", v, Expr::call("Times", vec![Expr::rat(m), put("10^kk", &[("kk", &Expr::from(k))])]));
-    Ok(Out::Done(Expr::str(format!("{}{text} × 10^{k}", if r.is_neg() { "-" } else { "" }))))
 }
 /// Before a rise or a fall by so many percent.
 fn before(cx: &mut Cx, a: &[Expr], up: bool) -> R {

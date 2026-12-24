@@ -107,6 +107,9 @@ pub fn alphabetic(cx: &mut Cx, a: &[Expr]) -> R {
         return cx.refuse(No::Input, say!("{e} is no word, so the alphabet does not say where it belongs. To sort numbers, leave out that word", e));
     }
     v.sort_by(|a, b| by_alphabet(letters(a).unwrap_or(""), letters(b).unwrap_or("")));
+    if v.iter().filter_map(letters).any(|t| t.chars().any(|c| c.is_alphabetic() && !c.is_ascii())) {
+        cx.note("Some languages put letters such as \u{e5} and \u{e4} at the end of the alphabet; here they stand with a");
+    }
     let odd = v.windows(2).find(|w| letters(&w[0]).and_then(numbered).zip(letters(&w[1]).and_then(numbered)).is_some_and(|(a, b)| a.0 == b.0 && a.1 > b.1));
     if let Some([a, b]) = odd {
         cx.note(say!("The alphabet goes sign by sign, so {a} stands before {b}", a, b));

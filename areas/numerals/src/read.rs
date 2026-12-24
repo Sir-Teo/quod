@@ -63,7 +63,7 @@ pub fn figure(t: &str) -> Option<Expr> {
     if joined('-') > 1 || joined('/') > 1 || joined(' ') > 0 || joined('-') > 0 && bytes.iter().filter(|c| digit(**c)).count() > 6 {
         return None;
     }
-    let low = t.to_lowercase().replace('×', "*").replace(" x 10^", "*10^").replace("π", "pi");
+    let low = t.to_lowercase().replace('×', "*").replace('÷', "/").replace(" x 10^", "*10^").replace(") x ", ")*").replace(" x (", "*(").replace("π", "pi");
     let low = ["the square root of ", "square root of ", "root of ", "sqrt "].iter().find_map(|p| low.strip_prefix(p)).map_or(low.clone(), |r| format!("sqrt({r})"));
     // 7/0 is no number
     let e = quod_expr::parse_math(&low).ok().filter(|e| !e.any(&mut |t| t.args_of("Power").is_some_and(|a| a[0].as_int().is_some_and(|b| b.is_zero()))))?;

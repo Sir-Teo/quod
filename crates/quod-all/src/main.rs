@@ -21,9 +21,9 @@ fn main() {
         Some("about") => { let mut k = s.kernel(); if let Some(v) = s.reader.read(one).readings.first().and_then(|r| k.answer(&r.expr, page::limits(100_000_000)).value().ok().cloned()) { page::about(&s.reader, &v).iter().for_each(|f| println!("{}   {}", f.shown(), f.usage)) } }
         Some("credits") => help::credits(&t).iter().for_each(|c| println!("{c}")),
         Some("score") => help::score(&t).iter().for_each(|(n, x)| println!("{n:12} {} names ({} planned), {} wordings, {} laws, {} examples, {} reviewed", x[0], x[1], x[2], x[3], x[4], x[5])),
-        Some("gate") => check(&s, one, &[gated]),
-        Some("teeth") => check(&s, one, &[teeth]),
-        Some("check") => check(&s, one, &[gated, teeth, others]),
+        Some("gate") => check(&s, one, &[gated], None),
+        Some("teeth") => check(&s, one, &[teeth], None),
+        Some("check") => check(&s, one, &[gated, teeth], Some(others)),
         // Ready to be put into reviewed.tsv of the area by a person who has read the entry and did not write it
         Some("review") => quod_all::DUE.lines().filter(|l| one.is_empty() || l.split('\t').next() == Some(one)).for_each(|l| {
             let f: Vec<&str> = l.split('\t').collect();
@@ -53,11 +53,14 @@ fn main() {
         _ => println!("ask, page, eval, help, complete, about, check, gate, teeth, review, lock, freeze, draw, credits or score"),
     }
 }
-/// For one area or for all, and the exit code says whether something is wrong.
-fn check(s: &System, only: &str, what: &[fn(&System, &str) -> usize]) {
-    std::panic::set_hook(Box::new(|_| {}));
+/// For one area or for all, and the exit code says whether something is wrong. What areas change for others is asked once.
+fn check(s: &System, only: &str, what: &[fn(&System, &str) -> usize], last: Option<fn(&str) -> usize>) {
+    static LAST: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+    std::panic::set_hook(Box::new(|p| *LAST.lock().unwrap() = p.to_string()));
     let v: Vec<&str> = s.reader.table.areas.iter().map(|a| a.name).filter(|n| only.is_empty() || *n == only).collect();
-    let bad: usize = v.iter().flat_map(|n| what.iter().map(|f| f(s, n))).sum();
+    // The gate looks for panics of the areas; this one is its own
+    let one = |f: &fn(&System, &str) -> usize, n: &str| std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(s, n))).unwrap_or_else(|_| { println!("{n:12} the check itself stopped: {}", LAST.lock().unwrap()); 1 });
+    let bad: usize = v.iter().flat_map(|n| what.iter().map(|f| one(f, n))).sum::<usize>() + last.map_or(0, |f| f(only)) + s.left_out.iter().filter(|l| only.is_empty() || l.0 == only).count();
     if v.is_empty() {
         println!("There is no area {only}, or it is left out");
     }
@@ -84,17 +87,19 @@ fn teeth(s: &System, n: &str) -> usize {
 }
 /// What an area changes for the others: questions that are read as something else now, and calls saved long ago.
 /// Asked as the program is delivered, where an entry that waits for its reader is off.
-fn others(_: &System, n: &str) -> usize {
+/// Without a name, all of it for all areas.
+fn others(n: &str) -> usize {
     let s = quod_all::shared();
     let start = quod_num::Busy::start();
-    let mut v = quod_all::frozen::faults(s, &std::fs::read_to_string(quod_all::frozen::file(n)).unwrap_or_default());
+    let kept = s.reader.table.areas.iter().map(|a| a.name).filter(|a| n.is_empty() || *a == n);
+    let mut v: Vec<String> = kept.flat_map(|a| quod_all::frozen::faults(s, &std::fs::read_to_string(quod_all::frozen::file(a)).unwrap_or_default())).collect();
     for (a, text) in quod_all::lock::readings(s).into_iter().filter(|(a, _)| *a != n) {
         let old = std::fs::read_to_string(quod_all::lock::file(a)).unwrap_or_default();
         // A question that is in no file yet belongs to somebody who is still at work
         let was = |l: &str| { let q = l.split('\t').next(); old.lines().find(|o| o.split('\t').next() == q) };
         v.extend(text.lines().filter_map(|l| was(l).filter(|o| *o != l).map(|o| format!("{a}: {l}\n        before: {o}"))));
     }
-    println!("{n:12} {} questions of others or saved calls are read as something else  {:?}", v.len(), start.took());
+    println!("{:12} {} questions of others or saved calls are read as something else  {:?}", if n.is_empty() { "all" } else { n }, v.len(), start.took());
     v.iter().for_each(|f| println!("    {f}"));
     v.len()
 }

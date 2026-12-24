@@ -81,11 +81,6 @@ pub const AREA: Area = Area::new("school", "School mathematics", &[
         .ask(&["cube numbers (up to|to) {n}", "cubes up to {n}"]).examples(&[("cube numbers up to 125", "{1, 8, 27, 64, 125}"), ("CubeNumbersUpTo[124]", "{1, 8, 27, 64}")]).cite("OEIS A000578"),
     Entry::run("PowerForm[n: Number, base: Number] -> Text", "a number as a power of another", EXACT, numbers::as_power)
         .ask(&["(write|express|) {n} as a power of {base}"]).examples(&[("write 8 as a power of 2", "\"2^3\""), ("PowerForm[1/9, 3]", "\"3^(-2)\""), ("PowerForm[8, 4]", "\"4^(3/2)\""), ("10 as a power of 3", "refused no power")]).cite("Values by SymPy"),
-    Entry::run("StandardFormText[x: WrittenSum] -> Text", "the answer of a sum in standard form", EXACT, numbers::standard)
-        .ask(&["(write|give|) {x} (in|as) (standard form|scientific notation)", "(standard form|scientific notation) (of|for|) {x}"])
-        .examples(&[("(3 x 10^4) x (2 x 10^5) in standard form", "\"6 × 10^9\""), ("StandardFormText[\"(4 x 10^-3) / (8 x 10^5)\"]", "\"5 × 10^-9\""), ("StandardFormText[\"2.5 x 10^3 + 4 x 10^2\"]", "\"2.9 × 10^3\"")]).cite("Values by SymPy"),
-    Entry::run("OrdinaryNumber[x: WrittenSum] -> Number", "a number in standard form written out", EXACT, numbers::ordinary)
-        .ask(&["(write|) {x} as (an|) (ordinary number|ordinary decimal|normal number)", "{x} in (ordinary form|decimal form)"]).examples(&[("3.2 x 10^4 as an ordinary number", "32000"), ("OrdinaryNumber[\"7.1 x 10^-3\"] == 71/10000", "True")]).cite("Values by SymPy"),
     Entry::run("ValueBeforeIncrease[v: Number, p: Share] -> Number", "what it was before it rose by so many percent", EXACT, numbers::before_rise)
         .ask(&["(reverse percentage|reverse percentage:|original price|original value|original amount|original number|price before|value before) (if|when|of|is|was|) {v} after (an|a|) {p} (increase|rise|markup)", "{v} after (an|a|) {p} (increase|rise) & (original price|original value|original amount)"])
         .examples(&[("reverse percentage 60 after a 20% increase", "50"), ("ValueBeforeIncrease[230, 15/100]", "200")]).laws(&["ValueBeforeIncrease[v, p] (1 + p) == v"]).cite("Values by SymPy"),
@@ -95,7 +90,7 @@ pub const AREA: Area = Area::new("school", "School mathematics", &[
     Entry::run("RecurringDecimal[x: Number] -> Text", "a fraction as a decimal, with the digits that repeat in brackets", EXACT, numbers::recurring).ask(&["(write|express|convert|turn|change|) {x} (as|to|in|into) a (recurring|repeating) decimal"]).examples(&[("write 5/6 as a recurring decimal", "\"0.8(3)\""), ("RecurringDecimal[22/7]", "\"3.(142857)\""), ("RecurringDecimal[-3/8]", "\"-0.375\"")]).cite("OEIS A020806 for 1/7; values by SymPy"),
     Entry::means("PascalRow[n: Integer] -> List", "a row of Pascal's triangle", "Table[Binomial[n, k], {k, 0, n}]").valid(&["n >= 0", "n <= 500"]).taken("The row with the single 1 at the top is row 0.").ask(&["(pascal's|pascals|pascal) triangle row {n}", "row {n} (of|in) (pascal's|pascals|pascal) triangle"]).examples(&[("pascal's triangle row 5", "{1, 5, 10, 10, 5, 1}")]).cite("OEIS A007318"),
     Entry::means("FibonacciStart[n: CountOfTerms] -> List", "the first Fibonacci numbers, from 1, 1", "Table[Fibonacci[k], {k, 1, n}]").valid(&["n <= 1000"]).ask(&["(fibonacci|fibonacci sequence|fibonacci numbers) first {n} (terms|numbers|)", "first {n} (terms of the fibonacci sequence|terms of fibonacci|numbers of the fibonacci sequence)"]).examples(&[("fibonacci sequence first 10 terms", "{1, 1, 2, 3, 5, 8, 13, 21, 34, 55}")]).cite("OEIS A000045"),
-    Entry::run("RoundingBounds[x: Number, how: Rounding] -> List", "between which numbers a rounded number lay", EXACT, numbers::bounds)
+    Entry::run("RoundingBounds[x: RealValue, how: Rounding] -> List", "between which numbers a rounded number lay", EXACT, numbers::bounds)
         .ask(&["(bounds|upper and lower bounds|upper and lower bound|lower and upper bounds|upper bound|lower bound|error interval) (of|for) {x} (rounded to|to|correct to|given to) {how}", "(bounds|upper and lower bounds|error interval) (of|for|if|when) {x} (is|was) (rounded to|correct to|given to) {how}", "(rounding|rounded|) {x} to {how} (bounds|upper and lower bounds|lower and upper bounds|error interval)"])
         .examples(&[("upper and lower bound of 3.4 rounded to 1 decimal place", "{\"Lower bound\" -> 67/20, \"Upper bound\" -> 69/20}"), ("RoundingBounds[350, \"nearest 10\"]", "{\"Lower bound\" -> 345, \"Upper bound\" -> 355}"),
             ("RoundingBounds[100, \"1 significant figure\"]", "{\"Lower bound\" -> 95, \"Upper bound\" -> 150}"), ("RoundingBounds[3.45, \"1 decimal place\"]", "refused more digits")]).cite("GCSE Mathematics, bounds; values by hand and SymPy"),
@@ -137,7 +132,7 @@ pub const AREA: Area = Area::new("school", "School mathematics", &[
         .ask(&["is {s} (arithmetic or geometric|geometric or arithmetic|an arithmetic sequence|a geometric sequence|arithmetic|geometric)", "(kind|type) of sequence is {s}"])
         .examples(&[("is 2,4,8 arithmetic or geometric", "\"geometric\""), ("SequenceKind[{3, 7, 11}]", "\"arithmetic\""), ("SequenceKind[{1, 4, 9, 16}]", "\"neither: it is quadratic\""), ("SequenceKind[{5, 5, 5}]", "\"both: all terms are equal\"")]).cite("Values by hand"),
     Entry::run("TermNumber[s: NumberSequence, v: Number] -> Integer", "at which place of a sequence a number stands", EXACT, numbers::place)
-        .ask(&["which term of {s} (is|equals|has the value) {v}", "(position|place) of {v} in {s}"]).examples(&[("which term of 3, 7, 11 is 99", "25"), ("TermNumber[n^2 + 1, 50]", "7"), ("TermNumber[{3, 7, 11}, 100]", "refused no term")]).cite("Values by SymPy"),
+        .ask(&["which term of {s} (is|equals|has the value) {v}", "(position|place) of {v} in the sequence {s}"]).examples(&[("which term of 3, 7, 11 is 99", "25"), ("TermNumber[n^2 + 1, 50]", "7"), ("TermNumber[{3, 7, 11}, 100]", "refused no term")]).cite("Values by SymPy"),
     Entry::run("SequenceHas[v: Number, s: NumberSequence] -> Truth", "is a number a term of a sequence?", EXACT, numbers::has)
         .ask(&["is {v} (in|a term of|a term in|part of|a number in|a member of) (the|) sequence {s}", "is {v} a term of {s}", "does {v} (appear in|occur in|belong to) (the|) (sequence|) {s}"]).examples(&[("is 50 in the sequence 3n+2", "True"), ("SequenceHas[51, 3 n + 2]", "False"), ("is 2 a term of 3n+2", "False")]).cite("Values by SymPy"),
     Entry::run("RecursionTerms[rule: Recursion, n: CountOfTerms] -> List", "the first terms where each is made from the last", EXACT, numbers::by_rule)
@@ -480,7 +475,6 @@ pub const AREA: Area = Area::new("school", "School mathematics", &[
     Entry::rule("TimesNext", "then times and divided by", "a_ b_", "c"),
     Entry::rule("PlusLast", "plus and minus last", "a_ + b_", "c"),
     Entry::rule("NowItIs", "now it is", "a_", "b"),
-    Entry::rule("OneDigitBefore", "one digit before the point", "a_", "b"),
     Entry::rule("Multiplier", "the multiplier", "1 + p_", "m"),
     Entry::rule("DivideByMultiplier", "divide by the multiplier", "v_/m_", "w"),
     Entry::rule("FindConstant", "put the known pair in", "e_", "k == c"),

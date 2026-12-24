@@ -124,12 +124,6 @@ pub fn sorted(cx: &mut Cx, a: &[Expr]) -> R {
     cx.note(say!("{n} different letters", n = once.len() as i64));
     text(v.concat())
 }
-pub fn order(cx: &mut Cx, a: &[Expr]) -> R {
-    let mut v: Vec<&str> = a[0].args().iter().map(str).collect();
-    v.sort_by_key(|s| (plain(&s.to_lowercase()).0, s.to_lowercase(), s.to_string()));
-    cx.note("Capitals and accents make no difference. Some languages put letters such as \u{e5} and \u{e4} at the end of the alphabet; here they stand with a");
-    Ok(Out::Done(Expr::list(v.into_iter().map(Expr::str).collect())))
-}
 /// Lines that are not longer than `width`, broken at spaces. A longer word gets a line of its own.
 pub fn wrap(cx: &mut Cx, a: &[Expr]) -> R {
     let Some(width) = a[1].as_i64().filter(|w| (1..10_000).contains(w)) else { return cx.refuse(No::Input, "The width is a number of characters from 1 on") };

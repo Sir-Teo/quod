@@ -274,9 +274,6 @@ impl Run<'_> {
         if !real(cx, &v)? {
             return Ok(Err((Kind::Undefined, format!("No {key} fits these values"))));
         }
-        if self.t.kinds[self.l.letters[k].kind].name == "Integer" && v.as_rat().is_some() && v.as_int().is_none() {
-            return Ok(Err((Kind::Undefined, format!("The {key} would be {v}, and it can only be a whole number"))));
-        }
         match least(cx, self.t, self.l, k, &v)? { Ok(p) => s.needs.extend(p), Err(m) => return Ok(Err((Kind::Undefined, m))) }
         s.known[k] = Some(v);
         Ok(Ok(()))
@@ -435,8 +432,8 @@ fn near(cx: &mut Cx, a: &Expr, b: &Expr) -> bool {
 /// No length below 0, no temperature below 0 K, no third of a tooth. What has to be assumed for that, or why it cannot be.
 fn least(cx: &mut Cx, t: &Table, l: &Laws, k: usize, v: &Expr) -> R<Result<Option<Expr>, String>> {
     let d = &t.kinds[l.letters[k].kind].def;
-    if t.kinds[l.letters[k].kind].name == "Integer" && number(cx, v)?.is_some_and(|x| (x - x.round()).abs() > 1e-9 * x.abs().max(1.0)) {
-        return Ok(Err(format!("The {} would be no whole number, and there is no such thing", l.letters[k].key)));
+    if t.kinds[l.letters[k].kind].name == "Integer" && match v.as_rat() { Some(r) => !r.is_int(), None => number(cx, v)?.is_some_and(|x| (x - x.round()).abs() > 1e-9 * x.abs().max(1.0)) } {
+        return Ok(Err(format!("The {} would be {v}, and it can only be a whole number", l.letters[k].key)));
     }
     let Some(low) = unit::exact(d.least).and_then(|x| Some(unit::unit(d.unit)?.base(x))) else { return Ok(Ok(None)) };
     let p = call("GreaterEqual", vec![v.clone(), low]);

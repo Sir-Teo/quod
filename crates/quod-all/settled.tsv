@@ -1,1 +1,8 @@
 # word	area taken	area left	reason
+length	mechanics	strings	the length of a thing is a measure; a text stands in quotes
+length	figures	strings	the length of a thing is a measure; a text stands in quotes
+length	lists	strings	what has commas in it is a list; a text stands in quotes
+longest	lists	strings	what has commas in it is a list; a text stands in quotes
+words	strings	lists	how many words are in war and peace asks about a text, and not about a list of two things
+backwards	strings	lists	how do you spell hello backwards asks for the word turned round
+formula	figures	mechanics	a figure or a solid is named, and its formulas are there

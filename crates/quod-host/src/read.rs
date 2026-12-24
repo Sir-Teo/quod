@@ -98,7 +98,14 @@ pub struct Reader {
     spoken: OnceLock<HashSet<String>>,
     settled: Vec<Settled>,
 }
-const FRAMES: &[&str] = &["how do you find", "how do you calculate", "how do you work out", "how do i find", "how do i calculate", "how do i work out", "how to find", "how to calculate", "how to work out", "what is", "what's", "whats", "what are", "how much is", "find", "calculate", "compute", "work out", "please", "show me", "show", "tell me", "give me", "i have", "was ist", "wie groß ist", "berechne"];
+const FRAMES: &[&str] = &["what is", "what's", "whats", "what are", "how much is", "find", "calculate", "compute", "work out", "please", "show me", "show", "tell me", "give me", "i have", "was ist", "wie groß ist", "berechne"];
+/// These too, if no phrase begins with them: "how to calculate braking distance" asks for the formula.
+const HOW: &[&str] = &["how do you find", "how do you calculate", "how do you work out", "how do i find", "how do i calculate", "how do i work out", "how to find", "how to calculate", "how to work out"];
+fn after_how(raw: &str) -> Option<&str> {
+    let tok = tokens(raw);
+    let n = HOW.iter().map(|f| f.split(' ').collect::<Vec<_>>()).find(|f| tok.len() > f.len() && f.iter().zip(&tok).all(|(a, b)| *a == b.0))?.len();
+    Some(&raw[tok[n].1..])
+}
 const SMALL: &[&str] = &["the", "a", "an", "der", "die", "das"];
 /// Between the numbers of a formula question.
 const LINKS: &[&str] = &["of", "with", "at", "is", "and", "for", "has", "having", "that", "=", ",", "in", "to", "by", "when", "if", "its", "from", "on", "are", "whose", "it", "each"];
@@ -518,8 +525,12 @@ impl Reader {
     }
     /// The readings that are left when everything has been compared, in an order that depends on nothing but them.
     pub fn read(&self, raw: &str) -> Heard {
-        let t = self.text(raw);
+        let mut t = self.text(raw);
         let mut v = self.all(&t);
+        if let Some(rest) = after_how(raw).filter(|_| v.is_empty()) {
+            t = self.text(rest);
+            v = self.all(&t);
+        }
         if v.is_empty() {
             v.extend(self.code(raw));
         }
@@ -625,7 +636,7 @@ impl Reader {
             Part::Lit(alts) => {
                 // "in both 1, 2, 3 and 2, 3, 4": after a list a comma is its own and does not stand for "and", unless the
                 // list has ended with its bracket
-                let list = |h: usize| self.table.kind("List").is_ok_and(|l| self.table.kinds[form.params[h].kind].is.contains(&l));
+                let list = |h: usize| self.table.kind("List").is_ok_and(|l| self.table.kinds[form.holes()[h].1].is.contains(&l));
                 let own = || t.tok[i].0 == "," && !t.tok[i - 1].0.ends_with(['}', ']', ')']) && matches!(p.parts[k - 1], Part::Hole(h) if list(h));
                 for a in alts.iter().filter(|a| i + a.len() <= j && (k == 0 || !own()) && a.iter().enumerate().all(|(d, w)| t.ids[i + d] == Some(*w))) {
                     self.fit(t, p, k + 1, i + a.len(), j, depth, args, words | bits(i, i + a.len()), out);
@@ -991,7 +1002,7 @@ impl Reader {
     }
     /// The one place of a phrase that did not get what it needs, as a sentence.
     pub fn misfit(&self, raw: &str) -> Option<String> {
-        let t = self.text(raw);
+        let t = self.text(after_how(raw).unwrap_or(raw));
         t.loose.set(true);
         let n = t.tok.len();
         let places = |e: &Expr| { let mut v = vec![]; e.visit(&mut |x| { v.extend(x.args_of("Expected").map(<[Expr]>::to_vec)); true }); v };
@@ -1010,7 +1021,7 @@ impl Reader {
     pub fn declined(&self, raw: &str) -> (Vec<String>, Vec<&'static str>) {
         let tok = tokens(raw);
         let spoken = self.spoken.get_or_init(|| self.laws.iter().flat_map(|r| r.1.iter().cloned().chain(self.labels(r.0).into_iter().map(|l| l.0))).flatten().collect());
-        let known = |w: &str| self.words.contains_key(w) || SMALL.contains(&w) || LINKS.contains(&w) || THINGS.contains(&w) || spoken.contains(w) || w.starts_with(|c: char| c.is_ascii_digit() || c == '-' || c == '=') || unit::unit(w).is_some() || FRAMES.iter().any(|f| f.split(' ').any(|x| x == w)) || self.table.kinds.iter().any(|k| k.is_named(w));
+        let known = |w: &str| self.words.contains_key(w) || SMALL.contains(&w) || LINKS.contains(&w) || THINGS.contains(&w) || spoken.contains(w) || w.starts_with(|c: char| c.is_ascii_digit() || c == '-' || c == '=') || unit::unit(w).is_some() || FRAMES.iter().chain(HOW).any(|f| f.split(' ').any(|x| x == w)) || self.table.kinds.iter().any(|k| k.is_named(w));
         let odd = tok.iter().filter(|t| !known(&t.0)).map(|t| raw[t.1..t.2].to_string()).collect();
         let mut near: HashMap<usize, usize> = HashMap::new();
         let words = || tok.iter().filter_map(|t| self.words.get(&t.0)).copied();
