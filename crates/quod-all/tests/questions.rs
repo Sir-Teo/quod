@@ -77,6 +77,21 @@ fn a_formula_that_does_not_reach_is_not_called_undefined() {
     assert!(ask("Sum[Sin[k x],{k,1,n}]/.{x->0,n->4}").err().unwrap().contains("does not cover this case"));
     assert!(ask("1/0").unwrap().shown().starts_with("Undefined"));
 }
+/// The name of a slider is often a word of the question. The words of a sentence are no product because of that.
+#[test]
+fn a_name_does_not_make_a_product_of_a_sentence() {
+    for (set, q, want) in [
+        ("side = 4", "area of a square with side side", "16"), ("seconds = 0", "1 week in seconds", "604800"), ("long = 5", "how long does 240 km at 90 km/h take", "2 hours 40 minutes"),
+        ("year = 2027", "chinese new year 2027", "6 February 2027"), ("rent = 900", "20% of rent", "180"), ("rent = 900", "2 rent + 5", "1805"), ("speed = 110", "how fast is speed", "!"),
+    ] {
+        let mut k = quod_all::shared().kernel();
+        quod_all::reply(&mut k, set, &Context::default()).unwrap();
+        match quod_all::reply(&mut k, q, &Context::default()) {
+            Ok(r) => assert!(r.reply.shown().contains(want), "{set}; {q}: {}", r.reply.shown()),
+            Err(m) => assert!(want == "!", "{set}; {q}: {m}"),
+        }
+    }
+}
 /// Bare words, abbreviations and halves of sentences get no confident answer to something that nobody asked.
 #[test]
 fn a_bare_word_is_no_formula() {

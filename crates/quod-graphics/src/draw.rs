@@ -8,6 +8,7 @@ use crate::plot::{equalize, parametric, plot, pretty, Want};
 use crate::prog::{constant, Ext, Prog};
 use crate::scene::*;
 use quod_expr::{Expr, Node};
+use quod_num::Int;
 use std::f64::consts::PI;
 
 /// How the picture will be shown, and overrides from an interactive view.
@@ -118,9 +119,30 @@ fn values(e: &Expr) -> Result<Expr, String> {
         if let Some(l) = table(e, left)? { return l.iter().map(|x| go(x, left)).collect::<Result<_, _>>().map(Expr::list) }
         // What is missing leaves a gap
         if e.head_name() == Some("Missing") || e.is_sym("Null") || e.is_sym("Indeterminate") { return Ok(Expr::real(f64::NAN)) }
-        match e.args_of("List") { Some(a) => Ok(Expr::list(a.iter().map(|x| go(x, left)).collect::<Result<_, _>>()?)), None => constant(e).map(Expr::real) }
+        match e.args_of("List") { Some(a) => Ok(Expr::list(a.iter().map(|x| go(x, left)).collect::<Result<_, _>>()?)), None => whole(e).map(|n| n.to_f64()).map_or_else(|| constant(e), Ok).map(Expr::real) }
     }
     go(e, &mut (4 * MOST))
+}
+/// A whole number worked out exactly: in machine numbers `Mod[Binomial[60, 30], 2]` is noise.
+fn whole(e: &Expr) -> Option<Int> {
+    if let Some(n) = e.as_int() { return Some(n.clone()) }
+    let a: Vec<Int> = e.args().iter().map(whole).collect::<Option<_>>()?;
+    let small = |n: &Int, most: i64| n.to_i64().filter(|n| (0..=most).contains(n));
+    let fold = |unit: i64, f: fn(&Int, &Int) -> Int| a.iter().fold(Int::from(unit), |s, x| f(&s, x));
+    let v = match (e.head_name()?, &a[..]) {
+        ("Plus", _) => fold(0, |s, x| s + x),
+        ("Times", _) => fold(1, |s, x| s * x),
+        ("Power", [x, k]) => { let k = small(k, 4000)?; if x.bits() as i64 * k > 40_000 { return None } x.pow(k as u64) }
+        ("Mod", [x, m]) if !m.is_zero() => x.div_floor(m).1,
+        ("Binomial", [n, k]) => {
+            let (n, k) = (small(n, 4000)?, small(k, 4000)?);
+            if k > n { return Some(Int::from(0)) }
+            (1..=k.min(n - k)).fold(Int::from(1), |s, j| (&s * &Int::from(n + 1 - j)).divrem(&Int::from(j)).0)
+        }
+        ("Factorial", [n]) => Int::factorial(small(n, 1000)? as u64),
+        _ => return None,
+    };
+    (v.bits() <= 80_000).then_some(v)
 }
 /// The entries of a `Table` or `Range`, not yet evaluated. `left` limits how many are made in all.
 fn table(e: &Expr, left: &mut usize) -> Result<Option<Vec<Expr>>, String> {

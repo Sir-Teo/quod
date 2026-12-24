@@ -116,9 +116,21 @@ fn program(k: &Kernel, src: &str) -> Option<Result<Expr, String>> {
             };
             Some(value.map(|v| Expr::call("Set", vec![Expr::sym(n), v])))
         }
-        _ if valued(src) => quod_expr::parse(src).ok().map(Ok),
+        _ if valued(src) && !sentence(k, src) => quod_expr::parse(src).ok().map(Ok),
         _ => None,
     }
+}
+/// "area of a square with side side" is a sentence although `side` has a value: two words stand side by side, and not both
+/// of them are known. As a product of its words it would be nonsense with the best mark.
+fn sentence(k: &Kernel, src: &str) -> bool {
+    let word = |w: &str| w.chars().count() > 1 && w.chars().all(char::is_alphabetic);
+    let known = |w: &str| k.valued(Sym::new(w)) || k.knows(Sym::new(w));
+    let w: Vec<&str> = src.split_whitespace().map(|w| w.trim_end_matches(['?', '.', ','])).collect();
+    !src.contains(['[', '"']) && w.windows(2).any(|p| {
+        let [a, b] = [p[0], p[1]];
+        let part = |w: &str| word(w) || w.starts_with(|c: char| c.is_ascii_digit());
+        part(a) && part(b) && [a, b].iter().any(|w| word(w) && !known(w))
+    })
 }
 /// The decimal of an answer that is there already may cost a second or two, and no more: a product of thousands of sines is so
 /// close to 0 that finding its first digit takes minutes.

@@ -94,8 +94,9 @@ pub fn ambiguous(t: &str, cx: &Context, brain: &mut dyn Brain) -> Reply {
             f
         }));
     }
-    // A town or a letter on its own
-    if lo.len() > 3 && lo.chars().all(|c| c.is_alphabetic() || c == ' ') && !known(&lo) {
+    // A town or a letter on its own. Whether it is a town comes first: the question for its population would look through all towns
+    // for one that sounds like it, for every word that is just being typed
+    if lo.len() > 3 && lo.chars().all(|c| c.is_alphabetic() || c == ' ') && !known(&lo) && matches!(quod_facts::position(t), Ok(Some(_))) {
         if let Some(Ok(f)) = adapt::facts(&format!("population of {t}")).filter(|_| !matches!(adapt::facts(t), Some(Ok(_)))) {
             if f.reading.text.contains("city") {
                 return Some(Ok(f.as_usual("A town on its own is read as the question for its population").ask_next([format!("distance from {t} to Tokyo")])));

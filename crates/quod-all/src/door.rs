@@ -202,14 +202,17 @@ fn first(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Asked,
     if leads[0] == "elements" && old.page.problem.is_some() && matches!(*text.trim().as_bytes(), [a, b] if a.is_ascii_uppercase() == b.is_ascii_uppercase()) {
         return (old, By::Before);
     }
+    // "y = Indeterminate" says less than a reason why there is no tangent
+    let nothing = old.page.answer.as_ref().is_some_and(|a| a.lines.iter().any(|l| l.text.contains("Indeterminate")));
+    if old.page.problem.is_none() && !nothing {
+        return (old, By::Before);
+    }
     let mine = show(s, &p);
     // The reason that says more is shown, if both have none but a reason.
     let says = |p: &Page| p.problem.as_ref().map_or(String::new(), |p| p.message.clone());
     let vague = |m: &str| m.starts_with("This cannot be computed yet") || m.ends_with("fits these values");
     let general = |m: &str| m.starts_with("This was not understood") || m.starts_with("The word") || vague(m);
-    // "y = Indeterminate" says less than a reason why there is no tangent
-    let nothing = old.page.answer.as_ref().is_some_and(|a| a.lines.iter().any(|l| l.text.contains("Indeterminate")));
-    if old.page.problem.is_none() && !nothing || vague(&says(&mine)) && !general(&says(&old.page)) { (old, By::Before) } else { (Asked::done(mine), By::Areas) }
+    if vague(&says(&mine)) && !general(&says(&old.page)) { (old, By::Before) } else { (Asked::done(mine), By::Areas) }
 }
 /// Did the areas answer this, with more than the question itself?
 fn answered(p: &page::Page) -> bool {
@@ -271,7 +274,9 @@ fn respelt(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> Optio
 }
 /// Questions about the same thing that have an answer.
 fn close(s: &System, text: &str) -> Vec<Link> {
-    quod_ask::close(text, s.reader.examples().chain(quod_ask::EXAMPLES.iter().copied())).into_iter().take(3).map(|q| Link::new(q, q)).collect()
+    // Where no word is known, no question is about the same thing, and the areas need not be asked for theirs
+    let known = text.split(|c: char| !c.is_alphanumeric()).any(|w| !w.is_empty() && s.reader.knows(&w.to_lowercase()));
+    quod_ask::close(text, s.reader.examples().take(if known { usize::MAX } else { 0 }).chain(quod_ask::EXAMPLES.iter().copied())).into_iter().take(3).map(|q| Link::new(q, q)).collect()
 }
 /// Under a refusal: what is missing if that is known, what a misspelt name may have been, and questions about the same thing
 /// that have an answer. Nothing is better than something beside the point.

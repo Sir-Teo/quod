@@ -249,7 +249,7 @@ pub fn turned(t: &str) -> Option<(String, Option<String>)> {
     if t.len() > 300 || t.contains(['\n', '"']) {
         return None;
     }
-    comma(t).or_else(|| powers(t)).or_else(|| grouped(t)).or_else(|| slipped(t)).or_else(|| increased(t)).or_else(|| people_unit(t)).or_else(|| given(t)).or_else(|| shaped_first(t))
+    comma(t).or_else(|| powers(t)).or_else(|| grouped(t)).or_else(|| slipped(t)).or_else(|| increased(t)).or_else(|| money(t)).or_else(|| people_unit(t)).or_else(|| given(t)).or_else(|| shaped_first(t))
 }
 /// "1500 sq ft in m2" and "2 h 50": a unit with its power behind it, and minutes behind hours.
 fn powers(t: &str) -> Option<(String, Option<String>)> {
@@ -270,6 +270,36 @@ fn powers(t: &str) -> Option<(String, Option<String>)> {
         x.to_string()
     }).collect();
     found.then(|| (v.join(" "), None))
+}
+/// "45 dollars plus 11 dollars" and "3 times $4.50" as they are typed into a calculator: amounts in one currency, numbers and
+/// signs, and nothing else.
+fn money(t: &str) -> Option<(String, Option<String>)> {
+    let (mut sign, mut said) = ("", false);
+    let mut out: Vec<String> = vec![];
+    let low = t.to_lowercase().replace(" divided by ", " / ").replace(" multiplied by ", " * ");
+    for x in low.split(' ').filter(|x| !x.is_empty()) {
+        let own = match x { "dollar" | "dollars" | "bucks" => "$", "euro" | "euros" => "€", _ => x.get(..x.chars().next()?.len_utf8()).filter(|c| matches!(*c, "$" | "€" | "£")).unwrap_or("") };
+        if !own.is_empty() && !std::mem::replace(&mut sign, own).trim_start_matches(own).is_empty() {
+            return None;
+        }
+        match x {
+            "plus" | "minus" | "times" => {
+                said = true;
+                out.push(match x { "plus" => "+", "minus" => "-", _ => "*" }.into());
+            }
+            "+" | "-" | "*" | "/" => out.push(x.into()),
+            _ if x.strip_prefix(own).is_some_and(number) => out.push(x.into()),
+            _ if !own.is_empty() && out.last().is_some_and(|n| number(n)) => {
+                said = true;
+                let n = out.pop()?;
+                out.push(format!("{own}{n}"));
+            }
+            _ => return None,
+        }
+    }
+    // Signs and amounts take turns
+    let turns = out.len() > 2 && out.len() % 2 == 1 && out.iter().enumerate().all(|(k, x)| (k % 2 == 1) == matches!(x.as_str(), "+" | "-" | "*" | "/"));
+    (said && !sign.is_empty() && turns).then(|| (out.join(" "), None))
 }
 /// Is it written by the rules? LCD and DIM are something else.
 fn roman(t: &str) -> bool {
@@ -508,9 +538,9 @@ fn given(t0: &str) -> Option<(String, Option<String>)> {
 
 /// Other wordings of the question, the nearest first.
 pub fn others(t: &str) -> Vec<String> {
-    // Whether a coin is fair is no other wording of how likely its flips are, who shares with whom hangs on the order, and what something
-    // means is no mean
-    if t.len() > 300 || t.ends_with(" mean") && has_word(t, &["does", "do", "did"]) || has_word(t, &["split", "share", "shared", "divide", "divided"]) && has_word(t, &["between", "among"]) || t.contains('\n') || has_word(t, &["fair", "biased", "loaded"]) && has_word(t, &["is", "was"]) {
+    // Whether a coin is fair is no other wording of how likely its flips are, who shares with whom hangs on the order, as does what is
+    // drawn from what in a lottery, no dice are none in any order, and what something means is no mean
+    if t.len() > 300 || has_word(t, &["lottery", "lotto"]) || has_word(t, &["dice"]) && has_word(t, &["0", "no", "zero"]) || t.ends_with(" mean") && has_word(t, &["does", "do", "did"]) || has_word(t, &["split", "share", "shared", "divide", "divided"]) && has_word(t, &["between", "among"]) || t.contains('\n') || has_word(t, &["fair", "biased", "loaded"]) && has_word(t, &["is", "was"]) {
         return vec![];
     }
     let mut out: Vec<String> = vec![];
@@ -595,13 +625,13 @@ mod tests {
     fn meant_otherwise() {
         for (a, b) in [
             ("80 kg + 10%", "80 kg * 1.1"), ("80 kg minus 5%", "80 kg * 0.95"), ("60 km in 45 min", "60 km / 45 min in km/h"), ("2 ft * 3 ft", "2 ft * 3 ft in ft^2"), ("50 mph * 30 min", "50 mph * 30 min in mi"), ("2 kW * 3 h", "2 kW * 3 h in kWh"),
-            ("F=ma m=5 a=2", "solve F = (5)*(2) for F"), ("c1v1 = c2v2 c1 = 2 v1 = 50 c2 = 0.5", "solve (2)*(50) = (0.5)*v2 for v2"), ("V = IR, I = 2, R = 5", "solve V = (2)*(5) for V"), ("quadratic formula a=1 b=-5 c=6", "solve (1)x^2 + (-5)x + (6) = 0"),
+            ("F=ma m=5 a=2", "solve F = (5)*(2) for F"), ("c1v1 = c2v2 c1 = 2 v1 = 50 c2 = 0.5", "solve (2)*(50) = (0.5)*v2 for v2"), ("V = IR, I = 2, R = 5", "solve V = (2)*(5) for V"), ("45 dollars plus 11 dollars", "$45 + $11"), ("3 times $4.50", "3 * $4.50"), ("5 euros + 3 euros", "€5 + €3"), ("100 dollars divided by 4", "$100 / 4"), ("quadratic formula a=1 b=-5 c=6", "solve (1)x^2 + (-5)x + (6) = 0"),
             ("sort 1.5, 1,25, 1.05", "sort 1.5, 1, 25, 1.05"), ("mean of 1,5, 2,5", "mean of 1, 5, 2, 5"), ("mean of 1,5; 2,5", "mean of 1.5; 2.5"), ("1500 sq ft in m2", "1500 sq ft in m^2"), ("add 2 h 50 to 9:20", "add 2 h 50 min to 9:20"),
             ("largest number in 1,234, 999, 12", "largest number in 1234, 999, 12"), ("9:15 - 17:45", "9:15 to 17:45"), ("3,5 km in miles", "3.5 km in miles"), ("2,5% of 80", "2.5% of 80"), ("count words: the cat sat", "how many words are in \"the cat sat\""), ("count words in this text: one two", "how many words are in \"one two\""), ("what is IC in roman numerals", "IC as a number"), ("what is MCMXC", "MCMXC as a number"), ("absolute value of 3 + 4i", "modulus of 3 + 4i"), ("min 4, -2, 0", "minimum of 4, -2, 0"), ("0.35 in simplest form", "0.35 as a fraction"), ("number line x > 3", "solve x > 3"), ("2 GB 50 Mbps", "download time for 2 GB at 50 Mbps"), ("show -1 <= x < 4 on a number line", "solve -1 <= x < 4"),
         ] {
             assert_eq!(turned(a).map(|x| x.0).as_deref(), Some(b), "{a}");
         }
-        for a in ["LCD", "what is DIM", "IIII", "1,234 m in km", "mean of 1,2 and 3", "2024 in roman numerals", "count to ten", "100 + 10%", "17:15 - 8:45", "mean of 1,2,3", "1, 200, 3", "60 km in miles", "2 ft * 3 ft in m^2", "x = 3", "a = 1, b = 2", "x + y = 10, x - y = 2", "x + y = 10 x - y = 2", "absolute value of -3", "5 kg * 3 m/s^2", "100 m / 9.58 s", "12 ft", "y = m x + b"] {
+        for a in ["5 dollars plus 3 euros", "100 dollars in euros", "45 dollars", "LCD", "what is DIM", "IIII", "1,234 m in km", "mean of 1,2 and 3", "2024 in roman numerals", "count to ten", "100 + 10%", "17:15 - 8:45", "mean of 1,2,3", "1, 200, 3", "60 km in miles", "2 ft * 3 ft in m^2", "x = 3", "a = 1, b = 2", "x + y = 10, x - y = 2", "x + y = 10 x - y = 2", "absolute value of -3", "5 kg * 3 m/s^2", "100 m / 9.58 s", "12 ft", "y = m x + b"] {
             assert_eq!(turned(a), None, "{a}");
         }
     }

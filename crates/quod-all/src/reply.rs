@@ -59,8 +59,17 @@ pub fn reply(k: &mut Kernel, src: &str, cx: &Context) -> Result<Told, String> {
         Err(m) if src.contains('[') => return Err(m),
         Err(m) => {
             let read = bridge::reads(src);
-            let page = door::open(shared(), src, cx, k).0.finish(k);
-            return told(page).map_err(|said| said.filter(|_| !read).unwrap_or(m));
+            let said = match told(door::open(shared(), src, cx, k).0.finish(k)) {
+                Ok(t) => return Ok(t),
+                Err(said) => said,
+            };
+            // What the sentence says by itself goes first: "1 week in seconds" asks for seconds, whatever has that name here
+            for s in names::sentences(k, src) {
+                if let Ok(t) = told(door::open(shared(), &s, cx, k).0.finish(k)) {
+                    return Ok(t);
+                }
+            }
+            return Err(said.filter(|_| !read).unwrap_or(m));
         }
     };
     // The graph of a plain Plot goes with its points, further below

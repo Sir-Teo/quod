@@ -439,6 +439,10 @@ fn dice(q: &mut Q) -> Out {
             }
         }
     }
+    if q.has(&["0 dice", "zero dice", "no dice"]) {
+        q.mark(0, q.len());
+        return Some(Err("Without a die nothing can be rolled".into()));
+    }
     let expected = q.takes(&["expected value", "expected total", "expected sum", "average", "mean", "expected"]);
     if let Some(s) = q.before(&["sided dice", "sided die", "sided", "sides", "sided fair dice", "sided fair die"]) {
         sides = s.to_i64();
@@ -835,7 +839,7 @@ fn cards(q: &mut Q) -> Out {
     let back = q.takes(&["with replacement", "replacing", "with replacing"]);
     q.takes(&["without replacement", "without replacing"]);
     // The size of the deck is not the number drawn
-    q.takes(&["deck of 52 playing cards", "pack of 52 playing cards", "deck of 52 cards", "pack of 52 cards", "52 card deck", "52 cards deck", "deck of 52", "pack of 52", "52 playing cards"]);
+    q.takes(&["from 52 cards", "out of 52 cards", "deck of 52 playing cards", "pack of 52 playing cards", "deck of 52 cards", "pack of 52 cards", "52 card deck", "52 cards deck", "deck of 52", "pack of 52", "52 playing cards"]);
     let mut n = plain_count(q, &["cards", "draws", "card hand", "card poker hand", "random cards"]);
     q.takes(&["in a row", "consecutively", "in succession", "back to back"]);
     if q.has(&["both"]) {
@@ -1257,10 +1261,15 @@ fn repeat(q: &mut Q) -> Out {
     Some(binomial_answer("Repeated tries", format!("{} success(es) in {} with a {} chance each time", w.say(), count(n, "try").replace("trys", "tries"), pct(&p)).replace("success(es)", if w == Want::Exactly(1) || w == Want::AtLeast(1) { "success" } else { "successes" }), n, &p, &w, "successes").map(|a| a.assume("every try has the same chance and none affects another")))
 }
 fn bayes(q: &mut Q) -> Out {
-    let prev = q.after(&["prevalence", "base rate", "prior", "incidence"]).or_else(|| q.before(&["prevalence", "base rate", "prior", "of people have it", "of people have", "of the population has", "of the population have", "incidence"]));
-    let sens = q.after(&["sensitivity", "true positive rate"]).or_else(|| q.before(&["sensitivity", "sensitive", "true positive rate"]));
-    let spec = q.after(&["specificity", "true negative rate"]).or_else(|| q.before(&["specificity", "specific", "true negative rate"])).or_else(|| q.after(&["false positive rate", "false positives"]).or_else(|| q.before(&["false positive rate", "false positives"])).map(|f| r(1) - f));
-    let acc = q.after(&["accuracy"]).or_else(|| q.before(&["accurate", "accuracy"]));
+    // "1% prevalence 90% sensitivity": where no number stands behind the last of the words, each belongs to the word after it
+    let names = ["prevalence", "base rate", "prior", "incidence", "sensitivity", "true positive rate", "specificity", "true negative rate", "false positive rate", "false positives", "accuracy"];
+    let last = names.iter().filter_map(|n| (0..q.len()).rev().find(|&i| q.at(i, n) > 0)).max();
+    let front = last.is_some_and(|i| q.nums().iter().all(|&n| n < i));
+    let get = |q: &mut Q, behind: &[&str], before: &[&str]| if front { q.before(before).or_else(|| q.after(behind)) } else { q.after(behind).or_else(|| q.before(before)) };
+    let prev = get(q, &["prevalence", "base rate", "prior", "incidence"], &["prevalence", "base rate", "prior", "of people have it", "of people have", "of the population has", "of the population have", "incidence"]);
+    let sens = get(q, &["sensitivity", "true positive rate"], &["sensitivity", "sensitive", "true positive rate"]);
+    let spec = get(q, &["specificity", "true negative rate"], &["specificity", "specific", "true negative rate"]).or_else(|| get(q, &["false positive rate", "false positives"], &["false positive rate", "false positives"]).map(|f| r(1) - f));
+    let acc = get(q, &["accuracy"], &["accurate", "accuracy"]);
     let (sens, spec) = (sens.or_else(|| acc.clone()), spec.or_else(|| acc.clone()));
     if prev.is_none() || (sens.is_none() && spec.is_none()) {
         return None;
@@ -1323,12 +1332,17 @@ fn lottery(q: &mut Q) -> Out {
     }
     let n = q.nums();
     let v: Vec<i64> = n.iter().filter_map(|&i| int(q, i)).collect();
+    let drawn = n.len() == 2 && (n[0]..n[1]).any(|i| matches!(q.raw(i), "from" | "of"));
     q.allow(CHANCE);
     q.allow(&["lottery", "lotto", "jackpot", "winning", "win", "pick", "picking", "numbers", "number", "from", "out", "of", "ticket", "one", "matching", "match", "all", "balls", "/", "a", "draw", "drawn", "choose", "single"]);
     let (Some(a), Some(b), 2) = (v.first(), v.get(1), n.len()) else {
         q.mark(0, q.len());
         return Some(Err("Lottery rules differ and change, so tell me how many numbers are drawn from how many, for example lottery 6 from 49".into()));
     };
+    if a > b && drawn {
+        q.mark(0, q.len());
+        return Some(Err(format!("No more than {b} numbers can be drawn from {b}")));
+    }
     n.iter().for_each(|&i| q.mark(i, 1));
     let (k, m) = (*a.min(b), *a.max(b));
     if !(1..=1000).contains(&k) || m > 1_000_000 {

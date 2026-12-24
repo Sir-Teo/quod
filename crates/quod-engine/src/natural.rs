@@ -254,7 +254,9 @@ fn percents(t: &str) -> Result<String, String> {
             continue;
         }
         if b.starts_with(|c: char| c.is_alphanumeric() || c == '(') {
-            return Err("Write 5 mod 3 for a remainder, or 5% of 3 for a percentage".into());
+            // "sea water 3.5% salt" is a share of something, and no remainder
+            let word = b.chars().take_while(|c| c.is_alphabetic()).count() > 1;
+            return Err(if word { "It is not clear what this is a percentage of. 5% of 80 and 80 plus 5% are understood" } else { "Write 5 mod 3 for a remainder, or 5% of 3 for a percentage" }.into());
         }
         let head = a[..st].trim_end();
         if head.ends_with(|c: char| c.is_alphanumeric() || matches!(c, '^' | '_' | ')')) {
@@ -674,7 +676,9 @@ fn quantity(t: &str) -> Option<Res> {
     // 10 m / 2 s and 20 m/s are speeds. As algebra the first would be 5 m s, which nobody means who writes it so
     let measured = (c.iter().any(capital) || t.contains(" / ") || (0..c.len()).any(compound)) && (0..c.len()).filter(|&k| c[k].is_alphabetic()).all(spaced);
     if !target && !measured && !letters(t).any(|w| w.chars().count() > 1) {
-        return None;
+        // 3 m + 5 s with a space before each letter: nobody adds a length and a time, and nobody writes algebra so
+        let sums = c.windows(3).any(|w| w[0] == ' ' && matches!(w[1], '+' | '-') && w[2] == ' ') && (0..c.len()).filter(|&k| c[k].is_alphabetic()).all(spaced);
+        return crate::units::calculate(t).filter(|_| sums).and_then(|r| r.err()).map(Err);
     }
     Some(crate::units::calculate(t)?.map(Request::Quantity))
 }
@@ -708,7 +712,7 @@ pub fn coded(src: &str) -> bool {
             return true;
         }
     }
-    src.contains('[') && !src.contains(' ') && !src.starts_with('[') || src.char_indices().any(|(k, c)| c == '[' && src[..k].ends_with(|p: char| p.is_alphanumeric() || p == ']' || p == '\''))
+    src.contains('[') && !src.contains(' ') && !src.starts_with('[') || src.contains("}[[") || src.char_indices().any(|(k, c)| c == '[' && src[..k].ends_with(|p: char| p.is_alphanumeric() || p == ']' || p == '\''))
         // total$ and Out$3 are names, $5 is money
         || src.char_indices().any(|(k, c)| c == '$' && src[..k].ends_with(char::is_alphanumeric) && !src[..k].ends_with(|c: char| c.is_ascii_digit()))
         || (recall(src) || [":=", "/.", "//", "->", "&&", "@", "&"].iter().any(|p| src.contains(p) && !(*p == "/." && src.contains("/.5")))) && !src.to_lowercase().contains("lim")
