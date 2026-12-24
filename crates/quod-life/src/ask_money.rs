@@ -1,11 +1,11 @@
 //! Loans, savings, interest, inflation, pay.
 use crate::finance::*;
-use crate::num::{count, eq, fr, group, money, near, pct, r, round_to, show, Num};
+use crate::num::{count, eq, fr, money, near, pct, r, round_to, show, Num};
 use crate::text::Q;
 use crate::{Intent, LifeAnswer, Out, Value};
 use quod_num::Rat;
 
-pub(crate) const INTENTS: &[Intent] = &[wage, simple_interest, apy, cagr, roi, doubling, inflation, goal, afford, loan, present_value, grow];
+pub(crate) const INTENTS: &[Intent] = &[simple_interest, apy, cagr, roi, doubling, inflation, goal, afford, loan, present_value, grow];
 const ROUNDED: &str = "Worked out in exact fractions and rounded to the cent only where the notes say so";
 
 fn ans(title: &str, read: impl Into<String>) -> LifeAnswer {
@@ -686,51 +686,4 @@ fn inflation(q: &mut Q) -> Out {
         };
         Ok(a.assume("prices rise by the same percentage every year"))
     })())
-}
-fn wage(q: &mut Q) -> Out {
-    const HOUR: &[&str] = &["an hour", "per hour", "/ hour", "/ hr", "hourly", "/ h", "per hr", "a hour", "hour"];
-    const YEAR: &[&str] = &["a year", "per year", "yearly", "annually", "annual", "/ year", "/ yr", "per annum", "salary", "year"];
-    if !q.has(&["salary", "wage", "hourly", "annual", "annually", "yearly", "a year", "per year", "per hour", "an hour"]) || q.nums().iter().any(|&i| q.t[i].pct) {
-        return None;
-    }
-    let cur = q.cur;
-    let hours = q.before(&["hours a week", "hours per week", "hours / week", "hour week", "hours weekly", "hour weeks"]);
-    let weeks = q.before(&["weeks a year", "weeks per year", "weeks"]);
-    let n = q.nums();
-    let [i] = n.as_slice() else { return None };
-    let i = *i;
-    let v = q.val(i);
-    let hit = |q: &Q, ws: &[&str]| ws.iter().map(|w| q.at(i + 1, w)).max().unwrap_or(0);
-    let from_hour = hit(q, HOUR);
-    let from_year = hit(q, YEAR);
-    let to_year = from_hour > 0;
-    if from_hour == 0 && from_year == 0 {
-        // "salary of 60000 as an hourly rate"
-        if q.after(&["salary", "annual salary", "yearly salary"]).is_none() || !q.has(&["hourly", "per hour", "an hour"]) {
-            return None;
-        }
-    } else {
-        q.mark(i, 1 + from_hour.max(from_year));
-        if !(if to_year { q.has(YEAR) || q.has(&["annual", "salary", "make", "earn"]) } else { q.has(HOUR) }) {
-            return None;
-        }
-    }
-    q.claim("converting pay");
-    q.allow(&["hourly", "hour", "salary", "wage", "rate", "yearly", "annual", "annually", "year", "per", "make", "earn", "convert", "pay", "into", "full", "time", "making", "equivalent", "and", "/", "working", "income", "job", "a", "before", "taxes"]);
-    let (h, w) = (hours.clone().unwrap_or_else(|| r(40)), weeks.clone().unwrap_or_else(|| r(52)));
-    let t = &h * &w;
-    if t <= r(0) || h > r(168) || w > r(53) {
-        return Some(Err("A week has at most 168 hours, and a year at most 53 weeks".into()));
-    }
-    let x = if to_year { &v * &t } else { &v / &t };
-    let mut a = ans("Pay", format!("{} {} for {} hours a week, {} weeks a year", money(&v, cur), if to_year { "an hour" } else { "a year" }, show(&h), show(&w))).cash(&x, cur).unit(if to_year { "a year" } else { "an hour" });
-    a = a.step("Hours in a year", format!("{} × {} = {}", show(&h), show(&w), group(&show(&t)))).step(if to_year { "Multiply" } else { "Divide" }, format!("{} {} {} {}", show(&v), if to_year { "×" } else { "/" }, show(&t), eq(&x)));
-    if to_year {
-        a = a.note(format!("That is {} a month and {} a week, before tax", money(&(&x / r(12)), cur), money(&(&v * &h), cur)));
-    }
-    if hours.is_none() && weeks.is_none() {
-        let t2 = r(1950);
-        a = a.note("Hours were not given, so a full-time year of 40 hours × 52 weeks was used").alt("With 37.5 hours a week", format!("{} {}", money(&(if to_year { &v * &t2 } else { &v / &t2 }), cur), if to_year { "a year" } else { "an hour" }));
-    }
-    Some(Ok(a))
 }
