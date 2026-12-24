@@ -27,7 +27,7 @@ pub fn phase(k: usize, from: f64) -> f64 {
 }
 /// The start of spring, summer, autumn and winter of the north (0 to 3) in a year.
 pub fn season(k: usize, y: i64) -> f64 {
-    reach(&|t| longitude(Body::Sun, t), k as f64 * TURN / 4.0, YEAR, midnight(y, 3, 10) + 0.0 * k as f64)
+    reach(&|t| longitude(Body::Sun, t), k as f64 * TURN / 4.0, YEAR, midnight(y, 3, 10))
 }
 /// How much of the disc is lit, from 0 to 1.
 pub fn lit(b: Body, tt: f64) -> f64 {

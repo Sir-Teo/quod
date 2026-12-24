@@ -1,0 +1,35 @@
+sunrise in Berlin on 24 december 2026	Sunrise["Berlin", DateObject[{2026, 12, 24}]]	The day
+when does the sun rise in Sydney on 1 july 2026	Sunrise["Sydney", DateObject[{2026, 7, 1}]]	The day
+sunset in Berlin on 24 december 2026	Sunset["Berlin", DateObject[{2026, 12, 24}]]	The day
+sunset new york 20 march 2027	Sunset["new york", DateObject[{2027, 3, 20}]]	The day
+when does the sun set in Madrid on 1 july 2026	Sunset["Madrid", DateObject[{2026, 7, 1}]]	The day
+sunrise and sunset in London on 21 june 2026	SunTimes["London", DateObject[{2026, 6, 21}]]	Daylight through the year
+day length in Oslo on 21 december 2026	DayLength["Oslo", DateObject[{2026, 12, 21}]]	Through the year
+how long is the day in Quito on 21 june 2026	DayLength["Quito", DateObject[{2026, 6, 21}]]	Through the year
+night length in Oslo on 21 december 2026	NightLength["Oslo", DateObject[{2026, 12, 21}]]	
+solar noon in Madrid on 1 july 2026	SolarNoon["Madrid", DateObject[{2026, 7, 1}]]	
+twilight in Berlin on 24 december 2026	Twilight["Berlin", DateObject[{2026, 12, 24}]]	
+golden hour in Paris on 1 may 2026	GoldenHour["Paris", DateObject[{2026, 5, 1}]]	
+moon phase on 24 december 2026	MoonPhase[DateObject[{2026, 12, 24}]]	How it looks
+next full moon after 25 december 2026	NextMoonPhase["full moon", DateObject[{2026, 12, 25}]]	
+last new moon before 7 january 2027	LastMoonPhase["new moon", DateObject[{2027, 1, 7}]]	
+full moon january 2027	FullMoonOf[1, 2027]	
+new moon january 2027	NewMoonOf[1, 2027]	
+moonrise in Berlin on 20 december 2026	MoonTimes["Berlin", DateObject[{2026, 12, 20}]]	
+when does spring start in 2027	SeasonStart["spring", 2027]	
+winter solstice 2026	WinterStart[2026]	
+summer solstice 2027	SummerStart[2027]	
+spring equinox 2027	SpringStart[2027]	
+autumn equinox 2027	AutumnStart[2027]	
+equinoxes and solstices 2027	SeasonsOf[2027]	
+longest day of the year 2027	LongestDay[2027]	
+shortest day of the year 2026	ShortestDay[2026]	
+longest and shortest day in Berlin 2026	DayExtremes["Berlin", 2026]	
+perihelion and aphelion 2027	EarthNearSun[2027]	
+when does jupiter rise in berlin on 24 december 2026	PlanetTimes["Jupiter", "berlin", DateObject[{2026, 12, 24}]]	
+eclipses in 2027	EclipsesOf[2027, "any"]	
+last solar eclipse before 24 december 2026	LastEclipse["solar", DateObject[{2026, 12, 24}]]	
+next total solar eclipse after 24 december 2026	NextTotalEclipse["solar", DateObject[{2026, 12, 24}]]	
+next total lunar eclipse after 24 december 2026	NextTotalEclipse["lunar", DateObject[{2026, 12, 24}]]	
+solar eclipse 8 april 2024 in dallas	EclipseAt["dallas", DateObject[{2024, 4, 8}], "solar"]	
+solar eclipses in new york in 2024	EclipsesAt["new york", 2024, "solar"]	

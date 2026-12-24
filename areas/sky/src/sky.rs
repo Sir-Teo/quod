@@ -106,6 +106,21 @@ pub fn day_length(cx: &mut Cx, a: &[Expr]) -> R {
     cx.note(HORIZON);
     done(text(length(today)))
 }
+/// The longest and the shortest day of a place: the one beside the solstice on which the Sun is up longest or least.
+pub fn day_extremes(cx: &mut Cx, a: &[Expr]) -> R {
+    plan(cx, 9_000_000)?;
+    let p = place(cx, &a[0])?;
+    let y = year(cx, &a[1])?;
+    let mut both: Vec<(f64, [i64; 3])> = [1, 3].into_iter().map(|k| {
+        let c = civil(universal(season(k, y)) + p.spot.lon / 360.0, 60);
+        let d = [c[0], c[1], c[2]];
+        (sunlight(p.spot, d), d)
+    }).collect();
+    both.sort_by(|a, b| b.0.total_cmp(&a.0));
+    cx.note(say!("In {name}. The days beside these differ by some seconds only", name = p.name));
+    cx.note(HORIZON);
+    done(Expr::list(vec![rule("longest day", text(length(both[0].0))), rule("on", named(both[0].1)), rule("shortest day", text(length(both[1].0))), rule("on ", named(both[1].1))]))
+}
 /// From the sunset of the day to the next sunrise.
 pub fn night_length(cx: &mut Cx, a: &[Expr]) -> R {
     plan(cx, 6_000_000)?;
