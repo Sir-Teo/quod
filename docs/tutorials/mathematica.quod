@@ -12,7 +12,7 @@ If you know the Wolfram Language, you can type here at once. This page says what
 The same
 
 --- text t2
-Names, brackets, patterns, rules, pure functions, `%` and Shift+Enter:
+Names, brackets, patterns, rules, pure functions, `%` and Shift+Enter. Packages, messages, `Check`, `Enclose` with `Confirm`, and `VerificationTest` as well:
 
 --- code c1
 Integrate[1/(1 + x^3), x]
@@ -33,7 +33,7 @@ f[x_, n_Integer: 2] := x^n
 <|"a" -> 1, "b" -> 2|>["b"]
 
 --- text t3
-**Open** under **File** reads `.nb`, `.wl` and `.m` files and says what it had to leave out.
+A package between `BeginPackage` and `EndPackage` is read with `Needs` or `Get`, and `quod --file` runs a whole script. **Open** under **File** reads `.nb`, `.wl` and `.m` files and says what it had to leave out.
 
 --- heading h3 level=2
 Different: the page is alive
@@ -103,8 +103,10 @@ Quod is young, and Mathematica has had more than thirty years. These things are 
 
 --- text t11
 - `Dynamic` and buttons of your own. Sliders, `Manipulate` and points to pull are all there is
-- partial differential equations and most nonlinear ones
-- `TreeForm`, `FullForm`, `Trace`, `Dataset`, `CellularAutomaton`
+- partial differential equations. Ordinary ones without a formula can be followed with `NDSolve`
+- `TreeForm`, `Trace`, `Dataset`, `Query`, `CellularAutomaton`, `InverseFunction`
+- `FullForm` as a picture of its own: write `ToString[FullForm[a + b^2]]`
+- several kernels at once. `ParallelTable` gives the same answer and is not faster
 - pictures and sound as data, neural networks, finite elements
 - the large store of knowledge online. There are tables for countries, elements, planets and food, and they are part of the program
 - `Import` from the web. Files work at the terminal and need your leave
