@@ -1000,7 +1000,11 @@ impl Reader {
             let given: Vec<_> = e.args().iter().zip(&l.letters).map(|(a, x)| format!("{} {}", x.key, self.echo(a))).collect();
             return format!("{} where {}", f.entry.ask.first().map_or(f.name, |a| a.split('|').next().unwrap_or(a)), given.join(" and "));
         }
-        let Some((f, p)) = form.and_then(|f| f.phrases.first().filter(|_| !matches!(f.does, Does::Relation(_) | Does::System(_))).map(|p| (f, &p.1))) else {
+        // The first phrase that has room for everything that was said: "sunset in Lisbon on 3 May", and not without the day
+        let said: Vec<String> = form.map_or(vec![], |f| e.args()[f.prefix.len()..].iter().zip(&f.params).filter(|(a, p)| p.default.as_ref() != Some(*a)).map(|(_, p)| format!("{{{}}}", p.name)).collect());
+        let room = |p: &str| said.iter().filter(|n| asked(p).0.contains(n.as_str())).count();
+        let fullest = |f: &Form| f.phrases.iter().enumerate().filter(|p| p.1.0 == "en").rev().max_by_key(|p| room(&p.1.1)).map(|p| p.0);
+        let Some((f, p)) = form.filter(|f| !matches!(f.does, Does::Relation(_) | Does::System(_))).and_then(|f| Some((f, &f.phrases[fullest(f)?].1))) else {
             // Sums and products of quantities as they were typed
             let measured = |t: &Expr| matches!(t.head_name(), Some("Quantity" | "Around"));
             if matches!(e.head_name(), Some("Plus" | "Times" | "Power")) && e.any(&mut |t| measured(t)) {

@@ -183,7 +183,9 @@ fn pieces(w: &[String]) -> Vec<String> {
     let mut v: Vec<Vec<String>> = vec![];
     let mut range = false;
     for (k, x) in w.iter().enumerate() {
-        let start = is(x, JOINS) && !(range && is(x, &["to"]));
+        // "30 by 40 cm" is one size
+        let size = is(x, &["by"]) && k > 0 && (digit(&w[k - 1]) || k > 1 && digit(&w[k - 2])) && w.get(k + 1).is_some_and(|x| digit(x));
+        let start = is(x, JOINS) && !(range && is(x, &["to"])) && !size;
         // "from 80 to 92 percent change": behind a value begins something else, if it is no unit of it
         let after = k > 0 && digit(&w[k - 1]) && !w[k - 1].ends_with(',') && !digit(x) && x.chars().all(char::is_alphabetic) && x.len() > 2 && !unit_word(x) && !is(x, &["and", "years", "days", "plus", "minus", "times"]);
         if k == 0 || start || after {
@@ -207,7 +209,9 @@ fn orders(w: &[String]) -> Vec<String> {
             all = all.iter().flat_map(|o| (0..n).filter(|k| !o.contains(k)).map(|k| [&o[..], &[k]].concat()).collect::<Vec<_>>()).collect();
         }
         // What has no joining word is what the question is about, and "to cm" needs something in front of it. "in" at the start would be inches
-        out.extend(all.iter().skip(1).filter(|o| p.iter().all(|x| !x.is_empty()) && !["to ", "in "].iter().any(|w| p[o[0]].starts_with(w))).map(|o| o.iter().map(|k| p[*k].as_str()).collect::<Vec<_>>().join(" ")));
+        out.extend(all.iter().skip(1).filter(|o| p.iter().all(|x| !x.is_empty()) && !["to ", "in "].iter().any(|w| p[o[0]].starts_with(w)))
+            // nor behind a number that had something else behind it
+            .filter(|o| o.windows(2).all(|k| k[1] == k[0] + 1 || !p[k[1]].starts_with("in ") || !p[k[0]].ends_with(|c: char| c.is_ascii_digit()))).map(|o| o.iter().map(|k| p[*k].as_str()).collect::<Vec<_>>().join(" ")));
     }
     // The values stand last: "sort from high to low 4, 8, 1", "volume cone 3 7"
     let value = |x: &String| digit(x) || x.ends_with(',') || x.contains(['(', '[', '{', '"', '=']);

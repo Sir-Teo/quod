@@ -91,6 +91,7 @@ const TRUTHS: &[(&str, char, &str)] = &[
     ("in how many ways can 5 people sit in a row", 'R', "120"),
     ("how many ways to arrange the letters in MISSISSIPPI", 'R', "34650"),
     ("anagrams of banana", 'R', "60"),
+    ("average of 2.3, 1.7 and 3.0 with weights 2, 1, 1", 'R', "93/40"),
     ("how many 4 digit pins", 'R', "10000"),
     ("how many 4 digit numbers", 'R', "9000"),
     ("how many license plates with 3 letters and 3 digits", 'R', "17576000"),

@@ -462,7 +462,9 @@ fn z_score(q: &mut Q) -> Out {
 
 // ---------- averages with weights, grades ----------
 fn weighted(q: &mut Q) -> Out {
-    if !q.takes(&["weighted average", "weighted mean", "weighted avg"]) {
+    // "average of 2 and 3 with weights 1, 4", and not "average of the weights 60, 70"
+    let apart = q.find("weights").is_some_and(|at| { let n = q.nums(); n.iter().any(|&i| i < at) && n.iter().any(|&i| i > at) });
+    if !q.takes(&["weighted average", "weighted mean", "weighted avg"]) && !(apart && q.takes(&["average", "mean", "avg"])) {
         return None;
     }
     q.claim("a weighted average");
