@@ -185,7 +185,9 @@ pub fn angle_range(t: &str) -> Option<Expr> {
     let sign = |after: &str| Expr::str(if after.starts_with('=') { "<=" } else { "<" });
     let name = x.trim_start_matches('=').trim();
     (name.chars().count() == 1 && name.chars().all(char::is_alphabetic) || name == "theta").then_some(())?;
-    Some(Expr::list(vec![angle(lo.trim())?, sign(x), angle(hi.trim_start_matches('=').trim())?, sign(hi)])).filter(|e| ends(e).is_some())
+    // In radians the general reader has the same answer, proved
+    let whole = Expr::list(vec![angle(lo.trim())?, sign(x), angle(hi.trim_start_matches('=').trim())?, sign(hi)]);
+    Some(whole).filter(|e| ends(e).is_some() && !e.contains_sym(quod_expr::Sym::new("Pi")))
 }
 /// The ends of such a range, and whether each is left out.
 pub fn ends(e: &Expr) -> Option<(Expr, Expr, [bool; 2])> {
