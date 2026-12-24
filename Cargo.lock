@@ -45,6 +45,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "area-layout"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+ "quod-num",
+]
+
+[[package]]
 name = "area-lists"
 version = "0.1.0"
 dependencies = [
@@ -86,6 +95,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "area-plots"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+]
+
+[[package]]
 name = "area-school"
 version = "0.1.0"
 dependencies = [
@@ -112,11 +129,13 @@ dependencies = [
  "area-elements",
  "area-figures",
  "area-graphs",
+ "area-layout",
  "area-lists",
  "area-mechanics",
  "area-molecules",
  "area-numerals",
  "area-planets",
+ "area-plots",
  "area-school",
  "area-strings",
  "quod-area",

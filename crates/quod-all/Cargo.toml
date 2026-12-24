@@ -21,10 +21,12 @@ area-elements = { path = "../../areas/elements" }
 area-figures = { path = "../../areas/figures" }
 area-graphs = { path = "../../areas/graphs" }
 area-lists = { path = "../../areas/lists" }
+area-layout = { path = "../../areas/layout" }
 area-mechanics = { path = "../../areas/mechanics" }
 area-molecules = { path = "../../areas/molecules" }
 area-numerals = { path = "../../areas/numerals" }
 area-planets = { path = "../../areas/planets" }
+area-plots = { path = "../../areas/plots" }
 area-school = { path = "../../areas/school" }
 area-strings = { path = "../../areas/strings" }
 
