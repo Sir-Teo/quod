@@ -100,6 +100,8 @@ const THINGS: &[&str] = &["ball", "car", "object", "body", "stone", "block", "mo
 pub const CODE: &str = "code";
 const DEEPEST: usize = 3;
 const LONGEST: usize = 60;
+/// And so many if a third of them are the commas of a list: those have one place in a phrase, where words have many.
+const LISTED: usize = 300;
 /// So many meanings of a list of things are kept.
 const MOST: usize = 32;
 
@@ -434,7 +436,8 @@ impl Reader {
     /// Everything that the whole text can mean, before anything is decided.
     fn all(&self, t: &Text) -> Vec<Reading> {
         let n = t.tok.len();
-        if n == 0 || n > LONGEST {
+        let commas = || t.tok.iter().filter(|w| w.0 == ",").count();
+        if n == 0 || n > LONGEST && (n > LISTED || 3 * commas() < n) {
             return vec![];
         }
         let mut v = self.span(t, 0, n, 0);
@@ -569,7 +572,11 @@ impl Reader {
         }
         match part {
             Part::Lit(alts) => {
-                for a in alts.iter().filter(|a| i + a.len() <= j && a.iter().enumerate().all(|(d, w)| t.ids[i + d] == Some(*w))) {
+                // "in both 1, 2, 3 and 2, 3, 4": after a list a comma is its own and does not stand for "and", unless the
+                // list has ended with its bracket
+                let list = |h: usize| self.table.kind("List").is_ok_and(|l| self.table.kinds[form.params[h].kind].is.contains(&l));
+                let own = || t.tok[i].0 == "," && !t.tok[i - 1].0.ends_with(['}', ']', ')']) && matches!(p.parts[k - 1], Part::Hole(h) if list(h));
+                for a in alts.iter().filter(|a| i + a.len() <= j && (k == 0 || !own()) && a.iter().enumerate().all(|(d, w)| t.ids[i + d] == Some(*w))) {
                     self.fit(t, p, k + 1, i + a.len(), j, depth, args, words | bits(i, i + a.len()), out);
                 }
             }
@@ -852,8 +859,14 @@ impl Reader {
             return format!("{} in {}", self.echo(q), u.as_str().unwrap_or(""));
         }
         if e.is_list() {
-            let one = |x: &Expr| if x.is_list() && !x.is_empty() { format!("{{{}}}", self.echo(x)) } else { self.echo(x) };
-            return if e.is_empty() { "{}".into() } else { e.args().iter().map(one).collect::<Vec<_>>().join("; ") };
+            let one = |(x, said): (&Expr, String)| if x.is_list() && !x.is_empty() { format!("{{{}}}", self.echo(x)) } else if x.as_rat().is_some() || x.as_str().is_some() { said } else { self.echo(x) };
+            let v: Vec<String> = e.args().iter().zip(self.table.members(e)).map(one).collect();
+            return match &v[..] {
+                [] => "{}".into(),
+                // "Read as" is for checking at a glance
+                [first @ .., last] if first.len() > 24 => format!("{}; ...; {last} ({} in all)", first[..5].join("; "), v.len()),
+                v => v.join("; "),
+            };
         }
         let fits = |f: &&Form| f.prefix.len() + f.params.iter().filter(|p| !p.option).count() == e.args().len() && f.prefix[..] == e.args()[..f.prefix.len()] && e.args()[f.prefix.len()..].iter().zip(&f.params).all(|(a, p)| self.table.fit(a, p.kind) != Fit::No);
         let options = e.args().iter().filter(|a| a.args_of("Rule").is_some_and(|r| r[0].as_sym().is_some())).count();

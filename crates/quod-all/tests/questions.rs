@@ -167,3 +167,20 @@ fn only_functions_that_answer_are_suggested() {
     let of = |n: &str| v.iter().find(|f| f[0] == n).map(|f| f[1].as_str());
     assert_eq!((of("KineticEnergy"), of("CirclePlot"), of("RelativisticKineticEnergy")), (Some("KineticEnergy[m, v]"), Some("CirclePlot[radius]"), None), "{} functions", v.len());
 }
+/// A column from a table is a list, a comma inside a list is not the "and" between two lists, and a long list is a question too.
+#[test]
+fn lists_are_read_as_people_write_them() {
+    let shown = |q: &str| {
+        let p = open(&SYSTEM, q, &Context::default(), &mut brain()).0.page;
+        (p.reading.text, p.answer.map_or(String::new(), |a| a.lines.iter().map(|l| l.text.clone()).collect::<Vec<_>>().join("; ")))
+    };
+    assert_eq!(shown("sort these:\npear\napple,\nfig").1, "{apple, fig, pear}");
+    assert_eq!(shown("a = 3\nb = 4\na + b").1, "7");
+    assert_eq!(shown("which numbers are in both 1, 2, 3 and 2, 3, 4").1, "{2, 3}");
+    assert_eq!(shown("order these fractions 1/2, 2/3, 3/5").1, "{1/2, 3/5, 2/3}");
+    assert_eq!(shown("sort 1.25, 0.75, 2").1, "{0.75, 1.25, 2}");
+    assert_eq!(shown("tally red, blue, red").1, "red: 2; blue: 1");
+    let long: Vec<String> = (1..=90).rev().map(|n| n.to_string()).collect();
+    let (read, answer) = shown(&format!("sort {}", long.join(", ")));
+    assert!(read == "sort 90; 89; 88; 87; 86; ...; 1 (90 in all)" && answer.starts_with("{1, 2, 3, "), "{read} | {answer}");
+}

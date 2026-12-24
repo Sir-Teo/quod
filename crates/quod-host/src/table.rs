@@ -410,6 +410,11 @@ impl Table {
     pub fn kind_of(&self, e: &Expr) -> Option<&KindRow> {
         (0..self.kinds.len()).filter(|k| !matches!(self.kinds[*k].name, "Any" | "Held") && self.fit(e, *k) == Fit::Yes).map(|k| &self.kinds[k]).max_by_key(|k| (!k.entry.cards.is_empty() || k.facts.is_some(), k.is.len()))
     }
+    /// The members of a list. If one of them has no short decimal, 2/3, none is written as one: 0.5, 0.6, 2/3 is hard to compare.
+    pub fn members(&self, l: &Expr) -> Vec<String> {
+        let broken = l.args().iter().any(|x| x.as_rat().is_some_and(|r| !r.is_int() && decimal(&r).is_none()));
+        l.args().iter().map(|x| plain(x).map(String::from).or(x.as_rat().filter(|_| broken).map(|r| r.to_string())).unwrap_or_else(|| self.say(x))).collect()
+    }
     /// How to put it in one line.
     pub fn say(&self, e: &Expr) -> String {
         if let Some(d) = e.as_rat().and_then(|r| decimal(&r)) {
@@ -436,7 +441,7 @@ impl Table {
                     format!("{number} {}", u.as_str().unwrap_or(""))
                 }
                 (_, Some([_, n])) => n.as_str().unwrap_or("").into(),
-                _ if e.is_list() && e.len() < 40 => format!("{{{}}}", e.args().iter().map(|x| self.say(x)).collect::<Vec<_>>().join(", ")),
+                _ if e.is_list() && e.len() < 40 => format!("{{{}}}", self.members(e).join(", ")),
                 _ => { let (s, cut) = e.text(400); if cut { s + " ..." } else { s } }
             },
         }
@@ -572,6 +577,10 @@ fn power(n: &str) -> Option<String> {
     }
     let rest = if digits.len() > 1 { format!(".{}", &digits[1..]) } else { String::new() };
     Some(format!("{sign}{}{rest}*10^{}", &digits[..1], n.len() - 1))
+}
+/// A text that nobody takes for something else needs no quotes in a list.
+pub fn plain(e: &Expr) -> Option<&str> {
+    e.as_str().filter(|t| t.starts_with(char::is_alphabetic) && t.chars().all(|c| c.is_alphanumeric() || " '-.".contains(c)))
 }
 /// Six digits.
 fn short(x: f64) -> String {
