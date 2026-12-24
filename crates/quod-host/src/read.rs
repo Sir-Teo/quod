@@ -519,8 +519,10 @@ impl Reader {
             v.push(Reading::value(self.table.kind("Any").unwrap_or(0), e, 0));
         }
         if v.is_empty() {
-            // A value by itself, if there is something to say about it.
-            v.extend((0..self.table.kinds.len()).filter(|k| !self.table.kinds[*k].entry.cards.is_empty()).filter_map(|k| Some(Reading::value(k, self.typed(k, t.slice(0, n))?, 0))));
+            // A value by itself, if there is something to say about it. A kind that reads whole questions gives a call, and
+            // the entry of its name has the cards.
+            let form = |e: &Expr| e.head_name().and_then(|h| self.table.named(h).next());
+            v.extend((0..self.table.kinds.len()).filter(|k| !self.table.kinds[*k].entry.cards.is_empty()).filter_map(|k| { let e = self.typed(k, t.slice(0, n))?; Some(Reading { form: form(&e), ..Reading::value(k, e, 0) }) }));
         }
         v.into_iter().map(|mut r| { r.expr = spread(&r.expr); r }).collect()
     }

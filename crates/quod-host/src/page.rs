@@ -142,7 +142,8 @@ fn cards(r: &Reader, form: Option<usize>, call: &Expr, v: &Expr) -> Vec<(String,
     }
     let mut add = |list: &[(&str, &str)], through: Option<&Expr>| {
         for (title, e) in list {
-            if let Ok(e) = quod_expr::parse(e) {
+            // The entry of the call may have the same card as the kind of its value
+            if let Some(e) = quod_expr::parse(e).ok().filter(|_| !out.iter().any(|o: &(String, Expr, Option<String>)| o.0 == *title)) {
                 out.push((title.to_string(), through.map_or(e.clone(), |h| slot(&e, h)), None));
             }
         }
