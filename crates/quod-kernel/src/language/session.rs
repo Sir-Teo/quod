@@ -142,6 +142,10 @@ impl Session {
     }
 }
 impl Kernel {
+    /// What was lent, for another kernel that works on the same question.
+    pub fn outside(&self) -> Arc<dyn Outside> {
+        self.cx.session.outside.clone()
+    }
     /// Let the session use what the program around it can do: see [`Outside`].
     pub fn lend_outside(&mut self, o: Arc<dyn Outside>) {
         if let Some(s) = o.seed() {

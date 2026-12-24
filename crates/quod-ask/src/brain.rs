@@ -1,7 +1,8 @@
 //! What a page needs from an evaluator. The readers see no more of the kernel than this.
 use quod_bridge::reply::{expression, limits, reply, Reply};
 use quod_expr::Expr;
-use quod_kernel::Kernel;
+use quod_kernel::{Kernel, Outside};
+use std::sync::Arc;
 
 pub trait Brain {
     /// Evaluate. Nothing is claimed about the result.
@@ -12,6 +13,10 @@ pub trait Brain {
     fn answer_text(&mut self, text: &str) -> Result<Reply, String>;
     /// A new evaluator without definitions or history, to try questions out with.
     fn fresh(&self) -> Box<dyn Brain>;
+    /// The files that whoever asks has opened to calculations. A question in words has the same leave as a line of the language.
+    fn outside(&self) -> Option<Arc<dyn Outside>> {
+        None
+    }
 }
 impl Brain for Kernel {
     fn run(&mut self, e: &Expr) -> Result<Expr, String> {
@@ -27,5 +32,8 @@ impl Brain for Kernel {
     }
     fn fresh(&self) -> Box<dyn Brain> {
         Box::new(Kernel::fresh(self))
+    }
+    fn outside(&self) -> Option<Arc<dyn Outside>> {
+        Some(Kernel::outside(self))
     }
 }

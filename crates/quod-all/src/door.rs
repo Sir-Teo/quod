@@ -152,7 +152,12 @@ fn first(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Asked,
     // A text in quotes is one word of the question, however long it is
     let around = text.split_once('"').and_then(|(a, r)| Some([a, r.rsplit_once('"')?.1])).map_or(text.to_string(), |p| p.concat());
     let long = !pasted && (around.contains('\n') || around.len() > 1500 || text.len() > 200_000);
-    let ask = |t: &str| page::ask(&s.reader, &mut dated(s.kernel(), cx), t);
+    let files = brain.outside();
+    let ask = |t: &str| {
+        let mut k = dated(s.kernel(), cx);
+        files.iter().for_each(|f| k.lend_outside(f.clone()));
+        page::ask(&s.reader, &mut k, t)
+    };
     let mine = if named || long { None } else { Some(ask(units.as_deref().unwrap_or(text))).filter(|p| !p.answers.is_empty()) };
     let Some(p) = mine else {
         let old = quod_ask::open(whole, cx, brain);

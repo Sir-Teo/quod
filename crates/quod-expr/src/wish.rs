@@ -52,6 +52,7 @@ impl std::fmt::Display for Wish<'_> {
         match self {
             Wish::Read(_) => write!(f, "read the file {n}"),
             Wish::Write(..) => write!(f, "write the file {n}"),
+            Wish::List(_) if n.is_empty() => write!(f, "look into the present folder"),
             Wish::List(_) => write!(f, "look into the folder {n}"),
             Wish::Remove(_) => write!(f, "delete {n}"),
             Wish::Folder(_) => write!(f, "make the folder {n}"),
