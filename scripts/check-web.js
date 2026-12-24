@@ -334,7 +334,10 @@ function look() {
     for (const to of all) {
       await d.goto(to);
       await d.waitForSelector('html[data-ready]');
-      await d.evaluate(() => document.querySelectorAll('details').forEach(n => { n.open = true; }));
+      await d.evaluate(() => new Promise(done => {
+        document.querySelectorAll('details').forEach(n => { n.open = true; });
+        document.fonts.ready.then(() => requestAnimationFrame(() => requestAnimationFrame(done))); // the page sees its new sizes with the next picture
+      }));
       await check(d, new URL(to).pathname);
     }
     await d.context().close();

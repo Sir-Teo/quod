@@ -203,10 +203,11 @@ if (!DISK) $$('.example:not(.fixed)').forEach(live);
 
 // A part that scrolls sideways must be reachable without a mouse
 {
-  const wide = new ResizeObserver(all => all.forEach(({ target: w }) => {
+  // What is inside grows by itself when its font arrives, and the box around it does not
+  const wide = new ResizeObserver(all => new Set(all.map(e => e.target.closest('.wide[data-name]'))).forEach(w => {
     if (w.scrollWidth > w.clientWidth + 1) { w.tabIndex = 0; w.setAttribute('role', 'group'); w.setAttribute('aria-label', w.dataset.name); } else for (const a of ['tabindex', 'role', 'aria-label']) w.removeAttribute(a);
   }));
-  $$('.wide[data-name]').forEach(w => wide.observe(w));
+  $$('.wide[data-name]').forEach(w => [w, ...w.children].forEach(n => wide.observe(n)));
 }
 // A topic with a question in its address opens that one
 function opened() {
