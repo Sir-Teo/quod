@@ -63,7 +63,7 @@ Graphics[{ring[200], Red, ring[sides]}]
 N[sides Sin[Pi/sides]]
 
 --- text t6
-The black circle is cheating: it is a figure with 200 sides. A figure with many sides is almost a circle. The number is its way round divided by its width. For a hexagon that is 3. Pull the slider and watch it creep up to $\pi$.
+The outer circle is cheating: it is a figure with 200 sides. A figure with many sides is almost a circle. The number is its way round divided by its width. For a hexagon that is 3. Pull the slider and watch it creep up to $\pi$.
 
 --- heading h5 level=2
 Stars

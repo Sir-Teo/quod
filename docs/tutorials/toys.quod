@@ -6,7 +6,7 @@ mode: reactive
 A box of toys
 
 --- text t1
-Seven small machines, each with a slider. None of them is useful, and all of them surprise.
+Six small machines, each with a slider. None of them is useful, and all of them surprise.
 
 --- heading h2 level=2
 A snowflake
@@ -123,46 +123,28 @@ ListPlot[N[Table[{Sqrt[s] Cos[s turnBy Degree], Sqrt[s] Sin[s turnBy Degree]}, {
 Only close to 137.5 there is no gap. Sunflowers found that number without a calculator.
 
 --- heading h8 level=2
-A drunken walk
-
---- text t14
-A coin decides each step, up or down:
-
---- slider s7
-coin = 1 from 1 to 60 step 1
-
---- code c15
-SeedRandom[coin]; walk = Accumulate[RandomChoice[{-1, 1}, 1000]];
-
---- code c16
-ListLinePlot[walk]
-
---- text t15
-Each place of the slider is another coin. The walk wanders much farther from 0 than most people expect, and it stays there for long.
-
---- heading h9 level=2
 Your turn
 
---- text t16
+--- text t14
 Which number from 1 to 60 has the longest way to 1? Use the slider of the second toy, or a line of your own.
 
---- code c17 solution="longest = 54"
+--- code c15 solution="longest = 54"
 longest = 0
 
---- code c18
+--- code c16
 check[longest]
 
---- heading h10 level=3 closed=yes
+--- heading h9 level=3 closed=yes
 The answer
 
---- text t17
+--- text t15
 54 has 112 steps, one more than 27, because its first step leads to 27. 55 has 112 as well.
 
---- code c19
+--- code c17
 steps[n_] := Length[NestWhileList[If[EvenQ[#], #/2, 3 # + 1] &, n, # > 1 &]] - 1
 
---- code c20
+--- code c18
 MaximalBy[Range[60], steps]
 
---- code c21
+--- code c19
 check[0] := "Put your number in the line above."; check[n_] := If[MemberQ[{54, 55}, n], "Right: 112 steps", "Not the longest: " <> ToString[steps[n]] <> " steps"]

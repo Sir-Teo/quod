@@ -93,7 +93,7 @@ Bigger, smaller, in between
 solve x^2 > 4
 
 --- text t9
-The sign `||` means *or*. So $x$ is smaller than $-2$ or bigger than 2.
+So $x$ is smaller than $-2$ or bigger than 2.
 
 --- heading h8 level=2
 When no formula exists

@@ -39,7 +39,7 @@ f[x_, n_Integer: 2] := x^n
 Different: the page is alive
 
 --- text t4
-In Mathematica a cell keeps its old result until you run it again. Here a change runs every cell that depends on it, and only those. So the same name cannot be given two values in two cells. If you want the old way, choose it under **Options**: cells then run when you ask, in the order you ask.
+In Mathematica a cell keeps its old result until you run it again. Here a change runs every cell that depends on it, and only those. So the same name cannot be given two values in two cells. If you want the old way, choose **Mathematica order** under **Options**: cells then run when you ask, in the order you ask.
 
 --- slider s1
 n = 5 from 1 to 12 step 1
@@ -63,7 +63,7 @@ Solve[x^2 == 5, x]
 Simplify[Sqrt[x^2]]
 
 --- text t6
-`Sqrt[x^2]` stays, because $x$ could be negative. If you know more, say so:
+The answer is $|x|$ and not $x$, because $x$ could be negative. If you know more, say so:
 
 --- code c11
 Simplify[Sqrt[x^2], x > 0]

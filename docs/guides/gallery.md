@@ -1,6 +1,8 @@
 # Gallery
 
-Small things to look at and to change. Open one, turn a number, and see what happens. More of them, with sliders, are in the notebook [A box of toys](tutorial:toys).
+Small things to look at and to change. Open one, turn a number, and see what happens.
+
+More of them, with sliders, are in the notebook [A box of toys](tutorial:toys).
 
 ## Two notes that beat
 
