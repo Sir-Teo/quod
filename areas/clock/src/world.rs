@@ -25,6 +25,7 @@ fn moment_of(cx: &mut Cx, p: &Place, local: i64) -> R<i64> {
 fn zone_note(cx: &mut Cx, p: &Place, t: i64) {
     match p.zone {
         "" => cx.note(say!("{p} is {u} all year", p = p.name, u = ahead(p.kind(t).ahead))),
+        z if z == p.name => cx.note(say!("The time of {z} is {k} on this day", z, k = letters(p.kind(t)))),
         z => cx.note(say!("{p} keeps the time of {z}, on this day {k}", p = p.name, z, k = letters(p.kind(t)))),
     }
 }

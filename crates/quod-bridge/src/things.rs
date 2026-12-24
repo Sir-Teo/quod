@@ -110,15 +110,31 @@ fn city(cx: &mut Cx, a: &[Expr]) -> R {
     let name = a[0].as_str().unwrap_or("");
     let number = |t: &str| Rat::parse(t).map_or_else(Expr::null, Expr::rat);
     match quod_facts::position(name) {
-        Ok(Some((said, land, lat, lon))) => {
-            let mut s = quod_expr::Source::new("GeoNames", format!("position of {said}, to a hundredth of a degree"));
+        Ok(Some(p)) => {
+            let mut s = quod_expr::Source::new("GeoNames", format!("position of {}, to a hundredth of a degree", p.name));
             s.licence = "CC BY 4.0".into();
             cx.source(std::sync::Arc::new(s));
-            Ok(Out::Done(Expr::list(vec![Expr::str(said), Expr::str(land), number(lat), number(lon)])))
+            if !p.others.is_empty() {
+                cx.note(format!("This is {}. For another one, write it with its country or state: {}", p.name, p.others.join("; ")));
+            }
+            Ok(Out::Done(Expr::list(vec![Expr::str(p.name), Expr::str(p.country), number(p.lat), number(p.lon), Expr::str(p.zone)])))
         }
-        Ok(None) => cx.refuse(Kind::Input, format!("The town {name} is not in the table here, which has capitals and cities of 100,000 people or more. Take a larger one near it")),
+        Ok(None) => cx.refuse(Kind::Input, format!("The town {name} is not in the table here, which has places of 15,000 people or more and some smaller ones. Take a larger one near it")),
         Err(m) => cx.refuse(Kind::Input, m),
     }
+}
+/// One figure of all states, or of one country year by year: for areas that compare them.
+fn country_table(cx: &mut Cx, a: &[Expr]) -> R {
+    let key = a[0].as_str().unwrap_or("");
+    let rows: Option<Vec<Expr>> = match a.get(1) {
+        None => quod_facts::states(key).map(|v| v.into_iter().map(|(n, part, x, y)| Expr::list(vec![Expr::str(n), Expr::str(part), Expr::rat(x), Expr::from(i64::from(y))])).collect()),
+        Some(c) => quod_facts::years(key, c.as_str().unwrap_or("")).map(|v| v.into_iter().map(|(y, x)| Expr::list(vec![Expr::from(i64::from(y)), Expr::rat(x)])).collect()),
+    };
+    let Some(rows) = rows else { return cx.refuse(Kind::Unsupported, "There are no figures of this kind for this country") };
+    let mut s = if key == "area" { quod_expr::Source::new("GeoNames and Wikidata", "areas of countries") } else { quod_expr::Source::new("World Bank, World Development Indicators", format!("{key} of countries")) };
+    s.licence = "CC BY 4.0".into();
+    cx.source(std::sync::Arc::new(s));
+    Ok(Out::Done(Expr::list(rows)))
 }
 pub const FUNCTIONS: &[Function] = &[
     Function::new("Plot", "Plot[f, {x, a, b}] draws the graph; with options behind that, PlotStyle -> Red, it stays as it is and is drawn as a whole").args(2, 64).attrs(HOLD_ALL | GENERIC).binds(|a| crate::calculus::bound(a).iter().map(|_| Expr::sym("\u{1}x")).collect()).run(Basis::Machine, plot),
@@ -126,6 +142,7 @@ pub const FUNCTIONS: &[Function] = &[
     Function::new("Line", "a line through points"),
     Function::new("Quantity", "Quantity[5, \"km\"] is a number with a unit; Quantity[\"5 km + 3 m\"] works out what is written").attrs(FORM).args(1, 2).run(Basis::Exact, measure).examples(&[("Quantity[\"2 km + 500 m\"]", "Quantity[5/2,\"km\"]")]),
     Function::new("UnitConvert", "UnitConvert[quantity, unit]").args(2, 2).run(Basis::Exact, convert).examples(&[("UnitConvert[Quantity[1,\"mi\"],\"km\"]", "Quantity[201168/125000,\"km\"]")]),
-    Function::new("CityPosition", "CityPosition[\"Berlin\"] is {name with country, country, latitude, longitude} of a city, in degrees").args(1, 1).run(Basis::Exact, city).examples(&[("CityPosition[\"Berlin\"]", "{\"Berlin, Germany\", \"Germany\", 1313/25, 1341/100}")]),
+    Function::new("CityPosition", "CityPosition[\"Berlin\"] is {name with country, country, latitude, longitude, zone of time} of a town, in degrees").args(1, 1).run(Basis::Exact, city).examples(&[("CityPosition[\"Berlin\"]", "{\"Berlin, Germany\", \"Germany\", 1313/25, 1341/100, \"Europe/Berlin\"}")]),
+    Function::new("CountryTable", "CountryTable[\"population\"] is {name, continent, number, year} of every state and of the world; CountryTable[\"inflation\", \"Japan\"] is {year, number} of one country").args(1, 2).run(Basis::Sourced, country_table).examples(&[("Length[CountryTable[\"area\"]] > 190", "True"), ("CountryTable[\"inflation\", \"United States\"][[1]]", "{1960,3/2}")]),
     Function::new("PhysicalConstant", "PhysicalConstant[\"speed of light\"]").args(1, 1).run(Basis::Exact, physical),
 ];

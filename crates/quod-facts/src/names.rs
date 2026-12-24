@@ -2,6 +2,7 @@
 
 use crate::chem;
 use crate::data::*;
+use crate::towns;
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
@@ -176,7 +177,7 @@ pub(crate) fn nearest(word: &str, all: impl Iterator<Item = &'static str>) -> Ve
 #[derive(Clone, Debug)]
 pub(crate) enum Thing {
     Country(&'static Country),
-    City(&'static City),
+    City(City),
     Element(&'static Element),
     Body(&'static str),
     Compound(chem::Formula, Option<String>),
@@ -252,29 +253,51 @@ pub(crate) fn country(s: &str) -> Result<Option<&'static Country>, String> {
 }
 
 /// Older, English and short names of cities, and how the table spells them.
-const CITY_ALIASES: [(&str, &str); 38] = [
-    ("nyc", "new york city"), ("la", "los angeles"), ("sf", "san francisco"), ("washington dc", "washington"), ("philly", "philadelphia"), ("kiev", "kyiv"), ("odessa", "odesa"), ("kharkov", "kharkiv"),
+const CITY_ALIASES: &[(&str, &str)] = &[
+    ("nyc", "new york city"), ("barrow alaska", "utqiagvik"), ("la", "los angeles"), ("sf", "san francisco"), ("washington dc", "washington"), ("philly", "philadelphia"), ("kiev", "kyiv"), ("odessa", "odesa"), ("kharkov", "kharkiv"),
     ("lvov", "lviv"), ("bombay", "mumbai"), ("calcutta", "kolkata"), ("madras", "chennai"), ("bangalore", "bengaluru"), ("poona", "pune"), ("benares", "varanasi"), ("baroda", "vadodara"),
     ("peking", "beijing"), ("canton", "guangzhou"), ("saigon", "ho chi minh city"), ("rangoon", "yangon"), ("constantinople", "istanbul"), ("smyrna", "izmir"), ("leningrad", "saint petersburg"),
     ("stalingrad", "volgograd"), ("cologne", "koln"), ("hanover", "hannover"), ("frankfurt", "frankfurt am main"), ("danzig", "gdansk"), ("cracow", "krakow"), ("seville", "sevilla"), ("saragossa", "zaragoza"),
     ("torino", "turin"), ("firenze", "florence"), ("napoli", "naples"), ("milano", "milan"), ("roma", "rome"), ("marrakech", "marrakesh"), ("nur sultan", "astana"),
+    ("bruges", "brugge"), ("ghent", "gent"), ("lucerne", "luzern"), ("breslau", "wroclaw"), ("leghorn", "livorno"), ("salonica", "thessaloniki"), ("oporto", "porto"), ("rhodes", "rodos"), ("mecca", "makkah"), ("fez", "fes"), ("cuzco", "cusco"), ("rheims", "reims"),
 ];
+pub(crate) fn other_name(n: &str) -> Option<&'static str> {
+    CITY_ALIASES.iter().find(|a| a.0 == n).map(|a| a.1)
+}
 
-/// "Valencia", "Valencia, Spain", "New York". Errors when two sizeable cities share the name.
-pub(crate) fn city(s: &str) -> Result<Option<&'static City>, String> {
+/// Where the best known place of a name is not the one with the most people, or not by far.
+const FIRST: [(&str, &str); 19] = [
+    ("barcelona", "ES"), ("valencia", "ES"), ("granada", "ES"), ("toledo", "ES"), ("salamanca", "ES"), ("cambridge", "GB"), ("dover", "GB"), ("york", "GB"), ("orleans", "FR"), ("florence", "IT"), ("venice", "IT"), ("cork", "IE"),
+    ("killarney", "IE"), ("interlaken", "CH"), ("queenstown", "NZ"), ("amalfi", "IT"), ("windermere", "GB"), ("keswick", "GB"), ("glastonbury", "GB"),
+];
+/// The one that is meant by a name alone, from the places of that name, the largest first.
+fn meant(n: &str, v: &[City]) -> Option<usize> {
+    let known = FIRST.iter().find(|f| f.0 == n).and_then(|f| v.iter().position(|c| c.country == f.1));
+    known.or_else(|| match v { [] => None, [a, b, ..] if b.people() * 4 > a.people() && !a.capital => None, _ => Some(0) })
+}
+/// The question back, where none is.
+fn several(v: &[City], say: impl Fn(&City) -> String) -> String {
+    let same = v[0].country == v[1].country;
+    let fix = if !same { "Add the country." } else if v[0].part != v[1].part { "Add the state." } else { "The tables here can't tell them apart by state or region." };
+    let names: Vec<String> = v.iter().take(3).map(|c| format!("{} (at {}, {}; population {})", say(c), c.lat, c.lon, c.population)).collect();
+    format!("There is more than one {}, such as {} and {}. {fix}", v[0].name, names[..names.len() - 1].join(", "), names[names.len() - 1])
+}
+
+/// "Valencia", "Valencia, Spain", "New York". Errors when two sizeable cities share the name and neither is far better known.
+pub(crate) fn city(s: &str) -> Result<Option<City>, String> {
     let n = norm(s);
     if n.len() < 2 {
         return Ok(None);
     }
     let find = |n: &str| {
-        let (short, alias) = (n.strip_suffix(" city"), CITY_ALIASES.iter().find(|a| a.0 == n));
-        if ![Some(n), short, alias.map(|a| a.1)].into_iter().flatten().any(|n| quod_data::marked(MARKS, n)) {
+        let (short, alias) = (n.strip_suffix(" city"), other_name(n));
+        if ![Some(n), short, alias].into_iter().flatten().any(|n| quod_data::marked(MARKS, n)) {
             return vec![];
         }
         let i = city_index();
         let mut v = i.get(n).or_else(|| i.get(short?)).cloned().unwrap_or_default();
         // "Odessa" is in Texas too, so an alias only adds a candidate
-        if let Some(c) = alias.and_then(|a| i.get(a.1)) {
+        if let Some(c) = alias.and_then(|a| i.get(a)) {
             v.extend(c);
         }
         v
@@ -292,22 +315,46 @@ pub(crate) fn city(s: &str) -> Result<Option<&'static City>, String> {
             }
         }
     }
-    let pop = |c: &City| c.population.parse::<u64>().unwrap_or(0);
-    hits.sort_by_key(|c| std::cmp::Reverse(pop(c)));
-    match hits.as_slice() {
-        [] => Ok(None),
-        [a, b, ..] if pop(b) * 4 > pop(a) && !a.capital => {
-            let say = |c: &City| format!("{} (at {}, {}; population {})", place(c), c.lat, c.lon, c.population);
-            let fix = if a.country == b.country { "The tables here can't tell them apart by state or region." } else { "Add the country." };
-            Err(format!("There is more than one {}, such as {} and {}. {fix}", a.name, say(a), say(b)))
-        }
-        [a, ..] => Ok(Some(a)),
+    let mut hits: Vec<City> = hits.into_iter().cloned().collect();
+    hits.sort_by_key(|c| std::cmp::Reverse(c.people()));
+    let small = FIRST.iter().any(|f| f.0 == n && hits.iter().all(|c| c.country != f.1));
+    if hits.is_empty() || small || meant(&n, &hits).is_none() && hits[0].country == hits[1].country {
+        // A smaller one is meant, or the state decides; a state or a region is no town of the same name
+        return if hits.is_empty() && part_of(s).is_some() { Ok(None) } else { town(s).map(|t| t.map(|t| t.0)) };
+    }
+    match meant(&n, &hits) {
+        Some(k) => Ok(Some(hits.swap_remove(k))),
+        None => Err(several(&hits, place)),
     }
 }
 
-/// Name with its country, the country, latitude and longitude of a city, for other parts that need to know where it lies.
-pub fn position(s: &str) -> Result<Option<(String, &'static str, &'static str, &'static str)>, String> {
-    Ok(city(s)?.map(|c| (place(c), country_name(c.country), c.lat, c.lon)))
+/// A town of any size from the larger table, which knows its zone and its state, and the others that share its name.
+fn town(s: &str) -> Result<Option<(City, Vec<String>)>, String> {
+    // Where the state or the country was named, the first is meant
+    let (mut v, named) = towns::find(s)?;
+    let Some(k) = meant(&norm(s), &v).or((named && !v.is_empty()).then_some(0)) else {
+        return if v.is_empty() { Ok(None) } else { Err(several(&v, towns::full)) };
+    };
+    let first = v.remove(k);
+    let near = |c: &City| c.people() * 20 >= first.people() || c.people() >= 100_000;
+    let others = if named { vec![] } else { v.iter().filter(|c| near(c)).take(3).map(towns::full).collect() };
+    Ok(Some((first, others)))
+}
+
+/// Where a town lies, for other parts that need to know.
+pub struct Position {
+    /// With its state, where it has one here, and its country.
+    pub name: String,
+    pub country: &'static str,
+    pub lat: &'static str,
+    pub lon: &'static str,
+    /// Whose time it keeps: "Europe/Berlin".
+    pub zone: &'static str,
+    /// Other places of the name that somebody may have meant.
+    pub others: Vec<String>,
+}
+pub fn position(s: &str) -> Result<Option<Position>, String> {
+    Ok(town(s)?.map(|(c, others)| Position { name: towns::full(&c), country: country_name(c.country), lat: c.lat, lon: c.lon, zone: c.zone, others }))
 }
 
 pub(crate) fn country_name(iso2: &str) -> &'static str {
@@ -369,7 +416,7 @@ mod tests {
     #[test]
     fn every_city_alias_leads_somewhere() {
         for (a, b) in CITY_ALIASES {
-            assert!(city_index().contains_key(b), "{a} -> {b}");
+            assert!(city_index().contains_key(*b) || towns::find(b).is_ok_and(|v| !v.0.is_empty()), "{a} -> {b}");
         }
     }
 

@@ -537,7 +537,7 @@ fn unknown(key: &str, original: &str, near: &[String]) -> String {
         }
     }
     let kind = if supports(key, 'c') {
-        if supports(key, 't') { "country, territory or city of 100,000 people" } else { "country or territory" }
+        if supports(key, 't') { "country, territory, city or town of 15,000 people" } else { "country or territory" }
     } else if supports(key, 'x') {
         "formula or substance"
     } else if supports(key, 'e') && supports(key, 'b') {
@@ -1174,7 +1174,7 @@ fn distance(w: &Words) -> Option<Option<Result<FactAnswer, String>>> {
     let city = |x: &(String, String)| names::city(&x.1);
     Some(match (city(&two.0), city(&two.1)) {
         (Err(e), _) | (_, Err(e)) => Some(Err(e)),
-        (Ok(Some(a)), Ok(Some(b))) => Some(Ok(city_distance(a, b))),
+        (Ok(Some(a)), Ok(Some(b))) => Some(Ok(city_distance(&a, &b))),
         (Ok(None), Ok(None)) => None,
         (Ok(a), _) => {
             let x = if a.is_none() { &two.0 } else { &two.1 };
@@ -1183,7 +1183,7 @@ fn distance(w: &Words) -> Option<Option<Result<FactAnswer, String>>> {
             }
             let near = names::nearest(&x.0, cities().iter().map(|c| c.name));
             let hint = if near.is_empty() { String::new() } else { format!(" Did you mean {}?", near.join(" or ")) };
-            Some(Err(format!("I don't know a city of 100,000 people called '{}'.{hint}", x.1)))
+            Some(Err(format!("I don't know a town of 15,000 people called '{}'.{hint}", x.1)))
         }
     })
 }

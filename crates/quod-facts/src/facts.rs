@@ -3,7 +3,7 @@
 use crate::answer::*;
 use crate::chem;
 use crate::data::*;
-use crate::names::{country_name, place, Thing};
+use crate::names::{country, country_name, is_state_of_its_own, place, Thing};
 use crate::value::{fixed, magnitude, plain, with_unit, words, Value};
 use quod_num::Rat;
 
@@ -258,6 +258,7 @@ fn country_fact(key: &str, c: &'static Country, year: Option<i32>) -> Result<Fac
             if key == "neighbours" {
                 a.notes.extend(border_note(c.iso2).map(String::from));
             }
+            a.notes.extend(name_note(c.iso2, key).map(String::from));
             if key == "languages" {
                 a.notes.push("Languages in use as GeoNames lists them, most used first; not all are official.".into());
             }
@@ -273,6 +274,37 @@ fn border_note(iso2: &str) -> Option<&'static str> {
         "CU" | "US" => "GeoNames also lists the fence of the United States naval base at Guantanamo Bay, which is on Cuban land; it is left out here.",
         "BW" | "ZM" => "The border between Botswana and Zambia, about 150 m long at Kazungula, isn't in GeoNames and was added by hand.",
         "CN" | "HK" | "MO" => "Hong Kong and Macao are parts of China with entries of their own; their borders with the mainland were added by hand.",
+        _ => return None,
+    })
+}
+
+/// One figure of all states and of the world, for areas that compare countries: name, continent, number, and the year, which
+/// is 0 where the source gives none. The world comes with an empty continent.
+pub fn states(key: &str) -> Option<Vec<(&'static str, &'static str, Rat, i32)>> {
+    let i = indicator(if key == "area" { "landarea" } else { key })?;
+    let one = |c: &'static Country| {
+        let (y, v) = if key == "area" { areas(c, "area").into_iter().find_map(|r| r.number).map(|v| (0, v))? } else { indicator_value(i, c, None).ok()? };
+        Some((c.names[0], if c.is_group() { "" } else { c.continent }, v.mid, y))
+    };
+    Some(countries().iter().filter(|c| is_state_of_its_own(c) || c.iso2 == "1W").filter_map(one).collect())
+}
+/// The figures of one country year by year, oldest first.
+pub fn years(key: &str, name: &str) -> Option<Vec<(i32, Rat)>> {
+    let c = country(name).ok()??;
+    let v = series(indicator(key)?.code, c.iso2, "")?;
+    Some(v.into_iter().map(|(y, v)| (y, v.mid)).collect())
+}
+
+/// Two names that mislead, and continents that are a matter of agreement.
+fn name_note(iso2: &str, key: &str) -> Option<&'static str> {
+    Some(match (iso2, key) {
+        ("TR", "continent") => "Most of Turkey lies in Asia, about 3 % of it, with half of Istanbul, in Europe.",
+        ("RU", "continent") => "The capital and most of the people are in Europe, about three quarters of the land in Asia.",
+        ("KZ", "continent") => "A part in the west, beyond the Ural river, is counted as Europe.",
+        ("EG", "continent") => "The Sinai peninsula lies in Asia.",
+        ("GE" | "AZ" | "AM" | "CY", "continent") => "Which continent it belongs to is a matter of agreement: the border between Europe and Asia is drawn in more than one way here.",
+        ("ID", "continent") => "The part on the island of New Guinea is often counted as Oceania.",
+        ("GE", _) => "This is the country in the Caucasus, not the state of the USA.",
         _ => return None,
     })
 }
@@ -336,6 +368,7 @@ fn indicator_fact(i: &'static Indicator, c: &'static Country, year: Option<i32>)
     let mut a = finish("country", r, rs, |v| show_indicator(i, v))?;
     a.valid = y.to_string();
     a.notes.push(format!("{} means {}.", i.name, i.what));
+    a.notes.extend(name_note(c.iso2, i.key).map(String::from));
     let years: Vec<&str> = a.receipts.iter().map(|r| r.valid.as_str()).collect();
     if years.windows(2).any(|p| p[0] != p[1]) {
         a.notes.push(format!("The sources' figures are for different years: {}.", years.join(" and ")));
@@ -391,9 +424,9 @@ pub(crate) fn series_fact(i: &'static Indicator, c: &'static Country, from: Opti
 
 // ---------------------------------------------------------------- cities
 
-fn city_fact(key: &str, c: &'static City) -> Result<FactAnswer, String> {
-    let p = place(c);
-    let when = format!("GeoNames entry last edited in {}; the count itself has no date", c.updated);
+fn city_fact(key: &str, c: &City) -> Result<FactAnswer, String> {
+    let p = crate::towns::full(c);
+    let when = if c.updated.is_empty() { "the count has no date".into() } else { format!("GeoNames entry last edited in {}; the count itself has no date", c.updated) };
     match key {
         "population" => {
             let r = format!("population of the city {p}");
@@ -405,7 +438,7 @@ fn city_fact(key: &str, c: &'static City) -> Result<FactAnswer, String> {
             if crate::names::is_state(c.name) || crate::names::is_state(c.name.trim_end_matches(" City")) {
                 a.notes.push("The city, not the US state.".into());
             }
-            let more: Vec<String> = cities().iter().filter(|x| x.name == c.name && !std::ptr::eq(*x, c)).map(|x| format!("{} ({})", place(x), fixed(&figure(x.population), 0))).take(4).collect();
+            let more: Vec<String> = cities().iter().filter(|x| x.name == c.name && (x.lat, x.lon) != (c.lat, c.lon)).map(|x| format!("{} ({})", place(x), fixed(&figure(x.population), 0))).take(4).collect();
             if !more.is_empty() {
                 a.notes.push(format!("Other cities of that name: {}.", more.join("; ")));
             }
@@ -427,7 +460,7 @@ fn city_fact(key: &str, c: &'static City) -> Result<FactAnswer, String> {
 
 /// Great-circle distance on a sphere of the Earth's mean radius. The Earth's flattening
 /// moves true distances by up to 0.56% either way; coordinates here are to 0.01 degree.
-pub(crate) fn city_distance(a: &'static City, b: &'static City) -> FactAnswer {
+pub(crate) fn city_distance(a: &City, b: &City) -> FactAnswer {
     let rad = |s: &str| s.parse::<f64>().unwrap_or(0.0).to_radians();
     let (p1, l1, p2, l2) = (rad(a.lat), rad(a.lon), rad(b.lat), rad(b.lon));
     let h = ((p2 - p1) / 2.0).sin().powi(2) + p1.cos() * p2.cos() * ((l2 - l1) / 2.0).sin().powi(2);

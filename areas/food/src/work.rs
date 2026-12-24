@@ -77,7 +77,7 @@ pub fn item(cx: &mut Cx, a: &[Expr]) -> R {
 }
 fn typed(e: &Expr) -> &str {
     // {"protein in 150 g chicken breast" -> 46.5 g} speaks of 150 g chicken breast
-    let told = || e.args().first()?.args_of("Rule")?.first()?.as_str()?.split_once(" in ").map(|p| p.1);
+    let told = || { let t = e.args().first()?.args_of("Rule")?.first()?.as_str()?; Some(t.split_once(" in ").map_or(t, |p| p.1)) };
     if e.is_list() { return told().unwrap_or("") }
     e.args_of("FoodItem").and_then(|a| a.first()).unwrap_or(e).as_str().unwrap_or("")
 }
@@ -88,7 +88,7 @@ pub fn said_item(e: &Expr) -> String {
     typed(e).into()
 }
 pub fn is_meal(e: &Expr) -> bool {
-    is_text(e) || is_item(e) || is_figure(e)
+    is_text(e) || is_item(e) || is_figure(e) || crate::kitchen::is_weighed(e)
 }
 pub fn read_nutrient(t: &str) -> Option<Expr> {
     figure(t).map(|n| Expr::str(figure_name(n)))
@@ -212,6 +212,8 @@ fn amount(cx: &mut Cx, v: &[Item], n: usize) -> R {
     match n {
         SALT => cx.note("Salt is 2.5 times the sodium, as on labels in Europe"),
         NET => cx.note("Carbohydrates without the fibre"),
+        21 => cx.note("In retinol activity equivalents, RAE: 12 of the beta-carotene in food count as 1"),
+        31 => cx.note("In dietary folate equivalents, DFE: folic acid that was added counts 1.7 times"),
         _ => {}
     }
     Ok(Out::Done(shown(n, x)))
@@ -347,6 +349,7 @@ fn ranked(cx: &mut Cx, a: &[Expr], up: bool) -> R {
     let none = v.iter().filter(|x| x.1 == 0.0).count();
     if !up && none > 10 { cx.note(Say::raw(format!("{none} of them have none at all"))) }
     v.truncate(10);
+    if up && v.iter().any(|x| x.0.group == 8) && ["iron", "zinc", "folate", "vitamin"].iter().any(|w| figure_name(n).starts_with(w)) { cx.note("Breakfast cereals often have iron and vitamins added by the maker") }
     cite(cx, v.iter().map(|x| x.0));
     Ok(Out::Done(rules(v.into_iter().map(|(f, x)| (f.name().into(), shown(n, x))).collect())))
 }
