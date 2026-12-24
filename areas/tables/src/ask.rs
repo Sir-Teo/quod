@@ -875,7 +875,7 @@ pub fn question(cx: &mut Cx, a: &[Expr]) -> R {
     for mut w in parts {
         while w.last().is_some_and(|w| !w.quoted && matches!(&w.w[..], "," | "and")) { w.pop(); }
         if w.is_empty() { continue }
-        let mut r = Reader { t: &t, w, k: 0, notes: vec![] };
+        let mut r = Reader { t: &t, w: crate::words::usual(&t, w), k: 0, notes: vec![] };
         let p = match r.plan() {
             Ok(p) => p,
             Err(m) => {

@@ -55,6 +55,41 @@ pub fn split(q: &str) -> Vec<Word> {
     v
 }
 
+/// Usual turns of speech in the order in which the rest reads them: "Eva's salary" is the salary of Eva, "nurses only" are
+/// only nurses, "monthly units" are units per month, and "more than 80 in English" is English more than 80.
+pub fn usual(t: &Table, mut w: Vec<Word>) -> Vec<Word> {
+    let new = |x: &str| Word { w: x.into(), raw: x.into(), quoted: false };
+    let is = |w: &[Word], k: usize, x: &str| w.get(k).is_some_and(|w| !w.quoted && w.w == x);
+    if is(&w, 0, "add") && is(&w, 1, "up") {
+        w.splice(..2, [new("sum"), new("of")]);
+    }
+    if w.len() > 1 && is(&w, w.len() - 1, "only") {
+        w.rotate_right(1);
+    }
+    for (said, unit) in [("monthly", "month"), ("yearly", "year"), ("annual", "year"), ("daily", "day")] {
+        if let Some(k) = (0..w.len()).find(|k| is(&w, *k, said) && !is(&w, k + 1, "=") && named(t, said).is_none()) {
+            w.remove(k);
+            w.extend([new("per"), new(unit)]);
+        }
+    }
+    if let Some(k) = w.iter().position(|w| !w.quoted && w.raw.ends_with("'s") && !["what's", "who's", "where's", "that's", "let's", "it's", "there's", "how's"].contains(&&w.raw.to_lowercase()[..])) {
+        let name = w.remove(k).raw;
+        w.extend([new("of"), split(&name[..name.len() - 2]).pop().unwrap_or(new(""))]);
+    }
+    for k in (2..w.len()).rev() {
+        if !is(&w, k, "in") || !w[k - 1].raw.starts_with(|c: char| c.is_ascii_digit()) { continue }
+        let mut r = Reader { t, w: w[..k - 1].to_vec(), k: 0, notes: vec![] };
+        let from = (0..k - 1).find(|j| { r.k = *j; r.one(COMPARE).is_some() && r.end() }).filter(|j| *j == 0 || named(t, &w[j - 1].w).is_none());
+        r = Reader { t, w: w[k + 1..].to_vec(), k: 0, notes: vec![] };
+        if let (Some(from), Some(_)) = (from, r.column().filter(|c| t.columns[*c].kind == "number")) {
+            let to = k + 1 + r.k;
+            w.remove(k);
+            w[from..to - 1].rotate_left(k - from);
+        }
+    }
+    w
+}
+
 // ---------- words with a meaning ----------
 pub const STATISTICS: &[(&str, &str)] = &[
     ("average", "mean"), ("averages", "mean"), ("avg", "mean"), ("mean", "mean"), ("means", "mean"), ("sum", "sum"), ("sums", "sum"), ("total", "sum"), ("totals", "sum"), ("median", "median"), ("middle value", "median"),
@@ -65,6 +100,7 @@ pub const STATISTICS: &[(&str, &str)] = &[
 ];
 /// Words that people use for the rows themselves, if no column has that name.
 pub const ROWS: &[&str] = &["rows", "row", "lines", "line", "entries", "entry", "records", "record", "people", "persons", "person", "items", "item", "products", "product", "customers", "customer", "students", "student", "orders", "order", "cases", "case", "ones", "one", "things", "thing", "data", "everyone", "everybody", "everything", "all", "employees", "employee", "users", "user", "members", "member", "cars", "houses", "books", "places", "players", "patients", "children"];
+const PEOPLE: &[&str] = &["people", "persons", "everyone", "everybody", "men", "women", "adults"];
 const COMPARE: &[(&str, &str)] = &[
     (">=", ">="), ("<=", "<="), ("!=", "!="), (">", ">"), ("<", "<"), ("=", "="), (":", "="),
     ("greater than or equal to", ">="), ("more than or equal to", ">="), ("less than or equal to", "<="), ("smaller than or equal to", "<="), ("no less than", ">="), ("not less than", ">="), ("not below", ">="), ("not under", ">="), ("no more than", "<="), ("not more than", "<="), ("not above", "<="), ("not over", "<="),
@@ -402,6 +438,11 @@ impl<'t> Reader<'t> {
                 match (*last, &numbers[..]) {
                     (Some((c, o)), _) if op || matches!(o, "=" | "!=" | ">" | "<" | ">=" | "<=") && self.w.get(start).is_some_and(|w| w.raw.starts_with(|c: char| c.is_ascii_digit())) => c,
                     (None, [c]) if op => *c,
+                    // "people over 35"
+                    (None, [_, _, ..]) if op && start > 0 && PEOPLE.contains(&&self.w[start - 1].w[..]) && named(self.t, "age").is_some_and(|c| numbers.contains(&c)) => {
+                        self.notes.push("No column is named, so the age of the people is taken".into());
+                        named(self.t, "age").unwrap_or(0)
+                    }
                     (None, [_, _, ..]) if op => return Err(say!("Say which column is meant: {names}", names = numbers.iter().map(|c| self.t.columns[*c].name.as_str()).collect::<Vec<_>>().join(", "))),
                     _ => { self.k = from; return Ok(None) }
                 }
