@@ -180,30 +180,6 @@ fn decoded(cx: &mut Cx, v: Option<Vec<u8>>) -> R {
         _ => cx.refuse(No::Undefined, "These bytes are no text in UTF-8 or ASCII"),
     }
 }
-const SIX: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-pub fn base64(cx: &mut Cx, a: &[Expr]) -> R {
-    let t = str(&a[0]);
-    utf8(cx, t);
-    cx.note("This only writes the bytes in another way. It keeps nothing secret");
-    text(t.as_bytes().chunks(3).map(|c| {
-        let n = c.iter().fold(0, |n, b| n << 8 | u32::from(*b)) << (8 * (3 - c.len()));
-        (0..4).map(|k| if k <= c.len() { SIX[(n >> (18 - 6 * k) & 63) as usize] as char } else { '=' }).collect::<String>()
-    }).collect::<String>())
-}
-pub fn from_base64(cx: &mut Cx, a: &[Expr]) -> R {
-    let t: Vec<u8> = str(&a[0]).trim().trim_end_matches('=').bytes().map(|b| match b { b'-' => b'+', b'_' => b'/', b => b }).collect();
-    let six: Option<Vec<u32>> = t.iter().map(|b| SIX.iter().position(|s| s == b).map(|k| k as u32)).collect();
-    let v = six.filter(|v| v.len() % 4 != 1).map(|v| v.chunks(4).flat_map(|c| {
-        let n = c.iter().fold(0, |n, s| n << 6 | s) << (6 * (4 - c.len()));
-        (0..c.len() - 1).map(move |k| (n >> (16 - 8 * k) & 255) as u8).collect::<Vec<_>>()
-    }).collect());
-    decoded(cx, v)
-}
-/// Letters, digits and = as base 64 has them. A short word could be one as well, so quotes or a length of eight are needed.
-pub fn code64(t: &str) -> Option<Expr> {
-    let v = crate::read::quoted(t).unwrap_or(t.trim());
-    (v.len() >= 4 && v.trim_end_matches('=').bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'/' | b'-' | b'_'))).then(|| Expr::str(v))
-}
 
 // ---------- Scrabble ----------
 const POINTS: [i64; 26] = [1, 3, 3, 2, 1, 4, 2, 4, 1, 8, 5, 1, 3, 1, 1, 3, 10, 1, 1, 1, 1, 4, 4, 8, 4, 10];

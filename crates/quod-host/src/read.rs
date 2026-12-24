@@ -1037,7 +1037,7 @@ impl Reader {
         let p = places(&r.expr).pop()?;
         let (kind, text) = (p[0].as_i64()? as usize, p[1].as_str()?);
         let low = fold(text);
-        let is = p.get(2).and_then(Expr::as_i64).map(|k| k as usize).or_else(|| { let t = self.table.tables_with(&low); self.table.kinds.iter().enumerate().position(|(n, k)| t.contains(&n) || k.def.is.is_none() && k.def.read.and_then(|f| f(text)).is_some()) });
+        let is = p.get(2).and_then(Expr::as_i64).map(|k| k as usize).or_else(|| { let t = self.table.tables_with(&low); self.table.kinds.iter().enumerate().position(|(n, k)| t.contains(&n) || k.name != "Any" && k.def.is.is_none() && k.def.read.and_then(|f| f(text)).is_some()) });
         Some(format!("This needs {}, and \"{text}\" is {}.", self.table.describe(kind), is.map_or("none that is known here".into(), |k| self.table.describe(k))))
     }
     /// A formula that was understood and needs one value more: "kinetic energy of a car at 100 km/h".

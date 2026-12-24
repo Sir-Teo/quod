@@ -277,7 +277,13 @@ pub fn read_offer(t: &str) -> Option<Expr> {
     if let Some(p) = [" each", " a piece", " apiece"].iter().find_map(|w| low.strip_suffix(w)) {
         return Some(list(vec![Expr::from(1), read_money(p)?])).filter(is_offer);
     }
-    let pair = |a: &str, p: &str| Some(list(vec![amount(a.trim().trim_end_matches(',').trim_end_matches(" costs").trim_end_matches(" pack").trim_end_matches(" bottle").trim_end_matches(" bag").trim_end_matches(" box"))?, read_money(p)?]));
+    let pair = |a: &str, p: &str| {
+        let a = a.trim().trim_end_matches(',').trim_end_matches(" costs").trim_end_matches(" pack").trim_end_matches(" bottle").trim_end_matches(" bag").trim_end_matches(" box");
+        let n = amount(a)?;
+        // Six eggs stay eggs in the answer
+        let thing = a.split_once(' ').filter(|_| n.is_number()).map(|x| Expr::str(x.1.trim()));
+        Some(list([n, read_money(p)?].into_iter().chain(thing).collect()))
+    };
     [" for ", " at ", " costs ", " cost ", " is ", " = ", " @ "].iter().find_map(|w| {
         let (a, b) = low.split_once(w)?;
         pair(a, b).or_else(|| if *w == " for " { pair(b, a) } else { None })
@@ -287,10 +293,13 @@ pub fn read_offer(t: &str) -> Option<Expr> {
     }).filter(is_offer)
 }
 pub fn is_offer(e: &Expr) -> bool {
-    matches!(e.args_of("List"), Some([a, p]) if (a.is_number() && positive(a) || ["g", "L", "m", "m^2"].iter().any(|u| is(a, u))) && is_money(p))
+    matches!(e.args_of("List"), Some([a, p, thing @ ..]) if (thing.is_empty() || a.is_number() && matches!(thing, [t] if t.as_str().is_some())) && (a.is_number() && positive(a) || ["g", "L", "m", "m^2"].iter().any(|u| is(a, u))) && is_money(p))
 }
 pub fn said_offer(e: &Expr) -> String {
-    match e.args_of("List") { Some([a, p]) => format!("{} for {}", said(a), said(p)), _ => e.to_string() }
+    let Some([a, p, thing @ ..]) = e.args_of("List") else { return e.to_string() };
+    // A price has two places or none
+    let price = match said(p) { t if t.rsplit_once('.').is_some_and(|x| x.1.len() == 1) => t + "0", t => t };
+    format!("{}{} for {price}", said(a), thing.first().and_then(Expr::as_str).map_or(String::new(), |t| format!(" {t}")))
 }
 /// `kg`, `100 g`, `litre`: what a price is for.
 pub fn read_measure(t: &str) -> Option<Expr> {

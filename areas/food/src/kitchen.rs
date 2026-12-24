@@ -85,7 +85,7 @@ fn scaled(cx: &mut Cx, t: &str, by: f64) -> R {
     }
     let parts: Vec<String> = parts.iter().flat_map(|p| {
         // "salt and pepper" is one line, "2 eggs and 100 g sugar" are two
-        let cut: Vec<&str> = p.split(" and ").collect();
+        let cut: Vec<&str> = p.split(" and ").flat_map(|p| p.split(" with ")).collect();
         if cut.len() > 1 && cut[1..].iter().all(|c| count(&words(c)).is_some()) { cut.into_iter().map(String::from).collect() } else { vec![p.clone()] }
     }).collect();
     for p in parts.iter().map(|p| p.trim().trim_start_matches(['-', '*', '\u{2022}']).trim()).filter(|p| !p.is_empty()) {
@@ -141,6 +141,8 @@ pub fn times(cx: &mut Cx, a: &[Expr]) -> R {
 /// A recipe has an amount somewhere.
 pub fn read_recipe(t: &str) -> Option<Expr> {
     let t = t.trim();
+    // "a recipe for 4 with 300 g flour": how many eat now changes nothing when everything is doubled
+    let t = t.strip_prefix("for ").unwrap_or(t).split_once(" with ").filter(|(n, _)| { let n = words(n.trim_end_matches(" people").trim_end_matches(" persons")); count(&n).is_some_and(|c| c.1 == n.len()) }).map_or(t, |(_, r)| r);
     let t = ["with ", "of "].iter().find_map(|w| t.strip_prefix(w)).unwrap_or(t);
     // "for 6 people: 300 g flour" has been cut in the wrong place
     if ["people", "persons", "servings", "portions", "recipe", "the", "this"].iter().any(|w| t.trim_end_matches(':').starts_with(w)) { return None }

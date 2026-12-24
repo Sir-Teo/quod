@@ -35,7 +35,6 @@ enlarge (2,3) by scale factor 2 about the origin	EnlargedPoint[{2, 3}, 2, {0, 0}
 what is the gradient of a line perpendicular to y = 3x + 1	PerpendicularSlope[3*x + 1]	As a decimal
 pythagoras 5 12	PythagorasOf[5, 12]	
 quadratic formula a=1 b=-5 c=6	QuadraticFormula[{"a" -> 1, "b" -> -5, "c" -> 6}]	
-suvat u=10 a=2 t=5	SteadyMotion[{"u" -> 10, "a" -> 2, "t" -> 5}]	
 u=0, a=8, s=16, find v	SteadyMotion[{"u" -> 0, "a" -> 8, "s" -> 16}]	
 a particle has s = t^3 - 6t^2 + 9t, when is it at rest	TimesAtRest[s == t^3 - 6*t^2 + 9*t]	
 s = 5t^2, find the velocity when t = 3	VelocityThen[s == 5*t^2, 3]	

@@ -23,7 +23,7 @@ Eigenvalues[a_]:={7} ;;; Eigenvalues[{{1,2},{3,4}}]	?value	{(5+Sqrt[33])/2,(5-Sq
 1 KiB to B	value	1024
 1 GiB to MB	value	1073741824/1000000
 1 mw to W	declines
-1 mb to kb	declines
+1 mb to kb	value	1000
 1 MM to m	declines
 5 km to mi	value	5000/1609.344
 1 kg to lb	value	100000000/45359237

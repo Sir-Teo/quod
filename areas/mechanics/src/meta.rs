@@ -136,6 +136,16 @@ pub fn measures(cx: &mut Cx, a: &[Expr]) -> R {
     }
     Ok(Out::Done(Expr::str(v.join(" or "))))
 }
+/// `kg m^2/s^3` is the watt. A unit of another size, such as km/h, has no other name here.
+pub fn called(cx: &mut Cx, a: &[Expr]) -> R {
+    known(cx, &a[0])?;
+    let Some(u) = a[0].as_str().and_then(unit::unit) else { return cx.refuse(No::Input, "This unit is not known here") };
+    let v: Vec<_> = QUANTITIES.iter().filter(|q| unit::unit(q.1).is_some_and(|w| w.dim == u.dim && w.factor == u.factor)).map(|q| format!("{} ({}), the unit of {}", q.2, q.1, q.0.split('|').next().unwrap_or(""))).collect();
+    if v.is_empty() {
+        return cx.refuse(No::Unsupported, "No unit of this size has a name here");
+    }
+    Ok(Out::Done(Expr::str(v.join(" or "))))
+}
 pub fn is_quantity(_: &mut Cx, a: &[Expr]) -> R {
     Ok(Out::Done(Expr::bool(unit::is(&a[0]))))
 }

@@ -344,6 +344,14 @@ fn cups(t: &str) -> Reply {
         Some(Ok(p.as_usual(format!("One US cup of {} is taken as {} to {} g", f.1, f.2, f.3))))
     })
 }
+/// `U+2713`: nobody means a sum by that.
+fn code_point(t: &str) -> Reply {
+    let hex = t.trim().trim_end_matches('?').strip_prefix(['u', 'U'])?.strip_prefix('+').filter(|h| (4..=6).contains(&h.len()) && h.chars().all(|c| c.is_ascii_hexdigit()))?;
+    let c = u32::from_str_radix(hex, 16).ok().and_then(char::from_u32).filter(|c| !c.is_control())?;
+    let mut f = Found::new(AREA, format!("the character U+{}", hex.to_uppercase())).answer("Character", vec![c.to_string().into()], Grade::EXACT, "The number is the place of the character in Unicode");
+    f.answer.as_mut()?.value = Some(quod_expr::Expr::str(c.to_string()));
+    Some(Ok(f.note(format!("Number {} in Unicode, and &#x{}; in HTML", c as u32, hex.to_uppercase()))))
+}
 fn oven(t: &str) -> Reply {
     const MARKS: &[(&str, i64, i64)] = &[("1/4", 110, 225), ("1/2", 120, 250), ("1", 140, 275), ("2", 150, 300), ("3", 170, 325), ("4", 180, 350), ("5", 190, 375), ("6", 200, 400), ("7", 220, 425), ("8", 230, 450), ("9", 240, 475)];
     let table = |f: Found| f.table("Gas marks", &["gas mark", "°C", "°F"], MARKS.iter().map(|m| vec![m.0.into(), m.1.to_string(), m.2.to_string()]).collect());
@@ -353,6 +361,14 @@ fn oven(t: &str) -> Reply {
         let mut f = Found::new(AREA, format!("gas mark {} as a temperature", m.0)).answer("Oven temperature", vec![line.into()], Grade::ESTIMATE, "The usual table of gas marks, which is rounded to what ovens can be set to");
         f.answer.as_mut()?.value = Some(quod_expr::Expr::from(if hot { m.2 } else { m.1 }));
         return Some(Ok(table(f).note("In a fan oven, use about 20 °C less.")));
+    }
+    // Fahrenheit goes in steps of 25 from mark to mark
+    if let Some((f, m)) = try_fit(t, &["(what|convert) (is) * (degrees) f|fahrenheit|°f (oven) (in|to|into|as) (a) gas mark", "(what) gas mark (is) * (degrees) (f|fahrenheit|°f)"], |c| {
+        let f = c[0].parse::<i64>().ok()?;
+        Some((f, MARKS.iter().find(|m| (m.2 - f).abs() <= 10)?))
+    }) {
+        let p = Found::new(AREA, format!("{f} °F as a gas mark")).answer("Gas mark", vec![format!("gas mark {}", m.0).into()], Grade::ESTIMATE, "The usual table of gas marks, which is rounded to what ovens can be set to");
+        return Some(Ok(table(p)));
     }
     let c = try_fit(t, &["(what|convert) (is) * (degrees) c|celsius|°c|degrees (in|to|into|as) (a) gas mark", "(what) gas mark (is) * (degrees) (c|celsius|°c)"], |c| c[0].trim_end_matches("°c").trim_end_matches("°C").trim_end_matches(['c', 'C', '°', ' ']).parse::<i64>().ok())?;
     let m = MARKS.iter().find(|m| m.1 == c).or_else(|| MARKS.iter().find(|m| (m.1 - c).abs() <= 5))?;
@@ -825,7 +841,7 @@ pub fn read(t: &str) -> Reply {
     if !t.contains(|c: char| c.is_ascii_digit()) && !has_word(t, &["marathon", "cup"]) {
         return None;
     }
-    estimate(t).or_else(|| in_turn(t)).or_else(|| by_the_hour(t)).or_else(|| letter_words(t)).or_else(|| money_sum(t)).or_else(|| change(t)).or_else(|| cheaper(t)).or_else(|| offer(t)).or_else(|| exchange(t)).or_else(|| profit(t)).or_else(|| yearly(t)).or_else(|| in_ratio(t)).or_else(|| needed(t)).or_else(|| games(t)).or_else(|| kitchen(t)).or_else(|| cups(t)).or_else(|| oven(t)).or_else(|| roast(t)).or_else(|| racing(t)).or_else(|| map_scale(t)).or_else(|| think(t)).or_else(|| shopping(t)).or_else(|| by_price(t))
+    code_point(t).or_else(|| estimate(t)).or_else(|| in_turn(t)).or_else(|| by_the_hour(t)).or_else(|| letter_words(t)).or_else(|| money_sum(t)).or_else(|| change(t)).or_else(|| cheaper(t)).or_else(|| offer(t)).or_else(|| exchange(t)).or_else(|| profit(t)).or_else(|| yearly(t)).or_else(|| in_ratio(t)).or_else(|| needed(t)).or_else(|| games(t)).or_else(|| kitchen(t)).or_else(|| cups(t)).or_else(|| oven(t)).or_else(|| roast(t)).or_else(|| racing(t)).or_else(|| map_scale(t)).or_else(|| think(t)).or_else(|| shopping(t)).or_else(|| by_price(t))
 }
 
 #[cfg(test)]

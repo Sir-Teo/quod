@@ -51,5 +51,6 @@ scale the recipe from 4 to 10 servings: 1 cup milk, 1/2 tsp salt, pepper	ScaleRe
 double the recipe: 300 g flour, 2 eggs, 250 ml milk	MultiplyRecipe["300 g flour, 2 eggs, 250 ml milk", 2]	
 halve the recipe: 1 cup sugar, 3 eggs	MultiplyRecipe["1 cup sugar, 3 eggs", 1/2]	
 double a recipe with 250 g flour, 2 eggs	MultiplyRecipe["250 g flour, 2 eggs", 2]	
+double a recipe for 4 with 300 g flour	MultiplyRecipe["300 g flour", 2]	
 cake tin 20 cm to 26 cm	PanFactor[Quantity[20, "cm"], Quantity[26, "cm"]]	
 from a 20 cm tin to a 26 cm tin	PanFactor[Quantity[20, "cm"], Quantity[26, "cm"]]	

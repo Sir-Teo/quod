@@ -4,7 +4,7 @@
 //! and MW a megawatt, Mb a megabit and MB a megabyte. Full names (kilowatt, Miles) ignore case.
 //! An all-lowercase or all-uppercase spelling of a symbol (KM, kw, MPH) is accepted only when it
 //! has a single reading; otherwise the user is asked which one was meant.
-use quod_area::unit::{self, table::{PHRASES, PREFIXES, SIZES, UNITS}};
+use quod_area::unit::{self, table::{self, PHRASES, PREFIXES, SIZES, UNITS}};
 use quod_num::Rat;
 use std::collections::HashMap;
 use std::sync::OnceLock;
@@ -104,7 +104,8 @@ fn tables() -> &'static Tables {
             let base = Unit { sym: ss.split(' ').next().unwrap().into(), long: long.into(), f, d, off };
             let pres: Vec<&(&str, &str, i32)> = PREFIXES.iter().filter(|p| pre.split(' ').any(|q| q == p.0)).collect();
             for s in ss.split(' ').filter(|s| !s.is_empty()) {
-                syms.entry(s.into()).or_default().push(Unit { sym: s.into(), ..base.clone() });
+                // kb stands in the table, and is no thousand of bits
+                syms.entry(s.into()).or_default().insert(0, Unit { sym: s.into(), ..base.clone() });
                 for p in &pres {
                     let sym = format!("{}{s}", p.0);
                     let u = Unit { sym: sym.clone(), long: format!("{}{}", p.1, base.long), f: &base.f * &unit::prefix(p), ..base.clone() };
@@ -466,6 +467,13 @@ pub struct Converted {
 /// or a temperature is below absolute zero.
 pub fn convert(v: &Rat, from: &str, to: &str) -> Option<Result<Converted, String>> {
     let mut notes = vec![];
+    let small = |u: &str| table::SMALL.contains(&u.trim());
+    if small(from) && to.trim() == "b" || small(to) && from.trim() == "b" {
+        return Some(Err(table::SMALL_OR_BIT.into()));
+    }
+    if small(from) != small(to) {
+        note(&mut notes, table::SMALL_SAID);
+    }
     let a = unit(from, &mut notes)?;
     let b = unit(to, &mut notes)?;
     let ((a, ao, ad), (b, bo, bd)) = match (a, b) {
@@ -631,7 +639,10 @@ mod tests {
         assert_eq!(conv("3", "mm", "m").unwrap(), "3/1000");
         assert_eq!(conv("100", "Mb/s", "MB/s").unwrap(), "25/2");
         assert_eq!(conv("1", "Tb", "GB").unwrap(), "125");
-        assert_eq!(conv("1", "kb", "B").unwrap(), "125");
+        assert_eq!(conv("1", "kbit", "B").unwrap(), "125");
+        assert_eq!(conv("1", "kb", "B").unwrap(), "1000");
+        assert_eq!(conv("10", "mb", "Mbit").unwrap(), "80");
+        assert!(conv("8", "mb", "b").unwrap_err().contains("bytes"));
         assert_eq!(conv("1", "KB", "B").unwrap(), "1000");
         assert_eq!(conv("1", "KiB", "B").unwrap(), "1024");
         assert_eq!(conv("1", "Kilometers", "m").unwrap(), "1000");
@@ -639,7 +650,7 @@ mod tests {
         assert_eq!(conv("1", "KG", "g").unwrap(), "1000");
         assert_eq!(conv("60", "MPH", "mph").unwrap(), "60");
         assert_eq!(conv("1", "kwh", "J").unwrap(), "3600000");
-        for (a, b) in [("mw", "W"), ("MM", "m"), ("mb", "B"), ("M", "km"), ("Km", "m"), ("CAL", "J")] {
+        for (a, b) in [("mw", "W"), ("MM", "m"), ("M", "km"), ("Km", "m"), ("CAL", "J")] {
             assert!(conv("1", a, b).unwrap_err().contains("mean"), "{a}");
         }
         assert!(convert(&Rat::one(), "apples", "m").is_none());

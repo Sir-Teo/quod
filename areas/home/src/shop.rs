@@ -60,7 +60,7 @@ fn fair(a: &Expr) -> &str {
 }
 /// For one of the unit: the number, and the currency.
 fn each(cx: &Cx, offer: &Expr, per: &str) -> R<(Rat, String)> {
-    let [a, p] = offer.args() else { return cx.refuse(No::Input, "An offer is an amount and its price: {Quantity[750, \"g\"], 16/5}") };
+    let [a, p, ..] = offer.args() else { return cx.refuse(No::Input, "An offer is an amount and its price: {Quantity[750, \"g\"], 16/5}") };
     let n = match a.as_rat() { Some(n) => n, None => number(cx, a, per)? };
     let (v, coin) = match p.args_of("Quantity") { Some([v, c]) => (v.as_rat(), c.as_str().unwrap_or("")), _ => (p.as_rat(), "") };
     match v { Some(v) => Ok((&v / &n, coin.into())), None => cx.refuse(No::Input, "The price has to be a number") }

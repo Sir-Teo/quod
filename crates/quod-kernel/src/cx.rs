@@ -606,6 +606,10 @@ impl<'k> Cx<'k> {
     pub fn source(&mut self, s: Arc<Source>) {
         self.st_mut().used.join(&Prov::source(s));
     }
+    /// Has the value a source by now?
+    pub fn sourced(&self) -> bool {
+        !self.st().used.sources().is_empty()
+    }
     /// The list of solutions may not be complete.
     pub fn incomplete(&mut self) {
         self.st_mut().used.join(&Prov::incomplete());

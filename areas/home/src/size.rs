@@ -38,6 +38,10 @@ pub fn read_paper(t: &str) -> Option<Expr> {
     if iso(low).is_some() {
         return Some(Expr::str(low.to_uppercase()));
     }
+    // An envelope for a letter is no sheet of the size Letter
+    if t.to_lowercase().contains("envelope") && low != "dl" {
+        return None;
+    }
     NAMED.iter().find(|n| n.0.split('|').any(|x| x == low)).map(|n| Expr::str(n.1))
 }
 pub fn is_paper(e: &Expr) -> bool {
@@ -59,7 +63,8 @@ pub fn paper_size(cx: &mut Cx, a: &[Expr]) -> R {
         None if name.starts_with('C') => cx.note("By ISO 269: C sizes are envelopes, and C4 takes an A4 sheet flat"),
         None => cx.note("By ISO 216: each size is the one before it cut in half, and all have the same shape"),
     }
-    done(list(vec![rule("width", mm(s[0])), rule("height", mm(s[1])), rule("in inches", Expr::str(format!("{} x {}", plain(&inch(s[0])), plain(&inch(s[1]))))), rule("area", rat(round(&Rat::frac(s[0] * s[1], 100_000_000), 4), "m^2"))]))
+    let cm = |x: i64| plain(&Expr::rat(Rat::frac(x, 10 * TENTH)));
+    done(list(vec![rule("width", mm(s[0])), rule("height", mm(s[1])), rule("in centimetres", Expr::str(format!("{} x {}", cm(s[0]), cm(s[1])))), rule("in inches", Expr::str(format!("{} x {}", plain(&inch(s[0])), plain(&inch(s[1]))))), rule("area", rat(round(&Rat::frac(s[0] * s[1], 100_000_000), 4), "m^2"))]))
 }
 pub fn paper_plot(cx: &mut Cx, a: &[Expr]) -> R {
     let name = a[0].as_str().unwrap_or("");

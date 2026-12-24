@@ -191,8 +191,13 @@ fn bags(cx: &mut Cx, m3: &Rat, bag: &Expr, out: &mut Vec<Expr>) -> R<()> {
 }
 const MASS: &str = "One cubic metre of ordinary concrete weighs about 2.4 t. How thick it has to be, how strong and what goes under it is not answered here";
 pub fn slab(cx: &mut Cx, a: &[Expr]) -> R {
-    let m3 = &cubic(cx, &a[0])? * &waste(cx, &a[1])?;
+    let (bare, more) = (cubic(cx, &a[0])?, waste(cx, &a[1])?);
+    let m3 = &bare * &more;
     let mut out = volumes(cx, &m3, &a[0].args()[0])?;
+    if more != int(1) {
+        let v = volumes(cx, &bare, &a[0].args()[0])?;
+        out.insert(0, rule("without extra", v[0].args()[1].clone()));
+    }
     out.push(rule("weight", rat(round(&(&m3 * &Rat::frac(24, 10)), 2), "t")));
     cx.note(MASS);
     done(list(out))

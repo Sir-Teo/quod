@@ -54,7 +54,7 @@ fn pictures_stand_in_rows() {
 /// What the help of the area says about options is true.
 #[test]
 fn options_named_in_the_help_are_there() {
-    for e in area_plots::AREA.entries {
+    for e in quod_all::AREAS.iter().filter(|a| a.name == "plots").flat_map(|a| a.entries) {
         let Some((_, list)) = e.usage.split_once("options such as ").or(e.usage.split_once("option ")) else { continue };
         let known = known(e.sig);
         for o in list.split([',', ' ']).filter(|o| !o.is_empty() && *o != "and") {

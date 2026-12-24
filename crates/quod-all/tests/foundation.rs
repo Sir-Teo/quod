@@ -33,7 +33,7 @@ fn a_million_numbers_fit_and_add_up() {
     // Packed all the way: one step of work for each number is some millions, and a list of expressions would take hundreds
     assert!(r.units() < 100_000_000, "{}", r.units());
     // Making the lists is work of the language. The table around them adds a few steps for each number and copies nothing
-    k.input("n = Range[10^6]; half = n/2.;").unwrap();
+    _ = k.input("n = Range[10^6]; half = n/2.;").unwrap();
     let r = k.input("t = Tabular[{\"n\" -> n, \"half\" -> half}]; {Length[t], Total[TableColumn[t, \"n\"]]}").unwrap();
     assert_eq!(r.value().unwrap().to_string(), "{1000000, 500000500000}");
     assert!(r.units() < 20_000_000, "{}", r.units());

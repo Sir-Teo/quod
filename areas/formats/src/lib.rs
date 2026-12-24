@@ -40,11 +40,11 @@ fn maybe(e: &Expr) -> bool {
 }
 pub const AREA: Area = Area::new("formats", "Tables, files and codes as text", &[
     Entry::kind("AnyText", "any text", |e| e.as_str().is_some()).read(plain).samples(&[("hello", "\"hello\""), ("\"a b\"", "\"a b\"")]),
-    Entry::kind("PastedText", "the text of a table, with all its lines", |e| e.as_str().is_some()).read(|t| plain(t).filter(|_| t.contains(['\n', '"', ',']))).said(sheet::text_said).samples(&[("\"a,b\"", "\"a,b\""), ("\"day,rain\n1,3\n2,5\"", "\"day,rain\n1,3\n2,5\"")]),
+    Entry::kind("PastedText", "the text of a table, with all its lines", |e| e.as_str().is_some()).read(|t| plain(t).filter(|_| t.contains(['\n', '"', ',']) && !["convert ", "turn ", "make ", "put "].iter().any(|w| t.trim_start().starts_with(w)))).said(sheet::text_said).samples(&[("\"a,b\"", "\"a,b\""), ("\"day,rain\n1,3\n2,5\"", "\"day,rain\n1,3\n2,5\"")]),
     Entry::kind("TableText", "the text of a table", |e| e.as_str().is_some()).read(|t| plain(t).filter(|_| t.contains(['\n', '"', ',']))).said(|e| match sheet::lines(e) { 0 | 1 => sheet::text_said(e), n => format!("of {n} lines") }).samples(&[("\"a,b\"", "\"a,b\"")]),
     Entry::kind("FormatName", "the name of a format such as CSV, or Automatic", is_format).read(|t| convert::format_named(t).map(Expr::str)).samples(&[("CSV", "\"CSV\""), ("json", "\"JSON\"")]),
     Entry::kind("YesNoAutomatic", "True, False or Automatic", maybe).samples(&[("Automatic", "Automatic"), ("True", "True")]),
-    Entry::kind("BytesOrText", "a ByteArray, a text or a list of numbers from 0 to 255", |e| e.as_str().is_some() || e.head_name() == Some("ByteArray") || e.is_list()).read(|t| plain(t).filter(|_| !["decode", "encode"].iter().any(|w| quod_area::fold(t.trim()).starts_with(w)))).samples(&[("hello", "\"hello\""), ("hi", "\"hi\"")]),
+    Entry::kind("BytesOrText", "a ByteArray, a text or a list of numbers from 0 to 255", |e| e.as_str().is_some() || e.head_name() == Some("ByteArray") || e.is_list()).read(|t| plain(t).filter(|_| !["decode", "encode"].iter().any(|w| quod_area::fold(t.trim()).starts_with(w)) && !["of", "for"].contains(&t.trim()))).samples(&[("hello", "\"hello\""), ("hi", "\"hi\"")]),
     Entry::kind("AnyValue", "any value", |_| true).samples(&[("5", "5"), ("{1, x}", "{1, x}")]),
     Entry::kind("BaseName", "Base64, Base64URL, Base32 or Base16", |e| e.as_str().is_some()).read(bytes::base_named).said(|e| e.as_str().unwrap_or("").to_lowercase()).samples(&[("base64", "\"Base64\""), ("hex", "\"Base16\"")]),
     Entry::kind("SignCode", "a code of signs such as UTF-8", |e| e.as_str().is_some()).samples(&[("UTF-8", "\"UTF-8\""), ("UTF-16LE", "\"UTF-16LE\"")]),
@@ -52,7 +52,7 @@ pub const AREA: Area = Area::new("formats", "Tables, files and codes as text", &
     Entry::kind("ColumnName", "the name of a column, or nothing", |e| e.as_str().is_some()).samples(&[("", "\"\"")]),
     // ---------- a table that is pasted ----------
     Entry::run("SemanticImportString[text: PastedText, Header -> YesNoAutomatic = Automatic, Decimal -> Any = Automatic, DayFirst -> YesNoAutomatic = Automatic] -> Tabular", "a table from a text: CSV, cells of a spreadsheet, Markdown or JSON, with the kind of each column", Machine, sheet::semantic)
-        .pasted(sheet::pasted).ask(&["(a|) table from {text}"]).cite(CSV)
+        .pasted(sheet::pasted).ask(&["(a|) table from {text}", "(convert|turn|make|put) {text} (to|into|in) [a] table"]).cite(CSV)
         .cards(&[("How the columns were read", "ColumnTypes[#]"), ("Statistics", "TabularSummary[#]"), ("Texts in it", "TextSummary[#]"), ("Chart", "TabularChart[#]")])
         .examples(&[
             ("SemanticImportString[\"day,rain (mm)\\n1,3.5\\n2,\\n3,0.5\\n\"]", "Tabular[{\"day\" -> {1, 2, 3}, \"rain\" -> {Quantity[3.5, \"mm\"], Missing[], Quantity[0.5, \"mm\"]}}]"),
@@ -146,7 +146,7 @@ pub const AREA: Area = Area::new("formats", "Tables, files and codes as text", &
         .examples(&[("base64 encode foobar", "\"Zm9vYmFy\""), ("BaseEncode[\"fooba\"]", "\"Zm9vYmE=\""), ("hello world in base64", "\"aGVsbG8gd29ybGQ=\""), ("base32 encode foob", "\"MZXW6YQ=\""), ("BaseEncode[\"foobar\", \"Base16\"]", "\"666f6f626172\""), ("BaseEncode[\"a\", \"Base7\"]", "refused not known here")]),
     Entry::run("BaseDecode[text: Text, code: BaseName = \"Base64\"] -> ByteArray", "the bytes behind a text in base64, base32 or base16", Exact, bytes::base_decode).cite(BASE)
         .examples(&[("BaseDecode[\"Zm9vYg==\"]", "ByteArray[\"Zm9vYg==\"]"), ("BaseDecode[\"MZXW6===\", \"Base32\"]", "ByteArray[\"Zm9v\"]"), ("BaseDecode[\"666F\", \"Base16\"]", "ByteArray[\"Zm8=\"]"), ("BaseDecode[\"Zm9vYh==\"]", "refused not complete")]),
-    Entry::run("DecodedText[text: AnyText, code: BaseName = \"Base64\"] -> Any", "the text behind base64", Exact, bytes::decoded).cite(BASE).ask(&["{code} decode {text}", "decode {code} {text}", "decode {text} from (base64|base 64)", "{text} from (base64|base 64)", "what does {text} mean in (base64|base 64)", "decode [the] (base64|base 64) (text|string|code) {text}"])
+    Entry::run("DecodedText[text: AnyText, code: BaseName = \"Base64\"] -> Any", "the text behind base64", Exact, bytes::decoded).cite(BASE).ask(&["{code} decode {text}", "decode {code} {text}", "decode {text} from (base64|base 64)", "{text} from (base64|base 64)", "what does {text} mean in (base64|base 64)", "decode [the] (base64|base 64) (text|string|code) {text}", "{text} (base64|base 64) to text", "(base64|base 64) {text} to text"])
         .examples(&[("base64 decode Zm9vYmFy", "\"foobar\""), ("decode base64 Zm9vYmE=", "\"fooba\""), ("DecodedText[\"/w==\"]", "ByteArray[\"/w==\"]"), ("base64 decode he*lo", "refused does not occur")]),
     Entry::run("URLEncode[text: AnyText] -> Text", "a text as it may stand in a web address", Exact, bytes::url_encode).cite("RFC 3986, section 2; Python 3 documentation, urllib.parse.quote").laws(&["URLDecode[URLEncode[text]] === text"])
         .ask(&["(url|uri|percent) encode {text}", "(url|uri|percent) (encoding|code) of {text}", "{text} url encoded"]).examples(&[("url encode a b&c=é", "\"a%20b%26c%3D%C3%A9\""), ("URLEncode[\"~a.b_c-d/\"]", "\"~a.b_c-d%2F\"")]),

@@ -1,7 +1,7 @@
 //! Calls and values as they were saved, so that a notebook of today opens in ten years. `quod-all freeze` adds what is new
 //! at the end of a wave. Lines are never changed or taken out: whoever changes the arguments of a name that is in here
 //! keeps the old way of writing it as well.
-use quod_expr::{parse, wire};
+use quod_expr::{parse, wire, Expr};
 use quod_host::{table::{Chosen, Fit}, System};
 use std::{collections::BTreeMap, path::PathBuf};
 
@@ -45,7 +45,9 @@ pub fn faults(s: &System, text: &str) -> Vec<String> {
         };
         let head = e.head_name().unwrap_or("");
         let value = (0..t.kinds.len()).any(|k| (t.kinds[k].name == head || !t.has(head) && !matches!(t.kinds[k].name, "Any" | "Held" | "Formula")) && t.fit(&e, k) == Fit::Yes);
-        let known = t.has(head) && !matches!(t.choose(head, e.args()), Chosen::Wrong(..)) || s.kernel().input(call).is_ok_and(|r| r.value().is_ok_and(|v| *v != e));
+        // 2/5 is a division until its value is taken
+        let args = s.kernel().input(&Expr::list(e.args().to_vec()).to_string()).ok().and_then(|r| Some(r.value().ok()?.args().to_vec())).unwrap_or_else(|| e.args().to_vec());
+        let known = t.has(head) && !matches!(t.choose(head, &args), Chosen::Wrong(..)) || s.kernel().input(call).is_ok_and(|r| r.value().is_ok_and(|v| *v != e));
         if !value && !known {
             bad.push(format!("{call} meant something when it was saved, and does not fit now"));
         }

@@ -277,6 +277,10 @@ impl Choice {
                 };
                 inside_note(cx, f);
                 cx.rests_on(granted(f, *by));
+                // Looked up in a table that the entry names, and it said nothing more exact itself
+                if matches!(by, area::Basis::Sourced) && !f.entry.cite.is_empty() && !cx.sourced() {
+                    cx.source(Arc::new(Source::new(f.entry.cite, f.entry.usage)));
+                }
                 out(o)
             }
             Does::Search(run, claim) => {

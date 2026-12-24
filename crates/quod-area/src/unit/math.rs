@@ -1,5 +1,6 @@
 //! Arithmetic with quantities, and with values that are known only up to an error.
 use super::*;
+use super::table::{SMALL, SMALL_OR_BIT, SMALL_SAID};
 use crate::{say, Cx, No, Out, R};
 
 fn parts(cx: &Cx, q: &Expr) -> R<(Expr, String, Unit)> {
@@ -103,6 +104,14 @@ pub fn convert(cx: &mut Cx, a: &[Expr]) -> R {
     let to = a[1].as_str().unwrap_or("");
     let Some(y) = unit(to) else { return cx.refuse(No::Input, say!("The unit {to} is not known here", to)) };
     alike(cx, (&u, &x), (to, &y))?;
+    // Who writes mb for megabytes may well mean bytes with b
+    let small = |u: &str| SMALL.contains(&u);
+    if small(&u) && to == "b" || small(to) && u == "b" {
+        return cx.refuse(No::Input, SMALL_OR_BIT);
+    }
+    if small(&u) != small(to) {
+        cx.note(SMALL_SAID);
+    }
     Ok(Out::Done(quantity(cx.value(&y.show(x.base(v)))?, to)))
 }
 /// Both in base units, for comparing.

@@ -58,11 +58,15 @@ pub const UNITS: &[(&str, &str, &str, &str, &str)] = &[
     // Data, parts
     ("bit b", "bit", "1", "bit", DATA), ("B", "byte", "8", "bit", DATA), ("KB", "", "8000", "bit", ""), ("bps", "", "1", "bit s-1", DATA),
     // As people type them: nobody has a thousandth of a bit
-    ("mb", "", "8000000", "bit", ""), ("gb", "", "8000000000", "bit", ""), ("tb", "", "8000000000000", "bit", ""), ("mbit", "", "1000000", "bit", ""), ("gbit", "", "1000000000", "bit", ""), ("mbps", "", "1000000", "bit s-1", ""), ("gbps", "", "1000000000", "bit s-1", ""),
+    ("kb", "", "8000", "bit", ""), ("mb", "", "8000000", "bit", ""), ("gb", "", "8000000000", "bit", ""), ("tb", "", "8000000000000", "bit", ""), ("mbit", "", "1000000", "bit", ""), ("gbit", "", "1000000000", "bit", ""), ("mbps", "", "1000000", "bit s-1", ""), ("gbps", "", "1000000000", "bit s-1", ""),
     ("%", "percent", "1/100", "", ""), ("ppm", "", "1/1000000", "", ""), ("ppb", "", "1/1000000000", "", ""),
     // Some amount of whatever currency the arguments are in, and what people write without saying whose dollars they mean
     ("XXX", "", "1", "money", ""), ("$", "", "1", "money", ""),
 ];
+/// In small letters these are taken as bytes, and the answer says so.
+pub const SMALL: [&str; 4] = ["kb", "mb", "gb", "tb"];
+pub const SMALL_SAID: &str = "kb, mb and gb are taken as bytes, as most people mean them. For bits write kbit, Mbit or Mb";
+pub const SMALL_OR_BIT: &str = "b is the bit and B the byte, eight times as much. Write bits or bytes";
 pub const COINS: &str = "EUR USD GBP JPY CNY INR CHF CAD AUD NZD SEK NOK DKK PLN CZK HUF RON BGN TRY RUB UAH ILS ZAR EGP NGN KES BRL MXN ARS CLP COP KRW IDR MYR PHP SGD THB VND HKD TWD SAR AED PKR BDT";
 /// Units of several words, written as one before they are looked up.
 pub const PHRASES: &[(&str, &str)] = &[
