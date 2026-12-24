@@ -274,6 +274,9 @@ impl Run<'_> {
         if !real(cx, &v)? {
             return Ok(Err((Kind::Undefined, format!("No {key} fits these values"))));
         }
+        if self.t.kinds[self.l.letters[k].kind].name == "Integer" && v.as_rat().is_some() && v.as_int().is_none() {
+            return Ok(Err((Kind::Undefined, format!("The {key} would be {v}, and it can only be a whole number"))));
+        }
         match least(cx, self.t, self.l, k, &v)? { Ok(p) => s.needs.extend(p), Err(m) => return Ok(Err((Kind::Undefined, m))) }
         s.known[k] = Some(v);
         Ok(Ok(()))
