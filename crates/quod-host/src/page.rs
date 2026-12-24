@@ -1,7 +1,7 @@
 //! A page is a list of titles and expressions, each worked out by the kernel. So every line has its own grade, conditions
 //! and sources, an author of cards cannot claim anything, and the same lines are the cells of a notebook.
 use crate::read::{Reader, Reading};
-use crate::table::{slot, Does, Fit};
+use crate::table::{put, slot, Does, Fit};
 use quod_expr::Expr;
 use quod_kernel::{Kernel, Record};
 use quod_num::work::Limits;
@@ -96,7 +96,7 @@ fn answer(r: &Reader, k: &Kernel, f: &Reading) -> Answer {
         let exact = |t: &Expr| (t.is_sym("Pi") || t.is_sym("E")) || t.head_name().is_some_and(|h| matches!(h, "Power" | "Sqrt" | "Log" | "ArcCos"));
         let number = (v.variables().is_empty() && !v.any(&mut |t| t.as_real().is_some()) && !v.head_name().is_some_and(|h| r.table.kind(h).is_ok() && h != "Quantity") && v.any(&mut |t| exact(t))).then(|| ("As a decimal".to_string(), Expr::call("N", vec![Expr::call("Slot", vec![Expr::from(1)])]), None));
         let law = f.form.map(|k| &r.table.forms[k]).filter(|f| matches!(f.does, Does::Relation(_) | Does::System(_)));
-        for (title, card, next) in number.into_iter().chain(cards(r, f.form.filter(|_| law.is_none()), v)) {
+        for (title, card, next) in number.into_iter().chain(cards(r, f.form.filter(|_| law.is_none()), &f.expr, v)) {
             let record = inner.answer(&slot(&card, &Expr::sym(NAME)), limits(100_000_000));
             // A card is there to help. What it cannot say is left out, not shown as an error.
             if record.value().is_ok() {
@@ -126,10 +126,15 @@ fn answer(r: &Reader, k: &Kernel, f: &Reading) -> Answer {
     }
     Answer { rest, says: r.echo(&f.expr), label: label(r, f), line: Line { title: "Answer".into(), code: f.expr.clone(), record, next: None }, reading: f.clone(), cards: lines, also: vec![] }
 }
-/// What there is to say about a value, from the entry that made it, its kind, and kinds that it can stand in for.
-fn cards(r: &Reader, form: Option<usize>, v: &Expr) -> Vec<(String, Expr, Option<String>)> {
+/// What there is to say about a value, from the entry that made it, its kind, and kinds that it can stand in for. In a card
+/// of a function the names of its parameters stand for what it was asked with.
+fn cards(r: &Reader, form: Option<usize>, call: &Expr, v: &Expr) -> Vec<(String, Expr, Option<String>)> {
     let t = &r.table;
     let mut out = vec![];
+    if let Some((f, all)) = form.map(|f| &t.forms[f]).and_then(|f| Some((f, f.given(call.args_of(f.name)?)?))) {
+        let names: Vec<_> = f.params.iter().map(|p| p.name).collect();
+        out.extend(f.entry.cards.iter().filter_map(|(title, e)| Some((title.to_string(), put(&quod_expr::parse(e).ok()?, &names, &all), None))));
+    }
     let mut add = |list: &[(&str, &str)], through: Option<&Expr>| {
         for (title, e) in list {
             if let Ok(e) = quod_expr::parse(e) {
@@ -137,7 +142,6 @@ fn cards(r: &Reader, form: Option<usize>, v: &Expr) -> Vec<(String, Expr, Option
             }
         }
     };
-    add(form.map_or(&[], |f| t.forms[f].entry.cards), None);
     if let Some(k) = t.kind_of(v) {
         add(k.entry.cards, None);
         for (other, how) in k.def.becomes {

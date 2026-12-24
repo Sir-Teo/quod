@@ -143,7 +143,9 @@ fn asked(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Asked,
     let says = |p: &Page| p.problem.as_ref().map_or(String::new(), |p| p.message.clone());
     let vague = |m: &str| m.starts_with("This cannot be computed yet") || m.ends_with("fits these values");
     let general = |m: &str| m.starts_with("This was not understood") || m.starts_with("The word") || vague(m);
-    if old.page.problem.is_none() || vague(&says(&mine)) && !general(&says(&old.page)) { (old, By::Before) } else { (Asked::done(mine), By::Areas) }
+    // "y = Indeterminate" says less than a reason why there is no tangent
+    let nothing = old.page.answer.as_ref().is_some_and(|a| a.lines.iter().any(|l| l.text.contains("Indeterminate")));
+    if old.page.problem.is_none() && !nothing || vague(&says(&mine)) && !general(&says(&old.page)) { (old, By::Before) } else { (Asked::done(mine), By::Areas) }
 }
 /// How the text would be read, for showing it while somebody types.
 pub fn reading(s: &System, text: &str, cx: &Context, brain: &dyn Brain, units: u64) -> Option<Reading> {
@@ -188,6 +190,10 @@ fn area(s: &System, r: &quod_host::read::Reading) -> &'static str {
     s.reader.table.areas.iter().find(|a| a.name == name).map_or("", |a| a.title)
 }
 pub fn picture(s: &System, title: &str, call: &Expr, v: &Expr) -> Option<Card> {
+    // A graph of formulas is drawn by the library for graphs, as those of the older readers are
+    if let Some([e]) = v.args_of("Hold").filter(|e| e[0].head_name() == Some("Plot") || e[0].head_name() == Some("ContourPlot")) {
+        return quod_ask::graph(title, e);
+    }
     let svg = quod_host::draw::svg(v, WIDTH, &|e| s.reader.table.say(e))?;
     let handles = v.args()[2].len();
     // The shapes are in the markup already. What dragging needs is the rest, and the call that drew it.
@@ -235,6 +241,18 @@ fn piece(s: &System, v: &Expr) -> Piece {
     let words = v.as_rat().is_some() || v.as_real().is_some() || v.any(&mut |t| matches!(t.head_name(), Some("Quantity" | "Entity" | "Rule" | "Around")) || t.as_str().is_some());
     if words || text != v.to_string() { Piece::from(text) } else { Piece::from(v) }
 }
+/// Each solution on a line of its own: {{x -> 2, y -> 3}, {x -> 3, y -> 2}} and {x == 2, x == 3}. One of several letters
+/// is one line, x = 3, y = 1.
+fn solutions(s: &System, v: &Expr) -> Option<Vec<Piece>> {
+    let part = |e: &Expr, head: &str| e.args_of(head).filter(|e| e.len() == 2 && e[0].as_sym().is_some()).map(|e| (e[0].clone(), format!("{} = {}", e[0], s.reader.table.say(&e[1]))));
+    let all = |v: &Expr, head: &str| v.args_of("List").filter(|v| !v.is_empty())?.iter().map(|e| part(e, head)).collect::<Option<Vec<_>>>();
+    let line = |v: &[(Expr, String)]| Piece::from(v.iter().map(|p| p.1.clone()).collect::<Vec<_>>().join(", "));
+    if let Some(v) = all(v, "Equal") {
+        let again = (1..v.len()).any(|k| v[..k].iter().any(|p| p.0 == v[k].0));
+        return Some(if again { v.iter().map(|p| Piece::from(p.1.clone())).collect() } else { vec![line(&v)] });
+    }
+    v.args_of("List").filter(|v| !v.is_empty())?.iter().map(|e| all(e, "Rule").map(|v| line(&v))).collect()
+}
 /// `10 Pi ≈ 31.4159`, and only the decimal where the exact form is long. For the lines beside an answer.
 fn beside(s: &System, v: &Expr) -> Piece {
     if v.as_str().is_some() {
@@ -244,6 +262,8 @@ fn beside(s: &System, v: &Expr) -> Piece {
     let (exact, about) = (s.reader.table.say(v), k.answer(&Expr::call("N", vec![v.clone()]), page::limits(10_000_000)));
     let short = |e: &Expr| s.reader.table.say(&rounded(e, 5));
     match about.value() {
+        // Only a number has a decimal; x^2 + 3 with a point behind the 3 says nothing new, and neither does {0., 0.5, 1.}
+        _ if !v.variables().is_empty() || v.is_list() && v.args().iter().all(|e| e.as_rat().is_some()) => exact.into(),
         Ok(a) if !a.any(&mut |t| t.as_real().is_some()) || v.any(&mut |t| t.as_real().is_some()) => short(v).into(),
         Ok(a) if exact.chars().count() > 24 => format!("≈ {}", short(a)).into(),
         Ok(a) if v.any(&mut |t| t.is_sym("Pi") || matches!(t.head_name(), Some("Power" | "Sqrt"))) => format!("{exact} ≈ {}", short(a)).into(),
@@ -308,12 +328,13 @@ fn show(s: &System, p: &page::Page) -> Page {
             let lines = if v.is_list() && !v.is_empty() && v.len() <= 200 && !v.args().iter().any(Expr::is_list) && v.args().iter().any(|x| x.args_of("Entity").is_some()) { v.args().iter().map(|x| piece(s, x)).collect() } else { vec![piece(s, v)] };
             // Everything that follows from a formula, one line each
             let rules = v.is_list() && !v.is_empty() && v.args().iter().all(|x| x.args_of("Rule").is_some_and(|r| r[0].as_str().is_some()));
-            let lines = if rules { v.args().iter().map(|x| Piece::from(format!("{} = {}", x.args()[0].as_str().unwrap_or(""), beside(s, &x.args()[1]).text))).collect() } else { lines };
+            let lines = if rules { v.args().iter().map(|x| Piece::from(format!("{} = {}", x.args()[0].as_str().unwrap_or(""), beside(s, &x.args()[1]).text).replace("= ≈", "≈"))).collect() } else { lines };
             // A table of keys and values too
             let lines = match v.as_assoc().filter(|t| (1..=200).contains(&t.len())) {
                 Some(t) => t.iter().map(|(k, x)| Piece::from(format!("{}: {}", piece(s, k).text, piece(s, x).text))).collect(),
                 None => lines,
             };
+            let lines = solutions(s, v).unwrap_or(lines);
             let conditions = rec.conditions().iter().map(|c| condition(&c.pred)).collect();
             let title = if p.answers.len() > 1 && !a.label.is_empty() { a.label.clone() } else { "Result".into() };
             out.answer = Some(Answer { title, lines, value: Some(v.clone()), decimal, unit: None, grade: Grade::of(rec.grade()), reason: reason(rec).into(), conditions });

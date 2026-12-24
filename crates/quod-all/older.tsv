@@ -6,3 +6,13 @@ planets	quod-facts has all columns
 TriangleParts	the older reader takes two sides and an angle, finds both triangles where there are two, and names their kind
 SubsetQ	the older reader answers Yes or No
 PerfectNumberQ	the older reader answers Yes or No and adds up the divisors
+CompletedSquare	the older reader shows vertex, graph and shape of the curve beside the working
+StationaryPoints	the older page has graph, shape and derivatives in one place; the area answers what is asked in other words
+InflectionPoints	as StationaryPoints
+FunctionRange	as StationaryPoints; the area answers for parts of the axis and what the older reader cannot
+FunctionPeriod	as StationaryPoints
+PolynomialDegree	as StationaryPoints
+LineThrough	the older reader shows slope, intercepts and distance with the line
+Slope	as LineThrough
+Midpoint	as LineThrough
+SumBetween	the answer of the older reader is proved

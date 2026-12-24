@@ -1,0 +1,155 @@
+bodmas 3 + 4 x 5	StepByStep["3 + 4 x 5"]	
+order of operations 20 - 12 / 4 + 1	StepByStep["20 - 12 / 4 + 1"]	
+long multiplication 34 x 27	WrittenMethod["34 x 27"]	
+column addition 345 + 678	WrittenMethod["345 + 678"]	
+express 84 as a product of its prime factors	PrimeProduct[84]	
+square numbers up to 100	SquareNumbersUpTo[100]	
+cube numbers up to 125	CubeNumbersUpTo[125]	
+write 8 as a power of 2	PowerForm[8, 2]	
+10 as a power of 3	PowerForm[10, 3]	
+(3 x 10^4) x (2 x 10^5) in standard form	StandardFormText["(3 x 10^4) x (2 x 10^5)"]	
+3.2 x 10^4 as an ordinary number	OrdinaryNumber["3.2 x 10^4"]	
+reverse percentage 60 after a 20% increase	ValueBeforeIncrease[60, 1/5]	
+original price if 68 after a 15% reduction	ValueBeforeDecrease[68, 3/20]	
+write 5/6 as a recurring decimal	RecurringDecimal[5/6]	
+pascal's triangle row 5	PascalRow[5]	
+fibonacci sequence first 10 terms	FibonacciStart[10]	
+upper and lower bound of 3.4 rounded to 1 decimal place	RoundingBounds[17/5, "1 decimal place"]	
+y is directly proportional to x, y=12 when x=4, find y when x=10	DirectProportion[y, x, {y -> 12, x -> 4}, {y, x -> 10}]	
+y is inversely proportional to x and y=6 when x=2, find y when x=3	InverseProportion[y, x, {y -> 6, x -> 2}, {y, x -> 3}]	
+10th term of 3n+2	SequenceTerm[10, 3*n + 2]	
+8th term of 3, 6, 12	SequenceTerm[8, {3, 6, 12}]	
+next three terms of 5, 9, 13	NextTerms[{5, 9, 13}, 3]	
+what comes next in 3, 6, 12	NextTerms[{3, 6, 12}, 1]	
+nth term of 3, 7, 11	NthTermRule[{3, 7, 11}]	
+quadratic nth term of 3, 8, 15, 24	NthTermRule[{3, 8, 15, 24}]	
+sum of the first 20 terms of 3, 7, 11	SequenceSum[20, {3, 7, 11}]	
+geometric sequence 3, 6, 12 sum of first 10 terms	SequenceSum[10, {3, 6, 12}]	
+sum to infinity of 8, 4, 2	SumToInfinity[{8, 4, 2}]	
+sum to infinity a=8 r=1/2	GeometricLimit[{8, 1/2}]	
+sum of 1/n^2	InfiniteSum[1/n^2]	As a decimal
+sum of 1/2^n	InfiniteSum[1/2^n]	
+sum of 1/(n(n+1))	InfiniteSum[1/(n*(n + 1))]	
+sum of r from 1 to n	SumBetween[r, 1, n]	
+sum of arithmetic series first term 3 common difference 4 20 terms	ArithmeticSeries[3, 4, 20]	
+sum of geometric series first term 3 common ratio 2 10 terms	GeometricSeries[3, 2, 10]	
+common difference of 3, 7, 11	CommonDifference[{3, 7, 11}]	
+common difference of 3, 6, 12	CommonDifference[{3, 6, 12}]	
+common ratio of 3, 6, 12	CommonRatio[{3, 6, 12}]	
+common ratio of 3, 7, 11	CommonRatio[{3, 7, 11}]	
+is 2,4,8 arithmetic or geometric	SequenceKind[{2, 4, 8}]	
+which term of 3, 7, 11 is 99	TermNumber[{3, 7, 11}, 99]	
+is 50 in the sequence 3n+2	SequenceHas[50, 3*n + 2]	
+is 2 a term of 3n+2	SequenceHas[2, 3*n + 2]	
+u_{n+1}=2u_n+1, u_1=3 first 5 terms	RecursionTerms[{2*u + 1, {1, 3}}, 5]	
+12.5125 degrees in degrees minutes and seconds	DMSString[1001/80]	
+unit vector at 90°	AngleVector[Quantity[90, "deg"]]	
+solve sin x = 0.5 for 0 to 360	SolveAngles[Sin[x] == 1/2, 0, 360, Automatic]	Graph
+solve sin x = 1/2 in degrees	SolveInDegrees[Sin[x] == 1/2]	Graph
+expand sin(a+b)	SingleAngles[Sin[a + b]]	
+write x^2-6x+2 in the form (x+a)^2+b	WrittenAs[x^2 - 6*x + 2, "p (x + q)^2 + r", Automatic]	Graph
+amplitude of 3 sin(2x)+1	WaveParts[3*Sin[2*x] + 1, Automatic]	Graph
+amplitude of tan x	WaveParts[Tan[x], Automatic]	
+amplitude of x^2	WaveParts[x^2, Automatic]	
+sine rule a=5, A=30, B=45	SineRule[{"a" -> 5, "A" -> 30, "B" -> 45}]	
+cosine rule sides 5 and 7 angle 60	CosineRule[{"a" -> 5, "b" -> 7, "C" -> 60}]	
+complete the square x^2+6x+1	CompletedSquare[x^2 + 6*x + 1, Automatic]	
+degree of x^3+2x	PolynomialDegree[x^3 + 2*x]	
+long division of x^3+2x^2-5x+1 by x+1	LongDivision[x^3 + 2*x^2 - 5*x + 1, x + 1, Automatic]	
+remainder when x^3-2x+5 is divided by x-2	DivisionRemainder[x^3 - 2*x + 5, x - 2, Automatic]	
+is x-1 a factor of x^3-6x^2+11x-6	FactorQ[x - 1, x^3 - 6*x^2 + 11*x - 6, Automatic]	
+show that x-2 is a factor of x^3-8	FactorQ[x - 2, x^3 - 8, Automatic]	
+factor theorem x^3-6x^2+11x-6	FactorTheorem[x^3 - 6*x^2 + 11*x - 6, Automatic]	
+express (5x+1)/((x-1)(x+2)) in partial fractions	PartialFractions[(5*x + 1)/((x - 1)*(x + 2)), Automatic]	
+binomial expansion of (1+x)^5	BinomialExpansion[(x + 1)^5, 0, Automatic]	
+first four terms of (1+x)^(1/2)	BinomialExpansion[(x + 1)^(1/2), 4, Automatic]	
+binomial expansion of (1-2x)^(-1) up to x^3	BinomialExpansion[1/(1 - 2*x), x^3, Automatic]	
+expand ln(x^2 y)	SplitLogarithm[Log[x^2*y]]	
+write log x + 2 log y as a single logarithm	SingleLogarithm[Log[x] + 2*Log[y]]	
+simplify x^2-9 over x+3	FractionOver[x^2 - 9, x + 3]	
+substitute x=3 into 2x^2-5	Substituted[2*x^2 - 5, {x -> 3}]	
+f(x)=2x+1, g(x)=x^2, find fg(3)	FunctionValue[{f[x] -> 2*x + 1, g[x] -> x^2}, "fg(3)"]	
+f(x)=2x+1, g(x)=x^2, find gf(3)	FunctionValue[{f[x] -> 2*x + 1, g[x] -> x^2}, "gf(3)"]	
+f(x)=2x+3 find f^-1(x)	FunctionValue[{f[x] -> 2*x + 3}, "f^-1(x)"]	
+f(x)=x^2-1 solve f(x)=8	FunctionValue[{f[x] -> x^2 - 1}, "f(x)=8"]	
+f(x)=x^3-3x find f'(2)	FunctionValue[{f[x] -> x^3 - 3*x}, "f'(2)"]	
+polynomial through (0,1), (1,2), (2,5), (3,16)	PolynomialThrough[{{0, 1}, {1, 2}, {2, 5}, {3, 16}}]	Graph
+equation of parabola through (0,1),(1,2),(2,5)	ParabolaThrough[{{0, 1}, {1, 2}, {2, 5}}]	Graph
+solve x^2-7x+12=0 by factorising	SolveByFactors[x^2 - 7*x + 12 == 0, Automatic]	Graph
+simultaneous equations 2x+3y=12, x-y=1	SimultaneousEquations[{2*x + 3*y == 12, x - y == 1}]	
+how many solutions does x^2+2x+5=0 have	SolutionCount[x^2 + 2*x + 5 == 0, Automatic]	
+nature of the roots of x^2-6x+9=0	SolutionCount[x^2 - 6*x + 9 == 0, Automatic]	
+sum and product of the roots of 2x^2-3x+5=0	RootSumProduct[2*x^2 - 3*x + 5 == 0, Automatic]	
+quadratic with roots 2 and -3	QuadraticFromRoots[2, -3]	
+eliminate t from x = t + 1, y = t^2	Eliminated[t, {x == t + 1, y == t^2}]	
+add 3 to both sides of 2x-3=7	AddSides[2*x - 3 == 7, 3]	
+subtract 5 from both sides of x+5=12	SubtractSides[x + 5 == 12, 5]	
+multiply both sides of x/4=5 by 4	MultiplySides[x/4 == 5, 4]	
+divide both sides of 3x=12 by 3	DivideSides[3*x == 12, 3]	
+is (1,2) on the line y=3x-1	LiesOnCurve[{1, 2}, 3*x - 1]	Graph
+does (3,4) lie on x^2+y^2=25	LiesOnCurve[{3, 4}, x^2 + y^2 == 25]	Graph
+find k if (2,k) lies on y=x^2+1	MissingLetter[k, {2, k}, x^2 + 1]	
+where does y=x^2-5x+6 cross the x axis	CrossesAxes[x^2 - 5*x + 6, "x"]	Graph
+where does 2x+3y=12 cross the axes	CrossesAxes[2*x + 3*y == 12, "both"]	Graph
+are (1,2) and (2,4) parallel	ParallelVectorsQ[{1, 2}, {2, 4}]	
+are (1,2) and (-2,1) perpendicular	PerpendicularVectorsQ[{1, 2}, {-2, 1}]	
+vector from (1,2) to (4,6)	VectorBetween[{1, 2}, {4, 6}]	
+vector equation of the line through (1,2,3) and (4,5,6)	VectorLine[{1, 2, 3}, {4, 5, 6}]	
+translate y=x^2 by (2,3)	MovedCurve[x^2, {2, 3}, Automatic]	Graph
+reflect y=x^2-4x in the y-axis	MirroredCurve[x^2 - 4*x, "y", Automatic]	Graph
+stretch y=x^2+1 by scale factor 3 parallel to the y-axis	StretchedCurve[x^2 + 1, 3, "y", Automatic]	Graph
+equation of the circle with diameter (1,2) and (5,6)	CircleOnDiameter[{1, 2}, {5, 6}]	Graph
+table of values for y=x^2 from -3 to 3	TableOfValues[x^2, -3, 3, 1, Automatic]	Graph
+range of sqrt(4-x^2)	FunctionRange[Sqrt[4 - x^2], Automatic, y]	Graph
+range of e^x + 1	FunctionRange[E^x + 1, Automatic, y]	Graph
+range of 3 sin x - 1	FunctionRange[3*Sin[x] - 1, Automatic, y]	Graph
+range of (x+1)/(x-2)	FunctionRange[(x + 1)/(x - 2), Automatic, y]	Graph
+range of x^2 - 4x + 7	FunctionRange[x^2 - 4*x + 7, Automatic, y]	Graph
+range of x^2 for -1<x<3	FunctionRange[{x^2, -1 < x < 3}, Automatic, y]	
+range of x^2 from -1 to 3	FunctionRange[{x^2, -1 <= x <= 3}, Automatic, y]	
+domain and range of sqrt(x-3)	DomainAndRange[Sqrt[x - 3], Automatic]	Graph
+even or odd function x^3	FunctionParity[x^3, Automatic]	Graph
+period of sin(2x)	FunctionPeriod[Sin[2*x], Automatic]	As a decimal ; Graph
+period of x^2	FunctionPeriod[x^2, Automatic]	
+is x^3 one-to-one	FunctionInjective[x^3, Automatic]	Graph
+is x^2 injective	FunctionInjective[x^2, Automatic]	Graph
+is x^3 surjective	FunctionSurjective[x^3, Automatic]	Graph
+is x^2 onto	FunctionSurjective[x^2, Automatic]	Graph
+is x^3 bijective	FunctionBijective[x^3, Automatic]	
+is 1/x bijective	FunctionBijective[1/x, Automatic]	
+inflection points of x^3-3x	InflectionPoints[x^3 - 3*x, Automatic]	Graph
+stationary points of y=x^3-6x^2+9x+1	StationaryPoints[x^3 - 6*x^2 + 9*x + 1, Automatic]	Graph
+turning point of x^2-6x+5	StationaryPoints[x^2 - 6*x + 5, Automatic]	Graph
+tangent to x^3 at 2	TangentAt[x^3, 2, Automatic]	Graph
+equation of the tangent to y=x^2 at (3,9)	TangentAt[x^2, {3, 9}, Automatic]	Graph
+tangent to the circle x^2+y^2=25 at (3,4)	TangentAt[x^2 + y^2 == 25, {3, 4}, Automatic]	Graph
+equation of the normal to y=x^3 at x=1	NormalAt[x^3, 1, Automatic]	Graph
+gradient of x^2 at x=3	SlopeAt[x^2, 3, Automatic]	Graph
+gradient of the curve y=x^3 at (2,8)	SlopeAt[x^3, {2, 8}, Automatic]	Graph
+rate of change of x^2 at 3	SlopeAt[x^2, 3, Automatic]	Graph
+is x^3-3x+2 increasing at x=2	DirectionAt[x^3 - 3*x + 2, 2, Automatic]	Graph
+average value of x^2 from 0 to 3	AverageValue[x^2, 0, 3, Automatic]	Graph
+differentiate 3x^2 from first principles	FirstPrinciples[3*x^2, Automatic]	
+derivative of x^3 from first principles	FirstPrinciples[x^3, Automatic]	
+differentiate (3x+1)^5 using the chain rule	DerivativeByRule[(3*x + 1)^5, "chain rule", Automatic]	
+chain rule (3x+1)^5	ChainRuleOf[(3*x + 1)^5]	
+chain rule sin(x^2)	ChainRuleOf[Sin[x^2]]	
+product rule x^2 sin x	ProductRuleOf[x^2*Sin[x]]	
+quotient rule x/(x+1)	QuotientRuleOf[x/(x + 1)]	
+find dy/dx if x^2+xy+y^2=7	ImplicitD[x^2 + x*y + y^2 == 7, y, x]	Graph
+implicit derivative of x^2+y^2=25	ImplicitD[x^2 + y^2 == 25, y, x]	Graph
+find dy/dx when x=t^2, y=t^3	ParametricSlope[{t^2, t^3}]	
+difference quotient of x^2	DifferenceQuotient[x^2, Automatic, h]	
+modulus and argument of 1+i	ModulusArgument[1 + I]	
+area under x^2 from 0 to 3	AreaUnder[x^2, 0, 3, Automatic]	Graph
+area under the curve y=4-x^2 above the x axis	AreaAboveAxis[4 - x^2, Automatic]	Graph
+area between x^2 and x	AreaBetween[x^2, x, Automatic]	Graph
+area between y=sin x and y=cos x from 0 to pi/4	AreaBetween[Sin[x], Cos[x], 0, Pi/4, Automatic]	As a decimal ; Graph
+area between the curve y=x^2-4 and the x axis	AreaToAxis[x^2 - 4]	Graph
+arc length of y = 2x^(3/2)/3 from 0 to 3	ArcLength[2*x^(3/2)/3, 0, 3, Automatic]	Graph
+volume of revolution of sqrt(x) from 0 to 4	VolumeOfRevolution[Sqrt[x], 0, 4, Automatic]	As a decimal ; Graph
+volume when y=x^2 is rotated about the x-axis from 0 to 2	VolumeOfRevolution[x^2, 0, 2, Automatic]	As a decimal ; Graph
+velocity if s=t^3-2t	VelocityOf[s == t^3 - 2*t]	
+acceleration if s=t^3-2t	AccelerationOf[s == t^3 - 2*t]	
+acceleration if v=3t^2	AccelerationOf[v == 3*t^2]	
+displacement if v=3t^2 from t=0 to t=2	DisplacementOf[v == 3*t^2, 0, 2]	
