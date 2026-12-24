@@ -375,7 +375,7 @@ pub fn look_in(k: &Kernel, s: &System, title: &str, call: &Expr, v: &Expr, draft
     }
     if let Some(b) = s.reader.table.boxes(&numbered(s, v)) {
         let door = layout::Door { table: &s.reader.table, html: &|e| inside(k, s, e), text: &|e| match look_in(k, s, "", e, e, false) { None => piece(s, e).text, Some(Err(why)) => why, Some(Ok(c)) => c.text().trim_end().replace("\n  ", "\n").trim_start().into() } };
-        return Some(Ok(Card::new("layout", if title == "Picture" { "Layout" } else { title }, Body::Layout { html: door.html(&b), text: door.text(&b), code: call.to_string() })));
+        return Some(Ok(Card::new("layout", if title == "Picture" { "Result" } else { title }, Body::Layout { html: door.html(&b), text: door.text(&b), code: call.to_string() })));
     }
     drawing(k, s, title, call, v).map(Ok)
 }

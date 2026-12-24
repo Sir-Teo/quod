@@ -1,0 +1,54 @@
+define ubiquitous	WordDefinition["ubiquitous", 6]	How it is said ; Opposites ; Synonyms
+what does lol mean	WordDefinition["lol", 6]	How it is said
+define the	WordDefinition["the", 6]	
+define flumpish	WordDefinition["flumpish", 6]	
+synonyms of car	Synonyms["car"]	By meaning ; The same in alphabetical order
+synonym of serendipity	Synonyms["serendipity"]	
+opposite of table	Antonyms["table"]	
+types of primary color	NarrowerTerms["primary color"]	
+what does brb stand for	AbbreviationMeaning["brb"]	
+is irregardless a word	DictionaryWordQ["irregardless"]	
+is flumpish a real word	DictionaryWordQ["flumpish"]	
+how do you spell necessary	SpellingCorrectionList["necessary"]	
+spell xqzvwkj	SpellingCorrectionList["xqzvwkj"]	
+is it recieve or receive	WordChoice["recieve", "receive"]	
+is it center or centre	WordChoice["center", "centre"]	
+british spelling of color	SpellingVariants["color"]	
+american spelling of centre	SpellingVariants["centre"]	
+plural of mouse	Pluralize["mouse"]	
+plural of child	Pluralize["child"]	
+plural of box	Pluralize["box"]	
+plural of information	Pluralize["information"]	
+plural of city	Pluralize["city"]	
+plural of sheep	Pluralize["sheep"]	
+plural of octopus	Pluralize["octopus"]	
+singular of geese	Singularize["geese"]	
+singular of criteria	Singularize["criteria"]	
+past tense of go	PastTense["go"]	All forms
+past tense of swim	PastTense["swim"]	All forms
+past tense of stop	PastTense["stop"]	All forms
+past tense of play	PastTense["play"]	All forms
+past tense of lead	PastTense["lead"]	All forms
+past participle of write	VerbForms["write"]	
+comparative of good	ComparativeForms["good"]	
+superlative of happy	ComparativeForms["happy"]	
+comparative of big	ComparativeForms["big"]	
+what rhymes with orange	Rhymes["orange"]	
+rhymes with ocean	Rhymes["ocean"]	The same in alphabetical order
+does ruff rhyme with tough	RhymeQ["ruff", "tough"]	
+do moon and spoon rhyme	RhymeQ["moon", "spoon"]	
+homophones of flour	Homophones["flour"]	
+how many syllables in banana	WordSyllables["banana"]	
+syllables in people	WordSyllables["people"]	
+how many syllables in an old silent pond	WordSyllables["an old silent pond"]	
+syllables in "A frog jumps into the pond."	WordSyllables["A frog jumps into the pond."]	
+5 letter words starting with qu	FindWords[{"length" -> 5, "starts" -> "qu"}]	The same in alphabetical order
+cl_t_h	FindWords[{"pattern" -> "cl_t_h"}]	
+4 letter words with two o's and k and b	FindWords[{"length" -> 4, "letters" -> "ookb"}]	
+words ending in endous	FindWords[{"ends" -> "endous"}]	
+how many 5 letter words start with qu	CountWords[{"length" -> 5, "starts" -> "qu"}]	
+anagram of listen	Anagrams["listen"]	
+anagrams of tea	Anagrams["tea"]	
+unscramble tca	UnscrambleLetters["tca"]	
+unscramble pleap	UnscrambleLetters["pleap"]	
+words from the letters a c t	WordsFromLetters["act"]	

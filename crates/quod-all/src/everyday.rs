@@ -106,7 +106,9 @@ pub fn judge(p: &Page, want: &str) -> (How, String) {
     let lines = p.answer.iter().flat_map(|a| a.lines.iter().map(|l| match &a.unit { Some(u) => format!("{} {u}", l.text), None => l.text.clone() }).chain(a.decimal.clone()));
     // Where a text means several things, each of them stands on the page with its answer
     let more = p.cards.iter().filter(|c| c.id == "alternatives").flat_map(|c| match &c.body { Body::Rows(r) => r.iter().map(|r| r.value.text.clone()).collect(), _ => vec![] });
-    let text = lines.chain(more).collect::<Vec<_>>().join(" ; ");
+    // Words and tables that are laid out are read as well as seen
+    let laid = p.cards.iter().filter(|c| c.id == "layout").filter_map(|c| match &c.body { Body::Layout { text, .. } => Some(text.clone()), _ => None });
+    let text = lines.chain(laid.take(1)).chain(more).collect::<Vec<_>>().join(" ; ");
     if let Some(m) = p.problem.as_ref().filter(|_| text.is_empty()) {
         let unclear = m.message.starts_with("This was not understood") || m.message.starts_with("The word");
         return (if unclear { How::Unclear } else if want == "refuse" { How::Right } else { How::Refused }, m.message.clone());

@@ -25,8 +25,10 @@ area-molecules = { path = "../../areas/molecules" }
 area-numerals = { path = "../../areas/numerals" }
 area-planets = { path = "../../areas/planets" }
 area-plots = { path = "../../areas/plots" }
+area-prices = { path = "../../areas/prices" }
 area-school = { path = "../../areas/school" }
 area-sky = { path = "../../areas/sky" }
 area-society = { path = "../../areas/society" }
 area-strings = { path = "../../areas/strings" }
 area-tables = { path = "../../areas/tables" }
+area-words = { path = "../../areas/words" }
