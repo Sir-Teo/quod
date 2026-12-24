@@ -235,3 +235,44 @@ pub fn lookup(cx: &mut Cx, a: &[Expr]) -> R {
     }
     Ok(Out::Done(Expr::list(v.into_iter().map(Expr::str).collect())))
 }
+
+// ---------- units that go together ----------
+
+pub fn compatible(cx: &mut Cx, a: &[Expr]) -> R {
+    let Some(u) = a[0].as_str().and_then(unit::unit) else { return cx.refuse(No::Input, "This unit is not known here") };
+    let name = |t: &'static (&str, &str, &str, &str, &str)| t.0.split(' ').find(|t| !t.is_empty()).or(t.1.split(' ').next()).unwrap_or("");
+    let v: Vec<&str> = unit::table::UNITS.iter().map(name).filter(|n| Some(*n) != a[0].as_str() && unit::unit(n).is_some_and(|w| w.dim == u.dim && w.coin.is_none())).collect();
+    if v.is_empty() {
+        return cx.refuse(No::Unsupported, say!("No other unit for the same as {u} has a name here", u = a[0].as_str().unwrap_or("")));
+    }
+    cx.note("Units of the metric system can have a prefix besides, such as kilo or milli");
+    Ok(Out::Done(Expr::list(v.into_iter().map(Expr::str).collect())))
+}
+/// The powers for which a product has no unit left: the null space of the table of dimensions.
+pub fn combinations(cx: &mut Cx, a: &[Expr]) -> R {
+    let dim = |e: &Expr| match e.as_str() { Some(t) => row(&plain(t)).and_then(|q| unit::unit(q.1)).map(|u| u.dim), None => unit::of(e).map(|u| u.dim) };
+    let l = a[0].args();
+    let Some(dims) = l.iter().map(dim).collect::<Option<Vec<_>>>().filter(|v| (2..=12).contains(&v.len())) else {
+        return cx.refuse(No::Input, "Give 2 to 12 quantities, by their names or with their units, such as {\"length\", \"speed\", \"kinematic viscosity\"}");
+    };
+    let rows: Vec<Expr> = (0..10).map(|k| dims.iter().map(|d| Expr::frac(d[k] as i64, unit::WHOLE as i64)).collect::<Vec<_>>()).filter(|r| r.iter().any(|x| x.as_i64() != Some(0))).map(Expr::list).collect();
+    if rows.is_empty() {
+        return cx.refuse(No::Input, "None of these has a unit");
+    }
+    let space = cx.value(&call("NullSpace", vec![Expr::list(rows)]))?;
+    let mut out = vec![];
+    for k in 0..space.len() {
+        let Some(v) = space.at(k).and_then(|v| (0..v.len()).map(|j| v.at(j)?.as_rat()).collect::<Option<Vec<_>>>()) else { continue };
+        // Whole numbers, the first of them above 0
+        let mut by = v.iter().fold(quod_num::Rat::from(1), |m, r| if (r * &m).is_int() { m } else { &m * &quod_num::Rat::from((r * &m).den().clone()) });
+        if v.iter().find(|r| !r.is_zero()).is_some_and(|r| r.to_f64() < 0.0) {
+            by = &by * &quod_num::Rat::from(-1);
+        }
+        out.push(Expr::list(l.iter().zip(&v).filter(|(_, r)| !r.is_zero()).map(|(q, r)| rule(q.clone(), Expr::rat(r * &by))).collect()));
+    }
+    if out.is_empty() {
+        return cx.refuse(No::Undefined, "No product of powers of these is without a unit");
+    }
+    cx.note("Each line is one product, by the powers of its factors. Any products of them have no unit either");
+    Ok(Out::Done(Expr::list(out)))
+}

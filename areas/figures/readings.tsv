@@ -6,7 +6,9 @@ area of a sector with radius 6 and angle 60 degrees	SolveFor["Sector", "s", {"r"
 arc length of radius 10 and angle 90 degrees	SolveFor["Sector", "b", {"r" -> 10, "t" -> Quantity[90, "degrees"]}]	As a decimal ; Picture
 arc length of a circle with radius 3 and angle 60 degrees	ArcOfCircle[3, Quantity[60, "degrees"]]	As a decimal
 area of a ring with outer radius 5 and inner radius 3	SolveFor["Annulus", "s", {"a" -> 5, "b" -> 3}]	As a decimal ; Picture
-area of an ellipse with semi-axes 3 cm and 2 cm	SolveFor["Ellipse", "s", {"a" -> Quantity[3, "cm"], "b" -> Quantity[2, "cm"]}]	As a decimal ; Picture
+area of an ellipse with semi axes 3 and 5	EllipseArea[3, 5]	As a decimal ; Picture
+area of an oval 10 by 6	OvalArea[10, 6]	As a decimal ; Picture
+area of an ellipse with semi-major axis 3 cm and semi-minor axis 2 cm	SolveFor["Ellipse", "s", {"a" -> Quantity[3, "cm"], "b" -> Quantity[2, "cm"]}]	As a decimal ; Picture
 radius of an arc with width 100 cm and height 20 cm	SolveFor["CircularSegment", "r", {"h" -> Quantity[20, "cm"], "c" -> Quantity[100, "cm"]}]	Picture
 area of a circular segment with radius 2 and angle 90 degrees	SolveFor["CircularSegment", "s", {"r" -> 2, "t" -> Quantity[90, "degrees"]}]	As a decimal ; Picture
 chord of a circular segment with radius 5 and height 2	SolveFor["CircularSegment", "c", {"r" -> 5, "h" -> 2}]	Picture
@@ -18,6 +20,7 @@ perimeter of a rectangle with length 3 m and width 50 cm	SolveFor["Rectangle", "
 area of an equilateral triangle with side 4	SolveFor["EquilateralTriangle", "s", {"a" -> 4}]	As a decimal ; Picture
 hypotenuse of a right triangle with legs 5 and 12	SolveFor["RightTriangle", "c", {"a" -> 5, "b" -> 12}]	Picture
 opposite side of a right triangle with hypotenuse 10 and angle 30 degrees	SolveFor["RightTriangle", "a", {"c" -> 10, "alpha" -> Quantity[30, "degrees"]}]	Picture
+a ladder 5 m long leans against a wall, its foot is 1.4 m from the wall. how high does it reach	SolveFor["RightTriangle", "b", {"a" -> Quantity[7/5, "m"], "c" -> Quantity[5, "m"]}]	Picture
 area of an isosceles triangle with base 6 and legs 5	SolveFor["IsoscelesTriangle", "s", {"a" -> 5, "c" -> 6}]	Picture
 height of an isosceles triangle with legs 13 cm and base 10 cm	SolveFor["IsoscelesTriangle", "h", {"a" -> Quantity[13, "cm"], "c" -> Quantity[10, "cm"]}]	Picture
 base angle of an isosceles triangle with apex angle 40 degrees and leg 3	SolveFor["IsoscelesTriangle", "beta", {"a" -> 3, "gamma" -> Quantity[40, "degrees"]}]	Picture
@@ -26,6 +29,7 @@ height of a triangle with area 24 cm^2 and base 8 cm	SolveFor["BaseAndHeight", "
 area of a parallelogram with base 6 and height 3	SolveFor["Parallelogram", "s", {"a" -> 6, "h" -> 3}]	
 area of a parallelogram with sides 8 and 5 and an angle of 150 degrees	ParallelogramArea[8, 5, Quantity[150, "degrees"]]	
 area of a trapezoid with bases 3 and 5 and height 4	SolveFor["Trapezoid", "s", {"a" -> 3, "b" -> 5, "h" -> 4}]	Picture
+area of a trapezoid with sides 5 and 9 and height 4	SolveFor["Trapezoid", "s", {"a" -> 5, "b" -> 9, "h" -> 4}]	Picture
 area of a rhombus with diagonals 6 and 8	SolveFor["Rhombus", "s", {"p" -> 6, "q" -> 8}]	Picture
 height of a rhombus with side 5 and area 20	SolveFor["Rhombus", "h", {"a" -> 5, "s" -> 20}]	
 area of a kite with diagonals 6 and 8	SolveFor["Kite", "s", {"p" -> 6, "q" -> 8}]	Picture

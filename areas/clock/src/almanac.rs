@@ -62,6 +62,13 @@ fn chinese_date(cx: &mut Cx, n: i64) -> R {
     let (e, z) = animal(y);
     text(format!("day {d} of {}month {m} in the year of the {e} {z}", if twice { "the second " } else { "" }))
 }
+/// A year of ours lies in two years of a calendar that begins at another time.
+pub fn year_in(cx: &mut Cx, a: &[Expr]) -> R {
+    let y = year(cx, &a[0])?;
+    let mut one = |m, d| convert(cx, &[day(number(y, m, d)), a[1].clone()]).map(|v| match v { Out::Done(e) => e, _ => day(number(y, m, d)) });
+    let v = vec![rule("on 1 January", one(1, 1)?), rule("on 31 December", one(12, 31)?)];
+    done(Expr::list(v))
+}
 /// What a calendar is called, for the sentence about those that are not known.
 const CALENDARS: &str = "Hebrew, Islamic, Persian, Chinese, Indian, Julian, Coptic, Ethiopian, Buddhist, Japanese, Minguo, Maya and French Republican";
 pub fn convert(cx: &mut Cx, a: &[Expr]) -> R {
@@ -164,7 +171,11 @@ pub fn easter(cx: &mut Cx, a: &[Expr]) -> R {
     if y < 1583 {
         cx.note("Reckoned as today. Before 1583 all churches went by the Julian calendar");
     }
-    done(day(feast::easter(y)))
+    let (n, east) = (feast::easter(y), feast::orthodox(y));
+    if y >= 1583 {
+        cx.note(if n == east { "Most eastern churches keep the same day in this year".into() } else { say!("Most eastern churches keep Easter on {d}", d = day(east)) });
+    }
+    done(day(n))
 }
 pub fn orthodox_easter(cx: &mut Cx, a: &[Expr]) -> R {
     let y = year(cx, &a[0])?;
@@ -179,9 +190,9 @@ pub fn told(cx: &mut Cx, f: &Feast) {
         Told::Moon => cx.note(TABLES),
         Told::Usa => cx.note("In the United States; other countries can have another day of this name"),
         Told::Britain => cx.note("In the United Kingdom"),
-        Told::Differs => cx.note("In the United States and many other countries; some have another day, as Britain has for Mother's Day"),
+        Told::Also(t) => cx.note(t),
     }
-    if f.2 == "c" {
+    if matches!(f.2, "c" | "d") {
         cx.rests_on(Basis::Machine);
     }
 }
@@ -192,10 +203,17 @@ pub fn holiday(cx: &mut Cx, a: &[Expr]) -> R {
         return cx.refuse(No::Input, if feast::LOCAL.contains(&fold(name).as_str()) { say!("The day of {name} is set by local calendars, and there is no table of it here", name) } else { say!("I know no holiday called {name}", name) });
     };
     let v = f.days(y);
+    match v[..] {
+        [] if y < f.since() => return cx.refuse(No::Unsupported, say!("The rule for {f} is known here from {s} on. Before that it was kept on another day, or not at all", f = f.1, s = f.since())),
+        [] if f.2 == "d" => if let Some((n, Some(m))) = crate::calendar::diwali(y) {
+            return cx.refuse(No::Unsupported, say!("The calendars of India do not agree on Diwali in {y}: it is {a} or {b}", y, a = day(n), b = day(m)));
+        },
+        _ => {}
+    }
     told(cx, f);
     match v[..] {
         [] if f.2 == "2-29" => cx.refuse(No::Undefined, say!("{y} is no leap year, so it has no 29 February", y)),
-        [] if matches!(f.2, "c" | "p") => cx.refuse(No::Unsupported, say!("There is no table for {f} in {y}", f = f.1, y)),
+        [] if matches!(f.2, "c" | "p" | "d") => cx.refuse(No::Unsupported, say!("There is no table for {f} in {y}", f = f.1, y)),
         [] => cx.refuse(No::Undefined, say!("{f} does not fall in {y}", f = f.1, y)),
         [n] => done(day(within(cx, n)?)),
         [n, ref rest @ ..] => {
@@ -231,6 +249,18 @@ pub fn public_holidays(cx: &mut Cx, a: &[Expr]) -> R {
     }
     v.sort_by_key(|x| x.0);
     done(Expr::list(v.into_iter().map(|x| x.1).collect()))
+}
+pub fn is_holiday(cx: &mut Cx, a: &[Expr]) -> R {
+    let (l, n) = (land(cx, a[1].as_str().unwrap_or(""))?, get(&a[0]).0);
+    covered(cx, date(n)[0])?;
+    crate::day::source(cx, l.law, "which days are holidays");
+    cx.note(say!("In {l}, by {law}, as it stands in 2026. {but}", l = l.name, law = l.law, but = l.but));
+    let found = l.year(date(n)[0]).into_iter().find(|d| d.1 == n || d.2 == n);
+    done(Expr::str(match found {
+        Some((name, on, _)) if on == n => format!("yes, {name}"),
+        Some((name, ..)) => format!("yes, the day off for {name}"),
+        None => "no".to_string(),
+    }))
 }
 pub fn ramadan(cx: &mut Cx, a: &[Expr]) -> R {
     let y = year(cx, &a[0])?;

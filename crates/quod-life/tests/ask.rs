@@ -464,7 +464,7 @@ fn alternatives() {
     for (q, reading, result) in [
         ("standard deviation of 2,4,4,4,5,5,7,9", "population", "2"), ("quartiles of 1,2,3,4,5,6,7,8,9", "Excel", "Q1 = 3, Q2 = 5, Q3 = 7"), ("probability of 2 aces in 5 cards", "put back", "17280/371293"), ("probability of rolling a 6 with 2 dice", "at least one", "11/36"),
         ("probability of 3 heads in 5 flips", "at least 3", "1/2 (0.5)"), ("$45 with 20% off", "already", "$56.25"), ("average of 1,234 and 5", "thousands", "619.5"), ("odds of 3 to 1 as a probability", "against", "1/4"), ("p-value for z = 2.1", "One-sided", "0.017864421"),
-        ("chi-square test of independence (10,20),(30,40)", "Yates", "χ² = 0.4464286, p = 0.504036"), ("5 choose 2", "order matters", "20"), ("days until christmas", "both", "3 days"), ("percent difference between 40 and 60", "40 to 60", "+50% (an increase)"),
+        ("chi-square test of independence (10,20),(30,40)", "Yates", "χ² = 0.4464286, p = 0.504036"), ("5 choose 2", "order matters", "20"), ("days until christmas", "both", "3 days"), ("percent difference between 40 and 60", "40 to 60", "+50% (an increase)"), ("5 pm - 9:30 am", "same day", "7 hours 30 minutes"),
     ] {
         let Some(Ok(a)) = ask(q, today()) else { panic!("{q}") };
         assert!(a.alternatives.iter().any(|x| x.reading.contains(reading) && x.result == result), "{q}: {:?}", a.alternatives);

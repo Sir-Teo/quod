@@ -185,6 +185,26 @@ fn chinese_months(y: i64) -> Vec<(i64, i64, bool)> {
 pub fn chinese_year(y: i64) -> i64 {
     chinese_months(y).iter().find(|m| m.1 == 1).map_or(0, |m| m.0)
 }
+/// The day of Diwali, and the one after it if the calendars of India do not agree. It is the day on whose evening the Moon is
+/// new, in the first new Moon after the Sun has entered the Libra of the fixed stars, as seen from Delhi. If the new Moon
+/// comes shortly after sunset, the calendars part ways; then only what the government has listed is given.
+pub fn diwali(y: i64) -> Option<(i64, Option<i64>)> {
+    const LISTED: [(i64, i64, i64); 3] = [(2013, 11, 3), (2024, 10, 31), (2025, 10, 20)];
+    if !(2005..=2050).contains(&y) {
+        return None;
+    }
+    if let Some(d) = LISTED.iter().find(|d| d.0 == y) {
+        return Some((number(y, d.1, d.2), None));
+    }
+    // The fixed stars have moved away from the equinox by this angle (Lahiri)
+    let libra = 180.0 + 23.853 + 0.013969 * (y - 2000) as f64;
+    let enters = (0..6000).map(|h| number(y, 10, 1) as f64 + h as f64 / 100.0).find(|n| sun(*n) >= libra)?;
+    let k = ((enters - number(2000, 1, 6) as f64) / 29.530588861).floor() - 1.0;
+    // Delhi is two and a half hours behind China
+    let t = (0..4).map(|j| in_china(new_moon(k + j as f64)) - 2.5 / 24.0).find(|t| *t + 2.5 / 24.0 >= enters)?;
+    let (day, hour) = (t.floor() as i64, t.fract() * 24.0);
+    Some(if hour < 17.3 { (day - 1, None) } else if hour > 18.9 { (day, None) } else { (day - 1, Some(day)) })
+}
 /// Year, month, whether it is the second of two, and day.
 pub fn chinese(n: i64) -> Option<(i64, i64, bool, i64)> {
     let y = date(n)[0];

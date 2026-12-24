@@ -9,12 +9,15 @@ range of a projectile at 20 m/s and 30 deg	SolveFor["Projectile", "r", {"v" -> Q
 throw a ball at 20 m/s at 45 degrees	SolveFor["Projectile", {"v" -> Quantity[20, "m/s"], "alpha" -> Quantity[45, "degrees"]}]	Picture
 how high does a ball fly kicked at 20 m/s at an angle of 30 degrees	SolveFor["Projectile", "h", {"v" -> Quantity[20, "m/s"], "alpha" -> Quantity[30, "degrees"]}]	Picture
 how far does a ball fly thrown horizontally at 10 m/s from 19.6133 m	SolveFor["ProjectileFrom", "s", {"v" -> Quantity[10, "m/s"], "alpha" -> Quantity[0, "deg"], "h" -> Quantity[196133/10000, "m"]}]	Picture
+ball thrown upwards at 10 m/s how high is it after 5 s	HeightAfter[Quantity[10, "m/s"], Quantity[5, "s"]]	
 how far can you throw a ball at 20 m/s	FarthestThrow[Quantity[20, "m/s"]]	
 average speed for 100 km in 2 hours	UniformSpeed[Quantity[100, "km"], Quantity[2, "hours"]]	
 average speed 26 miles in 4 h	UniformSpeed[Quantity[26, "miles"], Quantity[4, "h"]]	
 acceleration from 0 to 36 km/h in 5 s	SolveFor["AcceleratedMotion", "a", {"u" -> Quantity[0, "m/s"], "v" -> Quantity[36, "km/h"], "t" -> Quantity[5, "s"]}]	
 distance with acceleration 2 m/s^2 for 3 s	SolveFor["AcceleratedMotion", "s", {"u" -> Quantity[0, "m/s"], "a" -> Quantity[2, "m/s^2"], "t" -> Quantity[3, "s"]}]	
 time when initial speed is 10 m/s, acceleration is 2 m/s^2, distance is 200 m and constant acceleration	SolveFor["AcceleratedMotion", "t", {"u" -> Quantity[10, "m/s"], "a" -> Quantity[2, "m/s^2"], "s" -> Quantity[200, "m"]}]	
+two trains 300 km apart drive towards each other at 80 km/h and 120 km/h when do they meet	SolveFor["Approach", "t", {"s" -> Quantity[300, "km"], "u" -> Quantity[80, "km/h"], "v" -> Quantity[120, "km/h"]}]	
+time of catching up with head start 10 km, faster speed 80 km/h and slower speed 60 km/h	SolveFor["CatchingUp", "t", {"s" -> Quantity[10, "km"], "u" -> Quantity[80, "km/h"], "v" -> Quantity[60, "km/h"]}]	
 stopping distance at 50 km/h	SolveFor["StoppingCar", "s", {"v" -> Quantity[50, "km/h"], "mu" -> 7/10, "r" -> Quantity[1, "s"]}]	Picture
 force to accelerate 10 kg at 2 m/s^2	NewtonForce[Quantity[10, "kg"], Quantity[2, "m/s^2"]]	
 acceleration of a 5 kg box pushed with 20 N	SolveFor["NewtonForce", "a", {"m" -> Quantity[5, "kg"], "NewtonForce" -> Quantity[20, "N"]}]	
@@ -72,6 +75,7 @@ period of 1 kg on a spring of 4 N/m	SolveFor["MassOnSpring", "t", {"m" -> Quanti
 frequency of 1 kg on a spring of 4 N/m	SolveFor["MassOnSpring", "f", {"m" -> Quantity[1, "kg"], "k" -> Quantity[4, "N/m"]}]	As a decimal
 period of a 1 m pendulum	SolveFor["Pendulum", "t", {"l" -> Quantity[1, "m"]}]	As a decimal
 length of a pendulum with period 2 s	SolveFor["Pendulum", "l", {"t" -> Quantity[2, "s"]}]	As a decimal
+period of a pendulum 9.80665 m with amplitude 90 degrees	PendulumAtAmplitude[Quantity[196133/20000, "m"], Quantity[90, "degrees"]]	
 springs {300 N/m, 600 N/m} in series	SeriesStiffness[{Quantity[300, "N/m"], Quantity[600, "N/m"]}]	
 springs {300 N/m, 600 N/m} in parallel	ParallelStiffness[{Quantity[300, "N/m"], Quantity[600, "N/m"]}]	
 two springs 100 N/m and 300 N/m in series	TwoSpringsInSeries[Quantity[100, "N/m"], Quantity[300, "N/m"]]	
@@ -119,6 +123,9 @@ length contraction of 10 m at 0.6 c	ContractedLength[Quantity[10, "m"], Quantity
 time dilation at 80 % of the speed of light	DilationAtShare[4/5]	As a decimal
 relativistic kinetic energy of 1 g at 0.6 c	RelativisticKineticEnergy[Quantity[1, "g"], Quantity[899377374/5, "m/s"]]	
 add the speeds 0.5 c and 0.5 c	AddedSpeeds[Quantity[149896229, "m/s"], Quantity[149896229, "m/s"]]	
+how heavy would i be on the moon if i weigh 80 kg	WeightOn[Quantity[80, "kg"], "moon"]	
+time to fall 81 cm on the moon	FallOn[Quantity[81, "cm"], "moon"]	
+damped oscillation of 1 kg on a spring of 25 N/m with damping 6 kg/s	DampedOscillation[Quantity[1, "kg"], Quantity[25, "N/m"], Quantity[6, "kg/s"]]	
 what is the unit of force	UnitOf["force"]	
 si unit of power	UnitOf["power"]	
 unit for pressure	UnitOf["pressure"]	

@@ -2,7 +2,7 @@
 //!
 //! A rule is `12-25`, `e-2` (two days before Easter), `o+0` (after the Easter of the eastern churches), `11/thu/4` (the fourth
 //! Thursday of November, -1 for the last), `6/sat>20` (the first Saturday from the 20th on), `5/mon<24` (the last one up to
-//! it), `h Kislev 25`, `i 9 1` (month and day of the Islamic tables), `c` (the Chinese year), `p` (the Persian one), or
+//! it), `h Kislev 25`, `i 9 1` (month and day of the Islamic tables), `c` (the Chinese year), `p` (the Persian one), `d` (Diwali), or
 //! `=07-10 06-25` for days that a law names from 2023 on.
 //! Behind it stands what happens on a weekend: `~` the nearest working day, `+` the Monday after it, `*` two days later.
 use crate::calendar;
@@ -22,7 +22,7 @@ pub fn orthodox(y: i64) -> i64 {
     let k = d + (2 * (y % 4) + 4 * (y % 7) - d + 34) % 7 + 114;
     calendar::from_julian(y, k / 31, k % 31 + 1)
 }
-fn nth(y: i64, m: i64, w: i64, k: i64) -> i64 {
+pub fn nth(y: i64, m: i64, w: i64, k: i64) -> i64 {
     if k > 0 { from(number(y, m, 1), w) + 7 * (k - 1) } else { from(number(y, m, days(y, m)) - 6, w) }
 }
 /// The first such weekday from a day on.
@@ -40,6 +40,7 @@ fn at(rule: &str, y: i64) -> Vec<i64> {
         b'o' => vec![orthodox(y) + int(&r[1..])],
         b'c' => if calendar::CHINESE.contains(&y) { vec![calendar::chinese_year(y)] } else { vec![] },
         b'p' => if (1800..2254).contains(&y) { vec![calendar::persian_year(y - 621)] } else { vec![] },
+        b'd' => calendar::diwali(y).filter(|d| d.1.is_none()).map(|d| d.0).into_iter().collect(),
         b'h' => {
             let (m, d) = r[2..].split_once(' ').unwrap_or(("", ""));
             [y + 3760, y + 3761].iter().flat_map(|h| own(calendar::from_hebrew(*h, m, int(d)))).collect()
@@ -78,10 +79,16 @@ pub enum Told {
     Moon,
     Usa,
     Britain,
-    /// The date in most countries, and others differ.
-    Differs,
+    /// Whatever else belongs to this one.
+    Also(&'static str),
 }
 use Told::*;
+/// From when on a rule holds, for those that people ask about in the years before it, and days that were moved once.
+const SINCE: &[(&str, i64)] = &[
+    ("Martin Luther King Day", 1986), ("Presidents' Day", 1971), ("Memorial Day", 1971), ("Columbus Day", 1971), ("Veterans Day", 1978), ("Labor Day", 1894), ("Thanksgiving", 1942), ("Black Friday", 1942), ("Cyber Monday", 2005), ("Giving Tuesday", 2012),
+    ("Thanksgiving in Canada", 1957), ("Mother's Day", 1914), ("Father's Day", 1972), ("Early May bank holiday", 1978), ("Spring bank holiday", 1971), ("Summer bank holiday", 1971), ("Election Day", 1875), ("Diwali", 2005),
+];
+const MOVED: &[(&str, i64, i64, i64)] = &[("Early May bank holiday", 1995, 5, 8), ("Early May bank holiday", 2020, 5, 8), ("Spring bank holiday", 2002, 6, 4), ("Spring bank holiday", 2012, 6, 4), ("Spring bank holiday", 2022, 6, 2)];
 pub const FEASTS: &[Feast] = &[
     Feast("new years day|new year|new years|new year's day|new year's", "New Year's Day", "1-1", Plain),
     Feast("new years eve|new year's eve|silvester", "New Year's Eve", "12-31", Plain),
@@ -93,7 +100,8 @@ pub const FEASTS: &[Feast] = &[
     Feast("st patricks day|st patrick's day|saint patrick's day|st. patrick's day", "St Patrick's Day", "3-17", Plain),
     Feast("april fools day|april fools' day|april fool's day|april fools", "April Fools' Day", "4-1", Plain),
     Feast("earth day", "Earth Day", "4-22", Plain),
-    Feast("may day|labour day in europe", "May Day", "5-1", Plain),
+    Feast("may day", "May Day", "5-1", Plain),
+    Feast("labour day|labour day in europe|international workers' day|workers' day|international labour day", "Labour Day", "5-1", Also("In most countries. The United States and Canada keep it on the first Monday of September, New Zealand on the fourth Monday of October, and every state of Australia on a day of its own")),
     Feast("star wars day", "Star Wars Day", "5-4", Plain),
     Feast("canada day", "Canada Day", "7-1", Plain),
     Feast("independence day|fourth of july|4th of july", "Independence Day", "7-4", Usa),
@@ -107,7 +115,7 @@ pub const FEASTS: &[Feast] = &[
     Feast("boxing day", "Boxing Day", "12-26", Plain),
     Feast("juneteenth", "Juneteenth", "6-19", Plain),
     Feast("veterans day", "Veterans Day", "11-11", Usa),
-    Feast("remembrance day|armistice day", "Remembrance Day", "11-11", Plain),
+    Feast("remembrance day|armistice day", "Remembrance Day", "11-11", Also("In Britain the ceremonies are on Remembrance Sunday, the second Sunday of November")),
     Feast("martin luther king day|mlk day", "Martin Luther King Day", "1/mon/3", Usa),
     Feast("presidents day|presidents' day", "Presidents' Day", "2/mon/3", Usa),
     Feast("memorial day", "Memorial Day", "5/mon/-1", Usa),
@@ -116,9 +124,9 @@ pub const FEASTS: &[Feast] = &[
     Feast("thanksgiving|thanksgiving day", "Thanksgiving", "11/thu/4", Usa),
     Feast("canadian thanksgiving|thanksgiving in canada", "Thanksgiving in Canada", "10/mon/2", Plain),
     Feast("black friday", "Black Friday", "11/fri>23", Usa),
-    Feast("mothers day|mother's day", "Mother's Day", "5/sun/2", Differs),
+    Feast("mothers day|mother's day", "Mother's Day", "5/sun/2", Also("In the United States and most countries. In Britain and Ireland Mother's Day is Mothering Sunday, three weeks before Easter, and some countries have another day")),
     Feast("mothering sunday|uk mothers day|uk mother's day", "Mothering Sunday", "e-21", Britain),
-    Feast("fathers day|father's day", "Father's Day", "6/sun/3", Differs),
+    Feast("fathers day|father's day", "Father's Day", "6/sun/3", Also("In the United States, Britain and most countries. In Spain, Italy and Portugal it is 19 March, in Germany Ascension Day, and in Australia the first Sunday of September")),
     Feast("early may bank holiday", "Early May bank holiday", "5/mon/1", Britain),
     Feast("spring bank holiday", "Spring bank holiday", "5/mon/-1", Britain),
     Feast("august bank holiday|summer bank holiday", "Summer bank holiday", "8/mon/-1", Britain),
@@ -133,8 +141,8 @@ pub const FEASTS: &[Feast] = &[
     Feast("pentecost|whit sunday|whitsun", "Pentecost", "e+49", Plain),
     Feast("whit monday|pentecost monday", "Whit Monday", "e+50", Plain),
     Feast("corpus christi", "Corpus Christi", "e+60", Plain),
-    Feast("orthodox easter", "Orthodox Easter", "o+0", Plain),
-    Feast("orthodox christmas", "Orthodox Christmas", "1-7", Plain),
+    Feast("orthodox easter", "Orthodox Easter", "o+0", Also("That of Finland keeps the western day")),
+    Feast("orthodox christmas", "Orthodox Christmas", "1-7", Also("In Russia, Serbia, Georgia and wherever a church keeps the Julian calendar. Greece, Romania and Bulgaria keep 25 December, and most of Ukraine too since 2023")),
     Feast("purim", "Purim", "h Adar 14", Evening),
     Feast("passover|pesach", "Passover", "h Nisan 15", Evening),
     Feast("shavuot", "Shavuot", "h Sivan 6", Evening),
@@ -150,16 +158,52 @@ pub const FEASTS: &[Feast] = &[
     Feast("mawlid|birthday of the prophet", "Mawlid", "i 3 12", Moon),
     Feast("chinese new year|lunar new year", "the Chinese new year", "c", Plain),
     Feast("nowruz|persian new year", "Nowruz", "p", Plain),
+    Feast("diwali|deepavali|divali", "Diwali", "d", Also("Worked out from the new Moon as seen from Delhi: the main day, that of Lakshmi. Parts of the south, such as Tamil Nadu, keep it a day earlier, and Singapore and other countries announce a day of their own")),
+    Feast("cyber monday", "Cyber Monday", "11/mon>26", Usa),
+    Feast("giving tuesday", "Giving Tuesday", "11/tue>27", Plain),
+    Feast("election day|us election day", "Election Day", "11/tue>2", Also("In the United States. Congress is elected in even years, and the president in every fourth")),
+    Feast("indigenous peoples' day|indigenous peoples day", "Indigenous Peoples' Day", "10/mon/2", Usa),
+    Feast("flag day", "Flag Day", "6-14", Usa),
+    Feast("cinco de mayo", "Cinco de Mayo", "5-5", Plain),
+    Feast("kwanzaa", "the first day of Kwanzaa", "12-26", Plain),
+    Feast("australia day", "Australia Day", "1-26", Plain),
+    Feast("anzac day", "Anzac Day", "4-25", Plain),
+    Feast("waitangi day", "Waitangi Day", "2-6", Plain),
+    Feast("victoria day", "Victoria Day", "5/mon<24", Also("In Canada")),
+    Feast("german unity day|day of german unity", "German Unity Day", "10-3", Plain),
+    Feast("burns night", "Burns Night", "1-25", Plain),
+    Feast("st davids day|st david's day|saint david's day", "St David's Day", "3-1", Plain),
+    Feast("st georges day|st george's day|saint george's day", "St George's Day", "4-23", Plain),
+    Feast("st andrews day|st andrew's day|saint andrew's day", "St Andrew's Day", "11-30", Plain),
+    Feast("st stephens day|st stephen's day|second day of christmas", "St Stephen's Day", "12-26", Plain),
+    Feast("international women's day|international womens day|women's day|womens day", "International Women's Day", "3-8", Plain),
+    Feast("walpurgis night", "Walpurgis Night", "4-30", Plain),
+    Feast("candlemas", "Candlemas", "2-2", Plain),
+    Feast("all souls day|all souls' day|day of the dead", "All Souls' Day", "11-2", Plain),
+    Feast("st lucys day|st lucy's day|saint lucy's day", "St Lucy's Day", "12-13", Plain),
+    Feast("rose monday", "Rose Monday", "e-48", Plain),
+    Feast("holy saturday|easter saturday", "Holy Saturday", "e-1", Plain),
+    Feast("trinity sunday", "Trinity Sunday", "e+56", Plain),
 ];
 /// Days that are left to local calendars and announcements: no date is given here.
-pub const LOCAL: &[&str] = &["diwali", "deepavali", "holi", "vesak", "navratri", "dussehra", "raksha bandhan", "ganesh chaturthi"];
+pub const LOCAL: &[&str] = &["holi", "vesak", "navratri", "dussehra", "raksha bandhan", "ganesh chaturthi"];
 pub fn find(name: &str) -> Option<&'static Feast> {
     let name = quod_area::fold(name).replace('\u{2019}', "'");
     let name = name.strip_prefix("the ").unwrap_or(&name);
     FEASTS.iter().find(|f| f.0.split('|').any(|n| n == name))
 }
 impl Feast {
+    /// The first year in which its rule holds.
+    pub fn since(&self) -> i64 {
+        SINCE.iter().find(|s| s.0 == self.1).map_or(i64::MIN, |s| s.1)
+    }
     pub fn days(&self, y: i64) -> Vec<i64> {
+        if y < self.since() {
+            return vec![];
+        }
+        if let Some(m) = MOVED.iter().find(|m| m.0 == self.1 && m.1 == y) {
+            return vec![number(y, m.2, m.3)];
+        }
         at(self.2, y).into_iter().filter(|n| *n >= 0).collect()
     }
 }
@@ -222,7 +266,7 @@ pub const LANDS: &[Land] = &[
     Land { code: "SE", name: "Sweden", names: "sweden", law: "Act 1989:253 on public holidays", but: "Midsummer Eve, Christmas Eve and New Year's Eve are free for most people, but not by this law.", days: &[
         ("New Year's Day", "1-1", 0, E), ("Epiphany", "1-6", 0, E), ("Good Friday", "e-2", 0, E), ("Easter Sunday", "e+0", 0, E), ("Easter Monday", "e+1", 0, E), ("Labour Day", "5-1", 0, E), ("Ascension Day", "e+39", 0, E), ("Pentecost", "e+49", 0, E),
         ("National Day", "6-6", 0, E), ("Midsummer Day", "6/sat>20", 0, E), ("All Saints' Day", "10/sat>31", 0, E), ("Christmas Day", "12-25", 0, E), ("Second Day of Christmas", "12-26", 0, E)] },
-    Land { code: "DK", name: "Denmark", names: "denmark", law: "Act 1023 of 2023 and the older church laws", but: "Constitution Day and Christmas Eve are free for many people, but not by this law.", days: &[
+    Land { code: "DK", name: "Denmark", names: "denmark", law: "Order 270 of 2023 under Act 214 of 2023, and the older church laws", but: "Constitution Day and Christmas Eve are free for many people, but not by this law.", days: &[
         ("New Year's Day", "1-1", 0, E), ("Maundy Thursday", "e-3", 0, E), ("Good Friday", "e-2", 0, E), ("Easter Sunday", "e+0", 0, E), ("Easter Monday", "e+1", 0, E), ("Great Prayer Day", "e+26", 0, 2023), ("Ascension Day", "e+39", 0, E), ("Pentecost", "e+49", 0, E),
         ("Whit Monday", "e+50", 0, E), ("Christmas Day", "12-25", 0, E), ("Second Day of Christmas", "12-26", 0, E)] },
     Land { code: "PT", name: "Portugal", names: "portugal", law: "C\u{f3}digo do Trabalho, article 234", but: "Every town has a day of its own besides.", days: &[

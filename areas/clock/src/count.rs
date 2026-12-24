@@ -89,6 +89,64 @@ pub fn next_date(cx: &mut Cx, a: &[Expr]) -> R {
     cx.note(match left { 0 => "That is the same day".into(), 1 => "One day from then".into(), _ => say!("{left} days from {d}", left, d = a[1]) });
     done(day(within(cx, n)?))
 }
+/// `Sunday`, `sun`
+pub fn read_weekday(t: &str) -> Option<Expr> {
+    let t = fold(t.trim());
+    WEEKDAYS.iter().find(|w| w.to_lowercase() == t || t.len() == 3 && w.to_lowercase().starts_with(&t)).map(|w| Expr::str(*w))
+}
+/// 0 for Monday.
+fn the_weekday(e: &Expr) -> Option<i64> {
+    WEEKDAYS.iter().position(|w| e.as_str() == Some(w)).map(|k| k as i64)
+}
+pub fn is_weekday(e: &Expr) -> bool {
+    the_weekday(e).is_some()
+}
+pub fn weekday_before(cx: &mut Cx, a: &[Expr]) -> R {
+    let (w, n) = (the_weekday(&a[0]).unwrap_or(0), get(&a[1]).0);
+    done(day(feast::from(within(cx, n - 7)?, w)))
+}
+pub fn nth_weekday(cx: &mut Cx, a: &[Expr]) -> R {
+    let (Some(k), Some(w), Some(m), y) = (a[0].as_i64().filter(|k| *k == -1 || (1..=5).contains(k)), the_weekday(&a[1]), a[2].as_i64().filter(|m| (1..=12).contains(m)), year(cx, &a[3])?) else { return cx.refuse(No::Input, "Which one goes from 1 to 5, or is -1 for the last, and the month goes from 1 to 12") };
+    let n = feast::nth(y, m, w, k);
+    if date(n)[1] != m {
+        return cx.refuse(No::Undefined, say!("{m} {y} has only four {w}s", m = MONTHS[m as usize - 1], y, w = WEEKDAYS[w as usize]));
+    }
+    done(day(n))
+}
+pub fn friday_before(cx: &mut Cx, a: &[Expr]) -> R {
+    let Some(n) = (0..get(&a[0]).0).rev().find(|n| weekday(*n) == 4 && date(*n)[2] == 13) else { return cx.refuse(No::Unsupported, "This leads before the year 1") };
+    done(day(n))
+}
+pub fn day_of_year(cx: &mut Cx, a: &[Expr]) -> R {
+    let n = get(&a[0]).0;
+    let y = date(n)[0];
+    let (k, all) = (n - number(y, 1, 1) + 1, 365 + crate::day::leap(y) as i64);
+    cx.note(match all - k { 0 => say!("The last day of {y}", y), 1 => say!("One day of {y} is left after it", y), left => say!("{left} days of {y} are left after it", left, y) });
+    done(Expr::from(k))
+}
+pub fn weeks_in_year(cx: &mut Cx, a: &[Expr]) -> R {
+    let y = year(cx, &a[0])?;
+    let first = number(y, 1, 4) - weekday(number(y, 1, 4));
+    let numbered = if crate::day::week(first + 364)[0] == y { 53i64 } else { 52 };
+    let rest = 1 + crate::day::leap(y) as i64;
+    done(Expr::list(vec![rule("numbered weeks (ISO 8601)", Expr::from(numbered)), rule("its length", Expr::str(format!("52 weeks and {rest} day{}", if rest == 1 { "" } else { "s" })))]))
+}
+/// What the clock of the program shows, or one part of it.
+pub fn current(cx: &mut Cx, a: &[Expr]) -> R {
+    let (n, s) = get(&a[1]);
+    let ([y, m, d], s) = (date(n), s.unwrap_or(0));
+    done(match fold(a[0].as_str().unwrap_or("")).as_str() {
+        "now" => return Ok(Out::Done(a[1].clone())),
+        "day" | "date" | "today" => day(n),
+        "year" => Expr::from(y),
+        "month" => Expr::ints(vec![y, m]),
+        "week" => day(n - weekday(n)),
+        "weekday" => Expr::str(WEEKDAYS[weekday(n) as usize]),
+        "hour" => Expr::ints(vec![y, m, d, s / 3600]),
+        "minute" => Expr::ints(vec![y, m, d, s / 3600, s / 60 % 60]),
+        _ => return cx.refuse(No::Input, "This is one of \"Now\", \"Day\", \"Week\", \"Month\", \"Year\", \"Weekday\", \"Hour\" and \"Minute\""),
+    })
+}
 /// Seconds since day 0, taking a day without a time as its beginning.
 fn instant(cx: &mut Cx, e: &Expr) -> i64 {
     let (n, s) = get(e);
@@ -203,9 +261,14 @@ pub fn age_on(cx: &mut Cx, a: &[Expr]) -> R {
     if on < born {
         return cx.refuse(No::Input, "This day lies before the birth");
     }
-    let [y, m, d] = span(born, on);
+    let [mut y, mut m, mut d] = span(born, on);
+    let [this, month, last] = date(on);
     if date(born)[1..] == [2, 29] {
-        cx.note("Born on 29 February: in years without this day the birthday is counted on the 28th. Some laws take the first of March");
+        cx.note("Born on 29 February: in years without this day the birthday is counted on 1 March, as the laws of England and Germany do. Some others, such as that of New Zealand, take 28 February");
+        // The end of a year of life is the end of the day before the birthday
+        if !leap(this) && m == 0 {
+            if (month, last) == (2, 28) { (y, m, d) = (y - 1, 11, 30) } else { d -= 1 }
+        }
     }
     done(Expr::list([("years", y), ("months", m), ("days", d), ("days in all", on - born)].map(|(n, v)| rule(n, Expr::from(v))).to_vec()))
 }
@@ -238,6 +301,7 @@ pub fn clock_difference(cx: &mut Cx, a: &[Expr]) -> R {
     let s = (to - from).rem_euclid(DAY);
     if to < from {
         cx.note(say!("The end is taken to be on the next day, at {t}{more}", t = said(to), more = if to < DAY / 2 && to + DAY / 2 > from { format!(". If it is in the afternoon, write {}", said(to + DAY / 2)) } else { String::new() }));
+        cx.note(say!("On one and the same day the two times are {d} apart", d = crate::zone::length(from - to)));
     }
     if pause > s {
         return cx.refuse(No::Input, "The break is longer than the whole time");
