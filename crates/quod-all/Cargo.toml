@@ -19,6 +19,8 @@ area-body = { path = "../../areas/body" }
 area-clock = { path = "../../areas/clock" }
 area-elements = { path = "../../areas/elements" }
 area-figures = { path = "../../areas/figures" }
+area-files = { path = "../../areas/files" }
+area-formats = { path = "../../areas/formats" }
 area-graphs = { path = "../../areas/graphs" }
 area-lists = { path = "../../areas/lists" }
 area-mechanics = { path = "../../areas/mechanics" }

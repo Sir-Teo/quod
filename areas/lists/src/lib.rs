@@ -245,7 +245,6 @@ pub const AREA: Area = Area::new("lists", "Lists and associations", &[
     Entry::planned("ArrayResample[array: List, sizes: List] -> List", "brought to another size, with values between the given ones"),
     Entry::planned("ArrayRules[array: Any] -> List", "places and values of everything that is not 0"),
     Entry::planned("Band[start: List, end: Any = 0] -> Any", "the places along a diagonal, for sparse arrays"),
-    Entry::planned("ByteArray[bytes: List] -> Any", "a list of numbers from 0 to 255 in little memory"),
     Entry::planned("NearestFunction[points: List] -> Any", "points prepared for finding the nearest"),
     // ---------- associations ----------
     Entry::known("AssociationThread[keys: List, values: List] -> Any", "keys with their values, from two lists").examples(&[("AssociationThread[{\"a\", \"b\"}, {1, 2}]", "<|\"a\" -> 1, \"b\" -> 2|>")]),
