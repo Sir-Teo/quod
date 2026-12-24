@@ -28,6 +28,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "area-equations"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-code",
+ "quod-expr",
+ "quod-num",
+]
+
+[[package]]
 name = "area-figures"
 version = "0.1.0"
 dependencies = [
@@ -218,6 +228,7 @@ dependencies = [
  "area-body",
  "area-clock",
  "area-elements",
+ "area-equations",
  "area-figures",
  "area-files",
  "area-food",

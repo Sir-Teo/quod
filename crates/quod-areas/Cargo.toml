@@ -11,6 +11,7 @@ quod-area.workspace = true
 area-body = { path = "../../areas/body" }
 area-clock = { path = "../../areas/clock" }
 area-elements = { path = "../../areas/elements" }
+area-equations = { path = "../../areas/equations" }
 area-figures = { path = "../../areas/figures" }
 area-files = { path = "../../areas/files" }
 area-food = { path = "../../areas/food" }

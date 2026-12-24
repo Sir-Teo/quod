@@ -18,11 +18,11 @@ laplacian of 1/sqrt(x^2+y^2+z^2)	value	0
 # --- differential equations
 logistic equation y' = r y (1 - y/K)	has	y[x] = K
 y'' + y = sec x	has	x*Sin[x] + Cos[x]*Log[Cos[x]]
-y'' - x y = 0	has	Ai(x)
+y'' - x y = 0	has	Ai(x) || AiryAi[x] + C[2]*AiryBi[x]
 bernoulli equation y' + y = y^2	has	y[x] = 0
-solve the system x' = y, y' = -x, x(0)=1, y(0)=0	text	x(t) = Cos[t]; y(t) = -Sin[t]
+solve the system x' = y, y' = -x, x(0)=1, y(0)=0	text	x(t) = Cos[t]; y(t) = -Sin[t] || x[t] = Cos[t], y[t] = -Sin[t]
 damped oscillator m x'' + c x' + k x = 0 with m=1, c=2, k=5, x(0)=1, x'(0)=0	has	(Cos[t]*Sin[t] + Cos[2*t])*E^(-t)
-exact equation (2x y + 3) dx + (x^2 - 1) dy = 0	text	x^2*y + 3*x - y = C
+exact equation (2x y + 3) dx + (x^2 - 1) dy = 0	text	x^2*y + 3*x - y = C || y[x] = C[1]/(x^2 - 1) - 3*x/(x^2 - 1)
 heat equation u_t = k u_xx on 0<x<L with u(0,t)=u(L,t)=0	has	b_n sin(n pi x/L) e^(-k (n pi/L)^2 t)
 # --- matrices
 QR decomposition of {{1,1},{0,1},{1,0}}	has	R = {{Sqrt[2], Sqrt[2]/2}, {0, Sqrt[6]/2}}
