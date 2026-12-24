@@ -156,7 +156,7 @@ const CARDS = {
     for (const s of c.sources) { const k = s.source + s.url; if (!by.has(k)) by.set(k, []); by.get(k).push(s); }
     return [[el('a', { href: 'credits.html' }, 'All sources')], el('div', { className: 'sources' }, [...by.values()].map(v => el('div', {},
       el('p', { className: 'claims' }, prose(v.map(s => `${s.claim}${s.value ? `: ${s.value}` : ''}${s.valid ? ` (${s.valid})` : ''}`).join('; '), area)),
-      el('p', {}, /^https?:/.test(v[0].url) ? el('a', { href: v[0].url, rel: 'noopener noreferrer' }, v[0].source) : v[0].source, `. ${sentence(v[0].licence)} Retrieved ${v[0].retrieved}.`))))];
+      el('p', {}, /^https?:/.test(v[0].url) ? el('a', { href: v[0].url, rel: 'noopener noreferrer' }, v[0].source) : v[0].source, `. ${v[0].licence ? sentence(v[0].licence) : ''}${v[0].retrieved ? ` Retrieved ${v[0].retrieved}.` : ''}`))))];
   },
   working(c) {
     const STATUS = { follows: 'proved', checked: 'checked', conditional: 'estimate', 'cannot-tell': 'unverified', breaks: 'breaks' };

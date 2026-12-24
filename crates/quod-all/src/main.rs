@@ -3,7 +3,8 @@
 use quod_host::{gate, help, page, System};
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
-    let s = if matches!(a.first().map(String::as_str), Some("gate" | "teeth" | "check")) { quod_all::trial() } else { quod_all::system() };
+    // TRIAL=1 answers what waits for an expert, for the expert and the author
+    let s = if matches!(a.first().map(String::as_str), Some("gate" | "teeth" | "check")) || std::env::var_os("TRIAL").is_some() { quod_all::trial() } else { quod_all::system() };
     s.left_out.iter().for_each(|(a, why)| eprintln!("The area {a} is left out: {why}"));
     let t = s.reader.table.clone();
     let rest = || a[1..].iter();
