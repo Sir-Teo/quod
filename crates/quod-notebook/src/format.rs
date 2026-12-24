@@ -127,6 +127,7 @@ pub fn output_text(r: &Output) -> String {
             field(&mut o, "values", &y.join(" "));
         }
     }
+    r.cards.iter().for_each(|c| field(&mut o, "card", c));
     if let Some(v) = &r.record {
         field(&mut o, "record", v);
     }
@@ -359,6 +360,7 @@ fn output_from(body: &[&str], line: usize, notes: &mut Vec<String>) -> Result<Ou
             "note" => r.notes.push(v),
             "print" => r.printed.push(v),
             "source" => r.sources.push(v),
+            "card" => r.cards.push(v),
             "record" => r.record = Some(v),
             "graph" => {
                 let mut p = v.splitn(3, ' ');

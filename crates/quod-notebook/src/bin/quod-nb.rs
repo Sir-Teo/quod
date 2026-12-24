@@ -34,7 +34,7 @@ impl Worker {
     fn new() -> Worker {
         let ((ask, asked), (tell, told)) = (channel::<Option<String>>(), channel());
         roomy(move || {
-            let mut e = Quod::default();
+            let mut e = Quod { cx: quod_ask::Context { today: quod_ask::utc_today(), ..Default::default() }, ..Default::default() };
             for t in asked {
                 let r = match t {
                     Some(t) => e.ask(&t),
@@ -120,7 +120,8 @@ fn go() -> Result<(), String> {
         "pack" => {
             let w = Path::new(&web);
             let (core, engine) = (pack::squeeze(&read(&w.join("notebook.wasm"))?), pack::squeeze(&read(&w.join("quod.wasm"))?));
-            let (shell, style, app) = (text(&w.join("notebook.html"))?, text(&w.join("notebook.css"))?, text(&w.join("notebook.js"))?);
+            let all = |v: &[&str]| v.iter().map(|f| text(&w.join(f))).collect::<Result<Vec<_>, _>>().map(|v| v.join("\n"));
+            let (shell, style, app) = (text(&w.join("notebook.html"))?, all(&pack::STYLES)?, all(&pack::SCRIPTS)?);
             pack::single_file(&n, &pack::Parts { shell: &shell, style: &style, app: &app, core: &core, engine: &engine })?
         }
         c => return Err(format!("Unknown command {c}\n\n{HELP}")),

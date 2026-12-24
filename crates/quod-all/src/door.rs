@@ -1,11 +1,12 @@
 //! One line of text in, one page out, for the web page and the command line. The areas read first. What they do not
 //! understand goes to the older readers of `quod-ask`, until each of these is an area as well. Both give the same kind of
 //! page (docs/ASK.md).
+use crate::names::{typed, Last, Small};
 use quod_area::draw;
-use quod_ask::{Answer, Asked, Body, Brain, Card, Context, Credit, Grade, Link, Page, Piece, Problem, Reading, Row, Step};
+use quod_ask::{Answer, Asked, Body, Brain, Card, Context, Credit, Grade, Link, Page, Piece, Problem, Reading, Row, Slider, Step};
 use quod_expr::Expr;
-use quod_host::{page, System};
-use quod_kernel::{Kind, Record};
+use quod_host::{page, table::Does, System};
+use quod_kernel::{Kernel, Kind, Record};
 
 /// Pictures are this wide, in the units of their markup.
 pub const WIDTH: f64 = 400.0;
@@ -16,9 +17,94 @@ pub enum By {
     Before,
 }
 pub fn open(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Asked, By) {
+    let shorter = stepwise(text);
+    let text = shorter.as_deref().unwrap_or(text);
+    if let Some(n) = crate::names::read(&s.kernel(), text) {
+        return (small(s, text, &n, cx, brain), By::Areas);
+    }
+    let (mut a, by) = asked(s, text, cx, brain);
+    a.page = drawn(s, a.page);
+    (a, by)
+}
+/// "steps of sqrt(x + 3) = x - 3" in the words that the readers know.
+pub fn stepwise(text: &str) -> Option<String> {
+    let t = text.trim().trim_end_matches(['?', '.']);
+    let cut = |t: &'static [&str], s: &mut &str| t.iter().any(|w| match s.get(..w.len()).filter(|h| h.eq_ignore_ascii_case(w) && s[w.len()..].starts_with(' ')) {
+        Some(_) => { *s = s[w.len()..].trim_start(); true }
+        None => false,
+    });
+    let mut rest = t;
+    cut(&["please"], &mut rest);
+    cut(&["show", "give", "explain", "write", "what are"], &mut rest);
+    cut(&["me"], &mut rest);
+    cut(&["all"], &mut rest);
+    cut(&["the"], &mut rest);
+    if !(cut(&["steps", "working", "solution steps"], &mut rest) && cut(&["of", "for", "to"], &mut rest)) || rest.contains('\n') {
+        return None;
+    }
+    let verb = rest.split(' ').next().unwrap_or("").chars().all(char::is_alphabetic) && rest.split(' ').next().is_some_and(|w| w.len() > 2);
+    Some(format!("{}{rest} step by step", if rest.contains('=') && !verb { "solve " } else { "" }))
+}
+/// Pictures that a reader only named are drawn here.
+pub fn drawn(s: &System, mut p: Page) -> Page {
+    p.cards = p.cards.into_iter().filter_map(|c| match &c.body {
+        Body::Call(call) => picture(s, &c.title, call, s.kernel().answer(call, page::limits(100_000_000)).value().ok()?),
+        _ => Some(c),
+    }).collect();
+    p
+}
+fn stand((n, v): &(String, Expr)) -> String {
+    format!("{n} is {}", typed(v))
+}
+fn small_reading(n: &Small) -> Reading {
+    let names = n.names.iter().map(stand).collect::<Vec<_>>().join(", ");
+    Reading { text: if n.last == Last::Nothing { names } else { format!("{} where {names}", n.asked) }, ..Reading::default() }
+}
+/// The page of a small calculation with names.
+pub fn small(s: &System, text: &str, n: &Small, cx: &Context, brain: &mut dyn Brain) -> Asked {
+    let names = Card::new("names", "What the names stand for", Body::Table { head: vec!["Name".into(), "Value".into()], rows: n.names.iter().map(|(n, v)| vec![n.clone(), typed(v)]).collect() });
+    let mut a = match &n.last {
+        Last::Words(t) => {
+            let mut a = asked(s, t, cx, brain).0;
+            a.page = drawn(s, a.page);
+            a
+        }
+        Last::Formula(e, name) => {
+            let mut r = s.kernel().answer(e, page::limits(100_000_000));
+            if let Some(n) = r.value().ok().and_then(|v| quod_area::unit::named(v.args_of("Quantity")?[1].as_str()?)) {
+                let plain = s.kernel().answer(&Expr::call("ConvertTo", vec![e.clone(), Expr::str(n)]), page::limits(100_000_000));
+                r = if plain.value().is_ok_and(|v| v.args_of("Quantity").is_some()) { plain } else { r };
+            }
+            let mut p = Page { reading: small_reading(n), ..Page::of(text) };
+            match r.value() {
+                Ok(v) => {
+                    let (mut k, exact) = (s.kernel(), typed(v));
+                    let about = k.answer(&Expr::call("N", vec![v.clone()]), page::limits(10_000_000)).value().ok().map(|d| s.reader.table.say(&rounded(d, 9))).filter(|d| d.trim_end_matches('.') != exact && !v.is_sym("Undefined"));
+                    let line = if v.args_of("Quantity").is_some() { Piece::from(s.reader.table.say(v)) } else { piece(s, v) };
+                    p.answer = Some(Answer { title: name.as_ref().map_or("Result".into(), |n| format!("{n} is")), decimal: about.filter(|d| *d != line.text), lines: vec![line], value: Some(v.clone()), unit: None, grade: Grade::of(r.grade()), reason: "Worked out from the values that you gave".into(), conditions: r.conditions().iter().map(|c| condition(&c.pred)).collect() });
+                }
+                Err(e) => p.problem = Some(Problem { message: e.text.clone(), word: None, nearest: vec![] }),
+            }
+            Asked::done(p)
+        }
+        Last::Nothing => {
+            let answer = Answer { title: if n.names.len() == 1 { "A name for a value" } else { "Names for values" }.into(), lines: n.names.iter().map(|n| stand(n).into()).collect(), value: None, decimal: None, unit: None, grade: Grade::NO_CLAIM, reason: "Use it in your next question, as in the line above".into(), conditions: vec![] };
+            Asked::done(Page { reading: small_reading(n), answer: Some(answer), ..Page::of(text) })
+        }
+    };
+    a.page.query = text.trim().into();
+    a.page.cards.push(names);
+    a
+}
+/// Does a function of this name belong to an area?
+pub fn is_area(name: &str) -> bool {
+    crate::AREAS.iter().any(|a| a.entries.iter().any(|e| e.signature().split('[').next() == Some(name)))
+}
+fn asked(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Asked, By) {
     // In front of a question these name one of the older readers
     let named = ["maths:", "math:", "facts:", "everyday:"].iter().any(|n| text.trim_start().to_lowercase().starts_with(n));
-    let mine = if named || text.contains('\n') || text.len() > 400 { None } else { Some(s.ask(text)).filter(|p| !p.answers.is_empty()) };
+    let units = quod_area::unit::arguments(text, &is_area, &|_| false);
+    let mine = if named || text.contains('\n') || text.len() > 400 { None } else { Some(s.ask(units.as_deref().unwrap_or(text))).filter(|p| !p.answers.is_empty()) };
     let Some(p) = mine else { return (quod_ask::open(text, cx, brain), By::Before) };
     let leads = p.answers.first().map_or(["", ""], |a| [owner(s, &a.reading), a.reading.form.map_or("", |k| s.reader.table.forms[k].name)]);
     // Nobody else knows numbers with an error: "2.30 +- 0.05" was a sum there
@@ -40,6 +126,9 @@ pub fn open(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Ask
 }
 /// How the text would be read, for showing it while somebody types.
 pub fn reading(s: &System, text: &str, cx: &Context, brain: &dyn Brain, units: u64) -> Option<Reading> {
+    if let Some(n) = crate::names::read(&s.kernel(), text) {
+        return Some(small_reading(&n));
+    }
     let h = s.reader.read(text);
     match h.readings.first() {
         Some(r) if !text.contains('\n') => Some(Reading { area: area(s, r), text: s.reader.echo(&r.expr), ..Reading::default() }),
@@ -52,18 +141,22 @@ pub struct Pulled {
     /// What it shows now, in words, and the call that gives the whole page about it.
     pub says: String,
     pub query: String,
+    /// The call that draws it, for a cell of a notebook.
+    pub call: String,
 }
-/// Handle `k` was dragged to a place in the markup.
-pub fn pull(s: &System, source: &str, k: usize, to: [f64; 2]) -> Result<Pulled, String> {
+/// Handle `k` was dragged to a place in the markup, or a slider to a number. The session of `own` knows what its names mean.
+pub fn pull(s: &System, own: &Kernel, source: &str, k: usize, to: [f64; 2]) -> Result<Pulled, String> {
     let e = quod_expr::parse(source).map_err(|e| e.msg)?;
     let Some([call, e]) = e.args_of("List") else { return Err("This is no picture".into()) };
-    let change = quod_host::draw::pulled(e, k, quod_host::draw::place(e, WIDTH, to).ok_or("This is no picture")?).ok_or("There is nothing to drag here")?;
-    let r = s.kernel().answer(&change, page::limits(10_000_000));
+    let change = quod_host::draw::pulled(e, k, quod_host::draw::place(e, k, WIDTH, to).ok_or("This is no picture")?).ok_or("There is nothing to drag here")?;
+    let r = own.fork().answer(&change, page::limits(10_000_000));
     let rules = r.value().map_err(|e| e.text.clone())?;
     let call = quod_host::draw::redraw(call, rules).ok_or("This picture stands for nothing that can change")?;
-    let r = s.kernel().answer(&call, page::limits(100_000_000));
+    let r = own.fork().answer(&call, page::limits(100_000_000));
     let v = r.value().map_err(|e| e.text.clone())?;
-    Ok(Pulled { card: picture(s, "Picture", &call, v).ok_or("This gives no picture")?, says: s.reader.echo(&call), query: quod_host::draw::about(rules).unwrap_or(&call).to_string() })
+    // Where the call has no words of its own, what the picture says about itself
+    let says = Some(s.reader.echo(&call)).filter(|t| !t.contains('[')).unwrap_or_else(|| quod_host::draw::said(v, &|e| s.reader.table.say(e)));
+    Ok(Pulled { card: picture(s, "Picture", &call, v).ok_or("This gives no picture")?, says, query: quod_host::draw::about(rules).unwrap_or(&call).to_string(), call: call.to_string() })
 }
 fn owner(s: &System, r: &quod_host::read::Reading) -> &'static str {
     let t = &s.reader.table;
@@ -73,20 +166,30 @@ fn area(s: &System, r: &quod_host::read::Reading) -> &'static str {
     let name = owner(s, r);
     s.reader.table.areas.iter().find(|a| a.name == name).map_or("", |a| a.title)
 }
-fn picture(s: &System, title: &str, call: &Expr, v: &Expr) -> Option<Card> {
+pub fn picture(s: &System, title: &str, call: &Expr, v: &Expr) -> Option<Card> {
     let svg = quod_host::draw::svg(v, WIDTH, &|e| s.reader.table.say(e))?;
     let handles = v.args()[2].len();
     // The shapes are in the markup already. What dragging needs is the rest, and the call that drew it.
     let source = Expr::list(vec![call.clone(), Expr::call("Drawing", vec![Expr::list(vec![]), v.args()[1].clone(), v.args()[2].clone()])]);
-    Some(Card::new("picture", title, Body::Drawing { svg, source: if handles > 0 { source.to_string() } else { String::new() }, handles }))
+    let sliders = quod_host::draw::sliders(v).into_iter().map(|s| Slider { handle: s.handle, name: s.name, value: s.value, from: s.range[0], to: s.range[1] }).collect();
+    Some(Card::new("picture", title, Body::Drawing { svg, source: if handles > 0 { source.to_string() } else { String::new() }, code: call.to_string(), handles, sliders }))
 }
-/// Rules that are entries say what they are; the kernel's own have their sentences elsewhere.
-fn working(s: &System, v: &[quod_kernel::Step]) -> Vec<Step> {
+/// Rules that are entries say what they are; the kernel's own have their sentences elsewhere. `laws` knows what the letters
+/// stand for.
+fn working(s: &System, laws: Option<&quod_host::solve::Laws>, v: &[quod_kernel::Step]) -> Vec<Step> {
     let t = &s.reader.table;
     let mut out = vec![];
     for x in v {
-        let (say, from) = if x.rule == "solve-for" { (format!("Use ⟦{}⟧", x.from), None) } else if let Some(r) = t.rules.get(x.rule) { (capital(r.usage), Some(Piece::from(&x.from))) } else { continue };
-        out.push(Step { say, from, math: Some(match x.to.args_of("Equal").filter(|_| x.rule == "solve-for") { Some([a, b]) if b.any(&mut |t| t.head_name() == Some("Quantity")) => format!("{a} = {}", t.say(b)).into(), _ => Piece::from(&x.to) }), checked: false, steps: working(s, &x.inner) });
+        // KineticEnergy == m v^2/2 has a program name on the left, which is a word of the question
+        let named = x.from.args_of("Equal").and_then(|v| Some((v[0].as_sym()?, &v[1]))).and_then(|(n, v)| Some((n, t.by_name.get(n.name())?.first().map(|k| t.forms[*k].entry.ask.first().and_then(|a| a.split('|').next()))??, v)));
+        if let (Some((n, word, v)), "solve-for") = (&named, x.rule) {
+            let math = match x.to.args_of("Equal") { Some([a, b]) => format!("{} = {}", if a.is_sym(n.name()) { word.to_string() } else { a.to_string() }, t.say(b)).into(), _ => Piece::from(&x.to) };
+            out.push(Step { say: format!("Use the formula for {word}, ⟦{v}⟧"), from: None, math: Some(math), checked: false, steps: working(s, laws, &x.inner) });
+            continue;
+        }
+        let letter = x.to.args_of("Equal").and_then(|v| v[0].as_sym()).and_then(|n| laws.map(|l| (l, l.find(n.name())))).and_then(|(l, k)| Some(&l.letters[k?])).filter(|l| l.key != l.name);
+        let (say, from) = if x.rule == "solve-for" { (letter.map_or("Use".into(), |l| format!("For the {}, use", l.key)) + &format!(" ⟦{}⟧", x.from), None) } else if let Some(r) = t.rules.get(x.rule) { (capital(r.usage), Some(Piece::from(&x.from))) } else { continue };
+        out.push(Step { say, from, math: Some(match x.to.args_of("Equal").filter(|_| x.rule == "solve-for") { Some([a, b]) if b.any(&mut |t| t.head_name() == Some("Quantity")) => format!("{a} = {}", t.say(b)).into(), _ => Piece::from(&x.to) }), checked: false, steps: working(s, laws, &x.inner) });
     }
     out
 }
@@ -126,15 +229,15 @@ fn beside(s: &System, v: &Expr) -> Piece {
 fn rounded(e: &Expr, digits: usize) -> Expr {
     e.rebuild_with(&|t| t.as_real().and_then(|x| format!("{x:.digits$e}").parse().ok()).map(Expr::real), &mut |t| t)
 }
-fn reason(r: &Record) -> &'static str {
+pub fn reason(r: &Record) -> &'static str {
     use quod_kernel::Grade as G;
     match r.grade() {
         G::Proved => "A separate checker proved it",
-        G::Exact => "It follows by exact arithmetic from definitions that were read and tested again independently of their author",
+        G::Exact => "It follows by exact arithmetic from definitions that a person other than their author has read",
         G::Certified => "Rigorous bounds guarantee every digit",
         G::Sourced => "It was read from the source named below",
         G::Checked if r.value().is_ok_and(|v| v.any(&mut |t| t.as_real().is_some())) => "It was worked out with machine numbers",
-        G::Checked => "It was worked out by one method, from a formula that no second person has confirmed yet",
+        G::Checked => "It was worked out by one method, and no person has read over the formula behind it yet",
         G::Unverified => "One method gave this and nothing has confirmed it",
         _ => "",
     }
@@ -164,7 +267,7 @@ fn show(s: &System, p: &page::Page) -> Page {
         conventions.push(format!("These words make no difference: {}", a.reading.unused.join(", ")));
     }
     let reading = Reading { area: area(s, &a.reading), text: a.says.clone(), conventions, others, ..Reading::default() };
-    let mut out = Page { query: p.query.clone(), reading, answer: None, problem: None, cards: vec![], more: false };
+    let mut out = Page { reading, ..Page::of(&p.query) };
     let v = match rec.value() {
         Ok(v) => v,
         Err(e) => {
@@ -187,7 +290,8 @@ fn show(s: &System, p: &page::Page) -> Page {
             out.answer = Some(Answer { title, lines, value: Some(v.clone()), decimal, unit: None, grade: Grade::of(rec.grade()), reason: reason(rec).into(), conditions });
         }
     }
-    let steps = working(s, rec.steps());
+    let laws = a.reading.expr.args_of("SolveFor").and_then(|v| t.form(v[0].as_str()?)).and_then(|f| if let Does::Relation(l) | Does::System(l) = &f.does { Some(l) } else { None });
+    let steps = working(s, laws, rec.steps());
     if !steps.is_empty() {
         out.cards.push(Card::new("steps", "Working", Body::Steps(steps)));
     }

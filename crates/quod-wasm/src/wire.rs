@@ -4,7 +4,7 @@
 #![allow(unsafe_code)]
 use quod_all::{door::{open, pull, reading}, shared};
 use quod_ask::{Asked, Context};
-use quod_bridge::beside::{stale, to_json};
+use quod_bridge::beside::stale;
 use quod_engine::answer::preview;
 use quod_graphics::{draw, Options, Request, Theme};
 use quod_graphics::scene::esc;
@@ -47,15 +47,16 @@ fn say(g: impl FnOnce(&str) -> String) -> *const u8 {
         b.as_ptr()
     })
 }
-/// Answer the input. Definitions persist between calls.
+/// Answer the input, which begins with a line as for `quod_ask`. Definitions persist between calls.
 #[no_mangle]
 pub extern "C" fn quod_answer() -> *const u8 {
     say(|q| {
         KERNEL.with(|k| {
             let mut k = k.borrow_mut();
             k.explain(true);
-            let r = quod_all::reply(&mut k, q);
-            to_json(q, &k, &r)
+            let (cx, q) = question(q);
+            let r = quod_all::reply(&mut k, q, &cx);
+            quod_all::json(q, &k, r)
         })
     })
 }
@@ -110,17 +111,18 @@ pub extern "C" fn quod_ask_reading() -> *const u8 {
         format!("{{\"reading\":{}}}", r.map_or("null".into(), |r| r.json()))
     })
 }
-/// A handle of a picture was dragged. The first line of the input is its number and the place in the markup, `0 120.5 88`;
-/// the `source` of the card follows. The reply is `{"card": ..., "reading": "...", "query": "..."}`: the picture as it is now,
-/// what it shows in words, and how to ask for a page about that; or `{"error": "..."}`.
+/// A handle of a picture was dragged. The first line of the input is its number and the place in the markup, `0 120.5 88`, or
+/// for a slider its number and the new value, `1 2.5 0`; the `source` of the card follows. The reply is `{"card": ..., "reading":
+/// "...", "query": "...", "call": "..."}`: the picture as it is now, what it shows in words, how to ask for a page about that,
+/// and the call that draws it; or `{"error": "..."}`.
 #[no_mangle]
 pub extern "C" fn quod_pull() -> *const u8 {
     say(|q| {
         let (head, source) = q.split_once('\n').unwrap_or((q, ""));
         let mut n = head.split(' ').map(|n| n.parse::<f64>().ok().filter(|x| x.is_finite()));
         let (Some(Some(k)), Some(Some(x)), Some(Some(y))) = (n.next(), n.next(), n.next()) else { return "{\"error\":\"This names no place\"}".into() };
-        match pull(shared(), source, k as usize, [x, y]) {
-            Ok(p) => format!("{{\"card\":{},\"reading\":{},\"query\":{}}}", p.card.json(), esc(&p.says), esc(&p.query)),
+        match KERNEL.with(|own| pull(shared(), &own.borrow(), source, k as usize, [x, y])) {
+            Ok(p) => format!("{{\"card\":{},\"reading\":{},\"query\":{},\"call\":{}}}", p.card.json(), esc(&p.says), esc(&p.query), esc(&p.call)),
             Err(m) => format!("{{\"error\":{}}}", esc(&m)),
         }
     })

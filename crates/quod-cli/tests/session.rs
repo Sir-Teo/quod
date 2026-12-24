@@ -45,3 +45,14 @@ fn lines_from_others_get_nothing_from_outside() {
     assert!(out.contains("Files cannot be read here") && out.contains("There is no clock here"), "{out}");
     assert_eq!(out, ask("Get[\"/etc/hostname\"]\nTiming[1]\nRandomInteger[10^20]\n"));
 }
+/// A question in words shows its working and its tables here too, and knows the day.
+#[test]
+fn questions_in_words_show_everything() {
+    let ask = |args: &[&str]| String::from_utf8(Command::new(env!("CARGO_BIN_EXE_quod")).args(args).output().unwrap().stdout).unwrap();
+    let out = ask(&["--today", "2026-12-23", "days until christmas"]);
+    assert!(out.contains("2 days") && out.contains("23 December 2026") && out.contains("Working"), "{out}");
+    let out = ask(&["truth table for p and q"]);
+    assert!(out.contains("Truth table\n") && out.contains("p and q"), "{out}");
+    let out = ask(&["steps of sqrt(x+3) = x-3"]);
+    assert!(out.contains("This is no solution") && out.contains("x == 1 => 4 != 0"), "{out}");
+}

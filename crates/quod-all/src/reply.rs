@@ -1,0 +1,155 @@
+//! A question to a session, for the notebook and the terminal. The language of the kernel is read first, with whatever the
+//! session has defined. A sentence goes to the readers of the page, so that the two never say different things about what can
+//! be answered, and comes back with everything that the page would show.
+use crate::{door, names, shared};
+use quod_ask::{Body, Card, Context, Page};
+use quod_bridge::{beside, reply as bridge, reply::Reply};
+use quod_expr::Expr;
+use quod_kernel::{Grade, Kernel};
+
+pub struct Told {
+    pub reply: Reply,
+    /// What the page shows below the answer: working, tables, pictures. Notes and sources stand in the reply.
+    pub cards: Vec<Card>,
+    /// The headline as a formula, if it is one.
+    pub formula: Option<Expr>,
+}
+impl From<Reply> for Told {
+    fn from(reply: Reply) -> Told {
+        Told { reply, cards: vec![], formula: None }
+    }
+}
+/// Read a question and answer it. `cx` lends the date and the customs of the person asking.
+pub fn reply(k: &mut Kernel, src: &str, cx: &Context) -> Result<Told, String> {
+    let shorter = door::stepwise(src);
+    let src = shorter.as_deref().unwrap_or(src);
+    if let Some(small) = names::read(k, src).filter(|s| s.last != names::Last::Nothing) {
+        // The names stay, for the questions that follow. A letter alone goes on to mean itself, as in solve x^2 = 4
+        for (n, v) in small.names.iter().filter(|n| n.0.chars().count() > 1) {
+            let _ = k.answer(&Expr::call("Set", vec![Expr::sym(n), v.clone()]), bridge::limits());
+        }
+        return told(door::small(shared(), src, &small, cx, k).finish(k)).map_err(|m| m.unwrap_or("This calculation has no answer".into()));
+    }
+    // A curve with letters in it, unless they are more than letters here
+    let own = |e: &Expr| e.variables().iter().any(|v| v.as_sym().is_some_and(|s| k.knows(s)));
+    if let Some(page) = quod_ask::family(src).filter(|_| quod_ask::formula(src).is_none_or(|e| !own(&e))) {
+        if let Ok(t) = told(door::drawn(shared(), page)) {
+            return Ok(t);
+        }
+    }
+    let units = quod_area::unit::arguments(src, &door::is_area, &|w| k.valued(quod_expr::Sym::new(w)));
+    let typed = units.as_deref().unwrap_or(src);
+    // Numbers with an error are read here, because an area knows them: everywhere else `2.30 +- 0.05` is a sum
+    let r = match quod_area::unit::sum::read(typed) {
+        Some(e) => bridge::expression(k, &e),
+        None => bridge::reply(k, typed),
+    };
+    let mut r = match r {
+        Ok(r) => r,
+        // What is typed in the language says itself what is wrong with it
+        Err(m) if src.contains('[') => return Err(m),
+        Err(m) => {
+            let read = bridge::reads(src);
+            let page = door::open(shared(), src, cx, k).0.finish(k);
+            return told(page).map_err(|said| said.filter(|_| !read).unwrap_or(m));
+        }
+    };
+    if let Some(card) = r.value.as_ref().filter(|v| quod_area::draw::is(v)).and_then(|v| door::picture(shared(), "Picture", &r.question, v)) {
+        // The list of shapes is nothing to read
+        r.words = Some(quod_host::draw::said(r.value.as_ref().unwrap_or(&r.question), &|e| shared().reader.table.say(e)));
+        (r.result, r.title) = (None, "Picture".into());
+        return Ok(Told { reply: r, cards: vec![card], formula: None });
+    }
+    // What the bridge says of its own rules is not true of a formula in an area
+    if let (true, Some(own)) = (r.question.head_name().is_some_and(|h| h == "SolveFor" || door::is_area(h)), &r.record) {
+        r.reason = door::reason(own).into();
+    }
+    if r.words.is_none() {
+        r.words = r.value.as_ref().and_then(measured);
+    }
+    Ok(r.into())
+}
+/// A page as a reply. Where it has no answer, the reason if there is a particular one.
+fn told(mut page: Page) -> Result<Told, Option<String>> {
+    let said = page.problem.map(|p| p.message).filter(|m| !m.starts_with("This was not understood") && !m.starts_with("The word"));
+    let a = page.answer.filter(|a| !a.lines.is_empty());
+    let shows = page.cards.iter().any(|c| matches!(c.body, Body::Drawing { .. } | Body::Plot(_)));
+    if a.is_none() && !shows {
+        return Err(said);
+    }
+    let formula = a.as_ref().filter(|a| a.unit.is_none()).and_then(|a| match &a.lines[..] { [l] => l.math.clone(), _ => None });
+    let mut r = match a {
+        Some(a) => {
+            let mut r = Reply::new(&a.title, &Expr::null(), a.grade.kernel());
+            r.words = Some(a.lines.iter().map(|l| match &a.unit { Some(u) => format!("{} {u}", l.text), None => l.text.clone() }).collect::<Vec<_>>().join("; "));
+            // 1,199.10 needs no 1199.1 beside it
+            let told = |d: &String| a.lines.iter().any(|l| l.text.replace(',', "").starts_with(d.as_str()));
+            r.decimal = a.decimal.filter(|d| a.unit.is_none() && !told(d)).and_then(|d| quod_expr::parse(&d).ok());
+            r.reason = a.reason;
+            for c in a.conditions {
+                match c.math {
+                    Some(e) => r.conditions.push(e),
+                    None => r.notes.push(format!("This holds when {}", c.text)),
+                }
+            }
+            r
+        }
+        None => {
+            let mut r = Reply::new("Picture", &Expr::null(), Grade::NoClaim);
+            r.words = Some(page.reading.text.clone());
+            // A picture that repeats the question as its title says itself what it shows
+            if let Some(c) = page.cards.iter_mut().find(|c| c.title == page.reading.text && matches!(c.body, Body::Drawing { .. })) {
+                c.title = "Picture".into();
+                r.words = c.text().lines().next().map(|t| t.trim().into());
+            }
+            r
+        }
+    };
+    let mut notes = vec![format!("Read as {}", page.reading.text)];
+    notes.extend(page.reading.corrected.iter().map(|(a, b)| format!("\"{a}\" was read as \"{b}\"")));
+    notes.extend(page.reading.conventions);
+    notes.extend(page.reading.others.iter().map(|l| format!("It could also mean {}. For that, ask: {}", l.text, l.query)));
+    r.notes.splice(0..0, notes);
+    let mut cards = vec![];
+    for c in page.cards {
+        match c.body {
+            Body::Notes(n) if c.id == "notes" => r.notes.extend(n),
+            Body::Sources(s) => r.sources.extend(s.into_iter().map(|s| [s.source, s.valid, s.url].iter().filter(|t| !t.is_empty()).cloned().collect::<Vec<_>>().join(", "))),
+            // The call is for the notebook, and links are for the page
+            Body::Links(_) | Body::Code(_) | Body::Call(_) => {}
+            _ => cards.push(c),
+        }
+    }
+    r.sources.dedup();
+    Ok(Told { reply: r, cards, formula })
+}
+/// A card with its plain text, which is what the file of a notebook keeps.
+fn card(c: &Card) -> String {
+    let mut o = c.json();
+    o.pop();
+    o + &format!(",\"text\":{}}}", quod_engine::answer::js(&c.text()))
+}
+/// The reply as JSON with everything beside it, for a notebook.
+pub fn json(src: &str, k: &Kernel, r: Result<Told, String>) -> String {
+    let (r, cards, formula) = match r {
+        Ok(t) => (Ok(t.reply), t.cards.iter().map(card).collect::<Vec<_>>().join(","), t.formula),
+        Err(m) => (Err(m), String::new(), None),
+    };
+    let mut o = beside::to_json(src, k, &r);
+    if let Some(e) = formula {
+        o.pop();
+        o += &format!(",\"formula\":{}}}", quod_engine::answer::js(&quod_expr::to_mathml(&e)));
+    }
+    if !cards.is_empty() {
+        o.pop();
+        o += &format!(",\"cards\":[{cards}]}}");
+    }
+    o
+}
+/// `9.43 ± 0.31 m` and `10 cm`.
+fn measured(v: &Expr) -> Option<String> {
+    match v.args_of("Quantity") {
+        Some([v, u]) => Some(format!("{} {}", measured(v).or_else(|| v.is_number().then(|| v.to_string()))?, u.as_str()?)),
+        _ => Some(v).filter(|v| quod_area::unit::is_around(v)).map(quod_area::unit::math::around_text),
+    }
+}
