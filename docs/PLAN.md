@@ -9,20 +9,22 @@ Breadth comes first: a first version of every area before a deep version of any.
 | Wave | Areas | Subject |
 |---|---|---|
 | 1 | lists, strings, school, numerals, figures, mechanics, body, clock | what everybody types first |
-| 2 | layout, plots, files, formats, equations, society, home, food | the look, the files, differential equations and the day |
-| 3 | tables, chance, tests, fits, choices, sky, words, prices | numbers from the world: tables, chance, tests, fits, best choices |
-| 4 | electricity, heat, solutions, nature, measuring, constructions, practice, sheet | science at school, measuring, constructing, practising, the sheet |
-| 5 | vectors, signals, feedback, controls, documents, graphs, models, maps | vectors, filters, control, models, maps and documents that move |
-| 6 | sound, waves, nuclei, earth, computing, marrays, proofs, people | sound, light, the Earth, evidence, and MATLAB files |
-| 7 | circuits, fluids, engineering, machines, colours, images, code, places | circuits, fluids, machines, pictures, code out |
-| 8 | chronicle, sport, space, tax, games, domains, worlds, tiles | the world remembered, fields and residues, the youngest pupils |
-| 9 | groups, ideals, trials, lessons, logic, regions, curves, series | modern algebra, quality, lessons |
-| 10 | numberfields, tensors, automata, clusters, belief, motionlaws, counting | mathematics further on |
-| 11 | meshes, frames, fixed, links, symmetry, arts | fields on meshes, frames, transmission, symmetry, the arts |
+| 2 | layout, plots, files, formats, society, home, sky, food | the look, the files and the day |
+| 3 | tables, chance, prices, words, heat, nature, solutions, equations | numbers from the world, science at school, differential equations |
+| 4 | electricity, controls, documents, maps, earth, people, computing, practice | living documents, the Earth and its people, practising |
+| 5 | nuclei, waves, places, games, graphs, vectors, tests, constructions | matter, waves and places; networks, vectors, tests, constructions |
+| 6 | chronicle, sport, space, colours, signals, choices, fits, sheet | the world remembered; signals, best choices, fits, the sheet |
+| 7 | arts, sound, engineering, tax, measuring, models, feedback, proofs | arts and sound; measuring, models, control, evidence |
+| 8 | images, circuits, fluids, machines, marrays, code, worlds, lessons | pictures, circuits, fluids and machines, MATLAB files, lessons |
+| 9 | logic, curves, regions, series, domains, clusters, trials, tiles | mathematics further on: logic, curves, regions, series, residues |
+| 10 | groups, ideals, numberfields, tensors, automata, counting, belief, motionlaws | modern algebra, chance and motion in depth |
+| 11 | meshes, frames, fixed, links, symmetry | fields on meshes, frames, transmission, symmetry |
 
 Beside waves 1 and 2 the kernel gets what areas cannot give it: messages, packages, contexts, missing values, time limits, names and attributes, held expressions, tests written in the language.
 
-Libraries come beside a wave, at most two at a time: reading spreadsheet formulas and files (before wave 4), reading MATLAB files (wave 6), events and samples in time (wave 7), rings and matrices over them (wave 8).
+Libraries come beside a wave, at most two at a time: reading spreadsheet formulas and files (before wave 6), reading MATLAB files (wave 8), events and samples in time (wave 8), rings and matrices over them (wave 9).
+
+The order follows one rule: everyday questions first, and in every early wave something for daily life, for school and for work. Specialist subjects come later; none is dropped.
 
 ## What is there today
 
@@ -35,15 +37,15 @@ Counted from three maps: the names of functions weighted by how often public Mat
 | After wave | Names of functions, by use | Questions, by how often asked | Features of the others rated 4 or 5 |
 |---|---|---|---|
 | 1 | 66 % | 38 % | 13 % |
-| 2 | 89 % | 48 % | 27 % |
-| 3 | 89 % | 57 % | 38 % |
-| 4 | 89 % | 67 % | 53 % |
-| 5 | 94 % | 70 % | 67 % |
-| 6 | 95 % | 79 % | 74 % |
-| 7 | 96 % | 83 % | 81 % |
-| 8 | 96 % | 88 % | 83 % |
-| 9 | 97 % | 89 % | 86 % |
-| 10 | 97 % | 90 % | 91 % |
+| 2 | 89 % | 50 % | 24 % |
+| 3 | 89 % | 65 % | 30 % |
+| 4 | 93 % | 74 % | 43 % |
+| 5 | 94 % | 81 % | 55 % |
+| 6 | 95 % | 86 % | 61 % |
+| 7 | 96 % | 90 % | 70 % |
+| 8 | 96 % | 90 % | 82 % |
+| 9 | 97 % | 91 % | 85 % |
+| 10 | 97 % | 91 % | 91 % |
 | 11 | 97 % | 91 % | 94 % |
 
 Of the 466 features 58 are refused on purpose, and 77 wait without a wave.
@@ -112,7 +114,7 @@ Data: only formulas at first. Compendium of Physical Activities, about 150 rows,
 *3 pm in New York in Berlin* · *days until christmas* · *when is easter 2030* · *what time is it in tokyo* · *meeting time for London and Sydney* · *23 december 2026 in the hebrew calendar*.
 Data: IANA time zones 2026f, 55 KB (public domain); GeoNames zone column (CC BY 4.0); holiday rules written by us with the law as source. Truth: Python `zoneinfo`, `datetime`, `calendar`; published tables of Easter and of the Hebrew and Islamic calendars. Traps: Hours that exist twice or never; zones of the future depend on governments, show the edition; "now" comes from the door and is written into the record; 03/04/2026 has two readings. Later: Working hours, recurring events, historical calendars by country.
 
-### Wave 2: the look, the files, differential equations and the day
+### Wave 2: the look, the files and the day
 
 **`layout`** (75). Values that arrange others: Grid, Row, Column, Style, Framed, Panel, TableForm, MatrixForm, NumberForm, ScientificForm, Superscript, font and alignment options. One kind `Layout` with one drawing to a tree of boxes that all doors draw.
 *none of its own; it is the look of others (`show as a table`)*.
@@ -130,10 +132,6 @@ Data: none. Truth: Python `pathlib`, `os.path`, `io` on a memory world; a test t
 *paste a table*.
 Data: none. Truth: Python `csv`, `json`, `xml.etree`, `wave`, `zlib`, `zipfile`; .mat files written by Octave on the test machine; damaged files made by machine; reading what was written gives the same value. Traps: Decompression that never ends (budget); numbers in CSV with commas or months; spreadsheet dates; "export then import" loses types and must say so. Later: .mat 7.3, dta, sav and xpt, Parquet, NetCDF, FITS, TDMS, PDF, JPEG, DXF, STL and 3MF, video.
 
-**`equations`** (70). Ordinary differential equations: 28 textbook types by name, linear systems, start and boundary values, series solutions, slope fields, numerical solutions with a bound where possible. Page: type, steps, singular solutions, where a solution ends.
-*y' = (x+y)/x* · *solve y'' + 4y = sin 2x, y(0)=0, y'(0)=1* · *which type is y' + y = x y^3* · *slope field of y' = x - y*.
-Data: none; 500 exercises typed from textbooks that are out of copyright, as a test only. Truth: Putting the solution in, by the checker; the numerical ones with two step sizes and `quod-numeric` (`vode`) as bound; SymPy as a judge. Traps: Lost solutions (dividing by y); constants of integration have names; a solution through a pole; stiff equations; "solved" only with all solutions or with a sentence. Later: Lie symmetry, Kovacic in full, delay equations, boundary problems with a free parameter.
-
 **`society`** (70). Facts by country and year from the tables that Quod has: population, ages, health, schooling, income, crime, work, farms, armed forces, energy; flags; school marks; life expectancy; pages by school grade.
 *population of France in 1980* · *countries with the highest life expectancy* · *chance to live from 65 to 90* · *flag of brazil* · *average of 1.7, 2.3, 3.0*.
 Data: World Bank WDI (CC BY 4.0, present), UN population prospects (CC BY 3.0 IGO), US life tables (public domain), FAOSTAT (CC BY 4.0, plus terms against implied endorsement), flag-icons (MIT). Truth: Second publication for a sample of countries; sums of regions. Traps: Year always shown; disputed areas and names; "largest" with missing values says how many were compared; forecasts are not facts. Later: Regions, own indices, maps over time.
@@ -142,11 +140,15 @@ Data: World Bank WDI (CC BY 4.0, present), UN population prospects (CC BY 3.0 IG
 *how much paint for a 4 x 5 m room 2.5 m high* · *cost of running a 60 W bulb all night at 0.30 per kWh* · *which is cheaper 750 g for 3.20 or 1 kg for 4* · *eu shoe size 42 in us*.
 Data: Size tables written by hand from public standards, source per table. Truth: Worked by two formulas; units checked; tables compared with a second publication. Traps: Sizes are agreements and differ by maker, say so; waste allowance is an assumption and shown; money has no unit conversion without a date. Later: Building rules by country.
 
+**`sky`** (60). Position of sun, moon and planets, rise and set, twilight, phases, seasons, eclipses, conjunctions; facts of planets and moons.
+*sunrise tomorrow in Madrid* · *next full moon* · *when is the summer solstice 2027* · *distance to mars today* · *is there a solar eclipse in 2027*.
+Data: Coefficients of VSOP87 and ELP (published in papers; no licence text found, a person must decide), NASA/JPL tables (credit). Truth: NASA eclipse catalogue, published almanac pages (as test values only), USNO examples. Traps: Time scales (TT against UT) and the uncertain length of future days; horizon with refraction; polar days have no sunrise; place names with several meanings. Later: Stars, satellites from elements that the person brings, sky map.
+
 **`food`** (50). Nutrients of a food or a list of foods, portions, comparison, cups to grams, scaling of recipes, share of the daily need.
 *calories in 2 eggs and a slice of bread* · *protein in 200 g lentils* · *1 cup of flour in grams* · *which nuts have the most iron*.
 Data: USDA FoodData Central, SR Legacy and Foundation, 410 KB (CC0). Truth: Sums checked by a second program; portions against the table; energy against 4-9-4 rule as a plausibility check. Traps: Raw or cooked; the food chosen is always named; missing values are not zero; American foods; edition of 2018. Later: Vitamins loss by cooking, own food lists.
 
-### Wave 3: numbers from the world: tables, chance, tests, fits, best choices
+### Wave 3: numbers from the world, science at school, differential equations
 
 **`tables`** (75). Table as a value: columns with kinds and units, gaps, filter, group, join, pivot, summary, cleaning (doubtful entries, similar spellings, dates read in two ways), an account of the rows after every step, and all questions on facts for a table the person brings; definitions of mathematical words.
 *(pasted table) average of price by city* · *rows with age above 30* · *join these two lists*.
@@ -156,77 +158,35 @@ Data: none, person's own; glossary written by us; three small example tables (`E
 *probability of two sixes in 5 dice* · *normal distribution 100, 15 above 130* · *mean and deviation of 3, 5, 8* · *flip a coin* · *fit a line to ...*.
 Data: none. Truth: mpmath, Python `statistics` and `math`, exact sums for discrete cases, published tables. Traps: Sample or whole population; tails far out need the logarithm; random results carry their seed; one- or two-sided test shown. Later: 35 functions: mixtures, multivariate, copulas, fitting by likelihood.
 
-**`tests`** (60). Twenty-five statistical tests by name with one common result: estimate, interval, effect size, p, assumptions with a picture each. A page that asks at most three questions and names the test that fits and why. Power and sample size; correction for many tests. Pasted data may be written as in R or Python: `c(1, 2, 3)`, `[1, 2, 3]`.
-*compare 5,7,8 and 9,10,12* · *is 60 heads of 100 fair* · *chi square 10 20 30 40* · *check t(28) = 2.20, p = .01* · *how many people for 80 % power*.
-Data: none. Truth: Small rank tests counted completely; published worked examples; R run as a judge beside it (nothing copied). Traps: Same or different persons; ties; one or two sides always shown; assumptions are "supposed", never proved; the user confirms the test, Quod never picks in silence. Later: Repeated measures with gaps, equivalence, tests by permutation for any statistic, Bayesian standard cases.
-
-**`fits`** (55). Curves through data: interpolation, splines, straight lines and polynomials, 25 named curves (growth, decay, dose and response, Michaelis-Menten, Gauss, power law) as text entries, or a formula of the user; parameters with units and intervals, band, residuals, two curves compared, value read back.
-*fit a line to (1,2),(2,3),(3,5)* · *fit y = a exp(-k t) to ...* · *EC50 of these data* · *y1 ~ a x1^2 + b*.
-Data: none. Truth: Exact least squares in fractions; nonlinear ones from several starts with an interval test of the minimum; NIST problems outside the repository until a person has read the terms. Traps: Several minima: say so; an interval from a linear approximation is named as one; weights; fitting logarithms is another question; never outside the data without a word. Later: Smoothing, robust fits, peaks in spectra, curves given by a differential equation.
-
-**`choices`** (50). The best of many: `Minimize` and its relatives, linear and whole-number planning, conditions in words, assignment, timetables, knapsack; answer with why nothing better exists, which limits bind, what one more unit brings; nonlinear ones with conditions.
-*maximise 3x + 5y with x <= 4, 2y <= 12, 3x + 2y <= 18* · *cheapest mix with 20 % protein* · *who works when*.
-Data: none. Truth: The bound computed again in fractions (`lp.rs` dual); small whole-number problems counted completely; a planted wrong best must be rejected. Traps: "Best found" is not "best": the gap is always named; no solution comes with the smallest set of limits that contradict; unbounded; a local minimum is called local. Later: Quadratic and cone problems, large models, column generation.
-
-**`sky`** (60). Position of sun, moon and planets, rise and set, twilight, phases, seasons, eclipses, conjunctions; facts of planets and moons.
-*sunrise tomorrow in Madrid* · *next full moon* · *when is the summer solstice 2027* · *distance to mars today* · *is there a solar eclipse in 2027*.
-Data: Coefficients of VSOP87 and ELP (published in papers; no licence text found, a person must decide), NASA/JPL tables (credit). Truth: NASA eclipse catalogue, published almanac pages (as test values only), USNO examples. Traps: Time scales (TT against UT) and the uncertain length of future days; horizon with refraction; polar days have no sunrise; place names with several meanings. Later: Stars, satellites from elements that the person brings, sky map.
+**`prices`** (60). Exchange by date, value of old money, pay per hour, month and year, bonds, annuities, return and risk, retirement sums, prices of raw materials, national economy figures.
+*100 dollars in euros in june 2015* · *what was 10 dollars in 1950 worth in 2020* · *25 an hour per year* · *bond yield ...*.
+Data: ECB month averages 38 KB (free with source, state the averaging), US consumer prices 2 KB (public domain), World Bank commodity prices (check the file itself) and WDI (CC BY 4.0, some series excluded). Truth: ECB pages for single dates, BLS calculator examples, Python `decimal` for money. Traps: Never a rate without its date; refuse "now"; averages differ from daily rates; hours per year are an assumption that is shown. Later: Options pricing with models, more countries.
 
 **`words`** (45). Definitions, synonyms, words with a pattern, anagrams, rhymes, syllables, frequency, abbreviations, word cloud.
 *anagrams of listen* · *what does "ephemeral" mean* · *rhymes with orange* · *5 letter words ending in ch*.
 Data: Open English WordNet 2.6 MB (CC BY 4.0), CMU dictionary 752 KB (BSD style), SCOWL 1 MB (MIT-like); three packs, loaded when asked. Truth: Counts and samples against the source files with Python; every result word is in the list. Traps: Offensive words marked and not offered by themselves; American pronunciation; "not in the list" is not "no word". Later: Word origins, other languages' lists.
 
-**`prices`** (60). Exchange by date, value of old money, pay per hour, month and year, bonds, annuities, return and risk, retirement sums, prices of raw materials, national economy figures.
-*100 dollars in euros in june 2015* · *what was 10 dollars in 1950 worth in 2020* · *25 an hour per year* · *bond yield ...*.
-Data: ECB month averages 38 KB (free with source, state the averaging), US consumer prices 2 KB (public domain), World Bank commodity prices (check the file itself) and WDI (CC BY 4.0, some series excluded). Truth: ECB pages for single dates, BLS calculator examples, Python `decimal` for money. Traps: Never a rate without its date; refuse "now"; averages differ from daily rates; hours per year are an assumption that is shown. Later: Options pricing with models, more countries.
-
-### Wave 4: science at school, measuring, constructing, practising, the sheet
-
-**`electricity`** (60). Ohm's law, power, resistors and capacitors in series and parallel, dividers, RC and RL times, alternating current, colour codes, wire tables, voltage drop, battery life, fields of coils and charges.
-*resistor brown black red* · *12 V and 4 ohm, what current* · *100 and 220 ohm in parallel* · *wire for 20 A over 30 m*.
-Data: Tables of wire sizes and code colours, written from public standards. Truth: Checker on the relations; circuits solved a second time by the matrix of nodes. Traps: Peak against effective value; one or three phases; building rules differ by country and the page says that it does not replace them. Later: Circuits as values are in `circuits`; three-phase networks, machines.
-
 **`heat`** (65). Gas laws, specific heat, mixing, conduction, expansion, efficiency, dew point, wind chill, standard atmosphere, boiling of water by height, flow basics (Reynolds). Steam, refrigerants and cycles are in `fluids`.
 *dew point at 25 C and 60 %* · *boiling point of water at 3000 m* · *air pressure at 10 km* · *heat 2 L of water from 20 to 100 C*.
 Data: US Standard Atmosphere 1976 (US government work), NASA Glenn table 300 KB. Truth: The check values printed in the atmosphere document; two routes for each relation. Traps: Range of each formula is a condition, refused outside; gauge or absolute pressure; temperature differences. Later: Statistical physics, radiation between surfaces.
-
-**`solutions`** (90). Moles, dilution, concentration, pH and buffers, equilibrium, reaction energy, limiting reagent, oxidation numbers, electron configuration, naming of simple compounds, periodic table as a picture, colligative properties.
-*ph of 0.1 M acetic acid* · *dilute 12 M to 1 M, 500 mL* · *balance C3H8 + O2 -> CO2 + H2O* · *oxidation number of Mn in KMnO4* · *electron configuration of iron*.
-Data: Elements (present), NASA Glenn coefficients (US government work); a small own table of acid constants with a source per line, not the IUPAC collection. Truth: Balance checked by counting atoms; pH from the exact equation, solved again by another route; textbook tables. Traps: Two dissociation steps; activity ignored must be said; mass units of concentration; names with several structures. Later: Molecules drawn, functional groups, all of organic naming.
 
 **`nature`** (85). Heredity (squares, blood groups), DNA to protein, population models, facts of animals, plants, dinosaurs, breeds, the human body, classification; medicines by name and class only.
 *can two blue eyed parents ...* · *translate ATGGCC* · *how long do elephants live* · *speed of a cheetah* · *growth 2 % per year from 1000*.
 Data: AnAge (CC BY 3.0), PanTHERIA (no copyright restriction), Wikidata (CC0), ITIS (US government), openFDA (CC0). Truth: Codon tables, probabilities by full enumeration, two sources for famous figures. Traps: Record against typical value; eye colour is not one gene; reading frame; no medical advice. Later: Alignment of sequences, genes, proteins, phylogeny.
 
-**`measuring`** (45). Measurements with uncertainty: what each input adds (budget), standard and expanded uncertainty, rounding to a sensible digit, weighted means, calibration lines, agreement of two results, tolerance chains by worst case and by chance.
-*2.30 +- 0.05 times 4.1 +- 0.1* · *mean of 9.8, 10.1, 9.9 with its error* · *does 5.2 +- 0.1 agree with 5.0 +- 0.05* · *tolerance of three parts 10 +- 0.1*.
-Data: none. Truth: Python `fractions`; the examples printed in JCGM 100; simulation with a fixed seed inside its bounds. Traps: The same measurement twice is not two; a rectangle is not a bell; first order fails near a minimum, say so; percent of value or of full scale. Later: Whole distributions through a formula (JCGM 101), interlaboratory tests.
+**`solutions`** (90). Moles, dilution, concentration, pH and buffers, equilibrium, reaction energy, limiting reagent, oxidation numbers, electron configuration, naming of simple compounds, periodic table as a picture, colligative properties.
+*ph of 0.1 M acetic acid* · *dilute 12 M to 1 M, 500 mL* · *balance C3H8 + O2 -> CO2 + H2O* · *oxidation number of Mn in KMnO4* · *electron configuration of iron*.
+Data: Elements (present), NASA Glenn coefficients (US government work); a small own table of acid constants with a source per line, not the IUPAC collection. Truth: Balance checked by counting atoms; pH from the exact equation, solved again by another route; textbook tables. Traps: Two dissociation steps; activity ignored must be said; mass units of concentration; names with several structures. Later: Molecules drawn, functional groups, all of organic naming.
 
-**`constructions`** (55). Geometry by construction: points, lines, circles, crossings, bisectors, reflection, turning, scaling, loci, measuring; what follows moves with what is pulled; the construction as numbered text; "is that always so?" for five kinds of statement.
-*angle bisector of A(0,0) B(4,0) C(0,3)* · *circle through (0,0),(1,0),(0,1)* · *is triangle (0,0),(1,0),(0,1) right* · *reflect (2,3) in y = x*.
-Data: none. Truth: Statements become polynomials. "Proved" only when the factors of the combination are found and `quod-check` multiplies them out, a check that has to be written first; without them "checked" or "can't tell". A false one is refuted by an exact position; 60 classical theorems and 60 false neighbours. Traps: A crossing that jumps to the other one while pulling; special positions belong to the answer; "looks so" is never an answer; needs handles in the plane and the clicking tools of door step 2. Later: Opening `.ggb` files, conics by construction, solid geometry, statements with order (between, inside).
+**`equations`** (70). Ordinary differential equations: 28 textbook types by name, linear systems, start and boundary values, series solutions, slope fields, numerical solutions with a bound where possible. Page: type, steps, singular solutions, where a solution ends.
+*y' = (x+y)/x* · *solve y'' + 4y = sin 2x, y(0)=0, y'(0)=1* · *which type is y' + y = x y^3* · *slope field of y' = x - y*.
+Data: none; 500 exercises typed from textbooks that are out of copyright, as a test only. Truth: Putting the solution in, by the checker; the numerical ones with two step sizes and `quod-numeric` (`vode`) as bound; SymPy as a judge. Traps: Lost solutions (dividing by y); constants of integration have names; a solution through a pole; stiff equations; "solved" only with all solutions or with a sentence. Later: Lie symmetry, Kovacic in full, delay equations, boundary problems with a free parameter.
 
-**`practice`** (40). Exercises made backwards from a clean answer: 20 kinds at three levels; the answer is judged for value and for form ("fully factorised", "as a fraction", "to 3 digits"); hints by the rules of the steps; sheets with a key.
-*practice problems for quadratic equations* · *ten fraction exercises with answers* · *another one like this*.
-Data: none. Truth: 10,000 made exercises of each kind solved by the engine; none with two readings. Traps: Same seed, same sheet, for ever (edition per pattern); form is judged on what was typed, before anything is simplified; right work is never marked wrong: "I read this as". Later: Exercises in every area through `.practice`, guided mode in all of calculus.
+### Wave 4: living documents, the Earth and its people, practising
 
-**`sheet`** (65). Spreadsheet functions under their usual names (the 100 most used, the first 40 at once), references and ranges, lookups, conditional sums; checking a file: formulas that differ from their neighbours, typed numbers in a column of formulas, ranges that stop short, names turned into dates.
-*check this spreadsheet* · *=SUMIF(A1:A9,">5")* · *=PMT(5%/12,360,-200000)*.
-Data: none. Truth: Python by hand; files with planted errors must be found completely; 100 public files with fewer than one false alarm in five. Traps: `=-2^2` is 4 there and -4 here: an imported formula keeps its meaning and is written `(-2)^2`; 1900 as a leap year; text that looks like a number; cells never go through the reader of plain English. Later: Pivot charts, arrays that spill, the other 300 functions.
-
-### Wave 5: vectors, filters, control, models, maps and documents that move
-
-**`vectors`** (80). Gradient, divergence, curl, Laplacian in common coordinates, line and surface integrals, projections, rotation matrices, Euler angles and frames, special matrices, tests of matrices, norms, orthogonal bases, principal components; numerical linear algebra under its usual names (LU, QR, SVD, eigenvalues of decimals).
-*curl of (y, -x, 0)* · *angle between (1,2) and (3,4)* · *is this matrix positive definite*.
-Data: none. Truth: Identities (curl of a gradient), exact arithmetic against machine arithmetic, SymPy. Traps: Order of angles in spherical coordinates; decimals of small matrices refused today; exact and inexact mixed; order of eigenvectors. Later: Large sparse systems, matrix functions.
-
-**`signals`** (75). Fourier, Laplace and Z transforms as functions with wordings, windows, filters from a specification (Butterworth, Chebyshev, equal ripple; smallest order; the demand proved for every frequency), spectra, peaks, wavelets, correlation.
-*fourier transform of exp(-x^2)* · *low pass filter 1 kHz at 8 kHz*.
-Data: none. Truth: Direct sums, mpmath quadrature, pairs from published tables; `quod-numeric` FFT against the definition. Traps: Several conventions of the transform: named on the page; frequency in Hz or radians; edges of the signal. Later: Continuous wavelets, adaptive filters, filter banks.
-
-**`feedback`** (60). Control: transfer functions and state matrices as one kind, series, parallel and closed loops, step response, Bode, Nyquist, root locus, margins, Routh, PID, state feedback, observers, sampling. The page proves for which gains a loop is stable.
-*step response of 1/(s^2+s+1)* · *is this system stable* · *for which K is K/(s(s+1)(s+5)) stable in closed loop* · *PID for 10 % overshoot*.
-Data: none. Truth: Routh and Sturm in fractions against the roots; simulation with two step sizes; tests of python-control (BSD) and ControlSystems.jl (MIT) with their notices. Traps: Unstable pole and zero that cancel are named; margin with several crossings; phase in one unwrapped line; stable in the sampled model is not stable in the plant. Later: Kalman filter, models from measurements, robust and predictive control, nonlinear loops.
+**`electricity`** (60). Ohm's law, power, resistors and capacitors in series and parallel, dividers, RC and RL times, alternating current, colour codes, wire tables, voltage drop, battery life, fields of coils and charges.
+*resistor brown black red* · *12 V and 4 ohm, what current* · *100 and 220 ohm in parallel* · *wire for 20 A over 30 m*.
+Data: Tables of wire sizes and code colours, written from public standards. Truth: Checker on the relations; circuits solved a second time by the matrix of nodes. Traps: Peak against effective value; one or three phases; building rules differ by country and the page says that it does not replace them. Later: Circuits as values are in `circuits`; three-phase networks, machines.
 
 **`controls`** (65). Slider, checkbox, menu, input field, tabs, Dynamic, Manipulate, Animate, buttons, progress. A control is a value; the notebook door draws it and sends back expressions.
 *none of its own; pages use it for "change this number"*.
@@ -236,87 +196,61 @@ Data: none. Truth: A door without a screen: a list of events in, a list of value
 *open this in the notebook*.
 Data: none. Truth: Saved and read back is the same; old saved files as a frozen set. Traps: The format is public for decades; pages carry revision and editions of what they used; changing a document from inside itself. Later: Style sheets, printing, slides, several authors.
 
-**`graphs`** (95). The seven sample functions to the full set: degrees, paths, trees, flows, colouring, matching, centrality, components, random graphs, products, drawing with labels and weights; family relations as a graph.
-*shortest path from A to D in ...* · *is this graph bipartite* · *what is my mother's brother's son to me*.
-Data: none. Truth: Laws over random graphs (length of a shortest path against all paths in small graphs); published numbers of named graphs; every answer that has a witness is checked by the witness. Traps: Directed or not; loops and double edges; NP-hard questions need a budget and an honest "at most"; layouts must be the same each time. Later: 19 further functions of the map, isomorphism of large graphs, planarity drawing.
-
-**`models`** (60). Models on the columns of a table: linear with groups, analysis of variance with comparisons afterwards, logistic, Poisson, Kaplan-Meier, log-rank, Cox; one result kind with coefficients, intervals, prediction, checks and pictures.
-*(table open) does price depend on size and city* · *survival curves by group* · *odds ratio of smoking*.
-Data: Palmer penguins (CC0 by its CRAN page, to be read again before use). Truth: Exact normal equations for small tables; likelihood at its top by the slope test; R as a judge beside it. Traps: Which group is the reference; complete separation in logistic models; rows left out are counted and named; shares explained never read as cause. Later: Mixed models, robust errors, surveys with weights, competing risks.
-
 **`maps`** (75). Places as values, distance, direction, area, projections, maps with borders, countries, cities, mountains, rivers, lakes, islands, shape of the Earth.
 *distance from Oslo to Rome* · *map of south america* · *highest mountains in africa* · *countries bordering austria*.
 Data: Natural Earth 24-144 KB (public domain), GeoNames (CC BY 4.0, present), Wikidata cuts of mountains, rivers, lakes (CC0). Truth: Vincenty and Karney test sets for distances; neighbours symmetrical; area of a country from its border against the table. Traps: Whose view of a border; places with the same name; 180th meridian; lengths of rivers differ by source: show both. Later: Routes on roads, terrain, many projections.
-
-### Wave 6: sound, light, the Earth, evidence, and MATLAB files
-
-**`sound`** (60). Sounds as packed numbers: tones, noise, envelopes, cut, mix, play, spectrum; notes, scales, chords, intervals, tuning, beats per minute, decibels.
-*play a C major chord* · *frequency of A4* · *notes in d minor* · *transpose C E G up 3*.
-Data: none. Truth: Formulas of tuning; spectrum of a pure tone; Python `wave`; music theory tables from two books. Traps: Needs `Data::F32` or `I16`; clicks at the ends; C# and Db are different names; H in German is B. Later: MIDI, speech, room acoustics.
-
-**`waves`** (55). Waves, Doppler effect, sound levels, lenses, mirrors, refraction, diffraction, interference, oscillators, colours of light; ray drawing.
-*wavelength of 100 MHz* · *lens f=50 mm object at 2 m* · *critical angle of glass* · *sound level of two 60 dB sources*.
-Data: A choice of refractive indices from refractiveindex.info (CC0). Truth: Relations by the checker; published design examples. Traps: Sign rules of lenses, name the one used; levels add by power; limits of the thin lens. Later: Several lenses, polarisation, spectra.
-
-**`nuclei`** (75). Isotopes, decay, dating, binding energy, particles, constants, photon and electron energies, hydrogen, uncertainty, relativity, black holes, cosmology basics.
-*half life of carbon 14* · *how old is a sample with 25 % c-14* · *mass of a muon* · *time dilation at 0.9 c* · *schwarzschild radius of the sun*.
-Data: NUBASE2020/AME2020 117 KB (CC BY 3.0), PDG 2026 32 KB (CC BY 4.0), CODATA 2022 (present). Truth: Second table (AME against NUBASE), Q values recomputed from masses, PDG booklet. Traps: Isomers; limits instead of values ("> 10^20 y") are not numbers; measured values with their uncertainty; which cosmological constants. Later: Decay chains as differential equations, quantum chemistry.
 
 **`earth`** (80). Geological ages, earthquakes, volcanoes, minerals, climate of a place, carbon dioxide and temperature by year, tides from constants, compass direction, gravity.
 *when was the jurassic* · *hardness of quartz* · *how much stronger is magnitude 7 than 5* · *average temperature in lima in july* · *magnetic declination in cairo*.
 Data: ICS chart (CC BY 4.0), USGS catalogue (public domain, cut by magnitude), Wikidata minerals (CC0), NOAA CO2 and NASA GISTEMP (free with acknowledgement), climate normals (cite; no formal licence), WMM2025 (public domain). Truth: Test values published with WMM2025; second source for a sample. Traps: WMM ends in 2029, refuse later; catalogues are incomplete before 1970; the baseline of an anomaly is named. Later: Weather files that the person brings.
 
-**`computing`** (65). Bytes and data rates, screen sizes, characters and scripts, text codes, checksums, hashes, old ciphers, Morse, bar codes' numbers, network addresses, cryptography from the map.
-*sha256 of hello* · *how long to download 5 GB at 50 Mbit/s* · *unicode for euro sign* · *morse code sos* · *192.168.1.0/24*.
-Data: Unicode names 174 KB (Unicode License v3). Truth: Python `hashlib`, `zlib`, `base64`, `ipaddress`, `unicodedata`; test vectors of the standards. Traps: MB against MiB, say which; a hash depends on the encoding of the text; ciphers for learning are named as unsafe. Later: Public key methods, certificates.
-
-**`marrays`** (260). The meaning of MATLAB's functions on arrays: columns first, growing, `end`, logical masks, broadcasting, `NaN` and `Inf`, whole numbers that stop at their limits; about 260 functions as spellings of what `NumericArray`, `vectors`, `signals`, `plots`, `strings` and `chance` compute, in a name space of their own.
-*none of its own; dropped .m files and cells with that notation*.
-Data: none; the list of names by use is our own count. Truth: Octave run as a judge beside it (GPL: nothing copied, neither code nor tests); 200 public scripts under free licences with a published number of solved, refused and wrong. Traps: `sum` of one row; `length` against `size`; 1 x 0 arrays; `a(3)=5` creates; a missing function stops the run at a named line; a result is never above machine grade. Later: Cells, structs, `sprintf` in full and tables (500 functions), classes only if asked for.
-
-**`proofs`** (45). Evidence that others can check: certificates of identities, antiderivatives, factorisations with primality, membership in an ideal, sums of squares, telescoping sums; a readable text and a Lean 4 file for each; induction and "show that" for a short list of forms.
-*show that sqrt(2) is irrational* · *prove a^2 + b^2 >= 2ab* · *certificate for 2^127 - 1 is prime* · *sum of k^2 with proof*.
-Data: none. Truth: `quod-check` reads each certificate; planted wrong ones are rejected; 200 exports run through Lean on our machine, if the owner allows it as a test tool. Traps: Conditions become hypotheses, never comments; no gap in an exported file; "passed in Lean" is a remark beside our own grade. Later: Inequalities by cylindrical decomposition, geometry, export of steps.
-
 **`people`** (60). Lives of persons with dates, places and professions; heads of state; Nobel and other prizes; first names and surnames by year.
 *when was marie curie born* · *how old was mozart when he died* · *nobel prize physics 1921* · *how common is the name emma*.
 Data: Wikidata cut (CC0; dead or holders of public office only), Nobel API (CC0), US Social Security names (CC0), US Census surnames (public domain). Truth: Second source for famous persons; ages computed from dates. Traps: No private facts of living people; persons of the same name shown side by side; age of the living needs today's date. Later: Family trees of rulers.
 
-### Wave 7: circuits, fluids, machines, pictures, code out
+**`computing`** (65). Bytes and data rates, screen sizes, characters and scripts, text codes, checksums, hashes, old ciphers, Morse, bar codes' numbers, network addresses, cryptography from the map.
+*sha256 of hello* · *how long to download 5 GB at 50 Mbit/s* · *unicode for euro sign* · *morse code sos* · *192.168.1.0/24*.
+Data: Unicode names 174 KB (Unicode License v3). Truth: Python `hashlib`, `zlib`, `base64`, `ipaddress`, `unicodedata`; test vectors of the standards. Traps: MB against MiB, say which; a hash depends on the encoding of the text; ciphers for learning are named as unsafe. Later: Public key methods, certificates.
 
-**`circuits`** (50). Circuits as values: parts and nodes, written as text, SPICE netlist or drawing; all voltages and currents; transfer function in letters; alternating current, switching on, diodes and transistors with simple laws; drawing.
-*divider 10k 4.7k at 12 V* · *Vout/Vin of an RC low pass* · *current through R3 in ...*.
-Data: none; part laws from textbooks, no maker's models. Truth: Node equations against loop equations; energy balance; exact in letters against numbers. Traps: Floating nodes and short loops are named; direction of arrows; several working points of a nonlinear circuit: all in the range, or "one found". Later: Real part models brought by the user, noise, digital circuits.
+**`practice`** (40). Exercises made backwards from a clean answer: 20 kinds at three levels; the answer is judged for value and for form ("fully factorised", "as a fraction", "to 3 digits"); hints by the rules of the steps; sheets with a key.
+*practice problems for quadratic equations* · *ten fraction exercises with answers* · *another one like this*.
+Data: none. Truth: 10,000 made exercises of each kind solved by the engine; none with two readings. Traps: Same seed, same sheet, for ever (edition per pattern); form is judged on what was typed, before anything is simplified; right work is never marked wrong: "I read this as". Later: Exercises in every area through `.practice`, guided mode in all of calculus.
 
-**`fluids`** (45). Properties of water and steam, humid air, dry air and ten refrigerants from any two of temperature, pressure, enthalpy, entropy and quality; T-s, p-h and humid-air charts with the states drawn in; Rankine, refrigeration, Otto and Brayton cycles; flow in pipes and pumps.
-*enthalpy of steam at 10 bar and 250 C* · *boiling pressure of R134a at 5 C* · *cooling cycle between -10 and 40 C* · *pressure drop of 3 L/s in 50 m of 40 mm pipe*.
-Data: IAPWS-IF97 (publication allowed if IAPWS is named), CoolProp coefficients (MIT, a person reads licence and papers first). Truth: The check values printed in the IAPWS documents; two routes to each state. Traps: Outside the range is refused with the range; boiling is a corner; reference state of enthalpy; the error of the source is not the rounding error. Later: Mixtures, combustion, cycles from parts.
+### Wave 5: matter, waves and places; networks, vectors, tests, constructions
 
-**`engineering`** (70). Beams, columns, stress, thread tables, materials, energy production, safety factors, gear ratios, bearings, fits of shafts and holes. Trusses, frames and sections are in `frames`.
-*deflection of a 3 m beam with 500 N in the middle* · *density of aluminium 6061* · *m8 thread pitch* · *tensile strength of steel*.
-Data: Materials from NASA and other US publications, collected line by line; section tables written from public dimensions; Ember energy data (CC BY 4.0). Truth: Beam formulas proved from the differential equation by the checker; worked examples. Traps: Values of materials are ranges; direction of load; not a design approval, said on every page. Later: Fatigue, fracture, more materials against temperature.
+**`nuclei`** (75). Isotopes, decay, dating, binding energy, particles, constants, photon and electron energies, hydrogen, uncertainty, relativity, black holes, cosmology basics.
+*half life of carbon 14* · *how old is a sample with 25 % c-14* · *mass of a muon* · *time dilation at 0.9 c* · *schwarzschild radius of the sun*.
+Data: NUBASE2020/AME2020 117 KB (CC BY 3.0), PDG 2026 32 KB (CC BY 4.0), CODATA 2022 (present). Truth: Second table (AME against NUBASE), Q values recomputed from masses, PDG booklet. Traps: Isomers; limits instead of values ("> 10^20 y") are not numbers; measured values with their uncertainty; which cosmological constants. Later: Decay chains as differential equations, quantum chemistry.
 
-**`machines`** (45). Systems in time: parts and equations put together to one `Model`, events, samples, sampled controllers, a block diagram as text and picture, thirty parts (mass, spring, resistor, tank, heater, motor), curves with sliders. Differential equations by formula are in `equations`, control in `feedback`, fields in `meshes`.
-*mass on a spring with friction* · *tank that fills and drains* · *heater with a switch at 20 and 22 degrees*.
-Data: none. Truth: Exact solutions of linear systems; kept quantities; two step sizes; events found by bracketing. Traps: Too many or too few equations are named with their part; units in every equation; switching without end in a finite time; order of blocks must not matter. Later: Hydraulics, thermal networks, larger Modelica subset.
-
-**`colours`** (45). Named colours, colour spaces, mixing, contrast, harmony, colour of a wavelength or temperature, palettes for plots, images of colours.
-*rgb of coral* · *hex of cmyk 0 50 100 0* · *contrast of #777 on white* · *colour of light at 550 nm*.
-Data: CSS and SVG names (facts of a standard), color-names (MIT); not Pantone. Truth: Python `colorsys`, published values of CIE conversions, contrast examples of the web guidelines. Traps: White point; colours outside the screen's range are marked; perceived colour of a wavelength is a model. Later: Colour profiles, colour blindness simulation.
-
-**`images`** (85). Images as packed bytes: size, crop, scale, turn, channels, thresholds, blur, edges, components, histogram, arithmetic, drawing on images, QR and bar codes both ways.
-*qr code for "hello"* · *make this picture grey* · *size of this image*.
-Data: none. Truth: Small images worked out by hand, laws (turning four times), convolution against the direct sum; QR against the examples of the standard. Traps: Needs `Data::U8` first and writer version 2; colour space with or without gamma; borders; memory asked before it is taken. Later: Segmentation, features, text in pictures, video.
-
-**`code`** (45). Formulas, filters, controllers, fits and small programs as source in C, Rust, Python, MATLAB, Fortran, JavaScript and Excel, with a test beside it that runs the same numbers; expressions of SymPy, Maple, Maxima, TI and Excel read back.
-*(a + b)^2/c as python code* · *this filter as C* · *sqrt(x)\*%pi from Maxima*.
-Data: none. Truth: Written source compiled and run against the exact value on 1,000 points where a compiler stands on the test machine; written and read back is the same expression. Traps: `1/2` is 0 in C; `^` in Python; powers of whole numbers overflow; the error of the written code is stated, or that nobody knows it. Later: Whole programs, code without memory allocation, other languages.
+**`waves`** (55). Waves, Doppler effect, sound levels, lenses, mirrors, refraction, diffraction, interference, oscillators, colours of light; ray drawing.
+*wavelength of 100 MHz* · *lens f=50 mm object at 2 m* · *critical angle of glass* · *sound level of two 60 dB sources*.
+Data: A choice of refractive indices from refractiveindex.info (CC0). Truth: Relations by the checker; published design examples. Traps: Sign rules of lenses, name the one used; levels add by power; limits of the thin lens. Later: Several lenses, polarisation, spectra.
 
 **`places`** (85). States and counties of the USA, regions elsewhere, buildings, bridges, dams, airports, postcodes, languages of the world, aircraft, ships and railways as facts.
 *distance from JFK to LHR* · *tallest building in asia* · *population of texas* · *zip code 10001* · *how many people speak swahili*.
 Data: US Census (public domain), OurAirports 211 KB (public domain), GeoNames postcodes (CC BY 4.0), Wikidata cuts, Glottolog (CC BY 4.0). Truth: Totals of parts; coordinates inside the country's border; second source for the first hundred. Traps: Same names; what counts as height; dated numbers of speakers. Later: More countries at depth.
 
-### Wave 8: the world remembered, fields and residues, the youngest pupils
+**`games`** (45). Matrix games, chess positions and moves, sudoku, puzzles, riddles; naming a number sequence by finding a rule (not a database), jokes that are not answers.
+*solve this sudoku* · *next number in 2, 6, 12, 20* · *best move is not offered, legal moves are*.
+Data: Lichess openings (CC0). Truth: Every solution checked by the rules; counts of chess positions (perft). Traps: A sequence has endless continuations: always say "one rule that fits"; OEIS is not used (share-alike). Later: Search for good moves, more games.
+
+**`graphs`** (95). The seven sample functions to the full set: degrees, paths, trees, flows, colouring, matching, centrality, components, random graphs, products, drawing with labels and weights; family relations as a graph.
+*shortest path from A to D in ...* · *is this graph bipartite* · *what is my mother's brother's son to me*.
+Data: none. Truth: Laws over random graphs (length of a shortest path against all paths in small graphs); published numbers of named graphs; every answer that has a witness is checked by the witness. Traps: Directed or not; loops and double edges; NP-hard questions need a budget and an honest "at most"; layouts must be the same each time. Later: 19 further functions of the map, isomorphism of large graphs, planarity drawing.
+
+**`vectors`** (80). Gradient, divergence, curl, Laplacian in common coordinates, line and surface integrals, projections, rotation matrices, Euler angles and frames, special matrices, tests of matrices, norms, orthogonal bases, principal components; numerical linear algebra under its usual names (LU, QR, SVD, eigenvalues of decimals).
+*curl of (y, -x, 0)* · *angle between (1,2) and (3,4)* · *is this matrix positive definite*.
+Data: none. Truth: Identities (curl of a gradient), exact arithmetic against machine arithmetic, SymPy. Traps: Order of angles in spherical coordinates; decimals of small matrices refused today; exact and inexact mixed; order of eigenvectors. Later: Large sparse systems, matrix functions.
+
+**`tests`** (60). Twenty-five statistical tests by name with one common result: estimate, interval, effect size, p, assumptions with a picture each. A page that asks at most three questions and names the test that fits and why. Power and sample size; correction for many tests. Pasted data may be written as in R or Python: `c(1, 2, 3)`, `[1, 2, 3]`.
+*compare 5,7,8 and 9,10,12* · *is 60 heads of 100 fair* · *chi square 10 20 30 40* · *check t(28) = 2.20, p = .01* · *how many people for 80 % power*.
+Data: none. Truth: Small rank tests counted completely; published worked examples; R run as a judge beside it (nothing copied). Traps: Same or different persons; ties; one or two sides always shown; assumptions are "supposed", never proved; the user confirms the test, Quod never picks in silence. Later: Repeated measures with gaps, equivalence, tests by permutation for any statistic, Bayesian standard cases.
+
+**`constructions`** (55). Geometry by construction: points, lines, circles, crossings, bisectors, reflection, turning, scaling, loci, measuring; what follows moves with what is pulled; the construction as numbered text; "is that always so?" for five kinds of statement.
+*angle bisector of A(0,0) B(4,0) C(0,3)* · *circle through (0,0),(1,0),(0,1)* · *is triangle (0,0),(1,0),(0,1) right* · *reflect (2,3) in y = x*.
+Data: none. Truth: Statements become polynomials. "Proved" only when the factors of the combination are found and `quod-check` multiplies them out, a check that has to be written first; without them "checked" or "can't tell". A false one is refuted by an exact position; 60 classical theorems and 60 false neighbours. Traps: A crossing that jumps to the other one while pulling; special positions belong to the answer; "looks so" is never an answer; needs handles in the plane and the clicking tools of door step 2. Later: Opening `.ggb` files, conics by construction, solid geometry, statements with order (between, inside).
+
+### Wave 6: the world remembered; signals, best choices, fits, the sheet
 
 **`chronicle`** (65). Events with dates, wars and battles, empires, on this day, time lines, intervals between events.
 *when was the battle of hastings* · *what happened on 9 november* · *how long after 1492 was 1776* · *time line of the roman emperors*.
@@ -330,27 +264,129 @@ Data: International results (CC0) 317 KB, openfootball (public domain), Wikidata
 *how far is sirius* · *brightest stars* · *when are the perseids* · *delta v of ...*.
 Data: Wikidata (CC0) and IAU star names (free), NASA Exoplanet Archive (acknowledgement, no licence shown), JPL small bodies (NASA material, credit), GCAT (CC BY 4.0). Truth: Distance and parallax consistent, Kepler's third law on every planet with both values. Traps: Magnitude is smaller for brighter; do not use HYG or Hipparcos (terms); dated snapshots. Later: Orbits by integration, visibility.
 
+**`colours`** (45). Named colours, colour spaces, mixing, contrast, harmony, colour of a wavelength or temperature, palettes for plots, images of colours.
+*rgb of coral* · *hex of cmyk 0 50 100 0* · *contrast of #777 on white* · *colour of light at 550 nm*.
+Data: CSS and SVG names (facts of a standard), color-names (MIT); not Pantone. Truth: Python `colorsys`, published values of CIE conversions, contrast examples of the web guidelines. Traps: White point; colours outside the screen's range are marked; perceived colour of a wavelength is a model. Later: Colour profiles, colour blindness simulation.
+
+**`signals`** (75). Fourier, Laplace and Z transforms as functions with wordings, windows, filters from a specification (Butterworth, Chebyshev, equal ripple; smallest order; the demand proved for every frequency), spectra, peaks, wavelets, correlation.
+*fourier transform of exp(-x^2)* · *low pass filter 1 kHz at 8 kHz*.
+Data: none. Truth: Direct sums, mpmath quadrature, pairs from published tables; `quod-numeric` FFT against the definition. Traps: Several conventions of the transform: named on the page; frequency in Hz or radians; edges of the signal. Later: Continuous wavelets, adaptive filters, filter banks.
+
+**`choices`** (50). The best of many: `Minimize` and its relatives, linear and whole-number planning, conditions in words, assignment, timetables, knapsack; answer with why nothing better exists, which limits bind, what one more unit brings; nonlinear ones with conditions.
+*maximise 3x + 5y with x <= 4, 2y <= 12, 3x + 2y <= 18* · *cheapest mix with 20 % protein* · *who works when*.
+Data: none. Truth: The bound computed again in fractions (`lp.rs` dual); small whole-number problems counted completely; a planted wrong best must be rejected. Traps: "Best found" is not "best": the gap is always named; no solution comes with the smallest set of limits that contradict; unbounded; a local minimum is called local. Later: Quadratic and cone problems, large models, column generation.
+
+**`fits`** (55). Curves through data: interpolation, splines, straight lines and polynomials, 25 named curves (growth, decay, dose and response, Michaelis-Menten, Gauss, power law) as text entries, or a formula of the user; parameters with units and intervals, band, residuals, two curves compared, value read back.
+*fit a line to (1,2),(2,3),(3,5)* · *fit y = a exp(-k t) to ...* · *EC50 of these data* · *y1 ~ a x1^2 + b*.
+Data: none. Truth: Exact least squares in fractions; nonlinear ones from several starts with an interval test of the minimum; NIST problems outside the repository until a person has read the terms. Traps: Several minima: say so; an interval from a linear approximation is named as one; weights; fitting logarithms is another question; never outside the data without a word. Later: Smoothing, robust fits, peaks in spectra, curves given by a differential equation.
+
+**`sheet`** (65). Spreadsheet functions under their usual names (the 100 most used, the first 40 at once), references and ranges, lookups, conditional sums; checking a file: formulas that differ from their neighbours, typed numbers in a column of formulas, ranges that stop short, names turned into dates.
+*check this spreadsheet* · *=SUMIF(A1:A9,">5")* · *=PMT(5%/12,360,-200000)*.
+Data: none. Truth: Python by hand; files with planted errors must be found completely; 100 public files with fewer than one false alarm in five. Traps: `=-2^2` is 4 there and -4 here: an imported formula keeps its meaning and is written `(-2)^2`; 1900 as a leap year; text that looks like a number; cells never go through the reader of plain English. Later: Pivot charts, arrays that spill, the other 300 functions.
+
+### Wave 7: arts and sound; measuring, models, control, evidence
+
+**`arts`** (65). Films, books, music and paintings as facts by title, maker and year; units of verse and paper formats.
+*who painted guernica* · *films by kurosawa* · *when was hamlet written*.
+Data: Wikidata cut (CC0), Metropolitan Museum and National Gallery open data (CC0), MusicBrainz core (CC0). Truth: Second source for the most asked; maker alive when the work appeared. Traps: Works of the same title; no plot texts or pictures with rights; ratings are not shipped. Later: Editions, places of works.
+
+**`sound`** (60). Sounds as packed numbers: tones, noise, envelopes, cut, mix, play, spectrum; notes, scales, chords, intervals, tuning, beats per minute, decibels.
+*play a C major chord* · *frequency of A4* · *notes in d minor* · *transpose C E G up 3*.
+Data: none. Truth: Formulas of tuning; spectrum of a pure tone; Python `wave`; music theory tables from two books. Traps: Needs `Data::F32` or `I16`; clicks at the ends; C# and Db are different names; H in German is B. Later: MIDI, speech, room acoustics.
+
+**`engineering`** (70). Beams, columns, stress, thread tables, materials, energy production, safety factors, gear ratios, bearings, fits of shafts and holes. Trusses, frames and sections are in `frames`.
+*deflection of a 3 m beam with 500 N in the middle* · *density of aluminium 6061* · *m8 thread pitch* · *tensile strength of steel*.
+Data: Materials from NASA and other US publications, collected line by line; section tables written from public dimensions; Ember energy data (CC BY 4.0). Truth: Beam formulas proved from the differential equation by the checker; worked examples. Traps: Values of materials are ranges; direction of load; not a design approval, said on every page. Later: Fatigue, fracture, more materials against temperature.
+
 **`tax`** (30). Income tax of the USA for given years, then one country after the other, each as its own table with year; net pay; tax by step as a table.
 *income tax on 60000 in 2025 single* · *marginal rate at 90000*.
 Data: Rates from the governments' own pages, by year, as facts files. Truth: Examples in the official instructions; a second person for each table. Traps: Refuse years without a table; deductions are assumptions and shown; not advice; work every year, so only with someone who keeps it. Later: More countries, contributions.
 
-**`games`** (45). Matrix games, chess positions and moves, sudoku, puzzles, riddles; naming a number sequence by finding a rule (not a database), jokes that are not answers.
-*solve this sudoku* · *next number in 2, 6, 12, 20* · *best move is not offered, legal moves are*.
-Data: Lichess openings (CC0). Truth: Every solution checked by the rules; counts of chess positions (perft). Traps: A sequence has endless continuations: always say "one rule that fits"; OEIS is not used (share-alike). Later: Search for good moves, more games.
+**`measuring`** (45). Measurements with uncertainty: what each input adds (budget), standard and expanded uncertainty, rounding to a sensible digit, weighted means, calibration lines, agreement of two results, tolerance chains by worst case and by chance.
+*2.30 +- 0.05 times 4.1 +- 0.1* · *mean of 9.8, 10.1, 9.9 with its error* · *does 5.2 +- 0.1 agree with 5.0 +- 0.05* · *tolerance of three parts 10 +- 0.1*.
+Data: none. Truth: Python `fractions`; the examples printed in JCGM 100; simulation with a fixed seed inside its bounds. Traps: The same measurement twice is not two; a rectangle is not a bell; first order fails near a minimum, say so; percent of value or of full scale. Later: Whole distributions through a formula (JCGM 101), interlaboratory tests.
 
-**`domains`** (55). Mathematics over something else: whole numbers modulo n, finite fields, algebraic extensions, polynomials and matrices over them: factoring, inverse, linear systems, tables of a field, normal forms (Hermite, Smith). One option `Over`; `Modulus` and `Extension` are read as it.
-*factor x^4+1 modulo 5* · *inverse of x+1 in GF(9)* · *solve 3x = 4 mod 7* · *multiplication table of GF(9)* · *x^2 = 2 in Q(sqrt 2)*.
-Data: none; polynomials for the fields computed, their choice named. Truth: Axioms over all elements of small fields; multiplying out; SymPy and brute force. Traps: Modulo a number that is not prime; elements of two domains are refused, not mixed; which root is meant; needs `quod-algebra` first. Later: p-adic numbers, function fields, large sparse matrices.
+**`models`** (60). Models on the columns of a table: linear with groups, analysis of variance with comparisons afterwards, logistic, Poisson, Kaplan-Meier, log-rank, Cox; one result kind with coefficients, intervals, prediction, checks and pictures.
+*(table open) does price depend on size and city* · *survival curves by group* · *odds ratio of smoking*.
+Data: Palmer penguins (CC0 by its CRAN page, to be read again before use). Truth: Exact normal equations for small tables; likelihood at its top by the slope test; R as a judge beside it. Traps: Which group is the reference; complete separation in logistic models; rows left out are counted and named; shares explained never read as cause. Later: Mixed models, robust errors, surveys with weights, competing risks.
+
+**`feedback`** (60). Control: transfer functions and state matrices as one kind, series, parallel and closed loops, step response, Bode, Nyquist, root locus, margins, Routh, PID, state feedback, observers, sampling. The page proves for which gains a loop is stable.
+*step response of 1/(s^2+s+1)* · *is this system stable* · *for which K is K/(s(s+1)(s+5)) stable in closed loop* · *PID for 10 % overshoot*.
+Data: none. Truth: Routh and Sturm in fractions against the roots; simulation with two step sizes; tests of python-control (BSD) and ControlSystems.jl (MIT) with their notices. Traps: Unstable pole and zero that cancel are named; margin with several crossings; phase in one unwrapped line; stable in the sampled model is not stable in the plant. Later: Kalman filter, models from measurements, robust and predictive control, nonlinear loops.
+
+**`proofs`** (45). Evidence that others can check: certificates of identities, antiderivatives, factorisations with primality, membership in an ideal, sums of squares, telescoping sums; a readable text and a Lean 4 file for each; induction and "show that" for a short list of forms.
+*show that sqrt(2) is irrational* · *prove a^2 + b^2 >= 2ab* · *certificate for 2^127 - 1 is prime* · *sum of k^2 with proof*.
+Data: none. Truth: `quod-check` reads each certificate; planted wrong ones are rejected; 200 exports run through Lean on our machine, if the owner allows it as a test tool. Traps: Conditions become hypotheses, never comments; no gap in an exported file; "passed in Lean" is a remark beside our own grade. Later: Inequalities by cylindrical decomposition, geometry, export of steps.
+
+### Wave 8: pictures, circuits, fluids and machines, MATLAB files, lessons
+
+**`images`** (85). Images as packed bytes: size, crop, scale, turn, channels, thresholds, blur, edges, components, histogram, arithmetic, drawing on images, QR and bar codes both ways.
+*qr code for "hello"* · *make this picture grey* · *size of this image*.
+Data: none. Truth: Small images worked out by hand, laws (turning four times), convolution against the direct sum; QR against the examples of the standard. Traps: Needs `Data::U8` first and writer version 2; colour space with or without gamma; borders; memory asked before it is taken. Later: Segmentation, features, text in pictures, video.
+
+**`circuits`** (50). Circuits as values: parts and nodes, written as text, SPICE netlist or drawing; all voltages and currents; transfer function in letters; alternating current, switching on, diodes and transistors with simple laws; drawing.
+*divider 10k 4.7k at 12 V* · *Vout/Vin of an RC low pass* · *current through R3 in ...*.
+Data: none; part laws from textbooks, no maker's models. Truth: Node equations against loop equations; energy balance; exact in letters against numbers. Traps: Floating nodes and short loops are named; direction of arrows; several working points of a nonlinear circuit: all in the range, or "one found". Later: Real part models brought by the user, noise, digital circuits.
+
+**`fluids`** (45). Properties of water and steam, humid air, dry air and ten refrigerants from any two of temperature, pressure, enthalpy, entropy and quality; T-s, p-h and humid-air charts with the states drawn in; Rankine, refrigeration, Otto and Brayton cycles; flow in pipes and pumps.
+*enthalpy of steam at 10 bar and 250 C* · *boiling pressure of R134a at 5 C* · *cooling cycle between -10 and 40 C* · *pressure drop of 3 L/s in 50 m of 40 mm pipe*.
+Data: IAPWS-IF97 (publication allowed if IAPWS is named), CoolProp coefficients (MIT, a person reads licence and papers first). Truth: The check values printed in the IAPWS documents; two routes to each state. Traps: Outside the range is refused with the range; boiling is a corner; reference state of enthalpy; the error of the source is not the rounding error. Later: Mixtures, combustion, cycles from parts.
+
+**`machines`** (45). Systems in time: parts and equations put together to one `Model`, events, samples, sampled controllers, a block diagram as text and picture, thirty parts (mass, spring, resistor, tank, heater, motor), curves with sliders. Differential equations by formula are in `equations`, control in `feedback`, fields in `meshes`.
+*mass on a spring with friction* · *tank that fills and drains* · *heater with a switch at 20 and 22 degrees*.
+Data: none. Truth: Exact solutions of linear systems; kept quantities; two step sizes; events found by bracketing. Traps: Too many or too few equations are named with their part; units in every equation; switching without end in a finite time; order of blocks must not matter. Later: Hydraulics, thermal networks, larger Modelica subset.
+
+**`marrays`** (260). The meaning of MATLAB's functions on arrays: columns first, growing, `end`, logical masks, broadcasting, `NaN` and `Inf`, whole numbers that stop at their limits; about 260 functions as spellings of what `NumericArray`, `vectors`, `signals`, `plots`, `strings` and `chance` compute, in a name space of their own.
+*none of its own; dropped .m files and cells with that notation*.
+Data: none; the list of names by use is our own count. Truth: Octave run as a judge beside it (GPL: nothing copied, neither code nor tests); 200 public scripts under free licences with a published number of solved, refused and wrong. Traps: `sum` of one row; `length` against `size`; 1 x 0 arrays; `a(3)=5` creates; a missing function stops the run at a named line; a result is never above machine grade. Later: Cells, structs, `sprintf` in full and tables (500 functions), classes only if asked for.
+
+**`code`** (45). Formulas, filters, controllers, fits and small programs as source in C, Rust, Python, MATLAB, Fortran, JavaScript and Excel, with a test beside it that runs the same numbers; expressions of SymPy, Maple, Maxima, TI and Excel read back.
+*(a + b)^2/c as python code* · *this filter as C* · *sqrt(x)\*%pi from Maxima*.
+Data: none. Truth: Written source compiled and run against the exact value on 1,000 points where a compiler stands on the test machine; written and read back is the same expression. Traps: `1/2` is 0 in C; `^` in Python; powers of whole numbers overflow; the error of the written code is stated, or that nobody knows it. Later: Whole programs, code without memory allocation, other languages.
 
 **`worlds`** (40). Fourteen small worlds with one recipe (state, rule, picture, controls): pendulum, throw, spring, planet, gas, waves, circuit, populations, predator and prey, coins piling up, queue, epidemic, heat in a rod, traffic. Every world shows its equations and can be changed.
 *simulate a pendulum* · *predator and prey* · *flip 1000 coins* · *throw a ball at 45 degrees on the moon*.
 Data: none. Truth: Exact solutions where they exist; kept quantities watched (energy, number); seed fixed. Traps: The picture is a draft without a grade; a model is not the world: its limits stand beside it; chaos: the course after some time is not a prediction. Later: Worlds written by teachers, two coupled worlds.
 
+**`lessons`** (35). A document with an order: try first, locked answers, notes for the teacher; twenty sheets written by us; a report from the files a class hands in: who got how far, which slip is common; profiles that leave functions out.
+*lesson on quadratic equations* · *sheet about fractions for grade 7*.
+Data: Own sheets and those of others under CC BY 4.0, if the owner agrees. Truth: Every sheet solved by the engine in every edition; a second person reads each. Traps: No names are asked and nothing leaves the machine; locked is not secret in a file, say so; languages need people, not counts. Later: 100 sheets, more grades and countries.
+
+### Wave 9: mathematics further on: logic, curves, regions, series, residues
+
+**`logic`** (45). Truth tables, normal forms, satisfiability with a witness, sets as values, Venn drawing, quantifiers over finite sets, proofs of simple statements.
+*truth table of p and (q or not r)* · *is (p implies q) or (q implies p) always true* · *A = {1,2,3}, B = {2,4}: union*.
+Data: none. Truth: All rows of the table; witness for "can be true", all rows or a proof log for "cannot". Traps: "or" in a sentence is not always logic; empty set; number of rows doubles with each letter. Later: First-order proofs, larger SAT, regular languages.
+
+**`curves`** (65). Named curves and surfaces, fractals, tilings, knots, remaining special functions with their pages.
+*plot a cardioid* · *area of an astroid* · *mandelbrot set* · *bessel function J0 zeros*.
+Data: none, written by us. Truth: Length and area by certified integration; special functions by mpmath and `quod-special`. Traps: Names with several forms; budget for deep zooms; branch cuts named. Later: 30 special functions of the map (Meijer G, Heun, Mathieu).
+
+**`regions`** (65). Regions as values: membership, area, volume, hulls, Voronoi and Delaunay meshes, polyhedra, meshes in files.
+*volume of a dodecahedron with edge 2* · *convex hull of these points*.
+Data: none. Truth: Euler's formula, volume by two ways, exact predicates against machine arithmetic. Traps: Nearly equal points need exact predicates (`quod-num`); open and closed borders. Later: Boolean operations on solids, 3D printing.
+
+**`series`** (60). Time series as values, moving averages, trend, season, autocorrelation, simple forecasts with range, Markov chains, queues, reliability; rare and historical units.
+*moving average of ...* · *steady state of this Markov chain* · *queue with 10 arrivals an hour*.
+Data: none; units written by hand from public domain books. Truth: Exact solution of small chains; simulation with fixed seed inside bounds. Traps: Gaps and unequal steps; a forecast is never more than Checked; units of the same name in different countries. Later: ARIMA, stochastic differential equations, logs of measuring devices with limits.
+
+**`domains`** (55). Mathematics over something else: whole numbers modulo n, finite fields, algebraic extensions, polynomials and matrices over them: factoring, inverse, linear systems, tables of a field, normal forms (Hermite, Smith). One option `Over`; `Modulus` and `Extension` are read as it.
+*factor x^4+1 modulo 5* · *inverse of x+1 in GF(9)* · *solve 3x = 4 mod 7* · *multiplication table of GF(9)* · *x^2 = 2 in Q(sqrt 2)*.
+Data: none; polynomials for the fields computed, their choice named. Truth: Axioms over all elements of small fields; multiplying out; SymPy and brute force. Traps: Modulo a number that is not prime; elements of two domains are refused, not mixed; which root is meant; needs `quod-algebra` first. Later: p-adic numbers, function fields, large sparse matrices.
+
+**`clusters`** (50). Distances, k-means, trees of clusters, density clusters, nearest neighbours, reduction of dimensions, decision trees and forests, measures of quality, a test part kept aside. Every method by its name.
+*cluster these numbers* · *nearest neighbours of ...* · *decision tree for this table*.
+Data: Palmer penguins (CC0), others only with a clear licence. Truth: Python by hand on small sets; order of rows does not matter; the best k-means of up to 12 points by counting all. Traps: Results depend on start values: seed in the record; never more than Checked; scale of the columns; a silent choice of method (`Classify`, `Predict`) and the layers of neural networks are not offered until the owner decides, although "Gain" counts their names. Later: Neural networks as mathematics, features of texts.
+
+**`trials`** (45). Plans of experiments (factorial, blocks, response surfaces), control charts with their rules, process capability, study of a measuring system, acceptance sampling, reliability.
+*control chart of ...* · *cpk with limits 9.9 and 10.1* · *plan for 3 factors at 2 levels* · *sample size for a lot of 500*.
+Data: constants of control charts computed, not copied. Truth: Constants by integration; published worked examples; plans checked for balance. Traps: Short or long term spread; the rules that raise an alarm are chosen and shown; words "stable" and "capable" are not the same. Later: Optimal plans, mixtures, sequential tests.
+
 **`tiles`** (40). Pictures for the first school years that can be pulled: number line, fraction bars, ten-frames, place value, balance, clock face, algebra tiles, area of a product, money, column addition and long division step by step.
 *show 3/4 as a bar* · *27 + 35 with blocks* · *long division 845 : 6* · *half past four on a clock*.
 Data: none. Truth: The picture says the same as the numbers for all small cases; two teachers look at them. Traps: Written methods differ by country (long division has at least five forms); coins by currency; words fit for children; everything works without colour and by keyboard. Later: More manipulatives, sounds, large print.
 
-### Wave 9: modern algebra, quality, lessons
+### Wave 10: modern algebra, chance and motion in depth
 
 **`groups`** (45). Permutations, cycles, finite groups given by generators: order, elements, membership, orbits, subgroups and their lattice up to order 200, classes, isomorphism of small groups, Cayley tables, named groups.
 *cycles of (1 3 2)(4 5)* · *order of the monster group* · *subgroups of S4* · *is Z6 isomorphic to S3* · *how many ways to colour a cube with 3 colours*.
@@ -359,32 +395,6 @@ Data: none; small groups are constructed, no copy of a library. Truth: Axioms fo
 **`ideals`** (35). Polynomial systems as ideals: membership with factors, intersection, quotient, elimination, dimension, radical, primary parts of small ones; other orders of terms and a faster basis.
 *is x^2 - y in the ideal (x - y, y^2 - y)* · *eliminate t from x = t^2, y = t^3* · *implicit equation of a parametric curve*.
 Data: none. Truth: Membership by multiplying out the factors; the basis reduces every generator to 0; two orders give the same ideal. Traps: Growth without warning: budget; over the real numbers or the complex ones; the kernel's `GroebnerBasis` keeps no factors today. Later: Modules, free resolutions, local rings.
-
-**`trials`** (45). Plans of experiments (factorial, blocks, response surfaces), control charts with their rules, process capability, study of a measuring system, acceptance sampling, reliability.
-*control chart of ...* · *cpk with limits 9.9 and 10.1* · *plan for 3 factors at 2 levels* · *sample size for a lot of 500*.
-Data: constants of control charts computed, not copied. Truth: Constants by integration; published worked examples; plans checked for balance. Traps: Short or long term spread; the rules that raise an alarm are chosen and shown; words "stable" and "capable" are not the same. Later: Optimal plans, mixtures, sequential tests.
-
-**`lessons`** (35). A document with an order: try first, locked answers, notes for the teacher; twenty sheets written by us; a report from the files a class hands in: who got how far, which slip is common; profiles that leave functions out.
-*lesson on quadratic equations* · *sheet about fractions for grade 7*.
-Data: Own sheets and those of others under CC BY 4.0, if the owner agrees. Truth: Every sheet solved by the engine in every edition; a second person reads each. Traps: No names are asked and nothing leaves the machine; locked is not secret in a file, say so; languages need people, not counts. Later: 100 sheets, more grades and countries.
-
-**`logic`** (45). Truth tables, normal forms, satisfiability with a witness, sets as values, Venn drawing, quantifiers over finite sets, proofs of simple statements.
-*truth table of p and (q or not r)* · *is (p implies q) or (q implies p) always true* · *A = {1,2,3}, B = {2,4}: union*.
-Data: none. Truth: All rows of the table; witness for "can be true", all rows or a proof log for "cannot". Traps: "or" in a sentence is not always logic; empty set; number of rows doubles with each letter. Later: First-order proofs, larger SAT, regular languages.
-
-**`regions`** (65). Regions as values: membership, area, volume, hulls, Voronoi and Delaunay meshes, polyhedra, meshes in files.
-*volume of a dodecahedron with edge 2* · *convex hull of these points*.
-Data: none. Truth: Euler's formula, volume by two ways, exact predicates against machine arithmetic. Traps: Nearly equal points need exact predicates (`quod-num`); open and closed borders. Later: Boolean operations on solids, 3D printing.
-
-**`curves`** (65). Named curves and surfaces, fractals, tilings, knots, remaining special functions with their pages.
-*plot a cardioid* · *area of an astroid* · *mandelbrot set* · *bessel function J0 zeros*.
-Data: none, written by us. Truth: Length and area by certified integration; special functions by mpmath and `quod-special`. Traps: Names with several forms; budget for deep zooms; branch cuts named. Later: 30 special functions of the map (Meijer G, Heun, Mathieu).
-
-**`series`** (60). Time series as values, moving averages, trend, season, autocorrelation, simple forecasts with range, Markov chains, queues, reliability; rare and historical units.
-*moving average of ...* · *steady state of this Markov chain* · *queue with 10 arrivals an hour*.
-Data: none; units written by hand from public domain books. Truth: Exact solution of small chains; simulation with fixed seed inside bounds. Traps: Gaps and unequal steps; a forecast is never more than Checked; units of the same name in different countries. Later: ARIMA, stochastic differential equations, logs of measuring devices with limits.
-
-### Wave 10: mathematics further on
 
 **`numberfields`** (45). Quadratic fields with class number and unit, Pell and other equations in whole numbers, lattice reduction, "which formula gives 2.4048", elliptic curves over Q and modulo p: adding points, torsion, counting, rank as two bounds with the reasons.
 *x^2 - 61 y^2 = 1* · *class number of Q(sqrt(-23))* · *points on y^2 = x^3 - x + 1 modulo 101* · *which formula gives 0.6931471*.
@@ -398,9 +408,9 @@ Data: none. Truth: Bianchi identities; flat metrics in odd coordinates give 0; p
 *rule 30* · *game of life glider* · *show quicksort on 5 2 8 1* · *smallest machine for (ab)\**.
 Data: none. Truth: Published patterns, laws (glider moves by one after four steps). Traps: Endless machines: budget; numbering of rules. Later: Regular languages and grammars.
 
-**`clusters`** (50). Distances, k-means, trees of clusters, density clusters, nearest neighbours, reduction of dimensions, decision trees and forests, measures of quality, a test part kept aside. Every method by its name.
-*cluster these numbers* · *nearest neighbours of ...* · *decision tree for this table*.
-Data: Palmer penguins (CC0), others only with a clear licence. Truth: Python by hand on small sets; order of rows does not matter; the best k-means of up to 12 points by counting all. Traps: Results depend on start values: seed in the record; never more than Checked; scale of the columns; a silent choice of method (`Classify`, `Predict`) and the layers of neural networks are not offered until the owner decides, although "Gain" counts their names. Later: Neural networks as mathematics, features of texts.
+**`counting`** (45). Partitions, tableaux, posets, words, lattice paths, generating functions as objects, recurrences found and proved from the first terms, inclusion and exclusion, designs, matroids of small size.
+*partitions of 10 into distinct parts* · *young tableaux of shape 4,2,1* · *how many ways to change a dollar* · *recurrence of 1, 3, 13, 63*.
+Data: none. Truth: Lists counted completely for small sizes against formulas; two proofs by different routes. Traps: Order counts or does not: the page asks or says; "a rule that fits" is not a proof. Later: Species, symmetric functions, asymptotics.
 
 **`belief`** (45). Bayes for own models: one to three unknowns, discrete ones summed exactly, others by bounded integration, then by sampling with warnings; standard pairs in closed form; prior, posterior and prediction as pictures; comparison of models.
 *coin with 7 heads of 10, uniform prior* · *how sure is it that A is better than B, 12 of 100 against 18 of 110* · *update after a second test*.
@@ -410,11 +420,7 @@ Data: none. Truth: Closed forms; exact sums; samplers against both with a fixed 
 *equations of a double pendulum* · *lagrangian of a bead on a turning hoop* · *modes of two coupled masses*.
 Data: none. Truth: Newton's way against Lagrange's; energy along the solution; limits of small angles. Traps: Forces that take energy; coordinates that depend on each other; signs of angles. Later: Robots with many joints, fields.
 
-**`counting`** (45). Partitions, tableaux, posets, words, lattice paths, generating functions as objects, recurrences found and proved from the first terms, inclusion and exclusion, designs, matroids of small size.
-*partitions of 10 into distinct parts* · *young tableaux of shape 4,2,1* · *how many ways to change a dollar* · *recurrence of 1, 3, 13, 63*.
-Data: none. Truth: Lists counted completely for small sizes against formulas; two proofs by different routes. Traps: Order counts or does not: the page asks or says; "a rule that fits" is not a proof. Later: Species, symmetric functions, asymptotics.
-
-### Wave 11: fields on meshes, frames, transmission, symmetry, the arts
+### Wave 11: fields on meshes, frames, transmission, symmetry
 
 **`meshes`** (45). Partial differential equations: heat, waves, potential, plane stress on a triangle mesh with conditions at the border; separation of variables on simple shapes; sections under torsion; the field as one value with a picture and an estimate of the error.
 *temperature in a plate with one hot side* · *string plucked in the middle* · *stress around a hole in a plate*.
@@ -435,7 +441,3 @@ Data: none. Truth: Formula against simulation with a fixed seed; codes over all 
 **`symmetry`** (35). Point groups of molecules, the 17 wallpaper and 230 space groups, characters, crystal lattices, planes and spacing, X-ray angles.
 *point group of ammonia* · *symmetry of this pattern* · *distance of the 111 planes in copper*.
 Data: Group tables constructed from generators, not copied from the International Tables. Truth: Group axioms; numbers 17 and 230 reached by our own listing; characters by orthogonality. Traps: Several settings of the same group; Hermann-Mauguin and Schoenflies names; needs `groups`. Later: Vibrations and selection rules, magnetic groups.
-
-**`arts`** (65). Films, books, music and paintings as facts by title, maker and year; units of verse and paper formats.
-*who painted guernica* · *films by kurosawa* · *when was hamlet written*.
-Data: Wikidata cut (CC0), Metropolitan Museum and National Gallery open data (CC0), MusicBrainz core (CC0). Truth: Second source for the most asked; maker alive when the work appeared. Traps: Works of the same title; no plot texts or pictures with rights; ratings are not shipped. Later: Editions, places of works.
