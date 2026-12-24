@@ -769,13 +769,16 @@ impl Reader {
                 words |= bits(i, i + n);
                 if let Some(v) = letter.map(|k| vec![k]).or(label.map(|x| x.1.clone())) {
                     // "4 ropes", "30 deg slope": the name behind its value, if no value follows that could be meant, as in "4 ropes 200 kg"
-                    // and "14 teeth 42 teeth". A number that was
-                    // waiting for a unit is given back: "pulley force with 4 ropes"
+                    // and "14 teeth 42 teeth". A number that was waiting for a unit is given back: "pulley force with 4 ropes"
                     let apart = value(i + n, None).is_none_or(|(m, q)| !q.is_number() && v.iter().all(|k| pure(*k)) || (0..n).all(|d| t.tok.get(i + n + m + d).is_some_and(|w| w.0 == t.tok[i + d].0)));
                     let behind = given.last().filter(|_| i > 0 && end == i && letter.is_none() && apart).and_then(|(had, q)| {
                         let other = |k: &usize| had.is_none_or(|h| h != *k && q.is_number() && !pure(h)) && !given.iter().any(|g| g.0 == Some(*k));
                         v.iter().copied().find(|k| other(k) && (pure(*k) || !q.is_number()) && self.table.fit(q, l.letters[*k].kind) == Fit::Yes)
                     });
+                    // 2.5 ropes are neither ropes nor newtons
+                    if behind.is_none() && apart && end == i && letter.is_none() && v.iter().all(|k| pure(*k)) && given.last().is_some_and(|(had, q)| had.is_none_or(|h| !pure(h)) && q.is_number() && v.iter().all(|k| self.table.fit(q, l.letters[*k].kind) != Fit::Yes)) {
+                        return None;
+                    }
                     if let (Some(k), Some(g)) = (behind, given.last_mut()) {
                         if let (Some(_), Some(x)) = (g.0, last.as_mut()) {
                             x.1 = false;
