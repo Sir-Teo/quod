@@ -1,6 +1,6 @@
 # Averages and chance
 
-For everybody with a pile of measurements or a pair of dice. What is there today is the middle, the spread, the common distributions and trying things out.
+For everybody with a pile of measurements. The middle, the spread, the common distributions, and whether a difference is more than luck.
 
 ## The middle and the spread
 
@@ -44,15 +44,19 @@ Correlation[{1, 2, 3, 4}, {2, 4, 5, 9}]
 - FindFit
 - LeastSquares
 
-## Dice, coins and cards
+## Real or luck?
+
+Four people slept 5, 6, 7 and 8 hours, and four others 6, 8, 9 and 11. Does that show a difference?
 
 ```ask
-roll two dice
+t test 5 6 7 8 and 6 8 9 11
 ```
 
-```ask
-three heads in 5 flips
-```
+Not with so few people. That does not mean that there is none. It also works with `chi square test 10 20 30` and `confidence interval mean 50 sd 5 n 30`.
+
+## Counting the cases
+
+Dice, cards, marbles and birthdays have a guide of their own: [Dice, cards and luck](guide:chance).
 
 - Binomial
 - Permutations
@@ -83,5 +87,5 @@ Every run gives other numbers. [Chance](tutorial:chance) throws the dice ten tho
 
 ## Not there yet
 
-- Is a difference real or luck? Tests with a clear verdict come in a later wave.
-- More kinds of cards, dice and lotteries in words: they come with the area `chance`.
+- Comparing more than two groups in one test.
+- Whether the numbers were taken in a fair way. No formula can see that.

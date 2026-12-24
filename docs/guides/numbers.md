@@ -91,11 +91,11 @@ FactorInteger[2026]
 - RandomReal
 - RandomChoice
 - RandomSample
+- SeedRandom
 
 More about the ways to write a number is in [Ways to write a number](guide:numerals).
 
 ## Not there yet
 
-- Starting the random numbers at a fixed place, so that they come out the same again.
 - `BaseForm` leaves the number as it is. Use `BinaryForm` or `IntegerDigits`.
 - `PossibleZeroQ` and the switches for working precision have a name and no answer yet.

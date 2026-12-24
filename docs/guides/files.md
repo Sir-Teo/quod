@@ -61,7 +61,7 @@ FileExtension["photos/summer.jpg"]
 - FileNameJoin
 - FileNameSplit
 
-[Your own table](tutorial:table) goes from pasted text to a chart.
+What you can ask a pasted table is in [Tables](guide:tables). [Your own table](tutorial:table) goes from pasted text to a chart, and [Clean a table](tutorial:clean-table) mends one that is untidy.
 
 ## Not there yet
 
