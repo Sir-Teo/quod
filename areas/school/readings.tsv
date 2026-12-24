@@ -15,10 +15,41 @@ fibonacci sequence first 10 terms	FibonacciStart[10]
 upper and lower bound of 3.4 rounded to 1 decimal place	RoundingBounds[17/5, "1 decimal place"]	
 y is directly proportional to x, y=12 when x=4, find y when x=10	DirectProportion[y, x, {y -> 12, x -> 4}, {y, x -> 10}]	
 y is inversely proportional to x and y=6 when x=2, find y when x=3	InverseProportion[y, x, {y -> 6, x -> 2}, {y, x -> 3}]	
+a price rises 10% then falls 10%, what is the overall change	OverallChange[{1/10, -1/10}]	
+new price of £40 reduced by 25%	AfterChanges[Quantity[40, "GBP"], {-1/4}]	
+a jumper costs £40 and is reduced by 25%, what is the new price	PriceOfThing["jumper", Quantity[40, "GBP"], {-1/4}]	
+depreciation 12000 at 15% per year for 3 years	Depreciated[12000, 3/20, 3]	
+split 200 in the ratio 7:3	ShareInRatio[200, {7, 3}]	
+scale factor from 4 cm to 10 cm	ScaleFactor[Quantity[4, "cm"], Quantity[10, "cm"]]	
+scale 1:50000 map distance 4 cm real distance	RealDistance[Quantity[4, "cm"], 50000]	
+map distance for 5 km at scale 1:25000	MapDistance[Quantity[5, "km"], 25000]	
+mean from frequency table 1:3, 2:5, 3:2	FrequencyMean[{{1, 3}, {2, 5}, {3, 2}}]	
+find the missing angle in a triangle with angles 50 and 60	MissingTriangleAngle[50, 60]	
+the exterior angle of a regular polygon is 40, how many sides	SidesFromExterior[40]	
+interior angle of a regular polygon is 150, how many sides	SidesFromInterior[150]	
+find the angle if opposite is 3 and adjacent is 4	AngleFromSides[{"opposite" -> 3, "adjacent" -> 4}]	
+back bearing of 070	BackBearing[70]	
+the bearing is 070, what is the back bearing	BackBearing[70]	
+rotate (3,4) 90 degrees clockwise about the origin	RotatedPoint[{3, 4}, Quantity[-90, "deg"], {0, 0}]	
+enlarge (2,3) by scale factor 2 about the origin	EnlargedPoint[{2, 3}, 2, {0, 0}]	
+what is the gradient of a line perpendicular to y = 3x + 1	PerpendicularSlope[3*x + 1]	As a decimal
+pythagoras 5 12	PythagorasOf[5, 12]	
+quadratic formula a=1 b=-5 c=6	QuadraticFormula[{"a" -> 1, "b" -> -5, "c" -> 6}]	
+suvat u=10 a=2 t=5	SteadyMotion[{"u" -> 10, "a" -> 2, "t" -> 5}]	
+u=0, a=8, s=16, find v	SteadyMotion[{"u" -> 0, "a" -> 8, "s" -> 16}]	
+a particle has s = t^3 - 6t^2 + 9t, when is it at rest	TimesAtRest[s == t^3 - 6*t^2 + 9*t]	
+s = 5t^2, find the velocity when t = 3	VelocityThen[s == 5*t^2, 3]	
+differentiate x^3 - 3x and find the turning points	DerivativeAndTurns[x^3 - 3*x, Automatic]	Graph
+list the first 5 terms of n^2 + 1	FirstTerms[5, n^2 + 1]	
+write down the first five terms of 4n - 1	FirstTerms[5, 4*n - 1]	
+sum of an arithmetic series with a=5, d=3, n=20	SeriesFromStep[{"a" -> 5, "d" -> 3, "n" -> 20}]	
+sum of a geometric series with a=3, r=2, n=5	SeriesFromRatio[{"a" -> 3, "r" -> 2, "n" -> 5}]	
+line x + y = 3 meets circle x^2 + y^2 = 5	CurvesMeet[x + y == 3, x^2 + y^2 == 5]	
 10th term of 3n+2	SequenceTerm[10, 3*n + 2]	
 8th term of 3, 6, 12	SequenceTerm[8, {3, 6, 12}]	
 next three terms of 5, 9, 13	NextTerms[{5, 9, 13}, 3]	
 what comes next in 3, 6, 12	NextTerms[{3, 6, 12}, 1]	
+next term of 3, 6	NextTerms[{3, 6}, 1]	
 nth term of 3, 7, 11	NthTermRule[{3, 7, 11}]	
 quadratic nth term of 3, 8, 15, 24	NthTermRule[{3, 8, 15, 24}]	
 sum of the first 20 terms of 3, 7, 11	SequenceSum[20, {3, 7, 11}]	
@@ -29,6 +60,7 @@ sum of 1/n^2	InfiniteSum[1/n^2]	As a decimal
 sum of 1/2^n	InfiniteSum[1/2^n]	
 sum of 1/(n(n+1))	InfiniteSum[1/(n*(n + 1))]	
 sum of r from 1 to n	SumBetween[r, 1, n]	
+sum of 2n+1 from n=1 to n=20	SumBetween[2*n + 1, 1, 20]	
 sum of arithmetic series first term 3 common difference 4 20 terms	ArithmeticSeries[3, 4, 20]	
 sum of geometric series first term 3 common ratio 2 10 terms	GeometricSeries[3, 2, 10]	
 common difference of 3, 7, 11	CommonDifference[{3, 7, 11}]	
@@ -43,6 +75,10 @@ u_{n+1}=2u_n+1, u_1=3 first 5 terms	RecursionTerms[{2*u + 1, {1, 3}}, 5]
 12.5125 degrees in degrees minutes and seconds	DMSString[1001/80]	
 unit vector at 90°	AngleVector[Quantity[90, "deg"]]	
 solve sin x = 0.5 for 0 to 360	SolveAngles[Sin[x] == 1/2, 0, 360, Automatic]	Graph
+solve sin(x+30) = 0.5 for 0 to 360	SolveAngles[Sin[x + 30] == 1/2, 0, 360, Automatic]	Graph
+solve sin(x+30) = 0.5 for 0<x<360	SolveAnglesWithin[Sin[x + 30] == 1/2, {0, "<", 360, "<"}, Automatic]	
+solve sin(x+30) = 0.5 for 0 <= x < 360	SolveAnglesWithin[Sin[x + 30] == 1/2, {0, "<=", 360, "<"}, Automatic]	
+solve sin(x+30) = 0.5, 0 <= x <= 360	SolveAnglesAsked[{Sin[x + 30] == 1/2, {0, "<=", 360, "<="}}]	
 solve sin x = 1/2 in degrees	SolveInDegrees[Sin[x] == 1/2]	Graph
 expand sin(a+b)	SingleAngles[Sin[a + b]]	
 write x^2-6x+2 in the form (x+a)^2+b	WrittenAs[x^2 - 6*x + 2, "p (x + q)^2 + r", Automatic]	Graph
@@ -118,6 +154,7 @@ is 1/x bijective	FunctionBijective[1/x, Automatic]
 inflection points of x^3-3x	InflectionPoints[x^3 - 3*x, Automatic]	Graph
 stationary points of y=x^3-6x^2+9x+1	StationaryPoints[x^3 - 6*x^2 + 9*x + 1, Automatic]	Graph
 turning point of x^2-6x+5	StationaryPoints[x^2 - 6*x + 5, Automatic]	Graph
+turning point of |x-2|+1	StationaryPoints[Abs[x - 2] + 1, Automatic]	Graph
 tangent to x^3 at 2	TangentAt[x^3, 2, Automatic]	Graph
 equation of the tangent to y=x^2 at (3,9)	TangentAt[x^2, {3, 9}, Automatic]	Graph
 tangent to the circle x^2+y^2=25 at (3,4)	TangentAt[x^2 + y^2 == 25, {3, 4}, Automatic]	Graph
@@ -138,7 +175,9 @@ find dy/dx if x^2+xy+y^2=7	ImplicitD[x^2 + x*y + y^2 == 7, y, x]	Graph
 implicit derivative of x^2+y^2=25	ImplicitD[x^2 + y^2 == 25, y, x]	Graph
 find dy/dx when x=t^2, y=t^3	ParametricSlope[{t^2, t^3}]	
 difference quotient of x^2	DifferenceQuotient[x^2, Automatic, h]	
+residue of 1/(z^2+1) at i	Residue[1/(z^2 + 1), I]	
 modulus and argument of 1+i	ModulusArgument[1 + I]	
+argument of -1	ModulusArgument[-1]	
 area under x^2 from 0 to 3	AreaUnder[x^2, 0, 3, Automatic]	Graph
 area under the curve y=4-x^2 above the x axis	AreaAboveAxis[4 - x^2, Automatic]	As a decimal ; Graph
 area between x^2 and x	AreaBetween[x^2, x, Automatic]	As a decimal ; Graph
@@ -151,3 +190,4 @@ velocity if s=t^3-2t	VelocityOf[s == t^3 - 2*t]
 acceleration if s=t^3-2t	AccelerationOf[s == t^3 - 2*t]	
 acceleration if v=3t^2	AccelerationOf[v == 3*t^2]	
 displacement if v=3t^2 from t=0 to t=2	DisplacementOf[v == 3*t^2, 0, 2]	
+euler's method for y' = x + y, y(0) = 1, step 0.1, 5 steps	EulerSteps[x + y, {0, 1}, 1/10, 5]	

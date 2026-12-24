@@ -302,3 +302,24 @@ pub fn coins(cx: &mut Cx, a: &[Expr]) -> R {
     let name = |e: &Expr| e.as_rat().and_then(|r| crate::round::plain(&r)).unwrap_or(e.to_string());
     rows((0..v.len()).filter_map(|k| Some((name(&a[1].at(k)?), v.at(k)?))).filter(|r| !r.1.is_int(0)).collect())
 }
+/// The largest number of this kind has 39 digits, so a longer one is settled without a power.
+pub fn armstrong(cx: &mut Cx, a: &[Expr]) -> R {
+    let t = a[0].to_string();
+    if t.len() > 60 || t.starts_with('-') {
+        return truth(false);
+    }
+    let power = |c: char| Int::from(c.to_digit(10).unwrap_or(0) as i64).pow(t.len() as u64);
+    let sum = t.chars().map(power).fold(Int::from(0), |a, b| &a + &b);
+    cx.note(say!("{sum} = {s}", sum = t.chars().map(|c| format!("{c}^{}", t.len())).collect::<Vec<_>>().join(" + "), s = Expr::int(sum.clone())));
+    truth(sum.to_string() == t)
+}
+/// 0 and 1 are neither, and so is everything below 0.
+pub fn prime_or_composite(cx: &mut Cx, a: &[Expr]) -> R {
+    let n = int(&a[0]);
+    if n < Int::from(2) {
+        cx.note("Prime and composite are said of whole numbers from 2 on");
+        return Ok(Out::Done(Expr::str("neither")));
+    }
+    cx.spend((n.bits() as u64).pow(3) / 16 + 100)?;
+    match prime::is_prime(&n) { Some(p) => Ok(Out::Done(Expr::str(if p { "prime" } else { "composite" }))), None => cx.refuse(No::Unsupported, "Whether this number is prime was not settled") }
+}

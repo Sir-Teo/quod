@@ -57,6 +57,9 @@ pub fn figure(t: &str) -> Option<Expr> {
     if let Some(r) = in_words(&t) {
         return Some(Expr::rat(r));
     }
+    if let Some(r) = ["minus ", "negative "].iter().find_map(|p| t.strip_prefix(p)).and_then(figure) {
+        return r.as_rat().filter(|r| !r.is_neg()).map(|r| Expr::rat(-r));
+    }
     // 2024-12-24 is a day and 555-123 a telephone, 1 2 3 are several numbers, and none of them is one to work out
     let bytes: Vec<char> = t.chars().collect();
     let joined = |c: char| bytes.windows(3).filter(|w| digit(w[0]) && w[1] == c && digit(w[2])).count();
@@ -87,7 +90,8 @@ pub fn zeros(name: &str) -> Option<u64> {
     let w = name.trim().to_lowercase();
     let w = ["a ", "one ", "an "].iter().find_map(|p| w.strip_prefix(p)).unwrap_or(&w);
     let w = if w.ends_with("ions") || w == "thousands" || w == "googols" { &w[..w.len() - 1] } else { w };
-    match w { "ten" => Some(1), "hundred" => Some(2), "googol" => Some(100), "centillion" => Some(303), w => LARGE.iter().position(|l| *l == w).map(|k| 3 * (k as u64 + 1)) }
+    let w = match w { "tens" => "ten", "hundreds" => "hundred", "lakhs" => "lakh", "crores" => "crore", w => w };
+    match w { "ten" => Some(1), "lakh" => Some(5), "crore" => Some(7), "hundred" => Some(2), "googol" => Some(100), "centillion" => Some(303), w => LARGE.iter().position(|l| *l == w).map(|k| 3 * (k as u64 + 1)) }
 }
 /// `two hundred and five`, `minus three point one four`, `2.5 million`, `half a million`, `a dozen`
 pub fn in_words(t: &str) -> Option<Rat> {
@@ -176,6 +180,10 @@ pub fn spoken(t: &str) -> Option<Rat> {
     } else if let Some(z) = zeros(&low) {
         return Some(Rat::from(10).pow(z as i64));
     }
+    // two and a half million
+    if let Some((n, z)) = low.rsplit_once(' ').and_then(|(a, b)| Some((a, zeros(b).filter(|z| *z > 2)?))).filter(|(n, _)| n.contains(" and a ")) {
+        return Some(spoken(n)? * Rat::from(10).pow(z as i64));
+    }
     let (rest, last) = low.rsplit_once(' ').unwrap_or(("", &low));
     if let Some((_, d)) = PARTS.iter().find(|(w, _)| *w == last.trim_end_matches('s') || last == "halves" && *w == "half") {
         let (whole, n) = rest.split_once(" and ").unwrap_or(("zero", rest));
@@ -240,6 +248,16 @@ pub fn from_base(t: &str, b: u32) -> Option<Rat> {
     seen.then(|| if neg { -r } else { r })
 }
 
+/// `3, 9, 1`, `3 9 1` or `391`: digits on cards, two or more of them.
+pub fn cards(t: &str) -> Option<Expr> {
+    let ok = t.chars().all(|c| c.is_ascii_digit() || matches!(c, ',' | ' ') || c.is_alphabetic()) && t.replace(" and ", " ").split([',', ' ']).all(|p| p.len() < 2 && p.chars().all(|c| c.is_ascii_digit()) || !t.contains([',', ' ']) && p.bytes().all(|b| b.is_ascii_digit()));
+    let v: Vec<i64> = t.chars().filter_map(|c| c.to_digit(10)).map(i64::from).collect();
+    Some(Expr::ints(v)).filter(|e| ok && is_cards(e) && e.len() > 1)
+}
+pub fn is_cards(e: &Expr) -> bool {
+    e.is_list() && (1..=60).contains(&e.len()) && e.args().iter().all(|d| d.as_i64().is_some_and(|d| (0..10).contains(&d)))
+}
+
 // ---------- places ----------
 /// The power of ten of a place: `tens` is 1, `hundredths` -2.
 pub fn place(t: &str) -> Option<Expr> {
@@ -249,6 +267,16 @@ pub fn place(t: &str) -> Option<Expr> {
     let down = ["", "tenth", "hundredth", "thousandth", "ten thousandth", "hundred thousandth", "millionth"];
     let k = if w == "unit" { Some(0) } else { up.iter().position(|u| *u == w).map(|k| k as i64).or(down.iter().skip(1).position(|d| *d == w).map(|k| -(k as i64) - 1)) };
     k.map(Expr::from)
+}
+/// `3-digit`, `three digit`, `3 digits`
+pub fn digit_count(t: &str) -> Option<Expr> {
+    let t = t.trim().to_lowercase().replace('-', " ");
+    few(["digits", "digit"].iter().find_map(|w| t.strip_suffix(w))?).filter(|n| !n.is_int(0))
+}
+/// Into how many parts the whole is cut: 4 for quarters
+pub fn part(t: &str) -> Option<i64> {
+    const PARTS: [&str; 9] = ["halves", "thirds", "quarters", "fifths", "sixths", "sevenths", "eighths", "ninths", "tenths"];
+    match t.trim().to_lowercase().as_str() { "fourths" => Some(4), "twelfths" => Some(12), "sixteenths" => Some(16), "hundredths" => Some(100), "thousandths" => Some(1000), w => PARTS.iter().position(|p| *p == w).map(|k| k as i64 + 2) }
 }
 /// `ten`, `10`, `whole number`, `hundredth`, `quarter`, `0.05`, `cent`: what to round to.
 pub fn step(t: &str) -> Option<Expr> {
@@ -343,7 +371,7 @@ pub fn date_like(t: &str) -> Option<Expr> {
 }
 /// `1010 + 11`, where every number could be binary and one is long enough that it probably is.
 pub fn binary_formula(t: &str) -> Option<Expr> {
-    let t = t.trim();
+    let t = &t.trim().replace(" plus ", " + ").replace(" minus ", " - ").replace(" times ", " * ");
     let ok = t.chars().all(|c| matches!(c, '0' | '1' | ' ' | '+' | '-' | '*')) && t.contains(['+', '-', '*']);
     let v: Vec<&str> = t.split(['+', '-', '*']).map(str::trim).collect();
     (ok && v.iter().all(|p| !p.is_empty() && !p.contains(' ')) && v.iter().any(|p| p.len() > 1)).then(|| Expr::str(t))

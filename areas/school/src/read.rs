@@ -16,9 +16,9 @@ fn formula(t: &str) -> Option<Expr> {
     let odd = |t: &Expr| t.as_sym().is_some_and(|s| s.name().chars().count() > 1 && !s.name().starts_with(char::is_uppercase)) || t.as_str().is_some() || t.is_list();
     (!e.any(&mut |t| odd(t))).then_some(e)
 }
-/// 3, 2/3, pi/4 or sqrt 2
+/// 3, 2/3, pi/4 or sqrt 2, also with the comma of the sentence behind it
 pub fn number(t: &str) -> Option<Expr> {
-    formula(t).filter(|e| e.variables().is_empty() && plain(e))
+    formula(t.trim_end_matches(',')).filter(|e| e.variables().is_empty() && plain(e))
 }
 /// Numbers, letters and functions of them, and no statement, text or thing.
 fn plain(e: &Expr) -> bool {
@@ -136,7 +136,7 @@ pub fn sequence(t: &str) -> Option<Expr> {
     formula(t).filter(is_sequence)
 }
 pub fn is_sequence(e: &Expr) -> bool {
-    if e.is_list() { e.len() > 2 && e.args().iter().all(|e| e.as_rat().is_some() || e.variables().is_empty() && plain(e)) } else { plain(e) && matches!(&e.variables()[..], [x] if x.is_sym("n")) }
+    if e.is_list() { e.len() > 1 && e.args().iter().all(|e| e.as_rat().is_some() || e.variables().is_empty() && plain(e)) } else { plain(e) && matches!(&e.variables()[..], [x] if x.is_sym("n")) }
 }
 /// The term of a sum without its range: a formula in n, k or r and nothing else.
 pub fn is_term(e: &Expr) -> bool {
@@ -164,10 +164,46 @@ pub fn extent(t: &str) -> Option<Expr> {
 pub fn is_extent(e: &Expr) -> bool {
     e.is_int(0) || is_count(e) || e.as_sym().is_some() && !e.variables().is_empty() || e.args_of("Power").is_some_and(|a| a[0].as_sym().is_some() && !a[0].variables().is_empty() && is_count(&a[1]))
 }
+/// Where a sum ends: a whole number or a letter, also written n = 20
+pub fn sum_end(t: &str) -> Option<Expr> {
+    formula(t.split_once('=').filter(|(x, _)| x.trim().len() == 1).map_or(t, |(_, v)| v)).filter(is_sum_end)
+}
+pub fn is_sum_end(e: &Expr) -> bool {
+    e.is_sym("Infinity") || plain(e)
+}
 /// The end of a range of angles: 360, 360°, 360 degrees or 2pi. Which of them it is, the function decides.
 pub fn angle(t: &str) -> Option<Expr> {
-    let cut = ["°", " degrees", " degree", " deg"].iter().find_map(|w| t.trim().strip_suffix(w));
-    match cut { Some(n) => number(n).map(|n| unit::quantity(n, "deg")), None => number(t.trim()) }
+    let t = t.trim().trim_end_matches(',');
+    let cut = ["°", " degrees", " degree", " deg"].iter().find_map(|w| t.strip_suffix(w));
+    match cut { Some(n) => number(n).map(|n| unit::quantity(n, "deg")), None => number(t) }
+}
+/// `0 < x < 360`, `0° ≤ θ ≤ 360°`: both ends, each with its sign. Without a sign that is known, or turned round, it is none.
+pub fn angle_range(t: &str) -> Option<Expr> {
+    let t = t.trim().trim_end_matches(',').replace('\u{2264}', "<=").replace("=<", "<=");
+    let v: Vec<&str> = t.split('<').collect();
+    let [lo, x, hi] = v[..] else { return None };
+    let sign = |after: &str| Expr::str(if after.starts_with('=') { "<=" } else { "<" });
+    let name = x.trim_start_matches('=').trim();
+    (name.chars().count() == 1 && name.chars().all(char::is_alphabetic) || name == "theta").then_some(())?;
+    // In radians the general reader has the same answer, proved
+    let whole = Expr::list(vec![angle(lo.trim())?, sign(x), angle(hi.trim_start_matches('=').trim())?, sign(hi)]);
+    Some(whole).filter(|e| ends(e).is_some() && !e.contains_sym(quod_expr::Sym::new("Pi")))
+}
+/// The ends of such a range, and whether each is left out.
+pub fn ends(e: &Expr) -> Option<(Expr, Expr, [bool; 2])> {
+    let ([lo, p, hi, q], true) = (e.args(), e.is_list()) else { return None };
+    let open = |s: &Expr| match s.as_str()? { "<" => Some(true), "<=" => Some(false), _ => None };
+    (is_angle(lo) && is_angle(hi)).then_some((lo.clone(), hi.clone(), [open(p)?, open(q)?]))
+}
+pub fn said_range(e: &Expr) -> String {
+    let end = |k: usize| e.args()[k].args_of("Quantity").map_or(e.args()[k].to_string(), |q| format!("{}°", q[0]));
+    let sign = |k: usize| e.args()[k].as_str().unwrap_or("<").to_string();
+    format!("{} {} x {} {}", end(0), sign(1), sign(3), end(2))
+}
+/// `sin x = 1/2, 0 < x < 360`
+pub fn angles_asked(t: &str) -> Option<Expr> {
+    let (e, r) = t.rsplit_once(',')?;
+    Some(Expr::list(vec![wave(e)?, angle_range(r)?]))
 }
 pub fn is_angle(e: &Expr) -> bool {
     e.args_of("Quantity").map_or(e, |a| &a[0]).variables().is_empty() && (e.args_of("Quantity").is_some_and(|a| a.len() == 2 && a[1].as_str() == Some("deg") && plain(&a[0])) || plain(e))
@@ -286,12 +322,12 @@ pub fn sum_wave(t: &str) -> Option<Expr> {
 pub fn is_sum_wave(e: &Expr) -> bool {
     plain(e) && e.any(&mut |t| t.head_name().is_some_and(|h| TRIG.contains(&h)) && matches!(t.args()[0].head_name(), Some("Plus" | "Times")) && !t.variables().is_empty())
 }
-/// 3 + 4i, with no letter but i
+/// 3 + 4i, with no letter but i. -1 is one as well, and has an argument.
 pub fn complex(t: &str) -> Option<Expr> {
     formula(cut(t, &["the", "complex", "number", "z", "="])).filter(is_complex)
 }
 pub fn is_complex(e: &Expr) -> bool {
-    e.variables().is_empty() && plain(e) && e.any(&mut |t| t.is_sym("I"))
+    e.variables().is_empty() && plain(e)
 }
 /// A formula with the part of the axis that is looked at: x^2 for -1 < x < 3, x^2 from -1 to 3.
 pub fn limited(t: &str) -> Option<Expr> {
@@ -398,6 +434,33 @@ pub fn recursion(t: &str) -> Option<Expr> {
     let (i, s) = start.split_once('=')?;
     let i = i.strip_prefix(name)?.trim_start_matches(['_', '(']).trim_end_matches(')');
     Some(Expr::list(vec![formula(&r)?, Expr::list(vec![number(i)?, number(s)?])])).filter(is_recursion)
+}
+/// `y' = x + y`, `dy/dx = x + y`
+pub fn slope_rule(t: &str) -> Option<Expr> {
+    let (l, r) = t.trim().trim_end_matches(',').split_once('=')?;
+    let l: String = l.chars().filter(|c| !c.is_whitespace()).collect();
+    ["y'", "y\u{2019}", "dy/dx", "y'(x)"].contains(&&*l).then(|| formula(r))?.filter(is_slope_rule)
+}
+pub fn is_slope_rule(e: &Expr) -> bool {
+    plain(e) && e.variables().iter().all(|v| v.is_sym("x") || v.is_sym("y"))
+}
+/// `y(0) = 1`
+pub fn start_value(t: &str) -> Option<Expr> {
+    let t = cut(t.trim().trim_end_matches(','), &["with", "where", "and"]);
+    let (x, y) = t.strip_prefix("y(")?.split_once(')')?;
+    Some(Expr::list(vec![number(x)?, number(y.trim().strip_prefix('=')?)?])).filter(is_pair)
+}
+/// `z = i`, `i`, `0`
+pub fn pole_place(t: &str) -> Option<Expr> {
+    let value = |t: &str| Some(formula(t)?.subst_raw(&Expr::sym("i"), &Expr::sym("I"))).filter(is_pole_place);
+    match t.split_once('=') { Some((z, a)) => Some(Expr::list(vec![formula(z).filter(is_letters)?, value(a)?])), None => value(t) }
+}
+pub fn is_pole_place(e: &Expr) -> bool {
+    let fixed = |e: &Expr| plain(e) && e.variables().is_empty();
+    match e.is_list() { true => e.len() == 2 && is_letters(&e.args()[0]) && fixed(&e.args()[1]), false => fixed(e) }
+}
+pub fn said_place(e: &Expr) -> String {
+    if e.is_list() { format!("{} = {}", e.args()[0], e.args()[1]) } else { e.to_string() }
 }
 pub fn is_recursion(e: &Expr) -> bool {
     let (n, u) = (Expr::sym("n"), Expr::sym("u"));

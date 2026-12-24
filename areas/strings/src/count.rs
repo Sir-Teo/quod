@@ -23,7 +23,7 @@ fn passage<'e>(cx: &Cx, e: &'e Expr) -> R<&'e str> {
 pub fn letter(s: &str) -> bool {
     s.chars().next().is_some_and(char::is_alphabetic)
 }
-fn vowel(s: &str) -> bool {
+pub fn vowel(s: &str) -> bool {
     crate::signs::plain(&s.to_lowercase()).0.starts_with(['a', 'e', 'i', 'o', 'u', 'æ', 'œ'])
 }
 /// Texts with letters outside of ASCII, of which some are several code points.
@@ -123,6 +123,18 @@ pub fn letter_counts(cx: &mut Cx, a: &[Expr]) -> R {
     cx.note("Capitals and small letters are counted together");
     let low = passage(cx, &a[0])?.to_lowercase();
     counted(cx, tally(signs(&low).into_iter().filter(|s| letter(s))))
+}
+/// The most frequent letter, or all that share the first place.
+pub fn most_letters(cx: &mut Cx, a: &[Expr]) -> R {
+    let low = str(&a[0]).to_lowercase();
+    let v = tally(signs(&low).into_iter().filter(|s| letter(s)));
+    let Some(most) = v.first().map(|r| r.1) else { return cx.refuse(No::Input, "There are no letters in this text") };
+    let top: Vec<&str> = v.iter().filter(|r| r.1 == most).map(|r| r.0.as_str()).collect();
+    if most == 1 && top.len() > 1 {
+        return cx.refuse(No::Undefined, "Every letter occurs just once, so none is the most common");
+    }
+    cx.note(if top.len() > 1 { say!("Each of them occurs {n} times", n = most as i64) } else { say!("It occurs {n} times", n = most as i64) });
+    text(top.join(", "))
 }
 pub fn character_counts(cx: &mut Cx, a: &[Expr]) -> R {
     let t = passage(cx, &a[0])?;

@@ -290,6 +290,9 @@ pub fn binomial(cx: &mut Cx, a: &[Expr]) -> R {
         return no(cx);
     }
     let step = ask(cx, "Exponent[qq, xx]", &[("qq", &q), ("xx", &x)])?.as_i64().unwrap_or(1);
+    if a[1].is_int(0) && !(r.is_int() && !r.is_neg()) {
+        cx.note("Only the first four terms are given, as no number of terms was named");
+    }
     let whole = if r.is_int() && !r.is_neg() { r.num().to_i64().filter(|n| *n < 200) } else { None };
     if r.is_int() && !r.is_neg() && whole.is_none() {
         return cx.refuse(No::Input, "This would have more than 200 terms. Ask for the first few of them");
@@ -804,4 +807,20 @@ pub fn wronskian(cx: &mut Cx, a: &[Expr]) -> R {
         rows.push(ask(cx, "D[ll, xx]", &[("ll", &last), ("xx", &a[1])])?);
     }
     Ok(Out::Eval(put("Simplify[Det[mm]]", &[("mm", &Expr::list(rows))])))
+}
+/// The number in front first, also when it is 1, as code that takes the list apart expects.
+pub fn factor_list(cx: &mut Cx, a: &[Expr]) -> R {
+    let f = side(&a[0]).unwrap_or(a[0].clone());
+    if f.args_of("Equal").is_some() {
+        return cx.refuse(No::Input, "Only a formula has factors, not an equation. Bring everything to one side first");
+    }
+    let f = ask(cx, "Factor[ff]", &[("ff", &f)])?;
+    let parts = f.args_of("Times").map_or(vec![f.clone()], <[Expr]>::to_vec);
+    let (numbers, rest): (Vec<Expr>, Vec<Expr>) = parts.into_iter().partition(|p| p.variables().is_empty());
+    let mut out = vec![Expr::list(vec![cx.value(&Expr::call("Times", numbers))?, Expr::from(1)])];
+    for p in rest {
+        let (base, often) = match p.args_of("Power") { Some([b, k]) if k.as_i64().is_some() => (b.clone(), k.clone()), _ => (p, Expr::from(1)) };
+        out.push(Expr::list(vec![base, often]));
+    }
+    Ok(Out::Done(Expr::list(out)))
 }

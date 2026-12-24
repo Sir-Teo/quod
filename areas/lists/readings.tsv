@@ -13,6 +13,7 @@ sort the even numbers in 6, 1, 4, 3 by last digit	SortBy[Select[{6, 1, 4, 3}, Ev
 sort pear, apple, fig by length	SortBy[{"pear", "apple", "fig"}, StringLength]	
 sort Ada Lovelace, Alan Turing, Grace Hopper by last name	SortBy[{"Ada Lovelace", "Alan Turing", "Grace Hopper"}, Function[t, Last[StringSplit[t]]]]	
 sort -3, 1, 2 by absolute value	SortBy[{-3, 1, 2}, Abs]	
+sort Zoe, adam, Ben by first letter	SortBy[{"Zoe", "adam", "Ben"}, Function[t, ToLowerCase[StringTake[t, 1]]]]	
 sort pear, apple, fig by length descending	ReverseSortBy[{"pear", "apple", "fig"}, StringLength]	
 reverse 1, 2, 3	Reverse[{1, 2, 3}]	
 reverse the list a, b, c	Reverse[{"a", "b", "c"}]	
@@ -40,9 +41,11 @@ are 1, 2, 2 all different	DuplicateFreeQ[{1, 2, 2}]
 are 2, 2, 2 all the same	AllEqualQ[{2, 2, 2}]	
 how many numbers are in 1, 5, 7, 8	Length[{1, 5, 7, 8}]	
 how many names are in Anna, Ben and Zoë	Length[{"Anna", "Ben", "Zoë"}]	
-how often does a occur in a, b, r, a, c, a, d, a, b, r, a	Count[{"a", "b", "r", "a", "c", "a", "d", "a", "b", "r", "a"}, "a" | a]	
-how many 2s are in 1, 2, 2, 3, 2	Count[{1, 2, 2, 3, 2}, 2]	
-how many times does apple appear in apple, pear, apple	Count[{"apple", "pear", "apple"}, "apple"]	
+how often does a occur in a, b, r, a, c, a, d, a, b, r, a	TimesInList[{"a", "b", "r", "a", "c", "a", "d", "a", "b", "r", "a"}, "a" | a]	
+how many 2s are in 1, 2, 2, 3, 2	TimesInList[{1, 2, 2, 3, 2}, 2]	
+how many times does apple appear in apple, pear, apple	TimesInList[{"apple", "pear", "apple"}, "apple"]	
+how many pears are in apple, pear, pear	TimesInList[{"apple", "pear", "pear"}, "pears"]	
+how many fruits are in pear, apple, fig	TimesInList[{"pear", "apple", "fig"}, "fruits"]	
 how many even numbers are in 1, 2, 4, 7	CountPassing[{1, 2, 4, 7}, EvenQ]	
 how many of 3, 8, 12, 5 are greater than 5	CountPassing[{3, 8, 12, 5}, GreaterThan[5]]	
 frequency table of a, b, r, a, c, a, d, a, b, r, a	Counts[{"a", "b", "r", "a", "c", "a", "d", "a", "b", "r", "a"}]	Different ones ; Picture ; Together
@@ -57,7 +60,8 @@ is any of 3, 5, 8 even	AnyTrue[{3, 5, 8}, EvenQ]
 even numbers in 1, 2, 3, 4	Select[{1, 2, 3, 4}, EvenQ]	How many
 numbers greater than 5 in 3, 6, 9, 2	Select[{3, 6, 9, 2}, GreaterThan[5]]	How many
 which of 1, 2, 3, 4, 5, 6, 7, 8, 9 are prime	Select[{1, 2, 3, 4, 5, 6, 7, 8, 9}, PrimeQ]	How many
-words starting with b in ant, bee, cat, bear	Select[{"ant", "bee", "cat", "bear"}, Function[x, StringStartsQ[x, "b"]]]	How many
+words starting with b in ant, bee, cat, bear	Select[{"ant", "bee", "cat", "bear"}, Function[x, StringStartsQ[ToLowerCase[x], "b"]]]	How many
+names starting with a in Anna, Ben, adam	Select[{"Anna", "Ben", "adam"}, Function[x, StringStartsQ[ToLowerCase[x], "a"]]]	How many
 numbers between 2 and 6 in 1, 2, 5, 8	Select[{1, 2, 5, 8}, Between[{2, 6}]]	How many
 odd numbers between 10 and 20	SelectBetween[OddQ, 10, 20]	How many
 primes between 1 and 20	SelectBetween[PrimeQ, 1, 20]	How many
@@ -99,7 +103,7 @@ replace 2 by 7 in 1, 2, 3, 2	ReplaceThing[{1, 2, 3, 2}, 2, 7]
 split A, B, C, D, E, F, G into groups of 3	Partition[{"A", "B", "C", "D", "E", "F", "G"}, UpTo[3]]	
 put 1, 2, 3, 4 into pairs	Partition[{1, 2, 3, 4}, UpTo[2]]	
 split 1, 2, 3, 4, 5, 6, 7 into 3 groups	SplitInto[{1, 2, 3, 4, 5, 6, 7}, 3]	
-group ant, bee, bear, asp by first letter	GroupBy[{"ant", "bee", "bear", "asp"}, Function[t, StringTake[t, 1]]]	
+group ant, bee, bear, asp by first letter	GroupBy[{"ant", "bee", "bear", "asp"}, Function[t, ToLowerCase[StringTake[t, 1]]]]	
 group fig, pear, plum, kiwi by length	GroupBy[{"fig", "pear", "plum", "kiwi"}, StringLength]	
 shuffle 7, 7, 7	RandomSample[{7, 7, 7}]	
 all combinations of 2 from A, B, C, D	Subsets[{"A", "B", "C", "D"}, {2}]	How many
@@ -110,10 +114,12 @@ permutations of 1, 1, 2	Permutations[{1, 1, 2}]	How many
 running total of 1, 2, 3, 4, 5	Accumulate[{1, 2, 3, 4, 5}]	
 differences of 1, 4, 9, 16	Differences[{1, 4, 9, 16}]	
 ratios of 1, 2, 6, 24	Ratios[{1, 2, 6, 24}]	
+rotate 1, 2, 3, 4, 5 by 2	RotateBothWays[{1, 2, 3, 4, 5}, 2]	
 rotate 1, 2, 3, 4 left by 1	RotateLeft[{1, 2, 3, 4}, 1]	
 rotate 1, 2, 3, 4 right by 1	RotateRight[{1, 2, 3, 4}, 1]	
 which number is missing in 1, 2, 4, 5	MissingNumbers[{1, 2, 4, 5}]	
 missing numbers in 2, 4, 8, 10, 12, 16	MissingNumbers[{2, 4, 8, 10, 12, 16}]	
+which numbers are missing from 1, 2, 4, 5, 8	MissingNumbers[{1, 2, 4, 5, 8}]	
 numbers from 1 to 10	CountFrom[1, 10, 1]	
 count by 5 from 0 to 20	CountFrom[0, 20, 5]	
 count down from 5 to 1	CountFrom[5, 1, 1]	

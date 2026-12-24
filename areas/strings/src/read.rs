@@ -25,12 +25,19 @@ pub fn long_word(t: &str) -> Option<Expr> {
     let word = |w: &&str| one(w) && w.chars().count() > 4 && !UNITS.contains(&w.to_lowercase().trim_end_matches('s'));
     quoted(t).map(Expr::str).or_else(|| Some(t.trim()).filter(word).map(Expr::str))
 }
+/// "the word hello", "my name Anna": the text itself, without what it is called.
+fn bare_text(t: &str) -> &str {
+    let t = t.trim();
+    let low = t.to_ascii_lowercase();
+    let at = |p: &&str| low.strip_prefix("the ").or(low.strip_prefix("my ")).unwrap_or(&low).strip_prefix(*p).map(|r| t.len() - r.len());
+    ["word ", "name ", "phrase ", "sentence ", "string ", "text ", "message ", "following text "].iter().find_map(at).map_or(t, |k| t[k..].trim())
+}
 /// Any text, where the answer shows how it was taken: "reverse hello world". No formulas, lists or numbers, and nothing
 /// that goes on with the question, such as "reverse the order of".
 pub fn free(t: &str) -> Option<Expr> {
-    let t = t.trim();
+    let t = bare_text(t);
     let first = t.split(' ').next().unwrap_or("").to_lowercase();
-    if quoted(t).is_none() && (t.contains(|c: char| c.is_ascii_digit()) || matches!(first.as_str(), "of" | "order" | "words" | "letters" | "digits" | "list" | "sort" | "every" | "all" | "each")) {
+    if quoted(t).is_none() && (t.contains(|c: char| c.is_ascii_digit()) || matches!(first.as_str(), "of" | "order" | "words" | "letters" | "digits" | "number" | "numbers" | "list" | "sort" | "every" | "all" | "each")) {
         return None;
     }
     quoted(t).map(Expr::str).or_else(|| (t.chars().any(char::is_alphabetic) && !t.contains(['{', '}', '[', ']', '=', '"', '\u{201c}', '\u{201d}', '^']) && !NOT.contains(&t.to_lowercase().as_str()) && !pointing(t)).then(|| Expr::str(t)))
@@ -41,6 +48,34 @@ fn pointing(t: &str) -> bool {
     let mut w = low.split_whitespace();
     let (first, second) = (w.next().unwrap_or(""), w.next().unwrap_or(""));
     matches!(first, "a" | "this" | "my") || first == "the" && (w.next().is_none() || ["word", "name", "phrase", "sentence", "text", "string", "following", "letter", "alphabet", "number", "digit", "order", "list", "first", "last", "line", "title"].iter().any(|n| second.starts_with(n)))
+}
+/// A text that is to be written in a code. Digits belong to it, but nothing that is a number, and no question about the code.
+pub fn message(t: &str) -> Option<Expr> {
+    const NO: &[&str] = &["code", "codes", "cipher", "table", "translator", "how", "what", "why", "when", "who", "is", "count", "counting", "convert", "add", "multiply", "minus", "negative", "pi", "half", "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety", "hundred", "thousand", "million", "billion"];
+    let t = bare_text(t);
+    if quoted(t).is_some() { return quoted(t).filter(|q| !q.trim().is_empty() && crate::code::signals(t).is_none()).map(Expr::str) }
+    let low = t.to_lowercase();
+    let first = low.split([' ', '-']).next().unwrap_or("");
+    let plain = |c: char| c.is_alphanumeric() || " ,.!?'\u{2019}-:;@&\u{300}".contains(c);
+    (t.chars().any(char::is_alphabetic) && !t.starts_with(|c: char| c.is_ascii_digit()) && t.chars().all(plain) && !NO.contains(&first) && ![" hex", " hexadecimal", " octal", " decimal"].iter().any(|b| low.ends_with(b)) && !NOT.contains(&low.as_str())).then(|| Expr::str(t))
+}
+/// What is looked for in a text or taken out of it: a letter, a word, or anything in quotes.
+pub fn piece(t: &str) -> Option<Expr> {
+    let t = t.trim();
+    let low = t.to_lowercase();
+    if class(t).is_some() || low == "duplicates" { return None }
+    let at = ["the letters ", "the letter ", "letters ", "letter ", "the word ", "word "].iter().find(|p| low.starts_with(**p)).map_or(0, |p| p.len());
+    let t = &t[at..];
+    let one = |t: &str| !t.is_empty() && t.chars().all(|c| c.is_alphanumeric() || matches!(c, '-' | '\'')) && t.chars().any(char::is_alphabetic);
+    quoted(t).filter(|t| !t.is_empty()).or_else(|| Some(t).filter(|t| one(t))).map(Expr::str)
+}
+/// Kinds of signs that can be taken out of a text together.
+pub const CLASSES: &[(&str, &[&str])] = &[("spaces", &["space", "blanks", "white space", "whitespace"]), ("vowels", &[]), ("consonants", &[]), ("punctuation", &["punctuation marks"]), ("digits", &["numbers"]), ("letters", &[])];
+pub fn class(t: &str) -> Option<Expr> {
+    let low = t.trim().to_lowercase();
+    let low = low.strip_prefix("all ").unwrap_or(&low);
+    let low = low.strip_prefix("the ").unwrap_or(low);
+    CLASSES.iter().find(|c| c.0 == low || c.1.contains(&low)).map(|c| Expr::str(c.0))
 }
 /// A text in quotes. Without them it is kept as a list of one text, so that the answer can say what is missing.
 pub fn passage(t: &str) -> Option<Expr> {

@@ -17,6 +17,9 @@ fn grows(cx: &mut Cx, s: &Expr) -> R<Grows> {
         return Ok(Grows::Rule(s.clone()));
     }
     let v = s.args();
+    if let [p, q] = v {
+        return cx.refuse(No::Input, say!("Two numbers do not say how they go on: {p}, {q} can begin with equal steps or with equal factors. Give at least three", p, q));
+    }
     let steady = |cx: &mut Cx, text: &str| -> R<Option<Expr>> {
         let mut first: Option<Expr> = None;
         for w in v.windows(2) {
@@ -71,6 +74,11 @@ pub fn term(cx: &mut Cx, a: &[Expr]) -> R {
     cx.step("PutInNumber", f, e);
     Ok(Out::Done(v))
 }
+pub fn first_terms(cx: &mut Cx, a: &[Expr]) -> R {
+    let Some(many) = a[0].as_i64().filter(|n| *n <= 1000) else { return cx.refuse(No::Input, "Ask for 1 to 1000 terms") };
+    let f = rule(cx, &a[1])?;
+    (1..=many).map(|k| cx.value(&at(&f, &Expr::sym("n"), &Expr::from(k)))).collect::<R<Vec<_>>>().map(|v| Out::Done(Expr::list(v)))
+}
 /// The numbers after those that were given.
 pub fn next(cx: &mut Cx, a: &[Expr]) -> R {
     if !a[0].is_list() {
@@ -109,6 +117,96 @@ pub fn iterate(cx: &mut Cx, a: &[Expr]) -> R {
     let apart = size(cx, &put("aa - bb", &[("aa", &v[v.len() - 1]), ("bb", &v[v.len() - 2])]))?.unwrap_or(f64::NAN).abs();
     if apart < 1e-3 { cx.note(say!("The last two values are {d} apart. A value that no longer changes solves x = {f}", d = format!("{apart:.1e}"), f)) } else { cx.note("The values have not settled yet") }
     Ok(Out::Done(Expr::list(v)))
+}
+/// Fractions as long as they stay short, so that 0.1 is a tenth in every step.
+pub fn euler(cx: &mut Cx, a: &[Expr]) -> R {
+    let Some(many) = a[3].as_i64().filter(|n| (1..=1000).contains(n)) else { return cx.refuse(No::Input, "Ask for 1 to 1000 steps") };
+    let (x, y, h) = (Expr::sym("x"), Expr::sym("y"), &a[2]);
+    if yes(cx, "hh == 0", &[("hh", h)]) {
+        return cx.refuse(No::Input, "With steps of 0 the solution stays where it is");
+    }
+    let (mut p, mut q) = (a[1].args()[0].clone(), a[1].args()[1].clone());
+    let mut v = vec![(p.clone(), q.clone())];
+    for _ in 0..many {
+        let m = cx.value(&at(&at(&a[0], &x, &p), &y, &q))?;
+        if size(cx, &m)?.is_none_or(|m| m.abs() > 1e100) {
+            return cx.refuse(No::Undefined, say!("The slope {f} has no value that can be used at ({p}, {q})", f = a[0], p, q));
+        }
+        let next = put("qq + hh mm", &[("qq", &q), ("hh", h), ("mm", &m)]);
+        q = cx.value(&next)?;
+        p = ask(cx, "pp + hh", &[("pp", &p), ("hh", h)])?;
+        if q.as_rat().is_none_or(|q| q.den().bits() > 200) { q = ask(cx, "N[qq]", &[("qq", &q)])? }
+        cx.step("WorkedOut", next, q.clone());
+        v.push((p.clone(), q.clone()));
+    }
+    let mut points = vec![];
+    for (p, q) in &v {
+        points.push(spot(ask(cx, "N[pp]", &[("pp", p)])?, ask(cx, "N[qq]", &[("qq", q)])?));
+    }
+    let last = points[points.len() - 1].args().to_vec();
+    cx.note("This is an approximation, and smaller steps come nearer to the solution: half the step makes the error about half as large");
+    Ok(Out::Done(rules(vec![(&format!("y at x = {}", last[0]), last[1].clone()), ("Steps", Expr::list(points))])))
+}
+/// The equation with the letter in it is solved for the term that comes last, and the terms follow one after another.
+pub fn recurrence_table(cx: &mut Cx, a: &[Expr]) -> R {
+    let (eqs, f) = (if a[0].is_list() { a[0].args().to_vec() } else { vec![a[0].clone()] }, &a[1]);
+    let (n, from, to) = match a[2].args() {
+        [n, to] if a[2].is_list() => (n, 1, to.as_i64()),
+        [n, from, to] if a[2].is_list() && from.as_i64().is_some() => (n, from.as_i64().unwrap_or(1), to.as_i64()),
+        _ => return cx.refuse(No::Input, "Say which terms, as in {n, 1, 10}"),
+    };
+    let (Some(to), true) = (to.filter(|t| (from..from + 10_000).contains(t)), f.as_sym().is_some()) else { return cx.refuse(No::Input, "Say which terms, as in {n, 1, 10}, with at most 10000 of them") };
+    let place = |e: &Expr| Expr::apply(f.clone(), vec![e.clone()]);
+    let mut known: std::collections::BTreeMap<i64, Expr> = Default::default();
+    let mut rule = None;
+    for e in &eqs {
+        let Some([l, r]) = e.args_of("Equal") else { return cx.refuse(No::Input, "This needs equations, such as a[n + 1] == 2 a[n] and a[1] == 3") };
+        let first = (*l.head() == *f && l.len() == 1).then(|| l.args()[0].as_i64()).flatten();
+        match first { Some(k) => { known.insert(k, r.clone()); } None if rule.is_none() => rule = Some(e.clone()), None => return cx.refuse(No::Unsupported, "This works for one sequence with one rule") }
+    }
+    let Some(rule) = rule else { return cx.refuse(No::Input, "This needs a rule for the next term, such as a[n + 1] == 2 a[n]") };
+    let mut shifts = vec![];
+    let mut odd = false;
+    rule.any(&mut |t| {
+        if *t.head() == *f && t.len() == 1 {
+            match offset(&t.args()[0], n) { Some(k) => if !shifts.contains(&k) { shifts.push(k) }, None => odd = true }
+        }
+        false
+    });
+    let (Some(high), Some(low), false) = (shifts.iter().max().copied(), shifts.iter().min().copied(), odd) else { return cx.refuse(No::Unsupported, "The rule has to speak of terms such as a[n], a[n + 1] and a[n - 2]") };
+    let next = Expr::sym("next");
+    let term = |k: i64| place(&if k == 0 { n.clone() } else { Expr::call("Plus", vec![Expr::from(k), n.clone()]) });
+    let mut e = rule.clone();
+    for k in &shifts {
+        e = e.subst_raw(&cx.value(&term(*k))?, &if *k == high { next.clone() } else { Expr::sym(&format!("before{}", k - low)) });
+    }
+    let v = ask(cx, "Solve[ee, vv]", &[("ee", &e), ("vv", &next)])?;
+    let one = match v.args() { [s] if v.is_list() => s.args().first().and_then(|r| r.args_of("Rule")).map(|r| r[1].clone()), _ => None };
+    let Some(formula) = one else { return cx.refuse(No::Unsupported, "The rule does not say in one way what the next term is") };
+    let begin = known.keys().next().copied().unwrap_or(from);
+    for m in begin..=to {
+        if known.contains_key(&m) {
+            continue;
+        }
+        let mut t = at(&formula, n, &Expr::from(m - high));
+        for k in shifts.iter().filter(|k| **k != high) {
+            let Some(v) = known.get(&(m - high + k)) else { return cx.refuse(No::Input, say!("The beginning is not enough: {t} is needed first", t = place(&Expr::from(m - high + k)))) };
+            t = t.subst_raw(&Expr::sym(&format!("before{}", k - low)), v);
+        }
+        let v = cx.value(&t)?;
+        known.insert(m, v);
+    }
+    if from < begin {
+        return cx.refuse(No::Input, say!("The beginning is not enough: {t} is needed first", t = place(&Expr::from(from))));
+    }
+    Ok(Out::Done(Expr::list((from..=to).filter_map(|k| known.get(&k).cloned()).collect())))
+}
+/// How far a place such as n + 2 lies after n.
+fn offset(e: &Expr, n: &Expr) -> Option<i64> {
+    if e == n {
+        return Some(0);
+    }
+    match e.args_of("Plus")? { [a, b] if a == n => b.as_i64(), [a, b] if b == n => a.as_i64(), _ => None }
 }
 pub fn sum_first(cx: &mut Cx, a: &[Expr]) -> R {
     let (f, n) = (rule(cx, &a[1])?, &a[0]);

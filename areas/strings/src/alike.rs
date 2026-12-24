@@ -143,6 +143,29 @@ fn runs(cx: &mut Cx, a: &[Expr]) -> R<Vec<(Expr, Option<Expr>)>> {
 pub fn align(cx: &mut Cx, a: &[Expr]) -> R {
     Ok(Out::Done(Expr::list(runs(cx, a)?.into_iter().map(|(x, y)| match y { Some(y) => Expr::list(vec![x, y]), None => x }).collect())))
 }
+/// The best way to write one above the other, from end to end or, with `parts`, the best stretch of both.
+fn scored(cx: &mut Cx, a: &[Expr], parts: bool) -> R {
+    let (x, y) = both(cx, a)?;
+    let least = |v: i64| if parts { v.max(0) } else { v };
+    let mut row: Vec<i64> = (0..=y.len() as i64).map(|k| least(-k)).collect();
+    let mut best = 0;
+    for (i, p) in x.iter().enumerate() {
+        let mut next = vec![least(-(i as i64) - 1)];
+        for (k, q) in y.iter().enumerate() {
+            let v = least((row[k] + if p == q { 1 } else { -1 }).max(row[k + 1] - 1).max(next[k] - 1));
+            best = best.max(v);
+            next.push(v);
+        }
+        row = next;
+    }
+    Ok(Out::Done(Expr::from(if parts { best } else { row[y.len()] })))
+}
+pub fn fit(cx: &mut Cx, a: &[Expr]) -> R {
+    scored(cx, a, false)
+}
+pub fn best_fit(cx: &mut Cx, a: &[Expr]) -> R {
+    scored(cx, a, true)
+}
 /// What was taken out and what was put in, as rows.
 pub fn diff(cx: &mut Cx, a: &[Expr]) -> R {
     let (x, y): (Vec<Expr>, Vec<Expr>) = runs(cx, a)?.into_iter().filter_map(|(x, y)| Some((x, y?))).unzip();
