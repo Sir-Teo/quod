@@ -26,3 +26,6 @@ solstice	sky	clock	phases, eclipses and seasons are worked out from the sky; the
 equinox	sky	clock	phases, eclipses and seasons are worked out from the sky; the clock knows holidays by name
 aquarium	home	figures	an aquarium with a floor and a depth has that much water; it is no box with an unknown side
 pythagoras	school	figures	two numbers do not say which sides they are; school shows both cases
+syllables	words	strings	a word is looked up as it is said; whole sentences are counted by their spelling
+mean	numerals	words	letters that are a Roman numeral stand for a number
+exist	files	words	a name with a dot is a file

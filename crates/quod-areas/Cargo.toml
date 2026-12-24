@@ -29,3 +29,4 @@ area-school = { path = "../../areas/school" }
 area-sky = { path = "../../areas/sky" }
 area-society = { path = "../../areas/society" }
 area-strings = { path = "../../areas/strings" }
+area-words = { path = "../../areas/words" }
