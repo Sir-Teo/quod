@@ -1,0 +1,161 @@
+quod notebook 1
+title: Coming from Mathematica
+mode: reactive
+
+--- heading h1 level=1
+Coming from Mathematica
+
+--- text t1
+If you know the Wolfram Language, you can type here at once. This page says what is the same, what is different, and what is missing.
+
+--- heading h2 level=2
+The same
+
+--- text t2
+Names, brackets, patterns, rules, pure functions, `%` and Shift+Enter:
+
+--- code c1
+Integrate[1/(1 + x^3), x]
+
+--- code c2
+Cases[{1, x, x^2, y^3}, _^n_ -> n]
+
+--- code c3
+GroupBy[Range[10], Mod[#, 3] &]
+
+--- code c4
+f[x_, n_Integer: 2] := x^n
+
+--- code c5
+{f[a], f[a, 5]}
+
+--- code c6
+<|"a" -> 1, "b" -> 2|>["b"]
+
+--- text t3
+**Open** under **File** reads `.nb`, `.wl` and `.m` files and says what it had to leave out.
+
+--- heading h3 level=2
+Different: the page is alive
+
+--- text t4
+In Mathematica a cell keeps its old result until you run it again. Here a change runs every cell that depends on it, and only those. So the same name cannot be given two values in two cells. If you want the old way, choose **Mathematica order** under **Options**: cells then run when you ask, in the order you ask.
+
+--- slider s1
+n = 5 from 1 to 12 step 1
+
+--- code c7
+Expand[(1 + x)^n]
+
+--- text t5
+A slider can be a cell of its own, as above. `Manipulate` works as well:
+
+--- code c8
+Manipulate[Plot[Sin[a x + b], {x, 0, 10}], {{a, 1}, 0.1, 5}, {b, 0, 6}]
+
+--- heading h4 level=2
+Different: every answer says what it rests on
+
+--- code c9
+Solve[x^2 == 5, x]
+
+--- code c10
+Simplify[Sqrt[x^2]]
+
+--- text t6
+The answer is $|x|$ and not $x$, because $x$ could be negative. If you know more, say so:
+
+--- code c11
+Simplify[Sqrt[x^2], x > 0]
+
+--- text t7
+And where a rule only holds sometimes, the answer says when:
+
+--- code c12
+Integrate[x^n0, x]
+
+--- heading h5 level=2
+Different: more digits, fewer surprises
+
+--- code c13
+N[Sin[10^30], 20]
+
+--- code c14
+0.1 + 0.2 == 0.3
+
+--- text t8
+The digits that are shown are right. Numbers with a point have about 16 digits, as elsewhere.
+
+--- heading h6 level=2
+Different: random numbers repeat
+
+--- code c15
+RandomInteger[100, 5]
+
+--- text t9
+The same page gives the same numbers for everybody. `SeedRandom` changes them.
+
+--- heading h7 level=2
+Not here yet
+
+--- text t10
+Quod is young, and Mathematica has had more than thirty years. These things are missing today:
+
+--- text t11
+- `Dynamic` and buttons of your own. Sliders, `Manipulate` and points to pull are all there is
+- partial differential equations and most nonlinear ones
+- `TreeForm`, `FullForm`, `Trace`, `Dataset`, `CellularAutomaton`
+- pictures and sound as data, neural networks, finite elements
+- the large store of knowledge online. There are tables for countries, elements, planets and food, and they are part of the program
+- `Import` from the web. Files work at the terminal and need your leave
+
+--- text t12
+A name that is planned says so:
+
+--- code c16 refused=yes
+ComplexPlot[z^2 - 1, {z, -2 - 2 I, 2 + 2 I}]
+
+--- text t13
+A name that is unknown stays as it is, with a note, as you are used to:
+
+--- code c17
+CellularAutomaton[30, {{1}, 0}, 3]
+
+--- heading h8 level=2
+And one thing that is easier
+
+--- text t14
+You can simply ask, in the same page:
+
+--- ask a1
+how many days from 24 december 2026 to 1 june 2027
+
+--- heading h9 level=2
+Your turn
+
+--- text t15
+Rule 30 is not built in, so build it. A new cell depends on the three above it: left, middle, right. It is 1 when left differs from "middle or right". Replace the 0 by `Mod[l + m + r + m r, 2]` and watch.
+
+--- code c18 solution="rule[l_, m_, r_] := Mod[l + m + r + m r, 2]"
+rule[l_, m_, r_] := 0
+
+--- code c19
+step[row_] := MapThread[rule, {RotateRight[row], row, RotateLeft[row]}]
+
+--- code c20
+rows = NestList[step, ReplacePart[ConstantArray[0, 81], 41 -> 1], 40];
+
+--- code c21
+ArrayPlot[rows]
+
+--- code c22
+check[Total[rows[[3]]]]
+
+--- heading h10 level=3 closed=yes
+What you should see
+
+--- text t16
+The third row has three cells that are 1. If you put another rule in, you get another picture: `Mod[l + r, 2]` draws a triangle full of triangles.
+
+--- code c23
+check[c_] := Which[c == 0, "Waiting for your rule", c == 3, "Right: this is rule 30", True, "A rule, but not number 30"]

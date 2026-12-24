@@ -1,0 +1,141 @@
+quod notebook 1
+title: Functions you can pull
+mode: reactive
+
+--- heading h1 level=1
+Functions you can pull
+
+--- text t1
+A function is a machine: a number goes in, a number comes out. Its graph shows all of them at once, and here you can turn the screws while you watch.
+
+--- heading h2 level=2
+A straight line
+
+--- slider s1
+slope = 1 from -3 to 3 step 0.1
+
+--- slider s2
+start = 0 from -5 to 5 step 0.5
+
+--- code c1
+Plot[slope x + start, {x, -5, 5}, PlotRange -> {-6, 6}]
+
+--- text t2
+`slope` says how far the line climbs for each step to the right. `start` says where it crosses the axis in the middle.
+
+--- heading h3 level=2
+The parabola, pulled by hand
+
+--- text t3
+A question with letters in it draws a whole family of curves, with a slider for each letter:
+
+--- ask a1
+y = a x^2 + b x + c
+
+--- text t4
+The table tells you what is true for every one of them: where the lowest point is, and when the curve crosses the axis. Pull $a$ below 0 and the parabola turns over.
+
+--- heading h4 level=2
+Waves
+
+--- slider s3
+height = 1 from 0 to 3 step 0.1
+
+--- slider s4
+often = 1 from 0 to 6 step 0.1
+
+--- slider s5
+shift = 0 from -3 to 3 step 0.1
+
+--- code c2
+Plot[height Sin[often x + shift], {x, -7, 7}, PlotRange -> {-3, 3}]
+
+--- text t5
+Think of a sound. `height` makes it louder, `often` makes it higher, and `shift` makes it begin earlier. Your ear notices the first two and never the third.
+
+--- heading h5 level=2
+Two waves together
+
+--- code c3
+Manipulate[Plot[Sin[8 x] + Sin[w x], {x, 0, 25}, PlotRange -> {-2.2, 2.2}], {{w, 9}, 7, 10, 0.1}]
+
+--- text t6
+Set `w` close to 8, but not to 8. The wave swells and fades: two guitar strings that are almost in tune do exactly that.
+
+--- heading h6 level=2
+Growing: by adding, by multiplying
+
+--- slider s6
+rate = 1.3 from 1 to 2 step 0.05
+
+--- code c4
+Plot[{1 + 2 x, rate^x}, {x, 0, 12}, PlotRange -> {0, 40}]
+
+--- text t7
+The line adds 2 at every step. The curve multiplies by `rate`. The line leads for a while, and sooner or later the curve passes it, however small `rate` is, as long as it is more than 1.
+
+--- heading h7 level=2
+Holes and edges
+
+--- text t8
+Some machines refuse some numbers. Where does this one break down?
+
+--- code c5
+Plot[1/(x^2 - 4), {x, -6, 6}, PlotRange -> {-3, 3}]
+
+--- code c6
+FunctionDomain[1/(x^2 - 4), x]
+
+--- heading h8 level=2
+Curves that are no function
+
+--- text t9
+A function has one height for every $x$. A circle has two, so it needs another way to be drawn. Here a point moves, and $t$ is the time:
+
+--- code c7
+Manipulate[ParametricPlot[{Sin[a t], Sin[b t]}, {t, 0, 2 Pi}], {{a, 3}, 1, 9, 1}, {{b, 4}, 1, 9, 1}]
+
+--- code c8
+Manipulate[PolarPlot[Cos[k t], {t, 0, 2 Pi}], {{k, 5}, 1, 9, 1}]
+
+--- text t10
+Count the leaves of the flower for `k` = 2, 3, 4, 5. There is a rule in it. Do you see it?
+
+--- heading h9 level=2
+Into the third dimension
+
+--- code c9
+Manipulate[Plot3D[Sin[a x] Cos[y], {x, -3, 3}, {y, -3, 3}], {{a, 1}, 0, 3, 0.1}]
+
+--- text t11
+Turn the hills with your finger or the mouse.
+
+--- heading h10 level=2
+Your turn
+
+--- text t12
+Find the parabola $y = p x^2 + q$ that goes through the two marked points. Move the sliders until the check says so.
+
+--- slider s7 solution="p = -2 from -3 to 3 step 0.5"
+p = 1 from -3 to 3 step 0.5
+
+--- slider s8 solution="q = 3 from -5 to 5 step 0.5"
+q = 0 from -5 to 5 step 0.5
+
+--- code c10
+Show[Plot[p x^2 + q, {x, -4, 4}, PlotRange -> {-6, 6}], ListPlot[{{0, 3}, {2, -5}}]]
+
+--- code c11
+check[p, q]
+
+--- heading h11 level=3 closed=yes
+The answer
+
+--- text t13
+At $x = 0$ only $q$ is left, so $q = 3$. Then $4 p + 3 = -5$ gives $p = -2$. And the flower: with an odd `k` it has `k` leaves, with an even one twice as many.
+
+--- code c12
+Solve[{4 u + v == -5, v == 3}, {u, v}]
+
+--- code c13
+check[a_, b_] := If[b == 3 && 4 a + b == -5, "Right: it goes through both points", If[b == 3, "One point is on the curve, the other is not yet", "Not yet. Begin with the point on the axis in the middle"]]

@@ -1,0 +1,132 @@
+quod notebook 1
+title: Dates and time zones
+mode: reactive
+
+--- heading h1 level=1
+Dates and time zones
+
+--- text t1
+How many days until the summer? When can three friends on three continents talk? The calendar is full of small traps, and Quod knows them.
+
+--- heading h2 level=2
+Counting days
+
+--- ask a1
+how many days from 24 december 2026 to 1 june 2027
+
+--- ask a2
+90 days after 24 december 2026
+
+--- ask a3
+working days between 1 march 2027 and 31 march 2027
+
+--- text t2
+Questions such as "days until 1 june" use the day on your own clock, and the answer says which day it took.
+
+--- ask a4
+days until 1 june 2030
+
+--- heading h3 level=2
+Which day was it?
+
+--- ask a5
+what day of the week was 20 july 1969
+
+--- text t3
+That was the day of the first walk on the Moon.
+
+--- slider s1
+y = 2027 from 1990 to 2060 step 1
+
+--- code c1
+DayName[DateObject[{y, 12, 25}]]
+
+--- code c2
+LeapYearQ[y]
+
+--- text t4
+Let the slider run and watch the day of Christmas move. It goes on by one day each year, and by two after a leap day.
+
+--- ask a6
+calendar for july 2027
+
+--- heading h4 level=2
+Months are not all the same
+
+--- ask a7
+31 january 2027 plus 1 month
+
+--- text t5
+There is no 31 February. Quod says what it did instead of hiding it.
+
+--- heading h5 level=2
+Around the world
+
+--- ask a8
+9 am in New York in Tokyo on 4 january 2027
+
+--- ask a9
+draw the day in London, New York and Tokyo on 4 january 2027
+
+--- text t6
+Green is the time when everybody is awake. The gap is small, and in summer it moves, because not every country changes its clocks:
+
+--- ask a10
+when do the clocks change in New York in 2027
+
+--- ask a11
+when do the clocks change in Berlin in 2027
+
+--- ask a12
+when do the clocks change in Tokyo in 2027
+
+--- heading h6 level=2
+Light and dark
+
+--- ask a13
+plot day length in Oslo
+
+--- ask a14
+sunrise in Quito on 21 june 2027
+
+--- text t7
+Try your own town. Near the equator the day is always about twelve hours long. In Oslo it goes from six to nineteen.
+
+--- ask a15
+moon phase on 24 december 2026
+
+--- heading h7 level=2
+Other calendars
+
+--- ask a16
+24 december 2026 in the hebrew calendar
+
+--- ask a17
+chinese new year 2027
+
+--- ask a18
+easter 2027
+
+--- heading h8 level=2
+Your turn
+
+--- text t8
+Somebody was born on 29 February 2008. How many real birthdays, on a 29 February, has this person had by the end of 2030, not counting the day of birth? Put your number in place of the 0.
+
+--- code c3 solution="birthdays = 5"
+birthdays = 0
+
+--- code c4
+check[birthdays]
+
+--- heading h9 level=3 closed=yes
+The answer
+
+--- code c5
+Select[Range[2009, 2030], LeapYearQ]
+
+--- code c6
+check[0] = "Waiting for your answer"
+
+--- code c7
+check[n_] := Which[n == 5, "Right", n == 22, "That is how many years went by", n == 6, "One of them is the day of birth", True, "Not yet: which years after 2008 had a 29 February?"]

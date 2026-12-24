@@ -1,0 +1,137 @@
+quod notebook 1
+title: What the marks mean
+mode: reactive
+
+--- heading h1 level=1
+What the marks mean
+
+--- text t1
+Every answer carries a small mark that says how far it was checked. Five minutes with this page and you know when to trust an answer and when to look twice.
+
+--- heading h2 level=2
+Proved
+
+--- code c1
+Integrate[x Cos[x], x]
+
+--- text t2
+**Proved** means that a second program inside Quod, the checker, reached the same result on a way of its own. Here it took the answer, worked out how fast it grows, and got $x \cos(x)$ back. The two programs share only their most basic parts.
+
+--- code c2
+Solve[x^2 - 5 x + 6 == 0, x]
+
+--- text t3
+For an equation the proof covers two things: each solution fits, and none is missing.
+
+--- heading h3 level=2
+Exact
+
+--- code c3
+Sort[{Sqrt[2], 7/5, 3/2}]
+
+--- text t4
+**Exact** means: worked out by rules that always hold, with nothing rounded, but nobody checked it a second time.
+
+--- heading h4 level=2
+Certified
+
+--- code c4
+N[Gamma[1/3], 30]
+
+--- text t5
+**Certified** means that Quod caught the true value between two bounds that lie so close together that every digit shown is right. You need not know the function `Gamma` for that. It has endless digits, and nobody can write them all, but these thirty are sure.
+
+--- heading h5 level=2
+Checked
+
+--- code c5
+Solve[Cos[x] == x, x]
+
+--- text t6
+**Checked** is weaker. Quod found a number, put it back into the equation, and the two sides agreed. It also says that there *may* be other solutions. A check is a good sign and not a proof.
+
+--- text t7
+Formulas from everyday life have this mark too, for another reason: the sentence beside it says that no person has read over the formula yet.
+
+--- ask a1
+stopping distance at 50 km/h
+
+--- heading h6 level=2
+Sourced
+
+--- ask a2
+population of France
+
+--- text t8
+Nobody can work out how many people live in France. **Sourced** means: this stands in the table that is named below the answer. If two tables disagree, Quod says so.
+
+--- heading h7 level=2
+No answer is better than a wrong one
+
+--- text t9
+Can this be solved? Find a number that is one more than itself.
+
+--- code c6
+Solve[x == x + 1, x]
+
+--- text t10
+The empty list `{}` is a real answer: there is no such number, and that is proved. But some questions have no meaning at all, and those are refused:
+
+--- code c7 refused=yes
+Quantity[3, "m"] + Quantity[2, "kg"]
+
+--- text t11
+And some have no value:
+
+--- code c8
+1/0
+
+--- text t12
+Here the mark says **unverified**: nothing confirms it. Treat an answer with this mark like something that a stranger told you.
+
+--- heading h8 level=2
+The small print: valid when
+
+--- code c9
+Simplify[(x^2 - 1)/(x - 1)]
+
+--- text t13
+The answer is $x + 1$, but look for the line that begins with *valid when*. At $x = 1$ the question divides by zero and the answer does not. A calculator would keep quiet about that.
+
+--- heading h9 level=2
+Catch a mistake
+
+--- text t14
+Paste somebody's working, one step on each line, and Quod finds the first line that does not follow.
+
+--- ask a3
+2x + 3 = 11
+2x = 8
+x = 5
+
+--- heading h10 level=2
+Your turn
+
+--- text t15
+Change the last line above so that the whole working holds. Then decide: which mark does `N[Sqrt[2], 20]` get? Write it between the quotes.
+
+--- code c10 solution="mark = \"proved\""
+mark = ""
+
+--- code c11
+check[mark]
+
+--- heading h11 level=3 closed=yes
+The answer
+
+--- text t16
+Because Quod works with bounds and the checker agrees with every digit, it gets the strongest mark.
+
+--- code c12
+N[Sqrt[2], 20]
+
+--- code c13
+check[""] = "Waiting for your answer"
+
+--- code c14
+check[w_] := If[ToLowerCase[w] == "proved", "Right", "Not that one. Run N[Sqrt[2], 20] in a new line and look"]

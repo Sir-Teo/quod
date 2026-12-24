@@ -1,0 +1,132 @@
+quod notebook 1
+title: Asking in plain words
+mode: reactive
+
+--- heading h1 level=1
+Asking in plain words
+
+--- text t1
+You can type a question as you would say it. This page shows what works, how to see what was understood, and what to do when it was not.
+
+--- heading h2 level=2
+Numbers and shopping
+
+--- ask a1
+15% of 80
+
+--- ask a2
+20% off 79.90
+
+--- ask a3
+is 6 for 2.50 cheaper than 10 for 4
+
+--- ask a4
+tip 15% on 48.50 split between 3
+
+--- text t2
+Change a number in a question and run it again with **Shift+Enter**. The working under the answer changes with it.
+
+--- heading h3 level=2
+Shapes you can pull
+
+--- ask a5
+triangle with sides 5, 6 and 7
+
+--- text t3
+Take the round corner in the picture and pull it. The question above follows the picture, not only the other way round.
+
+--- heading h4 level=2
+Dates, places, things
+
+--- ask a6
+how old is someone born on 3 may 2010
+
+--- ask a7
+distance from Paris to Tokyo
+
+--- ask a8
+how much protein is in 200 g lentils
+
+--- ask a9
+longest day in Oslo in 2027
+
+--- text t4
+Answers like these come from tables, and the page names the table: look for **Source** under the answer.
+
+--- heading h5 level=2
+Look at how it was read
+
+--- text t5
+Below every answer stands *Read as*. Have a look at it, because words can mean two things. Which Mercury is this?
+
+--- ask a10
+mercury
+
+--- text t6
+Quod chose the planet and says so, and it names the question for the other one:
+
+--- ask a11
+element mercury
+
+--- text t7
+With numbers, brackets settle what belongs together. Compare these two:
+
+--- ask a12
+5 + 3 / 2
+
+--- ask a13
+(5 + 3) / 2
+
+--- text t8
+Small mistakes in spelling are mended, and the answer says what was changed:
+
+--- ask a14
+squre root of 144
+
+--- heading h6 level=2
+When there is no answer
+
+--- text t9
+Quod does not guess. It says what it cannot do, and that is an answer as well:
+
+--- ask a15 refused=yes
+will it rain tomorrow in Berlin
+
+--- ask a16 refused=yes
+what is the meaning of life
+
+--- text t10
+If a question fails, try these three things. Shorten it: "area circle radius 5" is enough. Put one question on each line. Or use the name of a function, which leaves nothing to guess: `Solve[x^2 == 2, x]`.
+
+--- heading h7 level=2
+Your turn
+
+--- text t11
+On which day of the week will you be 100 years old? Put your birthday into this question, then add the 100 years:
+
+--- ask a17
+what day of the week is 3 may 2110
+
+--- text t12
+And this one has a check: how many seconds does a week have? Ask in the first line, then write the number in place of the 0.
+
+--- ask a18
+1 minute in seconds
+
+--- code c1 solution="answer = 604800"
+answer = 0
+
+--- code c2
+check[answer]
+
+--- heading h8 level=3 closed=yes
+The answer
+
+--- ask a19
+1 week in seconds
+
+--- code c3
+check[0] = "Waiting for your answer"
+
+--- code c4
+check[n_] := Which[n == 604800, "Right", n == 86400, "That is one day", n == 10080, "Those are the minutes of a week", True, "Not yet: 7 days, 24 hours, 60 minutes, 60 seconds"]

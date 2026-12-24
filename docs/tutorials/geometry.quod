@@ -1,0 +1,126 @@
+quod notebook 1
+title: Geometry you can pull
+mode: reactive
+
+--- heading h1 level=1
+Geometry you can pull
+
+--- text t1
+Every figure on this page can be grabbed. Pull a round point and all the numbers follow.
+
+--- heading h2 level=2
+Three sides make a triangle
+
+--- ask a1
+triangle with sides 5, 6 and 7
+
+--- text t2
+Pull the corner. The three angles change all the time, and yet they always add up to 180 degrees. Can you make a right angle?
+
+--- ask a2
+is 6, 8, 10 a right triangle
+
+--- ask a3
+hypotenuse of 3 and 4
+
+--- heading h3 level=2
+Sides and angles, in any mixture
+
+--- text t3
+Three pieces are enough, as long as one of them is a side:
+
+--- ask a4
+triangle with side 5 and angles 40 and 60
+
+--- code c1
+Manipulate[TrianglePlot[a, 4, 5], {{a, 3}, 1.5, 8.5, 0.5}]
+
+--- text t4
+The slider changes one side while 4 and 5 stay as they are. Towards the ends the triangle becomes flatter and flatter. What happens at 1, and at 9?
+
+--- code c2 refused=yes
+TrianglePlot[1, 2, 4]
+
+--- text t5
+Two short sides that together are no longer than the third cannot meet.
+
+--- heading h4 level=2
+The circle
+
+--- ask a5
+circle with radius 4
+
+--- slider s1
+sides = 6 from 3 to 40 step 1
+
+--- code c3
+ring[n_] := Line[Table[{Cos[2 Pi k/n], Sin[2 Pi k/n]}, {k, 0, n}]]
+
+--- code c4
+Graphics[{ring[200], Red, ring[sides]}]
+
+--- code c5
+N[sides Sin[Pi/sides]]
+
+--- text t6
+The outer circle is cheating: it is a figure with 200 sides. A figure with many sides is almost a circle. The number is its way round divided by its width. For a hexagon that is 3. Pull the slider and watch it creep up to $\pi$.
+
+--- heading h5 level=2
+Stars
+
+--- code c6
+Manipulate[StarPolygon[n, k], {{n, 7}, 5, 15, 1}, {{k, 3}, 2, 7, 1}]
+
+--- text t7
+Go round $n$ points and join every $k$-th one. Sometimes the star is drawn in one line, and sometimes it falls into pieces. Which numbers do that? (If `k` is too large for `n`, Quod says so.)
+
+--- heading h6 level=2
+Solids
+
+--- ask a6
+cylinder with radius 3 and height 5
+
+--- ask a7
+draw a cone
+
+--- ask a8
+net of a cube
+
+--- heading h7 level=2
+Moving things on paper
+
+--- ask a9
+rotate the triangle (0,0), (2,0), (1,1) by 90 degrees
+
+--- ask a10
+reflect (3, 2) in the line y = x
+
+--- heading h8 level=2
+Your turn
+
+--- text t8
+A ladder 5 m long leans against a wall. Its foot stands 1.4 m from the wall. How high does it reach? Put your answer, in metres, in place of the 0.
+
+--- code c7 solution="height = 4.8"
+height = 0
+
+--- code c8
+check[height]
+
+--- heading h9 level=3 closed=yes
+The answer
+
+--- text t9
+The wall, the ground and the ladder make a right triangle, so Pythagoras helps: $1.4^2 + h^2 = 5^2$.
+
+--- ask a11
+a ladder 5 m long leans against a wall, its foot is 1.4 m from the wall. how high does it reach
+
+--- code c9
+check[0] = "Waiting for your answer"
+
+--- code c10
+check[h_] := If[Abs[h - 4.8] < 0.05, "Right", If[h > 5, "A ladder of 5 m cannot reach that high", "Not yet: 1.4^2 + h^2 has to be 25, and yours gives " <> ToString[N[1.4^2 + h^2]]]]
+
+--- text t10
+The stars fall into pieces when $n$ and $k$ can both be divided by the same number.

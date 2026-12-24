@@ -1,0 +1,120 @@
+quod notebook 1
+title: From a table to a chart
+mode: reactive
+
+--- heading h1 level=1
+From a table to a chart
+
+--- text t1
+Copy a few rows out of a spreadsheet, paste them into a question, and you have a table with a chart. Then the questions begin.
+
+--- heading h2 level=2
+Paste it
+
+--- text t2
+A question may have several lines. This is the rain in a town, in millimetres, with the days on which it rained:
+
+--- ask a1
+month,rain,days
+Jan,42,10
+Feb,33,8
+Mar,41,8
+Apr,37,8
+May,54,9
+Jun,69,10
+Jul,56,8
+Aug,58,8
+Sep,45,8
+Oct,37,7
+Nov,44,9
+Dec,55,10
+
+--- text t3
+Quod looked at each column and decided what it is, text or numbers. If it guessed wrong you see it in the second table. Change a number above, run the cell, and the chart follows.
+
+--- heading h3 level=2
+Give the table a name
+
+--- text t4
+To go on calculating, write the columns as lists. A name with an arrow stands before each:
+
+--- code c1
+weather = Tabular[{"month" -> {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"}, "rain" -> {42, 33, 41, 37, 54, 69, 56, 58, 45, 37, 44, 55}, "days" -> {10, 8, 8, 8, 9, 10, 8, 8, 8, 7, 9, 10}}]
+
+--- heading h4 level=2
+Ask it something
+
+--- code c2
+rain = TableColumn[weather, "rain"]
+
+--- code c3
+Total[rain]
+
+--- code c4
+N[Mean[rain]]
+
+--- code c5
+TabularSort[weather, "rain"]
+
+--- code c6
+TabularSummary[weather]
+
+--- heading h5 level=2
+Three charts of the same thing
+
+--- code c7
+Chart[weather, {"x" -> "month", "y" -> "rain"}, {"bars"}, {"title" -> "Rain in mm"}]
+
+--- code c8
+Chart[weather, {"x" -> "month", "y" -> "rain"}, {"line", "points"}, {"title" -> "Rain in mm"}]
+
+--- code c9
+Chart[weather, {"x" -> "days", "y" -> "rain"}, {"points"}, {"title" -> "More rainy days, more rain?"}]
+
+--- text t5
+Bars are for comparing, a line for following something through time, and points for finding out whether two things go together.
+
+--- heading h6 level=2
+A month against the average
+
+--- slider s1
+line = 45 from 30 to 70 step 1
+
+--- code c10
+Length[Select[TableColumn[weather, "rain"], # > line &]]
+
+--- code c11
+BarChart[Map[# - line &, TableColumn[weather, "rain"]]]
+
+--- text t6
+The number says how many months had more rain than the line. Pull it until six months lie above and six below. That place is called the median:
+
+--- code c12
+Median[TableColumn[weather, "rain"]]
+
+--- heading h7 level=2
+Your turn
+
+--- text t7
+How much rain fell on an average rainy day of the year? Use the two columns and put the number, in millimetres, in place of the 0.
+
+--- code c13 solution="perDay = 5.54"
+perDay = 0
+
+--- code c14
+check[perDay]
+
+--- heading h8 level=3 closed=yes
+The answer
+
+--- text t8
+All the rain, divided by all the rainy days:
+
+--- code c15
+N[Total[TableColumn[weather, "rain"]]/Total[TableColumn[weather, "days"]]]
+
+--- code c16
+check[0] = "Waiting for your answer"
+
+--- code c17
+check[r_] := Which[Abs[r - 571/103] < 0.05, "Right", Abs[r - 571/12] < 0.1, "That is the average month", Abs[r - 571/365] < 0.05, "That is the average day, with the dry ones", True, "Not yet: divide the whole rain by the number of rainy days"]
