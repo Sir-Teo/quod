@@ -10,13 +10,27 @@ function more() {
   if (!rest) throw new Missing('wait');
   try { new WebAssembly.Instance(rest, { core: wasm }); } catch { throw new Missing('Quod was renewed on the server since this page was opened. Reload the page.'); }
 }
+// A table that few questions need lies beside the engine as a pack and is fetched when a question reads it. The worker waits
+// for it on the spot, so that nothing has to be asked again. Its name has a number made of the content: it never belongs to
+// another engine, and a copy that is kept is always the right one (sw.js).
+function pack(at, n) {
+  const name = dec.decode(new Uint8Array(wasm.memory.buffer, at, n)), r = new XMLHttpRequest();
+  r.open('GET', `packs/${name}.pack`, false);
+  r.responseType = 'arraybuffer';
+  try { r.send(); } catch { /* no connection */ }
+  if (r.status === 404) throw new Missing('Quod was renewed on the server since this page was opened. Reload the page.');
+  if (r.status !== 200) throw new Missing('This question needs a table that is not on this device yet. Ask again when there is a connection.');
+  input(new Uint8Array(r.response));
+}
 // WebAssembly has no clock of its own. With this one the engine stops by itself after ten seconds and says so.
-const HOST = { env: { quod_now: () => performance.now() / 1000, quod_load: more } };
+const HOST = { env: { quod_now: () => performance.now() / 1000, quod_load: more, quod_pack: pack } };
 const enc = new TextEncoder(), dec = new TextDecoder();
-function call(name, text, arg) {
-  const b = enc.encode(text);
+function input(b) {
   const p = wasm.quod_input(b.length);
   new Uint8Array(wasm.memory.buffer, p, b.length).set(b);
+}
+function call(name, text, arg) {
+  input(enc.encode(text));
   const r = wasm[name](arg);
   const n = new DataView(wasm.memory.buffer).getUint32(r, true);
   return JSON.parse(dec.decode(new Uint8Array(wasm.memory.buffer, r + 4, n)));
@@ -54,6 +68,14 @@ const KINDS = {
   /** A handle of a drawing was dragged to a place in its markup. */
   pull({ id, source, handle, at, draft }) {
     postMessage({ id, ...call('quod_pull', `${handle} ${at.join(' ')}${draft ? ' draft' : ''}\n${source}`) });
+  },
+  /** A file that somebody chose, for calculations to read: `lend(name, bytes)`; without bytes it is taken back. */
+  lend({ name, bytes }) {
+    const n = enc.encode(bytes ? `${name}\n` : name), b = new Uint8Array(n.length + (bytes ? bytes.length : 0));
+    b.set(n);
+    if (bytes) b.set(bytes, n.length);
+    input(b);
+    wasm.quod_lend();
   },
   /** A picture drawn again, for another window or as SVG. */
   plot({ id, source, box, svg }) {

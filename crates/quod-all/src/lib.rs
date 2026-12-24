@@ -18,12 +18,9 @@ const INDEX: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/index"));
 pub fn functions() -> std::sync::Arc<quod_kernel::Registry> {
     shared().registry.clone()
 }
-/// What this program lends the areas: no packs, and the drawing of charts and graphs.
+/// What this program lends the areas: the drawing of charts and graphs.
 struct Here;
 impl quod_host::World for Here {
-    fn pack(&self, name: &str) -> Result<std::sync::Arc<[u8]>, String> {
-        quod_host::Nowhere.pack(name)
-    }
     fn svg(&self, e: &quod_expr::Expr) -> Result<String, String> {
         quod_ask::svg(e)
     }

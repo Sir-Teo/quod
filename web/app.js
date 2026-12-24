@@ -28,6 +28,7 @@ const ask = (text, q, props) => el('a', { href: link(q), ...props }, text);
 // ---------- the engine ----------
 const engine = {
   module: null, rest: null, coming: null, worker: null, seq: 0, open: new Map(),
+  files: new Map(), // what calculations may read, by name
   async load(tell) {
     const r = await fetch('core.wasm');
     if (!r.ok) throw new Error(r.status === 404 ? 'The engine is missing. Run scripts/build-web.sh.' : `The server answered ${r.status}.`);
@@ -69,6 +70,12 @@ const engine = {
     };
     this.worker.onerror = e => { e.preventDefault(); this.stop({ crash: e.message || 'the worker did not start' }); };
     this.worker.postMessage({ wasm: this.module, rest: this.rest });
+    for (const [name, bytes] of this.files) this.worker.postMessage({ kind: 'lend', name, bytes });
+  },
+  /** Let calculations read a file; without bytes, no longer. A new worker gets it as well. */
+  lend(name, bytes) {
+    if (bytes) this.files.set(name, bytes); else this.files.delete(name);
+    this.worker?.postMessage({ kind: 'lend', name, bytes });
   },
   /** Send a request; `hear` gets every reply until it returns true. */
   send(msg, hear) {
@@ -92,6 +99,7 @@ const who = () => ({ today: day(), locale: navigator.language || '' });
 
 // ---------- the box ----------
 const q = $('#q'), go = $('#go'), page = $('#page'), start = $('#start'), reading = $('#reading'), note = $('#note');
+const tell = text => { note.textContent = text; note.hidden = !text; };
 const grow = () => { q.style.height = 'auto'; q.style.height = `${q.scrollHeight + 2}px`; };
 let typing = 0, peeking = false;
 q.addEventListener('input', () => { grow(); button(); clearTimeout(typing); typing = setTimeout(peek, 70); });
@@ -328,6 +336,43 @@ function earlier() {
 }
 $('#forget').onclick = () => { keep.set('quod.asked', '[]'); earlier(); q.focus(); };
 
+// ---------- files ----------
+// A file that somebody chooses, drops or pastes here can be read by the calculations of this page, that one and no other.
+// It stays in the memory of this page and is gone when the page is closed.
+const MOST = 1 << 26;
+const kilo = n => n < 1000 ? `${n} bytes` : n < 1e6 ? `${(n / 1e3).toFixed(0)} kB` : `${(n / 1e6).toFixed(1)} MB`;
+async function lend(list) {
+  let last = null;
+  for (const f of list) {
+    if (f.size > MOST) { tell(`${f.name} has ${kilo(f.size)}, and this page takes files up to ${kilo(MOST)}.`); continue; }
+    // A name is one word of the question that follows
+    const name = f.name.replace(/[\/\\\s"]+/g, '_') || 'file';
+    engine.lend(name, new Uint8Array(await f.arrayBuffer()));
+    last = name;
+  }
+  if (!last) return;
+  tell('');
+  seen.clear();
+  showFiles();
+  const text = `open ${last}`;
+  onward = true;
+  if (location.hash === link(text)) route(); else location.hash = link(text);
+}
+function showFiles() {
+  $('#files').hidden = !engine.files.size;
+  $('#files ul').replaceChildren(...[...engine.files].map(([n, b]) => {
+    const away = el('button', { type: 'button', title: `Take ${n} back`, onclick: () => { engine.lend(n); seen.clear(); showFiles(); q.focus(); } }, 'Take back');
+    away.setAttribute('aria-label', `Take ${n} back`);
+    return el('li', {}, ask(n, `open ${n}`), ` ${kilo(b.length)} `, away);
+  }));
+}
+$('#open').onclick = () => $('#file').click();
+$('#file').onchange = async e => { const l = [...e.target.files]; e.target.value = ''; await lend(l); };
+addEventListener('dragover', e => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); });
+addEventListener('drop', e => { if (e.dataTransfer.files.length) { e.preventDefault(); lend([...e.dataTransfer.files]); } });
+// Cells copied from a spreadsheet come as a text and as a picture of it: there the text is meant
+addEventListener('paste', e => { const d = e.clipboardData; if (d.files.length && !d.types.includes('text/plain')) { e.preventDefault(); lend([...d.files]); } });
+
 // ---------- names that were given to values ----------
 // rent = 900 on one page can be used in the next question. A letter alone is not kept: x is x again.
 const names = () => { try { return new Map(JSON.parse(keep.get('quod.names')) || []); } catch { return new Map(); } };
@@ -361,7 +406,6 @@ history.scrollRestoration = 'manual';
 earlier();
 route();
 if (!now && !matchMedia('(hover: none)').matches) q.focus();
-const tell = text => { note.textContent = text; note.hidden = !text; };
 (async () => {
   const t0 = performance.now(), mb = n => (n / 1e6).toFixed(1);
   try {

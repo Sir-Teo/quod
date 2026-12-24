@@ -121,9 +121,12 @@ fn go() -> Result<(), String> {
             let w = Path::new(&web);
             let module = |f: &str| read(&w.join(f)).map(|b| pack::squeeze(&b));
             let (core, engine, rest) = (module("notebook.wasm")?, module("core.wasm")?, module("rest.wasm")?);
+            // Which of the tables the notebook will want nobody knows here, so all of them go along
+            let mut packs = std::fs::read_dir(w.join("packs")).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "pack")).map(|p| Ok(format!("{} {}", p.file_stem().unwrap_or_default().to_string_lossy(), pack::squeeze(&read(&p)?)))).collect::<Result<Vec<_>, String>>()?;
+            packs.sort();
             let all = |v: &[&str]| v.iter().map(|f| text(&w.join(f))).collect::<Result<Vec<_>, _>>().map(|v| v.join("\n"));
             let (shell, style, app) = (text(&w.join("notebook.html"))?, all(&pack::STYLES)?, all(&pack::SCRIPTS)?);
-            pack::single_file(&n, &pack::Parts { shell: &shell, style: &style, app: &app, core: &core, engine: &engine, rest: &rest })?
+            pack::single_file(&n, &pack::Parts { shell: &shell, style: &style, app: &app, core: &core, engine: &engine, rest: &rest, packs: &packs.join("\n") })?
         }
         c => return Err(format!("Unknown command {c}\n\n{HELP}")),
     };

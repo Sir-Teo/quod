@@ -162,7 +162,7 @@ pub struct How {
     pub file: bool,
     pub steps: bool,
     pub timing: bool,
-    /// Places outside of the present folder that were opened with the call.
+    /// Places that were opened with the call.
     pub read: Vec<String>,
     pub write: Vec<String>,
     pub cx: Context,

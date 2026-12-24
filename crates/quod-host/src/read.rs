@@ -140,7 +140,11 @@ fn tokens(t: &str) -> Vec<(String, usize, usize)> {
                 let cut = if cut.ends_with(|c: char| c.is_ascii_digit() || c == ')') && w[cut.len()..].starts_with('!') { &w[..cut.len() + 1] } else { cut };
                 // Dots and dashes alone are Morse
                 let cut = if cut.ends_with('.') && !(cut.len() > 1 && cut.chars().all(|c| matches!(c, '.' | '-'))) { &cut[..cut.len() - 1] } else { cut };
-                if !cut.is_empty() {
+                // "2dp" and "3sf" are a number and a word
+                let short = ["dp", "sf"].iter().filter_map(|s| cut.strip_suffix(s)).find(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()));
+                if let Some(n) = short {
+                    v.extend([(n.to_string(), f, f + n.len()), (cut[n.len()..].to_string(), f + n.len(), f + cut.len())]);
+                } else if !cut.is_empty() {
                     v.push((fold(cut), f, f + cut.len()));
                 }
                 w[cut.len()..].char_indices().filter(|c| c.1 == ',').for_each(|(j, _)| v.push((",".into(), f + cut.len() + j, f + cut.len() + j + 1)));
@@ -579,6 +583,10 @@ impl Reader {
             let k = if h == "SolveFor" { self.table.form(a.first()?.as_str()?).map(|f| f.name)? } else { h };
             self.table.named(k).find(|k| !matches!(self.table.at(*k).does, Does::Known) && self.table.at(*k).area != quod_area::BASICS.name)
         };
+        // "Compress and Uncompress: ..." is a sentence with a call in it
+        if e.any(&mut |t| ["and", "or", "of", "the", "is"].iter().any(|w| t.is_sym(w))) {
+            return None;
+        }
         // A layout is a call of its own name, and no form
         let layout = || self.table.kind(e.head_name()?).ok().filter(|k| self.table.kinds[*k].def.boxes.is_some()).map(|k| (None, k));
         let mut found = own(&e).map(|k| (Some(k), self.table.at(k).gives)).or_else(layout).or_else(|| self.table.misused(&e).and(self.table.kind("Any").ok()).map(|k| (None, k)));
@@ -661,6 +669,10 @@ impl Reader {
                 let own = || t.tok[i].0 == "," && !t.tok[i - 1].0.ends_with(['}', ']', ')']) && matches!(p.parts[k - 1], Part::Hole(h) if list(h));
                 for a in alts.iter().filter(|a| i + a.len() <= j && (k == 0 || !own()) && a.iter().enumerate().all(|(d, w)| t.ids[i + d] == Some(*w))) {
                     self.fit(t, p, k + 1, i + a.len(), j, depth, args, words | bits(i, i + a.len()), out);
+                }
+                // "in 24 bit colour, how many bytes": between two pieces of the wording a comma is only a breath
+                if t.tok[i].0 == "," && k > 0 && matches!(p.parts[k - 1], Part::Lit(_)) && t.tok[i - 1].0 != "," {
+                    self.fit(t, p, k, i + 1, j, depth, args, words, out);
                 }
             }
             Part::Hole(h) => {
@@ -754,7 +766,7 @@ impl Reader {
         let mut v: Vec<Reading> = self.values(t, i, j).into_iter().filter(|r| is(r.gives) || kinds[kind].name == "Any").collect();
         for k in (0..kinds.len()).filter(|k| is(*k)) {
             let unit = kinds[kind].def.unit;
-            if let Some(e) = self.typed(k, t.slice(i, j)).or_else(|| if unit.is_empty() || k != kind { None } else { unit::read_as(t.slice(i, j), unit) }).filter(|e| self.table.fit(e, kind) == Fit::Yes || kinds[kind].name == "Formula") {
+            if let Some(e) = self.whole(t, k, i, j).or_else(|| self.typed(k, t.slice(i, j))).or_else(|| if unit.is_empty() || k != kind { None } else { unit::read_as(t.slice(i, j), unit) }).filter(|e| self.table.fit(e, kind) == Fit::Yes || kinds[kind].name == "Formula") {
                 if !v.iter().any(|r| r.expr == e) {
                     v.push(Reading::value(k, e, 0));
                 }
@@ -767,6 +779,14 @@ impl Reader {
     }
     fn typed(&self, kind: usize, text: &str) -> Option<Expr> {
         self.table.kinds[kind].def.read?(text)
+    }
+    /// `base64 of Hello, World!`: a kind that takes every text as it stands takes the sign at its end as well. A question
+    /// mark stays with the question.
+    fn whole(&self, t: &Text, kind: usize, i: usize, j: usize) -> Option<Expr> {
+        let end = t.tok[j - 1].2;
+        let n = t.raw[end..].len() - t.raw[end..].trim_start_matches('!').len();
+        let text = &t.raw[t.tok[i].1..end + n];
+        (n > 0).then(|| self.typed(kind, text)).flatten().filter(|e| e.as_str() == Some(text))
     }
     /// Rows of tables with this name.
     fn values(&self, t: &Text, i: usize, j: usize) -> Vec<Reading> {
@@ -1073,8 +1093,7 @@ impl Reader {
     /// The questions that show what the entries answer, without those that wait for a reader or for their code.
     pub fn examples(&self) -> impl Iterator<Item = &'static str> + '_ {
         let off: HashSet<*const quod_area::Entry> = self.table.waiting().map(|f| f.entry as *const _).collect();
-        let shown = |e: &'static quod_area::Entry| e.examples.iter().find(|q| !q.0.contains('[') && !q.1.starts_with("refused")).map(|q| q.0);
-        self.table.areas.iter().flat_map(|a| a.entries).filter(move |e| !matches!(e.body, Body::Planned) && !off.contains(&(*e as *const _))).filter_map(shown)
+        self.table.areas.iter().flat_map(|a| a.entries).filter(move |e| !matches!(e.body, Body::Planned) && !off.contains(&(*e as *const _))).map(|e| e.shown).filter(|q| !q.is_empty())
     }
 }
 impl<'a> Text<'a> {

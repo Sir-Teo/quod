@@ -17,6 +17,7 @@ const PHRASES: &[(&str, &str, bool)] = &[
     ("percent urban", "urban", true),
     ("population", "population", true),
     ("number of people", "population", true),
+    ("pop", "population", false),
     ("inhabitants", "population", true),
     ("gdp per capita ppp", "gdppcppp", true),
     ("gdp ppp per capita", "gdppcppp", true),
@@ -35,6 +36,8 @@ const PHRASES: &[(&str, &str, bool)] = &[
     ("gdp growth", "growth", true),
     ("economic growth", "growth", true),
     ("nominal gdp", "gdp", true),
+    ("national gdp", "gdp", true),
+    ("national income per capita", "gni", true),
     ("gross domestic product", "gdp", true),
     ("gdp", "gdp", true),
     ("gni per capita", "gni", true),
@@ -1112,17 +1115,18 @@ fn distance(w: &Words) -> Option<Option<Result<FactAnswer, String>>> {
         });
     }
     let t = w.text();
-    let start = if let Some((_, b)) = w.find("distance") {
-        b
+    // "munich hamburg distance" has the word behind the places
+    let (start, end) = if let Some((a, b)) = w.find("distance") {
+        if a > 0 && b == w.w.len() { (0, a) } else { (b, w.w.len()) }
     } else if t.starts_with("how far is ") || t.starts_with("how far away is ") {
-        w.find("is")?.1
+        (w.find("is")?.1, w.w.len())
     } else {
         return None;
     };
     if t.contains("distance between points") {
         return Some(None);
     }
-    let rest: Vec<usize> = (start..w.w.len()).collect();
+    let rest: Vec<usize> = (start..end).collect();
     let mut parts: Vec<(usize, usize)> = Vec::new();
     let mut s = start;
     for &i in &rest {
@@ -1132,9 +1136,16 @@ fn distance(w: &Words) -> Option<Option<Result<FactAnswer, String>>> {
             s = i + 1;
         }
     }
-    parts.push((s, w.w.len()));
-    let parts: Vec<(usize, usize)> = parts.into_iter().map(|(a, b)| w.trim(a, b)).filter(|(a, b)| a < b).collect();
+    parts.push((s, end));
+    let mut parts: Vec<(usize, usize)> = parts.into_iter().map(|(a, b)| w.trim(a, b)).filter(|(a, b)| a < b).collect();
     let name = |p: &(usize, usize)| (w.join(p.0, p.1), clean_original(&w.original(p.0, p.1)));
+    // Two places side by side, if there is only one way to cut the words in two
+    if let [(a, b)] = parts[..] {
+        let cuts: Vec<usize> = (a + 1..b).filter(|k| [(a, *k), (*k, b)].iter().all(|p| matches!(names::city(&name(p).1), Ok(Some(_))))).collect();
+        if let [k] = cuts[..] {
+            parts = vec![(a, k), (k, b)];
+        }
+    }
     let two = match parts.as_slice() {
         [a] => (name(a), ("earth".to_string(), "Earth".to_string())),
         [a, b] => (name(a), name(b)),

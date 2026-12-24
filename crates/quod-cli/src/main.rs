@@ -1,5 +1,17 @@
 //! quod: ask one question, run a script, or start an interactive session.
 #![forbid(unsafe_code)]
+/// In place of the macros of the same name, which panic when nobody reads any more: `quod ... | head` ends quietly.
+macro_rules! print {
+    ($($x:tt)*) => {
+        if std::io::Write::write_fmt(&mut std::io::stdout(), format_args!($($x)*)).is_err() {
+            std::process::exit(0)
+        }
+    };
+}
+macro_rules! println {
+    () => { print!("\n") };
+    ($($x:tt)*) => { print!("{}\n", format_args!($($x)*)) };
+}
 mod rights;
 mod session;
 use std::io::{IsTerminal, Read};
@@ -15,10 +27,12 @@ const HELP: &str = "quod: exact mathematics with checked answers
   quod --batch             read one question per line, print one JSON answer per line
   quod --file script.wl    run a file of Wolfram-style input
 
-Files: a calculation reads and writes below the folder you are in, and a script
-reads beside itself. For other places:
-  --allow-read <folder>    and
-  --allow-write <folder>   each as often as needed; the network is always closed
+Files: a calculation reads below the folder you are in, and a script beside itself.
+It writes, renames and deletes nothing without your leave:
+  --allow-write <folder>   lets it do so there; --allow-write . is the folder you are in
+  --allow-read <folder>    opens another folder for reading
+Each as often as needed; the network is always closed. A file that is there already
+is written over only by a call that says so, with OverwriteTarget -> True.
 
 For questions about dates:
   --today 2026-12-31       the date for questions such as \"days until Christmas\";

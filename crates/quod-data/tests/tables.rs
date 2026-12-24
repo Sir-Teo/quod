@@ -46,3 +46,13 @@ fn a_recipe_makes_a_table() {
     assert!(make(&r.replace("a|b", "a|c"), &read).unwrap_err().contains('c'));
     assert!(make(&(r.to_string() + "rows\tTin\n"), &read).unwrap_err().contains("Tin"));
 }
+/// As the browser has it: the columns and the marks are there, and the rows come when somebody wants one.
+#[test]
+fn a_table_that_is_fetched() {
+    use quod_area::{pack::head, Pack};
+    let all: &'static [u8] = Vec::leak(pack(TABLE).unwrap());
+    let p: &'static Pack = Box::leak(Box::new(Pack::new("quod-data", "t.pack", 1, &all[..head(all)], Some(all))));
+    let (one, whole) = (Packed::later(p).unwrap(), Packed::new(all).unwrap());
+    assert!(one.head == whole.head && one.may_have("ex") && one.rows().unwrap() == whole.rows().unwrap());
+    assert!(head(b"another file") == 0 && Packed::new(p.head).is_err());
+}

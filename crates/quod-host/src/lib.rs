@@ -17,11 +17,8 @@ pub mod table;
 use quod_kernel::{Kernel, Registry};
 use std::sync::Arc;
 
-/// Files and packs, if the setting the program runs in allows any. A browser fetches, the command line reads a folder, a
-/// saved notebook has what it used inside.
+/// What the program around the areas lends them.
 pub trait World: Send + Sync {
-    /// The bytes, or a sentence why not.
-    fn pack(&self, name: &str) -> Result<Arc<[u8]>, String>;
     /// A chart or a graph as an SVG file. Drawings of areas need no help from here.
     fn svg(&self, _: &quod_expr::Expr) -> Result<String, String> {
         Err("There is nothing here that could draw this".into())
@@ -32,11 +29,7 @@ pub trait World: Send + Sync {
     }
 }
 pub struct Nowhere;
-impl World for Nowhere {
-    fn pack(&self, name: &str) -> Result<Arc<[u8]>, String> {
-        Err(format!("The data {name} is not in this program"))
-    }
-}
+impl World for Nowhere {}
 /// All doors of one set of areas.
 pub struct System {
     pub reader: read::Reader,

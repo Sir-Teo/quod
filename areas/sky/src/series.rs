@@ -1,5 +1,6 @@
 //! Where the planets, the Sun and the Moon are, from the short series of series.txt. It was fitted to the ephemeris DE440 of
 //! NASA/JPL by tools/fit.py for the years 1900 to 2100, and nothing is copied from another theory.
+use quod_area::{pack, Pack};
 use std::sync::LazyLock;
 
 pub const TURN: f64 = std::f64::consts::TAU;
@@ -16,9 +17,10 @@ struct Term { power: i32, by: [i8; 11], size: f64, phase: f64 }
 struct Sum { poly: Vec<f64>, terms: Vec<Term> }
 struct Table { args: Vec<[f64; 3]>, sums: Vec<[Sum; 3]> }
 
+static SERIES: Pack = pack!("series.txt");
 static TABLE: LazyLock<Table> = LazyLock::new(|| {
     let mut t = Table { args: vec![], sums: (0..10).map(|_| Default::default()).collect() };
-    for l in include_str!("series.txt").lines().filter(|l| !l.starts_with('#')) {
+    for l in SERIES.text().lines().filter(|l| !l.starts_with('#')) {
         let v: Vec<&str> = l.split(' ').collect();
         let n = |k: usize| v[k].parse::<f64>().unwrap_or(f64::NAN);
         if v[0] == "arg" {

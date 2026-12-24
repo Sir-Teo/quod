@@ -1,31 +1,31 @@
-//! Unpacks `data/facts.pack`. The writer is `scripts/facts/pack.py`; both sides do the
+//! Unpacks `data/facts.pack`, and `cities.pack` and `history.pack`, which the page fetches when a question needs them. The writer is `scripts/facts/pack.py`; both sides do the
 //! same integer steps, so any change must be made in both.
 //!
 //! Text: DEFLATE, because a table that a question needs has to be there at once. Yearly histories: differences
 //! from a trend, in front of a binary arithmetic coder (Witten, Neal, Cleary, 1987).
 
+use quod_area::{pack, Pack};
 use quod_data::flate::inflate;
 use std::collections::HashMap;
 
-static PACK: &[u8] = include_bytes!("../data/facts.pack");
+static FACTS: &[u8] = include_bytes!("../data/facts.pack");
+static CITIES: Pack = pack!("../data/cities.pack");
+static HISTORY: Pack = pack!("../data/history.pack");
 
-/// Bytes the facts add to the program.
-pub fn packed_size() -> usize {
-    PACK.len()
+/// Bytes that the facts add to what a page loads first, and to a program that has all of them.
+pub fn packed_size() -> [usize; 2] {
+    [FACTS.len(), FACTS.len() + CITIES.bytes().len() + HISTORY.bytes().len()]
 }
 
 fn u32_at(b: &[u8], i: usize) -> usize {
     u32::from_le_bytes([b[i], b[i + 1], b[i + 2], b[i + 3]]) as usize
 }
 
-fn section(k: usize) -> (&'static [u8], usize) {
-    let n = PACK[6] as usize;
-    let mut at = 7 + 8 * n;
-    for i in 0..k {
-        at += u32_at(PACK, 7 + 8 * i);
-    }
+/// A part of a file, and how long it is when it is unpacked.
+fn section(b: &'static [u8], k: usize) -> (&'static [u8], usize) {
+    let at = 7 + 8 * b[6] as usize + (0..k).map(|i| u32_at(b, 7 + 8 * i)).sum::<usize>();
     let h = 7 + 8 * k;
-    (&PACK[at..at + u32_at(PACK, h)], u32_at(PACK, h + 4))
+    (&b[at..at + u32_at(b, h)], u32_at(b, h + 4))
 }
 
 struct Decoder {
@@ -66,8 +66,9 @@ impl Decoder {
     }
 }
 
+/// The tables by number: constants, elements, substances, planets, countries, cities, and the latest figures of countries.
 pub(crate) fn text(k: usize) -> String {
-    let (b, len) = section(k);
+    let (b, len) = match k { 5 => section(CITIES.bytes(), 0), 6 => section(FACTS, 5), _ => section(FACTS, k) };
     // The file is part of the program, and a test compares it with the tables
     inflate(b, len).ok().and_then(|t| String::from_utf8(t).ok()).unwrap_or_default()
 }
@@ -113,7 +114,7 @@ pub(crate) struct Series {
 
 /// indicator code -> one entry per country, in table order
 pub(crate) fn history(countries: usize) -> HashMap<String, Vec<Option<Series>>> {
-    let mut c = Numbers { d: Decoder::new(section(7).0), m: HashMap::new() };
+    let mut c = Numbers { d: Decoder::new(section(HISTORY.bytes(), 0).0), m: HashMap::new() };
     let n = c.uint(0).0;
     let mut out = HashMap::new();
     for _ in 0..n {

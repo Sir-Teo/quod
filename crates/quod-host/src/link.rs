@@ -91,9 +91,6 @@ impl Host for Of<'_, '_> {
         *self.stop.borrow_mut() = self.cx.refuse::<()>(kind, self.said(&s)).err();
         area::Stop::raised()
     }
-    fn pack(&mut self, name: &str) -> area::R<Arc<[u8]>> {
-        self.world.pack(name).map_err(|m| self.refuse(No::Unsupported, area::Say::raw(m)))
-    }
     fn svg(&mut self, e: &Expr) -> area::R<String> {
         self.spend(1_000_000)?;
         match crate::draw::file(e, &|e| self.table.say(e)) {

@@ -1,5 +1,6 @@
 target/
 .DS_Store
 web/*.wasm
+web/packs/
 __pycache__/
 .claude/settings.local.json

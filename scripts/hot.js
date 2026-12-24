@@ -2,7 +2,7 @@
 // makes the core of the engine, the part that the Ask page loads first.
 //   node scripts/hot.js [file]          find them out; scripts/build-web.sh does so. Without a file the list goes to
 //                                       scripts/hot.txt, which serves where there is no Node
-//   node scripts/hot.js check           which of these questions need the rest of the engine
+//   node scripts/hot.js check           which of these questions need the rest of the engine, and which a table that is fetched
 // A list that is out of date costs time and never an answer: what is not in the core comes with the rest.
 'use strict';
 const fs = require('fs'), path = require('path'), { spawnSync } = require('child_process');
@@ -23,22 +23,44 @@ area of a circle with radius 5|rectangle 3 by 4|volume of a sphere with radius 2
 what day of the week is 2000-01-01|days until 2027-01-01|how many days between 2026-01-01 and 2026-03-01|100 days from 2026-01-01|how old is someone born on 2000-05-17|3:45 pm plus 2 hours 30 minutes
 monthly payment on a 200000 loan at 6% for 30 years|1000 at 5% for 10 years|tip 18% on 54.20|split 90 between 4 people|bmi 70 kg 1.75 m|7 l per 100 km for 450 km
 capital of Peru|population of France|area of Germany|distance from Paris to Tokyo|molar mass of water|boiling point of ethanol|atomic number of iron|speed of light|density of gold|mass of Jupiter|balance Fe + O2 -> Fe2O3
-kinetic energy of a 2 kg ball at 3 m/s|voltage for 2 A and 5 ohm|{1,2,3} union {3,4}|is 0.999... equal to 1|asdfgh qwerty|hello|slove 3x = 12|what is a prime number`.trim().split(/[\n|]/);
+kinetic energy of a 2 kg ball at 3 m/s|voltage for 2 A and 5 ohm|{1,2,3} union {3,4}|is 0.999... equal to 1|asdfgh qwerty|hello|slove 3x = 12|what is a prime number|open towns.csv`.trim().split(/[\n|]/);
 const SETS = ['school', 'money', 'units', 'places', 'dates', 'science', 'numbers'];
 const ASK = [...TYPED, ...SETS.flatMap(f => fs.readFileSync(path.join(ROOT, 'tests/ask', `${f}.tsv`), 'utf8').split('\n').filter(l => l && l[0] !== '#').map(l => l.split('\t')[0]))];
 
-// These read a table that scripts/build-web.sh puts into the second half. "roll two dice" is typed by way of "roll", which is
-// also something to eat; no question that is written to its end is held up.
-const LATER = ['area_food.data.amounts'];
+// So many of the questions from the tests may need the second half: those that would bring the most into the first one that
+// nobody else uses. The ones that are typed above are all answered without it.
+const SPARED = 0.08;
 
 // As web/worker.js says who asks: the date, the language and the time
 const HEAD = '2026-12-31 en-GB 1798711200';
 
-const load = async (file, more) => (await WebAssembly.instantiate(await WebAssembly.compile(fs.readFileSync(file)), { env: { quod_now: () => performance.now() / 1000, ...more } })).exports;
+/** The exports of a module; `seen` hears the names of the packs that are read. */
+async function load(bytes, more, seen = () => {}) {
+  const pack = (at, n) => {
+    const name = new TextDecoder().decode(new Uint8Array(w.memory.buffer, at, n)), b = fs.readFileSync(path.join(WEB, 'packs', `${name}.pack`));
+    seen(name);
+    const p = w.quod_input(b.length);
+    new Uint8Array(w.memory.buffer, p, b.length).set(b);
+  };
+  const w = (await WebAssembly.instantiate(await WebAssembly.compile(bytes), { env: { quod_now: () => performance.now() / 1000, quod_pack: pack, ...more } })).exports;
+  return w;
+}
+/** A module that says a number: its one function has a body of so many bytes, and the machine names that when it translates it. */
+function mark(n) {
+  const u = v => { const o = []; do { o.push(v & 127 | (v > 127 ? 128 : 0)); v >>>= 7; } while (v); return o; };
+  const body = Buffer.concat([Buffer.from([0]), Buffer.alloc(n, 1), Buffer.from([0x0b])]), size = u(body.length);
+  new WebAssembly.Instance(new WebAssembly.Module(Buffer.concat([Buffer.from([0, 97, 115, 109, 1, 0, 0, 0, 1, 4, 1, 0x60, 0, 0, 3, 2, 1, 0, 7, 5, 1, 1, 102, 0, 0, 10, ...u(1 + size.length + body.length), 1, ...size]), body]))).exports.f();
+}
+const MARK = 1 << 20;
 function ask(w, q) {
-  const call = (f, t, a) => {
+  const input = t => {
     const b = new TextEncoder().encode(t), p = w.quod_input(b.length);
     new Uint8Array(w.memory.buffer, p, b.length).set(b);
+  };
+  // As when somebody chooses this file on the page
+  if (q.startsWith('open ')) { input(`${q.slice(5)}\ntown,people\nAra,12\nBeld,30\n`); w.quod_lend(); }
+  const call = (f, t, a) => {
+    input(t);
     const r = w[f](a), n = new DataView(w.memory.buffer).getUint32(r, true);
     return JSON.parse(new TextDecoder().decode(new Uint8Array(w.memory.buffer, r + 4, n)));
   };
@@ -81,26 +103,47 @@ function table(file) {
 
 (async () => {
   if (process.argv[2] === 'run') {
-    const w = await load(WHOLE);
-    for (const q of ASK) ask(w, q);
+    // A section of its own makes each copy a module that is translated anew, so the functions of each question are seen
+    const bytes = fs.readFileSync(WHOLE);
+    for (const [k, q] of ASK.entries()) {
+      const w = await load(Buffer.concat([bytes, Buffer.from([0, 4, 1, 0x71, k & 127, k >> 7])]));
+      mark(MARK + k);
+      ask(w, q);
+    }
   } else if (process.argv[2] === 'check') {
-    const whole = await load(WHOLE);
-    let late = [], wrong = 0;
+    const whole = await load(fs.readFileSync(WHOLE)), core = fs.readFileSync(path.join(WEB, 'core.wasm')), second = fs.readFileSync(path.join(WEB, 'rest.wasm'));
+    let late = [], wrong = 0, packs = [];
     for (const q of ASK) {
       let rest = false;
-      const w = await load(path.join(WEB, 'core.wasm'), { quod_load() { rest = true; new WebAssembly.Instance(new WebAssembly.Module(fs.readFileSync(path.join(WEB, 'rest.wasm'))), { core: w }); } });
+      const w = await load(core, { quod_load() { rest = true; new WebAssembly.Instance(new WebAssembly.Module(second), { core: w }); } }, n => packs.push(`${q} (${n.replace(/-[0-9a-f]+$/, '')})`));
       if (ask(w, q) !== ask(whole, q)) { wrong++; console.log(`  another answer: ${q}`); }
       if (rest) late.push(q);
     }
     console.log(`${ASK.length - late.length} of ${ASK.length} questions are answered by the core alone${late.length ? `, and not: ${late.slice(0, 40).join(' | ')}` : ''}`);
+    console.log(`${packs.length} fetch a table: ${packs.join(' | ')}`);
     // More than a few means that the list does not belong to this engine, and everybody waits for all of it
     process.exitCode = wrong || late.length > ASK.length / 10 ? 1 : 0;
   } else {
     // The machine says which functions it translates, and it translates a function when it first runs
-    const r = spawnSync(process.execPath, ['--wasm-lazy-compilation', '--no-wasm-tier-up', '--trace-wasm-compilation-times', __filename, 'run'], { encoding: 'utf8', maxBuffer: 1 << 28 });
+    const r = spawnSync(process.execPath, ['--wasm-lazy-compilation', '--wasm-lazy-validation', '--no-wasm-tier-up', '--trace-wasm-compilation-times', __filename, 'run'], { encoding: 'utf8', maxBuffer: 1 << 28 });
     if (r.status) throw new Error(r.stderr || r.stdout.slice(-2000));
-    const all = table(WHOLE), hot = new Set([...r.stdout.matchAll(/#(\d+) using/g)].map(m => names(all[m[1]])));
-    for (const h of hot) if (LATER.some(f => h.includes(f))) hot.delete(h);
+    const all = table(WHOLE), size = [], asked = [];
+    for (const [, f, n] of r.stdout.matchAll(/#(\d+) using.*?bodysize (\d+)/g)) {
+      if (n > MARK && f === '0') asked.push(new Set());
+      else { size[f] = +n; asked.at(-1)?.add(+f); }
+    }
+    if (asked.length !== ASK.length) throw new Error(`${asked.length} of ${ASK.length} questions were seen`);
+    // Who else runs this function? What only one question runs goes with it
+    const users = [];
+    asked.forEach(s => s.forEach(f => { users[f] = (users[f] || 0) + 1; }));
+    const left = new Set(ASK.keys()), own = k => [...asked[k]].reduce((n, f) => n + (users[f] === 1 ? size[f] : 0), 0);
+    for (let n = Math.floor(ASK.length * SPARED); n > 0; n--) {
+      const [k, most] = [...left].filter(k => k >= TYPED.length).map(k => [k, own(k)]).reduce((a, b) => b[1] > a[1] ? b : a);
+      if (!most) break;
+      left.delete(k);
+      asked[k].forEach(f => users[f]--);
+    }
+    const hot = new Set([...left].flatMap(k => [...asked[k]]).map(f => names(all[f])));
     fs.writeFileSync(LIST, [...hot].sort().join('\n') + '\n');
     console.log(`${hot.size} names of functions that everyday questions run`);
   }

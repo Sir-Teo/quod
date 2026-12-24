@@ -19,7 +19,7 @@
 <body>
 <header class="top">
   <a class="brand" href="#" aria-label="Quod, first page">quod<i class="mark proved" aria-hidden="true"></i></a>
-  <nav aria-label="Pages"><a href="notebook.html">Notebook</a></nav>
+  <nav aria-label="Pages"><button id="open" type="button" title="Calculate with a file. It is read on this device and sent nowhere.">Open a file</button><input id="file" type="file" multiple hidden> <a href="notebook.html">Notebook</a></nav>
 </header>
 <form id="ask" role="search" autocomplete="off">
   <label for="q" class="sr">Your question</label>
@@ -114,6 +114,10 @@
       </ul>
     </section>
   </article>
+  <section id="files" aria-label="Files" hidden>
+    <ul></ul>
+    <p>Calculations on this page can read these files and no others. They stay on this device, are sent nowhere, and are gone when you close the page.</p>
+  </section>
   <aside id="earlier" hidden>
     <h2>Earlier questions</h2>
     <ul></ul>
@@ -126,7 +130,7 @@
   </aside>
 </main>
 <footer>
-  <p>Everything is computed on this device. Nothing you type is sent anywhere.</p>
+  <p>Everything is computed on this device. Nothing you type and no file you open is sent anywhere.</p>
   <p><a href="notebook.html">Notebook</a> <a href="credits.html">Sources and credits</a> <label>Colours <select id="theme"><option value="">As the system</option><option value="light">Light</option><option value="dark">Dark</option></select></label></p>
 </footer>
 <div id="say" class="sr" role="status"></div>

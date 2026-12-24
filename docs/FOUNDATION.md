@@ -226,12 +226,12 @@ pub trait Outside: Send + Sync {
     fn read(&self, name: &str) -> Result<String, String> { .. }  // Get, Needs
     fn seed(&self) -> Option<u64> { None }                       // where random numbers begin
     fn now(&self) -> Option<i64> { None }                        // the time that the record of a file names
-    fn reach(&self, w: &Wish) -> Result<Got, String> { .. }      // read, write, list, remove, make a folder, fetch
+    fn reach(&self, w: &Wish) -> Result<Got, String> { .. }      // read, write, replace, append, list, remove, make a folder, fetch
 }
 kernel.lend_outside(Arc::new(host));
 ```
 
-`quod` at the terminal reads and writes files below the present folder and reads packages beside the script; `--allow-read <folder>` and `--allow-write <folder>` open more. Lines given with `--batch`, the web page and tests get nothing: `Get` says that files cannot be read here, `Timing` that there is no clock. Areas reach files only through `reach` ([AREAS.md](AREAS.md)), and every file that was read is a source in the record.
+`quod` at the terminal reads files below the present folder and packages beside the script; `--allow-read <folder>` opens more. It writes, renames and deletes only below a folder that was given with `--allow-write <folder>`. The web page reads the files that somebody chose there. Lines given with `--batch` and tests get nothing: `Get` says that files cannot be read here, `Timing` that there is no clock. Areas reach files only through `reach` ([AREAS.md](AREAS.md)), and every file that was read is a source in the record.
 
 - **Random numbers** come from our own generator (xoshiro256**, started with splitmix64) and always from a seed. An input that used one says which seed its numbers follow from; after `SeedRandom[seed]` the same input gives the same answer, and the record keeps the seed. Without a host every session begins with the same seed. They are not for passwords or keys. The grade is *checked*, because nothing exact can be said about a number that was drawn.
 - **`Sow` and `Reap`**, `TimeConstrained`, `MemoryConstrained` and `Quiet` go through definitions like `Catch`. What stopped inside `TimeConstrained` leaves no value behind that depended on the time, and the answer is no better than *checked*.

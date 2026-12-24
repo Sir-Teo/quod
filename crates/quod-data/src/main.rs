@@ -1,4 +1,5 @@
-//! `quod-data make`, `check` and `pack` for the tables of the areas. Run it in the root of the repository.
+//! `quod-data make`, `check` and `pack` for the tables of the areas, and `packs <folder> <crate>...`, which puts what these
+//! crates call a pack beside the page. Run it in the root of the repository.
 #![forbid(unsafe_code)]
 use std::path::{Path, PathBuf};
 
@@ -13,9 +14,23 @@ fn write(p: PathBuf, b: &[u8]) -> Result<(), String> {
     println!("{}: {} bytes", p.display(), b.len());
     std::fs::write(&p, b).map_err(|e| format!("{}: {e}", p.display()))
 }
+/// What belongs to an older version goes, so that the folder has what this version asks for and nothing else.
+fn packs(to: &Path, from: &[PathBuf]) -> Result<(), String> {
+    let all = quod_area::pack::find(from)?;
+    std::fs::create_dir_all(to).map_err(|e| format!("{}: {e}", to.display()))?;
+    for old in std::fs::read_dir(to).map_err(|e| e.to_string())?.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "pack")) {
+        if !all.iter().any(|(n, _)| old.file_stem().is_some_and(|s| s == n.as_str())) {
+            std::fs::remove_file(&old).map_err(|e| format!("{}: {e}", old.display()))?;
+        }
+    }
+    all.iter().try_for_each(|(n, b)| write(to.join(format!("{n}.pack")), b))
+}
 fn main() -> Result<(), String> {
     let a: Vec<String> = std::env::args().skip(1).collect();
     let files: Vec<PathBuf> = a.iter().skip(1).map(PathBuf::from).collect();
+    if let ("packs", [to, from @ ..]) = (a.first().map_or("", String::as_str), &files[..]) {
+        return packs(to, from);
+    }
     for f in &files {
         match a[0].as_str() {
             "make" => write(f.with_extension("tsv"), quod_data::make::make(&read(f)?, &|p| read(Path::new(p)))?.as_bytes())?,
