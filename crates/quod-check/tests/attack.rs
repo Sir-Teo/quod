@@ -613,3 +613,23 @@ fn hidden_zeros() {
         ("Cos[ArcSin[x]]", "-Sqrt[1-x^2]"),
     ]);
 }
+#[test]
+fn powers_with_logarithms_above() {
+    let same = |a: &str, b: &str| check::prove_equal(&p(a), &p(b));
+    for (a, b) in [
+        ("3^(Log[2]/Log[3/2])", "2^(1+Log[2]/Log[3/2])"),
+        ("4 4^(2Log[2]/Log[5/4])-5^(2Log[2]/Log[5/4])", "0"),
+        ("3^(100Log[2]/Log[3])", "2^100"),
+    ] {
+        assert!(same(a, b), "{a} = {b}");
+    }
+    for (a, b) in [
+        ("4 4^(2Log[2]/Log[5/4])+5^(2Log[2]/Log[5/4])", "0"),
+        ("-3^(Log[2]/Log[3/2])", "2^(1+Log[2]/Log[3/2])"),
+        ("3^(Log[2]/Log[3/2])", "2^(2+Log[2]/Log[3/2])"),
+        ("2^I", "2^(-I)"),
+        ("(-1)^(1/3)", "1"),
+    ] {
+        assert!(!same(a, b), "{a} is not {b}");
+    }
+}

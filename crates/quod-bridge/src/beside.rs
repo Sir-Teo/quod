@@ -128,8 +128,19 @@ pub fn related(k: &Kernel, r: &Reply) -> Vec<Related> {
         let vouched = !matches!(r.grade, Grade::Unverified | Grade::NoClaim);
         if v.leaves() < 160 && vouched {
             let s = sp::simplify(&v);
-            let v = if h == "D" && s.leaves() + 2 < v.leaves() && check::prove_equal(&s, &v) { s } else { v };
-            out.push(Related { title, result: v, grade: r.grade, conditions: grouped(&r.conditions), query: q.to_string() });
+            let shorter = (h == "D" && s.leaves() + 2 < v.leaves()).then(|| check::equal(&s, &v)).flatten();
+            let mut conditions = r.conditions;
+            let result = match shorter {
+                Some(p) => {
+                    // Equal only where both have a value, and the shorter form no longer shows where that is.
+                    let shown = quod_engine::conditions::conditions(&[&s]);
+                    let of = quod_engine::conditions::conditions(&[&v]).into_iter().filter(|c| !shown.contains(c));
+                    of.chain(p.conditions().iter().cloned()).for_each(|c| if !conditions.contains(&c) { conditions.push(c) });
+                    s
+                }
+                None => v,
+            };
+            out.push(Related { title, result, grade: r.grade, conditions: grouped(&conditions), query: q.to_string() });
         }
     };
     if let Some(n) = e.as_int() {

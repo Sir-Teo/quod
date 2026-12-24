@@ -453,7 +453,7 @@ pub(super) fn circular(cx: &mut Cx, h: Sym, a: &[Expr], f: &dyn Numeric) -> R {
         return Ok(Out::Eval(v));
     }
     // The angles of a triangle add up to Pi, and the like.
-    if x.any(&mut |t| t.head_sym().is_some_and(|h| h.name().starts_with("Arc"))) {
+    if digits::nameless(x) && x.leaves() <= 200 && x.any(&mut |t| t.head_sym().is_some_and(|h| h.name().starts_with("Arc"))) {
         let zero = |g: &str| digits::vanishes(cx, &call(g, x.clone()));
         let (up, down) = match h.name() {
             "Sin" => ("Sin", ""),

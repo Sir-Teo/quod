@@ -363,11 +363,20 @@ fn endless(v: &Expr) -> bool {
 fn operation(h: &str) -> bool {
     quod_engine::eval::is_unevaluated(&Expr::call(h, vec![]))
 }
+/// Does the statement speak of an unknown number? `Sum[1/k, {k, 1, 9}] > 2` does not, and is just true or false.
+fn open(e: &Expr) -> bool {
+    let mut bound = vec![];
+    e.visit(&mut |t| {
+        bound.extend(t.args().iter().skip(1).filter_map(|r| r.args_of("List").filter(|r| r.len() > 1)?.first().cloned()));
+        true
+    });
+    e.variables().iter().any(|x| !bound.contains(x))
+}
 fn present(r: &mut Reply, h: &str, e: &Expr, v: Expr) {
     if h == "FunctionDomain" && v.is_sym("True") {
         r.words = Some("All real numbers".into());
     }
-    if h == "Reduce" && (v.is_sym("True") || v.is_sym("False")) {
+    if h == "Reduce" && (v.is_sym("True") || v.is_sym("False")) && e.args().first().is_some_and(open) {
         r.words = Some(if v.is_sym("True") { "True for all real numbers" } else { "No real numbers satisfy it" }.into());
     }
     if h == "Integrate" && e.args().get(1).is_some_and(|x| x.as_sym().is_some()) {

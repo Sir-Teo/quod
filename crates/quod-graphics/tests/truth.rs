@@ -148,7 +148,11 @@ fn breaks_are_never_joined() {
     let s = ok("Plot[Abs[x - 1/3], {x, 0, 1}]");
     assert!(crosses(&s, 1.0 / 3.0));
     near(&xs(&ok("Plot[Floor[x], {x, -3/2, 3/2}]"), Kind::Jump), &[-1.0, 0.0, 1.0], 0.0);
-    assert_eq!(xs(&ok("Plot[(x^2 - 1)/(x - 1), {x, -3, 3}]"), Kind::Hole), [1.0]);
+    // Values that are only the noise of rounding beside a hole are no pole
+    for f in ["(x^2 - 1)/(x - 1)", "(x^2 - 2x + 1)/(x - 1)^2", "2x/(x - 1) - (x^2 - 1)/(x - 1)^2"] {
+        let s = ok(&format!("Plot[{f}, {{x, -3, 3}}]"));
+        assert_eq!((xs(&s, Kind::Hole), xs(&s, Kind::Pole)), (vec![1.0], vec![]), "{f}");
+    }
     let e = ok("Plot[Sqrt[x^2 - 1], {x, -3, 3}]");
     near(&xs(&e, Kind::Edge), &[-1.0, 1.0], 0.0);
     assert!(!crosses(&e, 0.0));

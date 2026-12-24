@@ -1,5 +1,5 @@
 //! Questions asked of the normal form.
-use crate::norm::{attempt, con, int, Frac, Norm, Stop, R};
+use crate::norm::{attempt, con, int, Frac, Norm, Stop, Val, R};
 use quod_expr::{Expr, Node};
 use quod_num::{Ball, Rat};
 use std::cmp::Ordering;
@@ -29,11 +29,20 @@ pub(crate) fn equal(a: &Expr, b: &Expr) -> Result<Vec<Expr>, Stop> {
         let (u, v) = (n.norm(a)?, n.norm(b)?);
         n.same(&u, &v)
     })?;
-    if yes || cancels(&Expr::call("Subtract", vec![a.clone(), b.clone()])) { Ok(n.given) } else { Err(Stop::Unknown) }
+    if yes || cancels(&Expr::call("Subtract", vec![a.clone(), b.clone()])) || same_power(a, b) { Ok(n.given) } else { Err(Stop::Unknown) }
 }
 /// Is this number 0 because logarithms or angles in it cancel? A real number between -1 and 1 is 0 if its sine is 0, or if
 /// e to its power is 1, and there a sum of logarithms or angles becomes a product.
 fn cancels(d: &Expr) -> bool {
+    // e to the power of a large term has too many digits, and cancels with nothing in sums like these.
+    let mut todo = vec![d];
+    while let Some(t) = todo.pop() {
+        match t.head_name() {
+            Some("Plus" | "Subtract" | "Minus") => todo.extend(t.args()),
+            _ if t.is_number() || number(t, 64).is_some_and(|v| v.im.is_none() && [&v.re, &v.re.neg()].iter().all(|r| r.sub(&Ball::from_i64(64, 64)).sign() == Some(-1))) => {}
+            _ => return false,
+        }
+    }
     let small = attempt(|n| {
         let u = n.norm(d)?;
         let v = n.value(&u, 200);
@@ -45,6 +54,49 @@ fn cancels(d: &Expr) -> bool {
             n.same(&u, &int(k))
         }).is_ok_and(|r| r.0)
     })
+}
+fn number(e: &Expr, bits: usize) -> Option<Val> {
+    attempt(|n| {
+        let u = n.norm(e)?;
+        Ok(n.value(&u, bits))
+    }).ok()?.0
+}
+/// Are these positive numbers whose logarithms are equal, as 3^t and 2 2^t are for t = Log[2]/Log[3/2]?
+fn same_power(a: &Expr, b: &Expr) -> bool {
+    fn factors(e: &Expr) -> Vec<Expr> {
+        e.args_of("Times").map_or(vec![e.clone()], |v| v.iter().flat_map(factors).collect())
+    }
+    let minus = |e: &Expr| Expr::call("Times", [vec![Expr::from(-1)], factors(e)].concat());
+    let pair = match (a.args_of("Plus"), a.args_of("Subtract")) {
+        (Some([p, q]), _) if b.is_int(0) => (p.clone(), minus(q)),
+        (_, Some([p, q])) if b.is_int(0) => (p.clone(), q.clone()),
+        _ => (a.clone(), b.clone()),
+    };
+    // -p = -q as well as p = q
+    [pair.clone(), (minus(&pair.0), minus(&pair.1))].iter().any(|(p, q)| {
+        let Some((p, q)) = logarithm(p).zip(logarithm(q)) else { return false };
+        attempt(|n| {
+            let (u, v) = (n.norm(&p)?, n.norm(&q)?);
+            n.same(&u, &v)
+        }).is_ok_and(|r| r.0)
+    })
+}
+/// The logarithm of a positive number, taken apart: of b^k for a positive b and a real k it is k times that of b.
+fn logarithm(e: &Expr) -> Option<Expr> {
+    let positive = |e: &Expr| number(e, 200).is_some_and(|v| v.im.is_none() && v.re.sign() == Some(1));
+    match (e.head_name(), e.args()) {
+        (Some("Power"), [b, k]) if positive(b) && number(k, 200).is_some_and(|v| v.im.is_none()) => Some(Expr::call("Times", vec![k.clone(), logarithm(b)?])),
+        (Some("Times"), v) => {
+            // The signs of the numbers in front may cancel.
+            let (numbers, rest): (Vec<Expr>, Vec<Expr>) = v.iter().cloned().partition(Expr::is_number);
+            let front = (!numbers.is_empty()).then(|| Expr::call("Times", numbers));
+            let ln = |t: &Expr| Expr::call("Log", vec![t.clone()]);
+            let front = front.map_or(Some(vec![]), |c| positive(&c).then(|| vec![ln(&c)]))?;
+            let rest: Vec<Expr> = rest.iter().map(logarithm).collect::<Option<_>>()?;
+            Some(Expr::call("Plus", [front, rest].concat()))
+        }
+        _ => positive(e).then(|| Expr::call("Log", vec![e.clone()])),
+    }
 }
 /// Has `e` a value nowhere, as in 1/0?
 pub(crate) fn undefined(e: &Expr) -> bool {

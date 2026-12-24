@@ -1420,6 +1420,10 @@ pub fn request(e: &Expr, rest: &[Expr]) -> Result<Option<Solutions>, String> {
             let left: Vec<Expr> = limits.iter().filter(|c| !(family && c.head_name() == Some("Unequal"))).cloned().collect();
             if allowed(&left, &t, &mut c)? {
                 keep.push((t, c));
+            } else if r.steps.len() < 30 {
+                let one = |v: Vec<Expr>| if v.len() == 1 { v[0].clone() } else { Expr::list(v) };
+                let t = t.iter().map(|r| Expr::call("Equal", r.args().to_vec())).collect();
+                r.steps.push(step("This is no solution, because it does not meet the condition", &one(t), &one(left)));
             }
         }
         r.list = settle(keep, &mut r.conditions)?;

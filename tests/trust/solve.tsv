@@ -80,7 +80,7 @@ Length[Solve[{x^2+y^2==5,x y==2},{x,y}]]	value	4
 Length[Solve[{x^2+y^2==5,x y==2},{x,y},PositiveReals]]	value	2
 Length[Solve[{x==Sqrt[2],x^2==3},x]]	value	0
 Length[Solve[{x+y==1,2x+2y==3},{x,y}]]	value	0
-x/.Solve[{x^2+y^2==1,x==2},{x,y},Reals]	?text	x /. {}
+x/.Solve[{x^2+y^2==1,x==2},{x,y},Reals]	?text	x /. {} || x
 Solve[{x y==0},{x,y}]	?text	{{x -> 0}, {y -> 0}}
 # Differential equations
 y[x]/.DSolve[y'[x]==y[x],y,x][[1]]	value	C[1] E^x

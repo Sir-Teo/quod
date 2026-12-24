@@ -787,15 +787,21 @@ fn apart(e: &Expr, left: &mut usize) -> Option<(Sized, Sized)> {
     let r = match (e.head_name(), e.args()) {
         (Some("Plus"), a) => {
             let parts = a.iter().map(|x| apart(x, left)).collect::<Option<Vec<_>>>()?;
-            let mut dens: Vec<Sized> = vec![];
-            for (_, d) in &parts {
-                if !d.0.is_int(1) && !dens.iter().any(|x| x.0 == d.0) { dens.push(d.clone()) }
+            // Of u and u^2 only u^2 is needed: a common factor too many would turn a hole into something harder to tell.
+            let base = |d: &Expr| match d.args_of("Power") { Some([b, k]) if k.as_i64().is_some_and(|k| k > 0) => (b.clone(), k.as_i64().unwrap()), _ => (d.clone(), 1) };
+            let power = |b: &Expr, k: i64| match k { 0 => one(), 1 => (b.clone(), b.leaves()), _ => (Expr::call("Power", vec![b.clone(), Expr::from(k)]), b.leaves() + 2) };
+            let mut dens: Vec<(Expr, i64)> = vec![];
+            for (b, k) in parts.iter().filter(|p| !p.1 .0.is_int(1)).map(|p| base(&p.1 .0)) {
+                match dens.iter_mut().find(|x| x.0 == b) { Some(x) => x.1 = x.1.max(k), None => dens.push((b, k)) }
             }
-            let all: usize = dens.iter().map(|d| d.1 + 1).sum();
+            let all: usize = dens.iter().map(|d| d.0.leaves() + 3).sum();
             *left = left.checked_sub(all * parts.len())?;
-            let terms: Vec<Sized> = parts.into_iter().map(|(n, d)| dens.iter().filter(|x| x.0 != d.0).fold(n, |n, x| mul(n, x.clone()))).collect();
+            let terms: Vec<Sized> = parts.into_iter().map(|(n, d)| {
+                let own = base(&d.0);
+                dens.iter().fold(n, |n, (b, k)| mul(n, power(b, if *b == own.0 { k - own.1 } else { *k })))
+            }).collect();
             let size = terms.iter().map(|t| t.1).sum::<usize>() + 1;
-            ((Expr::call("Plus", terms.into_iter().map(|t| t.0).collect()), size), dens.into_iter().fold(one(), mul))
+            ((Expr::call("Plus", terms.into_iter().map(|t| t.0).collect()), size), dens.iter().fold(one(), |d, (b, k)| mul(d, power(b, *k))))
         }
         (Some("Subtract"), [a, b]) => apart(&Expr::call("Plus", vec![a.clone(), Expr::call("Times", vec![Expr::from(-1), b.clone()])]), left)?,
         (Some("Minus"), [a]) => apart(&Expr::call("Times", vec![Expr::from(-1), a.clone()]), left)?,
@@ -900,10 +906,12 @@ fn exact_value(e: &Expr, x: &Expr, v: &Ex) -> Option<(Ex, Option<Ex>)> {
         ("Power" | "Sqrt", [b, ..]) => {
             let n = match e.args().get(1) { Some(n) => g(n)?.0.as_rat()?.clone(), None => half.clone() };
             let (b, d) = g(b)?;
+            // d(b^n) = n b^(n-1) db + b^n Log[b] dn, and Log[1] is 0
+            if b.as_rat().is_some_and(|b| b.is_one()) { return f(Some(b), Some(Ex::rat(n)), d) }
+            let d = d.filter(|_| !e.args().get(1).is_some_and(|n| n.contains(x)));
             if n.is_one() { return Some((b, d)) }
             let b = b.as_rat()?.clone();
             if b.is_zero() && !n.is_int() { return (!n.is_neg()).then(|| (Ex::int(0), None)) }
-            if b.is_one() { return Some((Ex::int(1), None)) }
             if let Some(k) = n.to_i64() {
                 if (k.abs() > 64 && !b.is_zero()) || k.abs() > 1 << 30 || (b.is_zero() && k <= 0) || (b.num().bits() + b.den().bits()) as u64 * k.unsigned_abs() > 16_384 && !b.is_zero() { return None }
                 return f(Some(Ex::rat(b.pow(k))), (!b.is_zero() || k > 0).then(|| Ex::rat(&b.pow(k - 1) * &Rat::frac(k, 1))), d);

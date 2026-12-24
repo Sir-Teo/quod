@@ -133,15 +133,6 @@ fn missing(f: &Expr, from: &Expr, x: &Expr) -> Vec<Expr> {
 pub fn narrower(f: &Expr, simple: &Expr, x: &Expr) -> bool {
     !missing(f, simple, x).is_empty()
 }
-/// The single points that such conditions take out of the line. None if they take out more, or it is not certain.
-fn holes(f: &Expr, x: &Expr) -> Option<Vec<Expr>> {
-    let mut out = vec![];
-    for c in lost(f, x) {
-        let [a, b] = c.args_of("Unequal")? else { return None };
-        out.extend(zeros(&sub(a, b), x)?);
-    }
-    Some(out)
-}
 /// Has the formula as typed a value here? A tidy form may have one where it has none.
 fn defined(f: &Expr, x: &Expr, at: &Expr) -> bool {
     lost(f, x).iter().all(|c| {
@@ -233,9 +224,14 @@ pub fn properties(f: &Expr, x: &Expr, brain: &mut dyn Brain) -> Vec<Row> {
     out
 }
 pub fn symmetry(f: &Expr, x: &Expr) -> Option<(&'static str, Grade)> {
-    // The points that are left out have to be mirrored as well
-    let gone = holes(f, x)?;
-    if !gone.iter().all(|h| gone.contains(&canon(&neg(h)))) {
+    // What is left out of the line has to be mirrored as well: (x - 1)/(x - 1) is 1 on both sides, but not at 1
+    let kept: Vec<Expr> = conditions::conditions(&[f]).into_iter().filter(|c| c.contains(x)).collect();
+    let same = |a: &Expr, b: &Expr| {
+        let ([p, q], [r, t]) = (a.args(), b.args()) else { return false };
+        let (u, v) = (sub(p, q), sub(r, t));
+        a.head_name() == b.head_name() && (check::prove_equal(&u, &v) || a.head_name() == Some("Unequal") && check::prove_equal(&u, &neg(&v)))
+    };
+    if !kept.iter().map(|c| subst(c, x, &neg(x))).all(|m| kept.iter().any(|c| *c == canon(&m) || same(c, &m))) {
         return None;
     }
     let f = &canon(f);

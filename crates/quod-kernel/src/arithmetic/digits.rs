@@ -58,10 +58,10 @@ pub(crate) fn sign(c: &Constant) -> Option<i32> {
 pub(crate) fn nonzero(c: &Constant) -> bool {
     BITS.iter().take_while(|_| quod_num::work::left() > 0).any(|b| c.enclose(*b).is_some_and(|z| !z.contains_zero()))
 }
-/// Is there no name in the formula but those of functions and constants?
+/// Is there no name in the formula but those of constants and of functions that are built in?
 pub(crate) fn nameless(e: &Expr) -> bool {
     e.bloom() == 0 || e.leaves() <= 1000 && match e.node() {
-        Node::Fn(h, a) => h.as_sym().is_some() && a.iter().all(nameless),
+        Node::Fn(h, a) => (h.bloom() == 0 || super::numeric(h, a.len()).is_some()) && a.iter().all(nameless),
         Node::Sym(s) => quod_expr::is_constant_sym(*s),
         _ => false,
     }
