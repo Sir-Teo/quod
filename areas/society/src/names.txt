@@ -1,0 +1,319 @@
+AD|Andorra|Europe
+AE|United Arab Emirates,uae,emirates|Asia
+AF|Afghanistan|Asia
+AG|Antigua and Barbuda,antigua|North America
+AI|Anguilla|North America
+AL|Albania|Europe
+AM|Armenia|Asia
+AO|Angola|Africa
+AQ|Antarctica|Antarctica
+AR|Argentina|South America
+AS|American Samoa|Oceania
+AT|Austria|Europe
+AU|Australia|Oceania
+AW|Aruba|North America
+AX|Åland Islands,åland,aland|Europe
+AZ|Azerbaijan|Asia
+BA|Bosnia and Herzegovina,bosnia,bosnia herzegovina,bosnia & herzegovina|Europe
+BB|Barbados|North America
+BD|Bangladesh|Asia
+BE|Belgium|Europe
+BF|Burkina Faso,upper volta|Africa
+BG|Bulgaria|Europe
+BH|Bahrain|Asia
+BI|Burundi|Africa
+BJ|Benin|Africa
+BL|Saint Barthélemy,st barthelemy,st barts|North America
+BM|Bermuda|North America
+BN|Brunei,brunei darussalam|Asia
+BO|Bolivia,plurinational state of bolivia|South America
+BQ|Bonaire, Saint Eustatius and Saba,caribbean netherlands,bonaire|North America
+BR|Brazil|South America
+BS|Bahamas,the bahamas|North America
+BT|Bhutan|Asia
+BV|Bouvet Island|Antarctica
+BW|Botswana|Africa
+BY|Belarus,byelorussia|Europe
+BZ|Belize|North America
+CA|Canada|North America
+CC|Cocos Islands,keeling islands,cocos keeling islands|Asia
+CD|Democratic Republic of the Congo,dr congo,drc,congo kinshasa,congo-kinshasa,congo democratic republic,zaire|Africa
+CF|Central African Republic,central africa|Africa
+CG|Republic of the Congo,congo brazzaville,congo-brazzaville,congo republic|Africa
+CH|Switzerland|Europe
+CI|Ivory Coast,cote d'ivoire,côte d'ivoire|Africa
+CK|Cook Islands|Oceania
+CL|Chile|South America
+CM|Cameroon|Africa
+CN|China,prc,people's republic of china,mainland china|Asia
+CO|Colombia|South America
+CR|Costa Rica|North America
+CU|Cuba|North America
+CV|Cabo Verde,cape verde|Africa
+CW|Curaçao|North America
+CX|Christmas Island|Oceania
+CY|Cyprus|Europe
+CZ|Czechia,czech republic|Europe
+DE|Germany|Europe
+DJ|Djibouti|Africa
+DK|Denmark|Europe
+DM|Dominica|North America
+DO|Dominican Republic|North America
+DZ|Algeria|Africa
+EC|Ecuador|South America
+EE|Estonia|Europe
+EG|Egypt,arab republic of egypt|Africa
+EH|Western Sahara|Africa
+ER|Eritrea|Africa
+ES|Spain|Europe
+ET|Ethiopia|Africa
+FI|Finland|Europe
+FJ|Fiji|Oceania
+FK|Falkland Islands,falklands,malvinas|South America
+FM|Micronesia,federated states of micronesia|Oceania
+FO|Faroe Islands,faeroe islands,faroes|Europe
+FR|France|Europe
+GA|Gabon|Africa
+GB|United Kingdom,uk,u.k.,britain,great britain,united kingdom of great britain and northern ireland|Europe
+GD|Grenada|North America
+GE|Georgia,republic of georgia|Asia
+GF|French Guiana|South America
+GG|Guernsey|Europe
+GH|Ghana|Africa
+GI|Gibraltar|Europe
+GL|Greenland|North America
+GM|Gambia,the gambia|Africa
+GN|Guinea|Africa
+GP|Guadeloupe|North America
+GQ|Equatorial Guinea|Africa
+GR|Greece,hellas|Europe
+GS|South Georgia and the South Sandwich Islands|Antarctica
+GT|Guatemala|North America
+GU|Guam|Oceania
+GW|Guinea-Bissau|Africa
+GY|Guyana|South America
+HK|Hong Kong,hong kong sar|Asia
+HM|Heard Island and McDonald Islands|Antarctica
+HN|Honduras|North America
+HR|Croatia|Europe
+HT|Haiti|North America
+HU|Hungary|Europe
+ID|Indonesia|Asia
+IE|Ireland,republic of ireland,eire|Europe
+IL|Israel|Asia
+IM|Isle of Man|Europe
+IN|India|Asia
+IO|British Indian Ocean Territory|Asia
+IQ|Iraq|Asia
+IR|Iran,islamic republic of iran,persia|Asia
+IS|Iceland|Europe
+IT|Italy|Europe
+JE|Jersey|Europe
+JM|Jamaica|North America
+JO|Jordan|Asia
+JP|Japan|Asia
+KE|Kenya|Africa
+KG|Kyrgyzstan,kyrgyz republic|Asia
+KH|Cambodia,kampuchea|Asia
+KI|Kiribati|Oceania
+KM|Comoros|Africa
+KN|Saint Kitts and Nevis,st kitts and nevis,saint kitts,st kitts|North America
+KP|North Korea,dprk,democratic people's republic of korea,korea north,n korea|Asia
+KR|South Korea,republic of korea,korea south,s korea|Asia
+XK|Kosovo,kosova|Europe
+KW|Kuwait|Asia
+KY|Cayman Islands|North America
+KZ|Kazakhstan|Asia
+LA|Laos,lao pdr,lao|Asia
+LB|Lebanon|Asia
+LC|Saint Lucia,st lucia|North America
+LI|Liechtenstein|Europe
+LK|Sri Lanka,ceylon|Asia
+LR|Liberia|Africa
+LS|Lesotho|Africa
+LT|Lithuania|Europe
+LU|Luxembourg|Europe
+LV|Latvia|Europe
+LY|Libya|Africa
+MA|Morocco|Africa
+MC|Monaco|Europe
+MD|Moldova,republic of moldova|Europe
+ME|Montenegro|Europe
+MF|Saint Martin,st martin|North America
+MG|Madagascar|Africa
+MH|Marshall Islands|Oceania
+MK|North Macedonia,macedonia|Europe
+ML|Mali|Africa
+MM|Myanmar,burma|Asia
+MN|Mongolia|Asia
+MO|Macao,macau|Asia
+MP|Northern Mariana Islands,northern marianas|Oceania
+MQ|Martinique|North America
+MR|Mauritania|Africa
+MS|Montserrat|North America
+MT|Malta|Europe
+MU|Mauritius|Africa
+MV|Maldives|Asia
+MW|Malawi|Africa
+MX|Mexico|North America
+MY|Malaysia|Asia
+MZ|Mozambique|Africa
+NA|Namibia|Africa
+NC|New Caledonia|Oceania
+NE|Niger|Africa
+NF|Norfolk Island|Oceania
+NG|Nigeria|Africa
+NI|Nicaragua|North America
+NL|Netherlands,holland,kingdom of the netherlands|Europe
+NO|Norway|Europe
+NP|Nepal|Asia
+NR|Nauru|Oceania
+NU|Niue|Oceania
+NZ|New Zealand,aotearoa|Oceania
+OM|Oman|Asia
+PA|Panama|North America
+PE|Peru|South America
+PF|French Polynesia|Oceania
+PG|Papua New Guinea,png|Oceania
+PH|Philippines|Asia
+PK|Pakistan|Asia
+PL|Poland|Europe
+PM|Saint Pierre and Miquelon,st pierre and miquelon|North America
+PN|Pitcairn,pitcairn islands|Oceania
+PR|Puerto Rico|North America
+PS|Palestine,state of palestine,west bank and gaza|Asia
+PT|Portugal|Europe
+PW|Palau|Oceania
+PY|Paraguay|South America
+QA|Qatar|Asia
+RE|Réunion|Africa
+RO|Romania|Europe
+RS|Serbia|Europe
+RU|Russia,russian federation|Europe
+RW|Rwanda|Africa
+SA|Saudi Arabia,saudi|Asia
+SB|Solomon Islands|Oceania
+SC|Seychelles|Africa
+SD|Sudan|Africa
+SS|South Sudan,s sudan|Africa
+SE|Sweden|Europe
+SG|Singapore|Asia
+SH|Saint Helena,st helena|Africa
+SI|Slovenia|Europe
+SJ|Svalbard and Jan Mayen,svalbard|Europe
+SK|Slovakia,slovak republic|Europe
+SL|Sierra Leone|Africa
+SM|San Marino|Europe
+SN|Senegal|Africa
+SO|Somalia|Africa
+SR|Suriname,surinam|South America
+ST|São Tomé and Príncipe,sao tome|Africa
+SV|El Salvador|North America
+SX|Sint Maarten,st maarten|North America
+SY|Syria,syrian arab republic|Asia
+SZ|Eswatini,swaziland|Africa
+TC|Turks and Caicos Islands,turks and caicos|North America
+TD|Chad|Africa
+TF|French Southern Territories|Antarctica
+TG|Togo|Africa
+TH|Thailand|Asia
+TJ|Tajikistan|Asia
+TK|Tokelau|Oceania
+TL|Timor-Leste,east timor|Oceania
+TM|Turkmenistan|Asia
+TN|Tunisia|Africa
+TO|Tonga|Oceania
+TR|Turkey,türkiye,turkiye|Asia
+TT|Trinidad and Tobago,trinidad|North America
+TV|Tuvalu|Oceania
+TW|Taiwan,republic of china,roc,chinese taipei|Asia
+TZ|Tanzania,united republic of tanzania|Africa
+UA|Ukraine|Europe
+UG|Uganda|Africa
+UM|United States Minor Outlying Islands|Oceania
+US|United States,usa,us,u.s.,u.s.a.,america,united states of america,the states|North America
+UY|Uruguay|South America
+UZ|Uzbekistan|Asia
+VA|Vatican City,vatican,holy see,vatican city state|Europe
+VC|Saint Vincent and the Grenadines,st vincent and the grenadines,st vincent,saint vincent|North America
+VE|Venezuela,bolivarian republic of venezuela|South America
+VG|British Virgin Islands,bvi|North America
+VI|U.S. Virgin Islands,us virgin islands,virgin islands|North America
+VN|Vietnam,viet nam|Asia
+VU|Vanuatu|Oceania
+WF|Wallis and Futuna|Oceania
+WS|Samoa,western samoa|Oceania
+YE|Yemen,republic of yemen|Asia
+YT|Mayotte|Africa
+ZA|South Africa,rsa|Africa
+ZM|Zambia|Africa
+ZW|Zimbabwe,rhodesia|Africa
+1W|World,the world,earth population,globe|
+EU|European Union,the eu,e.u.|Europe
+1W|World,the world,whole world,worldwide|
+EU|European Union,the eu,eu|
+#homicide|VC.IHR.PSRC.P5|homicide rate|per 100,000 people|murder rate,homicides,murders,intentional homicides,murders per capita,homicides per 100000|people killed on purpose in the year, as reported to the United Nations|UNODC Research - Data Portal – Intentional Homicide, UN Office on Drugs and Crime (UNODC)
+#young|SP.POP.0014.TO.ZS|share of children|% of people|population under 15,population ages 0-14,children share,percentage of children,share of people under 15,people under 15|people of 0 to 14 years|United Nations Population Division. World Population Prospects., United Nations Population Division
+#old|SP.POP.65UP.TO.ZS|share of people of 65 and over|% of people|population over 65,elderly population,share of elderly,people over 65,population 65 and over,percentage of old people,seniors,share of people over 65,share of old people|people of 65 years and over|World Population Prospects, United Nations (UN)
+#growth|SP.POP.GROW|population growth|% a year|population growth rate,growth of population|change of the population in the year, births, deaths and moves together|World Population Prospects, United Nations (UN)
+#women|SP.POP.TOTL.FE.ZS|share of women|% of people|female population,percentage of women,female share|women and girls among all people|World Population Prospects, United Nations (UN)
+#infant|SP.DYN.IMRT.IN|infant mortality|deaths per 1000 live births|infant mortality rate,baby mortality,infant deaths|children who die before their first birthday|UN Inter-agency Group for Child Mortality Estimation, UN Children's Fund (UNICEF)
+#maternal|SH.STA.MMRT|maternal mortality|deaths per 100,000 live births|maternal mortality ratio,maternal deaths,maternal mortality rate|women who die from causes of pregnancy or birth, a model estimate|Trends in Maternal Mortality, World Health Organization (WHO)
+#doctors|SH.MED.PHYS.ZS|number of doctors|per 1000 people|physicians,doctors,doctors per capita,doctors per 1000 people,doctor density|doctors of all kinds at work|Global Health Workforce Statistics, World Health Organization (WHO)
+#nurses|SH.MED.NUMW.P3|nurses and midwives|per 1000 people|nurses,midwives,number of nurses,nurses per 1000 people|nurses and midwives at work|Global Health Workforce Statistics, World Health Organization (WHO)
+#beds|SH.MED.BEDS.ZS|hospital beds|per 1000 people|hospital beds per 1000 people,number of hospital beds,hospital beds per capita|beds in hospitals of all kinds|WHO data, supplemented by country data, World Health Organization (WHO)
+#healthpc|SH.XPD.CHEX.PC.CD|health spending per person|US$|health expenditure per capita,health spending per capita,health costs per person,healthcare spending per capita|spending on health in the year, public and private, at that year's exchange rate|Global Health Expenditure Database, updated December 12th, 2025, World Health Organization (WHO)
+#smoking|SH.PRV.SMOK|tobacco use|% of adults|smokers,smoking rate,smoking,percentage of smokers,share of smokers|people of 15 and over who use tobacco, chewed and heated too, a model estimate|Global Health Observatory Data Repository, World Health Organization (WHO)
+#alcohol|SH.ALC.PCAP.LI|alcohol consumption|litres of pure alcohol per person of 15 and over|alcohol consumption per capita,drinking,alcohol per person,alcohol use|recorded and unrecorded alcohol in the year, an estimate|Global Health Observatory Data Repository, World Health Organization (WHO)
+#suicide|SH.STA.SUIC.P5|suicide rate|per 100,000 people|suicides,suicide mortality|suicides in the year, not adjusted for age|World Health Organization, Global Health Observatory Data Repository (http://apps.who.int/ghodata/)., World Health Organization (WHO)
+#traffic|SH.STA.TRAF.P5|road deaths|per 100,000 people|traffic deaths,road traffic deaths,car deaths,deaths in traffic,road fatalities,traffic fatalities|people killed in road traffic in the year, an estimate|World Health Organization, Global Health Observatory Data Repository (http://apps.who.int/ghodata/)., World Health Organization (WHO)
+#diabetes|SH.STA.DIAB.ZS|diabetes|% of people of 20 to 79|diabetes rate,diabetes prevalence,people with diabetes|adults with diabetes, adjusted for age|Diabetes Atlas, International Diabetes Federation
+#measles|SH.IMM.MEAS|measles vaccination|% of children of 12 to 23 months|measles vaccination rate,measles immunization,measles immunisation|children with a first dose|World Health Organization (WHO)
+#water|SH.H2O.BASW.ZS|access to drinking water|% of people|access to clean water,basic drinking water,clean water,access to water,people with clean water|people with water from an improved source within 30 minutes|WHO/UNICEF Joint Monitoring Programme (JMP) for Water Supply, Sanitation and Hygiene, World Health Organization (WHO)
+#sanitation|SH.STA.BASS.ZS|access to sanitation|% of people|basic sanitation,access to toilets,sanitation|people with a toilet of their own household that keeps waste away|WHO/UNICEF Joint Monitoring Programme (JMP) for Water Supply, Sanitation and Hygiene, World Health Organization (WHO)
+#hunger|SN.ITK.DEFC.ZS|undernourishment|% of people|hunger,undernourished people,hunger rate,share of undernourished|people whose usual food does not give enough energy; 2.5 stands for 2.5 or less|Food and Agriculture Organization of the United Nations (FAO)
+#eduspend|SE.XPD.TOTL.GD.ZS|education spending|% of GDP|education expenditure,spending on education,spending on schools,education budget|spending of the state on education|Data API, UN Educational, Scientific and Cultural Organization (UNESCO)
+#tertiary|SE.TER.ENRR|university enrolment|% of the age group|tertiary enrollment,tertiary enrolment,college enrollment,university enrollment,higher education enrolment|students of any age compared with the five years of age after school, so it can be above 100|Data API, UN Educational, Scientific and Cultural Organization (UNESCO)
+#secondary|SE.SEC.ENRR|secondary school enrolment|% of the age group|secondary school enrollment,secondary enrolment,secondary enrollment,high school enrollment|pupils of any age compared with the age group, so it can be above 100|Data API, UN Educational, Scientific and Cultural Organization (UNESCO)
+#pupils|SE.PRM.ENRL.TC.ZS|pupils per teacher|in primary schools|pupil teacher ratio,students per teacher,pupil-teacher ratio,student teacher ratio|pupils in primary schools for each teacher; not the size of a class|Stat Bulk Data Download Service, UN Educational, Scientific and Cultural Organization (UNESCO)
+#compulsory|SE.COM.DURS|compulsory schooling|years|years of compulsory education,compulsory education,years of school,compulsory school years|years in which children have to go to school|Data API, UN Educational, Scientific and Cultural Organization (UNESCO)
+#forest|AG.LND.FRST.ZS|forest area|% of land|forest,forest cover,forest share,woodland,share of forest,percentage of forest|land under trees that are at least 5 metres high, without orchards|FAOSTAT, Food and Agriculture Organization of the United Nations (FAO)
+#arable|AG.LND.ARBL.ZS|arable land|% of land|arable land share,share of arable land|land for crops that are sown every year|FAO electronic files and website, Food and Agriculture Organization of the United Nations (FAO)
+#farmland|AG.LND.AGRI.ZS|agricultural land|% of land|farmland,farm land,agricultural area,share of farmland|fields, orchards and pastures|FAO electronic files and web site, Food and Agriculture Organization of the United Nations (FAO)
+#cerealyield|AG.YLD.CREL.KG|cereal yield|kg per hectare|grain yield,crop yield,yield of cereals|harvest of dry grain on a hectare|FAO electronic files and web site, Food and Agriculture Organization of the United Nations (FAO)
+#cereals|AG.PRD.CREL.MT|cereal production|million tonnes|grain production,cereal harvest,grain harvest,production of cereals|dry grain harvested in the year|FAO electronic files and web site, Food and Agriculture Organization of the United Nations (FAO)
+#energyuse|EG.USE.PCAP.KG.OE|energy use per person|kg of oil equivalent|energy use,energy consumption,energy consumption per capita,energy use per capita,energy consumption per person|energy before it is turned into electricity and fuels, for each person|IEA Energy Statistics Data Browser, International Energy Agency (IEA)
+#poweruse|EG.USE.ELEC.KH.PC|electricity consumption per person|kWh|electricity consumption,electricity use,power consumption,electricity consumption per capita,electricity use per capita,electricity use per person|electricity used in the year for each person, industry included|IEA Energy Statistics Data Browser, International Energy Agency (IEA)
+#renewable|EG.FEC.RNEW.ZS|renewable energy|% of energy used|renewable energy share,share of renewable energy,renewables,renewable energy consumption|energy from water, wind, sun, wood and other renewable sources, among all energy used in the end|IEA Energy Statistics Data Browser, International Energy Agency (IEA)
+#renewpower|EG.ELC.RNEW.ZS|renewable electricity|% of electricity made|share of renewable electricity,green electricity,electricity from renewables|electricity from water, wind, sun and other renewable sources|IEA Energy Statistics Data Browser, International Energy Agency (IEA)
+#nuclear|EG.ELC.NUCL.ZS|nuclear power|% of electricity made|nuclear energy,share of nuclear power,nuclear electricity,electricity from nuclear|electricity from nuclear plants|IEA Energy Statistics Data Browser, International Energy Agency (IEA)
+#coal|EG.ELC.COAL.ZS|coal power|% of electricity made|electricity from coal,share of coal power,coal electricity|electricity from coal|IEA Energy Statistics Data Browser, International Energy Agency (IEA)
+#exports|NE.EXP.GNFS.CD|exports|billion US$|export,value of exports,export volume|goods and services sold abroad in the year, at that year's prices and exchange rates|Country official statistics, National Statistical Offices (NSOs)
+#imports|NE.IMP.GNFS.CD|imports|billion US$|import,value of imports,import volume|goods and services bought abroad in the year, at that year's prices and exchange rates|Country official statistics, National Statistical Offices (NSOs)
+#exportshare|NE.EXP.GNFS.ZS|exports as a share of GDP|% of GDP|export share,exports share of gdp,exports percent of gdp,export ratio|goods and services sold abroad, compared with GDP|Country official statistics, National Statistical Offices (NSOs)
+#debt|GC.DOD.TOTL.GD.ZS|central government debt|% of GDP|government debt,national debt,public debt,debt to gdp,debt,debt to gdp ratio,state debt|debt of the central government alone, without states, towns and social insurance|Government Finance Statistics Yearbook and data files, International Monetary Fund (IMF)
+#tax|GC.TAX.TOTL.GD.ZS|tax revenue|% of GDP|taxes,tax burden,tax share,tax to gdp ratio|taxes of the central government; most contributions to social insurance do not count|Government Finance Statistics Yearbook and data files, International Monetary Fund (IMF)
+#poverty|SI.POV.DDAY|extreme poverty|% of people|extreme poverty rate,people in extreme poverty,poverty rate,poverty|people who live on less than 3.00 dollars a day at the prices of 2021|World Bank, Poverty and Inequality Platform. Data are based on primary household survey data obtained from government statistical agencies and World Bank country departments. Data for high-income economies are mostly from the Luxembourg Income Study database. For more information and methodology, please see http://pip.worldbank.org., World Bank (WB)
+#topten|SI.DST.10TH.10|income share of the richest tenth|% of all income|income share of the top 10%,income share of the richest 10%,share of the top 10%|income or spending of the tenth with most|World Bank, Poverty and Inequality Platform. Data are based on primary household survey data obtained from government statistical agencies and World Bank country departments. Data for high-income economies are mostly from the Luxembourg Income Study database. For more information and methodology, please see http://pip.worldbank.org., World Bank (WB)
+#tourists|ST.INT.ARVL|tourist arrivals|million|tourists,number of tourists,tourism,foreign visitors,international tourists,visitors|visits from abroad in the year, for some countries with day visitors and for others only guests of hotels, so compare with care; a person who comes twice counts twice. The World Bank has nothing after 2020, the first year of the pandemic, when hardly anyone travelled|Yearbook of Tourism Statistics, Compendium of Tourism Statistics and data files, UN Tourism
+#migrants|SM.POP.TOTL.ZS|immigrants|% of people|migrants,share of immigrants,share of migrants,foreign born,foreign born population,immigrant population|people who were born in another country, or have no citizenship where they live|International Migrant Stock, United Nations (UN)
+#netmigration|SM.POP.NETM|net migration|people|migration,net immigration|people who came minus people who left in the year|World Population Prospects, United Nations (UN)
+#labour|SL.TLF.CACT.ZS|labour force participation|% of people of 15 and over|labor force participation,labor force participation rate,labour force participation rate,participation rate|people who work or look for work, a model estimate of the ILO|ILO Modelled Estimates database (ILOEST), International Labour Organization (ILO)
+#labourf|SL.TLF.CACT.FE.ZS|labour force participation of women|% of women of 15 and over|female labor force participation,female labour force participation,female labor force participation rate,working women|women who work or look for work, a model estimate of the ILO|ILO Modelled Estimates database (ILOEST), International Labour Organization (ILO)
+#youthjobs|SL.UEM.1524.ZS|youth unemployment|% of the labour force of 15 to 24|youth unemployment rate,unemployment of young people|people of 15 to 24 without work who look for it, a model estimate of the ILO|ILO Modelled Estimates database (ILOEST), International Labour Organization (ILO)
+#farmjobs|SL.AGR.EMPL.ZS|jobs in farming|% of jobs|employment in agriculture,people working in agriculture,farm workers,share of farmers,agricultural employment|jobs in farming, forestry and fishing, a model estimate of the ILO|ILO Modelled Estimates database (ILOEST), International Labour Organization (ILO)
+#parliament|SG.GEN.PARL.ZS|women in parliament|% of seats|female members of parliament,share of women in parliament,women in politics|seats in the lower or only chamber|Monthly ranking of women in national parliaments, Inter-Parliamentary Union (IPU)
+#mobiles|IT.CEL.SETS.P2|mobile phone contracts|per 100 people|mobile phones,cell phones,mobile phone subscriptions,cell phone subscriptions,mobile subscriptions|SIM cards in use, prepaid ones too; many people have more than one|World Telecommunication/ICT Indicators Database, International Telecommunication Union (ITU)
+#broadband|IT.NET.BBND.P2|broadband contracts|per 100 people|broadband,broadband subscriptions,fixed broadband|fixed internet lines of 256 kbit/s or more; one serves a whole household|World Telecommunication/ICT Indicators Database, International Telecommunication Union (ITU)
+#pm25|EN.ATM.PM25.MC.M3|air pollution|micrograms PM2.5 per m^3|pm2.5,fine dust,particulate matter,air quality,pm 2.5|fine dust in the air that people breathe, mean of the year weighted by where they live|Global Burden of Disease Study 2023 (GBD 2023) Air Pollution Exposure Estimates and Risk Curves 1990-2023, GBD Collaborator Network
+#remittances|BX.TRF.PWKR.CD.DT|remittances|billion US$|money sent home from abroad,remittances received,money from abroad|money received from people who work abroad|IMF balance of payments data, International Monetary Fund (IMF)
+#patents|IP.PAT.RESD|patent applications|applications by residents|patents,number of patents,patent filings|patents asked for by people and firms of the country at its own office|WIPO Patent Report: Statistics on Worldwide Patent Activity, World Intellectual Property Organization (WIPO)
+#research|GB.XPD.RSDV.GD.ZS|research spending|% of GDP|research and development,r&d spending,research and development spending,spending on research,r&d expenditure|spending on research and development, public and private|Stat Bulk Data Download Service, UN Educational, Scientific and Cultural Organization (UNESCO)
+#farming|NV.AGR.TOTL.ZS|farming in the economy|% of GDP|agriculture share of gdp,agriculture,share of agriculture|value added by farming, forestry and fishing|Country official statistics, National Statistical Organizations and/or Central Banks
+#industry|NV.IND.TOTL.ZS|industry in the economy|% of GDP|industry share of gdp,share of industry,industry|value added by mines, factories, building, power and water|Country official statistics, National Statistical Offices (NSOs)
+#services|NV.SRV.TOTL.ZS|services in the economy|% of GDP|services share of gdp,share of services,service sector|value added by trade, transport, offices, the state and other services|Country official statistics, National Statistical Offices (NSOs)
+#rail|IS.RRS.TOTL.KM|railway lines|km|length of railways,rail network,railway length,rail lines,railways,railroads|routes in use, however many tracks they have|Railisa Database, International Union of Railways (UIC)
+#refugees|SM.POP.RHCR.EA|number of refugees|people|refugees,refugees taken in,refugees hosted|refugees under the care of UNHCR who live there; Palestinian refugees, under UNRWA, are not in it|Refugee Population Statistics Database, UN High Commissioner for Refugees (UNHCR)
+#rain|AG.LND.PRCP.MM|rainfall|mm a year|average rainfall,precipitation,annual rainfall,average precipitation|long-term mean over the whole country, snow included|FAOSTAT, Food and Agriculture Organization of the United Nations (FAO)
+#freshwater|ER.H2O.INTR.PC|fresh water per person|m^3 a year|freshwater resources,water resources,freshwater per capita|water of rivers and rain that begins inside the country, for each person|AQUASTAT - FAO's Global Information System on Water and Agriculture, Food and Agriculture Organization of the United Nations (FAO)
+#co2total|EN.GHG.CO2.MT.CE.AR5|total CO2 emissions|million tonnes|co2 emissions,carbon emissions,carbon dioxide emissions,emissions of co2,total carbon emissions,carbon dioxide emissions total|carbon dioxide from fuels and industry, without land use|EDGAR (Emissions Database for Global Atmospheric Research) Community GHG Database, Joint Research Centre (JRC) - European Commission

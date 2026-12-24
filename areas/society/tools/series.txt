@@ -1,0 +1,66 @@
+# key|World Bank code|name said back|unit|digits after the point, with :1e9 for billions|series kept (y) or latest year only (n)|other names, with commas|what it is
+homicide|VC.IHR.PSRC.P5|homicide rate|per 100,000 people|1|y|murder rate,homicides,murders,intentional homicides,murders per capita,homicides per 100000|people killed on purpose in the year, as reported to the United Nations
+young|SP.POP.0014.TO.ZS|share of children|% of people|1|y|population under 15,population ages 0-14,children share,percentage of children,share of people under 15,people under 15|people of 0 to 14 years
+old|SP.POP.65UP.TO.ZS|share of people of 65 and over|% of people|1|y|population over 65,elderly population,share of elderly,people over 65,population 65 and over,percentage of old people,seniors,share of people over 65,share of old people|people of 65 years and over
+growth|SP.POP.GROW|population growth|% a year|2|n|population growth rate,growth of population|change of the population in the year, births, deaths and moves together
+women|SP.POP.TOTL.FE.ZS|share of women|% of people|1|n|female population,percentage of women,female share|women and girls among all people
+infant|SP.DYN.IMRT.IN|infant mortality|deaths per 1000 live births|1|y|infant mortality rate,baby mortality,infant deaths|children who die before their first birthday
+maternal|SH.STA.MMRT|maternal mortality|deaths per 100,000 live births|0|n|maternal mortality ratio,maternal deaths,maternal mortality rate|women who die from causes of pregnancy or birth, a model estimate
+doctors|SH.MED.PHYS.ZS|number of doctors|per 1000 people|2|y|physicians,doctors,doctors per capita,doctors per 1000 people,doctor density|doctors of all kinds at work
+nurses|SH.MED.NUMW.P3|nurses and midwives|per 1000 people|1|n|nurses,midwives,number of nurses,nurses per 1000 people|nurses and midwives at work
+beds|SH.MED.BEDS.ZS|hospital beds|per 1000 people|1|n|hospital beds per 1000 people,number of hospital beds,hospital beds per capita|beds in hospitals of all kinds
+healthpc|SH.XPD.CHEX.PC.CD|health spending per person|US$|0|y|health expenditure per capita,health spending per capita,health costs per person,healthcare spending per capita|spending on health in the year, public and private, at that year's exchange rate
+smoking|SH.PRV.SMOK|tobacco use|% of adults|1|n|smokers,smoking rate,smoking,percentage of smokers,share of smokers|people of 15 and over who use tobacco, chewed and heated too, a model estimate
+alcohol|SH.ALC.PCAP.LI|alcohol consumption|litres of pure alcohol per person of 15 and over|1|n|alcohol consumption per capita,drinking,alcohol per person,alcohol use|recorded and unrecorded alcohol in the year, an estimate
+suicide|SH.STA.SUIC.P5|suicide rate|per 100,000 people|1|n|suicides,suicide mortality|suicides in the year, not adjusted for age
+traffic|SH.STA.TRAF.P5|road deaths|per 100,000 people|1|n|traffic deaths,road traffic deaths,car deaths,deaths in traffic,road fatalities,traffic fatalities|people killed in road traffic in the year, an estimate
+diabetes|SH.STA.DIAB.ZS|diabetes|% of people of 20 to 79|1|n|diabetes rate,diabetes prevalence,people with diabetes|adults with diabetes, adjusted for age
+measles|SH.IMM.MEAS|measles vaccination|% of children of 12 to 23 months|0|n|measles vaccination rate,measles immunization,measles immunisation|children with a first dose
+water|SH.H2O.BASW.ZS|access to drinking water|% of people|1|n|access to clean water,basic drinking water,clean water,access to water,people with clean water|people with water from an improved source within 30 minutes
+sanitation|SH.STA.BASS.ZS|access to sanitation|% of people|1|n|basic sanitation,access to toilets,sanitation|people with a toilet of their own household that keeps waste away
+hunger|SN.ITK.DEFC.ZS|undernourishment|% of people|1|n|hunger,undernourished people,hunger rate,share of undernourished|people whose usual food does not give enough energy; 2.5 stands for 2.5 or less
+eduspend|SE.XPD.TOTL.GD.ZS|education spending|% of GDP|1|y|education expenditure,spending on education,spending on schools,education budget|spending of the state on education
+tertiary|SE.TER.ENRR|university enrolment|% of the age group|1|n|tertiary enrollment,tertiary enrolment,college enrollment,university enrollment,higher education enrolment|students of any age compared with the five years of age after school, so it can be above 100
+secondary|SE.SEC.ENRR|secondary school enrolment|% of the age group|1|n|secondary school enrollment,secondary enrolment,secondary enrollment,high school enrollment|pupils of any age compared with the age group, so it can be above 100
+pupils|SE.PRM.ENRL.TC.ZS|pupils per teacher|in primary schools|1|n|pupil teacher ratio,students per teacher,pupil-teacher ratio,student teacher ratio|pupils in primary schools for each teacher; not the size of a class
+compulsory|SE.COM.DURS|compulsory schooling|years|0|n|years of compulsory education,compulsory education,years of school,compulsory school years|years in which children have to go to school
+forest|AG.LND.FRST.ZS|forest area|% of land|1|y|forest,forest cover,forest share,woodland,share of forest,percentage of forest|land under trees that are at least 5 metres high, without orchards
+arable|AG.LND.ARBL.ZS|arable land|% of land|1|n|arable land share,share of arable land|land for crops that are sown every year
+farmland|AG.LND.AGRI.ZS|agricultural land|% of land|1|n|farmland,farm land,agricultural area,share of farmland|fields, orchards and pastures
+cerealyield|AG.YLD.CREL.KG|cereal yield|kg per hectare|0|n|grain yield,crop yield,yield of cereals|harvest of dry grain on a hectare
+cereals|AG.PRD.CREL.MT|cereal production|million tonnes|2:1e6|n|grain production,cereal harvest,grain harvest,production of cereals|dry grain harvested in the year
+energyuse|EG.USE.PCAP.KG.OE|energy use per person|kg of oil equivalent|0|n|energy use,energy consumption,energy consumption per capita,energy use per capita,energy consumption per person|energy before it is turned into electricity and fuels, for each person
+poweruse|EG.USE.ELEC.KH.PC|electricity consumption per person|kWh|0|y|electricity consumption,electricity use,power consumption,electricity consumption per capita,electricity use per capita,electricity use per person|electricity used in the year for each person, industry included
+renewable|EG.FEC.RNEW.ZS|renewable energy|% of energy used|1|y|renewable energy share,share of renewable energy,renewables,renewable energy consumption|energy from water, wind, sun, wood and other renewable sources, among all energy used in the end
+renewpower|EG.ELC.RNEW.ZS|renewable electricity|% of electricity made|1|n|share of renewable electricity,green electricity,electricity from renewables|electricity from water, wind, sun and other renewable sources
+nuclear|EG.ELC.NUCL.ZS|nuclear power|% of electricity made|1|n|nuclear energy,share of nuclear power,nuclear electricity,electricity from nuclear|electricity from nuclear plants
+coal|EG.ELC.COAL.ZS|coal power|% of electricity made|1|n|electricity from coal,share of coal power,coal electricity|electricity from coal
+exports|NE.EXP.GNFS.CD|exports|billion US$|1:1e9|y|export,value of exports,export volume|goods and services sold abroad in the year, at that year's prices and exchange rates
+imports|NE.IMP.GNFS.CD|imports|billion US$|1:1e9|y|import,value of imports,import volume|goods and services bought abroad in the year, at that year's prices and exchange rates
+exportshare|NE.EXP.GNFS.ZS|exports as a share of GDP|% of GDP|1|n|export share,exports share of gdp,exports percent of gdp,export ratio|goods and services sold abroad, compared with GDP
+debt|GC.DOD.TOTL.GD.ZS|central government debt|% of GDP|1|n|government debt,national debt,public debt,debt to gdp,debt,debt to gdp ratio,state debt|debt of the central government alone, without states, towns and social insurance
+tax|GC.TAX.TOTL.GD.ZS|tax revenue|% of GDP|1|n|taxes,tax burden,tax share,tax to gdp ratio|taxes of the central government; most contributions to social insurance do not count
+poverty|SI.POV.DDAY|extreme poverty|% of people|1|n|extreme poverty rate,people in extreme poverty,poverty rate,poverty|people who live on less than 3.00 dollars a day at the prices of 2021
+topten|SI.DST.10TH.10|income share of the richest tenth|% of all income|1|n|income share of the top 10%,income share of the richest 10%,share of the top 10%|income or spending of the tenth with most
+tourists|ST.INT.ARVL|tourist arrivals|million|2:1e6|y|tourists,number of tourists,tourism,foreign visitors,international tourists,visitors|visits from abroad in the year, for some countries with day visitors and for others only guests of hotels, so compare with care; a person who comes twice counts twice. The World Bank has nothing after 2020, the first year of the pandemic, when hardly anyone travelled
+migrants|SM.POP.TOTL.ZS|immigrants|% of people|1|n|migrants,share of immigrants,share of migrants,foreign born,foreign born population,immigrant population|people who were born in another country, or have no citizenship where they live
+netmigration|SM.POP.NETM|net migration|people|0|n|migration,net immigration|people who came minus people who left in the year
+labour|SL.TLF.CACT.ZS|labour force participation|% of people of 15 and over|1|n|labor force participation,labor force participation rate,labour force participation rate,participation rate|people who work or look for work, a model estimate of the ILO
+labourf|SL.TLF.CACT.FE.ZS|labour force participation of women|% of women of 15 and over|1|n|female labor force participation,female labour force participation,female labor force participation rate,working women|women who work or look for work, a model estimate of the ILO
+youthjobs|SL.UEM.1524.ZS|youth unemployment|% of the labour force of 15 to 24|1|y|youth unemployment rate,unemployment of young people|people of 15 to 24 without work who look for it, a model estimate of the ILO
+farmjobs|SL.AGR.EMPL.ZS|jobs in farming|% of jobs|1|n|employment in agriculture,people working in agriculture,farm workers,share of farmers,agricultural employment|jobs in farming, forestry and fishing, a model estimate of the ILO
+parliament|SG.GEN.PARL.ZS|women in parliament|% of seats|1|n|female members of parliament,share of women in parliament,women in politics|seats in the lower or only chamber
+mobiles|IT.CEL.SETS.P2|mobile phone contracts|per 100 people|1|n|mobile phones,cell phones,mobile phone subscriptions,cell phone subscriptions,mobile subscriptions|SIM cards in use, prepaid ones too; many people have more than one
+broadband|IT.NET.BBND.P2|broadband contracts|per 100 people|1|n|broadband,broadband subscriptions,fixed broadband|fixed internet lines of 256 kbit/s or more; one serves a whole household
+pm25|EN.ATM.PM25.MC.M3|air pollution|micrograms PM2.5 per m^3|1|y|pm2.5,fine dust,particulate matter,air quality,pm 2.5|fine dust in the air that people breathe, mean of the year weighted by where they live
+remittances|BX.TRF.PWKR.CD.DT|remittances|billion US$|3:1e9|n|money sent home from abroad,remittances received,money from abroad|money received from people who work abroad
+patents|IP.PAT.RESD|patent applications|applications by residents|0|n|patents,number of patents,patent filings|patents asked for by people and firms of the country at its own office
+research|GB.XPD.RSDV.GD.ZS|research spending|% of GDP|2|n|research and development,r&d spending,research and development spending,spending on research,r&d expenditure|spending on research and development, public and private
+farming|NV.AGR.TOTL.ZS|farming in the economy|% of GDP|1|n|agriculture share of gdp,agriculture,share of agriculture|value added by farming, forestry and fishing
+industry|NV.IND.TOTL.ZS|industry in the economy|% of GDP|1|n|industry share of gdp,share of industry,industry|value added by mines, factories, building, power and water
+services|NV.SRV.TOTL.ZS|services in the economy|% of GDP|1|n|services share of gdp,share of services,service sector|value added by trade, transport, offices, the state and other services
+rail|IS.RRS.TOTL.KM|railway lines|km|0|n|length of railways,rail network,railway length,rail lines,railways,railroads|routes in use, however many tracks they have
+refugees|SM.POP.RHCR.EA|number of refugees|people|0|n|refugees,refugees taken in,refugees hosted|refugees under the care of UNHCR who live there; Palestinian refugees, under UNRWA, are not in it
+rain|AG.LND.PRCP.MM|rainfall|mm a year|0|n|average rainfall,precipitation,annual rainfall,average precipitation|long-term mean over the whole country, snow included
+freshwater|ER.H2O.INTR.PC|fresh water per person|m^3 a year|0|n|freshwater resources,water resources,freshwater per capita|water of rivers and rain that begins inside the country, for each person
+co2total|EN.GHG.CO2.MT.CE.AR5|total CO2 emissions|million tonnes|1|y|co2 emissions,carbon emissions,carbon dioxide emissions,emissions of co2,total carbon emissions,carbon dioxide emissions total|carbon dioxide from fuels and industry, without land use
