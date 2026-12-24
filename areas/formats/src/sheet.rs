@@ -21,15 +21,16 @@ pub fn looks_table(t: &str) -> Option<Between> {
     let number = |c: &str| c.trim().starts_with(|c: char| c.is_ascii_digit() || "+-$€£.(".contains(c)) && c.contains(|c: char| c.is_ascii_digit());
     let first = rows.first().filter(|_| rows.len() > 1)?;
     // x = 1, y = 2 is work, and so are (1, 2) and [1, 2]
-    if sep != Between::Sign('\t') && (first.iter().any(|c| c.contains('=')) || t.trim_start().starts_with(['(', '[', '{'])) {
+    if sep != Between::Sign('\t') && (first.iter().any(|c| c.contains('=')) || rows.iter().any(|r| r[0].trim_start().starts_with('=')) || t.trim_start().starts_with(['(', '[', '{'])) {
         return None;
     }
     let typed = (0..first.len()).any(|k| rows[1..].iter().all(|r| r.get(k).is_none_or(|c| number(c) || c.trim().is_empty())) && rows[1..].iter().any(|r| r.get(k).is_some_and(|c| number(c))));
     let ok = match sep {
         Between::Sign('\t' | '|') => true,
         Between::Sign(s) => {
-            // 1,234 under 5,678 are two numbers and not two columns
-            let grouped = s == ',' && rows.iter().all(|r| r.iter().enumerate().all(|(k, c)| c.bytes().all(|b| b.is_ascii_digit()) && if k == 0 { (1..4).contains(&c.len()) } else { c.len() == 3 }));
+            // 1,234 under 5,678 are two numbers and not two columns, and so are 1.234,5 and 6.789,1
+            let point = |c: &str| c.contains('.') && c.split('.').enumerate().all(|(k, g)| g.bytes().all(|b| b.is_ascii_digit()) && if k == 0 { (1..4).contains(&g.len()) } else { g.len() == 3 });
+            let grouped = s == ',' && rows.iter().all(|r| r.len() == 2 && point(&r[0]) && !r[1].is_empty() && r[1].bytes().all(|b| b.is_ascii_digit())) || s == ',' && rows.iter().all(|r| r.iter().enumerate().all(|(k, c)| c.bytes().all(|b| b.is_ascii_digit()) && if k == 0 { (1..4).contains(&c.len()) } else { c.len() == 3 }));
             !grouped && (typed || !t.contains(&format!("{s} ")) || first.len() > 2 && rows.len() > 2)
         }
         _ => typed,
@@ -44,6 +45,9 @@ pub fn pasted(t: &str) -> Option<Expr> {
         let other = looks_json(t) && t.len() < 1 << 20 && json::Reader::new(t).whole().is_ok_and(|j| !json::is_table(&j));
         if other { Expr::call("ImportString", vec![Expr::str(t), Expr::str("JSON")]) } else { Expr::call("SemanticImportString", vec![Expr::str(t)]) }
     };
+    if t.trim_start().starts_with('<') {
+        return (t.len() < 1 << 20 && crate::xml::tree(t).is_ok()).then(|| Expr::call("ImportString", vec![Expr::str(t), Expr::str("XML")]));
+    }
     let asked = |q: &str, t: &str| Expr::call("TabularQuestion", vec![Expr::str(q.trim()), Expr::str(t)]);
     let (first, rest) = t.trim_start_matches(['\n', '\r']).split_once('\n').unwrap_or((t, ""));
     let (before, last) = t.trim_end().rsplit_once('\n').unwrap_or(("", t));
@@ -79,6 +83,7 @@ pub enum Asked {
     Summary,
     Chart { kind: &'static str, y: String, x: String },
     Statistic { what: &'static str, of: String, by: String },
+    Sort { by: String, down: bool },
 }
 const STATISTICS: &[(&str, &str)] = &[("average", "mean"), ("mean", "mean"), ("sum", "sum"), ("total", "sum"), ("median", "median"), ("smallest", "smallest"), ("lowest", "smallest"), ("minimum", "smallest"), ("min", "smallest"), ("least", "smallest"), ("largest", "largest"), ("highest", "largest"), ("biggest", "largest"), ("maximum", "largest"), ("max", "largest"), ("number", "count"), ("count", "count"), ("standard deviation", "standard deviation")];
 const SAID: &[(&str, &str, &str)] = &[
@@ -92,7 +97,7 @@ impl Asked {
         let low = fold(line);
         let t = low.trim().trim_end_matches([':', '?', '.', '!']).trim();
         let mut rest = t;
-        while let Some(r) = ["please ", "can you ", "could you ", "make ", "draw ", "show ", "give ", "me ", "create ", "find ", "calculate ", "compute ", "what is ", "what are ", "whats ", "what's ", "i want ", "i need ", "a ", "an ", "the "].iter().find_map(|w| rest.strip_prefix(w)) {
+        while let Some(r) = ["please ", "can you ", "could you ", "make ", "draw ", "show ", "give ", "me ", "create ", "find ", "calculate ", "compute ", "what is ", "what are ", "what was ", "what were ", "tell ", "whats ", "what's ", "i want ", "i need ", "a ", "an ", "the "].iter().find_map(|w| rest.strip_prefix(w)) {
             rest = r.trim_start();
         }
         let told: Option<Vec<_>> = rest.split([',', ';']).flat_map(|p| p.split(" and ")).map(|p| SAID.iter().find(|s| s.0 == p.trim()).map(|s| (s.1, quod_expr::parse(s.2).unwrap_or_default()))).collect();
@@ -104,6 +109,9 @@ impl Asked {
         }
         let these = |t: &str| ["this", "these", "it", "table", "this table", "the table", "these data", "this data", "data", "the data", "following", "following table"].contains(&t.trim());
         let words: Vec<&str> = rest.split(' ').collect();
+        if let Some(f) = crate::convert::format_named(rest).filter(|f| !matches!(*f, "Table" | "Text" | "Lines")) {
+            return Some(Asked::Format(f.into()));
+        }
         // "to json", "csv to json", "convert this table into markdown", "as a json file"
         if let Some(k) = words.iter().rposition(|w| ["to", "as", "into", "in"].contains(w)) {
             let to = words[k + 1..].iter().filter(|w| !["a", "an", "file", "format", "table", "text"].contains(*w)).copied().collect::<Vec<_>>().join(" ");
@@ -127,6 +135,12 @@ impl Asked {
             let (_, by) = halves(&format!(" {} ", words[3..].join(" ")));
             return Some(Asked::Statistic { what: "count", of: "rows".into(), by: column(&by) });
         }
+        // "sort by price", "order by date descending"
+        if let Some(r) = ["sort by ", "sorted by ", "order by ", "ordered by ", "sort it by ", "sort this by ", "sort the table by ", "sort rows by "].iter().find_map(|w| rest.strip_prefix(w)) {
+            let down = [" descending", " desc", " largest first", " highest first", " biggest first", " newest first", " down"].iter().find_map(|w| r.strip_suffix(w));
+            let up = [" ascending", " asc", " smallest first", " lowest first", " oldest first", " up"].iter().find_map(|w| r.strip_suffix(w));
+            return Some(Asked::Sort { by: column(down.or(up).unwrap_or(r).trim_end_matches(',')), down: down.is_some() });
+        }
         let k = words.iter().position(|w| ["chart", "graph", "plot", "diagram"].contains(w))?;
         let kind = match words[..k] { [] => "", ["bar" | "column"] => "bars", ["line"] => "line", ["scatter" | "dot" | "point"] => "points", _ => return None };
         let r = words[k + 1..].join(" ");
@@ -139,10 +153,16 @@ pub fn question(cx: &mut Cx, a: &[Expr]) -> R {
     let (q, t) = (a[0].as_str().unwrap_or(""), Expr::call("SemanticImportString", vec![a[1].clone()]));
     let s = |t: &str| Expr::str(t);
     Ok(Out::Eval(match Asked::of(q) {
-        None => return cx.refuse(No::Input, say!("The line “{q}” does not say what to do with the table. These can be asked: average of price by city, chart of price by day, summary, to JSON, decimal comma, day first, no headings", q = guess::shown(q))),
+        None => return cx.refuse(No::Input, say!("The line “{q}” does not say what to do with the table. These can be asked: average of price by city, chart of price by day, sort by price, summary, to JSON, decimal comma, day first, no headings", q = guess::shown(q))),
         Some(Asked::Told(v)) => Expr::call("SemanticImportString", std::iter::once(a[1].clone()).chain(v.into_iter().map(|(n, x)| Expr::call("Rule", vec![Expr::sym(n), x]))).collect()),
         Some(Asked::Format(f)) => Expr::call("ExportString", vec![t, s(&f)]),
         Some(Asked::Summary) => Expr::call("TabularSummary", vec![t]),
+        Some(Asked::Sort { by, down }) => Expr::call("TabularSort", vec![t, s(&by), Expr::call("Rule", vec![Expr::sym("Descending"), Expr::bool(down)])]),
+        // "chart of average price by city": the averages first
+        Some(Asked::Chart { kind, y, x }) if !x.is_empty() && matches!(Asked::of(&y), Some(Asked::Statistic { .. })) => {
+            let Some(Asked::Statistic { what, of, .. }) = Asked::of(&y) else { return Ok(Out::Same) };
+            Expr::call("TabularChart", vec![Expr::call("TabularStatistic", vec![t, s(what), s(&of), s(&x)]), s(""), s(&x), s(kind)])
+        }
         Some(Asked::Chart { kind, y, x }) => Expr::call("TabularChart", vec![t, s(&y), s(&x), s(kind)]),
         Some(Asked::Statistic { what, of, by }) => Expr::call("TabularStatistic", vec![t, s(what), s(&of), s(&by)]),
     }))
@@ -166,6 +186,14 @@ pub fn semantic(cx: &mut Cx, a: &[Expr]) -> R {
             None => cx.refuse(No::Input, "This JSON is no table. A table is a list of objects with the same names and plain values, or an object with lists that are equally long"),
         };
     }
+    // A title with an empty line under it
+    let t = match t.trim_start().split_once('\n') {
+        Some((title, rest)) if rest.trim_start_matches([' ', '\r']).starts_with('\n') && !title.contains('\t') && csv::between(t).is_none() && csv::between(rest.trim_start()).is_some() => {
+            cx.note(say!("The first line is taken as a title: {t}", t = guess::shown(title.trim())));
+            rest.trim_start_matches(['\n', '\r'])
+        }
+        _ => t,
+    };
     // Lines such as 1,5 are one column, if the comma is a decimal sign and no other sign parts the values
     let sep = csv::between(t).map(|s| if s == Between::Sign(',') && decimal == Some(',') && !t.contains('"') { Between::Sign('\t') } else { s });
     let Some(sep) = sep else {
@@ -207,8 +235,20 @@ pub fn types(cx: &mut Cx, a: &[Expr]) -> R {
 }
 
 // ---------- statistics ----------
-/// With what each addition loses carried along, as Neumaier does it.
+/// How many decimals these numbers have at most, if they are few enough to be counted in whole units of the last one.
+fn places(v: &[f64]) -> Option<i32> {
+    let all = |d: i32| v.iter().all(|x| (x * 10f64.powi(d)).abs() < 1e15 && (x * 10f64.powi(d)).round() / 10f64.powi(d) == *x);
+    (0..10).find(|d| all(*d))
+}
+/// 1.2 + 2.5 + 0.99 is 4.69: numbers that somebody has written with a few decimals are added as they were written. For
+/// others what each addition loses is carried along, as Neumaier does it.
 fn sum(v: &[f64]) -> f64 {
+    if let Some(d) = places(v).filter(|_| v.len() < 1 << 40) {
+        let n: i128 = v.iter().map(|x| (x * 10f64.powi(d)).round() as i128).sum();
+        if n.unsigned_abs() < 1 << 53 {
+            return n as f64 / 10f64.powi(d);
+        }
+    }
     let (mut s, mut lost) = (0f64, 0f64);
     for x in v {
         let t = s + x;
@@ -228,7 +268,7 @@ fn statistic(what: &str, v: &[f64]) -> Option<f64> {
         "count" => n as f64,
         "sum" => sum(v),
         "mean" => mean(),
-        "median" => if n % 2 == 1 { v[n / 2] } else { v[n / 2 - 1] / 2.0 + v[n / 2] / 2.0 },
+        "median" => if n % 2 == 1 { v[n / 2] } else { sum(&[v[n / 2 - 1] / 2.0, v[n / 2] / 2.0]) },
         "smallest" => v[0],
         "largest" => v[n - 1],
         _ if n < 2 => return None,
@@ -268,6 +308,34 @@ fn find<'t>(cx: &Cx, t: &'t Table, name: &str) -> R<&'t Column> {
     let same = |f: &dyn Fn(&str) -> bool| { let mut v = t.columns.iter().filter(|c| f(&fold(&c.name))); v.next().filter(|_| v.next().is_none()) };
     match t.column(name).or_else(|| same(&|c| c == n)).or_else(|| same(&|c| c.trim_end_matches('s') == n.trim_end_matches('s'))) { Some(c) => Ok(c), None => t.need(cx, name) }
 }
+/// `TabularSort[table, "price", Descending]`: rows that are equal there keep their order.
+pub fn sort(cx: &mut Cx, a: &[Expr]) -> R {
+    let Some(mut t) = Table::of(&a[0]) else { return Ok(Out::Same) };
+    let down = option(&a[2]).unwrap_or(false);
+    cx.spend(300 * (t.rows * (1 + t.columns.len())) as u64)?;
+    let _room = cx.room(64 * (t.rows * (1 + t.columns.len())) as u64)?;
+    let c = find(cx, &t, a[1].as_str().unwrap_or(""))?;
+    let mut order: Vec<usize> = (0..t.rows).collect();
+    let numbers = c.numbers();
+    let (days, words): (Vec<Vec<i64>>, Vec<String>) = match c.kind {
+        "date" => ((0..t.rows).map(|k| c.at(k).and_then(|d| guess::parts(&d)).unwrap_or_default()).collect(), vec![]),
+        "number" => Default::default(),
+        _ => (vec![], (0..t.rows).map(|k| c.at(k).map_or(String::new(), |v| v.as_str().map_or_else(|| v.to_string(), fold))).collect()),
+    };
+    order.sort_by(|i, j| {
+        let by = if let Some(v) = &numbers { v[*i].total_cmp(&v[*j]) } else if !days.is_empty() { days[*i].cmp(&days[*j]) } else { words[*i].cmp(&words[*j]) };
+        c.missing(*i).cmp(&c.missing(*j)).then(if down { by.reverse() } else { by })
+    });
+    for c in &mut t.columns {
+        let gaps = std::mem::take(&mut c.gaps);
+        c.values = Expr::call("Part", vec![c.values.clone(), Expr::ints(order.iter().map(|k| *k as i64 + 1).collect())]);
+        c.gaps = (0..order.len()).filter(|k| gaps.binary_search(&order[*k]).is_ok()).collect();
+    }
+    for c in &mut t.columns {
+        c.values = cx.value(&c.values)?;
+    }
+    Ok(Out::Done(t.expr(cx)?))
+}
 /// `TabularStatistic[table, "mean", "price", "city"]`
 pub fn one(cx: &mut Cx, a: &[Expr]) -> R {
     let Some(t) = Table::of(&a[0]) else { return Ok(Out::Same) };
@@ -295,7 +363,7 @@ pub fn one(cx: &mut Cx, a: &[Expr]) -> R {
         },
     };
     if let Some(c) = c.filter(|c| !c.gaps.is_empty() && what != "count") {
-        cx.note(say!("{n} rows without a value in {name} are left out", n = c.gaps.len(), name = c.name));
+        cx.note(say!("Rows without a value in {name} are left out, {n} of them", n = c.gaps.len(), name = c.name));
     }
     let unit = c.filter(|_| what != "count").map_or("", |c| c.unit.as_str());
     // Whole numbers have exact sums and keep being whole
@@ -315,7 +383,7 @@ pub fn one(cx: &mut Cx, a: &[Expr]) -> R {
         groups[j].extend(v);
     }
     if !g.gaps.is_empty() {
-        cx.note(say!("{n} rows without a value in {name} belong to no group", n = g.gaps.len(), name = g.name));
+        cx.note(say!("Rows without a value in {name} belong to no group, {n} of them", n = g.gaps.len(), name = g.name));
     }
     let name = match c { None => "rows".to_string(), Some(c) => format!("{what} of {}", c.name) };
     let found: Vec<Expr> = groups.iter_mut().map(|v| { v.sort_by(f64::total_cmp); statistic(what, v).map_or_else(|| Expr::call("Missing", vec![]), |x| quod_area::unit::quantity(out(x), unit)) }).collect();
@@ -377,6 +445,12 @@ pub fn chart(cx: &mut Cx, a: &[Expr]) -> R {
     let title = x.map_or(y.name.clone(), |x| format!("{} by {}", y.name, x.name));
     let (y, x) = (y.clone(), x.cloned());
     let x = match x { Some(c) if c.kind == "date" => Some(dates(cx, &c)?), x => x };
+    // Two bars in one place say nothing, and nobody knows whether their sum or their mean is wanted
+    if let Some(c) = x.as_ref().filter(|c| layers[0] == "bars" && c.kind == "text") {
+        if let Some((n, _)) = guess::counted(c).into_iter().find(|v| v.1 > 1) {
+            return cx.refuse(No::Input, say!("{n} stands in several rows. Ask for one number for each, such as: bar chart of average {y} by {x}, or total {y} by {x}", n = n.to_string(), y = y.name.clone(), x = c.name.clone()));
+        }
+    }
     // Only what is drawn goes into the chart
     let mut roles = vec![("y", y.name.clone())];
     t.columns = vec![];

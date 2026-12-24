@@ -201,7 +201,7 @@ pub fn read(cx: &mut Cx, t: &str) -> R<Expr> {
     let _room = cx.room(20 * t.len() as u64)?;
     tree(t).or_else(|m| cx.refuse(No::Input, m))
 }
-fn tree(t: &str) -> Result<Expr, Say> {
+pub fn tree(t: &str) -> Result<Expr, Say> {
     let mut p = Pieces::new(t);
     let (mut open, mut root): (Vec<Open>, Option<Expr>) = (vec![], None);
     let element = |(n, a, v): Open| Expr::call("XMLElement", vec![Expr::str(n), Expr::list(a), Expr::list(v)]);

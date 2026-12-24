@@ -69,7 +69,7 @@ pub fn last(t: &str, w: bool) -> String {
 fn some(cx: &Cx, p: &mut Path, n: i64, keep: bool) -> R<()> {
     let (len, k) = (p.parts.len(), n.unsigned_abs() as usize);
     if k > len {
-        return cx.refuse(No::Undefined, say!("This path has only {len} names", len));
+        return cx.refuse(No::Undefined, say!("The number of names in this path is only {len}", len));
     }
     p.parts = if keep { p.parts[if n >= 0 { 0..k } else { len - k..len }].to_vec() } else if n >= 0 { p.parts[k..].to_vec() } else { p.parts[..len - k].to_vec() };
     // Without its first names a path begins nowhere

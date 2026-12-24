@@ -10,6 +10,11 @@ pub const BASES: &[(&str, &[u8], u32)] = &[
     ("Base32", b"ABCDEFGHIJKLMNOPQRSTUVWXYZ234567", 5),
     ("Base16", b"0123456789abcdef", 4),
 ];
+pub fn base_named(t: &str) -> Option<Expr> {
+    let t = quod_area::fold(t.trim()).replace(' ', "");
+    let n = match t.as_str() { "hex" | "hexadecimal" => "base16", t => t };
+    BASES.iter().find(|b| b.0.eq_ignore_ascii_case(n)).map(|b| Expr::str(b.0))
+}
 /// So many signs make a whole number of bytes: 4 of base64, 8 of base32, 2 of base16.
 fn group(bits: u32) -> usize {
     match bits { 6 => 4, 5 => 8, _ => 2 }
@@ -175,6 +180,10 @@ fn base<'a>(cx: &Cx, e: &'a Expr) -> R<&'a str> {
 pub fn base_encode(cx: &mut Cx, a: &[Expr]) -> R {
     let (b, n) = (of(cx, &a[0])?, base(cx, &a[1])?);
     cx.spend(10 * b.len() as u64)?;
+    // "what is aGk= in base64" may want the other way
+    if let Some(t) = a[0].as_str().filter(|t| t.ends_with('=')).and_then(|t| decode(t, n).ok()).and_then(|b| String::from_utf8(b).ok()).filter(|t| !t.chars().any(char::is_control)) {
+        cx.note(say!("This text is {base} already, and stands for “{t}”. To read it, ask: base64 decode {x}", base = n.to_lowercase(), t = crate::guess::shown(&t), x = a[0].as_str().unwrap_or("").to_string()));
+    }
     Ok(Out::Done(Expr::str(encode(&b, n))))
 }
 pub fn base_decode(cx: &mut Cx, a: &[Expr]) -> R {

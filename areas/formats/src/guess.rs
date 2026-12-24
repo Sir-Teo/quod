@@ -346,7 +346,7 @@ pub fn table(cx: &mut Cx, mut rows: Vec<Row>, sep: Between, told: Told) -> R<Tab
     }
     let blank = rows.iter().filter(|r| empty(r)).count();
     if blank > 0 {
-        notes.push(say!("{n} empty lines are left out", n = blank));
+        notes.push(say!("Empty lines are left out, {n} of them", n = blank));
         rows.retain(|r| !empty(r));
     }
     if rows.is_empty() {
@@ -362,7 +362,7 @@ pub fn table(cx: &mut Cx, mut rows: Vec<Row>, sep: Between, told: Told) -> R<Tab
     }
     let short = rows.iter().filter(|r| r.len() < wide).count();
     if short > 0 {
-        notes.push(say!("{n} rows are shorter than the first. What is missing at their end is taken as no value", n = short));
+        notes.push(say!("Of the rows {n} are shorter than the first. What is missing at their end is taken as no value", n = short));
     }
     cx.spend(200 * (rows.len() * wide) as u64)?;
     let _room = cx.room(64 * (rows.len() * wide) as u64)?;

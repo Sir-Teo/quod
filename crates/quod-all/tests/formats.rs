@@ -105,7 +105,7 @@ fn data_that_grows_without_end_stops() {
 #[test]
 fn texts_that_are_no_table_are_left_alone() {
     let reader = &quod_all::shared().reader;
-    for t in ["x = 1, y = 2\nx + y", "{1, 2}\n{3, 4}", "(1, 2)\n(3, 4)", "I bought apples, pears\nand bread, milk", "2x + 3 = 7\n2x = 4\nx = 2", "3\n5\n8", "[1, 2, 3]", "[[1, 2], [3, 4]]", "derivative of x^2,\nplease", "1,234\n5,678", "f[x_] := x^2\nf[3]", "hello, world"] {
+    for t in ["x = 1, y = 2\nx + y", "1.234,5\n6.789,1", "1,2,3\n4,5,6\n= 7", "{1, 2}\n{3, 4}", "(1, 2)\n(3, 4)", "I bought apples, pears\nand bread, milk", "2x + 3 = 7\n2x = 4\nx = 2", "3\n5\n8", "[1, 2, 3]", "[[1, 2], [3, 4]]", "derivative of x^2,\nplease", "1,234\n5,678", "f[x_] := x^2\nf[3]", "hello, world"] {
         assert!(reader.pasted(t).is_none(), "{t:?} is taken for a table: {}", reader.pasted(t).unwrap().expr);
     }
     // A line that means nothing beside a table is said to be so

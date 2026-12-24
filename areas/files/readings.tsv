@@ -1,0 +1,15 @@
+full name of heic file	FullName[Entity["FileEnding", "heic file"]]	
+contents of .shp file	FileContents[Entity["FileEnding", "shp file"]]	
+mime type of json	MediaType[Entity["FileEnding", "json file"]]	
+media type of png files	MediaType[Entity["FileEnding", "png file"]]	
+what is a csv file	Entity["FileEnding", "csv file"] ; KindOfFile[Entity["FileEnding", "csv file"]]	Media type ; contents ; full name ; media type
+file extension heic	KindOfFile[Entity["FileEnding", "heic file"]]	Media type
+extension of report.final.pdf	FileExtension["report.final.pdf"]	
+list files	FolderContents[]	
+does example.txt exist	FileExistsQ["example.txt"]	
+how big is example.txt	FileSize["example.txt"]	
+what kind of file is example.txt	FileFormat["example.txt"]	
+open example.csv	OpenedFile["example.csv"]	
+read the file example.txt	OpenedFile["example.txt"]	
+open my file	OpenHelp[]	
+how do i open a csv file	OpenHelp[]	

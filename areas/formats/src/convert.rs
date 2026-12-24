@@ -289,6 +289,7 @@ pub fn export_string(cx: &mut Cx, a: &[Expr]) -> R {
                 s
             }
         }
+        "XML" if Table::of(e).is_some() => return cx.refuse(No::Unsupported, "Nobody has agreed on how a table is written in XML. CSV, JSON, HTML and XLSX can hold it"),
         "XML" => xml::write(cx, e)?,
         "Text" => e.as_str().map_or_else(|| e.to_string(), String::from),
         "Lines" => if e.is_list() { e.args().iter().map(|x| cell(x).0 + "\n").collect() } else { return cx.refuse(No::Input, "Lines are made of a list, one value in each line") },
@@ -318,8 +319,15 @@ pub fn export_bytes(cx: &mut Cx, a: &[Expr]) -> R {
     };
     Ok(Out::Done(bytes::made(&b)))
 }
-/// Asked without a table: "csv to json".
-pub fn nothing_pasted(cx: &mut Cx, a: &[Expr]) -> R {
+/// Asked without a table: "csv to json". The answer says where the table goes.
+pub fn nothing_pasted(_: &mut Cx, a: &[Expr]) -> R {
     let f = |k: usize| a[k].as_str().and_then(format_named).unwrap_or("CSV");
-    cx.refuse(No::Input, say!("Paste the {from} below these words, in the same box, and it becomes {to}", from = f(0), to = f(1)))
+    let (from, to) = (f(0), f(1));
+    Ok(Out::Done(Expr::str(if from == "XLSX" && !BINARY.contains(&to) {
+        format!("Copy the cells in the spreadsheet and paste them below these words, in the same box, and they become {to}")
+    } else if BINARY.contains(&to) || BINARY.contains(&from) {
+        format!("{} is made of bytes and not of text that can be pasted. In the program for the terminal: Export[\"new.{}\", Import[\"old file\"]]", if BINARY.contains(&to) { to } else { from }, to.to_lowercase())
+    } else {
+        format!("Paste the {from} below these words, in the same box, and it becomes {to}")
+    })))
 }

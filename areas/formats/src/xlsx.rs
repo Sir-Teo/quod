@@ -242,7 +242,7 @@ pub fn read(cx: &mut Cx, b: &[u8], want: &str) -> R {
         cx.note(say!("Cells with an error such as {e} are taken as no value", e));
     }
     if notes.empty > 0 {
-        cx.note(say!("{n} formulas have no stored result in this file, so their cells are empty. Open it in a spreadsheet program and save it once", n = notes.empty));
+        cx.note(say!("Formulas without a stored result, {n} of them, are empty cells here. Open it in a spreadsheet program and save it once", n = notes.empty));
     }
     if matches!(want, "" | "Data") {
         let cell = |c: Cell| match c { Cell::Gap => Expr::str(""), Cell::Text(t) => Expr::str(t), Cell::Int(n) => Expr::from(n), Cell::Real(x) => Expr::real(x), Cell::Truth(b) => Expr::bool(b), Cell::Date(v) => guess::date_object(v) };

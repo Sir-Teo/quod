@@ -200,7 +200,7 @@ pub fn read_binary(cx: &mut Cx, a: &[Expr]) -> R {
     cx.spend(10 * b.len() as u64)?;
     let _room = cx.room(8 * (b.len() / step) as u64)?;
     if b.len() % step != 0 {
-        cx.note(say!("{n} bytes at the end make no whole number and are left out", n = b.len() % step));
+        cx.note(say!("At the end stand bytes that make no whole number, {n} of them, and they are left out", n = b.len() % step));
     }
     let raw = |c: &[u8]| c.iter().enumerate().fold(0u64, |v, (k, x)| v | (*x as u64) << (8 * if big { step - 1 - k } else { k }));
     let it = b.chunks_exact(step).map(raw);
@@ -317,6 +317,6 @@ pub fn new_folder(cx: &mut Cx, a: &[Expr]) -> R {
     Ok(Out::Done(a[0].clone()))
 }
 /// "open my file": nobody has said which.
-pub fn help(cx: &mut Cx, _: &[Expr]) -> R {
-    cx.refuse(No::Input, "Copy the cells or the text and paste them into the box, all lines together: a table is read as one. In the program for the terminal write the name of the file, such as: open sales.csv")
+pub fn help(_: &mut Cx, _: &[Expr]) -> R {
+    Ok(Out::Done(Expr::str("Copy the cells or the text and paste them into the box, all lines together: a table is read as one. In the program for the terminal write the name of the file, such as: open sales.csv")))
 }
