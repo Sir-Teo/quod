@@ -7,7 +7,10 @@ use quod_expr::Expr;
 
 pub const AREA: Area = Area::new("molecules", "Molecules", &[
     Entry::value("Molecule", "a molecule").read(typed).samples(&[("ethanol", "Molecule[\"CCO\"]"), ("benzene", "Molecule[\"C1=CC=CC=C1\"]"), ("caffeine", "Molecule[\"CN1C=NC2=C1C(=O)N(C(=O)N2C)C\"]")])
-        .short(|e| format!("the molecule {}", e.args().first().and_then(|a| a.as_str()).unwrap_or("")))
+        .short(|e| {
+            let s = e.args().first().and_then(|a| a.as_str()).unwrap_or("");
+            KNOWN.iter().find(|k| k.1 == s).map_or(format!("the molecule {s}"), |k| format!("{} ({s})", k.0))
+        })
         .becomes(&[("Graph", "BondGraph[#]")])
         .cards(&[("Formula", "MolecularFormula[#]"), ("Molar mass", "MolarMass[#]")]),
     Entry::run("Molecule[smiles: Text] -> Molecule", "the molecule with this SMILES text", Exact, molecule).cite("Weininger 1988, SMILES").examples(&[("Molecule[\"CCO\"]", "Molecule[\"CCO\"]"), ("Molecule[\"C(C\"]", "refused SMILES")]),
