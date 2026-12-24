@@ -2,8 +2,7 @@
 """Compare Quod with SymPy/mpmath on seeded random problems.
 
 SymPy is only a test oracle here; nothing Quod ships depends on it.
-usage: compare.py [--kernel] [seed] [problems per kind]
---kernel asks the new kernel instead of the engine that the program uses now.
+usage: compare.py [seed] [problems per kind]
 """
 import concurrent.futures as cf, json, os, random, re, subprocess, sys
 import mpmath as mp
@@ -11,8 +10,7 @@ import sympy as sy
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 QUOD = os.path.join(ROOT, 'target/release/quod')
-ENGINE = ['--kernel'] if '--kernel' in sys.argv else []
-ARGS = [a for a in sys.argv[1:] if a != '--kernel']
+ARGS = sys.argv[1:]
 x, n, k = sy.symbols('x n k')
 FUNCS = {'Sin': sy.sin, 'Cos': sy.cos, 'Tan': sy.tan, 'Sec': sy.sec, 'Csc': sy.csc, 'Cot': sy.cot, 'Log': sy.log, 'Sqrt': sy.sqrt,
          'ArcTan': sy.atan, 'ArcSin': sy.asin, 'ArcCos': sy.acos, 'ArcSinh': sy.asinh, 'ArcCosh': sy.acosh, 'ArcTanh': sy.atanh,
@@ -150,7 +148,7 @@ def truth(kind, data, t):
 def run(job):
     kind, q, data = job
     try:
-        p = subprocess.run([QUOD, *ENGINE, '--json', q], capture_output=True, text=True, timeout=20)
+        p = subprocess.run([QUOD, '--json', q], capture_output=True, text=True, timeout=20)
         a = json.loads(p.stdout)
     except subprocess.TimeoutExpired:
         return kind, q, 'timeout', '', ''

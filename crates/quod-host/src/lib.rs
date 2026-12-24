@@ -61,6 +61,11 @@ impl System {
             }
         }
     }
+    /// The functions of the areas without their wordings, for who asks in the language: it is there in half the time.
+    pub fn functions(areas: &[&'static quod_area::Area], reviewed: &str, world: Arc<dyn World>) -> Result<Arc<quod_kernel::Registry>, String> {
+        let said = |b: table::Bad| format!("{}: {}", b.area, b.text);
+        link::registry(&Arc::new(table::Table::new(areas, reviewed).map_err(said)?), world, None).map_err(said)
+    }
     pub fn kernel(&self) -> Kernel {
         session(&self.registry)
     }

@@ -138,7 +138,7 @@ pub struct How {
 pub fn run(st: &Style, args: &[String], how: How) -> i32 {
     let How { json, batch, file, steps, timing } = how;
     let started = Instant::now();
-    let table = quod_all::system().registry;
+    let table = quod_all::functions();
     let mut k = Kernel::new(table.clone());
     if timing {
         println!("the kernel was ready after {:.1} ms", started.elapsed().as_secs_f64() * 1e3);

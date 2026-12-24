@@ -232,8 +232,8 @@ impl Lexer<'_> {
         }
         let code = if self.math { &[] } else { CODE };
         for op in code.iter().chain(OPS) {
-            let o: Vec<char> = op.chars().collect();
-            if self.s[self.i..].starts_with(&o) {
+            // Each token is held against all of them, so nothing is allocated for it.
+            if op.chars().enumerate().all(|(k, c)| self.s.get(self.i + k) == Some(&c)) {
                 if self.math && matches!(*op, "[[" | "." | ":" | "//" | "++" | "--" | "&" | "||") {
                     continue;
                 }
@@ -241,7 +241,7 @@ impl Lexer<'_> {
                 if matches!(*op, "/." | "=.") && self.peek(2).is_ascii_digit() {
                     continue;
                 }
-                self.i += o.len();
+                self.i += op.chars().count();
                 self.open += match *op {
                     "(" | "[" | "{" => 1,
                     ")" | "]" | "}" => -1,

@@ -11,6 +11,7 @@ use quod_graphics::scene::esc;
 use quod_kernel::Kernel;
 use std::cell::RefCell;
 
+#[link(wasm_import_module = "env")]
 unsafe extern "C" {
     /// Seconds since any fixed moment. The page gives this function with the module; WebAssembly itself has no clock.
     safe fn quod_now() -> f64;

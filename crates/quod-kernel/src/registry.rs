@@ -353,7 +353,10 @@ impl Registry {
                     n as usize
                 };
                 let domain = domain.map(|d| (last(&d), d)).map(|(n, d)| (d, n));
-                f.derivative.iter().try_for_each(|d| read(d).map(drop))?;
+                // Hundreds of formulas, needed one at a time: they are read when they are used, and all of them in every test.
+                if cfg!(debug_assertions) {
+                    f.derivative.iter().try_for_each(|d| read(d).map(drop))?;
+                }
                 let place = &mut r.by_id[id / 64].get_or_insert_with(|| Box::new([const { None }; 64]))[id % 64];
                 let again = k >= first && !lent.insert(f.name);
                 match place {

@@ -27,6 +27,10 @@ fn measured(v: &quod_expr::Expr) -> Option<String> {
         _ => Some(v).filter(|v| quod_area::unit::is_around(v)).map(quod_area::unit::math::around_text),
     }
 }
+/// The functions of the program without the reader of questions. An area that does not fit is left out by `system`.
+pub fn functions() -> std::sync::Arc<quod_kernel::Registry> {
+    quod_host::System::functions(AREAS, REVIEWED, std::sync::Arc::new(quod_host::Nowhere)).unwrap_or_else(|_| system().registry)
+}
 pub fn system() -> quod_host::System {
     quod_host::System::new(AREAS, SETTLED, REVIEWED, std::sync::Arc::new(quod_host::Nowhere)).expect("the numbers and units work without any area")
 }

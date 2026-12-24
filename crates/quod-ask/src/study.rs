@@ -343,8 +343,9 @@ pub fn asymptotes(f: &Expr, x: &Expr, brain: &mut dyn Brain) -> Vec<Row> {
         let a = brain.answer(&call("Limit", &[f, &call("Rule", &[x, to])])).ok()?;
         a.result.clone().filter(|r| numeric::real(r).is_some_and(f64::is_finite)).map(|r| (r, Grade::of(a.grade)))
     };
-    let up = limit(f, &infinity());
-    let down = limit(f, &neg(&infinity()));
+    // The numerator has the higher degree: the values leave every line that lies flat, so there is no limit to look for.
+    let grows = rational && sp::coeffs(&n, x).zip(sp::coeffs(&d, x)).is_some_and(|(p, q)| p.len() > q.len() && p.iter().chain(&q).all(|c| c.is_number()));
+    let (up, down) = if grows { (None, None) } else { (limit(f, &infinity()), limit(f, &neg(&infinity()))) };
     match (&up, &down) {
         (Some((a, g)), Some((b, h))) if a == b => out.push(Row::new("Horizontal asymptote", equals(&s("y"), a), if g == h { *g } else { Grade::CHECKED })),
         _ => {
