@@ -113,10 +113,15 @@ pub fn to(cx: &mut Cx, a: &[Expr]) -> R {
     let (k, how) = (few(cx, &a[1], -1000)?, rule(&a[2]));
     Ok(Out::Done(Expr::rat(at_places(cx, &a[0], k, how)?)))
 }
+/// A number that shows its zeros: 2.50 is a decimal of three digits, and 2.68 needs no such help and stays exact.
+fn zeros_kept(r: Rat, wanted: usize) -> R {
+    let bare = r.is_zero() || places(&r).is_none_or(|k| k >= wanted);
+    Ok(Out::Done(if bare { Expr::rat(r) } else { let n = wanted as i64 + order(&r) + 1; Expr::dec(r, n.max(1) as u32) }))
+}
 pub fn written(cx: &mut Cx, a: &[Expr]) -> R {
     let (k, how) = (few(cx, &a[1], 0)?, rule(&a[2]));
     let r = at_places(cx, &a[0], k, how)?;
-    text(fixed(&r, k as usize))
+    zeros_kept(r, k as usize)
 }
 /// The power of ten of the first digit.
 fn order(r: &Rat) -> i64 {
@@ -149,7 +154,7 @@ pub fn written_significant(cx: &mut Cx, a: &[Expr]) -> R {
     if k > n - 1 && n < 30 {
         cx.note(say!("To show which digits count, write {t}", t = scientific(&r, n as usize, k)));
     }
-    text(fixed(&r, (n - 1 - k).max(0) as usize))
+    zeros_kept(r, (n - 1 - k).max(0) as usize)
 }
 fn scientific(r: &Rat, digits: usize, k: i64) -> String {
     let m = fixed(&(r * &Rat::from(10).pow(-k)), digits - 1);
@@ -173,7 +178,7 @@ fn show(r: &Rat, step: &Rat) -> String {
 pub fn nearest(cx: &mut Cx, a: &[Expr]) -> R {
     let how = rule(&a[2]);
     let r = multiple(cx, &a[0], &a[1], how)?;
-    text(show(&r, &rational(cx, &a[1])?))
+    zeros_kept(r, places(&rational(cx, &a[1])?).unwrap_or(0))
 }
 pub fn amount(cx: &mut Cx, a: &[Expr]) -> R {
     let [v, u] = a[0].args() else { return Ok(Out::Same) };
@@ -182,11 +187,11 @@ pub fn amount(cx: &mut Cx, a: &[Expr]) -> R {
 }
 pub fn up(cx: &mut Cx, a: &[Expr]) -> R {
     let r = multiple(cx, &a[0], &a[1], "Ceiling")?;
-    text(show(&r, &rational(cx, &a[1])?))
+    zeros_kept(r, places(&rational(cx, &a[1])?).unwrap_or(0))
 }
 pub fn down(cx: &mut Cx, a: &[Expr]) -> R {
     let r = multiple(cx, &a[0], &a[1], "Floor")?;
-    text(show(&r, &rational(cx, &a[1])?))
+    zeros_kept(r, places(&rational(cx, &a[1])?).unwrap_or(0))
 }
 
 // ---------- powers of ten ----------

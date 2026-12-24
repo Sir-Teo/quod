@@ -80,10 +80,17 @@ pub fn quotient(cx: &mut Cx, a: &[Expr]) -> R {
     let (q, r) = divided(cx, a)?;
     Ok(Out::Done(Expr::list(vec![Expr::int(q), Expr::int(r)])))
 }
-pub fn division(cx: &mut Cx, a: &[Expr]) -> R {
+fn check(cx: &mut Cx, a: &[Expr]) -> R<(Int, Int)> {
     let (q, r) = divided(cx, a)?;
     cx.note(say!("{n} = {d}×{q} + {r}", n = a[0], d = a[1], q = Expr::int(q.clone()), r = Expr::int(r.clone())));
-    rows(vec![("quotient".into(), Expr::int(q)), ("remainder".into(), Expr::int(r))])
+    Ok((q, r))
+}
+pub fn division(cx: &mut Cx, a: &[Expr]) -> R {
+    let (q, r) = check(cx, a)?;
+    crate::write::text(format!("{q} remainder {r}"))
+}
+pub fn remainder(cx: &mut Cx, a: &[Expr]) -> R {
+    done(check(cx, a)?.1)
 }
 pub fn inverse(cx: &mut Cx, a: &[Expr]) -> R {
     let m = int(&a[1]);
