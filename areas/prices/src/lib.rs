@@ -146,7 +146,7 @@ pub const AREA: Area = Area::new("prices", "Prices and money", &[
         .examples(&[("effective annual rate 12% monthly", "Quantity[126825/10000, \"%\"]"), ("EffectiveInterest[Quantity[5000, \"%\"], 1]", "refused up to 1000 %")]),
 
     // ---------- coins ----------
-    Entry::run("CoinsInAmount[coin: CoinOrNote, amount: PriceAmount] -> Integer", "how many coins or notes of one sort make an amount", Exact, pay::coins).cite(COUNTED)
+    Entry::run("CoinsInAmount[coin: CoinOrNote, amount: CurrencyAmount] -> Integer", "how many coins or notes of one sort make an amount", Exact, pay::coins).cite(COUNTED)
         .ask(&["how many {coin} (in|are in|make|make up|for|is|are|to make) {amount}"])
         .examples(&[("how many quarters in $10", "40"), ("how many 20p coins in 5 pounds", "25"), ("how many nickels are in 1.02 dollars", "20"), ("CoinsInAmount[Quantity[1/4, \"$\"], Quantity[5, \"EUR\"]]", "refused two currencies")]),
     Entry::run("CoinsWorth[coins: CoinHeap] -> PriceAmount", "what several coins are worth together", Exact, pay::heap).cite("31 U.S. Code § 5112; the examples were added up by hand")

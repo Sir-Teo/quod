@@ -45,7 +45,7 @@ pub fn rates(cx: &Cx, code: &str, monthly: bool) -> R<&'static Series> {
     static TEXT: OnceLock<Option<Vec<Series>>> = OnceLock::new();
     cx.spend(200_000)?;
     let all = TEXT.get_or_init(|| {
-        let b = include_bytes!("rates.pack");
+        let b = include_bytes!("rates.deflate");
         let size = u32::from_le_bytes([b[0], b[1], b[2], b[3]]) as usize;
         let text: &'static str = String::from_utf8(quod_area::flate::inflate(&b[4..], size).ok()?).ok()?.leak();
         Some(text.lines().filter_map(Series::of).collect())

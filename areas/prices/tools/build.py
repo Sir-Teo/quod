@@ -17,7 +17,7 @@
   python3 -I tools/build.py <folder>
 
 series.txt: name|m or y for monthly or yearly|first month or year|values, with e behind an estimate
-rates.pack: the size, then by DEFLATE two lines for each currency: code|m or y|first month or year|units of it for one euro
+rates.deflate: the size, then by DEFLATE two lines for each currency: code|m or y|first month or year|units of it for one euro
 A gap is an empty value.
 """
 import csv, os, re, sys, zlib
@@ -101,5 +101,5 @@ by_month, by_year = rates("ecb_m.csv", number), rates("ecb_y.csv", int)
 text = "".join(f"{c}|m|{monthly(d)}\n{c}|y|{yearly(by_year[c])}\n" for c, d in sorted(by_month.items())).encode()
 z = zlib.compressobj(9, zlib.DEFLATED, -15)
 data = z.compress(text) + z.flush()
-open(os.path.join(OUT, "rates.pack"), "wb").write(len(text).to_bytes(4, "little") + data)
+open(os.path.join(OUT, "rates.deflate"), "wb").write(len(text).to_bytes(4, "little") + data)
 print(len(out), "series;", len(by_month), "currencies,", len(text), "bytes, packed", len(data))
