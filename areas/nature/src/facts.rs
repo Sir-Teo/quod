@@ -22,7 +22,7 @@ const PARTS: &[Fact] = &[
 const MEASURES: &[Fact] = &[
     ("body temperature|temperature|normal temperature|normal body temperature|average body temperature", 37.0, 37.0, "degC", "The average that is taught. From 36.5 to 37.3 \u{b0}C (97.8 to 99.1 \u{b0}F) is normal at rest, lower in the morning than in the evening", PLUS),
     ("pulse|resting pulse|heart rate|resting heart rate|normal pulse|heartbeats per minute", 60.0, 100.0, "1/min", "For a grown person at rest. Trained people are often below it, children above", PLUS),
-    ("breaths|breathing rate|respiratory rate|breaths per minute|normal breathing rate", 12.0, 18.0, "1/min", "For a grown person at rest", PLUS),
+    ("breathing rate|breaths|respiratory rate|breaths per minute|normal breathing rate", 12.0, 18.0, "1/min", "For a grown person at rest", PLUS),
 ];
 fn row(rows: &'static [Fact], t: &str) -> Option<Expr> {
     let t = fold(t.trim().trim_end_matches('?').trim());
@@ -73,6 +73,9 @@ fn past(t: &str) -> Option<&'static Past> {
 }
 pub fn prehistoric(t: &str) -> Option<Expr> {
     past(t).map(|p| Expr::str(p.0))
+}
+pub fn epoch(t: &str) -> Option<&'static str> {
+    past(t).map(|p| EPOCHS[p.2].0)
 }
 pub fn is_prehistoric(e: &Expr) -> bool {
     e.as_str().is_some_and(|t| past(t).is_some_and(|p| p.0 == t))

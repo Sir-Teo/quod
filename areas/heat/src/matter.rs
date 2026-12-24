@@ -39,8 +39,8 @@ impl Material {
     }
 }
 pub const ALL: &[Material] = &[
-    liquid("water|liquid water|tap water", 1000.0, 4186.0, 0.6, 210.0).turns((0.0, 334.0), (100.0, 2256.0)),
-    Material { names: "ice|frozen water|ice cubes", density: 917.0, heat: 2090.0, melts: Some((0.0, 334.0)), boils: None, conducts: 2.2, grows: 0.0, swells: 0.0 },
+    liquid("water|liquid water|tap water|the water|coffee|tea|bath water|pool water|bath|bathtub|pool|swimming pool|boiler|water boiler|hot water tank|water tank|hot water cylinder|aquarium", 1000.0, 4186.0, 0.6, 210.0).turns((0.0, 334.0), (100.0, 2256.0)),
+    Material { names: "ice|frozen water|ice cubes|melting ice", density: 917.0, heat: 2090.0, melts: Some((0.0, 334.0)), boils: None, conducts: 2.2, grows: 0.0, swells: 0.0 },
     solid("steam|water vapour|water vapor", 2020.0, 0.0, 0.0),
     Material { names: "air|dry air", density: 1.204, heat: 1005.0, melts: None, boils: None, conducts: 0.023, grows: 0.0, swells: 3400.0 },
     solid("aluminium|aluminum|al", 900.0, 220.0, 25.0).turns((660.0, 380.0), (0.0, 0.0)),

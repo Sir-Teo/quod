@@ -82,7 +82,8 @@ fn index() -> &'static HashMap<String, usize> {
 /// The name as it is shown, and the line it stands in.
 fn lookup(t: &str) -> Option<(&'static str, &'static Living)> {
     let t = fold(t.trim().trim_end_matches('?').trim());
-    let t = ["a ", "an ", "the "].iter().find_map(|a| t.strip_prefix(a)).unwrap_or(&t).to_string();
+    let t = ["a ", "an ", "the "].iter().find_map(|a| t.strip_prefix(a)).unwrap_or(&t);
+    let t = [" plant", " plants"].iter().find_map(|w| t.strip_suffix(w)).unwrap_or(t).to_string();
     let last = t.rfind(' ').map_or(0, |k| k + 1);
     let one = format!("{}{}", &t[..last], singular(&t[last..]));
     for t in [&t, &one] {
@@ -119,9 +120,12 @@ const EATEN: &[&str] = &["Gallus gallus", "Meleagris gallopavo", "Anas platyrhyn
 pub fn is_item(e: &Expr) -> bool {
     matches!(e.args_of("LivingItem"), Some([t]) if t.as_str().is_some())
 }
-/// `lion, a mammal`: what it is stands beside the name.
+/// `lion, a mammal`: what it is stands beside the name, and with animals of the past when they lived.
 pub fn said_item(e: &Expr) -> String {
     let t = text(e).unwrap_or("");
+    if let Some(epoch) = lookup(t).is_none().then(|| crate::facts::epoch(t)).flatten() {
+        return format!("{t}, an animal of the {epoch}");
+    }
     let what = lookup(t).map(|l| l.1.kind()).or(breed(t).map(|_| "breed of dog")).unwrap_or("animal of the past");
     format!("{t}, {} {what}", if what.starts_with(['a', 'e', 'i', 'o', 'u']) { "an" } else { "a" })
 }

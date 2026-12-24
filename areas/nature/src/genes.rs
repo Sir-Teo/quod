@@ -110,9 +110,22 @@ pub fn square(cx: &mut Cx, a: &[Expr]) -> R {
 
 // ---------- blood groups ----------
 
+/// `4 %`, `0.0001`, `1 in 10000`.
+pub fn share(t: &str) -> Option<Expr> {
+    let t = t.trim().trim_end_matches(',');
+    let n = |t: &str| quod_area::unit::typed(t.trim())?.as_rat();
+    let v = match t.strip_suffix('%').or(t.strip_suffix(" percent")) {
+        Some(p) => &n(p)? * &Rat::frac(1, 100),
+        None => match t.split_once(" in ").or(t.split_once(" out of ")) { Some((a, b)) if !n(b)?.is_zero() => &n(a)? / &n(b)?, _ => n(t)? },
+    };
+    Some(Expr::rat(v)).filter(is_share)
+}
+pub fn is_share(e: &Expr) -> bool {
+    e.as_rat().is_some_and(|x| x > Rat::zero() && x < Rat::one())
+}
 /// `a`, `AB`, `0`, `o negative`, `B+`: the group, and the sign if it was said.
 pub fn blood(t: &str) -> Option<Expr> {
-    let t = fold(t.trim()).replace("type ", "").replace("group ", "").replace("blood ", "");
+    let t = fold(t.trim().trim_end_matches(',')).replace("type ", "").replace("group ", "").replace("blood ", "");
     let (g, sign) = [("rh positive", "+"), ("rh negative", "-"), ("positive", "+"), ("negative", "-"), ("pos", "+"), ("neg", "-"), ("+", "+"), ("-", "-")].iter().find_map(|(w, s)| Some((t.strip_suffix(w)?.trim().to_string(), *s))).unwrap_or((t.clone(), ""));
     let g = match &*g { "a" => "A", "b" => "B", "ab" => "AB", "o" | "0" | "zero" => "O", _ => return None };
     Some(Expr::str(&format!("{g}{sign}")))

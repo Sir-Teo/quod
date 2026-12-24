@@ -210,6 +210,21 @@ pub fn water_to_reach(cx: &mut Cx, a: &[Expr]) -> R {
     cx.note("No heat is lost to the vessel or to the air. Try the water before anybody touches it");
     done(if is(q, "m^3") { of(kg, 3, "L") } else { of(kg, 3, "kg") })
 }
+/// How much ice at 0 °C brings water to a temperature: it melts, and what has melted is warmed.
+pub fn ice_to_reach(cx: &mut Cx, a: &[Expr]) -> R {
+    let [q, m, hot] = a[0].args() else { return cx.refuse(No::Input, "This needs an amount of water with its temperature") };
+    let (h, t) = (si(cx, hot)? - 273.15, si(cx, &a[1])? - 273.15);
+    if m.as_str() != Some("water") || !(0.0..=100.0).contains(&h) || !(0.0..=100.0).contains(&t) {
+        return cx.refuse(No::Input, "This is for water between 0 and 100 \u{b0}C");
+    }
+    if t >= h {
+        return cx.refuse(No::Input, "The temperature that is wanted has to be colder than the water");
+    }
+    let kg = mass(cx, q, &ALL[0])? * 4186.0 * (h - t) / (334_000.0 + 4186.0 * t);
+    cx.note("For ice at 0 \u{b0}C, that takes 334 kJ/kg to melt. From the freezer at -18 \u{b0}C a tenth less is enough");
+    cx.note("No heat comes in from the vessel or from the air");
+    done(of(kg, 3, "kg"))
+}
 /// How a body cools in still surroundings, by Newton, from one reading on the way.
 fn cooling(cx: &mut Cx, a: &[Expr]) -> R<(f64, f64, f64, f64, f64, f64)> {
     let v: Vec<f64> = a.iter().map(|e| si(cx, e)).collect::<R<_>>()?;

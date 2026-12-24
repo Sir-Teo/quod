@@ -56,8 +56,9 @@ pub fn is_temperature(e: &Expr) -> bool {
 }
 /// `20 to 100 C`, `20 C to 100 C`, `20 and 100 degrees`: from and to.
 pub fn span(t: &str) -> Option<Expr> {
-    let t = t.to_lowercase();
-    let (a, b) = [" down to ", " up to ", " to ", " and "].iter().find_map(|w| t.split_once(w))?;
+    // A tyre: 20 c, what pressure at 0 c; a wall: 21 c inside and -3 c outside
+    let t = t.to_lowercase().replace([',', '?'], "").replace(" inside", "").replace(" outside", "").replace(" indoors", "").replace(" outdoors", "");
+    let (a, b) = [" down to ", " up to ", " to ", " and ", " what pressure at ", " what is the pressure at ", " what will it be at ", " how much at ", " pressure at "].iter().find_map(|w| t.split_once(w))?;
     let end = temperature(b)?;
     let bare = |a: &str| typed(a.trim()).map(|v| quantity(v, unit_of(&end))).filter(is_temperature);
     Some(list(vec![bare(a).or_else(|| temperature(a))?, end]))
@@ -99,7 +100,7 @@ pub fn percent(e: &Expr) -> String {
 /// Heights above the sea that people know by name, in metres.
 const PLACES: &[(&str, i64, i64)] = &[
     ("mount everest|everest|mt everest|the top of everest|the top of mount everest|the summit of everest|the summit of mount everest", 8849, 1), ("mont blanc|the top of mont blanc|the summit of mont blanc", 4806, 1), ("kilimanjaro|mount kilimanjaro|the top of kilimanjaro", 5895, 1),
-    ("denali|mount mckinley", 6190, 1), ("mount fuji|fuji", 3776, 1), ("the matterhorn|matterhorn", 4478, 1), ("denver", 16093, 10), ("mexico city", 2240, 1), ("la paz", 3640, 1), ("quito", 2850, 1), ("sea level|the sea", 0, 1), ("the dead sea|dead sea", -430, 1), ("cruising altitude|a plane|an airliner|the cruising altitude of a plane", 10000, 1),
+    ("denali|mount mckinley", 6190, 1), ("mount fuji|fuji", 3776, 1), ("the matterhorn|matterhorn", 4478, 1), ("denver", 16093, 10), ("mexico city", 2240, 1), ("la paz", 3640, 1), ("quito", 2850, 1), ("the zugspitze|zugspitze", 2962, 1), ("base camp|everest base camp", 5364, 1), ("aconcagua", 6961, 1), ("sea level|the sea", 0, 1), ("the dead sea|dead sea", -430, 1), ("cruising altitude|a plane|an airliner|the cruising altitude of a plane", 10000, 1),
 ];
 pub fn height(t: &str) -> Option<Expr> {
     let t = t.trim().trim_end_matches('?').trim();
@@ -109,8 +110,8 @@ pub fn height(t: &str) -> Option<Expr> {
     if let Some(p) = PLACES.iter().find(|p| p.0.split('|').any(|n| n == low)) {
         return Some(of(p.1, p.2));
     }
-    // 3000m and 35,000 ft; 0 m is the sea
-    unit::read(t).filter(is_height)
+    // the zugspitze at 2962 m; 3000m and 35,000 ft; 0 m is the sea
+    unit::read(t.split_once(" at ").map_or(t, |p| p.1)).filter(is_height)
 }
 pub fn is_height(e: &Expr) -> bool {
     is(e, "m")
@@ -129,10 +130,22 @@ pub fn is_power(e: &Expr) -> bool {
     is(e, "W") && base(e).is_some_and(|x| x > 0.0)
 }
 
+/// `0.24`, `1.1 W/(m^2 K)`, `0.24 w/m2k`.
+pub fn u_value(t: &str) -> Option<Expr> {
+    let t = t.trim().trim_end_matches(',');
+    let k = t.find(|c: char| !(c.is_ascii_digit() || matches!(c, '.' | '/'))).unwrap_or(t.len());
+    let u = t[k..].to_lowercase().replace([' ', '(', ')', '*', '^', '/'], "").replace('\u{b2}', "2");
+    if !matches!(&*u, "" | "wm2k") { return None }
+    Some(quantity(typed(t[..k].trim())?, "W/(m^2*K)")).filter(is_u)
+}
+pub fn is_u(e: &Expr) -> bool {
+    is(e, "W/(m^2*K)") && base(e).is_some_and(|x| x > 0.0)
+}
+
 /// `1 l`, `500 g`, `a litre`: by volume or by weight.
 pub fn amount(t: &str) -> Option<Expr> {
     let t = t.trim().trim_end_matches(" of");
-    let one = t.strip_prefix("a ").or(t.strip_prefix("one ")).map(|r| format!("1 {r}"));
+    let one = [("half a ", "0.5"), ("half an ", "0.5"), ("a quarter of a ", "0.25"), ("a ", "1"), ("one ", "1")].iter().find_map(|(w, n)| Some(format!("{n} {}", t.strip_prefix(w)?)));
     unit::read(one.as_deref().unwrap_or(t)).filter(is_amount)
 }
 pub fn is_amount(e: &Expr) -> bool {
@@ -158,9 +171,9 @@ pub fn mass(cx: &mut Cx, a: &Expr, m: &Material) -> R<f64> {
 }
 /// `2 l of water at 80 c`, `500 g iron at 200 C`, `1 l of boiling water`, `100 g ice`, `3 l at 20 c`.
 pub fn part(t: &str) -> Option<Expr> {
-    let t = t.trim().to_lowercase();
-    let t = t.strip_prefix("a ").map(|r| format!("1 {r}")).unwrap_or(t);
-    let (head, tail) = match [" at ", " of temperature ", " that is ", " @ "].iter().find_map(|w| t.rsplit_once(w)) { Some((a, b)) => (a.to_string(), Some(temperature(b)?)), None => (t.clone(), None) };
+    let t = t.trim().trim_end_matches([',', '?']).to_lowercase();
+    let t = t.strip_prefix("a ").filter(|r| !r.starts_with("quarter")).map(|r| format!("1 {r}")).unwrap_or(t);
+    let (head, tail) = match [" at ", " of temperature ", " that is ", " @ ", " from "].iter().find_map(|w| t.rsplit_once(w)) { Some((a, b)) => (a.to_string(), Some(temperature(b)?)), None => (t.clone(), None) };
     // The longest beginning that is an amount
     let cut = head.char_indices().filter(|p| p.1 == ' ').map(|p| p.0).chain([head.len()]).rev().find(|k| amount(&head[..*k]).is_some())?;
     let a = amount(&head[..cut])?;
