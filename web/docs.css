@@ -1,0 +1,159 @@
+/* The documentation, on top of style.css and cards.css. A page is set as the answers are: what a part is stands in the left
+   margin, the part itself beside it, with hairlines and no boxes. */
+.docs main { display: block; padding-bottom: 40px; }
+.docs h1, .docs .lede, .docs .path, .docs .state, .docs .live, .docs main > p, .docs main > h2, .docs main > h3, .docs main > .names, .docs main > .items, .docs main > .example, .docs main > .on, .docs .tap { margin-left: var(--margin); max-width: var(--measure); }
+.docs .top { gap: 8px 28px; }
+.docs .top .brand { white-space: nowrap; }
+.docs .top nav { display: flex; gap: 0 22px; margin-left: auto; white-space: nowrap; }
+.docs h1 { font-size: 34px; line-height: 1.2; overflow-wrap: anywhere; max-width: var(--measure); }
+.docs .lede { font-size: 18px; color: var(--ink); max-width: 62ch; }
+.docs code { font: .93em/1.45 var(--code); overflow-wrap: anywhere; }
+.docs pre { margin: 0; white-space: pre-wrap; }
+.docs .path { font-size: 15px; color: var(--dim); margin-top: 18px; margin-bottom: 4px; }
+.docs .path a { color: inherit; padding: 6px 0; }
+.docs .state { margin-top: 14px; font-size: 16px; color: var(--unverified); }
+.skip { position: absolute; left: -999px; }
+.skip:focus { left: 24px; top: 8px; z-index: 9; background: var(--page); padding: 8px; }
+.name { text-decoration: none; }
+.name:hover, .name:focus { text-decoration: underline; }
+
+/* ---------- parts of a page ---------- */
+.docs .lede + .part, .docs .state + .part { margin-top: 24px; }
+.docs .part p { max-width: 64ch; }
+.docs .part p + p, .docs .part .names + p, .docs .part .calls + p, .docs .part .calls + .calls, .docs .part ul + p, .docs .part p + ul, .docs .part p + dl { margin-top: 10px; }
+.docs h3 { font-size: 15px; font-weight: 600; margin: 18px 0 6px; }
+.docs .body > h3:first-child { margin-top: 0; }
+.calls { display: grid; gap: 10px; }
+.calls dd { margin: 1px 0 0; color: var(--dim); max-width: 64ch; }
+.calls dd code { color: var(--ink); }
+.names { display: grid; grid-template-columns: fit-content(17em) minmax(0, 1fr); font-size: 15px; }
+.names > div { display: contents; }
+.names dt, .names dd { padding: 6px 0; }
+.names > div + div > * { border-top: 1px solid var(--rule); }
+.names dt { padding-right: 26px; }
+.names dd { color: var(--dim); }
+.asks { columns: 2 260px; column-gap: 36px; font-size: 16px; }
+.asks li { break-inside: avoid; padding: 4px 0; line-height: 1.35; }
+.laws li, .cites li { padding: 4px 0; font-size: 15px; }
+.cites { color: var(--dim); }
+.items { list-style: disc; padding-left: 1.2em; margin-top: 10px; }
+.items li { padding: 3px 0; }
+
+/* ---------- examples ---------- */
+.example { padding: 0 0 18px; }
+.example + .example, .rest > .example:first-of-type { padding-top: 18px; border-top: 1px solid var(--rule); }
+.example .in { display: block; width: 100%; font: 16px/1.5 var(--code); padding: 9px 12px; background: var(--wash); border: 0; border-radius: 4px; overflow-wrap: anywhere; }
+.example pre.in code { font: inherit; }
+.example textarea.in { resize: none; overflow: hidden; }
+.example textarea.in:focus { outline: 2px solid var(--checked); outline-offset: 0; }
+.example .out { padding: 8px 12px 0; }
+.example .out[aria-busy], .example[data-old] .out { opacity: .45; }
+.example .wide:has(> .result) { margin-top: 0; }
+.example .result { font-size: 25px; padding: 2px 0; }
+.example .result.long { font-size: 19px; }
+.example .result .small { font-size: 17px; }
+.example .grade { margin-top: 6px; font-size: 14px; }
+.example .graph { display: block; width: 100%; max-width: 560px; height: auto; margin-top: 8px; }
+.example .also { margin-top: 0; }
+.example table, .example .drawing, .example .line, .example .layout, .example .card { margin-top: 10px; }
+.example details.more { margin-top: 12px; }
+.example .rows { margin-top: 12px; }
+.example .no { font-size: 16px; }
+.example .no b { color: var(--unverified); font-weight: 600; }
+.go { display: flex; flex-wrap: wrap; gap: 2px 20px; align-items: baseline; padding: 8px 12px 0; font-size: 14px; }
+.go > * { color: var(--dim); text-decoration: none; padding: 4px 0; }
+.go > :hover { color: var(--ink); text-decoration: underline; }
+.go .run { color: var(--page); background: var(--ink); font-weight: 600; padding: 4px 14px; border-radius: 4px; }
+.go .run:hover { color: var(--page); text-decoration: none; opacity: .85; }
+.docs summary { cursor: pointer; }
+.docs details.rest > summary, .docs details.more > summary { color: var(--checked); font-size: 15px; padding: 6px 0; }
+.rest[open] > summary { margin-bottom: 14px; }
+details.more > ol { margin-top: 10px; }
+
+.docs .drawing text[fill^="var(--series"] { fill: var(--ink); } /* these colours are for lines */
+
+/* ---------- guides and tutorials ---------- */
+.docs main > h2 { font-size: 21px; font-weight: 600; margin-top: 36px; }
+.docs main > h3 { margin-top: 24px; font-size: 17px; }
+.guide > p { margin-top: 12px; line-height: 1.6; }
+.guide > .example { margin-top: 16px; border: 0; padding-bottom: 0; }
+.guide > .example + .example { padding-top: 0; }
+.guide > .names { margin-top: 14px; }
+.guide .path + h1 { margin-top: 0; }
+.math { font-family: var(--book); font-style: italic; }
+.button { display: inline-block; background: var(--ink); color: var(--page); text-decoration: none; font-weight: 600; font-size: 15px; padding: 8px 18px; border-radius: 4px; margin-right: 10px; }
+.button:hover { opacity: .85; }
+.on { display: flex; flex-wrap: wrap; gap: 6px 26px; margin-top: 44px; padding-top: 14px; border-top: 1px solid var(--rule); font-size: 15px; }
+.on a { padding: 4px 0; }
+
+/* ---------- lists of pages ---------- */
+.topics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 36px; }
+.docs .topics h3, .docs .topics h4 { font-size: 17px; font-weight: 600; margin: 0; }
+.topics a { text-decoration: none; }
+.topics a:hover { text-decoration: underline; }
+.topics p { font-size: 15px; color: var(--dim); }
+.topics p a { color: inherit; text-decoration: underline; text-decoration-color: var(--rule); }
+.tiles { columns: 3 190px; column-gap: 30px; }
+.tiles li { break-inside: avoid; }
+.tiles a { display: block; padding: 5px 0; text-decoration: none; }
+.tiles a:hover { text-decoration: underline; }
+.docs .part ul.tiles + p { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 4px 22px; }
+.group { margin: 30px 0 0 var(--margin); padding-top: 16px; border-top: 1px solid var(--rule); }
+.group > h2 { font-size: 19px; font-weight: 600; margin-bottom: 8px; }
+.group > p { color: var(--dim); font-size: 15px; margin-bottom: 8px; }
+.list { columns: 4 170px; column-gap: 24px; font: 14px/1.35 var(--code); }
+.list li { break-inside: avoid; }
+.list a { display: block; padding: 4px 0; text-decoration: none; overflow-wrap: anywhere; }
+.list a:hover { text-decoration: underline; }
+.list .later { color: var(--dim); }
+.jump { display: flex; flex-wrap: wrap; gap: 0 20px; margin: 18px 0 0 var(--margin); font-size: 15px; }
+.jump a { padding: 5px 0; }
+.tap { margin-top: 20px; }
+.tap details { border-top: 1px solid var(--rule); }
+.tap summary { font-size: 17px; padding: 11px 0; line-height: 1.35; }
+.tap summary:hover { color: var(--checked); }
+.tap .example { padding: 2px 0 20px 18px; }
+.index > .wide { margin: 24px 0 0 var(--margin); }
+
+/* ---------- the search ---------- */
+#find { position: relative; flex: 0 1 380px; min-width: 0; }
+#find input { width: 100%; height: 40px; font: 16px var(--ui); color: inherit; background: var(--wash); border: 1px solid transparent; border-radius: 4px; padding: 0 12px; appearance: none; }
+#find input:focus { outline: 2px solid var(--checked); outline-offset: 0; }
+#find input::placeholder { color: var(--dim); opacity: 1; }
+#found { position: absolute; z-index: 5; top: 46px; left: 0; width: min(560px, calc(100vw - 32px)); max-height: 70vh; overflow-y: auto; background: var(--page); border: 1px solid var(--axis); border-radius: 4px; padding: 6px 0; box-shadow: 0 8px 28px rgb(0 0 0 / .16); }
+#found a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; padding: 7px 14px; color: inherit; text-decoration: none; line-height: 1.35; }
+#found b { font-weight: 600; font-size: 15px; overflow-wrap: anywhere; }
+#found i { font-style: normal; font-size: 13px; color: var(--dim); }
+#found span { grid-column: 1 / -1; font-size: 14px; color: var(--dim); }
+#found [aria-selected=true] { background: var(--wash); }
+.home #find { margin: 20px 0 26px var(--margin); max-width: 560px; }
+.home #find input { height: 48px; font-size: 18px; }
+.home #found { top: 54px; }
+
+@media (max-width: 720px) {
+  .docs .top { height: auto; flex-wrap: wrap; padding-top: 8px; padding-bottom: 6px; }
+  .docs .top nav { flex-wrap: wrap; margin-left: 0; order: 3; width: 100%; gap: 0 18px; }
+  .docs .top nav a { padding: 7px 0; }
+  .docs .top #find { flex: 1 1 200px; }
+  .docs h1 { font-size: 27px; }
+  .top #found { left: auto; right: 0; }
+  .topics, .names { grid-template-columns: minmax(0, 1fr); }
+  .names dt { padding: 9px 0 0; }
+  .names dd { padding: 1px 0 9px; }
+  .names > div + div > dd { border-top: 0; }
+  .asks li, .tiles a, .list a, .jump a, .go > * { padding-top: 8px; padding-bottom: 8px; }
+  .example .in { padding: 8px 10px; }
+  .example .out, .go { padding-left: 2px; padding-right: 0; }
+  .tap .example { padding-left: 0; }
+}
+@media print {
+  .docs .top, .go, .on, .skip { display: none !important; }
+  .docs main { max-width: none; }
+  .docs .example { break-inside: avoid; }
+  .docs a { text-decoration: none; }
+  .docs .graph { max-width: 420px; }
+}
+
+/* ---------- beside the notebook ---------- */
+.framed .top nav, .framed footer, .framed .top .brand { display: none; }
+.framed .top { padding-top: 8px; padding-bottom: 8px; }
