@@ -10,6 +10,7 @@ pub const AREA: Area = Area::new("desk", "On the desk", &[
     Entry::run("RunningSum[t: Tabular, name: Text] -> Tabular", "the table with one more column, the sum of all rows so far", Basis::Machine, running)
         .examples(&[
             ("TableColumn[RunningSum[Tabular[{\"day\" -> {1, 2, 3}, \"rain\" -> {Quantity[2., \"mm\"], Missing[], Quantity[5., \"mm\"]}}], \"rain\"], \"sum of rain\"]", "{Quantity[2., \"mm\"], Missing[], Quantity[7., \"mm\"]}"),
+            ("RunningSum[Tabular[{\"rain\" -> {1, 2}}], \"rain\"]", "Tabular[{{\"rain\", \"number\", \"\", {1, 2}, {}}, {\"sum of rain\", \"number\", \"\", {1., 3.}, {}}}, {\"rows\" -> 2}]"),
             ("RunningSum[Tabular[{\"day\" -> {\"Mon\"}}], \"day\"]", "refused no numbers"), ("RunningSum[Tabular[{\"day\" -> {1}}], \"rain\"]", "refused It has day"),
         ]),
     // A chart is a value that names columns. Whoever makes one draws nothing
@@ -24,7 +25,7 @@ pub const AREA: Area = Area::new("desk", "On the desk", &[
         .examples(&[("SaveLine[\"new.txt\", \"hello\"]", "\"new.txt\""), ("SaveLine[\"/new.txt\", \"hello\"]", "refused wants to write")]),
     // A picture that is moved: fewer points while the finger is down, and otherwise the same picture
     Entry::run("SpiralPlot[turns: Number] -> Drawing", "a spiral with so many turns; the slider changes them", Basis::Machine, spiral)
-        .examples(&[("Length[Part[SpiralPlot[3], 1, 1, 2]]", "801"), ("Part[SpiralPlot[2], 1, 1, 2, 801]", "{1., 0.}"), ("Part[SpiralPlot[2], 3]", "{{{2., 0.}, {\"slider\", \"turns\", {0., 20.}}, Function[v, {\"#\" -> v}]}}"), ("SpiralPlot[100]", "refused between 0 and 20")]),
+        .examples(&[("Length[Part[SpiralPlot[3], 1, 1, 2]]", "801"), ("Table[Part[SpiralPlot[2], 1, 1, 2, k], {k, {1, 102, 801}}]", "{{0., 0.}, {-0.001983, 0.126234}, {1., 0.}}"), ("Part[SpiralPlot[2], 2]", "{\"range\" -> {{-1.1, 1.1}, {-1.1, 1.1}}, \"say\" -> Say[\"A spiral with {n} turns\", {\"n\" -> 2}]}"), ("Part[SpiralPlot[2], 3]", "{{{2., 0.}, {\"slider\", \"turns\", {0., 20.}}, Function[v, {\"#\" -> v}]}}"), ("SpiralPlot[100]", "refused between 0 and 20")]),
 ]);
 
 fn running(cx: &mut Cx, a: &[Expr]) -> R {

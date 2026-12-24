@@ -83,7 +83,8 @@ pub fn chart(a: &[Expr], q: &Request) -> Result<Scene, String> {
     let all: Vec<usize> = (0..t.rows).filter(there).collect();
     let mut notes = vec![];
     if all.len() < t.rows {
-        notes.push(format!("{} of {} rows have no value for x or y and are left out.", grouped(t.rows - all.len()), grouped(t.rows)));
+        let n = t.rows - all.len();
+        notes.push(format!("{} of {} rows {} no value for x or y and {} left out.", grouped(n), grouped(t.rows), if n == 1 { "has" } else { "have" }, if n == 1 { "is" } else { "are" }));
     }
     // The colour of each row: a series for words, a shade for numbers
     let (mut paints, mut legend) = (vec![Paint::Series(0); t.rows], vec![]);
@@ -91,7 +92,7 @@ pub fn chart(a: &[Expr], q: &Request) -> Result<Scene, String> {
     if let Some(c) = colour {
         let without = all.iter().filter(|k| c.missing(**k)).count();
         if without > 0 {
-            notes.push(format!("{} rows have no value for the colour {} and are grey.", grouped(without), c.name));
+            notes.push(format!("Rows without a value for the colour {}, which are grey: {}.", c.name, grouped(without)));
         }
         if let Some(v) = c.numbers() {
             let (lo, hi) = all.iter().map(|k| v[*k]).filter(|v| v.is_finite()).fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), v| (a.min(v), b.max(v)));

@@ -27,7 +27,7 @@
 .wide th, .wide td { text-align: left; padding: 6px 26px 6px 0; border-bottom: 1px solid var(--rule); font-weight: 400; vertical-align: baseline; }
 .wide th { color: var(--dim); font-size: 14px; }
 .wide thead th:empty { padding: 0; }
-.right { text-align: right; }
+.right, .wide .right { text-align: right; }
 .body pre { margin: 0; font: 15px/1.55 var(--code); white-space: pre-wrap; overflow-wrap: anywhere; }
 .sources { display: grid; gap: 14px; font-size: 15px; }
 .sources p { color: var(--dim); }

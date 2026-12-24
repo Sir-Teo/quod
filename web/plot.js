@@ -249,8 +249,10 @@ function plane(host, first, opts) {
   const start = s => ({ x: [fwd(s.x, s.x.lo), fwd(s.x, s.x.hi)], y: [fwd(s.y, s.y.lo), fwd(s.y, s.y.hi)] });
   /** Round to what a pixel can resolve; more digits would be made up. */
   const say = (a, r, px, v) => { if (a.log) return num(v, 4); const q = 10 ** Math.floor(Math.log10((r[1] - r[0]) / px * 0.8)); return num(Math.round(v / q) * q, Math.min(Math.max(Math.ceil(Math.log10(Math.abs(v) / q + 1)), 1), 12)); };
-  const sayX = v => say(scene.x, view.x, box.w, v);
-  const sayY = v => say(scene.y, view.y, box.h, v);
+  // A place that has a name is called by it
+  const named = (a, v) => (a.names.find(n => n[0] === v) || [])[1];
+  const sayX = v => named(scene.x, v) ?? say(scene.x, view.x, box.w, v);
+  const sayY = v => named(scene.y, v) ?? say(scene.y, view.y, box.h, v);
 
   function layout() {
     W = Math.max(200, stage.clientWidth || host.clientWidth || 640);
@@ -757,7 +759,7 @@ function plane(host, first, opts) {
     } else {
       const b = scene.items.find(i => i.k === 'bars'), d = scene.items.filter(i => i.k === 'dots');
       if (b) { head.splice(0, 1, 'bar'); for (const r of b.b.slice(0, 200)) rows.push([r[5]]); }
-      else { head.push('y'); for (const i of d) for (let k = 0; k < i.p.length && rows.length < 200; k += 2) rows.push([num(i.p[k]), num(i.p[k + 1])]); }
+      else { head.push('y'); for (const i of d) for (let k = 0; k < i.p.length && rows.length < 200; k += 2) rows.push([named(scene.x, i.p[k]) ?? num(i.p[k]), num(i.p[k + 1])]); }
     }
     return el('div', { className: 'qp-scroll' }, el('table', {}, el('thead', {}, el('tr', {}, ...head.map(h => { const c = el('th', { textContent: h }); c.scope = 'col'; return c; }))), el('tbody', {}, ...rows.map(r => el('tr', {}, ...r.map(c => el('td', { textContent: c })))))));
   }
