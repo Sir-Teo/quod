@@ -65,9 +65,12 @@ fn sides(t: &str, n: usize) -> Option<Vec<Expr>> {
     let feet = |p: &str| p.replace('\u{2032}', "'").replace('\u{2033}', "\"").strip_suffix('\'').map(|x| format!("{x} ft")).or_else(|| p.strip_suffix('"').filter(|p| !p.contains('\'')).map(|x| format!("{x} in"))).unwrap_or(p.into());
     let read = |p: &str| unit::read(&feet(p)).filter(|e| is(e, "m"));
     let last = read(parts[n - 1])?;
-    let end = unit_of(&last).to_string();
-    let mut v: Vec<Expr> = parts[..n - 1].iter().map(|p| read(p).or_else(|| Some(quantity(typed(p).filter(positive)?, &end)))).collect::<Option<_>>()?;
-    v.push(last);
+    // A bare number has the unit of the next one that has any: 3 x 1.2 m x 20 cm is 3 m, 1.2 m, 20 cm
+    let mut v = vec![last];
+    for p in parts[..n - 1].iter().rev() {
+        let end = unit_of(&v[0]).to_string();
+        v.insert(0, read(p).or_else(|| Some(quantity(typed(p).filter(positive)?, &end)))?);
+    }
     Some(v)
 }
 fn lengths(e: &Expr, n: usize) -> bool {
