@@ -303,6 +303,17 @@ pub fn base(e: &Expr) -> Option<(Expr, Dim)> {
 pub fn is(e: &Expr) -> bool {
     matches!(e.args_of("Quantity"), Some([v, u]) if u.as_str().is_some_and(|u| !u.is_empty() && unit(u).is_some()) && v.as_str().is_none() && !v.is_list())
 }
+/// `m2` and `m/s2` as people type them, with the sign of the power put in. 6ft2 is the height of a person, and 60 ft2 an area.
+fn powers(n: &str, u: &str) -> String {
+    if !u.contains(['2', '3']) || u.contains(['^', ' ']) {
+        return u.into();
+    }
+    let one = |p: &str| match p.split_at_checked(p.len().saturating_sub(1)) {
+        Some((name @ ("m" | "cm" | "mm" | "dm" | "km" | "in" | "yd" | "mi" | "s" | "ft"), k @ ("2" | "3"))) if name != "ft" || k == "3" || n.len() > 1 => format!("{name}^{k}"),
+        _ => p.into(),
+    };
+    u.split('/').map(one).collect::<Vec<_>>().join("/")
+}
 /// `3 m/s`, `€5`, `-4 degC`, `5 ft 10 in`, `3.2 ± 0.1 m`
 pub fn read(t: &str) -> Option<Expr> {
     let t = t.trim();
@@ -319,6 +330,7 @@ pub fn read(t: &str) -> Option<Expr> {
         k += if more > 0 { n + more } else { 0 };
     }
     let (n, u) = (t[..k].trim_end_matches(['/', ' ']), t[k..].trim());
+    let u = &powers(n, u);
     if let Some(m) = u.find(|c: char| c.is_ascii_digit()).filter(|m| *m > 0 && !u[..*m].ends_with(['^', '(', '-', '*', '/'])) {
         return several(n, &u[..m], &u[m..]);
     }

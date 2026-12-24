@@ -104,6 +104,21 @@ fn physical(cx: &mut Cx, a: &[Expr]) -> R {
     cx.note(format!("{name}, fixed by the SI definition or by convention."));
     Ok(Out::Done(quantity(&v, u)))
 }
+/// Where a city lies, for areas that ask what the sky or the clock looks like there.
+fn city(cx: &mut Cx, a: &[Expr]) -> R {
+    let name = a[0].as_str().unwrap_or("");
+    let number = |t: &str| Rat::parse(t).map_or_else(Expr::null, Expr::rat);
+    match quod_facts::position(name) {
+        Ok(Some((said, land, lat, lon))) => {
+            let mut s = quod_expr::Source::new("GeoNames", format!("position of {said}, to a hundredth of a degree"));
+            s.licence = "CC BY 4.0".into();
+            cx.source(std::sync::Arc::new(s));
+            Ok(Out::Done(Expr::list(vec![Expr::str(said), Expr::str(land), number(lat), number(lon)])))
+        }
+        Ok(None) => cx.refuse(Kind::Input, format!("The town {name} is not in the table here, which has capitals and cities of 100,000 people or more. Take a larger one near it")),
+        Err(m) => cx.refuse(Kind::Input, m),
+    }
+}
 pub const FUNCTIONS: &[Function] = &[
     Function::new("Print", "Print[e] shows e").attrs(GENERIC).run(Basis::Exact, |cx, a| {
         cx.print(a.iter().map(quod_engine::eval::text).collect::<String>());
@@ -114,5 +129,6 @@ pub const FUNCTIONS: &[Function] = &[
     Function::new("Line", "a line through points"),
     Function::new("Quantity", "Quantity[5, \"km\"] is a number with a unit; Quantity[\"5 km + 3 m\"] works out what is written").attrs(FORM).args(1, 2).run(Basis::Exact, measure).examples(&[("Quantity[\"2 km + 500 m\"]", "Quantity[5/2,\"km\"]")]),
     Function::new("UnitConvert", "UnitConvert[quantity, unit]").args(2, 2).run(Basis::Exact, convert).examples(&[("UnitConvert[Quantity[1,\"mi\"],\"km\"]", "Quantity[201168/125000,\"km\"]")]),
+    Function::new("CityPosition", "CityPosition[\"Berlin\"] is {name with country, country, latitude, longitude} of a city, in degrees").args(1, 1).run(Basis::Exact, city).examples(&[("CityPosition[\"Berlin\"]", "{\"Berlin, Germany\", \"Germany\", 1313/25, 1341/100}")]),
     Function::new("PhysicalConstant", "PhysicalConstant[\"speed of light\"]").args(1, 1).run(Basis::Exact, physical),
 ];

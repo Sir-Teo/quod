@@ -12,6 +12,7 @@ quod-check.workspace = true
 quod-code.workspace = true
 quod-kernel.workspace = true
 quod-engine.workspace = true
+quod-facts.workspace = true
 quod-special.workspace = true
 quod-integrate.workspace = true
 quod-numeric.workspace = true

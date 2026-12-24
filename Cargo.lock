@@ -71,6 +71,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "area-home"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+ "quod-num",
+]
+
+[[package]]
 name = "area-layout"
 version = "0.1.0"
 dependencies = [
@@ -139,6 +148,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "area-sky"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+ "quod-num",
+]
+
+[[package]]
 name = "area-society"
 version = "0.1.0"
 dependencies = [
@@ -196,6 +214,7 @@ dependencies = [
  "area-food",
  "area-formats",
  "area-graphs",
+ "area-home",
  "area-layout",
  "area-lists",
  "area-mechanics",
@@ -204,6 +223,7 @@ dependencies = [
  "area-planets",
  "area-plots",
  "area-school",
+ "area-sky",
  "area-society",
  "area-strings",
  "quod-area",
@@ -239,6 +259,7 @@ dependencies = [
  "quod-code",
  "quod-engine",
  "quod-expr",
+ "quod-facts",
  "quod-integrate",
  "quod-kernel",
  "quod-num",

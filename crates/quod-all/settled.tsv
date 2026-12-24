@@ -15,3 +15,13 @@ split	lists	strings	what has commas in it is a list; a text stands in quotes
 difference	lists	strings	what stands in braces or has commas in it is a list
 differences	lists	strings	what stands in braces or has commas in it is a list
 polygon	figures	school	the figure comes with its picture and all its other angles
+moon	sky	clock	phases, eclipses and seasons are worked out from the sky; the clock knows holidays by name
+eclipse	sky	clock	phases, eclipses and seasons are worked out from the sky; the clock knows holidays by name
+spring	sky	clock	phases, eclipses and seasons are worked out from the sky; the clock knows holidays by name
+summer	sky	clock	phases, eclipses and seasons are worked out from the sky; the clock knows holidays by name
+autumn	sky	clock	phases, eclipses and seasons are worked out from the sky; the clock knows holidays by name
+fall	sky	clock	phases, eclipses and seasons are worked out from the sky; the clock knows holidays by name
+winter	sky	clock	phases, eclipses and seasons are worked out from the sky; the clock knows holidays by name
+solstice	sky	clock	phases, eclipses and seasons are worked out from the sky; the clock knows holidays by name
+equinox	sky	clock	phases, eclipses and seasons are worked out from the sky; the clock knows holidays by name
+aquarium	home	figures	an aquarium with a floor and a depth has that much water; it is no box with an unknown side

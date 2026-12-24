@@ -1,0 +1,562 @@
+# Pages of the US Naval Observatory, Astronomical Applications Department, https://aa.usno.navy.mil/, read on 2026-12-24; a work of the US government, free to use
+# D latitude longitude day | Sun | Moon; P phase; Y season; E eclipse of the Sun at a place. All times are universal time
+D	52.52	13.41	2010-03-13	Begin_Civil_Twilight=04:52 Rise=05:26 Upper_Transit=11:16 Set=17:07 End_Civil_Twilight=17:41	Rise=04:21 Upper_Transit=09:29 Set=14:49	5%	Waning Crescent
+D	40.71	-74.01	2030-01-03	Begin_Civil_Twilight=11:50 Rise=12:20 Upper_Transit=17:01 Set=21:41 End_Civil_Twilight=22:12	Rise=11:49 Upper_Transit=16:36 Set=21:27	1%	Waning Crescent
+D	-33.87	151.21	2026-02-12	Upper_Transit=02:09 Set=08:51 End_Civil_Twilight=09:17 Begin_Civil_Twilight=19:02 Rise=19:28	Set=05:18 Rise=14:49 Upper_Transit=22:29	23%	Waning Crescent
+D	1.35	103.82	2027-01-17	Upper_Transit=05:15 Set=11:16 End_Civil_Twilight=11:38 Begin_Civil_Twilight=22:51 Rise=23:13	Rise=05:58 Upper_Transit=12:14 Set=18:30	68%	Waxing Gibbous
+D	59.91	10.75	1985-01-03	Begin_Civil_Twilight=07:21 Rise=08:17 Upper_Transit=11:22 Set=14:26 End_Civil_Twilight=15:22	Set=04:28 Rise=11:37 Upper_Transit=20:33	87%	Waxing Gibbous
+D	-54.8	-68.3	2020-07-03	Begin_Civil_Twilight=12:12 Rise=12:57 Upper_Transit=16:38 Set=20:18 End_Civil_Twilight=21:03	Upper_Transit=02:42 Set=11:22 Rise=18:54	96%	Waxing Gibbous
+D	35.69	139.69	1985-02-18	Upper_Transit=02:55 Set=08:26 End_Civil_Twilight=08:52 Begin_Civil_Twilight=20:58 Rise=21:24	Upper_Transit=01:43 Set=06:46 Rise=21:22	2%	Waning Crescent
+D	64.15	-21.94	2020-01-27	Begin_Civil_Twilight=09:25 Rise=10:25 Upper_Transit=13:40 Set=16:57 End_Civil_Twilight=17:57	Rise=11:40 Upper_Transit=15:48 Set=20:11	7%	Waxing Crescent
+D	-0.18	-78.47	2027-02-08	Begin_Civil_Twilight=11:03 Rise=11:24 Upper_Transit=17:28 Set=23:32 End_Civil_Twilight=23:53	Set=00:24 Rise=12:45 Upper_Transit=18:55	3%	Waxing Crescent
+D	30.04	31.24	2030-11-19	Begin_Civil_Twilight=03:58 Rise=04:23 Upper_Transit=09:40 Set=14:57 End_Civil_Twilight=15:23	Upper_Transit=04:28 Set=10:45 Rise=23:02	39%	Waning Crescent
+D	69.65	18.96	1905-10-19	Begin_Civil_Twilight=05:06 Rise=06:09 Upper_Transit=10:29 Set=14:48 End_Civil_Twilight=15:51	Upper_Transit=02:44 Set=13:42 Rise=16:34	70%	Waning Gibbous
+D	19.43	-99.13	2020-01-08	Set=00:13 End_Civil_Twilight=00:37 Begin_Civil_Twilight=12:49 Rise=13:12 Upper_Transit=18:43	Upper_Transit=04:20 Set=11:05 Rise=22:28	94%	Waxing Gibbous
+D	-1.29	36.82	1905-09-28	Begin_Civil_Twilight=03:00 Rise=03:20 Upper_Transit=09:24 Set=15:27 End_Civil_Twilight=15:48	Rise=02:47 Upper_Transit=08:59 Set=15:12	0%	New Moon
+D	55.75	37.62	1960-05-14	Begin_Civil_Twilight=00:31 Rise=01:20 Upper_Transit=09:26 Set=17:33 End_Civil_Twilight=18:22	Upper_Transit=00:11 Set=04:23 Rise=20:57	85%	Waning Gibbous
+D	28.61	77.21	1960-09-04	Begin_Civil_Twilight=00:07 Rise=00:31 Upper_Transit=06:50 Set=13:09 End_Civil_Twilight=13:33	Rise=12:23 Upper_Transit=18:12	99%	Waxing Gibbous
+D	37.77	-122.42	2027-05-18	Set=03:14 End_Civil_Twilight=03:44 Begin_Civil_Twilight=12:28 Rise=12:58 Upper_Transit=20:06	Rise=00:54 Upper_Transit=06:15 Set=11:28	96%	Waxing Gibbous
+D	52.52	13.41	2030-03-04	Begin_Civil_Twilight=05:12 Rise=05:46 Upper_Transit=11:18 Set=16:51 End_Civil_Twilight=17:25	Rise=05:20 Upper_Transit=11:19 Set=17:32	0%	New Moon
+D	40.71	-74.01	2027-10-21	Begin_Civil_Twilight=10:46 Rise=11:14 Upper_Transit=16:41 Set=22:07 End_Civil_Twilight=22:35	Rise=01:47 Upper_Transit=09:44 Set=17:34	64%	Waning Gibbous
+D	-33.87	151.21	1985-06-04	Upper_Transit=01:53 Set=06:53 End_Civil_Twilight=07:21 Begin_Civil_Twilight=20:26 Rise=20:54	Rise=07:43 Upper_Transit=15:21 Set=23:00	97%	Waning Gibbous
+D	1.35	103.82	2026-12-03	Upper_Transit=04:54 Set=10:56 End_Civil_Twilight=11:18 Begin_Civil_Twilight=22:31 Rise=22:53	Upper_Transit=00:21 Set=06:31 Rise=18:55	27%	Waning Crescent
+D	59.91	10.75	2027-01-20	Begin_Civil_Twilight=07:05 Rise=07:56 Upper_Transit=11:28 Set=15:01 End_Civil_Twilight=15:51	Set=07:27 Rise=11:13 Upper_Transit=21:52	94%	Waxing Gibbous
+D	-54.8	-68.3	1985-08-22	Begin_Civil_Twilight=11:01 Rise=11:38 Upper_Transit=16:36 Set=21:35 End_Civil_Twilight=22:12	Set=05:08 Rise=13:50 Upper_Transit=22:03	42%	Waxing Crescent
+D	35.69	139.69	2026-07-25	Upper_Transit=02:48 Set=09:52 End_Civil_Twilight=10:20 Begin_Civil_Twilight=19:16 Rise=19:44	Rise=06:49 Upper_Transit=11:30 Set=16:09	85%	Waxing Gibbous
+D	64.15	-21.94	2010-08-19	Begin_Civil_Twilight=04:29 Rise=05:31 Upper_Transit=13:31 Set=21:30 End_Civil_Twilight=22:31	Rise=20:22 Upper_Transit=21:52 Set=23:27	77%	Waxing Gibbous
+D	-0.18	-78.47	2026-06-10	Begin_Civil_Twilight=10:48 Rise=11:10 Upper_Transit=17:13 Set=23:17 End_Civil_Twilight=23:39	Rise=06:41 Upper_Transit=12:52 Set=19:04	28%	Waning Crescent
+D	30.04	31.24	1985-03-23	Begin_Civil_Twilight=03:32 Rise=03:56 Upper_Transit=10:02 Set=16:08 End_Civil_Twilight=16:32	Rise=05:01 Upper_Transit=11:24 Set=17:55	4%	Waxing Crescent
+D	69.65	18.96	2080-04-03	Begin_Civil_Twilight=02:29 Rise=03:35 Upper_Transit=10:47 Set=18:02 End_Civil_Twilight=19:09	Set=04:10 Rise=16:26 Upper_Transit=22:22	99%	Waxing Gibbous
+D	19.43	-99.13	2027-05-17	Set=01:05 End_Civil_Twilight=01:29 Begin_Civil_Twilight=11:37 Rise=12:01 Upper_Transit=18:33	Upper_Transit=03:52 Set=09:45 Rise=22:49	91%	Waxing Gibbous
+D	-1.29	36.82	2026-06-24	Begin_Civil_Twilight=03:11 Rise=03:34 Upper_Transit=09:35 Set=15:37 End_Civil_Twilight=15:59	Rise=11:15 Upper_Transit=17:27 Set=23:40	75%	Waxing Gibbous
+D	55.75	37.62	2026-05-20	Begin_Civil_Twilight=00:18 Rise=01:10 Upper_Transit=09:26 Set=17:44 End_Civil_Twilight=18:35	Rise=03:47 Upper_Transit=13:14 Set=22:14	19%	Waxing Crescent
+D	28.61	77.21	1935-02-17	Begin_Civil_Twilight=01:05 Rise=01:29 Upper_Transit=07:05 Set=12:42 End_Civil_Twilight=13:06	Set=00:39 Rise=11:51 Upper_Transit=18:34	99%	Waxing Gibbous
+D	37.77	-122.42	2020-03-25	Set=02:26 End_Civil_Twilight=02:52 Begin_Civil_Twilight=13:38 Rise=14:05 Upper_Transit=20:15	Set=02:54 Rise=15:04 Upper_Transit=21:23	1%	Waxing Crescent
+D	52.52	13.41	2010-03-16	Begin_Civil_Twilight=04:45 Rise=05:19 Upper_Transit=11:15 Set=17:12 End_Civil_Twilight=17:46	Rise=05:01 Upper_Transit=11:32 Set=18:19	1%	Waxing Crescent
+D	40.71	-74.01	2020-01-22	Begin_Civil_Twilight=11:45 Rise=12:14 Upper_Transit=17:08 Set=22:01 End_Civil_Twilight=22:31	Rise=10:30 Upper_Transit=15:14 Set=19:58	6%	Waning Crescent
+D	-33.87	151.21	1935-09-19	Upper_Transit=01:49 Set=07:48 End_Civil_Twilight=08:13 Begin_Civil_Twilight=19:25 Rise=19:49	Rise=15:02 Upper_Transit=19:58	51%	Waning Gibbous
+D	1.35	103.82	2080-06-11	Upper_Transit=05:05 Set=11:11 End_Civil_Twilight=11:33 Begin_Civil_Twilight=22:36 Rise=22:59	Set=05:33 Rise=17:55	42%	Waning Crescent
+D	59.91	10.75	2050-06-20	Begin_Civil_Twilight=00:10 Rise=01:54 Upper_Transit=11:19 Set=20:44 End_Civil_Twilight=22:27	Rise=03:31 Upper_Transit=12:16 Set=20:49	2%	Waxing Crescent
+D	-54.8	-68.3	2026-10-26	End_Civil_Twilight=00:16 Begin_Civil_Twilight=08:17 Rise=08:58 Upper_Transit=16:17 Set=23:38	Upper_Transit=04:11 Set=08:31	100%	Full Moon
+D	35.69	139.69	2026-02-27	Upper_Transit=02:54 Set=08:34 End_Civil_Twilight=09:00 Begin_Civil_Twilight=20:47 Rise=21:13	Rise=03:48 Upper_Transit=11:32 Set=19:09	82%	Waxing Gibbous
+D	64.15	-21.94	1935-05-16	End_Civil_Twilight=00:17 Begin_Civil_Twilight=02:31 Rise=04:13 Upper_Transit=13:24 Set=22:38	Set=03:12 Rise=20:57	96%	Waxing Gibbous
+D	-0.18	-78.47	2050-11-03	Begin_Civil_Twilight=10:32 Rise=10:54 Upper_Transit=16:57 Set=23:01 End_Civil_Twilight=23:22	Rise=02:35 Upper_Transit=08:47 Set=15:00	78%	Waning Gibbous
+D	30.04	31.24	1905-12-23	Begin_Civil_Twilight=04:21 Rise=04:48 Upper_Transit=09:54 Set=15:00 End_Civil_Twilight=15:27	Rise=01:29 Upper_Transit=07:12 Set=12:51	10%	Waning Crescent
+D	69.65	18.96	2000-11-19	Begin_Civil_Twilight=07:08 Rise=08:54 Upper_Transit=10:30 Set=12:05 End_Civil_Twilight=13:50	Upper_Transit=05:22 Set=13:54 Rise=22:02	41%	Waning Crescent
+D	19.43	-99.13	2030-08-10	Set=01:08 End_Civil_Twilight=01:31 Begin_Civil_Twilight=11:53 Rise=12:16 Upper_Transit=18:42	Upper_Transit=03:37 Set=09:19 Rise=22:53	89%	Waxing Gibbous
+D	-1.29	36.82	2050-07-22	Begin_Civil_Twilight=03:16 Rise=03:38 Upper_Transit=09:39 Set=15:41 End_Civil_Twilight=16:03	Rise=06:01 Upper_Transit=12:10 Set=18:20	12%	Waxing Crescent
+D	55.75	37.62	2010-01-15	Begin_Civil_Twilight=05:05 Rise=05:50 Upper_Transit=09:39 Set=13:29 End_Civil_Twilight=14:13	Rise=05:54 Upper_Transit=09:43 Set=13:42	0%	New Moon
+D	28.61	77.21	2010-03-20	Begin_Civil_Twilight=00:32 Rise=00:56 Upper_Transit=06:59 Set=13:02 End_Civil_Twilight=13:26	Rise=03:11 Upper_Transit=10:15 Set=17:23	20%	Waxing Crescent
+D	37.77	-122.42	1935-08-02	Set=03:19 End_Civil_Twilight=03:48 Begin_Civil_Twilight=12:44 Rise=13:13 Upper_Transit=20:16	Set=04:22 Rise=16:23 Upper_Transit=22:38	9%	Waxing Crescent
+D	52.52	13.41	1985-05-05	Begin_Civil_Twilight=02:47 Rise=03:28 Upper_Transit=11:03 Set=18:39 End_Civil_Twilight=19:20	Set=03:42 Rise=20:02	99%	Waning Gibbous
+D	40.71	-74.01	2050-04-13	End_Civil_Twilight=00:01 Begin_Civil_Twilight=09:52 Rise=10:20 Upper_Transit=16:56 Set=23:34	Rise=04:58 Upper_Transit=09:56 Set=14:56	64%	Waning Gibbous
+D	-33.87	151.21	2020-08-03	Upper_Transit=02:01 Set=07:17 End_Civil_Twilight=07:43 Begin_Civil_Twilight=20:19 Rise=20:45	Rise=06:45 Upper_Transit=14:01 Set=21:12	100%	Full Moon
+D	1.35	103.82	1960-08-13	Upper_Transit=05:10 Set=11:14 End_Civil_Twilight=11:36 Begin_Civil_Twilight=22:43 Rise=23:05	Set=04:08 Rise=16:30 Upper_Transit=22:42	57%	Waning Gibbous
+D	59.91	10.75	2026-05-05	Begin_Civil_Twilight=02:10 Rise=03:05 Upper_Transit=11:14 Set=19:24 End_Civil_Twilight=20:20	Rise=00:11 Upper_Transit=01:47 Set=03:21	87%	Waning Gibbous
+D	-54.8	-68.3	2020-09-09	Begin_Civil_Twilight=10:17 Rise=10:53 Upper_Transit=16:30 Set=22:08 End_Civil_Twilight=22:44	Rise=05:26 Upper_Transit=09:36 Set=13:37	59%	Waning Gibbous
+D	35.69	139.69	2050-07-12	Upper_Transit=02:47 Set=09:59 End_Civil_Twilight=10:28 Begin_Civil_Twilight=19:06 Rise=19:36	Set=03:45 Rise=14:49 Upper_Transit=21:46	38%	Waning Crescent
+D	64.15	-21.94	2030-07-08	Object_continuously_above_the_Twilight_Limit=None Rise=03:22 Upper_Transit=13:33 Set=23:42	Rise=15:03 Upper_Transit=19:33 Set=23:46	51%	Waxing Gibbous
+P	1905-01-05	18:17	new moon
+P	1905-01-13	20:11	first quarter
+P	1905-01-21	07:14	full moon
+P	1905-01-28	00:20	last quarter
+P	1905-02-04	11:06	new moon
+P	1905-02-12	16:20	first quarter
+P	1905-02-19	18:52	full moon
+P	1905-02-26	10:04	last quarter
+P	1905-03-06	05:19	new moon
+P	1905-03-14	08:59	first quarter
+P	1905-03-21	04:55	full moon
+P	1905-03-27	21:35	last quarter
+P	1905-04-04	23:23	new moon
+P	1905-04-12	21:41	first quarter
+P	1905-04-19	13:38	full moon
+P	1905-04-26	11:13	last quarter
+P	1905-05-04	15:50	new moon
+P	1905-05-12	06:46	first quarter
+P	1905-05-18	21:36	full moon
+P	1905-05-26	02:50	last quarter
+P	1905-06-03	05:56	new moon
+P	1905-06-10	13:04	first quarter
+P	1905-06-17	05:51	full moon
+P	1905-06-24	19:46	last quarter
+P	1905-07-02	17:50	new moon
+P	1905-07-09	17:46	first quarter
+P	1905-07-16	15:31	full moon
+P	1905-07-24	13:08	last quarter
+P	1905-08-01	04:02	new moon
+P	1905-08-07	22:16	first quarter
+P	1905-08-15	03:31	full moon
+P	1905-08-23	06:10	last quarter
+P	1905-08-30	13:13	new moon
+P	1905-09-06	04:09	first quarter
+P	1905-09-13	18:10	full moon
+P	1905-09-21	22:13	last quarter
+P	1905-09-28	21:59	new moon
+P	1905-10-05	12:54	first quarter
+P	1905-10-13	11:02	full moon
+P	1905-10-21	12:50	last quarter
+P	1905-10-28	06:58	new moon
+P	1905-11-04	01:39	first quarter
+P	1905-11-12	05:11	full moon
+P	1905-11-20	01:34	last quarter
+P	1905-11-26	16:47	new moon
+P	1905-12-03	18:37	first quarter
+P	1905-12-11	23:25	full moon
+P	1905-12-19	12:08	last quarter
+P	1905-12-26	04:03	new moon
+Y	1905-01-01	04:27	Perihelion
+Y	1905-03-21	06:57	Equinox
+Y	1905-06-22	02:51	Solstice
+Y	1905-07-03	15:44	Aphelion
+Y	1905-09-23	17:30	Equinox
+Y	1905-12-22	12:04	Solstice
+P	1950-01-04	07:48	full moon
+P	1950-01-11	10:31	last quarter
+P	1950-01-18	07:59	new moon
+P	1950-01-26	04:39	first quarter
+P	1950-02-02	22:16	full moon
+P	1950-02-09	18:32	last quarter
+P	1950-02-16	22:53	new moon
+P	1950-02-25	01:52	first quarter
+P	1950-03-04	10:34	full moon
+P	1950-03-11	02:38	last quarter
+P	1950-03-18	15:20	new moon
+P	1950-03-26	20:10	first quarter
+P	1950-04-02	20:49	full moon
+P	1950-04-09	11:42	last quarter
+P	1950-04-17	08:25	new moon
+P	1950-04-25	10:40	first quarter
+P	1950-05-02	05:19	full moon
+P	1950-05-08	22:32	last quarter
+P	1950-05-17	00:54	new moon
+P	1950-05-24	21:28	first quarter
+P	1950-05-31	12:43	full moon
+P	1950-06-07	11:35	last quarter
+P	1950-06-15	15:53	new moon
+P	1950-06-23	05:13	first quarter
+P	1950-06-29	19:58	full moon
+P	1950-07-07	02:53	last quarter
+P	1950-07-15	05:05	new moon
+P	1950-07-22	10:50	first quarter
+P	1950-07-29	04:18	full moon
+P	1950-08-05	19:56	last quarter
+P	1950-08-13	16:48	new moon
+P	1950-08-20	15:35	first quarter
+P	1950-08-27	14:51	full moon
+P	1950-09-04	13:53	last quarter
+P	1950-09-12	03:29	new moon
+P	1950-09-18	20:54	first quarter
+P	1950-09-26	04:21	full moon
+P	1950-10-04	07:53	last quarter
+P	1950-10-11	13:34	new moon
+P	1950-10-18	04:18	first quarter
+P	1950-10-25	20:46	full moon
+P	1950-11-03	01:00	last quarter
+P	1950-11-09	23:25	new moon
+P	1950-11-16	15:06	first quarter
+P	1950-11-24	15:14	full moon
+P	1950-12-02	16:22	last quarter
+P	1950-12-09	09:29	new moon
+P	1950-12-16	05:56	first quarter
+P	1950-12-24	10:23	full moon
+Y	1950-01-03	06:17	Perihelion
+Y	1950-03-21	04:35	Equinox
+Y	1950-06-21	23:36	Solstice
+Y	1950-07-05	22:31	Aphelion
+Y	1950-09-23	14:43	Equinox
+Y	1950-12-22	10:13	Solstice
+P	1985-01-07	02:16	full moon
+P	1985-01-13	23:27	last quarter
+P	1985-01-21	02:28	new moon
+P	1985-01-29	03:29	first quarter
+P	1985-02-05	15:19	full moon
+P	1985-02-12	07:57	last quarter
+P	1985-02-19	18:43	new moon
+P	1985-02-27	23:41	first quarter
+P	1985-03-07	02:13	full moon
+P	1985-03-13	17:34	last quarter
+P	1985-03-21	11:59	new moon
+P	1985-03-29	16:11	first quarter
+P	1985-04-05	11:32	full moon
+P	1985-04-12	04:42	last quarter
+P	1985-04-20	05:22	new moon
+P	1985-04-28	04:25	first quarter
+P	1985-05-04	19:53	full moon
+P	1985-05-11	17:34	last quarter
+P	1985-05-19	21:41	new moon
+P	1985-05-27	12:56	first quarter
+P	1985-06-03	03:50	full moon
+P	1985-06-10	08:19	last quarter
+P	1985-06-18	11:58	new moon
+P	1985-06-25	18:53	first quarter
+P	1985-07-02	12:08	full moon
+P	1985-07-10	00:49	last quarter
+P	1985-07-17	23:56	new moon
+P	1985-07-24	23:39	first quarter
+P	1985-07-31	21:41	full moon
+P	1985-08-08	18:29	last quarter
+P	1985-08-16	10:06	new moon
+P	1985-08-23	04:36	first quarter
+P	1985-08-30	09:27	full moon
+P	1985-09-07	12:16	last quarter
+P	1985-09-14	19:20	new moon
+P	1985-09-21	11:03	first quarter
+P	1985-09-29	00:09	full moon
+P	1985-10-07	05:04	last quarter
+P	1985-10-14	04:33	new moon
+P	1985-10-20	20:13	first quarter
+P	1985-10-28	17:38	full moon
+P	1985-11-05	20:07	last quarter
+P	1985-11-12	14:20	new moon
+P	1985-11-19	09:04	first quarter
+P	1985-11-27	12:42	full moon
+P	1985-12-05	09:01	last quarter
+P	1985-12-12	00:54	new moon
+P	1985-12-19	01:58	first quarter
+P	1985-12-27	07:30	full moon
+Y	1985-01-03	19:53	Perihelion
+Y	1985-03-20	16:14	Equinox
+Y	1985-06-21	10:44	Solstice
+Y	1985-07-05	10:16	Aphelion
+Y	1985-09-23	02:07	Equinox
+Y	1985-12-21	22:08	Solstice
+P	2000-01-06	18:14	new moon
+P	2000-01-14	13:34	first quarter
+P	2000-01-21	04:40	full moon
+P	2000-01-28	07:57	last quarter
+P	2000-02-05	13:03	new moon
+P	2000-02-12	23:21	first quarter
+P	2000-02-19	16:27	full moon
+P	2000-02-27	03:54	last quarter
+P	2000-03-06	05:17	new moon
+P	2000-03-13	06:59	first quarter
+P	2000-03-20	04:44	full moon
+P	2000-03-28	00:21	last quarter
+P	2000-04-04	18:12	new moon
+P	2000-04-11	13:30	first quarter
+P	2000-04-18	17:42	full moon
+P	2000-04-26	19:30	last quarter
+P	2000-05-04	04:12	new moon
+P	2000-05-10	20:01	first quarter
+P	2000-05-18	07:34	full moon
+P	2000-05-26	11:55	last quarter
+P	2000-06-02	12:14	new moon
+P	2000-06-09	03:29	first quarter
+P	2000-06-16	22:27	full moon
+P	2000-06-25	01:00	last quarter
+P	2000-07-01	19:20	new moon
+P	2000-07-08	12:53	first quarter
+P	2000-07-16	13:55	full moon
+P	2000-07-24	11:02	last quarter
+P	2000-07-31	02:25	new moon
+P	2000-08-07	01:02	first quarter
+P	2000-08-15	05:13	full moon
+P	2000-08-22	18:51	last quarter
+P	2000-08-29	10:19	new moon
+P	2000-09-05	16:27	first quarter
+P	2000-09-13	19:37	full moon
+P	2000-09-21	01:28	last quarter
+P	2000-09-27	19:53	new moon
+P	2000-10-05	10:59	first quarter
+P	2000-10-13	08:53	full moon
+P	2000-10-20	07:59	last quarter
+P	2000-10-27	07:58	new moon
+P	2000-11-04	07:27	first quarter
+P	2000-11-11	21:15	full moon
+P	2000-11-18	15:24	last quarter
+P	2000-11-25	23:11	new moon
+P	2000-12-04	03:55	first quarter
+P	2000-12-11	09:03	full moon
+P	2000-12-18	00:41	last quarter
+P	2000-12-25	17:22	new moon
+Y	2000-01-03	05:18	Perihelion
+Y	2000-03-20	07:35	Equinox
+Y	2000-06-21	01:48	Solstice
+Y	2000-07-03	23:49	Aphelion
+Y	2000-09-22	17:28	Equinox
+Y	2000-12-21	13:37	Solstice
+P	2018-01-02	02:24	full moon
+P	2018-01-08	22:25	last quarter
+P	2018-01-17	02:17	new moon
+P	2018-01-24	22:20	first quarter
+P	2018-01-31	13:27	full moon
+P	2018-02-07	15:54	last quarter
+P	2018-02-15	21:05	new moon
+P	2018-02-23	08:09	first quarter
+P	2018-03-02	00:51	full moon
+P	2018-03-09	11:20	last quarter
+P	2018-03-17	13:12	new moon
+P	2018-03-24	15:35	first quarter
+P	2018-03-31	12:37	full moon
+P	2018-04-08	07:17	last quarter
+P	2018-04-16	01:57	new moon
+P	2018-04-22	21:46	first quarter
+P	2018-04-30	00:58	full moon
+P	2018-05-08	02:09	last quarter
+P	2018-05-15	11:48	new moon
+P	2018-05-22	03:49	first quarter
+P	2018-05-29	14:19	full moon
+P	2018-06-06	18:32	last quarter
+P	2018-06-13	19:43	new moon
+P	2018-06-20	10:51	first quarter
+P	2018-06-28	04:53	full moon
+P	2018-07-06	07:51	last quarter
+P	2018-07-13	02:48	new moon
+P	2018-07-19	19:52	first quarter
+P	2018-07-27	20:20	full moon
+P	2018-08-04	18:18	last quarter
+P	2018-08-11	09:58	new moon
+P	2018-08-18	07:48	first quarter
+P	2018-08-26	11:56	full moon
+P	2018-09-03	02:37	last quarter
+P	2018-09-09	18:01	new moon
+P	2018-09-16	23:15	first quarter
+P	2018-09-25	02:52	full moon
+P	2018-10-02	09:45	last quarter
+P	2018-10-09	03:47	new moon
+P	2018-10-16	18:02	first quarter
+P	2018-10-24	16:45	full moon
+P	2018-10-31	16:40	last quarter
+P	2018-11-07	16:02	new moon
+P	2018-11-15	14:54	first quarter
+P	2018-11-23	05:39	full moon
+P	2018-11-30	00:19	last quarter
+P	2018-12-07	07:20	new moon
+P	2018-12-15	11:49	first quarter
+P	2018-12-22	17:49	full moon
+P	2018-12-29	09:34	last quarter
+Y	2018-01-03	05:35	Perihelion
+Y	2018-03-20	16:15	Equinox
+Y	2018-06-21	10:07	Solstice
+Y	2018-07-06	16:47	Aphelion
+Y	2018-09-23	01:54	Equinox
+Y	2018-12-21	22:23	Solstice
+P	2026-01-03	10:03	full moon
+P	2026-01-10	15:48	last quarter
+P	2026-01-18	19:52	new moon
+P	2026-01-26	04:47	first quarter
+P	2026-02-01	22:09	full moon
+P	2026-02-09	12:43	last quarter
+P	2026-02-17	12:01	new moon
+P	2026-02-24	12:27	first quarter
+P	2026-03-03	11:38	full moon
+P	2026-03-11	09:38	last quarter
+P	2026-03-19	01:23	new moon
+P	2026-03-25	19:18	first quarter
+P	2026-04-02	02:12	full moon
+P	2026-04-10	04:51	last quarter
+P	2026-04-17	11:52	new moon
+P	2026-04-24	02:32	first quarter
+P	2026-05-01	17:23	full moon
+P	2026-05-09	21:10	last quarter
+P	2026-05-16	20:01	new moon
+P	2026-05-23	11:11	first quarter
+P	2026-05-31	08:45	full moon
+P	2026-06-08	10:00	last quarter
+P	2026-06-15	02:54	new moon
+P	2026-06-21	21:55	first quarter
+P	2026-06-29	23:56	full moon
+P	2026-07-07	19:29	last quarter
+P	2026-07-14	09:43	new moon
+P	2026-07-21	11:05	first quarter
+P	2026-07-29	14:36	full moon
+P	2026-08-06	02:21	last quarter
+P	2026-08-12	17:37	new moon
+P	2026-08-20	02:46	first quarter
+P	2026-08-28	04:18	full moon
+P	2026-09-04	07:51	last quarter
+P	2026-09-11	03:27	new moon
+P	2026-09-18	20:44	first quarter
+P	2026-09-26	16:49	full moon
+P	2026-10-03	13:25	last quarter
+P	2026-10-10	15:50	new moon
+P	2026-10-18	16:12	first quarter
+P	2026-10-26	04:12	full moon
+P	2026-11-01	20:28	last quarter
+P	2026-11-09	07:02	new moon
+P	2026-11-17	11:48	first quarter
+P	2026-11-24	14:53	full moon
+P	2026-12-01	06:08	last quarter
+P	2026-12-09	00:52	new moon
+P	2026-12-17	05:42	first quarter
+P	2026-12-24	01:28	full moon
+P	2026-12-30	18:59	last quarter
+Y	2026-01-03	17:15	Perihelion
+Y	2026-03-20	14:46	Equinox
+Y	2026-06-21	08:24	Solstice
+Y	2026-07-06	17:30	Aphelion
+Y	2026-09-23	00:05	Equinox
+Y	2026-12-21	20:50	Solstice
+P	2027-01-07	20:24	new moon
+P	2027-01-15	20:34	first quarter
+P	2027-01-22	12:17	full moon
+P	2027-01-29	10:55	last quarter
+P	2027-02-06	15:56	new moon
+P	2027-02-14	07:58	first quarter
+P	2027-02-20	23:23	full moon
+P	2027-02-28	05:16	last quarter
+P	2027-03-08	09:29	new moon
+P	2027-03-15	16:25	first quarter
+P	2027-03-22	10:44	full moon
+P	2027-03-30	00:54	last quarter
+P	2027-04-06	23:51	new moon
+P	2027-04-13	22:56	first quarter
+P	2027-04-20	22:27	full moon
+P	2027-04-28	20:18	last quarter
+P	2027-05-06	10:58	new moon
+P	2027-05-13	04:44	first quarter
+P	2027-05-20	10:59	full moon
+P	2027-05-28	13:58	last quarter
+P	2027-06-04	19:40	new moon
+P	2027-06-11	10:56	first quarter
+P	2027-06-19	00:44	full moon
+P	2027-06-27	04:54	last quarter
+P	2027-07-04	03:02	new moon
+P	2027-07-10	18:39	first quarter
+P	2027-07-18	15:45	full moon
+P	2027-07-26	16:55	last quarter
+P	2027-08-02	10:05	new moon
+P	2027-08-09	04:54	first quarter
+P	2027-08-17	07:29	full moon
+P	2027-08-25	02:27	last quarter
+P	2027-08-31	17:41	new moon
+P	2027-09-07	18:31	first quarter
+P	2027-09-15	23:03	full moon
+P	2027-09-23	10:20	last quarter
+P	2027-09-30	02:36	new moon
+P	2027-10-07	11:47	first quarter
+P	2027-10-15	13:47	full moon
+P	2027-10-22	17:29	last quarter
+P	2027-10-29	13:36	new moon
+P	2027-11-06	08:00	first quarter
+P	2027-11-14	03:26	full moon
+P	2027-11-21	00:48	last quarter
+P	2027-11-28	03:24	new moon
+P	2027-12-06	05:22	first quarter
+P	2027-12-13	16:09	full moon
+P	2027-12-20	09:11	last quarter
+P	2027-12-27	20:12	new moon
+Y	2027-01-03	02:33	Perihelion
+Y	2027-03-20	20:25	Equinox
+Y	2027-06-21	14:11	Solstice
+Y	2027-07-05	05:06	Aphelion
+Y	2027-09-23	06:02	Equinox
+Y	2027-12-22	02:42	Solstice
+P	2050-01-08	01:39	full moon
+P	2050-01-16	06:17	last quarter
+P	2050-01-23	04:57	new moon
+P	2050-01-29	20:48	first quarter
+P	2050-02-06	20:47	full moon
+P	2050-02-14	22:10	last quarter
+P	2050-02-21	15:03	new moon
+P	2050-02-28	11:29	first quarter
+P	2050-03-08	15:23	full moon
+P	2050-03-16	10:08	last quarter
+P	2050-03-23	00:41	new moon
+P	2050-03-30	04:17	first quarter
+P	2050-04-07	08:12	full moon
+P	2050-04-14	18:24	last quarter
+P	2050-04-21	10:25	new moon
+P	2050-04-28	22:08	first quarter
+P	2050-05-06	22:26	full moon
+P	2050-05-14	00:03	last quarter
+P	2050-05-20	20:51	new moon
+P	2050-05-28	16:04	first quarter
+P	2050-06-05	09:51	full moon
+P	2050-06-12	04:39	last quarter
+P	2050-06-19	08:21	new moon
+P	2050-06-27	09:17	first quarter
+P	2050-07-04	18:51	full moon
+P	2050-07-11	09:46	last quarter
+P	2050-07-18	21:16	new moon
+P	2050-07-27	01:05	first quarter
+P	2050-08-03	02:20	full moon
+P	2050-08-09	16:48	last quarter
+P	2050-08-17	11:47	new moon
+P	2050-08-25	14:56	first quarter
+P	2050-09-01	09:31	full moon
+P	2050-09-08	02:51	last quarter
+P	2050-09-16	03:49	new moon
+P	2050-09-24	02:34	first quarter
+P	2050-09-30	17:31	full moon
+P	2050-10-07	16:32	last quarter
+P	2050-10-15	20:48	new moon
+P	2050-10-23	12:10	first quarter
+P	2050-10-30	03:16	full moon
+P	2050-11-06	09:57	last quarter
+P	2050-11-14	13:41	new moon
+P	2050-11-21	20:25	first quarter
+P	2050-11-28	15:09	full moon
+P	2050-12-06	06:27	last quarter
+P	2050-12-14	05:18	new moon
+P	2050-12-21	04:15	first quarter
+P	2050-12-28	05:15	full moon
+Y	2050-01-04	19:35	Perihelion
+Y	2050-03-20	10:19	Equinox
+Y	2050-06-21	03:33	Solstice
+Y	2050-07-06	01:57	Aphelion
+Y	2050-09-22	19:28	Equinox
+Y	2050-12-21	16:38	Solstice
+P	2099-01-07	01:52	full moon
+P	2099-01-13	17:27	last quarter
+P	2099-01-21	09:09	new moon
+P	2099-01-29	14:40	first quarter
+P	2099-02-05	12:50	full moon
+P	2099-02-12	05:09	last quarter
+P	2099-02-20	04:07	new moon
+P	2099-02-28	06:14	first quarter
+P	2099-03-06	23:01	full moon
+P	2099-03-13	19:02	last quarter
+P	2099-03-21	22:48	new moon
+P	2099-03-29	17:40	first quarter
+P	2099-04-05	08:38	full moon
+P	2099-04-12	10:49	last quarter
+P	2099-04-20	15:31	new moon
+P	2099-04-28	01:37	first quarter
+P	2099-05-04	18:00	full moon
+P	2099-05-12	04:01	last quarter
+P	2099-05-20	05:18	new moon
+P	2099-05-27	07:17	first quarter
+P	2099-06-03	03:38	full moon
+P	2099-06-10	21:51	last quarter
+P	2099-06-18	16:11	new moon
+P	2099-06-25	12:02	first quarter
+P	2099-07-02	14:22	full moon
+P	2099-07-10	15:15	last quarter
+P	2099-07-18	01:02	new moon
+P	2099-07-24	17:11	first quarter
+P	2099-08-01	03:01	full moon
+P	2099-08-09	07:15	last quarter
+P	2099-08-16	08:56	new moon
+P	2099-08-23	00:02	first quarter
+P	2099-08-30	17:57	full moon
+P	2099-09-07	21:19	last quarter
+P	2099-09-14	16:52	new moon
+P	2099-09-21	09:49	first quarter
+P	2099-09-29	10:47	full moon
+P	2099-10-07	09:23	last quarter
+P	2099-10-14	01:33	new moon
+P	2099-10-20	23:29	first quarter
+P	2099-10-29	04:22	full moon
+P	2099-11-05	19:43	last quarter
+P	2099-11-12	11:31	new moon
+P	2099-11-19	17:18	first quarter
+P	2099-11-27	21:23	full moon
+P	2099-12-05	04:47	last quarter
+P	2099-12-11	23:10	new moon
+P	2099-12-19	14:23	first quarter
+P	2099-12-27	13:00	full moon
+Y	2099-01-05	06:18	Perihelion
+Y	2099-03-20	07:19	Equinox
+Y	2099-06-20	23:43	Solstice
+Y	2099-07-07	08:08	Aphelion
+Y	2099-09-22	16:12	Equinox
+Y	2099-12-21	14:05	Solstice
+E	2026-8-12	40.42	-3.7	Sun in Partial Eclipse at this Location	100.0%	None	Eclipse_Begins=12/17:36:41.9 Maximum_Eclipse=12/18:32:17.9 Sunset=12/19:16
+E	2026-8-12	52.52	13.41	Sun in Partial Eclipse at this Location	84.8%	None	Eclipse_Begins=12/17:15:26.0 Maximum_Eclipse=12/18:08:19.9 Sunset=12/18:38
+E	2026-8-12	43.36	-8.41	Sun in Total Eclipse at this Location	100.0%	1m 17.8s	Eclipse_Begins=12/17:30:54.6 Totality_Begins=12/18:27:37.5 Maximum_Eclipse=12/18:28:15.5 Totality_Ends=12/18:28:55.3 Eclipse_Ends=12/19:21:56.7
+E	2024-4-8	32.78	-96.81	Sun in Total Eclipse at this Location	100.0%	3m 50.9s	Eclipse_Begins=8/17:23:13.8 Totality_Begins=8/18:40:37.4 Maximum_Eclipse=8/18:42:31.9 Totality_Ends=8/18:44:28.4 Eclipse_Ends=8/20:02:34.6
+E	2024-4-8	40.71	-74.01	Sun in Partial Eclipse at this Location	89.9%	None	Eclipse_Begins=8/18:10:31.8 Maximum_Eclipse=8/19:25:29.7 Eclipse_Ends=8/20:36:19.1
+E	1999-8-11	48.78	9.18	Sun in Total Eclipse at this Location	100.0%	2m 19.0s	Eclipse_Begins=11/09:13:11.3 Totality_Begins=11/10:32:55.1 Maximum_Eclipse=11/10:34:03.5 Totality_Ends=11/10:35:14.0 Eclipse_Ends=11/11:56:52.9
+E	2017-8-21	36.17	-86.78	Sun in Total Eclipse at this Location	100.0%	1m 59.5s	Eclipse_Begins=21/16:58:30.6 Totality_Begins=21/18:27:22.6 Maximum_Eclipse=21/18:28:21.5 Totality_Ends=21/18:29:22.1 Eclipse_Ends=21/19:53:59.9
