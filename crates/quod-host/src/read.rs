@@ -531,7 +531,8 @@ impl Reader {
             return None;
         }
         let (n, e) = self.table.areas.iter().flat_map(|a| a.entries).enumerate().find_map(|(n, e)| Some((n, e.pasted?(t)?)))?;
-        let k = self.table.index.row(In::First).at(n);
+        // The entry that finds a question beside a table may pass it on to another, whose area and cards it then has
+        let k = e.head_name().and_then(|h| self.table.named(h).next()).unwrap_or(self.table.index.row(In::First).at(n));
         Some(Reading { form: Some(k), ..Reading::value(self.table.at(k).gives, e, u64::MAX) })
     }
     /// Every reading before the rules, for measurements.
