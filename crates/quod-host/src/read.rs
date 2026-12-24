@@ -524,12 +524,25 @@ impl Reader {
         }
         v.into_iter().map(|mut r| { r.expr = spread(&r.expr); r }).collect()
     }
+    /// A whole text that speaks for itself, such as the lines of a table: see `Entry::pasted`.
+    pub fn pasted(&self, raw: &str) -> Option<Reading> {
+        let t = raw.trim_matches(['\n', '\r']);
+        if !t.contains(['\n', '\r']) && !t.trim_start().starts_with(['{', '[', '<']) {
+            return None;
+        }
+        let (n, e) = self.table.areas.iter().flat_map(|a| a.entries).enumerate().find_map(|(n, e)| Some((n, e.pasted?(t)?)))?;
+        let k = self.table.index.row(In::First).at(n);
+        Some(Reading { form: Some(k), ..Reading::value(self.table.at(k).gives, e, u64::MAX) })
+    }
     /// Every reading before the rules, for measurements.
     pub fn candidates(&self, raw: &str) -> Vec<Reading> {
         self.all(&self.text(raw))
     }
     /// The readings that are left when everything has been compared, in an order that depends on nothing but them.
     pub fn read(&self, raw: &str) -> Heard {
+        if let Some(r) = self.pasted(raw) {
+            return Heard { readings: vec![r], settled: vec![] };
+        }
         let mut t = self.text(raw);
         let mut v = self.all(&t);
         if let Some(rest) = after_how(raw).filter(|_| v.is_empty()) {
@@ -559,9 +572,10 @@ impl Reader {
     }
     /// A call typed as the language has it, if one of the names in it belongs to an area.
     fn code(&self, raw: &str) -> Option<Reading> {
-        let e = if raw.contains('[') { quod_expr::parse(raw).ok()? } else { return None };
+        let e = if raw.contains('[') || raw.starts_with('$') { quod_expr::parse(raw).ok()? } else { return None };
         let own = |e: &Expr| {
-            let (h, a) = (e.head_name()?, e.args());
+            // `$ImportFormats` has no brackets
+            let (h, a) = (e.as_sym().map(|s| s.name()).filter(|s| s.starts_with('$')).or(e.head_name())?, e.args());
             let k = if h == "SolveFor" { self.table.form(a.first()?.as_str()?).map(|f| f.name)? } else { h };
             self.table.named(k).find(|k| !matches!(self.table.at(*k).does, Does::Known) && self.table.at(*k).area != quod_area::BASICS.name)
         };

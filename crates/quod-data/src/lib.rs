@@ -14,7 +14,7 @@
 //! The first source stands for every column that no other one names. A figure that is true for a time has it behind a sign:
 //! `68287487@2025`. An empty field means that the source has none.
 #![forbid(unsafe_code)]
-pub mod flate;
+pub use quod_area::flate;
 pub mod make;
 use quod_area::fold;
 use std::collections::{HashMap, HashSet};

@@ -22,6 +22,10 @@ use std::sync::Arc;
 pub trait World: Send + Sync {
     /// The bytes, or a sentence why not.
     fn pack(&self, name: &str) -> Result<Arc<[u8]>, String>;
+    /// A chart or a graph as an SVG file. Drawings of areas need no help from here.
+    fn svg(&self, _: &quod_expr::Expr) -> Result<String, String> {
+        Err("There is nothing here that could draw this".into())
+    }
     /// Where random numbers start. The page says it, so that the same ones can be had again.
     fn seed(&self) -> u64 {
         1

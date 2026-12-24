@@ -45,7 +45,7 @@ mod wording;
 mod words;
 
 pub use brain::Brain;
-pub use graph::{card as graph, chart, image};
+pub use graph::{card as graph, chart, image, svg};
 pub use page::*;
 pub use plainly::{others, turned};
 pub use suggest::{close, EXAMPLES};

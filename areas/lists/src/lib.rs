@@ -248,7 +248,6 @@ pub const AREA: Area = Area::new("lists", "Lists and associations", &[
     Entry::planned("ArrayResample[array: List, sizes: List] -> List", "brought to another size, with values between the given ones"),
     Entry::run("ArrayRules[array: List] -> List", "places and values of everything that is not 0", Exact, work::array_rules).cite("definition").examples(&[("ArrayRules[{{0, 5}, {7, 0}}]", "{{1, 2} -> 5, {2, 1} -> 7, {_, _} -> 0}"), ("ArrayRules[{0, 3}]", "{{2} -> 3, {_} -> 0}"), ("ArrayRules[{{1, 2}, {3}}]", "refused same length")]),
     Entry::planned("Band[start: List, end: Any = 0] -> Any", "the places along a diagonal, for sparse arrays"),
-    Entry::planned("ByteArray[bytes: List] -> Any", "a list of numbers from 0 to 255 in little memory"),
     Entry::planned("NearestFunction[points: List] -> Any", "points prepared for finding the nearest"),
     // ---------- associations ----------
     Entry::known("AssociationThread[keys: List, values: List] -> Any", "keys with their values, from two lists").examples(&[("AssociationThread[{\"a\", \"b\"}, {1, 2}]", "<|\"a\" -> 1, \"b\" -> 2|>")]),

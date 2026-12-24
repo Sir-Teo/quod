@@ -37,6 +37,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "area-files"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+ "quod-num",
+]
+
+[[package]]
+name = "area-formats"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+ "quod-num",
+]
+
+[[package]]
 name = "area-graphs"
 version = "0.1.0"
 dependencies = [
@@ -157,6 +175,8 @@ dependencies = [
  "area-clock",
  "area-elements",
  "area-figures",
+ "area-files",
+ "area-formats",
  "area-graphs",
  "area-layout",
  "area-lists",

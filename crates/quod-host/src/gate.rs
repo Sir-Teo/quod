@@ -132,6 +132,7 @@ const WRONG: &[(&str, Wrong)] = &[
     ("a thousandth more", |_, v| more(v)),
     ("a value with one part changed", |_, v| spoiled(v)),
     ("the opposite", |_, v| if v.is_sym("True") { Expr::bool(false) } else if v.is_sym("False") { Expr::bool(true) } else { v.clone() }),
+    ("another word of the language", |_, v| if v.as_sym().is_some() && !v.is_sym("True") && !v.is_sym("False") { Expr::sym("Missing") } else { v.clone() }),
     ("another text", |_, v| v.as_str().map_or(v.clone(), |s| Expr::str(format!("{s}!")))),
     ("a list without its last element", |_, v| if v.is_list() && !v.is_empty() { Expr::list(v.args()[..v.len() - 1].to_vec()) } else { v.clone() }),
     ("a list the wrong way round", |_, v| if v.is_list() { Expr::list(v.args().iter().rev().cloned().collect()) } else { v.clone() }),

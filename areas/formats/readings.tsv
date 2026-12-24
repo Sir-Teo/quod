@@ -1,0 +1,11 @@
+csv to json	ConvertPasted["CSV", "JSON"]	
+excel to csv	ConvertPasted["XLSX", "CSV"]	
+which formats can you read	$ImportFormats	
+base64 encode foobar	BaseEncode["foobar", "Base64"]	
+hello world in base64	BaseEncode["hello world", "Base64"]	
+base32 encode foob	BaseEncode["foob", "Base32"]	
+base64 decode Zm9vYmFy	DecodedText["Zm9vYmFy", "Base64"]	
+decode base64 Zm9vYmE=	DecodedText["Zm9vYmE=", "Base64"]	
+base64 decode he*lo	DecodedText["he*lo", "Base64"]	
+url encode a b&c=é	URLEncode["a b&c=é"]	
+url decode a%20b%26c	URLDecode["a%20b%26c"]	

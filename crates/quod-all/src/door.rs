@@ -151,13 +151,20 @@ fn first(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Asked,
     let whole = text;
     // In front of a question these name one of the older readers
     let named = ["maths:", "math:", "facts:", "everyday:"].iter().any(|n| text.trim_start().to_lowercase().starts_with(n));
-    let one = column(text);
+    // A pasted table is no column, and may be as long as it likes
+    let pasted = s.reader.pasted(text).is_some();
+    let one = if pasted { None } else { column(text) };
     let text = one.as_deref().unwrap_or(text);
     let units = quod_area::unit::arguments(text, &is_area, &|_| false);
     // A text in quotes is one word of the question, however long it is
     let around = text.split_once('"').and_then(|(a, r)| Some([a, r.rsplit_once('"')?.1])).map_or(text.to_string(), |p| p.concat());
-    let long = around.contains('\n') || around.len() > 1500 || text.len() > 200_000;
-    let ask = |t: &str| page::ask(&s.reader, &mut dated(s.kernel(), cx), t);
+    let long = !pasted && (around.contains('\n') || around.len() > 1500 || text.len() > 200_000);
+    let files = brain.outside();
+    let ask = |t: &str| {
+        let mut k = dated(s.kernel(), cx);
+        files.iter().for_each(|f| k.lend_outside(f.clone()));
+        page::ask(&s.reader, &mut k, t)
+    };
     let mine = if named || long { None } else { Some(ask(units.as_deref().unwrap_or(text))).filter(|p| !p.answers.is_empty()) };
     let Some(p) = mine else {
         let old = quod_ask::open(whole, cx, brain);
@@ -179,9 +186,10 @@ fn first(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Asked,
     let errors = p.answers.iter().any(|a| a.reading.expr.any(&mut |t| t.head_name() == Some("Around")));
     let code = p.answers.iter().any(|a| a.reading.lang == quod_host::read::CODE);
     let older = !errors && !code && crate::OLDER.lines().filter_map(|l| l.split('\t').next()).any(|o| leads.contains(&o));
-    // A call that comes back as it was is no answer, unless it is one to look at, such as a table
+    // A call that comes back as it was is no answer, unless it is one to look at, such as a grid. A pasted table belongs to nobody else, also
+    // where it cannot be read
     let looks = p.answers.iter().any(|a| a.line.record.value().is_ok_and(|v| !s.reader.table.picture(v) && (s.reader.table.boxes(v).is_some() || s.reader.table.wrong(v).is_some())));
-    if errors || code || looks || !older && p.answers.iter().any(|a| a.line.record.value().is_ok_and(|v| *v != a.reading.expr)) {
+    if errors || code || looks || pasted || !older && p.answers.iter().any(|a| a.line.record.value().is_ok_and(|v| *v != a.reading.expr)) {
         return (Asked::done(proved(show(s, &p), leads[0], || quod_ask::open(whole, cx, brain).page)), By::Areas);
     }
     // There is no digit 9 in base 2. An older reader that takes this for something else would only be wrong
@@ -292,7 +300,7 @@ pub fn reading(s: &System, text: &str, cx: &Context, brain: &dyn Brain, units: u
     let text = turned.as_ref().map_or(text, |t| &t.0);
     let h = s.reader.read(text);
     match h.readings.first() {
-        Some(r) if !text.contains('\n') => Some(Reading { area: area(s, r), text: s.reader.echo(&r.expr), ..Reading::default() }),
+        Some(r) if !text.contains('\n') || r.words == u64::MAX => Some(Reading { area: area(s, r), text: s.reader.echo(&r.expr), ..Reading::default() }),
         _ => quod_ask::reading(text, cx, brain, units),
     }
 }
@@ -555,6 +563,8 @@ fn show(s: &System, p: &page::Page) -> Page {
     for c in a.cards.iter().filter(|c| c.title != "As a decimal") {
         let Ok(v) = c.record.value() else { continue };
         match picture(s, &c.title, &c.code, v) {
+            // A table of an entry has the title that its author gave it, and says how many rows there are if some are left out
+            Some(t) if matches!(t.body, Body::Table { .. }) => out.cards.push(Card { title: if t.title.starts_with("The first") { format!("{}. {}", c.title, t.title) } else { c.title.clone() }, ..t }),
             Some(c) => out.cards.push(c),
             None => rows.push(Row { label: c.title.clone(), value: piece(s, v), grade: Grade::of(c.record.grade()), query: c.next.clone() }),
         }

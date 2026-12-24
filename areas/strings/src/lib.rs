@@ -198,8 +198,6 @@ pub const AREA: Area = Area::new("strings", "Texts", &[
     Entry::planned("Transliterate[text: Text] -> Text", "in Latin letters").ask(&["transliterate {text}"]),
     Entry::run("RemoveDiacritics[text: FreeText] -> Text", "without accents", Exact, change::accents).cite("Unicode Character Database 17.0, canonical decompositions").ask(&["remove (the|) accents (from|in) {text}", "{text} without (accents|diacritics)", "remove (the|) diacritics from {text}"]).examples(&[("cr\u{e8}me br\u{fb}l\u{e9}e without accents", "\"creme brulee\""), ("RemoveDiacritics[\"\u{141}\u{f3}d\u{17a}\"]", "\"Lodz\""), ("RemoveDiacritics[\"e\u{301}\"]", "\"e\"")]),
     Entry::planned("CharacterNormalize[text: Text, form: Text] -> Text", "in a normal form of Unicode, such as \"NFC\""),
-    Entry::planned("StringToByteArray[text: Text, encoding: Text = \"UTF-8\"] -> Any", "the bytes of a text"),
-    Entry::planned("ByteArrayToString[bytes: Any, encoding: Text = \"UTF-8\"] -> Text", "the text that some bytes stand for"),
     // ---------- words of a language; they need lists that are not in the program yet ----------
     Entry::planned("DictionaryWordQ[word: Words] -> Truth", "is it in the dictionary?").ask(&["is {word} a (word|real word)"]),
     Entry::planned("WordList[kind: Text = \"Common\"] -> List", "common words"),
