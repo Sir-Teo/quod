@@ -643,7 +643,7 @@ pub const BASICS: Area = Area::new("basics", "Numbers, words, units and lists", 
         .samples(&[("5", "5"), ("1", "1"), ("0", "0"), ("-3", "-3"), ("9007199254740993", "2^53 + 1"), ("9007199515875288", "94906267^2 - 1"), ("100000000000000000000", "10^20")]),
     Entry::kind("Share", "a part of a whole, from 0 to 1 or in percent", share).read(percent).samples(&[("0.5", "1/2"), ("75 %", "3/4"), ("0", "0"), ("1", "1")]).also(&["Number"]),
     Entry::kind("Truth", "True or False", |e| e.is_sym("True") || e.is_sym("False")).samples(&[("True", "True"), ("False", "False")]),
-    Entry::kind("List", "a list in braces", Expr::is_list).samples(&[("{2, 1}", "{2, 1}"), ("{}", "{}")]),
+    Entry::kind("List", "a list in braces", Expr::is_list).read(listed).samples(&[("{2, 1}", "{2, 1}"), ("{}", "{}")]),
     Entry::kind("Text", "text in quotes", |e| e.as_str().is_some()).read(quoted).samples(&[("\"abc\"", "\"abc\""), ("\"\"", "\"\"")]),
     // Names that no table knows yet, a city or a word of a language, are typed without quotes. They count as words that
     // were not understood, so a reading that knows one of them goes first.
@@ -680,7 +680,7 @@ pub const BASICS: Area = Area::new("basics", "Numbers, words, units and lists", 
     Entry::run("Round[q: Quantity] -> Quantity", "the quantity in whole units", Basis::Exact, unit::math::round).cite("SI brochure, 9th edition").examples(&[("Round[Quantity[7/3, \"m\"]]", "Quantity[2, \"m\"]")]),
     Entry::run("Floor[q: Quantity] -> Quantity", "the whole units in a quantity", Basis::Exact, unit::math::floor).cite("SI brochure, 9th edition").examples(&[("Floor[Quantity[8/3, \"m\"]]", "Quantity[2, \"m\"]")]),
     Entry::run("Ceiling[q: Quantity] -> Quantity", "the whole units that a quantity needs", Basis::Exact, unit::math::ceiling).cite("SI brochure, 9th edition").examples(&[("Ceiling[Quantity[7/3, \"m\"]]", "Quantity[3, \"m\"]")]),
-    Entry::kind("Quantities", "a list of quantities", unit::math::is_list).also(&["List"]).samples(&[("{3 m, 2 cm}", "{Quantity[3, \"m\"], Quantity[2, \"cm\"]}")]),
+    Entry::kind("Quantities", "a list of quantities", unit::math::is_list).read(|t| listed(t).filter(unit::math::is_list)).also(&["List"]).samples(&[("{3 m, 2 cm}", "{Quantity[3, \"m\"], Quantity[2, \"cm\"]}")]),
     Entry::run("Sort[l: Quantities] -> Quantities", "quantities from the least to the most", Basis::Exact, unit::math::sort).cite("SI brochure, 9th edition").laws(&["Sort[Sort[l]] == Sort[l]"])
         .examples(&[("Sort[{Quantity[5, \"kg\"], Quantity[4000, \"g\"]}]", "{Quantity[4000, \"g\"], Quantity[5, \"kg\"]}"), ("Sort[{Quantity[Sqrt[2], \"m\"], Quantity[1, \"m\"]}]", "{Quantity[1, \"m\"], Quantity[Sqrt[2], \"m\"]}"), ("Sort[{Quantity[5, \"kg\"], Quantity[4, \"m\"]}]", "refused different things")]),
     Entry::run("Median[l: Quantities] -> Quantity", "the middle one of quantities in order", Basis::Exact, unit::math::median).cite("SI brochure, 9th edition").examples(&[("Median[{Quantity[5, \"kg\"], Quantity[4000, \"g\"], Quantity[1, \"g\"]}]", "Quantity[4000, \"g\"]")]),
@@ -754,6 +754,38 @@ pub fn fold(t: &str) -> String {
 fn quoted(t: &str) -> Option<Expr> {
     let of = |a, b| t.trim().strip_prefix(a).and_then(|t: &str| t.strip_suffix(b));
     of('"', '"').or_else(|| of('\u{201c}', '\u{201d}')).filter(|t| !t.contains('"')).map(Expr::str)
+}
+/// What stands between the commas of `{1, {2, 3}, "a, b"}`.
+fn inside(t: &str) -> Option<Vec<&str>> {
+    let t = t.trim().strip_prefix('{')?.strip_suffix('}')?;
+    let (mut v, mut from, mut depth, mut quote) = (vec![], 0, 0, false);
+    for (k, c) in t.char_indices() {
+        match c {
+            '"' => quote = !quote,
+            _ if quote => {}
+            '{' | '(' | '[' => depth += 1,
+            '}' | ')' | ']' => depth -= 1,
+            ',' if depth == 0 => { v.push(&t[from..k]); from = k + 1 }
+            _ => {}
+        }
+        if depth < 0 {
+            return None;
+        }
+    }
+    if v.is_empty() && t.trim().is_empty() {
+        return Some(v);
+    }
+    v.push(&t[from..]);
+    (depth == 0 && !quote).then_some(v)
+}
+/// Quantities, or numbers, texts in quotes, formulas and lists of them. `3 m` in a list is no product, so a list with some
+/// quantities and something else is not read.
+fn listed(t: &str) -> Option<Expr> {
+    if let Some(v) = inside(t)?.into_iter().map(unit::read).collect::<Option<Vec<_>>>() {
+        return Some(Expr::list(v));
+    }
+    let one = |t: &str| number(t.trim()).or_else(|| quoted(t)).or_else(|| listed(t)).or_else(|| if unit::read(t).is_some() { None } else { formula(t) });
+    inside(t)?.into_iter().map(one).collect::<Option<Vec<_>>>().map(Expr::list)
 }
 /// At most four words, or anything in quotes.
 fn words(t: &str) -> Option<Expr> {

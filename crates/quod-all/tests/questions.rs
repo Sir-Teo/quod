@@ -58,11 +58,10 @@ fn what_is_said_beside_an_answer_does_not_run_on() {
 fn a_formula_that_does_not_reach_is_not_called_undefined() {
     let mut k = brain();
     let mut ask = |q: &str| quod_all::reply(&mut k, q, &Context::default()).map(|t| t.reply);
-    for q in ["x^2>=0/.x->I", "Sqrt[x^2]/.x->I"] {
-        assert!(ask(q).err().unwrap().contains("worked out for real numbers and does not speak about this one"), "{q}");
+    for q in ["x^2>=0/.x->I", "Sqrt[x^2]/.x->I", "Assuming[x>0,Sqrt[x^2]]/.x->-1"] {
+        let r = ask(q).unwrap();
+        assert!(r.shown().contains("says nothing about this case") && r.grade == quod_kernel::Grade::NoClaim, "{q}: {}", r.shown());
     }
-    let r = ask("Assuming[x>0,Sqrt[x^2]]/.x->-1").unwrap();
-    assert!(r.shown().contains("says nothing about this case") && r.grade == quod_kernel::Grade::NoClaim, "{}", r.shown());
     assert!(ask("Sum[Sin[k x],{k,1,n}]/.{x->0,n->4}").err().unwrap().contains("does not cover this case"));
     assert!(ask("1/0").unwrap().shown().starts_with("Undefined"));
 }

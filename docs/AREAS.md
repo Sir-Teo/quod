@@ -71,6 +71,7 @@ quod-num.workspace = true    # whole numbers and fractions of any size: Int, Rat
 - *Number* is any number, also one that is not written out: `Sqrt[2]`, `ArcTan[2]`, `Zeta[3]`. It never has a unit. "5 %" is not a Number, because nobody could say whether 5 or 0.05 is meant.
 - *Share* is a part of a whole, from 0 to 1. People type `0.75` or `75 %`: efficiencies, rates, chances.
 - *Text* stands in quotes; *Words* are up to four words without quotes, or anything in quotes.
+- *List* is a list in braces: numbers, texts in quotes, formulas and lists of them. *Quantities* is one of quantities, `{3 m, 2 cm}`. A wording cannot be filled with *Any* or *Held*; such a parameter is for calls.
 - Length, Mass, Time and others cannot be below 0, and a formula refuses such a value or result. Where a side matters, as with a focal length or a height above a level, take Displacement.
 - If only some values make sense, make a kind of your own: `Entry::kind("Age", "an age in years", is_age).read(age).samples(&[("30", "30"), ("45 years", "45")])`. The checks try the samples of a kind in every place, and with Integer they would ask for the pulse at age -3.
 
@@ -153,15 +154,17 @@ Signatures, wordings, conditions and laws are text, and are parsed when a questi
 Stay with one command. It runs the gate, plants mistakes, and looks whether your area changes how questions of others are read or what was saved long ago:
 
 ```sh
-export CARGO_BUILD_JOBS=2 CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0
+export CARGO_BUILD_JOBS=2 CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0
 cargo run -p quod-all -- check mechanics
 ```
 
-Measured on four cores that other builds kept busy: after a change in one area 6 seconds to build and 1 to check. After a change in `quod-host` it is half a minute, after one in `quod-area` up to 6 minutes, because nearly everything rests on it; collect what the contract lacks and change it once. The first build of a fresh checkout takes 10 minutes. Take it over from another checkout instead, with the same settings, in 10 seconds:
+Measured on four cores that other builds kept busy: after a change in one area 6 seconds to build and 1 to check. After a change in `quod-host` it is half a minute, after one in `quod-area` up to 6 minutes, because nearly everything rests on it; collect what the contract lacks and change it once. The first build of a fresh checkout takes 10 minutes. Take it over from another checkout instead, with the settings above, in 10 seconds:
 
 ```sh
-scripts/warm.sh ../quod      # copies 300 MB, and only what differs is built again
+scripts/warm.sh ../quod      # copies two gigabytes, and only what differs is built again
 ```
+
+`scripts/test.sh` has the same settings, so it uses what is built already. For questions this build is quick enough. If you measure speed, or ask thousands of questions, `cargo build --profile quick` takes 4 minutes from nothing where a release takes 11, and answers about as fast.
 
 The whole test suite is for whoever puts the areas together, and not for every author after every change: eight of them would build the same programs eight times.
 
@@ -180,7 +183,7 @@ Once, when you hand in, or when several areas come together:
 ```sh
 cargo run -p quod-all -- lock             # writes how the questions are read
 cargo run -p quod-all -- freeze           # at the end of a wave: keeps calls and values as they are saved today
-cargo test -p quod-all                    # all of it, for all areas
+scripts/test.sh -p quod-all               # all of it, for all areas, several test programs at a time
 ```
 
 If your area is missing from the answers, the program says why in its first line: an area with a mistake that nothing can be done about is left out, and the others work.
@@ -195,7 +198,7 @@ If your area is missing from the answers, the program says why in its first line
 
 **The review**, `reviewed.tsv`, is signed by a person who is not the author. Until then the answers of an entry count as "checked" and not as "exact". A change of the entry or its code makes the review due again. The reader looks for what no machine finds: a forgotten condition, a wrong formula with right units whose example was made from the same formula, a figure copied wrongly, a title that promises too much. A program can compare an entry with other programs and may write that down with `program:` in the place of the reader. It is useful, and it is no review: grade and wording stay those of an entry that nobody has read. All that is signed today, nine entries about graphs, is of this kind.
 
-If the gate says "the kernel has it by now", the function was planned here and has come into the kernel since. It works already. Change `planned` to `known` and add an example. The other way round, `known` for a name that the kernel does not have leaves the area out, with a list of all such names. For `lists`, `strings`, `school` and `numerals` these lines are where to begin.
+If the gate says "the kernel has ... by now", these functions were planned here and have come into the kernel since. They work already. Change `planned` to `known` and add an example. The other way round, `known` for a name that the kernel does not have leaves the area out, with a list of all such names. In `lists`, `strings`, `school` and `numerals` most of this is done: each such entry has one example, and its wordings, conditions, cards and further examples are still to be written.
 
 **Laws** compare numbers, quantities and lists with `==`. Between texts and between True and False write `===`: `PalindromeQ[t] === (StringReverse[t] === t)`; the kernel leaves `True == False` as it is.
 

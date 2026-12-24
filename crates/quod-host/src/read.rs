@@ -852,7 +852,8 @@ impl Reader {
             return format!("{} in {}", self.echo(q), u.as_str().unwrap_or(""));
         }
         if e.is_list() {
-            return e.args().iter().map(|x| self.echo(x)).collect::<Vec<_>>().join("; ");
+            let one = |x: &Expr| if x.is_list() && !x.is_empty() { format!("{{{}}}", self.echo(x)) } else { self.echo(x) };
+            return if e.is_empty() { "{}".into() } else { e.args().iter().map(one).collect::<Vec<_>>().join("; ") };
         }
         let fits = |f: &&Form| f.prefix.len() + f.params.iter().filter(|p| !p.option).count() == e.args().len() && f.prefix[..] == e.args()[..f.prefix.len()] && e.args()[f.prefix.len()..].iter().zip(&f.params).all(|(a, p)| self.table.fit(a, p.kind) != Fit::No);
         let options = e.args().iter().filter(|a| a.args_of("Rule").is_some_and(|r| r[0].as_sym().is_some())).count();

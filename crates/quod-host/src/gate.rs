@@ -31,10 +31,12 @@ struct Gate<'a> {
     s: &'a System,
     registry: Arc<Registry>,
     report: Report,
+    /// Functions of the kernel that refuse most ordinary calls, said in one line.
+    few: Vec<String>,
 }
 /// `only`: the name of an area, or nothing for all of them.
 pub fn check(s: &System, only: &str) -> Report {
-    let mut g = Gate { s, registry: s.registry.clone(), report: Report::default() };
+    let mut g = Gate { s, registry: s.registry.clone(), report: Report::default(), few: vec![] };
     for (area, why) in s.left_out.iter().filter(|l| only.is_empty() || l.0 == only) {
         g.check(false, || format!("{area} is left out of the program: {why}"));
     }
@@ -48,6 +50,15 @@ pub fn check(s: &System, only: &str) -> Report {
     for a in t.areas.iter().filter(|a| only.is_empty() || a.name == only) {
         t.forms.iter().filter(|f| f.area == a.name).for_each(|f| g.form(t, f));
         a.entries.iter().for_each(|e| g.examples(t, a, e));
+        // All at once: there may be fifty of them
+        if !g.few.is_empty() {
+            g.report.gaps.push(format!("{}: the kernel answers few ordinary calls, so narrower kinds would try more of {}", a.name, std::mem::take(&mut g.few).join(", ")));
+        }
+        let there = |f: &&Form| f.area == a.name && f.off.is_empty() && !f.constant && matches!(f.does, Does::Planned) && g.registry.get(quod_expr::Sym::new(f.name)).is_some_and(|k| k.usage() != f.entry.usage);
+        let v: Vec<&str> = t.forms.iter().filter(there).map(|f| f.name).collect();
+        if !v.is_empty() {
+            g.report.gaps.push(format!("{}: the kernel has {} by now: write known, with an example", a.name, v.join(", ")));
+        }
     }
     g.report
 }
@@ -67,7 +78,7 @@ pub fn teeth(s: &System, only: &str) -> (Vec<String>, usize) {
                 w
             });
             let Ok(registry) = link::registry(&t, Arc::new(Nowhere), Some(Arc::new(Tamper { form: k, how }))) else { continue };
-            let mut g = Gate { s, registry, report: Report::default() };
+            let mut g = Gate { s, registry, report: Report::default(), few: vec![] };
             g.examples(&t, t.areas.iter().find(|a| a.name == only).expect("an area"), f.entry);
             g.laws(&t, f);
             if changed.load(std::sync::atomic::Ordering::Relaxed) {
@@ -209,9 +220,6 @@ impl Gate<'_> {
             return;
         }
         if let Does::Planned = f.does {
-            if !f.constant && self.registry.get(quod_expr::Sym::new(f.name)).is_some_and(|k| k.usage() != f.entry.usage) {
-                self.report.gaps.push(at("the kernel has it by now: write known, with an example"));
-            }
             return;
         }
         let table = matches!(f.does, Does::Column(..) | Does::Rows(_) | Does::Top(..) | Does::Where(..));
@@ -272,7 +280,7 @@ impl Gate<'_> {
             }
         }
         if 2 * answered < rounds && !table && t.kind(f.name).is_err() {
-            self.report.gaps.push(at(&format!("answers {answered} of {rounds} ordinary calls")));
+            if let Does::Known = f.does { self.few.push(format!("{} {answered} of {rounds}", f.name)) } else { self.report.gaps.push(at(&format!("answers {answered} of {rounds} ordinary calls"))) }
         }
         self.later(t, f, &sets);
         self.idle(f, &sets);

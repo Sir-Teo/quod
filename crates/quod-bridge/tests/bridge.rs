@@ -113,7 +113,7 @@ fn values_and_conditions_cross_the_bridge() {
             assert!(kernel().answer(&parse(q).unwrap(), Limits::default()).value().unwrap_err().text.starts_with("x has the value 5 already"), "{q}");
         }
         // A formula that does not cover a case says so. It does not say that there is no value: this sum is 3.
-        for q in ["Sum[k, {k, a, b}] /. {a -> 1, b -> 5/2}", "Sum[k, {k, 3, n}] /. n -> 1", "Integrate[1/(x^2+a^2), {x, 0, Infinity}] /. a -> -2"] {
+        for q in ["Sum[k, {k, a, b}] /. {a -> 1, b -> 5/2}", "Sum[k, {k, 3, n}] /. n -> 1", "Integrate[1/(x^2+a^2), {x, 0, Infinity}] /. a -> 0"] {
             assert!(kernel().answer(&parse(q).unwrap(), Limits::default()).value().unwrap_err().text.starts_with("The formula that was found does not cover this case"), "{q}");
         }
         // All values that it saw are 0 as machine numbers, and the integral is about 3*10^-435.
