@@ -452,3 +452,16 @@ fn what_can_hurt_waits_for_a_reader_from_the_field() {
 mod review {
     include!("../../quod-areas/review.rs");
 }
+/// The list that the browser has gives the same entries and the same readings.
+#[test]
+fn areas_whose_entries_come_later() {
+    for (a, b) in quod_all::AREAS.iter().zip(quod_all::LATER) {
+        assert_eq!((a.name, a.count()), (b.name, b.count()));
+        assert!((0..a.count()).all(|k| a.entry(k).signature() == b.entry(k).signature() && a.entry(k).examples_of() == b.entry(k).examples_of()), "{}", a.name);
+    }
+    let [here, later] = [quod_all::AREAS, quod_all::LATER].map(|a| System::new(a, quod_all::SETTLED, quod_all::REVIEWED, Arc::new(Nowhere)).unwrap());
+    for q in ["2 cups of flour in grams", "square numbers up to 100", "sunrise in Oslo on 1 May 2027", "{1, 2", "is zero even"] {
+        let r = |s: &System| s.reader.read(q).readings.iter().map(|r| r.expr.to_string()).collect::<Vec<_>>();
+        assert_eq!(r(&here), r(&later), "{q}");
+    }
+}

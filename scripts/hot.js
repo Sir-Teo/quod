@@ -10,7 +10,8 @@ const ROOT = path.join(__dirname, '..'), WEB = path.join(ROOT, 'web'), LIST = pr
 const WHOLE = path.join(ROOT, 'target/wasm32-unknown-unknown/web/quod_wasm.wasm');
 
 // What people ask first: school, home, work, a look at the world. These are typed letter by letter, and to them come the
-// simple ones among the questions that the tests ask.
+// simple ones among the questions that the tests ask. A question that nobody understands is not among them: for something
+// like it, the examples of all areas are looked through, and those lie in the second half. Nor is a file that is opened.
 const TYPED = `
 2+2|7*8|3/4 + 5/6|1/3 + 1/4|2^10|100!|sqrt(50)|-3 * (4 - 9)|0.1 + 0.2|12.5 / 4|17 mod 5|1234 * 5678|what is 15% of 80|20% of 150|80 plus 15%|what percent of 80 is 12
 percent change from 80 to 100|3 is to 4 as x is to 20|round 3.14159 to 2 places|is 97 prime|factor 360|gcd(12, 18)|lcm of 4 and 6|average of 4, 8, 15|median of 3, 9, 4|standard deviation of 2, 4, 4, 6
@@ -23,7 +24,7 @@ area of a circle with radius 5|rectangle 3 by 4|volume of a sphere with radius 2
 what day of the week is 2000-01-01|days until 2027-01-01|how many days between 2026-01-01 and 2026-03-01|100 days from 2026-01-01|how old is someone born on 2000-05-17|3:45 pm plus 2 hours 30 minutes
 monthly payment on a 200000 loan at 6% for 30 years|1000 at 5% for 10 years|tip 18% on 54.20|split 90 between 4 people|bmi 70 kg 1.75 m|7 l per 100 km for 450 km
 capital of Peru|population of France|area of Germany|distance from Paris to Tokyo|molar mass of water|boiling point of ethanol|atomic number of iron|speed of light|density of gold|mass of Jupiter|balance Fe + O2 -> Fe2O3
-kinetic energy of a 2 kg ball at 3 m/s|voltage for 2 A and 5 ohm|{1,2,3} union {3,4}|is 0.999... equal to 1|asdfgh qwerty|hello|slove 3x = 12|what is a prime number|open towns.csv`.trim().split(/[\n|]/);
+kinetic energy of a 2 kg ball at 3 m/s|voltage for 2 A and 5 ohm|{1,2,3} union {3,4}|is 0.999... equal to 1|slove 3x = 12`.trim().split(/[\n|]/);
 const SETS = ['school', 'money', 'units', 'places', 'dates', 'science', 'numbers'];
 const ASK = [...TYPED, ...SETS.flatMap(f => fs.readFileSync(path.join(ROOT, 'tests/ask', `${f}.tsv`), 'utf8').split('\n').filter(l => l && l[0] !== '#').map(l => l.split('\t')[0]))];
 
@@ -57,8 +58,6 @@ function ask(w, q) {
     const b = new TextEncoder().encode(t), p = w.quod_input(b.length);
     new Uint8Array(w.memory.buffer, p, b.length).set(b);
   };
-  // As when somebody chooses this file on the page
-  if (q.startsWith('open ')) { input(`${q.slice(5)}\ntown,people\nAra,12\nBeld,30\n`); w.quod_lend(); }
   const call = (f, t, a) => {
     input(t);
     const r = w[f](a), n = new DataView(w.memory.buffer).getUint32(r, true);
@@ -78,7 +77,8 @@ function names(n) {
   if (!n.startsWith('_R')) return n;
   const v = [];
   for (let i = 2; i < n.length;) {
-    if (n[i] === 's' || n[i] === 'B') { const k = n.indexOf('_', i); i = k < 0 ? n.length : k + 1; }
+    if (n[i] === 'K') { const k = n.indexOf('_', i), to = k < 0 ? n.length : k; v.push(n.slice(i, to)); i = to + 1; }
+    else if (n[i] === 's' || n[i] === 'B') { const k = n.indexOf('_', i); i = k < 0 ? n.length : k + 1; }
     else if (/[1-9]/.test(n[i])) {
       const d = n.slice(i).match(/^\d+/)[0], from = i + d.length + (n[i + d.length] === '_'), to = Math.min(from + +d, n.length);
       v.push(n.slice(from, to));
@@ -133,6 +133,11 @@ function table(file) {
       else { size[f] = +n; asked.at(-1)?.add(+f); }
     }
     if (asked.length !== ASK.length) throw new Error(`${asked.length} of ${ASK.length} questions were seen`);
+    // With the function for an entry of an area go the texts of the entry. A question that is refused looks through every
+    // entry for something like it, and that may take the second half
+    const each = new Set(all.keys().filter(f => names(all[f] || '').startsWith('quod_areas.each.')));
+    each.forEach(f => { if (size[f]) size[f] += 600; });
+    asked.forEach((s, k) => { if ([...s].filter(f => each.has(f)).length > 1000) { asked[k] = new Set([...s].filter(f => !each.has(f))); } });
     // Who else runs this function? What only one question runs goes with it
     const users = [];
     asked.forEach(s => s.forEach(f => { users[f] = (users[f] || 0) + 1; }));

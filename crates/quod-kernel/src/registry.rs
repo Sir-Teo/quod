@@ -103,6 +103,10 @@ pub trait Body: Send + Sync {
     fn searches(&self) -> bool {
         false
     }
+    /// The usage, if the function itself has none: a program with thousands of functions need not have read them all.
+    fn usage(&self) -> &'static str {
+        ""
+    }
     /// As [`Function::binds`].
     fn binds(&self, _args: &[Expr]) -> Vec<Expr> {
         vec![]
@@ -242,7 +246,7 @@ impl Function {
         self.name
     }
     pub fn usage(&self) -> &'static str {
-        self.usage
+        match self.imp { Imp::Body(b) if self.usage.is_empty() => b.usage(), _ => self.usage }
     }
     pub fn shown(&self) -> &'static [(&'static str, &'static str)] {
         self.examples

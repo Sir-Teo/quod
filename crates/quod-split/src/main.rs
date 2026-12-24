@@ -13,8 +13,10 @@
 //! together: the core gives the rest its flag under a name with a number made from the whole, and without that name the
 //! browser refuses to join them.
 //!
-//! Everything that lies in the memory at the start is in the core. Large tables that few questions need are not in the module
-//! at all: they are packs (`quod_area::pack`).
+//! The texts and tables of the program go with the functions that name them, if the linker was told to keep its notes
+//! (`--emit-relocs`): what no function of the core names, nor anything that one of these names, is written into the memory
+//! together with the rest. Without the notes all of it is in the core. Large tables that few questions need are not in the
+//! module at all: they are packs (`quod_area::pack`).
 #![forbid(unsafe_code)]
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -88,8 +90,8 @@ fn section(o: &mut Vec<u8>, id: u8, body: &[u8]) {
     u(o, body.len() as u64);
     o.extend(body);
 }
-/// Goes through the instructions of a body and calls `f` with each place that names a function (0) or a global (1): where it
-/// begins, where it ends, and the number.
+/// Goes through the instructions of a body and calls `f` with each place that names a function (0) or a global (1), and with
+/// each constant (2) and distance (3) of an address: where it begins, where it ends, and the number.
 fn walk(code: &[u8], f: &mut dyn FnMut(u8, usize, usize, usize)) {
     let mut r = In(code, 0);
     for _ in 0..r.n() {
@@ -117,10 +119,16 @@ fn walk(code: &[u8], f: &mut dyn FnMut(u8, usize, usize, usize)) {
             }
             0x28..=0x3e => {
                 r.n();
-                r.n();
+                let at = r.1;
+                let n = r.n();
+                f(3, at, r.1, n);
             }
             0x1c => (0..r.n()).for_each(|_| _ = r.byte()),
-            0x41 | 0x42 => _ = r.s(),
+            0x41 => {
+                let n = r.s();
+                f(2, at, r.1, n as usize);
+            }
+            0x42 => _ = r.s(),
             0x43 => _ = r.take(4),
             0x44 => _ = r.take(8),
             0xfc => match r.n() {
@@ -144,6 +152,12 @@ fn path(name: &str) -> String {
     let (mut v, mut i): (Vec<&str>, usize) = (vec![], if name.starts_with("_R") { 2 } else { return name.into() });
     while i < b.len() {
         match b[i] {
+            // The number of `body::<25>` is part of the name, for each is a function of its own
+            b'K' => {
+                let to = name[i..].find('_').map_or(b.len(), |n| i + n);
+                v.push(&name[i..to]);
+                i = to + 1;
+            }
             // A hash or a number, up to its underscore
             b's' | b'B' => i += name[i..].find('_').map_or(b.len(), |n| n + 1),
             b'1'..=b'9' => {
@@ -171,6 +185,17 @@ struct Module<'a> {
     /// What stands in the table of functions.
     table: BTreeMap<usize, usize>,
     names: Vec<String>,
+    /// What lies in the memory at the start: where, and what.
+    data: Vec<(usize, &'a [u8])>,
+}
+/// What the linker noted: which bytes of the memory each name stands for, and who names whom.
+#[derive(Default)]
+struct Notes {
+    /// The piece of the memory, and from where to where in it.
+    things: Vec<Option<(usize, usize, usize)>>,
+    /// Which thing is named at this place of the code.
+    code: Vec<(usize, usize)>,
+    data: Vec<(usize, usize)>,
 }
 impl<'a> Module<'a> {
     fn section(&self, id: u8) -> &'a [u8] {
@@ -178,7 +203,7 @@ impl<'a> Module<'a> {
     }
     fn read(bytes: &'a [u8]) -> Module<'a> {
         let mut r = In(bytes, 8);
-        let mut m = Module { sections: vec![], params: vec![], types: vec![], imported: 0, code: vec![], table: BTreeMap::new(), names: vec![] };
+        let mut m = Module { sections: vec![], params: vec![], types: vec![], imported: 0, code: vec![], table: BTreeMap::new(), names: vec![], data: vec![] };
         while r.more() {
             let id = r.byte();
             let n = r.n();
@@ -213,6 +238,14 @@ impl<'a> Module<'a> {
                 m.table.insert(from + k, e.n());
             }
         }
+        let mut d = In(m.section(11), 0);
+        for _ in 0..d.n() {
+            assert_eq!((d.n(), d.byte()), (0, 0x41), "data with a fixed place");
+            let at = d.s() as usize;
+            assert_eq!(d.byte(), 0x0b);
+            let n = d.n();
+            m.data.push((at, d.take(n)));
+        }
         m.names = vec![String::new(); m.types.len()];
         for (_, b) in m.sections.iter().filter(|s| s.0 == 0) {
             let mut r = In(b, 0);
@@ -228,6 +261,92 @@ impl<'a> Module<'a> {
         }
         m
     }
+    fn custom(&self, name: &str) -> Option<In<'a>> {
+        self.sections.iter().filter(|s| s.0 == 0).map(|s| In(s.1, 0)).find_map(|mut r| (r.name() == name).then_some(r))
+    }
+    /// See the conventions of WebAssembly's linkers, <https://github.com/WebAssembly/tool-conventions/blob/main/Linking.md>.
+    fn notes(&self) -> Option<Notes> {
+        let mut t = Notes::default();
+        let mut l = self.custom("linking")?;
+        assert_eq!(l.n(), 2, "the version of the notes");
+        while l.more() {
+            let (id, n) = (l.byte(), l.n());
+            let mut r = In(l.take(n), 0);
+            for _ in 0..if id == 8 { r.n() } else { 0 } {
+                let (kind, flags) = (r.byte(), r.n());
+                // A thing that is only named here has no number and no place
+                let (away, named) = (flags & 0x10 != 0, flags & 0x40 != 0);
+                t.things.push(None);
+                match kind {
+                    1 => {
+                        r.name();
+                        if !away {
+                            let (seg, at) = (r.n(), r.n());
+                            // The end of the stack and the like are numbers and lie in no piece
+                            *t.things.last_mut()? = Some((seg, at, at + r.n())).filter(|_| flags & 0x200 == 0);
+                        }
+                    }
+                    3 => _ = r.n(),
+                    _ => {
+                        r.n();
+                        if !away || named {
+                            r.name();
+                        }
+                    }
+                }
+            }
+        }
+        // Each list comes in the order of the places
+        for (name, to) in [("reloc.CODE", &mut t.code), ("reloc.DATA", &mut t.data)] {
+            let mut r = self.custom(name)?;
+            r.n();
+            for _ in 0..r.n() {
+                let (kind, at, thing) = (r.byte(), r.n(), r.n());
+                match kind {
+                    3..=5 => {
+                        r.s();
+                        to.push((at, thing));
+                    }
+                    0..=2 | 6 | 7 | 10 | 13 | 20 => {}
+                    k => panic!("a note of the kind {k} is not expected"),
+                }
+            }
+            assert!(to.is_sorted_by_key(|n| n.0));
+        }
+        Some(t)
+    }
+    /// For each piece of the memory which bytes only functions of the rest can come to.
+    fn cold(&self, core: &[usize]) -> Vec<Vec<bool>> {
+        let mut all: Vec<Vec<bool>> = self.data.iter().map(|d| vec![false; d.1.len()]).collect();
+        let Some(notes) = self.notes() else { return all };
+        // Where a body or a piece begins, as the notes count: from the beginning of its section
+        let from = |id: u8, b: &[u8]| b.as_ptr() as usize - self.section(id).as_ptr() as usize;
+        let mut wanted = vec![false; notes.things.len()];
+        let mut open: Vec<usize> = vec![];
+        for f in core {
+            let at = from(10, self.body(*f));
+            let (a, b) = (notes.code.partition_point(|n| n.0 < at), notes.code.partition_point(|n| n.0 < at + self.body(*f).len()));
+            open.extend(notes.code[a..b].iter().map(|n| n.1));
+        }
+        while let Some(k) = open.pop() {
+            if std::mem::replace(&mut wanted[k], true) {
+                continue;
+            }
+            let Some((seg, a, b)) = notes.things[k] else { continue };
+            let at = from(11, self.data[seg].1);
+            let (a, b) = (notes.data.partition_point(|n| n.0 < at + a), notes.data.partition_point(|n| n.0 < at + b));
+            open.extend(notes.data[a..b].iter().map(|n| n.1));
+        }
+        // Two names may share bytes, and bytes without a name stay
+        for hot in [false, true] {
+            for (_, t) in notes.things.iter().enumerate().filter(|t| wanted[t.0] == hot) {
+                if let Some((seg, a, b)) = t {
+                    all[*seg][*a..*b].fill(!hot);
+                }
+            }
+        }
+        all
+    }
     fn body(&self, f: usize) -> &'a [u8] {
         self.code[f - self.imported]
     }
@@ -238,12 +357,39 @@ impl<'a> Module<'a> {
         v
     }
 }
-/// A body with other numbers for functions and globals.
+/// The bytes for which `which` is true, in pieces. So many others in between cost less than a new piece; they become zeros, which
+/// only the core may write, as nothing is there before it.
+fn pieces(m: &Module, between: usize, which: impl Fn(usize, usize) -> bool) -> Vec<u8> {
+    let (mut n, mut b) = (0, vec![]);
+    for (seg, (at, bytes)) in m.data.iter().enumerate() {
+        let mut k = 0;
+        while let Some(a) = (k..bytes.len()).find(|i| which(seg, *i)) {
+            let mut end = a;
+            while let Some(i) = (end..bytes.len().min(end + 1 + between)).find(|i| which(seg, *i)) {
+                end = i + 1;
+            }
+            n += 1;
+            b.extend([0, 0x41]); s(&mut b, (at + a) as i64); b.push(0x0b);
+            u(&mut b, (end - a) as u64);
+            b.extend((a..end).map(|i| if which(seg, i) { bytes[i] } else { 0 }));
+            k = end;
+        }
+    }
+    let mut o = vec![];
+    u(&mut o, n);
+    o.extend(b);
+    o
+}
+/// A body with other numbers for functions and globals, and without the room that the linker left in each number.
 fn renumbered(old: &[u8], of: impl Fn(u8, usize) -> usize) -> Vec<u8> {
     let (mut new, mut from) = (vec![], 0);
     walk(old, &mut |w, at, to, n| {
         new.extend(&old[from..at]);
-        u(&mut new, of(w, n) as u64);
+        match w {
+            0 | 1 => u(&mut new, of(w, n) as u64),
+            2 => s(&mut new, n as i64),
+            _ => u(&mut new, n as u64),
+        }
         from = to;
     });
     new.extend(&old[from..]);
@@ -264,6 +410,7 @@ fn cut(m: &Module, hot: &BTreeSet<&str>, mark: &str) -> (Vec<u8>, Vec<u8>) {
     let stays = |f: usize| f < m.imported || entry.contains(&f) || hot.contains(path(&m.names[f]).as_str());
     let (core, rest): (Vec<usize>, Vec<usize>) = (m.imported..all).partition(|f| stays(*f));
     let cold: BTreeSet<usize> = rest.iter().copied().collect();
+    let late = m.cold(&core);
     // Functions of the rest that the core can come to, and their places in the table: old ones, and new ones at its end
     let mut place: BTreeMap<usize, usize> = m.table.iter().rev().filter(|s| cold.contains(s.1)).map(|s| (*s.1, *s.0)).collect();
     let end = m.table.last_key_value().map_or(1, |s| s.0 + 1);
@@ -304,6 +451,8 @@ fn cut(m: &Module, hot: &BTreeSet<&str>, mark: &str) -> (Vec<u8>, Vec<u8>) {
         b.extend(new);
     }
     section(&mut r, 10, &b);
+    // The core has only zeros there, and nothing of it reads or writes them
+    section(&mut r, 11, &pieces(m, 0, |k, i| late[k][i]));
 
     // ---------- the core ----------
     // `quod_load` comes after the other functions of the host, and moves those of the module by one
@@ -384,11 +533,13 @@ fn cut(m: &Module, hot: &BTreeSet<&str>, mark: &str) -> (Vec<u8>, Vec<u8>) {
                     b.extend(one);
                 }
             }
+            11 => b = pieces(m, 11, |k, i| !late[k][i]),
             _ => b.extend(*old),
         }
         section(&mut o, *id, &b);
     }
-    println!("{} functions in the core, {} in the rest, {} of those can be called from the core", core.len(), rest.len(), place.len());
+    let bytes = |x: bool| late.iter().flatten().filter(|l| **l == x).count() / 1000;
+    println!("{} functions and {} kB of data in the core, {} and {} kB in the rest, {} of those functions can be called from the core", core.len(), bytes(false), rest.len(), bytes(true), place.len());
     (o, r)
 }
 fn main() {
@@ -429,6 +580,7 @@ mod tests {
         assert_eq!(path("_RNvNtCs1a_9quod_expr5parse5parse"), "quod_expr.parse.parse");
         assert_eq!(path("_RNvNtCsZZ9_9quod_expr5parse5parse"), "quod_expr.parse.parse");
         assert_eq!(path("memcpy"), "memcpy");
+        assert_eq!(path("_RINvNtCs1a_10quod_areas4each4bodyKj1f_ECs2b_8quod_all"), "quod_areas.each.body.Kj1f.quod_all");
     }
     /// `answer(x) = twice(x)`, and `twice`, `lone` in the rest: the core keeps every number, the rest only its own bodies.
     #[test]
@@ -453,5 +605,36 @@ mod tests {
         assert_eq!(c.uses(1, 0), BTreeSet::from([2]));
         assert_eq!(c.uses(2, 0), BTreeSet::from([0]), "asks the host, then calls through the table");
         assert!(r.more() && rest.windows(4).any(|w| w == b"mark"));
+    }    /// `main` names "hot" and the pointer in it to "deep"; `lone`, which it does not call, names "cold".
+    #[test]
+    fn texts_go_with_the_functions_that_name_them() {
+        let custom = |all: &mut Vec<u8>, n: &str, body: &[u8]| {
+            let mut b = vec![];
+            name(&mut b, n);
+            b.extend(body);
+            section(all, 0, &b);
+        };
+        // A number as a linker leaves it, with room for any address
+        let address = |a: u8| [0x41, a | 0x80, 0x80, 0x80, 0x80, 0];
+        let body = |a: u8| [&[9, 0][..], &address(a), &[0x1a, 0x0b]].concat();
+        let mut all = HEAD.to_vec();
+        section(&mut all, 1, &[1, 0x60, 0, 0]);
+        section(&mut all, 3, &[2, 0, 0]);
+        section(&mut all, 4, &[1, 0x70, 1, 2, 2]);
+        section(&mut all, 5, &[1, 0, 1]);
+        section(&mut all, 7, &[1, 4, b'm', b'a', b'i', b'n', 0, 0]);
+        section(&mut all, 9, &[1, 0, 0x41, 1, 0x0b, 1, 1]);
+        section(&mut all, 10, &[&[2][..], &body(16), &body(19)].concat());
+        section(&mut all, 11, &[&[1, 0, 0x41, 16, 0x0b, 11][..], b"hotcolddeep"].concat());
+        let thing = |n: &str, at: u8, len: u8| [&[1, 0, n.len() as u8][..], n.as_bytes(), &[0, at, len]].concat();
+        let things = [vec![3], thing("h", 0, 3), thing("c", 3, 4), thing("d", 7, 4)].concat();
+        custom(&mut all, "linking", &[&[2, 8, things.len() as u8][..], &things].concat());
+        custom(&mut all, "reloc.CODE", &[6, 2, 4, 4, 0, 0, 4, 14, 1, 0]);
+        custom(&mut all, "reloc.DATA", &[7, 1, 5, 6, 2, 0]);
+        let (core, rest) = cut(&Module::read(&all), &BTreeSet::new(), "mark");
+        let has = |m: &[u8], t: &str| m.windows(t.len()).any(|w| w == t.as_bytes());
+        // Three or four bytes between two others are not worth a piece of their own: the core has zeros there
+        assert_eq!(Module::read(&core).data, [(16, &b"hot\0\0\0\0deep"[..])]);
+        assert!(has(&rest, "cold") && !has(&rest, "hot") && !has(&rest, "deep"));
     }
 }

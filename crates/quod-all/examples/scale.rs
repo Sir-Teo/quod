@@ -86,7 +86,7 @@ fn main() {
     // The questions of the real areas are read as before.
     let alone = quod_all::system();
     let (mut same, mut changed) = (0, vec![]);
-    for q in quod_all::AREAS.iter().flat_map(|a| a.entries).flat_map(|e| e.examples_of()).filter(|q| !q.0.contains('[')) {
+    for q in quod_all::AREAS.iter().flat_map(|a| a.all()).flat_map(|e| e.examples_of()).filter(|q| !q.0.contains('[')) {
         let r = |s: &System| s.reader.read(q.0).readings.iter().map(|r| r.expr.to_string()).collect::<BTreeSet<_>>();
         if r(&alone) == r(&s) { same += 1 } else { changed.push(q.0) }
     }

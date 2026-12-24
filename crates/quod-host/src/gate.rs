@@ -55,7 +55,7 @@ pub fn check(s: &System, only: &str) -> Report {
     }
     for a in t.areas.iter().filter(|a| only.is_empty() || a.name == only) {
         t.of_area(a.name).for_each(|k| g.form(t, t.at(k)));
-        a.entries.iter().for_each(|e| g.examples(t, a, e));
+        a.all().for_each(|e| g.examples(t, a, e));
         // All at once: there may be fifty of them
         if !g.few.is_empty() {
             g.report.gaps.push(format!("{}: the kernel answers few ordinary calls, so narrower kinds would try more of {}", a.name, std::mem::take(&mut g.few).join(", ")));
@@ -614,5 +614,5 @@ pub(crate) fn dims(e: &Expr, of: &dyn Fn(&str) -> Option<unit::Dim>) -> Option<u
 }
 /// The questions of all areas with the call each is read as, to see from one build to the next what has changed.
 pub fn readings(r: &Reader) -> HashMap<&'static str, Vec<String>> {
-    r.table.areas.iter().flat_map(|a| a.entries).flat_map(|e| e.examples).filter(|e| !e.0.contains('[')).map(|e| (e.0, r.read(e.0).readings.iter().map(|x| x.expr.to_string()).collect())).collect()
+    r.table.areas.iter().flat_map(|a| a.all()).flat_map(|e| e.examples).filter(|e| !e.0.contains('[')).map(|e| (e.0, r.read(e.0).readings.iter().map(|x| x.expr.to_string()).collect())).collect()
 }

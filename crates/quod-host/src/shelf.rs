@@ -25,6 +25,10 @@ impl Shelf {
     pub fn example() -> Shelf {
         Shelf { open: true, now: AtomicI64::new(1_798_718_400), ..Shelf::of(&[("example.txt", b"one\ntwo\n"), ("example.csv", b"a,b\n1,2\n3,4\n")]) }
     }
+    /// An empty one that says how a file gets onto it.
+    pub fn filled_by(how: &'static str) -> Shelf {
+        Shelf { how, ..Shelf::default() }
+    }
     pub fn put(&self, name: &str, bytes: Vec<u8>) {
         self.all().insert(name.into(), bytes);
     }

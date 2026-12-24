@@ -6,9 +6,16 @@ pub mod frozen;
 pub mod lock;
 pub mod names;
 mod reply;
-pub use quod_areas::{AREAS, DUE, REVIEWED};
+use quod_area::Area;
+use quod_areas::each;
+pub use quod_areas::{DUE, REVIEWED};
+
 pub use reply::{json, reply, Told};
 
+/// All areas.
+pub const AREAS: &[&Area] = if cfg!(target_family = "wasm") { LATER } else { quod_areas::AREAS };
+/// The same, with a function for each entry.
+pub const LATER: &[&Area] = include!(concat!(env!("OUT_DIR"), "/later.rs"));
 pub const SETTLED: &str = include_str!("../settled.tsv");
 /// Areas, or single names, whose questions the older readers still answer better, with the reason. The author who changes that takes the line out.
 pub const OLDER: &str = include_str!("../older.tsv");
@@ -32,7 +39,7 @@ pub fn shared() -> &'static quod_host::System {
 }
 /// The same for the author's own checks: what waits for a reader from the field answers here as if it had been read.
 pub fn trial() -> quod_host::System {
-    let off = AREAS.iter().flat_map(|a| a.entries.iter().filter(|e| !(a.expert.is_empty() && e.expert.is_empty())).map(|e| format!("{}\t{}\ttrial\n", a.name, e.signature())));
+    let off = AREAS.iter().flat_map(|a| a.all().filter(|e| !(a.expert.is_empty() && e.expert.is_empty())).map(|e| format!("{}\t{}\ttrial\n", a.name, e.signature())));
     quod_host::System::new(AREAS, SETTLED, &std::iter::once(REVIEWED.to_string()).chain(off).collect::<String>(), std::sync::Arc::new(Here)).expect("the numbers and units work without any area")
 }
 pub fn system() -> quod_host::System {

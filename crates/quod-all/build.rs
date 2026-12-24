@@ -6,5 +6,14 @@ fn main() {
         println!("cargo:warning={}: {}", b.area, b.text);
         vec![]
     });
-    std::fs::write(std::path::Path::new(&std::env::var("OUT_DIR").unwrap()).join("index"), index).unwrap();
+    // The areas as the browser gets them, with a function for each entry
+    let later: String = quod_areas::AREAS.iter().map(|a| {
+        let n = a.name.replace('-', "_");
+        let each: String = (0..a.count()).map(|k| format!("each::{n}::<{k}>, ")).collect();
+        format!("    &Area::later(&each::{}, &[{each}]),\n", n.to_uppercase())
+    }).collect();
+    let out = std::env::var("OUT_DIR").unwrap();
+    let out = std::path::Path::new(&out);
+    std::fs::write(out.join("later.rs"), format!("&[\n{later}]")).unwrap();
+    std::fs::write(out.join("index"), index).unwrap();
 }
