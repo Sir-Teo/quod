@@ -125,12 +125,13 @@ pub struct Packed<'a> {
     rest: &'a [u8],
     size: usize,
 }
-/// The places of a name among `n` bits: four from one number, which is the same on every machine.
+/// The places of a name among `n` bits: four from one number. All in 64 bits, because the marks are made on a computer and
+/// read in a browser, where `usize` has 32.
 fn places(name: &str, n: usize) -> impl Iterator<Item = usize> {
     let mut h = name.bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100_0000_01b3));
     (0..4).map(move |_| {
         h = (h ^ h >> 29).wrapping_mul(0xbf58_476d_1ce4_e5b9);
-        (h >> 20) as usize % n.max(1)
+        ((h >> 20) % n.max(1) as u64) as usize
     })
 }
 /// What tells most other words from these names. Two bytes a name: one other word in 400 looks like one of them.

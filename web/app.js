@@ -66,9 +66,9 @@ const mark = g => GRADES[g] ? el('i', { className: `mark ${g}`, title: GRADES[g]
 
 // ---------- the engine ----------
 const engine = {
-  module: null, worker: null, seq: 0, open: new Map(),
+  module: null, rest: null, worker: null, seq: 0, open: new Map(),
   async load(tell) {
-    const r = await fetch('quod.wasm');
+    const r = await fetch('core.wasm');
     if (!r.ok) throw new Error(r.status === 404 ? 'The engine is missing. Run scripts/build-web.sh.' : `The server answered ${r.status}.`);
     const all = r.headers.get('content-encoding') ? 0 : +r.headers.get('content-length');
     let got = 0;
@@ -76,11 +76,20 @@ const engine = {
     this.module = await WebAssembly.compileStreaming(new Response(r.body.pipeThrough(count), { headers: { 'Content-Type': 'application/wasm' } }));
     this.start();
   },
+  /** The other half of the engine, which most questions do not need. If it does not come, the worker asks for it itself. */
+  async more() {
+    try { this.rest = await WebAssembly.compileStreaming(fetch('rest.wasm')); } catch { return; }
+    this.worker.postMessage({ rest: this.rest });
+  },
   start() {
-    this.worker = new Worker('worker.js');
-    this.worker.onmessage = ({ data }) => this.open.get(data.id)?.(data);
+    const w = this.worker = new Worker('worker.js');
+    this.worker.onmessage = ({ data }) => {
+      this.open.get(data.id)?.(data);
+      // An engine that broke off in the middle of something is not asked again
+      if (data.crash && this.worker === w) this.stop({});
+    };
     this.worker.onerror = e => { e.preventDefault(); this.stop({ crash: e.message || 'the worker did not start' }); };
-    this.worker.postMessage({ wasm: this.module });
+    this.worker.postMessage({ wasm: this.module, rest: this.rest });
   },
   /** Send a request; `hear` gets every reply until it returns true. */
   send(msg, hear) {
@@ -180,8 +189,9 @@ function compute() {
   engine.send({ kind: 'ask', text: me.text, ...who() }, r => {
     if (now !== me) return true;
     me.heard = performance.now();
+    if ('waiting' in r) { me.waiting = r.waiting; return false; }
     if (r.crash) {
-      me.why = 'This question needed more room than the engine has.';
+      me.why = r.missing ? r.crash : 'This question needed more room than the engine has.';
       engine.stop({});
       finish();
       return true;
@@ -196,9 +206,9 @@ function compute() {
   clock = setInterval(() => {
     button();
     const s = (performance.now() - me.sent) / 1000, quiet = (performance.now() - me.heard) / 1000;
-    if (quiet > (me.page ? NEXT : FIRST)) { stop(`Stopped after ${Math.round(quiet)} seconds.`); return; }
+    if (!me.waiting && quiet > (me.page ? NEXT : FIRST)) { stop(`Stopped after ${Math.round(quiet)} seconds.`); return; }
     if (s < 0.2) return;
-    const text = `${me.page ? 'More is being worked out' : 'Working'}${s < 2 ? '' : `, ${Math.floor(s)} s`}`;
+    const text = `${me.waiting ? 'Loading more of the engine' : me.page ? 'More is being worked out' : 'Working'}${s < 2 ? '' : `, ${Math.floor(s)} s`}`;
     const p = page.querySelector(':scope > .pending');
     if (!me.page && (!p || page.firstChild !== p)) { page.replaceChildren(pending(text)); reading.replaceChildren(); } else if (p) p.textContent = text;
     if (s > 1.5 && !told && !me.page) { told = true; say('Working'); }
@@ -553,6 +563,7 @@ const tell = text => { note.textContent = text; note.hidden = !text; };
   tell('');
   document.documentElement.dataset.ready = 'yes';
   if (now) compute(); else peek();
+  engine.more();
   // Only now, so that the copy for offline use comes from what was just loaded
   if (navigator.serviceWorker && isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => { /* it works without */ });
 })();

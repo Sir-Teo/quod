@@ -1,6 +1,6 @@
 // Asks the Ask page some questions in a real browser and fails if anything is wrong with it:
 //   node scripts/check-web.js [folder for screenshots]
-// Needs playwright with its Chromium, and web/quod.wasm from scripts/build-web.sh. Nothing is fetched from elsewhere.
+// Needs playwright with its Chromium, and the engine from scripts/build-web.sh. Nothing is fetched from elsewhere.
 'use strict';
 const { chromium } = require('playwright');
 const fs = require('fs'), http = require('http'), path = require('path');

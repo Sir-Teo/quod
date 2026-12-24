@@ -1,6 +1,6 @@
 'use strict';
 // The notebook page. All decisions about the document (what depends on what, what is out of
-// date, undo, files) are made by the core in notebook.wasm; the engine in quod.wasm runs in
+// date, undo, files) are made by the core in notebook.wasm; the engine in core.wasm and rest.wasm runs in
 // a worker so that it can be stopped. This file draws and listens.
 const $ = s => document.querySelector(s);
 const el = (tag, props = {}, ...kids) => {
@@ -125,7 +125,9 @@ function core(cmd) {
 }
 
 // ---------- the engine ----------
-const WORKER = `let w, ready;
+// The engine is in one piece in a saved page, and in two halves otherwise; the core asks for the rest when it needs it.
+const WORKER = `let w, ready, rest;
+const more = () => { new WebAssembly.Instance(new WebAssembly.Module(rest), { core: w }); };
 const enc = new TextEncoder(), dec = new TextDecoder();
 function call(f, t) {
   const b = enc.encode(t), p = w.quod_input(b.length);
@@ -135,20 +137,20 @@ function call(f, t) {
 }
 onmessage = async ({ data }) => {
   try {
-    if (data.wasm) { ready = WebAssembly.instantiate(data.wasm, { env: { quod_now: () => performance.now() / 1000 } }).then(m => { w = m.instance.exports; }); return; }
+    if (data.wasm) { rest = data.rest; ready = WebAssembly.instantiate(data.wasm, { env: { quod_now: () => performance.now() / 1000, quod_load: more } }).then(m => { w = m.instance.exports; }); return; }
     await ready;
     if (data.reset) w.quod_reset();
     postMessage({ id: data.id, out: data.reset ? null : data.records ? call('quod_stale', data.records) : call('quod_answer', data.text) });
   } catch (e) { postMessage({ id: data.id, crash: String(e && e.message || e) }); }
 };`;
 const engine = {
-  wasm: null, worker: null, seq: 0, open: null,
+  wasm: null, rest: null, worker: null, seq: 0, open: null,
   boot() {
     const url = URL.createObjectURL(new Blob([WORKER], { type: 'text/javascript' }));
     const w = this.worker = new Worker(url);
     w.onmessage = ({ data }) => { const f = this.open; if (f && f.id === data.id) { this.open = null; clearTimeout(f.timer); f.done(data); } };
     w.onerror = e => this.fail(e.message || 'The engine could not start.');
-    w.postMessage({ wasm: this.wasm });
+    w.postMessage({ wasm: this.wasm, rest: this.rest });
     setTimeout(() => URL.revokeObjectURL(url), 5000);
   },
   ask(msg) {
@@ -1496,8 +1498,8 @@ async function savePage(again) {
     if (ALONE) parts = { shell: unhide(part('quod-shell').textContent), style: part('quod-style').textContent, app: APP, core: part('quod-core').textContent, engine: part('quod-engine').textContent };
     else {
       const text = async f => { const r = await fetch(f); if (!r.ok) throw new Error(`${f} could not be read`); return r.text(); };
-      const [shell, style, app, c] = await Promise.all([text('notebook.html'), text('notebook.css'), text('notebook.js'), load('notebook.wasm')]);
-      parts = { shell, style, app, core: send(c, 'nb_squeeze'), engine: send(engine.wasm, 'nb_squeeze') };
+      const [shell, style, app, c, e] = await Promise.all([text('notebook.html'), text('notebook.css'), text('notebook.js'), load('notebook.wasm'), load('quod.wasm')]);
+      parts = { shell, style, app, core: send(c, 'nb_squeeze'), engine: send(e, 'nb_squeeze') };
     }
     const r = core({ do: 'pack', parts });
     if (r.error) throw new Error(r.error);
@@ -1663,9 +1665,9 @@ function receive() {
 }
 (async () => {
   try {
-    const [c, e] = await Promise.all([load('notebook.wasm'), load('quod.wasm')]);
+    const [c, e, rest] = await Promise.all([load('notebook.wasm'), load(ALONE ? 'quod.wasm' : 'core.wasm'), ALONE ? null : load('rest.wasm')]);
     nb = (await WebAssembly.instantiate(c, {})).instance.exports;
-    engine.wasm = e;
+    Object.assign(engine, { wasm: e, rest });
     engine.boot();
   } catch (e) {
     banner(`The notebook could not start. ${e.message}`);

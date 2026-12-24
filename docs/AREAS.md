@@ -13,7 +13,7 @@ This page is for people who write or read an area. What comes when is in the [pl
 | `quod-host` | joins areas to the kernel: reads questions, chooses the form, builds the page, solves formulas, checks entries |
 | `quod-all` | the list of areas, one line each in its `Cargo.toml`, and the files that settle questions between areas |
 | `quod-data` | tables of facts: their format, and a tool that makes, checks and packs them |
-| `quod-split` | cuts a finished WebAssembly module into a core and parts that are fetched when needed. Tried on a prototype; the web build does not use it yet |
+| `quod-split` | cuts the engine for the browser into a core, which everyday questions need, and the rest, which the page fetches afterwards. No area has to do anything for it |
 
 A question goes to the areas first. What they do not understand, the older readers of `quod-ask` answer, until each of those has become an area as well. `crates/quod-all/older.tsv` lists where the older reader still leads, with the reason.
 
@@ -46,7 +46,7 @@ A complete small area with every form once is `crates/quod-all/tests/samples/tri
 
 **Signatures** are written `Name[a: Kind, b: Kind = default, Option -> Kind = default] -> Kind`. Use the name the Wolfram Language has where the thing exists there. A constant has no brackets: `$MachineEpsilon -> Number`. The result has to be of the kind that is promised; the checks look.
 
-**Wordings** (`ask`): `{x}` is a parameter, `(a|b)` one of them, `(a|)` or `[a]` may be missing, ` & ` stands between pieces in any order. Each needs a word of its own, so `{x} of {y}` is refused. The letter of a formula need not be mentioned: `period of {f}` is enough for `FunctionPeriod[f: Formula, x: Variable]`.
+**Wordings** (`ask`): `{x}` is a parameter, `(a|b)` one of them, `(a|)` or `[a]` may be missing, ` & ` stands between pieces in any order. Each needs a word of its own, so `{x} of {y}` is refused, and round brackets do not stand inside round brackets. The letter of a formula need not be mentioned: `period of {f}` is enough for `FunctionPeriod[f: Formula, x: Variable]`.
 
 **Kinds** say what an argument can be. General: Any, Held, Number, Integer, Truth, List, Text (in quotes), Words (a name without quotes), Formula, Variable, Quantity, Entity, Drawing. Quantities: Length, Mass, Speed and some fifty more, with their units, in `crates/quod-area/src/lib.rs`; Size is a length or a plain number. If a common kind or unit is missing, it is added there and not in an area.
 
@@ -84,6 +84,8 @@ Mars	mars	3389.50	-65
 
 The first source stands for all columns that no other line names. A figure that is true for a year has it behind a sign: `68287487@2025`; the page then says so. A missing figure is an empty field, never `n/a` or 0. Only the key is unique: two towns may share a name, and the page asks which is meant.
 
+A table costs nothing until somebody asks for it. At the start only the names of the columns are read; the rows are unpacked for the first question that needs one of them. So a table can be long, but an area must not look through its own rows in order to say whether it understands a text: that would unpack them for every question. The names of cities have a small file beside them (`cities.marks`, made by `cargo run -p quod-facts --example marks`) which says "surely not a city" without the table; it is made again whenever the table changes, and a test compares the two.
+
 Make the table with a recipe (`areas/planets/src/planets.recipe` is an example) and `quod-data make`, so that the next edition is one command. A test compares every table with its recipe.
 
 ## Rules
@@ -100,6 +102,10 @@ Make the table with a recipe (`areas/planets/src/planets.recipe` is an example) 
 10. Where a mistake can hurt (health, electricity, building, money): a range and the name of the formula, no advice, and no release before a person from the field has read it.
 11. No number, unit or drawing that is made up "for now". What is not done is `planned`.
 12. If the contract lacks something, change the contract, once, for everybody. Do not build a way around it.
+
+## What an area costs
+
+Signatures, wordings, conditions and laws are text, and are parsed when a question comes to them. In release builds a mistake in one would show only then, so test builds and `quod-all gate` parse them all. Do not rely on a user to find it.
 
 ## Working on an area
 
