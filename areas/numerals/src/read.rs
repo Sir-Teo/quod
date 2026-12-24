@@ -268,6 +268,11 @@ pub fn place(t: &str) -> Option<Expr> {
     let k = if w == "unit" { Some(0) } else { up.iter().position(|u| *u == w).map(|k| k as i64).or(down.iter().skip(1).position(|d| *d == w).map(|k| -(k as i64) - 1)) };
     k.map(Expr::from)
 }
+/// `3-digit`, `three digit`, `3 digits`
+pub fn digit_count(t: &str) -> Option<Expr> {
+    let t = t.trim().to_lowercase().replace('-', " ");
+    few(["digits", "digit"].iter().find_map(|w| t.strip_suffix(w))?).filter(|n| !n.is_int(0))
+}
 /// Into how many parts the whole is cut: 4 for quarters
 pub fn part(t: &str) -> Option<i64> {
     const PARTS: [&str; 9] = ["halves", "thirds", "quarters", "fifths", "sixths", "sevenths", "eighths", "ninths", "tenths"];

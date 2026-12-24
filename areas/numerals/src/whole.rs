@@ -313,3 +313,13 @@ pub fn armstrong(cx: &mut Cx, a: &[Expr]) -> R {
     cx.note(say!("{sum} = {s}", sum = t.chars().map(|c| format!("{c}^{}", t.len())).collect::<Vec<_>>().join(" + "), s = Expr::int(sum.clone())));
     truth(sum.to_string() == t)
 }
+/// 0 and 1 are neither, and so is everything below 0.
+pub fn prime_or_composite(cx: &mut Cx, a: &[Expr]) -> R {
+    let n = int(&a[0]);
+    if n < Int::from(2) {
+        cx.note("Prime and composite are said of whole numbers from 2 on");
+        return Ok(Out::Done(Expr::str("neither")));
+    }
+    cx.spend((n.bits() as u64).pow(3) / 16 + 100)?;
+    match prime::is_prime(&n) { Some(p) => Ok(Out::Done(Expr::str(if p { "prime" } else { "composite" }))), None => cx.refuse(No::Unsupported, "Whether this number is prime was not settled") }
+}

@@ -154,7 +154,7 @@ pub const AREA: Area = Area::new("school", "School mathematics", &[
         .ask(&["angle [(if|when|where|with|given)] {given}", "{given} [(find|what is)] angle"])
         .examples(&[("find the angle if opposite is 3 and adjacent is 4", "Quantity[36.869898, \"deg\"]"), ("AngleFromSides[{\"opposite\" -> 1, \"hypotenuse\" -> 2}]", "Quantity[30, \"deg\"]"), ("AngleFromSides[{\"adjacent\" -> 5, \"hypotenuse\" -> 4}]", "refused longest side")]).cite("Values by mpmath"),
     Entry::run("BackBearing[bearing: Bearing] -> Text", "the bearing of the way back", EXACT, exercises::back_bearing)
-        .ask(&["(back bearing|reverse bearing|reciprocal bearing) (of|from|for|to) {bearing}", "bearing is {bearing} & (back bearing|reverse bearing)"])
+        .ask(&["(back bearing|reverse bearing|reciprocal bearing) (of|from|for|to) {bearing}", "bearing [is] {bearing} [what is] (back bearing|reverse bearing)"])
         .examples(&[("back bearing of 070", "\"250°\""), ("the bearing is 070, what is the back bearing", "\"250°\""), ("BackBearing[225]", "\"045°\"")]).cite("Values by hand"),
     Entry::run("RotatedPoint[p: PlanePoint, turn: TurnAngle, centre: PlanePoint = {0, 0}] -> Any", "a point turned about another", EXACT, exercises::rotated)
         .ask(&["(rotate|turn) {p} [(by|through)] {turn} [(about|around)] [(origin|the origin)]", "(rotate|turn) {p} [(about|around)] [(origin|the origin)] (by|through) {turn}", "(rotate|turn) {p} [(by|through)] {turn} (about|around) {centre}", "(rotate|turn) {p} (about|around) {centre} (by|through) {turn}"])
