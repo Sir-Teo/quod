@@ -1649,7 +1649,7 @@ async function lend(files) {
     const name = f.name.replace(/[\/\\\s"]+/g, '_') || 'file', bytes = new Uint8Array(await f.arrayBuffer());
     engine.files.set(name, bytes);
     engine.worker.postMessage({ lend: name, bytes });
-    ids.push(insert(S.order.length, 'code', `OpenedFile["${name}"]`));
+    ids.push(insert(S.order.length, 'ask', `open ${name}`));
   }
   if (!ids.length) return;
   banner('Calculations here can read this file and no other. It stays on this device and is not saved with the notebook.', [], 12000);

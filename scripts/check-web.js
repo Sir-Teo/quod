@@ -312,8 +312,8 @@ function look() {
     await s.goto(`file://${file}`);
     await s.waitForSelector('html[data-ready]', { timeout: 60000 });
     // The first is answered by the first half of the engine, the second needs the other one
-    for (const [q, want] of [['2^64 + 1', '18446744073709551617'], ['Reduce[x^2 + a x + 1 == 0, x]', 'a'], ...table]) {
-      const id = await s.evaluate(q => { const id = insert(cells.size, 'code', q); run([id]); return id; }, q);
+    for (const [q, want, kind = 'code'] of [['2^64 + 1', '18446744073709551617'], ['Reduce[x^2 + a x + 1 == 0, x]', 'a'], ...table]) {
+      const id = await s.evaluate(([kind, q]) => { const id = insert(cells.size, kind, q); run([id]); return id; }, [kind, q]);
       await s.waitForFunction(([id, want]) => { const o = document.querySelector(`#doc [data-id="${id}"] .out`); return o && o.textContent.includes(want) && !/could not|crash/i.test(o.textContent); }, [id, want], { timeout: 60000 });
     }
     // A saved page saves itself as well
@@ -347,7 +347,7 @@ function look() {
     const id = await s.evaluate(() => { const id = insert(S.order.length, 'ask', 'calories in 2 eggs'); run([id]); return id; });
     await said(id, 'kcal');
     // The table goes along when the notebook is saved as a page
-    await alone(s, 'saved with a table', [['calories in 3 eggs', 'kcal']]);
+    await alone(s, 'saved with a table', [['calories in 3 eggs', 'kcal', 'ask']]);
     await c.close();
   });
   await browser.close();

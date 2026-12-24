@@ -316,7 +316,9 @@ function place(c) {
   const make = CARDS[c.kind];
   // The picture lists its notable points itself
   if (!make || c.id === 'features') return;
-  const node = part(c.title, c.id, ...make(c, now.page.reading.area));
+  // A page may have several tables
+  const like = page.querySelectorAll(`[id^="part-${c.id}"]`).length;
+  const node = part(c.title, like ? `${c.id}-${like + 1}` : c.id, ...make(c, now.page.reading.area));
   const p = page.querySelector(':scope > .pending');
   if (p) p.before(node); else page.append(node);
   if (c.kind === 'plot' || c.kind === 'bars') picture(node.querySelector('.body'), c);
