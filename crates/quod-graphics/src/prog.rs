@@ -5,8 +5,10 @@ use crate::iv::{self, Iv};
 use crate::complex::real_form;
 use quod_expr::{Expr, Node};
 use quod_num::Rat;
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::f64::consts::PI;
+use std::sync::Arc;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Fun {
@@ -24,6 +26,34 @@ pub struct Ext {
     pub arity: usize,
     pub f: fn(&[f64]) -> f64,
     pub iv: Option<fn(&[Iv]) -> Iv>,
+}
+
+/// A function that is worked out point by point.
+pub type Points = Arc<dyn Fn(&[f64]) -> f64 + Send + Sync>;
+/// An evaluator that lends a hand. What this crate knows it draws by itself, with bounds; everything else it asks for here.
+pub trait Help: Send + Sync {
+    /// Data such as `Table[Mod[Binomial[n, k], 2], {n, 0, 63}, {k, 0, 63}]`, worked out before anything is rounded.
+    fn value(&self, e: &Expr) -> Result<Expr, String>;
+    /// The same formula in other words, such as five sines for a `Sum`. The variables have no value in it.
+    fn formula(&self, e: &Expr, vars: &[Expr]) -> Option<Expr>;
+    fn points(&self, e: &Expr, vars: &[Expr]) -> Option<Points>;
+    /// Did a function take so long that some points were left out?
+    fn late(&self) -> bool { false }
+}
+thread_local! {
+    /// Who helps with the picture that is being drawn.
+    static HELP: RefCell<Option<Arc<dyn Help>>> = const { RefCell::new(None) };
+}
+pub(crate) fn help() -> Option<Arc<dyn Help>> {
+    HELP.with(|h| h.borrow().clone())
+}
+pub(crate) fn helped<T>(by: &Option<Arc<dyn Help>>, f: impl FnOnce() -> T) -> T {
+    struct Back(Option<Arc<dyn Help>>);
+    impl Drop for Back {
+        fn drop(&mut self) { HELP.with(|h| *h.borrow_mut() = self.0.take()) }
+    }
+    let _back = Back(HELP.with(|h| std::mem::replace(&mut *h.borrow_mut(), by.clone())));
+    f()
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -45,6 +75,8 @@ enum Op {
     Eq(usize, usize),
     Select(usize, usize, usize),
     Ext(usize, [usize; 3]),
+    /// One of `points`, of all variables.
+    Points(usize),
     /// The first, known to lie between 0 and the second.
     Within(usize, usize),
 }
@@ -67,6 +99,7 @@ pub trait Val: Copy {
     fn equal(self, o: Self) -> Self;
     fn select(self, a: Self, b: Self) -> Self;
     fn ext(f: &Ext, a: &[Self]) -> Self;
+    fn points(f: &Points, a: &[Self]) -> Self;
     /// "Derivative exists nowhere we can vouch for."
     fn unknown() -> Self;
     /// Some(which side) when `self < o` is settled one way or the other.
@@ -136,6 +169,7 @@ impl Val for f64 {
     fn equal(self, o: f64) -> f64 { if self.is_nan() || o.is_nan() { f64::NAN } else { (self == o) as u8 as f64 } }
     fn select(self, a: f64, b: f64) -> f64 { if self.is_nan() { self } else if self != 0.0 { a } else { b } }
     fn ext(f: &Ext, a: &[f64]) -> f64 { if a.iter().any(|x| x.is_nan()) { f64::NAN } else { (f.f)(a) } }
+    fn points(f: &Points, a: &[f64]) -> f64 { real(f(a)) }
     fn unknown() -> f64 { f64::NAN }
     fn order(self, o: f64) -> Option<bool> { Some(self < o) }
 }
@@ -193,6 +227,7 @@ impl Val for Iv {
         if a.iter().any(|x| x.none()) { return Iv::NONE }
         f.iv.map_or(Iv::WHOLE, |g| g(a))
     }
+    fn points(_: &Points, _: &[Iv]) -> Iv { Iv::WHOLE }
     fn unknown() -> Iv { Iv::WHOLE }
     fn order(self, o: Iv) -> Option<bool> {
         if self.hi < o.lo { Some(true) } else if self.lo > o.hi { Some(false) } else { None }
@@ -353,6 +388,7 @@ impl<T: Val> Sq for T {
 pub struct Prog {
     ops: Vec<Op>,
     ext: Vec<Ext>,
+    points: Vec<Points>,
     /// Every function used has an interval version.
     pub sure: bool,
     /// Things the reader should know about how the formula was read.
@@ -360,7 +396,7 @@ pub struct Prog {
 }
 impl Prog {
     pub fn new(e: &Expr, vars: &[Expr], ext: &[Ext]) -> Result<Prog, String> {
-        let mut c = Compiler { vars, ext, p: Prog { ops: vec![], ext: ext.to_vec(), sure: true, notes: vec![] }, seen: HashMap::new(), depth: 0 };
+        let mut c = Compiler { vars, ext, p: Prog { ops: vec![], ext: ext.to_vec(), points: vec![], sure: true, notes: vec![] }, seen: HashMap::new(), depth: 0, asked: 0 };
         let r = c.go(&real_form(e)?)?;
         // the answer is always the last instruction
         if r + 1 != c.p.ops.len() {
@@ -402,6 +438,7 @@ impl Prog {
                     j.h = T::unknown();
                     j
                 }
+                Op::Points(i) => J { v: T::points(&self.points[i], &x.iter().map(|x| x.v).collect::<Vec<_>>()), d: [T::unknown(); N], h: T::unknown() },
             };
             buf.push(r);
         }
@@ -429,6 +466,8 @@ struct Compiler<'a> {
     p: Prog,
     seen: HashMap<Expr, usize>,
     depth: usize,
+    /// How often somebody else was asked for help with this formula.
+    asked: usize,
 }
 fn arity(h: &str, n: usize) -> String {
     format!("{h} was given {n} argument{}, which it doesn't accept", if n == 1 { "" } else { "s" })
@@ -452,12 +491,22 @@ impl Compiler<'_> {
             return Err("This formula is too large to plot".into());
         }
         self.depth += 1;
-        let r = self.build(e);
+        let r = self.build(e).or_else(|why| self.other(e).ok_or(why));
         self.depth -= 1;
         if let Ok(i) = r {
             self.seen.insert(e.clone(), i);
         }
         r
+    }
+    /// What is not known here may be another formula to the evaluator that helps, or at least a function with values.
+    fn other(&mut self, e: &Expr) -> Option<usize> {
+        let by = help().filter(|_| !e.is_number() && e.as_str().is_none() && !e.is_list() && self.asked < 40)?;
+        self.asked += 1;
+        if let Some(i) = by.formula(e, self.vars).filter(|f| f != e).and_then(|f| self.go(&f).ok()) { return Some(i) }
+        let f = by.points(e, self.vars)?;
+        self.p.sure = false;
+        self.p.points.push(f);
+        Some(self.op(Op::Points(self.p.points.len() - 1)))
     }
     fn chain(&mut self, a: &[Expr], f: impl Fn(usize, usize) -> Op, empty: f64) -> Result<usize, String> {
         let Some(first) = a.first() else { return Ok(self.c(empty)) };

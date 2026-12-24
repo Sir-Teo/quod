@@ -17,7 +17,7 @@ pub use expr::{call_hash, cmp, flag, into_args, symbol_bit, Data, Expr, Leaf, No
 pub use layout::{layout, to_mathml, to_tex, MBox};
 pub use parse::{parse, parse_all, parse_lines, parse_math, parse_words, ParseError};
 pub use print::LONGEST_TEXT;
-pub use shown::{dressed, full_form, plain};
+pub use shown::{dressed, full_form, plain, powers};
 pub use symbol::{sym, Sym};
 pub use wish::{Got, Named, Wish};
 

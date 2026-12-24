@@ -100,7 +100,7 @@ pub struct Piece {
 }
 /// The language writes == and ||; a sentence does not.
 pub fn plain(t: &str) -> String {
-    if t.contains('"') { t.into() } else { t.replace(" == ", " = ").replace(" || ", " or ").replace(" && ", " and ") }
+    if t.contains('"') { t.into() } else { quod_expr::powers(t).replace(" == ", " = ").replace(" || ", " or ").replace(" && ", " and ") }
 }
 impl From<&Expr> for Piece {
     fn from(e: &Expr) -> Piece {
@@ -184,6 +184,22 @@ pub struct Answer {
     pub reason: String,
     /// The result holds when all of these do.
     pub conditions: Vec<Piece>,
+}
+impl Answer {
+    /// Is the decimal the value itself, and not rounded?
+    pub fn ends(&self) -> bool {
+        use crate::numbers::{finite, plain, scientific};
+        let digits = |r: &quod_num::Rat| self.decimal.as_ref().is_some_and(|d| *d == plain(r) || *d == scientific(r, 40));
+        self.value.as_ref().and_then(Expr::as_rat).is_some_and(|r| finite(&r) && digits(&r))
+    }
+    /// 500000000000000000 Pi/37284993579113511 hp says less than 42.129 hp, which then goes first. What it was goes beside it.
+    pub fn readable(&mut self) -> Option<Piece> {
+        let [l] = &mut self.lines[..] else { return None };
+        let long = l.text.split(|c: char| !c.is_ascii_digit()).any(|d| d.len() > 11);
+        let unit = self.unit.is_some() || self.value.as_ref()?.any(&mut |t| t.head_name() == Some("Quantity"));
+        if !long || !unit || !l.text.contains('/') { return None }
+        Some(std::mem::replace(l, format!("≈ {}", self.decimal.take()?).into()))
+    }
 }
 /// Why there is no answer, and what does work.
 #[derive(Clone, Debug)]
@@ -413,11 +429,12 @@ impl Page {
     pub fn json(&self) -> String {
         let answer = self.answer.as_ref().map_or("null".into(), |a| {
             format!(
-                "{{\"title\":{},\"lines\":{},\"value\":{},\"decimal\":{},\"unit\":{},\"grade\":\"{}\",\"badge\":{},\"reason\":{},\"conditions\":{}}}",
+                "{{\"title\":{},\"lines\":{},\"value\":{},\"decimal\":{},\"ends\":{},\"unit\":{},\"grade\":\"{}\",\"badge\":{},\"reason\":{},\"conditions\":{}}}",
                 esc(&a.title),
                 list(&a.lines, Piece::json),
                 a.value.as_ref().map_or("null".into(), |v| cut(&v.to_string())),
                 some(&a.decimal),
+                a.ends(),
                 some(&a.unit),
                 a.grade.name(),
                 a.grade.is_badge(),

@@ -105,6 +105,11 @@ fn unerf_ball(x: &RealBall, c: bool) -> RealBall {
 }
 pub static INVERSE_ERF: Elementary = Elementary::new("InverseErf", unerf).ball(|x| unerf_ball(x, false)).complex(|z| on_line(z, unerf)).complex_ball(|z| if z.is_real() { unerf_ball(&z.re, false).into() } else { ComplexBall::unknown() }).slope("Sqrt[Pi]/2 Exp[InverseErf[x]^2]", known);
 pub static INVERSE_ERFC: Elementary = Elementary::new("InverseErfc", unerfc).ball(|x| unerf_ball(x, true)).complex(|z| on_line(z, unerfc)).complex_ball(|z| if z.is_real() { unerf_ball(&z.re, true).into() } else { ComplexBall::unknown() }).slope("-Sqrt[Pi]/2 Exp[InverseErfc[x]^2]", known);
+/// A formula as a function of machine numbers, where everything in it is known to one.
+pub fn points(e: &Expr, vars: &[Expr]) -> Option<std::sync::Arc<dyn Fn(&[f64]) -> f64 + Send + Sync>> {
+    let p = quod_code::compile(std::slice::from_ref(e), vars, &known).ok()?;
+    Some(std::sync::Arc::new(move |x| p.run(x).map_or(f64::NAN, |v| v[0])))
+}
 /// The numeric functions of this crate, and behind them the kernel's: for the derivatives and rules of the special functions.
 pub fn known(h: &Expr, n: usize) -> Option<Func> {
     let name = h.as_sym()?.name();

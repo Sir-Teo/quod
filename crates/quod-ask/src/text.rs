@@ -118,7 +118,7 @@ impl Page {
                 o += &format!("  {}{}\n", l.text, a.unit.as_ref().map_or(String::new(), |u| format!(" {u}")));
             }
             if let Some(d) = &a.decimal {
-                o += &format!("  ≈ {d}{}\n", a.unit.as_ref().map_or(String::new(), |u| format!(" {u}")));
+                o += &format!("  {} {d}{}\n", if a.ends() { "=" } else { "≈" }, a.unit.as_ref().map_or(String::new(), |u| format!(" {u}")));
             }
             if !a.conditions.is_empty() {
                 o += &format!("  if {}\n", a.conditions.iter().map(|c| c.text.clone()).collect::<Vec<_>>().join(" and "));

@@ -690,7 +690,7 @@ pub fn named(t: &str) -> Option<(&str, &str)> {
 pub fn assigned(t: &str) -> Option<(&str, &str)> {
     let (n, v) = t.split_once('=')?;
     let (n, v) = (n.trim(), v.trim());
-    let is = n.starts_with(char::is_alphabetic) && n.chars().all(char::is_alphanumeric) && !v.is_empty() && !v.starts_with('=');
+    let is = n.starts_with(char::is_alphabetic) && n.chars().all(char::is_alphanumeric) && !v.is_empty() && !v.starts_with('=') && !v.starts_with("!=");
     let b = v.as_bytes();
     let single = (0..b.len()).any(|k| b[k] == b'=' && b.get(k + 1) != Some(&b'=') && (k == 0 || !matches!(b[k - 1], b'=' | b'<' | b'>' | b'!' | b':')));
     (is && (!single || assigned(v).is_some())).then_some((n, v))
@@ -699,8 +699,27 @@ pub fn assigned(t: &str) -> Option<(&str, &str)> {
 fn recall(src: &str) -> bool {
     src.char_indices().any(|(k, c)| c == '%' && !src[..k].trim_end().ends_with(|c: char| c.is_ascii_digit()))
 }
+/// Signs that only the language has, outside of texts: `{a, b}[[2 ;; 3]]`, `x =!= y`, `++x`, `!(3 > 5)`, `$Context`, `{a, b} = {1, 2}`.
+/// They need no brackets behind a name, and school notation would make something else of each.
+fn signs(src: &str) -> bool {
+    let c: Vec<char> = src.split('"').step_by(2).collect::<Vec<_>>().join("\"\"").chars().collect();
+    let before = |k: usize| c[..k].iter().rev().find(|c| !c.is_whitespace()).copied().unwrap_or(';');
+    let after = |k: usize| c.get(k..).and_then(|c| c.iter().find(|c| !c.is_whitespace())).copied().unwrap_or(';');
+    let part = |x: char| x.is_alphanumeric() || matches!(x, ')' | ']' | '}' | '$' | '"');
+    (0..c.len()).any(|k| {
+        let is = |t: &str| t.chars().enumerate().all(|(j, x)| c.get(k + j) == Some(&x));
+        is("=!=") || is("===") || is("~~") || is("<|") || is("[[") && matches!(before(k), '}' | ']' | '"')
+            || is("{") && k == 0 && c.iter().position(|x| *x == '}').is_some_and(|j| after(j + 1) == '=' && !c[j..].windows(2).any(|w| w == ['=', '=']) && !c[..j].contains(&'='))
+            || (is("++") || is("--")) && (matches!(before(k), ';' | '(' | '[' | '{' | ',') && after(k + 2).is_alphabetic() || before(k).is_alphabetic() && matches!(after(k + 2), ';' | ')' | ']' | '}' | ','))
+            || is("!") && !is("!=") && !part(before(k)) && before(k) != '!' && after(k + 1) != ';'
+            || c[k] == '$' && !(k > 0 && part(c[k - 1])) && c.get(k + 1).is_some_and(char::is_ascii_uppercase)
+    }) && parse(src).is_ok()
+}
 /// Input written as code rather than in words or school notation.
 pub fn coded(src: &str) -> bool {
+    if signs(src) {
+        return true;
+    }
     // eq = x^2 == 4; eq and a = b = 3; a + b are small programs, though they have no brackets
     if let Some((first, rest)) = src.split_once(';').filter(|(a, _)| assigned(a).is_some_and(|(_, v)| v.contains("==") || assigned(v).is_some())) {
         let last = rest.split(';').next_back().unwrap_or("");

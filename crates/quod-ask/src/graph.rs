@@ -1,5 +1,6 @@
 //! Pictures: which one to draw, and the phrases that ask for one.
 use crate::found::*;
+use crate::hand::request;
 use crate::page::*;
 use crate::words::*;
 use quod_engine::arith::{i, s};
@@ -8,7 +9,7 @@ use quod_expr::Expr;
 use quod_graphics::{draw, overview, Request, Scene, View};
 
 pub fn of_function(f: &Expr, x: &Expr) -> Option<Scene> {
-    overview(f, x, &Request::default()).ok()?.into_iter().next()
+    overview(f, x, &request()).ok()?.into_iter().next()
 }
 /// A picture that quod-graphics draws, or two of our own: `Pair[f, g, x]` shows two functions in a window that suits
 /// where they meet, `Curves[{equations}, x, y]` the curves of a system.
@@ -20,17 +21,17 @@ pub fn scene(e: &Expr) -> Result<Scene, String> {
             let look = if flat(g) { f.clone() } else if flat(f) { g.clone() } else { quod_engine::arith::sub(f, g) };
             let w = of_function(&look, x).or_else(|| of_function(f, x)).ok_or("There is nothing to draw")?;
             let View::Flat(v) = &w.view else { return Err("There is nothing to draw".into()) };
-            draw(&Expr::call("Plot", vec![both, Expr::list(vec![x.clone(), Expr::real(v.x.lo), Expr::real(v.x.hi)])]), &Request::default())
+            draw(&Expr::call("Plot", vec![both, Expr::list(vec![x.clone(), Expr::real(v.x.lo), Expr::real(v.x.hi)])]), &request())
         }
         (Some("Curves"), [eqs, x, y, w @ ..]) => {
             // As far as the solutions are from the middle, and a little more
             let far = w.first().and_then(Expr::as_i64).unwrap_or(10);
             let r = |v: &Expr| Expr::list(vec![v.clone(), i(-far), i(far)]);
-            draw(&Expr::call("ContourPlot", vec![eqs.clone(), r(x), r(y)]), &Request::default())
+            draw(&Expr::call("ContourPlot", vec![eqs.clone(), r(x), r(y)]), &request())
         }
         // Without a window: where something happens
         (Some("Plot"), [f, x]) if x.as_sym().is_some() => of_function(f, x).ok_or("There is nothing to draw".into()),
-        _ => draw(e, &Request::default()),
+        _ => draw(e, &request()),
     }
 }
 /// A card with this graph, for the areas: they say what is to be drawn, `Plot[f, x]` or with a window, and draw nothing.
@@ -39,11 +40,11 @@ pub fn card(title: &str, e: &Expr) -> Option<Card> {
 }
 /// The card of a `Chart`, or the sentence why there is none.
 pub fn chart(title: &str, e: &Expr, draft: bool) -> Result<Card, String> {
-    draw(e, &Request { draft, ..Request::default() }).map(|s| Card::new("plot", title, Body::Plot(Box::new(s))))
+    draw(e, &Request { draft, ..request() }).map(|s| Card::new("plot", title, Body::Plot(Box::new(s))))
 }
 /// The same as SVG in an image, for a place inside a layout. An image follows the colours of the system by itself.
 pub fn image(e: &Expr) -> Result<String, String> {
-    let s = draw(e, &Request { width: 420.0, height: 270.0, ..Request::default() })?;
+    let s = draw(e, &Request { width: 420.0, height: 270.0, ..request() })?;
     let (w, h) = s.size(420.0, 270.0);
     let svg = s.svg(&quod_graphics::Options { width: 420.0, height: 270.0, ..Default::default() });
     Ok(format!("<img src=\"data:image/svg+xml;base64,{}\" width=\"{w:.0}\" height=\"{h:.0}\" alt=\"{}\">", quod_graphics::scene::base64(svg.as_bytes()), quod_graphics::svg::xml(s.name())))
@@ -63,6 +64,20 @@ pub fn svg(e: &Expr) -> Result<String, String> {
         s.source = "Drawing".into();
     }
     Ok(s.svg(&quod_graphics::Options::default()))
+}
+/// A picture of a session. What it has defined is put in, so that the picture says the same when it is drawn again.
+pub fn known(e: &Expr, brain: &dyn crate::Brain) -> Result<Found, String> {
+    let k = brain.kernel();
+    crate::hand::lend(brain.kernel(), || picture(&settled(&k, e), crate::adapt::in_words(e)))
+}
+/// Pictures inside a picture stand as they were typed, and so do their variables.
+pub fn settled(k: &quod_kernel::Kernel, e: &Expr) -> Expr {
+    let draws = |x: &Expr| x.any(&mut |t| quod_graphics::is_graphic(t));
+    if !draws(e) {
+        return e.clone();
+    }
+    let v = quod_bridge::beside::arguments(k, e);
+    Expr::apply(e.head().clone(), e.args().iter().zip(v).map(|(t, v)| if draws(t) { settled(k, t) } else { v }).collect())
 }
 /// A page that is a picture.
 pub fn picture(e: &Expr, read_as: String) -> Result<Found, String> {

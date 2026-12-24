@@ -16,7 +16,7 @@ pub fn reals<T>(e: &Expr, f: impl FnOnce() -> T) -> T {
     quod_reals::budget::with_budget(if e.variables().len() > 2 { 8_000_000 } else { 60_000_000 }, f)
 }
 /// Heads that never go to the evaluator.
-pub fn first(e: &Expr) -> Option<Result<Found, String>> {
+pub fn first(e: &Expr, brain: &mut dyn Brain) -> Option<Result<Found, String>> {
     let (h, a) = (e.head_name()?, e.args());
     match h {
         // 17^-1 mod 3120
@@ -35,8 +35,18 @@ pub fn first(e: &Expr) -> Option<Result<Found, String>> {
             };
             Some(from_reals(e, r))
         }
+        // The kernel knows more forms of this call: a number of terms, and a variable without its range
+        "FourierSeries" if !matches!(a, [_, r, n] if r.is_list() && n.as_sym().is_some()) => None,
         _ if quod_sums::HEADS.contains(&h) => quod_sums::call(e).map(|o| from_sums(e, o)),
-        _ if (h != "Plot" || a.len() > 2) && quod_graphics::is_graphic(e) => Some(crate::graph::picture(e, in_words(e))),
+        _ if quod_graphics::is_graphic(e) => Some(crate::graph::known(e, brain)),
+        // The lines before a picture say what is in it
+        "CompoundExpression" if a.last().is_some_and(quod_graphics::is_graphic) => {
+            let (last, before) = a.split_last()?;
+            if let Some(m) = before.iter().find_map(|x| brain.run(x).err()) {
+                return Some(Err(m));
+            }
+            Some(crate::graph::known(last, brain).map(|f| f.code(e.to_string())))
+        }
         _ => None,
     }
 }

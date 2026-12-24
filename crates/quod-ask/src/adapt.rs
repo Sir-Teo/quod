@@ -183,6 +183,8 @@ fn subjects(e: &Expr, r: Option<&Expr>) -> Vec<Subject> {
         _ => match r {
             Some(r) if r.is_number() || r.variables().is_empty() && quod_engine::numeric::real(r).is_some_and(f64::is_finite) => vec![Subject::Number(r.clone())],
             Some(r) if eval::is_unevaluated(r) => vec![],
+            // The name of a function is no variable, as in Head[{1, 2}]
+            Some(r) if r.as_sym().is_some() && !e.variables().contains(r) => vec![],
             Some(r) => match one(r) {
                 // The function is the one that was typed: x^3/x has no value at 0, though its simplified form has
                 Some(x) => {
@@ -209,13 +211,6 @@ fn reach(r: Option<&Expr>) -> i64 {
         });
     }
     (1.4 * far).ceil().clamp(10.0, 1e6) as i64
-}
-/// 9.46*^12 km as 9.46 × 10^12 km
-fn powers(t: &str) -> String {
-    let mut p = t.split("*^");
-    let mut out = p.next().unwrap_or("").to_string();
-    p.for_each(|r| out += &format!(" × 10^{r}"));
-    out
 }
 /// {{2, 3}, {5, 1}} as 2^3 * 5
 fn factors(e: &Option<Expr>, r: &Expr) -> Option<String> {
@@ -268,7 +263,7 @@ pub fn from_kernel(a: reply::Reply, area: &'static str, text: Option<&str>) -> F
         (Some(w), r) => {
             // An equals sign only where the digits shown are all there are
             let long = a.title == "Unit conversion" && r.as_ref().and_then(|r| r.as_rat()).is_some_and(|r| !crate::numbers::finite(&r) || crate::numbers::plain(&r).chars().filter(|c| c.is_ascii_digit()).collect::<String>().trim_matches('0').len() > 12);
-            vec![Piece::from(if long { powers(w).replacen(" = ", " ≈ ", 1) } else { powers(w) })]
+            vec![Piece::from(if long { quod_expr::powers(w).replacen(" = ", " ≈ ", 1) } else { quod_expr::powers(w) })]
         }
         (None, Some(r)) if factors(&input, r).is_some() => vec![factors(&input, r).unwrap().into()],
         (None, Some(r)) if roots(&input, r).is_some() => roots(&input, r).unwrap(),
@@ -315,7 +310,7 @@ pub fn from_kernel(a: reply::Reply, area: &'static str, text: Option<&str>) -> F
 }
 /// An expression that is already understood.
 pub fn expression(e: &Expr, brain: &mut dyn Brain) -> Result<Found, String> {
-    if let Some(f) = depth::first(e) {
+    if let Some(f) = depth::first(e, brain) {
         return f;
     }
     let a = brain.answer(e);
@@ -460,7 +455,7 @@ fn shorter(f: &mut Found, e: &Expr, brain: &mut dyn Brain) {
 pub fn engine(text: &str, brain: &mut dyn Brain) -> Result<Found, String> {
     let read = natural::interpret(text)?;
     let asked = if let Request::Math(e) = &read { Some(e.clone()) } else { None };
-    if let Some(f) = asked.as_ref().and_then(depth::first) {
+    if let Some(f) = asked.as_ref().and_then(|e| depth::first(e, brain)) {
         return f;
     }
     let a = brain.answer_text(text);
@@ -482,7 +477,7 @@ pub fn engine(text: &str, brain: &mut dyn Brain) -> Result<Found, String> {
             let uk = [&p[..k], &["uk"], &p[k..]].concat().join(" ");
             if let Some(Ok(b)) = Some(brain.answer_text(&uk)) {
                 if let Some(v) = b.words {
-                    f = f.as_usual(format!("A {w} is the US {w}, unless UK or imperial is named")).rows("forms", "Also", vec![Row::new(format!("With the UK {w}"), powers(&v), Grade::EXACT)]);
+                    f = f.as_usual(format!("A {w} is the US {w}, unless UK or imperial is named")).rows("forms", "Also", vec![Row::new(format!("With the UK {w}"), quod_expr::powers(&v), Grade::EXACT)]);
                 }
             }
             break;

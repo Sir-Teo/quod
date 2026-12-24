@@ -43,7 +43,8 @@ pub fn page(text: &str, mut f: Found) -> (Page, VecDeque<Task>) {
         a.decimal = None;
     }
     let fraction = words::has_word(text, &["fraction", "fractions", "mixed", "rational"]);
-    if !fraction && text.as_bytes().windows(3).any(|w| w[0].is_ascii_digit() && w[1] == b'.' && w[2].is_ascii_digit()) {
+    // In the language 1/4 and 0.25 are different numbers, and the answer is the one that was asked for
+    if !fraction && !natural::coded(text) && text.as_bytes().windows(3).any(|w| w[0].is_ascii_digit() && w[1] == b'.' && w[2].is_ascii_digit()) {
         in_decimals(&mut f);
     }
     if let Some(e) = f.reading.math.as_ref().filter(|_| f.reading.text.contains("Quantity[")) {
@@ -108,7 +109,9 @@ pub fn find(text: &str, cx: &Context, brain: &mut dyn Brain) -> Result<Found, St
         }
     }
     let logic = words::has_word(raw, &["truth", "tautology", "contradiction"]);
-    if natural::coded(raw) && !logic && !raw.contains('\\') && !raw.starts_with("[[") && !raw.contains("([[") {
+    // The sign of LaTeX, unless it stands in a text
+    let latex = raw.split('"').step_by(2).any(|t| t.contains('\\'));
+    if natural::coded(raw) && !logic && !latex && !raw.starts_with("[[") && !raw.contains("([[") {
         // u[n] and the integral sign look like the language, but occur in questions as well
         if let Some(Ok(f)) = fields::lettered(raw, brain).or_else(|| methods::transforms(raw)) {
             return Ok(f);

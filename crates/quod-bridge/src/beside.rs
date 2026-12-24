@@ -26,6 +26,10 @@ fn line(s: &Step) -> Working {
 }
 /// The arguments with what the session has defined put in.
 pub fn arguments(k: &Kernel, e: &Expr) -> Vec<Expr> {
+    // The right side of `fib[n_] := fib[n - 1] + fib[n - 2]` has no value, and to look for one takes as long as is allowed
+    if defines(e) {
+        return e.args().to_vec();
+    }
     let mut side = k.fork();
     // The variable of a plot or an integral stands for itself there, whatever value it has outside.
     for x in e.args().iter().skip(1).filter_map(|r| r.args_of("List").filter(|r| r.len() == 3)?[0].as_sym()).filter(|x| k.valued(*x)) {
@@ -33,6 +37,10 @@ pub fn arguments(k: &Kernel, e: &Expr) -> Vec<Expr> {
     }
     let own = e.variables().iter().any(|v| v.as_sym().is_some_and(|s| k.knows(s))) || e.any(&mut |t| t.head_sym().is_some_and(|s| quod_engine::eval::builtin_info(s.name()).is_none() && k.knows(s)));
     e.args().iter().map(|a| if own { side.answer(a, limits()).value().cloned().unwrap_or(a.clone()) } else { quod_engine::arith::canon(a) }).collect()
+}
+/// Does this give a name another meaning? Doing it a second time could change more than was asked for.
+pub fn defines(e: &Expr) -> bool {
+    e.any(&mut |t| matches!(t.head_name(), Some("Set" | "SetDelayed" | "UpSet" | "UpSetDelayed" | "TagSet" | "TagSetDelayed" | "Clear" | "ClearAll" | "Unset" | "AddTo" | "SubtractFrom" | "TimesBy" | "DivideBy" | "Increment" | "Decrement" | "PreIncrement" | "PreDecrement")))
 }
 /// A picture that goes with the answer, if there is one.
 pub fn picture(k: &Kernel, r: &Reply) -> Option<Plot> {
@@ -224,12 +232,12 @@ pub fn to_json(src: &str, k: &Kernel, r: &Result<Reply, String>) -> String {
     });
     let mut left = 60;
     let h = r.question.head_name().unwrap_or("");
-    let defines = r.question.any(&mut |t| matches!(t.head_name(), Some("Set" | "SetDelayed" | "UpSet" | "TagSet" | "Clear" | "ClearAll" | "Unset" | "AddTo" | "SubtractFrom" | "TimesBy" | "DivideBy" | "Increment" | "Decrement" | "PreIncrement" | "PreDecrement")));
+    let defines = defines(&r.question);
     // What was printed says it all where there is no value.
     let words = r.words.as_ref().filter(|_| r.printed.is_empty() || r.value.as_ref().is_some_and(|v| *v != Expr::null()));
     let steps = working(r).iter().map(|s| step_js(s, 0, &mut left)).collect::<Vec<_>>();
     format!(
-        "{{\"ok\":true,\"query\":{},\"title\":{},\"input\":{},\"result\":{},\"words\":{},\"grade\":{},\"reason\":{},\"decimal\":{},\"conditions\":{},\"notes\":{},\"sources\":{},\"steps\":{},\"related\":{},\"printed\":{},\"show_steps\":{},\"defines\":{defines},\"record\":{},\"reading\":{},\"plot\":{plot}}}",
+        "{{\"ok\":true,\"query\":{},\"title\":{},\"input\":{},\"result\":{},\"words\":{},\"grade\":{},\"reason\":{},\"decimal\":{},\"ends\":{},\"conditions\":{},\"notes\":{},\"sources\":{},\"steps\":{},\"related\":{},\"printed\":{},\"show_steps\":{},\"defines\":{defines},\"record\":{},\"reading\":{},\"plot\":{plot}}}",
         js(src),
         js(&r.title),
         ex(&r.question),
@@ -238,6 +246,7 @@ pub fn to_json(src: &str, k: &Kernel, r: &Result<Reply, String>) -> String {
         js(name(r.grade)),
         js(&r.reason),
         opt(&r.decimal),
+        r.ends,
         arr(grouped(&r.conditions).iter().map(ex)),
         arr(r.notes.iter().map(|n| js(n))),
         arr(r.sources().iter().map(|s| js(s))),

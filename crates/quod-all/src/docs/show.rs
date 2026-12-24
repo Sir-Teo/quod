@@ -95,8 +95,8 @@ pub fn reply(r: &Result<crate::Told, String>, typed: &str) -> Html {
             h.put("<div class=\"wide\" data-name=\"Result\"><div class=\"result long\">");
             piece(&mut h, &l);
             h.put("</div></div>");
-            if let Some(d) = r.decimal.as_ref().map(|d| d.to_string()).filter(|d| *d != l.text) {
-                h.put("<p class=\"also\">≈ ").text(&cut(&d, 200)).put("</p>");
+            if let Some(d) = r.decimal.as_ref().map(|d| quod_expr::powers(&d.to_string())).filter(|d| *d != l.text) {
+                h.put("<p class=\"also\">").put(if r.ends { "= " } else { "≈ " }).text(&cut(&d, 200)).put("</p>");
             }
             grade(&mut h, Grade::of(r.grade), "");
         }
@@ -117,7 +117,7 @@ fn answer(h: &mut Html, a: &Answer, how: How) {
     }
     h.put("</div></div>");
     if let Some(d) = a.decimal.as_ref().filter(|d| !a.lines.iter().any(|l| l.text.replace(',', "").starts_with(d.as_str()))) {
-        h.put("<p class=\"also\">").put(if d.chars().filter(char::is_ascii_digit).count() < 10 { "= " } else { "≈ " }).text(&cut(d, 200)).put("</p>");
+        h.put("<p class=\"also\">").put(if a.ends() { "= " } else { "≈ " }).text(&cut(d, 200)).put("</p>");
     }
     if !a.conditions.is_empty() {
         h.put("<p class=\"when\"><span class=\"dim\">This holds when</span> ");

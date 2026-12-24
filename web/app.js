@@ -292,7 +292,7 @@ function result(p, a, code) {
     copy('Link', () => location.href, 'Copy a link to this page'), code && notebook(code),
   ],
   wide(box, a.title),
-  a.decimal && !a.lines.some(l => l.text.replace(/,/g, '').startsWith(a.decimal)) ? el('p', { className: 'also' }, `${a.decimal.replace(/\D/g, '').length < 10 ? '=' : '≈'} ${a.decimal}`) : null,
+  a.decimal && !a.lines.some(l => l.text.replace(/,/g, '').startsWith(a.decimal)) ? el('p', { className: 'also' }, `${a.ends ? '=' : '≈'} ${a.decimal}`) : null,
   a.conditions.length ? el('p', { className: 'when' }, el('span', { className: 'dim' }, 'This holds when'), a.conditions.flatMap((c, k) => [k ? el('span', { className: 'dim' }, 'and') : null, inline(c)])) : null,
   g ? el('p', { className: `grade ${a.grade}` }, el('i', { className: `mark ${a.grade}`, ariaHidden: 'true' }), el('span', {}, el('a', { href: 'credits.html#marks', title: 'What the marks mean' }, g), '. ', prose(sentence(a.reason))))
     : a.reason ? el('p', { className: 'grade' }, el('span', { className: 'whole' }, prose(sentence(a.reason)))) : null);

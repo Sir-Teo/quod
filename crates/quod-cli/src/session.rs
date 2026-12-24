@@ -87,11 +87,11 @@ fn show(st: &Style, k: &Kernel, t: &Told, with_steps: bool) {
     let drawn = picture(k, r).filter(|_| r.result.is_none() && r.words.is_none());
     match (&r.words, &r.result) {
         (Some(w), _) => println!("\n  {}", st.paint("1", w)),
-        (None, Some(v)) => println!("\n  {}", st.paint("1", &v.text(4000).0)),
+        (None, Some(v)) => println!("\n  {}", st.paint("1", &quod_expr::powers(&v.text(4000).0))),
         (None, None) => drawn.iter().for_each(plot),
     }
     if let Some(d) = &r.decimal {
-        println!("  ≈ {d}");
+        println!("  {} {}", if r.ends { "=" } else { "≈" }, quod_expr::powers(&d.to_string()));
     }
     println!();
     if r.grade != Grade::NoClaim {

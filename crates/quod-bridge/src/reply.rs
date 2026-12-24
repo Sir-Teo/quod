@@ -31,6 +31,8 @@ pub struct Reply {
     /// The value itself, where what is shown is rounded or put in words.
     pub value: Option<Expr>,
     pub decimal: Option<Expr>,
+    /// Is the decimal the value itself, and not rounded?
+    pub ends: bool,
     pub grade: Grade,
     /// What the grade rests on, in a sentence.
     pub reason: String,
@@ -46,7 +48,7 @@ pub struct Reply {
 }
 impl Reply {
     pub fn new(title: &str, question: &Expr, grade: Grade) -> Reply {
-        Reply { title: title.into(), question: question.clone(), words: None, result: None, value: None, decimal: None, grade, reason: String::new(), conditions: vec![], notes: vec![], printed: vec![], record: None, sources: vec![], late: last() }
+        Reply { title: title.into(), question: question.clone(), words: None, result: None, value: None, decimal: None, ends: false, grade, reason: String::new(), conditions: vec![], notes: vec![], printed: vec![], record: None, sources: vec![], late: last() }
     }
     /// Every source once, as a line of text.
     pub fn sources(&self) -> Vec<String> {
@@ -198,7 +200,11 @@ fn convert(k: &mut Kernel, v: &Rat, a: &str, b: &str) -> Result<Reply, String> {
     let mut r = Reply::new("Unit conversion", &e, rec.grade());
     // The names of units that were typed are shown in full.
     let from = quod_engine::units::convert(v, a, b).and_then(|c| c.ok()).map_or(a.to_string(), |c| c.from.to_string());
-    r.words = Some(format!("{} {from} = {} {}", short(v), short(&w), to.as_str().unwrap_or(b)));
+    let shown = |v: &Rat| quod_expr::powers(&short(v));
+    let digits = short(&w);
+    let (m, up) = digits.split_once("*^").unwrap_or((&digits, "0"));
+    let whole = Rat::parse(m).zip(up.parse().ok()).is_some_and(|(m, up)| &m * &Rat::from(10).pow(up) == w);
+    r.words = Some(format!("{} {from} {} {} {}", shown(v), if whole { "=" } else { "≈" }, shown(&w), to.as_str().unwrap_or(b)));
     r.result = Some(Expr::rat(w));
     r.reason = BY_LAW.into();
     r.notes = rec.notes().to_vec();
@@ -302,8 +308,9 @@ pub fn expression(k: &mut Kernel, e: &Expr) -> Result<Reply, String> {
     let v = match rec.value() {
         Ok(v) => v.clone(),
         Err(why) if why.kind == Kind::Undefined => {
+            // This says why there is no answer, and is none
             r.words = Some(why.text.clone());
-            (r.grade, r.reason) = (Grade::Unverified, NO_VALUE.into());
+            (r.grade, r.reason) = (Grade::NoClaim, String::new());
             r.record = Some(rec);
             return Ok(r);
         }
@@ -320,7 +327,7 @@ pub fn expression(k: &mut Kernel, e: &Expr) -> Result<Reply, String> {
 }
 /// The value `v` of `e` as people want to see it.
 fn dressed(k: &mut Kernel, h: &str, e: &Expr, v: Expr, rec: &Record, mut r: Reply) -> Result<Reply, String> {
-    if matches!(r.grade, Grade::Exact | Grade::Certified) && !h.is_empty() && v.leaves() < 2000 {
+    if matches!(r.grade, Grade::Exact | Grade::Certified) && !h.is_empty() && v.leaves() < 2000 && !crate::beside::defines(e) {
         let args = crate::beside::arguments(k, e);
         let own = args.iter().zip(e.args()).any(|(a, b)| canon(b) != *a);
         let asked = if own { e.with_args(args.clone()) } else { e.clone() };
@@ -418,6 +425,9 @@ fn open(e: &Expr) -> bool {
     e.variables().iter().any(|x| !bound.contains(x))
 }
 fn present(k: &Kernel, r: &mut Reply, h: &str, e: &Expr, v: Expr) {
+    if matches!(v.head_name(), Some("FullForm" | "InputForm" | "OutputForm" | "TeXForm" | "BaseForm")) {
+        r.words = quod_expr::dressed(&v);
+    }
     if h == "FunctionDomain" && v.is_sym("True") {
         r.words = Some("All real numbers".into());
     }
@@ -442,7 +452,11 @@ fn present(k: &Kernel, r: &mut Reply, h: &str, e: &Expr, v: Expr) {
     if v.variables().is_empty() && !decimal(&v) && !matches!(v.node(), Node::Int(_) | Node::Str(_)) && !v.is_list() {
         // A number that is not found soon has thousands of factors or cannot be told from 0.
         let n = Expr::fn2(sym::N, v.clone(), Expr::from(20));
-        r.decimal = r.beside(200_000_000, || k.fork().answer(&n, limits()).value().ok().cloned()).flatten().filter(|d| matches!(d.node(), Node::Dec(..)));
+        let found = r.beside(200_000_000, || k.fork().answer(&n, limits()).value().ok().cloned()).flatten().filter(|d| matches!(d.node(), Node::Dec(..)));
+        // 1/4 is 0.25, and its other digits are all 0
+        let whole = v.as_rat().and_then(|q| places(&q).filter(|n| *n <= 20).map(|n| Expr::dec(q, n)));
+        r.ends = found.is_some() && whole.is_some();
+        r.decimal = whole.filter(|_| r.ends).or(found);
     }
     r.result = Some(v);
 }

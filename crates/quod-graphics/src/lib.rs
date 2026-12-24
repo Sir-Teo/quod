@@ -34,6 +34,6 @@ pub mod ticks;
 
 pub use draw::{controls, draw, is_graphic, overview, plottable, Request};
 pub use options::known;
-pub use prog::Ext;
+pub use prog::{Ext, Help, Points};
 pub use scene::{Feature, Grade, Kind, Scene, Status, View};
 pub use svg::{Options, Theme};

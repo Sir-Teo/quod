@@ -502,7 +502,7 @@ function answer(c, a) {
     let d = ends ? BigInt(ends[1]) : 3n;
     for (const p of [2n, 5n]) while (d % p === 0n) d /= p;
     const all = d === 1n && short.length < 18;
-    add(el('p', { className: 'decimal', textContent: (all || a.decimal.text.length < 18 ? '= ' : '≈ ') + (all ? short.replace(/\.$/, '') : a.decimal.text) }));
+    add(el('p', { className: 'decimal', textContent: (all || a.ends ? '= ' : '≈ ') + (all ? short.replace(/\.$/, '') : a.decimal.text) }));
   }
   if (GRADES[a.grade]) {
     const [n] = GRADES[a.grade];
@@ -514,7 +514,8 @@ function answer(c, a) {
   if (a.notes.length) add(el('ul', { className: 'notes' }, ...a.notes.map(n => el('li', {}, prose(n)))));
   if (a.sources && a.sources.length) add(el('p', { className: 'notes' }, el('span', { className: 'dim', textContent: 'Source' }), ` ${a.sources.join('; ')}`));
   if (a.plot) add(plot(a.plot, Math.min(640, Math.max(280, doc.clientWidth - (innerWidth > 720 ? 130 : 48))), a.plot.curves.length === 2 && NAMES[a.title]));
-  if (a.grade === 'none' && a.reason) add(el('p', { className: 'grade', textContent: a.reason }));
+  // A picture says itself how it was drawn
+  if (a.grade === 'none' && a.reason && !(a.cards || []).some(x => x.scene)) add(el('p', { className: 'grade', textContent: a.reason }));
   for (const x of a.cards || []) add(card(c, x));
   if (a.steps.length) add(el('details', { className: 'steps' }, el('summary', { textContent: 'Show the steps' }), el('ol', {}, ...a.steps.map(step))));
   if (a.related.length) {

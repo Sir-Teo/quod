@@ -4,7 +4,7 @@
 use crate::names::{gathered, typed, Last, Small};
 use quod_area::{draw, tables::Table};
 use quod_ask::{Answer, Asked, Body, Brain, Card, Context, Credit, Grade, Link, Page, Piece, Problem, Reading, Row, Slider, Step};
-use quod_expr::Expr;
+use quod_expr::{Expr, Node};
 use quod_host::{layout, page, table::Does, System};
 use quod_kernel::{Kernel, Kind, Record};
 
@@ -17,6 +17,9 @@ pub enum By {
     Before,
 }
 pub fn open(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Asked, By) {
+    quod_ask::lend(brain.kernel(), || opened(s, text, cx, brain))
+}
+fn opened(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Asked, By) {
     let shorter = stepwise(text);
     let text = shorter.as_deref().unwrap_or(text);
     if let Some(n) = crate::names::read(&s.kernel(), text) {
@@ -24,6 +27,10 @@ pub fn open(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Ask
     }
     let (mut a, by) = asked(s, text, cx, brain);
     a.page = drawn(s, a.page);
+    if let Some(exact) = a.page.answer.as_mut().and_then(quod_ask::Answer::readable) {
+        let grade = a.page.answer.as_ref().map_or(Grade::NO_CLAIM, |a| a.grade);
+        a.page.cards.push(Card::new("exactly", "Exactly", Body::Rows(vec![Row { label: "Without rounding".into(), value: exact, grade, query: None }])));
+    }
     (a, by)
 }
 /// "steps of sqrt(x + 3) = x - 3" in the words that the readers know.
@@ -350,17 +357,36 @@ pub fn look(s: &System, title: &str, call: &Expr, v: &Expr, draft: bool) -> Opti
         let (head, rows) = layout::first(&t, shown_of(t.rows), &|e| s.reader.table.say(e));
         return Some(Ok(Card::new("table", layout::counted(&t, shown_of(t.rows)), Body::Table { head, rows })));
     }
-    if s.reader.table.picture(v) {
-        return Some(quod_ask::chart(title, v, draft));
+    // The curves of a Plot are drawn from their formulas, which say more than the points that came of them
+    let curves = v.head_name() == Some("Graphics") && call.head_name() == Some("Plot");
+    if curves || s.reader.table.picture(v) {
+        return Some(quod_ask::chart(title, &if curves { quod_ask::settled(&s.kernel(), call) } else { v.clone() }, draft));
     }
     if let Some(why) = s.reader.table.wrong(v) {
         return Some(Err(why));
     }
-    if let Some(b) = s.reader.table.boxes(v) {
+    if let Some(b) = s.reader.table.boxes(&numbered(s, v)) {
         let door = layout::Door { table: &s.reader.table, html: &|e| inside(s, e), text: &|e| match look(s, "", e, e, false) { None => piece(s, e).text, Some(Err(why)) => why, Some(Ok(c)) => c.text().trim_end().replace("\n  ", "\n").trim_start().into() } };
         return Some(Ok(Card::new("layout", if title == "Picture" { "Layout" } else { title }, Body::Layout { html: door.html(&b), text: door.text(&b), code: call.to_string() })));
     }
     drawing(s, title, call, v).map(Ok)
+}
+/// `NumberForm[Pi, 5]` with the digits of Pi, which the areas have no way to work out.
+fn numbered(s: &System, v: &Expr) -> Expr {
+    const FORMS: &[&str] = &["NumberForm", "ScientificForm", "EngineeringForm", "DecimalForm", "PercentForm", "PaddedForm", "AccountingForm"];
+    let open = |x: &Expr| !x.is_number() && !x.is_list() && !x.is_atom() || quod_expr::is_constant(x.as_sym().map_or("", |s| s.name()));
+    let digits = |x: &Expr, n: i64| {
+        let asked = Expr::call("N", vec![x.clone(), Expr::from(n)]);
+        if open(x) && x.variables().is_empty() { s.kernel().answer(&asked, page::limits(20_000_000)).value().ok().and_then(|v| match v.node() { Node::Dec(q, _) => Some(Expr::rat(q.clone())), _ => None }) } else { None }
+    };
+    let own = |t: &Expr| {
+        let (h, [x, rest @ ..]) = (t.head_name().filter(|h| FORMS.contains(h))?, t.args()) else { return None };
+        // Some more than are shown, so that the last one is rounded once
+        let n = rest.first().and_then(|n| n.as_i64().or(n.args().first()?.as_i64())).unwrap_or(6).clamp(1, 1000) + 12;
+        let x = match x.args_of("List") { Some(l) => Expr::list(l.iter().map(|x| digits(x, n).unwrap_or(x.clone())).collect()), None => digits(x, n)? };
+        Some(Expr::call(h, [&[x], rest].concat()))
+    };
+    v.rebuild_with(&own, &mut |t| t)
 }
 /// Rows of a table that a page shows. A few more are no reason to cut it.
 fn shown_of(rows: usize) -> usize {

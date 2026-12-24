@@ -71,6 +71,7 @@ pub fn dressed(e: &Expr) -> Option<String> {
     Some(match (e.head_name()?, a) {
         ("FullForm", [x]) => full_form(x),
         ("InputForm", [x]) => x.to_string(),
+        ("BaseForm", [x, b]) => in_base(x, u32::try_from(b.as_i64()?).ok().filter(|b| (2..=36).contains(b))?)?,
         ("OutputForm" | "StandardForm" | "TraditionalForm" | "HoldForm" | "Defer", [x]) | ("Style", [x, ..]) => plain(x),
         ("TeXForm", [x]) => crate::to_tex(x),
         ("Short", [x]) => plain_to(x, 78),
@@ -80,6 +81,25 @@ pub fn dressed(e: &Expr) -> Option<String> {
         ("Column", [x, ..]) => all(x, "\n"),
         _ => return None,
     })
+}
+/// 255 in base 16 as `ff₁₆`, also in lists. Only whole numbers.
+fn in_base(e: &Expr, b: u32) -> Option<String> {
+    if e.is_list() {
+        return (e.len() < 10_000).then(|| (0..e.len()).map(|k| in_base(&e.at(k).unwrap(), b)).collect::<Option<Vec<_>>>())?.map(|v| format!("{{{}}}", v.join(", ")));
+    }
+    let low: String = b.to_string().chars().filter_map(|c| char::from_u32('₀' as u32 + c.to_digit(10)?)).collect();
+    let n = e.as_int().filter(|n| n.bits() < 20_000)?;
+    let (mut rest, mut d) = (n.abs(), vec![]);
+    while !rest.is_zero() || d.is_empty() {
+        let (q, r) = rest.divrem(&b.into());
+        d.push(char::from_digit(r.to_i64()? as u32, b)?);
+        rest = q;
+    }
+    Some(format!("{}{}{low}", if n.is_neg() { "-" } else { "" }, d.iter().rev().collect::<String>()))
+}
+/// `1.5*^-6` is what can be typed. People write 1.5 × 10^-6.
+pub fn powers(t: &str) -> String {
+    t.replace("*^", " × 10^")
 }
 /// `e` for a person.
 pub fn plain(e: &Expr) -> String {
@@ -96,7 +116,7 @@ fn plain_to(e: &Expr, most: usize) -> String {
         return e.text(most).0;
     }
     // What is dressed further inside becomes a text, except that a formula stays one.
-    let is = |t: &Expr| !t.is_atom() && matches!(t.head_name(), Some("HoldForm" | "Defer" | "FullForm" | "InputForm" | "OutputForm" | "StandardForm" | "TraditionalForm" | "Style" | "TeXForm" | "Short" | "Row" | "Column"));
+    let is = |t: &Expr| !t.is_atom() && matches!(t.head_name(), Some("HoldForm" | "Defer" | "FullForm" | "InputForm" | "OutputForm" | "StandardForm" | "TraditionalForm" | "Style" | "TeXForm" | "Short" | "Row" | "Column" | "BaseForm"));
     let e = if e.any(&mut |t| is(t)) {
         e.rebuild_with(&|t| match (t.head_name(), t.args()) {
             (Some("HoldForm" | "Defer" | "OutputForm" | "StandardForm" | "TraditionalForm"), [x]) if !x.any(&mut |t| is(t)) => Some(x.clone()),
@@ -133,7 +153,7 @@ mod tests {
     #[test]
     fn for_a_person() {
         let p = |s: &str| plain(&crate::parse(s).unwrap());
-        for (s, t) in [("{\"a\", 1}", "{a, 1}"), ("FullForm[a + 2 b]", "Plus[a, Times[2, b]]"), ("FullForm[1/2 + x]", "Plus[Times[1, Power[2, -1]], x]"), ("HoldForm[1 + 1]", "1 + 1"), ("{HoldForm[1 + 1], 3}", "{1 + 1, 3}"), ("Row[{\"a\", x, 2}, \"-\"]", "a-x-2"), ("{Row[{1, 2}], \"q\\\"r\"}", "{12, q\"r}"), ("Short[f[x]]", "f[x]")] {
+        for (s, t) in [("{\"a\", 1}", "{a, 1}"), ("FullForm[a + 2 b]", "Plus[a, Times[2, b]]"), ("FullForm[1/2 + x]", "Plus[Times[1, Power[2, -1]], x]"), ("HoldForm[1 + 1]", "1 + 1"), ("{HoldForm[1 + 1], 3}", "{1 + 1, 3}"), ("Row[{\"a\", x, 2}, \"-\"]", "a-x-2"), ("{Row[{1, 2}], \"q\\\"r\"}", "{12, q\"r}"), ("Short[f[x]]", "f[x]"), ("BaseForm[255, 16]", "ff₁₆"), ("BaseForm[{-5, 2}, 2]", "{-101₂, 10₂}")] {
             assert_eq!(p(s), t, "{s}");
         }
         assert_eq!(full_form(&Expr::frac(-3, 4)), "Rational[-3, 4]");

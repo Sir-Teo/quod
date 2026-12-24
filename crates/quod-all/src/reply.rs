@@ -55,29 +55,41 @@ pub fn reply(k: &mut Kernel, src: &str, cx: &Context) -> Result<Told, String> {
             Some(t) => return Ok(t),
             None => r,
         },
-        // What is typed in the language says itself what is wrong with it
-        Err(m) if src.contains('[') => return Err(m),
+        // The kernel's own Plot wants a formula. The plotter also asks for one value after the other
+        Err(m) if src.contains('[') => {
+            let e = quod_expr::parse(typed).ok().filter(|e| e.head_name() == Some("Plot")).ok_or(m.clone())?;
+            let e = quod_ask::settled(k, &e);
+            let Some(Ok(card)) = quod_ask::lend(k.fork(), || door::look(shared(), "Picture", &e, &e, false)) else { return Err(m) };
+            return Ok(pictured(Reply::new("Picture", &e, Grade::NoClaim), card));
+        }
         Err(m) => {
             let read = bridge::reads(src);
             let page = door::open(shared(), src, cx, k).0.finish(k);
             return told(page).map_err(|said| said.filter(|_| !read).unwrap_or(m));
         }
     };
-    // The graph of a plain Plot goes with its points, further below
-    if let Some(card) = r.value.as_mut().filter(|_| r.question.head_name() != Some("Plot") || r.question.len() > 2).and_then(|v| {
-        *v = filled(k, v);
-        door::look(shared(), "Picture", &r.question, v, false)
+    // The graph of a plain Plot goes with its points, further below, if none of its curves is missing there
+    let curves = |v: &Expr| { let mut n = 0; v.visit(&mut |t| { n += usize::from(t.head_name() == Some("Line")); true }); n };
+    let asked = match (r.question.head_name(), r.question.args()) { (Some("CompoundExpression"), [.., last]) => last.clone(), _ => r.question.clone() };
+    let plain = asked.head_name() == Some("Plot") && asked.len() == 2;
+    let whole = plain && r.value.as_ref().is_some_and(|v| beside::picture(k, &r).is_some_and(|p| p.curves.len() == curves(v)));
+    let drawn = if plain { asked } else { r.value.clone().unwrap_or(Expr::null()) };
+    if let Some(card) = (!whole && r.value.is_some()).then(|| quod_ask::settled(k, &drawn)).and_then(|v| {
+        r.value = Some(v.clone());
+        quod_ask::lend(k.fork(), || door::look(shared(), "Picture", &r.question, &v, false))
     }) {
         let card = card?;
         // The list of shapes, columns or cells is nothing to read
         let v = r.value.as_ref().unwrap_or(&r.question);
-        r.words = Some(match &card.body {
-            Body::Drawing { .. } => quod_host::draw::said(v, &|e| shared().reader.table.say(e)),
-            Body::Layout { .. } => "Shown below".into(),
-            _ => shared().reader.table.say(v),
-        });
+        r.words = match &card.body {
+            Body::Drawing { .. } => Some(quod_host::draw::said(v, &|e| shared().reader.table.say(e))),
+            Body::Layout { .. } => Some("Shown below".into()),
+            // The call again, in other letters, says nothing that the picture does not
+            Body::Plot(_) if v.head_name() != Some("Chart") => None,
+            _ => Some(shared().reader.table.say(v)),
+        };
         (r.result, r.title) = (None, match &card.body { Body::Table { .. } => "Table".into(), Body::Drawing { .. } => "Picture".into(), _ => card.title.clone() });
-        return Ok(Told { reply: r, cards: vec![card], formula: None });
+        return Ok(pictured(r, card));
     }
     // What the bridge says of its own rules is not true of a formula in an area
     if let (true, Some(own)) = (r.question.head_name().is_some_and(|h| h == "SolveFor" || door::is_area(h)), &r.record) {
@@ -88,6 +100,17 @@ pub fn reply(k: &mut Kernel, src: &str, cx: &Context) -> Result<Told, String> {
     }
     r.notes.extend(dated.map(|d| d.1));
     Ok(r.into())
+}
+/// The points of the kernel's Plot are not shown, so what is said of them is not either: the picture says how it was drawn.
+fn pictured(mut r: Reply, card: Card) -> Told {
+    if let Body::Plot(s) = &card.body {
+        let of_points = |t: &String| t.starts_with("Sampled at ");
+        if of_points(&r.reason) || r.notes.iter().any(of_points) || r.reason.is_empty() {
+            r.notes.retain(|n| !of_points(n));
+            (r.grade, r.reason) = (Grade::NoClaim, s.status.reason.clone());
+        }
+    }
+    Told { reply: r, cards: vec![card], formula: None }
 }
 /// `DateDifference[Today, DateObject[{2027, 1, 1}]]` with the day in the place of its name, as long as the session has no other
 /// meaning for that. The kernel has no clock, and the person asking has one.
@@ -115,16 +138,6 @@ fn today(k: &Kernel, typed: &str, cx: &Context) -> Option<(Expr, String)> {
     let days = Expr::call("DateObject", vec![Expr::ints(day(n))]);
     (out != e).then(|| (out, format!("Today is {}", shared().reader.table.say(&days))))
 }
-/// A picture with a variable in it stands as it was typed. What this session knows of the other names is put in here, and into
-/// the pictures inside it.
-fn filled(k: &Kernel, e: &Expr) -> Expr {
-    let draws = |x: &Expr| x.any(&mut |t| shared().reader.table.picture(t));
-    if !draws(e) {
-        return e.clone();
-    }
-    let values = beside::arguments(k, e);
-    Expr::apply(e.head().clone(), e.args().iter().zip(values).map(|(t, v)| if draws(t) { filled(k, t) } else { v }).collect())
-}
 /// An integral, sum or limit that the kernel left open goes to the crates that specialise in it, as it does on the page. Not if
 /// the kernel has taken long already: a question gets its answer once.
 fn deeper(k: &mut Kernel, r: &Reply, cx: &Context, late: Option<std::sync::Arc<dyn Fn() -> bool + Send + Sync>>) -> Option<Told> {
@@ -151,6 +164,7 @@ fn told(page: Page) -> Result<Told, Option<String>> {
             r.words = Some(a.lines.iter().map(|l| match &a.unit { Some(u) => format!("{} {u}", l.text), None => l.text.clone() }).collect::<Vec<_>>().join("; "));
             // 1,199.10 needs no 1199.1 beside it
             let told = |d: &String| a.lines.iter().any(|l| l.text.replace(',', "").starts_with(d.as_str()));
+            r.ends = a.ends();
             r.decimal = a.decimal.filter(|d| a.unit.is_none() && !told(d)).and_then(|d| quod_expr::parse(&d).ok());
             r.reason = a.reason;
             for c in a.conditions {

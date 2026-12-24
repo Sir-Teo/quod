@@ -31,6 +31,12 @@ fn is_name(t: &str) -> bool {
     let known = |n: &str| quod_expr::is_constant_sym(Sym::new(n)) || quod_engine::natural::formula(&format!("{n}(2)")).is_ok_and(|e| e.variables().is_empty());
     t.starts_with(char::is_alphabetic) && t.chars().count() <= 24 && t.chars().all(|c| c.is_alphanumeric() || c == '_') && !matches!(t, "e" | "i" | "pi" | "E" | "I") && (t.chars().count() == 1 || !known(t))
 }
+/// `++x` and `ValueQ[x]` are about the name and not about its value.
+fn asks_for_name(kernel: &Kernel, t: &str) -> bool {
+    let holds = |s: Sym| kernel.fork().answer(&Expr::call("Attributes", vec![Expr::symbol(s)]), quod_host::page::limits(1_000_000)).value().is_ok_and(|v| v.args().iter().any(|a| a.as_sym().is_some_and(|a| a.name().starts_with("Hold"))));
+    let own = |t: &Expr| t.args().iter().any(|a| a.as_sym().is_some_and(|s| !quod_expr::is_constant_sym(s)));
+    (t.contains('[') || t.contains("++") || t.contains("--")) && quod_expr::parse(t).is_ok_and(|e| e.any(&mut |t| own(t) && t.head_sym().is_some_and(holds)))
+}
 /// Lines, or parts between semicolons and commas. The comma of 1,200 stands between digits.
 fn parts(t: &str) -> Vec<&str> {
     let mut v = vec![];
@@ -208,7 +214,7 @@ pub fn line(k: &Kernel, t: &str) -> Option<(Option<String>, Expr)> {
 /// `kernel` works out names that are made of earlier ones, without what its session has defined.
 pub fn read(kernel: &Kernel, t: &str) -> Option<Small> {
     let parts = parts(t);
-    if t.len() > 2000 || parts.len() > MOST + 1 || !t.contains('=') {
+    if t.len() > 2000 || parts.len() > MOST + 1 || !t.contains('=') || parts.last().is_some_and(|p| asks_for_name(kernel, p)) {
         return None;
     }
     let (mut names, mut made): (Vec<(String, Expr)>, Vec<(&str, Expr)>) = (vec![], vec![]);
