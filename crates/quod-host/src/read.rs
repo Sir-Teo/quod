@@ -133,6 +133,8 @@ fn tokens(t: &str) -> Vec<(String, usize, usize)> {
             if let Some(f) = from.take() {
                 let w = &t[f..k];
                 let cut = w.trim_end_matches([',', '?', '!', ';']);
+                // 5! is a factorial, and "Hello!" is not
+                let cut = if cut.ends_with(|c: char| c.is_ascii_digit() || c == ')') && w[cut.len()..].starts_with('!') { &w[..cut.len() + 1] } else { cut };
                 let cut = if cut.ends_with('.') { &cut[..cut.len() - 1] } else { cut };
                 if !cut.is_empty() {
                     v.push((fold(cut), f, f + cut.len()));
@@ -581,6 +583,7 @@ impl Reader {
                 }
             }
             Part::Hole(h) => {
+                let before = out.len();
                 // What must still follow needs a word each
                 for e in i + 1..=j - (p.parts.len() - k - 1).min(j - i) {
                     let next = match p.parts.get(k + 1) {
@@ -595,6 +598,10 @@ impl Reader {
                             args[*h] = None;
                         }
                     }
+                }
+                // "a dozen", "the cat sat": an article that the place can take belongs to it, and is not left out as well
+                if out.len() > before {
+                    return;
                 }
             }
         }

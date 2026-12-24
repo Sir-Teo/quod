@@ -110,10 +110,11 @@ pub fn is_area(name: &str) -> bool {
     crate::AREAS.iter().any(|a| a.entries.iter().any(|e| e.signature().split('[').next() == Some(name)))
 }
 /// A column that was pasted from a table, `sort` or `sort these:` with one thing on each line below it, as one line.
+/// A quoted text that goes over several lines is no column.
 fn column(text: &str) -> Option<String> {
     let mut lines = text.lines().map(|l| l.trim().trim_end_matches(',')).filter(|l| !l.is_empty());
     let (first, rest) = (lines.next()?, lines.collect::<Vec<_>>());
-    (rest.len() > 1 && !text.contains(['=', '[', '{', ';'])).then(|| format!("{first} {}", rest.join(", ")))
+    (rest.len() > 1 && !text.contains(['=', '[', '{', ';']) && text.lines().all(|l| l.matches('"').count() % 2 == 0)).then(|| format!("{first} {}", rest.join(", ")))
 }
 fn asked(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Asked, By) {
     let whole = text;
@@ -122,7 +123,9 @@ fn asked(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Asked,
     let one = column(text);
     let text = one.as_deref().unwrap_or(text);
     let units = quod_area::unit::arguments(text, &is_area, &|_| false);
-    let mine = if named || text.contains('\n') || text.len() > 1500 { None } else { Some(s.ask(units.as_deref().unwrap_or(text))).filter(|p| !p.answers.is_empty()) };
+    // A text in quotes is one word of the question, however long it is
+    let around = text.split_once('"').and_then(|(a, r)| Some([a, r.rsplit_once('"')?.1])).map_or(text.to_string(), |p| p.concat());
+    let mine = if named || around.contains('\n') || around.len() > 1500 || text.len() > 200_000 { None } else { Some(s.ask(units.as_deref().unwrap_or(text))).filter(|p| !p.answers.is_empty()) };
     let Some(p) = mine else { return (quod_ask::open(whole, cx, brain), By::Before) };
     let leads = p.answers.first().map_or(["", ""], |a| [owner(s, &a.reading), a.reading.form.map_or("", |k| s.reader.table.forms[k].name)]);
     // Nobody else knows numbers with an error: "2.30 +- 0.05" was a sum there
@@ -234,6 +237,9 @@ fn piece(s: &System, v: &Expr) -> Piece {
 }
 /// `10 Pi ≈ 31.4159`, and only the decimal where the exact form is long. For the lines beside an answer.
 fn beside(s: &System, v: &Expr) -> Piece {
+    if v.as_str().is_some() {
+        return piece(s, v);
+    }
     let mut k = s.kernel();
     let (exact, about) = (s.reader.table.say(v), k.answer(&Expr::call("N", vec![v.clone()]), page::limits(10_000_000)));
     let short = |e: &Expr| s.reader.table.say(&rounded(e, 5));
