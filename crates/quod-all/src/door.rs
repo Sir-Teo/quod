@@ -228,6 +228,7 @@ fn beside(s: &System, v: &Expr) -> Piece {
     let (exact, about) = (s.reader.table.say(v), k.answer(&Expr::call("N", vec![v.clone()]), page::limits(10_000_000)));
     let short = |e: &Expr| s.reader.table.say(&rounded(e, 5));
     match about.value() {
+        _ if v.head_name() == Some("Equal") => exact.into(),
         Ok(a) if !a.any(&mut |t| t.as_real().is_some()) || v.any(&mut |t| t.as_real().is_some()) => short(v).into(),
         Ok(a) if exact.chars().count() > 24 => format!("≈ {}", short(a)).into(),
         Ok(a) if v.any(&mut |t| t.is_sym("Pi") || matches!(t.head_name(), Some("Power" | "Sqrt"))) => format!("{exact} ≈ {}", short(a)).into(),
@@ -290,6 +291,9 @@ fn show(s: &System, p: &page::Page) -> Page {
         None => {
             let decimal = a.cards.iter().find(|c| c.title == "As a decimal").and_then(|c| c.record.value().ok()).map(|d| t.say(&rounded(d, 9)));
             let lines = if v.is_list() && !v.is_empty() && v.len() <= 200 && !v.args().iter().any(Expr::is_list) && v.args().iter().any(|x| x.args_of("Entity").is_some()) { v.args().iter().map(|x| piece(s, x)).collect() } else { vec![piece(s, v)] };
+            // "is 3, 4, 5 a right triangle" is a question to be answered with yes or no
+            let yes = (a.reading.lang != quod_host::read::CODE && t.kinds[a.reading.gives].name == "Truth").then_some(v).and_then(|v| if v.is_sym("True") { Some("Yes") } else if v.is_sym("False") { Some("No") } else { None });
+            let lines = yes.map_or(lines, |w| vec![w.into()]);
             // Everything that follows from a formula, one line each
             let rules = v.is_list() && !v.is_empty() && v.args().iter().all(|x| x.args_of("Rule").is_some_and(|r| r[0].as_str().is_some()));
             let lines = if rules { v.args().iter().map(|x| Piece::from(format!("{} = {}", x.args()[0].as_str().unwrap_or(""), beside(s, &x.args()[1]).text))).collect() } else { lines };
