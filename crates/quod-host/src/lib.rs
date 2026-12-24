@@ -4,6 +4,7 @@ pub mod claims;
 pub mod draw;
 pub mod gate;
 pub mod help;
+pub mod index;
 pub mod link;
 mod model;
 pub mod page;
@@ -61,16 +62,17 @@ impl System {
             }
         }
     }
-    /// The functions of the areas without their wordings, for who asks in the language: it is there in half the time.
-    pub fn functions(areas: &[&'static quod_area::Area], reviewed: &str, world: Arc<dyn World>) -> Result<Arc<quod_kernel::Registry>, String> {
-        let said = |b: table::Bad| format!("{}: {}", b.area, b.text);
-        link::registry(&Arc::new(table::Table::new(areas, reviewed).map_err(said)?), world, None).map_err(said)
+    /// The areas that a program was built with, and the index that was made of them then. Nothing of them is read here.
+    pub fn ready(areas: &[&'static quod_area::Area], index: index::Index, settled: &str, world: Arc<dyn World>) -> Result<System, table::Bad> {
+        let table = Arc::new(table::Table::with(areas, index)?);
+        let registry = link::registry(&table, world, None)?;
+        Ok(System { reader: read::Reader::new(table, settled)?, registry, left_out: vec![] })
     }
     pub fn kernel(&self) -> Kernel {
         session(&self.registry)
     }
     pub fn ask(&self, q: &str) -> page::Page {
-        page::ask(&self.reader, &mut self.kernel(), q)
+        page::explain(&self.reader, &mut self.kernel(), q)
     }
 }
 /// The host is the owner of a session, as the command line is: it makes the kernel that answers a question, and nothing

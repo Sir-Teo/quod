@@ -11,7 +11,7 @@ use quod_num::Rat;
 /// So many wordings are tried. A question that nobody understands should not take long either.
 const MOST: usize = 60;
 /// In front of a question and behind it, without a meaning of their own.
-const FRONT: &str = "can you|could you|would you|will you|please|pls|plz|kindly|hey|hi|hello|ok|okay|so|just|quickly|tell me|show me|give me|help me|let me know|i want to know|i would like to know|i'd like to know|i need to know|i want|i need|do you know|i wonder|how do i|how do you|how do we|how can i|how can we|how would i|how would you|how to|what is|what's|whats|what are|what would be|what will be|work out|figure out|find out|find|calculate|calc|compute|determine|get|do|the|answer|answer to|solution to|solution of";
+const FRONT: &str = "can you|could you|would you|will you|please|pls|plz|kindly|hey|hi|hello|ok|okay|so|just|quickly|tell me|show me|give me|help me|let me know|i want to know|i would like to know|i'd like to know|i need to know|i want|i need|do you know|i wonder|how do i|how do you|how do we|how can i|how can we|how would i|how would you|how to|what is|what's|whats|what are|what would be|what will be|work out|figure out|find out|find|list|calculate|calc|compute|determine|get|do|the|answer|answer to|solution to|solution of";
 const BEHIND: &str = "please|pls|plz|thanks|thank you|thx|for me|right now|if you can|equals|equal|be|worth it";
 /// Words that say the same.
 const SAME: &[(&str, &str)] = &[
@@ -115,6 +115,17 @@ const SHAPES: &[(&str, &str)] = &[
     ("how old is|was (someone|somebody|a) (person) born * on *", "age on $2 if born $1"),
     ("(what) (is) (the) (probability|chance|odds) (of|to) drawing|getting|draw|get (a|an|one) * (ball|marble|sweet|sock|counter) from|out-of (a|the) (bag|box|urn|jar) (with|of|containing) *", "bag with $2 probability of $1"),
     ("function *", "$1"),
+    ("how many * does|do * have", "number of $1 of $2"),
+    ("how many * (are) (there) in|fit-in (a|an|the) * tank|box|aquarium|pool|container|suitcase|carton", "volume of a box $2 in $1"),
+    ("* to|in|as roman", "$1 in roman numerals"),
+    ("(number) (of) business|working|work days in *", "number of working days in $1"),
+    ("(my) weight on * if|when (i) weigh|have|am *", "weight of $2 on $1"),
+    ("combine|write|put|express|give * as|into|over (a|one) (single|common) fraction|denominator", "Together[$1]"),
+    ("combine *", "Together[$1]"),
+    ("limit from (the) left (side) of *", "limit of $1 from the left"),
+    ("limit from (the) right (side) of *", "limit of $1 from the right"),
+    ("(what) (does) * go|tend to when|as x gets|becomes|grows (very) (very) large|big", "limit of $1 as x goes to infinity"),
+    ("anagram check * *", "is $1 an anagram of $2"),
     ("differentiate * and find (the) *", "$2 of $1"),
     ("* of *", "$2 in the ratio $1"),
 
@@ -127,7 +138,9 @@ fn shaped(t: &str) -> Vec<String> {
         // Only numbers and measures are added up here: 0.6c and 60 db follow laws of their own
         let sum = to.starts_with("sum of") && !crate::words::parts(c[0]).iter().all(|x| number(x) || measured(x));
         let ratio = to.contains("in the ratio") && !c[0].contains(':');
-        (!sum && !ratio && (!time || c[1].contains(':'))).then(|| c.iter().enumerate().fold(to.to_string(), |s, (k, x)| s.replace(&format!("${}", k + 1), x)))
+        // One formula, and not "3 and 4"
+        let formula = !to.starts_with("Together") || c[0].contains('/') && crate::words::math(c[0]).is_some() && !has_word(c[0], &["and"]);
+        (!sum && !ratio && formula && (!time || c[1].contains(':'))).then(|| c.iter().enumerate().fold(to.to_string(), |s, (k, x)| s.replace(&format!("${}", k + 1), x)))
     }).collect()
 }
 /// "a stone in kg", "teaspoons in a tablespoon", "knots to km/h 20".
@@ -193,8 +206,8 @@ fn orders(w: &[String]) -> Vec<String> {
         for _ in 0..n {
             all = all.iter().flat_map(|o| (0..n).filter(|k| !o.contains(k)).map(|k| [&o[..], &[k]].concat()).collect::<Vec<_>>()).collect();
         }
-        // What has no joining word is what the question is about, and "cm to" needs something in front of it
-        out.extend(all.iter().skip(1).filter(|o| p.iter().all(|x| !x.is_empty()) && !p[o[0]].starts_with("to ")).map(|o| o.iter().map(|k| p[*k].as_str()).collect::<Vec<_>>().join(" ")));
+        // What has no joining word is what the question is about, and "to cm" needs something in front of it. "in" at the start would be inches
+        out.extend(all.iter().skip(1).filter(|o| p.iter().all(|x| !x.is_empty()) && !["to ", "in "].iter().any(|w| p[o[0]].starts_with(w))).map(|o| o.iter().map(|k| p[*k].as_str()).collect::<Vec<_>>().join(" ")));
     }
     // The values stand last: "sort from high to low 4, 8, 1", "volume cone 3 7"
     let value = |x: &String| digit(x) || x.ends_with(',') || x.contains(['(', '[', '{', '"', '=']);
@@ -204,6 +217,16 @@ fn orders(w: &[String]) -> Vec<String> {
             out.push([&head[..j], std::slice::from_ref(&tail), &head[j..]].concat().join(" "));
         }
         out.extend([format!("{} of {tail}", head.join(" ")), format!("{tail} {}", head.join(" "))]);
+    }
+    // "mothers day 2027" asks when it is
+    if let [day, year] = &w[w.len().saturating_sub(2)..] {
+        if is(day, &["day", "eve", "sunday", "monday", "friday", "easter", "christmas", "new-year"]) && year.len() == 4 && year.chars().all(|c| c.is_ascii_digit()) {
+            out.push(format!("when is {}", w.join(" ")));
+        }
+    }
+    // "unix timestamp to date 1700000000"
+    if let Some(k) = w.iter().position(|x| is(x, &["to"])).filter(|k| *k > 0 && w.len() == k + 3 && number(&w[k + 2])) {
+        out.push(format!("{} {}", w[..k].join(" "), w[k + 2]));
     }
     // "paris to rome distance", "cone r=5 h=12 surface"
     for n in 1..=2 {
@@ -222,12 +245,44 @@ pub fn turned(t: &str) -> Option<(String, Option<String>)> {
     if t.len() > 300 || t.contains(['\n', '"']) {
         return None;
     }
-    comma(t).or_else(|| grouped(t)).or_else(|| increased(t)).or_else(|| people_unit(t)).or_else(|| given(t)).or_else(|| shaped_first(t))
+    comma(t).or_else(|| powers(t)).or_else(|| grouped(t)).or_else(|| slipped(t)).or_else(|| increased(t)).or_else(|| people_unit(t)).or_else(|| given(t)).or_else(|| shaped_first(t))
+}
+/// "1500 sq ft in m2" and "2 h 50": a unit with its power behind it, and minutes behind hours.
+fn powers(t: &str) -> Option<(String, Option<String>)> {
+    let w: Vec<&str> = t.split(' ').collect();
+    let mut found = false;
+    let v: Vec<String> = w.iter().enumerate().map(|(k, x)| {
+        let (before, next) = (k.checked_sub(1).map_or("", |k| w[k]), w.get(k + 1).copied().unwrap_or(""));
+        let after = |x: &str| number(before) || !x.is_empty() && is(before, &["in", "to", "into", "per", "as"]);
+        if let Some(u) = x.strip_suffix(['2', '3']).filter(|u| is(u, &["mm", "cm", "dm", "m", "km", "in", "ft", "yd", "mi"]) && after(u) && !next.starts_with('=')) {
+            found = true;
+            return format!("{u}^{}", &x[u.len()..]);
+        }
+        let minutes = x.len() == 2 && x.parse::<u8>().is_ok_and(|m| m < 60) && matches!(before, "h" | "hours" | "hour" | "hrs") && k > 1 && number(w[k - 2]);
+        if minutes && (next.is_empty() || is(next, &["to", "+", "-", "plus", "minus", "and", "from", "before", "after"])) {
+            found = true;
+            return format!("{x} min");
+        }
+        x.to_string()
+    }).collect();
+    found.then(|| (v.join(" "), None))
+}
+/// Is it written by the rules? LCD and DIM are something else.
+fn roman(t: &str) -> bool {
+    let mut t = t.trim_start_matches('M');
+    for (one, five, ten) in [('C', 'D', 'M'), ('X', 'L', 'C'), ('I', 'V', 'X')] {
+        let less = [format!("{one}{ten}"), format!("{one}{five}")];
+        t = match less.iter().find_map(|p| t.strip_prefix(p.as_str())) {
+            Some(rest) => rest,
+            None => (0..3).fold(t.strip_prefix(five).unwrap_or(t), |t, _| t.strip_prefix(one).unwrap_or(t)),
+        };
+    }
+    t.is_empty()
 }
 fn shaped_first(t: &str) -> Option<(String, Option<String>)> {
     let bare = fits(t, "(what) (is|are|does) (the) (roman) (number|numeral) * (mean|stand) (for)").into_iter().flatten().next().unwrap_or(t);
     // XIV is a number, and I, V or CD may be anything
-    if bare.len() > 2 && bare.chars().all(|c| "MDCLXVI".contains(c)) {
+    if bare.len() > 2 && roman(bare) {
         return Some((format!("{bare} as a number"), Some(format!("{bare} is read as a Roman numeral"))));
     }
     // Whoever asks what a Roman numeral is in Roman numerals wants to know its value
@@ -279,11 +334,15 @@ fn shaped_first(t: &str) -> Option<(String, Option<String>)> {
 fn comma(t: &str) -> Option<(String, Option<String>)> {
     let w: Vec<&str> = t.split(' ').collect();
     let digits = |t: &str| !t.is_empty() && t.chars().all(|c| c.is_ascii_digit());
+    // 1,5; 2,5 has another sign between the numbers
+    let semicolons = t.contains("; ") && !t.contains(", ") && !t.contains(['(', '[']);
+    // solve 1,5 x = 3
+    let factor = |k: usize| t.contains('=') && w.get(k + 1).is_some_and(|x| x.len() == 1 && x.starts_with(char::is_alphabetic)) && (k == 0 || matches!(w[k - 1], "solve" | "+" | "-"));
     let mut said = None;
     let v: Vec<String> = w.iter().enumerate().map(|(k, x)| {
-        let n = x.trim_end_matches(|c: char| c.is_alphabetic() || matches!(c, '%' | '°'));
+        let n = x.trim_end_matches(';').trim_end_matches(|c: char| c.is_alphabetic() || matches!(c, '%' | '°'));
         let unit = if n.len() < x.len() { x[n.len()..].to_string() } else { w.get(k + 1).unwrap_or(&"").trim_end_matches(',').to_string() };
-        match n.split_once(',').filter(|(a, b)| digits(a) && digits(b) && b.len() != 3 && !n.starts_with("0,0,") && (unit == "%" || unit_word(&unit))) {
+        match n.split_once(',').filter(|(a, b)| digits(a) && digits(b) && b.len() != 3 && (unit == "%" || !unit.is_empty() && unit_word(&unit) || semicolons || factor(k))) {
             Some((a, b)) => {
                 said.get_or_insert(format!("{n} is read as {a}.{b}, with a decimal comma"));
                 format!("{a}.{b}{}", &x[n.len()..])
@@ -300,6 +359,17 @@ fn grouped(t: &str) -> Option<(String, Option<String>)> {
     let fine = |n: &str| n.split(',').enumerate().all(|(k, p)| p.chars().all(|c| c.is_ascii_digit()) && if k == 0 { (1..=3).contains(&p.len()) } else { p.len() == 3 });
     let ok = v.len() > 1 && v.iter().all(|n| if n.contains(',') { fine(n) } else { number(n) }) && v.iter().any(|n| n.contains(','));
     ok.then(|| (format!("{}{}", &t[..from], v.iter().map(|n| n.replace(',', "")).collect::<Vec<_>>().join(", ")), Some("A comma without a space behind it stands between thousands here, so 1,234 is one number".into())))
+}
+/// 1.5, 1,25, 1.05: two numbers, or one with a comma for the point. Nobody can tell, so the page says which it was.
+fn slipped(t: &str) -> Option<(String, Option<String>)> {
+    let short = |w: &str| w.split(',').count() == 2 && w.split(',').all(|p| (1..3).contains(&p.len()) && p.chars().all(|c| c.is_ascii_digit()));
+    let w: Vec<&str> = t.split([' ', '[', '{', '(', ']', '}', ')']).map(|w| w.trim_end_matches(',')).filter(|w| digit(w)).collect();
+    let odd: Vec<&str> = w.iter().copied().filter(|w| short(w)).collect();
+    // (1,2), (3,4) are points
+    let others = t.contains(", ") && !t.contains(['(', '[']) && (odd.len() == w.len() && w.len() > 1 || w.iter().any(|w| w.contains('.') && number(w)));
+    let (a, b) = odd.first()?.split_once(',').filter(|_| others)?;
+    let apart = odd.iter().fold(t.to_string(), |t, w| t.replacen(w, &w.replace(',', ", "), 1));
+    Some((apart, Some(format!("{a},{b} is read as two numbers, {a} and {b}. Write {a}.{b} if you mean one"))))
 }
 /// The unit at the end of "80 kg" or "1.5 m", and nothing for a plain number.
 fn measured(t: &str) -> bool {
@@ -338,7 +408,10 @@ fn people_unit(t: &str) -> Option<(String, Option<String>)> {
     let of = |u: &str| kind(u);
     let (length, time, speed, power) = (of("m")?, of("s")?, of("m/s")?, of("W")?);
     let find = |d| names.iter().copied().find(|w| kind(w) == Some(d));
+    // 5 L / 100 km is an area only on paper
+    let flat = names.iter().all(|w| kind(w) == Some(length));
     let want = match r.kind.as_str() {
+        "area" | "volume" if !flat => return None,
         "area" => format!("{}^2", find(length)?),
         "volume" => format!("{}^3", find(length)?),
         "speed" | "velocity" => match find(length)? { "km" | "kilometers" | "kilometres" => "km/h".into(), "mi" | "mile" | "miles" => "mph".into(), _ => return None },
@@ -419,7 +492,8 @@ fn given(t0: &str) -> Option<(String, Option<String>)> {
 
 /// Other wordings of the question, the nearest first.
 pub fn others(t: &str) -> Vec<String> {
-    if t.len() > 300 || t.contains('\n') {
+    // Whether a coin is fair is no other wording of how likely its flips are
+    if t.len() > 300 || t.contains('\n') || has_word(t, &["fair", "biased", "loaded"]) && has_word(t, &["is", "was"]) {
         return vec![];
     }
     let mut out: Vec<String> = vec![];
@@ -505,11 +579,12 @@ mod tests {
         for (a, b) in [
             ("80 kg + 10%", "80 kg * 1.1"), ("80 kg minus 5%", "80 kg * 0.95"), ("60 km in 45 min", "60 km / 45 min in km/h"), ("2 ft * 3 ft", "2 ft * 3 ft in ft^2"), ("50 mph * 30 min", "50 mph * 30 min in mi"), ("2 kW * 3 h", "2 kW * 3 h in kWh"),
             ("F=ma m=5 a=2", "solve F = (5)*(2) for F"), ("c1v1 = c2v2 c1 = 2 v1 = 50 c2 = 0.5", "solve (2)*(50) = (0.5)*v2 for v2"), ("V = IR, I = 2, R = 5", "solve V = (2)*(5) for V"), ("quadratic formula a=1 b=-5 c=6", "solve (1)x^2 + (-5)x + (6) = 0"),
+            ("sort 1.5, 1,25, 1.05", "sort 1.5, 1, 25, 1.05"), ("mean of 1,5, 2,5", "mean of 1, 5, 2, 5"), ("mean of 1,5; 2,5", "mean of 1.5; 2.5"), ("1500 sq ft in m2", "1500 sq ft in m^2"), ("add 2 h 50 to 9:20", "add 2 h 50 min to 9:20"),
             ("largest number in 1,234, 999, 12", "largest number in 1234, 999, 12"), ("9:15 - 17:45", "9:15 to 17:45"), ("3,5 km in miles", "3.5 km in miles"), ("2,5% of 80", "2.5% of 80"), ("count words: the cat sat", "how many words are in \"the cat sat\""), ("count words in this text: one two", "how many words are in \"one two\""), ("what is IC in roman numerals", "IC as a number"), ("what is MCMXC", "MCMXC as a number"), ("absolute value of 3 + 4i", "modulus of 3 + 4i"), ("min 4, -2, 0", "minimum of 4, -2, 0"), ("0.35 in simplest form", "0.35 as a fraction"),
         ] {
             assert_eq!(turned(a).map(|x| x.0).as_deref(), Some(b), "{a}");
         }
-        for a in ["1,234 m in km", "mean of 1,2 and 3", "2024 in roman numerals", "count to ten", "100 + 10%", "17:15 - 8:45", "mean of 1,2,3", "1, 200, 3", "60 km in miles", "2 ft * 3 ft in m^2", "x = 3", "a = 1, b = 2", "x + y = 10, x - y = 2", "x + y = 10 x - y = 2", "absolute value of -3", "5 kg * 3 m/s^2", "100 m / 9.58 s", "12 ft", "y = m x + b"] {
+        for a in ["LCD", "what is DIM", "IIII", "1,234 m in km", "mean of 1,2 and 3", "2024 in roman numerals", "count to ten", "100 + 10%", "17:15 - 8:45", "mean of 1,2,3", "1, 200, 3", "60 km in miles", "2 ft * 3 ft in m^2", "x = 3", "a = 1, b = 2", "x + y = 10, x - y = 2", "x + y = 10 x - y = 2", "absolute value of -3", "5 kg * 3 m/s^2", "100 m / 9.58 s", "12 ft", "y = m x + b"] {
             assert_eq!(turned(a), None, "{a}");
         }
     }

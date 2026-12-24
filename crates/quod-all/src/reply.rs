@@ -43,7 +43,8 @@ pub fn reply(k: &mut Kernel, src: &str, cx: &Context) -> Result<Told, String> {
     let units = quod_area::unit::arguments(src, &door::is_area, &|w| k.valued(Sym::new(w)) && !quantity(k, w));
     let typed = units.as_deref().unwrap_or(src);
     // Numbers with an error are read here, because an area knows them: everywhere else `2.30 +- 0.05` is a sum
-    let r = match (quod_area::unit::sum::read(typed), names::line(k, typed)) {
+    let dated = today(k, typed, cx);
+    let r = match (dated.as_ref().map(|d| d.0.clone()).or_else(|| quod_area::unit::sum::read(typed)), names::line(k, typed)) {
         (Some(e), _) => bridge::expression(k, &e),
         (_, Some((name, e))) => bridge::expression(k, &name.map_or(e.clone(), |n| Expr::call("Set", vec![Expr::sym(&n), e.clone()]))),
         _ => bridge::reply(k, typed),
@@ -75,7 +76,34 @@ pub fn reply(k: &mut Kernel, src: &str, cx: &Context) -> Result<Told, String> {
     if r.words.is_none() {
         r.words = r.value.as_ref().and_then(measured);
     }
+    r.notes.extend(dated.map(|d| d.1));
     Ok(r.into())
+}
+/// `DateDifference[Today, DateObject[{2027, 1, 1}]]` with the day in the place of its name, as long as the session has no other
+/// meaning for that. The kernel has no clock, and the person asking has one.
+fn today(k: &Kernel, typed: &str, cx: &Context) -> Option<(Expr, String)> {
+    let (names, day) = (["Today", "Tomorrow", "Yesterday", "Now"], |d: i64| { let (y, m, d) = quod_ask::utc_day(d); vec![y as i64, m as i64, d as i64] });
+    if !names.iter().any(|n| typed.contains(n)) {
+        return None;
+    }
+    let e = quod_expr::parse(typed).ok()?;
+    let (y, m, d) = cx.today?;
+    let n = quod_ask::day_number(y, m, d);
+    let moment = |name: &str| Some(Expr::call("DateObject", vec![Expr::ints(match name {
+        "Today" => day(n),
+        "Tomorrow" => day(n + 1),
+        "Yesterday" => day(n - 1),
+        "Now" => { let (t, mut v) = (cx.now?, day(cx.now?.div_euclid(86400))); let t = t.rem_euclid(86400); v.extend([t / 3600, t / 60 % 60, t % 60]); v }
+        _ => return None,
+    })]));
+    let named = |t: &Expr| t.as_sym().filter(|s| !k.knows(*s)).and_then(|s| moment(s.name())).or_else(|| match t.args_of("DateObject")? { [n] => moment(n.as_str()?), _ => None });
+    // Whoever gives the name a value has a meaning of his own for it
+    if matches!(e.head_name(), Some("Set" | "SetDelayed")) && e.args().first().is_some_and(|x| named(x).is_some()) {
+        return None;
+    }
+    let out = e.rebuild_with(&named, &mut |t| t);
+    let days = Expr::call("DateObject", vec![Expr::ints(day(n))]);
+    (out != e).then(|| (out, format!("Today is {}", shared().reader.table.say(&days))))
 }
 /// An integral, sum or limit that the kernel left open goes to the crates that specialise in it, as it does on the page. Not if
 /// the kernel has taken long already: a question gets its answer once.

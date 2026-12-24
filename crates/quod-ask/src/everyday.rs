@@ -416,6 +416,20 @@ fn distance(t: &str) -> Option<(Rat, String)> {
     let c = units::calculate(t)?.ok()?;
     (c.si.1 == "m" && t.starts_with(|c: char| c.is_ascii_digit())).then(|| (c.si.0, t.to_string()))
 }
+/// Up by 10% and then down by 10%: the second percentage is one of the new price.
+fn in_turn(t: &str) -> Reply {
+    let (up, down) = ("rises|rose|increases|increased|grows|grew|up|gains|gained|raised", "falls|fell|drops|dropped|decreases|decreased|down|loses|lost|reduced|cut");
+    let same = format!("(if) (a|the) (price|value|share|stock|number|salary|population) (is|goes|was|went) {up}|{down} (by) *% (and) (then) (it) (is|goes|was|went) {up}|{down} (by) *% (again) (what|find) (is|was) (the) (overall|total|net) (percentage|percent) (change)");
+    let c = fits(t, &same.replace("*%", "*")).into_iter().find(|c| c.len() == 2 && c.iter().all(|p| p.ends_with('%')))?;
+    let p: Vec<Rat> = c.iter().map(|p| crate::numbers::rational(p.trim_end_matches('%'))).collect::<Option<_>>()?;
+    let at = [t.find(c[0])?, t.rfind(c[1])?];
+    let sign = |k: usize| t[if k == 0 { 0 } else { at[0] + c[0].len() }..at[k]].split(' ').any(|w| down.split('|').any(|d| d == w));
+    let by = |k: usize| if sign(k) { &n(1) - &(&p[k] / &n(100)) } else { &n(1) + &(&p[k] / &n(100)) };
+    let v = &(&by(0) * &by(1) - n(1)) * &n(100);
+    let said = |k: usize| format!("{} by {}", if sign(k) { "down" } else { "up" }, c[k]);
+    let line = if v.is_zero() { "no change".into() } else { format!("{}{}%", if v.is_neg() { "" } else { "+" }, crate::numbers::plain(&v)) };
+    Some(Ok(exact(format!("{}, then {}", said(0), said(1)), "Overall change", line, &(&v / &n(100)), PLAIN).as_usual("The second percentage is one of what the first change left")))
+}
 fn racing(t: &str) -> Reply {
     if let Some(r) = try_fit(t, &["(how|what) (far|long|is) (is) (the) (length|distance) (of) (a|the) half-marathon|marathon (length|distance) (in|race) (race|in) (km|miles|mi|kilometers|kilometres|metres|meters|m)", "half-marathon|marathon distance|length (in) (km|miles|mi|kilometers|kilometres|metres|meters|m)", "how many km|miles|kilometers|kilometres|metres|meters (is|are) (in|there) (in) (a|the) half-marathon|marathon"], |_| {
         let half = has_word(t, &["half"]);
@@ -451,7 +465,11 @@ fn racing(t: &str) -> Reply {
         let speeds = [("km/h", speed("3.6", "km/h")), ("mph", { let v = &(&d / &s) * &(n(3600) / &mile); format!("{}{} mph", if all_digits(&v, 6) { "" } else { "≈ " }, short(&quod_expr::Expr::rat(v), 6)) }), ("m/s", speed("1", "m/s"))];
         let wants_mile = has_word(t, &["mile", "miles"]);
         let by_pace = has_word(t, &["pace"]);
-        let unit = t.trim_end_matches('?').rsplit(' ').next()?.replace("kph", "km/h");
+        // Whoever counts in miles thinks in mph
+        let mut unit = t.trim_end_matches('?').rsplit(' ').next()?.replace("kph", "km/h");
+        if !speeds.iter().any(|s| s.0 == unit) && ["mi", "mile", "miles"].iter().any(|m| dt.ends_with(&format!(" {m}"))) {
+            unit = "mph".into();
+        }
         let (title, line) = if by_pace { ("Pace", if wants_mile { pace(&mile, "mile") } else { pace(&n(1000), "km") }) } else { ("Average speed", speeds.iter().find(|s| s.0 == unit).unwrap_or(&speeds[0]).1.clone()) };
         let mut rows = vec![Row::new("Pace per km", pace(&n(1000), "km"), Grade::EXACT), Row::new("Pace per mile", pace(&mile, "mile"), Grade::EXACT)];
         rows.extend(speeds.iter().map(|s| Row::new(format!("Speed in {}", s.0), s.1.clone(), Grade::EXACT)));
@@ -807,7 +825,7 @@ pub fn read(t: &str) -> Reply {
     if !t.contains(|c: char| c.is_ascii_digit()) && !has_word(t, &["marathon", "cup"]) {
         return None;
     }
-    estimate(t).or_else(|| by_the_hour(t)).or_else(|| letter_words(t)).or_else(|| money_sum(t)).or_else(|| change(t)).or_else(|| cheaper(t)).or_else(|| offer(t)).or_else(|| exchange(t)).or_else(|| profit(t)).or_else(|| yearly(t)).or_else(|| in_ratio(t)).or_else(|| needed(t)).or_else(|| games(t)).or_else(|| kitchen(t)).or_else(|| cups(t)).or_else(|| oven(t)).or_else(|| roast(t)).or_else(|| racing(t)).or_else(|| map_scale(t)).or_else(|| think(t)).or_else(|| shopping(t)).or_else(|| by_price(t))
+    estimate(t).or_else(|| in_turn(t)).or_else(|| by_the_hour(t)).or_else(|| letter_words(t)).or_else(|| money_sum(t)).or_else(|| change(t)).or_else(|| cheaper(t)).or_else(|| offer(t)).or_else(|| exchange(t)).or_else(|| profit(t)).or_else(|| yearly(t)).or_else(|| in_ratio(t)).or_else(|| needed(t)).or_else(|| games(t)).or_else(|| kitchen(t)).or_else(|| cups(t)).or_else(|| oven(t)).or_else(|| roast(t)).or_else(|| racing(t)).or_else(|| map_scale(t)).or_else(|| think(t)).or_else(|| shopping(t)).or_else(|| by_price(t))
 }
 
 #[cfg(test)]
@@ -831,6 +849,8 @@ mod tests {
             ("which is better value 500 g for £2 or 1.2 kg for £4.50", "1.2 kg for £4.50"),
             ("3 for 2 on shampoo at 4.50 each how much for 6", "18.00"),
             ("buy one get one free on soap at £2 each how much for 5", "£6.00"),
+            ("a price rises 10% then falls 10%, what is the overall change", "-1%"), ("up 20% then up 10%", "+32%"), ("reduced by 20% and then increased by 25%", "no change"),
+            ("150 miles in 2 hours 30 minutes, what is my average speed", "60 mph"),
             ("i bought a bike for 120 and sold it for 150 what is my percentage profit", "25% (30.00)"),
             ("a car loses 15% of its value every year. it cost 12000. value after 3 years", "7369.50"),
             ("split 45 sweets in the ratio 2:3:4", "10, 15, 20"),

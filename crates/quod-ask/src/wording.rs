@@ -381,6 +381,9 @@ fn ranged(t: &str, brain: &mut dyn Brain) -> Reply {
     let q = undecimal(&q);
     let v = q.variables();
     let [x] = &v[..] else { return None };
+    // Between 0 and 360 the 30 in sin(x + 30) is 30 degrees as well
+    let turned = |t: &Expr| t.args_of("Plus").filter(|a| open.2 && a.iter().any(|p| p.contains(x)) && !t.contains(&pi())).map(|a| Expr::call("Plus", a.iter().map(|p| if p.as_rat().is_some() { from_degrees(p) } else { p.clone() }).collect()));
+    let q = q.rebuild_with(&|t| matches!(t.head_name(), Some("Sin" | "Cos" | "Tan" | "Sec" | "Csc" | "Cot")).then(|| Expr::call(t.head_name().unwrap_or(""), vec![turned(&t.args()[0]).unwrap_or(t.args()[0].clone())])), &mut |t| t);
     let trig = q.any(&mut |t| matches!(t.head_name(), Some("Sin" | "Cos" | "Tan" | "Sec" | "Csc" | "Cot")));
     let (l, h, deg) = open;
     if deg && !trig {
@@ -711,6 +714,10 @@ pub fn read(t: &str, brain: &mut dyn Brain) -> Reply {
 /// The name of a statistic without any numbers, which must not be read as a formula
 pub fn empty(t: &str) -> Option<String> {
     let lo = t.to_lowercase();
+    // The i in "how do i" is a person, and not the root of -1
+    if !fits(&lo, "how|what|where|when|why|can|may (do|can|should|would|does|am) i|you|we (do|find|calculate) (that|this|it)").is_empty() {
+        return Some("The question ends before it says what is wanted. Ask for example: how do i solve 3x = 12".into());
+    }
     let c = try_fit(&lo, &["(what) (is) (the) (a) mean|average|median|mode|sum|variance|range|standard-deviation (of) (the) (numbers|data)"], |_| Some(lo.split(' ').find(|w| ["mean", "average", "median", "mode", "sum", "variance", "range", "standard"].contains(&w.trim_end_matches('?')))?.trim_end_matches('?').to_string()))?;
     Some(format!("There are no numbers in this question. Add them, for example: {} of 2, 4, 9", if c == "standard" { "standard deviation" } else { &c }))
 }
@@ -735,8 +742,17 @@ pub fn decline(t: &str) -> Option<String> {
     if !fits(&lo, "(what) (is) (the) biggest|largest|highest|greatest (possible) number (there) (is) (in) (the) (world)").is_empty() {
         return Some("There is no largest number: adding 1 always gives a larger one".into());
     }
-    if has_word(&lo, &["paracetamol", "ibuprofen", "aspirin", "tablets", "pills", "medicine", "dose", "dosage", "overdose", "headache"]) {
+    if has_word(&lo, &["paracetamol", "ibuprofen", "aspirin", "tablets", "pills", "medicine", "dose", "dosage", "overdose", "headache", "antibiotic", "antibiotics", "painkiller", "painkillers", "symptoms"]) {
         return Some("Quod gives no medical advice. Follow the leaflet in the packet, or ask a pharmacist or a doctor".into());
+    }
+    if has_word(&lo, &["drive", "driving"]) && has_word(&lo, &["beer", "beers", "wine", "drinks", "alcohol", "pints", "drinking", "drunk"]) {
+        return Some("Nobody can work out whether somebody may drive after drinking. The answer that is safe is no".into());
+    }
+    if !fits(&lo, "(what) (is) (the) (letter) grade (is) (for) *").is_empty() && lo.contains(['%', '/']) {
+        return Some("Which grade that is depends on the school, the exam board and the country".into());
+    }
+    if let Some(c) = fits(&lo, "(what) (is) (the) area (of) (a|the) triangle (with) (two) sides *").first().filter(|c| !has_word(c[0], &["angle", "height", "right", "base"]) && c[0].split([' ', ',']).filter(|w| w.starts_with(|c: char| c.is_ascii_digit())).count() == 2) {
+        return Some(format!("Two sides, {}, belong to many triangles. Give the third side, or the angle between the two", c[0]));
     }
     if let Some(m) = OPEN.iter().find(|o| has(o.0) && (!digits || o.0.contains("beaver") || o.0.contains("zeta"))) {
         return Some(m.1.into());

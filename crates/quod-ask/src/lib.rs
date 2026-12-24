@@ -48,8 +48,8 @@ pub use brain::Brain;
 pub use graph::card as graph;
 pub use page::*;
 pub use plainly::{others, turned};
-pub use suggest::EXAMPLES;
-pub use words::respell;
+pub use suggest::{close, EXAMPLES};
+pub use words::{known, nearest, respell};
 
 use cards::Task;
 use std::collections::VecDeque;
@@ -89,6 +89,12 @@ pub fn utc_day(days: i64) -> (i32, u8, u8) {
     let mp = (5 * doy + 2) / 153;
     let (d, m) = (doy - (153 * mp + 2) / 5 + 1, if mp < 10 { mp + 3 } else { mp - 9 });
     ((yoe + era * 400 + (m <= 2) as i64) as i32, m as u8, d as u8)
+}
+/// The way back: days since 1970.
+pub fn day_number(y: i32, m: u8, d: u8) -> i64 {
+    let (y, m, d) = (y as i64 - (m <= 2) as i64, m as i64, d as i64);
+    let (era, yoe) = (y.div_euclid(400), y.rem_euclid(400));
+    era * 146_097 + yoe * 365 + yoe / 4 - yoe / 100 + (153 * ((m + 9) % 12) + 2) / 5 + d - 1 - 719_468
 }
 /// A formula in school notation.
 pub fn formula(text: &str) -> Option<quod_expr::Expr> {

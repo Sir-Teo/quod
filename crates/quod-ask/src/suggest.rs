@@ -1,6 +1,6 @@
 //! When nothing could answer: what was not understood, and questions close to it that do work.
 use crate::page::{Link, Problem};
-use crate::words::{fits, known, meant, tidy};
+use crate::words::{known, meant, tidy};
 use crate::{read, Brain, Context};
 
 /// Questions that work, one for each thing these readers can do. A test asks every one of them.
@@ -46,17 +46,41 @@ fn stranger(t: &str) -> Option<String> {
         w.chars().count() > 2 && !small.contains(lo.as_str()) && !known(&lo) && !known(lo.trim_end_matches('s')) && meant(w).is_none() && !EXAMPLES.iter().any(|e| word_list(e).contains(&lo)) && quod_engine::eval::builtin_info(w).is_none() && !matches!(lo.as_str(), "sin" | "cos" | "tan" | "log" | "exp" | "sqrt" | "abs" | "max" | "min" | "gcd" | "lcm" | "det" | "mod")
     }).map(str::to_string)
 }
-/// Examples by how many words they share with the text; the order of the list settles ties.
-fn nearest(t: &str) -> Vec<&'static str> {
-    let small: std::collections::HashSet<&str> = SMALL.split_whitespace().collect();
-    let mine: Vec<String> = word_list(t).into_iter().map(|w| meant(&w).map_or(w.clone(), str::to_string)).filter(|w| w.len() > 1 && !small.contains(w.as_str())).collect();
-    let stem = |w: &str| w.trim_end_matches('s').to_string();
-    let mut v: Vec<(usize, usize, &'static str)> = EXAMPLES.iter().enumerate().map(|(k, e)| {
-        let theirs = word_list(e);
-        (mine.iter().filter(|w| theirs.iter().any(|x| stem(x) == stem(w))).count(), k, *e)
-    }).filter(|x| x.0 > 0).collect();
-    v.sort_by_key(|x| (std::cmp::Reverse(x.0), x.1));
-    v.into_iter().map(|x| x.2).collect()
+/// Letters and units that stand in a question without saying what it is about.
+fn subject(w: &str) -> Option<String> {
+    let w = w.to_lowercase();
+    (w.chars().count() > 2 && !small(&w) && !matches!(w.as_str(), "sin" | "cos" | "tan" | "calculate" | "calculator" | "calculation" | "number" | "numbers" | "value" | "formula" | "convert" | "question")).then(|| w.strip_suffix('s').filter(|w| w.len() > 3).unwrap_or(&w).to_string())
+}
+/// The questions of a list that speak of the same thing as the text, the closest first. A word counts more, the fewer of
+/// them have it; one that none of them has counts against all. Where less than half of what the text is about is there, a
+/// question would only be beside the point, and nothing is offered.
+pub fn close<'a>(text: &str, list: impl Iterator<Item = &'a str>) -> Vec<&'a str> {
+    // "population of Atlantis" is about populations more than about Atlantis
+    let head = text.to_lowercase().match_indices(" of ").map(|m| m.0).next().unwrap_or(text.len());
+    let mut mine: Vec<(String, f64)> = vec![];
+    for (t, share) in [(text.get(..head).unwrap_or(text), 1.0), (text.get(head..).unwrap_or(""), 0.6)] {
+        word_list(t).iter().filter_map(|w| subject(w)).for_each(|w| if !mine.iter().any(|m| m.0 == w) { mine.push((w, share)) });
+    }
+    if mine.is_empty() || mine.len() > 60 {
+        return vec![];
+    }
+    let numbers = |t: &str| t.contains(|c: char| c.is_ascii_digit());
+    let mut often = vec![0usize; mine.len()];
+    let (mut all, mut found) = (0, vec![]);
+    for q in list {
+        all += 1;
+        let theirs = word_list(q);
+        let hit: Vec<usize> = (0..mine.len()).filter(|k| theirs.iter().any(|t| t.starts_with(&mine[*k].0) && t.len() <= mine[*k].0.len() + 2)).collect();
+        hit.iter().for_each(|k| often[*k] += 1);
+        if !hit.is_empty() {
+            found.push((hit, theirs.len(), q));
+        }
+    }
+    let weight = |k: &usize| ((all + 1) as f64 / (often[*k] as f64 + 0.5)).ln().clamp(0.1, 4.0) * mine[*k].1;
+    let whole: f64 = (0..mine.len()).map(|k| weight(&k)).sum();
+    let mut v: Vec<(f64, &str)> = found.into_iter().map(|(hit, n, q)| (hit.iter().map(weight).sum::<f64>() / whole, n, q)).filter(|x| x.0 > 0.501).map(|(w, n, q)| (w - 0.01 * n as f64 + if numbers(q) && numbers(text) { 0.1 } else { 0.0 }, q)).collect();
+    v.sort_by(|a, b| b.0.total_cmp(&a.0));
+    v.into_iter().fold(vec![], |mut v, x| { if !v.contains(&x.1) { v.push(x.1) } v })
 }
 pub fn problem(text: &str, why: String, cx: &Context, brain: &mut dyn Brain) -> Problem {
     let (t, _) = tidy(text);
@@ -93,17 +117,21 @@ pub fn problem(text: &str, why: String, cx: &Context, brain: &mut dyn Brain) -> 
             v.pop();
         }
         let cut = v.join(" ");
-        if (v.len() > 1 || cut.len() > 3 && cut.chars().all(char::is_alphabetic)) && fits(&cut, "(what|is|are|the|of|a|an) (is|are|the|of|a|an) (the|of|a|an) (of|a)").is_empty() && read::works(&cut, cx, brain) {
+        // Without the word that says what is asked for, the rest is another question
+        let asked = t.split(' ').map(|x| x.trim_matches(|c: char| !c.is_alphanumeric())).find(|x| x.chars().count() > 2 && !small(x)).is_some_and(|x| x.eq_ignore_ascii_case(&w));
+        if !asked && v.len() > 1 && read::works(&cut, cx, brain) {
             near.push(Link::new(cut.clone(), cut));
         }
     }
-    let defaults = ["solve x^2 - 5x + 6 = 0", "derivative of x^2 at 3", "population of France"];
-    for q in nearest(&t).into_iter().take(6).chain(defaults) {
-        if near.len() == 3 {
-            break;
-        }
-        if !near.iter().any(|l| l.query == q) && read::works(q, cx, brain) {
-            near.push(Link::new(q, q));
+    // Nothing in the tables of Quod helps with the news
+    if outside.is_none() {
+        for q in close(&t, EXAMPLES.iter().copied()).into_iter().take(6) {
+            if near.len() == 3 {
+                break;
+            }
+            if !near.iter().any(|l| l.query == q) && read::works(q, cx, brain) {
+                near.push(Link::new(q, q));
+            }
         }
     }
     Problem { message, word, nearest: near }

@@ -1,4 +1,5 @@
 //! The one place where areas and the kernel meet: every signature of a name stands behind one function of the kernel.
+use crate::index::{Call, Part};
 use crate::table::{put, Bad, Chosen, Does, Form, Table};
 use crate::{claims, solve, World};
 use quod_area::{self as area, fold, unit, Host, No};
@@ -155,7 +156,7 @@ impl Body for Choice {
         true
     }
     fn binds(&self, args: &[Expr]) -> Vec<Expr> {
-        let forms = self.table.by_name[self.name].iter().map(|k| &self.table.forms[*k]);
+        let forms = self.table.named(self.name).map(|k| self.table.at(k));
         forms.filter_map(|f| bound(f, args.get(f.prefix.len()..)?)).flat_map(|x| [away(&x), x]).collect()
     }
     fn call(&self, cx: &mut Cx, args: &[Expr]) -> R {
@@ -197,7 +198,7 @@ impl Body for Choice {
                     Said::Found(Found::Again(v)) => Said::Found(Found::Again(back(v))),
                     r => r,
                 };
-                let Some(tamper) = self.tamper.as_ref().filter(|w| std::ptr::eq(&t.forms[w.form], f)) else { return Ok(r) };
+                let Some(tamper) = self.tamper.as_ref().filter(|w| std::ptr::eq(t.at(w.form), f)) else { return Ok(r) };
                 let v = match r {
                     Said::Out(Out::Done(v)) => v,
                     Said::Out(Out::Eval(v)) | Said::Found(Found::Weak(v, _) | Found::Proved(v, _)) => cx.value(&v)?,
@@ -395,56 +396,39 @@ fn blank(t: &Table, name: &str, k: usize) -> Result<String, String> {
         r => Err(format!("{} cannot be an argument of a function that the kernel has already", r.name)),
     }
 }
-/// The function table for the kernel. For a name that the kernel has already, `Plus` or `Length`, the definitions are kept
-/// with the values: `Quantity /: Plus[a_Quantity, b_Quantity] := PlusOf[a, b]`. Whoever adds numbers pays nothing for it.
-pub fn registry(table: &Arc<Table>, world: Arc<dyn World>, tamper: Option<Arc<Tamper>>) -> Result<Arc<Registry>, Bad> {
-    let base = |text: String| Bad { area: "basics", text };
+/// What the kernel has to know of every name, for the index. For a name that the kernel has already, `Plus` or `Length`, the
+/// definitions are kept with the values: `Quantity /: Plus[a_Quantity, b_Quantity] := PlusOf[a, b]`. Whoever adds numbers pays
+/// nothing for it.
+pub(crate) fn calls(table: &Table) -> Result<(Vec<(String, Call)>, String), Bad> {
     let own = Registry::known(quod_bridge::PACKAGES);
-    let mut heads = vec![Function::new("Quantity", "Quantity[v, unit] is a measured or defined amount").attrs(attr::FORM), Function::new("Entity", "Entity[table, name] is a row of a table of facts").body(Box::leak(Box::new(Key(table.clone())))).attrs(attr::FORM)];
+    let entries: Vec<_> = table.areas.iter().flat_map(|a| a.entries).collect();
+    let entry = |e: &'static area::Entry| entries.iter().position(|x| std::ptr::eq(*x, e)).unwrap_or(0);
     // A kind whose values are calls of its name, with no function of that name to make them
-    heads.extend(table.kinds.iter().filter(|k| k.def.is.is_none() && k.facts.is_none() && !matches!(k.name, "Quantity" | "Entity") && !own.contains_key(k.name) && !table.by_name.contains_key(k.name)).map(|k| Function::new(k.name, k.entry.usage).attrs(attr::FORM)));
-    let (mut new, mut kept) = (heads, String::new());
-    let mut names: Vec<_> = table.by_name.iter().collect();
-    names.sort();
+    let heads = table.kinds.iter().filter(|k| k.def.is.is_none() && k.facts.is_none() && !matches!(k.name, "Quantity" | "Entity") && !own.contains_key(k.name) && !table.has(k.name));
+    let mut new: Vec<_> = heads.map(|k| (k.name.to_string(), Call { name: None, entry: entry(k.entry), args: (0, 0), revision: 1, attrs: attr::FORM, searches: false, binding: false })).collect();
+    let mut kept = String::new();
     // All of one area at once, for the person who has thirty of them
     let known = |k: &&Form| matches!(k.does, Does::Known) && !own.contains_key(k.name);
-    if let Some(area) = table.forms.iter().find(known).map(|f| f.area) {
-        let v: Vec<&str> = table.forms.iter().filter(known).filter(|f| f.area == area).map(|f| f.name).collect();
+    if let Some(area) = table.forms().find(known).map(|f| f.area) {
+        let v: Vec<&str> = table.forms().filter(known).filter(|f| f.area == area).map(|f| f.name).collect();
         return Err(Bad { area, text: format!("{}: the kernel has no function of this name. Write planned until it has", v.join(", ")) });
     }
-    for (name, v) in names {
+    for (number, name) in table.names().enumerate() {
         let old = own.contains_key(name);
         // What is planned and has come into the kernel in the meantime is computed there; an option needs no function
         let idle = |f: &Form| matches!(f.does, Does::Known | Does::System(_)) || matches!(f.does, Does::Planned) && (old || f.constant);
-        let forms = || v.iter().map(|k| &table.forms[*k]).filter(|f| !idle(f));
+        let forms = || table.named(name).map(|k| table.at(k)).filter(|f| !idle(f));
         let Some(first) = forms().next() else { continue };
         let n = |f: &Form| (f.prefix.len() + f.params.iter().filter(|p| p.default.is_none()).count(), f.prefix.len() + f.params.len());
-        let (lo, hi) = forms().map(n).fold((usize::MAX, 0), |a, b| (a.0.min(b.0), a.1.max(b.1)));
+        let args = forms().map(n).fold((usize::MAX, 0), |a, b| (a.0.min(b.0), a.1.max(b.1)));
         let binding = forms().any(|f| !f.entry.binds.is_empty());
-        let choice = Choice { name, table: table.clone(), world: world.clone(), tamper: tamper.clone(), searches: forms().any(|f| matches!(f.does, Does::Search(..))), binding };
         let constant = first.constant;
-        let shown: &'static str = if old || constant { String::leak(format!("{name}Of")) } else { name };
-        let mut f = Function::new(shown, first.entry.usage).args(lo, hi).revision(forms().map(|f| f.entry.revision).max().unwrap_or(1)).body(Box::leak(Box::new(choice)));
+        let shown = if old || constant { format!("{name}Of") } else { name.to_string() };
         // A call that could not be computed is an unknown value, not a thing with parts: `Length[PrimeFactors[n]]` is not 1.
         // The calls of a kind's own name are values.
-        if table.kind(name).map_or(true, |k| table.kinds[k].def.is.is_some() || table.is_table(k)) {
-            f = f.attrs(attr::STANDS);
-        } else {
-            f = f.attrs(attr::FORM);
-        }
-        let held = |k: usize| forms().any(|f| f.params.get(k).is_some_and(|p| table.kinds[p.kind].name == "Held"));
-        match (binding || held(0), binding || (1..hi).any(held)) {
-            (true, true) => f = f.attrs(attr::HOLD_ALL),
-            (true, false) => f = f.attrs(attr::HOLD_FIRST),
-            (false, true) => f = f.attrs(attr::HOLD_REST),
-            _ => {}
-        }
-        if let Some(m) = first.entry.maths {
-            f = f.derivative(m.slope).domain(m.domain);
-            if let Some(n) = m.number {
-                f = f.numeric(n);
-            }
-        }
+        let value = table.kind(name).is_ok_and(|k| table.kinds[k].def.is.is_none() && !table.is_table(k));
+        let held = |k: usize| binding || forms().any(|f| f.params.get(k).is_some_and(|p| table.kinds[p.kind].name == "Held"));
+        let hold = match (held(0), binding || (1..args.1).any(held)) { (true, true) => attr::HOLD_ALL, (true, false) => attr::HOLD_FIRST, (false, true) => attr::HOLD_REST, _ => 0 };
         if constant {
             kept += &format!("{name} := {shown}[];\n");
         } else if old {
@@ -462,10 +446,32 @@ pub fn registry(table: &Arc<Table>, world: Arc<dyn World>, tamper: Option<Arc<Ta
                 kept += &format!("{with}{name}[{}] := {shown}[{}];\n", v.join(", "), names.join(", "));
             }
         }
+        let call = Call { name: Some(number), entry: entry(first.entry), args, revision: forms().map(|f| f.entry.revision).max().unwrap_or(1), attrs: hold | if value { attr::FORM } else { attr::STANDS }, searches: forms().any(|f| matches!(f.does, Does::Search(..))), binding };
+        new.push((shown, call));
+    }
+    Ok((new, kept))
+}
+/// The function table for the kernel. No entry is taken apart for it.
+pub fn registry(table: &Arc<Table>, world: Arc<dyn World>, tamper: Option<Arc<Tamper>>) -> Result<Arc<Registry>, Bad> {
+    let mut new = vec![Function::new("Quantity", "Quantity[v, unit] is a measured or defined amount").attrs(attr::FORM), Function::new("Entity", "Entity[table, name] is a row of a table of facts").body(Box::leak(Box::new(Key(table.clone())))).attrs(attr::FORM)];
+    let (names, shown) = (table.index.texts(Part::Names), table.index.texts(Part::Shown));
+    for (k, c) in table.index.calls().enumerate() {
+        let e = table.entry(c.entry).1;
+        let mut f = Function::new(shown.get(k), e.usage).attrs(c.attrs);
+        if let Some(n) = c.name {
+            let choice = Choice { name: names.get(n), table: table.clone(), world: world.clone(), tamper: tamper.clone(), searches: c.searches, binding: c.binding };
+            f = f.args(c.args.0, c.args.1).revision(c.revision).body(Box::leak(Box::new(choice)));
+            if let Some(m) = e.maths {
+                f = f.derivative(m.slope).domain(m.domain);
+                if let Some(n) = m.number {
+                    f = f.numeric(n);
+                }
+            }
+        }
         new.push(f);
     }
     new.push(Function::new("SolveFor", "SolveFor[\"Circle\", \"area\", {\"radius\" -> 5}] is what follows from the formulas behind a name; without the second argument, everything").args(2, 3).attrs(attr::STANDS).body(Box::leak(Box::new(Turned(table.clone(), tamper.clone())))));
-    quod_bridge::registry(&[Package { name: "areas", version: "0", functions: Vec::leak(new), prelude: String::leak(kept) }]).map_err(base)
+    quod_bridge::registry(&[Package { name: "areas", version: "0", functions: Vec::leak(new), prelude: table.index.text(Part::Prelude) }]).map_err(|text| Bad { area: "basics", text })
 }
 /// `SolveFor["KineticEnergy", "v", {"m" -> Quantity[2, "kg"], "KineticEnergy" -> Quantity[9, "J"]}]`
 struct Turned(Arc<Table>, Option<Arc<Tamper>>);
@@ -500,7 +506,7 @@ impl Body for Turned {
             Some(_) => v[0].1.clone(),
             None => Expr::list(v.into_iter().map(|(k, v)| Expr::call("Rule", vec![Expr::str(&*l.letters[k].key), v])).collect()),
         };
-        out(Out::Done(match self.1.as_ref().filter(|w| std::ptr::eq(&t.forms[w.form], f)) { Some(w) => (w.how)(a, &v), None => v }))
+        out(Out::Done(match self.1.as_ref().filter(|w| std::ptr::eq(t.at(w.form), f)) { Some(w) => (w.how)(a, &v), None => v }))
     }
 }
 /// `Entity["City", "sao paulo"]` is `Entity["City", "São Paulo"]`: one thing has one form. A table or key that this program

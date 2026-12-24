@@ -34,8 +34,8 @@ fn nothing_is_defined_twice() {
     let s = quod_all::system();
     let t = &s.reader.table;
     let mut bad = vec![];
-    for v in t.by_name.values() {
-        let f: Vec<_> = v.iter().map(|k| &t.forms[*k]).collect();
+    for n in t.names() {
+        let f: Vec<_> = t.named(n).map(|k| t.at(k)).collect();
         for (k, a) in f.iter().enumerate() {
             for b in f[k + 1..].iter().filter(|b| b.area != a.area && b.prefix == a.prefix && b.params.len() == a.params.len()) {
                 let any = |k: usize| t.kinds[k].name == "Any";

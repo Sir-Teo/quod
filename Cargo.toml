@@ -33,6 +33,7 @@ quod-data = { path = "crates/quod-data" }
 quod-area = { path = "crates/quod-area" }
 quod-host = { path = "crates/quod-host" }
 quod-all = { path = "crates/quod-all" }
+quod-areas = { path = "crates/quod-areas" }
 
 [profile.release]
 opt-level = 3
@@ -63,6 +64,11 @@ opt-level = 3
 
 [profile.dev]
 opt-level = 1
+
+# The areas are asked for their index while quod-all is built. The same settings, so that they are built once
+[profile.dev.build-override]
+opt-level = 1
+codegen-units = 256
 
 # Tests spend most of their time in the arithmetic. These three are small and seldom change
 [profile.dev.package.quod-num]

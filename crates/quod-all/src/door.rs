@@ -100,14 +100,15 @@ pub fn small(s: &System, text: &str, n: &Small, cx: &Context, brain: &mut dyn Br
 /// The functions of the areas that answer, for a list of suggestions: name, how it is called, what it does.
 pub fn functions(s: &System) -> Vec<[String; 3]> {
     let call = |f: &quod_host::table::Form| format!("{}[{}]", f.name, f.params.iter().filter(|p| !p.option).map(|p| p.name).collect::<Vec<_>>().join(", "));
-    let mut v: Vec<[String; 3]> = s.reader.table.forms.iter().filter(|f| f.off.is_empty() && !matches!(f.does, Does::Planned) && !f.constant && f.prefix.is_empty() && !f.params.is_empty() && is_area(f.name)).map(|f| [f.name.into(), call(f), f.usage.clone()]).collect();
+    let mut v: Vec<[String; 3]> = s.reader.table.forms().filter(|f| f.off.is_empty() && !matches!(f.does, Does::Planned) && !f.constant && f.prefix.is_empty() && !f.params.is_empty() && is_area(f.name)).map(|f| [f.name.into(), call(f), f.usage.clone()]).collect();
     v.sort();
     v.dedup_by(|a, b| a[0] == b[0]);
     v
 }
 /// Does a function of this name belong to an area?
 pub fn is_area(name: &str) -> bool {
-    crate::AREAS.iter().any(|a| a.entries.iter().any(|e| e.signature().split('[').next() == Some(name)))
+    let t = &crate::shared().reader.table;
+    t.named(name).map(|k| t.at(k)).any(|f| f.entry.signature().split('[').next() == Some(name) && crate::AREAS.iter().any(|a| a.name == f.area))
 }
 /// A column that was pasted from a table, `sort` or `sort these:` with one thing on each line below it, as one line.
 /// A quoted text that goes over several lines is no column.
@@ -169,11 +170,11 @@ fn first(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Asked,
                 page.reading.corrected = words;
                 (Asked::done(page), By::Areas)
             }
-            None if named || long || old.page.problem.is_none() => (nearby(s, text, old), By::Before),
-            None => reworded(s, text, &ask, cx, brain).unwrap_or_else(|| (nearby(s, text, old), By::Before)),
+            None if named || long || old.page.problem.is_none() => (nearby(s, text, old, cx, brain), By::Before),
+            None => reworded(s, text, &ask, cx, brain).or_else(|| respelt(s, text, cx, brain)).unwrap_or_else(|| (nearby(s, text, old, cx, brain), By::Before)),
         };
     };
-    let leads = p.answers.first().map_or(["", ""], |a| [owner(s, &a.reading), a.reading.form.map_or("", |k| s.reader.table.forms[k].name)]);
+    let leads = p.answers.first().map_or(["", ""], |a| [owner(s, &a.reading), a.reading.form.map_or("", |k| s.reader.table.at(k).name)]);
     // Nobody else knows numbers with an error: "2.30 +- 0.05" was a sum there
     let errors = p.answers.iter().any(|a| a.reading.expr.any(&mut |t| t.head_name() == Some("Around")));
     let code = p.answers.iter().any(|a| a.reading.lang == quod_host::read::CODE);
@@ -225,17 +226,60 @@ fn proved(mut mine: Page, area: &str, old: impl FnOnce() -> Page) -> Page {
     }
     mine
 }
-/// Questions that the areas answer, first among those shown with a refusal, if they share two words with the text.
-fn nearby(s: &System, text: &str, mut old: Asked) -> Asked {
-    let words = |t: &str| t.to_lowercase().split(|c: char| !c.is_alphabetic()).filter(|w| w.len() > 3 && *w != "with").map(String::from).collect::<std::collections::HashSet<_>>();
-    if let Some(p) = &mut old.page.problem {
-        if let Some(m) = s.reader.waiting(text).or_else(|| s.reader.lacking(text)) {
-            p.message = m;
-        }
-        let own = words(text);
-        let near = s.reader.declined(text).1.into_iter().filter(|q| words(q).intersection(&own).count() > 1).map(|q| Link::new(q, q));
-        p.nearest = near.chain(std::mem::take(&mut p.nearest)).fold(vec![], |mut v: Vec<Link>, l| { if v.len() < 3 && !v.iter().any(|o| o.query == l.query) { v.push(l) } v });
+/// The words that nobody knows, each with those that it may be a slip of: words of a phrase or a formula, and names of things
+/// in the tables. Whether a name was meant nobody can say, as "Mars" and "Marx" are both one.
+fn slips(s: &System, text: &str) -> Vec<(String, Vec<String>, bool)> {
+    let odd = |w: &&str| w.chars().count() > 3 && w.chars().all(|c| c.is_ascii_alphabetic()) && !quod_ask::known(w) && !s.reader.knows(&w.to_lowercase()) && !s.reader.knows(w);
+    text.split(|c: char| !c.is_alphanumeric()).filter(odd).map(|w| {
+        let words: Vec<String> = quod_ask::nearest(w, s.reader.vocabulary()).into_iter().map(String::from).collect();
+        let names = quod_ask::nearest(w, s.reader.table.kinds.iter().filter_map(|k| k.facts.as_ref()).filter(|f| !f.is_packed()).flat_map(|f| f.rows().names.keys()).map(String::as_str));
+        let sure = names.is_empty() && words.len() == 1;
+        (w.to_string(), names.into_iter().map(String::from).chain(words).collect(), sure)
+    }).collect()
+}
+/// The question with its misspelt words put right, where there is no doubt about them. The page names them.
+fn respelt(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> Option<(Asked, By)> {
+    let slips = if text.len() > 400 { vec![] } else { slips(s, text) };
+    if slips.is_empty() || slips.iter().any(|x| !x.2) {
+        return None;
     }
+    let words: Vec<(String, String)> = slips.into_iter().filter_map(|(w, v, _)| Some((w, v.into_iter().next()?))).collect();
+    let t = words.iter().fold(text.to_string(), |t, (w, v)| t.replace(w, v));
+    let (mut a, by) = first(s, &t, cx, brain);
+    if a.page.answer.is_none() {
+        return None;
+    }
+    a.page.query = text.trim().into();
+    a.page.reading.corrected.extend(words);
+    Some((a, by))
+}
+/// Questions about the same thing that have an answer.
+fn close(s: &System, text: &str) -> Vec<Link> {
+    quod_ask::close(text, s.reader.examples().chain(quod_ask::EXAMPLES.iter().copied())).into_iter().take(3).map(|q| Link::new(q, q)).collect()
+}
+/// Under a refusal: what is missing if that is known, what a misspelt name may have been, and questions about the same thing
+/// that have an answer. Nothing is better than something beside the point.
+fn nearby(s: &System, text: &str, mut old: Asked, cx: &Context, brain: &mut dyn Brain) -> Asked {
+    let Some(p) = &mut old.page.problem else { return old };
+    if let Some(m) = s.reader.waiting(text).or_else(|| s.reader.lacking(text)) {
+        p.message = m;
+    }
+    let mut near: Vec<Link> = vec![];
+    if let [(w, v, _)] = &slips(s, text)[..] {
+        let meant: Vec<&String> = v.iter().take(4).filter(|v| first(s, &text.replace(w.as_str(), v), cx, brain).0.page.answer.is_some()).collect();
+        if !meant.is_empty() {
+            let v: Vec<&str> = meant.iter().map(|m| m.as_str()).collect();
+            p.message = format!("The word \"{w}\" is not known here. Did you mean {}?", v.join(" or "));
+            near.extend(meant.iter().map(|m| text.replace(w.as_str(), m)).map(|t| Link::new(t.clone(), t)));
+        }
+    }
+    let own = std::mem::take(&mut p.nearest);
+    // The question without the word that was not understood comes first; the others are weighed together with those of the areas
+    let (cut, known): (Vec<Link>, Vec<Link>) = own.into_iter().partition(|l| !quod_ask::EXAMPLES.contains(&l.query.as_str()));
+    let news = known.is_empty() && p.message.starts_with("Quod ");
+    near.extend(cut);
+    near.extend(if news { vec![] } else { close(s, text) });
+    p.nearest = near.into_iter().fold(vec![], |mut v: Vec<Link>, l| { if v.len() < 3 && !v.iter().any(|o| o.query == l.query) { v.push(l) } v });
     old
 }
 /// How the text would be read, for showing it while somebody types.
@@ -276,7 +320,7 @@ pub fn pull(s: &System, own: &Kernel, source: &str, k: usize, to: [f64; 2]) -> R
 }
 fn owner(s: &System, r: &quod_host::read::Reading) -> &'static str {
     let t = &s.reader.table;
-    r.form.map_or(t.kinds[r.gives].area, |k| t.forms[k].area)
+    r.form.map_or(t.kinds[r.gives].area, |k| t.at(k).area)
 }
 fn area(s: &System, r: &quod_host::read::Reading) -> &'static str {
     let name = owner(s, r);
@@ -301,14 +345,14 @@ fn working(s: &System, laws: Option<&quod_host::solve::Laws>, v: &[quod_kernel::
     let mut out = vec![];
     for x in v {
         // KineticEnergy == m v^2/2 has a program name on the left, which is a word of the question
-        let named = x.from.args_of("Equal").and_then(|v| Some((v[0].as_sym()?, &v[1]))).and_then(|(n, v)| Some((n, t.by_name.get(n.name())?.first().map(|k| t.forms[*k].entry.ask.first().and_then(|a| a.split('|').next()))??, v)));
+        let named = x.from.args_of("Equal").and_then(|v| Some((v[0].as_sym()?, &v[1]))).and_then(|(n, v)| Some((n, t.form(n.name()).map(|f| f.entry.ask.first().and_then(|a| a.split('|').next()))??, v)));
         if let (Some((n, word, v)), "solve-for") = (&named, x.rule) {
             let math = match x.to.args_of("Equal") { Some([a, b]) => format!("{} = {}", if a.is_sym(n.name()) { word.to_string() } else { a.to_string() }, t.say(b)).into(), _ => Piece::from(&x.to) };
             out.push(Step { say: format!("Use the formula for {word}, ⟦{}⟧", shown(s, v)), from: None, math: Some(math), checked: false, steps: working(s, laws, &x.inner) });
             continue;
         }
         let letter = x.to.args_of("Equal").and_then(|v| v[0].as_sym()).and_then(|n| laws.map(|l| (l, l.find(n.name())))).and_then(|(l, k)| Some(&l.letters[k?])).filter(|l| l.key != l.name);
-        let (say, from) = if x.rule == "solve-for" { (letter.map_or("Use".into(), |l| format!("For the {}, use", l.key)) + &format!(" ⟦{}⟧", shown(s, &x.from)), None) } else if let Some(r) = t.rules.get(x.rule) { (capital(r.usage), Some(Piece::from(&x.from))) } else { continue };
+        let (say, from) = if x.rule == "solve-for" { (letter.map_or("Use".into(), |l| format!("For the {}, use", l.key)) + &format!(" ⟦{}⟧", shown(s, &x.from)), None) } else if let Some(r) = t.rule(x.rule) { (capital(r.usage), Some(Piece::from(&x.from))) } else { continue };
         out.push(Step { say, from, math: Some(match x.to.args_of("Equal").filter(|_| x.rule == "solve-for") { Some([a, b]) if b.any(&mut |t| t.head_name() == Some("Quantity")) => format!("{a} = {}", t.say(b)).into(), _ => Piece::from(&x.to) }), checked: false, steps: working(s, laws, &x.inner) });
     }
     out
@@ -418,8 +462,8 @@ fn show(s: &System, p: &page::Page) -> Page {
         Ok(v) => v,
         Err(e) => {
             // For something that is planned these are no help: they are of the same kind
-            let near = if e.kind == Kind::Unsupported { vec![] } else { s.reader.declined(&p.query).1 };
-            out.problem = Some(Problem { message: e.text.clone(), word: None, nearest: near.into_iter().map(|n| Link::new(n, n)).collect() });
+            let near = if e.kind == Kind::Unsupported { vec![] } else { close(s, &p.query) };
+            out.problem = Some(Problem { message: e.text.clone(), word: None, nearest: near });
             return out;
         }
     };

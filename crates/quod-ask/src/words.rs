@@ -439,6 +439,26 @@ pub fn meant(w: &str) -> Option<&'static str> {
     }
     best.filter(|b| b.2).map(|b| b.1)
 }
+/// The words of a list that are one slip away, or two if the word is long: those that are as near as the nearest.
+pub fn nearest<'a>(w: &str, list: impl Iterator<Item = &'a str>) -> Vec<&'a str> {
+    let lo: Vec<char> = w.to_lowercase().chars().collect();
+    let most = match lo.len() { 0..=3 => return vec![], 4..=7 => 1, _ => 2 };
+    let (mut best, mut out) = (most, vec![]);
+    for k in list {
+        let c: Vec<char> = k.chars().collect();
+        if c.len() < 3 || c.len().abs_diff(lo.len()) > best || c[0] != lo[0] && c[..2] != [lo[1], lo[0]] {
+            continue;
+        }
+        let d = slips(&lo, &c);
+        if d < best {
+            (best, out) = (d, vec![]);
+        }
+        if d == best && !out.contains(&k) {
+            out.push(k);
+        }
+    }
+    out
+}
 /// The text with every misspelt word replaced, and the replacements. None if nothing was misspelt.
 pub fn respell(t: &str) -> Option<(String, Vec<(String, String)>)> {
     let mut fixed = vec![];

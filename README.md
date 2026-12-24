@@ -116,7 +116,7 @@ cargo build --release -p quod-cli && python3 tests/oracle/compare.py 1 50
 | `quod-engine` | older calculus, solvers and checks behind the bridge; plain-English input |
 | `quod-ask` | [questions in everyday words](docs/ASK.md), answered with a page; joins the crates below |
 | `quod-area`, `areas/*` | [subjects](docs/AREAS.md) such as figures, graphs or planets: one folder and one list of entries each |
-| `quod-host`, `quod-all` | join the areas to the kernel, read questions, build pages, check every entry |
+| `quod-areas`, `quod-host`, `quod-all` | list the areas, join them to the kernel, read questions, build pages, check every entry |
 | `quod-data` | tables of facts: format, sources, a tool that makes and packs them |
 | `quod-cli` | the `quod` command |
 | `quod-wasm` | the engine as a WebAssembly module |

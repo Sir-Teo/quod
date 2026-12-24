@@ -11,7 +11,8 @@ This page is for people who write or read an area. What comes when is in the [pl
 | `quod-area` | the contract: entries, kinds, units, pictures, sentences. An area sees this, `quod-expr`, `quod-num` and `quod-code`, and nothing else |
 | `areas/*` | the subjects. None knows another, or the kernel, or the page |
 | `quod-host` | joins areas to the kernel: reads questions, chooses the form, builds the page, solves formulas, checks entries |
-| `quod-all` | the list of areas, one line each in its `Cargo.toml`, and the files that settle questions between areas |
+| `quod-areas` | the list of areas, one line each in its `Cargo.toml` |
+| `quod-all` | all of them as one program, with an index made while it is built, and the files that settle questions between areas |
 | `quod-data` | tables of facts: their format, and a tool that makes, checks and packs them |
 | `quod-split` | cuts the engine for the browser into a core, which everyday questions need, and the rest, which the page fetches afterwards. No area has to do anything for it |
 
@@ -60,7 +61,7 @@ quod-expr.workspace = true   # as soon as there is Rust code: Expr
 quod-num.workspace = true    # whole numbers and fractions of any size: Int, Rat
 ```
 
-`quod-code` may stand there too, and nothing else. A new area also needs its line in `crates/quod-all/Cargo.toml`, `area-body = { path = "../../areas/body" }`. That is all: the list of areas is made from these lines. For a wave they are added once, before the authors start.
+`quod-code` may stand there too, and nothing else. A new area also needs its line in `crates/quod-areas/Cargo.toml`, `area-body = { path = "../../areas/body" }`. That is all: the list of areas is made from these lines. For a wave they are added once, before the authors start.
 
 **Signatures** are written `Name[a: Kind, b: Kind = default, Option -> Kind = default] -> Kind`. Use the name the Wolfram Language has where the thing exists there. A constant has no brackets: `$MachineEpsilon -> Number`. The result has to be of the kind that is promised; the checks look.
 
@@ -154,6 +155,8 @@ Make the table with a recipe (`areas/planets/src/planets.recipe` is an example) 
 12. If the contract lacks something, change the contract, once, for everybody. Do not build a way around it.
 
 ## What an area costs
+
+Next to nothing at the start, however many there are. While `quod-all` is built, its `build.rs` asks the areas for everything that has to be known about all of them at once: which names there are, which words occur in which wording, which entry belongs to which kind. The program carries that index (`quod_host::index`) as bytes and looks things up in it. `cargo run --profile quick -p quod-all --example scale -- start` measures the start with none, ours, and up to 200 more areas.
 
 Signatures, wordings, conditions and laws are text, and are parsed when a question comes to them. In release builds a mistake in one would show only then, so test builds and `quod-all gate` parse them all. Do not rely on a user to find it.
 

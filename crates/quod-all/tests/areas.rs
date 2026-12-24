@@ -55,7 +55,7 @@ fn no_folder_is_forgotten() {
     let mut known: Vec<_> = quod_all::AREAS.iter().map(|a| a.name.to_string()).collect();
     there.sort();
     known.sort();
-    assert_eq!(there, known, "add the line area-<name> to crates/quod-all/Cargo.toml");
+    assert_eq!(there, known, "add the line area-<name> to crates/quod-areas/Cargo.toml");
 }
 
 /// A new area may add a meaning to a question of another one. Then this fails, the difference is looked at, and
@@ -387,7 +387,7 @@ fn chance_suppositions_rules_and_models() {
     let v: Vec<&str> = two.trim_matches(['{', '}']).split(", ").collect();
     assert!(v[0] != v[1] && two == show(&s, "{OwnDice[], OwnDice[]}"), "two throws differ, and a second session has the same two: {two}");
     let asked = s.ask("own spread of 3");
-    let page = &asked.answers.first().unwrap_or_else(|| panic!("{:?} {:?} {:?}", asked.unknown, asked.near, asked.misfit)).line.record;
+    let page = &asked.answers.first().unwrap_or_else(|| panic!("{:?} {:?}", asked.unknown, asked.misfit)).line.record;
     assert_eq!(page.conditions().iter().map(|c| c.pred.to_string()).collect::<Vec<_>>(), ["Supposed[\"independent\", 3]"]);
     assert_eq!((page.steps()[0].rule, page.steps()[0].inner[0].rule), ("OwnRule", "OwnInner"));
     let f = gate::check(&s, "own").faults;
@@ -426,7 +426,7 @@ fn no_person_has_read_the_graphs() {
     // Nine entries carry the mark of a program. The grade and the sentence on the page must not make a person of it.
     let s = quod_all::system();
     let t = s.reader.table.clone();
-    assert!(t.forms.iter().filter(|f| f.area == "graphs").all(|f| !f.reviewed));
+    assert!(t.of_area("graphs").map(|k| t.at(k)).all(|f| !f.reviewed));
     let mut k = s.kernel();
     assert_eq!(k.input("GraphDiameter[Graph[{{1,2}}]]").unwrap().grade(), Grade::Checked);
     let page = quod_all::door::open(&s, "average degree of 1-2, 2-3", &quod_ask::Context::default(), &mut k).0.finish(&mut k);
@@ -450,5 +450,5 @@ fn what_can_hurt_waits_for_a_reader_from_the_field() {
 }
 #[allow(dead_code)]
 mod review {
-    include!("../review.rs");
+    include!("../../quod-areas/review.rs");
 }

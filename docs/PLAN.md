@@ -65,15 +65,17 @@ Counted from three maps: the names of functions weighted by how often public Mat
 | 10 | 97 % | 91 % | 91 % |
 | 11 | 97 % | 91 % | 94 % |
 
-The table is a forecast that counts a subject as soon as its area is there. Asked and counted after wave 1, it is less:
+The table is a forecast that counts a subject as soon as its area is there. What people get today is counted by asking: `cargo run -p quod-all -- everyday` puts the 1,271 questions of `tests/ask/everyday.tsv` to the page and compares the answers with truths that were worked out elsewhere. The questions are our own words, short notes and whole sentences, each subject with as many as fits how often it is asked. Those whose area is still to come count as well.
 
-| | Before wave 1 | After |
-|---|---|---|
-| Names of functions that compute, by use | 55 % | 56 % |
-| Names that are known at all | 57 % | 57 % |
-| 673 short questions about the 272 topics that get an answer, by how often asked | 24 % | 27 % |
+| | Asked | Right | Refused | Not understood | Wrong |
+|---|---|---|---|---|---|
+| The twelve areas that are there, before the reader was widened | 677 | 563 (83 %) | 33 | 73 | 8 |
+| The same, after | 677 | 610 (90 %) | 23 | 43 | 1 |
+| Areas to come, before | 594 | 227 (38 %) | 61 | 302 | 4 |
+| The same, after | 594 | 232 (39 %) | 56 | 304 | 2 |
+| All, after | 1,271 | 842 (66 %) | 79 | 347 | 3 |
 
-Names move little because wave 1 worked mostly on questions in words, and because the names that weigh most (`ImageSize`, `PlotRange`, `Import`, `Grid`, `Style`) belong to wave 2. The questions are notes of a few words, such as `limit from the left`; full questions fare better. The third column has not been counted again.
+`quod-all everyday NAME` shows the questions of one area that have no right answer, and `quod-all everyday each` every question. Whoever builds an area begins there. The rules of the reader were written with this list in sight, so it says how much of the everyday is covered, and nothing about questions that nobody thought of.
 
 Of the 466 features 58 are refused on purpose, and 77 wait without a wave.
 
@@ -95,7 +97,7 @@ Of the 466 features 58 are refused on purpose, and 77 wait without a wave.
 
 ## A wave, from beginning to end
 
-1. One person makes the crates of the wave: folder, line in `crates/quod-all/Cargo.toml`, all names as `planned` with usage and wordings. After that no author touches a shared file.
+1. One person makes the crates of the wave: folder, line in `crates/quod-areas/Cargo.toml`, all names as `planned` with usage and wordings. After that no author touches a shared file.
 2. Each author fills one folder ([how](AREAS.md)).
 3. Whoever joins them runs `quod-all lock` and looks at every question of another area that is read differently.
 4. A second person reads each entry and signs it; where a mistake can hurt somebody, one from the field, and until then the entry is off. 50 questions per area that the author has not seen are asked, and the misses are sorted into not understood, refused and wrong. A wrong one stops the wave.

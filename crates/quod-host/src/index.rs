@@ -1,0 +1,326 @@
+//! What the areas have, worked out when the program is built and looked up when somebody asks.
+//!
+//! There will be a hundred areas, and a question needs two or three of their entries. So a start reads nothing of them: the
+//! names, the words of all phrases and what the kernel has to know of each function stand here in order, as bytes in the
+//! program, and an entry is taken apart when a question comes to it. Areas that are put together while the program runs, as
+//! tests do, get the same bytes from the same function at that moment: see [`make`].
+use crate::read;
+use crate::table::{Bad, Does, Table};
+use crate::{link, Nowhere};
+use quod_area::{Area, Body, BASICS, FORMS, MEASURES};
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
+/// The parts of the index, each a row of numbers of four bytes or a text. `NamesAt` says where each of the `Names` begins, and
+/// so on: nobody asks for these by themselves.
+#[allow(dead_code)]
+#[derive(Clone, Copy)]
+pub(crate) enum Part {
+    /// The entries that are kinds or tables, and those that are rules.
+    Kinds,
+    Rules,
+    /// Entries that a person has read as they are now.
+    Read,
+    /// The number of the first form of every entry, and at the end how many forms there are.
+    First,
+    /// The names of the rows of all tables that are not packed, as `hash`, and which table has them, in the order of the hash.
+    Things,
+    /// The names of all forms, and the forms of each.
+    Names,
+    NamesAt,
+    Named,
+    NamedAt,
+    /// Forms that wait for a reader from the field.
+    Off,
+    /// What the kernel has to know, see `Call`.
+    Calls,
+    Shown,
+    ShownAt,
+    Prelude,
+    /// The words of all phrases, how often each occurs in all wordings, and the phrases that have it.
+    Words,
+    WordsAt,
+    Seen,
+    Asks,
+    AsksAt,
+    /// The phrases: see `Ask`. And how many wordings they have.
+    Phrases,
+    Wordings,
+    /// For each phrase the words that stand in every wording.
+    Always,
+    AlwaysAt,
+    /// The formulas, the first words of what they are called, and the formulas behind each.
+    Laws,
+    Labels,
+    LabelsAt,
+    Labelled,
+    LabelledAt,
+    /// Every word that a formula or a letter of one has.
+    Spoken,
+    SpokenAt,
+}
+const PARTS: usize = Part::SpokenAt as usize + 1;
+/// Only to know that nothing has a name: whoever finds it looks at the table itself.
+pub(crate) fn hash(t: &str) -> usize {
+    t.bytes().fold(0x811c_9dc5u32, |h, b| (h ^ b as u32).wrapping_mul(0x0100_0193)) as usize
+}
+/// How the kernel calls the forms of one name.
+pub(crate) struct Call {
+    /// Its place among the names. A kind that no function makes has none.
+    pub name: Option<usize>,
+    /// The entry with the usage and the numeric form.
+    pub entry: usize,
+    pub args: (usize, usize),
+    pub revision: u32,
+    pub attrs: u32,
+    pub searches: bool,
+    pub binding: bool,
+}
+/// The wordings of a phrase, without having written them out.
+pub(crate) struct Ask {
+    pub form: usize,
+    /// Its place among the phrases of the form.
+    pub k: usize,
+    /// The number of its first wording.
+    pub number: u32,
+    /// How often its rarest word occurs that stands in every wording.
+    pub least: u32,
+}
+#[derive(Clone, Copy)]
+pub struct Index([&'static [u8]; PARTS]);
+/// A row of numbers.
+#[derive(Clone, Copy)]
+pub(crate) struct Row(&'static [u8]);
+impl Row {
+    pub fn len(self) -> usize {
+        self.0.len() / 4
+    }
+    pub fn at(self, k: usize) -> usize {
+        self.0.get(4 * k..4 * k + 4).map_or(0, |b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]) as usize)
+    }
+    pub fn iter(self) -> impl Iterator<Item = usize> + Clone {
+        self.0.chunks_exact(4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]) as usize)
+    }
+    fn cut(self, from: usize, to: usize) -> Row {
+        Row(self.0.get(4 * from..4 * to).unwrap_or(&[]))
+    }
+    /// The last one that is not above `x`, in a row that rises.
+    pub fn below(self, x: usize) -> usize {
+        let (mut lo, mut hi) = (0, self.len());
+        while hi - lo > 1 {
+            let m = (lo + hi) / 2;
+            if self.at(m) <= x { lo = m } else { hi = m }
+        }
+        lo
+    }
+}
+/// Texts in the order of the alphabet, one behind the other, and where each begins.
+#[derive(Clone, Copy)]
+pub(crate) struct Texts(&'static [u8], Row);
+impl Texts {
+    pub fn len(self) -> usize {
+        self.1.len().saturating_sub(1)
+    }
+    pub fn get(self, k: usize) -> &'static str {
+        std::str::from_utf8(self.bytes(k)).unwrap_or("")
+    }
+    fn bytes(self, k: usize) -> &'static [u8] {
+        self.0.get(self.1.at(k)..self.1.at(k + 1)).unwrap_or(&[])
+    }
+    pub fn find(self, t: &str) -> Option<usize> {
+        let (mut lo, mut hi) = (0, self.len());
+        while lo < hi {
+            let m = (lo + hi) / 2;
+            match self.bytes(m).cmp(t.as_bytes()) {
+                std::cmp::Ordering::Equal => return Some(m),
+                std::cmp::Ordering::Less => lo = m + 1,
+                std::cmp::Ordering::Greater => hi = m,
+            }
+        }
+        None
+    }
+    pub fn iter(self) -> impl Iterator<Item = &'static str> {
+        (0..self.len()).map(move |k| self.get(k))
+    }
+}
+impl Index {
+    /// The bytes that [`make`] gave.
+    pub fn new(b: &'static [u8]) -> Option<Index> {
+        let head = Row(b).cut(0, PARTS + 1);
+        let mut parts: [&'static [u8]; PARTS] = [&[]; PARTS];
+        for (k, p) in parts.iter_mut().enumerate() {
+            *p = b.get(head.at(k)..head.at(k + 1))?;
+        }
+        (head.len() == PARTS + 1 && head.at(PARTS) == b.len()).then_some(Index(parts))
+    }
+    pub(crate) fn row(&self, p: Part) -> Row {
+        Row(self.0[p as usize])
+    }
+    pub(crate) fn text(&self, p: Part) -> &'static str {
+        std::str::from_utf8(self.0[p as usize]).unwrap_or("")
+    }
+    /// A part with texts and the one behind it, which says where they begin.
+    pub(crate) fn texts(&self, p: Part) -> Texts {
+        Texts(self.0[p as usize], Row(self.0[p as usize + 1]))
+    }
+    /// Of a part with lists and the one behind it, the list with the number `k`.
+    pub(crate) fn list(&self, p: Part, k: usize) -> Row {
+        let at = Row(self.0[p as usize + 1]);
+        self.row(p).cut(at.at(k), at.at(k + 1))
+    }
+    pub(crate) fn calls(&self) -> impl Iterator<Item = Call> {
+        let r = self.row(Part::Calls);
+        (0..r.len() / 7).map(move |k| {
+            let x = |j: usize| r.at(7 * k + j);
+            Call { name: x(0).checked_sub(1), entry: x(1), args: (x(2), x(3)), revision: x(4) as u32, attrs: x(5) as u32, searches: x(6) & 1 > 0, binding: x(6) & 2 > 0 }
+        })
+    }
+    pub(crate) fn ask(&self, k: usize) -> Ask {
+        let r = self.row(Part::Phrases);
+        Ask { form: r.at(4 * k), k: r.at(4 * k + 1), number: r.at(4 * k + 2) as u32, least: r.at(4 * k + 3) as u32 }
+    }
+    /// The tables in which a row may have this name, without those that are packed.
+    pub(crate) fn tables(&self, name: &str) -> impl Iterator<Item = usize> {
+        let (r, h) = (self.row(Part::Things), hash(name));
+        let (mut lo, mut hi) = (0, r.len() / 2);
+        while lo < hi {
+            let m = (lo + hi) / 2;
+            if r.at(2 * m) < h { lo = m + 1 } else { hi = m }
+        }
+        (lo..r.len() / 2).take_while(move |k| r.at(2 * k) == h).map(move |k| r.at(2 * k + 1))
+    }
+    pub(crate) fn asks(&self) -> usize {
+        self.row(Part::Phrases).len() / 4
+    }
+}
+/// An index while it is made.
+struct Making(Vec<Vec<u8>>);
+impl Making {
+    fn row(&mut self, p: Part, v: impl IntoIterator<Item = usize>) {
+        self.0[p as usize] = v.into_iter().flat_map(|n| u32::try_from(n).unwrap_or(u32::MAX).to_le_bytes()).collect();
+    }
+    fn texts<'a>(&mut self, p: Part, v: impl IntoIterator<Item = &'a str>) {
+        let (mut all, mut at) = (String::new(), vec![0]);
+        for t in v {
+            all += t;
+            at.push(all.len());
+        }
+        self.0[p as usize] = all.into_bytes();
+        self.0[p as usize + 1] = at.into_iter().flat_map(|n| (n as u32).to_le_bytes()).collect();
+    }
+    fn lists<'a>(&mut self, p: Part, v: impl IntoIterator<Item = &'a Vec<usize>>) {
+        let (mut all, mut at) = (vec![], vec![0]);
+        for l in v {
+            all.extend(l);
+            at.push(all.len());
+        }
+        self.row(p, all);
+        self.0[p as usize + 1] = at.into_iter().flat_map(|n| (n as u32).to_le_bytes()).collect();
+    }
+    fn bytes(&self) -> Vec<u8> {
+        let mut at = 4 * (PARTS + 1);
+        let mut out: Vec<u8> = vec![];
+        for p in self.0.iter().map(Vec::len).chain([0]) {
+            out.extend((at as u32).to_le_bytes());
+            at += p;
+        }
+        out.extend(self.0.iter().flatten());
+        out
+    }
+    /// As far as it has come. It stays in memory as long as the program runs; a program makes few of them.
+    fn so_far(&self) -> Index {
+        Index::new(Vec::leak(self.bytes())).expect("the parts are there")
+    }
+}
+/// The areas of a program with those that everyone has.
+pub(crate) fn all(areas: &[&'static Area]) -> Vec<&'static Area> {
+    [&BASICS, &MEASURES, &FORMS].into_iter().chain(areas.iter().copied()).collect()
+}
+/// Takes every entry of the areas apart once and writes down what a start and a question have to know. `reviewed`: which
+/// person has read which entry as it is now, `area <tab> signature <tab> reader`.
+///
+/// What is wrong in an area is found here: two areas with one name, a kind that is not there. Builds with checks read all
+/// phrases, formulas and rows as well.
+pub fn make(areas: &[&'static Area], reviewed: &str) -> Result<Vec<u8>, Bad> {
+    let mut m = Making(vec![vec![]; PARTS]);
+    let list = all(areas);
+    let entries: Vec<_> = list.iter().flat_map(|a| a.entries.iter().map(move |e| (*a, e))).collect();
+    let those = |f: &dyn Fn(&Body) -> bool| entries.iter().enumerate().filter(|x| f(&x.1 .1.body)).map(|x| x.0).collect::<Vec<_>>();
+    m.row(Part::Kinds, those(&|b| matches!(b, Body::Kind(_) | Body::Facts(_) | Body::Packed(_))));
+    m.row(Part::Rules, those(&|b| matches!(b, Body::Rule(..))));
+    let read: std::collections::HashSet<(&str, &str)> = reviewed.lines().filter_map(|l| { let mut f = l.split('\t'); Some((f.next()?, f.next()?)).filter(|_| f.next().is_some_and(|who| !who.is_empty())) }).collect();
+    m.row(Part::Read, entries.iter().enumerate().filter(|(_, (a, e))| read.contains(&(a.name, e.sig))).map(|x| x.0));
+    // The kinds are there from here on
+    let t = Table::with(areas, m.so_far())?;
+    let (mut first, mut names) = (vec![0], BTreeMap::<&str, Vec<usize>>::new());
+    for (a, e) in &entries {
+        let v = t.forms_of(a, e).map_err(|m| Bad { area: a.name, text: format!("{}: {m}", e.sig) })?;
+        let from = first[first.len() - 1];
+        v.iter().enumerate().for_each(|(k, f)| names.entry(f.name).or_default().push(from + k));
+        first.push(from + v.len());
+    }
+    m.row(Part::First, first);
+    m.texts(Part::Names, names.keys().copied());
+    m.lists(Part::Named, names.values());
+    let t = Arc::new(Table::with(areas, m.so_far())?);
+    if cfg!(debug_assertions) {
+        t.check()?;
+    }
+    t.languages()?;
+    let mut things: Vec<_> = t.kinds.iter().enumerate().filter_map(|(k, r)| Some((k, r.facts.as_ref().filter(|f| !f.is_packed())?))).flat_map(|(k, f)| f.rows().names.keys().map(move |n| (hash(n), k))).collect();
+    things.sort();
+    things.dedup();
+    m.row(Part::Things, things.into_iter().flat_map(|(h, k)| [h, k]));
+    m.row(Part::Off, t.forms().enumerate().filter(|(_, f)| !f.off.is_empty()).map(|x| x.0));
+    let (calls, prelude) = link::calls(&t)?;
+    m.row(Part::Calls, calls.iter().flat_map(|(_, c)| [c.name.map_or(0, |n| n + 1), c.entry, c.args.0, c.args.1, c.revision as usize, c.attrs as usize, c.searches as usize | (c.binding as usize) << 1]));
+    m.texts(Part::Shown, calls.iter().map(|c| c.0.as_str()));
+    m.0[Part::Prelude as usize] = prelude.into_bytes();
+    words(&t, &mut m);
+    let t = Arc::new(Table::with(areas, m.so_far())?);
+    // Would the kernel take them?
+    link::registry(&t, Arc::new(Nowhere), None)?;
+    if cfg!(debug_assertions) {
+        read::Reader::new(t, "")?.check()?;
+    }
+    Ok(m.bytes())
+}
+/// The words of all phrases and formulas.
+fn words(t: &Table, m: &mut Making) {
+    let mut seen: BTreeMap<String, (u32, Vec<usize>)> = BTreeMap::new();
+    let (mut phrases, mut number) = (vec![], 0);
+    let (mut laws, mut labels, mut spoken) = (vec![], BTreeMap::<String, Vec<usize>>::new(), std::collections::BTreeSet::new());
+    for (k, f) in t.forms().enumerate() {
+        if let Does::Relation(_) | Does::System(_) = &f.does {
+            for w in read::called(f) {
+                labels.entry(w[0].clone()).or_default().push(laws.len());
+                spoken.extend(w);
+            }
+            spoken.extend(read::labels(f).into_iter().flat_map(|l| l.0));
+            laws.push(k);
+        }
+        for (j, g) in read::glances(f) {
+            for (w, times) in &g.words {
+                let s = seen.entry(w.clone()).or_default();
+                s.0 += times;
+                if s.1.last() != Some(&phrases.len()) {
+                    s.1.push(phrases.len());
+                }
+            }
+            phrases.push((k, j, number, g.always));
+            number += g.wordings;
+        }
+    }
+    m.row(Part::Phrases, phrases.iter().flat_map(|(form, k, number, always)| [*form, *k, *number as usize, always.iter().map(|w| seen[w].0).min().unwrap_or(u32::MAX) as usize]));
+    m.row(Part::Wordings, [number as usize]);
+    let place: std::collections::HashMap<&str, usize> = seen.keys().enumerate().map(|(k, w)| (w.as_str(), k)).collect();
+    let always: Vec<Vec<usize>> = phrases.iter().map(|p| p.3.iter().map(|w| place[w.as_str()]).collect()).collect();
+    m.lists(Part::Always, &always);
+    m.texts(Part::Words, seen.keys().map(String::as_str));
+    m.row(Part::Seen, seen.values().map(|s| s.0 as usize));
+    m.lists(Part::Asks, seen.values().map(|s| &s.1));
+    m.row(Part::Laws, laws);
+    m.texts(Part::Labels, labels.keys().map(String::as_str));
+    m.lists(Part::Labelled, labels.values());
+    m.texts(Part::Spoken, spoken.iter().map(String::as_str));
+}
