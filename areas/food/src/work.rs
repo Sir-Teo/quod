@@ -342,7 +342,7 @@ fn ranked(cx: &mut Cx, a: &[Expr], up: bool) -> R {
     v.sort_by(|a, b| if up { b.1.total_cmp(&a.1) } else { a.1.total_cmp(&b.1) });
     let gaps = all.len() - v.len();
     cx.note(Say::raw(format!("For 100 g of each; {} {} compared{}", v.len(), GROUPS[g].0.split(',').next().unwrap_or("foods"), if gaps == 0 { String::new() } else { format!(", {gaps} have no figure") })));
-    if g == 0 { cx.note("Dried foods, powders, spices, oils and drinks are left out; name a group to see them") }
+    if g == 0 { cx.note("Most foods that are sold dry, powders, spices, oils and drinks are left out; name a group to see them") }
     let none = v.iter().filter(|x| x.1 == 0.0).count();
     if !up && none > 10 { cx.note(Say::raw(format!("{none} of them have none at all"))) }
     v.truncate(10);

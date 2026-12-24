@@ -145,7 +145,7 @@ pub fn members(g: usize) -> impl Iterator<Item = &'static Food> {
     let (_, cats, with, without) = GROUPS[g];
     let has = |f: &Food, w: &str| { let d = f.usda.to_ascii_lowercase(); w.split('|').any(|p| !p.is_empty() && d.contains(p)) };
     let mut seen = std::collections::HashSet::new();
-    foods().iter().filter(move |f| cats.contains(&f.group) && (with.is_empty() || has(f, with)) && !has(f, without) && seen.insert(f.id))
+    foods().iter().filter(move |f| cats.contains(&f.group) && (with.is_empty() || has(f, with)) && !has(f, without) && !(g == 0 && f.names.split(',').any(|n| n.starts_with("dry ") || n.starts_with("dried "))) && seen.insert(f.id))
 }
 
 #[cfg(test)]

@@ -33,3 +33,4 @@ i have 85% and the final is worth 20% what do i need to get 90%	FinalNeeded[85, 
 what do i need on the final to get 80 if i have 76 and the final is worth 40%	FinalNeeded[76, 80, 40]	
 what grade do i need to get an average of 2 after 2, 3, 3	NextMarkNeeded["2, 3, 3", 2, 1]	
 i have 80, 90, 70 what score do i need for an average of 85	NextMarkNeeded["80, 90, 70", 85, 1]	
+what do i need on my next test to average 85 with 80, 82, 88	NextMarkNeeded["80, 82, 88", 85, 1]	
