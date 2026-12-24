@@ -41,11 +41,11 @@ pub fn unit_of(e: &Expr) -> &str {
 }
 /// Is this one measured in feet, inches or yards?
 pub fn imperial(e: &Expr) -> bool {
-    let u = unit_of(e).to_lowercase();
-    if ["feet", "foot", "yard", "inch"].iter().any(|n| u.contains(n)) {
+    let u = unit_of(e).to_lowercase().replace(' ', "");
+    if ["feet", "foot", "yard", "inch", "sqft", "sqyd", "sqin", "cuft", "cuyd", "acre"].iter().any(|n| u.contains(n)) {
         return true;
     }
-    ["ft", "foot", "feet", "in", "yd", "yard", "mi", "sq", "gal"].iter().any(|n| u == *n || u.starts_with(&format!("{n}^")) || u.starts_with(n) && n.len() > 2 || u.starts_with("sqft"))
+    ["ft", "foot", "feet", "in", "yd", "yard", "mi", "sq", "gal"].iter().any(|n| u == *n || u.starts_with(&format!("{n}^")) || u.starts_with(n) && n.len() > 2)
 }
 
 // ---------- sizes ----------

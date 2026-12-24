@@ -222,6 +222,12 @@ pub fn aquarium(cx: &mut Cx, a: &[Expr]) -> R {
     cx.note("The whole box, filled to the edge. Glass, gravel and the space at the top take a tenth or more away");
     done(list(vec![rule("litres", rat(round(&l, 1), "L")), rule("US gallons", rat(round(&number(cx, &rat(l.clone(), "L"), "gal")?, 1), "gal")), rule("weight of the water", rat(round(&l, 0), "kg"))]))
 }
+pub fn round_pool(cx: &mut Cx, a: &[Expr]) -> R {
+    let (d, t) = (number(cx, &a[0], "m")?.to_f64(), number(cx, &a[1], "m")?.to_f64());
+    let Some(l) = Rat::from_f64((std::f64::consts::PI * d * d / 4.0 * t * 1000.0).round()).filter(|v| v.to_f64() >= 1.0) else { return cx.refuse(No::Input, "This holds less than a litre") };
+    cx.note("Straight walls, filled to the edge. Pools are mostly filled to nine tenths of their height");
+    done(list(vec![rule("litres", rat(l.clone(), "L")), rule("US gallons", rat(round(&number(cx, &rat(l.clone(), "L"), "gal")?, 0), "gal")), rule("weight of the water", rat(l, "kg"))]))
+}
 pub fn bricks(cx: &mut Cx, a: &[Expr]) -> R {
     let m2 = square(cx, &a[0])?;
     let (b, j) = (metres(cx, &a[1])?, number(cx, &a[2], "m")?);
