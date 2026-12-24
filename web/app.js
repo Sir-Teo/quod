@@ -219,7 +219,8 @@ function finish() {
     [...now.page.cards, ...now.cards].filter(c => TAIL.includes(c.kind) && !(c.code && /^[-\d/.]+$/.test(c.code))).reverse().forEach(place);
     if (now.why) page.append(el('p', { className: 'pending' }, `${now.why} The rest of this page was not computed.`));
     seen.delete(now.key);
-    if (!now.why) seen.set(now.key, now);
+    // What time it was is not kept: it grows old
+    if (!now.why && !JSON.stringify(now.page).includes('Asked on ')) seen.set(now.key, now);
     if (seen.size > 30) seen.delete(seen.keys().next().value);
     // The address holds the values too, so that it gives the same page to everybody
     if (now.whole) history.replaceState(null, '', link(now.whole));

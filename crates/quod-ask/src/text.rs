@@ -67,7 +67,12 @@ impl Card {
             Body::Sources(v) => {
                 for c in v {
                     let what = [c.claim.as_str(), c.value.as_str()].iter().filter(|t| !t.is_empty()).cloned().collect::<Vec<_>>().join(": ");
-                    o += &format!("  {what}{}\n    {}, {}, fetched {}\n    {}\n", if c.valid.is_empty() { String::new() } else { format!(" ({})", c.valid) }, c.source, c.licence, c.retrieved, c.url);
+                    o += &format!("  {what}{}\n", if c.valid.is_empty() { String::new() } else { format!(" ({})", c.valid) });
+                    let fetched = if c.retrieved.is_empty() { String::new() } else { format!("fetched {}", c.retrieved) };
+                    o += &format!("    {}\n", [&c.source, &c.licence, &fetched].iter().filter(|t| !t.is_empty()).map(|t| t.as_str()).collect::<Vec<_>>().join(", "));
+                    if !c.url.is_empty() {
+                        o += &format!("    {}\n", c.url);
+                    }
                 }
             }
             Body::Code(t) => t.lines().for_each(|l| o += &format!("  {l}\n")),

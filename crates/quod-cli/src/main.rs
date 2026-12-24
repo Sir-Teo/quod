@@ -40,7 +40,7 @@ impl Style {
 fn who(args: &mut Vec<String>) -> Result<quod_ask::Context, &'static str> {
     let mut take = |f: &str| args.iter().position(|a| a == f).map(|k| args.remove(k)).is_some();
     let (day, month) = (take("--day-first"), take("--month-first"));
-    let mut today = quod_ask::utc_today();
+    let (mut today, mut now) = (quod_ask::utc_today(), quod_ask::utc_now());
     if let Some(k) = args.iter().position(|a| a == "--today") {
         today = Some(args.get(k + 1).and_then(|t| {
             let p: Vec<&str> = t.split('-').collect();
@@ -48,9 +48,11 @@ fn who(args: &mut Vec<String>) -> Result<quod_ask::Context, &'static str> {
             Some((y.parse().ok()?, m.parse().ok()?, d.parse().ok()?))
         }).ok_or("Write the date as in --today 2026-12-31")?);
         args.drain(k..k + 2);
+        now = None;
     }
     let tag = ["LC_ALL", "LC_TIME", "LANG"].iter().find_map(|v| std::env::var(v).ok().filter(|t| !t.is_empty())).unwrap_or_default();
     let mut cx = quod_ask::Context::of_locale(&tag, today);
+    cx.now = now;
     if day || month {
         cx.day_first = day;
     }

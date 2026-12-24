@@ -70,14 +70,15 @@ pub extern "C" fn quod_stale() -> *const u8 {
 pub extern "C" fn quod_names() -> *const u8 {
     say(|_| format!("[{}]", quod_all::door::functions(shared()).iter().map(|f| format!("[{}]", f.iter().map(|t| esc(t)).collect::<Vec<_>>().join(","))).collect::<Vec<_>>().join(",")))
 }
-/// The first line of a question for `quod_ask` is the date and the language of the person asking, as in `2026-12-31 en-GB`;
-/// the question follows.
+/// The first line of a question for `quod_ask` is the date and the language of the person asking, and the seconds since
+/// 1970 if they are known, as in `2026-12-31 en-GB 1798700000`; the question follows.
 fn question(q: &str) -> (Context, &str) {
     let (head, text) = q.split_once('\n').unwrap_or(("", q));
-    let (date, tag) = head.split_once(' ').unwrap_or((head, ""));
+    let mut word = head.split(' ');
+    let (date, tag, now) = (word.next().unwrap_or(""), word.next().unwrap_or(""), word.next().and_then(|t| t.parse().ok()));
     let n: Vec<&str> = date.split('-').collect();
     let today = if let [y, m, d] = n[..] { y.parse().ok().zip(m.parse().ok()).zip(d.parse().ok()).map(|((y, m), d)| (y, m, d)) } else { None };
-    (Context::of_locale(tag, today), text)
+    (Context { now, ..Context::of_locale(tag, today) }, text)
 }
 /// Read a question in everyday words and answer it with a page (docs/ASK.md). The slow cards come from `quod_ask_next`.
 #[no_mangle]

@@ -116,6 +116,18 @@ fn column(text: &str) -> Option<String> {
     let (first, rest) = (lines.next()?, lines.collect::<Vec<_>>());
     (rest.len() > 1 && !text.contains(['=', '[', '{', ';']) && text.lines().all(|l| l.matches('"').count() % 2 == 0)).then(|| format!("{first} {}", rest.join(", ")))
 }
+/// Areas have no clock. What day it is, and the time in UTC, are values with a name in the session that answers.
+fn dated(mut k: Kernel, cx: &Context) -> Kernel {
+    let mut set = |name: &str, v: Vec<i64>| _ = k.answer(&Expr::call("Set", vec![Expr::sym(name), Expr::call("DateObject", vec![Expr::ints(v)])]), page::limits(100_000));
+    if let Some((y, m, d)) = cx.today {
+        set("$Today", vec![y as i64, m as i64, d as i64]);
+    }
+    if let Some(t) = cx.now {
+        let ((y, m, d), t) = (quod_ask::utc_day(t.div_euclid(86400)), t.rem_euclid(86400));
+        set("$Now", vec![y as i64, m as i64, d as i64, t / 3600, t / 60 % 60, t % 60]);
+    }
+    k
+}
 fn asked(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Asked, By) {
     let whole = text;
     // In front of a question these name one of the older readers
@@ -125,7 +137,7 @@ fn asked(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Asked,
     let units = quod_area::unit::arguments(text, &is_area, &|_| false);
     // A text in quotes is one word of the question, however long it is
     let around = text.split_once('"').and_then(|(a, r)| Some([a, r.rsplit_once('"')?.1])).map_or(text.to_string(), |p| p.concat());
-    let mine = if named || around.contains('\n') || around.len() > 1500 || text.len() > 200_000 { None } else { Some(s.ask(units.as_deref().unwrap_or(text))).filter(|p| !p.answers.is_empty()) };
+    let mine = if named || around.contains('\n') || around.len() > 1500 || text.len() > 200_000 { None } else { Some(page::ask(&s.reader, &mut dated(s.kernel(), cx), units.as_deref().unwrap_or(text))).filter(|p| !p.answers.is_empty()) };
     let Some(p) = mine else { return (quod_ask::open(whole, cx, brain), By::Before) };
     let leads = p.answers.first().map_or(["", ""], |a| [owner(s, &a.reading), a.reading.form.map_or("", |k| s.reader.table.forms[k].name)]);
     // Nobody else knows numbers with an error: "2.30 +- 0.05" was a sum there
