@@ -224,6 +224,9 @@ fn piece(s: &System, v: &Expr) -> Piece {
 }
 /// `10 Pi ≈ 31.4159`, and only the decimal where the exact form is long. For the lines beside an answer.
 fn beside(s: &System, v: &Expr) -> Piece {
+    if v.as_str().is_some() {
+        return piece(s, v);
+    }
     let mut k = s.kernel();
     let (exact, about) = (s.reader.table.say(v), k.answer(&Expr::call("N", vec![v.clone()]), page::limits(10_000_000)));
     let short = |e: &Expr| s.reader.table.say(&rounded(e, 5));
