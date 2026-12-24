@@ -92,6 +92,15 @@ pub fn healthy_mass(cx: &mut Cx, a: &[Expr]) -> R {
     cx.note(ADULTS);
     done(Expr::list(vec![rule("from", quantity(18.5 * m * m, 1, "kg")), rule("to", quantity(25.0 * m * m, 1, "kg"))]))
 }
+pub fn mass_index(cx: &mut Cx, a: &[Expr]) -> R {
+    let (kg, cm) = (read(cx, &a[0], "kg")?, read(cx, &a[1], "cm")?);
+    let x = if cm > 0.0 { kg / (cm * cm) * 1e4 } else { 0.0 };
+    if !(8.0..=120.0).contains(&x) {
+        return cx.refuse(No::Input, if x < 8.0 { "No adult lives with such a small index. Look whether the weight and the height are right" } else { "No adult lives with such a large index. Look whether the weight and the height are right" });
+    }
+    cx.note("Rounded to one place. For adults: it cannot tell muscles from fat");
+    done(round(x, 1))
+}
 pub const SURFACE: &str = "Du Bois and Du Bois, Arch Intern Med 17 (1916) 863; Mosteller, N Engl J Med 317 (1987) 1098";
 pub fn surface(cx: &mut Cx, a: &[Expr]) -> R {
     paper(cx, SURFACE);
