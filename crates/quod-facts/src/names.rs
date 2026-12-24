@@ -305,6 +305,11 @@ pub(crate) fn city(s: &str) -> Result<Option<&'static City>, String> {
     }
 }
 
+/// Name with its country, the country, latitude and longitude of a city, for other parts that need to know where it lies.
+pub fn position(s: &str) -> Result<Option<(String, &'static str, &'static str, &'static str)>, String> {
+    Ok(city(s)?.map(|c| (place(c), country_name(c.country), c.lat, c.lon)))
+}
+
 pub(crate) fn country_name(iso2: &str) -> &'static str {
     countries().iter().find(|c| c.iso2 == iso2).map_or("?", |c| c.names[0])
 }
