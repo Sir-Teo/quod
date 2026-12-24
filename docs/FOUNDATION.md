@@ -591,7 +591,7 @@ A change that makes one of these 20 % slower needs a reason.
 ## Known risks
 
 1. **Two evaluators** exist until M10. The old one is asked by the kernel through the bridge, never by a screen.
-2. **Too many conditions.** People stop reading them. They are kept per element and dropped when an assumption implies them. Measured at M6 over the 2,547 questions of `tests/ask` and `tests/trust`: of 2,321 pages with an answer, 2,187 show no condition, 114 one, 19 two and one three. A screen gives each condition once, puts bounds on one name together (`-1 < x <= 1`), solves `x - 1 != 0` for the name, and leaves out what the formula on the screen shows by itself, as in `1/x`.
+2. **Too many conditions.** People stop reading them. They are kept per element and dropped when an assumption implies them. Measured at M6 over the 2,547 questions of `tests/ask` and `tests/trust`: of 2,349 pages with an answer, 2,224 show no condition, 105 one, 19 two and one three. A screen gives each condition once, puts bounds on one name together (`-1 < x <= 1`), solves `x - 1 != 0` for the name, and leaves out what the formula on the screen shows by itself, as in `1/x`.
 3. **The checker and the `answers` functions are trusted.** Keep the latter to one line and review them like the checker.
 4. **Remembering uses 64 buckets.** A program with hundreds of definitions evaluates large structures more often than necessary. That is slower, never wrong.
 5. **Real by default** surprises people in complex analysis. The kernel says so on each answer that used it.

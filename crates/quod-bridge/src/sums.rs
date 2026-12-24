@@ -251,8 +251,9 @@ fn endless(cx: &mut Cx, f: &Expr, k: &Expr, lo: &Expr, v: &Expr, needs: &[Expr])
     if !names.is_empty() {
         // The ratio test says where it converges: the sum of x^k is 1/(1 - x) for |x| < 1 only.
         let next = quod_engine::simplify::simplify(&quod_engine::arith::div(&f.subst_raw(k, &quod_engine::arith::add(k, &Expr::from(1))), f));
-        let to = Expr::call("Limit", vec![next, Expr::fn2(sym::RULE, k.clone(), Expr::symbol(sym::INFINITY))]);
-        let r = cx.value(&to)?;
+        // Asked without relying on it: one condition more can only narrow what is said, and the samples are taken inside it.
+        let to = Expr::fn2(sym::RULE, k.clone(), Expr::symbol(sym::INFINITY));
+        let r = crate::old::ask(cx, "Limit", &[next, to])?.map_or(Expr::null(), |r| r.0);
         if r.variables().iter().all(|n| names.contains(n)) && !r.variables().is_empty() && !r.any(&mut |t| t.head_name() == Some("Limit")) {
             let c = Expr::fn2(sym::LESS, Expr::fn1(sym::ABS, r), Expr::from(1));
             cx.need(c.clone())?;

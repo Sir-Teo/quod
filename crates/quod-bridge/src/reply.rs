@@ -452,11 +452,26 @@ pub fn grouped(all: &[Expr]) -> Vec<Expr> {
             sym::UNEQUAL => h,
             _ => return None,
         };
-        if let Some(q) = b.as_rat().filter(|_| !a.is_number()) { Some((a.clone(), h, q)) } else { Some((b.clone(), turned, a.as_rat()?)) }
+        let (x, h, q) = if let Some(q) = b.as_rat().filter(|_| !a.is_number()) { (a, h, q) } else { (b, turned, a.as_rat()?) };
+        // `Abs[x]/2 < 1` is `Abs[x] < 2`.
+        match x.args_of("Times") {
+            Some([c, y]) if c.as_rat().is_some_and(|c| !c.is_neg() && !c.is_zero()) => Some((y.clone(), h, &q / &c.as_rat()?)),
+            _ => Some((x.clone(), h, q)),
+        }
     }
-    let known: Vec<Option<(Expr, Sym, Rat)>> = all.iter().map(bound).collect();
     let above = |h: Sym| h == sym::GREATER || h == sym::GREATER_EQUAL;
     let below = |h: Sym| h == sym::LESS || h == sym::LESS_EQUAL;
+    // `Abs[x] < 1` where another condition bounds x, so that x is real: a bound on each side, like the other.
+    let ordered: Vec<Expr> = all.iter().filter_map(bound).filter(|b| b.1 != sym::UNEQUAL).map(|b| b.0).collect();
+    let sides = |c: &Expr| match bound(c) {
+        Some((m, h, b)) if below(h) && m.args_of("Abs").is_some_and(|x| ordered.contains(&x[0])) => {
+            let x = &m.args()[0];
+            vec![Expr::fn2(if h == sym::LESS { sym::GREATER } else { sym::GREATER_EQUAL }, x.clone(), Expr::rat(-b.clone())), Expr::fn2(h, x.clone(), Expr::rat(b))]
+        }
+        _ => vec![c.clone()],
+    };
+    let all: Vec<Expr> = all.iter().flat_map(sides).collect();
+    let known: Vec<Option<(Expr, Sym, Rat)>> = all.iter().map(bound).collect();
     // Does `p` say all that `q` says about the same thing?
     let implies = |p: &(Expr, Sym, Rat), q: &(Expr, Sym, Rat)| {
         let ((x, g, a), (y, h, b)) = (p, q);
@@ -467,13 +482,7 @@ pub fn grouped(all: &[Expr]) -> Vec<Expr> {
             _ => false,
         }
     };
-    // `Abs[x] < 1` beside `x > -1` and `x < 1`: a bound on each side, none wider and none that lets the end in.
-    let sized = |(m, h, b): &(Expr, Sym, Rat)| {
-        let Some([x]) = m.args_of("Abs").filter(|_| below(*h)) else { return false };
-        let has = |q: (Expr, Sym, Rat)| known.iter().flatten().any(|p| implies(p, &q));
-        has((x.clone(), *h, b.clone())) && has((x.clone(), if *h == sym::LESS { sym::GREATER } else { sym::GREATER_EQUAL }, -b.clone()))
-    };
-    let needed = |k: usize| known[k].as_ref().is_none_or(|q| !sized(q) && !known.iter().enumerate().any(|(j, p)| j != k && p.as_ref().is_some_and(|p| implies(p, q) && !(implies(q, p) && j > k))));
+    let needed = |k: usize| known[k].as_ref().is_none_or(|q| !known.iter().enumerate().any(|(j, p)| j != k && p.as_ref().is_some_and(|p| implies(p, q) && !(implies(q, p) && j > k))));
     let keep: Vec<usize> = (0..all.len()).filter(|k| needed(*k) && !all[..*k].contains(&all[*k])).collect();
     let (mut out, mut done) = (vec![], vec![]);
     for &k in &keep {

@@ -36,8 +36,11 @@ fn a_session_answers_questions_in_words() {
         let e = ask(q).err().unwrap();
         assert!(e.contains(m), "{q}: {e}");
     }
-    let c = ask("Sum[x^k,{k,0,Infinity}]").unwrap().conditions;
-    assert_eq!(quod_bridge::reply::grouped(&c).iter().map(|c| c.to_string()).collect::<Vec<_>>(), ["-1 < x < 1"]);
+    for (q, c) in [("Sum[x^k,{k,0,Infinity}]", "-1 < x < 1"), ("Sum[x^k/k,{k,1,Infinity}]", "-1 < x < 1"), ("Sum[(x/2)^k,{k,0,Infinity}]", "-2 < x < 2")] {
+        let r = ask(q).unwrap();
+        assert_eq!(quod_bridge::reply::grouped(&r.conditions).iter().map(|c| c.to_string()).collect::<Vec<_>>(), [c], "{q}");
+        assert_eq!(r.grade, quod_kernel::Grade::Checked, "{q}");
+    }
 }
 /// Somebody asks, drags the handle of the picture, and asks for the page of what it shows now.
 #[test]

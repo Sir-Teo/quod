@@ -97,7 +97,7 @@ fn ungroup(t: &str) -> String {
 /// Words that name a task of another reader, and what to say when that one did not understand the question either.
 const TOPICS: &[(&[&str], &str)] = &[
     (&["balance", "molar mass", "half life", "half-life", "reaction", "chemical"], "This question about chemistry was not understood. Try, for example, molar mass of glucose, or balance Fe + O2 -> Fe2O3"),
-    (&["plot3d", "3d plot", "3d graph", "3d", "contour plot", "polar plot", "parametric plot"], "Only curves y = f(x) are drawn here. The Ask page draws surfaces as well, as in plot z = x^2 - y^2"),
+    (&["plot3d", "3d plot", "3d graph", "3d", "contour plot", "polar plot", "parametric plot"], "This was read as a request for a curve y = f(x), and it is none. Try, for example, plot z = x^2 - y^2 on the Ask page"),
     (&["probability", "odds", "chance", "dice", "coin", "coins"], "This question about chances was not understood. Try, for example, probability of 3 heads in 5 coin flips, or type the formula, as in C(5, 2)/2^5"),
     (&["permutations", "arrangements", "combinations"], "Write combinations as C(5, 2) and arrangements with factorials, as in 5!/3!"),
     (&["vertex", "axis of symmetry", "complete the square", "completing the square", "vertex form"], "This was not understood. Try, for example, vertex of x^2 - 4x + 1, or complete the square x^2 + 6x + 1"),
