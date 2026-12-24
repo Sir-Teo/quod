@@ -195,13 +195,9 @@ pub const AREA: Area = Area::new("strings", "Texts", &[
     Entry::planned("Transliterate[text: Text] -> Text", "in Latin letters").ask(&["transliterate {text}"]),
     Entry::run("RemoveDiacritics[text: FreeText] -> Text", "without accents", Exact, change::accents).cite("Unicode Character Database 17.0, canonical decompositions").ask(&["remove (the|) accents (from|in) {text}", "{text} without (accents|diacritics)", "remove (the|) diacritics from {text}"]).examples(&[("cr\u{e8}me br\u{fb}l\u{e9}e without accents", "\"creme brulee\""), ("RemoveDiacritics[\"\u{141}\u{f3}d\u{17a}\"]", "\"Lodz\""), ("RemoveDiacritics[\"e\u{301}\"]", "\"e\"")]),
     Entry::planned("CharacterNormalize[text: Text, form: Text] -> Text", "in a normal form of Unicode, such as \"NFC\""),
-    // ---------- words of a language; they need lists that are not in the program yet ----------
-    Entry::planned("DictionaryWordQ[word: Words] -> Truth", "is it in the dictionary?").ask(&["is {word} a (word|real word)"]),
+    // ---------- words of a language; the area of words has their meanings and lists ----------
     Entry::planned("WordList[kind: Text = \"Common\"] -> List", "common words"),
-    Entry::planned("RandomWord[n: Integer = 1] -> Any", "a word chosen at random").ask(&["random word"]),
-    Entry::planned("Antonyms[word: Words] -> List", "words that mean the opposite").ask(&["(antonyms|opposite) of {word}"]),
     Entry::planned("WordStem[word: Words] -> Text", "the stem of an English word, by Porter's rules").ask(&["stem of {word}"]),
-    Entry::planned("SpellingCorrectionList[word: Words] -> List", "words that could have been meant").ask(&["how do you spell {word}"]),
     Entry::planned("CommonName[thing: Any] -> Text", "the name that people use for a thing"),
     Entry::planned("Interpreter[kind: Text] -> Any", "reads text as a kind of value, such as a date or a number"),
     // ---------- parts of patterns, and options ----------
