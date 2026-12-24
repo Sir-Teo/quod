@@ -62,6 +62,17 @@ fn both_orders_agree_where_they_must() {
     assert_eq!(see(&r), see(&m));
     assert_eq!(see(&r)[3], "666");
 }
+/// The kernel has no clock. Whoever asks lends the day, also inside a call, and a name of one's own goes before it.
+#[test]
+fn the_day_in_a_call() {
+    let mut e = Quod { cx: quod_ask::Context { today: Some((2026, 12, 31)), ..Default::default() }, ..Default::default() };
+    let mut n = Notebook { mode: Mode::Sequential, ..Notebook::default() };
+    ["DateDifference[Today, DateObject[{2027, 1, 1}]]", "Today = 5", "Today + 1"].iter().for_each(|t| { n.push(C, *t); });
+    let mut s = Session::new(n, reader);
+    s.request_all();
+    s.run_with(&mut e, || true);
+    assert_eq!(see(&s), ["Quantity[1, \"d\"]", "5", "6"]);
+}
 #[test]
 fn moving_a_slider() {
     let mut s = run(Mode::Reactive, &[(Kind::Slider, "a = 2 from 0 to 5 step 1"), (C, "Integrate[x^a, {x, 0, 1}]"), (C, "Manipulate[n^2, {n, 1, 9, 1}]"), (C, "1 + 1")]);

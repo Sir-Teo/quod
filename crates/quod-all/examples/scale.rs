@@ -1,8 +1,9 @@
 //! 200 invented areas beside the real ones: how long the start and a question take, and how often questions become
-//! ambiguous. `cargo run --release --example scale [areas]`
+//! ambiguous. `cargo run --release --example scale [areas]`; `scale start` measures the start alone, with no area, with
+//! ours, and with 10, 50 and 200 more.
 use quod_area::{Area, Basis, Cx, Entry, Out, R};
 use quod_expr::Expr;
-use quod_host::{read::{wording, Reader}, table::Table, Nowhere, System};
+use quod_host::{index::Index, read::{wording, Reader}, table::Table, Nowhere, System};
 use std::{collections::BTreeSet, sync::Arc, time::Instant};
 
 fn first(_: &mut Cx, a: &[Expr]) -> R {
@@ -40,7 +41,36 @@ fn invented(n: usize) -> Vec<&'static Area> {
         &*Box::leak(Box::new(Area::new(leak(format!("invented{a}")), "Invented", Vec::leak(e))))
     }).collect()
 }
+/// The best of twenty, in milliseconds: everything that a program does before it can answer. The index is there already, as it is
+/// in a program that was built with these areas.
+fn start(areas: &[&'static Area]) {
+    let mut best = [f64::MAX; 5];
+    let index = Index::new(Vec::leak(quod_host::index::make(areas, "").unwrap())).unwrap();
+    for _ in 0..20 {
+        let mut t = Instant::now();
+        let mut lap = |k: usize| { best[k] = best[k].min(t.elapsed().as_secs_f64() * 1e3); t = Instant::now() };
+        let table = Arc::new(Table::with(areas, index).unwrap());
+        lap(0);
+        let registry = quod_host::link::registry(&table, Arc::new(Nowhere), None).unwrap();
+        lap(1);
+        let reader = Reader::new(table, "").unwrap();
+        lap(2);
+        let s = System { reader, registry, left_out: vec![] };
+        std::hint::black_box(s.ask("what is the area of a circle with radius 3 cm"));
+        lap(3);
+        std::hint::black_box(s.ask("what is the area of a circle with radius 3 cm"));
+        lap(4);
+    }
+    println!("{:3} areas: table {:.2}, registry {:.2}, reader {:.2}, first question {:.2}, the same again {:.2} ms", areas.len(), best[0], best[1], best[2], best[3], best[4]);
+}
 fn main() {
+    if std::env::args().nth(1).is_some_and(|a| a == "start") {
+        start(&[]);
+        for n in [0, 10, 50, 200] {
+            start(&[quod_all::AREAS, &invented(n)].concat());
+        }
+        return;
+    }
     let n = std::env::args().nth(1).and_then(|n| n.parse().ok()).unwrap_or(200);
     let more = invented(n);
     let all: Vec<&'static Area> = quod_all::AREAS.iter().copied().chain(more.iter().copied()).collect();
@@ -50,7 +80,7 @@ fn main() {
     let reader = Reader::new(table.clone(), "").unwrap();
     let t2 = t.elapsed();
     let registry = quod_host::link::registry(&table, Arc::new(Nowhere), None).unwrap();
-    println!("{} areas, {} names, {:?} (phrase forms, words, most under one word)", all.len(), table.forms.len(), reader.size());
+    println!("{} areas, {} names, {:?} (phrase forms, words, most under one word)", all.len(), table.len(), reader.size());
     println!("start: table {t1:?}, reader {:?}, registry {:?}", t2 - t1, t.elapsed() - t2);
     let s = System { reader, registry, left_out: vec![] };
     // The questions of the real areas are read as before.
@@ -79,7 +109,7 @@ fn main() {
     // The two rules on the wordings of everybody
     let (mut asked, mut one, mut silent, mut longest) = (0, 0, 0, std::time::Duration::ZERO);
     let t = Instant::now();
-    for f in s.reader.table.forms.iter().filter(|f| f.prefix.is_empty()) {
+    for f in s.reader.table.forms().filter(|f| f.prefix.is_empty()) {
         for (_, p) in &f.phrases {
             let q = wording(p, &f.names(), &|k| if s.reader.table.kinds[f.holes()[k].1].area.starts_with("inv") { "no5".into() } else { "2".into() });
             let start = Instant::now();

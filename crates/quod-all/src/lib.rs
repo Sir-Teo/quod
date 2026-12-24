@@ -1,19 +1,22 @@
 //! All areas and all doors in one program.
 #![forbid(unsafe_code)]
-include!(concat!(env!("OUT_DIR"), "/areas.rs"));
 pub mod door;
+pub mod everyday;
 pub mod frozen;
 pub mod lock;
 pub mod names;
 mod reply;
+pub use quod_areas::{AREAS, DUE, REVIEWED};
 pub use reply::{json, reply, Told};
 
 pub const SETTLED: &str = include_str!("../settled.tsv");
 /// Areas, or single names, whose questions the older readers still answer better, with the reason. The author who changes that takes the line out.
 pub const OLDER: &str = include_str!("../older.tsv");
-/// The functions of the program without the reader of questions. An area that does not fit is left out by `system`.
+/// What the areas have, worked out by build.rs. Empty if one of them does not fit.
+const INDEX: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/index"));
+/// The functions of the program.
 pub fn functions() -> std::sync::Arc<quod_kernel::Registry> {
-    quod_host::System::functions(AREAS, REVIEWED, std::sync::Arc::new(quod_host::Nowhere)).unwrap_or_else(|_| system().registry)
+    shared().registry.clone()
 }
 /// The system that whoever asks in words shares. It holds no definitions, so it is made once.
 pub fn shared() -> &'static quod_host::System {
@@ -26,5 +29,8 @@ pub fn trial() -> quod_host::System {
     quod_host::System::new(AREAS, SETTLED, &std::iter::once(REVIEWED.to_string()).chain(off).collect::<String>(), std::sync::Arc::new(quod_host::Nowhere)).expect("the numbers and units work without any area")
 }
 pub fn system() -> quod_host::System {
-    quod_host::System::new(AREAS, SETTLED, REVIEWED, std::sync::Arc::new(quod_host::Nowhere)).expect("the numbers and units work without any area")
+    let world = || std::sync::Arc::new(quod_host::Nowhere);
+    let ready = quod_host::index::Index::new(INDEX).and_then(|x| quod_host::System::ready(AREAS, x, SETTLED, world()).ok());
+    // Without an index the areas are read now, and the one that does not fit is left out
+    ready.unwrap_or_else(|| quod_host::System::new(AREAS, SETTLED, REVIEWED, world()).expect("the numbers and units work without any area"))
 }

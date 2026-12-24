@@ -49,6 +49,8 @@ fn lines_from_others_get_nothing_from_outside() {
 #[test]
 fn questions_in_words_show_everything() {
     let ask = |args: &[&str]| String::from_utf8(Command::new(env!("CARGO_BIN_EXE_quod")).args(args).output().unwrap().stdout).unwrap();
+    let out = ask(&["--today", "2026-12-23", "DateDifference[Today, DateObject[{2027, 1, 1}]]"]);
+    assert!(out.contains("  9 d") && out.contains("Today is Wednesday, 23 December 2026"), "{out}");
     let out = ask(&["--today", "2026-12-23", "days until christmas"]);
     assert!(out.contains("2 days") && out.contains("23 December 2026") && out.contains("Working"), "{out}");
     let out = ask(&["truth table for p and q"]);

@@ -54,14 +54,14 @@ pub fn check(s: &System, only: &str) -> Report {
         g.values(t, k, row.area);
     }
     for a in t.areas.iter().filter(|a| only.is_empty() || a.name == only) {
-        t.forms.iter().filter(|f| f.area == a.name).for_each(|f| g.form(t, f));
+        t.of_area(a.name).for_each(|k| g.form(t, t.at(k)));
         a.entries.iter().for_each(|e| g.examples(t, a, e));
         // All at once: there may be fifty of them
         if !g.few.is_empty() {
             g.report.gaps.push(format!("{}: the kernel answers few ordinary calls, so narrower kinds would try more of {}", a.name, std::mem::take(&mut g.few).join(", ")));
         }
         let there = |f: &&Form| f.area == a.name && f.off.is_empty() && !f.constant && matches!(f.does, Does::Planned) && g.registry.get(quod_expr::Sym::new(f.name)).is_some_and(|k| k.usage() != f.entry.usage);
-        let v: Vec<&str> = t.forms.iter().filter(there).map(|f| f.name).collect();
+        let v: Vec<&str> = t.forms().filter(there).map(|f| f.name).collect();
         if !v.is_empty() {
             g.report.gaps.push(format!("{}: the kernel has {} by now: write known, with an example", a.name, v.join(", ")));
         }
@@ -73,7 +73,7 @@ pub fn check(s: &System, only: &str) -> Report {
 pub fn teeth(s: &System, only: &str) -> (Vec<String>, usize) {
     let t = s.reader.table.clone();
     let (mut out, mut tried) = (vec![], 0);
-    for (k, f) in t.forms.iter().enumerate().filter(|(_, f)| f.area == only && matches!(f.does, Does::Code(..) | Does::Search(..) | Does::Means(_) | Does::Relation(_) | Does::System(_))) {
+    for (k, f) in t.forms().enumerate().filter(|(_, f)| f.area == only && matches!(f.does, Does::Code(..) | Does::Search(..) | Does::Means(_) | Does::Relation(_) | Does::System(_))) {
         let mut planted = false;
         for (what, wrong) in WRONG {
             let changed = Arc::new(std::sync::atomic::AtomicBool::new(false));
@@ -91,7 +91,7 @@ pub fn teeth(s: &System, only: &str) -> (Vec<String>, usize) {
                 tried += 1;
                 planted = true;
                 if g.report.faults.is_empty() {
-                    out.push(format!("{}, {}: nobody notices {what}", f.area, t.forms[k].name));
+                    out.push(format!("{}, {}: nobody notices {what}", f.area, f.name));
                 }
             }
         }
@@ -203,8 +203,8 @@ impl Gate<'_> {
                 self.answer(&quod_expr::parse(q).unwrap_or(Expr::null()))
             } else {
                 let r = self.s.reader.read(q).readings;
-                let within = |x: &crate::read::Reading| x.form.is_none() || t.forms.iter().any(|f| std::ptr::eq(f.entry, e) && x.expr.any(&mut |t| t.head_name() == Some(f.name)));
-                let mine = r.iter().find(|x| x.form.is_some_and(|k| std::ptr::eq(t.forms[k].entry, e))).or_else(|| r.iter().find(|x| within(x)));
+                let within = |x: &crate::read::Reading| x.form.is_none() || t.forms().any(|f| std::ptr::eq(f.entry, e) && x.expr.any(&mut |t| t.head_name() == Some(f.name)));
+                let mine = r.iter().find(|x| x.form.is_some_and(|k| std::ptr::eq(t.at(k).entry, e))).or_else(|| r.iter().find(|x| within(x)));
                 self.check(mine.is_some(), || format!("{}: \"{q}\" is read as {}", a.name, r.first().map_or("nothing".into(), |r| r.expr.to_string())));
                 if r.len() > 1 && !self.report.open.contains(&q.to_string()) {
                     self.report.open.push(q.to_string());
@@ -279,7 +279,7 @@ impl Gate<'_> {
             let args: Vec<Expr> = pick.iter().map(|p| p.1.clone()).collect();
             let call = f.call(args.clone());
             answered += self.call(t, f, &call) as usize;
-            let rival = t.by_name[f.name].iter().map(|k| &t.forms[*k]).find(|g| !std::ptr::eq(*g, f) && g.prefix == f.prefix && g.params.len() == f.params.len() && !f.params.iter().any(|p| p.option) && g.params.iter().zip(&args).all(|(p, a)| t.fit(a, p.kind) == Fit::Yes));
+            let rival = t.named(f.name).map(|k| t.at(k)).find(|g| !std::ptr::eq(*g, f) && g.prefix == f.prefix && g.params.len() == f.params.len() && !f.params.iter().any(|p| p.option) && g.params.iter().zip(&args).all(|(p, a)| t.fit(a, p.kind) == Fit::Yes));
             self.check(rival.is_none(), || at(&format!("{} would also take {}", rival.map_or("", |g| g.area), t.say(&call))));
             if !matches!(f.does, Does::Relation(_)) {
                 self.phrases(t, f, &pick);
@@ -362,7 +362,7 @@ impl Gate<'_> {
         k.explain(true);
         let again = k.answer(call, limits(100_000_000));
         fn unknown<'s>(t: &Table, v: &'s [quod_kernel::Step]) -> Option<&'s str> {
-            v.iter().find_map(|s| if !s.rule.starts_with(char::is_uppercase) || t.rules.contains_key(s.rule) { unknown(t, &s.inner) } else { Some(s.rule) })
+            v.iter().find_map(|s| if !s.rule.starts_with(char::is_uppercase) || t.rule(s.rule).is_some() { unknown(t, &s.inner) } else { Some(s.rule) })
         }
         if matches!(f.does, Does::Code(..)) {
             let bad = unknown(t, again.steps());
@@ -540,7 +540,7 @@ impl Gate<'_> {
         for (_, p) in f.phrases.iter().skip(f.named()) {
             let s = wording(p, &f.names(), &|k| pick[k].0.clone());
             let r = self.s.reader.read(&s).readings;
-            let mine = |x: &crate::read::Reading| x.form.is_some_and(|k| std::ptr::eq(&t.forms[k], f));
+            let mine = |x: &crate::read::Reading| x.form.is_some_and(|k| std::ptr::eq(t.at(k), f));
             self.check(r.iter().any(mine), || format!("{}, {}: \"{s}\" is read as {}", f.area, f.name, r.first().map_or("nothing".into(), |r| r.expr.to_string())));
             if r.len() > 1 && !self.report.open.contains(&s) {
                 self.report.open.push(s);

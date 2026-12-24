@@ -6,7 +6,10 @@ use std::fmt::Write;
 /// The help for a name in any language that has one: signatures, how to ask, examples, laws, where to read it up.
 pub fn help(t: &Table, name: &str) -> Option<String> {
     let mut s = String::new();
-    for f in t.by_name.get(name)?.iter().map(|k| &t.forms[*k]) {
+    if !t.has(name) {
+        return None;
+    }
+    for f in t.named(name).map(|k| t.at(k)) {
         _ = writeln!(s, "{}\n    {}   ({})", f.shown(), f.usage, t.areas.iter().find(|a| a.name == f.area).map_or("", |a| a.title));
         f.phrases.iter().take(3).for_each(|(_, p)| _ = writeln!(s, "    ask: {}", wording(p, &f.names(), &|k| sample(t, f.holes()[k].1))));
         if matches!(f.does, Does::Column(..) | Does::Rows(_) | Does::Top(..) | Does::Where(..)) {
@@ -37,7 +40,7 @@ pub fn credits(t: &Table) -> Vec<String> {
 /// Per area: names, planned names, wordings, laws, questions with an answer, how many are reviewed.
 pub fn score(t: &Table) -> Vec<(&'static str, [usize; 6])> {
     t.areas.iter().map(|a| {
-        let of = || t.forms.iter().filter(|f| f.area == a.name);
+        let of = || t.of_area(a.name).map(|k| t.at(k));
         let planned = of().filter(|f| matches!(f.does, Does::Planned)).count();
         (a.name, [of().count(), planned, of().map(|f| f.phrases.len()).sum(), a.entries.iter().map(|e| e.laws.len()).sum(), a.entries.iter().map(|e| e.examples.len()).sum(), of().filter(|f| f.reviewed).count()])
     }).collect()

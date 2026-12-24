@@ -20,7 +20,19 @@ struct Entry {
 }
 const FIRST: u32 = 1024; // capacity of chunk 0; chunk k holds FIRST << k
 static CHUNKS: [OnceLock<Box<[OnceLock<Entry>]>>; 22] = [const { OnceLock::new() }; 22];
-static INDEX: OnceLock<RwLock<(HashMap<&'static str, u32>, u32)>> = OnceLock::new();
+/// A start enters thousands of names. They are short, and nobody gains anything by choosing ones that collide.
+#[derive(Clone, Default)]
+struct Short(u64);
+impl std::hash::Hasher for Short {
+    fn write(&mut self, b: &[u8]) {
+        self.0 = b.iter().fold(self.0, |h, b| (h ^ *b as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15).rotate_left(23));
+    }
+    fn finish(&self) -> u64 {
+        self.0.wrapping_mul(0x9E37_79B9_7F4A_7C15)
+    }
+}
+type Names = HashMap<&'static str, u32, std::hash::BuildHasherDefault<Short>>;
+static INDEX: OnceLock<RwLock<(Names, u32)>> = OnceLock::new();
 
 fn slot(id: u32) -> &'static OnceLock<Entry> {
     let k = ((id / FIRST) + 1).ilog2();
@@ -29,12 +41,12 @@ fn slot(id: u32) -> &'static OnceLock<Entry> {
     &c[(id - start) as usize]
 }
 fn put(id: u32, name: &'static str) {
-    let e = Entry { name, key: name.to_lowercase().into(), hash: crate::hash_bytes(name.as_bytes()) };
+    let e = Entry { name, key: if name.is_ascii() { name.to_ascii_lowercase() } else { name.to_lowercase() }.into(), hash: crate::hash_bytes(name.as_bytes()) };
     let _ = slot(id).set(e);
 }
-fn index() -> &'static RwLock<(HashMap<&'static str, u32>, u32)> {
+fn index() -> &'static RwLock<(Names, u32)> {
     INDEX.get_or_init(|| {
-        let mut m = HashMap::new();
+        let mut m = Names::default();
         for (i, n) in STATIC.iter().enumerate() {
             put(i as u32, n);
             m.insert(*n, i as u32);

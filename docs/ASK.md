@@ -86,7 +86,7 @@ When the evaluator leaves an integral, sum, limit, equation or optimum unanswere
 | `query` | the text as typed |
 | `reading` | see below |
 | `answer` | see below, or null |
-| `problem` | null, or `message`, `word` (what was not understood, or null) and `nearest`: links that work |
+| `problem` | null, or `message`, `word` (what was not understood, or null) and `nearest`: links that work, which share the words that carry the question, or nothing |
 | `cards` | the cards that are ready |
 | `more` | true while `next` can add cards |
 
@@ -129,6 +129,8 @@ A **piece** is `{"text"}`, or `{"text", "mathml", "tex"}` for a formula. A **lin
 ## Tests
 
 `tests/ask/*.tsv` holds the questions with their true answers; `crates/quod-ask/tests/corpus.rs` explains the rules. The truths are written by `scripts/ask/corpus.py`, which computes them with SymPy and mpmath. The trust gate in `tests/trust` is asked in the same way; `tests/ask/trust-differences.tsv` lists every question where a page says something else than the evaluator, with the reason.
+
+`tests/ask/everyday.tsv` has a form of its own, which its first lines explain. It is no test that has to pass but a yardstick: `quod-all everyday` counts how many of its questions are answered right, refused, not understood and answered wrongly.
 
 The files `asked-*` come from people who asked without having seen the program, and from sets of our own. Each line is a question that was once refused or answered badly. They show that a mistake does not come back. They do not show how well new questions are understood, because the readers were written with these questions in sight. To measure that, write new questions and count before you fix anything.
 

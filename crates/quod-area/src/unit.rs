@@ -115,6 +115,9 @@ pub fn spelled(t: &str) -> String {
         }
     }
     for (a, b) in table::SIZES {
+        if !s.contains(a) {
+            continue;
+        }
         for u in ["gallon", "quart", "pint", "fluidounce", "floz", "cup"] {
             s = s.replace(&format!(" {a} {u}"), &format!(" {}{u}", if u == "cup" { "" } else { b }));
         }
@@ -131,8 +134,15 @@ fn twelfths(t: &str) -> Option<i32> {
 }
 /// `kg*m^2/s^2`, `J/(mol*K)`, `km per hour`, `m²`, `MPa*m^(1/2)`: the parts with their powers in twelfths.
 fn factors(t: &str) -> Option<Vec<(String, i32)>> {
-    let t = if t.contains([' ', '-', '.']) { spelled(t) } else { t.to_string() };
-    let t = t.replace("degrees ", "").replace("degree ", "").replace(" per ", "/").replace('²', "^2").replace('³', "^3").replace('·', "*").replace(" squared", "^2").replace(" cubed", "^3").replace("sqrt", "√").replace(" √", "√").replace('√', "*√").replace("**", "*").replace("/*", "/");
+    // One word, as most are, and thousands of them in one question: every word of it, for every formula that it could mean
+    if t != "1" && !t.is_empty() && !t.contains("sqrt") && !t.contains([' ', '-', '.', '²', '³', '·', '*', '/', '^', '√', '(', ')']) && !t.contains(char::is_whitespace) {
+        return Some(vec![(t.to_string(), WHOLE)]);
+    }
+    let mut t = if t.contains([' ', '-', '.']) { spelled(t) } else { t.to_string() };
+    // m/s and kg*m^2 have nothing to replace
+    if t.contains([' ', '²', '³', '·', '√']) || t.contains("sqrt") || t.contains("**") || t.contains("/*") {
+        t = t.replace("degrees ", "").replace("degree ", "").replace(" per ", "/").replace('²', "^2").replace('³', "^3").replace('·', "*").replace(" squared", "^2").replace(" cubed", "^3").replace("sqrt", "√").replace(" √", "√").replace('√', "*√").replace("**", "*").replace("/*", "/");
+    }
     let t = t.trim_start_matches('*').to_string();
     let (mut v, mut sign, mut deep, mut word) = (vec![], vec![1i32], 1, String::new());
     let mut end = |w: &mut String, s: i32| -> Option<()> {
@@ -229,7 +239,8 @@ pub fn number(t: &str) -> Option<Rat> {
     if whole.len() + frac.len() == 0 || !(whole.bytes().chain(frac.bytes())).all(|c| c.is_ascii_digit()) {
         return None;
     }
-    let digits = quod_expr::parse(&format!("{whole}{frac}")).ok()?.as_rat()?;
+    let digits = format!("{whole}{frac}");
+    let digits = match digits.parse::<i64>() { Ok(n) => Rat::from(n), Err(_) => quod_expr::parse(&digits).ok()?.as_rat()? };
     let r = &digits * &Rat::from(10).pow(ten as i64 - frac.len() as i64);
     Some(if sign { -&r } else { r })
 }

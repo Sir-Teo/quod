@@ -34,7 +34,7 @@ impl Worker {
     fn new() -> Worker {
         let ((ask, asked), (tell, told)) = (channel::<Option<String>>(), channel());
         roomy(move || {
-            let mut e = Quod { cx: quod_ask::Context { today: quod_ask::utc_today(), ..Default::default() }, ..Default::default() };
+            let mut e = Quod { cx: quod_ask::Context { today: quod_ask::utc_today(), now: quod_ask::utc_now(), ..Default::default() }, ..Default::default() };
             for t in asked {
                 let r = match t {
                     Some(t) => e.ask(&t),

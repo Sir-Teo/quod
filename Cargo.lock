@@ -107,19 +107,8 @@ dependencies = [
 name = "quod-all"
 version = "0.1.0"
 dependencies = [
- "area-body",
- "area-clock",
- "area-elements",
- "area-figures",
- "area-graphs",
- "area-lists",
- "area-mechanics",
- "area-molecules",
- "area-numerals",
- "area-planets",
- "area-school",
- "area-strings",
  "quod-area",
+ "quod-areas",
  "quod-ask",
  "quod-bridge",
  "quod-data",
@@ -140,6 +129,25 @@ dependencies = [
  "quod-code",
  "quod-expr",
  "quod-num",
+]
+
+[[package]]
+name = "quod-areas"
+version = "0.1.0"
+dependencies = [
+ "area-body",
+ "area-clock",
+ "area-elements",
+ "area-figures",
+ "area-graphs",
+ "area-lists",
+ "area-mechanics",
+ "area-molecules",
+ "area-numerals",
+ "area-planets",
+ "area-school",
+ "area-strings",
+ "quod-area",
 ]
 
 [[package]]

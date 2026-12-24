@@ -1,4 +1,4 @@
-//! `ask <question>...`, `page <question>...` (as the web page answers), `eval <expression>...`, `help <name>`, `complete <part>`, `about <question>`, `check [area]` (gate, teeth, and what it changes for others), `gate [area]`, `teeth [area]`, `review [area]`, `lock`, `draw <question>`, `credits`, `score`
+//! `ask <question>...`, `page <question>...` (as the web page answers), `eval <expression>...`, `help <name>`, `complete <part>`, `about <question>`, `check [area]` (gate, teeth, and what it changes for others), `gate [area]`, `teeth [area]`, `review [area]`, `lock`, `draw <question>`, `credits`, `score`, `everyday [right|refused|unclear|wrong|each] [area]`
 #![forbid(unsafe_code)]
 use quod_host::{gate, help, page, System};
 fn main() {
@@ -21,6 +21,7 @@ fn main() {
         Some("about") => { let mut k = s.kernel(); if let Some(v) = s.reader.read(one).readings.first().and_then(|r| k.answer(&r.expr, page::limits(100_000_000)).value().ok().cloned()) { page::about(&s.reader, &v).iter().for_each(|f| println!("{}   {}", f.shown(), f.usage)) } }
         Some("credits") => help::credits(&t).iter().for_each(|c| println!("{c}")),
         Some("score") => help::score(&t).iter().for_each(|(n, x)| println!("{n:12} {} names ({} planned), {} wordings, {} laws, {} examples, {} reviewed", x[0], x[1], x[2], x[3], x[4], x[5])),
+        Some("everyday") => everyday(&a[1..]),
         Some("gate") => check(&s, one, &[gated], None),
         Some("teeth") => check(&s, one, &[teeth], None),
         Some("check") => check(&s, one, &[gated, teeth], Some(others)),
@@ -50,8 +51,35 @@ fn main() {
             let all = p.answers.iter().flat_map(|a| std::iter::once(&a.line).chain(&a.cards));
             match all.filter_map(|l| quod_host::draw::svg(l.record.value().ok()?, 400.0, &|e| t.say(e))).next() { Some(x) => println!("{x}"), None => println!("There is no picture") }
         }
-        _ => println!("ask, page, eval, help, complete, about, check, gate, teeth, review, lock, freeze, draw, credits or score"),
+        _ => println!("ask, page, eval, help, complete, about, check, gate, teeth, review, lock, freeze, draw, credits, score or everyday"),
     }
+}
+/// How much of `tests/ask/everyday.tsv` is answered, and with the name of an outcome or an area those questions.
+fn everyday(only: &[String]) {
+    use quod_all::everyday::How;
+    let (start, all) = (std::time::Instant::now(), quod_all::everyday::ask());
+    let kinds = [How::Right, How::Refused, How::Unclear, How::Wrong];
+    let word = |h: How| format!("{h:?}").to_lowercase();
+    if !only.is_empty() {
+        let named = |t: &quod_all::everyday::Told| only.iter().all(|w| *w == word(t.how) || w == t.area || w == "each");
+        all.iter().filter(|t| named(t)).for_each(|t| println!("{}\t{}\t{}\t{}\t{}", word(t.how), t.area, t.question, t.want, t.said.replace('\n', " ")));
+        return;
+    }
+    let row = |name: &str, of: &dyn Fn(&str) -> bool| {
+        let n = kinds.map(|k| all.iter().filter(|t| t.how == k && of(t.area)).count());
+        let sum: usize = n.iter().sum();
+        println!("{name:14}{sum:6}{:7}{:9}{:16}{:7}{:7} %", n[0], n[1], n[2], n[3], 100 * n[0] / sum.max(1));
+    };
+    let there = |a: &str| quod_all::AREAS.iter().any(|x| x.name == a);
+    let mut areas: Vec<&str> = all.iter().map(|t| t.area).collect();
+    areas.dedup();
+    println!("{:14}{:>6}{:>7}{:>9}{:>16}{:>7}", "", "asked", "right", "refused", "not understood", "wrong");
+    areas.iter().filter(|a| there(a)).for_each(|a| row(a, &|x| x == *a));
+    row("these areas", &there);
+    areas.iter().filter(|a| !there(a)).for_each(|a| row(a, &|x| x == *a));
+    row("areas to come", &|a| !there(a));
+    row("all", &|_| true);
+    println!("in {:.1} s", start.elapsed().as_secs_f64());
 }
 /// For one area or for all, and the exit code says whether something is wrong. What areas change for others is asked once.
 fn check(s: &System, only: &str, what: &[fn(&System, &str) -> usize], last: Option<fn(&str) -> usize>) {

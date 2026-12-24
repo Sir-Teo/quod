@@ -505,6 +505,10 @@ pub fn engine(text: &str, brain: &mut dyn Brain) -> Result<Found, String> {
 // ---------- everyday questions ----------
 pub fn life(text: &str, cx: &Context) -> Reply {
     use quod_life::{Status, Value};
+    // The chance of 60 heads says how rare they are, and not whether the coin is to blame
+    if let Some(c) = crate::words::fits(text, "is|was (a|the|this|my) coin|die|dice (is) fair|biased|loaded|unfair (with|if|when|after|at) *").first() {
+        return Some(Err(format!("Whether it is fair takes a test: how likely is a result at least as far from what is expected? For heads in flips, ask for example: probability of at least {}", c[0])));
+    }
     let today = cx.today.and_then(|(y, m, d)| quod_life::Date::new(y, m, d).ok());
     let a = match quod_life::ask(text, today)? {
         Ok(a) => a,

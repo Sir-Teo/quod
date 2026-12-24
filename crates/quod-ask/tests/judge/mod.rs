@@ -176,7 +176,8 @@ struct Case {
     rule: String,
     truth: String,
 }
-fn read(dir: &str, skip: &str) -> Vec<Case> {
+/// `everyday.tsv` has a form of its own: `quod-all everyday` counts it.
+fn read(dir: &str, skip: &[&str]) -> Vec<Case> {
     let dir = format!("{}/../../tests/{dir}", env!("CARGO_MANIFEST_DIR"));
     let only = std::env::var("ASK").unwrap_or_default();
     let mut files: Vec<_> = std::fs::read_dir(dir).unwrap().map(|f| f.unwrap().path()).filter(|p| p.extension().is_some_and(|e| e == "tsv")).collect();
@@ -184,7 +185,7 @@ fn read(dir: &str, skip: &str) -> Vec<Case> {
     let mut out = vec![];
     for p in files {
         let name = p.file_name().unwrap().to_string_lossy().to_string();
-        if !name.contains(&only) || name == skip {
+        if !name.contains(&only) || skip.contains(&name.as_str()) {
             continue;
         }
         out.extend(lines(&std::fs::read_to_string(&p).unwrap(), &name));
@@ -269,12 +270,12 @@ fn all(cases: Vec<Case>) {
 }
 #[test]
 fn everyday_questions() {
-    all(read("ask", "trust-differences.tsv"));
+    all(read("ask", &["trust-differences.tsv", "everyday.tsv"]));
 }
 #[test]
 fn trust_questions() {
     let other: HashMap<String, Case> = lines(include_str!("../../../../tests/ask/trust-differences.tsv"), "trust-differences.tsv").into_iter().map(|c| (c.question.clone(), c)).collect();
-    let mut cases = read("trust", "");
+    let mut cases = read("trust", &[]);
     let mut used = 0;
     for c in &mut cases {
         if let Some(d) = other.get(&c.question) {

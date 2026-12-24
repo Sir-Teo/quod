@@ -20,7 +20,7 @@ pub fn calls(s: &System) -> BTreeMap<&'static str, String> {
     let mut out: BTreeMap<_, String> = BTreeMap::new();
     for a in &t.areas {
         let samples = t.kinds.iter().filter(|k| k.area == a.name).flat_map(|k| k.def.samples.iter().map(|s| s.1).filter(|q| [k.name, "Quantity", "Entity"].iter().any(|n| q.starts_with(n))));
-        let names: Vec<&str> = t.forms.iter().filter(|f| f.area == a.name).map(|f| f.name).collect();
+        let names: Vec<&str> = t.of_area(a.name).map(|k| t.at(k).name).collect();
         let examples = a.entries.iter().filter_map(|e| e.examples_of().iter().map(|x| x.0).find(|q| q.contains('[') && parse(q).is_ok_and(|e| e.head_name().is_some_and(|h| h == "SolveFor" || names.contains(&h)))));
         for q in samples.chain(examples) {
             if let Ok(e) = parse(q) {
@@ -43,8 +43,8 @@ pub fn faults(s: &System, text: &str) -> Vec<String> {
             _ => { bad.push(format!("{call} is not read back from its saved form")); continue }
         };
         let head = e.head_name().unwrap_or("");
-        let value = (0..t.kinds.len()).any(|k| (t.kinds[k].name == head || !t.by_name.contains_key(head) && !matches!(t.kinds[k].name, "Any" | "Held" | "Formula")) && t.fit(&e, k) == Fit::Yes);
-        let known = t.by_name.contains_key(head) && !matches!(t.choose(head, e.args()), Chosen::Wrong(..)) || s.kernel().input(call).is_ok_and(|r| r.value().is_ok_and(|v| *v != e));
+        let value = (0..t.kinds.len()).any(|k| (t.kinds[k].name == head || !t.has(head) && !matches!(t.kinds[k].name, "Any" | "Held" | "Formula")) && t.fit(&e, k) == Fit::Yes);
+        let known = t.has(head) && !matches!(t.choose(head, e.args()), Chosen::Wrong(..)) || s.kernel().input(call).is_ok_and(|r| r.value().is_ok_and(|v| *v != e));
         if !value && !known {
             bad.push(format!("{call} meant something when it was saved, and does not fit now"));
         }

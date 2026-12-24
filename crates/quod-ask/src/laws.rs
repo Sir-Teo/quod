@@ -106,6 +106,15 @@ fn givens(t: &str) -> Option<Vec<(Option<&'static str>, Rat, String, String)>> {
     }
     (!out.is_empty()).then_some(out)
 }
+/// 0 kg in 0 litres have every density, and nobody is 70 m tall.
+fn impossible(want: &str, g: &[(Option<&'static str>, Rat, String, String)]) -> Option<String> {
+    let of = |unit: &str| g.iter().find(|x| x.2 == unit).map(|x| &x.1);
+    if matches!(want, "rho" | "v" | "a" | "P" | "pr") && g.len() == 2 && g.iter().all(|x| x.1.is_zero()) {
+        return Some("Nothing divided by nothing is not defined".into());
+    }
+    let (m, kg) = (of("m")?, of("kg")?);
+    (want == "B" && !(*m >= Rat::frac(3, 10) && *m <= Rat::from(3) && *kg >= Rat::frac(1, 2) && *kg <= Rat::from(700))).then(|| format!("Nobody is {} m tall and weighs {} kg. Are the two numbers or their units swapped?", crate::numbers::plain(&crate::numbers::round_to(m, 2)), crate::numbers::plain(&crate::numbers::round_to(kg, 1))))
+}
 fn formula(t: &str) -> Expr {
     quod_expr::parse(t).unwrap_or_else(|_| Expr::null())
 }
@@ -150,6 +159,10 @@ fn law(t: &str) -> Option<Result<Found, String>> {
     }
     for (q, rest, force) in wants {
         let Some(g) = givens(&rest) else { continue };
+        // What a number cannot be, whatever formula it goes into
+        if let Some(x) = impossible(q.0, &g) {
+            return Some(Err(x));
+        }
         // The law whose other letters are exactly what is given
         let mut best: Option<(&(&str, &str, &str, &str), Vec<(String, Rat, String)>, &str)> = None;
         for l in LAWS.iter().filter(|l| force.is_none_or(|f| *f == **l)) {

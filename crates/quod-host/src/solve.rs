@@ -109,9 +109,13 @@ impl Look {
                 look.coin = Some(c);
             }
             let text = e.args_of("Quantity").and_then(|a| a[1].as_str()).unwrap_or("");
-            let name = text.split('^').next().unwrap_or("");
+            let name = text.split(['^', '²', '³']).next().unwrap_or("");
             if look.length.is_none() && u.dim[0] > 0 && u.dim[1..].iter().all(|d| *d == 0) && unit::unit(name).is_some_and(|n| n.dim[0] == unit::WHOLE) && !name.contains(['*', '/', ' ']) {
                 look.length = Some(name.into());
+            }
+            // 50 cm^2 give a side in cm, and so do 500 ml
+            if look.length.is_none() && matches!(text, "ml" | "cl" | "l") {
+                look.length = Some("cm".into());
             }
         }
         if look.bare && units {

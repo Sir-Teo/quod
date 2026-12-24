@@ -36,9 +36,10 @@ pub struct Page {
     pub more: Vec<(String, Expr)>,
     /// What it could have meant, and why it was taken otherwise.
     pub settled: Vec<(String, String)>,
+    /// The words that are not known here, and the place of a phrase that did not get what it needs. Filled for the author
+    /// who asks with [`explain`]; a page asks in many wordings, and needs neither.
     pub unknown: Vec<String>,
     pub misfit: Option<String>,
-    pub near: Vec<&'static str>,
 }
 pub fn limits(units: u64) -> Limits {
     Limits { units: Some(units), bytes: Some(1 << 28), late: quod_num::work::after(10.0), ..Default::default() }
@@ -46,14 +47,17 @@ pub fn limits(units: u64) -> Limits {
 const NAME: &str = "thisAnswer";
 /// So many meanings are worked out. The others are named with a link: nothing that was understood is dropped in silence.
 const WORKED: usize = 4;
+/// As `ask`, with what stood in the way if nothing was understood.
+pub fn explain(r: &Reader, k: &mut Kernel, query: &str) -> Page {
+    let mut page = ask(r, k, query);
+    if page.answers.is_empty() {
+        (page.unknown, page.misfit) = (r.odd(query), r.misfit(query));
+    }
+    page
+}
 pub fn ask(r: &Reader, k: &mut Kernel, query: &str) -> Page {
     let mut page = Page { query: query.into(), ..Default::default() };
     let h = r.read(query);
-    if h.readings.is_empty() {
-        (page.unknown, page.near) = r.declined(query);
-        page.misfit = r.misfit(query);
-        return page;
-    }
     // What would only be refused is not offered
     page.settled = h.settled.iter().filter(|(x, _)| k.fork().answer(&x.expr, limits(10_000_000)).value().is_ok()).map(|(x, why)| (r.echo(&x.expr), why.clone())).collect();
     page.answers = h.readings.iter().take(WORKED).map(|f| answer(r, k, f)).collect();
@@ -82,7 +86,7 @@ fn label(r: &Reader, f: &Reading) -> String {
     if !v.is_empty() {
         return v.join(" and ");
     }
-    let area = f.form.map_or(t.kinds[f.gives].area, |k| t.forms[k].area);
+    let area = f.form.map_or(t.kinds[f.gives].area, |k| t.at(k).area);
     t.areas.iter().find(|a| a.name == area).map_or(String::new(), |a| a.title.into())
 }
 fn answer(r: &Reader, k: &Kernel, f: &Reading) -> Answer {
@@ -96,7 +100,7 @@ fn answer(r: &Reader, k: &Kernel, f: &Reading) -> Answer {
         // 25 Pi and 1/6 are exact, and 78.5398 and 0.16667 are what somebody wants who measures
         let exact = |t: &Expr| (t.is_sym("Pi") || t.is_sym("E")) || t.head_name().is_some_and(|h| matches!(h, "Power" | "Sqrt" | "Log" | "ArcCos"));
         let number = (v.variables().is_empty() && !v.any(&mut |t| t.as_real().is_some()) && !v.head_name().is_some_and(|h| r.table.kind(h).is_ok() && h != "Quantity") && (v.any(&mut |t| exact(t)) || v.as_rat().is_some() && r.table.say(v).contains('/'))).then(|| ("As a decimal".to_string(), Expr::call("N", vec![Expr::call("Slot", vec![Expr::from(1)])]), None));
-        let law = f.form.map(|k| &r.table.forms[k]).filter(|f| matches!(f.does, Does::Relation(_) | Does::System(_)));
+        let law = f.form.map(|k| r.table.at(k)).filter(|f| matches!(f.does, Does::Relation(_) | Does::System(_)));
         for (title, card, next) in number.into_iter().chain(cards(r, f.form.filter(|_| law.is_none()), &f.expr, v)) {
             let record = inner.answer(&slot(&card, &Expr::sym(NAME)), limits(100_000_000));
             // A card is there to help. What it cannot say is left out, not shown as an error.
@@ -113,7 +117,7 @@ fn answer(r: &Reader, k: &Kernel, f: &Reading) -> Answer {
         let mut known = all.value().map_or(vec![], found);
         rest = if f.expr.args().len() == 3 { known.iter().filter(|x| f.expr.args()[1].as_str() != Some(&x.0) && Some(&x.1) != record.value().ok()).cloned().collect() } else { vec![] };
         known.extend(found(given));
-        let form = &r.table.forms[k];
+        let form = r.table.at(k);
         if let Does::Relation(l) | Does::System(l) = &form.does {
             for (title, card) in form.entry.cards {
                 let put = |e: Expr| known.iter().filter_map(|(n, v)| Some((l.letters[l.find(n)?].name, v))).fold(e, |e, (n, v)| e.subst_raw(&Expr::sym(n), v));
@@ -132,7 +136,7 @@ fn answer(r: &Reader, k: &Kernel, f: &Reading) -> Answer {
 fn cards(r: &Reader, form: Option<usize>, call: &Expr, v: &Expr) -> Vec<(String, Expr, Option<String>)> {
     let t = &r.table;
     let mut out = vec![];
-    if let Some((f, all)) = form.map(|f| &t.forms[f]).and_then(|f| Some((f, f.given(call.args_of(f.name)?)?))) {
+    if let Some((f, all)) = form.map(|f| t.at(f)).and_then(|f| Some((f, f.given(call.args_of(f.name)?)?))) {
         let names: Vec<_> = f.params.iter().map(|p| p.name).collect();
         out.extend(f.entry.cards.iter().filter_map(|(title, e)| Some((title.to_string(), put(&quod_expr::parse(e).ok()?, &names, &all), None))));
     }
@@ -182,7 +186,6 @@ impl Page {
                 Some(m) => _ = writeln!(s, "  {m}"),
                 None => _ = writeln!(s, "  not understood{}", if self.unknown.is_empty() { ": all words are known, but not together".into() } else { format!(": {}", self.unknown.join(", ")) }),
             }
-            self.near.iter().for_each(|n| _ = writeln!(s, "  this works: {n}"));
         }
         if self.answers.len() + self.more.len() > 1 {
             _ = writeln!(s, "  this can mean {} things:", self.answers.len() + self.more.len());
@@ -208,5 +211,5 @@ fn short(e: &Expr) -> String {
 /// What completion and the page for a kind need: everything that takes a value of this kind first.
 pub fn about<'t>(r: &'t Reader, v: &Expr) -> Vec<&'t crate::table::Form> {
     let t = &r.table;
-    t.forms.iter().filter(|f| f.prefix.is_empty() && f.params.first().is_some_and(|p| !matches!(t.kinds[p.kind].name, "Any" | "Held" | "Formula") && t.fit(v, p.kind) == Fit::Yes)).collect()
+    t.forms().filter(|f| f.prefix.is_empty() && f.params.first().is_some_and(|p| !matches!(t.kinds[p.kind].name, "Any" | "Held" | "Formula") && t.fit(v, p.kind) == Fit::Yes)).collect()
 }

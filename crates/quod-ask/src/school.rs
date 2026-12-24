@@ -467,7 +467,8 @@ pub fn rephrase(t: &str) -> Vec<String> {
     if let Some(c) = fits(t, "(what|find) (is) (the) missing|unknown|other|third side|leg|angle|sides|angles of *").first() {
         out.push(c[0].to_string());
     }
-    if let Some(c) = fits(t, "wavelength of *").first() {
+    // 440 Hz is a tone, and radio begins far above what anybody hears
+    if let Some(c) = fits(t, "wavelength of (a|an|the) *").first().filter(|c| quod_engine::units::calculate(&format!("{} in kHz", c[0])).and_then(Result::ok).is_none_or(|v| v.value > quod_num::Rat::from(20))) {
         out.push(format!("wavelength of light with frequency {}", c[0]));
     }
     if let Some(c) = fits(t, "(what) (is) (the) arc length of|with|for radius * and angle *").first() {

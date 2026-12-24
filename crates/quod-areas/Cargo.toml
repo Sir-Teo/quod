@@ -1,0 +1,22 @@
+[package]
+name = "quod-areas"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+quod-area.workspace = true
+# One line per area. The person who begins a wave adds all its lines at once, so authors never touch this file.
+area-body = { path = "../../areas/body" }
+area-clock = { path = "../../areas/clock" }
+area-elements = { path = "../../areas/elements" }
+area-figures = { path = "../../areas/figures" }
+area-graphs = { path = "../../areas/graphs" }
+area-lists = { path = "../../areas/lists" }
+area-mechanics = { path = "../../areas/mechanics" }
+area-molecules = { path = "../../areas/molecules" }
+area-numerals = { path = "../../areas/numerals" }
+area-planets = { path = "../../areas/planets" }
+area-school = { path = "../../areas/school" }
+area-strings = { path = "../../areas/strings" }
