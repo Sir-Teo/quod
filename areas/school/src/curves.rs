@@ -576,6 +576,9 @@ pub fn parity(cx: &mut Cx, a: &[Expr]) -> R {
         if let (Some(l), Some(r)) = (size(cx, &at(&f, &x, &p))?, size(cx, &at(&g, &x, &p))?) {
             even &= (l - r).abs() < 1e-6;
             odd &= (l + r).abs() < 1e-6;
+        } else if size(cx, &at(&f, &x, &p))?.is_some() != size(cx, &at(&g, &x, &p))?.is_some() {
+            cx.note(say!("It has a value at only one of {p} and -{p}, so its two halves cannot match", p));
+            (even, odd) = (false, false);
         }
     }
     if even || odd { cx.refuse(No::Unsupported, "Whether it is even or odd could not be decided") } else { Ok(Out::Done(Expr::str("neither"))) }
@@ -781,17 +784,22 @@ fn from_degrees(cx: &mut Cx, e: &Expr, x: &Expr) -> R<Expr> {
 }
 /// All angles between two ends.
 pub fn angles(cx: &mut Cx, a: &[Expr]) -> R {
+    all_angles(cx, &[a[0].clone(), a[1].clone(), a[2].clone(), a[3].clone()], [false; 2])
+}
+/// The same for 0 < x < 360, where the ends themselves are left out.
+pub fn angles_within(cx: &mut Cx, a: &[Expr]) -> R {
+    let Some((lo, hi, open)) = crate::read::ends(&a[1]) else { return cx.refuse(No::Input, "Give the range as in 0 <= x < 360") };
+    all_angles(cx, &[a[0].clone(), lo, hi, a[2].clone()], open)
+}
+fn all_angles(cx: &mut Cx, a: &[Expr; 4], open: [bool; 2]) -> R {
     let of = |e: &Expr| e.args_of("Quantity").map_or(e.clone(), |q| q[0].clone());
     let (lo, hi) = (of(&a[1]), of(&a[2]));
     let degrees = angles_in_degrees(cx, &a[1], &a[2])?;
     let x = letter(&a[0], &a[3]);
     let scale = if degrees { put("Pi/180", &[]) } else { Expr::from(1) };
     let (l, h) = (ask(cx, "aa ss", &[("aa", &lo), ("ss", &scale)])?, ask(cx, "aa ss", &[("aa", &hi), ("ss", &scale)])?);
-    if degrees {
-        cx.note("The angles are in degrees. Both ends are included");
-    } else {
-        cx.note("The angles are in radians. Both ends are included");
-    }
+    let unit = if degrees { "degrees" } else { "radians" };
+    cx.note(say!("The angles are in {unit}. {which}", unit, which = match open { [false, false] => "Both ends are included", [true, true] => "The ends themselves are left out", [true, false] => "Only the upper end is included", [false, true] => "Only the lower end is included" }));
     let e = if degrees { from_degrees(cx, &a[0], &x)? } else { a[0].clone() };
     if cx.explains() {
         let all = roots(cx, &e, &x)?;
@@ -799,6 +807,9 @@ pub fn angles(cx: &mut Cx, a: &[Expr]) -> R {
     }
     let mut v = vec![];
     for r in within(cx, &e, &x, &l, &h)? {
+        if open[0] && yes(cx, "rr == ll", &[("rr", &r), ("ll", &l)]) || open[1] && yes(cx, "rr == ll", &[("rr", &r), ("ll", &h)]) {
+            continue;
+        }
         let d = ask(cx, "rr/ss", &[("rr", &r), ("ss", &scale)])?;
         v.push(if degrees { quod_area::unit::quantity(in_degrees(cx, &r)?, "deg") } else { d });
     }

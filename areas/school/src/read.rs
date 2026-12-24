@@ -177,6 +177,32 @@ pub fn angle(t: &str) -> Option<Expr> {
     let cut = ["°", " degrees", " degree", " deg"].iter().find_map(|w| t.strip_suffix(w));
     match cut { Some(n) => number(n).map(|n| unit::quantity(n, "deg")), None => number(t) }
 }
+/// `0 < x < 360`, `0° ≤ θ ≤ 360°`: both ends, each with its sign. Without a sign that is known, or turned round, it is none.
+pub fn angle_range(t: &str) -> Option<Expr> {
+    let t = t.trim().trim_end_matches(',').replace('\u{2264}', "<=").replace("=<", "<=");
+    let v: Vec<&str> = t.split('<').collect();
+    let [lo, x, hi] = v[..] else { return None };
+    let sign = |after: &str| Expr::str(if after.starts_with('=') { "<=" } else { "<" });
+    let name = x.trim_start_matches('=').trim();
+    (name.chars().count() == 1 && name.chars().all(char::is_alphabetic) || name == "theta").then_some(())?;
+    Some(Expr::list(vec![angle(lo.trim())?, sign(x), angle(hi.trim_start_matches('=').trim())?, sign(hi)])).filter(|e| ends(e).is_some())
+}
+/// The ends of such a range, and whether each is left out.
+pub fn ends(e: &Expr) -> Option<(Expr, Expr, [bool; 2])> {
+    let ([lo, p, hi, q], true) = (e.args(), e.is_list()) else { return None };
+    let open = |s: &Expr| match s.as_str()? { "<" => Some(true), "<=" => Some(false), _ => None };
+    (is_angle(lo) && is_angle(hi)).then_some((lo.clone(), hi.clone(), [open(p)?, open(q)?]))
+}
+pub fn said_range(e: &Expr) -> String {
+    let end = |k: usize| e.args()[k].args_of("Quantity").map_or(e.args()[k].to_string(), |q| format!("{}°", q[0]));
+    let sign = |k: usize| e.args()[k].as_str().unwrap_or("<").to_string();
+    format!("{} {} x {} {}", end(0), sign(1), sign(3), end(2))
+}
+/// `sin x = 1/2, 0 < x < 360`
+pub fn angles_asked(t: &str) -> Option<Expr> {
+    let (e, r) = t.rsplit_once(',')?;
+    Some(Expr::list(vec![wave(e)?, angle_range(r)?]))
+}
 pub fn is_angle(e: &Expr) -> bool {
     e.args_of("Quantity").map_or(e, |a| &a[0]).variables().is_empty() && (e.args_of("Quantity").is_some_and(|a| a.len() == 2 && a[1].as_str() == Some("deg") && plain(&a[0])) || plain(e))
 }

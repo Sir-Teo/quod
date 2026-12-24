@@ -76,6 +76,9 @@ u_{n+1}=2u_n+1, u_1=3 first 5 terms	RecursionTerms[{2*u + 1, {1, 3}}, 5]
 unit vector at 90°	AngleVector[Quantity[90, "deg"]]	
 solve sin x = 0.5 for 0 to 360	SolveAngles[Sin[x] == 1/2, 0, 360, Automatic]	Graph
 solve sin(x+30) = 0.5 for 0 to 360	SolveAngles[Sin[x + 30] == 1/2, 0, 360, Automatic]	Graph
+solve sin(x+30) = 0.5 for 0<x<360	SolveAnglesWithin[Sin[x + 30] == 1/2, {0, "<", 360, "<"}, Automatic]	
+solve sin(x+30) = 0.5 for 0 <= x < 360	SolveAnglesWithin[Sin[x + 30] == 1/2, {0, "<=", 360, "<"}, Automatic]	
+solve sin(x+30) = 0.5, 0 <= x <= 360	SolveAnglesAsked[{Sin[x + 30] == 1/2, {0, "<=", 360, "<="}}]	
 solve sin x = 1/2 in degrees	SolveInDegrees[Sin[x] == 1/2]	Graph
 expand sin(a+b)	SingleAngles[Sin[a + b]]	
 write x^2-6x+2 in the form (x+a)^2+b	WrittenAs[x^2 - 6*x + 2, "p (x + q)^2 + r", Automatic]	Graph
