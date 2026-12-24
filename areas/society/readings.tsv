@@ -1,6 +1,7 @@
 murder rate in brazil	CountryFigure["homicide rate", "Brazil"]	Over the years
 how many doctors per 1000 people does cuba have	CountryFigure["number of doctors", "Cuba", 0]	Over the years ; Over the years
 exports of germany	CountryFigure["exports", "Germany"]	Over the years
+forest area of finland in percent	CountryFigure["forest area", "Finland", 0]	Over the years ; Over the years
 forest area finland	CountryFigure["forest area", "Finland"]	Over the years
 infant mortality in india in 2000	CountryFigure["infant mortality", "India", 2000]	Over the years
 share of people over 65 in japan	CountryFigure["share of people of 65 and over", "Japan", 0]	Over the years ; Over the years
@@ -12,6 +13,20 @@ top 3 countries by exports	HighestCountries["exports", "the world", 3]
 countries with the lowest infant mortality in europe	LowestCountries["infant mortality", "Europe", 10]	
 compare forest area of france and germany	CompareCountries["forest area", {"France", "Germany"}]	Over the years
 murder rate in canada, mexico and the us	CompareCountries["homicide rate", {"Canada", "Mexico", "United States"}]	
+countries with more than 200 million people	CountriesAbove[200000000, "the world"]	
+countries with fewer than 12000 people	CountriesBelow[12000, "the world"]	
+how many countries are there in africa	CountryCount["Africa"]	
+how many countries are in the world	CountryCount["the world"]	
+what percent of the world lives in india	WorldShare["India"]	
+how much bigger is russia than canada	LargerBy["Russia", "Canada"]	
+how much more populous is india than japan	MorePeopleBy["India", "Japan"]	
+how many people per km2 in the netherlands	PeoplePerSquare["Netherlands", "kilometre"]	
+people per square mile in japan	PeoplePerSquareMile["Japan"]	
+100 dollars in 1980 worth today	MoneyThen[Quantity[100, "$"], 1980, 0]	
+100 euros in 2000 worth today in germany	MoneyThenIn["Germany", Quantity[100, "EUR"], 2000, 0]	
+if a town of 12000 grows 3% a year when does it reach 20000	YearsToGrow[12000, 3/100, 20000]	
+gini coefficient of 2 people with income 0 and 100	GiniOf[{0, 100}]	
+gini of 1 1 1 1	GiniOf[{1, 1, 1, 1}]	
 chance to live from 65 to 90	ChanceToLive[65, 90, "everyone"]	Survivors by age
 probability that a 30 year old man lives to 80	ChanceToLive[30, 80, "men"]	Survivors by age
 chance of living to 100	ChanceToReach[100, "everyone"]	Survivors by age
@@ -19,6 +34,7 @@ percentage of women who reach 90	ChanceToReach[90, "women"]	Survivors by age
 life expectancy at 65	YearsLeft[65, "everyone"]	Survivors by age
 life expectancy of a 65 year old woman	YearsLeft[65, "women"]	Survivors by age
 how many years does an 80 year old man have left	YearsLeft[80, "men"]	Survivors by age
+life expectancy of a 65 year old in germany	YearsLeftIn[65, "Germany", "everyone"]	
 grade average of 1, 2, 2, 3	MarkAverage["1, 2, 2, 3"]	
 weighted average of 2 (x2), 3	MarkAverage["2 (x2), 3"]	As a decimal
 weighted average of 90 (30%), 80 (70%)	MarkAverage["90 (30%), 80 (70%)"]	
@@ -31,6 +47,9 @@ what grade is 18 out of 25	PercentToLetter[72]
 grade points for a B+	GradePoints["B+"]	
 i have 85% and the final is worth 20% what do i need to get 90%	FinalNeeded[85, 90, 20]	
 what do i need on the final to get 80 if i have 76 and the final is worth 40%	FinalNeeded[76, 80, 40]	
+my grades are 85, 92, 78 what do i need for a 90 average	NextMarkNeeded["85, 92, 78", 90, 1]	
 what grade do i need to get an average of 2 after 2, 3, 3	NextMarkNeeded["2, 3, 3", 2, 1]	
 i have 80, 90, 70 what score do i need for an average of 85	NextMarkNeeded["80, 90, 70", 85, 1]	
 what do i need on my next test to average 85 with 80, 82, 88	NextMarkNeeded["80, 82, 88", 85, 1]	
+gpa 3.5 in german grade	GermanMark[7/2, 4, "any"]	
+german grade 1.7 to gpa	GermanMarkToGPA[17/10]	

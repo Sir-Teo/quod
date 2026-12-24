@@ -132,3 +132,24 @@ pub fn next(cx: &mut Cx, a: &[Expr]) -> R {
     cx.note(Say::raw(format!("The average is {} now. The next mark counts as much as a plain one of these; whether there is such a mark, your school's scale says", show(&m))));
     Ok(Out::Done(Expr::rat(x)))
 }
+/// The formula that German universities use for marks from elsewhere: the best mark becomes 1, the last that passes 4.
+const GERMAN: (i64, i64) = (1, 3);
+fn hundredths(r: &Rat) -> Rat {
+    Rat::frac((r.to_f64() * 100.0).round() as i64, 100)
+}
+pub fn to_german(cx: &mut Cx, a: &[Expr]) -> R {
+    let (Some(g), Some(best)) = (a[0].as_rat(), a[1].as_rat()) else { return cx.refuse(No::Input, "Give the grade point average as a number, as in 3.5") };
+    let passes: Vec<Rat> = a[2].as_rat().map_or_else(|| vec![Rat::from(1), Rat::from(2)], |p| vec![p]);
+    if g > best || passes.iter().any(|p| *p >= best) { return cx.refuse(No::Input, Say::raw(format!("The best grade is taken as {}, so the average lies between the last one that passes and that. Give another best grade behind it", show(&best)))) }
+    let out: Vec<Expr> = passes.iter().filter(|p| g >= **p).map(|p| Expr::call("Rule", vec![Expr::str(format!("German mark if {} just passes", show(p))), Expr::rat(hundredths(&(&Rat::from(GERMAN.0) + &(&(&Rat::from(GERMAN.1) * &(&best - &g)) / &(&best - p)))))])).collect();
+    if out.is_empty() { return cx.refuse(No::Input, "This average does not pass, and no German mark belongs to it") }
+    cx.note("1 + 3 (best - yours)/(best - lowest that passes), the modified Bavarian formula. Universities keep one decimal, some by cutting and some by rounding. In Germany 1.0 is best and 4.0 just passes");
+    if out.len() > 1 { cx.note("Which grade just passes differs between American schools, D (1.0) or C (2.0), and each German university decides that and may convert in another way") }
+    Ok(Out::Done(Expr::list(out)))
+}
+pub fn from_german(cx: &mut Cx, a: &[Expr]) -> R {
+    let Some(m) = a[0].as_rat().filter(|m| (Rat::from(1)..=Rat::from(4)).contains(m)) else { return cx.refuse(No::Input, "German marks that pass go from 1.0, the best, to 4.0") };
+    let at = |p: i64| { let v = &Rat::from(4) - &(&(&(&m - &Rat::from(1)) * &Rat::from(4 - p)) / &Rat::from(3)); Expr::call("Rule", vec![Expr::str(format!("grade point average if {p}.0 just passes")), Expr::rat(hundredths(&v))]) };
+    cx.note("The modified Bavarian formula turned round, for a scale whose best grade is 4.0. American offices often read a German transcript mark by mark, and give more for a 2");
+    Ok(Out::Done(Expr::list(vec![at(1), at(2)])))
+}

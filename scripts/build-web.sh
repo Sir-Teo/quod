@@ -13,5 +13,6 @@ RUSTFLAGS= cargo build --release -p quod-split
 HOT=scripts/hot.txt
 if command -v node > /dev/null && node scripts/hot.js target/hot.txt; then HOT=target/hot.txt; fi
 target/release/quod-split $T/quod_wasm.wasm $HOT web/core.wasm web/rest.wasm \
-  areas/society/src/figures.txt areas/food/src/figures.txt areas/sky/src/series.txt areas/clock/src/zones.txt
+  areas/society/src/figures.txt areas/food/src/figures.txt areas/sky/src/series.txt areas/clock/src/zones.txt \
+  crates/quod-facts/data/towns.txt
 target/release/quod-split $T/quod_notebook.wasm web/notebook.wasm

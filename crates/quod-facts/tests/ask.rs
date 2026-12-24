@@ -528,6 +528,15 @@ fn numbers_and_names_are_read_whole() {
 fn parts_and_sums_are_not_quietly_dropped() {
     assert!(err("total population of france and germany").contains("not work out a total"));
     assert!(err("average population of france and germany").contains("average"));
+    // The far better known one of a name is taken and the others are named; where none is, the question comes back
+    starts("population of barcelona", "1,686,208");
+    assert!(ok("population of barcelona").notes.iter().any(|n| n.contains("Barcelona, Venezuela")));
+    assert!(ok("population of toledo").reading.contains("Spain") && ok("population of london, canada").reading.contains("Canada"));
+    assert!(err("population of springfield").contains("Add the state") && ok("population of springfield, illinois").reading.contains("Illinois"));
+    // Smaller towns are in a table of their own, and a state is no town
+    starts("population of chamonix", "10,614");
+    assert!(ok("distance from chamonix to geneva").reading.contains("Chamonix-Mont-Blanc"));
+    assert!(err("population of florida").contains("US state"));
     assert!(err("smallest city in france").contains("100,000"));
     assert!(err("population of france excluding paris").contains("don't know"));
     // 1.0080 u in kg, 1.0080 * 1.66053906892e-27

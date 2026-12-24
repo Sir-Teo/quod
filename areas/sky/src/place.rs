@@ -30,6 +30,9 @@ pub fn with(x: f64, places: i32, u: &str) -> Expr {
 pub fn read_place(t: &str) -> Option<Expr> {
     let t = t.trim().trim_matches('"').trim();
     let low = t.to_lowercase().replace('°', " ");
+    if let Some(lat) = match low.trim_start_matches("the ") { "north pole" => Some(90), "south pole" => Some(-90), _ => None } {
+        return Some(Expr::ints(vec![lat, 0]));
+    }
     if low.contains(|c: char| c.is_ascii_digit()) {
         let mut v = vec![];
         for w in low.split([' ', ',']).filter(|w| !w.is_empty()) {
@@ -59,20 +62,23 @@ pub fn said_place(e: &Expr) -> String {
 pub struct Place {
     pub name: String,
     pub spot: Spot,
-    /// What the area of clocks may know the place by; nothing where only degrees were given.
-    zones: Vec<String>,
+    /// Whose time it keeps, such as "Europe/Berlin"; nothing where only degrees were given.
+    zone: Option<String>,
 }
 const SPACE: &str = "Fitted to the planetary ephemeris DE440 (Park, Folkner, Williams, Boggs 2021)";
 /// The source behind everything here.
 pub fn jpl(cx: &mut Cx) {
-    let mut s = Source::new("NASA/JPL", SPACE);
+    source(cx, SPACE)
+}
+pub fn source(cx: &mut Cx, claim: &str) {
+    let mut s = Source::new("NASA/JPL", claim);
     (s.licence, s.valid, s.retrieved) = ("free to use with credit".into(), Some("1900 to 2100".into()), "2026-12-24".into());
     cx.source(Arc::new(s));
 }
 pub fn place(cx: &mut Cx, e: &Expr) -> R<Place> {
     let deg = |x: &Expr| quod_area::draw::num(x).unwrap_or(0.0);
     if let Some([a, b]) = e.args_of("List") {
-        return Ok(Place { name: said_place(e), spot: Spot { lat: deg(a), lon: deg(b) }, zones: vec![] });
+        return Ok(Place { name: said_place(e), spot: Spot { lat: deg(a), lon: deg(b) }, zone: None });
     }
     if e.as_str() == Some(HERE) {
         return cx.refuse(No::Input, "Say where: this is another time in every town. Write, for example, sunrise in Berlin");
@@ -81,10 +87,8 @@ pub fn place(cx: &mut Cx, e: &Expr) -> R<Place> {
         Ok(v) => v,
         Err(why) => { let why = why.text(&|e| e.as_str().map_or_else(|| e.to_string(), String::from)).trim_end_matches('.').to_string(); return cx.refuse(No::Input, say!("{why}. Latitude and longitude work for every place, as in sunrise at 52.5, 13.4", why)) }
     };
-    let Some([said, land, lat, lon]) = v.args_of("List") else { return cx.refuse(No::Input, say!("The town {e} is not known here", e)) };
-    let (said, land) = (said.as_str().unwrap_or("").to_string(), land.as_str().unwrap_or("").to_string());
-    let bare = said.split(',').next().unwrap_or("").to_string();
-    Ok(Place { zones: vec![e.as_str().unwrap_or("").into(), said.clone(), bare, land], name: said, spot: Spot { lat: deg(lat), lon: deg(lon) } })
+    let Some([said, _, lat, lon, zone]) = v.args_of("List") else { return cx.refuse(No::Input, say!("The town {e} is not known here", e)) };
+    Ok(Place { name: said.as_str().unwrap_or("").into(), zone: zone.as_str().map(String::from), spot: Spot { lat: deg(lat), lon: deg(lon) } })
 }
 /// The place that stands for "nobody said where".
 pub const HERE: &str = "here";
@@ -110,6 +114,14 @@ pub fn moment(cx: &mut Cx, e: &Expr) -> R<f64> {
         _ => cx.refuse(No::Input, "This needs a day, such as 24 december 2026"),
     }
 }
+/// From when on something is looked for, in universal time, and whether only a day was given: then it is its beginning.
+pub fn since(cx: &Cx, e: &Expr) -> R<(f64, bool)> {
+    match numbers(e)[..] {
+        [y, m, d] => { within(cx, y)?; Ok((midnight(y, m, d), true)) }
+        [y, m, d, h, min, s] => { within(cx, y)?; Ok((midnight(y, m, d) + (h * 3600 + min * 60 + s) as f64 / 86400.0, false)) }
+        _ => cx.refuse(No::Input, "This needs a day, such as 24 december 2026"),
+    }
+}
 /// The year of a `YearNumber`: a number, or the year of today.
 pub fn year(cx: &Cx, e: &Expr) -> R<i64> {
     let y = e.as_i64().or_else(|| numbers(e).first().copied());
@@ -121,17 +133,24 @@ pub fn date(v: [i64; 6]) -> Expr {
 /// The clocks of a place. Where they are not known, everything is said in universal time.
 pub struct Clock { zone: Option<String> }
 impl Clock {
-    pub fn new(cx: &mut Cx, p: &Place, y: i64) -> R<Clock> {
+    pub fn new(cx: &mut Cx, p: &Place, y: i64) -> Clock {
         // The area of clocks works for these years
-        if (2000..=2099).contains(&y) {
-            for z in &p.zones {
-                if cx.attempt(&local(z, [y, 1, 15, 12, 0, 0]), 2_000_000)?.is_ok_and(|v| numbers(&v).len() == 6) {
-                    return Ok(Clock { zone: Some(z.clone()) });
-                }
-            }
-        }
-        cx.note(if p.zones.is_empty() { "In universal time (UTC), because degrees alone do not say which clocks are in use there" } else { "In universal time (UTC): the clocks of this place are not known here for this year" });
-        Ok(Clock { zone: None })
+        let zone = p.zone.clone().filter(|_| (2000..=2099).contains(&y));
+        cx.note(match (&zone, &p.zone) {
+            (Some(_), _) => say!("In {name}, by the clocks there", name = p.name),
+            (_, None) => say!("For {name}, in universal time (UTC), because degrees alone do not say which clocks are in use there", name = p.name),
+            _ => say!("In {name}, but in universal time (UTC): how its clocks went is known here only for the years 2000 to 2099", name = p.name),
+        });
+        Clock { zone }
+    }
+    /// The moment in universal time at which the clocks there show a time.
+    pub fn moment(&self, cx: &mut Cx, d: [i64; 3], seconds: i64) -> R<f64> {
+        let days = |v: [i64; 6]| midnight(v[0], v[1], v[2]) + (v[3] * 3600 + v[4] * 60 + v[5]) as f64 / 86400.0;
+        let want = midnight(d[0], d[1], d[2]) + seconds as f64 / 86400.0;
+        let mut t = want;
+        // Twice, because the clocks may be changed between the first guess and the moment
+        for _ in 0..2 { t += want - days(self.at(cx, t)?) }
+        Ok(t)
     }
     /// The date and time that the clocks there show, to the minute.
     pub fn at(&self, cx: &mut Cx, ut: f64) -> R<[i64; 6]> {

@@ -27,7 +27,7 @@ BL|Saint Barthélemy,st barthelemy,st barts|North America
 BM|Bermuda|North America
 BN|Brunei,brunei darussalam|Asia
 BO|Bolivia,plurinational state of bolivia|South America
-BQ|Bonaire, Saint Eustatius and Saba,caribbean netherlands,bonaire|North America
+BQ|Bonaire,bonaire saint eustatius and saba,caribbean netherlands|North America
 BR|Brazil|South America
 BS|Bahamas,the bahamas|North America
 BT|Bhutan|Asia

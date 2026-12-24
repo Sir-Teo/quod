@@ -8,6 +8,7 @@ use quod_area::draw::Picture;
 use quod_area::{fold, say, Cx, No, R};
 use quod_expr::Expr;
 
+const MONTHS: [&str; 12] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const HORIZON: &str = "Rise and set are the moments when the upper edge touches a flat horizon at sea level, with 34 arc minutes for the usual bending of light in the air. Hills, buildings and weather shift them by minutes";
 fn plan(cx: &mut Cx, units: u64) -> R<()> {
     jpl(cx);
@@ -24,7 +25,7 @@ fn a_day(cx: &mut Cx, a: &[Expr], units: u64) -> R<Day> {
     plan(cx, units)?;
     let place = place(cx, &a[0])?;
     let d = day(cx, &a[1])?;
-    let clock = Clock::new(cx, &place, d[0])?;
+    let clock = Clock::new(cx, &place, d[0]);
     let (from, to) = clock.around(d);
     Ok(Day { place, clock, day: d, from, to })
 }
@@ -58,7 +59,6 @@ fn crossing(cx: &mut Cx, a: &[Expr], up: bool) -> R {
     let d = a_day(cx, a, 6_000_000)?;
     let v = d.passes(cx, Body::Sun, None)?;
     let Some(x) = v.iter().find(|x| x.1 == up) else { return never(cx, &d, up) };
-    cx.note(say!("In {name}, by the clocks there", name = d.place.name.clone()));
     cx.note(HORIZON);
     done(date(x.0))
 }
@@ -90,7 +90,6 @@ pub fn sun_times(cx: &mut Cx, a: &[Expr]) -> R {
     out.push(rule("highest at", text(clock(top))));
     out.push(rule("height then", with(h, 1, "°")));
     if v.is_empty() { cx.note(if h > 0.0 { "The Sun does not set on this day (midnight sun)" } else { "The Sun does not rise on this day (polar night)" }) }
-    cx.note(say!("In {name}, by the clocks there", name = d.place.name.clone()));
     cx.note(HORIZON);
     done(Expr::list(out))
 }
@@ -139,7 +138,7 @@ pub fn night_length(cx: &mut Cx, a: &[Expr]) -> R {
 pub fn solar_noon(cx: &mut Cx, a: &[Expr]) -> R {
     let d = a_day(cx, a, 6_000_000)?;
     let Some((t, h)) = d.top(cx, Body::Sun)? else { return cx.refuse(No::Unsupported, "This cannot be worked out here") };
-    cx.note(say!("In {name}. The Sun is then {h} high", name = d.place.name.clone(), h = with(h, 1, "°")));
+    cx.note(say!("The Sun is then {h} high", h = with(h, 1, "°")));
     done(date(t))
 }
 pub fn twilight(cx: &mut Cx, a: &[Expr]) -> R {
@@ -152,7 +151,6 @@ pub fn twilight(cx: &mut Cx, a: &[Expr]) -> R {
         }
     }
     cx.note("Civil twilight begins and ends with the middle of the Sun 6\u{b0} below the horizon, nautical with 12\u{b0} and astronomical with 18\u{b0}. After civil dusk most work outside needs a lamp; after astronomical dusk the sky is fully dark");
-    cx.note(say!("In {name}, by the clocks there", name = d.place.name.clone()));
     done(Expr::list(out))
 }
 pub fn golden_hour(cx: &mut Cx, a: &[Expr]) -> R {
@@ -160,7 +158,6 @@ pub fn golden_hour(cx: &mut Cx, a: &[Expr]) -> R {
     let (low, high) = (d.passes(cx, Body::Sun, Some(-4.0))?, d.passes(cx, Body::Sun, Some(6.0))?);
     let get = |v: &[([i64; 6], bool, f64)], up: bool| v.iter().find(|x| x.1 == up).map_or("none".to_string(), |x| clock(x.0));
     cx.note("The golden hour is no fixed term: photographers mean about the time with the Sun between 4\u{b0} below and 6\u{b0} above the horizon");
-    cx.note(say!("In {name}, by the clocks there", name = d.place.name.clone()));
     done(Expr::list(vec![rule("morning", text(format!("{} to {}", get(&low, true), get(&high, true)))), rule("evening", text(format!("{} to {}", get(&high, false), get(&low, false))))]))
 }
 /// What the air lifts at a height in degrees, after Bennett (1982), for the usual pressure and 10 degrees.
@@ -173,16 +170,56 @@ fn wind(az: f64) -> &'static str {
 }
 pub fn where_is(cx: &mut Cx, a: &[Expr]) -> R {
     plan(cx, 200_000)?;
-    let ((b, said), p) = (the(cx, &a[0])?, place(cx, &a[1])?);
+    let b = the(cx, &a[0])?.0;
+    if numbers(&a[2]).len() == 3 {
+        let d = a_day(cx, &a[1..], 6_000_000)?;
+        let Some((t, _)) = d.top(cx, b)? else { return cx.refuse(No::Undefined, "It does not come to its highest point on this day. Say at which time") };
+        cx.note(say!("No time was said. This is the highest point of the day, at {t}", t = clock(t)));
+        let t = d.clock.moment(cx, d.day, t[3] * 3600 + t[4] * 60)?;
+        return stands(cx, b, d.place.spot, t);
+    }
+    let p = place(cx, &a[1])?;
     let t = moment(cx, &a[2])?;
-    let [h, az, _] = above(b, p.spot, t);
+    cx.note(say!("In {name}", name = p.name));
+    stands(cx, b, p.spot, t)
+}
+/// The same for a time that the clocks of the place show.
+pub fn where_then(cx: &mut Cx, a: &[Expr]) -> R {
+    let b = the(cx, &a[0])?.0;
+    let d = a_day(cx, &[a[1].clone(), a[3].clone()], 200_000)?;
+    let s = numbers(&a[2]).iter().fold(0, |s, x| s * 60 + x);
+    let t = d.clock.moment(cx, d.day, s)?;
+    // Twelve by the clock is not when the Sun stands highest
+    if b == Body::Sun { if let Some((t, h)) = d.top(cx, b)? { cx.note(say!("Highest on this day: {h} at {at}", h = with(h, 1, "\u{b0}"), at = clock(t))) } }
+    stands(cx, b, d.place.spot, t)
+}
+fn stands(cx: &mut Cx, b: Body, s: Spot, t: f64) -> R {
+    let [h, az, _] = above(b, s, t);
     let h = h + lift(h);
-    cx.note(say!("{said} in {name}, with the bending of light in the air", said, name = p.name));
+    cx.note("With the bending of light in the air, which lifts what stands low");
     done(Expr::list(vec![rule("height above the horizon", with(h, 1, "°")), rule("direction", text(wind(az))), rule("azimuth from north over east", with(az, 1, "°")), rule("can be seen", text(if h > 0.0 { "above the horizon" } else { "below the horizon" }))]))
+}
+/// Sunrise and sunset on four days of a month, for a question that names no day.
+pub fn sun_month(cx: &mut Cx, a: &[Expr]) -> R {
+    plan(cx, 24_000_000)?;
+    let y = year(cx, &a[2])?;
+    let Some(m) = a[1].as_i64().filter(|m| (1..=12).contains(m)) else { return cx.refuse(No::Input, "This needs a month") };
+    let last = (midnight(y + m / 12, m % 12 + 1, 1) - midnight(y, m, 1)) as i64;
+    let mut out = vec![];
+    for d in [1, 11, 21, last] {
+        let day = a_day(cx, &[a[0].clone(), named([y, m, d])], 0)?;
+        let v = day.passes(cx, Body::Sun, None)?;
+        let get = |up: bool| v.iter().find(|x| x.1 == up).map_or("none".into(), |x| clock(x.0));
+        let light = sunlight(day.place.spot, day.day);
+        let said = if v.is_empty() { (if light > 0.5 { "midnight sun" } else { "polar night" }).to_string() } else { format!("{} to {}, {}", get(true), get(false), length(light)) };
+        out.push(rule(format!("{d} {} {y}", MONTHS[m as usize - 1]), text(said)));
+    }
+    cx.note(HORIZON);
+    done(Expr::list(out))
 }
 /// Rise, highest point and set of the Moon or a planet on a day.
 pub fn body_times(cx: &mut Cx, a: &[Expr]) -> R {
-    let (b, said) = the(cx, &a[0])?;
+    let b = the(cx, &a[0])?.0;
     let d = a_day(cx, &a[1..], 9_000_000)?;
     let (v, top) = (d.passes(cx, b, None)?, d.top(cx, b)?);
     let mut out = vec![];
@@ -191,10 +228,10 @@ pub fn body_times(cx: &mut Cx, a: &[Expr]) -> R {
         out.push(rule(n, text(if w.is_empty() { "not on this day".into() } else { w.join(" and ") })));
     }
     if let Some((t, h)) = top { out.extend([rule("highest at", text(clock(t))), rule("height then", with(h, 1, "°"))]) }
+    if v.is_empty() { out.insert(0, rule("all day", text(format!("{} the horizon", if top.is_some_and(|t| t.1 > 0.0) { "above" } else { "below" })))) }
     if b == Body::Moon {
         cx.note("The Moon rises about 50 minutes later each day, so once in a month there is a day without its rise, and one without its set");
     }
-    cx.note(say!("{said} in {name}, by the clocks there", said, name = d.place.name.clone()));
     cx.note(HORIZON);
     done(Expr::list(out))
 }
@@ -272,18 +309,18 @@ pub fn is_phase(e: &Expr) -> bool {
 pub fn next_phase(cx: &mut Cx, a: &[Expr]) -> R {
     plan(cx, 300_000)?;
     let k = PHASES.iter().position(|p| a[0].as_str() == Some(p)).unwrap_or(2);
-    let d = day(cx, &a[1])?;
-    // From the beginning of that day, so that a full moon tonight is not passed over
-    let v = civil(universal(phase(k, even(midnight(d[0], d[1], d[2])))), 60);
+    let (from, whole) = since(cx, &a[1])?;
+    let t = universal(phase(k, even(from)));
+    // From the beginning of a day, so that a full moon tonight is not passed over
+    if whole && t < from + 1.0 { cx.note(say!("This one is on the day itself. The next one after it is at {d}", d = date(civil(universal(phase(k, even(t + 20.0))), 60)))) }
     cx.note(UNIVERSAL);
-    done(date(v))
+    done(date(civil(t, 60)))
 }
-/// The last one that is over when the day begins.
+/// The last one that is over at a moment, or when a day begins.
 pub fn last_phase(cx: &mut Cx, a: &[Expr]) -> R {
     plan(cx, 300_000)?;
     let k = PHASES.iter().position(|p| a[0].as_str() == Some(p)).unwrap_or(2);
-    let d = day(cx, &a[1])?;
-    let to = even(midnight(d[0], d[1], d[2]));
+    let to = even(since(cx, &a[1])?.0);
     let t = [31.0, 28.0].iter().map(|b| phase(k, to - b)).filter(|t| *t < to).fold(f64::MIN, f64::max);
     cx.note(UNIVERSAL);
     done(date(civil(universal(t), 60)))
@@ -358,13 +395,42 @@ pub fn season_start(cx: &mut Cx, a: &[Expr]) -> R {
 pub fn next_season(cx: &mut Cx, a: &[Expr]) -> R {
     plan(cx, 200_000)?;
     let k = SEASONS.iter().position(|s| a[0].as_str() == Some(s)).unwrap_or(0);
-    let d = day(cx, &a[1])?;
-    let from = midnight(d[0], d[1], d[2]);
-    let t = universal(season(k, d[0]));
-    let t = if t >= from { t } else { universal(season(k, d[0] + 1)) };
+    let (from, whole) = since(cx, &a[1])?;
+    let y = civil(from, 1)[0];
+    let [t, after] = [0, 1].map(|n| universal(season(k, y + n)));
+    let (t, after) = if t >= from { (t, after) } else { (after, universal(season(k, y + 2))) };
+    if whole && t < from + 1.0 { cx.note(say!("This is on the day itself. The next one after it is at {d}", d = date(civil(after, 60)))) }
     cx.note(NORTH);
     cx.note(UNIVERSAL);
     done(date(civil(t, 60)))
+}
+/// How many days from now to the day on which a season begins.
+pub fn days_to_season(cx: &mut Cx, a: &[Expr]) -> R {
+    plan(cx, 200_000)?;
+    let k = SEASONS.iter().position(|s| a[0].as_str() == Some(s)).unwrap_or(0);
+    let from = since(cx, &a[1])?.0.floor();
+    let y = civil(from, 1)[0];
+    let Some([y, m, d, ..]) = [y, y + 1].map(|y| civil(universal(season(k, y)), 60)).into_iter().find(|v| midnight(v[0], v[1], v[2]) >= from) else { return cx.refuse(No::Unsupported, "None was found") };
+    cx.note(say!("To {d}, by universal time", d = Expr::call("DateObject", vec![Expr::ints(vec![y, m, d])])));
+    cx.note(NORTH);
+    done(Expr::call("Quantity", vec![Expr::from((midnight(y, m, d) - from) as i64), text("days")]))
+}
+/// The next equinox, or the next solstice.
+fn soon(cx: &mut Cx, e: &Expr, ks: [usize; 2]) -> R {
+    plan(cx, 400_000)?;
+    let (from, _) = since(cx, e)?;
+    let y = civil(from, 1)[0];
+    let all = [y, y + 1].into_iter().flat_map(|y| ks.map(|k| (universal(season(k, y)), k)));
+    let Some((t, k)) = all.filter(|x| x.0 >= from).min_by(|a, b| a.0.total_cmp(&b.0)) else { return cx.refuse(No::Unsupported, "None was found") };
+    cx.note(say!("The beginning of {s} in the northern half of the Earth and of {o} in the southern", s = SEASONS[k], o = SEASONS[(k + 2) % 4]));
+    cx.note(UNIVERSAL);
+    done(date(civil(t, 60)))
+}
+pub fn next_equinox(cx: &mut Cx, a: &[Expr]) -> R {
+    soon(cx, &a[0], [0, 2])
+}
+pub fn next_solstice(cx: &mut Cx, a: &[Expr]) -> R {
+    soon(cx, &a[0], [1, 3])
 }
 pub fn seasons(cx: &mut Cx, a: &[Expr]) -> R {
     plan(cx, 300_000)?;
@@ -404,6 +470,42 @@ pub fn earth_orbit(cx: &mut Cx, a: &[Expr]) -> R {
 }
 
 // ---------- the planets ----------
+
+/// Days in which a planet goes round the Sun and in which it turns once against the stars; less than nothing where it turns
+/// the other way round. NASA/JPL, Planetary Physical Parameters.
+const TURNS: [[f64; 2]; 8] = [[87.9693, 58.6462], [224.7008, -243.018], [365.2564, 0.997_269_68], [686.9796, 1.025_956_76], [4332.82, 0.413_54], [10_755.7, 0.444_01], [30_687.15, -0.718_33], [60_190.03, 0.671_25]];
+fn which_planet(cx: &Cx, e: &Expr) -> R<(usize, &'static str)> {
+    match the(cx, e)? { (Body::Planet(k), n) => Ok((k, n)), _ => cx.refuse(No::Input, "This needs a planet, such as Mars") }
+}
+fn physical(cx: &mut Cx) {
+    crate::place::source(cx, "Planetary Physical Parameters: orbital and rotation periods");
+}
+/// `10 h` or `117 days`, whichever says more.
+fn span(days: f64) -> Expr {
+    if days.abs() < 3.0 { with(days.abs() * 24.0, 2, "h") } else { with(days.abs(), if days.abs() < 1000.0 { 1 } else { 0 }, "days") }
+}
+pub fn planet_day(cx: &mut Cx, a: &[Expr]) -> R {
+    let (k, name) = which_planet(cx, &a[0])?;
+    physical(cx);
+    let [year, turn] = TURNS[k];
+    let day = 1.0 / (1.0 / turn - 1.0 / year);
+    cx.note("A day as we live it goes from noon to noon. It differs from one turn against the stars because the planet moves on around the Sun meanwhile");
+    if turn < 0.0 { cx.note(say!("{name} turns the other way round than the Earth, so the Sun rises in the west there", name)) }
+    done(Expr::list(vec![rule("from noon to noon", span(day)), rule("one turn against the stars", span(turn))]))
+}
+pub fn planet_year(cx: &mut Cx, a: &[Expr]) -> R {
+    let (k, name) = which_planet(cx, &a[0])?;
+    physical(cx);
+    cx.note(say!("The time in which {name} goes round the Sun once, against the stars", name));
+    done(Expr::list(vec![rule("in days on Earth", with(TURNS[k][0], if k < 4 { 1 } else { 0 }, "days")), rule("in years on Earth", rounded(TURNS[k][0] / 365.25, 2))]))
+}
+pub fn planet_age(cx: &mut Cx, a: &[Expr]) -> R {
+    let (k, name) = which_planet(cx, &a[1])?;
+    physical(cx);
+    let age = quod_area::draw::num(&a[0]).unwrap_or(0.0) * 365.2425;
+    cx.note(say!("As many times has {name} gone round the Sun in this time. One year there is {d} here", name, d = with(TURNS[k][0], 0, "days")));
+    done(with(age / TURNS[k][0], 1, "years"))
+}
 
 pub fn distance(cx: &mut Cx, a: &[Expr]) -> R {
     plan(cx, 100_000)?;
@@ -557,20 +659,20 @@ fn one_eclipse(cx: &mut Cx, e: &Eclipse, sun: bool) -> R {
 }
 pub fn last_eclipse(cx: &mut Cx, a: &[Expr]) -> R {
     plan(cx, 10_000_000)?;
-    let d = day(cx, &a[1])?;
-    let to = even(midnight(d[0], d[1], d[2]));
+    let to = even(since(cx, &a[1])?.0);
     // Within 400 days there are eclipses of both kinds
     match both(&a[0], to - 400.0, to).last() { Some((e, sun)) => one_eclipse(cx, e, *sun), None => cx.refuse(No::Unsupported, "None was found in the year before") }
 }
 pub fn next_eclipse(cx: &mut Cx, a: &[Expr]) -> R {
     plan(cx, 30_000_000)?;
-    let d = day(cx, &a[1])?;
-    let from = even(midnight(d[0], d[1], d[2]));
+    let (start, whole) = since(cx, &a[1])?;
+    let from = even(start);
     let total = a[2].is_sym("True");
     for k in 0..12 {
         let v = both(&a[0], from + k as f64 * 180.0, from + (k + 1) as f64 * 180.0);
         if let Some((e, sun)) = v.iter().find(|x| !total || matches!(x.0.kind, Kind::Total | Kind::Hybrid)) {
             if universal(e.at) > midnight(2101, 1, 1) { break }
+            if whole && universal(e.at) < start + 1.0 { cx.note("This one is on the day itself; ask from the next day for the one after it") }
             return one_eclipse(cx, e, *sun);
         }
     }
@@ -623,11 +725,11 @@ pub fn eclipse_at(cx: &mut Cx, a: &[Expr]) -> R {
             let y = civil(universal(e.at), 60)[0];
             if y > 2100 { break }
             if e.kind == Kind::Penumbral { continue }
-            let c = Clock::new(cx, &p, y)?;
+            let c = Clock::new(cx, &p, y);
             let v = if sun { sun_there(cx, &e, &p, &c)? } else { moon_there(cx, &e, &p, &c)? };
             if let Some(mut v) = v {
                 v.insert(0, rule("eclipse", text(if sun { "of the Sun" } else { "of the Moon" })));
-                cx.note(say!("In {name}, by the clocks there. Times are good to about a minute; penumbral eclipses of the Moon are left out", name = p.name));
+                cx.note("Times are good to about a minute; penumbral eclipses of the Moon are left out");
                 if sun { cx.note(NEVER) }
                 return done(Expr::list(v));
             }
@@ -640,7 +742,7 @@ pub fn eclipses_at(cx: &mut Cx, a: &[Expr]) -> R {
     plan(cx, 20_000_000)?;
     let (p, y) = (place(cx, &a[0])?, year(cx, &a[1])?);
     let (from, to) = a_year(y);
-    let c = Clock::new(cx, &p, y)?;
+    let c = Clock::new(cx, &p, y);
     let mut out = vec![];
     for (e, sun) in both(&a[2], from, to) {
         if e.kind == Kind::Penumbral { continue }
@@ -649,10 +751,10 @@ pub fn eclipses_at(cx: &mut Cx, a: &[Expr]) -> R {
         let get = |n: &str| v.iter().find_map(|r| match r.args() { [k, x] if k.as_str() == Some(n) => Some(x.as_str().map_or_else(|| x.to_string(), String::from)), _ => None }).unwrap_or_default();
         let l = c.at(cx, universal(e.at))?;
         let said = if sun { format!("{} to {}, {}, Sun covered {}", get("begins"), get("ends"), get("kind there"), get("Sun covered")) } else { format!("{} to {}, {}", get("begins"), get("ends"), get("kind")) };
-        out.push(rule(format!("{} of {} {}", if sun { "Sun" } else { "Moon" }, l[2], ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][l[1] as usize - 1]), text(said)));
+        out.push(rule(format!("{} of {} {}", if sun { "Sun" } else { "Moon" }, l[2], MONTHS[l[1] as usize - 1]), text(said)));
     }
     if out.is_empty() { return cx.refuse(No::Undefined, say!("No eclipse of this kind can be seen in {name} in {y}, apart from penumbral ones of the Moon, which are hardly noticed", name = p.name, y)) }
-    cx.note(say!("In {name}, by the clocks there, if the sky is clear. Times are good to about a minute", name = p.name));
+    cx.note("If the sky is clear. Times are good to about a minute");
     cx.note(NEVER);
     done(Expr::list(out))
 }

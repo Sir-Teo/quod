@@ -20,6 +20,7 @@ Everything was retrieved on 2026-12-23.
 | `planets.tsv` (rows marked `nssdc`) | Planetary Fact Sheets, D. R. Williams, NASA Goddard Space Flight Center, <https://nssdc.gsfc.nasa.gov/planetary/factsheet/> | US government work, public domain |
 | `latest.tsv`, `history.tsv` | The World Bank: World Development Indicators, <https://data.worldbank.org> | CC BY 4.0 |
 | `countries.tsv`, `cities.tsv` | GeoNames, <https://www.geonames.org> (`countryInfo.txt`, `cities15000.zip`) | CC BY 4.0 |
+| `towns.txt` | GeoNames, <https://www.geonames.org> (cities1000 and cities15000), as carried by the Python package geonamescache 3.0.2 | CC BY 4.0 |
 | `countries.tsv`, columns `*_wikidata` | Wikidata, <https://www.wikidata.org> | CC0 1.0 |
 | `substances.tsv` | written for Quod, compared with PubChem and Wikidata; a few names neither lists were checked by hand | MIT, like the code |
 | `../tests/truth/worldbank.tsv` (tests only, not in the program) | The World Bank: World Development Indicators, <https://data.worldbank.org>, a random selection of figures as published | CC BY 4.0 |
@@ -37,6 +38,8 @@ CC BY asks for changes to be stated.
   rounded to the digits shown by `build_tsv.py`; the yearly history of 13 of them from 1960 is rounded to three to five significant digits.
   Regional and income groups are left out, except the world and the European Union.
 * GeoNames: a selection of columns; cities of 100,000 people or more and capitals; coordinates rounded to 0.01 degree.
+  `towns.txt` has the towns of 15,000 people or more and the smaller ones with fifteen names or more, plus 27 places people
+  travel to; a town that is listed twice within half a degree is there once.
 * NASA: units changed to km, kg, K, °C and g/cm^3; no figure recomputed.
 * Dropped from Wikidata's figures: a boiling point of silver that repeated its melting point, and an
   electronegativity of helium that isn't on Pauling's scale. Dropped from the World Bank's: Turkmenistan's

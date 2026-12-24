@@ -275,11 +275,35 @@ pub fn object(cx: &mut Cx, a: &[Expr]) -> R {
                 Some("Today") => named(cx, "$Today", 0, t),
                 Some("Tomorrow") => named(cx, "$Today", 1, t),
                 Some("Yesterday") => named(cx, "$Today", -1, t),
-                _ => cx.refuse(No::Input, fault(t)),
+                _ => match yearless(t) { Some((m, d)) => coming(cx, m, d, t), None => cx.refuse(No::Input, fault(t)) },
             },
             _ => cx.refuse(No::Input, fault(t)),
         },
     }
+}
+/// Month and day of `21 june`.
+fn yearless(t: &str) -> Option<(i64, i64)> {
+    let low = fold(t).replace(',', " ");
+    let v: Vec<&str> = low.split_whitespace().filter(|w| *w != "of" && *w != "the" && *w != "on").collect();
+    let nth = |t: &str| whole(["st", "nd", "rd", "th"].iter().find_map(|e| t.strip_suffix(e)).unwrap_or(t)).filter(|d| (1..=31).contains(d));
+    let [a, b] = v[..] else { return None };
+    month(a).zip(nth(b)).or(month(b).zip(nth(a)))
+}
+/// The next day of this name, from today on. Which year is meant is said, because it was not.
+fn coming(cx: &mut Cx, m: i64, d: i64, t: &str) -> R {
+    if d > days(2000, m) {
+        return cx.refuse(No::Input, say!("There is no such day: {m} has {n} days", m = MONTHS[m as usize - 1], n = days(2000, m)));
+    }
+    let now = cx.value(&Expr::sym("$Today"))?;
+    if now.head_name() != Some("DateObject") || numbers(&now).is_none() {
+        return cx.refuse(No::Input, fault(t));
+    }
+    let today = get(&now).0;
+    let y = date(today)[0];
+    // A 29 February comes within eight years
+    let Some(n) = (y..y + 9).filter(|y| d <= days(*y, m)).map(|y| number(y, m, d)).find(|n| *n >= today) else { return cx.refuse(No::Input, fault(t)) };
+    cx.note(say!("No year was given, so this is for the next one: {d}", d = day(within(cx, n)?)));
+    Ok(Out::Done(day(n)))
 }
 /// The program around this one knows what day it is and gives it a name in the session.
 fn named(cx: &mut Cx, name: &str, by: i64, t: &str) -> R {

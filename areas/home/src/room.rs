@@ -9,12 +9,14 @@ use quod_num::Rat;
 fn int(n: i64) -> Rat {
     Rat::from(n)
 }
-/// What is added for cutting and breakage, from 0 to 1.
-fn waste(cx: &mut Cx, e: &Expr) -> R<Rat> {
+const CUTTING: &str = "for cutting and breakage";
+const SPILLING: &str = "for what is spilt and for uneven ground";
+/// What is added for something that is lost, from 0 to 1.
+fn waste(cx: &mut Cx, e: &Expr, why: &'static str) -> R<Rat> {
     match e.as_rat() {
         Some(w) if !w.is_neg() && w <= int(1) => {
             let p = percent(e);
-            cx.note(if w.is_zero() { "Nothing is added for cutting and breakage".into() } else { say!("With {p} more for cutting and breakage. That is an assumption: change it with Waste, or write with 15% waste", p) });
+            cx.note(if w.is_zero() { say!("Nothing is added {why}", why) } else { say!("With {p} more {why}. That is an assumption: change it with Waste, or write with 15% waste", p, why) });
             Ok(&w + &int(1))
         }
         _ => cx.refuse(No::Input, "The part for waste is a number from 0 to 1, such as 1/10 for 10 %"),
@@ -76,6 +78,26 @@ pub fn paint_all(cx: &mut Cx, a: &[Expr]) -> R {
     let zero = rat(int(0), "m^2");
     paint_room(cx, &[a[0].clone(), a[1].clone(), a[2].clone(), a[3].clone(), zero, Expr::sym("True")])
 }
+/// A room whose height was not said: the walls need it, so a usual one is taken and named.
+pub fn paint_usual(cx: &mut Cx, a: &[Expr]) -> R {
+    let floor = if is_flat(&a[0]) { a[0].clone() } else {
+        // Of all rooms with this floor the square one has the least wall
+        let m2 = square(cx, &a[0])?;
+        let Some(side) = Rat::from_f64((m2.to_f64().sqrt() * 1000.0).round() / 1000.0).filter(|s| !s.is_zero()) else { return cx.refuse(No::Input, "This floor is too small") };
+        cx.note(say!("A square room is assumed, {s} on each side; a long one has more wall. Write length and width for a closer figure", s = rat(round(&side, 2), "m")));
+        list(vec![rat(side.clone(), "m"), rat(side, "m")])
+    };
+    let h = if imperial(like(&a[0])) { rat(int(8), "ft") } else { rat(Rat::frac(5, 2), "m") };
+    cx.note(say!("The walls are taken to be {h} high, because their height was not said. Write it behind the room: 2.7 m high", h));
+    paint_room(cx, &[floor, h, a[1].clone(), a[2].clone(), rat(int(0), "m^2"), Expr::sym("False")])
+}
+/// Length times width, in both worlds.
+pub fn floor_area(cx: &mut Cx, a: &[Expr]) -> R {
+    let m2 = square(cx, &a[0])?;
+    let feet = round(&number(cx, &rat(m2.clone(), "m^2"), "ft^2")?, 2);
+    cx.note("Length times width, rounded to hundredths");
+    done(list(vec![rule("in square metres", rat(round(&m2, 2), "m^2")), rule("in square feet", rat(feet, "ft^2"))]))
+}
 /// What a ground costs at so much for a square metre.
 pub fn ground_cost(cx: &mut Cx, a: &[Expr]) -> R {
     let m2 = square(cx, &a[0])?;
@@ -92,7 +114,7 @@ pub fn tiles(cx: &mut Cx, a: &[Expr]) -> R {
     let m2 = square(cx, &a[0])?;
     let one = &t[0] * &t[1];
     let bare = count(cx, &(&m2 / &one))?;
-    let all = &(&m2 / &one) * &waste(cx, &a[2])?;
+    let all = &(&m2 / &one) * &waste(cx, &a[2], CUTTING)?;
     let n = count(cx, &all)?;
     cx.note("Counted by area: a joint of some millimetres makes it one tile in a hundred less, and many cuts along the edges make it more");
     done(list(vec![rule("tiles", Expr::from(n)), rule("without waste", Expr::from(bare)), rule("area", area(cx, &m2, like(&a[0]))?)]))
@@ -123,7 +145,7 @@ pub fn tile_plot(cx: &mut Cx, a: &[Expr]) -> R {
 }
 pub fn flooring(cx: &mut Cx, a: &[Expr]) -> R {
     let (m2, like) = (square(cx, &a[0])?, like(&a[0]).clone());
-    let need = &m2 * &waste(cx, &a[2])?;
+    let need = &m2 * &waste(cx, &a[2], CUTTING)?;
     let mut out = vec![];
     if a[1].args_of("Quantity").is_some() {
         let one = number(cx, &a[1], "m^2")?;
@@ -191,7 +213,7 @@ fn bags(cx: &mut Cx, m3: &Rat, bag: &Expr, out: &mut Vec<Expr>) -> R<()> {
 }
 const MASS: &str = "One cubic metre of ordinary concrete weighs about 2.4 t. How thick it has to be, how strong and what goes under it is not answered here";
 pub fn slab(cx: &mut Cx, a: &[Expr]) -> R {
-    let (bare, more) = (cubic(cx, &a[0])?, waste(cx, &a[1])?);
+    let (bare, more) = (cubic(cx, &a[0])?, waste(cx, &a[1], SPILLING)?);
     let m3 = &bare * &more;
     let mut out = volumes(cx, &m3, &a[0].args()[0])?;
     if more != int(1) {
@@ -207,7 +229,7 @@ pub fn holes(cx: &mut Cx, a: &[Expr]) -> R {
     let (d, t) = (number(cx, &a[1], "m")?.to_f64(), number(cx, &a[2], "m")?.to_f64());
     let one = std::f64::consts::PI * d * d / 4.0 * t;
     let Some(m3) = Rat::from_f64((one * n as f64 * 1e6).round() / 1e6).filter(|v| v.to_f64() > 0.0) else { return cx.refuse(No::Input, "These holes are too small to fill") };
-    let m3 = &round(&m3, 6) * &waste(cx, &a[3])?;
+    let m3 = &round(&m3, 6) * &waste(cx, &a[3], SPILLING)?;
     let mut out = volumes(cx, &m3, &a[1])?;
     out.push(rule("weight", rat(round(&(&m3 * &int(2400)), 0), "kg")));
     cx.note("The whole hole is filled; the post in it takes some room away");
@@ -238,9 +260,9 @@ pub fn bricks(cx: &mut Cx, a: &[Expr]) -> R {
     let (b, j) = (metres(cx, &a[1])?, number(cx, &a[2], "m")?);
     let one = &(&b[0] + &j) * &(&b[1] + &j);
     let bare = &m2 / &one;
-    let all = &bare * &waste(cx, &a[3])?;
+    let all = &bare * &waste(cx, &a[3], CUTTING)?;
     let n = count(cx, &all)?;
-    cx.note(say!("A wall one brick thick, seen from the front: bricks of {l} by {h} with a joint of {j}. The size is an assumption, the usual one in Britain; change it with Brick. Strength and safety are not answered here", l = &a[1].args()[0], h = &a[1].args()[1], j = &a[2]));
+    cx.note(say!("A single skin, half a brick thick (102.5 mm), laid lengthwise: bricks of {l} by {h} with a joint of {j}. A wall a whole brick thick takes twice as many. The size is an assumption, the usual one in Britain; change it with Brick. Strength and safety are not answered here", l = &a[1].args()[0], h = &a[1].args()[1], j = &a[2]));
     done(list(vec![rule("bricks", Expr::from(n)), rule("for a square metre", Expr::rat(round(&one.recip(), 1))), rule("without waste", Expr::from(count(cx, &bare)?))]))
 }
 pub fn spread(cx: &mut Cx, a: &[Expr]) -> R {

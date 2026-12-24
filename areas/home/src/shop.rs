@@ -29,8 +29,13 @@ impl Whole for Rat {
         -&Rat::from((-self).floor())
     }
 }
-/// An amount of money in whole cents, in this currency or in none. The page says that it was rounded.
+/// An amount of money in whole cents, in this currency or in none, and what is less than a cent a little finer. The
+/// page says that it was rounded.
 pub fn money(cx: &mut Cx, r: &Rat, coin: &str) -> Expr {
+    if *r < Rat::frac(1, 100) && !r.is_zero() {
+        cx.note("Less than a cent, rounded to hundredths of a cent");
+        return quantity(Expr::rat(round(r, 4)), coin);
+    }
     let c = round(r, 2);
     if c != *r {
         cx.note("Money is rounded to whole cents");
@@ -150,13 +155,17 @@ pub fn running_cost(cx: &mut Cx, a: &[Expr]) -> R {
     cx.note("Power times time times price, as if the device drew this power the whole time. Fridges, heaters and washing machines switch on and off, so they use less than the figure on their plate says");
     done(list(out))
 }
+/// The hours that something is on, over all the days that were named.
+fn hours(cx: &mut Cx, e: &Expr) -> R<Rat> {
+    Ok(match e.args_of("List") {
+        Some([h, all]) => { let (h, d) = (number(cx, h, "h")?, number(cx, all, "d")?); if h > int(24) { return cx.refuse(No::Input, "A day has 24 hours") } &h * &d }
+        _ if e.as_str().is_some() => { cx.note("A night is taken as 8 h. Write the time if it is another"); int(8) }
+        _ => number(cx, e, "h")?,
+    })
+}
 pub fn energy_used(cx: &mut Cx, a: &[Expr]) -> R {
     let w = number(cx, &a[0], "kW")?;
-    let t = match a[1].args_of("List") {
-        Some([h, all]) => { let (h, d) = (number(cx, h, "h")?, number(cx, all, "d")?); if h > int(24) { return cx.refuse(No::Input, "A day has 24 hours") } &h * &d }
-        _ if a[1].as_str().is_some() => { cx.note("A night is taken as 8 h. Write the time if it is another"); int(8) }
-        _ => number(cx, &a[1], "h")?,
-    };
+    let t = hours(cx, &a[1])?;
     cx.note("Power times time, as if the device drew this power the whole time. Add a price, such as at 0.30 per kWh, for the cost");
     done(rat(&w * &t, "kWh"))
 }
@@ -171,8 +180,14 @@ fn per_km(cx: &Cx, e: &Expr) -> R<Rat> {
 fn tank(e: &Expr) -> &'static str {
     match unit_of(e) { u if u.contains("ukgal") => "ukgallon", u if u.contains("gal") => "gal", _ => "L" }
 }
+const GALLON: &str = "Miles per gallon are taken for the US gallon of 3.785 L. For the British one of 4.546 L write uk mpg, and the same car then uses a sixth less";
+/// Which gallon was taken, where nobody said it.
+fn gallon(cx: &mut Cx, e: &Expr) {
+    if unit_of(e) == "mi/gal" { cx.note(GALLON) }
+}
 const CAR: &str = "The use of a car changes with speed, load, cold and traffic, and is often higher than its papers say";
 pub fn fuel_needed(cx: &mut Cx, a: &[Expr]) -> R {
+    gallon(cx, &a[1]);
     let v = &number(cx, &a[0], "km")? * &per_km(cx, &a[1])?;
     let u = tank(&a[1]);
     let v = number(cx, &rat(v, "L"), u)?;
@@ -184,11 +199,15 @@ pub fn fuel_needed(cx: &mut Cx, a: &[Expr]) -> R {
     done(rat(r, u))
 }
 pub fn fuel_cost(cx: &mut Cx, a: &[Expr]) -> R {
-    let (way, use_) = (number(cx, &a[0], "km")?, per_km(cx, &a[1])?);
     let (p, coin) = price(cx, &a[2], "L")?;
+    // Who pays for fuel in pounds means the British gallon
+    let british = coin == "GBP" && unit_of(&a[1]) == "mi/gal";
+    let drinks = if british { quantity(a[1].args()[0].clone(), "mi/ukgallon") } else { a[1].clone() };
+    if british { cx.note("Miles per gallon are taken for the British gallon of 4.546 L, because the price is in pounds") } else { gallon(cx, &a[1]) }
+    let (way, use_) = (number(cx, &a[0], "km")?, per_km(cx, &drinks)?);
     let Some(n) = a[3].as_i64().filter(|n| (1..=100).contains(n)) else { return cx.refuse(No::Input, "The number of people who share is a whole number from 1 to 100") };
     let litres = &way * &use_;
-    let u = tank(&a[1]);
+    let u = tank(&drinks);
     let all = &litres * &p;
     let mut out = vec![rule("cost", money(cx, &all, &coin))];
     if n > 1 {
@@ -205,6 +224,7 @@ pub fn fuel_range(cx: &mut Cx, a: &[Expr]) -> R {
     let km = &number(cx, &a[0], "L")? / &per_km(cx, &a[1])?;
     let u = if unit_of(&a[1]).starts_with("mi") { "mi" } else { "km" };
     let r = number(cx, &rat(km, "km"), u)?;
+    gallon(cx, &a[1]);
     cx.note("Until the tank is empty, rounded to whole ones");
     cx.note(CAR);
     done(rat(round(&r, 0), u))
@@ -254,7 +274,8 @@ pub fn way_time(cx: &mut Cx, a: &[Expr]) -> R {
 /// `3 h 12 min`, `45 s`; from a minute on without the seconds
 fn duration(s: &Rat) -> String {
     let n = round(s, 0).to_i64().unwrap_or(i64::MAX);
-    if n < 60 { format!("{n} s") } else { clock(n) }
+    // To the nearest minute, as 2 min 50 s are rather 3
+    if n < 60 { format!("{n} s") } else { clock((n.saturating_add(30)) / 60 * 60) }
 }
 pub fn travel_time(cx: &mut Cx, a: &[Expr]) -> R {
     let h = &(&number(cx, &a[0], "km")? / &number(cx, &a[1], "km/h")?) + &number(cx, &a[2], "h")?;
@@ -293,4 +314,123 @@ pub fn pace(cx: &mut Cx, a: &[Expr]) -> R {
     let v = &km / &(&s / &int(3600));
     cx.note("The mean over the whole way, rounded to seconds");
     done(list(vec![rule("for one km", Expr::str(at(&(&s / &km)))), rule("for one mile", Expr::str(at(&mile))), rule("speed", rat(round(&v, 2), "km/h"))]))
+}
+
+// ---------- a bill, a kettle, a battery ----------
+
+/// The tip, the sum, and what each one pays.
+pub fn split_bill(cx: &mut Cx, a: &[Expr]) -> R {
+    let (bill, coin) = match a[0].args_of("Quantity") { Some([n, c]) => (n.as_rat(), c.as_str().unwrap_or("").to_string()), _ => (a[0].as_rat(), String::new()) };
+    let (Some(bill), Some(tip)) = (bill, a[2].as_rat()) else { return cx.refuse(No::Input, "The bill and the tip have to be numbers") };
+    let Some(n) = a[1].as_i64().filter(|n| (1..=1000).contains(n)) else { return cx.refuse(No::Input, "The bill is shared by a whole number of people, at least one") };
+    let more = &bill * &tip;
+    let all = &bill + &more;
+    let each = &all / &int(n);
+    let mut out = vec![];
+    if n > 1 { out.push(rule("for each person", money(cx, &each, &coin))) }
+    out.extend([rule("tip", money(cx, &more, &coin)), rule("in all", money(cx, &all, &coin))]);
+    // Whole cents for each do not always make the bill, so some pay a cent more
+    if let Some(c) = (&all * &int(100)).to_i64().filter(|c| n > 1 && c % n != 0) {
+        let say = |k: i64, c: i64| {
+            let m = format!("{}.{:02}", c / 100, c % 100);
+            let m = match coin.as_str() { "" => m, "$" | "\u{a3}" | "\u{20ac}" => format!("{coin}{m}"), _ => format!("{m} {coin}") };
+            format!("{k} pay{} {m}", if k == 1 { "s" } else { "" })
+        };
+        out.push(rule("to the cent", Expr::str(format!("{} and {}", say(c % n, c / n + 1), say(n - c % n, c / n)))));
+    }
+    done(list(out))
+}
+/// How large a tip was, as a part of the bill.
+pub fn tip_share(cx: &mut Cx, a: &[Expr]) -> R {
+    let v: Vec<Option<Rat>> = a.iter().map(|e| e.args_of("Quantity").map_or(e.as_rat(), |q| q[0].as_rat())).collect();
+    let [Some(tip), Some(bill)] = &v[..] else { return cx.refuse(No::Input, "The tip and the bill have to be numbers") };
+    if a[0].is_number() == a[1].is_number() && unit_of(&a[0]) != unit_of(&a[1]) { return cx.refuse(No::Input, "Write both in one currency") }
+    cx.note(say!("The tip as a part of the bill of {b} without it, rounded to a tenth", b = &a[1]));
+    done(rat(round(&(&(tip / bill) * &int(100)), 1), "%"))
+}
+/// Joules for one gram and one degree of water; between 15 and 100 degrees it moves by less than one in a hundred.
+const WATER: (i64, i64) = (4186, 1000);
+/// Heating water to boiling: the energy and the time.
+pub fn boil(cx: &mut Cx, a: &[Expr]) -> R {
+    cx.note("For the cost add a price, as in cost to boil a kettle at 0.30 per kWh");
+    boiled(cx, a, None)
+}
+pub fn boil_cost(cx: &mut Cx, a: &[Expr]) -> R {
+    let p = price(cx, &a[1], "kWh")?;
+    boiled(cx, &[a[0].clone(), rat(int(2), "kW"), rat(int(15), "degC")], Some(p))
+}
+fn boiled(cx: &mut Cx, a: &[Expr], price: Option<(Rat, String)>) -> R {
+    let litres = number(cx, &a[0], "L")?;
+    let Some(from) = quod_area::unit::of(&a[2]).and_then(|u| { let v = a[2].args()[0].as_rat()?; Some(&(&(&v * &u.factor) + &u.zero) - &Rat::frac(27315, 100)) }).filter(|t| *t >= int(0) && *t < int(100)) else {
+        return cx.refuse(No::Input, "The water is liquid at first: between 0 and 100 degrees Celsius");
+    };
+    let kwh = &(&(&litres * &Rat::frac(WATER.0, WATER.1)) * &(&int(100) - &from)) / &int(3600);
+    let kw = number(cx, &a[1], "kW")?;
+    let minutes = &(&kwh / &kw) * &int(60);
+    let mut out = vec![rule("time", Expr::str(duration(&(&minutes * &int(60)))))];
+    out.push(rule("electricity", rat(round(&kwh, 3), "kWh")));
+    if let Some((p, coin)) = price {
+        out.insert(0, rule("cost", money(cx, &(&kwh * &p), &coin)));
+    }
+    cx.note(say!("{l} of water from {t} \u{b0}C to 100 \u{b0}C with {p}, 4.186 kJ for each kilogram and degree. A price, an amount and a power that you give take the place of these", l = &a[0], t = Expr::rat(round(&from, 1)), p = &a[1]));
+    cx.note("Without what is lost: a real kettle also heats itself and the air and needs a tenth to a fifth more, a pot on a stove much more");
+    done(list(out))
+}
+/// What a battery needs from one part of it to another.
+pub fn charge(cx: &mut Cx, a: &[Expr]) -> R {
+    let [Some(from), Some(to)] = [0, 1].map(|k| a[2].args().get(k).and_then(|e| e.as_rat())) else { return cx.refuse(No::Input, "The charge goes from one part to another, such as 20 % to 80 %") };
+    if from >= to { return cx.refuse(No::Input, "The charge at the end has to be more than at the beginning") }
+    let kwh = if is(&a[0], "J") { number(cx, &a[0], "kWh")? } else {
+        cx.note("A battery that is sold by its ampere hours is taken as one cell of 3.85 V, as in phones");
+        &number(cx, &a[0], "Ah")? * &Rat::frac(385, 100_000)
+    };
+    let hours = &(&kwh * &(&to - &from)) / &number(cx, &a[1], "kW")?;
+    let used = round(&(&kwh * &(&to - &from)), 4);
+    cx.note(say!("From {f} to {t} at this power the whole time. Really it takes longer: a tenth or more is lost on the way, and the last fifth is always charged slowly", f = percent(&a[2].args()[0]), t = percent(&a[2].args()[1])));
+    let mut out = vec![rule("time", Expr::str(duration(&(&hours * &int(3600)))))];
+    if hours >= int(1) { out.push(rule("in hours", rat(round(&hours, 3), "h"))) }
+    out.push(rule("into the battery", if used < Rat::frac(1, 2) { rat(&used * &int(1000), "Wh") } else { rat(round(&used, 2), "kWh") }));
+    done(list(out))
+}
+/// What a saving lamp saves against an old one.
+pub fn lamp_saving(cx: &mut Cx, a: &[Expr]) -> R {
+    cx.note("Add a price, such as at 0.30 per kWh, for the money");
+    lamps(cx, a, None)
+}
+pub fn lamp_money(cx: &mut Cx, a: &[Expr]) -> R {
+    let p = price(cx, &a[2], "kWh")?;
+    lamps(cx, &[a[0].clone(), a[1].clone(), a[3].clone()], Some(p))
+}
+fn lamps(cx: &mut Cx, a: &[Expr], price: Option<(Rat, String)>) -> R {
+    let (new, old) = (number(cx, &a[0], "kW")?, number(cx, &a[1], "kW")?);
+    if new >= old { return cx.refuse(No::Input, "The new device uses as much as the old one or more, so nothing is saved") }
+    let h = number(cx, &a[2], "h")?;
+    if h > int(24) { return cx.refuse(No::Input, "A day has 24 hours") }
+    let year = &(&(&old - &new) * &h) * &int(365);
+    let mut out = vec![rule("electricity saved in a year", rat(round(&year, 1), "kWh"))];
+    if let Some((p, coin)) = price { out.push(rule("money saved in a year", money(cx, &(&year * &p), &coin))) }
+    cx.note(say!("On for {h} on every day of the year; write another time if it is another, such as 5 hours a day", h = &a[2]));
+    done(list(out))
+}
+/// Something that uses so much each time, several times in a week.
+pub fn often(cx: &mut Cx, a: &[Expr]) -> R {
+    let (kwh, Some(n)) = (number(cx, &a[0], "kWh")?, a[1].as_rat().filter(|n| *n > int(0) && *n <= int(1000))) else { return cx.refuse(No::Input, "How often is a number of times in a week") };
+    let (p, coin) = price(cx, &a[2], "kWh")?;
+    let mut out = vec![];
+    for (name, times) in [("each time", int(1)), ("a week", n.clone()), ("a year", &n * &Rat::frac(365, 7))] { out.push(rule(format!("cost {name}"), money(cx, &(&(&kwh * &times) * &p), &coin))) }
+    out.push(rule("electricity in a year", rat(round(&(&(&kwh * &n) * &Rat::frac(365, 7)), 0), "kWh")));
+    cx.note("A year has 52 weeks and a day");
+    done(list(out))
+}
+/// Neither the power nor the price was said: what can be told is the electricity for each 1000 W.
+pub fn run_unknown(cx: &mut Cx, a: &[Expr]) -> R {
+    let t = hours(cx, &a[0])?;
+    cx.note("The cost depends on the power of the device and on the price: say both, as in cost of running a 2000 W heater for 5 hours at 0.30 per kWh");
+    done(list(vec![rule("electricity for each 1000 W", rat(t, "kWh"))]))
+}
+/// Something that is switched on the whole year.
+pub fn all_year(cx: &mut Cx, a: &[Expr]) -> R {
+    let year = &number(cx, &a[0], "kW")? * &int(8760);
+    cx.note("As if it drew this power in each of the 8,760 hours of a year. A fridge or a freezer runs for a third to a half of the time, and its label says what it uses in a year");
+    done(rat(round(&year, 1), "kWh"))
 }

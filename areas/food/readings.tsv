@@ -3,6 +3,7 @@ banana	FoodItem["banana"]	What is in it ; Where the energy comes from
 100 g rice	FoodItem["100 g rice"]	What is in it ; Where the energy comes from
 2 cups flour	FoodItem["2 cups flour"]	What is in it ; Where the energy comes from
 a big mac and a can of coke	FoodItem["a big mac and a can of coke"]	What is in it ; Where the energy comes from
+one tablespoon of olive oil in calories	FoodCalories["one tablespoon of olive oil"]	What is in it ; Where the energy comes from
 calories in 2 eggs	FoodCalories["2 eggs"]	What is in it ; Where the energy comes from
 calories in 2 eggs and a slice of bread	FoodCalories["2 eggs and a slice of bread"]	The parts ; What is in it ; Where the energy comes from
 how many calories are in a banana	FoodCalories["a banana"]	What is in it ; Where the energy comes from
@@ -36,6 +37,7 @@ how much rice is 500 calories	FoodNeededFor["rice", "500 calories"]
 how much rice for 6 people	UsualServing["rice", 6]	
 how much pasta per person	UsualServing["pasta", 1]	
 calories from 20 g protein, 30 g carbs and 10 g fat	CaloriesFromMacros[Quantity[20, "g"], Quantity[30, "g"], Quantity[10, "g"]]	
+cups to grams 2 cups of butter	FoodMeasure["2 cups of butter", "g"]	
 1 cup of flour in grams	FoodMeasure["1 cup of flour", "g"]	
 200 g butter in cups	FoodMeasure["200 g butter", "cup"]	
 2 tablespoons butter in grams	FoodMeasure["2 tablespoons butter", "g"]	
@@ -46,11 +48,24 @@ how many tablespoons in a stick of butter	FoodMeasure["a stick of butter", "tbsp
 250 ml milk in grams	FoodMeasure["250 ml milk", "g"]	
 weight of a clove of garlic	FoodMeasure["a clove of garlic", "g"]	
 500 g flour in cups	FoodMeasure["500 g flour", "cup"]	
+250 ml milk grams	FoodWeighed["250 ml milk", "g"]	What is in it
+cup sugar g	FoodWeighed["1 cup sugar", "g"]	What is in it
+kcal of 30 g fat 50 g carbs 20 g protein	MacroEnergy["30 g fat 50 g carbs 20 g protein"]	
+180 celsius oven	OvenTemperature[Quantity[180, "celsius"]]	
+1000 celsius oven	OvenTemperature[Quantity[1000, "celsius"]]	
+hydration of dough 500 g flour 325 g water	DoughHydration[Quantity[500, "g"], Quantity[325, "g"]]	
+water for 500 g flour at 70 % hydration	DoughWater[Quantity[500, "g"], 7/10]	
+is 2 g salt per 100 g high	LabelColour[Quantity[2, "g"], "salt"]	
+is 12 g of sugar per 100 ml a lot	LabelColourDrink[Quantity[12, "g"], "sugars"]	
 recipe for 4 to 6 people: 300 g flour, 2 eggs	ScaleRecipe["300 g flour, 2 eggs", 4, 6]	
 scale the recipe from 4 to 10 servings: 1 cup milk, 1/2 tsp salt, pepper	ScaleRecipe["1 cup milk, 1/2 tsp salt, pepper", 4, 10]	
+how many eggs if recipe has 3 eggs for 12 muffins and i want 20	ScaleRecipe["3 eggs", 12, 20]	
 double the recipe: 300 g flour, 2 eggs, 250 ml milk	MultiplyRecipe["300 g flour, 2 eggs, 250 ml milk", 2]	
 halve the recipe: 1 cup sugar, 3 eggs	MultiplyRecipe["1 cup sugar, 3 eggs", 1/2]	
 double a recipe with 250 g flour, 2 eggs	MultiplyRecipe["250 g flour, 2 eggs", 2]	
 double a recipe for 4 with 300 g flour	MultiplyRecipe["300 g flour", 2]	
 cake tin 20 cm to 26 cm	PanFactor[Quantity[20, "cm"], Quantity[26, "cm"]]	
+pan size from 20 cm to 26 cm round, factor	PanFactor[Quantity[20, "cm"], Quantity[26, "cm"]]	
 from a 20 cm tin to a 26 cm tin	PanFactor[Quantity[20, "cm"], Quantity[26, "cm"]]	
+20 cm round tin to 20 cm square tin	RoundToSquarePan[Quantity[20, "cm"], Quantity[20, "cm"]]	
+8 inch square pan to 9 inch round pan	SquareToRoundPan[Quantity[8, "inch"], Quantity[9, "inch"]]	

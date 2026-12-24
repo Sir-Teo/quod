@@ -210,8 +210,29 @@ pub fn foot(cx: &mut Cx, a: &[Expr]) -> R {
     done(list(if small { vec![rule("EU", at("EU", "")), rule("UK children's", at("UK", "children")), rule("US children's", at("US", "children"))] } else { vec![rule("EU", at("EU", "")), rule("UK", at("UK", "")), rule("US men's", at("US", "men")), rule("US women's", at("US", "women"))] }))
 }
 
+/// The same for women, whose American sizes are others than those of men.
+pub fn womens_shoe(cx: &mut Cx, a: &[Expr]) -> R {
+    let of = |e: &Expr| format!("{} women", e.as_str().and_then(|t| t.split(' ').next()).unwrap_or("any"));
+    let from = if a[1].as_str() != Some("any") { of(&a[1]) } else if quod_area::draw::num(&a[0]).is_some_and(|n| n < 20.0) {
+        cx.note("Read as an American size. A British 6 is about an American 8 for women: write uk if it is one");
+        "US women".into()
+    } else { "EU women".into() };
+    shoe(cx, &[a[0].clone(), Expr::str(from), Expr::str(of(&a[2]))])
+}
+/// "eu 38 in us women's" is said of shoes and of clothes.
+pub fn womens_38(cx: &mut Cx, a: &[Expr]) -> R {
+    cx.note("Read as a shoe size. For clothes ask for the dress size, which is another number");
+    womens_shoe(cx, a)
+}
+
 // ---------- clothes ----------
 
+/// Jeans are named in inches; what a waistband really measures is up to the maker.
+pub fn jeans(cx: &mut Cx, a: &[Expr]) -> R {
+    let v = a[0].args().iter().zip(["waist", "leg, inside"]).filter_map(|(n, w)| Some(rule(w, rat(quod_num::Rat::from((n.as_i64()? * 254 + 50) / 100), "cm")))).collect();
+    cx.note("The numbers are inches, 2.54 cm each. Many makers cut the waist some centimetres wider than the number says");
+    done(list(v))
+}
 /// `us`, `uk`, `de`, `fr`, `it`; "eu" means the German numbers in most shops
 pub fn read_land(t: &str) -> Option<Expr> {
     let low = fold(t.trim());

@@ -234,7 +234,7 @@ table!(countries, Country, || rows(4)
     })
     .collect());
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct City {
     pub name: &'static str,
     pub ascii: &'static str,
@@ -245,14 +245,22 @@ pub struct City {
     pub lat: &'static str,
     pub lon: &'static str,
     pub capital: bool,
-    /// year the GeoNames entry was last edited, which isn't a census year
+    /// year the GeoNames entry was last edited, which isn't a census year; empty for a smaller town
     pub updated: &'static str,
+    /// "Ohio;OH", and the zone whose time is kept there; both only from the table of towns
+    pub part: &'static str,
+    pub zone: &'static str,
+}
+impl City {
+    pub(crate) fn people(&self) -> u64 {
+        self.population.parse().unwrap_or(0)
+    }
 }
 
 table!(cities, City, || rows(5)
     .map(|l| {
         let f: Vec<&'static str> = l.split('\t').collect();
-        City { name: f[0], ascii: f[1], country: f[2], population: f[3], lat: f[4], lon: f[5], capital: f[6] == "c", updated: f[7] }
+        City { name: f[0], ascii: f[1], country: f[2], population: f[3], lat: f[4], lon: f[5], capital: f[6] == "c", updated: f[7], part: "", zone: "" }
     })
     .collect());
 

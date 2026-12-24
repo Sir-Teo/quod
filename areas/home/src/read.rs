@@ -216,6 +216,71 @@ pub fn read_power(t: &str) -> Option<Expr> {
     let n = low.strip_suffix("kw").map(|n| (n, "kW")).or_else(|| low.strip_suffix('w').map(|n| (n, "W")));
     n.and_then(|(n, u)| Some(quantity(typed(n.trim())?, u))).or_else(|| unit::read(&low)).or_else(|| unit::read(t)).filter(is_power)
 }
+/// `60 kWh`, `75 Wh`, `5000 mAh`: what a battery holds.
+pub fn is_battery(e: &Expr) -> bool {
+    is(e, "J") || is(e, "Ah")
+}
+pub fn read_battery(t: &str) -> Option<Expr> {
+    let low = t.trim().to_lowercase();
+    ["kwh", "wh", "mah", "ah"].iter().zip(["kWh", "Wh", "mAh", "Ah"]).find_map(|(w, u)| low.strip_suffix(w).and_then(|n| typed(n.trim())).map(|n| quantity(n, u))).filter(is_battery)
+}
+/// `1.1 kwh`: the kilowatt hour in small letters too, as people type it
+pub fn read_wash(t: &str) -> Option<Expr> {
+    read_battery(t).filter(is_wash)
+}
+pub fn is_wash(e: &Expr) -> bool {
+    is(e, "J")
+}
+/// `20 to 80 %`, `from 20% to 80%`: two parts of a battery, the second one larger
+pub fn read_charge(t: &str) -> Option<Expr> {
+    let low = fold(t.trim()).replace("percent", "%");
+    let low = low.strip_prefix("from ").unwrap_or(&low);
+    let (a, b) = low.split_once(" to ").or_else(|| low.split_once('-'))?;
+    b.trim().ends_with('%').then_some(())?;
+    let part = |t: &str| exact(t.trim().trim_end_matches('%').trim()).and_then(|e| e.as_rat()).map(|r| Expr::rat(&r / &Rat::from(100)));
+    Some(Expr::list(vec![part(a)?, part(b)?])).filter(is_charge)
+}
+pub fn is_charge(e: &Expr) -> bool {
+    matches!(e.args_of("List"), Some([a, b]) if [a, b].iter().all(|x| x.as_rat().is_some_and(|r| r >= Rat::from(0) && r <= Rat::from(1))))
+}
+/// `15 degrees`, `15 c`, `60 f`: water out of the tap, in Celsius unless something else is said
+pub fn read_warmth(t: &str) -> Option<Expr> {
+    let low = fold(t.trim()).replace('\u{b0}', " deg ");
+    let k = low.find(|c: char| !(c.is_ascii_digit() || ".,".contains(c)))?;
+    let unit = match low[k..].split_whitespace().collect::<Vec<_>>().join(" ").as_str() {
+        "degrees" | "degree" | "deg" | "c" | "degc" | "deg c" | "celsius" | "degrees c" | "degrees celsius" => "degC",
+        "f" | "degf" | "deg f" | "fahrenheit" | "degrees f" | "degrees fahrenheit" => "degF",
+        _ => return None,
+    };
+    Some(quantity(exact(&low[..k])?, unit))
+}
+pub fn is_warmth(e: &Expr) -> bool {
+    is(e, "K")
+}
+/// `w32`, `w32 l34`, `32/34`: inches round the waist and along the leg
+pub fn read_jeans(t: &str) -> Option<Expr> {
+    let low = fold(t.trim()).replace('/', " l");
+    let v: Vec<(char, i64)> = low.split_whitespace().map(|w| { let c = w.chars().next()?; let n = if c.is_ascii_digit() { w } else { &w[c.len_utf8()..] }; Some((c, n.parse().ok()?)) }).collect::<Option<_>>()?;
+    let fits = |n: i64| (20..=60).contains(&n);
+    match v[..] {
+        [('w', a)] if fits(a) => Some(Expr::list(vec![a.into()])),
+        [(c, a), ('l', b)] if (c == 'w' || c.is_ascii_digit()) && fits(a) && fits(b) => Some(Expr::list(vec![a.into(), b.into()])),
+        _ => None,
+    }
+}
+pub fn is_jeans(e: &Expr) -> bool {
+    e.is_list() && (1..=2).contains(&e.args().len()) && e.args().iter().all(|x| x.as_i64().is_some_and(|n| (20..=60).contains(&n)))
+}
+/// `3 times a week`, `every day`: how often in a week
+pub fn read_often(t: &str) -> Option<Expr> {
+    let low = fold(t.trim());
+    let low = low.replace("per ", "a ").replace("every ", "a ").replace("each ", "a ");
+    let (n, each) = match low.as_str() { "daily" | "a day" => (Rat::from(1), 7), "weekly" | "a week" => (Rat::from(1), 1), t => {
+        let (n, each) = t.strip_suffix(" a day").map(|n| (n, 7)).or_else(|| t.strip_suffix(" a week").map(|n| (n, 1)))?;
+        (match n { "once" => Rat::from(1), "twice" => Rat::from(2), n => exact(n.strip_suffix(" times").or_else(|| n.strip_suffix("x"))?.trim())?.as_rat()? }, each)
+    } };
+    Some(Expr::rat(&n * &Rat::from(each))).filter(positive)
+}
 pub fn is_power(e: &Expr) -> bool {
     is(e, "W")
 }
