@@ -1,0 +1,958 @@
+#edition	2026f
+#source	IANA Time Zone Database	public domain
+#source	GeoNames	CC BY 4.0	through geonamescache 3.0.2
+# = rule for later years, kinds of time (seconds from universal time, summer time?, letters), changes since 2000
+# then the zones that keep this time: name, country, large towns
+# + code of a country and its name; * part of a country and its zones
+=	GMT0	0 0 GMT	
+Africa/Abidjan	CI	Abobo;Bouaké;Korhogo;Daloa;Koumassi;San-Pédro;Yamoussoukro
+Africa/Accra	GH	Kumasi;Tamale;Takoradi
+Africa/Bamako	ML	Sikasso
+Africa/Banjul	GM	Serekunda
+Africa/Bissau	GW	
+Africa/Conakry	GN	Camayenne
+Africa/Dakar	SN	Pikine;Touba;Guédiawaye;Thiès
+Africa/Freetown	SL	
+Africa/Lome	TG	Lomé
+Africa/Monrovia	LR	
+Africa/Nouakchott	MR	
+Africa/Ouagadougou	BF	Bobo-Dioulasso
+America/Danmarkshavn	GL	
+Atlantic/Reykjavik	IS	
+Atlantic/St_Helena	SH	Jamestown
+=	EAT-3	10800 0 EAT	
+Africa/Addis_Ababa	ET	Jijiga;Gonder;Mek'ele;Nazrēt;Warder;Awasa;Bahir Dar;Dire Dawa
+Africa/Asmara	ER	
+Africa/Dar_es_Salaam	TZ	Mwanza;Dodoma;Zanzibar;Arusha;Mbeya;Morogoro;Kahama;Tanga;Geita;Tabora;Sumbawanga
+Africa/Djibouti	DJ	Balbala
+Africa/Kampala	UG	Nansana;Kira;Bunamwaya
+Africa/Mogadishu	SO	Borama;Hargeysa
+Africa/Nairobi	KE	Kakamega;Mombasa;Nakuru;Ruiru;Eldoret;Kisumu;Kikuyu
+Indian/Antananarivo	MG	Toamasina
+Indian/Comoro	KM	Moroni
+Indian/Mayotte	YT	Mamoudzou
+=	CET-1	3600 0 CET	
+Africa/Algiers	DZ	Oran;Constantine;Annaba;Blida
+=	WAT-1	3600 0 WAT	
+Africa/Bangui	CF	Bimbo
+Africa/Brazzaville	CG	Pointe-Noire
+Africa/Douala	CM	Yaoundé;Bamenda;Bafoussam;Maroua
+Africa/Kinshasa	CD	Kikwit;Masina;Mbandaka;Matadi
+Africa/Lagos	NG	Kano;Ibadan;Abuja;Port Harcourt;Kaduna;Benin City;Onitsha;Aba;Maiduguri;Ilorin;Jos;Sokoto;Zaria;Enugu;Warri;Oyo;Abeokuta;Akure;Bauchi;Agege;Katsina;Osogbo;Gombe;Ile-Ife;Ajegunle;Owerri;Calabar;Ebute Ikorodu;Okene;Ikare;Yola;Uyo;Ado-Ekiti;Ogbomoso;Minna;Lekki;Bida;Makurdi;Ondo;Umuahia;Iseyin;Gboko;Yenagoa;Ijebu Ode;Obalende;Ilesa;Ikeja;Akowonjo;Alimosho;Sapele
+Africa/Libreville	GA	
+Africa/Luanda	AO	Mulenvos;Viana;Kikolo;Maianga;Camama;Golfe;Calumbo;Hoji ya Henda;Lubango;Huambo;Benguela;Cabinda;Talatona;Nova Vida;Malanje;Kima Kieza;Cazenga;Lobito;Saurimo;Samba;Cuíto;Ramiros;Uíge
+Africa/Malabo	GQ	Ciudad de la Paz
+Africa/Ndjamena	TD	N'Djamena
+Africa/Niamey	NE	Maradi;Zinder
+Africa/Porto-Novo	BJ	Cotonou;Abomey-Calavi
+=	CAT-2	7200 0 CAT	
+Africa/Blantyre	MW	Lilongwe
+Africa/Bujumbura	BI	Gitega
+Africa/Gaborone	BW	
+Africa/Harare	ZW	Bulawayo;Chitungwiza
+Africa/Kigali	RW	
+Africa/Lubumbashi	CD	Mbuji-Mayi;Kananga;Kisangani;Bukavu;Kolwezi;Likasi;Tshikapa;Goma;Uvira;Bunia
+Africa/Lusaka	ZM	Kitwe;Ndola;Chipata;Solwezi
+Africa/Maputo	MZ	Matola;Nampula;Beira;Chimoio;Tete;Quelimane
+=	EET-2EEST,M4.5.5/0,M10.5.4/24	7200 0 EET;10800 1 EEST	3n0o1 8e300 evgo1 jmj00 q3wo1 uuz00 11cco1 163f00 1csko1 1hjn00 1o10o1 1ss300 1z9go1 23sr00 2ahwo1 2eln00 2lqco1 2pmb00 2wyso1 30mz00 38f0o1 3blf00 3ciso1 3d6300 4i04o1 4jar00 4kdoo1 4m3v00 7awco1
+Africa/Cairo	EG	Alexandria;Giza;Shubrā al Khaymah;Port Said;Suez;Madīnat an Naşr;Al Mansurah;Al Maḩallah al Kubrá;Tanta;Assiut;Al Fayyum;Al Khuşūş;Esna;Zagazig;Ismailia;Luxor;Kom Ombo;Aswān;6th of October City;Ḩadā’iq al Qubbah;Damanhur;Al Qāhirah al Jadīdah;New Cairo;Damietta;Rosetta
+=	<+00>0	0 0 +00;3600 1 +01;3600 0 +01;0 1 +00	2mvk01 2ppqc0 2y5401 30n2c0 38hc01 3bi6c0 3iuo01 3miuc0 3uybc1 3xhfc0 3yfvc1 3zpfc0 466rc1 48cjc0 49ebc1 4bszc0 4gk3c1 4jc3c0 4kezc1 4n1fc0 4rsjc1 4u63c0 4v8zc1 4y9vc0 530zc1 556rc0 569nc1 59q3c0 5e9fc1 5fznc0 5habc1 5kyjc0 5phvc1 5r0bc0 5s37c1 5w6zc2 620zc3 633vc2 6ctvc3 6e4jc2 6nujc3 6oxfc2 6ynfc3 6zy3c2 79o3c3 7aqzc2 7korc3 7lrnc2 7vhnc3 7wsbc2 86ibc3 87l7c2 8d7do0
+Africa/Casablanca	MA	Rabat;Fes;Tangier;Marrakesh;Salé;Agadir;Meknes;Oujda;Kenitra;Tétouan;Al Hoceïma;Temara;Safi
+Africa/El_Aaiun	EH	
+=	CET-1CEST,M3.5.0,M10.5.0/3	7200 1 CEST	
+Africa/Ceuta	ES	
+Arctic/Longyearbyen	SJ	
+Europe/Amsterdam	NL	Rotterdam;The Hague;Utrecht
+Europe/Andorra	AD	Andorra la Vella
+Europe/Belgrade	RS	Pristina
+Europe/Berlin	DE	Hamburg;Munich;Köln;Frankfurt am Main;Düsseldorf;Stuttgart;Essen;Dortmund;Dresden;Bremen;Nuremberg;Hannover;Leipzig;Duisburg;Wandsbek;Bochum;Wuppertal;Bielefeld;Bonn;Hamburg-Nord;Münster;Mannheim;Hamburg-Mitte;Augsburg
+Europe/Bratislava	SK	
+Europe/Brussels	BE	Antwerp
+Europe/Budapest	HU	Pest;Buda
+Europe/Busingen	DE	
+Europe/Copenhagen	DK	
+Europe/Gibraltar	GI	
+Europe/Ljubljana	SI	
+Europe/Luxembourg	LU	
+Europe/Madrid	ES	Barcelona;Valencia;Zaragoza;Sevilla;Málaga;Murcia;Palma;Alicante;Bilbao;Valladolid
+Europe/Malta	MT	Valletta
+Europe/Monaco	MC	
+Europe/Oslo	NO	
+Europe/Paris	FR	Marseille;Lyon;Toulouse;Nice;Nantes;Marne La Vallée
+Europe/Podgorica	ME	
+Europe/Prague	CZ	Brno
+Europe/Rome	IT	Milan;Naples;Turin;Palermo;Genoa;Bologna;Florence;Bari;Catania
+Europe/San_Marino	SM	
+Europe/Sarajevo	BA	
+Europe/Skopje	MK	
+Europe/Stockholm	SE	Gothenburg;Malmö
+Europe/Tirane	AL	Tirana
+Europe/Vaduz	LI	
+Europe/Vatican	VA	Vatican City
+Europe/Vienna	AT	Graz
+Europe/Warsaw	PL	Kraków;Wrocław;Łódź;Poznań;Gdańsk;Szczecin;Lublin;Bydgoszcz
+Europe/Zagreb	HR	
+Europe/Zurich	CH	Zürich;Bern
+=	SAST-2	7200 0 SAST	
+Africa/Johannesburg	ZA	Cape Town;Durban;Pretoria;Soweto;Gqeberha;Soshanguve;Pietermaritzburg;Evaton;Benoni;Bloemfontein;Thembisa;East London;Vereeniging;Boksburg;Welkom;Newcastle;Krugersdorp;Rustenburg;Emalahleni;Diepsloot;Randburg;Roodepoort;Botshabelo;Brakpan
+Africa/Maseru	LS	
+Africa/Mbabane	SZ	
+=	CAT-2	7200 0 CAT;10800 0 EAT	g0o1 6lpn00
+Africa/Juba	SS	Winejok
+=	CAT-2	7200 0 CAT;10800 0 EAT	g0o1 5l1n00
+Africa/Khartoum	SD	Omdurman;Khartoum North;Nyala;Port Sudan;Kassala;El Obeid;Al Qadarif;Kosti;Wad Medani
+=	GMT0	0 0 GMT;3600 0 WAT	5mxlo1 5y75o0
+Africa/Sao_Tome	ST	
+=	EET-2	7200 0 EET;3600 0 CET;7200 1 CEST	40yw01 459c02 4bqo00
+Africa/Tripoli	LY	Benghazi;Misratah
+=	CET-1	3600 0 CET;7200 1 CEST	1o3ac1 1ss800 1y8xo1 24y1o0 29hdo1 2g6ho0 2kxlo1 2rexo0
+Africa/Tunis	TN	
+=	CAT-2	7200 0 CAT;3600 1 WAT	2u801 7ldo0 e2o01 itto0 piw01 u29o0 10rc01 15iho0 1bzs01 1gqxo0 1n8801 1rzdo0 1ygo01 237to0 29p401 2eg9o0 2l5c01 2pwho0 2wds01 314xo0 37m801 3cddo0 3iuo01 3nlto0 3u3401 3yu9o0 45jc01 4a2po0 4grs01 4lixo0 4s0801 4wrdo0 538o01 57zto0 5eh401 5j89o0
+Africa/Windhoek	NA	
+=	HST10HDT,M3.2.0,M11.1.0	-36000 0 HST;-32400 1 HDT	2us01 9c2c0 e3801 kkic0 pjg01 vsyc0 10rw01 171ec0 1c0c01 1ihmc0 1n8s01 1tq2c0 1yh801 24yic0 292c01
+America/Adak	US	
+=	AKST9AKDT,M3.2.0,M11.1.0	-32400 0 AKST;-28800 1 AKDT	2uqc1 9c0o0 e36c1 kkgo0 pjec1 vswo0 10ruc1 171co0 1c0ac1 1ihko0 1n8qc1 1tq0o0 1yh6c1 24ygo0 292ac1
+America/Anchorage	US	
+America/Juneau	US	
+America/Nome	US	
+America/Sitka	US	
+America/Yakutat	US	
+=	AST4	-14400 0 AST	
+America/Anguilla	AI	The Valley
+America/Antigua	AG	
+America/Aruba	AW	Oranjestad
+America/Barbados	BB	Bridgetown
+America/Blanc-Sablon	CA	
+America/Curacao	CW	
+America/Dominica	DM	Roseau
+America/Grenada	GD	
+America/Guadeloupe	GP	Basse-Terre
+America/Kralendijk	BQ	
+America/Lower_Princes	SX	Philipsburg
+America/Marigot	MF	
+America/Martinique	MQ	Fort-de-France
+America/Montserrat	MS	
+America/Port_of_Spain	TT	
+America/Puerto_Rico	PR	San Juan
+America/St_Barthelemy	BL	Gustavia
+America/St_Kitts	KN	Basseterre
+America/St_Lucia	LC	Castries
+America/St_Thomas	VI	Charlotte Amalie
+America/St_Vincent	VC	Kingstown
+America/Tortola	VG	Road Town
+=	<-03>3	-7200 1 -02;-10800 0 -03	1rfc1 8od00 cs3c1 k4l00 o0jc1 w0d00 z8zc1 40ct00 440zc1
+America/Araguaina	BR	Palmas
+=	<-03>3	-10800 1 -03;-10800 0 -03;-7200 1 -02	1x101 2i4l02 2ki3c1 2r7902 2vqjc1
+America/Argentina/Buenos_Aires	AR	Mar del Plata;Avellaneda
+America/Argentina/Cordoba	AR	Córdoba;Rosario;Santa Fe;Corrientes;Posadas
+=	<-03>3	-10800 1 -03;-10800 0 -03;-14400 0 -04;-7200 1 -02	1x101 1dsd02 1edio1 2i4l03 2ki3c1
+America/Argentina/Catamarca	AR	
+America/Argentina/La_Rioja	AR	
+America/Argentina/Rio_Gallegos	AR	
+=	<-03>3	-10800 1 -03;-10800 0 -03;-7200 1 -02	1x101 2i4l02 2ki3c1
+America/Argentina/Jujuy	AR	
+America/Argentina/Salta	AR	
+=	<-03>3	-10800 1 -03;-10800 0 -03;-14400 0 -04;-7200 1 -02	1x101 1did02 1heeo1 2i4l03 2ki3c1
+America/Argentina/Mendoza	AR	
+=	<-03>3	-10800 1 -03;-10800 0 -03;-14400 0 -04;-7200 1 -02	1x101 1dr902 1fgeo1 2i4l03 2ki3c1
+America/Argentina/San_Juan	AR	
+=	<-03>3	-10800 1 -03;-10800 0 -03;-14400 0 -04;-7200 1 -02	1x101 1dr902 1fgeo1 2i4l03 2iszc0 2kad02 2qzio0 2vit02 327yo1
+America/Argentina/San_Luis	AR	
+=	<-03>3	-10800 1 -03;-10800 0 -03;-14400 0 -04;-7200 1 -02	1x101 1dsd02 1e5qo1 2i4l03 2ki3c1 2r7903 2vqjc1
+America/Argentina/Tucuman	AR	San Miguel de Tucumán
+=	<-03>3	-10800 1 -03;-10800 0 -03;-14400 0 -04;-7200 1 -02	1x101 1dq502 1edio1 2i4l03 2ki3c1
+America/Argentina/Ushuaia	AR	
+=	<-03>3	-10800 1 -03;-14400 0 -04;-10800 0 -03	1z901 8gmo0 d7p01 jwuo0 pj101 u2eo0 10rh01 15imo0 1bzx01 1i1qo0 1ml101 1ta6o0 1xth01 24imo0 291x01 2fyuo0 2kad01 2r7ao0 2vit01 32fqo0 37u501 3d8mo0 3j2l01 3oh2o0 3ub101 3zxao0 453x01 4b5qo0 4gcd01 4me6o0 4rkt01 4xmmo0 531101 58v2o0 5e9h01 5k3io0 5phx01 5vjqo0 60qd01 66s6o0 6byt01 6i0mo0 6nf101 6t92o0 6ynh01 74hio0 79vx01 7fpyo0 7l4d01 7r66o0 7rg502
+America/Asuncion	PY	Asunción;Ciudad del Este
+=	EST5	-18000 0 EST	
+America/Atikokan	CA	
+America/Cayman	KY	George Town
+America/Jamaica	JM	Kingston;New Kingston
+America/Panama	PA	Panama City;San Miguelito
+=	<-03>3	-7200 1 -02;-10800 0 -03	1rfc1 8od00 cs3c1 k4l00 o0jc1 w0d00 z8zc1 3owl00 3t0bc1
+America/Bahia	BR	Salvador;Feira de Santana
+=	CST6	-25200 0 MST;-21600 1 MDT;-18000 1 CDT;-21600 0 CST	2un01 9bxc0 f5z01 jp9c0 pjb01 vstc0 10rr01 1719c0 1c0701 1ihhc0 1n8n01 1tpxc0 1yh301 24ydc0 29pj01 2g6tc0 2l5r01 2rf9c0 2we701 32npc0 37mn02 3e3vo3 3iv1c2 3pcbo3 3u3hc2 40kro3 45jpc2 4bt7o3 4gs5c2 4n1no3 4s0lc2 4ya3o3 5391c2 59qbo3 5ehhc2 5kyro3 5ppxc2 5w77o3 6165c2 67fno3 6celc2 6io3o3 6nn1c2 6u4bo3 6yvhc2 75cro3
+America/Bahia_Banderas	MX	
+=	<-03>3	-10800 0 -03	
+America/Belem	BR	Belém;Macapá;Ananindeua
+America/Cayenne	GF	
+America/Paramaribo	SR	
+Antarctica/Rothera	AQ	
+=	CST6	-21600 0 CST	
+America/Belize	BZ	Belmopan
+America/Costa_Rica	CR	San José
+America/El_Salvador	SV	San Salvador;Soyapango
+America/Regina	CA	Saskatoon
+America/Swift_Current	CA	
+=	<-04>4	-10800 1 -03;-14400 0 -04	1rh01 8oeo0 8w501
+America/Boa_Vista	BR	
+=	<-05>5	-18000 0 -05	
+America/Bogota	CO	Bogotá;Cali;Medellín;Barranquilla;Kennedy;Cartagena;Cúcuta;Soacha;Bucaramanga;Ibagué;Santa Marta;Montería;Valledupar;Pereira;Manizales;Buenaventura;Bello;Pasto;Neiva;Soledad;Villavicencio;Popayán;Palmira;Armenia
+America/Guayaquil	EC	Quito;Cuenca;Santo Domingo de los Colorados;Ambato;Portoviejo;Eloy Alfaro
+America/Lima	PE	Callao;Arequipa;Trujillo;Piura;Chiclayo;Huancayo;Cusco;Iquitos;Pucallpa;Chimbote
+=	MST7MDT,M3.2.0,M11.1.0	-25200 0 MST;-21600 1 MDT	2un01 9bxc0 e3301 kkdc0 pjb01 vstc0 10rr01 1719c0 1c0701 1ihhc0 1n8n01 1tpxc0 1yh301 24ydc0 292701
+America/Boise	US	
+America/Denver	US	El Paso;Albuquerque;Colorado Springs;Aurora;Salt Lake City
+=	MST7MDT,M3.2.0,M11.1.0	-21600 0 CST;-18000 1 CDT;-18000 0 EST;-21600 1 MDT;-25200 0 MST	2ulc1 9bvo2 9jkc0 e3303 kkdc4 pjb03 vstc4 10rr03 1719c4 1c0703 1ihhc4 1n8n03 1tpxc4 1yh303 24ydc4 292703
+America/Cambridge_Bay	CA	
+=	<-04>4	-10800 1 -03;-14400 0 -04	1rh01 8oeo0 cs501 k4mo0 o0l01 w0eo0 z9101 16tao0 1ahh01 1ijio0 1lxp01 1ta6o0 1x6501 255yo0 28md01 2fr2o0 2jn101 2r7ao0 2uvh01 32fqo0 36bp01 3do6o0 3hk501 3owmo0 3t0d01 40cuo0 441101 4blao0 4f9h01 4mtqo0 4qpp01 4y26o0 51y501 59amo0 5d6l01 5kj2o0 5of101 5weuo0 5znh01
+America/Campo_Grande	BR	
+=	EST5	-21600 0 CST;-18000 1 CDT;-18000 0 EST	2ulc1 9bvo0 f5xc1 jp7o0 pj9c1 vsro0 10rpc1 1717o0 1c05c1 1ihfo0 1n8lc1 1tpvo0 1yh1c1 24ybo0 29phc1 2g6ro0 2l5pc1 2rf7o0 2we5c1 32nno0 37mlc1 3e3vo0 3iv1c1 3pcbo0 3u3hc1 40kro0 45jpc1 4bt7o0 4gs5c1 4n1no0 4q2lc2
+America/Cancun	MX	Cancún
+=	<-04>4	-14400 0 -04;-16200 0 -0430	2hhfo1 5443o0
+America/Caracas	VE	Maracaibo;Valencia;Barquisimeto;Ciudad Guayana;Barcelona;Maturín;Maracay;Ciudad Bolívar;Cumaná;Barinas;Puerto La Cruz;Petare;Cabimas;Turmero;Mérida
+=	CST6CDT,M3.2.0,M11.1.0	-21600 0 CST;-18000 1 CDT	2ulc1 9bvo0 e31c1 kkbo0 pj9c1 vsro0 10rpc1 1717o0 1c05c1 1ihfo0 1n8lc1 1tpvo0 1yh1c1 24ybo0 2925c1
+America/Chicago	US	Houston;San Antonio;Dallas;Fort Worth;Austin;Nashville;Oklahoma City;New South Memphis;Memphis;Milwaukee;Omaha;Kansas City;Tulsa;Minneapolis;Wichita;Arlington;New Orleans;Corpus Christi;Saint Paul;Lincoln;Plano;Madison;St. Louis;Laredo;Lubbock;Garland;Irving;Baton Rouge;Huntsville;Des Moines;Little Rock;Cypress;Aurora
+America/Menominee	US	
+America/North_Dakota/Center	US	
+=	CST6	-25200 0 MST;-21600 1 MDT;-21600 0 CST	2un01 9bxc0 f5z01 jp9c0 pjb01 vstc0 10rr01 1719c0 1c0701 1ihhc0 1n8n01 1tpxc0 1yh301 24ydc0 29pj01 2g6tc0 2l5r01 2rf9c0 2we701 32npc0 37mn01 3e3xc0 3iv301 3pcdc0 3u3j01 40ktc0 45jr01 4bt9c0 4gs701 4n1pc0 4s0n01 4ya5c0 539301 59qdc0 5ehj01 5kytc0 5ppz01 5w79c0 616701 67fpc0 6cen01 6io5c0 6nn301 6u4dc0 6yvj01 75ctc2
+America/Chihuahua	MX	
+=	MST7MDT,M3.2.0,M11.1.0	-25200 0 MST;-21600 1 MDT;-21600 0 CST	2un01 9bxc0 f5z01 jp9c0 pjb01 vstc0 10rr01 1719c0 1c0701 1ihhc0 1n8n01 1tpxc0 1yh301 24ydc0 29pj01 2g6tc0 2l5r01 2rf9c0 2we701 32npc0 36zb01 3ebpc0 3i7r01 3pk5c0 3tg701 40slc0 44on01 4c11c0 4fx301 4n9hc0 4r5j01 4yhxc0 52lr01 59y5c0 5du701 5l6lc0 5p2n01 5wf1c0 60b301 67nhc0 6bjj01 6ivxc0 6mzr01 6uc5c0 6y8701 75ctc2 76b600
+America/Ciudad_Juarez	MX	Ciudad Juárez
+=	<-03>3	-10800 1 -03;-14400 0 -04;-10800 0 -03	27101 8w6o0 dfh01 k4mo0 onx01 vd2o0 zwd01 16lio0 1bcl01 1htyo0 1ml101 1t2eo0 1xth01 24imo0 291x01 2fr2o0 2kxp01 2qzio0 2vql01 327yo0 37md01 3dgeo0 3jxp01 3n6eo0 3uyd01 3yueo0 466t01 4aamo0 4hf901 4lj2o0 54jh01 57cmo0 5frx01 5il2o0 5r0d01 5ttio0 615x01 65x2o0 6ced01 6h5io0 6nmt01 6sdyo0 6yv901 73u6o0 7a3p01 7euuo0 7ljx01 7qb2o0 7w9h02
+America/Coyhaique	CL	
+=	MST7	-25200 0 MST	
+America/Creston	CA	
+America/Dawson_Creek	CA	
+America/Hermosillo	MX	Ciudad Obregón
+America/Phoenix	US	Tucson;Mesa;Chandler;Gilbert;Glendale;Scottsdale;Maryvale
+=	<-04>4	-10800 1 -03;-14400 0 -04	1rh01 8oeo0 cs501 k4mo0 o0l01 w0eo0 z9101 1ijio0 1lxp01 1ta6o0 1x6501 255yo0 28md01 2fr2o0 2jn101 2r7ao0 2uvh01 32fqo0 36bp01 3do6o0 3hk501 3owmo0 3t0d01 40cuo0 441101 4blao0 4f9h01 4mtqo0 4qpp01 4y26o0 51y501 59amo0 5d6l01 5kj2o0 5of101 5weuo0 5znh01
+America/Cuiaba	BR	Cuiabá;Várzea Grande
+=	MST7	-28800 0 PST;-25200 1 PDT;-25200 0 MST	2uoo1 9bz00 e34o1 kkf00 pjco1 vsv00 10rso1 171b00 1c08o1 1ihj00 1n8oo1 1tpz00 1yh4o1 24yf00 2928o1 2gen00 2kaoo1 2rn300 2vj4o1 32vj00 36zco1 3ebr00 3i7so1 3pk700 3tg8o1 40sn00 44ooo1 4c1300 4fx4o1 4n9j00 4r5ko1 4yhz00 52lso1 59y700 5du8o1 5l6n00 5p2oo1 5wf300 60b4o1 67nj00 6bjko1 6ivvo2
+America/Dawson	CA	
+America/Whitehorse	CA	
+=	EST5EDT,M3.2.0,M11.1.0	-18000 0 EST;-14400 1 EDT	2ujo1 9bu00 e2zo1 kka00 pj7o1 vsq00 10rno1 171600 1c03o1 1ihe00 1n8jo1 1tpu00 1ygzo1 24ya00 2923o1
+America/Detroit	US	
+America/Kentucky/Louisville	US	
+America/Nassau	BS	
+America/New_York	US	New York City;Brooklyn;Queens;Philadelphia;Manhattan;The Bronx;Jacksonville;Columbus;Charlotte;Washington;Boston;Baltimore;South Boston;Atlanta;Miami;Raleigh;Staten Island;Virginia Beach;Tampa;Cleveland;West Raleigh;Orlando;Lexington;Lexington-Fayette;Cincinnati;Pittsburgh;Meads;Greensboro;Newark;Toledo;Jersey City;Buffalo;Durham;St. Petersburg;Winston-Salem;Norfolk;Hialeah;Chesapeake;Upper West Side;Richmond;Jamaica;Rochester;Arlington;Worcester;Fayetteville;Tallahassee;Yonkers
+America/Toronto	CA	Montréal;Ottawa;Mississauga;Brampton;Hamilton;Québec;Laval;Etobicoke;Markham;Vaughan;Gatineau;Kitchener;Windsor;Longueuil;Oakville;Richmond Hill;Burlington;Nepean;Oshawa;Greater Sudbury;Gloucester;Saguenay;Barrie;Rosemont–La Petite-Patrie;Villeray–Saint-Michel–Parc-Extension;Trois-Rivières;Guelph;Lévis;Mercier–Hochelaga-Maisonneuve;Whitby;St. Catharines;Ahuntsic-Cartierville;Le Vieux-Longueuil;Milton;Cambridge;Sherbrooke;Orléans;Ottawa South;Saint-Louis-de-Terrebonne;Ajax;Rivière-des-Prairies–Pointe-aux-Trembles;Terrebonne;Sainte-Foy;Thunder Bay;La Cité-Limoilou;Le Plateau-Mont-Royal;Waterloo;Ville-Marie;Brantford
+=	CST6	-25200 0 MST;-21600 1 MDT;-21600 0 CST	2un01 9bxc0 e3301 kkdc0 pjb01 vstc0 10rr01 1719c0 1c0701 1ihhc0 1n8n01 1tpxc0 1yh301 24ydc0 292701 2gelc0 2kan01 2rn1c0 2vj301 32vhc0 36zb01 3ebpc0 3i7r01 3pk5c0 3tg701 40slc0 44on01 4c11c0 4fx301 4n9hc0 4r5j01 4yhxc0 52lr01 59y5c0 5du701 5l6lc0 5p2n01 5wf1c0 60b301 67nhc0 6bjj01 6ivxc0 6mzr01 6uc5c0 6y8701 75klc0 79gn01 7gt1c0 7kp301 7s1hc0 7vxj01 839xc0 875z01 8eidc2
+America/Edmonton	CA	Calgary;Lethbridge;Red Deer
+America/Inuvik	CA	
+=	<-05>5	-18000 0 -05;-14400 0 -04	2nlcc1 4c8mo0
+America/Eirunepe	BR	
+America/Rio_Branco	BR	
+=	MST7	-28800 0 PST;-25200 1 PDT;-25200 0 MST	2uoo1 9bz00 e34o1 kkf00 pjco1 vsv00 10rso1 171b00 1c08o1 1ihj00 1n8oo1 1tpz00 1yh4o1 24yf00 2928o1 2gen00 2kaoo1 2rn300 2vj4o1 32vj00 36zco1 3ebr00 3i7so1 3pk700 3tg8o1 40sn00 44ooo1 4c1300 4fx4o1 4n9j00 4r5ko2
+America/Fort_Nelson	CA	
+=	<-03>3	-7200 1 -02;-10800 0 -03	1rfc1 8od00 93vc1 k4l00 o0jc1
+America/Fortaleza	BR	São Luís;Natal;Teresina;João Pessoa;Caucaia;Campina Grande
+America/Maceio	BR	Maceió;Aracaju
+=	AST4ADT,M3.2.0,M11.1.0	-14400 0 AST;-10800 1 ADT	2ui01 9bsc0 e2y01 kk8c0 pj601 vsoc0 10rm01 1714c0 1c0201 1ihcc0 1n8i01 1tpsc0 1ygy01 24y8c0 292201
+America/Glace_Bay	CA	
+America/Halifax	CA	Dartmouth
+America/Thule	GL	
+Atlantic/Bermuda	BM	Hamilton
+=	AST4ADT,M3.2.0,M11.1.0	-14400 0 AST;-10800 1 ADT	2uep1 9bp10 e2up1 kk510 pj2p1 vsl10 10rip1 171110 1bzyp1 1ih910 1n8ep1 1tpp10 1ygup1 24y510 291yp1 2ged10 2kaep1 2rmt10 2viup1 32v910 36z2p1 3ebh10 3i7ip1 3ped01
+America/Goose_Bay	CA	
+=	EST5EDT,M3.2.0,M11.1.0	-18000 0 EST;-14400 1 EDT;-14400 0 AST	2ujo1 9bu00 e2zo1 kka00 pj7o1 vsq00 10rno1 171600 1c03o1 1ihe00 1n8jo1 1tpu00 1ygzo1 24ya00 2923o1 2gei00 2kajo1 2rmy00 2vizo1 32ve00 36z7o1 3ebm00 3i7no1 3pk200 3tg3o1 40si00 44ojo1 4c0y00 4fwzo1 4n9e00 4r5fo2 5p2jo1
+America/Grand_Turk	TC	Cockburn Town
+=	CST6	-21600 0 CST;-18000 1 CDT	1zc201 2434c0
+America/Guatemala	GT	Guatemala City;Villa Nueva;Mixco
+=	<-04>4	-14400 0 -04	
+America/Guyana	GY	Georgetown
+America/La_Paz	BO	Santa Cruz de la Sierra;Cochabamba;Sucre
+America/Manaus	BR	
+America/Porto_Velho	BR	
+=	CST5CDT,M3.2.0/0,M11.1.0/1	-18000 0 CST;-14400 1 CDT	2ugc1 9bsc0 e2wc1 kk8c0 pj4c1 vsoc0 10rkc1 1714c0 1bs8c1 24y8c0 2920c1 2g6oc0 2ki8c1 2rf4c0 2viwc1 32nkc0 36z4c1 3e3sc0 3ifcc1 3prsc0 3u3cc1 40sgc0 44ogc1 4c0wc0 4fwwc1 4n9cc0 4r5cc1 4yhsc0 52lkc1 59y0c0 5du0c1 5l6gc0 5p2gc1 5wewc0 60awc1 67ncc0 6bjcc1 6ivsc0 6mzkc1 6uc0c0 6y80c1 75kgc0 79ggc1 7gswc0 7kowc1 7s1cc0 7vxcc1 839sc0 875sc1 8pygc0
+America/Havana	CU	Santiago de Cuba;Camagüey;Holguín
+=	EST5EDT,M3.2.0,M11.1.0	-18000 0 EST;-14400 1 EDT	1ygzo1 24ya00 2923o1
+America/Indiana/Indianapolis	US	Fort Wayne
+America/Indiana/Marengo	US	
+America/Indiana/Vevay	US	
+=	CST6CDT,M3.2.0,M11.1.0	-18000 0 EST;-18000 1 CDT;-21600 0 CST	1ygzo1 24ybo2 2925c1
+America/Indiana/Knox	US	
+America/Indiana/Tell_City	US	
+=	EST5EDT,M3.2.0,M11.1.0	-18000 0 EST;-18000 1 CDT;-21600 0 CST	1ygzo1 24ybo2 2925c1 2gejo0
+America/Indiana/Petersburg	US	
+America/Indiana/Vincennes	US	
+=	EST5EDT,M3.2.0,M11.1.0	-18000 0 EST;-18000 1 CDT;-21600 0 CST;-14400 1 EDT	1ygzo1 24ybo2 2925c3
+America/Indiana/Winamac	US	
+=	EST5EDT,M3.2.0,M11.1.0	-21600 0 CST;-18000 1 CDT;-18000 0 EST;-14400 1 EDT	2ulc1 9bvo2 e2zo3 kka02 pj7o3 vsq02 10rno3 171602 1c03o3 1ihe02 1n8jo3 1tpu02 1ygzo3 24ya02 2923o3
+America/Iqaluit	CA	
+America/Kentucky/Monticello	US	
+=	PST8PDT,M3.2.0,M11.1.0	-28800 0 PST;-25200 1 PDT	2uoo1 9bz00 e34o1 kkf00 pjco1 vsv00 10rso1 171b00 1c08o1 1ihj00 1n8oo1 1tpz00 1yh4o1 24yf00 2928o1
+America/Los_Angeles	US	San Diego;San Jose;San Francisco;Seattle;Portland;Las Vegas;Fresno;Sacramento;Long Beach;Oakland;Bakersfield;Anaheim;Riverside;Santa Ana;Stockton;Henderson;Chula Vista;Reno;Irvine;Tri-Cities;North Las Vegas;Fremont;Spokane;Paradise;Tacoma;San Bernardino;Fontana;Modesto;Oxnard;Moreno Valley;Huntington Beach;Glendale
+=	CST6	-21600 0 CST;-18000 1 CDT	1nga01 1suoc0 1zc5c1 243600
+America/Managua	NI	
+=	CST6CDT,M3.2.0,M11.1.0	-21600 0 CST;-18000 1 CDT	2ulc1 9bvo0 f5xc1 jp7o0 pj9c1 vsro0 10rpc1 1717o0 1c05c1 1ihfo0 1n8lc1 1tpvo0 1yh1c1 24ybo0 29phc1 2g6ro0 2l5pc1 2rf7o0 2we5c1 32nno0 34r600
+America/Matamoros	MX	Reynosa;Heroica Matamoros;Nuevo Laredo
+=	MST7	-25200 0 MST;-21600 1 MDT	2un01 9bxc0 f5z01 jp9c0 pjb01 vstc0 10rr01 1719c0 1c0701 1ihhc0 1n8n01 1tpxc0 1yh301 24ydc0 29pj01 2g6tc0 2l5r01 2rf9c0 2we701 32npc0 37mn01 3e3xc0 3iv301 3pcdc0 3u3j01 40ktc0 45jr01 4bt9c0 4gs701 4n1pc0 4s0n01 4ya5c0 539301 59qdc0 5ehj01 5kytc0 5ppz01 5w79c0 616701 67fpc0 6cen01 6io5c0 6nn301 6u4dc0 6yvj01 75ctc0
+America/Mazatlan	MX	Culiacán;Mazatlán;Tepic
+=	CST6	-21600 0 CST;-18000 1 CDT	2ulc1 9bvo0 f5xc1 jp7o0 pj9c1 vsro0 10rpc1 1717o0 1c05c1 1ihfo0 1n8lc1 1tpvo0 1yh1c1 24ybo0 29phc1 2g6ro0 2l5pc1 2rf7o0 2we5c1 32nno0 37mlc1 3e3vo0 3iv1c1 3pcbo0 3u3hc1 40kro0 45jpc1 4bt7o0 4gs5c1 4n1no0 4s0lc1 4ya3o0 5391c1 59qbo0 5ehhc1 5kyro0 5ppxc1 5w77o0 6165c1 67fno0 6celc1 6io3o0 6nn1c1 6u4bo0 6yvhc1 75cro0
+America/Merida	MX	Mérida;Tuxtla;Tapachula;Villahermosa
+America/Mexico_City	MX	Iztapalapa;Puebla;Ecatepec de Morelos;Santiago de Querétaro;León de los Aldama;Zapopan;Guadalajara;Gustavo Adolfo Madero;Ciudad Nezahualcoyotl;Naucalpan de Juárez;Morelia;Álvaro Obregón;Aguascalientes;Acapulco de Juárez;Tlalnepantla;Tlaquepaque;Coyoacán;Tlalpan;Cuautitlán Izcalli;Cuauhtémoc;Toluca;Ciudad López Mateos;Xochimilco;Venustiano Carranza;Veracruz;Xalapa de Enríquez;Azcapotzalco;Tonalá;Ojo de Agua;Benito Juárez;Xico;Iztacalco;Irapuato;Miguel Hidalgo;Benito Juarez;Celaya;Cuernavaca;Soledad de Graciano Sánchez;Ixtapaluca;Coatzacoalcos;Tláhuac
+America/Monterrey	MX	Torreón;San Luis Potosí;Saltillo;Guadalupe;Victoria de Durango;Ciudad Apodaca;Ciudad General Escobedo;San Nicolás de los Garza;Ciudad Victoria;Tampico;Ciudad Benito Juárez;Santa Catarina
+=	AKST9AKDT,M3.2.0,M11.1.0	-28800 0 PST;-32400 0 AKST;-28800 1 AKDT	4yi0o1 52luc2 59y8o1 5duac2 5l6oo1 5p2qc2 5wf4o0 5ysoo1
+America/Metlakatla	US	
+=	<-03>3<-02>,M3.2.0,M11.1.0	-10800 0 -03;-7200 1 -02	2ugc1 9bqo0 e2wc1 kk6o0 pj4c1 vsmo0 10rkc1 1712o0 1c00c1 1ihao0 1n8gc1 1tpqo0 1ygwc1 24y6o0 2920c1
+America/Miquelon	PM	Saint-Pierre
+=	AST4ADT,M3.2.0,M11.1.0	-14400 0 AST;-10800 1 ADT	2uep1 9bp10 e2up1 kk510 pj2p1 vsl10 10rip1 171110 1bzyp1 1ih910 1n8ep1 1tpp10 1ygup1 24y510 26xao0
+America/Moncton	CA	
+=	<-03>3	-10800 0 -03;-7200 1 -02	1h6l01 1n0mo0 1t2gc1 1xtio0 2434c1 291yo0 2fjcc1 2kaeo0 2qrsc1 2viuo0 3208c1 36z2o0 3d8oc1 3i7io0 3oh4c1 3tfyo0 3zxcc1 44oeo0 4b5sc1 4fwuo0 4me8c1 4r5ao0
+America/Montevideo	UY	
+=	<-02>2	-3600 1 -01;-7200 0 -02	1rdo1 8obc0 8w1o1 k4jc0 o0ho1
+America/Noronha	BR	
+=	CST6CDT,M3.2.0,M11.1.0	-25200 0 MST;-21600 1 MDT;-21600 0 CST	2un01 9bxc0 e3301 kkdc0 pjb01 vstc0 10rr01 1719c0 1c0701 1ihhc0 1n8n01 1tpxc0 1yh301 24ydc0 292701 2gelc0 2kan01 2rn1c0 2vj301 32vhc0 36zb01 3ebpc2
+America/North_Dakota/Beulah	US	
+=	CST6CDT,M3.2.0,M11.1.0	-25200 0 MST;-21600 1 MDT;-21600 0 CST;-18000 1 CDT	2un01 9bxc0 e3301 kkdc0 pjb01 vstc0 10rr01 1719c2 1c05c3 1ihfo2 1n8lc3 1tpvo2 1yh1c3 24ybo2 2925c3
+America/North_Dakota/New_Salem	US	
+=	<-02>2<-01>,M3.5.0/-1,M10.5.0/0	-10800 0 -03;-7200 1 -02;-7200 0 -02	2mho1 9blo0 duxo1 kk1o0 pb5o1 vsho0 10jlo1 170xo0 1bs1o1 1ih5o0 1n0ho1 1tplo0 1y8xo1 24y1o0 29hdo1 2g6ho0 2kxlo1 2rexo0 2w61o1 32ndo0 37eho1 3e3lo0 3imxo1 3pc1o0 3tvdo1 40kho0 45blo1 4bsxo0 4gk1o1 4n1do0 4rsho1 4y9to0 530xo1 59q1o0 5e9do1 5kyho0 5phto1 5w6xo0 60y1o1 67fdo0 6c6ho1 6into0 6nexo1 6u41o0 6yndo1 75cho0 79vto2 7gkxo2
+America/Nuuk	GL	
+=	CST6CDT,M3.2.0,M11.1.0	-25200 0 MST;-21600 1 MDT;-21600 0 CST	2un01 9bxc0 f5z01 jp9c0 pjb01 vstc0 10rr01 1719c0 1c0701 1ihhc0 1n8n01 1tpxc0 1yh301 24ydc0 29pj01 2g6tc0 2l5r01 2rf9c0 2we701 32npc0 36zb01 3ebpc0 3i7r01 3pk5c0 3tg701 40slc0 44on01 4c11c0 4fx301 4n9hc0 4r5j01 4yhxc0 52lr01 59y5c0 5du701 5l6lc0 5p2n01 5wf1c0 60b301 67nhc0 6bjj01 6ivxc0 6mzr01 6uc5c0 6y8701 75ctc2 76b602
+America/Ojinaga	MX	
+=	EST5EDT,M3.2.0,M11.1.0	-18000 0 EST;-14400 1 EDT	1n8gc1 1tpqo0 1ygwc1 24y6o0 3tg3o1 40si00 44ojo1 4c0y00 4fwzo1 4n9e00 4r5fo1 4yhu00 5du3o1
+America/Port-au-Prince	HT	Carrefour;Delmas;Pétionville;Port-de-Paix
+=	<-03>3	-10800 1 -03;-14400 0 -04;-10800 0 -03	27101 8w6o0 dfh01 k4mo0 onx01 vd2o0 zwd01 16lio0 1bcl01 1htyo0 1ml101 1t2eo0 1xth01 24imo0 291x01 2fr2o0 2kxp01 2qzio0 2vql01 327yo0 37md01 3dgeo0 3jxp01 3n6eo0 3uyd01 3yueo0 466t01 4aamo0 4hf901 4lj2o0 54jh01 57cmo0 5at102
+America/Punta_Arenas	CL	
+Antarctica/Palmer	AQ	
+=	CST6CDT,M3.2.0,M11.1.0	-21600 0 CST;-18000 1 CDT;-18000 0 EST	2ulc1 9bvo2 e31c1 kkbo0 pj9c1 vsro0 10rpc1 1717o0 1c05c1 1ihfo0 1n8lc1 1tpvo0 1yh1c1 24ybo0 2925c1
+America/Rankin_Inlet	CA	
+=	<-03>3	-7200 1 -02;-10800 0 -03	1rfc1 8od00 8w3c1 k4l00 o0jc1
+America/Recife	BR	Jaboatão dos Guararapes;Caruaru;Petrolina;Olinda;Paulista
+=	CST6CDT,M3.2.0,M11.1.0	-21600 0 CST;-18000 1 CDT;-18000 0 EST	2ulc1 9bvo2 e31c1 kkbo0 pj9c1 vsro0 10rpc1 1717o0 1c05c1 1ihfo0 1n8lc1 1tpvo0 1yh1c1 24ybo2 2925c1
+America/Resolute	CA	
+=	<-03>3	-14400 0 -04;-10800 0 -03	2nlao1
+America/Santarem	BR	
+=	<-04>4<-03>,M9.1.6/24,M4.1.6/24	-10800 1 -03;-14400 0 -04	27101 8w6o0 dfh01 k4mo0 onx01 vd2o0 zwd01 16lio0 1bcl01 1htyo0 1ml101 1t2eo0 1xth01 24imo0 291x01 2fr2o0 2kxp01 2qzio0 2vql01 327yo0 37md01 3dgeo0 3jxp01 3n6eo0 3uyd01 3yueo0 466t01 4aamo0 4hf901 4lj2o0 54jh01 57cmo0 5frx01 5il2o0 5r0d01 5ttio0 615x01 65x2o0 6ced01 6h5io0 6nmt01 6sdyo0 6yv901 73u6o0 7a3p01
+America/Santiago	CL	Puente Alto;Maipú;Antofagasta;Viña del Mar
+=	AST4	-14400 0 AST;-18000 0 EST	9bu01 aeq00
+America/Santo_Domingo	DO	Santiago de los Caballeros;Santo Domingo Oeste;Santo Domingo Este
+=	<-03>3	-7200 1 -02;-10800 0 -03	1rfc1 8od00 cs3c1 k4l00 o0jc1 w0d00 z8zc1 16t900 1ahfc1 1ijh00 1lxnc1 1ta500 1x63c1 255x00 28mbc1 2fr100 2jmzc1 2r7900 2uvfc1 32fp00 36bnc1 3do500 3hk3c1 3owl00 3t0bc1 40ct00 440zc1 4bl900 4f9fc1 4mtp00 4qpnc1 4y2500 51y3c1 59al00 5d6jc1 5kj100 5oezc1 5wet00 5znfc1
+America/Sao_Paulo	BR	São Paulo;Rio de Janeiro;Belo Horizonte;Brasília;Curitiba;Goiânia;Porto Alegre;Guarulhos;Campinas;Nova Iguaçu;Duque de Caxias;Sorocaba;São Bernardo do Campo;Osasco;São José dos Campos;Ribeirão Preto;Santo André;Contagem;Londrina;Uberlândia;Juiz de Fora;Serra;Aparecida de Goiânia;Florianópolis;Campos dos Goytacazes;São José do Rio Preto;São João de Meriti;Belford Roxo;Joinville;Niterói;Jundiaí;Santos;Mauá;Montes Claros;Maringá;Piracicaba;Vila Velha;Diadema;Carapicuíba;Grajaú;Betim;Caxias do Sul;Bauru;Itaquaquecetuba;Blumenau;Franca;Cariacica;Praia Grande;Uberaba;São Vicente;Ribeirão das Neves;São José dos Pinhais;Canoas;Mogi das Cruzes;Guarujá;Taubaté;Pelotas;Anápolis;Barueri;Vitória;Jardim Angela;Suzano
+=	<-02>2<-01>,M3.5.0/-1,M10.5.0/0	-3600 0 -01;0 1 +00;-3600 1 -01	2mho1 9blo0 duxo1 kk1o0 pb5o1 vsho0 10jlo1 170xo0 1bs1o1 1ih5o0 1n0ho1 1tplo0 1y8xo1 24y1o0 29hdo1 2g6ho0 2kxlo1 2rexo0 2w61o1 32ndo0 37eho1 3e3lo0 3imxo1 3pc1o0 3tvdo1 40kho0 45blo1 4bsxo0 4gk1o1 4n1do0 4rsho1 4y9to0 530xo1 59q1o0 5e9do1 5kyho0 5phto1 5w6xo0 60y1o1 67fdo0 6c6ho1 6into0 6nexo1 6u41o0 6yndo1 75cho0 79vto1 7gkxo0 7lc1o2
+America/Scoresbysund	GL	
+=	NST3:30NDT,M3.2.0,M11.1.0	-12600 0 NST;-9000 1 NDT	2udv1 9bo70 e2tv1 kk470 pj1v1 vsk70 10rhv1 171070 1bzxv1 1ih870 1n8dv1 1tpo70 1ygtv1 24y470 291xv1 2gec70 2kadv1 2rms70 2vitv1 32v870 36z1v1 3ebg70 3i7hv1 3pec61
+America/St_Johns	CA	St. John's
+=	CST6	-21600 0 CST;-18000 1 CDT	1zju01 22e0c0
+America/Tegucigalpa	HN	San Pedro Sula
+=	PST8PDT,M3.2.0,M11.1.0	-28800 0 PST;-25200 1 PDT	2uoo1 9bz00 e34o1 kkf00 pjco1 vsv00 10rso1 171b00 1c08o1 1ihj00 1n8oo1 1tpz00 1yh4o1 24yf00 29pko1 2g6v00 2l5so1 2rfb00 2we8o1 32nr00 34r9c0
+America/Tijuana	MX	Mexicali;Ensenada
+=	MST7	-28800 0 PST;-25200 1 PDT;-25200 0 MST	2uoo1 9bz00 e34o1 kkf00 pjco1 vsv00 10rso1 171b00 1c08o1 1ihj00 1n8oo1 1tpz00 1yh4o1 24yf00 2928o1 2gen00 2kaoo1 2rn300 2vj4o1 32vj00 36zco1 3ebr00 3i7so1 3pk700 3tg8o1 40sn00 44ooo1 4c1300 4fx4o1 4n9j00 4r5ko1 4yhz00 52lso1 59y700 5du8o1 5l6n00 5p2oo1 5wf300 60b4o1 67nj00 6bjko1 6ivz00 6mzso1 6uc700 6y88o1 75kn00 79goo1 7gt300 7kp4o1 7s1j00 7vxko1 839z00 8760o1 8eif02
+America/Vancouver	CA	Surrey;Victoria;Burnaby;Richmond;Newton;Coquitlam;Kelowna;Abbotsford;Langley;Saanich;Kamloops;Whalley;Delta;Chilliwack
+=	EST5	-21600 0 CST;-18000 1 CDT;-18000 0 EST	2ulc1 9bxc0 e31c1 kkdc0 pj9c1 vstc0 10rpc1 1719c0 1c05c1 1ihhc0 1n8lc1 1tpxc0 1yh1c1 24ybo0 2925c1 2gejo0 2kalc1 2rmzo0 2vj1c1 32vfo0 36z9c1 3ebno0 3i7pc1 3pk3o0 3tg5c1 40sjo0 44olc1 4c0zo0 4fx1c1 4n9fo0 4r5hc1 4yhvo0 52lpc1 59y3o0 5du5c1 5l6jo0 5p2lc1 5wezo0 60b1c1 67nfo0 6bjhc1 6ivvo0 6mzpc1 6uc3o0 6y85c1 75kjo0 79glc1 7gszo0 7kp1c1 7s1fo0 7vxhc1 839vo0 875xc1 8eibo2
+America/Winnipeg	CA	
+=	<+08>-8	28800 0 +08;39600 0 +11	32fa01 36oh00 3p9i01 3svgc0 59gqo1 5p1wc0 5vjdc1 60i2o0 66pjo1 6biqo0 6i02p1 6myto0 6t8ip1 6y79o0 74gyp1 79cio0
+Antarctica/Casey	AQ	
+=	<+07>-7	25200 0 +07;18000 0 +05	32fbo1 36vdc0 3p9jo1 3svlc0
+Antarctica/Davis	AQ	
+=	<+10>-10	36000 0 +10	
+Antarctica/DumontDUrville	AQ	
+Pacific/Chuuk	FM	
+Pacific/Port_Moresby	PG	
+=	AEST-10AEDT,M10.1.0,M4.1.0/3	39600 1 AEDT;36000 0 AEST	2m2o1 7d6o0 duio1 jwao0 paqo1 v4qo0 10j6o1 16d6o0 1brmo1 1hlmo0 1n02o1 1su2o0 1ygao1 242io0 29gyo1 2fiqo0 2l4yo1 2qr6o0 2wdeo1 31zmo0 3fzxo0
+Antarctica/Macquarie	AU	
+=	<+05>-5	21600 0 +06;18000 0 +05	32fdc1
+Antarctica/Mawson	AQ	
+=	NZST-12NZDT,M9.5.0,M4.1.0/3	46800 1 NZDT;43200 0 NZST	2e7c1 8fzc0 dmnc1 jw7c0 ov3c1 v4nc0 103jc1 16d3c0 1bjrc1 1hljc0 1ms7c1 1stzc0 1y0nc1 242fc0 2993c1 2favc0
+Antarctica/McMurdo	AQ	
+Pacific/Auckland	NZ	Christchurch;Wellington;Manukau City;North Shore;Hamilton;Tauranga;Dunedin;Lower Hutt
+=	<+03>-3	10800 0 +03	
+Antarctica/Syowa	AQ	
+Asia/Aden	YE	Sanaa;Taiz;Ibb;Al Ḩudaydah;Mukalla
+Asia/Bahrain	BH	Manama
+Asia/Kuwait	KW	Al Aḩmadī;Kuwait City
+Asia/Qatar	QA	Doha
+Asia/Riyadh	SA	Jeddah;Makkah;Madinah;Dammam;Sulţānah;Buraydah;Ta’if;Tabuk;Ha'il;Najrān;Al Kharj;Khamis Mushait
+=	<+00>0<+02>-2,M3.5.0/1,M10.5.0/3	0 0 -00;0 0 +00	1loo01
+Antarctica/Troll	AQ	
+=	<+05>-5	25200 0 +07;18000 0 +05	7i47o1
+Antarctica/Vostok	AQ	
+=	<+05>-5	21600 0 +06;25200 1 +07;18000 0 +05	2m9c1 9bdc0 dupc1 kjtc0 paxc1 vs9c0 10jdc1 170pc0 1brtc1 1igxc0 7kee02
+Asia/Almaty	KZ	Astana;Shymkent;Karagandy;Taraz;Pavlodar;Ust-Kamenogorsk
+=	<+03>-3	7200 0 EET;10800 1 EEST;10800 0 +03	2qso1 8e4o0 dz8o1 jmko0 p8so1 uv0o0 10h8o1 16yko0 1bpoo1 1hz8o0 1n5wo1 1ss4o0 1yeco1 24voo0 29mso1 2g44o0 2kv8o1 2rkco0 2w3oo1 32sso0 37c4o1 3e18o0 3isco1 3p9oo0 3u0so1 4dgr00 4ghoo1 4n6so0 4rq4o1 4yf8o0 536co1 59noo0 5eeso1 5kw4o0 5pn8o1 5w4ko0 60voo1 67d0o0 6c44o1 6it8o0 6ncko1 6u1oo0 6xpwo1 75a4o2
+Asia/Amman	JO	Zarqa;Irbid
+=	<+12>-12	43200 0 +12;46800 1 +13;43200 1 +12;39600 0 +11	2lzc1 9b3c0 dufc1 kjjc0 panc1 vrzc0 10j3c1 170fc0 1brjc1 1ignc0 1mzzc1 1tp3c0 1y8fc1 24xjc0 29gvc1 2g5zc0 2kx3c1 2refc0 2w5jc1 32mvc0 37dzc2 3e3503 3imh00
+Asia/Anadyr	RU	
+Asia/Kamchatka	RU	
+=	<+05>-5	14400 0 +04;18000 1 +05;18000 0 +05	2mco1 9bgo0 duso1 kjwo0 pb0o1 vsco0 10jgo1 170so0 1brwo1 1ih0o2
+Asia/Aqtau	KZ	
+Asia/Atyrau	KZ	
+Asia/Oral	KZ	
+=	<+05>-5	18000 0 +05;21600 1 +06	2mb01 9bf00 dur01 kjv00 paz01 vsb00 10jf01 170r00 1brv01 1igz00
+Asia/Aqtobe	KZ	Aktobe
+=	<+05>-5	18000 0 +05	
+Asia/Ashgabat	TM	
+Asia/Dushanbe	TJ	
+Asia/Samarkand	UZ	Nukus
+Asia/Tashkent	UZ	Andijon;Namangan;Yunusobod
+Indian/Kerguelen	TF	
+Indian/Maldives	MV	Male
+=	<+03>-3	10800 0 +03;14400 1 +04	2t401 8gg00 e2o01 jq000 pc801 uzk00 10ls01 169400 1bwg01 1hjs00 1n6001 1stc00 1yfk01 242w00 29p401 2fcg00
+Asia/Baghdad	IQ	Al Mawşil al Jadīdah;Al Başrah al Qadīmah;Mosul;Erbil;Basrah;Karbala;Sadr City;Kirkuk;Abū Ghurayb;Sulaymaniyah;Nasiriyah;Najaf;Al Hillah;Abū al-Kahṣīb;Al Maḩmūdīyah;Dihok;Al ‘Amārah;Al Diwaniyah;Al-Kut
+=	<+04>-4	14400 0 +04;18000 1 +05	2mg01 9bk00 duw01 kk000 pb401 vsg00 10jk01 170w00 1bs001 1ih400 1n0g01 1tpk00 1y8w01 24y000 29hc01 2g6g00 2kxk01 2rew00 2w6001 32nc00 37eg01 3e3k00 3imw01 3pc000 3tvc01 40kg00 45bk01 4bsw00 4gk001 4n1c00 4rsg01 4y9s00
+Asia/Baku	AZ	Sumgayit;Ganja
+=	<+07>-7	25200 0 +07	
+Asia/Bangkok	TH	Hanoi;Haiphong;Huế;Thanh Hóa;Vinh;Bắc Giang;Nam Định;Thái Nguyên;Việt Trì;Samut Prakan;Đống Đa;Long Bien;Gia Lâm;Hai Bà Trưng;Nghi Sơn
+Asia/Ho_Chi_Minh	VN	Ho Chi Minh City;Cần Thơ;Da Nang;Biên Hòa;Thuận An;Nha Trang;Chợ Lớn;Bình Thạnh;Thủ Đức;Qui Nhon;Vũng Tàu;Dĩ An;Rạch Giá;Buôn Ma Thuột;Quận Mười;Thủ Dầu Một;Bến Cát;Bắc Từ Liêm;Quận Mười Một;An Nhơn
+Asia/Phnom_Penh	KH	Takeo
+Asia/Vientiane	LA	
+Indian/Christmas	CX	Flying Fish Cove
+=	<+07>-7	21600 0 +06;25200 1 +07;25200 0 +07	2m9c1 9bdc0 dupc1 kjtc0 paxc1 vs9c0 10jdc1 170pc0 1brtc1 1igxc0 1n09c1 1tpdc0 1y8pc1 24xtc0 29h5c1 2g69c0 2kxdc1 2repc0 2w5tc1 32n5c0 37e9c1 3e3dc0 3impc2 4n13o0 530pc2
+Asia/Barnaul	RU	
+=	EET-2EEST,M3.5.0/0,M10.5.0/0	10800 1 EEST	
+Asia/Beirut	LB	Ra’s Bayrūt
+=	<+06>-6	18000 0 +05;21600 1 +06;21600 0 +06	2mbu1 9be60 duru1 kju60 pazu1 vsa60 10jfu1 170q60 1brvu1 1igy60 1n0bu1 1r9i02
+Asia/Bishkek	KG	Osh
+=	<+08>-8	28800 0 +08	
+Asia/Brunei	BN	Bandar Seri Begawan
+Asia/Kuala_Lumpur	MY	Johor Bahru;Kampung Baru Subang;Petaling Jaya;Ipoh;Shah Alam;Subang Jaya;Bukit Rahman Putra;Pelentong;Malacca;Iskandar Puteri;Kota Bharu;Kuantan;Kota Kuala Muda;Sungai Petani;Selayang Baru Utara;Pasir Gudang;Mukim Pulai;Kampung Larkin Lama;Kota Damansara;Kuala Terengganu;Taman Petaling;Alor Setar;Kampung Kangkar Teberau;Puchong;Seremban;Setapak;Kluang;Muar
+Asia/Kuching	MY	Kota Kinabalu;Sandakan;Tawau;Miri
+Asia/Singapore	SG	
+=	<+09>-9	32400 0 +09;36000 1 +10;36000 0 +10;28800 0 +08	2m4c1 9b8c0 dukc1 kjoc0 pasc1 vs4c0 10j8c1 170kc0 1broc1 1igsc0 1n04c1 1tp8c0 1y8kc1 24xoc0 29h0c1 2g64c0 2kx8c1 2rekc0 2w5oc1 32n0c0 37e4c1 3e38c0 3imkc2 4n0yo3 530m00
+Asia/Chita	RU	
+=	<+0530>-5:30	21600 0 +06;19800 0 +0530	1yuuu1
+Asia/Colombo	LK	
+=	<+03>-3	7200 0 EET;10800 1 EEST;10800 0 +03	2t0o1 8gb00 e2ko1 jpv00 pc4o1 uzf00 10loo1 168z00 1bwco1 1hjn00 1n5wo1 1st700 1yfgo1 23sr00 29mso1 2gbv00 2l30o1 2rlf00 2w3oo1 32sr00 37jwo1 3e1700 3isco1 3p9n00 3u0so1 40i300 4598o1 4bqj00 4ghoo1 4n6r00 4rq4o1 4yf700 52yko1 59nn00 5eeso1 5kw300 5pn8o1 5w4j00 60voo1 67cz00 6c44o1 6it700 6ncko1 6u1n00 6yl0o1 75a302
+Asia/Damascus	SY	Aleppo;Homs;Latakia;Ar Raqqah;Ḩamāh;Ţarţūs;Al Ḩasakah
+=	<+06>-6	21600 0 +06;25200 1 +07	2ypwc1 34qkc0
+Asia/Dhaka	BD	Chattogram;Gazipur;Khulna;Rangpur;Rajshahi;Comilla;Pallabi;Mirpur Model Thana;Mohammadpur;Hāthazāri;Bāndarban;Shibganj;Natore;Kafrul;Tungi;Bhatara
+=	<+09>-9	28800 0 +08;32400 0 +09	80io1
+Asia/Dili	TL	
+=	<+04>-4	14400 0 +04	
+Asia/Dubai	AE	Abu Dhabi;Sharjah;Al Ain City;Ajman;Dayrah;Ras Al Khaimah
+Asia/Muscat	OM	Seeb;Bawshar
+Indian/Mahe	SC	Victoria
+Indian/Reunion	RE	Saint-Denis
+=	EET-2EEST,M3.5.0/3,M10.5.0/4	7200 0 EET;10800 1 EEST;10800 0 +03	2mho1 9blo0 duxo1 kk1o0 pb5o1 vsho0 10jlo1 170xo0 1bs1o1 1ih5o0 1n0ho1 1tplo0 1y8xo1 24y1o0 29hdo1 2g6ho0 2kxlo1 2rexo0 2w61o1 32ndo0 37eho1 3e3lo0 3imxo1 3pc1o0 3tvdo1 40kho0 45blo1 4bsxo0 4gk1o1 4n1do0 4rsho1 4y9to0 530xo1 584302 5kyho0
+Asia/Famagusta	CY	
+=	EET-2EEST,M3.4.4/50,M10.4.4/50	7200 0 EET;10800 1 EEST	3f8o1 91f00 enoo1 k9v00 pw4o1 vib00 114ko1 16qr00 1cd0o1 1hjoo0 1nlgo1 1swmc0 1yfgo1 23sr00 29p0o1 2esec0 2kv8o1 2pmb00 2w3oo1 312ko0 37d8p1 3blf00 3iscp1 3mjv00 3u0so1 3zf8o0 4598o1 4avf00 4ghoo1 4myz00 4rr8o1 4y7go0 52zqc1 59oso0 5e86c1 5kx8o0 5pgmc1 5w5oo0 60voo1 67e300 6c58o1 6imko0 6ndoo1 6u1oo0 6yn8o1 75bac0 7axk01 7gjqc0 7ly801 7rs6c0 7wyw01 830mc0 87rs01 8e92c0 8j0801 8ppac0 8u8o01 90xqc0 95h401 9c66c0 9gxc01 9nemc0 9s5s01 9yn2c0 a3e801 aa3ac0 aemo01 albqc0 apv401 awk6c0 b13k01 b7smc0 bcjs01 bitac0 bns801 bttyc0 bz0o01 c4muc0 ca9401 cfnic0 clhk01 cqgec0 cryw01 cs6mc0 cwxs01 d1h2c0 d2rs01 d3f2c0 d86801 dchqc0 ddsg01 denic0 djeo01 dnamc0 dot401 dpvyc0 dun401 dybac0 dzm001 e1c6c0 e5vk01 e9byc0 eamo01 eckmc0 eh4001 ek4uc0 elnc01 ent2c0 esk801 ev5ic0 ewg801 ez1ic0 f3so01 f5yec0 f7gw01 fa9yc0 ff1401 fgz2c0 fi9s01 flq6c0 fq9k01 frzqc0 ftag01 fwymc0 g1i001 g2smc0 g4b401 g872c0 gcy801 gdtac0 gf4001 gjfic0 go6o01 gom6c0 gq4o01 gunyc0 gzf401 gzmuc0 h15c01 h5wec0 hby801 hhcmc0 hmyw01 hsl2c0 hxrs01 i3tic0 i8sg01 if1yc0 ijt401 iqaec0 iv1k01 j1qmc0 j6a001 jcz2c0 jhig01 jo7ic0 jsqw01 jzfyc0 k47401 kaoec0 kffk01 klwuc0 kqo001 kxd2c0 l1wg01 l8lic0 ld4w01 ljm6c0 lol401 lumuc0 lztk01 m5nic0 mb2001 mggec0 mmag01 mrh2c0 msrs01 mszic0 mxiw01 n2hqc0 n3sg01 n47yc0 n8rc01 ndamc0 net401 nfgec0 nk7k01 nobac0 npm001 nqouc0 nvg001 nz46c0 o0mo01 o1xac0 o6og01 oa4uc0 obnc01 oddic0 ohww01 ol5ic0 omg801 oolyc0 ot5c01 ovyec0 oxgw01 ozuec0 p4lk01 p6z2c0 p89s01 pb2uc0 pfu001 phzqc0 pjag01 pmbac0 pr2g01 pssmc0 pub401 pxjqc0 q2aw01 q3tac0 q54001 q8zyc0 qdjc01 qem6c0 qg4o01 qk8ec0 qors01 qpmuc0 qr5c01 qvguc0 r08001 r0nic0 r1y801 r6pac0
+Asia/Gaza	PS	
+=	EET-2EEST,M3.4.4/50,M10.4.4/50	7200 0 EET;10800 1 EEST	3f8o1 91f00 enoo1 k9v00 pw4o1 vib00 114ko1 16qr00 1cd0o1 1hjoo0 1nlgo1 1swmc0 1yfgo1 23sr00 29p0o1 2esec0 2kv8o1 2ppn00 2w3oo1 312ko0 37c4o1 3blf00 3iscp1 3mjv00 3ng4o1 3oej00 3u0so1 3zf8o0 4598o1 4avf00 4ghoo1 4myz00 4rr8o1 4y7go0 52zqc1 59oso0 5e86c1 5kx8o0 5pgmc1 5w5oo0 60voo1 67e300 6c58o1 6imko0 6ndoo1 6u1oo0 6yn8o1 75bac0 7axk01 7gjqc0 7ly801 7rs6c0 7wyw01 830mc0 87rs01 8e92c0 8j0801 8ppac0 8u8o01 90xqc0 95h401 9c66c0 9gxc01 9nemc0 9s5s01 9yn2c0 a3e801 aa3ac0 aemo01 albqc0 apv401 awk6c0 b13k01 b7smc0 bcjs01 bitac0 bns801 bttyc0 bz0o01 c4muc0 ca9401 cfnic0 clhk01 cqgec0 cryw01 cs6mc0 cwxs01 d1h2c0 d2rs01 d3f2c0 d86801 dchqc0 ddsg01 denic0 djeo01 dnamc0 dot401 dpvyc0 dun401 dybac0 dzm001 e1c6c0 e5vk01 e9byc0 eamo01 eckmc0 eh4001 ek4uc0 elnc01 ent2c0 esk801 ev5ic0 ewg801 ez1ic0 f3so01 f5yec0 f7gw01 fa9yc0 ff1401 fgz2c0 fi9s01 flq6c0 fq9k01 frzqc0 ftag01 fwymc0 g1i001 g2smc0 g4b401 g872c0 gcy801 gdtac0 gf4001 gjfic0 go6o01 gom6c0 gq4o01 gunyc0 gzf401 gzmuc0 h15c01 h5wec0 hby801 hhcmc0 hmyw01 hsl2c0 hxrs01 i3tic0 i8sg01 if1yc0 ijt401 iqaec0 iv1k01 j1qmc0 j6a001 jcz2c0 jhig01 jo7ic0 jsqw01 jzfyc0 k47401 kaoec0 kffk01 klwuc0 kqo001 kxd2c0 l1wg01 l8lic0 ld4w01 ljm6c0 lol401 lumuc0 lztk01 m5nic0 mb2001 mggec0 mmag01 mrh2c0 msrs01 mszic0 mxiw01 n2hqc0 n3sg01 n47yc0 n8rc01 ndamc0 net401 nfgec0 nk7k01 nobac0 npm001 nqouc0 nvg001 nz46c0 o0mo01 o1xac0 o6og01 oa4uc0 obnc01 oddic0 ohww01 ol5ic0 omg801 oolyc0 ot5c01 ovyec0 oxgw01 ozuec0 p4lk01 p6z2c0 p89s01 pb2uc0 pfu001 phzqc0 pjag01 pmbac0 pr2g01 pssmc0 pub401 pxjqc0 q2aw01 q3tac0 q54001 q8zyc0 qdjc01 qem6c0 qg4o01 qk8ec0 qors01 qpmuc0 qr5c01 qvguc0 r08001 r0nic0 r1y801 r6pac0
+Asia/Hebron	PS	East Jerusalem
+=	HKT-8	28800 0 HKT	
+Asia/Hong_Kong	HK	New Territories;Kowloon;Hong Kong Island;Victoria;Tuen Mun;Sha Tin;Sham Shui Po;Wong Tai Sin;Kowloon City;Tseung Kwan O;Kwai Chung;Tsuen Wan
+=	<+07>-7	25200 0 +07;28800 1 +08	ewfo1 jni00 p9ro1 uvy00 10i7o1 164e00 1bqno1 1hcu00 1mz3o1 1sla00 1y7jo1 241i00 4rr3o1 4xd6o0 52zjo1 58lmo0
+Asia/Hovd	MN	
+=	<+08>-8	28800 0 +08;32400 1 +09;32400 0 +09	2m601 9ba00 dum01 kjq00 pau01 vs600 10ja01 170m00 1brq01 1igu00 1n0601 1tpa00 1y8m01 24xq00 29h201 2g6600 2kxa01 2rem00 2w5q01 32n200 37e601 3e3a00 3imm02 4n10c0
+Asia/Irkutsk	RU	Ulan-Ude
+=	WIB-7	25200 0 WIB	
+Asia/Jakarta	ID	Surabaya;Bekasi;Bandung;Medan;Depok;Tangerang;Palembang;Semarang;South Tangerang;Batam;Jepara;Pekanbaru;Bandar Lampung;Bogor;Padang;Malang;Tasikmalaya;Serang;Situbondo;Jambi City;Cimahi;Surakarta;Cilegon;Bengkulu;Yogyakarta;Sukabumi;Cibinong;Dumai;Cirebon;Pekalongan;Percut;Karawang;Kediri
+Asia/Pontianak	ID	Palangkaraya
+=	WIT-9	32400 0 WIT	
+Asia/Jayapura	ID	Ambon
+=	IST-2IDT,M3.4.4/26,M10.5.0	7200 0 IST;10800 1 IDT	37k01 8lwo0 ebic1 ji4o0 p8uc1 v64o0 10hac1 16b8o0 1c32c1 1h9oo0 1n6001 1t26c0 1yeg01 242uc0 29mw01 2evqc0 2kvc01 2qric0 2w3s01 31s6c0 37c801 3cl2c0 3isg01 3oguc0 3u0w01 3zhic0 459c01
+Asia/Jerusalem	IL	Tel Aviv;West Jerusalem
+=	<+0430>-4:30	16200 0 +0430	
+Asia/Kabul	AF	Herāt;Kandahār;Mazār-e Sharīf
+=	PKT-5	18000 0 PKT;21600 1 PKST	pino1 v4u00 2mvbo1 2rla00 2wono1 32uu00
+Asia/Karachi	PK	Lahore;Peshawar;Faisalabad;Rawalpindi;Gujranwala;Multan;Hyderabad;Quetta;Bannu;Sargodha;Sialkot;Bahawalpur;Arifwala;Dera Ismail Khan;Muzaffarābād;Battagram;Chunian;Jhang Sadr;Islamabad;Shekhupura;Gujrat;Sukkur;Sahiwal;Okara;Rahim Yar Khan;Kasur;Jalalpur Pirwala;Dera Ghazi Khan;Pindi Bhattian;Tando Bago;Tando Allahyar;Wah Cantt;Chak Jhumra;Bhawana;Larkana;Nawabshah;Burewala;Mingora;Sinjhoro;Hafizabad;Chiniot;Mardan;Malir Cantonment
+=	<+0545>-5:45	20700 0 +0545	
+Asia/Kathmandu	NP	Pokhara;Bharatpur
+=	<+09>-9	32400 0 +09;36000 1 +10;36000 0 +10;39600 1 +11;39600 0 +11	2m4c1 9b8c0 dukc1 kjoc0 pasc1 vs4c0 10j8c1 170kc0 192x02 1brmo3 1igqo2 1n02o3 1tp6o2 1y8io3 24xmo2 29gyo3 2g62o2 2kx6o3 2reio2 2w5mo3 32myo2 37e2o3 3e36o2 3imio4 3nv9o2 4n0yo0
+Asia/Khandyga	RU	
+=	IST-5:30	19800 0 IST	
+Asia/Kolkata	IN	Mumbai;Delhi;Bengaluru;Hyderabad;Ahmedabad;Chennai;Surat;Pune;Jaipur;Kanpur;Navi Mumbai;Lucknow;Nagpur;Coimbatore;Indore;Thāne;Vadodara;Bhopal;Rasapūdipalem;Pimpri-Chinchwad;Patna;Kallakurichi;Ludhiana;Nashik;Madurai;Tirunelveli;Agra;Faridabad;Rājkot;Najafgarh;Jamshedpur;Gorakhpur;Pimpri;Kalyān;Dombivali;Meerut;Virār;Nowrangapur;Srinagar;Ghāziābād;Dhanbad;Aurangabad;Varanasi;Amritsar;Vijayawada;Ranchi;Jabalpur;Prayagraj;Visakhapatnam;Jodhpur;Gwalior;Teni;Howrah;Raipur;Tiruchirappalli;Kota;Shivaji Nagar;Sholapur;Chandigarh;Tiruppur;Guwahati;Hubballi;Mysuru;Salem;Gurugram;Bhubaneswar;Bhiwandi;Jalandhar;Rohini;Kanayannur;Bhayandar;Narela;Thiruvananthapuram;Alīgarh;Bareilly;Morādābād;Warangal;Dhārāvi;Guntur;Puducherry;Jājmau;Amravati;Bikaner;Kochi;Bhilai;Cuttack;Borivli;Bhavnagar;Sāngli;Jamnagar;Jammu;Bokāro;Nanded;Kozhikode;Kolhāpur;Nellore;Kalaburagi;Ajmer;Dehradun;Erode;Durgapur;Ulhasnagar;Loni;Siliguri;Ujjain;Bilimora;Karol Bāgh;Āsansol;Mangaluru;Belagavi;Sahāranpur;Vellore;Bhātpāra;Malegaon;Gaya;Ambattur;Jalgaon;Kurnool;Rāmgundam;Udaipur;Maheshtala;Patiāla;Shyamnagar;Davangere;Akola;Rajpur Sonarpur;Korba;Jhānsi;Thoothukudi;Ballari;Bhāgalpur;Agartala;Kākināda;Latur;Pānihāti;Rajamahendravaram;Dhule;Rohtak;Ahilyanagar;Kollam;Bilāspur;Bhilwara;Brahmapur;Muzaffarpur;Punāsa;Muzaffarnagar;Avadi;Kadapa;Kukatpally;Kāmārhāti;Mathura;Chānda;Vijayapura;Shivamogga;Alwar;Shāhjānpur;Jūnāgadh;New Delhi;Thrissur;Nizāmābād;Tumkūr;Parbhani;Hisar;Fīrozābād;Kulti;Karnāl;Barddhamān;Gundupālaiyam
+=	<+07>-7	25200 0 +07;28800 1 +08;28800 0 +08	2m7o1 9bbo0 duno1 kjro0 pavo1 vs7o0 10jbo1 170no0 1brro1 1igvo0 1n07o1 1tpbo0 1y8no1 24xro0 29h3o1 2g67o0 2kxbo1 2reno0 2w5ro1 32n3o0 37e7o1 3e3bo0 3imno2 4n1200
+Asia/Krasnoyarsk	RU	
+=	CST-8	28800 0 CST	
+Asia/Macau	MO	
+Asia/Shanghai	CN	Beijing;Shenzhen;Guangzhou;Chengdu;Tianjin;Wuhan;Dongguan;Xi’an;Nanjing;Hangzhou;Foshan;Chongqing;Wuzhong;Qingdao;Shenyang;Suzhou;Puxi;Pudong;Harbin;Hefei;Dalian;Changchun;Xiamen;Bao'an;Wuxi;Jinan;Taiyuan;Zhengzhou;Shijiazhuang;Kunming;Zhongshan;Nanning;Shantou;Fuzhou;Ningbo;Puyang;Shiyan;Tangshan;Lüliang;Changzhou;Zibo;Changsha;Guiyang;Lanzhou;Huizhou;Haikou;Linyi;Baoding;Minhang;Bazhong;Wenzhou;Yunfu;Huai'an;Nanchang;Hohhot;Shaoxing;Nantong;Baoshan;Yantai;Zhuhai;Baotou;Qingyang;Kunshan;Weifang;Zunyi;Lianyungang;Ganzhou;Songjiang;Ordos;Jieyang;Jilin;Jiading;Shangqiu;Nanchong;Datong;Nanyang;Jiangmen;Jiangyin;Fuyang;Bayan Nur;Chaozhou;Qingyuan;Tai’an;Xining;Changshu;Huainan;Lu’an;Yancheng;Taizhou;Daqing;Wuhu;Dazhou;Yangzhou;Guilin;Zhaoqing;Mianyang;Wanzhou;Putian;Yinchuan;Yiwu;Quanzhou;Jinhua;Cixi;Changde;Kaifeng;Anshan;Baoji;Suqian;Liuzhou;Zhangjiagang;Jinjiang;Bozhou;Qujing;Zhanjiang;Fushun;Luoyang;Guankou;Handan;Yichang;Heze;Liupanshui;Maoming;Qinzhou;Luohe;Xiangyang;Yangjiang;Yixing;Qingpu;Xuchang;Zigong;Xuzhou;Neijiang;Heshan;Jining;Putuo;Xinyang;Liaocheng;Jinzhong;Changzhi;Tianshui;Yangpu;Weinan;Jiaxing;Zhongwei;Panjin;Jiujiang;Anyang;Luohu District;Fengxiang;Bijie;Zhuzhou;Shangrao;Huaibei;Xuhui;Meishan;Guigang;Hengyang;Yulin;Jingzhou;Xinxiang;Yichun;Xianyang;Sanya;Shaoguan;Longyan;Yongzhou;Huzhou;Wuwei;Hanzhong;Hezhou;Zhu Cheng City;Dongying;Luzhou;Meizhou;Yueyang;Laiwu;Benxi;Pingdingshan;Bengbu;Sanhe;Xiangtan;Linfen;Zhenjiang;Huludao;Jing’an;Rui’an;Laibin;Xiaogan;Ziyang;Quzhou;Zaozhuang;Pingxiang;Zhoushan;Qiqihar;Puning;Ankang;Langfang;Jiaozuo;Wanxian;Guang’an;Weihai;Zhabei;Xinyu;Yibin;Taicang;Jinshan;Chenzhou;Anqing;Xingtai;Zhaotong;Panzhihua;Chuzhou;Xuancheng;Shangyu;Anshun;Wuzhou;Qinhuangdao;Shaoyang;Hegang;Ma’anshan;Shizuishan;Deyang;Yangquan;Zhumadian;Changning;Zhangjiakou;Fuxin;Huangshi;Liaoyang;Hongkou;Baise;Binzhou;Yuncheng;Dezhou;Sanmenxia;E’zhou;Mudanjiang;Leshan;Rizhao;Suining;Chongming;Hebi;Jingmen;Dandong;Panshan;Jiaozhou;Suizhou;Chizhou;Ya'an;Jinzhou;Sanming;Shuangyashan;Luancheng;Mengzi;Yingkou;Zhangzhou;Wenchang;Siping;Chuxiong;Huaihua;Ulanqab;Jiamusi;Wanning;Xinzhou;Pingdu;Ji’an;Guli;Tanggu;Shangluo;Qionghai;Cangzhou;Beihai;Hengshui;Daxing’anling;Guangyuan;Xianning;Mianzhu, Deyang, Sichuan;Tonghua;Banan;Zhangye;Zhoukou;Pingliang;Huangpu;Zhucheng;Loudi;Shanwei;Jianshui;Xichang;Chéngguān Qū;Jincheng;Yan’an;Shouguang;Jingdezhen;Jiaojiang;Nanping;Longshan;Heyuan;Huangshan;Wafangdian;Yongji;Lishui;Wenshan City;Chengde;Basuo;Zhangjiajie;Bei’an;Shuozhou;Ningde;Jiuquan;Dingxi;Tongchuan;Guyuan;Chaoyang;Jixi;Tongling;Gaomi;Chongzuo;Tanzhou;Hechuan;Xuanhua;Dachang;Fenghuang;Huanggang;Anqiu;Jizhou;Nanqiao;Lhoka;Pengze;Xilinhot;Hulunbuir;Daye;Chifeng;Yunlong;Qitaihe;Pizhou;Shiqi;Laixi;Tieling;Hechi;Tongshan;Yanji;Lincang;Xingyi;Tantou;Baicheng;Lianshan;Changyi;Xinyi;Yangshuo
+Asia/Taipei	TW	New Taipei City;Taichung;Kaohsiung;Tainan;Banqiao;Taoyuan;Hsinchu;Keelung;Fengshan
+=	<+11>-11	39600 0 +11;43200 1 +12;43200 0 +12;36000 0 +10	2m101 9b500 duh01 kjl00 pap01 vs100 10j501 170h00 1brl01 1igp00 1n0101 1tp500 1y8h01 24xl00 29gx01 2g6100 2kx501 2reh00 2w5l01 32mx00 37e101 3e3500 3imh02 4n0vc3 53vmo0
+Asia/Magadan	RU	
+=	WITA-8	28800 0 WITA	
+Asia/Makassar	ID	Samarinda;Balikpapan;Denpasar;Banjarmasin;Kupang;Manado;Mataram;Palu;Kendari
+=	PST-8	28800 0 PST	
+Asia/Manila	PH	Quezon City;Davao;Caloocan;Taguig;Budta;Malingao;Zamboanga;Cebu City;Antipolo;Pasig City;Cagayan de Oro;Valenzuela;General Santos;Paranaque City;Las Piñas;Calamba;Muntinlupa;Makati City;Lapu-Lapu City;Angeles City;Imus;Iloilo;Marikina City;Mandaluyong City;Bacolod City;Mansilingan;Dasmariñas;Mandaluyong;Pasay;Tarlac City;Cotabato;Malabon;San Jose del Monte;Bacoor;San Pedro;Cabanatuan City;Iligan;Mandaue City;Iligan City;Butuan;Cabuyao;San Pablo;Biñan
+=	EET-2EEST,M3.5.0/3,M10.5.0/4	10800 1 EEST	
+Asia/Nicosia	CY	
+Europe/Athens	GR	Thessaloníki
+Europe/Helsinki	FI	Espoo
+Europe/Kyiv	UA	Kharkiv;Odesa;Dnipro;Donetsk;Lviv;Zaporizhzhya;Kryvyy Rih;Mykolayiv;Vinnytsya;Saltivka;Luhansk;Desna;Dniprovskyi;Pravyi Bereh;Darnytsya;Makiyivka
+Europe/Mariehamn	AX	
+=	<+07>-7	25200 0 +07;28800 1 +08;25200 1 +07;21600 0 +06	2m7o1 9bbo0 duno1 kjro0 pavo1 vs7o0 10jbo1 170no0 1brro1 1igvo0 1n07o1 1tpbo0 1y8no1 24xro0 29h3o1 2g67o0 2kxbo1 2reno0 2w5ro1 32n3o0 37e7o2 3e3dc3 3impc0
+Asia/Novokuznetsk	RU	Kemerovo
+=	<+07>-7	21600 0 +06;25200 1 +07;25200 0 +07	2m9c1 9bdc0 dupc1 kjtc0 paxc1 vs9c0 10jdc1 170pc0 1brtc1 1igxc0 1n09c1 1tpdc0 1y8pc1 24xtc0 29h5c1 2g69c0 2kxdc1 2repc0 2w5tc1 32n5c0 37e9c1 3e3dc0 3impc2 4n13o0 56oxc2
+Asia/Novosibirsk	RU	
+=	<+06>-6	21600 0 +06;25200 1 +07;25200 0 +07	2m9c1 9bdc0 dupc1 kjtc0 paxc1 vs9c0 10jdc1 170pc0 1brtc1 1igxc0 1n09c1 1tpdc0 1y8pc1 24xtc0 29h5c1 2g69c0 2kxdc1 2repc0 2w5tc1 32n5c0 37e9c1 3e3dc0 3impc2 4n13o0
+Asia/Omsk	RU	
+=	KST-9	32400 0 KST;30600 0 KST	4w2h01 5qqx00
+Asia/Pyongyang	KP	Hamhŭng;Namp’o;Sunch’ŏn;Hŭngnam;Kaesŏng;Wŏnsan;Chongjin;Man’gyŏngdae-ri;Kaech’ŏn;Sariwŏn-si
+=	<+05>-5	18000 0 +05;21600 1 +06;21600 0 +06	2mb01 9bf00 dur01 kjv00 paz01 vsb00 10jf01 170r00 1brv01 1igz02 7kee00
+Asia/Qostanay	KZ	
+=	<+05>-5	18000 0 +05;21600 1 +06;21600 0 +06	2mb01 9bf00 dur01 kjv00 paz01 vsb00 10jf01 170r00 1brv01 1igz02 5xum00
+Asia/Qyzylorda	KZ	Kyzylorda
+=	<+11>-11	36000 0 +10;39600 1 +11;39600 0 +11	2m2o1 9b6o0 duio1 kjmo0 paqo1 vs2o0 10j6o1 170io0 1brmo1 1igqo0 1n02o1 1tp6o0 1y8io1 24xmo0 29gyo1 2g62o0 2kx6o1 2reio0 2w5mo1 32myo0 37e2o1 3e36o0 3imio2 4n0x00 530io2
+Asia/Sakhalin	RU	
+=	KST-9	32400 0 KST	
+Asia/Seoul	KR	Busan;Incheon;Daegu;Daejeon;Gwangju;Suwon;Ulsan;Goyang-si;Changwon;Seongnam-si;Cheongju-si;Bucheon-si;Cheonan;Hwaseong-si;Jeonju;Ansan-si;Anyang-si;Kimhae;Pohang;Jeju City;Uijeongbu-si;Masan;Gumi;Sejong;Pyeongtaek;Yangsan;Gwangmyeong;Wŏnju;Chinju;Iksan
+=	<+11>-11	39600 0 +11;43200 1 +12;43200 0 +12	2m101 9b500 duh01 kjl00 pap01 vs100 10j501 170h00 1brl01 1igp00 1n0101 1tp500 1y8h01 24xl00 29gx01 2g6100 2kx501 2reh00 2w5l01 32mx00 37e101 3e3500 3imh02 4n0vc0
+Asia/Srednekolymsk	RU	
+=	<+04>-4	14400 0 +04;18000 1 +05;14400 1 +04;10800 0 +03	2m9c1 9bbo0 dupc1 kjro0 paxc1 vs7o0 10jdc1 170no0 1brtc1 1ekvo2 1ih2c3 1n0ec0
+Asia/Tbilisi	GE	
+=	<+0330>-3:30	12600 0 +0330;16200 1 +0430	2gq61 854i0 dre61 jfsi0 p0y61 upci0 10ai61 15ywi0 1bk261 1h8gi0 1muq61 1sj4i0 2kne61 2qbsi0 2vy261 31mgi0 377m61 3cw0i0 3ih661 3o5ki0 3tqq61 3zf4i0 451e61 4apsi0 4gay61 4lzci0 4rki61 4x8wi0 52u261 58igi0 5e4q61 5jt4i0 5pea61 5v2oi0 60nu61 66c8i0 6bxe61 6hlsi0 6n8261 6swgi0 6yhm61 7460i0
+Asia/Tehran	IR	Mashhad;Isfahan;Karaj;Tabriz;Shiraz;Qom;Ahvaz;Kermanshah;Rasht;Kerman;Orūmīyeh;Zahedan;Hamadān;Arāk;Yazd;Eslamshahr;Ardabīl;Zanjan;Bandar Abbas;Sanandaj;Qazvin;Khorramshahr;Khorramabad;Shahrīār;Qods;Kashan;Kāshān
+=	<+06>-6	21600 0 +06	
+Asia/Thimphu	BT	
+Asia/Urumqi	CN	Ürümqi;Shihezi;Korla;Aqsu;Kashgar;Gujangbagh;Huocheng
+Indian/Chagos	IO	
+=	JST-9	32400 0 JST	
+Asia/Tokyo	JP	Yokohama;Osaka;Nagoya;Sapporo;Fukuoka;Kawasaki;Kobe;Kyoto;Saitama;Hiroshima;Sendai;Chiba;Kitakyushu;Setagaya;Sakai;Niigata;Hamamatsu;Ōta;Kumamoto;Aihara;Okayama;Sagamihara;Edogawe;Adachi;Shizuoka;Honchō;Kawaguchi;Kagoshima;Suginami;Itabashi;Hachiōji;Kotō;Himeji;Utsunomiya;Matsuyama;Matsudo;Ichikawa;Higashiosaka;Nishinomiya;Kurashiki;Ōita;Fukuyama;Kanazawa;Amagasaki;Katsushika;Fujisawa;Kashiwa;Machida;Toyota;Shinagawa;Takamatsu;Toyama;Yokosuka;Nagasaki;Hirakata;Gifu;Toyonaka;Miyazaki;Suita;Okazaki;Ichinomiya;Toyohashi;Minato;Takasaki;Nagano;Nara-shi;Iwaki;Wakayama;Kawagoe;Takatsuki;Shinjuku;Koshigaya;Ōtsu;Nakano;Tokorozawa;Asahikawa;Maebashi;Kita;Kochi;Kōriyama;Naha;Kasugai;Akita;Yokkaichi;Akashi;Kurume;Toshima
+=	<+07>-7	25200 0 +07;28800 1 +08;25200 1 +07;21600 0 +06	2m7o1 9bbo0 duno1 kjro0 pavo1 q9bo2 vs9c3 10jdc2 170pc3 1brtc2 1igxc3 1n09c2 1tpdc3 1y8pc2 24xtc3 29h5c2 2g69c3 2kxdc2 2repc3 2w5tc2 32n5c3 37e9c2 3e3dc3 3impc0 4n13o3 54ypc0
+Asia/Tomsk	RU	
+=	<+08>-8	28800 0 +08;32400 1 +09	ewe01 jngc0 p9q01 uvwc0 10i601 164cc0 1bqm01 1hcsc0 1mz201 1sl8c0 1y7i01 241gc0 4rr201 4xd500 52zi01 58ll00
+Asia/Ulaanbaatar	MN	Ulan Bator
+=	<+10>-10	39600 0 +11;43200 1 +12;43200 0 +12;36000 0 +10	2m101 9b500 duh01 kjl00 pap01 vs100 10j501 170h00 1brl01 1igp00 1n0101 1tp500 1y8h01 24xl00 29gx01 2g6100 2kx501 2reh00 2w5l01 32mx00 37e101 3e3500 3imh02 3nv800 4n0x03
+Asia/Ust-Nera	RU	
+=	<+10>-10	36000 0 +10;39600 1 +11;39600 0 +11	2m2o1 9b6o0 duio1 kjmo0 paqo1 vs2o0 10j6o1 170io0 1brmo1 1igqo0 1n02o1 1tp6o0 1y8io1 24xmo0 29gyo1 2g62o0 2kx6o1 2reio0 2w5mo1 32myo0 37e2o1 3e36o0 3imio2 4n0x00
+Asia/Vladivostok	RU	Khabarovsk
+=	<+09>-9	32400 0 +09;36000 1 +10;36000 0 +10	2m4c1 9b8c0 dukc1 kjoc0 pasc1 vs4c0 10j8c1 170kc0 1broc1 1igsc0 1n04c1 1tp8c0 1y8kc1 24xoc0 29h0c1 2g64c0 2kx8c1 2rekc0 2w5oc1 32n0c0 37e4c1 3e38c0 3imkc2 4n0yo0
+Asia/Yakutsk	RU	
+=	<+0630>-6:30	23400 0 +0630	
+Asia/Yangon	MM	Mandalay;Nay Pyi Taw;Hlaingthaya;Mawlamyine;Kalemyo
+Indian/Cocos	CC	West Island
+=	<+05>-5	18000 0 +05;21600 1 +06;21600 0 +06	2mb01 9bf00 dur01 kjv00 paz01 vsb00 10jf01 170r00 1brv01 1igz00 1n0b01 1tpf00 1y8r01 24xv00 29h701 2g6b00 2kxf01 2rer00 2w5v01 32n700 37eb01 3e3f00 3imr02 4n15c0
+Asia/Yekaterinburg	RU	Chelyabinsk;Ufa;Perm;Tyumen;Orenburg;Magnitogorsk;Nizhny Tagil;Kurgan;Surgut
+=	<+04>-4	14400 0 +04;18000 1 +05	2mco1 9bgo0 duso1 kjwo0 pb0o1 vsco0 10jgo1 170so0 1brwo1 1ih0o0 1n0co1 1tpgo0 1y8so1 24xwo0 29h8o1 2g6co0 2kxgo1 2reso0 2w5wo1 32n8o0 37eco1 3e3go0 3imso1 3pbwo0
+Asia/Yerevan	AM	
+=	<-01>1<+00>,M3.5.0/0,M10.5.0/1	0 1 +00	
+Atlantic/Azores	PT	
+=	WET0WEST,M3.5.0/1,M10.5.0	3600 1 WEST	
+Atlantic/Canary	ES	Las Palmas de Gran Canaria
+Atlantic/Faroe	FO	
+Atlantic/Madeira	PT	
+Europe/Lisbon	PT	
+=	<-01>1	-3600 0 -01	
+Atlantic/Cape_Verde	CV	Praia
+=	<-02>2	-7200 0 -02	
+Atlantic/South_Georgia	GS	Grytviken
+=	<-03>3	-10800 1 -03;-14400 0 -04;-10800 0 -03	39x01 7tao0 eigc1 iu200 pyoc1 u2i00 1174c1 15iq00 1cfkc1 1gr600 1no0c1 1rzm00 1ywgc1 238200 2a4wc1 2egi00 2ll4c1 2pwq00 2wtkc1 315600 3820c1 3cdm02
+Atlantic/Stanley	FK	
+=	ACST-9:30ACDT,M10.1.0,M4.1.0/3	37800 1 ACDT;34200 0 ACST	2m3i1 9b7i0 duji1 kjni0 pari1 vs3i0 10j7i1 170ji0 1brni1 1igri0 1n03i1 1tp7i0 1ygbi1 24xni0 29gzi1 2g63i0 2l4zi1
+Australia/Adelaide	AU	
+Australia/Broken_Hill	AU	
+=	AEST-10	36000 0 AEST	
+Australia/Brisbane	AU	Gold Coast;Sunshine Coast;Logan City;Townsville;Cairns;Toowoomba
+Australia/Lindeman	AU	
+=	ACST-9:30	34200 0 ACST	
+Australia/Darwin	AU	
+=	<+0845>-8:45	31500 0 +0845;35100 1 +0945	260kr1 29h0r0 2g64r1 2kx8r0 2rekr1 2w5or0
+Australia/Eucla	AU	
+=	AEST-10AEDT,M10.1.0,M4.1.0/3	39600 1 AEDT;36000 0 AEST	2m2o1 7d6o0 duio1 jwao0 paqo1 v4qo0 10j6o1 16d6o0 1brmo1 1hlmo0 1n02o1 1su2o0 1ygao1 242io0 29gyo1 2fiqo0
+Australia/Hobart	AU	
+=	<+1030>-10:30<+11>-11,M10.1.0,M4.1.0	39600 1 +11;37800 0 +1030	2m101 7d5u0 duh01 kjlu0 pap01 vs1u0 10j501 170hu0 1brl01 1igpu0 1n0101 1tp5u0 1yg901 24xlu0 29gx01 2g61u0 2l4x01
+Australia/Lord_Howe	AU	
+=	AEST-10AEDT,M10.1.0,M4.1.0/3	39600 1 AEDT;36000 0 AEST	2m2o1 7d6o0 duio1 kjmo0 paqo1 vs2o0 10j6o1 170io0 1brmo1 1igqo0 1n02o1 1tp6o0 1ygao1 24xmo0 29gyo1 2g62o0 2l4yo1
+Australia/Melbourne	AU	Geelong;City of Port Phillip;Ballarat;Bendigo
+Australia/Sydney	AU	Newcastle;Canberra;Central Coast;Wollongong
+=	AWST-8	28800 0 AWST;32400 1 AWDT	260m01 29h200 2g6601 2kxa00 2rem01 2w5q00
+Australia/Perth	AU	Mandurah
+=	<+04>-4	10800 0 +03;14400 1 +04;14400 0 +04	2mec1 9bic0 duuc1 kjyc0 pb2c1 vsec0 10jic1 170uc0 1bryc1 1ih2c0 1n0ec1 1tpic0 1y8uc1 24xyc0 29hac1 2g6ec0 2kxic1 2reuc0 2w5yc1 32nac0 37eec1 3e3ic0 3imuc2 4n18o0 530uc2
+Europe/Astrakhan	RU	
+Europe/Ulyanovsk	RU	
+=	EET-2EEST,M3.5.0/3,M10.5.0/4	7200 0 EET	
+Europe/Bucharest	RO	Sector 3;Iaşi;Sector 6;Constanţa
+Europe/Sofia	BG	Plovdiv;Varna
+=	EET-2EEST,M3.5.0/3,M10.5.0/4	7200 0 EET;10800 1 EEST	2mg01 9bk00 duw01 kk000 pb401 vsg00 10jk01 170w00 1bs001 1ih400 1n0g01 1tpk00 1y8w01 24y000 29hc01 2g6g00 2kxk01 2rew00 2w6001 32nc00 37eg01 3e3k00 3imw01 3pc000 3tvc01 40kg00 45bk01 4bsw00 4gk001 4n1c00 4rsg01 4y9s00 530w01 59q000 5e9c01 5kyg00 5phs01 5w6w00 60y001 67fc00 6c6g01 6ins00 6new01 6u4000 6w0so0
+Europe/Chisinau	MD	
+=	IST-1GMT0,M10.5.0,M3.5.0/1	3600 0 IST	
+Europe/Dublin	IE	South Dublin;Cork;Limerick
+=	GMT0BST,M3.5.0/1,M10.5.0	0 0 GMT	
+Europe/Guernsey	GG	
+Europe/Isle_of_Man	IM	Douglas
+Europe/Jersey	JE	Saint Helier
+Europe/London	GB	Birmingham;Glasgow;Manchester;Sheffield;Leeds;Edinburgh;Liverpool;Bristol;Cardiff;Leicester;Bradford;Belfast;Coventry;Brent;Birkenhead;Nottingham;Islington;Reading;Kingston upon Hull;Preston;Swansea;Newcastle upon Tyne;Southend-on-Sea;Brighton;Derby;Southampton;Wolverhampton;Plymouth;Stoke-on-Trent;Milton Keynes;City of Westminster;Northampton;Oldham;Bexley;Luton;Barking;Archway;Portsmouth;Swindon;Dudley;Aberdeen;Sutton;St Helens;Ipswich;Wigan;Croydon;Warrington;Walsall;Mansfield;Sunderland;Ilford;Slough;Bournemouth;Peterborough;Oxford;Newport;Enfield Town;York;Telford;Poole;Burnley;Harrow;Huddersfield;Dundee;Blackburn;Cambridge;Blackpool;Basildon;Norwich;Middlesbrough;Bolton;Stockport;High Wycombe;Gloucester;Exeter;Colchester;Tottenham;Salford;Newcastle under Lyme;Solihull;Watford;Saint Peters;Crawley;Burton upon Trent;Cheltenham;Rotherham;Worthing;Doncaster;Chesterfield;Chelmsford;Mendip;Sutton Coldfield;Wakefield;Walthamstow;Dagenham;Basingstoke;Maidstone;Bedford;Woking;Lincoln;West Bromwich;Eastbourne;Worcester;Bath;Gillingham;Becontree
+=	<+03>-3	7200 0 EET;10800 1 EEST;10800 0 +03	2mec1 9bic0 duuc1 kjyc0 pb2c1 vsec0 10jic1 170uc0 1bryc1 1ih2c0 1n0ec1 1tpic0 1y8uc1 24xyc0 29hdo1 2g6ho0 2kxlo1 2rexo0 2w61o1 32ndo0 37eho1 3e3lo0 3io1o1 3pc1o0 3tvdo1 40kho0 45blo1 4bsxo0 4gl5o1 4n1do0 4rsho1 4ypdo0 530xo1 582z02
+Europe/Istanbul	TR	Ankara;Bursa;İzmir;Gaziantep;Diyarbakır;Adana;Kayseri;Konya;Antalya;Esenyurt;Eskişehir;Çankaya;Küçükçekmece;Erzurum;Malatya;Bağcılar;Bahçelievler;Umraniye;Mersin;Nilüfer;Van;Üsküdar;Esenler;Sancaktepe;Karabağlar;Batman;Muratpaşa;Şanlıurfa;Elazığ;Sultangazi;Maltepe;Beylikdüzü;Antakya;Samsun;Kahramanmaraş;Uşak;Alanya;Ataşehir;Sultanbeyli;Fatih;Tarsus;Karşıyaka;Konak;Aksaray;Şişli;Denizli;Batikent
+=	EET-2	7200 0 EET;10800 1 EEST;10800 0 +03	2mg01 9bk00 duw01 kk000 pb401 vsg00 10jk01 170w00 1bs001 1ih400 1n0g01 1tpk00 1y8w01 24y000 29hc01 2g6g00 2kxk01 2rew00 2w6001 32nc00 37eg01 3e3k00 3imw02 4n1ac0
+Europe/Kaliningrad	RU	
+=	MSK-3	10800 0 MSK;14400 1 MSD;14400 0 MSK	2mec1 9bic0 duuc1 kjyc0 pb2c1 vsec0 10jic1 170uc0 1bryc1 1ih2c0 1n0ec1 1tpic0 1y8uc1 24xyc0 29hac1 2g6ec0 2kxic1 2reuc0 2w5yc1 32nac0 37eec1 3e3ic0 3imuc2 4n18o0
+Europe/Kirov	RU	
+Europe/Moscow	RU	Saint Petersburg;Nizhniy Novgorod;Kazan;Rostov-on-Don;Voronezh;Krasnodar;Yaroslavl;Makhachkala;Ryazan’;Penza;Naberezhnyye Chelny;Lipetsk;Kalininskiy;Cheboksary;Tula;Kursk;Stavropol;Bryansk;Tver;Ivanovo;Vladimir;Arkhangel’sk;Belgorod;Kaluga;Krasnogvargeisky;Smolensk;Sochi;Saransk;Cherepovets;Vologda;Vladikavkaz;Orël
+=	<+03>-3	7200 0 EET;10800 1 EEST;10800 0 +03	2mg01 9bk00 duw01 kk000 pb401 vsg00 10jk01 170w00 1bs001 1ih400 1n0g01 1tpk00 1y8w01 24y000 29hc01 2g6g00 2kxk01 2rew00 2w6001 32nc00 37eg01 3e3k00 3imw02
+Europe/Minsk	BY	Homyel';Hrodna;Vitebsk;Mahilyow;Brest
+=	EET-2EEST,M3.5.0/3,M10.5.0/4	7200 0 EET	bboo0
+Europe/Riga	LV	
+=	<+04>-4	14400 0 +04;18000 1 +05;14400 1 +04;10800 0 +03	2mco1 9bgo0 duso1 kjwo0 pb0o1 vsco0 10jgo1 170so0 1brwo1 1ih0o0 1n0co1 1tpgo0 1y8so1 24xwo0 29h8o1 2g6co0 2kxgo1 2reso0 2w5wo1 32n8o0 37eco2 3e3ic3 3imuc0
+Europe/Samara	RU	Tolyatti;Izhevsk
+=	<+04>-4	10800 0 +03;14400 1 +04;14400 0 +04	2mec1 9bic0 duuc1 kjyc0 pb2c1 vsec0 10jic1 170uc0 1bryc1 1ih2c0 1n0ec1 1tpic0 1y8uc1 24xyc0 29hac1 2g6ec0 2kxic1 2reuc0 2w5yc1 32nac0 37eec1 3e3ic0 3imuc2 4n18o0 5asuc2
+Europe/Saratov	RU	
+=	MSK-3	7200 0 EET;10800 1 EEST;14400 0 MSK;10800 0 MSK	2mho1 9blo0 duxo1 kk1o0 pb5o1 vsho0 10jlo1 170xo0 1bs1o1 1ih5o0 1n0ho1 1tplo0 1y8xo1 24y1o0 29hdo1 2g6ho0 2kxlo1 2rexo0 2w61o1 32ndo0 37eho1 3e3lo0 3imxo1 3pc1o0 3tvdo1 40kho0 45blo1 4bsxo0 4gk002 4n18o3
+Europe/Simferopol	UA	Sevastopol
+=	EET-2EEST,M3.5.0/3,M10.5.0/4	7200 0 EET	o4so0
+Europe/Tallinn	EE	
+=	EET-2EEST,M3.5.0/3,M10.5.0/4	7200 0 EET	xtoo0
+Europe/Vilnius	LT	
+=	MSK-3	10800 0 MSK;14400 1 MSD;14400 0 MSK;14400 0 +04	2mec1 9bic0 duuc1 kjyc0 pb2c1 vsec0 10jic1 170uc0 1bryc1 1ih2c0 1n0ec1 1tpic0 1y8uc1 24xyc0 29hac1 2g6ec0 2kxic1 2reuc0 2w5yc1 32nac0 37eec1 3e3ic0 3imuc2 4n18o0 5w6uc3 6kloo0
+Europe/Volgograd	RU	Volzhsky
+=	<+04>-4	14400 0 +04;18000 1 +05	2reso1 2w5v00
+Indian/Mauritius	MU	Port Louis
+=	<+13>-13	-39600 0 -11;-36000 1 -10;50400 1 +14;46800 0 +13	3d16c1 3iu7c0 3o8nc1 3r88o2 3u2nc3 3zovc2 45ivc3 4axbc2 4grbc3 4m5rc2 4rzrc3 4xe7c2 5387c3 58mnc2 5egnc3 5jv3c2 5pp3c3 5vbbc2 615bc3 66jrc2 6cdrc3 6hs7c2 6nm7c3
+Pacific/Apia	WS	
+=	<+11>-11	36000 0 +10;39600 0 +11	4oyyo1
+Pacific/Bougainville	PG	
+=	<+1245>-12:45<+1345>,M9.5.0/2:45,M4.1.0/3:45	49500 1 +1345;45900 0 +1245	2e7c1 8fzc0 dmnc1 jw7c0 ov3c1 v4nc0 103jc1 16d3c0 1bjrc1 1hljc0 1ms7c1 1stzc0 1y0nc1 242fc0 2993c1 2favc0
+Pacific/Chatham	NZ	
+=	<-06>6<-05>,M9.1.6/22,M4.1.6/22	-18000 1 -05;-21600 0 -06	27101 8w6o0 dfh01 k4mo0 onx01 vd2o0 zwd01 16lio0 1bcl01 1htyo0 1ml101 1t2eo0 1xth01 24imo0 291x01 2fr2o0 2kxp01 2qzio0 2vql01 327yo0 37md01 3dgeo0 3jxp01 3n6eo0 3uyd01 3yueo0 466t01 4aamo0 4hf901 4lj2o0 54jh01 57cmo0 5frx01 5il2o0 5r0d01 5ttio0 615x01 65x2o0 6ced01 6h5io0 6nmt01 6sdyo0 6yv901 73u6o0 7a3p01
+Pacific/Easter	CL	
+=	<+11>-11	39600 0 +11	
+Pacific/Efate	VU	
+Pacific/Guadalcanal	SB	Honiara
+Pacific/Kosrae	FM	
+Pacific/Noumea	NC	
+Pacific/Pohnpei	FM	Palikir
+=	<+13>-13	-39600 0 -11;46800 0 +13	3r8ac1
+Pacific/Fakaofo	TK	
+=	<+12>-12	46800 1 +13;43200 0 +12	1qvc1 33prc0 37dzc1 3dvbc0 3hz3c1 3p3rc0 3rwvc1 40c7c0 435bc1 4bsfc0 4edpo1 4n8nc0 4pm7c1 4yh3c0 50unc1 59xbc0 5c33c1 5l5rc0 5nbjc1 5we7c0 5yjzc1 67ufc0 69sfc1 6kdjc0 6l8nc1
+Pacific/Fiji	FJ	Suva
+=	<+12>-12	43200 0 +12	
+Pacific/Funafuti	TV	
+Pacific/Kwajalein	MH	
+Pacific/Majuro	MH	
+Pacific/Nauru	NR	Yaren
+Pacific/Tarawa	KI	
+Pacific/Wake	UM	
+Pacific/Wallis	WF	
+=	<-06>6	-21600 0 -06	
+Pacific/Galapagos	EC	
+=	<-09>9	-32400 0 -09	
+Pacific/Gambier	PF	
+=	ChST-10	36000 0 GST;36000 0 ChST	b07c1
+Pacific/Guam	GU	
+Pacific/Saipan	MP	
+=	HST10	-36000 0 HST	
+Pacific/Honolulu	US	
+=	<+13>-13	46800 0 +13	
+Pacific/Kanton	KI	
+=	<+14>-14	50400 0 +14	
+Pacific/Kiritimati	KI	
+=	<-0930>9:30	-34200 0 -0930	
+Pacific/Marquesas	PF	
+=	SST11	-39600 0 SST	
+Pacific/Midway	UM	
+Pacific/Pago_Pago	AS	
+=	<-11>11	-39600 0 -11	
+Pacific/Niue	NU	Alofi
+=	<+11>-11<+12>,M10.1.0,M4.1.0/3	41400 0 +1130;39600 0 +11	4xm061 63rpo1
+Pacific/Norfolk	NF	
+=	<+09>-9	32400 0 +09	
+Pacific/Palau	PW	
+=	<-08>8	-28800 0 -08	
+Pacific/Pitcairn	PN	Adamstown
+=	<-10>10	-36000 0 -10	
+Pacific/Rarotonga	CK	Avarua
+Pacific/Tahiti	PF	Papeete
+=	<+13>-13	50400 1 +14;46800 0 +13	2e5o1 9ito0 c4401 kr9o0 nck01 59x9o0 5c31o1
+Pacific/Tongatapu	TO	
++	AD	Andorra
++	AE	United Arab Emirates
++	AF	Afghanistan
++	AG	Antigua and Barbuda
++	AI	Anguilla
++	AL	Albania
++	AM	Armenia
++	AN	Netherlands Antilles
++	AO	Angola
++	AQ	Antarctica
++	AR	Argentina
++	AS	American Samoa
++	AT	Austria
++	AU	Australia
++	AW	Aruba
++	AX	Aland Islands
++	AZ	Azerbaijan
++	BA	Bosnia and Herzegovina
++	BB	Barbados
++	BD	Bangladesh
++	BE	Belgium
++	BF	Burkina Faso
++	BG	Bulgaria
++	BH	Bahrain
++	BI	Burundi
++	BJ	Benin
++	BL	Saint Barthelemy
++	BM	Bermuda
++	BN	Brunei
++	BO	Bolivia
++	BQ	Bonaire, Saint Eustatius and Saba 
++	BR	Brazil
++	BS	Bahamas
++	BT	Bhutan
++	BV	Bouvet Island
++	BW	Botswana
++	BY	Belarus
++	BZ	Belize
++	CA	Canada
++	CC	Cocos Islands
++	CD	Democratic Republic of the Congo
++	CF	Central African Republic
++	CG	Republic of the Congo
++	CH	Switzerland
++	CI	Ivory Coast
++	CK	Cook Islands
++	CL	Chile
++	CM	Cameroon
++	CN	China
++	CO	Colombia
++	CR	Costa Rica
++	CS	Serbia and Montenegro
++	CU	Cuba
++	CV	Cabo Verde
++	CW	Curacao
++	CX	Christmas Island
++	CY	Cyprus
++	CZ	Czechia
++	DE	Germany
++	DJ	Djibouti
++	DK	Denmark
++	DM	Dominica
++	DO	Dominican Republic
++	DZ	Algeria
++	EC	Ecuador
++	EE	Estonia
++	EG	Egypt
++	EH	Western Sahara
++	ER	Eritrea
++	ES	Spain
++	ET	Ethiopia
++	FI	Finland
++	FJ	Fiji
++	FK	Falkland Islands
++	FM	Micronesia
++	FO	Faroe Islands
++	FR	France
++	GA	Gabon
++	GB	United Kingdom
++	GD	Grenada
++	GE	Georgia
++	GF	French Guiana
++	GG	Guernsey
++	GH	Ghana
++	GI	Gibraltar
++	GL	Greenland
++	GM	Gambia
++	GN	Guinea
++	GP	Guadeloupe
++	GQ	Equatorial Guinea
++	GR	Greece
++	GS	South Georgia and the South Sandwich Islands
++	GT	Guatemala
++	GU	Guam
++	GW	Guinea-Bissau
++	GY	Guyana
++	HK	Hong Kong
++	HM	Heard Island and McDonald Islands
++	HN	Honduras
++	HR	Croatia
++	HT	Haiti
++	HU	Hungary
++	ID	Indonesia
++	IE	Ireland
++	IL	Israel
++	IM	Isle of Man
++	IN	India
++	IO	British Indian Ocean Territory
++	IQ	Iraq
++	IR	Iran
++	IS	Iceland
++	IT	Italy
++	JE	Jersey
++	JM	Jamaica
++	JO	Jordan
++	JP	Japan
++	KE	Kenya
++	KG	Kyrgyzstan
++	KH	Cambodia
++	KI	Kiribati
++	KM	Comoros
++	KN	Saint Kitts and Nevis
++	KP	North Korea
++	KR	South Korea
++	KW	Kuwait
++	KY	Cayman Islands
++	KZ	Kazakhstan
++	LA	Laos
++	LB	Lebanon
++	LC	Saint Lucia
++	LI	Liechtenstein
++	LK	Sri Lanka
++	LR	Liberia
++	LS	Lesotho
++	LT	Lithuania
++	LU	Luxembourg
++	LV	Latvia
++	LY	Libya
++	MA	Morocco
++	MC	Monaco
++	MD	Moldova
++	ME	Montenegro
++	MF	Saint Martin
++	MG	Madagascar
++	MH	Marshall Islands
++	MK	North Macedonia
++	ML	Mali
++	MM	Myanmar
++	MN	Mongolia
++	MO	Macao
++	MP	Northern Mariana Islands
++	MQ	Martinique
++	MR	Mauritania
++	MS	Montserrat
++	MT	Malta
++	MU	Mauritius
++	MV	Maldives
++	MW	Malawi
++	MX	Mexico
++	MY	Malaysia
++	MZ	Mozambique
++	NA	Namibia
++	NC	New Caledonia
++	NE	Niger
++	NF	Norfolk Island
++	NG	Nigeria
++	NI	Nicaragua
++	NL	The Netherlands
++	NO	Norway
++	NP	Nepal
++	NR	Nauru
++	NU	Niue
++	NZ	New Zealand
++	OM	Oman
++	PA	Panama
++	PE	Peru
++	PF	French Polynesia
++	PG	Papua New Guinea
++	PH	Philippines
++	PK	Pakistan
++	PL	Poland
++	PM	Saint Pierre and Miquelon
++	PN	Pitcairn
++	PR	Puerto Rico
++	PS	Palestinian Territory
++	PT	Portugal
++	PW	Palau
++	PY	Paraguay
++	QA	Qatar
++	RE	Reunion
++	RO	Romania
++	RS	Serbia
++	RU	Russia
++	RW	Rwanda
++	SA	Saudi Arabia
++	SB	Solomon Islands
++	SC	Seychelles
++	SD	Sudan
++	SE	Sweden
++	SG	Singapore
++	SH	Saint Helena
++	SI	Slovenia
++	SJ	Svalbard and Jan Mayen
++	SK	Slovakia
++	SL	Sierra Leone
++	SM	San Marino
++	SN	Senegal
++	SO	Somalia
++	SR	Suriname
++	SS	South Sudan
++	ST	Sao Tome and Principe
++	SV	El Salvador
++	SX	Sint Maarten
++	SY	Syria
++	SZ	Eswatini
++	TC	Turks and Caicos Islands
++	TD	Chad
++	TF	French Southern Territories
++	TG	Togo
++	TH	Thailand
++	TJ	Tajikistan
++	TK	Tokelau
++	TL	Timor Leste
++	TM	Turkmenistan
++	TN	Tunisia
++	TO	Tonga
++	TR	Turkey
++	TT	Trinidad and Tobago
++	TV	Tuvalu
++	TW	Taiwan
++	TZ	Tanzania
++	UA	Ukraine
++	UG	Uganda
++	UM	United States Minor Outlying Islands
++	US	United States
++	UY	Uruguay
++	UZ	Uzbekistan
++	VA	Vatican
++	VC	Saint Vincent and the Grenadines
++	VE	Venezuela
++	VG	British Virgin Islands
++	VI	U.S. Virgin Islands
++	VN	Vietnam
++	VU	Vanuatu
++	WF	Wallis and Futuna
++	WS	Samoa
++	XK	Kosovo
++	YE	Yemen
++	YT	Mayotte
++	ZA	South Africa
++	ZM	Zambia
++	ZW	Zimbabwe
+*	Australian Capital Territory	Australia/Sydney
+*	New South Wales	Australia/Sydney;Australia/Broken_Hill;Australia/Melbourne
+*	Northern Territory	Australia/Darwin
+*	Queensland	Australia/Brisbane
+*	South Australia	Australia/Adelaide
+*	Tasmania	Australia/Hobart
+*	Western Australia	Australia/Perth
+*	Alberta	America/Edmonton
+*	British Columbia	America/Vancouver;America/Edmonton;America/Dawson_Creek;America/Creston;America/Fort_Nelson
+*	Manitoba	America/Winnipeg
+*	New Brunswick	America/Moncton
+*	Newfoundland and Labrador	America/St_Johns;America/Goose_Bay
+*	Nova Scotia	America/Halifax;America/Glace_Bay
+*	Ontario	America/Toronto;America/Winnipeg;America/Atikokan;America/Detroit
+*	Prince Edward Island	America/Halifax
+*	Quebec	America/Toronto;America/Halifax;America/Blanc-Sablon
+*	Saskatchewan	America/Regina;America/Swift_Current;America/Winnipeg
+*	Yukon	America/Whitehorse;America/Dawson
+*	Alaska	America/Anchorage;America/Juneau;America/Sitka;America/Nome;America/Metlakatla
+*	Alabama	America/Chicago;America/New_York;America/Kentucky/Louisville
+*	Arkansas	America/Chicago
+*	Arizona	America/Phoenix;America/Denver
+*	California	America/Los_Angeles
+*	Colorado	America/Denver
+*	Connecticut	America/New_York
+*	District of Columbia	America/New_York
+*	Delaware	America/New_York
+*	Florida	America/New_York;America/Chicago
+*	Georgia	America/New_York
+*	Hawaii	Pacific/Honolulu
+*	Iowa	America/Chicago
+*	Idaho	America/Boise;America/Los_Angeles
+*	Illinois	America/Chicago
+*	Indiana	America/Indiana/Indianapolis;America/Chicago;America/Kentucky/Louisville;America/Indiana/Vincennes;America/New_York;America/Indiana/Tell_City;America/Indiana/Knox;America/Indiana/Winamac;America/Indiana/Petersburg;America/Indiana/Vevay;America/Indiana/Marengo
+*	Kansas	America/Chicago;America/Denver
+*	Kentucky	America/New_York;America/Kentucky/Louisville;America/Chicago;America/Kentucky/Monticello
+*	Louisiana	America/Chicago
+*	Massachusetts	America/New_York
+*	Maryland	America/New_York
+*	Maine	America/New_York
+*	Michigan	America/Detroit;America/Menominee
+*	Minnesota	America/Chicago
+*	Missouri	America/Chicago
+*	Mississippi	America/Chicago
+*	Montana	America/Denver
+*	North Carolina	America/New_York
+*	North Dakota	America/Chicago;America/Denver;America/North_Dakota/New_Salem;America/North_Dakota/Beulah;America/North_Dakota/Center
+*	Nebraska	America/Chicago;America/Denver
+*	New Hampshire	America/New_York
+*	New Jersey	America/New_York
+*	New Mexico	America/Denver
+*	Nevada	America/Los_Angeles
+*	New York	America/New_York
+*	Ohio	America/New_York
+*	Oklahoma	America/Chicago
+*	Oregon	America/Los_Angeles;America/Boise
+*	Pennsylvania	America/New_York
+*	Rhode Island	America/New_York
+*	South Carolina	America/New_York
+*	South Dakota	America/Chicago;America/Denver
+*	Tennessee	America/Chicago;America/New_York
+*	Texas	America/Chicago;America/Denver
+*	Utah	America/Denver
+*	Virginia	America/New_York
+*	Vermont	America/New_York
+*	Washington	America/Los_Angeles
+*	Wisconsin	America/Chicago
+*	West Virginia	America/New_York
+*	Wyoming	America/Denver
