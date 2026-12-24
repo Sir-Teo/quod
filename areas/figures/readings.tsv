@@ -1,12 +1,16 @@
 area of a circle with radius 5	SolveFor["Circle", "s", {"r" -> 5}]	As a decimal ; Picture
 perimeter of a semicircle with radius 2	SolveFor["Semicircle", "u", {"r" -> 2}]	As a decimal ; Picture
+area of a quarter circle with radius 4	SolveFor["QuarterCircle", "s", {"r" -> 4}]	As a decimal ; Picture
+perimeter of a quarter circle with radius 2	SolveFor["QuarterCircle", "u", {"r" -> 2}]	As a decimal ; Picture
 area of a sector with radius 6 and angle 60 degrees	SolveFor["Sector", "s", {"r" -> 6, "t" -> Quantity[60, "degrees"]}]	As a decimal ; Picture
 arc length of radius 10 and angle 90 degrees	SolveFor["Sector", "b", {"r" -> 10, "t" -> Quantity[90, "degrees"]}]	As a decimal ; Picture
+arc length of a circle with radius 3 and angle 60 degrees	ArcOfCircle[3, Quantity[60, "degrees"]]	As a decimal
 area of a ring with outer radius 5 and inner radius 3	SolveFor["Annulus", "s", {"a" -> 5, "b" -> 3}]	As a decimal ; Picture
 area of an ellipse with semi-axes 3 cm and 2 cm	SolveFor["Ellipse", "s", {"a" -> Quantity[3, "cm"], "b" -> Quantity[2, "cm"]}]	As a decimal ; Picture
 radius of an arc with width 100 cm and height 20 cm	SolveFor["CircularSegment", "r", {"h" -> Quantity[20, "cm"], "c" -> Quantity[100, "cm"]}]	Picture
 area of a circular segment with radius 2 and angle 90 degrees	SolveFor["CircularSegment", "s", {"r" -> 2, "t" -> Quantity[90, "degrees"]}]	As a decimal ; Picture
 chord of a circular segment with radius 5 and height 2	SolveFor["CircularSegment", "c", {"r" -> 5, "h" -> 2}]	Picture
+how much fence do I need for a garden 12 m by 8 m	Fence[Quantity[12, "m"], Quantity[8, "m"]]	Picture
 diagonal of a square with side 4	SolveFor["Square", "d", {"a" -> 4}]	As a decimal ; Picture
 side of a square with area 49	SolveFor["Square", "a", {"s" -> 49}]	Picture
 area of a rectangle 5 by 8	SolveFor["Rectangle", "s", {"a" -> 5, "b" -> 8}]	Picture
@@ -84,6 +88,9 @@ is 3, 4, 5 a right triangle	RightTriangleQ[3, 4, 5]	Picture
 is 4, 5, 6 a right triangle	RightTriangleQ[4, 5, 6]	Picture
 can 3, 4 and 8 form a triangle	TriangleQ[3, 4, 8]	
 can 3, 4 and 6 form a triangle	TriangleQ[3, 4, 6]	Picture
+what kind of triangle has sides 5, 5 and 8	TriangleKind[5, 5, 8]	
+draw a cone	DrawFigure["cone"]	
+draw a triangle	DrawFigure["triangle"]	
 interior angle of a regular pentagon	InteriorAngle[5]	
 exterior angle of a regular octagon	ExteriorAngle[8]	
 sum of the interior angles of a hexagon	AngleSum[6]	
@@ -91,7 +98,14 @@ how many degrees are in a triangle	AngleSum[3]
 how many diagonals does a hexagon have	DiagonalCount[6]	
 how many sides does an octagon have	SideCount[8]	
 how many sides does a dodecagon have	SideCount[12]	
+name of a polygon with 9 sides	PolygonName[9]	
+what is a 12-sided polygon called	PolygonName[12]	
+how many faces does a cube have	SolidFaces["cube"]	
+how many faces does a cylinder have	SolidFaces["cylinder"]	
+how many edges does a triangular prism have	SolidEdges["triangular prism"]	
+how many vertices does a cube have	SolidCorners["cube"]	
 how many sides does a regular polygon with interior angle 150 degrees have	SidesFromAngle[Quantity[150, "degrees"]]	
+how many sides does a polygon have if its angles add up to 1080 degrees	SidesFromAngleSum[Quantity[1080, "degrees"]]	
 how many degrees are in a circle	NamedAngle["circle"]	
 how many degrees is a right angle	NamedAngle["right angle"]	
 diagonal of a rectangle formula	MeasureFormula[MeasureOf["rectangle", "diagonal"]]	

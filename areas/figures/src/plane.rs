@@ -26,6 +26,47 @@ pub fn corners(t: &str) -> Option<Expr> {
         .or_else(|| ["-sided polygon", " sided polygon"].iter().find_map(|w| t.strip_suffix(w)).and_then(n))
         .or_else(|| t.strip_prefix("polygon with ").and_then(tail)).map(Expr::from)
 }
+pub fn name(cx: &mut Cx, a: &[Expr]) -> R {
+    let n = a[0].as_i64().unwrap_or(0);
+    match NAMES.iter().find(|x| x.1 == n) {
+        Some(x) => Ok(Out::Done(Expr::str(x.0))),
+        None => cx.refuse(No::Unsupported, say!("There is no usual name for it. One says {n}-gon, or polygon with {n} sides", n)),
+    }
+}
+/// Faces, edges and corners.
+const SOLIDS: &[(&str, [i64; 3])] = &[("cube", [6, 12, 8]), ("cuboid", [6, 12, 8]), ("box", [6, 12, 8]), ("rectangular box", [6, 12, 8]), ("tetrahedron", [4, 6, 4]), ("octahedron", [8, 12, 6]), ("dodecahedron", [12, 30, 20]), ("icosahedron", [20, 30, 12])];
+/// The base of a prism or a pyramid.
+const BASES: &[(&str, i64)] = &[("triangular", 3), ("square", 4), ("rectangular", 4), ("pentagonal", 5), ("hexagonal", 6), ("heptagonal", 7), ("octagonal", 8), ("decagonal", 10), ("dodecagonal", 12)];
+const ROUND: &[(&str, &str)] = &[("cylinder", "A cylinder has 2 flat circles and 1 curved surface, 2 round edges and no corners. Whether something curved counts as a face or an edge differs from book to book"), ("cone", "A cone has 1 flat circle and 1 curved surface, 1 round edge and its tip. Whether something curved counts as a face or an edge, and the tip as a corner, differs from book to book"), ("sphere", "A sphere has 1 curved surface, and neither edges nor corners. Whether something curved counts as a face differs from book to book")];
+fn count(t: &str) -> Option<[i64; 3]> {
+    let base = |end: &str| t.strip_suffix(end).and_then(|b| BASES.iter().find(|x| x.0 == b)).map(|x| x.1);
+    SOLIDS.iter().find(|x| x.0 == t).map(|x| x.1).or_else(|| base(" prism").map(|n| [n + 2, 3 * n, 2 * n])).or_else(|| base(" pyramid").map(|n| [n + 1, 2 * n, n + 1]))
+}
+pub fn is_solid(e: &Expr) -> bool {
+    e.as_str().is_some_and(|t| count(t).is_some() || ROUND.iter().any(|x| x.0 == t))
+}
+pub fn solid(t: &str) -> Option<Expr> {
+    let t = t.trim().to_lowercase();
+    let e = Expr::str(t.strip_prefix("regular ").unwrap_or(&t));
+    is_solid(&e).then_some(e)
+}
+fn counted(cx: &mut Cx, a: &[Expr], k: usize) -> R {
+    let t = a[0].as_str().unwrap_or("");
+    match (count(t), ROUND.iter().find(|x| x.0 == t)) {
+        (Some(n), _) => Ok(Out::Done(Expr::from(n[k]))),
+        (_, Some(x)) => cx.refuse(No::Undefined, x.1),
+        _ => cx.refuse(No::Unsupported, "Faces, edges and corners are known here for prisms, pyramids and the five regular solids"),
+    }
+}
+pub fn faces(cx: &mut Cx, a: &[Expr]) -> R {
+    counted(cx, a, 0)
+}
+pub fn edges(cx: &mut Cx, a: &[Expr]) -> R {
+    counted(cx, a, 1)
+}
+pub fn tips(cx: &mut Cx, a: &[Expr]) -> R {
+    counted(cx, a, 2)
+}
 /// Names of angles, and their degrees.
 const TURNS: &[(&str, i64)] = &[("circle", 360), ("full circle", 360), ("full turn", 360), ("turn", 360), ("full rotation", 360), ("straight line", 180), ("straight angle", 180), ("half turn", 180), ("half circle", 180), ("semicircle", 180), ("right angle", 90), ("quarter turn", 90), ("quarter circle", 90)];
 pub fn is_turn(e: &Expr) -> bool {

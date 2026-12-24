@@ -755,15 +755,6 @@ pub fn decline(t: &str) -> Option<String> {
     if has("what time") && (has("new york") || has("london") || has("tokyo") || has("time zone") || has("paris") || has("sydney")) {
         return Some("Quod has no time zones: they change with the law and the season. If you know the difference in hours, ask for example: 5 hours before 15:00".into());
     }
-    if has("triangle") && (has("area") || has("sides")) {
-        // The numbers are there but make no triangle
-        let v: Vec<f64> = lo.split(|c: char| !(c.is_ascii_digit() || c == '.')).filter_map(|w| w.trim_end_matches('.').parse().ok()).collect();
-        if let [a, b, c] = v[..] {
-            if a + b <= c || a + c <= b || b + c <= a {
-                return Some("No triangle has these sides: each side must be shorter than the other two together".into());
-            }
-        }
-    }
     None
 }
 /// Said beside an answer: x + 1 is no equation, so "= 0" was added

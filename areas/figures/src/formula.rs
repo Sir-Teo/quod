@@ -75,6 +75,15 @@ pub fn formula(cx: &mut Cx, a: &[Expr]) -> R {
     }
     Ok(Out::Eval(shown))
 }
+/// The picture that comes with a figure, with the measures of its example.
+pub fn draw(cx: &mut Cx, a: &[Expr]) -> R {
+    let Some((e, ..)) = a[0].as_str().and_then(system) else { return cx.refuse(No::Unsupported, "There is no such figure here") };
+    cx.note("The measures are an example. Drag the round handles, or type your own measures");
+    // Base and height leave the shape of a triangle open
+    let card = e.cards.iter().find(|c| c.0 == "Picture").map_or("TrianglePlot[4, 5, 6]", |c| c.1);
+    let read = |t: &str| parse(t).expect("a formula of this file");
+    Ok(Out::Eval(e.case.iter().fold(read(card), |p, (l, v)| p.subst_raw(&Expr::sym(l), &read(v)))))
+}
 const THEOREMS: &[(&str, &str, &str, &str)] = &[
     ("Pythagoras", "pythagoras|pythagorean|pythagoras'|pythagoras's", "c^2 == a^2 + b^2", "In a right triangle, c is the hypotenuse, the side opposite the right angle, and a and b are the two legs"),
     ("Cosines", "cosines|cosine", "c^2 == a^2 + b^2 - 2 a b Cos[gamma]", "In any triangle, gamma is the angle between the sides a and b, and c is the side opposite to it"),
