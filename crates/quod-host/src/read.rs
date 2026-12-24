@@ -90,7 +90,7 @@ pub struct Reader {
     spoken: OnceLock<HashSet<String>>,
     settled: Vec<Settled>,
 }
-const FRAMES: &[&str] = &["what is", "what's", "whats", "what are", "how much is", "find", "calculate", "compute", "work out", "please", "show me", "show", "tell me", "give me", "was ist", "wie groß ist", "berechne"];
+const FRAMES: &[&str] = &["how do you find", "how do you calculate", "how do you work out", "how do i find", "how do i calculate", "how do i work out", "how to find", "how to calculate", "how to work out", "what is", "what's", "whats", "what are", "how much is", "find", "calculate", "compute", "work out", "please", "show me", "show", "tell me", "give me", "was ist", "wie groß ist", "berechne"];
 const SMALL: &[&str] = &["the", "a", "an", "der", "die", "das"];
 /// Between the numbers of a formula question.
 const LINKS: &[&str] = &["of", "with", "at", "is", "and", "for", "has", "having", "that", "=", ",", "in", "to", "by", "when", "if", "its", "from", "on", "are"];
