@@ -1,0 +1,134 @@
+quod notebook 1
+title: Clean a table
+mode: reactive
+
+--- heading h1 level=1
+Clean a table
+
+--- text t1
+Real tables are untidy: a row stands there twice, a name is misspelled, a number is missing. This page goes from such a table to a chart that you can believe.
+
+--- heading h2 level=2
+Look at it first
+
+--- text t2
+Somebody wrote down what a stall sold in a week. Read the seven rows. How many things are wrong with them?
+
+--- ask a1
+check
+day,shop,item,euros
+Mon,North,tea,12
+Mon,North,tea,12
+Tue,Nroth,coffee,30
+Wed,South,tea,
+Thu,South,coffee,28
+Fri,South,tea,900
+Sat,North,tea,14
+
+--- text t3
+Four. Quod changes nothing by itself. A second row may be a second sale, and 900 may have been a very good day. Only you can know.
+
+--- heading h3 level=2
+What it does to an average
+
+--- code c1
+raw = Tabular[{"day" -> {"Mon", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"}, "shop" -> {"North", "North", "Nroth", "South", "South", "South", "North"}, "item" -> {"tea", "tea", "coffee", "tea", "coffee", "tea", "tea"}, "euros" -> {12, 12, 30, Missing[], 28, 900, 14}}]
+
+--- code c2
+AggregateRows[raw, {{"mean", "euros"}}, {"shop"}]
+
+--- text t4
+Three shops where there are two, and South seems to sell many times as much as the others. A chart of this would be pretty and wrong.
+
+--- heading h4 level=2
+Repair it, one step at a time
+
+--- text t5
+First the name. You say what is to stand in place of what:
+
+--- code c3
+named = ReplaceValues[raw, "shop", {"Nroth" -> "North"}]
+
+--- text t6
+Then the row that is there twice:
+
+--- code c4
+once = DeleteDuplicateRows[named]
+
+--- text t7
+And the 900? Look at the row alone, before you decide:
+
+--- code c5
+OutlierRows[once, "euros"]
+
+--- text t8
+You ask at the stall: it was 9.00, and somebody forgot the point. So put the right number in, and do not simply throw the row away.
+
+--- code c6
+right = ReplaceValues[once, "euros", {900 -> 9}]
+
+--- text t9
+The missing number stays missing. Nobody knows it, and a 0 would be a lie: it would pull the average down. Quod leaves gaps out and tells you how many there were.
+
+--- code c7
+AggregateRows[right, {{"mean", "euros"}, {"count", "euros"}}, {"shop"}]
+
+--- heading h5 level=2
+Is it really about the shop?
+
+--- code c8
+PivotTable[right, "mean", "euros", "shop", "item"]
+
+--- text t10
+In both shops coffee brings more than tea. Whoever compares only the shops overlooks that.
+
+--- code c9
+TabularChart[AggregateRows[right, {{"mean", "euros"}}, {"item"}]]
+
+--- heading h6 level=2
+How much does one number matter?
+
+--- text t11
+Pull the number of Friday, from the right one to the wrong one. The first line gives the average of all sales, the second one the number in the middle.
+
+--- slider s1
+friday = 9 from 0 to 900 step 1
+
+--- code c10
+sales = {12, 30, 28, friday, 14}
+
+--- code c11
+N[Mean[sales]]
+
+--- code c12
+Median[sales]
+
+--- text t12
+The average runs along with the mistake, without end. The median climbs from 14 to 28 and then stays where it is. If you do not trust a table yet, ask for the median.
+
+--- heading h7 level=2
+Your turn
+
+--- text t13
+What did one sale bring on average, for all shops together, after everything was repaired? Write the number in place of the 0.
+
+--- code c13 solution="average = 18.6"
+average = 0
+
+--- code c14
+check[average]
+
+--- heading h8 level=3 closed=yes
+The answer
+
+--- text t14
+Five sales have a number: 12, 30, 28, 9 and 14. Together they are 93, and 93 divided by 5 is 18.6. Wednesday does not count.
+
+--- code c15
+TabularStatistic[right, "mean", "euros"]
+
+--- code c16
+check[0] = "Waiting for your answer"
+
+--- code c17
+check[a_] := Which[Abs[a - 18.6] < 0.05, "Right", Abs[a - 15.5] < 0.05, "You divided by 6, but one of the six numbers is missing", Abs[a - 166] < 0.5 || Abs[a - 196.8] < 0.1, "The 900 is still in there", Abs[a - 17.5] < 0.05, "Monday is in there twice", True, "Not yet: which numbers are left, and how many are they?"]

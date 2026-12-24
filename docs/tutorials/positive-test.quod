@@ -1,0 +1,123 @@
+quod notebook 1
+title: What a positive test means
+mode: reactive
+
+--- heading h1 level=1
+What a positive test means
+
+--- text t1
+A test finds nine out of ten ill people, and yours says yes. How likely is it that you are ill? Not nine out of ten. Pull the sliders and see why.
+
+--- heading h2 level=2
+A thousand people
+
+--- text t2
+Three numbers decide. How many of 1,000 people are ill? How many of 100 ill people does the test find? How many of 100 healthy people does it clear?
+
+--- slider s1
+ill = 10 from 1 to 500 step 1
+
+--- slider s2
+finds = 90 from 50 to 100 step 1
+
+--- slider s3
+clears = 95 from 50 to 100 step 1
+
+--- code c1
+TestPicture[ill/1000, finds/100, clears/100]
+
+--- code c2
+TestTable[ill/1000, finds/100, clears/100]
+
+--- code c3
+meaning = TestMeaning[ill/1000, finds/100, clears/100]
+
+--- code c4
+N[100 meaning]
+
+--- text t3
+The last number says how many of 100 people with a positive test are really ill. With the numbers from above it is 15. There are only ten ill people, and nine of them are found. But 990 are healthy, and 5 out of 100 of those is a larger group than nine.
+
+--- heading h3 level=2
+The same test in another place
+
+--- text t4
+Leave the test as it is and pull only `ill`, from 1 to 500. The test does not get better, and still its yes is worth more and more. Here is the whole way at once:
+
+--- code c5
+Plot[100 p finds/(p finds + (100 - p) (100 - clears)), {p, 0, 50}, PlotRange -> {0, 100}]
+
+--- text t5
+To the right: how many of 100 people are ill. Upwards: how many of 100 positive tests are right. The curve climbs fastest at the beginning, where the illness is rare. That is where people are misled most.
+
+--- heading h4 level=2
+Which slider helps most?
+
+--- text t6
+Set `ill` to 10 again. First pull `finds` up to 100: hardly anything happens. Then pull `clears` up to 99 and look at the number. For a rare illness the false alarms decide, and not how many ill people are found.
+
+--- heading h5 level=2
+Ask a second time
+
+--- text t7
+After the first yes you are no longer one of 1,000 people. You are one of those with a positive test. So the first answer is the new beginning:
+
+--- code c6
+second = TestMeaning[meaning, finds/100, clears/100]
+
+--- code c7
+N[100 second]
+
+--- text t8
+Two yeses are worth much more than one. This holds only if the second test goes wrong for reasons of its own. If something in your blood fools the first test, it may fool the second one too. That is why a different test is taken to confirm.
+
+--- heading h6 level=2
+And if the test says no?
+
+--- code c8
+missed = ill (100 - finds)/(ill (100 - finds) + (1000 - ill) clears)
+
+--- code c9
+N[100 missed]
+
+--- text t9
+So many of 100 people with a negative test are ill all the same. For a rare illness it is far below 1.
+
+--- heading h7 level=2
+In words
+
+--- ask a1
+sensitivity 90%, specificity 95%, prevalence 1%
+
+--- text t10
+**Sensitivity** is the slider `finds`, **specificity** is `clears`, and **prevalence** is how common the illness is. The same sum works for spam filters, smoke alarms and lie detectors: everywhere something rare is looked for in a large crowd.
+
+--- text t11
+All this holds for somebody who is like the others in the group. Whoever has signs of the illness begins with a higher chance. What to do next is a question for a doctor and not for a calculator.
+
+--- heading h8 level=2
+Your turn
+
+--- text t12
+A filter looks for spam. Of 100 mails 20 are spam. It finds 90 of 100 spam mails and lets 90 of 100 good mails through. A mail was thrown out: how likely was it really spam? Write a fraction in place of the 0.
+
+--- code c10 solution="spam = 18/26"
+spam = 0
+
+--- code c11
+check[spam]
+
+--- heading h9 level=3 closed=yes
+The answer
+
+--- text t13
+Of 100 mails 20 are spam, and 18 of them are thrown out. Of the 80 good ones 8 are thrown out as well. So 18 of 26 mails in the bin belong there. Do you look into the bin from time to time?
+
+--- code c12
+TestMeaning[20/100, 90/100, 90/100]
+
+--- code c13
+check[0] = "Waiting for your answer"
+
+--- code c14
+check[p_] := Which[p == 18/26, "Right", p > 1 || p < 0, "A chance lies between 0 and 1", p == 18/20, "That is the part of the spam that is found. Now count the good mails in the bin as well", True, "Not yet: imagine 100 mails and count what is in the bin"]

@@ -7,13 +7,16 @@ marks
 units
 dates
 table
+clean-table
 chance
+positive-test
 
 # Mathematics with pictures
 equations
 functions
 geometry
 calculus
+change
 matrices
 
 # The language
