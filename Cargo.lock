@@ -90,6 +90,8 @@ name = "area-strings"
 version = "0.1.0"
 dependencies = [
  "quod-area",
+ "quod-expr",
+ "quod-num",
 ]
 
 [[package]]
