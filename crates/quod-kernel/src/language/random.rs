@@ -248,6 +248,8 @@ fn weighted(cx: &mut Cx, e: &Expr, name: &str) -> Result<Option<(Option<Vec<f64>
     }
     match e.is_list() {
         true => Ok(Some((None, e.clone()))),
+        // A letter may become a list
+        false if cx.is_open(e) => Ok(None),
         false => cx.refuse(Kind::Input, format!("{name} needs a list, and {} is none", e.text(60).0)),
     }
 }
