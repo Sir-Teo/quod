@@ -188,7 +188,6 @@ pub fn to_json(src: &str, k: &Kernel, r: &Result<Reply, String>) -> String {
     let mut left = 60;
     let h = r.question.head_name().unwrap_or("");
     let defines = r.question.any(&mut |t| matches!(t.head_name(), Some("Set" | "SetDelayed" | "UpSet" | "TagSet" | "Clear" | "ClearAll" | "Unset" | "AddTo" | "SubtractFrom" | "TimesBy" | "DivideBy" | "Increment" | "Decrement" | "PreIncrement" | "PreDecrement")));
-    let sources = r.record.as_ref().map_or(vec![], |r| r.sources());
     // What was printed says it all where there is no value.
     let words = r.words.as_ref().filter(|_| r.printed.is_empty() || r.value.as_ref().is_some_and(|v| *v != Expr::null()));
     let steps = working(r).iter().map(|s| step_js(s, 0, &mut left)).collect::<Vec<_>>();
@@ -204,12 +203,12 @@ pub fn to_json(src: &str, k: &Kernel, r: &Result<Reply, String>) -> String {
         opt(&r.decimal),
         arr(grouped(&r.conditions).iter().map(ex)),
         arr(r.notes.iter().map(|n| js(n))),
-        arr(sources.iter().map(|s| js(&s.to_string()))),
+        arr(r.sources().iter().map(|s| js(s))),
         arr(steps.into_iter()),
         arr(related(k, r).iter().map(|r| format!("{{\"title\":{},\"result\":{},\"grade\":{},\"conditions\":{},\"query\":{}}}", js(r.title), result_js(r.query.split('[').next().unwrap_or(""), &r.result), js(name(r.grade)), arr(r.conditions.iter().map(ex)), js(&r.query)))),
         arr(r.printed.iter().map(|p| js(p))),
         quod_engine::natural::wants_steps(src),
         saved(r).map_or("null".into(), |t| js(&t)),
-        reading(&r.question),
+        if r.question.is_sym("Null") { "null".into() } else { reading(&r.question) },
     )
 }

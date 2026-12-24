@@ -2,7 +2,7 @@
 //!
 //! Such names are what `unsafe_code` forbids: two of them could collide. The one `unsafe` here introduces the clock.
 #![allow(unsafe_code)]
-use quod_all::door::{open, pull, reading};
+use quod_all::{door::{open, pull, reading}, shared};
 use quod_ask::{Asked, Context};
 use quod_bridge::beside::{stale, to_json};
 use quod_engine::answer::preview;
@@ -18,12 +18,10 @@ unsafe extern "C" {
 }
 
 thread_local! {
-    /// All areas with their readers. It holds no definitions, so it is made once.
-    static AREAS: quod_host::System = {
+    static KERNEL: RefCell<Kernel> = {
         quod_num::work::set_clock(|| quod_now());
-        quod_all::system()
+        RefCell::new(shared().kernel())
     };
-    static KERNEL: RefCell<Kernel> = RefCell::new(AREAS.with(|s| s.kernel()));
     static PAGE: RefCell<Option<Asked>> = const { RefCell::new(None) };
     static INPUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     static OUTPUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
@@ -81,7 +79,7 @@ pub extern "C" fn quod_ask() -> *const u8 {
     say(|q| {
         let (cx, text) = question(q);
         KERNEL.with(|e| {
-            let a = AREAS.with(|s| open(s, text, &cx, &mut *e.borrow_mut()).0);
+            let a = open(shared(), text, &cx, &mut *e.borrow_mut()).0;
             let out = a.page.json();
             PAGE.with(|p| *p.borrow_mut() = Some(a));
             out
@@ -108,7 +106,7 @@ pub extern "C" fn quod_ask_next(millions: u32) -> *const u8 {
 pub extern "C" fn quod_ask_reading() -> *const u8 {
     say(|q| {
         let (cx, text) = question(q);
-        let r = KERNEL.with(|e| AREAS.with(|s| reading(s, text, &cx, &*e.borrow(), 10_000_000)));
+        let r = KERNEL.with(|e| reading(shared(), text, &cx, &*e.borrow(), 10_000_000));
         format!("{{\"reading\":{}}}", r.map_or("null".into(), |r| r.json()))
     })
 }
@@ -121,7 +119,7 @@ pub extern "C" fn quod_pull() -> *const u8 {
         let (head, source) = q.split_once('\n').unwrap_or((q, ""));
         let mut n = head.split(' ').map(|n| n.parse::<f64>().ok().filter(|x| x.is_finite()));
         let (Some(Some(k)), Some(Some(x)), Some(Some(y))) = (n.next(), n.next(), n.next()) else { return "{\"error\":\"This names no place\"}".into() };
-        match AREAS.with(|s| pull(s, source, k as usize, [x, y])) {
+        match pull(shared(), source, k as usize, [x, y]) {
             Ok(p) => format!("{{\"card\":{},\"reading\":{},\"query\":{}}}", p.card.json(), esc(&p.says), esc(&p.query)),
             Err(m) => format!("{{\"error\":{}}}", esc(&m)),
         }

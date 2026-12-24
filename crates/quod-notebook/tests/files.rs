@@ -38,7 +38,7 @@ impl Rnd {
                 c.attrs.push((format!("at-{k}"), self.text()));
             }
             for _ in 0..self.n(3) {
-                let mut o = Output { result: self.some(), words: self.some(), decimal: self.some(), error: self.some(), conditions: self.list(), notes: self.list(), printed: self.list(), ..Output::default() };
+                let mut o = Output { result: self.some(), words: self.some(), decimal: self.some(), error: self.some(), conditions: self.list(), notes: self.list(), printed: self.list(), sources: self.list(), record: self.some(), ..Output::default() };
                 if self.n(3) == 0 {
                     o.grade = "proved".into();
                     o.reason = "Because\nof this".into();
@@ -98,6 +98,16 @@ fn hand_written_files() {
     assert_eq!((n.cells[1].attr("look"), n.cells[1].attr("mood")), (Some("wide"), Some("a \"b\"")));
     assert_eq!(notes.len(), 2);
     assert!(notes[0].contains("Two cells were called c1") && notes[1].contains("“zz”"));
+}
+/// A file as it was written before answers had sources and records.
+#[test]
+fn files_from_before_records_open_and_stay_as_they_are() {
+    let old = "quod notebook 1\ntitle: Old\n\n--- code c1\n1/x*x\n\n--- output c1\nresult: 1\ngrade: enclosed\nreason: Bounds\nwhen: x != 0\n";
+    let (n, notes) = parse_with_notes(old).unwrap();
+    let o = &n.cells[0].outputs[0];
+    assert_eq!((o.result.as_deref(), &o.grade[..], &o.conditions[..]), (Some("1"), "enclosed", &["x != 0".to_string()][..]));
+    assert!(notes.is_empty() && o.sources.is_empty() && o.record.is_none());
+    assert!(!write(&n, Outputs::Keep).contains("record:"));
 }
 #[test]
 fn unreadable_files_say_why() {

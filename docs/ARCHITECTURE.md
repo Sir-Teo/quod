@@ -3,9 +3,9 @@
 ## One question, start to finish
 
 1. **Read.** `natural.rs` turns the text into an expression. Input containing `f[...]` is parsed as Wolfram-style code; everything else as school notation. A word it doesn't know is refused by name, never split into variables. The interpretation is always shown.
-2. **Evaluate.** `eval.rs` applies definitions, control flow and list operations, and hands mathematics to the algorithm modules.
-3. **Verify.** `verify.rs` picks a check that suits the result and shows the checker the question as it was typed, so an evaluator bug can't hide. The outcome sets the grade.
-4. **Present.** Conditions, steps, a plot and related results are added. The command line and the browser render the same data (`quod --json` shows it).
+2. **Evaluate.** `Kernel::answer` applies definitions, control flow and mathematics, and gives a `Record`: the value, every condition it holds under, how well it is supported, notes, sources and steps. What the kernel has no function for goes through `quod-bridge` to the older algorithms.
+3. **Verify.** Each function says what its result rests on. Where the kernel's own rules do not amount to a proof, `verify.rs` picks a check that suits the result and shows the checker the question as it was typed, so an evaluator bug can't hide. A contradiction withdraws the answer.
+4. **Present.** `reply.rs` turns the record into words and conditions, `beside.rs` adds working, a picture and related results. The command line, the browser and the notebook render the same data (`quod --json` shows it).
 
 ## How answers are verified
 
@@ -39,7 +39,7 @@ When the exact check doesn't succeed, a numerical one is tried, and success earn
 
 ## The browser build
 
-`quod-wasm` exports nine C functions: reserve an input buffer, answer, preview, reset, and five for [pages](ASK.md): ask, compute the next card, read a question while it is typed, draw a picture again, and compute the call behind a drawing that was pulled. `web/worker.js` calls them off the main thread, so Stop can end a runaway computation. Every question of Ask starts from a clean state. The notebook has a module of its own for its document and uses the same engine.
+`quod-wasm` exports ten C functions: reserve an input buffer, answer, preview, reset, say which records of a notebook file are out of date, and five for [pages](ASK.md): ask, compute the next card, read a question while it is typed, draw a picture again, and compute the call behind a drawing that was pulled. `web/worker.js` calls them off the main thread, so Stop can end a runaway computation, and lends the module its clock, so that one question ends by itself after ten seconds. Every question of Ask starts from a clean state. The notebook has a module of its own for its document and uses the same engine.
 
 ## Questions in everyday words
 
@@ -47,6 +47,10 @@ A question goes to the [areas](AREAS.md) first: subjects such as figures, graphs
 
 What the areas do not understand goes to the older readers. `quod-ask` sits above the evaluator and the specialised crates. It reads a line of text, asks whichever of them understands it, and returns a page. [Ask](ASK.md) describes the order of the readers and the form of the page.
 
-## The next evaluator
+## The kernel
 
-A new kernel (`quod-kernel`), in which every value carries its conditions, is being built beside the engine. `quod --kernel` answers with it, for testing, and the areas run on it; the engine and the notebook do not yet. [The foundation](FOUNDATION.md) describes it, the layers below it, and how the change is made in steps.
+In `quod-kernel` every value carries its conditions. It answers everything: the command line, the page, the notebook and the areas. The old evaluator in `quod-engine` stands behind `quod-bridge` and goes away one group of functions at a time. [The foundation](FOUNDATION.md) describes the kernel, the layers below it, and how the change is made in steps.
+
+## Notebook files
+
+A cell keeps its result as text, with the grade, conditions, notes and sources, and a `record`: the kernel's own account of the answer, with the revision of each function that was used. When a file is opened, the page asks the engine which records are out of date and says so beside the answer. A saved answer is shown as saved until the cell runs again; a file is not evidence. Files from before there were records open as they did.

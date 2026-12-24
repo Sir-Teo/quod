@@ -36,8 +36,8 @@ They share one engine and one kind of result. Any answer of Ask opens as a noteb
 | Statistics, probability, finance, dates | deep | everyday questions answered in Ask |
 | Chemistry, constants, planets, countries | very broad | a core with sources, answered in Ask |
 | 2D and 3D graphics | excellent | live in Ask; the notebook draws in 2D |
-| Notebook | excellent, paid | works in the browser and saves as one file; uses the basic engine so far |
-| Kernel: packed arrays, compiled functions, parallelism | good | built; the [areas](AREAS.md) run on it, the notebook and most of Ask do not yet |
+| Notebook | excellent, paid | works in the browser and saves as one file; computes with the kernel and all areas |
+| Kernel: packed arrays, compiled functions, parallelism | good | built; everything runs on it, much of the calculus still through the older engine behind it |
 | Transforms, recurrences, hypergeometric sums | deep | basics answered in Ask |
 | Partial differential equations | good | next |
 | Graphs, geometry | broad | first versions as areas: figures solved from any parts that settle them, shortest paths |

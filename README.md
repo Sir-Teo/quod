@@ -18,8 +18,11 @@ valid when  x != 1
 
 | Grade | Meaning |
 |---|---|
-| **Proved** | An exact check succeeded. For an integral, the answer was differentiated and shown equal to the integrand. |
-| **Checked** | Numerical evidence agrees. This is not a proof. |
+| **Proved** | An independent checker proved it. For an integral, the answer was differentiated and shown equal to the integrand. |
+| **Exact** | Worked out by rules that always hold, or hold under the conditions shown. No second method confirmed it. |
+| **Certified** | Rigorous bounds guarantee every digit. |
+| **Sourced** | It follows from the source named with it. |
+| **Checked** | Numerical evidence agrees, or machine numbers were used. This is not a proof. |
 | **Unverified** | No independent check exists yet, or none succeeded. |
 
 The checker lives in its own crate and shares no simplification or calculus code with the engine. It does share the number, expression and polynomial crates, so a bug there could affect both. "Proved" means checked by this program, not by a formal proof assistant.
@@ -44,7 +47,7 @@ sh scripts/build-web.sh
 python3 -m http.server 8731 --directory web
 ```
 
-Then open <http://localhost:8731>. Any static file host works. The engine is one WebAssembly file of about 14 MB, 5.1 MB when the server compresses it; the notebook adds 2 MB when it is opened. After the first visit both work without a connection.
+Then open <http://localhost:8731>. Any static file host works. The engine is one WebAssembly file of about 16 MB, 5.7 MB when the server compresses it; the notebook adds 2 MB when it is opened. After the first visit both work without a connection.
 
 The first page is **Ask**: one box, and a page for every question with the result, how far it was checked, steps, graphs you can drag and zoom, properties and sources. The address holds the question, so a page can be linked and bookmarked. Any result opens in the **Notebook** (`notebook.html`), which keeps text, mathematics, code and graphics in one document.
 
@@ -75,7 +78,7 @@ Other modes: `quod --steps "..."`, `quod --json "..."`, `quod --batch` (one ques
 
 ## What doesn't yet
 
-Quod covers a small part of what Mathematica, Wolfram|Alpha or MATLAB do. [The plan](docs/PLAN.md) says what comes in which order, and what stays out. Many names and wordings are already understood and answered with "This cannot be computed yet". Missing so far: assumptions (variables are taken to be real), partial and most nonlinear differential equations, data import, and most world knowledge of the Wolfram|Alpha kind. Some of what Ask answers, such as 3D plots and optimisation, the notebook cannot compute yet. See the [roadmap](docs/ROADMAP.md).
+Quod covers a small part of what Mathematica, Wolfram|Alpha or MATLAB do. [The plan](docs/PLAN.md) says what comes in which order, and what stays out. Many names and wordings are already understood and answered with "This cannot be computed yet". Missing so far: partial and most nonlinear differential equations, data import, and most world knowledge of the Wolfram|Alpha kind. Some of what Ask answers, such as 3D plots, the notebook cannot draw yet. See the [roadmap](docs/ROADMAP.md).
 
 ## Tests
 
@@ -103,8 +106,9 @@ cargo build --release -p quod-cli && python3 tests/oracle/compare.py 1 50
 | `quod-expr` | expressions, both parsers, MathML and TeX output, saved form |
 | `quod-poly` | polynomials, factoring, Gröbner bases |
 | `quod-check` | the independent checker |
-| `quod-engine` | evaluator, calculus, solvers, plain-English input, graded answers |
-| `quod-kernel`, `quod-code` | the next evaluator and compiled numerics; [in construction](docs/FOUNDATION.md); the areas run on it, the engine does not yet |
+| `quod-kernel`, `quod-code` | the [evaluator](docs/FOUNDATION.md), in which every value carries its conditions, and compiled numerics |
+| `quod-bridge` | what the kernel does not have itself, from the engine and the specialised crates; replies as screens show them |
+| `quod-engine` | older calculus, solvers and checks behind the bridge; plain-English input |
 | `quod-ask` | [questions in everyday words](docs/ASK.md), answered with a page; joins the crates below |
 | `quod-area`, `areas/*` | [subjects](docs/AREAS.md) such as figures, graphs or planets: one folder and one list of entries each |
 | `quod-host`, `quod-all` | join the areas to the kernel, read questions, build pages, check every entry |
@@ -112,7 +116,7 @@ cargo build --release -p quod-cli && python3 tests/oracle/compare.py 1 50
 | `quod-cli` | the `quod` command |
 | `quod-wasm` | the engine as a WebAssembly module |
 
-Used by `quod-ask`, not by the engine itself:
+Specialised crates, each usable by itself:
 
 | Crate | Job |
 |---|---|

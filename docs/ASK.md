@@ -18,7 +18,7 @@ while let Some(card) = asked.next(&mut brain, 100_000_000) {
 
 `Asked::finish` computes everything at once. `Page::json` and `Page::text` write the page. `Context` holds what the text can't say: the date, and whether 12/3/2024 has the day first. Without a date, "days until Christmas" is refused.
 
-The evaluator stands behind the trait `Brain` (`run`, `answer`, `answer_text`, `fresh`), implemented for `quod_engine::Engine`. Another evaluator needs only these four functions.
+The evaluator stands behind the trait `Brain` (`run`, `answer`, `answer_text`, `fresh`), implemented for `quod_kernel::Kernel`. Another evaluator needs only these four functions.
 
 On the command line: `quod ask "..."`, with `--json`, `--today 2026-12-31`, `--day-first` or `--month-first`. Without a question it reads standard input, for working of several lines.
 

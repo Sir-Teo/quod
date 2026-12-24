@@ -60,6 +60,19 @@ impl Grade {
             _ => Level::NoClaim,
         })
     }
+    /// The same in the kernel's terms, never more than is claimed here.
+    pub fn kernel(self) -> quod_kernel::Grade {
+        use quod_kernel::Grade as G;
+        match self.0 {
+            Level::Proved => G::Proved,
+            Level::Exact => G::Exact,
+            Level::Certified => G::Certified,
+            Level::Sourced | Level::Derived => G::Sourced,
+            Level::Checked => G::Checked,
+            Level::Estimate | Level::Unverified => G::Unverified,
+            Level::NoClaim => G::NoClaim,
+        }
+    }
     pub fn name(self) -> &'static str {
         match self.0 {
             Level::Proved => "proved",

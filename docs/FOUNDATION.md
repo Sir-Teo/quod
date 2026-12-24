@@ -13,8 +13,8 @@ Two marks are used throughout:
 | `quod-expr`: expressions, saved form | Built, used by everything. |
 | `quod-poly`: packed and dense polynomials, conversion | Built beside the old `Poly`, which the engine still uses. |
 | `quod-code`: compiled numerics | Built for machine numbers, intervals, balls, complex numbers and derivatives. Only the kernel and tests use it. |
-| `quod-kernel`: evaluation with conditions | Built: the language (definitions, patterns, scopes, control), lists and strings, matrices, arithmetic, algebra, simplification and assumptions, statistics, random numbers, contexts and packages, 583 names in all. **No user reaches it yet**: `quod-engine` still answers every question. |
-| `quod-bridge`: what the kernel does not have itself, from the old engine and the crates for special functions, integrals, sums, real algebra and machine numbers: 142 more names (calculus, equations, transforms, recurrences, least values, statements about all numbers, differential equations, matrix decompositions, plots, units) | Built. `quod --kernel` answers with it; the program as users have it does not yet. |
+| `quod-kernel`: evaluation with conditions | Built: the language (definitions, patterns, scopes, control), lists and strings, matrices, arithmetic, algebra, simplification and assumptions, statistics, random numbers, contexts and packages, 583 names in all. It answers every question: the command line, the web page, the notebook and the areas. |
+| `quod-bridge`: what the kernel does not have itself, from the old engine and the crates for special functions, integrals, sums, real algebra and machine numbers: 142 more names (calculus, equations, transforms, recurrences, least values, statements about all numbers, differential equations, matrix decompositions, plots, units) | Built. The old engine is reached through it and in no other way, except for reading questions, drawing curves and laying out steps. |
 | Loop bytecode, the function library | Designed. See [work packages](#work-packages). |
 
 ## Crates
@@ -38,7 +38,7 @@ Dependencies only point upwards in this list. `quod-check` must never depend on 
 | File | What it needs | Why it stays |
 |---|---|---|
 | `quod-numeric/src/x86.rs` | processor instructions for the innermost loop of the matrix product, behind two safe types that only exist where the processor has them | the compiler does not use wide registers for this loop by itself, and all of dense linear algebra waits for it; the results have the same bits as those of the portable version beside it |
-| `quod-wasm/src/wire.rs`, `quod-notebook/src/wire.rs` | functions with fixed names (`#[no_mangle]`), so that a web page can find them | the only way in; there is no `unsafe` block in them |
+| `quod-wasm/src/wire.rs`, `quod-notebook/src/wire.rs` | functions with fixed names (`#[no_mangle]`), so that a web page can find them | the only way in; there is no `unsafe` block in them. The first also declares the clock that the page lends (`safe fn quod_now`), and a declaration of something outside has to be marked |
 
 ## Expressions
 
@@ -129,7 +129,7 @@ A function is a `Numeric`: `real` over a slice of machine numbers, and `iv`, `ba
 
 ## The kernel
 
-**Built, not yet used by the program.** Its purpose is to make one promise structural instead of a matter of care: *a condition, a doubt or a source never gets lost between the rewrite that caused it and the screen.*
+**Built, and what the program answers with.** Its purpose is to make one promise structural instead of a matter of care: *a condition, a doubt or a source never gets lost between the rewrite that caused it and the screen.*
 
 ```rust
 let mut k = quod_kernel::session();
@@ -203,12 +203,12 @@ Values that do not depend on such a decision do not mention it: `If[u>3, b=1]; 5
 | `Unverified` | A method said so. |
 | `NoClaim` | A refusal, or the question handed back, whatever kind of function it asks for: `Range[x]`, `1/x == 0`, `Assuming[x >= 0, x > 0]`, `Sqrt[7]`. Also what is said about the words of a call that nobody has a function for (`Basis::Nothing`): `Length[Quartiles[{1, 2, 3}]]` is `1`, with a note that there is no function `Quartiles`. |
 
-**What a screen shows.** `Record::show` and `quod --kernel` give each condition once and leave out one that another implies (`a != 0` beside `a > 0`). A script (`quod --kernel --file`) prints values on the output, and beside them, on the error stream, conditions and every grade other than proved and exact, so that the output can go on to another program and nothing is lost:
+**What a screen shows.** The command line, the page and the notebook give each condition once and leave out one that another implies (`a != 0` beside `a > 0`). A script (`quod --file`) prints values on the output, and beside them, on the error stream, conditions and every grade other than proved and exact, so that the output can go on to another program and nothing is lost:
 
 ```
 $ cat a.m
 g[x_] := 1/x; g[x]*x
-$ quod --kernel --file a.m
+$ quod --file a.m
 1
   valid when  x != 0
 ```
@@ -228,7 +228,7 @@ pub trait Outside: Send + Sync {
 kernel.lend_outside(Arc::new(host));
 ```
 
-`quod --kernel` at the terminal reads files and packages in the present folder and beside the script. Lines given with `--batch`, the web page and tests get nothing: `Get` says that files cannot be read here, `Timing` that there is no clock. There is no way to write a file.
+`quod` at the terminal reads files and packages in the present folder and beside the script. Lines given with `--batch`, the web page and tests get nothing: `Get` says that files cannot be read here, `Timing` that there is no clock. There is no way to write a file.
 
 - **Random numbers** come from our own generator (xoshiro256**, started with splitmix64) and always from a seed. An input that used one says which seed its numbers follow from; after `SeedRandom[seed]` the same input gives the same answer, and the record keeps the seed. Without a host every session begins with the same seed. They are not for passwords or keys. The grade is *checked*, because nothing exact can be said about a number that was drawn.
 - **`Sow` and `Reap`**, `TimeConstrained`, `MemoryConstrained` and `Quiet` go through definitions like `Catch`. What stopped inside `TimeConstrained` leaves no value behind that depended on the time, and the answer is no better than *checked*.
@@ -346,7 +346,7 @@ The weak point, stated plainly: a function added with `.run` is trusted to state
 
 ### The semantic cases
 
-The files in `crates/quod-kernel/tests/semantics/`, one for each folder of the kernel, `values.tsv` for numbers and formulas, `random.tsv`, `session.tsv` for contexts, packages, random numbers and `Reap`, `sympy.tsv` with answers of SymPy, mpmath and Python, and `wolfram.tsv` with cases on definitions, patterns and control taken from the documentation of the Wolfram Language, hold 3867 small programs with the answers that language gives. All but one pass (`dfun`: the derivative of a function defined by cases); a case that does not names the work package it waits for. The test fails when a passing case breaks, *and* when a waiting case starts to pass and is still marked as waiting, so the list cannot go stale. When your work makes one pass, empty its second field. Add a line for every wrong answer you find.
+The files in `crates/quod-kernel/tests/semantics/`, one for each folder of the kernel, `values.tsv` for numbers and formulas, `random.tsv`, `session.tsv` for contexts, packages, random numbers and `Reap`, `sympy.tsv` with answers of SymPy, mpmath and Python, and `wolfram.tsv` with cases on definitions, patterns and control taken from the documentation of the Wolfram Language, hold 3964 small programs with the answers that language gives. All but one pass (`dfun`: the derivative of a function defined by cases); a case that does not names the work package it waits for. The test fails when a passing case breaks, *and* when a waiting case starts to pass and is still marked as waiting, so the list cannot go stale. When your work makes one pass, empty its second field. Add a line for every wrong answer you find.
 
 ```
 python3 scripts/random-data.py 100000 7 > /tmp/cases.tsv
@@ -433,9 +433,9 @@ Each folder has one `Package` constant with its functions, and `PACKAGES` in `li
 - **`quod-numeric`** (`decimals.rs`, `matrices.rs`): `FindRoot`, `FindMinimum`, `NMinimize`, `LinearProgramming`, `Fit`, `FindFit`, `Interpolation`, `NDSolve`, `Fourier`, and the decompositions of matrices. *Certified* only with a proven bound; otherwise *checked*, and the note says what was compared.
 - **Integrals to infinity** with names in them (`improper.rs`) are matched against a short list of families, each with the condition for which it exists: `Integrate[Exp[-a x], {x, 0, Infinity}]` is `1/a`, valid when `a > 0`.
 - These crates have no budget of their own any more. They charge the kernel's meter, one unit for each operation of a formula and in advance for whole matrices, and stop when it stops.
-- `reply.rs` turns a record into the lines that the command line and the trust gate show, and holds the limits of one question: ten seconds, a gigabyte and 3 billion units; a browser has no such clock and stops at the units. Questions in words are read by the old engine's reader; the kernel evaluates the expression.
+- `reply.rs` turns a record into the lines that the command line and the trust gate show, and holds the limits of one question: ten seconds, a gigabyte and 3 billion units. `beside.rs` adds what is shown with an answer (working, a picture, related questions) and writes it all as JSON. Questions in words are read by the old engine's reader; the kernel evaluates the expression.
 
-`tests/table.rs` checks the whole table, kernel and bridge, against itself: examples, derivatives against certain slopes, domains against where there are values, bounds against values, that nothing of the old engine is missing, and that no argument is ignored in silence. `tests/trust.rs` asks the trust gate of the kernel. `tests/packages.rs` compares the packages with mpmath, tries what they say about conditions, and gives each more to do than it can. `tests/oracle/compare.py --kernel` compares with SymPy.
+`tests/table.rs` checks the whole table, kernel and bridge, against itself: examples, derivatives against certain slopes, domains against where there are values, bounds against values, that nothing of the old engine is missing, and that no argument is ignored in silence. `tests/trust.rs` asks the trust gate of the kernel. `tests/packages.rs` compares the packages with mpmath, tries what they say about conditions, and gives each more to do than it can. `tests/oracle/compare.py` compares the program with SymPy.
 
 ## Adding a function to the kernel
 
@@ -485,10 +485,10 @@ The program ships after every step, and the trust gate (`tests/trust`) passes at
 | M3 | Open feature branches merge M2 and run the script | Built |
 | M4 | `quod-code` and `quod-kernel` beside the engine, unused | Built |
 | M5 | A bridge package offers every function of the old engine that the kernel lacks to the kernel. A verdict with a proof becomes `Found::Proved`, anything else is unchecked. The trust gate runs with both, and every difference is judged. | Built |
-| M6 | The command line, then the web page, use `Kernel` and show `Record` | Designed |
+| M6 | The command line, then the web page, use `Kernel` and show `Record` | Built |
 | M7 | Functions move from the engine into packages, one group at a time; each move deletes its branch in `eval.rs` | Designed |
 | M8 | Duplicates go: one interval type, one polynomial type, one compiler of numerics, one meter | The meter is done for `quod-sums`, `quod-reals` and `quod-numeric`; the rest is designed |
-| M9 | Notebooks store records and keep reading their old files | Designed |
+| M9 | Notebooks store records and keep reading their old files | Built |
 | M10 | The old evaluator, matcher, bridge and `Ball` are deleted | Designed |
 
 ### Work packages
@@ -506,7 +506,7 @@ The numbers are those in the second field of the semantic cases.
 | 7 | Polynomials (large products, gcd and factoring work on packed exponents; `Poly` itself is still a map) | gcd and factoring on `Sparse`; `Poly` becomes a wrapper |
 | 8 | Compiled loops | same results as interpreted, conditions and refusals included |
 | 9 | Table, bridge, self-test (built, but for the gaps above) | step M5; every table entry checks its examples, derivative and domain |
-| 10 | Records and screens | steps M6 and M9; damaged files give errors only |
+| 10 | Records and screens (built) | steps M6 and M9; damaged files give errors only |
 | 11 | Leaves | quantities, measured values, algebraic numbers |
 | 12-14 | Attaching the feature crates (`quod-special`, `quod-integrate`, `quod-sums`, `quod-reals` and `quod-numeric` are attached; their duplicates remain) | their own tests pass and their duplicates are gone |
 | 15 | Keeping the gates | trust gate, semantic cases, speed, browser build on every merge |
@@ -537,11 +537,11 @@ Processor time of the whole process, release build, on a shared four-core machin
 (*) This table used to say 36 ms here. That build does not have `Sort`, so the number was for another program.
 
 
-Of the 46 s for the trust questions, 20 are two questions that run into the ten-second limit. `FixedPoint[# + 1 &, 0]` never ends, and the old engine gave up after a number of rounds. `Expand[(a+b+c+d+e+f)^40]` has 1.2 million terms, and the old engine refuses it before it starts. The kernel makes the 325,000 terms of the 30th power in 6 s; most of that is squaring large polynomials, where multiplying by the sum again and again would be less work.
+What has no end is refused early: `FixedPoint` after 100,000 steps if nobody gave a number, and a product that would have more than 200,000 terms before it is multiplied out. With the bridge, the 1,378 trust questions now take 8 s, optimised for tests and in one process.
 
-**A browser has no clock in the limits.** An endless loop uses up its 3 billion units there after about 50 s, not 10. A host should hand over its clock in `Limits::late`.
+**The clock of a browser.** WebAssembly has none, so the page hands over its own when it starts the module, and `quod_num::work::set_clock` keeps it. An endless loop stops after 10.0 s in node 22 as it does at the terminal. The Stop button ends the worker.
 
-The browser module is 3.74 MB (3.40 MB before M1). It holds the old engine, not the kernel. With compiled loops (work package 8) `Do` and `Table` above are meant to take about 10 ms each; that is a target, not a measurement.
+The browser module is 15.9 MB, 5.7 MB compressed. Before the kernel answered there it was 11.0 MB and 4.0 MB: the kernel, the crates behind the bridge and the areas are all in it now, and the old engine still is. That goes down with M7 and M10. The module of the notebook's document is 2.1 MB (2.0 MB before). With compiled loops (work package 8) `Do` and `Table` above are meant to take about 10 ms each; that is a target, not a measurement.
 
 Mathematica was not available for comparison.
 
@@ -590,8 +590,8 @@ A change that makes one of these 20 % slower needs a reason.
 
 ## Known risks
 
-1. **Two evaluators** exist until M10. Results may differ, which is why M5 compares them question by question.
-2. **Too many conditions.** People stop reading them. They are kept per element and dropped when an assumption implies them; how many typical answers show has to be measured at M6.
+1. **Two evaluators** exist until M10. The old one is asked by the kernel through the bridge, never by a screen.
+2. **Too many conditions.** People stop reading them. They are kept per element and dropped when an assumption implies them. Measured at M6 over the 2,547 questions of `tests/ask` and `tests/trust`: of 2,321 pages with an answer, 2,187 show no condition, 114 one, 19 two and one three. A screen gives each condition once, puts bounds on one name together (`-1 < x <= 1`), solves `x - 1 != 0` for the name, and leaves out what the formula on the screen shows by itself, as in `1/x`.
 3. **The checker and the `answers` functions are trusted.** Keep the latter to one line and review them like the checker.
 4. **Remembering uses 64 buckets.** A program with hundreds of definitions evaluates large structures more often than necessary. That is slower, never wrong.
 5. **Real by default** surprises people in complex analysis. The kernel says so on each answer that used it.

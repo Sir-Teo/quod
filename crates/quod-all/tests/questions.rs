@@ -20,6 +20,25 @@ fn ask(q: &str, cx: &Context, en: &mut Kernel) -> Option<Asked> {
     }
     (by == By::Areas).then_some(page)
 }
+/// The notebook and the command line answer a question in words like the page, with its grade and sources, and a formula
+/// that fails keeps its own reason.
+#[test]
+fn a_session_answers_questions_in_words() {
+    let mut k = brain();
+    let mut ask = |q: &str| quod_all::reply(&mut k, q);
+    let r = ask("molar mass of glucose").unwrap();
+    assert_eq!((r.shown().as_str(), r.grade), ("180.16 g/mol", quod_kernel::Grade::Sourced));
+    assert!(r.sources().iter().any(|s| s.contains("IUPAC")) && r.notes[0] == "Read as molar mass of C6H12O6", "{:?}", r.notes);
+    for (q, a) in [("triangle with sides 3, 4, 5", "36.86"), ("probability of 3 heads in 5 coin flips", "5/16"), ("asymptotes of 1/(x-1)", "y = 0"), ("gradient of x^2 y", "{2*x*y, x^2}"), ("255 in hexadecimal", "FF"), ("quartiles of 1, 2, 3, 4, 5", "Q2 = 3")] {
+        assert!(ask(q).unwrap().shown().contains(a), "{q}");
+    }
+    for (q, m) in [("weather tomorrow", "no live data"), ("molar mass of", "Try, for example, molar mass of glucose"), ("asdfgh qwerty", "asdfgh"), ("Foo[", "ends too early")] {
+        let e = ask(q).err().unwrap();
+        assert!(e.contains(m), "{q}: {e}");
+    }
+    let c = ask("Sum[x^k,{k,0,Infinity}]").unwrap().conditions;
+    assert_eq!(quod_bridge::reply::grouped(&c).iter().map(|c| c.to_string()).collect::<Vec<_>>(), ["-1 < x < 1"]);
+}
 /// Somebody asks, drags the handle of the picture, and asks for the page of what it shows now.
 #[test]
 fn a_picture_can_be_pulled() {

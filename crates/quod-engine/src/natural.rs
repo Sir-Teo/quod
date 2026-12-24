@@ -94,29 +94,29 @@ fn ungroup(t: &str) -> String {
 }
 
 // ---------- requests Quod doesn't handle ----------
-/// Words that name a task outside the engine, and what to say.
+/// Words that name a task of another reader, and what to say when that one did not understand the question either.
 const TOPICS: &[(&[&str], &str)] = &[
-    (&["balance", "molar mass", "half life", "half-life", "reaction", "chemical"], "Quod doesn't do chemistry yet"),
-    (&["plot3d", "3d plot", "3d graph", "3d", "contour plot", "polar plot", "parametric plot"], "Quod draws curves y = f(x) only; it has no 3D, contour or parametric plots yet"),
-    (&["probability", "odds", "chance", "dice", "coin", "coins"], "Quod doesn't read probability questions yet. If you know the formula, type it, for example C(5, 2)/2^5"),
+    (&["balance", "molar mass", "half life", "half-life", "reaction", "chemical"], "This question about chemistry was not understood. Try, for example, molar mass of glucose, or balance Fe + O2 -> Fe2O3"),
+    (&["plot3d", "3d plot", "3d graph", "3d", "contour plot", "polar plot", "parametric plot"], "Only curves y = f(x) are drawn here. The Ask page draws surfaces as well, as in plot z = x^2 - y^2"),
+    (&["probability", "odds", "chance", "dice", "coin", "coins"], "This question about chances was not understood. Try, for example, probability of 3 heads in 5 coin flips, or type the formula, as in C(5, 2)/2^5"),
     (&["permutations", "arrangements", "combinations"], "Write combinations as C(5, 2) and arrangements with factorials, as in 5!/3!"),
-    (&["vertex", "axis of symmetry", "complete the square", "completing the square", "vertex form"], "Quod can't find a vertex or complete the square yet. The vertex of a x^2 + b x + c is at x = -b/(2a)"),
+    (&["vertex", "axis of symmetry", "complete the square", "completing the square", "vertex form"], "This was not understood. Try, for example, vertex of x^2 - 4x + 1, or complete the square x^2 + 6x + 1"),
     (&["maximum", "minimum", "maximize", "minimize", "maximise", "minimise", "extrema", "critical point", "critical points", "turning point", "turning points", "inflection", "inflection point", "inflection points", "stationary points", "increasing", "decreasing", "concavity", "optimize"],
-        "Quod can't search for extreme values yet. Take the derivative, then solve derivative = 0 for the candidates"),
-    (&["asymptote", "asymptotes"], "Quod can't list asymptotes yet. Limits work, as in limit of 1/(x-1) as x -> 1 from the right"),
-    (&["range"], "Quod can't find the range of a function yet. Its domain works, as in domain of sqrt(x-1)"),
-    (&["inverse"], "Quod inverts matrices, but not functions. Solve for the variable instead, as in solve y = 2x+1 for x"),
-    (&["implicit", "implicitly", "implicit differentiation"], "Quod can't differentiate an equation implicitly yet"),
-    (&["gradient", "divergence", "curl", "laplacian", "jacobian", "hessian"], "Quod has no vector calculus yet. Partial derivatives work, as in derivative of x^2 y with respect to y"),
-    (&["laplace", "fourier", "inverse laplace"], "Quod has no Laplace or Fourier transforms yet"),
-    (&["area", "volume", "perimeter", "circumference", "surface area", "hypotenuse", "triangle", "circle", "sphere", "cylinder", "cone", "rectangle"], "Quod doesn't know geometry formulas yet. Type the formula with your numbers, for example pi*5^2 or sqrt(3^2 + 4^2)"),
-    (&["average value", "rate of change", "arc length", "average"], "Quod has no command for that yet. Write it as an integral or a quotient, for example 1/2 * integral"),
-    (&["hex", "hexadecimal", "binary", "octal"], "Quod's reader doesn't convert number bases. IntegerDigits[255, 16] gives the digits"),
-    (&["scientific notation", "standard form", "slope intercept form", "point slope form"], "Quod can't rewrite an answer in that form yet"),
-    (&["mode", "quartile", "quartiles", "percentile", "z score", "z-score", "regression", "correlation"], "Quod knows mean, median, variance and standard deviation, but not that statistic yet"),
+        "This was not understood. Try, for example, maximum of 4x - x^2, or critical points of x^3 - 3x"),
+    (&["asymptote", "asymptotes"], "This was not understood. Try, for example, asymptotes of 1/(x-1)"),
+    (&["range"], "This was not understood. Try, for example, range of x^2 + 1"),
+    (&["inverse"], "This was not understood. Try, for example, inverse of 2x + 1, or solve y = 2x+1 for x"),
+    (&["implicit", "implicitly", "implicit differentiation"], "This was not understood. Try, for example, implicit derivative of x^2 + y^2 = 25"),
+    (&["gradient", "divergence", "curl", "laplacian", "jacobian", "hessian"], "This was not understood. Try, for example, gradient of x^2 y, or divergence of (x, y)"),
+    (&["laplace", "fourier", "inverse laplace"], "This was not understood. Try, for example, laplace transform of t^2"),
+    (&["area", "volume", "perimeter", "circumference", "surface area", "hypotenuse", "triangle", "circle", "sphere", "cylinder", "cone", "rectangle"], "This question about a figure was not understood. Try, for example, area of a circle with radius 5, or type the formula, as in pi*5^2"),
+    (&["average value", "rate of change", "arc length", "average"], "This was not understood. Try, for example, average value of x^2 from 0 to 3, or arc length of x^2 from 0 to 1"),
+    (&["hex", "hexadecimal", "binary", "octal"], "This was not understood. Try, for example, 255 in hexadecimal"),
+    (&["scientific notation", "standard form", "slope intercept form", "point slope form"], "This was not understood. Try, for example, 12345 in scientific notation"),
+    (&["mode", "quartile", "quartiles", "percentile", "z score", "z-score", "regression", "correlation"], "This was not understood. Try, for example, quartiles of 1, 2, 3, 4, 5, or linear regression (1,2), (2,3), (3,5)"),
     (&["word problem", "years old", "how old", "apples", "train", "how long"], "Quod can't read word problems. Write the equations, as in solve x + y = 10, x - y = 2"),
     (&["interval notation", "between", "interval"], "Give a range as in: integrate x^2 from 0 to 1"),
-    (&["dollars", "euros", "price", "weather", "population", "president", "capital", "tomorrow", "today", "christmas", "distance to", "mass of", "gravitational constant", "speed of sound", "electron"], "Quod computes; it doesn't look up facts about the world"),
+    (&["dollars", "euros", "price", "weather", "population", "president", "capital", "tomorrow", "today", "christmas", "distance to", "mass of", "gravitational constant", "speed of sound", "electron"], "This fact was not found. Try, for example, population of France. Nothing here is live, so there is no weather and there are no prices"),
 ];
 /// A thing asked for as if it were a unit: how many bananas in a bunch.
 fn unknown_unit(of: &[&str]) -> Option<String> {

@@ -61,7 +61,10 @@ fn show(st: &Style, k: &Kernel, r: &Reply, with_steps: bool) {
     if r.value.as_ref().is_some_and(|v| !v.is_sym("Null")) {
         r.printed.iter().for_each(|p| println!("{p}"));
     }
-    println!("{}  {}", st.paint("2", "read as"), r.question);
+    // Where a reader of the page understood it, a note says how.
+    if !r.question.is_sym("Null") {
+        println!("{}  {}", st.paint("2", "read as"), r.question);
+    }
     let beside = related(k, r);
     let drawn = picture(k, r).filter(|_| r.result.is_none() && r.words.is_none());
     match (&r.words, &r.result) {
@@ -87,7 +90,7 @@ fn show(st: &Style, k: &Kernel, r: &Reply, with_steps: bool) {
         println!("valid when  {}", conditions(&r.conditions));
     }
     r.notes.iter().for_each(|n| println!("note  {n}"));
-    r.record.iter().flat_map(|r| r.sources()).for_each(|s| println!("source  {s}"));
+    r.sources().iter().for_each(|s| println!("source  {s}"));
     let lines = if with_steps { working(r) } else { vec![] };
     if !lines.is_empty() {
         println!("\nsteps");

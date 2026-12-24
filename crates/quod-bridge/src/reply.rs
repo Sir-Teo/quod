@@ -34,10 +34,16 @@ pub struct Reply {
     pub printed: Vec<String>,
     /// What the kernel said, unless the question was answered without it.
     pub record: Option<Record>,
+    /// Where the figures come from, if a reader and not the kernel took them there.
+    pub sources: Vec<String>,
 }
 impl Reply {
-    fn new(title: &str, question: &Expr, grade: Grade) -> Reply {
-        Reply { title: title.into(), question: question.clone(), words: None, result: None, value: None, decimal: None, grade, reason: String::new(), conditions: vec![], notes: vec![], printed: vec![], record: None }
+    pub fn new(title: &str, question: &Expr, grade: Grade) -> Reply {
+        Reply { title: title.into(), question: question.clone(), words: None, result: None, value: None, decimal: None, grade, reason: String::new(), conditions: vec![], notes: vec![], printed: vec![], record: None, sources: vec![] }
+    }
+    /// Every source once, as a line of text.
+    pub fn sources(&self) -> Vec<String> {
+        self.record.iter().flat_map(|r| r.sources()).map(|s| s.to_string()).chain(self.sources.iter().cloned()).collect()
     }
     pub fn shown(&self) -> String {
         self.words.clone().or(self.result.as_ref().map(|r| r.to_string())).unwrap_or_default()
@@ -90,6 +96,10 @@ fn program(k: &Kernel, src: &str) -> Option<Result<Expr, String>> {
         _ if valued(src) => quod_expr::parse(src).ok().map(Ok),
         _ => None,
     }
+}
+/// Is this a formula, or a sentence that this reader knows? Whether there is an answer is another matter.
+pub fn reads(src: &str) -> bool {
+    language(src).is_some() || interpret(src).is_ok()
 }
 pub fn reply(k: &mut Kernel, src: &str) -> Result<Reply, String> {
     let request = match language(src).map(Ok).or_else(|| program(k, src)) {
@@ -400,9 +410,12 @@ fn equation(k: &mut Kernel, h: &str, e: &Expr) -> Result<Reply, String> {
     let x = main_var(e).ok_or("This has no unknown to solve for")?;
     expression(k, &Expr::call(if h == "Equal" { "Solve" } else { "Reduce" }, vec![e.clone(), x]))
 }
-/// `x - 1 != 0` as `x != 1`, and `x^2 - 1 != 0` as `x != 1` and `x != -1`, where all roots are fractions.
+/// `-1 < x < 1` as its two halves, `x - 1 != 0` as `x != 1`, and `x^2 - 1 != 0` as `x != 1` and `x != -1`, where all roots are fractions.
 fn solved(c: &Expr) -> Vec<Expr> {
     let same = || vec![c.clone()];
+    if let (Some(h @ (sym::LESS | sym::LESS_EQUAL | sym::GREATER | sym::GREATER_EQUAL)), [a, x, b]) = (c.head_sym(), c.args()) {
+        return [Expr::fn2(h, a.clone(), x.clone()), Expr::fn2(h, x.clone(), b.clone())].iter().flat_map(solved).collect();
+    }
     let ([a, b], [x], Some(h)) = (c.args(), &c.variables()[..], c.head_sym()) else { return same() };
     if a == x && b.is_number() || !matches!(h, sym::LESS | sym::LESS_EQUAL | sym::GREATER | sym::GREATER_EQUAL | sym::UNEQUAL) {
         return same();
@@ -454,7 +467,13 @@ pub fn grouped(all: &[Expr]) -> Vec<Expr> {
             _ => false,
         }
     };
-    let needed = |k: usize| known[k].as_ref().is_none_or(|q| !known.iter().enumerate().any(|(j, p)| j != k && p.as_ref().is_some_and(|p| implies(p, q) && !(implies(q, p) && j > k))));
+    // `Abs[x] < 1` beside `x > -1` and `x < 1`: a bound on each side, none wider and none that lets the end in.
+    let sized = |(m, h, b): &(Expr, Sym, Rat)| {
+        let Some([x]) = m.args_of("Abs").filter(|_| below(*h)) else { return false };
+        let has = |q: (Expr, Sym, Rat)| known.iter().flatten().any(|p| implies(p, &q));
+        has((x.clone(), *h, b.clone())) && has((x.clone(), if *h == sym::LESS { sym::GREATER } else { sym::GREATER_EQUAL }, -b.clone()))
+    };
+    let needed = |k: usize| known[k].as_ref().is_none_or(|q| !sized(q) && !known.iter().enumerate().any(|(j, p)| j != k && p.as_ref().is_some_and(|p| implies(p, q) && !(implies(q, p) && j > k))));
     let keep: Vec<usize> = (0..all.len()).filter(|k| needed(*k) && !all[..*k].contains(&all[*k])).collect();
     let (mut out, mut done) = (vec![], vec![]);
     for &k in &keep {
