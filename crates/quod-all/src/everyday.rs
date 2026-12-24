@@ -115,9 +115,8 @@ pub fn judge(p: &Page, want: &str) -> (How, String) {
     let right = want != "refuse" && want.split(" || ").any(|a| a.split(" & ").all(|w| part(w.trim())));
     (if right { How::Right } else { How::Wrong }, if text.is_empty() { "a picture".into() } else { text })
 }
-/// Every question of the file with what became of it, in the order of the file.
-pub fn ask() -> Vec<Told> {
-    let s = crate::shared();
+/// Section, question and the truth behind it.
+pub fn questions() -> Vec<(&'static str, &'static str, &'static str)> {
     let mut all = vec![];
     let mut area = "";
     for l in QUESTIONS.lines() {
@@ -127,6 +126,12 @@ pub fn ask() -> Vec<Told> {
             all.push((area, q, w));
         }
     }
+    all
+}
+/// Every question of the file with what became of it, in the order of the file.
+pub fn ask() -> Vec<Told> {
+    let s = crate::shared();
+    let all = questions();
     let (next, out) = (AtomicUsize::new(0), Mutex::new(vec![]));
     let work = || {
         let mut brain = s.kernel();
