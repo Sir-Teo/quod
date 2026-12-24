@@ -1,7 +1,7 @@
 //! What a reader hands over, and the small tools they all use.
 use crate::page::*;
 use quod_engine::arith::{canon, i, s};
-use quod_engine::{numeric, simplify as sp, units};
+use quod_engine::{numeric, simplify as sp};
 use quod_expr::Expr;
 
 /// What the cards that take longer are about.
@@ -26,6 +26,10 @@ pub struct Found {
     pub code: Option<String>,
 }
 pub type Reply = Option<Result<Found, String>>;
+pub fn capital(t: &str) -> String {
+    let mut c = t.chars();
+    c.next().map_or(String::new(), |f| f.to_uppercase().collect::<String>() + c.as_str())
+}
 
 impl Found {
     pub fn new(area: &'static str, read_as: impl Into<String>) -> Found {
@@ -186,61 +190,7 @@ pub fn is_negative(e: &Expr) -> bool {
     numeric::sign_real(e) == Some(-1)
 }
 
-// ---------- measures ----------
-/// A number with an optional unit of length: 5, sqrt(2), 5 cm, 5 feet 7 inches.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Length {
-    pub v: Expr,
-    pub unit: String,
-}
-pub fn length(t: &str) -> Option<Length> {
-    let t = t.trim().trim_end_matches('.');
-    if let Some(v) = crate::words::constant(t) {
-        return Some(Length { v: canon(&undecimal(&v)), unit: String::new() });
-    }
-    let k = t.rfind(|c: char| c.is_ascii_digit() || c == ')')? + 1;
-    let v = crate::words::constant(&t[..k])?;
-    let u = t[k..].trim();
-    let c = units::convert(&quod_num::Rat::one(), u, "m")?.ok()?;
-    Some(Length { v: canon(&undecimal(&v)), unit: c.from })
-}
-/// Bring lengths to one unit, that of the first one that has any.
-pub fn together(ls: &[Length]) -> Option<(Vec<Expr>, String)> {
-    let Some(unit) = ls.iter().map(|l| l.unit.clone()).find(|u| !u.is_empty()) else { return Some((ls.iter().map(|l| l.v.clone()).collect(), String::new())) };
-    let v = ls.iter().map(|l| {
-        if l.unit == unit {
-            return Some(l.v.clone());
-        }
-        // A bare number beside 5 cm: nobody can say what it measures
-        if l.unit.is_empty() {
-            return None;
-        }
-        let c = units::convert(&quod_num::Rat::one(), &l.unit, &unit)?.ok()?;
-        Some(canon(&quod_engine::arith::mul(&l.v, &Expr::rat(c.value))))
-    });
-    Some((v.collect::<Option<_>>()?, unit))
-}
-/// cm² for an area, cm³ for a volume
-pub fn unit_power(u: &str, n: u32) -> String {
-    match (u, n) {
-        ("", _) => String::new(),
-        (u, 2) => format!("{u}²"),
-        (u, 3) => format!("{u}³"),
-        (u, _) => u.into(),
-    }
-}
-/// An angle as an exact number of radians: 30 degrees, pi/6, 0.5 radians. A bare number is degrees.
-pub fn angle(t: &str) -> Option<Expr> {
-    let t = t.trim().replace('°', " degrees");
-    for (w, deg) in [("degrees", true), ("degree", true), ("deg", true), ("radians", false), ("rad", false)] {
-        if let Some(n) = t.strip_suffix(w) {
-            let v = undecimal(&crate::words::constant(n)?);
-            return Some(if deg { from_degrees(&v) } else { canon(&v) });
-        }
-    }
-    let v = undecimal(&crate::words::constant(&t)?);
-    Some(if v.contains(&pi()) { canon(&v) } else { from_degrees(&v) })
-}
+// ---------- angles ----------
 pub fn from_degrees(v: &Expr) -> Expr {
     canon(&Expr::call("Times", vec![v.clone(), pi(), Expr::frac(1, 180)]))
 }

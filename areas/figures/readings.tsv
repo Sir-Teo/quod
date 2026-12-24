@@ -1,31 +1,136 @@
 area of a circle with radius 5	SolveFor["Circle", "s", {"r" -> 5}]	As a decimal ; Picture
-perimeter of a semicircle with radius 2	SolveFor["Semicircle", "u", {"r" -> 2}]	As a decimal
-area of a sector with radius 6 and angle 60 degrees	SolveFor["Sector", "s", {"r" -> 6, "t" -> Quantity[60, "degrees"]}]	As a decimal
-arc length of radius 10 and angle 90 degrees	SolveFor["Sector", "b", {"r" -> 10, "t" -> Quantity[90, "degrees"]}]	As a decimal
-area of a ring with outer radius 5 and inner radius 3	SolveFor["Annulus", "s", {"a" -> 5, "b" -> 3}]	As a decimal
-area of an ellipse with semi-axes 3 cm and 2 cm	SolveFor["Ellipse", "s", {"a" -> Quantity[3, "cm"], "b" -> Quantity[2, "cm"]}]	As a decimal
+perimeter of a semicircle with radius 2	SolveFor["Semicircle", "u", {"r" -> 2}]	As a decimal ; Picture
+area of a quarter circle with radius 4	SolveFor["QuarterCircle", "s", {"r" -> 4}]	As a decimal ; Picture
+perimeter of a quarter circle with radius 2	SolveFor["QuarterCircle", "u", {"r" -> 2}]	As a decimal ; Picture
+area of a sector with radius 6 and angle 60 degrees	SolveFor["Sector", "s", {"r" -> 6, "t" -> Quantity[60, "degrees"]}]	As a decimal ; Picture
+arc length of radius 10 and angle 90 degrees	SolveFor["Sector", "b", {"r" -> 10, "t" -> Quantity[90, "degrees"]}]	As a decimal ; Picture
+arc length of a circle with radius 3 and angle 60 degrees	ArcOfCircle[3, Quantity[60, "degrees"]]	As a decimal
+area of a ring with outer radius 5 and inner radius 3	SolveFor["Annulus", "s", {"a" -> 5, "b" -> 3}]	As a decimal ; Picture
+area of an ellipse with semi-axes 3 cm and 2 cm	SolveFor["Ellipse", "s", {"a" -> Quantity[3, "cm"], "b" -> Quantity[2, "cm"]}]	As a decimal ; Picture
+radius of an arc with width 100 cm and height 20 cm	SolveFor["CircularSegment", "r", {"h" -> Quantity[20, "cm"], "c" -> Quantity[100, "cm"]}]	Picture
+area of a circular segment with radius 2 and angle 90 degrees	SolveFor["CircularSegment", "s", {"r" -> 2, "t" -> Quantity[90, "degrees"]}]	As a decimal ; Picture
+chord of a circular segment with radius 5 and height 2	SolveFor["CircularSegment", "c", {"r" -> 5, "h" -> 2}]	Picture
+how much fence do I need for a garden 12 m by 8 m	Fence[Quantity[12, "m"], Quantity[8, "m"]]	Picture
 diagonal of a square with side 4	SolveFor["Square", "d", {"a" -> 4}]	As a decimal ; Picture
 side of a square with area 49	SolveFor["Square", "a", {"s" -> 49}]	Picture
 area of a rectangle 5 by 8	SolveFor["Rectangle", "s", {"a" -> 5, "b" -> 8}]	Picture
 perimeter of a rectangle with length 3 m and width 50 cm	SolveFor["Rectangle", "u", {"a" -> Quantity[3, "m"], "b" -> Quantity[50, "cm"]}]	Picture
-area of an equilateral triangle with side 4	SolveFor["EquilateralTriangle", "s", {"a" -> 4}]	As a decimal
-hypotenuse of a right triangle with legs 5 and 12	SolveFor["RightTriangle", "c", {"a" -> 5, "b" -> 12}]	
+area of an equilateral triangle with side 4	SolveFor["EquilateralTriangle", "s", {"a" -> 4}]	As a decimal ; Picture
+hypotenuse of a right triangle with legs 5 and 12	SolveFor["RightTriangle", "c", {"a" -> 5, "b" -> 12}]	Picture
+opposite side of a right triangle with hypotenuse 10 and angle 30 degrees	SolveFor["RightTriangle", "a", {"c" -> 10, "alpha" -> Quantity[30, "degrees"]}]	Picture
+area of an isosceles triangle with base 6 and legs 5	SolveFor["IsoscelesTriangle", "s", {"a" -> 5, "c" -> 6}]	Picture
+height of an isosceles triangle with legs 13 cm and base 10 cm	SolveFor["IsoscelesTriangle", "h", {"a" -> Quantity[13, "cm"], "c" -> Quantity[10, "cm"]}]	Picture
+base angle of an isosceles triangle with apex angle 40 degrees and leg 3	SolveFor["IsoscelesTriangle", "beta", {"a" -> 3, "gamma" -> Quantity[40, "degrees"]}]	Picture
+area of a triangle with base 6 and height 4	SolveFor["BaseAndHeight", "s", {"b" -> 6, "h" -> 4}]	
+height of a triangle with area 24 cm^2 and base 8 cm	SolveFor["BaseAndHeight", "h", {"b" -> Quantity[8, "cm"], "s" -> Quantity[24, "cm^2"]}]	
 area of a parallelogram with base 6 and height 3	SolveFor["Parallelogram", "s", {"a" -> 6, "h" -> 3}]	
-area of a trapezoid with bases 3 and 5 and height 4	SolveFor["Trapezoid", "s", {"a" -> 3, "b" -> 5, "h" -> 4}]	
-area of a rhombus with diagonals 6 and 8	SolveFor["Rhombus", "s", {"p" -> 6, "q" -> 8}]	
-area of a kite with diagonals 6 and 8	SolveFor["Kite", "s", {"p" -> 6, "q" -> 8}]	
-volume of a cube with side 5	SolveFor["Cube", "v", {"a" -> 5}]	
-volume of a box 2 by 3 by 4	SolveFor["Cuboid", "v", {"a" -> 2, "b" -> 3, "c" -> 4}]	
-surface area of a box 2 by 3 by 4	SolveFor["Cuboid", "s", {"a" -> 2, "b" -> 3, "c" -> 4}]	
-volume of a sphere with r = 3	SolveFor["Sphere", "v", {"r" -> 3}]	As a decimal
-volume of a hemisphere with radius 3	SolveFor["Hemisphere", "v", {"r" -> 3}]	As a decimal
-volume of a cylinder with radius 2 and height 5	SolveFor["Cylinder", "v", {"r" -> 2, "h" -> 5}]	As a decimal
-volume of a cone with radius 3 cm and height 4 cm	SolveFor["Cone", "v", {"r" -> Quantity[3, "cm"], "h" -> Quantity[4, "cm"]}]	As a decimal
-volume of a frustum with radii 3 and 1 and height 2	SolveFor["Frustum", "v", {"a" -> 3, "b" -> 1, "h" -> 2}]	As a decimal
-surface area of a square pyramid with base side 6 and height 4	SolveFor["SquarePyramid", "s", {"a" -> 6, "h" -> 4}]	
+area of a parallelogram with sides 8 and 5 and an angle of 150 degrees	ParallelogramArea[8, 5, Quantity[150, "degrees"]]	
+area of a trapezoid with bases 3 and 5 and height 4	SolveFor["Trapezoid", "s", {"a" -> 3, "b" -> 5, "h" -> 4}]	Picture
+area of a rhombus with diagonals 6 and 8	SolveFor["Rhombus", "s", {"p" -> 6, "q" -> 8}]	Picture
+height of a rhombus with side 5 and area 20	SolveFor["Rhombus", "h", {"a" -> 5, "s" -> 20}]	
+area of a kite with diagonals 6 and 8	SolveFor["Kite", "s", {"p" -> 6, "q" -> 8}]	Picture
+perimeter of a regular polygon with 7 sides of length 3	SolveFor["RegularPolygon", "u", {"a" -> 3, "n" -> 7}]	Picture
+area of a regular polygon with 6 sides of length 2	SolveFor["RegularPolygon", "s", {"a" -> 2, "n" -> 6}]	As a decimal ; Picture
+area of a regular pentagon with side 2	SolveFor["Pentagon", "s", {"a" -> 2}]	Picture
+area of a regular hexagon with side 2	SolveFor["Hexagon", "s", {"a" -> 2}]	As a decimal ; Picture
+area of a regular heptagon with side 2	SolveFor["Heptagon", "s", {"a" -> 2}]	As a decimal ; Picture
+area of a regular octagon with side 1	SolveFor["Octagon", "s", {"a" -> 1}]	As a decimal ; Picture
+area of a regular nonagon with side 2	SolveFor["Nonagon", "s", {"a" -> 2}]	As a decimal ; Picture
+area of a regular decagon with side 2	SolveFor["Decagon", "s", {"a" -> 2}]	As a decimal ; Picture
+area of a regular dodecagon with side 1	SolveFor["Dodecagon", "s", {"a" -> 1}]	As a decimal ; Picture
+volume of a cube with side 5	SolveFor["Cube", "v", {"a" -> 5}]	Picture
+volume of a box 2 by 3 by 4	SolveFor["Cuboid", "v", {"a" -> 2, "b" -> 3, "c" -> 4}]	Picture
+surface area of a box 2 by 3 by 4	SolveFor["Cuboid", "s", {"a" -> 2, "b" -> 3, "c" -> 4}]	Picture
+volume of a sphere with r = 3	SolveFor["Sphere", "v", {"r" -> 3}]	As a decimal ; Picture
+volume of a hemisphere with radius 3	SolveFor["Hemisphere", "v", {"r" -> 3}]	As a decimal ; Picture
+volume of a cylinder with radius 2 and height 5	SolveFor["Cylinder", "v", {"r" -> 2, "h" -> 5}]	As a decimal ; Picture
+volume of a cone with radius 3 cm and height 4 cm	SolveFor["Cone", "v", {"r" -> Quantity[3, "cm"], "h" -> Quantity[4, "cm"]}]	As a decimal ; Picture
+volume of a frustum with radii 3 and 1 and height 2	SolveFor["Frustum", "v", {"a" -> 3, "b" -> 1, "h" -> 2}]	As a decimal ; Picture
+surface area of a square pyramid with base side 6 and height 4	SolveFor["SquarePyramid", "s", {"a" -> 6, "h" -> 4}]	Picture
 volume of a pyramid with base area 12 and height 5	SolveFor["Pyramid", "v", {"g" -> 12, "h" -> 5}]	
+volume of a pyramid with base 6 by 6 and height 5	SolveFor["RectangularPyramid", "v", {"a" -> 6, "b" -> 6, "h" -> 5}]	
+volume of a rectangular pyramid with length 6, width 5 and height 4	SolveFor["RectangularPyramid", "v", {"a" -> 6, "b" -> 5, "h" -> 4}]	
 volume of a prism with base area 6 cm^2 and height 5 cm	SolveFor["Prism", "v", {"g" -> Quantity[6, "cm^2"], "h" -> Quantity[5, "cm"]}]	
-volume of a regular tetrahedron with edge 6	SolveFor["Tetrahedron", "v", {"a" -> 6}]	As a decimal
-volume of a regular octahedron with edge 3	SolveFor["Octahedron", "v", {"a" -> 3}]	As a decimal
-volume of a torus with major radius 5 and minor radius 2	SolveFor["Torus", "v", {"a" -> 5, "b" -> 2}]	As a decimal
-perimeter of a triangle with sides 3 cm, 4 cm and 5 cm	SolveFor["TriangleParts", "u", {"a" -> Quantity[3, "cm"], "b" -> Quantity[4, "cm"], "c" -> Quantity[5, "cm"]}]	Picture
+volume of a regular tetrahedron with edge 6	SolveFor["Tetrahedron", "v", {"a" -> 6}]	As a decimal ; Picture
+volume of a regular octahedron with edge 3	SolveFor["Octahedron", "v", {"a" -> 3}]	As a decimal ; Picture
+volume of a torus with major radius 5 and minor radius 2	SolveFor["Torus", "v", {"a" -> 5, "b" -> 2}]	As a decimal ; Picture
+volume of a dodecahedron with edge 2	SolveFor["Dodecahedron", "v", {"a" -> 2}]	As a decimal ; Picture
+surface area of an icosahedron with edge 2	SolveFor["Icosahedron", "s", {"a" -> 2}]	As a decimal ; Picture
+volume of a spherical cap with radius 5 and height 2	SolveFor["SphericalCap", "v", {"r" -> 5, "h" -> 2}]	As a decimal ; Picture
+volume of an ellipsoid with semi-axes 1, 2 and 3	SolveFor["Ellipsoid", "v", {"a" -> 1, "b" -> 2, "c" -> 3}]	As a decimal ; Picture
+volume of a capsule with radius 3 and length 5	SolveFor["Capsule", "v", {"r" -> 3, "l" -> 5}]	As a decimal ; Picture
+volume of a tube with outer radius 5, inner radius 3 and length 10	SolveFor["Tube", "v", {"a" -> 5, "b" -> 3, "l" -> 10}]	As a decimal ; Picture
+inner diameter of a pipe with outer diameter 110 mm and wall thickness 5 mm	SolveFor["Tube", "q", {"p" -> Quantity[110, "mm"], "w" -> Quantity[5, "mm"]}]	
+volume of a triangular prism with base 3, height 4 and length 10	SolveFor["TriangularPrism", "v", {"g" -> 3, "h" -> 4, "l" -> 10}]	Picture
+area of a room 4 m by 5 m	SolveFor["Room", "s", {"a" -> Quantity[4, "m"], "b" -> Quantity[5, "m"]}]	
+wall area of a room 5 m by 4 m by 2.5 m	SolveFor["Room", "w", {"a" -> Quantity[5, "m"], "b" -> Quantity[4, "m"], "c" -> Quantity[5/2, "m"]}]	Picture
+width of a 55 inch tv in cm	ConvertTo[SolveFor["Screen", "a", {"d" -> Quantity[55, "inch"]}], "cm"]	As a decimal
+triangle with sides 1, 1 and 1	SolveTriangle[TriangleFrom[{"a" -> 1, "b" -> 1, "c" -> 1}]]	Kind ; Picture
+triangle with sides 1, 2 and 4	SolveTriangle[TriangleFrom[{"a" -> 1, "b" -> 2, "c" -> 4}]]	
+triangle a = 1 b = 7 A = 30	SolveTriangle[TriangleFrom[{"a" -> 1, "b" -> 7, "alpha" -> Quantity[30, "deg"]}]]	
+triangle with angles 30, 60 and 90	SolveTriangle[TriangleFrom[{"alpha" -> Quantity[30, "deg"], "beta" -> Quantity[60, "deg"], "gamma" -> Quantity[90, "deg"]}]]	
+triangle with side 5 and angles 100 and 90	SolveTriangle[TriangleFrom[{"c" -> 5, "alpha" -> Quantity[100, "deg"], "beta" -> Quantity[90, "deg"]}]]	
+area of a triangle with sides 13, 14 and 15	TriangleMeasure[TriangleFrom[{"a" -> 13, "b" -> 14, "c" -> 15}], "area"]	Kind ; Picture
+perimeter of a triangle with sides 3 cm, 4 cm and 5 cm	TriangleMeasure[TriangleFrom[{"a" -> Quantity[3, "cm"], "b" -> Quantity[4, "cm"], "c" -> Quantity[5, "cm"]}], "perimeter"]	Kind ; Picture
+inradius of a triangle with sides 13, 14 and 15	TriangleMeasure[TriangleFrom[{"a" -> 13, "b" -> 14, "c" -> 15}], "inradius"]	Kind ; Picture
+circumradius of a triangle with sides 13, 14 and 15	TriangleMeasure[TriangleFrom[{"a" -> 13, "b" -> 14, "c" -> 15}], "circumradius"]	Kind ; Picture
+type of a triangle with sides 3, 4 and 5	TriangleMeasure[TriangleFrom[{"a" -> 3, "b" -> 4, "c" -> 5}], "kind"]	Kind ; Picture
+third side of a triangle with sides 5 and 8 and an angle of 60 degrees between them	TriangleMeasure[TriangleFrom[{"a" -> 5, "b" -> 8, "gamma" -> Quantity[60, "degrees"]}], "sides"]	Kind ; Picture
+area of a triangle with sides 4 and 6 and angle 30 degrees	TriangleMeasure[TriangleFrom[{"a" -> 4, "b" -> 6, "gamma" -> Quantity[30, "degrees"]}], "area"]	Kind ; Picture
+medians of a triangle with sides 3, 4 and 5	TriangleMeasure[TriangleFrom[{"a" -> 3, "b" -> 4, "c" -> 5}], "medians"]	Kind ; Picture
+sides of a triangle with a = 1, b = sqrt(3) and A = 30	TriangleMeasure[TriangleFrom[{"a" -> 1, "b" -> Sqrt[3], "alpha" -> Quantity[30, "deg"]}], "sides"]	Kind ; Picture
+sides of a triangle with sides 3, 4 and 5	TriangleMeasure[TriangleFrom[{"a" -> 3, "b" -> 4, "c" -> 5}], "sides"]	
+third angle of a triangle with angles 50 and 60	ThirdAngle[Quantity[50, "deg"], Quantity[60, "deg"]]	
+hypotenuse of 3 and 4	Hypotenuse[3, 4]	Picture
+pythagoras 5 m and 12 m	Hypotenuse[Quantity[5, "m"], Quantity[12, "m"]]	Picture
+ladder 5m long is 3m from the wall how high does it reach	LadderHeight[Quantity[5, "m"], Quantity[3, "m"]]	Picture
+is 3, 4, 5 a right triangle	RightTriangleQ[3, 4, 5]	Picture
+is 4, 5, 6 a right triangle	RightTriangleQ[4, 5, 6]	Picture
+can 3, 4 and 8 form a triangle	TriangleQ[3, 4, 8]	
+can 3, 4 and 6 form a triangle	TriangleQ[3, 4, 6]	Picture
+what kind of triangle has sides 5, 5 and 8	TriangleKind[5, 5, 8]	
+draw a cone	DrawFigure["cone"]	
+draw a triangle	DrawFigure["triangle"]	
+interior angle of a regular pentagon	InteriorAngle[5]	
+exterior angle of a regular octagon	ExteriorAngle[8]	
+sum of the interior angles of a hexagon	AngleSum[6]	
+how many degrees are in a triangle	AngleSum[3]	
+how many diagonals does a hexagon have	DiagonalCount[6]	
+how many sides does an octagon have	SideCount[8]	
+how many sides does a dodecagon have	SideCount[12]	
+name of a polygon with 9 sides	PolygonName[9]	
+what is a 12-sided polygon called	PolygonName[12]	
+how many faces does a cube have	SolidFaces["cube"]	
+how many faces does a cylinder have	SolidFaces["cylinder"]	
+how many edges does a triangular prism have	SolidEdges["triangular prism"]	
+how many vertices does a cube have	SolidCorners["cube"]	
+how many sides does a regular polygon with interior angle 150 degrees have	SidesFromAngle[Quantity[150, "degrees"]]	
+how many sides does a polygon have if its angles add up to 1080 degrees	SidesFromAngleSum[Quantity[1080, "degrees"]]	
+how many degrees are in a circle	NamedAngle["circle"]	
+how many degrees is a right angle	NamedAngle["right angle"]	
+diagonal of a rectangle formula	MeasureFormula[MeasureOf["rectangle", "diagonal"]]	
+volume of a cone formula	MeasureFormula[MeasureOf["cone", "volume"]]	
+how do you find the area of a triangle	MeasureFormula[MeasureOf["triangle", "area"]]	
+area of a trapezoid	AreaFormula["trapezoid"]	
+formula for the area of a circle	AreaFormula["circle"]	
+area of a circle	AreaFormula["circle"]	
+volume of a sphere	VolumeFormula["sphere"]	
+circumference of a circle	PerimeterFormula["circle"]	
+pythagorean theorem	TheoremFormula["Pythagoras"]	
+law of cosines	TheoremFormula["Cosines"]	
+sine rule	TheoremFormula["Sines"]	
+heron's formula	TheoremFormula["Heron"]	
+area of the polygon with corners (0, 0), (4, 0), (4, 3)	PolygonArea[{{0, 0}, {4, 0}, {4, 3}}]	Perimeter ; Picture
+area of a triangle with vertices (1,2), (4,6) and (7,2)	PolygonArea[{{1, 2}, {4, 6}, {7, 2}}]	Perimeter ; Picture
+perimeter of the triangle with vertices (0, 0), (4, 0), (4, 3)	PolygonPerimeter[{{0, 0}, {4, 0}, {4, 3}}]	Area ; Picture
+centers of the triangle (0, 0), (4, 0), (0, 3)	TriangleCenters[{{0, 0}, {4, 0}, {0, 3}}]	Picture
+circle through (0, 0), (4, 0) and (0, 3)	CircleThrough[{0, 0}, {4, 0}, {0, 3}]	
+equation of the circle with center (1, 2) and radius 3	CircleEquation[{1, 2}, 3]	Picture
+is (1, 2) inside the circle with center (0, 0) and radius 3	InsideCircleQ[{1, 2}, {0, 0}, 3]	
+rotate (1, 0) by 90 degrees about (0, 0)	RotatePoints[{{1, 0}}, Quantity[90, "degrees"], {0, 0}]	
+reflect (3, 2), (1, 5) in the x axis	ReflectPoints[{{3, 2}, {1, 5}}, {0, 1, 0}]	
+reflect (3, 2) in the line y = x	ReflectPoints[{{3, 2}}, {-1, 1, 0}]	
+reflect (3, 2) in the origin	ReflectPoints[{{3, 2}}, "origin"]	
+scale (1, 2), (3, 4) by 2 from (1, 1)	ScalePoints[{{1, 2}, {3, 4}}, 2, {1, 1}]	
+dilate (1, 2) by a factor of 3	ScalePoints[{{1, 2}}, 3, {0, 0}]	
+translate (1, 2), (3, 4) by (5, 6)	TranslatePoints[{{1, 2}, {3, 4}}, {5, 6}]	

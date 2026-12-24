@@ -451,9 +451,9 @@ fn conics(t: &str) -> Option<Result<Found, String>> {
                 if v.is_empty() {
                     return Some(Err(format!("This curve is a {}, which has no {name} here", k.kind)));
                 }
-                f.answer(&crate::shapes::capital(name), v, Grade::EXACT, "Read off after completing the squares")
+                f.answer(&capital(name), v, Grade::EXACT, "Read off after completing the squares")
             }
-            None => f.answer("Conic section", vec![crate::shapes::capital(k.kind).into()], Grade::EXACT, "Decided by the signs after completing the squares"),
+            None => f.answer("Conic section", vec![capital(k.kind).into()], Grade::EXACT, "Decided by the signs after completing the squares"),
         };
         let mut rows = vec![Row::new("Kind", k.kind, Grade::EXACT)];
         if let Some(e) = &k.form {

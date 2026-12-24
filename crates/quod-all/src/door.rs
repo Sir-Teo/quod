@@ -137,8 +137,23 @@ fn asked(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Asked,
     let units = quod_area::unit::arguments(text, &is_area, &|_| false);
     // A text in quotes is one word of the question, however long it is
     let around = text.split_once('"').and_then(|(a, r)| Some([a, r.rsplit_once('"')?.1])).map_or(text.to_string(), |p| p.concat());
-    let mine = if named || around.contains('\n') || around.len() > 1500 || text.len() > 200_000 { None } else { Some(page::ask(&s.reader, &mut dated(s.kernel(), cx), units.as_deref().unwrap_or(text))).filter(|p| !p.answers.is_empty()) };
-    let Some(p) = mine else { return (quod_ask::open(whole, cx, brain), By::Before) };
+    let long = around.contains('\n') || around.len() > 1500 || text.len() > 200_000;
+    let ask = |t: &str| page::ask(&s.reader, &mut dated(s.kernel(), cx), t);
+    let mine = if named || long { None } else { Some(ask(units.as_deref().unwrap_or(text))).filter(|p| !p.answers.is_empty()) };
+    let Some(p) = mine else {
+        let old = quod_ask::open(whole, cx, brain);
+        // Nobody knows it as it stands. Perhaps a word in it is misspelt, which the page says
+        let fixed = if old.page.problem.is_none() || named || long || text.len() > 400 { None } else { quod_ask::respell(text) };
+        let again = fixed.map(|(t, words)| (ask(&t), words)).filter(|(p, _)| p.answers.iter().any(|a| a.reading.lang != quod_host::read::CODE && a.line.record.value().is_ok_and(|v| *v != a.reading.expr)));
+        return match again {
+            Some((p, words)) => {
+                let mut page = Page { query: text.trim().into(), ..show(s, &p) };
+                page.reading.corrected = words;
+                (Asked::done(page), By::Areas)
+            }
+            None => (nearby(s, text, old), By::Before),
+        };
+    };
     let leads = p.answers.first().map_or(["", ""], |a| [owner(s, &a.reading), a.reading.form.map_or("", |k| s.reader.table.forms[k].name)]);
     // Nobody else knows numbers with an error: "2.30 +- 0.05" was a sum there
     let errors = p.answers.iter().any(|a| a.reading.expr.any(&mut |t| t.head_name() == Some("Around")));
@@ -158,6 +173,16 @@ fn asked(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Asked,
     // "y = Indeterminate" says less than a reason why there is no tangent
     let nothing = old.page.answer.as_ref().is_some_and(|a| a.lines.iter().any(|l| l.text.contains("Indeterminate")));
     if old.page.problem.is_none() && !nothing || vague(&says(&mine)) && !general(&says(&old.page)) { (old, By::Before) } else { (Asked::done(mine), By::Areas) }
+}
+/// Questions that the areas answer, first among those shown with a refusal, if they share two words with the text.
+fn nearby(s: &System, text: &str, mut old: Asked) -> Asked {
+    let words = |t: &str| t.to_lowercase().split(|c: char| !c.is_alphabetic()).filter(|w| w.len() > 3 && *w != "with").map(String::from).collect::<std::collections::HashSet<_>>();
+    if let Some(p) = &mut old.page.problem {
+        let own = words(text);
+        let near = s.reader.declined(text).1.into_iter().filter(|q| words(q).intersection(&own).count() > 1).map(|q| Link::new(q, q));
+        p.nearest = near.chain(std::mem::take(&mut p.nearest)).fold(vec![], |mut v: Vec<Link>, l| { if v.len() < 3 && !v.iter().any(|o| o.query == l.query) { v.push(l) } v });
+    }
+    old
 }
 /// How the text would be read, for showing it while somebody types.
 pub fn reading(s: &System, text: &str, cx: &Context, brain: &dyn Brain, units: u64) -> Option<Reading> {
@@ -284,7 +309,7 @@ fn beside(s: &System, v: &Expr) -> Piece {
     let short = |e: &Expr| s.reader.table.say(&rounded(e, 5));
     match about.value() {
         // Only a number has a decimal; x^2 + 3 with a point behind the 3 says nothing new, and neither does {0., 0.5, 1.}
-        _ if !v.variables().is_empty() || v.is_list() && v.args().iter().all(|e| e.as_rat().is_some()) => exact.into(),
+        _ if v.head_name() == Some("Equal") || !v.variables().is_empty() || v.is_list() && v.args().iter().all(|e| e.as_rat().is_some()) => exact.into(),
         Ok(a) if !a.any(&mut |t| t.as_real().is_some()) || v.any(&mut |t| t.as_real().is_some()) => short(v).into(),
         Ok(a) if exact.chars().count() > 24 => format!("≈ {}", short(a)).into(),
         Ok(a) if v.any(&mut |t| t.is_sym("Pi") || matches!(t.head_name(), Some("Power" | "Sqrt"))) => format!("{exact} ≈ {}", short(a)).into(),
@@ -347,6 +372,9 @@ fn show(s: &System, p: &page::Page) -> Page {
         None => {
             let decimal = a.cards.iter().find(|c| c.title == "As a decimal").and_then(|c| c.record.value().ok()).map(|d| t.say(&rounded(d, 9)));
             let lines = if v.is_list() && !v.is_empty() && v.len() <= 200 && !v.args().iter().any(Expr::is_list) && v.args().iter().any(|x| x.args_of("Entity").is_some()) { v.args().iter().map(|x| piece(s, x)).collect() } else { vec![piece(s, v)] };
+            // "is 3, 4, 5 a right triangle" is a question to be answered with yes or no
+            let yes = (a.reading.lang != quod_host::read::CODE && t.kinds[a.reading.gives].name == "Truth").then_some(v).and_then(|v| if v.is_sym("True") { Some("Yes") } else if v.is_sym("False") { Some("No") } else { None });
+            let lines = yes.map_or(lines, |w| vec![w.into()]);
             // Everything that follows from a formula, one line each
             let rules = v.is_list() && !v.is_empty() && v.args().iter().all(|x| x.args_of("Rule").is_some_and(|r| r[0].as_str().is_some()));
             let lines = if rules { v.args().iter().map(|x| Piece::from(format!("{} = {}", x.args()[0].as_str().unwrap_or(""), beside(s, &x.args()[1]).text).replacen("= ≈", "≈", 1))).collect() } else { lines };

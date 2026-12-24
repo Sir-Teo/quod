@@ -442,7 +442,9 @@ impl Table {
                 (Some([v, u]), _) => {
                     let long = v.as_rat().filter(|r| v.as_int().is_none() && decimal(r).is_none());
                     let number = v.as_int().and_then(|n| power(&n.to_string())).or(long.map(|r| format!("about {}", short(r.to_f64())))).unwrap_or_else(|| self.say(v));
-                    format!("{number} {}", u.as_str().unwrap_or(""))
+                    // 70°, and with its unit in letters behind a formula
+                    let degrees = matches!(u.as_str(), Some("deg" | "°")) && (v.as_rat().is_some() || v.as_real().is_some());
+                    if degrees { format!("{number}°") } else { format!("{number} {}", u.as_str().unwrap_or("")) }
                 }
                 (_, Some([_, n])) => n.as_str().unwrap_or("").into(),
                 _ if e.is_list() && e.len() < 40 => format!("{{{}}}", self.members(e).join(", ")),

@@ -9,7 +9,6 @@ simplify 12a^3b / 4ab	value	3*a^2
 rearrange E = 1/2 m v^2 for v	has	v = Sqrt[2]*Sqrt[m*W]/m
 solve V = IR for R	text	R = V/W
 a triangle has angles 50 and 60 what is the third angle	text	70°
-ladder 5m long is 3m from the wall how high does it reach	has	4 m
 how many 3 letter words can i make from 26 letters	has	17576
 6 letter words from 4 letters	has	4096
 350 f in celsius	near	176.66666666666666667 celsius

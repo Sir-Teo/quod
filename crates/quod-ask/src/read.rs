@@ -15,7 +15,7 @@ use crate::cards::{self, Task};
 use crate::found::*;
 use crate::page::*;
 use crate::words::{self, respell, tidy};
-use crate::{calc, claims, everyday, family, fields, graph, laws, lines, matrix, methods, numbers, school, sets, shapes, suggest, sums, topics, wording, Brain, Context};
+use crate::{calc, claims, everyday, family, fields, graph, laws, lines, matrix, methods, numbers, school, sets, suggest, sums, topics, wording, Brain, Context};
 use quod_engine::{natural, numeric};
 use quod_expr::Expr;
 use std::collections::VecDeque;
@@ -193,7 +193,6 @@ fn all(t: &str, cx: &Context, brain: &mut dyn Brain) -> Result<Found, Option<Str
                 .or_else(|| take(numbers::read(t, brain)))
                 .or_else(|| take(sets::read(t)))
                 .or_else(|| take(lines::read(t)))
-                .or_else(|| take(shapes::read(t)))
                 .or_else(|| take(matrix::read(t, brain)))
                 .or_else(|| take(laws::read(t)))
                 .or_else(|| take(sums::read(t, brain)))

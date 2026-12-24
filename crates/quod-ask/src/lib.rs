@@ -35,7 +35,6 @@ mod page;
 mod read;
 mod school;
 mod sets;
-mod shapes;
 mod study;
 mod suggest;
 mod sums;
@@ -48,6 +47,7 @@ pub use brain::Brain;
 pub use graph::card as graph;
 pub use page::*;
 pub use suggest::EXAMPLES;
+pub use words::respell;
 
 use cards::Task;
 use std::collections::VecDeque;

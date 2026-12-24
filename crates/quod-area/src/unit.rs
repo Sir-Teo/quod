@@ -140,6 +140,8 @@ fn factors(t: &str) -> Option<Vec<(String, i32)>> {
         let (n, p) = w.trim().split_once('^').map_or(Some((w.trim(), WHOLE)), |(n, p)| Some((n.trim(), twelfths(p)?)))?;
         // MPa √m
         let (n, p) = n.strip_prefix('√').map_or((n, p), |n| (n.trim_start_matches('(').trim_end_matches(')').trim(), p / 2));
+        // square feet, cubic metres
+        let (n, p) = [("square ", 2), ("sq ", 2), ("cubic ", 3)].iter().find_map(|(w, k)| Some((n.strip_prefix(w)?, k * p))).unwrap_or((n, p));
         if n != "1" {
             v.push((n.to_string(), s * p));
         }
