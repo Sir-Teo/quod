@@ -18,7 +18,8 @@ enum Item {
     Place(&'static str),
     Time(Time),
     Now,
-    Every(&'static str),
+    /// And whether it says how often: "yearly" and not "years".
+    Every(&'static str, bool),
     Word(String),
 }
 use Item::*;
@@ -171,7 +172,7 @@ fn items(t: &str) -> Option<Vec<Item>> {
         } else if matches!(at(0), "today" | "now" | "nowadays" | "currently" | "todays" | "present" | "current") {
             (Now, 1)
         } else if let Some(e) = EVERY.iter().find(|e| e.1.split('|').any(|x| x == at(0))) {
-            (Every(e.0), 1)
+            (Every(e.0, at(0).ends_with("ly")), 1)
         } else if let Some((c, n)) = coin(k) {
             (Coin(c), n)
         } else {
@@ -215,11 +216,11 @@ fn call(t: &str) -> Option<Expr> {
     if let Some(e) = crate::pay::read_offer(t) { return Some(e) }
     let v = items(t)?;
     if v.iter().any(|i| matches!(i, Percent)) { return None }
-    if v.iter().any(|i| matches!(i, Every(_))) && !v.iter().any(|i| matches!(i, Good(_) | Place(_) | Time(_))) {
+    if v.iter().any(|i| matches!(i, Every(..))) && !v.iter().any(|i| matches!(i, Good(_) | Place(_) | Time(_))) {
         return crate::pay::question(&v.iter().map(piece).collect::<Vec<_>>());
     }
-    let years = v.iter().any(|i| matches!(i, Every("year" | "month")));
-    if v.iter().any(|i| matches!(i, Every("hour" | "day" | "week"))) { return None }
+    let years = v.iter().any(|i| matches!(i, Every("year" | "month", _)));
+    if v.iter().any(|i| matches!(i, Every("hour" | "day" | "week", _))) { return None }
     let chart = says(&v, "chart graph plot history trend curve diagram") || says(&v, "over") && (years || says(&v, "time"));
     let times: Vec<Time> = v.iter().filter_map(|i| if let Time(t) = i { Some(*t) } else { None }).collect();
     let now = v.iter().any(|i| matches!(i, Now));
@@ -277,12 +278,12 @@ fn call(t: &str) -> Option<Expr> {
 /// What the sums with pay see of a question.
 pub enum Piece<'a> {
     Sum(&'a Rat, Option<&'static Coin>),
-    Every(&'static str),
+    Every(&'static str, bool),
     Word(&'a str),
     Other,
 }
 fn piece(i: &Item) -> Piece<'_> {
-    match i { Sum(x, c) => Piece::Sum(x, Some(c)), Number(x) => Piece::Sum(x, None), Every(e) => Piece::Every(e), Word(w) => Piece::Word(w), _ => Piece::Other }
+    match i { Sum(x, c) => Piece::Sum(x, Some(c)), Number(x) => Piece::Sum(x, None), Every(e, often) => Piece::Every(e, *often), Word(w) => Piece::Word(w), _ => Piece::Other }
 }
 pub fn linked(w: &str) -> bool {
     LINKS.split(' ').any(|x| x == w)

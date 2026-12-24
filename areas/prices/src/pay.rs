@@ -42,20 +42,22 @@ pub fn question(v: &[Piece]) -> Option<Expr> {
     while k < v.len() {
         match (&v[k], v.get(k + 1), v.get(k + 2)) {
             // "37.5 hours a week", "40 hour week"
-            (Piece::Sum(h, None), Some(Piece::Every("hour")), next) if !sums.is_empty() || matches!(next, Some(Piece::Every("week"))) => {
+            (Piece::Sum(h, None), Some(Piece::Every("hour", _)), next) if !sums.is_empty() || matches!(next, Some(Piece::Every("week", _))) => {
                 let n = if matches!(next, Some(Piece::Word("a" | "per" | "each"))) { 3 } else { 2 };
-                matches!(v.get(k + n), Some(Piece::Every("week"))).then_some(())?;
+                matches!(v.get(k + n), Some(Piece::Every("week", _))).then_some(())?;
                 hours = Some((*h).clone());
                 k += n + 1;
                 continue;
             }
             (Piece::Sum(x, c), ..) => sums.push((k, (*x).clone(), *c)),
-            (Piece::Every(e), ..) => every.push((k, *e)),
+            (Piece::Every(e, _), ..) => every.push((k, *e)),
             _ => {}
         }
         k += 1;
     }
     let ((at, x, c), more) = sums.split_first().map(|(a, b)| (a.clone(), b))?;
+    // 200 days are a time, and no money: how many weeks in 200 days
+    if c.is_none() && matches!(v.get(at + 1), Some(Piece::Every(_, false))) { return None }
     let large = x > int(2000) && c.is_none_or(|c| matches!(c.code, "USD" | "EUR" | "GBP"));
     let amount = match c { Some(c) => crate::ask::sum_of(x, c), None => Expr::rat(x) };
     price(&amount)?;

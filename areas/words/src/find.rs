@@ -102,6 +102,8 @@ pub fn read_search(t: &str) -> Option<Expr> {
         v.retain(|r| r.args_of("Rule").is_some_and(|r| r[0].as_str() != Some("only")));
         v.push(rule("only", Expr::str(only)));
     }
+    // "6 letter words from 4 letters" asks how many there can be
+    if v.iter().filter(|r| r.args_of("Rule").is_some_and(|r| r[0].as_str() == Some("length"))).count() > 1 { return None }
     let gaps = v.iter().any(|r| r.args_of("Rule").is_some_and(|r| r[0].as_str() == Some("pattern")));
     Some(Expr::list(v)).filter(|e| (words || gaps) && is_search(e))
 }
