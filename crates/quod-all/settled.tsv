@@ -6,3 +6,9 @@ longest	lists	strings	what has commas in it is a list; a text stands in quotes
 words	strings	lists	how many words are in war and peace asks about a text, and not about a list of two things
 backwards	strings	lists	how do you spell hello backwards asks for the word turned round
 formula	figures	mechanics	a figure or a solid is named, and its formulas are there
+contain	lists	strings	what has commas in it is a list; a text stands in quotes
+remove	lists	strings	what has commas in it is a list; a text stands in quotes
+replace	lists	strings	what has commas in it is a list; a text stands in quotes
+digits	numerals	lists	the digits of a number turned round make a number
+reverse	lists	numerals	what has commas in it is a list
+split	lists	strings	what has commas in it is a list; a text stands in quotes

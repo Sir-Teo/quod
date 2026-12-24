@@ -645,6 +645,19 @@ fn angles_in_degrees(cx: &mut Cx, from: &Expr, to: &Expr) -> R<bool> {
     }
     cx.refuse(No::Input, "Are the angles in degrees or in radians? Write the ends as 10° and 50°, or with pi")
 }
+/// An equation for an angle in degrees as one for x in radians: sin(x + 30) = 1/2 becomes Sin[x + Pi/6] == 1/2.
+fn from_degrees(cx: &mut Cx, e: &Expr, x: &Expr) -> R<Expr> {
+    if e.is_atom() {
+        return Ok(if e == x { put("180 xx/Pi", &[("xx", x)]) } else { e.clone() });
+    }
+    let wave = matches!(e.head_name(), Some("Sin" | "Cos" | "Tan" | "Sec" | "Csc" | "Cot"));
+    if wave && e.contains(x) && e.contains(&Expr::sym("Pi")) {
+        return cx.refuse(No::Input, "The ends are in degrees, and there is a pi beside the angle. Write both in degrees, or both in radians");
+    }
+    let a = e.args().iter().map(|a| from_degrees(cx, a, x)).collect::<R<Vec<_>>>()?;
+    let a = if wave { vec![ask(cx, "Expand[Pi aa/180]", &[("aa", &a[0])])?] } else { a };
+    Ok(e.with_args(a))
+}
 /// All angles between two ends.
 pub fn angles(cx: &mut Cx, a: &[Expr]) -> R {
     let of = |e: &Expr| e.args_of("Quantity").map_or(e.clone(), |q| q[0].clone());
@@ -658,12 +671,13 @@ pub fn angles(cx: &mut Cx, a: &[Expr]) -> R {
     } else {
         cx.note("The angles are in radians. Both ends are included");
     }
+    let e = if degrees { from_degrees(cx, &a[0], &x)? } else { a[0].clone() };
     if cx.explains() {
-        let all = roots(cx, &a[0], &x)?;
-        cx.step("AllAngles", a[0].clone(), Expr::list(all.into_iter().map(|r| Expr::call("Equal", vec![x.clone(), r])).collect()));
+        let all = roots(cx, &e, &x)?;
+        cx.step("AllAngles", e.clone(), Expr::list(all.into_iter().map(|r| Expr::call("Equal", vec![x.clone(), r])).collect()));
     }
     let mut v = vec![];
-    for r in within(cx, &a[0], &x, &l, &h)? {
+    for r in within(cx, &e, &x, &l, &h)? {
         let d = ask(cx, "rr/ss", &[("rr", &r), ("ss", &scale)])?;
         v.push(if degrees { quod_area::unit::quantity(in_degrees(cx, &r)?, "deg") } else { d });
     }
@@ -855,8 +869,12 @@ pub fn angle_view(cx: &mut Cx, a: &[Expr]) -> R {
     let of = |e: &Expr| e.args_of("Quantity").map_or(e.clone(), |q| q[0].clone());
     let x = letter(&a[0], &a[3]);
     let degrees = angles_in_degrees(cx, &a[1], &a[2])?;
-    let turn = |e: &Expr| if degrees { at(e, &x, &put("Pi xx/180", &[("xx", &x)])) } else { e.clone() };
-    let two = Expr::list(a[0].args().iter().map(turn).collect());
+    // The picture has degrees on its axis, so only what stands inside a sine is turned into radians
+    fn turned(e: &Expr, x: &Expr) -> Expr {
+        let wave = e.contains(x) && matches!(e.head_name(), Some("Sin" | "Cos" | "Tan" | "Sec" | "Csc" | "Cot"));
+        if wave { e.with_args(vec![put("Pi aa/180", &[("aa", &e.args()[0])])]) } else if e.is_atom() { e.clone() } else { e.with_args(e.args().iter().map(|a| turned(a, x)).collect()) }
+    }
+    let two = Expr::list(a[0].args().iter().map(|e| if degrees { turned(e, &x) } else { e.clone() }).collect());
     Ok(Out::Done(Expr::call("Hold", vec![Expr::call("Plot", vec![two, Expr::list(vec![x, of(&a[1]), of(&a[2])])])])))
 }
 pub fn table(cx: &mut Cx, a: &[Expr]) -> R {

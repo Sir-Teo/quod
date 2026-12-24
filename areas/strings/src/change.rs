@@ -1,5 +1,5 @@
 //! A text written in another way: reversed, in capitals, without accents, letter by letter.
-use crate::count::{letter, str, text, words};
+use crate::count::{letter, str, text, vowel, whole, words};
 use crate::signs::{plain, signs};
 use quod_area::{say, Cx, No, Out, R};
 use quod_expr::Expr;
@@ -124,6 +124,105 @@ pub fn sorted(cx: &mut Cx, a: &[Expr]) -> R {
     cx.note(say!("{n} different letters", n = once.len() as i64));
     text(v.concat())
 }
+/// Each letter once, small, in the order of the text.
+fn once(t: &str) -> Vec<String> {
+    let mut v: Vec<String> = vec![];
+    signs(t).into_iter().filter(|s| letter(s)).map(str::to_lowercase).for_each(|s| if !v.contains(&s) { v.push(s) });
+    v
+}
+pub fn different(cx: &mut Cx, a: &[Expr]) -> R {
+    let mut v = once(str(&a[0]));
+    if v.is_empty() {
+        return cx.refuse(No::Input, "There are no letters in this text");
+    }
+    v.sort_by_key(|s| (plain(s).0, s.clone()));
+    let low = str(&a[0]).to_lowercase();
+    let single: Vec<&str> = v.iter().map(String::as_str).filter(|s| signs(&low).iter().filter(|t| *t == s).count() == 1).collect();
+    cx.note(match single.len() {
+        0 => "None of them occurs just once".into(),
+        n if n == v.len() => "Each of them occurs just once".into(),
+        _ => say!("Just once: {s}", s = single.join(", ")),
+    });
+    text(v.join(", "))
+}
+pub fn different_count(cx: &mut Cx, a: &[Expr]) -> R {
+    let v = once(str(&a[0]));
+    if !v.is_empty() { cx.note(say!("They are {v}. Capitals and small letters count as the same", v = v.join(", "))) }
+    whole(v.len())
+}
+/// Each character only where it stands first.
+pub fn no_repeats(cx: &mut Cx, a: &[Expr]) -> R {
+    let mut seen: Vec<String> = vec![];
+    let v: Vec<&str> = signs(str(&a[0])).into_iter().filter(|s| { let new = !letter(s) || !seen.contains(&s.to_lowercase()); if new { seen.push(s.to_lowercase()) } new }).collect();
+    cx.note("The first of each letter stays");
+    text(v.concat())
+}
+/// The first letters of the words. Small words count only where all words are small.
+pub fn initials(cx: &mut Cx, a: &[Expr]) -> R {
+    let v = words(str(&a[0]));
+    if v.len() < 2 {
+        return cx.refuse(No::Input, "Several words are needed");
+    }
+    let named = v.iter().filter(|w| w.starts_with(char::is_uppercase)).count() > 1;
+    let head = |w: &&str| signs(w).first().map_or(String::new(), |s| s.to_uppercase());
+    let short = v.iter().filter(|w| !(named && LITTLE.contains(*w))).map(head).collect::<String>();
+    let all = v.iter().map(head).collect::<String>();
+    if short != all { cx.note(say!("Small words such as and and of are left out, as is usual. With them it is {all}", all)) }
+    text(short)
+}
+pub fn without_class(cx: &mut Cx, a: &[Expr]) -> R {
+    let class = crate::read::class(str(&a[1])).and_then(|c| c.as_str().map(String::from)).unwrap_or_default();
+    let of = |s: &str| {
+        let c = s.chars().next().unwrap_or(' ');
+        match class.as_str() { "spaces" => c.is_whitespace(), "vowels" => letter(s) && vowel(s), "consonants" => letter(s) && !vowel(s), "digits" => c.is_numeric(), "letters" => letter(s), _ => !c.is_alphanumeric() && !c.is_whitespace() }
+    };
+    let v = signs(str(&a[0]));
+    let gone = v.iter().filter(|s| of(s)).count();
+    if matches!(class.as_str(), "vowels" | "consonants") && v.iter().any(|s| matches!(*s, "y" | "Y")) { cx.note("The letter y is taken as a consonant") }
+    cx.note(say!("{n} taken out", n = gone as i64));
+    text(v.into_iter().filter(|s| !of(s)).collect::<String>())
+}
+/// One text put in the place of another, everywhere, and nothing for taking it out.
+pub fn replace(cx: &mut Cx, a: &[Expr]) -> R {
+    let (t, old, new) = (str(&a[0]), str(&a[1]), a.get(2).map_or("", str));
+    let n = t.matches(old).count();
+    if old.is_empty() || n == 0 {
+        let other = t.to_lowercase().contains(&old.to_lowercase());
+        return cx.refuse(No::Undefined, if other { say!("{old} does not stand in this text, only with another size of letters", old) } else { say!("{old} does not stand in this text", old) });
+    }
+    cx.note(say!("Changed at {n} places", n = n as i64));
+    if t.to_lowercase().matches(&old.to_lowercase()).count() > n { cx.note("Capitals and small letters are different here, and some with another size stay") }
+    text(t.replace(old, new))
+}
+/// Where one text stands in another, whatever the size of the letters.
+fn at(a: &[Expr]) -> Option<usize> {
+    let (t, p) = (str(&a[0]).to_lowercase(), str(&a[1]).to_lowercase());
+    let (t, p) = (signs(&t), signs(&p));
+    t.windows(p.len().max(1)).position(|w| w == p)
+}
+pub fn contains(cx: &mut Cx, a: &[Expr]) -> R {
+    let k = at(a);
+    if let Some(k) = k {
+        cx.note(say!("From character {n} on", n = k as i64 + 1));
+        if !str(&a[0]).contains(str(&a[1])) { cx.note("Capitals and small letters count as the same") }
+    }
+    Ok(Out::Done(Expr::sym(if k.is_some() { "True" } else { "False" })))
+}
+/// "does milk contain lactose" is no question about letters. So this one never says no, and says what its yes means.
+pub fn letters_inside(cx: &mut Cx, a: &[Expr]) -> R {
+    if at(a).is_none() {
+        return cx.refuse(No::Undefined, say!("The letters {p} do not stand in the word {t}. What a thing is made of is another question, which is not answered here", p = str(&a[1]).to_string(), t = str(&a[0]).to_string()));
+    }
+    cx.note("This is about the letters of the word, and not about what the thing is made of");
+    contains(cx, a)
+}
+pub fn starts(_: &mut Cx, a: &[Expr]) -> R {
+    Ok(Out::Done(Expr::sym(if at(a) == Some(0) { "True" } else { "False" })))
+}
+pub fn ends(_: &mut Cx, a: &[Expr]) -> R {
+    let (t, p) = (str(&a[0]).to_lowercase(), str(&a[1]).to_lowercase());
+    Ok(Out::Done(Expr::sym(if signs(&t).ends_with(&signs(&p)) { "True" } else { "False" })))
+}
 /// Lines that are not longer than `width`, broken at spaces. A longer word gets a line of its own.
 pub fn wrap(cx: &mut Cx, a: &[Expr]) -> R {
     let Some(width) = a[1].as_i64().filter(|w| (1..10_000).contains(w)) else { return cx.refuse(No::Input, "The width is a number of characters from 1 on") };
@@ -219,6 +318,20 @@ pub fn at_place(cx: &mut Cx, a: &[Expr]) -> R {
         Some(l) => text(l.clone()),
         None => cx.refuse(No::Undefined, say!("The alphabet has {n} letters", n = v.len() as i64)),
     }
+}
+fn neighbour(cx: &Cx, e: &Expr, by: i8) -> R {
+    match (str(e).to_lowercase().as_bytes(), by) {
+        (b"z", 1) => cx.refuse(No::Undefined, "z is the last letter of the alphabet"),
+        (b"a", -1) => cx.refuse(No::Undefined, "a is the first letter of the alphabet"),
+        ([b], _) if b.is_ascii_lowercase() => text((b.wrapping_add_signed(by) as char).to_string()),
+        _ => cx.refuse(No::Input, "Only the letters a to z are meant here"),
+    }
+}
+pub fn after(cx: &mut Cx, a: &[Expr]) -> R {
+    neighbour(cx, &a[0], 1)
+}
+pub fn before(cx: &mut Cx, a: &[Expr]) -> R {
+    neighbour(cx, &a[0], -1)
 }
 /// Alfa, Bravo, Charlie: as pilots and radio operators spell.
 const RADIO: [&str; 26] = ["Alfa", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf", "Hotel", "India", "Juliett", "Kilo", "Lima", "Mike", "November", "Oscar", "Papa", "Quebec", "Romeo", "Sierra", "Tango", "Uniform", "Victor", "Whiskey", "X-ray", "Yankee", "Zulu"];

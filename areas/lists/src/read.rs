@@ -321,9 +321,11 @@ fn made(name: &str, x: Expr) -> Expr {
     let long = || Expr::call("StringLength", vec![v()]);
     match name {
         "Multiple" => f(Expr::call("Divisible", vec![v(), x])),
-        "StartsWith" => f(Expr::call("StringStartsQ", vec![v(), x])),
-        "EndsWith" => f(Expr::call("StringEndsQ", vec![v(), x])),
-        "Has" => f(Expr::call("StringContainsQ", vec![v(), x])),
+        // The size of the letters matters to nobody who asks for the names with A
+        "StartsWith" | "EndsWith" | "Has" => {
+            let small = |e: Expr| e.as_str().map(str::to_lowercase).map_or_else(|| Expr::call("ToLowerCase", vec![e.clone()]), Expr::str);
+            f(Expr::call(match name { "StartsWith" => "StringStartsQ", "EndsWith" => "StringEndsQ", _ => "StringContainsQ" }, vec![small(v()), small(x)]))
+        }
         "Longer" => f(Expr::call("Greater", vec![long(), x])),
         "Shorter" => f(Expr::call("Less", vec![long(), x])),
         _ => Expr::call(name, vec![x]),
@@ -384,7 +386,7 @@ pub fn test_said(e: &Expr) -> String {
 const KEYS: &[(&str, &str)] = &[
     ("length", "StringLength"), ("number of letters", "StringLength"), ("word length", "StringLength"),
     ("last name", "Function[t, Last[StringSplit[t]]]"), ("surname", "Function[t, Last[StringSplit[t]]]"),
-    ("first letter", "Function[t, StringTake[t, 1]]"), ("last letter", "Function[t, StringTake[t, -1]]"),
+    ("first letter", "Function[t, ToLowerCase[StringTake[t, 1]]]"), ("last letter", "Function[t, ToLowerCase[StringTake[t, -1]]]"),
     ("absolute value", "Abs"), ("size without sign", "Abs"), ("last digit", "Function[n, Mod[n, 10]]"), ("digit sum", "Function[n, Total[IntegerDigits[n]]]"), ("sum of digits", "Function[n, Total[IntegerDigits[n]]]"),
 ];
 pub fn key(t: &str) -> Option<Expr> {

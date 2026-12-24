@@ -15,3 +15,6 @@ LineThrough	the older reader shows slope, intercepts and distance with the line
 Slope	as LineThrough
 Midpoint	as LineThrough
 SumBetween	the answer of the older reader is proved
+ShareInRatio	the older reader rounds money to its smallest coin and shows it with its sign
+PriceOfThing	the older reader shows the money with its sign and what is saved
+AfterChanges	as PriceOfThing

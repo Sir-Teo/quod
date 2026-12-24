@@ -16,9 +16,9 @@ fn formula(t: &str) -> Option<Expr> {
     let odd = |t: &Expr| t.as_sym().is_some_and(|s| s.name().chars().count() > 1 && !s.name().starts_with(char::is_uppercase)) || t.as_str().is_some() || t.is_list();
     (!e.any(&mut |t| odd(t))).then_some(e)
 }
-/// 3, 2/3, pi/4 or sqrt 2
+/// 3, 2/3, pi/4 or sqrt 2, also with the comma of the sentence behind it
 pub fn number(t: &str) -> Option<Expr> {
-    formula(t).filter(|e| e.variables().is_empty() && plain(e))
+    formula(t.trim_end_matches(',')).filter(|e| e.variables().is_empty() && plain(e))
 }
 /// Numbers, letters and functions of them, and no statement, text or thing.
 fn plain(e: &Expr) -> bool {
@@ -136,7 +136,7 @@ pub fn sequence(t: &str) -> Option<Expr> {
     formula(t).filter(is_sequence)
 }
 pub fn is_sequence(e: &Expr) -> bool {
-    if e.is_list() { e.len() > 2 && e.args().iter().all(|e| e.as_rat().is_some() || e.variables().is_empty() && plain(e)) } else { plain(e) && matches!(&e.variables()[..], [x] if x.is_sym("n")) }
+    if e.is_list() { e.len() > 1 && e.args().iter().all(|e| e.as_rat().is_some() || e.variables().is_empty() && plain(e)) } else { plain(e) && matches!(&e.variables()[..], [x] if x.is_sym("n")) }
 }
 /// The term of a sum without its range: a formula in n, k or r and nothing else.
 pub fn is_term(e: &Expr) -> bool {
@@ -164,10 +164,18 @@ pub fn extent(t: &str) -> Option<Expr> {
 pub fn is_extent(e: &Expr) -> bool {
     e.is_int(0) || is_count(e) || e.as_sym().is_some() && !e.variables().is_empty() || e.args_of("Power").is_some_and(|a| a[0].as_sym().is_some() && !a[0].variables().is_empty() && is_count(&a[1]))
 }
+/// Where a sum ends: a whole number or a letter, also written n = 20
+pub fn sum_end(t: &str) -> Option<Expr> {
+    formula(t.split_once('=').filter(|(x, _)| x.trim().len() == 1).map_or(t, |(_, v)| v)).filter(is_sum_end)
+}
+pub fn is_sum_end(e: &Expr) -> bool {
+    e.is_sym("Infinity") || plain(e)
+}
 /// The end of a range of angles: 360, 360°, 360 degrees or 2pi. Which of them it is, the function decides.
 pub fn angle(t: &str) -> Option<Expr> {
-    let cut = ["°", " degrees", " degree", " deg"].iter().find_map(|w| t.trim().strip_suffix(w));
-    match cut { Some(n) => number(n).map(|n| unit::quantity(n, "deg")), None => number(t.trim()) }
+    let t = t.trim().trim_end_matches(',');
+    let cut = ["°", " degrees", " degree", " deg"].iter().find_map(|w| t.strip_suffix(w));
+    match cut { Some(n) => number(n).map(|n| unit::quantity(n, "deg")), None => number(t) }
 }
 pub fn is_angle(e: &Expr) -> bool {
     e.args_of("Quantity").map_or(e, |a| &a[0]).variables().is_empty() && (e.args_of("Quantity").is_some_and(|a| a.len() == 2 && a[1].as_str() == Some("deg") && plain(&a[0])) || plain(e))
@@ -286,12 +294,12 @@ pub fn sum_wave(t: &str) -> Option<Expr> {
 pub fn is_sum_wave(e: &Expr) -> bool {
     plain(e) && e.any(&mut |t| t.head_name().is_some_and(|h| TRIG.contains(&h)) && matches!(t.args()[0].head_name(), Some("Plus" | "Times")) && !t.variables().is_empty())
 }
-/// 3 + 4i, with no letter but i
+/// 3 + 4i, with no letter but i. -1 is one as well, and has an argument.
 pub fn complex(t: &str) -> Option<Expr> {
     formula(cut(t, &["the", "complex", "number", "z", "="])).filter(is_complex)
 }
 pub fn is_complex(e: &Expr) -> bool {
-    e.variables().is_empty() && plain(e) && e.any(&mut |t| t.is_sym("I"))
+    e.variables().is_empty() && plain(e)
 }
 /// A formula with the part of the axis that is looked at: x^2 for -1 < x < 3, x^2 from -1 to 3.
 pub fn limited(t: &str) -> Option<Expr> {

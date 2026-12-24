@@ -46,6 +46,24 @@ fn parts(cx: &mut Cx, e: &Expr) -> R<([Option<Expr>; 3], [Option<Expr>; 3])> {
 }
 pub fn sine_rule(cx: &mut Cx, a: &[Expr]) -> R {
     let (s, w) = parts(cx, &a[0])?;
+    // Two angles and the side between them: the third angle is the one opposite to it
+    if let ([p, q], Some(k)) = (&w.iter().flatten().collect::<Vec<_>>()[..], (0..3).find(|k| s[*k].is_some() && w[*k].is_none())) {
+        let with = [("pp", *p), ("qq", *q)];
+        let rest = ask(cx, "180 - pp - qq", &with)?;
+        if !yes(cx, "rr > 0", &[("rr", &rest)]) {
+            return cx.refuse(No::Undefined, "These two angles are together 180 degrees or more, so there is no such triangle");
+        }
+        cx.step("ThirdAngle", put("180 - pp - qq", &with), rest.clone());
+        cx.note("The angles are in degrees, and each side lies opposite to the angle with the same letter");
+        let mut out = vec![(ANGLES[k], degree(rest.clone()))];
+        for j in (0..3).filter(|j| *j != k) {
+            let with = [("pp", s[k].as_ref().unwrap_or(&rest)), ("uu", &rest), ("vv", w[j].as_ref().unwrap_or(&rest))];
+            let r = ask(cx, "Factor[pp Sin[vv Pi/180]/Sin[uu Pi/180]]", &with)?;
+            cx.step("SineRuleSide", put("pp Sin[vv Degree]/Sin[uu Degree]", &with), r.clone());
+            out.push((SIDES[j], r));
+        }
+        return Ok(Out::Eval(rules(out)));
+    }
     let Some(k) = (0..3).find(|k| s[*k].is_some() && w[*k].is_some()) else { return cx.refuse(No::Input, "The sine rule needs a side and the angle opposite to it, such as a and A. With two sides and the angle between them take the cosine rule") };
     let (p, u) = (s[k].clone().unwrap_or(Expr::from(1)), w[k].clone().unwrap_or(Expr::from(1)));
     let j = (0..3).find(|j| *j != k && (s[*j].is_some() || w[*j].is_some())).unwrap_or((k + 1) % 3);

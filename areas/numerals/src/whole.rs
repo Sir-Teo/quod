@@ -302,3 +302,14 @@ pub fn coins(cx: &mut Cx, a: &[Expr]) -> R {
     let name = |e: &Expr| e.as_rat().and_then(|r| crate::round::plain(&r)).unwrap_or(e.to_string());
     rows((0..v.len()).filter_map(|k| Some((name(&a[1].at(k)?), v.at(k)?))).filter(|r| !r.1.is_int(0)).collect())
 }
+/// The largest number of this kind has 39 digits, so a longer one is settled without a power.
+pub fn armstrong(cx: &mut Cx, a: &[Expr]) -> R {
+    let t = a[0].to_string();
+    if t.len() > 60 || t.starts_with('-') {
+        return truth(false);
+    }
+    let power = |c: char| Int::from(c.to_digit(10).unwrap_or(0) as i64).pow(t.len() as u64);
+    let sum = t.chars().map(power).fold(Int::from(0), |a, b| &a + &b);
+    cx.note(say!("{sum} = {s}", sum = t.chars().map(|c| format!("{c}^{}", t.len())).collect::<Vec<_>>().join(" + "), s = Expr::int(sum.clone())));
+    truth(sum.to_string() == t)
+}

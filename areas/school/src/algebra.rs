@@ -290,6 +290,9 @@ pub fn binomial(cx: &mut Cx, a: &[Expr]) -> R {
         return no(cx);
     }
     let step = ask(cx, "Exponent[qq, xx]", &[("qq", &q), ("xx", &x)])?.as_i64().unwrap_or(1);
+    if a[1].is_int(0) && !(r.is_int() && !r.is_neg()) {
+        cx.note("Only the first four terms are given, as no number of terms was named");
+    }
     let whole = if r.is_int() && !r.is_neg() { r.num().to_i64().filter(|n| *n < 200) } else { None };
     if r.is_int() && !r.is_neg() && whole.is_none() {
         return cx.refuse(No::Input, "This would have more than 200 terms. Ask for the first few of them");

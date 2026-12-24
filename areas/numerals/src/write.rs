@@ -126,6 +126,16 @@ pub fn binary_sum(cx: &mut Cx, a: &[Expr]) -> R {
     cx.note(say!("In decimal it is {n}", n = Expr::rat(sum.clone())));
     match rat_in(&sum, 2) { Some(t) => text(t), None => Ok(Out::Same) }
 }
+/// `1111 base 2` can be fifteen, or a thousand one hundred and eleven written in base 2.
+pub fn either_base(cx: &mut Cx, a: &[Expr]) -> R {
+    let (t, b) = (a[0].as_str().unwrap_or(""), small(&a[1]));
+    let mut v = vec![];
+    let mut add = |what: String, e: Expr| v.push(Expr::call("Rule", vec![Expr::str(what), e]));
+    if let Some(r) = read::from_base(t, b) { add(format!("{t} as digits in base {b}"), Expr::rat(r)) }
+    if let Some(s) = read::from_base(t, 10).and_then(|r| rat_in(&r, b)) { add(format!("{t} written in base {b}"), Expr::str(s)) }
+    if v.is_empty() { number_from(cx, &a[0], b)?; }
+    Ok(Out::Done(Expr::list(v)))
+}
 pub fn unprefixed(cx: &mut Cx, a: &[Expr]) -> R {
     match read::figure(a[0].as_str().unwrap_or("")) { Some(e) => Ok(Out::Done(e)), None => cx.refuse(No::Input, "A number with its base in front begins with 0x, 0b or 0o") }
 }
@@ -278,6 +288,25 @@ pub fn roman(cx: &mut Cx, a: &[Expr]) -> R {
         _ => cx.refuse(No::Undefined, "Roman numerals are for whole numbers from 1 on, and here up to 3999999"),
     }
 }
+/// Up to 500 lines; a table from 1 to 3999 is nothing to look at.
+pub fn roman_table(cx: &mut Cx, a: &[Expr]) -> R {
+    match (a[0].as_i64(), a[1].as_i64()) {
+        (Some(x @ 1..=3999), Some(y @ 1..=3999)) if x <= y && y - x < 500 => Ok(Out::Done(Expr::list((x..=y).map(|n| Expr::call("Rule", vec![Expr::from(n), Expr::str(to_roman(n))])).collect()))),
+        _ => cx.refuse(No::Input, "This table goes from 1 to 3999, upwards, with at most 500 numbers at once"),
+    }
+}
+/// What stands behind the numeral: `XIV = 14`
+pub fn roman_value(e: &Expr) -> String {
+    let t = inside(e);
+    parts(&t.to_uppercase()).map_or(t.clone(), |v| format!("{t} = {}", v.iter().map(|p| p.1).sum::<i64>()))
+}
+/// What somebody meant who did not know the rules: a smaller sign in front of a larger one is taken away. None where two
+/// of them stand in front.
+fn meant(t: &str) -> Option<i64> {
+    let v: Vec<i64> = t.chars().map(|c| ROMAN.iter().find(|r| r.1.starts_with(c) && r.1.len() == 1).map(|r| r.0)).collect::<Option<_>>()?;
+    let less = |k: usize| v.get(k + 1).is_some_and(|n| v[k] < *n);
+    (0..v.len()).all(|k| !less(k) || k == 0 || v[k - 1] > v[k]).then(|| (0..v.len()).map(|k| if less(k) { -v[k] } else { v[k] }).sum())
+}
 pub fn is_roman(t: &str) -> bool {
     parts(t).map(|v| v.iter().map(|p| p.1).sum::<i64>()).is_some_and(|n| (1..4000).contains(&n) && to_roman(n) == t)
 }
@@ -290,6 +319,43 @@ pub fn roman_date(cx: &mut Cx, a: &[Expr]) -> R {
         return cx.refuse(No::Input, "Roman numerals are used for a day and not a time with minutes");
     }
     match t.split(['-', '/', '.']).map(|p| p.parse().ok().filter(|n| (1..4000).contains(n)).map(to_roman)).collect::<Option<Vec<_>>>() { Some(v) => text(v.join(".")), None => cx.refuse(No::Undefined, "Each part of the date has to lie between 1 and 3999") }
+}
+pub fn reversed(cx: &mut Cx, a: &[Expr]) -> R {
+    let t = a[0].to_string();
+    let (sign, d) = t.strip_prefix('-').map_or(("", t.as_str()), |d| ("-", d));
+    cx.spend(d.len() as u64)?;
+    let back: String = d.chars().rev().collect();
+    if back.starts_with('0') && d != "0" { cx.note(say!("Written backwards it is {back}. Zeros in front do not count", back = back.clone())) }
+    match Int::parse(&format!("{sign}{back}")) { Some(n) => Ok(Out::Done(Expr::int(n))), None => Ok(Out::Same) }
+}
+fn from_cards(cx: &mut Cx, e: &Expr, down: bool) -> R {
+    let mut d: Vec<i64> = e.args().iter().filter_map(Expr::as_i64).collect();
+    d.sort();
+    if down {
+        d.reverse();
+    } else if let Some(k) = d.iter().position(|d| *d > 0).filter(|k| *k > 0) {
+        d.swap(0, k);
+        cx.note("A number does not begin with 0, so the smallest other digit stands in front");
+    }
+    cx.note("Each digit is used once");
+    match Int::parse(&d.iter().map(i64::to_string).collect::<String>()) { Some(n) => Ok(Out::Done(Expr::int(n))), None => Ok(Out::Same) }
+}
+pub fn largest_from(cx: &mut Cx, a: &[Expr]) -> R {
+    from_cards(cx, &a[0], true)
+}
+pub fn smallest_from(cx: &mut Cx, a: &[Expr]) -> R {
+    from_cards(cx, &a[0], false)
+}
+pub fn names_in(cx: &mut Cx, a: &[Expr]) -> R {
+    let (Some(z), Some(n)) = (read::zeros(a[0].as_str().unwrap_or("")), a[1].as_rat()) else { return cx.refuse(No::Input, "This needs a name such as hundred, and a whole number") };
+    let q = n * Rat::from(10).pow(-(z as i64));
+    if !q.is_int() { cx.note(say!("Whole ones: {n}", n = Expr::int(q.floor()))) }
+    if z > 6 && z != 7 { cx.note("By the short scale, which English has today") }
+    Ok(Out::Done(Expr::rat(q)))
+}
+pub fn parts_in(cx: &mut Cx, a: &[Expr]) -> R {
+    let (Some(k), Some(x)) = (read::part(a[0].as_str().unwrap_or("")), a[1].as_rat()) else { return cx.refuse(No::Input, "This needs a number such as 3 1/2") };
+    Ok(Out::Done(Expr::rat(x * Rat::from(k))))
 }
 pub fn zeros_in(cx: &mut Cx, a: &[Expr]) -> R {
     let t = a[0].to_string();
@@ -314,7 +380,11 @@ pub fn from_roman(cx: &mut Cx, a: &[Expr]) -> R {
     let Some(v) = parts(&t).filter(|v| !v.is_empty() && v.len() < 40) else { return cx.refuse(No::Input, "Roman numerals have only the letters I, V, X, L, C, D and M") };
     let n = v.iter().map(|p| p.1).sum();
     if n > 3999 || to_roman(n) != t {
-        return cx.refuse(No::Input, if n > 3999 { say!("{t} has more than three M. The usual numerals end at 3999", t) } else { say!("{t} is not written by the rules. If it is meant as {n}, that is {right}", t, n, right = to_roman(n)) });
+        return cx.refuse(No::Input, match meant(&t) {
+            _ if n > 3999 => say!("{t} has more than three M. The usual numerals end at 3999", t),
+            Some(n) => say!("{t} is not written by the rules. If it is meant as {n}, that is {right}", t, n, right = to_roman(n)),
+            None => say!("{t} is not written by the rules, and it does not say which number is meant", t),
+        });
     }
     if v.len() > 1 {
         cx.note(say!("{sum}", sum = v.iter().map(|p| format!("{} = {}", p.0, p.1)).collect::<Vec<_>>().join(", ")));

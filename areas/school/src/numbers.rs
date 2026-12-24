@@ -17,6 +17,9 @@ fn grows(cx: &mut Cx, s: &Expr) -> R<Grows> {
         return Ok(Grows::Rule(s.clone()));
     }
     let v = s.args();
+    if let [p, q] = v {
+        return cx.refuse(No::Input, say!("Two numbers do not say how they go on: {p}, {q} can begin with equal steps or with equal factors. Give at least three", p, q));
+    }
     let steady = |cx: &mut Cx, text: &str| -> R<Option<Expr>> {
         let mut first: Option<Expr> = None;
         for w in v.windows(2) {
@@ -70,6 +73,11 @@ pub fn term(cx: &mut Cx, a: &[Expr]) -> R {
     let v = cx.value(&e)?;
     cx.step("PutInNumber", f, e);
     Ok(Out::Done(v))
+}
+pub fn first_terms(cx: &mut Cx, a: &[Expr]) -> R {
+    let Some(many) = a[0].as_i64().filter(|n| *n <= 1000) else { return cx.refuse(No::Input, "Ask for 1 to 1000 terms") };
+    let f = rule(cx, &a[1])?;
+    (1..=many).map(|k| cx.value(&at(&f, &Expr::sym("n"), &Expr::from(k)))).collect::<R<Vec<_>>>().map(|v| Out::Done(Expr::list(v)))
 }
 /// The numbers after those that were given.
 pub fn next(cx: &mut Cx, a: &[Expr]) -> R {

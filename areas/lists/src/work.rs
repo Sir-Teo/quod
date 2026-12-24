@@ -88,6 +88,7 @@ fn mixture(cx: &mut Cx, l: &Expr) {
 pub fn up(cx: &mut Cx, a: &[Expr]) -> R {
     let v = sorted(cx, &a[0])?;
     mixture(cx, &a[0]);
+    spelled(cx, &v);
     done(v)
 }
 pub fn down(cx: &mut Cx, a: &[Expr]) -> R {
@@ -104,17 +105,34 @@ pub fn alphabetic(cx: &mut Cx, a: &[Expr]) -> R {
     let mut v = a[0].args().to_vec();
     cx.spend(300 * v.len() as u64 * (v.len() as u64 + 2).ilog2() as u64)?;
     if let Some(e) = v.iter().find(|e| letters(e).is_none()) {
-        return cx.refuse(No::Input, say!("{e} is no word, so the alphabet does not say where it belongs. To sort numbers, leave out that word", e));
+        return cx.refuse(No::Input, say!("{e} is no word, so the alphabet does not say where it belongs. To put numbers in order of size, ask only to sort them", e));
     }
     v.sort_by(|a, b| by_alphabet(letters(a).unwrap_or(""), letters(b).unwrap_or("")));
     if v.iter().filter_map(letters).any(|t| t.chars().any(|c| c.is_alphabetic() && !c.is_ascii())) {
         cx.note("Some languages put letters such as \u{e5} and \u{e4} at the end of the alphabet; here they stand with a");
     }
+    spelled(cx, &v);
+    done(v)
+}
+/// Words that have an order of their own, and numbers that the alphabet takes sign by sign.
+const RANKS: &[(&str, &[&str])] = &[
+    ("the week", &["monday mon", "tuesday tue tues", "wednesday wed", "thursday thu thur thurs", "friday fri", "saturday sat", "sunday sun"]),
+    ("the year", &["january jan", "february feb", "march mar", "april apr", "may", "june jun", "july jul", "august aug", "september sep sept", "october oct", "november nov", "december dec"]),
+    ("size", &["tiny", "xs", "small s", "medium m", "large l", "xl", "xxl", "huge"]),
+];
+fn spelled(cx: &mut Cx, v: &[Expr]) {
+    for (what, names) in RANKS {
+        let at = |e: &Expr| letters(e).map(str::to_lowercase).and_then(|w| names.iter().position(|n| n.split(' ').any(|n| n == w)));
+        if let Some(p) = v.iter().map(at).collect::<Option<Vec<usize>>>().filter(|p| p.len() > 1 && p.windows(2).any(|w| w[0] > w[1])) {
+            let mut k: Vec<usize> = (0..v.len()).collect();
+            k.sort_by_key(|k| p[*k]);
+            cx.note(say!("This is the order of the alphabet. In the order of {what} it is {list}", what = what.to_string(), list = k.iter().filter_map(|k| letters(&v[*k])).collect::<Vec<_>>().join(", ")));
+        }
+    }
     let odd = v.windows(2).find(|w| letters(&w[0]).and_then(numbered).zip(letters(&w[1]).and_then(numbered)).is_some_and(|(a, b)| a.0 == b.0 && a.1 > b.1));
     if let Some([a, b]) = odd {
         cx.note(say!("The alphabet goes sign by sign, so {a} stands before {b}", a, b));
     }
-    done(v)
 }
 fn numbers_only(cx: &Cx, l: &Expr) -> R<()> {
     match l.args().iter().find(|e| !measured(e)) {
@@ -238,6 +256,25 @@ pub fn sequence_count(cx: &mut Cx, a: &[Expr]) -> R {
     }
     Ok(Out::Done(Expr::from(n as i64)))
 }
+/// How often something is there. "pears" are meant to be the entries pear, and what is no entry at all is most likely a kind
+/// of thing, such as vowels, of which nobody should hear that there are 0.
+pub fn times(cx: &mut Cx, a: &[Expr]) -> R {
+    let n = cx.value(&call("Count", &[&a[0], &a[1]]))?.as_i64().unwrap_or(0);
+    let Some(w) = a[1].as_str() else { return Ok(Out::Done(Expr::from(n))) };
+    let w = w.to_lowercase();
+    let same = |f: &dyn Fn(&str) -> bool| a[0].args().iter().filter_map(letters).filter(|t| f(&t.to_lowercase())).count() as i64;
+    let any = same(&|t| t == w);
+    if n > 0 {
+        if any > n { cx.note(say!("With another size of letters: {k} more", k = any - n)) }
+        return Ok(Out::Done(Expr::from(n)));
+    }
+    let one = same(&|t| [format!("{t}s"), format!("{t}es"), t.strip_suffix('y').map_or(String::new(), |t| format!("{t}ies"))].contains(&w));
+    match any + one {
+        0 if a[0].args().iter().any(|e| letters(e).is_none()) || !w.ends_with('s') => { cx.note(say!("{w} is not in this list", w)); Ok(Out::Done(Expr::from(0))) }
+        0 => cx.refuse(No::Input, say!("None of them is called {w}. Whether they belong to {w} is not known here", w)),
+        k => Ok(Out::Done(Expr::from(k))),
+    }
+}
 pub fn places(cx: &mut Cx, a: &[Expr]) -> R {
     let v = cx.value(&call("Position", &[&a[0], &a[1], &Expr::ints(vec![1])]))?;
     if v.is_list() && v.is_empty() {
@@ -281,6 +318,10 @@ fn plain(gaps: &[Rat], s: &Rat) -> bool {
     let (n, two) = (2 * gaps.iter().filter(|g| *g == s).count(), s + s);
     n > gaps.len() || n == gaps.len() && n > 3 && gaps.iter().all(|g| *g <= two)
 }
+/// Every whole number from the first to the last, if more than half of them are there.
+fn most_there(v: &[Rat]) -> bool {
+    v.len() > 2 && v.iter().all(Rat::is_int) && Rat::from(2 * v.len() as i64 - 1) > &v[v.len() - 1] - &v[0]
+}
 /// The members of a sequence in equal steps that are not there.
 pub fn missing(cx: &mut Cx, a: &[Expr]) -> R {
     let mut v: Vec<Rat> = vec![];
@@ -291,13 +332,17 @@ pub fn missing(cx: &mut Cx, a: &[Expr]) -> R {
     v.sort();
     v.dedup();
     let gaps: Vec<Rat> = v.windows(2).map(|w| &w[1] - &w[0]).collect();
-    let step = gaps.iter().min().cloned().filter(|s| gaps.iter().all(|g| (g * &s.recip()).is_int()) && plain(&gaps, s));
+    let step = gaps.iter().min().cloned().filter(|s| gaps.iter().all(|g| (g * &s.recip()).is_int()) && plain(&gaps, s)).or_else(|| most_there(&v).then(|| Rat::from(1)));
     let all = step.as_ref().filter(|_| v.len() > 2).and_then(|s| steps(&v[0], &v[v.len() - 1], s));
     let (Some(all), Some(step)) = (all, step) else {
         return cx.refuse(No::Input, "Most of these numbers do not follow each other in equal steps, so nothing says which ones are missing");
     };
     let there: HashSet<Rat> = v.iter().cloned().collect();
     let lost: Vec<Expr> = all.args().iter().filter(|e| e.as_rat().is_none_or(|r| !there.contains(&r))).cloned().collect();
+    if !plain(&gaps, &step) {
+        cx.note(say!("Among all whole numbers from {from} to {to}, as more than half of them are there. If the numbers follow another rule, name it", from = Expr::rat(v[0].clone()), to = Expr::rat(v[v.len() - 1].clone())));
+        return done(lost);
+    }
     let (from, to, step) = (Expr::rat(v[0].clone()), Expr::rat(v[v.len() - 1].clone()), Expr::rat(step));
     cx.note(if lost.is_empty() { say!("From {from} to {to} in steps of {step} nothing is missing", from, to, step) } else { say!("From {from} to {to} in steps of {step}", from, to, step) });
     done(lost)
