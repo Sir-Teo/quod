@@ -139,6 +139,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "area-prices"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+ "quod-num",
+]
+
+[[package]]
 name = "area-school"
 version = "0.1.0"
 dependencies = [
@@ -222,6 +231,7 @@ dependencies = [
  "area-numerals",
  "area-planets",
  "area-plots",
+ "area-prices",
  "area-school",
  "area-sky",
  "area-society",
