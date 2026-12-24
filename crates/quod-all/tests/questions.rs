@@ -128,3 +128,10 @@ fn a_letter_can_be_moved() {
     assert!(p.says.contains("b = 2") && p.query.contains("y ==") && p.call.starts_with("CurvePlot["), "{} | {} | {}", p.says, p.query, p.call);
     assert!(open(&SYSTEM, &p.query, &Context::default(), &mut brain()).0.page.problem.is_none(), "{}", p.query);
 }
+/// The notebook suggests what answers, and nothing that is only planned or waits for a reader.
+#[test]
+fn only_functions_that_answer_are_suggested() {
+    let v = quod_all::door::functions(&SYSTEM);
+    let of = |n: &str| v.iter().find(|f| f[0] == n).map(|f| f[1].as_str());
+    assert_eq!((of("KineticEnergy"), of("CirclePlot"), of("RelativisticKineticEnergy")), (Some("KineticEnergy[m, v]"), Some("CirclePlot[radius]"), None), "{} functions", v.len());
+}

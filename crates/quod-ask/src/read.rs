@@ -62,7 +62,11 @@ fn in_decimals(f: &mut Found) {
     let Some(a) = f.answer.as_mut().filter(|a| a.unit.is_none() && a.lines.len() == 1) else { return };
     let Some(t) = a.value.as_ref().filter(|v| a.lines[0].math.as_ref() == Some(v)).and_then(short) else { return };
     a.decimal = None;
-    a.lines = vec![Piece { math: number(t.clone()), text: t }];
+    // The row that said the same as a decimal says the fraction now
+    let whole = std::mem::replace(&mut a.lines, vec![Piece { math: number(t.clone()), text: t.clone() }]);
+    for r in f.cards.iter_mut().filter_map(|c| if let Body::Rows(v) = &mut c.body { Some(v) } else { None }).flatten().filter(|r| r.value.text == t) {
+        (r.label, r.value) = ("Fraction".into(), whole[0].clone());
+    }
 }
 /// Can the evaluator behind the notebook run this? Pictures other than Plot and some transforms exist only here so far.
 fn known(code: &str) -> bool {

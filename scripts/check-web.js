@@ -201,6 +201,8 @@ function look() {
     await cell('ask', 'days until christmas', ['Read as the time from']);
     await cell('code', 'KineticEnergy[2 kg, 3 m/s]', ['9 J']);
     const n = await cell('code', 'CirclePlot[3]', ['radius 3']);
+    await cell('ask', 'm = 2 kg, v = 3 m/s, 1/2 m v^2', ['9 J', 'What the names stand for']);
+    if ((await p.evaluate(async () => (await engine.ask({ names: true })).out)).every(f => f[1] !== 'KineticEnergy[m, v]')) fault('notebook', 'the functions of the areas are not suggested');
     await n.locator('.drawing .handle').focus();
     await p.keyboard.press('ArrowRight');
     await p.waitForFunction(() => /radius 3\.2/.test(document.querySelector('.drawing + p').textContent));

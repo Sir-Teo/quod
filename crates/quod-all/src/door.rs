@@ -79,9 +79,9 @@ pub fn small(s: &System, text: &str, n: &Small, cx: &Context, brain: &mut dyn Br
             match r.value() {
                 Ok(v) => {
                     let (mut k, exact) = (s.kernel(), typed(v));
-                    let about = k.answer(&Expr::call("N", vec![v.clone()]), page::limits(10_000_000)).value().ok().map(|d| s.reader.table.say(&rounded(d, 9))).filter(|d| d.trim_end_matches('.') != exact && !v.is_sym("Undefined"));
+                    let about = k.answer(&Expr::call("N", vec![v.clone()]), page::limits(10_000_000)).value().ok().map(|d| s.reader.table.say(&rounded(d, 9))).filter(|d| d.replace(". ", " ").trim_end_matches('.') != exact && !v.is_sym("Undefined"));
                     let line = if v.args_of("Quantity").is_some() { Piece::from(s.reader.table.say(v)) } else { piece(s, v) };
-                    p.answer = Some(Answer { title: name.as_ref().map_or("Result".into(), |n| format!("{n} is")), decimal: about.filter(|d| *d != line.text), lines: vec![line], value: Some(v.clone()), unit: None, grade: Grade::of(r.grade()), reason: "Worked out from the values that you gave".into(), conditions: r.conditions().iter().map(|c| condition(&c.pred)).collect() });
+                    p.answer = Some(Answer { title: name.as_ref().map_or("Result".into(), |n| format!("{n} is")), decimal: about.filter(|d| *d != line.text), lines: vec![line], value: Some(v.clone()), unit: None, grade: Grade::of(r.grade()), reason: if matches!(r.grade(), quod_kernel::Grade::Exact | quod_kernel::Grade::Proved) { "Worked out from the values that you gave" } else { reason(&r) }.into(), conditions: r.conditions().iter().map(|c| condition(&c.pred)).collect() });
                 }
                 Err(e) => p.problem = Some(Problem { message: e.text.clone(), word: None, nearest: vec![] }),
             }
@@ -95,6 +95,14 @@ pub fn small(s: &System, text: &str, n: &Small, cx: &Context, brain: &mut dyn Br
     a.page.query = text.trim().into();
     a.page.cards.push(names);
     a
+}
+/// The functions of the areas that answer, for a list of suggestions: name, how it is called, what it does.
+pub fn functions(s: &System) -> Vec<[String; 3]> {
+    let call = |f: &quod_host::table::Form| format!("{}[{}]", f.name, f.params.iter().filter(|p| !p.option).map(|p| p.name).collect::<Vec<_>>().join(", "));
+    let mut v: Vec<[String; 3]> = s.reader.table.forms.iter().filter(|f| f.off.is_empty() && !matches!(f.does, Does::Planned) && !f.constant && f.prefix.is_empty() && !f.params.is_empty() && is_area(f.name)).map(|f| [f.name.into(), call(f), f.usage.clone()]).collect();
+    v.sort();
+    v.dedup_by(|a, b| a[0] == b[0]);
+    v
 }
 /// Does a function of this name belong to an area?
 pub fn is_area(name: &str) -> bool {
@@ -277,7 +285,7 @@ fn show(s: &System, p: &page::Page) -> Page {
             return out;
         }
     };
-    match picture(s, &a.says, &a.line.code, v) {
+    match picture(s, if p.answers.len() > 1 { &a.says } else { "Picture" }, &a.line.code, v) {
         Some(c) => out.cards.push(c),
         None => {
             let decimal = a.cards.iter().find(|c| c.title == "As a decimal").and_then(|c| c.record.value().ok()).map(|d| t.say(&rounded(d, 9)));

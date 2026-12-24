@@ -70,7 +70,7 @@ pub fn reply(k: &mut Kernel, src: &str, cx: &Context) -> Result<Told, String> {
     Ok(r.into())
 }
 /// A page as a reply. Where it has no answer, the reason if there is a particular one.
-fn told(mut page: Page) -> Result<Told, Option<String>> {
+fn told(page: Page) -> Result<Told, Option<String>> {
     let said = page.problem.map(|p| p.message).filter(|m| !m.starts_with("This was not understood") && !m.starts_with("The word"));
     let a = page.answer.filter(|a| !a.lines.is_empty());
     let shows = page.cards.iter().any(|c| matches!(c.body, Body::Drawing { .. } | Body::Plot(_)));
@@ -97,9 +97,8 @@ fn told(mut page: Page) -> Result<Told, Option<String>> {
         None => {
             let mut r = Reply::new("Picture", &Expr::null(), Grade::NoClaim);
             r.words = Some(page.reading.text.clone());
-            // A picture that repeats the question as its title says itself what it shows
-            if let Some(c) = page.cards.iter_mut().find(|c| c.title == page.reading.text && matches!(c.body, Body::Drawing { .. })) {
-                c.title = "Picture".into();
+            // A drawing says itself what it shows
+            if let Some(c) = page.cards.iter().find(|c| matches!(c.body, Body::Drawing { .. })) {
                 r.words = c.text().lines().next().map(|t| t.trim().into());
             }
             r

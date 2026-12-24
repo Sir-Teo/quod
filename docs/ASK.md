@@ -28,6 +28,7 @@ In the browser, `quod-wasm` has these functions. The input of the first three is
 |---|---|
 | `quod_ask()` | the page |
 | `quod_answer()` | the answer of a session, for a cell of the notebook. Definitions stay. For a question in words it has the headline of the page, its notes and sources, its `formula` in MathML if the headline is one, and `cards`: the other cards of the page, each with its plain `text` as well |
+| `quod_names()` | the functions of the areas, `[[name, how it is called, what it does], ...]`, for the suggestions of the notebook |
 | `quod_ask_reading()` | `{"reading": ...}`: how the text would be read, for showing it while somebody types; null where it is not understood or would take long to settle |
 | `quod_ask_next(millions)` | `{"card": ..., "more": true}` until `card` is null |
 | `quod_plot(svg)` | a picture drawn again: `{"scene": ...}`, or `{"svg": "..."}` if `svg` is 1, or `{"error": "..."}`. The input is the window `x0 x1 y0 y1` with the width and height in pixels, or only the size, then a new line and the `source` of the scene |

@@ -65,6 +65,11 @@ pub extern "C" fn quod_answer() -> *const u8 {
 pub extern "C" fn quod_stale() -> *const u8 {
     say(|q| KERNEL.with(|k| format!("[{}]", q.lines().map(|l| stale(&k.borrow(), l).to_string()).collect::<Vec<_>>().join(","))))
 }
+/// The functions of the areas, `[["CirclePlot", "CirclePlot[r]", "what it does"], ...]`, for suggestions in the notebook.
+#[no_mangle]
+pub extern "C" fn quod_names() -> *const u8 {
+    say(|_| format!("[{}]", quod_all::door::functions(shared()).iter().map(|f| format!("[{}]", f.iter().map(|t| esc(t)).collect::<Vec<_>>().join(","))).collect::<Vec<_>>().join(",")))
+}
 /// The first line of a question for `quod_ask` is the date and the language of the person asking, as in `2026-12-31 en-GB`;
 /// the question follows.
 fn question(q: &str) -> (Context, &str) {

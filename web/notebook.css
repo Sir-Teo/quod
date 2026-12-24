@@ -191,6 +191,7 @@ summary:hover { color: var(--ink); }
 .ans > .card { margin: 16px 0 14px; max-width: 740px; }
 .card h3 { font-size: 15px; font-weight: 600; margin: 0 0 6px; }
 .card :is(p, ol, ul, dl, dd) { margin: 0; padding: 0; list-style: none; }
+.card.notes, .card.links { color: var(--ink); font-size: inherit; }
 .card pre { margin: 0; font: 14px/1.5 var(--code); white-space: pre-wrap; overflow-wrap: anywhere; }
 .card > .tools { float: right; margin: -28px 0 0; display: flex; gap: 16px; font-size: 13px; color: var(--dim); opacity: 0; }
 .ans:hover .card > .tools { opacity: 1; }

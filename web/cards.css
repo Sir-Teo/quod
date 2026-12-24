@@ -46,6 +46,7 @@ ol.steps .eq { font: 19px/1.5 var(--book); padding: 4px 0 2px; }
 ol.steps[hidden] + .more-steps { margin-top: 0; }
 .more-steps button { color: var(--checked); font-size: 15px; padding: 3px 0; }
 .more-steps button:hover { text-decoration: underline; text-underline-offset: 3px; }
+tfoot button { color: var(--checked); padding: 6px 0; }
 
 ol.working { display: grid; gap: 12px; }
 ol.working li { display: grid; grid-template-columns: 26px 14px minmax(0, 1fr); align-items: baseline; }

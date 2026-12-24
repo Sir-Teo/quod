@@ -138,7 +138,7 @@ onmessage = async ({ data }) => {
     if (data.wasm) { ready = WebAssembly.instantiate(data.wasm, { env: { quod_now: () => performance.now() / 1000 } }).then(m => { w = m.instance.exports; }); return; }
     await ready;
     if (data.reset) w.quod_reset();
-    const [f, t] = data.records ? ['quod_stale', data.records] : data.pull ? ['quod_pull', data.pull] : data.plot ? ['quod_plot', data.plot] : ['quod_answer', data.who + '\\n' + data.text];
+    const [f, t] = data.records ? ['quod_stale', data.records] : data.pull ? ['quod_pull', data.pull] : data.plot ? ['quod_plot', data.plot] : data.names ? ['quod_names', ''] : ['quod_answer', data.who + '\\n' + data.text];
     postMessage({ id: data.id, out: data.reset ? null : call(f, t, data.svg ? 1 : 0) });
   } catch (e) { postMessage({ id: data.id, crash: String(e && e.message || e) }); }
 };`;
@@ -491,7 +491,14 @@ function answer(c, a) {
     else r.append(show(a.result));
     add(r);
   }
-  if (a.decimal) add(el('p', { className: 'decimal', textContent: (a.decimal.text.length < 18 ? '= ' : '≈ ') + a.decimal.text }));
+  if (a.decimal) {
+    // 75/2 is 37.5 and nothing follows: its zeros say nothing
+    const ends = a.result && /^-?\d+\/(\d+)$/.exec(a.result.text), short = a.decimal.text.replace(/(\.\d*?)0+$/, '$1');
+    let d = ends ? BigInt(ends[1]) : 3n;
+    for (const p of [2n, 5n]) while (d % p === 0n) d /= p;
+    const all = d === 1n && short.length < 18;
+    add(el('p', { className: 'decimal', textContent: (all || a.decimal.text.length < 18 ? '= ' : '≈ ') + (all ? short.replace(/\.$/, '') : a.decimal.text) }));
+  }
   if (GRADES[a.grade]) {
     const [n] = GRADES[a.grade];
     // An answer that came with the file is what the file says, not what this engine found
@@ -848,13 +855,23 @@ function inside(t, at) {
 const list = $('#complete');
 let offer = null;
 function popdown() { offer = null; list.hidden = true; list.replaceChildren(); }
+/** The functions of the areas, which only the engine knows. Asked for once, when nothing else is computed. */
+let areas = null;
+function learn() {
+  if (areas || pumping || engine.open) return;
+  areas = [];
+  engine.ask({ names: true }).then(({ out }) => { areas = Array.isArray(out) ? out : null; });
+}
 function suggest(c, a, forced) {
   popdown();
   if (c.data.kind !== 'code' || a.selectionStart !== a.selectionEnd) return;
   const at = a.selectionStart, w = /[\p{L}$][\p{L}\p{N}$]*$/u.exec(a.value.slice(0, at));
   if (!w || w[0].length < (forced ? 1 : 2) || /[\p{L}\p{N}_]/u.test(a.value[at] || '')) return;
   const mine = [...own()].filter(n => n.startsWith(w[0]) && n !== w[0]).map(n => [n, n, 'defined in this notebook']);
-  const items = [...mine, ...core({ do: 'complete', prefix: w[0] })].slice(0, 8);
+  learn();
+  const low = w[0].toLowerCase(), more = (areas || []).filter(n => n[0].toLowerCase().includes(low)).sort((a, b) => b[0].startsWith(w[0]) - a[0].startsWith(w[0]) || a[0].length - b[0].length);
+  const known = core({ do: 'complete', prefix: w[0] }), room = 8 - Math.min(3, more.length);
+  const items = [...mine, ...known.slice(0, room), ...more, ...known.slice(room)].slice(0, 8);
   if (!items.length || items.length === 1 && items[0][0] === w[0]) return;
   offer = { c, a, from: at - w[0].length, at, items, pick: 0, moved: false };
   list.replaceChildren(...items.map((it, k) => {
