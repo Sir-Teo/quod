@@ -101,8 +101,10 @@ function inflate(src) {
   }
   return out.subarray(0, n);
 }
+/** The modules, and where a saved page has them. */
+const MODULES = { 'notebook.wasm': 'quod-core', 'core.wasm': 'quod-engine', 'rest.wasm': 'quod-rest' };
 async function load(name) {
-  if (ALONE) return inflate(unbase64(part(name === 'quod.wasm' ? 'quod-engine' : 'quod-core').textContent));
+  if (ALONE) return inflate(unbase64(part(MODULES[name]).textContent));
   const r = await fetch(name);
   if (!r.ok) throw new Error(`${name} is missing. Run scripts/build-web.sh.`);
   return new Uint8Array(await r.arrayBuffer());
@@ -125,7 +127,7 @@ function core(cmd) {
 }
 
 // ---------- the engine ----------
-// The engine is in one piece in a saved page, and in two halves otherwise; the core asks for the rest when it needs it.
+// The engine is in two halves; the first one asks for the rest when it needs it.
 const WORKER = `let w, ready, rest;
 const more = () => { new WebAssembly.Instance(new WebAssembly.Module(rest), { core: w }); };
 const enc = new TextEncoder(), dec = new TextDecoder();
@@ -145,7 +147,8 @@ onmessage = async ({ data }) => {
   } catch (e) { postMessage({ id: data.id, crash: String(e && e.message || e) }); }
 };`;
 const engine = {
-  wasm: null, rest: null, worker: null, seq: 0, open: null,
+  core: null, wasm: null, rest: null, // the bytes of the modules, for new workers and saved pages
+  worker: null, seq: 0, open: null,
   boot() {
     const url = URL.createObjectURL(new Blob([WORKER], { type: 'text/javascript' }));
     const w = this.worker = new Worker(url);
@@ -1552,19 +1555,23 @@ async function save(name, mime, text, again) {
   setTimeout(() => URL.revokeObjectURL(url), 30000);
   banner(`Saved ${name} to your downloads.`, [], 4000);
 }
+/** The texts this very page was made of. They are read when it opens and kept, as the modules are: saving needs no connection
+    and nothing from the server, which may have another version by then. */
+let made = null;
+const texts = () => made ??= (async () => {
+  const text = async f => { const r = await fetch(f); if (!r.ok) throw new Error(`${f} could not be read`); return r.text(); };
+  const all = async fs => (await Promise.all(fs.map(text))).join('\n');
+  const [shell, style, app] = await Promise.all([text('notebook.html'), all(['cards.css', 'notebook.css']), all(['plot.js', 'plot3d.js', 'cards.js', 'notebook.js'])]);
+  return { shell, style, app };
+})().catch(e => { made = null; throw e; });
 async function savePage(again) {
   seal();
   banner('Packing the notebook and its engine into one page…');
   await new Promise(r => setTimeout(r, 30));
   try {
     let parts;
-    if (ALONE) parts = { shell: unhide(part('quod-shell').textContent), style: part('quod-style').textContent, app: APP, core: part('quod-core').textContent, engine: part('quod-engine').textContent };
-    else {
-      const text = async f => { const r = await fetch(f); if (!r.ok) throw new Error(`${f} could not be read`); return r.text(); };
-      const all = async fs => (await Promise.all(fs.map(text))).join('\n');
-      const [shell, style, app, c, e] = await Promise.all([text('notebook.html'), all(['cards.css', 'notebook.css']), all(['plot.js', 'plot3d.js', 'cards.js', 'notebook.js']), load('notebook.wasm'), load('quod.wasm')]);
-      parts = { shell, style, app, core: send(c, 'nb_squeeze'), engine: send(e, 'nb_squeeze') };
-    }
+    if (ALONE) parts = { shell: unhide(part('quod-shell').textContent), style: part('quod-style').textContent, app: APP, core: part('quod-core').textContent, engine: part('quod-engine').textContent, rest: part('quod-rest').textContent };
+    else parts = { ...await texts(), core: send(engine.core, 'nb_squeeze'), engine: send(engine.wasm, 'nb_squeeze'), rest: send(engine.rest, 'nb_squeeze') };
     const r = core({ do: 'pack', parts });
     if (r.error) throw new Error(r.error);
     await save(r.name, 'text/html', r.text, again);
@@ -1729,9 +1736,9 @@ function receive() {
 }
 (async () => {
   try {
-    const [c, e, rest] = await Promise.all([load('notebook.wasm'), load(ALONE ? 'quod.wasm' : 'core.wasm'), ALONE ? null : load('rest.wasm')]);
+    const [c, wasm, rest] = await Promise.all(Object.keys(MODULES).map(load));
     nb = (await WebAssembly.instantiate(c, {})).instance.exports;
-    Object.assign(engine, { wasm: e, rest });
+    Object.assign(engine, { core: c, wasm, rest });
     engine.boot();
   } catch (e) {
     banner(`The notebook could not start. ${e.message}`);
@@ -1756,5 +1763,6 @@ function receive() {
   }
   receive();
   addEventListener('hashchange', receive);
+  if (!ALONE) texts().catch(() => {}); // asked again when somebody saves
   document.documentElement.dataset.ready = 'yes';
 })();

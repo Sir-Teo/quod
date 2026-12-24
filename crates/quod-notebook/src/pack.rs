@@ -62,25 +62,27 @@ pub struct Parts<'a> {
     pub app: &'a str,
     /// web/notebook.wasm, this crate with the feature "host"
     pub core: &'a str,
-    /// web/quod.wasm, the engine
+    /// web/core.wasm, the half of the engine that everyday questions need
     pub engine: &'a str,
+    /// web/rest.wasm, the other half
+    pub rest: &'a str,
 }
 /// Write a notebook as one self-contained page.
 pub fn single_file(n: &Notebook, p: &Parts) -> Result<String, String> {
-    for (t, end) in [(p.style, "</style"), (p.app, "</script"), (p.core, "<"), (p.engine, "<")] {
+    for (t, end) in [(p.style, "</style"), (p.app, "</script"), (p.core, "<"), (p.engine, "<"), (p.rest, "<")] {
         if t.to_ascii_lowercase().contains(end) {
             return Err(format!("A part of the page contains “{end}”, which would cut it short"));
         }
     }
-    if p.core.is_empty() || p.engine.is_empty() {
-        return Err("The engine is missing. Build it with crates/quod-notebook/build-web.sh".into());
+    if p.core.is_empty() || p.engine.is_empty() || p.rest.is_empty() {
+        return Err("The engine is missing. Build it with scripts/build-web.sh".into());
     }
     let data = |id: &str, t: &str| format!("<script type=\"text/plain\" id=\"{id}\">{t}</script>\n");
     let mut o = p.shell.to_string();
     let title = format!("<title>{}</title>", escape(&n.name()));
     let app = format!(
-        "{DOCUMENT}\n{}</script>\n{}{}{}<script>{}</script>",
-        hide(&write(n, Outputs::Keep)), data("quod-shell", &hide(p.shell)), data("quod-core", p.core), data("quod-engine", p.engine), p.app
+        "{DOCUMENT}\n{}</script>\n{}{}{}{}<script>{}</script>",
+        hide(&write(n, Outputs::Keep)), data("quod-shell", &hide(p.shell)), data("quod-core", p.core), data("quod-engine", p.engine), data("quod-rest", p.rest), p.app
     );
     for (from, to) in [(POLICY, SEALED.to_string()), (STYLE_TAG, format!("<style id=\"quod-style\">{}</style>", p.style)), (APP_TAG, app), ("<title>Quod notebook</title>", title)] {
         let k = o.find(from).ok_or_else(|| format!("notebook.html has changed: “{from}” is not in it"))?;
@@ -127,10 +129,10 @@ mod tests {
         let shell = format!("<title>Quod notebook</title><meta content=\"{POLICY}\">{STYLE_TAG}<body>{APP_TAG}");
         let mut n = Notebook::new("A < B & \"C\"");
         n.push(crate::Kind::Text, "</script><script>alert(1)</script> &lt; &amp;lt;");
-        let p = Parts { shell: &shell, style: "b{}", app: "let a = 1", core: "AAAA", engine: "BBBB" };
+        let p = Parts { shell: &shell, style: "b{}", app: "let a = 1", core: "AAAA", engine: "BBBB", rest: "CCCC" };
         let h = single_file(&n, &p).unwrap();
         assert_eq!(crate::parse(&document(&h).unwrap()).unwrap(), n);
-        assert_eq!(h.matches("</script>").count(), 5);
+        assert_eq!(h.matches("</script>").count(), 6);
         assert!(h.contains(SEALED) && !h.contains(STYLE_TAG) && h.contains("<title>A &lt; B &amp; &quot;C&quot;</title>"));
         assert!(single_file(&n, &Parts { app: "'</SCRIPT>'", ..p }).is_err());
         assert!(single_file(&n, &Parts { shell: "", ..p }).is_err());

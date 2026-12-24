@@ -3,7 +3,7 @@
 // Needs playwright with its Chromium, and the engine from scripts/build-web.sh. Nothing is fetched from elsewhere.
 'use strict';
 const { chromium } = require('playwright');
-const fs = require('fs'), http = require('http'), path = require('path');
+const fs = require('fs'), http = require('http'), os = require('os'), path = require('path');
 const WEB = path.join(__dirname, '..', 'web'), SHOTS = process.argv[2];
 const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm' };
 
@@ -19,6 +19,7 @@ const ASK = [
   ['balance Fe + O2 -> Fe2O3', '4 Fe'], ['molar mass of glucose', '180.16', 'sources'], ['population of France', 'people', 'sources'], ['distance from Paris to Tokyo', 'km', 'sources'],
   ['72 fahrenheit in celsius', '22.2'], ['monthly payment on a 200000 loan at 6% for 30 years', '1,199.10', 'table'], ['what day of the week is 2000-01-01', 'Saturday'],
   ['y = a x^2 + b x + c', 'b^2/(4*a)', 'drawing'], ['x^2 + y^2 = r^2', 'radius Abs[r]', 'drawing'], ['rent = 900, food = 400, rent + food', '1300', 'table'], ['steps of sqrt(x+3) = x-3', 'x = 6', 'steps'],
+  ['0.125 as a fraction', '1/8'], ['60 km / 1.5 h', '40 km/h'], ['factor 2^67 - 1', '193707721'], ['250!/248!', '62250'], ['3^40 mod 1000007', '436843'],
   ['12/3/2024', ''], ['slove 3x = 12', 'x = 4'], ['2x + 3 = 7\n2x = 4\nx = 3', 'Line 3', 'working'], ['asdfgh qwerty', null],
 ];
 
@@ -251,6 +252,43 @@ function look() {
     await p.reload();
     await p.waitForSelector('html[data-ready]', { timeout: 60000 }); await answered(p, '2^10');
     same('offline', await p.evaluate(() => document.querySelector('.result').textContent), '1024');
+  });
+  /** Saves the open notebook as one page, opens that file with nothing else at hand, and lets it work something out. */
+  const alone = async (p, name) => {
+    await p.evaluate(() => { window.showSaveFilePicker = undefined; });
+    const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'quod-')), 'saved.html');
+    const [got] = await Promise.all([p.waitForEvent('download', { timeout: 60000 }), p.evaluate(() => savePage(false))]);
+    await got.saveAs(file);
+    const c = await browser.newContext({ offline: true }), s = await c.newPage();
+    s.on('pageerror', e => fault(name, e.stack || e.message));
+    s.on('console', m => { if (m.type() === 'error') fault(name, m.text()); });
+    await s.goto(`file://${file}`);
+    await s.waitForSelector('html[data-ready]', { timeout: 60000 });
+    // The first is answered by the first half of the engine, the second needs the other one
+    for (const [q, want] of [['2^64 + 1', '18446744073709551617'], ['Reduce[x^2 + a x + 1 == 0, x]', 'a']]) {
+      const id = await s.evaluate(q => { const id = insert(cells.size, 'code', q); run([id]); return id; }, q);
+      await s.waitForFunction(([id, want]) => { const o = document.querySelector(`#doc [data-id="${id}"] .out`); return o && o.textContent.includes(want) && !/could not|crash/i.test(o.textContent); }, [id, want], { timeout: 60000 });
+    }
+    // A saved page saves itself as well
+    await s.evaluate(() => { window.showSaveFilePicker = undefined; });
+    const [again] = await Promise.all([s.waitForEvent('download', { timeout: 60000 }), s.evaluate(() => savePage(false))]);
+    if (fs.statSync(await again.path()).size < 0.9 * fs.statSync(file).size) fault(name, 'the page saved by the saved page has lost something');
+    await c.close();
+    fs.rmSync(path.dirname(file), { recursive: true });
+  };
+  await test('a notebook is saved as one page without a connection', async () => {
+    await p.goto(`${home}notebook.html`);
+    await p.waitForSelector('html[data-ready]', { timeout: 60000 });
+    await alone(p, 'saved without a connection');
+  });
+  await test('a notebook is saved as one page after the connection was lost', async () => {
+    const c = await browser.newContext({ serviceWorkers: 'block' }), s = await c.newPage();
+    await s.goto(`${home}notebook.html`);
+    await s.waitForSelector('html[data-ready]', { timeout: 60000 });
+    await s.evaluate(() => texts());
+    await c.setOffline(true);
+    await alone(s, 'saved after the connection was lost');
+    await c.close();
   });
   await browser.close();
   server.close();

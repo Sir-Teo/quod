@@ -3,10 +3,14 @@
 set -eu
 cd "$(dirname "$0")/.."
 T=target/wasm32-unknown-unknown/web
-# scripts/hot.txt has the names of functions in the newer way of writing them
+# The lists of functions have their names in the newer way of writing them
 export RUSTFLAGS="-C link-arg=-zstack-size=16777216 -C symbol-mangling-version=v0"
 cargo build --profile web --target wasm32-unknown-unknown -p quod-wasm
 cargo build --profile web --target wasm32-unknown-unknown -p quod-notebook --lib --features host
 RUSTFLAGS= cargo build --release -p quod-split
-target/release/quod-split $T/quod_wasm.wasm web/quod.wasm scripts/hot.txt web/core.wasm web/rest.wasm
+# What everyday questions run makes the first half. Node finds it out for this very engine; the list that is kept here
+# may be older, which costs time and never an answer
+HOT=scripts/hot.txt
+if command -v node > /dev/null && node scripts/hot.js target/hot.txt; then HOT=target/hot.txt; fi
+target/release/quod-split $T/quod_wasm.wasm $HOT web/core.wasm web/rest.wasm
 target/release/quod-split $T/quod_notebook.wasm web/notebook.wasm

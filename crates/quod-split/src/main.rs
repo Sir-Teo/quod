@@ -1,8 +1,8 @@
 //! Cuts a finished WebAssembly module in two: the core, which a page loads before it can answer, and the rest, which it
 //! fetches afterwards or when a function in it is first called.
 //!
-//!     quod-split all.wasm whole.wasm                              only takes out the names
-//!     quod-split all.wasm whole.wasm hot.txt core.wasm rest.wasm  cuts it as well
+//!     quod-split all.wasm hot.txt core.wasm rest.wasm
+//!     quod-split all.wasm whole.wasm                   only takes out the names
 //!
 //! No source changes. `hot.txt` names the functions that everyday questions run (`scripts/hot.js` finds them out); they and
 //! nothing else make the core. A function of the rest that the core can call gets a place in the table of the module, and in
@@ -387,10 +387,10 @@ fn cut(m: &Module, hot: &BTreeSet<&str>, mark: &str) -> (Vec<u8>, Vec<u8>) {
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
     let (from, whole, cuts) = match &a[..] {
-        [from, whole] => (from, whole, None),
-        [from, whole, list, core, rest] => (from, whole, Some((list, core, rest))),
+        [from, whole] => (from, Some(whole), None),
+        [from, list, core, rest] => (from, None, Some((list, core, rest))),
         _ => {
-            eprintln!("quod-split all.wasm whole.wasm [hot.txt core.wasm rest.wasm]");
+            eprintln!("quod-split all.wasm hot.txt core.wasm rest.wasm, or quod-split all.wasm whole.wasm");
             std::process::exit(2);
         }
     };
@@ -402,7 +402,9 @@ fn main() {
     };
     let mut plain = HEAD.to_vec();
     m.sections.iter().filter(|s| s.0 != 0).for_each(|(id, b)| section(&mut plain, *id, b));
-    write(whole, &plain);
+    if let Some(whole) = whole {
+        write(whole, &plain);
+    }
     if let Some((list, core, rest)) = cuts {
         assert!(m.names.iter().any(|n| !n.is_empty()), "to be cut, a module needs the names of its functions");
         let list = std::fs::read_to_string(list).expect("the list of functions");

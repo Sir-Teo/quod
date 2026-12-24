@@ -127,7 +127,7 @@ impl Host {
             "export" => self.export(j.text("format")),
             "pack" => {
                 let p = j.get("parts");
-                let p = pack::Parts { shell: p.text("shell"), style: p.text("style"), app: p.text("app"), core: p.text("core"), engine: p.text("engine") };
+                let p = pack::Parts { shell: p.text("shell"), style: p.text("style"), app: p.text("app"), core: p.text("core"), engine: p.text("engine"), rest: p.text("rest") };
                 Ok(Json::obj(vec![("text", Json::s(pack::single_file(self.s.notebook(), &p)?)), ("name", Json::s(self.file_name("html")))]))
             }
             "look" => Ok(look(j.text("kind"), j.text("text"))),

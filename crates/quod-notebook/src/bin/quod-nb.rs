@@ -119,10 +119,11 @@ fn go() -> Result<(), String> {
         }
         "pack" => {
             let w = Path::new(&web);
-            let (core, engine) = (pack::squeeze(&read(&w.join("notebook.wasm"))?), pack::squeeze(&read(&w.join("quod.wasm"))?));
+            let module = |f: &str| read(&w.join(f)).map(|b| pack::squeeze(&b));
+            let (core, engine, rest) = (module("notebook.wasm")?, module("core.wasm")?, module("rest.wasm")?);
             let all = |v: &[&str]| v.iter().map(|f| text(&w.join(f))).collect::<Result<Vec<_>, _>>().map(|v| v.join("\n"));
             let (shell, style, app) = (text(&w.join("notebook.html"))?, all(&pack::STYLES)?, all(&pack::SCRIPTS)?);
-            pack::single_file(&n, &pack::Parts { shell: &shell, style: &style, app: &app, core: &core, engine: &engine })?
+            pack::single_file(&n, &pack::Parts { shell: &shell, style: &style, app: &app, core: &core, engine: &engine, rest: &rest })?
         }
         c => return Err(format!("Unknown command {c}\n\n{HELP}")),
     };

@@ -1,6 +1,5 @@
 // Keeps the last copy of every page and of the engine, so that Quod opens without a connection after the first visit.
 // With a connection the server's copy always wins, so nobody is left with an old engine.
-// Not kept from the start: quod.wasm, the engine in one piece, which only a notebook saved as a page needs.
 'use strict';
 const KEEP = 'quod', PATIENCE = 4000;
 const FILES = ['./', 'theme.js', 'style.css', 'cards.css', 'app.js', 'cards.js', 'worker.js', 'plot.js', 'plot3d.js', 'core.wasm', 'rest.wasm', 'credits.html',
