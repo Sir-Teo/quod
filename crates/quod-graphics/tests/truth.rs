@@ -20,7 +20,7 @@ fn xs(s: &Scene, k: Kind) -> Vec<f64> {
     flat(s).features.iter().filter(|f| f.kind == k).map(|f| f.x).collect()
 }
 fn lines(s: &Scene) -> Vec<Vec<[f64; 2]>> {
-    flat(s).items.iter().filter_map(|i| if let Item::Lines { style, paths } = i { (!style.dash).then_some(paths.clone()) } else { None }).flatten().collect()
+    flat(s).items.iter().filter_map(|i| if let Item::Lines { style, paths } = i { (style.dash == Dash::Solid).then_some(paths.clone()) } else { None }).flatten().collect()
 }
 #[track_caller]
 fn near(got: &[f64], want: &[f64], tol: f64) {

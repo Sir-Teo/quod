@@ -146,7 +146,7 @@ pub fn chart(a: &[Expr], q: &Request) -> Result<Scene, String> {
         let (n, w) = (legend.len().max(1), 0.72 * near / legend.len().max(1) as f64);
         let bar = |k: &usize| { let a = xs.at[*k] - 0.36 * near + w * series[*k] as f64; ([a, a + w, 0.0, ys[*k]], series[*k], label(*k)) };
         let name = |s: usize| legend.get(s).filter(|_| n > 1).map_or(String::new(), |l: &(usize, String)| format!("{}, ", l.1));
-        items.push(Item::Bars { bars: all.iter().map(bar).map(|(r, s, l)| (r, s, name(s) + &l)).collect(), horizontal: false, rows: all.iter().map(|k| k + 1).collect() });
+        items.push(Item::Bars { bars: all.iter().map(bar).map(|(r, s, l)| (r, s, name(s) + &l)).collect(), horizontal: false, rows: all.iter().map(|k| k + 1).collect(), tell: false });
         if xs.names.is_empty() {
             (ax.lo, ax.hi) = (ax.lo.min(at[0] - 0.6 * near), ax.hi.max(at[at.len() - 1] + 0.6 * near));
         }
@@ -185,7 +185,7 @@ pub fn chart(a: &[Expr], q: &Request) -> Result<Scene, String> {
     let reason = if shown.len() < all.len() { format!("{} of {} rows are drawn", grouped(shown.len()), grouped(all.len())) } else { "Every value is drawn where the table puts it".into() };
     Ok(Scene {
         title,
-        view: View::Flat(Scene2 { x: ax, y: ay, equal: false, axes: true, items, features: vec![], legend, live: false }),
+        view: View::Flat(Scene2 { x: ax, y: ay, equal: false, axes: true, items, features: vec![], legend, live: false, dress: Dress::default() }),
         status: Status { grade: Grade::Exact, reason },
         notes,
         controls: vec![],

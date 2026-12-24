@@ -33,6 +33,19 @@ pub fn diverging(t: f64, dark: bool) -> Rgb {
     if dark { s.extend(arm.iter().rev().map(|&h| hex(h))) } else { s.extend(arm.iter().map(|&h| hex(h))) }
     along(&s, t.abs())
 }
+/// A scale that somebody chose, from its lowest value to its highest.
+pub fn tinted(t: f64, scale: &[Rgb]) -> Rgb {
+    if let [one] = scale { *one } else { along(scale, t) }
+}
+/// Is white the ink to write on it? The relative luminance of WCAG 2, against the middle between black and white.
+pub fn is_dark(c: Rgb) -> bool {
+    let l = c.map(|v| { let v = v as f64 / 255.0; if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) } });
+    0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2] < 0.179
+}
+/// A colour of the palette as it is on light paper.
+pub fn tone(k: usize) -> Rgb {
+    hex(u32::from_str_radix(&SERIES[k % 8].0[1..], 16).unwrap_or(0))
+}
 pub fn css(c: Rgb) -> String {
     format!("#{:02x}{:02x}{:02x}", c[0], c[1], c[2])
 }

@@ -399,7 +399,7 @@ pub fn plot(es: &[Expr], x: &Expr, want: &Want, ext: &[Ext]) -> Result<Scene, St
             y: AxisSpec { log: want.log.1, ..AxisSpec::new(c, d) },
             equal: want.equal, axes: true, items, features: feats,
             legend: if fs.len() > 1 { (0..fs.len()).map(|i| (i, name(want, es, i))).collect() } else { vec![] },
-            live: true,
+            live: true, dress: Dress::default(),
         }),
         status: Status { grade, reason: reason.into() },
         notes, controls: vec![], source: String::new(),
@@ -515,7 +515,7 @@ pub fn parametric(cs: &[(Expr, Expr)], t: &Expr, tr: (f64, f64), want: &Want, ex
         view: View::Flat(Scene2 {
             x: AxisSpec::new(rx.0, rx.1), y: AxisSpec::new(ry.0, ry.1), equal: want.equal, axes: true, items, features: vec![],
             legend: if cs.len() > 1 { (0..cs.len()).map(|i| (i, want.names.get(i).cloned().unwrap_or_else(|| format!("({}, {})", pretty(&cs[i].0), pretty(&cs[i].1))))).collect() } else { vec![] },
-            live: true,
+            live: true, dress: Dress::default(),
         }),
         status: Status { grade, reason: reason.into() }, notes, controls: vec![], source: String::new(),
     })

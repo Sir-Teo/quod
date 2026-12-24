@@ -20,7 +20,7 @@ fn scene(x: &Axis, y: &Axis, v: &[Expr; 2], w: &Want, items: Vec<Item>, features
     let ax = |a: &Axis, e: &Expr| AxisSpec { label: e.to_string(), ..AxisSpec::new(a.lo, a.hi) };
     Scene {
         title: String::new(),
-        view: View::Flat(Scene2 { x: ax(x, &v[0]), y: ax(y, &v[1]), equal: w.equal, axes: true, items, features, legend, live: true }),
+        view: View::Flat(Scene2 { x: ax(x, &v[0]), y: ax(y, &v[1]), equal: w.equal, axes: true, items, features, legend, live: true, dress: Dress::default() }),
         status, notes, controls: vec![], source: String::new(),
     }
 }
@@ -205,10 +205,10 @@ pub fn density(e: &Expr, v: &[Expr; 2], want: &Want, levels: Option<Levels>, ext
             proved &= c.proved && c.knots.iter().all(|k| small(k, &ax, &ay) && k.1 > 0);
             paths.extend(c.paths);
         }
-        items.push(Item::Lines { style: Style { paint: Paint::Ink, width: 1.0, dash: false, alpha: 0.55 }, paths });
+        items.push(Item::Lines { style: Style { paint: Paint::Ink, width: 1.0, dash: Dash::Solid, alpha: 0.55 }, paths });
     }
     let diverging = lo < 0.0 && hi > 0.0 && lo.abs().max(hi) < 8.0 * lo.abs().min(hi);
-    let raster = Item::Raster { nx, ny, rect: [ax.lo, ax.hi, ay.lo, ay.hi], v: val.iter().map(|x| *x as f32).collect(), lo, hi, diverging, levels: steps.clone() };
+    let raster = Item::Raster { nx, ny, rect: [ax.lo, ax.hi, ay.lo, ay.hi], v: val.iter().map(|x| *x as f32).collect(), lo, hi, diverging, levels: steps.clone(), tint: vec![], cells: false };
     items.insert(0, raster);
     let status = if levels_drawn(&items) && proved && p.sure { Status { grade: Grade::Rigorous, reason: "The contour lines are proved with interval arithmetic; the colour between them is sampled".into() } }
         else { Status { grade: Grade::Estimate, reason: "The colour is sampled at the middle of each small square, so details finer than that could be missed".into() } };
@@ -242,12 +242,12 @@ pub fn regions(es: &[Expr], v: &[Expr; 2], want: &Want, ext: &[Ext]) -> Result<S
         for c in cut.iter().take(8) {
             let paths = zero_set(c, v, ax, ay, 5, want.budget, ext)?.paths;
             open |= !paths.is_empty();
-            if !paths.is_empty() { lines.push(Item::Lines { style: Style { dash: true, ..Style::series(i) }, paths }) }
+            if !paths.is_empty() { lines.push(Item::Lines { style: Style { dash: Dash::Dashed, ..Style::series(i) }, paths }) }
         }
         for closed in [true, false] {
             let p: Vec<Vec<P2>> = r.border.iter().filter(|b| b.1 == closed).map(|b| b.0.clone()).collect();
             open |= !closed && !p.is_empty();
-            if !p.is_empty() { lines.push(Item::Lines { style: Style { dash: !closed, ..Style::series(i) }, paths: p }) }
+            if !p.is_empty() { lines.push(Item::Lines { style: Style { dash: if closed { Dash::Solid } else { Dash::Dashed }, ..Style::series(i) }, paths: p }) }
         }
         if es.len() == 1 && r.any {
             notes.push(if r.pieces > 0 && r.pieces < 40 { "The shaded part is too small or too thin in this window for its area to be measured.".into() } else { format!("The shaded part covers about {} square units of this window.", number(r.area, if r.pieces < 150 && r.pieces > 0 { 2 } else { 3 })) })

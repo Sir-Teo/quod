@@ -2,6 +2,7 @@
 //! `Show[...]` and `Manipulate[...]`.
 use crate::data::{self, Bins, Chart};
 use crate::field::{density, equations, regions, vectors, Levels};
+use crate::options::{dressed, mark, options, series, Opts, Stack};
 use crate::mesh::{self, clip, Mesh, Scene3, Surface, Want3, P3};
 use crate::plot::{equalize, parametric, plot, pretty, Want};
 use crate::prog::{constant, Ext, Prog};
@@ -30,7 +31,7 @@ pub struct Request {
 
 const HEADS: &[&str] = &[
     "Plot", "LogPlot", "LogLogPlot", "LogLinearPlot", "ParametricPlot", "PolarPlot", "ContourPlot", "DensityPlot", "RegionPlot", "VectorPlot", "StreamPlot",
-    "ListPlot", "ListLinePlot", "ListLogPlot", "ListLogLogPlot", "BarChart", "Histogram", "BoxWhiskerChart", "Plot3D", "ParametricPlot3D", "ContourPlot3D",
+    "ListPlot", "ListLinePlot", "ListLogPlot", "ListLogLogPlot", "ListLogLinearPlot", "DiscretePlot", "BarChart", "PieChart", "Histogram", "BoxWhiskerChart", "ArrayPlot", "MatrixPlot", "Plot3D", "ParametricPlot3D", "ContourPlot3D",
     "RevolutionPlot3D", "SphericalPlot3D", "ListPointPlot3D", "Graphics", "Graphics3D", "Show", "Manipulate", "Chart",
 ];
 /// Is this a picture this crate can draw?
@@ -38,31 +39,7 @@ pub fn is_graphic(e: &Expr) -> bool {
     e.head_name().is_some_and(|h| HEADS.contains(&h))
 }
 
-#[derive(Default)]
-struct Opts {
-    title: String,
-    labels: Vec<String>,
-    names: Vec<String>,
-    x: Option<(f64, f64)>,
-    y: Option<(f64, f64)>,
-    z: Option<(f64, f64)>,
-    fill: Option<f64>,
-    between: bool,
-    equal: Option<bool>,
-    n: usize,
-    joined: Option<bool>,
-    chart_labels: Vec<String>,
-    log: (Option<bool>, Option<bool>),
-    levels: Option<Levels>,
-    axes: Option<bool>,
-    horizontal: bool,
-    size: Option<(f64, f64)>,
-    around_x: bool,
-    solid: bool,
-    notes: Vec<String>,
-    ignored: Vec<String>,
-}
-fn items(e: &Expr) -> Vec<Expr> {
+pub(crate) fn items(e: &Expr) -> Vec<Expr> {
     match (e.head_name(), e.args()) {
         (Some("List"), v) => v.to_vec(),
         (Some("Evaluate" | "Tooltip"), [x, ..]) => items(x),
@@ -72,75 +49,31 @@ fn items(e: &Expr) -> Vec<Expr> {
         _ => vec![e.clone()],
     }
 }
-fn word(e: &Expr) -> String {
+pub(crate) fn word(e: &Expr) -> String {
     match e.node() {
         Node::Str(s) => s.to_string(),
         _ if e.args_of("Style").is_some() => word(&e.args()[0]),
         _ => pretty(e),
     }
 }
-fn pair(e: &Expr) -> Option<Result<(f64, f64), String>> {
+pub(crate) fn constant_pair(e: &Expr) -> Option<Result<(f64, f64), String>> {
     let [a, b] = e.args_of("List")? else { return None };
     if a.args_of("List").is_some() { return None }
     Some(constant(a).and_then(|a| Ok((a, constant(b)?))))
 }
-fn options(rules: &[Expr], three: bool) -> Result<Opts, String> {
-    let mut o = Opts::default();
-    for r in rules {
-        let Some([k, v]) = r.args_of("Rule").or(r.args_of("RuleDelayed")) else { return Err(format!("{r} isn't an option; options look like PlotLabel -> \"name\"")) };
-        let key = k.as_sym().map_or(String::new(), |s| s.name().to_string());
-        let (yes, auto) = (v.is_sym("True"), v.is_sym("Automatic") || v.is_sym("None") || v.is_sym("All") || v.is_sym("Full"));
-        match key.as_str() {
-            "PlotLabel" | "ChartLabel" => if !v.is_sym("None") { o.title = word(v) },
-            "AxesLabel" | "FrameLabel" => if !auto { o.labels = items(v).iter().map(|l| if l.is_sym("None") { String::new() } else { word(l) }).collect() },
-            "PlotLegends" | "ChartLegends" => match v.node() { Node::Str(s) if s == "Expressions" => {} _ if auto => {} _ => o.names = items(v).iter().map(word).collect() },
-            "ChartLabels" => if !auto { o.chart_labels = items(v).iter().map(word).collect() },
-            "PlotRange" => {
-                if auto { continue }
-                let set = |e: &Expr| -> Result<Option<(f64, f64)>, String> { if e.is_sym("Automatic") || e.is_sym("All") || e.is_sym("Full") { Ok(None) } else { pair(e).unwrap_or_else(|| constant(e).map(|m| (-m, m))).map(Some) } };
-                match pair(v) {
-                    Some(r) => if three { o.z = Some(r?) } else { o.y = Some(r?) },
-                    None => match v.args_of("List") {
-                        Some([a, b]) => { o.x = set(a)?; o.y = set(b)? }
-                        Some([a, b, c]) => { o.x = set(a)?; o.y = set(b)?; o.z = set(c)? }
-                        _ => { let m = constant(v)?; if three { o.z = Some((-m, m)) } else { o.y = Some((-m, m)) } }
-                    },
-                }
-            }
-            "Filling" => match v.node() {
-                Node::Sym(s) => match s.name() { "Axis" => o.fill = Some(0.0), "Bottom" => o.fill = Some(f64::NEG_INFINITY), "Top" => o.fill = Some(f64::INFINITY), "None" => {} n => return Err(format!("Filling can be Axis, Bottom, Top, a height, or {{1 -> {{2}}}} for the space between two curves, not {n}")) },
-                _ if v.args_of("List").is_some() => o.between = true,
-                _ => o.fill = Some(constant(v)?),
-            },
-            "AspectRatio" | "BoxRatios" => { o.equal = Some(v.is_sym("Automatic")); if !auto { o.ignored.push(key) } }
-            "PlotPoints" => if !auto { o.n = constant(v)? as usize },
-            "MaxRecursion" => {}
-            "Joined" => o.joined = Some(yes),
-            "Contours" => if !auto { o.levels = Some(match v.args_of("List") { Some(l) => Levels::At(l.iter().map(constant).collect::<Result<_, _>>()?), None => { let n = constant(v)?; if !(1.0..=60.0).contains(&n) { return Err("Contours takes a number from 1 to 60, or a list of levels".into()) } Levels::Count(n as usize) } }) },
-            "Axes" => o.axes = Some(!v.is_sym("False")),
-            "BarOrigin" => o.horizontal = v.is_sym("Left"),
-            "ImageSize" => if let Some(p) = pair(v) { o.size = Some(p?) } else if let Ok(w) = constant(v) { o.size = Some((w, w * 0.62)) },
-            "ScalingFunctions" => {
-                let l = |e: &Expr| matches!(e.node(), Node::Str(s) if s == "Log" || s == "Log10");
-                match v.args_of("List") { Some([a, b]) => o.log = (Some(l(a)), Some(l(b))), _ => o.log = (None, Some(l(v))) }
-            }
-            "RevolutionAxis" => o.around_x = matches!(v.node(), Node::Str(s) if s == "X"),
-            "Capped" => o.solid = yes,
-            "Frame" | "PlotTheme" | "PerformanceGoal" | "ColorFunction" | "PlotStyle" | "ChartStyle" | "Mesh" | "GridLines" | "Exclusions" | "Boxed" | "Ticks" | "Background" | "ViewPoint" | "Lighting" | "PlotMarkers" | "LabelStyle" | "BaseStyle" | "ContourStyle" | "BoundaryStyle" | "ImagePadding" | "StreamStyle" | "VectorStyle" | "FrameTicks" | "WorkingPrecision" | "PlotRangePadding" | "ContourShading" | "ContourLabels" | "ClippingStyle" | "RegionFunction" | "ColorFunctionScaling" | "StreamPoints" | "VectorPoints" | "MeshFunctions" | "MeshStyle" | "Epilog" | "Prolog" => o.ignored.push(key),
-            _ => return Err(format!("There is no plot option called {k}")),
-        }
-    }
-    if !o.ignored.is_empty() { o.notes.push(format!("Not supported yet, so ignored: {}.", o.ignored.join(", "))) }
-    Ok(o)
-}
-
 struct Args {
     body: Vec<Expr>,
     o: Opts,
 }
-fn split(a: &[Expr], three: bool) -> Result<Args, String> {
-    let n = a.iter().position(|x| matches!(x.head_name(), Some("Rule" | "RuleDelayed"))).unwrap_or(a.len());
-    Ok(Args { body: a[..n].to_vec(), o: options(&a[n..], three)? })
+/// The picture and its options: rules, or a list of rules, at the end.
+fn split(h: &str, a: &[Expr]) -> Result<Args, String> {
+    let n = rules_from(a);
+    Ok(Args { body: a[..n].to_vec(), o: options(h, &a[n..])? })
+}
+fn rules_from(a: &[Expr]) -> usize {
+    let rule = |x: &Expr| matches!(x.head_name(), Some("Rule" | "RuleDelayed"));
+    // Data may be rules too, so the first argument is never an option
+    a.iter().skip(1).position(|x| rule(x) || x.args_of("List").is_some_and(|l| !l.is_empty() && l.iter().all(rule))).map_or(a.len(), |k| k + 1)
 }
 /// `{x, a, b}`, or a bare variable for an automatic range.
 fn spec(e: &Expr) -> Result<(Expr, Option<(f64, f64)>), String> {
@@ -183,6 +116,8 @@ const MOST: usize = 200_000;
 fn values(e: &Expr) -> Result<Expr, String> {
     fn go(e: &Expr, left: &mut usize) -> Result<Expr, String> {
         if let Some(l) = table(e, left)? { return l.iter().map(|x| go(x, left)).collect::<Result<_, _>>().map(Expr::list) }
+        // What is missing leaves a gap
+        if e.head_name() == Some("Missing") || e.is_sym("Null") || e.is_sym("Indeterminate") { return Ok(Expr::real(f64::NAN)) }
         match e.args_of("List") { Some(a) => Ok(Expr::list(a.iter().map(|x| go(x, left)).collect::<Result<_, _>>()?)), None => constant(e).map(Expr::real) }
     }
     go(e, &mut (4 * MOST))
@@ -223,11 +158,24 @@ fn steps(lo: f64, hi: f64, st: f64) -> Result<Vec<f64>, String> {
 fn num(e: &Expr) -> Option<f64> {
     if let Node::Real(x) = e.node() { Some(*x) } else { None }
 }
-fn point_sets(e: &Expr) -> Result<Vec<Vec<P2>>, String> {
+/// `<|"a" -> 3, "b" -> 5|>`, `{"a" -> 3, "b" -> 5}` or `{Labeled[3, "a"], 5}` as numbers and their names; none for plain numbers.
+fn labelled(e: &Expr) -> Result<(Expr, Vec<String>), String> {
+    if let Some(t) = e.as_assoc() { return Ok((values(&Expr::list(t.iter().map(|(_, v)| v.clone()).collect()))?, t.iter().map(|(k, _)| word(k)).collect())) }
+    let pair = |x: &Expr| match (x.head_name(), x.args()) { (Some("Rule"), [k, v]) | (Some("Labeled"), [v, k]) => Some((v.clone(), word(k))), _ => None };
+    match e.args_of("List").or(e.args_of("Association")) {
+        Some(l) if l.iter().any(|x| pair(x).is_some()) => {
+            let (v, n): (Vec<_>, Vec<_>) = l.iter().map(|x| pair(x).unwrap_or((x.clone(), String::new()))).unzip();
+            Ok((values(&Expr::list(v))?, n))
+        }
+        _ => Ok((values(e)?, vec![])),
+    }
+}
+/// `over`: where the first and the last value stand, if they are only heights.
+fn point_sets(e: &Expr, over: Option<(f64, f64)>) -> Result<Vec<Vec<P2>>, String> {
     let v = values(e)?;
     let l = v.args_of("List").ok_or("Give the data as a list, such as {1, 4, 9}")?;
     let one = |l: &[Expr]| -> Option<Vec<P2>> {
-        if let Some(y) = l.iter().map(num).collect::<Option<Vec<_>>>() { return Some(y.into_iter().enumerate().map(|(i, y)| [i as f64 + 1.0, y]).collect()) }
+        if let Some(y) = l.iter().map(num).collect::<Option<Vec<_>>>() { let n = y.len().max(2) - 1; return Some(y.into_iter().enumerate().map(|(i, y)| [over.map_or(i as f64 + 1.0, |(a, b)| a + (b - a) * i as f64 / n as f64), y]).collect()) }
         l.iter().map(|p| match p.args_of("List")? { [a, b] => Some([num(a)?, num(b)?]), _ => None }).collect()
     };
     if l.is_empty() { return Err("There is no data to draw".into()) }
@@ -274,14 +222,13 @@ fn tidy(v: f64) -> Expr {
     match quod_num::Rat::parse(&format!("{v}")) { Some(r) => Expr::rat(r), None => Expr::real(v) }
 }
 fn one(h: &str, a: &[Expr], q: &Request) -> Result<Scene, String> {
-    let three = h.contains("3D");
-    let Args { body, mut o } = split(a, three)?;
+    let Args { body, mut o } = split(h, a)?;
     let Some(f) = body.first() else { return Err(format!("{h} needs something to draw")) };
-    let (dw, dh) = o.size.map_or((640.0, 400.0), |s| s);
+    let (dw, dh) = o.dress.size.map_or((640.0, 400.0), |(w, h)| (w, h.unwrap_or(0.62 * w)));
     let pick = |r: f64, d: f64| if r > 0.0 { r } else { d }.clamp(60.0, 4000.0);
     let mut w = Want { w: pick(q.width, dw), h: pick(q.height, dh), x: q.x.or(o.x), y: q.y.or(o.y), names: o.names.clone(), fill: o.fill, between: o.between, equal: o.equal.unwrap_or(false), ..Want::default() };
     let w3 = Want3 { n: if o.n > 0 { o.n.clamp(4, 200) } else if q.detail > 0 { q.detail.clamp(4, 200) } else { 48 }, x: o.x, y: o.y, z: o.z, names: o.names.clone(), labels: std::array::from_fn(|k| o.labels.get(k).cloned().unwrap_or_default()), equal: o.equal == Some(true), ..Want3::default() };
-    let ch = Chart { names: o.names.clone(), labels: o.chart_labels.clone(), x: q.x.or(o.x), y: q.y.or(o.y), log: (o.log.0.unwrap_or(false), o.log.1.unwrap_or(false)), horizontal: o.horizontal };
+    let ch = Chart { names: o.names.clone(), labels: o.chart_labels.clone(), x: q.x.or(o.x), y: q.y.or(o.y), log: (o.log.0.unwrap_or(false), o.log.1.unwrap_or(false)), horizontal: o.horizontal, dots: o.dots, stack: o.stack.unwrap_or(Stack::Beside), tell: o.tell, each: o.styles.len().max(usize::from(!o.names.is_empty()) * o.names.len()) };
     let free = |fs: &[Expr]| Expr::list(fs.to_vec()).variables();
     let ext = &q.ext[..];
     let only = |n: usize, how: &str| if body.len() == n { Ok(()) } else { Err(format!("Write it as {how}")) };
@@ -297,8 +244,11 @@ fn one(h: &str, a: &[Expr], q: &Request) -> Result<Scene, String> {
             w.log = (h.starts_with("LogL") || o.log.0 == Some(true), h == "LogPlot" || h == "LogLogPlot" || o.log.1 == Some(true));
             if fs.iter().any(|f| f.args_of("Equal").is_some()) { return Err("Plot draws a function; use ContourPlot for an equation".into()) }
             if let Some(f) = fs.iter().find(|f| condition(f)) { return Err(format!("{} is true or false, not a number. Use RegionPlot to shade where it holds, or Boole[...] to plot it as 1 and 0", pretty(f))) }
-            if r.is_some() && o.x.is_some() { o.notes.push(format!("PlotRange also gives a range for {x}; the one in {{{x}, ...}} is used.")) }
-            plot(&fs, &x, &w, ext)?
+            if h != "Plot" && o.joined.is_some() { return Err(format!("{h} always joins its points")) }
+            let mut s = if o.joined == Some(false) { return Err("Plot always joins its points; DiscretePlot draws single ones".into()) } else { plot(&fs, &x, &w, ext)? };
+            // The curve in its range, and a wider or narrower window around it
+            if let (None, Some(_), Some(p), View::Flat(f)) = (q.x, r, o.x, &mut s.view) { (f.x.lo, f.x.hi) = p }
+            s
         }
         "ParametricPlot" | "PolarPlot" => {
             only(2, if h == "PolarPlot" { "PolarPlot[r, {t, a, b}]" } else { "ParametricPlot[{x, y}, {t, a, b}]" })?;
@@ -331,7 +281,18 @@ fn one(h: &str, a: &[Expr], q: &Request) -> Result<Scene, String> {
                 equations(&fs, &v, &w, ext)?
             } else {
                 if fs.len() != 1 { return Err(format!("{h} draws one function at a time")) }
-                density(f, &v, &w, if h == "ContourPlot" { Some(o.levels.take().unwrap_or(Levels::Auto)) } else { None }, ext)?
+                let mut s = density(f, &v, &w, if h == "ContourPlot" { Some(o.levels.take().unwrap_or(Levels::Auto)) } else { None }, ext)?;
+                if let View::Flat(f) = &mut s.view {
+                    if o.shading == Some(false) { f.items.retain(|i| !matches!(i, Item::Raster { .. })) }
+                    for i in &mut f.items {
+                        match i {
+                            Item::Raster { tint, .. } => *tint = std::mem::take(&mut o.tint),
+                            Item::Lines { style, .. } => match &std::mem::take(&mut o.styles)[..] { [] => {} [m] => m.put(style), v => v.iter().for_each(|m| m.put(style)) },
+                            _ => {}
+                        }
+                    }
+                }
+                s
             }
         }
         "VectorPlot" | "StreamPlot" => {
@@ -342,16 +303,43 @@ fn one(h: &str, a: &[Expr], q: &Request) -> Result<Scene, String> {
             w.y = q.y.or(y);
             vectors(&[u.clone(), v.clone()], &vs, &w, h == "StreamPlot", ext)?
         }
-        "ListPlot" | "ListLinePlot" | "ListLogPlot" | "ListLogLogPlot" => {
+        "ListPlot" | "ListLinePlot" | "ListLogPlot" | "ListLogLogPlot" | "ListLogLinearPlot" => {
+            only(1, &format!("{h}[{{1, 4, 9}}]"))?;
             let mut c = ch;
-            if h != "ListPlot" && h != "ListLinePlot" { c.log = (h == "ListLogLogPlot", true) }
-            data::points(point_sets(f)?, o.joined.unwrap_or(h == "ListLinePlot"), o.fill, &c)?
+            if h.starts_with("ListLog") { c.log = (h != "ListLogPlot", h != "ListLogLinearPlot") }
+            data::points(point_sets(f, o.over)?, o.joined.unwrap_or(h == "ListLinePlot"), o.fill, &c)?
+        }
+        "DiscretePlot" => {
+            only(2, "DiscretePlot[f, {n, 1, 10}]")?;
+            if body[1].args_of("List").is_none_or(|l| !(2..=4).contains(&l.len())) { return Err("Write it as DiscretePlot[f, {n, 1, 10}]".into()) }
+            let l = body[1].args();
+            let n = &l[0];
+            let sets = items(f).iter().map(|f| point_sets(&Expr::call("Table", vec![Expr::list(vec![n.clone(), f.clone()]), body[1].clone()]), None).map(|s| s.concat())).collect::<Result<Vec<_>, _>>()?;
+            let mut s = data::points(sets, o.joined.unwrap_or(false), Some(o.fill.unwrap_or(0.0)), &Chart { names: if o.names.is_empty() { items(f).iter().map(pretty).collect() } else { o.names.clone() }, ..ch })?;
+            if let View::Flat(f) = &mut s.view { f.x.label = n.to_string() }
+            s
         }
         "BarChart" => {
-            let v = values(f)?;
+            only(1, "BarChart[{3, 5, 2}]")?;
+            let (v, named) = labelled(f)?;
+            let ch = Chart { labels: if ch.labels.is_empty() { named } else { ch.labels }, ..ch };
             let l = v.args_of("List").ok_or("Give the bar heights as a list, such as {3, 5, 2}")?;
             let g = l.iter().map(|x| match x.args_of("List") { Some(g) => g.iter().map(num).collect::<Option<Vec<_>>>(), None => num(x).map(|x| vec![x]) }).collect::<Option<Vec<_>>>().ok_or("Every bar needs a number")?;
             data::bars(g, &ch)?
+        }
+        "PieChart" => {
+            only(1, "PieChart[{3, 5, 2}]")?;
+            let (v, named) = labelled(f)?;
+            let l = v.args_of("List").and_then(|l| l.iter().map(num).collect::<Option<Vec<_>>>()).ok_or("A pie chart takes one list of numbers, such as {3, 5, 2}")?;
+            // Names stand beside the parts. Only where there are two for each does one go into a legend
+            let (names, legend) = if ch.labels.is_empty() { (if ch.names.is_empty() { named } else { ch.names.clone() }, vec![]) } else { (ch.labels.clone(), ch.names.clone()) };
+            data::pie(l, names, legend, o.styles.len())?
+        }
+        "ArrayPlot" | "MatrixPlot" => {
+            only(1, &format!("{h}[{{{{1, 0}}, {{0, 1}}}}]"))?;
+            let v = values(f)?;
+            let rows = v.args_of("List").and_then(|l| l.iter().map(|r| r.args_of("List")?.iter().map(num).collect::<Option<Vec<_>>>()).collect::<Option<Vec<_>>>()).ok_or("Give the numbers in rows: {{1, 0}, {0, 1}}")?;
+            data::cells(rows, std::mem::take(&mut o.tint), &std::mem::take(&mut o.rules), h == "MatrixPlot")?
         }
         "Histogram" => {
             let bins = match &body[1..] { [] => Bins::Auto, [b] => match b.args_of("List") { Some([d]) => Bins::Width(constant(d)?), _ => Bins::Count(constant(b)?.max(0.0) as usize) }, _ => return Err("Write it as Histogram[data] or Histogram[data, bins]".into()) };
@@ -359,7 +347,7 @@ fn one(h: &str, a: &[Expr], q: &Request) -> Result<Scene, String> {
             if s.len() > 1 { return Err("Histogram takes one list of numbers; use BoxWhiskerChart to compare several".into()) }
             data::histogram(s.into_iter().next().unwrap(), bins, &ch)?
         }
-        "BoxWhiskerChart" => data::boxes(number_sets(f)?, &ch)?,
+        "BoxWhiskerChart" => { only(1, "BoxWhiskerChart[{{1, 2, 5}, {2, 3, 4}}]")?; data::boxes(number_sets(f)?, &ch)? }
         "Plot3D" => {
             only(3, "Plot3D[f, {x, a, b}, {y, c, d}]")?;
             let ((u, r), (v, s)) = (full_spec(&body[1])?, full_spec(&body[2])?);
@@ -412,15 +400,31 @@ fn one(h: &str, a: &[Expr], q: &Request) -> Result<Scene, String> {
         }
         _ => return Err(format!("{h} isn't supported")),
     };
-    s.title = o.title;
+    s.title = std::mem::take(&mut o.title);
     s.notes.append(&mut o.notes);
-    let legend = match &s.view { View::Flat(f) => f.legend.len(), View::Solid(f) => f.legend.len() };
-    if legend > 0 && !o.names.is_empty() && o.names.len() != legend { s.notes.push(format!("PlotLegends has {} name{} for {legend} curves or sets.", o.names.len(), if o.names.len() == 1 { "" } else { "s" })) }
-    if let View::Flat(f) = &mut s.view {
-        if let Some(l) = o.labels.first() { if o.labels.len() == 1 { f.y.label = l.clone() } else { f.x.label = l.clone(); f.y.label = o.labels[1].clone() } }
-        if o.axes == Some(false) { f.axes = false }
-    }
+    let legend = match &s.view { View::Flat(f) => f.legend.len().max(usize::from(f.items.iter().flat_map(series).next().is_some())), View::Solid(f) => f.legend.len() };
+    if h != "PieChart" && legend > 0 && !o.names.is_empty() && o.names.len() != legend { s.notes.push(format!("PlotLegends has {} name{} for {legend} curve{} or sets.", o.names.len(), if o.names.len() == 1 { "" } else { "s" }, if legend == 1 { "" } else { "s" })) }
+    if let View::Solid(f) = &mut s.view { solid(f, &o)? }
+    dressed(h, &mut s, &mut o)?;
     Ok(s)
+}
+/// Colours, lines and proportions of a solid picture.
+fn solid(f: &mut Scene3, o: &Opts) -> Result<(), String> {
+    if let Some(a) = o.axes { f.axes = a[0] }
+    if let Some(r) = o.ratio { f.ratio = r }
+    if let Some(n) = o.mesh { for s in &mut f.surfaces { s.lines = [n as u32; 2] } }
+    if o.legend == Some(false) { f.legend.clear() }
+    let n = o.styles.len();
+    if n == 0 { return Ok(()) }
+    if o.styles.iter().any(|m| m.width.is_some() || m.dash.is_some() || m.size.is_some()) { return Err("PlotStyle in space takes a colour and Opacity[0.5] only".into()) }
+    let paint = |p: Paint| match p { Paint::Tone(k) => Paint::Series(k), Paint::Ink => Paint::Rgb([40; 3]), Paint::Surface => Paint::Rgb([245; 3]), Paint::Dim => Paint::Rgb([128; 3]), p => p };
+    // For one surface a list is one style, as it is for one curve
+    let one = f.surfaces.len() + f.curves.len() + f.points.len() == 1;
+    let of = |k: usize| if one { &o.styles[..] } else { &o.styles[k % n..k % n + 1] };
+    for (k, s) in f.surfaces.iter_mut().enumerate() { for m in of(k) { if let Some(c) = m.paint { s.paint = Some(paint(c)) } if let Some(a) = m.alpha { s.alpha = a } } }
+    let lines = f.curves.iter_mut().map(|c| &mut c.1).enumerate().chain(f.points.iter_mut().map(|c| &mut c.1).enumerate());
+    for (k, c) in lines { for m in of(k) { if let Some(p) = m.paint { *c = paint(p) } if m.alpha.is_some() { return Err("Lines and points in space cannot be seen through yet, so PlotStyle takes only a colour for them".into()) } } }
+    Ok(())
 }
 
 /// Is this a statement rather than a number?
@@ -432,11 +436,11 @@ fn shift(p: &mut Paint, by: usize) {
 }
 /// Show: several pictures on one set of axes.
 fn show(a: &[Expr], q: &Request) -> Result<Scene, String> {
-    let n = a.iter().position(|x| matches!(x.head_name(), Some("Rule"))).unwrap_or(a.len());
+    let n = rules_from(a);
     let parts: Vec<Expr> = a[..n].iter().flat_map(items).collect();
     if parts.is_empty() { return Err("Show needs at least one picture".into()) }
     if parts.iter().any(|p| p.args_of("Manipulate").is_some()) { return Err("Put Manipulate outside Show: Manipulate[Show[...], {a, 0, 5}]".into()) }
-    let o = options(&a[n..], false)?;
+    let mut o = options("Show", &a[n..])?;
     let q = Request { x: q.x.or(o.x), y: q.y.or(o.y), ..q.clone() };
     let mut out: Option<Scene> = None;
     let mut series = 0;
@@ -450,10 +454,12 @@ fn show(a: &[Expr], q: &Request) -> Result<Scene, String> {
                         Item::Lines { style, .. } | Item::Area { style, .. } | Item::Dots { style, .. } | Item::Arrow { style, .. } => { if let Paint::Series(k) = style.paint { used = used.max(k + 1) } shift(&mut style.paint, series) }
                         Item::Dense { series: k, .. } | Item::Unresolved { series: k, .. } => *k += series,
                         Item::Bars { bars, .. } => for b in bars { used = used.max(b.1 + 1); b.1 += series },
+                        Item::Pie { .. } => return Err("A pie chart has no axes to share with another picture. GraphicsRow puts pictures side by side".into()),
                         _ => {}
                     }
                 }
                 for l in &mut f.legend { l.0 += series }
+                for p in &mut f.dress.pens { p.0 += series }
                 for x in &mut f.features { x.series += series }
             }
             View::Solid(f) => {
@@ -475,6 +481,8 @@ fn show(a: &[Expr], q: &Request) -> Result<Scene, String> {
                         a.items.append(&mut b.items);
                         a.features.append(&mut b.features);
                         a.legend.append(&mut b.legend);
+                        // The first picture says how all of it looks, and each keeps its colours
+                        a.dress.pens.append(&mut b.dress.pens);
                         if q.x.is_none() { a.x.lo = a.x.lo.min(b.x.lo); a.x.hi = a.x.hi.max(b.x.hi) }
                         if q.y.is_none() { a.y.lo = a.y.lo.min(b.y.lo); a.y.hi = a.y.hi.max(b.y.hi) }
                         a.x.pi |= b.x.pi;
@@ -507,8 +515,20 @@ fn show(a: &[Expr], q: &Request) -> Result<Scene, String> {
             return show(&again, &r);
         }
     }
-    s.title = o.title;
-    if let (View::Flat(f), Some(a)) = (&mut s.view, o.axes) { f.axes = a }
+    if !o.title.is_empty() { s.title = std::mem::take(&mut o.title) }
+    s.notes.append(&mut o.notes);
+    let own = if let View::Flat(f) = &mut s.view { std::mem::take(&mut f.dress) } else { Dress::default() };
+    dressed("Show", &mut s, &mut o)?;
+    if let View::Flat(f) = &mut s.view {
+        let (new, usual) = (std::mem::take(&mut f.dress), Dress::default());
+        f.dress = Dress {
+            pens: own.pens, ground: new.ground.or(own.ground), frame: if new.frame != usual.frame { new.frame } else { own.frame }, cross: if new.cross != usual.cross { new.cross } else { own.cross },
+            aspect: new.aspect.or(own.aspect), size: new.size.or(own.size), words: if new.words != usual.words { new.words } else { own.words }, lines: std::array::from_fn(|k| new.lines[k].or(own.lines[k])), scale: own.scale,
+        };
+        if let Some(e) = o.equal { f.equal = e }
+        // A curve among pictures has the colour of its place in the palette; with more than eight it would come again
+        if series > 8 && f.legend.len() > 8 { return Err("At most eight curves can be told apart in one picture".into()) }
+    }
     if let (View::Solid(f), Some(z)) = (&mut s.view, o.z) { f.lo[2] = z.0; f.hi[2] = z.1; for s in &mut f.surfaces { clip(&mut s.mesh, 2, z.1, 1.0); clip(&mut s.mesh, 2, z.0, -1.0); } }
     Ok(s)
 }
@@ -519,38 +539,8 @@ struct Pen {
     s: Style,
     size: f64,
     set: bool,
-}
-fn colour(e: &Expr) -> Option<Paint> {
-    let c = |h: u32| Some(Paint::Rgb([(h >> 16) as u8, (h >> 8) as u8, h as u8]));
-    match e.as_sym().map(|s| s.name()) {
-        // named colours follow the validated palette where it has that hue
-        Some("Blue") => return Some(Paint::Series(0)),
-        Some("Orange") => return Some(Paint::Series(1)),
-        Some("Cyan") => return Some(Paint::Series(2)),
-        Some("Yellow") => return Some(Paint::Series(3)),
-        Some("Pink" | "Magenta") => return Some(Paint::Series(4)),
-        Some("Green") => return Some(Paint::Series(5)),
-        Some("Purple") => return Some(Paint::Series(6)),
-        Some("Red") => return Some(Paint::Series(7)),
-        Some("Black") => return Some(Paint::Ink),
-        Some("White") => return Some(Paint::Surface),
-        Some("Gray") => return Some(Paint::Dim),
-        Some("Brown") => return c(0x8a5a2b),
-        _ => {}
-    }
-    let v = |e: &Expr| e.args().iter().map(|a| constant(a).ok()).collect::<Option<Vec<_>>>();
-    let b = |x: f64| (x.clamp(0.0, 1.0) * 255.0).round() as u8;
-    match e.head_name()? {
-        "RGBColor" => match v(e)?[..] { [r, g, bl, ..] => Some(Paint::Rgb([b(r), b(g), b(bl)])), _ => None },
-        "GrayLevel" => match v(e)?[..] { [g, ..] => Some(Paint::Rgb([b(g); 3])), _ => None },
-        "Hue" => {
-            let a = v(e)?;
-            let (h, s, l) = (a.first()?.rem_euclid(1.0) * 6.0, *a.get(1).unwrap_or(&1.0), *a.get(2).unwrap_or(&1.0));
-            let f = |n: f64| { let k = (n + h) % 6.0; l - l * s * k.min(4.0 - k).clamp(0.0, 1.0) };
-            Some(Paint::Rgb([b(f(5.0)), b(f(3.0)), b(f(1.0))]))
-        }
-        _ => None,
-    }
+    edge: Option<Style>,
+    hollow: bool,
 }
 fn p2(e: &Expr) -> Result<P2, String> {
     match e.args_of("List") { Some([a, b]) => Ok([constant(a)?, constant(b)?]), _ => Err(format!("{e} isn't a point; write it as {{x, y}}")) }
@@ -565,26 +555,38 @@ fn many<T>(e: &Expr, f: impl Fn(&Expr) -> Result<T, String> + Copy) -> Result<Ve
     if nested(e) { e.args().iter().map(f).collect() } else { Ok(vec![f(e)?]) }
 }
 fn pen_change(e: &Expr, p: &mut Pen) -> Result<bool, String> {
-    if let Some(c) = colour(e) { p.s.paint = c; p.set = true; return Ok(true) }
-    let first = |d: f64| e.args().first().map_or(Ok(d), constant);
-    let h = e.as_sym().map(|s| s.name()).or(e.head_name()).unwrap_or("");
-    match h {
-        "Thick" => p.s.width = 4.0,
-        "Thin" => p.s.width = 1.0,
-        "Dashed" | "Dashing" | "Dotted" | "DotDashed" => p.s.dash = true,
-        "AbsoluteThickness" => p.s.width = first(2.0)?.clamp(0.1, 40.0),
-        "Thickness" => p.s.width = match e.args().first().and_then(|a| a.as_sym()).map(|s| s.name()) { Some("Large") => 5.0, Some("Medium") => 3.0, Some("Small" | "Tiny") => 1.0, _ => (first(0.004)? * 500.0).clamp(0.1, 40.0) },
-        "Opacity" => p.s.alpha = first(1.0)?.clamp(0.0, 1.0),
-        "AbsolutePointSize" => p.size = (first(8.0)? / 2.0).clamp(0.5, 60.0),
-        "PointSize" => p.size = match e.args().first().and_then(|a| a.as_sym()).map(|s| s.name()) { Some("Large") => 7.0, Some("Medium") => 5.0, Some("Small") => 3.0, Some("Tiny") => 2.0, _ => (first(0.012)? * 300.0).clamp(0.5, 60.0) },
-        "EdgeForm" | "FaceForm" | "Arrowheads" | "Directive" => { for a in e.args() { if h == "Directive" { pen_change(a, p)?; } } }
-        _ => return Ok(false),
+    match (e.head_name(), e.args()) {
+        // The line around a filled shape, and the colour inside it
+        (Some("EdgeForm"), a) => {
+            let mut s = Style { paint: Paint::Ink, width: 1.0, dash: Dash::Solid, alpha: 1.0 };
+            let none = match a { [] => true, [x] => x.is_sym("None"), _ => return Err(format!("{e} takes one style")) };
+            if let ([x], false) = (a, none) { mark(x)?.ok_or_else(|| format!("{x} is no style of a line"))?.put(&mut s) }
+            p.edge = (!none).then_some(s);
+            return Ok(true);
+        }
+        (Some("FaceForm"), [x]) if x.is_sym("None") => { p.hollow = true; return Ok(true) }
+        (Some("FaceForm"), [x]) => return pen_change(x, p),
+        (Some("Arrowheads"), _) => return Err("Arrowheads cannot be changed yet: every arrow has one head at its end, as large as its line is thick".into()),
+        (Some("List"), _) => return Ok(false),
+        _ => {}
     }
+    let Some(m) = mark(e)? else { return Ok(false) };
+    p.set |= m.paint.is_some();
+    p.size = m.size.unwrap_or(p.size);
+    m.put(&mut p.s);
     Ok(true)
 }
 fn arc(c: P2, r: P2, a: f64, b: f64) -> Vec<P2> {
     let n = (((b - a).abs() / (2.0 * PI) * 180.0).ceil() as usize).clamp(8, 720);
     (0..=n).map(|i| { let t = a + (b - a) * i as f64 / n as f64; [c[0] + r[0] * t.cos(), c[1] + r[1] * t.sin()] }).collect()
+}
+/// Shapes that are put over or under a picture.
+pub(crate) fn shapes(e: &Expr) -> Result<Vec<Item>, String> {
+    let e = if let Some([x, ..]) = e.args_of("Graphics") { x } else { e };
+    let mut v = vec![];
+    if e.is_sym("None") || e.is_sym("Automatic") { return Ok(v) }
+    walk(e, &mut Pen { s: Style { paint: Paint::Ink, width: 1.5, dash: Dash::Solid, alpha: 1.0 }, size: 3.5, set: false, edge: None, hollow: false }, &mut v)?;
+    Ok(v)
 }
 /// Walk nested lists; directives last until the end of the list they are in.
 fn walk(e: &Expr, pen: &mut Pen, out: &mut Vec<Item>) -> Result<(), String> {
@@ -594,7 +596,7 @@ fn walk(e: &Expr, pen: &mut Pen, out: &mut Vec<Item>) -> Result<(), String> {
     }
     if let Some([x, st @ ..]) = e.args_of("Style") {
         let mut inner = pen.clone();
-        for s in st { pen_change(s, &mut inner)?; }
+        for s in st { if !pen_change(s, &mut inner)? { return Err(format!("{s} is no style of a picture")) } }
         return walk(x, &mut inner, out);
     }
     if pen_change(e, pen)? { return Ok(()) }
@@ -606,6 +608,7 @@ fn walk(e: &Expr, pen: &mut Pen, out: &mut Vec<Item>) -> Result<(), String> {
     let centre = |e: Option<&Expr>| e.map_or(Ok([0.0; 2]), p2);
     let area = |loops| Item::Area { style: s, loops };
     let line = |paths| Item::Lines { style: s, paths };
+    let from = out.len();
     match (e.head_name(), a) {
         (Some("Point"), [p]) => out.push(Item::Dots { style: s, pts: many(p, p2)?, open: false, size: pen.size, labels: vec![], rows: vec![] }),
         (Some("Line"), [p]) => {
@@ -649,13 +652,20 @@ fn walk(e: &Expr, pen: &mut Pen, out: &mut Vec<Item>) -> Result<(), String> {
         }
         _ => return Err(format!("{e} isn't a shape this plotter knows")),
     }
+    // A filled shape has its line on top, and may be nothing but a line
+    if let Some(Item::Area { loops, .. }) = out.get(from) {
+        let round = |l: &Vec<P2>| l.iter().chain(l.first()).copied().collect();
+        let edge = pen.edge.map(|style| Item::Lines { style, paths: loops.iter().map(round).collect() });
+        if pen.hollow { out.truncate(from) }
+        out.extend(edge);
+    }
     Ok(())
 }
 fn graphics(a: &[Expr], q: &Request) -> Result<Scene, String> {
-    let Args { body, o } = split(a, false)?;
+    let Args { body, mut o } = split("Graphics", a)?;
     let [b] = &body[..] else { return Err("Write it as Graphics[{shapes}]".into()) };
     let mut it = vec![];
-    let mut pen = Pen { s: Style { paint: Paint::Ink, width: 1.5, dash: false, alpha: 1.0 }, size: 3.5, set: false };
+    let mut pen = Pen { s: Style { paint: Paint::Ink, width: 1.5, dash: Dash::Solid, alpha: 1.0 }, size: 3.5, set: false, edge: None, hollow: false };
     walk(b, &mut pen, &mut it)?;
     let mut r = [f64::INFINITY, f64::NEG_INFINITY, f64::INFINITY, f64::NEG_INFINITY];
     for i in &it {
@@ -670,21 +680,22 @@ fn graphics(a: &[Expr], q: &Request) -> Result<Scene, String> {
     let m = if m > 0.0 { m } else { 1.0 };
     let w = Want { w: if q.width > 0.0 { q.width } else { 640.0 }, h: if q.height > 0.0 { q.height } else { 400.0 }, ..Want::default() };
     let (mut x, mut y) = (q.x.or(o.x).unwrap_or((r[0] - m, r[1] + m)), q.y.or(o.y).unwrap_or((r[2] - m, r[3] + m)));
-    if o.equal != Some(false) && o.axes == Some(true) { equalize(&mut x, &mut y, &w, (q.x.is_some(), q.y.is_some())) }
+    if o.equal != Some(false) && o.axes.is_some_and(|a| a[0] || a[1]) { equalize(&mut x, &mut y, &w, (q.x.is_some(), q.y.is_some())) }
     if !(x.0 < x.1 && y.0 < y.1) { return Err("The plot range must go from a smaller number to a larger one".into()) }
-    let lab = |k: usize| o.labels.get(k).cloned().unwrap_or_default();
-    Ok(Scene {
-        title: o.title.clone(),
-        view: View::Flat(Scene2 { x: AxisSpec { label: lab(0), ..AxisSpec::new(x.0, x.1) }, y: AxisSpec { label: lab(1), ..AxisSpec::new(y.0, y.1) }, equal: o.equal != Some(false), axes: o.axes.unwrap_or(false), items: it, features: vec![], legend: vec![], live: false }),
+    let mut s = Scene {
+        title: std::mem::take(&mut o.title),
+        view: View::Flat(Scene2 { x: AxisSpec::new(x.0, x.1), y: AxisSpec::new(y.0, y.1), equal: o.equal != Some(false), axes: false, items: it, features: vec![], legend: vec![], live: false, dress: Dress::default() }),
         status: Status { grade: Grade::Exact, reason: "Every shape is drawn where its coordinates put it".into() },
-        notes: o.notes, controls: vec![], source: String::new(),
-    })
+        notes: std::mem::take(&mut o.notes), controls: vec![], source: String::new(),
+    };
+    dressed("Graphics", &mut s, &mut o)?;
+    Ok(s)
 }
 fn graphics3(a: &[Expr], q: &Request) -> Result<Scene, String> {
-    let Args { body, o } = split(a, true)?;
+    let Args { body, o } = split("Graphics3D", a)?;
     let [b] = &body[..] else { return Err("Write it as Graphics3D[{shapes}]".into()) };
-    let mut sc = Scene3 { lo: [f64::INFINITY; 3], hi: [f64::NEG_INFINITY; 3], ratio: [1.0; 3], labels: std::array::from_fn(|k| o.labels.get(k).cloned().unwrap_or_default()), surfaces: vec![], curves: vec![], points: vec![], legend: vec![], axes: o.axes.unwrap_or(false) };
-    let pen = Pen { s: Style { paint: Paint::Series(0), width: 2.0, dash: false, alpha: 1.0 }, size: 4.0, set: false };
+    let mut sc = Scene3 { lo: [f64::INFINITY; 3], hi: [f64::NEG_INFINITY; 3], ratio: [1.0; 3], labels: std::array::from_fn(|k| o.labels.get(k).cloned().unwrap_or_default()), surfaces: vec![], curves: vec![], points: vec![], legend: vec![], axes: o.axes.is_some_and(|a| a[0]) };
+    let pen = Pen { s: Style { paint: Paint::Series(0), width: 2.0, dash: Dash::Solid, alpha: 1.0 }, size: 4.0, set: false, edge: None, hollow: false };
     walk3(b, &mut pen.clone(), &mut sc, if q.detail > 0 { q.detail } else { 40 })?;
     let pts = sc.surfaces.iter().flat_map(|s| s.mesh.pos.iter()).chain(sc.curves.iter().flat_map(|c| c.0.iter().flatten())).chain(sc.points.iter().flat_map(|p| p.0.iter()));
     let (mut lo, mut hi) = (sc.lo, sc.hi);
@@ -693,10 +704,12 @@ fn graphics3(a: &[Expr], q: &Request) -> Result<Scene, String> {
     let big = (0..3).map(|k| hi[k] - lo[k]).fold(0.0, f64::max).max(1e-9);
     for k in 0..3 { let m = 0.03 * big; lo[k] -= m; hi[k] += m }
     // normals were given in true shape; the renderer expects them in the box
+    if !o.styles.is_empty() || o.mesh.is_some() || !o.names.is_empty() { return Err("Graphics3D has no curves of its own; put the colour before the shape: Graphics3D[{Red, Sphere[]}]".into()) }
     sc.ratio = std::array::from_fn(|k| (hi[k] - lo[k]) / (1.06 * big));
     let r = sc.ratio;
     for s in &mut sc.surfaces { for n in &mut s.mesh.nor { *n = mesh::unit(std::array::from_fn(|k| n[k] * r[k])) } }
     (sc.lo, sc.hi) = (lo, hi);
+    if let Some(r) = o.ratio { sc.ratio = r }
     Ok(Scene { title: o.title, view: View::Solid(sc), status: Status { grade: Grade::Exact, reason: "Every shape is drawn where its coordinates put it".into() }, notes: o.notes, controls: vec![], source: String::new() })
 }
 fn walk3(e: &Expr, pen: &mut Pen, sc: &mut Scene3, n: usize) -> Result<(), String> {
