@@ -264,7 +264,9 @@ pub fn lettered(t: &str, brain: &mut dyn Brain) -> Reply {
     let (Some("Integrate"), [f, r]) = (e.head_name(), e.args()) else { return None };
     let f = undecimal(f);
     let (x, ends) = match r.args_of("List") { Some([x, a, b]) => (x.clone(), Some((undecimal(a), undecimal(b)))), _ => (r.clone(), None) };
-    let vs: Vec<Expr> = f.variables().into_iter().filter(|v| *v != x).collect();
+    // The k of Product[.., {k, 1, 5}] is no letter that a value can be given to
+    let own = |v: &Expr| f.any(&mut |t| t.args_of("List").is_some_and(|l| l.len() > 1 && l[0] == *v));
+    let vs: Vec<Expr> = f.variables().into_iter().filter(|v| *v != x && !own(v)).collect();
     let far_ends = ends.as_ref().is_some_and(|(a, b)| is_infinite(b) || is_neg_infinity(a));
     if !far_ends || vs.is_empty() || vs.len() > 3 {
         if given.is_empty() {
