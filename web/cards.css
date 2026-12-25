@@ -105,6 +105,8 @@ ol.working strong { font-weight: 600; }
 .qb div:has(> .qb-grid) { max-width: none; }
 .qb-row, .qb-fence { display: flex; align-items: center; gap: .5em; }
 .qb-column { display: flex; flex-direction: column; gap: .35em; align-items: flex-start; }
+/* A line of text is no wider than a phone; a table or a picture has its own width */
+.layout .qb-column > div:not(:has(table, svg, img, math, input)) { max-width: calc(100vw - 32px); overflow-wrap: anywhere; }
 .qb-column.qb-middle { align-items: center; }
 .qb-column.qb-right { align-items: flex-end; }
 .qb-above, .qb-below { gap: .1em; align-items: flex-start; }

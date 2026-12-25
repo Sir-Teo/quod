@@ -651,7 +651,7 @@ fn credits(s: &System, all: &[&Record]) -> Vec<Credit> {
     let mut v: Vec<Credit> = vec![];
     for (r, x) in all.iter().flat_map(|r| r.sources().into_iter().map(move |x| (r, x))) {
         // The value is what this source says only if there is no other
-        let value = r.value().ok().filter(|v| r.sources().len() == 1 && !v.is_list() && !matches!(v.head_name(), Some("Grid" | "Row" | "Column" | "Tabular"))).map_or(String::new(), |v| s.reader.table.say(v));
+        let value = r.value().ok().filter(|v| r.sources().len() == 1 && !v.is_list() && !matches!(v.head_name(), Some("Grid" | "Row" | "Column" | "Tabular"))).map_or(String::new(), |v| v.as_str().map_or_else(|| s.reader.table.say(v), String::from));
         let c = Credit { claim: x.claim.clone(), value, valid: x.valid.clone().unwrap_or_default(), source: x.name.clone(), licence: x.licence.clone(), url: String::new(), retrieved: x.retrieved.clone() };
         if !v.iter().any(|o| o.claim == c.claim && o.source == c.source) {
             v.push(c);
