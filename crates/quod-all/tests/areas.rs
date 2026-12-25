@@ -12,9 +12,9 @@ fn signed(a: &Area) -> String {
     a.entries.iter().map(|e| format!("{}\t{}\tthis test\t2026\n", a.name, e.signature())).collect()
 }
 /// The areas of the program and the samples. The samples about triangles and lenses have names and wordings
-/// that figures and waves have as well.
+/// that figures and waves have as well, and constructions takes its triangles from figures.
 fn with_samples() -> Vec<&'static Area> {
-    quod_all::AREAS.iter().filter(|a| !matches!(a.name, "figures" | "waves")).chain(SAMPLES).copied().collect()
+    quod_all::AREAS.iter().filter(|a| !matches!(a.name, "figures" | "waves" | "constructions")).chain(SAMPLES).copied().collect()
 }
 fn read(all: Vec<&'static Area>) -> System {
     System::new(&all, quod_all::SETTLED, &all.iter().filter(|a| a.name != "molecules").map(|a| signed(a)).chain([signed(&quod_area::BASICS)]).collect::<String>(), Arc::new(Nowhere)).unwrap()
@@ -196,7 +196,7 @@ fn a_page_says_what_it_did() {
     assert_eq!(s.ask("perimeter of a tone of 40 Hz").misfit.unwrap(), "This needs a triangle, and \"a tone of 40 Hz\" is a sound.");
     assert_eq!(s.ask("area of the triangle with sides 3, 4, 5").answers.len(), 1);
     assert_eq!(s.ask("diameter of the crooked cottage").unknown, ["crooked", "cottage"]);
-    assert!(s.ask("chromatic polynomial of 1-2, 2-3").text(&s.reader).contains("cannot be computed yet"));
+    assert!(s.ask("edge chromatic number of 1-2, 2-3").text(&s.reader).contains("cannot be computed yet"));
     assert_eq!(s.reader.read("density of iron and gold").readings[0].expr.len(), 2);
 }
 #[test]

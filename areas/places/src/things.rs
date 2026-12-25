@@ -109,9 +109,15 @@ pub fn sunk(cx: &mut Cx, a: &[Expr]) -> R {
 }
 pub fn launched(cx: &mut Cx, a: &[Expr]) -> R {
     let (n, f) = one(cx, &a[0], SHIPS)?;
-    if !f[7].is_empty() { cx.note(say!("Its first voyage or service began in {when}", when = date(f[7]))) }
+    if !f[7].is_empty() { cx.note(say!("Its first voyage or service began: {when}", when = date(f[7]))) }
     if f[6].is_empty() { return cx.refuse(No::Unsupported, say!("There is no day on which {name} was launched here", name = n.name)) }
     text(date(f[6]))
+}
+pub fn voyage(cx: &mut Cx, a: &[Expr]) -> R {
+    let (n, f) = one(cx, &a[0], SHIPS)?;
+    if f[7].is_empty() { return cx.refuse(No::Unsupported, say!("The table here has no day for the first voyage of {name}", name = n.name)) }
+    if !f[6].is_empty() { cx.note(say!("It was launched on {when}", when = date(f[6]))) }
+    text(date(f[7]))
 }
 pub fn flight(cx: &mut Cx, a: &[Expr]) -> R {
     let (n, f) = one(cx, &a[0], PLANES)?;
@@ -213,7 +219,7 @@ pub fn read_sort(t: &str) -> Option<Expr> { let t = plain(t); SORTS.iter().find(
 pub fn is_by(e: &Expr) -> bool { matches!(e.as_str(), Some("height" | "length" | "span")) }
 /// How many of the list are surely complete: from there on a list would have gaps.
 fn full(sort: char, by: &str) -> usize {
-    match (sort, by) { ('b', _) => 17, ('t', _) => 5, ('d', _) => 7, ('r', "span") => 4, ('r', _) => 1, ('u', _) => 3, ('s', _) => 2, ('w', _) => 2, _ => 1 }
+    match (sort, by) { ('b', _) => 17, ('t', _) => 5, ('d', _) => 7, ('r', "span") => 2, ('r', _) => 1, ('u', _) => 3, ('s', _) => 2, ('w', _) => 2, _ => 1 }
 }
 /// Towns whose tallest building is surely in the table.
 const TOWNS: &[(&str, &str)] = &[("new york", "One World Trade Center"), ("new york city", "One World Trade Center"), ("nyc", "One World Trade Center"), ("manhattan", "One World Trade Center"), ("chicago", "Willis Tower"), ("los angeles", "Wilshire Grand Center"), ("san francisco", "Salesforce Tower"), ("london", "The Shard"), ("frankfurt", "Commerzbank Tower"), ("madrid", "Torre de Cristal"), ("warsaw", "Varso Tower"), ("moscow", "Federation Tower"), ("beijing", "CITIC Tower"), ("shanghai", "Shanghai Tower"), ("hong kong", "International Commerce Centre"), ("taipei", "Taipei 101"), ("tokyo", "Azabudai Hills Mori JP Tower"), ("seoul", "Lotte World Tower"), ("kuala lumpur", "Merdeka 118"), ("santiago", "Gran Torre Santiago")];

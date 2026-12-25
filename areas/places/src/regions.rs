@@ -150,6 +150,8 @@ pub fn area(cx: &mut Cx, a: &[Expr]) -> R {
     let (_, r, f) = one(cx, &a[0])?;
     if f[3].is_empty() { return none(cx, "area", r) }
     if !f[6].is_empty() { cx.note(say!("With its lakes, rivers and coastal waters. The land alone is {land}", land = sized(f[6], "km^2"))) }
+    // The Census Bureau has moved the border in the Gulf farther out since the older lists were made
+    if r.name == "Florida" { cx.note("By the Gazetteer of 2025, with the sea up to the border of the state. Older lists have 170,312 km², or 65,758 square miles") }
     done(sized(f[3], "km^2"))
 }
 pub fn density(cx: &mut Cx, a: &[Expr]) -> R {

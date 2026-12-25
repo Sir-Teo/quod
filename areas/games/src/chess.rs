@@ -189,7 +189,8 @@ fn is_line(t: &str) -> bool {
 pub fn read_position(t: &str) -> Option<Expr> {
     let t = t.trim().trim_matches('"').trim_end_matches('?');
     let low = t.to_lowercase();
-    if matches!(low.as_str(), "the starting position" | "starting position" | "the start" | "start" | "start position" | "the beginning" | "initial position" | "beginning") { return Some(Expr::str("start")) }
+    let low = low.trim_end_matches(" in chess").trim_end_matches(" of chess");
+    if matches!(low, "the starting position" | "starting position" | "the start" | "start" | "start position" | "the beginning" | "initial position" | "beginning") { return Some(Expr::str("start")) }
     let t = t.strip_prefix("after ").or(t.strip_prefix("fen ")).unwrap_or(t);
     // "e4" alone is a field and also a first move; "e2 to e4" is nothing here
     (Position::fen(t).is_some() || is_line(t)).then(|| Expr::str(t))
@@ -246,6 +247,56 @@ pub fn perft(cx: &mut Cx, a: &[Expr]) -> R {
     cx.note("Counted by playing every legal move. A half move is a move of one side");
     let n = go(cx, &p, d)?;
     done(Expr::from(n))
+}
+/// Different positions after so many half moves. A right to take in passing counts only where a pawn can use it.
+pub fn positions(cx: &mut Cx, a: &[Expr]) -> R {
+    let p = of(cx, &a[1])?;
+    let Some(d) = a[0].as_i64().filter(|d| (0..=3).contains(d)) else { return cx.refuse(No::Input, "Take a number of half moves from 0 to 3. After that there are too many to compare here") };
+    let mut now = vec![p];
+    for _ in 0..d {
+        let mut seen = std::collections::BTreeSet::new();
+        let mut next = vec![];
+        for p in &now {
+            let v = p.moves();
+            cx.spend(1500 * v.len() as u64 + 300)?;
+            for m in v { let q = p.after(m); if seen.insert(q.text()) { next.push(q) } }
+        }
+        now = next;
+    }
+    cx.note("A half move, or ply, is a move of one side. Positions that come up in several ways count once");
+    done(Expr::from(now.len() as i64))
+}
+fn mates(p: &Position, m: Move) -> bool {
+    let q = p.after(m);
+    q.in_check() && q.moves().is_empty()
+}
+/// The first moves after which nothing helps any more.
+pub fn mate_in(cx: &mut Cx, a: &[Expr]) -> R {
+    let p = of(cx, &a[0])?;
+    let Some(n) = a[1].as_i64().filter(|n| (1..=2).contains(n)) else { return cx.refuse(No::Input, "Mates in 1 or 2 moves are looked for here") };
+    let all = p.moves();
+    if all.is_empty() { return cx.refuse(No::Undefined, "The game is over in this position") }
+    let mut v = vec![];
+    for m in &all {
+        cx.spend(10_000)?;
+        let mut good = mates(&p, *m);
+        // A mate in 2: whatever the other side answers, a mate in 1 follows
+        if !good && n == 2 {
+            let q = p.after(*m);
+            let back = q.moves();
+            good = !back.is_empty();
+            for r in back {
+                cx.spend(300_000)?;
+                let s = q.after(r);
+                if !s.moves().into_iter().any(|m| mates(&s, m)) { good = false; break }
+            }
+        }
+        if good { v.push(p.written(*m, &all)) }
+    }
+    v.sort();
+    let s = side(p.white);
+    if v.is_empty() { cx.note(say!("{s} is to move and has no mate in {n}", s, n)) } else { cx.note(say!("{s} is to move. Every legal move and every answer was tried", s)) }
+    done(Expr::list(v.into_iter().map(Expr::str).collect()))
 }
 /// A piece with its middle in the field at `at`. Black is filled, White has an outline and a light inside.
 pub fn piece(mut p: Picture, k: u8, white: bool, at: [f64; 2]) -> Picture {

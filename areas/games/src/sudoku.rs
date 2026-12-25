@@ -1,7 +1,7 @@
 //! Sudoku: solving, counting, making. A solution is only shown after it has been held against the rules and the given numbers.
 use crate::small::done;
 use quod_area::draw::Picture;
-use quod_area::{say, Cx, No, R};
+use quod_area::{say, Cx, No, Out, R};
 use quod_expr::Expr;
 
 type Grid = [u8; 81];
@@ -26,6 +26,17 @@ fn expr(g: &Grid) -> Expr {
 }
 pub fn read(t: &str) -> Option<Expr> {
     signs(t.trim().trim_matches('"')).map(|g| typed(&g))
+}
+/// What looks like a sudoku and has not 81 cells
+pub fn is_part(e: &Expr) -> bool {
+    e.as_str().is_some_and(|t| (3..200).contains(&t.len()) && t.len() != 81 && t.bytes().all(|b| b == b'.' || b.is_ascii_digit()))
+}
+pub fn read_part(t: &str) -> Option<Expr> {
+    let t = t.replace([' ', '\n'], "").replace(['_', '*'], ".");
+    Some(Expr::str(t)).filter(is_part)
+}
+pub fn part(_: &mut Cx, a: &[Expr]) -> R {
+    Ok(Out::Done(Expr::str(format!("These are {} cells, and a sudoku has 81. Write them row after row, with a dot or 0 for each empty one", a[0].as_str().map_or(0, str::len)))))
 }
 pub fn said(e: &Expr) -> String {
     grid(e).map_or_else(|| "a sudoku".into(), |g| format!("a sudoku with {} numbers", g.iter().filter(|x| **x > 0).count()))

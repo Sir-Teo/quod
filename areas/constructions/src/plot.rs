@@ -85,7 +85,9 @@ pub fn plot(cx: &mut Cx, a: &[Expr]) -> R {
         if let Thing::Point(q) = t {
             let own = free.contains(&k) || c.0[k].1.args()[0].as_str() == Some("on");
             p = p.disc(*q, if own { 2.6 } else { 1.8 } * unit, if own { "series2" } else { "ink" });
-            if !hidden(n) { p = p.text([q[0] + 4.0 * unit, q[1] + 4.0 * unit], n.as_str(), "ink", 1); }
+            // At the right edge, where a point can be pulled to, its name stands to the left of it
+            let left = q[0] > w[0][1] - 12.0 * unit;
+            if !hidden(n) { p = p.text([q[0] + if left { -4.0 } else { 4.0 } * unit, q[1] + 4.0 * unit], n.as_str(), "ink", if left { -1 } else { 1 }); }
         }
     }
     let frame = Expr::list(w.iter().map(|r| Expr::list(r.map(Expr::real).to_vec())).collect());

@@ -10,12 +10,17 @@ is it true that BM = MC with A=(0,0), B=(4,0), C=(0,3), M = midpoint B C, m = li
 how do I construct an equilateral triangle	CompassSteps["equilateral triangle"]	Picture
 can you construct a regular heptagon	CompassSteps["regular 7-gon"]	
 how do I construct an angle of 75 degrees	CompassSteps["angle of 75 degrees"]	
+how do you find the centre of a circle with a compass	CompassSteps["centre of a circle"]	Picture
 can you trisect an angle with compass and straightedge	CompassPossibleQ["trisect any angle"]	
 is it possible to square the circle	CompassPossibleQ["square the circle"]	
 can a regular 17-gon be constructed with compass and straightedge	ConstructiblePolygonQ[17]	
+can a regular heptagon be constructed with ruler and compass	ConstructiblePolygonQ[7]	
 is it possible to construct a regular heptagon	ConstructiblePolygonQ[7]	
 can an angle of 20 degrees be constructed with compass and straightedge	ConstructibleAngleQ[Quantity[20, "deg"]]	
 can a 40 degree angle be constructed with compass and straightedge	ConstructibleAngleQ[Quantity[40, "deg"]]	
+is a 1 degree angle constructible	ConstructibleAngleQ[Quantity[1, "deg"]]	
+is cos(20°) constructible	ConstructibleRatioQ[Quantity[20, "deg"]]	
+is sin 18 degrees constructible	ConstructibleRatioQ[Quantity[18, "deg"]]	
 angle bisector of A(0,0) B(4,0) C(0,3)	AngleBisector[{{0, 0}, {4, 0}, {0, 3}}]	Picture
 angle at (0,0) between (1,0) and (0,1)	AngleAtPoint[{1, 0}, {0, 0}, {0, 1}]	
 angles of the triangle (0,0), (1,0), (0,1)	CornerAngles[{{0, 0}, {1, 0}, {0, 1}}]	Picture
@@ -37,3 +42,18 @@ centroid of (0,0), (4,0), (1,3)	TriangleCentre[{{0, 0}, {4, 0}, {1, 3}}, "centro
 circumcenter of the triangle (0,0), (4,0), (0,3)	TriangleCentre[{{0, 0}, {4, 0}, {0, 3}}, "circumcentre"]	Picture
 incenter of the triangle (0,0), (4,0), (0,3)	TriangleCentre[{{0, 0}, {4, 0}, {0, 3}}, "incentre"]	Picture
 incircle of the triangle (0,0), (4,0), (0,3)	Incircle[{{0, 0}, {4, 0}, {0, 3}}]	Picture
+construct the perpendicular bisector of A(0,0) B(6,2)	PerpendicularBisector[{{0, 0}, {6, 2}}]	Picture ; With the compass
+draw the perpendicular from P(3,4) to the line y=0	PerpendicularFrom[{3, 4}, {0, 1, 0}]	
+perpendicular from (2,0) to y = x	PerpendicularFrom[{2, 0}, {-1, 1, 0}]	
+circumcircle of A(0,0) B(4,0) C(0,3)	Circumcircle[{{0, 0}, {4, 0}, {0, 3}}]	Picture ; With the compass
+circumcircle of (0,0) (1,1) (2,2)	Circumcircle[{{0, 0}, {1, 1}, {2, 2}}]	
+euler line of A(0,0) B(4,0) C(1,3)	EulerLine[{{0, 0}, {4, 0}, {1, 3}}]	Picture
+nine point circle of A(0,0) B(4,0) C(1,3)	NinePointCircle[{{0, 0}, {4, 0}, {1, 3}}]	Picture
+intersection of the line y = x and the circle x^2 + y^2 = 8	LineMeetsCircle[{-1, 1, 0}, {0, 0, 8}]	
+tangent from the point (5,0) to the circle x^2+y^2=9	CircleTangents[{5, 0}, {0, 0, 9}]	
+tangents to x^2 + y^2 - 4x = 0 from (0,2)	CircleTangents[{0, 2}, {2, 0, 4}]	
+tangent from the point (1,0) to the circle x^2+y^2=9	CircleTangents[{1, 0}, {0, 0, 9}]	
+construct a triangle with sides 1 2 5	TriangleSteps[TriangleFrom[{"a" -> 1, "b" -> 2, "c" -> 5}]]	
+construct a triangle with angles 50 60 70	TriangleSteps[TriangleFrom[{"alpha" -> Quantity[50, "deg"], "beta" -> Quantity[60, "deg"], "gamma" -> Quantity[70, "deg"]}]]	
+construct a triangle with a=3, b=7 and angle A=40 degrees	TriangleSteps[TriangleFrom[{"a" -> 3, "b" -> 7, "alpha" -> Quantity[40, "degrees"]}]]	
+bisect 70 degree angle	HalfAngle[Quantity[70, "deg"]]	With the compass

@@ -38,24 +38,26 @@ for r in S:
     T.append((int(r['POPESTIMATE2025']), n, abbr[r['STNAME']], c))
 T.sort(key=lambda t: (-t[0], t[1]))
 put('towns.txt', 'US Census Bureau, Vintage 2025 estimates, public domain', [f"{n}\t{s}\t{p}\t{' '.join(map(str, c))}" for p, n, s, c in T])
-# ---- ZIP codes: the place and the county with the largest part of the land of each area
-def largest(f, name, geo):
+# ---- ZIP codes: the county with the largest part of the land of each area, and the places that have a real share of it: a twentieth
+# of the land, or a third of the place itself, the largest share first. A ; in front says that most of the land is in none of them,
+# as in the country or in the townships of New Jersey, which the Census Bureau does not count as places
+def largest(f, name, geo, whole):
     best = {}
     for r in csv.DictReader(open(f'{dl}/{f}', encoding='utf-8-sig'), delimiter='|'):
         z = r['GEOID_ZCTA5_20']
         if z and r[geo]:
-            a = int(r['AREALAND_PART']); best.setdefault(z, []).append((a, r[geo], r[name]))
+            a = int(r['AREALAND_PART']); best.setdefault(z, []).append((a, r[geo], r[name], int(r[whole])))
     return {z: sorted(v, reverse=True) for z, v in best.items()}
-place, cty = largest('zp.txt', 'NAMELSAD_PLACE_20', 'GEOID_PLACE_20'), largest('zc.txt', 'NAMELSAD_COUNTY_20', 'GEOID_COUNTY_20')
+place, cty = largest('zp.txt', 'NAMELSAD_PLACE_20', 'GEOID_PLACE_20', 'AREALAND_PLACE_20'), largest('zc.txt', 'NAMELSAD_COUNTY_20', 'GEOID_COUNTY_20', 'AREALAND_COUNTY_20')
 fips = {f[:2]: C[k].split('\t')[1] for f, k in county.items()}
 rows, last, group = [], None, []
 Z = []
 for z in sorted(cty):
     k = cty[z][0]; s = fips.get(k[1][:2])
     if not s: continue
-    p = place.get(z, []); n = bare(p[0][2]) if p else ''
-    # A place that touches the area with a small corner only does not name it
-    if p and p[0][0] * 20 < sum(x[0] for x in cty[z]) and len(p) > 1 and p[0][0] < 200000: n = ''
+    land = sum(x[0] for x in cty[z])
+    p = [x for x in place.get(z, []) if x[1][:2] == k[1][:2] and x[0] and (x[0] * 20 >= land or x[0] * 3 >= x[3])]
+    n = ';' * (sum(x[0] for x in p) * 2 < land and p != []) + ';'.join(dict.fromkeys(bare(x[2]) for x in p))
     Z.append((z, s, n, re.sub(r' (County|Parish)$', '', k[2])))
 lines = []
 for z, s, n, k in Z:
@@ -74,15 +76,28 @@ for l in open(f'{dl}/p1.txt', encoding='utf8'):
     if not m: continue
     if not m[2]: A[m[1]] = m[3]
     elif ', ' in m[3]: P[m[1]][m[3]] += 1
-fixed = {'Washington D.C.': 'District of Columbia', 'Washington State': 'Washington'}
+# For these the file has the single towns only
+for c, t in {'203': 'Connecticut', '242': 'Bahamas', '310': 'California', '340': 'U.S. Virgin Islands', '345': 'Cayman Islands', '649': 'Turks and Caicos Islands', '671': 'Guam', '713': 'Texas', '718': 'New York', '809': 'Dominican Republic', '876': 'Jamaica', '905': 'Ontario'}.items(): A.setdefault(c, t)
+# And these it does not have: islands with files of their own, and the newest codes, by the list of the North American Numbering Plan
+for c, t in {'246': 'Barbados', '264': 'Anguilla', '268': 'Antigua and Barbuda', '284': 'British Virgin Islands', '441': 'Bermuda', '473': 'Grenada', '658': 'Jamaica', '664': 'Montserrat', '670': 'Northern Mariana Islands', '684': 'American Samoa', '721': 'Sint Maarten', '758': 'Saint Lucia', '767': 'Dominica', '784': 'Saint Vincent and the Grenadines', '787': 'Puerto Rico', '829': 'Dominican Republic', '849': 'Dominican Republic', '868': 'Trinidad and Tobago', '869': 'Saint Kitts and Nevis', '939': 'Puerto Rico', '436': 'Ohio', '457': 'Louisiana', '621': 'Texas', '624': 'New York', '729': 'Tennessee', '837': 'California', '861': 'Illinois'}.items(): A.setdefault(c, t)
+# A code that was laid over older ones has their towns, by the same list
+for x in '''220 740; 223 717; 227 301 240; 235 573; 236 604 250 778; 249 705; 257 778 604 250; 272 570; 274 920; 279 916; 283 513; 324 904; 326 937; 327 870; 329 845; 331 630; 339 781; 341 510; 343 613; 346 713 281 832; 350 209; 351 978; 353 608; 354 450; 363 516; 364 270; 365 905 289; 367 418; 368 403 780; 369 707; 380 614; 382 519 226; 385 801; 424 310; 428 506; 430 903; 431 204; 436 440; 442 760; 447 217; 448 850; 457 318; 458 541; 463 317; 464 708; 468 819; 470 404 678 770; 472 910; 474 306; 475 203; 531 402; 534 715; 539 918; 548 519 226; 551 201; 557 314; 564 360; 567 419; 572 405; 579 450; 581 418; 582 814; 584 204; 587 403 780; 621 713 281 832; 624 716; 628 415; 629 615; 639 306; 640 609; 645 305 786; 647 416; 656 813; 657 714; 667 410 443; 669 408; 672 604 250 778; 680 315; 681 304; 683 705; 686 804; 689 407; 725 702; 729 423; 730 618; 737 512; 738 213 323; 742 289 905; 743 336; 747 818; 748 970; 753 613; 754 954; 762 706; 782 902; 820 805; 821 864; 825 403 780; 826 540; 835 610 484; 837 530; 838 518; 839 803; 840 909; 848 732; 854 843; 861 309; 873 819; 878 412 724; 879 709; 917 212 718; 929 347 718; 930 812; 938 256; 943 404 770 678; 945 214 469 972; 947 248; 948 757; 959 860; 975 816; 983 303 720; 984 919; 986 208'''.split('; '):
+    c, *b = x.split()
+    if P[c]: continue
+    for q in b:
+        P[c] += P[q]
+        if ', ' in A[q]: P[c][A[q]] += 9999
+    if len(b) == 1 and c in A and ', ' in A[b[0]] and ', ' not in A[c]: A[c] = A[b[0]]
+fixed = {'British Colombia': 'British Columbia', 'QC': 'Quebec', 'ON': 'Ontario', 'Washington D.C.': 'District of Columbia', 'Washington State': 'Washington'}
 o = []
 for c, t in sorted(A.items()):
-    towns = [n for n, _ in P[c].most_common(4)]
+    # Without streets and the short form of Charlotte Amalie
+    towns = [n for n, _ in P[c].most_common(9) if n.count(', ') == 1 and 'Chtam' not in n][:4]
     # "New York, NY" is a town and its state at once
     m = re.match(r'(.+), ([A-Z]{2})$', t)
-    st_ = m[2] if m else fixed.get(t, t); main = m[1] if m else ''
+    st_ = fixed.get(m[2], m[2]) if m else fixed.get(t, t); main = m[1] if m else ''
     o.append(f"{c}\t{abbr.get(st_, st_)}\t{';'.join(dict.fromkeys([main] + [x.rsplit(', ', 1)[0] for x in towns]))}")
-put('phones.txt', 'libphonenumber, geocoding for +1, Apache License 2.0', o)
+put('phones.txt', 'libphonenumber, geocoding for +1, Apache License 2.0; the newest codes and those laid over others: Wikipedia, List of North American Numbering Plan area codes, facts only', o)
 # ---- airports
 land = {r['code']: r['name'] for r in rd('countries.csv')}
 money = set('AED AFN ALL AMD ANG AOA ARS AUD AWG AZN BAM BBD BDT BGN BHD BIF BMD BND BOB BRL BSD BTN BWP BYN BZD CAD CDF CHF CLP CNY COP CRC CUP CVE CZK DJF DKK DOP DZD EGP ERN ETB EUR FJD FKP GBP GEL GHS GIP GMD GNF GTQ GYD HKD HNL HRK HTG HUF IDR ILS INR IQD IRR ISK JMD JOD JPY KES KGS KHR KMF KPW KRW KWD KYD KZT LAK LBP LKR LRD LSL LYD MAD MDL MGA MKD MMK MNT MOP MRU MUR MVR MWK MXN MYR MZN NAD NGN NIO NOK NPR NZD OMR PAB PEN PGK PHP PKR PLN PYG QAR RON RSD RUB RWF SAR SBD SCR SDG SEK SGD SHP SLE SOS SRD SSP STN SVC SYP SZL THB TJS TMT TND TOP TRY TTD TWD TZS UAH UGX USD UYU UZS VED VND VUV WST XAF XCD XOF XPF YER ZAR ZMW ZWL'.split())
@@ -97,7 +112,9 @@ def city(r):
     m = re.split(r' ?[(,/]', r['municipality'])[0].strip()
     # The town that is served, where the airport lies in a small place beside it
     return {'NRT': 'Tokyo', 'LIN': 'Milan', 'MXP': 'Milan', 'KUL': 'Kuala Lumpur', 'SZB': 'Kuala Lumpur', 'TPE': 'Taipei', 'IAD': 'Washington', 'EDI': 'Edinburgh', 'SAW': 'Istanbul', 'ATH': 'Athens'}.get(r['iata_code'], m)
-put('airports.txt', 'OurAirports, public domain', [f"{r['iata_code']}\t{r['icao_code'] or r['gps_code']}\t{r['name']}\t{city(r)}\t{r['iso_country']}\t{float(r['latitude_deg']):.4f}\t{float(r['longitude_deg']):.4f}\t{r['elevation_ft']}\t{rank[r['type']]}" for r in S])
+# The height of Zhangjiajie is a slip there; the English Wikipedia and OpenFlights have about 700 feet
+high = {'DYG': '712'}
+put('airports.txt', 'OurAirports, public domain', [f"{r['iata_code']}\t{r['icao_code'] or r['gps_code']}\t{r['name']}\t{city(r)}\t{r['iso_country']}\t{float(r['latitude_deg']):.4f}\t{float(r['longitude_deg']):.4f}\t{high.get(r['iata_code'], r['elevation_ft'])}\t{rank[r['type']]}" for r in S])
 one = ''.join(sorted(r['iata_code'] for r in S if r['type'] == 'large_airport' and r['iata_code'] not in money | other))
 every = ''.join(sorted(r['iata_code'] for r in S if r['type'] == 'large_airport'))
 open(f'{out}/codes.names', 'w').write(one + '\n'); print('large', len(every) // 3, 'alone', len(one) // 3)
