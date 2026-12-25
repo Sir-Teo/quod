@@ -125,7 +125,7 @@ pub fn sheet(text: &str) -> Option<Page> {
             let big: Vec<String> = r.lines.iter().filter(|l| l.mark == Mark::Follows && !l.how.is_empty()).map(|l| l.number.to_string()).collect();
             let mut lines: Vec<Piece> = vec!["Nothing is open".into()];
             // A step may be as large as somebody likes, but it is said
-            if !big.is_empty() { lines.push(format!("Large step{} in line{} {}: it follows, but the reason is not written there", plural(&big), plural(&big), big.join(", ")).into()); }
+            if !big.is_empty() { lines.push((if big.len() > 1 { format!("Large steps in lines {}: they follow, but the reasons are not written there", big.join(", ")) } else { format!("A large step in line {}: it follows, but the reason is not written there", big[0]) }).into()); }
             answer("The proof is complete", lines, Grade::proved(proof), if r.own { "A separate checker accepted the proof file below. It was made from these lines" } else { "Every line follows. The proof file below is the machine's own, because these lines could not be put into one; a separate checker accepted it" })
         }
         None if r.lines.is_empty() => answer("To prove", vec!["Write the first line of the proof below the statement".into()], Grade::NO_CLAIM, ""),
@@ -134,7 +134,7 @@ pub fn sheet(text: &str) -> Option<Page> {
     let missing: Vec<String> = [(Mark::Wrong, "does not follow", "do not follow"), (Mark::Open, "is not settled", "are not settled"), (Mark::Unread, "was not read", "were not read")].into_iter().filter_map(|(m, one, many)| { let v = bad(m); (!v.is_empty()).then(|| format!("Line{} {} {}", plural(&v), v.join(", "), if v.len() > 1 { many } else { one })) }).collect();
     if let (Some(a), false) = (&mut p.answer, missing.is_empty()) { a.lines.insert(0, missing.join(". ").into()); }
     let forms = if r.lines.is_empty() { r.statement.as_ref().map_or(vec![], quod_prove::sheet::forms) } else { vec![] };
-    p.cards.push(Card::new("sheet", if r.lines.is_empty() { "Ways to begin" } else { "Line by line" }, Body::Working { json: report(&r, text, &forms), text: plain_lines(&r) }));
+    p.cards.push(Card::new("sheet", if r.lines.is_empty() { "Ways to begin" } else { "Line by line" }, Body::Working { json: report(&r, text, &forms), text: plain_lines(&r, &forms) }));
     if let (Some(f), Some(_)) = (&r.file, proof) { p.cards.push(taken(f)); }
     Some(p)
 }
@@ -165,7 +165,7 @@ fn report(r: &Sheet, text: &str, forms: &[(&str, String)]) -> String {
     let hint = if r.complete { "null".into() } else { esc(&format!("{text}\nhint")) };
     format!("{{\"proof\":true,\"lines\":[{}],\"hints\":[{}],\"hint\":{hint},\"forms\":[{}]}}", list(lines.collect()), list(r.hints.iter().map(|h| esc(h)).collect()), list(forms.collect()))
 }
-fn plain_lines(r: &Sheet) -> String {
+fn plain_lines(r: &Sheet, forms: &[(&str, String)]) -> String {
     let mut o = String::new();
     for l in &r.lines {
         let words: Vec<&str> = [mark(l.mark).1, &l.why].into_iter().filter(|w| !w.is_empty()).collect();
@@ -173,6 +173,7 @@ fn plain_lines(r: &Sheet) -> String {
         if !l.read.is_empty() && l.mark != Mark::Unread { o += &format!("     {}read as {}\n", "  ".repeat(l.depth), l.read); }
         if !words.is_empty() { o += &format!("     {}{}\n", "  ".repeat(l.depth), words.join(". ")); }
     }
+    for (name, t) in forms { o += &format!("{name}\n"); t.lines().for_each(|l| o += &format!("     {l}\n")); }
     for h in &r.hints { o += &format!("Hint: {h}\n"); }
     o
 }

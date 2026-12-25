@@ -21,7 +21,7 @@ const ASK = [
   ['y = a x^2 + b x + c', 'b^2/(4*a)', 'drawing'], ['x^2 + y^2 = r^2', 'radius Abs[r]', 'drawing'], ['rent = 900, food = 400, rent + food', '1300', 'table'], ['steps of sqrt(x+3) = x-3', 'x = 6', 'steps'],
   ['0.125 as a fraction', '1/8'], ['60 km / 1.5 h', '40 km/h'], ['factor 2^67 - 1', '193707721'], ['250!/248!', '62250'], ['3^40 mod 1000007', '436843'],
   ['Row[{Style["one", Red], Style["two", Orange], Style["three", Yellow], Style["four", Pink]}]', null, 'layout'],
-  ['12/3/2024', ''], ['slove 3x = 12', 'x = 4'], ['2x + 3 = 7\n2x = 4\nx = 3', 'Line 3', 'working'], ['asdfgh qwerty', null],
+  ['12/3/2024', ''], ['slove 3x = 12', 'x = 4'], ['2x + 3 = 7\n2x = 4\nx = 3', 'Line 3', 'working'], ['prove: if n is odd then n^2 is odd\nn = 2k + 1\nn^2 = 4k^2 + 1', 'Line 2', 'working'], ['asdfgh qwerty', null],
   ['(a+b)^2 = a^2 + b^2', 'the left side is 4 and the right side is 2'], ['prove that a^2 + b^2 >= 2 a b', '2*', 'files'], ['work to bring 2 kg from rest to 3 m/s is 9 J', '9', 'files'], ['x^2 = 5x', 'x = 5'],
 ];
 
@@ -101,7 +101,8 @@ function look() {
   }
   const answered = (p, q) => p.waitForFunction(q => now && now.text === q && now.done, q, { timeout: 60000 });
   const check = async (p, where) => { for (const w of await p.evaluate(look)) fault(where, w); };
-  const test = async (name, f) => { const n = wrong.length; try { await f(); } catch (e) { fault(name, e.message.split('\n')[0]); } console.log(`${wrong.length === n ? 'ok   ' : 'WRONG'}  ${name}`); };
+  // ONLY=proof runs the tests with that word in their names
+  const test = async (name, f) => { if (process.env.ONLY && !name.includes(process.env.ONLY)) return; const n = wrong.length; try { await f(); } catch (e) { fault(name, e.message.split('\n')[0]); } console.log(`${wrong.length === n ? 'ok   ' : 'WRONG'}  ${name}`); };
   const same = (name, a, b) => { if (a !== b) fault(name, `${JSON.stringify(a)} instead of ${JSON.stringify(b)}`); };
 
   await test('the files as they are published', files);
@@ -518,6 +519,55 @@ function look() {
     // The table goes along when the notebook is saved as a page
     await alone(s, 'saved with a table', [['calories in 3 eggs', 'kcal', 'ask']]);
     await c.close();
+  });
+  for (const width of [420, 1100]) await test(`a proof line by line, keyboard only, ${width} px`, async () => {
+    const d = await open(width, 'light', { hasTouch: false, isMobile: false }, 'notebook.html');
+    const said = want => d.waitForFunction(want => document.querySelector('.cell.ask .out')?.innerText.includes(want), want, { timeout: 60000 });
+    const at = () => d.evaluate(() => { const n = document.activeElement; return n.className.includes('gap') ? 'gap' : (n.getAttribute('aria-label') || n.textContent || n.tagName).trim(); });
+    const tab = async (want, key = 'Tab') => { for (let k = 0; k < 80 && !(await at()).startsWith(want); k++) await d.keyboard.press(key); if (!(await at()).startsWith(want)) throw Error(`${want} is not reached with ${key}`); };
+    const line = async t => { await d.keyboard.type(t); await d.keyboard.press('Enter'); };
+    await d.evaluate(() => { edit({ op: 'remove', ids: [...S.order] }); document.activeElement.blur(); document.querySelector('#doc').scrollIntoView(); });
+    await tab('Between two cells');
+    await d.keyboard.press('Alt+Digit6');
+    same('the caret stands in the proof', (await at()).startsWith('Proof, line by line'), true);
+    await line('if n is odd then n^2 is odd');
+    await said('Ways to begin');
+    await line('n = 2k + 1');
+    await said('Follows from the condition n is odd');
+    await line('n^2 = 4k^2 + 1');
+    await said('Does not follow. For k = 1, n = 3');
+    if ((await d.innerText('.cell.ask .out')).includes('is complete')) fault('a proof line by line', 'it is called complete');
+    if (SHOTS) await d.screenshot({ path: path.join(SHOTS, `proof-wrong-${width}.png`), fullPage: true });
+    // Back into the wrong line, and Ctrl+Enter runs without a new one
+    await d.keyboard.press('ArrowUp'); await d.keyboard.press('End');
+    for (let k = 0; k < 4; k++) await d.keyboard.press('Backspace');
+    await d.keyboard.type(' + 4k + 1'); await d.keyboard.press('Control+Enter');
+    await said('Not complete yet'); await d.waitForFunction(() => !document.querySelector('.cell.ask .out').innerText.includes('Does not follow'), null, { timeout: 60000 });
+    await d.keyboard.press('ArrowDown');
+    await tab('Hint'); await d.keyboard.press('Enter');
+    await said('Hint. ');
+    same('the caret is back in the proof', (await at()).startsWith('Proof, line by line'), true);
+    await d.keyboard.press('Enter');
+    await line('= 2(2k^2 + 2k) + 1');
+    await line('so n^2 is odd');
+    await said('The proof is complete'); await said('PROVED');
+    if ((await d.innerText('.cell.ask .out')).includes('Hint. ')) fault('a proof line by line', 'a hint that nobody asked for');
+    await check(d, `a proof, ${width} px`);
+    if (SHOTS) await d.screenshot({ path: path.join(SHOTS, `proof-${width}.png`), fullPage: true });
+    // A form that is filled in, and the notebook as it is kept
+    await d.evaluate(() => { edit({ op: 'remove', ids: [...S.order] }); document.activeElement.blur(); });
+    await tab('Between two cells'); await d.keyboard.press('Alt+Digit6');
+    await line('n^2 + n is even for every whole number n');
+    await said('Cases'); await tab('Cases'); await d.keyboard.press('Enter');
+    await said('Case 2');
+    for (let k = 0; k < 3; k++) await d.keyboard.press('ArrowUp');
+    await d.keyboard.press('End');
+    await line(''); await d.keyboard.press('ArrowUp'); await d.keyboard.type('n = 2k'); await d.keyboard.press('Control+Enter');
+    await said('Follows from line 1. k is a new letter');
+    if (SHOTS) await d.screenshot({ path: path.join(SHOTS, `proof-cases-${width}.png`), fullPage: true });
+    await d.reload(); await d.waitForSelector('html[data-ready]');
+    same('it comes back as a proof', await d.evaluate(() => isProof(cells.get(S.order[0]).data)), true);
+    await d.context().close();
   });
   await test('forms in a notebook that somebody sent', async () => {
     const c = await browser.newContext({ serviceWorkers: 'block' }), s = await c.newPage();

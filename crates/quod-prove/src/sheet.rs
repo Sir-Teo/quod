@@ -431,7 +431,6 @@ impl Page {
     fn frame(&mut self) -> &mut Frame { self.frames.last_mut().expect("the whole proof") }
     fn say(&mut self, number: usize, source: &str, mark: Mark, read: String, why: String, how: Vec<String>) {
         let depth = self.frames.len() - 1;
-        let read = if read.replace(' ', "") == source.trim().replace(' ', "") { String::new() } else { read };
         // Several claims on one line: the worst of them is the mark
         if let Some(l) = self.lines.last_mut().filter(|l| l.number == number) {
             let bad = |m: Mark| match m { Mark::Unread => 6, Mark::Wrong => 5, Mark::Open => 4, Mark::Part => 3, Mark::Follows => 2, Mark::Given => 1, _ => 0 };
@@ -1042,7 +1041,7 @@ impl Page {
         if f.ind.is_some() {
             let has = |start: bool| f.done.iter().find(|d| if start { matches!(d.part, Part::Start(_)) } else { matches!(d.part, Part::Step(_)) });
             let (x, low) = f.ind.clone().unwrap_or(("n".into(), 0));
-            return [(true, format!("the start, for {x} = {low}")), (false, "the step from one number to the next".into())].into_iter().filter_map(|(w, name)| match has(w) { None => Some(format!("There is no part yet for {name}")), Some(d) if !d.reached => Some(format!("Not finished: {name}, in line {}", d.line)), _ => None }).collect();
+            return [(true, "the start"), (false, "the step from one number to the next")].into_iter().filter_map(|(w, name)| match has(w) { None => Some(format!("There is no part yet for {name}{}", if w { format!(", for {x} = {low}") } else { String::new() })), Some(d) if !d.reached => Some(format!("Not finished: {name}, in line {}", d.line)), _ => None }).collect();
         }
         if let Claim::Iff(p, q) = &f.goal {
             return [(p, q, "left to right"), (q, p, "right to left")].iter().filter(|(p, ..)| !f.done.iter().any(|d| d.part == Part::Way && d.reached && d.supposed.as_ref() == Some(p))).map(|(p, q, w)| format!("The direction from {w}: if {}, then {}", p.say(), q.say())).collect();
@@ -1058,6 +1057,22 @@ impl Page {
     }
 }
 
+/// Does the reading say more than the line itself? Not if the line is the same but for stars, spaces and words such as `so`
+fn tells(source: &str, read: &str) -> bool {
+    let bare = |t: &str| t.to_lowercase().replace([' ', '*', '.'], "").replace(">=", "≥").replace("<=", "≤");
+    let mut s = bare(source);
+    // `= b` goes on with a row, whose last formula stands in the reading
+    if s.starts_with(['=', '<', '>', '≤', '≥']) && !read.contains(';') { return !bare(read).ends_with(&s) }
+    // a = b; b = c stands there as a = b = c
+    let mut parts: Vec<String> = vec![];
+    for p in read.split("; ").map(bare) {
+        let row = p.find(['=', '<', '>', '≤', '≥']).filter(|k| parts.last().is_some_and(|l| l.ends_with(&p[..*k]) && l.len() > *k));
+        match (parts.last_mut(), row) { (Some(l), Some(k)) => l.push_str(&p[k..]), _ => parts.push(p) }
+    }
+    for part in &parts { match s.find(part) { Some(k) => s.replace_range(k..k + part.len(), " "), None => return true } }
+    let words = ["because", "since", "therefore", "thus", "hence", "then", "so", "and", "weget", "wehave", "itfollowsthat", "that", "let", "suppose", "assume", "case1:", "case2:", "case3:", "contradiction", ","];
+    !words.iter().fold(s, |s, w| s.replace(w, " ")).trim().is_empty()
+}
 /// Reads and judges a sheet: the statement, and the lines below it. None if the first line is no statement
 pub fn sheet(text: &str, statement: &str) -> Sheet {
     let mut out = Sheet { reading: String::new(), statement: None, stop: None, lines: vec![], open: vec![], complete: false, file: None, own: false, hints: vec![] };
@@ -1120,6 +1135,7 @@ pub fn sheet(text: &str, statement: &str) -> Sheet {
         if out.file.is_none() { out.complete = false; out.open.push("Every line follows, but no proof file could be made of them, so nothing is called proved here".into()); }
     }
     out.lines = p.lines;
+    for l in &mut out.lines { if !tells(&l.source, &l.read) { l.read.clear(); } }
     out
 }
 /// What a sheet may begin with, the parts named and their lines left for the pupil: a name, and the text
@@ -1129,10 +1145,12 @@ pub fn forms(s: &Statement) -> Vec<(&'static str, String)> {
     if let Claim::Iff(p, q) = &s.claim { return vec![("Two directions", format!("From left to right: {}\n\nFrom right to left: {}\n", p.say(), q.say()))] }
     let used = same_letters(&[&s.claim]);
     let of = |k: Sort| s.letters.iter().find(|l| l.sort == k && used.contains(&l.name)).map(|l| l.name.clone());
-    if let Some(n) = of(Sort::Natural) { v.push(("Induction", format!("By induction on {n}\nStart: {n} = 0\n\nStep: from {n} to {n} + 1\n"))); }
+    if let Some(n) = of(Sort::Natural) { v.push(("Induction", format!("By induction on {n}\nStart: {n} = {}\n\nStep: from {n} to {n} + 1\n", i32::from(s.has(DOTS))))); }
     // Remainders are cases of whole numbers, signs those of the others
     let whole = of(Sort::Whole).or(of(Sort::Natural));
-    if let (Some(n), false) = (&whole, s.has(DOTS)) { v.push(("Cases", format!("Case 1: {n} is even\n\nCase 2: {n} is odd\n"))); } else if let (None, Some(x)) = (&whole, of(Sort::Real)) { v.push(("Cases", format!("Case 1: {x} >= 0\n\nCase 2: {x} < 0\n"))); }
+    // Nobody needs cases for what is given
+    let given = |x: &Arc<str>| s.given.iter().any(|c| matches!(c, Claim::Rest { of, .. } if same_letters(&[&Claim::Whole(of.clone())]).contains(x)));
+    if let (Some(n), false) = (&whole, s.has(DOTS) || whole.as_ref().is_some_and(given)) { v.push(("Cases", format!("Case 1: {n} is even\n\nCase 2: {n} is odd\n"))); } else if let (None, Some(x), true) = (&whole, of(Sort::Real), s.has("Abs") || s.has("Sqrt")) { v.push(("Cases", format!("Case 1: {x} >= 0\n\nCase 2: {x} < 0\n"))); }
     let opposite = match &s.claim { Claim::NoRoot(k) => Some(format!("p^2 = {k} q^2")), Claim::Or(_) | Claim::And(_) | Claim::One(_) => None, Claim::Rel(Rel::Eq, ..) => None, c => Some(c.negated().say()) };
     if let (Some(c), false) = (opposite, s.has(DOTS)) { v.push(("The opposite", format!("Suppose {c}\n\nThat is a contradiction\n"))); }
     v
