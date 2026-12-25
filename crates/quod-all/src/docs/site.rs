@@ -72,7 +72,7 @@ fn rules(s: &System) -> Vec<(&'static quod_area::Area, Vec<Rule>)> {
     });
     areas.iter().zip(used).map(|(a, used)| {
         let of = |n: &str| used.iter().filter(|(_, v)| v.contains(&n)).map(|u| u.0).take(2).collect();
-        (*a, a.entries.iter().filter(|e| matches!(e.body, quod_area::Body::Rule(..))).map(|e| Rule { entry: e, at_work: of(e.signature()) }).collect::<Vec<_>>())
+        (*a, a.all().filter(|e| matches!(e.body, quod_area::Body::Rule(..))).map(|e| Rule { entry: e, at_work: of(e.signature()) }).collect::<Vec<_>>())
     }).filter(|a| !a.1.is_empty()).collect()
 }
 pub fn build(s: &System, from: &Path) -> Site {

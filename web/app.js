@@ -15,6 +15,7 @@ const { el, math, prose, piece, inline, sentence, GRADES, copy, wide, reach, CAR
     if (!r.scene && !r.svg) throw Error(r.error || 'it was stopped');
     return r;
   },
+  value: code => busy() ? Promise.resolve(null) : engine.reply({ kind: 'value', code }).then(r => r.value ?? null),
   rules: 'docs/rule/',
   width: () => page.clientWidth,
   wants: () => /\bsteps?\b/i.test(now.text),

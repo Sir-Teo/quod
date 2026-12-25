@@ -74,8 +74,19 @@ pub fn reply(k: &mut Kernel, src: &str, cx: &Context) -> Result<Told, String> {
             return Ok(pictured(Reply::new("Picture", &e, Grade::NoClaim), card));
         }
         Err(m) => {
+            // `another one like this` is a call about the last result, which the session knows and the page does not
+            let last = |e: &Expr| e.any(&mut |t| t.args_of("Out").is_some_and(<[Expr]>::is_empty));
+            if let Some(r) = shared().reader.read(src).readings.first().filter(|r| last(&r.expr) && k.out(0).is_some()) {
+                return reply(k, &r.expr.to_string(), cx);
+            }
             let read = bridge::reads(src);
-            let said = match told(door::open(shared(), src, cx, k).0.finish(k)) {
+            let page = door::open(shared(), src, cx, k).0.finish(k);
+            // A sheet, a table or a layout that was asked for in words is the last result, for whoever goes on
+            // from it. Its code is the value itself, and nothing is worked out twice.
+            if let (true, Some(e)) = (page.cards.iter().any(|c| matches!(c.body, Body::Layout { .. })), page.cards.iter().find_map(|c| match &c.body { Body::Code(t) => quod_expr::parse(t).ok(), _ => None })) {
+                let _ = k.answer(&e, bridge::limits());
+            }
+            let said = match told(page) {
                 Ok(t) => return Ok(t),
                 Err(said) => said,
             };

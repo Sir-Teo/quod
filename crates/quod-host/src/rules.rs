@@ -12,8 +12,8 @@ use std::sync::Arc;
 pub fn at_work(s: &System, area: &str) -> Vec<(&'static str, Vec<&'static str>)> {
     let t = &s.reader.table;
     let Some(a) = t.areas.iter().find(|a| a.name == area) else { return vec![] };
-    let of_rules = |r: bool| a.entries.iter().filter(move |e| matches!(e.body, Body::Rule(..)) == r).flat_map(|e| e.examples).map(|e| e.0);
-    if !a.entries.iter().any(|e| matches!(e.body, Body::Rule(..))) {
+    let of_rules = |r: bool| a.all().filter(move |e| matches!(e.body, Body::Rule(..)) == r).flat_map(|e| e.examples).map(|e| e.0);
+    if !a.all().any(|e| matches!(e.body, Body::Rule(..))) {
         return vec![];
     }
     of_rules(true).chain(of_rules(false)).filter_map(|q| {

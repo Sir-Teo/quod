@@ -172,3 +172,18 @@ fn a_picture_with_options_has_no_headline_of_code() {
     let t = told(&mut quod_all::shared().kernel(), "Graphics[{Blue, Polygon[{{0, 0}, {1, 0}, {1, 1}}]}]");
     assert!(t.reply.notes.is_empty(), "{:?}", t.reply.notes);
 }
+/// A sheet that was asked for in words is the last result, and what the page's fields ask beside it changes nothing.
+#[test]
+fn another_one_like_this() {
+    let mut k = quod_all::shared().kernel();
+    let mut sheet = |q: &str| {
+        let t = quod_all::reply(&mut k, q, &Context::default()).unwrap_or_else(|m| panic!("{q}: {m}"));
+        assert_eq!(quod_all::value(&k, "CheckExercise[Exercise[\"fractions\", \"easy\", 1, 1], \"1/9\"]").as_deref(), Some("Right."));
+        t.cards.iter().find_map(|c| c.text().split(" comes again with ").nth(1).map(|t| t.trim().to_string())).unwrap_or_else(|| panic!("{q} gives no sheet"))
+    };
+    assert_eq!(sheet("5 easy fraction exercises"), "ExerciseSheet[\"fractions\", \"easy\", 1, 5]");
+    assert_eq!(sheet("another one like this"), "ExerciseSheet[\"fractions\", \"easy\", 2, 5]");
+    assert_eq!(sheet("give me a harder one"), "ExerciseSheet[\"fractions\", \"medium\", 2, 5]");
+    let none = quod_all::reply(&mut quod_all::shared().kernel(), "another one like this", &Context::default());
+    assert!(none.is_err_and(|m| m.contains("no exercise here")));
+}

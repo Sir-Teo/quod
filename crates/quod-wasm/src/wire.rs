@@ -190,6 +190,12 @@ pub extern "C" fn quod_plot(svg: u32) -> *const u8 {
 pub extern "C" fn quod_preview() -> *const u8 {
     say(preview)
 }
+/// What a call gives, as text, beside the session: it neither sees nor changes `%` and the numbers of the lines. For the
+/// fields of a sheet of exercises. The reply is `{"value": "..."}`, or `{"value": null}` if there is none.
+#[no_mangle]
+pub extern "C" fn quod_value() -> *const u8 {
+    say(|q| KERNEL.with(|k| format!("{{\"value\":{}}}", quod_all::value(&k.borrow(), q).map_or("null".into(), |v| esc(&v)))))
+}
 /// Forget every definition.
 #[no_mangle]
 pub extern "C" fn quod_reset() {
