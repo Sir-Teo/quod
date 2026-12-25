@@ -1,7 +1,7 @@
 //! A page is a list of titles and expressions, each worked out by the kernel. So every line has its own grade, conditions
 //! and sources, an author of cards cannot claim anything, and the same lines are the cells of a notebook.
 use crate::read::{Reader, Reading};
-use crate::table::{put, slot, Does, Fit};
+use crate::table::{put, slot, Does, Fit, KindRow};
 use quod_expr::Expr;
 use quod_kernel::{Kernel, Record};
 use quod_num::work::Limits;
@@ -148,7 +148,9 @@ fn cards(r: &Reader, form: Option<usize>, call: &Expr, v: &Expr) -> Vec<(String,
             }
         }
     };
-    if let Some(k) = t.kind_of(v) {
+    // A plain text of one area may look like a thing of another: a gain of 20 dB is no loudness
+    let own = |k: &KindRow| form.map(|f| t.at(f)).is_none_or(|f| t.kinds[f.gives].name != "Text" || k.area == f.area);
+    if let Some(k) = t.kind_of(v).filter(|k| own(k)) {
         add(k.entry.cards, None);
         for (other, how) in k.def.becomes {
             if let (Ok(o), Ok(how)) = (t.kind(other), quod_expr::parse(how)) {

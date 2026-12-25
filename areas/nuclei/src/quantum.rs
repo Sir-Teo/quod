@@ -170,6 +170,8 @@ pub fn hydrogen_line(cx: &mut Cx, a: &[Expr]) -> R {
 pub fn read_line(t: &str) -> Option<Expr> {
     let l = low(t).replace(['-', '_'], " ");
     let l = l.strip_suffix(" line").unwrap_or(&l);
+    // The four that can be seen, by their colours
+    let l = match l.strip_prefix("hydrogen ").or(l.strip_suffix(" hydrogen")).unwrap_or(l) { "red" => "h alpha", "blue green" | "cyan" => "h beta", _ => l };
     let (s, g) = l.rsplit_once(' ')?;
     let k = ["alpha", "beta", "gamma", "delta"].iter().position(|x| *x == g)? as i64;
     let to = if matches!(s, "h" | "hydrogen") { 2 } else { SERIES.iter().position(|x| x.eq_ignore_ascii_case(s))? as i64 + 1 };

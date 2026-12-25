@@ -140,8 +140,8 @@ fn tokens(t: &str) -> Vec<(String, usize, usize)> {
                 let cut = if cut.len() > 1 { cut.trim_end_matches(':') } else { cut };
                 // 5! is a factorial, and "Hello!" is not
                 let cut = if cut.ends_with(|c: char| c.is_ascii_digit() || c == ')') && w[cut.len()..].starts_with('!') { &w[..cut.len() + 1] } else { cut };
-                // Dots and dashes alone are Morse
-                let cut = if cut.ends_with('.') && !(cut.len() > 1 && cut.chars().all(|c| matches!(c, '.' | '-'))) { &cut[..cut.len() - 1] } else { cut };
+                // Dots and dashes alone are Morse, and one dot between two things multiplies them
+                let cut = if cut.ends_with('.') && !(cut.chars().all(|c| matches!(c, '.' | '-')) && (cut.len() > 1 || f > 0 && !t[k..].trim().is_empty())) { &cut[..cut.len() - 1] } else { cut };
                 // "2dp" and "3sf" are a number and a word
                 let short = ["dp", "sf"].iter().filter_map(|s| cut.strip_suffix(s)).find(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()));
                 if let Some(n) = short {
@@ -181,7 +181,27 @@ pub fn wording(p: &str, params: &[&str], fill: &dyn Fn(usize) -> String) -> Stri
             _ => {}
         }
     }
-    params.iter().enumerate().fold(s, |s, (k, p)| s.replace(&format!("{{{p}}}"), &fill(k)))
+    params.iter().enumerate().fold(s, |s, (k, p)| {
+        let (hole, v) = (format!("{{{p}}}"), fill(k));
+        let s = ["a", "an"].iter().fold(s, |s, a| {
+            let (from, to) = (format!("{a} {hole}"), format!("{}{hole}", article(&v)));
+            let s = s.replace(&format!(" {from}"), &format!(" {to}"));
+            s.strip_prefix(&from).map(|r| format!("{to}{r}")).unwrap_or(s)
+        });
+        s.replace(&hole, &v)
+    })
+}
+/// "a proton", "an electron", "an 8 bit number", and nothing where the text brings its own.
+fn article(v: &str) -> &'static str {
+    let w = v.split([' ', '-']).next().unwrap_or("").to_lowercase();
+    let n: String = w.chars().take_while(char::is_ascii_digit).collect();
+    if matches!(&w[..], "a" | "an" | "the") {
+        ""
+    } else if n.starts_with('8') || matches!(&n[..], "11" | "18") || w.starts_with(['a', 'e', 'i', 'o']) && !w.starts_with("eu") && w != "one" {
+        "an "
+    } else {
+        "a "
+    }
 }
 /// `how far from rest at {a} in {t} -> s, u = 0 m/s`: the words, and what stands behind the arrow.
 fn asked(p: &str) -> (&str, &str) {

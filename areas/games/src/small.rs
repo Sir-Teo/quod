@@ -380,7 +380,9 @@ pub fn is_square(e: &Expr) -> bool {
     e.is_list() && (1..=30).contains(&e.len()) && e.args().iter().all(|r| r.is_list() && r.len() == e.len() && r.args().iter().all(|x| x.as_i64().is_some_and(|x| x.abs() < 1_000_000_000)))
 }
 pub fn read_square(t: &str) -> Option<Expr> {
-    table(t).filter(is_square)
+    // 2 7 6; 9 5 1; 4 3 8 with gaps or commas
+    let rows = || t.split(';').map(|r| r.split([' ', ',']).filter(|w| !w.is_empty()).map(|w| w.parse().ok().map(Expr::from as fn(i64) -> Expr)).collect::<Option<Vec<_>>>().map(Expr::list)).collect::<Option<Vec<_>>>().map(Expr::list);
+    if t.contains(';') { rows() } else { table(t) }.filter(is_square)
 }
 /// {{1, -1}, {2, 3}} as it is typed. The reader of the language leaves a minus as a product.
 pub fn table(t: &str) -> Option<Expr> {

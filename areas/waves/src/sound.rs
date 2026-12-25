@@ -161,8 +161,9 @@ pub fn read_sum(t: &str) -> Option<Expr> {
     if !l.contains(" plus ") && !l.contains('+') { return None }
     read_levels(t).map(|v| Expr::call("AddLevels", vec![v]))
 }
+/// The call, or what comes out of it.
 pub fn is_sum(e: &Expr) -> bool {
-    e.args_of("AddLevels").is_some_and(|a| a.len() == 1 && is_levels(&a[0]))
+    e.args_of("AddLevels").is_some_and(|a| a.len() == 1 && is_levels(&a[0])) || e.as_str().and_then(|t| t.strip_suffix(" dB")).is_some_and(|n| number(n).is_some())
 }
 pub fn is_levels(e: &Expr) -> bool {
     e.args_of("List").is_some_and(|l| l.len() > 1 && l.iter().all(is_level))

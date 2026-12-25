@@ -55,6 +55,9 @@ fn letters(t: &str) -> Option<Expr> {
         let (n, l) = (&w[..w.len() - 1], w.chars().last()?);
         let k = "ijk".find(l)?;
         let n = n.strip_prefix('+').unwrap_or(n);
+        // 3 + 4i is a complex number: only (3 + 4)i is seven times i
+        let mut depth = 0;
+        if n.char_indices().any(|(k, c)| { depth += (c == '(') as i32 - (c == ')') as i32; depth == 0 && k > 0 && matches!(c, '+' | '-') && !n[..k].ends_with(['*', '/', '^']) }) { return None }
         let e = match n { "" => Expr::from(1), "-" => Expr::from(-1), n => formula(n)? };
         // 2ij is a product and no vector
         if v[k].is_some() || ["i", "j", "k"].iter().any(|s| e.contains(&Expr::sym(s))) { return None }
