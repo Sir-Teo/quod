@@ -216,6 +216,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "area-nuclei"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+ "quod-num",
+]
+
+[[package]]
 name = "area-numerals"
 version = "0.1.0"
 dependencies = [
@@ -320,6 +329,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "area-waves"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+ "quod-num",
+]
+
+[[package]]
 name = "area-words"
 version = "0.1.0"
 dependencies = [
@@ -387,6 +405,7 @@ dependencies = [
  "area-mechanics",
  "area-molecules",
  "area-nature",
+ "area-nuclei",
  "area-numerals",
  "area-people",
  "area-planets",
@@ -399,6 +418,7 @@ dependencies = [
  "area-solutions",
  "area-strings",
  "area-tables",
+ "area-waves",
  "area-words",
  "quod-area",
 ]

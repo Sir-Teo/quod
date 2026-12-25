@@ -1,4 +1,4 @@
-//! School physics with units, and radioactive decay with measured half-lives.
+//! School physics with units.
 use crate::adapt::credit;
 use crate::found::*;
 use crate::page::*;
@@ -22,7 +22,7 @@ const Q: &[(&str, &str, &str)] = &[
 const LAWS: &[(&str, &str, &str, &str)] = &[
     ("Newton's second law", "F", "m a", ""), ("Weight", "G", "m g", ""), ("Kinetic energy", "Ek", "m v^2/2", ""), ("Potential energy near the ground", "Ep", "m g h", ""), ("Momentum", "p", "m v", ""), ("Work", "W", "F d", ""),
     ("Power", "P", "W/t", ""), ("Electrical power", "P", "U i", ""), ("Ohm's law", "U", "i R", "ohm's law|ohms law"), ("Power in a resistor", "P", "i^2 R", ""), ("Power in a resistor", "P", "U^2/R", ""), ("Density", "rho", "m/V", ""), ("Pressure", "pr", "F/A", ""), ("Speed", "v", "d/t", ""),
-    ("Steady acceleration", "v", "u + a t", ""), ("Steady acceleration", "d", "u t + a t^2/2", ""), ("Steady acceleration", "v^2", "u^2 + 2 a d", ""), ("Steady acceleration from rest", "d", "a t^2/2", ""), ("Mass and energy", "En", "m c^2", ""), ("Energy of a photon", "En", "hP f", "photon"), ("Energy of a photon", "En", "hP c/l", "photon"),
+    ("Steady acceleration", "v", "u + a t", ""), ("Steady acceleration", "d", "u t + a t^2/2", ""), ("Steady acceleration", "v^2", "u^2 + 2 a d", ""), ("Steady acceleration from rest", "d", "a t^2/2", ""), ("Mass and energy", "En", "m c^2", ""),
     ("Frequency and period", "f", "1/T", ""), ("Waves", "v", "f l", ""), ("Light waves", "c", "f l", "light"), ("Hooke's law", "F", "k x", "hooke's law|spring"), ("Energy of a spring", "Es", "k x^2/2", ""), ("Motion in a circle", "ac", "v^2/r", ""), ("Motion in a circle", "Fc", "m v^2/r", ""),
     ("Period of a pendulum", "T", "2 Pi Sqrt[L/g]", "pendulum"), ("Ideal gas law", "pr V", "n Rg Te", "ideal gas"), ("Charge", "C", "i t", ""), ("Heating", "Qh", "m cs dT", ""), ("Law of gravitation", "Fg", "Gn m1 m2/d^2", ""), ("Body mass index", "B", "m/h^2", "bmi|body mass index"), ("Escape velocity", "ve", "Sqrt[2 Gn m/r]", ""), ("Free fall from rest", "d", "g t^2/2", "fall|falls|falling|drop|dropped"), ("Free fall from rest", "v", "Sqrt[2 g h]", "fall|falls|falling|drop|dropped"),
 ];
@@ -30,7 +30,6 @@ const LAWS: &[(&str, &str, &str, &str)] = &[
 const FIXED: &[(&str, &str, &str)] = &[
     ("g", "9.80665", "Standard gravity, 9.80665 m/s^2, is used"),
     ("c", "299792458", "The speed of light is exactly 299792458 m/s"),
-    ("hP", "6.62607015e-34", "The Planck constant is exactly 6.62607015 × 10^-34 J s"),
     ("Rg", "8.31446261815324", "The gas constant is exactly 8.31446261815324 J/(mol K)"),
     ("Gn", "6.67430e-11", "The gravitational constant is measured: 6.67430(15) × 10^-11 m^3/(kg s^2)"),
 ];
@@ -118,7 +117,7 @@ fn impossible(want: &str, g: &[(Option<&'static str>, Rat, String, String)]) -> 
 fn formula(t: &str) -> Expr {
     quod_expr::parse(t).unwrap_or_else(|_| Expr::null())
 }
-fn law(t: &str) -> Option<Result<Found, String>> {
+pub fn read(t: &str) -> Option<Result<Found, String>> {
     // F = m a with m = 5 kg ...: the law is what the letters say
     let body = t.trim_start_matches("what is ").trim_start_matches("calculate ").trim_start_matches("find ").trim_start_matches("the ");
     let (body, unit) = match fits(body, "* in *").into_iter().find(|c| units::calculate(&format!("1 {}", c[1])).is_some_and(|r| r.is_ok()) && !c[1].starts_with(|c: char| c.is_ascii_digit()) && quantity(c[0].split(" of ").next().unwrap_or("")).or(quantity(c[0].split(" with ").next().unwrap_or(""))).is_some()) {
@@ -272,126 +271,6 @@ fn same_kind(a: &str, b: &str) -> bool {
     (a, b) == ("G", "m") || SAME[0].contains(&a) && SAME[0].contains(&b) && matches!((a, b), ("d", "h") | ("h", "d") | ("d", "x") | ("L", "l") | ("d", "r") | ("L", "r")) || SAME[3].contains(&a) && SAME[3].contains(&b) || SAME[5].contains(&a) && SAME[5].contains(&b) && a == "v" && b == "u"
 }
 
-// ---------- half-lives ----------
-const TABLE: &str = include_str!("../data/half-lives.tsv");
-struct Isotope {
-    name: &'static str,
-    half: Rat,
-    error: Rat,
-    unit: &'static str,
-}
-fn isotope(t: &str) -> Option<Isotope> {
-    let t = t.trim().trim_start_matches("the ").to_lowercase();
-    let t = match t.as_str() {
-        "tritium" => "h-3".to_string(),
-        "radiocarbon" => "c-14".into(),
-        t => t.replace(' ', "-"),
-    };
-    let find = |sym: &str, a: &str| TABLE.lines().find(|l| l.split('\t').next().is_some_and(|n| n.eq_ignore_ascii_case(&format!("{sym}-{a}"))));
-    let (l, r) = match t.rsplit_once('-') {
-        Some((l, r)) => (l.to_string(), r.to_string()),
-        // c14 and 14c
-        None => {
-            let k = t.find(|c: char| c.is_ascii_digit())?;
-            if k == 0 { let k = t.find(|c: char| c.is_alphabetic())?; (t[k..].into(), t[..k].into()) } else { (t[..k].into(), t[k..].into()) }
-        }
-    };
-    let sym = quod_facts::element(&l).map_or(l.clone(), |e| e.symbol.to_string());
-    let c: Vec<&'static str> = find(&sym, &r)?.split('\t').collect();
-    Some(Isotope { name: c[0], half: Rat::parse(c[3])?, error: Rat::parse(c[4])?, unit: c[5] })
-}
-const TIMES: &[(&str, &str, &str)] = &[
-    ("ns", "nanoseconds", "0.000000001"), ("us", "microseconds", "0.000001"), ("ms", "milliseconds", "0.001"), ("s", "seconds", "1"), ("m", "minutes", "60"), ("h", "hours", "3600"), ("d", "days", "86400"),
-    ("y", "years", "31557600"), ("ky", "thousand years", "31557600000"), ("My", "million years", "31557600000000"), ("Gy", "billion years", "31557600000000000"), ("Py", "× 10^15 years", "31557600000000000000000"), ("Ey", "× 10^18 years", "31557600000000000000000000"), ("Yy", "× 10^24 years", "31557600000000000000000000000000"),
-];
-impl Isotope {
-    fn seconds(&self) -> Option<Rat> {
-        Some(&self.half * &Rat::parse(TIMES.iter().find(|t| t.0 == self.unit)?.2)?)
-    }
-    fn text(&self) -> String {
-        let k = if self.unit == "ky" { Rat::from(1000) } else { Rat::one() };
-        let word = if self.unit == "ky" { "years" } else { TIMES.iter().find(|t| t.0 == self.unit).map_or("", |t| t.1) };
-        let p = |r: &Rat| crate::numbers::plain(&(r * &k));
-        let half = if self.unit == "ky" { p(&self.half) } else { TABLE.lines().find(|l| l.starts_with(&format!("{}\t", self.name))).and_then(|l| l.split('\t').nth(3)).unwrap_or("").to_string() };
-        format!("{half} ± {} {word}", p(&self.error))
-    }
-    fn credit(&self) -> Body {
-        Body::Sources(vec![Credit {
-            claim: format!("half-life of {}", self.name),
-            value: self.text(),
-            valid: "NUBASE2020".into(),
-            source: "Kondev, Wang, Huang, Naimi, Audi: The NUBASE2020 evaluation of nuclear physics properties, Chinese Physics C 45 (2021) 030001".into(),
-            licence: "CC BY 3.0".into(),
-            url: "https://www-nds.iaea.org/amdc/".into(),
-            retrieved: "2026-12-23".into(),
-        }])
-    }
-}
-fn decay(t: &str) -> Option<Result<Found, String>> {
-    let t = &t.replace("half-life", "half life").replace("Half-life", "half life");
-    // How old something is, from what is left
-    if let Some(r) = try_fit(t, &["(a|the) (sample) (with) (a|the) half life (of|is|=) * (and|with) (if|when) * (is) left|remaining|remains (,) (how|what) (is) (old|long|much|the) (time|age) (is|has) (passed|it|the) (sample|passed)", "(a|the) half life (of|is|=) * time|years|days|hours until|for (only) * (is) left|remaining|remains", "carbon|radiocarbon|c-14|carbon-14 dating (,) (with|for|if|when) * (is) left|remaining|remains (,) (how) (old) (is) (it)"], |c| {
-        let (half, left) = if c.len() == 2 { (c[0].trim_end_matches(','), c[1]) } else { ("", c[0]) };
-        let p = Rat::parse(left.split_once('%').filter(|(_, r)| matches!(r.trim(), "" | "of the carbon-14" | "of the c-14" | "of the carbon" | "carbon-14" | "of it"))?.0.trim())?;
-        if p <= Rat::zero() || p > Rat::from(100) {
-            return Some(Err("What is left has to be between 0% and 100%".into()));
-        }
-        let k = (100.0 / p.to_f64()).log2();
-        let carbon = isotope("c-14").filter(|_| half.is_empty());
-        let (n, unit) = match &carbon {
-            Some(_) => (Rat::from(5700), "years"),
-            None => { let (n, u) = half.split_once(' ')?; let n = Rat::parse(n)?; if dimension(u) != dimension("s") { return None } (n, u) }
-        };
-        let age = n.to_f64() * k;
-        let shown = if (k - k.round()).abs() < 1e-12 { crate::numbers::plain(&(&n * &Rat::from(k.round() as i64))) } else { crate::depth::tidy_float(&format!("{age:.4e}")) };
-        let why = if carbon.is_some() { "Worked out from the measured half-life with the law of radioactive decay" } else { "Worked out from the half-life given with the law of radioactive decay" };
-        let mut f = Found::new("physics", format!("the time until {}% is left, with a half-life of {} {unit}", crate::numbers::plain(&p), crate::numbers::plain(&n))).answer("Time passed", vec![format!("{}{shown} {unit}", if (k - k.round()).abs() < 1e-12 { "" } else { "≈ " }).into()], Grade::DERIVED, why);
-        if let Some(c) = &carbon {
-            f = f.as_usual(format!("The half-life of carbon-14 is {}", c.text())).note("Laboratories correct such an age for the carbon-14 in the air of that time, so a real date can differ.").card("sources", "Sources", c.credit());
-        }
-        Some(Ok(f.steps(vec![Step::new("Number of half-lives", format!("log2(100/{}) = {}", crate::numbers::plain(&p), crate::depth::tidy_float(&format!("{k:.4e}")))), Step::new("Times the half-life", format!("{} {unit}", crate::numbers::plain(&n)))])))
-    }) {
-        return Some(r);
-    }
-    if let Some(r) = try_fit(t, &["(what) (is) (the) half life of *", "* half life"], |c| {
-        let Some(s) = isotope(c[0]) else {
-            let w = c[0].trim();
-            return Some(Err(if w.chars().any(|c| c.is_ascii_digit()) { format!("There is no half-life for {w} in the table used here: it may be stable, or too short-lived to be listed") } else { format!("Which isotope of {w}? Give its mass number, as in carbon-14") }));
-        };
-        let steady = s.seconds()?;
-        let mut p = Found::new("physics", format!("half-life of {}", s.name)).answer("Half-life", vec![s.text().into()], Grade::SOURCED, "Measured, with the uncertainty of the evaluation it is taken from");
-        p.answer.as_mut().unwrap().value = Some(Expr::rat(steady.clone()));
-        let (_, word, _) = TIMES.iter().find(|t| t.0 == s.unit)?;
-        let ln2 = std::f64::consts::LN_2;
-        let rows: Vec<Vec<String>> = (1..=5).map(|n| vec![format!("{} {word}", crate::numbers::plain(&(&s.half * &Rat::from(n)))), format!("{}%", crate::numbers::plain(&(Rat::from(100) / Rat::from(1 << n))))]).collect();
-        Some(Ok(p.rows("properties", "Also", vec![Row::new("Mean lifetime", format!("{:.4} {word}", s.half.to_f64() / ln2), Grade::DERIVED), Row::new("Decay constant", format!("{} per second", format!("{:.4e}", ln2 / steady.to_f64()).replace('e', " × 10^")), Grade::DERIVED)]).table("What is left", &["after", "left"], rows).card("sources", "Sources", s.credit())))
-    }) {
-        return Some(r);
-    }
-    try_fit(t, &["how much (of) * (of) * is|will|remains|are (be) (left|remaining|remain) after *", "(how) (much) (of) * (of) * after * of decay"], |c| {
-        let s = isotope(c[1])?;
-        let (n, _) = measure(c[2])?;
-        let k = &n / &s.seconds()?;
-        let start = c[0].trim().trim_start_matches("a ");
-        let start = start.strip_suffix(" sample").unwrap_or(start).trim_end_matches(" of").to_string();
-        let cut = start.find(|c: char| !c.is_ascii_digit() && c != '.')?;
-        let v = Rat::parse(&start[..cut])?;
-        let left = v.to_f64() * 0.5f64.powf(k.to_f64());
-        let u = start[cut..].trim();
-        let mut p = Found::new("physics", format!("{start} of {} after {}", s.name, c[2])).answer("Left over", vec![format!("about {} {u}", crate::depth::tidy_float(&format!("{left:.3e}"))).trim_end().to_string().into()], Grade::DERIVED, "Worked out from the measured half-life with the law of radioactive decay");
-        p = p.steps(vec![Step::new("The half-life", s.text()), Step::new("Number of half-lives", format!("{:.5}", k.to_f64())), Step::new("Halve that many times", format!("{} * (1/2)^{:.5}", crate::numbers::plain(&v), k.to_f64()))]).card("sources", "Sources", s.credit());
-        Some(Ok(p))
-    })
-}
-pub fn read(t: &str) -> Reply {
-    if t.to_lowercase().contains("half") || t.contains("left after") || t.contains("remain") || t.contains(" dating") {
-        if let Some(r) = decay(t) {
-            return Some(r);
-        }
-    }
-    law(t)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -420,10 +299,6 @@ mod tests {
             ("density of 10 kg with volume 2 m^3", "5 kg/m^3"),
             ("period of a pendulum of length 1 m", "2.006409293 s"),
             ("energy of mass 1 kg", "89875517873681764 J"),
-            ("half life of carbon-14", "5700 ± 30 years"),
-            ("half-life of uranium 238", "4.463 ± 0.003 billion years"),
-            ("half life of iodine", "! Which isotope of iodine? Give its mass number, as in carbon-14"),
-            ("how much of 100 g of iodine-131 is left after 8 days", "about 50.11 g"),
         ] {
             assert_eq!(say(q), a, "{q}");
         }

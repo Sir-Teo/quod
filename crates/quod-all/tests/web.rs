@@ -82,10 +82,11 @@ fn every_source_is_credited() {
         }
         assert!(CREDITS.contains(&format!("href=\"{}\"", s.url)), "credits.html does not link to {}", s.url);
     }
-    // The half-lives are kept in this crate
-    let page = open("half-life of carbon-14", &cx(), &mut session()).page;
-    let c = page.cards.iter().find_map(|c| if let Body::Sources(v) = &c.body { v.first() } else { None }).unwrap();
-    assert!(CREDITS.contains(&c.url) && text.contains(&c.licence) && text.contains("NUBASE2020"), "{} {}", c.source, c.licence);
+    // The tables of these two areas stand beside those of the facts
+    for (area, table) in [("nuclei", include_str!("../../../areas/nuclei/src/isotopes.txt")), ("nuclei", include_str!("../../../areas/nuclei/src/particles.txt")), ("waves", include_str!("../../../areas/waves/src/optics.txt"))] {
+        let name = ["NUBASE2020", "Review of Particle Physics 2026", "refractiveindex.info"].into_iter().find(|n| table.lines().next().is_some_and(|l| l.contains(n))).unwrap_or(area);
+        assert!(text.contains(name), "credits.html does not name {name}");
+    }
 }
 /// The reading shown while somebody types is that of the finished page, or none.
 #[test]

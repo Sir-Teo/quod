@@ -1,0 +1,47 @@
+#edition	Review of Particle Physics 2026
+#source	Particle Data Group, Review of Particle Physics 2026, table of masses, widths and particle numbers	CC BY 4.0	2026-12-25
+#name	other names	symbol	family	quarks	charge in thirds	spin in halves	antiparticle	mass, GeV	up	down	width, GeV	up	down
+up quark	up	u	quark		2	1	up antiquark	2.16e-03	7.0e-05	7.0e-05			
+down quark	down	d	quark		-1	1	down antiquark	4.70e-03	7.0e-05	7.0e-05			
+charm quark	charm	c	quark		2	1	charm antiquark	1.273	5.0e-03	5.0e-03			
+strange quark	strange	s	quark		-1	1	strange antiquark	9.29e-02	7.0e-04	7.0e-04			
+top quark	top;truth quark	t	quark		2	1	top antiquark	1.7260e+02	2.7e-01	2.7e-01	1.42	1.9e-01	1.5e-01
+bottom quark	bottom;beauty quark	b	quark		-1	1	bottom antiquark	4.186	6.0e-03	6.0e-03			
+electron	beta particle	e⁻	lepton		-3	1	positron	5.1099895069e-04	1.6e-13	1.6e-13	0.	0.0	0.0
+muon	mu	μ⁻	lepton		-3	1	antimuon	1.056583755e-01	2.3e-09	2.3e-09	2.9959836e-19	3.0e-25	3.0e-25
+tau	tau lepton;tauon	τ⁻	lepton		-3	1	antitau	1.77693	9.0e-05	9.0e-05	2.267e-12	4.0e-15	4.0e-15
+electron neutrino		νe	lepton		0	1	electron antineutrino						
+muon neutrino	mu neutrino	νμ	lepton		0	1	muon antineutrino						
+tau neutrino		ντ	lepton		0	1	tau antineutrino						
+photon	light particle;gamma particle	γ	boson		0	2	itself	0.	0.0	0.0	0.	0.0	0.0
+gluon		g	boson		0	2	itself	0.	0.0	0.0	0.	0.0	0.0
+W boson	w;w particle;w+ boson	W⁺	boson		3	2	W⁻ boson	8.0362e+01	8.0e-03	8.0e-03	2.14	5.0e-02	5.0e-02
+Z boson	z;z particle;z0 boson	Z⁰	boson		0	2	itself	9.11879e+01	2.0e-03	2.0e-03	2.4955	2.3e-03	2.3e-03
+Higgs boson	higgs;higgs particle;god particle	H⁰	boson		0	0	itself	1.2513e+02	1.1e-01	1.1e-01	3.0e-03	1.5e-03	7.0e-04
+proton		p	baryon	uud	3	1	antiproton	9.3827208943e-01	2.9e-10	2.9e-10	0.	0.0	0.0
+neutron		n	baryon	udd	0	1	antineutron	9.395654219e-01	5.0e-10	5.0e-10	7.494e-28	4.0e-31	4.0e-31
+lambda baryon	lambda;lambda particle	Λ⁰	baryon	uds	0	1	antilambda	1.115683	6.0e-06	6.0e-06	2.515e-15	1.0e-17	1.0e-17
+sigma plus	positive sigma;sigma+	Σ⁺	baryon	uus	3	1	antisigma minus	1.18937	7.0e-05	7.0e-05	8.209e-15	2.7e-17	2.7e-17
+sigma zero	neutral sigma;sigma0	Σ⁰	baryon	uds	0	1	antisigma zero	1.192642	2.4e-05	2.4e-05	8.9e-06	9.0e-07	8.0e-07
+sigma minus	negative sigma;sigma-	Σ⁻	baryon	dds	-3	1	antisigma plus	1.197449	2.9e-05	2.9e-05	4.450e-15	3.2e-17	3.2e-17
+xi zero	neutral xi;xi0;cascade zero	Ξ⁰	baryon	uss	0	1	antixi zero	1.31486	2.0e-04	2.0e-04	2.27e-15	7.0e-17	7.0e-17
+xi minus	negative xi;xi-;cascade minus	Ξ⁻	baryon	dss	-3	1	antixi plus	1.32171	7.0e-05	7.0e-05	4.02e-15	4.0e-17	4.0e-17
+omega minus	omega baryon;omega-	Ω⁻	baryon	sss	-3	3	antiomega plus	1.67245	2.9e-04	2.9e-04	8.02e-15	1.0e-16	1.0e-16
+charmed lambda	lambda c;lambda_c	Λc⁺	baryon	udc	3	1	charmed antilambda	2.28646	1.4e-04	1.4e-04	3.248e-12	1.5e-14	1.5e-14
+charged pion	pion;pi meson;pi plus;pi+;positive pion	π⁺	meson	u anti-d	3	0	negative pion	1.3957039e-01	1.8e-07	1.8e-07	2.5284e-17	5.0e-21	5.0e-21
+neutral pion	pi zero;pi0	π⁰	meson	u anti-u and d anti-d, mixed	0	0	itself	1.349768e-01	5.0e-07	5.0e-07	7.81e-09	1.2e-10	1.2e-10
+charged kaon	kaon;k plus;k+;positive kaon;k meson	K⁺	meson	u anti-s	3	0	negative kaon	4.93677e-01	1.5e-05	1.5e-05	5.317e-17	9.0e-20	9.0e-20
+short-lived kaon	k short;k-short;ks	KS⁰	meson	d anti-s and s anti-d, mixed	0	0	itself, nearly	4.97611e-01	1.3e-05	1.3e-05	7.3508e-15	2.9e-18	2.9e-18
+long-lived kaon	k long;k-long;kl	KL⁰	meson	d anti-s and s anti-d, mixed	0	0	itself, nearly	4.97611e-01	1.3e-05	1.3e-05	1.287e-17	5.0e-20	5.0e-20
+eta meson	eta	η	meson	u anti-u, d anti-d and s anti-s, mixed	0	0	itself	5.47862e-01	1.7e-05	1.7e-05	1.31e-06	5.0e-08	5.0e-08
+neutral rho meson	rho meson;rho	ρ⁰	meson	u anti-u and d anti-d, mixed	0	2	itself	7.7526e-01	2.3e-04	2.3e-04	1.474e-01	8.0e-04	8.0e-04
+omega meson		ω	meson	u anti-u and d anti-d, mixed	0	2	itself	7.8266e-01	1.3e-04	1.3e-04	8.68e-03	1.3e-04	1.3e-04
+phi meson	phi	φ	meson	s anti-s	0	2	itself	1.019460	1.6e-05	1.6e-05	4.249e-03	1.3e-05	1.3e-05
+charged D meson	d meson;d plus;d+	D⁺	meson	c anti-d	3	0	negative D meson	1.86966	5.0e-05	5.0e-05	6.370e-13	2.9e-15	2.9e-15
+neutral D meson	d zero;d0	D⁰	meson	c anti-u	0	0	neutral anti-D meson	1.86484	4.0e-05	4.0e-05	1.604e-12	4.0e-15	4.0e-15
+strange D meson	ds meson	Ds⁺	meson	c anti-s	3	0	negative strange D meson	1.96835	7.0e-05	7.0e-05	1.313e-12	6.0e-15	6.0e-15
+J/psi	j/psi meson;j psi;jpsi	J/ψ	meson	c anti-c	0	2	itself	3.096900	6.0e-06	6.0e-06	9.26e-05	1.7e-06	1.7e-06
+charged B meson	b meson;b plus;b+	B⁺	meson	u anti-b	3	0	negative B meson	5.27941	7.0e-05	7.0e-05	4.021e-13	1.0e-15	1.0e-15
+neutral B meson	b zero;b0	B⁰	meson	d anti-b	0	0	neutral anti-B meson	5.27972	8.0e-05	8.0e-05	4.355e-13	8.0e-16	8.0e-16
+strange B meson	bs meson	Bs⁰	meson	s anti-b	0	0	strange anti-B meson	5.36693	1.0e-04	1.0e-04	4.345e-13	1.7e-15	1.7e-15
+upsilon	upsilon meson	Υ	meson	b anti-b	0	2	itself	9.46040	1.0e-04	1.0e-04	5.40e-05	1.3e-06	1.3e-06

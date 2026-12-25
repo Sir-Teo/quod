@@ -18,7 +18,7 @@ pub const EXAMPLES: &[&str] = &[
     "plot sin(x)", "plot x^2 and x + 2", "plot x^2 + y^2 = 4", "polar plot r = 1 + cos(t)", "parametric plot (cos t, sin 2t)", "plot z = x^2 - y^2", "vector field (-y, x)", "plot x^2 + y^2 < 4", "bar chart of 3, 5, 2",
     "mean of 2, 4, 9", "median of 3, 1, 4, 1, 5", "standard deviation of 2, 4, 4, 6", "probability of rolling a sum of 7 with 2 dice", "probability of 3 heads in 5 flips", "distribution of the sum of 2 dice",
     "5 feet 7 inches in cm", "100 km in miles", "72 fahrenheit in celsius", "20% tip on 45.50", "compound interest on 1000 at 5% for 10 years", "how many days from 2024-01-01 to 2024-12-25", "what day of the week is 2000-01-01",
-    "population of France", "capital of Japan", "distance from Paris to Tokyo", "atomic number of gold", "molar mass of H2O", "balance H2 + O2 -> H2O", "speed of light", "mass of the electron", "radius of Mars", "half-life of carbon-14", "kinetic energy of 2 kg at 3 m/s", "force with mass 5 kg and acceleration 3 m/s^2",
+    "population of France", "capital of Japan", "distance from Paris to Tokyo", "atomic number of gold", "molar mass of H2O", "balance H2 + O2 -> H2O", "speed of light", "mass of the electron", "radius of Mars", "kinetic energy of 2 kg at 3 m/s", "force with mass 5 kg and acceleration 3 m/s^2",
 ];
 /// Words that carry a sentence but no subject
 const SMALL: &str = "a about above after all also am an and any are as at be been before by can could did do does down each every find for from get give go goes going got had has have he her here him his how i if in into is it its just let like

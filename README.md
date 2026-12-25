@@ -179,5 +179,4 @@ Each crate can be used on its own. [How it works](docs/ARCHITECTURE.md) explains
 
 The facts in `crates/quod-facts/data` (countries, elements, constants, planets) come from public sources and keep
 their own terms, mostly CC BY 4.0, which asks for visible credit. They are listed in
-[DATA-LICENSES.md](crates/quod-facts/data/DATA-LICENSES.md). The tables of the areas name their sources in their first lines. The half-lives in `crates/quod-ask/data` are CC BY 3.0, see
-[there](crates/quod-ask/data/DATA-LICENSES.md). The site credits all of them in `web/credits.html`; a test fails if one is missing there.
+[DATA-LICENSES.md](crates/quod-facts/data/DATA-LICENSES.md). The tables of the areas name their sources in their first lines. The site credits all of them in `web/credits.html`; a test fails if one is missing there.

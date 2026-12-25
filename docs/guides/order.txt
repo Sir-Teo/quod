@@ -32,6 +32,8 @@ statistics
 change
 heat
 electricity
+waves
+nuclei
 chemistry
 solutions
 nature

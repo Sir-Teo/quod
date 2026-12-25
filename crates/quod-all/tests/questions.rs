@@ -12,7 +12,7 @@ fn brain() -> Kernel {
 }
 fn ask(q: &str, cx: &Context, en: &mut Kernel) -> Option<Asked> {
     // Nobody else answers these, so they may not be left alone
-    let figure = concat!(include_str!("../../../tests/ask/figures.tsv"), include_str!("../../../tests/ask/electricity.tsv")).lines().any(|l| l.split('\t').next() == Some(q));
+    let figure = concat!(include_str!("../../../tests/ask/figures.tsv"), include_str!("../../../tests/ask/electricity.tsv"), include_str!("../../../tests/ask/nuclei.tsv")).lines().any(|l| l.split('\t').next() == Some(q));
     if !figure && SYSTEM.ask(q).answers.is_empty() {
         return None;
     }

@@ -765,8 +765,6 @@ H('balance CH4 + O2 -> CO2 + H2O', 'CH4 + 2 O2 -> CO2 + 2 H2O')
 H('electron configuration of oxygen', '2p4 || 2p^4')
 H('formula of sulfuric acid', 'H2SO4')
 H('boiling point of water', '100 || 99.97 || 373', '?')
-N('half life of carbon-14', 5700, '', '?')
-H('half life of iodine-131', '8.02', '?')
 part('constants')
 N('speed of light', 299792458)
 N('planck constant', mp.mpf('6.62607015e-34'))
@@ -918,7 +916,7 @@ for q in ['weather in london', 'stock price of apple', 'who won the world cup in
           'best restaurant in rome', 'who is the president of france', 'lyrics of yesterday', 'movie times']:
     no(q)
 part('no such answer')
-for q in ['1/0', '0/0', 'log of 0', 'half life of carbon-12', 'atomic number of unobtainium', 'capital of Atlantis', 'square root of a banana',
+for q in ['1/0', '0/0', 'log of 0', 'atomic number of unobtainium', 'capital of Atlantis', 'square root of a banana',
           '31 February 2025', 'days until 30 February 2027', 'inverse of [[1,2],[2,4]]', '[[1,2],[3,4]] * [[1,2,3]]', 'probability of rolling a 13 with two dice squared',
           'triangle with angles 90, 90, 10', 'mean of nothing', 'element 200', 'largest prime number', 'last digit of pi', 'distance from Paris to Atlantis',
           'area of a circle with radius -2', 'factor banana', 'is 2^(2^40)+1 prime', 'last digit of 1/3',
@@ -930,7 +928,7 @@ for q, w in [('derivative of x^2 blorp', 'blorp'), ('integral of x^2 zorgle dx',
     ask(q, 'word', w)
 
 part('one edge is no graph, one digit too large is no number, and "how many letters" is no question about orders')
-for q in ['iodine-131', '2-methylbutane', '0b102 to decimal', '0b2 in decimal', 'binary 1010 plus 11', 'letters in france', 'mix red and blue']:
+for q in ['2-methylbutane', '0b102 to decimal', '0b2 in decimal', 'binary 1010 plus 11', 'letters in france', 'mix red and blue']:
     no(q)
 
 
@@ -1105,7 +1103,6 @@ H('reynolds number water 2 m/s in a 5 cm pipe', '100000')
 N('orbital period at 400 km above earth', 2 * mp.pi * mp.sqrt(mp.mpf(6771000)**3 / mp.mpf('3.986004418e14')), 's')
 H('moment of inertia of a solid sphere mass 2 kg radius 10 cm', '0.008 kg')
 H('maximum deflection of simply supported beam uniform load w length L', '5*w*L^4/(384*')
-H('speed of sound in air at 20 C', '343.2')
 H('20 dB as a power ratio', '100')
 N('how long to charge a 60 kWh battery at 11 kW', Q(60, 11), 'h')
 N('black body peak wavelength at 5778 K', mp.mpf('2.897771955e-3') / 5778 * mp.mpf(10)**9, 'nm')
@@ -1165,7 +1162,6 @@ N('how many seconds in a leap year', 366 * 86400, 'seconds')
 T('slope intercept form of 2x + 3y = 6', 'y = 2 - 2*x/3')
 T('standard form of y = 2x/3 - 1/2', '4*x - 6*y = 3')
 no('slope intercept form of x = 3')
-N('speed of sound', mp.sqrt(mp.mpf(7) / 5 * mp.mpf('8.31446261815324') * mp.mpf('293.15') / mp.mpf('0.0289652')), 'm/s')
 H('boiling point of water in fahrenheit', '212 °F')
 part('several variables')
 V('integral of 1/x over 1<=x<=2', log(2))
@@ -1197,9 +1193,6 @@ T('sum of independent normals N(0,1) and N(0,1)', 'N(0, 2)')
 part('science')
 N('how long does it take to fall 20 m', mp.sqrt(40 / mp.mpf('9.80665')), 's')
 N('molarity of 5 g NaCl in 250 ml', 20 / mp.mpf('58.44'), 'mol/L', '?')
-H('half-life 5730 years, 25% left how old', '11460')
-N('half-life of 8 days, time until 10% is left', 8 * mp.log(10, 2), 'days')
-H('carbon dating 25% left', '11400')
 
 
 begin('asked-own', 'Questions of our own set of a hundred that were refused or read wrongly when they were first asked.')
@@ -1303,7 +1296,6 @@ no('draw 12 balls from an urn with 4 red 6 white')
 no('20% tip for 4 people')
 no('how much ice melts if 1 kg ice at 0 c is put in 200 g water at 40 c')
 no('where is the river')
-H('how old is a bone with 25% of its carbon 14 left', '11400 years')
 N('how many amps is 1500 w at 110 v', Q(1500, 110), 'A')
 N('110 v 1500 w amps', Q(1500, 110), 'A')
 N('1 tb in gib', Q(10**12, 2**30), 'gib')
@@ -1320,6 +1312,18 @@ H('2 resistors of 100 ohm and 200 ohm in parallel', '66.6667 ohm')
 H('5 resistors of 100 ohm in parallel', '20 ohm')
 H('resistors 10 20 30 in parallel', '5.45455 ohm')
 T('capacitance 10 uF at 12 V stored energy', '720 µJ')
+
+begin('nuclei', 'Isotopes, dating, sound and light: only the areas answer these.')
+H('half life of carbon-14', '5700')
+H('half life of iodine-131', '8.02')
+H('half life of carbon-12', 'stable')
+H('iodine-131', '8.0249')
+H('half-life 5730 years, 25% left how old', '11460')
+N('half-life of 8 days, time until 10% is left', 8 * mp.log(10, 2), 'days')
+H('carbon dating 25% left', '11400')
+H('how old is a bone with 25% of its carbon 14 left', '11400 yr')
+H('speed of sound in air at 20 C', '343.2')
+N('speed of sound', mp.sqrt(mp.mpf(7) / 5 * mp.mpf('8.31446261815324') * mp.mpf('293.15') / mp.mpf('0.0289652')), 'm/s')
 
 
 for name, lines in files.items():
