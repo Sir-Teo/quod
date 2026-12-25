@@ -16,6 +16,14 @@ fn powers_in(t: &Term, out: &mut Vec<(Term, Term)>) {
         _ => {}
     }
 }
+/// The numbers n for which f(n) stands in t, outside of what is bound
+fn calls_in(t: &Term, f: &Term, out: &mut Vec<Term>) {
+    if let Node::Apply(a, b) = t.node() {
+        if a == f && !out.contains(b) { out.push(b.clone()); }
+        calls_in(a, f, out);
+        calls_in(b, f, out);
+    }
+}
 impl Prover<'_, '_> {
     /// b^(k + 1) = b b^k and what is known of the size of b^k, for the powers in the goal
     pub fn powers(&mut self, goal: &Term) {
@@ -25,6 +33,45 @@ impl Prover<'_, '_> {
         for (b, n) in list {
             let _ = self.power(&b, &n);
         }
+    }
+    /// S(n + 1) = S(n) + the next term, for the sums in the goal and in what is known
+    pub fn sums(&mut self, goal: &Term) {
+        let rules: Vec<_> = self.cx.iter().filter_map(|r| { let (_, b) = r.says.binds("all")?; let [_, e] = b.of("=>")?; let [l, _] = e.of("=")?; let Node::Apply(f, _) = l.node() else { return None }; Some((f.clone(), r.clone())) }).collect();
+        for (f, r) in rules {
+            let mut list = vec![];
+            calls_in(goal, &f, &mut list);
+            self.cx.iter().for_each(|h| calls_in(&h.says, &f, &mut list));
+            for n in list { let _ = self.sum(&f, &r, &n); }
+        }
+    }
+    fn sum(&mut self, f: &Term, rule: &crate::write::Fact, n: &Term) -> Option<()> {
+        let mut a = Atoms::default();
+        let p = a.poly(n)?;
+        let c = p.terms().find(|t| t.0.iter().all(|e| *e == 0)).map_or(0, |t| t.1.to_i64().unwrap_or(-1));
+        if !(1..=60).contains(&c) { return None }
+        let front = p.sub(&Poly::constant(c.into()));
+        let mut t = a.term(&front);
+        let mut nk = self.nat(&t)?;
+        for _ in 0..c {
+            let g = self.w.rule_sp(rule, &[&t]);
+            let g = self.w.rule_mp(&g, &[&nk]);
+            self.know(&g);
+            nk = self.w.lemma("natNext", &[&t], &[&nk]);
+            // 0 + 1 is 1, as the next rule begins with it
+            let up = plus(&t, &number(1));
+            t = match t.as_number() { Some(r) => number(r + &Rat::one()), None => up.clone() };
+            if t != up { nk = self.w.recast("Nat", &nk, &t); self.same_place(f, &up, &t); }
+        }
+        if t != *n { self.same_place(f, n, &t); }
+        Some(())
+    }
+    /// f(s) = f(t), where s and t are the same number
+    fn same_place(&mut self, f: &Term, s: &Term, t: &Term) {
+        let e = self.w.rule_ri(s, t);
+        let (l, u) = (f.apply(s), name("ua"));
+        let r = self.w.rule_rf(&l);
+        let g = self.w.rule_rw("ua", &eq(&l, &f.apply(&u)), &e, &r);
+        self.know(&g);
     }
     fn power(&mut self, b: &Term, n: &Term) -> Option<()> {
         let mut a = Atoms::default();
@@ -173,7 +220,7 @@ impl Prover<'_, '_> {
         step(self);
     }
     /// The rules of the sums, for this k
-    fn sums_at(&mut self, k: &Term, nk: &crate::write::Fact) {
+    pub(crate) fn sums_at(&mut self, k: &Term, nk: &crate::write::Fact) {
         for r in self.cx.clone() {
             if let Some((_, b)) = r.says.binds("all") { if b.of::<2>("=>").is_some_and(|[p, _]| p.of::<1>("Nat").is_some()) {
                 let g = self.w.rule_sp(&r, &[k]);

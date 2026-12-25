@@ -36,7 +36,7 @@ sqrt(2) is irrational
 there are infinitely many primes
 ```
 
-You can also say **if and only if**, **unless**, **at least one of**, **exactly one of**, **neither ... nor**, **there is**, **a divides b**, **it is not true that**, **is never negative**. A sentence that can be read in two ways is asked back.
+You can also say **if and only if**, **unless**, **at least one of**, **exactly one of**, **neither ... nor**, **there is**, **a divides b**, **it is not true that**, **is never negative**, **infinitely many even primes**. A sentence that can be read in two ways is asked back.
 
 ```ask
 n is even if and only if n^2 is even
@@ -44,6 +44,10 @@ n is even if and only if n^2 is even
 
 ```ask
 there is a whole number n with n^2 = 50
+```
+
+```ask
+the medians of a triangle meet in one point
 ```
 
 Roots and absolute values work, too. In a proof √t stands for the number that is not below 0 and has the square t.
@@ -91,10 +95,46 @@ by steady braking: twice the speed needs twice the way
 ```
 
 ```ask
+twice the speed means twice the energy
+```
+
+```ask
 why has 2 kg at 3 m/s an energy of 9 J
 ```
 
 There are 26 laws so far, all of them from mechanics: Newton's second law, steady acceleration, work, weight, friction, circular motion, gravity, springs, levers and some more. When you ask for a number, as in "kinetic energy of 2 kg at 3 m/s", the answer names the laws under its formula as well, where we have written them down. **No person has compared our wording of them with a textbook yet**, and the answers say so.
+
+## Write the proof yourself
+
+In the notebook, choose **Proof** between two cells or press Alt+6. The first line is the statement, and every line below it is one step, written as in an exercise book. On the first page the same works with Shift+Enter for a new line.
+
+```ask
+Prove: if n is odd then n^2 is odd
+n = 2k + 1
+then n^2 = 4k^2 + 4k + 1
+= 2(2k^2 + 2k) + 1
+so n^2 is odd
+```
+
+After each line the page says one of these:
+
+- **Follows**, and from which lines or conditions.
+- **Does not follow**, with numbers for which everything above is right and this line is not.
+- **Can't tell**: neither a proof nor such numbers were found. The line may be right. A smaller step often helps.
+- **Not read**: the line was not understood, and nothing is said about it.
+
+Under a line stands how it was read, if that looks different from what you wrote. A line that did not hold is not used further down. The end says what is still open, or that the proof is complete, with its file.
+
+```ask
+Prove: n^2 + n is even for every whole number n
+Case 1: n is even
+n = 2k
+n^2 + n = 4k^2 + 2k + 1
+```
+
+**Hint** shows one step of a proof that the machine has found, only when you ask for it. A proof can have parts: **Case 1: n is even**, **By induction on n** with **Start: n = 1** and **Step: from n to n + 1**, **From left to right** for *if and only if*, or **Suppose** the opposite and write **contradiction** at the end. An empty proof offers these forms to fill in.
+
+A line may be a large step. Then the page says so, and shows how it can be seen. Nothing that you write leaves your browser. Five exercises are in the tutorial [Prove it yourself](tutorial:own-proofs).
 
 ## Don't believe us
 
@@ -105,9 +145,8 @@ The part of Quod that finds proofs is large and may have faults. It doesn't matt
 ## What it can't do
 
 - **Not a no.** "I can't tell" means that neither a proof nor a counterexample was found. The statement may still be true.
-- Statements can use numbers, letters, plus, minus, times, division, whole powers, equal, less and greater, whole and natural numbers, divisibility, square roots, absolute values, primes, and sums such as 1 + 2 + ... + n. **Sine, logarithm, integrals and limits are not there yet.** For triangles, circles and lines see the guide about constructions.
+- Statements can use numbers, letters, plus, minus, times, division, whole powers, equal, less and greater, whole and natural numbers, divisibility, square roots, absolute values, primes, and sums such as 1 + 2 + ... + n. **Sine, logarithm, integrals and limits are not there yet.** Well-known statements about triangles, circles and lines have proofs with coordinates; for others see the guide about constructions.
 - It finds proofs of the kind that fit on a page at school. It does not find what mathematicians need years for.
-- It can't read your own proof yet and tell you which line is wrong.
 - Numbers from the world, such as a population, can't be proved. A source says them.
 
 ```ask refused

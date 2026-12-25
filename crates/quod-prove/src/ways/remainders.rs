@@ -41,6 +41,22 @@ impl Prover<'_, '_> {
     pub fn about_wholes(&self, goal: &Term) -> bool {
         goal.of::<1>("some").is_some() || goal.of::<1>("whole").is_some() || goal.of::<1>("~").is_some_and(|[p]| p.of::<1>("some").is_some()) || goal.of::<2>("|").or(goal.of("&")).is_some_and(|[p, q]| self.about_wholes(p) && self.about_wholes(q))
     }
+    /// Two things are known about remainders that cannot both be, as in `n^2 is even` and `n^2 is odd`
+    pub fn rests_clash(&mut self) -> Try {
+        if let Some((f, no)) = self.cx.iter().find_map(|f| { let no = not(&f.says); self.cx.iter().find(|g| g.says.same(&no)).map(|g| (f.clone(), g.clone())) }) { return Some(self.w.clash(&f, &no, &name("False"))) }
+        let known: Vec<Fact> = self.cx.iter().filter(|f| on_rest(&f.says)).cloned().collect();
+        for (k, h) in known.iter().enumerate() {
+            // One that is denied would have to hold; one that holds would have to be denied
+            let denied = h.says.of::<1>("~").map(|[p]| p.clone());
+            let goal = denied.clone().unwrap_or_else(|| not(&h.says));
+            let was = self.cx.clone();
+            self.cx.retain(|f| !on_rest(&f.says) || known[k + 1..].iter().any(|g| g.id == f.id));
+            let f = if known.len() > k + 1 || denied.is_some() { self.remainders(&goal) } else { None };
+            self.cx = was;
+            if let Some(f) = f { return Some(if denied.is_some() { self.w.clash(&f, h, &name("False")) } else { self.w.clash(h, &f, &name("False")) }) }
+        }
+        None
+    }
     pub fn remainders(&mut self, goal: &Term) -> Try {
         if let Some(f) = self.settle(goal) { return Some(f) }
         // What is supposed about remainders goes into the statement, so that it changes with the letters
@@ -216,8 +232,19 @@ impl Prover<'_, '_> {
     pub fn settle(&mut self, goal: &Term) -> Try {
         if let Some(r) = rest_of(goal) {
             let (atoms, p) = self.normal(&r.of)?;
-            let (k, d) = divided(&p.sub(&Poly::constant(r.rest.into())), r.by)?;
-            return if d == 0 { self.this_one(goal, &atoms.term(&k)) } else { None };
+            let rest = Poly::constant(r.rest.into());
+            if let Some((k, 0)) = divided(&p.sub(&rest), r.by) { return self.this_one(goal, &atoms.term(&k)) }
+            // n^2 = 2 (2 k^2 + 2 k) + 1 is known: the other side shows it
+            for e in self.equations() {
+                let Some([a, b]) = e.says.of::<2>("=").map(|[a, b]| [a.clone(), b.clone()]) else { continue };
+                for (a, b) in [(&a, &b), (&b, &a)] {
+                    let mut all = Atoms::sorted(&[&r.of, a, b]);
+                    let (Some(of), Some(l), Some(o)) = (all.poly(&r.of), all.poly(a), all.poly(b)) else { continue };
+                    if of != l || of.is_zero() { continue }
+                    if let Some((k, 0)) = divided(&o.sub(&rest), r.by) { if let Some(f) = self.this_one(goal, &all.term(&k)) { return Some(f) } }
+                }
+            }
+            return None;
         }
         if let Some([p]) = goal.of("~") {
             let p = p.clone();

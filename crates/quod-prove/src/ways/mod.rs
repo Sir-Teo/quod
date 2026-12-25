@@ -160,7 +160,11 @@ impl<'a, 'b> Prover<'a, 'b> {
             return self.no_prime(goal).or_else(|| self.refuse(&p, |me, _| me.by_primes(&name("False"))));
         }
         if goal.of::<1>("prime").is_some() { return self.is_prime(goal) }
+        // 0 = 1 stands for a contradiction in a statement
+        if *goal == eq(&number(0), &number(1)) { if let Some(f) = self.solve(&name("False")) { return Some(self.w.anything(&f, goal)) } }
+        if is_false(goal) { if let Some(f) = self.rests_clash() { return Some(f) } }
         self.powers(goal);
+        self.sums(goal);
         self.direct(goal).or_else(|| self.by_primes(goal)).or_else(|| self.by_cases(goal)).or_else(|| self.by_wholes(goal)).or_else(|| self.induction(goal))
     }
     /// Without looking at cases

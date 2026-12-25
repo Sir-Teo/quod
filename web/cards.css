@@ -80,7 +80,15 @@ ol.working .n { color: var(--dim); font-size: 14px; }
 ol.working .src { font: 19px/1.4 var(--book); overflow-wrap: anywhere; }
 ol.working p { font-size: 15px; color: var(--dim); max-width: 62ch; }
 ol.working .breaks .src, ol.working .breaks strong { color: var(--error); }
-ol.working strong { font-weight: 600; }
+ol.working strong, .hints strong { font-weight: 600; }
+/* The parts of a proof stand further in than what is around them */
+ol.sheet .d1 { margin-left: 18px; }
+ol.sheet .d2 { margin-left: 36px; }
+ol.sheet .d3, ol.sheet .d4 { margin-left: 54px; }
+ol.sheet .part .src { font-weight: 600; }
+ol.sheet .cannot-tell .src, ol.sheet .unread .src { color: var(--dim); }
+ol.sheet summary { cursor: pointer; font-size: 15px; color: var(--checked); }
+ol.sheet + .notes, .notes.hints { margin-top: 14px; }
 
 /* ---------- pictures ---------- */
 .line { display: block; width: 100%; height: auto; }

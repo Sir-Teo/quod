@@ -2,6 +2,7 @@
 //! that contradict it are looked for ([`refute`]); then the ways to prove ([`ways`]) write a proof file, which quod-proof checks.
 //! Nothing in this crate is trusted: an answer that says "proved" says what the checker said about the file.
 #![forbid(unsafe_code)]
+mod compose;
 pub mod door;
 pub mod laws;
 pub mod lean;
@@ -9,6 +10,7 @@ pub mod logic;
 pub mod refute;
 pub mod rests;
 pub mod sentence;
+pub mod sheet;
 pub mod statement;
 pub mod term;
 pub mod ways;
@@ -85,6 +87,14 @@ pub fn read(text: &str) -> Option<Read> {
         Reading::Primes(yes) => {
             let (f, says) = (euclid()?, "for every natural number n there is a prime above n".to_string());
             let (reading, outcome) = if yes { (format!("there are infinitely many primes: {says}"), Outcome::Proved(f)) } else { ("there are only finitely many primes".into(), Outcome::Refuted(says, f)) };
+            Some(Read::Done(Judged { reading, statement: None, asked: true, outcome }))
+        }
+        Reading::EvenPrimes(few) => {
+            let Reading::Claim(s, _) = sentence::read("if p is prime and p is even then p = 2")? else { return None };
+            let says = "every even prime is 2, so there is only one".to_string();
+            let mut f = prove(&s, true, refute::search(&s).fits.as_ref())?;
+            f.notes = vec!["2 divides every even number.".into(), "Only 1 and the prime itself divide a prime. So if 2 divides it, it is 2.".into()];
+            let (reading, outcome) = if few { (format!("there are only finitely many even primes: {says}"), Outcome::Proved(f)) } else { ("there are infinitely many even primes".into(), Outcome::Refuted(says, f)) };
             Some(Read::Done(Judged { reading, statement: None, asked: true, outcome }))
         }
         Reading::Open(why) => done(true, Outcome::CannotTell(why.into())),
@@ -222,10 +232,13 @@ fn with_conditions(mut s: Statement) -> Statement {
     s
 }
 /// Whether the claim follows, without a file
-fn attempt(s: &Statement, any: bool) -> Option<()> {
+pub(crate) fn attempt(s: &Statement, any: bool) -> Option<()> { by_ideas(s, any).map(|_| ()) }
+/// Whether the claim follows, and whether the proof has an idea that is no calculation: cases by remainders, induction, primes
+pub(crate) fn by_ideas(s: &Statement, any: bool) -> Option<bool> {
     let l = s.lower(any)?;
     let mut w = Writer::new(Book::shared(), l.letters.clone())?;
-    statement(&mut w, &l.whole(s), &mut vec![]).map(|_| ())
+    let c = statement(&mut w, &l.whole(s), &mut vec![])?;
+    Some(w.needs(&c, &["wholeRest", "induct", "inductFrom", "noRoot", "primeRest"]))
 }
 /// A proof of the closed statement e. Fractions of numbers are written as numbers while it is looked for
 fn statement(w: &mut Writer, e: &Term, notes: &mut Vec<String>) -> Try { with_numbers(w, e, &mut |w, e| { let mut p = Prover::new(w); let f = p.solve(e); notes.append(&mut p.notes); f }) }
@@ -256,18 +269,23 @@ pub fn prove(s: &Statement, any: bool, fits: Option<&Values>) -> Option<File> {
     let mut w = Writer::new(Book::shared(), l.letters.clone())?;
     let mut notes = vec![];
     let c = statement(&mut w, &e, &mut notes)?;
-    let (means, can) = questions(&e);
+    finished(w, s, any, &l, &e, &c, renamed(notes, s, &l), fits)
+}
+/// The file for the step c, which says e: with the answers to what the checker asks, and an example if one is known
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn finished(mut w: Writer, s: &Statement, any: bool, l: &Lowered, e: &Term, c: &Fact, notes: Vec<String>, fits: Option<&Values>) -> Option<File> {
+    let (means, can) = questions(e);
     let means = match means { Some(q) => Some(statement(&mut w, &q, &mut vec![])?), None => None };
     let can = can.and_then(|q| with_numbers(&mut w, &q, &mut |w, q| {
         let mut p = Prover::new(w);
         // In the order in which they are bound
-        let sums = l.sums.iter().map(|s| closed_form(&e, &s.name));
+        let sums = l.sums.iter().map(|s| closed_form(e, &s.name));
         let at: Vec<Term> = sums.chain(s.letters.iter().map(|l| Some(number(fits?.get(&l.name)?.clone())))).chain(l.roots.iter().map(|r| value(&r.of, fits?).map(number))).collect::<Option<_>>()?;
         p.example(q, &at)
     }));
     // Without an example nobody knows that there is such a root
     if can.is_none() && !l.roots.is_empty() { return None }
-    accept(&w, &s.say(any), &[], &[], &c, means.as_ref(), can.as_ref(), None, renamed(notes, s, &l))
+    accept(&w, &s.say(any), &[], &[], c, means.as_ref(), can.as_ref(), None, notes)
 }
 fn tokens(t: &str) -> impl Iterator<Item = &str> { t.split(|c: char| !c.is_ascii_alphanumeric()).filter(|t| !t.is_empty()) }
 /// The notes as people read them: a root is written as one, quotients get letters that people use, and nothing stands in brackets

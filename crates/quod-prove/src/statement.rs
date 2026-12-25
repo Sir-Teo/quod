@@ -273,7 +273,9 @@ impl Lower {
             }
             (DOTS, [t, range, _]) => {
                 let [k, from, to] = range.args() else { return None };
-                if let Some((_, s)) = self.sums.iter().find(|s| s.0 == *e) { return Some(name(&s.name).apply(&self.term(to)?)) }
+                // The sums to n and to n + 1 are two values of one function
+                let same = |o: &Expr| matches!(o.args(), [u, r, _] if u == t && matches!(r.args(), [_, f, _] if f == from));
+                if let Some(s) = self.sums.iter().find(|s| same(&s.0)).map(|s| s.1.name.clone()) { return Some(name(&s).apply(&self.term(to)?)) }
                 let letter = match &self.k { Some(k) => k.clone(), None => self.fresh(&["k", "j", "h", "u"])? };
                 self.k = Some(letter.clone());
                 let s = self.fresh(&["S", "T", "Q", "R"])?;

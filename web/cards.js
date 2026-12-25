@@ -167,6 +167,7 @@ const CARDS = {
   files: c => [[copy('Copy', c.said, 'Copy what the checker says')], el('p', {}, 'This is what the checker read in the proof file, in its own words:'), wide(el('pre', { className: 'said' }, c.said.trim()), 'What the checker says'),
     el('ul', { className: 'links' }, c.files.map(f => el('li', {}, el('button', { type: 'button', textContent: `Save ${f.name}`, onclick: () => save(new Blob([f.text], { type: 'text/plain' }), f.name) }), ` ${f.about}`)))],
   working(c) {
+    if (c.report.proof) return sheet(c.report);
     const STATUS = { follows: 'proved', checked: 'checked', conditional: 'estimate', 'cannot-tell': 'unverified', breaks: 'breaks' };
     const WORD = { given: 'Start', follows: 'Follows', checked: 'Tested', conditional: 'Holds under a condition', 'cannot-tell': 'Not settled', breaks: 'Does not follow' };
     return [[], el('ol', { className: 'working' }, c.report.lines.map(l => el('li', { className: l.status },
@@ -184,6 +185,25 @@ const CARDS = {
     return [[c.code ? host.open(c.code) : null], wide(box, c.title), exercises(box)];
   },
 };
+
+// ---------- a proof, line by line ----------
+/** What is said about each line of a proof. A hint and a way to begin change the sheet itself, where the page lets them. */
+function sheet(r) {
+  const MARK = { follows: 'proved', given: 'proved', breaks: 'breaks', 'cannot-tell': 'unverified', unread: 'unverified' };
+  const go = host.sheet || host.ask;
+  const line = l => el('li', { className: `${l.status} d${Math.min(l.depth, 4)}` },
+    el('span', { className: 'n' }, String(l.number)), MARK[l.status] ? el('i', { className: `mark ${MARK[l.status]}`, ariaHidden: 'true' }) : el('span'),
+    el('div', {}, el('span', { className: 'src' }, l.source),
+      l.read ? el('p', {}, 'Read as ', prose(l.read)) : null,
+      l.word || l.why ? el('p', {}, l.word ? el('strong', {}, l.word, '. ') : null, prose(l.why ? sentence(l.why) : '')) : null,
+      l.how.length ? el('details', {}, el('summary', {}, 'A large step. How it can be seen'), l.how.map(h => el('p', {}, prose(sentence(h))))) : null));
+  return [[],
+    r.lines.length ? el('ol', { className: 'working sheet' }, r.lines.map(line)) : null,
+    r.forms.length ? el('div', { className: 'notes' }, el('p', {}, 'Write lines below the statement, or take a form with its parts named and fill it in:')) : null,
+    r.forms.length ? el('ul', { className: 'links' }, r.forms.map(f => el('li', {}, go(f.text, f.query)))) : null,
+    r.hints.length ? el('div', { className: 'notes hints' }, r.hints.map((h, k) => el('p', {}, el('strong', {}, r.hints.length > 1 ? `Hint ${k + 1}. ` : 'Hint. '), prose(sentence(h))))) : null,
+    r.hint ? el('p', { className: 'more-steps' }, go(r.hints.length ? 'Another hint' : 'Hint', r.hint)) : null];
+}
 
 // ---------- exercises ----------
 /** A sheet of exercises gets a field for each answer, and so does a single one. On paper it is a sheet again, with lines to write on. */

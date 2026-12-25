@@ -17,6 +17,7 @@ pub enum By {
     Before,
 }
 pub fn open(s: &System, text: &str, cx: &Context, brain: &mut dyn Brain) -> (Asked, By) {
+    if let Some(p) = crate::proofs::sheet(text) { return (Asked::done(p), By::Areas) }
     let shorter = stepwise(text);
     let text = shorter.as_deref().unwrap_or(text);
     if let Some(t) = program(text) {
