@@ -6,6 +6,8 @@ use quod_num::Rat;
 pub type Try = Option<Fact>;
 
 /// The parts of a statement about numbers that the lemmas know
+/// n is prime: natural, above 1, and in every way to write it as a product of two natural numbers one of them is 1
+pub const PRIME: &str = "(fun na (& (Nat na) (& (Pos (- na 1)) (all ma (all mb (=> (Nat ma) (Nat mb) (= na (* ma mb)) (| (= ma 1) (= mb 1))))))))";
 pub fn pos(t: &Term) -> Term { call("Pos", &[t]) }
 pub fn nn(t: &Term) -> Term { le(&number(0), t) }
 pub fn real(t: &Term) -> Term { call("Real", &[t]) }
@@ -240,6 +242,7 @@ impl Writer<'_> {
             if r.is_zero() { return None }
             if r.is_neg() {
                 let p = self.rule_li(&r.abs());
+                let p = self.recast("Pos", &p, &neg(t));
                 let f = self.lemma("negNotZero", &[t], &[&p]);
                 return Some(f);
             }

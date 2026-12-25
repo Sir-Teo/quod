@@ -43,6 +43,23 @@ Entry::relation("KineticEnergy[m: Mass, v: Speed] -> Energy", "the energy of a b
     .examples(&[("speed of a 2 kg ball with kinetic energy 9 J", "Quantity[3, \"m/s\"]")]),
 ```
 
+**What a formula follows from.** A relation or a system can name the laws under it. The answer then says "It rests on ...", and offers a proof file that anybody can check:
+
+```rust
+    .rests(|| "W: Work[W, F, s]; Newton2[F, m, a]; Speeding[v, 0, a, t]; Way[s, 0, v, t]")
+```
+
+- For a relation the line begins with the letter of the result and a colon. A system has no such beginning: all its equations have to follow. Letters are those of the formula; other letters are free.
+- `Work[W, F, s]` is a law of the book `crates/quod-prove/src/laws.txt`, by its short name and with your letters in its places. A place takes a formula too: `Speeding[0, v, -a, t]` is braking.
+- `m > 0` and `d != 0` are conditions. `s == p + b: first the driver reacts, then the car brakes` is something that is supposed, with words for it. Put in as few of these as you can: whoever reads the answer sees all of them.
+- `so v^2 r == G M` supposes nothing. It is a step on the way, which is proved, for a formula that is not found in one go.
+- Leave out constants with their units: `Quantity[980665/100000, "m/s^2"]` is read as g and named. Units are not in the file: a letter stands for a size with its unit.
+- A test reads every line. It refuses one from which the formula does not follow, and says for which numbers; one that contradicts itself; and one with a law that is not needed.
+- The grade does not change. The laws say what the formula rests on, and not that our reading of the question is right.
+- **A fit is no law**: do not write one for a formula that somebody measured, such as those for the needs of a body. A new law needs `kind`, `says`, `holds`, `source` and `read by: nobody yet`. Only a person who has compared it with the source may write a name there.
+
+Try lines without building the program: `cargo run -p quod-prove --example rests < lines.tsv`.
+
 A complete small area with every form once is `crates/quod-all/tests/samples/triangles.rs`. Copy it. Formulas with a coefficient are in `coefficients.rs` beside it, and one tiny entry each for a table, a chart, a layout, a file and a draft in `desk.rs`.
 
 **The files** of an area are `areas/body/src/lib.rs`, which begins with `//!` and what it is about, and `areas/body/Cargo.toml`:

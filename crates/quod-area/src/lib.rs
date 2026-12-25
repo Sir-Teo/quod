@@ -496,6 +496,9 @@ pub struct Entry {
     pub cards: &'static [(&'static str, &'static str)],
     #[doc(hidden)]
     pub taken: &'static str,
+    /// Behind a function, so that the text comes with the second part of the program and not with the first
+    #[doc(hidden)]
+    pub rests: Option<fn() -> &'static str>,
     #[doc(hidden)]
     pub maths: Option<&'static Maths>,
     #[doc(hidden)]
@@ -555,8 +558,11 @@ impl Entry {
     const fn new(sig: &'static str, usage: &'static str, body: Body) -> Entry {
         check(sig);
         assert!(!usage.is_empty(), "say what it is");
-        Entry { sig, usage, body, ask: &[], examples: &[], shown: "", laws: &[], cite: "", cards: &[], taken: "", maths: None, revision: 1, valid: &[], letters: &[], units: &[], case: &[], binds: "", hint: "", expert: "", acts: false, pasted: None }
+        Entry { sig, usage, body, ask: &[], examples: &[], shown: "", laws: &[], cite: "", cards: &[], taken: "", rests: None, maths: None, revision: 1, valid: &[], letters: &[], units: &[], case: &[], binds: "", hint: "", expert: "", acts: false, pasted: None }
     }
+    /// The laws from which a relation or a system follows: `.rests(|| "W: Work[W, F, s]; Weight[F, m, g]")`, described in
+    /// docs/AREAS.md. The answer then names them and offers the proof file; the tests refuse a line from which it does not follow.
+    pub const fn rests(mut self, laws: fn() -> &'static str) -> Entry { self.rests = Some(laws); self }
     // ----- things that are computed: `Name[a: Kind, b: Kind = default, Option -> Kind = default] -> Kind` -----
 
     /// Computed by a function that follows a definition. It rests on `by` unless it says something weaker in the call.

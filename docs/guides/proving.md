@@ -32,6 +32,26 @@ n^3 - n is divisible by 6 for every whole number n
 sqrt(2) is irrational
 ```
 
+```ask
+there are infinitely many primes
+```
+
+You can also say **if and only if**, **unless**, **at least one of**, **exactly one of**, **neither ... nor**, **there is**, **a divides b**, **it is not true that**, **is never negative**. A sentence that can be read in two ways is asked back.
+
+```ask
+n is even if and only if n^2 is even
+```
+
+```ask
+there is a whole number n with n^2 = 50
+```
+
+Roots and absolute values work, too. In a proof √t stands for the number that is not below 0 and has the square t.
+
+```ask
+is it true that sqrt(x^2) = x
+```
+
 ## A rule or an equation?
 
 `x^2 = 5x` can be a question, *for which x?*, or a claim, *for every x*. Without more words Quod solves it. Say **is it true that** if you mean the claim.
@@ -70,7 +90,11 @@ by Newton's second law: work to bring 2 kg from rest to 3 m/s is 9 J
 by steady braking: twice the speed needs twice the way
 ```
 
-There are eight laws so far: Newton's second law, speed and way of a steady acceleration, steady motion, work, weight, sliding friction and kinetic energy. **No person has compared our wording of them with a textbook yet**, and the answers say so.
+```ask
+why has 2 kg at 3 m/s an energy of 9 J
+```
+
+There are 26 laws so far, all of them from mechanics: Newton's second law, steady acceleration, work, weight, friction, circular motion, gravity, springs, levers and some more. When you ask for a number, as in "kinetic energy of 2 kg at 3 m/s", the answer names the laws under its formula as well, where we have written them down. **No person has compared our wording of them with a textbook yet**, and the answers say so.
 
 ## Don't believe us
 
@@ -81,7 +105,7 @@ The part of Quod that finds proofs is large and may have faults. It doesn't matt
 ## What it can't do
 
 - **Not a no.** "I can't tell" means that neither a proof nor a counterexample was found. The statement may still be true.
-- Statements can use numbers, letters, plus, minus, times, division, whole powers, equal, less and greater, whole and natural numbers, divisibility, and sums such as 1 + 2 + ... + n. **Sine, logarithm, roots of letters, integrals, limits and geometry are not there yet.**
+- Statements can use numbers, letters, plus, minus, times, division, whole powers, equal, less and greater, whole and natural numbers, divisibility, square roots, absolute values, primes, and sums such as 1 + 2 + ... + n. **Sine, logarithm, integrals, limits and geometry are not there yet.**
 - It finds proofs of the kind that fit on a page at school. It does not find what mathematicians need years for.
 - It can't read your own proof yet and tell you which line is wrong.
 - Numbers from the world, such as a population, can't be proved. A source says them.

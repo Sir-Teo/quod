@@ -22,12 +22,12 @@ fn rest_of(g: &Term) -> Option<Rest> {
 /// Does it say of something that it leaves a remainder, or that it does not?
 fn on_rest(g: &Term) -> bool { rest_of(g).is_some() || g.of::<1>("~").is_some_and(|[p]| rest_of(p).is_some()) }
 /// The common multiple of all that is divided by
-fn modulus(t: &Term, m: &mut Int) {
+pub fn modulus(t: &Term, m: &mut Int) {
     if let Some(r) = rest_of(t) { *m = m.lcm(&Int::from(r.by)); return }
     if let Some([s]) = t.of("whole") { if let Some(p) = Atoms::default().poly(s) { p.terms().for_each(|x| *m = m.lcm(x.1.den())); } return }
     t.split().1.iter().for_each(|a| modulus(a, m));
 }
-fn whole_poly(p: &Poly) -> bool { p.terms().all(|x| x.1.is_int()) }
+pub fn whole_poly(p: &Poly) -> bool { p.terms().all(|x| x.1.is_int()) }
 /// p = by * K + d with 0 <= d < by, if the terms with letters are divisible
 fn divided(p: &Poly, by: i64) -> Option<(Poly, i64)> {
     let c = p.terms().find(|t| t.0.iter().all(|e| *e == 0)).map_or(Rat::zero(), |t| t.1.clone());
@@ -39,7 +39,7 @@ fn divided(p: &Poly, by: i64) -> Option<(Poly, i64)> {
 
 impl Prover<'_, '_> {
     pub fn about_wholes(&self, goal: &Term) -> bool {
-        goal.of::<1>("some").is_some() || goal.of::<1>("whole").is_some() || goal.of::<1>("~").is_some_and(|[p]| p.of::<1>("some").is_some()) || goal.of::<2>("|").is_some_and(|[p, q]| self.about_wholes(p) && self.about_wholes(q))
+        goal.of::<1>("some").is_some() || goal.of::<1>("whole").is_some() || goal.of::<1>("~").is_some_and(|[p]| p.of::<1>("some").is_some()) || goal.of::<2>("|").or(goal.of("&")).is_some_and(|[p, q]| self.about_wholes(p) && self.about_wholes(q))
     }
     pub fn remainders(&mut self, goal: &Term) -> Try {
         if let Some(f) = self.settle(goal) { return Some(f) }
@@ -48,18 +48,44 @@ impl Prover<'_, '_> {
         let given: Vec<Fact> = self.cx.iter().filter(|f| on_rest(&f.says)).cloned().collect();
         let mut names = Default::default();
         f.names(&mut names);
-        let letters: Vec<Term> = self.cx.iter().filter_map(|h| h.says.of::<1>("whole").or(h.says.of("Nat")).map(|t| t[0].clone())).filter(|t| t.as_name().is_some_and(|n| names.contains(n))).collect();
+        let mut letters: Vec<Term> = self.cx.iter().filter_map(|h| h.says.of::<1>("whole").or(h.says.of("Nat")).map(|t| t[0].clone())).filter(|t| t.as_name().is_some_and(|n| names.contains(n))).collect();
+        letters.sort_by_key(Term::to_string);
+        letters.dedup();
         if letters.is_empty() || letters.len() > 3 || has_power(&f) { return None }
         let mut m = Int::from(1);
         modulus(&f, &mut m);
         let m = m.to_i64().filter(|m| *m <= 120)?;
         let m = [1, 2, 3, 4].iter().map(|k| k * m).filter(|m| *m > 1 && m.pow(letters.len() as u32) <= 150).find(|m| all_settled(&f, &letters, *m))?;
-        self.notes.push(format!("{} leaves one of the remainders 0 to {} when divided by {m}. In each of the {} cases the formula multiplied out shows it.", letters.iter().map(say).collect::<Vec<_>>().join(", and also "), m - 1, m.pow(letters.len() as u32)));
+        let before = self.notes.len();
         let was = std::mem::take(&mut self.cx);
         self.cx = was.iter().filter(|h| !on_rest(&h.says)).cloned().collect();
         let done = self.each_rest(&f, &letters, m);
         self.cx = was;
-        Some(self.w.rule_mp(&done?, &given.iter().collect::<Vec<_>>()))
+        let done = done?;
+        self.notes.truncate(before);
+        self.tell_cases(&f, &letters, m);
+        Some(self.w.rule_mp(&done, &given.iter().collect::<Vec<_>>()))
+    }
+    /// The cases with what the formula is in each, if there are few
+    fn tell_cases(&mut self, f: &Term, letters: &[Term], m: i64) {
+        let who = letters.iter().map(say).collect::<Vec<_>>();
+        let count = m.pow(letters.len() as u32);
+        self.notes.push(format!("Divide {} by {m}: what is left over is {}. So there are {count} cases.", who.join(" and "), if m == 2 { "0 or 1".into() } else { format!("one of the numbers 0 to {}", m - 1) }));
+        // One conclusion about a remainder, behind the conditions
+        let (mut goal, mut given) = (f.clone(), vec![]);
+        while let Some([p, q]) = goal.of("=>") { given.push(p.clone()); goal = q.clone(); }
+        let inside = goal.of::<1>("~").map_or(goal.clone(), |[p]| p.clone());
+        let (Some(r), true) = (rest_of(&inside), count <= 6) else { self.notes.push("Put each case into the formula and multiply it out: every time it comes out as the statement says.".into()); return };
+        let names = ["qa", "qb", "qc"];
+        for c in 0..count {
+            let rest = |j: usize| c / m.pow(j as u32) % m;
+            let at = |t: &Term| letters.iter().enumerate().fold(t.clone(), |t, (j, x)| t.swap(x, &plus(&times(&number(m), &name(names[j])), &number(rest(j)))));
+            let case = letters.iter().enumerate().map(|(j, x)| { let x = say(x); if rest(j) == 0 { format!("{x} = {m} {}", names[j]) } else { format!("{x} = {m} {} + {}", names[j], rest(j)) } }).collect::<Vec<_>>().join(" and ");
+            if given.iter().any(|g| g.of::<1>("~").map_or(rest_of(g).is_some() && !settled(&at(g)), |[p]| settled(&at(p)))) { self.notes.push(format!("{case}: the condition does not hold, so nothing is to be shown.")); continue }
+            let mut a = Atoms::default();
+            let Some((k, d)) = a.poly(&at(&r.of)).and_then(|p| divided(&p, r.by)) else { continue };
+            self.notes.push(format!("{case}: {} = {} · {}{}.", say(&r.of), r.by, { let k = a.term(&k); if k.as_name().is_some() || k.as_number().is_some_and(|k| !k.is_neg()) { say(&k) } else { format!("({})", say(&k)) } }, if d == 0 { String::new() } else { format!(" + {d}, which leaves {d}") }));
+        }
     }
     fn each_rest(&mut self, f: &Term, letters: &[Term], m: i64) -> Try {
         let Some((x, more)) = letters.split_first() else { return self.leaf(f) };
@@ -153,6 +179,27 @@ impl Prover<'_, '_> {
             let b = me.w.rule_li(&Rat::from(r.by - d));
             let b = me.w.recast("Pos", &b, &minus(&by, &dd));
             Some(me.w.lemma("wholeNone", &[&x, &by, &dd], &[&wx, &e?, &a, &b]))
+        })
+    }
+    /// s = t cannot be for whole numbers: by K = d with 0 < d < by, as in 4 a + 6 b = 1
+    pub fn no_multiple(&mut self, goal: &Term) -> Try {
+        let [p] = goal.of("~")?;
+        let [s, t] = p.of("=")?;
+        let (p, d) = (p.clone(), minus(s, t));
+        let mut a = Atoms::default();
+        let all = a.poly(&d)?;
+        let by = all.terms().filter(|t| t.0.iter().any(|e| *e > 0)).try_fold(Int::from(0), |g, t| t.1.is_int().then(|| g.gcd(t.1.num())))?.to_i64().filter(|b| *b > 1)?;
+        let (k, d) = divided(&all, by)?;
+        if d == 0 { return None }
+        let (x, by_, dd) = (a.term(&k.neg()), number(by), number(d));
+        let wx = self.known(|w, k| w.whole(&x, k))?;
+        self.notes.push(format!("If the sides were equal, {by} times the whole number {} would be {d}. But {d} is no multiple of {by}.", say(&x)));
+        self.refuse(&p, |me, _| {
+            let e = me.equal(&times(&by_, &x), &dd)?;
+            let a = me.w.rule_li(&Rat::from(d));
+            let b = me.w.rule_li(&Rat::from(by - d));
+            let b = me.w.recast("Pos", &b, &minus(&by_, &dd));
+            Some(me.w.lemma("wholeNone", &[&x, &by_, &dd], &[&wx, &e, &a, &b]))
         })
     }
     /// The polynomial of t after the equations for powers, and its letters

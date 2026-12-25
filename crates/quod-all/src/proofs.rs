@@ -21,7 +21,7 @@ pub fn ask(s: &System, text: &str, brain: &mut dyn Brain, old: &mut dyn FnMut(&s
     let words = ["prove", "proof", "show that", "is it true", "verify", "can you prove", "does it hold", "true or false"].iter().any(|w| low.starts_with(w));
     let Some(read) = quod_prove::read(t) else {
         // The older readers get it first. What they say about a statement that they cannot read helps nobody
-        if !words && !["for all ", "for every ", "for any ", "for each ", "for nonzero ", "for positive ", "for negative ", "every ", "if ", "by newton", "there is "].iter().any(|w| low.starts_with(w)) && ![" for all ", " for every ", " divides ", " implies ", " only if "].iter().any(|w| low.contains(w)) { return None }
+        if !words && !["for all ", "for every ", "for any ", "for each ", "for nonzero ", "for positive ", "for negative ", "every ", "if ", "by newton", "there is ", "there are ", "there exists ", "it is not true", "neither ", "exactly one ", "at least one ", "unless ", "why has ", "why does "].iter().any(|w| low.starts_with(w)) && ![" for all ", " for every ", " divides ", " implies ", " only if ", " if and only if ", " iff ", " unless "].iter().any(|w| low.contains(w)) { return None }
         let o = old(t, brain);
         if o.page.answer.is_some() || o.page.problem.is_none() { return Some(o) }
         let message = "This statement was not understood, so nothing is said about it. Statements are read that speak of numbers and letters with =, <, >, \"even\", \"divisible by 6\", \"prime\", \"if ... then\", \"and\", \"or\" and \"for every\"";
@@ -167,6 +167,25 @@ fn page(s: &System, t: &str, j: Judged) -> Page {
             if !f.notes.is_empty() { p.cards.push(Card::new("steps", "Why", Body::Steps(f.notes.iter().map(Step::words).collect()))); }
             p.cards.push(taken(f));
         }
+        Outcome::Shown(v, f) => {
+            let at = v.iter().map(|(x, r)| format!("{x} = {r}")).collect::<Vec<_>>().join(" and ");
+            let line = if v.is_empty() { capital(&j.reading) } else { format!("For example {at}") };
+            p.answer = answer("True", vec![line.into()], Grade::EXACT, if v.is_empty() { "Worked out exactly" } else { "Worked out exactly for these numbers. One example is enough" }, vec![]);
+            // The grade comes from the file here too
+            if let Some((proof, _)) = f.as_ref().and_then(|f| quod_check::Proof::file(&f.text).filter(|p| p.1 == f.said)) {
+                if let Some(a) = &mut p.answer { a.grade = Grade::proved(&proof); a.reason = "One example is enough. A separate checker accepted the proof file below".into(); }
+                p.cards.extend(f.as_ref().map(taken));
+            }
+        }
+        Outcome::Refuted(says, f) => {
+            let Some((proof, _)) = quod_check::Proof::file(&f.text).filter(|p| p.1 == f.said) else {
+                p.problem = Some(Problem { message: "The checker refused the proof, so there is no answer".into(), word: None, nearest: vec![] });
+                return p;
+            };
+            p.answer = answer("False", vec![format!("The opposite is proved: {says}").into()], Grade::proved(&proof), "A separate checker accepted the proof file of the opposite", vec![]);
+            if !f.notes.is_empty() { p.cards.push(Card::new("steps", "Why", Body::Steps(f.notes.iter().map(Step::words).collect()))); }
+            p.cards.push(taken(f));
+        }
         Outcome::False(v, sides) => {
             let at = v.iter().map(|(x, r)| format!("{x} = {r}")).collect::<Vec<_>>().join(" and ");
             let mut lines: Vec<Piece> = vec![];
@@ -215,9 +234,22 @@ fn why(c: &Claim, v: &Values) -> String {
         _ => String::new(),
     }
 }
+/// An answer of an area whose formula has a line `.rests(...)`: the laws that it follows from, and the file that shows it
+pub fn resting(entry: &quod_area::Entry, p: &mut Page) {
+    use quod_area::Body as Form;
+    let Some(line) = entry.rests.filter(|_| p.answer.is_some()) else { return };
+    let (name, formulas) = match entry.body { Form::Relation(f) => (Some(entry.sig.split('[').next().unwrap_or("")), vec![f]), Form::System(_, v) => (None, v.to_vec()), _ => return };
+    let Ok(r) = quod_prove::rests::rests(name, &formulas, line()) else { return };
+    let says: Vec<String> = r.says.iter().map(Claim::say).collect();
+    rests_on(p, &r.given);
+    let mut notes = vec![format!("The formula {} follows from the laws named here. The file shows this for sizes with their units, whatever they are; the numbers of this question are not in it", says.join(" and "))];
+    if !r.constants.is_empty() { notes.push(format!("Taken here: {}", r.constants.join(", "))); }
+    p.cards.push(Card::new("why", "How the formula follows", Body::Notes(notes)));
+    p.cards.push(taken(&r.file));
+}
 /// The laws and figures behind an answer. Nobody may take our wording of a law for the law
 fn rests_on(p: &mut Page, given: &[Given]) {
-    let rows = given.iter().filter(|g| !g.name.ends_with("is a real number")).map(|g| Row { label: format!("{} ({})", capital(&g.name), g.kind), value: if g.says.is_empty() { "supposed".into() } else { Piece::from(g.says.clone()) }, grade: Grade::NO_CLAIM, query: None });
+    let rows = given.iter().filter(|g| !g.name.ends_with("is a real number")).map(|g| Row { label: format!("{} ({})", if g.kind == "condition" && g.more.is_empty() { g.name.clone() } else { capital(&g.name) }, g.kind), value: if g.says.is_empty() { "supposed".into() } else { Piece::from(g.says.clone()) }, grade: Grade::NO_CLAIM, query: None });
     p.cards.push(Card::new("rests", "It rests on", Body::Rows(rows.collect())));
     let mut notes: Vec<String> = vec![];
     if given.iter().any(|g| g.more.contains("nobody yet")) { notes.push("No person has compared our wording of these laws with their sources yet".into()); }

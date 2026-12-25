@@ -2,6 +2,7 @@
 //! outside; the ways do the rest. A way that does not get there gives None, and what it wrote does not come into the file.
 pub mod algebra;
 mod descent;
+mod divides;
 pub mod equal;
 mod induct;
 mod remainders;
@@ -22,6 +23,10 @@ pub struct Prover<'a, 'b> {
     induced: Vec<String>,
     /// Orders are not used to answer questions that come up while orders are used
     in_signs: bool,
+    /// How often the whole numbers were cut in two
+    halved: usize,
+    /// How many cases are open
+    cases: usize,
 }
 /// Whether p stands there, or follows by a look at it
 fn look(w: &mut Writer, cx: &[Fact], p: &Term) -> Try {
@@ -44,7 +49,7 @@ fn look(w: &mut Writer, cx: &[Fact], p: &Term) -> Try {
 }
 
 impl<'a, 'b> Prover<'a, 'b> {
-    pub fn new(w: &'a mut Writer<'b>) -> Self { Prover { w, cx: vec![], notes: vec![], depth: 0, induced: vec![], in_signs: false } }
+    pub fn new(w: &'a mut Writer<'b>) -> Self { Prover { w, cx: vec![], notes: vec![], depth: 0, induced: vec![], in_signs: false, halved: 0, cases: 0 } }
 
     // ---------- what is known ----------
     pub fn known<T>(&mut self, f: impl FnOnce(&mut Writer<'b>, &mut dyn FnMut(&mut Writer, &Term) -> Try) -> T) -> T {
@@ -67,6 +72,10 @@ impl<'a, 'b> Prover<'a, 'b> {
             self.know(&a);
             self.know(&b);
             return;
+        }
+        if let Some([p]) = f.says.of("prime") {
+            let p = p.clone();
+            for l in ["primeNat", "primeAbove"] { let g = self.w.lemma(l, &[&p], &[f]); self.cx.push(g); }
         }
         let two = |t: &[&Term; 2]| (t[0].clone(), t[1].clone());
         if let Some((s, t)) = f.says.of("<").as_ref().map(two) {
@@ -128,26 +137,41 @@ impl<'a, 'b> Prover<'a, 'b> {
         }
         if let Some([p, q]) = goal.of("&") {
             let (p, q) = (p.clone(), q.clone());
+            // Of "if and only if"
+            let turned = p.of::<2>("=>").zip(q.of::<2>("=>")).is_some_and(|([a, b], [c, d])| a == d && b == c);
+            if turned { self.notes.push("First from left to right.".into()); }
             let a = self.solve(&p)?;
+            if turned { self.notes.push("Now from right to left.".into()); }
             let b = self.solve(&q)?;
             return Some(self.w.both(&a, &b));
         }
         if let Some([t]) = goal.of("Real") { return self.real(&t.clone()) }
         if let Some([t]) = goal.of("Nat") { return self.nat(&t.clone()) }
-        if self.about_wholes(goal) {
-            return self.descent(goal).or_else(|| self.remainders(goal)).or_else(|| self.induction(goal));
+        if let Some([p]) = goal.of("~") {
+            // Not (p and q), not (p or q): the parts are supposed, and that cannot be
+            if p.of::<2>("&").is_some() || p.of::<2>("|").is_some() || p.of::<2>("=>").is_some() { let p = p.clone(); return self.refuse(&p, |me, _| me.solve(&name("False"))) }
         }
+        if self.about_wholes(goal) {
+            return self.descent(goal).or_else(|| self.divides(goal)).or_else(|| self.by_primes(goal)).or_else(|| self.remainders(goal)).or_else(|| self.induction(goal));
+        }
+        if goal.of::<1>("~").is_some_and(|[p]| p.of::<1>("prime").is_some()) {
+            let [p] = goal.of("~")?;
+            let p = p.clone();
+            return self.no_prime(goal).or_else(|| self.refuse(&p, |me, _| me.by_primes(&name("False"))));
+        }
+        if goal.of::<1>("prime").is_some() { return self.is_prime(goal) }
         self.powers(goal);
-        self.direct(goal).or_else(|| self.by_cases(goal)).or_else(|| self.induction(goal))
+        self.direct(goal).or_else(|| self.by_primes(goal)).or_else(|| self.by_cases(goal)).or_else(|| self.by_wholes(goal)).or_else(|| self.induction(goal))
     }
     /// Without looking at cases
-    fn direct(&mut self, goal: &Term) -> Try {
+    pub fn direct(&mut self, goal: &Term) -> Try {
         if let Some([p]) = goal.of("~") {
             let p = p.clone();
             if let Some([s, t]) = p.of("=") {
                 let (s, t) = (s.clone(), t.clone());
                 if t == number(0) { return self.nonzero(&s) }
                 // a, b different: one of them is larger, or a - b is not 0
+                if let Some(f) = self.no_multiple(goal) { return Some(f) }
                 let f = self.nonzero(&minus(&s, &t))?;
                 return self.refuse(&p, |me, h| { let z = me.w.lemma("subZero", &[&s, &t], &[h]); Some(me.w.clash(&z, &f, &name("False"))) });
             }
@@ -185,17 +209,19 @@ impl<'a, 'b> Prover<'a, 'b> {
         self.split(&e, goal, |me, h| if h.says == p { Some(me.w.left(h, &q)) } else { let f = me.solve_quick(&q)?; Some(me.w.right(&p, &f)) })
     }
     fn solve_quick(&mut self, goal: &Term) -> Try {
-        if goal.of::<2>("&").is_some() { self.solve(goal) } else { look(self.w, &self.cx.clone(), goal).or_else(|| self.direct(goal)) }
+        if goal.of::<2>("&").is_some() || self.about_wholes(goal) { self.solve(goal) } else { look(self.w, &self.cx.clone(), goal).or_else(|| self.direct(goal)) }
     }
     /// The cases of an `or`, or of an equation that is a product
     fn by_cases(&mut self, goal: &Term) -> Try {
-        if self.depth > 12 { return None }
+        if self.cases >= 5 { return None }
         for k in 0..self.cx.len() {
             let h = self.cx[k].clone();
             let h = if h.says.of::<2>("|").is_some() { h } else if let Some(h) = self.as_product(&h) { h } else { continue };
             // This case is not looked at again
             let old = self.cx.remove(k);
+            self.cases += 1;
             let f = self.split(&h, goal, |me, _| me.solve(goal));
+            self.cases -= 1;
             self.cx.insert(k, old);
             return f;
         }

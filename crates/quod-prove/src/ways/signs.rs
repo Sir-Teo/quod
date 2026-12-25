@@ -18,7 +18,12 @@ impl Prover<'_, '_> {
     pub fn sure_pos(&mut self, t: &Term) -> Try {
         if let Some(f) = self.known(|w, k| w.pos(t, k)).or_else(|| self.constant(t, true)) { return Some(f) }
         if self.in_signs { return None }
-        self.above(t)
+        if let Some(f) = self.above(t) { return Some(f) }
+        // Not below 0, and not 0
+        if !self.cx.iter().any(|f| f.says.of::<1>("~").is_some_and(|[p]| p.of::<2>("=").is_some())) { return None }
+        let (f, z) = (self.sure_nn(t)?, self.nonzero(t)?);
+        let h = self.w.lemma("nnCases", &[t], &[&f]);
+        self.split(&h, &pos(t), |me, h| Some(if h.says == pos(t) { h.clone() } else { me.w.clash(h, &z, &pos(t)) }))
     }
     /// A formula that is only a number, multiplied out
     fn constant(&mut self, t: &Term, strict: bool) -> Try {
@@ -61,19 +66,31 @@ impl Prover<'_, '_> {
         self.in_signs = false;
         f
     }
-    fn contradict(&mut self) -> Try {
+    fn contradict(&mut self) -> Try { self.contradict_with(false).or_else(|| if self.w.stuck() { None } else { self.contradict_with(true) }) }
+    /// `sharp`: a whole number above 0 is at least 1
+    fn contradict_with(&mut self, sharp: bool) -> Try {
+        let mut sharper = !sharp;
         // Everything without fractions
         let mut orders: Vec<(Fact, bool)> = vec![];
         for f in self.cx.clone() {
-            let (t, strict) = if let Some([t]) = f.says.of("Pos") { (t.clone(), true) } else if let Some([o, t]) = f.says.of("<=") { if *o != number(0) { continue } (t.clone(), false) } else if let Some([t]) = f.says.of("Nat") {
+            let (t, strict) = if let Some([t]) = f.says.of("Pos") { (t.clone(), true) } else if let Some([o, t]) = f.says.of("<=") { if *o != number(0) { continue } (t.clone(), false) } else if let Some([t]) = f.says.of("Nat").filter(|_| !sharp || !self.cx.iter().any(|g| g.says == f.says.swap(&name("Nat"), &name("Pos")))) {
                 let t = t.clone();
                 let g = self.w.lemma("natNn", &[&t], &[&f]);
                 orders.push((g, false));
                 continue;
             } else { continue };
+            if sharp && strict && !fractions(&t) {
+                if let Some(wt) = self.known(|w, k| w.whole(&t, k)) {
+                    let g = self.w.lemma("wholeStrict", &[&t], &[&wt, &f]);
+                    orders.push((g, false));
+                    sharper = true;
+                    continue;
+                }
+            }
             let Some(f) = self.without_fractions(&f, &t, strict) else { continue };
             if !orders.iter().any(|o| o.0.says == f.says) { orders.push((f, strict)); }
         }
+        if !sharper { return None }
         let mut eqs = vec![];
         for f in self.equations() {
             let [l, r] = f.says.of("=")?;
@@ -100,7 +117,53 @@ impl Prover<'_, '_> {
         // Only letters that are real have squares that are not negative
         let real: Vec<bool> = atoms.0.clone().iter().map(|t| self.real(t).is_some()).collect();
         for level in 0..3 {
-            if let Some(f) = self.certificate(&orders, &polys, &eqs, &zeros, &atoms, &real, level) { return Some(f) }
+            let before = self.notes.len();
+            if let Some(f) = self.certificate(&orders, &polys, &eqs, &zeros, &atoms, &real, level) {
+                if sharp && self.notes.len() > before { self.notes.insert(before, "All of this is about whole numbers. One that is above 0 is at least 1, so we may be out by less than 1.".into()); }
+                return Some(f);
+            }
+        }
+        None
+    }
+    /// Orders of whole numbers: between two neighbours there is none, so a formula that is below 0 only there is not below 0
+    pub fn by_wholes(&mut self, goal: &Term) -> Try {
+        if self.in_signs || self.halved >= 4 { return None }
+        let unlike = goal.of::<1>("~").and_then(|[p]| p.of::<2>("="));
+        let not = unlike.is_some();
+        let d = if let Some([s, t]) = unlike { minus(s, t) } else if let Some([s, t]) = goal.of("<=").or(goal.of("<")) { minus(t, s) } else if let Some([t]) = goal.of("Pos") { t.clone() } else { return None };
+        let mut atoms = Atoms::default();
+        let p = atoms.poly(&d)?;
+        for v in 0..atoms.0.len() {
+            let x = atoms.0[v].clone();
+            if p.degree(v) < 2 && !not || x.as_name().is_none() { continue }
+            if self.known(|w, k| w.whole(&x, k)).is_none() { continue }
+            // With other letters around, 0 is the place to look
+            let at = match p.univariate(v) {
+                Some(c) => {
+                    let f = |x: &Rat| c.iter().rev().fold(Rat::zero(), |s, a| &(&s * x) + a);
+                    // The first place that is not used yet
+                    let cut = |k: &i64| { let t = Atoms(vec![x.clone()]).term(&Poly::var(0).sub(&Poly::constant((*k).into()))); self.cx.iter().any(|f| { let s = f.says.split().1.last().map(|s| (*s).clone()); s.is_some_and(|s| { let mut a = Atoms(vec![x.clone()]); let (p, q) = (a.poly(&s), a.poly(&t)); p.zip(q).is_some_and(|(p, q)| p == q.neg() || p == q.sub(&Poly::one())) }) }) };
+                    if not { (-1000..1000).filter(|k| (&f(&Rat::from(*k)) * &f(&Rat::from(k + 1))).is_neg()).find(|k| !cut(k)) } else { (-60..60).filter(|k| !cut(k)).find(|k| (1..4).any(|j| f(&(&Rat::from(*k) + &Rat::frac(j, 4))).is_neg()) && !f(&Rat::from(*k)).is_neg() && !f(&Rat::from(k + 1)).is_neg()) }
+                }
+                None if not => None,
+                None => Some(0),
+            };
+            let Some(k) = at else { continue };
+            let t = minus(&x, &number(k));
+            let wt = self.known(|w, k| w.whole(&t, k))?;
+            let h = self.w.lemma("wholeSplit", &[&t], &[&wt]);
+            if self.cx.iter().any(|f| h.says.of::<2>("|").is_some_and(|[p, q]| f.says == *p || f.says == *q)) { continue }
+            self.halved += 1;
+            let before = self.notes.len();
+            let f = self.split(&h, goal, |me, _| me.direct(goal).or_else(|| me.by_wholes(goal)));
+            self.halved -= 1;
+            if f.is_some() {
+                // Of the two sides only the gaps are worth telling
+                let more: Vec<String> = self.notes.drain(before..).filter(|n| n.contains(" is a whole number, so ")).collect();
+                self.notes.push(format!("{x} is a whole number, so {x} <= {k} or {x} >= {}. {}", k + 1, if not { "Neither side of this gap fits the equation." } else { "In both cases the difference of the sides is not below 0." }).replace("<=", "≤").replace(">=", "≥"));
+                self.notes.extend(more);
+                return f;
+            }
         }
         None
     }
@@ -210,6 +273,7 @@ impl Prover<'_, '_> {
         let mut order: Vec<usize> = (0..parts.len()).filter(|k| !weights[*k].is_zero()).collect();
         order.sort_by_key(|k| !parts[*k].strict);
         let (mut said, last) = (vec![], polys.len() - 1);
+        let shown = order.clone();
         for k in order {
             let p = &parts[k];
             let mut t: Option<(Term, Fact, bool)> = None;
@@ -222,7 +286,7 @@ impl Prover<'_, '_> {
                 factors.push((times(&s, &s), self.w.lemma("nnSquare", &[&s], &[&r]), false));
             }
             if p.what.contains(&last) { if p.what.len() == 1 && p.square.is_none() { said.push(None); } else { said.push(Some(String::new())); } } else {
-                said.push(Some(factors.iter().map(|f| { let [a, b] = match f.0.of::<2>("*") { Some(v) => v, None => return bracket(&f.0) }; if a == b { format!("({})^2", say(a)) } else { bracket(&f.0) } }).collect::<Vec<_>>().join(" ")));
+                said.push(Some(factors.iter().map(|f| { let one = || { let b = bracket(&f.0); if b.starts_with('-') { format!("({b})") } else { b } }; let [a, b] = match f.0.of::<2>("*") { Some(v) => v, None => return one() }; if a == b { format!("({})^2", say(a)) } else { one() } }).collect::<Vec<_>>().join(" ")));
             }
             for (u, f, s) in factors {
                 t = Some(match t {
@@ -250,9 +314,20 @@ impl Prover<'_, '_> {
         let clean = said.iter().filter(|s| s.is_none()).count() == 1 && !said.iter().any(|s| s.as_ref().is_some_and(String::is_empty)) && c.iter().all(Poly::is_zero);
         if clean {
             let g = weights[parts.iter().position(|p| p.what == [last] && p.square.is_none())?].clone();
-            let left = atoms.term(&polys[last].scale(&-g));
-            let right: Vec<String> = said.into_iter().flatten().collect();
-            self.notes.push(format!("{} = {}, and no part of this sum is negative.", say(&left), right.join(" + ")));
+            // The opposite of the goal says that this is below 0, or not above it
+            let left = say(&atoms.term(&polys[last].neg()));
+            let list: Vec<(String, bool)> = said.into_iter().zip(&shown).filter_map(|(s, k)| Some((s?, *k))).map(|(s, k)| { let w = &weights[k] / &g; let plain = s.strip_prefix(&number(weights[k].clone()).to_string()).map_or(s.clone(), |r| r.trim_start().to_string()); (match (w.is_one(), plain.is_empty()) { (_, true) => w.to_string(), (true, _) => plain, _ => format!("{w} {plain}") }, parts[k].square.is_some()) }).collect();
+            let right = list.iter().map(|l| l.0.clone()).collect::<Vec<_>>().join(" + ");
+            let strict = !orders[last].1;
+            self.notes.push(format!("Take the smaller side from the larger one. We have to see that {left} is {}.", if strict { "above 0" } else { "not below 0" }));
+            if right.replace(['(', ')'], "") != left { self.notes.push(format!("Write it in another way: {left} = {right}. Multiply it out to check.")); }
+            self.notes.push(format!("{}, so the sum is {}.", if list.iter().any(|l| l.1) { "A square is never below 0, and nothing else in it is" } else { "No part of it is below 0" }, if strict { "above 0" } else { "not below 0" }));
+        } else {
+            let used: Vec<String> = orders.iter().enumerate().filter(|(i, _)| *i != last && parts.iter().zip(&weights).any(|(p, w)| !w.is_zero() && p.what.contains(i))).map(|(_, o)| { let t = say(o.0.says.split().1.last().expect("a side")); format!("{t} {} 0", if o.1 { ">" } else { "≥" }) }).collect();
+            let opposite = format!("{} {} 0", say(&atoms.term(&polys[last])), if orders[last].1 { ">" } else { "≥" });
+            if !used.is_empty() && used.iter().map(String::len).sum::<usize>() < 120 && !used.iter().any(|u| u.contains("- 0)")) {
+                self.notes.push(format!("Suppose it were not so. Then {opposite}. Multiplied with and added to what we know, among it {}, this leaves 0 > 0. That cannot be.", used.join(" and ")));
+            }
         }
         let o = self.w.lemma("posZero", &[], &[]);
         Some(self.w.clash(&f, &o, &name("False")))

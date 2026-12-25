@@ -1,5 +1,5 @@
 //! Statements that rest on laws of nature. A law stands in the proof file as a supposition with its name, so the answer is
-//! "follows from", never "proved". The eight laws of the first slice stand in `laws.txt`.
+//! "follows from", never "proved". The laws stand in `laws.txt`.
 use crate::logic::*;
 use crate::sentence;
 use crate::statement::*;
@@ -14,6 +14,9 @@ use std::sync::{Arc, OnceLock};
 #[derive(Clone, Debug)]
 pub struct Law {
     pub name: String,
+    /// The name in the lines `.rests(...)`, and the letters in their order there
+    pub short: String,
+    pub letters: Vec<String>,
     pub called: Vec<String>,
     pub says: String,
     pub holds: String,
@@ -38,9 +41,11 @@ pub fn book() -> &'static [Law] {
         let mut out: Vec<Law> = vec![];
         for l in include_str!("laws.txt").lines().filter(|l| !l.is_empty() && !l.starts_with('#')) {
             let (field, text) = (l[..10].trim(), l[10..].trim().to_string());
-            if field == "law" { out.push(Law { name: text, called: vec![], says: String::new(), holds: String::new(), kind: String::new(), source: String::new(), read_by: String::new(), revision: 0 }); continue }
+            if field == "law" { out.push(Law { name: text, short: String::new(), letters: vec![], called: vec![], says: String::new(), holds: String::new(), kind: String::new(), source: String::new(), read_by: String::new(), revision: 0 }); continue }
             let law = out.last_mut().expect("a law first");
             match field {
+                "short" => law.short = text,
+                "letters" => law.letters = text.split(' ').map(String::from).collect(),
                 "called" => law.called = text.split(", ").map(String::from).collect(),
                 "says" => law.says = text,
                 "holds" => law.holds = text,
@@ -55,32 +60,33 @@ pub fn book() -> &'static [Law] {
     })
 }
 fn law(name: &str) -> &'static Law { book().iter().find(|l| l.name == name).unwrap_or_else(|| panic!("there is no law {name}")) }
+pub fn short(n: &str) -> Option<&'static Law> { book().iter().find(|l| l.short == n) }
 impl Law {
-    fn claim(&self) -> Claim {
+    pub fn claim(&self) -> Claim {
         let (a, b) = self.says.split_once(" = ").expect("an equation");
         let e = |t: &str| quod_expr::parse_math(t).expect("a formula");
         Claim::Rel(Rel::Eq, e(a), e(b))
     }
-    fn given(&self) -> Given { Given { kind: self.kind.clone(), name: self.name.clone(), says: say_claim(&self.claim()), more: format!("Holds for: {}. Source: {}. Our wording was read by: {}.", self.holds, self.source, self.read_by) } }
+    pub fn given(&self) -> Given { Given { kind: self.kind.clone(), name: self.name.clone(), says: say_claim(&self.claim()), more: format!("Holds for: {}. Source: {}. Our wording was read by: {}.", self.holds, self.source, self.read_by) } }
 }
 fn say_claim(c: &Claim) -> String { c.say() }
 fn you(says: &str) -> Given { Given { kind: "you said".into(), name: says.into(), says: String::new(), more: String::new() } }
 
 /// What is supposed, and what is to follow from it
-struct Problem {
-    units: Vec<(&'static str, &'static str)>,
-    given: Vec<(Term, Given)>,
-    goal: Term,
+pub struct Problem {
+    pub units: Vec<(&'static str, &'static str)>,
+    pub given: Vec<(Term, Given)>,
+    pub goal: Term,
     /// Numbers for which all of it holds
-    values: Vec<(String, Term)>,
+    pub values: Vec<(String, Term)>,
     /// Steps on the way, for long calculations
-    hints: Vec<Term>,
+    pub hints: Vec<Term>,
 }
 const UNITS: [(&str, &str); 3] = [("kg", "unit: the kilogram"), ("metre", "unit: the metre"), ("sec", "unit: the second")];
 
 impl Problem {
     /// The file, and what of the suppositions it needs
-    fn follows(mut self, about: &str) -> Option<(Vec<Given>, File)> {
+    pub fn follows(mut self, about: &str) -> Option<(Vec<Given>, File)> {
         let used = self.attempt(about, true)?.1;
         // A law that was not needed is not named. Conditions stay: the meaning may need them
         let mut k = 0;
@@ -98,7 +104,7 @@ impl Problem {
         let mut notes = vec![];
         let facts: Vec<Fact> = all.iter().map(|(t, l)| w.labelled(t, l)).collect();
         let mut hints: Vec<Fact> = vec![];
-        for (k, h) in self.hints.iter().enumerate() {
+        for (k, h) in self.hints.iter().chain([&self.goal]).enumerate() {
             // What speaks of nothing but the letters of this step and of the one before is tried first: with twenty facts at once the search is long
             let mut near = h.letters();
             if k > 0 { near.extend(self.hints[k - 1].letters()); }
@@ -113,10 +119,7 @@ impl Problem {
             }
             hints.push(found?);
         }
-        let mut p = Prover::new(&mut w);
-        facts.iter().chain(&hints).for_each(|f| p.know(f));
-        let c = p.solve(&self.goal)?;
-        notes.append(&mut p.notes);
+        let c = hints.pop()?;
         if only_look { let used = w.rests_on(&c, &facts[units.len()..]); return Some((None, used)) }
         // Everything is named in the result, also the units that only the meaning needs
         let c = facts.iter().rev().fold(c, |c, f| w.rule_im(&f.says, &c));
@@ -152,10 +155,10 @@ fn with_unit(v: &Rat, unit: &str) -> Term {
 }
 /// The equation of a law as a term, with fractions of numbers as numbers
 fn law_term(l: &Law) -> Option<Term> { as_term(&l.claim()) }
-fn as_term(c: &Claim) -> Option<Term> {
+pub fn as_term(c: &Claim) -> Option<Term> {
     let mut letters: Vec<Letter> = vec![];
     for e in c.formulas() { for x in sentence::symbols(e) { if !letters.iter().any(|l| l.name == x) { letters.push(Letter { name: x, sort: Sort::Real }); } } }
-    let t = Statement { letters, given: vec![], added: 0, claim: c.clone() }.lower(true)?.claim;
+    let t = Statement { there: false, letters, given: vec![], added: 0, claim: c.clone() }.lower(true)?.claim;
     Some([2, 3, 4].iter().fold(t, |t, k| t.swap(&inv(&number(*k)), &number(Rat::frac(1, *k)))))
 }
 /// The laws a sentence names, and what they are said to give
@@ -190,13 +193,24 @@ fn judged(reading: String, outcome: Outcome) -> Option<Judged> { Some(Judged { r
 fn is_not(is: String, said: String) -> String { format!("it is {is}, and not {said}") }
 const FOUR: [&str; 4] = ["Newton's second law", "speed after a steady acceleration from rest", "way of a steady acceleration from rest", "work is force times way"];
 
-/// `work to bring 2 kg from rest to 3 m/s is 9 J`
+/// `why has 2 kg at 3 m/s an energy of 9 J`: the mass, the speed and the energy
+fn energy(t: &str) -> Option<(&str, &str, &str)> {
+    let (t, why) = ["why has ", "why does ", "why is "].iter().find_map(|w| t.strip_prefix(w)).map_or((t, false), |r| (r, true));
+    let t = ["the kinetic energy of ", "kinetic energy of ", "the energy of "].iter().find_map(|w| t.strip_prefix(w)).unwrap_or(t);
+    let t = ["a body of ", "a body with ", "a mass of ", "a "].iter().find_map(|w| t.strip_prefix(w)).unwrap_or(t);
+    let (m, r) = t.split_once(" at ")?;
+    let (v, w) = [" has a kinetic energy of ", " have a kinetic energy of ", " has an energy of ", " have an energy of ", " has the kinetic energy ", " a kinetic energy of ", " an energy of ", " the kinetic energy ", " is ", " "].iter().find_map(|w| r.split_once(w).filter(|(v, _)| size(v, "m/s").is_some()))?;
+    // "2 kg at 3 m/s 9 J" is no sentence, and "why is the kinetic energy of 2 kg at 3 m/s 9 J" is one
+    (r.contains("energy") || r.contains(" is ") || why).then_some((m, v, w))
+}
+/// `work to bring 2 kg from rest to 3 m/s is 9 J`, or the energy of motion, which is that work
 fn work(t: &str) -> Option<Judged> {
-    let r = t.trim_start_matches("the ").strip_prefix("work to bring ")?;
-    let (m, r) = r.split_once(" from rest to ")?;
-    let (v, w) = r.split_once(" is ")?;
+    let (m, v, w, of_body) = match t.trim_start_matches("the ").strip_prefix("work to bring ") {
+        Some(r) => { let (m, r) = r.split_once(" from rest to ")?; let (v, w) = r.split_once(" is ")?; (m, v, w, false) }
+        None => { let (m, v, w) = energy(t)?; size(w, "J")?; (m, v, w, true) }
+    };
     let (m, v) = (size(m, "kg")?, size(v, "m/s")?);
-    let reading = format!("a steady force along the way brings {} from rest to {}; its work is {w}", m.said, v.said);
+    let reading = if of_body { format!("a body of {} at {} has the energy {w}: as much as the work of a steady force that brought it from rest to this speed", m.said, v.said) } else { format!("a steady force along the way brings {} from rest to {}; its work is {w}", m.said, v.said) };
     let laws: Vec<Given> = FOUR.iter().map(|n| law(n).given()).collect();
     let formula = m.value.is_none() && v.value.is_none();
     // Numbers in which it can be looked at: 2 kg and 3 m/s if nothing was said
@@ -229,11 +243,13 @@ fn work(t: &str) -> Option<Judged> {
         if m.said != "m" || v.said != "v" { return None }
         values = [("m", &mm), ("v", &vv), ("t", &time), ("a", &a), ("s", &s), ("F", &f), ("W", &right)].iter().map(|(x, r)| (x.to_string(), number((*r).clone()))).collect();
     }
-    let (given, f) = Problem { units, given, goal, values, hints: vec![] }.follows(&reading)?;
+    let (given, mut f) = Problem { units, given, goal, values, hints: vec![] }.follows(&reading)?;
+    f.notes = vec!["The work is the force times the way: W = F · s.".into(), "The force is the mass times the acceleration: put F = m · a into it. That gives W = m · a · s.".into(), "From rest the way is s = v · t/2 and the speed is v = a · t. Put s in: W = m · a · v · t/2, and a · t is v again. So W = m · v^2/2.".into()];
+    if !formula { f.notes.push(format!("Put the numbers in: {} · {}^2/2 = {}, in joules.", decimal(&mm), decimal(&vv), decimal(&right))); }
     judged(reading, Outcome::Follows(given, f))
 }
 /// Whole numbers and short decimals as people write them
-fn decimal(r: &Rat) -> String {
+pub fn decimal(r: &Rat) -> String {
     let d = (0..5).map(|k| 10i64.pow(k)).find(|d| (r * &Rat::from(*d)).is_int());
     match d { Some(1) => r.to_string(), None => { let n = (&(r * &10_000.into()) + &Rat::frac(1, 2)).floor(); format!("about {}", decimal(&Rat::new(n, 10_000.into()))) } Some(d) => { let n = (r * &Rat::from(d)).to_string(); let k = d.to_string().len() - 1; let (s, n) = n.strip_prefix('-').map_or(("", n.as_str()), |n| ("-", n)); let n = format!("{n:0>w$}", w = k + 1); format!("{s}{}.{}", &n[..n.len() - k], &n[n.len() - k..]) } }
 }
@@ -249,9 +265,25 @@ fn falling(t: &str) -> Option<Judged> {
 }
 fn mass() -> Claim { Claim::Rel(Rel::Gt, Expr::sym("m"), 0.into()) }
 fn has_mass() -> Given { Given { kind: "condition".into(), name: "the body has a mass".into(), says: "m > 0".into(), more: String::new() } }
+/// `v is 3 m/s` and `K = 9 J` as numbers of the units metre, kilogram and second. The letter says which unit can stand there:
+/// in `F = 3 m` the m is a mass
+fn without_units(t: &str) -> (String, bool) {
+    let mut any = false;
+    let mut words: Vec<String> = t.split(' ').map(String::from).collect();
+    for k in 1..words.len().saturating_sub(2) {
+        if !["is", "="].contains(&words[k].as_str()) { continue }
+        let (unit, end) = { let u = words[k + 2].as_str(); let c = u.trim_end_matches([',', '.']); (c.to_string(), u[c.len()..].to_string()) };
+        let want = match words[k - 1].trim_start_matches('(') { "m" => "kg", "v" | "u" => "m/s", "t" => "s", "s" | "h" => "m", "K" | "W" => "J", _ => continue };
+        let known = size(&format!("{} {unit}", words[k + 1]), want);
+        let followed = words.get(k + 3).is_none_or(|w| ["and", "then"].contains(&w.as_str())) || !end.is_empty();
+        if let Some(v) = known.filter(|_| followed).and_then(|s| s.value) { any = true; words[k] = "=".into(); words[k + 1] = v.to_string(); words[k + 2] = end; }
+    }
+    (words.join(" ").replace(" ,", ","), any)
+}
 /// `by Newton's second law: a = F/m`
 fn formula(laws: &[&Law], t: &str) -> Option<Judged> {
-    let s = match sentence::read(t) { Some(sentence::Reading::Claim(s, _)) => s, Some(sentence::Reading::Unread(w, _)) => return judged(String::new(), Outcome::Unread(w)), _ => return None };
+    let (t, in_si) = without_units(t);
+    let s = match sentence::read(&t) { Some(sentence::Reading::Claim(s, _)) => s, Some(sentence::Reading::Unread(w, _)) => return judged(String::new(), Outcome::Unread(w)), _ => return None };
     if s.letters.iter().any(|l| l.sort != Sort::Real) { return None }
     let mut given: Vec<Claim> = laws.iter().map(|l| l.claim()).chain(s.given.iter().cloned()).collect();
     let mut labels: Vec<Given> = laws.iter().map(|l| l.given()).chain(s.given.iter().map(|g| you(&g.say()))).collect();
@@ -260,14 +292,21 @@ fn formula(laws: &[&Law], t: &str) -> Option<Judged> {
         labels.push(has_mass());
     }
     let when = if s.given.is_empty() { String::new() } else { format!("if {}, then ", conditions(&s.given)) };
-    supposed(format!("from {}: {when}{}", laws.iter().map(|l| l.name.as_str()).collect::<Vec<_>>().join(" and "), s.claim.say()), given, labels, s.claim)
+    let in_si = if in_si { ". Numbers in metres, kilograms and seconds" } else { "" };
+    supposed(format!("from {}: {when}{}{in_si}", laws.iter().map(|l| l.name.as_str()).collect::<Vec<_>>().join(" and "), s.claim.say()), given, labels, s.claim)
 }
 /// Conditions with names, without units
 fn supposed(reading: String, given: Vec<Claim>, mut labels: Vec<Given>, claim: Claim) -> Option<Judged> {
     let mut letters: Vec<Letter> = vec![];
     for c in given.iter().chain([&claim]) { for e in c.formulas() { for x in sentence::symbols(e) { if !letters.iter().any(|l| l.name == x) { letters.push(Letter { name: x, sort: Sort::Real }); } } } }
-    let s = Statement { letters, given, added: 0, claim };
-    let found = refute::search(&s);
+    let s = Statement { there: false, letters, given, added: 0, claim };
+    let mut found = refute::search(&s);
+    // Values that were given in numbers fit no list of small numbers; the equations say what goes with them
+    if found.found.is_none() && found.fits.is_none() {
+        let all = crate::rests::fitting(&s);
+        found.found = all.iter().find(|v| s.claim.holds(v) == Some(false)).cloned();
+        found.fits = all.into_iter().next();
+    }
     if let Some(v) = found.found {
         let says = crate::sides(&s.claim, &v).map_or("it does not hold".to_string(), |(l, r)| format!("{}the left side is {} and the right side is {}", crate::broken(&s.claim, &v).map_or(String::new(), |c| format!("in {} ", c.say())), decimal(&l), decimal(&r)));
         return judged(reading, Outcome::DoesNotFollow { given: labels, values: v.iter().map(|(x, r)| format!("{x} = {}", decimal(r))).collect::<Vec<_>>().join(", "), says });

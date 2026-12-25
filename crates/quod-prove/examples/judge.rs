@@ -24,12 +24,14 @@ fn main() {
             Some(TrueIf(c, f)) => ("true if", format!("{}; {} steps", c.iter().map(|c| c.say()).collect::<Vec<_>>().join(", "), f.steps)),
             Some(False(v, sides)) => ("false", format!("{v:?} {sides:?}")),
             Some(DoesNotFollow { values, says, .. }) => ("does not follow", format!("{values}: {says}")),
+            Some(Shown(v, f)) => ("shown", format!("{v:?}{}", if f.is_some() { ", with a file" } else { "" })),
+            Some(Refuted(o, f)) => ("refuted", format!("{} steps: {o} {:?}", f.steps, f.notes)),
             Some(CannotTell(t)) => ("cannot tell", t.clone()),
             Some(Unread(w)) => ("not read", w.clone()),
             Some(AskedBack(a, b)) => ("asked back", format!("{a} or {b}")),
         };
         println!("{} {time:>5} ms  {want} | {s}  ->  {word}: {more}  [{}]", if want.is_empty() || word == want { "  " } else { "XX" }, j.as_ref().map_or("", |j| &j.reading));
-        if let (Some(folder), Some(Proved(f) | TrueIf(_, f) | Follows(_, f))) = (&folder, j.as_ref().map(|j| &j.outcome)) {
+        if let (Some(folder), Some(Proved(f) | TrueIf(_, f) | Follows(_, f) | Refuted(_, f) | Shown(_, Some(f)))) = (&folder, j.as_ref().map(|j| &j.outcome)) {
             count += 1;
             std::fs::write(format!("{folder}/{count:03}.proof"), &f.text).expect("a file in the folder");
             std::fs::write(format!("{folder}/{count:03}.lean"), quod_prove::lean::lean(&f.text).expect("a file for Lean")).expect("a file in the folder");

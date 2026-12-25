@@ -1,9 +1,12 @@
 # The book of laws. Each law stands here once, and an answer that rests on it names it. Quod can show what follows from a law, never
 # that the law is right. "read by nobody yet" means that no person has compared our wording with the source; the page says so.
 # Units are metre, kilogram, second. Letters of a law: F force, m mass, a acceleration, v speed, t time, s way, W work, g acceleration
-# of free fall, mu friction number.
+# of free fall, mu friction number. `short` is the name in the lines `.rests(...)` of the areas, with the letters in their order:
+# Newton2[F, m, a]. A law keeps its short name and its letters; if the wording changes, the revision goes up and "read by" starts again.
 
 law       Newton's second law
+short     Newton2
+letters   F m a
 called    newton's second law, newton's law, second law of newton, force is mass times acceleration
 says      F = m a
 holds     speeds far below that of light; the mass stays the same; seen from a frame that is not accelerated
@@ -13,6 +16,8 @@ read by   nobody yet
 revision  1
 
 law       speed after a steady acceleration from rest
+short     SpeedFromRest
+letters   v a t
 called    steady acceleration, steady braking
 says      v = a t
 holds     the acceleration stays the same; at the beginning, or at the end of braking, the speed is 0
@@ -22,6 +27,8 @@ read by   nobody yet
 revision  1
 
 law       way of a steady acceleration from rest
+short     WayFromRest
+letters   s v t
 called    way of steady acceleration, way of steady braking
 says      s = v t/2
 holds     as for the speed; v is the largest speed
@@ -31,6 +38,8 @@ read by   nobody yet
 revision  1
 
 law       work is force times way
+short     Work
+letters   W F s
 called    work, the definition of work
 says      W = F s
 holds     the force stays the same and points along the way
@@ -40,6 +49,8 @@ read by   nobody yet
 revision  1
 
 law       weight is mass times g
+short     Weight
+letters   F m g
 called    weight, weight = m g, the law of weight
 says      F = m g
 holds     near the ground; g differs a little from place to place
@@ -49,6 +60,8 @@ read by   nobody yet
 revision  1
 
 law       sliding friction on a level road
+short     LevelFriction
+letters   F mu m g
 called    friction, the law of friction, sliding friction
 says      F = mu m g
 holds     dry road, level, no other force; the friction number stays the same at every speed, which is only roughly so
@@ -58,6 +71,8 @@ read by   nobody yet
 revision  1
 
 law       steady motion
+short     Steady
+letters   s v t
 called    steady speed, constant speed
 says      s = v t
 holds     the speed stays the same
@@ -67,10 +82,208 @@ read by   nobody yet
 revision  1
 
 law       energy of motion
+short     Kinetic
+letters   K m v
 called    kinetic energy, the kinetic energy
 says      K = m v^2/2
 holds     speeds far below that of light
 kind      definition
 source    Coriolis, Du calcul de l'effet des machines, 1829
+read by   nobody yet
+revision  1
+
+law       speed under a steady acceleration
+short     Speeding
+letters   v u a t
+called    speeding up steadily
+says      v = u + a t
+holds     the acceleration stays the same; u is the speed at the beginning, and speeds the other way count below 0
+kind      law
+source    Galilei, Discorsi, 1638, third day
+read by   nobody yet
+revision  1
+
+law       way under a steady acceleration
+short     Way
+letters   s u v t
+called    the mean speed theorem
+says      s = (u + v) t/2
+holds     the acceleration stays the same; u is the speed at the beginning and v that at the end
+kind      law
+source    Galilei, Discorsi, 1638, third day, theorem 1
+read by   nobody yet
+revision  1
+
+law       sliding friction
+short     Friction
+letters   F mu n
+called    the friction law
+says      F = mu n
+holds     dry surfaces; n is the force that presses them together; the friction number stays the same at every speed, which is only roughly so
+kind      model
+source    Coulomb, Theorie des machines simples, 1785
+read by   nobody yet
+revision  1
+
+law       acceleration on a circle
+short     Circular
+letters   a v r
+called    centripetal acceleration
+says      a = v^2/r
+holds     the speed stays the same; the acceleration points to the middle
+kind      law
+source    Huygens, Horologium oscillatorium, 1673, part 5
+read by   nobody yet
+revision  1
+
+law       way around a circle
+short     Round
+letters   s r pi
+called    circumference
+says      s = 2 pi r
+holds     flat space
+kind      law
+source    Archimedes, Measurement of a Circle
+read by   nobody yet
+revision  1
+
+law       power is work divided by time
+short     Power
+letters   P W t
+called    the definition of power
+says      P = W/t
+holds     the mean over the time t
+kind      definition
+source    SI Brochure, 9th edition, 2019, table 4: one watt is one joule per second
+read by   nobody yet
+revision  1
+
+law       gravitation
+short     Gravity
+letters   F G m n r
+called    newton's law of gravitation, the law of gravitation
+says      F = G m n/r^2
+holds     balls, or bodies that are small beside their distance r; r goes from middle to middle
+kind      law
+source    Newton, Principia, 1687, book 3, propositions 7 and 8
+read by   nobody yet
+revision  1
+
+law       energy to leave a mass for ever
+short     FarAway
+letters   W G m n r
+says      W = G m n/r
+holds     the body starts at the distance r from the middle and gets away as far as one likes; no other mass near
+kind      law
+source    Feynman, Lectures on Physics I, chapter 13
+read by   nobody yet
+revision  1
+
+law       Hooke's law
+short     Hooke
+letters   F k x
+called    hooke's law, the spring law
+says      F = k x
+holds     the stretch x is so small that the spring goes back by itself
+kind      model
+source    Hooke, De potentia restitutiva, 1678
+read by   nobody yet
+revision  1
+
+law       torque is force times arm
+short     Moment
+letters   T F r
+called    the definition of torque
+says      T = F r
+holds     the force acts at a right angle to the arm r
+kind      definition
+source    OpenStax, College Physics 2e, 2022, 9.2
+read by   nobody yet
+revision  1
+
+law       law of the lever
+short     Lever
+letters   T M
+called    balance of torques
+says      T = M
+holds     at rest, or turning steadily; nothing else turns the body
+kind      law
+source    Archimedes, On the Equilibrium of Planes I
+read by   nobody yet
+revision  1
+
+law       pressure is force divided by area
+short     Pressure
+letters   p F A
+called    the definition of pressure
+says      p = F/A
+holds     the force is spread evenly over the area A
+kind      definition
+source    SI Brochure, 9th edition, 2019, table 4: one pascal is one newton per square metre
+read by   nobody yet
+revision  1
+
+law       mass is density times volume
+short     Density
+letters   m rho V
+called    the definition of density
+says      m = rho V
+holds     the density is the same everywhere in the body
+kind      definition
+source    SI Brochure, 9th edition, 2019, table 5
+read by   nobody yet
+revision  1
+
+law       resistance of air and water
+short     Drag
+letters   F rho v c A
+called    the drag law
+says      F = rho v^2 c A/2
+holds     fast and turbulent, but well below the speed of sound; c belongs to the shape
+kind      model
+source    OpenStax, College Physics 2e, 2022, 5.2
+read by   nobody yet
+revision  1
+
+law       momentum stays
+short     Momentum
+letters   p q
+called    conservation of momentum
+says      p = q
+holds     p is the momentum before and q the momentum after; no force from outside
+kind      law
+source    Newton, Principia, 1687, corollary 3 of the laws
+read by   nobody yet
+revision  1
+
+law       energy stays
+short     Energy
+letters   A B
+called    conservation of energy
+says      A = B
+holds     A is the energy before and B the energy after, with everything that it turned into
+kind      law
+source    Helmholtz, Ueber die Erhaltung der Kraft, 1847
+read by   nobody yet
+revision  1
+
+law       speed at the rim
+short     Rim
+letters   v w r
+called    the definition of angular speed
+says      v = w r
+holds     w is the angle per time, in radians
+kind      definition
+source    SI Brochure, 9th edition, 2019, table 4
+read by   nobody yet
+revision  1
+
+law       sine and cosine
+short     SineCosine
+letters   S C
+says      S^2 + C^2 = 1
+holds     S and C are the sine and the cosine of one angle
+kind      law
+source    Euclid, Elements I, proposition 47
 read by   nobody yet
 revision  1
