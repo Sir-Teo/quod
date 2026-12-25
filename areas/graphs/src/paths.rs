@@ -1,0 +1,503 @@
+//! Ways: shortest ones, distances, trees, rounds through every edge or every vertex, and an order that follows the arrows.
+use crate::net::*;
+use quod_area::{say, Cx, No, R};
+use quod_expr::Expr;
+use quod_num::Rat;
+
+/// Length of the shortest way from `s` to every vertex, and the edge and vertex before it.
+type Ways = Vec<Option<(Rat, usize)>>;
+/// By Dijkstra. Every edge counts 1 if none has a length; then this finds the fewest edges.
+pub fn far(cx: &Cx, g: &Net, next: &[Vec<(usize, usize)>], s: usize) -> R<Ways> {
+    cx.spend(g.cost())?;
+    let mut d: Ways = vec![None; next.len()];
+    let mut todo = std::collections::BTreeSet::from([(Rat::zero(), s)]);
+    d[s] = Some((Rat::zero(), s));
+    while let Some((n, x)) = todo.pop_first() {
+        for &(y, k) in &next[x] {
+            let m = &n + &g.long(k);
+            if d[y].as_ref().is_none_or(|o| m < o.0) {
+                if let Some(o) = d[y].take() {
+                    todo.remove(&(o.0, y));
+                }
+                todo.insert((m.clone(), y));
+                d[y] = Some((m, x));
+            }
+        }
+    }
+    Ok(d)
+}
+fn way(d: &Ways, s: usize, t: usize) -> Vec<usize> {
+    let mut v = vec![];
+    let mut at = t;
+    while let Some((_, p)) = &d[at] {
+        v.push(at);
+        if at == s {
+            break;
+        }
+        at = *p;
+    }
+    v.reverse();
+    v
+}
+fn between(cx: &Cx, a: &[Expr]) -> R<(Vec<usize>, Option<Rat>)> {
+    let g = net(cx, a)?;
+    positive(cx, g)?;
+    let (s, t) = (find(cx, g, &a[1])?, find(cx, g, &a[2])?);
+    let d = far(cx, g, &g.next(false), s)?;
+    Ok((way(&d, s, t), d[t].as_ref().map(|x| x.0.clone())))
+}
+pub fn path(cx: &mut Cx, a: &[Expr]) -> R {
+    let (w, long) = between(cx, a)?;
+    let g = net(cx, a)?;
+    match long {
+        None => cx.note(if g.arrows { "There is no way that follows the arrows" } else { "There is no way between them" }),
+        Some(l) if g.w.is_empty() => cx.note(say!("Its length is {n} edges. There may be others as short", n = l.to_i64().unwrap_or(0))),
+        Some(l) => cx.note(say!("Its length is {n}. There may be others as short", n = g.sized(&l))),
+    }
+    done(g.names(w))
+}
+pub fn distance(cx: &mut Cx, a: &[Expr]) -> R {
+    let (_, long) = between(cx, a)?;
+    let g = net(cx, a)?;
+    match long { None => { cx.note("There is no way between them"); done(Expr::sym("Infinity")) } Some(l) => done(g.sized(&l)) }
+}
+pub fn connected(cx: &mut Cx, a: &[Expr]) -> R {
+    let g = net(cx, a)?;
+    // From one vertex to all, and from all to this one
+    let all = |next: &[Vec<(usize, usize)>]| g.v.is_empty() || Net::steps(next, 0).iter().all(Option::is_some);
+    let mut back = vec![vec![]; g.v.len()];
+    g.e.iter().enumerate().for_each(|(k, e)| back[e.1].push((e.0, k)));
+    truth(all(&g.next(false)) && (!g.arrows || all(&back)))
+}
+/// The longest shortest way from each vertex, `None` where one of them cannot be reached.
+fn reach(cx: &mut Cx, a: &[Expr]) -> R<Vec<Option<Rat>>> {
+    let g = net(cx, a)?;
+    positive(cx, g)?;
+    if g.v.is_empty() {
+        return cx.refuse(No::Undefined, "A graph without vertices has no distances");
+    }
+    let next = g.next(false);
+    cx.spend(g.cost() * g.v.len() as u64)?;
+    (0..g.v.len()).map(|s| Ok(far(cx, g, &next, s)?.into_iter().map(|x| x.map(|x| x.0)).collect::<Option<Vec<_>>>().and_then(|v| v.into_iter().max()))).collect()
+}
+pub fn diameter(cx: &mut Cx, a: &[Expr]) -> R {
+    let r = reach(cx, a)?;
+    let g = net(cx, a)?;
+    match r.into_iter().collect::<Option<Vec<_>>>().and_then(|v| v.into_iter().max()) { Some(m) => done(g.sized(&m)), None => done(Expr::sym("Infinity")) }
+}
+pub fn radius(cx: &mut Cx, a: &[Expr]) -> R {
+    let r = reach(cx, a)?;
+    let g = net(cx, a)?;
+    match r.into_iter().flatten().min() { Some(m) => done(g.sized(&m)), None => done(Expr::sym("Infinity")) }
+}
+pub fn center(cx: &mut Cx, a: &[Expr]) -> R {
+    let r = reach(cx, a)?;
+    let g = net(cx, a)?;
+    let Some(m) = r.iter().flatten().min() else { return cx.refuse(No::Undefined, "No vertex of this graph reaches all others, so none is in the middle") };
+    cx.note(say!("From there every vertex is at most {m} away", m = g.sized(m)));
+    done(g.names((0..r.len()).filter(|k| r[*k].as_ref() == Some(m))))
+}
+pub fn distances(cx: &mut Cx, a: &[Expr]) -> R {
+    let g = net(cx, a)?;
+    positive(cx, g)?;
+    if g.v.len() > 100 {
+        return cx.refuse(No::Unsupported, "The table of distances is shown for up to 100 vertices");
+    }
+    let next = g.next(false);
+    let mut m = vec![];
+    for s in 0..g.v.len() {
+        m.push(Expr::list(far(cx, g, &next, s)?.into_iter().map(|d| d.map_or(Expr::sym("Infinity"), |d| g.sized(&d.0))).collect()));
+    }
+    cx.note(say!("Rows and columns stand for {v}, in this order", v = Expr::list(g.v.clone())));
+    done(Expr::list(m))
+}
+/// By Tarjan where there are arrows: parts in which one can go from every vertex to every other.
+pub fn component_count(cx: &mut Cx, a: &[Expr]) -> R {
+    match components(cx, a)? { quod_area::Out::Done(e) => done(Expr::from(e.args().len() as i64)), o => Ok(o) }
+}
+pub fn components(cx: &mut Cx, a: &[Expr]) -> R {
+    let g = net(cx, a)?;
+    let of = if g.arrows { strong(g) } else { g.pieces().0 };
+    let mut v: Vec<Vec<usize>> = vec![vec![]; of.iter().max().map_or(0, |m| m + 1)];
+    of.iter().enumerate().for_each(|(k, p)| v[*p].push(k));
+    v.sort_by_key(|p| (std::cmp::Reverse(p.len()), p.first().copied()));
+    if g.arrows {
+        cx.note("Inside of a part one can go from every vertex to every other along the arrows");
+    }
+    done(Expr::list(v.into_iter().map(|p| g.names(p)).collect()))
+}
+fn strong(g: &Net) -> Vec<usize> {
+    let n = g.v.len();
+    let next = g.next(false);
+    let (mut low, mut seen, mut of) = (vec![0; n], vec![0; n], vec![usize::MAX; n]);
+    let (mut stack, mut time, mut parts) = (vec![], 0, 0);
+    for s in 0..n {
+        if seen[s] > 0 {
+            continue;
+        }
+        let mut walk = vec![(s, 0)];
+        while let Some(&mut (x, ref mut k)) = walk.last_mut() {
+            if *k == 0 {
+                time += 1;
+                (seen[x], low[x]) = (time, time);
+                stack.push(x);
+            }
+            if let Some(&(y, _)) = next[x].get(*k) {
+                *k += 1;
+                if seen[y] == 0 { walk.push((y, 0)) } else if of[y] == usize::MAX { low[x] = low[x].min(seen[y]) }
+                continue;
+            }
+            // A vertex without a way out comes here with k = 0 only once, because it is taken off now
+            walk.pop();
+            if let Some(&(p, _)) = walk.last() {
+                low[p] = low[p].min(low[x]);
+            }
+            if low[x] == seen[x] {
+                while let Some(y) = stack.pop() {
+                    of[y] = parts;
+                    if y == x {
+                        break;
+                    }
+                }
+                parts += 1;
+            }
+        }
+    }
+    of
+}
+/// Vertices, or edges, without which the graph falls apart into more pieces: each is taken away in turn.
+fn weak(cx: &mut Cx, a: &[Expr], edges: bool) -> R {
+    let g = lines(cx, a, "What holds a graph together")?;
+    let n = if edges { g.e.len() } else { g.v.len() };
+    cx.spend(g.cost() * n as u64)?;
+    let before = g.pieces().1;
+    let falls = |k: usize| {
+        if edges {
+            return g.keep(&(0..g.e.len()).filter(|j| *j != k).collect::<Vec<_>>()).pieces().1 > before;
+        }
+        // The vertex stays as a piece of its own
+        let h = g.keep(&(0..g.e.len()).filter(|j| g.e[*j].0 != k && g.e[*j].1 != k).collect::<Vec<_>>());
+        h.pieces().1 - 1 > before
+    };
+    let v: Vec<usize> = (0..n).filter(|k| falls(*k)).collect();
+    done(if edges { g.edges(v) } else { g.names(v) })
+}
+pub fn cuts(cx: &mut Cx, a: &[Expr]) -> R {
+    weak(cx, a, false)
+}
+pub fn bridges(cx: &mut Cx, a: &[Expr]) -> R {
+    weak(cx, a, true)
+}
+
+// ---------- trees ----------
+pub fn is_tree(g: &Net) -> bool {
+    !g.v.is_empty() && g.e.len() + 1 == g.v.len() && g.pieces().1 == 1
+}
+pub fn tree(cx: &mut Cx, a: &[Expr]) -> R {
+    truth(is_tree(net(cx, a)?))
+}
+pub fn acyclic(cx: &mut Cx, a: &[Expr]) -> R {
+    let g = net(cx, a)?;
+    truth(if g.arrows { ordered(g).len() == g.v.len() } else { g.e.len() + g.pieces().1 == g.v.len() })
+}
+/// By Kruskal: the shortest edges first, unless they close a ring.
+pub fn spanning(cx: &mut Cx, a: &[Expr]) -> R {
+    let g = lines(cx, a, "A spanning tree")?;
+    let mut order: Vec<usize> = (0..g.e.len()).collect();
+    order.sort_by_key(|k| g.long(*k));
+    let mut of: Vec<usize> = (0..g.v.len()).collect();
+    fn top(of: &mut [usize], mut x: usize) -> usize { while of[x] != x { of[x] = of[of[x]]; x = of[x] } x }
+    let mut keep = vec![];
+    for k in order {
+        let (x, y) = (top(&mut of, g.e[k].0), top(&mut of, g.e[k].1));
+        if x != y {
+            of[x] = y;
+            keep.push(k);
+        }
+    }
+    if keep.len() + 1 < g.v.len() {
+        return cx.refuse(No::Undefined, "This graph is not in one piece, so no tree joins all of its vertices");
+    }
+    keep.sort();
+    let all = keep.iter().fold(Rat::zero(), |s, k| &s + &g.long(*k));
+    if g.w.is_empty() {
+        cx.note("The edges have no lengths, so every tree through all vertices is as short as this one");
+    } else {
+        cx.note(say!("All together it is {all} long, and no tree through all vertices is shorter", all = g.sized(&all)));
+    }
+    made(g.keep(&keep))
+}
+/// By the theorem of Kirchhoff: a determinant, worked out in fractions.
+pub fn trees(cx: &mut Cx, a: &[Expr]) -> R {
+    let g = lines(cx, a, "The number of spanning trees")?;
+    let n = g.v.len();
+    if n > 60 {
+        return cx.refuse(No::Unsupported, "Spanning trees are counted for up to 60 vertices");
+    }
+    if n < 2 {
+        return done(n as i64);
+    }
+    cx.spend(100 * (n * n * n) as u64)?;
+    let mut m = vec![vec![Rat::zero(); n]; n];
+    for &(x, y) in g.e.iter().filter(|e| e.0 != e.1) {
+        for (i, j, s) in [(x, x, 1), (y, y, 1), (x, y, -1), (y, x, -1)] {
+            m[i][j] = &m[i][j] + &Rat::from(s);
+        }
+    }
+    let mut det = Rat::one();
+    for k in 0..n - 1 {
+        let Some(p) = (k..n - 1).find(|i| !m[*i][k].is_zero()) else { return done(0) };
+        if p != k {
+            m.swap(p, k);
+            det = -det;
+        }
+        det = &det * &m[k][k];
+        for i in k + 1..n - 1 {
+            let f = &m[i][k] / &m[k][k];
+            for j in k..n - 1 {
+                m[i][j] = &m[i][j] - &(&f * &m[k][j]);
+            }
+        }
+    }
+    done(Expr::rat(det))
+}
+
+// ---------- order ----------
+/// As many vertices as can stand in a row so that all arrows point forwards, the smallest first where there is a choice.
+fn ordered(g: &Net) -> Vec<usize> {
+    let next = g.next(false);
+    let mut open = vec![0; g.v.len()];
+    g.e.iter().for_each(|e| open[e.1] += 1);
+    let mut free: std::collections::BTreeSet<usize> = (0..open.len()).filter(|k| open[*k] == 0).collect();
+    let mut out = vec![];
+    while let Some(x) = free.pop_first() {
+        out.push(x);
+        for &(y, _) in &next[x] {
+            open[y] -= 1;
+            if open[y] == 0 {
+                free.insert(y);
+            }
+        }
+    }
+    out
+}
+pub fn order(cx: &mut Cx, a: &[Expr]) -> R {
+    let g = net(cx, a)?;
+    if !g.arrows && !g.e.is_empty() {
+        return cx.refuse(No::Input, "An order needs arrows that say what comes first: a->b, b->c");
+    }
+    let v = ordered(g);
+    if v.len() < g.v.len() {
+        let mut ring = ring(g).unwrap_or_default();
+        ring.extend(ring.first().copied());
+        return cx.refuse(No::Undefined, say!("There is no such order, because the arrows go round in a ring: {ring}", ring = g.names(ring)));
+    }
+    cx.note("There may be other orders that fit");
+    done(g.names(v))
+}
+/// A ring with as few edges as there can be. For every edge: the shortest way back from its end to its start without it.
+fn ring(g: &Net) -> Option<Vec<usize>> {
+    let next = g.next(false);
+    let mut best: Option<Vec<usize>> = None;
+    for (k, &(x, y)) in g.e.iter().enumerate() {
+        let mut from = vec![usize::MAX; next.len()];
+        from[y] = y;
+        let mut todo = std::collections::VecDeque::from([y]);
+        while let Some(p) = todo.pop_front() {
+            for &(q, j) in &next[p] {
+                if j != k && from[q] == usize::MAX {
+                    from[q] = p;
+                    todo.push_back(q);
+                }
+            }
+        }
+        if from[x] != usize::MAX {
+            let (mut v, mut at) = (vec![x], x);
+            while at != y {
+                at = from[at];
+                v.push(at);
+            }
+            v.reverse();
+            if best.as_ref().is_none_or(|b| v.len() < b.len()) {
+                best = Some(v);
+            }
+        }
+    }
+    best
+}
+pub fn girth(cx: &mut Cx, a: &[Expr]) -> R {
+    let g = net(cx, a)?;
+    cx.spend(g.cost() * g.e.len() as u64)?;
+    match ring(g) { Some(r) => done(whole(r.len())), None => { cx.note("There is no ring in it"); done(Expr::sym("Infinity")) } }
+}
+pub fn cycle(cx: &mut Cx, a: &[Expr]) -> R {
+    let g = net(cx, a)?;
+    cx.spend(g.cost() * g.e.len() as u64)?;
+    match ring(g) {
+        Some(mut r) => { r.push(r[0]); cx.note("No ring in it has fewer edges"); done(g.names(r)) }
+        None => { cx.note("There is no ring in it"); done(Expr::list(vec![])) }
+    }
+}
+
+// ---------- every edge once ----------
+/// By Hierholzer. `Err` says why there is none.
+fn trail(g: &Net) -> Result<Vec<usize>, quod_area::Say> {
+    let n = g.v.len();
+    let (mut out, mut into) = (vec![0i64; n], vec![0i64; n]);
+    g.e.iter().for_each(|e| { out[e.0] += 1; into[e.1] += 1 });
+    let all: Vec<i64> = (0..n).map(|k| out[k] + into[k]).collect();
+    let start = if g.arrows {
+        let off: Vec<usize> = (0..n).filter(|k| out[*k] != into[*k]).collect();
+        let first = off.iter().find(|k| out[**k] == into[**k] + 1);
+        match (off.len(), first) { (0, _) => None, (2, Some(s)) if off.iter().any(|k| into[*k] == out[*k] + 1) => Some(*s), _ => return Err(say!("At {v} the numbers of arrows out and in differ. At most two vertices may differ, by one, the start and the end", v = g.names(off))) }
+    } else {
+        let odd: Vec<usize> = (0..n).filter(|k| all[*k] % 2 == 1).collect();
+        if odd.len() > 2 {
+            return Err(say!("{k} vertices have an odd number of edges: {v}. More than two are too many, because every vertex that is passed uses its edges in pairs", k = odd.len(), v = g.names(odd.iter().copied())));
+        }
+        odd.first().copied()
+    };
+    let Some(s) = start.or_else(|| (0..n).find(|k| all[*k] > 0)) else { return Err("There are no edges".into()) };
+    let next = g.next(false);
+    let (mut used, mut at) = (vec![false; g.e.len()], vec![0; n]);
+    let (mut walk, mut v) = (vec![s], vec![]);
+    while let Some(&x) = walk.last() {
+        match next[x].get(at[x]) {
+            Some(&(y, k)) => { at[x] += 1; if !std::mem::replace(&mut used[k], true) { walk.push(y) } }
+            None => v.extend(walk.pop()),
+        }
+    }
+    v.reverse();
+    if v.len() == g.e.len() + 1 { Ok(v) } else { Err("The edges are not all in one piece".into()) }
+}
+pub fn euler(cx: &mut Cx, a: &[Expr]) -> R {
+    let g = net(cx, a)?;
+    match trail(g) {
+        Ok(v) => { cx.note(if v.first() == v.last() { "It ends where it began" } else { "It ends at another vertex than it began" }); done(g.names(v)) }
+        Err(why) => { cx.note(why); done(Expr::list(vec![])) }
+    }
+}
+pub fn traceable(cx: &mut Cx, a: &[Expr]) -> R {
+    let g = net(cx, a)?;
+    let t = trail(g);
+    match &t { Ok(v) => cx.note(say!("One way: {v}", v = g.names(v.iter().copied()))), Err(why) => cx.note(why.clone()) }
+    truth(t.is_ok())
+}
+pub fn eulerian(cx: &mut Cx, a: &[Expr]) -> R {
+    let g = net(cx, a)?;
+    match trail(g) {
+        Err(why) => { cx.note(why); truth(false) }
+        Ok(v) if v.first() != v.last() => { cx.note("One can go along every edge once, but does not come back to the start"); truth(false) }
+        Ok(v) => { cx.note(say!("One round: {v}", v = g.names(v))); truth(true) }
+    }
+}
+
+// ---------- every vertex once ----------
+/// A round through all vertices, with a limit for the search: `Err` if it is used up.
+fn round(cx: &Cx, g: &Net) -> R<Result<Option<Vec<usize>>, ()>> {
+    let n = g.v.len();
+    if n < 3 {
+        return Ok(Ok(None));
+    }
+    let next = g.next(false);
+    if next.iter().any(|l| l.iter().filter(|x| x.0 < n).count() < if g.arrows { 1 } else { 2 }) || g.pieces().1 > 1 {
+        return Ok(Ok(None));
+    }
+    let mut left = 200_000u32;
+    let (mut path, mut at, mut on) = (vec![0], vec![0], vec![false; n]);
+    on[0] = true;
+    while let Some(&x) = path.last() {
+        cx.spend(10)?;
+        left -= 1;
+        if left == 0 {
+            return Ok(Err(()));
+        }
+        let k = at.len() - 1;
+        if path.len() == n && next[x].iter().any(|y| y.0 == 0) {
+            path.push(0);
+            return Ok(Ok(Some(path)));
+        }
+        // Where the fewest ways lead on comes first
+        let open = |y: usize| next[y].iter().filter(|z| !on[z.0]).count();
+        let mut go: Vec<usize> = next[x].iter().map(|y| y.0).filter(|y| !on[*y]).collect();
+        go.dedup();
+        go.sort_by_key(|y| (open(*y), *y));
+        match go.get(at[k]) {
+            Some(&y) => { at[k] += 1; path.push(y); at.push(0); on[y] = true }
+            None => { on[x] = false; path.pop(); at.pop(); }
+        }
+    }
+    Ok(Ok(None))
+}
+pub fn hamilton(cx: &mut Cx, a: &[Expr]) -> R {
+    let g = net(cx, a)?;
+    match round(cx, g)? {
+        Ok(Some(v)) => done(g.names(v)),
+        Ok(None) => { cx.note("There is no such round: all ways were tried, or a vertex has too few edges"); done(Expr::list(vec![])) }
+        Err(()) => cx.refuse(No::Unsupported, "No round was found in 200,000 steps, and not everything was tried. This question becomes hard quickly as a graph grows"),
+    }
+}
+pub fn hamiltonian(cx: &mut Cx, a: &[Expr]) -> R {
+    let g = net(cx, a)?;
+    match round(cx, g)? {
+        Ok(Some(v)) => { cx.note(say!("One round: {v}", v = g.names(v))); truth(true) }
+        Ok(None) => truth(false),
+        Err(()) => cx.refuse(No::Unsupported, "No round was found in 200,000 steps, and not everything was tried. This question becomes hard quickly as a graph grows"),
+    }
+}
+/// The shortest round trip by Held and Karp: the best way through each set of places that ends at each of them.
+pub fn tour(cx: &mut Cx, a: &[Expr]) -> R {
+    let g = net(cx, a)?;
+    positive(cx, g)?;
+    let n = g.v.len();
+    if !(2..=13).contains(&n) {
+        return cx.refuse(No::Unsupported, "The shortest round trip is worked out for 2 to 13 places. With more there are too many orders to be sure of the best");
+    }
+    let next = g.next(false);
+    let all: Vec<Ways> = (0..n).map(|s| far(cx, g, &next, s)).collect::<R<_>>()?;
+    if all.iter().flatten().any(Option::is_none) {
+        return cx.refuse(No::Undefined, "There is no round trip: not every place can be reached from every other");
+    }
+    let d = |x: usize, y: usize| all[x][y].as_ref().map_or(Rat::zero(), |p| p.0.clone());
+    cx.spend((40 * n * n) as u64 * (1 << (n - 1)))?;
+    // Sets of the places 1 to n-1
+    let m = n - 1;
+    let mut best: Vec<Vec<Option<(Rat, usize)>>> = vec![vec![None; m]; 1 << m];
+    for k in 0..m {
+        best[1 << k][k] = Some((d(0, k + 1), m));
+    }
+    for set in 1..1usize << m {
+        for k in (0..m).filter(|k| set >> k & 1 == 1) {
+            let Some((so, _)) = best[set][k].clone() else { continue };
+            for j in (0..m).filter(|j| set >> j & 1 == 0) {
+                let l = &so + &d(k + 1, j + 1);
+                let to = &mut best[set | 1 << j][j];
+                if to.as_ref().is_none_or(|o| l < o.0) {
+                    *to = Some((l, k));
+                }
+            }
+        }
+    }
+    let full = (1 << m) - 1;
+    let Some((l, last)) = (0..m).filter_map(|k| best[full][k].as_ref().map(|b| (&b.0 + &d(k + 1, 0), k))).min() else { return cx.refuse(No::Unsupported, "No round trip was found") };
+    let (mut set, mut k, mut stops) = (full, last, vec![0]);
+    while k < m {
+        stops.push(k + 1);
+        let p = best[set][k].as_ref().map_or(m, |b| b.1);
+        set ^= 1 << k;
+        k = p;
+    }
+    stops.push(0);
+    stops.reverse();
+    // Between two stops the way may lead through other places
+    let mut v = vec![0];
+    for w in stops.windows(2) {
+        v.extend(way(&all[w[0]], w[0], w[1]).into_iter().skip(1));
+    }
+    let twice = v.len() > n + 1;
+    cx.note(say!("It is {l} long, and no round trip through all places is shorter", l = g.sized(&l)));
+    if twice {
+        cx.note("Some places are passed more than once, because that is shorter or there is no other way");
+    }
+    done(g.names(v))
+}

@@ -1,0 +1,39 @@
+A=(0,0), B=(4,0), C=(0,3), M = midpoint B C, m = line A M	Construction[{"A" -> {0, 0}, "B" -> {4, 0}, "C" -> {0, 3}, "M" -> {"midpoint", "B", "C"}, "m" -> {"line", "A", "M"}}]	Exact values ; Picture
+draw A=(0,0), B=(4,0), C=(0,3), M = midpoint B C, m = line A M	ConstructionPlot[Construction[{"A" -> {0, 0}, "B" -> {4, 0}, "C" -> {0, 3}, "M" -> {"midpoint", "B", "C"}, "m" -> {"line", "A", "M"}}]]	
+do the medians of a triangle meet in one point	PlaneStatementQ["medians"]	Picture
+is the angle in a semicircle always a right angle	PlaneStatementQ["Thales"]	Picture
+do the diagonals of a rectangle meet at right angles	PlaneStatementQ["upright diagonals of a rectangle"]	Picture
+does an altitude of a triangle bisect the opposite side	PlaneStatementQ["altitude to the middle"]	Picture
+do the midpoints of the sides of a quadrilateral form a parallelogram	PlaneStatementQ["Varignon"]	Picture
+what does Napoleon's theorem say	StatementText["Napoleon"]	Picture
+is it true that BM = MC with A=(0,0), B=(4,0), C=(0,3), M = midpoint B C, m = line A M	AlwaysTrueQ[Construction[{"A" -> {0, 0}, "B" -> {4, 0}, "C" -> {0, 3}, "M" -> {"midpoint", "B", "C"}, "m" -> {"line", "A", "M"}}], {"same length", "B", "M", "M", "C"}]	Picture
+how do I construct an equilateral triangle	CompassSteps["equilateral triangle"]	Picture
+can you construct a regular heptagon	CompassSteps["regular 7-gon"]	
+how do I construct an angle of 75 degrees	CompassSteps["angle of 75 degrees"]	
+can you trisect an angle with compass and straightedge	CompassPossibleQ["trisect any angle"]	
+is it possible to square the circle	CompassPossibleQ["square the circle"]	
+can a regular 17-gon be constructed with compass and straightedge	ConstructiblePolygonQ[17]	
+is it possible to construct a regular heptagon	ConstructiblePolygonQ[7]	
+can an angle of 20 degrees be constructed with compass and straightedge	ConstructibleAngleQ[Quantity[20, "deg"]]	
+can a 40 degree angle be constructed with compass and straightedge	ConstructibleAngleQ[Quantity[40, "deg"]]	
+angle bisector of A(0,0) B(4,0) C(0,3)	AngleBisector[{{0, 0}, {4, 0}, {0, 3}}]	Picture
+angle at (0,0) between (1,0) and (0,1)	AngleAtPoint[{1, 0}, {0, 0}, {0, 1}]	
+angles of the triangle (0,0), (1,0), (0,1)	CornerAngles[{{0, 0}, {1, 0}, {0, 1}}]	Picture
+what kind of triangle is (0,0), (4,0), (0,3)	TriangleKind[{{0, 0}, {4, 0}, {0, 3}}]	Picture
+is triangle (0,0),(1,0),(0,1) right	TriangleIsQ[{{0, 0}, {1, 0}, {0, 1}}, "right"]	Picture
+is the triangle A(0,0) B(4,0) C(1,3) isosceles	TriangleIsQ[{{0, 0}, {4, 0}, {1, 3}}, "isosceles"]	Picture
+what shape is (0,0), (2,1), (3,3), (1,2)	QuadrilateralKind[{{0, 0}, {2, 1}, {3, 3}, {1, 2}}]	Picture
+is (0,0), (2,0), (2,2), (0,2) a square	QuadrilateralIsQ[{{0, 0}, {2, 0}, {2, 2}, {0, 2}}, "square"]	Picture
+are (0,0), (4,0), (5,2), (1,2) the corners of a parallelogram	QuadrilateralIsQ[{{0, 0}, {4, 0}, {5, 2}, {1, 2}}, "parallelogram"]	Picture
+fourth corner of the parallelogram (0,0), (4,0), (5,2)	FourthCorner[{{0, 0}, {4, 0}, {5, 2}}]	
+do (1,0), (0,1), (-1,0), (0,-1) lie on one circle	OneCircleQ[{{1, 0}, {0, 1}, {-1, 0}, {0, -1}}]	
+point that divides the segment from (0,0) to (6,3) in the ratio 2:1	DividingPoint[{0, 0}, {6, 3}, {2, 1}]	
+foot of the perpendicular from (2,0) to y = x	FootOfPerpendicular[{2, 0}, {-1, 1, 0}]	
+where does y = x meet the circle with center (0,0) and radius 2	LineMeetsCircle[{-1, 1, 0}, {0, 0}, 2]	
+tangents from (5,0) to the circle with center (0,0) and radius 3	CircleTangents[{5, 0}, {0, 0}, 3]	
+tangent at (3,4) to the circle with center (0,0) and radius 5	CircleTangents[{3, 4}, {0, 0}, 5]	
+orthocenter of the triangle (0,0), (4,0), (1,3)	TriangleCentre[{{0, 0}, {4, 0}, {1, 3}}, "orthocentre"]	Picture
+centroid of (0,0), (4,0), (1,3)	TriangleCentre[{{0, 0}, {4, 0}, {1, 3}}, "centroid"]	Picture
+circumcenter of the triangle (0,0), (4,0), (0,3)	TriangleCentre[{{0, 0}, {4, 0}, {0, 3}}, "circumcentre"]	Picture
+incenter of the triangle (0,0), (4,0), (0,3)	TriangleCentre[{{0, 0}, {4, 0}, {0, 3}}, "incentre"]	Picture
+incircle of the triangle (0,0), (4,0), (0,3)	Incircle[{{0, 0}, {4, 0}, {0, 3}}]	Picture

@@ -39,6 +39,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "area-constructions"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+ "quod-num",
+]
+
+[[package]]
 name = "area-controls"
 version = "0.1.0"
 dependencies = [
@@ -132,6 +141,7 @@ version = "0.1.0"
 dependencies = [
  "quod-area",
  "quod-expr",
+ "quod-num",
 ]
 
 [[package]]
@@ -357,6 +367,7 @@ dependencies = [
  "area-chance",
  "area-clock",
  "area-computing",
+ "area-constructions",
  "area-controls",
  "area-documents",
  "area-earth",

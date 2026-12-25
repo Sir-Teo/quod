@@ -15,6 +15,7 @@ fn verdict(p: &Page) -> bool {
 pub fn ask(s: &System, text: &str, brain: &mut dyn Brain, old: &mut dyn FnMut(&str, &mut dyn Brain) -> Asked) -> Option<Asked> {
     let t = text.trim();
     if t.len() > 600 || t.contains('\n') { return None }
+    if let Some(a) = plane(s, t, brain, old) { return Some(a) }
     if let Some(p) = figure(t, brain, old).or_else(|| denser(t)).or_else(|| quantities(t, brain, old)) { return Some(Asked::done(p)) }
     let low = t.to_lowercase();
     // Words that ask about a statement and nothing else
@@ -263,6 +264,61 @@ fn taken(f: &File) -> Card {
     Card::new("proof", "Check it yourself", Body::Files { said: f.said.to_string(), files })
 }
 
+// ---------- the plane ----------
+/// Statements about triangles, circles and constructions. Their area writes them with coordinates, and what follows from
+/// equations gets a proof; the others keep the answer of the area, which has tried them.
+fn plane(s: &System, t: &str, brain: &mut dyn Brain, old: &mut dyn FnMut(&str, &mut dyn Brain) -> Asked) -> Option<Asked> {
+    let low = t.to_lowercase();
+    if !["angle", "circle", "line", "lateral", "parallelogram", "rhombus", "theorem", "chord", "midpoint", "altitude", "always true"].iter().any(|w| low.contains(w)) { return None }
+    let mut k = s.kernel();
+    let asked = quod_host::page::ask(&s.reader, &mut k, t);
+    let call = &asked.answers.first()?.reading.expr;
+    let formula = match call.head_name() { Some("PlaneStatementQ") => "StatementFormula", Some("AlwaysTrueQ") => "ClaimFormula", _ => return None };
+    let holds = asked.answers[0].line.record.value().is_ok_and(|v| v.is_sym("True"));
+    let mut o = old(t, brain);
+    let units = quod_host::page::limits(20_000_000);
+    let parts = holds.then(|| k.answer(&Expr::call(formula, call.args().to_vec()), units).value().ok().cloned()).flatten();
+    if let Some((f, placed, not)) = parts.as_ref().and_then(|v| equations(v.args())) {
+        if let Some((proof, _)) = quod_check::Proof::file(&f.text).filter(|p| p.1 == f.said) {
+            if let Some(a) = o.page.answer.as_mut() {
+                a.title = "Proved".into();
+                a.grade = Grade::proved(&proof);
+                a.reason = "A separate checker accepted the proof file below. It speaks of coordinates, and that they say the same as the sentence is not checked by it".into();
+                a.conditions = not;
+            }
+            // That it was tried says less than the proof
+            for c in &mut o.page.cards { if let Body::Notes(n) = &mut c.body { n.retain(|n| !n.starts_with("Tried in ")); } }
+            o.page.cards.retain(|c| !matches!(&c.body, Body::Notes(n) if n.is_empty()));
+            o.page.cards.push(Card::new("placed", "How it was written with numbers", Body::Notes(placed)));
+            if !f.notes.is_empty() { o.page.cards.push(Card::new("steps", "Why", Body::Steps(f.notes.iter().map(Step::words).collect()))); }
+            o.page.cards.push(taken(&f));
+        }
+    }
+    Some(o)
+}
+/// The proof of claims that follow from equations, how the points were placed, and what has to be so.
+fn equations(v: &[Expr]) -> Option<(File, Vec<String>, Vec<Piece>)> {
+    let [claims, given, not, letters, placed] = v else { return None };
+    let text = |e: &Expr| e.as_str().map(String::from);
+    let claims: Vec<String> = claims.args().iter().map(|c| Some(format!("{} = {}", text(c.args().first()?)?, text(c.args().get(1)?)?))).collect::<Option<_>>()?;
+    let given: Vec<String> = given.args().iter().map(|g| Some(format!("{} = 0", text(g)?))).collect::<Option<_>>()?;
+    let not: Vec<(String, String)> = not.args().iter().map(|n| Some((format!("{} != 0", text(n.args().first()?)?), text(n.args().get(1)?)?))).collect::<Option<_>>()?;
+    let proved = |with: bool| {
+        let all: Vec<String> = given.iter().cloned().chain(not.iter().filter(|_| with).map(|n| n.0.clone())).collect();
+        let t = if all.is_empty() { claims.join(" and ") } else { format!("if {} then {}", all.join(" and "), claims.join(" and ")) };
+        let Some(Read::Open(st, _)) = quod_prove::read(&t) else { return None };
+        match quod_prove::settle(st, true).outcome { Outcome::Proved(f) => Some(f), _ => None }
+    };
+    // Without conditions, and otherwise with those that keep lines from being points or parallel
+    let (f, with) = proved(false).map(|f| (f, false)).or_else(|| if not.is_empty() { None } else { proved(true).map(|f| (f, true)) })?;
+    let place = |l: &Expr| l.args().iter().filter_map(|r| r.args_of("Rule").and_then(|r| Some(match r[1].args() { [x, y] if r[1].is_list() => format!("{} = ({x}, {y})", r[0].as_str()?), _ => format!("{} = {}", r[0].as_str()?, r[1]) }))).collect::<Vec<_>>().join(", ");
+    let mut said = vec![];
+    if !placed.args().is_empty() { said.push(format!("In the proof {}. Moving, turning, mirroring and enlarging a drawing change nothing about this, so two different points may be put there", place(placed))) }
+    if !letters.args().is_empty() { said.push(format!("The letters of the proof: {}", place(letters))) }
+    let mut must: Vec<Piece> = vec![];
+    for n in not.iter().filter(|_| with) { if !must.iter().any(|m| m.text == n.1) { must.push(n.1.clone().into()) } }
+    Some((f, said, must))
+}
 // ---------- figures ----------
 fn bare(t: &str) -> &str {
     let t = t.trim_end_matches(['?', '.', ' ']);

@@ -439,6 +439,8 @@ function drawing(c) {
     // The box stays while the drawing in it is replaced
     box.setPointerCapture(e.pointerId);
   });
+  // A finger on a point pulls it, and anywhere else it scrolls the page. Chromium does not heed touch-action inside of an SVG
+  box.addEventListener('touchstart', e => { if (e.target.closest('[data-handle]')) e.preventDefault(); }, { passive: false });
   box.addEventListener('pointermove', e => { if (held != null) pull(held, last = place(e), true); });
   for (const n of ['pointerup', 'pointercancel']) box.addEventListener(n, () => {
     const k = held;
