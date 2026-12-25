@@ -63,7 +63,7 @@ ol.working strong { font-weight: 600; }
 .line circle { fill: var(--s1); stroke: var(--s1); stroke-width: 2; }
 .line circle.open { fill: var(--page); }
 .drawing { max-width: 416px; }
-.drawing, .layout { --faint: var(--wash); --ground: var(--page); --good: var(--proved); --bad: var(--error); --series1: var(--s1); --series2: var(--s2); --series3: var(--s3); --series4: var(--s4); --series5: var(--s5); --series6: var(--s6); --series7: var(--s7); --series8: var(--s8); }
+.drawing, .layout { --faint: var(--wash); --ground: var(--page); --good: var(--proved); --bad: var(--error); --series1: var(--s1); --series2: var(--s2); --series3: var(--s3); --series4: var(--s4); --series5: var(--s5); --series6: var(--s6); --series7: var(--s7); --series8: var(--s8); --tint1: color-mix(in srgb, var(--s1) 25%, var(--page)); --tint2: color-mix(in srgb, var(--s3) 25%, var(--page)); --tint3: color-mix(in srgb, var(--s4) 25%, var(--page)); --tint4: color-mix(in srgb, var(--s2) 25%, var(--page)); }
 /* These colours are for lines and areas. Words in them are as much nearer to the ink as it takes to read them, 4.5 to 1 */
 .drawing text, .layout text, [class^="qb-series"], [class*=" qb-series"] { --series1: color-mix(in srgb, var(--s1) 86%, var(--ink)); --series2: color-mix(in srgb, var(--s2) 68%, var(--ink)); --series3: color-mix(in srgb, var(--s3) 62%, var(--ink)); --series4: color-mix(in srgb, var(--s4) 54%, var(--ink)); --series5: color-mix(in srgb, var(--s5) 62%, var(--ink)); --series6: color-mix(in srgb, var(--s6) 92%, var(--ink)); --series8: color-mix(in srgb, var(--s8) 82%, var(--ink)); }
 .drawing svg { display: block; width: 100%; height: auto; }
