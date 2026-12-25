@@ -175,7 +175,7 @@ def show(w):
 # Where two witnesses speak against Wikidata, or its day is too exact: only the baptism of Beethoven is known, on the 17th;
 # the birth of Fermat in 1601 was that of a brother who died
 PUT_RIGHT = {("Q75655", "P569"): "about 1607", ("Q255", "P569"): "December 1770", ("Q102822", "P570"): "1 March 1911", ("Q160499", "P570"): "17 May 1838", ("Q153248", "P569"): "4 April 1914",
-             ("Q12306", "P569"): "7 January 1800"}
+             ("Q12306", "P569"): "7 January 1800", ("Q312976", "P569"): "about 1511"}
 
 
 def date(r, p, second):
