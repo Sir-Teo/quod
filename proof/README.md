@@ -1,0 +1,40 @@
+# Proofs that anybody can check
+
+Quod can write an answer down as a **proof file**: plain text that holds every step. A small program, the **checker**, reads the file and says in its own words what it proves, and from what. You need not trust Quod for that, nor the people who made it. This folder needs nothing else from Quod.
+
+```
+$ python3 -I second/check.py good/quotient.proof
+PROVED  for all x: if not x = 1 then (x ^ 2 - 1)/(x - 1) = x + 1
+The condition can hold: checked.
+  41 steps; axioms: inverse, pos_zero
+```
+
+## Check a file
+
+There are two checkers. They were written by different authors who did not see each other's work, only [FORMAT.md](FORMAT.md) and [base.txt](base.txt).
+
+| | You need | Command |
+|---|---|---|
+| second, in Python | Python 3.11 or later, nothing else | `python3 -I second/check.py FILE` |
+| first, in Rust | the Rust compiler, nothing else | in the folder above: `cargo run --release -p quod-proof -- FILE` |
+
+Both must say the same, letter by letter. If they differ, one of them has a fault: please tell us, with the file.
+
+## Read the answer
+
+- `PROVED` : it follows from the axioms in `base.txt` alone, which are the usual ones of logic and numbers.
+- `IF ... THEN ...` : it follows **from what stands after IF**. The checker does not know whether that is true. A law of nature or a figure from a table always stands there.
+- `WHERE`, `ABOUT` : words that the file made up. Read them; a file may call 3 `pi`, and then it says so here.
+- `NOT SHOWN ...` : nobody showed that the suppositions can be true together, or that the condition can ever hold. From a contradiction everything follows.
+- `REFUSED in line N` : this file is no proof. The statement may be true all the same.
+
+Compare the sentence with the one you meant. No checker can do that for you.
+
+## Do not trust the checkers either
+
+- **Read one.** `second/check.py` is a single file, and the ten rules are its functions `rule_...`.
+- **Write a third** from `FORMAT.md`. The files in `good/`, `told/` and `false/` say what it must answer. `python3 second/test.py` compares the second checker with all of them.
+- **Ask Lean.** `python3 -I lean/judge.py --lean PATH/TO/lean good/*.proof` turns every step into a theorem of [Lean 4](https://lean-lang.org) and lets Lean check it (without Mathlib). `lean/Quod.lean` proves each axiom of `base.txt` from one assumption, that there are real numbers. Lean 4.37.1 accepted all files of `good/` and `told/` (21 files, 457 steps) and 125 files of steps made at random by `lean/wild.py` (31,250 steps).
+- **Ask what 1/0 is.** It does not matter: a statement is shown only if the file proves that it never speaks of such a thing. Why this is enough is proved in `lean/Independent.lean`; `python3 -I second/door.py 1 20000` tries it on random statements.
+
+What this does not show: that the checkers have no fault. They are small, written twice, and judged by Lean on the files named above. No more is claimed.

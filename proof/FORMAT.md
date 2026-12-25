@@ -256,7 +256,9 @@ A supposition with `open`, and every supposition that is not a unit if `holds` i
 - *10.* A and B have the same values, so A applied to B has.
 - *11.* Letters, numbers and all words but `inv < <= ^ the` are read alike; `& | ~ False some Real Nat` are defined by words that are read alike.
 
-For the whole statement K is empty, and `means` has proved join of the list for all values of the free letters, so it is true in M and N. Opening a word changes no value, since a `def` is an equation. That gives the claim. This is a proof on paper. It has not been checked by a program.
+For the whole statement K is empty, and `means` has proved join of the list for all values of the free letters, so it is true in M and N. Opening a word changes no value, since a `def` is an equation. That gives the claim.
+
+The lemma and the claim are also proved in Lean, in `lean/Independent.lean`, along the same cases (`independent` there), with two readings beside it of which one says 1/0 = 0 and the other does not (`needed`). What stands there is the list as this section and section 8 describe it. That a checker really makes this list is another question; `second/door.py` tries it on random statements in a world of five numbers.
 
 ## 10. What is said back
 
@@ -415,6 +417,8 @@ A checker must not stop in any other way, whatever the file holds. If it runs ou
 - `base.txt`: the definitions and axioms, with their meaning and the reason why they are true in Lean.
 - `good/`: files that must be accepted. Beside each stands what has to be said back, letter by letter, as `NAME.said`.
 - `false/`: files that must be refused. The first remark of each says in which line, with which reason, and why. It stands in the second line, because the first line is taken; only in `first-missing.proof` it stands in the first.
+- `second/`: a checker in Python, written from this text alone, and its tests.
+- `lean/`: every axiom of `base.txt` as a theorem of Lean, and a program that hands every step of a file to Lean. For tests; no checker needs it.
 - `told/`: files that are accepted, but only with a warning or an explanation to the reader. A checker that leaves it out is wrong. With `.said` as above.
 
 ## 15. Decisions
