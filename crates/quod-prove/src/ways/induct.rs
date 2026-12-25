@@ -80,6 +80,7 @@ impl Prover<'_, '_> {
         let n = letters.first()?.clone();
         let k = ["ka", "kb"].into_iter().find(|k| !self.cx.iter().any(|f| f.says.has(&name(k))))?;
         self.induced.push(n.to_string());
+        let before = self.notes.len();
         // What is supposed about n goes with it; powers bring their rules anew
         let given: Vec<_> = self.cx.iter().filter(|f| f.says.has(&n) && f.says != nat(&n) && !has_power(&f.says)).cloned().collect();
         let f = given.iter().rev().fold(goal.clone(), |g, f| imp(&f.says, &g));
@@ -113,7 +114,8 @@ impl Prover<'_, '_> {
             self.cx = was;
             self.induced.pop();
             let all = done?;
-            self.notes.push(format!("Induction over {n} from {m} on: it holds for {n} = {m}, and if it holds for one number from there on, it holds for the next."));
+            self.notes.truncate(before);
+            self.tell_induction(goal, &n, m);
             let g = self.w.rule_sp(&all, &[&n]);
             let nn_ = self.nat(&n)?;
             let low = self.sure_nn(&minus(&n, &mm)).or_else(|| { let t = minus(&minus(&n, &number(m - 1)), &number(1)); let (d, wn) = (minus(&n, &number(m - 1)), self.known(|w, k| w.whole(&minus(&n, &number(m - 1)), k))?); let p = self.sure_pos(&d)?; let f = self.w.lemma("wholeStrict", &[&d], &[&wn, &p]); debug_assert!(f.says == nn(&t)); Some(self.w.recast("0<=", &f, &minus(&n, &mm))) })?;
@@ -134,11 +136,41 @@ impl Prover<'_, '_> {
         self.cx = was;
         self.induced.pop();
         let all = done?;
-        self.notes.push(format!("Induction over {n}: it holds for {n} = 0, and if it holds for one number it holds for the next."));
+        self.notes.truncate(before);
+        self.tell_induction(goal, &n, 0);
         let g = self.w.rule_sp(&all, &[&n]);
         let nn = self.nat(&n)?;
         let g = self.w.rule_mp(&g, &[&nn]);
         Some(self.w.rule_mp(&g, &given.iter().collect::<Vec<_>>()))
+    }
+    /// The two steps of an induction, as people say them
+    fn tell_induction(&mut self, goal: &Term, n: &Term, from: i64) {
+        let k = name(if n.is("k") { "j" } else { "k" });
+        let next = plus(&k, &number(1));
+        self.notes.push(format!("Think of a row of dominoes: we show that the statement holds for {n} = {from}, and that it always goes over from one number {k} to the next one, {k} + 1. Then it holds for every {n}{}.", if from == 0 { String::new() } else { format!(" from {from} on") }));
+        let sides = |g: &Term| [("=", "="), ("<", "<"), ("<=", "≤")].iter().find_map(|(w, s)| g.of::<2>(w).map(|[a, b]| (a.clone(), *s, b.clone())));
+        let mut list = vec![];
+        powers_in(goal, &mut list);
+        let grow: Vec<String> = list.iter().filter(|p| p.1 == *n).map(|p| format!("{0}^({k} + 1) is {0} times {0}^{k}", { let b = say(&p.0); if b.chars().all(char::is_alphanumeric) { b } else { format!("({b})") } })).collect();
+        let step = |me: &mut Self| if !grow.is_empty() { me.notes.push(format!("Step: {}. Put this in, use what holds for {k}, and what is wanted for {k} + 1 comes out.", grow.join(", and "))) };
+        let Some((a, sign, b)) = sides(goal) else { return step(self) };
+        // S(n) = F(n): what the next number adds, and what the formula gains
+        let sum = |t: &Term| match t.node() { Node::Apply(f, x) if x == n => f.as_name().filter(|f| f.len() == 1 && f.starts_with(char::is_uppercase)).map(String::from), _ => None };
+        if let (Some(f), "=") = (sum(&a), sign) {
+            let mut at = Atoms::default();
+            let gain = (|| { let d = at.poly(&b.swap(n, &next))?.sub(&at.poly(&b.swap(n, &k))?); Some(say(&at.term(&d))) })();
+            let zero = Atoms::default().poly(&b.swap(n, &number(0))).and_then(|p| p.as_constant());
+            if let Some(z) = zero { self.notes.push(format!("Beginning: for {n} = 0 nothing is added yet, and the formula gives {z}, as it must.")); }
+            let adds = self.cx.iter().find_map(|r| { let (x, b) = r.says.binds("all")?; let [_, e] = b.of("=>")?; let [l, r] = e.of("=")?; if !l.has(&name(&f)) { return None } let [_, more] = r.of("+")?; Some(say(&more.swap(&name(&x), &k))) });
+            if let (Some(gain), Some(adds)) = (gain, adds) { self.notes.push(format!("Step: from {k} to {k} + 1 the sum grows by {adds}. The formula for {k} + 1 minus the formula for {k} is {gain}, which is the same.")); }
+            return;
+        }
+        if a.to_string().contains('(') || b.as_name().is_some() || b.as_number().is_some() {
+            let first = |t: &Term| say(&t.swap(n, &number(from)));
+            let (x, y) = (first(&a), first(&b));
+            if !x.contains('[') && !y.contains('[') { self.notes.push(format!("Beginning: for {n} = {from} it says {x} {sign} {y}, and that is right.")); }
+        }
+        step(self);
     }
     /// The rules of the sums, for this k
     fn sums_at(&mut self, k: &Term, nk: &crate::write::Fact) {

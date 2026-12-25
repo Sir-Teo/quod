@@ -40,9 +40,12 @@ impl Prover<'_, '_> {
     fn quotients(&mut self, goal: &Term, names: &[&str]) -> Try {
         let known = self.cx.iter().position(|f| f.says.of::<1>("some").is_some() && f.says != *goal && f.says.binds("some").is_some_and(|(_, b)| b.of::<2>("&").is_some_and(|[w, _]| w.of::<1>("whole").is_some())));
         let (Some(at), Some((q, more))) = (known, names.split_first()) else { return self.quotient_of(goal) };
+        let notes = self.notes.len();
         let h = self.cx.remove(at);
+        if let Some((_, a, b)) = quotient(&h.says) { self.notes.push(format!("{} is {} times a whole number. Call it {q}: {} = {} {q}.", say(&b), say(&a), say(&b), say(&a))); }
         let f = self.take(&h, q, goal, |me, _| me.quotients(goal, more));
         self.cx.insert(at, h);
+        if f.is_none() { self.notes.truncate(notes); }
         f
     }
     fn quotient_of(&mut self, goal: &Term) -> Try {
@@ -70,7 +73,7 @@ impl Prover<'_, '_> {
         let f = self.known(|w, k| w.whole(&quotient, k))?;
         let g = self.equal(&b, &times(&a, &quotient))?;
         let h = self.w.both(&f, &g);
-        self.notes.push(format!("{} = ({}) ({}), and what stands in the second bracket is a whole number.", say(&b), say(&a), say(&quotient)));
+        self.notes.push(format!("Put this in: {} = {} · ({}), and what stands in the bracket is a whole number.", say(&b), { let a = say(&a); if a.contains(' ') { format!("({a})") } else { a } }, say(&quotient)));
         Some(self.w.there_is(&k, &body, &quotient, &h))
     }
     /// A prime is 2 or not even, 3 or not divisible by 3: for the numbers that the goal divides by

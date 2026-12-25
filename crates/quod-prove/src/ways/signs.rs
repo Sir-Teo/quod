@@ -117,7 +117,11 @@ impl Prover<'_, '_> {
         // Only letters that are real have squares that are not negative
         let real: Vec<bool> = atoms.0.clone().iter().map(|t| self.real(t).is_some()).collect();
         for level in 0..3 {
-            if let Some(f) = self.certificate(&orders, &polys, &eqs, &zeros, &atoms, &real, level) { return Some(f) }
+            let before = self.notes.len();
+            if let Some(f) = self.certificate(&orders, &polys, &eqs, &zeros, &atoms, &real, level) {
+                if sharp && self.notes.len() > before { self.notes.insert(before, "All of this is about whole numbers. One that is above 0 is at least 1, so we may be out by less than 1.".into()); }
+                return Some(f);
+            }
         }
         None
     }
@@ -265,6 +269,7 @@ impl Prover<'_, '_> {
         let mut order: Vec<usize> = (0..parts.len()).filter(|k| !weights[*k].is_zero()).collect();
         order.sort_by_key(|k| !parts[*k].strict);
         let (mut said, last) = (vec![], polys.len() - 1);
+        let shown = order.clone();
         for k in order {
             let p = &parts[k];
             let mut t: Option<(Term, Fact, bool)> = None;
@@ -305,9 +310,20 @@ impl Prover<'_, '_> {
         let clean = said.iter().filter(|s| s.is_none()).count() == 1 && !said.iter().any(|s| s.as_ref().is_some_and(String::is_empty)) && c.iter().all(Poly::is_zero);
         if clean {
             let g = weights[parts.iter().position(|p| p.what == [last] && p.square.is_none())?].clone();
-            let left = atoms.term(&polys[last].scale(&-g));
-            let right: Vec<String> = said.into_iter().flatten().collect();
-            self.notes.push(format!("{} = {}, and no part of this sum is negative.", say(&left), right.join(" + ")));
+            // The opposite of the goal says that this is below 0, or not above it
+            let left = say(&atoms.term(&polys[last].neg()));
+            let list: Vec<(String, bool)> = said.into_iter().zip(&shown).filter_map(|(s, k)| Some((s?, *k))).map(|(s, k)| { let w = &weights[k] / &g; let plain = s.strip_prefix(&number(weights[k].clone()).to_string()).map_or(s.clone(), |r| r.trim_start().to_string()); (match (w.is_one(), plain.is_empty()) { (_, true) => w.to_string(), (true, _) => plain, _ => format!("{w} {plain}") }, parts[k].square.is_some()) }).collect();
+            let right = list.iter().map(|l| l.0.clone()).collect::<Vec<_>>().join(" + ");
+            let strict = !orders[last].1;
+            self.notes.push(format!("Take the smaller side from the larger one. We have to see that {left} is {}.", if strict { "above 0" } else { "not below 0" }));
+            if right != left { self.notes.push(format!("Write it in another way: {left} = {right}. Multiply it out to check.")); }
+            self.notes.push(format!("{}, so the sum is {}.", if list.iter().any(|l| l.1) { "A square is never below 0, and nothing else in it is" } else { "No part of it is below 0" }, if strict { "above 0" } else { "not below 0" }));
+        } else {
+            let used: Vec<String> = orders.iter().enumerate().filter(|(i, _)| *i != last && parts.iter().zip(&weights).any(|(p, w)| !w.is_zero() && p.what.contains(i))).map(|(_, o)| { let t = say(o.0.says.split().1.last().expect("a side")); format!("{t} {} 0", if o.1 { ">" } else { "≥" }) }).collect();
+            let opposite = format!("{} {} 0", say(&atoms.term(&polys[last])), if orders[last].1 { ">" } else { "≥" });
+            if !used.is_empty() && used.iter().map(String::len).sum::<usize>() < 120 && !used.iter().any(|u| u.contains("- 0)")) {
+                self.notes.push(format!("Suppose it were not so. Then {opposite}. Multiplied with and added to what we know, among it {}, this leaves 0 > 0. That cannot be.", used.join(" and ")));
+            }
         }
         let o = self.w.lemma("posZero", &[], &[]);
         Some(self.w.clash(&f, &o, &name("False")))

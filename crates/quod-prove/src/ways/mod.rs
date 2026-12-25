@@ -137,7 +137,11 @@ impl<'a, 'b> Prover<'a, 'b> {
         }
         if let Some([p, q]) = goal.of("&") {
             let (p, q) = (p.clone(), q.clone());
+            // Of "if and only if"
+            let turned = p.of::<2>("=>").zip(q.of::<2>("=>")).is_some_and(|([a, b], [c, d])| a == d && b == c);
+            if turned { self.notes.push("First from left to right.".into()); }
             let a = self.solve(&p)?;
+            if turned { self.notes.push("Now from right to left.".into()); }
             let b = self.solve(&q)?;
             return Some(self.w.both(&a, &b));
         }

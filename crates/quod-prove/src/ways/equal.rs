@@ -28,7 +28,7 @@ impl Prover<'_, '_> {
     pub fn helpers(&mut self, of: &[&Term]) -> Vec<Fact> {
         let mut eqs = self.equations();
         // What is known not to be 0 can be divided by
-        let not_zero: Vec<Fact> = self.cx.iter().filter_map(|f| { let [p] = f.says.of("~")?; let [s, z] = p.of("=")?; (*z == number(0) && eqs.len() < 8 && s.as_name().is_some()).then(|| (s.clone(), f.clone())) }).collect::<Vec<_>>().into_iter().map(|(s, f)| self.w.lemma("inverse", &[&s], &[&f])).collect();
+        let not_zero: Vec<Fact> = self.cx.iter().filter_map(|f| { let [p] = f.says.of("~")?; let [s, z] = p.of("=")?; (*z == number(0) && eqs.len() < 14 && s.as_name().is_some()).then(|| (s.clone(), f.clone())) }).collect::<Vec<_>>().into_iter().map(|(s, f)| self.w.lemma("inverse", &[&s], &[&f])).collect();
         let more: Vec<Term> = of.iter().map(|t| (*t).clone()).chain(eqs.iter().flat_map(|f| f.says.split().1.into_iter().cloned().collect::<Vec<_>>())).collect();
         for f in self.inverse_facts(&more.iter().collect::<Vec<_>>()).into_iter().chain(if eqs.is_empty() { vec![] } else { not_zero }) {
             if !eqs.iter().any(|e| e.says == f.says) { eqs.push(f); }
@@ -38,7 +38,11 @@ impl Prover<'_, '_> {
     pub fn equal(&mut self, s: &Term, t: &Term) -> Try {
         // No equation is needed, or one with this very text is there
         let mut a = Atoms::default();
-        if a.poly(s)? == a.poly(t)? { return Some(self.w.rule_ri(s, t)) }
+        if a.poly(s)? == a.poly(t)? {
+            let p = a.poly(s)?;
+            if p.len() > 1 { let all = say(&a.term(&p)); if all.len() < 90 { self.notes.push(format!("Multiply out both sides. Each of them is {all}.")); } }
+            return Some(self.w.rule_ri(s, t));
+        }
         let eqs = self.helpers(&[s, t]);
         if let Some(f) = self.combined(s, t, &eqs) { return Some(f) }
         let d = minus(s, t);
@@ -56,7 +60,7 @@ impl Prover<'_, '_> {
         if self.cx.iter().any(|f| f.says.of::<2>("<=").is_some_and(|[o, u]| *o == number(0) && u.as_name().is_some())) {
             if let (Some(a), Some(b)) = (self.known(|w, k| w.nonneg(s, k)), self.known(|w, k| w.nonneg(t, k))) {
                 if let Some(e) = self.combined(&times(s, s), &times(t, t), &eqs) {
-                    self.notes.push(format!("({})^2 = ({})^2, and neither side is below 0, so the sides are equal.", say(s), say(t)));
+                    self.notes.push("So both sides have the same square. Neither side is below 0, so the sides are equal.".into());
                     return Some(self.w.lemma("squareSame", &[s, t], &[&a, &b, &e]));
                 }
             }
@@ -79,16 +83,21 @@ impl Prover<'_, '_> {
         let c = Ideal::new(&polys).multipliers(&want)?;
         if c.iter().map(Poly::len).sum::<usize>() > 300 { return None }
         let f = self.w.from_equations(s, t, eqs, &c, &atoms);
-        let by: Vec<(String, String)> = eqs.iter().zip(&c).filter(|x| !x.1.is_zero() && x.0.says.of::<2>("=").is_some_and(|[l, _]| inverse_of(l).is_none())).map(|(e, c)| {
+        let by: Vec<(String, String, String)> = eqs.iter().zip(&c).filter(|x| !x.1.is_zero() && x.0.says.of::<2>("=").is_some_and(|[l, _]| inverse_of(l).is_none())).map(|(e, c)| {
             let [l, r] = e.says.of("=").expect("an equation");
             let d = say(&if *r == number(0) { l.clone() } else { minus(l, r) });
             let c = atoms.term(c);
-            (if c == number(1) && eqs.len() == 1 { d.clone() } else { format!("({}) ({d})", say(&c)) }, d)
+            (if c == number(1) { format!("({d})") } else if c.as_number().is_some_and(|c| !c.is_neg()) || c.as_name().is_some() { format!("{} ({d})", say(&c)) } else { format!("({}) ({d})", say(&c)) }, format!("{} = {}", say(l), say(r)), d)
         }).collect();
-        // In words only what a person can follow: without the letters of an induction
+        // In words only what a person can follow in a line
         let d = say(&if *t == number(0) { s.clone() } else { minus(s, t) });
-        let line = format!("{d} = {}, and {} = 0.", by.iter().map(|b| b.0.clone()).collect::<Vec<_>>().join(" + "), by.iter().map(|b| b.1.clone()).collect::<Vec<_>>().join(" = "));
-        if !by.is_empty() && !line.contains(['[']) && !line.contains("ka") && !line.contains("qa") && line.len() < 300 { self.notes.push(line); }
+        let sum = by.iter().map(|b| b.0.clone()).collect::<Vec<_>>().join(" + ");
+        if !by.is_empty() && d.len() + sum.len() < 160 && !sum.contains('[') {
+            if by.len() > 1 || by[0].0.trim_matches(['(', ')']) != d {
+                self.notes.push(if *t == number(0) { format!("Multiplied out, {d} is the same as {sum}.") } else { format!("Take the right side from the left side: {d}. Multiplied out, this is the same as {sum}.") });
+            }
+            self.notes.push(format!("We know that {}, so {} 0, and the whole is 0.", by.iter().map(|b| b.1.clone()).collect::<Vec<_>>().join(" and "), if by.len() == 1 { "the bracket with it is" } else { "each of these brackets is" }));
+        }
         Some(f)
     }
     /// t is not 0
@@ -175,7 +184,7 @@ impl Prover<'_, '_> {
         let p = front.iter().rev().fold(last.clone(), |p, d| times(d, &p));
         let eqs = self.helpers(&[&p]);
         let f = self.combined(&p, &number(0), &eqs)?;
-        self.notes.push("A product is 0 only if one of its factors is 0.".into());
+        self.notes.push(format!("{} = 0, and a product is 0 only if one of its factors is 0.", d.iter().map(|d| format!("({})", say(d))).collect::<Vec<_>>().join(" ")));
         fn apart(me: &mut Prover, goal: &Term, f: &Fact) -> Try {
             if let Some([s, t]) = goal.of("=") { return Some(me.w.lemma("zeroSub", &[&s.clone(), &t.clone()], &[f])) }
             let [p, q] = goal.of("|")?;

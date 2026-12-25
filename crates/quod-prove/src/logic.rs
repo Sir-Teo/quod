@@ -242,6 +242,7 @@ impl Writer<'_> {
             if r.is_zero() { return None }
             if r.is_neg() {
                 let p = self.rule_li(&r.abs());
+                let p = self.recast("Pos", &p, &neg(t));
                 let f = self.lemma("negNotZero", &[t], &[&p]);
                 return Some(f);
             }

@@ -13,7 +13,7 @@ pub struct Search {
     pub fits: Option<Values>,
 }
 /// Letters that an equation among the conditions decides, once the letters before them have a value
-fn decided(s: &Statement, at: &Values, x: &Arc<str>) -> Option<Vec<Rat>> {
+pub(crate) fn decided(s: &Statement, at: &Values, x: &Arc<str>) -> Option<Vec<Rat>> {
     for g in &s.given {
         let Claim::Rel(Rel::Eq, a, b) = g else { continue };
         let sides = [a, b];
@@ -21,7 +21,8 @@ fn decided(s: &Statement, at: &Values, x: &Arc<str>) -> Option<Vec<Rat>> {
         let mut other = false;
         let mut put = |e: &Expr| e.rebuild(&|_| false, &mut |t| match t.as_sym() {
             Some(s) if *s.name() == **x => t,
-            Some(s) => match at.get(s.name()) { Some(v) => Expr::rat(v.clone()), None => { other = true; t } },
+            // Plus and Times are names too, and no letters
+            Some(y) => match at.get(y.name()) { Some(v) => Expr::rat(v.clone()), None => { other |= s.letters.iter().any(|l| *l.name == *y.name()); t } },
             _ => t,
         });
         let (a, b) = (put(a), put(b));

@@ -56,12 +56,36 @@ impl Prover<'_, '_> {
         modulus(&f, &mut m);
         let m = m.to_i64().filter(|m| *m <= 120)?;
         let m = [1, 2, 3, 4].iter().map(|k| k * m).filter(|m| *m > 1 && m.pow(letters.len() as u32) <= 150).find(|m| all_settled(&f, &letters, *m))?;
-        self.notes.push(format!("{} leaves one of the remainders 0 to {} when divided by {m}. In each of the {} cases the formula multiplied out shows it.", letters.iter().map(say).collect::<Vec<_>>().join(", and also "), m - 1, m.pow(letters.len() as u32)));
+        let before = self.notes.len();
         let was = std::mem::take(&mut self.cx);
         self.cx = was.iter().filter(|h| !on_rest(&h.says)).cloned().collect();
         let done = self.each_rest(&f, &letters, m);
         self.cx = was;
-        Some(self.w.rule_mp(&done?, &given.iter().collect::<Vec<_>>()))
+        let done = done?;
+        self.notes.truncate(before);
+        self.tell_cases(&f, &letters, m);
+        Some(self.w.rule_mp(&done, &given.iter().collect::<Vec<_>>()))
+    }
+    /// The cases with what the formula is in each, if there are few
+    fn tell_cases(&mut self, f: &Term, letters: &[Term], m: i64) {
+        let who = letters.iter().map(say).collect::<Vec<_>>();
+        let count = m.pow(letters.len() as u32);
+        self.notes.push(format!("Divide {} by {m}: what is left over is {}. So there are {count} cases.", who.join(" and "), if m == 2 { "0 or 1".into() } else { format!("one of the numbers 0 to {}", m - 1) }));
+        // One conclusion about a remainder, behind the conditions
+        let (mut goal, mut given) = (f.clone(), vec![]);
+        while let Some([p, q]) = goal.of("=>") { given.push(p.clone()); goal = q.clone(); }
+        let inside = goal.of::<1>("~").map_or(goal.clone(), |[p]| p.clone());
+        let (Some(r), true) = (rest_of(&inside), count <= 6) else { self.notes.push("Put each case into the formula and multiply it out: every time it comes out as the statement says.".into()); return };
+        let names = ["qa", "qb", "qc"];
+        for c in 0..count {
+            let rest = |j: usize| c / m.pow(j as u32) % m;
+            let at = |t: &Term| letters.iter().enumerate().fold(t.clone(), |t, (j, x)| t.swap(x, &plus(&times(&number(m), &name(names[j])), &number(rest(j)))));
+            let case = letters.iter().enumerate().map(|(j, x)| { let x = say(x); if rest(j) == 0 { format!("{x} = {m} {}", names[j]) } else { format!("{x} = {m} {} + {}", names[j], rest(j)) } }).collect::<Vec<_>>().join(" and ");
+            if given.iter().any(|g| g.of::<1>("~").map_or(rest_of(g).is_some() && !settled(&at(g)), |[p]| settled(&at(p)))) { self.notes.push(format!("{case}: the condition does not hold, so nothing is to be shown.")); continue }
+            let mut a = Atoms::default();
+            let Some((k, d)) = a.poly(&at(&r.of)).and_then(|p| divided(&p, r.by)) else { continue };
+            self.notes.push(format!("{case}: {} = {} · {}{}.", say(&r.of), r.by, { let k = a.term(&k); if k.as_name().is_some() || k.as_number().is_some_and(|k| !k.is_neg()) { say(&k) } else { format!("({})", say(&k)) } }, if d == 0 { String::new() } else { format!(" + {d}, which leaves {d}") }));
+        }
     }
     fn each_rest(&mut self, f: &Term, letters: &[Term], m: i64) -> Try {
         let Some((x, more)) = letters.split_first() else { return self.leaf(f) };

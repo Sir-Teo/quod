@@ -7,6 +7,7 @@ pub mod laws;
 pub mod lean;
 pub mod logic;
 pub mod refute;
+pub mod rests;
 pub mod sentence;
 pub mod statement;
 pub mod term;
@@ -266,7 +267,53 @@ pub fn prove(s: &Statement, any: bool, fits: Option<&Values>) -> Option<File> {
     }));
     // Without an example nobody knows that there is such a root
     if can.is_none() && !l.roots.is_empty() { return None }
-    accept(&w, &s.say(any), &[], &[], &c, means.as_ref(), can.as_ref(), None, notes)
+    accept(&w, &s.say(any), &[], &[], &c, means.as_ref(), can.as_ref(), None, renamed(notes, s, &l))
+}
+fn tokens(t: &str) -> impl Iterator<Item = &str> { t.split(|c: char| !c.is_ascii_alphanumeric()).filter(|t| !t.is_empty()) }
+/// The notes as people read them: a root is written as one, quotients get letters that people use, and nothing stands in brackets
+/// that needs none
+fn renamed(notes: Vec<String>, s: &Statement, l: &Lowered) -> Vec<String> {
+    let mut free = ["k", "l", "p", "q", "t", "u"].iter().filter(|n| !l.letters.iter().any(|x| *x.0 == ***n));
+    let mut map: Vec<(String, String)> = l.roots.iter().map(|r| (r.name.to_string(), statement::say(&r.of))).collect();
+    if s.letters.len() < 6 { map.extend(["qa", "qb", "qc", "qd"].iter().filter_map(|q| Some((q.to_string(), free.next()?.to_string())))); }
+    let mut out = vec![];
+    if s.has("Sqrt") { out.push("√t is the number that is not below 0 and has the square t. Only this is used about roots.".into()); }
+    if s.has("Abs") {
+        out.push("|t| is t or -t, whichever is not below 0. So there are two cases for every |t|, and in each of them the bars are gone.".into());
+        if notes.len() > 4 { out.push("In every case what is left is plain calculation. The file has all of the cases.".into()); return out }
+    }
+    let divided = s.all_claims().any(|c| c.formulas().iter().any(|e| e.any(&mut |t| matches!((t.head_name(), t.args()), (Some("Power"), [b, n]) if !b.is_atom() | b.as_sym().is_some() && n.as_i64().is_some_and(|n| n < 0)))));
+    out.extend(notes.into_iter().map(|n| {
+        let (mut out, mut word) = (String::new(), String::new());
+        for c in n.chars().chain(['\0']) {
+            if c.is_ascii_alphanumeric() { word.push(c); continue }
+            out += map.iter().find(|m| m.0 == word).map_or(&word, |m| &m.1);
+            word.clear();
+            if c != '\0' { out.push(c); }
+        }
+        if divided { out = out.replace("Take the smaller side from the larger one.", "Take the smaller side from the larger one, and multiply by the denominators where there are any."); }
+        light(&out)
+    }));
+    let power = |e: &Expr| matches!((e.head_name(), e.args()), (Some("Power"), [_, n]) if n.as_rat().is_none());
+    if let (true, Claim::Rel(_, a, b)) = (out.is_empty(), &s.claim) { if power(a) && b.is_int(0) || power(b) && a.is_int(0) { out.push("A power is a product of numbers above 0, and such a product is above 0.".into()); } }
+    out
+}
+/// `(x - 0) (x - (-2))` is x (x + 2)
+fn light(t: &str) -> String {
+    let t = t.replace(" - 0)", ")").replace('*', "·");
+    let mut out = String::new();
+    let mut rest = t.as_str();
+    while let Some(k) = rest.find('(') {
+        let (before, r) = (&rest[..k], &rest[k + 1..]);
+        out += before;
+        let inside = r.find(')').map(|e| (&r[..e], &r[e + 1..]));
+        rest = match inside {
+            Some((w, after)) if w.starts_with(|c: char| c.is_ascii_alphabetic()) && w.chars().all(|c| c.is_ascii_alphanumeric()) && !out.ends_with(|c: char| c.is_alphanumeric()) => { out += w; after }
+            Some((w, after)) if w.strip_prefix('-').is_some_and(|n| n.starts_with(|c: char| c.is_ascii_digit()) && n.chars().all(|c| c.is_ascii_digit() || c == '/')) && out.ends_with(" - ") => { out.truncate(out.len() - 2); out += "+ "; out += &w[1..]; after }
+            _ => { out.push('('); r }
+        };
+    }
+    out + rest
 }
 /// S(n) = F in the statement: the function that has these values
 fn closed_form(e: &Term, s: &str) -> Option<Term> {
@@ -290,8 +337,9 @@ fn accept(w: &Writer, about: &str, given: &[(Term, String)], free: &[Arc<str>], 
     let want = w.expected(&c.says, free, &more);
     let ifs: Vec<(String, Option<String>)> = given.iter().map(|(t, l)| (w.expected(t, free, &more), Some(l.clone()))).collect();
     if said.then != want || said.ifs != ifs { debug_assert!(false, "said  {} {:?}\nmeant {want} {ifs:?}", said.then, said.ifs); return None }
+    // The letters of the lemmas mean nothing to a reader, and every line is said once
     let mut seen: Vec<String> = vec![];
-    notes.into_iter().for_each(|n| if !seen.contains(&n) { seen.push(n) });
+    notes.into_iter().filter(|n| !tokens(n).any(|t| t.len() == 2 && Book::shared().knows(t) || t.contains('['))).for_each(|n| if !seen.contains(&n) { seen.push(n) });
     let steps = said.steps;
     Some(File { text, said, notes: seen, steps })
 }
