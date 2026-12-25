@@ -120,7 +120,9 @@ pub fn find(text: &str, cx: &Context, brain: &mut dyn Brain) -> Result<Found, St
     }
     // 0x1F is a number in base 16. How to turn it into another base is a question of its own
     if let Some((u, said)) = natural::prefixed(raw) {
-        if let Some(f) = numbers::bases(&tidy(raw).0) {
+        // In a sum the numbers have their values first: 0x10 + 0x1 in hex is not 0 times 10
+        let sum = [" + ", " - ", " * ", " / "].iter().any(|s| raw.contains(s));
+        if let Some(f) = numbers::bases(&tidy(if sum { &u } else { raw }).0) {
             return Ok(f);
         }
         return find(&u, cx, brain).map(|f| said.into_iter().fold(f, |f, n| f.as_usual(n)));

@@ -99,6 +99,22 @@ fn shares(w: &[String]) -> Option<Vec<String>> {
 }
 /// Whole sentences of a shape that everybody uses, and the plain order of the same words.
 const SHAPES: &[(&str, &str)] = &[
+    ("on a map with|of (a) (scale) (of) * two places|towns|points are * apart (,) how far (is|are) (that|it|they) (really|apart) (in) (reality)", "scale $1 map distance $2 real distance"),
+    ("how many * is|are * on a * map", "map distance for $2 at scale $3"),
+    ("* are|is * on the map (,) what|whats|what's (is) (the) scale", "$1 / $2"),
+    ("(what) (does) (a|the) scale (of) * mean (on) (a) (map)", "scale $1 map distance 1 cm real distance"),
+    ("how long|far is a|an|one *", "1 $1 in m"),
+    ("how heavy is a|an|one *", "mass of a $1"),
+    ("a|an|the * uses|draws|takes * at * (what) (is) its|the power", "power for $2 and $3"),
+    ("what does it cost to leave a|an|the * w * on all year at * per kwh", "cost of $1 W for 24 hours a day for 365 days at $3 per kWh"),
+    ("how long does a|an|the * gb (game|file|film|movie|video) take to download at|with|over *", "download time $1 GB at $2"),
+    ("how long does a|an|the * mb (game|file|film|movie|video) take to download at|with|over *", "download time $1 MB at $2"),
+    ("how is * stored (as) (a|an) (ieee) (754) double|float (in) (hex|binary)", "$1 as a 64 bit float"),
+    ("population of (people) named|called *", "how many people are named $1"),
+    ("is * the capital of *", "capital of $2"),
+    ("(what) (is) (the) latex (code) for|of (the) square root of *", "latex of sqrt($1)"),
+    ("write|convert|put|give (me) * in|into|to|as latex", "latex of $1"),
+    ("invoice (for) * hours at * euros plus * vat", "$1 * $2 euros plus $3 vat"),
     ("invoice (for|of|over) (number) * including|incl * vat|tax (,) (net) (amount|price|total)", "$1 including $2 vat"),
     ("invoice (for|of|over) (number) * plus * vat|tax (,) (total|gross) (amount|price)", "$1 plus $2 vat"),
     ("invoice number * net * vat|tax *", "$2 plus $3 vat"),
@@ -149,7 +165,6 @@ const SHAPES: &[(&str, &str)] = &[
     ("anagram check * *", "is $1 an anagram of $2"),
     ("differentiate * and find (the) *", "$2 of $1"),
     ("* of *", "$2 in the ratio $1"),
-
 ];
 fn shaped(t: &str) -> Vec<String> {
     SHAPES.iter().filter_map(|(p, to)| {
@@ -161,7 +176,7 @@ fn shaped(t: &str) -> Vec<String> {
         let ratio = to.contains("in the ratio") && !c[0].contains(':');
         // One formula, and not "3 and 4"
         let formula = !to.starts_with("Together") || c[0].contains('/') && crate::words::math(c[0]).is_some() && !has_word(c[0], &["and"]);
-        (!sum && !ratio && formula && (!time || c[1].contains(':'))).then(|| c.iter().enumerate().fold(to.to_string(), |s, (k, x)| s.replace(&format!("${}", k + 1), x)))
+        (!sum && !ratio && formula && (!time || c[1].contains(':'))).then(|| c.iter().enumerate().fold(to.to_string(), |s, (k, x)| s.replace(&format!("${}", k + 1), x.trim_end_matches(['.', ',']))))
     }).collect()
 }
 /// "a stone in kg", "teaspoons in a tablespoon", "knots to km/h 20".
@@ -267,6 +282,13 @@ fn orders(w: &[String]) -> Vec<String> {
 /// Texts that a reader would understand, but not as they are meant: the text that says so, and what the page says about it.
 pub fn turned(t: &str) -> Option<(String, Option<String>)> {
     let t = t.trim().trim_end_matches(['?', ' ']);
+    if let Some(hash) = crate::sentences::empty(t) {
+        return Some((hash, None));
+    }
+    // The roads are not known here, and the answer has to say that it is not about them
+    if let Some(c) = fits(t, "(what) (is) (the) driving|road|route|walking|cycling|car distance between|from * and|to *").first() {
+        return Some((format!("distance between {} and {}", c[0], c[1]), Some("This is the straight line. The way by road is longer, and no table of roads is known here".into())));
+    }
     if t.len() > 300 || t.contains(['\n', '"']) {
         return None;
     }

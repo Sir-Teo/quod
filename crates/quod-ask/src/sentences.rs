@@ -390,6 +390,7 @@ pub fn others(t: &str) -> Vec<String> {
     puzzle(&low, &mut add);
     compared(t, &mut add);
     told(t, &mut add);
+    jotted(t, &mut add);
     if low.contains("dozen") {
         add(low.replace("two dozen", "24").replace("half a dozen", "6").replace("a dozen", "12"));
     }
@@ -399,7 +400,93 @@ pub fn others(t: &str) -> Vec<String> {
 // ---------- readings that leave something out ----------
 /// Texts that a reader would answer without a part of them, or with another meaning.
 pub fn turned(t: &str) -> Option<String> {
-    checked(t).or_else(|| plainly(t))
+    checked(t).or_else(|| plainly(t)).or_else(|| signs(t))
+}
+/// "md5 of the empty string": of no letters, and not of these words.
+pub fn empty(t: &str) -> Option<String> {
+    let c = fits(t, "(what) (is) (the) * (hash) (of|for) (the|an) empty string|text").first().or(fits(t, "(what) (is) (the) * (hash) of|for \"\"").first())?[0].to_uppercase();
+    let how = match c.trim_end_matches(" HASH").trim_end_matches(" OF") { "MD5" => "MD5", "SHA1" | "SHA-1" | "SHA 1" => "SHA", "SHA256" | "SHA-256" | "SHA 256" => "SHA256", "SHA512" | "SHA-512" | "SHA 512" => "SHA512", _ => return None };
+    Some(format!("Hash[\"\", \"{how}\", \"HexString\"]"))
+}
+/// Signs and short forms that mean something else in a formula.
+fn signs(t: &str) -> Option<String> {
+    // Two resistors side by side, and not "or"
+    if let Some((a, b)) = t.split_once(" || ") {
+        let ohm = |x: &str| {
+            let n = x.trim().trim_end_matches("ohms").trim_end_matches("ohm").trim_end_matches('\u{3a9}').trim();
+            let (n, u) = n.strip_suffix(['k', 'K']).map_or((n, "ohm"), |n| (n.trim(), "kohm"));
+            (number(n) && n != x.trim()).then(|| format!("{n} {u}"))
+        };
+        return Some(format!("{} and {} in parallel", ohm(a)?, ohm(b)?));
+    }
+    // K6 is a graph and no letter that takes values
+    if let Some(n) = fits(t, "draw|plot|show|picture (me) (of) (the) (complete) (graph) *").into_iter().find_map(|c| c[0].strip_prefix('K').filter(|n| (1..100).contains(&n.parse::<u32>().unwrap_or(0)))) {
+        return Some(format!("draw complete graph with {n} vertices"));
+    }
+    if let Some(c) = fits(t, "(a) t-test|ttest (of|for|between|with) * against|versus|vs|vs.|and *").into_iter().find(|c| c.iter().all(|x| x.split(", ").all(number)) && (c[1].contains(',') || !c[0].contains(',')) && !t.contains(" vs ")) {
+        return Some(format!("t-test {} vs {}", c[0], c[1]));
+    }
+    // "52 N 13 E" and "52.5163, 13.3777" are places on a map, and N and E no letters
+    let w: Vec<&str> = t.split([' ', ',', '\u{b0}']).filter(|w| !w.is_empty()).collect();
+    match w[..] {
+        [a, s @ ("+" | "-" | "*"), b, "hex"] if [a, b].iter().all(|x| x.chars().all(|c| c.is_ascii_hexdigit())) => return Some(format!("0x{a} {s} 0x{b} in hex")),
+        [a, n @ ("N" | "S"), b, e @ ("E" | "W")] if number(a) && number(b) => return Some(format!("map of {}{a}, {}{b}", if n == "S" { "-" } else { "" }, if e == "W" { "-" } else { "" })),
+        [a, b] if t.contains(", ") && [a, b].iter().all(|x| number(x.trim_start_matches('-')) && x.split_once('.').is_some_and(|d| d.0 != "0" && d.1.len() > 3)) => return Some(format!("map of {a}, {b}")),
+        _ => {}
+    }
+    // A number that the bits have no room for, and one that they have
+    if let Some(c) = fits(t, "(how) (is) * (stored) (written) in|as|with (an|a) (unsigned) * bit|bits (number|integer|binary)").into_iter().find(|c| c.iter().all(|x| digit(x))) {
+        let (n, bits) = (c[0].parse::<u128>().ok()?, c[1].parse::<u32>().ok().filter(|b| (1..=64).contains(b))?);
+        return Some(if n >> bits == 0 { format!("{n} in binary") } else { format!("{n} in two's complement with {bits} bits") });
+    }
+    // Lists of letters have no holiday in them
+    if let Some(c) = fits(t, "next letter|letters|number|item|term (in) (:) *").into_iter().find(|c| c[0].split([',', ' ']).all(|x| x.chars().count() < 2 && !digit(x))) {
+        return Some(format!("what comes next in {}", c[0]));
+    }
+    None
+}
+/// Units and letters as they are jotted down: "60w 8h 30 days kwh", "R=10 I=2 V=?", "13 bin".
+fn jotted(t: &str, add: &mut dyn FnMut(String)) {
+    let low = t.to_lowercase();
+    let w: Vec<&str> = low.split(' ').filter(|w| !w.is_empty()).collect();
+    let of = |x: &str, u: &str| x.strip_suffix(u).filter(|n| number(n)).map(str::to_string);
+    match w[..] {
+        [p, h, d, "days" | "day" | "d", ..] if number(d) => {
+            if let (Some(p), Some(h)) = (of(p, "w"), of(h, "h")) {
+                add(format!("{p} W * {h} h * {d} in kWh"));
+            }
+        }
+        [e, "wh", v, "ah"] if number(e) => _ = of(v, "v").map(|v| add(format!("{e} Wh / {v} V in Ah"))),
+        [n, "bin"] if digit(n) && n.contains(|c| c > '1') => add(format!("{n} in binary")),
+        ["scale", a, "=", b] => {
+            let apart = |x: &str| x.find(|c: char| c.is_alphabetic()).filter(|k| number(&x[..*k])).map(|k| format!("{} {}", &x[..k], &x[k..]));
+            if let (Some(a), Some(b)) = (apart(a), apart(b)) {
+                add(format!("{b} / {a}"));
+            }
+        }
+        [a, "<<", b] if digit(a) && digit(b) => add(format!("shift {a} left by {b}")),
+        [a, ">>", b] if digit(a) && digit(b) => add(format!("shift {a} right by {b}")),
+        _ => {}
+    }
+    // Two of volts, amperes, ohms and watts are known, and one is asked for
+    let parts: Vec<(&str, &str)> = w.iter().filter_map(|x| x.trim_end_matches(',').split_once('=')).collect();
+    if let [a, b, c] = parts[..] {
+        let known: Vec<String> = [a, b, c].iter().filter(|x| number(x.1)).filter_map(|x| Some(format!("{} {}", x.1, match x.0 { "r" => "ohm", "i" => "A", "u" | "v" => "V", "p" => "W", _ => return None }))).collect();
+        let want = [a, b, c].iter().find(|x| matches!(x.1, "?" | "")).and_then(|x| Some(match x.0 { "r" => "resistance", "i" => "current", "u" | "v" => "voltage", "p" => "power", _ => return None }));
+        if let (3, [x, y], Some(want)) = (w.len(), &known[..], want) {
+            add(format!("{want} for {x} and {y}"));
+        }
+    }
+    // "1:25000 7cm": a scale and a length on the map
+    if let [s, n] = w[..] {
+        if s.strip_prefix("1:").is_some_and(digit) && n.starts_with(|c: char| c.is_ascii_digit()) && !n.contains(':') {
+            add(format!("scale {s} map distance {n} real distance"));
+        }
+    }
+    // "paris to london": two names and nothing else
+    if let Some((a, b)) = t.split_once(" to ").filter(|(a, b)| [a, b].iter().all(|x| x.len() > 2 && x.split(' ').count() < 4 && !x.contains(|c: char| !c.is_alphabetic() && c != ' '))) {
+        add(format!("distance from {a} to {b}"));
+    }
 }
 /// "check my work: 2x + 3 = 11, 2x = 8, x = 4" and "did I simplify 12/18 = 2/3 correctly": working, one step on a line.
 fn checked(t: &str) -> Option<String> {
@@ -540,13 +627,16 @@ mod tests {
             ("is a 40 cm pizza bigger than two 28 cm pizzas", "which is bigger 1*40^2 or 2*28^2"), ("chance to get 3 heads out of 5", "probability of 3 heads in 5 flips"), ("multiply 12 by 15 and add 7", "12 * 15 + 7"),
             ("f = ma m = 5 kg a = 2 m/s^2", "(5 kg) * (2 m/s^2)"), ("mass of 2 m^3 of water", "(2 m^3) * (1000 kg/m^3)"), ("gandhi's birthday", "birthday of gandhi"), ("how to get from kg to pounds", "1 kg in pounds"), ("i need an average of 80 and have 75 82 78 what do i need on the fourth test", "solve (75 + 82 + 78 + x)/4 = 80"),
             ("i had 200 euros and spent 45.50 how much is left", "200 - 45.50"),
+            ("60w 8h 30 days kwh", "60 W * 8 h * 30 in kWh"), ("100 wh 12v ah", "100 Wh / 12 V in Ah"), ("R=10 I=2 V=?", "voltage for 10 ohm and 2 A"), ("13 bin", "13 in binary"), ("1 << 10", "shift 1 left by 10"), ("paris to london", "distance from paris to london"),
         ] {
             assert!(others(a).contains(&b.to_string()), "{a}: {:?}", others(a));
         }
-        for (a, b) in [("check my work: 2x + 3 = 11, 2x = 8, x = 4", "2x + 3 = 11\n2x = 8\nx = 4"), ("check my answer: derivative of x^3 is 3x^2", "derivative of x^3\n= 3x^2"), ("did I simplify correctly 12/18 = 2/3", "is 12/18 = 2/3"), ("is 2/4 fully simplified", "simplify 2/4"), ("30 l / 0.75 l", "30 litres / 0.75 litres"), ("how do i calculate a percentage", "how to find percentage"), ("the square of 13", "13 squared"), ("cube of 4", "4 cubed"), ("days from 1 jan 2026 to today", "how many days from 1 jan 2026 to today"), ("tip for 80 dollars split 4 ways", "15% tip on 80 for 4 people"), ("what is standard deviation", "how to find standard deviation"), ("pick a random name from ann bob and carl", "pick one from ann, bob, carl")] {
+        for (a, b) in [("check my work: 2x + 3 = 11, 2x = 8, x = 4", "2x + 3 = 11\n2x = 8\nx = 4"), ("check my answer: derivative of x^3 is 3x^2", "derivative of x^3\n= 3x^2"), ("did I simplify correctly 12/18 = 2/3", "is 12/18 = 2/3"), ("is 2/4 fully simplified", "simplify 2/4"), ("30 l / 0.75 l", "30 litres / 0.75 litres"),
+            ("10k || 10k", "10 kohm and 10 kohm in parallel"), ("ff + 1 hex", "0xff + 0x1 in hex"), ("52 N 13 E", "map of 52, 13"), ("33.8567 S 151.2152 E", "map of -33.8567, 151.2152"), ("52.5163, 13.3777", "map of 52.5163, 13.3777"), ("draw K6", "draw complete graph with 6 vertices"), ("t test 5 and 6", "t-test 5 vs 6"), ("t test 5, 6 against 7, 8", "t-test 5, 6 vs 7, 8"),
+            ("300 in 8 bit", "300 in two's complement with 8 bits"), ("200 in 8 bit", "200 in binary"), ("next number in a, b, c", "what comes next in a, b, c"), ("how do i calculate a percentage", "how to find percentage"), ("the square of 13", "13 squared"), ("cube of 4", "4 cubed"), ("days from 1 jan 2026 to today", "how many days from 1 jan 2026 to today"), ("tip for 80 dollars split 4 ways", "15% tip on 80 for 4 people"), ("what is standard deviation", "how to find standard deviation"), ("pick a random name from ann bob and carl", "pick one from ann, bob, carl")] {
             assert_eq!(turned(a).as_deref(), Some(b), "{a}");
         }
-        for a in ["what is the mean of 2, 4, 9", "what is speed", "the square of x", "derivative of x^2", "what is a mean"] {
+        for a in ["what is the mean of 2, 4, 9", "what is speed", "the square of x", "derivative of x^2", "what is a mean", "p || q", "t test 5, 6, 9 against 7", "draw K", "next number in 2, 4, 6"] {
             assert_eq!(turned(a), None, "{a}");
         }
     }

@@ -12,8 +12,8 @@
 use crate::flate;
 use std::sync::OnceLock;
 
-/// "quod-data 2", as quod-data packs tables of facts.
-const TABLE: &[u8] = b"quod-data 2\n";
+/// "quod-data 3", as quod-data packs tables of facts, or 2 in an older one.
+const TABLE: &[u8] = b"quod-data 3\n";
 /// A file, made by [`pack!`](crate::pack).
 pub struct Pack {
     crate_name: &'static str,
@@ -84,7 +84,7 @@ pub const fn head(b: &[u8]) -> usize {
     let n = TABLE.len();
     let mut k = 0;
     while k < n {
-        if b.len() < n + 12 || b[k] != TABLE[k] {
+        if b.len() < n + 12 || b[k] != TABLE[k] && !(k == n - 2 && b[k] == b'2') {
             return 0;
         }
         k += 1;

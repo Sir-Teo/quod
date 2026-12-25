@@ -32,7 +32,7 @@ fn packed_and_back() {
     let p = Packed::new(&p).unwrap();
     assert!(p.head.ends_with(":square") && (0..5000).all(|k| p.may_have(&format!("row {k}")) && p.may_have(&format!("number {k}")) && p.may_have(&format!("n{k}"))));
     let wrong = (0..20_000).filter(|k| p.may_have(&format!("word {k}"))).count();
-    assert!(wrong < 100, "{wrong}");
+    assert!(wrong < 40, "{wrong}");
 }
 #[test]
 fn a_recipe_makes_a_table() {
