@@ -1275,8 +1275,28 @@ fourier transform of exp(-x^2)	E^(-w^2/4) || e^(-w^2/4) || exp
 fft of 1, 2, 3, 4	10 & -2
 ## choices
 maximise 3x + 2y with x + y <= 4, x >= 0, y >= 0	12
-minimize x^2 + y^2 subject to x + y = 1	1/2
+minimize x^2 + y^2 subject to x + y = 1	1/2 || 0.5
 largest area with 100 m of fence	625 m^2 || 625
+maximise 3x + 5y with x <= 4, 2y <= 12, 3x + 2y <= 18, x >= 0, y >= 0	36
+two numbers add up to 20, largest product	100
+how many rounds for 8 teams if everyone plays everyone	7
+largest rectangle against a wall with 40 m of fence	200
+## sheet
+=SUM(1,2,3)	6
+=PMT(5%/12,360,-200000)	1073.643246 || 1073.64
+=-2^2	4
+=SUMIF(A1:A5,">5") with A1:A5 = 3, 7, 9, 2, 6	22
+A1=3, B1=4, C1=A1*B1	12
+=VLOOKUP("tea",A1:B2,2,FALSE) with A1:A2 = milk, tea; B1:B2 = 1, 2	2
+=DATEDIF("1990-05-17","2026-12-25","Y")	36
+what does VLOOKUP do	first column
+excel formula to count cells greater than 10	COUNTIF
+how do i combine two cells in excel	A1&
+what does #REF! mean	deleted
+=(B1-A1)*24 with A1 = 8:30, B1 = 17:00	8.5 || 17/2
+what must A1 be so that C1 is 100: A1=3, B1=4, C1=A1*B1	25
+=FOO(3)	refuse
+=TODAY()	refuse
 ## fits
 line of best fit (1,2),(2,3),(3,5)	3*x/2 || 1.5
 linear regression x 1 2 3 y 2 4 6	2

@@ -50,6 +50,8 @@ food
 dates
 body
 tables
+sheet
+choices
 words
 computing
 colours

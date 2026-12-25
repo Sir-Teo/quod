@@ -66,4 +66,6 @@ What you can ask a pasted table is in [Tables](guide:tables). [Your own table](t
 ## Not there yet
 
 - Fetching something from the internet.
-- MATLAB files, and writing spreadsheets with formulas.
+- MATLAB files.
+
+Spreadsheets with formulas are opened and saved as [sheets](guide:sheet).

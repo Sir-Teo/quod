@@ -21,6 +21,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "area-choices"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+ "quod-num",
+]
+
+[[package]]
 name = "area-chronicle"
 version = "0.1.0"
 dependencies = [
@@ -328,6 +337,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "area-sheet"
+version = "0.1.0"
+dependencies = [
+ "quod-area",
+ "quod-expr",
+ "quod-num",
+]
+
+[[package]]
 name = "area-signals"
 version = "0.1.0"
 dependencies = [
@@ -472,6 +490,7 @@ version = "0.1.0"
 dependencies = [
  "area-body",
  "area-chance",
+ "area-choices",
  "area-chronicle",
  "area-clock",
  "area-colours",
@@ -507,6 +526,7 @@ dependencies = [
  "area-practice",
  "area-prices",
  "area-school",
+ "area-sheet",
  "area-signals",
  "area-sky",
  "area-society",

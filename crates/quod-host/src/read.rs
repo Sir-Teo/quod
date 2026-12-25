@@ -599,7 +599,9 @@ impl Reader {
     /// A whole text that speaks for itself, such as the lines of a table: see `Entry::pasted`.
     pub fn pasted(&self, raw: &str) -> Option<Reading> {
         let t = raw.trim_matches(['\n', '\r']);
-        if !t.contains(['\n', '\r']) && !t.trim_start().starts_with(['{', '[', '<']) {
+        // One line speaks for itself where it begins like data, like a formula of a sheet or with a cell: =SUM(1, 2), A1 = 3
+        let cell = |t: &str| { let r = t.trim_start_matches(|c: char| c.is_ascii_uppercase()); let k = t.len() - r.len(); let u = r.trim_start_matches(|c: char| c.is_ascii_digit() || matches!(c, ':' | 'A'..='Z')); (1..4).contains(&k) && r.starts_with(|c: char| c.is_ascii_digit()) && u.trim_start().starts_with('=') || (2..14).contains(&k) && r.starts_with('(') };
+        if !t.contains(['\n', '\r']) && !t.trim_start().starts_with(['{', '[', '<', '=']) && !cell(t.trim_start()) {
             return None;
         }
         let (n, e) = self.table.index.row(In::Pasted).iter().find_map(|n| Some((n, self.table.entry(n).1.pasted?(t)?)))?;
