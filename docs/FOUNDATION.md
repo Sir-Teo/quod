@@ -116,6 +116,7 @@ The meter is the only state outside values that can influence a computation, and
 | `quod-wasm/src/wire.rs`, `quod-notebook/src/wire.rs` | the one session of a page, and the buffers to talk to it | for good |
 | `quod-reals/src/modp.rs` | a table of primes | for good |
 | `quod-engine` | `FACTOR_OK`, `MEMO` and the rest of the old evaluator | M10 |
+| `quod-prove/src/sheet.rs` | verdicts on lines of a proof that is being written, so that a new line does not work out the older ones again; each depends only on the line and what stands above it | for good |
 | `quod-work/src/real.rs` | the budget of one report and signs already found; both are reset when a report starts | M8 |
 
 ### Compiled numerics

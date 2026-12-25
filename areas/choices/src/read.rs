@@ -141,7 +141,9 @@ pub fn sized(n: &Rat, u: &str) -> String {
 /// Numbers with their units in order, and what is left of the words. `2 h 30 min` is one time.
 fn figures<'a>(words: impl Iterator<Item = &'a str>) -> (Vec<Expr>, Vec<(usize, &'a str)>) {
     let (mut v, mut other, mut last): (Vec<Expr>, _, bool) = (vec![], vec![], false);
+    let mut comma = 0;
     for w in words {
+        if w == "," { (comma, last) = (v.len(), false); continue }
         let had = std::mem::replace(&mut last, false);
         if let Some(n) = figure(w) {
             let glued = measure(w.trim_start_matches(|c: char| !c.is_alphabetic()));
@@ -153,7 +155,7 @@ fn figures<'a>(words: impl Iterator<Item = &'a str>) -> (Vec<Expr>, Vec<(usize, 
         } else { other.push((v.len(), w)) }
         if let Some([.., a, b]) = v.get(..).filter(|_| last) {
             let time = |e: &Expr, of: &str| amount(e).filter(|x| x.1 == of).map(|x| x.0);
-            if let Some((h, m)) = time(a, "h").zip(time(b, "min")).filter(|_| had) {
+            if let Some((h, m)) = time(a, "h").zip(time(b, "min")).filter(|_| had && v.len() > comma + 1) {
                 let all = unit::quantity(tidy(&(&h + &(&m / &Rat::from(60)))), "h");
                 v.truncate(v.len() - 2);
                 v.push(all);
@@ -165,7 +167,8 @@ fn figures<'a>(words: impl Iterator<Item = &'a str>) -> (Vec<Expr>, Vec<(usize, 
 /// `tent 3 kg worth 10`: a name and its numbers in order. Without a name it gets a letter.
 pub fn named(p: &str, k: usize) -> Option<(String, Vec<Expr>)> {
     let mut name: Vec<&str> = vec![];
-    let words: Vec<&str> = p.split(|c: char| c.is_whitespace() || c == ',').filter(|w| !w.is_empty()).collect();
+    let p = p.replace(',', " , ");
+    let words: Vec<&str> = p.split_whitespace().collect();
     let (v, other) = figures(words.iter().copied());
     for (before, w) in other {
         match before {
@@ -239,8 +242,8 @@ pub fn read_pairs(t: &str) -> Option<Expr> {
 }
 /// `3, 4, 5` and `3 4 and 5`, also with units
 pub fn read_numbers(t: &str) -> Option<Expr> {
-    let t = t.replace(" and ", " ");
-    let (v, other) = figures(t.trim_matches(['{', '}', '[', ']']).split(|c: char| c.is_whitespace() || c == ',').filter(|w| !w.is_empty()));
+    let t = t.replace(" and ", " , ").replace(',', " , ");
+    let (v, other) = figures(t.trim_matches(['{', '}', '[', ']']).split_whitespace());
     (v.len() > 1 && other.iter().all(|w| FILL.contains(&w.1))).then(|| list(v))
 }
 pub fn is_numbers(e: &Expr) -> bool {
@@ -408,7 +411,7 @@ pub fn read_can(t: &str) -> Option<Expr> {
     let mut out = vec![];
     for p in parts.iter().map(|p| p.trim()).filter(|p| !p.is_empty()) {
         let w: Vec<&str> = p.split(|c: char| c.is_whitespace() || c == ',').filter(|w| !w.is_empty() && !["can", "on", "is", "free", "works", "available", "only", "has", "time", "could", "work"].contains(w)).collect();
-        let (n, s) = w.split_first().filter(|x| !x.1.is_empty())?;
+        let (n, s) = w.split_first().filter(|x| !x.1.is_empty() && x.0.starts_with(char::is_alphabetic))?;
         out.push(list(vec![Expr::str(n.trim_end_matches(':')), list(s.iter().map(|s| Expr::str(slot(s))).collect())]));
     }
     let e = list(out);

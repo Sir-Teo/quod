@@ -48,7 +48,7 @@ Exercise 1: two odd numbers
 --- text t6
 Two different odd numbers need two letters, such as *k* and *m*. With one letter for both they would be the same number.
 
---- ask p3 look=proof
+--- ask p3 look=proof solution="Prove: if a is odd and b is odd then a + b is even\na = 2k + 1, b = 2m + 1\na + b = 2k + 2m + 2\n= 2(k + m + 1)\nso a + b is even"
 Prove: if a is odd and b is odd then a + b is even
 proof:
 
@@ -68,7 +68,7 @@ Exercise 2: the middle
 --- text t7
 The middle between two numbers lies above the smaller one. Begin with what is given, and do the same on both sides.
 
---- ask p4 look=proof
+--- ask p4 look=proof solution="Prove: if a < b then a < (a + b)/2\na < b\nadding a gives 2a < a + b\nso a < (a + b)/2"
 Prove: if a < b then a < (a + b)/2
 proof:
 
@@ -87,7 +87,7 @@ Exercise 3: two cases
 --- text t8
 Sometimes one calculation is not enough, because there are different kinds of numbers. Then every kind gets a part of its own. The parts are named here; the lines are missing. No kind may be forgotten.
 
---- ask p5 look=proof
+--- ask p5 look=proof solution="Prove: n^2 + n is even for every whole number n\nCase 1: n is even\nn = 2k\nn^2 + n = 4k^2 + 2k = 2(2k^2 + k)\nso n^2 + n is even\nCase 2: n is odd\nn = 2k + 1\nn^2 + n = 4k^2 + 6k + 2 = 2(2k^2 + 3k + 1)\nso n^2 + n is even"
 Prove: n^2 + n is even for every whole number n
 Case 1: n is even
 
@@ -114,7 +114,7 @@ Exercise 4: one after the other
 --- text t9
 Add up odd numbers: $1$, $1 + 3 = 4$, $1 + 3 + 5 = 9$. Always a square? For this there is **induction**, which goes like dominoes. The *start* says that the first one falls. The *step* says that each one knocks over the next: suppose the rule for *n*, and show it for *n + 1*.
 
---- ask p6 look=proof
+--- ask p6 look=proof solution="Prove: 1 + 3 + 5 + ... + (2n - 1) = n^2 for every natural number n\nBy induction on n\nStart: n = 1\n1 = 1^2\nStep: from n to n + 1\n1 + 3 + 5 + ... + (2n - 1) + (2n + 1) = n^2 + 2n + 1\n= (n + 1)^2"
 Prove: 1 + 3 + 5 + ... + (2n - 1) = n^2 for every natural number n
 By induction on n
 Start: n = 1
@@ -140,7 +140,7 @@ Exercise 5: suppose the opposite
 --- text t10
 This one is more than 2000 years old. No fraction squared gives 2. Suppose there is one, $\sqrt{2} = p/q$, written as short as possible, so that *p* and *q* are not both even. Then look for something that cannot be. When two lines contradict each other, write **contradiction**.
 
---- ask p7 look=proof
+--- ask p7 look=proof solution="Prove: sqrt(2) is irrational\nSuppose sqrt(2) = p/q\np^2 = 2 q^2\np^2 is even, so p is even\np = 2k\n4k^2 = 2 q^2\nq^2 = 2 k^2\nq^2 is even, so q is even\ncontradiction"
 Prove: sqrt(2) is irrational
 Suppose sqrt(2) = p/q
 

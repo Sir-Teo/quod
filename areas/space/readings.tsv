@@ -61,7 +61,6 @@ when was the first satellite launched	SputnikDay[]
 crew of apollo 11	MissionCrew["Apollo 11"]	
 which rocket launched apollo 11	MissionRocket["Apollo 11"]	
 how far is voyager 1 on 1 january 2027	ProbeDistance["Voyager 1", DateObject[{2027, 1, 1}]]	
-where is the iss now	StationPlace[]	
 how many rocket launches in 2024	LaunchesIn[2024]	Year by year
 how many people have walked on the moon	MoonWalkerCount[]	Who they were
 who was the second man on the moon	SecondOnMoon[]	

@@ -50,6 +50,7 @@ fn no_second_kernel_and_no_hidden_state() {
         ("quod-wasm/src/wire.rs", "the one session of a page"),
         ("quod-reals/src/modp.rs", "a table of primes"),
         ("quod-notebook/src/wire.rs", "the one session of a page"),
+        ("quod-prove/src/sheet.rs", "verdicts on the lines of a proof that is being written: a pure function of the line and what stands above it"),
         ("quod-work/src/real.rs", "the budget of one report and signs already found, both reset when a report starts"),
     ];
     let text = std::fs::read_to_string(crates.join("../docs/FOUNDATION.md")).unwrap();

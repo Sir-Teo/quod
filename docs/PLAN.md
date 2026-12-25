@@ -72,14 +72,14 @@ The areas of waves 1 to 6 are built and joined. Counted with `cargo run -p quod-
 | 5 | `vectors` | 95 | 2 | 145 | 234 |
 | 5 | `tests` | 64 | 4 | 176 | 300 |
 | 5 | `constructions` | 55 | 3 | 74 | 186 |
-| 6 | `chronicle` | 38 | 2 | 153 | 78 |
-| 6 | `sport` | 60 | 3 | 271 | 198 |
-| 6 | `space` | 77 | 3 | 278 | 126 |
-| 6 | `colours` | 44 | 3 | 95 | 77 |
+| 6 | `chronicle` | 38 | 2 | 153 | 81 |
+| 6 | `sport` | 60 | 3 | 272 | 199 |
+| 6 | `space` | 77 | 4 | 278 | 126 |
+| 6 | `colours` | 44 | 3 | 95 | 85 |
 | 6 | `signals` | 54 | 3 | 52 | 116 |
 | 6 | `choices` | 38 | 4 | 76 | 86 |
 | 6 | `fits` | 32 | 2 | 57 | 92 |
-| 6 | `sheet` | 21 | 2 | 28 | 55 |
+| 6 | `sheet` | 21 | 2 | 28 | 56 |
 
 `layout` and `plots` look small because the values they add, such as `Style` and `PieChart`, are counted as kinds of things and not as names.
 

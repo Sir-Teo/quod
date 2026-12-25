@@ -175,7 +175,7 @@ pub fn pasted(t: &str) -> Option<Expr> {
     // A formula below a table that has several columns, or behind an empty line
     if last.trim_start().starts_with('=') && !before.lines().last().is_some_and(|l| l.trim_start().starts_with('=')) {
         if let Some(s) = table(before).filter(|s| s.wide() > 1 || before.ends_with(['\n', '\r'])) {
-            if formula(last).is_ok() && fields(last).first().is_some_and(|f| !f.contains('\u{1f}')) { return Some(value(last.trim(), &s)) }
+            if formula(last).is_ok_and(|f| !matches!(f, F::Const(_))) && fields(last).first().is_some_and(|f| !f.contains('\u{1f}')) { return Some(value(last.trim(), &s)) }
         }
     }
     table(t).filter(alive).map(|s| show(&s))

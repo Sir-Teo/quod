@@ -123,9 +123,6 @@ pub fn probe_distance(cx: &mut Cx, a: &[Expr]) -> R {
     let km = au * 149597870.7;
     done(list(vec![rule("name", text(*name)), rule("on", date(d)), rule("distance from the Sun", about(au, if au >= 100.0 { 4 } else { 3 }, "au")), rule("in km", about(km, 4, "km")), rule("a radio signal needs", about(km / 299792.458 / 3600.0, 3, "h")), rule("moves away with", about((c[1] + 2.0 * c[2] * t) / 1000.0 * 149597870.7 / 86400.0, 3, "km/s"))]))
 }
-pub fn station(cx: &mut Cx, _: &[Expr]) -> R {
-    cx.refuse(No::Unsupported, "This program asks no server, and the path of the station changes too often to be worked out ahead. It goes round the Earth in about 90 minutes, about 400 km up. NASA shows where it is on spotthestation.nasa.gov")
-}
 
 // ---------- journeys ----------
 

@@ -2,6 +2,7 @@
 //!
 //! A cell that is meant to be refused has the attribute `refused=yes`. A cell that waits for the reader's answer has the
 //! right one in the attribute `solution`: with it, every line that begins with `check[` has to say "Right", and without it none may.
+//! With the solution of a proof its cell has to say that the proof is complete.
 #![cfg(feature = "engine")]
 use quod_notebook::engine::{reader, Quod};
 use quod_notebook::*;
@@ -72,11 +73,14 @@ fn faults(name: &str) -> Vec<String> {
     if solutions.is_empty() {
         v.push("there is no exercise".into());
     }
+    let proofs: Vec<String> = s.notebook().cells.iter().filter(|c| c.attr("look") == Some("proof") && c.attr("solution").is_some()).map(|c| c.id.clone()).collect();
     for (id, text) in solutions {
         s.edit(Edit::Source { id, text }).unwrap();
     }
     s.request_all();
     s.run_with(&mut e, || true);
+    let open = s.notebook().cells.iter().filter(|c| proofs.contains(&c.id) && !said(c).contains("The proof is complete"));
+    v.extend(open.map(|c| format!("{}: with the solution it says {}", c.id, said(c))));
     v.extend(checks(s.notebook()).into_iter().filter(|c| !c.1.starts_with("\"Right")).map(|c| format!("{}: with the solutions it says {}", c.0, c.1)));
     v
 }
