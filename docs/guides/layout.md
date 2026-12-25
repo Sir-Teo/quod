@@ -58,5 +58,5 @@ GraphicsRow[{Plot[Sin[x], {x, 0, 6}], Plot[Cos[x], {x, 0, 6}]}]
 
 ## Not there yet
 
-- Tooltips, links and turned text inside a result.
-- Pages for paper with numbers and headers: that comes with the area `documents`.
+- Turned text inside a result.
+- Pages for paper with numbers and headers.

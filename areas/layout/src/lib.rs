@@ -320,7 +320,6 @@ pub const AREA: Area = Area::new("layout", "How things are shown", &[
     Entry::planned("Pane[x: Any, size: Any] -> Layout", "a value in a window of a given size that can be moved"),
     Entry::planned("Rotate[x: Any, angle: Any] -> Layout", "a value turned by an angle"),
     Entry::planned("Magnify[x: Any, times: Number] -> Layout", "a value shown larger"),
-    Entry::planned("Hyperlink[label: Any, address: Text] -> Layout", "a text that opens an address"),
     Entry::planned("Spacer[width: Number] -> Layout", "an empty place of a given width"),
     Entry::planned("Invisible[x: Any] -> Layout", "the room that a value would take, left empty"),
 ]);

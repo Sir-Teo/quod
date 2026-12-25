@@ -123,6 +123,50 @@ fn a_picture_can_be_pulled() {
         assert!(quod_all::door::pull(&SYSTEM, &SYSTEM.kernel(), s, k, at, false).is_err(), "{s}");
     }
 }
+/// Somebody asks for a form, types into it and presses its buttons, as the page does.
+#[test]
+fn a_form_can_be_moved() {
+    use quod_ask::{Body, Card};
+    let (cx, mut en) = (Context::of_locale("en-GB", Some((2026, 12, 31))), brain());
+    let mut page = |q: &str| open(&SYSTEM, q, &cx, &mut en).0.page;
+    let of = |c: &Card| match &c.body { Body::Layout { html, text, live, .. } => (html.clone(), text.clone(), live.clone()), _ => panic!("{} does not move", c.title) };
+    let form = |p: &quod_ask::Page| of(p.cards.iter().find(|c| matches!(&c.body, Body::Layout { live, .. } if !live.is_empty())).expect("a form"));
+    let k = SYSTEM.kernel();
+    let turn = |s: &str, set: &[(&str, &str)], press| quod_all::door::turn(&SYSTEM, &k, s, set, press).map(|c| of(&c));
+    let (html, text, live) = form(&page("tip calculator"));
+    assert!(html.contains("data-input=\"bill\"") && live.contains("\"look\":\"field\"") && text.contains("28.75"), "{text}");
+    let source = quod_area::document::json::Json::parse(&live).unwrap().text("source").to_string();
+    let (_, text, _) = turn(&source, &[("bill", "80"), ("tip", "20"), ("people", "4")], None).unwrap();
+    assert!(text.contains("24.00") && text.contains("96.00"), "{text}");
+    // What cannot be a value is refused, and nothing is cut to fit
+    for (n, v, why) in [("tip", "31", "outside"), ("bill", "", "empty"), ("bill", "1,5", "point"), ("bill", "Quit[]", "no number"), ("cook", "1", "no input")] {
+        let m = turn(&source, &[(n, v)], None).unwrap_err();
+        assert!(m.contains(why), "{n} = {v}: {m}");
+    }
+    let count = "DynamicModule[{n = 0}, Column[{Button[\"more\", n = n + 1], Dynamic[n]}]]";
+    let (html, text, live) = turn(count, &[("n", "41")], Some(0)).unwrap();
+    assert!(html.contains("data-press=\"0\"") && text.contains("42") && live.contains("\"value\":\"42\""), "{text} {live}");
+    // Decimals give decimals, and a value that does not exist leaves the inputs where they are
+    assert!(turn("Manipulate[Sqrt[a], {a, 0, 10}]", &[("a", "4.5")], None).unwrap().1.contains("2.12132"));
+    let (html, text, _) = turn("Manipulate[1/a, {a, 0, 10}]", &[("a", "0")], None).unwrap();
+    assert!(html.contains("data-input") && text.contains("undefined"), "{text}");
+    for (s, press) in [("1 + 1", None), ("((", None), (count, Some(3)), ("DynamicModule[{n}, n]", None)] { assert!(turn(s, &[], press).is_err(), "{s}") }
+}
+/// The report of an answer has what somebody needs who does not trust it.
+#[test]
+fn an_answer_can_be_written_down() {
+    let (cx, mut en) = (Context::of_locale("en-GB", Some((2026, 12, 31))), brain());
+    let mut page = |q: &str| open(&SYSTEM, q, &cx, &mut en).0.finish(&mut brain());
+    let p = page("kinetic energy of a 2 kg ball at 3 m/s");
+    let md = quod_all::report::text(&p, "md").unwrap();
+    for t in ["# kinetic energy", "9 J", "## Working", "read as"] { assert!(md.contains(t), "{t} is not in\n{md}") }
+    let html = quod_all::report::text(&p, "html").unwrap();
+    assert!(html.starts_with("<!doctype html>") && !html.contains("<script"));
+    let own = quod_all::report::text(&p, "quod").unwrap();
+    assert_eq!(quod_area::document::parse(&own).unwrap(), quod_all::report::report(&p).unwrap());
+    assert!(quod_all::report::text(&p, "tex").unwrap().contains("\\begin{document}") && quod_all::report::text(&p, "docx").is_err());
+    assert!(quod_all::report::text(&page("asdfgh qwerty"), "md").is_err());
+}
 /// Below an answer a session shows what the page shows, and it knows the day that it was lent.
 #[test]
 fn a_session_shows_the_working_and_the_pictures() {

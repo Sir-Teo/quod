@@ -248,6 +248,10 @@ pub fn export_string(cx: &mut Cx, a: &[Expr]) -> R {
         return cx.refuse(No::Input, "Say in which format, such as \"CSV\" or \"JSON\"");
     }
     let e = &a[0];
+    // The area for documents writes them
+    if matches!(e.head_name(), Some("Notebook" | "Cell" | "CellGroup")) && matches!(f, "HTML" | "Markdown" | "LaTeX" | "Text") {
+        return Ok(Out::Eval(Expr::call("DocumentText", vec![e.clone(), Expr::str(f)])));
+    }
     let joined = |v: Vec<Vec<String>>, sep: char| v.iter().map(|r| r.iter().map(|c| csv::cell(c, sep)).collect::<Vec<_>>().join(&sep.to_string()) + "\n").collect::<String>();
     let t = match f {
         "CSV" | "TSV" => joined(texts(cx, e, true)?.0, if f == "CSV" { ',' } else { '\t' }),

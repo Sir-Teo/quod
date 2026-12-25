@@ -102,7 +102,8 @@ Not here yet
 Quod is young, and Mathematica has had more than thirty years. These things are missing today:
 
 --- text t11
-- `Dynamic` and buttons of your own. Sliders, `Manipulate` and points to pull are all there is
+- `Locator` and sliders in two directions. `Manipulate`, `DynamicModule`, `Dynamic`, `Button` and the usual inputs are there
+- functions that change the notebook they stand in, such as `NotebookWrite`
 - partial differential equations. Ordinary ones without a formula can be followed with `NDSolve`
 - `TreeForm`, `Trace`, `Dataset`, `Query`, `CellularAutomaton`, `InverseFunction`
 - `FullForm` as a picture of its own: write `ToString[FullForm[a + b^2]]`
