@@ -1041,7 +1041,11 @@ impl Parser {
             Tok::Op("|") if self.math => {
                 let e = self.expr(0)?;
                 self.expect("|")?;
-                Expr::call("Abs", vec![e])
+                // Around a vector the bars are its length, not the size of each part
+                fn vector(e: &Expr) -> bool {
+                    e.args_of("List").is_some() || ["Plus", "Times"].iter().any(|h| e.args_of(h).is_some_and(|a| a.iter().any(vector)))
+                }
+                Expr::call(if vector(&e) { "Norm" } else { "Abs" }, vec![e])
             }
             Tok::Op("-") => {
                 // Binds looser than ^ and juxtaposition-free products: -x^2 is -(x^2).
@@ -1537,6 +1541,9 @@ mod tests {
         assert_eq!(m("sin 2x cos x"), "Times[Sin[Times[2,x]],Cos[x]]");
         assert_eq!(m("e^(2x)"), "Power[E,Times[2,x]]");
         assert_eq!(m("|x-1|"), "Abs[Plus[x,-1]]");
+        assert_eq!(m("|(3,4)|"), "Norm[List[3,4]]");
+        assert_eq!(m("|(x,1)-(2,y)|").split('[').next(), Some("Norm"));
+        assert_eq!(m("|Max[{x,1}]|").split('[').next(), Some("Abs"));
         assert_eq!(m("x² = 4"), "Equal[Power[x,2],4]");
         assert_eq!(m("x(x+1)"), "Times[x,Plus[x,1]]");
         assert_eq!(m("sin^-1(x)"), "ArcSin[x]");

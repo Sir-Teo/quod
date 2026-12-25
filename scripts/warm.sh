@@ -13,9 +13,15 @@ cd "$(dirname "$0")/.."
 mkdir -p target
 # test-times: how long each test program took, so that the longest begin first
 for d in debug quick test-times; do
-    # Not Cargo's incremental state, which nothing here uses, nor the linked test programs: they are most of the size,
-    # and the few that are wanted are linked again in seconds
-    [ ! -e "$from/target/$d" ] || (cd "$from/target" && find "$d" -path "$d/incremental" -prune -o \
+    [ -e "$from/target/$d" ] || continue
+    # The libraries are most of the size. Cargo and rustc never write into one, they put a new file in its place, so both
+    # checkouts can hold the same file. On another disk they are copied
+    link=l; probe=$(find "$from/target/$d" -name '*.rlib' -print -quit)
+    [ -n "$probe" ] && ln "$probe" target/.probe 2>/dev/null && rm target/.probe || link=
+    (cd "$from/target" && find "$d" -path "$d/incremental" -prune -o -type f \( -name '*.rlib' -o -name '*.rmeta' \) -print0 |
+        xargs -0r cp -p$link --parents -t "$OLDPWD/target")
+    # Not Cargo's incremental state, which nothing here uses, nor the linked test programs, which are linked again in seconds
+    (cd "$from/target" && find "$d" -path "$d/incremental" -prune -o -name '*.rlib' -o -name '*.rmeta' -o \
         -type f -path "$d/deps/*" ! -name '*.*' -prune -o -type f -print0 | tar -cf - --null -T -) | tar -C target -xpf -
 done
 git ls-files -z --cached --others --exclude-standard | while IFS= read -r -d '' f; do

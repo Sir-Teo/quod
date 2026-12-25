@@ -99,3 +99,5 @@ is {1,2} a subset of {1,2,3}	has	Yes
 how many subsets does {1,2,3,4} have	value	16
 is p or not p a tautology	has	Yes
 truth table of p and q	has	
+|(3,4)|	value	5
+|(1,2,2)-(1,0,0)|	value	2 Sqrt[2] || 2*Sqrt[2]
