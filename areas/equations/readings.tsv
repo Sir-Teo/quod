@@ -9,6 +9,7 @@ solve the system x' = y, y' = -x, x(0) = 1, y(0) = 0	SolveODESystem[{{Derivative
 is y = e^(2x) a solution of y'' - 4y = 0	CheckODESolution[y == E^(2*x), {{Derivative[2][y][x] - 4*y[x] == 0}, y, x}]	
 does y = x^2 satisfy y' = 2y	CheckODESolution[y == x^2, {{Derivative[1][y][x] == 2*y[x]}, y, x}]	
 verify that y = sin(x) is a solution of y'' + y = 0	CheckODESolution[y == Sin[x], {{Derivative[2][y][x] + y[x] == 0}, y, x}]	
+is y = x^2/4 a solution of y' = sqrt(y)	CheckODESolution[y == x^2/4, {{Derivative[1][y][x] == Sqrt[y[x]]}, y, x}]	
 what type of differential equation is y' + y = y^2	ODEType[{{Derivative[1][y][x] + y[x] == y[x]^2}, y, x}]	
 order of y''' + x y' = 0	ODEType[{{x*Derivative[1][y][x] + Derivative[3][y][x] == 0}, y, x}]	
 is y' = x y separable	IsODEType[{{Derivative[1][y][x] == x*y[x]}, y, x}, "separable"]	

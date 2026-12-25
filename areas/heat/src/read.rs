@@ -57,11 +57,20 @@ pub fn is_temperature(e: &Expr) -> bool {
 /// `20 to 100 C`, `20 C to 100 C`, `20 and 100 degrees`: from and to.
 pub fn span(t: &str) -> Option<Expr> {
     // A tyre: 20 c, what pressure at 0 c; a wall: 21 c inside and -3 c outside
-    let t = t.to_lowercase().replace([',', '?'], "").replace(" inside", "").replace(" outside", "").replace(" indoors", "").replace(" outdoors", "");
+    let t = t.to_lowercase().replace(" inside, ", " and ").replace([',', '?'], "").replace(" inside", "").replace(" outside", "").replace(" indoors", "").replace(" outdoors", "");
     let (a, b) = [" down to ", " up to ", " to ", " and ", " what pressure at ", " what is the pressure at ", " what will it be at ", " how much at ", " pressure at "].iter().find_map(|w| t.split_once(w))?;
     let end = temperature(b)?;
     let bare = |a: &str| typed(a.trim()).map(|v| quantity(v, unit_of(&end))).filter(is_temperature);
     Some(list(vec![bare(a).or_else(|| temperature(a))?, end]))
+}
+/// The same, also `20 to 60` without a letter where the thing is water: both between 0 and 100 are degrees Celsius.
+pub fn water_span(t: &str) -> Option<Expr> {
+    span(t).or_else(|| bare_span(t))
+}
+pub fn bare_span(t: &str) -> Option<Expr> {
+    let (a, b) = t.split_once(" to ").or_else(|| t.split_once(" and "))?;
+    let one = |s: &str| typed(s.trim()).map(|v| quantity(v, "degC")).filter(|e| base(e).is_some_and(|k| (273.15..=373.15).contains(&k)));
+    Some(list(vec![one(a)?, one(b)?]))
 }
 pub fn is_span(e: &Expr) -> bool {
     e.args_of("List").is_some_and(|v| v.len() == 2 && v.iter().all(is_temperature))
@@ -142,6 +151,35 @@ pub fn is_u(e: &Expr) -> bool {
     is(e, "W/(m^2*K)") && base(e).is_some_and(|x| x > 0.0)
 }
 
+/// `0.035`, `0.6 W/mK`: how well a material conducts.
+pub fn k_value(t: &str) -> Option<Expr> {
+    let t = t.trim().trim_end_matches(',');
+    let k = t.find(|c: char| !(c.is_ascii_digit() || matches!(c, '.' | '/'))).unwrap_or(t.len());
+    if !matches!(&*t[k..].to_lowercase().replace([' ', '(', ')', '*', '/'], ""), "" | "wmk") { return None }
+    Some(quantity(typed(t[..k].trim())?, "W/(m*K)")).filter(is_k)
+}
+pub fn is_k(e: &Expr) -> bool {
+    is(e, "W/(m*K)") && base(e).is_some_and(|x| x > 0.0)
+}
+/// `10 cm brick 0.77 and 10 cm insulation 0.035`, `12 cm wood`: thickness and conductivity, or thickness and a known material.
+pub fn layers(t: &str) -> Option<Expr> {
+    let t = t.trim().trim_end_matches('?').to_lowercase().replace(" and ", ",").replace(" plus ", ",").replace('+', ",");
+    let one = |p: &str| {
+        let w: Vec<&str> = p.split_whitespace().collect();
+        // 10 cm or 10cm at the front
+        let n = (1..3).filter(|n| *n <= w.len()).rev().find(|n| unit::read(&w[..*n].join(" ")).is_some_and(|e| is_height(&e)))?;
+        let d = unit::read(&w[..n].join(" "))?;
+        let rest: Vec<&str> = w[n..].iter().filter(|x| !matches!(**x, "of" | "with" | "k" | "lambda" | "conductivity" | "=" | "a")).copied().collect();
+        let k = rest.iter().position(|x| x.starts_with(|c: char| c.is_ascii_digit()));
+        Some(list(vec![d, match k { Some(k) => k_value(&rest[k..].join(" "))?, None => substance(&rest.join(" "))? }]))
+    };
+    let v: Vec<Expr> = t.split(',').map(str::trim).filter(|p| !p.is_empty()).map(one).collect::<Option<_>>()?;
+    Some(list(v)).filter(is_layers)
+}
+pub fn is_layers(e: &Expr) -> bool {
+    e.args_of("List").is_some_and(|v| (1..12).contains(&v.len()) && v.iter().all(|l| matches!(l.args_of("List"), Some([d, k]) if is_height(d) && (is_k(k) || k.as_str().is_some()))))
+}
+
 /// `1 l`, `500 g`, `a litre`: by volume or by weight.
 pub fn amount(t: &str) -> Option<Expr> {
     let t = t.trim().trim_end_matches(" of");
@@ -172,7 +210,7 @@ pub fn mass(cx: &mut Cx, a: &Expr, m: &Material) -> R<f64> {
 /// `2 l of water at 80 c`, `500 g iron at 200 C`, `1 l of boiling water`, `100 g ice`, `3 l at 20 c`.
 pub fn part(t: &str) -> Option<Expr> {
     let t = t.trim().trim_end_matches([',', '?']).to_lowercase();
-    let t = t.strip_prefix("a ").filter(|r| !r.starts_with("quarter")).map(|r| format!("1 {r}")).unwrap_or(t);
+    let t = t.strip_prefix("a ").filter(|r| !r.starts_with("quarter") && !r.starts_with("half")).map(|r| if r.starts_with(|c: char| c.is_ascii_digit()) { r.to_string() } else { format!("1 {r}") }).unwrap_or(t);
     let (head, tail) = match [" at ", " of temperature ", " that is ", " @ ", " from "].iter().find_map(|w| t.rsplit_once(w)) { Some((a, b)) => (a.to_string(), Some(temperature(b)?)), None => (t.clone(), None) };
     // The longest beginning that is an amount
     let cut = head.char_indices().filter(|p| p.1 == ' ').map(|p| p.0).chain([head.len()]).rev().find(|k| amount(&head[..*k]).is_some())?;
@@ -189,7 +227,8 @@ pub fn part(t: &str) -> Option<Expr> {
         hot = Some(temperature(d)?);
         rest = r.to_string();
     }
-    let rest = rest.trim_start_matches("hot ").trim_start_matches("cold ").trim_start_matches("warm ");
+    let rest = [" block", " piece", " bar", " cube", " cubes", " ball", " rod", " pan", " ring", " sphere", " cylinder", " spoon"].iter().find_map(|w| rest.strip_suffix(w)).unwrap_or(&rest);
+    let rest = rest.trim_start_matches("piece of ").trim_start_matches("block of ").trim_start_matches("hot ").trim_start_matches("cold ").trim_start_matches("warm ");
     let name = if rest.is_empty() { "water".into() } else { material(rest)?.name() };
     if name == "ice" {
         hot = hot.or_else(|| temperature("0 c"));

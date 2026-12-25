@@ -332,7 +332,7 @@ const GROUPS: &[Group] = &[
     ("mammal", |l| l.class == "Mammalia"), ("bird", |l| l.class == "Aves"), ("reptile", |l| l.class == "Reptilia"), ("amphibian", |l| l.class == "Amphibia"), ("fish", |l| l.phylum == "Chordata" && l.kind() == "fish"), ("insect", |l| l.class == "Insecta"),
     ("arachnid", |l| l.class == "Arachnida"), ("spider", |l| l.order == "Araneae"), ("crustacean", |l| l.class == "Malacostraca"), ("mollusc,mollusk", |l| l.phylum == "Mollusca"), ("vertebrate", |l| l.phylum == "Chordata"), ("invertebrate", |l| l.kingdom == "Animalia" && l.phylum != "Chordata"),
     ("animal", |l| l.kingdom == "Animalia"), ("plant", |l| l.kingdom == "Plantae"), ("fungus", |l| l.kingdom == "Fungi"), ("rodent", |l| l.order == "Rodentia"), ("primate", |l| l.order == "Primates"), ("marsupial", |l| ["Diprotodontia", "Dasyuromorphia", "Didelphimorphia"].contains(&l.order)), ("monotreme", |l| l.order == "Monotremata"),
-    ("cetacean", |l| l.order.starts_with("Cetacea")), ("feline,member of the cat family,big cat", |l| l.family == "Felidae"), ("canine,canid,member of the dog family", |l| l.family == "Canidae"), ("bear", |l| l.family == "Ursidae"), ("ape,great ape", |l| APES.contains(&l.family)), ("monkey", |l| ["Cercopithecidae", "Cebidae"].contains(&l.family)),
+    ("cetacean", |l| l.order.starts_with("Cetacea")), ("feline,member of the cat family", |l| l.family == "Felidae"), ("big cat", |l| l.latin.starts_with("Panthera ")), ("canine,canid,member of the dog family", |l| l.family == "Canidae"), ("bear", |l| l.family == "Ursidae"), ("ape", |l| APES.contains(&l.family)), ("great ape", |l| l.family == "Hominidae"), ("monkey", |l| ["Cercopithecidae", "Cebidae"].contains(&l.family)),
     ("shark", |l| ["Lamniformes", "Orectolobiformes"].contains(&l.order)), ("snake", |l| SNAKES.contains(&l.family)), ("lizard", |l| l.order == "Squamata" && !SNAKES.contains(&l.family)), ("hardwood", |l| l.class == "Magnoliopsida" && l.is_tree()), ("softwood,conifer", |l| l.class == "Pinopsida"),
 ];
 pub fn group(t: &str) -> Option<Expr> {
@@ -356,10 +356,15 @@ pub fn is_a(cx: &mut Cx, a: &[Expr]) -> R {
         return cx.refuse(No::Input, say!("Hardwood and softwood are words for trees with broad leaves and for conifers, and {name} is neither", name));
     }
     let Some(g) = GROUPS.iter().find(|g| g.0.split(',').next() == Some(want)) else { return cx.refuse(No::Input, "This group is not in the table here") };
+    if want == "big cat" && ["Acinonyx jubatus", "Puma concolor"].contains(&l.latin) {
+        return cx.refuse(No::Undefined, say!("People do not agree here. Strictly the big cats are the lion, the tiger, the jaguar and the leopards; many count the {name} among them for its size", name));
+    }
     let yes = (g.1)(l);
     cx.note(say!("Group of {name}: {kind}, in the family {family}", name, kind = l.kind(), family = l.family));
     if wood { cx.note("Hardwood is the wood of broadleaved trees and softwood the wood of conifers, whether it is hard or not: balsa is a hardwood") }
     if want == "monkey" && APES.contains(&l.family) { cx.note("It is an ape. Apes have no tail") }
+    if want == "big cat" && l.family == "Felidae" { cx.note("The big cats are the genus Panthera: lion, tiger, jaguar, leopard and snow leopard") }
+    if want == "great ape" && l.family == "Hylobatidae" { cx.note("Gibbons are the lesser apes") }
     if want == "bear" && l.latin == "Phascolarctos cinereus" { cx.note("The koala is a marsupial, although people call it a bear") }
     if want == "animal" && l.latin == "Homo sapiens" { cx.note("In biology: people belong to the primates") }
     done(Expr::bool(yes))
@@ -405,9 +410,19 @@ pub fn legs(cx: &mut Cx, a: &[Expr]) -> R {
         (_, "Primates", _) => (4, "Two arms and two legs, if one counts as for people"), ("Mammalia" | "Amphibia", _, _) => (4, ""), ("Aves", _, _) => (2, "And two wings"),
         ("Reptilia", _, f) if SNAKES.contains(&f) => (0, ""), ("Reptilia", _, _) => (4, if l.order == "Testudines" && l.latin.starts_with("Chel") { "All four are flippers" } else { "" }), ("Insecta", _, _) => (6, "As every insect"), ("Arachnida", _, _) => (8, "As every spider, scorpion and grown tick; insects have 6"),
         ("Malacostraca", _, _) => (10, "Five pairs, with the claws"), ("Cephalopoda", "Octopoda", _) => (8, "They are called arms"), ("Cephalopoda", _, _) => (10, "Eight arms and two longer tentacles"), ("Asteroidea", _, _) => (5, "They are called arms, and some kinds have more"),
-        _ => (0, ""),
+        ("Gastropoda", _, _) => (0, "It crawls on one broad foot"), ("Bivalvia", _, _) => (0, "It has one soft foot inside the shell"), _ => (0, ""),
     };
     if !why.is_empty() { cx.note(why) }
+    done(Expr::from(n))
+}
+/// Arms are said of few animals; for the rest the word is a slip, and a number would be a guess at what was meant.
+pub fn arms(cx: &mut Cx, a: &[Expr]) -> R {
+    let (name, l) = find(cx, &a[0])?;
+    let (n, why) = match (l.class, l.order, l.family) {
+        ("Cephalopoda", "Octopoda", _) => (8, "They are its only limbs"), ("Cephalopoda", _, _) => (8, "And two longer tentacles"), ("Asteroidea", _, _) => (5, "Some kinds have more"), (_, "Primates", _) => (2, "And two legs"),
+        _ => return cx.refuse(No::Input, say!("People do not speak of the arms of {name}. Ask how many legs it has", name)),
+    };
+    cx.note(why);
     done(Expr::from(n))
 }
 pub fn hearts(cx: &mut Cx, a: &[Expr]) -> R {

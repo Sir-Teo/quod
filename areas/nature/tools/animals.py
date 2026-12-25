@@ -16,10 +16,10 @@ def num(r, k):
     try: v = float(r[k])
     except (KeyError, TypeError, ValueError): return None
     return v if v > 0 else None
-# Left out by hand. Weights: tame animals, whose breeds differ too much. Ages: below or above what is known from elsewhere, or
+# Left out by hand. Weights: tame animals, whose breeds differ too much, and two snakes, for which the database holds the largest. Ages: below or above what is known from elsewhere, or
 # the same figure twice for two animals. Days: some count the time in which the egg rests, some do not.
 DROP = {
-    'mass': 'Equus caballus|Sus scrofa|Gallus gallus|Bison bonasus|Ovis aries|Capra hircus|Bos taurus',
+    'mass': 'Equus caballus|Sus scrofa|Gallus gallus|Bison bonasus|Ovis aries|Capra hircus|Bos taurus|Eunectes murinus|Python regius',
     'age': 'Corvus corax|Bison bonasus|Bradypus variegatus|Cacatua galerita|Casuarius casuarius|Harpia harpyja|Mirounga angustirostris|Mirounga leonina|Bos taurus|Rattus norvegicus|Cricetus cricetus|Canis lupus|Testudo hermanni|Dromaius novaehollandiae|Ovis aries|'
            'Mus musculus|Mesocricetus auratus|Felis catus|Gallus gallus|Melopsittacus undulatus|Crocodylus porosus|Crocodylus niloticus|Varanus komodoensis|Chelonia mydas|Caretta caretta|Dermochelys coriacea|Orcinus orca|Tursiops truncatus|Balaena mysticetus|Physeter catodon|Lama glama|Vicugna vicugna|Castor fiber|Hylobates lar',
     'gestation': 'Odobenus rosmarus|Zalophus californianus|Mirounga angustirostris|Mirounga leonina|Bison bonasus|Ovis aries|Capra hircus|Bradypus variegatus|Meles meles|Tachyglossus aculeatus|Ornithorhynchus anatinus',

@@ -44,20 +44,36 @@ pub const AREA: Area = Area::new("equations", "Differential equations", &[
             "(differential equation|ode|ivp|initial value problem|dsolve|bernoulli equation|bernoulli|riccati equation|clairaut equation|separable equation|separable differential equation|exact equation|exact differential equation|homogeneous equation|homogeneous differential equation|linear differential equation|logistic equation|euler equation|cauchy-euler equation|euler-cauchy equation|airy equation|airy's equation|bessel equation|bessel's equation|legendre equation|legendre's equation|hermite equation|laguerre equation|chebyshev equation|lagrange equation|damped oscillator|harmonic oscillator|exponential growth|exponential decay|decay equation|half life equation|radioactive decay|newton cooling|newton's law of cooling|growth equation|population growth|population) {equation}",
             "y (if|when|given|given that|where) {equation}", "(which function satisfies|what function satisfies|which functions satisfy) {equation}"])
         .examples(&[("solve y' = 2y, y(0) = 3", "{{y[x] -> 3*E^(2*x)}}"), ("general solution of y'' - 3y' + 2y = 0", "{{y[x] -> C[1]*E^(2*x) + C[2]*E^x}}"), ("solve dy/dx = 2x", "{{y[x] -> x^2 + C[1]}}"),
-            ("differential equation y' = x + y, y(0) = 1", "{{y[x] -> 2*E^x - x - 1}}"), ("bernoulli equation y' + y = y^2", "{{y[x] -> -1/(C[1]*E^x - 1)}, {y[x] -> 0}}"), ("solve y' + y = x y^3", "{{y[x] -> 1/Sqrt[x + C[1]*E^(2*x) + 1/2]}, {y[x] -> -1/Sqrt[x + C[1]*E^(2*x) + 1/2]}, {y[x] -> 0}}"), ("solve y'' + 4y = 0, y(0) = 0, y(pi) = 1", "refused No solution of this equation")]),
+            ("differential equation y' = x + y, y(0) = 1", "{{y[x] -> 2*E^x - x - 1}}"), ("bernoulli equation y' + y = y^2", "{{y[x] -> -1/(C[1]*E^x - 1)}, {y[x] -> 0}}"), ("solve y' + y = x y^3", "{{y[x] -> 1/Sqrt[x + C[1]*E^(2*x) + 1/2]}, {y[x] -> -1/Sqrt[x + C[1]*E^(2*x) + 1/2]}, {y[x] -> 0}}"), ("solve y'' + 4y = 0, y(0) = 0, y(pi) = 1", "refused No solution of this equation"),
+            // lost solutions, starts on a line without a slope, complex branches
+            ("SolveODE[{{Derivative[1][y][x] == 1/x, y[-1] == 0}, y, x}]", "{{y[x] -> Log[-x]}}"),
+            ("SolveODE[{{x*Derivative[1][y][x] == -y[x], y[0] == 0}, y, x}]", "{{y[x] -> 0}}"),
+            ("SolveODE[{{x*Derivative[1][y][x] + y[x] == x^2, y[0] == 0}, y, x}]", "{{y[x] -> x^2/3}}"),
+            ("SolveODE[{{Derivative[2][y][x] == 0, y[0] == 1, y[0] == 2}, y, x}]", "refused No solution of this equation"),
+            ("SolveODE[{{x^2*Derivative[2][y][x] + x*Derivative[1][y][x] - y[x] == 0, y[0] == 0, Derivative[1][y][0] == 1}, y, x}]", "{{y[x] -> x}}"),
+            ("SolveODE[{{Derivative[1][y][x]^2 + y[x]^2 == -1}, y, x}]", "refused no real function was found"),
+            ("SolveODE[{{Derivative[1][y][x]^2 + y[x]^2 == 0}, y, x}]", "{{y[x] -> 0}}"),
+            ("SolveODE[{{Derivative[1][y][x] == x/y[x], y[0] == 0}, y, x}]", "{{y[x] -> x}, {y[x] -> -x}}"),
+            ("SolveODE[{{Derivative[1][y][x] == -x/y[x], y[0] == 0}, y, x}]", "refused gives no slope"),
+            ("SolveODE[{{Derivative[1][y][x]^2 == 4*y[x], y[0] == 0}, y, x}]", "{{y[x] -> x^2}, {y[x] -> 0}}"),
+            ("SolveODE[{{Derivative[1][y][x] == y[x]/(x + y[x]^3)}, y, x}]", "{(x - y[x]^3/2)/y[x] == C[1], y[x] == 0}"),
+            ("SolveODE[{{Derivative[2][y][x] == 2*y[x]*Derivative[1][y][x], y[0] == 0, Derivative[1][y][0] == 1}, y, x}]", "{{y[x] -> Tan[x]}}"),
+            ("SolveODE[{{Derivative[1][y][x]^3 == y[x]^2}, y, x}]", "{3*Abs[y[x]]^(4/3)/y[x] - x == C[1], y[x] == 0}"),
+            ("SolveODE[{{Derivative[1][y][x] == 3*y[x]^(2/3), y[0] == -1}, y, x}]", "refused root of a negative number"),
+            ("SolveODE[{{Derivative[1][y][x] == Sqrt[y[x]], y[0] == 1}, y, x}]", "{{y[x] -> (x + 2)^2/4}}"), ("SolveODE[{{Derivative[1][y][x] == Sqrt[1 - y[x]^2], y[0] == 0}, y, x}]", "{{y[x] -> Sin[x]}}")]).revision(2),
     Entry::run("ODEByType[equation: ODE] -> List", "the solutions by the method for the type of the equation, with its steps", Exact, solve::by_type).cite(REFEREE)
         .examples(&[("ODEByType[{{Derivative[1][y][x] + y[x] == x*y[x]^3}, y, x}]", "{{y[x] -> 1/Sqrt[x + C[1]*E^(2*x) + 1/2]}, {y[x] -> -1/Sqrt[x + C[1]*E^(2*x) + 1/2]}, {y[x] -> 0}}"),
             ("ODEByType[{{y[x] == x*Derivative[1][y][x] + Derivative[1][y][x]^2}, y, x}]", "{{y[x] -> C[1]^2 + C[1]*x}, {y[x] -> -x^2/4}}"),
             ("ODEByType[{{2*x*y[x] + (x^2 - 1)*Derivative[1][y][x] == 0}, y, x}]", "{{y[x] -> C[1]/(x^2 - 1)}}"),
             ("ODEByType[{{x^2*Derivative[2][y][x] + x*Derivative[1][y][x] - y[x] == 0}, y, x}]", "{{y[x] -> C[2]*x + C[1]/x}}"),
             ("ODEByType[{{Derivative[1][y][x] == x^2 + y[x]^2}, y, x}]", "refused No method here"),
-            ("ODEByType[{{Derivative[1][y][x] == 1/x, y[0] == 1}, y, x}]", "refused fixes no solution"), ("ODEByType[{{x^2*Derivative[2][y][x] + 3*x*Derivative[1][y][x] + y[x] == 0}, y, x}]", "{{y[x] -> C[1]/x + C[2]*Log[x]/x}}")]),
+            ("ODEByType[{{Derivative[1][y][x] == 1/x, y[0] == 1}, y, x}]", "refused fixes no solution"), ("ODEByType[{{x^2*Derivative[2][y][x] + 3*x*Derivative[1][y][x] + y[x] == 0}, y, x}]", "{{y[x] -> C[1]/x + C[2]*Log[x]/x}}")]).revision(2),
     Entry::run("SolveODESystem[equations: ODESystem] -> List", "the solutions of a linear system with constant coefficients", Exact, plane::solve).cite(REFEREE)
         .ask(&["(solve|solution of|general solution of|solutions of) [the] [linear] (system|system of equations|system of differential equations|differential equations|equations|system of odes|) {equations}", "(system|system of differential equations|differential equations) {equations}"])
         .examples(&[("solve the system x' = y, y' = -x, x(0) = 1, y(0) = 0", "{{x[t] -> Cos[t], y[t] -> -Sin[t]}}")]),
     Entry::run("CheckODESolution[function: ODETry, equation: ODE] -> Truth", "is this a solution? It is put in", Exact, solve::check).cite(REFEREE)
         .ask(&["is {function} a solution (of|to|for) [the] (differential equation|ode|equation|) {equation}", "(does|verify that|check that|check whether|check if|show that|is it true that) {function} (solve|solves|satisfy|satisfies|is a solution of|is a solution to|fits) [the] (differential equation|ode|equation|) {equation}"])
-        .examples(&[("is y = e^(2x) a solution of y'' - 4y = 0", "True"), ("does y = x^2 satisfy y' = 2y", "False"), ("verify that y = sin(x) is a solution of y'' + y = 0", "True")]),
+        .examples(&[("is y = e^(2x) a solution of y'' - 4y = 0", "True"), ("does y = x^2 satisfy y' = 2y", "False"), ("verify that y = sin(x) is a solution of y'' + y = 0", "True"), ("is y = x^2/4 a solution of y' = sqrt(y)", "refused In one part only")]).revision(2),
     // ---------- what it is ----------
     Entry::run("ODEType[equation: ODE] -> List", "order, linear or not, and the types of the textbook that it has", Exact, solve::kinds).cite(REFEREE)
         .ask(&["(what type of|what kind of|which type of) (differential equation|ode|equation|) is {equation}", "(classify|type of|order of|order and type of|classification of|what is the order of|what order is|determine the order of|identify) [the] (differential equation|ode|equation|) {equation}", "is [the] (differential equation|ode|equation|) {equation} linear or (nonlinear|non linear|not)"])

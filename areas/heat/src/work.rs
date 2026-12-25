@@ -59,24 +59,44 @@ const LOSSES: &str = "This is what goes into it. Pots, kettles and stoves need m
 
 /// The energy between two temperatures in degrees Celsius for one kilogram.
 fn per_kilo(cx: &mut Cx, m: &Material, from: f64, to: f64) -> R<f64> {
-    if ["water", "ice"].contains(&m.name()) {
+    if m.name() == "steam" && from >= 100.0 && to >= 100.0 {
+        cx.note(FIGURES);
+        return Ok(STEAM * (to - from));
+    }
+    if ["water", "ice", "steam"].contains(&m.name()) {
         cx.note(FIGURES);
         let (low, high) = (from.min(to), from.max(to));
         let melts = m.name() == "ice" && (from == 0.0 && to > 0.0);
         if low < 0.0 && high > 0.0 || melts { cx.note("On the way the ice melts or the water freezes at 0 \u{b0}C, and that is counted") }
-        if low < 100.0 && high > 100.0 { cx.note("On the way it boils away or condenses at 100 \u{b0}C, at normal air pressure, and that is counted") }
-        return Ok(content(to, from) - if melts { 0.0 } else { content(from, to) });
+        if low < 100.0 && high > 100.0 || m.name() == "steam" { cx.note("On the way it boils away or condenses at 100 \u{b0}C, at normal air pressure, and that is counted") }
+        let here = if melts { 0.0 } else if m.name() == "steam" && from == 100.0 { content(100.0, 101.0) } else { content(from, to) };
+        return Ok(content(to, from) - here);
     }
-    let between = |t: f64| (from - t) * (to - t) < 0.0;
-    if let Some((t, _)) = m.melts.filter(|x| between(x.0)).or(m.boils.filter(|x| between(x.0))) {
-        return cx.refuse(No::Unsupported, say!("At {t} the {what} melts or boils on the way, which takes heat of its own. Ask for the parts one by one", t = quantity(places(t, 1), "degC"), what = m.name()));
-    }
+    holds(cx, m, from.min(to), from.max(to))?;
     let gas = ["air", "steam", "ammonia", "nitrogen", "oxygen", "carbon dioxide"].contains(&m.name());
     cx.note(say!("The specific heat of {what} is taken as {c}, a rounded textbook value{gas}", what = m.name(), c = quantity(Expr::from(m.heat as i64), "J/(kg*K)"), gas = if gas { " for the gas at constant pressure" } else { "" }));
     if to.max(from) > 400.0 || to.min(from) < -100.0 { cx.note("So far from room temperature the specific heat changes, and the answer is only rough") }
     Ok(m.heat * (to - from))
 }
+/// The figures of a material are good for as long as it stays what it is.
+fn holds(cx: &Cx, m: &Material, low: f64, high: f64) -> R<()> {
+    match m.end(low, high) {
+        Some((t, how)) => cx.refuse(No::Unsupported, say!("At about {t} {what} {how}, and the figures hold only up to there. Ask for the parts one by one", t = quantity(places(t, 1), "degC"), what = m.name(), how)),
+        None => Ok(()),
+    }
+}
 pub fn warm_span(cx: &mut Cx, a: &[Expr]) -> R {
+    let j = warming(cx, a)?;
+    other_units(cx, j);
+    done(energy(j, 3))
+}
+/// The same for people who buy their heat in British thermal units, of 1055.056 J.
+pub fn warm_btu(cx: &mut Cx, a: &[Expr]) -> R {
+    let j = warming(cx, a)?;
+    other_units(cx, j);
+    done(of(j / 1055.05585262, 3, "BTU"))
+}
+fn warming(cx: &mut Cx, a: &[Expr]) -> R<f64> {
     let m = with_heat(cx, &a[1])?;
     let [from, to] = a[2].args() else { return cx.refuse(No::Input, "This needs two temperatures, such as 20 to 100 \u{b0}C") };
     let (f, t) = (si(cx, from)? - 273.15, si(cx, to)? - 273.15);
@@ -84,8 +104,7 @@ pub fn warm_span(cx: &mut Cx, a: &[Expr]) -> R {
     let kg = mass(cx, &a[0], m)?;
     let j = kg * per_kilo(cx, m, f, t)?;
     if j < 0.0 { cx.note("This much heat has to be taken away") } else { cx.note(LOSSES) }
-    other_units(cx, j.abs());
-    done(energy(j.abs(), 3))
+    Ok(j.abs())
 }
 pub fn warm_step(cx: &mut Cx, a: &[Expr]) -> R {
     let m = with_heat(cx, &a[1])?;
@@ -94,8 +113,14 @@ pub fn warm_step(cx: &mut Cx, a: &[Expr]) -> R {
         return cx.refuse(No::Input, "Water does not stay liquid over more than 100 degrees at normal pressure. Say from where to where, such as from -10 C to 120 C");
     }
     let kg = mass(cx, &a[0], m)?;
+    if m.name() == "ice" {
+        if d > 40.0 { return cx.refuse(No::Input, "Ice melts at 0 \u{b0}C, and hardly any is so cold that it stays ice then. Say from where to where, such as from -10 C to 20 C") }
+        cx.note(say!("Only for ice that is colder than {t} at the beginning: at 0 \u{b0}C it melts, which takes much more heat", t = quantity(places(-d, 1), "degC")));
+    } else {
+        holds(cx, m, 20.0, 20.0 + d)?;
+    }
     let j = kg * m.heat * d;
-    cx.note(say!("Weight times specific heat times the change of temperature, with {c} for {what}, a rounded textbook value. Nothing melts or boils on the way", c = quantity(Expr::from(m.heat as i64), "J/(kg*K)"), what = m.name()));
+    cx.note(say!("Weight times specific heat times the change of temperature, with {c} for {what}, a rounded textbook value. Melting and boiling are not counted", c = quantity(Expr::from(m.heat as i64), "J/(kg*K)"), what = m.name()));
     cx.note(LOSSES);
     other_units(cx, j);
     done(energy(j, 3))
@@ -139,12 +164,63 @@ pub fn warmed_by(cx: &mut Cx, a: &[Expr]) -> R {
         return cx.refuse(No::Input, "The heat has to be more than 0");
     }
     let d = j / kg / m.heat;
-    cx.note(say!("Heat divided by weight and by the specific heat of {what}, {c}. Nothing melts or boils on the way, and no heat gets lost", what = m.name(), c = quantity(Expr::from(m.heat as i64), "J/(kg*K)")));
+    if m.name() == "ice" {
+        return cx.refuse(No::Unsupported, "Ice melts at 0 \u{b0}C and does not get warmer until all of it is water. Ask for the heat to melt it, or from which temperature to which");
+    }
+    if m.name() != "water" { holds(cx, m, 20.0, 20.0 + d)? }
+    cx.note(say!("Heat divided by weight and by the specific heat of {what}, {c}. No heat gets lost", what = m.name(), c = quantity(Expr::from(m.heat as i64), "J/(kg*K)")));
     if m.name() == "water" && d >= 100.0 {
         return cx.refuse(No::Unsupported, "This is enough heat to boil the water. Ask from which temperature to which");
     }
+    if m.name() == "water" { cx.note(say!("Only if it is colder than {t} at the beginning: at 100 \u{b0}C it boils", t = quantity(places(100.0 - d, 1), "degC"))) }
     cx.note(say!("In Fahrenheit that is a rise of {f} degrees", f = digits(d * 1.8, 3)));
     done(of(d, 3, "K"))
+}
+/// Joules in a kilogram of ice, water or steam at so many degrees Celsius.
+fn state(cx: &Cx, what: &str, t: f64) -> R<f64> {
+    match what {
+        "ice" if t <= 0.0 => Ok(ICE * t),
+        "water" if (0.0..=100.0).contains(&t) => Ok(MELT + WATER * t),
+        "steam" if t >= 100.0 => Ok(content(t, 101.0)),
+        "ice" | "water" | "steam" => cx.refuse(No::Input, "At normal pressure ice is not above 0 \u{b0}C, water between 0 and 100 \u{b0}C, and steam not below 100 \u{b0}C"),
+        _ => cx.refuse(No::Input, "This is for ice, water and steam"),
+    }
+}
+/// Ice, water and steam into each other, with the temperatures before and after where they are said.
+pub fn turned(cx: &mut Cx, a: &[Expr]) -> R {
+    let (from, into, t, to) = match a { [_, f, i] => (f, i, None, None), [_, f, t, i] => (f, i, Some(t), None), [_, f, t, i, to] => (f, i, Some(t), Some(to)), _ => return cx.refuse(No::Input, "This needs an amount, and what turns into what") };
+    let (from, into) = (stuff(cx, from)?.name(), stuff(cx, into)?.name());
+    let order = |w: &str| ["ice", "water", "steam"].iter().position(|x| *x == w).unwrap_or(0);
+    // Where nobody says how warm, it is at the point where it turns
+    let at = |w: &str, other: &str| if w == "ice" || w == "water" && order(other) == 0 { 0.0 } else { 100.0 };
+    let f = match t { Some(t) => si(cx, t)? - 273.15, None => at(from, into) };
+    let g = match to { Some(t) => si(cx, t)? - 273.15, None => at(into, from) };
+    if from == into {
+        return cx.refuse(No::Input, "This turns into the same thing. Ask for the heat from one temperature to another");
+    }
+    let per = state(cx, into, g)? - state(cx, from, f)?;
+    let j = per * mass(cx, &a[0], &ALL[usize::from(from == "ice")])?;
+    cx.note(say!("From {from} at {f} to {into} at {g}, at normal air pressure", from, f = quantity(places(f, 1), "degC"), into, g = quantity(places(g, 1), "degC")));
+    cx.note(FIGURES);
+    if j < 0.0 { cx.note("This much heat is set free") } else { cx.note(LOSSES) }
+    other_units(cx, j.abs());
+    done(energy(j.abs(), 3))
+}
+/// Where nobody says how much, for a kilogram.
+pub fn warm_one(cx: &mut Cx, a: &[Expr]) -> R {
+    cx.note("For one kilogram, because the question does not say how much. Twice as much takes twice the heat");
+    warm_span(cx, &[quantity(Expr::from(1), "kg"), a[0].clone(), a[1].clone()])
+}
+/// What a stream of water carries: a radiator, a boiler, a heat meter.
+pub fn stream(cx: &mut Cx, a: &[Expr]) -> R {
+    let [from, to] = a[1].args() else { return cx.refuse(No::Input, "This needs two temperatures, such as 70 to 50 \u{b0}C") };
+    let (q, f, t) = (si(cx, &a[0])?, si(cx, from)? - 273.15, si(cx, to)? - 273.15);
+    if f.min(t) < 0.0 || f.max(t) > 100.0 {
+        return cx.refuse(No::Unsupported, "This is for water between 0 and 100 \u{b0}C");
+    }
+    let w = q * 1000.0 * WATER * (f - t).abs();
+    cx.note("Litres in a second times 4186 J for a litre and a degree, times the difference. Hot water is a little lighter, which takes off up to 3 %");
+    done(if w >= 1e3 { of(w / 1e3, 3, "kW") } else { of(w, 3, "W") })
 }
 /// Melting, freezing, boiling away and condensing at the temperature where it happens.
 pub fn phase(cx: &mut Cx, a: &[Expr]) -> R {
@@ -177,13 +253,17 @@ pub fn mix(cx: &mut Cx, a: &[Expr]) -> R {
     for (m, _, t, _) in &p {
         if m.name() == "ice" && *t > 0.0 { return cx.refuse(No::Input, "Ice above 0 \u{b0}C is water") }
         if m.name() == "water" && !(0.0..=100.0).contains(t) { return cx.refuse(No::Input, "Water is liquid from 0 to 100 \u{b0}C at normal pressure") }
-        if m.melts.or(m.boils).is_some_and(|x| !wet(m) && *t > x.0) || m.name() == "steam" { return cx.refuse(No::Unsupported, "This works for things that do not melt, freeze or boil on the way, and for ice and water") }
+        let gas = ["steam", "air", "ammonia", "nitrogen", "oxygen", "carbon dioxide"].contains(&m.name());
+        if m.name() == "steam" || !wet(m) && !gas && m.end(t.min(20.0), t.max(20.0)).is_some() { return cx.refuse(No::Unsupported, "This works for things that do not melt, freeze or boil on the way, and for ice and water") }
     }
     let water: f64 = p.iter().filter(|x| wet(x.0)).map(|x| x.1).sum();
     let dry: f64 = p.iter().filter(|x| !wet(x.0)).map(|x| x.1 * x.0.heat).sum();
     let total: f64 = p.iter().map(|(m, kg, t, _)| if wet(m) { kg * content(*t, if m.name() == "ice" { -1.0 } else { 1.0 }) } else { kg * m.heat * t }).sum();
     // The temperature at which the whole holds that much; at 0 a part of the water may stay ice
     let t = if water == 0.0 { total / dry } else if total <= 0.0 { total / (water * ICE + dry) } else if total < water * MELT { 0.0 } else { (total - water * MELT) / (water * WATER + dry) };
+    if let Some((m, ..)) = p.iter().find(|x| !wet(x.0) && x.0.name() != "air" && x.0.end(t.min(20.0), t.max(20.0)).is_some()) {
+        return cx.refuse(No::Unsupported, say!("On the way {what} melts, freezes or boils, which is not worked out here", what = m.name()));
+    }
     if water > 0.0 && t > 100.0 {
         return cx.refuse(No::Unsupported, "The water would boil and a part of it leave as steam, which is not worked out here");
     }
@@ -230,6 +310,9 @@ fn cooling(cx: &mut Cx, a: &[Expr]) -> R<(f64, f64, f64, f64, f64, f64)> {
     let v: Vec<f64> = a.iter().map(|e| si(cx, e)).collect::<R<_>>()?;
     let [start, later, t, room, end] = v[..] else { return cx.refuse(No::Input, "This needs a start, a reading, its time, the room and the end") };
     let (x, y) = ((later - room) / (start - room), (end - room) / (start - room));
+    if (end - start) * (later - start) < 0.0 {
+        return cx.refuse(No::Input, "It moves away from this temperature, not towards it");
+    }
     if !(x > 0.0 && x < 1.0 && y > 0.0 && y < 1.0 && t > 0.0) {
         return cx.refuse(No::Input, "The temperatures have to come closer to the one of the room, and cannot reach or pass it");
     }
@@ -239,6 +322,16 @@ pub fn cooling_time(cx: &mut Cx, a: &[Expr]) -> R {
     let c = cooling(cx, a)?;
     cx.note("By Newton's law of cooling: in the same time always the same part of the difference to the room goes away. Counted from the start. A cup that is covered, blown on or moved does not follow it");
     done(clock(c.4))
+}
+/// How warm it is after a time, from the same reading.
+pub fn cooled_after(cx: &mut Cx, a: &[Expr]) -> R {
+    let (start, room, t, l, ..) = cooling(cx, &[a[0].clone(), a[1].clone(), a[2].clone(), a[3].clone(), a[1].clone()])?;
+    let s = si(cx, &a[4])?;
+    if s < 0.0 {
+        return cx.refuse(No::Input, "The time has to be 0 or more");
+    }
+    cx.note("By Newton's law of cooling: in the same time always the same part of the difference to the room goes away. Counted from the start");
+    done(degrees(room + (start - room) * (l * s / t).exp(), &a[0], 1))
 }
 pub fn cooling_plot(cx: &mut Cx, a: &[Expr]) -> R {
     let (start, room, t, l, all, _) = cooling(cx, a)?;
@@ -262,6 +355,9 @@ pub fn plot(points: Vec<Expr>, x: &str, y: &str) -> Expr {
 }
 /// Temperature against heat for a kilogram of water, with the two steps where it melts and boils.
 pub fn heating_curve(cx: &mut Cx, a: &[Expr]) -> R {
+    if !a[1].as_str().and_then(material).is_some_and(|m| ["water", "ice", "steam"].contains(&m.name())) {
+        return cx.refuse(No::Input, "This picture is only for water, ice and steam");
+    }
     let [f, t] = a[0].args() else { return cx.refuse(No::Input, "This needs two temperatures") };
     let (f, t) = (si(cx, f)? - 273.15, si(cx, t)? - 273.15);
     let (low, high) = (f.min(t), f.max(t));
@@ -290,6 +386,7 @@ pub fn conductivity(cx: &mut Cx, a: &[Expr]) -> R {
 fn with_conduction(cx: &Cx, e: &Expr) -> R<&'static Material> {
     let m = stuff(cx, e)?;
     if m.name() == "steel" { return cx.refuse(No::Input, "Steel and iron conduct very differently, from 14 W/(m K) for stainless steel to 80 for pure iron. Take the figure of your kind, such as heat loss with a conductivity of 50 W/(m K)") }
+    if m.name() == "concrete" { return cx.refuse(No::Input, "Concrete conducts very differently, from about 1 W/(m K) for a light kind to more than 2 with steel in it. Take the figure of your kind, such as heat loss with a conductivity of 1.6 W/(m K)") }
     if m.conducts == 0.0 { cx.refuse(No::Input, say!("How well {what} conducts heat is not in the table here", what = m.name())) } else { Ok(m) }
 }
 pub fn latent(cx: &mut Cx, a: &[Expr]) -> R {
@@ -329,6 +426,7 @@ pub fn longer(cx: &mut Cx, a: &[Expr]) -> R {
     if d.abs() > 500.0 {
         return cx.refuse(No::Unsupported, "The figure is one for ordinary temperatures, and does not hold over more than 500 degrees");
     }
+    if m.name() != "steel" { holds(cx, m, 20.0, 20.0 + d)? }
     let x = l * m.grows * 1e-6 * d;
     cx.note(say!("Length times {c} times the change of temperature; a rounded textbook value for {what}", c = say_part(m.grows), what = m.name()));
     if d < 0.0 { cx.note("It gets shorter by this much") }
@@ -367,16 +465,47 @@ pub fn wall_loss(cx: &mut Cx, a: &[Expr]) -> R {
     let e = watts(cx, u * s * d);
     done(e)
 }
+const FACES: &str = "Conductivity times area times difference, divided by the thickness. The temperatures are those of the two faces: with air on both sides the still air at the faces holds heat back too, so that less goes through, and through a thin pane very much less";
 /// Heat through a layer of a known material.
 pub fn layer_loss(cx: &mut Cx, a: &[Expr]) -> R {
     let (m, d, s, t) = (with_conduction(cx, &a[0])?, si(cx, &a[1])?, si(cx, &a[2])?, change(cx, &a[3])?);
     if d <= 0.0 {
         return cx.refuse(No::Input, "The layer has to have a thickness");
     }
-    cx.note(say!("Conductivity {k} times area times difference, divided by the thickness. The temperatures are those of the two faces: with air on both sides the layers of still air at the faces hold much of the heat back, so that a single window pane lets only a small part of this through", k = quantity(digits(m.conducts, 3), "W/(m*K)")));
+    cx.note(FACES);
+    cx.note(say!("With a conductivity of {k}, a rounded textbook value", k = quantity(digits(m.conducts, 3), "W/(m*K)")));
     let e = watts(cx, m.conducts * s * t / d);
     done(e)
 }
+
+/// The same with the figure of the material as it was said.
+pub fn conducted(cx: &mut Cx, a: &[Expr]) -> R {
+    let (k, d, s, t) = (si(cx, &a[0])?, si(cx, &a[1])?, si(cx, &a[2])?, change(cx, &a[3])?);
+    if d <= 0.0 {
+        return cx.refuse(No::Input, "The layer has to have a thickness");
+    }
+    cx.note(FACES);
+    let e = watts(cx, k * s * t / d);
+    done(e)
+}
+/// ISO 6946: the still air at the inner and the outer face of a wall, in m^2 K/W.
+const AIR: f64 = 0.17;
+/// Thickness over conductivity, layer by layer, and the air at both faces.
+pub fn wall_u(cx: &mut Cx, a: &[Expr]) -> R {
+    let mut r = 0.0;
+    for l in a[0].args() {
+        let [d, k] = l.args() else { return cx.refuse(No::Input, LAYERS) };
+        let k = if k.as_str().is_some() { with_conduction(cx, k)?.conducts } else { si(cx, k)? };
+        let d = si(cx, d)?;
+        if d <= 0.0 || k <= 0.0 { return cx.refuse(No::Input, LAYERS) }
+        cx.step("WallLayer", Expr::str("R = d/k"), of(d / k, 3, "m^2*K/W"));
+        r += d / k;
+    }
+    cx.note(say!("One over the resistance of all layers together, {r}, and of the still air at both faces, 0.17 m\u{b2} K/W for a wall (ISO 6946). Without the air it would be {u}", r = of(r, 3, "m^2*K/W"), u = of(1.0 / r, 3, "W/(m^2*K)")));
+    cx.note("Beams, joints, anchors and corners let more heat through");
+    done(of(1.0 / (r + AIR), 3, "W/(m^2*K)"))
+}
+const LAYERS: &str = "This needs the thickness and the conductivity of every layer, such as 10 cm brick 0.77 and 10 cm insulation 0.035";
 
 // ---------- gases ----------
 
@@ -478,6 +607,28 @@ pub fn carnot(cx: &mut Cx, a: &[Expr]) -> R {
     let (c, h) = two(cx, a)?;
     cx.note(say!("The most that any engine can turn into work between {c} and {h}: 1 minus the ratio of the absolute temperatures. Real engines stay well below it", c = quantity(places(c, 2), "K"), h = quantity(places(h, 2), "K")));
     done(quantity(places((1.0 - c / h) * 100.0, 1), "%"))
+}
+fn above(cx: &mut Cx, a: &[Expr]) -> R<(f64, f64)> {
+    let (x, y) = (si(cx, &a[0])?, si(cx, &a[1])?);
+    if x > 0.0 && y > 0.0 { Ok((x, y)) } else { cx.refuse(No::Input, "Both have to be more than 0") }
+}
+/// Work out of heat, in percent.
+pub fn engine_share(cx: &mut Cx, a: &[Expr]) -> R {
+    let (heat, work) = above(cx, a)?;
+    if work >= heat {
+        return cx.refuse(No::Undefined, "No engine gives as much work as it takes in heat, or more: energy does not come from nothing, and a part of the heat always has to go off cold");
+    }
+    cx.note(say!("Work divided by heat. The other {q} leave as waste heat", q = quantity(places((1.0 - work / heat) * 100.0, 1), "%")));
+    done(quantity(places(work / heat * 100.0, 1), "%"))
+}
+/// Heat delivered for each unit of electricity.
+pub fn measured_cop(cx: &mut Cx, a: &[Expr]) -> R {
+    let (used, heat) = above(cx, a)?;
+    if heat < used {
+        return cx.refuse(No::Undefined, "A heat pump gives off at least what it uses, because its electricity turns into heat as well. The two figures may be the other way round");
+    }
+    cx.note(say!("Heat delivered divided by the electricity used. The other {q} come from outside", q = of((heat - used) / 1e3, 3, "kW")));
+    done(digits(heat / used, 3))
 }
 pub fn heat_pump(cx: &mut Cx, a: &[Expr]) -> R {
     let (c, h) = two(cx, a)?;

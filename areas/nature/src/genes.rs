@@ -133,6 +133,28 @@ pub fn blood(t: &str) -> Option<Expr> {
 pub fn is_blood(e: &Expr) -> bool {
     e.as_str().is_some_and(|t| blood(t).is_some_and(|b| b == *e))
 }
+/// `rh negative`, `rh+`, `positive`.
+pub fn rh(t: &str) -> Option<Expr> {
+    let t = fold(t.trim().trim_end_matches(','));
+    let t = t.strip_prefix("rhesus").or(t.strip_prefix("rh")).unwrap_or(&t).trim();
+    match t { "negative" | "neg" | "-" | "minus" => Some("Rh negative"), "positive" | "pos" | "+" | "plus" => Some("Rh positive"), _ => None }.map(Expr::str)
+}
+pub fn is_rh(e: &Expr) -> bool {
+    matches!(e.as_str(), Some("Rh negative" | "Rh positive"))
+}
+/// `XCXc`, `X^c Y`: large X and Y, the same letter behind every X.
+pub fn x_type(t: &str) -> Option<Expr> {
+    let c: Vec<char> = t.chars().filter(|c| !matches!(c, '^' | ' ')).collect();
+    let letter = |c: &char| c.is_ascii_alphabetic() && !matches!(c, 'x' | 'X' | 'y' | 'Y');
+    match c[..] {
+        ['X', a, 'Y'] | ['Y', 'X', a] if letter(&a) => Some(Expr::str(&format!("X{a}Y"))),
+        ['X', a, 'X', b] if letter(&a) && a.eq_ignore_ascii_case(&b) => Some(Expr::str(&format!("X{}X{}", a.min(b), a.max(b)))),
+        _ => None,
+    }
+}
+pub fn is_x(e: &Expr) -> bool {
+    e.as_str().is_some_and(|t| x_type(t).is_some_and(|x| x == *e))
+}
 /// Which of the two letters a person with this group can carry; O carries neither.
 fn letters(g: &str) -> &'static [(char, char)] {
     match g.trim_end_matches(['+', '-']) { "A" => &[('A', 'A'), ('A', 'O')], "B" => &[('B', 'B'), ('B', 'O')], "AB" => &[('A', 'B')], _ => &[('O', 'O')] }
@@ -178,6 +200,26 @@ pub fn can_be(cx: &mut Cx, a: &[Expr]) -> R {
     done(Expr::bool(yes))
 }
 
+/// Whether some other parent makes it possible. The Rh sign rules nothing out: it also depends on the parent nobody names.
+pub fn parent_can(cx: &mut Cx, a: &[Expr]) -> R {
+    let (c, p) = (a[0].as_str().unwrap_or("").trim_end_matches(['+', '-']), a[1].as_str().unwrap_or(""));
+    let yes = ["A", "B", "AB", "O"].iter().any(|q| possible(p, q).contains(&c));
+    let all: Vec<&str> = ["A", "B", "AB", "O"].into_iter().filter(|g| ["A", "B", "AB", "O"].iter().any(|q| possible(p, q).contains(g))).collect();
+    cx.note(say!("With a parent of this group children can have {all}", all = &*all.join(", ")));
+    cx.note(RARE);
+    done(Expr::bool(yes))
+}
+pub fn rh_child(cx: &mut Cx, a: &[Expr]) -> R {
+    let neg = |e: &Expr| e.as_str() == Some("Rh negative");
+    if neg(&a[0]) && neg(&a[1]) {
+        cx.note(RARE);
+        return done(Expr::list(vec![Expr::str("Rh negative")]));
+    }
+    cx.note("A parent who is Rh positive can carry a hidden negative and hand it on. If that parent has two positive copies, all children are positive");
+    if neg(&a[0]) { cx.note("In a pregnancy an Rh negative mother with an Rh positive child is usually offered an injection that prevents trouble for later children. Tell the doctor or the midwife about both blood groups") }
+    done(Expr::list(vec![Expr::str("Rh positive"), Expr::str("Rh negative")]))
+}
+
 // ---------- on the X chromosome, and in a whole population ----------
 
 pub fn on_x(cx: &mut Cx, a: &[Expr]) -> R {
@@ -187,6 +229,27 @@ pub fn on_x(cx: &mut Cx, a: &[Expr]) -> R {
     cx.note("For a trait that lies on the X chromosome and is hidden by a healthy copy, as red-green colour blindness and haemophilia mostly are. Sons get their only X from the mother, daughters one from each parent");
     cx.note("These are school rules for each child and no advice; a family with a question should ask a genetic counsellor");
     done(Expr::list(vec![rule("sons affected", half(mother)), rule("daughters affected", half(mother * father)), rule("daughters who carry it unseen", half(if father == 1 { 2 - mother } else { mother }))]))
+}
+pub fn x_cross(cx: &mut Cx, a: &[Expr]) -> R {
+    let (x, y) = (a[0].as_str().unwrap_or(""), a[1].as_str().unwrap_or(""));
+    let (m, f) = match (x.ends_with('Y'), y.ends_with('Y')) { (false, true) => (x, y), (true, false) => (y, x), _ => return cx.refuse(No::Input, "This needs one mother with two X and one father with X and Y") };
+    let small = |t: &str| t.chars().filter(char::is_ascii_lowercase).count();
+    if !m[1..2].eq_ignore_ascii_case(&f[1..2]) {
+        return cx.refuse(No::Input, "Both parents need the same letter for the trait, such as XCXc and XcY");
+    }
+    let state = |n: usize, all: usize| Expr::str(if n == 0 { "healthy" } else if n == all { "affected" } else { "carrier" });
+    on_x(cx, &[state(small(m), 2), state(small(f), 1)])
+}
+pub fn two_carriers(cx: &mut Cx, _: &[Expr]) -> R {
+    cx.note("For a disease that shows only when both copies of a gene carry it. The chances are the same for every child, whatever the ones before had");
+    cx.note("These are school rules and no advice; a family with a question should ask a genetic counsellor");
+    done(Expr::list(vec![rule("affected", Expr::frac(1, 4)), rule("carrier, healthy", Expr::frac(1, 2)), rule("neither", Expr::frac(1, 4))]))
+}
+pub fn pairs(cx: &mut Cx, a: &[Expr]) -> R {
+    let Some(p) = a[0].as_rat().filter(|p| *p > Rat::zero() && *p < Rat::one()) else { return cx.refuse(No::Input, "How common a letter is lies between 0 and 1, such as 0.6 or 60 %") };
+    let q = &Rat::one() - &p;
+    cx.note("For a large population without selection: p^2 + 2 p q + q^2 = 1, where p is how common this letter is among all copies of the gene");
+    done(Expr::list(vec![rule("both this letter, p^2", Expr::rat(&p * &p)), rule("one of each, 2 p q", Expr::rat(&(&p * &q) * &Rat::from(2))), rule("both the other, q^2", Expr::rat(&q * &q))]))
 }
 pub fn hardy(cx: &mut Cx, a: &[Expr]) -> R {
     let Some(q2) = a[0].as_rat().filter(|q| *q > Rat::zero() && *q < Rat::one()) else { return cx.refuse(No::Input, "The part of the population has to lie between 0 and 1, such as 1 in 2500 or 4 %") };

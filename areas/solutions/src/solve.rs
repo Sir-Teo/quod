@@ -17,19 +17,45 @@ pub fn dilution(cx: &mut Cx, a: &[Expr]) -> R {
     let (c1, c2, v2) = (size(cx, &a[0], "mol/L")?.to_f64(), size(cx, &a[1], "mol/L")?.to_f64(), size(cx, &a[2], "L")?.to_f64());
     thin(cx, c1, c2, v2)
 }
+/// Without a volume: so many parts of water for one part of the stock.
+pub fn dilution_parts(cx: &mut Cx, a: &[Expr]) -> R {
+    let (c1, c2) = (size(cx, &a[0], "mol/L")?.to_f64(), size(cx, &a[1], "mol/L")?.to_f64());
+    if c2 >= c1 {
+        return cx.refuse(No::Input, STRONGER);
+    }
+    cx.note("Measured by volume, for as much as you like. What is dissolved stays the same: c1 V1 = c2 V2");
+    cx.note(ADDS);
+    if c1 >= 5.0 { cx.note(POUR); }
+    done(list(vec![rule("parts of the stock", Expr::from(1)), rule("parts of water", Expr::rat(figures(c1 / c2 - 1.0, 4)))]))
+}
+/// How much water goes to an amount that is there already.
+pub fn dilute_part(cx: &mut Cx, a: &[Expr]) -> R {
+    let (v, c1, c2) = (size(cx, &a[0], "L")?.to_f64(), size(cx, &a[1], "mol/L")?.to_f64(), size(cx, &a[2], "mol/L")?.to_f64());
+    if c2 >= c1 {
+        return cx.refuse(No::Input, STRONGER);
+    }
+    let all = v * c1 / c2;
+    let of = |l: f64| if all < 10.0 { quant(1000.0 * l, "mL") } else { quant(l, "L") };
+    cx.note("What is dissolved stays the same: c1 V1 = c2 V2");
+    cx.note(ADDS);
+    if c1 >= 5.0 { cx.note(POUR); }
+    done(list(vec![rule("water to add", of(all - v)), rule("amount then", of(all))]))
+}
+const STRONGER: &str = "Water makes a solution weaker, never stronger: the second strength has to be the smaller one";
+const POUR: &str = "With strong acids pour the acid slowly into the water, never the water into the acid: it gets hot";
 pub fn dilute_percent(cx: &mut Cx, a: &[Expr]) -> R {
     let v = size(cx, &a[2], "L")?.to_f64();
     thin(cx, share(&a[0]), share(&a[1]), v)
 }
 fn thin(cx: &mut Cx, c1: f64, c2: f64, v2: f64) -> R {
     if c2 >= c1 {
-        return cx.refuse(No::Input, "Water makes a solution weaker, never stronger: the second strength has to be the smaller one");
+        return cx.refuse(No::Input, STRONGER);
     }
     let v1 = c2 * v2 / c1;
     cx.step("DiluteStep", Expr::str("c1 V1 = c2 V2"), litres(v1));
     cx.note("What is dissolved stays the same: c1 V1 = c2 V2");
     cx.note(ADDS);
-    if c1 >= 5.0 { cx.note("With strong acids pour the acid slowly into the water, never the water into the acid: it gets hot"); }
+    if c1 >= 5.0 { cx.note(POUR); }
     done(list(vec![rule("take", litres(v1)), rule("fill up with water to", litres(v2)), rule("water, about", litres(v2 - v1))]))
 }
 /// The strength after water was added.
@@ -70,6 +96,17 @@ pub fn mass_percent(cx: &mut Cx, a: &[Expr]) -> R {
     let l = size(cx, v, "L")?.to_f64();
     cx.note("Read as grams in 100 mL of the finished solution, as on medicines and in school labs. By weight it is almost the same for thin solutions");
     done(grams(l * 1000.0 * p, ""))
+}
+/// The same per cent as mol/L.
+pub fn molar_percent(cx: &mut Cx, a: &[Expr]) -> R {
+    let (p, f) = (share(&a[0]), formula(cx, &a[1])?);
+    if p > 0.1 && ["HCl", "HNO3", "H2SO4", "NH3", "CH3COOH", "HF", "HBr", "H3PO4", "H2O2"].contains(&f.text.as_str()) {
+        return cx.refuse(No::Input, "Bottles of this say per cent by weight, and a litre does not weigh 1 kg. Give the density as well: molarity of 37% hydrochloric acid with density 1.19 g/ml");
+    }
+    let m = molar(cx, &f)?;
+    cx.note(say!("Read as {g} g in a litre of the finished solution, and one mole of {f} weighs {m} g", g = plain(&figures(1000.0 * p, 4)), f = f.text.clone(), m = plain(&figures(m, 5))));
+    if p > 0.1 { cx.note("If the per cent count the weight, the density is needed as well"); }
+    done(molarity_expr(1000.0 * p / m))
 }
 pub fn molarity(cx: &mut Cx, a: &[Expr]) -> R {
     let (q, f) = (a[0].args()[0].clone(), formula(cx, &a[0].args()[1])?);
@@ -142,6 +179,20 @@ pub fn grams_per_litre(cx: &mut Cx, a: &[Expr]) -> R {
     }
     let g = size(cx, &a[0], "g/L")?.to_f64();
     done(molarity_expr(g / m))
+}
+/// How much of a salt dissolves in pure water, from its solubility product: (a s)^a (b s)^b = Ksp.
+pub fn from_ksp(cx: &mut Cx, a: &[Expr]) -> R {
+    let f = formula(cx, &a[0])?;
+    let k = f64_of(&a[1]).unwrap_or(0.0);
+    let Some(i) = ions(&f) else { return cx.refuse(No::Input, say!("{f} is no salt of two ions that are known here", f = f.text)) };
+    if !(k > 0.0 && k < 1.0) {
+        return cx.refuse(No::Input, "A solubility product of a salt that hardly dissolves is a small number above 0, such as 1.8e-10");
+    }
+    let (p, m) = (i.count as f64, i.minuses as f64);
+    let s = (k / (p.powf(p) * m.powf(m))).powf(1.0 / (p + m));
+    let w = molar(cx, &f)?;
+    cx.note(say!("In pure water {f} gives {p} positive and {m} negative ions, so that Ksp = ({p} s)^{p} ({m} s)^{m}. Ions that react further with water, and other salts in it, change the true figure", f = f.text, p = i.count, m = i.minuses));
+    done(list(vec![rule("dissolves", quant(s, "mol/L")), rule("by weight", quant(s * w, "g/L"))]))
 }
 /// Milligrams in a litre, or in a kilogram.
 pub fn ppm(cx: &mut Cx, a: &[Expr]) -> R {
