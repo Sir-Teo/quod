@@ -13,6 +13,10 @@ pub enum Reading {
     Unread(String, bool),
     /// It can be read in two ways: the two sentences
     Two(String, String),
+    /// `there are infinitely many primes`, or that there are not
+    Primes(bool),
+    /// Nobody has settled it so far
+    Open(&'static str),
 }
 /// Why a piece could not be read
 #[derive(Debug)]
@@ -23,8 +27,20 @@ type Got<T> = Result<T, Stop>;
 pub fn read(text: &str) -> Option<Reading> {
     let mut t = tidy(text);
     let mut asked = false;
+    if t.contains('|') { t = bars(&t); }
     for w in ["prove that ", "prove: ", "prove ", "show that ", "show: ", "is it true that ", "is it right that ", "is it correct that ", "true or false: ", "true or false, ", "can you prove that ", "does it hold that ", "proof that ", "verify that "] {
         if let Some(r) = strip(&t, w) { t = r; asked = true; break }
+    }
+    if let Some(r) = famous(&t.to_ascii_lowercase()) { return Some(r) }
+    // The opposite of a sentence, once or twice
+    let mut not = false;
+    loop {
+        if let Some(r) = ["it is not true that ", "it isn't true that ", "it is false that ", "it is wrong that ", "it is not the case that ", "it is not so that ", "not true: ", "false: "].iter().find_map(|w| strip(&t, w)) { t = r; }
+        else if let Some(r) = strip(&t, "not every ") { t = format!("every {r}"); }
+        else if let Some(r) = strip(&t, "not all ") { t = format!("all {r}"); }
+        else if let Some(r) = strip_end(&t, &[" is not true", " is false", " is wrong"]).filter(|r| relation(r).is_some() || r.contains(" is ")) { t = r; }
+        else { break }
+        (asked, not) = (true, !not);
     }
     if let Some(r) = strip(&t, "is ").filter(|r| relation(r).is_some() || r.contains(" for all ") || r.contains(" for every ")) { t = r; asked = true; }
     if let Some(r) = strip_end(&t, &[" is true", " true"]) { t = r; }
@@ -33,18 +49,40 @@ pub fn read(text: &str) -> Option<Reading> {
     if let Some(w) = t.split(|c: char| !c.is_alphanumeric()).find(|w| w.len() > 1 && w.chars().all(|c| c.is_ascii_uppercase())) { return asked.then(|| Reading::Unread(w.into(), true)) }
     // Every letter stands for a real number here
     if t.to_ascii_lowercase().split(' ').any(|w| w == "complex") { return Some(Reading::Unread("complex".into(), asked || t.contains(" for ") || t.starts_with("for "))) }
-    let mut r = Reader { letters: vec![], given: vec![], asked, fresh: vec!["n", "m", "k", "j"], any: vec![], same: None };
+    let mut r = Reader { letters: vec![], given: vec![], asked, fresh: vec!["n", "m", "k", "j"], any: vec![], same: None, there: false, stronger: None, unless: false };
     match r.sentence(&t) {
         Ok(claim) => {
             if let Some((a, b)) = two_ways(&t) { return Some(Reading::Two(a, b)) }
             let given = std::mem::take(&mut r.given);
-            match r.finish(claim, given) { Ok(s) => Some(Reading::Claim(s, r.asked)), Err(Stop::Word(w)) if r.asked => Some(Reading::Unread(w, true)), Err(_) => None }
+            match r.finish(claim, given) {
+                Ok(mut s) => {
+                    // `unless` and `or` may say more than they have to. That matters only where the two readings differ
+                    if let Some(claim) = r.stronger.take() {
+                        let more = Statement { claim, given: s.given[..s.given.len() - usize::from(r.unless)].to_vec(), ..s.clone() };
+                        if crate::refute::search(&s).found.is_none() && crate::refute::search(&more).found.is_some() { return Some(Reading::Two(s.say(false), more.say(false))) }
+                    }
+                    if not { s = s.opposite(); }
+                    Some(Reading::Claim(s, r.asked))
+                }
+                Err(Stop::Word(w)) if r.asked => Some(Reading::Unread(w, true)), Err(_) => None }
         }
         Err(Stop::Word(w)) if r.asked || known_function(&w) => Some(Reading::Unread(w, r.asked)),
         _ => None,
     }
 }
-fn known_function(w: &str) -> bool { ["sin", "cos", "tan", "log", "exp", "abs"].contains(&w) }
+/// Sentences about all primes, which have a proof of their own or none so far
+fn famous(t: &str) -> Option<Reading> {
+    let t = t.trim_start_matches("that ").replace("prime numbers", "primes").replace("prime number", "prime").replace("infinitely many", "infinite").replace("an infinite number of", "infinite");
+    Some(match t.as_str() {
+        "there are infinite primes" | "there are infinite many primes" | "there is no largest prime" | "there is no greatest prime" | "there is no biggest prime" | "there is no last prime" | "the number of primes is infinite" | "the primes are infinite" | "primes are infinite" | "the primes never end" | "there are not only finitely many primes" | "there is always a larger prime" => Reading::Primes(true),
+        "there are finitely many primes" | "there are only finitely many primes" | "there is a largest prime" | "there is a greatest prime" | "there is a biggest prime" | "the number of primes is finite" | "there are not infinite primes" => Reading::Primes(false),
+        "there are infinite twin primes" | "there are infinite prime twins" | "there are infinite pairs of twin primes" | "there are only finitely many twin primes" => Reading::Open("Whether there are infinitely many pairs of primes such as 11 and 13 is an old question. Many believe so, and nobody has a proof so far."),
+        "there is an odd perfect number" | "there is no odd perfect number" | "every perfect number is even" | "all perfect numbers are even" => Reading::Open("Nobody has found an odd perfect number, and nobody has proved so far that there is none."),
+        "the riemann hypothesis" | "the riemann hypothesis is" => Reading::Open("Nobody has proved or refuted the hypothesis of Riemann so far."),
+        _ => return None,
+    })
+}
+fn known_function(w: &str) -> bool { ["sin", "cos", "tan", "log", "exp"].contains(&w) }
 
 fn tidy(t: &str) -> String {
     let mut end = t.trim().trim_end_matches(['?', '.', ' ']);
@@ -59,6 +97,18 @@ fn tidy(t: &str) -> String {
     if t.trim_end().ends_with("...") { s += "..."; }
     s.split_whitespace().collect::<Vec<_>>().join(" ")
 }
+/// |x| |y| with words for the bars. A bar closes if something stands before it, unless there is a space before it and none behind
+fn bars(t: &str) -> String {
+    let c: Vec<char> = t.chars().collect();
+    let (mut out, mut open, mut closed) = (String::new(), 0, false);
+    for (k, x) in c.iter().enumerate() {
+        if *x != '|' { out.push(*x); if *x != ' ' { closed = false; } continue }
+        let before = c[..k].iter().rev().find(|x| **x != ' ');
+        let apart = k > 0 && c[k - 1] == ' ' && c.get(k + 1).is_some_and(|x| *x != ' ');
+        if open > 0 && !apart && (closed || before.is_some_and(|x| x.is_alphanumeric() || *x == ')')) { out.push(')'); open -= 1; closed = true; } else { out += if closed || before.is_some_and(|x| x.is_ascii_digit() || *x == ')') { "*abs(" } else { "abs(" }; open += 1; closed = false; }
+    }
+    if open == 0 { out } else { t.into() }
+}
 fn strip(t: &str, w: &str) -> Option<String> { (t.is_char_boundary(w.len()) && t.len() > w.len() && t[..w.len()].eq_ignore_ascii_case(w)).then(|| t[w.len()..].trim().to_string()) }
 fn strip_end(t: &str, ws: &[&str]) -> Option<String> { ws.iter().find_map(|w| t.strip_suffix(w)).map(|t| t.trim().to_string()) }
 /// Pieces of t between the word, outside of brackets
@@ -72,6 +122,43 @@ fn split<'a>(t: &'a str, w: &str) -> Vec<&'a str> {
     out.push(t[from..].trim());
     out
 }
+/// Properties that a noun can bring with it: `odd primes`
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Prop { Than(Rel, i64), Rest(i64, i64), Prime }
+impl Prop {
+    fn of(self, x: &Expr) -> Claim { match self { Prop::Than(r, n) => Claim::Rel(r, x.clone(), n.into()), Prop::Rest(by, rest) => Claim::Rest { of: x.clone(), by, rest, never: false }, Prop::Prime => Claim::Prime(x.clone()) } }
+}
+/// `whole numbers`, `positive odd number`, `primes`, `multiples of 6`: what kind of number, and what is said of it. Err is the word that is not known
+fn noun(t: &str) -> Result<(Option<Sort>, Vec<Prop>), String> {
+    let (mut sort, mut with) = (None, vec![]);
+    let mut words = t.split(' ').filter(|w| !w.is_empty());
+    while let Some(w) = words.next() {
+        match w.to_ascii_lowercase().as_str() {
+            "number" | "numbers" => {}
+            "whole" | "integer" | "integers" => sort = Some(Sort::Whole),
+            "natural" => sort = Some(Sort::Natural),
+            "real" => sort = Some(Sort::Real),
+            "positive" => with.push(Prop::Than(Rel::Gt, 0)),
+            "negative" => with.push(Prop::Than(Rel::Lt, 0)),
+            "nonzero" | "non-zero" => with.push(Prop::Than(Rel::Ne, 0)),
+            "even" => with.push(Prop::Rest(2, 0)),
+            "odd" => with.push(Prop::Rest(2, 1)),
+            // `prime other than 2`, `whole number above 5`
+            "other" | "different" | "greater" | "larger" | "bigger" | "less" | "smaller" | "above" | "below" | "except" => {
+                let rel = match w { "other" | "different" | "except" => Rel::Ne, "less" | "smaller" | "below" => Rel::Lt, _ => Rel::Gt };
+                let n = if ["above", "below", "except"].contains(&w) { words.next() } else { words.next().filter(|t| ["than", "from"].contains(t)).and_then(|_| words.next()) };
+                with.push(Prop::Than(rel, n.and_then(|n| n.parse().ok()).ok_or(w)?));
+            }
+            "prime" | "primes" => with.push(Prop::Prime),
+            "multiple" | "multiples" => { let m = words.next().filter(|w| *w == "of").and_then(|_| words.next()).and_then(|m| m.parse().ok()).filter(|m| (1..1000).contains(m)).ok_or(w)?; with.push(Prop::Rest(m, 0)) }
+            _ => return Err(w.into()),
+        }
+    }
+    if with.contains(&Prop::Prime) { sort = Some(Sort::Natural) } else if sort.is_none() && with.iter().any(|p| matches!(p, Prop::Rest(..))) { sort = Some(Sort::Whole) }
+    if sort == Some(Sort::Whole) && with.contains(&Prop::Than(Rel::Gt, 0)) { sort = Some(Sort::Natural) }
+    Ok((sort, with))
+}
+fn article(t: &str) -> &str { ["a ", "an ", "the ", "some ", "at least one "].iter().find_map(|w| t.strip_prefix(w)).unwrap_or(t).trim() }
 const SIGNS: [(&str, Rel); 11] = [("<=", Rel::Le), (">=", Rel::Ge), ("!=", Rel::Ne), ("=/=", Rel::Ne), ("==", Rel::Eq), ("≤", Rel::Le), ("≥", Rel::Ge), ("≠", Rel::Ne), ("=", Rel::Eq), ("<", Rel::Lt), (">", Rel::Gt)];
 /// The first sign of order or equality outside of brackets
 fn relation(t: &str) -> Option<(usize, &'static str, Rel)> {
@@ -134,6 +221,11 @@ struct Reader {
     any: Vec<Arc<str>>,
     /// The subject that several properties share, as in `every whole number is even or odd`: it stands for one number and not for two
     same: Option<(String, Option<Expr>)>,
+    /// The sentence says that there are such letters
+    there: bool,
+    /// What `unless` and `either ... or` say if they mean more than they have to, and whether the last condition comes from `unless`
+    stronger: Option<Claim>,
+    unless: bool,
 }
 impl Reader {
     fn letter(&mut self, n: &str, sort: Sort) { if let Some(l) = self.letters.iter_mut().find(|l| *l.name == *n) { l.sort = sort } else { self.letters.push(Letter { name: n.into(), sort }) } }
@@ -144,7 +236,13 @@ impl Reader {
             self.asked = true;
             // Up to a comma or colon outside of the list of letters
             let rest = &t[w.len()..];
-            let end = rest.char_indices().filter(|c| c.1 == ',' || c.1 == ':').map(|c| c.0).filter(|k| groups(&rest[..*k]).is_some()).last().ok_or(Stop::No)?;
+            let Some(end) = rest.char_indices().filter(|c| c.1 == ',' || c.1 == ':').map(|c| c.0).filter(|k| groups(&rest[..*k]).is_some()).last() else {
+                // `for all whole numbers n at least one of ...`: up to the first word that is no letter any more
+                let end = rest.match_indices(' ').map(|m| m.0).find(|k| rest[..*k].split(' ').count() > 1 && groups(&rest[..*k]).is_some_and(|v| v.iter().all(|g| g.more.is_empty())) && !["and ", ", ", "with ", "where ", "such ", "above ", "<", ">", "=", "!", "≤", "≥", "≠", "+", "-", "*", "/", "^"].iter().any(|w| rest[k + 1..].starts_with(w)));
+                let end = end.ok_or(Stop::No)?;
+                self.whose(&rest[..end])?;
+                return self.sentence(rest[end..].trim());
+            };
             self.whose(&rest[..end])?;
             return self.sentence(rest[end + 1..].trim());
         }
@@ -155,8 +253,16 @@ impl Reader {
             self.given.extend(given);
             return self.sentence(t[k + 6..].trim());
         }
-        for w in [" for all ", " for every ", " for any ", " for each ", " implies ", " whenever ", " if ", " for "] {
+        for w in ["there is ", "there are ", "there exists ", "there exist "] { if low.starts_with(w) { return self.there_is(&t[w.len()..]) } }
+        if let Some((q, p)) = strip(t, "unless ").and_then(|r| r.split_once(", ").map(|(q, p)| (q.to_string(), p.to_string()))) { return self.unless(&p, &q) }
+        for w in [" for all ", " for every ", " for any ", " for each ", " unless ", " if and only if ", " iff ", " exactly when ", " implies ", " whenever ", " if ", " for "] {
             let Some(k) = low.rfind(w) else { continue };
+            if w == " unless " { return self.unless(&t[..k], &t[k + w.len()..]) }
+            if [" if and only if ", " iff ", " exactly when "].contains(&w) {
+                self.asked = true;
+                let (p, q) = (self.claim(&t[..k])?, self.claim(&t[k + w.len()..])?);
+                return Ok(Claim::Iff(Box::new(p), Box::new(q)));
+            }
             let rest = &t[k + w.len()..];
             if w == " implies " {
                 self.asked = true;
@@ -166,7 +272,7 @@ impl Reader {
             }
             if w == " if " || w == " whenever " { self.asked = true; let g = self.conditions(rest)?; self.given.extend(g); } else if w == " for " {
                 // `for positive a and b`, `for whole n`
-                if groups(rest).is_some_and(|v| v[0].0.is_some() || v[0].1.is_some()) {
+                if groups(rest).is_some_and(|v| v[0].sort.is_some() || !v[0].with.is_empty()) {
                     self.asked = true;
                     self.whose(rest)?;
                     return self.sentence(t[..k].trim().trim_end_matches(','));
@@ -180,19 +286,59 @@ impl Reader {
         }
         self.claim(t)
     }
-    fn whose(&mut self, t: &str) -> Got<()> {
-        for (sort, with_0, names, more) in groups(t).ok_or(Stop::No)? {
-            for n in &names {
-                // Without a kind it is decided by what is said about it
-                if let Some(sort) = sort { self.letter(n, sort); }
-                if let Some(r) = with_0 { self.given.push(Claim::Rel(r, Expr::sym(n), Expr::from(0))); }
+    /// P unless Q: P, if Q does not hold. Whether it also says that P fails where Q holds, nobody can tell from the words
+    fn unless(&mut self, p: &str, q: &str) -> Got<Claim> {
+        self.asked = true;
+        let q = self.claim(q)?;
+        let p = self.claim(p.trim_end_matches(','))?;
+        self.stronger = Some(Claim::Iff(Box::new(p.clone()), Box::new(q.negated())));
+        self.unless = true;
+        self.given.push(q.negated());
+        Ok(p)
+    }
+    /// `a whole number n with n^2 = 49`, `no real x with x^2 = -1`, `an even prime number`
+    fn there_is(&mut self, t: &str) -> Got<Claim> {
+        self.asked = true;
+        let (none, t) = match strip(t, "no ") { Some(r) => (true, r), None => (false, article(t).to_string()) };
+        let (who, what) = [" with ", " such that ", " so that ", " for which ", " where "].iter().find_map(|w| t.split_once(w)).unwrap_or((&t, ""));
+        let mut says = vec![];
+        match groups(who).filter(|v| v.iter().all(|g| g.more.is_empty())) {
+            Some(_) => { self.whose(who)?; says.append(&mut self.given); }
+            None => {
+                let (sort, with) = noun(who).map_err(Stop::Word)?;
+                // `a whole number with n^2 = 49`: the letter is the one that is spoken of
+                let c = if what.is_empty() { vec![] } else { let given = std::mem::take(&mut self.given); let c = self.conditions(what)?; self.given = given; c };
+                let mut v: Vec<Arc<str>> = vec![];
+                for x in c.iter().flat_map(Claim::formulas).flat_map(symbols) { if !v.contains(&x) { v.push(x); } }
+                let x = match &v[..] { [] => self.new_letter(Sort::Real)?, [x] => Expr::sym(x), _ => return Err(Stop::No) };
+                self.letter(&x.to_string(), sort.unwrap_or(Sort::Real));
+                says.extend(with.iter().map(|p| p.of(&x)));
             }
-            if !more.is_empty() { let g = self.conditions(&more)?; self.given.extend(g); }
+        }
+        if !what.is_empty() { says.extend(self.conditions(what)?); }
+        if says.is_empty() { return Err(Stop::No) }
+        self.there = !none;
+        if none { let last = says.pop().ok_or(Stop::No)?; self.given.append(&mut says); return Ok(last.negated()) }
+        Ok(if says.len() == 1 { says.remove(0) } else { Claim::And(says) })
+    }
+    fn whose(&mut self, t: &str) -> Got<()> {
+        for g in groups(t).ok_or(Stop::No)? {
+            for n in &g.names {
+                // Without a kind it is decided by what is said about it
+                if let Some(sort) = g.sort { self.letter(n, sort); }
+                self.given.extend(g.with.iter().map(|p| p.of(&Expr::sym(n))));
+            }
+            if !g.more.is_empty() { let more = self.conditions(&g.more)?; self.given.extend(more); }
         }
         Ok(())
     }
     fn conditions(&mut self, t: &str) -> Got<Vec<Claim>> {
         let list = t.replace(", and ", " and ").replace(", or ", " or ");
+        if let Some((c, more)) = self.some_of(&list)? {
+            let mut out = vec![c];
+            if let Some(more) = more { out.extend(self.conditions(&more)?); }
+            return Ok(out);
+        }
         if split(&list, " or ").len() > 1 {
             // `x = 1, x = 2 or x = 3`: the comma may mean `and` or `or`
             return if list.contains(", ") { Err(Stop::No) } else { Ok(vec![self.claim(&list)?]) };
@@ -209,14 +355,45 @@ impl Reader {
         Ok(out)
     }
 
+    /// `at least one of a, b and c is even`, `exactly one of ...`, `neither a nor b is even`, `none of ...`, `both a^2 and b^2 are even`;
+    /// and what follows behind another `and`
+    fn some_of(&mut self, t: &str) -> Got<Option<(Claim, Option<String>)>> {
+        let Some((how, r)) = ["at least one of ", "exactly one of ", "neither ", "none of ", "both "].iter().find_map(|w| Some((*w, strip(t, w)?))) else { return Ok(None) };
+        let Some((at, w)) = [" is ", " are ", " divides ", " divide ", " leaves "].iter().filter_map(|w| Some((r.find(w)?, *w))).min() else { return Ok(None) };
+        let (who, what) = (r[..at].replace(" nor ", ",").replace(" and ", ",").replace(" or ", ","), &r[at + w.len()..]);
+        let who: Vec<&str> = who.split(',').map(str::trim).filter(|p| !p.is_empty()).collect();
+        // The words speak of each of them, and `both are not even` of nobody knows whom
+        if who.len() < 2 || what.starts_with("not ") { return Err(Stop::No) }
+        let (what, more) = match what.split_once(" and ").filter(|(_, m)| verb(m).is_some() || relation(m).is_some()) { Some((a, b)) => (a, Some(b.to_string())), None => (what, None) };
+        let w = match w { " are " => " is ", " divide " => " divides ", w => w };
+        self.asked = true;
+        let v: Vec<Claim> = who.iter().map(|p| self.claim(&format!("{p}{w}{what}"))).collect::<Got<_>>()?;
+        Ok(Some((match how { "at least one of " => Claim::Or(v), "exactly one of " => Claim::One(v), "both " => Claim::And(v), _ => Claim::And(v.iter().map(Claim::negated).collect()) }, more)))
+    }
+
     // ---------- one claim ----------
     fn claim(&mut self, t: &str) -> Got<Claim> {
         let t = t.trim();
+        if let Some((c, more)) = self.some_of(&t.replace(", and ", " and "))? {
+            let Some(more) = more else { return Ok(c) };
+            return Ok(Claim::And(vec![c, self.claim(&more)?]));
+        }
+        if let Some((a, b)) = ["one of "].iter().find_map(|w| strip(t, w)).filter(|r| r.contains(" is ")).map(|r| (format!("at least one of {r}"), format!("exactly one of {r}"))) {
+            let (c, more) = (self.claim(&a)?, self.claim(&b)?);
+            self.stronger = Some(more);
+            return Ok(c);
+        }
+        if let Some(r) = t.split_once("either ").filter(|p| p.0.is_empty() || p.0.ends_with(" is ")).map(|(a, b)| format!("{a}{b}")) {
+            let c = self.claim(&r)?;
+            if let Claim::Or(v) = &c { self.stronger = Some(Claim::One(v.clone())); }
+            return Ok(c);
+        }
+        if let Some((a, b)) = t.split_once(" are not both ").or_else(|| t.split_once(" are not all ")) { return Ok(self.claim(&format!("{a} are {b}"))?.negated()) }
         // `(x > 0 or y > 0)`
-        if let Some(inside) = t.strip_prefix('(').and_then(|t| t.strip_suffix(')')).filter(|i| split(i, " or ").len() + split(i, " and ").len() > 2) { return self.claim(inside) }
+        if let Some(inside) = t.strip_prefix('(').and_then(|t| t.strip_suffix(')')).filter(|i| split(i, " or ").len() + split(i, " and ").len() > 2 && !i.contains(") (")) { return self.claim(inside) }
         for (w, or) in [(" or ", true), (" and ", false)] {
             let v = pieces(t, w);
-            if v.len() < 2 || !or && t.to_ascii_lowercase().starts_with("the ") { continue }
+            if v.len() < 2 || !or && ["the ", "sum of ", "product of ", "difference of ", "half ", "twice "].iter().any(|w| t.to_ascii_lowercase().starts_with(w)) { continue }
             // `n is not divisible by 2 or 3`: by neither of them
             let neither = or && not(&v[0]) && split(t, w)[1..].iter().all(|p| verb(p).is_none());
             let first = subject_of(&v[0]);
@@ -225,13 +402,17 @@ impl Reader {
             self.same = None;
             return Ok(if or && !neither { Claim::Or(v) } else { Claim::And(v) });
         }
+        if let Some((a, b)) = t.split_once(" does not divide ") { return Ok(self.claim(&format!("{a} divides {b}"))?.negated()) }
         let low = t.to_ascii_lowercase();
         if let Some(k) = low.find(" divides ") {
-            let m: i64 = t[..k].trim().parse().map_err(|_| Stop::Word("divides".into()))?;
             self.asked = true;
+            let Some(m) = t[..k].trim().parse::<i64>().ok().filter(|m| (1..1000).contains(m)) else {
+                let a = self.about(t[..k].trim())?;
+                return Ok(Claim::Divides(a, self.about(t[k + 9..].trim())?));
+            };
             return self.is_a(t[k + 9..].trim(), false, &format!("divisible by {m}"));
         }
-        if let Some((s, never, what)) = [(" is never ", true), (" is not ", true), (" never ", true), (" is always ", false), (" is ", false), (" leaves ", false)].iter().find_map(|(w, n)| { let k = low.find(w)?; let r = &t[k + w.len()..]; Some((t.get(..k)?, *n, if w.contains("leaves") || *w == " never " { format!("leaves {}", strip(r, "leaves ").unwrap_or(r.into())) } else { r.to_string() })) }) {
+        if let Some((s, never, what)) = [(" is never ", true), (" is not ", true), (" never ", true), (" are not ", true), (" are never ", true), (" is always ", false), (" are always ", false), (" are ", false), (" is ", false), (" leaves ", false)].iter().find_map(|(w, n)| { let k = low.find(w)?; let r = &t[k + w.len()..]; Some((t.get(..k)?, *n, if w.contains("leaves") || *w == " never " { format!("leaves {}", strip(r, "leaves ").unwrap_or(r.into())) } else { r.to_string() })) }) {
             let c = self.is_a(s.trim(), never, what.trim())?;
             self.asked = true;
             return Ok(c);
@@ -267,12 +448,16 @@ impl Reader {
             let (r, m) = (r.trim().parse::<i64>().map_err(|_| Stop::No)?, num(m)?);
             return if (0..m).contains(&r) { rest(e, m, r) } else { Err(Stop::No) };
         }
-        if let Some(m) = what.strip_prefix("divisible by ").or(what.strip_prefix("a multiple of ")) { let m = num(m)?; return rest(e, m, 0) }
+        if let Some(m) = ["divisible by ", "a multiple of ", "multiples of "].iter().find_map(|w| what.strip_prefix(w)) {
+            if m.trim().parse::<i64>().is_ok() { return rest(e, num(m)?, 0) }
+            let c = Claim::Divides(self.formula(&typed[typed.len() - m.len()..])?, e);
+            return Ok(if never { c.negated() } else { c });
+        }
         match what {
-            "even" | "an even number" => rest(e, 2, 0),
-            "odd" | "an odd number" => rest(e, 2, 1),
-            "prime" | "a prime" | "a prime number" if !never => Ok(Claim::Prime(e)),
-            "a whole number" | "an integer" if !never => Ok(Claim::Whole(e)),
+            "even" | "an even number" | "even numbers" => rest(e, 2, 0),
+            "odd" | "an odd number" | "odd numbers" => rest(e, 2, 1),
+            "prime" | "a prime" | "a prime number" | "primes" | "prime numbers" => Ok(if never { Claim::Prime(e).negated() } else { Claim::Prime(e) }),
+            "a whole number" | "an integer" | "whole numbers" | "integers" | "whole" => Ok(if never { Claim::Whole(e).negated() } else { Claim::Whole(e) }),
             "a sum of two primes" | "the sum of two primes" | "the sum of two prime numbers" if !never => Ok(Claim::TwoPrimes(e)),
             // `the sum of the first n odd numbers is n^2`
             w if w.split(|c: char| !c.is_alphabetic()).all(|w| w.len() < 2) => Ok(Claim::Rel(if never { Rel::Ne } else { Rel::Eq }, e, self.formula(typed)?)),
@@ -296,21 +481,28 @@ impl Reader {
         let t = low.trim_start_matches("the ");
         let call = |h: &str, v: Vec<Expr>| Expr::call(h, v);
         let kind = |me: &mut Self, w: &str| -> Got<Expr> {
-            let w = w.trim().trim_start_matches("an ").trim_start_matches("a ").trim_end_matches('s').trim_end_matches(" number").trim_end_matches(" whole").trim();
-            let w = if w == "real" { return Err(Stop::Word("real".into())) } else { w };
-            let x = me.new_letter(Sort::Whole)?;
-            match w {
-                "even" => me.given.push(Claim::Rest { of: x.clone(), by: 2, rest: 0, never: false }),
-                "odd" => me.given.push(Claim::Rest { of: x.clone(), by: 2, rest: 1, never: false }),
-                "whole" | "integer" => {}
-                "number" | "" => { me.any.extend(me.letters.pop().map(|l| l.name)); }
-                w => if let Some(m) = w.strip_prefix("multiple of ").or(w.strip_prefix("multiples of ")).and_then(|m| m.parse().ok()) { me.given.push(Claim::Rest { of: x.clone(), by: m, rest: 0, never: false }) } else { return Err(Stop::Word(w.into())) },
-            }
+            let (sort, with) = noun(article(w.trim())).map_err(Stop::Word)?;
+            let x = me.new_letter(sort.unwrap_or(Sort::Whole))?;
+            if sort.is_none() { me.any.extend(me.letters.pop().map(|l| l.name)); }
+            me.given.extend(with.iter().map(|p| p.of(&x)));
             Ok(x)
         };
+        // `half of an even number`, `twice the sum of two odd numbers`, `twice n`
+        for (w, by) in [("half of ", Rat::frac(1, 2)), ("half ", Rat::frac(1, 2)), ("a third of ", Rat::frac(1, 3)), ("twice ", 2.into()), ("double ", 2.into()), ("two times ", 2.into()), ("three times ", 3.into()), ("triple ", 3.into()), ("four times ", 4.into()), ("cube of ", 0.into())] {
+            let Some(r) = t.strip_prefix(w) else { continue };
+            let x = if noun(article(r)).is_ok() && article(r) != r { kind(self, r)? } else { self.subject(&s[s.len() - r.len()..])? };
+            return Ok(if by.is_zero() { call("Power", vec![x, 3.into()]) } else { call("Times", vec![Expr::rat(by), x]) });
+        }
+        // `the square of n + 1` has no noun
+        let thing = |me: &mut Self, w: &str| if noun(article(w.trim())).is_ok() { kind(me, w) } else { me.formula(&s[w.as_ptr() as usize - low.as_ptr() as usize..][..w.len()]) };
+        for (w, op) in [(" times ", "Times"), (" plus ", "Plus"), (" minus ", "Minus")] {
+            let Some((a, b)) = t.split_once(w).filter(|(a, b)| [a, b].iter().all(|x| x.starts_with("a ") && x.len() > 2 || x.starts_with("an ") || noun(x).is_err())) else { continue };
+            let (x, y) = (thing(self, a)?, thing(self, b)?);
+            return Ok(if op == "Minus" { call("Plus", vec![x, call("Times", vec![(-1).into(), y])]) } else { call(op, vec![x, y]) });
+        }
         for (w, op) in [("sum of ", "Plus"), ("product of ", "Times"), ("difference of ", "Minus"), ("square of ", "Square")] {
             let Some(r) = t.strip_prefix(w).filter(|r| !r.starts_with("the first ")) else { continue };
-            if op == "Square" { let x = kind(self, r)?; return Ok(call("Power", vec![x, 2.into()])) }
+            if op == "Square" { let x = thing(self, r)?; return Ok(call("Power", vec![x, 2.into()])) }
             let count = |w: &str| match w { "two" => Some(2), "three" => Some(3), "four" => Some(4), "five" => Some(5), _ => None };
             let mut v = vec![];
             if let Some((n, what)) = r.split_once(' ').and_then(|(n, w)| Some((count(n)?, w))) {
@@ -322,17 +514,15 @@ impl Reader {
                 } else { for _ in 0..n { v.push(kind(self, what)?); } }
             } else {
                 let (a, b) = r.split_once(" and ").ok_or(Stop::No)?;
-                v = vec![kind(self, a)?, kind(self, b)?];
+                v = vec![thing(self, a)?, thing(self, &r[r.len() - b.len()..])?];
             }
             return Ok(if op == "Minus" { call("Plus", vec![v[0].clone(), call("Times", vec![(-1).into(), v[1].clone()])]) } else { call(op, v) });
         }
-        if let Some(r) = low.strip_prefix("every ").or(low.strip_prefix("each ")) {
+        if let Some(r) = ["every ", "each ", "all ", "any "].iter().find_map(|w| low.strip_prefix(w)) {
             self.asked = true;
-            let (r, above) = match r.split_once(" above ").or(r.split_once(" greater than ")) { Some((r, n)) => (r, Some(n.trim().parse::<i64>().map_err(|_| Stop::No)?)), None => (r, None) };
             // `every n is even`: the letter as it was typed
             if r.len() == 1 && r != "a" { return self.formula(&s[low.len() - 1..]) }
-            let x = if r == "prime number" || r == "prime" { let x = self.new_letter(Sort::Whole)?; self.given.push(Claim::Prime(x.clone())); x } else { kind(self, r)? };
-            if let Some(n) = above { self.given.push(Claim::Rel(Rel::Gt, x.clone(), n.into())); }
+            let x = kind(self, r)?;
             return Ok(x);
         }
         self.formula(s)
@@ -364,6 +554,9 @@ impl Reader {
             let w = e.msg.split(['“', '”']).nth(1).unwrap_or("").to_string();
             if w.is_empty() { Stop::No } else { Stop::Word(w) }
         })?;
+        // x^(1/2) is the same root
+        let half = Rat::frac(1, 2);
+        let e = e.rebuild(&|_| false, &mut |t| match t.args_of("Power") { Some([b, n]) if n.as_rat().is_some_and(|r| r == half) => Expr::call("Sqrt", vec![b.clone()]), _ => t });
         check(&e)?;
         Ok(e)
     }
@@ -386,7 +579,7 @@ impl Reader {
         let all = || given.iter().chain([&claim]);
         // Who says `even` speaks of whole numbers. Who says `is a whole number` asks whether it is one, and only n and its neighbours are whole then
         let (mut whole, mut asks) = (vec![], false);
-        for c in all() { c.each(&mut |c| match c { Claim::Rest { of: e, .. } | Claim::Prime(e) | Claim::TwoPrimes(e) => whole.extend(symbols(e)), Claim::Whole(_) => asks = true, _ => {} }); }
+        for c in all() { c.each(&mut |c| match c { Claim::Rest { of: e, .. } | Claim::Prime(e) | Claim::TwoPrimes(e) => whole.extend(symbols(e)), Claim::Divides(a, b) => { whole.extend(symbols(a)); whole.extend(symbols(b)) } Claim::Whole(_) => asks = true, _ => {} }); }
         let counted = |x: &str| matches!(x.as_bytes(), [b'i'..=b'n', ..]);
         let mut letters: Vec<Letter> = vec![];
         for e in all().flat_map(Claim::formulas) {
@@ -411,46 +604,46 @@ impl Reader {
             } }
             false
         }); }
-        Ok(Statement { letters, given, added: 0, claim })
+        Ok(Statement { there: self.there, letters, given, added: 0, claim })
     }
 }
-type Letters = (Option<Sort>, Option<Rel>, Vec<String>, String);
+/// Letters with their kind, what is said of each, and a condition
+struct Group { sort: Option<Sort>, with: Vec<Prop>, names: Vec<String>, more: String }
 /// `real x and natural n`: several lists of letters, each with its kind
-fn groups(t: &str) -> Option<Vec<Letters>> {
+fn groups(t: &str) -> Option<Vec<Group>> {
     let t = ["every ", "all ", "any ", "each "].iter().find_map(|w| strip(t, w)).unwrap_or(t.trim().into());
     for w in [" with ", " where ", " such that "] {
         let Some((all, more)) = t.split_once(w) else { continue };
         let mut v = groups(all)?;
-        let last = v.last_mut().filter(|l| l.3.is_empty())?;
-        last.3 = more.into();
+        let last = v.last_mut().filter(|l| l.more.is_empty())?;
+        last.more = more.into();
         return Some(v);
     }
     if let Some(one) = letters_of(&t) { return Some(vec![one]) }
     [" and ", ", "].iter().flat_map(|w| t.match_indices(w)).find_map(|(k, w)| {
         let (first, more) = (letters_of(&t[..k])?, groups(&t[k + w.len()..])?);
-        (first.0.is_some() && more[0].0.is_some()).then(|| std::iter::once(first).chain(more).collect())
+        (first.sort.is_some() && more[0].sort.is_some()).then(|| std::iter::once(first).chain(more).collect())
     })
 }
-/// `real numbers a and b`, `natural n`, `positive a`, `a, b`: the kind, what each is compared with 0, the letters, and a condition
-fn letters_of(t: &str) -> Option<Letters> {
-    let (mut sort, mut with_0) = (None, None);
-    let mut rest = t.trim().to_string();
-    for (w, r) in [("positive ", Rel::Gt), ("negative ", Rel::Lt), ("nonzero ", Rel::Ne), ("non-zero ", Rel::Ne)] { if let Some(t) = strip(&rest, w) { (with_0, rest) = (Some(r), t); break } }
-    for (w, s) in [("whole number", Some(Sort::Whole)), ("whole", Some(Sort::Whole)), ("integer", Some(Sort::Whole)), ("natural number", Some(Sort::Natural)), ("natural", Some(Sort::Natural)), ("real number", Some(Sort::Real)), ("real", Some(Sort::Real)), ("number", None)] {
-        if let Some(r) = strip(&rest, w) { sort = s; rest = r.strip_prefix("s ").unwrap_or(&r).to_string(); break }
-    }
-    if (sort, with_0) == (Some(Sort::Whole), Some(Rel::Gt)) { sort = Some(Sort::Natural); }
+/// `real numbers a and b`, `odd n`, `primes p`, `positive a`, `a, b`
+fn letters_of(t: &str) -> Option<Group> {
+    // As many words as belong to a noun
+    let t = t.trim();
+    let ends = || t.match_indices(' ').map(|m| m.0);
+    let k = ends().filter(|k| noun(&t[..*k]).is_ok()).last().map_or(0, |k| k + 1);
+    let (sort, with) = noun(&t[..k]).ok()?;
+    let rest = t[k..].trim();
     // `n above 2` and `x > 0` keep their condition
-    let (list, more) = match relation(&rest) { Some((k, _, _)) => (rest[..k].trim().to_string(), rest.clone()), None => (rest.clone(), String::new()) };
+    let (list, more) = match relation(rest) { Some((k, _, _)) => (rest[..k].trim(), rest), None => (rest, "") };
     let mut names = vec![];
     for p in list.replace(" and ", ",").split(',').map(str::trim).filter(|p| !p.is_empty()) {
         if p.chars().count() > 2 || !p.chars().next()?.is_alphabetic() { return None }
         names.push(p.to_string());
     }
-    (!names.is_empty()).then_some((sort, with_0, names, more))
+    (!names.is_empty()).then_some(Group { sort, with, names, more: more.into() })
 }
 /// Where the verb of a claim begins
-fn verb(p: &str) -> Option<usize> { [" is ", " are ", " leaves ", " never ", " divides ", " not "].iter().filter_map(|w| p.find(w)).chain(relation(p).map(|r| r.0)).min() }
+fn verb(p: &str) -> Option<usize> { [" is ", " are ", " leaves ", " never ", " divides ", " does ", " not "].iter().filter_map(|w| p.find(w)).chain(relation(p).map(|r| r.0)).min() }
 fn not(p: &str) -> bool { p.contains(" not ") || p.contains(" never ") }
 /// Pieces of t between the word, where each gets what it shares with its neighbours: `a and b > 0`, `n is even or odd`,
 /// `n is divisible by 4 and 6`, `n leaves remainder 0 or 1 when divided by 4`
@@ -499,7 +692,7 @@ fn check(e: &Expr) -> Got<()> {
     match (e.head_name(), e.args()) {
         (Some("Plus" | "Times"), a) => a.iter().try_for_each(check),
         (Some("Power"), [b, n]) => { check(b)?; if n.as_rat().is_some_and(|r| !r.is_int()) { return Err(Stop::Word(quod_expr::powers(&e.to_string()))) } check(n) }
-        (Some("Sqrt"), [a]) => check(a),
+        (Some("Sqrt" | "Abs"), [a]) => check(a),
         (Some(DOTS), [t, r, _]) => { check(t)?; r.args().iter().try_for_each(check) }
         (Some(h), _) => Err(Stop::Word(h.to_ascii_lowercase())),
         _ => Err(Stop::Word(e.to_string())),

@@ -155,7 +155,7 @@ fn law_term(l: &Law) -> Option<Term> { as_term(&l.claim()) }
 fn as_term(c: &Claim) -> Option<Term> {
     let mut letters: Vec<Letter> = vec![];
     for e in c.formulas() { for x in sentence::symbols(e) { if !letters.iter().any(|l| l.name == x) { letters.push(Letter { name: x, sort: Sort::Real }); } } }
-    let t = Statement { letters, given: vec![], added: 0, claim: c.clone() }.lower(true)?.claim;
+    let t = Statement { there: false, letters, given: vec![], added: 0, claim: c.clone() }.lower(true)?.claim;
     Some([2, 3, 4].iter().fold(t, |t, k| t.swap(&inv(&number(*k)), &number(Rat::frac(1, *k)))))
 }
 /// The laws a sentence names, and what they are said to give
@@ -266,7 +266,7 @@ fn formula(laws: &[&Law], t: &str) -> Option<Judged> {
 fn supposed(reading: String, given: Vec<Claim>, mut labels: Vec<Given>, claim: Claim) -> Option<Judged> {
     let mut letters: Vec<Letter> = vec![];
     for c in given.iter().chain([&claim]) { for e in c.formulas() { for x in sentence::symbols(e) { if !letters.iter().any(|l| l.name == x) { letters.push(Letter { name: x, sort: Sort::Real }); } } } }
-    let s = Statement { letters, given, added: 0, claim };
+    let s = Statement { there: false, letters, given, added: 0, claim };
     let found = refute::search(&s);
     if let Some(v) = found.found {
         let says = crate::sides(&s.claim, &v).map_or("it does not hold".to_string(), |(l, r)| format!("{}the left side is {} and the right side is {}", crate::broken(&s.claim, &v).map_or(String::new(), |c| format!("in {} ", c.say())), decimal(&l), decimal(&r)));

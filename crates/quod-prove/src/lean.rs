@@ -69,7 +69,7 @@ impl Reader {
                 "False" => "bool",
                 "+" | "*" | "^" => "(-> num (-> num num))",
                 "inv" => "(-> num num)",
-                "Pos" | "Real" | "Nat" | "whole" => "(-> num bool)",
+                "Pos" | "Real" | "Nat" | "whole" | "prime" => "(-> num bool)",
                 "<" | "<=" | "=" => "(-> num (-> num bool))",
                 "all" | "some" => "(-> (-> num bool) bool)",
                 n => self.kind_of(n),
@@ -111,7 +111,7 @@ impl Reader {
                     "some" => format!("(@Quod.some {C})"),
                     // The word for functions, which a file never writes alone
                     "someF" => format!("(@Quod.some ({C} → {C}))"),
-                    "whole" => "w_whole".into(),
+                    "whole" | "prime" => format!("w_{n}"),
                     n => format!("x_{n}"),
                 }
             }
@@ -223,7 +223,7 @@ impl Reader {
     /// What a word means, in letters of this file: the lemmas are proved from these meanings
     fn meaning(&mut self, a: &[&str]) -> Option<Term> {
         let mut want = |n: &str, k: &str| if self.at(n).is_none() { self.names.push((n.into(), k.into())) };
-        for (n, k) in [("pa", "bool"), ("pb", "bool"), ("pc", "bool"), ("ua", "num"), ("xa", "num"), ("xb", "num"), ("na", "num"), ("ka", "num"), ("Pa", "(-> num bool)"), ("Fa", "(-> num num)"), ("Pf", "(-> (-> num num) bool)")] { want(n, k); }
+        for (n, k) in [("pa", "bool"), ("pb", "bool"), ("pc", "bool"), ("ua", "num"), ("xa", "num"), ("xb", "num"), ("na", "num"), ("ka", "num"), ("ma", "num"), ("mb", "num"), ("Pa", "(-> num bool)"), ("Fa", "(-> num num)"), ("Pf", "(-> (-> num num) bool)")] { want(n, k); }
         Some(read(match a {
             ["False"] => "(all pa pa)",
             ["~"] => "(fun pa (=> pa False))",
@@ -236,6 +236,7 @@ impl Reader {
             ["<="] => "(fun xa (fun xb (| (< xa xb) (= xa xb))))",
             ["Nat"] => "(fun na (all Pa (=> (Pa 0) (all ka (=> (Pa ka) (Pa (+ ka 1)))) (Pa na))))",
             ["whole"] => "(fun na (| (Nat na) (Nat (- na))))",
+            ["prime"] => crate::logic::PRIME,
             _ => return None,
         }))
     }

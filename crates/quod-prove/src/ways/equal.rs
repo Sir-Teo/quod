@@ -52,6 +52,15 @@ impl Prover<'_, '_> {
         }
         // Between real numbers: neither above nor below. That needs an order or a square somewhere
         if self.in_signs { return None }
+        // Roots and absolute values: neither side is below 0, and the squares are the same
+        if self.cx.iter().any(|f| f.says.of::<2>("<=").is_some_and(|[o, u]| *o == number(0) && u.as_name().is_some())) {
+            if let (Some(a), Some(b)) = (self.known(|w, k| w.nonneg(s, k)), self.known(|w, k| w.nonneg(t, k))) {
+                if let Some(e) = self.combined(&times(s, s), &times(t, t), &eqs) {
+                    self.notes.push(format!("({})^2 = ({})^2, and neither side is below 0, so the sides are equal.", say(s), say(t)));
+                    return Some(self.w.lemma("squareSame", &[s, t], &[&a, &b, &e]));
+                }
+            }
+        }
         let z = self.zero_by_signs(&d)?;
         Some(self.w.lemma("zeroSub", &[s, t], &[&z]))
     }
@@ -136,6 +145,10 @@ impl Prover<'_, '_> {
     }
     /// False from what is known
     pub fn absurd(&mut self) -> Try {
+        for f in self.cx.clone() {
+            let Some([p]) = f.says.of("~") else { continue };
+            if let Some(g) = self.cx.iter().find(|g| g.says.same(p)).cloned() { return Some(self.w.clash(&g, &f, &name("False"))) }
+        }
         let eqs = self.helpers(&[]);
         if let Some(f) = self.combined(&number(1), &number(0), &eqs) {
             let o = self.w.lemma("oneNotZero", &[], &[]);

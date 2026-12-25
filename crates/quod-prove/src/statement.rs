@@ -36,11 +36,19 @@ pub enum Claim {
     TwoPrimes(Expr),
     /// The square root of this number is no fraction
     NoRoot(i64),
+    /// `a divides b`: b is a times a whole number. So 0 divides 0
+    Divides(Expr, Expr),
     Or(Vec<Claim>),
     And(Vec<Claim>),
+    /// Exactly one of them
+    One(Vec<Claim>),
+    Not(Box<Claim>),
+    Iff(Box<Claim>, Box<Claim>),
 }
 #[derive(Clone, PartialEq, Debug)]
 pub struct Statement {
+    /// There are such letters, and not: it is so for all of them
+    pub there: bool,
     pub letters: Vec<Letter>,
     pub given: Vec<Claim>,
     /// So many of the first conditions were added so that every division has a value
@@ -55,13 +63,14 @@ impl Rel {
     pub fn holds(self, a: &Rat, b: &Rat) -> bool {
         match self { Rel::Eq => a == b, Rel::Ne => a != b, Rel::Lt => a < b, Rel::Le => a <= b, Rel::Gt => a > b, Rel::Ge => a >= b }
     }
+    pub fn opposite(self) -> Rel { match self { Rel::Eq => Rel::Ne, Rel::Ne => Rel::Eq, Rel::Lt => Rel::Ge, Rel::Le => Rel::Gt, Rel::Gt => Rel::Le, Rel::Ge => Rel::Lt } }
     pub fn head(self) -> &'static str { match self { Rel::Eq => "Equal", Rel::Ne => "Unequal", Rel::Lt => "Less", Rel::Le => "LessEqual", Rel::Gt => "Greater", Rel::Ge => "GreaterEqual" } }
 }
 
 // ---------- in words ----------
 /// A formula as people write it
 pub fn say(e: &Expr) -> String {
-    let typed = |t: &Expr| if let Some([a]) = t.args_of("Sqrt") { Some(Expr::sym(&format!("√({})", say(a)))) } else { t.args_of(DOTS).and_then(|a| a[2].as_str().map(|s| Expr::sym(&format!("({s})")))) };
+    let typed = |t: &Expr| if let Some([a]) = t.args_of("Sqrt") { Some(Expr::sym(&format!("√({})", say(a)))) } else if let Some([a]) = t.args_of("Abs") { Some(Expr::sym(&format!("|{}|", say(a)))) } else { t.args_of(DOTS).and_then(|a| a[2].as_str().map(|s| Expr::sym(&format!("({s})")))) };
     let mut t = quod_expr::powers(&e.rebuild_with(&typed, &mut |t| t).to_string()).replace(" == ", " = ");
     // A sum with dots alone on its side needs no bracket
     if e.args_of(DOTS).is_some() { t = t.trim_start_matches('(').trim_end_matches(')').into(); if t.matches('(').count() > t.matches(')').count() { t.push(')'); } }
@@ -71,7 +80,20 @@ impl Claim {
     /// This one and all inside of it
     pub fn each<'a>(&'a self, f: &mut dyn FnMut(&'a Claim)) {
         f(self);
-        if let Claim::Or(v) | Claim::And(v) = self { v.iter().for_each(|c| c.each(f)); }
+        match self { Claim::Or(v) | Claim::And(v) | Claim::One(v) => v.iter().for_each(|c| c.each(f)), Claim::Not(c) => c.each(f), Claim::Iff(p, q) => { p.each(f); q.each(f) } _ => {} }
+    }
+    /// The opposite, with `not` as far inside as it goes
+    pub fn negated(&self) -> Claim {
+        let all = |v: &[Claim]| v.iter().map(Claim::negated).collect();
+        match self {
+            Claim::Rel(r, a, b) => Claim::Rel(r.opposite(), a.clone(), b.clone()),
+            Claim::Rest { of, by, rest, never } => Claim::Rest { of: of.clone(), by: *by, rest: *rest, never: !never },
+            Claim::Or(v) => Claim::And(all(v)),
+            Claim::And(v) => Claim::Or(all(v)),
+            Claim::Not(c) => (**c).clone(),
+            Claim::Iff(p, q) => Claim::Iff(p.clone(), Box::new(q.negated())),
+            c => Claim::Not(Box::new(c.clone())),
+        }
     }
     pub fn say(&self) -> String {
         let many = |v: &[Claim], w: &str| v.iter().map(Claim::part).collect::<Vec<_>>().join(w);
@@ -84,19 +106,30 @@ impl Claim {
             Claim::Prime(e) => format!("{} is prime", say(e)),
             Claim::TwoPrimes(e) => format!("{} is a sum of two primes", say(e)),
             Claim::NoRoot(k) => format!("√{k} is no fraction: there are no natural numbers p and q, q not 0, with p^2 = {k} q^2"),
+            Claim::Divides(a, b) => format!("{} divides {}", say(a), say(b)),
             Claim::Or(v) => many(v, " or "),
             Claim::And(v) => many(v, " and "),
+            Claim::One(v) => format!("exactly one of these holds: {}", list(&v.iter().map(Claim::part).collect::<Vec<_>>())),
+            Claim::Not(c) => match &**c {
+                Claim::Whole(e) => format!("{} is not a whole number", say(e)),
+                Claim::Prime(e) => format!("{} is not prime", say(e)),
+                Claim::Divides(a, b) => format!("{} does not divide {}", say(a), say(b)),
+                c => format!("it is not so that {}", c.say()),
+            },
+            Claim::Iff(p, q) => format!("{} if and only if {}", p.part(), q.part()),
         }
     }
     /// As a part of a longer sentence: `and` and `or` side by side are read in two ways
-    pub fn part(&self) -> String { if matches!(self, Claim::Or(_) | Claim::And(_)) { format!("({})", self.say()) } else { self.say() } }
+    pub fn part(&self) -> String { if matches!(self, Claim::Or(_) | Claim::And(_) | Claim::One(_) | Claim::Iff(..)) { format!("({})", self.say()) } else { self.say() } }
     /// The formulas in it
     pub fn formulas(&self) -> Vec<&Expr> {
         match self {
-            Claim::Rel(_, a, b) => vec![a, b],
+            Claim::Rel(_, a, b) | Claim::Divides(a, b) => vec![a, b],
             Claim::Rest { of: e, .. } | Claim::Whole(e) | Claim::Prime(e) | Claim::TwoPrimes(e) => vec![e],
             Claim::NoRoot(_) => vec![],
-            Claim::Or(v) | Claim::And(v) => v.iter().flat_map(Claim::formulas).collect(),
+            Claim::Or(v) | Claim::And(v) | Claim::One(v) => v.iter().flat_map(Claim::formulas).collect(),
+            Claim::Not(c) => c.formulas(),
+            Claim::Iff(p, q) => [p.formulas(), q.formulas()].concat(),
         }
     }
     /// As an expression for typesetting, if it is a formula and no sentence
@@ -121,9 +154,28 @@ impl Statement {
             let v: Vec<String> = self.letters.iter().filter(|l| l.sort == sort).map(|l| l.name.to_string()).collect();
             if !v.is_empty() { kinds.push(format!("{} {one}{} {}", if v.len() > 1 { "all" } else { "every" }, if v.len() > 1 { "s" } else { "" }, list(&v))); }
         }
+        if self.there {
+            let v: Vec<String> = kinds.iter().map(|k| k.strip_prefix("every ").map_or_else(|| k.trim_start_matches("all ").to_string(), |k| format!("a {k}"))).collect();
+            let all: Vec<Claim> = self.given.iter().chain([&self.claim]).cloned().collect();
+            return format!("there {} {} with {}", if self.letters.len() == 1 { "is" } else { "are" }, list(&v), conditions(&all));
+        }
         let mut t = if kinds.is_empty() { String::new() } else { format!("for {}: ", list(&kinds)) };
         if !self.given.is_empty() { t += &format!("if {}, then ", conditions(&self.given)); }
         t + &self.claim.say()
+    }
+    /// That there is none: all but the last thing that is said becomes a condition
+    pub fn none(&self) -> Statement {
+        let mut s = Statement { there: false, ..self.clone() };
+        if let Claim::And(v) = &self.claim { s.given.extend_from_slice(&v[..v.len() - 1]); s.claim = v[v.len() - 1].clone(); }
+        s.claim = s.claim.negated();
+        s
+    }
+    /// Not so for all: there are some for which it is not so
+    pub fn opposite(self) -> Statement {
+        let there = !self.there && !self.letters.is_empty();
+        if self.there { return self.none() }
+        if there || self.given.is_empty() { return Statement { there, claim: self.claim.negated(), ..self } }
+        self
     }
     pub fn all_claims(&self) -> impl Iterator<Item = &Claim> { self.given.iter().chain([&self.claim]) }
     pub fn sort(&self, x: &str) -> Option<Sort> { self.letters.iter().find(|l| *l.name == *x).map(|l| l.sort) }
@@ -140,11 +192,17 @@ pub struct Sum {
     /// What comes from k + 1, for the letter `k`
     pub next: Term,
 }
+/// A root or an absolute value in the file: a letter, and what is supposed of it. The root of t is the number r with 0 <= r and
+/// r^2 = t, and |t| is the number u with 0 <= u that is t or -t. So the words of the format are enough, and nothing false can be
+/// said about the root of a negative number: there is no such r
+#[derive(Clone)]
+pub struct Root { pub name: Arc<str>, pub says: Term, pub of: Expr }
 /// The statement as it stands in the file
 #[derive(Clone)]
 pub struct Lowered {
     pub letters: Vec<(Arc<str>, String)>,
     pub sums: Vec<Sum>,
+    pub roots: Vec<Root>,
     /// The letter in the steps of the sums
     pub k: Arc<str>,
     /// What is supposed of the letters: real, natural, whole
@@ -155,9 +213,16 @@ pub struct Lowered {
 struct Lower {
     taken: Vec<Arc<str>>,
     sums: Vec<(Expr, Sum)>,
+    roots: Vec<Root>,
     k: Option<Arc<str>>,
+    /// The letter for `there is a whole k`. No such sentence stands inside another, so one letter does for all
+    bound: Option<Arc<str>>,
 }
 impl Lower {
+    fn bound(&mut self) -> Option<Arc<str>> {
+        if self.bound.is_none() { self.bound = Some(self.fresh(&["k", "j", "h", "u", "v", "w", "g", "f"])?); }
+        self.bound.clone()
+    }
     /// A letter that is not used yet
     fn fresh(&mut self, from: &[&str]) -> Option<Arc<str>> {
         let n: Arc<str> = (*from.iter().find(|n| !self.taken.iter().any(|t| **t == ***n))?).into();
@@ -197,6 +262,15 @@ impl Lower {
                     None => Some(power(&t, &self.term(n)?)),
                 }
             }
+            ("Sqrt" | "Abs", [t]) => {
+                if let Some(r) = self.roots.iter().find(|r| r.of == *e) { return Some(name(&r.name)) }
+                let t = self.term(t)?;
+                let n = self.fresh(&["r", "s", "u", "v", "w", "h", "g", "f"])?;
+                let u = name(&n);
+                let is = if h.is_sym("Sqrt") { eq(&power(&u, &number(2)), &t) } else { or(&eq(&u, &t), &eq(&u, &neg(&t))) };
+                self.roots.push(Root { name: n, says: and(&call("Real", &[&u]), &and(&le(&number(0), &u), &is)), of: e.clone() });
+                Some(u)
+            }
             (DOTS, [t, range, _]) => {
                 let [k, from, to] = range.args() else { return None };
                 if let Some((_, s)) = self.sums.iter().find(|s| s.0 == *e) { return Some(name(&s.name).apply(&self.term(to)?)) }
@@ -224,7 +298,7 @@ impl Lower {
             }
             Claim::Rest { of, by, rest, never } => {
                 let t = self.term(of)?;
-                let k = self.fresh(&["k", "j", "h", "u", "v", "w", "g", "f"])?;
+                let k = self.bound()?;
                 let q = times(&number(*by), &name(&k));
                 let q = if *rest == 0 { q } else { plus(&q, &number(*rest)) };
                 let p = some(&k, &and(&call("whole", &[&name(&k)]), &eq(&t, &q)));
@@ -242,7 +316,19 @@ impl Lower {
                 let (last, front) = v.split_last()?;
                 front.iter().rev().fold(last.clone(), |r, p| if matches!(c, Claim::Or(_)) { or(p, &r) } else { and(p, &r) })
             }
-            Claim::Prime(_) | Claim::TwoPrimes(_) => return None,
+            Claim::Divides(a, b) => {
+                let (a, b) = (self.term(a)?, self.term(b)?);
+                let k = self.bound()?;
+                some(&k, &and(&call("whole", &[&name(&k)]), &eq(&b, &times(&a, &name(&k)))))
+            }
+            Claim::One(v) => {
+                let one: Vec<Claim> = (0..v.len()).map(|k| Claim::And(v.iter().enumerate().map(|(j, c)| if j == k { c.clone() } else { c.negated() }).collect())).collect();
+                self.claim(&Claim::Or(one))?
+            }
+            Claim::Not(c) => not(&self.claim(c)?),
+            Claim::Iff(p, q) => { let (p, q) = (self.claim(p)?, self.claim(q)?); and(&imp(&p, &q), &imp(&q, &p)) }
+            Claim::Prime(e) => call("prime", &[&self.term(e)?]),
+            Claim::TwoPrimes(_) => return None,
         })
     }
 }
@@ -255,7 +341,7 @@ pub fn may_be_letter(n: &str) -> bool {
 impl Statement {
     /// None if a part of it has no form in the file yet
     pub fn lower(&self, any: bool) -> Option<Lowered> {
-        let mut l = Lower { taken: self.letters.iter().map(|l| l.name.clone()).collect(), sums: vec![], k: None };
+        let mut l = Lower { taken: self.letters.iter().map(|l| l.name.clone()).collect(), sums: vec![], roots: vec![], k: None, bound: None };
         let given = self.given.iter().map(|c| l.claim(c)).collect::<Option<Vec<_>>>()?;
         let claim = l.claim(&self.claim)?;
         let sorts = self.letters.iter().filter_map(|x| {
@@ -266,14 +352,24 @@ impl Statement {
         let is_sum = |n: &Arc<str>| sums.iter().any(|s| s.name == *n);
         let mut letters: Vec<(Arc<str>, String)> = l.taken.iter().filter(|n| !is_sum(n)).map(|n| (n.clone(), "num".to_string())).collect();
         letters.extend(sums.iter().map(|s| (s.name.clone(), "(-> num num)".to_string())));
-        Some(Lowered { letters, k: l.k.unwrap_or("k".into()), sums, sorts, given, claim })
+        Some(Lowered { letters, k: l.k.unwrap_or("k".into()), sums, roots: l.roots, sorts, given, claim })
     }
 }
 impl Lowered {
     /// The whole sentence. The letters of the statement are bound in their order, the sums before them
-    pub fn whole(&self, letters: &[Letter]) -> Term {
-        let t = self.sorts.iter().chain(&self.given).rev().fold(self.claim.clone(), |t, p| imp(p, &t));
-        let t = letters.iter().rev().fold(t, |t, l| all(&l.name, &t));
+    pub fn whole(&self, s: &Statement) -> Term {
+        // A root comes when all is said that is said without it: its condition stands before it, as x >= 0 before the root of x
+        let mut list: Vec<&Term> = self.sorts.iter().collect();
+        let mut open: Vec<&Term> = self.given.iter().collect();
+        for k in 0..=self.roots.len() {
+            let later: Vec<Term> = self.roots[k..].iter().map(|r| name(&r.name)).collect();
+            open.retain(|g| { let now = !later.iter().any(|r| g.has(r)); if now { list.push(g) } !now });
+            list.extend(self.roots.get(k).map(|r| &r.says));
+        }
+        let given = || list.iter().copied().rev();
+        let names: Vec<&Arc<str>> = s.letters.iter().map(|l| &l.name).chain(self.roots.iter().map(|r| &r.name)).collect();
+        let t = if s.there { given().fold(self.claim.clone(), |t, p| and(p, &t)) } else { given().fold(self.claim.clone(), |t, p| imp(p, &t)) };
+        let t = names.iter().rev().fold(t, |t, n| if s.there { some(n, &t) } else { all(n, &t) });
         self.sums.iter().rev().fold(t, |t, s| all(&s.name, &imp(&eq(&name(&s.name).apply(&number(0)), &s.first), &imp(&s.step, &t))))
     }
 }
@@ -297,6 +393,7 @@ pub fn value(e: &Expr, at: &Values) -> Option<Rat> {
             small(b.try_pow(n)?)
         }
         "Sqrt" => root(&value(&a[0], at)?),
+        "Abs" => Some(value(&a[0], at)?.abs()),
         DOTS => {
             let [k, from, to] = a[1].args() else { return None };
             let (from, to) = (from.as_i64()?, value(to, at)?.to_i64()?);
@@ -327,6 +424,10 @@ impl Claim {
             Claim::Prime(e) => { let v = int(e)?; if !v.is_int() { false } else { is_prime(v.to_i64().filter(|n| *n < 1 << 40)?) } }
             Claim::TwoPrimes(e) => { let v = int(e)?.to_i64()?; (2..=v / 2).any(|p| is_prime(p) && is_prime(v - p)) }
             Claim::NoRoot(k) => root(&(*k).into()).is_none(),
+            Claim::Divides(a, b) => { let (a, b) = (int(a)?, int(b)?); if a.is_zero() { b.is_zero() } else { (&b / &a).is_int() } }
+            Claim::One(v) => { let mut n = 0; for c in v { n += i32::from(c.holds(at)?); } n == 1 }
+            Claim::Not(c) => !c.holds(at)?,
+            Claim::Iff(p, q) => p.holds(at)? == q.holds(at)?,
             Claim::Or(v) => { let v: Vec<bool> = v.iter().map(|c| c.holds(at)).collect::<Option<_>>()?; v.contains(&true) }
             Claim::And(v) => { let v: Vec<bool> = v.iter().map(|c| c.holds(at)).collect::<Option<_>>()?; !v.contains(&false) }
         })

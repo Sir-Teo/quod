@@ -22,12 +22,12 @@ fn rest_of(g: &Term) -> Option<Rest> {
 /// Does it say of something that it leaves a remainder, or that it does not?
 fn on_rest(g: &Term) -> bool { rest_of(g).is_some() || g.of::<1>("~").is_some_and(|[p]| rest_of(p).is_some()) }
 /// The common multiple of all that is divided by
-fn modulus(t: &Term, m: &mut Int) {
+pub fn modulus(t: &Term, m: &mut Int) {
     if let Some(r) = rest_of(t) { *m = m.lcm(&Int::from(r.by)); return }
     if let Some([s]) = t.of("whole") { if let Some(p) = Atoms::default().poly(s) { p.terms().for_each(|x| *m = m.lcm(x.1.den())); } return }
     t.split().1.iter().for_each(|a| modulus(a, m));
 }
-fn whole_poly(p: &Poly) -> bool { p.terms().all(|x| x.1.is_int()) }
+pub fn whole_poly(p: &Poly) -> bool { p.terms().all(|x| x.1.is_int()) }
 /// p = by * K + d with 0 <= d < by, if the terms with letters are divisible
 fn divided(p: &Poly, by: i64) -> Option<(Poly, i64)> {
     let c = p.terms().find(|t| t.0.iter().all(|e| *e == 0)).map_or(Rat::zero(), |t| t.1.clone());
@@ -39,7 +39,7 @@ fn divided(p: &Poly, by: i64) -> Option<(Poly, i64)> {
 
 impl Prover<'_, '_> {
     pub fn about_wholes(&self, goal: &Term) -> bool {
-        goal.of::<1>("some").is_some() || goal.of::<1>("whole").is_some() || goal.of::<1>("~").is_some_and(|[p]| p.of::<1>("some").is_some()) || goal.of::<2>("|").is_some_and(|[p, q]| self.about_wholes(p) && self.about_wholes(q))
+        goal.of::<1>("some").is_some() || goal.of::<1>("whole").is_some() || goal.of::<1>("~").is_some_and(|[p]| p.of::<1>("some").is_some()) || goal.of::<2>("|").or(goal.of("&")).is_some_and(|[p, q]| self.about_wholes(p) && self.about_wholes(q))
     }
     pub fn remainders(&mut self, goal: &Term) -> Try {
         if let Some(f) = self.settle(goal) { return Some(f) }
@@ -48,7 +48,9 @@ impl Prover<'_, '_> {
         let given: Vec<Fact> = self.cx.iter().filter(|f| on_rest(&f.says)).cloned().collect();
         let mut names = Default::default();
         f.names(&mut names);
-        let letters: Vec<Term> = self.cx.iter().filter_map(|h| h.says.of::<1>("whole").or(h.says.of("Nat")).map(|t| t[0].clone())).filter(|t| t.as_name().is_some_and(|n| names.contains(n))).collect();
+        let mut letters: Vec<Term> = self.cx.iter().filter_map(|h| h.says.of::<1>("whole").or(h.says.of("Nat")).map(|t| t[0].clone())).filter(|t| t.as_name().is_some_and(|n| names.contains(n))).collect();
+        letters.sort_by_key(Term::to_string);
+        letters.dedup();
         if letters.is_empty() || letters.len() > 3 || has_power(&f) { return None }
         let mut m = Int::from(1);
         modulus(&f, &mut m);
@@ -153,6 +155,27 @@ impl Prover<'_, '_> {
             let b = me.w.rule_li(&Rat::from(r.by - d));
             let b = me.w.recast("Pos", &b, &minus(&by, &dd));
             Some(me.w.lemma("wholeNone", &[&x, &by, &dd], &[&wx, &e?, &a, &b]))
+        })
+    }
+    /// s = t cannot be for whole numbers: by K = d with 0 < d < by, as in 4 a + 6 b = 1
+    pub fn no_multiple(&mut self, goal: &Term) -> Try {
+        let [p] = goal.of("~")?;
+        let [s, t] = p.of("=")?;
+        let (p, d) = (p.clone(), minus(s, t));
+        let mut a = Atoms::default();
+        let all = a.poly(&d)?;
+        let by = all.terms().filter(|t| t.0.iter().any(|e| *e > 0)).try_fold(Int::from(0), |g, t| t.1.is_int().then(|| g.gcd(t.1.num())))?.to_i64().filter(|b| *b > 1)?;
+        let (k, d) = divided(&all, by)?;
+        if d == 0 { return None }
+        let (x, by_, dd) = (a.term(&k.neg()), number(by), number(d));
+        let wx = self.known(|w, k| w.whole(&x, k))?;
+        self.notes.push(format!("If the sides were equal, {by} times the whole number {} would be {d}. But {d} is no multiple of {by}.", say(&x)));
+        self.refuse(&p, |me, _| {
+            let e = me.equal(&times(&by_, &x), &dd)?;
+            let a = me.w.rule_li(&Rat::from(d));
+            let b = me.w.rule_li(&Rat::from(by - d));
+            let b = me.w.recast("Pos", &b, &minus(&by_, &dd));
+            Some(me.w.lemma("wholeNone", &[&x, &by_, &dd], &[&wx, &e, &a, &b]))
         })
     }
     /// The polynomial of t after the equations for powers, and its letters

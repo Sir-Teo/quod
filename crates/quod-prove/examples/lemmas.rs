@@ -5,6 +5,7 @@
 //! The file is what counts. Both checkers and Lean read it, and a test compares it with what this program writes.
 use quod_prove::logic::*;
 use quod_prove::term::*;
+use quod_prove::ways::Prover;
 use quod_prove::write::{Book, Fact, Writer};
 
 type Done = Result<Fact, ()>;
@@ -104,6 +105,12 @@ fn ax(w: &mut Writer, n: &str) -> Fact {
     w.rule_ax(n, &says)
 }
 fn n(k: i64) -> Term { number(k) }
+/// Small steps are looked for by the same program that uses the lemmas
+fn by(w: &mut Writer, from: &[&Fact], goal: &Term) -> Done {
+    let mut p = Prover::new(w);
+    from.iter().for_each(|f| p.know(f));
+    p.solve(goal).ok_or(())
+}
 
 fn main() { print!("{}", make()) }
 
@@ -114,7 +121,9 @@ pub fn make() -> String {
     signs(&mut m);
     naturals(&mut m);
     wholes(&mut m);
-    m.text + "show wholeRest\nend\n"
+    gaps(&mut m);
+    primes(&mut m);
+    m.text + "show wholeRest\nshow euclid\nend\n"
 }
 
 fn logic(m: &mut Maker) {
@@ -1007,5 +1016,330 @@ fn wholes(m: &mut Maker) {
                 })
             }))
         })
+    });
+}
+fn gaps(m: &mut Maker) {
+    let (x, y) = (name("na"), name("ma"));
+    // Between two neighbouring whole numbers there is none
+    m.lemma("wholeStrict", "(all na (=> (whole na) (Pos na) (<= 0 (- na 1))))", |w, g| {
+        let f = w.lemma("posNn", &[&x], &[&g[1]]);
+        let f = w.lemma("wholeNat", &[&x], &[&g[0], &f]);
+        Ok(w.lemma("natGap", &[&x], &[&f, &g[1]]))
+    });
+    m.lemma("wholeSplit", "(all na (=> (whole na) (| (<= 0 (- na)) (<= 0 (- na 1)))))", |w, g| {
+        let r = w.lemma("wholeReal", &[&x], &[&g[0]]);
+        let f = w.lemma("signs", &[&x], &[&r]);
+        let (low, high) = (nn(&neg(&x)), nn(&minus(&x, &n(1))));
+        w.cases(&f, &or(&low, &high), |w, h| {
+            let f = w.lemma("nnCases", &[&x], &[h]);
+            w.cases(&f, &or(&low, &high), |w, h| { let f = w.lemma("wholeStrict", &[&x], &[&g[0], h]); Ok(w.right(&low, &f)) }, |w, h| {
+                let f = by(w, &[h, &r], &low)?;
+                Ok(w.left(&f, &high))
+            })
+        }, |w, h| { let f = w.lemma("posNn", &[&neg(&x)], &[h]); Ok(w.left(&f, &high)) })
+    });
+    // Induction that begins at m
+    m.lemma("inductFrom", "(all Pa (all ma (=> (Nat ma) (Pa ma) (all ka (=> (Nat ka) (<= 0 (- ka ma)) (Pa ka) (Pa (+ ka 1)))) (all na (=> (Nat na) (<= 0 (- na ma)) (Pa na))))))", |w, g| {
+        let (p, k) = (name("Pa"), name("ka"));
+        let q = fun("uc", &p.apply(&plus(&y, &name("uc"))));
+        let e = w.rule_ri(&y, &plus(&y, &n(0)));
+        let z = w.rule_rw("uc", &p.apply(&name("uc")), &e, &g[1]);
+        let s = w.suppose::<()>(&nat(&k), |w, h| w.suppose(&q.apply(&k), |w, i| {
+            let t = plus(&y, &k);
+            let a = w.lemma("natAdd", &[&y, &k], &[&g[0], h]);
+            let b = w.lemma("natNn", &[&k], &[h]);
+            let b = w.recast("0<=", &b, &minus(&t, &y));
+            let f = w.rule_sp(&g[2], &[&t]);
+            let f = w.rule_mp(&f, &[&a, &b, i]);
+            let e = w.rule_ri(&plus(&t, &n(1)), &plus(&y, &plus(&k, &n(1))));
+            Ok(w.rule_rw("uc", &p.apply(&name("uc")), &e, &f))
+        }))?;
+        let s = w.rule_ge("ka", &s);
+        let f = w.lemma("induct", &[&q], &[&z, &s]);
+        let d = minus(&x, &y);
+        let nd = w.lemma("natSub", &[&x, &y], &[&g[3], &g[0], &g[4]]);
+        let f = w.rule_sp(&f, &[&d]);
+        let f = w.rule_mp(&f, &[&nd]);
+        let e = w.rule_ri(&plus(&y, &d), &x);
+        Ok(w.rule_rw("uc", &p.apply(&name("uc")), &e, &f))
+    });
+    m.lemma("squareSame", "(all xa (all xb (=> (<= 0 xa) (<= 0 xb) (= (* xa xa) (* xb xb)) (= xa xb))))", |w, g| {
+        let (a, b) = (name("xa"), name("xb"));
+        let (d, s) = (minus(&a, &b), plus(&a, &b));
+        let e = by(w, &[&g[2]], &zero(&times(&d, &s)))?;
+        let f = w.lemma("productZero", &[&d, &s], &[&e]);
+        w.cases(&f, &eq(&a, &b), |w, h| Ok(w.lemma("zeroSub", &[&a, &b], &[h])), |w, h| {
+            // a = -b, and neither is below 0
+            let e = by(w, &[h], &eq(&b, &neg(&a)))?;
+            let f = w.rule_rw("uc", &nn(&name("uc")), &e, &g[1]);
+            let za = w.lemma("nnBoth", &[&a], &[&g[0], &f]);
+            by(w, &[&za, h], &eq(&a, &b))
+        })
+    });
+}
+/// Primes, as far as Euclid's proof that there is always another one
+fn primes(m: &mut Maker) {
+    let (x, y) = (name("na"), name("ma"));
+    m.line("");
+    m.line(&format!("def prime {PRIME}"));
+    let meaning = read(PRIME);
+    m.lemma("primeUse", &format!("(all na (=> (prime na) {}))", meaning.apply(&x)), |w, g| Ok(unfold(w, "gc", "prime", "", PRIME, &[&x], &g[0])));
+    m.lemma("primeMake", &format!("(all na (=> {} (prime na)))", meaning.apply(&x)), |w, g| Ok(fold(w, "gc", "prime", "", PRIME, &[&x], &g[0])));
+    m.lemma("primeNat", "(all na (=> (prime na) (Nat na)))", |w, g| { let f = w.lemma("primeUse", &[&x], &[&g[0]]); Ok(w.halves(&f).unwrap().0) });
+    m.lemma("primeAbove", "(all na (=> (prime na) (Pos (- na 1))))", |w, g| { let f = w.lemma("primeUse", &[&x], &[&g[0]]); let f = w.halves(&f).unwrap().1; Ok(w.halves(&f).unwrap().0) });
+    // A prime is d, or not a multiple of d
+    m.lemma("primeRest", "(all na (all ma (=> (prime na) (Nat ma) (Pos (- ma 1)) (| (= na ma) (~ (some ud (& (whole ud) (= na (* ma ud)))))))))", |w, g| {
+        let u = name("ud");
+        let inside = and(&whole(&u), &eq(&x, &times(&y, &u)));
+        let multiple = some("ud", &inside);
+        let (one, two) = (eq(&x, &y), not(&multiple));
+        let goal = or(&one, &two);
+        let f = w.lemma("eitherWay", &[&multiple], &[]);
+        w.cases(&f, &goal, |w, h| w.take(h, &goal, |w, h| {
+            let (wu, e) = w.halves(h).ok_or(())?;
+            let f = w.lemma("primeUse", &[&x], &[&g[0]]);
+            let (nx, f) = w.halves(&f).ok_or(())?;
+            let (px, only) = w.halves(&f).ok_or(())?;
+            // n and d are above 0, so u is, and u is natural
+            let p1 = w.rule_li(&1.into());
+            let pd = w.lemma("posAdd", &[&minus(&y, &n(1)), &n(1)], &[&g[2], &p1]);
+            let pd = w.recast("Pos", &pd, &y);
+            let pn = w.lemma("posAdd", &[&minus(&x, &n(1)), &n(1)], &[&px, &p1]);
+            let pn = w.recast("Pos", &pn, &x);
+            let pn = w.rule_rw("uc", &pos(&name("uc")), &e, &pn);
+            let pu = w.lemma("posDivide", &[&y, &u], &[&pd, &pn]);
+            let pu = w.lemma("posNn", &[&u], &[&pu]);
+            let nu = w.lemma("wholeNat", &[&u], &[&wu, &pu]);
+            let _ = nx;
+            let f = w.rule_sp(&only, &[&y, &u]);
+            let f = w.rule_mp(&f, &[&g[1], &nu, &e]);
+            w.cases(&f, &goal, |w, h| {
+                let z = by(w, &[h], &zero(&minus(&y, &n(1))))?;
+                let q = w.lemma("posNotZero", &[&minus(&y, &n(1))], &[&g[2]]);
+                Ok(w.clash(&z, &q, &goal))
+            }, |w, h| { let f = by(w, &[h, &e], &one)?; Ok(w.left(&f, &two)) })
+        }), |w, h| Ok(w.right(&one, h)))
+    });
+    // A number above 0 that all numbers from 1 to n divide
+    let multiple = |m: &Term, a: &Term| some("ub", &and(&nat(&name("ub")), &eq(m, &times(a, &name("ub")))));
+    let common = |t: &Term| { let (m, a) = (name("ma"), name("ka")); some("ma", &and(&nat(&m), &and(&pos(&m), &all("ka", &imp(&nat(&a), &imp(&pos(&a), &imp(&nn(&minus(t, &a)), &multiple(&m, &a)))))))) };
+    m.lemma("commonMultiple", &format!("(all na (=> (Nat na) {}))", common(&x)), |w, g| {
+        let (k, a, m) = (name("kb"), name("ka"), name("ma"));
+        let p = fun("uc", &common(&name("uc")));
+        let inside = |t: &Term, m: &Term| and(&nat(m), &and(&pos(m), &all("ka", &imp(&nat(&a), &imp(&pos(&a), &imp(&nn(&minus(t, &a)), &multiple(m, &a)))))));
+        let z = {
+            let f = w.suppose::<()>(&nat(&a), |w, _| w.suppose(&pos(&a), |w, h| w.suppose(&nn(&minus(&n(0), &a)), |w, i| {
+                let f = w.recast("0<=", i, &neg(&a));
+                let q = w.recast("Pos", h, &neg(&neg(&a)));
+                let f = w.lemma("nnClash", &[&neg(&a)], &[&f, &q]);
+                Ok(w.anything(&f, &multiple(&n(1), &a)))
+            })))?;
+            let f = w.rule_ge("ka", &f);
+            let (o, p1) = (w.nat(&n(1), &mut |_, _| None).ok_or(())?, w.rule_li(&1.into()));
+            let f = w.both(&p1, &f);
+            let f = w.both(&o, &f);
+            w.there_is("ma", &inside(&n(0), &m), &n(1), &f)
+        };
+        let next = plus(&k, &n(1));
+        let s = w.suppose::<()>(&nat(&k), |w, nk| w.suppose(&p.apply(&k), |w, i| w.take(i, &p.apply(&next), |w, h| {
+            let (nm, f) = w.halves(h).ok_or(())?;
+            let (pm, all) = w.halves(&f).ok_or(())?;
+            let more = times(&m, &next);
+            let nn1 = w.lemma("natNext", &[&k], &[nk]);
+            let nmore = w.lemma("natMul", &[&m, &next], &[&nm, &nn1]);
+            let kk = w.lemma("natNn", &[&k], &[nk]);
+            let p1 = w.rule_li(&1.into());
+            let pn = w.lemma("posNnAdd", &[&n(1), &k], &[&p1, &kk]);
+            let pn = w.recast("Pos", &pn, &next);
+            let pmore = w.lemma("posMul", &[&m, &next], &[&pm, &pn]);
+            let f = w.suppose::<()>(&nat(&a), |w, na| w.suppose(&pos(&a), |w, pa| w.suppose(&nn(&minus(&next, &a)), |w, i| {
+                let goal = multiple(&more, &a);
+                let d = minus(&next, &a);
+                let here = |w: &mut Writer, u: &Term, nu: &Fact, e: &Fact| { let f = w.both(nu, e); w.there_is("ub", &and(&nat(&name("ub")), &eq(&more, &times(&a, &name("ub")))), u, &f) };
+                let c = w.lemma("nnCases", &[&d], &[i]);
+                w.cases(&c, &goal, |w, h| {
+                    // a is below k + 1, so it is at most k and divides m
+                    let nd = w.lemma("natSub", &[&next, &a], &[&nn1, na, i]);
+                    let f = w.lemma("natGap", &[&d], &[&nd, h]);
+                    let f = w.recast("0<=", &f, &minus(&k, &a));
+                    let f = { let s = w.rule_sp(&all, &[&a]); w.rule_mp(&s, &[na, pa, &f]) };
+                    w.take(&f, &goal, |w, h| {
+                        let u = name("ub");
+                        let (nu, e) = w.halves(h).ok_or(())?;
+                        let t = times(&u, &next);
+                        let nt = w.lemma("natMul", &[&u, &next], &[&nu, &nn1]);
+                        let e = by(w, &[&e], &eq(&more, &times(&a, &t)))?;
+                        Ok(here(w, &t, &nt, &e))
+                    })
+                }, |w, h| { let e = by(w, &[h], &eq(&more, &times(&a, &m)))?; Ok(here(w, &m, &nm, &e)) })
+            })))?;
+            let f = w.rule_ge("ka", &f);
+            let f = w.both(&pmore, &f);
+            let f = w.both(&nmore, &f);
+            Ok(w.there_is("ma", &inside(&next, &m), &more, &f))
+        })))?;
+        let s = w.rule_ge("kb", &s);
+        let f = w.lemma("induct", &[&p], &[&z, &s]);
+        let f = w.rule_sp(&f, &[&x]);
+        Ok(w.rule_mp(&f, &[&g[0]]))
+    });
+    // Every number above 1 is divided by a prime: the smallest one that is not would be no prime, so it would be a product of smaller ones
+    let factor = |t: &Term| some("ma", &and(&call("prime", &[&name("ma")]), &multiple(t, &name("ma"))));
+    m.lemma("primeFactor", &format!("(all na (=> (Nat na) (all mb (=> (Nat mb) (Pos (- mb 1)) (<= 0 (- na mb)) {}))))", factor(&name("mb"))), |w, g| {
+        let (k, b, p1) = (name("kb"), name("mb"), w.rule_li(&1.into()));
+        let body = |t: &Term| all("mb", &imp(&nat(&b), &imp(&pos(&minus(&b, &n(1))), &imp(&nn(&minus(t, &b)), &factor(&b)))));
+        let p = fun("uc", &body(&name("uc")));
+        // t = q u with a prime q
+        let made = |w: &mut Writer, t: &Term, q: &Term, u: &Term, pq: &Fact, nu: &Fact, e: &Fact| {
+            let f = w.both(nu, e);
+            let f = w.there_is("ub", &and(&nat(&name("ub")), &eq(t, &times(q, &name("ub")))), u, &f);
+            let f = w.both(pq, &f);
+            w.there_is("ma", &and(&call("prime", &[&name("ma")]), &multiple(t, &name("ma"))), q, &f)
+        };
+        let z = w.suppose::<()>(&nat(&b), |w, _| w.suppose(&pos(&minus(&b, &n(1))), |w, h| w.suppose(&nn(&minus(&n(0), &b)), |w, i| {
+            let f = w.lemma("posAdd", &[&minus(&b, &n(1)), &n(1)], &[h, &p1]);
+            let f = w.recast("Pos", &f, &neg(&minus(&n(0), &b)));
+            let f = w.lemma("nnClash", &[&minus(&n(0), &b)], &[i, &f]);
+            Ok(w.anything(&f, &factor(&b)))
+        })))?;
+        let z = w.rule_ge("mb", &z);
+        let next = plus(&k, &n(1));
+        let s = w.suppose::<()>(&nat(&k), |w, _| w.suppose(&body(&k), |w, i| {
+            let f = w.suppose::<()>(&nat(&b), |w, nb| w.suppose(&pos(&minus(&b, &n(1))), |w, hb| w.suppose(&nn(&minus(&next, &b)), |w, low| {
+                let goal = factor(&b);
+                let no = not(&goal);
+                let f = w.suppose::<()>(&no, |w, no| {
+                    let (c, d) = (name("ka"), name("na"));
+                    let (o1, o2) = (eq(&c, &n(1)), eq(&d, &n(1)));
+                    let f = w.suppose::<()>(&nat(&c), |w, nc| w.suppose(&nat(&d), |w, nd| w.suppose(&eq(&b, &times(&c, &d)), |w, e| {
+                        let want = or(&o1, &o2);
+                        // Either factor is 1, or above 1
+                        let pb = w.lemma("posAdd", &[&minus(&b, &n(1)), &n(1)], &[hb, &p1]);
+                        let pb = w.recast("Pos", &pb, &b);
+                        let pcd = w.rule_rw("uc", &pos(&name("uc")), e, &pb);
+                        let one = |w: &mut Writer, t: &Term, u: &Term, nt: &Fact, nu: &Fact, ptu: &Fact| -> Done {
+                            let r = w.lemma("natNn", &[u], &[nu]);
+                            let q = w.lemma("nnCases", &[u], &[&r]);
+                            let goal = or(&zero(&minus(t, &n(1))), &pos(&minus(t, &n(1))));
+                            w.cases(&q, &goal, |w, pu| {
+                                let f = w.recast("Pos", ptu, &times(u, t));
+                                let f = w.lemma("posDivide", &[u, t], &[pu, &f]);
+                                let f = w.lemma("natGap", &[t], &[nt, &f]);
+                                let f = w.lemma("nnCases", &[&minus(t, &n(1))], &[&f]);
+                                w.cases(&f, &goal, |w, h| Ok(w.right(&zero(&minus(t, &n(1))), h)), |w, h| Ok(w.left(h, &pos(&minus(t, &n(1))))))
+                            }, |w, h| {
+                                let s = ptu.says.of::<1>("Pos").unwrap()[0].clone();
+                                let f = by(w, &[h], &zero(&s))?;
+                                let q = w.lemma("posNotZero", &[&s], &[ptu]);
+                                Ok(w.clash(&f, &q, &goal))
+                            })
+                        };
+                        let (fc, fd) = (one(w, &c, &d, nc, nd, &pcd)?, one(w, &d, &c, nd, nc, &pcd)?);
+                        w.cases(&fc, &want, |w, h| { let f = w.lemma("zeroSub", &[&c, &n(1)], &[h]); Ok(w.left(&f, &o2)) }, |w, pc| {
+                            w.cases(&fd, &want, |w, h| { let f = w.lemma("zeroSub", &[&d, &n(1)], &[h]); Ok(w.right(&o1, &f)) }, |w, pd| {
+                                // c is smaller than c d = b, so a prime divides it, and b as well
+                                let q = w.lemma("posAdd", &[&minus(&c, &n(1)), &n(1)], &[pc, &p1]);
+                                let q = w.recast("Pos", &q, &c);
+                                let f = w.lemma("posMul", &[&c, &minus(&d, &n(1))], &[&q, pd]);
+                                let f = w.recast("Pos", &f, &minus(&times(&c, &d), &c));
+                                let back = w.turned(e);
+                                let f = w.rule_rw("uc", &pos(&minus(&name("uc"), &c)), &back, &f);
+                                let l = w.lemma("posNn", &[&minus(&b, &c)], &[&f]);
+                                let l = w.lemma("natSub", &[&b, &c], &[nb, nc, &l]);
+                                let f = w.lemma("natGap", &[&minus(&b, &c)], &[&l, &f]);
+                                let f = w.lemma("nnAdd", &[&minus(&minus(&b, &c), &n(1)), &minus(&next, &b)], &[&f, low]);
+                                let f = w.recast("0<=", &f, &minus(&k, &c));
+                                let f = { let s = w.rule_sp(i, &[&c]); w.rule_mp(&s, &[nc, pc, &f]) };
+                                let f = w.take(&f, &goal, |w, h| {
+                                    let (pq, h) = w.halves(h).ok_or(())?;
+                                    w.take(&h, &goal, |w, h| {
+                                        let (q, u) = (name("ma"), name("ub"));
+                                        let (nu, eu) = w.halves(h).ok_or(())?;
+                                        let t = times(&u, &d);
+                                        let nt = w.lemma("natMul", &[&u, &d], &[&nu, nd]);
+                                        let e = by(w, &[e, &eu], &eq(&b, &times(&q, &t)))?;
+                                        Ok(made(w, &b, &q, &t, &pq, &nt, &e))
+                                    })
+                                })?;
+                                Ok(w.clash(&f, no, &want))
+                            })
+                        })
+                    })))?;
+                    let f = w.rule_ge("na", &f);
+                    let f = w.rule_ge("ka", &f);
+                    let f = w.both(hb, &f);
+                    let f = w.both(nb, &f);
+                    let pq = w.lemma("primeMake", &[&b], &[&f]);
+                    let o = w.nat(&n(1), &mut |_, _| None).ok_or(())?;
+                    let e = w.rule_ri(&b, &times(&b, &n(1)));
+                    let f = made(w, &b, &b, &n(1), &pq, &o, &e);
+                    Ok(w.clash(&f, no, &name("False")))
+                })?;
+                Ok(w.lemma("contrary", &[&goal], &[&f]))
+            })))?;
+            Ok(w.rule_ge("mb", &f))
+        }))?;
+        let s = w.rule_ge("kb", &s);
+        let f = w.lemma("induct", &[&p], &[&z, &s]);
+        let f = w.rule_sp(&f, &[&x]);
+        let f = w.rule_mp(&f, &[&g[0]]);
+        let f = w.rule_sp(&f, &[&b]);
+        Ok(w.rule_mp(&f, &[&g[1], &g[2], &g[3]]))
+    });
+    // Euclid: a prime that divides m + 1, where all numbers up to n divide m, is larger than n
+    m.lemma("euclid", "(all na (=> (Nat na) (some ma (& (prime ma) (Pos (- ma na))))))", |w, g| {
+        let goal = some("ma", &and(&call("prime", &[&name("ma")]), &pos(&minus(&name("ma"), &x))));
+        let c = w.lemma("commonMultiple", &[&x], &[&g[0]]);
+        let [f] = c.says.of("some").ok_or(())?;
+        // Under another name: the prime is called m as well
+        let (f, m, q, u) = (f.clone(), name("mb"), name("ma"), name("ub"));
+        let inner = w.suppose::<()>(&f.apply(&m), |w, h| {
+            let (nm, h) = w.halves(h).ok_or(())?;
+            let (pm, all) = w.halves(&h).ok_or(())?;
+            let t = plus(&m, &n(1));
+            let nt = w.lemma("natNext", &[&m], &[&nm]);
+            let pt = w.recast("Pos", &pm, &minus(&t, &n(1)));
+            let z = w.lemma("nnZero", &[], &[]);
+            let z = w.recast("0<=", &z, &minus(&t, &t));
+            let f = w.lemma("primeFactor", &[&t], &[&nt]);
+            let f = w.rule_sp(&f, &[&t]);
+            let f = w.rule_mp(&f, &[&nt, &pt, &z]);
+            w.take(&f, &goal, |w, h| {
+                let (pq, h) = w.halves(h).ok_or(())?;
+                let (nq, aq) = (w.lemma("primeNat", &[&q], &[&pq]), w.lemma("primeAbove", &[&q], &[&pq]));
+                let d = minus(&x, &q);
+                let (rx, rq) = (w.lemma("natReal", &[&x], &[&g[0]]), w.lemma("natReal", &[&q], &[&nq]));
+                let rq = w.lemma("realNeg", &[&q], &[&rq]);
+                let r = w.lemma("realAdd", &[&x, &neg(&q)], &[&rx, &rq]);
+                let c = w.lemma("signs", &[&d], &[&r]);
+                w.cases(&c, &goal, |w, low| {
+                    // q <= n divides m, and m + 1, so it divides 1
+                    let p1 = w.rule_li(&1.into());
+                    let f = w.lemma("posAdd", &[&minus(&q, &n(1)), &n(1)], &[&aq, &p1]);
+                    let f = w.recast("Pos", &f, &q);
+                    let f = { let s = w.rule_sp(&all, &[&q]); w.rule_mp(&s, &[&nq, &f, low]) };
+                    let v = name("ud");
+                    let [e] = f.says.of("some").ok_or(())?;
+                    let e = e.clone();
+                    let one = w.suppose::<()>(&e.apply(&v), |w, hv| w.take(&h, &goal, |w, hu| {
+                        let (nv, ev) = w.halves(hv).ok_or(())?;
+                        let (nu, eu) = w.halves(hu).ok_or(())?;
+                        let z = minus(&u, &v);
+                        let wz = w.lemma("natMinus", &[&u, &v], &[&nu, &nv]);
+                        let e = by(w, &[&eu, &ev], &eq(&times(&q, &z), &n(1)))?;
+                        let f = w.lemma("wholeNone", &[&z, &q, &n(1)], &[&wz, &e, &p1, &aq]);
+                        Ok(w.anything(&f, &goal))
+                    }))?;
+                    let one = w.rule_ge("ud", &one);
+                    Ok(w.lemma("someUse", &[&e, &goal], &[&f, &one]))
+                }, |w, h| {
+                    let f = w.recast("Pos", h, &minus(&q, &x));
+                    let f = w.both(&pq, &f);
+                    Ok(w.there_is("ma", &and(&call("prime", &[&name("ma")]), &pos(&minus(&name("ma"), &x))), &q, &f))
+                })
+            })
+        })?;
+        let inner = w.rule_ge("mb", &inner);
+        Ok(w.lemma("someUse", &[&f, &goal], &[&c, &inner]))
     });
 }

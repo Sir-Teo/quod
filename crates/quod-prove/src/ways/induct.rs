@@ -81,24 +81,50 @@ impl Prover<'_, '_> {
         let k = ["ka", "kb"].into_iter().find(|k| !self.cx.iter().any(|f| f.says.has(&name(k))))?;
         self.induced.push(n.to_string());
         // What is supposed about n goes with it; powers bring their rules anew
-        let given: Vec<_> = self.cx.iter().filter(|f| f.says.has(&n) && f.says != nat(&n) && f.says.of::<1>("Pos").is_none() && !has_power(&f.says)).cloned().collect();
+        let given: Vec<_> = self.cx.iter().filter(|f| f.says.has(&n) && f.says != nat(&n) && !has_power(&f.says)).cloned().collect();
         let f = given.iter().rev().fold(goal.clone(), |g, f| imp(&f.says, &g));
         let was = std::mem::take(&mut self.cx);
         self.cx = was.iter().filter(|f| !f.says.has(&n)).cloned().collect();
         let at = |t: &Term| f.swap(&n, t);
         let k = name(k);
+        // `n >= 5` among the conditions: it begins there
+        let from = given.iter().enumerate().find_map(|(j, f)| {
+            let (t, more) = if let Some([o, t]) = f.says.of("<=") { if *o != number(0) { return None } (t, 0) } else { (f.says.of::<1>("Pos")?[0], 1) };
+            let c = Atoms(vec![n.clone()]).poly(t)?.univariate(0).filter(|c| c.len() == 2 && c[1].is_one())?;
+            let m = (-&c[0]).to_i64().filter(|_| c[0].is_int())? + more;
+            (m > 0 && m < 1000).then_some((j, m))
+        });
+        if let Some((_, m)) = from {
+            // What is supposed is n - m >= 0 and nothing about its size
+            let sized = |f: &Term| f.of::<2>("<=").is_some_and(|[_, t]| Atoms(vec![n.clone()]).poly(t).is_some_and(|p| p.nvars() < 2 && p.degree(0) == 1)) || f.of::<1>("Pos").is_some_and(|[t]| Atoms(vec![n.clone()]).poly(t).is_some_and(|p| p.nvars() < 2 && p.degree(0) == 1)) || f.of::<2>("<").is_some();
+            let rest: Vec<_> = given.iter().filter(|f| !sized(&f.says)).cloned().collect();
+            let f = rest.iter().rev().fold(goal.clone(), |g, f| imp(&f.says, &g));
+            let at = |t: &Term| f.swap(&n, t);
+            let mm = number(m);
+            let done = (|| {
+                let z = self.solve(&at(&mm))?;
+                let above = nn(&minus(&k, &mm));
+                let s = self.suppose(&nat(&k), |me, nk| { me.sums_at(&k, nk); me.suppose(&above, |me, _| me.suppose(&at(&k), |me, _| me.solve(&at(&plus(&k, &number(1)))))) })?;
+                let s = self.w.rule_ge(k.as_name()?, &s);
+                let nm = self.nat(&mm)?;
+                let p = fun("uc", &at(&name("uc")));
+                Some(self.w.lemma("inductFrom", &[&p, &mm], &[&nm, &z, &s]))
+            })();
+            self.cx = was;
+            self.induced.pop();
+            let all = done?;
+            self.notes.push(format!("Induction over {n} from {m} on: it holds for {n} = {m}, and if it holds for one number from there on, it holds for the next."));
+            let g = self.w.rule_sp(&all, &[&n]);
+            let nn_ = self.nat(&n)?;
+            let low = self.sure_nn(&minus(&n, &mm)).or_else(|| { let t = minus(&minus(&n, &number(m - 1)), &number(1)); let (d, wn) = (minus(&n, &number(m - 1)), self.known(|w, k| w.whole(&minus(&n, &number(m - 1)), k))?); let p = self.sure_pos(&d)?; let f = self.w.lemma("wholeStrict", &[&d], &[&wn, &p]); debug_assert!(f.says == nn(&t)); Some(self.w.recast("0<=", &f, &minus(&n, &mm))) })?;
+            let g = self.w.rule_mp(&g, &[&nn_, &low]);
+            return Some(self.w.rule_mp(&g, &rest.iter().collect::<Vec<_>>()));
+        }
         let done = (|| {
             let z = self.solve(&at(&number(0)))?;
             let next = plus(&k, &number(1));
             let s = self.suppose(&nat(&k), |me, nk| {
-                // The rules of the sums, for this k
-                for r in me.cx.clone() {
-                    if let Some((_, b)) = r.says.binds("all") { if b.of::<2>("=>").is_some_and(|[p, _]| p.of::<1>("Nat").is_some()) {
-                        let g = me.w.rule_sp(&r, &[&k]);
-                        let g = me.w.rule_mp(&g, &[nk]);
-                        me.know(&g);
-                    } }
-                }
+                me.sums_at(&k, nk);
                 me.suppose(&at(&k), |me, _| me.solve(&at(&next)))
             })?;
             let s = self.w.rule_ge(k.as_name()?, &s);
@@ -113,6 +139,16 @@ impl Prover<'_, '_> {
         let nn = self.nat(&n)?;
         let g = self.w.rule_mp(&g, &[&nn]);
         Some(self.w.rule_mp(&g, &given.iter().collect::<Vec<_>>()))
+    }
+    /// The rules of the sums, for this k
+    fn sums_at(&mut self, k: &Term, nk: &crate::write::Fact) {
+        for r in self.cx.clone() {
+            if let Some((_, b)) = r.says.binds("all") { if b.of::<2>("=>").is_some_and(|[p, _]| p.of::<1>("Nat").is_some()) {
+                let g = self.w.rule_sp(&r, &[k]);
+                let g = self.w.rule_mp(&g, &[nk]);
+                self.know(&g);
+            } }
+        }
     }
     fn next_rest(&mut self, goal: &Term) -> Try {
         let (_, body) = goal.binds("some")?;

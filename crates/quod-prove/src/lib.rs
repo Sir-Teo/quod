@@ -45,6 +45,10 @@ pub enum Outcome {
     Follows(Vec<laws::Given>, File),
     /// Numbers for which all of it holds, and how what was said fails for them
     DoesNotFollow { given: Vec<laws::Given>, values: String, says: String },
+    /// There is such a number: this one. With a file, if the format has words for all of it
+    Shown(Values, Option<File>),
+    /// The opposite, and its proof
+    Refuted(String, File),
     /// With what was tried
     CannotTell(String),
     /// The word that has no meaning here
@@ -77,7 +81,21 @@ pub fn read(text: &str) -> Option<Read> {
         Reading::Claim(s, asked) => Some(Read::Open(s, asked)),
         Reading::Unread(w, asked) => done(asked, Outcome::Unread(w)),
         Reading::Two(a, b) => done(false, Outcome::AskedBack(a, b)),
+        Reading::Primes(yes) => {
+            let (f, says) = (euclid()?, "for every natural number n there is a prime above n".to_string());
+            let (reading, outcome) = if yes { (format!("there are infinitely many primes: {says}"), Outcome::Proved(f)) } else { ("there are only finitely many primes".into(), Outcome::Refuted(says, f)) };
+            Some(Read::Done(Judged { reading, statement: None, asked: true, outcome }))
+        }
+        Reading::Open(why) => done(true, Outcome::CannotTell(why.into())),
     }
+}
+/// There is always another prime. The whole proof stands among the lemmas
+fn euclid() -> Option<File> {
+    let mut w = Writer::new(Book::shared(), vec![])?;
+    let c = w.lemma("euclid", &[], &[]);
+    let can = questions(&c.says).1.and_then(|q| Prover::new(&mut w).example(&q, &[number(1)]));
+    let notes = ["Take any natural number n. There is a number m above 0 that all numbers from 1 to n divide, for example 1 · 2 · 3 · ... · n.", "Now look at m + 1. A prime divides it, because every number above 1 has a prime that divides it.", "Suppose this prime were at most n. Then it would divide m as well, and so also (m + 1) - m = 1. No prime divides 1.", "So this prime is above n. There is a larger prime after every number, and the primes never end."];
+    accept(&w, "there are infinitely many primes", &[], &[], &c, None, can.as_ref(), None, notes.map(String::from).to_vec())
 }
 pub fn judge(text: &str) -> Option<Judged> {
     Some(match read(text)? { Read::Done(j) => j, Read::Open(s, asked) => settle(s, asked) })
@@ -96,6 +114,7 @@ pub fn valueless(s: &Statement) -> bool {
 pub fn settle(s: Statement, asked: bool) -> Judged {
     let done = |reading: String, s: Statement, outcome| Judged { reading, statement: Some(s), asked, outcome };
     if valueless(&s) { return done(s.say(false), s, Outcome::CannotTell("This is neither true nor false: one side has no value, because nothing can be divided by 0 and 0^0 is not fixed.".into())) }
+    if s.there { let o = there(&s); return done(s.say(false), s, o) }
     let search = refute::search(&s);
     if let Some(v) = search.found {
         let sides = sides(&s.claim, &v);
@@ -105,7 +124,8 @@ pub fn settle(s: Statement, asked: bool) -> Judged {
     if s.all_claims().any(|c| matches!(c, Claim::TwoPrimes(_))) { return done(s.say(false), s, Outcome::CannotTell(two_primes())) }
     let s = with_conditions(s);
     let added: Vec<Claim> = s.given[..s.added].to_vec();
-    let order = |c: &Claim| { fn f(c: &Claim) -> bool { match c { Claim::Rel(r, ..) => !matches!(r, Rel::Eq | Rel::Ne), Claim::Or(v) | Claim::And(v) => v.iter().any(f), _ => false } } f(c) };
+    let roots = s.has("Sqrt") || s.has("Abs");
+    let order = |c: &Claim| { let mut any = roots; c.each(&mut |c| any |= matches!(c, Claim::Rel(r, ..) if !matches!(r, Rel::Eq | Rel::Ne))); any };
     let real = s.letters.iter().any(|l| l.sort == Sort::Real);
     // Without an order it is tried for all numbers first, then for the real ones
     for any in if real && !s.all_claims().any(order) { &[true, false][..] } else { &[false][..] } {
@@ -116,9 +136,32 @@ pub fn settle(s: Statement, asked: bool) -> Judged {
         }
     }
     let exponent = s.letters.iter().any(|l| l.sort != Sort::Natural && s.all_claims().any(|c| c.formulas().iter().any(|e| e.any(&mut |t| matches!((t.head_name(), t.args()), (Some("Power"), [_, n]) if sentence::symbols(n).contains(&l.name))))));
-    let why = if s.has("Sqrt") { format!("Roots can't stand in a proof yet. {}", tried) }
+    // 97 is prime: a test decides it, and there is no file
+    if s.letters.is_empty() && s.given.is_empty() && s.claim.holds(&Values::new()) == Some(true) { return done(s.say(false), s, Outcome::Shown(Values::new(), None)) }
+    let why = if roots && search.fits.is_none() { "In a proof a root stands for a number whose square is known, and I found no fractions that fit all roots here.".into() }
         else if exponent { format!("A power stands in a proof only if its exponent is a natural number. {tried}") } else { format!("I have no proof. {}", tried) };
     done(s.say(false), s, Outcome::CannotTell(why))
+}
+/// `there is a number with ...`: one that fits, or a proof that none does
+fn there(s: &Statement) -> Outcome {
+    let none = s.none();
+    let search = refute::search(&none);
+    if let Some(v) = search.found { let f = shown(s, &v); return Outcome::Shown(v, f) }
+    let none = with_conditions(none);
+    match prove(&none, false, search.fits.as_ref()) {
+        Some(f) => Outcome::Refuted(none.say(false), f),
+        None => Outcome::CannotTell(format!("Among {} sets of whole numbers and fractions there was none that fits, and I have no proof that there is none.", search.tried)),
+    }
+}
+/// The file for a number that is there
+fn shown(s: &Statement, v: &Values) -> Option<File> {
+    let l = s.lower(false)?;
+    let e = l.whole(s);
+    let mut w = Writer::new(Book::shared(), l.letters.clone())?;
+    let at: Vec<Term> = s.letters.iter().map(|l| v.get(&l.name).cloned()).chain(l.roots.iter().map(|r| value(&r.of, v))).map(|r| r.map(number)).collect::<Option<_>>()?;
+    let c = with_numbers(&mut w, &e, &mut |w, e| Prover::new(w).example(e, &at))?;
+    let means = match questions(&e).0 { Some(q) => Some(statement(&mut w, &q, &mut vec![])?), None => None };
+    accept(&w, &s.say(false), &[], &[], &c, means.as_ref(), None, None, vec![])
 }
 /// The part of `A and B` that fails for these numbers, if there are parts
 pub fn broken<'a>(c: &'a Claim, v: &Values) -> Option<&'a Claim> {
@@ -142,30 +185,32 @@ fn two_primes() -> String {
 
 /// The conditions under which every division in the statement has a value, as far as they do not follow from what is supposed
 fn with_conditions(mut s: Statement) -> Statement {
-    let mut below: Vec<Expr> = vec![];
+    // What must not be 0, and what must not be below 0
+    let mut below: Vec<(Expr, bool)> = vec![];
     for c in s.all_claims() { for e in c.formulas() { e.any(&mut |t| {
         // 0^0 has no value either
-        if let (Some("Power"), [b, n]) = (t.head_name(), t.args()) { if n.as_i64().is_some_and(|n| n <= 0) && b.as_rat().is_none() && !below.contains(b) {
+        let new = match (t.head_name(), t.args()) { (Some("Power"), [b, n]) if n.as_i64().is_some_and(|n| n <= 0) => Some((b, false)), (Some("Sqrt"), [b]) => Some((b, true)), _ => None };
+        if let Some((b, root)) = new.filter(|n| n.0.as_rat().is_none() && !below.iter().any(|o| o.0 == *n.0 && o.1 == n.1)) {
             // A fraction inside another comes first
-            let at = below.iter().position(|o| o.any(&mut |t| t == b)).unwrap_or(below.len());
-            below.insert(at, b.clone());
-        } }
+            let at = below.iter().position(|o| o.0.any(&mut |t| t == b)).unwrap_or(below.len());
+            below.insert(at, (b.clone(), root));
+        }
         // What stands under the line of a sum is no letter of the statement
         t.head_name() == Some(DOTS)
     }); } }
     let mut added = vec![];
-    for b in below {
+    for (b, root) in below {
         let mut g = Gens::default();
         let Some(p) = to_poly(&b, &mut g) else { continue };
         let fractions = g.all().iter().any(|x| x.as_sym().is_none());
-        let parts: Vec<Expr> = if fractions { vec![b.clone()] } else { factor(&p).1.iter().map(|f| from_poly(&f.0, &g)).collect() };
+        let parts: Vec<Expr> = if fractions || root { vec![b.clone()] } else { factor(&p).1.iter().map(|f| from_poly(&f.0, &g)).collect() };
         for f in parts {
             let mut one = Gens::default();
             let p = to_poly(&f, &mut one);
             // 2 x - 1 is not 0: x is not 1/2
             let c = match p.as_ref().and_then(|p| p.univariate(0)).filter(|c| c.len() == 2 && one.all().len() == 1 && one.all()[0].as_sym().is_some()) {
-                Some(c) => Claim::Rel(Rel::Ne, one.all()[0].clone(), Expr::rat(&-c[0].clone() / &c[1])),
-                None => Claim::Rel(Rel::Ne, f, Expr::from(0)),
+                Some(c) => Claim::Rel(if !root { Rel::Ne } else if c[1].is_neg() { Rel::Le } else { Rel::Ge }, one.all()[0].clone(), Expr::rat(&-c[0].clone() / &c[1])),
+                None => Claim::Rel(if root { Rel::Ge } else { Rel::Ne }, f, Expr::from(0)),
             };
             let follows = { let mut t = s.clone(); t.given = added.iter().chain(&s.given).cloned().collect(); t.claim = c.clone(); refute::search(&t).found.is_none() && attempt(&t, false).is_some() };
             if !follows && !added.contains(&c) { added.push(c); }
@@ -179,7 +224,7 @@ fn with_conditions(mut s: Statement) -> Statement {
 fn attempt(s: &Statement, any: bool) -> Option<()> {
     let l = s.lower(any)?;
     let mut w = Writer::new(Book::shared(), l.letters.clone())?;
-    statement(&mut w, &l.whole(&s.letters), &mut vec![]).map(|_| ())
+    statement(&mut w, &l.whole(s), &mut vec![]).map(|_| ())
 }
 /// A proof of the closed statement e. Fractions of numbers are written as numbers while it is looked for
 fn statement(w: &mut Writer, e: &Term, notes: &mut Vec<String>) -> Try { with_numbers(w, e, &mut |w, e| { let mut p = Prover::new(w); let f = p.solve(e); notes.append(&mut p.notes); f }) }
@@ -206,7 +251,7 @@ fn with_numbers(w: &mut Writer, e: &Term, f: &mut dyn FnMut(&mut Writer, &Term) 
 /// The proof file for the statement, if one is found and the checker says about it what is meant
 pub fn prove(s: &Statement, any: bool, fits: Option<&Values>) -> Option<File> {
     let l = s.lower(any)?;
-    let e = l.whole(&s.letters);
+    let e = l.whole(s);
     let mut w = Writer::new(Book::shared(), l.letters.clone())?;
     let mut notes = vec![];
     let c = statement(&mut w, &e, &mut notes)?;
@@ -216,9 +261,11 @@ pub fn prove(s: &Statement, any: bool, fits: Option<&Values>) -> Option<File> {
         let mut p = Prover::new(w);
         // In the order in which they are bound
         let sums = l.sums.iter().map(|s| closed_form(&e, &s.name));
-        let at: Vec<Term> = sums.chain(s.letters.iter().map(|l| Some(number(fits?.get(&l.name)?.clone())))).collect::<Option<_>>()?;
+        let at: Vec<Term> = sums.chain(s.letters.iter().map(|l| Some(number(fits?.get(&l.name)?.clone())))).chain(l.roots.iter().map(|r| value(&r.of, fits?).map(number))).collect::<Option<_>>()?;
         p.example(q, &at)
     }));
+    // Without an example nobody knows that there is such a root
+    if can.is_none() && !l.roots.is_empty() { return None }
     accept(&w, &s.say(any), &[], &[], &c, means.as_ref(), can.as_ref(), None, notes)
 }
 /// S(n) = F in the statement: the function that has these values

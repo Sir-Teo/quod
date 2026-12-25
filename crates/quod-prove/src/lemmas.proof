@@ -2261,5 +2261,713 @@ wholeRest111 im (Pos ma) wholeRest110
 wholeRest112 im (Nat ma) wholeRest111
 wholeRest113 ge ma wholeRest112
 wholeRest ge na wholeRest113
+
+# lemma wholeStrict: (all na (=> (whole na) (=> (Pos na) (<= 0 (- na 1)))))
+wholeStrict1 as (whole na)
+wholeStrict2 as (Pos na)
+wholeStrict3 sp posNn na
+wholeStrict4 mp wholeStrict3 wholeStrict2
+wholeStrict5 sp wholeNat na
+wholeStrict6 mp wholeStrict5 wholeStrict1 wholeStrict4
+wholeStrict7 sp natGap na
+wholeStrict8 mp wholeStrict7 wholeStrict6 wholeStrict2
+wholeStrict9 im (Pos na) wholeStrict8
+wholeStrict10 im (whole na) wholeStrict9
+wholeStrict ge na wholeStrict10
+
+# lemma wholeSplit: (all na (=> (whole na) (| (<= 0 (- na)) (<= 0 (- na 1)))))
+wholeSplit1 as (whole na)
+wholeSplit2 sp wholeReal na
+wholeSplit3 mp wholeSplit2 wholeSplit1
+wholeSplit4 sp signs na
+wholeSplit5 mp wholeSplit4 wholeSplit3
+wholeSplit6 as (<= 0 na)
+wholeSplit7 sp nnCases na
+wholeSplit8 mp wholeSplit7 wholeSplit6
+wholeSplit9 as (Pos na)
+wholeSplit10 sp wholeStrict na
+wholeSplit11 mp wholeSplit10 wholeSplit1 wholeSplit9
+wholeSplit12 sp orRight (<= 0 (- na)) (<= 0 (- na 1))
+wholeSplit13 mp wholeSplit12 wholeSplit11
+wholeSplit14 im (Pos na) wholeSplit13
+wholeSplit15 as (= na 0)
+wholeSplit16 li 1
+wholeSplit17 sp posReal 1
+wholeSplit18 mp wholeSplit17 wholeSplit16
+wholeSplit19 sp realNeg 1
+wholeSplit20 mp wholeSplit19 wholeSplit18
+wholeSplit21 ri (- 1) -1
+wholeSplit22 rw (fun ua (Real ua)) wholeSplit21 wholeSplit20
+wholeSplit23 sp realMul -1 na
+wholeSplit24 mp wholeSplit23 wholeSplit22 wholeSplit3
+wholeSplit25 sp realMul -1 0
+wholeSplit26 mp wholeSplit25 wholeSplit22 realZero
+wholeSplit27 sp realAdd (- na) (- 0)
+wholeSplit28 mp wholeSplit27 wholeSplit24 wholeSplit26
+wholeSplit29 as (Pos (- (- (- na) 0)))
+wholeSplit30 ri (- (- (- na) 0)) (+ 0 (* 1 (- na 0)))
+wholeSplit31 rw (fun ua (= (- (- (- na) 0)) (+ 0 (* 1 (- ua 0))))) wholeSplit15 wholeSplit30
+wholeSplit32 ri (+ 0 (* 1 (- 0 0))) 0
+wholeSplit33 rw (fun ua (= (- (- (- na) 0)) ua)) wholeSplit32 wholeSplit31
+wholeSplit34 rw (fun ua (Pos ua)) wholeSplit33 wholeSplit29
+wholeSplit35 sp clash (Pos 0) False
+wholeSplit36 mp wholeSplit35 wholeSplit34 posZero
+wholeSplit37 im (Pos (- (- (- na) 0))) wholeSplit36
+wholeSplit38 sp nnContrary (- (- na) 0)
+wholeSplit39 mp wholeSplit38 wholeSplit28 wholeSplit37
+wholeSplit40 ri (- (- na) 0) (- na)
+wholeSplit41 rw (fun ua (<= 0 ua)) wholeSplit40 wholeSplit39
+wholeSplit42 sp orLeft (<= 0 (- na)) (<= 0 (- na 1))
+wholeSplit43 mp wholeSplit42 wholeSplit41
+wholeSplit44 im (= na 0) wholeSplit43
+wholeSplit45 sp orCases (Pos na) (= na 0) (| (<= 0 (- na)) (<= 0 (- na 1)))
+wholeSplit46 mp wholeSplit45 wholeSplit8 wholeSplit14 wholeSplit44
+wholeSplit47 im (<= 0 na) wholeSplit46
+wholeSplit48 as (Pos (- na))
+wholeSplit49 sp posNn (- na)
+wholeSplit50 mp wholeSplit49 wholeSplit48
+wholeSplit51 mp wholeSplit42 wholeSplit50
+wholeSplit52 im (Pos (- na)) wholeSplit51
+wholeSplit53 sp orCases (<= 0 na) (Pos (- na)) (| (<= 0 (- na)) (<= 0 (- na 1)))
+wholeSplit54 mp wholeSplit53 wholeSplit5 wholeSplit47 wholeSplit52
+wholeSplit55 im (whole na) wholeSplit54
+wholeSplit ge na wholeSplit55
+
+# lemma inductFrom: (all Pa (all ma (=> (Nat ma) (=> (Pa ma) (=> (all ka (=> (Nat ka) (=> (<= 0 (- ka ma)) (=> (Pa ka) (Pa (+ ka 1)))))) (all na (=> (Nat na) (=> (<= 0 (- na ma)) (Pa na)))))))))
+inductFrom1 as (Nat ma)
+inductFrom2 as (Pa ma)
+inductFrom3 as (all ka (=> (Nat ka) (=> (<= 0 (- ka ma)) (=> (Pa ka) (Pa (+ ka 1))))))
+inductFrom4 as (Nat na)
+inductFrom5 as (<= 0 (- na ma))
+inductFrom6 ri ma (+ ma 0)
+inductFrom7 rw (fun uc (Pa uc)) inductFrom6 inductFrom2
+inductFrom8 as (Nat ka)
+inductFrom9 as (Pa (+ ma ka))
+inductFrom10 sp natAdd ma ka
+inductFrom11 mp inductFrom10 inductFrom1 inductFrom8
+inductFrom12 sp natNn ka
+inductFrom13 mp inductFrom12 inductFrom8
+inductFrom14 ri ka (- (+ ma ka) ma)
+inductFrom15 rw (fun ua (<= 0 ua)) inductFrom14 inductFrom13
+inductFrom16 sp inductFrom3 (+ ma ka)
+inductFrom17 mp inductFrom16 inductFrom11 inductFrom15 inductFrom9
+inductFrom18 ri (+ ma ka 1) (+ ma (+ ka 1))
+inductFrom19 rw (fun uc (Pa uc)) inductFrom18 inductFrom17
+inductFrom20 im (Pa (+ ma ka)) inductFrom19
+inductFrom21 im (Nat ka) inductFrom20
+inductFrom22 ge ka inductFrom21
+inductFrom23 sp induct (fun uc (Pa (+ ma uc)))
+inductFrom24 mp inductFrom23 inductFrom7 inductFrom22
+inductFrom25 sp natSub na ma
+inductFrom26 mp inductFrom25 inductFrom4 inductFrom1 inductFrom5
+inductFrom27 sp inductFrom24 (- na ma)
+inductFrom28 mp inductFrom27 inductFrom26
+inductFrom29 ri (+ ma (- na ma)) na
+inductFrom30 rw (fun uc (Pa uc)) inductFrom29 inductFrom28
+inductFrom31 im (<= 0 (- na ma)) inductFrom30
+inductFrom32 im (Nat na) inductFrom31
+inductFrom33 ge na inductFrom32
+inductFrom34 im (all ka (=> (Nat ka) (=> (<= 0 (- ka ma)) (=> (Pa ka) (Pa (+ ka 1)))))) inductFrom33
+inductFrom35 im (Pa ma) inductFrom34
+inductFrom36 im (Nat ma) inductFrom35
+inductFrom37 ge ma inductFrom36
+inductFrom ge Pa inductFrom37
+
+# lemma squareSame: (all xa (all xb (=> (<= 0 xa) (=> (<= 0 xb) (=> (= (* xa xa) (* xb xb)) (= xa xb))))))
+squareSame1 as (<= 0 xa)
+squareSame2 as (<= 0 xb)
+squareSame3 as (= (* xa xa) (* xb xb))
+squareSame4 ri (* (- xa xb) (+ xa xb)) (+ 0 (* 1 (- (* xa xa) (* xb xb))))
+squareSame5 rw (fun ua (= (* (- xa xb) (+ xa xb)) (+ 0 (* 1 (- ua (* xb xb)))))) squareSame3 squareSame4
+squareSame6 ri (+ 0 (* 1 (- (* xb xb) (* xb xb)))) 0
+squareSame7 rw (fun ua (= (* (- xa xb) (+ xa xb)) ua)) squareSame6 squareSame5
+squareSame8 sp productZero (- xa xb) (+ xa xb)
+squareSame9 mp squareSame8 squareSame7
+squareSame10 as (= (- xa xb) 0)
+squareSame11 sp zeroSub xa xb
+squareSame12 mp squareSame11 squareSame10
+squareSame13 im (= (- xa xb) 0) squareSame12
+squareSame14 as (= (+ xa xb) 0)
+squareSame15 ri xb (+ (- xa) (* 1 (- (+ xa xb) 0)))
+squareSame16 rw (fun ua (= xb (+ (- xa) (* 1 (- ua 0))))) squareSame14 squareSame15
+squareSame17 ri (+ (- xa) (* 1 (- 0 0))) (- xa)
+squareSame18 rw (fun ua (= xb ua)) squareSame17 squareSame16
+squareSame19 rw (fun uc (<= 0 uc)) squareSame18 squareSame2
+squareSame20 sp nnBoth xa
+squareSame21 mp squareSame20 squareSame1 squareSame19
+squareSame22 ri xa (- (+ xb (* 2 (- xa 0))) (- (+ xa xb) 0))
+squareSame23 rw (fun ua (= xa (- (+ xb (* 2 (- ua 0))) (- (+ xa xb) 0)))) squareSame21 squareSame22
+squareSame24 rw (fun ua (= xa (- (+ xb (* 2 (- 0 0))) (- ua 0)))) squareSame14 squareSame23
+squareSame25 ri (- (+ xb (* 2 (- 0 0))) (- 0 0)) xb
+squareSame26 rw (fun ua (= xa ua)) squareSame25 squareSame24
+squareSame27 im (= (+ xa xb) 0) squareSame26
+squareSame28 sp orCases (= (- xa xb) 0) (= (+ xa xb) 0) (= xa xb)
+squareSame29 mp squareSame28 squareSame9 squareSame13 squareSame27
+squareSame30 im (= (* xa xa) (* xb xb)) squareSame29
+squareSame31 im (<= 0 xb) squareSame30
+squareSame32 im (<= 0 xa) squareSame31
+squareSame33 ge xb squareSame32
+squareSame ge xa squareSame33
+
+def prime (fun na (& (Nat na) (& (Pos (- na 1)) (all ma (all mb (=> (Nat ma) (Nat mb) (= na (* ma mb)) (| (= ma 1) (= mb 1))))))))
+
+# lemma primeUse: (all na (=> (prime na) (& (Nat na) (& (Pos (- na 1)) (all ma (all mb (=> (Nat ma) (=> (Nat mb) (=> (= na (* ma mb)) (| (= ma 1) (= mb 1)))))))))))
+primeUse1 as (prime na)
+primeUse2 df prime
+primeUse3 rw (fun gc (gc na)) primeUse2 primeUse1
+primeUse4 im (prime na) primeUse3
+primeUse ge na primeUse4
+
+# lemma primeMake: (all na (=> (& (Nat na) (& (Pos (- na 1)) (all ma (all mb (=> (Nat ma) (=> (Nat mb) (=> (= na (* ma mb)) (| (= ma 1) (= mb 1))))))))) (prime na)))
+primeMake1 as (& (Nat na) (& (Pos (- na 1)) (all ma (all mb (=> (Nat ma) (=> (Nat mb) (=> (= na (* ma mb)) (| (= ma 1) (= mb 1)))))))))
+primeMake2 df prime
+primeMake3 rf prime
+primeMake4 rw (fun gc (= gc prime)) primeMake2 primeMake3
+primeMake5 rw (fun gc (gc na)) primeMake4 primeMake1
+primeMake6 im (& (Nat na) (& (Pos (- na 1)) (all ma (all mb (=> (Nat ma) (=> (Nat mb) (=> (= na (* ma mb)) (| (= ma 1) (= mb 1))))))))) primeMake5
+primeMake ge na primeMake6
+
+# lemma primeNat: (all na (=> (prime na) (Nat na)))
+primeNat1 as (prime na)
+primeNat2 sp primeUse na
+primeNat3 mp primeNat2 primeNat1
+primeNat4 sp andLeft (Nat na) (& (Pos (- na 1)) (all ma (all mb (=> (Nat ma) (=> (Nat mb) (=> (= na (* ma mb)) (| (= ma 1) (= mb 1))))))))
+primeNat5 mp primeNat4 primeNat3
+primeNat6 sp andRight (Nat na) (& (Pos (- na 1)) (all ma (all mb (=> (Nat ma) (=> (Nat mb) (=> (= na (* ma mb)) (| (= ma 1) (= mb 1))))))))
+primeNat7 mp primeNat6 primeNat3
+primeNat8 im (prime na) primeNat5
+primeNat ge na primeNat8
+
+# lemma primeAbove: (all na (=> (prime na) (Pos (- na 1))))
+primeAbove1 as (prime na)
+primeAbove2 sp primeUse na
+primeAbove3 mp primeAbove2 primeAbove1
+primeAbove4 sp andLeft (Nat na) (& (Pos (- na 1)) (all ma (all mb (=> (Nat ma) (=> (Nat mb) (=> (= na (* ma mb)) (| (= ma 1) (= mb 1))))))))
+primeAbove5 mp primeAbove4 primeAbove3
+primeAbove6 sp andRight (Nat na) (& (Pos (- na 1)) (all ma (all mb (=> (Nat ma) (=> (Nat mb) (=> (= na (* ma mb)) (| (= ma 1) (= mb 1))))))))
+primeAbove7 mp primeAbove6 primeAbove3
+primeAbove8 sp andLeft (Pos (- na 1)) (all ma (all mb (=> (Nat ma) (=> (Nat mb) (=> (= na (* ma mb)) (| (= ma 1) (= mb 1)))))))
+primeAbove9 mp primeAbove8 primeAbove7
+primeAbove10 sp andRight (Pos (- na 1)) (all ma (all mb (=> (Nat ma) (=> (Nat mb) (=> (= na (* ma mb)) (| (= ma 1) (= mb 1)))))))
+primeAbove11 mp primeAbove10 primeAbove7
+primeAbove12 im (prime na) primeAbove9
+primeAbove ge na primeAbove12
+
+# lemma primeRest: (all na (all ma (=> (prime na) (=> (Nat ma) (=> (Pos (- ma 1)) (| (= na ma) (~ (some ud (& (whole ud) (= na (* ma ud)))))))))))
+primeRest1 as (prime na)
+primeRest2 as (Nat ma)
+primeRest3 as (Pos (- ma 1))
+primeRest4 sp eitherWay (some ud (& (whole ud) (= na (* ma ud))))
+primeRest5 as (some ud (& (whole ud) (= na (* ma ud))))
+primeRest6 as (& (whole ud) (= na (* ma ud)))
+primeRest7 sp andLeft (whole ud) (= na (* ma ud))
+primeRest8 mp primeRest7 primeRest6
+primeRest9 sp andRight (whole ud) (= na (* ma ud))
+primeRest10 mp primeRest9 primeRest6
+primeRest11 sp primeUse na
+primeRest12 mp primeRest11 primeRest1
+primeRest13 sp andLeft (Nat na) (& (Pos (- na 1)) (all ma (all mb (=> (Nat ma) (=> (Nat mb) (=> (= na (* ma mb)) (| (= ma 1) (= mb 1))))))))
+primeRest14 mp primeRest13 primeRest12
+primeRest15 sp andRight (Nat na) (& (Pos (- na 1)) (all ma (all mb (=> (Nat ma) (=> (Nat mb) (=> (= na (* ma mb)) (| (= ma 1) (= mb 1))))))))
+primeRest16 mp primeRest15 primeRest12
+primeRest17 sp andLeft (Pos (- na 1)) (all ma (all mb (=> (Nat ma) (=> (Nat mb) (=> (= na (* ma mb)) (| (= ma 1) (= mb 1)))))))
+primeRest18 mp primeRest17 primeRest16
+primeRest19 sp andRight (Pos (- na 1)) (all ma (all mb (=> (Nat ma) (=> (Nat mb) (=> (= na (* ma mb)) (| (= ma 1) (= mb 1)))))))
+primeRest20 mp primeRest19 primeRest16
+primeRest21 li 1
+primeRest22 sp posAdd (- ma 1) 1
+primeRest23 mp primeRest22 primeRest3 primeRest21
+primeRest24 ri (+ (- ma 1) 1) ma
+primeRest25 rw (fun ua (Pos ua)) primeRest24 primeRest23
+primeRest26 sp posAdd (- na 1) 1
+primeRest27 mp primeRest26 primeRest18 primeRest21
+primeRest28 ri (+ (- na 1) 1) na
+primeRest29 rw (fun ua (Pos ua)) primeRest28 primeRest27
+primeRest30 rw (fun uc (Pos uc)) primeRest10 primeRest29
+primeRest31 sp posDivide ma ud
+primeRest32 mp primeRest31 primeRest25 primeRest30
+primeRest33 sp posNn ud
+primeRest34 mp primeRest33 primeRest32
+primeRest35 sp wholeNat ud
+primeRest36 mp primeRest35 primeRest8 primeRest34
+primeRest37 sp primeRest20 ma ud
+primeRest38 mp primeRest37 primeRest2 primeRest36 primeRest10
+primeRest39 as (= ma 1)
+primeRest40 ri (- ma 1) (+ 0 (* 1 (- ma 1)))
+primeRest41 rw (fun ua (= (- ma 1) (+ 0 (* 1 (- ua 1))))) primeRest39 primeRest40
+primeRest42 ri (+ 0 (* 1 (- 1 1))) 0
+primeRest43 rw (fun ua (= (- ma 1) ua)) primeRest42 primeRest41
+primeRest44 sp posNotZero (- ma 1)
+primeRest45 mp primeRest44 primeRest3
+primeRest46 sp clash (= (- ma 1) 0) (| (= na ma) (~ (some ud (& (whole ud) (= na (* ma ud))))))
+primeRest47 mp primeRest46 primeRest43 primeRest45
+primeRest48 im (= ma 1) primeRest47
+primeRest49 as (= ud 1)
+primeRest50 ri na (+ ma (* ma (- ud 1)) (* 1 (- na (* ma ud))))
+primeRest51 rw (fun ua (= na (+ ma (* ma (- ua 1)) (* 1 (- na (* ma ud)))))) primeRest49 primeRest50
+primeRest52 rw (fun ua (= na (+ ma (* ma (- 1 1)) (* 1 (- ua (* ma ud)))))) primeRest10 primeRest51
+primeRest53 ri (+ ma (* ma (- 1 1)) (* 1 (- (* ma ud) (* ma ud)))) ma
+primeRest54 rw (fun ua (= na ua)) primeRest53 primeRest52
+primeRest55 sp orLeft (= na ma) (~ (some ud (& (whole ud) (= na (* ma ud)))))
+primeRest56 mp primeRest55 primeRest54
+primeRest57 im (= ud 1) primeRest56
+primeRest58 sp orCases (= ma 1) (= ud 1) (| (= na ma) (~ (some ud (& (whole ud) (= na (* ma ud))))))
+primeRest59 mp primeRest58 primeRest38 primeRest48 primeRest57
+primeRest60 im (& (whole ud) (= na (* ma ud))) primeRest59
+primeRest61 ge ud primeRest60
+primeRest62 sp someUse (fun ud (& (whole ud) (= na (* ma ud)))) (| (= na ma) (~ (some ud (& (whole ud) (= na (* ma ud))))))
+primeRest63 mp primeRest62 primeRest5 primeRest61
+primeRest64 im (some ud (& (whole ud) (= na (* ma ud)))) primeRest63
+primeRest65 as (~ (some ud (& (whole ud) (= na (* ma ud)))))
+primeRest66 sp orRight (= na ma) (~ (some ud (& (whole ud) (= na (* ma ud)))))
+primeRest67 mp primeRest66 primeRest65
+primeRest68 im (~ (some ud (& (whole ud) (= na (* ma ud))))) primeRest67
+primeRest69 sp orCases (some ud (& (whole ud) (= na (* ma ud)))) (~ (some ud (& (whole ud) (= na (* ma ud))))) (| (= na ma) (~ (some ud (& (whole ud) (= na (* ma ud))))))
+primeRest70 mp primeRest69 primeRest4 primeRest64 primeRest68
+primeRest71 im (Pos (- ma 1)) primeRest70
+primeRest72 im (Nat ma) primeRest71
+primeRest73 im (prime na) primeRest72
+primeRest74 ge ma primeRest73
+primeRest ge na primeRest74
+
+# lemma commonMultiple: (all na (=> (Nat na) (some ma (& (Nat ma) (& (Pos ma) (all ka (=> (Nat ka) (=> (Pos ka) (=> (<= 0 (- na ka)) (some ub (& (Nat ub) (= ma (* ka ub)))))))))))))
+commonMultiple1 as (Nat na)
+commonMultiple2 as (Nat ka)
+commonMultiple3 as (Pos ka)
+commonMultiple4 as (<= 0 (- 0 ka))
+commonMultiple5 ri (- 0 ka) (- ka)
+commonMultiple6 rw (fun ua (<= 0 ua)) commonMultiple5 commonMultiple4
+commonMultiple7 ri ka (- (- ka))
+commonMultiple8 rw (fun ua (Pos ua)) commonMultiple7 commonMultiple3
+commonMultiple9 sp nnClash (- ka)
+commonMultiple10 mp commonMultiple9 commonMultiple6 commonMultiple8
+commonMultiple11 sp falseAny (some ub (& (Nat ub) (= 1 (* ka ub))))
+commonMultiple12 mp commonMultiple11 commonMultiple10
+commonMultiple13 im (<= 0 (- 0 ka)) commonMultiple12
+commonMultiple14 im (Pos ka) commonMultiple13
+commonMultiple15 im (Nat ka) commonMultiple14
+commonMultiple16 ge ka commonMultiple15
+commonMultiple17 sp natNext 0
+commonMultiple18 mp commonMultiple17 natZero
+commonMultiple19 ri (+ 0 1) 1
+commonMultiple20 rw (fun ua (Nat ua)) commonMultiple19 commonMultiple18
+commonMultiple21 li 1
+commonMultiple22 sp andMake (Pos 1) (all ka (=> (Nat ka) (=> (Pos ka) (=> (<= 0 (- 0 ka)) (some ub (& (Nat ub) (= 1 (* ka ub))))))))
+commonMultiple23 mp commonMultiple22 commonMultiple21 commonMultiple16
+commonMultiple24 sp andMake (Nat 1) (& (Pos 1) (all ka (=> (Nat ka) (=> (Pos ka) (=> (<= 0 (- 0 ka)) (some ub (& (Nat ub) (= 1 (* ka ub)))))))))
+commonMultiple25 mp commonMultiple24 commonMultiple20 commonMultiple23
+commonMultiple26 sp someMake (fun ma (& (Nat ma) (& (Pos ma) (all ka (=> (Nat ka) (=> (Pos ka) (=> (<= 0 (- 0 ka)) (some ub (& (Nat ub) (= ma (* ka ub))))))))))) 1
+commonMultiple27 mp commonMultiple26 commonMultiple25
+commonMultiple28 as (Nat kb)
+commonMultiple29 as (some ma (& (Nat ma) (& (Pos ma) (all ka (=> (Nat ka) (=> (Pos ka) (=> (<= 0 (- kb ka)) (some ub (& (Nat ub) (= ma (* ka ub)))))))))))
+commonMultiple30 as (& (Nat ma) (& (Pos ma) (all ka (=> (Nat ka) (=> (Pos ka) (=> (<= 0 (- kb ka)) (some ub (& (Nat ub) (= ma (* ka ub))))))))))
+commonMultiple31 sp andLeft (Nat ma) (& (Pos ma) (all ka (=> (Nat ka) (=> (Pos ka) (=> (<= 0 (- kb ka)) (some ub (& (Nat ub) (= ma (* ka ub)))))))))
+commonMultiple32 mp commonMultiple31 commonMultiple30
+commonMultiple33 sp andRight (Nat ma) (& (Pos ma) (all ka (=> (Nat ka) (=> (Pos ka) (=> (<= 0 (- kb ka)) (some ub (& (Nat ub) (= ma (* ka ub)))))))))
+commonMultiple34 mp commonMultiple33 commonMultiple30
+commonMultiple35 sp andLeft (Pos ma) (all ka (=> (Nat ka) (=> (Pos ka) (=> (<= 0 (- kb ka)) (some ub (& (Nat ub) (= ma (* ka ub))))))))
+commonMultiple36 mp commonMultiple35 commonMultiple34
+commonMultiple37 sp andRight (Pos ma) (all ka (=> (Nat ka) (=> (Pos ka) (=> (<= 0 (- kb ka)) (some ub (& (Nat ub) (= ma (* ka ub))))))))
+commonMultiple38 mp commonMultiple37 commonMultiple34
+commonMultiple39 sp natNext kb
+commonMultiple40 mp commonMultiple39 commonMultiple28
+commonMultiple41 sp natMul ma (+ kb 1)
+commonMultiple42 mp commonMultiple41 commonMultiple32 commonMultiple40
+commonMultiple43 sp natNn kb
+commonMultiple44 mp commonMultiple43 commonMultiple28
+commonMultiple45 sp posNnAdd 1 kb
+commonMultiple46 mp commonMultiple45 commonMultiple21 commonMultiple44
+commonMultiple47 ri (+ 1 kb) (+ kb 1)
+commonMultiple48 rw (fun ua (Pos ua)) commonMultiple47 commonMultiple46
+commonMultiple49 sp posMul ma (+ kb 1)
+commonMultiple50 mp commonMultiple49 commonMultiple36 commonMultiple48
+commonMultiple51 as (<= 0 (- (+ kb 1) ka))
+commonMultiple52 sp nnCases (- (+ kb 1) ka)
+commonMultiple53 mp commonMultiple52 commonMultiple51
+commonMultiple54 as (Pos (- (+ kb 1) ka))
+commonMultiple55 sp natSub (+ kb 1) ka
+commonMultiple56 mp commonMultiple55 commonMultiple40 commonMultiple2 commonMultiple51
+commonMultiple57 sp natGap (- (+ kb 1) ka)
+commonMultiple58 mp commonMultiple57 commonMultiple56 commonMultiple54
+commonMultiple59 ri (- (- (+ kb 1) ka) 1) (- kb ka)
+commonMultiple60 rw (fun ua (<= 0 ua)) commonMultiple59 commonMultiple58
+commonMultiple61 sp commonMultiple38 ka
+commonMultiple62 mp commonMultiple61 commonMultiple2 commonMultiple3 commonMultiple60
+commonMultiple63 as (& (Nat ub) (= ma (* ka ub)))
+commonMultiple64 sp andLeft (Nat ub) (= ma (* ka ub))
+commonMultiple65 mp commonMultiple64 commonMultiple63
+commonMultiple66 sp andRight (Nat ub) (= ma (* ka ub))
+commonMultiple67 mp commonMultiple66 commonMultiple63
+commonMultiple68 sp natMul ub (+ kb 1)
+commonMultiple69 mp commonMultiple68 commonMultiple65 commonMultiple40
+commonMultiple70 ri (* ma (+ kb 1)) (+ (* ka (* ub (+ kb 1))) (* (+ 1 kb) (- ma (* ka ub))))
+commonMultiple71 rw (fun ua (= (* ma (+ kb 1)) (+ (* ka (* ub (+ kb 1))) (* (+ 1 kb) (- ua (* ka ub)))))) commonMultiple67 commonMultiple70
+commonMultiple72 ri (+ (* ka (* ub (+ kb 1))) (* (+ 1 kb) (- (* ka ub) (* ka ub)))) (* ka (* ub (+ kb 1)))
+commonMultiple73 rw (fun ua (= (* ma (+ kb 1)) ua)) commonMultiple72 commonMultiple71
+commonMultiple74 sp andMake (Nat (* ub (+ kb 1))) (= (* ma (+ kb 1)) (* ka (* ub (+ kb 1))))
+commonMultiple75 mp commonMultiple74 commonMultiple69 commonMultiple73
+commonMultiple76 sp someMake (fun ub (& (Nat ub) (= (* ma (+ kb 1)) (* ka ub)))) (* ub (+ kb 1))
+commonMultiple77 mp commonMultiple76 commonMultiple75
+commonMultiple78 im (& (Nat ub) (= ma (* ka ub))) commonMultiple77
+commonMultiple79 ge ub commonMultiple78
+commonMultiple80 sp someUse (fun ub (& (Nat ub) (= ma (* ka ub)))) (some ub (& (Nat ub) (= (* ma (+ kb 1)) (* ka ub))))
+commonMultiple81 mp commonMultiple80 commonMultiple62 commonMultiple79
+commonMultiple82 im (Pos (- (+ kb 1) ka)) commonMultiple81
+commonMultiple83 as (= (- (+ kb 1) ka) 0)
+commonMultiple84 ri (* ma (+ kb 1)) (+ (* ka ma) (* ma (- (- (+ kb 1) ka) 0)))
+commonMultiple85 rw (fun ua (= (* ma (+ kb 1)) (+ (* ka ma) (* ma (- ua 0))))) commonMultiple83 commonMultiple84
+commonMultiple86 ri (+ (* ka ma) (* ma (- 0 0))) (* ka ma)
+commonMultiple87 rw (fun ua (= (* ma (+ kb 1)) ua)) commonMultiple86 commonMultiple85
+commonMultiple88 sp andMake (Nat ma) (= (* ma (+ kb 1)) (* ka ma))
+commonMultiple89 mp commonMultiple88 commonMultiple32 commonMultiple87
+commonMultiple90 sp someMake (fun ub (& (Nat ub) (= (* ma (+ kb 1)) (* ka ub)))) ma
+commonMultiple91 mp commonMultiple90 commonMultiple89
+commonMultiple92 im (= (- (+ kb 1) ka) 0) commonMultiple91
+commonMultiple93 sp orCases (Pos (- (+ kb 1) ka)) (= (- (+ kb 1) ka) 0) (some ub (& (Nat ub) (= (* ma (+ kb 1)) (* ka ub))))
+commonMultiple94 mp commonMultiple93 commonMultiple53 commonMultiple82 commonMultiple92
+commonMultiple95 im (<= 0 (- (+ kb 1) ka)) commonMultiple94
+commonMultiple96 im (Pos ka) commonMultiple95
+commonMultiple97 im (Nat ka) commonMultiple96
+commonMultiple98 ge ka commonMultiple97
+commonMultiple99 sp andMake (Pos (* ma (+ kb 1))) (all ka (=> (Nat ka) (=> (Pos ka) (=> (<= 0 (- (+ kb 1) ka)) (some ub (& (Nat ub) (= (* ma (+ kb 1)) (* ka ub))))))))
+commonMultiple100 mp commonMultiple99 commonMultiple50 commonMultiple98
+commonMultiple101 sp andMake (Nat (* ma (+ kb 1))) (& (Pos (* ma (+ kb 1))) (all ka (=> (Nat ka) (=> (Pos ka) (=> (<= 0 (- (+ kb 1) ka)) (some ub (& (Nat ub) (= (* ma (+ kb 1)) (* ka ub)))))))))
+commonMultiple102 mp commonMultiple101 commonMultiple42 commonMultiple100
+commonMultiple103 sp someMake (fun ma (& (Nat ma) (& (Pos ma) (all ka (=> (Nat ka) (=> (Pos ka) (=> (<= 0 (- (+ kb 1) ka)) (some ub (& (Nat ub) (= ma (* ka ub))))))))))) (* ma (+ kb 1))
+commonMultiple104 mp commonMultiple103 commonMultiple102
+commonMultiple105 im (& (Nat ma) (& (Pos ma) (all ka (=> (Nat ka) (=> (Pos ka) (=> (<= 0 (- kb ka)) (some ub (& (Nat ub) (= ma (* ka ub)))))))))) commonMultiple104
+commonMultiple106 ge ma commonMultiple105
+commonMultiple107 sp someUse (fun ma (& (Nat ma) (& (Pos ma) (all ka (=> (Nat ka) (=> (Pos ka) (=> (<= 0 (- kb ka)) (some ub (& (Nat ub) (= ma (* ka ub))))))))))) (some ma (& (Nat ma) (& (Pos ma) (all ka (=> (Nat ka) (=> (Pos ka) (=> (<= 0 (- (+ kb 1) ka)) (some ub (& (Nat ub) (= ma (* ka ub)))))))))))
+commonMultiple108 mp commonMultiple107 commonMultiple29 commonMultiple106
+commonMultiple109 im (some ma (& (Nat ma) (& (Pos ma) (all ka (=> (Nat ka) (=> (Pos ka) (=> (<= 0 (- kb ka)) (some ub (& (Nat ub) (= ma (* ka ub))))))))))) commonMultiple108
+commonMultiple110 im (Nat kb) commonMultiple109
+commonMultiple111 ge kb commonMultiple110
+commonMultiple112 sp induct (fun uc (some ma (& (Nat ma) (& (Pos ma) (all ka (=> (Nat ka) (=> (Pos ka) (=> (<= 0 (- uc ka)) (some ub (& (Nat ub) (= ma (* ka ub))))))))))))
+commonMultiple113 mp commonMultiple112 commonMultiple27 commonMultiple111
+commonMultiple114 sp commonMultiple113 na
+commonMultiple115 mp commonMultiple114 commonMultiple1
+commonMultiple116 im (Nat na) commonMultiple115
+commonMultiple ge na commonMultiple116
+
+# lemma primeFactor: (all na (=> (Nat na) (all mb (=> (Nat mb) (=> (Pos (- mb 1)) (=> (<= 0 (- na mb)) (some ma (& (prime ma) (some ub (& (Nat ub) (= mb (* ma ub))))))))))))
+primeFactor1 as (Nat na)
+primeFactor2 as (Nat mb)
+primeFactor3 as (Pos (- mb 1))
+primeFactor4 as (<= 0 (- na mb))
+primeFactor5 li 1
+primeFactor6 as (<= 0 (- 0 mb))
+primeFactor7 sp posAdd (- mb 1) 1
+primeFactor8 mp primeFactor7 primeFactor3 primeFactor5
+primeFactor9 ri (+ (- mb 1) 1) (- (- 0 mb))
+primeFactor10 rw (fun ua (Pos ua)) primeFactor9 primeFactor8
+primeFactor11 sp nnClash (- 0 mb)
+primeFactor12 mp primeFactor11 primeFactor6 primeFactor10
+primeFactor13 sp falseAny (some ma (& (prime ma) (some ub (& (Nat ub) (= mb (* ma ub))))))
+primeFactor14 mp primeFactor13 primeFactor12
+primeFactor15 im (<= 0 (- 0 mb)) primeFactor14
+primeFactor16 im (Pos (- mb 1)) primeFactor15
+primeFactor17 im (Nat mb) primeFactor16
+primeFactor18 ge mb primeFactor17
+primeFactor19 as (Nat kb)
+primeFactor20 as (all mb (=> (Nat mb) (=> (Pos (- mb 1)) (=> (<= 0 (- kb mb)) (some ma (& (prime ma) (some ub (& (Nat ub) (= mb (* ma ub))))))))))
+primeFactor21 as (<= 0 (- (+ kb 1) mb))
+primeFactor22 as (~ (some ma (& (prime ma) (some ub (& (Nat ub) (= mb (* ma ub)))))))
+primeFactor23 as (Nat ka)
+primeFactor24 as (= mb (* ka na))
+primeFactor25 ri (+ (- mb 1) 1) mb
+primeFactor26 rw (fun ua (Pos ua)) primeFactor25 primeFactor8
+primeFactor27 rw (fun uc (Pos uc)) primeFactor24 primeFactor26
+primeFactor28 sp natNn na
+primeFactor29 mp primeFactor28 primeFactor1
+primeFactor30 sp nnCases na
+primeFactor31 mp primeFactor30 primeFactor29
+primeFactor32 as (Pos na)
+primeFactor33 ri (* ka na) (* na ka)
+primeFactor34 rw (fun ua (Pos ua)) primeFactor33 primeFactor27
+primeFactor35 sp posDivide na ka
+primeFactor36 mp primeFactor35 primeFactor32 primeFactor34
+primeFactor37 sp natGap ka
+primeFactor38 mp primeFactor37 primeFactor23 primeFactor36
+primeFactor39 sp nnCases (- ka 1)
+primeFactor40 mp primeFactor39 primeFactor38
+primeFactor41 as (Pos (- ka 1))
+primeFactor42 sp orRight (= (- ka 1) 0) (Pos (- ka 1))
+primeFactor43 mp primeFactor42 primeFactor41
+primeFactor44 im (Pos (- ka 1)) primeFactor43
+primeFactor45 as (= (- ka 1) 0)
+primeFactor46 sp orLeft (= (- ka 1) 0) (Pos (- ka 1))
+primeFactor47 mp primeFactor46 primeFactor45
+primeFactor48 im (= (- ka 1) 0) primeFactor47
+primeFactor49 sp orCases (Pos (- ka 1)) (= (- ka 1) 0) (| (= (- ka 1) 0) (Pos (- ka 1)))
+primeFactor50 mp primeFactor49 primeFactor40 primeFactor44 primeFactor48
+primeFactor51 im (Pos na) primeFactor50
+primeFactor52 as (= na 0)
+primeFactor53 ri (* ka na) (+ 0 (* ka (- na 0)))
+primeFactor54 rw (fun ua (= (* ka na) (+ 0 (* ka (- ua 0))))) primeFactor52 primeFactor53
+primeFactor55 ri (+ 0 (* ka (- 0 0))) 0
+primeFactor56 rw (fun ua (= (* ka na) ua)) primeFactor55 primeFactor54
+primeFactor57 sp posNotZero (* ka na)
+primeFactor58 mp primeFactor57 primeFactor27
+primeFactor59 sp clash (= (* ka na) 0) (| (= (- ka 1) 0) (Pos (- ka 1)))
+primeFactor60 mp primeFactor59 primeFactor56 primeFactor58
+primeFactor61 im (= na 0) primeFactor60
+primeFactor62 sp orCases (Pos na) (= na 0) (| (= (- ka 1) 0) (Pos (- ka 1)))
+primeFactor63 mp primeFactor62 primeFactor31 primeFactor51 primeFactor61
+primeFactor64 sp natNn ka
+primeFactor65 mp primeFactor64 primeFactor23
+primeFactor66 sp nnCases ka
+primeFactor67 mp primeFactor66 primeFactor65
+primeFactor68 as (Pos ka)
+primeFactor69 sp posDivide ka na
+primeFactor70 mp primeFactor69 primeFactor68 primeFactor27
+primeFactor71 sp natGap na
+primeFactor72 mp primeFactor71 primeFactor1 primeFactor70
+primeFactor73 sp nnCases (- na 1)
+primeFactor74 mp primeFactor73 primeFactor72
+primeFactor75 as (Pos (- na 1))
+primeFactor76 sp orRight (= (- na 1) 0) (Pos (- na 1))
+primeFactor77 mp primeFactor76 primeFactor75
+primeFactor78 im (Pos (- na 1)) primeFactor77
+primeFactor79 as (= (- na 1) 0)
+primeFactor80 sp orLeft (= (- na 1) 0) (Pos (- na 1))
+primeFactor81 mp primeFactor80 primeFactor79
+primeFactor82 im (= (- na 1) 0) primeFactor81
+primeFactor83 sp orCases (Pos (- na 1)) (= (- na 1) 0) (| (= (- na 1) 0) (Pos (- na 1)))
+primeFactor84 mp primeFactor83 primeFactor74 primeFactor78 primeFactor82
+primeFactor85 im (Pos ka) primeFactor84
+primeFactor86 as (= ka 0)
+primeFactor87 ri (* ka na) (+ 0 (* na (- ka 0)))
+primeFactor88 rw (fun ua (= (* ka na) (+ 0 (* na (- ua 0))))) primeFactor86 primeFactor87
+primeFactor89 ri (+ 0 (* na (- 0 0))) 0
+primeFactor90 rw (fun ua (= (* ka na) ua)) primeFactor89 primeFactor88
+primeFactor91 sp clash (= (* ka na) 0) (| (= (- na 1) 0) (Pos (- na 1)))
+primeFactor92 mp primeFactor91 primeFactor90 primeFactor58
+primeFactor93 im (= ka 0) primeFactor92
+primeFactor94 sp orCases (Pos ka) (= ka 0) (| (= (- na 1) 0) (Pos (- na 1)))
+primeFactor95 mp primeFactor94 primeFactor67 primeFactor85 primeFactor93
+primeFactor96 sp zeroSub ka 1
+primeFactor97 mp primeFactor96 primeFactor45
+primeFactor98 sp orLeft (= ka 1) (= na 1)
+primeFactor99 mp primeFactor98 primeFactor97
+primeFactor100 im (= (- ka 1) 0) primeFactor99
+primeFactor101 sp zeroSub na 1
+primeFactor102 mp primeFactor101 primeFactor79
+primeFactor103 sp orRight (= ka 1) (= na 1)
+primeFactor104 mp primeFactor103 primeFactor102
+primeFactor105 im (= (- na 1) 0) primeFactor104
+primeFactor106 sp posAdd (- ka 1) 1
+primeFactor107 mp primeFactor106 primeFactor41 primeFactor5
+primeFactor108 ri (+ (- ka 1) 1) ka
+primeFactor109 rw (fun ua (Pos ua)) primeFactor108 primeFactor107
+primeFactor110 sp posMul ka (- na 1)
+primeFactor111 mp primeFactor110 primeFactor109 primeFactor75
+primeFactor112 ri (* ka (- na 1)) (- (* ka na) ka)
+primeFactor113 rw (fun ua (Pos ua)) primeFactor112 primeFactor111
+primeFactor114 rf mb
+primeFactor115 rw (fun ua (= ua mb)) primeFactor24 primeFactor114
+primeFactor116 rw (fun uc (Pos (- uc ka))) primeFactor115 primeFactor113
+primeFactor117 sp posNn (- mb ka)
+primeFactor118 mp primeFactor117 primeFactor116
+primeFactor119 sp natSub mb ka
+primeFactor120 mp primeFactor119 primeFactor2 primeFactor23 primeFactor118
+primeFactor121 sp natGap (- mb ka)
+primeFactor122 mp primeFactor121 primeFactor120 primeFactor116
+primeFactor123 sp nnAdd (- (- mb ka) 1) (- (+ kb 1) mb)
+primeFactor124 mp primeFactor123 primeFactor122 primeFactor21
+primeFactor125 ri (+ (- (- mb ka) 1) (- (+ kb 1) mb)) (- kb ka)
+primeFactor126 rw (fun ua (<= 0 ua)) primeFactor125 primeFactor124
+primeFactor127 sp primeFactor20 ka
+primeFactor128 mp primeFactor127 primeFactor23 primeFactor41 primeFactor126
+primeFactor129 as (& (prime ma) (some ub (& (Nat ub) (= ka (* ma ub)))))
+primeFactor130 sp andLeft (prime ma) (some ub (& (Nat ub) (= ka (* ma ub))))
+primeFactor131 mp primeFactor130 primeFactor129
+primeFactor132 sp andRight (prime ma) (some ub (& (Nat ub) (= ka (* ma ub))))
+primeFactor133 mp primeFactor132 primeFactor129
+primeFactor134 as (& (Nat ub) (= ka (* ma ub)))
+primeFactor135 sp andLeft (Nat ub) (= ka (* ma ub))
+primeFactor136 mp primeFactor135 primeFactor134
+primeFactor137 sp andRight (Nat ub) (= ka (* ma ub))
+primeFactor138 mp primeFactor137 primeFactor134
+primeFactor139 sp natMul ub na
+primeFactor140 mp primeFactor139 primeFactor136 primeFactor1
+primeFactor141 ri mb (+ (* ma (* ub na)) (* 1 (- mb (* ka na))) (* na (- ka (* ma ub))))
+primeFactor142 rw (fun ua (= mb (+ (* ma (* ub na)) (* 1 (- ua (* ka na))) (* na (- ka (* ma ub)))))) primeFactor24 primeFactor141
+primeFactor143 rw (fun ua (= mb (+ (* ma (* ub na)) (* 1 (- (* ka na) (* ka na))) (* na (- ua (* ma ub)))))) primeFactor138 primeFactor142
+primeFactor144 ri (+ (* ma (* ub na)) (* 1 (- (* ka na) (* ka na))) (* na (- (* ma ub) (* ma ub)))) (* ma (* ub na))
+primeFactor145 rw (fun ua (= mb ua)) primeFactor144 primeFactor143
+primeFactor146 sp andMake (Nat (* ub na)) (= mb (* ma (* ub na)))
+primeFactor147 mp primeFactor146 primeFactor140 primeFactor145
+primeFactor148 sp someMake (fun ub (& (Nat ub) (= mb (* ma ub)))) (* ub na)
+primeFactor149 mp primeFactor148 primeFactor147
+primeFactor150 sp andMake (prime ma) (some ub (& (Nat ub) (= mb (* ma ub))))
+primeFactor151 mp primeFactor150 primeFactor131 primeFactor149
+primeFactor152 sp someMake (fun ma (& (prime ma) (some ub (& (Nat ub) (= mb (* ma ub)))))) ma
+primeFactor153 mp primeFactor152 primeFactor151
+primeFactor154 im (& (Nat ub) (= ka (* ma ub))) primeFactor153
+primeFactor155 ge ub primeFactor154
+primeFactor156 sp someUse (fun ub (& (Nat ub) (= ka (* ma ub)))) (some ma (& (prime ma) (some ub (& (Nat ub) (= mb (* ma ub))))))
+primeFactor157 mp primeFactor156 primeFactor133 primeFactor155
+primeFactor158 im (& (prime ma) (some ub (& (Nat ub) (= ka (* ma ub))))) primeFactor157
+primeFactor159 ge ma primeFactor158
+primeFactor160 sp someUse (fun ma (& (prime ma) (some ub (& (Nat ub) (= ka (* ma ub)))))) (some ma (& (prime ma) (some ub (& (Nat ub) (= mb (* ma ub))))))
+primeFactor161 mp primeFactor160 primeFactor128 primeFactor159
+primeFactor162 sp clash (some ma (& (prime ma) (some ub (& (Nat ub) (= mb (* ma ub)))))) (| (= ka 1) (= na 1))
+primeFactor163 mp primeFactor162 primeFactor161 primeFactor22
+primeFactor164 im (Pos (- na 1)) primeFactor163
+primeFactor165 sp orCases (= (- na 1) 0) (Pos (- na 1)) (| (= ka 1) (= na 1))
+primeFactor166 mp primeFactor165 primeFactor95 primeFactor105 primeFactor164
+primeFactor167 im (Pos (- ka 1)) primeFactor166
+primeFactor168 sp orCases (= (- ka 1) 0) (Pos (- ka 1)) (| (= ka 1) (= na 1))
+primeFactor169 mp primeFactor168 primeFactor63 primeFactor100 primeFactor167
+primeFactor170 im (= mb (* ka na)) primeFactor169
+primeFactor171 im (Nat na) primeFactor170
+primeFactor172 im (Nat ka) primeFactor171
+primeFactor173 ge na primeFactor172
+primeFactor174 ge ka primeFactor173
+primeFactor175 sp andMake (Pos (- mb 1)) (all ka (all na (=> (Nat ka) (=> (Nat na) (=> (= mb (* ka na)) (| (= ka 1) (= na 1)))))))
+primeFactor176 mp primeFactor175 primeFactor3 primeFactor174
+primeFactor177 sp andMake (Nat mb) (& (Pos (- mb 1)) (all ka (all na (=> (Nat ka) (=> (Nat na) (=> (= mb (* ka na)) (| (= ka 1) (= na 1))))))))
+primeFactor178 mp primeFactor177 primeFactor2 primeFactor176
+primeFactor179 sp primeMake mb
+primeFactor180 mp primeFactor179 primeFactor178
+primeFactor181 sp natNext 0
+primeFactor182 mp primeFactor181 natZero
+primeFactor183 ri (+ 0 1) 1
+primeFactor184 rw (fun ua (Nat ua)) primeFactor183 primeFactor182
+primeFactor185 ri mb (* mb 1)
+primeFactor186 sp andMake (Nat 1) (= mb (* mb 1))
+primeFactor187 mp primeFactor186 primeFactor184 primeFactor185
+primeFactor188 sp someMake (fun ub (& (Nat ub) (= mb (* mb ub)))) 1
+primeFactor189 mp primeFactor188 primeFactor187
+primeFactor190 sp andMake (prime mb) (some ub (& (Nat ub) (= mb (* mb ub))))
+primeFactor191 mp primeFactor190 primeFactor180 primeFactor189
+primeFactor192 sp someMake (fun ma (& (prime ma) (some ub (& (Nat ub) (= mb (* ma ub)))))) mb
+primeFactor193 mp primeFactor192 primeFactor191
+primeFactor194 sp clash (some ma (& (prime ma) (some ub (& (Nat ub) (= mb (* ma ub)))))) False
+primeFactor195 mp primeFactor194 primeFactor193 primeFactor22
+primeFactor196 im (~ (some ma (& (prime ma) (some ub (& (Nat ub) (= mb (* ma ub))))))) primeFactor195
+primeFactor197 sp contrary (some ma (& (prime ma) (some ub (& (Nat ub) (= mb (* ma ub))))))
+primeFactor198 mp primeFactor197 primeFactor196
+primeFactor199 im (<= 0 (- (+ kb 1) mb)) primeFactor198
+primeFactor200 im (Pos (- mb 1)) primeFactor199
+primeFactor201 im (Nat mb) primeFactor200
+primeFactor202 ge mb primeFactor201
+primeFactor203 im (all mb (=> (Nat mb) (=> (Pos (- mb 1)) (=> (<= 0 (- kb mb)) (some ma (& (prime ma) (some ub (& (Nat ub) (= mb (* ma ub)))))))))) primeFactor202
+primeFactor204 im (Nat kb) primeFactor203
+primeFactor205 ge kb primeFactor204
+primeFactor206 sp induct (fun uc (all mb (=> (Nat mb) (=> (Pos (- mb 1)) (=> (<= 0 (- uc mb)) (some ma (& (prime ma) (some ub (& (Nat ub) (= mb (* ma ub)))))))))))
+primeFactor207 mp primeFactor206 primeFactor18 primeFactor205
+primeFactor208 sp primeFactor207 na
+primeFactor209 mp primeFactor208 primeFactor1
+primeFactor210 sp primeFactor209 mb
+primeFactor211 mp primeFactor210 primeFactor2 primeFactor3 primeFactor4
+primeFactor212 im (<= 0 (- na mb)) primeFactor211
+primeFactor213 im (Pos (- mb 1)) primeFactor212
+primeFactor214 im (Nat mb) primeFactor213
+primeFactor215 ge mb primeFactor214
+primeFactor216 im (Nat na) primeFactor215
+primeFactor ge na primeFactor216
+
+# lemma euclid: (all na (=> (Nat na) (some ma (& (prime ma) (Pos (- ma na))))))
+euclid1 as (Nat na)
+euclid2 sp commonMultiple na
+euclid3 mp euclid2 euclid1
+euclid4 as (& (Nat mb) (& (Pos mb) (all ka (=> (Nat ka) (=> (Pos ka) (=> (<= 0 (- na ka)) (some ub (& (Nat ub) (= mb (* ka ub))))))))))
+euclid5 sp andLeft (Nat mb) (& (Pos mb) (all ka (=> (Nat ka) (=> (Pos ka) (=> (<= 0 (- na ka)) (some ub (& (Nat ub) (= mb (* ka ub)))))))))
+euclid6 mp euclid5 euclid4
+euclid7 sp andRight (Nat mb) (& (Pos mb) (all ka (=> (Nat ka) (=> (Pos ka) (=> (<= 0 (- na ka)) (some ub (& (Nat ub) (= mb (* ka ub)))))))))
+euclid8 mp euclid7 euclid4
+euclid9 sp andLeft (Pos mb) (all ka (=> (Nat ka) (=> (Pos ka) (=> (<= 0 (- na ka)) (some ub (& (Nat ub) (= mb (* ka ub))))))))
+euclid10 mp euclid9 euclid8
+euclid11 sp andRight (Pos mb) (all ka (=> (Nat ka) (=> (Pos ka) (=> (<= 0 (- na ka)) (some ub (& (Nat ub) (= mb (* ka ub))))))))
+euclid12 mp euclid11 euclid8
+euclid13 sp natNext mb
+euclid14 mp euclid13 euclid6
+euclid15 ri mb (- (+ mb 1) 1)
+euclid16 rw (fun ua (Pos ua)) euclid15 euclid10
+euclid17 ri 0 (- (+ mb 1) (+ mb 1))
+euclid18 rw (fun ua (<= 0 ua)) euclid17 nnZero
+euclid19 sp primeFactor (+ mb 1)
+euclid20 mp euclid19 euclid14
+euclid21 sp euclid20 (+ mb 1)
+euclid22 mp euclid21 euclid14 euclid16 euclid18
+euclid23 as (& (prime ma) (some ub (& (Nat ub) (= (+ mb 1) (* ma ub)))))
+euclid24 sp andLeft (prime ma) (some ub (& (Nat ub) (= (+ mb 1) (* ma ub))))
+euclid25 mp euclid24 euclid23
+euclid26 sp andRight (prime ma) (some ub (& (Nat ub) (= (+ mb 1) (* ma ub))))
+euclid27 mp euclid26 euclid23
+euclid28 sp primeNat ma
+euclid29 mp euclid28 euclid25
+euclid30 sp primeAbove ma
+euclid31 mp euclid30 euclid25
+euclid32 sp natReal na
+euclid33 mp euclid32 euclid1
+euclid34 sp natReal ma
+euclid35 mp euclid34 euclid29
+euclid36 sp realNeg ma
+euclid37 mp euclid36 euclid35
+euclid38 sp realAdd na (- ma)
+euclid39 mp euclid38 euclid33 euclid37
+euclid40 sp signs (- na ma)
+euclid41 mp euclid40 euclid39
+euclid42 as (<= 0 (- na ma))
+euclid43 li 1
+euclid44 sp posAdd (- ma 1) 1
+euclid45 mp euclid44 euclid31 euclid43
+euclid46 ri (+ (- ma 1) 1) ma
+euclid47 rw (fun ua (Pos ua)) euclid46 euclid45
+euclid48 sp euclid12 ma
+euclid49 mp euclid48 euclid29 euclid47 euclid42
+euclid50 as (& (Nat ud) (= mb (* ma ud)))
+euclid51 as (& (Nat ub) (= (+ mb 1) (* ma ub)))
+euclid52 sp andLeft (Nat ud) (= mb (* ma ud))
+euclid53 mp euclid52 euclid50
+euclid54 sp andRight (Nat ud) (= mb (* ma ud))
+euclid55 mp euclid54 euclid50
+euclid56 sp andLeft (Nat ub) (= (+ mb 1) (* ma ub))
+euclid57 mp euclid56 euclid51
+euclid58 sp andRight (Nat ub) (= (+ mb 1) (* ma ub))
+euclid59 mp euclid58 euclid51
+euclid60 sp natMinus ub ud
+euclid61 mp euclid60 euclid57 euclid53
+euclid62 ri (* ma (- ub ud)) (+ (- 1 (- (+ mb 1) (* ma ub))) (* 1 (- mb (* ma ud))))
+euclid63 rw (fun ua (= (* ma (- ub ud)) (+ (- 1 (- ua (* ma ub))) (* 1 (- mb (* ma ud)))))) euclid59 euclid62
+euclid64 rw (fun ua (= (* ma (- ub ud)) (+ (- 1 (- (* ma ub) (* ma ub))) (* 1 (- ua (* ma ud)))))) euclid55 euclid63
+euclid65 ri (+ (- 1 (- (* ma ub) (* ma ub))) (* 1 (- (* ma ud) (* ma ud)))) 1
+euclid66 rw (fun ua (= (* ma (- ub ud)) ua)) euclid65 euclid64
+euclid67 sp wholeNone (- ub ud) ma 1
+euclid68 mp euclid67 euclid61 euclid66 euclid43 euclid31
+euclid69 sp falseAny (some ma (& (prime ma) (Pos (- ma na))))
+euclid70 mp euclid69 euclid68
+euclid71 im (& (Nat ub) (= (+ mb 1) (* ma ub))) euclid70
+euclid72 ge ub euclid71
+euclid73 sp someUse (fun ub (& (Nat ub) (= (+ mb 1) (* ma ub)))) (some ma (& (prime ma) (Pos (- ma na))))
+euclid74 mp euclid73 euclid27 euclid72
+euclid75 im (& (Nat ud) (= mb (* ma ud))) euclid74
+euclid76 ge ud euclid75
+euclid77 sp someUse (fun ub (& (Nat ub) (= mb (* ma ub)))) (some ma (& (prime ma) (Pos (- ma na))))
+euclid78 mp euclid77 euclid49 euclid76
+euclid79 im (<= 0 (- na ma)) euclid78
+euclid80 as (Pos (- (- na ma)))
+euclid81 ri (- (- na ma)) (- ma na)
+euclid82 rw (fun ua (Pos ua)) euclid81 euclid80
+euclid83 sp andMake (prime ma) (Pos (- ma na))
+euclid84 mp euclid83 euclid25 euclid82
+euclid85 sp someMake (fun ma (& (prime ma) (Pos (- ma na)))) ma
+euclid86 mp euclid85 euclid84
+euclid87 im (Pos (- (- na ma))) euclid86
+euclid88 sp orCases (<= 0 (- na ma)) (Pos (- (- na ma))) (some ma (& (prime ma) (Pos (- ma na))))
+euclid89 mp euclid88 euclid41 euclid79 euclid87
+euclid90 im (& (prime ma) (some ub (& (Nat ub) (= (+ mb 1) (* ma ub))))) euclid89
+euclid91 ge ma euclid90
+euclid92 sp someUse (fun ma (& (prime ma) (some ub (& (Nat ub) (= (+ mb 1) (* ma ub)))))) (some ma (& (prime ma) (Pos (- ma na))))
+euclid93 mp euclid92 euclid22 euclid91
+euclid94 im (& (Nat mb) (& (Pos mb) (all ka (=> (Nat ka) (=> (Pos ka) (=> (<= 0 (- na ka)) (some ub (& (Nat ub) (= mb (* ka ub)))))))))) euclid93
+euclid95 ge mb euclid94
+euclid96 sp someUse (fun ma (& (Nat ma) (& (Pos ma) (all ka (=> (Nat ka) (=> (Pos ka) (=> (<= 0 (- na ka)) (some ub (& (Nat ub) (= ma (* ka ub))))))))))) (some ma (& (prime ma) (Pos (- ma na))))
+euclid97 mp euclid96 euclid3 euclid95
+euclid98 im (Nat na) euclid97
+euclid ge na euclid98
 show wholeRest
+show euclid
 end
