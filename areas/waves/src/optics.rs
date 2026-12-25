@@ -24,10 +24,47 @@ fn name(r: &[&'static str]) -> &'static str {
 /// `water`, `glass`, `diamond`, or the refractive index itself: `1.5`, `n = 1.5`.
 pub fn read_matter(t: &str) -> Option<Expr> {
     let l = low(t);
+    // `glass (n = 1.5)`: the number says it better than the name
+    let l = ["(n=", "(n =", " n=", " n =", " with n=", " with n =", " with refractive index", " of refractive index", " (refractive index", " with index"].iter().find_map(|w| l.split_once(w)).filter(|p| p.0.chars().all(|c| c.is_alphabetic() || c == ' ')).map_or(l.clone(), |p| p.1.trim_matches([' ', ')', '=']).into());
     let l = ["n1", "n2", "n", "index"].iter().find_map(|w| l.strip_prefix(w).filter(|r| r.starts_with([' ', '=']))).map_or(l.as_str(), |r| r.trim_start_matches([' ', '=']));
     if matches!(l, "vacuum" | "empty space") { return Some(Expr::from(1)) }
     if let Some(n) = number(l) { return Some(Expr::rat(n)).filter(is_matter) }
     rows().find(|r| r[0].split(';').any(|n| n == l)).map(|r| text(name(&r)))
+}
+/// `glass air`, `glass/air`, `glass to air`: from the first into the second.
+pub fn read_pair(t: &str) -> Option<Expr> {
+    let l = low(t);
+    let l = l.replace(" to ", " ").replace(" - ", " ").replace(['/', '-'], " ");
+    l.char_indices().filter(|c| c.1 == ' ').find_map(|(k, _)| Some(list(vec![read_matter(&l[..k])?, read_matter(l[k..].trim())?])))
+}
+pub fn is_matter_pair(e: &Expr) -> bool {
+    e.args_of("List").is_some_and(|l| l.len() == 2 && l.iter().all(is_matter))
+}
+pub fn said_pair(e: &Expr) -> String {
+    e.args().iter().map(|x| x.as_str().map_or(x.to_string(), String::from)).collect::<Vec<_>>().join(" to ")
+}
+/// `f/2.8`, `f2.8`, `2.8`
+pub fn read_stop(t: &str) -> Option<Expr> {
+    let l = low(t);
+    number(l.trim_start_matches("f/").trim_start_matches("f /").trim_start_matches('f').trim()).map(Expr::rat).filter(is_stop)
+}
+pub fn is_stop(e: &Expr) -> bool {
+    e.as_rat().is_some_and(|n| (0.1..=1000.0).contains(&n.to_f64()))
+}
+/// `first`, `2nd`, `3`
+pub fn read_order(t: &str) -> Option<Expr> {
+    let l = low(t);
+    let n = match l.as_str() { "first" => 1, "second" => 2, "third" => 3, "fourth" => 4, "fifth" => 5, l => ["st", "nd", "rd", "th"].iter().find_map(|w| l.strip_suffix(w)).unwrap_or(l).parse().ok()? };
+    Some(Expr::from(n)).filter(is_order)
+}
+pub fn is_order(e: &Expr) -> bool {
+    e.as_i64().is_some_and(|n| (1..=1000).contains(&n))
+}
+pub fn one_order(cx: &mut Cx, a: &[Expr]) -> R {
+    let (d, l, n) = (above(cx, &a[0])?, above(cx, &a[1])?, order(cx, &a[2])?);
+    let t = sine(cx, n * l / d)?;
+    cx.note(NARROW);
+    done(degrees(t, 4))
 }
 pub fn is_matter(e: &Expr) -> bool {
     match e.as_str() { Some(t) => rows().any(|r| name(&r) == t), None => e.as_rat().is_some_and(|n| (1.0..=5.0).contains(&n.to_f64())) }
@@ -184,7 +221,7 @@ fn ray(p: Picture, a: [f64; 2], b: [f64; 2], colour: &str) -> Picture {
 
 // ---------- lenses and mirrors ----------
 
-const SIGNS: &str = "Real is positive: the image distance is positive on the side where the light arrives, and negative for an image that is only seen by looking through";
+const SIGNS: &str = "Real is positive: the image distance is positive behind the lens, on the other side than the object, and negative for an image on the side of the object, which is only seen by looking through the lens";
 /// Where the image is, in the unit in which the object distance was given.
 fn image(cx: &mut Cx, f: &Expr, a: &Expr, mirror: bool) -> R {
     let (f, x) = (si(cx, f)?, above(cx, a)?);
@@ -217,6 +254,15 @@ pub fn mirror_spread(cx: &mut Cx, a: &[Expr]) -> R {
 fn against(cx: &mut Cx, e: &Expr) -> R<Expr> {
     let f = si(cx, e)?;
     Ok(of(-f.abs(), 15, "m"))
+}
+/// 1 divided by the metres, as a plain number with its name: the unit of it has no other use.
+pub fn power(cx: &mut Cx, a: &[Expr]) -> R {
+    let f = unit::of(&a[0]).and_then(|u| Some(&a[0].args_of("Quantity")?[0].as_rat()? * &u.factor));
+    match f {
+        Some(f) if !f.is_zero() => { cx.note("A dioptre is 1/m. Below 0 it is a lens that spreads the light"); done(list(vec![rule("dioptres", Expr::rat(f.recip()))])) }
+        Some(_) => cx.refuse(No::Input, "The focal length cannot be 0"),
+        None => cx.refuse(No::Input, "This needs a focal length with its unit, such as 50 cm"),
+    }
 }
 pub fn focal_from(cx: &mut Cx, a: &[Expr]) -> R {
     let (x, b) = (above(cx, &a[0])?, si(cx, &a[1])?);
@@ -377,6 +423,15 @@ pub fn read_grating(t: &str) -> Option<Expr> {
 }
 pub fn is_grating(e: &Expr) -> bool {
     is(e, "m")
+}
+/// How many orders there are on each side, at most: the sine stays below 1.
+pub fn highest_order(cx: &mut Cx, a: &[Expr]) -> R {
+    let (d, l) = (above(cx, &a[0])?, above(cx, &a[1])?);
+    sine(cx, l / d)?;
+    cx.note(NARROW);
+    // The last one must not run along the grating itself
+    let n = (d / l * (1.0 - 1e-12)).floor();
+    done(Expr::from(n.min(1e15) as i64))
 }
 pub fn grating(cx: &mut Cx, a: &[Expr]) -> R {
     let (d, l) = (above(cx, &a[0])?, above(cx, &a[1])?);

@@ -13,7 +13,7 @@ fn products(a: &Expr, b: &Expr) -> Expr {
 fn dot(cx: &mut Cx, a: &Expr, b: &Expr) -> R<Expr> {
     ask(cx, "Simplify[aa.bb]", &[("aa", a), ("bb", b)])
 }
-fn size(cx: &mut Cx, a: &Expr) -> R<Expr> {
+pub fn size(cx: &mut Cx, a: &Expr) -> R<Expr> {
     ask(cx, "Simplify[Sqrt[aa.aa]]", &[("aa", a)])
 }
 fn real(cx: &mut Cx, a: &Expr) -> R<()> {
@@ -49,7 +49,7 @@ pub fn scalar(cx: &mut Cx, a: &[Expr]) -> R {
 }
 pub fn cross(cx: &mut Cx, a: &[Expr]) -> R {
     same(cx, &a[0], &a[1])?;
-    if a[0].len() != 3 { return cx.refuse(No::Input, "The cross product needs vectors with three parts. For two parts there is the area that they span, SpannedArea") }
+    if a[0].len() != 3 { return cx.refuse(No::Input, "The cross product needs vectors with three parts, so write (1, 0, 0) for i. For two parts there is the area that they span, SpannedArea") }
     real(cx, &a[0])?;
     real(cx, &a[1])?;
     let v = ask(cx, "Simplify[Cross[aa, bb]]", &[("aa", &a[0]), ("bb", &a[1])])?;
@@ -263,7 +263,7 @@ pub fn volume(cx: &mut Cx, a: &[Expr]) -> R {
     done(v)
 }
 /// The area of the parallelogram, in the plane and in space.
-fn spanned(cx: &mut Cx, a: &Expr, b: &Expr) -> R<Expr> {
+pub fn spanned(cx: &mut Cx, a: &Expr, b: &Expr) -> R<Expr> {
     same(cx, a, b)?;
     real(cx, a)?;
     real(cx, b)?;

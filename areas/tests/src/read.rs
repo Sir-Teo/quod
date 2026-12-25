@@ -120,6 +120,16 @@ pub fn said_sample(e: &Expr) -> String {
 fn count(t: &str) -> Option<Rat> {
     unit::exact(t.trim())?.as_rat().filter(|r| r.is_int() && !r.is_neg())
 }
+/// `60 times and got 5 8 9 8 10 20`, but only if that is 60 together.
+pub fn rolls(t: &str) -> Option<Expr> {
+    let t = fold(t.trim());
+    let (n, got) = [" and got ", " and it showed ", ": ", ", ", " with "].iter().find_map(|w| t.split_once(w))?;
+    let (n, v) = (count(n.trim().trim_end_matches(" times"))?, sample(got.trim_start_matches("the counts ").trim_end_matches(" times"))?);
+    (is_rolls(&v) && v.args().iter().filter_map(num).sum::<f64>() == n.to_f64()).then_some(v)
+}
+pub fn is_rolls(e: &Expr) -> bool {
+    is_sample(e) && e.args().iter().all(|x| x.as_i64().is_some_and(|n| n >= 0))
+}
 /// A table of counts: {{10, 20}, {30, 40}}, 10 20; 30 40, 10,20/30,40.
 pub fn counts(t: &str) -> Option<Expr> {
     let whole = |g: &Expr| g.is_list() && g.args().iter().all(|x| x.as_int().is_some_and(|n| !n.is_neg()));
@@ -279,6 +289,15 @@ pub fn effect(t: &str) -> Option<Expr> {
 }
 pub fn is_effect(e: &Expr) -> bool {
     num(e).is_some_and(|x| x.abs() >= 0.001 && x.abs() <= 20.0)
+}
+pub fn is_free(e: &Expr) -> bool {
+    e.as_i64().is_some_and(|n| (1..=1_000_000).contains(&n))
+}
+/// 10, df = 10, 10 df, 10 degrees of freedom
+pub fn free(t: &str) -> Option<Expr> {
+    let t = fold(t.trim()).replace('=', " ");
+    let t = ["degrees of freedom", "degree of freedom", "df"].iter().find_map(|w| t.strip_prefix(w).or(t.strip_suffix(w))).unwrap_or(&t);
+    unit::exact(t.trim().trim_start_matches("of ")).filter(is_free)
 }
 pub fn is_many(e: &Expr) -> bool {
     e.as_i64().is_some_and(|n| (2..=1_000_000_000).contains(&n))

@@ -97,7 +97,11 @@ pub fn find(name: &str) -> Option<Nuclide> {
 }
 pub fn get(cx: &mut Cx, e: &Expr) -> R<Nuclide> {
     match e.as_str().and_then(find) {
-        Some(n) => { credit(cx, &n.name()); Ok(n) }
+        Some(n) => {
+            credit(cx, &n.name());
+            if n.key() == "Xe-124" { source(cx, "XENON Collaboration, Physical Review C 106 (2022) 024328", "the half-life of xenon-124".into(), "") }
+            Ok(n)
+        }
         None => cx.refuse(No::Input, say!("There is no {what} in the table here. It has the nuclei that were known in 2020, and excited ones that live a second or longer", what = said(e))),
     }
 }
@@ -116,6 +120,10 @@ impl Nuclide {
     }
     pub fn a(&self) -> usize {
         self.key().split_once('-').and_then(|(_, a)| a.split('m').next()?.parse().ok()).unwrap_or(1)
+    }
+    /// The mass of one mole in grams; where nobody knows it, the number of nucleons is close enough.
+    pub fn weight(&self) -> f64 {
+        self.a() as f64 + self.excess().map_or(0.0, |e| e.0.to_f64() / 1000.0 / U_MEV)
     }
     fn excited(&self) -> bool {
         self.key().contains('m') && self.key().contains('-') && self.key().rsplit('-').next().is_some_and(|a| a.contains('m'))
@@ -182,7 +190,7 @@ impl Nuclide {
     fn daughter(&self, mode: &str) -> Option<String> {
         let (z, a) = (self.z() as i64, self.a() as i64);
         let (dz, da) = match mode {
-            "B-" => (1, 0), "B+" | "EC" | "e+" | "EC+B+" => (-1, 0), "2B-" => (2, 0), "2B+" => (-2, 0), "A" => (-2, -4), "IT" => (0, 0), "p" => (-1, -1), "2p" => (-2, -2), "n" => (0, -1), "2n" => (0, -2),
+            "B-" => (1, 0), "B+" | "EC" | "e+" | "EC+B+" => (-1, 0), "2B-" => (2, 0), "2B+" | "2EC" => (-2, 0), "A" => (-2, -4), "IT" => (0, 0), "p" => (-1, -1), "2p" => (-2, -2), "n" => (0, -1), "2n" => (0, -2),
             _ => return None,
         };
         let z = usize::try_from(z + dz).ok().filter(|z| *z <= 118)?;
@@ -197,7 +205,7 @@ impl Nuclide {
 /// How a decay is called.
 fn called(mode: &str) -> String {
     match mode {
-        "B-" => "beta minus", "B+" => "beta plus or electron capture", "EC" => "electron capture", "e+" => "beta plus", "A" => "alpha", "IT" => "gamma or conversion electron", "SF" => "spontaneous fission", "2B-" => "double beta",
+        "B-" => "beta minus", "B+" => "beta plus or electron capture", "EC" => "electron capture", "e+" => "beta plus", "A" => "alpha", "IT" => "gamma or conversion electron", "SF" => "spontaneous fission", "2EC" => "capture of two electrons at once", "2B-" => "double beta",
         "2B+" => "double electron capture or beta plus", "p" => "proton", "n" => "neutron", "2n" => "two neutrons", "2p" => "two protons", "B-n" => "beta minus, then a neutron", "B-2n" => "beta minus, then two neutrons",
         "B-A" => "beta minus, then alpha", "B+p" => "beta plus, then a proton", "B+A" => "beta plus, then alpha",
         m => return format!("emission of {m}"),
@@ -230,7 +238,7 @@ pub fn need_life(cx: &mut Cx, n: &Nuclide) -> R<f64> {
     }
     match n.seconds() {
         Some(s) => { cx.note(say!("The half-life of {what} is {t}", what = n.name(), t = n.half().unwrap_or_else(|| text(n.life())))); Ok(s) }
-        None => cx.refuse(No::Input, say!("The half-life of {what} is known only as a limit: {t}", what = n.name(), t = n.life())),
+        None => cx.refuse(No::Input, say!("The half-life of {what} is known only roughly or as a limit: {t}", what = n.name(), t = n.life())),
     }
 }
 pub fn capital(t: &str) -> String {
@@ -244,7 +252,7 @@ pub fn half_life(cx: &mut Cx, a: &[Expr]) -> R {
     let n = get(cx, &a[0])?;
     if n.stable() {
         cx.note("Nobody has seen it decay");
-        if !n.field(5).is_empty() { cx.note(say!("If it does, its half-life is longer than {t} years", t = n.field(5).trim_start_matches('>').replace(" Py", " × 10^15").replace(" Ey", " × 10^18").replace(" Zy", " × 10^21"))) }
+        if !n.field(5).is_empty() { cx.note(say!("If it does, its half-life is longer than {t} years", t = n.field(5).trim_start_matches('>').replace("Ty", " × 10^12").replace("Py", " × 10^15").replace("Ey", " × 10^18").replace("Zy", " × 10^21").replace("Yy", " × 10^24"))) }
     } else {
         if n.estimated() { cx.note("It was not measured but estimated from neighbouring nuclei") }
         if n.excited() { cx.note("This is an excited state that lasts") }
@@ -323,8 +331,12 @@ pub fn stable(cx: &mut Cx, a: &[Expr]) -> R {
 }
 pub fn count(cx: &mut Cx, a: &[Expr]) -> R {
     let v = family(cx, &a[0])?;
-    let (s, natural) = (v.iter().filter(|n| n.stable()).count(), v.iter().filter(|n| n.share().is_some()).count());
+    let s = v.iter().filter(|n| n.stable()).count();
+    // Natural tantalum has a little of an excited state, 180m, that has never been seen to decay
+    let of = |n: &Nuclide| n.share().is_some() && n.z() == v.first().map_or(0, |n| n.z());
+    let natural = rows().filter(of).count();
     cx.note("Known in 2020, without excited states. Stable means that no decay has been seen");
+    if let Some(m) = rows().find(|n| of(n) && n.excited()) { cx.note(say!("One of those in nature is an excited state, {name}", name = m.name())) }
     done(list(vec![rule("known", Expr::from(v.len() as i64)), rule("stable", Expr::from(s as i64)), rule("in nature, more than traces", Expr::from(natural as i64))]))
 }
 pub fn longest(cx: &mut Cx, a: &[Expr]) -> R {
@@ -356,12 +368,12 @@ pub fn decay(cx: &mut Cx, a: &[Expr]) -> R {
     if n.decays().first().is_some_and(|d| d.0 == "A") { cx.note("In alpha decay a helium-4 nucleus flies away: two protons and two neutrons") }
     done(if d.is_empty() { text("how it decays has not been measured") } else { list(d) })
 }
-/// The way down by the strongest decay each time, until something stable or unknown comes.
+/// The way down by the strongest decay each time, until something stable or unknown comes, or a nucleus that mostly splits.
 fn way(n: Nuclide) -> Vec<(Nuclide, Option<(&'static str, Option<f64>)>)> {
     let mut v: Vec<(Nuclide, Option<(&'static str, Option<f64>)>)> = vec![];
     let mut now = n;
     while v.len() < 40 {
-        let next = if now.stable() { None } else { now.decays().into_iter().find(|d| d.1.is_some() && now.daughter(d.0).is_some()) };
+        let next = if now.stable() { None } else { now.decays().into_iter().find(|d| d.1.is_some()) };
         let to = next.and_then(|d| find(&now.daughter(d.0)?));
         v.push((now, next));
         match to { Some(t) => now = t, None => break }
@@ -371,7 +383,10 @@ fn way(n: Nuclide) -> Vec<(Nuclide, Option<(&'static str, Option<f64>)>)> {
 pub fn chain(cx: &mut Cx, a: &[Expr]) -> R {
     let n = get(cx, &a[0])?;
     let v = way(n);
-    cx.note(say!("{n} steps by the strongest decay each time; weaker branches are left out", n = v.len() - 1));
+    cx.note(if v.len() == 1 { say!("There is no step to show") } else if v.len() == 2 { say!("One step, by the strongest decay; weaker branches are left out") } else { say!("{n} steps by the strongest decay each time; weaker branches are left out", n = v.len() - 1) });
+    if v.last().and_then(|l| l.1).is_some_and(|d| d.0 == "SF") { cx.note("The last one mostly splits into two parts of many kinds, so the chain ends there") }
+    let halts: Vec<String> = v[1..].iter().filter_map(|x| find(&format!("{}m", x.0.key()))).map(|m| format!("{} ({})", m.name(), m.life())).collect();
+    if !halts.is_empty() { cx.note(say!("Some decays lead first to an excited state, which is left out here. These nuclei have one that lasts a while: {all}", all = halts.join(", "))) }
     if v.last().is_some_and(|l| l.0.half().is_some()) && v.last().is_some_and(|l| l.0.seconds().is_some_and(|s| s > 1e17)) { cx.note("The last one is not quite stable, but lives longer than the universe is old") }
     let col = |name: &str, f: &dyn Fn(&(Nuclide, Option<(&'static str, Option<f64>)>)) -> String| rule(name, list(v.iter().map(|x| text(f(x))).collect()));
     done(Expr::call("Tabular", vec![list(vec![col("isotope", &|x| x.0.name()), col("half-life", &|x| x.0.life()), col("decay", &|x| x.1.map_or(String::new(), |d| called(d.0))), col("share", &|x| x.1.map_or(String::new(), |d| portion(d.1)))])]))
@@ -393,7 +408,7 @@ pub fn chain_plot(cx: &mut Cx, a: &[Expr]) -> R {
     for (x, q) in v.iter().zip(&at) {
         p = p.disc(*q, 0.18, if x.0.stable() { "good" } else { "ink" }).mark(x.0.key(), say!("{n}: {t}", n = x.0.name(), t = x.0.life()), None).text([q[0] + 0.3, q[1] - 0.6], x.0.key(), "ink", 1);
     }
-    done(p.option("title", text("neutrons to the right, protons upwards")).say(say!("The decay of {a} in {n} steps down to {b}. Every alpha decay goes two protons down, every beta minus decay one up", a = v[0].0.name(), n = v.len() - 1, b = v[v.len() - 1].0.name())).done())
+    done(p.option("title", text("neutrons to the right, protons upwards")).say(say!("The decay of {a} step by step down to {b}, {n} in all. Every alpha decay goes two protons down, every beta minus decay one up", a = v[0].0.name(), n = v.len() - 1, b = v[v.len() - 1].0.name())).done())
 }
 pub fn mass(cx: &mut Cx, a: &[Expr]) -> R {
     let n = get(cx, &a[0])?;
@@ -409,6 +424,54 @@ pub fn binding(cx: &mut Cx, a: &[Expr]) -> R {
     cx.note("The parts, as hydrogen atoms and neutrons, weigh more than the whole atom; the difference is the binding energy by E = m c^2");
     let e = b / 1000.0;
     done(list(vec![rule("binding energy", of(e, 6, "MeV")), rule("per nucleon", of(e / n.a() as f64, 4, "MeV")), rule("missing mass", of(e / U_MEV, 5, "u"))]))
+}
+/// What a nucleus becomes by alpha or by beta decay, as an equation, whether or not it does so mostly.
+fn turned(cx: &mut Cx, a: &[Expr], modes: &[&str], how: &str) -> R {
+    let n = get(cx, &a[0])?;
+    let name = n.name();
+    let Some((mode, share)) = n.decays().into_iter().find(|d| modes.contains(&d.0) && d.1.is_some_and(|p| p > 0.0)) else {
+        return cx.refuse(No::Input, if n.stable() { say!("{n} is stable: it does not decay", n = capital(&name)) } else { say!("No {how} decay of {n} has been measured. Ask what {n} decays into", how = how.to_string(), n = name) });
+    };
+    cx.note(say!("Of all decays of {n} this is {p}", n = name, p = portion(share)));
+    let out = match mode { "A" => "He-4", "B-" => "e- + antineutrino", _ => "e+ + neutrino" };
+    if modes.len() > 1 { cx.note(if mode == "B-" { "A neutron becomes a proton: the mass number stays and the atomic number grows by 1" } else { "A proton becomes a neutron: the mass number stays and the atomic number falls by 1. Instead of sending out a positron the nucleus can catch an electron" }) } else { cx.note("A helium-4 nucleus flies away: the mass number falls by 4 and the atomic number by 2") }
+    done(text(format!("{} -> {} + {out}", n.key(), n.daughter(mode).unwrap_or_default())))
+}
+pub fn alpha(cx: &mut Cx, a: &[Expr]) -> R {
+    turned(cx, a, &["A"], "alpha")
+}
+pub fn beta(cx: &mut Cx, a: &[Expr]) -> R {
+    turned(cx, a, &["B-", "B+", "EC", "e+", "EC+B+"], "beta")
+}
+/// Only alpha decay changes the mass number, by 4; every beta minus decay gives back one proton.
+pub fn count_decays(cx: &mut Cx, a: &[Expr]) -> R {
+    let (n, m) = (get(cx, &a[0])?, get(cx, &a[1])?);
+    let fall = n.a() as i64 - m.a() as i64;
+    let alphas = fall / 4;
+    let betas = 2 * alphas - (n.z() as i64 - m.z() as i64);
+    if fall < 0 || fall % 4 != 0 { return cx.refuse(No::Input, "Alpha decay lowers the mass number by 4 and beta decay leaves it, so the mass numbers have to differ by 0, 4, 8 and so on") }
+    cx.note("The mass number falls by 4 with every alpha decay and stays with a beta decay. The atomic number falls by 2 with an alpha decay and grows by 1 with a beta minus decay");
+    done(list(vec![rule("alpha decays", Expr::from(alphas)), rule(if betas < 0 { "beta plus decays or electron captures" } else { "beta minus decays" }, Expr::from(betas.abs()))]))
+}
+pub fn tightest(cx: &mut Cx, _: &[Expr]) -> R {
+    credit(cx, "the masses of the nuclei");
+    cx.spend(50_000)?;
+    let mut v: Vec<(f64, Nuclide)> = rows().filter(|n| !n.excited() && n.a() > 1 && n.excess().is_some_and(|e| !e.2)).map(|n| (n.binding().unwrap_or(0.0) / 1000.0 / n.a() as f64, n)).collect();
+    v.sort_by(|a, b| b.0.total_cmp(&a.0));
+    cx.note("Per nucleon. Many books name iron-56, which has the least mass per nucleon, because it has more protons, and those are lighter than neutrons");
+    done(list(v[..3].iter().map(|(b, n)| rule(&n.name(), of(*b, 5, "MeV"))).collect()))
+}
+pub fn most_stable(cx: &mut Cx, _: &[Expr]) -> R {
+    credit(cx, "the half-lives of the isotopes");
+    cx.spend(50_000)?;
+    let mut n = [0i64; 130];
+    for i in rows().filter(|i| i.stable() && !i.excited()) { if let Some(k) = n.get_mut(i.z() as usize) { *k += 1 } }
+    let mut v: Vec<(i64, usize)> = n.iter().enumerate().map(|(z, k)| (*k, z)).filter(|x| x.0 > 0).collect();
+    v.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
+    cx.note("Stable means that no decay has been seen");
+    // The first and all that share the second place
+    let second = v[1].0;
+    done(list(v.iter().take_while(|x| x.0 >= second).map(|(k, z)| rule(title(*z as _), Expr::from(*k))).collect()))
 }
 /// The most tightly bound nucleus for every number of nucleons.
 pub fn binding_plot(cx: &mut Cx, _: &[Expr]) -> R {
@@ -465,6 +528,51 @@ pub fn read_reaction(t: &str) -> Option<Expr> {
 pub fn is_reaction(e: &Expr) -> bool {
     e.as_str().is_some_and(|t| read_reaction(t).is_some_and(|r| r == *e))
 }
+/// The same with one unknown: `Ra-226 -> Rn-222 + ?`
+pub fn read_open(t: &str) -> Option<Expr> {
+    let t = t.trim().trim_end_matches('.').replace(" x ", " ? ").replace("__", "?").replace("\u{2192}", "->").replace("=>", "->").replace("-->", "->");
+    // The reader of questions takes a question mark at the end away
+    let t = if t.ends_with('+') || t.ends_with("->") { format!("{t} ?") } else { t };
+    let t = t.strip_suffix(" x").map_or(t.clone(), |r| format!("{r} ?"));
+    let (l, r) = t.split_once("->")?;
+    let rest = |s: &str| -> Option<String> {
+        let v: Vec<&str> = s.split('+').map(str::trim).filter(|p| *p != "?").collect();
+        if v.is_empty() { return Some(String::new()) }
+        side(&v.join(" + ")).map(|v| v.iter().map(|(k, n)| if *k == 1 { n.clone() } else { format!("{k} {n}") }).collect::<Vec<_>>().join(" + "))
+    };
+    let whole = |s: String, open: bool| match (s.is_empty(), open) { (true, true) => Some("?".to_string()), (true, false) => None, (_, true) => Some(s + " + ?"), _ => Some(s) };
+    let (x, y) = (l.contains('?'), r.contains('?'));
+    if x == y || t.matches('?').count() != 1 { return None }
+    Some(text(format!("{} -> {}", whole(rest(l)?, x)?, whole(rest(r)?, y)?)))
+}
+pub fn is_open(e: &Expr) -> bool {
+    e.as_str().is_some_and(|t| read_open(t).is_some_and(|r| r == *e))
+}
+/// Nucleons and charges are the same on both sides, and so the gap tells what is missing.
+pub fn complete(cx: &mut Cx, a: &[Expr]) -> R {
+    let t = a[0].as_str().unwrap_or("");
+    let Some((l, r)) = t.split_once(" -> ") else { return cx.refuse(No::Input, "Write it as Ra-226 -> Rn-222 + ?") };
+    let sum = |cx: &mut Cx, s: &str| -> R<(i64, i64)> {
+        let mut n = (0, 0);
+        for (k, name) in side(&s.replace(" + ?", "")).unwrap_or_default().iter().filter(|x| x.1 != "gamma") { let x = get(cx, &text(name.as_str()))?; n = (n.0 + k * x.a() as i64, n.1 + k * x.z() as i64); }
+        Ok(n)
+    };
+    let (x, y) = (sum(cx, l)?, sum(cx, r)?);
+    let (m, z) = if r.contains('?') { (x.0 - y.0, x.1 - y.1) } else { (y.0 - x.0, y.1 - x.1) };
+    cx.note(say!("The mass numbers and the charges add up to the same on both sides. What is missing has the mass number {m} and the charge {z}", m, z));
+    done(text(match (m, z) {
+        (0, 0) => "gamma, or nothing: both sides are the same already".into(),
+        (0, -1) => "an electron, with an antineutrino: beta minus decay".into(),
+        (0, 1) => "a positron, with a neutrino: beta plus decay".into(),
+        (1, 0) => "a neutron".into(),
+        (m, 0) if m > 0 => format!("{m} neutrons"),
+        _ => {
+            let key = format!("{}-{m}", usize::try_from(z).ok().filter(|z| (1..=118).contains(z)).map_or("?", symbol));
+            let Some(n) = find(&key) else { return cx.refuse(No::Input, say!("There is no nucleus with the mass number {m} and the charge {z}, so something in this reaction is wrong", m, z)) };
+            if key == "He-4" { "an alpha particle, He-4".into() } else if key == "H-1" { "a proton, H-1".into() } else { format!("{}, {key}", n.name()) }
+        }
+    }))
+}
 pub fn reaction(cx: &mut Cx, a: &[Expr]) -> R {
     let t = a[0].as_str().unwrap_or("");
     let Some((l, r)) = t.split_once(" -> ").and_then(|(l, r)| Some((side(l)?, side(r)?))) else { return cx.refuse(No::Input, "Write it as H-2 + H-3 -> He-4 + n") };
@@ -488,7 +596,7 @@ pub fn reaction(cx: &mut Cx, a: &[Expr]) -> R {
     cx.note(if q > 0.0 { "The masses on the left are larger; the difference comes out as energy" } else { "The masses on the right are larger, so at least this much energy has to be put in" });
     let mut v = vec![rule(if q > 0.0 { "energy set free" } else { "energy needed" }, of(q.abs(), 5, "MeV"))];
     if q > 0.0 && x.0 > 0 {
-        v.push(rule("per kilogram of what goes in", near(q * 1e6 * EV * AVOGADRO * 1000.0 / x.0 as f64, 3, &[("TJ", 1e12), ("GJ", 1e9), ("MJ", 1e6), ("J", 1.0)])));
+        v.push(rule("per kilogram of what goes in", near(q * 1e6 * EV * AVOGADRO * 1000.0 / (x.0 as f64 + x.2 / 1000.0 / U_MEV), 3, &[("TJ", 1e12), ("GJ", 1e9), ("MJ", 1e6), ("J", 1.0)])));
     }
     done(list(v))
 }

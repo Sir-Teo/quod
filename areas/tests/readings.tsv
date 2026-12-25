@@ -4,6 +4,7 @@ t test 5 7 8 vs 9 10 12 at the 1% level	TTest[{{5, 7, 8}, {9, 10, 12}}, "two-sid
 one-tailed t test 5, 7, 8 and 9, 10, 12	TTest[{{5, 7, 8}, {9, 10, 12}}, "one-sided", 1/20]	Like a bell curve? ; The groups ; p as an area
 one sample t test 5, 7, 8, 6 against 5	TTest[{5, 7, 8, 6}, 5, "two-sided", 1/20]	Like a bell curve? ; The values ; p as an area
 is the mean of 5, 7, 8, 6 significantly different from 5	TTest[{5, 7, 8, 6}, 5, "two-sided", 1/20]	Like a bell curve? ; The values ; p as an area
+welch t test mean 10 sd 2 n 15 and mean 12 sd 3 n 12	TTestSummary[{10, 2, 15}, {12, 3, 12}, "two-sided", 1/20]	p as an area
 t test mean 5.2, sd 1.1, n 20 vs mean 6.1, sd 1.3, n 22	TTestSummary[{26/5, 11/10, 20}, {61/10, 13/10, 22}, "two-sided", 1/20]	p as an area
 t test mean 105, sd 15, n 36 against 100	TTestSummary[{105, 15, 36}, 100, "two-sided", 1/20]	p as an area
 t test with equal variances 5, 7, 8 and 9, 10, 12	PooledTTest[{{5, 7, 8}, {9, 10, 12}}, "two-sided", 1/20]	Do they scatter equally much? ; The groups ; p as an area
@@ -13,6 +14,7 @@ anova {1,2,3}, {2,4,5}, {6,7,8}	AnovaTest[{{1, 2, 3}, {2, 4, 5}, {6, 7, 8}}, 1/2
 one way anova 1,2,3; 2,4,5; 6,7,8	AnovaTest[{{1, 2, 3}, {2, 4, 5}, {6, 7, 8}}, 1/20]	Each with each ; The groups ; Without the bell curve ; p as an area
 welch anova 1,2,3 and 2,4,5 and 6,7,8	WelchAnovaTest[{{1, 2, 3}, {2, 4, 5}, {6, 7, 8}}, 1/20]	The groups ; p as an area
 post hoc test 5,7,8 and 9,10,12	PairwiseTests[{{5, 7, 8}, {9, 10, 12}}]	The groups
+cohens d for means 10 and 12 with standard deviation 4	EffectOfMeans[10, 12, 4]	
 cohen's d for 5, 7, 8 and 9, 10, 12	EffectSize[{{5, 7, 8}, {9, 10, 12}}]	The groups
 levene test 1,2,3; 2,4,5; 6,7,8	LeveneTest[{{1, 2, 3}, {2, 4, 5}, {6, 7, 8}}, 1/20]	The groups ; p as an area
 f test 1, 2, 9 and 4, 5, 6	VarianceTest[{{1, 2, 9}, {4, 5, 6}}, "two-sided", 1/20]	A test that bears more ; p as an area
@@ -24,13 +26,17 @@ a/b test 200/5000 and 250/5000	TwoSharesTest[{200, 5000}, {250, 5000}, "two-side
 compare the counts 30 and 45	TwoCountsTest[30, 45, 1/20]	
 is a die with 18, 22, 16, 25, 9, 10 fair	ChiSquareFitTest[{18, 22, 16, 25, 9, 10}, {}, 1/20]	p as an area
 chi square test 315, 108, 101, 32 expected 9, 3, 3, 1	ChiSquareFitTest[{315, 108, 101, 32}, {9, 3, 3, 1}, 1/20]	p as an area
+I rolled a die 60 times and got 5 8 9 8 10 20. is the die fair?	DieTest[{5, 8, 9, 8, 10, 20}]	
 chi square test {{10, 20}, {30, 25}}	IndependenceTest[{{10, 20}, {30, 25}}, 1/20]	What would be expected without a relation ; p as an area
 expected counts of {{10, 20}, {30, 25}}	ExpectedCounts[{{10, 20}, {30, 25}}]	
+fisher's exact test for the table 3 1 1 3	FisherExactTest[{{3, 1}, {1, 3}}, "two-sided", 1/20]	
 fisher exact test 3 1 1 3	FisherExactTest[{{3, 1}, {1, 3}}, "two-sided", 1/20]	
 mcnemar test {{30, 5}, {15, 50}}	McNemarTest[{{30, 5}, {15, 50}}, 1/20]	
 mcnemar test 10 and 25	McNemarTest[10, 25]	
+mcnemar test b=10 c=25	McNemarTest[10, 25]	
 mann whitney 5,7,8 and 9,10,12	MannWhitneyTest[{{5, 7, 8}, {9, 10, 12}}, "two-sided", 1/20]	The groups
 wilcoxon signed rank test 5,7,8 and 9,10,12	SignedRankTest[{{5, 7, 8}, {9, 10, 12}}, "two-sided", 1/20]	
+signed rank test 5, 7, 8, 6, 9 against 4	SignedRankTest[{5, 7, 8, 6, 9}, 4]	
 sign test 5,7,8 and 9,10,12	SignTest[{{5, 7, 8}, {9, 10, 12}}, "two-sided", 1/20]	
 kruskal wallis 1,2,3; 2,4,5; 6,7,8	KruskalWallisTest[{{1, 2, 3}, {2, 4, 5}, {6, 7, 8}}, 1/20]	The groups
 friedman test 1,2,3 and 2,4,5 and 6,7,8	FriedmanTest[{{1, 2, 3}, {2, 4, 5}, {6, 7, 8}}, 1/20]	
@@ -47,9 +53,18 @@ compare the groups 5,7,8 and 9,10,12	CompareGroups[{{5, 7, 8}, {9, 10, 12}}]	The
 which test should i use for two groups	WhichTest[{"two groups", "normal"}]	All of them
 which statistical test should i use	TestGuide[]	
 sample size for effect size 0.5	SampleSizeForMeans[1/2, 4/5, 1/20]	
+how many people do I need to detect a difference of 5 points with standard deviation 10 with 80% power	SampleSizeForDifference[5, 10, 4/5, 1/20]	
+sample size to detect a difference of 2 with sd 10	SampleSizeForDifference[2, 10, 4/5, 1/20]	
+sample size to compare 10% and 15% with 80% power	SampleSizeForShares[1/10, 3/20, 4/5, 1/20]	
 how many visitors do i need to detect a change from 4% to 5%	SampleSizeForShares[1/25, 1/20, 4/5, 1/20]	
+power of a t test with n = 30 per group and effect size 0.5	PowerOfTest[1/2, 30, 1/20]	
 power with effect size 0.5 and 64 per group	PowerOfTest[1/2, 64, 1/20]	
 t(28) = 2.20, p = .01	CheckReport[{"t", {28}, "2.20", "=", "0.01"}]	What p means
+critical value of chi square for 3 degrees of freedom at 0.05	CriticalChiSquare[3, 1/20]	
+critical value of f for 3 and 20 at 5%	CriticalF[3, 20, 1/20]	
+bonferroni 5 tests alpha 0.05	BonferroniLevel[5, 1/20]	
+bonferroni correction for 10 tests at 5%	BonferroniLevel[10, 1/20]	
+p value 0.06, is my result significant	PMeaning[3/50, 1/20]	
 bonferroni 0.01, 0.04, 0.03	CorrectPValues[{1/100, 1/25, 3/100}, 1/20]	
 what is a p value	ExplainTerm["p-value"]	Which test for what
 what is the alternative hypothesis	ExplainTerm["alternative hypothesis"]	Which test for what

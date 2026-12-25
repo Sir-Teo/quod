@@ -255,7 +255,12 @@ fn turned(t: &str, flat: &[usize]) -> Option<Expr> {
     let v = r.iter().enumerate().map(|(k, p)| if flat.contains(&k) { formula(p) } else { formula(p).or_else(|| angle(p)) }).collect::<Option<Vec<_>>>()?;
     Some(Expr::list(v)).filter(is_vector)
 }
+/// (2, 60 degrees), and 5 53.13 deg or 5 at 53.13 deg without brackets
 pub fn polar(t: &str) -> Option<Expr> {
+    if !t.contains(['(', ',']) && t.contains("deg") | t.contains("rad") | t.contains('°') {
+        let (r, a) = t.trim().split_once(' ')?;
+        return polar(&format!("({r}, {})", a.trim().trim_start_matches("at ")));
+    }
     turned(t, &[0]).filter(is_plane)
 }
 pub fn spherical(t: &str) -> Option<Expr> {

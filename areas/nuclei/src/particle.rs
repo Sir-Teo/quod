@@ -79,10 +79,10 @@ fn get(cx: &mut Cx, e: &Expr) -> R<Particle> {
 fn charge(k: i64) -> Expr {
     text(match k { 0 => "0".to_string(), _ if k % 3 == 0 => format!("{:+} e", k / 3), _ => format!("{:+}/3 e", k) })
 }
-/// Hadrons live short enough to have a width instead of a time that somebody could stop.
-fn life(p: &Particle) -> Expr {
+/// `part` is 1 for the mean lifetime and ln 2 for the half-life. Hadrons live short enough to have a width instead of a time that somebody could stop.
+fn life(p: &Particle, part: f64) -> Expr {
     match (p.width(), p.field(3)) {
-        (Some(w), _) if w > 0.0 => time(HBAR / (w * 1e9 * EV), 4),
+        (Some(w), _) if w > 0.0 => time(part * HBAR / (w * 1e9 * EV), 4),
         (Some(_), _) => text("no decay has been seen"),
         (None, "quark") => text("never alone: quarks are always bound"),
         (None, _) => text("no decay has been seen; the kinds of neutrino turn into each other on their way"),
@@ -117,7 +117,7 @@ pub fn data(cx: &mut Cx, a: &[Expr]) -> R {
     v.push(rule("charge", charge(p.charge())));
     v.push(rule("spin", spin(&p)));
     if let Some(q) = quarks(&p) { v.push(rule("quarks", text(q))) }
-    v.push(rule("mean lifetime", life(&p)));
+    v.push(rule("mean lifetime", life(&p, 1.0)));
     v.push(rule("antiparticle", text(if p.anti { p.field(0) } else { p.field(7) })));
     Ok(Out::Eval(list(v)))
 }
@@ -133,6 +133,13 @@ pub fn mass(cx: &mut Cx, a: &[Expr]) -> R {
         None => cx.refuse(No::Input, "Neutrinos have a mass, but only limits for it are known: it is below 1 eV"),
     }
 }
+/// Which quark was not said, so all six.
+pub fn quark_masses(cx: &mut Cx, _: &[Expr]) -> R {
+    let mut v = vec![];
+    for name in ["up quark", "down quark", "strange quark", "charm quark", "bottom quark", "top quark"] { v.push(rule(name, get(cx, &text(name))?.mass().unwrap_or_else(|| text("not known")))); }
+    cx.note("Except for the top quark nobody can weigh a quark alone. The masses depend on how they are defined, here as the Particle Data Group does it");
+    done(list(v))
+}
 pub fn kilograms(cx: &mut Cx, a: &[Expr]) -> R {
     let p = get(cx, &a[0])?;
     match p.measured(8).map(|m| m.0.to_f64() * 1e9 * EV / C / C).filter(|m| *m > 0.0) {
@@ -147,7 +154,12 @@ fn scientific(x: f64) -> String {
 pub fn lifetime(cx: &mut Cx, a: &[Expr]) -> R {
     let p = get(cx, &a[0])?;
     if p.width().is_some_and(|w| w > 0.0) { cx.note("The mean lifetime; the half-life is 0.693 of it. Worked out from the measured width") }
-    done(life(&p))
+    done(life(&p, 1.0))
+}
+pub fn half(cx: &mut Cx, a: &[Expr]) -> R {
+    let p = get(cx, &a[0])?;
+    if p.width().is_some_and(|w| w > 0.0) { cx.note(say!("The half-life; particles are mostly given by their mean lifetime, which is longer: {t}. Worked out from the measured width", t = life(&p, 1.0))) }
+    done(life(&p, std::f64::consts::LN_2))
 }
 pub fn electric(cx: &mut Cx, a: &[Expr]) -> R {
     let p = get(cx, &a[0])?;

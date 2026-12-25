@@ -88,6 +88,12 @@ pub fn lightning(cx: &mut Cx, a: &[Expr]) -> R {
     cx.note(say!("The flash is seen at once, and thunder goes {v} in air of {t}: about 3 seconds for a kilometre, 5 for a mile. Thunder is seldom heard from farther than 15 to 20 km. The distance is no safety: whoever hears thunder can be struck. Go into a solid house or a closed car, and stay there for 30 minutes after the last thunder", v = of(v, 4, "m/s"), t = of(t - 273.15, 4, "degC")));
     done(list(vec![rule("distance", length(v * s, 3)), rule("in miles", of(v * s / 1609.344, 3, "mi"))]))
 }
+pub fn thunder_delay(cx: &mut Cx, a: &[Expr]) -> R {
+    let (d, t) = (above(cx, &a[0])?, si(cx, &a[1])?);
+    let v = speed(cx, &text("air"), t)?;
+    cx.note(say!("Sound goes {v} in air of {t}; the flash is seen at once. Thunder is seldom heard from farther than 15 to 20 km", v = of(v, 4, "m/s"), t = of(t - 273.15, 4, "degC")));
+    done(of(d / v, 3, "s"))
+}
 pub fn echo(cx: &mut Cx, a: &[Expr]) -> R {
     let (s, t) = (above(cx, &a[0])?, si(cx, &a[2])?);
     let v = speed(cx, &a[1], t)?;
@@ -259,10 +265,22 @@ pub fn string_tone(cx: &mut Cx, a: &[Expr]) -> R {
     cx.note(say!("Waves go {v} along the string. For an ideal string that is held at both ends; the overtones are twice, three times and so on as high", v = of(v, 4, "m/s")));
     done(hertz(v / (2.0 * l), 4))
 }
+/// The lowest tone of a string whose wave speed is known.
+pub fn string_at(cx: &mut Cx, a: &[Expr]) -> R {
+    let (l, v) = (above(cx, &a[0])?, above(cx, &a[1])?);
+    cx.note("For a string that is held at both ends: half a wave fits on it. The overtones are twice, three times and so on as high");
+    done(hertz(v / (2.0 * l), 4))
+}
+/// What people hear at best, and what becomes of it with the years.
+pub fn audible(cx: &mut Cx, a: &[Expr]) -> R {
+    let f = above(cx, &a[0])?;
+    cx.note("People hear from about 20 Hz to 20 kHz when they are young. The upper end falls with age: many adults hear nothing above 15 to 17 kHz");
+    done(text(if f < 20.0 { "no: it is too low, infrasound" } else if f > 20_000.0 { "no: it is too high, ultrasound" } else if f > 15_000.0 { "only for young ears" } else { "yes" }))
+}
 pub fn read_pipe(t: &str) -> Option<Expr> {
     let l = low(t);
     let l = l.strip_suffix(" pipe").or(l.strip_suffix(" tube")).unwrap_or(&l);
-    Some(text(match l { "open" | "open open" | "open ended" | "open-ended" | "flute" => "open", "closed" | "stopped" | "half open" | "half-open" | "half closed" | "one end closed" | "gedackt" | "clarinet" => "closed", _ => return None }))
+    Some(text(match l { "open" | "open open" | "open ended" | "open-ended" | "flute" => "open", "open at both ends" | "open on both ends" | "open at both sides" | "open at each end" => "open", "closed at one end" | "closed on one end" | "closed at the end" | "open at one end" | "closed at one side" | "stopped at one end" | "closed" | "stopped" | "half open" | "half-open" | "half closed" | "one end closed" | "gedackt" | "clarinet" => "closed", _ => return None }))
 }
 pub fn is_pipe(e: &Expr) -> bool {
     matches!(e.as_str(), Some("open" | "closed"))
@@ -328,7 +346,7 @@ pub fn standing_plot(cx: &mut Cx, a: &[Expr]) -> R {
     let v = Expr::call("Round", vec![Expr::sym("v")]);
     let name = match what { "string" => "a string", "open" => "a pipe that is open at both ends", _ => "a pipe that is closed at one end" };
     p = p.text([0.5, -0.21], format!("{waves} wavelengths fit in"), "ink", 0).slider("number of the tone", n as f64, [1.0, 12.0], &[("#2", v)]);
-    done(p.say(say!("Tone number {n} of {name}: {waves} wavelengths fit into the length, with {knots} points at rest", n, name, waves, knots = knots as i64)).done())
+    done(p.say(say!("Tone number {n} of {name}: {waves} wavelengths fit into the length. Points at rest: {knots}", n, name, waves, knots = knots as i64)).done())
 }
 
 // ---------- waves on water ----------
