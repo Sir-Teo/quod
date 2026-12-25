@@ -1,0 +1,7 @@
+quod proof 1
+# REFUSED in line 5: LETTER. x + 1 is not a letter
+letter x
+a rf x
+b ge (+ x 1) a
+show b
+end

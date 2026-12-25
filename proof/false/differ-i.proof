@@ -1,0 +1,5 @@
+quod proof 1
+# REFUSED in line 3: DIFFER. i * i = -1 is an axiom and not multiplying out
+a ri (* i i) -1
+show a
+end

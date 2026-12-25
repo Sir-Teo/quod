@@ -1,0 +1,6 @@
+quod proof 1
+# REFUSED in line 4: TAKEN. A name is used once
+a rf 1
+a rf 2
+show a
+end

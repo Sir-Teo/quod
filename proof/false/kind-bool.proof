@@ -1,0 +1,6 @@
+quod proof 1
+# REFUSED in line 4: KIND. A truth value is multiplied
+letter p bool
+a rf (* p p)
+show a
+end

@@ -1,0 +1,6 @@
+quod proof 1
+# REFUSED in line 4: LETTER. A word cannot be bound
+word c num
+a as (all c (= c 1))
+show a
+end

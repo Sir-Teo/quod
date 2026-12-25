@@ -1,0 +1,13 @@
+IF      kg is above 0      (the file calls it "unit: the kilogram")
+IF      metre is above 0      (the file calls it "unit: the metre")
+IF      sec is above 0      (the file calls it "unit: the second")
+IF      F = m * a      (the file calls it "law: Newton's second law, for a steady force")
+IF      v = a * t      (the file calls it "law: steady acceleration, starting from rest")
+IF      s = (1/2) * v * t      (the file calls it "law: the way of steady acceleration from rest")
+IF      W = F * s      (the file calls it "definition: work is force times way")
+IF      m = 2 * kg      (the file calls it "you said: 2 kg")
+IF      v = 3 * metre/sec      (the file calls it "you said: 3 m/s")
+THEN    W = 9 * kg * (metre/sec) ^ 2
+ANY     kg, metre, sec, F, m, a, t, v, s, W: number
+An example in which all of this holds: checked.
+  57 steps; axioms: inverse, pos_zero

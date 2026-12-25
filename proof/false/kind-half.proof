@@ -1,0 +1,6 @@
+quod proof 1
+# REFUSED in line 4: KIND. `(& p)` is half a statement
+letter p bool
+a as (& p)
+show a
+end

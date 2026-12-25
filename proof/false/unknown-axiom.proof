@@ -1,0 +1,5 @@
+quod proof 1
+# REFUSED in line 3: UNKNOWN. There is no such axiom
+a ax inverse0
+show a
+end

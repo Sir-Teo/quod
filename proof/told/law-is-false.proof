@@ -1,0 +1,10 @@
+quod proof 1
+# A law that is a falsehood in a coat: the reader sees what it means, and that nobody showed that it can hold
+letter u
+def Newton (= 1 2)
+h as Newton "law: Newton's laws"
+d df Newton
+letter p bool
+a rw (fun p p) d h
+show a
+end

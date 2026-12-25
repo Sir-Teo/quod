@@ -1,0 +1,6 @@
+quod proof 1
+# REFUSED in line 5: MEANING. i < 1 compares a number that is not real
+h as (< i 1)
+a im (< i 1) h
+show a
+end

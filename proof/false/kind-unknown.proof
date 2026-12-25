@@ -1,0 +1,6 @@
+quod proof 1
+# REFUSED in line 3: KIND. There are no kinds but num, bool and functions
+letter x real
+a rf 1
+show a
+end

@@ -1,0 +1,6 @@
+quod proof 1
+# REFUSED in line 4: KIND. A function cannot be applied to itself. So there is no set of all sets that do not contain themselves
+letter f (-> num bool)
+a rf (fun f (~ (f f)))
+show a
+end

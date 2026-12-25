@@ -1,0 +1,6 @@
+quod proof 1
+# REFUSED in line 6: END. Something stands after `end`
+a rf 1
+show a
+end
+show a

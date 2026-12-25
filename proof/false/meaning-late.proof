@@ -1,0 +1,8 @@
+quod proof 1
+# REFUSED in line 7: MEANING. The condition stands on the right, where it does not help the left
+letter x
+letter p bool
+h as (& (= (/ x x) 1) (~ (= x 0)))
+a im (& (= (/ x x) 1) (~ (= x 0))) h
+show a
+end

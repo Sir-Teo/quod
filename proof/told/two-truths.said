@@ -1,0 +1,6 @@
+PROVED  for all p (truth value): p = p
+  2 steps; axioms: none
+
+PROVED  p = p
+ANY     p: truth value
+  2 steps; axioms: none

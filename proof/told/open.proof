@@ -1,0 +1,11 @@
+quod proof 1
+# Two suppositions, an example for the first, and the second is left open
+letter x
+letter y
+letter u
+h as (= x 1)
+k as (= (* x y) 2)
+r rw (fun u (= (* u y) 2)) h k
+e rf 1
+show r holds e open where x 1
+end

@@ -1,0 +1,5 @@
+quod proof 1
+# REFUSED in line 3: NUMBER. No 0 in front
+a rf 007
+show a
+end

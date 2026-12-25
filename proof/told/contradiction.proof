@@ -1,0 +1,9 @@
+quod proof 1
+# From x = 1 and x = 2 follows 1 = 2. No example is given, and the reader is told so
+letter x
+letter u
+h as (= x 1)
+k as (= x 2)
+r rw (fun u (= u 2)) h k
+show r
+end
