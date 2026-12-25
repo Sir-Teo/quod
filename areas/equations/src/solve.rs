@@ -80,11 +80,12 @@ pub fn by_type(cx: &mut Cx, a: &[Expr]) -> R {
 /// A start where the equation itself has no slope: y' = 1/x at x = 0.
 fn stuck(cx: &mut Cx, o: &Ode) -> R<()> {
     let ([(0, x0, y0)], 1) = (&o.at[..], o.order) else { return Ok(()) };
+    let typed = o.f.any(&mut |t| t.args_of("Power").is_some_and(|v| v[1].as_rat().is_some_and(|n| !n.is_int())));
     for f in o.slopes(cx)? {
         let g = at(&at(&f, &o.x, x0), &o.yy(0), y0);
         let mut roots = vec![];
         g.any(&mut |t| { if let Some([u, n]) = t.args_of("Power") { if n.as_rat().is_some_and(|n| !n.is_int()) { roots.push(u.clone()); } } false });
-        for u in roots { if value_of(cx, &u).is_some_and(|v| v < 0.0) { return cx.refuse(No::Undefined, say!("At {x} = {x0}, {y} = {y0} the equation has a root of a negative number, which is not real here. With Abs or with whole powers it can be written for that side as well", x = o.x, x0 = x0, y = o.y, y0 = y0)); } }
+        for u in roots { if value_of(cx, &u).is_some_and(|v| v < 0.0) { return cx.refuse(No::Undefined, say!("At {x} = {x0}, {y} = {y0} the equation has a root of a negative number, so no real solution goes through this place{more}", x = o.x, x0 = x0, y = o.y, y0 = y0, more = if typed { ". Where a third root of -1 is meant to be -1, write it with Abs or with whole powers" } else { "" })); } }
         if free(&g).is_empty() && value_of(cx, &g).is_none() { return cx.refuse(No::Undefined, say!("At {x} = {x0}, {y} = {y0} the equation gives no slope, so this start fixes no solution. Choose another one", x = o.x, x0 = x0, y = o.y, y0 = y0)); }
     }
     Ok(())
@@ -167,7 +168,7 @@ fn present(cx: &mut Cx, o: &Ode, r: Found) -> R {
     if good.is_empty() && extra.is_empty() && complex > 0 {
         return cx.refuse(No::Undefined, "The solutions that the method finds are not real: no real function was found that solves this equation");
     }
-    if complex > 0 { cx.note("Solutions that are complex everywhere are left out"); }
+    if complex > 0 { cx.note("Forms that gave no real number at any place that was tried are left out"); }
     if good.is_empty() && extra.is_empty() {
         return cx.refuse(No::Unsupported, say!("The method for the type {kind} did not lead to a formula that fits the equation", kind));
     }
