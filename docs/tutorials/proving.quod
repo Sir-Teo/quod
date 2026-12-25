@@ -101,5 +101,32 @@ Guess first, then ask. Which of these are always true?
 --- ask a9
 if a < b then a^2 < b^2
 
+--- text t16
+Now break a rule yourself. The numbers $n^2 + n + 17$ begin with 17, 19, 23, 29, 37, and all of these are prime. Find a whole number $n$ for which it goes wrong, and put it in place of the 0. (There is one below 20.)
+
+--- code c2 solution="breaks = 16"
+breaks = 0
+
+--- code c3
+check[breaks]
+
+--- heading h8 level=3 closed=yes
+The answer
+
+--- text t17
+For $n = 16$ the number is $16 \cdot 16 + 16 + 17 = 16 \cdot 17 + 17 = 17 \cdot 17$. One such number is enough: the rule is false.
+
+--- ask a10
+n^2 + n + 17 is prime for every natural number n
+
+--- code c4
+check[0] = "Waiting for your answer"
+
+--- code c5
+check[n_] := If[PrimeQ[n^2 + n + 17], "Not yet: " <> ToString[n^2 + n + 17] <> " is prime", "Right: " <> ToString[n^2 + n + 17] <> " is no prime number"]
+
+--- heading h9 level=2
+Where to go from here
+
 --- text t15
 The guide [Is it true?](guide:proving) says what kinds of statements work, and what a proof file is good for.
