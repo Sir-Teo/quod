@@ -288,7 +288,9 @@ fn bare(t: &str) -> &str {
 }
 /// "3 red and 5 blue marbles".
 pub fn bag(t: &str) -> Option<Expr> {
-    let t = fold(t.trim());
+    // "5 red 3 blue 2 green" has no commas, and every number begins something new
+    let t = fold(t.trim()).split_whitespace().enumerate().map(|(k, w)| if k > 0 && w.bytes().all(|b| b.is_ascii_digit()) { format!(", {w}") } else { format!(" {w}") }).collect::<String>().replace(" and,", ",").replace(",,", ",").replace(" ,", ",");
+    let t = t.trim();
     let mut v: Vec<(String, i64)> = vec![];
     for p in t.replace(", and ", ",").replace(" and ", ",").split(',') {
         let (n, w) = p.trim().split_once(' ')?;
@@ -331,6 +333,81 @@ pub fn is_drawn(e: &Expr) -> bool {
 }
 pub fn drawn_said(e: &Expr) -> String {
     match e.as_str() { Some("same") => "all of one colour".into(), Some(_) => "all of different colours".into(), None => e.args().iter().filter_map(|r| r.args_of("Rule")).map(|r| format!("{} {}", count_said(&r[1]), r[0].as_str().unwrap_or(""))).collect::<Vec<_>>().join(" and ") }
+}
+
+/// "the first", "2nd", "last": the place in a row of draws; 0 is the last.
+pub fn place(t: &str) -> Option<Expr> {
+    const NTH: [&str; 11] = ["last", "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"];
+    let t = fold(t.trim());
+    let t = t.strip_prefix("the ").unwrap_or(&t);
+    let digits = ["st", "nd", "rd", "th"].iter().find_map(|e| t.strip_suffix(e)).and_then(|n| n.parse::<i64>().ok()).filter(|n| (1..=1000).contains(n));
+    NTH.iter().position(|n| *n == t).map(|k| k as i64).or(digits).map(Expr::from)
+}
+pub fn place_said(e: &Expr) -> String {
+    match e.as_i64() { Some(0) => "last".into(), Some(n) => format!("{n}{}", match (n % 10, n % 100) { (_, 11..=13) => "th", (1, _) => "st", (2, _) => "nd", (3, _) => "rd", _ => "th" }), None => e.to_string() }
+}
+/// One word for a colour or a sort of thing.
+pub fn colour(t: &str) -> Option<Expr> {
+    let t = fold(t.trim());
+    let t = bare(t.strip_prefix("a ").or(t.strip_prefix("an ")).unwrap_or(&t));
+    (t.len() > 2 && t.chars().all(char::is_alphabetic) && number(t).is_none()).then(|| s(t))
+}
+/// The bets of roulette and how many of the numbers win with them. A second zero is one more number that loses.
+const BETS: &[(&str, &[&str], i64)] = &[
+    ("red", &["reds"], 18), ("black", &["blacks"], 18), ("even", &["even number", "even numbers"], 18), ("odd", &["odd number", "odd numbers"], 18), ("a dozen", &["dozen", "first dozen", "a column"], 12),
+    ("one number", &["a single number", "single number", "a number", "one single number", "straight up"], 1),
+];
+pub fn bet(t: &str) -> Option<Expr> {
+    let t = fold(t.trim());
+    let one = t.strip_prefix("number ").and_then(|n| n.parse::<i64>().ok()).is_some_and(|n| (0..37).contains(&n));
+    BETS.iter().find(|b| b.0 == t || b.1.contains(&&t[..]) || one && b.2 == 1).map(|b| s(b.0))
+}
+pub fn bet_wins(e: &Expr) -> Option<i64> {
+    BETS.iter().find(|b| e.as_str() == Some(b.0)).map(|b| b.2)
+}
+pub fn wheel_said(e: &Expr) -> String {
+    if e.as_i64() == Some(38) { "american".into() } else { "european".into() }
+}
+pub fn wheel(t: &str) -> Option<Expr> {
+    match &fold(t.trim())[..] { "european" | "french" | "single zero" => Some(Expr::from(37)), "american" | "double zero" => Some(Expr::from(38)), _ => None }
+}
+/// "3 to 1", "5/2", "11:4": how much is won for how much.
+pub fn odds(t: &str) -> Option<Expr> {
+    let t = fold(t.trim());
+    let (a, b) = [" to ", "/", ":", "-"].iter().find_map(|w| t.split_once(w))?;
+    Some(Expr::ints(vec![number(a)?, number(b)?])).filter(is_odds)
+}
+pub fn is_odds(e: &Expr) -> bool {
+    matches!(e.args_of("List"), Some([a, b]) if [a, b].iter().all(|x| x.as_i64().is_some_and(|n| (1..=1_000_000).contains(&n))))
+}
+pub fn odds_said(e: &Expr) -> String {
+    format!("{} to {}", e.args()[0], e.args()[1])
+}
+/// The money of a bet. Pounds are money here, and no weight.
+pub fn stake(t: &str) -> Option<Expr> {
+    let t = fold(t.trim());
+    let (n, u) = [("£", "GBP"), ("$", "$"), ("€", "EUR")].iter().find_map(|(w, u)| Some((t.strip_prefix(w)?, *u)))
+        .or_else(|| [("pounds", "GBP"), ("pound", "GBP"), ("quid", "GBP"), ("dollars", "$"), ("dollar", "$"), ("euros", "EUR"), ("euro", "EUR"), ("£", "GBP"), ("€", "EUR")].iter().find_map(|(w, u)| Some((t.strip_suffix(w)?, *u)))).unwrap_or((&t, ""));
+    let v = Expr::rat(unit::number(n.trim()).filter(|n| !n.is_neg())?);
+    Some(if u.is_empty() { v } else { unit::quantity(v, u) })
+}
+pub fn is_stake(e: &Expr) -> bool {
+    money(e).is_some()
+}
+pub fn money(e: &Expr) -> Option<(Rat, String)> {
+    let (v, u) = match e.args_of("Quantity") { Some([v, u]) => (v, u.as_str().filter(|u| ["GBP", "$", "EUR"].contains(u))?), _ => (e, "") };
+    v.as_rat().filter(|r| !r.is_neg()).map(|r| (r, u.into()))
+}
+/// What is known about two children: "at least one", "the older".
+pub fn child(t: &str) -> Option<Expr> {
+    match &fold(t.trim())[..] {
+        "at least one" | "at least one of them" | "one of them" | "one" | "at least 1" | "one child" => Some(s("at least one")),
+        "the older" | "the older one" | "the eldest" | "the oldest" | "the elder" | "the first" | "the older child" | "the younger" | "the younger one" | "the youngest" | "the first child" => Some(s("a certain one")),
+        _ => None,
+    }
+}
+pub fn is_child(e: &Expr) -> bool {
+    matches!(e.as_str(), Some("at least one" | "a certain one"))
 }
 
 // ---------- a stretch of numbers ----------

@@ -8,6 +8,7 @@
 //! Later: example tables (a person has to read the licences first), a glossary of mathematical words, SQL as another spelling
 #![forbid(unsafe_code)]
 use quod_area::{Area, Basis::{Exact, Machine, Sampled}, Entry};
+mod across;
 mod ask;
 mod base;
 mod chart;
@@ -58,6 +59,13 @@ pub const AREA: Area = Area::new("tables", "Tables", &[
             ("TabularQuestion[\"what percentage of people are from Rome\", \"name,city,age,pay\\nAnn,Rome,34,30\\nBob,Oslo,28,25\\nCid,Rome,,41\\nDora,Paris,45,38\"]", "Quantity[50., \"%\"]"),
             ("TabularQuestion[\"yearly = pay * 12\", \"name,city,age,pay\\nAnn,Rome,34,30\\nBob,Oslo,28,25\\nCid,Rome,,41\\nDora,Paris,45,38\"]", "Tabular[{\"name\" -> {\"Ann\", \"Bob\", \"Cid\", \"Dora\"}, \"city\" -> {\"Rome\", \"Oslo\", \"Rome\", \"Paris\"}, \"age\" -> {34, 28, Missing[], 45}, \"pay\" -> {30, 25, 41, 38}, \"yearly\" -> {360, 300, 492, 456}}]"),
             ("TabularQuestion[\"rows with age above 30, then average pay\", \"name,city,age,pay\\nAnn,Rome,34,30\\nBob,Oslo,28,25\\nCid,Rome,,41\\nDora,Paris,45,38\"]", "34"),
+            ("TabularQuestion[\"weighted average of grade by credits\", \"grade,credits\\n1.3,6\\n2.0,3\\n3.7,9\"]", "2.6166666666666667"), ("TabularQuestion[\"average per student\", \"name,math,physics\\nAnn,80,90\\nBob,70,60\"]", "Tabular[{\"name\" -> {\"Ann\", \"Bob\"}, \"math\" -> {80, 70}, \"physics\" -> {90, 60}, \"mean\" -> {85, 65}}]"),
+            ("TabularQuestion[\"what percent of total is each\", \"party,votes\\nA,120\\nB,60\\nC,20\"]", "Tabular[{\"party\" -> {\"A\", \"B\", \"C\"}, \"share of votes\" -> {Quantity[60., \"%\"], Quantity[30., \"%\"], Quantity[10., \"%\"]}}]"),
+            ("TabularQuestion[\"difference between before and after\", \"name,before,after\\nAnn,80,75\\nBob,90,92\"]", "Tabular[{\"name\" -> {\"Ann\", \"Bob\"}, \"before\" -> {80, 90}, \"after\" -> {75, 92}, \"after - before\" -> {-5, 2}}]"),
+            ("TabularQuestion[\"who scored the fewest goals\", \"player,goals\\nKim,5\\nLee,8\\nJoe,2\"]", "Tabular[{\"player\" -> {\"Joe\"}, \"goals\" -> {2}}]"), ("TabularQuestion[\"who is the oldest\", \"name,birthday\\nAnn,3/4/2010\\nBob,12/11/2009\"]", "refused can be read with the day first"),
+            ("TabularQuestion[\"pivot\", \"region,quarter,sales\\nN,Q1,10\\nN,Q2,20\\nS,Q1,5\\nS,Q2,7\"]", "Tabular[{\"region\" -> {\"N\", \"S\"}, \"Q1\" -> {10, 5}, \"Q2\" -> {20, 7}}]"), ("TabularQuestion[\"weighted average\", \"grade,credits\\n1.5,2\\n3,1\"]", "2"),
+            ("TabularQuestion[\"group by a and average n\", \"a,n\\nx,3\\ny,8\\nx,1\"]", "Tabular[{\"a\" -> {\"x\", \"y\"}, \"mean of n\" -> {2, 8}}]"),
+            ("TabularQuestion[\"total amount per month\", \"date,amount\\n01/02/2024,10\\n03/04/2024,20\"]", "refused day first or with the month first"), ("TabularQuestion[\"total amount per month, day first\", \"date,amount\\n01/02/2024,10\\n03/04/2024,20\"]", "Tabular[{\"month\" -> {\"2024-02\", \"2024-04\"}, \"sum of amount\" -> {10, 20}}]"),
             ("TabularQuestion[\"rename pay to wage\", \"a,pay\\nx,3\\ny,8\"]", "Tabular[{\"a\" -> {\"x\", \"y\"}, \"wage\" -> {3, 8}}]"),
             ("TabularQuestion[\"sales by month\", \"day,sales\\n2024-01-05,10\\n2024-01-20,30\\n2024-02-03,5\"]", "Tabular[{\"month\" -> {\"2024-01\", \"2024-02\"}, \"sum of sales\" -> {40, 5}, \"mean of sales\" -> {20, 5}}]"),
             ("TabularQuestion[\"pivot of total n by a and b\", \"a,b,n\\nx,u,3\\ny,v,8\\nx,u,1\"]", "Tabular[{\"a\" -> {\"x\", \"y\"}, \"u\" -> {4, Missing[]}, \"v\" -> {Missing[], 8}}]"),
@@ -193,6 +201,14 @@ pub const AREA: Area = Area::new("tables", "Tables", &[
             ("TabularCorrelation[Tabular[{\"name\" -> {\"Ann\", \"Bob\", \"Cid\", \"Dora\"}, \"city\" -> {\"Rome\", \"Oslo\", \"Rome\", \"Paris\"}, \"age\" -> {34, 28, Missing[], 45}, \"pay\" -> {30, 25, 41, 38}}], \"age\", \"pay\"]", "0.9993610431295472"),
             ("TabularCorrelation[Tabular[{\"a\" -> {1, 1}, \"b\" -> {2, 4}}], \"a\", \"b\"]", "refused not all the same"),
         ]),
+    Entry::run("WeightedAverage[t: SomeTable, column: ColumnName, weight: ColumnName] -> Any", "the average of a column in which every row counts as much as another column says", Machine, across::weighted).cite(PYTHON)
+        .examples(&[("WeightedAverage[Tabular[{\"grade\" -> {1.3, 2., 3.7}, \"credits\" -> {6, 3, 9}}], \"grade\", \"credits\"]", "2.6166666666666667"), ("WeightedAverage[Tabular[{\"a\" -> {1, 2}, \"b\" -> {0, 0}}], \"a\", \"b\"]", "refused add up to 0")]),
+    Entry::run("RowFigures[t: SomeTable, what: StatisticName] -> Tabular", "one more column with the average, sum or another figure of all numbers in each row", Machine, across::rows).cite(PYTHON)
+        .examples(&[("RowFigures[Tabular[{\"a\" -> {1, 3}, \"b\" -> {2, 4}}], \"sum\"]", "Tabular[{\"a\" -> {1, 3}, \"b\" -> {2, 4}, \"sum\" -> {3, 7}}]"), ("RowFigures[Tabular[{\"a\" -> {1, 3}}], \"sum\"]", "refused at least two columns")]),
+    Entry::run("RowChanges[t: SomeTable, column: ColumnName] -> Tabular", "how much a column changed since the row above, as a number and in percent", Machine, across::changes).cite(PYTHON)
+        .examples(&[("RowChanges[Tabular[{\"year\" -> {2020, 2021, 2022}, \"n\" -> {40, 50, 45}}], \"n\"]", "Tabular[{\"year\" -> {2020, 2021, 2022}, \"n\" -> {40, 50, 45}, \"change of n\" -> {Missing[], 10, -5}, \"growth of n\" -> {Missing[], Quantity[25, \"%\"], Quantity[-10, \"%\"]}}]"), ("RowChanges[Tabular[{\"n\" -> {4}}], \"n\"]", "refused at least two rows")]),
+    Entry::run("LineOfBestFit[t: SomeTable, y: ColumnName, x: ColumnName] -> Any", "slope and height of the straight line that fits two columns best", Machine, across::line).cite(PYTHON)
+        .examples(&[("LineOfBestFit[Tabular[{\"x\" -> {1, 2, 3, 4}, \"y\" -> {6, 5, 7, 10}}], \"y\", \"x\"]", "{\"slope\" -> 1.4, \"y at x 0\" -> 3.5, \"R squared\" -> 0.7}"), ("LineOfBestFit[Tabular[{\"x\" -> {1, 1}, \"y\" -> {6, 5}}], \"y\", \"x\"]", "refused different values below")]),
     Entry::run("MissingSummary[t: SomeTable] -> Tabular", "how many values are missing in each column", Exact, rows::gaps).cite(PYTHON)
         .examples(&[
             ("MissingSummary[Tabular[{\"a\" -> {1, Missing[]}}]]", "Tabular[{\"column\" -> {\"a\"}, \"missing\" -> {1}, \"part of all rows\" -> {Quantity[50., \"%\"]}}]"),

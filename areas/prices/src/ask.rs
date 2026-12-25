@@ -172,7 +172,7 @@ fn items(t: &str) -> Option<Vec<Item>> {
         } else if matches!(at(0), "today" | "now" | "nowadays" | "currently" | "todays" | "present" | "current") {
             (Now, 1)
         } else if let Some(e) = EVERY.iter().find(|e| e.1.split('|').any(|x| x == at(0))) {
-            (Every(e.0, at(0).ends_with("ly")), 1)
+            (Every(e.0, at(0).ends_with("ly") || at(0) == "annual"), 1)
         } else if let Some((c, n)) = coin(k) {
             (Coin(c), n)
         } else {
@@ -186,7 +186,7 @@ fn items(t: &str) -> Option<Vec<Item>> {
 /// Words that stand around such questions and change nothing.
 const LINKS: &str = "a an the in to into of for on at by from with is are was were be been be would will could did do does what how much many it that this and as it, me i my you we they if back have had has about there or worth equal equals equivalent value convert converted converting calculate tell show find get buy one per amount money";
 const EXCHANGE: &str = "exchange rate rates conversion change currency vs versus against average cost during";
-const PAST: &str = "inflation adjusted adjust adjusting purchasing buying power buy real terms price prices since between until worthy today's nominal then same after calculator considering accounting";
+const PAST: &str = "cost costs inflation adjusted adjust adjusting purchasing buying power buy real terms price prices since between until worthy today's nominal then same after calculator considering accounting";
 const RISE: &str = "inflation rate prices price consumer cost living risen rise rose increase increased gone up went change changed between since until cumulative total average yearly over level annual cpi index percent much during";
 const GOODS: &str = "price prices cost costs rate per ounce oz troy barrel gallon pound average during since between until expensive market pump dollars year yearly annual historical historic";
 const CHART: &str = "chart graph plot history over time years trend historical historic diagram curve";

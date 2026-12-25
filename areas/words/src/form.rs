@@ -26,6 +26,13 @@ fn choices(slot: &str) -> Vec<(String, &'static str)> {
     v.sort_by_key(|x| x.1 == "rare");
     v
 }
+/// The meaning that people have in mind when they name no other: the cost of a thing, and not the costing of a plan.
+const USUAL: &[(&str, char, &str)] = &[
+    ("atlas", 'n', "book"), ("ban", 'n', "prohibition"), ("bid", 'v', "offer"), ("colon", 'n', "punctuation"), ("coma", 'n', "medicine"), ("cost", 'v', "require payment"), ("genius", 'n', "brilliance"), ("kin", 'n', "family"), ("lepton", 'n', "physics"),
+    ("mare", 'n', "horse"), ("pi", 'n', "Greek"), ("quid", 'n', "money"), ("rand", 'n', "money"), ("relay", 'v', "pass along"), ("spit", 'v', "saliva"), ("staff", 'n', "people"), ("tuba", 'n', "modern"), ("yen", 'n', "money"),
+];
+/// Where the list has the usual form among the rare ones.
+const OWN: &[[&str; 4]] = &[["fun", "a", "more fun/funner*,most fun/funnest*", ""], ["person", "n", "people/persons", ""]];
 pub struct Form {
     /// The choices of each slot.
     pub slots: Vec<Vec<(String, &'static str)>>,
@@ -39,9 +46,12 @@ pub fn of(cx: &Cx, w: &str, kind: char) -> R<Vec<Form>> {
     let rule = regular(w, kind);
     // The one verb that the list does not spell out
     if (w, kind) == ("be", 'v') { return Ok(vec![Form { slots: ["was/were", "been", "being", "is"].map(choices).into(), about: "", rule: false }]) }
-    let mut v: Vec<Form> = forms_of(cx, w)?.iter().filter(|l| l[1].starts_with(kind)).map(|l| Form { slots: l[2].split(',').map(choices).collect(), about: l[3], rule: false }).collect();
+    let lines = forms_of(cx, w)?;
+    let own = OWN.iter().find(|l| l[0] == w && l[1].starts_with(kind)).map_or(lines, std::slice::from_ref);
+    // Some meanings are only numbered in the list, which says nothing to a reader
+    let mut v: Vec<Form> = own.iter().filter(|l| l[1].starts_with(kind)).map(|l| Form { slots: l[2].split(',').map(choices).collect(), about: if l[3].starts_with(':') { "" } else { l[3] }, rule: false }).collect();
     // Geese before gooses, and boxes before box, the shrubs
-    v.sort_by_key(|f| (f.slots.iter().any(|s| !s.is_empty() && s.iter().all(|c| c.1 == "rare")), !f.about.is_empty(), f.slots[0].first().is_some_and(|c| c.0 == w), f.slots[0].first().is_some_and(|c| c.0 == rule[0])));
+    v.sort_by_key(|f| (!USUAL.iter().any(|u| (u.0, u.1, u.2) == (w, kind, f.about)), f.slots.iter().any(|s| !s.is_empty() && s.iter().all(|c| c.1 == "rare")), !f.about.is_empty(), f.slots[0].first().is_some_and(|c| c.0 == w), f.slots[0].first().is_some_and(|c| c.0 == rule[0])));
     if v.is_empty() { v.push(Form { slots: rule.into_iter().map(|x| vec![(x, "")]).collect(), about: "", rule: true }) }
     Ok(v)
 }
@@ -106,7 +116,9 @@ fn last_word(w: &str) -> (&str, &str) {
 fn first_word(w: &str) -> Option<(&str, &str)> {
     let k = w.find([' ', '-'])?;
     let rest = &w[k + 1..];
-    (["in-law", "in law", "by", "up", "on"].contains(&rest) || rest.starts_with("of ") || rest.starts_with("of-")).then(|| w.split_at(k))
+    // The army's generals are the other way round: major generals
+    let law = rest == "general" && ["attorney", "solicitor", "surgeon", "secretary", "governor", "consul", "director", "inspector", "auditor", "postmaster"].contains(&&w[..k]);
+    (law || matches!(w, "notary public" | "court martial" | "court-martial" | "poet laureate" | "heir apparent") || ["in-law", "in law", "by", "up", "on"].contains(&rest) || rest.starts_with("of ") || rest.starts_with("of-")).then(|| w.split_at(k))
 }
 pub fn plural(cx: &mut Cx, a: &[Expr]) -> R {
     let whole = word(cx, &a[0])?.to_lowercase();

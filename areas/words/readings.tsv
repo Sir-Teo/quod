@@ -12,6 +12,7 @@ is flumpish a real word	DictionaryWordQ["flumpish"]
 how do you spell necessary	SpellingCorrectionList["necessary"]	
 spell xqzvwkj	SpellingCorrectionList["xqzvwkj"]	
 is it recieve or receive	WordChoice["recieve", "receive"]	
+is receive or recieve correct	WordChoice["receive", "recieve"]	
 is it center or centre	WordChoice["center", "centre"]	
 british spelling of color	SpellingVariants["color"]	
 american spelling of centre	SpellingVariants["centre"]	
@@ -21,6 +22,9 @@ plural of box	Pluralize["box"]
 plural of information	Pluralize["information"]	
 plural of city	Pluralize["city"]	
 plural of sheep	Pluralize["sheep"]	
+plural of person	Pluralize["person"]	
+plural of staff	Pluralize["staff"]	
+plural of genius	Pluralize["genius"]	
 plural of octopus	Pluralize["octopus"]	
 singular of geese	Singularize["geese"]	
 singular of criteria	Singularize["criteria"]	
@@ -29,26 +33,42 @@ past tense of swim	PastTense["swim"]	All forms
 past tense of stop	PastTense["stop"]	All forms
 past tense of play	PastTense["play"]	All forms
 past tense of lead	PastTense["lead"]	All forms
+past tense of cost	PastTense["cost"]	All forms
+past tense of relay	PastTense["relay"]	All forms
 past participle of write	VerbForms["write"]	
 comparative of good	ComparativeForms["good"]	
 superlative of happy	ComparativeForms["happy"]	
+comparative of fun	ComparativeForms["fun"]	
 comparative of big	ComparativeForms["big"]	
 what rhymes with orange	Rhymes["orange"]	
 rhymes with ocean	Rhymes["ocean"]	The same in alphabetical order
 does ruff rhyme with tough	RhymeQ["ruff", "tough"]	
 do moon and spoon rhyme	RhymeQ["moon", "spoon"]	
 homophones of flour	Homophones["flour"]	
+a or an hour	ArticleBefore["hour"]	
+article a or an before university	ArticleBefore["university"]	
+is it a or an apple	ArticleBefore["apple"]	
 how many syllables in banana	WordSyllables["banana"]	
 syllables in people	WordSyllables["people"]	
 how many syllables in an old silent pond	WordSyllables["an old silent pond"]	
 syllables in "A frog jumps into the pond."	WordSyllables["A frog jumps into the pond."]	
-5 letter words starting with qu	FindWords[{"length" -> 5, "starts" -> "qu"}]	The same in alphabetical order
-cl_t_h	FindWords[{"pattern" -> "cl_t_h"}]	
-4 letter words with two o's and k and b	FindWords[{"length" -> 4, "letters" -> "ookb"}]	
-words ending in endous	FindWords[{"ends" -> "endous"}]	
+5 letter words starting with qu	FindWords[{"length" -> 5, "starts" -> "qu"}, 60]	The same in alphabetical order
+cl_t_h	FindWords[{"pattern" -> "cl_t_h"}, 60]	
+4 letter words with two o's and k and b	FindWords[{"length" -> 4, "letters" -> "ookb"}, 60]	
+4 letter words not ending in s	FindWords[{"length" -> 4, "not ends" -> "s"}, 60]	The same in alphabetical order
+5 letter words that do not contain e	FindWords[{"length" -> 5, "without" -> "e"}, 60]	The same in alphabetical order
+words starting with a or b	FindWords[{"starts" -> "a|b"}, 60]	The same in alphabetical order
+words with at least 20 letters starting with un	FindWords[{"least" -> 20, "starts" -> "un"}, 60]	The same in alphabetical order
+5 letter words with y in the middle	FindWords[{"length" -> 5, "pattern" -> "__y__"}, 60]	The same in alphabetical order
+words ending in endous	FindWords[{"ends" -> "endous"}, 60]	
 how many 5 letter words start with qu	CountWords[{"length" -> 5, "starts" -> "qu"}]	
 anagram of listen	Anagrams["listen"]	
 anagrams of tea	Anagrams["tea"]	
 unscramble tca	UnscrambleLetters["tca"]	
 unscramble pleap	UnscrambleLetters["pleap"]	
 words from the letters a c t	WordsFromLetters["act"]	
+what does -itis mean	WordPartMeaning["-itis"]	
+prefix bio- meaning	WordPartMeaning["bio-"]	
+pig latin for string	PigLatin["string"]	
+how many pages is 1500 words	PagesOfWords[1500]	
+how many words per minute 300 words in 5 minutes	WordsPerMinute[300, 5]	

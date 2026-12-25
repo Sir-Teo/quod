@@ -245,6 +245,10 @@ pub fn one(cx: &mut Cx, a: &[Expr]) -> R {
         let who = t.columns.iter().find(|c| c.kind == "text").and_then(|c| c.at(*at.first()?)).map_or(String::new(), |v| format!(" ({})", shown(&word(&v))));
         match at[..] { [] => {} [k] => cx.note(say!("It stands in row {k}{who}", k = k + 1, who)), _ => cx.note(say!("It stands in {n} rows, the first is row {k}{who}", n = at.len(), k = at[0] + 1, who)) }
     }
+    // Population (Mio.): the figure is in millions, and only the heading says so
+    if let Some((_, u)) = f.of.filter(|c| c.unit.is_empty() && c.kind == "number" && !matches!(f.what, "count" | "different" | "missing")).and_then(|c| c.name.strip_suffix(')')?.rsplit_once('(')) {
+        cx.note(say!("The heading says “{u}”, which goes with the figure", u = u.to_string()));
+    }
     Ok(Out::Done(v))
 }
 fn grouped_by(cx: &mut Cx, t: &Table, what: &[(&str, &str)], by: &[usize]) -> R {

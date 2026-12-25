@@ -7,13 +7,17 @@ use quod_expr::Expr;
 const NUMBERS: [&str; 15] = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen"];
 const PLACES: [&str; 10] = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"];
 /// The conditions that a search can have.
-const KEYS: [&str; 8] = ["length", "pattern", "starts", "ends", "contains", "letters", "without", "only"];
+const KEYS: [&str; 13] = ["length", "least", "most", "pattern", "starts", "ends", "contains", "letters", "without", "only", "not starts", "not ends", "not contains"];
 
 fn rule(k: &str, v: impl Into<Expr>) -> Expr {
     Expr::call("Rule", vec![Expr::str(k), v.into()])
 }
 fn small(t: &str) -> bool {
     !t.is_empty() && t.len() < 30 && t.bytes().all(|c| c.is_ascii_lowercase())
+}
+/// One piece of a word, or several of which one has to be there: `a|b`.
+fn pieces(t: &str) -> bool {
+    t.split('|').all(small)
 }
 fn number(t: &str) -> Option<i64> {
     t.parse().ok().or_else(|| NUMBERS.iter().position(|n| *n == t).map(|k| k as i64 + 1)).filter(|n| (1..40).contains(n))
@@ -25,7 +29,8 @@ fn pattern(t: &str) -> Option<String> {
 }
 /// `5 letter words starting with qu and ending in k`, `words with q and no u`, `c_t__h`: the list of conditions.
 pub fn read_search(t: &str) -> Option<Expr> {
-    let t = t.trim().trim_end_matches(['?', '!']).to_lowercase().replace([',', '"', '\u{201c}', '\u{201d}', ':', ';'], " ").replace("letters long", "letters").replace("-letter", " letter");
+    let t = t.trim().trim_end_matches(['?', '!']).to_lowercase().replace([',', '"', '\u{201c}', '\u{201d}', ':', ';'], " ").replace("letters long", "letters").replace("-letter", " letter")
+        .replace("don't ", "not ").replace("doesn't ", "not ").replace("n't ", " not ").replace("or more letters", "letters or more").replace("or fewer letters", "letters or fewer").replace("or less letters", "letters or fewer").replace("letters or less", "letters or fewer");
     if t.len() > 200 { return None }
     // Gaps may be typed with spaces between them: c _ t _ _ h
     let spaced = t.replace(' ', "");
@@ -40,6 +45,8 @@ pub fn read_search(t: &str) -> Option<Expr> {
     let (mut v, mut k, mut words, mut mode): (Vec<Expr>, usize, bool, &str) = (vec![], 0, false, "");
     let mut have = String::new();
     let mut without = String::new();
+    // "not ending in s", and how often "or" stands where nothing takes it
+    let (mut not, mut middle) = (false, None);
     while k < w.len() {
         let at = |j: usize| w.get(k + j).copied().unwrap_or("");
         // "the third letter is r", "with r as the third letter"
@@ -50,18 +57,71 @@ pub fn read_search(t: &str) -> Option<Expr> {
             (k, mode) = (k + j + 1, "");
             continue;
         }
+        // "at least 8 letters", "fewer than 4 letters", "between 5 and 7 letters"
+        let bound = [("at least", 0, true), ("no fewer than", 0, true), ("more than", 1, true), ("longer than", 1, true), ("over", 1, true), ("at most", 0, false), ("no more than", 0, false), ("up to", 0, false), ("fewer than", -1, false), ("less than", -1, false), ("shorter than", -1, false), ("under", -1, false)]
+            .iter().find(|b| b.0.split(' ').enumerate().all(|(j, x)| at(j) == x)).map(|b| (b.0.split(' ').count(), b.1, b.2));
+        if let Some((j, by, up)) = bound {
+            v.push(rule(if up { "least" } else { "most" }, number(at(j))? + by));
+            if !at(j + 1).starts_with("letter") { return None }
+            (k, mode) = (k + j + 2, "");
+            continue;
+        }
+        if let ("between" | "from", Some(a), "and" | "to", Some(b), true) = (at(0), number(at(1)), at(2), number(at(3)), at(4).starts_with("letter")) {
+            v.extend([rule("least", a), rule("most", b)]);
+            (k, mode) = (k + 5, "");
+            continue;
+        }
+        // "a or b": the piece before it gets another one
+        if at(0) == "or" {
+            let next = if matches!(at(1), "a" | "an" | "the" | "with" | "in") && at(2).len() == 1 { 2 } else { 1 };
+            let x = Some(at(next)).filter(|x| small(x) && !x.starts_with("start") && !x.starts_with("begin") && !x.starts_with("end") && !x.starts_with("contain") && !["words", "word", "not", "without", "no", "that"].contains(x))?;
+            // "8 letters or more"
+            if matches!(x, "more" | "fewer") {
+                let last = v.pop()?;
+                let [key, n] = last.args_of("Rule")? else { return None };
+                if key.as_str() != Some("length") { return None }
+                v.push(rule(if x == "more" { "least" } else { "most" }, n.as_i64()?));
+                k += 2;
+                continue;
+            }
+            if have.len() == 1 && v.is_empty() | (mode == "contains") {
+                v.push(rule(if not { "not contains" } else { "contains" }, Expr::str(format!("{have}|{x}"))));
+                have.clear();
+            } else if mode == "without" && !without.is_empty() && x.len() == 1 {
+                without.push_str(x);
+            } else {
+                let last = v.pop()?;
+                let [key, old] = last.args_of("Rule")? else { return None };
+                if !matches!(key.as_str(), Some("starts" | "ends" | "contains" | "not starts" | "not ends" | "not contains")) { return None }
+                v.push(rule(key.as_str()?, Expr::str(format!("{}|{x}", old.as_str()?))));
+            }
+            k += next + 1;
+            continue;
+        }
+        if (at(0), at(1), at(2)) == ("in", "the", "middle") {
+            middle = Some(have.pop()?);
+            (k, mode) = (k + 3, "");
+            continue;
+        }
+        if at(0) == "all" && matches!((at(1), at(2)), ("vowels", _) | ("five" | "the", "vowels")) {
+            have += "aeiou";
+            k += if at(1) == "vowels" { 2 } else { 3 };
+            continue;
+        }
         match at(0) {
+            "longest" | "shortest" | "commonest" => return None,
             "word" | "words" => words = true,
             // The words of that game have five letters
             "wordle" => { v.push(rule("length", 5)); words = true }
-            "start" | "starts" | "starting" | "begin" | "begins" | "beginning" => mode = "starts",
-            "end" | "ends" | "ending" => mode = "ends",
+            "start" | "starts" | "starting" | "begin" | "begins" | "beginning" => { not = mode == "without"; mode = "starts" }
+            "end" | "ends" | "ending" => { not = mode == "without"; mode = "ends" }
+            "contain" | "contains" | "containing" | "include" | "includes" | "including" | "have" | "has" | "having" if mode == "without" => {}
             "contain" | "contains" | "containing" | "include" | "includes" | "including" | "have" | "has" | "having" | "with" if mode != "starts" && mode != "ends" || at(0) != "with" => mode = "contains",
             "without" | "no" | "not" | "excluding" | "but" | "lacking" => mode = if at(0) == "but" { "" } else { "without" },
             "vowels" | "vowel" if mode == "without" => without += "aeiou",
             "only" if at(1) == "the" || at(1) == "letters" || mode == "contains" => mode = "only",
             "letters" if mode == "contains" => mode = "letters",
-            "that" | "which" | "the" | "all" | "an" | "in" | "it" | "and" | "or" | "english" | "are" | "is" | "for" | "of" | "list" | "letter" | "letters" | "do" | "find" | "with" | "me" | "give" | "show" | "some" | "there" | "any" | "crossword" | "clue" | "solver" | "matching" | "match" | "fit" | "fits" | "like" | "pattern" | "using" | "use" | "from" | "made" | "making" => {
+            "that" | "which" | "the" | "all" | "an" | "in" | "it" | "and" | "english" | "are" | "is" | "for" | "of" | "list" | "letter" | "letters" | "do" | "find" | "with" | "me" | "give" | "show" | "some" | "there" | "any" | "crossword" | "clue" | "solver" | "matching" | "match" | "fit" | "fits" | "like" | "pattern" | "using" | "use" | "from" | "made" | "making" => {
                 if matches!(at(0), "using" | "from") { mode = "only" }
             }
 // "with a z in it" has an article, and "with a e i" three letters
@@ -80,13 +140,13 @@ pub fn read_search(t: &str) -> Option<Expr> {
             }
             x if pattern(x).is_some() => v.push(rule("pattern", Expr::str(pattern(x)?))),
             x if small(x) => match mode {
-                "starts" | "ends" => { v.push(rule(mode, Expr::str(x))); mode = "" }
+                "starts" | "ends" => { v.push(rule(&format!("{}{mode}", if not { "not " } else { "" }), Expr::str(x))); (mode, not) = ("", false) }
                 // One letter after the other: with q and z; a longer piece stands together
                 "contains" if x.len() == 1 => have.push_str(x),
                 "contains" => v.push(rule("contains", Expr::str(x))),
                 "letters" => have.push_str(x),
                 "without" if x.len() == 1 => without.push_str(x),
-                "without" => return None,
+                "without" => v.push(rule("not contains", Expr::str(x))),
                 "only" => v.push(rule("only", Expr::str(x))),
                 _ => return None,
             },
@@ -96,6 +156,11 @@ pub fn read_search(t: &str) -> Option<Expr> {
     }
     if !have.is_empty() { v.push(rule("letters", Expr::str(have))) }
     if !without.is_empty() { v.push(rule("without", Expr::str(without))) }
+    // The middle of a word is a place only if its length is odd
+    if let Some(c) = middle {
+        let n = v.iter().filter_map(|r| r.args_of("Rule")).find(|r| r[0].as_str() == Some("length"))?[1].as_i64().filter(|n| n % 2 == 1)? as usize / 2;
+        v.push(rule("pattern", Expr::str(format!("{0}{c}{0}", "_".repeat(n)))));
+    }
     // Several pieces after "only": the letters one by one
     let only: String = v.iter().filter_map(|r| r.args_of("Rule").filter(|r| r[0].as_str() == Some("only"))?[1].as_str()).collect();
     if !only.is_empty() {
@@ -109,9 +174,10 @@ pub fn read_search(t: &str) -> Option<Expr> {
 }
 pub fn is_search(e: &Expr) -> bool {
     let one = |r: &Expr| r.args_of("Rule").is_some_and(|r| match (r[0].as_str(), r[1].as_str()) {
-        (Some("length"), None) => r[1].as_i64().is_some_and(|n| (1..40).contains(&n)),
+        (Some("length" | "least" | "most"), None) => r[1].as_i64().is_some_and(|n| (1..40).contains(&n)),
         (Some("pattern"), Some(p)) => pattern(p).is_some_and(|q| q == p),
-        (Some(k), Some(p)) => KEYS.contains(&k) && k != "length" && small(p),
+        (Some("starts" | "ends" | "contains" | "not starts" | "not ends" | "not contains"), Some(p)) => pieces(p),
+        (Some(k), Some(p)) => KEYS.contains(&k) && !matches!(k, "length" | "least" | "most") && small(p),
         _ => false,
     });
     e.is_list() && !e.args().is_empty() && e.args().len() < 12 && e.args().iter().all(one)
@@ -121,13 +187,19 @@ pub fn said_search(e: &Expr) -> String {
     let mut n = String::new();
     for r in e.args().iter().filter_map(|r| r.args_of("Rule")) {
         let t = r[1].as_str().unwrap_or("");
+        let any = t.replace('|', " or ");
         let each = || t.chars().map(String::from).collect::<Vec<_>>().join(", ");
         match r[0].as_str().unwrap_or("") {
             "length" => n = format!("{} letter ", r[1]),
             "pattern" => v.push(format!("like {t}")),
-            "starts" => v.push(format!("starting with {t}")),
-            "ends" => v.push(format!("ending in {t}")),
-            "contains" => v.push(format!("containing {t}")),
+            "least" => v.push(format!("of at least {} letters", r[1])),
+            "most" => v.push(format!("of at most {} letters", r[1])),
+            "starts" => v.push(format!("starting with {any}")),
+            "ends" => v.push(format!("ending in {any}")),
+            "contains" => v.push(format!("containing {any}")),
+            "not starts" => v.push(format!("not starting with {any}")),
+            "not ends" => v.push(format!("not ending in {any}")),
+            "not contains" => v.push(format!("not containing {any}")),
             "letters" => v.push(format!("with the letters {}", each())),
             "without" => v.push(format!("without {}", each())),
             _ => v.push(format!("using only {}", each())),
@@ -147,12 +219,14 @@ pub fn question(t: &str) -> Option<Expr> {
     if let Some(w) = of.map(|w| w.trim_end_matches(['?', ' '])).filter(|w| w.len() > 2 && w.split(' ').count() < 3 && !w.starts_with("word") && !w.ends_with("illion") && !w.ends_with(" file") && !matches!(*w, "hundred" | "thousand" | "dozen" | "googol") && !["minor", "major", "flat", "sharp"].iter().any(|m| w.starts_with(m))).and_then(read_word) { return Some(Expr::call("WordDefinition", vec![w, Expr::from(6)])) }
     // Stationary or stationery, the difference between affect and effect
     let two = low.trim_end_matches('?').trim();
+    // Is receive or recieve correct
+    let two = two.strip_prefix("is it ").or(two.strip_prefix("is ")).and_then(|r| r.strip_suffix(" correct").or(r.strip_suffix(" right"))).unwrap_or(two);
     let pair = ["difference between ", "differences between "].iter().find_map(|p| two.split_once(p)?.1.split_once(" and ")).or(two.split_once(" or "));
     let word = |w: &str| (w.len() > 2 && small(w) && !["true", "false", "yes", "heads", "tails", "odd", "even", "and", "not", "xor"].contains(&w)).then(|| Expr::str(w));
     if let Some((x, y)) = pair.and_then(|(x, y)| Some((word(x)?, word(y)?))) { return Some(Expr::call("WordChoice", vec![x, y])) }
     // Thank you in Japanese: there is nothing to answer it with, and it is no search
     if let Some((w, l)) = low.rsplit_once(" in ").and_then(|(w, l)| Some((read_word(w)?, read_tongue(l)?))) { return Some(Expr::call("WordTranslation", vec![w, l])) }
-    read_search(t).map(|e| Expr::call("FindWords", vec![e]))
+    read_search(t).map(|e| Expr::call("FindWords", vec![e, Expr::from(60)]))
 }
 pub fn is_question(e: &Expr) -> bool {
     matches!(e.head_name(), Some("FindWords" | "CountWords" | "WordDefinition" | "WordChoice" | "WordTranslation")) || e.args_of("Row").is_some_and(|a| a.len() == 2 && a[0].args().first().is_some_and(|w| w.as_str().is_some()))
@@ -182,9 +256,11 @@ fn matching(cx: &mut Cx, e: &Expr) -> R<(Vec<Entry>, usize)> {
         match *k {
             "length" => v.as_i64() == Some(w.len() as i64),
             "pattern" => fits(t.as_bytes(), w.as_bytes()),
-            "starts" => w.starts_with(t),
-            "ends" => w.ends_with(t),
-            "contains" => w.contains(t),
+            "least" => v.as_i64().is_some_and(|n| w.len() as i64 >= n),
+            "most" => v.as_i64().is_some_and(|n| w.len() as i64 <= n),
+            "starts" | "not starts" => t.split('|').any(|t| w.starts_with(t)) != k.starts_with("not"),
+            "ends" | "not ends" => t.split('|').any(|t| w.ends_with(t)) != k.starts_with("not"),
+            "contains" | "not contains" => t.split('|').any(|t| w.contains(t)) != k.starts_with("not"),
             "letters" => { let (n, m) = (counts(w), counts(t)); (0..26).all(|k| n[k] >= m[k]) }
             "without" => !t.bytes().any(|c| w.as_bytes().contains(&c)),
             _ => w.bytes().all(|c| t.as_bytes().contains(&c)),

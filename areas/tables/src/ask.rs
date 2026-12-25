@@ -98,6 +98,9 @@ impl Reader<'_> {
         let days: Vec<&str> = self.t.columns.iter().filter(|c| c.kind == "date").map(|c| c.name.as_str()).collect();
         match days[..] {
             [d] => { p.dates.push((d.into(), what)); Ok(Some(what.into())) }
+            [] if self.t.columns.iter().any(|c| c.kind == "text" && twofold(c)) => {
+                Err(two_ways(self.t.columns.iter().find(|c| c.kind == "text" && twofold(c)).map_or("", |c| &c.name)))
+            }
             [] => Err(say!("The table has no column {name}, and no column of dates from which it could be taken. It has {names}", name = what, names = names(self.t))),
             _ => Err(say!("Several columns hold dates: {names}. Take the {what} of one of them first", names = days.join(", "), what)),
         }
@@ -176,7 +179,7 @@ impl Reader<'_> {
     /// "with the highest price", "is the oldest", "costs the most"
     fn extreme(&mut self) -> Option<(String, bool)> {
         let from = self.k;
-        self.skip(&["with", "is", "are", "was", "has", "have", "had", "that has", "that have", "who has", "who is", "who are", "that is", "which has", "which is", "the"]);
+        self.skip(&["with", "is", "are", "was", "has", "have", "had", "scored", "scores", "earned", "earns", "made", "makes", "got", "gets", "sold", "ran", "won", "that has", "that have", "who has", "who is", "who are", "that is", "which has", "which is", "the"]);
         if let Some((c, large, w)) = self.adjective(false) {
             let name = self.name(c);
             if !fold(w).contains(&fold(&name)) {
@@ -287,6 +290,8 @@ impl Reader<'_> {
             }
             self.k = from;
             self.skip(&["and", ",", "with"]);
+            // "who is the oldest" of dates such as 3/4/2010
+            if let Some(c) = self.t.columns.iter().find(|c| c.kind == "text" && twofold(c)).filter(|_| self.w.iter().any(|w| ["oldest", "youngest", "earliest", "latest", "newest"].contains(&&w.w[..]))) { return Err(two_ways(&c.name)) }
             return Err(say!("“{w}” is neither a column nor a value of it nor something that can be done here", w = self.w.get(self.k).map_or(String::new(), |w| shown(&w.raw))));
         }
     }
@@ -456,6 +461,22 @@ impl Reader<'_> {
             p.head = Head::Column(text.clone(), text);
             return Ok(());
         }
+        // "sum of each row", "average per student" with one column for every subject
+        if let Some(w) = self.stat().filter(|w| !matches!(*w, "share" | "count")) {
+            self.any(&["of", "for"]);
+            let row = self.any(&["each row", "every row", "the rows", "per row", "by row", "across columns", "across the columns", "in each row"]);
+            let who = !row && self.any(&["per", "for each", "each", "of each", "by"]) && self.column().is_some_and(|c| {
+                let c = &self.t.columns[c];
+                c.kind == "text" && counted(c).len() == self.t.rows && self.t.columns.iter().filter(|c| c.kind == "number").count() > 1
+            }) || row;
+            // The first column holds the names even if it is headed name and the question says student
+            let named = !who && { self.k = k; self.stat(); self.any(&["per", "for each", "for every", "of each"]) && self.rows_word() && self.t.columns.iter().filter(|c| c.kind == "number").count() > 1 };
+            if (who || named) && self.end() {
+                p.head = Head::Call("RowFigures", vec![s(w)]);
+                return Ok(());
+            }
+        }
+        self.k = k;
         // ---------- figures about columns ----------
         if self.any(&["correlation between", "correlation of", "correlation", "correlate", "is there a correlation between", "how are"]) {
             let v = self.columns();
@@ -464,7 +485,64 @@ impl Reader<'_> {
             p.head = Head::Call("TabularCorrelation", vec![s(&self.name(a)), s(&self.name(b))]);
             return Ok(());
         }
+        if self.any(&["weighted average", "weighted mean", "average", "mean"]) {
+            let said = self.k > k + 1;
+            self.skip(&["of", "the"]);
+            let v = self.columns();
+            let by = self.any(&["weighted by", "weighted with", "weighted according to", "by", "with weights", "weights"]).then(|| self.columns()).unwrap_or_default();
+            let weighted = by.len() == 1 && self.w.iter().any(|w| w.w == "weighted");
+            match (&v[..], &by[..]) {
+                ([a], [b]) if said || weighted => { p.head = Head::Call("WeightedAverage", vec![s(&self.name(*a)), s(&self.name(*b))]); return Ok(()) }
+                // The only two columns of numbers, one of which has the name of a weight
+                ([], []) if said => {
+                    let n: Vec<usize> = (0..self.t.columns.len()).filter(|c| self.t.columns[*c].kind == "number").collect();
+                    let heavy = |c: &usize| among(&self.name(*c), &["weight", "weights", "credits", "credit", "ects", "amount", "quantity", "count", "number", "hours", "units"]);
+                    if let ([a, b], 1) = (&n[..], n.iter().filter(|c| heavy(c)).count()) {
+                        let (a, b) = if heavy(b) { (a, b) } else { (b, a) };
+                        p.head = Head::Call("WeightedAverage", vec![s(&self.name(*a)), s(&self.name(*b))]);
+                        return Ok(());
+                    }
+                    return Err("Say what is averaged and what the weights are, such as average of grade weighted by credits".into());
+                }
+                _ if said => return Err("Write it as average of grade weighted by credits".into()),
+                _ => self.k = k,
+            }
+        }
+        if self.any(&["fit a line", "line of best fit", "best fit line", "linear regression", "regression line", "regression", "linear fit", "trend line", "trendline"]) {
+            self.any(&["of", "for", "to", "through"]);
+            let (v, n) = (self.columns(), (0..self.t.columns.len()).filter(|c| self.t.columns[*c].kind == "number").collect::<Vec<_>>());
+            let by = self.any(&["against", "by", "over", "on", "versus", "vs"]).then(|| self.columns()).unwrap_or_default();
+            let (y, x) = match (&v[..], &by[..], &n[..]) {
+                ([y], [x], _) => (*y, *x),
+                // Without names the first column lies below, as in every chart
+                ([], [], [x, y]) | ([_, _], [], [x, y]) => { self.notes.push(say!("{y} is taken as what depends on {x}", y = self.name(*y), x = self.name(*x))); (*y, *x) }
+                _ => return Err("A line needs two columns of numbers, such as regression of pay on age".into()),
+            };
+            p.head = Head::Call("LineOfBestFit", vec![s(&self.name(y)), s(&self.name(x))]);
+            return Ok(());
+        }
+        // "growth per year", "change of co2 from row to row"
+        if self.any(&["growth rate", "growth", "change", "changes", "increase", "percent change", "percentage change"]) {
+            self.skip(&["of", "in", "the"]);
+            let c = self.column().or_else(|| { let v: Vec<usize> = (0..self.t.columns.len()).filter(|c| self.t.columns[*c].kind == "number" && !among(&self.name(*c), &["year", "id", "month"])).collect(); (v.len() == 1).then(|| v[0]) });
+            let sorted = self.any(&["per", "by", "from", "over", "each", "every", "year by year", "month by month"]);
+            if sorted { let g = self.column(); if g.is_none() { self.any(&["row to row", "one row to the next", "year to year", "month to month", "year", "month", "row", "day"]); } }
+            let Some(c) = c else { return Err("Say of which column, such as growth of sales".into()) };
+            p.head = Head::Call("RowChanges", vec![s(&self.name(c))]);
+            return Ok(());
+        }
         if self.any(&["difference between", "difference of", "gap between"]) {
+            let here = self.k;
+            let v = if self.any(&["columns", "the columns", "the two columns"]) && self.end() { (0..self.t.columns.len()).filter(|c| self.t.columns[*c].kind == "number").collect() } else { self.k = here; self.columns() };
+            if let [a, b] = v[..] {
+                let (a, b) = (self.name(a), self.name(b));
+                if self.end() && !a.contains('\'') && !b.contains('\'') {
+                    self.notes.push(say!("Read as {b} minus {a}. For the other way round write {a} minus {b}", a = a.clone(), b = b.clone()));
+                    p.head = Head::Column(format!("{b} - {a}"), format!("{b} - {a}"));
+                    return Ok(());
+                }
+            }
+            self.k = here;
             const MOST: &[(&str, &str)] = &[("highest", "+"), ("largest", "+"), ("biggest", "+"), ("maximum", "+"), ("max", "+"), ("lowest", "-"), ("smallest", "-"), ("minimum", "-"), ("min", "-")];
             self.any(&["the"]);
             let a = self.one(MOST);
@@ -480,7 +558,9 @@ impl Reader<'_> {
             return Err("Such a difference is asked for as range of price".into());
         }
         if self.any(&["running total of", "running sum of", "cumulative sum of", "cumulative total of", "running total", "cumulative"]) {
-            let Some(c) = self.column() else { return Err("Say of which column, such as running total of sales".into()) };
+            let only = || { let v: Vec<usize> = (0..self.t.columns.len()).filter(|c| self.t.columns[*c].kind == "number").collect(); (v.len() == 1).then(|| v[0]) };
+            let only = only().filter(|_| self.end());
+            let Some(c) = only.or_else(|| self.column()) else { return Err("Say of which column, such as running total of sales".into()) };
             p.head = Head::Call("RunningTotal", vec![s(&self.name(c))]);
             return Ok(());
         }
@@ -489,6 +569,15 @@ impl Reader<'_> {
             let (what, of) = match self.figures(p)? { Some(f) if f.len() == 1 => (f[0].0, f[0].1.clone()), Some(_) => return Err("A cross table has one figure in each place".into()), None => ("count", "rows".into()) };
             self.any(&["by", "of", "for", "per", "with"]);
             p.by = self.groups(p)?;
+            // Two columns of words and one of numbers leave nothing to choose
+            if p.by.is_empty() && self.end() && what == "count" {
+                let of = |kind: &str| (0..self.t.columns.len()).filter(|c| self.t.columns[*c].kind == kind).map(|c| self.name(c)).collect::<Vec<_>>();
+                if let ([a, b], [n]) = (&of("text")[..], &of("number")[..]) {
+                    p.by = vec![a.clone(), b.clone()];
+                    p.head = Head::Cross("sum", n.clone());
+                    return Ok(());
+                }
+            }
             if p.by.len() == 1 && self.any(&["against", "and", "by", "versus", "vs", "with", "over"]) { let g = self.groups(p)?; p.by.extend(g) }
             if p.by.len() != 2 {
                 return Err("A cross table needs two columns, such as pivot of total price by city and year".into());
@@ -538,6 +627,25 @@ impl Reader<'_> {
             }
             return Ok(());
         }
+        // "what percent of the total is each", "share of each party": each row or group beside the whole
+        let here = self.k;
+        self.any(&["what", "which", "the"]);
+        if self.any(&["percent", "percentage", "share", "%"]) {
+            self.any(&["of total", "of the total", "of the whole", "of all"]);
+            let is = self.any(&["is each", "for each", "are they each", "each", "of each", "does each have", "per"]);
+            if is {
+                let words: Vec<usize> = (0..self.t.columns.len()).filter(|c| self.t.columns[*c].kind == "text").collect();
+                let nums: Vec<usize> = (0..self.t.columns.len()).filter(|c| self.t.columns[*c].kind == "number").collect();
+                let c = self.column().or(words.first().copied().filter(|_| words.len() == 1));
+                if !self.rows_word() { self.any(&["one", "of them", "have", "has"]); }
+                if let (Some(c), [n], true) = (c, &nums[..], self.end()) {
+                    p.by = vec![self.name(c)];
+                    p.head = Head::Figures(vec![("share", self.name(*n))]);
+                    return Ok(());
+                }
+            }
+        }
+        self.k = here;
         if self.any(&["what percentage of", "what percentage", "which percentage of", "what percent of", "what percent", "what share of", "what fraction of", "percentage of", "share of", "proportion of", "what proportion of", "percent of"]) {
             let k = self.k;
             let rows = self.rows_word();
@@ -764,6 +872,14 @@ impl Reader<'_> {
         Ok(())
     }
 }
+/// 01/02/2024 in every row: a date for certain, but which one?
+fn two_ways(c: &str) -> Say {
+    say!("The dates in {c} can be read with the day first or with the month first, and nothing in the table settles it. Put day first or month first behind the question, with a comma before it", c = c.to_string())
+}
+fn twofold(c: &quod_area::tables::Column) -> bool {
+    let date = |t: &str| { let v: Vec<Option<u32>> = t.split(['/', '.', '-']).map(|p| p.trim().parse().ok()).collect(); matches!(v[..], [Some(1..=12), Some(1..=12), Some(y)] if y > 0) };
+    !counted(c).is_empty() && counted(c).iter().all(|x| date(&x.0))
+}
 const ROWS_OF: &[&str] = crate::words::ROWS;
 
 fn told(q: &str) -> (Vec<Expr>, String) {
@@ -910,6 +1026,14 @@ fn run(cx: &mut Cx, mut t: Expr, p: Plan) -> R<Expr> {
     }
     if let Some(e) = &test {
         t = step(cx, "SelectRows", &t, vec![e.clone()])?;
+    }
+    // "Red" and "red" stay apart, because nobody knows whether they are the same, but that has to be said
+    if let Some(x) = Table::of(&t) {
+        for c in p.by.iter().filter_map(|b| x.column(b)).filter(|c| c.kind == "text") {
+            let v = counted(c);
+            let twins = v.iter().enumerate().find_map(|(k, a)| v[..k].iter().find(|b| fold(&b.0) == fold(&a.0)).map(|b| (b.0.clone(), a.0.clone())));
+            if let Some((a, b)) = twins.filter(|_| v.len() < 2000) { cx.note(say!("{a} and {b} count as two different values of {c}. If they are the same, put replace {b} with {a} before the question, and then", a = shown(&a), b = shown(&b), c = c.name)) }
+        }
     }
     let first = |e: &Expr| Table::of(e);
     let figures = matches!(p.head, Head::Figures(_)) && !p.by.is_empty();

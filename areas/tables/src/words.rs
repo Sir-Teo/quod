@@ -63,6 +63,14 @@ pub fn usual(t: &Table, mut w: Vec<Word>) -> Vec<Word> {
     if is(&w, 0, "add") && is(&w, 1, "up") {
         w.splice(..2, [new("sum"), new("of")]);
     }
+    // "group by city and average pay" is average pay by city
+    if is(&w, 0, "group") && is(&w, 1, "by") {
+        if let Some(k) = (3..w.len()).find(|k| (is(&w, *k, "and") || is(&w, *k, ",")) && STATISTICS.iter().any(|x| is(&w, k + 1, x.0))) {
+            let by: Vec<Word> = w.drain(..=k).collect();
+            w.push(new("by"));
+            w.extend(by[2..k].iter().cloned());
+        }
+    }
     if w.len() > 1 && is(&w, w.len() - 1, "only") {
         w.rotate_right(1);
     }

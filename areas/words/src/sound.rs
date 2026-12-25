@@ -54,7 +54,8 @@ pub fn rhymes(cx: &mut Cx, a: &[Expr]) -> R {
     }
     let n = v.len();
     if n > 40 { cx.note(say!("{n} words in the dictionary rhyme with it, and the 40 most common are shown", n = Expr::from(n as i64))) }
-    if ways.len() > 1 { cx.note("The word is said in more than one way, and the first one was taken") }
+    let (own, others): (String, Vec<String>) = (ipa(first), ways[1..].iter().filter(|s| tail(s).map(|t| t.1) != Some(end)).map(|s| ipa(s)).collect());
+    if !others.is_empty() { cx.note(say!("These rhyme with {w} said {own}. It is also said {others}, which has other rhymes", w = Expr::str(w.as_str()), own = Expr::str(own), others = Expr::str(others.join(" or ")))) }
     cx.note("As it is said in North America: the same sounds from the last stressed vowel on");
     Ok(Out::Done(row(&long.iter().take(40).map(|x| x.3).collect::<Vec<_>>())))
 }
@@ -106,6 +107,17 @@ pub fn pronunciation(cx: &mut Cx, a: &[Expr]) -> R {
     for w in ways.iter().map(|s| ipa(s)) { if !v.contains(&w) { v.push(w) } }
     Ok(Out::Done(Expr::str(v.join(" or "))))
 }
+/// An hour and a university: what counts is the first sound, and not the first letter.
+pub fn article(cx: &mut Cx, a: &[Expr]) -> R {
+    let (w, v) = known(cx, &a[0])?;
+    cite_sounds(cx);
+    let an = |s: &str| s.bytes().next().is_some_and(|c| vowel(c).is_some());
+    let own = an(v[0]);
+    let name = |an: bool| if an { "an" } else { "a" };
+    cx.note(say!("Said {s} in North America. “An” stands before a vowel that is heard, “a” before every other sound", s = Expr::str(ipa(v.iter().find(|s| an(s) == own).unwrap_or(&v[0])))));
+    if v.iter().any(|s| an(s) != own) { cx.note(say!("Whoever says it {s} writes {other}", s = Expr::str(ipa(v.iter().find(|s| an(s) != own).unwrap_or(&v[0]))), other = Expr::str(format!("{} {w}", name(!own))))) }
+    Ok(Out::Done(Expr::str(format!("{} {w}", name(own)))))
+}
 /// A word or a sentence, with or without quotes.
 pub fn read_spoken(t: &str) -> Option<Expr> {
     Some(Expr::str(t.trim().trim_matches(['"', '\u{201c}', '\u{201d}']).trim().replace('\u{2019}', "'"))).filter(is_spoken)
@@ -133,6 +145,9 @@ pub fn count(cx: &mut Cx, a: &[Expr]) -> R {
         let v = said(cx, w)?;
         if let Some(m) = v.iter().map(|s| syllables(s) as i64).find(|m| *m != n) { cx.note(say!("Some say it with {m}", m = Expr::from(m))) }
         cx.note(say!("Said {s} in North America", s = Expr::str(ipa(v[0]))));
+        // Three groups of vowels are written in chocolate, not counting the e at its end, and two are said
+        let written = w.trim_end_matches('e').split(|c| !"aeiouy".contains(c)).filter(|p| !p.is_empty()).count() as i64;
+        if v.len() == 1 && written == n + 1 && n > 1 && !w.ends_with("ed") && !w.ends_with("es") { cx.note("Slow and careful speech can have one more") }
     }
     Ok(Out::Done(Expr::from(n)))
 }
