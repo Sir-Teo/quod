@@ -31,6 +31,8 @@ const SAME: &[&str] = &[
 ];
 /// Never read over, also where another wording has them.
 const HARD: &[&str] = &["not", "no", "without", "than", "below", "above", "under", "over", "before", "after", "between", "or", "biased", "unfair", "loaded", "largest", "smallest", "most", "least", "first", "last"];
+/// These turn a question round or take something out of it: no value holds one, and a question without it is another question.
+const TURNS: &[&str] = &["not", "no", "never", "without", "except", "excluding", "avoiding", "besides", "only", "neither", "nor", "non", "minus", "plus", "times", "per", "twice", "double", "half", "triple", "percent", "opposite", "inverse", "increase", "decrease", "net", "gross"];
 /// So many places are tried in one text.
 const MOST: u32 = 60_000;
 
@@ -138,6 +140,18 @@ impl Reader {
             k.name == "Quantity" || unit::unit(k.def.unit).is_some_and(|x| !k.def.unit.is_empty() && x.dim == dim)
         });
         v.map(|mut r| { r.expr = Expr::call("ConvertTo", vec![r.expr, Expr::str(&u)]); r }).collect()
+    }
+    /// The text without one word, and the word, where the rest would be read. It is only offered, never answered: the word may
+    /// have changed the meaning. One that surely does is not left out.
+    pub fn without(&self, raw: &str) -> Vec<(String, String)> {
+        let t = self.text(raw);
+        let n = t.tok.len();
+        if !(4..=16).contains(&n) {
+            return vec![];
+        }
+        let may = |w: &str| w.len() > 1 && !fill(w) && !HARD.contains(&w) && !TURNS.contains(&w) && !w.contains(|c: char| c.is_ascii_digit()) && unit::unit(w).is_none();
+        let cuts = (0..n).filter(|k| may(&t.tok[*k].0)).map(|k| (t.raw[t.tok[k].1..t.tok[k].2].to_string(), format!("{} {}", t.raw[..t.tok[k].1].trim_end(), t.raw[t.tok[k].2..].trim_start()).trim().to_string()));
+        cuts.filter(|c| !c.1.rsplit(' ').next().is_some_and(fill)).filter(|c| !self.read(&c.1).readings.is_empty() || !self.nearly(&c.1).is_empty()).collect()
     }
     /// The text of a formula question without the words that only carry the sentence, and "10 m high" as "height 10 m".
     fn spoken(&self, t: &Text) -> Option<String> {
@@ -295,7 +309,8 @@ impl Try<'_> {
         for (at, h, _) in s.holes.iter().filter(|h| f.args[h.1].is_none()) {
             let kind = self.form.holes()[*h].1;
             let greedy = self.greedy && r.greedy(kind);
-            for e in (i + 1..=t.tok.len().min(i + 24)).rev() {
+            let end = (i..t.tok.len().min(i + 24)).find(|k| TURNS[..11].contains(&t.tok[*k].0.as_str())).unwrap_or(t.tok.len().min(i + 24));
+            for e in (i + 1..=end).rev() {
                 // A value neither begins nor ends with a word that only joins, unless it is all there is
                 if e - i > 1 && (self.fills[i] && !matches!(&*t.tok[i].0, "a" | "an" | "the") || self.fills[e - 1]) || e - i == 1 && self.fills[i] || greedy && e - i > 1 {
                     continue;
@@ -305,6 +320,8 @@ impl Try<'_> {
                 if greedy || values.iter().any(|v| v.form.is_none()) {
                     values.retain(|v| v.form.is_none());
                 }
+                // "join a, b, c with dashes" is no question about b and c each
+                values.retain(|v| !v.expr.any(&mut |e| e.head_name() == Some("Each")));
                 for v in values {
                     let mut g = f.clone();
                     g.args[*h] = Some(v);

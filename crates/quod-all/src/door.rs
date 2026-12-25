@@ -349,6 +349,9 @@ fn nearby(s: &System, text: &str, mut old: Asked, cx: &Context, brain: &mut dyn 
             p.message = m;
         }
     }
+    if let Some(m) = quod_ask::hint(&text.to_lowercase()).filter(|_| unread(&p.message)) {
+        p.message = m.into();
+    }
     let mut near: Vec<Link> = vec![];
     if let [(w, v, _)] = &slips(s, text)[..] {
         let meant: Vec<&String> = v.iter().take(4).filter(|v| first(s, &text.replace(w.as_str(), v), cx, brain).0.page.answer.is_some()).collect();
@@ -356,6 +359,13 @@ fn nearby(s: &System, text: &str, mut old: Asked, cx: &Context, brain: &mut dyn 
             let v: Vec<&str> = meant.iter().map(|m| m.as_str()).collect();
             p.message = format!("The word \"{w}\" is not known here. Did you mean {}?", v.join(" or "));
             near.extend(meant.iter().map(|m| text.replace(w.as_str(), m)).map(|t| Link::new(t.clone(), t)));
+        }
+    }
+    if near.is_empty() && unread(&p.message) && !quod_ask::EXAMPLES.contains(&text) {
+        let cuts: Vec<(String, String)> = s.reader.without(text).into_iter().filter(|c| first(s, &c.1, cx, brain).0.page.answer.is_some()).take(2).collect();
+        if let Some((w, rest)) = cuts.first() {
+            p.message = format!("This was understood only without the word \"{w}\": \"{rest}\". If that is what you mean, choose it below.");
+            near.extend(cuts.iter().map(|c| Link::new(c.1.clone(), c.1.clone())));
         }
     }
     let own = std::mem::take(&mut p.nearest);

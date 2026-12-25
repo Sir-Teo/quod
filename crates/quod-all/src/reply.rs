@@ -194,7 +194,7 @@ fn deeper(k: &mut Kernel, r: &Reply, cx: &Context, late: Option<std::sync::Arc<d
 }
 /// A page as a reply. Where it has no answer, the reason if there is a particular one.
 fn told(page: Page) -> Result<Told, Option<String>> {
-    let said = page.problem.map(|p| p.message).filter(|m| !m.starts_with("This was not understood") && !m.starts_with("The word"));
+    let said = page.problem.map(|p| p.message).filter(|m| !m.starts_with("This was not understood") && !m.starts_with("This was understood only without") && !m.starts_with("The word"));
     let a = page.answer.filter(|a| !a.lines.is_empty());
     let shows = page.cards.iter().any(|c| matches!(c.body, Body::Drawing { .. } | Body::Plot(_) | Body::Layout { .. }));
     if a.is_none() && !shows {
