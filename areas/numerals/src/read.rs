@@ -314,6 +314,12 @@ pub fn position(t: &str) -> Option<Expr> {
 pub fn is_position(e: &Expr) -> bool {
     e.as_int().is_some_and(|n| !n.is_neg() && !n.is_zero())
 }
+/// 1st, 22nd, 113th
+pub fn position_said(e: &Expr) -> String {
+    let t = e.to_string();
+    let end = match t.as_bytes() { [.., b'1', _] => "th", [.., b'1'] => "st", [.., b'2'] => "nd", [.., b'3'] => "rd", _ => "th" };
+    t + end
+}
 /// `8`, `8-bit`, `8 bits`
 pub fn width(t: &str) -> Option<Expr> {
     let t = t.trim().to_lowercase();

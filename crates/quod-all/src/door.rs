@@ -352,6 +352,13 @@ fn nearby(s: &System, text: &str, mut old: Asked, cx: &Context, brain: &mut dyn 
     near.extend(cut);
     near.extend(if news { vec![] } else { close(s, text) });
     p.nearest = near.into_iter().fold(vec![], |mut v: Vec<Link>, l| { if v.len() < 3 && !v.iter().any(|o| o.query == l.query) { v.push(l) } v });
+    // Whoever is not understood hears what would be
+    if p.message.starts_with("The word") && !p.message.contains("Did you mean") || p.message.starts_with("This was not understood") {
+        p.message += &match p.nearest.first() {
+            Some(l) => format!(" Something like \"{}\" can be answered.", l.query),
+            None => " A calculation, a formula, a unit, a date or a fact can be asked, such as \"15% of 80\", \"solve 2x + 3 = 7\" or \"population of France\".".into(),
+        };
+    }
     old
 }
 /// How the text would be read, for showing it while somebody types.

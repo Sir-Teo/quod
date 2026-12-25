@@ -549,7 +549,12 @@ pub fn others(t: &str) -> Vec<String> {
     if crate::wording::nothing(t).is_some() {
         return vec![];
     }
-    let sentences = if t.len() > 300 { vec![] } else { crate::sentences::others(polite(t)) };
+    // "How to get" and "I need" are politeness in front of one sentence, and what another one says
+    let mut sentences = if t.len() > 300 { vec![] } else { crate::sentences::others(polite(t)) };
+    if t.len() <= 300 && polite(t) != t {
+        let whole: Vec<String> = crate::sentences::others(t).into_iter().filter(|q| !sentences.contains(q)).collect();
+        sentences.extend(whole);
+    }
     // Whether a coin is fair is no other wording of how likely its flips are, who shares with whom hangs on the order, as does what
     // is drawn from what in a lottery, no dice are none in any order, and what something means is no mean
     if t.len() > 300 || has_word(t, &["lottery", "lotto"]) || has_word(t, &["dice"]) && has_word(t, &["0", "no", "zero"]) || t.ends_with(" mean") && has_word(t, &["does", "do", "did"]) || has_word(t, &["split", "share", "shared", "divide", "divided"]) && has_word(t, &["between", "among"]) || t.contains('\n') || has_word(t, &["fair", "biased", "loaded"]) && has_word(t, &["is", "was"]) {

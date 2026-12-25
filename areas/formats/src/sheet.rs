@@ -52,6 +52,13 @@ pub fn pasted(t: &str) -> Option<Expr> {
     let asked = |q: &str, t: &str| Expr::call("TabularQuestion", vec![Expr::str(bare(q, t).trim()), Expr::str(t)]);
     let (first, rest) = t.trim_start_matches(['\n', '\r']).split_once('\n').unwrap_or((t, ""));
     let (before, last) = t.trim_end().rsplit_once('\n').unwrap_or(("", t));
+    // "pivot: region,product,sales": the question and the names of the columns on one line
+    if let Some((q, names)) = first.split_once(": ").filter(|(q, n)| q.split(' ').count() < 6 && !q.contains([',', ';', '\t']) && n.contains([',', ';', '\t']) && BEGINS.contains(&fold(q).split(' ').next().unwrap_or(""))) {
+        let t = format!("{names}\n{rest}");
+        if table(&t) {
+            return Some(asked(q, &t));
+        }
+    }
     if asks(first, rest) && (table(rest) || column(rest)) {
         return Some(asked(first, rest));
     }

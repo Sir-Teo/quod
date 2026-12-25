@@ -111,7 +111,7 @@ fn told(t: &str, add: &mut dyn FnMut(String)) {
         // Things to fill have a volume; everything else is a length or a time that is there already
         for thing in ["box", "tank", "pool", "aquarium", "carton", "room", "suitcase"] {
             if let Some(r) = facts.to_lowercase().strip_prefix(thing) {
-                add(format!("volume of a box {} in {what}", r.trim()));
+                add(format!("volume of a box {} in {what}", r.trim().replace(" x ", " by ")));
             }
         }
         add(format!("{facts} in {what}"));
@@ -309,6 +309,30 @@ fn sums(t: &str, add: &mut dyn FnMut(String)) {
         add(format!("{} in cm", c[0]));
         add(format!("{} in kg", c[0]));
     }
+    for c in fits(t, "(how) (do|to|can) (i|you) get|go|change|convert (from) * (in) to|into *").into_iter().filter(|c| c.iter().all(|u| unit::unit(u).is_some())) {
+        add(format!("1 {} in {}", c[0], c[1]));
+    }
+    for c in fits(t, "palindrome (check|test) (of|for) *") {
+        add(format!("is {} a palindrome", c[0]));
+    }
+    // Gandhi's birthday
+    for (k, s) in t.match_indices("'s ").chain(t.match_indices("\u{2019}s ")).take(1) {
+        let (who, what) = (t[..k].trim_start_matches("what is "), &t[k + s.len()..]);
+        if !who.is_empty() && what.split(' ').count() < 4 && !digit(what) {
+            add(format!("{what} of {who}"));
+        }
+    }
+    // An average of 80 is wanted, and all tests but one are done
+    for c in fits(t, "(if) i need|want (an|a) average (of) * (and|,) (i) have|got * (,) what (score|mark|grade) (do) (i) (must) need|get (i) (to) (get) (on|in) (the|my) (next|last|final|second|third|fourth|fifth|sixth) (test|exam|one)").into_iter().filter(|c| number(c[0])) {
+        let v: Vec<&str> = c[1].split([',', ' ']).filter(|n| !n.is_empty() && *n != "and").collect();
+        if v.len() > 1 && v.iter().all(|n| number(n)) {
+            add(format!("solve ({} + x)/{} = {}", v.join(" + "), v.len() + 1, c[0]));
+        }
+    }
+    for c in fits(t, "(what) (is) (the) mass|weight (of|does) * m^3|m3|cubic-metres|cubic-meters|cubic-metre|cubic-meter (of) water").into_iter().chain(fits(t, "how much|heavy (does|do|is|are) * m^3|m3|cubic-metres|cubic-meters|cubic-metre|cubic-meter (of) water (weigh|have)")).filter(|c| number(c[0])) {
+        add(format!("({} m^3) * (1000 kg/m^3)", c[0]));
+    }
+    valued(t).into_iter().for_each(&mut *add);
     // 2 pizzas 26 cm or 1 pizza 36 cm
     if has_word(t, &["pizza", "pizzas"]) {
         let v: Vec<(f64, f64)> = t.split(" or ").flat_map(|p| p.split(" than ")).filter_map(|p| {
@@ -319,6 +343,31 @@ fn sums(t: &str, add: &mut dyn FnMut(String)) {
             add(format!("which is bigger {a}*{d}^2 or {b}*{e}^2"));
         }
     }
+}
+/// F = ma, m = 5 kg, a = 2 m/s^2: a product of letters with measures for each of them.
+fn valued(t: &str) -> Option<String> {
+    let t = t.replace('=', " = ").replace([',', ';'], " ");
+    let w: Vec<&str> = t.split_whitespace().filter(|w| !matches!(*w, "with" | "where" | "when" | "if" | "and" | "for" | "given")).collect();
+    let at: Vec<usize> = (0..w.len().saturating_sub(1)).filter(|k| w[k + 1] == "=" && w[*k].len() == 1).collect();
+    let (first, rest) = at.split_first().filter(|a| *a.0 == 0 && !a.1.is_empty())?;
+    let value = |k: usize| { let to = at.iter().copied().find(|n| *n > k).unwrap_or(w.len()); w[k + 2..to].join(" ") };
+    let known: Vec<(&str, String)> = rest.iter().map(|k| (w[*k], value(*k))).collect();
+    if !known.iter().any(|v| v.1.contains(char::is_alphabetic)) || !known.iter().all(|v| v.1.starts_with(|c: char| c.is_ascii_digit())) {
+        return None;
+    }
+    let mut out = String::new();
+    for c in value(*first).chars().filter(|c| *c != ' ') {
+        if c.is_alphabetic() {
+            let v = &known.iter().find(|v| v.0.starts_with(c))?.1;
+            out += if out.ends_with(')') { " * " } else { "" };
+            out += &format!("({v})");
+        } else if matches!(c, '*' | '/') {
+            out += &format!(" {c} ");
+        } else {
+            return None;
+        }
+    }
+    Some(out)
 }
 /// The time for a way in whole minutes: 210 km at 70 km/h is 180 minutes.
 fn minutes(way: &str, speed: &str) -> Option<String> {
@@ -346,7 +395,36 @@ pub fn others(t: &str) -> Vec<String> {
 // ---------- readings that leave something out ----------
 /// Texts that a reader would answer without a part of them, or with another meaning.
 pub fn turned(t: &str) -> Option<String> {
+    checked(t).or_else(|| plainly(t))
+}
+/// "check my work: 2x + 3 = 11, 2x = 8, x = 4" and "did I simplify 12/18 = 2/3 correctly": working, one step on a line.
+fn checked(t: &str) -> Option<String> {
+    const OWN: &[&str] = &[
+        "(please|can-you|could-you) (please) check|verify|correct my|this|the|our (own) work|working|answer|answers|solution|homework|steps|step|calculation|calculations|result|algebra|maths|math|factorisation|factorization|simplification|derivative|integral|equation (:) (of|for) *",
+        "(did|have) i simplify|simplified|solve|solved|calculate|calculated|work-out|factor|factored|expand|expanded|do|done (this|it) correctly|right (:) *",
+        "(did|have) i simplify|simplified|solve|solved|calculate|calculated|work-out|factor|factored|expand|expanded|do|done * correctly|right",
+        "is this|my (work|working|answer|solution) right|correct (:) *",
+    ];
+    let rest = OWN.iter().find_map(|p| fits(t, p).first().map(|c| c[0].trim_start_matches([':', ' '])))?;
+    let steps: Vec<&str> = rest.split(", ").map(str::trim).collect();
+    let lines = if steps.len() > 1 && steps.iter().all(|s| s.contains('=')) {
+        steps.join("\n")
+    } else {
+        let (a, b) = rest.split_once(" is ").or_else(|| rest.split_once('=')).filter(|(_, b)| !b.contains('='))?;
+        // What has a value is compared, and what has letters in it is worked through
+        let plain = a.starts_with(|c: char| c.is_ascii_digit() || matches!(c, '(' | '-')) && !a.replace(" of ", "").contains(char::is_alphabetic);
+        if plain { format!("is {} = {}", a.trim(), b.trim()) } else { format!("{}\n= {}", a.trim(), b.trim()) }
+    };
+    Some(lines)
+}
+fn plainly(t: &str) -> Option<String> {
+    if !fits(t, "how (do|to|can|does|would|should) (i|you|we|one) calculate|find|get|work-out|compute|figure-out|do (a|the) percentage|percentages|percent").is_empty() {
+        return Some("how to find percentage".into());
+    }
     let low = t.to_lowercase();
+    if let Some(c) = fits(t, "is * (already) (fully|completely) simplified|reduced").first().or(fits(t, "is * (already) in (its|the) simplest|lowest form|terms").first()) {
+        return Some(format!("simplify {}", c[0]));
+    }
     // Without numbers it is a question for the rule
     if let Some(r) = rule(&low).filter(|_| low.starts_with("what")) {
         return Some(format!("how to find {}", r.0.split('|').next()?));
@@ -394,9 +472,9 @@ const RULES: &[Rule] = &[
     ("the median|median", "Sort the values and take the one in the middle; of two in the middle, take their mean", "the middle value", "median of 3, 1, 4, 1, 5"),
     ("the mode|mode", "The value that occurs most often", "the most frequent value", "mode of 3, 1, 4, 1, 5"),
     ("the slope|slope|the slope between two points|slope between two points|the slope of a line|the gradient of a line|the slope from two points", "Divide the difference in height by the difference in width", "m = (y₂ - y₁) / (x₂ - x₁)", "slope of the line through (1,2) and (3,8)"),
-    ("fractions|add fractions|to add fractions|subtract fractions|adding fractions", "Bring both to the same denominator, then add the numerators", "a/b + c/d = (a d + b c) / (b d)", "3/4 + 5/6"),
-    ("multiply fractions|multiplying fractions", "Multiply the numerators and multiply the denominators", "a/b × c/d = (a c) / (b d)", "3/4 * 5/6"),
-    ("divide fractions|dividing fractions", "Turn the second fraction upside down and multiply", "a/b ÷ c/d = (a d) / (b c)", "3/4 / (5/6)"),
+    ("the sum of two fractions|fractions|add fractions|to add fractions|subtract fractions|adding fractions", "Bring both to the same denominator, then add the numerators", "a/b + c/d = (a d + b c) / (b d)", "3/4 + 5/6"),
+    ("the product of two fractions|multiply fractions|multiplying fractions", "Multiply the numerators and multiply the denominators", "a/b × c/d = (a c) / (b d)", "3/4 * 5/6"),
+    ("the quotient of two fractions|divide fractions|dividing fractions", "Turn the second fraction upside down and multiply", "a/b ÷ c/d = (a d) / (b c)", "3/4 / (5/6)"),
     ("speed|the speed|average speed", "Divide the distance by the time", "speed = distance / time", "240 km in 3 hours"),
     ("density|the density", "Divide the mass by the volume", "density = mass / volume", "density of gold"),
     ("fahrenheit in celsius", "Take away 32, then multiply by 5/9", "°C = (°F - 32) × 5/9", "72 fahrenheit in celsius"),
@@ -426,6 +504,10 @@ fn rule(t: &str) -> Option<&'static Rule> {
 }
 /// How to work something out, where no numbers are given.
 pub fn read(t: &str) -> Reply {
+    if matches!(t.to_lowercase().trim_end_matches(['?', '!', ' ']), "help" | "what can you do" | "what can i ask" | "what can i ask you" | "who are you" | "what are you" | "what is this" | "what is quod" | "how does this work" | "examples") {
+        let lines = ["calculations and formulas, with the steps", "units, money, dates and times", "statistics and chance", "facts about countries, people, planets, elements and foods", "pictures of functions and figures"].map(Piece::from).to_vec();
+        return Some(Ok(Found::new("Quod", "what can be asked").answer("What can be asked", lines, Grade::NO_CLAIM, "").ask_next(["15% of 80", "solve 2x + 3 = 7", "5 feet 7 inches in cm", "population of France", "plot x^2"])));
+    }
     let r = rule(&t.to_lowercase())?;
     let name = r.0.split('|').next()?;
     Some(Ok(Found::new("Rules", format!("how to find {name}")).answer("How it is done", vec![Piece::from(r.2)], Grade::SOURCED, "This is the usual rule").note(format!("{}.", r.1)).note("Put your own numbers in, as in the question below.").ask_next([r.3])))
@@ -443,14 +525,15 @@ mod tests {
             ("1250 a week in a year", "1250 every week for 1 year"), ("15 an hour per year", "pay of 15 per hour as pay per year"), ("hours 37.5 at 18.50", "hourly wage of 18.50 an hour for 37.5 hours"), ("i have 50 and spend 12.75 and 8.40 what is left", "50 - 12.75 - 8.40"),
             ("a bus holds 48 how many buses for 130 people", "Ceiling[130/48]"), ("how many bottles of 0.75 l from 30 l", "(30 L) / (0.75 L)"), ("age difference between 1985 and 1992", "1992 - 1985"), ("arrival time leaving 9:15 driving 210 km at 70 km/h", "9:15 plus 180 minutes"),
             ("two numbers add up to 20 and differ by 4", "solve x + y = 20, x - y = 4"), ("the sum of two numbers is 30 and their difference is 6", "solve x + y = 30, x - y = 6"), ("a number doubled plus 5 is 17", "solve (((x))*2)+5 = 17"), ("three times a number minus 4 is 20", "solve (3*(x))-4 = 20"),
-            ("if you add 7 to a number you get 15 what is the number", "solve (x)+7 = 15"), ("tom is 3 times as old as ann, together they are 48", "solve t = 3*a, t + a = 48"), ("im 5 foot 7 how many cm is that", "5 foot 7 in cm"), ("box 30 x 40 x 50 cm how many litres", "volume of a box 30 x 40 x 50 cm in litres"),
+            ("if you add 7 to a number you get 15 what is the number", "solve (x)+7 = 15"), ("tom is 3 times as old as ann, together they are 48", "solve t = 3*a, t + a = 48"), ("im 5 foot 7 how many cm is that", "5 foot 7 in cm"), ("box 30 x 40 x 50 cm how many litres", "volume of a box 30 by 40 by 50 cm in litres"),
             ("if i pay 45 instead of 60 how much do i save", "60 - 45"), ("60 instead of 80 how many percent", "percent change from 80 to 60"), ("jacket 120 minus 30% then another 10% off", "120 with 30% off then 10% off"), ("2 pizzas 26 cm or 1 pizza 36 cm", "which is bigger 2*26^2 or 1*36^2"),
             ("is a 40 cm pizza bigger than two 28 cm pizzas", "which is bigger 1*40^2 or 2*28^2"), ("chance to get 3 heads out of 5", "probability of 3 heads in 5 flips"), ("multiply 12 by 15 and add 7", "12 * 15 + 7"),
+            ("f = ma m = 5 kg a = 2 m/s^2", "(5 kg) * (2 m/s^2)"), ("mass of 2 m^3 of water", "(2 m^3) * (1000 kg/m^3)"), ("gandhi's birthday", "birthday of gandhi"), ("how to get from kg to pounds", "1 kg in pounds"), ("i need an average of 80 and have 75 82 78 what do i need on the fourth test", "solve (75 + 82 + 78 + x)/4 = 80"),
             ("i had 200 euros and spent 45.50 how much is left", "200 - 45.50"),
         ] {
             assert!(others(a).contains(&b.to_string()), "{a}: {:?}", others(a));
         }
-        for (a, b) in [("the square of 13", "13 squared"), ("cube of 4", "4 cubed"), ("days from 1 jan 2026 to today", "how many days from 1 jan 2026 to today"), ("tip for 80 dollars split 4 ways", "15% tip on 80 for 4 people"), ("what is standard deviation", "how to find standard deviation"), ("pick a random name from ann bob and carl", "pick one from ann, bob, carl")] {
+        for (a, b) in [("check my work: 2x + 3 = 11, 2x = 8, x = 4", "2x + 3 = 11\n2x = 8\nx = 4"), ("check my answer: derivative of x^3 is 3x^2", "derivative of x^3\n= 3x^2"), ("did I simplify correctly 12/18 = 2/3", "is 12/18 = 2/3"), ("is 2/4 fully simplified", "simplify 2/4"), ("how do i calculate a percentage", "how to find percentage"), ("the square of 13", "13 squared"), ("cube of 4", "4 cubed"), ("days from 1 jan 2026 to today", "how many days from 1 jan 2026 to today"), ("tip for 80 dollars split 4 ways", "15% tip on 80 for 4 people"), ("what is standard deviation", "how to find standard deviation"), ("pick a random name from ann bob and carl", "pick one from ann, bob, carl")] {
             assert_eq!(turned(a).as_deref(), Some(b), "{a}");
         }
         for a in ["what is the mean of 2, 4, 9", "what is speed", "the square of x", "derivative of x^2", "what is a mean"] {
