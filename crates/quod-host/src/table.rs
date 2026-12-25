@@ -745,6 +745,12 @@ pub fn plain(e: &Expr) -> Option<&str> {
 }
 /// Six digits.
 fn short(x: f64) -> String {
+    // The energy of a photon in joules is not 0
+    if x != 0.0 && x.abs() < 1e-6 {
+        let t = format!("{x:.5e}");
+        let (m, p) = t.split_once('e').unwrap_or((&t, "0"));
+        return format!("{} × 10^{p}", if m.contains('.') { m.trim_end_matches('0').trim_end_matches('.') } else { m });
+    }
     let places = 5 - (x.abs().log10().floor() as i32).clamp(-9, 5);
     let s = format!("{x:.*}", places as usize);
     if s.contains('.') { s.trim_end_matches('0').trim_end_matches('.').into() } else { s }
