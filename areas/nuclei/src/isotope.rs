@@ -147,7 +147,7 @@ impl Nuclide {
             ("unbound", ..) => "falls apart at once".into(),
             (_, Some((_, u, p)), Some(n)) => {
                 let long = LONG.contains(&self.field(4)) || *p < 0;
-                let n = if long { format!("{v} × 10^{p}") } else { Expr::rat(&n * &Rat::from(10).pow(*p as i64)).to_string() };
+                let n = if long { format!("{v} × 10^{p}") } else { (&n * &Rat::from(10).pow(*p as i64)).to_f64().to_string() };
                 format!("{}{n} {u}", match sign { "" => "", "~" => "about ", s => if s == ">" { "> " } else { "< " } })
             }
             _ => "not known".into(),

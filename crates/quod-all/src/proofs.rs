@@ -21,6 +21,8 @@ pub fn ask(s: &System, text: &str, brain: &mut dyn Brain, old: &mut dyn FnMut(&s
     // Words that ask about a statement and nothing else
     let words = ["prove", "proof", "show that", "is it true", "verify", "can you prove", "does it hold", "true or false"].iter().any(|w| low.starts_with(w));
     let Some(read) = quod_prove::read(t) else {
+        // "If I start with 50 mg, what remains" asks for something and claims nothing
+        if !words && [" what ", " how ", " which ", " when ", " where "].iter().any(|w| low.contains(w)) { return None }
         // The older readers get it first. What they say about a statement that they cannot read helps nobody
         if !words && !["for all ", "for every ", "for any ", "for each ", "for nonzero ", "for positive ", "for negative ", "every ", "if ", "by newton", "there is ", "there are ", "there exists ", "it is not true", "neither ", "exactly one ", "at least one ", "unless ", "why has ", "why does "].iter().any(|w| low.starts_with(w)) && ![" for all ", " for every ", " divides ", " implies ", " only if ", " if and only if ", " iff ", " unless "].iter().any(|w| low.contains(w)) { return None }
         let o = old(t, brain);

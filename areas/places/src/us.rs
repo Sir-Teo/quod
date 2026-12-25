@@ -180,7 +180,7 @@ pub fn zips_of(cx: &mut Cx, a: &[Expr]) -> R {
     source(cx, CENSUS, "ZIP Code Tabulation Areas of 2020", FREE);
     let v: Vec<String> = zips().filter(|x| x.1[0] == t[1] && x.1[1] == t[0]).map(|x| x.0).collect();
     if v.is_empty() { return cx.refuse(No::Unsupported, say!("No ZIP code has most of its area in {name}. It shares one with a place around it", name = t[0])) }
-    cx.note(say!("ZIP codes with most of their area in {town}, {state}: {n}. Those of post boxes and single buildings are not among them", town = t[0], state = name(t[1]), n = v.len()));
+    cx.note(say!("ZIP codes with most of their area in {town}, {state}: {n}. Those that lie mostly outside are not among them, even where the post writes this name in the address, nor those of post boxes and single buildings", town = t[0], state = name(t[1]), n = v.len()));
     done(texts(v))
 }
 

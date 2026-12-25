@@ -13,6 +13,8 @@ speed of sound in a bar with young's modulus 200 GPa and density 8000 kg/m^3	Bar
 wavelength of 440 hz	SoundWavelength[Quantity[440, "Hz"], "air", Quantity[20, "degC"]]	
 wavelength of a 1 khz tone in water	SoundWavelength[Quantity[1, "kHz"], "water", Quantity[20, "degC"]]	
 frequency of a sound with wavelength 1 m	SoundOfWavelength[Quantity[1, "m"], "air", Quantity[20, "degC"]]	
+I hear the thunder 6 seconds after the lightning, how far away is it	LightningDistance[Quantity[6, "seconds"], Quantity[20, "degC"]]	
+thunder 3 seconds	LightningDistance[Quantity[3, "seconds"], Quantity[20, "degC"]]	
 how far away is lightning if thunder comes 5 s later	LightningDistance[Quantity[5, "s"], Quantity[20, "degC"]]	
 thunder after 10 seconds how far	LightningDistance[Quantity[10, "seconds"], Quantity[20, "degC"]]	
 echo after 2 s how far	EchoDistance[Quantity[2, "s"], "air", Quantity[20, "degC"]]	

@@ -108,8 +108,9 @@ pub fn judge(p: &Page, want: &str) -> (How, String) {
     let more = p.cards.iter().filter(|c| c.id == "alternatives").flat_map(|c| match &c.body { Body::Rows(r) => r.iter().map(|r| r.value.text.clone()).collect(), _ => vec![] });
     // Words and tables that are laid out are read as well as seen
     let laid = p.cards.iter().filter(|c| c.id == "layout").filter_map(|c| match &c.body { Body::Layout { text, .. } => Some(text.clone()), _ => None });
-    // Whoever types only a name gets the name back, and what there is to say stands in the first card
-    let named = p.cards.iter().take(if p.answer.as_ref().is_some_and(|a| a.grade == quod_ask::Grade::NO_CLAIM) { 1 } else { 0 }).flat_map(|c| match &c.body { Body::Rows(r) => r.iter().map(|r| r.value.text.clone()).collect(), _ => vec![] });
+    // Whoever types only a name gets the name back, and what there is to say stands in the first card with words
+    let bare = p.answer.as_ref().is_some_and(|a| a.grade == quod_ask::Grade::NO_CLAIM);
+    let named = p.cards.iter().filter(|_| bare).find_map(|c| match &c.body { Body::Rows(r) => Some(r), _ => None }).into_iter().flatten().map(|r| r.value.text.clone());
     let text = lines.chain(named).chain(laid.take(1)).chain(more).collect::<Vec<_>>().join(" ; ");
     if let Some(m) = p.problem.as_ref().filter(|_| text.is_empty()) {
         let unclear = m.message.starts_with("This was not understood") || m.message.starts_with("The word");

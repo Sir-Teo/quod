@@ -29,7 +29,11 @@ pub fn read(t: &str) -> Option<Expr> {
 }
 /// Where only an airport can be meant, any three capitals are a code: "from HNL", which is also the money of Honduras.
 pub fn read_end(t: &str) -> Option<Expr> {
-    read(t).or_else(|| code(t.trim()).then(|| Expr::str(format!("{} airport", t.trim()))))
+    // In small letters too, where no town, country or word is spelt like it
+    const TOWNS: &str = "aba aga ala alb ath aus awa bah bel ben bes bla blr blz boo bwa can cay cck cok cxr dar del dza eze fez fra geo gib goa gum hkg hnd hof hun ilo ind inn kim kos lae lao lca lop lux luz man mao mco mex mid ncl ode oss per phl poa reu rho roc san sea sxm syr tak tls tun ufa waw";
+    let t = t.trim();
+    let small = || Some(t.to_uppercase()).filter(|c| t.chars().all(|c| c.is_ascii_lowercase()) && known(c) && !TOWNS.split(' ').any(|n| n == t));
+    read(t).or_else(|| code(t).then(|| t.to_string()).or_else(small).map(|c| Expr::str(format!("{c} airport"))))
 }
 pub fn is(e: &Expr) -> bool {
     e.as_str().and_then(|t| t.strip_suffix(" airport")).is_some_and(|t| !t.trim().is_empty())

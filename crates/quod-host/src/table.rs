@@ -614,9 +614,18 @@ impl Table {
         self.index.row(Part::Order).iter().filter(|k| e.as_str().is_none() || speaks(k)).find(|k| self.fit(e, *k) == Fit::Yes).filter(speaks)
     }
     /// The members of a list. If one of them has no short decimal, 2/3, none is written as one: 0.5, 0.6, 2/3 is hard to compare.
+    /// The rows of a matrix are compared as well.
     pub fn members(&self, l: &Expr) -> Vec<String> {
-        let broken = l.args().iter().any(|x| x.as_rat().is_some_and(|r| !r.is_int() && decimal(&r).is_none()));
-        l.args().iter().map(|x| plain(x).map(String::from).or(x.as_rat().filter(|_| broken).map(|r| r.to_string())).unwrap_or_else(|| self.say(x))).collect()
+        fn broken(l: &Expr) -> bool {
+            l.args().iter().any(|x| x.is_list() && broken(x) || x.as_rat().is_some_and(|r| !r.is_int() && decimal(&r).is_none()))
+        }
+        self.row(l, broken(l))
+    }
+    fn row(&self, l: &Expr, broken: bool) -> Vec<String> {
+        l.args().iter().map(|x| {
+            if broken && x.is_list() && x.len() < 40 && self.kind_of(x).is_none_or(|k| k.def.short.is_none()) { return format!("{{{}}}", self.row(x, true).join(", ")) }
+            plain(x).map(String::from).or(x.as_rat().filter(|_| broken).map(|r| r.to_string())).unwrap_or_else(|| self.say(x))
+        }).collect()
     }
     /// How to put it in one line.
     pub fn say(&self, e: &Expr) -> String {

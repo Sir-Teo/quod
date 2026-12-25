@@ -320,6 +320,10 @@ fn powers(n: &str, u: &str) -> String {
 /// `3 m/s`, `€5`, `-4 degC`, `5 ft 10 in`, `3.2 ± 0.1 m`
 pub fn read(t: &str) -> Option<Expr> {
     let t = t.trim();
+    // "after a day": one of them
+    if let Some(u) = t.strip_prefix("a ").or(t.strip_prefix("an ")).filter(|u| matches!(*u, "second" | "minute" | "hour" | "day" | "week" | "month" | "year")) {
+        return Some(quantity(Expr::from(1), u));
+    }
     if let Some((c, v)) = t.chars().next().filter(|c| matches!(c, '€' | '£' | '$')).and_then(|c| Some((c, typed(t[c.len_utf8()..].trim())?))) {
         return Some(quantity(v, if c == '€' { "EUR" } else if c == '£' { "GBP" } else { "$" }));
     }

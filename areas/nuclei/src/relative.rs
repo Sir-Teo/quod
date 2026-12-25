@@ -29,10 +29,10 @@ pub fn is_speed(e: &Expr) -> bool {
 }
 pub fn said_speed(e: &Expr) -> String {
     let share = base(e).map_or(0.0, |v| v / C);
-    match e.args_of("Quantity").filter(|_| unit_of(e) == "m/s" && share > 0.01).and_then(|q| q[0].as_rat()) {
+    match e.args_of("Quantity").filter(|_| unit_of(e) == "m/s" && share > 0.0099).and_then(|q| q[0].as_rat()) {
         Some(v) if &v / &Rat::from(299_792_458) == Rat::from(1) => "the speed of light".into(),
         Some(v) => { let r = &v / &Rat::from(299_792_458); let t = format!("{}", r.to_f64()); format!("{} c", if t.len() < 12 { t } else { format!("{:.6}", r.to_f64()) }) }
-        None => e.to_string(),
+        None => e.args_of("Quantity").map_or(e.to_string(), |q| format!("{} {}", q[0], q[1].as_str().unwrap_or(""))),
     }
 }
 /// As a share of the speed of light, below 1.

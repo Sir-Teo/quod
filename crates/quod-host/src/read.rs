@@ -569,6 +569,11 @@ impl Reader {
             let form = |e: &Expr| e.head_name().and_then(|h| self.table.named(h).next());
             v.extend(self.table.flagged(flag::CARDS).filter(|k| self.table.has_flag(*k, flag::READS)).filter_map(|k| { let e = self.typed(k, t.slice(0, n))?; Some(Reading { form: form(&e), ..Reading::value(k, e, 0) }) }));
         }
+        // One question for each of several, unless the same function takes them all at once: two groups for a t test are no
+        // three tests against one number each
+        let each = |r: &Reading| { let mut some = false; r.expr.visit(&mut |t| { some |= t.head_name() == Some("Each"); !some }); some };
+        let whole: Vec<String> = v.iter().filter(|r| !each(r)).filter_map(|r| r.expr.head_name().map(String::from)).collect();
+        v.retain(|r| r.expr.head_name().is_none_or(|h| !whole.iter().any(|w| w == h)) || !each(r));
         v.into_iter().map(|mut r| { r.expr = spread(&r.expr); r }).collect()
     }
     /// A whole text that speaks for itself, such as the lines of a table: see `Entry::pasted`.

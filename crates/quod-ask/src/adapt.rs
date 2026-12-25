@@ -579,6 +579,22 @@ pub fn facts(text: &str) -> Reply {
         (a.title, a.lines) = ("Country".into(), vec![land.names[0].into()]);
         return Some(Ok(f));
     }
+    // Is this town the capital of that country? For a name that the table does not have the capital is said, and no "no"
+    if let Some(c) = crate::words::fits(text, "is * the capital (city) of *").first() {
+        let land = quod_facts::ask(&format!("capital of {}", c[1].trim_end_matches('?')))?.ok().filter(|a| a.kind == "country")?;
+        let town = quod_facts::ask(&format!("population of {}", c[0]))?.ok().filter(|a| a.kind == "city").map(|a| a.reading);
+        let Some(town) = town.as_deref().and_then(|t| t.split("the city ").nth(1)?.split(", ").next()).map(str::to_lowercase) else {
+            return Some(Ok(from_facts(land).note(format!("Whether {} is another name for it, or for which place, cannot be said here", c[0]))));
+        };
+        let (capital, name) = (land.text.clone(), land.reading.replace("capital of ", ""));
+        // Several towns share the task in a few countries, each with its part in brackets
+        let hit = capital.split(", ").any(|t| t.split(" (").next().is_some_and(|t| t.to_lowercase() == town));
+        let mut f = from_facts(land);
+        let a = f.answer.as_mut()?;
+        (a.title, a.lines) = ("Is it the capital?".into(), vec![if hit { "Yes" } else { "No" }.into()]);
+        f.reading.text = format!("is {} the capital of {name}", c[0]);
+        return Some(Ok(if hit && !capital.contains('(') { f } else { f.note(format!("The capital of {name}: {capital}")) }));
+    }
     // Two countries side by side
     if let Some(c) = crate::words::fits(text, "compare|comparison (of) * and|with|to|versus|vs *").into_iter().chain(crate::words::fits(text, "* versus|vs *")).next() {
         let one = |t: &str| quod_facts::ask(t.trim_end_matches('?'))?.ok().filter(|a| a.kind == "country" && a.table.is_some());
@@ -696,6 +712,9 @@ pub fn from_facts(a: quod_facts::FactAnswer) -> Found {
     }
     if let Some(v) = a.value.as_ref().filter(|v| v.show_range() != "exact" && !a.notes.iter().any(|n| n.starts_with("The sources disagree"))) {
         f = f.note(if a.range_means.is_empty() { format!("Range: {}", v.show_range()) } else { format!("Range: {}: {}", v.show_range(), a.range_means) });
+    }
+    if f.reading.text.ends_with(" of Georgia") {
+        f = f.note("This is the country. For the state in the United States write: the state of Georgia");
     }
     for n in a.notes {
         f = f.note(n);

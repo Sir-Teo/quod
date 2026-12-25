@@ -423,9 +423,6 @@ fn signs(t: &str) -> Option<String> {
     if let Some(n) = fits(t, "draw|plot|show|picture (me) (of) (the) (complete) (graph) *").into_iter().find_map(|c| c[0].strip_prefix('K').filter(|n| (1..100).contains(&n.parse::<u32>().unwrap_or(0)))) {
         return Some(format!("draw complete graph with {n} vertices"));
     }
-    if let Some(c) = fits(t, "(a) t-test|ttest (of|for|between|with) * against|versus|vs|vs.|and *").into_iter().find(|c| c.iter().all(|x| x.split(", ").all(number)) && (c[1].contains(',') || !c[0].contains(',')) && !t.contains(" vs ")) {
-        return Some(format!("t-test {} vs {}", c[0], c[1]));
-    }
     // "52 N 13 E" and "52.5163, 13.3777" are places on a map, and N and E no letters
     let w: Vec<&str> = t.split([' ', ',', '\u{b0}']).filter(|w| !w.is_empty()).collect();
     match w[..] {

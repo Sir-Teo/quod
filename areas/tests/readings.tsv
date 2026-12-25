@@ -52,4 +52,5 @@ power with effect size 0.5 and 64 per group	PowerOfTest[1/2, 64, 1/20]
 t(28) = 2.20, p = .01	CheckReport[{"t", {28}, "2.20", "=", "0.01"}]	What p means
 bonferroni 0.01, 0.04, 0.03	CorrectPValues[{1/100, 1/25, 3/100}, 1/20]	
 what is a p value	ExplainTerm["p-value"]	Which test for what
+what is the alternative hypothesis	ExplainTerm["alternative hypothesis"]	Which test for what
 explain statistical power	ExplainTerm["power"]	Which test for what

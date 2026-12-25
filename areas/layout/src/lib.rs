@@ -101,7 +101,10 @@ fn hint(e: &Expr) -> B {
     match layout::options(e).0.as_slice() { [x] => Ok(of(x)), [x, t] => Ok(Boxes::Hint(Box::new(of(x)), Box::new(of(t)))), _ => Err(how(e, "Tooltip[x, \"what it is\"]")) }
 }
 fn tex_form(e: &Expr) -> B {
-    match e.args() { [x] => Ok(text(&quod_expr::to_tex(x))), _ => Err(how(e, "TeXForm[x^2/3]")) }
+    match e.args() {
+        [x] if x.any(&mut |t| ["Indeterminate", "ComplexInfinity"].iter().any(|n| t.is_sym(n))) => Err("This has no value, as 1/0 has none, so there is no formula to write".into()),
+        [x] => Ok(text(&quod_expr::to_tex(x))),
+        _ => Err(how(e, "TeXForm[x^2/3]")) }
 }
 /// "`1` of `2`": the number of the value that stands there, and two marks for the next one.
 fn string_form(e: &Expr) -> B {

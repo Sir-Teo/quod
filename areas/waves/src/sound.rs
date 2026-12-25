@@ -85,7 +85,7 @@ pub fn tone_of(cx: &mut Cx, a: &[Expr]) -> R {
 pub fn lightning(cx: &mut Cx, a: &[Expr]) -> R {
     let (s, t) = (above(cx, &a[0])?, si(cx, &a[1])?);
     let v = speed(cx, &text("air"), t)?;
-    cx.note(say!("The flash is seen at once, and thunder goes {v} in air of {t}: about 3 seconds for a kilometre, 5 for a mile. Thunder is seldom heard from farther than 15 to 20 km", v = of(v, 4, "m/s"), t = of(t - 273.15, 4, "degC")));
+    cx.note(say!("The flash is seen at once, and thunder goes {v} in air of {t}: about 3 seconds for a kilometre, 5 for a mile. Thunder is seldom heard from farther than 15 to 20 km. The distance is no safety: whoever hears thunder can be struck. Go into a solid house or a closed car, and stay there for 30 minutes after the last thunder", v = of(v, 4, "m/s"), t = of(t - 273.15, 4, "degC")));
     done(list(vec![rule("distance", length(v * s, 3)), rule("in miles", of(v * s / 1609.344, 3, "mi"))]))
 }
 pub fn echo(cx: &mut Cx, a: &[Expr]) -> R {
@@ -161,9 +161,8 @@ pub fn read_sum(t: &str) -> Option<Expr> {
     if !l.contains(" plus ") && !l.contains('+') { return None }
     read_levels(t).map(|v| Expr::call("AddLevels", vec![v]))
 }
-/// The call, or what comes out of it.
 pub fn is_sum(e: &Expr) -> bool {
-    e.args_of("AddLevels").is_some_and(|a| a.len() == 1 && is_levels(&a[0])) || e.as_str().and_then(|t| t.strip_suffix(" dB")).is_some_and(|n| number(n).is_some())
+    e.args_of("AddLevels").is_some_and(|a| a.len() == 1 && is_levels(&a[0]))
 }
 pub fn is_levels(e: &Expr) -> bool {
     e.args_of("List").is_some_and(|l| l.len() > 1 && l.iter().all(is_level))

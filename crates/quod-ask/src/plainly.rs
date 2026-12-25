@@ -111,7 +111,6 @@ const SHAPES: &[(&str, &str)] = &[
     ("how long does a|an|the * mb (game|file|film|movie|video) take to download at|with|over *", "download time $1 MB at $2"),
     ("how is * stored (as) (a|an) (ieee) (754) double|float (in) (hex|binary)", "$1 as a 64 bit float"),
     ("population of (people) named|called *", "how many people are named $1"),
-    ("is * the capital of *", "capital of $2"),
     ("(what) (is) (the) latex (code) for|of (the) square root of *", "latex of sqrt($1)"),
     ("write|convert|put|give (me) * in|into|to|as latex", "latex of $1"),
     ("invoice (for) * hours at * euros plus * vat", "$1 * $2 euros plus $3 vat"),
