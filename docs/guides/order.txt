@@ -61,5 +61,7 @@ maps
 places
 earth
 people
+chronicle
+sport
 sky
 planets

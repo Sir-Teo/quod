@@ -1,0 +1,113 @@
+athletics	men	100 m	9.58	Usain Bolt	JAM	16 August 2009	Berlin
+athletics	men	200 m	19.19	Usain Bolt	JAM	20 August 2009	Berlin
+athletics	men	400 m	43.03	Wayde van Niekerk	RSA	14 August 2016	Rio de Janeiro
+athletics	men	800 m	1:40.91	David Rudisha	KEN	9 August 2012	London
+athletics	men	1000 m	2:11.83	Emmanuel Wanyonyi	KEN	10 July 2026	Monaco
+athletics	men	1500 m	3:26.00	Hicham El Guerrouj	MAR	14 July 1998	Rome
+athletics	men	Mile	3:42.66	Josh Kerr	GBR	18 July 2026	London
+athletics	men	2000 m	4:43.13	Jakob Ingebrigtsen	NOR	8 September 2023	Brussels
+athletics	men	3000 m	7:17.55	Jakob Ingebrigtsen	NOR	25 August 2024	Chorzów
+athletics	men	5000 m	12:35.36	Joshua Cheptegei	UGA	14 August 2020	Monaco
+athletics	men	5 km (road)	12:49	Berihu Aregawi	ETH	31 December 2021	Barcelona
+athletics	men	10,000 m	26:11.00	Joshua Cheptegei	UGA	7 October 2020	Valencia
+athletics	men	10 km (road)	26:31	Yomif Kejelcha	ETH	16 February 2025	Castellón de la Plana
+athletics	men	Half marathon	56:51	Yomif Kejelcha	ETH	23 August 2026	Buenos Aires
+athletics	men	One hour (track)	21,330 m	Mo Farah	GBR	4 September 2020	Brussels
+athletics	men	Marathon	1:59:30	Sabastian Sawe	KEN	26 April 2026	London
+athletics	men	100 km (road)	6:05:35	Aleksandr Sorokin	LTU	14 May 2023	Vilnius
+athletics	men	110 m hurdles	12.75	Ja'Kobe Tharp	USA	10 June 2026	Eugene
+athletics	men	400 m hurdles	45.80	Alison dos Santos	BRA	27 August 2026	Zurich
+athletics	men	3000 m steeplechase	7:52.11	Lamecha Girma	ETH	9 June 2023	Paris
+athletics	men	High jump	2.45 m	Javier Sotomayor	CUB	27 July 1993	Salamanca
+athletics	men	Pole vault	6.31 m	Armand Duplantis	SWE	12 March 2026	Uppsala
+athletics	men	Long jump	8.95 m	Mike Powell	USA	30 August 1991	Tokyo
+athletics	men	Triple jump	18.29 m	Jonathan Edwards	GBR	7 August 1995	Gothenburg
+athletics	men	Shot put	23.56 m	Ryan Crouser	USA	27 May 2023	Los Angeles
+athletics	men	Discus throw	75.56 m	Mykolas Alekna	LTU	13 April 2025	Ramona
+athletics	men	Hammer throw	86.74 m	Yuriy Sedykh	URS	30 August 1986	Stuttgart
+athletics	men	Javelin throw	98.48 m	Jan Železný	CZE	25 May 1996	Jena
+athletics	men	Decathlon	9126 pts	Kevin Mayer	FRA	16 September 2018	Talence
+athletics	men	20 km walk (road)	1:16:10	Toshikazu Yamanishi	JPN	16 February 2025	Kobe
+athletics	men	35 km walk (road)	2:20:43	Massimo Stano	ITA	18 May 2025	Poděbrady
+athletics	men	50 km walk (road)	3:32:33	Yohann Diniz	FRA	15 August 2014	Zürich
+athletics	men	4 × 100 m relay	36.84	Nesta Carter, Michael Frater, Yohan Blake, Usain Bolt	JAM	11 August 2012	London
+athletics	men	4 × 400 m relay	2:54.29	Andrew Valmon, Quincy Watts, Butch Reynolds, Michael Johnson	USA	22 August 1993	Stuttgart
+athletics	women	100 m	10.49	Florence Griffith Joyner	USA	16 July 1988	Indianapolis
+athletics	women	200 m	21.34	Florence Griffith Joyner	USA	29 September 1988	Seoul
+athletics	women	400 m	47.60	Marita Koch	GDR	6 October 1985	Canberra
+athletics	women	800 m	1:53.28	Jarmila Kratochvílová	TCH	26 July 1983	Munich
+athletics	women	1000 m	2:28.98	Svetlana Masterkova	RUS	23 August 1996	Brussels
+athletics	women	1500 m	3:48.68	Faith Kipyegon	KEN	5 July 2025	Eugene
+athletics	women	Mile	4:06.91	Faith Kipyegon	KEN	26 June 2025	Paris, France
+athletics	women	2000 m	5:19.70	Jessica Hull	AUS	12 July 2024	Monaco
+athletics	women	3000 m	8:06.11	Wang Junxia	CHN	13 September 1993	Beijing
+athletics	women	5000 m	13:58.06	Beatrice Chebet	KEN	5 July 2025	Eugene
+athletics	women	5 km (road), in a race with men	13:54	Beatrice Chebet	KEN	31 December 2024	Barcelona
+athletics	women	5 km (road), women alone	14:13	Beatrice Chebet	KEN	31 December 2024	Barcelona
+athletics	women	10,000 m	28:54.14	Beatrice Chebet	KEN	25 May 2024	Eugene
+athletics	women	10 km (road), in a race with men	28:46	Agnes Jebet Ngetich	KEN	14 January 2024	Valencia
+athletics	women	10 km (road), women alone	29:27	Agnes Jebet Ngetich	KEN	26 April 2025	Herzogenaurach
+athletics	women	One hour (track)	18,930 m	Sifan Hassan	NED	4 September 2020	Brussels
+athletics	women	Half marathon, in a race with men	1:02:52	Letesenbet Gidey	ETH	24 October 2021	Valencia
+athletics	women	Half marathon, women alone	1:05:16	Peres Jepchirchir	KEN	17 October 2020	Gdynia
+athletics	women	Marathon, in a race with men	2:09:56	Ruth Chepng'etich	KEN	13 October 2024	Chicago
+athletics	women	Marathon, women alone	2:15:41	Tigst Assefa	ETH	26 April 2026	London
+athletics	women	100 km (road), in a race with men	6:33:11	Tomoe Abe	JPN	25 June 2000	Yūbetsu
+athletics	women	100 m hurdles	12.09	Masai Russell	USA	27 August 2026	Zurich
+athletics	women	400 m hurdles	50.37	Sydney McLaughlin-Levrone	USA	8 August 2024	Saint-Denis
+athletics	women	3000 m steeplechase	8:44.32	Beatrice Chepkoech	KEN	20 July 2018	Monaco
+athletics	women	High jump	2.10 m	Yaroslava Mahuchikh	UKR	7 July 2024	Paris
+athletics	women	Pole vault	5.06 m	Yelena Isinbayeva	RUS	28 August 2009	Zürich
+athletics	women	Long jump	7.52 m	Galina Chistyakova	URS	11 June 1988	Leningrad
+athletics	women	Triple jump	15.74 m	Yulimar Rojas	VEN	20 March 2022	Belgrade
+athletics	women	Shot put	22.63 m	Natalya Lisovskaya	URS	7 June 1987	Moscow
+athletics	women	Discus throw	76.80 m	Gabriele Reinsch	GDR	9 July 1988	Neubrandenburg
+athletics	women	Hammer throw	82.98 m	Anita Włodarczyk	POL	28 August 2016	Warsaw
+athletics	women	Javelin throw	72.28 m	Barbora Špotáková	CZE	13 September 2008	Stuttgart
+athletics	women	Heptathlon	7291 pts	Jackie Joyner-Kersee	USA	24 September 1988	Seoul
+athletics	women	Decathlon	8358 pts	Austra Skujytė	LTU	15 April 2005	Columbia
+athletics	women	20 km walk (road)	1:23:49	Yang Jiayu	CHN	20 March 2021	Huangshan
+athletics	women	35 km walk (road)	2:37:15	María Pérez	ESP	21 May 2023	Poděbrady
+athletics	women	50 km walk (road)	3:59:15	Liu Hong	CHN	9 March 2019	Huangshan
+athletics	women	4 × 100 m relay	40.82	Tianna Madison, Allyson Felix, Bianca Knight, Carmelita Jeter	USA	10 August 2012	London
+athletics	women	4 × 400 m relay	3:15.17	Tatyana Ledovskaya, Olga Nazarova, Mariya Pinigina, Olga Bryzgina	URS	1 October 1988	Seoul
+swimming	men	50 m freestyle	20.88	Cameron McEvoy	Australia	20 March 2026	Shenzhen, China
+swimming	men	100 m freestyle	46.40	Pan Zhanle	China	31 July 2024	Paris, France
+swimming	men	200 m freestyle	1:42.00	Paul Biedermann	Germany	28 July 2009	Rome, Italy
+swimming	men	400 m freestyle	3:39.96	Lukas Märtens	Germany	12 April 2025	Stockholm, Sweden
+swimming	men	800 m freestyle	7:32.12	Zhang Lin	China	29 July 2009	Rome, Italy
+swimming	men	1500 m freestyle	14:26.79	Johannes Liebmann	Germany	15 August 2026	Paris, France
+swimming	men	50 m backstroke	23.55	Kliment Kolesnikov	Russia	27 July 2023	Kazan, Russia
+swimming	men	100 m backstroke	51.60	Thomas Ceccon	Italy	20 June 2022	Budapest, Hungary
+swimming	men	200 m backstroke	1:51.92	Aaron Peirsol	United States	31 July 2009	Rome, Italy
+swimming	men	50 m breaststroke	25.95	Adam Peaty	Great Britain	25 July 2017	Budapest, Hungary
+swimming	men	100 m breaststroke	56.88	Adam Peaty	Great Britain	21 July 2019	Gwangju, South Korea
+swimming	men	200 m breaststroke	2:04.83	Shin Ohashi	Japan	24 September 2026	Tokyo, Japan
+swimming	men	50 m butterfly	22.27	Andriy Govorov	Ukraine	1 July 2018	Rome, Italy
+swimming	men	100 m butterfly	49.45	Caeleb Dressel	United States	31 July 2021	Tokyo, Japan
+swimming	men	200 m butterfly	1:50.34	Kristóf Milák	Hungary	21 June 2022	Budapest, Hungary
+swimming	men	200 m individual medley	1:52.69	Léon Marchand	France	30 July 2025	Singapore, Singapore
+swimming	men	400 m individual medley	4:02.50	Léon Marchand	France	23 July 2023	Fukuoka, Japan
+swimming	men	4 × 100 m freestyle relay	3:08.24	Michael Phelps, Garrett Weber-Gale, Cullen Jones, Jason Lezak	United States	11 August 2008	Beijing, China
+swimming	men	4 × 200 m freestyle relay	6:58.55	Michael Phelps, Ricky Berens, David Walters, Ryan Lochte	United States	31 July 2009	Rome, Italy
+swimming	men	4 × 100 m medley relay	3:26.78	Ryan Murphy, Michael Andrew, Caeleb Dressel, Zach Apple	United States	1 August 2021	Tokyo, Japan
+swimming	women	50 m freestyle	23.19	Kate Douglass	United States	15 August 2026	Irvine, United States
+swimming	women	100 m freestyle	51.68	Marrit Steenbergen	Netherlands	27 June 2026	Rome, Italy
+swimming	women	200 m freestyle	1:52.23	Ariarne Titmus	Australia	12 June 2024	Brisbane, Australia
+swimming	women	400 m freestyle	3:54.18	Summer McIntosh	Canada	7 June 2025	Victoria, Canada
+swimming	women	800 m freestyle	8:04.12	Katie Ledecky	United States	3 May 2025	Fort Lauderdale, United States
+swimming	women	1500 m freestyle	15:20.48	Katie Ledecky	United States	16 May 2018	Indianapolis, United States
+swimming	women	50 m backstroke	26.56	Sara Curtis	Italy	13 August 2026	Paris, France
+swimming	women	100 m backstroke	57.13	Regan Smith	United States	18 June 2024	Indianapolis, United States
+swimming	women	200 m backstroke	2:03.14	Kaylee McKeown	Australia	10 March 2023	Sydney, Australia
+swimming	women	50 m breaststroke	29.16	Rūta Meilutytė	Lithuania	30 July 2023	Fukuoka, Japan
+swimming	women	100 m breaststroke	1:04.13	Lilly King	United States	25 July 2017	Budapest, Hungary
+swimming	women	200 m breaststroke	2:17.55	Evgeniia Chikunova	Russia	21 April 2023	Kazan, Russia
+swimming	women	50 m butterfly	24.43	Sarah Sjöström	Sweden	5 July 2014	Borås, Sweden
+swimming	women	100 m butterfly	54.33	Gretchen Walsh	United States	2 May 2026	Fort Lauderdale, United States
+swimming	women	200 m butterfly	2:01.65	Summer McIntosh	Canada	5 July 2026	Montreal, Canada
+swimming	women	200 m individual medley	2:05.70	Summer McIntosh	Canada	9 June 2025	Victoria, Canada
+swimming	women	400 m individual medley	4:23.65	Summer McIntosh	Canada	11 June 2025	Victoria, Canada
+swimming	women	4 × 100 m freestyle relay	3:27.96	Mollie O'Callaghan, Shayna Jack, Meg Harris, Emma McKeon	Australia	23 July 2023	Fukuoka, Japan
+swimming	women	4 × 200 m freestyle relay	7:37.50	Mollie O'Callaghan, Shayna Jack, Brianna Throssell, Ariarne Titmus	Australia	27 July 2023	Fukuoka, Japan
+swimming	women	4 × 100 m medley relay	3:49.34	Regan Smith, Kate Douglass, Gretchen Walsh, Torri Huske	United States	3 August 2025	Singapore, Singapore
