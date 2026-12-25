@@ -6,7 +6,7 @@
 //!    are no scores and there is no order of areas, so a new area cannot take a question by being longer or later.
 //! 4. What is left over is settled by the public list of settled words; the page names the reading that was not taken.
 //! 5. If several are still left, the page shows each with its answer. Nobody chooses in silence.
-use crate::index::Part as In;
+use crate::index::{flag, Part as In};
 use crate::table::{Bad, Does, Fit, Form, Table};
 use quod_area::{fold, unit, Body};
 use quod_expr::Expr;
@@ -476,7 +476,7 @@ impl Reader {
             return Ok((out, to));
         }
         // The letter of a formula need not be named: "period of sin(3 t)"
-        let letter = |k: usize| self.table.kinds[k].name == "Variable" && f.params.iter().any(|p| self.table.kinds[p.kind].name == "Formula");
+        let letter = |k: usize| self.table.name(k) == "Variable" && f.params.iter().any(|p| self.table.name(p.kind) == "Formula");
         if let Some(p) = f.params.iter().enumerate().find(|(k, p)| p.default.is_none() && !letter(p.kind) && !there(*k)) {
             return Err(format!("{} is not mentioned and has no default", p.1.name));
         }
@@ -567,7 +567,7 @@ impl Reader {
             // A value by itself, if there is something to say about it. A kind that reads whole questions gives a call, and
             // the entry of its name has the cards.
             let form = |e: &Expr| e.head_name().and_then(|h| self.table.named(h).next());
-            v.extend((0..self.table.kinds.len()).filter(|k| !self.table.kinds[*k].entry.cards.is_empty()).filter_map(|k| { let e = self.typed(k, t.slice(0, n))?; Some(Reading { form: form(&e), ..Reading::value(k, e, 0) }) }));
+            v.extend(self.table.flagged(flag::CARDS).filter(|k| self.table.has_flag(*k, flag::READS)).filter_map(|k| { let e = self.typed(k, t.slice(0, n))?; Some(Reading { form: form(&e), ..Reading::value(k, e, 0) }) }));
         }
         v.into_iter().map(|mut r| { r.expr = spread(&r.expr); r }).collect()
     }
@@ -709,7 +709,7 @@ impl Reader {
             Part::Lit(alts) => {
                 // "in both 1, 2, 3 and 2, 3, 4": after a list a comma is its own and does not stand for "and", unless the
                 // list has ended with its bracket
-                let list = |h: usize| self.table.kind("List").is_ok_and(|l| self.table.kinds[form.holes()[h].1].is.contains(&l));
+                let list = |h: usize| self.table.kind("List").is_ok_and(|l| self.table.is(form.holes()[h].1, l));
                 let own = || t.tok[i].0 == "," && !t.tok[i - 1].0.ends_with(['}', ']', ')']) && matches!(p.parts[k - 1], Part::Hole(h) if list(h));
                 for a in alts.iter().filter(|a| i + a.len() <= j && (k == 0 || !own()) && a.iter().enumerate().all(|(d, w)| t.ids[i + d] == Some(*w))) {
                     self.fit(t, p, k + 1, i + a.len(), j, depth, args, words | bits(i, i + a.len()), out);
@@ -750,7 +750,7 @@ impl Reader {
     /// The letter that a formula is about: the only one, or x or t of several.
     fn letter(&self, form: &Form, args: &[Option<Reading>]) -> Option<Expr> {
         let mut v: Vec<Expr> = vec![];
-        for r in args.iter().zip(&form.params).filter(|(_, p)| self.table.kinds[p.kind].name == "Formula").filter_map(|(r, _)| r.as_ref()) {
+        for r in args.iter().zip(&form.params).filter(|(_, p)| self.table.name(p.kind) == "Formula").filter_map(|(r, _)| r.as_ref()) {
             v.extend(r.expr.variables().into_iter().filter(|x| !v.contains(x)).collect::<Vec<_>>());
         }
         match &v[..] { [] => Some(Expr::sym("x")), [x] => Some(x.clone()), v => ["x", "t"].iter().find_map(|n| v.iter().find(|x| x.is_sym(n))).cloned() }
@@ -762,7 +762,7 @@ impl Reader {
         }
         let mut v = self.single(t, kind, i, j, depth);
         // Another kind that can stand in for this one
-        for (k, how) in self.table.kinds.iter().enumerate().flat_map(|(k, r)| r.def.becomes.iter().filter(|b| self.table.kind(b.0) == Ok(kind)).map(move |b| (k, b.1))) {
+        for (k, how) in self.table.turns(kind) {
             let Ok(how) = quod_expr::parse(how) else { continue };
             v.extend(self.single(t, k, i, j, depth).into_iter().map(|mut r| { r.expr = crate::table::slot(&how, &r.expr); r.gives = kind; r }));
         }
@@ -806,9 +806,10 @@ impl Reader {
     }
     fn single(&self, t: &Text, kind: usize, i: usize, j: usize, depth: usize) -> Vec<Reading> {
         let kinds = &self.table.kinds;
-        let is = |k: usize| kinds[k].is.contains(&kind) || kinds[k].name == "Quantity" && !kinds[kind].def.unit.is_empty();
+        let all = self.table.stand(kind);
+        let is = |k: usize| all.contains(&k);
         let mut v: Vec<Reading> = self.values(t, i, j).into_iter().filter(|r| is(r.gives) || kinds[kind].name == "Any").collect();
-        for k in (0..kinds.len()).filter(|k| is(*k)) {
+        for k in all.iter().copied() {
             let unit = kinds[kind].def.unit;
             // 25 C is a charge, but not where a temperature is wanted
             if let Some(e) = self.whole(t, k, i, j).or_else(|| self.typed(k, t.slice(i, j))).filter(|e| unit.is_empty() || self.table.fit(e, kind) == Fit::Yes).or_else(|| if unit.is_empty() || k != kind { None } else { unit::read_as(t.slice(i, j), unit) }).filter(|e| self.table.fit(e, kind) == Fit::Yes || kinds[kind].name == "Formula") {
@@ -1107,7 +1108,7 @@ impl Reader {
         let p = places(&r.expr).pop()?;
         let (kind, text) = (p[0].as_i64()? as usize, p[1].as_str()?);
         let low = fold(text);
-        let is = p.get(2).and_then(Expr::as_i64).map(|k| k as usize).or_else(|| { let t = self.table.tables_with(&low); self.table.kinds.iter().enumerate().position(|(n, k)| t.contains(&n) || k.def.is.is_none() && k.def.read.and_then(|f| f(text)).is_some()) });
+        let is = p.get(2).and_then(Expr::as_i64).map(|k| k as usize).or_else(|| { let t = self.table.tables_with(&low); self.table.flagged(flag::HEAD | flag::FACTS).find(|k| t.contains(k) || self.table.has_flag(*k, flag::READS) && self.typed(*k, text).is_some()) });
         Some(format!("This needs {}, and \"{text}\" is {}.", self.table.describe(kind), is.map_or("none that is known here".into(), |k| self.table.describe(k))))
     }
     /// A formula that was understood and needs one value more: "kinetic energy of a car at 100 km/h".

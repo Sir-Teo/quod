@@ -24,7 +24,7 @@ pub fn readings(s: &System) -> BTreeMap<&'static str, String> {
         }
     }
     let mut names: BTreeMap<&str, Vec<String>> = BTreeMap::new();
-    for k in &t.kinds {
+    for k in t.kinds.iter() {
         for (n, rows) in k.facts.iter().flat_map(|f| &f.rows().names) {
             names.entry(n).or_default().extend(rows.iter().filter_map(|r| Some(format!("{} ({})", k.facts.as_ref()?.rows().rows[*r][0], k.name))));
         }

@@ -5,7 +5,7 @@
 //! program, and an entry is taken apart when a question comes to it. Areas that are put together while the program runs, as
 //! tests do, get the same bytes from the same function at that moment: see [`make`].
 use crate::read;
-use crate::table::{Bad, Does, Table};
+use crate::table::{Bad, Does, KindRow, Table};
 use crate::{link, Nowhere};
 use quod_area::{Area, Body, BASICS, FORMS, MEASURES};
 use std::collections::BTreeMap;
@@ -19,6 +19,27 @@ pub(crate) enum Part {
     /// The entries that are kinds or tables, and those that are rules.
     Kinds,
     Rules,
+    /// The names of the kinds in the order of the alphabet, which kind each is, and the place of the name of each.
+    KindNames,
+    KindNamesAt,
+    KindOf,
+    KindAt,
+    /// What a kind has: see [`flag`].
+    Flags,
+    /// Itself and everything it belongs to, and the other way round: what stands in for it.
+    Above,
+    AboveAt,
+    Below,
+    BelowAt,
+    /// Three numbers each: a kind, one that can be turned into it, and which of its ways does that.
+    Turns,
+    /// Tables whose rows are packed.
+    Packed,
+    /// The kinds in the order in which a value is offered to them: those first that have something to show.
+    Order,
+    /// What the values of each kind can look like: see `Table::shape`.
+    Takes,
+    TakesAt,
     /// Entries that take a pasted text.
     Pasted,
     /// Entries that a person has read as they are now.
@@ -61,6 +82,17 @@ pub(crate) enum Part {
     Spoken,
     SpokenAt,
 }
+/// What a start knows of a kind without its entry.
+pub(crate) mod flag {
+    /// Its values are calls of its name.
+    pub const HEAD: usize = 1;
+    pub const FACTS: usize = 2;
+    pub const UNIT: usize = 4;
+    pub const READS: usize = 8;
+    pub const CARDS: usize = 16;
+    /// It says its values in words of its own.
+    pub const SHORT: usize = 32;
+}
 const PARTS: usize = Part::SpokenAt as usize + 1;
 /// How a part is written in the packed index, which is what a browser downloads.
 enum Way {
@@ -72,9 +104,10 @@ enum Way {
 }
 fn way(p: usize) -> Way {
     match p {
-        _ if [Part::Names, Part::Shown, Part::Prelude, Part::Words, Part::Labels, Part::Spoken].iter().any(|t| *t as usize == p) => Way::Text,
+        _ if [Part::KindNames, Part::Names, Part::Shown, Part::Prelude, Part::Words, Part::Labels, Part::Spoken].iter().any(|t| *t as usize == p) => Way::Text,
         _ if p == Part::Always as usize || p == Part::Seen as usize => Way::Plain,
         _ if p == Part::Things as usize => Way::Steps(2),
+        _ if p == Part::Turns as usize => Way::Steps(3),
         _ if p == Part::Phrases as usize => Way::Steps(PHRASE),
         _ if p == Part::Calls as usize => Way::Steps(7),
         _ => Way::Steps(1),
@@ -360,13 +393,16 @@ pub fn make(areas: &[&'static Area], reviewed: &str) -> Result<Vec<u8>, Bad> {
     let list = all(areas);
     let entries: Vec<_> = list.iter().flat_map(|a| a.all().map(move |e| (*a, e))).collect();
     let those = |f: &dyn Fn(&Body) -> bool| entries.iter().enumerate().filter(|x| f(&x.1 .1.body)).map(|x| x.0).collect::<Vec<_>>();
-    m.row(Part::Kinds, those(&|b| matches!(b, Body::Kind(_) | Body::Facts(_) | Body::Packed(_) | Body::Pack(_))));
+    let numbers = those(&|b| matches!(b, Body::Kind(_) | Body::Facts(_) | Body::Packed(_) | Body::Pack(_)));
+    m.row(Part::Kinds, numbers.iter().copied());
+    kinds(&entries, &numbers, &mut m)?;
     m.row(Part::Rules, those(&|b| matches!(b, Body::Rule(..))));
     m.row(Part::Pasted, entries.iter().enumerate().filter(|x| x.1 .1.pasted.is_some()).map(|x| x.0));
     let read: std::collections::HashSet<(&str, &str)> = reviewed.lines().filter_map(|l| { let mut f = l.split('\t'); Some((f.next()?, f.next()?)).filter(|_| f.next().is_some_and(|who| !who.is_empty())) }).collect();
     m.row(Part::Read, entries.iter().enumerate().filter(|(_, (a, e))| read.contains(&(a.name, e.sig))).map(|x| x.0));
     // The kinds are there from here on
-    let t = Table::with(areas, m.so_far())?;
+    let t = Table::with(areas, m.so_far());
+    m.lists(Part::Takes, &t.takes());
     let (mut first, mut names) = (vec![0], BTreeMap::<&str, Vec<usize>>::new());
     for (a, e) in &entries {
         let v = t.forms_of(a, e).map_err(|m| Bad { area: a.name, text: format!("{}: {m}", e.sig) })?;
@@ -377,7 +413,7 @@ pub fn make(areas: &[&'static Area], reviewed: &str) -> Result<Vec<u8>, Bad> {
     m.row(Part::First, first);
     m.texts(Part::Names, names.keys().copied());
     m.lists(Part::Named, names.values());
-    let t = Arc::new(Table::with(areas, m.so_far())?);
+    let t = Arc::new(Table::with(areas, m.so_far()));
     if cfg!(debug_assertions) {
         t.check()?;
     }
@@ -392,13 +428,67 @@ pub fn make(areas: &[&'static Area], reviewed: &str) -> Result<Vec<u8>, Bad> {
     m.texts(Part::Shown, calls.iter().map(|c| c.0.as_str()));
     m.0[Part::Prelude as usize] = prelude.into_bytes();
     words(&t, &mut m);
-    let t = Arc::new(Table::with(areas, m.so_far())?);
+    let t = Arc::new(Table::with(areas, m.so_far()));
     // Would the kernel take them?
     link::registry(&t, Arc::new(Nowhere), None)?;
     if cfg!(debug_assertions) {
         read::Reader::new(t, "")?.check()?;
     }
     Ok(m.bytes())
+}
+/// What a question has to know about all kinds at once, so that it opens only those that it means.
+fn kinds(entries: &[(&'static Area, &'static quod_area::Entry)], numbers: &[usize], m: &mut Making) -> Result<(), Bad> {
+    let of = |k: usize| entries[numbers[k]];
+    let bad = |k: usize, m: String| Bad { area: of(k).0.name, text: format!("{}: {m}", of(k).1.sig) };
+    let mut names = BTreeMap::new();
+    let mut rows = vec![];
+    for k in 0..numbers.len() {
+        let r = KindRow::new(of(k).0, of(k).1).map_err(|m| bad(k, m))?;
+        if !r.def.unit.is_empty() && quod_area::unit::unit(r.def.unit).is_none() {
+            return Err(bad(k, format!("the unit {} is not known", r.def.unit)));
+        }
+        if let Some(j) = names.insert(r.name, k) {
+            return Err(bad(k, format!("this kind is defined by {} already", of(j).0.name)));
+        }
+        rows.push(r);
+    }
+    let kind = |k: usize, n: &str| names.get(n).copied().ok_or_else(|| bad(k, format!("there is no kind {n}")));
+    let (mut above, mut turns) = (vec![], vec![]);
+    for k in 0..rows.len() {
+        let (mut v, mut n) = (vec![k], 0);
+        while n < v.len() {
+            for also in rows[v[n]].def.also {
+                let j = kind(k, also)?;
+                if !v.contains(&j) {
+                    v.push(j);
+                }
+            }
+            n += 1;
+        }
+        for (j, b) in rows[k].def.becomes.iter().enumerate() {
+            turns.extend([kind(k, b.0)?, k, j]);
+        }
+        above.push(v);
+    }
+    let shows = |k: usize| !rows[k].entry.cards.is_empty() || rows[k].facts.is_some();
+    m.row(Part::Flags, rows.iter().map(|r| {
+        let has = |x: bool, f: usize| if x { f } else { 0 };
+        has(r.def.is.is_none() && r.facts.is_none(), flag::HEAD) | has(r.facts.is_some(), flag::FACTS) | has(!r.def.unit.is_empty(), flag::UNIT) | has(r.def.read.is_some(), flag::READS) | has(!r.entry.cards.is_empty(), flag::CARDS) | has(r.def.short.is_some(), flag::SHORT)
+    }));
+    m.lists(Part::Below, &(0..rows.len()).map(|k| (0..rows.len()).filter(|j| above[*j].contains(&k)).collect()).collect::<Vec<_>>());
+    let mut order: Vec<usize> = (0..rows.len()).filter(|k| !matches!(rows[*k].name, "Any" | "Held")).collect();
+    // The best first, so that no more kinds are asked than it takes
+    order.sort_by_key(|k| std::cmp::Reverse((shows(*k), above[*k].len(), *k)));
+    m.row(Part::Order, order);
+    m.lists(Part::Above, &above);
+    m.row(Part::Turns, turns);
+    m.row(Part::Packed, (0..rows.len()).filter(|k| rows[*k].facts.as_ref().is_some_and(crate::table::Facts::is_packed)));
+    m.texts(Part::KindNames, names.keys().copied());
+    m.row(Part::KindOf, names.values().copied());
+    let mut place = vec![0; rows.len()];
+    names.values().enumerate().for_each(|(n, k)| place[*k] = n);
+    m.row(Part::KindAt, place);
+    Ok(())
 }
 /// The words of all phrases and formulas.
 fn words(t: &Table, m: &mut Making) {

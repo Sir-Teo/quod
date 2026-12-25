@@ -64,7 +64,7 @@ impl System {
     }
     /// The areas that a program was built with, and the index that was made of them then. Nothing of them is read here.
     pub fn ready(areas: &[&'static quod_area::Area], index: index::Index, settled: &str, world: Arc<dyn World>) -> Result<System, table::Bad> {
-        let table = Arc::new(table::Table::with(areas, index)?);
+        let table = Arc::new(table::Table::with(areas, index));
         let registry = link::registry(&table, world, None)?;
         Ok(System { reader: read::Reader::new(table, settled)?, registry, left_out: vec![] })
     }

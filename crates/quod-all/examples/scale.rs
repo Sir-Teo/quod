@@ -49,7 +49,7 @@ fn start(areas: &[&'static Area]) {
     for _ in 0..20 {
         let mut t = Instant::now();
         let mut lap = |k: usize| { best[k] = best[k].min(t.elapsed().as_secs_f64() * 1e3); t = Instant::now() };
-        let table = Arc::new(Table::with(areas, index).unwrap());
+        let table = Arc::new(Table::with(areas, index));
         lap(0);
         let registry = quod_host::link::registry(&table, Arc::new(Nowhere), None).unwrap();
         lap(1);

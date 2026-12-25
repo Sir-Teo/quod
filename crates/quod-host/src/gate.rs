@@ -166,7 +166,7 @@ impl Gate<'_> {
         let of_table = row.facts.iter().map(|f| &f.rows().rows).flat_map(|v| v.iter().step_by((v.len() / 3).max(1))).map(|r| (r[0].to_string(), Expr::call("Entity", vec![Expr::str(row.name), Expr::str(r[0])])));
         let mut v: Vec<_> = row.def.samples.iter().filter_map(|s| Some((s.0.to_string(), quod_expr::parse(s.1).ok()?))).chain(of_table).collect();
         for (j, q) in t.kinds.iter().enumerate() {
-            if j != k && q.is.contains(&k) {
+            if j != k && t.is(j, k) {
                 v.extend(q.def.samples.first().and_then(|s| Some((s.0.to_string(), quod_expr::parse(s.1).ok()?))));
             }
         }

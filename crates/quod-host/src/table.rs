@@ -3,7 +3,7 @@
 //! A start reads the kinds and no more. Which functions there are and what they are asked for stands in the [`Index`], and an
 //! entry, with its formulas or rows, is read when a question comes to it, because there will be thousands and a question
 //! needs two or three. Every build with checks and the gate read all of them at once: see [`Table::check`].
-use crate::index::{self, Index, Part};
+use crate::index::{self, flag, Index, Part};
 use crate::solve::{Laws, Letter};
 use quod_area::{fold, unit, Area, Body, Claim, Entry, KindDef, Run, Search, KIND};
 use quod_expr::{Expr, Source};
@@ -30,9 +30,56 @@ pub struct KindRow {
     pub area: &'static str,
     pub entry: &'static Entry,
     pub def: KindDef,
-    /// Itself and everything it belongs to.
-    pub is: Vec<usize>,
     pub facts: Option<Facts>,
+}
+impl KindRow {
+    pub(crate) fn new(a: &'static Area, e: &'static Entry) -> Result<KindRow, String> {
+        let table = KindDef { also: &["Entity"], ..KIND };
+        let (def, facts) = match e.body {
+            Body::Facts(text) => (table, Some(Facts::new(Text::Plain(text))?)),
+            Body::Pack(p) => (table, Some(Facts::new(Text::Packed(quod_data::Packed::later(p)?))?)),
+            Body::Packed(b) => (table, Some(Facts::new(Text::Packed(quod_data::Packed::new(b)?))?)),
+            Body::Kind(d) => (d, None),
+            _ => (KIND, None),
+        };
+        Ok(KindRow { name: e.sig, area: a.name, entry: e, def, facts })
+    }
+}
+/// The kinds of all areas. There will be thousands, and a question means a few: each is read when somebody asks for it by its
+/// number. What has to be known of all of them stands in the [`Index`].
+pub struct Kinds {
+    areas: Vec<&'static Area>,
+    /// The number of the first entry of every area.
+    starts: Vec<usize>,
+    /// Which entry each kind is.
+    entries: index::Row,
+    rows: Vec<OnceLock<KindRow>>,
+}
+impl Kinds {
+    pub fn len(&self) -> usize {
+        self.rows.len()
+    }
+    pub fn is_empty(&self) -> bool {
+        self.rows.is_empty()
+    }
+    /// All of them, for lists and checks.
+    pub fn iter(&self) -> impl Iterator<Item = &KindRow> + Clone {
+        (0..self.len()).map(|k| &self[k])
+    }
+    fn entry(&self, k: usize) -> (&'static Area, &'static Entry) {
+        let a = self.starts.partition_point(|s| *s <= k) - 1;
+        (self.areas[a], self.areas[a].entry(k - self.starts[a]))
+    }
+}
+impl std::ops::Index<usize> for Kinds {
+    type Output = KindRow;
+    fn index(&self, k: usize) -> &KindRow {
+        self.rows[k].get_or_init(|| {
+            let (a, e) = self.entry(self.entries.at(k));
+            // The index was made of this very entry, and found no fault in it
+            KindRow::new(a, e).unwrap_or_else(|m| unreachable!("{}: {m}", e.sig))
+        })
+    }
 }
 /// A table of facts. The columns are known at once, the rows when they are first asked for.
 pub struct Facts {
@@ -106,19 +153,14 @@ pub struct Form {
     /// Who has to read it before it answers; it is off until then.
     pub off: &'static str,
 }
+/// What most answers look like.
+const SHAPES: [&str; 10] = ["a text", "a whole number", "a number", "a truth", "a name", "Quantity", "List", "Plus", "Times", "Power"];
 pub struct Table {
     pub areas: Vec<&'static Area>,
-    pub kinds: Vec<KindRow>,
+    pub kinds: Kinds,
     pub(crate) index: Index,
     /// The forms of every entry that somebody has asked for.
     made: Vec<OnceLock<Vec<Form>>>,
-    /// The number of the first entry of every area.
-    starts: Vec<usize>,
-    /// The kinds whose rows are packed.
-    packed: Vec<usize>,
-    kind_ix: HashMap<&'static str, usize>,
-    /// Heads whose calls are values of some kind.
-    heads: HashSet<&'static str>,
 }
 /// What is wrong, and whose fault it is: that area is left out, and the others work.
 #[derive(Debug)]
@@ -185,61 +227,87 @@ impl Table {
     /// The areas as they are now, whatever they are: the index is made first. The program itself has its index from the time
     /// when it was built.
     pub fn new(areas: &[&'static Area], reviewed: &str) -> Result<Table, Bad> {
-        Table::with(areas, Index::new(Vec::leak(index::make(areas, reviewed)?)).expect("it was just made"))
+        Ok(Table::with(areas, Index::new(Vec::leak(index::make(areas, reviewed)?)).expect("it was just made")))
     }
     /// With an index of these very areas.
-    pub fn with(areas: &[&'static Area], index: Index) -> Result<Table, Bad> {
+    pub fn with(areas: &[&'static Area], index: Index) -> Table {
         let areas = index::all(areas);
         let mut n = 0;
         let starts = areas.iter().map(|a| { n += a.count(); n - a.count() }).collect();
-        let mut t = Table { areas, kinds: vec![], index, made: std::iter::repeat_with(OnceLock::new).take(n).collect(), starts, packed: vec![], kind_ix: HashMap::new(), heads: ["Rule", "List", "Quantity"].into() };
-        for k in index.row(Part::Kinds).iter() {
-            let (a, e) = t.entry(k);
-            let at = |text: String| Bad { area: a.name, text: format!("{}: {text}", e.sig) };
-            let (def, rows) = match e.body {
-                Body::Kind(d) => (d, None),
-                Body::Facts(text) => (KindDef { also: &["Entity"], ..KIND }, Some(Facts::new(Text::Plain(text)).map_err(at)?)),
-                Body::Pack(p) => (KindDef { also: &["Entity"], ..KIND }, Some(quod_data::Packed::later(p).and_then(|p| Facts::new(Text::Packed(p))).map_err(at)?)),
-                Body::Packed(b) => (KindDef { also: &["Entity"], ..KIND }, Some(quod_data::Packed::new(b).and_then(|p| Facts::new(Text::Packed(p))).map_err(at)?)),
-                _ => continue,
-            };
-            if !def.unit.is_empty() && unit::unit(def.unit).is_none() {
-                return Err(at(format!("the unit {} is not known", def.unit)));
-            }
-            if let Some(k) = t.kind_ix.insert(e.sig, t.kinds.len()) {
-                return Err(at(format!("this kind is defined by {} already", t.kinds[k].area)));
-            }
-            if def.is.is_none() && rows.is_none() {
-                t.heads.insert(e.sig);
-            }
-            if rows.as_ref().is_some_and(Facts::is_packed) {
-                t.packed.push(t.kinds.len());
-            }
-            t.kinds.push(KindRow { name: e.sig, area: a.name, entry: e, def, is: vec![], facts: rows });
-        }
-        for k in 0..t.kinds.len() {
-            let at = |m: String| Bad { area: t.kinds[k].area, text: format!("{}: {m}", t.kinds[k].name) };
-            let mut v = vec![k];
-            let mut n = 0;
-            while n < v.len() {
-                for also in t.kinds[v[n]].def.also {
-                    let j = t.kind(also).map_err(at)?;
-                    if !v.contains(&j) {
-                        v.push(j);
-                    }
-                }
-                n += 1;
-            }
-            for b in t.kinds[k].def.becomes {
-                t.kind(b.0).map_err(at)?;
-            }
-            t.kinds[k].is = v;
-        }
-        Ok(t)
+        let entries = index.row(Part::Kinds);
+        let kinds = Kinds { areas: areas.clone(), starts, entries, rows: std::iter::repeat_with(OnceLock::new).take(entries.len()).collect() };
+        Table { areas, kinds, index, made: std::iter::repeat_with(OnceLock::new).take(n).collect() }
     }
     pub(crate) fn entry(&self, k: usize) -> (&'static Area, &'static Entry) {
-        let a = self.starts.partition_point(|s| *s <= k) - 1;
-        (self.areas[a], self.areas[a].entry(k - self.starts[a]))
+        self.kinds.entry(k)
+    }
+    pub(crate) fn has_flag(&self, k: usize, f: usize) -> bool {
+        self.index.row(Part::Flags).at(k) & f != 0
+    }
+    /// The kinds with one of these flags.
+    pub(crate) fn flagged(&self, f: usize) -> impl Iterator<Item = usize> + '_ {
+        self.index.row(Part::Flags).iter().enumerate().filter(move |x| x.1 & f != 0).map(|x| x.0)
+    }
+    /// The name of a kind, which alone does not open it.
+    pub fn name(&self, k: usize) -> &'static str {
+        self.index.texts(Part::KindNames).get(self.index.row(Part::KindAt).at(k))
+    }
+    /// Does the kind `k` belong to `kind`, or is it that?
+    pub fn is(&self, k: usize, kind: usize) -> bool {
+        self.index.list(Part::Above, k).iter().any(|x| x == kind)
+    }
+    /// The kinds whose values may stand where one of `kind` is wanted. Any quantity may, and is looked at then.
+    pub(crate) fn stand(&self, kind: usize) -> Vec<usize> {
+        let mut v: Vec<usize> = self.index.list(Part::Below, kind).iter().collect();
+        if let Some(q) = self.kind("Quantity").ok().filter(|q| self.has_flag(kind, flag::UNIT) && !v.contains(q)) {
+            v.push(q);
+            v.sort();
+        }
+        v
+    }
+    /// The kinds that can be turned into this one, each with the way to do it.
+    pub(crate) fn turns(&self, kind: usize) -> impl Iterator<Item = (usize, &'static str)> + '_ {
+        let r = self.index.row(Part::Turns);
+        (0..r.len() / 3).filter(move |k| r.at(3 * k) == kind).map(move |k| (r.at(3 * k + 1), self.kinds[r.at(3 * k + 1)].def.becomes[r.at(3 * k + 2)].1))
+    }
+    /// What a value looks like, if it is one of those that most answers are: then the index knows which kinds cannot have it.
+    fn shape(e: &Expr) -> Option<usize> {
+        SHAPES.iter().position(|s| *s == match e.head_name() {
+            Some(h) if !e.is_atom() => h,
+            _ if e.as_str().is_some() => "a text",
+            _ if e.as_int().is_some() => "a whole number",
+            _ if e.is_number() => "a number",
+            _ if e.is_sym("True") || e.is_sym("False") => "a truth",
+            _ if e.as_sym().is_some() => "a name",
+            _ => "",
+        })
+    }
+    /// Which of these shapes each kind takes. A kind decides with code of its own, so it is asked about each value in the
+    /// samples and examples of all areas. Builds with checks look at every answer again: see [`Table::kind_of`].
+    pub(crate) fn takes(&self) -> Vec<Vec<usize>> {
+        let samples = self.kinds.iter().flat_map(|k| k.def.samples.iter()).map(|s| s.1);
+        let examples = self.areas.iter().flat_map(|a| a.all()).flat_map(|e| e.examples.iter().map(|x| x.1));
+        let mut texts: Vec<&str> = samples.chain(examples).chain(["2/3", "0.5", "1 + 2 I", "True", "x", "x + 1", "2 x", "x^2", "{}", "{x -> 2}"]).filter(|t| !t.starts_with("refused")).collect();
+        texts.sort();
+        texts.dedup();
+        let mut all: Vec<(usize, Expr)> = texts.into_iter().filter_map(|t| quod_expr::parse(t).ok()).filter_map(|e| Some((Table::shape(&e)?, e))).collect();
+        all.sort_by_key(|x| x.0);
+        (0..self.kinds.len()).map(|k| {
+            if self.has_flag(k, flag::HEAD | flag::FACTS) { vec![] } else { all.chunk_by(|a, b| a.0 == b.0).filter(|g| g.iter().any(|x| self.fit(&x.1, k) == Fit::Yes)).map(|g| g[0].0).collect() }
+        }).collect()
+    }
+    /// Can this kind have this value, as far as the index knows? `shape`: what it looks like.
+    fn may(&self, e: &Expr, shape: Option<usize>, k: usize) -> bool {
+        if matches!(self.name(k), "Layout" | "Picture") {
+            return true;
+        }
+        if self.has_flag(k, flag::HEAD) {
+            return e.head_name() == Some(self.name(k));
+        }
+        if self.has_flag(k, flag::FACTS) {
+            return e.args_of("Entity").and_then(|a| a.first()?.as_str()) == Some(self.name(k));
+        }
+        shape.is_none_or(|s| self.index.list(Part::Takes, k).iter().any(|x| x == s))
     }
     /// How many forms there are.
     pub fn len(&self) -> usize {
@@ -262,7 +330,8 @@ impl Table {
     /// The numbers of the forms of an area.
     pub fn of_area(&self, name: &str) -> std::ops::Range<usize> {
         let first = self.index.row(Part::First);
-        self.areas.iter().position(|a| a.name == name).map_or(0..0, |a| first.at(self.starts[a])..first.at(self.starts[a] + self.areas[a].count()))
+        let starts = &self.kinds.starts;
+        self.areas.iter().position(|a| a.name == name).map_or(0..0, |a| first.at(starts[a])..first.at(starts[a] + self.areas[a].count()))
     }
     /// The numbers of the forms of a name.
     pub fn named(&self, name: &str) -> impl Iterator<Item = usize> + Clone {
@@ -276,7 +345,7 @@ impl Table {
     }
     /// The tables that have a row of this name, written as `fold` writes it. The others are not even read.
     pub fn tables_with(&self, name: &str) -> Vec<usize> {
-        let mut v: Vec<usize> = self.index.tables(name).chain(self.packed.iter().copied()).filter(|k| self.kinds[*k].facts.as_ref().is_some_and(|f| !f.named(name).is_empty())).collect();
+        let mut v: Vec<usize> = self.index.tables(name).chain(self.index.row(Part::Packed).iter()).filter(|k| self.kinds[*k].facts.as_ref().is_some_and(|f| !f.named(name).is_empty())).collect();
         v.sort();
         v
     }
@@ -371,14 +440,14 @@ impl Table {
     }
     /// What the figures of a column are, from what the head of the table says about it.
     fn column(&self, unit: &str) -> Result<usize, String> {
-        self.kind(if self.kind_ix.contains_key(unit) { unit } else if unit.is_empty() { "Number" } else { "Quantity" })
+        self.kind(if self.kind(unit).is_ok() { unit } else if unit.is_empty() { "Number" } else { "Quantity" })
     }
     pub fn kind(&self, n: &str) -> Result<usize, String> {
-        self.kind_ix.get(n).copied().ok_or_else(|| format!("there is no kind {n}"))
+        self.index.texts(Part::KindNames).find(n).map(|k| self.index.row(Part::KindOf).at(k)).ok_or_else(|| format!("there is no kind {n}"))
     }
     /// Is it a table?
     pub fn is_table(&self, k: usize) -> bool {
-        self.kinds[k].facts.is_some()
+        self.has_flag(k, flag::FACTS)
     }
     /// The letters of a formula or a system.
     fn laws(&self, e: &'static Entry, name: Option<&'static str>, letters: Vec<(&'static str, &'static str, usize)>) -> Result<Laws, String> {
@@ -484,20 +553,20 @@ impl Table {
             (_, Some(is)) => is(e) && (d.def.unit.is_empty() || unit::of(e).map(|u| u.dim) == unit::unit(d.def.unit).map(|u| u.dim)) && formed(e),
             _ => e.head_name() == Some(d.name) && formed(e),
         };
-        let value = || e.is_number() || e.as_str().is_some() || e.is_list() || e.is_sym("True") || e.is_sym("False") || e.head_name().is_some_and(|h| self.heads.contains(h));
+        let value = || e.is_number() || e.as_str().is_some() || e.is_list() || e.is_sym("True") || e.is_sym("False") || e.head_name().is_some_and(|h| matches!(h, "Rule" | "List" | "Quantity") || self.kind(h).is_ok_and(|k| self.has_flag(k, flag::HEAD)));
         if yes { Fit::Yes } else if value() { Fit::No } else { Fit::Open }
     }
     /// How a layout is built, if it is one.
     pub fn boxes(&self, e: &Expr) -> Option<quod_area::layout::Boxes> {
-        self.kinds[*self.kind_ix.get(e.head_name()?)?].def.boxes?(e)
+        self.kinds[self.kind(e.head_name()?).ok()?].def.boxes?(e)
     }
     /// Is it a call that the library for pictures draws? A plain Plot is a function of the kernel, and one with options is not.
     pub fn picture(&self, e: &Expr) -> bool {
-        e.head_name().is_some_and(|h| h == "Plot" || self.kind_ix.get(h).is_some_and(|k| self.kinds[*k].def.picture))
+        e.head_name().is_some_and(|h| h == "Plot" || self.kind(h).is_ok_and(|k| self.kinds[k].def.picture))
     }
     /// What is wrong with a call that has the name of a kind and is no value of it.
     pub fn wrong(&self, e: &Expr) -> Option<String> {
-        self.misused(e).or_else(|| self.kinds[*self.kind_ix.get(e.head_name()?)?].def.why?(e))
+        self.misused(e).or_else(|| self.kinds[self.kind(e.head_name()?).ok()?].def.why?(e))
     }
     /// A picture or a layout that somebody calculates with. The kernel refuses sums, products and powers of layouts itself;
     /// rules for every head would cost time at each start.
@@ -516,14 +585,33 @@ impl Table {
     pub fn pure(&self, k: usize) -> bool {
         self.kinds[k].def.unit.is_empty() && self.fit(&unit::quantity(Expr::from(1), "m"), k) != Fit::Yes
     }
-    /// The kind a value belongs to: the first that has something to show.
+    /// The kind a value belongs to: the first that has something to show. Nothing if it is one that has nothing to say about it.
+    ///
+    /// Some kinds look through a table for an answer, so nobody is asked who cannot have it. A text is not offered to kinds that
+    /// have nothing to say, and there are many of them.
     pub fn kind_of(&self, e: &Expr) -> Option<&KindRow> {
-        // The best first, so that no more kinds are asked than it takes: some look through a table for an answer. For a text, those
-        // that have nothing to show are not asked at all, and there are many of them
-        let shows = |k: &KindRow| !k.entry.cards.is_empty() || k.facts.is_some();
-        let mut v: Vec<usize> = (0..self.kinds.len()).filter(|k| !matches!(self.kinds[*k].name, "Any" | "Held") && (e.as_str().is_none() || shows(&self.kinds[*k]) || self.kinds[*k].def.short.is_some())).collect();
-        v.sort_by_key(|k| std::cmp::Reverse((shows(&self.kinds[*k]), self.kinds[*k].is.len(), *k)));
-        v.into_iter().find(|k| self.fit(e, *k) == Fit::Yes).map(|k| &self.kinds[k])
+        const SPEAKS: usize = flag::CARDS | flag::FACTS | flag::SHORT;
+        let shape = Table::shape(e);
+        let fits = |k: &usize| self.fit(e, *k) == Fit::Yes;
+        let mut silent = vec![];
+        for k in self.index.row(Part::Order).iter().filter(|k| self.may(e, shape, *k)) {
+            if !self.has_flag(k, SPEAKS) {
+                silent.push(k);
+            } else if fits(&k) {
+                // One before it that says nothing goes first all the same
+                let found = Some(k).filter(|_| e.as_str().is_some() || !silent.iter().any(fits));
+                debug_assert_eq!(found, self.slowly(e), "{e} is of a kind that the samples do not show");
+                return found.map(|k| &self.kinds[k]);
+            }
+        }
+        debug_assert_eq!(None, self.slowly(e), "{e} is of a kind that the samples do not show");
+        None
+    }
+    /// The same by asking all of them, to see that the index leaves nobody out.
+    fn slowly(&self, e: &Expr) -> Option<usize> {
+        const SPEAKS: usize = flag::CARDS | flag::FACTS | flag::SHORT;
+        let speaks = |k: &usize| self.has_flag(*k, SPEAKS);
+        self.index.row(Part::Order).iter().filter(|k| e.as_str().is_none() || speaks(k)).find(|k| self.fit(e, *k) == Fit::Yes).filter(speaks)
     }
     /// The members of a list. If one of them has no short decimal, 2/3, none is written as one: 0.5, 0.6, 2/3 is hard to compare.
     pub fn members(&self, l: &Expr) -> Vec<String> {
@@ -554,7 +642,7 @@ impl Table {
             return format!("{{{}}}", v.args().iter().map(|x| x.as_str().map_or_else(|| self.say(x), String::from)).collect::<Vec<_>>().join(by.as_str().unwrap_or(", ")));
         }
         // A kind that bears the name of the value says it, where a wider one has no words of its own.
-        let own = || self.kinds.iter().position(|k| e.head_name() == Some(k.name)).filter(|k| self.fit(e, *k) == Fit::Yes).and_then(|k| self.kinds[k].def.short);
+        let own = || self.kind(e.head_name()?).ok().filter(|k| self.fit(e, *k) == Fit::Yes).and_then(|k| self.kinds[k].def.short);
         match self.kind_of(e).and_then(|k| k.def.short).or_else(own) {
             Some(f) => f(e),
             None => match (e.args_of("Quantity"), e.args_of("Entity")) {
