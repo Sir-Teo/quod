@@ -1,13 +1,14 @@
 //! Prime numbers, and what follows from the prime factors of a number.
 use super::integers::sure;
 use super::number::C;
-use crate::prov::Basis::Exact;
-use crate::registry::{attr::LISTABLE, f, Function, Out};
-use crate::{Cx, Kind, Stop};
-use quod_expr::Expr;
+use crate::prov::Basis::{Certified, Exact, Sampled};
+use crate::registry::{attr::LISTABLE, f, Found, Function, Out};
+use crate::{Cx, Grade, Kind, Stop};
+use quod_expr::{sym, Expr, Sym};
 use quod_num::{prime, Int};
 
 pub(super) const FUNCTIONS: &[Function] = &[
+    f("FactorInteger", "the prime factors and their exponents").attrs(LISTABLE).args(1, 1).search(factor, |a, v, claim| *claim == Expr::fn2(sym::EQUAL, Expr::call("FactorInteger", a.to_vec()), v.clone())).examples(&[("FactorInteger[12]", "{{2,2},{3,1}}"), ("FactorInteger[-6/7]", "{{-1,1},{2,1},{3,1},{7,-1}}")]),
     f("Prime", "Prime[n] is the n-th prime number").attrs(LISTABLE).args(1, 1).run(Exact, |cx, a| {
         let Some(n) = whole(cx, "Prime", &a[0])? else { return Ok(Out::Same) };
         let Some(k) = n.to_i64().filter(|k| *k > 0) else { return if n.signum() > 0 { far(cx) } else { cx.refuse(Kind::Undefined, "The prime numbers are counted from 1") } };
@@ -98,14 +99,49 @@ fn whole(cx: &Cx, h: &str, x: &Expr) -> Result<Option<Int>, Stop> {
         n => Ok(n.cloned()),
     }
 }
+/// A fraction has the primes of its denominator with exponents below 0, and 1 is written {{1, 1}}.
+fn factor(cx: &mut Cx, a: &[Expr]) -> Result<Found, Stop> {
+    let Some(r) = a[0].as_rat() else {
+        return if C::of(&a[0]).is_some() { cx.refuse(Kind::Input, format!("FactorInteger needs an integer or a fraction, not {}", a[0].text(60).0)) } else { Ok(Found::Nothing) };
+    };
+    if r.is_zero() {
+        return cx.refuse(Kind::Undefined, "0 has no prime factorization: every prime divides it");
+    }
+    let mut v: Vec<(Int, i64)> = vec![];
+    if r.is_neg() { v.push((-Int::ONE, 1)) }
+    v.extend(parted(cx, &r.num().abs())?.into_iter().map(|(p, k)| (p, k as i64)));
+    v.extend(parted(cx, r.den())?.into_iter().map(|(p, k)| (p, -(k as i64))));
+    v.sort();
+    if v.is_empty() { v.push((Int::ONE, 1)) }
+    let list = Expr::list(v.iter().map(|(p, k)| Expr::list(vec![Expr::int(p.clone()), Expr::from(*k)])).collect());
+    if r.is_int() {
+        let v: Vec<(Int, u32)> = v.iter().map(|(p, k)| (p.clone(), *k as u32)).collect();
+        if let Some(p) = quod_check::factorization(r.num(), &v) {
+            cx.because(Sym::new("FactorInteger"), Grade::Proved, "The factors multiply back to the number, and each was proved prime");
+            return Ok(Found::Proved(list, p));
+        }
+    }
+    let known = v.iter().all(|(p, _)| p.abs().is_one() || prime::certify(p) == Some(true));
+    let (grade, why) = if known { (Grade::Certified, "a primality certificate was found for each") } else { (Grade::Checked, "each passes the Baillie-PSW primality test, which is not a proof") };
+    cx.because(Sym::new("FactorInteger"), grade, format!("The factors multiply back exactly, and {why}"));
+    Ok(Found::Weak(list, if known { Certified } else { Sampled }))
+}
+/// All prime factors of a number above 0, or a refusal that says how far it got.
+fn parted(cx: &Cx, n: &Int) -> Result<Vec<(Int, u32)>, Stop> {
+    let (v, left) = prime::factor_parts(n, 250_000_000);
+    cx.spend(1)?;
+    if left.is_empty() {
+        return Ok(v);
+    }
+    let found = v.iter().map(|(p, k)| if *k == 1 { p.to_string() } else { format!("{p}^{k}") }).collect::<Vec<_>>().join(", ");
+    let short = |n: &Int| { let t = n.to_string(); if t.len() > 24 { format!("{}…{} ({} digits)", &t[..10], &t[t.len() - 10..], t.len()) } else { t } };
+    let rest = left.iter().map(|(m, _)| short(m)).collect::<Vec<_>>().join(" and ");
+    cx.refuse(Kind::Budget, format!("{} could not be completely factored in the time allowed. {}The remaining part {rest} is composite, but no factor of it was found", short(n), if found.is_empty() { String::new() } else { format!("Prime factors found: {found}. ") }))
+}
 /// The prime factors without the sign. 0 has none.
 fn factors(cx: &mut Cx, h: &str, x: &Expr) -> Result<Option<Vec<(Int, u32)>>, Stop> {
     let Some(n) = whole(cx, h, x)?.filter(|n| !n.is_zero()) else { return Ok(None) };
-    let (v, done) = prime::factor_with(&n.abs(), 250_000_000);
-    cx.spend(1)?;
-    if !done {
-        return cx.refuse(Kind::Budget, format!("{h} needs the prime factors of its argument, and they could not all be found in the time allowed"));
-    }
+    let v = parted(cx, &n.abs())?;
     v.iter().for_each(|(p, _)| sure(cx, p));
     Ok(Some(v))
 }

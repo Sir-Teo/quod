@@ -226,3 +226,9 @@ inverse_mod		{2,5}	{PowerMod[2,10,7],PowerMod[3,-1,7]}
 inverse_none		REFUSED	PowerMod[2,-1,6]
 fibonacci_minus		{55,-1,2,0}	Fibonacci[{10,-2,-3,0}]
 divisible		{True,False,True}	{Divisible[12,4],Divisible[12,5],Divisible[1,1/2]}
+refine_odd		True	Refine[OddQ[2n+1],Element[n,Integers]]
+simplify_even		True	Simplify[EvenQ[2n],Element[n,Integers]]
+factors_neg		{{-1,1},{2,3},{3,1}}	FactorInteger[-24]
+factors_frac		{{2,2},{3,-1}}	FactorInteger[4/3]
+factors_big		{{1000003,1},{1000033,2}}	FactorInteger[1000003*1000033^2]
+factors_list		{{{2,1}},{{3,1}}}	FactorInteger[{2,3}]

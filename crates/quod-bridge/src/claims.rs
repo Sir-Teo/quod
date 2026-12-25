@@ -26,7 +26,7 @@ macro_rules! direct {
     ($($f:ident $h:literal;)*) => { $(pub fn $f(a: &[Expr], v: &Expr, claim: &Expr) -> bool { call($h, a, v, claim) })* };
 }
 direct! {
-    det "Det"; inverse "Inverse"; dot "Dot"; eigenvalues "Eigenvalues"; gcd "GCD"; lcm "LCM"; prime_q "PrimeQ"; factor_integer "FactorInteger"; sum "Sum";
+    det "Det"; inverse "Inverse"; dot "Dot"; eigenvalues "Eigenvalues"; gcd "GCD"; lcm "LCM"; prime_q "PrimeQ"; sum "Sum";
 }
 pub fn never(_: &[Expr], _: &Expr, _: &Expr) -> bool {
     false

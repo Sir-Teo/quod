@@ -165,6 +165,7 @@ const PROGRAMS: &[&str] = &[
     "Default[f]=3;f[x_.]:=x;f::a=\"no\";While[True,{f[],Default[f],f::a,MessageName[f,\"b\"],Message[f::a,1]}]",
     "While[True,Catch[Throw[1,a],a];Do[Return[1,Do],{i,3}]]",
     "While[True,PrimeQ[2^607-1]]",
+    "n=10^40;While[True,n=n+1;FactorInteger[n]]",
     "While[True,Clear[\"zz*\"]]",
     "p=True;Do[p=p&&a[i]>i,{i,3000}];While[True,Assuming[p,Sqrt[a[1]^2]]]",
 ];

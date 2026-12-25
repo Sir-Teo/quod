@@ -590,6 +590,14 @@ impl Kernel {
                 return Ok(a);
             }
         }
+        // OddQ[2 n + 1] is False for a name that nothing is known about, so what is assumed has to stand before e is looked at.
+        if let ("Refine" | "Simplify" | "FullSimplify", [x, p]) = (s.name(), e.args()) {
+            let p = p.args_if(sym::RULE).map_or(Some(p), |r| r[0].is_sym("Assumptions").then_some(&r[1]));
+            if let Some(p) = p.filter(|_| x.any(&mut |t| t.head_name().is_some_and(|h| h.ends_with('Q')))) {
+                let whole = if s.name() == "Refine" { x.clone() } else { Expr::fn1(s, x.clone()) };
+                return Ok(Act::Eval(Expr::fn2(sym::ASSUMING, p.clone(), whole)));
+            }
+        }
         self.args(e, 0, self.vals.len())
     }
     /// `v` with conditions `p`, to be evaluated so that they are looked at again. Element by element where possible.

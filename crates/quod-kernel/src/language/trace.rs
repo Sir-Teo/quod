@@ -97,7 +97,10 @@ fn tree(cx: &mut Cx, e: &Expr) -> R<Out> {
     }
     let (mut lines, mut names, mut next) = (vec![], vec![], 0);
     place(e, 0, &mut next, &mut lines, &mut names);
+    let span = |a: Expr, b: Expr| Expr::list(vec![a, b]);
+    // Half a step more on every side, or the names at the edge are cut
+    let range = span(span(Expr::frac(1, 2), Expr::frac(2 * next + 1, 2)), span(Expr::frac(-2 * e.depth() as i64 - 1, 2), Expr::frac(1, 2)));
     let light = Expr::call("GrayLevel", vec![Expr::frac(3, 4)]);
     let rule = |n: &str, v: Expr| Expr::fn2(sym::RULE, Expr::sym(n), v);
-    Ok(Out::Eval(Expr::call("Graphics", vec![Expr::list([vec![Expr::list([vec![light], lines].concat())], names].concat()), rule("AspectRatio", Expr::sym("Automatic")), rule("PlotRangePadding", Expr::frac(1, 2))])))
+    Ok(Out::Eval(Expr::call("Graphics", vec![Expr::list([vec![Expr::list([vec![light], lines].concat())], names].concat()), rule("AspectRatio", Expr::sym("Automatic")), rule("PlotRange", range)])))
 }

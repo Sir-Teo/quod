@@ -2,6 +2,7 @@
 use super::part::{absent, not_found};
 use super::seq::*;
 use super::R;
+use crate::arithmetic::arith;
 use crate::prov::{Basis::*, Prov, Val};
 use crate::registry::{attr::*, f, Function, Out};
 use crate::{Cx, Kind, Stop};
@@ -70,16 +71,27 @@ pub(super) const FUNCTIONS: &[Function] = &[
     }).examples(&[("KeyComplement[{<|a->1,b->2|>,<|b->3|>}]", "<|a->1|>")]),
     f("JoinAcross", "JoinAcross[as, bs, k] joins the rows of two tables that have the same value for k").args(3, 4).parts(join_across)
         .examples(&[("JoinAcross[{<|a->1,b->2|>},{<|a->1,c->3|>},Key[a]]", "{<|a->1,b->2,c->3|>}")]),
-    f("Normal", "Normal[as] is the list of rules").args(1, 1).parts(|cx, a| match a[0].expr().as_assoc() {
+    f("Normal", "Normal[as] is the list of rules, and Normal[s] is a series without its remainder").args(1, 1).parts(|cx, a| match a[0].expr().as_assoc() {
         Some(_) => {
             cx.spend(8 * a[0].len() as u64)?;
             let r = list((0..a[0].len()).map(|k| a[0].item(k)).collect(), a[0].prov().level());
             value(cx, r)
         }
-        // A series ends in O[...], which whoever knows about series takes away.
-        None if cx.is_open(a[0].expr()) || a[0].expr().any(&mut |t| t.head_name() == Some("O")) => Ok(Out::Same),
-        None => value(cx, a[0].clone()),
-    }).examples(&[("Normal[<|a->1|>]", "{a->1}")]),
+        None => {
+            let (e, p) = (a[0].expr().clone(), a[0].prov().whole());
+            let rest = |t: &Expr| t.head_name() == Some("O");
+            match e.args_if(sym::PLUS) {
+                _ if rest(&e) => value(cx, Val::new(0.into(), p)),
+                Some(v) if v.iter().any(rest) => {
+                    let kept: Vec<Expr> = v.iter().filter(|t| !rest(t)).cloned().collect();
+                    let sum = arith::plus(cx, &kept)?;
+                    value(cx, Val::new(sum, p))
+                }
+                _ if cx.is_open(&e) && !e.is_atom() => Ok(Out::Same),
+                _ => value(cx, a[0].clone()),
+            }
+        }
+    }).examples(&[("Normal[1+x+O[x^2]]", "1+x"), ("Normal[<|a->1|>]", "{a->1}")]),
     f("DeleteMissing", "DeleteMissing[l] leaves out what is Missing[...]").args(1, 1).parts(|cx, a| {
         if !listy(cx, a[0].expr(), "DeleteMissing")? {
             return Ok(Out::Same);
