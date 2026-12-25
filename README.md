@@ -61,7 +61,7 @@ sh scripts/build-web.sh
 python3 -m http.server 8731 --directory web
 ```
 
-Then open <http://localhost:8731>. Any static file host works. The engine is WebAssembly in two files of 6.2 and 16.9 MB, 2.5 and 6.4 MB when the server compresses them, and everyday questions wait only for the first; the notebook adds 2 MB when it is opened, and a question about a town, food or a word fetches the table it needs, less than 1 MB or, for the dictionary, 4 MB. After the first visit both work without a connection.
+Then open <http://localhost:8731>. Any static file host works. The engine is WebAssembly in two files of 6.7 and 18.6 MB, 2.7 and 7.0 MB when the server compresses them, and everyday questions wait only for the first; the notebook adds 2 MB when it is opened, and a question about a town, food or a word fetches the table it needs, less than 1 MB or, for the dictionary, 4 MB. After the first visit both work without a connection.
 
 The first page is **Ask**: one box, and a page for every question with the result, how far it was checked, steps, graphs you can drag and zoom, properties and sources. The address holds the question, so a page can be linked and bookmarked. Any result opens in the **Notebook** (`notebook.html`), which keeps text, mathematics, code and graphics in one document.
 
@@ -139,7 +139,7 @@ Quod covers a small part of what Mathematica, Wolfram|Alpha or MATLAB do. [The p
 scripts/test.sh          # cargo test --workspace does the same, one program after another
 ```
 
-The web pages are tested in a real browser. This asks 45 questions on a small light and a large dark screen, saves a notebook without a connection, and fails on errors, sideways scrolling, missing labels, poor contrast or a request to another server. It needs [Playwright](https://playwright.dev) for Node:
+The web pages are tested in a real browser. This asks 52 questions on a small light and a large dark screen, saves a notebook without a connection, and fails on errors, sideways scrolling, missing labels, poor contrast or a request to another server. It needs [Playwright](https://playwright.dev) for Node:
 
 ```bash
 sh scripts/build-web.sh && node scripts/check-web.js
