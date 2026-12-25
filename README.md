@@ -109,13 +109,20 @@ Other modes: `quod --steps "..."`, `quod --json "..."`, `quod --batch` (one ques
 - **The sky:** sunrise and sunset for a town, phases of the moon, eclipses, seasons, how far a planet is
 - **People and countries:** some eighty figures by year with their source, the chance to live to an age, school marks
 - **Files:** a pasted table, CSV or JSON becomes a table with charts; workbooks, archives, pictures and sound in the language, with your leave
-- **Other areas:** graphs, molecules
+- **Atoms and light:** isotopes and what is left of them, dating, particles, relativity, black holes; waves, sound levels, lenses, mirrors, colours
+- **Places:** states and provinces, counties, airports and their codes, high buildings, bridges, ships and aircraft, languages, each with its source and date
+- **Games and puzzles:** sudoku, chess positions, number sequences with one rule that fits, Nim, jugs, magic squares, simple matrix games
+- **Networks and families:** shortest ways, round trips, flows, colourings, trees; what your mother's brother's son is to you
+- **Vectors and fields:** products, angles, gradient, divergence, curl, line and surface integrals, rotations, decompositions of matrices
+- **Statistical tests:** some thirty by name, with what they suppose, the size of the effect, power and sample size
+- **Constructions:** with compass and straightedge, step by step; points of a triangle, and whether a statement of geometry always holds
+- **Other areas:** molecules
 - **Is it always true?** "is it true that (a+b)^2 = a^2 + b^2" gets numbers for which it fails, or a [proof file](proof/README.md) that two small checkers and Lean 4 can read, or "I can't tell". What rests on a law of nature is called *follows*, and the law is named
 - **Your own working:** pasted line by line, it finds the first line that does not follow
 
 ## What doesn't yet
 
-Quod covers a small part of what Mathematica, Wolfram|Alpha or MATLAB do. [The plan](docs/PLAN.md) says what comes in which order, and what stays out. Some names and wordings are already understood and answered with "This cannot be computed yet". Questions about the body (energy use, pulse, due dates, laboratory values) are built and switched off until a doctor or a nurse has read them. Yields of bonds and prices of options wait for somebody from that field, voltage drop, wire gauges and three-phase power for an electrician. Missing so far: partial and many nonlinear differential equations, MATLAB files, and much world knowledge of the Wolfram|Alpha kind. Some of what Ask answers, such as 3D plots, the notebook cannot draw yet. See the [roadmap](docs/ROADMAP.md).
+Quod covers a small part of what Mathematica, Wolfram|Alpha or MATLAB do. [The plan](docs/PLAN.md) says what comes in which order, and what stays out. Some names and wordings are already understood and answered with "This cannot be computed yet". Questions about the body (energy use, pulse, due dates, laboratory values) are built and switched off until a doctor or a nurse has read them. Yields of bonds and prices of options wait for somebody from that field, voltage drop, wire gauges and three-phase power for an electrician, doses of radiation for somebody from radiation protection. Missing so far: partial and many nonlinear differential equations, MATLAB files, and much world knowledge of the Wolfram|Alpha kind. Some of what Ask answers, such as 3D plots, the notebook cannot draw yet. See the [roadmap](docs/ROADMAP.md).
 
 ## Tests
 

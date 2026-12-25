@@ -28,15 +28,15 @@ The order follows one rule: everyday questions first, and in every early wave so
 
 ## What is there today
 
-The areas of waves 1 to 4 are built and joined. Counted with `cargo run -p quod-all -- score`:
+The areas of waves 1 to 5 are built and joined. Counted with `cargo run -p quod-all -- score`:
 
 | Wave | Area | Names | of these planned | Wordings | Examples |
 |---|---|---|---|---|---|
 | 1 | `lists` | 173 | 12 | 255 | 304 |
 | 1 | `strings` | 134 | 18 | 247 | 273 |
 | 1 | `school` | 221 | 40 | 297 | 480 |
-| 1 | `numerals` | 156 | 13 | 285 | 442 |
-| 1 | `figures` | 107 | 2 | 163 | 246 |
+| 1 | `numerals` | 155 | 12 | 284 | 442 |
+| 1 | `figures` | 107 | 2 | 164 | 246 |
 | 1 | `mechanics` | 129 | 1 | 393 | 302 |
 | 1 | `clock` | 89 | 2 | 166 | 253 |
 | 1 | `body` | 77 | 77 | 130 | 142 |
@@ -56,14 +56,22 @@ The areas of waves 1 to 4 are built and joined. Counted with `cargo run -p quod-
 | 3 | `nature` | 60 | 4 | 154 | 173 |
 | 3 | `solutions` | 80 | 7 | 182 | 231 |
 | 3 | `equations` | 26 | 7 | 36 | 70 |
-| 4 | `electricity` | 97 | 11 | 287 | 184 |
-| 4 | `controls` | 42 | 22 | 58 | 68 |
-| 4 | `documents` | 42 | 22 | 18 | 49 |
-| 4 | `maps` | 36 | 1 | 123 | 91 |
-| 4 | `earth` | 40 | 2 | 130 | 94 |
-| 4 | `people` | 78 | 3 | 349 | 120 |
-| 4 | `computing` | 69 | 2 | 180 | 138 |
-| 4 | `practice` | 16 | 4 | 46 | 91 |
+| 4 | `electricity` | 107 | 11 | 320 | 218 |
+| 4 | `controls` | 55 | 22 | 88 | 108 |
+| 4 | `documents` | 60 | 31 | 74 | 61 |
+| 4 | `maps` | 45 | 1 | 158 | 120 |
+| 4 | `earth` | 49 | 2 | 177 | 136 |
+| 4 | `people` | 84 | 4 | 384 | 142 |
+| 4 | `computing` | 70 | 2 | 190 | 157 |
+| 4 | `practice` | 20 | 5 | 58 | 101 |
+| 5 | `nuclei` | 85 | 5 | 213 | 156 |
+| 5 | `waves` | 64 | 3 | 173 | 109 |
+| 5 | `places` | 48 | 2 | 185 | 137 |
+| 5 | `games` | 55 | 3 | 139 | 186 |
+| 5 | `graphs` | 81 | 5 | 122 | 212 |
+| 5 | `vectors` | 81 | 2 | 125 | 200 |
+| 5 | `tests` | 55 | 4 | 146 | 276 |
+| 5 | `constructions` | 37 | 3 | 49 | 125 |
 
 `layout` and `plots` look small because the values they add, such as `Style` and `PieChart`, are counted as kinds of things and not as names.
 
@@ -73,11 +81,13 @@ Of wave 3 these are left: example tables until a person has read their licences 
 
 Of wave 4 these are left: circuits with several loops, transistors, the resistor for a LED of which only the colour is known, lead batteries emptied quickly (`electricity`); keys and certificates, a cron line from words (`computing`); distances and times by road (`maps`); tides and the earthquakes of the last days (`earth`); what a first name means (`people`); clocks, points pulled in a picture, films and forms with two ends or two directions (`controls`); slides, looks of one's own, and every command that reaches into the notebook that is open (`documents`); mixed sheets, sheets by school year, word problems and guided work (`practice`). What a person owns and private lives stay out. Voltage drop, the resistance of a wire, wire gauges and three-phase power are built and switched off until an electrician has read them; for the size of a cable or a fuse Quod only says that an electrician has to answer.
 
+Of wave 5 these are left: activities along a decay chain, cross sections, orbitals of molecules (`nuclei`); several lenses in a row, noise through a wall, the lines of glowing gases (`waves`); postcodes outside the United States and street addresses (`places`); the best move in chess and Rubik's cube (`games`); a small graph inside a large one, colours of edges, chromatic polynomials, the cheapest flow, communities (`graphs`); the Jordan form and vector potentials (`vectors`); two causes at once, Tukey's test, survival times, equivalence (`tests`); loci, circles that touch three circles, folding (`constructions`). The dose at a distance and behind a shield is built and switched off until somebody from radiation protection has read it. Unlike the plan above, `places` has counties and postcodes for the United States only, takes the speakers of languages from Unicode CLDR and not from Glottolog, and has no dams or railways.
+
 Still to come with wave 3: joining the readers of the older crates into the areas that now answer the same questions, and retiring them; and a pass over the questions that Ask reads in an odd way, whose answers now say what was read.
 
-No person has read an entry of these areas yet, so their answers count as "checked" unless the checker proved them or the kernel's own functions gave them. Reading them is the next thing that somebody can do for Quod. Begin with `body` and with the entries of `electricity` that wait for an electrician, then with entries where a mistake costs something: concrete, paint and electricity in `home`, nutrients in `food`, the chance to live to an age in `society`. In `people` the file `inventions.txt` was written by hand and has the thinnest sources, and the word parts and lists of forms in `words` were written by hand too. `quod-all review NAME` lists what waits.
+No person has read an entry of these areas yet, so their answers count as "checked" unless the checker proved them or the kernel's own functions gave them. Reading them is the next thing that somebody can do for Quod. Begin with `body`, with the entries of `electricity` that wait for an electrician and with the dose in `nuclei`, then with the 26 laws in `crates/quod-prove/src/laws.txt`, because proofs rest on their wording, then with entries where a mistake costs something: concrete, paint and electricity in `home`, nutrients in `food`, the chance to live to an age in `society`. In `people` the file `inventions.txt` was written by hand and has the thinnest sources, the numbers of speakers in `places` are totals over countries and rough, and the word parts and lists of forms in `words` were written by hand too. `quod-all review NAME` lists what waits.
 
-Beside them `elements`, `graphs`, `molecules` and `planets` can compute something, with the numbers, units and shared forms that belong to the contract itself. What the areas do not read of money, chance, statistics, countries and much of the calculus is still answered by the older readers of `quod-ask`, which become areas one after the other.
+Beside them `elements`, `molecules` and `planets` can compute something, with the numbers, units and shared forms that belong to the contract itself. What the areas do not read of money, chance, statistics, countries and much of the calculus is still answered by the older readers of `quod-ask`, which become areas one after the other.
 
 ## How much of the others this covers
 
@@ -97,7 +107,7 @@ Counted from three maps: the names of functions weighted by how often public Mat
 | 10 | 97 % | 91 % | 91 % |
 | 11 | 97 % | 91 % | 94 % |
 
-The table is a forecast that counts a subject as soon as its area is there. What people get today is counted by asking: `cargo run -p quod-all -- everyday` puts the 1,285 questions of `tests/ask/everyday.tsv` to the page and compares the answers with truths that were worked out elsewhere. With wave 4 came 14 questions about practising; and for a name typed alone, such as that of Marie Curie, the first card counts as part of the answer, because the answer itself is only the name. The questions are our own words, short notes and whole sentences, each subject with as many as fits how often it is asked. Those whose area is still to come count as well.
+The table is a forecast that counts a subject as soon as its area is there. What people get today is counted by asking: `cargo run -p quod-all -- everyday` puts the 1,305 questions of `tests/ask/everyday.tsv` to the page and compares the answers with truths that were worked out elsewhere. With wave 4 came 14 questions about practising, with wave 5 twenty about graphs, families and constructions; and for a name typed alone, such as that of Marie Curie, the first card counts as part of the answer, because the answer itself is only the name. The questions are our own words, short notes and whole sentences, each subject with as many as fits how often it is asked. Those whose area is still to come count as well.
 
 | | Asked | Right | Refused | Not understood | Wrong |
 |---|---|---|---|---|---|
@@ -106,10 +116,11 @@ The table is a forecast that counts a subject as soon as its area is there. What
 | All, after wave 2 | 1,271 | 911 (72 %) | 67 | 292 | 1 |
 | All, after wave 3 | 1,271 | 1,002 (79 %) | 53 | 216 | 0 |
 | All, after wave 4 | 1,285 | 1,086 (85 %) | 48 | 151 | 0 |
-| of these the 36 areas that are there | 1,118 | 1,021 (91 %) | 37 | 60 | 0 |
-| and those still to come | 167 | 65 (39 %) | 11 | 91 | 0 |
+| All, after wave 5 | 1,305 | 1,175 (90 %) | 39 | 91 | 0 |
+| of these the 43 areas that are there | 1,196 | 1,129 (94 %) | 33 | 34 | 0 |
+| and those still to come | 109 | 46 (42 %) | 6 | 57 | 0 |
 
-`quod-all everyday NAME` shows the questions of one area that have no right answer, and `quod-all everyday each` every question. Whoever builds an area begins there. The rules of the reader and the areas of waves 2 to 4 were written with this list in sight, so it says how much of the everyday is covered, and nothing about questions that nobody thought of.
+`quod-all everyday NAME` shows the questions of one area that have no right answer, and `quod-all everyday each` every question. Whoever builds an area begins there. The rules of the reader and the areas of waves 2 to 5 were written with this list in sight, so it says how much of the everyday is covered, and nothing about questions that nobody thought of.
 
 Of the 466 features 58 are refused on purpose, and 77 wait without a wave.
 
