@@ -92,10 +92,16 @@ pub fn cell_charge(t: &str) -> Option<Expr> {
     part(t, "Ah", &["ah"]).filter(|_| t.to_lowercase().contains('h')).or_else(|| part(t, "Ah", &["amp hours", "amp hour", "amp-hours"]))
 }
 pub fn coulombs(t: &str) -> Option<Expr> {
+    let t = if matches!(t.trim().to_lowercase().as_str(), "one coulomb" | "a coulomb") { "1 C" } else { t };
     part(t, "C", &["c"]).filter(|_| t.to_lowercase().trim().ends_with(['c', 'b', 's']))
 }
 pub fn watts(t: &str) -> Option<Expr> {
     part(t, "W", &["w"]).filter(|_| t.to_lowercase().trim().ends_with(['w', 't', 's']))
+}
+/// `10 kVA`: a watt in another word, for a power of which only a part does work.
+pub fn volt_amperes(t: &str) -> Option<Expr> {
+    let low = t.trim().to_lowercase();
+    part(low.strip_suffix("va").or_else(|| low.strip_suffix("volt-amperes")).map(|n| format!("{n}w"))?.as_str(), "W", &["w"])
 }
 /// Radio begins at 100 kHz here and ends where light begins: a wavelength of 440 Hz is mostly asked of a sound.
 pub fn radio(t: &str) -> Option<Expr> {

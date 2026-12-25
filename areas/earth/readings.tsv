@@ -1,4 +1,6 @@
+how many joules is an earthquake of magnitude 5.5	EarthquakeEnergy[11/2]	What people notice
 energy of a magnitude 6 earthquake	EarthquakeEnergy[6]	What people notice
+richter 6 energy	EarthquakeEnergy[6]	What people notice
 how much stronger is magnitude 7 than magnitude 5	EarthquakeRatio[7, 5]	
 what does a magnitude 5 earthquake feel like	EarthquakeEffect[5]	
 strongest earthquake ever	GroundRanking["earthquake", "strongest", "the world", -9999, 9999, 1]	
@@ -10,9 +12,31 @@ what happened 66 million years ago	EarthAt[66]	All ages
 when did the last ice age end	EarthEventTime["last ice age"]	All ages
 how old is the earth	AgeOfEarth[]	
 hardness of quartz	MineralHardness["Quartz"]	In short ; The scale
+mohs topaz	MineralHardness["Topaz"]	In short ; The scale
+how hard is steel on the mohs scale	MineralHardness["Steel nail"]	The scale
+hardness of emerald	MineralHardness["Emerald"]	In short ; The scale
+what is the hardest mineral	MohsScale[]	
 mohs scale	MohsScale[]	
 does diamond scratch glass	Scratches["Diamond", "Glass"]	
 what is harder, topaz or quartz	HarderThing["Topaz", "Quartz"]	In short
+what kind of rock is marble	RockKind["marble"]	
+is slate a metamorphic rock	RockKind["slate"]	
+is basalt igneous	RockKind["basalt"]	
+50 km/h in beaufort	BeaufortForce[Quantity[50, "km/h"]]	The scale
+how fast is a wind of 10 beaufort in km/h	BeaufortWind[10]	The scale
+13 beaufort in km/h	BeaufortWind[13]	
+cat 5 hurricane wind	HurricaneWind[5]	
+wind speed of a category 3 hurricane	HurricaneWind[3]	
+category 6 hurricane	HurricaneWind[6]	
+is a wind of 130 km/h a hurricane	HurricaneCategory[Quantity[130, "km/h"]]	
+hurricane category for 200 km/h	HurricaneCategory[Quantity[200, "km/h"]]	
+I hear the thunder 6 seconds after the lightning, how far away is it	ThunderDistance[Quantity[6, "seconds"]]	
+the thunder came 10 seconds after the flash, how far is the storm	ThunderDistance[Quantity[10, "seconds"]]	
+thunder 3 seconds	ThunderDistance[Quantity[3, "seconds"]]	
+how many litres are 10 mm of rain on a 50 m2 roof	RainWater[Quantity[10, "mm"], Quantity[50, "m^2"]]	
+25 mm of rain on 1 hectare	RainWater[Quantity[25, "mm"], Quantity[1, "hectare"]]	
+temperature at 5000 m if it is 15 °C at sea level	ColderAbove[Quantity[5000, "m"], Quantity[15, "°C"]]	
+how fast do tectonic plates move	PlateMotion[]	
 average temperature in rome in july	MonthTemperature["rome", 7]	Through the year
 average temperature in rome	TownTemperature["rome"]	Through the year
 average high in chicago in july	DayHigh["chicago", 7]	
@@ -20,6 +44,8 @@ average low in chicago in january	NightLow["chicago", 1]
 rainfall in seattle	TownRain["seattle"]	Through the year
 rain in seattle in november	MonthRain["seattle", 11]	Through the year
 wettest month in seattle	ExtremeMonth["seattle", "wettest"]	Through the year
+what was the co2 level in 2000	CarbonDioxide[2000]	Since 1959
 co2 in 1980	CarbonDioxide[1980]	Since 1959
 composition of air	AirComposition[]	
+how thick is the earth's mantle	EarthLayers[]	
 gravity in mexico city	LocalGravity["mexico city"]	

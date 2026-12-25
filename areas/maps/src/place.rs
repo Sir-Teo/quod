@@ -85,7 +85,7 @@ pub fn read_place(t: &str) -> Option<Expr> {
     let low = low.strip_prefix("the ").unwrap_or(&low);
     if let Some(lat) = match low { "north pole" => Some(90), "south pole" => Some(-90), _ => None } { return Some(Expr::ints(vec![lat, 0])) }
     if low.contains(|c: char| c.is_ascii_digit()) { return read_degrees(low).filter(|_| !low.starts_with(['(', '{'])).map(|v| Expr::list(v.to_vec())) }
-    if let Some(k) = things::find(t) { return Some(Expr::str(things::names()[k].name)) }
+    if let Some(k) = things::find(t) { return Some(Expr::str(things::own_name(k))) }
     let word = |w: &str| w.starts_with(char::is_alphabetic) && w.chars().all(|c| c.is_alphabetic() || matches!(c, '\'' | '-' | '.' | ',' | '\u{2019}')) && !NOT.contains(&format!(" {} ", w.trim_end_matches(',').to_lowercase()));
     if matches!(low, "city" | "town" | "cities" | "towns" | "one" | "two") { return None }
     (low.len() > 1 && !t.ends_with(',') && t.matches(',').count() < 3 && low.split_whitespace().count() < 5 && low.split_whitespace().all(|w| word(w) || matches!(w, "of" | "and" | "the") && low.split_whitespace().count() > 2 && low.split_whitespace().next() != Some(w))).then(|| Expr::str(&t[t.len() - low.len()..]))
@@ -142,6 +142,7 @@ pub fn land(cx: &mut Cx, name: &str) -> R<Option<Land>> {
     let v = cx.value(&Expr::call("CountryPosition", vec![Expr::str(name)]))?;
     let Some([n, c, p, k, a, b, l]) = v.args_of("List") else { return Ok(None) };
     let t = |e: &Expr| e.as_str().unwrap_or("").to_string();
+    if t(c) == "GE" { cx.note("This is the country Georgia. For the state in the United States, name a town in it, such as Atlanta") }
     Ok(Some(Land { name: t(n), code: t(c), part: t(p), capital: t(k), at: num(a).zip(num(b)).map(|(a, b)| [a, b]), beside: l.args().iter().map(t).collect() }))
 }
 pub fn place(cx: &mut Cx, e: &Expr) -> R<Place> {
@@ -161,6 +162,11 @@ pub fn place(cx: &mut Cx, e: &Expr) -> R<Place> {
         let Some(p) = l.at else { return cx.refuse(No::Unsupported, say!("There is no town here that stands for {name}. Name a town in it", name = l.name)) };
         if l.capital != l.name { cx.note(say!("{name} is taken at its capital, {capital}. For another place in it, name a town", name = l.name, capital = l.capital)) }
         return Ok(Place { name: if l.capital == l.name { l.name } else { format!("{}, {}", l.capital, l.name) }, at: p, exact: false, land: Some(l.code), thing: None });
+    }
+    // "Ontario" is a town in California as well, and hardly anybody means that one
+    if let Some((state, capital, within)) = crate::states::find(name) {
+        cx.note(say!("{name} is taken at its capital, {capital}. For another place in it, name a town", name = state, capital));
+        return place(cx, &Expr::str(format!("{capital}, {within}")));
     }
     let v = match cx.attempt(&Expr::call("CityPosition", vec![Expr::str(name)]), 5_000_000)? {
         Ok(v) => v,

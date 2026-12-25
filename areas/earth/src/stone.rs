@@ -29,6 +29,32 @@ pub fn is(e: &Expr) -> bool {
 pub fn is_any(e: &Expr) -> bool {
     e.as_str().is_some_and(|t| find(t).is_some())
 }
+/// The rocks that the pages of the USGS name, and three more, with their kind and how they form.
+const ROCKS: [(&str, &str, &str); 14] = [
+    ("granite diorite gabbro peridotite", "igneous, intrusive", "from molten rock that cools very slowly deep inside the Earth, so its grains are coarse"),
+    ("basalt andesite rhyolite", "igneous, extrusive", "from lava that cools quickly at the surface, so its grains are very fine"), ("obsidian", "igneous, extrusive", "from lava that cools so quickly that it becomes a glass"),
+    ("shale", "sedimentary", "from clay that is buried, pressed and cemented"), ("siltstone", "sedimentary", "from silt that is buried, pressed and cemented"), ("sandstone", "sedimentary", "from sand that is buried, pressed and cemented"),
+    ("conglomerate", "sedimentary", "from pebbles in sand or mud that are buried, pressed and cemented"), ("limestone", "sedimentary", "from the remains of living things, or directly out of water"),
+    ("phyllite schist gneiss", "metamorphic", "from another rock that is changed by heat and pressure without melting; its flat grains lie in one direction"),
+    ("quartzite", "metamorphic", "from another rock, mostly sandstone, that is changed by heat and pressure without melting"), ("marble", "metamorphic", "from another rock, mostly limestone, that is changed by heat and pressure without melting"),
+    // From here on by Wikipedia
+    ("slate", "metamorphic", "from shale that is changed by pressure and mild heat; it splits into thin plates"), ("chalk", "sedimentary", "from the hard parts of tiny living things on the floor of a sea; it is a soft limestone"), ("pumice", "igneous, extrusive", "from lava full of gas that a volcano throws out; it is a foam of glass"),
+];
+fn rock_of(t: &str) -> Option<(&'static str, usize)> {
+    let t = plain(t);
+    ROCKS.iter().enumerate().find_map(|(k, r)| r.0.split(' ').find(|n| *n == t).map(|n| (n, k)))
+}
+pub fn read_rock(t: &str) -> Option<Expr> {
+    rock_of(t).map(|r| Expr::str(r.0))
+}
+pub fn is_rock(e: &Expr) -> bool {
+    e.as_str().and_then(rock_of).is_some()
+}
+pub fn rock(cx: &mut Cx, a: &[Expr]) -> R {
+    let Some((_, k)) = a[0].as_str().and_then(rock_of) else { return cx.refuse(No::Input, say!("There is no rock {e} here", e = a[0])) };
+    if k > 10 { source(cx, "Wikipedia", "the articles Slate, Chalk and Pumice", "CC BY-SA 4.0") } else { source(cx, "U.S. Geological Survey", "What are igneous, sedimentary and metamorphic rocks?", "public domain") }
+    done(Expr::list(vec![rule("kind", Expr::str(ROCKS[k].1)), rule("how it forms", Expr::str(ROCKS[k].2))]))
+}
 fn from(cx: &mut Cx) {
     source(cx, "Wikidata", "properties of minerals, read against textbooks", "CC0 1.0");
     source(cx, "U.S. National Park Service", "Mohs Hardness Scale, with everyday things", "public domain");
@@ -45,6 +71,7 @@ pub fn hardness(cx: &mut Cx, a: &[Expr]) -> R {
     from(cx);
     cx.note("On the scale of Mohs from 1, talc, to 10, diamond: the harder one scratches the softer one. The steps are not equal, diamond is several times harder than corundum");
     if r[0] == "Almandine" { cx.note("Almandine is the most common garnet; other garnets have 6.5 to 7.5") }
+    if r[0] == "Steel nail" { cx.note("This is a nail, as in the tests. Soft steel has less, and hardened steel for tools more") }
     done(range(r[2], r[3]))
 }
 pub fn about(cx: &mut Cx, a: &[Expr]) -> R {

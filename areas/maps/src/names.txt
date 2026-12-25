@@ -8,12 +8,12 @@ rYellow River|huang he|hwang ho
 rOb
 rIrtysh
 rParaná
-rCongo
+RCongo
 rAmur
 rLena
 rMekong
 rMackenzie
-rNiger
+RNiger
 rBrahmaputra
 rMurray
 rDarling
@@ -39,7 +39,7 @@ rAraguaia
 rGanges|ganga
 rAmu Darya
 rJapurá
-rParaguay
+RParaguay
 rKolyma
 rOrinoco
 rSnake River
@@ -51,7 +51,7 @@ rOrange River
 rPechora
 rColumbia
 rOhio
-rSenegal
+RSenegal
 rLimpopo
 rOkavango
 rBlue Nile
@@ -456,13 +456,13 @@ rPotomac
 rTennessee
 rSacramento
 rFraser
-rJordan
+RJordan
 rUcayali
 rXingu
 rPearl River
 rKama
 rAldan
-rUruguay
+RUruguay
 rAngara
 rPeace River
 rGaronne

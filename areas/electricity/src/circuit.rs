@@ -138,6 +138,22 @@ pub fn impedance(cx: &mut Cx, a: &[Expr]) -> R {
     done(list(out))
 }
 
+pub fn power_factor(cx: &mut Cx, a: &[Expr]) -> R {
+    let (p, s) = (above(cx, &a[0], "W")?, above(cx, &a[1], "W")?);
+    if p > s { return cx.refuse(No::Input, "The real power is never more than the apparent power. Look whether the two are exchanged") }
+    let k = &p * &s.recip();
+    let x = k.to_f64().min(1.0);
+    let q = neat(round(&Rat::from_f64(s.to_f64() * (1.0 - x * x).sqrt()).unwrap_or(Rat::zero()), 4), "W");
+    cx.note("Real power divided by apparent power. For sine waves this is the cosine of the angle; the reactive power goes to and fro and does no work");
+    done(list(vec![rule("power factor", Expr::rat(k)), rule("angle between voltage and current", quantity(Expr::rat(Rat::frac((x.acos().to_degrees() * 10.0).round() as i64, 10)), "deg")), rule("reactive power", Expr::str(crate::read::said(&q).replace('W', "var")))]))
+}
+pub fn real_power(cx: &mut Cx, a: &[Expr]) -> R {
+    let s = above(cx, &a[0], "W")?;
+    let Some(k) = a[1].as_rat().filter(|k| *k >= Rat::zero() && *k <= Rat::one()) else { return cx.refuse(No::Input, "A power factor is a number from 0 to 1: the real power is never more than the apparent power") };
+    cx.note("Apparent power times power factor");
+    done(neat(&s * &k, "W"))
+}
+
 // ---------- timers and signals ----------
 
 pub fn timer(cx: &mut Cx, a: &[Expr]) -> R {
@@ -166,6 +182,18 @@ fn trim(x: f64) -> String {
     let t = format!("{x:.2}");
     let t = t.trim_end_matches('0').trim_end_matches('.');
     if t == "-0" { "0".into() } else { t.into() }
+}
+pub fn level(cx: &mut Cx, a: &[Expr]) -> R {
+    decibels(cx, &a[0], 20.0, "20 times the logarithm of the ratio, as for voltages at the same resistance. For a ratio of powers it is half of this")
+}
+pub fn power_level(cx: &mut Cx, a: &[Expr]) -> R {
+    decibels(cx, &a[0], 10.0, "10 times the logarithm of the ratio, as for powers. For a ratio of voltages it is twice this")
+}
+fn decibels(cx: &mut Cx, ratio: &Expr, by: f64, note: &'static str) -> R {
+    let g = quod_area::draw::num(ratio).filter(|g| *g > 0.0);
+    let Some(g) = g else { return cx.refuse(No::Input, "A gain in decibels is a logarithm, so the ratio has to be above 0") };
+    cx.note(note);
+    done(Expr::str(format!("{} dB", trim(by * g.log10()))))
 }
 /// How many decibels two voltages or two powers are apart.
 pub fn gain(cx: &mut Cx, a: &[Expr]) -> R {

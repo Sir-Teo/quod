@@ -1,4 +1,5 @@
 #Wikidata, CC0 1.0, taken 2026-12-25; hardness of the ten minerals of Mohs by his scale; figures that contradict the textbooks were left out
+#Handbook of Mineralogy (handbookofmineralogy.org), read 2026-12-25: hardness of emerald (as beryl), magnetite, galena, chalcopyrite, almandine, labradorite, microcline, biotite, cinnabar, bornite and siderite, and density of halite, bornite, azurite and cassiterite, in place of figures of Wikidata that differed
 #U.S. National Park Service, Mohs Hardness Scale: fingernail, copper penny, glass and steel nail, public domain, taken 2026-12-25
 #name, other names, hardness from, to, density from, to in g/cm^3, formula, crystals
 Talc	soapstone	1	1	2.7	2.8	Mg₃Si₄O₁₀(OH)₂	
@@ -12,16 +13,16 @@ Topaz		8	8	3.49	3.57	Al₂SiO₄F₂	orthorhombic
 Corundum		9	9			Al₂O₃	trigonal
 Diamond	diamonds	10	10	3.51	3.51	C	cubic
 Graphite		1	2	2.09	2.23	C	hexagonal
-Halite	rock salt	2	2.5	2.22	2.22	NaCl	cubic
+Halite	rock salt	2	2.5	2.17	2.17	NaCl	cubic
 Pyrite	fools gold,fool's gold	6	6.5	4.95	5.1	FeS₂	cubic
 Hematite	haematite	5.5	6.5	4.9	5.3	Fe₂O₃	trigonal
-Magnetite		6	6	5.18	5.18	Fe₃O₄	cubic
-Galena		2.5	3	7.4	7.6	PbS	cubic
-Chalcopyrite		3.5	3.5			CuFeS₂	tetragonal
+Magnetite		5.5	6.5	5.18	5.18	Fe₃O₄	cubic
+Galena		2.5	2.75	7.4	7.6	PbS	cubic
+Chalcopyrite		3.5	4			CuFeS₂	tetragonal
 Malachite		3.5	4	3.75	3.95	Cu₂(CO₃)(OH)₂	monoclinic
-Azurite		3.5	4	3.5	4.0	Cu₃(CO₃)₂(OH)₂	monoclinic
+Azurite		3.5	4	3.77	3.78	Cu₃(CO₃)₂(OH)₂	monoclinic
 Aragonite		3.5	4	2.93	2.93	CaCO₃	orthorhombic
-Emerald		7.6	7.6			Be₃Al₂Si₆O₁₈	hexagonal
+Emerald		7.5	8			Be₃Al₂Si₆O₁₈	hexagonal
 Ruby	rubies	9	9	3.99	4.1	Al₂O₃	trigonal
 Sapphire		9	9			Al₂O₃	trigonal
 Amethyst		7	7			SiO₂	trigonal
@@ -29,19 +30,19 @@ Citrine		7	7			SiO₂	trigonal
 Lapis lazuli	lapis	5	6				
 Zircon		7.5	7.5	4.6	4.7	ZrSiO₄	tetragonal
 Spinel		8	8	3.58	3.58	MgAl₂O₄	cubic
-Almandine	garnet	7.5	7.5	4.3	4.3	Fe₃Al₂(SiO₄)₃	cubic
+Almandine	garnet	7	7.5	4.3	4.3	Fe₃Al₂(SiO₄)₃	cubic
 Pyrope		7.5	7.5	3.65	3.84	Mg₃Al₂(SiO₄)₃	cubic
 Tanzanite		6.5	7	3.35	3.35		orthorhombic
-Labradorite		6	6.6	2.69	2.7		triclinic
-Microcline		6	6			KAlSi₃O₈	triclinic
-Biotite	mica	2.5	2.5				monoclinic
-Cassiterite		6	7	6.04	7.12	SnO₂	tetragonal
-Cinnabar		2	2.6	8.0	8.2	HgS	trigonal
-Bornite		3	3	4.9	5.3	Cu₅FeS₄	orthorhombic
+Labradorite		6	6.5	2.69	2.7		triclinic
+Microcline		6	6.5			KAlSi₃O₈	triclinic
+Biotite	mica	2.5	3				monoclinic
+Cassiterite		6	7	6.98	7.01	SnO₂	tetragonal
+Cinnabar		2	2.5	8.0	8.2	HgS	trigonal
+Bornite		3	3.25	5.06	5.08	Cu₅FeS₄	orthorhombic
 Chalcocite		2.5	3	5.5	5.8	Cu₂S	monoclinic
 Ilmenite		5	6	4.72	4.72	FeTiO₃	trigonal
 Chromite		5.5	5.5			FeCr₂O₄	cubic
-Siderite		3.5	4.5	3.96	3.96	FeCO₃	trigonal
+Siderite		3.75	4.25	3.96	3.96	FeCO₃	trigonal
 Fingernail	a fingernail,fingernails	2.5	2.5				
 Copper coin	a copper coin,copper penny,a penny,penny,copper	3.5	3.5				
 Glass	window glass	5.5	5.5				

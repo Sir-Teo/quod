@@ -29,12 +29,19 @@ pub fn distance(cx: &mut Cx, a: &[Expr]) -> R {
     if p.exact && q.exact && w.metres == 0.0 { return done(km(0.0, true)) }
     close(cx, &p, &q, &w)?;
     cx.note(say!("From {a} to {b} as the crow flies, over the ellipsoid WGS84. By road or rail it is farther", a = p.name, b = q.name));
+    if w.metres > 1.995e7 { cx.note("The two lie almost opposite each other, so ways in other directions are nearly as short") }
     let miles = w.metres / 1609.344;
     cx.note(say!("{n} miles, or {m} nautical miles", n = rounded(miles, if miles < 10.0 { 1 } else { 0 }), m = rounded(w.metres / 1852.0, if miles < 10.0 { 1 } else { 0 })));
     if let (Some(x), Some(y)) = (&p.land, &q.land) {
         if crate::lands::meet(x, y) { cx.note("The two countries have a common border, so between them there is no distance at all") }
     }
     done(km(w.metres, p.exact && q.exact))
+}
+pub fn to_equator(cx: &mut Cx, a: &[Expr]) -> R {
+    let p = place(cx, &a[0])?;
+    let w = between(p.at, [0.0, p.at[1]]);
+    cx.note(say!("From {name} straight along its meridian, {miles} miles", name = p.name, miles = rounded(w.metres / 1609.344, 0)));
+    done(km(w.metres, p.exact))
 }
 pub fn direction(cx: &mut Cx, a: &[Expr]) -> R {
     let (p, q, w) = two(cx, a)?;
@@ -209,13 +216,22 @@ pub fn read_latitude(t: &str) -> Option<Expr> {
     let n = exact(t.trim_end_matches("south").trim_end_matches("north").trim_end_matches(['n', 's']).trim())?.as_rat()?;
     Some(Expr::rat(if south { -&n } else { n })).filter(is_latitude)
 }
-pub fn degree(cx: &mut Cx, a: &[Expr]) -> R {
-    let lat = num(&a[0]).unwrap_or(0.0);
+/// Metres of a degree of longitude and of latitude.
+fn degree_at(lat: f64) -> [f64; 2] {
     let b = lat.to_radians();
     let w = 1.0 - E2 * b.sin().powi(2);
-    let k = std::f64::consts::PI / 180.0 / 1000.0;
+    [A * b.cos() / w.sqrt(), A * (1.0 - E2) / w.powf(1.5)].map(f64::to_radians)
+}
+pub fn degree(cx: &mut Cx, a: &[Expr]) -> R {
+    let lat = num(&a[0]).unwrap_or(0.0);
+    let d = degree_at(lat);
     cx.note(say!("At a latitude of {lat}°, on the ellipsoid WGS84. A degree of longitude shrinks to nothing at the poles, and a degree of latitude hardly changes", lat = rounded(lat, 4)));
-    done(Expr::list(vec![rule("one degree of longitude", quantity(rounded(A * b.cos() / w.sqrt() * k, 3), "km")), rule("one degree of latitude", quantity(rounded(A * (1.0 - E2) / w.powf(1.5) * k, 3), "km"))]))
+    done(Expr::list(vec![rule("one degree of longitude", km(d[0], true)), rule("one degree of latitude", km(d[1], true))]))
+}
+pub fn degrees_long(cx: &mut Cx, _: &[Expr]) -> R {
+    cx.note("On the ellipsoid WGS84. A degree of longitude shrinks towards the poles; ask for it at a latitude, as in: length of one degree of longitude at 60 N");
+    let mean = between([0.0, 0.0], [90.0, 0.0]).metres / 90.0;
+    done(Expr::list(vec![rule("one degree of latitude, on average", km(mean, true)), rule("at the equator", km(degree_at(0.0)[1], true)), rule("at the poles", km(degree_at(90.0)[1], true)), rule("one degree of longitude at the equator", km(degree_at(0.0)[0], true))]))
 }
 pub fn is_corners(e: &Expr) -> bool {
     e.is_list() && (3..=10_000).contains(&e.args().len()) && e.args().iter().all(|p| (p.is_list() || p.args_of("GeoPosition").is_some()) && is_place(p))

@@ -52,10 +52,12 @@ pub fn formed(e: &Expr) -> bool {
     e.args().len() == 1 && e.args()[0].as_str().is_some_and(|t| net(t).is_some() || v4(t).is_some() || v6(t).is_some())
 }
 pub fn prefix(t: &str) -> Option<Expr> {
-    prefix_of(t).map(|p| Expr::from(p as i64))
+    // More than 32 is understood, and refused with a sentence
+    let long = || t.trim().strip_prefix('/')?.parse::<i64>().ok().filter(|p| (33..=128).contains(p));
+    prefix_of(t).map(i64::from).or_else(long).map(Expr::from)
 }
 pub fn is_prefix(e: &Expr) -> bool {
-    e.as_i64().is_some_and(|p| (0..=32).contains(&p))
+    e.as_i64().is_some_and(|p| (0..=128).contains(&p))
 }
 fn hosts(p: u32) -> u64 {
     match p { 32 => 1, 31 => 2, _ => (1u64 << (32 - p)) - 2 }
@@ -82,12 +84,16 @@ pub fn subnet(cx: &mut Cx, a: &[Expr]) -> R {
     Ok(Out::Done(list(v)))
 }
 pub fn host_count(cx: &mut Cx, a: &[Expr]) -> R {
-    let p = a[0].as_i64().unwrap_or(32) as u32;
+    let p = short(cx, &a[0])?;
     how_few(cx, p);
     Ok(Out::Done(Expr::from(hosts(p) as i64)))
 }
-pub fn mask_text(_: &mut Cx, a: &[Expr]) -> R {
-    Ok(Out::Done(Expr::str(&dots(mask(a[0].as_i64().unwrap_or(0) as u32)))))
+/// A prefix of version 4.
+fn short(cx: &Cx, e: &Expr) -> R<u32> {
+    match e.as_i64() { Some(p @ 0..=32) => Ok(p as u32), _ => cx.refuse(No::Input, "An address of version 4 has 32 bits, so its networks end at /32. Networks of version 6 go to /128: ask with the address, as in 2001:db8::/48") }
+}
+pub fn mask_text(cx: &mut Cx, a: &[Expr]) -> R {
+    Ok(Out::Done(Expr::str(&dots(mask(short(cx, &a[0])?)))))
 }
 pub fn prefix_for(cx: &mut Cx, a: &[Expr]) -> R {
     let Some(n) = a[0].as_i64().filter(|n| *n >= 1) else { return cx.refuse(No::Input, "Say for how many devices, at least one") };
@@ -101,7 +107,7 @@ pub fn contains(cx: &mut Cx, a: &[Expr]) -> R {
     Ok(Out::Done(Expr::sym(if n & mask(p) == x & mask(p) { "True" } else { "False" })))
 }
 pub fn split(cx: &mut Cx, a: &[Expr]) -> R {
-    let ((n, p), k) = (part(&a[0]), a[1].as_i64().unwrap_or(0) as u32);
+    let ((n, p), k) = (part(&a[0]), short(cx, &a[1])?);
     if k <= p {
         return cx.refuse(No::Input, say!("The parts have to be smaller than the net: a number above {p}", p = p as i64));
     }
@@ -116,6 +122,17 @@ const SPECIAL: &[(&str, &str)] = &[
     ("192.168.0.0/16", "private: used inside homes and companies, not reachable from the internet"), ("127.0.0.0/8", "loopback: this computer itself"), ("169.254.0.0/16", "link-local: the device gave itself this address because nobody else did"), ("100.64.0.0/10", "shared: between an internet provider and its customers"),
     ("192.0.2.0/24", "for examples in texts"), ("198.51.100.0/24", "for examples in texts"), ("203.0.113.0/24", "for examples in texts"), ("198.18.0.0/15", "for measuring devices"), ("192.0.0.0/24", "for protocols"), ("224.0.0.0/4", "multicast: to all who listen"), ("240.0.0.0/4", "reserved"),
 ];
+/// The blocks of the registry of version 6 that people meet, the narrow ones first.
+const SPECIAL6: &[(&str, u32, &str)] = &[
+    ("::1", 128, "loopback: this computer itself"), ("::", 128, "no address: stands for every one of this computer"), ("::ffff:0:0", 96, "an address of version 4, written as one of version 6"), ("64:ff9b::", 96, "for translation between version 4 and version 6"),
+    ("2001:db8::", 32, "for examples in texts"), ("3fff::", 20, "for examples in texts"), ("fc00::", 7, "private (unique local): used inside homes and companies, not reachable from the internet"), ("fe80::", 10, "link-local: reaches only the devices on the same line, and every device gives itself one"),
+    ("ff00::", 8, "multicast: to all who listen"), ("2000::", 3, "public: an address of the internet"),
+];
+pub fn long_sort_of(_: &mut Cx, a: &[Expr]) -> R {
+    let x = a[0].as_str().and_then(v6).map_or(0, u128::from);
+    let hit = SPECIAL6.iter().find(|s| v6(s.0).is_some_and(|n| (x ^ u128::from(n)).leading_zeros() >= s.1));
+    Ok(Out::Done(Expr::str(hit.map_or("reserved: not given to anybody", |s| s.2))))
+}
 pub fn sort_of(_: &mut Cx, a: &[Expr]) -> R {
     let x = a[0].as_str().and_then(v4).unwrap_or(0);
     let hit = SPECIAL.iter().find(|s| net(s.0).is_some_and(|(n, p)| n & mask(p) == x & mask(p)));
@@ -208,8 +225,8 @@ pub fn port_of(cx: &mut Cx, a: &[Expr]) -> R {
     Ok(Out::Done(Expr::from(n)))
 }
 /// The mask with every bit turned round.
-pub fn wildcard(_: &mut Cx, a: &[Expr]) -> R {
-    let p = a[0].as_i64().unwrap_or(32) as u32;
+pub fn wildcard(cx: &mut Cx, a: &[Expr]) -> R {
+    let p = short(cx, &a[0])?;
     Ok(Out::Done(Expr::str(&Ipv4Addr::from(u32::MAX.checked_shr(p).unwrap_or(0)).to_string())))
 }
 pub fn valid(cx: &mut Cx, a: &[Expr]) -> R {

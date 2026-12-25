@@ -62,13 +62,15 @@ pub fn shown(cx: &mut Cx, a: &[Expr]) -> R {
     let unit = ["B", "KiB", "MiB", "GiB", "TiB", "PiB", "EiB"][k as usize];
     let near = Rat::from(((&(&n * &Rat::from(100)) + &Rat::frac(1, 2)).floor()).clone());
     let old = ["B", "KB", "MB", "GB", "TB", "PB", "EB"][k as usize];
-    cx.note(say!("Nothing is missing: the maker counts in thousands, and Windows in steps of 1024 and calls the result {old} although it is {unit}. The system itself takes some room as well", old, unit));
+    cx.note(say!("The maker counts in thousands, and Windows in steps of 1024 and calls the result {old} although it is {unit}: no byte is lost by that. The system itself takes some room as well", old, unit));
     let mut v = vec![rule("bytes", Expr::rat(b)), rule("shown as", Expr::str(&format!("{} {old}", (near.to_f64()) / 100.0))), rule("which is", quantity(Expr::rat(&near * &Rat::frac(1, 100)), unit))];
     if let Some(seen) = a.get(1) {
         // Somebody who writes 931 gb has read it on the screen, in the unit that the system calls so
         let s = number(cx, seen, &old.replace('K', "k"))?.to_f64();
         let full = near.to_f64() / 100.0;
-        v.push(rule(&format!("{s} {old}"), Expr::str(if (s / full - 1.0).abs() < 0.02 { "is what a whole one shows" } else if s < full { "is less: the rest is taken by the system or by another partition" } else { "is more than it can show" })));
+        let whole = (s / full - 1.0).abs() < 0.02;
+        if !whole && s < full { cx.note("Counting does not explain so much. The rest can be another partition, a hidden one of the maker, room that no partition uses, or files, if the number is the free space") }
+        v.push(rule(&format!("{s} {old}"), Expr::str(if whole { "is what a whole one shows" } else if s < full { "is less than a whole one shows" } else if (s * Rat::from(1000).pow(k).to_f64() / x - 1.0).abs() < 0.02 { "is the size in thousands, as the maker, Macs and most Linux systems count" } else { "is more than it has" })));
     }
     Ok(Out::Done(list(v)))
 }

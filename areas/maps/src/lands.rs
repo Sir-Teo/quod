@@ -15,6 +15,18 @@ fn rows() -> impl Iterator<Item = Row> {
 pub fn name(code: &str) -> Option<&'static str> {
     rows().find(|r| r.code == code).map(|r| r.name)
 }
+pub fn is_code(e: &Expr) -> bool {
+    e.as_str().is_some_and(|t| t.len() == 2 && t.bytes().all(|b| b.is_ascii_uppercase()))
+}
+pub fn read_code(t: &str) -> Option<Expr> {
+    let e = Expr::str(t.trim().to_uppercase());
+    // "UK" is not in the standard, and everybody writes it
+    is_code(&e).then(|| if e.as_str() == Some("UK") { Expr::str("GB") } else { e })
+}
+pub fn of_code(cx: &mut Cx, a: &[Expr]) -> R {
+    let code = a[0].as_str().unwrap_or("");
+    match name(code) { Some(n) => { book(cx); done(Expr::str(n)) } None => cx.refuse(No::Input, say!("No country here has the two letters {code}", code)) }
+}
 /// With "the" where it belongs.
 pub fn the(n: &str) -> String {
     let the = ["United", "Netherlands", "Philippines", "Bahamas", "Gambia", "Maldives", "Democratic", "Republic", "Central", "Dominican", "British", "Cayman", "Cook", "Falkland", "Faroe", "Marshall", "Northern", "Solomon", "Turks", "U.S.", "Comoros", "Seychelles"].iter().any(|w| n.starts_with(w));

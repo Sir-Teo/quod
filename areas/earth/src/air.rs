@@ -70,7 +70,7 @@ fn climate(cx: &mut Cx, e: &Expr, what: &str) -> R<(Climate, String)> {
     };
     match c.station {
         Some(n) => { source(cx, "NOAA NCEI", "U.S. Climate Normals 1991-2020", "public domain"); cx.note(say!("Measured at the station {n}, means of 1991 to 2020", n = nice(n))) }
-        None => { source(cx, "CHELSA V2.1", "climatologies 1981-2010 at 1 km, Karger et al. 2017, doi 10.16904/envidat.228", "CC0 1.0"); cx.note("Means of 1981 to 2010, worked out for a square of 1 km from weather models and heights. At stations in the United States it was within 1.6 °C in nine months of ten, and the rain of a year mostly within a quarter") }
+        None => { source(cx, "CHELSA V2.1", "climatologies 1981-2010 at 1 km, Karger et al. 2017, doi 10.16904/envidat.228", "CC0 1.0"); cx.note("Means of 1981 to 2010, worked out for a square of 1 km from weather models and heights. At stations in the United States it was within 1.6 °C in nine months of ten, and the rain of a year mostly within a quarter. The middle of a large city is often 1 to 2 °C warmer than this, and so are recent years; near mountains and coasts the rain can be off by half") }
     }
     if s.exact { cx.note(say!("At the nearest town of the table, {d} km away, {h} m above the sea", d = rounded(d, 0), h = rounded(c.height, 0))) }
     Ok((c, s.name))

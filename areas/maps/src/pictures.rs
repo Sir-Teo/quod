@@ -3,7 +3,7 @@ use crate::geodesic::{along, between, P};
 use crate::map::*;
 use crate::place::*;
 use crate::shapes::{all, country_at};
-use crate::things::{find, thing, Sort};
+use crate::things::{find, find_as, own_name, thing, Sort};
 use quod_area::{say, Cx, No, Say, R};
 use quod_expr::Expr;
 
@@ -74,6 +74,9 @@ fn country(cx: &mut Cx, l: &Land) -> R {
     done(m.done(say!("Map of {name} with its capital {capital}, larger towns and the countries around it", name = l.name, capital = l.capital)))
 }
 /// Where a place lies: the lands around it.
+pub fn river(cx: &mut Cx, a: &[Expr]) -> R {
+    match a[0].as_str().and_then(|t| find_as(&[Sort::River], t)) { Some(k) => spot(cx, &[Expr::str(own_name(k))]), None => cx.refuse(No::Input, say!("There is no river {e} in the table here", e = a[0])) }
+}
 pub fn spot(cx: &mut Cx, a: &[Expr]) -> R {
     if let Some(t) = a[0].as_str().and_then(find).map(thing).filter(|t| t.sort == Sort::River) {
         let s = course(t);
