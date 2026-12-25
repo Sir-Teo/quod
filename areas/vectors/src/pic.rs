@@ -81,7 +81,10 @@ pub fn shadow(cx: &mut Cx, a: &[Expr]) -> R {
     let p = paper(f).line([[-far * v[0], -far * v[1]], [far * v[0], far * v[1]]].map(|p| p.map(|x| x.clamp(-1e6 * f, 1e6 * f))).map(|p| { let m = p[0].abs().max(p[1].abs()) / f; if m > 1.0 { [p[0] / m, p[1] / m] } else { p } }), "dim", 1.0).line([u, w], "dim", 1.5);
     let p = arrow(arrow(arrow(p, [0.0, 0.0], v, f, "series2"), [0.0, 0.0], u, f, "series1"), [0.0, 0.0], w, f, "ink");
     let way = || Way::Plane([[-f, f]; 2]);
-    done(name(name(p, u, f), w, f).handle(u, way(), &["x", "y"], &[("#", tip()), keep(f)]).handle(v, way(), &["x", "y"], &[("#2", tip()), keep(f)]).say(say!("An arrow and its shadow ({x}, {y}) on the line of the other", x = figure(w[0]), y = figure(w[1]))).done())
+    // On the side of the line where the first arrow is not
+    let below = if u[1] >= w[1] { w[1] - 0.12 * f } else { w[1] + 0.07 * f };
+    let p = p.text([w[0], below], format!("({}, {})", figure(w[0]), figure(w[1])), "ink", 0);
+    done(name(p, u, f).handle(u, way(), &["x", "y"], &[("#", tip()), keep(f)]).handle(v, way(), &["x", "y"], &[("#2", tip()), keep(f)]).say(say!("An arrow and its shadow ({x}, {y}) on the line of the other", x = figure(w[0]), y = figure(w[1]))).done())
 }
 /// The square of side 1 and what it becomes; its corners (1, 0) and (0, 1) go to the columns of the matrix.
 pub fn matrix(cx: &mut Cx, a: &[Expr]) -> R {
