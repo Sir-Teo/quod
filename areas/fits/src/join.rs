@@ -28,7 +28,7 @@ pub fn between(cx: &mut Cx, a: &[Expr]) -> R {
     let v = ordered(cx, &a[0])?;
     let Some(x) = num(&a[1]) else { return cx.refuse(No::Input, "Say at which x the value is wanted") };
     let (lo, hi) = (num(&v[0].0).unwrap_or(0.0), num(&v[v.len() - 1].0).unwrap_or(0.0));
-    if x < lo || x > hi { return cx.refuse(No::Undefined, say!("x = {x} lies outside of the points, which reach from {lo} to {hi}. Between them there is a value to read off; beyond them it is a guess, which ModelPredict makes with its range", x = figure(x), lo = figure(lo), hi = figure(hi))) }
+    if x < lo || x > hi { return cx.refuse(No::Undefined, say!("x = {x} lies outside of the points, which reach from {lo} to {hi}. Between them there is a value to read off; beyond them it is a guess, which \"predict y at ...\" makes with its range", x = figure(x), lo = figure(lo), hi = figure(hi))) }
     let k = v.iter().rposition(|p| num(&p.0).is_some_and(|p| p <= x)).unwrap_or(0).min(v.len() - 2);
     let ((x0, y0), (x1, y1)) = (&v[k], &v[k + 1]);
     let w = [("p", x0), ("q", y0), ("r", x1), ("s", y1), ("x", &a[1])];

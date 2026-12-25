@@ -79,7 +79,15 @@ fn powers(cx: &mut Cx, (x, y): &(Vec<Rat>, Vec<Rat>), deg: usize, constant: bool
 /// `{a}`, `{+a}` and `{-a}` in the text of a curve.
 fn filled(text: &str, letters: &[(String, Look)], p: &[f64]) -> String {
     let mut t = text.to_string();
-    for ((n, _), v) in letters.iter().zip(p) {
+    // What the search leaves of a zero
+    let top = letters.iter().zip(p).filter(|l| l.0.1 == Look::Out).map(|l| l.1.abs()).fold(0.0, f64::max);
+    for ((n, look), v) in letters.iter().zip(p) {
+        let v = &if v.abs() < 1e-12 * if *look == Look::Out { top } else { 1.0 } && matches!(look, Look::Out | Look::Phase) { 0.0 } else { *v };
+        // + 0 goes where nothing is multiplied by it
+        if *v == 0.0 {
+            t = t.replace(&format!("{{+{n}}})"), ")");
+            if let Some(r) = t.strip_suffix(&format!("{{+{n}}}")) { t = r.to_string() }
+        }
         let term = |v: f64| format!(" {} {}", if v < 0.0 { "-" } else { "+" }, figure(v.abs()));
         t = t.replace(&format!("{{+{n}}}"), &term(*v)).replace(&format!("{{-{n}}}"), &term(-*v)).replace(&format!("{{{n}}}"), &figure(*v));
         // 1 e^x is e^x
@@ -165,8 +173,10 @@ pub fn fit(cx: &mut Cx, call: Expr, p: &Points, k: &Kind) -> R {
     // ---------- what is said ----------
     let mut names: Vec<Expr> = ["Form", "Variable", "Estimate", "Covariance", "Freedom", "Formula", "Sum", "Criterion"].iter().map(|k| rule(k, s(""))).collect();
     let mut rows = vec![];
+    if k.degree.is_some_and(|d| d.0 > 3) { cx.note("The letters are shown with 4 figures. High powers need more: to put in an x yourself, take all figures from Normal[...] or ask for the value at that x") }
     let says = match k.named {
         Some(c) if k.degree.is_none() => filled(c.text, &k.letters, &b.p),
+        _ if k.degree == Some((1, false)) => powers_text(&[b.p[0], 0.0]),
         _ if k.degree.is_some() => powers_text(&b.p),
         _ => format!("y = {} with {}", k.form, k.letters.iter().zip(&b.p).map(|(l, v)| format!("{} = {}", l.0, figure(*v))).collect::<Vec<_>>().join(", ")),
     };

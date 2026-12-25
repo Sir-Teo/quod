@@ -113,6 +113,10 @@ pub fn said_edges(e: &Expr) -> String {
 pub fn wish(t: &str) -> Option<Expr> {
     let t = fold(t.trim()).replace([',', ':', '='], " ").replace('–', "-").replace("cut-off", "cutoff").replace("cut off", "cutoff").replace("-pole", " pole").replace("-order", " order");
     let t = t.trim_start_matches("design ").trim_start_matches("make ").trim_start_matches("i need ").trim_start_matches("coefficients of ").trim_start_matches("coefficients for ");
+    // "remove 50 Hz hum" is a notch
+    let hum = ["remove ", "get rid of ", "filter out "].iter().find_map(|w| t.strip_prefix(w)).filter(|r| [" hum", " noise", " mains"].iter().any(|w| r.contains(w)));
+    let hum = hum.map(|r| format!("notch filter {}", r.split_whitespace().filter(|w| !["the", "a", "hum", "noise", "mains", "from", "signal"].contains(w)).collect::<Vec<_>>().join(" ")));
+    let t = hum.as_deref().unwrap_or(t);
     // "49-51 Hz" is a band, and "-100 Hz" is no frequency
     if t.char_indices().any(|(k, c)| c == '-' && (k == 0 || t[..k].ends_with(' ')) && t[k + 1..].starts_with(|c: char| c.is_ascii_digit())) { return None }
     let mut t = format!(" {} ", t.replace('-', " ").split_whitespace().collect::<Vec<_>>().join(" "));

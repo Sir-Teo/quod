@@ -52,6 +52,14 @@ fn zip(x: Vec<Expr>, y: Vec<Expr>) -> Option<Expr> {
 fn couples(v: Vec<Vec<Expr>>) -> Option<Expr> {
     (v.len() > 1 && v.iter().all(|p| p.len() == 2)).then(|| Expr::list(v.into_iter().map(Expr::list).collect()))
 }
+/// x1 = 1, y1 = 10, x2 = 3, y2 = 20
+fn numbered(t: &str) -> Option<Expr> {
+    let clean = t.replace(['=', ',', ';'], " ").replace(" and ", " ");
+    let w: Vec<&str> = clean.split_whitespace().collect();
+    if w.len() < 8 || w.len() % 4 != 0 { return None }
+    let of = |axis: &str, k: usize| w.chunks(2).find(|p| p[0].strip_prefix(axis).is_some_and(|n| n == k.to_string())).and_then(|p| cell(p[1]));
+    zip((1..=w.len() / 4).map(|k| of("x", k)).collect::<Option<_>>()?, (1..=w.len() / 4).map(|k| of("y", k)).collect::<Option<_>>()?)
+}
 /// Two lists with their names: `x 1 2 3 y 2 4 6`, `x = {1, 2}, y = {3, 4}`, `y = 3, 4 for x = 1, 2`.
 fn named(t: &str) -> Option<Expr> {
     let word = |c: char| c.is_alphabetic();
@@ -61,7 +69,7 @@ fn named(t: &str) -> Option<Expr> {
         let p = t.get(from + 1..to)?.trim().trim_start_matches(['=', ':', ' ']);
         let p = ["values", "are ", "is "].iter().find_map(|w| p.strip_prefix(w)).unwrap_or(p);
         let p = p.trim().trim_end_matches([',', ';']).trim_end();
-        let p = ["and", "for", "with", "at", "when"].iter().find_map(|w| p.strip_suffix(w)).unwrap_or(p);
+        let p = ["and", "for", "with", "at", "when", "on", "against", "versus"].iter().find_map(|w| p.strip_suffix(w)).unwrap_or(p);
         numbers(p.trim().trim_end_matches([',', ';']))
     };
     let before = t[..x.min(y)].trim();
@@ -72,7 +80,7 @@ fn named(t: &str) -> Option<Expr> {
 pub fn points(t: &str) -> Option<Expr> {
     let t = fold(t.trim()).replace('−', "-").replace("->", ":");
     let t = t.trim().trim_start_matches("the points ").trim_start_matches("points ").trim_start_matches("data ").trim_start_matches([':', ' ']);
-    if let Some(e) = named(t) { return Some(e) }
+    if let Some(e) = numbered(t).or_else(|| named(t)) { return Some(e) }
     let all = bare(t);
     // Two numbers are one point and no two
     if all != t && !all.contains(['(', '[', '{']) { return numbers(all).filter(|v| v.len() > 2).map(Expr::list) }

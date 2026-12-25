@@ -398,7 +398,10 @@ pub fn peaks(cx: &mut Cx, a: &[Expr]) -> R {
     cx.note("Places are counted from 1. The first and the last value have only one neighbour and are never peaks");
     let height = |k: usize| if a[0].is_list() { a[0].at(k) } else { a[0].args()[1].at(k) };
     if v.iter().any(|x| x.fract() != 0.0) && (0..a[0].len()).any(|k| height(k).is_some_and(|x| x.as_real().is_some())) { cx.rests_on(Basis::Machine) }
-    Ok(Out::Done(Expr::list(t.into_iter().filter(|k| least <= 0.0 || rise(*k) >= least).filter_map(|k| Some(Expr::list(vec![Expr::from(k as i64 + 1), height(k)?]))).collect())))
+    let peaks: Vec<Expr> = t.into_iter().filter(|k| least <= 0.0 || rise(*k) >= least).filter_map(|k| Some(Expr::list(vec![Expr::from(k as i64 + 1), height(k)?]))).collect();
+    let n = peaks.len();
+    cx.note(say!("Peaks found: {n}. Each stands with its place and its height", n));
+    Ok(Out::Done(Expr::list(peaks)))
 }
 pub fn peak_plot(cx: &mut Cx, a: &[Expr]) -> R {
     let (v, _) = open(cx, &a[0])?;
