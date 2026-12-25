@@ -1,0 +1,6 @@
+quod proof 1
+# REFUSED in line 4: KIND. Things of two kinds are never compared
+letter x
+a as (= x Pos)
+show a
+end

@@ -1,0 +1,5 @@
+quod proof 2
+# REFUSED in line 1: FIRST. Version 2 is not known to a checker of version 1
+a rf 1
+show a
+end

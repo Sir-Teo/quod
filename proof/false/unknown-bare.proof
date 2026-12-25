@@ -1,0 +1,5 @@
+quod proof 1
+# REFUSED in line 3: UNKNOWN. `all` cannot stand alone
+a rf all
+show a
+end

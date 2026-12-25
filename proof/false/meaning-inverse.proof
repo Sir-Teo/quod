@@ -1,0 +1,5 @@
+quod proof 1
+# REFUSED in line 4: MEANING. The word inv alone is a function without a value at 0
+a rf inv
+show a
+end

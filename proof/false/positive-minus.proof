@@ -1,0 +1,5 @@
+quod proof 1
+# REFUSED in line 3: POSITIVE. -1 is not above 0
+a li -1
+show a
+end

@@ -1,0 +1,7 @@
+IF      x = 1
+IF      x = 2
+THEN    1 = 2
+ANY     x: number
+NOT SHOWN that this can hold together with the rest: x = 1
+NOT SHOWN that this can hold together with the rest: x = 2
+  3 steps; axioms: none

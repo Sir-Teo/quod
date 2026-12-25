@@ -1,0 +1,5 @@
+quod proof 1
+# REFUSED in line 3: LINE. `ri` compares two numbers and not three
+a ri 1 1 2
+show a
+end

@@ -1,0 +1,6 @@
+quod proof 1
+# REFUSED in line 5: MEANING. x^(-1) has no meaning in this version. It is written inv x
+letter x
+a rf (^ x -1)
+show a
+end

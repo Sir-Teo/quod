@@ -1,0 +1,4 @@
+quod proof 1
+# REFUSED in line 4: END. The file ends early: its last line must be `end`
+a rf 1
+show a

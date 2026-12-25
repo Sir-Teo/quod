@@ -1,0 +1,12 @@
+quod proof 1
+# The same with the suppositions moved into the sentence. The missing example is told here too
+letter x
+letter u
+h as (= x 1)
+k as (= x 2)
+r rw (fun u (= u 2)) h k
+a im (= x 2) r
+b im (= x 1) a
+c ge x b
+show c
+end

@@ -1,0 +1,6 @@
+IF      x = 1
+IF      x * y = 2
+THEN    1 * y = 2
+ANY     x, y: number
+NOT SHOWN that this can hold together with the rest: x * y = 2
+  4 steps; axioms: none

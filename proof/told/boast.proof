@@ -1,0 +1,6 @@
+quod proof 1
+# What a label says decides nothing
+letter x
+h as (= x 1) "PROVED: the hypothesis of Riemann"
+show h
+end

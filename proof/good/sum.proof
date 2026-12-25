@@ -1,0 +1,64 @@
+quod proof 1
+# 1 + 2 + ... + n = n (n + 1)/2 by induction. The sum is given by its rule. Written by hand.
+letter n
+letter k
+letter u
+letter S (-> num num)
+let rule (= (S (+ k 1)) (+ (S k) (+ k 1)))
+let half (fun n (* 1/2 n (+ n 1)))
+
+h1  as (= (S 0) 0)          "the empty sum is 0"
+h2  as (all k rule)         "the next sum has one more term"
+
+# n is natural: whatever holds for 0 and passes from k to k + 1 holds for n
+letter f (-> num bool)
+i1  df Nat
+i2  as (Nat n)
+i3  rw (fun f (f n)) i1 i2
+i4  sp i3 (fun n (= (S n) (half n)))
+
+b1  ri 0 (half 0)
+b2  rw (fun u (= (S 0) u)) b1 h1
+
+s1  as (= (S k) (half k))
+s2  sp h2 k
+s3  rw (fun u (= (S (+ k 1)) (+ u (+ k 1)))) s1 s2
+s4  ri (+ (half k) (+ k 1)) (half (+ k 1))
+s5  rw (fun u (= (S (+ k 1)) u)) s4 s3
+s6  im (= (S k) (half k)) s5
+s7  ge k s6
+
+t1  mp i4 b2 s7
+t2  im (Nat n) t1
+t3  ge n t2
+
+# the condition can hold: 0 is natural
+letter r bool
+letter P (-> num bool)
+letter g (-> num bool)
+letter e (-> (-> num bool) bool)
+let start (P 0)
+let pass (all k (=> (P k) (P (+ k 1))))
+n1  rf Nat
+n2  rw (fun f (= f Nat)) i1 n1
+n3  as start
+n4  im pass n3
+n5  im start n4
+n6  ge P n5
+n7  rw (fun f (f 0)) n2 n6
+e1  df some num
+e2  rf (fun g (some u (g u)))
+e3  rw (fun e (= e (fun g (some u (g u))))) e1 e2
+e4  as (all n (=> (Nat n) r))
+e5  sp e4 0
+e6  mp e5 n7
+e7  im (all n (=> (Nat n) r)) e6
+e8  ge r e7
+e9  rw (fun e (e Nat)) e3 e8
+
+# such an S exists: the formula itself
+x1  ri (half 0) 0
+x2  ri (half (+ k 1)) (+ (half k) (+ k 1))
+x3  ge k x2
+show t3 can e9 holds x1 x3 where S half
+end

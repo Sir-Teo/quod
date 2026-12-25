@@ -1,0 +1,14 @@
+quod proof 1
+# REFUSED in line 13: EXAMPLE. A height of 10 metres and 2 seconds
+letter m
+letter s
+letter h
+u as (Pos m)
+w as (Pos s)
+l as (= h (+ (* 10 m) (* 2 s)))
+a im (Pos s) l
+b im (Pos m) a
+c mp b u w
+e rf (+ (* 10 m) (* 2 s))
+show c holds e where h (+ (* 10 m) (* 2 s))
+end

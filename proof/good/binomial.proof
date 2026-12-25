@@ -1,0 +1,9 @@
+quod proof 1
+# (a + b)^2 = a^2 + 2 a b + b^2, by multiplying out. Written by hand.
+letter a
+letter b
+r1  ri (^ (+ a b) 2) (+ (^ a 2) (* 2 a b) (^ b 2))
+r2  ge b r1
+r3  ge a r2
+show r3
+end

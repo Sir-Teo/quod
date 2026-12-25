@@ -1,0 +1,6 @@
+quod proof 1
+# REFUSED in line 5: MEANING. x^(1/2) has no meaning in this version
+letter x
+a rf (^ x 1/2)
+show a
+end

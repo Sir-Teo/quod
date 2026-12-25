@@ -1,0 +1,5 @@
+quod proof 1
+# REFUSED in line 3: KIND. `(= a b c)` has two readings
+a as (= 1 1 1)
+show a
+end

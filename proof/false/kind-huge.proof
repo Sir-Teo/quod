@@ -1,0 +1,6 @@
+quod proof 1
+# REFUSED in line 3: LIMIT. A kind has at most 200 signs, brackets not counted
+letter f (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num (-> num num))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
+a rf 1
+show a
+end

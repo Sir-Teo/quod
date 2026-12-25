@@ -1,0 +1,8 @@
+quod proof 1
+# True of truth values, of which there are two. Read as a sentence about numbers it would be false, so the kind is said
+letter p bool
+a rf p
+b ge p a
+show b
+show a
+end

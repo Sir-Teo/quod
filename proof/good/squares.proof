@@ -1,0 +1,15 @@
+quod proof 1
+# A word of the file: `square`. The reader is told what it means. Written by hand.
+letter x
+letter y
+def square (fun x (^ x 2))
+letter f (-> num num)
+d1  df square
+r1  ri (- (^ x 2) (^ y 2)) (* (+ x y) (- x y))
+r2  rf square
+r3  rw (fun f (= f square)) d1 r2
+r4  rw (fun f (= (- (f x) (f y)) (* (+ x y) (- x y)))) r3 r1
+r5  ge y r4
+r6  ge x r5
+show r6
+end

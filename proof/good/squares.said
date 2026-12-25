@@ -1,0 +1,3 @@
+PROVED  for all x: for all y: square(x) - square(y) = (x + y) * (x - y)
+WHERE   square means x -> x ^ 2
+  7 steps; axioms: none

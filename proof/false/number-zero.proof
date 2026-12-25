@@ -1,0 +1,5 @@
+quod proof 1
+# REFUSED in line 3: NUMBER. 1/0 cannot be written
+a rf 1/0
+show a
+end

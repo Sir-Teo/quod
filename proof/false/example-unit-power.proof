@@ -1,0 +1,44 @@
+quod proof 1
+# REFUSED in line 43: EXAMPLE. A metre to the power of a second is no unit
+letter m
+letter s
+letter h
+letter u
+letter r bool
+letter f (-> bool bool)
+letter b (-> bool (-> bool bool))
+let left (~ (= s 0))
+let right (~ (= m 0))
+u1 as (Pos m)
+u2 as (Pos s)
+u3 as (Nat s)
+l as (= h (^ m s))
+a1 im (Nat s) l
+a2 im (Pos s) a1
+a3 im (Pos m) a2
+c mp a3 u1 u2 u3
+n1 df ~
+n2 rf ~
+n3 rw (fun f (= f ~)) n1 n2
+z1 as (= m 0)
+z2 rw (fun u (Pos u)) z1 u1
+z3 ax pos_zero
+z4 rw (fun f (f (Pos 0))) n1 z3
+z5 mp z4 z2
+z6 im (= m 0) z5
+z7 rw (fun f (f (= m 0))) n3 z6
+o1 df |
+o2 rf |
+o3 rw (fun b (= b |)) o1 o2
+p1 as (=> right r)
+p2 mp p1 z7
+p3 im (=> right r) p2
+p4 im (=> left r) p3
+p5 ge r p4
+p6 rw (fun b (b left right)) o3 p5
+q1 im (Nat s) p6
+q2 im (Pos s) q1
+q3 im (Pos m) q2
+e rf (^ m s)
+show c means q3 holds open e where h (^ m s)
+end

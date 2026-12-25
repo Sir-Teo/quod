@@ -1,0 +1,7 @@
+IF      S(0) = 0      (the file calls it "the empty sum is 0")
+IF      for all n: S(n + 1) = S(n) + (n + 1)      (the file calls it "the next sum has one more term")
+THEN    for all n: if n is natural then S(n) = (1/2) * n * (n + 1)
+ANY     S: function from number to number
+An example in which all of this holds: checked.
+The condition can hold: checked.
+  37 steps; axioms: none

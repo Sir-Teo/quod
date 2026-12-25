@@ -1,0 +1,6 @@
+quod proof 1
+# REFUSED in line 4: DIFFER. x * inv x is not 1 by multiplying out: x could be 0
+letter x
+a ri (* x (inv x)) 1
+show a
+end

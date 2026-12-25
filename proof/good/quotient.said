@@ -1,0 +1,3 @@
+PROVED  for all x: if not x = 1 then (x ^ 2 - 1)/(x - 1) = x + 1
+The condition can hold: checked.
+  41 steps; axioms: inverse, pos_zero

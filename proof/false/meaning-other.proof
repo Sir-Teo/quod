@@ -1,0 +1,7 @@
+quod proof 1
+# REFUSED in line 6: MEANING. Another statement is proved than the one that is asked for
+letter x
+a rf (inv x)
+b ri x x
+show a means b
+end

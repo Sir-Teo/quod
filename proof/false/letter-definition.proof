@@ -1,0 +1,7 @@
+quod proof 1
+# REFUSED in line 4: LETTER. A definition must not depend on a letter outside
+letter x
+def y (+ x 1)
+a rf 1
+show a
+end
