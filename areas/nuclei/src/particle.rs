@@ -133,6 +133,13 @@ pub fn mass(cx: &mut Cx, a: &[Expr]) -> R {
         None => cx.refuse(No::Input, "Neutrinos have a mass, but only limits for it are known: it is below 1 eV"),
     }
 }
+pub fn kilograms(cx: &mut Cx, a: &[Expr]) -> R {
+    let p = get(cx, &a[0])?;
+    match p.measured(8).map(|m| m.0.to_f64() * 1e9 * EV / C / C).filter(|m| *m > 0.0) {
+        Some(m) => done(of(m, 4, "kg")),
+        None => cx.refuse(No::Input, "This is no mass that anybody has measured: light and gluons have none, and for neutrinos only limits are known"),
+    }
+}
 fn scientific(x: f64) -> String {
     let p = x.log10().floor();
     format!("{:.4} × 10^{p}", x / 10f64.powf(p))

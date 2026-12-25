@@ -143,7 +143,7 @@ pub fn read_level(t: &str) -> Option<Expr> {
     number(n.trim()).map(Expr::rat).filter(is_level)
 }
 pub fn is_level(e: &Expr) -> bool {
-    e.as_rat().is_some_and(|r| (-50.0..=250.0).contains(&r.to_f64()))
+    e.as_rat().is_some_and(|r| (-200.0..=250.0).contains(&r.to_f64()))
 }
 pub fn said_level(e: &Expr) -> String {
     format!("{e} dB")
@@ -154,6 +154,16 @@ pub fn read_levels(t: &str) -> Option<Expr> {
     if !l.contains("db") && !l.contains("decibel") { return None }
     let v: Option<Vec<Expr>> = l.replace(" and ", ",").replace(" plus ", ",").split([',', '+']).filter(|p| !p.trim().is_empty()).map(|p| read_level(p).or_else(|| number(p.trim()).map(Expr::rat).filter(is_level))).collect();
     v.map(Expr::list).filter(is_levels)
+}
+/// `80 db plus 80 db` as a whole question. Decibels are no numbers that can be added.
+pub fn read_sum(t: &str) -> Option<Expr> {
+    let l = low(t);
+    if !l.contains(" plus ") && !l.contains('+') { return None }
+    read_levels(t).map(|v| Expr::call("AddLevels", vec![v]))
+}
+/// The call, or what comes out of it.
+pub fn is_sum(e: &Expr) -> bool {
+    e.args_of("AddLevels").is_some_and(|a| a.len() == 1 && is_levels(&a[0])) || e.as_str().and_then(|t| t.strip_suffix(" dB")).is_some_and(|n| number(n).is_some())
 }
 pub fn is_levels(e: &Expr) -> bool {
     e.args_of("List").is_some_and(|l| l.len() > 1 && l.iter().all(is_level))
@@ -266,8 +276,22 @@ pub fn pipe_tones(cx: &mut Cx, a: &[Expr]) -> R {
     let (first, steps) = if open { (c / (2.0 * l), [1, 2, 3, 4]) } else { (c / (4.0 * l), [1, 3, 5, 7]) };
     done(list(steps.iter().map(|k| rule(&if *k == 1 { "lowest tone".to_string() } else { format!("{k} times") }, hertz(first * *k as f64, 4))).collect()))
 }
+/// `256 and 260 hz`: the unit after the second belongs to both.
+pub fn read_tones(t: &str) -> Option<Expr> {
+    let (a, b) = [" and ", ", ", " & "].iter().find_map(|s| t.split_once(s))?;
+    let y = read_tone(b)?;
+    let x = read_tone(a).or_else(|| number(a.trim()).map(|n| quantity(Expr::rat(n), y.args_of("Quantity").and_then(|q| q[1].as_str()).unwrap_or("Hz"))))?;
+    Some(list(vec![x, y])).filter(is_tones)
+}
+pub fn is_tones(e: &Expr) -> bool {
+    e.args_of("List").is_some_and(|l| l.len() == 2 && l.iter().all(is_tone))
+}
+pub fn said_tones(e: &Expr) -> String {
+    e.args_of("List").map_or(String::new(), |l| l.iter().map(|q| q.args_of("Quantity").map_or(String::new(), |q| format!("{} {}", q[0], q[1].as_str().unwrap_or("")))).collect::<Vec<_>>().join(" and "))
+}
 pub fn beats(cx: &mut Cx, a: &[Expr]) -> R {
-    let (x, y) = (above(cx, &a[0])?, above(cx, &a[1])?);
+    let l = a[0].args_of("List").unwrap_or(&[]);
+    let (x, y) = (above(cx, &l[0])?, above(cx, &l[1])?);
     cx.note("The loudness swells and fades this many times a second. Above about 15 Hz it is heard as roughness and no longer as beats");
     done(hertz_low((x - y).abs()))
 }

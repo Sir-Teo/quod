@@ -95,6 +95,7 @@ pub fn light_doppler(cx: &mut Cx, a: &[Expr]) -> R {
     above(cx, &a[0])?;
     let f = ((1.0 + b) / (1.0 - b)).sqrt();
     let wave = is(&a[0], "m");
+    if !wave && si(cx, &a[0])? < 1e5 { return cx.refuse(No::Input, "This frequency is one that can be heard. This is about light and radio waves, and sound follows another law") }
     cx.note("Along the line of sight, with the time dilation of the source");
     done(list(vec![rule("moving away", same_unit(&a[0], if wave { f } else { 1.0 / f })), rule("coming nearer", same_unit(&a[0], if wave { 1.0 / f } else { f }))]))
 }
@@ -135,7 +136,7 @@ pub fn is_body(e: &Expr) -> bool {
     is(e, "kg") || e.args_of("List").is_some_and(|l| l.len() == 2 && l[0].as_rat().is_some_and(|r| r.to_f64() > 0.0) && l[1].as_str().is_some_and(|t| BODIES.iter().any(|b| b.0 == t)))
 }
 pub fn said_body(e: &Expr) -> String {
-    match e.args_of("List") { Some([n, b]) if n.is_int(1) => format!("the {}", b.as_str().unwrap_or("")), Some([n, b]) => format!("{n} times the {}", b.as_str().unwrap_or("")), _ => e.to_string() }
+    match e.args_of("List") { Some([n, b]) if n.is_int(1) => format!("the {}", b.as_str().unwrap_or("")), Some([n, b]) => format!("{n} times the {}", b.as_str().unwrap_or("")), _ => e.args_of("Quantity").map_or(String::new(), |q| format!("{} {}", q[0], q[1].as_str().unwrap_or(""))) }
 }
 /// G times the mass.
 fn pull(cx: &Cx, e: &Expr) -> R<f64> {

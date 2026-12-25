@@ -22,7 +22,7 @@ const Q: &[(&str, &str, &str)] = &[
 const LAWS: &[(&str, &str, &str, &str)] = &[
     ("Newton's second law", "F", "m a", ""), ("Weight", "G", "m g", ""), ("Kinetic energy", "Ek", "m v^2/2", ""), ("Potential energy near the ground", "Ep", "m g h", ""), ("Momentum", "p", "m v", ""), ("Work", "W", "F d", ""),
     ("Power", "P", "W/t", ""), ("Electrical power", "P", "U i", ""), ("Ohm's law", "U", "i R", "ohm's law|ohms law"), ("Power in a resistor", "P", "i^2 R", ""), ("Power in a resistor", "P", "U^2/R", ""), ("Density", "rho", "m/V", ""), ("Pressure", "pr", "F/A", ""), ("Speed", "v", "d/t", ""),
-    ("Steady acceleration", "v", "u + a t", ""), ("Steady acceleration", "d", "u t + a t^2/2", ""), ("Steady acceleration", "v^2", "u^2 + 2 a d", ""), ("Steady acceleration from rest", "d", "a t^2/2", ""), ("Mass and energy", "En", "m c^2", ""), ("Energy of a photon", "En", "hP f", "photon"), ("Energy of a photon", "En", "hP c/l", "photon"),
+    ("Steady acceleration", "v", "u + a t", ""), ("Steady acceleration", "d", "u t + a t^2/2", ""), ("Steady acceleration", "v^2", "u^2 + 2 a d", ""), ("Steady acceleration from rest", "d", "a t^2/2", ""), ("Mass and energy", "En", "m c^2", ""),
     ("Frequency and period", "f", "1/T", ""), ("Waves", "v", "f l", ""), ("Light waves", "c", "f l", "light"), ("Hooke's law", "F", "k x", "hooke's law|spring"), ("Energy of a spring", "Es", "k x^2/2", ""), ("Motion in a circle", "ac", "v^2/r", ""), ("Motion in a circle", "Fc", "m v^2/r", ""),
     ("Period of a pendulum", "T", "2 Pi Sqrt[L/g]", "pendulum"), ("Ideal gas law", "pr V", "n Rg Te", "ideal gas"), ("Charge", "C", "i t", ""), ("Heating", "Qh", "m cs dT", ""), ("Law of gravitation", "Fg", "Gn m1 m2/d^2", ""), ("Body mass index", "B", "m/h^2", "bmi|body mass index"), ("Escape velocity", "ve", "Sqrt[2 Gn m/r]", ""), ("Free fall from rest", "d", "g t^2/2", "fall|falls|falling|drop|dropped"), ("Free fall from rest", "v", "Sqrt[2 g h]", "fall|falls|falling|drop|dropped"),
 ];
@@ -30,7 +30,6 @@ const LAWS: &[(&str, &str, &str, &str)] = &[
 const FIXED: &[(&str, &str, &str)] = &[
     ("g", "9.80665", "Standard gravity, 9.80665 m/s^2, is used"),
     ("c", "299792458", "The speed of light is exactly 299792458 m/s"),
-    ("hP", "6.62607015e-34", "The Planck constant is exactly 6.62607015 × 10^-34 J s"),
     ("Rg", "8.31446261815324", "The gas constant is exactly 8.31446261815324 J/(mol K)"),
     ("Gn", "6.67430e-11", "The gravitational constant is measured: 6.67430(15) × 10^-11 m^3/(kg s^2)"),
 ];

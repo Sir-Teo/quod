@@ -75,5 +75,5 @@ elastic collision of 2 kg at 3 m/s and 1 kg at -1 m/s
 ## Not there yet
 
 - Bridges, beams and machines with many parts.
-- A guide for waves and sound. Circuits and fields are in [Electricity](guide:electricity). Warmth, gases and weather are in [Heat and weather](guide:heat).
+- Sound and light are in [Waves, sound and light](guide:waves), circuits and fields in [Electricity](guide:electricity). Warmth, gases and weather are in [Heat and weather](guide:heat).
 - For anything that could hurt somebody, an engineer has to look at it. These are formulas and no advice.

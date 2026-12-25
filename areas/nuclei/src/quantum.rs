@@ -175,6 +175,9 @@ pub fn read_line(t: &str) -> Option<Expr> {
     let to = if matches!(s, "h" | "hydrogen") { 2 } else { SERIES.iter().position(|x| x.eq_ignore_ascii_case(s))? as i64 + 1 };
     Some(list(vec![Expr::from(to + k + 1), Expr::from(to)]))
 }
+pub fn said_line(e: &Expr) -> String {
+    e.args_of("List").map_or(String::new(), |l| format!("hydrogen line from level {} to {}", l[0], l[1]))
+}
 pub fn is_line(e: &Expr) -> bool {
     e.args_of("List").is_some_and(|l| l.len() == 2 && l.iter().all(|n| n.as_i64().is_some_and(|n| (1..=1000).contains(&n))))
 }
