@@ -1,7 +1,7 @@
 //! Airports with flights by timetable, and their codes.
 use crate::base::*;
 use quod_area::unit::quantity;
-use quod_area::{pack, say, Cx, No, Pack, R};
+use quod_area::{pack, say, Cx, No, Out, Pack, R};
 use quod_expr::Expr;
 
 static AIRPORTS: Pack = pack!("airports.txt");
@@ -18,11 +18,12 @@ pub fn read_alone(t: &str) -> Option<Expr> { read(t).map(|a| Expr::call("Airport
 pub fn read(t: &str) -> Option<Expr> {
     let t = t.trim();
     let t = t.strip_prefix("the ").unwrap_or(t);
-    if known(t) { return Some(Expr::str(format!("{t} airport"))) }
+    // "KSEA": pilots put a K before the code of an airport in the United States
+    if known(t) || t.len() == 4 && t.strip_prefix('K').is_some_and(known) { return Some(Expr::str(format!("{t} airport"))) }
     let low = t.to_lowercase();
     let bare = ["international airport", "intl airport", "airport"].iter().find_map(|w| low.strip_suffix(w)).map(|r| t[..r.len()].trim())
         .or_else(|| ["airport of ", "airport in ", "airport "].iter().find(|w| low.starts_with(*w)).map(|w| t[w.len()..].trim()));
-    let bare = match bare { Some(b) => b, None if NICK.iter().any(|n| n.0 == low) => t, None => return None };
+    let bare = match bare { Some(b) => b, None if nick(&plain(t)).is_some() => t, None => return None };
     let first = bare.split(' ').next().unwrap_or("").to_lowercase();
     if bare.is_empty() || bare.split(' ').count() > 6 || ["what", "which", "the", "an", "a", "nearest", "busiest", "largest", "code", "codes", "biggest", "closest", "how", "is", "iata", "where", "from", "distance", "international", "main"].contains(&first.as_str()) { return None }
     Some(Expr::str(format!("{bare} airport")))
@@ -39,6 +40,10 @@ pub fn is(e: &Expr) -> bool {
     e.as_str().and_then(|t| t.strip_suffix(" airport")).is_some_and(|t| !t.trim().is_empty())
 }
 /// Names that people use and the table does not have.
+fn nick(t: &str) -> Option<&'static str> {
+    // Also behind the town: "tokyo haneda", "london heathrow"
+    NICK.iter().find(|n| plain(n.0) == t || t.strip_suffix(&plain(n.0)).is_some_and(|r| r.ends_with(' ') && r.split(' ').count() < 5 && !n.0.contains("jfk"))).map(|n| n.1)
+}
 const NICK: &[(&str, &str)] = &[("heathrow", "LHR"), ("gatwick", "LGW"), ("stansted", "STN"), ("luton", "LTN"), ("o'hare", "ORD"), ("ohare", "ORD"), ("midway", "MDW"), ("laguardia", "LGA"), ("schiphol", "AMS"), ("charles de gaulle", "CDG"), ("roissy", "CDG"), ("orly", "ORY"), ("changi", "SIN"), ("narita", "NRT"), ("haneda", "HND"), ("kansai", "KIX"), ("fiumicino", "FCO"), ("malpensa", "MXP"), ("linate", "LIN"), ("barajas", "MAD"), ("el prat", "BCN"), ("incheon", "ICN"), ("logan", "BOS"), ("dulles", "IAD"), ("sea-tac", "SEA"), ("john f kennedy", "JFK"), ("jfk", "JFK"), ("lax", "LAX"), ("kloten", "ZRH"), ("arlanda", "ARN"), ("gardermoen", "OSL"), ("ben gurion", "TLV"), ("love field", "DAL")];
 /// Airports far from the town that people fly to with them, and without its name.
 const SERVES: &[(&str, &str)] = &[("EWR", "new york"), ("BGY", "milan"), ("BVA", "paris"), ("BWI", "washington"), ("FLL", "miami")];
@@ -52,8 +57,7 @@ fn fits(cx: &mut Cx, t: &str) -> Vec<Row> {
     let t = t.trim();
     let t = t.strip_suffix(" airport").unwrap_or(t);
     let p = plain(t);
-    let nick = NICK.iter().find(|n| plain(n.0) == p).map(|n| n.1);
-    if let Some(r) = all.clone().find(|r| Some(r[0]) == nick || r[0].eq_ignore_ascii_case(t) || r[1].eq_ignore_ascii_case(t)) { return vec![r] }
+    if let Some(r) = all.clone().find(|r| Some(r[0]) == nick(&p) || r[0].eq_ignore_ascii_case(t) || r[1].eq_ignore_ascii_case(t)) { return vec![r] }
     // The name of the airport carries the town if that is all that was said: "london"
     let mut v: Vec<Row> = all.clone().filter(|r| town_is(r, &p) || SERVES.contains(&(r[0], p.as_str()))).collect();
     let lands: Vec<&str> = v.iter().map(|r| r[4]).collect();
@@ -94,6 +98,17 @@ pub fn facts(cx: &mut Cx, a: &[Expr]) -> R {
     v.push(rule("position", Expr::call("GeoPosition", vec![spot(&r)])));
     done(Expr::list(v))
 }
+pub fn height(cx: &mut Cx, a: &[Expr]) -> R {
+    let r = one(cx, &a[0])?;
+    let Ok(f) = r[7].parse::<f64>() else { return cx.refuse(No::Unsupported, say!("The table here has no height for {name}", name = r[2])) };
+    cx.note(say!("{name}, {n} feet above the sea", name = r[2], n = number(r[7])));
+    done(quantity(Expr::from((f * 0.3048).round() as i64), "m"))
+}
+pub fn country_of(cx: &mut Cx, a: &[Expr]) -> R {
+    let r = one(cx, &a[0])?;
+    cx.note(say!("{name} in {place}", name = r[2], place = place(&r)));
+    text(land(r[4]).map_or(r[4], |l| l.0))
+}
 pub fn codes(cx: &mut Cx, a: &[Expr]) -> R {
     let v = fits(cx, arg(&a[0]));
     let Some(r) = v.first() else { return cx.refuse(No::Input, say!("There is no airport {name} with flights by timetable in the table here. Perhaps a larger town near it has one", name = arg(&a[0]).trim_end_matches(" airport"))) };
@@ -126,12 +141,21 @@ pub fn distance(cx: &mut Cx, a: &[Expr]) -> R {
     cx.note(say!("That is {n} nautical miles. A plane flies about 850 km in an hour and needs half an hour more to climb and land: about {h} hours", n = Expr::from((km / 1.852).round() as i64), h = Expr::frac(((km / 850.0 + 0.5) * 10.0).round() as i64, 10)));
     done(quantity(Expr::from(km.round() as i64), "km"))
 }
+/// The time is worked out where flights between towns are.
+pub fn time(cx: &mut Cx, a: &[Expr]) -> R {
+    let (p, q) = (one(cx, &a[0])?, one(cx, &a[1])?);
+    if p[0] == q[0] { return cx.refuse(No::Input, "These are the same airport") }
+    cx.note(say!("From {a} to {b}", a = p[2], b = q[2]));
+    Ok(Out::Done(cx.value(&Expr::call("FlightTime", vec![spot(&p), spot(&q)]))?))
+}
 /// A town or a country, for the lists of airports.
 pub fn read_place(t: &str) -> Option<Expr> {
     let p = plain(t);
     let bad = ["what", "which", "where", "my", "me", "all", "code", "codes", "airport", "airports", "world", "a", "an", "it", "there", "near", "iata", "from"];
     (p.len() > 1 && !known(t.trim()) && p.split(' ').count() < 6 && !p.split(' ').any(|w| bad.contains(&w)) && p.chars().all(|c| c.is_alphabetic() || c == ' ')).then(|| Expr::str(t.trim()))
 }
+/// A town where only a flight can be meant; three capitals are the code of an airport.
+pub fn read_town(t: &str) -> Option<Expr> { read_place(t).filter(|_| !code(t.trim())) }
 pub fn is_place(e: &Expr) -> bool {
     e.as_str().is_some_and(|t| t.chars().any(char::is_alphabetic))
 }

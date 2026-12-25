@@ -3,8 +3,8 @@ use crate::text;
 use quod_area::{say, Cx, No, Out, R};
 use quod_expr::Expr;
 
-pub struct Task {
-    pub name: &'static str,
+struct Task {
+    name: &'static str,
     /// Other ways to say it, without the words around them.
     also: &'static [&'static str],
     given: &'static str,
@@ -83,12 +83,12 @@ const ALL: &[Task] = &[
         ("Join P with the middle O of the circle and find the midpoint M of OP", "s = segment O P, M = midpoint O P"),
         ("Draw the circle around M through O. It cuts the first circle in S and T", "m = circle M O, S = meet k m, T = meet k m second"),
         ("The lines PS and PT touch the circle, because the angles at S and T stand in a semicircle and so are right angles", "u = line P S, v = line P T")] },
-    Task { name: "three equal parts of a segment", also: &["trisect a segment", "trisect a line segment", "trisect a line", "divide a segment into three equal parts", "divide a line into three equal parts", "divide a line segment into three equal parts", "divide a segment into equal parts", "divide a line segment into equal parts", "divide a line into equal parts"], given: "A=(-3,-1), B=(3,-1), C=(-2,1), s = segment A B", steps: &[
+    Task { name: "three equal parts of a segment", also: &["trisect a segment", "trisect a line segment", "trisect a line", "divide a segment into equal parts", "divide a line segment into equal parts", "divide a line into equal parts"], given: "A=(-3,-1), B=(3,-1), C=(-2,1), s = segment A B", steps: &[
         ("Draw any other line through A, with a point C on it", "l = line A C"),
         ("Carry the length AC on along this line twice, to D and E", "c = circle C A, D = mirror A C, d = circle D C, E = mirror C D"),
         ("Join E with B", "e = line E B"),
         ("Draw the parallels to EB through C and D. They cut AB into three equal parts. For more parts carry the length on more often", "p = parallel to e through C, q = parallel to e through D, X = meet p s, Y = meet q s")] },
-    Task { name: "centre of a circle", also: &["center of a circle", "middle of a circle", "midpoint of a circle"], given: "s9=(0,0), A=(3,1), k = circle s9 A, B = point on k at 100, C = point on k at 220", steps: &[
+    Task { name: "centre of a circle", also: &["center of a circle", "middle of a circle", "midpoint of a circle", "find the centre of a circle", "find the center of a circle", "find the middle of a circle"], given: "s9=(0,0), A=(3,1), k = circle s9 A, B = point on k at 100, C = point on k at 220", steps: &[
         ("Take three points A, B and C on the circle and draw the chords AB and BC", "s = segment A B, r = segment B C"),
         ("Draw the perpendicular bisector of each chord", "a = perpendicular bisector A B, b = perpendicular bisector B C"),
         ("They cross in the middle of the circle", "O = meet a b")] },
@@ -96,7 +96,7 @@ const ALL: &[Task] = &[
         ("Draw the perpendicular to AB through B, and on it the point C, half as far from B as A is", "h = perpendicular to AB through B, M = midpoint A B, C = turn M B -90"),
         ("Join A with C, and draw a circle around C through B. It cuts AC in D", "r = segment A C, c = circle C B, D = meet r c"),
         ("Draw a circle around A through D. It cuts AB in G, and AG is to GB as AB is to AG", "a = circle A D, G = meet s a second")] },
-    Task { name: "triangle from three sides", also: &["triangle with three given sides", "triangle given three sides", "triangle with sides 3, 4 and 5", "triangle when three sides are known", "triangle with given sides"], given: "A=(-2.5,-1), B=(2.5,-1), s = segment A B", steps: &[
+    Task { name: "triangle from three sides", also: &["triangle with three given sides", "triangle given three sides", "triangle when three sides are known", "triangle with given sides"], given: "A=(-2.5,-1), B=(2.5,-1), s = segment A B", steps: &[
         ("Draw the longest side, here AB with 5", "l = line A B"),
         ("Open the compass as wide as the second side, here 4, and draw a circle around A", "a = circle A radius 4"),
         ("Open it as wide as the third side, here 3, and draw a circle around B", "b = circle B radius 3"),
@@ -144,6 +144,10 @@ fn task(cx: &Cx, a: &[Expr]) -> R<&'static Task> {
     }
     match a[0].as_str().and_then(find) { Some(t) => Ok(t), None => cx.refuse(No::Unsupported, say!("There are steps here for {all}", all = ALL.iter().map(|x| x.name).collect::<Vec<_>>().join(", "))) }
 }
+/// What to do, for a task of this name.
+pub fn sentences(t: &str) -> impl Iterator<Item = &'static str> {
+    find(t).into_iter().flat_map(|t| t.steps).map(|s| s.0)
+}
 pub fn steps(cx: &mut Cx, a: &[Expr]) -> R {
     let t = task(cx, a)?;
     let rows = t.steps.iter().enumerate().map(|(k, s)| Expr::list(vec![Expr::str((k + 1).to_string()), Expr::str(s.0)])).collect();
@@ -182,6 +186,13 @@ fn reachable(mut n: u64) -> bool {
     for p in [3, 5, 17, 257, 65537] { if n % p == 0 { n /= p } }
     n == 1
 }
+/// The part of a full turn in lowest terms: the angle can be made when the polygon with that many sides can.
+fn turned(degrees: &quod_num::Rat) -> Option<u64> {
+    (degrees / &quod_num::Rat::from(360)).den().to_i64().map(|n| n as u64)
+}
+pub fn can(degrees: &quod_num::Rat) -> bool {
+    turned(degrees).is_some_and(reachable)
+}
 /// `17-gon`, `heptagon`, `polygon with 17 sides`
 pub fn sides(t: &str) -> Option<Expr> {
     let t = t.trim().to_lowercase();
@@ -196,12 +207,19 @@ pub fn is_sides(e: &Expr) -> bool {
 pub fn said_sides(e: &Expr) -> String {
     format!("{e}-gon")
 }
-/// `20`, `20 degrees`, `22.5°`
+/// `20`, `20 degrees`, `22.5°`, `(20°)`
 pub fn degrees(t: &str) -> Option<Expr> {
     let t = t.trim();
+    let t = t.strip_prefix('(').and_then(|t| t.strip_suffix(')')).unwrap_or(t).trim();
     let n = ["degrees", "degree", "deg", "°"].iter().find_map(|w| t.strip_suffix(w)).unwrap_or(t).trim_end_matches([' ', '-']);
     let n = quod_area::unit::exact(n)?;
     Some(Expr::call("Quantity", vec![n, Expr::str("deg")]))
+}
+/// `cos(20°)`, `sin 18 degrees`: the angle in it
+pub fn ratio_angle(t: &str) -> Option<Expr> {
+    let t = t.trim();
+    let t = ["cosine of ", "sine of ", "cos", "sin"].iter().find_map(|w| t.strip_prefix(w))?;
+    degrees(t).filter(|_| t.contains(['°', 'd']))
 }
 pub fn is_degrees(e: &Expr) -> bool {
     matches!(e.args_of("Quantity"), Some([n, u]) if n.as_rat().is_some() && u.as_str() == Some("deg"))
@@ -215,13 +233,15 @@ pub fn polygon(cx: &mut Cx, a: &[Expr]) -> R {
     cx.note(if r { "It can, as Gauss found: the number of sides is a power of 2 times different primes out of 3, 5, 17, 257 and 65537" } else { "It cannot, as Gauss stated and Wantzel proved: the number of sides would have to be a power of 2 times different primes out of 3, 5, 17, 257 and 65537" });
     Ok(Out::Done(Expr::bool(r)))
 }
+pub fn ratio(cx: &mut Cx, a: &[Expr]) -> R {
+    cx.note("The cosine and the sine of an angle can be drawn exactly when the angle can: the one gives the other in a circle with the radius 1");
+    angle(cx, a)
+}
 pub fn angle(cx: &mut Cx, a: &[Expr]) -> R {
     let d = a[0].args_of("Quantity").map_or(&a[0], |q| &q[0]);
     let Some(d) = d.as_rat().filter(|d| !d.is_zero() && !d.is_neg() && *d <= quod_num::Rat::from(360)) else { return cx.refuse(No::Input, "Give the angle in degrees, above 0 and up to 360") };
-    // The part of a full turn in lowest terms: the angle can be made when the polygon with that many sides can
-    let part = &d / &quod_num::Rat::from(360);
-    let Some(n) = part.den().to_i64() else { return cx.refuse(No::Unsupported, "This angle is given too finely") };
-    let r = reachable(n as u64);
-    cx.note(if r { say!("It can: {d} degrees are a part of a full turn that a regular polygon with {n} sides gives", d = Expr::rat(d), n) } else { say!("It cannot: with it one could draw a regular polygon with {n} sides, and that is not possible", n) });
+    let Some(n) = turned(&d) else { return cx.refuse(No::Unsupported, "This angle is given too finely") };
+    let r = reachable(n);
+    cx.note(if r { say!("It can: {d} degrees are a part of a full turn that a regular polygon with {n} sides gives", d = Expr::rat(d), n = n as i64) } else { say!("It cannot: with it one could draw a regular polygon with {n} sides, and that is not possible", n = n as i64) });
     Ok(Out::Done(Expr::bool(r)))
 }

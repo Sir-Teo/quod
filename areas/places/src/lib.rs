@@ -11,7 +11,7 @@
 //!
 //! Countries belong to `quod-facts` and `society`, mountains, rivers and distances to `maps`.
 #![forbid(unsafe_code)]
-use quod_area::{Area, Basis::Sourced, Entry};
+use quod_area::{Area, Basis::{Machine, Sourced}, Entry};
 mod airports;
 mod base;
 mod regions;
@@ -44,6 +44,7 @@ pub const AREA: Area = Area::new("places", "States, airports and famous building
     Entry::kind("AirportAlone", "an airport whose name or code stands alone", |e| base::is_told(e, "AirportFacts", &["code"])).read(airports::read_alone).said(base::said_told).short(base::said_told).cards(&[("On the map", "GeoGraphics[Last[#[[-1]]]]")]).samples(&[("LHR", "AirportFacts[\"LHR airport\"]"), ("heathrow airport", "AirportFacts[\"heathrow airport\"]")]),
     Entry::kind("AirportEnd", "an airport by its code, its name or its town, where nothing else can stand", airports::is).read(airports::read_end).samples(&[("HNL", "\"HNL airport\"")]),
     Entry::kind("AirportPlace", "a town or a country", airports::is_place).read(airports::read_place).samples(&[("lisbon", "\"lisbon\""), ("portugal", "\"portugal\"")]),
+    Entry::kind("FlightTown", "a town, for the airport that serves it", airports::is_place).read(airports::read_town).samples(&[("san francisco", "\"san francisco\"")]),
     Entry::kind("Landmark", "a famous building, bridge, dam, tunnel, ship or aircraft", |e| things::is(e, things::ALL)).read(|t| things::read(t, things::ALL)).samples(&[("eiffel tower", "\"Eiffel Tower\""), ("the titanic", "\"Titanic\"")]),
     Entry::kind("LandmarkAlone", "a famous building, bridge, dam, tunnel, ship or aircraft whose name stands alone", things::is_card).read(things::read_alone).said(base::said_told).short(base::said_told).samples(&[("eiffel tower", "LandmarkCard[\"Eiffel Tower\"]")]).cards(&[("Its country on the map", "GeoGraphics[Last[#[[3]]]]")]),
     Entry::kind("HighThing", "a building, a tower, a statue, a bridge, a dam or an aircraft", |e| things::is(e, things::HIGH)).read(|t| things::read(t, things::HIGH)).samples(&[("eiffel tower", "\"Eiffel Tower\"")]),
@@ -59,8 +60,8 @@ pub const AREA: Area = Area::new("places", "States, airports and famous building
     Entry::kind("SpokenLanguage", "a language that people speak", tongues::is).read(tongues::read).samples(&[("swahili", "\"swahili\"")]),
     // ---------- states and regions ----------
     Entry::run("RegionCapital[region: NamedRegion] -> Text", "the capital of a state, a province or a region", Sourced, regions::capital).cite(WIKI)
-        .ask(&["[name] (capital|capital city|state capital) of {region}", "{region} (capital|capital city|state capital)", "(what|which) (city|town) is the capital of {region}"]).cards(&[("In short", "RegionCard[region]")])
-        .examples(&[("capital of texas", "\"Austin\""), ("what is the capital of new york state", "\"Albany\""), ("capital of bavaria", "\"Munich\""), ("capital of the province of british columbia", "\"Victoria\""), ("RegionCapital[\"Eastern Cape\"]", "\"Bhisho\""), ("RegionCapital[\"District of Columbia\"]", "refused is no state")]),
+        .ask(&["[name] (capital|capital city|state capital) of {region}", "{region} (capital|capital city|state capital)", "(capital|state capital) {region}", "(what|which) (city|town) is the capital of {region}"]).cards(&[("In short", "RegionCard[region]")])
+        .examples(&[("capital of texas", "\"Austin\""), ("what is the capital of new york state", "\"Albany\""), ("capital of bavaria", "\"Munich\""), ("capital NY", "\"Albany\""), ("capital of the province of british columbia", "\"Victoria\""), ("RegionCapital[\"Eastern Cape\"]", "\"Bhisho\""), ("RegionCapital[\"District of Columbia\"]", "refused is no state")]),
     Entry::run("IsRegionCapital[town: Words, region: NamedRegion] -> Truth", "is a town the capital of a state, a province or a region", Sourced, regions::is_capital).cite(WIKI)
         .ask(&["is {town} the (capital|capital city|state capital) of {region}"]).cards(&[("In short", "RegionCard[region]")])
         .examples(&[("is houston the capital of texas", "False"), ("is saint paul the capital of minnesota", "True"), ("IsRegionCapital[\"Edinburgh\", \"Scotland\"]", "True"), ("IsRegionCapital[\"München\", \"Bavaria\"]", "refused has Munich")]),
@@ -69,7 +70,7 @@ pub const AREA: Area = Area::new("places", "States, airports and famous building
         .examples(&[("population of texas", "31709821"), ("RegionPopulation[\"Ontario\"]", "14223942"), ("RegionPopulation[\"Chandigarh\"]", "refused no population of")]),
     Entry::run("RegionArea[region: Region] -> Quantity", "how large a state, a province or a region is", Sourced, regions::area).cite(WIKI)
         .ask(&["(area|size|surface area) of {region}", "{region} (area|size)", "how (big|large) is {region}", "how many (square miles|square kilometers|square kilometres|sq mi|sq km) is {region}"]).cards(&[("In short", "RegionCard[region]"), ("On the map", "RegionMap[region]")])
-        .examples(&[("how big is alaska", "Quantity[1724219, \"km^2\"]"), ("RegionArea[\"Bavaria\"]", "Quantity[70551, \"km^2\"]"), ("RegionArea[\"Uppsala\"]", "refused no area of")]),
+        .examples(&[("how big is alaska", "Quantity[1724219, \"km^2\"]"), ("RegionArea[\"Bavaria\"]", "Quantity[70551, \"km^2\"]"), ("area of florida", "Quantity[184934, \"km^2\"]"), ("RegionArea[\"Uppsala\"]", "refused no area of")]),
     Entry::run("RegionDensity[region: Region] -> Any", "how many people there are for each square kilometre of a state or a region", Sourced, regions::density).cite(WIKI)
         .ask(&["population density (of|in) {region}", "{region} population density", "how densely populated is {region}"])
         .examples(&[("population density of new jersey", "Quantity[2506/5, \"1/km^2\"]")]),
@@ -121,6 +122,9 @@ pub const AREA: Area = Area::new("places", "States, airports and famous building
     Entry::run("CountyCount[state: USState] -> Integer", "how many counties a state of the United States has", Sourced, us::county_count).cite(CENSUS)
         .ask(&["how many (counties|parishes) (are in|are there in|in) {state}", "how many (counties|parishes) (does|has) {state} [have]", "number of (counties|parishes) in {state}"])
         .examples(&[("how many counties are in texas", "254"), ("how many counties does georgia have", "159"), ("CountyCount[\"Virginia\"]", "95")]),
+    Entry::run("TownState[town: USTown] -> Text", "the state of a town in the United States", Sourced, us::town_state).cite(CENSUS)
+        .ask(&["(what|which) state is {town} in", "in (what|which) state is {town}", "(what|which) (us|u.s.|american) state is {town} in"]).cards(&[("The county", "TownCounty[town]")])
+        .examples(&[("which state is Chicago in", "\"Illinois\""), ("TownState[\"Portland, Maine\"]", "\"Maine\""), ("TownState[\"Xyzzy\"]", "refused no town of the name")]),
     Entry::run("TownCounty[town: USTown] -> Any", "the county of a town in the United States", Sourced, us::town_county).cite(CENSUS)
         .ask(&["(what|which) county is {town} in", "in (what|which) county is {town}", "county of {town}", "(what|which) county does {town} belong to", "{town} county name"])
         .examples(&[("what county is austin in", "{\"Travis County\", \"Williamson County\", \"Hays County\"}"), ("what county is san francisco in", "\"San Francisco County\""), ("TownCounty[\"Xyzzy\"]", "refused no town of the name")]),
@@ -128,11 +132,11 @@ pub const AREA: Area = Area::new("places", "States, airports and famous building
         .ask(&["(population|size|area|facts about|about|people in|population in) (of|) {county}", "{county} (population|area|facts)", "how many people live in {county}", "how (big|large) is {county}"])
         .examples(&[("population of cook county", "{\"name\" -> \"Cook County\", \"state\" -> \"Illinois\", \"population\" -> 5194625, \"area\" -> Quantity[4234, \"km^2\"]}"), ("CountyFacts[\"xyzzy county\"]", "refused no county")]),
     Entry::run("ZipPlace[code: ZipCode] -> List", "the town, the county and the state of a ZIP code of the United States", Sourced, us::zip).cite(CENSUS)
-        .ask(&["(zip code|zip|zipcode|postal code|us zip code) [(for|of)] {code}", "{code} (zip|zip code|zipcode|postal code)", "(what|which) (city|town|place|state) (is|has) (zip|zip code|zipcode) {code}", "where is (zip|zip code|zipcode) {code}", "(what|which) (city|town|state) is {code} [zip code]"])
-        .examples(&[("zip code 94110", "{\"most of its land in\" -> \"San Francisco\", \"county\" -> \"San Francisco\", \"state\" -> \"California\"}"), ("where is zip code 10001", "{\"most of its land in\" -> \"New York\", \"county\" -> \"New York\", \"state\" -> \"New York\"}"), ("zip code 00000", "refused no area for the ZIP code")]),
+        .ask(&["(zip code|zip|zipcode|postal code|us zip code) [(for|of)] {code}", "{code} (zip|zip code|zipcode|postal code)", "(what|which) (city|town|place|state) (is|has) (zip|zip code|zipcode) {code}", "where is (zip|zip code|zipcode) {code}", "(what|which) (city|town|state) is {code} [zip code]", "(what|which) (city|town|place|state|county) is (zip|zip code|zipcode) {code} in", "in (what|which) (city|town|state|county) is (zip|zip code|zipcode) {code}"])
+        .examples(&[("zip code 94110", "{\"town\" -> \"San Francisco\", \"county\" -> \"San Francisco\", \"state\" -> \"California\"}"), ("where is zip code 10001", "{\"town\" -> \"New York\", \"county\" -> \"New York\", \"state\" -> \"New York\"}"), ("zip code 90210", "{\"towns\" -> {\"Los Angeles\", \"Beverly Hills\"}, \"county\" -> \"Los Angeles\", \"state\" -> \"California\"}"), ("which state is zip code 60614 in", "{\"town\" -> \"Chicago\", \"county\" -> \"Cook\", \"state\" -> \"Illinois\"}"), ("zip code 00000", "refused no area for the ZIP code")]),
     Entry::run("TownZips[town: USTown] -> List", "the ZIP codes of a town in the United States", Sourced, us::zips_of).cite(CENSUS)
-        .ask(&["(zip codes|zip|zip code|zipcode|zipcodes|postal code|postal codes) (of|for|in) {town}", "{town} (zip|zip code|zip codes|zipcode|zipcodes)", "what (is the|are the) (zip code|zip codes|zipcode) (of|for|in) {town}"])
-        .examples(&[("zip codes of cambridge massachusetts", "{\"02138\", \"02139\", \"02140\", \"02141\", \"02142\"}"), ("TownZips[\"Xyzzy\"]", "refused no town of the name")]),
+        .ask(&["(zip codes|zip|zip code|zipcode|zipcodes|postal code|postal codes) (of|for|in|) {town}", "{town} (zip|zip code|zip codes|zipcode|zipcodes)", "what (is the|are the) (zip code|zip codes|zipcode) (of|for|in) {town}"])
+        .examples(&[("zip codes of cambridge massachusetts", "{\"02138\", \"02139\", \"02140\", \"02141\", \"02142\"}"), ("zip codes of beverly hills", "{\"90210\", \"90211\", \"90212\"}"), ("zip code Aspen CO", "{\"81611\"}"), ("TownZips[\"Xyzzy\"]", "refused no town of the name")]),
     Entry::run("AreaCodePlace[code: AreaCode] -> Text", "where telephone numbers with an area code of North America belong", Sourced, us::phone).cite(PHONES)
         .ask(&["area code [(for|of)] {code}", "{code} area code", "where is [area code] {code} area code", "where is area code {code}", "(what|which) (city|state|place|town) (is|has) area code {code}", "where is a {code} number from", "phone numbers with {code}"])
         .examples(&[("area code 212", "\"New York, New York\""), ("where is area code 907", "\"Alaska\""), ("AreaCodePlace[\"800\"]", "refused free for the caller"), ("AreaCodePlace[\"299\"]", "refused no area code 299")]),
@@ -143,6 +147,12 @@ pub const AREA: Area = Area::new("places", "States, airports and famous building
     Entry::run("AirportFacts[airport: AirportEnd] -> List", "name, codes and place of an airport", Sourced, airports::facts).cite(PLANES)
         .ask(&["(airport|airport code|iata code|iata) {airport}", "{airport} (iata code|airport code|code|iata|location)", "(what|which) airport (is|has the code) {airport}", "where is {airport}", "(what|which) (airport code|iata code) is {airport}", "(name|place) of {airport}"])
         .examples(&[("what airport is LHR", "{\"name\" -> \"London Heathrow Airport\", \"code\" -> \"LHR\", \"code of pilots (ICAO)\" -> \"EGLL\", \"place\" -> \"London, United Kingdom\", \"height above the sea\" -> Quantity[25, \"m\"], \"position\" -> GeoPosition[{514707/10000, -4599/10000}]}"), ("AirportFacts[\"QQQ airport\"]", "refused no airport QQQ")]),
+    Entry::run("AirportHeight[airport: AirportEnd] -> Length", "how high an airport lies above the sea", Sourced, airports::height).cite(PLANES)
+        .ask(&["(elevation|altitude|height|height above sea level) of {airport}", "{airport} (elevation|altitude|height)", "how high is {airport} [above sea level]"])
+        .examples(&[("elevation of Denver airport", "Quantity[1655, \"m\"]"), ("AirportHeight[\"LHR airport\"] / Quantity[1, \"m\"]", "25"), ("AirportHeight[\"QQQ airport\"]", "refused no airport QQQ")]),
+    Entry::run("AirportCountry[airport: AirportEnd] -> Text", "the country in which an airport is", Sourced, airports::country_of).cite(PLANES)
+        .ask(&["(what|which) country is [the] [(airport code|airport|code)] {airport} in", "in (what|which) country is [the] [(airport code|airport|code)] {airport}", "country of [the] [airport] [code] {airport}"]).cards(&[("In short", "AirportFacts[airport]")])
+        .examples(&[("what country is the airport code CDG in", "\"France\""), ("AirportCountry[\"BSL\"]", "refused needs"), ("AirportCountry[\"GVA airport\"]", "\"Switzerland\"")]),
     Entry::run("AirportCode[place: AirportPlace] -> Any", "the codes of the airports of a town", Sourced, airports::codes).cite(PLANES)
         .ask(&["(airport code|airport codes|iata code|iata codes|code of the airport|code for the airport|airport abbreviation) (of|for|in) {place} [airport]", "{place} (airport code|airport codes|iata code|iata codes)", "what is the (airport code|iata code) (of|for|in) {place} [airport]"])
         .examples(&[("airport code of lisbon", "\"LIS\""), ("airport code for munich", "\"MUC\""), ("AirportCode[\"Milan\"]", "{\"Il Caravaggio International Airport\" -> \"BGY\", \"Milano Linate Airport\" -> \"LIN\", \"Milan Malpensa International Airport\" -> \"MXP\"}"), ("AirportCode[\"Xyzzy\"]", "refused no airport")]),
@@ -150,8 +160,23 @@ pub const AREA: Area = Area::new("places", "States, airports and famous building
         .ask(&["[(list of|all|the|main|major|international|largest)] airports (in|of|near) {place}", "{place} airports", "(what|which) airports (are in|are there in|does) {place} [have]", "(what|which) airport (is in|is there in|serves) {place}"])
         .examples(&[("airports in tokyo", "{\"HND\" -> \"Tokyo Haneda International Airport\", \"NRT\" -> \"Narita International Airport, Tokyo\"}"), ("Head[AirportsIn[\"portugal\"]]", "List"), ("AirportsIn[\"Xyzzy\"]", "refused no airport in Xyzzy")]),
     Entry::run("AirportDistance[from: AirportEnd, to: AirportEnd] -> Length", "how far it is from one airport to another", Sourced, airports::distance).cite(PLANES)
-        .ask(&["(distance|flight distance|air distance|air miles) (from|between) {from} (to|and) {to}", "how far is [it from] {from} (to|from) {to}", "{from} to {to} (distance|miles|km)", "(distance|flight distance|flight time) {from} (to|and) {to}", "how long is the flight from {from} to {to}", "flight time from {from} to {to}"])
+        .ask(&["(distance|flight distance|air distance|air miles) (from|between) {from} (to|and) {to}", "how far is [it from] {from} (to|from) {to}", "{from} to {to} (distance|miles|km)", "(distance|flight distance) {from} (to|and) {to}"])
         .examples(&[("distance from JFK to LHR", "Quantity[5555, \"km\"]"), ("AirportDistance[\"LHR airport\", \"heathrow airport\"]", "refused the same airport")]),
+    Entry::run("AirportDistance[from: FlightTown, to: AirportEnd] -> Length", "how far it is from the airport of a town to another airport", Sourced, airports::distance).cite(PLANES)
+        .ask(&["(flight distance|air distance|air miles) (from|between) {from} (to|and) {to}"])
+        .examples(&[("flight distance from San Francisco to Tokyo Haneda", "Quantity[8304, \"km\"]")]),
+    Entry::run("AirportDistance[from: AirportEnd, to: FlightTown] -> Length", "how far it is from an airport to the airport of a town", Sourced, airports::distance).cite(PLANES)
+        .ask(&["(flight distance|air distance|air miles) (from|between) {from} (to|and) {to}"])
+        .examples(&[("flight distance from LHR to Singapore", "Quantity[10888, \"km\"]")]),
+    Entry::run("AirportFlightTime[from: AirportEnd, to: AirportEnd] -> Time", "about how long a plane needs from one airport to another", Machine, airports::time).cite(PLANES).units(&["h"])
+        .ask(&["(flight time|flying time|flight duration) (from|between|) {from} (to|and) {to}", "how long (is|does|would) (a|the) (flight|plane) [take] (from|between) {from} (to|and) {to}", "how long does it take to fly from {from} to {to}", "{from} to {to} flight time"]).cards(&[("How far", "AirportDistance[from, to]")])
+        .examples(&[("flight time from JFK to LHR", "Quantity[7, \"h\"]"), ("AirportFlightTime[\"LHR airport\", \"heathrow airport\"]", "refused the same airport")]),
+    Entry::run("AirportFlightTime[from: FlightTown, to: AirportEnd] -> Time", "about how long a plane needs from a town to an airport", Machine, airports::time).cite(PLANES).units(&["h"])
+        .ask(&["(flight time|flying time|flight duration) (from|between|) {from} (to|and) {to}", "how long (is|does|would) (a|the) (flight|plane) [take] (from|between) {from} (to|and) {to}"])
+        .examples(&[("flight time from Paris to JFK", "Quantity[22/3, \"h\"]")]),
+    Entry::run("AirportFlightTime[from: AirportEnd, to: FlightTown] -> Time", "about how long a plane needs from an airport to a town", Machine, airports::time).cite(PLANES).units(&["h"])
+        .ask(&["(flight time|flying time|flight duration) (from|between|) {from} (to|and) {to}", "how long (is|does|would) (a|the) (flight|plane) [take] (from|between) {from} (to|and) {to}"])
+        .examples(&[("flight time from SFO to Tokyo", "Quantity[41/4, \"h\"]")]),
     // ---------- buildings, ships, aircraft ----------
     Entry::run("LandmarkHeight[thing: HighThing] -> Length", "the height of a famous building, tower, statue, bridge or dam", Sourced, things::height).cite(THINGS)
         .ask(&["height of {thing}", "{thing} height", "how (tall|high) (is|was) {thing}", "how many (meters|metres|feet) (tall|high) is {thing}"]).cards(&[("In short", "LandmarkCard[thing]")])
@@ -167,18 +192,21 @@ pub const AREA: Area = Area::new("places", "States, airports and famous building
         .examples(&[("how many floors does the empire state building have", "102"), ("FloorCount[\"Burj Khalifa\"]", "163"), ("FloorCount[\"Eiffel Tower\"]", "refused no number of floors")]),
     Entry::run("LandmarkOpened[thing: FixedLandmark] -> Text", "when a famous building, bridge, dam, tunnel or canal was opened or finished", Sourced, things::opened).cite(THINGS)
         .ask(&["when was {thing} (built|opened|finished|completed|constructed|inaugurated)", "when did {thing} open", "(year|date) {thing} was (built|opened|finished|completed)", "how old is {thing}", "(what|which) year was {thing} (built|opened|finished|completed)", "{thing} (opening date|opening year|year built)"]).cards(&[("In short", "LandmarkCard[thing]")])
-        .examples(&[("when was the eiffel tower built", "\"31 March 1889\""), ("when did the suez canal open", "\"17 November 1869\""), ("LandmarkOpened[\"Stonehenge\"]", "refused needs a building"), ("LandmarkOpened[\"Leaning Tower of Pisa\"]", "refused no single date")]),
+        .examples(&[("when was the eiffel tower built", "\"31 March 1889\""), ("when did the suez canal open", "\"17 November 1869\""), ("when was taipei 101 built", "\"31 December 2004\""), ("LandmarkOpened[\"Stonehenge\"]", "refused needs a building"), ("LandmarkOpened[\"Leaning Tower of Pisa\"]", "refused no single date")]),
     Entry::run("LandmarkCountry[thing: FixedLandmark] -> Text", "the country in which a famous building, bridge, dam, tunnel or canal is", Sourced, things::place).cite(THINGS)
         .ask(&["where is {thing} [located]", "(what|which) country is {thing} in", "in (what|which) country is {thing}", "location of {thing}"]).cards(&[("In short", "LandmarkCard[thing]")])
         .examples(&[("where is the burj khalifa", "\"United Arab Emirates\""), ("where is the channel tunnel", "\"France and United Kingdom\"")]),
     Entry::run("TopThings[sort: LandmarkSort, place: AirportPlace = \"the world\", count: Integer = 10, from: Integer = 1, by: LandmarkOrder = \"height\"] -> List", "the tallest buildings, towers, statues and dams, the longest bridges and tunnels", Sourced, things::top).cite(THINGS)
-        .examples(&[("tallest building", "{\"Burj Khalifa\" -> Quantity[828, \"m\"]}"), ("3 tallest buildings in the world", "{\"Burj Khalifa\" -> Quantity[828, \"m\"], \"Merdeka 118\" -> Quantity[6789/10, \"m\"], \"Shanghai Tower\" -> Quantity[632, \"m\"]}"), ("tallest building in europe", "{\"Lakhta Center\" -> Quantity[462, \"m\"]}"), ("longest tunnel in the world", "{\"Gotthard Base Tunnel\" -> Quantity[5709/100, \"km\"]}"), ("longest suspension bridge in the world", "{\"1915 Çanakkale Bridge\" -> Quantity[2023, \"m\"]}"), ("highest dam in the world", "{\"Shuangjiangkou Dam\" -> Quantity[312, \"m\"]}"), ("TopThings[\"building\", \"asia\", 1]", "{\"Burj Khalifa\" -> Quantity[828, \"m\"]}"), ("tallest building in new york", "{\"One World Trade Center\" -> Quantity[5413/10, \"m\"]}"), ("tallest building in france", "refused best-known buildings only")]),
+        .examples(&[("tallest building", "{\"Burj Khalifa\" -> Quantity[828, \"m\"]}"), ("3 tallest buildings in the world", "{\"Burj Khalifa\" -> Quantity[828, \"m\"], \"Merdeka 118\" -> Quantity[6789/10, \"m\"], \"Shanghai Tower\" -> Quantity[632, \"m\"]}"), ("tallest building in europe", "{\"Lakhta Center\" -> Quantity[462, \"m\"]}"), ("longest tunnel in the world", "{\"Gotthard Base Tunnel\" -> Quantity[5709/100, \"km\"]}"), ("longest suspension bridge in the world", "{\"1915 Çanakkale Bridge\" -> Quantity[2023, \"m\"]}"), ("TopThings[\"bridge\", \"the world\", 5, 1, \"span\"]", "{\"1915 Çanakkale Bridge\" -> Quantity[2023, \"m\"], \"Akashi Kaikyō Bridge\" -> Quantity[1991, \"m\"]}"), ("highest dam in the world", "{\"Shuangjiangkou Dam\" -> Quantity[312, \"m\"]}"), ("TopThings[\"building\", \"asia\", 1]", "{\"Burj Khalifa\" -> Quantity[828, \"m\"]}"), ("tallest building in new york", "{\"One World Trade Center\" -> Quantity[5413/10, \"m\"]}"), ("tallest building in france", "refused best-known buildings only")]),
     Entry::run("ShipSank[ship: Ship] -> Text", "when a famous ship sank", Sourced, things::sunk).cite(THINGS)
         .ask(&["when did {ship} (sink|go down)", "when was {ship} (sunk|lost)", "(sinking|date of sinking|sinking date) of {ship}", "(what|which) (year|day|date) did {ship} (sink|go down)", "{ship} (sinking date|sinking|sank)"]).cards(&[("In short", "LandmarkCard[ship]")])
         .examples(&[("when did the titanic sink", "\"15 April 1912\""), ("ShipSank[\"Lusitania\"]", "\"7 May 1915\""), ("when did the queen mary sink", "refused did not sink")]),
     Entry::run("ShipLaunched[ship: Ship] -> Text", "when a famous ship was launched", Sourced, things::launched).cite(THINGS)
-        .ask(&["when was {ship} (launched|built|christened)", "launch of {ship}", "{ship} (launch date|maiden voyage|first voyage)", "(maiden voyage|first voyage) of {ship}", "when was the maiden voyage of {ship}"]).cards(&[("In short", "LandmarkCard[ship]")])
-        .examples(&[("when was the titanic built", "\"31 May 1911\""), ("ShipLaunched[\"Star of the Seas\"]", "refused no day on which")]),
+        .ask(&["when was {ship} (launched|built|christened)", "launch of {ship}", "{ship} launch date"]).cards(&[("In short", "LandmarkCard[ship]")])
+        .examples(&[("when was the titanic built", "\"31 May 1911\""), ("when was the costa concordia launched", "\"2 September 2005\""), ("ShipLaunched[\"Star of the Seas\"]", "refused no day on which")]),
+    Entry::run("ShipFirstVoyage[ship: Ship] -> Text", "when a famous ship made its first voyage or came into service", Sourced, things::voyage).cite(THINGS)
+        .ask(&["[when was] [the] (maiden voyage|first voyage) of {ship}", "{ship} (maiden voyage|first voyage)", "when did {ship} (first sail|set sail|leave port|sail)"]).cards(&[("In short", "LandmarkCard[ship]")])
+        .examples(&[("maiden voyage of the titanic", "\"10 April 1912\""), ("ShipFirstVoyage[\"Fram\"]", "refused no day for the first voyage")]),
     Entry::run("Wingspan[aircraft: Aircraft] -> Length", "the wingspan of a type of aircraft", Sourced, things::wings).cite(THINGS)
         .ask(&["(wingspan|wing span|span) of {aircraft}", "{aircraft} (wingspan|wing span)", "how wide is {aircraft}"]).cards(&[("In short", "LandmarkCard[aircraft]")])
         .examples(&[("wingspan of the airbus a380", "Quantity[798/10, \"m\"]"), ("Wingspan[\"Boeing 747\"]", "refused its models differ")]),

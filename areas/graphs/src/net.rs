@@ -23,19 +23,23 @@ impl Stored for Net {
         match e.args() { [v, e] if v.is_list() && e.is_list() => Net::of(v.args(), e.args()).ok(), _ => None }
     }
 }
+/// Two vertices with a sign between them: `a -> b` goes one way, `a <-> b` both. The names are those of Mathematica.
+fn sign(e: &Expr) -> Option<(&Expr, &Expr, bool)> {
+    match (e.head_name()?, e.args()) { ("Rule" | "DirectedEdge", [a, b]) => Some((a, b, true)), ("TwoWayRule" | "UndirectedEdge", [a, b]) => Some((a, b, false)), _ => None }
+}
 /// An edge as it is written: `{a, b}`, `a -> b`, `{a, b, 5}` or `{a -> b, 5}`: start, end, length, and whether it has an arrow.
 fn parts(e: &Expr) -> Option<(&Expr, &Expr, Option<&Expr>, bool)> {
-    if let Some([a, b]) = e.args_of("Rule") {
-        return Some((a, b, None, true));
+    if let Some((a, b, arrow)) = sign(e) {
+        return Some((a, b, None, arrow));
     }
     match e.args() {
-        [r, w] if e.is_list() && r.args_of("Rule").is_some() => { let [a, b] = r.args() else { return None }; Some((a, b, Some(w), true)) }
+        [r, w] if e.is_list() && sign(r).is_some() => { let (a, b, arrow) = sign(r)?; Some((a, b, Some(w), arrow)) }
         [a, b] if e.is_list() => Some((a, b, None, false)),
         [a, b, w] if e.is_list() => Some((a, b, Some(w), false)),
         _ => None,
     }
 }
-fn length(w: &Expr) -> Option<(Rat, &str)> {
+pub fn length(w: &Expr) -> Option<(Rat, &str)> {
     let (n, u) = match w.args_of("Quantity") { Some([n, u]) => (n, u.as_str()?), _ => (w, "") };
     Some((n.as_rat().or_else(|| n.as_real().and_then(Rat::from_f64))?, u))
 }
@@ -199,7 +203,7 @@ pub fn find(cx: &Cx, g: &Net, v: &Expr) -> R<usize> {
 // ---------- making one ----------
 pub fn graph(cx: &mut Cx, a: &[Expr]) -> R {
     // Lists and arrows are edges, also wrong ones, about which there is something to say
-    let edges = |e: &Expr| e.args().iter().any(|p| p.is_list() || p.args_of("Rule").is_some());
+    let edges = |e: &Expr| e.args().iter().any(|p| p.is_list() || sign(p).is_some());
     let (more, pairs) = if a[1].is_empty() && edges(&a[0]) { (&a[1], &a[0]) } else { (&a[0], &a[1]) };
     cx.spend(100 * (more.len() + pairs.len()) as u64)?;
     if pairs.args().iter().any(|p| p.any(&mut |t| t.as_real().is_some())) {
@@ -267,6 +271,7 @@ pub fn star(cx: &mut Cx, a: &[Expr]) -> R {
 }
 pub fn wheel(cx: &mut Cx, a: &[Expr]) -> R {
     let n = count(cx, &a[0], 4, 2000)?;
+    cx.note(say!("{n} vertices together with the one in the middle. Some books write W with the number on the ring alone, {ring} here", n, ring = n - 1));
     numbered(cx, n, (1..n).flat_map(|k| [(0, k), (k, if k + 1 == n { 1 } else { k + 1 })]).collect())
 }
 pub fn halves(cx: &mut Cx, a: &[Expr]) -> R {
@@ -377,7 +382,11 @@ pub fn degrees(g: &Net) -> Vec<usize> {
     d
 }
 pub fn sequence(cx: &mut Cx, a: &[Expr]) -> R {
-    let mut d = degrees(net(cx, a)?);
+    let g = net(cx, a)?;
+    if g.arrows {
+        cx.note("Arrows count at both ends, where they begin and where they end");
+    }
+    let mut d = degrees(g);
     d.sort_by(|a, b| b.cmp(a));
     done(Expr::list(d.into_iter().map(whole).collect()))
 }
@@ -397,29 +406,29 @@ pub fn neighbours(cx: &mut Cx, a: &[Expr]) -> R {
 }
 
 // ---------- typed ----------
-/// `1-2, 2-3`, `a-b-c-a`, `a->b, b->c`, `London-Paris 340 km, Paris-Lyon 390 km`, `K5`, `K3,3`
+/// `1-2, 2-3`, `a-b-c-a`, `a->b, b->c`, `London-Paris 340 km, Paris-Lyon 390 km`, `K5`, `K3,3`, `AB BC CA`
 pub fn typed(t: &str) -> Option<Expr> {
     let t = t.trim().trim_end_matches(['?', '.']);
-    let low = t.to_lowercase();
-    if let Some(n) = low.strip_prefix("k").map(|r| r.trim_start_matches('_').trim_matches(['{', '}'])) {
-        let number = |t: &str| t.trim().parse::<i64>().ok().filter(|n| (1..=40).contains(n));
-        // Side by side, or all with all
-        let (a, all) = match n.split_once(',') { Some((a, b)) => (number(a)?, number(a)? + number(b)?), None => (0, number(n)?) };
-        let pairs = (1..=all).flat_map(|i| (i + 1..=all).map(move |j| (i, j))).filter(|(i, j)| a == 0 || *i <= a && *j > a);
-        let edge = |(i, j): (i64, i64)| Expr::list(vec![Expr::from(i), Expr::from(j)]);
-        return Some(Expr::call("Graph", vec![Expr::list((1..=all).map(Expr::from).collect()), Expr::list(pairs.map(edge).collect())]));
-    }
+    let (t, behind) = match t.strip_suffix(" graph") { Some(r) => (r, true), None => (t, false) };
     // Words that say that it is a graph; without them one edge alone is none that somebody would type: x-3 is a difference,
     // and iodine-131 a substance
     let mut rest = t;
-    let mut told = false;
-    while let Some(w) = ["the ", "a ", "an ", "directed ", "undirected ", "weighted ", "graph ", "network ", "digraph ", "road map ", "map ", "tree ", "graph: ", "with ", "of ", "edges ", "edges: ", "edge ", "lines ", "roads ", "roads: ", "links ", "connections ", "connections: ", "whose ", "are "].iter().find(|w| rest.get(..w.len()).is_some_and(|r| r.eq_ignore_ascii_case(w))) {
+    let mut told = behind;
+    while let Some(w) = ["the ", "a ", "an ", "directed ", "undirected ", "weighted ", "graph ", "network ", "digraph ", "road map ", "map ", "tree ", "complete ", "bipartite ", "cycle ", "ring ", "path ", "hypercube ", "cube ", "graph: ", "with ", "of ", "edges ", "edges: ", "edge ", "lines ", "roads ", "roads: ", "links ", "connections ", "connections: ", "whose ", "are "].iter().find(|w| rest.get(..w.len()).is_some_and(|r| r.eq_ignore_ascii_case(w))) {
         told |= !matches!(*w, "the " | "a " | "an " | "with " | "of " | "whose " | "are ");
         rest = rest[w.len()..].trim_start();
     }
+    if let Some(g) = lettered(rest, told).or_else(|| pairs(rest, told)) {
+        return Some(g);
+    }
+    // "1-2 2-3 3-1": edges with only a space between them
+    let spaced = rest.split_whitespace().count() > if told { 1 } else { 2 } && rest.split_whitespace().all(|w| w.replace("->", "-").split('-').filter(|x| !x.is_empty()).count() == 2);
+    let commas = rest.split_whitespace().collect::<Vec<_>>().join(",");
+    let rest = if spaced { commas.as_str() } else { rest };
     if !told && !rest.contains([',', ';', '\n']) {
         return None;
     }
+    let mut rest = rest;
     // "with vertices a, b, c and edges a-b, b-c": also one without an edge counts
     let mut more = vec![];
     if let Some((v, e)) = ["vertices ", "nodes ", "points "].iter().find_map(|w| rest.strip_prefix(w)).and_then(|r| r.split_once("edges ").or_else(|| r.split_once("lines "))) {
@@ -432,15 +441,62 @@ pub fn typed(t: &str) -> Option<Expr> {
     }
     (all.len() > 1 || told && !all.is_empty()).then(|| Expr::call("Graph", if more.is_empty() { vec![Expr::list(all)] } else { vec![Expr::list(more), Expr::list(all)] }))
 }
+/// `K5`, all with all; `K3,3`, side by side; `C5`, a ring; and where a word says that a graph is meant `P4`, a row, and `Q3`, the
+/// corners and edges of a cube.
+fn lettered(t: &str, told: bool) -> Option<Expr> {
+    let first = t.chars().next().filter(char::is_ascii_alphabetic)?;
+    let n = t[1..].trim_start_matches('_').trim_matches(['{', '}']);
+    let number = |t: &str| t.trim().parse::<i64>().ok().filter(|n| (1..=40).contains(n));
+    let (a, n) = match n.split_once(',') { Some((a, b)) => (number(a)?, number(b)?), None => (0, number(n)?) };
+    let all = a + n;
+    let row = (1..all).map(|k| (k, k + 1));
+    let (v, e): (Vec<i64>, Vec<(i64, i64)>) = match first {
+        'K' | 'k' => ((1..=all).collect(), (1..=all).flat_map(|i| (i + 1..=all).map(move |j| (i, j))).filter(|(i, j)| a == 0 || *i <= a && *j > a).collect()),
+        _ if a > 0 => return None,
+        'C' if n > 2 && (told || n < 10) => ((1..=n).collect(), row.chain([(1, n)]).collect()),
+        'P' if told => ((1..=n).collect(), row.collect()),
+        'Q' if told && n < 9 => ((0..1 << n).collect(), (0..1 << n).flat_map(|i| (0..n).map(move |b| (i, i | 1 << b))).filter(|(i, j)| i < j).collect()),
+        _ => return None,
+    };
+    Some(Expr::call("Graph", vec![Expr::list(v.into_iter().map(Expr::from).collect()), Expr::list(e.into_iter().map(|(i, j)| Expr::list(vec![Expr::from(i), Expr::from(j)])).collect())]))
+}
+/// `AB BC CA`, `AB3 BC4 AC5`, `AB 3, BC 4`: two capitals are an edge. Without a word for it they have to be three or more, over
+/// the first letters of the alphabet, as in every exercise: TX CA AZ are states.
+fn pairs(t: &str, told: bool) -> Option<Expr> {
+    let t = t.replace([',', ';', ':', '='], " ");
+    let mut v: Vec<Vec<Expr>> = vec![];
+    let mut used = std::collections::BTreeSet::new();
+    for w in t.split_whitespace().filter(|w| *w != "and") {
+        let cut = w.bytes().take_while(u8::is_ascii_uppercase).count();
+        if cut == 0 && v.last().is_some_and(|e| e.len() == 2) {
+            v.last_mut()?.push(unit::exact(w)?);
+            continue;
+        }
+        if cut != 2 || w[..1] == w[1..2] {
+            return None;
+        }
+        used.extend(w.bytes().take(2));
+        let mut e = vec![Expr::sym(&w[..1]), Expr::sym(&w[1..2])];
+        if w.len() > 2 {
+            e.push(unit::exact(&w[2..])?);
+        }
+        v.push(e);
+    }
+    let first = used.iter().copied().eq((b'A'..=b'Z').take(used.len()));
+    (told && !v.is_empty() || v.len() > 2 && first).then(|| Expr::call("Graph", vec![Expr::list(v.into_iter().map(Expr::list).collect())]))
+}
 fn chain(p: &str, out: &mut Vec<Expr>) -> Option<()> {
     let p = p.replace("<->", "-").replace('↔', "-").replace("-->", "->").replace("=>", "->").replace('→', "->").replace(['–', '—'], "-");
     let arrow = p.contains("->");
+    // "a-b -3": the last minus is a sign
+    let (p, minus) = match p.rsplit_once(" -") { Some((q, w)) if !arrow && q.contains('-') && w.starts_with(|c: char| c.is_ascii_digit()) => (format!("{q} {w}"), true), _ => (p, false) };
     let ends: Vec<&str> = if arrow { p.split("->").collect() } else { p.split('-').collect() };
     let (last, front) = ends.split_last()?;
     if front.is_empty() {
         return None;
     }
     let (last, w) = ended(last)?;
+    let w = if minus { w.and_then(|w| length(&w).map(|(n, u)| (-n, u.to_string()))).map(|(n, u)| if u.is_empty() { Expr::rat(n) } else { unit::quantity(Expr::rat(n), &u) }) } else { w };
     // A chain has one length only if it is one edge. 2020-12-25 is a date
     if front.len() > 1 && (w.is_some() || !arrow && last.as_i64().is_some()) {
         return None;
@@ -461,7 +517,7 @@ fn ended(t: &str) -> Option<(Expr, Option<Expr>)> {
     if let Some(k) = (1..w.len().saturating_sub(1)).find(|k| matches!(w[*k], "takes" | "take" | "is" | "are" | "costs" | "cost") && w[*k + 1].starts_with(|c: char| c.is_ascii_digit())) {
         w.remove(k);
     }
-    let cut = (1..w.len()).find(|k| w[*k].starts_with(|c: char| c.is_ascii_digit())).unwrap_or(w.len());
+    let cut = (1..w.len()).find(|k| w[*k].strip_prefix('-').unwrap_or(w[*k]).starts_with(|c: char| c.is_ascii_digit())).unwrap_or(w.len());
     let behind = w[cut..].join(" ");
     let long = if behind.is_empty() { None } else { Some(unit::exact(&behind).or_else(|| unit::read(&behind))?) };
     Some((name(&w[..cut].join(" "))?, long))

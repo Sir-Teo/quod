@@ -24,20 +24,20 @@ b Q11245 One World Trade Center|freedom tower|1 world trade center|1 wtc
 b Q168575 Guangzhou CTF Finance Centre|ctf finance centre
 b Q10939987 Tianjin CTF Finance Centre
 b Q197833 CITIC Tower|china zun h=527.7 f=109 o=2018
-b Q83101 Taipei 101
+b Q83101 Taipei 101 o=2004-12-31
 b Q80852 Shanghai World Financial Center|swfc tip=0
 b Q317034 International Commerce Centre|icc hong kong
 b Q143235 Wuhan Greenland Center
 b Q2631701 Central Park Tower
 b Q4255374 Lakhta Center|lakhta centre|gazprom tower f=87 o=0
-b Q18640924 Landmark 81
+b Q18640924 Landmark 81 h=461.2
 b Q83063 Petronas Towers|petronas twin towers|twin towers of kuala lumpur h=451.9 tip=0 o=1999-08-31
 b Q382121 Zifeng Tower tip=0
 b Q617082 Suzhou IFS
 b Q27670200 The Exchange 106|exchange 106|trx tower tip=0
-b Q29294 Willis Tower|sears tower h=442.1 f=108 o=1973
-b Q1470046 Kingkey 100|kk100
-b Q1043438 Guangzhou International Finance Center
+b Q29294 Willis Tower|sears tower h=442.1 f=108 o=1973 n=110 floors by the count of its owners, who take the roof along
+b Q1470046 Kingkey 100|kk100 h=441.8
+b Q1043438 Guangzhou International Finance Center h=438.6
 b Q2631268 111 West 57th Street|steinway tower f=0
 b Q18398409 One Vanderbilt o=2020 f=0
 b Q233940 432 Park Avenue
@@ -45,7 +45,7 @@ b - 270 Park Avenue|jpmorgan chase building|jp morgan chase building h=423 f=60 
 b Q1165269 Marina 101
 b Q546221 Trump International Hotel and Tower|trump tower chicago
 b Q80813 Jin Mao Tower tip=0
-b Q19492 Princess Tower
+b Q19492 Princess Tower h=413.4
 b Q557933 Al Hamra Tower
 b Q15246 Two International Finance Centre|2 ifc|two ifc h=412 f=88 o=2003
 b Q15264266 30 Hudson Yards
@@ -189,7 +189,7 @@ r Q595768 Danyang–Kunshan Grand Bridge|danyang kunshan bridge|danyang-kunshan 
 r Q1191515 Hong Kong–Zhuhai–Macau Bridge|hong kong zhuhai macau bridge|hong kong macau bridge h=0 s=0 n=bridges, islands and a tunnel together
 r Q1132510 Lake Pontchartrain Causeway|pontchartrain causeway o=1956-08-30
 r Q497367 Jiaozhou Bay Bridge|qingdao bridge
-r Q827735 King Fahd Causeway
+r Q827735 King Fahd Causeway o=1986-11-26
 r Q213962 Great Belt Link|great belt bridge|storebælt bridge n=two bridges and a tunnel together
 r Q1070563 Chesapeake Bay Bridge–Tunnel|chesapeake bay bridge tunnel h=0
 r Q2652980 Crimean Bridge|kerch bridge l=19000 h=0
@@ -316,7 +316,7 @@ p Q25173 Titanic|rms titanic|the titanic x=1912-04-15 v=1912-04-10
 p Q321007 RMS Olympic|olympic ship
 p Q215692 HMHS Britannic|britannic
 p Q187425 RMS Lusitania|lusitania
-p Q150857 Bismarck|battleship bismarck l=251
+p Q150857 Bismarck|battleship bismarck l=251 v=0
 p Q153370 Tirpitz|battleship tirpitz
 p Q215010 Yamato|battleship yamato x=1945-04-07
 p Q1127368 Musashi|battleship musashi x=1944-10-24
@@ -345,7 +345,7 @@ p Q191888 Queen Mary 2|qm2 v=2004-01-12
 p Q493798 SS Andrea Doria|andrea doria
 p Q155014 Wilhelm Gustloff|mv wilhelm gustloff x=1945-01-30
 p Q828458 MS Estonia|estonia ferry|estonia ship x=1994-09-28
-p Q190542 Costa Concordia
+p Q190542 Costa Concordia g=2005-09-02
 p Q1286267 SS Edmund Fitzgerald|edmund fitzgerald
 p Q335541 Exxon Valdez
 p Q2554 Seawise Giant|knock nevis|jahre viking x=0

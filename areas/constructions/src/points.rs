@@ -12,6 +12,16 @@ pub fn are_spots(e: &Expr) -> bool {
 }
 /// `A(0,0) B(4,0) C(0,3)`, `(0,0), (4,0) and (0,3)`: three points or more, with or without names.
 pub fn read_spots(t: &str) -> Option<Expr> {
+    listed(t).filter(are_spots)
+}
+/// Two of them, the ends of a segment.
+pub fn is_pair(e: &Expr) -> bool {
+    e.is_list() && e.args().len() == 2 && e.args().iter().all(is_spot)
+}
+pub fn read_pair(t: &str) -> Option<Expr> {
+    listed(t).filter(is_pair)
+}
+fn listed(t: &str) -> Option<Expr> {
     let t = t.trim();
     let t = ["with vertices ", "with corners ", "vertices ", "corners ", "points "].iter().find_map(|w| t.strip_prefix(w)).unwrap_or(t);
     let (mut v, mut deep, mut from) = (vec![], 0, 0);
@@ -30,7 +40,7 @@ pub fn read_spots(t: &str) -> Option<Expr> {
             _ => {}
         }
     }
-    (deep == 0 && t[from..].trim().is_empty()).then(|| Expr::list(v)).filter(are_spots)
+    (deep == 0 && t[from..].trim().is_empty()).then(|| Expr::list(v))
 }
 /// `(1, 2)`, `A(1, 2)`, `A = (1, 2)`, `the origin`
 pub fn read_spot(t: &str) -> Option<Expr> {
@@ -106,6 +116,9 @@ pub fn bisector_drawn(cx: &mut Cx, a: &[Expr]) -> R {
     cx.value(&steps(&s)).map(Out::Done)
 }
 pub fn drawn(cx: &mut Cx, a: &[Expr]) -> R {
+    if a[0].args().len() > 8 {
+        return cx.refuse(No::Unsupported, "A figure here has up to 8 corners");
+    }
     let mut s = named(&a[0]);
     let n: Vec<&str> = s.iter().map(|x| x.0).collect();
     s.push(("t", step("polygon", &n)));
@@ -230,11 +243,24 @@ pub fn fourth(cx: &mut Cx, a: &[Expr]) -> R {
 }
 pub fn round(cx: &mut Cx, a: &[Expr]) -> R {
     let v: Vec<Q> = a[0].args().iter().map(|p| [p.args()[0].clone(), p.args()[1].clone()]).collect();
+    cx.spend(20 * (v.len() as u64).pow(3))?;
     if v.len() < 4 {
         return cx.refuse(No::Input, "Through any three points that are not on one line goes a circle, so this needs four points or more");
     }
-    let m = work(cx, |f| around(f, &v[0], &v[1], &v[2]));
-    let m = m?;
+    // Three points of one line lie on no circle, wherever the others are
+    for k in 2..v.len() {
+        for (i, j) in (1..k).flat_map(|j| (0..j).map(move |i| (i, j))) {
+            let c = work(cx, |f| { let (d, e) = (less(f, &v[j], &v[i])?, less(f, &v[k], &v[i])?); let c = cross(f, &d, &e)?; f.sign(&c) })?;
+            if c == 0 {
+                let mut same = false;
+                for (p, q) in [(i, j), (j, k), (i, k)] { same |= !differ(cx, &v[p], &v[q])?; }
+                if same { return cx.refuse(No::Input, "Two of these points are the same") }
+                cx.note(say!("{p}, {q} and {r} lie on one line, and a line meets a circle in two points at most", p = said_spot(&a[0].args()[i]), q = said_spot(&a[0].args()[j]), r = said_spot(&a[0].args()[k])));
+                return Ok(Out::Done(Expr::bool(false)));
+            }
+        }
+    }
+    let m = work(cx, |f| around(f, &v[0], &v[1], &v[2]))?;
     let far = |cx: &mut Cx, p: &Q| work(cx, |f| { let d = less(f, p, &m)?; dot(f, &d, &d) });
     let r = far(cx, &v[0])?;
     let mut all = true;
@@ -321,11 +347,48 @@ fn radius(cx: &mut Cx, r: &Expr) -> R<Expr> {
     if plot::sign(cx, r)? < 1 { return cx.refuse(No::Input, "The radius of a circle has to be above 0") }
     work(cx, |f| f.mul(r, r))
 }
+/// {x, y, r²}: the middle and the square of the radius
+pub fn is_circle(e: &Expr) -> bool {
+    e.is_list() && e.args().len() == 3 && e.args().iter().all(|x| x.as_rat().is_some()) && e.args()[2].as_rat().is_some_and(|r| !r.is_neg() && !r.is_zero())
+}
+/// `x^2 + y^2 = 9`, `(x-1)^2 + (y+2)^2 = 4`, `x^2 + y^2 - 4x = 0`: from the values at a few places, as with a line.
+pub fn read_circle(t: &str) -> Option<Expr> {
+    use quod_num::Rat;
+    let t = t.trim().trim_start_matches("the ").trim_start_matches("circle ");
+    let e = quod_expr::parse_math(t).ok()?;
+    let [l, r] = e.args_of("Equal")? else { return None };
+    let at = |x: i64, y: i64| Some(&straight(l, x, y)? - &straight(r, x, y)?);
+    let c = at(0, 0)?;
+    let (e, w, n) = (at(1, 0)?, at(-1, 0)?, at(0, 1)?);
+    let half = Rat::frac(1, 2);
+    // k (x² + y²) + a x + b y + c
+    let k = &(&(&e + &w) * &half) - &c;
+    if k.is_zero() { return None }
+    let (a, b) = (&(&e - &w) * &half, &(&n - &c) - &k);
+    let is = |x: i64, y: i64| at(x, y) == Some(&(&(&k * &(x * x + y * y).into()) + &(&(&a * &x.into()) + &(&b * &y.into()))) + &c);
+    if ![(1, 1), (2, -3), (-5, 7), (3, 0), (0, 4), (0, -1), (-2, -2), (5, 6), (-7, 4), (3, -8)].iter().all(|p| is(p.0, p.1)) { return None }
+    let two = &k * &Rat::from(-2);
+    let (x, y) = (&a / &two, &b / &two);
+    let r = &(&(&x * &x) + &(&y * &y)) - &(&c / &k);
+    Some(Expr::list([x, y, r].map(Expr::rat).to_vec())).filter(is_circle)
+}
+pub fn said_circle(e: &Expr) -> String {
+    let part = |v: &str, c: &Expr| match c.as_rat() { Some(r) if r.is_zero() => format!("{v}^2"), Some(r) if r.is_neg() => format!("({v} + {})^2", -r), _ => format!("({v} - {c})^2") };
+    match e.args() { [x, y, r] => format!("{} + {} = {r}", part("x", x), part("y", y)), _ => e.to_string() }
+}
 pub fn line_circle(cx: &mut Cx, a: &[Expr]) -> R {
-    let ((b, d), o, r) = (line(cx, &a[0])?, spot(cx, &a[1])?, radius(cx, &a[2])?);
+    let (o, r) = (spot(cx, &a[1])?, radius(cx, &a[2])?);
+    crossings(cx, &a[0], &o, &r)
+}
+pub fn line_equation(cx: &mut Cx, a: &[Expr]) -> R {
+    let [x, y, r] = a[1].args() else { return cx.refuse(No::Input, "This needs a circle") };
+    crossings(cx, &a[0], &[x.clone(), y.clone()], r)
+}
+fn crossings(cx: &mut Cx, l: &Expr, o: &Q, r: &Expr) -> R {
+    let (b, d) = line(cx, l)?;
     // The points where it meets lie half a chord to both sides of the foot of the middle
-    let m = work(cx, |f| foot(f, &o, &b, &d))?;
-    let h = work(cx, |f| { let e = less(f, &m, &o)?; let q = dot(f, &e, &e)?; f.sub(&r, &q) })?;
+    let m = work(cx, |f| foot(f, o, &b, &d))?;
+    let h = work(cx, |f| { let e = less(f, &m, o)?; let q = dot(f, &e, &e)?; f.sub(r, &q) })?;
     match plot::sign(cx, &h)? {
         -1 => { cx.note("The line passes by the circle"); Ok(Out::Done(Expr::list(vec![]))) }
         0 => { cx.note("The line touches the circle in this point"); Ok(Out::Done(Expr::list(vec![Expr::list(m.to_vec())]))) }
@@ -344,19 +407,31 @@ pub fn line_circle(cx: &mut Cx, a: &[Expr]) -> R {
 /// One line at a point of the circle, two from a point outside.
 pub fn tangents(cx: &mut Cx, a: &[Expr]) -> R {
     let (p, o, r) = (spot(cx, &a[0])?, spot(cx, &a[1])?, radius(cx, &a[2])?);
-    let d = work(cx, |f| less(f, &p, &o))?;
-    let far = work(cx, |f| { let n = dot(f, &d, &d)?; f.sub(&n, &r) })?;
+    touching(cx, &p, &o, &r)
+}
+pub fn tangents_equation(cx: &mut Cx, a: &[Expr]) -> R {
+    let [x, y, r] = a[1].args() else { return cx.refuse(No::Input, "This needs a circle") };
+    let p = spot(cx, &a[0])?;
+    touching(cx, &p, &[x.clone(), y.clone()], r)
+}
+fn touching(cx: &mut Cx, p: &Q, o: &Q, r: &Expr) -> R {
+    let d = work(cx, |f| less(f, p, o))?;
+    let far = work(cx, |f| { let n = dot(f, &d, &d)?; f.sub(&n, r) })?;
     match plot::sign(cx, &far)? {
         -1 => cx.refuse(No::Undefined, "The point lies inside of the circle, and no tangent goes through it"),
-        0 => { cx.note("The point lies on the circle, so there is one tangent"); let u = work(cx, |f| { let z = f.frac(0, 1); Ok([f.sub(&z, &d[1])?, d[0].clone()]) })?; Ok(Out::Done(Expr::list(vec![plot::equation(cx, &p, &u)?]))) }
+        0 => { cx.note("The point lies on the circle, so there is one tangent"); let u = work(cx, |f| { let z = f.frac(0, 1); Ok([f.sub(&z, &d[1])?, d[0].clone()]) })?; Ok(Out::Done(Expr::list(vec![plot::equation(cx, p, &u)?]))) }
         _ => {
             // From the point the directions are d turned by the angle whose sine is r over the distance
-            let (l, r) = work(cx, |f| Ok((f.root(&far)?, f.root(&r)?)))?;
+            let (l, r) = work(cx, |f| Ok((f.root(&far)?, f.root(r)?)))?;
             let mut out = vec![];
+            let mut at = vec![];
             for s in [1, -1] {
                 let u = work(cx, |f| { let s = f.frac(s, 1); let r = f.mul(&s, &r)?; let (a, b) = (f.mul(&l, &d[0])?, f.mul(&r, &d[1])?); let (c, e) = (f.mul(&l, &d[1])?, f.mul(&r, &d[0])?); Ok([f.sub(&a, &b)?, f.add(&c, &e)?]) })?;
-                out.push(plot::equation(cx, &p, &u)?);
+                out.push(plot::equation(cx, p, &u)?);
+                at.push(Expr::list(work(cx, |f| foot(f, o, p, &u))?.to_vec()));
             }
+            let (s, t) = (said_spot(&at[0]), said_spot(&at[1]));
+            cx.note(say!("They touch the circle in {s} and {t}, and from the point it is {l} to each of these", s, t, l));
             Ok(Out::Done(Expr::list(out)))
         }
     }
@@ -397,4 +472,74 @@ pub fn incircle(cx: &mut Cx, a: &[Expr]) -> R {
     let r = work(cx, |f| f.root(&q))?;
     cx.note(say!("Its middle is ({x}, {y}) and its radius {r}", x = &m[0], y = &m[1], r));
     Ok(Out::Done(plot::round(cx, &m, &q)?))
+}
+/// The line that stands upright on the middle of a segment.
+pub fn upright_middle(cx: &mut Cx, a: &[Expr]) -> R {
+    let [p, q] = a[0].args() else { return cx.refuse(No::Input, "This needs two points") };
+    let (p, q) = (spot(cx, p)?, spot(cx, q)?);
+    if !differ(cx, &p, &q)? {
+        return cx.refuse(No::Undefined, "The two points are the same, so there is no segment between them");
+    }
+    let s = [("A".to_string(), a[0].args()[0].clone()), ("B".into(), a[0].args()[1].clone()), ("m".into(), step("bisector", &["A", "B"]))];
+    let r = work(cx, |f| { let s = build(f, &s)?; s.line(f, "m") })?;
+    cx.note(say!("It goes through the midpoint {m}, and each of its points is as far from the one end as from the other", m = said_spot(&Expr::list(r.0.to_vec()))));
+    Ok(Out::Done(plot::equation(cx, &r.0, &r.1)?))
+}
+pub fn upright_middle_drawn(cx: &mut Cx, a: &[Expr]) -> R {
+    let [p, q] = a[0].args() else { return cx.refuse(No::Input, "This needs two points") };
+    let s = steps(&[("A", p.clone()), ("B", q.clone()), ("s", step("segment", &["A", "B"])), ("a", step("circle", &["A", "B"])), ("b", step("circle", &["B", "A"])), ("m", step("bisector", &["A", "B"])), ("M", step("midpoint", &["A", "B"]))]);
+    cx.value(&s).map(Out::Done)
+}
+/// Through a point, at a right angle to a line.
+pub fn upright_through(cx: &mut Cx, a: &[Expr]) -> R {
+    let (p, (b, d)) = (spot(cx, &a[0])?, line(cx, &a[1])?);
+    let m = work(cx, |f| foot(f, &p, &b, &d))?;
+    let u = work(cx, |f| { let z = f.frac(0, 1); Ok([f.sub(&z, &d[1])?, d[0].clone()]) })?;
+    let far = work(cx, |f| { let e = less(f, &p, &m)?; let q = dot(f, &e, &e)?; f.root(&q) })?;
+    cx.note(say!("It meets the line in {m}, and the point is {far} away from there", m = said_spot(&Expr::list(m.to_vec())), far));
+    Ok(Out::Done(plot::equation(cx, &p, &u)?))
+}
+/// What belongs to a triangle: its steps after A, B, C, and what is asked for has the name `k`.
+const FIGURES: &[(&str, &[(&str, &str, &[&str])])] = &[
+    ("circumcircle", &[("k", "circumcircle", &["A", "B", "C"]), ("O", "circumcentre", &["A", "B", "C"])]),
+    ("Euler line", &[("H", "orthocentre", &["A", "B", "C"]), ("G", "centroid", &["A", "B", "C"]), ("O", "circumcentre", &["A", "B", "C"]), ("k", "line", &["O", "H"])]),
+    ("nine-point circle", &[("K", "midpoint", &["B", "C"]), ("L", "midpoint", &["A", "C"]), ("M", "midpoint", &["A", "B"]), ("D", "foot", &["A", "BC"]), ("E", "foot", &["B", "AC"]), ("F", "foot", &["C", "AB"]), ("k", "circumcircle", &["K", "L", "M"])]),
+];
+fn figure(cx: &mut Cx, corners: &Expr, name: &str) -> R<Vec<(String, Expr)>> {
+    let (s, g) = triangle(cx, corners)?;
+    if name == "Euler line" && s == "equilateral" {
+        return cx.refuse(No::Undefined, "In an equilateral triangle the four centres are one point, so there is no Euler line");
+    }
+    let Some(f) = FIGURES.iter().find(|f| f.0 == name) else { return cx.refuse(No::Input, "Known here are \"circumcircle\", \"Euler line\" and \"nine-point circle\"") };
+    // Of a right triangle two feet are the corner with the right angle
+    let own = named(corners).into_iter().map(|(n, e)| (n.to_string(), e));
+    Ok(own.chain(f.1.iter().filter(|s| g != "right" || !(name == "nine-point circle" && s.1 == "foot")).map(|s| (s.0.to_string(), step(s.1, s.2)))).collect())
+}
+pub fn figure_drawn(cx: &mut Cx, a: &[Expr]) -> R {
+    let mut s = figure(cx, &a[0], a[1].as_str().unwrap_or(""))?;
+    s.push(("t".into(), step("polygon", &["A", "B", "C"])));
+    cx.value(&steps(&s.iter().map(|(n, e)| (n.as_str(), e.clone())).collect::<Vec<_>>())).map(Out::Done)
+}
+fn circle_of(cx: &mut Cx, corners: &Expr, name: &str) -> R {
+    let s = figure(cx, corners, name)?;
+    let (m, q, _) = work(cx, |f| build(f, &s)?.circle("k"))?;
+    let r = work(cx, |f| f.root(&q))?;
+    cx.note(say!("Its middle is ({x}, {y}) and its radius {r}", x = &m[0], y = &m[1], r));
+    Ok(Out::Done(plot::round(cx, &m, &q)?))
+}
+pub fn circumcircle(cx: &mut Cx, a: &[Expr]) -> R {
+    circle_of(cx, &a[0], "circumcircle")
+}
+pub fn nine_points(cx: &mut Cx, a: &[Expr]) -> R {
+    let r = circle_of(cx, &a[0], "nine-point circle")?;
+    cx.note("It goes through the midpoints of the sides, the feet of the altitudes, and the midpoints between the corners and the orthocentre. Its radius is half of that of the circumcircle");
+    Ok(r)
+}
+pub fn euler_line(cx: &mut Cx, a: &[Expr]) -> R {
+    let s = figure(cx, &a[0], "Euler line")?;
+    let (h, g, o) = work(cx, |f| { let s = build(f, &s)?; Ok((s.point("H")?, s.point("G")?, s.point("O")?)) })?;
+    let d = work(cx, |f| less(f, &h, &o))?;
+    let [h, g, m] = [&h, &g, &o].map(|p| said_spot(&Expr::list(p.to_vec())));
+    cx.note(say!("On it lie the orthocentre {h}, the centroid {g} and the circumcentre {m}", h, g, m));
+    Ok(Out::Done(plot::equation(cx, &o, &d)?))
 }

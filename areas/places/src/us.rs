@@ -126,6 +126,10 @@ pub fn county_count(cx: &mut Cx, a: &[Expr]) -> R {
     }
     done(Expr::from(real as i64))
 }
+pub fn town_state(cx: &mut Cx, a: &[Expr]) -> R {
+    let t = town(cx, &a[0])?;
+    text(name(t[1]))
+}
 pub fn town_county(cx: &mut Cx, a: &[Expr]) -> R {
     let t = town(cx, &a[0])?;
     let all: Vec<_> = rows(&COUNTIES).collect();
@@ -150,7 +154,8 @@ pub fn read_zip(t: &str) -> Option<Expr> {
 pub fn is_zip(e: &Expr) -> bool {
     e.as_str().is_some_and(|t| (3..9).contains(&t.len()) && t.bytes().all(|b| b.is_ascii_digit()))
 }
-/// Code, state, town and county of every ZIP code with an area.
+/// Code, state, towns and county of every ZIP code with an area. Towns that have a real share of the land stand with `;` between
+/// them, the largest share first; in front is nothing if most of the land is outside of all towns and they have corners only.
 fn zips() -> impl Iterator<Item = (String, [&'static str; 3])> {
     let mut head = "";
     ZIPS.text().lines().skip(1).flat_map(move |l| {
@@ -160,7 +165,7 @@ fn zips() -> impl Iterator<Item = (String, [&'static str; 3])> {
         ends.split(' ').map(|e| (format!("{head}{e}"), [s, t, k])).collect()
     })
 }
-const ZIP_NOTE: &str = "By the area that the Census Bureau draws for a ZIP code. The post office names towns in its own way: 90210, for example, is written Beverly Hills, and most of its land is in the city of Los Angeles";
+fn shares(t: &str) -> impl Iterator<Item = &str> { t.split(';').filter(|x| !x.is_empty()) }
 pub fn zip(cx: &mut Cx, a: &[Expr]) -> R {
     let z = arg(&a[0]);
     if z.len() != 5 { return cx.refuse(No::Input, "A ZIP code of the United States has five digits, as in 94110. Postcodes of other countries are not here yet") }
@@ -168,9 +173,15 @@ pub fn zip(cx: &mut Cx, a: &[Expr]) -> R {
     let Some((_, [s, t, k])) = zips().find(|x| x.0 == z) else {
         return cx.refuse(No::Input, say!("There is no area for the ZIP code {z} in the table here. It may not exist, or stand for post boxes or one large building", z));
     };
-    cx.note(ZIP_NOTE);
+    cx.note("By the area that the Census Bureau draws for a ZIP code. The post office can write another name of a place in the address");
+    // The post writes one of the towns, which need not be the one with the most land
+    if z == "90210" { cx.note("In an address this code is written Beverly Hills, though the larger part of its land is in the city of Los Angeles") }
     let mut v = vec![];
-    if !t.is_empty() { v.push(rule("most of its land in", Expr::str(t))) }
+    match &shares(t).collect::<Vec<_>>()[..] {
+        [] => cx.note("Its land is outside of the towns that the Census Bureau knows"),
+        [one] => v.push(rule("town", Expr::str(*one))),
+        more => { cx.note("More than one town has a real share of its land. The one with the largest share stands first"); v.push(rule("towns", texts(more))) }
+    }
     v.push(rule("county", Expr::str(k)));
     v.push(rule("state", Expr::str(name(s))));
     done(Expr::list(v))
@@ -178,9 +189,12 @@ pub fn zip(cx: &mut Cx, a: &[Expr]) -> R {
 pub fn zips_of(cx: &mut Cx, a: &[Expr]) -> R {
     let t = town(cx, &a[0])?;
     source(cx, CENSUS, "ZIP Code Tabulation Areas of 2020", FREE);
-    let v: Vec<String> = zips().filter(|x| x.1[0] == t[1] && x.1[1] == t[0]).map(|x| x.0).collect();
-    if v.is_empty() { return cx.refuse(No::Unsupported, say!("No ZIP code has most of its area in {name}. It shares one with a place around it", name = t[0])) }
-    cx.note(say!("ZIP codes with most of their area in {town}, {state}: {n}. Those that lie mostly outside are not among them, even where the post writes this name in the address, nor those of post boxes and single buildings", town = t[0], state = name(t[1]), n = v.len()));
+    let v: Vec<_> = zips().filter(|x| x.1[0] == t[1] && shares(x.1[1]).any(|n| n == t[0])).collect();
+    if v.is_empty() { return cx.refuse(No::Unsupported, say!("No ZIP code has a real share of its area in {name}, or it is one for post boxes only", name = t[0])) }
+    cx.note(say!("ZIP codes with a real share of their area in {town}, {state}: {n}. Those of post boxes and single buildings have no area and are not among them", town = t[0], state = name(t[1]), n = v.len()));
+    let mixed: Vec<&str> = v.iter().filter(|x| x.1[1] != t[0]).map(|x| x.0.as_str()).collect();
+    if !mixed.is_empty() && mixed.len() < 21 { cx.note(say!("Shared with other towns: {codes}", codes = mixed.join(", "))) } else if !mixed.is_empty() { cx.note(say!("{k} of them are shared with other towns", k = mixed.len())) }
+    let v: Vec<String> = v.into_iter().map(|x| x.0).collect();
     done(texts(v))
 }
 

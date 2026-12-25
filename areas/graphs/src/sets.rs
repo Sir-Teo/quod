@@ -545,6 +545,9 @@ pub fn planar(cx: &mut Cx, a: &[Expr]) -> R {
 // ---------- the same graph ----------
 pub fn alike(cx: &mut Cx, a: &[Expr]) -> R {
     let (g, h) = (net(cx, a)?, net(cx, &a[1..])?);
+    if !g.w.is_empty() || !h.w.is_empty() {
+        cx.note("Only which vertices are joined counts here, and not the lengths of the edges");
+    }
     let sorted = |g: &Net| { let mut d = degrees(g); d.sort(); d };
     if g.arrows != h.arrows || g.v.len() != h.v.len() || g.e.len() != h.e.len() || sorted(g) != sorted(h) {
         cx.note("They differ in the number of vertices or edges, or in how many edges end at each vertex");
@@ -584,7 +587,6 @@ pub fn alike(cx: &mut Cx, a: &[Expr]) -> R {
 }
 
 // ---------- who is in the middle ----------
-/// How many of the shortest ways between two others lead through each vertex, by Brandes. In fractions.
 /// How far all vertices are from one, by the lengths if there are some. An edge of length 0 would make endless ways.
 fn away(cx: &Cx, g: &Net, next: &[Vec<(usize, usize)>], s: usize) -> R<Vec<Option<Rat>>> {
     if g.w.iter().any(Rat::is_zero) {
@@ -592,6 +594,7 @@ fn away(cx: &Cx, g: &Net, next: &[Vec<(usize, usize)>], s: usize) -> R<Vec<Optio
     }
     Ok(crate::paths::far(cx, g, next, s)?.into_iter().map(|d| d.map(|d| d.0)).collect())
 }
+/// How many of the shortest ways between two others lead through each vertex, by Brandes. In fractions.
 pub fn betweenness(cx: &mut Cx, a: &[Expr]) -> R {
     let g = net(cx, a)?;
     let n = g.v.len();

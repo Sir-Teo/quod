@@ -38,15 +38,16 @@ for r in S:
     T.append((int(r['POPESTIMATE2025']), n, abbr[r['STNAME']], c))
 T.sort(key=lambda t: (-t[0], t[1]))
 put('towns.txt', 'US Census Bureau, Vintage 2025 estimates, public domain', [f"{n}\t{s}\t{p}\t{' '.join(map(str, c))}" for p, n, s, c in T])
-# ---- ZIP codes: the place and the county with the largest part of the land of each area
-def largest(f, name, geo):
+# ---- ZIP codes: the county with the largest part of the land of each area, and the places that have a real share of it: a twentieth
+# of the land, or a third of the place itself. The one with the largest part comes first, and nothing stands first if that is a small corner
+def largest(f, name, geo, whole):
     best = {}
     for r in csv.DictReader(open(f'{dl}/{f}', encoding='utf-8-sig'), delimiter='|'):
         z = r['GEOID_ZCTA5_20']
         if z and r[geo]:
-            a = int(r['AREALAND_PART']); best.setdefault(z, []).append((a, r[geo], r[name]))
+            a = int(r['AREALAND_PART']); best.setdefault(z, []).append((a, r[geo], r[name], int(r[whole])))
     return {z: sorted(v, reverse=True) for z, v in best.items()}
-place, cty = largest('zp.txt', 'NAMELSAD_PLACE_20', 'GEOID_PLACE_20'), largest('zc.txt', 'NAMELSAD_COUNTY_20', 'GEOID_COUNTY_20')
+place, cty = largest('zp.txt', 'NAMELSAD_PLACE_20', 'GEOID_PLACE_20', 'AREALAND_PLACE_20'), largest('zc.txt', 'NAMELSAD_COUNTY_20', 'GEOID_COUNTY_20', 'AREALAND_COUNTY_20')
 fips = {f[:2]: C[k].split('\t')[1] for f, k in county.items()}
 rows, last, group = [], None, []
 Z = []
@@ -56,6 +57,8 @@ for z in sorted(cty):
     p = place.get(z, []); n = bare(p[0][2]) if p else ''
     # A place that touches the area with a small corner only does not name it
     if p and p[0][0] * 20 < sum(x[0] for x in cty[z]) and len(p) > 1 and p[0][0] < 200000: n = ''
+    land = sum(x[0] for x in cty[z])
+    n = ';'.join(dict.fromkeys([n] + [bare(x[2]) for x in p[n != '':] if x[0] and (x[0] * 20 >= land or x[0] * 3 >= x[3])]))
     Z.append((z, s, n, re.sub(r' (County|Parish)$', '', k[2])))
 lines = []
 for z, s, n, k in Z:
@@ -97,7 +100,9 @@ def city(r):
     m = re.split(r' ?[(,/]', r['municipality'])[0].strip()
     # The town that is served, where the airport lies in a small place beside it
     return {'NRT': 'Tokyo', 'LIN': 'Milan', 'MXP': 'Milan', 'KUL': 'Kuala Lumpur', 'SZB': 'Kuala Lumpur', 'TPE': 'Taipei', 'IAD': 'Washington', 'EDI': 'Edinburgh', 'SAW': 'Istanbul', 'ATH': 'Athens'}.get(r['iata_code'], m)
-put('airports.txt', 'OurAirports, public domain', [f"{r['iata_code']}\t{r['icao_code'] or r['gps_code']}\t{r['name']}\t{city(r)}\t{r['iso_country']}\t{float(r['latitude_deg']):.4f}\t{float(r['longitude_deg']):.4f}\t{r['elevation_ft']}\t{rank[r['type']]}" for r in S])
+# The height of Zhangjiajie is a slip there; the English Wikipedia and OpenFlights have about 700 feet
+high = {'DYG': '712'}
+put('airports.txt', 'OurAirports, public domain', [f"{r['iata_code']}\t{r['icao_code'] or r['gps_code']}\t{r['name']}\t{city(r)}\t{r['iso_country']}\t{float(r['latitude_deg']):.4f}\t{float(r['longitude_deg']):.4f}\t{high.get(r['iata_code'], r['elevation_ft'])}\t{rank[r['type']]}" for r in S])
 one = ''.join(sorted(r['iata_code'] for r in S if r['type'] == 'large_airport' and r['iata_code'] not in money | other))
 every = ''.join(sorted(r['iata_code'] for r in S if r['type'] == 'large_airport'))
 open(f'{out}/codes.names', 'w').write(one + '\n'); print('large', len(every) // 3, 'alone', len(one) // 3)

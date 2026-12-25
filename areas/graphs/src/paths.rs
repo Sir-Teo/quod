@@ -39,25 +39,99 @@ fn way(d: &Ways, s: usize, t: usize) -> Vec<usize> {
     v.reverse();
     v
 }
-fn between(cx: &Cx, a: &[Expr]) -> R<(Vec<usize>, Option<Rat>)> {
+/// By Bellman and Ford, for arrows of which some have a negative length. `to` is where the way ends, `None` for all vertices.
+fn far_below(cx: &Cx, g: &Net, s: usize, to: Option<usize>) -> R<Ways> {
+    let n = g.v.len();
+    cx.spend(g.cost() * n as u64)?;
+    let mut d: Ways = vec![None; n];
+    d[s] = Some((Rat::zero(), s));
+    // Without a ring that makes ways shorter nothing changes any more after as many rounds as there are vertices
+    let mut still = None;
+    for _ in 0..=n {
+        still = None;
+        for (k, &(x, y)) in g.e.iter().enumerate() {
+            let Some(m) = d[x].as_ref().map(|o| &o.0 + &g.long(k)) else { continue };
+            if d[y].as_ref().is_none_or(|o| m < o.0) {
+                d[y] = Some((m, x));
+                still = Some(y);
+            }
+        }
+        if still.is_none() { return Ok(d) }
+    }
+    let next = g.next(false);
+    if still.is_some_and(|x| to.is_none_or(|t| Net::steps(&next, x)[t].is_some())) {
+        return cx.refuse(No::Undefined, "There is no shortest way: the arrows go round in a ring whose lengths add up to less than 0, so every further round makes the way shorter");
+    }
+    Ok(d)
+}
+/// The shortest ways from one vertex, whatever the lengths are.
+fn ways(cx: &Cx, g: &Net, s: usize, to: Option<usize>) -> R<Ways> {
+    if g.w.iter().any(Rat::is_neg) {
+        if !g.arrows {
+            return cx.refuse(No::Undefined, "An edge without an arrow has a negative length. One could go there and back on it for ever, and the way would become shorter each time");
+        }
+        return far_below(cx, g, s, to);
+    }
+    far(cx, g, &g.next(false), s)
+}
+fn between(cx: &Cx, a: &[Expr]) -> R<(Vec<usize>, Option<Rat>, Ways)> {
     let g = net(cx, a)?;
-    positive(cx, g)?;
     let (s, t) = (find(cx, g, &a[1])?, find(cx, g, &a[2])?);
-    let d = far(cx, g, &g.next(false), s)?;
-    Ok((way(&d, s, t), d[t].as_ref().map(|x| x.0.clone())))
+    let d = ways(cx, g, s, Some(t))?;
+    Ok((way(&d, s, t), d[t].as_ref().map(|x| x.0.clone()), d))
+}
+/// All shortest ways that end in t, up to `most`, by going back along edges on which the distance fits.
+fn all_ways(g: &Net, d: &Ways, s: usize, t: usize, most: usize) -> Vec<Vec<usize>> {
+    let (mut out, mut todo) = (vec![], vec![vec![t]]);
+    while let Some(w) = todo.pop() {
+        let at = w[w.len() - 1];
+        if at == s {
+            out.push(w.into_iter().rev().collect());
+            if out.len() == most { break }
+            continue;
+        }
+        let fits = |x: usize, k: usize| d[x].as_ref().zip(d[at].as_ref()).is_some_and(|(a, b)| &a.0 + &g.long(k) == b.0);
+        for (k, &(x, y)) in g.e.iter().enumerate() {
+            for (p, q) in [(x, y), (y, x)] {
+                if q == at && p != q && (!g.arrows || p == x) && fits(p, k) { todo.push(w.iter().copied().chain([p]).collect()) }
+            }
+        }
+    }
+    out.sort();
+    out
 }
 pub fn path(cx: &mut Cx, a: &[Expr]) -> R {
-    let (w, long) = between(cx, a)?;
+    let (w, long, d) = between(cx, a)?;
     let g = net(cx, a)?;
     match long {
         None => cx.note(if g.arrows { "There is no way that follows the arrows" } else { "There is no way between them" }),
-        Some(l) if g.w.is_empty() => cx.note(say!("Its length is {n} edges. There may be others as short", n = l.to_i64().unwrap_or(0))),
-        Some(l) => cx.note(say!("Its length is {n}. There may be others as short", n = g.sized(&l))),
+        Some(l) if g.w.is_empty() => cx.note(say!("Its length is {n} edges", n = l.to_i64().unwrap_or(0))),
+        Some(l) => cx.note(say!("Its length is {n}", n = g.sized(&l))),
+    }
+    // With lengths of 0 or less one could go round without end, so there the others are not looked for
+    if w.len() > 1 && !g.w.iter().any(|l| l.is_neg() || l.is_zero()) {
+        const MOST: usize = 7;
+        cx.spend(g.cost() * (MOST * w.len()) as u64)?;
+        let mut all = all_ways(g, &d, w[0], w[w.len() - 1], MOST);
+        let n = all.len();
+        all.retain(|v| *v != w);
+        cx.note(match n { 1 => say!("No other way is as short"), MOST => say!("There are {n} ways or more that are as short", n), _ => say!("As short as this: {more}", more = Expr::list(all.into_iter().map(|v| g.names(v)).collect())) });
+    } else if w.len() > 1 {
+        cx.note("There may be others as short");
     }
     done(g.names(w))
 }
+/// How far every vertex is from one of them.
+pub fn from_one(cx: &mut Cx, a: &[Expr]) -> R {
+    let g = net(cx, a)?;
+    let d = ways(cx, g, find(cx, g, &a[1])?, None)?;
+    if d.iter().any(Option::is_none) {
+        cx.note("Infinity stands where no way leads");
+    }
+    done(by_vertex(g, d.iter().map(|d| d.as_ref().map_or(Expr::sym("Infinity"), |d| g.sized(&d.0)))))
+}
 pub fn distance(cx: &mut Cx, a: &[Expr]) -> R {
-    let (_, long) = between(cx, a)?;
+    let (_, long, _) = between(cx, a)?;
     let g = net(cx, a)?;
     match long { None => { cx.note("There is no way between them"); done(Expr::sym("Infinity")) } Some(l) => done(g.sized(&l)) }
 }

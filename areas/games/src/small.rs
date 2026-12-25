@@ -155,7 +155,7 @@ pub fn board(n: usize) -> Picture {
 /// A knight over every field once, always on to the field with the fewest ways out.
 pub fn tour(cx: &mut Cx, a: &[Expr]) -> R {
     let n = n_of(cx, &a[0], 1, 12, "a side")?;
-    if (2..5).contains(&n) { return cx.refuse(No::Undefined, say!("On a board of {n} by {n} no knight can go over every field once", n)) }
+    if (2..5).contains(&n) { return cx.refuse(No::Input, say!("On a board of {n} by {n} no knight can go over every field once. Take one of 5 by 5 or more", n)) }
     cx.spend(3_000_000)?;
     let ways = |s: &[bool], x: i64, y: i64| KNIGHT.iter().map(|(a, b)| (x + a, y + b)).filter(|(a, b)| (0..n).contains(a) && (0..n).contains(b) && !s[(a * n + b) as usize]).collect::<Vec<_>>();
     // From some fields the rule of thumb ends in a corner, so others are tried
@@ -471,7 +471,7 @@ pub fn read_crosses(t: &str) -> Option<Expr> {
     let t = if t.matches('/').count() == 2 { format!("{t}..") } else { t.to_string() };
     (0..3).find_map(|k| crosses(&t[..t.len().checked_sub(k)?])).map(|v| Expr::str(v.chunks(3).map(|r| String::from_utf8_lossy(r).into_owned()).collect::<Vec<_>>().join("/")))
 }
-const LINES: [[usize; 3]; 8] = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
+pub const LINES: [[usize; 3]; 8] = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
 fn won(b: &[u8; 9]) -> Option<u8> {
     LINES.iter().find(|l| b[l[0]] != b'.' && b[l[0]] == b[l[1]] && b[l[0]] == b[l[2]]).map(|l| b[l[0]])
 }
@@ -559,15 +559,13 @@ pub fn maze(cx: &mut Cx, a: &[Expr]) -> R {
 // ---------- how many ----------
 
 type Count = (&'static str, &'static [&'static str], &'static str, &'static str);
-const COUNTS: [Count; 9] = [
+const COUNTS: [Count; 7] = [
     ("Rubik's cube", &["rubiks cube", "rubik cube", "rubik's cube", "3x3 cube", "rubiks", "rubik's"], "8! 3^7 12! 2^10", "the positions that turning can reach: 8 corners in 8! orders and 3^7 twists, 12 edges in 12!/2 orders and 2^11 flips"),
     ("2x2 cube", &["2x2 cube", "pocket cube", "2x2 rubiks cube", "2x2 rubik's cube"], "7! 3^6", "the positions of the cube with two layers, with one corner kept in its place"),
     ("sudoku", &["sudoku", "sudokus", "sudoku grid", "sudoku grids", "sudoku puzzle"], "6670903752021072936960", "filled grids, counted by B. Felgenhauer and F. Jarvis in 2005. Those that look alike when turned or renamed count apart; without that there are 5,472,730,538"),
-    ("tic-tac-toe", &["tic tac toe", "tic-tac-toe", "noughts and crosses", "tic tac toe game", "tic tac toe games"], "255168", "games, from the first cross to a win or a full board, counted by playing all of them"),
     ("chess openings", &["chess first move", "chess first moves", "first moves in chess"], "20", "first moves of White: 16 with the pawns and 4 with the knights"),
     ("dominoes", &["domino", "dominoes", "domino tiles", "dominoes in a set"], "28", "tiles in a set up to double six: 7 doubles and 21 with two different numbers"),
     ("15 puzzle", &["15 puzzle", "fifteen puzzle", "15-puzzle"], "16!/2", "positions that sliding can reach, half of all"),
-    ("deck of cards", &["deck of cards", "pack of cards", "cards", "deck", "shuffle"], "52!", "orders of 52 cards"),
     ("bridge", &["bridge hand", "bridge hands"], "Binomial[52, 13]", "hands of 13 cards"),
 ];
 fn count_of(t: &str) -> Option<&'static Count> {

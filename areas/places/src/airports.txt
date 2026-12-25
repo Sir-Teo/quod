@@ -865,7 +865,7 @@ DWD	OEDM	Dawadmi Domestic Airport	Dawadmi	SA	24.4499	44.1212	3026	1
 DXB	OMDB	Dubai International Airport	Dubai	AE	25.2498	55.3710	62	0
 DXJ	ZGXX	Xiangxi Biancheng Airport	Xiangxi	CN	28.4972	109.5218		2
 DXN	VIND	Noida International Airport	Gautam Buddha Nagar	IN	28.1799	77.6118	644	0
-DYG	ZGDY	Zhangjiajie Hehua International Airport	Zhangjiajie	CN	29.1047	110.4428	8530	0
+DYG	ZGDY	Zhangjiajie Hehua International Airport	Zhangjiajie	CN	29.1047	110.4428	712	0
 DYR	UHMA	Ugolny Yuri Ryktheu Airport	Anadyr	RU	64.7349	177.7410	194	1
 DYU	UTDD	Dushanbe International Airport	Dushanbe	TJ	38.5437	68.8230	2575	0
 DZA	FMCZ	Dzaoudzi Pamandzi International Airport	Dzaoudzi	YT	-12.8093	45.2818	23	0
